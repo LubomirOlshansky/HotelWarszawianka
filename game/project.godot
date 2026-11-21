@@ -102,6 +102,10 @@ wet_streak_phase={
 "type": "float",
 "value": 0.0
 }
+snow_cover={
+"type": "float",
+"value": 0.0
+}
 edge_haze={
 "type": "vec3",
 "value": Vector3(0.39, 0.61, 0.79)

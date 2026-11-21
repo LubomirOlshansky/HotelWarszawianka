@@ -49,6 +49,8 @@ uniform vec3 ghost_sun_dir = vec3(0.0, 1.0, 0.0);
 // like a building, so the car and the traffic under the Trasa show through it.
 uniform float ghost_car_y = -10000.0;
 global uniform float wetness;
+// Boar-reel snow test (promo branch only): 0..1 cover, weather.gd set_snow.
+global uniform float snow_cover;
 global uniform float rain;
 global uniform float moon_path;
 varying vec3 world_pos;
@@ -774,6 +776,20 @@ void fragment() {
 			float active_cell = step(fract(drop.x + drop.y), rain);
 			sheen += ring * active_cell * (1.0 - ph) * puddle * rain * 0.6;
 		}
+	}
+	// Boar-reel snow test (promo only): lawns and bare ground white, paving trodden, roads
+	// ploughed to slush with white banks in the gutters, water none.
+	if (snow_cover > 0.001) {
+		float s_soft = min(1.0, float(any(bvec4(id == 1, id == 11, id == 12, id == 13))) + float(any(bvec4(id == 15, id == 16, id <= 0, id == 9))));
+		float s_walk = float(any(bvec4(id == 2, id == 4, id == 10, id == 20))) + float(id == 5);
+		float s_road = float(any(bvec4(id == 6, id == 7, id == 19, id == 21)));
+		float s_bank = smoothstep(0.1, 0.5, surf.g) * step(surf.r, 0.0) * step(0.2, surf.b) * step(surf.b, 0.6);
+		float keep = s_soft + s_walk * 0.62 + s_road * mix(0.12, 1.0, s_bank) + float(id == 14) * 0.95 + float(id == 8) * 0.55;
+		float s_patch = value_noise(wp * 0.45 + 1.3) * 0.6 + value_noise(wp * 1.9 + 3.3) * 0.4;
+		float hold = snow_cover * keep;
+		float s_on = smoothstep(1.0 - hold * 1.35, 1.0 - hold * 1.35 + 0.07, s_patch);
+		vec3 s_white = vec3(0.80, 0.84, 0.90) * mix(0.9, 1.0, n2);
+		base = mix(base * mix(1.0, 0.8, snow_cover * s_road), s_white, s_on);
 	}
 	vec2 shade_map = city_ao_at(wp);
 	float ghost = ghost_fade(VERTEX.xy, wp);
