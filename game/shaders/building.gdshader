@@ -31,6 +31,8 @@ render_mode cull_disabled;
 
 // Plac Zamkowy's Christmas tree switching on: progress 0..1, the foot's height, the tree's height (plac_zamkowy_life.gd); height 0 = no ramp, all lit.
 global uniform vec4 tree_light;
+// Boar-reel snow test (promo branch only): 0..1 cover on what faces up, weather.gd set_snow.
+global uniform float snow_cover;
 uniform float clouds = 0.18;
 uniform float fade_radius = 7.5;
 // The share of the ghost's pixels that stay in its core (a thin ghost keeps the tower's
@@ -1403,6 +1405,12 @@ void fragment() {
 	} else if (windows > 0.5) {
 		col = facade(col, UV.x, UV.y, style_x, style.y, COLOR.a < 0.75, sf, glow);
 	}
+	// Boar-reel snow test (promo only): roofs, ledges, cornices and statue tops white in world
+	// patches; a pitched roof keeps it (Old Town roofs are about 50 degrees), a wall never.
+	float s_up = smoothstep(0.38, 0.66, normalize(world_n).y);
+	float s_patch = value_noise(world_pos.xz * 0.6) * 0.6 + value_noise(world_pos.xz * 2.3 + 5.1) * 0.4;
+	float s_on = snow_cover * s_up * smoothstep(1.0 - snow_cover * 1.3, 1.07 - snow_cover * 1.3, s_patch + 0.2);
+	col = mix(col, vec3(0.80, 0.84, 0.90) * mix(0.9, 1.0, s_patch), s_on);
 	ALBEDO = col * (1.0 - clouds * daylight * cloud_shadow(world_pos.xz, TIME));
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.1;

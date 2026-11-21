@@ -224,6 +224,16 @@ void fragment() {
 		// Volume without noise: the underside darker, the top lighter.
 		col *= mix(0.88, 1.06, smoothstep(2.0, 6.5, lift_h));
 	}
+	// Boar-reel snow test (promo only, tree_season.w): white on the upper side of each facet,
+	// limb and conifer tier; a bare crown's twig haze greys towards the snow.
+	if (tree_season.w > 0.001) {
+		vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+		fn = fn.z < 0.0 ? -fn : fn;
+		float f_up = smoothstep(0.15, 0.6, (INV_VIEW_MATRIX * vec4(fn, 0.0)).y);
+		float f_cell = hash12(floor(world_pos.xz / 0.35) + floor(world_pos.y / 0.35) * 7.7);
+		float f_on = tree_season.w * f_up * step(0.35 - tree_season.w * 0.3, f_cell);
+		col = mix(col, vec3(0.78, 0.82, 0.88), clamp(f_on + holes * tree_season.w * 0.22, 0.0, 1.0));
+	}
 	ALBEDO = col * (1.0 - clouds * daylight * cloud_shadow(world_pos.xz, TIME));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.15;
