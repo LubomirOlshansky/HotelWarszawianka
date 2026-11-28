@@ -72,6 +72,12 @@ const POUR_KEY := "tajny_pour"
 ## The pour's verdicts as the save keeps them (POUR_KEY).
 const POURS := ["good", "dry", "jacket"]
 enum Saved {NONE, TAKEN, BOUGHT, DONE}
+## The save's count of "not now"s to Kebabulo's call; after NO_FREE of them the other callers stop
+## waiting for him (he still rings again, `RETRY`).
+const NO_KEY := "tajny_no"
+const NO_FREE := 2
+## The longest the other callers wait for Kebabulo in one session (s of play).
+const HOLD_MAX := 600.0
 
 const WORDS := "tajny_klient"
 const COLOUR := Color("#ff7a2a")
@@ -182,7 +188,9 @@ func install(ctx: GameCtx) -> bool:
 		return false
 	super(ctx)
 	name = "TajnyKlient"
-	on = flag != "" or setting_on
+	# On for every real launch (F 2026-11-26: "Tajny klient ON for everyone"; story PR 2); a --nosave
+	# run (the checks) keeps it off unless --tajny, so the guide's checks still see the guide.
+	on = flag != "" or (setting_on and bool(ctx.settings.get("persistent")))
 	test_jump = flag if flag in ["palm", "race"] else ""
 	dialogue_node = ctx.dialogue
 	graph = ctx.graph as LaneGraph
@@ -243,6 +251,27 @@ func joined(_ctx: GameCtx) -> void:
 		get_tree().create_timer(2.0).timeout.connect(func() -> void: _jump(test_jump))
 	elif log_on:
 		_due = 2.0
+
+
+## Kebabulo has had his answer on this save (story PR 2): the call was taken (a saved stage), turned
+## down NO_FREE times, or the opening is not due at all (done, or an older save). Until then the
+## other callers wait (`holds_opening`).
+static func answered_once(w: Node) -> bool:
+	if w == null:
+		return true
+	return int(w.intro.get(STAGE_KEY, 0)) > Saved.NONE or int(w.intro.get(NO_KEY, 0)) >= NO_FREE or not is_due(w)
+
+
+## The director's opening hold (activity.gd `holds_opening`): on, due and not answered yet, and for
+## at most HOLD_MAX s of play in a session, so a player who never gives him a moment to ring (always
+## in the air, racing, inside) still gets the other friends' calls.
+func holds_opening() -> bool:
+	return active and holding(answered_once(wallet), _played)
+
+
+## The hold's rule (pure, for the check): not answered and under HOLD_MAX s of play.
+static func holding(answered: bool, played_s: float) -> bool:
+	return not answered and played_s < HOLD_MAX
 
 
 ## The mission is ahead on this save: not done, and a fresh save (the guide's own rule) or one
@@ -340,6 +369,9 @@ func _offer_card() -> Dictionary:
 
 func _refused(timed_out: bool) -> void:
 	declines += 1
+	if wallet != null:
+		wallet.intro[NO_KEY] = int(wallet.intro.get(NO_KEY, 0)) + 1
+		wallet.save()
 	_due = _drove + RETRY
 	var l := w("retry")
 	hud.toast(l[0], l[1])
@@ -900,6 +932,7 @@ func _race_end() -> void:
 ## At Kemal's door: SZYBA, the 2D payoff (the winner's slap, the queue, Kemal's tears, PARAGON).
 func _payoff(player_first: bool) -> void:
 	won = player_first
+	result = Result.GOLD if won else Result.SILVER  # chapter 1: the race back to Kemal's won is gold
 	_race_end()
 	stage = Stage.PAYOFF
 	hide_status()
