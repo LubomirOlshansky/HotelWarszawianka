@@ -128,6 +128,7 @@ const BUDGET := {
 	"szelechowa": 2800,
 	"wielopolskich": 2400,
 	"ministerstwo_sprawiedliwosci": 5000,
+	"witos": 700,
 	"sobieski": 1500,
 	"vitkac": 2600,  # 2026-11-21 teaser 4 (F's photo): rounded granite corners, glass ribbons, shop glass and mullions, the glass top storey and its bar terrace: 2403 tris
 	"jablkowscy": 1450,
@@ -230,6 +231,9 @@ const BUDGET := {
 	"city_gate": 3500,
 	"meridian": 3500,
 	"oxygen": 3500,
+	"crown_square": 4000,
+	"crown_tower": 4000,
+	"crown_point": 4000,
 	"dom_chlopa": 3000,  # 2026-11-16 from photos, over its street block: the wavy roof edge on every street front, GROMADKA, the HOTEL corner sign, KASYNO TRAF
 	"batalion_kilinski": 1100,  # 2026-11-16 from photos: the tilted granite slab, the white step and four stelae, the white blocks, five flower bowls
 	"powstancow_ramp": 1500,  # 2026-11-16: Plac Powstańców Warszawy's car park ramp: the concrete walls, 22 strips of setts
@@ -418,7 +422,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 3600,  # 2985 measured: the facade kit's test building
+	"kit_sampler": 4400,  # the facade kit's test building (2985 before the lean block of 2026-11-28)
 }
 ## Known defects per site: {"zfight": n, "degenerate": n, "badnormal": n, "float": n}.
 ## Towarowa 22's drone taxi hovers 7 m over its pad by design (the "Warsaw of the future").
@@ -461,6 +465,8 @@ func _initialize() -> void:
 				keys.append(s["key"])
 	keys.sort()
 	if only != "":
+		if only == "kit_sampler":  # the facade kit's test building: not a site, built the same way
+			keys.append(only)
 		if keys.is_empty():
 			print("check_mesh_quality: no landmark site %s" % only)
 			map.free()

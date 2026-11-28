@@ -4252,3 +4252,152 @@ func _ms_roof(g: float, lo: Vector2, hi: Vector2, pav_vs: Array[Vector2], sw_edg
 		_o = keep_o
 		_a = keep_a
 		_b = keep_b
+
+
+# --- Pomnik Wincentego Witosa (al. Ujazdowskie / Wiejska) -------------------------------------
+
+## Pomnik Wincentego Witosa (Marian Konieczny, 1998) on the granite square at al. Ujazdowskie and
+## Wiejska (spec docs/landmarks/specs/pomnik_witosa.md). The 3D Tiles top-down and orbit views set
+## the layout: the figure faces NNW toward Plac Trzech Krzyży (matching the square's north kerb and
+## the front steps), with the wide flight of low granite steps across the front, the long granite
+## hedge trough along the west flank of the steps and terrace, the rear hedge trough behind the
+## statue, a low granite cheek curb on the east side and two low planter strips flanking the plinth.
+const WI_AT := Vector2(-28.8, 697.78)
+const WI_FWD := Vector2(-0.1830, -0.9831)  # NNW toward Plac Trzech Krzyży (yaw 0.184)
+const WI_BRONZE := Color("#3a3a34")
+const WI_GRANITE := Color("#cfccc4")
+const WI_PAVING := Color("#bdb8ae")
+const WI_HEDGE := Color("#3f5a36")
+const WI_TROUGH := Color("#b5b0a6")
+
+
+## Local point (u forward toward the steps, v right toward Wiejska, y absolute) in world space.
+func _wi_p(u: float, v: float, y: float) -> Vector3:
+	var p := _w(u, v)
+	return Vector3(p.x, y, p.y)
+
+
+## Rotated 14.8 x 14.8 m site polygon around the pedestal, steps and troughs, aligned with WI_FWD.
+func _wi_zone() -> PackedVector2Array:
+	var a := WI_FWD.normalized()
+	var b := Vector2(-a.y, a.x)
+	return PackedVector2Array([
+		WI_AT - a * 7.4 - b * 7.4,
+		WI_AT + a * 7.4 - b * 7.4,
+		WI_AT + a * 7.4 + b * 7.4,
+		WI_AT - a * 7.4 + b * 7.4,
+	])
+
+
+## Registers the Wincenty Witos monument site from its constant footprint.
+func _find_witos() -> void:
+	_add_site("witos", [_wi_zone()])
+
+
+## Builds the Wincenty Witos monument: paved terrace with wide front steps, two hedges in granite
+## troughs, tapered pale granite pedestal on a stepped base, and the 3.55 m striding bronze figure
+## in a long open coat topping out at 8.4 m above ground.
+func _build_witos(site: Dictionary) -> void:
+	var zone: PackedVector2Array = (site["zone"] as Array)[0]
+	_o = WI_AT
+	_a = WI_FWD.normalized()
+	_b = Vector2(-_a.y, _a.x)
+	_g = _ground_under(zone)
+	var g := _g
+	_mode = M_STONE
+	_wi_square(g)
+	_wi_pedestal(g)
+	_wi_figure(g + 4.86)
+	# Car collision on the pedestal plinth square and the two granite hedge troughs.
+	_collide(_rect(0.0, 0.0, 1.35, 1.35))
+	_collide(_urect(-3.80, 6.60, -7.25, -5.90))
+	_collide(_urect(-7.20, -5.70, -5.90, 6.38))
+
+
+## Elevated monument terrace, the wide three-step granite flight in front, the east cheek curb,
+## the two granite hedge troughs (west flank and rear backdrop) and flanking pedestal planters.
+func _wi_square(g: float) -> void:
+	var riser := WI_PAVING.darkened(0.14)
+	var tread := WI_PAVING.lightened(0.05)
+	# Upper granite terrace flush to the rear trough, with three wide 0.15 m front steps.
+	_ubox(-5.70, 4.80, -5.90, 5.90, g - 0.30, g + 0.45, riser, M_STONE, tread)
+	_ubox(4.80, 5.40, -5.90, 5.90, g - 0.30, g + 0.30, riser, M_STONE, tread)
+	_ubox(5.40, 6.00, -5.90, 5.90, g - 0.30, g + 0.15, riser, M_STONE, WI_PAVING.lightened(0.03))
+	_ubox(6.00, 6.60, -5.90, 5.90, g - 0.30, g + 0.05, riser, M_STONE, WI_PAVING.lightened(0.02))
+	# Low granite cheek curb bordering the east side of the steps and terrace (3D Tiles).
+	_ubox(-5.70, 6.60, 5.90, 6.38, g - 0.30, g + 0.56, WI_TROUGH.darkened(0.05), M_STONE, WI_TROUGH.lightened(0.06))
+	# West flanking hedge trough alongside the steps and terrace, and rear hedge trough behind.
+	_wi_trough(-3.80, 6.60, -7.25, -5.90, g, 0.52, 1.14)
+	_wi_trough(-7.20, -5.70, -5.90, 6.38, g, 0.54, 1.28)
+	# Two short low granite planters flanking the pedestal base (visible in 3D Tiles and Street View).
+	for side: float in [-1.0, 1.0]:
+		var vc := side * 3.35
+		_lbox(0.0, vc, 1.70, 0.34, g + 0.45, g + 0.78, WI_TROUGH.lightened(0.02), M_STONE, WI_TROUGH.lightened(0.07))
+		_frustum(_rect(0.0, vc, 1.58, 0.25), g + 0.78, _rect(0.0, vc, 1.50, 0.20), g + 0.94,
+				WI_HEDGE, WI_HEDGE.lightened(0.07))
+
+
+## One low granite trough with a slightly proud coping rim and a trimmed dark-green hedge inside.
+func _wi_trough(u0: float, u1: float, v0: float, v1: float, g: float, wall_h: float, hedge_h: float) -> void:
+	_ubox(u0, u1, v0, v1, g - 0.30, g + wall_h, WI_TROUGH.darkened(0.04), M_STONE, WI_TROUGH.lightened(0.02))
+	_ubox(u0 - 0.03, u1 + 0.03, v0 - 0.03, v1 + 0.03, g + wall_h, g + wall_h + 0.08,
+			WI_TROUGH.lightened(0.03), M_STONE, WI_TROUGH.lightened(0.08))
+	var h0 := _urect(u0 + 0.16, u1 - 0.16, v0 + 0.16, v1 - 0.16)
+	var h1 := _urect(u0 + 0.24, u1 - 0.24, v0 + 0.24, v1 - 0.24)
+	_frustum(h0, g + wall_h + 0.08, h1, g + hedge_h, WI_HEDGE, WI_HEDGE.lightened(0.06))
+
+
+## Two-step granite base, square plinth block, tall slightly tapered granite pedestal, crisp cap
+## and thin dark bronze footplate under the figure's boots (top at g + 4.86 m).
+func _wi_pedestal(g: float) -> void:
+	var top_col := WI_GRANITE.lightened(0.06)
+	_lbox(0.0, 0.0, 2.20, 2.20, g + 0.45, g + 0.69, WI_GRANITE.darkened(0.04), M_STONE, top_col)
+	_lbox(0.0, 0.0, 1.80, 1.80, g + 0.69, g + 0.93, WI_GRANITE.darkened(0.03), M_STONE, top_col)
+	_lbox(0.0, 0.0, 1.36, 1.38, g + 0.93, g + 1.38, WI_GRANITE.darkened(0.06), M_STONE, top_col)
+	_frustum(_rect(0.0, 0.0, 1.02, 1.12), g + 1.38, _rect(0.0, 0.0, 0.88, 0.98), g + 4.66,
+			WI_GRANITE, top_col)
+	# Subtle bevelled cap slab matching Street View's crisp flat granite top.
+	_frustum(_rect(0.0, 0.0, 0.88, 0.98), g + 4.66, _rect(0.0, 0.0, 0.84, 0.94), g + 4.76,
+			WI_GRANITE.lightened(0.03), WI_GRANITE.lightened(0.08))
+	_lbox(0.0, 0.0, 0.62, 0.58, g + 4.76, g + 4.86, WI_BRONZE.darkened(0.10), M_STONE, WI_BRONZE.darkened(0.05))
+
+
+## Striding dark bronze figure of Wincenty Witos (3.54 m tall, y0 = g + 4.86 to g + 8.40 m):
+## legs apart in stride, long open coat draped over sloping shoulders and flaring backward past
+## the knees, left arm raised across the chest at the lapel, right arm slightly forward, head up.
+func _wi_figure(y0: float) -> void:
+	var bz := WI_BRONZE
+	var bz_in := bz.darkened(0.14)
+	var bz_hi := bz.lightened(0.10)
+	# Boots and striding legs (left leg forward, right leg trailing back).
+	_lbox(0.28, -0.22, 0.22, 0.13, y0, y0 + 0.16, bz_in, M_STONE, bz)
+	_lbox(-0.22, 0.20, 0.22, 0.13, y0, y0 + 0.16, bz_in, M_STONE, bz)
+	_beam(_wi_p(0.24, -0.22, y0 + 0.14), _wi_p(0.16, -0.20, y0 + 0.86), 0.21, bz)
+	_beam(_wi_p(0.16, -0.20, y0 + 0.86), _wi_p(0.05, -0.18, y0 + 1.50), 0.25, bz)
+	_beam(_wi_p(-0.20, 0.20, y0 + 0.14), _wi_p(-0.14, 0.20, y0 + 0.86), 0.21, bz)
+	_beam(_wi_p(-0.14, 0.20, y0 + 0.86), _wi_p(-0.04, 0.18, y0 + 1.50), 0.25, bz)
+	# Inner suit torso visible through the open front of the coat.
+	_frustum(_rect(0.04, 0.0, 0.23, 0.29), y0 + 1.18, _rect(0.08, 0.0, 0.25, 0.34), y0 + 2.00, bz_in, bz_in)
+	_frustum(_rect(0.08, 0.0, 0.25, 0.34), y0 + 2.00, _rect(0.09, 0.0, 0.22, 0.38), y0 + 2.74, bz_in, bz)
+	# Long open overcoat sweeping back and flaring out past the knees, tapering cleanly to shoulders.
+	_frustum(_urect(-0.68, -0.06, -0.54, 0.54), y0 + 0.72,
+			_urect(-0.30, 0.00, -0.44, 0.44), y0 + 2.66, bz, bz_hi)
+	_frustum(_urect(-0.42, 0.24, -0.58, -0.26), y0 + 0.82,
+			_urect(-0.22, 0.18, -0.46, -0.22), y0 + 2.66, bz.lightened(0.05), bz_hi)
+	_frustum(_urect(-0.44, 0.18, 0.26, 0.56), y0 + 0.80,
+			_urect(-0.22, 0.16, 0.22, 0.46), y0 + 2.66, bz.darkened(0.04), bz_hi)
+	# Sloping shoulder cape yoke tapering inward to the collar so the silhouette reads human, not boxy.
+	_frustum(_rect(-0.02, 0.0, 0.30, 0.50), y0 + 2.62, _rect(0.06, 0.0, 0.20, 0.30), y0 + 2.92, bz, bz_hi)
+	# Left arm bent across the chest holding the coat edge; right arm down and slightly forward.
+	_beam(_wi_p(0.04, -0.42, y0 + 2.62), _wi_p(0.16, -0.46, y0 + 2.12), 0.16, bz.lightened(0.05))
+	_beam(_wi_p(0.16, -0.46, y0 + 2.12), _wi_p(0.38, -0.10, y0 + 2.34), 0.15, bz.lightened(0.07))
+	_lbox(0.40, -0.06, 0.09, 0.08, y0 + 2.27, y0 + 2.41, bz_hi, M_STONE, bz_hi)
+	_beam(_wi_p(0.02, 0.42, y0 + 2.62), _wi_p(0.06, 0.46, y0 + 2.04), 0.16, bz)
+	_beam(_wi_p(0.06, 0.46, y0 + 2.04), _wi_p(0.38, 0.32, y0 + 1.84), 0.15, bz.lightened(0.04))
+	_lbox(0.41, 0.31, 0.09, 0.08, y0 + 1.77, y0 + 1.91, bz_hi, M_STONE, bz_hi)
+	# Neck and upright sculpted head with brow/chin forward (tops out at y0 + 3.54 = g + 8.40 m).
+	_prism(_circle(_w(0.09, 0.0), 0.15, 6), y0 + 2.86, y0 + 3.04, bz_in, bz_in, M_STONE, M_STONE)
+	var head_c := _w(0.14, 0.0)
+	_frustum(_circle(head_c, 0.23, 8), y0 + 3.02, _circle(head_c, 0.22, 8), y0 + 3.42, bz.lightened(0.04))
+	_frustum(_circle(head_c, 0.22, 8), y0 + 3.42, _circle(head_c, 0.11, 8), y0 + 3.54, bz_hi, bz_hi)
+

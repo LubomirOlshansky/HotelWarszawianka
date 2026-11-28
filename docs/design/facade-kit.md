@@ -27,6 +27,10 @@ landmark needs it.
    out to the left of that direction (walk along the front with the street on your left). It
    returns the front's width. `kit_face(v)` says where the wall's surface is in v (0 by default);
    every part stands on that face.
+   Walking a mapped outline whose winding is unknown: `kit_front_out(a, b, out)` starts the
+   front along the edge with v pointing the way `out` does, and `kit_ccw(ring)` gives a ring
+   wound the way `_prism`, `_cap` and the ring parts expect (no private `_xx_front_edge` or
+   `_xx_ccw` copies: the check counts them).
 2. Heights are absolute, as in `_lbox` and `_prism`: pass `g + 5.3`, not `5.3`.
 3. Proportions belong to the kit. A part takes where it is, how big it is and its colours; sill
    depth, reveal, rail height and the night-light rule are not arguments. A front that needs
@@ -97,6 +101,36 @@ width hw + 0.28, 0.18 half deep, to y + h + 0.30. Pediment: two more blocks on t
 widths hw + 0.12 and hw − 0.23, 0.12 and 0.16 tall. Arched: a pane hw·0.67 half wide and 0.30
 tall on the pane, a trim block hw·0.86 half wide from y + h + 0.24 to y + h + 0.50. The code
 (`kit_window`) is the reference; the boxes are drawn pane, jambs, sill, head, extras.
+
+### Lean parts: the dressed window, the balcony run, the loggia (2026-11-28)
+
+The box parts above spend 10 triangles a box, most of them on backs and sides nobody sees, and
+the pane itself is a dark slab standing on the wall: from the driving camera a row of them reads
+as flat dark stamps (the review of 2026-11-28, `docs/design/modelling-review-2026-11-28.md`).
+The lean parts draw what the eye uses to read a window, as flat quads 2.5 cm apart, never through
+`_wall` (no coplanar cut, no wall-grid cost at build time). **New buildings use these for every
+ordinary window**; the box styles stay for the few windows that carry real stone (a pediment, a
+hood, an arched head).
+
+| Part | What it builds | Triangles |
+| --- | --- | --- |
+| `kit_casement(u, y, h, hw, frame, glass, bars := Bars.CROSS, sill := true, trim := none)` | one dressed window, sill at y, glass h tall and 2·hw wide: a frame 7 cm round the glass in `frame` (white PVC, dark aluminium, brown wood: the building's own), a shaded lip under the head and down the left jamb (it reads as the reveal), the pane (`M_PANE`, lit by chance at night), glazing `bars`, a pale sill line, a flat surround band 0.16 m wide in `trim` when opaque | 6 bare, +2 sill, +2 surround, +2 to +6 bars (a `CROSS` window with its sill: 12; `kit_window FRAMED` with a sash: 54) |
+| `kit_casements(cols, rows, h, hw, frame, glass, bars, sill, trim, skip := [])` | a `kit_casement` at every u in `cols` on every sill height in `rows`; `skip` holds `Vector2i(col, row)` | cols × rows windows |
+| `kit_rhythm(u0, u1, widths)` | bay centres from a rhythm of relative widths (`[2, 1, 1, 2]`: the wide bays twice the narrow); a negative width is a blind gap (a stairwell, a pier) that takes room and gives no centre. The real front's grouping instead of an even grid | 0 |
+| `kit_flat(width)` | says how wide one flat is on the current front: the windows of one flat on one floor share their night light (on or off together, one room colour). 0, the default after `kit_front`, lights each window by itself | 0 |
+| `kit_shade(u0, u1, y, h, wall)` | a band of shade on the face, top at y: what a cornice, a slab or an overhang throws on the wall under it | 2 |
+| `kit_balcony_run(u0, u1, y, kind, rail, slab, depth := 1.2, wall := none)` | a balcony from u0 to u1, floor at y: one slab with its soffit, the shade under it when `wall` is given, one balustrade 1.05 high on the front and both ends (`Rail.GLASS` pale panels under a thin rail, `Rail.SOLID` a parapet with a coping line, `Rail.SCREEN` a veil of dark bars). One flat's balcony or a whole floor's band | 20 (`kit_balcony IRON`, 2.4 m wide: about 110) |
+| `kit_loggia(u, y, h, hw, kind, rail, wall, glass)` | a loggia painted on the face: a shaded opening in the wall's colour, a glazed door deep in it (lit by chance), a parapet 1.0 high across the front (`Rail` kinds as above). Nothing is cut into the wall | 10 |
+
+Glazing bars (`Bars`): `NONE`; `MULLION` (two leaves); `CROSS` (a mullion and a transom two
+thirds up: the pre-war and post-war casement); `TEE` (a transom with a mullion under it); `THIRDS`
+(three leaves: post-war blocks, offices); `GRID` (3 by 2 small panes: old tenements, factories).
+
+Layers of `kit_casement`, out of the face f, 2.5 cm apart (the mesh check calls anything within
+2 cm z-fighting): surround f + 0.03, frame f + 0.055, shade f + 0.08, pane f + 0.105 (short of the
+head by the lip, 0.14 m or 12 % of h, and of the left jamb by 0.07), bars f + 0.13, sill line
+f + 0.155. The lip stands in for a cut reveal: a real 15 cm recess costs
+8 more triangles and a hole in the wall and shows as the same dark line at the game's zoom.
 
 ### Balconies
 
@@ -212,3 +246,46 @@ The shader gets no new look.
 - New styles (a loggia, a bay window, a mansard with dormers, a shop front with an awning) join
   when a second landmark needs them.
 - Item 5, the split of `landmarks.gd` by site, uses the same proof tools.
+
+## 9. What makes a building recognisable, and where the triangles go (2026-11-28)
+
+The rule for every new building (both modelling lanes and every landmark thread). A model is
+read in this order from the game's camera; spend the budget in the same order.
+
+| # | What the eye reads | How to get it | Cost |
+| --- | --- | --- | --- |
+| 1 | **Silhouette and roof** (the camera looks down) | massing from the outline and the 3D Tiles top view; the real roof shape, its colour, lift houses and plant as plain boxes | 100 to 600 |
+| 2 | **Three colours**: wall, accent, frame | sampled from the daylight photo and kept apart: the wall's plaster or stone, ONE accent (the balcony panels, a brick base, a coloured stair bay), and the window frames (white, dark grey or brown). A trim within 10 % of the wall's lightness is invisible: move it or drop it | 0 |
+| 3 | **The bay rhythm** | count the bays of each street front on Street View and write them as a `kit_rhythm` list in the spec (paired windows, a wide living-room bay, a blind stair bay). Never `roundi(width / 3.5)` on a street front: that is the generic grid. Storeys differ too: shop glass at the foot, a taller first floor, a smaller top floor | 0 |
+| 4 | **Dressed windows** | `kit_casements` with the building's frame colour and bars. A bare `kit_panes` quad only on courtyard and back faces and on towers over 12 storeys | 12 a window |
+| 5 | **Balconies and loggias** | they are what makes a block of flats a block of flats: `kit_balcony_run` and `kit_loggia` in the real stack positions, in the accent colour | 10 to 20 each |
+| 6 | **Shade** | `kit_shade` under the main cornice, under every balcony band and over the ground-floor glass; a plinth band (`kit_ledge` in a darker tone) so the building stands on the ground | 2 each |
+| 7 | **Night** | `kit_flat(6.0)` on housing so flats light up as flats; a lit entrance (`M_PAVILION`) and the stair bay's column of small panes | 0 |
+| 8 | **The one thing people name** | the feature a passer-by would describe (a slanted crown, a red mast, a corner turret, a mural gable) modelled in 3D, never left to a skin | 100 to 500 |
+
+**The budget by face.** Street fronts the player drives past get rows 3 to 6 in full. Side
+faces get dressed windows without balconies unless the photo shows them. Courtyard and back
+faces get `kit_panes` in the same rhythm and the wall colour: no trim, no ledges. Count before
+building: `bays × storeys × 12` for each street front must leave a third of the site's budget for
+the roof and the feature; when it does not, drop the bars (`Bars.NONE`, 8 a window), then the
+sill line (6), before dropping a window.
+
+**Towers and long slabs** (more than 12 storeys or more than 300 windows on a face) keep a tower
+skin (`M_SKIN`) for the shaft, in the wall colour of the photo, and take real parts only where
+the eye lands: the bottom four storeys on the street, the crown, loggia stacks and balcony bands
+as `kit_balcony_run` every floor or every second floor. Draw calls do not change: everything is
+one mesh in the shared building material.
+
+**The facade sheet is the look gate.** `tools/closeups.sh KEY` renders the four sides at the
+driving camera's zoom, day and night, on one sheet (`shots/closeups_KEY/KEY_closeups.png`, about a
+minute). Put each day tile beside the Street View of the same side and answer five questions; a
+"no" is fixed before the pull request:
+
+1. Do the windows read as windows (frame, bars, shade), not dark stamps?
+2. Is the bay count and grouping of each street front the photo's?
+3. Are wall, accent and frame three clearly different colours, and are they the photo's?
+4. Are the balconies or loggias where the photo has them?
+5. At night, do lights come on by flat or by floor, with the entrance lit?
+
+The turntable stays the first look for massing and the roof; the facade sheet is the second
+look and goes into the pull request with it. Neither holds Google imagery, so both may be posted.

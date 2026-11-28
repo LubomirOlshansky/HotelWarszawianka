@@ -9,7 +9,8 @@ facade kit (game/scripts/facade_kit.gd, `kit_*`). The private helpers that exist
 kit. The check fails when landmarks.gd or one of its area files (game/scripts/landmarks/*.gd, TD-10)
 holds a helper of those kinds that is not in ALLOWED (use
 the kit part, or add a style to the kit), and when ALLOWED names one that is gone (delete its
-line: the list only shrinks). It also fails when the kit loses a part the design doc names.
+line: the list only shrinks). It also fails when the kit loses a part the design doc names,
+and on a new private copy of `kit_front_out` or `kit_ccw` (`_xx_front_edge`, `_xx_ccw`; FRAME_ALLOWED).
 Prints `check_facade_kit: OK` and exits 0, or the problems and exits 1. --list prints the helpers
 found, for writing ALLOWED.
 """
@@ -71,6 +72,18 @@ ALLOWED = {
 }
 
 
+# A front's frame from an edge and an outward direction, and a ring's winding, are kit calls
+# (`kit_front_out`, `kit_ccw`, 2026-11-28): the modelling lanes had copied them 20 times in two days.
+# The copies that exist are named here; the list only shrinks.
+FRAME_HELPER = re.compile(r"^(?:static )?func (_[a-z0-9]+_(?:front_edge|ccw))\(", re.M)
+FRAME_ALLOWED = {
+    "_ag_ccw", "_ag_front_edge", "_bk_ccw", "_bk_front_edge", "_cp_front_edge", "_dp_front_edge", "_gc_ccw",
+    "_gc_front_edge", "_gpxz_front_edge", "_itc_ccw", "_itc_front_edge", "_km_front_edge",
+    "_pj_ccw", "_pj_front_edge", "_pp_ccw", "_pp_front_edge", "_pr_front_edge",
+    "_tg_front_edge", "_ur1_front_edge", "_ur2_front_edge",
+}
+
+
 def main() -> int:
     found = []
     for path in [LANDMARKS] + sorted(AREAS.glob("*.gd")):
@@ -87,6 +100,15 @@ def main() -> int:
     for name in ALLOWED:
         if name not in found:
             problems.append("ALLOWED names `%s`, which is gone from the landmark code: delete its line" % name)
+    frames = []
+    for path in [LANDMARKS] + sorted(AREAS.glob("*.gd")):
+        frames += FRAME_HELPER.findall(path.read_text(encoding="utf-8"))
+    for name in frames:
+        if name not in FRAME_ALLOWED:
+            problems.append("landmarks: new private frame helper `%s`: call kit_front_out / kit_ccw" % name)
+    for name in sorted(FRAME_ALLOWED):
+        if name not in frames:
+            problems.append("FRAME_ALLOWED names `%s`, which is gone from the landmark code: delete it" % name)
     kit = KIT.read_text(encoding="utf-8")
     parts = set(re.findall(r"^func (kit_[a-z_]+)\(", kit, re.M))
     colours = set(re.findall(r"^const (PAL_[A-Z_]+)\b", kit, re.M))

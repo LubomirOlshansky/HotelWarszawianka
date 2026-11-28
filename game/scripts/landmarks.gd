@@ -594,6 +594,9 @@ const INFO := {
 	"ministerstwo_sprawiedliwosci": ["Ministerstwo Sprawiedliwości",
 			"Kremowy gmach belle époque z mansardowym dachem i portalami.",
 			"A cream belle-époque block with mansard roofs, dormers and portals."],
+	"witos": ["Pomnik Wincentego Witosa",
+			"Premier z brązu w płaszczu u zbiegu Ujazdowskich i Wiejskiej.",
+			"The bronze premier in an open coat at Ujazdowskie and Wiejska."],
 	"sobieski": ["Radysław Blu",
 			"Hotel przy placu Zawiszy, w kolorowych pasach.",
 			"A hotel on Plac Zawiszy, in colourful bands."],
@@ -639,6 +642,15 @@ const INFO := {
 	"meridian": ["Meridian",
 			"Jasne skrzydła z balkonami wokół otwartego dziedzińca.",
 			"Pale wings with balconies round an open courtyard."],
+	"crown_square": ["Crown Square",
+			"Szklana krata nad Przyokopową. Najmłodszy z trzech Crownów.",
+			"A glass grid above Przyokopowa. The youngest of the three Crowns."],
+	"crown_tower": ["Crown Tower",
+			"Czerwony okap wieńczy szklaną wieżę przy Hrubieszowskiej.",
+			"A red canopy crowns the glass tower on Hrubieszowska."],
+	"crown_point": ["Crown Point",
+			"Zaokrąglony szklany narożnik przy Prostej. Pierwszy z Crownów.",
+			"A rounded glass corner on Prosta. The first of the Crowns."],
 	"oxygen": ["Oxygen",
 			"Zaokrąglone narożniki, pasy okien, a z góry tarasy.",
 			"Rounded corners, ribbons of windows and terraces on top."],
@@ -1604,6 +1616,7 @@ func _find_sites() -> void:
 	_find_szelechowa()
 	_find_wielopolskich()
 	_find_ministerstwo_sprawiedliwosci()
+	_find_witos()
 	# F's ask (2026-11-01): Norblin, Browary Warszawskie, Hala Koszyki, Elektrownia Powiśle.
 	_find_works()
 	# F's ask (2026-11-02, CITY_INVENTORY #21): the Warsaw Rising Museum, from the Mac's photos.
@@ -2004,6 +2017,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_meridian(s)
 			"oxygen":
 				_build_oxygen(s)
+			"crown_square":
+				_build_crown_square(s)
+			"crown_tower":
+				_build_crown_tower(s)
+			"crown_point":
+				_build_crown_point(s)
 			"mostowski":
 				_build_mostowski(s)
 			"hotel_saski":
@@ -2153,6 +2172,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_wielopolskich(s)
 			"ministerstwo_sprawiedliwosci":
 				_build_ministerstwo_sprawiedliwosci(s)
+			"witos":
+				_build_witos(s)
 			"sobieski":
 				_build_sobieski(s)
 			"bristol":
