@@ -3020,13 +3020,7 @@ func _paint_minimap_overlay() -> void:
 		# The main line: a gold star in a pulsing ring, pinned to the rim at any distance.
 		var mr := ((main_at - _mini_car) * s).rotated(_mini_yaw).limit_length(_mini_radius - 8.0 * pt)
 		main_star(centre + mr, 1.3, quest_focus)
-	var d := _car_dir.normalized()
-	var side := Vector2(-d.y, d.x)
-	var tip := centre + d * 6.0 * pt
-	var arrow := Color("#d8432f")
-	var notch := centre - d * 2.0 * pt
-	_tri(tip, centre - d * 4.0 * pt + side * 4.0 * pt, notch, arrow, arrow, arrow)
-	_tri(tip, notch, centre - d * 4.0 * pt - side * 4.0 * pt, arrow, arrow, arrow)
+	player_mark(centre, _car_dir, 1.45)
 	var rim := Color(0.17, 0.15, 0.13, 0.85).lerp(Color(1, 1, 1, 0.3), _night)
 	_tri_rim(centre, _mini_radius - 1.9 * pt, _mini_radius - 0.1 * pt, rim)
 	_tri_flush(o)
@@ -3034,6 +3028,26 @@ func _paint_minimap_overlay() -> void:
 	var fs := _px(T_LABEL)
 	var n := centre + _north * (_mini_radius - 8.0 * pt)
 	o.draw_string(font, n + Vector2(-fs * 0.3, fs * 0.35), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#2a2622").lerp(INK, _night))
+
+
+## F 2026-11-28 ("a big mark where the player is"): the player's mark on a map, one shape for the
+## minimap and the full map: a soft cyan halo that breathes, a white disc with the dark rim and the
+## red arrow along `dir`. `k` scales it (1 = the old small arrow). Into the overlay's triangle batch,
+## +0 draw calls.
+func player_mark(at: Vector2, dir: Vector2, k: float) -> void:
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
+	for g: Array in [[17.0, 0.10], [13.5, 0.16], [10.5, 0.24]]:
+		_tri_fan(at, (float(g[0]) + 2.5 * pulse) * pt * k, 0.0, TAU, Color(UiKit.NEON_CYAN, float(g[1]) * (0.7 + 0.3 * pulse)))
+	var d := dir.normalized()
+	var side := Vector2(-d.y, d.x)
+	var arrow := Color("#d8432f")
+	_tri_fan(at, 9.2 * pt * k, 0.0, TAU, OUTLINE)
+	_tri_fan(at, 8.0 * pt * k, 0.0, TAU, Color(1, 1, 1, 0.97))
+	var tip := at + d * 7.2 * pt * k
+	var notch := at - d * 2.4 * pt * k
+	var back := at - d * 4.6 * pt * k
+	_tri(tip, back + side * 4.8 * pt * k, notch, arrow, arrow, arrow)
+	_tri(tip, notch, back - side * 4.8 * pt * k, arrow, arrow, arrow)
 
 
 ## The main line's marker at `at` (k: its size, 1 on the minimap): a gold five-point star with a
