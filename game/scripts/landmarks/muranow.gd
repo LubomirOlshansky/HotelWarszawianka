@@ -7,6 +7,322 @@ extends "res://scripts/landmarks/river.gd"
 ## area: a helper two areas need goes to common.gd.
 
 
+# --- Muzeum Niepodległości, Pałac Przebendowskich ---------------------------------------------
+
+## The GUGiK plan, with u along the front toward the southeast and v out over the entrance.
+const MUZEUM_NIEPODLEGLOSCI_O := Vector2(-1345.6, -1259.5)
+const MUZEUM_NIEPODLEGLOSCI_U := Vector2(0.624, 0.781)
+const MUZEUM_NIEPODLEGLOSCI_HALF := 15.4
+const MUZEUM_NIEPODLEGLOSCI_FRONT := 9.6
+const MUZEUM_NIEPODLEGLOSCI_BACK := -10.1
+const MUZEUM_NIEPODLEGLOSCI_EAVE := 11.2
+const MUZEUM_NIEPODLEGLOSCI_BOW := 7.5
+const MUZEUM_NIEPODLEGLOSCI_BOW_EAVE := 14.7
+const MUZEUM_NIEPODLEGLOSCI_ARC := 11  ## An odd count leaves a flat central bay for the door.
+## Sand plaster, pale trim and dark copper as seen after the palace restoration.
+const MUZEUM_NIEPODLEGLOSCI_WALL := Color("#e8dcc4")
+const MUZEUM_NIEPODLEGLOSCI_TRIM := Color("#f6ebd4")
+const MUZEUM_NIEPODLEGLOSCI_ROOF := Color("#88786f")
+const MUZEUM_NIEPODLEGLOSCI_DEPTH := 0.15
+
+
+## Replace the named LoD2 mass registered by fronts.gd, using one terrain datum for all ranges.
+func _build_muzeum_niepodleglosci(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	kit_front(MUZEUM_NIEPODLEGLOSCI_O, MUZEUM_NIEPODLEGLOSCI_O + MUZEUM_NIEPODLEGLOSCI_U)
+	var entrance := _w(0.0, 16.7)
+	_g = map.terrain_height(entrance.x, entrance.y)
+	_mode = M_STONE
+	var foot := _ground_under(outline) - 0.55
+	var bow := PackedVector2Array()
+	var bow_break := PackedVector2Array()
+	for i in MUZEUM_NIEPODLEGLOSCI_ARC + 1:
+		var angle := PI * float(i) / MUZEUM_NIEPODLEGLOSCI_ARC
+		bow.append(_w(-MUZEUM_NIEPODLEGLOSCI_BOW * cos(angle), MUZEUM_NIEPODLEGLOSCI_FRONT + 6.9 * sin(angle)))
+		bow_break.append(_w(-4.4 * cos(angle), 9.75 + 3.95 * sin(angle)))
+	_muzeum_niepodleglosci_roofs(bow, bow_break)
+	_muzeum_niepodleglosci_shell(bow, foot)
+	_muzeum_niepodleglosci_pavilions(foot)
+	_muzeum_niepodleglosci_salon(bow, foot)
+	_muzeum_niepodleglosci_garden(foot)
+	_collide(outline)
+
+
+## The main range rises behind the recessed links. Its front and rear bays stop at the projections.
+func _muzeum_niepodleglosci_shell(bow: PackedVector2Array, foot: float) -> void:
+	var half := MUZEUM_NIEPODLEGLOSCI_HALF
+	var front := MUZEUM_NIEPODLEGLOSCI_FRONT
+	var back := MUZEUM_NIEPODLEGLOSCI_BACK
+	var eave := _g + MUZEUM_NIEPODLEGLOSCI_EAVE
+	var axis := MUZEUM_NIEPODLEGLOSCI_U
+	var origin := MUZEUM_NIEPODLEGLOSCI_O
+	kit_front(origin, origin + axis)
+	var ring := _urect(-half, half, back, front)
+	# One plinth and string course follow the visible perimeter through each recess.
+	var perimeter := bow.duplicate()
+	perimeter.append_array(_lpoly([
+		[15.3, front], [15.3, 12.10], [20.9, 12.10], [20.9, 4.60], [20.2, 4.60],
+		[20.2, -4.70], [20.9, -4.70], [20.9, -12.20], [15.3, -12.20], [15.3, back],
+		[6.5, back], [6.5, -14.3], [5.05, -14.3], [5.05, -15.7],
+		[-5.05, -15.7], [-5.05, -14.3], [-6.5, -14.3], [-6.5, back],
+		[-15.3, back], [-15.3, -12.20], [-20.9, -12.20], [-20.9, -4.70], [-20.2, -4.70],
+		[-20.2, 4.60], [-20.9, 4.60], [-20.9, 12.10], [-15.3, 12.10], [-15.3, front],
+	]))
+	var fronts: Array[PackedVector2Array] = [
+		PackedVector2Array([_w(-half, front), _w(-MUZEUM_NIEPODLEGLOSCI_BOW, front)]),
+		PackedVector2Array([_w(MUZEUM_NIEPODLEGLOSCI_BOW, front), _w(half, front)]),
+		PackedVector2Array([_w(half, back), _w(6.5, back)]),
+		PackedVector2Array([_w(-6.5, back), _w(-half, back)]),
+	]
+	var sides: Array[PackedVector2Array] = [
+		PackedVector2Array([_w(-half, -4.7), _w(-half, 4.6)]),
+		PackedVector2Array([_w(half, 4.6), _w(half, -4.7)]),
+	]
+	var front_bays: Array[float] = [0.28, 0.71]
+	var back_bays: Array[float] = [0.23, 0.62]
+	for i in fronts.size():
+		var edge := fronts[i]
+		_muzeum_niepodleglosci_elevations(edge[0], edge[1], front_bays if i < 2 else back_bays, true)
+	for edge: PackedVector2Array in sides:
+		var width := kit_front(edge[0], edge[1])
+		for u: float in [width * 0.31, width * 0.68]:
+			_muzeum_niepodleglosci_reveals(u, 6.55, 2.45, 0.60, true)
+	_prism(_ring_out(perimeter, 0.10), foot, _g + 0.34, PAL_GREY_GRANITE.darkened(0.08), Color.TRANSPARENT)
+	kit_ledge_ring(perimeter, _g + 0.34, 0.26, PAL_GREY_GRANITE, 0.13)
+	_prism(perimeter, _g + 0.60, _g + 1.05, MUZEUM_NIEPODLEGLOSCI_WALL.darkened(0.045), Color.TRANSPARENT)
+	kit_ledge_ring(perimeter, _g + 4.64, 0.22, MUZEUM_NIEPODLEGLOSCI_TRIM, 0.16)
+	kit_cornice_ring(ring, eave - 0.29, MUZEUM_NIEPODLEGLOSCI_TRIM, 0.29, 0.32)
+	_muzeum_niepodleglosci_weathering(ring, eave)
+	_prism(ring, foot, eave, MUZEUM_NIEPODLEGLOSCI_WALL, Color.TRANSPARENT)
+
+
+## The plain lower surrounds and taller, hooded piano nobile give the straight fronts their rhythm.
+func _muzeum_niepodleglosci_elevations(from: Vector2, to: Vector2, bays: Array[float], formal: bool) -> void:
+	var width := kit_front(from, to)
+	var trim := MUZEUM_NIEPODLEGLOSCI_TRIM
+	if formal:
+		for u: float in [0.51, width * (bays[0] + bays[1]) * 0.5, width - 0.51]:
+			kit_pilaster(u, _g + 4.86, _g + 10.45, trim, 0.57, 0.15)
+		# The groove lies below the windows so it does not cross the reveals.
+		kit_bands(0.12, width - 0.12, _g + 0.65, _g + 1.33, 0.46, MUZEUM_NIEPODLEGLOSCI_WALL)
+	for bay in bays:
+		var u := width * bay
+		_muzeum_niepodleglosci_reveals(u, 1.38, 2.22, 0.65)
+		_muzeum_niepodleglosci_reveals(u, 5.79, 3.13, 0.72, formal, formal)
+
+
+## Reserve a hole for the wall pass, then line it with masonry and place the kit pane at its back.
+func _muzeum_niepodleglosci_reveals(u: float, sill: float, height: float, half: float,
+		sill_trim := false, head_trim := false) -> void:
+	var left := u - half
+	var right := u + half
+	var y := _g + sill
+	var top := y + height
+	var a := _w(left, 0.0)
+	var b := _w(right, 0.0)
+	var c := _w(right, -MUZEUM_NIEPODLEGLOSCI_DEPTH)
+	var d := _w(left, -MUZEUM_NIEPODLEGLOSCI_DEPTH)
+	# _wall cuts its later plaster face around this reservation, as at the Museum of Modern Art.
+	_walls.append(PackedFloat32Array([a.x, a.y, b.x, b.y, y, top, _b.x, _b.y]))
+	var stone := MUZEUM_NIEPODLEGLOSCI_WALL
+	_wall(a, d, y, top, _a, stone.darkened(0.21))
+	_wall(c, b, y, top, -_a, stone.darkened(0.26))
+	_quad(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(c.x, y, c.y),
+			Vector3(d.x, y, d.y), Vector3.UP, stone.darkened(0.13))
+	_quad(Vector3(a.x, top, a.y), Vector3(b.x, top, b.y), Vector3(c.x, top, c.y),
+			Vector3(d.x, top, d.y), Vector3.DOWN, stone.darkened(0.32))
+	var phase := fposmod(_w(u, 0.0).dot(Vector2(0.79, 0.43)) * 0.53 + sill * 0.37, 1.0)
+	var glass := PAL_GLASS_DARK.darkened(0.025).lerp(PAL_GLASS_DARK.lightened(0.008), phase)
+	kit_face(-MUZEUM_NIEPODLEGLOSCI_DEPTH - 0.05)
+	kit_window(u, y, height, Win.PLAIN, MUZEUM_NIEPODLEGLOSCI_TRIM, glass, half, PAL_WHITE_STONE)
+	kit_face(0.0)
+	if sill_trim:
+		kit_ledge(left - 0.17, right + 0.17, y - 0.16, 0.13, MUZEUM_NIEPODLEGLOSCI_TRIM.darkened(0.08), 0.14)
+	if head_trim:
+		kit_ledge(left - 0.19, right + 0.19, top + 0.045, 0.19, MUZEUM_NIEPODLEGLOSCI_TRIM, 0.17)
+
+
+## Shade the plaster below the frieze. This wall strip is clipped out of the later shell face.
+func _muzeum_niepodleglosci_weathering(ring: PackedVector2Array, eave: float) -> void:
+	_prism(ring, eave - 0.83, eave - 0.66, MUZEUM_NIEPODLEGLOSCI_WALL.darkened(0.085), Color.TRANSPARENT)
+
+
+## Follow the oval with shallow facets. The limestone portico and iron balcony mark its centre.
+func _muzeum_niepodleglosci_salon(bow: PackedVector2Array, foot: float) -> void:
+	var trim := MUZEUM_NIEPODLEGLOSCI_TRIM
+	var eave := _g + MUZEUM_NIEPODLEGLOSCI_BOW_EAVE
+	var centre := MUZEUM_NIEPODLEGLOSCI_ARC / 2
+	var crown := bow.slice(1, bow.size() - 1)
+	kit_cornice_ring(crown, eave - 0.3, trim, 0.3, 0.30)
+	for i in MUZEUM_NIEPODLEGLOSCI_ARC:
+		var a := bow[i]
+		var b := bow[i + 1]
+		var width := kit_front(a, b)
+		var mid := width * 0.5
+		if i == centre:
+			kit_door(mid, _g + 0.39, 3.46, 0.91, trim, PAL_OAK, true)
+			_muzeum_niepodleglosci_reveals(mid, 5.68, 5.3, 0.77, true, true)
+			# The slab begins inside the curved wall and rests on four close-set columns.
+			kit_face(-0.57)
+			kit_balcony(mid, _g + 5.19, 2.54, Balcony.IRON, PAL_IRON, trim, 2.05)
+			kit_face(0.0)
+			_lbox(mid, 0.37, 2.57, 1.03, foot, _g + 0.38, PAL_WARM_GRANITE)
+			for du: float in [-2.03, -1.34, 1.34, 2.03]:
+				kit_column(mid + du, 0.88, _g + 0.38, _g + 4.93, trim, 0.21, Order.CORINTHIAN)
+		elif i % 2 == 1:
+			_muzeum_niepodleglosci_reveals(mid, 1.42, 2.59, 0.53)
+			_muzeum_niepodleglosci_reveals(mid, 5.88, 5.0, 0.57, true, true)
+		elif i > 0 and i < MUZEUM_NIEPODLEGLOSCI_ARC - 1:
+			kit_pilaster(mid, _g + 4.86, eave - 0.72, trim, 0.69, 0.19)
+		var outer_edge := i == 0 or i == MUZEUM_NIEPODLEGLOSCI_ARC - 1
+		var top := _g + MUZEUM_NIEPODLEGLOSCI_EAVE if outer_edge else eave
+		if not outer_edge:
+			_wall(a, b, eave - 0.83, eave - 0.66, _b, MUZEUM_NIEPODLEGLOSCI_WALL.darkened(0.085))
+		_wall(a, b, foot, top, _b, MUZEUM_NIEPODLEGLOSCI_WALL)
+		if outer_edge:
+			var high := b if i == 0 else a
+			var uv := Vector2(-1.0, -1.0)
+			_tri(Vector3(a.x, top, a.y), Vector3(b.x, top, b.y), Vector3(high.x, eave, high.y),
+					Vector3(_b.x, 0.0, _b.y), MUZEUM_NIEPODLEGLOSCI_WALL, uv, uv, uv, eave - _g)
+
+
+## The garden front steps outward to a gabled middle, with a door between the taller bays.
+func _muzeum_niepodleglosci_garden(foot: float) -> void:
+	var origin := MUZEUM_NIEPODLEGLOSCI_O
+	kit_front(origin, origin + MUZEUM_NIEPODLEGLOSCI_U)
+	var ring := _lpoly([[6.5, -9.92], [6.5, -14.3], [5.05, -14.3], [5.05, -15.7],
+			[-5.05, -15.7], [-5.05, -14.3], [-6.5, -14.3], [-6.5, -9.92]])
+	var trim := MUZEUM_NIEPODLEGLOSCI_TRIM
+	var eave := _g + MUZEUM_NIEPODLEGLOSCI_BOW_EAVE
+	for i: int in [0, 6]:
+		_muzeum_niepodleglosci_elevations(ring[i], ring[i + 1], [0.57 if i == 0 else 0.43], false)
+	var mid := kit_front(ring[3], ring[4]) * 0.5
+	kit_door(mid, _g + 0.28, 3.72, 0.96, trim, PAL_OAK, true)
+	_muzeum_niepodleglosci_reveals(mid, 5.81, 4.32, 0.88, true, true)
+	for du: float in [-4.6, -1.62, 1.62, 4.6]:
+		kit_pilaster(mid + du, _g + 4.86, eave - 0.72, trim, 0.65, 0.19)
+	for du: float in [-3.18, 3.18]:
+		_muzeum_niepodleglosci_reveals(mid + du, 1.38, 2.42, 0.59)
+		_muzeum_niepodleglosci_reveals(mid + du, 5.95, 3.69, 0.65, true, true)
+	kit_cornice_ring(ring, eave - 0.31, trim, 0.31, 0.33)
+	_muzeum_niepodleglosci_weathering(ring, eave)
+	kit_face(-2.0)
+	kit_pediment(mid, 5.39, eave, 2.7, trim, MUZEUM_NIEPODLEGLOSCI_ROOF, 2.32)
+	_prism(ring, foot, eave, MUZEUM_NIEPODLEGLOSCI_WALL, Color.TRANSPARENT)
+
+
+## The corner pavilions keep their own short hips. A lower link fills each recessed end wall.
+func _muzeum_niepodleglosci_pavilions(foot: float) -> void:
+	var origin := MUZEUM_NIEPODLEGLOSCI_O
+	var axis := MUZEUM_NIEPODLEGLOSCI_U
+	var trim := MUZEUM_NIEPODLEGLOSCI_TRIM
+	var roof := MUZEUM_NIEPODLEGLOSCI_ROOF
+	var eave := _g + 11.1
+	for side: float in [-1.0, 1.0]:
+		for v: float in [-8.45, 8.35]:
+			kit_front(origin, origin + axis)
+			var u := side * 18.1
+			var ring := _rect(u, v, 2.8, 3.75)
+			_frustum(_ring_out(ring, 0.28), eave, _rect(u, v, 1.34, 2.17), _g + 14.4, roof)
+			_frustum(_rect(u, v, 1.34, 2.17), _g + 14.4, _rect(u, v, 0.25, 0.91), _g + 15.2,
+					roof.lightened(0.06), roof)
+			var c := _w(u, v)
+			_prism(_circle(c, 0.13, 6), _g + 15.16, _g + 15.62, PAL_DARK_STEEL, PAL_DARK_STEEL)
+			kit_cornice_ring(ring, eave - 0.32, trim, 0.32, 0.31)
+			_muzeum_niepodleglosci_weathering(ring, eave)
+			var face := 0 if v < 0.0 else 2
+			var outside := 3 if side < 0.0 else 1
+			_muzeum_niepodleglosci_elevations(ring[(face + 1) % 4], ring[face], [0.5], false)
+			_muzeum_niepodleglosci_elevations(ring[(outside + 1) % 4], ring[outside], [0.46 if v < 0.0 else 0.54], false)
+			_prism(ring, foot, eave, MUZEUM_NIEPODLEGLOSCI_WALL, Color.TRANSPARENT)
+		kit_front(origin, origin + axis)
+		var u := side * 17.73
+		var link := _rect(u, -0.05, 2.47, 4.68)
+		var link_eave := _g + 5.51
+		_hip(u, -0.05, 2.54, 4.66, link_eave, 0.65, roof)
+		var i := 3 if side < 0.0 else 1
+		var width := kit_front(link[(i + 1) % 4], link[i])
+		kit_door(width * 0.5, _g + 0.17, 2.66, 0.71, trim, PAL_DARK_DOOR)
+		for x: float in [width * 0.19, width * 0.79]:
+			_muzeum_niepodleglosci_reveals(x, 1.52, 1.98, 0.51)
+		kit_cornice_ring(link, link_eave - 0.2, trim, 0.2, 0.16)
+		_prism(link, foot, link_eave, MUZEUM_NIEPODLEGLOSCI_WALL, Color.TRANSPARENT)
+
+
+## Make a copper dormer shell around the same recessed sash used on the walls.
+func _muzeum_niepodleglosci_dormers(at: Vector2, out: Vector2, sill: float) -> void:
+	var save_o := _o
+	var save_a := _a
+	var save_b := _b
+	var roof := MUZEUM_NIEPODLEGLOSCI_ROOF
+	kit_front(at, at + Vector2(out.y, -out.x))
+	var top := _g + sill + 1.28
+	var body := _rect(0.0, -0.91, 0.64, 0.91)
+	_muzeum_niepodleglosci_reveals(0.0, sill, 0.96, 0.40)
+	_prism(body, _g + sill - 0.96, top, roof.darkened(0.12), Color.TRANSPARENT)
+	_hip(0.0, -0.91, 0.76, 1.03, top, 0.49, roof)
+	_o = save_o
+	_a = save_a
+	_b = save_b
+
+
+## Run a two-pitch roof from the bow to the deep rear hip. Lower transverse roofs meet its sides.
+func _muzeum_niepodleglosci_roofs(bow: PackedVector2Array, bow_break: PackedVector2Array) -> void:
+	var roof := MUZEUM_NIEPODLEGLOSCI_ROOF
+	var upper := roof.lightened(0.075)
+	var eave := _g + MUZEUM_NIEPODLEGLOSCI_EAVE
+	var shoulder := _g + 18.1
+	var high := _g + 21.8
+	var front_ridge := _w(0.0, 8.47)
+	var back_ridge := _w(0.0, -9.35)
+	var low_ring := _ring_out(bow, 0.23)
+	# The short ends of the bow cornice fall to the eaves where it meets the side ranges.
+	low_ring[0] = bow[0]
+	low_ring[-1] = bow[-1]
+	low_ring.append(_w(7.5, -10.32))
+	low_ring.append(_w(-7.5, -10.32))
+	var break_ring := bow_break.duplicate()
+	break_ring.append(_w(4.4, -12.85))
+	break_ring.append(_w(-4.4, -12.85))
+	var rise := func(i: int) -> float:
+		return _g + MUZEUM_NIEPODLEGLOSCI_BOW_EAVE if i > 0 and i < bow.size() - 1 else eave
+	var point := func(p: Vector2, y: float) -> Vector3:
+		return Vector3(p.x, y, p.y)
+	var slope := func(a: Vector3, b: Vector3, c: Vector3, colour: Color) -> void:
+		var n := (b - a).cross(c - a).normalized()
+		var uv := Vector2(-1.0, -1.0)
+		_tri(a, b, c, n if n.y > 0.0 else -n, colour, uv, uv, uv, -1.0)
+	for i in low_ring.size():
+		var j := (i + 1) % low_ring.size()
+		var a: Vector3 = point.call(low_ring[i], rise.call(i))
+		var b: Vector3 = point.call(low_ring[j], rise.call(j))
+		var c: Vector3 = point.call(break_ring[j], shoulder)
+		var d: Vector3 = point.call(break_ring[i], shoulder)
+		slope.call(a, b, c, roof)
+		slope.call(a, c, d, roof)
+		var p: Vector3 = point.call(front_ridge if i < bow.size() else back_ridge, high)
+		slope.call(d, c, p, upper)
+		if i == bow.size() - 1:
+			slope.call(c, point.call(back_ridge, high), p, upper)
+		elif i == low_ring.size() - 1:
+			slope.call(c, point.call(front_ridge, high), p, upper)
+	for side: float in [-1.0, 1.0]:
+		var u := side * 11.25
+		var hip := _rect(u - side * 0.7, -0.22, 3.30, 6.45)
+		_frustum(_rect(u - side * 0.37, -0.25, 4.78, 10.1), eave, hip, _g + 13.67, roof)
+		_frustum(hip, _g + 13.67, _rect(side * 7.45, 0.0, 3.12, 0.18), shoulder, upper, upper)
+		for v: float in [-8.02, 7.55]:
+			var out := _b * signf(v)
+			_muzeum_niepodleglosci_dormers(_w(side * 11.6, v), out, 12.8)
+		_ubox(u - 0.44, u + 0.44, -0.55, 0.55, _g + 16.75, _g + 19.26, MUZEUM_NIEPODLEGLOSCI_WALL)
+		_lbox(u, 0.0, 0.55, 0.65, _g + 19.26, _g + 19.46, MUZEUM_NIEPODLEGLOSCI_TRIM)
+	_hip(0.0, -11.1, 6.77, 3.64, _g + MUZEUM_NIEPODLEGLOSCI_BOW_EAVE, 3.32, roof)
+	for i: int in [2, 5, 8]:
+		var p := (bow[i] + bow[i + 1]) * 0.5
+		var out := (bow[i + 1] - bow[i]).normalized().orthogonal() * -1.0
+		_muzeum_niepodleglosci_dormers(p - out * 0.55, out, 15.2)
+
+
 # --- Pałac Mostowskich ----------------------------------------------------------------------
 
 ## Southeast front, with positive u along the facade and positive v into the forecourt.
