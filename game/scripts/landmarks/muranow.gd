@@ -836,81 +836,9 @@ func _hotel_saski_dormers(ring: PackedVector2Array) -> void:
 
 # --- Pokorna 2: the residential tower by Muranów ---------------------------------------------
 
-## F (2026-11-01): "Pokorna 2 looks strange, not as an apartment". OpenStreetMap has it as one
-## 57 m `apartments` outline (12 corners, a stepped 1970s block off Pokorna) and the plain
-## extrusion read as an office. Spec docs/landmarks/specs/pokorna2.md: the long faces take the
-## loggia skin S_SLAB (a window in every 3.6 m bay) plus a real balcony slab and railing on
-## every floor; the short faces stay plain; lift house and water tank on the flat roof. Unnamed.
-const POKORNA2_AT := Vector2(-2123.0, -2217.0)
-const POKORNA2_FLOOR := 2.85          # the S_SLAB shader's floor height
-const POKORNA2_PLASTER := Color("#d6c3ad")
-const POKORNA2_END := Color("#bda98f")
-const POKORNA2_SLAB := Color("#e8e2d6")
-const POKORNA2_RAIL := Color("#6f8f95")
-
-
-func _find_pokorna2() -> void:
-	var q := _outline_at(POKORNA2_AT)
-	if q.size() < 3:
-		return
-	_add_site("pokorna2", [_largest(Geometry2D.offset_polygon(q, 3.0, Geometry2D.JOIN_MITER))])
-	sites[-1]["outline"] = q
-
-
-func _build_pokorna2(site: Dictionary) -> void:
-	var poly := _simplify(site["outline"], 0.6)
-	if poly.size() < 3:
-		return
-	_g = _ground_under(poly)
-	var g := _g
-	var floors := 20
-	var top := g + POKORNA2_FLOOR * floors
-	for i in poly.size():
-		var a := poly[i]
-		var b := poly[(i + 1) % poly.size()]
-		var long_face := a.distance_to(b) >= 8.0
-		_mode = M_SKIN + float(S_SLAB) / 16.0 if long_face else M_STONE
-		_wall(a, b, g - 0.4, top, _out(poly, a, b), POKORNA2_PLASTER if long_face else POKORNA2_END)
-	_mode = M_STONE
-	_cap(poly, top, Color("#8c8a84"))
-	# A balcony slab with a railing on every floor above the first, along each long face, held
-	# 0.8 m short of the corners so neighbouring faces' balconies never cross.
-	for i in poly.size():
-		var a := poly[i]
-		var b := poly[(i + 1) % poly.size()]
-		var len := a.distance_to(b)
-		if len < 8.0:
-			continue
-		var d := (b - a) / len
-		var o := _out(poly, a, b)
-		var a2 := a + d * 0.8
-		var b2 := b - d * 0.8
-		var slab := PackedVector2Array([a2, b2, b2 + o * 1.0, a2 + o * 1.0])
-		if Geometry2D.is_polygon_clockwise(slab) != Geometry2D.is_polygon_clockwise(poly):
-			slab.reverse()
-		for n in range(1, floors):
-			var y := g + POKORNA2_FLOOR * n
-			_prism(slab, y, y + 0.15, POKORNA2_SLAB, POKORNA2_SLAB, M_STONE, M_STONE)
-			_wall(a2 + o * 1.0, b2 + o * 1.0, y + 0.15, y + 0.95, o, POKORNA2_RAIL)
-	# The roof: a lift house on the longest face's middle and a water tank beside it.
-	var best := 0
-	var longest := 0.0
-	for i in poly.size():
-		var el := poly[i].distance_to(poly[(i + 1) % poly.size()])
-		if el > longest:
-			longest = el
-			best = i
-	var e0 := poly[best]
-	var e1 := poly[(best + 1) % poly.size()]
-	var dd := (e1 - e0).normalized()
-	var oo := _out(poly, e0, e1)
-	var mid := (e0 + e1) * 0.5 - oo * 3.0
-	_prism(PackedVector2Array([mid - dd * 3.0 - oo * 2.0, mid + dd * 3.0 - oo * 2.0, mid + dd * 3.0 + oo * 2.0, mid - dd * 3.0 + oo * 2.0]),
-			top, top + 3.2, POKORNA2_PLASTER.darkened(0.06), Color("#7d7b75"), M_STONE, M_STONE)
-	var tank := mid + dd * 7.0
-	_prism(_square(tank, 1.6), top, top + 2.4, Color("#9aa3a8"), Color("#7d8388"), M_STONE, M_STONE)
-	_collide(poly)
-	_mode = M_STONE
+## Apartamenty Murano (Pokorna 2, on Stawki; site key `pokorna2`) is built by the modern-flats
+## builder at the end of this file (2026-11-28; F, 2026-11-01: "Pokorna 2 looks strange, not as
+## an apartment": it was one tower under a loggia skin).
 
 
 # --- Kino Muranów: the cinema under the arcaded block on Andersa ---------------------------
@@ -2692,6 +2620,259 @@ func _ip_dome(outline: PackedVector2Array) -> void:
 			var col := IP_DOME if (i + j) % 2 == 0 else IP_DOME.darkened(0.04)
 			_quad(a, b, d, e, nrm, col)
 	_collide(ring)
+
+
+# --- Modern flats (2026-11-28): Słomińskiego 5 and 7, Apartamenty Murano -----------------------
+
+## One builder for the blocks of flats of 2005-2012 north of Muranów, written by the facade recipe
+## (docs/design/facade-kit.md section 9). A site is its mapped parts; each part is lofted to its
+## own height and every wall is dressed by a `look`:
+##   wall, frame, accent (the balcony fronts), roof: colours;  rail: `Rail` kind of the balconies
+##   floor: storey height;  ground: the shop floor's height (0: flats to the ground)
+##   unit, unit_w: the bay rhythm as a `kit_rhythm` list repeated every unit_w metres; a bay of
+##       1.5 is a loggia bay, any other a window
+##   bands: true draws one balcony band across each street face on every floor instead of loggias
+##   bars: the windows' glazing bars
+##   fronts: [outward plan direction, style] of the faces the player sees from a street:
+##       "full" dressed windows with loggias or the balcony band, "windows" dressed windows only,
+##       "stacks" the loggia stacks (or bands) alone on the tower skin. Every other face is the
+##       punched-window tower skin with no parts (recipe: triangles go where the eye lands)
+##   skin_over (optional): parts this tall or taller are all skin (a tower shaft)
+##   panel (optional): [colour, first floor, last floor]: a field of another material (brick)
+##       across the "full" fronts on those floors, behind the windows
+## Site finding by a box of the map (`_mf_find`); the boxes are also bake_sectors.py SITE_AREAS.
+const S7_BOX := Rect2(-2215.0, -2560.0, 90.0, 92.0)
+const S5_BOX := Rect2(-2125.0, -2592.0, 105.0, 72.0)
+const S7_LOOK := {
+	"wall": Color("#dcdcd6"), "frame": Color("#4d5459"), "accent": Color("#9fb4c2"), "roof": Color("#8b8d8c"),
+	"rail": Rail.GLASS, "floor": 3.0, "ground": 4.4, "unit": [1.5, 1, 1], "unit_w": 9.6, "bands": false,
+	"bars": Bars.NONE, "fronts": [[Vector2(-0.26, -0.97), "full"], [Vector2(0.26, 0.97), "stacks"]],
+}
+const S5_LOOK := {
+	"wall": Color("#eeede8"), "frame": Color("#eeede8"), "accent": Color("#f4f3ee"), "roof": Color("#8d8f8e"),
+	"rail": Rail.SOLID, "floor": 3.0, "ground": 4.6, "unit": [1, 1, 1], "unit_w": 9.9, "bands": true,
+	"bars": Bars.NONE, "fronts": [[Vector2(-0.26, -0.97), "windows"], [Vector2(0.26, 0.97), "stacks"]],
+	"skin_over": 60.0,
+}
+const MURANO_BOX := Rect2(-2285.0, -2298.0, 180.0, 146.0)
+const MURANO_LOOK := {
+	"wall": Color("#e9e7e0"), "frame": Color("#f3f2ed"), "accent": Color("#4b4e52"), "roof": Color("#9c9a94"),
+	"rail": Rail.SCREEN, "floor": 2.95, "ground": 4.2, "unit": [1, 1, 1.5], "unit_w": 9.8, "bands": false,
+	"bars": Bars.NONE, "fronts": [[Vector2(0.46, 0.89), "full"], [Vector2(-0.89, 0.46), "stacks"]],
+	"skin_over": 30.0, "skin_under": 12.0, "panel": [Color("#8a4b42"), 1, 4],
+	# The LoD2 roof levels (massing_parts.py --heights, 2026-11-28) and the 3D view: three of the
+	# outlines are a block with a tower on its end, and the map's one height fits only one of them.
+	"cuts": [
+		[[Vector2(-2258.4, -2207.7), Vector2(-2269.6, -2220.0), Vector2(-2249.2, -2238.3), Vector2(-2238.1, -2226.0)], 46.6],
+		[[Vector2(-2144.4, -2290.9), Vector2(-2136.0, -2274.7), Vector2(-2159.8, -2262.5), Vector2(-2168.2, -2278.7)], 56.3],
+		[[Vector2(-2136.5, -2284.1), Vector2(-2115.2, -2242.6), Vector2(-2125.9, -2237.1), Vector2(-2147.2, -2278.6)], 6.9],
+		[[Vector2(-2107.4, -2215.6), Vector2(-2121.5, -2208.4), Vector2(-2128.2, -2221.6), Vector2(-2114.2, -2228.8)], 55.6],
+		[[Vector2(-2123.0, -2211.8), Vector2(-2131.5, -2207.4), Vector2(-2136.6, -2217.4), Vector2(-2128.1, -2221.8)], 44.0],
+		[[Vector2(-2106.8, -2222.3), Vector2(-2116.8, -2217.2), Vector2(-2122.2, -2227.7), Vector2(-2112.1, -2232.8)], 34.1],
+	],
+	"rest": [[Vector2(-2246.0, -2185.0), 26.0], [Vector2(-2119.0, -2220.0), 22.0]],
+}
+const S5_BLUE := Color("#4f79ad")   # the tower's glass base and crown corner (Street View 2024)
+
+
+## Registers `key` with every mapped part of 10 m or more whose centre lies in `box`.
+func _mf_find(key: String, box: Rect2) -> void:
+	var zone: Array = []
+	var parts: Array = []
+	for bld in data["buildings"]:
+		var q := _pts(bld["p"])
+		if q.size() >= 3 and box.has_point(_centre(q)) and float(bld["h"]) >= 10.0:
+			zone.append(q)
+			parts.append(bld)
+	if parts.is_empty():
+		push_error("%s: no mapped part of 10 m or more in its box: re-measure the box" % key)
+		return
+	_add_site(key, zone)
+	if not sites.is_empty() and sites[-1]["key"] == key:
+		sites[-1]["parts"] = parts
+
+
+func _find_pokorna2() -> void:
+	_mf_find("pokorna2", MURANO_BOX)
+
+
+## Apartamenty Murano (spec docs/landmarks/specs/pokorna2.md): white blocks of six storeys on
+## Stawki with a red brick field across the middle floors of their street fronts, dark-railed
+## loggias, shops behind piers at the pavement, and the white towers behind them.
+func _build_pokorna2(site: Dictionary) -> void:
+	_mf_site(site, MURANO_LOOK)
+
+
+func _find_slominskiego7() -> void:
+	_mf_find("slominskiego7", S7_BOX)
+
+
+func _find_slominskiego5() -> void:
+	_mf_find("slominskiego5", S5_BOX)
+
+
+## Słomińskiego 7 (spec docs/landmarks/specs/slominskiego7.md): two pale grey 18-storey towers
+## on the street with glass-fronted loggia stacks, stepping down to seven-storey wings behind.
+func _build_slominskiego7(site: Dictionary) -> void:
+	_mf_site(site, S7_LOOK)
+
+
+## Słomińskiego 5 (spec docs/landmarks/specs/slominskiego5.md): the white block with a balcony
+## band on every floor curving along the street, its gate, and the tower at its east end on a
+## blue glass base with a blue glass corner at the crown.
+func _build_slominskiego5(site: Dictionary) -> void:
+	var parts: Array = site["parts"]
+	_mf_site(site, S5_LOOK)
+	# The tower's blue glass: its two tallest parts' first five floors, and a crown band.
+	var g := _g
+	for bld in parts:
+		var h := float(bld["h"])
+		if h < 60.0:
+			continue
+		var poly := kit_ccw(_simplify(_pts(bld["p"]), 0.5))
+		var skin := Geometry2D.offset_polygon(poly, 0.25)
+		if skin.size() != 1:
+			continue
+		_prism(skin[0], g - 0.3, g + 19.6, S5_BLUE, Color(0, 0, 0, 0), M_SKIN + float(S_GRID) / 16.0)
+		_prism(skin[0], g + h - 6.2, g + h + 0.4, S5_BLUE, S5_LOOK["roof"], M_SKIN + float(S_GRID) / 16.0, M_STONE)
+	_mode = M_STONE
+
+
+## Builds every part of a modern-flats site by `look`; `_g` is left at the site's ground.
+func _mf_site(site: Dictionary, look: Dictionary) -> void:
+	var parts: Array = site["parts"]
+	_g = INF
+	for bld in parts:
+		_g = minf(_g, _ground_under(_pts(bld["p"])))
+	var g := _g
+	for bld in parts:
+		var poly := kit_ccw(_simplify(_pts(bld["p"]), 1.0))
+		if poly.size() < 3:
+			continue
+		var foot := float(bld.get("mh", 0.0))
+		var y0 := g + (foot if foot > 6.0 else 0.0)
+		for vol: Array in _mf_volumes(poly, float(bld["h"]), look):
+			_mf_part(vol[0], g, y0, g + float(vol[1]), look)
+		_collide(poly)
+	_mode = M_STONE
+
+
+## A mapped part as the volumes the LoD2 roofs and the 3D view show: [[ring, height]].
+## One outline is often a block with a tower on its end, and the map's one height is the
+## tower's (or the block's): the look's "cuts" ([[four corners, height]], measured by
+## tools/massing_parts.py --heights) are taken out of the part in turn, each at its own height,
+## and the rest stands at the part's height or at the look's "rest" ([[a point in the part,
+## height]]) for it.
+func _mf_volumes(poly: PackedVector2Array, h: float, look: Dictionary) -> Array:
+	for rest: Array in look.get("rest", []):
+		if Geometry2D.is_point_in_polygon(rest[0], poly):
+			h = float(rest[1])
+	var out: Array = []
+	var left: Array = [poly]
+	for cut: Array in look.get("cuts", []):
+		var rect := PackedVector2Array(cut[0])
+		var next: Array = []
+		for piece: PackedVector2Array in left:
+			for hit: PackedVector2Array in Geometry2D.intersect_polygons(piece, rect):
+				if not Geometry2D.is_polygon_clockwise(hit) and _area(hit) > 12.0:
+					out.append([kit_ccw(_simplify(hit, 0.5)), float(cut[1])])
+			for rem: PackedVector2Array in Geometry2D.clip_polygons(piece, rect):
+				if not Geometry2D.is_polygon_clockwise(rem) and _area(rem) > 12.0:
+					next.append(kit_ccw(_simplify(rem, 0.5)))
+		left = next
+	for piece: PackedVector2Array in left:
+		out.append([piece, h])
+	return out
+
+
+## One part: walls from `y0` (over the ground `g` for a part that bridges a gate) to `top`, the
+## faces dressed by `look`, a roof with a parapet and a plant room.
+func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: Dictionary) -> void:
+	var wall: Color = look["wall"]
+	var bridged := y0 > g + 0.5
+	var n := poly.size()
+	for i in n:
+		var a := poly[i]
+		var b := poly[(i + 1) % n]
+		if a.distance_to(b) < 0.05:
+			continue
+		var out := _out(poly, a, b)
+		var width := kit_front_out(a, b, out)
+		var style := ""
+		for f: Array in look["fronts"]:
+			if out.dot(f[0]) > 0.6:
+				style = f[1]
+		if top - g >= float(look.get("skin_over", INF)) or top - g < float(look.get("skin_under", 0.0)):
+			style = ""   # a tower shaft stays all skin, and so does a low podium
+		var field := Vector2.ZERO   # the panel's band on this face (y from, y to)
+		if style != "" and width >= 2.6:
+			field = _mf_face(width, g, y0, top, look, style, bridged)
+		# Faces off the street carry no parts: the punched-window tower skin draws their floors.
+		_mode = M_STONE if style in ["full", "windows"] else M_SKIN + float(S_PUNCHED) / 16.0
+		var base := y0 - (0.0 if bridged else 0.4)
+		if field.y > field.x:
+			_wall(_w(0.0, 0.0), _w(width, 0.0), base, field.x, _b, wall)
+			_wall(_w(0.0, 0.0), _w(width, 0.0), field.x, field.y, _b, look["panel"][0])
+			_wall(_w(0.0, 0.0), _w(width, 0.0), field.y, top, _b, wall)
+		else:
+			_wall(_w(0.0, 0.0), _w(width, 0.0), base, top, _b, wall)
+	_mode = M_STONE
+	_cap(poly, top, look["roof"])
+	if bridged:
+		_soffit(poly, y0, wall.darkened(0.3))
+	_parapet(poly, top, 0.7, wall)
+	var plant := Geometry2D.offset_polygon(poly, -3.2)
+	if plant.size() == 1 and _area(plant[0]) > 30.0 and top - g >= 12.0:   # no plant room on a podium
+		_prism(_simplify(plant[0], 0.8), top, top + 2.6, wall.darkened(0.14), (look["roof"] as Color).darkened(0.1), M_STONE, M_STONE)
+
+
+## One face on the current front in `style` (see `fronts`): the shop floor's glazing on a part
+## that stands on the ground, then every floor in the look's rhythm. Returns the look's panel
+## band on this face (y from, y to) for the wall behind, or zero.
+func _mf_face(width: float, g: float, y0: float, top: float, look: Dictionary, style: String, bridged: bool) -> Vector2:
+	var wall: Color = look["wall"]
+	var floor_h: float = look["floor"]
+	var ground: float = look["ground"]
+	var first := y0 + 0.3 if bridged else g + (ground if ground > 0.0 else 0.6)
+	if not bridged and ground > 0.0 and width >= 8.0:
+		kit_shop_band(0.3, width - 0.3, g + 0.4, g + ground - 0.8, 3.3, PAL_GLASS_STEEL)
+		kit_ledge(0.45, width - 0.45, g + ground - 0.55, 0.3, wall.darkened(0.12), 0.1)
+	var widths := _mf_units(width - 0.8, float(look["unit_w"]), look["unit"])
+	var cols := kit_rhythm(0.4, width - 0.4, widths)
+	var floors := floori((top - 0.5 - first) / floor_h)
+	if floors < 1 or cols.is_empty():
+		return Vector2.ZERO
+	var band := Vector2.ZERO
+	kit_flat(float(look["unit_w"]) * 0.67)
+	var bands: bool = look["bands"] and style != "windows" and width >= 6.0
+	var rail: Rail = look["rail"]
+	if style == "full" and look.has("panel") and floors > int(look["panel"][2]) + 1:
+		var field: Array = look["panel"]
+		band = Vector2(first + floor_h * int(field[1]), first + floor_h * (int(field[2]) + 1))
+	for k in floors:
+		var y := first + floor_h * k
+		if bands:
+			kit_balcony_run(0.25, width - 0.25, y + 0.1, rail, look["accent"], wall.darkened(0.08), 1.1, wall)
+		for c in cols.size():
+			if is_equal_approx(float(widths[c]), 1.5) and style != "windows":
+				kit_loggia(cols[c], y + 0.1, floor_h - 0.35, 1.5, rail, look["accent"], wall)
+			elif style != "stacks":
+				kit_casement(cols[c], y + 0.95, 1.5, 0.8, look["frame"], PAL_GLASS_DARK, look["bars"], false)
+	kit_shade(0.0, width, top - 0.05, 0.4, wall)
+	return band
+
+
+## `unit` (a `kit_rhythm` list) repeated as often as `length` holds units `unit_w` metres wide;
+## a face too short for one unit gets plain bays about 3.4 m wide.
+func _mf_units(length: float, unit_w: float, unit: Array) -> Array:
+	var out: Array = []
+	if length < unit_w * 0.85:
+		for k in maxi(1, floori(length / 3.4)):
+			out.append(1)
+		return out
+	for k in maxi(1, roundi(length / unit_w)):
+		out.append_array(unit)
+	return out
 
 
 # --- Intraco (Stawki 2, 1975; docs/landmarks/specs/intraco.md) --------------------------------

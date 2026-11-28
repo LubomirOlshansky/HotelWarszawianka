@@ -1576,6 +1576,7 @@ func _end_match() -> void:
 	order["stage"] = "done"
 	var won: int = order["won"]
 	var flew := bool(order["flew"])
+	result = Result.GOLD if won >= 2 else Result.SILVER  # Kuba's chapter: a won match is gold, a lost one silver
 	var r := cz_pay(float(order["road"]), true)
 	var m := match_pay(won, flew)
 	var zl := int(r["zl"]) + int(m["zl"])
@@ -1628,6 +1629,7 @@ func _quit_words() -> Array:
 
 ## The run fails by itself (the drop sold out, the bike in the air): the words, then the end.
 func _fail(words: Array) -> void:
+	result = Result.NONE  # no match played: the questline stays open, Kuba rings again
 	hud.toast(str(words[0]), str(words[1]))
 	if log_on:
 		print("trend job: %s" % words[1])

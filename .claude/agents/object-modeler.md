@@ -79,9 +79,14 @@ checks and city shots took most of a 55-minute build, so the lane session runs t
    skip list, as `UP_BLOCK`); the turntable builds the site alone and cannot show it.
 2. The turntable: `tools/turntable.sh KEY` (about 80 s); open the sheet and say per identity
    feature of the spec: there, missing or off.
-3. When the brief names references: `python3 -I tools/refs_compare.py KEY [--slug=SLUG]`
-   (3D Tiles renders over the turntable, `refs/SLUG/KEY_vs_refs.png`); open it and fix what
-   differs within the spec's values. It holds Google imagery: never attach it or copy it out
+3. Always, new build or refit (F, 2026-11-28): `python3 -I tools/refs_compare.py KEY [--slug=SLUG]`
+   (3D Tiles renders over the turntable, `refs/SLUG/KEY_vs_refs.png`); open it and go through
+   the spec's volumes table row by row, the top pair first: every volume there, at its height,
+   with its setbacks and roof, and no neighbour's building in this site's dress. No renders in
+   `refs/SLUG/3dtiles/` or no volumes table in the spec (`python3 -I tools/check_spec.py
+   docs/landmarks/specs/KEY.md` fails with S5): stop and return it as an escalation, do not
+   build from the mapped outlines alone. Fix what differs within the spec's values; a volume
+   the spec does not have is an escalation. It holds Google imagery: never attach it or copy it out
    of `refs/`.
 4. A new site on an unnamed OSM outline: its box in `tools/bake_sectors.py` `SITE_AREAS`, then
    `python3 -I tools/bake_sectors.py`, or the runtime city draws nothing there.

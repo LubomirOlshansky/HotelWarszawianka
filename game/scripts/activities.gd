@@ -46,6 +46,8 @@ const Activity := preload("res://scripts/activity.gd")
 signal run_started(a: Activity)
 ## A run of the kit ended: `how` is the activity's `end_how`, `seconds` its time in the run.
 signal run_ended(a: Activity, how: String, seconds: float)
+## A ringing call was answered: `choice` "taken", "declined" or "rang_out" (play_stats.gd `call`).
+signal call_answered(a: Activity, choice: String)
 
 ## main.gd's test for everything outside the kit; true when nothing there holds the player.
 var world_free: Callable = func() -> bool: return true
@@ -81,6 +83,7 @@ func add(a: Activity, world := Callable()) -> void:
 	a.on_start = _started.bind(a)
 	a.on_end = _ended.bind(a)
 	a.on_ring = _rang.bind(a)
+	a.on_call = func(choice: String) -> void: call_answered.emit(a, choice)
 	_hear_abort(a)
 
 

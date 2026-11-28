@@ -1213,18 +1213,21 @@ func _answer(i: int) -> void:
 	_enter(door_result(quiz_right))
 
 
-## The verdict: "in" (all three right), "out" (a wrong answer: "Nie tym razem. Wróć później.",
+## The `verdict`: "in" (all three right), "out" (a wrong answer: "Nie tym razem. Wróć później.",
 ## Mati's plan C, half the fare); the pay.
-func _enter(result: String) -> void:
-	var p := pay_for(result == "in")
-	last_pay = {"zl": p[0], "respect": p[1], "result": result, "right": quiz_right}
+func _enter(verdict: String) -> void:
+	# Mati's chapter (and the secret rave): turned away is no result, so he rings again; in is silver,
+	# a perfect door (all three right) gold.
+	result = Result.NONE if verdict == "out" else (Result.GOLD if quiz_right >= 3 else Result.SILVER)
+	var p := pay_for(verdict == "in")
+	last_pay = {"zl": p[0], "respect": p[1], "result": verdict, "right": quiz_right}
 	if wallet != null:
 		wallet.pay(p[0], p[1], "rave")
-	_say("door_ok" if result == "in" else "door_out")
+	_say("door_ok" if verdict == "in" else "door_out")
 	var place: String = "Smoła" if kind == "smola" else "rave"
 	var pl := ""
 	var en := ""
-	match result:
+	match verdict:
 		"in":
 			raves += 1
 			pl = "%d na 3. Bramkarz kiwa głową, Mati znika w tłumie. Na odchodne: „Dzięki! Za kurs %d zł. Widzimy się o świcie.” +%d szacunku." % [quiz_right, p[0], p[1]]
@@ -1234,15 +1237,15 @@ func _enter(result: String) -> void:
 			pl = "Bramkarz patrzy na ciebie trzy długie sekundy. „Nie tym razem. Wróć później.” Mati wzdycha: „Kebab i do domu. Plan C.” Płaci za kurs %d zł." % p[0]
 			en = "The bouncer looks at you for three long seconds. \"Not this time. Come back later.\" Mati sighs: \"A kebab and home. Plan C.\" He pays %d zł for the ride." % p[0]
 	stage = Stage.RESULT
-	var title := ("SMOŁA" if kind == "smola" else "SEKRETNY RAVE") if result != "out" else "NIE DZIŚ"
-	var title_en := ("SMOŁA" if kind == "smola" else "SECRET RAVE") if result != "out" else "NOT TONIGHT"
-	if result != "out" and enter_club.is_valid():
+	var title := ("SMOŁA" if kind == "smola" else "SEKRETNY RAVE") if verdict != "out" else "NIE DZIŚ"
+	var title_en := ("SMOŁA" if kind == "smola" else "SECRET RAVE") if verdict != "out" else "NOT TONIGHT"
+	if verdict != "out" and enter_club.is_valid():
 		pl += " " + entry_note()[0]
 		en += " " + entry_note()[1]
-	var pay_card: bool = result != "out" and enter_club.is_valid()
+	var pay_card: bool = verdict != "out" and enter_club.is_valid()
 	var buttons := PackedStringArray(["PŁACĘ %d ZŁ|PAY %d ZŁ" % [ENTRY, ENTRY], "POTEM|LATER"]) if pay_card else PackedStringArray(["OK"])
 	show_card([title, title_en], [pl, en], buttons, PAY_LIFE if pay_card else RESULT_LIFE)
-	_log("%s: %s, %d/3 right, +%d zł +%d respect" % [place, result, quiz_right, p[0], p[1]])
+	_log("%s: %s, %d/3 right, +%d zł +%d respect" % [place, verdict, quiz_right, p[0], p[1]])
 
 
 ## The door's ticket line under the result: the price and the house rule, a sticker over the

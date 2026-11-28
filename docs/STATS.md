@@ -50,6 +50,9 @@ of git (CLAUDE.md: no keys in tracked files).
 | `activity_start` / `activity_end` | activity, job, how (done/quit/timeout/ended; a street race says won/lost/quit from 2026-11-23), duration_s, t_play_s | which jobs and quests are played and finished |
 | `first_job` | stage (start / end), activity, how, t_play_s (once per install each) | the drop between the guide's beats, the first job and its completion |
 | `chase_end` | how, t_play_s | police chases |
+| `call` | id, activity, choice, t_play_s | each answer to a ringing call: taken, declined, rang_out (`id` the questline it invites to) |
+| `chapter_start` | id, n, order, replay, t_play_s | a story chapter's run starts (`order`: chapters done before it) |
+| `chapter_done` | id, n, order, result, replay, duration_s, t_play_s | a chapter's run ends with a result: silver (finished) or gold (won) |
 | `discover` | kind (district/egg/napkin), id, t_play_s | exploration (napkin: a LISTA line ticked, napkin.gd) |
 | `garage` | action (visit/paint/upgrade), id | the garage |
 | `heli_landed` | t_play_s | the helicopter |
