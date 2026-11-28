@@ -653,6 +653,12 @@ const INFO := {
 	"crown_point": ["Crown Point",
 			"Zaokrąglony szklany narożnik przy Prostej. Pierwszy z Crownów.",
 			"A rounded glass corner on Prosta. The first of the Crowns."],
+	"wola_center": ["Wola Center",
+			"Dwie grafitowe wieże i szklany dach nad patio.",
+			"Twin graphite towers flank a glass-roofed atrium."],
+	"v_tower": ["V Tower",
+			"Dawna Warta Tower przy Chmielnej. Wieża pośród dziedzińców.",
+			"The former Warta Tower on Chmielna rises among courtyards."],
 	"oxygen": ["Oxygen",
 			"Zaokrąglone narożniki, pasy okien, a z góry tarasy.",
 			"Rounded corners, ribbons of windows and terraces on top."],
@@ -2048,6 +2054,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_crown_tower(s)
 			"crown_point":
 				_build_crown_point(s)
+			"wola_center":
+				_build_wola_center(s)
+			"v_tower":
+				_build_v_tower(s)
 			"mostowski":
 				_build_mostowski(s)
 			"hotel_saski":
