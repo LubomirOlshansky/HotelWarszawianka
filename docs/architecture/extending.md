@@ -95,6 +95,10 @@ changing a proportion of an existing part or a palette value (it moves every lan
 it: before and after shots of each), and any look that would need the building shader (it has no
 budget; decisions.md).
 
+New buildings follow the recipe in docs/design/facade-kit.md section 9 (what the eye reads, in
+order, and its cost) with the lean parts (`kit_casements`, `kit_rhythm`, `kit_balcony_run`,
+`kit_loggia`), and show `tools/closeups.sh KEY`'s facade sheet next to the turntable.
+
 A Sonnet `object-modeler` uses the kit and escalates when a part is missing; the session that
 wrote the spec adds the style.
 

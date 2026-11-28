@@ -125,17 +125,26 @@ photos say goes into the spec as values. Sections, every value filled:
    setbacks.
 3. **Facade, base to top**: the base (arcade, plinth, shop glass, entrance, steps), the middle
    (window grid: bays per face, storey bands, recess depth, piers or fins), the top (cornice,
-   attic, parapet). Window rhythm in bays and storeys, not "some windows".
+   attic, parapet). Window rhythm in bays and storeys, not "some windows". **Each street front's
+   bays are written as a `kit_rhythm` list counted on Street View** (`[2, 1, 1, -1, 1, 1, 2]`:
+   wide, narrow, a blind stair bay as a negative), with the frame colour and glazing bars of
+   its windows (`Bars.CROSS`, white) and where the balconies or loggias stack; an even
+   `width / 3.5` grid is allowed only on courtyard and back faces
+   (docs/design/facade-kit.md section 9, the recipe).
 4. **Roof**: shape, crown, skylights, plant, spire, flagpole, counted and placed from a top view
    (the 3D Tiles `*_top.png`, or `ortho.jpg`), not guessed; the section names the file it read.
 5. **Colour and material**: sampled from the daylight photos, then mapped to the art bible's
    palette (the game's colours stay calmer than the photo); which material code each part uses.
+   **Three colours named apart: wall, one accent, the window frames.** Calming must not merge
+   them: a trim within 10 % of the wall's lightness is invisible at the game's zoom.
 6. **Ground and night**: what stands at its foot (steps, a forecourt, a canopy, the sign under
    a parody name), what lights up at night.
 7. **Detail level and budget** (below), and the shots to take.
 8. **Parts table**: one row per part (id, shape, size, position, material code, which identity
    feature it serves). The builder names its functions after the part ids, and a failed check
-   or a reviewer's fix points at a row, not at prose. Windows, balconies, ledges, cornices,
+   or a reviewer's fix points at a row, not at prose. **Ordinary windows are `kit_casements`,
+   balconies `kit_balcony_run`, loggias `kit_loggia` (the lean parts, 6 to 20 triangles); the box
+   styles of `kit_window` only where real stone shows (a pediment, a hood, an arch).** Windows, balconies, ledges, cornices,
    pilasters, columns, pediments, porticos and lanterns are **facade kit parts**
    (`docs/design/facade-kit.md`): the shape cell names the part and its style
    (`kit_window SILL_HEAD`, `kit_balcony IRON`), and the material cell a palette name
@@ -157,7 +166,8 @@ The spec lives at `docs/landmarks/specs/<slug>.md`, and `tools/check_spec.py` (a
 **Detail costs triangles, not draw calls.** The phone's frame grows with draw calls
 (DEVELOPMENT.md "Performance budgets"), so detail goes into the one shared building material
 through the landmark material codes (no draw call of its own), merged into the site's mesh.
-Budgets in triangles: L2 up to ~3,000, L3 up to ~8,000 a site (the Palace and the stadium may go
+Budgets in triangles (a spec value by level, never raised after the build to make the check
+pass: a site over its level says why in the spec): L2 up to ~3,000, L3 up to ~8,000 a site (the Palace and the stadium may go
 higher, named in the spec); the site's triangle budget goes into `BUDGET` in `game/tools/check_mesh_quality.gd` in the same change (a site without an entry fails the check).
 No new material, light or MultiMesh without a measured before/after draw-call count. Window
 grids belong in `building.gdshader`'s window rhythm, not one mesh per window.
@@ -217,6 +227,14 @@ kind repeated across the whole map gets one MultiMesh. No new node, material or 
   sheet is `shots/turntable_KEY/KEY_turntable.png`; open it and look, then take matched shots for
   the sides that need a closer look. A kept skin (a SKINS entry, LoD2's mass recoloured) works the same:
   the sheet shows its LoD2 building alone, in the skin.
+- **The facade sheet is the second look**: `tools/closeups.sh KEY` (about a minute) renders the
+  four sides at the driving camera's zoom, by day and at night, on
+  `shots/closeups_KEY/KEY_closeups.png`. The turntable shows the model 250 px wide: right for
+  massing and the roof, blind to windows. Put each day tile beside the Street View of that side
+  and answer the five questions of docs/design/facade-kit.md section 9 (windows read as windows;
+  the bay count and grouping; wall, accent and frame apart; balconies in place; night by flat).
+  A "no" is fixed before the pull request; the sheet goes into the PR and to F with the turntable
+  (it holds no Google imagery).
 - **Show the turntable to F**: every "model done" reply opens with the turntable sheet, attached,
   and says in a line what it shows; city shots come after it. F judges the whole model from it
   (F, 2026-11-16: "why you do not show turntables after the modeling done"). When the thread
