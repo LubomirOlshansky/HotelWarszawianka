@@ -833,6 +833,18 @@ const INFO := {
 	"targowa33a": ["Pasaż Handlowy Targowa 33A",
 			"Dwukondygnacyjny pasaż handlowy w głębi kwartału przy Targowej.",
 			"A low two-storey trade podium tucked inside the Targowa block."],
+	"rainbow_center": ["Rainbow Center",
+			"Biurowiec w tęczowe pasy na rogu Okrzei i Jagiellońskiej.",
+			"A rainbow-banded office block on the Okrzei and Jagiellońska corner."],
+	"pod_sowami": ["Kamienica pod Sowami",
+			"Biała secesyjna kamienica z narożną kopułką przy Okrzei.",
+			"A white Art Nouveau corner tenement with a domed bay on Okrzei."],
+	"manufaktura_praska": ["Manufaktura Praska",
+			"Nowy kwartał przy Okrzei: ciemna rama, tarasy i mansardowy dach.",
+			"A new block on Okrzei with a dark frame grid, balconies and mansard."],
+	"na_okrzei": ["Na Okrzei",
+			"Ceglany apartamentowiec na kamiennym cokole ze szklanymi balkonami.",
+			"A red-brick apartment block on a stone base with glass balconies."],
 	"powszechny": ["Teatr Powszechny im. Zygmunta Hübnera",
 			"Przy Zamoyskiego 20 praska scena nosi imię Zygmunta Hübnera. Wysoka wieża nad dachem mieści sceniczne dekoracje.",
 			"At Zamoyskiego 20, Praga's theatre bears Zygmunt Hübner's name. The tower above the roof holds the stage scenery."],
@@ -1491,6 +1503,9 @@ func _find_sites() -> void:
 	_find_gpxz()
 	# Pokorna 2 (F, 2026-11-01): the 57 m residential block by Muranów, a model with balconies.
 	_find_pokorna2()
+	# Słomińskiego 5 and 7 (F, 2026-11-28): the flats north of Gdański Business Center, by the facade recipe.
+	_find_slominskiego7()
+	_find_slominskiego5()
 	# I Oddział PKO (F's photo, 2026-11-09): the first branch on Marszałkowska, rebuilt as one block.
 	_find_pko_branch()
 	_find_dekalog_estate()
@@ -1643,6 +1658,10 @@ func _find_sites() -> void:
 	_find_bazar()
 	_find_centrum_praha()
 	_find_targowa33a()
+	_find_rainbow_center()
+	_find_pod_sowami()
+	_find_manufaktura_praska()
+	_find_na_okrzei()
 	_find_port_praski()
 	_find_kosciuszkowcy()
 	# Stacja Filtrów (F, 2026-11-06): the water tower and Starynkiewicz's bust.
@@ -2216,6 +2235,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"pokorna2":
 				_id = 0
 				_build_pokorna2(s)
+			"slominskiego7":
+				_id = 0
+				_build_slominskiego7(s)
+			"slominskiego5":
+				_id = 0
+				_build_slominskiego5(s)
 			"pko_branch":
 				_id = 0
 				_build_pko_branch(s)
@@ -2357,6 +2382,14 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_centrum_praha(s)
 			"targowa33a":
 				_build_targowa33a(s)
+			"rainbow_center":
+				_build_rainbow_center(s)
+			"pod_sowami":
+				_build_pod_sowami(s)
+			"manufaktura_praska":
+				_build_manufaktura_praska(s)
+			"na_okrzei":
+				_build_na_okrzei(s)
 			"powszechny":
 				_build_powszechny(s)
 			"port_praski":

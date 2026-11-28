@@ -11,7 +11,8 @@ extends SceneTree
 ##             off the list, a slider's step, is not), `pause` says session_end once, off says
 ##             stats_off and then nothing more is tracked
 ##   signals   the director passes each run's start and end on (activities.gd run_started,
-##             run_ended) and an activity keeps how its run ended (activity.gd end_how)
+##             run_ended) and an activity keeps how its run ended (activity.gd end_how); the
+##             story funnel: `call` answers, `chapter_start`, `chapter_done` with silver or gold
 ## No map, no network. Exits 1 on a problem.
 ##
 ##   godot --headless --path game --script res://tools/check_stats.gd
@@ -176,6 +177,13 @@ func _log() -> void:
 	_expect(bool(t.tracked.back()["props"].get("crashed_before", false)), "session_start did not carry crashed_before")
 	t.pause()
 	t.queue_free()
+	# The story funnel: the three new events pass the white list, with their props.
+	for ev: Array in [["call", {"id": "padel", "activity": "trend job", "choice": "taken", "t_play_s": 40}],
+			["chapter_start", {"id": "padel", "n": 2, "order": 1, "replay": false, "t_play_s": 50}],
+			["chapter_done", {"id": "padel", "n": 2, "order": 1, "result": "gold", "replay": false, "duration_s": 200, "t_play_s": 250}]]:
+		var c := PlayStats.clean(str(ev[0]), ev[1])
+		_expect(not c.is_empty() and (c["props"] as Dictionary).size() == (ev[1] as Dictionary).size(), "%s is not on the list with all its props: %s" % [ev[0], c])
+	_expect(PlayStats.result_name(0) == "none" and PlayStats.result_name(1) == "silver" and PlayStats.result_name(2) == "gold", "result_name")
 	var g := PlayStats.clean("first_job", {"stage": "start", "activity": "Bar Crawl", "t_play_s": 5})
 	_expect(not g.is_empty() and g["props"].get("stage") == "start", "first_job is not on the list")
 
@@ -193,4 +201,40 @@ func _signals() -> void:
 	d.run_ended.connect(func(x: Object, how: String, secs: float) -> void: got.append([x, how, secs]))
 	d._ended(a)
 	_expect(got.size() == 1 and got[0][1] == "ended", "the director did not pass the end on")
+	_expect(d.has_signal("call_answered"), "activities.gd has no call_answered")
 	a.free()
+	_chapters()
+
+
+## chapter_start and chapter_done from a run of a chapter's questline (fake wallet with the save's facts).
+func _chapters() -> void:
+	var s: PlayStats = PlayStats.new()
+	root.add_child(s)
+	s.setup(true, false, true, "log", {})
+	s.begin()
+	var wallet := FakeWallet.new()
+	s.wallet = wallet
+	var a := Activity.new()
+	a.tag = "trend job"
+	a.run_story = "padel"
+	s._on_run_started(a)
+	var st := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "chapter_start")
+	_expect(st.size() == 1 and int(st[0]["props"]["n"]) == 2 and not bool(st[0]["props"]["replay"]), "chapter_start: %s" % [st])
+	wallet.intro["qdone_padel"] = 1  # what finish() writes before the director hears the end
+	a.ended_story = "padel"
+	a.ended_result = Activity.Result.GOLD
+	s._on_run_ended(a, "done", 120.0)
+	var dn := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "chapter_done")
+	_expect(dn.size() == 1 and dn[0]["props"]["result"] == "gold" and int(dn[0]["props"]["order"]) == 0, "chapter_done: %s" % [dn])
+	a.ended_result = Activity.Result.NONE
+	s._on_run_ended(a, "done", 10.0)
+	_expect(s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "chapter_done").size() == 1, "a run with no result logged chapter_done")
+	a.free()
+	wallet.free()
+	s.pause()
+	s.queue_free()
+
+
+class FakeWallet extends Node:
+	var intro := {}
+	var jobs := {}
