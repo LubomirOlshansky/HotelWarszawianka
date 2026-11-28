@@ -23,15 +23,42 @@ y 37, 54.5 and 57.85, corresponding to heights of 25.8, 43.3 and 46.7 m.
 The 25.8 m wing keeps the west and southeast terraces. Above it the
 tall street bar stays forward, while the northwest and south returns step in.
 
+
+3D check: refs/crown_square/3dtiles/crown_square_top.png 2026-11-28
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| Crown Square 4389 | h 43.9 m (LoD2), 19 corners, 41 × 58 m, 1829 m² | Tall street bar and stepped lane wings on one indented footprint | match mapped edge and notch |
+| West terrace | LoD2 27 m band, 179 m², near −3018, 352 | Lower deck behind the northwest setback | match 25.8 m model deck |
+| Southeast terrace | LoD2 27 m band, 280 m², near −2996, 361 | Lower roof beside the notch south of the street bar | match 25.8 m model deck |
+| Middle return | LoD2 44 m band, 243 m² | Middle terrace rises behind the side street | match 43.3 m model deck |
+| High street bar | LoD2 48 m band, 551 m² | Taller Przyokopowa volume with a thin street-edge screen, sampled p90 49.0 m | match 46.7 m model deck and screen |
+| Service stack | LoD2 50 m band, 194 m² | Inset plant and service deck, sampled max 52.0 m | match service stack reaches 51.2 m |
+| Crown Tower and western neighbours | Part 2770 and separate parcels outside the box | Green curtain wall and silver canopy across the lane, and low buildings beyond | not ours: Crown Tower and the adjoining parcels |
+
 ## 3. Facade, base to top
 
-- **Lobby.** A 4.7 m retail and lobby base with dark glass, stone surrounds
-  and a shallow canopy on Przyokopowa.
-- **Street curtain wall.** Twelve rows at about 3.5 m pitch. Pale aluminium
-  grids on the main east face flank a dark diagonal joint. The north face
-  shifts from broad bands on the low wing to a finer grid above the setback.
-- **Landward sides.** Wide blue-grey ribbons in pale stone on the south,
-  with narrow punched glazing and blind walls at the west ends.
+On Przyokopowa, a 4.7 m lobby `[1, 1, 1, 1, 1.4, 1, 1, 1]`
+has the fifth bay as the canopied door. The east street grid uses
+`[1, 1, 1.3, 1, 1, 1, 1.3, 1, 1, 1, 1, 1]` across the main field,
+followed by the dark north curtain strip `[1]`. The diagonally rising
+seam crosses the grid. Base and first three office rows have a central
+mullion. The five middle rows and the upper band retain the curtain
+wall, with real casements again in the top east field. The north bar
+uses `[1, 1, 1, 1, 1, 1, 1, 1]` below its setback and
+`[1, 1, 1, 1, 1, 1, 1, 1, 1, 1]` above it. Two or three large panes
+with `-0.24` gaps form the south and lane-side ribbons. The west
+ends are largely blank with one offset stair bay `[-6, 1]`.
+
+- **Ground-floor ring in plan order**
+  0 `[1, 1, 1, 1, 1, -1, 1, 1, 1]` · 1 `[]` · 2 `[1]` · 3 `[1, 1, 1, 1, 1.4, 1, 1, 1]` ·
+  4 `[1, 1, 1, 1, 1]` · 5 `[1]` · 6 `[]` · 7 `[1]` · 8 `[1]` · 9 `[1]` · 10 `[1, 1, 1]` ·
+  11 `[1, 1, 1]` · 12 `[1]` · 13 `[1, 1, 1]`.
+
+Light warm-grey wall `#bcbab3`, aluminium accent `#aab2b7` and
+charcoal frames `#404d54` sit above the deep taupe `#655f57` plinth.
+The east canopy and cornice each cast a shade band. Office glazing lights
+by row on each face, with the entrance separately lit.
 
 ## 4. Roof
 
@@ -54,8 +81,8 @@ Illumination comes from the kit's pane variation.
 
 ## 7. Detail level and budget
 
-L3, triangle budget 4000. Use flat kit panes and ledges to preserve the grid
-and ribbons. Keep geometry for the stepped silhouette and rooftop screen.
+L3, triangle budget 4000. Retain the east curtain strips and roof screen,
+with dressed openings at the pedestrian frontage and crown.
 
 ## 8. Parts table
 

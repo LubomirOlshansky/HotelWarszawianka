@@ -28,6 +28,22 @@ const NIK_BASE := 1.45
 const NIK_ARCADE_TOP := 4.55
 ## The Mapillary street views show warm pale plaster below a cooler attic and a grey cap.
 const NIK_PLASTER := Color("#d5cbb7")
+const NIK_FRAME := Color("#eee9dd")
+const NIK_ACCENT := Color("#a49a82")
+const NIK_PLINTH := Color("#858178")
+const NIK_WING_BAYS := [1, 1, 1, 1]
+const NIK_PORTAL_BAYS := [-0.65, 1, 1, 1, -0.65]
+const NIK_BAYS := {
+	1: [1, 1, 1], 3: [1, 1, 1, 1, 1, 1, 1, 1], 4: [1, 1], 5: [1, 1],
+	7: [1, 1], 8: [1], 9: [1, 1], 11: [1, 1, 1, 1, 1, 1], 13: [1, 1, 1],
+	15: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+	17: [1, 1, 1, 1, 1], 18: [1, 1], 20: [1, 1], 21: [1, 1, 1], 22: [1, 1],
+	24: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+	25: [1, 1, 1, 1], 26: [1], 28: [1, 1], 29: [1, 1, 1, 1, 1],
+	31: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], 33: [1, 1, 1, 1, 1],
+}
+const NIK_COURT_BAYS := [[1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1],
+		[1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1]]
 const NIK_ROOF := Color("#777a7b")
 ## The simplified eagle in the entrance photo, with the spread wings and small crown.
 const NIK_EAGLE := ["....#....", "#..##...#", "##..#..##", ".#######.", "..#####..", "...###...", "....#...."]
@@ -42,23 +58,30 @@ func _build_nik(site: Dictionary) -> void:
 	_a = NIK_AXIS.normalized()
 	_b = Vector2(-_a.y, _a.x)
 	_mode = M_STONE
-	var ring := _lpoly(NIK_PLAN)
-	var court := _urect(18.5, 44.1, 45.0, 58.5)
-	court.reverse()
+	var ring := kit_ccw(_lpoly(NIK_PLAN))
+	var court := kit_ccw(_urect(18.5, 44.1, 45.0, 58.5))
 	_nik_massing(ring, court)
 	_nik_roof(ring, court)
 	_collide(outline)
 	_collide(court)
 
 
-## Trace each face from its outward kit frame, reversing the traversal inside the rear court.
+## Trace the exterior and the open rear court with their own outward-facing frames.
 func _nik_massing(ring: PackedVector2Array, court: PackedVector2Array) -> void:
 	for edge in ring.size():
-		var width := kit_front(ring[(edge + 1) % ring.size()], ring[edge])
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
 		_nik_shell(width, edge)
 	for edge in court.size():
-		var width := kit_front(court[(edge + 1) % court.size()], court[edge])
-		_nik_shell(width, -1)
+		var a := court[edge]
+		var b := court[(edge + 1) % court.size()]
+		var width := kit_front_out(a, b, -_out(court, a, b))
+		var bays := kit_rhythm(0.0, width, NIK_COURT_BAYS[edge])
+		_wall(a, b, _g - 0.6, _g + NIK_TOP, _b, NIK_PLASTER)
+		kit_flat(width)
+		kit_panes(bays, [_g + 2.55, _g + 6.45, _g + 10.55], 1.45, 2.38, PAL_GLASS_DARK)
+		kit_panes(bays, [_g + 16.5], 1.22, 1.46, PAL_GLASS_DARK)
 
 
 ## Keep the courts open to the sky and carry the main cornice continuously around the outer plan.
@@ -69,8 +92,7 @@ func _nik_roof(ring: PackedVector2Array, court: PackedVector2Array) -> void:
 	kit_ledge_ring(ring, _g + NIK_TOP - 0.1, 0.18, NIK_ROOF, 0.12)
 
 
-## The plaster above the granite base takes a tall three-row grid with smaller attic openings.
-## Use modeled sills and sashes on the four-bay ends seen across Filtrowa.
+## Keep the arched passages and use pale casements on the sides facing the streets.
 func _nik_shell(width: float, edge: int) -> void:
 	var arcade := edge in NIK_ARCADES
 	var top := _g + NIK_TOP
@@ -80,49 +102,43 @@ func _nik_shell(width: float, edge: int) -> void:
 	else:
 		_wall(_w(0.0, 0.0), _w(width, 0.0), _g - 0.6, _g + NIK_BASE, _b, PAL_GREY_GRANITE)
 		_wall(_w(0.0, 0.0), _w(width, 0.0), _g + NIK_BASE, top, _b, NIK_PLASTER)
+	var street := edge in [0, 6, 14, 15, 17, 21, 24, 29, 31, 33]
+	if street:
+		kit_ledge(0.035, width - 0.035, _g - 0.05, 0.34, NIK_PLINTH, 0.15)
+		kit_shade(0.035, width - 0.035, _g + 15.01, 0.19, NIK_ACCENT)
+		kit_shade(0.035, width - 0.035, _g + 5.47, 0.18, NIK_PLASTER)
+	kit_flat(width)
 	if edge == NIK_PORTAL:
 		_nik_portal(width)
-		return
-	if width < 3.4:
 		return
 	if edge in NIK_WING_ENDS:
 		var arch_at_start := edge == NIK_WING_ENDS[0]
 		var start := 3.3 if arch_at_start else 0.0
 		var end := width if arch_at_start else width - 3.4
 		var arch_u := 1.65 if arch_at_start else width - 1.7
-		var bays := _spread(start + 0.5, end - 0.5, 4)
-		for u: float in bays:
-			for y: float in [2.55, 6.45, 10.55]:
-				kit_window(u, _g + y, 2.4, Win.SILL, PAL_CREAM_STONE, PAL_GLASS_DARK,
-						0.725, PAL_WHITE_STONE)
-			kit_window(u, _g + 16.5, 1.48, Win.PLAIN, PAL_CREAM_STONE, PAL_GLASS_DARK,
-					0.6, PAL_WHITE_STONE)
+		var bays := kit_rhythm(start + 0.5, end - 0.5, NIK_WING_BAYS)
+		kit_casements(bays, [_g + 2.55, _g + 6.45, _g + 10.55], 2.4, 0.725,
+				NIK_FRAME, PAL_GLASS_DARK, Bars.CROSS, false, NIK_ACCENT)
+		kit_casements(bays, [_g + 16.5], 1.48, 0.6, NIK_FRAME, PAL_GLASS_DARK, Bars.MULLION, false)
 		for i in range(1, bays.size()):
-			kit_pilaster(lerpf(bays[i - 1], bays[i], 0.5), _g + NIK_BASE, _g + 15.03,
-					PAL_CREAM_STONE, 0.27, 0.09)
+			var u := lerpf(bays[i - 1], bays[i], 0.5)
+			kit_ledge(u - 0.14, u + 0.14, _g + NIK_BASE, 13.47, PAL_CREAM_STONE, 0.09)
 		kit_panes(bays, [_g + 0.4], 1.02, 0.72, PAL_GLASS_DARK)
 		kit_door(arch_u, _g + 0.03, 4.0, 1.07, PAL_CREAM_STONE, PAL_BRONZE, true)
 		return
-	var bays := _spread(0.38, width - 0.38, maxi(1, roundi(width / 3.6)))
+	var bays := kit_rhythm(0.36, width - 0.36, NIK_BAYS.get(edge, []))
 	var sills := [_g + 6.45, _g + 10.55]
 	if not arcade:
 		sills.push_front(_g + 2.55)
 		kit_panes(bays, [_g + 0.4], 0.99, 0.69, PAL_GLASS_DARK)
-	if width > 22.0:
-		## The exposed plaster between the paired panes reads as a mullion from street level.
-		var panes: Array[float] = []
-		for u: float in bays:
-			panes.append(u - 0.395)
-			panes.append(u + 0.395)
-		kit_panes(panes, sills, 0.69, 2.38, PAL_GLASS_DARK)
+	if street or arcade:
+		var bars := Bars.NONE if edge == 24 else Bars.CROSS
+		var attic_bars := Bars.NONE if edge == 24 else Bars.MULLION
+		kit_casements(bays, sills, 2.38, 0.74, NIK_FRAME, PAL_GLASS_DARK, bars, false)
+		kit_casements(bays, [_g + 16.5], 1.46, 0.61, NIK_FRAME, PAL_GLASS_DARK, attic_bars, false)
 	else:
 		kit_panes(bays, sills, 1.48, 2.38, PAL_GLASS_DARK)
-	kit_panes(bays, [_g + 16.5], 1.22, 1.46, PAL_GLASS_DARK)
-	if width > 12.0 and not arcade:
-		for u: float in bays:
-			kit_ledge(u - 0.89, u + 0.89, _g + 6.26, 0.12, PAL_CREAM_STONE)
-	if edge == -1:
-		kit_ledge(0.12, width - 0.12, _g + 15.45, 0.31, PAL_CREAM_STONE, 0.23)
+		kit_panes(bays, [_g + 16.5], 1.22, 1.46, PAL_GLASS_DARK)
 
 
 ## The three arches on each forecourt return have open spandrels and shaded reveals. A wall
@@ -136,7 +152,7 @@ func _nik_arcades(width: float) -> void:
 	var cursor := 0.0
 	_wall(_w(0.0, -depth), _w(width, -depth), floor_y, top, _b, NIK_PLASTER.darkened(0.28))
 	_soffit(_urect(0.0, width, -depth, 0.0), top, NIK_PLASTER.darkened(0.16))
-	for u: float in _spread(0.0, width, 3):
+	for u: float in kit_rhythm(0.0, width, NIK_BAYS[1]):
 		var left := u - radius
 		var right := u + radius
 		_wall(_w(cursor, 0.0), _w(left, 0.0), floor_y, top, _b, NIK_PLASTER)
@@ -147,8 +163,8 @@ func _nik_arcades(width: float) -> void:
 		_wall(_w(right, 0.0), _w(right, -depth), floor_y, spring, -_a, PAL_CREAM_STONE)
 		var prev := Vector2(left, spring)
 		var inward := Vector3(_b.x, 0.0, _b.y) * -depth
-		for step in range(1, 7):
-			var angle := PI * (1.0 - float(step) / 6.0)
+		for step in range(1, 6):
+			var angle := PI * (1.0 - float(step) / 5.0)
 			var next := Vector2(u + cos(angle) * radius, spring + sin(angle) * radius)
 			var a := _w(prev.x, 0.0)
 			var b := _w(next.x, 0.0)
@@ -164,13 +180,13 @@ func _nik_arcades(width: float) -> void:
 ## attic instead of copying the tall pitch of a freestanding portico.
 func _nik_portal(width: float) -> void:
 	var centre := width * 0.5
-	for offset: float in [-4.5, 0.0, 4.5]:
-		var u := centre + offset
+	var bays := kit_rhythm(0.025, width - 0.025, NIK_PORTAL_BAYS)
+	for u: float in bays:
 		kit_door(u, _g + 0.09, 3.72, 1.13, PAL_CREAM_STONE, PAL_BRONZE, true)
-		for y: float in [6.25, 10.42, 16.5]:
-			var height := 1.12 if y > 16.0 else 2.62
-			kit_window(u, _g + y, height, Win.SILL, PAL_CREAM_STONE, PAL_GLASS_DARK,
-					0.85, PAL_WHITE_STONE)
+		_kquad(u - 0.49, u + 0.49, _g + 3.04, _g + 3.56, 0.11, PAL_BRONZE, M_PAVILION)
+	kit_casements(bays, [_g + 6.25, _g + 10.42], 2.62, 0.85, NIK_FRAME, PAL_GLASS_DARK, Bars.CROSS)
+	kit_casements(bays, [_g + 16.5], 1.12, 0.85, NIK_FRAME, PAL_GLASS_DARK, Bars.MULLION, false)
+	kit_shade(centre - 7.65, centre + 7.65, _g + 4.32, 0.18, NIK_ACCENT)
 	kit_ledge(centre - 7.65, centre + 7.65, _g + 4.32, 0.26, PAL_CREAM_STONE, 0.88)
 	kit_colonnade(centre - 6.75, centre + 6.75, 4, 0.17, _g + 4.58, _g + 15.12,
 			PAL_WHITE_STONE, 0.53)
@@ -184,10 +200,16 @@ func _nik_portal(width: float) -> void:
 	for row in NIK_EAGLE.size():
 		var y := _g + 19.73 - float(row + 1) * cell
 		var pixels: String = NIK_EAGLE[row]
-		for i in pixels.length():
-			if pixels[i] == "#":
-				var u := centre + (float(i) - 4.5) * cell
-				_wall(_w(u, 0.52), _w(u + cell, 0.52), y, y + cell, _b, PAL_WHITE_STONE)
+		var start := -1
+		for i in range(pixels.length() + 1):
+			if i < pixels.length() and pixels[i] == "#":
+				if start < 0:
+					start = i
+			elif start >= 0:
+				var u0 := centre + (float(start) - 4.5) * cell
+				var u1 := centre + (float(i) - 4.5) * cell
+				_kquad(u0, u1, y, y + cell, 0.52, PAL_WHITE_STONE)
+				start = -1
 
 
 # --- Filharmonia Narodowa and Teatr Polski ----------------------------------------------------

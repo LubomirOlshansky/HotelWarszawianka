@@ -23,6 +23,21 @@ const UNIQUE_WHITE := Color("#f2f2ed")
 const UNIQUE_BODY := Color("#393e45")
 const UNIQUE_BRONZE := Color("#b7a080")
 const UNIQUE_GLASS := Color("#62798b")
+const UNIQUE_FRAME := Color("#acaeac")
+const UNIQUE_PLINTH := Color("#554d48")
+const UNIQUE_PODIUM_BAYS := [[], [], [], [], [], [1.2, 1, 1, 1.5, 1, 1.2],
+		[1, 1, 1, 1, 1, 1, 1, -0.7, 1, 1, 1, 1, 1, 1], [1],
+		[1, 1, 1, 1, 1, 1, 1], [1, 1], [], [1, -1, 1], [], [1],
+		[1, 1, 1, 1.45, 1, 1], [1, 1, -0.7, 1], [1, 1, -1, 1, 1],
+		[1, 1, 1, 1], [1, 1, 1, 1, 1.45, 1, 1, 1, 1]]
+const UNIQUE_NORTH_BAYS := [[1], [1], [1], [1], [1], [1], [], [1], [],
+		[1, 1, 1.2, 1], [1, 1, 1, 1, 1, 1, -0.65, 1, 1, 1, 1, 1, 1],
+		[1, 1, 1, -0.65, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]]
+const UNIQUE_TOWER_BAYS := [[1], [1], [1], [1], [1], [1], [], [1], [],
+		[1, 1, 1.2, 1], [1, 1, 1, -0.65, 1, 1, 1],
+		[1, 1, 1, -0.65, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1]]
+const UNIQUE_SOUTH_BAYS := [[1], [1, 1, 1, -0.65, 1, 1, 1, 1], [1], [1, 1, 1, 1, 1, 1],
+		[1], [1, 1, 1, 1, 1, 1, 1], [1], [1, 1, 1, 1, 1, 1]]
 const UNIQUE_GUARD := Color("#536979")
 const UNIQUE_ROOF := Color("#92948f")
 const UNIQUE_SCREEN := Color("#41464d")
@@ -71,9 +86,9 @@ func _build_unique(_site: Dictionary) -> void:
 	_unique_plant()
 	_unique_crown(tower)
 	_unique_podium(podium)
-	_unique_blocks(shoulder, UNIQUE_PODIUM_TOP, UNIQUE_SHOULDER_TOP, 12, true)
-	_unique_blocks(tower, UNIQUE_SHOULDER_TOP, UNIQUE_TOWER_TOP, 11, true)
-	_unique_blocks(south, UNIQUE_PODIUM_TOP, UNIQUE_SOUTH_TOP, 12, false)
+	_unique_blocks(shoulder, UNIQUE_PODIUM_TOP, UNIQUE_SHOULDER_TOP, 12, UNIQUE_NORTH_BAYS, true)
+	_unique_blocks(tower, UNIQUE_SHOULDER_TOP, UNIQUE_TOWER_TOP, 11, UNIQUE_TOWER_BAYS, true)
+	_unique_blocks(south, UNIQUE_PODIUM_TOP, UNIQUE_SOUTH_TOP, 12, UNIQUE_SOUTH_BAYS, false)
 	_collide(podium)
 
 
@@ -83,27 +98,38 @@ func _unique_podium(ring: PackedVector2Array) -> void:
 	_prism(ring, _g - 0.65, lobby_top, PAL_WARM_GRANITE, Color.TRANSPARENT, M_STONE)
 	_prism(ring, lobby_top, _g + UNIQUE_PODIUM_TOP, UNIQUE_BODY, UNIQUE_ROOF, M_STONE, M_STONE)
 	for i in ring.size():
-		var width := kit_front(ring[(i + 1) % ring.size()], ring[i])
-		if width < 3.0:
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		var rhythm: Array = UNIQUE_PODIUM_BAYS[i]
+		if rhythm.is_empty():
 			continue
-		var bays := maxi(1, roundi(width / 4.3))
-		var bay := width / bays
-		for j in bays:
-			var u := (j + 0.5) * bay
-			if i in [5, 14, 18] and j == bays / 2:
-				kit_door(u, _g - 0.05, 3.4, minf(1.55, bay * 0.37), UNIQUE_BRONZE, UNIQUE_BODY)
-			else:
-				kit_panes([u], [_g + 0.45], bay - 0.85, 3.92, UNIQUE_GLASS)
+		var places := kit_rhythm(0.0, width, rhythm)
+		var door := places.size() / 2 if i in [5, 14, 18] else -1
+		var half := minf(1.2, width / rhythm.size() * 0.32)
+		var skip: Array[Vector2i] = []
+		if door >= 0:
+			skip.append(Vector2i(door, 0))
+			var u := places[door]
+			kit_door(u, _g - 0.05, 3.4, minf(1.05, half), UNIQUE_BRONZE, UNIQUE_BODY)
+			_kquad(u - 0.68, u + 0.68, _g + 0.34, _g + 3.05, 0.10, UNIQUE_GLASS, M_PAVILION)
+		if i in [5, 8, 14, 18]:
+			kit_casements(places, [_g + 0.53], 3.75, half, UNIQUE_FRAME, UNIQUE_GLASS, Bars.MULLION,
+					false, Color.TRANSPARENT, skip)
+			kit_ledge(0.03, width - 0.03, _g - 0.06, 0.35, UNIQUE_PLINTH, 0.13)
+			kit_shade(0.03, width - 0.03, lobby_top - 0.035, 0.32, PAL_WARM_GRANITE)
+		else:
+			kit_panes(places, [_g + 0.51], 2.0 * half, 3.75, UNIQUE_GLASS)
 	_unique_bands(ring, 5.0, 3.05, 4, false)
-	_unique_glazing(ring, 5.0, 3.05, 4)
+	_unique_glazing(ring, 5.0, 3.05, 4, UNIQUE_PODIUM_BAYS)
 
 
 ## Layer a glazed residential block over the roof supporting it.
-func _unique_blocks(ring: PackedVector2Array, bottom: float, top: float, floors: int, rounded: bool) -> void:
+func _unique_blocks(ring: PackedVector2Array, bottom: float, top: float, floors: int, rhythms: Array, rounded: bool) -> void:
 	_prism(ring, _g + bottom, _g + top, UNIQUE_BODY, UNIQUE_ROOF, M_STONE, M_STONE)
 	var step := (top - bottom) / floors
 	_unique_bands(ring, bottom, step, floors, rounded)
-	_unique_glazing(ring, bottom, step, floors)
+	_unique_glazing(ring, bottom, step, floors, rhythms)
 
 
 ## Wrap slab edges and soffits around the plan. Sit the glass guards just inboard of the edge
@@ -116,34 +142,48 @@ func _unique_bands(ring: PackedVector2Array, bottom: float, step: float, floors:
 	var trim := _ring_out(ring, depth + 0.045)
 	for floor_index in floors:
 		var y := _g + bottom + floor_index * step
-		kit_ledge_ring(ring, y, UNIQUE_BAND, UNIQUE_WHITE, depth)
-		_mode = M_STONE
-		_soffit(edge, y, UNIQUE_WHITE.darkened(0.23))
+		if residential or floor_index == floors - 1:
+			kit_ledge_ring(ring, y, UNIQUE_BAND, UNIQUE_WHITE, depth)
+		if residential and floor_index == 0:
+			_soffit(edge, y, UNIQUE_WHITE.darkened(0.23))
 		for i in ring.size():
 			var j := (i + 1) % ring.size()
 			var out := _out(ring, ring[i], ring[j])
+			if not residential and floor_index != floors - 1:
+				var width := kit_front_out(ring[i], ring[j], out)
+				_kquad(0.0, width, y + 0.025, y + UNIQUE_BAND, 0.055, UNIQUE_WHITE)
 			if residential and out.dot(UNIQUE_AXIS) < 0.48:
-				_mode = M_GLASS
-				_wall(guard[i], guard[j], y + UNIQUE_BAND, y + UNIQUE_BAND + 0.83, out, UNIQUE_GUARD)
-			if rounded and i < UNIQUE_BEND_EDGES:
-				_mode = M_STONE
-				_wall(trim[i], trim[j], y + 0.13, y + 0.50, out, UNIQUE_BRONZE)
+				var width := kit_front_out(guard[i], guard[j], out)
+				_kquad(0.0, width, y + UNIQUE_BAND, y + UNIQUE_BAND + 0.83, 0.0, UNIQUE_GUARD, M_GLASS)
+			if rounded and i < UNIQUE_BEND_EDGES and floor_index % 2 == 0:
+				var width := kit_front_out(trim[i], trim[j], out)
+				_kquad(0.0, width, y + 0.13, y + 0.50, 0.0, UNIQUE_BRONZE)
 	_mode = M_STONE
 
 
-## Keep the shadows of the cladding between panes. Each opening uses a single kit quad.
-func _unique_glazing(ring: PackedVector2Array, bottom: float, step: float, floors: int) -> void:
-	var rows: Array[float] = []
-	for floor_index in floors:
-		rows.append(_g + bottom + floor_index * step + UNIQUE_BAND + 0.08)
+## Dress the street base and leave flat, apartment-lit ribbon bands in the shafts.
+func _unique_glazing(ring: PackedVector2Array, bottom: float, step: float, floors: int, rhythms: Array) -> void:
 	for i in ring.size():
-		var width := kit_front(ring[(i + 1) % ring.size()], ring[i])
-		var bays := maxi(1, roundi(width / 3.35))
-		var bay := width / bays
-		var places: Array[float] = []
-		for j in bays:
-			places.append((j + 0.5) * bay)
-		kit_panes(places, rows, bay * 0.81, step - UNIQUE_BAND - 0.26, UNIQUE_GLASS, 0.06)
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		var rhythm: Array = rhythms[i]
+		if rhythm.is_empty():
+			continue
+		kit_flat(6.0)
+		var places := kit_rhythm(0.0, width, rhythm)
+		var half := minf(1.18, width / rhythm.size() * 0.30)
+		var dressed := (bottom == 5.0 and i in [5, 8, 14, 18]) \
+				or (bottom >= UNIQUE_SHOULDER_TOP and i in [5, 9, 12])
+		for floor_index in floors:
+			var y := _g + bottom + floor_index * step
+			var sill := y + UNIQUE_BAND + 0.15
+			if dressed and (floor_index < 3 if bottom == 5.0 else floor_index == floors - 1):
+				kit_casements(places, [sill], step - 1.05, half, UNIQUE_FRAME, UNIQUE_GLASS, Bars.MULLION, false)
+			else:
+				kit_panes(places, [sill], half * 2.0, step - 1.05, UNIQUE_GLASS, 0.06)
+			if i in [5, 9, 11, 12] and (bottom == 5.0 or floor_index % 2 == 0 or floor_index == floors - 1):
+				kit_shade(0.02, width - 0.02, y + step - 0.10, 0.18, UNIQUE_BODY)
 
 
 ## Close the tall roof's parapet on both sides, with champagne only at the rounded street corner.
@@ -3400,10 +3440,12 @@ func _gpxz_build_z(z_raw: PackedVector2Array, z_top_raw: PackedVector2Array) -> 
 const CITY_GATE_STONE := Color("#d8dedd")
 const CITY_GATE_BODY := Color("#475961")
 const CITY_GATE_TEAL := Color("#6d9996")
+const CITY_GATE_FRAME := Color("#39474d")
+const CITY_GATE_PLINTH := Color("#394244")
 const CITY_GATE_ROOF := Color("#5c6063")
 const CITY_GATE_AT := Vector2(-2839.4, -368.55)
 const CITY_GATE_AXIS := Vector2(114.0, -32.0)
-const CITY_GATE_WING_TOP := 27.0
+const CITY_GATE_WING_TOP := 29.6
 const CITY_GATE_MAIN_TOP := 52.2
 const CITY_GATE_CROWN_TOP := 56.7
 
@@ -3412,6 +3454,18 @@ const CITY_GATE_NORTH := [[-60.0, 2.8], [-53.0, -5.0], [-45.0, -11.2], [-36.9, -
 		[-26.2, -18.4], [-15.0, -19.5], [-3.0, -18.3], [7.0, -14.9], [18.1, -8.3], [26.4, -8.3]]
 const CITY_GATE_EAST := [[59.2, -8.1], [59.0, 1.8], [56.1, 5.8], [51.1, 7.7], [41.7, 5.4], [30.0, 2.4]]
 const CITY_GATE_SOUTH := [[26.4, 7.4], [1.8, 7.2], [-5.3, 4.2], [-14.5, 7.7], [-35.0, 8.1], [-58.9, 8.1]]
+
+
+# Edge order follows the bow from west to east, then returns along the south folds.
+const CITY_GATE_BASE_BAYS := [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1],
+		[1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+		[1, 1, 1], [1, 1], [1, 1], [1, 1, 1], [1, 1, 1, 1], [1, 1],
+		[1, 1, 1, 1, 1, 1, 1], [1, 1, 1], [1, 1.45, 1], [1, 1, 1, 1, 1, 1],
+		[1, 1, 1, 1, 1, 1, 1], [1, 1]]
+const CITY_GATE_UPPER_BAYS := [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1],
+		[1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 1], [1, 1, 1, 1, 1, 1],
+		[1, 1, 1, 1, 1, 1, 1], [1, 1, 1], [1, 1.45, 1], [1, 1, 1, 1, 1, 1],
+		[1, 1, 1, 1, 1, 1, 1], [1, 1]]
 
 
 ## Build the low east end and tall bow together so the terraces step within the mapped outline.
@@ -3440,45 +3494,72 @@ func _city_gate_mass(base: PackedVector2Array, upper: PackedVector2Array) -> voi
 	_parapet(_ring_out(east_deck, -0.3), _g + CITY_GATE_WING_TOP, 0.48, CITY_GATE_STONE)
 
 
-## The lower ribbons turn every corner. Above them the uninterrupted central bow reads as glass.
+## Keep the bowed curtain wall above the lower street bays and the folded turquoise ribbons.
 func _city_gate_glazing(base: PackedVector2Array, upper: PackedVector2Array) -> void:
-	var low_rows: Array[float] = []
-	var high_rows: Array[float] = []
-	var low_step := (CITY_GATE_WING_TOP - 4.6) / 6.0
-	var high_step := (CITY_GATE_MAIN_TOP - CITY_GATE_WING_TOP) / 7.0
-	for floor_index in 6:
-		var y := _g + 4.6 + floor_index * low_step
-		kit_ledge_ring(base, y, 1.02, CITY_GATE_STONE, 0.48)
-		low_rows.append(y + 1.12)
-	for floor_index in 7:
-		high_rows.append(_g + CITY_GATE_WING_TOP + floor_index * high_step)
-
+	var low_step := (CITY_GATE_WING_TOP - 4.6) / 7.0
+	var high_step := (CITY_GATE_MAIN_TOP - CITY_GATE_WING_TOP) / 6.0
 	for i in base.size():
-		var width := kit_front(base[(i + 1) % base.size()], base[i])
-		var bays := maxi(1, roundi(width / 3.65))
-		var bay := width / bays
-		var glass := CITY_GATE_TEAL if _b.y > 0.15 else PAL_GLASS_STEEL
-		for j in bays:
-			var u := (j + 0.5) * bay
-			if i == base.size() - 3 and j == bays / 2:
+		var a := base[i]
+		var b := base[(i + 1) % base.size()]
+		var width := kit_front_out(a, b, _out(base, a, b))
+		kit_flat(width + 1.0)
+		var rhythm: Array = CITY_GATE_BASE_BAYS[i]
+		var bays := kit_rhythm(0.0, width, rhythm)
+		var half := width / rhythm.size() * 0.405
+		var glass := CITY_GATE_TEAL if _b.y > 0.15 else PAL_GLASS_STEEL.lightened(0.13)
+		var dressed := i in [2, 3, 4, 5, 6, 7, 8, 9, 16, 19, 20]
+		var door := bays.size() / 2 if i == 19 else -1
+		if dressed:
+			var skip: Array[Vector2i] = []
+			if door >= 0:
+				skip.append(Vector2i(door, 0))
+				var u := bays[door]
 				kit_door(u, _g - 0.08, 3.35, 1.25, CITY_GATE_STONE, PAL_GLASS_NAVY)
+				_kquad(u - 1.05, u + 1.05, _g + 0.34, _g + 3.10, 0.10, glass, M_PAVILION)
+			kit_casements(bays, [_g + 0.44], 3.47, half, CITY_GATE_FRAME, glass, Bars.MULLION,
+					false, Color.TRANSPARENT, skip)
+			kit_ledge(0.025, width - 0.025, _g - 0.04, 0.30, CITY_GATE_PLINTH, 0.12)
+			kit_shade(0.02, width - 0.02, _g + 4.58, 0.28, CITY_GATE_FRAME)
+		else:
+			kit_panes(bays, [_g + 0.44], half * 2.0, 3.47, glass)
+		for floor_index in 7:
+			var y := _g + 4.6 + floor_index * low_step
+			_kquad(0.0, width, y + 0.06, y + 1.04, 0.055, CITY_GATE_STONE)
+			var sill := y + 1.25
+			if dressed and floor_index < 3:
+				kit_casements(bays, [sill], low_step - 1.48, half, CITY_GATE_FRAME, glass,
+						Bars.NONE, false)
+			elif not dressed and floor_index < 3:
+				kit_panes(bays, [sill], half * 2.0, low_step - 1.48, glass)
 			else:
-				kit_panes([u], [_g + 0.38], bay * 0.83, 3.72, glass)
-			var tint := glass.lightened(0.09) if (i + j) % 5 == 0 else glass
-			kit_panes([u], low_rows, bay * 0.92, low_step - 1.24, tint)
+				kit_panes([width * 0.5], [sill], width - 0.10, low_step - 1.48, glass)
+			if floor_index > 0 and i in [3, 5, 7, 9, 16, 19, 20]:
+				kit_shade(0.02, width - 0.02, y + 0.04, 0.12, CITY_GATE_BODY)
+		# Only the low eastern wing has an exposed cornice at this level.
+		if i in range(9, 16):
+			kit_shade(0.02, width - 0.02, _g + CITY_GATE_WING_TOP - 0.025, 0.19, CITY_GATE_BODY)
 
 	for i in upper.size():
-		var width := kit_front(upper[(i + 1) % upper.size()], upper[i])
+		var a := upper[i]
+		var b := upper[(i + 1) % upper.size()]
+		var width := kit_front_out(a, b, _out(upper, a, b))
+		kit_flat(width + 1.0)
 		var curtain := i in [3, 4, 5, 6, 7, 9, 11, 12, 15]
-		var bays := maxi(1, roundi(width / (2.95 if curtain else 3.45)))
-		var bay := width / bays
-		var glass := CITY_GATE_TEAL if _b.y > 0.15 else PAL_GLASS_STEEL
-		for row: float in high_rows:
+		var rhythm: Array = CITY_GATE_UPPER_BAYS[i]
+		var bays := kit_rhythm(0.0, width, rhythm)
+		var glass := CITY_GATE_TEAL if _b.y > 0.15 else PAL_GLASS_STEEL.lightened(0.14)
+		for floor_index in 6:
+			var y := _g + CITY_GATE_WING_TOP + floor_index * high_step
 			if not curtain:
-				kit_ledge(0.19, width - 0.19, row + 0.1, 0.93, CITY_GATE_STONE, 0.53)
-			var sill := row + (0.16 if curtain else 1.12)
-			var pane_h := high_step - (0.35 if curtain else 1.26)
-			kit_panes(_spread(0.0, width, bays), [sill], bay * 0.94, pane_h, glass)
+				_kquad(0.0, width, y + 0.06, y + 1.04, 0.055, CITY_GATE_STONE)
+			var sill := y + (0.16 if curtain else 1.16)
+			var pane_h := high_step - (0.49 if curtain else 1.37)
+			if floor_index == 5 and i in [8, 11, 12, 13]:
+				kit_casements(bays, [sill], pane_h - 0.09, width / rhythm.size() * 0.41,
+						CITY_GATE_FRAME, glass, Bars.MULLION, false)
+			else:
+				kit_panes([width * 0.5], [sill], width - 0.09, pane_h, glass)
+		kit_shade(0.02, width - 0.02, _g + CITY_GATE_MAIN_TOP - 0.025, 0.18, CITY_GATE_BODY)
 
 
 ## A pale roofhouse rises over the dark deck and has a short south-facing window slot.
@@ -3490,7 +3571,10 @@ func _city_gate_crown() -> void:
 	_prism(ring, y, top, PAL_ALUMINIUM, CITY_GATE_ROOF)
 	_parapet(_ring_out(ring, -0.27), top, 0.48, CITY_GATE_STONE)
 	var width := kit_front(ring[7], ring[6])
-	kit_panes(_spread(width * 0.26, width * 0.74, 4), [y + 0.35], width * 0.108, 3.38, PAL_GLASS_NAVY)
+	kit_flat(width)
+	kit_casements(kit_rhythm(0.0, width, [-2, 1, 1, 1, 1, -2]), [y + 0.43], 2.88,
+			width * 0.047, CITY_GATE_FRAME, CITY_GATE_TEAL, Bars.MULLION, false)
+	kit_shade(0.025, width - 0.025, top - 0.025, 0.24, CITY_GATE_BODY)
 	kit_front(CITY_GATE_AT, CITY_GATE_AT + CITY_GATE_AXIS)
 
 
@@ -3510,15 +3594,15 @@ func _city_gate_plant() -> void:
 	var drum := _circle(centre, 6.25, 14)
 	var inside := _circle(centre, 4.25, 14)
 	_prism(drum, y, y + 2.1, PAL_GLASS_NAVY, CITY_GATE_ROOF)
-	_prism(drum, y + 2.1, y + 6.5, PAL_ALUMINIUM, Color.TRANSPARENT)
-	_strip(inside, drum, y + 6.5, CITY_GATE_STONE)
+	_prism(drum, y + 2.1, y + 5.6, PAL_ALUMINIUM, Color.TRANSPARENT)
+	_strip(inside, drum, y + 5.6, CITY_GATE_STONE)
 	_lbox(49.2, -0.65, 1.1, 1.0, y + 2.1, y + 3.45, PAL_ROOF_PALE)
 	for i in drum.size():
 		var j := (i + 1) % drum.size()
-		_wall(inside[i], inside[j], y + 2.1, y + 6.5, -_out(inside, inside[i], inside[j]), CITY_GATE_ROOF)
+		_wall(inside[i], inside[j], y + 2.1, y + 5.6, -_out(inside, inside[i], inside[j]), CITY_GATE_ROOF)
 		var a := drum[i]
 		var b := drum[j]
-		var width := kit_front(b, a) if not Geometry2D.is_polygon_clockwise(drum) else kit_front(a, b)
+		var width := kit_front_out(a, b, _out(drum, a, b))
 		kit_panes([width * 0.5], [y + 0.17], width * 0.88, 1.73, CITY_GATE_TEAL)
 
 
@@ -3527,7 +3611,9 @@ func _city_gate_plant() -> void:
 ## Warm stone, shadowed glazing and taupe roof membrane in the Meridian obliques.
 const MERIDIAN_WALL := Color("#c8beb0")
 const MERIDIAN_SLAB := Color("#e4ded1")
-const MERIDIAN_GLASS := Color("#424449")
+const MERIDIAN_GLASS := Color("#58666e")
+const MERIDIAN_FRAME := Color("#353b40")
+const MERIDIAN_PLINTH := Color("#71695d")
 const MERIDIAN_RAIL := Color("#726764")
 const MERIDIAN_ROOF := Color("#938780")
 const MERIDIAN_AT := Vector2(-2657.45, -305.6)
@@ -3542,6 +3628,15 @@ const MERIDIAN_COURT := [[12.6, -10.6], [-6.3, -10.7], [-9.5, -7.5], [-13.4, 8.0
 		[-13.7, 12.3], [-12.8, 16.7], [-10.3, 21.2], [-2.9, 38.6]]
 const MERIDIAN_WEST := [[-23.7, 35.3], [-33.4, 14.8], [-29.6, -0.6]]
 const MERIDIAN_STEP := [-16.4, -10.1]
+
+
+# A wide balcony door and its smaller window share a bay; the negative slots are masonry.
+const MERIDIAN_BAYS := [[1], [1, 1, 1, -0.6, 1, 1, 1, -0.6, 1, 1], [1, 1], [],
+		[1, 1, 1, 1], [1], [1, 1], [], [1, 1, 1, 1, 1], [1, 1, 1, 1], [],
+		[1, 1, 1], [1], [1], [1], [1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1],
+		[1, 1, 1], [1, 1, 1, 1, 1]]
+const MERIDIAN_HIGH_BAYS := [[1, 1, 1, -0.6, 1, 1, 1, -0.6, 1, 1], [1, 1], [],
+		[1, 1, 1, 1], [1], [1, 1], [], [1, 1, 1, 1, 1], [1, 1, 1, 1], [], [1, 1], []]
 
 
 ## Build the connected lower body, then add two storeys over the northeast leg of the U.
@@ -3567,40 +3662,64 @@ func _meridian_mass(base: PackedVector2Array, high: PackedVector2Array) -> void:
 	_prism(high, _g + MERIDIAN_LOW_TOP, _g + MERIDIAN_HIGH_TOP, MERIDIAN_WALL, MERIDIAN_ROOF)
 
 
-## Alternate broad balcony openings and narrow panes, leaving solid stone at the upper step.
+## Alternate wide balcony doors and narrow punched windows between the pale slab edges.
 func _meridian_glazing(ring: PackedVector2Array, bottom: float, top: float, floors: int, lower: bool) -> void:
 	var step := (top - bottom) / floors
-	var rows: Array[float] = []
-	for floor_index in floors:
-		var y := _g + bottom + floor_index * step
-		rows.append(y + 0.46)
-		if lower:
-			kit_ledge_ring(ring, y, 0.32, MERIDIAN_SLAB, 0.56)
+	var rhythms := MERIDIAN_BAYS if lower else MERIDIAN_HIGH_BAYS
 	for i in ring.size():
-		var width := kit_front(ring[(i + 1) % ring.size()], ring[i])
-		var end_wall := i in [7, 10] if lower else i in [6, 9, 11]
-		if end_wall:
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		var rhythm: Array = rhythms[i]
+		if rhythm.is_empty():
 			continue
-		var bays := maxi(1, roundi(width / 5.9))
-		var bay := width / bays
-		for j in bays:
-			var u := (j + 0.5) * bay
-			if lower:
-				if i == 17 and j == bays / 2:
+		kit_flat(6.0)
+		var bays := kit_rhythm(0.0, width, rhythm)
+		var bay := width / rhythm.size()
+		var street := i in [1, 4, 17, 18, 19] if lower else i in [0, 3]
+		var primary := (i in [1, 17, 19] if lower else i == 0)
+		var ground_h := 3.0
+		if lower:
+			var door := bays.size() / 2 if i == 17 else -1
+			if street:
+				var skip: Array[Vector2i] = []
+				if door >= 0:
+					skip.append(Vector2i(door, 0))
+					var u := bays[door]
 					kit_door(u, _g - 0.08, 3.06, 1.14, MERIDIAN_SLAB, PAL_GLASS_NAVY)
-				else:
-					kit_panes([u], [_g + 0.44], bay * 0.79, 3.15, PAL_GLASS_STEEL)
-			kit_panes([u - bay * 0.115], rows, bay * 0.58, step - 0.91, MERIDIAN_GLASS)
-			if bay > 4.0:
-				kit_panes([u + bay * 0.30], rows, bay * 0.18, step - 1.03, PAL_GLASS_STEEL)
-		if not lower:
-			for sill: float in rows:
-				kit_ledge(0.21, width - 0.21, sill - 0.46, 0.32, MERIDIAN_SLAB, 0.56)
-		# The lower chamfer and the court-facing west wing have deeper projecting balconies.
-		if lower and i in [15, 17]:
-			for sill: float in rows:
-				kit_balcony(width * 0.52, sill - 0.20, minf(2.1, width * 0.27), Balcony.PARAPET,
-						MERIDIAN_RAIL, MERIDIAN_SLAB, 0.92)
+					_kquad(u - 0.94, u + 0.94, _g + 0.31, _g + 2.88, 0.10, PAL_GLASS_STEEL, M_PAVILION)
+				kit_casements(bays, [_g + 0.56], ground_h, bay * 0.34, MERIDIAN_FRAME, PAL_GLASS_STEEL,
+						Bars.MULLION, false, Color.TRANSPARENT, skip)
+				kit_ledge(0.03, width - 0.03, _g - 0.04, 0.35, MERIDIAN_PLINTH, 0.13)
+				if i != 17:
+					kit_shade(0.02, width - 0.02, _g + 3.97, 0.27, MERIDIAN_WALL)
+			else:
+				kit_panes(bays, [_g + 0.56], bay * 0.68, ground_h, PAL_GLASS_STEEL)
+		var wide: Array[float] = []
+		var narrow: Array[float] = []
+		for u: float in bays:
+			wide.append(u - bay * 0.115 if bay > 3.8 else u)
+			if bay > 3.8:
+				narrow.append(u + bay * 0.30)
+		for floor_index in floors:
+			var y := _g + bottom + floor_index * step
+			var sill := y + 0.51
+			var glass := MERIDIAN_GLASS
+			var half := bay * (0.27 if bay > 3.8 else 0.33)
+			if primary and floor_index < (5 if lower else 1):
+				kit_casements(wide, [sill], step - 0.95, half, MERIDIAN_FRAME, glass, Bars.MULLION, false)
+			else:
+				kit_panes(wide, [sill], half * 2.0, step - 0.95, glass)
+			kit_panes(narrow, [sill + 0.24], bay * 0.154, step - 1.19, glass)
+			if lower and i == 17:
+				kit_balcony_run(width * 0.18, width * 0.86, y + 0.31, Rail.SCREEN,
+						MERIDIAN_RAIL, MERIDIAN_SLAB, 0.92, MERIDIAN_WALL)
+			elif street or i == 15:
+				_kquad(0.0, width, y + 0.04, y + 0.34, 0.055, MERIDIAN_SLAB)
+				if floor_index > 0:
+					kit_shade(0.02, width - 0.02, y + 0.02, 0.18, MERIDIAN_WALL)
+		if street:
+			kit_shade(0.02, width - 0.02, _g + top - 0.035, 0.23, MERIDIAN_WALL)
 
 
 ## Pale copings and small vent clusters keep both decks visible from overhead.
@@ -3613,7 +3732,8 @@ func _meridian_plant(low: PackedVector2Array, high: PackedVector2Array) -> void:
 	_lbox(-13.0, 30.3, 1.4, 1.1, y, y + 0.65, PAL_ROOF_PALE)
 	y = _g + MERIDIAN_HIGH_TOP
 	_parapet(_ring_out(high, -0.23), y, 0.55, MERIDIAN_SLAB)
-	_lbox(19.45, -16.0, 2.95, 1.85, y, y + 2.8, MERIDIAN_SLAB)
+	_lbox(19.45, -16.0, 3.6, 2.4, y, y + 3.1, MERIDIAN_SLAB)
+	_lbox(17.8, -20.4, 5.0, 1.8, y, y + 1.35, PAL_ROOF_PALE)
 	_lbox(14.75, -16.2, 1.35, 1.27, y, y + 0.88, PAL_ROOF_PALE)
 	_lbox(-8.5, -17.5, 2.4, 1.2, y, y + 1.05, PAL_ROOF_PALE)
 	_lbox(4.8, -18.2, 1.8, 0.85, y, y + 0.66, PAL_ALUMINIUM)
@@ -3625,7 +3745,10 @@ func _meridian_plant(low: PackedVector2Array, high: PackedVector2Array) -> void:
 ## The street stone reads cool grey in the obliques and the courtyard a warmer limestone.
 const OXYGEN_STREET := Color("#a8a6a2")
 const OXYGEN_COURT := Color("#c3b5a2")
-const OXYGEN_TRIM := Color("#c8c5bd")
+const OXYGEN_TRIM := Color("#d1cbc0")
+const OXYGEN_FRAME := Color("#414d56")
+const OXYGEN_PLINTH := Color("#65635f")
+const OXYGEN_BALCONY := Color("#8b8175")
 const OXYGEN_ROOF := Color("#aaa49a")
 const OXYGEN_AT := Vector2(-2691.75, -87.05)
 const OXYGEN_AXIS := Vector2(60.0, -17.0)
@@ -3645,6 +3768,20 @@ const OXYGEN_HIGH_ROOF := [[-34.0, -23.0], [-25.0, -23.0], [-20.5, -20.7], [-22.
 		[-13.3, 35.25], [-31.5, 33.62], [-37.65, 30.73], [-41.5, 22.0], [-40.68, 7.3], [-37.95, -9.6]]
 const OXYGEN_TERRACE_BACK := [[-19.8, -30.6], [29.1, -30.6], [29.1, 16.2], [22.6, 20.0],
 		[22.6, -20.7], [-19.8, -20.7]]
+
+
+const OXYGEN_STREET_BAYS := [[1], [1, 1], [1, 1], [1, 1, 1, 1], [1, 1, 1.2, 1, 1, 1],
+		[1, 1, 1], [1, 1], [1, 1], [1, 1, 1, 1, 1], [1, 1, 1, 1, 1], [1, 1], [1, 1],
+		[1, 1, 1], [1, 1, 1, 1, 1], [1, 1, 1, 1], [1, 1], [1, 1], [1, 1, 1],
+		[1, 1, 1, 1], [1, 1, 1]]
+const OXYGEN_COURT_BAYS := [2, 1, -0.4, 2, 1, -0.4, 2, 1, -0.4, 2, 1, -0.4, 2, 1]
+const OXYGEN_ROOF_BAYS := [
+	[[1, 1], [1], [1, 1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1, 1],
+		[1, 1], [], [1, 1], [1, 1], [1, 1, 1], [1, 1, 1, 1, 1],
+		[1, 1, 1, 1], [1], [1, 1], [1, 1, 1], [1, 1, 1, 1], [1, 1, 1]],
+	[[1, 1, -0.5, 1, 1, -0.5, 1, 1, 1], [1, 1, 1, -0.5, 1, 1, -0.5, 1, 1], [1],
+		[1, 1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1, 1], [1, 1]],
+]
 
 
 ## Keep the roof and the cars clear of the court while the street walls follow the mapped ring.
@@ -3675,37 +3812,62 @@ func _oxygen_mass(outer: PackedVector2Array, court: PackedVector2Array) -> void:
 		_wall(a, b, _g - 0.7, y, -_out(court, a, b), OXYGEN_COURT)
 
 
-## Alternate long street ribbons with more upright bays around the courtyard balconies.
+## Run dark ribbons round the street bows and broad balcony bays along the inner walls.
 func _oxygen_glazing(outer: PackedVector2Array, court: PackedVector2Array) -> void:
-	var rows: Array[float] = []
-	var court_rows: Array[float] = []
 	var step := (OXYGEN_DECK - 3.55) / 7.0
-	for floor_index in 7:
-		var y := _g + 3.55 + floor_index * step
-		kit_ledge_ring(outer, y, 1.19, OXYGEN_TRIM, 0.22)
-		rows.append(y + 1.39)
-		court_rows.append(y + 0.61)
 	for i in outer.size():
-		var width := kit_front(outer[(i + 1) % outer.size()], outer[i])
-		var bays := maxi(1, roundi(width / 5.45))
-		var bay := width / bays
-		for j in bays:
-			var u := (j + 0.5) * bay
-			var wide := bay * (0.79 if (i + j) % 4 == 0 else 0.92)
-			kit_panes([u], rows, wide, 1.25, PAL_GLASS_STEEL)
-			if i == 4 and j == bays / 2:
+		var a := outer[i]
+		var b := outer[(i + 1) % outer.size()]
+		var width := kit_front_out(a, b, _out(outer, a, b))
+		kit_flat(6.0)
+		var rhythm: Array = OXYGEN_STREET_BAYS[i]
+		var bays := kit_rhythm(0.0, width, rhythm)
+		var half := width / rhythm.size() * 0.386
+		var street := i in [3, 4, 5, 8, 9, 10]
+		if street:
+			var door := bays.size() / 2 if i == 4 else -1
+			var skip: Array[Vector2i] = []
+			if door >= 0:
+				skip.append(Vector2i(door, 0))
+				var u := bays[door]
 				kit_door(u, _g - 0.1, 2.85, 1.25, OXYGEN_TRIM, PAL_GLASS_NAVY)
+				_kquad(u - 1.04, u + 1.04, _g + 0.36, _g + 2.50, 0.10, PAL_GLASS_STEEL, M_PAVILION)
+			kit_casements(bays, [_g + 0.48], 2.38, half * 0.85, OXYGEN_FRAME,
+					PAL_GLASS_STEEL, Bars.MULLION, false, Color.TRANSPARENT, skip)
+			kit_ledge(0.025, width - 0.025, _g - 0.04, 0.33, OXYGEN_PLINTH, 0.12)
+			kit_shade(0.02, width - 0.02, _g + 3.52, 0.24, OXYGEN_STREET)
+		else:
+			kit_panes(bays, [_g + 0.48], half * 1.70, 2.38, PAL_GLASS_NAVY)
+		for floor_index in 7:
+			var y := _g + 3.55 + floor_index * step
+			_kquad(0.0, width, y + 0.04, y + 1.19, 0.055, OXYGEN_TRIM)
+			var sill := y + 1.43
+			if street and (floor_index < 3 if i in [3, 4, 8, 9] else floor_index == 0):
+				kit_casements(bays, [sill], 1.25, half, OXYGEN_FRAME, PAL_GLASS_STEEL,
+						Bars.NONE, false)
 			else:
-				kit_panes([u], [_g + 0.38], bay * 0.66, 2.52, PAL_GLASS_NAVY)
+				kit_panes(bays, [sill], half * 2.0, 1.25, PAL_GLASS_STEEL)
+			if floor_index > 0 and street:
+				kit_shade(0.02, width - 0.02, y + 0.02, 0.19, OXYGEN_STREET)
+		if street:
+			kit_shade(0.02, width - 0.02, _g + OXYGEN_DECK - 0.49, 0.25, OXYGEN_STREET)
+
 	for i in court.size():
-		var width := kit_front(court[i], court[(i + 1) % court.size()])
-		var bays := maxi(1, roundi(width / 5.5))
-		var bay := width / bays
-		for u: float in _spread(0.0, width, bays):
-			kit_panes([u - bay * 0.11], court_rows, bay * 0.62, 2.15, PAL_GLASS_NAVY)
-			kit_panes([u + bay * 0.32], court_rows, bay * 0.15, 1.55, PAL_GLASS_STEEL)
-		for sill: float in court_rows:
-			kit_ledge(0.38, width - 0.38, sill - 0.56, 0.39, OXYGEN_TRIM, 0.59)
+		var a := court[i]
+		var b := court[(i + 1) % court.size()]
+		var width := kit_front_out(a, b, -_out(court, a, b))
+		kit_flat(6.0)
+		var bays := kit_rhythm(0.0, width, OXYGEN_COURT_BAYS)
+		for floor_index in 7:
+			var y := _g + 3.55 + floor_index * step
+			for j in bays.size():
+				var wide := j % 2 == 0
+				kit_panes([bays[j]], [y + (0.57 if wide else 0.81)],
+						width * (0.102 if wide else 0.046), 2.16 if wide else 1.67, PAL_GLASS_STEEL)
+			if i in [0, 1]:
+				_kquad(0.37, width - 0.37, y + 0.05, y + 0.34, 0.055, OXYGEN_TRIM)
+				_kquad(0.39, width - 0.39, y + 0.34, y + 0.96, 0.12, OXYGEN_BALCONY)
+				kit_shade(0.37, width - 0.37, y + 0.025, 0.19, OXYGEN_COURT)
 
 
 ## Break up the north and east upper storey with shallow glazed rooms opening onto terraces.
@@ -3721,20 +3883,38 @@ func _oxygen_terraces() -> void:
 		_lbox(u, -31.7, 2.25, 1.8, deck, top - 0.82, OXYGEN_STREET)
 	for v: float in [-24.0, -12.3, 0.0, 11.2]:
 		_lbox(30.3, v, 1.9, 2.35, deck, top - 0.82, OXYGEN_STREET)
-	for ring: PackedVector2Array in [solid, back]:
+	var rings := [solid, back]
+	for part in rings.size():
+		var ring: PackedVector2Array = rings[part]
 		for i in ring.size():
-			var width := kit_front(ring[(i + 1) % ring.size()], ring[i])
-			var bays := maxi(1, roundi(width / 5.1))
-			var glass := PAL_GLASS_NAVY if Geometry2D.is_point_in_polygon(_w(width * 0.5, 1.0), court) else PAL_GLASS_STEEL
-			kit_panes(_spread(0.0, width, bays), [deck + 0.6], width / bays * 0.77, 1.67, glass)
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			var width := kit_front_out(a, b, _out(ring, a, b))
+			var rhythm: Array = OXYGEN_ROOF_BAYS[part][i]
+			if rhythm.is_empty():
+				continue
+			kit_flat(6.0)
+			var bays := kit_rhythm(0.0, width, rhythm)
+			var half := width / rhythm.size() * 0.33
+			var inside := Geometry2D.is_point_in_polygon(_w(width * 0.5, 1.0), court)
+			if inside or part == 0 or i not in [0, 1]:
+				kit_panes(bays, [deck + 0.59], half * 2.0, 1.7, PAL_GLASS_STEEL)
+			else:
+				kit_casements(bays, [deck + 0.59], 1.7, half, OXYGEN_FRAME,
+						PAL_GLASS_STEEL, Bars.NONE, false)
+				kit_shade(0.02, width - 0.02, top - 0.06, 0.20, OXYGEN_STREET)
 	kit_front(OXYGEN_AT, OXYGEN_AT + OXYGEN_AXIS)
 	for u: float in [-14.6, -4.7, 6.0, 16.7, 25.2]:
 		var width := kit_front(_w(u + 2.25, -33.5), _w(u - 2.25, -33.5))
-		kit_panes([width * 0.5], [deck + 0.36], width * 0.76, 1.46, PAL_GLASS_STEEL)
+		kit_flat(6.0)
+		kit_casements(kit_rhythm(0.0, width, [1]), [deck + 0.36], 1.46, width * 0.36,
+				OXYGEN_FRAME, PAL_GLASS_STEEL, Bars.MULLION, false)
 		kit_front(OXYGEN_AT, OXYGEN_AT + OXYGEN_AXIS)
 	for v: float in [-24.0, -12.3, 0.0, 11.2]:
 		var width := kit_front(_w(32.2, v + 2.35), _w(32.2, v - 2.35))
-		kit_panes([width * 0.5], [deck + 0.36], width * 0.76, 1.46, PAL_GLASS_STEEL)
+		kit_flat(6.0)
+		kit_casements(kit_rhythm(0.0, width, [1]), [deck + 0.36], 1.46, width * 0.36,
+				OXYGEN_FRAME, PAL_GLASS_STEEL, Bars.MULLION, false)
 		kit_front(OXYGEN_AT, OXYGEN_AT + OXYGEN_AXIS)
 
 
@@ -3748,8 +3928,7 @@ func _oxygen_plant(outer: PackedVector2Array, court: PackedVector2Array) -> void
 	for ring: PackedVector2Array in [_lpoly(OXYGEN_HIGH_ROOF), _lpoly(OXYGEN_TERRACE_BACK)]:
 		_parapet(_ring_out(ring, -0.18), top, 0.38, OXYGEN_TRIM)
 	for u: float in [-26.5, -12.0, 2.5, 16.0]:
-		_lbox(u, 27.8, 0.95, 1.12, top, top + 0.64, PAL_ROOF_PALE)
-		_lbox(u + 2.25, 29.7, 0.68, 0.73, top, top + 0.48, PAL_ALUMINIUM)
+		_lbox(u + 0.65, 28.15, 1.58, 1.15, top, top + 0.64, PAL_ROOF_PALE)
 	for v: float in [-13.0, -1.0, 10.8]:
 		_lbox(-29.5, v, 1.62, 1.1, top, top + 0.7, PAL_ROOF_PALE)
 	_lbox(-29.3, 19.5, 2.45, 1.72, top, top + 1.2, PAL_ROOF_PALE)
@@ -3766,6 +3945,14 @@ const CROWN_ROOF := Color("#72777a")
 const CROWN_BLUE := Color("#54738a")
 const CROWN_GREEN := Color("#527a7c")
 const CROWN_RED := Color("#782e23")
+const CROWN_FRAME := Color("#404d54")
+const CROWN_PLINTH := Color("#655f57")
+const CROWN_SQUARE_STREET := [1, 1, 1.3, 1, 1, 1, 1.3, 1, 1, 1, 1, 1]
+const CROWN_SQUARE_LOBBY := [[1, 1, 1, 1, 1, -1, 1, 1, 1], [], [1], [1, 1, 1, 1, 1.4, 1, 1, 1],
+		[1, 1, 1, 1, 1], [1], [], [1], [1], [1], [1, 1, 1], [1, 1, 1], [1], [1, 1, 1]]
+const CROWN_TOWER_EAST_BAYS := [[1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1], [1, 1]]
+const CROWN_POINT_PROSTA := [[1, 1, 1, 1], [1, 1, 1, 1], [1, 1], [1, 1, 1, 1, 1, 1, 1, 1]]
+const CROWN_POINT_PROW := [[1, 1, 1, 1, 1, 1], [1], [1], [1, 1, 1, 1, 1, 1], [1], [1], [1], [1], [1]]
 
 const CROWN_SQUARE_AT := Vector2(-2997.75, 359.5)
 const CROWN_SQUARE_AXIS := Vector2(57.6, -10.5)
@@ -3829,34 +4016,41 @@ func _build_crown_square(site: Dictionary) -> void:
 	_beam(Vector3(seam_foot.x, _g + 4.7, seam_foot.y),
 			Vector3(seam_head.x, _g + CROWN_SQUARE_TOP, seam_head.y), 0.28, PAL_DARK_STEEL)
 	for i in base.size():
-		var width := kit_front(base[(i + 1) % base.size()], base[i])
-		var entrance := i == 3
-		_crown_lobby(width, 0.0, 4.7, 0.56 if entrance else -1.0, CROWN_METAL)
+		var a := base[i]
+		var b := base[(i + 1) % base.size()]
+		var width := kit_front_out(a, b, _out(base, a, b))
+		_crown_lobby(width, 0.0, 4.7, CROWN_SQUARE_LOBBY[i], 4 if i == 3 else -1,
+				CROWN_METAL, i in [0, 2, 3, 4])
 	_collide(outline)
 
 
-## The street grid turns into dark ribbon glazing at the north end of the east wall.
+## The pale east grid turns into a broad dark curtain wall at the north end.
 func _crown_square_glazing(ring: PackedVector2Array, bottom: float, top: float, floors: int, lower: bool) -> void:
 	for i in ring.size():
-		var width := kit_front(ring[(i + 1) % ring.size()], ring[i])
-		if width < 1.2:
-			continue
-		var street := _b.x > 0.82 and width > 25.0
-		if street:
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		if i == 3:
 			var start := _o
 			var split := _w(width * (0.74 if lower else 0.71), 0.0)
 			var end := _w(width, 0.0)
-			_crown_grid(kit_front(start, split), bottom, top, floors, 2.25, 0.18, CROWN_BLUE, CROWN_METAL)
+			var street_width := kit_front(start, split)
+			_crown_grid(street_width, bottom, top, floors, CROWN_SQUARE_STREET, CROWN_BLUE,
+					CROWN_METAL, 3 if lower else int(floors == 1))
 			var corner := kit_front(split, end)
-			_crown_grid(corner, bottom, top, floors, corner, 0.3, CROWN_BLUE.darkened(0.12))
-		elif _b.y < -0.7 and not lower:
-			_crown_grid(width, bottom, top, floors, 2.35, 0.22, CROWN_BLUE)
+			_crown_grid(corner, bottom, top, floors, [1], CROWN_BLUE.darkened(0.13), CROWN_FRAME, 0)
+		elif i == 0:
+			var bays := [1, 1, 1, 1, 1, 1, 1, 1] if lower else [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+			_crown_grid(width, bottom, top, floors, bays, CROWN_BLUE, CROWN_FRAME, 0)
 		elif _b.x < -0.82:
 			if width > 8.0 and (not lower or width > 18.0):
-				kit_panes([width - 2.2], _spread(_g + bottom - 0.5, _g + top - 0.5, floors),
-						1.65, 1.25, PAL_GLASS_STEEL)
-		else:
-			_crown_ribbons(width, bottom, top, floors, 10.5, CROWN_METAL, CROWN_BLUE)
+				var bays := kit_rhythm(0.0, width, [-6, 1])
+				var pitch := (top - bottom) / floors
+				for floor_index in floors:
+					kit_panes(bays, [_g + bottom + floor_index * pitch + 1.0], 1.65, 1.25, PAL_GLASS_STEEL)
+		elif width > 5.5:
+			var bays := [1, -0.24, 1] if width < 17.0 else [1, -0.24, 1, -0.24, 1]
+			_crown_ribbons(width, bottom, top, floors, bays, CROWN_BLUE, false)
 
 
 ## The high deck carries the slatted street screen and the measured central plant stack.
@@ -3908,48 +4102,60 @@ func _build_crown_tower(site: Dictionary) -> void:
 	_crown_tower_glazing(top, CROWN_TOWER_DECK, CROWN_TOWER_TOP, 1)
 	# The street-level lobby faces east. The curved court glazing begins above the platform.
 	for i in wing.size():
-		var width := kit_front(wing[(i + 1) % wing.size()], wing[i])
-		var starts_on_platform := i < 7 or i == 12
-		if starts_on_platform:
-			_crown_lobby(width, 2.4, 4.6, -1.0, CROWN_METAL)
+		if i in [7, 11]:
+			continue
+		var a := wing[i]
+		var b := wing[(i + 1) % wing.size()]
+		var width := kit_front_out(a, b, _out(wing, a, b))
+		if i in [8, 9, 10]:
+			var bays := [1, 1, 1, 1] if i != 10 else [1]
+			_crown_lobby(width, 0.0, 4.6, bays, 1 if i == 9 else -1, CROWN_METAL, true)
+		else:
+			_crown_lobby(width, 2.4, 4.6, [1] if i != 12 else [1, 1, 1], -1, CROWN_METAL, false)
 	_collide(outline)
 
 
-## Full-height glazing at street level carries the curtain wall down through the stone plinth.
+## Curtain-wall modules wrap the chamfer, with deeper recesses in the stone shoulders.
 func _crown_tower_glazing(ring: PackedVector2Array, bottom: float, top: float, floors: int) -> void:
 	for i in ring.size():
-		var width := kit_front(ring[(i + 1) % ring.size()], ring[i])
-		if _b.x > 0.6:
-			_crown_grid(width, bottom, top, floors, 1.35, 0.25, CROWN_GREEN)
-			if bottom == 4.6:
-				_crown_lobby(width, 0.0, 4.6, 0.46 if width > 12.0 and _b.x > 0.9 and i == 9 else -1.0, CROWN_METAL)
-		elif _b.y > 0.6 and bottom >= CROWN_TOWER_SHOULDER:
-			_crown_grid(width, bottom, top, floors, 1.55, 0.19, CROWN_GREEN.lightened(0.12))
-		elif _b.y > 0.6 or (_b.y < -0.15 and width < 17.0):
-			_crown_ribbons(width, bottom, top, floors, 6.45, CROWN_METAL, CROWN_GREEN)
-			if bottom == 4.6 and _b.y > 0.6:
-				_crown_lobby(width, 0.0, 4.6, -1.0, CROWN_METAL)
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		var east := i - (8 if bottom == 4.6 else 6 if floors == 1 else 3)
+		if east >= 0 and east < 3 and _b.x > 0.55:
+			var rhythm: Array = CROWN_TOWER_EAST_BAYS[east] if width > 8.0 else [1, 1]
+			_crown_grid(width, bottom, top, floors, rhythm, CROWN_GREEN,
+					CROWN_FRAME, 3 if bottom == 4.6 else int(floors == 1))
+		elif _b.y > 0.55:
+			var bays := [1, -0.27, 1, -0.27, 1, -0.27, 1] if width > 20.0 else [1, 1]
+			var broad := width > 20.0
+			_crown_ribbons(width, bottom, top, floors, bays, CROWN_GREEN, bottom == 4.6 and broad,
+					0.55 if broad else 0.36)
+			if bottom == 4.6 and width > 20.0:
+				_crown_lobby(width, 0.0, 4.6, [1, 1, 1, 1, 1], -1, CROWN_STONE, true)
 		elif bottom >= CROWN_TOWER_SHOULDER:
-			_crown_grid(width, bottom, top, floors, 1.55, 0.28, CROWN_GREEN)
+			_crown_grid(width, bottom, top, floors, [1, 1] if width > 7.0 else [1],
+					CROWN_GREEN, CROWN_FRAME, 0)
+		elif bottom == 4.6 and i in range(1, 6):
+			_crown_ribbons(width, bottom, top, floors, [1, 1], CROWN_GREEN, false)
 
 
-## The oval canopy has a silver top and a red soffit visible from the street.
+## The silver roof curves round the service recess, with a red soffit on its exposed edge.
 func _crown_tower_roof(top: PackedVector2Array) -> void:
 	var y := _g + CROWN_TOWER_TOP
 	_parapet(_ring_out(top, -0.25), y, 0.4, CROWN_METAL)
-	_lbox(5.5, 3.2, 5.5, 4.6, y, y + 1.57, CROWN_ROOF)
-	var eave := PackedVector2Array()
-	var ridge := PackedVector2Array()
-	for i in 24:
-		var p := Vector2.from_angle(TAU * i / 24.0)
-		eave.append(_w(7.4 + p.x * 13.3, 7.4 + p.y * 10.8))
-		ridge.append(_w(7.4 + p.x * 11.7, 7.4 + p.y * 9.35))
+	_lbox(5.3, 4.8, 6.7, 4.9, y, y + 1.57, CROWN_ROOF)
+	var eave := _lpoly([[-2.0, -11.15], [7.0, -10.65], [13.4, -8.7], [18.6, -4.7],
+			[21.4, 0.3], [21.0, 5.5], [18.9, 10.8], [15.5, 15.1], [10.3, 17.1],
+			[-12.8, 17.1], [-12.8, 11.1], [2.3, 11.1], [9.1, 9.5],
+			[12.1, 5.9], [11.9, 2.8], [8.4, 0.3], [-2.0, 0.3]])
+	var ridge := _ring_out(eave, -0.85)
 	_prism(eave, y + 1.57, y + 1.88, CROWN_RED, Color.TRANSPARENT)
 	_soffit(eave, y + 1.57, CROWN_RED)
 	_slope(eave, eave, y + 1.88, ridge, y + 2.29, CROWN_METAL)
 	_cap(ridge, y + 2.29, CROWN_METAL)
-	_lbox(4.8, 1.7, 3.0, 1.7, y + 2.29, y + 2.8, CROWN_ROOF)
-	_lbox(10.1, 2.2, 1.03, 1.15, y + 2.29, y + 2.72, CROWN_ROOF)
+	_lbox(4.8, 4.0, 3.1, 1.95, y + 1.57, y + 2.72, CROWN_ROOF)
+	_prism(_circle(_w(10.4, 5.9), 1.65, 10), y + 1.57, y + 3.35, CROWN_ROOF, CROWN_METAL)
 	_lbox(-8.15, 4.6, 1.6, 1.15, y, y + 1.15, CROWN_ROOF)
 
 
@@ -3995,87 +4201,112 @@ func _crown_point_roof() -> void:
 		_lbox(u, 1.0, 1.45, 1.13, _g + CROWN_POINT_EAVE, y - 0.32, CROWN_ROOF)
 
 
-## Stone-framed ribbons on Prosta give way to continuous glass across the rounded corner.
+## Stone-framed ribbons on Prosta give way to narrow glazed modules at the prow.
 func _crown_point_glazing(ring: PackedVector2Array, bottom: float, top: float, floors: int) -> void:
 	for i in ring.size():
-		var a := ring[(i + 1) % ring.size()]
-		var b := ring[i]
-		var width := kit_front(a, b)
-		if width < 1.2:
-			continue
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
 		var lobby := bottom == 4.4
 		if _b.y > 0.8 and width > 50.0:
-			var glass_bay := a.lerp(b, 0.47)
-			var stone_bay := a.lerp(b, 0.59)
-			var corner := a.lerp(b, 0.72)
-			_crown_ribbons(kit_front(a, glass_bay), bottom, top, floors, 7.25, CROWN_METAL, CROWN_GREEN)
-			_crown_grid(kit_front(glass_bay, stone_bay), bottom, top, floors, 1.8, 0.2, CROWN_GREEN)
-			_crown_ribbons(kit_front(stone_bay, corner), bottom, top, floors, 5.1, CROWN_METAL, CROWN_GREEN)
-			_crown_grid(kit_front(corner, b), bottom, top, floors, 1.58, 0.2, CROWN_GREEN)
+			var cuts := [_o, _w(width * 0.47, 0.0), _w(width * 0.59, 0.0), _w(width * 0.72, 0.0), _w(width, 0.0)]
+			for j in 4:
+				var part := kit_front_out(cuts[j], cuts[j + 1], _out(ring, a, b))
+				var rhythm: Array = CROWN_POINT_PROSTA[j]
+				if j in [0, 2]:
+					_crown_ribbons(part, bottom, top, floors, rhythm, CROWN_GREEN, lobby)
+				else:
+					_crown_grid(part, bottom, top, floors, rhythm, CROWN_GREEN, CROWN_FRAME,
+							3 if lobby else int(floors == 1 and j == 1))
+				if lobby:
+					_crown_lobby(part, 0.0, 4.4, rhythm, 1 if j == 1 else -1, CROWN_STONE, true)
+		elif _b.x > 0.45:
+			var rhythm: Array = CROWN_POINT_PROW[i] if lobby and i < CROWN_POINT_PROW.size() else [1]
+			var dressed := 3 if lobby and width > 3.0 else 0
+			_crown_grid(width, bottom, top, floors, rhythm, CROWN_GREEN, CROWN_FRAME, dressed)
 			if lobby:
-				_crown_lobby(kit_front(a, glass_bay), 0.0, 4.4, -1.0, CROWN_STONE)
-				_crown_lobby(kit_front(glass_bay, stone_bay), 0.0, 4.4, 0.5, CROWN_STONE)
-				_crown_lobby(kit_front(stone_bay, corner), 0.0, 4.4, -1.0, CROWN_STONE)
-				_crown_lobby(kit_front(corner, b), 0.0, 4.4, -1.0, CROWN_STONE)
-		elif _b.x > 0.45 or (i < 10 and width < 5.0 and _b.x > 0.0):
-			_crown_grid(width, bottom, top, floors, 1.55, 0.2, CROWN_GREEN)
-			if lobby:
-				_crown_lobby(width, 0.0, 4.4, -1.0, CROWN_STONE)
+				_crown_lobby(width, 0.0, 4.4, [1, 1, 1] if width > 8.0 else [1], -1,
+						CROWN_STONE, width > 3.0)
 				kit_ledge(0.1, width - 0.1, _g + 4.11, 0.21, CROWN_RED, 0.14)
-		elif _b.y < -0.8 and width > 21.0 and (_o - CROWN_POINT_AT).dot(CROWN_POINT_AXIS.normalized()) < 11.0:
-			_crown_grid(width, bottom, top, floors, 1.85, 0.24, CROWN_BLUE)
+		elif _b.y < -0.8 and width > 21.0:
+			var pitch := (top - bottom) / floors
+			var rows: Array[float] = []
+			kit_flat(width + 1.0)
+			for floor_index in floors:
+				rows.append(_g + bottom + (floor_index + 0.20) * pitch)
+			kit_pier_windows(width, rows, pitch * 0.62, CROWN_BLUE, 5.1, 2.1)
 			if lobby:
-				_crown_lobby(width, 0.0, 4.4, -1.0, CROWN_STONE)
-		elif _b.x >= -0.8:
-			_crown_ribbons(width, bottom, top, floors, 4.5, CROWN_METAL, CROWN_BLUE)
+				_crown_lobby(width, 0.0, 4.4, [1, 1, 1, 1, 1, 1], -1, CROWN_STONE, false)
+		elif _b.x >= -0.8 and width > 3.0:
+			var rhythm := [1, 1, 1, 1] if width > 14.0 else [1]
+			_crown_ribbons(width, bottom, top, floors, rhythm, CROWN_BLUE, false)
 			if lobby:
-				_crown_lobby(width, 0.0, 4.4, -1.0, CROWN_STONE)
+				_crown_lobby(width, 0.0, 4.4, rhythm, -1, CROWN_STONE, false)
 
 
-## Wide kit ribbons leave room for the stone piers and a slim aluminium sill.
-func _crown_ribbons(width: float, bottom: float, top: float, floors: int, spacing: float, trim: Color, glass: Color) -> void:
-	var bays := maxi(1, roundi(width / spacing))
+## Wide ribbons leave the broad pale stone uprights visible between bays.
+func _crown_ribbons(width: float, bottom: float, top: float, floors: int, rhythm: Array,
+		glass: Color, dressed: bool, half_ratio := 0.36) -> void:
 	var pitch := (top - bottom) / floors
-	var bay := width / bays
-	var sill := pitch * 0.2
-	var margin := minf(0.4, width * 0.09)
+	var bays := kit_rhythm(0.0, width, rhythm)
+	var half := width / rhythm.size() * half_ratio
+	kit_flat(width + 1.0)
 	for floor_index in floors:
-		var y := _g + bottom + floor_index * pitch
-		kit_panes(_spread(0.0, width, bays), [y + sill], bay * 0.82, pitch * 0.63, glass)
-		kit_ledge(margin, width - margin, y + sill - 0.13, 0.12, trim, 0.08)
-
-
-## Close-set lit kit panes sit on charcoal spandrels and carry a varied daylight tint.
-func _crown_grid(width: float, bottom: float, top: float, floors: int, spacing: float, spandrel: float,
-		glass: Color, frame := PAL_DARK_STEEL) -> void:
-	var bays := maxi(1, roundi(width / spacing))
-	var pitch := (top - bottom) / floors
-	var bay := width / bays
-	var margin := minf(0.11, width * 0.08)
-	kit_face(0.025)
-	kit_wall(margin, width - margin, _g + bottom + 0.045, _g + top - 0.045, frame)
-	for i in bays:
-		var u := (i + 0.5) * bay
-		var tint := glass.lightened(0.12) if i % 5 == 2 else glass
-		for floor_index in floors:
-			var y := _g + bottom + (floor_index + spandrel * 0.48) * pitch
-			kit_panes([u], [y], bay - 2.0 * margin, pitch * (1.0 - spandrel), tint)
+		var sill := _g + bottom + (floor_index + 0.20) * pitch
+		if dressed and floor_index < 3:
+			kit_casements(bays, [sill], pitch * 0.57, half, CROWN_FRAME, glass, Bars.MULLION, false)
+		else:
+			kit_panes(bays, [sill], half * 2.0, pitch * 0.63, glass)
+		_kquad(0.03, width - 0.03, sill - 0.18, sill - 0.08, 0.055, CROWN_METAL)
+	kit_face(0.05)
+	kit_shade(0.02, width - 0.02, _g + top - 0.025, 0.18, CROWN_STONE)
 	kit_face(0.0)
 
 
-## Tall panes line the base, with the entrance canopy deep enough to shade the doorway.
-func _crown_lobby(width: float, bottom: float, top: float, entrance: float, trim: Color) -> void:
-	if width < 1.45:
-		return
-	var bays := maxi(1, roundi(width / 3.25))
-	var bay := width / bays
-	var door := floori(entrance * bays)
-	for i in bays:
-		var u := (i + 0.5) * bay
-		if i == door:
-			kit_door(u, _g + bottom - 0.03, 2.85, minf(1.25, bay * 0.36), trim, PAL_GLASS_NAVY)
-			kit_window(u, _g + bottom + 3.18, top - bottom - 3.45, Win.PLAIN, trim, PAL_GLASS_STEEL, bay * 0.42)
-			var reach := minf(bay * 0.96, minf(u, width - u) - 0.16)
-			kit_ledge(u - reach, u + reach, _g + bottom + 3.02, 0.19, PAL_DARK_STEEL, 1.35)
+## Keep curtain strips above the street casements, with the checked bay spacing on the crown.
+func _crown_grid(width: float, bottom: float, top: float, floors: int, rhythm: Array,
+		glass: Color, frame: Color, dressed_rows: int) -> void:
+	var pitch := (top - bottom) / floors
+	var bays := kit_rhythm(0.0, width, rhythm)
+	var half := width / rhythm.size() * 0.36
+	kit_flat(width + 1.0)
+	_kquad(0.02, width - 0.02, _g + bottom + 0.04, _g + top - 0.025, 0.03, CROWN_FRAME)
+	for floor_index in floors:
+		var sill := _g + bottom + (floor_index + 0.12) * pitch
+		if floor_index < dressed_rows:
+			kit_casements(bays, [sill], pitch * 0.69, half, frame, glass, Bars.MULLION, false)
 		else:
-			kit_panes([u], [_g + bottom + 0.34], bay * 0.82, top - bottom - 0.63, PAL_GLASS_STEEL)
+			kit_panes(bays, [sill], half * 2.0, pitch * 0.69, glass, 0.06)
+	kit_face(0.03)
+	kit_shade(0.02, width - 0.02, _g + top - 0.025, 0.18, CROWN_FRAME)
+	kit_face(0.0)
+
+
+## Tall ground-floor bays sit between stone piers beneath the entrance canopy.
+func _crown_lobby(width: float, bottom: float, top: float, rhythm: Array, door: int, trim: Color, street: bool) -> void:
+	if width < 1.45 or rhythm.is_empty():
+		return
+	var bays := kit_rhythm(0.0, width, rhythm)
+	var half := width / rhythm.size() * 0.36
+	var sill := _g + bottom + 0.42
+	var h := top - bottom - 0.72
+	if not street:
+		kit_panes(bays, [sill], half * 2.0, h, PAL_GLASS_STEEL)
+		return
+	kit_flat(width + 1.0)
+	var skip: Array[Vector2i] = []
+	if door >= 0:
+		skip.append(Vector2i(door, 0))
+		var u := bays[door]
+		var pane_half := minf(1.03, half * 0.88)
+		kit_door(u, _g + bottom - 0.03, 2.85, minf(1.25, half), trim, PAL_GLASS_NAVY)
+		_kquad(u - pane_half, u + pane_half, sill, _g + bottom + 2.65, 0.10, PAL_GLASS_STEEL, M_PAVILION)
+		kit_casements([u], [_g + bottom + 3.29], top - bottom - 3.65, half,
+				CROWN_FRAME, PAL_GLASS_STEEL, Bars.MULLION, false)
+		var reach := minf(half * 1.70, minf(u, width - u) - 0.16)
+		kit_ledge(u - reach, u + reach, _g + bottom + 3.04, 0.19, CROWN_FRAME, 1.35)
+		kit_shade(u - reach, u + reach, _g + bottom + 3.04, 0.17, CROWN_FRAME)
+	kit_casements(bays, [sill], h, half, trim, PAL_GLASS_STEEL, Bars.MULLION,
+			false, Color.TRANSPARENT, skip)
+	kit_ledge(0.025, width - 0.025, _g + bottom - 0.04, 0.29, CROWN_PLINTH, 0.12)
+	kit_shade(0.02, width - 0.02, _g + top - 0.02, 0.23, CROWN_STONE)

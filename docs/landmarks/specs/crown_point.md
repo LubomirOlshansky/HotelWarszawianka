@@ -25,15 +25,39 @@ round onto the long south face. Ground is about y 11.07 and the map tag is
 main terrace and y 39.8 for the upper decks. These set the levels at 21.9,
 25.4 and 28.7 m. The highest measured roof feature reaches about +30.7 m.
 
+
+3D check: refs/crown_point/3dtiles/crown_point_top.png 2026-11-28
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| Crown Point 2776 | h 24.1 m (LoD2), 59 corners, 78 × 24 m, 1646 m² | Long west-to-east body with a stepped north edge and rounded east prow | match mapped outline |
+| West shoulder | LoD2 23 m band, 141 m² | Short shoulder beside the stone neighbour | match 21.9 m model shoulder |
+| Main terrace | LoD2 26 m band, 262 m² | Long body with a recessed north middle | match 25.4 m model deck |
+| Setback floor | LoD2 30 m band, 388 m², reaches onto the roof | Upper storey inset below the continuous silver wrap | match 27.2 m eave |
+| Upper roof and channel | LoD2 31 m band, 856 m² | Silver wrap around a long open service channel, p50 29.8 m and p90 30.6 m | match main roof at 28.7 m |
+| Eastern vent | Within 2776, no separate map height | Raised round vent in the broad end of the prow, sampled max 32.0 m | match model vent at 30.7 m |
+| Pale west building and Crown Tower north | Adjacent outlines outside 2776 | West wall abuts a separate older stone building. Crown Tower across the lane has its own silver roof. | not ours: west neighbour and Crown Tower |
+
 ## 3. Facade, base to top
 
-- **Prosta entrance.** A 4.4 m glazed base with pale stone along the main
-  front and a projecting lintel canopy over the entrance.
-- **Long wings.** Horizontal glass bands break into bays at the stone
-  uprights. The north face follows the shallow central recess.
-- **Prow and top.** Tight continuous bays follow the rounded east corner.
-  A muted red trim band marks the curved plinth. The upper deck has a narrow
-  setback along the long fronts.
+Prosta’s long elevation is divided west to east into four fields at
+0–47%, 47–59%, 59–72% and 72–100% of the wall. The ground floor and
+main storeys use `[1, 1, 1, 1]`, `[1, 1, 1, 1]`, `[1, 1]` and
+`[1, 1, 1, 1, 1, 1, 1, 1]`. The second bay of the second field
+has the canopied lobby. The 4.4 m ground floor and three rows above
+it have central mullions, giving way to flat panes at the higher
+levels. The raised top deck follows the same axes across its narrower
+footprint. The glazed prow turns from a six-bay long face to single
+bays on the short facets. The upper prow facets use one ribbon
+`[1]` per facet. On the north return the wide–narrow–narrow rhythm
+uses 5.1, 2.1 and 2.1 m panes with 0.6 m piers. The west stone step
+is mostly blank and the short returns use single flat panes.
+
+Use warm-grey wall `#bcbab3`, aluminium accent `#aab2b7`, dark
+`#404d54` frames and a darker `#655f57` plinth. Green-blue glass sits
+under the shaded fascia and canopy. The red ribbon wraps the prow’s
+ground-floor head. Offices light by row on each face, and the Prosta
+lobby has lit door glass.
 
 ## 4. Roof
 
@@ -54,8 +78,8 @@ ring and replace GUGiK run 1004 and photo front `b2776`. Use kit pane lighting.
 
 ## 7. Detail level and budget
 
-L3, triangle budget 4000. Use flat kit panes and give the rounded corner
-enough segments for the ribbons to read from Prosta.
+L3, triangle budget 4000. Frame the street base and preserve the fine bands
+and curved corner.
 
 ## 8. Parts table
 
