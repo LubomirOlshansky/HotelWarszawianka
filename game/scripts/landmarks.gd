@@ -419,6 +419,9 @@ const INFO := {
 	"jablonowskich": ["Pałac Jabłonowskich",
 			"Neobarokowy pałac z wieżą zegarową przy placu Teatralnym.",
 			"A neo-baroque palace with a clock tower on Plac Teatralny."],
+	"biskupow_krakowskich": ["Pałac Biskupów Krakowskich",
+			"Barokowy pałac na rogu Miodowej i Senatorskiej pod zieloną miedzią.",
+			"A baroque palace at Miodowa and Senatorska under green copper."],
 	"karmelici": ["Kościół Karmelitów",
 			"Rokokowo-klasycystyczna fasada z końca XVIII wieku, ze złotym globem na szczycie.",
 			"A late-18th-century front with a gilt globe on top."],
@@ -572,6 +575,21 @@ const INFO := {
 	"pod_karczochem": ["Pałac pod Karczochem",
 			"Pałacowa kamienica z balkonami i wieżyczką z kamiennym karczochem.",
 			"Five-storey tenement with balconies and a stone artichoke turret."],
+	"ambasada_wegier": ["Ambasada Węgier",
+			"Biały neorenesansowy pałacyk z arkadami przy Chopina.",
+			"A white neo-Renaissance palazzo with arcades by Chopina."],
+	"leszczynskich": ["Pałacyk Leszczyńskich",
+			"Kremowy klasycystyczny pałacyk z arkadową loggią w parterze.",
+			"A cream classical palace with an arched ground-floor loggia."],
+	"szelechowa": ["Kamienica Szelechowa",
+			"Czteropiętrowa eklektyczna kamienica z balkonami na konsolach.",
+			"A four-storey eclectic tenement with stone balconies on corbels."],
+	"wielopolskich": ["Pałacyk Wielopolskich",
+			"Dwupiętrowy klasycystyczny pałacyk wśród drzew w głębi.",
+			"A two-storey classical palace set back among the trees."],
+	"ministerstwo_sprawiedliwosci": ["Ministerstwo Sprawiedliwości",
+			"Kremowy gmach belle époque z mansardowym dachem i portalami.",
+			"A cream belle-époque block with mansard roofs, dormers and portals."],
 	"sobieski": ["Radysław Blu",
 			"Hotel przy placu Zawiszy, w kolorowych pasach.",
 			"A hotel on Plac Zawiszy, in colourful bands."],
@@ -608,6 +626,9 @@ const INFO := {
 	"nbp": ["NBP, Oddział Okręgowy",
 			"Oddział Narodowego Banku Polskiego przy placu Powstańców: długi dom w ciemnych, pochylonych blachach, szklany parter na tarasie, szerokie granitowe schody. Tu pieniądze śpią, zanim pójdą w miasto.",
 			"The National Bank's Warsaw branch on Plac Powstańców: a long block in dark, leaning metal panels, a glass ground floor on a terrace, a wide flight of granite steps. The money sleeps here before it goes out into the city."],
+	"nik": ["Najwyższa Izba Kontroli",
+			"Za dziedzińcem przy Filtrowej od 1986 roku pracuje NIK.",
+			"Beyond the Filtrowa courtyard, NIK has worked here since 1986."],
 	"city_gate": ["City Gate",
 			"Biurowiec przy Wolskiej: białe pasy na wygiętym szkle.",
 			"An office block on Wolska: white bands on curved glass."],
@@ -1384,6 +1405,7 @@ func _find_sites() -> void:
 	_find_zamkowy()
 	_find_prymasowski()
 	_find_jablonowskich()
+	_find_biskupow_krakowskich()
 	_find_gmach_chemii()
 	_find_itc()
 	_find_zygmunt()
@@ -1581,6 +1603,11 @@ func _find_sites() -> void:
 	_find_willa_raua()
 	_find_dziewulskich()
 	_find_pod_karczochem()
+	_find_ambasada_wegier()
+	_find_leszczynskich()
+	_find_szelechowa()
+	_find_wielopolskich()
+	_find_ministerstwo_sprawiedliwosci()
 	# F's ask (2026-11-01): Norblin, Browary Warszawskie, Hala Koszyki, Elektrownia Powiśle.
 	_find_works()
 	# F's ask (2026-11-02, CITY_INVENTORY #21): the Warsaw Rising Museum, from the Mac's photos.
@@ -1847,6 +1874,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_prymasowski(s)
 			"jablonowskich":
 				_build_jablonowskich(s)
+			"biskupow_krakowskich":
+				_build_biskupow_krakowskich(s)
 			"arkadia":
 				_build_arkadia(s)
 			"forest":
@@ -1969,6 +1998,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_sad_okregowy(s)
 			"nbp":
 				_build_nbp(s)  # the whole branch (SKINS entry with `model`: it replaces LoD2)
+			"nik":
+				_build_nik(s)
 			"city_gate":
 				_build_city_gate(s)
 			"meridian":
@@ -2120,6 +2151,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_dziewulskich(s)
 			"pod_karczochem":
 				_build_pod_karczochem(s)
+			"ambasada_wegier":
+				_build_ambasada_wegier(s)
+			"leszczynskich":
+				_build_leszczynskich(s)
+			"szelechowa":
+				_build_szelechowa(s)
+			"wielopolskich":
+				_build_wielopolskich(s)
+			"ministerstwo_sprawiedliwosci":
+				_build_ministerstwo_sprawiedliwosci(s)
 			"sobieski":
 				_build_sobieski(s)
 			"bristol":

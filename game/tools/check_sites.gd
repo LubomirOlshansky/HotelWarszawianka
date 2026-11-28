@@ -26,13 +26,15 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {"crown_square": 4000, "crown_tower": 4000, "crown_point": 4000,
-		"hotel_saski": 5000, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
+		"nik": 5000, "hotel_saski": 5000, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
 		"hotel_kasztel": 400, "hotel_canaletto": 400, "hotel_starowka": 400, "polonia": 1450, "ujazdowski": 1650, "sobieski": 1500,
 		"zamek": 24500, "arkady": 2400, "kino_muranow": 11000, "dekalog_estate": 18000, "inflancka_pools": 1000, "zamkowy": 2900,
 		"gpxz": 12000, "centrum_praha": 4000, "targowa33a": 3000, "polskie_radio": 3000,
 		"dom_poselski": 5000, "stary_dom_poselski": 7000,
 		"rembielinskiego": 2800, "willa_raua": 2000, "dziewulskich": 1600, "pod_karczochem": 2800,
-		"prymasowski": 7000, "jablonowskich": 7500, "gmach_chemii": 7500, "itc": 4500}
+		"ambasada_wegier": 2800, "leszczynskich": 2800, "szelechowa": 2800, "wielopolskich": 2400,
+		"ministerstwo_sprawiedliwosci": 5000,
+		"prymasowski": 7000, "jablonowskich": 7500, "biskupow_krakowskich": 5000, "gmach_chemii": 7500, "itc": 5500}  # itc raised to 5500 for 3D Tiles courtyard industrial hall and skylight strips
 ## The Królewska edge's skins: key -> a point in a building the skin must cover.
 const SKINNED := {"departament": Vector2(-596.0, -702.0)}
 ## Words no card may hold (the hotel's real brand and name).
@@ -159,6 +161,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks._id = k + 1
 	var walls0 := map._wall_faces.size()
 	match key:
+		"nik":
+			marks._build_nik(s)
 		"muzeum":
 			marks._build_muzeum(s)
 		"europejski":
@@ -185,6 +189,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_prymasowski(s)
 		"jablonowskich":
 			marks._build_jablonowskich(s)
+		"biskupow_krakowskich":
+			marks._build_biskupow_krakowskich(s)
 		"gmach_chemii":
 			marks._build_gmach_chemii(s)
 		"itc":
@@ -227,6 +233,16 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_dziewulskich(s)
 		"pod_karczochem":
 			marks._build_pod_karczochem(s)
+		"ambasada_wegier":
+			marks._build_ambasada_wegier(s)
+		"leszczynskich":
+			marks._build_leszczynskich(s)
+		"szelechowa":
+			marks._build_szelechowa(s)
+		"wielopolskich":
+			marks._build_wielopolskich(s)
+		"ministerstwo_sprawiedliwosci":
+			marks._build_ministerstwo_sprawiedliwosci(s)
 		"hotel_saski":
 			marks._build_hotel_saski(s)
 		"hotel_kasztel", "hotel_canaletto", "hotel_starowka":
