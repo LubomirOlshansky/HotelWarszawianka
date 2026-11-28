@@ -7905,6 +7905,7 @@ const GC_TRIM := Color("#efece4")          # white frames, string courses and co
 const GC_COURT := Color("#c9bd9f")         # courtyard render (spec)
 const GC_ROOF := Color("#5b5f63")          # dark grey hipped roofs (spec)
 const GC_GLASS := Color("#4a5660")         # window glass (spec)
+const GC_GLASSES := [Color("#4a5660"), Color("#536068"), Color("#434e57"), Color("#59656c")]  # glass tones
 const GC_DOOR := Color("#5a3e2a")          # wooden entrance doors (spec)
 const GC_GLOW := Color("#ffd9a0")          # warm night entrance glow (M_LAMP / M_PAVILION)
 const GC_BASE_H := 5.5                     # rusticated ground floor height
@@ -7945,7 +7946,7 @@ func _build_gmach_chemii(site: Dictionary) -> void:
 	_mode = M_STONE
 	_gc_set_frame(m)
 	var outer := _gc_outer_ring(m)
-	var court := _gc_ccw(_urect(m["cu0"], m["cu1"], m["cv0"], m["cv1"]))
+	var court := kit_ccw(_urect(m["cu0"], m["cu1"], m["cv0"], m["cv1"]))
 	_gc_main_walls(m, outer, court, g)
 	_gc_risalit(m, g)
 	_gc_dress_outer(m, g)
@@ -7963,26 +7964,10 @@ func _gc_set_frame(m: Dictionary) -> void:
 	kit_face(0.0)
 
 
-## Starts a kit_front along edge a->b oriented so _b aligns with the outward normal `out`.
-func _gc_front_edge(a: Vector2, b: Vector2, out: Vector2) -> float:
-	var dir := (b - a).normalized()
-	if Vector2(-dir.y, dir.x).dot(out) < 0.0:
-		return kit_front(b, a)
-	return kit_front(a, b)
-
-
-## Returns a counter-clockwise copy of `ring` for _prism, _cap, _holes and ring helpers.
-func _gc_ccw(ring: PackedVector2Array) -> PackedVector2Array:
-	var out := PackedVector2Array(ring)
-	if Geometry2D.is_polygon_clockwise(out):
-		out.reverse()
-	return out
-
-
 ## Derives Gmach Chemii's local symmetry frame and wing/risalit/pavilion bounds directly from
 ## its 56-node OSM outline, discarding sub-1.5 m corner wiggles.
 func _gc_frame(raw: PackedVector2Array) -> Dictionary:
-	var poly := _gc_ccw(raw)
+	var poly := kit_ccw(raw)
 	var n := poly.size()
 	var want_ne := Vector2(0.743, -0.669).normalized()
 	var front_pts: Array[Vector2] = []
@@ -8103,7 +8088,7 @@ func _gc_outer_ring(m: Dictionary) -> PackedVector2Array:
 	var vbp: float = m["v_back_pav"]
 	var rse: float = m["rpav_se_u"]
 	var rnw: float = m["rpav_nw_u"]
-	return _gc_ccw(_lpoly([
+	return kit_ccw(_lpoly([
 		[u_se, fpf], [-fhw, fpf], [-fhw, 0.0],
 		[ru0, 0.0], [ru0, rvt], [mu0, rvt], [mu0, rvm],
 		[mu1, rvm], [mu1, rvt], [ru1, rvt], [ru1, 0.0],
@@ -8112,6 +8097,23 @@ func _gc_outer_ring(m: Dictionary) -> PackedVector2Array:
 		[rnw, vbp], [rnw, vbw], [rse, vbw], [rse, vbp],
 		[u_se, vbp], [u_se, rpf], [s_se, rpf], [s_se, fpb], [u_se, fpb],
 	]))
+
+
+## A row of `n` dressed casements between u0 and u1 on the current front (sill at y, glass `h`
+## tall, half-width `hw`), white frames with a cross, glass in four close tones (lean-kit refit
+## 2026-11-28). Returns the centres, as kit_window_grid did, for the rustication and pilasters.
+func _gc_casement_row(u0: float, u1: float, n: int, y: float, h: float, hw: float, sill: bool) -> Array[float]:
+	var cols: Array[float] = []
+	for u: float in _spread(u0, u1, n):
+		cols.append(u)
+	for c in cols.size():
+		kit_casement(cols[c], y, h, hw, GC_TRIM, _gc_glass(c, int(y)), Bars.CROSS, sill)
+	return cols
+
+
+## One of four close glass tones for a window, by a stable hash of its column and floor.
+func _gc_glass(c: int, r: int) -> Color:
+	return GC_GLASSES[absi(hash(Vector2i(c, r))) % GC_GLASSES.size()]
 
 
 ## Draws horizontal rustication bands (kit_bands) only on ground-floor piers between openings
@@ -8156,7 +8158,7 @@ func _gc_main_walls(m: Dictionary, outer: PackedVector2Array, court: PackedVecto
 	var nv_j: float = m["in_v_join"]
 	var iv0: float = m["in_v0"]
 	var cv1: float = m["cv1"]
-	var inner_ring := _gc_ccw(_lpoly([
+	var inner_ring := kit_ccw(_lpoly([
 		[nu0, cv1], [nu1, cv1], [nu1, nv_j], [iu1, nv_j],
 		[iu1, iv0], [iu0, iv0], [iu0, nv_j], [nu0, nv_j],
 	]))
@@ -8184,7 +8186,7 @@ func _gc_risalit(m: Dictionary, g: float) -> void:
 	var rvm: float = m["ris_v_mid"]
 	var out_ne: Vector2 = m["b"]
 	# Recessed central 3-bay entrance loggia (steps, 3 doors, 4 Corinthian columns, 6 arched windows).
-	var wm := _gc_front_edge(_w(mu0, rvm), _w(mu1, rvm), out_ne)
+	var wm := kit_front_out(_w(mu0, rvm), _w(mu1, rvm), out_ne)
 	var step_top := g + 0.66
 	for k in 3:
 		var run_d := 0.52 * float(3 - k)
@@ -8212,7 +8214,7 @@ func _gc_risalit(m: Dictionary, g: float) -> void:
 	for span: Array in [[ru0, mu0], [mu1, ru1]]:
 		var u0: float = span[0]
 		var u1: float = span[1]
-		var wt := _gc_front_edge(_w(u0, rvt), _w(u1, rvt), out_ne)
+		var wt := kit_front_out(_w(u0, rvt), _w(u1, rvt), out_ne)
 		var tc := wt * 0.5
 		kit_window(tc - 0.52, g + 1.45, 2.75, Win.PLAIN, GC_TRIM, GC_GLASS, 0.34)
 		kit_window(tc + 0.52, g + 1.45, 2.75, Win.PLAIN, GC_TRIM, GC_GLASS, 0.34)
@@ -8227,7 +8229,7 @@ func _gc_risalit(m: Dictionary, g: float) -> void:
 	for side_cfg: Array in [[ru0, 0.0, rvt, -(m["a"] as Vector2)], [ru1, 0.0, rvt, m["a"] as Vector2]]:
 		var su: float = side_cfg[0]
 		var out_s: Vector2 = side_cfg[3]
-		var ws := _gc_front_edge(_w(su, side_cfg[1]), _w(su, side_cfg[2]), out_s)
+		var ws := kit_front_out(_w(su, side_cfg[1]), _w(su, side_cfg[2]), out_s)
 		kit_attic(0.0, ws, g + GC_EAVE_H, GC_WALL, GC_ATTIC_H, Attic.WALL)
 		_gc_set_frame(m)
 
@@ -8255,8 +8257,8 @@ func _gc_dress_outer(m: Dictionary, g: float) -> void:
 	var b_ne: Vector2 = m["b"]
 	# Front Noakowskiego main wings (6 bays each, ~3.8 m spacing, round-top upper windows between giant pilasters).
 	for span: Array in [[-fhw, ru0], [ru1, fhw]]:
-		var wf := _gc_front_edge(_w(span[0], 0.0), _w(span[1], 0.0), b_ne)
-		var g_cs := kit_window_grid(0.95, wf - 0.95, 6, [g + 1.45], 2.90, Win.SILL, GC_TRIM, GC_GLASS, 0.74)
+		var wf := kit_front_out(_w(span[0], 0.0), _w(span[1], 0.0), b_ne)
+		var g_cs := _gc_casement_row(0.95, wf - 0.95, 6, g + 1.45, 2.90, 0.74, true)
 		_gc_rusticate_piers(0.12, wf - 0.12, g_cs, 1.06, g + 0.95, g + 5.25)
 		for wu: float in g_cs:
 			kit_round_window(_w(wu, 0.0), _a, _b, g + 6.30, g + 9.05, 0.78, GC_TRIM, GC_GLASS)
@@ -8267,13 +8269,13 @@ func _gc_dress_outer(m: Dictionary, g: float) -> void:
 		_gc_set_frame(m)
 	# Front wing side returns stepping back to the front corner pavilions.
 	for ret: Array in [[-fhw, fpf, 0.0, -a_nw], [fhw, fpf, 0.0, a_nw]]:
-		var wr := _gc_front_edge(_w(ret[0], ret[1]), _w(ret[0], ret[2]), ret[3])
+		var wr := kit_front_out(_w(ret[0], ret[1]), _w(ret[0], ret[2]), ret[3])
 		kit_window_grid(1.1, wr - 1.1, 1, [g + 1.45, g + 6.30, g + 12.05], [2.8, 3.1, 3.1], Win.SILL, GC_TRIM, GC_GLASS, 0.74)
 		_gc_set_frame(m)
 	# Front corner pavilions (NE street-facing fronts with paired giant pilasters, round-top windows, attic).
 	for fp: Array in [[u_se, -fhw], [fhw, u_nw]]:
-		var wfp := _gc_front_edge(_w(fp[0], fpf), _w(fp[1], fpf), b_ne)
-		var fp_cs := kit_window_grid(1.45, wfp - 1.45, 2, [g + 1.45], 2.85, Win.SILL, GC_TRIM, GC_GLASS, 0.72)
+		var wfp := kit_front_out(_w(fp[0], fpf), _w(fp[1], fpf), b_ne)
+		var fp_cs := _gc_casement_row(1.45, wfp - 1.45, 2, g + 1.45, 2.85, 0.72, true)
 		_gc_rusticate_piers(0.12, wfp - 0.12, fp_cs, 1.04, g + 0.95, g + 5.25)
 		for wu: float in fp_cs:
 			kit_round_window(_w(wu, 0.0), _a, _b, g + 6.30, g + 9.05, 0.74, GC_TRIM, GC_GLASS)
@@ -8284,50 +8286,50 @@ func _gc_dress_outer(m: Dictionary, g: float) -> void:
 		_gc_set_frame(m)
 	# Front corner pavilions (NW & SE outer side faces with corner pilasters and attic).
 	for fs: Array in [[u_se, fpb, fpf, -a_nw], [u_nw, fpb, fpf, a_nw]]:
-		var wfs := _gc_front_edge(_w(fs[0], fs[1]), _w(fs[0], fs[2]), fs[3])
-		var fs_cs := kit_window_grid(1.55, wfs - 1.55, 2, [g + 1.45], 2.80, Win.PLAIN, GC_TRIM, GC_GLASS, 0.72)
-		kit_window_grid(1.55, wfs - 1.55, 2, [g + 6.30], 3.05, Win.SILL, GC_TRIM, GC_GLASS, 0.74)
+		var wfs := kit_front_out(_w(fs[0], fs[1]), _w(fs[0], fs[2]), fs[3])
+		var fs_cs := _gc_casement_row(1.55, wfs - 1.55, 2, g + 1.45, 2.80, 0.72, false)
+		_gc_casement_row(1.55, wfs - 1.55, 2, g + 6.30, 3.05, 0.74, true)
 		for wu: float in fs_cs:
-			kit_window(wu, g + 12.05, 3.00, Win.PLAIN, GC_TRIM, GC_GLASS, 0.72, GC_TRIM)
+			kit_casement(wu, g + 12.05, 3.00, 0.72, GC_TRIM, _gc_glass(int(wu * 3.0), 2), Bars.CROSS, false, GC_TRIM)
 		for pu: float in [0.45, wfs - 0.45]:
 			kit_pilaster(pu, g + 5.75, g + 17.0, GC_WALL.lightened(0.06), 0.48, 0.13)
 		kit_attic(0.0, wfs, g + GC_EAVE_H, GC_WALL, GC_ATTIC_H, Attic.WALL)
 		_gc_set_frame(m)
 	# Side wings (SE and NW outer flanks, 9 bays each).
 	for sw: Array in [[s_se, rpf, fpb, -a_nw], [s_nw, rpf, fpb, a_nw]]:
-		var wsw := _gc_front_edge(_w(sw[0], sw[1]), _w(sw[0], sw[2]), sw[3])
-		var sw_cs := kit_window_grid(1.1, wsw - 1.1, 9, [g + 1.45], 2.75, Win.PLAIN, GC_TRIM, GC_GLASS, 0.72)
-		kit_window_grid(1.1, wsw - 1.1, 9, [g + 6.35], 3.00, Win.SILL, GC_TRIM, GC_GLASS, 0.74)
+		var wsw := kit_front_out(_w(sw[0], sw[1]), _w(sw[0], sw[2]), sw[3])
+		var sw_cs := _gc_casement_row(1.1, wsw - 1.1, 9, g + 1.45, 2.75, 0.72, false)
+		_gc_casement_row(1.1, wsw - 1.1, 9, g + 6.35, 3.00, 0.74, true)
 		for wu: float in sw_cs:
-			kit_window(wu, g + 12.10, 2.95, Win.PLAIN, GC_TRIM, GC_GLASS, 0.72, GC_TRIM)
+			kit_casement(wu, g + 12.10, 2.95, 0.72, GC_TRIM, _gc_glass(int(wu * 3.0), 2), Bars.CROSS, false, GC_TRIM)
 		_gc_set_frame(m)
 	# Rear corner pavilions (side faces and rear SW faces, corner pilasters and attic).
 	for rs: Array in [[u_se, vbp, rpf, -a_nw], [u_nw, vbp, rpf, a_nw]]:
-		var wrs := _gc_front_edge(_w(rs[0], rs[1]), _w(rs[0], rs[2]), rs[3])
-		var rs_cs := kit_window_grid(1.5, wrs - 1.5, 2, [g + 1.45], 2.75, Win.PLAIN, GC_TRIM, GC_GLASS, 0.72)
-		kit_window_grid(1.5, wrs - 1.5, 2, [g + 6.35], 3.00, Win.SILL, GC_TRIM, GC_GLASS, 0.74)
+		var wrs := kit_front_out(_w(rs[0], rs[1]), _w(rs[0], rs[2]), rs[3])
+		var rs_cs := _gc_casement_row(1.5, wrs - 1.5, 2, g + 1.45, 2.75, 0.72, false)
+		_gc_casement_row(1.5, wrs - 1.5, 2, g + 6.35, 3.00, 0.74, true)
 		for wu: float in rs_cs:
-			kit_window(wu, g + 12.10, 2.95, Win.PLAIN, GC_TRIM, GC_GLASS, 0.72, GC_TRIM)
+			kit_casement(wu, g + 12.10, 2.95, 0.72, GC_TRIM, _gc_glass(int(wu * 3.0), 2), Bars.CROSS, false, GC_TRIM)
 		for pu: float in [0.45, wrs - 0.45]:
 			kit_pilaster(pu, g + 5.75, g + 17.0, GC_WALL.lightened(0.06), 0.50, 0.13)
 		kit_attic(0.0, wrs, g + GC_EAVE_H, GC_WALL, GC_ATTIC_H, Attic.WALL)
 		_gc_set_frame(m)
 	for rb: Array in [[u_se, rse], [rnw, u_nw]]:
-		var wrb := _gc_front_edge(_w(rb[0], vbp), _w(rb[1], vbp), -b_ne)
-		var rb_cs := kit_window_grid(1.5, wrb - 1.5, 3, [g + 1.45], 2.75, Win.PLAIN, GC_TRIM, GC_GLASS, 0.72)
-		kit_window_grid(1.5, wrb - 1.5, 3, [g + 6.35], 3.00, Win.SILL, GC_TRIM, GC_GLASS, 0.74)
+		var wrb := kit_front_out(_w(rb[0], vbp), _w(rb[1], vbp), -b_ne)
+		var rb_cs := _gc_casement_row(1.5, wrb - 1.5, 3, g + 1.45, 2.75, 0.72, false)
+		_gc_casement_row(1.5, wrb - 1.5, 3, g + 6.35, 3.00, 0.74, true)
 		for wu: float in rb_cs:
-			kit_window(wu, g + 12.10, 2.95, Win.PLAIN, GC_TRIM, GC_GLASS, 0.72, GC_TRIM)
+			kit_casement(wu, g + 12.10, 2.95, 0.72, GC_TRIM, _gc_glass(int(wu * 3.0), 2), Bars.CROSS, false, GC_TRIM)
 		for pu: float in [0.45, wrb - 0.45]:
 			kit_pilaster(pu, g + 5.75, g + 17.0, GC_WALL.lightened(0.06), 0.50, 0.13)
 		kit_attic(0.0, wrb, g + GC_EAVE_H, GC_WALL, GC_ATTIC_H, Attic.WALL)
 		_gc_set_frame(m)
 	# Rear SW main wing (14 bays).
-	var wrw := _gc_front_edge(_w(rse, vbw), _w(rnw, vbw), -b_ne)
-	var rw_cs := kit_window_grid(1.2, wrw - 1.2, 14, [g + 1.45], 2.75, Win.PLAIN, GC_TRIM, GC_GLASS, 0.72)
-	kit_window_grid(1.2, wrw - 1.2, 14, [g + 6.35], 3.00, Win.SILL, GC_TRIM, GC_GLASS, 0.74)
+	var wrw := kit_front_out(_w(rse, vbw), _w(rnw, vbw), -b_ne)
+	var rw_cs := _gc_casement_row(1.2, wrw - 1.2, 14, g + 1.45, 2.75, 0.72, false)
+	_gc_casement_row(1.2, wrw - 1.2, 14, g + 6.35, 3.00, 0.74, true)
 	for wu: float in rw_cs:
-		kit_window(wu, g + 12.10, 2.95, Win.PLAIN, GC_TRIM, GC_GLASS, 0.72, GC_TRIM)
+		kit_casement(wu, g + 12.10, 2.95, 0.72, GC_TRIM, _gc_glass(int(wu * 3.0), 2), Bars.CROSS, false, GC_TRIM)
 	_gc_set_frame(m)
 
 
@@ -8365,7 +8367,7 @@ func _gc_dress_court(m: Dictionary, g: float) -> void:
 	]
 	var rows: Array = [g + 1.45, g + 6.40, g + 12.10]
 	for cf: Array in faces:
-		var wc := _gc_front_edge(cf[0], cf[1], cf[2])
+		var wc := kit_front_out(cf[0], cf[1], cf[2])
 		var cols := _spread(minf(1.2, wc * 0.25), wc - minf(1.2, wc * 0.25), int(cf[3]))
 		var major: bool = cf[4]
 		if major:
@@ -8417,12 +8419,12 @@ func _gc_roofs(m: Dictionary, g: float) -> void:
 		[cu0 + 0.25, cu1 - 0.25, vbw + 0.25, cv0 - 0.25],
 	]
 	for wr: Array in wing_rects:
-		var r0 := _gc_ccw(_urect(float(wr[0]), float(wr[1]), float(wr[2]), float(wr[3])))
-		var r1 := _gc_ccw(_urect(float(wr[0]) + 2.0, float(wr[1]) - 2.0, float(wr[2]) + 2.0, float(wr[3]) - 2.0))
+		var r0 := kit_ccw(_urect(float(wr[0]), float(wr[1]), float(wr[2]), float(wr[3])))
+		var r1 := kit_ccw(_urect(float(wr[0]) + 2.0, float(wr[1]) - 2.0, float(wr[2]) + 2.0, float(wr[3]) - 2.0))
 		_frustum(r0, y0, r1, y0 + GC_ROOF_H, GC_ROOF, roof_top)
 	# Central inner courtyard block flat-ish dark grey roof, connecting neck roof, and central skylight box.
-	var in_r0 := _gc_ccw(_urect(iu0 + 0.25, iu1 - 0.25, iv0 + 0.25, nv_j - 0.25))
-	var in_r1 := _gc_ccw(_urect(iu0 + 2.2, iu1 - 2.2, iv0 + 2.2, nv_j - 2.2))
+	var in_r0 := kit_ccw(_urect(iu0 + 0.25, iu1 - 0.25, iv0 + 0.25, nv_j - 0.25))
+	var in_r1 := kit_ccw(_urect(iu0 + 2.2, iu1 - 2.2, iv0 + 2.2, nv_j - 2.2))
 	_frustum(in_r0, y0, in_r1, y0 + GC_ROOF_H, GC_ROOF, roof_top)
 	_ubox(nu0 + 0.25, nu1 - 0.25, nv_j - 0.35, cv1 + 0.65, y0, y0 + GC_ROOF_H * 0.85, GC_ROOF, M_STONE, roof_top)
 	_lbox((iu0 + iu1) * 0.5, (iv0 + nv_j) * 0.5, 1.95, 1.40, y0 + GC_ROOF_H - 0.05,
