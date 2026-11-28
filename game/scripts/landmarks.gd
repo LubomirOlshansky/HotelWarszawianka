@@ -614,6 +614,15 @@ const INFO := {
 	"meridian": ["Meridian",
 			"Jasne skrzydła z balkonami wokół otwartego dziedzińca.",
 			"Pale wings with balconies round an open courtyard."],
+	"crown_square": ["Crown Square",
+			"Szklana krata nad Przyokopową. Najmłodszy z trzech Crownów.",
+			"A glass grid above Przyokopowa. The youngest of the three Crowns."],
+	"crown_tower": ["Crown Tower",
+			"Czerwony okap wieńczy szklaną wieżę przy Hrubieszowskiej.",
+			"A red canopy crowns the glass tower on Hrubieszowska."],
+	"crown_point": ["Crown Point",
+			"Zaokrąglony szklany narożnik przy Prostej. Pierwszy z Crownów.",
+			"A rounded glass corner on Prosta. The first of the Crowns."],
 	"oxygen": ["Oxygen",
 			"Zaokrąglone narożniki, pasy okien, a z góry tarasy.",
 			"Rounded corners, ribbons of windows and terraces on top."],
@@ -1966,6 +1975,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_meridian(s)
 			"oxygen":
 				_build_oxygen(s)
+			"crown_square":
+				_build_crown_square(s)
+			"crown_tower":
+				_build_crown_tower(s)
+			"crown_point":
+				_build_crown_point(s)
 			"mostowski":
 				_build_mostowski(s)
 			"hotel_saski":
