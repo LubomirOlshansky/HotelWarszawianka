@@ -414,8 +414,30 @@ const MOSTOWSKI_BREAKS := Vector2(13.1, 37.9)
 const MOSTOWSKI_FACE := 3.7
 ## Cream plaster and blue-grey roofing from the daylight views of the two long wings.
 const MOSTOWSKI_WALL := Color("#eee3c9")
+const MOSTOWSKI_ACCENT := Color("#b5a78d")
+const MOSTOWSKI_FRAME := Color("#a39b87")
 const MOSTOWSKI_ROOF := Color("#9a9ba2")
-
+const MOSTOWSKI_FRONT_BAYS := [-0.12, 1.04, 1, 1.04, -0.12]
+const MOSTOWSKI_SIDE_BAYS := {
+	1: [
+		-0.28, 1, 1, 1, 1, -0.28, 0.82, 0.82, 0.82, 0.82, -0.24,
+		1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+		-0.24, 0.82, 0.82, 0.82, 0.82, -0.28, 1, 1, 1, 1, -0.3,
+	],
+	3: [
+		-0.28, 1, 1, 1, 1, -0.28, 0.82, 0.82, 0.82, 0.82, -0.24,
+		1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+		-0.24, 0.82, 0.82, 0.82, 0.82, -0.28, 1, 1, 1, 1, -0.3,
+	],
+}
+const MOSTOWSKI_REAR_WING_BAYS := [-0.18, 1.09, 0.94, 0.94, 1.09, -0.18]
+const MOSTOWSKI_REAR_CENTRE_BAYS := [1, 1, 1, 1, 1, 1, 1]
+const MOSTOWSKI_REAR_GROUND_BAYS := [1, -3.5, 1.5, -3.5, 1]
+const MOSTOWSKI_COURT_BAYS := [
+	[[1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1]],
+	[[1, 1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1, 1], [1, 1, 1, 1]],
+	[[1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1], [1], [1], [1, 1, 1, 1, 1, 1, 1, 1, 1], [1, 1], [1], [1, 1, 1, 1, 1, 1, 1]],
+]
 
 ## Replace the mapped palace as one mesh, retaining the open courts in the roof and collision.
 func _build_mostowski(site: Dictionary) -> void:
@@ -438,63 +460,81 @@ func _build_mostowski(site: Dictionary) -> void:
 		_collide(court)
 
 
-## Build the outer and court walls as separate loops so the stonework leaves each court open.
+## Follow the portico shoulders, two long streets and the skewed rear with their own bay groups.
 func _mostowski_shell(outer: PackedVector2Array, courts: Array[PackedVector2Array], foot: float) -> void:
-	var trim := PAL_CREAM_STONE
 	var eave := _g + MOSTOWSKI_EAVE
-	kit_ledge_ring(outer, foot, _g + 0.42 - foot, PAL_WARM_GRANITE, 0.09)
-	kit_ledge_ring(outer, _g + 4.8, 0.22, trim, 0.15)
-	kit_cornice_ring(outer, eave - 0.35, trim, 0.35, 0.47)
+	kit_cornice_ring(outer, eave - 0.35, PAL_CREAM_STONE, 0.35, 0.47)
 	for i in outer.size():
 		var a := outer[i]
 		var b := outer[(i + 1) % outer.size()]
-		var width := kit_front(a, b)
-		if i == 0:
-			_mostowski_elevations(0.0, MOSTOWSKI_BREAKS.x, 3, true)
-			_mostowski_elevations(MOSTOWSKI_BREAKS.y, width, 3, true)
-			for span: Vector2 in [Vector2(0.1, MOSTOWSKI_BREAKS.x), Vector2(MOSTOWSKI_BREAKS.y, width - 0.1)]:
-				kit_bands(span.x, span.y, _g + 0.48, _g + 4.7, 0.64, MOSTOWSKI_WALL)
-		elif i == 2:
-			# The skewed rear face has seven close-set bays between two groups of four.
-			_mostowski_elevations(0.0, 16.5, 4, true)
-			_mostowski_elevations(16.5, 35.2, 7, true, false, true)
-			_mostowski_elevations(35.2, width, 4, true)
+		var width := kit_front_out(a, b, _out(outer, a, b))
+		if i == 2:
+			kit_shade(0.03, width - 0.03, eave - 0.76, 0.18, MOSTOWSKI_WALL)
+			kit_shade(0.03, width - 0.03, _g + 4.79, 0.18, MOSTOWSKI_WALL)
+			for span: Vector2 in [Vector2(0.0, 16.5), Vector2(35.2, width)]:
+				var wing := kit_rhythm(span.x, span.y, MOSTOWSKI_REAR_WING_BAYS)
+				kit_panes(wing, [_g + 1.06], 1.38, 2.56, PAL_GLASS_DARK)
+				kit_panes(wing, [_g + 6.04], 1.38, 2.90, PAL_GLASS_DARK)
+				kit_panes(wing, [_g + 10.43], 1.33, 1.8, PAL_GLASS_DARK)
+			var centre := kit_rhythm(16.5, 35.2, MOSTOWSKI_REAR_CENTRE_BAYS)
+			kit_panes(centre, [_g + 6.04], 1.38, 2.9, PAL_GLASS_DARK)
+			kit_panes(centre, [_g + 10.43], 1.33, 1.8, PAL_GLASS_DARK)
+			var ground := kit_rhythm(16.5, 35.2, MOSTOWSKI_REAR_GROUND_BAYS)
+			kit_panes(ground, [_g + 1.06], 1.38, 2.56, PAL_GLASS_DARK)
+			for u in kit_rhythm(16.5, 35.2, [-1, 3.5, -1.5, 3.5, -1]):
+				kit_door(u, _g - 0.25, 3.82, 0.9, MOSTOWSKI_ACCENT, PAL_DARK_DOOR)
 		else:
-			_mostowski_elevations(0.0, width, roundi(width / 4.0), false)
+			kit_ledge(0.03, width - 0.03, foot, _g + 0.42 - foot, PAL_WARM_GRANITE, 0.09)
+			kit_ledge(0.02, width - 0.02, _g + 4.8, 0.22, MOSTOWSKI_ACCENT, 0.15)
+			kit_shade(0.03, width - 0.03, eave - 0.76, 0.18, MOSTOWSKI_WALL)
+			kit_shade(0.03, width - 0.03, _g + 4.79, 0.18, MOSTOWSKI_WALL)
+			if i == 0:
+				kit_flat(width)
+				for span: Vector2 in [Vector2(0.1, MOSTOWSKI_BREAKS.x), Vector2(MOSTOWSKI_BREAKS.y, width - 0.1)]:
+					var bays := kit_rhythm(span.x, span.y, MOSTOWSKI_FRONT_BAYS)
+					_mostowski_elevations(bays, bays)
+					kit_bands(span.x, span.y, _g + 0.48, _g + 4.7, 0.64, MOSTOWSKI_WALL)
+			else:
+				kit_flat(width / 5.0)
+				var rhythm: Array = MOSTOWSKI_SIDE_BAYS[i]
+				var bays := kit_rhythm(0.0, width, rhythm)
+				var ground := bays.duplicate()
+				if i == 3:
+					kit_door(ground[18], _g - 0.18, 3.7, 0.84, MOSTOWSKI_ACCENT, PAL_OAK)
+					ground.remove_at(18)
+				var attic_arches: Array[Vector2i] = []
+				for k in range(4, bays.size() - 4):
+					if k < 8 or k >= bays.size() - 8:
+						var u := bays[k]
+						kit_round_window(_w(u, 0.0), _a, _b, _g + 10.95, _g + 11.41,
+								0.52, MOSTOWSKI_ACCENT, PAL_GLASS_DARK)
+						attic_arches.append(Vector2i(k, 0))
+				_mostowski_elevations(bays, ground, attic_arches)
 		_wall(a, b, foot, eave, _b, MOSTOWSKI_WALL)
-	for court: PackedVector2Array in courts:
+	for c in courts.size():
+		var court := courts[c]
 		for i in court.size():
-			var a := court[(i + 1) % court.size()]
-			var b := court[i]
-			var width := kit_front(a, b)
-			if width > 3.5:
-				kit_ledge(0.23, width - 0.23, _g + 4.8, 0.18, trim, 0.14)
-				kit_cornice(0.9, width - 0.9, eave - 0.35, trim, 0.35, 0.34)
-				var door := i == 2 or (i == 0 and court.size() == 4) or i == 4
-				_mostowski_elevations(0.0, width, roundi(width / 3.65), false, true, door)
+			var a := court[i]
+			var b := court[(i + 1) % court.size()]
+			var width := kit_front_out(a, b, -_out(court, a, b))
+			var bays := kit_rhythm(0.0, width, MOSTOWSKI_COURT_BAYS[c][i])
+			var ground := bays.duplicate()
+			if i == 2 or (i == 0 and c < 2) or i == 4:
+				var u: float = ground.pop_at(ground.size() / 2)
+				kit_door(u, _g - 0.25, 4.45, 1.28, PAL_WHITE_STONE, PAL_DARK_DOOR, true)
+			kit_panes(ground, [_g + 1.06], 1.38, 2.56, PAL_GLASS_DARK)
+			kit_panes(bays, [_g + 6.04], 1.38, 2.90, PAL_GLASS_DARK)
+			kit_panes(bays, [_g + 10.43], 1.33, 1.80, PAL_GLASS_DARK)
 			_wall(a, b, foot, eave, _b, MOSTOWSKI_WALL)
 
 
-## Lay out the same three storeys on each elevation, with simpler surrounds inside the courts.
-func _mostowski_elevations(u0: float, u1: float, bays: int, formal: bool, court := false,
-		door := false) -> void:
-	var trim := PAL_WHITE_STONE
-	var glass := PAL_GLASS_DARK
-	var sash := PAL_CREAM_STONE
-	for k in bays:
-		var u := lerpf(u0, u1, (float(k) + 0.5) / bays)
-		if door and k == bays / 2:
-			kit_door(u, _g - 0.25, 4.45, 1.28, trim, PAL_DARK_DOOR, true)
-		elif court:
-			kit_panes([u], [_g + 1.06], 1.38, 2.56, glass)
-		else:
-			kit_window(u, _g + 1.06, 2.56, Win.PLAIN, trim, glass, 0.73, sash)
-		var middle := Win.PLAIN if court else (Win.SILL_HEAD if formal else Win.SILL)
-		kit_window(u, _g + 6.04, 2.90, middle, trim, glass, 0.73, sash)
-		if court:
-			kit_panes([u], [_g + 10.43], 1.38, 1.8, glass)
-		else:
-			kit_window(u, _g + 10.43, 1.8, Win.SILL if formal else Win.PLAIN, trim, glass, 0.68, sash)
+## Dress the three palace storeys, with shorter two-leaf casements under the eaves.
+func _mostowski_elevations(bays: Array[float], ground: Array[float], attic_arches: Array = []) -> void:
+	kit_casements(ground, [_g + 1.06], 2.56, 0.73, MOSTOWSKI_FRAME, PAL_GLASS_DARK, Bars.CROSS)
+	kit_casements(bays, [_g + 6.04], 2.90, 0.73, MOSTOWSKI_FRAME,
+			PAL_GLASS_DARK, Bars.CROSS, true, MOSTOWSKI_ACCENT)
+	kit_casements(bays, [_g + 10.43], 1.80, 0.68, MOSTOWSKI_FRAME,
+			PAL_GLASS_DARK, Bars.MULLION, true, Color.TRANSPARENT, attic_arches)
 
 
 ## The portico stands on the three-arched podium. The flared kit capitals approximate the Ionic order.
@@ -509,11 +549,17 @@ func _mostowski_portico(foot: float) -> void:
 	var face := MOSTOWSKI_FACE
 	var podium := 6.0
 	kit_face(face)
-	_mostowski_elevations(u0 + 0.2, mid - half - 0.2, 1, true)
-	_mostowski_elevations(mid + half + 0.2, u1 - 0.2, 1, true)
-	for u: float in [21.5, 25.65, 29.8]:
-		kit_window(u, g + 6.04, 3.1, Win.SILL_HEAD, trim, PAL_GLASS_DARK, 0.76, PAL_CREAM_STONE)
-		kit_window(u, g + 11.2, 1.95, Win.SILL, trim, PAL_GLASS_DARK, 0.72, PAL_CREAM_STONE)
+	kit_flat(u1)
+	for span: Vector2 in [Vector2(u0 + 0.2, mid - half - 0.2), Vector2(mid + half + 0.2, u1 - 0.2)]:
+		var bay := kit_rhythm(span.x, span.y, [1])
+		_mostowski_elevations(bay, bay)
+	var portico_bays := kit_rhythm(mid - 6.225, mid + 6.225, [1, 1, 1])
+	kit_casements(portico_bays, [g + 6.04], 3.1, 0.76, MOSTOWSKI_FRAME,
+			PAL_GLASS_DARK, Bars.CROSS, true, MOSTOWSKI_ACCENT)
+	kit_casements(portico_bays, [g + 11.2], 1.95, 0.72, MOSTOWSKI_FRAME,
+			PAL_GLASS_DARK, Bars.MULLION)
+	kit_shade(u0 + 0.03, u1 - 0.03, g + 16.98, 0.18, MOSTOWSKI_WALL)
+	kit_shade(u0 + 0.03, u1 - 0.03, g + 4.77, 0.18, MOSTOWSKI_WALL)
 	kit_ledge(u0, u1, g + 4.8, 0.23, trim, 0.2)
 	kit_cornice(u0 + 0.5, u1 - 0.5, g + 17.40, trim, 0.35, 0.36)
 	kit_bands(u0 + 0.1, u1 - 0.1, g + 0.48, g + 4.7, 0.64, MOSTOWSKI_WALL)
@@ -522,11 +568,16 @@ func _mostowski_portico(foot: float) -> void:
 	kit_pediment(mid, 7.04, g + 17.63, 1.96, trim, MOSTOWSKI_ROOF, 2.61, PAL_CREAM_STONE)
 	kit_colonnade(19.9, 31.4, 4, 5.1, g + 4.88, g + 16.20, trim, 0.56, Order.CORINTHIAN)
 	kit_face(podium)
+	kit_ledge(mid - half + 0.02, mid + half - 0.02, foot, g + 0.43 - foot, PAL_WARM_GRANITE, 0.18)
 	kit_ledge(mid - half, mid + half, g + 4.61, 0.27, trim, 0.22)
+	kit_shade(mid - half + 0.03, mid + half - 0.03, g + 4.60, 0.16, PAL_SANDSTONE)
 	kit_bands(mid - half, mid + half, g + 0.48, g + 4.5, 0.64, MOSTOWSKI_WALL)
 	kit_face(podium + 0.04)  # clear the rustication with the arch surrounds
-	for u: float in [21.5, 25.65, 29.8]:
-		kit_door(u, g - 0.25, 4.45, 1.26 if u == mid else 0.96, trim, PAL_OAK, true)
+	for u in portico_bays:
+		var principal := is_equal_approx(u, mid)
+		kit_door(u, g - 0.25, 4.45, 1.26 if principal else 0.96, trim, PAL_OAK, true)
+		if principal:
+			_kquad(u - 0.63, u + 0.63, g + 3.05, g + 3.63, podium + 0.18, PAL_GLASS_DARK, M_PAVILION)
 	_ubox(19.0, 32.4, face - 0.1, podium, foot, g + 4.81, PAL_SANDSTONE)
 	_prism(_urect(u0, u1, -5.8, face), foot, g + MOSTOWSKI_SHOULDER,
 			MOSTOWSKI_WALL, Color.TRANSPARENT, M_STONE)
@@ -599,12 +650,33 @@ const HOTEL_SASKI_COURT := [
 ]
 const HOTEL_SASKI_EAVE := 16.1
 const HOTEL_SASKI_TOP := 20.2
-## Daylight colours sampled for the Hotel Saski photo front.
-const HOTEL_SASKI_WALL := Color("#e6dfcd")
-const HOTEL_SASKI_BASE := Color("#cfc6b0")
-const HOTEL_SASKI_TRIM := Color("#f3eee0")
-const HOTEL_SASKI_ROOF := Color("#5f6468")
-
+## Cool plaster, grey stone bands and painted sash from the face views, with zinc-grey roofing.
+const HOTEL_SASKI_WALL := Color("#f0f0ec")
+const HOTEL_SASKI_ACCENT := Color("#b6b2a9")
+const HOTEL_SASKI_FRAME := Color("#a0a7a2")
+const HOTEL_SASKI_BASE := Color("#8e8b83")
+const HOTEL_SASKI_ROOF := Color("#a9b3bf")
+## Upper bay axes by shell edge. See the spec for the ground-floor changes.
+const HOTEL_SASKI_WEST_BAYS := [1.12, 0.89, 1.14, 0.88, 1.15, 0.88, 1.14, 0.89, 1.12, 0.99]
+const HOTEL_SASKI_NORTH_BAYS := [
+	1.1, -0.28, 1, 1, 1, 1, -0.24, 0.92, 0.92, 1.05, 0.92, 0.92,
+	-0.24, 1, 1, 1, 1, 1, -0.28, 1.12,
+]
+const HOTEL_SASKI_EAST_BAYS := [
+	1, 1, 1, -0.28, 0.94, 0.94, 0.94, 1.12, 0.94, 0.94, 0.94, -0.28, 1, 1, 1,
+]
+const HOTEL_SASKI_SOUTH_BAYS := [1, 1, 1, -10.2, 1, 1, 1]
+const HOTEL_SASKI_COURT_BAYS := [
+	[1, 1, 1], [1.05, 1, 1, 1.05], [], [1, 1, 1], [1, 1],
+	[1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1],
+]
+## Raised dormers from the top view. The gap on the north slope spans the central roof feature.
+const HOTEL_SASKI_DORMER_BAYS := {
+	0: [-0.42, 1, 1, 1, 1, 1, -0.44],
+	2: [1], 3: [1], 4: [1],
+	5: [-0.58, 1, -0.7, 1, 1, 1, 1, -5.3, 1, 1, 1, 1, -1.55, 1, -0.42],
+	7: [-0.32, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -0.3],
+}
 
 ## Replace the full hotel at the mapped corner and retain the open court in its roof.
 func _build_hotel_saski(site: Dictionary) -> void:
@@ -623,84 +695,116 @@ func _build_hotel_saski(site: Dictionary) -> void:
 	_collide(court)
 
 
-## Keep the plinth, string course and cornice continuous around the faceted corner.
+## Carry the shell courses around the corner and keep the shared south wall mostly blind.
 func _hotel_saski_shell(ring: PackedVector2Array, foot: float) -> void:
 	var top := _g + HOTEL_SASKI_EAVE
-	kit_ledge_ring(ring, foot, _g + 0.45 - foot, HOTEL_SASKI_BASE, 0.10)
-	kit_ledge_ring(ring, _g + 4.8, 0.20, HOTEL_SASKI_TRIM, 0.16)
-	kit_cornice_ring(ring, top - 0.36, HOTEL_SASKI_TRIM, 0.36, 0.38)
+	kit_ledge_ring(ring, _g + 4.8, 0.20, HOTEL_SASKI_ACCENT, 0.16)
+	kit_cornice_ring(ring, top - 0.36, HOTEL_SASKI_ACCENT, 0.36, 0.38)
+	var ground_wall := HOTEL_SASKI_WALL.lerp(HOTEL_SASKI_ACCENT, 0.24)
 	for i in ring.size():
-		var a := ring[(i + 1) % ring.size()]
-		var b := ring[i]
-		var width := kit_front(a, b)
-		if i == 0:
-			_hotel_saski_elevations(0.0, width, 6, true)
-			_hotel_saski_entrance(width)
-		elif i == 5 or i == 7:
-			_hotel_saski_elevations(0.0, width, roundi(width / 3.85))
-		elif i == ring.size() - 1:
-			# The south range shares its middle with the next building.
-			var returns: Array = [1.8, 5.4, 9.0, width - 10.0, width - 6.0, width - 2.0]
-			kit_panes(returns, [_g + 1.1, _g + 5.55], 1.44, 2.58, PAL_GLASS_DARK)
-			kit_panes(returns, [_g + 9.45], 1.30, 2.32, PAL_GLASS_DARK)
-			kit_panes(returns, [_g + 13.1], 1.12, 1.46, PAL_GLASS_DARK)
-		elif i != 6:
-			_hotel_saski_elevations(0.0, width, 1)
-		_wall(a, b, foot, _g + 4.8, _b, HOTEL_SASKI_BASE)
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		var rhythms: Array = [1]
+		match i:
+			0: rhythms = HOTEL_SASKI_WEST_BAYS
+			5: rhythms = HOTEL_SASKI_NORTH_BAYS
+			6: rhythms = []
+			7: rhythms = HOTEL_SASKI_EAST_BAYS
+			8: rhythms = HOTEL_SASKI_SOUTH_BAYS
+		if i == 8:
+			var back := kit_rhythm(0.0, width, rhythms)
+			kit_panes(back, [_g + 1.05], 1.22, 2.60, PAL_GLASS_DARK)
+			kit_panes(back, [_g + 5.96], 1.36, 3.48, PAL_GLASS_DARK)
+			kit_panes(back, [_g + 11.55], 1.24, 2.63, PAL_GLASS_DARK)
+		else:
+			kit_ledge(0.02, width - 0.02, foot, _g + 0.45 - foot, HOTEL_SASKI_BASE, 0.10)
+			kit_shade(0.03, width - 0.03, top - 0.77, 0.19, HOTEL_SASKI_WALL)
+			kit_shade(0.03, width - 0.03, _g + 4.79, 0.22, ground_wall)
+			if not rhythms.is_empty():
+				_hotel_saski_elevations(width, i, rhythms, ground_wall)
+		_wall(a, b, foot, _g + 4.8, _b, ground_wall)
 		_wall(a, b, _g + 4.8, top, _b, HOTEL_SASKI_WALL)
 
 
-## Put tall arched openings under the first string course and shorter openings under the eaves.
-func _hotel_saski_elevations(u0: float, u1: float, bays: int, square := false) -> void:
-	kit_bands(u0 + 0.18, u1 - 0.18, _g + 0.45, _g + 4.74, 0.59, HOTEL_SASKI_BASE)
-	var glass := PAL_GLASS_DARK
-	for k in bays:
-		var u := lerpf(u0, u1, (float(k) + 0.5) / bays)
-		kit_face(0.045)
-		if square and k == 2:
-			kit_door(u, _g - 0.12, 4.22, 1.02, HOTEL_SASKI_TRIM, PAL_DARK_DOOR, true)
+## Alternate arches with narrow openings around the square and dress the two upper storeys.
+func _hotel_saski_elevations(width: float, edge: int, rhythm: Array, ground_wall: Color) -> void:
+	var bays := kit_rhythm(0.0, width, rhythm)
+	var door := -1
+	var door_slot := -1
+	match edge:
+		0:
+			door = 4
+			door_slot = 4
+		5:
+			door = 7
+			door_slot = 9
+		7:
+			door = 6
+			door_slot = 7
+	var arched := edge < 5
+	if arched:
+		kit_bands(0.18, width - 0.18, _g + 0.48, _g + 4.68, 0.64, ground_wall)
+	var ground := rhythm.duplicate()
+	if door_slot >= 0:
+		ground[door_slot] = -ground[door_slot]
+	var ground_bays := kit_rhythm(0.0, width, ground)
+	for u in ground_bays:
+		var k := bays.find(u)
+		if arched and (edge != 0 or k % 2 == 0):
+			kit_round_window(_w(u, 0.043), _a, _b, _g + 0.55, _g + 3.18,
+					0.63, HOTEL_SASKI_ACCENT, PAL_GLASS_DARK)
+			_kquad(u - 0.031, u + 0.031, _g + 0.55, _g + 3.72, 0.162, HOTEL_SASKI_FRAME)
+			_kquad(u - 0.63, u - 0.031, _g + 2.58, _g + 2.64, 0.162, HOTEL_SASKI_FRAME)
+			_kquad(u + 0.031, u + 0.63, _g + 2.58, _g + 2.64, 0.162, HOTEL_SASKI_FRAME)
 		else:
-			kit_round_window(_w(u, 0.045), _a, _b, _g + 0.82, _g + 3.15,
-					0.79, HOTEL_SASKI_TRIM, glass)
+			kit_face(0.054 if arched else 0.0)
+			var narrow := edge == 0
+			kit_casements([u], [_g + 0.76], 2.34 if narrow else 2.71, 0.44 if narrow else 0.65,
+					HOTEL_SASKI_FRAME, PAL_GLASS_DARK, Bars.TEE, true, HOTEL_SASKI_ACCENT)
+			kit_face(0.0)
+	if door >= 0:
+		var u := bays[door]
+		kit_face(0.054)
+		kit_door(u, _g - 0.12, 4.18, 0.71 if edge == 0 else 0.87,
+				HOTEL_SASKI_ACCENT, PAL_DARK_DOOR, edge == 0)
+		_kquad(u - 0.51, u + 0.51, _g + 3.02, _g + 3.58, 0.18, PAL_GLASS_DARK, M_PAVILION)
 		kit_face(0.0)
-		var sash := HOTEL_SASKI_TRIM if square else Color.TRANSPARENT
-		kit_window(u, _g + 5.55, 2.72, Win.HOODED if square else Win.SILL_HEAD,
-				HOTEL_SASKI_TRIM, glass, 0.72, sash)
-		kit_window(u, _g + 9.45, 2.32, Win.FRAMED if square else Win.SILL,
-				HOTEL_SASKI_TRIM, glass, 0.65, sash)
-		kit_window(u, _g + 13.1, 1.46, Win.SILL, HOTEL_SASKI_TRIM, glass, 0.56, sash)
+	kit_flat(width / 4.0 if edge == 5 or edge == 7 else width)
+	var half := 0.53 if edge == 0 else 0.64
+	kit_casements(bays, [_g + 5.96], 3.48, half, HOTEL_SASKI_FRAME, PAL_GLASS_DARK,
+			Bars.CROSS, true, HOTEL_SASKI_ACCENT)
+	kit_casements(bays, [_g + 11.55], 2.63, half - 0.05, HOTEL_SASKI_FRAME, PAL_GLASS_DARK,
+			Bars.CROSS, true, HOTEL_SASKI_ACCENT)
+	if edge == 0:
+		for k in range(0, bays.size(), 2):
+			kit_pediment(bays[k], 0.76, _g + 9.77, 0.24, HOTEL_SASKI_ACCENT,
+					HOTEL_SASKI_ACCENT, 0.12)
+	elif edge == 5 or edge == 7:
+		var breaks: Array = [0, 4, 9, 14] if edge == 5 else [2, 9]
+		for k in breaks:
+			kit_pilaster((bays[k] + bays[k + 1]) * 0.5, _g + 5.13, _g + 15.31,
+					HOTEL_SASKI_ACCENT.lightened(0.20), 0.24, 0.13)
+		kit_balcony_run(bays[door - 1] - 0.64, bays[door + 1] + 0.64, _g + 5.91,
+				Rail.SOLID, HOTEL_SASKI_ACCENT, HOTEL_SASKI_ACCENT, 0.88)
 
 
-## Pale pilasters and a shallow iron balcony mark the entrance on Plac Bankowy.
-func _hotel_saski_entrance(width: float) -> void:
-	var bay := width / 6.0
-	for i: int in [1, 2, 3, 4]:
-		kit_pilaster(i * bay, _g + 5.02, _g + 15.28, HOTEL_SASKI_TRIM, 0.53, 0.14)
-	kit_balcony(2.5 * bay, _g + 5.55, 1.26, Balcony.IRON, PAL_IRON, HOTEL_SASKI_TRIM, 0.73)
-
-
-## Face the walls into the open court and give its rebuilt ranges warmer brick and simple glazing.
+## Face the warm brick and stone walls into the open court with aligned rows of flat panes.
 func _hotel_saski_court(court: PackedVector2Array, foot: float) -> void:
 	for i in court.size():
 		var a := court[i]
 		var b := court[(i + 1) % court.size()]
-		var width := kit_front(a, b)
+		var width := kit_front_out(a, b, -_out(court, a, b))
 		var brick := i > 0 and i < 5
 		var wall := PAL_RED_BRICK.lerp(PAL_WARM_GRANITE, 0.34) if brick else PAL_WARM_GRANITE.lightened(0.2)
-		var bays := roundi(width / 3.45)
-		var cols: Array = []
-		for k in bays:
-			cols.append(width * (float(k) + 0.5) / bays)
-		var ground_cols := cols.duplicate()
+		var cols := kit_rhythm(0.0, width, HOTEL_SASKI_COURT_BAYS[i])
+		var ground_cols := cols
 		if i == 0:
-			kit_door(float(cols[0]), _g - 0.12, 4.0, 1.15,
-					HOTEL_SASKI_TRIM, PAL_DARK_DOOR, true)
-			ground_cols.pop_front()
+			kit_door(cols[0], _g - 0.12, 4.0, 1.15, HOTEL_SASKI_ACCENT, PAL_DARK_DOOR, true)
+			ground_cols = kit_rhythm(0.0, width, [-1, 1, 1])
 		kit_panes(ground_cols, [_g + 1.05], 1.38, 2.65, PAL_GLASS_STEEL)
 		kit_panes(cols, [_g + 5.35, _g + 9.30, _g + 13.20, _g + 16.80],
 				1.38, 2.06, PAL_GLASS_STEEL)
-		if width > 4.0:
-			kit_ledge(0.13, width - 0.13, _g + 4.72, 0.19, wall.lightened(0.15), 0.09)
 		_wall(a, b, foot, _g + HOTEL_SASKI_TOP, _b, wall)
 
 
@@ -713,19 +817,20 @@ func _hotel_saski_roof(ring: PackedVector2Array, court: PackedVector2Array) -> v
 	_cap_holes(shoulder, [court], top, HOTEL_SASKI_ROOF.lightened(0.06))
 
 
-## Set the small attic openings into the lower roof slopes over the main street bays.
+## Set compact dormers into the west, curved north corner, north and east slopes.
 func _hotel_saski_dormers(ring: PackedVector2Array) -> void:
-	for i: int in [0, 5]:
-		var width := kit_front(ring[i + 1], ring[i])
-		var bays := 6 if i == 0 else 12
-		for k in range(1, bays, 2):
-			var u := width * (float(k) + 0.5) / bays
-			var front := -1.7
+	for i: int in HOTEL_SASKI_DORMER_BAYS:
+		var a := ring[i]
+		var b := ring[i + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		var front := -1.7
+		kit_face(front)
+		for u in kit_rhythm(0.0, width, HOTEL_SASKI_DORMER_BAYS[i]):
 			var top := _g + 18.42
-			kit_face(front)
-			kit_window(u, _g + 17.35, 0.83, Win.SILL, HOTEL_SASKI_TRIM, PAL_GLASS_DARK, 0.45)
+			kit_casements([u], [_g + 17.35], 0.83, 0.45, HOTEL_SASKI_FRAME,
+					PAL_GLASS_DARK, Bars.MULLION, false)
 			_prism(_rect(u, front - 0.99, 0.68, 0.99), _g + 16.51, top,
-					HOTEL_SASKI_TRIM, Color.TRANSPARENT, M_STONE)
+					HOTEL_SASKI_ACCENT, Color.TRANSPARENT, M_STONE)
 			_hip(u, front - 1.01, 0.79, 1.12, top, 0.68, HOTEL_SASKI_ROOF)
 
 

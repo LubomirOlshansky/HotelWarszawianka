@@ -35,16 +35,29 @@ with the entrance grade near y 9 m and the front crest near y 29 m.
 
 ## 3. Facade, base to top
 
-- Low stone plinth, then a rusticated main front and a projecting string course around 4.8 m.
-- Three stacked window rows. At roughly 1.1, 6.0 and 10.4 m the openings are respectively
-  about 2.5, 2.9 and 1.8 m tall. The first-floor windows have pale sills and heads, and the
-  upper openings are compact. The two long exteriors carry about 30 bays apiece.
-- The portico rises from a 4.8 m rusticated podium with three round-headed openings. Four
-  columns at v 5.0 support the deep entablature and low pediment. Use the kit's flared
-  capital as the Ionic silhouette. Narrow wings flank the colonnade, each with its own bay.
-- Carry the three storeys, window rhythm and horizontal trim around the rear and into all
-  three courts. The rear has seven close-set bays between two groups of four. Use flat
-  panes for the smaller court openings and dark kit arches for the main doorways.
+- A low warm-granite plinth grounds the street faces. Shade sits below the cornice and
+  above the ground windows, at the string course around 4.8 m.
+- The three rows start at approximately 1.06, 6.04 and 10.43 m. The middle windows are the
+  tallest and have stone surrounds. Lower and middle sashes have cross bars. Use two leaves
+  for the small upper casements and short round heads in the two transition groups on each long side.
+- The portico rises from a rusticated podium with three arched doors under four columns.
+  A narrow window bay flanks the colonnade on each side. Use flat panes on the rear and courtyard
+  faces and retain small doors in the rhythms of the courts.
+
+Negative widths reserve masonry or a doorway. A notation like `1 × 19` expands to nineteen
+consecutive `1` entries in the `kit_rhythm` list. The two long fronts have four end bays and
+four close-set transition bays at each end. The sheltered long face and the bases of both ends
+are partly obscured in the 3D views, so those ends and small door positions are estimated.
+
+| Face, in kit direction | Ground floor | First floor | Upper floor |
+| --- | --- | --- | --- |
+| Southeast shoulders, each | `[-0.12, 1.04, 1, 1.04, -0.12]` | Same | Same |
+| Raised portico, left to right | `[1]` flank, `[1, 1, 1]` arched entries, `[1]` flank | Same axes, taller in the centre | Same axes, shorter casements |
+| Long Solidarności side, front to rear | `[-0.28, 1 × 4, -0.28, 0.82 × 4, -0.24, 1 × 19, -0.24, 0.82 × 4, -0.28, 1 × 4, -0.30]` | Same 35 axes | Same axes, two four-bay round-headed groups |
+| Long yard side, rear to front | `[-0.28, 1 × 4, -0.28, 0.82 × 4, -0.24, 1 × 21, -0.24, 0.82 × 4, -0.28, 1 × 4, -0.30]`, door in the 19th opening | Same 37 axes | Same axes, two four-bay round-headed groups |
+| Northwest rear, wings | `[-0.18, 1.09, 0.94, 0.94, 1.09, -0.18]` each | Same | Same |
+| Northwest rear, centre | `[1, -3.5, 1.5, -3.5, 1]`, with two doors in the gaps | `[1 × 7]` | `[1 × 7]` |
+| Courts, in plan order within each ring | Same axes, with an arch replacing the ground pane in marked passages | Front court `[1 × 6]`, `[1 × 7]`, `[1 × 6]`, `[1 × 7]`. Middle court `[1 × 5]`, `[1 × 4]`, `[1 × 5]`, `[1 × 4]`. Rear court `[1 × 6]`, `[1 × 6]`, `[1]`, `[1]`, `[1 × 9]`, `[1 × 2]`, `[1]`, `[1 × 7]`. | Same |
 
 ## 4. Roof
 
@@ -55,15 +68,18 @@ main ridges. Roof apertures and seams are below the detail level.
 
 ## 5. Colour and material
 
-Cream-yellow walls (#eee3c9), pale stone trim, a darker warm granite base and blue-grey roofs
-(#9a9ba2; lightened from #818594 after a sampled 3D Tiles roof read #8f8e94 to #949093).
+Cream-yellow walls (#eee3c9), warm limestone accent (#b5a78d), pale painted sash (#a39b87),
+a warm granite base and blue-grey roofs
+(#9a9ba2, adjusted for the game lighting from 3D Tiles roof samples #8f8e94 to #949093).
 Use `M_STONE` for the walls, trim and roofs, and the kit's lit pane code for the windows.
-Use pale sash on the larger openings and dark painted leaves for the doors.
+The frame and accent colours are visually matched from the clearer sunlit obliques. The portico
+and cornice retain their pale stone, and the doors have dark painted leaves.
 
 ## 6. Ground and night
 
 Collide the mapped outside ring and the court edges. Keep each court open down to the
-terrain. The palace uses the existing stone floodlit mode and the kit's night window lighting.
+terrain. Street casements share night light by floor within each range and the central portico transom is
+always lit at night. Court and rear panes use ordinary kit lighting.
 
 ## 7. Detail level and budget
 

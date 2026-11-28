@@ -25,9 +25,30 @@ The other open-to-sky rear court is approximately 67 by 16.5 m between v 89 and 
 
 ## 3. Facade, base to top
 
-- **Solidarności** has a 2.3 m recess beneath the upper front, with a shaded soffit and three groups of stone steps and doors. The gallery rises to about 5.4 m. Three tall rows of regularly spaced windows sit above it, with a close-spaced attic row in shadow beneath the broad cornice.
-- **Ogrodowa** has a low stone base, a dense grid of narrower windows between shallow pilasters, horizontal courses and dark stair glazing at the ends. A rounded bay projects into its court. The tall middle wings and court elevations use the taller openings and a continuous upper ledge. The broad ends of the cross-ranges retain the mostly blank walls visible in the obliques.
-- Windows, doors, ledges and cornices use the facade kit. Flat kit panes carry the repetitive court elevations and attic rows. Window dimensions, sill heights and gallery details are scaled estimates from the obliques and street photos. [Solidarności street facade](https://www.whitemad.pl/gmach-sadu-okregowego-w-warszawie-monumentalny-relikt-przedwojennej-stolicy/)
+- **Solidarności** has a 2.3 m recess beneath the upper front, a shaded soffit and three
+  groups of steps and doors. The gallery rises to 5.4 m. Above it are three rows of tall,
+  two-leaf casements and a dense row of slim lights in a dark attic band below the cornice.
+  The corner towers have one vertical line of short windows each.
+- **Ogrodowa** is the rear street face. Shallow piers divide the five middle storeys into
+  groups of short, closely spaced panes. The ground row reserves three door openings. There
+  is one tall dark stair strip at each end, and a darker plinth under the ground glass.
+- The court wings use aligned flat panes. The rounded rear-court bay and the broad blank ends
+  of the cross-ranges remain distinct. Window profiles and heights are scaled from the obliques.
+
+Negative widths reserve a pier, entrance or plain wall. For example, `1 × 28` represents
+twenty-eight adjacent entries of width `1` in the `kit_rhythm` list.
+
+| Face | Ground floor | Upper storeys | Attic or stair strip |
+| --- | --- | --- | --- |
+| Solidarności main front, west to east | Door groups `[-1.6, 1, -1.9, 1, -1.9, 1, -1.6]` in the recessed gallery, two doors per group | `[-0.12, 1 × 28, -0.12]` on each of three storeys | `[-0.32, 1 × 55, -0.32]` |
+| Solidarności towers | One bay `[1]` per tower | Same, seven short lights per exposed narrow face in total | Shared vertical axis |
+| Ogrodowa centre, east to west | `[-0.45, 1 × 8, -2.35, 1 × 10, -2.35, 1 × 10, -2.35, 1 × 8, -0.45]` | `[-0.34, 1 × 4, -0.85, 1 × 7, -0.85, 1 × 7, -0.85, 1 × 6, -0.85, 1 × 6, -0.85, 1 × 6, -0.85, 1 × 7, -0.85, 1 × 4, -0.34]` for each of five rows of rear panes | One stair strip `[1]` per end |
+| Courtyard wings | `[-0.22, 1 × N, -0.22]` with one bay per approximately 2.9 m of uninterrupted wall | Same layout in each row | Blank cross-range ends |
+
+The attic total and some rear ground axes are estimates where the 3D Tiles merge mullions
+or cover the plinth. The three Ogrodowa doors use the companion list `[-8.45, 2.35, -10, 2.35, -10, 2.35, -8.45]`.
+Ogrodowa's individual opaque panels vary across the reference rows.
+The model captures the overall group spacing and simplifies that panel variation.
 
 ## 4. Roof
 
@@ -35,11 +56,15 @@ Dark grey, flat roof planes follow the GUGiK level changes. The tops leave the f
 
 ## 5. Colour and material
 
-Cream-grey wall stone `#dcd6c9`. Pale stone trim and base courses in `PAL_WHITE_STONE` and `PAL_WARM_GRANITE`. Roofs use `#7d7f8c` to match the blue-grey membrane in the game lighting. Window panels use `PAL_GLASS_DARK` and `PAL_GLASS_STEEL`, and door leaves use `PAL_BRONZE`. Existing `M_STONE` and kit pane codes.
+Cream-grey wall stone `#dcd6c9`, darker gallery and plinth stone `#a39a8b`, and muted dark
+frames `#8b867b`. The cornice retains `PAL_WHITE_STONE`, and the roof stays blue-grey `#7d7f8c`.
+Use `PAL_GLASS_DARK` at the gallery and `PAL_GLASS_STEEL` at the rear, with `PAL_BRONZE`
+for the door leaves. The wall, accent and frame are visually matched to the daylight obliques.
 
 ## 6. Ground and night
 
-The wall feet run just below the terrain datum. Car collision follows the named map outline. The courts expose the terrain. At night the kit panes can light up with the standard window effect.
+The wall feet run just below the terrain datum. Car collision follows the named map outline. The courts expose the terrain. At night the public-front casements light by floor in three groups and the six recessed entrance transoms remain lit.
+Rear and court panes use the standard window effect.
 
 ## 7. Detail level and budget
 
@@ -50,7 +75,7 @@ L3, triangle budget 7000. Shared flat panes keep the high window count affordabl
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
 | massing | Joined walls and roof planes | 86 × 121 m, 23.2–30.5 m tall | Named outline and five internal court openings | M_STONE cream-grey, dark roof | Stepped court plan and corner blocks |
-| shell | Kit windows, panes and masonry courses | Typically 1.1–1.45 m wide, 1.8–2.4 m tall | Street, side and court faces | Kit panes, M_STONE trim | Tall window rhythms, attic strip and cornices |
+| shell | Lean casements, flat panes and masonry courses | Typically 1.1–1.45 m wide, 1.8–2.4 m tall | Street, side and court faces | Kit panes, M_STONE trim | Tall window rhythms, attic strip and cornices |
 | portal | Recess, soffit, steps and kit doors | 2.3 m deep and 5.4 m high, three entry groups | Solidarności ground floor | M_STONE warm granite, pale stone and bronze | Continuous shaded entrance gallery |
 | rear_bay | Chamfered prism | 17.6 m wide, 2.8 m deep, 22.9 m tall | u 35.8–53.4 on the inner face of the Ogrodowa range | M_STONE cream-grey, grey roof | Rounded projection into the rear court |
 | roof_fittings | Low boxes | About 2–5 m across, 0.6–1.2 m tall | On the front, middle and rear roofs | M_STONE grey | Service housings and vent stacks |
