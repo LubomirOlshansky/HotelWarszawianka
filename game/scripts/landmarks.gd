@@ -593,6 +593,9 @@ const INFO := {
 	"ministerstwo_sprawiedliwosci": ["Ministerstwo Sprawiedliwości",
 			"Kremowy gmach belle époque z mansardowym dachem i portalami.",
 			"A cream belle-époque block with mansard roofs, dormers and portals."],
+	"witos": ["Pomnik Wincentego Witosa",
+			"Premier z brązu w płaszczu u zbiegu Ujazdowskich i Wiejskiej.",
+			"The bronze premier in an open coat at Ujazdowskie and Wiejska."],
 	"sobieski": ["Radysław Blu",
 			"Hotel przy placu Zawiszy, w kolorowych pasach.",
 			"A hotel on Plac Zawiszy, in colourful bands."],
@@ -1612,6 +1615,7 @@ func _find_sites() -> void:
 	_find_szelechowa()
 	_find_wielopolskich()
 	_find_ministerstwo_sprawiedliwosci()
+	_find_witos()
 	# F's ask (2026-11-01): Norblin, Browary Warszawskie, Hala Koszyki, Elektrownia Powiśle.
 	_find_works()
 	# F's ask (2026-11-02, CITY_INVENTORY #21): the Warsaw Rising Museum, from the Mac's photos.
@@ -2167,6 +2171,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_wielopolskich(s)
 			"ministerstwo_sprawiedliwosci":
 				_build_ministerstwo_sprawiedliwosci(s)
+			"witos":
+				_build_witos(s)
 			"sobieski":
 				_build_sobieski(s)
 			"bristol":
