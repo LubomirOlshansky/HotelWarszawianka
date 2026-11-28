@@ -15,18 +15,18 @@ extends "res://scripts/activity.gd"
 ## queue's ring 5 s ("stoisz w kolejce"); if the drop ends first it is "wyprzedane" and the job
 ## drops. Deliver to a door 500-1800 m away in 5 minutes. Pay 40 zł + 10 zł a km, +12 respect, a
 ## 15 zł tip *guess*; late: half, no tip, no respect.##
-## **"Mlask" · Mrożulo's review** (docs/design/gaulle-and-food-hype.md G5): Mrożulo, the food
+## **"Mlask" · Kebabulo's review** (docs/design/gaulle-and-food-hype.md G5): Kebabulo, the food
 ## reviewer on wheels (a parody type, never the real man), parks his cream van at one of four
 ## spots by the weekday (ML_SPOTS), 11:00-21:00. Stop by it: he wants a bite of a new place (the
 ## nearest open Wiralek slot on its days 1-3, else KUKŁA's nearest door). Stop 2 s there ("na
-## wynos dla Mrożula"), bring it back while it's warm (5 min), get his review on a card in his
+## wynos dla Kebabula"), bring it back while it's warm (5 min), get his review on a card in his
 ## grade, the MLASK, then take his sticker to the place in 4 min: 40 zł + 10 zł a km (both legs),
-## +15 respect, a 15 zł tip *guess*, and the "Mrożulo effect": that place's queue stands at its
+## +15 respect, a 15 zł tip *guess*, and the "Kebabulo effect": that place's queue stands at its
 ## longest for the rest of the game day (crowds.gd `mrozulo`). A cold delivery: three MLASKI,
 ## half the pay, no tip, no respect, the queue grows anyway (any review is a review).
 ##
-## **"Dżemini" · Mrożulo's call** (F, 2026-11-06; docs/design/gaulle-and-food-hype.md G5b): once
-## per save, after DZ_FIRST s of play in his van's hours, Mrożulo phones: a new kebab, DŻEMINI
+## **"Dżemini" · Kebabulo's call** (F, 2026-11-06; docs/design/gaulle-and-food-hype.md G5b): once
+## per save, after DZ_FIRST s of play in his van's hours, Kebabulo phones: a new kebab, DŻEMINI
 ## KEBAB on Świętokrzyska, whose meat an AI agent carves (a parody of the AI assistant). Stop 2 s by
 ## its queue, bring the kebab to his van while it's warm (5 min). He bites: "Wjeżdżam w to." Then a
 ## COTAM (the messenger parody) message from him, and for good: the MLASK sticker on DŻEMINI's wall
@@ -45,6 +45,11 @@ const CityLife := preload("res://scripts/city_life.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const CoffeeRun := preload("res://scripts/coffee_run.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
+## Story PR 2 (fix-plan v2 "the next chapter rings early and first"): while padel is the story's next
+## chapter, Kuba's call comes this many seconds of play into a session, or after the run that
+## finished the chapter before it (the opening), instead of DESKI_FIRST.
+const NEXT_AT := Vector2(25.0, 40.0)
 
 ## Wiralek's pink (not the kebab's orange, not the passengers' teal).
 const COLOUR := Color("#ff7ac8")
@@ -182,7 +187,7 @@ const VAN_DARK := Color("#26262b")
 const FAN_SHIRTS := ["#e57aa0", "#2f6fb5", "#e0b23a", "#f2efe8", "#7a4fa8"]
 const FAN_GAP := [14.0, 26.0]
 const FAN_TALK_R := 22.0
-## The egg "In Mrożulo's shot" (eggs.json easter_mlask): the car stopped (under 1 m/s) within
+## The egg "In Kebabulo's shot" (eggs.json easter_mlask): the car stopped (under 1 m/s) within
 ## EGG_R m of the van for EGG_SECS seconds while he is out and filming.
 const EGG_ID := "easter_mlask"
 const EGG_R := 9.0
@@ -192,7 +197,7 @@ const DEST_R := 300.0
 const RESULT_LIFE := 10.0
 ## Seconds after a card closes before the next offer may open (the OK tap must not hit it).
 static var CARD_REST: float = Pacer.num("trend", "card_rest")
-## Seconds after a mission ends before a friend's phone call may ring (F 2026-11-08: Mrożulo rang
+## Seconds after a mission ends before a friend's phone call may ring (F 2026-11-08: Kebabulo rang
 ## in the middle of a mission). The call waits, it is not dropped: `_look` asks again.
 static var CALL_REST: float = Pacer.num("trend", "call_rest")
 const CUSTOMERS := ["Ania z HR", "Tomek z IT", "Kasia z marketingu", "Paweł z finansów", "Ola z działu prawnego", "Michał ze sprzedaży"]
@@ -366,6 +371,26 @@ func install(ctx: GameCtx) -> bool:
 ## two never run at once (jobs.gd `trend`).
 func joined(ctx: GameCtx) -> void:
 	ctx.jobs.trend = self
+	_padel_soon()
+
+
+## Another activity's run ended: when it finished the chapter before padel, Kuba rings soon.
+func other_ended(_a: Node) -> void:
+	_padel_soon()
+
+
+## Padel is the story's next chapter (story_arc.gd `next_id`): its call comes NEXT_AT s from now,
+## unless it is already sooner.
+func _padel_soon() -> void:
+	if wallet == null or not ("intro" in wallet) or StoryArc.next_id(wallet.intro, wallet.jobs) != "padel":
+		return
+	_deski_at = minf(_deski_at, _played + randf_range(NEXT_AT.x, NEXT_AT.y))
+
+
+## Kuba's chapter is still ahead on this save (not done, silver or gold): its call is Kuba's. After
+## it (or with no save to read) the random callers ring.
+func _padel_story() -> bool:
+	return wallet != null and "intro" in wallet and not StoryArc.is_done("padel", wallet.intro, wallet.jobs)
 
 
 ## `install` hands in the nodes (hud, dialogue, wallet, rivals, jobs, rides, graph, map, car, life,
@@ -408,7 +433,7 @@ static func hold_offers(session: float, rest_until: float, card_up: bool) -> boo
 	return card_up or session < rest_until
 
 
-## No friend's call (Mrożulo's Dżemini, Zuzia's coffee run, the DESKA call) rings during a mission,
+## No friend's call (Kebabulo's Dżemini, Zuzia's coffee run, the DESKA call) rings during a mission,
 ## for CALL_REST s after one, or while a rescue call is already ringing (F 2026-11-08).
 static func hold_calls(on_mission: bool, session: float, rest_until: float, rescue_ringing: bool) -> bool:
 	return on_mission or rescue_ringing or session < rest_until
@@ -549,7 +574,7 @@ func _look() -> void:
 
 
 ## G12c: the places for the full map's ZADANIA AUTO list while nothing is on: the open Wiralek
-## slots ("Na czasie", only those not cooling down, so driving there brings the request), Mrożulo's
+## slots ("Na czasie", only those not cooling down, so driving there brings the request), Kebabulo's
 ## van while it is out (Mlask) and PISTACJA's door during its Friday drop (Limitka). Each:
 ## {group, at (map x, z), colour, name [pl, en]}, as jobs.gd `offer_places`.
 func offer_places() -> Array:
@@ -567,7 +592,7 @@ func offer_places() -> Array:
 					"name": ["Na czasie · %s" % st["word"], "On trend · %s" % st["word"]]})
 	if not van.is_empty() and van_out(hour) and _played >= float(_cool.get(-3, 0.0)):
 		out.append({"group": "mlask", "at": Vector2(van["ring"].x, van["ring"].z), "colour": ML_COLOUR,
-				"name": ["Mlask · van Mrożula", "Smack · Mrożulo's van"]})
+				"name": ["Mlask · van Kebabula", "Smack · Kebabulo's van"]})
 	if crowds != null and Crowds.pistacja_drop(hour, life.weekday_now()) and crowds.by_id.has(Crowds.PISTACJA_ID) \
 			and _played >= float(_cool.get(-1, 0.0)):
 		var site: Dictionary = crowds.sites[crowds.by_id[Crowds.PISTACJA_ID]]
@@ -697,6 +722,8 @@ func offer_deski_call(force := false) -> bool:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = done * 7001 + 53 + roundi(_played)
 	var who: String = DESKI_CALLERS[rng.randi() % DESKI_CALLERS.size()]
+	if _padel_story():
+		who = "Kuba"  # the story's chapter 2 is always Kuba's call (fix-plan v2 F4); repeats are anyone's
 	var hurt: String = DESKI_INJURED[rng.randi() % DESKI_INJURED.size()]
 	var gy: float = map.terrain_height(DESKI_GATE.x, DESKI_GATE.y)
 	var dist := Vector2(player_pos.x, player_pos.z).distance_to(DESKI_GATE)
@@ -763,7 +790,7 @@ func _deski_offer() -> Dictionary:
 			"buttons": PackedStringArray(["JADĘ!|ON MY WAY", "NIE DZIŚ|NOT TODAY"]), "face": _deski_face(who)}
 
 
-# --- "Mlask": Mrożulo's review (G5) ----------------------------------------------------------
+# --- "Mlask": Kebabulo's review (G5) ----------------------------------------------------------
 
 ## The van's mesh: a cream box van, a pink band, dark windows, the big lens on the roof, in the
 ## models' one material (~150 plus the lettering). Local frame: +Z forward, origin on the ground.
@@ -781,7 +808,7 @@ static func van_mesh() -> ArrayMesh:
 	Models.box(st, Vector3(0, 2.62, -0.4), Vector3(0.62, 0.44, 0.9), VAN_DARK)
 	Models.box(st, Vector3(0, 2.62, 0.12), Vector3(0.5, 0.36, 0.16), VAN_PINK)
 	var mesh := st.commit()
-	var tx := _van_lettering("MROŻULO TV", -0.2, 0.58)
+	var tx := _van_lettering("KEBABULO TV", -0.2, 0.58)
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tx.surface_get_arrays(0))
 	return mesh
 
@@ -908,19 +935,19 @@ func _park_van(spot: String, near := Vector2.INF) -> Dictionary:
 	var p: Vector2 = near if near != Vector2.INF else places.get(spot, Vector2.INF)
 	if p == Vector2.INF:
 		if log_on:
-			print("trend job: Mrożulo's van: no place %s" % spot)
+			print("trend job: Kebabulo's van: no place %s" % spot)
 		return {}
 	var hit: Array = graph.snap(p, 80.0)
 	if hit.is_empty():
 		if log_on:
-			print("trend job: Mrożulo's van: no road within 80 m of %s" % spot)
+			print("trend job: Kebabulo's van: no road within 80 m of %s" % spot)
 		return {}
 	var road: Vector2 = graph.point_at(hit[0], hit[2])
 	var toward := road if road.distance_to(p) > 1.0 else p + Vector2(4.0, 0.0)
 	var k: Dictionary = jobs._kerb(road + (p - road).normalized() * 0.5 if road.distance_to(p) > 1.0 else p, toward, 3.5, [1.4, 2.2, 3.0])
 	if k.is_empty():
 		if log_on:
-			print("trend job: Mrożulo's van: no kerb by %s" % spot)
+			print("trend job: Kebabulo's van: no kerb by %s" % spot)
 		return {}
 	var side: Vector2 = k["side"]
 	var c: Vector2 = k["centre"]
@@ -932,7 +959,7 @@ func _park_van(spot: String, near := Vector2.INF) -> Dictionary:
 	if _van_node != null:
 		_van_node.global_transform = Transform3D(Basis(Vector3.UP, yaw), v["at"])
 	if log_on:
-		print("trend job: Mrożulo's van at %s (%.0f, %.0f)" % [spot, at2.x, at2.y])
+		print("trend job: Kebabulo's van at %s (%.0f, %.0f)" % [spot, at2.x, at2.y])
 	return v
 
 
@@ -974,7 +1001,7 @@ func _new_place(from: Vector2, hour: float) -> Dictionary:
 	return best
 
 
-## Mrożulo's request by his van (--trend-job=6 too, which first parks the van by the car).
+## Kebabulo's request by his van (--trend-job=6 too, which first parks the van by the car).
 func offer_mlask(force_here := false) -> bool:
 	if phase == Phase.RUN:
 		return false
@@ -990,21 +1017,21 @@ func offer_mlask(force_here := false) -> bool:
 	var place := _new_place(Vector2(vr.x, vr.z), life.hour_now())
 	if place.is_empty():
 		if log_on:
-			print("trend job: Mrożulo found no new place open")
+			print("trend job: Kebabulo found no new place open")
 		return false
 	var road := Vector2(vr.x, vr.z).distance_to(Vector2(place["ring"].x, place["ring"].z)) * 1.3
 	order = {"kind": "mlask", "stage": "fetch", "slot": int(place["slot"]), "word": str(place["name"]), "day": 0,
-			"ring": place["ring"], "door_ring": vr, "road": road, "name": "Mrożulo", "customer": "Mrożulo",
+			"ring": place["ring"], "door_ring": vr, "road": road, "name": "Kebabulo", "customer": "Kebabulo",
 			"site": str(place["site"]), "place_ring": place["ring"], "warm": true}
 	colour = ML_COLOUR
-	_asked = {"title": ["MLASK · MROŻULO", "Smack · Mrożulo"],
-			"body": ["Siema, tu Mrożulo! %s, nowe miejsce. Weź mi coś, tylko ma być ciepłe." % order["word"],
-			"Hi, Mrożulo here! %s, a new place. Grab me something, and keep it warm." % order["word"]],
+	_asked = {"title": ["MLASK · KEBABULO", "Smack · Kebabulo"],
+			"body": ["Siema, tu Kebabulo! %s, nowe miejsce. Weź mi coś, tylko ma być ciepłe." % order["word"],
+			"Hi, Kebabulo here! %s, a new place. Grab me something, and keep it warm." % order["word"]],
 			"buttons": PackedStringArray(["ACCEPT", "SKIP"])}
 	_offer()
 	hud.ticker_out()
 	if log_on:
-		print("trend job: Mrożulo's offer: %s, %.0f m" % [order["word"], road])
+		print("trend job: Kebabulo's offer: %s, %.0f m" % [order["word"], road])
 	return true
 
 
@@ -1030,7 +1057,7 @@ func _arrive_ml_review() -> void:
 	show_side_card(["RECENZJA · %s" % gw[0], "Review · %s" % gw[1]],
 			["„%s”\nZawieź naklejkę do %s w 4 min." % [line[0], order["word"]], "\"%s\"\nTake the sticker to %s in 4 min." % [line[1], order["word"]]],
 			PackedStringArray(["NAKLEJKA"]))
-	print("trend job: Mrożulo reviewed %s after %.0f s (%s): %s" % [order["word"], _clock, "warm" if warm else "cold", gw[0]])
+	print("trend job: Kebabulo reviewed %s after %.0f s (%s): %s" % [order["word"], _clock, "warm" if warm else "cold", gw[0]])
 
 
 ## The sticker leg: back to the place.
@@ -1053,7 +1080,7 @@ func _arrive_ml_sticker() -> void:
 	if crowds != null and crowds.has_method("mrozulo_boost") and str(order["site"]) != "":
 		crowds.mrozulo_boost(str(order["site"]))
 	var l: Array = dialogue.line("mrozulo_owner", "", false) if dialogue != null else []
-	var line := [str(l[0]), str(l[1])] if not l.is_empty() else ["Mrożulo nas polecił? Otwieram drugą kasę.", "Mrożulo recommends us? Opening a second till."]
+	var line := [str(l[0]), str(l[1])] if not l.is_empty() else ["Kebabulo nas polecił? Otwieram drugą kasę.", "Kebabulo recommends us? Opening a second till."]
 	var gw := grade_words(float(order["grade"]))
 	var head := "MLASK · +%d zł" % int(r["zl"])
 	var body := "„%s” · %s\n%s · +%d zł (napiwek %d zł), +%d szacunku" % [line[0], order["word"], gw[0], int(r["zl"]), int(r["tip"]), int(r["respect"])]
@@ -1070,7 +1097,7 @@ func _arrive_ml_sticker() -> void:
 			int(r["base"]), int(r["tip"]), int(r["respect"])])
 
 
-# --- "Dżemini": Mrożulo's call (G5b) ----------------------------------------------------------
+# --- "Dżemini": Kebabulo's call (G5b) ----------------------------------------------------------
 
 func _is_dz() -> bool:
 	return str(order.get("kind", "")) == "dzemini"
@@ -1083,7 +1110,7 @@ static func dz_pay(road_m: float, warm: bool) -> Dictionary:
 	return {"zl": (base if warm else roundi(base * 0.5)) + tip, "base": base, "tip": tip, "respect": DZ_RESPECT if warm else 0}
 
 
-## Mrożulo's call (--trend-job=8 too, with `force`): pickup by DŻEMINI's queue, delivery to his van
+## Kebabulo's call (--trend-job=8 too, with `force`): pickup by DŻEMINI's queue, delivery to his van
 ## at today's spot. False with a job on (unless forced), or no shop, kerb or van spot.
 func offer_dzemini(force := false) -> bool:
 	if phase == Phase.RUN:
@@ -1117,16 +1144,16 @@ func offer_dzemini(force := false) -> bool:
 	var road := kerb.distance_to(Vector2(vr.x, vr.z)) * 1.3
 	order = {"kind": "dzemini", "stage": "fetch", "slot": -1, "word": "DŻEMINI", "day": 0,
 			"ring": Vector3(kerb.x, graph.surface(k["edge"], kerb), kerb.y), "door_ring": vr, "road": road,
-			"name": "Mrożulo", "customer": "Mrożulo", "site": DZ_SITE}
+			"name": "Kebabulo", "customer": "Kebabulo", "site": DZ_SITE}
 	colour = ML_COLOUR
-	_asked = {"title": ["📞 MROŻULO DZWONI", "Mrożulo is calling"],
-			"body": ["„Siema, tu Mrożulo! Na Świętokrzyskiej otworzyli DŻEMINI KEBAB, mięso kroi agent AI. Kup mi jednego i przywieź do vana, póki ciepły!”",
-			"\"Hi, Mrożulo here! DŻEMINI KEBAB just opened on Świętokrzyska, an AI agent carves the meat. Get me one and bring it to my van while it's warm!\""],
-			"buttons": PackedStringArray(["JADĘ|ON MY WAY", "NIE TERAZ|NOT NOW"]), "face": "Mrożulo"}
+	_asked = {"title": ["📞 KEBABULO DZWONI", "Kebabulo is calling"],
+			"body": ["„Siema, tu Kebabulo! Na Świętokrzyskiej otworzyli DŻEMINI KEBAB, mięso kroi agent AI. Kup mi jednego i przywieź do vana, póki ciepły!”",
+			"\"Hi, Kebabulo here! DŻEMINI KEBAB just opened on Świętokrzyska, an AI agent carves the meat. Get me one and bring it to my van while it's warm!\""],
+			"buttons": PackedStringArray(["JADĘ|ON MY WAY", "NIE TERAZ|NOT NOW"]), "face": "Kebabulo"}
 	_offer()
 	hud.ticker_out()
 	if log_on:
-		print("trend job: Dżemini call from Mrożulo: the van at %s, %.0f m by road" % [van["spot"], road])
+		print("trend job: Dżemini call from Kebabulo: the van at %s, %.0f m by road" % [van["spot"], road])
 	return true
 
 
@@ -1151,23 +1178,23 @@ func _arrive_dz() -> void:
 	hide_status()
 	_beacon.waving = false
 	_beacon.place(order["door_ring"], ARRIVE - 0.5, false, true)
-	show_side_card(["MROŻULO · +%d zł" % int(r["zl"]), "Mrożulo · +%d zł" % int(r["zl"])],
+	show_side_card(["KEBABULO · +%d zł" % int(r["zl"]), "Kebabulo · +%d zł" % int(r["zl"])],
 			["„%s”\n+%d zł (napiwek %d zł), +%d szacunku" % [line[0], int(r["zl"]), int(r["tip"]), int(r["respect"])],
 			"\"%s\"\n+%d zł (tip %d zł), +%d respect" % [line[1], int(r["zl"]), int(r["tip"]), int(r["respect"])]],
 			PackedStringArray(["OK"]), RESULT_LIFE)
-	print("trend job: Dżemini kebab to Mrożulo in %.0f s (%s): +%d zł (base %d, tip %d), +%d respect, MLASK on DŻEMINI for good" % [
+	print("trend job: Dżemini kebab to Kebabulo in %.0f s (%s): +%d zł (base %d, tip %d), +%d respect, MLASK on DŻEMINI for good" % [
 			_clock, "warm" if warm else "cold", int(r["zl"]), int(r["base"]), int(r["tip"]), int(r["respect"])])
 
 
-## The COTAM message from Mrożulo (the messenger parody's green card), then the job ends.
+## The COTAM message from Kebabulo (the messenger parody's green card), then the job ends.
 func _dz_tygram() -> void:
 	order["stage"] = "tygram"
 	_t = 0.0
-	show_side_card(["COTAM · MROŻULO", "COTAM · Mrożulo"],
+	show_side_card(["COTAM · KEBABULO", "COTAM · Kebabulo"],
 			["„DŻEMINI: MLASK! Naklejka już wisi na szybie. Jutro kolejka do Marszałkowskiej. Dzięki, kierowco!”",
 			"\"DŻEMINI: SMACK! The sticker's on the window. Tomorrow the queue reaches Marszałkowska. Thanks, driver!\""],
 			PackedStringArray(["OK"]), RESULT_LIFE, COTAM_COLOUR)
-	print("trend job: COTAM from Mrożulo: DŻEMINI gets the MLASK")
+	print("trend job: COTAM from Kebabulo: DŻEMINI gets the MLASK")
 
 
 ## The MLASK sticker on DŻEMINI's wall beside its sign, once the shop's sector has placed it.
@@ -1280,9 +1307,9 @@ func _begin() -> void:
 	_beacon.waving = false
 	_beacon.place(order["ring"], PICKUP - 0.5, true, false)
 	if _is_ml():
-		hud.toast("Mlask: na wynos dla Mrożula", "Smack: a takeaway for Mrożulo")
+		hud.toast("Mlask: na wynos dla Kebabula", "Smack: a takeaway for Kebabulo")
 	elif _is_dz():
-		hud.toast("Dżemini: kebab dla Mrożula, Świętokrzyska", "Dżemini: a kebab for Mrożulo, on Świętokrzyska")
+		hud.toast("Dżemini: kebab dla Kebabula, Świętokrzyska", "Dżemini: a kebab for Kebabulo, on Świętokrzyska")
 	elif _is_drop():
 		hud.toast("Limitka: stań w kolejce po pudełko", "Limited drop: join the queue for a box")
 	elif _is_cz():
@@ -1323,7 +1350,7 @@ func _pickup_tick(dt: float) -> void:
 			_beacon.waving = true
 			_beacon.place(order["door_ring"], ARRIVE - 0.5)
 			if _is_ml():
-				hud.toast("Kolejka przepuszcza: to dla Mrożula! Wieź, póki ciepłe", "The queue lets you through: it's for Mrożulo! Bring it warm")
+				hud.toast("Kolejka przepuszcza: to dla Kebabula! Wieź, póki ciepłe", "The queue lets you through: it's for Kebabulo! Bring it warm")
 			elif _is_dz():
 				hud.toast("Agent: „Na pewno kebab? Mogę też napisać o nim wiersz.”", "The agent: \"Sure about the kebab? I can also write a poem about it.\"")
 			elif _is_cz():
@@ -1386,10 +1413,10 @@ func _ml_status(d: float) -> void:
 	var limit := ML_STICKER if sticker else ML_WARM
 	var left := limit - _clock
 	var clk := ("%d:%02d" % [int(left) / 60, int(left) % 60]) if left > 0.0 else "+%d:%02d" % [int(-left) / 60, int(-left) % 60]
-	var hint := ["Stań przy drzwiach", "Stop at the door"] if sticker else ["Do vana Mrożula, póki ciepłe", "To Mrożulo's van while it's warm"]
+	var hint := ["Stań przy drzwiach", "Stop at the door"] if sticker else ["Do vana Kebabula, póki ciepłe", "To Kebabulo's van while it's warm"]
 	if left <= 0.0:
 		hint = ["Spóźnione, ale dowieź", "Late, but deliver it"] if sticker else ["Stygnie… jedź dalej", "It's going cold… keep going"]
-	status(("MLASK → %s" % order["word"]) if sticker else ("DŻEMINI → MROŻULO" if _is_dz() else "MLASK → MROŻULO"), clk, "%d m" % roundi(d), hint,
+	status(("MLASK → %s" % order["word"]) if sticker else ("DŻEMINI → KEBABULO" if _is_dz() else "MLASK → KEBABULO"), clk, "%d m" % roundi(d), hint,
 			clampf(_clock / limit, 0.0, 1.0), ML_COLOUR if left > 0.0 else FAIL_COLOUR)
 
 

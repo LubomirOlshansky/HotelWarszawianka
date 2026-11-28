@@ -74,7 +74,6 @@ gigantami.md
 gwardii.md
 harczyk.md
 hortus.md
-hotel_saski.md
 hotel_warszawa.md
 jablkowscy.md
 jacek.md
@@ -104,7 +103,6 @@ kozia9.md
 krasinski.md
 krzyz.md
 lawrynowicz.md
-legia.md
 level26.md
 lim-podium.md
 lim.md
@@ -126,7 +124,6 @@ misjonarze_radna.md
 misjonarze_tyl.md
 mlotek.md
 moderna.md
-mostowski.md
 mpw.md
 msn.md
 muzeum.md
@@ -195,7 +192,6 @@ rondo1.md
 rotunda.md
 rynek.md
 sad_najwyzszy.md
-sad_okregowy.md
 sala_faustyny.md
 saski.md
 scena_relax.md
@@ -222,7 +218,6 @@ szarytki.md
 szarytki_zaulek.md
 szpitalna5.md
 tapczan.md
-tarasy.md
 targowa33a.md
 teatr.md
 teatr_polski.md
@@ -263,7 +258,6 @@ zamek.md
 zbawiciela.md
 zelazna.md
 zielonoswiatkowy.md
-zlota44.md
 zwycieska.md
 zwycieska_klasztor.md
 zyletkowiec.md

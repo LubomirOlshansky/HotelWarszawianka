@@ -34,7 +34,8 @@ extends "res://scripts/landmarks/niecala.gd"
 const ChunkedSurface := preload("res://scripts/chunked_surface.gd")
 
 const TOWERS := [
-	{"key": "zlota44", "osm": "Złota 44", "style": S_SAIL, "glass": "#bccdd8", "roof": "#e4e8ea", "crest": "slope"},
+	{"key": "zlota44", "osm": "Złota 44", "style": S_SAIL, "glass": "#bccdd8", "roof": "#e4e8ea", "crest": "slope",
+			"podium": "#7c92a4", "podium_style": S_BANDS},
 	{"key": "spire", "osm": "Warsaw Spire", "style": S_MIRROR, "glass": "#2f4562", "roof": "#b9c4cc",
 			"with": [Vector2(-2672.0, 195.0), Vector2(-2745.0, 150.0)]},  # the two crescent wings
 	# Q22 and Rondo 1 rebuilt from the top-50 photo set (2026-11-08): _build_q22, _build_rondo1.
@@ -674,6 +675,9 @@ const INFO := {
 	"hotel_saski": ["Hotel Saski",
 			"Dawny hotel przy placu Bankowym, z dziedzińcem ukrytym za bramą.",
 			"The old hotel on Plac Bankowy hides a courtyard behind its gate."],
+	"muzeum_niepodleglosci": ["Muzeum Niepodległości",
+			"Barokowy pałac Przebendowskich pośrodku alei Solidarności.",
+			"A Baroque palace on its own island in Aleja Solidarności."],
 	"dom_chlopa": ["Dom Chłopa",
 			"Hotel na placu Powstańców z lat 1958-61, zbudowany dla chłopów przyjeżdżających do stolicy. Falisty gzyms na dachu, zielony neon, kasyno na parterze.",
 			"The hotel on Plac Powstańców of 1958-61, built for farmers visiting the capital. A wavy roof edge, a green neon on top, a casino on the ground floor."],
@@ -2065,6 +2069,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_mostowski(s)
 			"hotel_saski":
 				_build_hotel_saski(s)
+			"muzeum_niepodleglosci":
+				_build_muzeum_niepodleglosci(s)
 			"dom_chlopa":
 				_build_dom_chlopa(s)  # over its street block: the wavy roof edge and the signs
 			"batalion_kilinski":

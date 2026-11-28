@@ -117,10 +117,14 @@ func may_start(a: Activity) -> bool:
 	return bool(world.call())
 
 
-## `a` may ring now by its own clock (TD-3's variety, F 2026-11-15): unless its phone rang last and
+## `a` may ring now by its own clock (TD-3's variety, F 2026-11-15): never while another activity holds
+## the opening (`holds_opening`: Tajny klient due and not answered yet); and not its phone rang last and
 ## another activity's call is due and waits (`call_waits`: held by the call gate or by this rule), which
 ## then goes first. A call the player asks for does not ask.
 func my_turn(a: Activity) -> bool:
+	for o in list:  # the opening first: nobody else rings before Kebabulo is answered once
+		if o != a and o.holds_opening():
+			return false
 	if a != _last:
 		return true
 	for o in list:

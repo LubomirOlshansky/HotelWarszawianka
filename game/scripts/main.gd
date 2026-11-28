@@ -428,7 +428,7 @@ var _sunsets := {}
 ## --life=0|1|2 (none, normal, double; the Low tier halves it), --dogs-log, --trend-log,
 ## --life-log, --life-soak (the car driven at the dogs and riders, overlaps counted), --zajac
 ## (Live, Wednesday 28 October 2026 at 18:59, the car by Kolka's start; with --autopilot it paces
-## the club), --trend-day=N (the trend cycle's day number), --trend-job[=slot, 5 padel court, 6 van, 7 the DeSki call, 8 Mrożulo's Dżemini call, 9 Zuzia's coffee run with the car by its ROWERILO dock] (the request at a
+## the club), --trend-day=N (the trend cycle's day number), --trend-job[=slot, 5 padel court, 6 van, 7 the DeSki call, 8 Kebabulo's Dżemini call, 9 Zuzia's coffee run with the car by its ROWERILO dock] (the request at a
 ## Wiralek slot, 1-3).
 var life: CityLife
 var trend_job: TrendJob
@@ -3862,8 +3862,8 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 		trend_job.egg = func(id: String) -> bool: return egg_book != null and egg_book.fire(id, _egg_state())
 	# The Tajny klient opening (tajny_klient.gd) wires itself; while it is on, its story has DŻEMINI.
 	tajny = _join(TajnyKlient.new(), world) as TajnyKlient
-	if tajny != null and tajny.on and trend_job != null:
-		trend_job.dz_off = true
+	if tajny != null: tajny.place_car = _place_car  # the race back's grid by the Palm (as the meet's)
+	if tajny != null and tajny.on and trend_job != null: trend_job.dz_off = true
 	if flags.zajac_flag or flags.trend_job_flag > 0 or flags.armchair_flag or flags.dzemini_flag:
 		_life_start.call_deferred()
 
@@ -3909,7 +3909,7 @@ func _life_start() -> void:
 	if flags.trend_job_flag > 0 and trend_job != null:
 		var i := flags.trend_job_flag - 1
 		if flags.trend_job_flag == 6:
-			# "Mlask" (G5): Mrożulo's van parked by the car, his request at once (KUKŁA by Nowy
+			# "Mlask" (G5): Kebabulo's van parked by the car, his request at once (KUKŁA by Nowy
 			# Świat if no Wiralek slot is new enough).
 			if crowds != null and crowds.by_id.has(Crowds.KUKLA[1]):
 				_put_car_near(crowds.sites[crowds.by_id[Crowds.KUKLA[1]]]["door"], 120.0)
@@ -3918,7 +3918,7 @@ func _life_start() -> void:
 				print("trend job: --trend-job=6: no request (no van spot or new place)")
 			return
 		if flags.trend_job_flag == 8:
-			# "Dżemini" (G5b): Mrożulo's call at once, the car by DŻEMINI KEBAB on Świętokrzyska.
+			# "Dżemini" (G5b): Kebabulo's call at once, the car by DŻEMINI KEBAB on Świętokrzyska.
 			if crowds != null and crowds.by_id.has(Crowds.DZEMINI_ID):
 				_put_car_near(crowds.sites[crowds.by_id[Crowds.DZEMINI_ID]]["at"], 80.0)
 			life.tick(0.0)
@@ -4765,6 +4765,8 @@ func _fill_map_list(entries: Array) -> void:
 		f["taxi"] = Rides.Rules.account(wallet.keep, int(wallet.jobs.get("podwozka", 0)))  # the taxi app's account (F 2026-11-20)
 	if stories != null:
 		f["stories"] = QuestBook.story_facts(stories.defs, stories.clock.call(), intro)
+	if wallet != null:
+		f["arc"] = QuestBook.StoryArc.rows(intro, wallet.jobs)  # the STORY tab: Doba w Warszawie's chapters
 	if rivals != null and rivals.ladder != null and wallet != null:
 		var rows: Array = rivals.ladder_rows()
 		f["rivals"] = rivals.ladder.chips()
@@ -4854,7 +4856,7 @@ func _wire_full_map() -> void:
 ## the słoiki stations and the Leżak depots (jobs.gd `offer_places`), Warsztat u Mirka, and "ask for
 ## a ride" (Łuber's rule). HELI: the cassettes on the roofs not taken, and "a rescue call" (one
 ## only the helicopter reaches). Nothing while a race, a job or a rescue is on.
-## G12c: AUTO also lists the open "Na czasie" slots, Mrożulo's van (Mlask) and the Friday drop
+## G12c: AUTO also lists the open "Na czasie" slots, Kebabulo's van (Mlask) and the Friday drop
 ## (trend_job.gd `offer_places`), and the ladder's next rival where they cruise now (or Seba's start
 ## for "Trzy mosty" at night); HELI the peacock's roof call while Pan Paw is still up there. While a
 ## race, a job, a ride or a rescue is on, its one row ("Teraz · ...") leads the vehicle's tab.
@@ -5855,7 +5857,7 @@ func _process(dt: float) -> void:
 			trend_job.flying = flying or boating or touring
 			trend_job.player_pos = pos
 			trend_job.away = rides.away
-			# F 2026-11-08: no friend's call (Mrożulo's Dżemini, the coffee run, DESKA) mid-mission.
+			# F 2026-11-08: no friend's call (Kebabulo's Dżemini, the coffee run, DESKA) mid-mission.
 			trend_job.mission_on = _quest_running()
 		eggs.player = pos
 		eggs.player_vel = heli.vel if flying else car.vel
@@ -6535,6 +6537,7 @@ func _read_input(dt: float) -> void:
 	# The drag (street_meet.gd) holds the strip, any gas full gas; a race's start (rivals.gd) the line.
 	if meet != null: meet.hold_car(car)
 	if rivals != null: rivals.hold_car(car)
+	if tajny != null: tajny.hold_car(car)  # the race back's countdown by the Palm
 	_lane_tick(dt)
 	# G13: the nitro (bought at the garage): the disc, Shift on a keyboard, LB or RB on a pad (N1: the
 	# press is a tap that fires a bottle; car.gd). Not N: N switches the time of day.

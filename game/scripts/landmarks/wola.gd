@@ -2572,9 +2572,33 @@ const SAD_PLAN := [
 	[111.0, [[0.0, 9.5, SAD_RETURN], [9.5, 76.1, SAD_REAR], [76.1, 86.0, SAD_RETURN]]],
 	[121.0, [[0.0, 4.4, SAD_REAR_END], [4.4, 82.7, SAD_REAR], [82.7, 86.0, SAD_REAR_END]]],
 ]
-const SAD_WALL := Color("#dcd6c9")  # Cream-grey stone in the lit courtyard views.
-const SAD_ROOF := Color("#7d7f8c")  # Blue-grey membrane, lifted to read as grey under the city shader.
+## Limestone, darker gallery stone and painted frames from the street obliques.
+const SAD_WALL := Color("#dcd6c9")
+const SAD_ACCENT := Color("#a39a8b")
+const SAD_FRAME := Color("#8b867b")
+const SAD_ROOF := Color("#7d7f8c")
 const SAD_SOFFIT := Color("#a8a094")
+const SAD_SOLIDARNOSCI_BAYS := [
+	-0.12, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+	1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -0.12,
+]
+const SAD_ATTIC_BAYS := [
+	-0.32, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+	1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+	1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -0.32,
+]
+const SAD_GALLERY_BAYS := [-1.6, 1, -1.9, 1, -1.9, 1, -1.6]
+## Ogrodowa's rear wing has close-set groups split by broad piers at the middle levels.
+const SAD_OGRODOWA_BAYS := [
+	-0.34, 1, 1, 1, 1, -0.85, 1, 1, 1, 1, 1, 1, 1, -0.85, 1, 1, 1, 1, 1, 1, 1,
+	-0.85, 1, 1, 1, 1, 1, 1, -0.85, 1, 1, 1, 1, 1, 1, -0.85, 1, 1, 1, 1, 1, 1,
+	-0.85, 1, 1, 1, 1, 1, 1, 1, -0.85, 1, 1, 1, 1, -0.34,
+]
+const SAD_OGRODOWA_GROUND := [
+	-0.45, 1, 1, 1, 1, 1, 1, 1, 1, -2.35, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+	-2.35, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -2.35, 1, 1, 1, 1, 1, 1, 1, 1, -0.45,
+]
+const SAD_OGRODOWA_ENTRIES := [-8.45, 2.35, -10, 2.35, -10, 2.35, -8.45]
 enum SadFace { COURT, BLANK_END, SOLIDARNOSCI, OGRODOWA, CORNER }
 
 
@@ -2673,8 +2697,7 @@ func _sad_okregowy_massing() -> void:
 				previous = sides
 
 
-## Apply the facade kit in the boundary's outward frame. Walls above lower roofs get a
-## coping, while the full-height walls carry the grid visible from the street or the courts.
+## Dress the public gallery elevation and keep the court wings and rear in flat panes.
 func _sad_okregowy_shell(from: Vector2, to: Vector2, bottom: float, top: float, face: SadFace) -> void:
 	var width := kit_front(from, to)
 	var y0 := _g + (bottom if bottom > 0.0 else -0.55)
@@ -2684,58 +2707,70 @@ func _sad_okregowy_shell(from: Vector2, to: Vector2, bottom: float, top: float, 
 			kit_ledge(0.22, width - 0.22, y1 - 0.48, 0.29, PAL_PALE_CONCRETE, 0.21)
 		_wall(from, to, y0, y1, _b, SAD_WALL)
 		return
-	if face == SadFace.SOLIDARNOSCI:
-		_sad_okregowy_portal(width)
-		y0 = _g + 5.4
-		kit_cornice(0.52, width - 0.52, y1 - 0.5, PAL_WHITE_STONE, 0.38, 0.57)
-		var bays := kit_window_grid(1.0, width - 1.0, 27, [_g + 7.25], 2.55, Win.SILL,
-				PAL_PALE_CONCRETE, PAL_GLASS_DARK, 0.69)
-		kit_panes(bays, [_g + 12.05, _g + 16.85], 1.38, 2.55, PAL_GLASS_DARK)
-		kit_face(0.02)
-		kit_panes(_spread(0.9, width - 0.9, 51), [_g + 21.95], 0.56, 2.7, PAL_GLASS_DARK)
-		kit_face(0.0)
-		kit_ledge(0.3, width - 0.3, _g + 21.45, 0.32, PAL_WHITE_STONE, 0.26)
-		_wall(from + _b * 0.042, to + _b * 0.042, _g + 21.77, _g + 24.76, _b, SAD_SOFFIT.darkened(0.25))
-	elif width > 2.2:
-		var trim_end := 0.22
-		kit_ledge(trim_end, width - trim_end, y1 - 0.47, 0.31, PAL_WHITE_STONE, 0.27)
-		kit_ledge(trim_end, width - trim_end, y0, 1.75, PAL_WARM_GRANITE, 0.12)
-		match face:
-			SadFace.COURT:
-				var floor_count := 8 if is_equal_approx(top, SAD_HIGH) else 7
-				var sills: Array[float] = []
-				for i in floor_count:
-					sills.append(_g + 1.9 + float(i) * 3.6)
-				if width > 3.2:
-					kit_panes(_spread(0.65, width - 0.65, maxi(1, roundi(width / 2.9))),
-							sills, 1.42, 2.1, PAL_GLASS_DARK)
-				kit_ledge(trim_end, width - trim_end, y1 - 3.92, 0.25, PAL_PALE_CONCRETE, 0.18)
-			SadFace.OGRODOWA:
-				var sills: Array[float] = []
-				for i in 5:
-					sills.append(_g + 5.15 + float(i) * 3.29)
-				var bays := _spread(0.9, width - 0.9, 29)
-				kit_panes(bays, sills, 1.56, 1.95, PAL_GLASS_STEEL)
-				for k in range(3, bays.size(), 3):
-					var centre := (float(bays[k - 1]) + float(bays[k])) * 0.5
-					kit_pilaster(centre, _g + 4.84, y1 - 0.55, PAL_PALE_CONCRETE, 0.37, 0.09)
-				var doors := [width * 0.25, width * 0.5, width * 0.75]
-				var ground_bays: Array[float] = []
-				for u: float in _spread(0.85, width - 0.85, 37):
-					if absf(u - doors[0]) > 1.8 and absf(u - doors[1]) > 1.8 and absf(u - doors[2]) > 1.8:
-						ground_bays.append(u)
-				kit_panes(ground_bays, [_g + 1.75], 0.77, 1.35, PAL_GLASS_DARK)
-				kit_ledge(trim_end, width - trim_end, _g + 4.5, 0.32, PAL_WARM_GRANITE, 0.22)
-				for u: float in doors:
-					kit_door(u, _g + 0.65, 3.5, 1.32, PAL_WARM_GRANITE, PAL_BRONZE)
-			SadFace.CORNER:
-				if width < 5.0:
-					if is_equal_approx(top, SAD_REAR_END):
-						kit_window(width * 0.5, _g + 2.0, 19.5, Win.PLAIN, PAL_WHITE_STONE, PAL_GLASS_DARK, 0.68)
-					else:
-						for i in 7:
-							kit_window(width * 0.5, _g + 2.25 + float(i) * 3.55, 1.8, Win.PLAIN,
-									PAL_WHITE_STONE, PAL_GLASS_DARK, 0.64)
+	match face:
+		SadFace.SOLIDARNOSCI:
+			_sad_okregowy_portal(width)
+			y0 = _g + 5.4
+			kit_cornice(0.52, width - 0.52, y1 - 0.5, PAL_WHITE_STONE, 0.38, 0.57)
+			kit_shade(0.03, width - 0.03, y1 - 0.92, 0.26, SAD_WALL)
+			kit_flat(width / 3.0)
+			var bays := kit_rhythm(0.0, width, SAD_SOLIDARNOSCI_BAYS)
+			kit_casements(bays, [_g + 7.25, _g + 12.05, _g + 16.85], 2.55, 0.68,
+					SAD_FRAME, PAL_GLASS_DARK, Bars.MULLION)
+			var attic := kit_rhythm(0.0, width, SAD_ATTIC_BAYS)
+			kit_face(0.07)
+			kit_casements(attic, [_g + 21.95], 2.65, 0.28, SAD_FRAME, PAL_GLASS_DARK, Bars.NONE, false)
+			kit_face(0.0)
+			kit_ledge(0.3, width - 0.3, _g + 21.45, 0.32, PAL_WHITE_STONE, 0.26)
+			_wall(from + _b * 0.042, to + _b * 0.042, _g + 21.77, _g + 24.76, _b, SAD_ACCENT.darkened(0.34))
+		SadFace.OGRODOWA:
+			kit_ledge(0.22, width - 0.22, y1 - 0.47, 0.31, PAL_WHITE_STONE, 0.27)
+			kit_ledge(0.22, width - 0.22, y0, _g + 1.3 - y0, SAD_ACCENT, 0.12)
+			kit_shade(0.22, width - 0.22, y1 - 0.49, 0.22, SAD_WALL)
+			kit_shade(0.22, width - 0.22, _g + 4.48, 0.24, SAD_WALL)
+			var bays := kit_rhythm(0.0, width, SAD_OGRODOWA_BAYS)
+			kit_panes(bays, [_g + 5.38, _g + 8.59, _g + 12.11, _g + 15.33, _g + 18.49],
+					0.93, 1.50, PAL_GLASS_STEEL)
+			var after := 0
+			for size: int in [4, 7, 7, 6, 6, 6, 7]:
+				after += size
+				var centre := (bays[after - 1] + bays[after]) * 0.5
+				kit_pilaster(centre, _g + 4.84, y1 - 0.79, PAL_PALE_CONCRETE, 0.58, 0.09)
+			var ground := kit_rhythm(0.0, width, SAD_OGRODOWA_GROUND)
+			kit_panes(ground, [_g + 1.75], 0.77, 1.35, PAL_GLASS_DARK)
+			kit_ledge(0.22, width - 0.22, _g + 4.5, 0.32, SAD_ACCENT, 0.22)
+			for u in kit_rhythm(0.0, width, SAD_OGRODOWA_ENTRIES):
+				kit_door(u, _g + 0.65, 3.5, 1.32, SAD_ACCENT, PAL_BRONZE)
+		SadFace.CORNER:
+			if width > 2.2:
+				kit_ledge(0.22, width - 0.22, y1 - 0.47, 0.31, PAL_WHITE_STONE, 0.27)
+				kit_ledge(0.22, width - 0.22, y0, _g + 1.3 - y0, SAD_ACCENT, 0.12)
+			if width > 2.2 and width < 5.0:
+				var bay := kit_rhythm(0.0, width, [1])
+				if is_equal_approx(top, SAD_REAR_END):
+					kit_panes(bay, [_g + 2.0], 1.36, 19.5, PAL_GLASS_DARK)
+				else:
+					kit_casements(bay, [_g + 2.25, _g + 5.80, _g + 9.35, _g + 12.90,
+							_g + 16.45, _g + 20.0, _g + 23.55], 1.8, 0.64,
+							SAD_FRAME, PAL_GLASS_DARK, Bars.MULLION)
+		SadFace.COURT:
+			if width > 3.2:
+				# The court wings use one aligned opening per masonry module.
+				var rhythm: Array[float] = [-0.22]
+				for i in maxi(1, roundi(width / 2.9)):
+					rhythm.append(1.0)
+				rhythm.append(-0.22)
+				var bays := kit_rhythm(0.0, width, rhythm)
+				var sills := [_g + 1.9, _g + 5.5, _g + 9.1, _g + 12.7, _g + 16.3, _g + 19.9]
+				if top > 24.0:
+					sills.append(_g + 23.5)
+				if is_equal_approx(top, SAD_HIGH):
+					sills.append(_g + 27.1)
+				kit_panes(bays, sills, 1.42, 2.1, PAL_GLASS_DARK)
+		SadFace.BLANK_END:
+			if width > 2.2:
+				kit_ledge(0.22, width - 0.22, y1 - 0.47, 0.31, PAL_WHITE_STONE, 0.27)
+				kit_ledge(0.22, width - 0.22, y0, _g + 1.3 - y0, SAD_ACCENT, 0.12)
 	_wall(from, to, y0, y1, _b, SAD_WALL)
 
 
@@ -2746,9 +2781,14 @@ func _sad_okregowy_portal(width: float) -> void:
 	var underside := _g + 5.4
 	var depth := -2.3
 	kit_face(depth)
-	for u: float in [width * 0.21, width * 0.5, width * 0.79]:
+	kit_ledge(0.03, width - 0.03, base, _g + 0.52 - base, SAD_ACCENT, 0.10)
+	kit_shade(0.03, width - 0.03, underside - 0.03, 0.34, SAD_SOFFIT)
+	for u in kit_rhythm(0.0, width, SAD_GALLERY_BAYS):
 		for offset: float in [-1.44, 1.44]:
-			kit_door(u + offset, _g + 1.12, 3.35, 0.99, PAL_WARM_GRANITE, PAL_BRONZE)
+			var door := u + offset
+			kit_door(door, _g + 1.12, 3.35, 0.99, SAD_ACCENT, PAL_BRONZE)
+			_kquad(door - 0.69, door + 0.69, _g + 3.75, _g + 4.22,
+					depth + 0.10, PAL_GLASS_DARK, M_PAVILION)
 		for i in 4:
 			var v := depth + float(i) * 0.73
 			var tread := _g + 1.12 - float(i) * 0.21

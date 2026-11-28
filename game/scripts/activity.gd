@@ -439,6 +439,13 @@ func story_closed_now(id: String) -> bool:
 	return id != "" and story_closed.is_valid() and bool(story_closed.call(id))
 
 
+## The opening (Tajny klient) is due and Kebabulo has not been answered yet: every other caller
+## waits (the director's `my_turn`, fix-plan v2 PR 4: the opening could be lost to the first job's
+## call). Only the opening's own activity says yes.
+func holds_opening() -> bool:
+	return false
+
+
 ## This one's call is due and waits: held by the call gate or by another's turn, within the last
 ## WAIT_FRESH s (the director asks: whoever rang last lets it go first).
 func call_waits() -> bool:

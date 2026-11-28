@@ -1505,6 +1505,282 @@ func kit_loggia(u: float, y: float, h: float, hw: float, kind: Rail, rail: Color
 	_kquad(u - hw, u + hw, y + 0.94, y + 1.0, f + 0.13, PAL_ALUMINIUM if kind == Rail.GLASS else body.lightened(0.18))
 
 
+# --- lean parts II (2026-11-28): Warsaw's building types in flat layers --------------------------
+# The tenement, the socialist-realist block, the PRL panel block, the curtain-wall office, the
+# shop floor and the roof each get the few parts that say which they are, by the rules of the
+# lean parts above: flat quads 2.5 cm apart, never through `_wall`, no new material, 2 to 24
+# triangles a part (docs/design/facade-kit.md section 3, "Lean parts II"; the archetype table in
+# section 9 says which parts make which kind of building).
+
+## Heads of `kit_tenement_window`: none; a flat lintel block; a lintel under a cornice line; a
+## lintel, cornice and a triangular pediment; a round arch of glass in a round surround.
+enum Head { NONE, LINTEL, HOOD, GABLE, ARCH }
+
+
+## One flat triangle on the current front through three (u, y) points, `v` out of the frame's
+## line, facing out, in material `mode`. The lean parts' pediments and arches.
+func _ktri(u0: float, y0: float, u1: float, y1: float, u2: float, y2: float, v: float, col: Color,
+		mode := M_STONE) -> void:
+	var keep := _mode
+	_mode = mode
+	var a := _w(u0, v)
+	var b := _w(u1, v)
+	var c := _w(u2, v)
+	_tri(Vector3(a.x, y0, a.y), Vector3(b.x, y1, b.y), Vector3(c.x, y2, c.y), Vector3(_b.x, 0.0, _b.y), col,
+			Vector2(u0, y0 - _g), Vector2(u1, y1 - _g), Vector2(u2, y2 - _g), maxf(y0, maxf(y1, y2)) - _g)
+	_mode = keep
+
+
+## A tenement's window in flat layers at u, sill at y (absolute), glass `h` tall and 2 * `hw`
+## wide: a `kit_casement` (frame, shaded lip, lit pane, `bars`, sill) in a surround band in
+## `trim`, under a `head`: LINTEL a block over the surround, HOOD a block under a cornice line
+## with its shade, GABLE the same under a triangular pediment, ARCH a round head of glass in a
+## round surround. 14 triangles with Bars.TEE and no head, 16 LINTEL, 20 HOOD, 24 GABLE, 22 ARCH
+## (the box `kit_window` spends 54 on HOODED).
+func kit_tenement_window(u: float, y: float, h: float, hw: float, frame: Color, trim: Color,
+		head := Head.HOOD, glass := PAL_GLASS_DARK, bars := Bars.TEE) -> void:
+	var f := _face
+	var top := y + h
+	var w := hw + 0.23
+	if head == Head.ARCH:
+		# its own surround: the band stops at the springing, the round head carries on
+		_kquad(u - w, u + w, y - 0.23, top, f + 0.03, trim)
+		kit_casement(u, y, h, hw, frame, glass, bars, true)
+		var lit := _lit_flat(u, y)
+		for k in 4:
+			var a0 := PI * k / 4.0
+			var a1 := PI * (k + 1) / 4.0
+			_ktri(u, top, u + cos(a0) * w, top + sin(a0) * w, u + cos(a1) * w, top + sin(a1) * w, f + 0.03, trim)
+			_ktri(u, top + 0.07, u + cos(a0) * hw, top + 0.07 + sin(a0) * (hw - 0.07), u + cos(a1) * hw,
+					top + 0.07 + sin(a1) * (hw - 0.07), f + 0.105, glass, lit)
+		return
+	kit_casement(u, y, h, hw, frame, glass, bars, true, trim)
+	if head == Head.NONE:
+		return
+	var pale := trim.lightened(0.1)
+	_kquad(u - w - 0.06, u + w + 0.06, top + 0.23, top + 0.47, f + 0.055, pale)
+	if head == Head.LINTEL:
+		return
+	_kquad(u - w - 0.06, u + w + 0.06, top + 0.4, top + 0.47, f + 0.08, trim.darkened(0.3))
+	_kquad(u - w - 0.22, u + w + 0.22, top + 0.47, top + 0.6, f + 0.055, trim.lightened(0.18))
+	if head == Head.GABLE:
+		var rise := (w + 0.22) * 0.42
+		_ktri(u - w - 0.22, top + 0.6, u + w + 0.22, top + 0.6, u, top + 0.6 + rise, f + 0.055, pale)
+		_ktri(u - w + 0.1, top + 0.66, u + w - 0.1, top + 0.66, u, top + 0.6 + rise - 0.16, f + 0.08, trim.darkened(0.18))
+
+
+## A French balcony at u: a glazed door from the floor at y (absolute), `h` tall and 2 * `hw`
+## wide (a `kit_casement` with a mullion, in a surround when `trim` is opaque), and an iron rail
+## 0.95 high flat across it: top and bottom rails and three uprights in `rail`. 18 triangles
+## (20 with the surround); nothing stands out of the face.
+func kit_french_balcony(u: float, y: float, h: float, hw: float, frame: Color, rail: Color,
+		glass := PAL_GLASS_DARK, trim := Color(0, 0, 0, 0)) -> void:
+	kit_casement(u, y, h, hw, frame, glass, Bars.MULLION, false, trim)
+	var v := _face + 0.155
+	_kquad(u - hw - 0.08, u + hw + 0.08, y + 0.89, y + 0.95, v, rail)
+	_kquad(u - hw - 0.08, u + hw + 0.08, y + 0.08, y + 0.13, v, rail)
+	for s: float in [-0.66, 0.0, 0.66]:
+		_kquad(u + s * hw - 0.025, u + s * hw + 0.025, y + 0.13, y + 0.89, v, rail)
+
+
+## An oriel (wykusz) at u from y0 to y1 (absolute), 2 * `hw` wide and `depth` out of the face:
+## one box in `wall` with a darker cap, and on its front a `kit_casement` with a mullion on every
+## floor of `floor` metres. 12 triangles the box + 8 a floor.
+func kit_oriel(u: float, y0: float, y1: float, hw: float, wall: Color, frame: Color,
+		glass := PAL_GLASS_DARK, floor := 3.0, depth := 0.9) -> void:
+	var keep := _face
+	_kbox(u - hw, u + hw, keep + 0.01, keep + depth, y0, y1, wall)
+	_face = keep + depth
+	for k in maxi(1, floori((y1 - y0) / floor)):
+		kit_casement(u, y0 + floor * k + 0.85, minf(1.6, floor - 1.3), maxf(hw - 0.4, 0.3), frame, glass, Bars.MULLION, false)
+	_face = keep
+
+
+## A gateway (brama) at u from the pavement at y (absolute), `h` tall to its head or springing
+## and 2 * `hw` wide: the dark passage, a surround band 0.3 wide in `trim`, and when `arched` a
+## round head on both. 4 triangles square, 12 arched.
+func kit_gateway(u: float, y: float, h: float, hw: float, trim: Color, arched := true) -> void:
+	var f := _face
+	var dark := KIT_SHADE.lightened(0.04)
+	var w := hw + 0.3
+	_kquad(u - w, u + w, y, y + h + (0.0 if arched else 0.3), f + 0.03, trim)
+	_kquad(u - hw, u + hw, y, y + h, f + 0.055, dark)
+	if not arched:
+		return
+	for k in 4:
+		var a0 := PI * k / 4.0
+		var a1 := PI * (k + 1) / 4.0
+		_ktri(u, y + h, u + cos(a0) * w, y + h + sin(a0) * w, u + cos(a1) * w, y + h + sin(a1) * w, f + 0.03, trim)
+		_ktri(u, y + h, u + cos(a0) * hw, y + h + sin(a0) * hw, u + cos(a1) * hw, y + h + sin(a1) * hw, f + 0.055, dark)
+
+
+## An arcade from u0 to u1, y0 to y1 (absolute), of `n` openings (the ground floor of MDM and of
+## Muranów's socialist-realist blocks): the recess as one band of shade, a lit shop pane deep in
+## every opening, `n` + 1 piers 0.8 wide and a lintel 0.6 tall in `pier`, and when `arched` two
+## corner pieces in every opening that turn its head into an arch. 4 + 4 an opening (6 arched).
+func kit_arcade(u0: float, u1: float, y0: float, y1: float, n: int, pier: Color, wall: Color,
+		glass := PAL_GLASS_DARK, arched := false) -> void:
+	if n < 1 or u1 - u0 < 1.5:
+		return
+	var f := _face
+	var bay := (u1 - u0 - 0.8) / float(n)
+	var head := y1 - 0.6
+	_kquad(u0, u1, y0, head, f + 0.03, wall.darkened(0.55))
+	_kquad(u0, u1, head, y1, f + 0.055, pier)
+	for k in n + 1:
+		var p := u0 + bay * k
+		_kquad(p, p + 0.8, y0, head, f + 0.055, pier)
+	for k in n:
+		var a := u0 + bay * k + 0.8
+		var b := u0 + bay * (k + 1)
+		_kquad(a + 0.25, b - 0.25, y0 + 0.3, head - 0.9, f + 0.08, glass, _lit((a + b) * 0.5, y0))
+		if arched:
+			var r := minf((b - a) * 0.3, head - y0 - 0.5)
+			_ktri(a, head, a, head - r, a + r, head, f + 0.055, pier)
+			_ktri(b, head, b - r, head, b, head - r, f + 0.055, pier)
+
+
+## Lesenes: `n` flat strips `w` wide in `col` from y0 to y1 (absolute), spread from u0 to u1 with
+## one at each end: the vertical order of a socialist-realist front, or the piers of a 1960s
+## office. 2 triangles each (the box `kit_pilaster` spends 10).
+func kit_lesenes(u0: float, u1: float, y0: float, y1: float, n: int, col: Color, w := 0.5) -> void:
+	for k in n:
+		var c := (u0 + u1) * 0.5 if n == 1 else lerpf(u0 + w * 0.5, u1 - w * 0.5, float(k) / float(n - 1))
+		_kquad(c - w * 0.5, c + w * 0.5, y0, y1, _face + 0.03, col)
+
+
+## The joints of a panel block (wielka płyta) from u0 to u1, y0 to y1 (absolute): a dark line
+## 5 cm wide every `du` metres across and every `dy` metres up, in the wall's colour darkened.
+## 2 triangles a line; windows drawn after it sit over the lines.
+func kit_joints(u0: float, u1: float, y0: float, y1: float, du: float, dy: float, wall: Color) -> void:
+	var line := wall.darkened(0.2)
+	var v := _face + 0.03
+	var nu := maxi(1, roundi((u1 - u0) / maxf(du, 0.5)))
+	for k in range(1, nu):
+		var c := lerpf(u0, u1, float(k) / float(nu))
+		_kquad(c - 0.025, c + 0.025, y0, y1, v, line)
+	var ny := maxi(1, roundi((y1 - y0) / maxf(dy, 0.5)))
+	for k in range(1, ny):
+		var c := lerpf(y0, y1, float(k) / float(ny))
+		_kquad(u0, u1, c - 0.025, c + 0.025, v, line)
+
+
+## A staircase's glazing at u from y0 to y1 (absolute), 2 * `hw` wide: one frame strip in
+## `frame` and a pane on every `floor` metres, each lit by its own chance (stairs stay lit when
+## the flats sleep). 2 triangles + 2 a floor: the mark of a block's entrance bay.
+func kit_stair_strip(u: float, y0: float, y1: float, hw: float, frame: Color, glass := PAL_GLASS_DARK,
+		floor := 2.8) -> void:
+	var f := _face
+	_kquad(u - hw - 0.08, u + hw + 0.08, y0, y1, f + 0.03, frame)
+	var n := maxi(1, roundi((y1 - y0) / floor))
+	var step := (y1 - y0) / float(n)
+	for k in n:
+		var y := y0 + step * k
+		_kquad(u - hw, u + hw, y + 0.08, y + step - 0.08, f + 0.055, glass, _lit(u + 3.1, y))
+
+
+## A ribbon window from u0 to u1, sill at y (absolute), `h` tall: a frame band in `frame`, a
+## pane in every bay of about `step` metres with the frame showing between as mullions (lit by
+## chance, by flat after `kit_flat`), and a shaded lip under the head. 4 triangles + 2 a bay: the
+## 1960s office, the school, the modernist pavilion.
+func kit_ribbon(u0: float, u1: float, y: float, h: float, step: float, frame: Color,
+		glass := PAL_GLASS_DARK) -> void:
+	if u1 - u0 < 0.6:
+		return
+	var f := _face
+	_kquad(u0 - 0.07, u1 + 0.07, y - 0.07, y + h + 0.07, f + 0.03, frame)
+	var n := maxi(1, roundi((u1 - u0) / maxf(step, 0.5)))
+	var bay := (u1 - u0) / float(n)
+	for k in n:
+		var c := u0 + bay * (float(k) + 0.5)
+		_kquad(c - bay * 0.5 + 0.04, c + bay * 0.5 - 0.04, y, y + h, f + 0.055, glass, _lit_flat(c, y))
+	_kquad(u0, u1, y + h - minf(0.12, h * 0.1), y + h, f + 0.08, KIT_SHADE)
+
+
+## A curtain wall from u0 to u1, y0 to y1 (absolute): the spandrel field in `spandrel`, a vision
+## pane in every bay of about `bay` metres on every `floor` metres (lit by chance at night, pane
+## by pane: an office after hours), and a mullion line 6 cm wide in `mullion` at every bay edge.
+## 2 triangles + 2 a pane + 2 a mullion: where a tower skin's even grid is not enough (the low
+## floors of an office, a block under 12 storeys).
+func kit_curtain(u0: float, u1: float, y0: float, y1: float, bay: float, floor: float, glass: Color,
+		spandrel: Color, mullion: Color) -> void:
+	if u1 - u0 < 1.0 or y1 - y0 < 1.0:
+		return
+	var f := _face
+	_kquad(u0, u1, y0, y1, f + 0.03, spandrel)
+	var nb := maxi(1, roundi((u1 - u0) / maxf(bay, 0.8)))
+	var nf := maxi(1, roundi((y1 - y0) / maxf(floor, 2.0)))
+	var w := (u1 - u0) / float(nb)
+	var fh := (y1 - y0) / float(nf)
+	for r in nf:
+		var y := y0 + fh * r
+		for k in nb:
+			var c := u0 + w * (float(k) + 0.5)
+			_kquad(c - w * 0.5, c + w * 0.5, y + fh * 0.3, y + fh, f + 0.055, glass, _lit(c, y))
+	for k in nb + 1:
+		var c := u0 + w * k
+		_kquad(c - 0.03, c + 0.03, y0, y1, f + 0.08, mullion)
+
+
+## A shop front at u from y0 to y1 (absolute), 2 * `hw` wide: a frame in `frame`, a shop window
+## and a door leaf (lit together by chance), a fascia band 0.7 tall over it in `fascia` (where
+## the sign goes), and when `awning` is opaque a sloped awning 1.1 m out under the fascia.
+## 8 triangles, 10 with the awning.
+func kit_shopfront(u: float, y0: float, y1: float, hw: float, frame: Color, glass: Color, fascia: Color,
+		awning := Color(0, 0, 0, 0)) -> void:
+	var f := _face
+	var lit := _lit(u, y0)
+	_kquad(u - hw, u + hw, y0, y1, f + 0.03, frame)
+	_kquad(u - hw + 0.08, u + hw * 0.4 - 0.04, y0 + 0.45, y1 - 0.08, f + 0.055, glass, lit)
+	_kquad(u + hw * 0.4 + 0.04, u + hw - 0.08, y0 + 0.05, y1 - 0.08, f + 0.055, glass, lit)
+	_kquad(u - hw - 0.1, u + hw + 0.1, y1, y1 + 0.7, f + 0.03, fascia)
+	if awning.a > 0.0:
+		var keep := _mode
+		_mode = M_STONE
+		var a := _w(u - hw, f + 0.06)
+		var b := _w(u + hw, f + 0.06)
+		var c := _w(u + hw, f + 1.1)
+		var d := _w(u - hw, f + 1.1)
+		var n := Vector3(_b.x * 0.5, 0.87, _b.y * 0.5)
+		_quad(Vector3(a.x, y1 - 0.05, a.y), Vector3(b.x, y1 - 0.05, b.y), Vector3(c.x, y1 - 0.65, c.y),
+				Vector3(d.x, y1 - 0.65, d.y), n, awning)
+		_mode = keep
+
+
+## A canopy over an entrance at u, its underside at y (absolute), 2 * `hw` wide and `depth` out:
+## one slab 0.18 thick in `col` and the shade it throws on `wall` under it. 14 triangles.
+func kit_canopy(u: float, y: float, hw: float, depth: float, col: Color, wall: Color) -> void:
+	_kbox(u - hw, u + hw, _face + 0.01, _face + depth, y, y + 0.18, col)
+	kit_shade(u - hw, u + hw, y, 0.5, wall)
+
+
+## A balcony run split into `n` flats' balconies (the PRL block's long gallery of balconies): a
+## `kit_balcony_run` from u0 to u1 on the floor at y (absolute) and `n` - 1 partition screens
+## 2.3 high between neighbours, in `rail` darkened. 20 triangles + 4 a partition.
+func kit_balcony_cells(u0: float, u1: float, y: float, n: int, kind: Rail, rail: Color, slab: Color,
+		depth := 1.2, wall := Color(0, 0, 0, 0)) -> void:
+	kit_balcony_run(u0, u1, y, kind, rail, slab, depth, wall)
+	var keep := _mode
+	_mode = M_STONE
+	var screen := rail.darkened(0.12)
+	for k in range(1, maxi(n, 1)):
+		var c := lerpf(u0, u1, float(k) / float(n))
+		var a := _w(c, _face + 0.02)
+		var b := _w(c, _face + depth - 0.02)
+		_quad(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(b.x, y + 2.3, b.y), Vector3(a.x, y + 2.3, a.y),
+				Vector3(_a.x, 0.0, _a.y), screen)
+		_quad(Vector3(b.x, y, b.y), Vector3(a.x, y, a.y), Vector3(a.x, y + 2.3, a.y), Vector3(b.x, y + 2.3, b.y),
+				Vector3(-_a.x, 0.0, -_a.y), screen)
+	_mode = keep
+
+
+## A chimney stack on a roof at u, `v` behind the front's line (negative v is into the building),
+## from y (absolute) `h` tall, `w` along the front and 0.6 deep, in `col` with a darker cap.
+## 12 triangles: three or four along a tenement's party wall say "old house" from above.
+func kit_chimney(u: float, v: float, y: float, h: float, col: Color, w := 0.9) -> void:
+	_kbox(u - w * 0.5, u + w * 0.5, v - 0.3, v + 0.3, y, y + h, col)
+
+
 # --- the sampler ---
 
 ## One street front and one free-standing pavilion that use every kit part and style once
@@ -1614,3 +1890,51 @@ func kit_sampler() -> void:
 	kit_front(Vector2(x0 + 80.0, z0), Vector2(x0 + 80.0, z0 - 10.0))
 	kit_shop_band(0.5, 9.5, g + 0.7, g + 3.6, 3.0, glass)
 	kit_ledge(0.0, mw, mtop, 0.25, PAL_ALUMINIUM, 0.3)
+	# --- lean parts II: three Warsaw fronts in one 42 m block, 10 m east of the modern block ---
+	var ww := kit_front(Vector2(x0 + 90.0, z0), Vector2(x0 + 132.0, z0))
+	var wtop := g + 17.0
+	_lbox(ww * 0.5, -5.0, ww * 0.5, 5.0, g, wtop, PAL_CREAM_STONE, M_STONE, PAL_ROOF_GREY)
+	kit_wall(14.0, 28.0, g - 0.3, wtop, PAL_SANDSTONE)
+	kit_wall(28.0, 42.0, g - 0.3, wtop, PAL_PALE_CONCRETE)
+	# the tenement (0 to 14 m): a gateway between two shops, a window head per floor, an oriel,
+	# a French balcony, chimneys on the roof
+	kit_gateway(7.0, g, 2.9, 1.3, PAL_WHITE_STONE, true)
+	kit_shopfront(2.7, g + 0.3, g + 3.3, 1.9, PAL_DARK_STEEL, glass, PAL_OCHRE, PAL_SIGNAL_RED)
+	kit_shopfront(11.3, g + 0.3, g + 3.3, 1.9, PAL_OAK, glass, PAL_DARK_GRANITE)
+	var heads: Array = [Head.GABLE, Head.HOOD, Head.LINTEL, Head.ARCH]
+	var tcols: Array = [2.0, 5.3, 8.7, 12.0]
+	for r in 4:
+		var wy := g + 5.4 + 2.9 * r
+		for c in 4:
+			if c == 1 and r < 3:
+				continue  # the oriel's column
+			if c == 2 and r == 0:
+				kit_french_balcony(tcols[c], wy - 0.8, 2.5, 0.7, PAL_WHITE_STONE, PAL_IRON, glass, PAL_WHITE_STONE)
+			else:
+				kit_tenement_window(tcols[c], wy, 1.7, 0.6, PAL_OAK, PAL_WHITE_STONE, heads[r], glass, Bars.TEE)
+	kit_oriel(5.3, g + 4.5, g + 13.2, 1.3, PAL_CREAM_STONE, PAL_OAK, glass, 2.9)
+	for cu: float in [1.6, 7.0, 12.4]:
+		kit_chimney(cu, -2.6, wtop, 1.7, PAL_SIGNAL_RED.darkened(0.35))
+	# the socialist-realist block (14 to 28 m): an arcade under lesenes
+	kit_arcade(14.3, 27.7, g, g + 4.6, 4, PAL_GREY_STONE, PAL_SANDSTONE, glass, true)
+	kit_lesenes(14.3, 27.7, g + 4.9, wtop - 0.6, 5, PAL_WHITE_STONE, 0.5)
+	for r in 4:
+		for c in 4:
+			kit_casement(16.16 + 3.225 * c, g + 5.6 + 2.9 * r, 1.8, 0.7, PAL_WHITE_STONE, glass, Bars.TEE)
+	# the panel block (28 to 42 m): a ribbon by the door, a canopy, the stair strip, panel
+	# joints, balconies in cells
+	kit_ribbon(28.6, 31.4, g + 1.0, 1.5, 0.95, PAL_WHITE_STONE, glass)
+	kit_canopy(33.25, g + 2.5, 1.2, 1.4, PAL_GREY_STONE, PAL_PALE_CONCRETE)
+	kit_stair_strip(33.25, g + 3.1, wtop - 0.4, 0.7, PAL_WHITE_STONE, glass, 2.8)
+	kit_joints(28.0, 32.3, g + 3.0, wtop, 2.15, 2.8, PAL_PALE_CONCRETE)
+	kit_joints(34.2, 42.0, g + 3.0, wtop, 2.6, 2.8, PAL_PALE_CONCRETE)
+	for r in 5:
+		var py := g + 3.9 + 2.8 * r
+		kit_casement(29.1, py, 1.4, 0.7, PAL_WHITE_STONE, glass, Bars.MULLION, false)
+		kit_casement(31.2, py, 1.4, 0.7, PAL_WHITE_STONE, glass, Bars.MULLION, false)
+		for du: float in [35.8, 38.1, 40.4]:
+			kit_casement(du, py - 0.6, 2.0, 0.6, PAL_WHITE_STONE, glass, Bars.NONE, false)
+		kit_balcony_cells(34.6, 41.6, py - 0.7, 3, Rail.SOLID, PAL_OCHRE, PAL_PALE_CONCRETE, 1.1)
+	# the block's east side: a curtain wall
+	kit_front(Vector2(x0 + 132.0, z0), Vector2(x0 + 132.0, z0 - 10.0))
+	kit_curtain(0.5, 9.5, g + 0.5, wtop - 0.5, 1.5, 3.3, PAL_GLASS_STEEL, PAL_DARK_STEEL, PAL_ALUMINIUM)

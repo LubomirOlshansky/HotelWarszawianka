@@ -10,7 +10,8 @@ kit. The check fails when landmarks.gd or one of its area files (game/scripts/la
 holds a helper of those kinds that is not in ALLOWED (use
 the kit part, or add a style to the kit), and when ALLOWED names one that is gone (delete its
 line: the list only shrinks). It also fails when the kit loses a part the design doc names,
-and on a new private copy of `kit_front_out` or `kit_ccw` (`_xx_front_edge`, `_xx_ccw`; FRAME_ALLOWED).
+and on a new private copy of `kit_front_out` or `kit_ccw` (`_xx_front_edge`, `_xx_ccw`; FRAME_ALLOWED),
+and when a lean part has no cost in tools/facade_budget.py.
 Prints `check_facade_kit: OK` and exits 0, or the problems and exits 1. --list prints the helpers
 found, for writing ALLOWED.
 """
@@ -121,6 +122,13 @@ def main() -> int:
             problems.append("facade_kit.gd has `%s`, which docs/design/facade-kit.md does not describe" % name)
     for name in sorted(set(re.findall(r"`(PAL_[A-Z_]+)`", doc)) ^ colours):
         problems.append("palette colour `%s` is in only one of facade_kit.gd and docs/design/facade-kit.md" % name)
+    # Every lean part has its cost in the budget tool (tools/facade_budget.py COST).
+    budget = (ROOT / "tools" / "facade_budget.py").read_text(encoding="utf-8")
+    costed = set(re.findall(r'^    "([a-z_]+)": \(', budget, re.M))
+    lean = kit[kit.index("# --- lean parts (2026-11-28)"):kit.index("# --- the sampler ---")]
+    for name in sorted(set(re.findall(r"^func kit_([a-z_]+)\(", lean, re.M)) - {"flat", "rhythm", "casements"}):
+        if name not in costed:
+            problems.append("lean part `kit_%s` has no cost in tools/facade_budget.py COST" % name)
     print("check_facade_kit counts: %d kit parts, %d palette colours, %d private helpers left" % (
         len(parts), len(colours), len(found)))
     if problems:
