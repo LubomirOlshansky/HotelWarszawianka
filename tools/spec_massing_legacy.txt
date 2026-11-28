@@ -8,7 +8,6 @@ aleksander.md
 anna.md
 antoniego.md
 archikatedra.md
-archiwum_agad.md
 arkadia.md
 asp37.md
 ateneum.md

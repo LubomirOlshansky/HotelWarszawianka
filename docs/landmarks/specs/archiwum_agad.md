@@ -42,6 +42,15 @@ about 12-14 m from each outer side, matching the top view); simplify only short 
 - Courtyard and rear wings: 0-13.0 m, cornice, roofs 4.0 m (grey-green metal, red tile on the
   north rear block).
 
+
+3D check: refs/archiwum_agad/3dtiles/archiwum_agad_top.png 2026-11-28 (also the orbits and faces; heights from tools/massing_parts.py --heights, the GUGiK LoD2 roofs).
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| front wing and courtyard wings (part at -1056, -1769) | h 14.0 m (LoD2), 50 corners, 56 x 45 m; LoD2 roof levels 17 m (860 m2) and 19 m (506 m2) | red tile hipped front wing on Długa with the pedimented risalit, two grey-green courtyard wings running south-east round a green yard (top) | match: front eaves 15.0 m under a red hip (ridge 21 m, about a metre over the LoD2 level), wings 13.0 m with grey-green roofs to 17 m |
+| Kilińskiego wing (part at -1021, -1788) | h 10.9 m (LoD2), 24 corners, 66 x 36 m; LoD2 roof levels 14 m and 16 m | a pale zinc mansard wing closing the yard's south-east end (top) | differs: a separate mapped part, left to the map's own building; its zinc mansard is a follow-up |
+| north rear block (part at -1023, -1735) | h 14.0 m (LoD2), 17 corners, 47 x 31 m; LoD2 roof levels 14-18 m | a red-roofed block toward the next courtyard to the north (top) | not ours: outside the outline, left to the map |
+
 ## Facade
 
 Kit parts only. Front: kit_bands rustication on the ground floor; kit_portico or kit_column (six
@@ -89,3 +98,12 @@ game/tools/check_sites.gd BUDGET.
 | collision | outline | full height | outline | (collider) | 1 |
 
 As built, 2026-11-28: 4,842 triangles (budget 6,000), one site mesh, zero defects, registering `replaces_photo_front = "b1828"`. The mapped OSM outline `"Archiwum Główne Akt Dawnych"` (50 nodes, rotated bounding box 71.5 x 60.1 m) is strictly the U-shaped Raczyński Palace (Długa 7 front wing plus the SW and NE yellow courtyard wings); the SE mauve-pink Kilińskiego block with its pale zinc mansard and dormers and the north-east red-tile rear block are separate neighbouring OSM apartment buildings outside this outline and are therefore left to the map so nothing overlaps or z-fights in the city. Following Street View and 3D Tiles, the stepped 13-bay (`3+2+3+2+3`) Długa front uses four giant engaged Tuscan columns under a shallower classical triangular pediment (2.65 m tall with a grey-green metal saddle roof into the red tile hipped roof), four giant pilasters under stone attic balustrades on the two flanking 2-bay intermediate wings, a stone balustrade balcony, white window sashes, shorter mezzanine top-storey windows, and three low courtyard trees on the dark green-grey courtyard ground.
+
+## Window refit, 2026-11-28 (lean kit)
+
+F asked (2026-11-28 16:45 CET) for the day's buildings to get the new windows. The courtyard
+wings' outer long faces and end faces (side faces seen from the street and the lawn) took
+`kit_casement` in the trim colour with `Bars.CROSS`, no sills, glass in four close tones by a
+hash; the courtyard faces keep plain panes; the Długa front keeps its dressed surrounds,
+pediments and risalit as built. The private `_ag_front_edge` and `_ag_ccw` went to the kit's.
+5,418 triangles of the unchanged 6,000.

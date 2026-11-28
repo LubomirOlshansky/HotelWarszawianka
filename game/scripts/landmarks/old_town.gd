@@ -7374,6 +7374,7 @@ const AG_TILE := Color("#b5583f")       # red tile hipped roof on the Długa fro
 const AG_METAL := Color("#7d8b80")      # grey-green standing-seam metal roofs on courtyard wings & pediment saddle (3D Tiles)
 const AG_COURT := Color("#5d6a55")      # dark green-grey courtyard ground (spec)
 const AG_GLASS := Color("#4a5660")      # window glass (spec)
+const AG_GLASSES := [Color("#4a5660"), Color("#536068"), Color("#434e57"), Color("#59656c")]  # glass tones
 const AG_DOOR := Color("#6b4a32")       # main wooden door on Długa (spec)
 const AG_DOOR_GLOW := Color("#e0be82")  # warm amber night glow over the main Długa entrance
 const AG_GROUND_H := 5.0                # palace rusticated ground-floor height
@@ -7430,22 +7431,6 @@ func _ag_set_frame(m: Dictionary) -> void:
 	_a = m["a"]
 	_b = m["b"]
 	kit_face(0.0)
-
-
-## Starts a kit_front along edge a->b oriented so _b matches the outward normal `out`.
-func _ag_front_edge(a: Vector2, b: Vector2, out: Vector2) -> float:
-	var dir := (b - a).normalized()
-	if Vector2(-dir.y, dir.x).dot(out) < 0.0:
-		return kit_front(b, a)
-	return kit_front(a, b)
-
-
-## Ensures counter-clockwise winding for plan polygons handed to _prism, _cap, and ring helpers.
-func _ag_ccw(ring: PackedVector2Array) -> PackedVector2Array:
-	var out := PackedVector2Array(ring)
-	if Geometry2D.is_polygon_clockwise(out):
-		out.reverse()
-	return out
 
 
 ## Derives the U-plan axes, stepped Długa front risalit bounds, and courtyard wing extents directly
@@ -7550,6 +7535,12 @@ func _ag_frame(raw: PackedVector2Array) -> Dictionary:
 	}
 
 
+## One of four close glass tones for a window, by a stable hash of its column and floor (lean-kit
+## refit 2026-11-28), so the dressed side faces do not read as one printed sheet.
+func _ag_glass(c: int, r: int) -> Color:
+	return AG_GLASSES[absi(hash(Vector2i(c, r))) % AG_GLASSES.size()]
+
+
 ## Draws horizontal rustication grooves (kit_bands) only on the wall piers between openings so
 ## bands never overlap window surrounds or the main portal.
 func _ag_rusticate_piers(u0: float, u1: float, skips: Array, y0: float, y1: float) -> void:
@@ -7580,7 +7571,7 @@ func _ag_front_wing(m: Dictionary, g: float) -> void:
 	var sw_in0: float = float(m["sw_c0"]) + float(m["sw_hw"])
 	var ne_in0: float = float(m["ne_c0"]) - float(m["ne_hw"])
 	var none := Color(0, 0, 0, 0)
-	var ring := _ag_ccw(_lpoly([
+	var ring := kit_ccw(_lpoly([
 		[0.0, 0.0], [um0, 0.0], [um0, vm], [ur0, vm], [ur0, vr],
 		[ur1, vr], [ur1, vm], [um1, vm], [um1, 0.0], [uf, 0.0],
 		[uf, vb], [0.0, vb],
@@ -7599,7 +7590,7 @@ func _ag_front_wing(m: Dictionary, g: float) -> void:
 	var out_nw := -(m["b"] as Vector2)
 	# 1. Outer 3-bay flanks along Długa (v = 0.0) with white window sashes across all three storeys.
 	for span: Array in [[0.0, um0], [um1, uf]]:
-		var wf := _ag_front_edge(_w(float(span[0]), 0.0), _w(float(span[1]), 0.0), out_nw)
+		var wf := kit_front_out(_w(float(span[0]), 0.0), _w(float(span[1]), 0.0), out_nw)
 		kit_ledge(0.06, wf - 0.06, g - 0.4, 1.25, AG_PLINTH, 0.10)
 		kit_ledge(0.06, wf - 0.06, g + AG_GROUND_H - 0.14, 0.26, AG_TRIM, 0.10)
 		kit_ledge(0.06, wf - 0.06, g + 10.65, 0.20, AG_TRIM, 0.09)
@@ -7619,7 +7610,7 @@ func _ag_front_wing(m: Dictionary, g: float) -> void:
 		var u_lo: float = seg[0]
 		var u_hi: float = seg[1]
 		var is_ne: bool = seg[2]
-		var wm := _ag_front_edge(_w(u_lo, vm), _w(u_hi, vm), out_nw)
+		var wm := kit_front_out(_w(u_lo, vm), _w(u_hi, vm), out_nw)
 		kit_ledge(0.06, wm - 0.06, g - 0.4, 1.25, AG_PLINTH, 0.10)
 		kit_ledge(0.06, wm - 0.06, g + AG_GROUND_H - 0.14, 0.26, AG_TRIM, 0.10)
 		kit_ledge(0.06, wm - 0.06, g + 10.65, 0.20, AG_TRIM, 0.09)
@@ -7640,7 +7631,7 @@ func _ag_front_wing(m: Dictionary, g: float) -> void:
 			kit_pilaster(pu, g + AG_GROUND_H + 0.14, g + AG_FRONT_H - 0.92, AG_TRIM, 0.58, 0.15)
 		_ag_set_frame(m)
 	# 3. SW end face of front wing (u = 0, v = 0..v_back, facing -a): 5 bays, rusticated ground floor.
-	var wsw := _ag_front_edge(_w(0.0, 0.0), _w(0.0, vb), -(m["a"] as Vector2))
+	var wsw := kit_front_out(_w(0.0, 0.0), _w(0.0, vb), -(m["a"] as Vector2))
 	kit_ledge(0.06, wsw - 0.06, g - 0.4, 1.25, AG_PLINTH, 0.10)
 	kit_ledge(0.06, wsw - 0.06, g + AG_GROUND_H - 0.14, 0.26, AG_TRIM, 0.10)
 	kit_ledge(0.06, wsw - 0.06, g + 10.65, 0.20, AG_TRIM, 0.09)
@@ -7656,14 +7647,14 @@ func _ag_front_wing(m: Dictionary, g: float) -> void:
 	_ag_rusticate_piers(0.12, wsw - 0.12, sw_skips, g + 0.90, g + AG_GROUND_H - 0.20)
 	_ag_set_frame(m)
 	# 4. NE end face of front wing (u = u_front, v = 0..v_back, facing +a): party wall dressed cleanly.
-	var wne := _ag_front_edge(_w(uf, 0.0), _w(uf, vb), m["a"] as Vector2)
+	var wne := kit_front_out(_w(uf, 0.0), _w(uf, vb), m["a"] as Vector2)
 	kit_ledge(0.06, wne - 0.06, g - 0.4, 1.25, AG_PLINTH, 0.09)
 	kit_ledge(0.06, wne - 0.06, g + AG_GROUND_H - 0.14, 0.24, AG_TRIM, 0.08)
 	kit_ledge(0.06, wne - 0.06, g + 10.65, 0.18, AG_TRIM, 0.08)
 	kit_cornice(0.54, wne - 0.54, g + AG_FRONT_H - 0.50, AG_TRIM, 0.50, 0.40)
 	_ag_set_frame(m)
 	# 5. SE lawn return of front wing (v = v_back, u = 0..sw_out0, facing +b): quiet 1-bay corner return.
-	var wl := _ag_front_edge(_w(0.0, vb), _w(sw_out0, vb), m["b"] as Vector2)
+	var wl := kit_front_out(_w(0.0, vb), _w(sw_out0, vb), m["b"] as Vector2)
 	kit_ledge(0.06, wl - 0.08, g - 0.4, 1.25, AG_PLINTH, 0.10)
 	kit_ledge(0.06, wl - 0.08, g + AG_GROUND_H - 0.14, 0.26, AG_TRIM, 0.10)
 	kit_ledge(0.06, wl - 0.08, g + 10.65, 0.20, AG_TRIM, 0.09)
@@ -7674,7 +7665,7 @@ func _ag_front_wing(m: Dictionary, g: float) -> void:
 	_ag_rusticate_piers(0.12, wl - 0.12, [Vector2(wl - 2.75, wl - 0.95)], g + 0.90, g + AG_GROUND_H - 0.20)
 	_ag_set_frame(m)
 	# 6. SE courtyard face of front wing (v = v_back, u = sw_in0..ne_in0, facing +b): 5 bays + arched passage.
-	var wc := _ag_front_edge(_w(sw_in0, vb), _w(ne_in0, vb), m["b"] as Vector2)
+	var wc := kit_front_out(_w(sw_in0, vb), _w(ne_in0, vb), m["b"] as Vector2)
 	kit_ledge(0.10, wc - 0.10, g - 0.4, 1.15, AG_PLINTH, 0.08)
 	kit_ledge(0.10, wc - 0.10, g + AG_GROUND_H - 0.14, 0.22, AG_TRIM, 0.08)
 	kit_ledge(0.10, wc - 0.10, g + 10.65, 0.18, AG_TRIM, 0.08)
@@ -7702,7 +7693,7 @@ func _ag_front_risalit(m: Dictionary, g: float) -> void:
 	var ur1: float = m["u_ris1"]
 	var vr: float = m["v_ris"]
 	var out_nw := -(m["b"] as Vector2)
-	var w := _ag_front_edge(_w(ur0, vr), _w(ur1, vr), out_nw)
+	var w := kit_front_out(_w(ur0, vr), _w(ur1, vr), out_nw)
 	var cu := w * 0.5
 	var sy0 := g + 1.45
 	var sy1 := g + 5.75
@@ -7768,7 +7759,8 @@ func _ag_side_wings(m: Dictionary, g: float) -> void:
 		[float(m["sw_c0"]), float(m["sw_c1"]), float(m["sw_hw"]), float(m["v_sw_end"])],
 		[float(m["ne_c0"]), float(m["ne_c1"]), float(m["ne_hw"]), float(m["v_ne_end"])],
 	]
-	for wd: Array in wings:
+	for wi in wings.size():
+		var wd: Array = wings[wi]
 		var c0: float = wd[0]
 		var c1: float = wd[1]
 		var hw: float = wd[2]
@@ -7777,7 +7769,7 @@ func _ag_side_wings(m: Dictionary, g: float) -> void:
 		var p_ne0 := _w(c0 + hw, vb)
 		var p_ne1 := _w(c1 + hw, ve)
 		var p_sw1 := _w(c1 - hw, ve)
-		var ring := _ag_ccw(PackedVector2Array([p_sw0, p_ne0, p_ne1, p_sw1]))
+		var ring := kit_ccw(PackedVector2Array([p_sw0, p_ne0, p_ne1, p_sw1]))
 		_prism(ring, g - 0.5, g + AG_WING_H, AG_REAR, none, M_STONE)
 		_cap(ring, g + AG_WING_H - 0.05, AG_METAL.darkened(0.24))
 		# Long SW face, long NE face, and SE end face.
@@ -7791,8 +7783,12 @@ func _ag_side_wings(m: Dictionary, g: float) -> void:
 			[p_ne0, p_ne1, n_ne, 10],
 			[p_sw1, p_ne1, m["b"] as Vector2, 2],
 		]
-		for fc: Array in faces:
-			var wf := _ag_front_edge(fc[0], fc[1], fc[2])
+		for fi in faces.size():
+			var fc: Array = faces[fi]
+			# The wing's outer long face and its end face are side faces seen from the street:
+			# dressed casements; the courtyard face keeps plain panes (facade-kit.md section 9).
+			var outer: bool = fi == 2 or fi == wi
+			var wf := kit_front_out(fc[0], fc[1], fc[2])
 			var nbays: int = fc[3]
 			kit_ledge(0.08, wf - 0.08, g - 0.4, 1.15, AG_PLINTH, 0.09)
 			kit_ledge(0.08, wf - 0.08, g + 4.55, 0.20, AG_TRIM, 0.08)
@@ -7802,7 +7798,12 @@ func _ag_side_wings(m: Dictionary, g: float) -> void:
 			var cols := _spread(margin, wf - margin, nbays)
 			for row: Array in [[sy0, h0], [sy1, h1], [sy2, h2]]:
 				kit_ledge(0.70, wf - 0.70, float(row[0]) - 0.16, 0.12, AG_TRIM, 0.08)
-				kit_panes(cols, [float(row[0])], 1.22, float(row[1]), AG_GLASS, 0.06)
+				if outer:
+					for c in cols.size():
+						kit_casement(float(cols[c]), float(row[0]), float(row[1]), 0.61, AG_TRIM,
+								_ag_glass(c + wi * 20 + fi * 7, int(float(row[0]))), Bars.CROSS, false)
+				else:
+					kit_panes(cols, [float(row[0])], 1.22, float(row[1]), AG_GLASS, 0.06)
 			_ag_set_frame(m)
 
 
@@ -7820,10 +7821,10 @@ func _ag_roofs(m: Dictionary, g: float) -> void:
 	var f_eave := g + AG_FRONT_H
 	var f_ov := 0.35
 	var f_hv := vb * 0.5 + f_ov
-	var fr0 := _ag_ccw(_lpoly([
+	var fr0 := kit_ccw(_lpoly([
 		[-f_ov, -f_ov], [uf + f_ov, -f_ov], [uf + f_ov, vb + f_ov], [-f_ov, vb + f_ov],
 	]))
-	var fr1 := _ag_ccw(_lpoly([
+	var fr1 := kit_ccw(_lpoly([
 		[vb * 0.5, vb * 0.5 - 0.15], [uf - 3.60, vb * 0.5 - 0.15],
 		[uf - 3.60, vb * 0.5 + 0.15], [vb * 0.5, vb * 0.5 + 0.15],
 	]))
@@ -7897,7 +7898,7 @@ func _ag_courtyard(m: Dictionary, g: float) -> void:
 	var sw_in1: float = float(m["sw_c1"]) + float(m["sw_hw"])
 	var ne_in0: float = float(m["ne_c0"]) - float(m["ne_hw"])
 	var ne_in1: float = float(m["ne_c1"]) - float(m["ne_hw"])
-	var court_ring := _ag_ccw(_lpoly([
+	var court_ring := kit_ccw(_lpoly([
 		[sw_in0 + 0.15, vb + 0.15],
 		[ne_in0 - 0.15, vb + 0.15],
 		[ne_in1 - 0.15, v_ne - 0.10],
