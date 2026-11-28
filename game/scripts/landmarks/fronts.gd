@@ -132,7 +132,7 @@ const SKINS := [
 	{"key": "wolf_marszalkowska", "osm": "Wolf Marszałkowska", "mode": M_SKIN + float(S_BANDS) / 16.0, "wall": "#5f7a90", "roof": "#596066"},
 	{"key": "mostowski", "osm": "Pałac Mostowskich", "model": true, "mode": M_STONE, "wall": "#eee3c9", "roof": "#9a9ba2"},
 	{"key": "hotel_saski", "osm": "Hotel Saski", "model": true, "mode": M_STONE, "wall": "#e6dfcd", "roof": "#5f6468", "photo_front": "b12827"},
-	{"key": "muzeum_niepodleglosci", "osm": "Muzeum Niepodległości", "model": true, "mode": M_STONE, "wall": "#e8dcc4", "roof": "#88786f"},
+	{"key": "muzeum_niepodleglosci", "osm": "Muzeum Niepodległości", "model": true, "mode": M_STONE, "wall": "#f3f2ee", "roof": "#c2d1c3"},
 ]
 
 
