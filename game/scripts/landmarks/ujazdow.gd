@@ -4401,3 +4401,863 @@ func _wi_figure(y0: float) -> void:
 	_frustum(_circle(head_c, 0.23, 8), y0 + 3.02, _circle(head_c, 0.22, 8), y0 + 3.42, bz.lightened(0.04))
 	_frustum(_circle(head_c, 0.22, 8), y0 + 3.42, _circle(head_c, 0.11, 8), y0 + 3.54, bz_hi, bz_hi)
 
+
+
+# --- Wiejska row: Kancelaria Senatu, Wolf Nullo, Karskich, Lindelfelda (wiejska_row.md) ----------
+
+const KSE_NAME := "Kancelaria Senatu"
+const KSE_WALL := Color("#e4dcc8")          # pale cream stone render (Street View Frascati 2)
+const KSE_BASE := Color("#d4cab4")          # darker rusticated cream ground floor
+const KSE_PLINTH := Color("#7c7870")        # dark grey granite plinth (>20% darker than wall)
+const KSE_TRIM := Color("#c6baa0")          # warm sandstone string courses, pilasters and cornice (>12% darker than wall)
+const KSE_FRAME := Color("#f4f2ec")         # crisp bright white-cream casement frames
+const KSE_ROOF_HIP := Color("#6c7876")      # grey-green hipped metal roof (3D Tiles top & h045)
+const KSE_ROOF_FLAT := Color("#8a8d90")     # flat grey inner roof membrane
+const KSE_DOOR := Color("#826142")          # glazed timber entrance door
+const KSE_GLOW := Color("#e6cf98")          # warm lit entrance glass (M_PAVILION)
+const KSE_GLASS: Array[Color] = [
+	Color("#2e3a46"), Color("#384654"), Color("#26323d"), Color("#445463"),
+]
+const KSE_GROUND_H := 4.2
+const KSE_MID_H := 11.0
+const KSE_CORNICE_H := 17.5
+const KSE_ATTIC_H := 21.0
+const KSE_HIP_TOP := 23.0
+const KSE_PAV_TOP := 24.6
+
+const WNL_NAME := "Wolf Nullo"
+const WNL_WALL := Color("#d9d2c2")          # pale travertine cladding (Street View Nullo 2)
+const WNL_BRONZE := Color("#4c4640")        # dark bronze accent bay, ribbon bands and east wing (readable in shade)
+const WNL_FRAME := Color("#2c2824")         # deep dark bronze casement frames
+const WNL_PLINTH := Color("#7d7870")        # dark stone base band
+const WNL_ROOF := Color("#74797e")          # flat grey roof membrane (3D Tiles top)
+const WNL_HEDGE := Color("#3a5230")         # low trimmed garden hedge along the south edge
+const WNL_GLOW := Color("#e8d4a0")          # warm lobby and glazed bay interior glow (M_PAVILION)
+const WNL_GLASS: Array[Color] = [
+	Color("#354858"), Color("#415666"), Color("#2d3f4e"), Color("#4c6374"),
+]
+const WNL_GROUND_H := 3.5
+const WNL_BOX_H := 3.0
+const WNL_BAY_Y0 := 2.6
+const WNL_BAY_Y1 := 12.6
+const WNL_MAIN_H := 15.2
+const WNL_PENT_H := 17.8
+
+const KAR_NAME := "Kamienica Karskich"
+const KAR_WALL := Color("#ecebe6")          # white-grey neo-renaissance render (Street View Wiejska 19)
+const KAR_BASE := Color("#dad7cf")          # rusticated light grey ground floor
+const KAR_PLINTH := Color("#8e8c86")        # grey stone plinth and balcony slabs
+const KAR_HOOD := Color("#c2beb4")          # warm grey window hoods (>12% darker than wall so they read)
+const KAR_FRAME := Color("#f7f7f4")         # bright white window frames
+const KAR_ROOF := Color("#98a0a6")          # silver-grey zinc mansard roof (3D Tiles top & h225)
+const KAR_ROOF_DARK := Color("#6e7378")     # courtyard deck and ridge cap
+const KAR_GLOW := Color("#e6cf98")          # warm arched gate vestibule glow (M_PAVILION)
+const KAR_GLASS: Array[Color] = [
+	Color("#2c3640"), Color("#36424e"), Color("#252e37"), Color("#404e5c"),
+]
+const KAR_GROUND_H := 4.8
+const KAR_MID_H := 12.2
+const KAR_EAVE_H := 19.6
+const KAR_MANSARD_H := 23.6
+const KAR_BACK_H := 24.4
+
+const LIN_NAME := "Kamienica Jakuba Lindelfelda"
+const LIN_WALL := Color("#e8dcc0")          # cream eclectic plaster (Street View Al. Ujazdowskie 22)
+const LIN_PLINTH := Color("#b8ad98")        # darker warm stone ground plinth (>15% darker than wall)
+const LIN_TRIM := Color("#d0c3a6")          # window hoods, pilasters and string courses
+const LIN_FRAME := Color("#f5f2ea")         # crisp off-white window frames
+const LIN_ROOF := Color("#5c6166")          # dark charcoal-grey pitched roof (3D Tiles top & face090)
+const LIN_BRICK := Color("#9a5a44")         # exposed brick section on the south party wall (face000)
+const LIN_SHOP_GLOW := Color("#5d6870")     # dark shop glass by day, warm night glow via M_PAVILION
+const LIN_GLASS: Array[Color] = [
+	Color("#2d3842"), Color("#384552"), Color("#263039"), Color("#435260"),
+]
+const LIN_GROUND_H := 4.5
+const LIN_MID_H := 12.0
+const LIN_EAVE_H := 19.5
+const LIN_ROOF_MAIN := 23.5
+const LIN_ROOF_WING := 22.5
+
+
+## Finds a Wiejska-row landmark by OSM name, offsets its zone 0.5 m outward, and logs its main fronts (wiejska_row.md).
+func _wjr_find(key: String, osm_name: String, include_centre := false) -> Dictionary:
+	var raw := _landmark(osm_name)
+	if raw.size() < 3:
+		push_error("%s: landmark outline '%s' is missing from centrum.json" % [key, osm_name])
+		return {}
+	var zone := _largest(Geometry2D.offset_polygon(raw, 0.5, Geometry2D.JOIN_MITER))
+	if zone.size() < 3:
+		zone = raw
+	var zones: Array = [zone]
+	if include_centre:
+		zones.append(_square(_centre(raw), 1.5))
+	_add_site(key, zones)
+	if not sites.is_empty() and sites[-1]["key"] == key:
+		sites[-1]["raw"] = raw
+		_wjr_log_fronts(key, raw)
+		return sites[-1]
+	return {}
+
+
+## Prints the major edges and outward normals of a Wiejska-row outline once during site discovery (wiejska_row.md).
+func _wjr_log_fronts(key: String, raw: PackedVector2Array) -> void:
+	var ring := kit_ccw(_simplify(raw, 0.45))
+	var summary: Array[String] = []
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var ln := a.distance_to(b)
+		if ln >= 8.0:
+			var o := _out(ring, a, b)
+			summary.append("%.1fm@(%.2f,%.2f)" % [ln, o.x, o.y])
+	print("wiejska_row: %s (%d pts -> %d clean) fronts: %s" % [key, raw.size(), ring.size(), ", ".join(summary)])
+
+
+## Simplifies an outline via Douglas-Peucker (common.gd `_simplify`) and winds it CCW via `kit_ccw` (wiejska_row.md).
+func _wjr_clean_ring(raw: PackedVector2Array, tol: float) -> PackedVector2Array:
+	return kit_ccw(_simplify(raw, tol))
+
+
+## Returns one of four close glass tones by a stable hash of bay and floor (facade-kit.md section 9).
+func _wjr_glass(tones: Array[Color], bay: int, floor_i: int) -> Color:
+	return tones[(bay * 7 + floor_i * 3) % tones.size()]
+
+
+## Draws rustication grooves via kit_bands strictly on wall piers outside the opening spans in `skips` (wiejska_row.md).
+func _wjr_rusticate_piers(u0: float, u1: float, skips: Array[Vector2], y0: float, y1: float,
+		step: float, col: Color) -> void:
+	var ordered := skips.duplicate()
+	ordered.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	var cur := u0
+	for s: Vector2 in ordered:
+		if s.x - cur > 0.45:
+			kit_bands(cur, s.x, y0, y1, step, col)
+		cur = maxf(cur, s.y)
+	if u1 - cur > 0.45:
+		kit_bands(cur, u1, y0, y1, step, col)
+
+
+# --- 1. Kancelaria Senatu (docs/landmarks/specs/wiejska_row.md) -----------------------------------
+
+## Finds Kancelaria Senatu's L-shaped outline, covers its centroid and marks photo front b7864 replaced (wiejska_row.md).
+func _find_kancelaria_senatu() -> void:
+	var s := _wjr_find("kancelaria_senatu", KSE_NAME, true)
+	if not s.is_empty():
+		s["replaces_photo_front"] = "b7864"
+
+
+## Builds Kancelaria Senatu: 1930s cream stone L-block with rusticated base, corner pavilion and hipped roof (wiejska_row.md).
+func _build_kancelaria_senatu(site: Dictionary) -> void:
+	var raw: PackedVector2Array = site.get("raw", PackedVector2Array())
+	if raw.size() < 3:
+		return
+	var ring := _wjr_clean_ring(raw, 0.55)
+	var nw_i := _edge_facing(ring, Vector2(-0.86, -0.51).normalized(), 20.0)
+	var sw_i := _edge_facing(ring, Vector2(-0.79, 0.62).normalized(), 12.0)
+	var s_i := _edge_facing(ring, Vector2(0.13, 0.99).normalized(), 20.0)
+	var n_i := _edge_facing(ring, Vector2(0.51, -0.86).normalized(), 10.0)
+	var e_i := _edge_facing(ring, Vector2(0.99, -0.13).normalized(), 10.0)
+	if nw_i < 0 or sw_i < 0 or s_i < 0:
+		push_error("kancelaria_senatu: could not identify NW/SW/S street edges from outline")
+		return
+	var g := _ground_under(raw)
+	_g = g
+	_mode = M_STONE
+	var none := Color(0, 0, 0, 0)
+	# Banded cream stone body: rusticated ground (0-4.2), lower shaft (4.2-11.0), upper shaft (11.0-17.5).
+	_prism(ring, g - 0.5, g + KSE_GROUND_H, KSE_BASE, none, M_STONE)
+	_prism(ring, g + KSE_GROUND_H, g + KSE_MID_H, KSE_WALL, none, M_STONE)
+	_prism(ring, g + KSE_MID_H, g + KSE_CORNICE_H, KSE_WALL.lightened(0.03), KSE_ROOF_FLAT, M_STONE, M_STONE)
+	kit_ledge_ring(ring, g - 0.4, 0.95, KSE_PLINTH, 0.08)
+	kit_ledge_ring(ring, g + KSE_GROUND_H - 0.14, 0.28, KSE_TRIM, 0.12)
+	kit_ledge_ring(ring, g + KSE_MID_H - 0.10, 0.20, KSE_TRIM, 0.10)
+	kit_cornice_ring(ring, g + KSE_CORNICE_H - 0.35, KSE_TRIM, 0.35, 0.38)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var ln := a.distance_to(b)
+		if ln < 3.0 or i == e_i:
+			continue
+		var out := _out(ring, a, b)
+		if i == nw_i:
+			_kse_dress_face(a, b, out, g, "nw")
+		elif i == sw_i:
+			_kse_dress_face(a, b, out, g, "sw")
+		elif i == s_i:
+			_kse_dress_face(a, b, out, g, "south")
+		elif i == n_i:
+			_kse_dress_face(a, b, out, g, "north")
+		else:
+			_kse_dress_face(a, b, out, g, "court")
+	_kse_attic_and_roof(ring, nw_i, sw_i, s_i, g)
+	_collide(raw)
+	_mode = M_STONE
+
+
+## Dresses one face of Kancelaria Senatu using kit_rhythm and kit_casement with four-tone varied glass (wiejska_row.md).
+func _kse_dress_face(a: Vector2, b: Vector2, out: Vector2, g: float, kind: String) -> void:
+	var w := kit_front_out(a, b, out)
+	var upper_sills := [g + 4.95, g + 8.15, g + 11.45, g + 14.35]
+	var upper_h := [2.05, 1.95, 1.90, 1.65]
+	if kind == "court":
+		var bays := maxi(1, roundi((w - 1.6) / 3.4))
+		var cols := _spread(1.0 if w >= 3.8 else w * 0.5, w - 1.0 if w >= 3.8 else w * 0.5, bays)
+		kit_panes(cols, [g + 1.35, upper_sills[0], upper_sills[1], upper_sills[2], upper_sills[3]],
+				1.10, 1.75, KSE_GLASS[0], 0.06)
+		return
+	var rhythm: Array = [1, 1, 1, 1, 1, 1.35, 1, 1]
+	if kind == "sw":
+		rhythm = [1.1, 1, 1, 1, 1.1]
+	elif kind == "south":
+		rhythm = [1, 1, 1.25, 1, 1, 1, 1, 1]
+	elif kind == "north":
+		rhythm = [-0.35, 1, 1, 1, -0.35]
+	var cols := kit_rhythm(1.1, w - 1.1, rhythm)
+	var door_bay := 5 if kind == "nw" else -1
+	# Ground floor: rusticated stone piers, grilled windows, and arched glazed timber entrance on Frascati.
+	var skips: Array[Vector2] = []
+	for k in cols.size():
+		var cu := cols[k]
+		if k == door_bay:
+			kit_door(cu, g + 0.15, 3.25, 0.92, KSE_TRIM, KSE_DOOR, true)
+			_kquad(cu - 0.72, cu + 0.72, g + 0.45, g + 2.45, 0.10, KSE_GLOW, M_PAVILION)
+			kit_ledge(cu - 1.35, cu + 1.35, g + 3.65, 0.20, KSE_TRIM, 0.55)
+			skips.append(Vector2(cu - 1.30, cu + 1.30))
+		else:
+			kit_casement(cu, g + 1.15, 2.20, 0.56, KSE_FRAME, _wjr_glass(KSE_GLASS, k, 0), Bars.GRID, true)
+			skips.append(Vector2(cu - 0.85, cu + 0.85))
+	_wjr_rusticate_piers(0.18, w - 0.18, skips, g + 0.95, g + KSE_GROUND_H - 0.55, 0.85, KSE_BASE)
+	kit_shade(0.05, w - 0.05, g + KSE_GROUND_H - 0.16, 0.28, KSE_BASE)
+	# Upper four office storeys: crisp bright casements, stair bay wider on NW, giant pilasters on SW corner.
+	for fl in upper_sills.size():
+		var sy: float = upper_sills[fl]
+		var wh: float = upper_h[fl]
+		for k in cols.size():
+			var is_stair := (k == door_bay)
+			var hw := 0.76 if is_stair else 0.54
+			var bar_style := Bars.THIRDS if is_stair else (Bars.MULLION if fl == 3 else Bars.CROSS)
+			kit_casement(cols[k], sy, wh, hw, KSE_FRAME, _wjr_glass(KSE_GLASS, k, fl + 1), bar_style, true)
+	if kind == "sw":
+		for k in cols.size() - 1:
+			var pu := (cols[k] + cols[k + 1]) * 0.5
+			kit_pilaster(pu, g + KSE_GROUND_H + 0.18, g + KSE_CORNICE_H - 0.80, KSE_TRIM, 0.48, 0.14)
+		kit_pilaster(0.45, g + KSE_GROUND_H + 0.18, g + KSE_CORNICE_H - 0.80, KSE_TRIM, 0.52, 0.14)
+		kit_pilaster(w - 0.45, g + KSE_GROUND_H + 0.18, g + KSE_CORNICE_H - 0.80, KSE_TRIM, 0.52, 0.14)
+		kit_attic(0.35, w - 0.35, g + KSE_CORNICE_H, KSE_TRIM, 0.95, Attic.BALUSTRADE)
+	kit_shade(0.05, w - 0.05, g + KSE_CORNICE_H - 0.78, 0.42, KSE_WALL.lightened(0.03))
+
+
+## Builds Kancelaria Senatu's set-back 5th attic storey (17.5-21.0 m), grey-green perimeter hipped roofs and corner pavilion cap (wiejska_row.md).
+func _kse_attic_and_roof(ring: PackedVector2Array, nw_i: int, sw_i: int, s_i: int, g: float) -> void:
+	_mode = M_STONE
+	var attic := _grown(ring, -0.85)
+	if attic.size() >= 3:
+		attic = kit_ccw(attic)
+		_prism(attic, g + KSE_CORNICE_H, g + KSE_ATTIC_H, KSE_WALL.lightened(0.05), KSE_ROOF_FLAT, M_STONE, M_STONE)
+		kit_ledge_ring(attic, g + KSE_ATTIC_H - 0.24, 0.24, KSE_TRIM, 0.16)
+		for i in attic.size():
+			var a := attic[i]
+			var b := attic[(i + 1) % attic.size()]
+			var ln := a.distance_to(b)
+			if ln < 6.0:
+				continue
+			var out := _out(attic, a, b)
+			if out.dot(Vector2(0.99, -0.13)) > 0.85:
+				continue
+			var w := kit_front_out(a, b, out)
+			var bays := clampi(roundi((w - 2.0) / 3.2), 2, 7)
+			var cols := _spread(1.1, w - 1.1, bays)
+			for k in cols.size():
+				kit_casement(cols[k], g + KSE_CORNICE_H + 0.85, 1.45, 0.48, KSE_FRAME,
+						_wjr_glass(KSE_GLASS, k, 5), Bars.MULLION, false)
+	# Perimeter grey-green hipped metal roofs over the NW wing, South wing, and raised SW corner pavilion.
+	var wings: Array = [
+		[nw_i, 9.2, KSE_HIP_TOP - KSE_ATTIC_H, 0.9],
+		[s_i, 9.2, KSE_HIP_TOP - KSE_ATTIC_H - 0.08, 0.9],
+		[sw_i, 11.4, KSE_PAV_TOP - KSE_ATTIC_H, 0.8],
+	]
+	for spec: Array in wings:
+		var idx: int = spec[0]
+		var depth: float = spec[1]
+		var rise: float = spec[2]
+		var trim_end: float = spec[3]
+		var a := ring[idx]
+		var b := ring[(idx + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var w := kit_front_out(a, b, out)
+		var u0 := trim_end
+		var u1 := w - trim_end
+		if u1 > u0 + 4.0:
+			_hip((u0 + u1) * 0.5, -0.95 - depth * 0.5, (u1 - u0) * 0.5, depth * 0.5,
+					g + KSE_ATTIC_H, rise, KSE_ROOF_HIP)
+	# Low rooftop penthouse / HVAC enclosure tucked inside the L-bend (3D Tiles top view).
+	var sw_a := ring[sw_i]
+	var sw_b := ring[(sw_i + 1) % ring.size()]
+	var sw_w := kit_front_out(sw_a, sw_b, _out(ring, sw_a, sw_b))
+	var plant := _urect(sw_w * 0.25, sw_w * 0.75, -13.2, -9.2)
+	_prism(plant, g + KSE_ATTIC_H, g + KSE_ATTIC_H + 1.85, KSE_WALL.darkened(0.06), KSE_ROOF_FLAT, M_STONE, M_STONE)
+
+
+# --- 2. Wolf Nullo (docs/landmarks/specs/wiejska_row.md) ------------------------------------------
+
+## Finds Wolf Nullo's OSM outline and registers the `wolf_nullo` site (wiejska_row.md).
+func _find_wolf_nullo() -> void:
+	_wjr_find("wolf_nullo", WNL_NAME)
+
+
+## Builds Wolf Nullo: travertine apartment villa with west garden boxes, cantilevered dark-bronze bay and penthouse (wiejska_row.md).
+func _build_wolf_nullo(site: Dictionary) -> void:
+	var raw: PackedVector2Array = site.get("raw", PackedVector2Array())
+	if raw.size() < 3:
+		return
+	var ring := kit_ccw(raw)
+	var s_i := _edge_facing(ring, Vector2(0.08, 1.0).normalized(), 8.0)
+	if s_i < 0:
+		push_error("wolf_nullo: could not identify south street edge from outline")
+		return
+	var sa := ring[s_i]
+	var sb := ring[(s_i + 1) % ring.size()]
+	var s_out := _out(ring, sa, sb)
+	var s_len := kit_front_out(sa, sb, s_out)
+	# Establish building-aligned frame: _o = south-west corner, _a = east along south front, _b = north along slab.
+	var base_o := _o
+	var base_a := _a
+	var base_b := -_b
+	_o = base_o
+	_a = base_a
+	_b = base_b
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for p in ring:
+		var l := _local(p)
+		lo = lo.min(l)
+		hi = hi.max(l)
+	var g := _ground_under(raw)
+	_g = g
+	_mode = M_STONE
+	var none := Color(0, 0, 0, 0)
+	# Main four-storey travertine slab (u = 0..s_len, v = 0..hi.y-0.5, height 0-15.2 m), banded per floor.
+	var slab_v1 := hi.y - 0.4
+	var slab := _urect(0.0, s_len, 0.0, slab_v1)
+	_prism(slab, g - 0.5, g + WNL_GROUND_H, WNL_WALL.darkened(0.04), none, M_STONE)
+	_prism(slab, g + WNL_GROUND_H, g + 7.4, WNL_WALL, none, M_STONE)
+	_prism(slab, g + 7.4, g + 11.3, WNL_WALL.lightened(0.02), none, M_STONE)
+	_prism(slab, g + 11.3, g + WNL_MAIN_H, WNL_WALL, WNL_ROOF, M_STONE, M_STONE)
+	kit_ledge_ring(slab, g - 0.4, 0.65, WNL_PLINTH, 0.08)
+	kit_ledge_ring(slab, g + WNL_MAIN_H - 0.24, 0.34, WNL_BRONZE, 0.14)
+	# Four 1-storey west garden boxes matching the four teeth of the OSM outline (LoD2 roof level 4 m).
+	var box_w := maxf(-lo.x, 2.2)
+	var box_spans := [[9.4, 15.1], [17.4, 23.1], [25.4, 31.1], [33.4, 39.2]]
+	for sp: Array in box_spans:
+		var bv0: float = sp[0]
+		var bv1: float = minf(float(sp[1]), slab_v1 - 0.4)
+		var bpoly := _urect(-box_w, -0.05, bv0, bv1)
+		_prism(bpoly, g - 0.5, g + WNL_BOX_H, WNL_WALL.darkened(0.03), WNL_ROOF.lightened(0.08), M_STONE, M_STONE)
+		kit_ledge_ring(bpoly, g + WNL_BOX_H - 0.18, 0.22, WNL_BRONZE, 0.08)
+	# Dress the four faces of the main travertine slab.
+	var sw_p := _w(0.0, 0.0)
+	var se_p := _w(s_len, 0.0)
+	var ne_p := _w(s_len, slab_v1)
+	var nw_p := _w(0.0, slab_v1)
+	_wnl_dress_south(sw_p, se_p, -base_b, g)
+	_wnl_dress_west(nw_p, sw_p, -base_a, g)
+	_wnl_dress_east_and_north(se_p, ne_p, base_a, g, false)
+	_wnl_dress_east_and_north(ne_p, nw_p, base_b, g, true)
+	# Restore building frame for east dark-bronze glazed bay, east flank wing, rooftop penthouse and hedge.
+	_o = base_o
+	_a = base_a
+	_b = base_b
+	var east_reach := maxf(hi.x - s_len, 3.2)
+	_wnl_east_bay(s_len - 0.2, s_len + east_reach, 1.2, 10.2, g)
+	# Sculpted dark-bronze east wing behind the glazed bay (LoD2 roof level 13 m), dressed with tall windows.
+	var wing_v1 := minf(slab_v1 - 5.5, 31.0)
+	var wing_u1 := s_len + east_reach * 0.92
+	var ewing := _urect(s_len - 0.2, wing_u1, 10.2, wing_v1)
+	_prism(ewing, g - 0.5, g + 13.0, WNL_BRONZE, WNL_ROOF.darkened(0.08), M_STONE, M_STONE)
+	kit_ledge_ring(ewing, g + 12.82, 0.24, WNL_BRONZE.lightened(0.12), 0.10)
+	var ew_w := kit_front_out(_w(wing_u1, 10.2), _w(wing_u1, wing_v1), base_a)
+	kit_flat(6.0)
+	var ew_cols := kit_rhythm(1.4, ew_w - 1.4, [1, 1, 1, 1, 1])
+	for ly: float in [3.55, 7.25, 10.95]:
+		kit_ledge(0.2, ew_w - 0.2, g + ly, 0.20, WNL_WALL.darkened(0.18), 0.12)
+	for fl in 3:
+		var sy := g + (1.05 if fl == 0 else (4.10 if fl == 1 else 7.80))
+		for k in ew_cols.size():
+			kit_casement(ew_cols[k], sy, 2.35, 0.72, WNL_FRAME, _wjr_glass(WNL_GLASS, k, fl + 1), Bars.MULLION, true)
+	_o = base_o
+	_a = base_a
+	_b = base_b
+	_wnl_penthouse_and_hedge(0.0, s_len, 0.0, slab_v1, g)
+	_collide(raw)
+	_mode = M_STONE
+
+
+## Dresses Wolf Nullo's south street front: 5 tall narrow bays, dark bronze frames, asymmetric top floor and lit lobby (wiejska_row.md).
+func _wnl_dress_south(a: Vector2, b: Vector2, out: Vector2, g: float) -> void:
+	var w := kit_front_out(a, b, out)
+	kit_flat(6.0)
+	var cols := kit_rhythm(0.75, w - 0.75, [1, 1, 1, 1, 1])
+	# Ground floor: left 2 blind travertine recesses, right 3 dark-framed lobby openings glowing softly at night.
+	for k in cols.size():
+		var cu := cols[k]
+		if k < 2:
+			_kquad(cu - 0.54, cu + 0.54, g + 0.75, g + 3.05, 0.04, WNL_WALL.darkened(0.14))
+		else:
+			kit_shop_bay(cu, g + 0.50, g + 3.05, 0.54, WNL_BRONZE, WNL_GLASS[0])
+			_kquad(cu - 0.46, cu + 0.46, g + 0.60, g + 2.95, 0.08, WNL_GLOW, M_PAVILION)
+	# Crisp travertine horizontal string bands between the storeys on the south front.
+	for ly: float in [WNL_GROUND_H - 0.14, 7.26, 11.16]:
+		kit_ledge(0.04, w - 0.04, g + ly, 0.24, WNL_WALL.lightened(0.06), 0.12)
+	kit_shade(0.08, w - 0.08, g + WNL_GROUND_H - 0.15, 0.24, WNL_WALL)
+	# Floors 1 and 2: all five tall narrow windows in deep dark-bronze frames.
+	for fl_idx in 2:
+		var sy := g + (3.85 if fl_idx == 0 else 7.70)
+		for k in cols.size():
+			kit_casement(cols[k], sy, 2.95, 0.52, WNL_FRAME, _wjr_glass(WNL_GLASS, k, fl_idx + 1), Bars.TEE, true)
+	# Floor 3: left 3 blind recessed travertine panels, right 2 tall dark-bronze windows (Street View).
+	var sy3 := g + 11.60
+	for k in cols.size():
+		var cu := cols[k]
+		if k < 3:
+			_kquad(cu - 0.54, cu + 0.54, sy3, sy3 + 2.85, 0.04, WNL_WALL.darkened(0.14))
+		else:
+			kit_casement(cu, sy3, 2.85, 0.52, WNL_FRAME, _wjr_glass(WNL_GLASS, k, 3), Bars.TEE, true)
+	kit_shade(0.08, w - 0.08, g + WNL_MAIN_H - 0.25, 0.38, WNL_WALL)
+
+
+## Dresses Wolf Nullo's long west face: three continuous dark-framed glass balcony bands over the garden boxes (wiejska_row.md).
+func _wnl_dress_west(a: Vector2, b: Vector2, out: Vector2, g: float) -> void:
+	var w := kit_front_out(a, b, out)
+	kit_flat(6.0)
+	var cols := kit_rhythm(1.2, w - 1.2, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+	var floors := [g + 3.75, g + 7.55, g + 11.45]
+	for fl in floors.size():
+		var fy: float = floors[fl]
+		kit_balcony_run(0.6, w - 0.6, fy, Rail.GLASS, PAL_GLASS_PALE, WNL_BRONZE, 0.72, WNL_WALL)
+		for k in cols.size():
+			kit_casement(cols[k], fy + 0.16, 2.75, 0.95, WNL_FRAME, _wjr_glass(WNL_GLASS, k, fl + 1),
+					Bars.MULLION, false)
+	kit_shade(0.08, w - 0.08, g + WNL_MAIN_H - 0.25, 0.35, WNL_WALL)
+
+
+## Dresses Wolf Nullo's north end and exposed north-east flank with dark-bronze casements and glass balconies (wiejska_row.md).
+func _wnl_dress_east_and_north(a: Vector2, b: Vector2, out: Vector2, g: float, is_north: bool) -> void:
+	var w := kit_front_out(a, b, out)
+	kit_flat(6.0)
+	var floors := [g + 3.85, g + 7.70, g + 11.60]
+	if is_north:
+		var cols := kit_rhythm(0.9, w - 0.9, [1, 1, 1, 1])
+		for fl in floors.size():
+			for k in cols.size():
+				kit_casement(cols[k], float(floors[fl]), 2.75, 0.62, WNL_FRAME,
+						_wjr_glass(WNL_GLASS, k, fl + 1), Bars.MULLION, true)
+		return
+	# East face: windows only on the exposed north stretch past the dark-bronze east wing.
+	if w > 32.0:
+		var cols := kit_rhythm(31.5, w - 1.0, [1, 1, 1])
+		for fl in floors.size():
+			var fy: float = floors[fl]
+			kit_balcony_run(31.2, w - 0.6, fy - 0.14, Rail.GLASS, PAL_GLASS_PALE, WNL_BRONZE, 0.70, WNL_WALL)
+			for k in cols.size():
+				kit_casement(cols[k], fy, 2.75, 0.72, WNL_FRAME, _wjr_glass(WNL_GLASS, k, fl + 1),
+						Bars.MULLION, false)
+
+
+## Builds Wolf Nullo's signature cantilevered dark-bronze glazed corner bay (2.6-12.6 m) on the SE flank (wiejska_row.md).
+func _wnl_east_bay(u0: float, u1: float, v0: float, v1: float, g: float) -> void:
+	var keep_o := _o
+	var keep_a := _a
+	var keep_b := _b
+	_mode = M_STONE
+	var y0 := g + WNL_BAY_Y0
+	var y1 := g + WNL_BAY_Y1
+	# Thick dark bronze surround frame (bottom, top, east cheek, main body) welded into the slab at u0.
+	_prism(_urect(u0, u1, v0, v1), y0, y1, WNL_BRONZE, WNL_ROOF.darkened(0.10), M_STONE, M_STONE)
+	_prism(_urect(u0 + 0.15, u1 + 0.12, v0 - 0.35, v0 - 0.03), y0 - 0.12, y0 + 0.55, WNL_BRONZE.darkened(0.08), WNL_BRONZE, M_STONE, M_STONE)
+	_prism(_urect(u0 + 0.15, u1 + 0.12, v0 - 0.35, v0 - 0.03), y1 - 0.55, y1 + 0.12, WNL_BRONZE.darkened(0.08), WNL_BRONZE, M_STONE, M_STONE)
+	# Huge south-facing glazed window inside the dark bronze frame, glowing softly at night.
+	var sw := _w(u0 + 0.35, v0)
+	var se := _w(u1 - 0.20, v0)
+	var bw := kit_front_out(sw, se, -keep_b)
+	_kquad(0.18, bw - 0.18, y0 + 0.60, y1 - 0.60, 0.05, WNL_GLASS[1], M_PAVILION)
+	_kquad(0.18, bw - 0.18, (y0 + y1) * 0.5 - 0.06, (y0 + y1) * 0.5 + 0.06, 0.08, WNL_FRAME)
+	_kquad(bw * 0.5 - 0.04, bw * 0.5 + 0.04, y0 + 0.60, y1 - 0.60, 0.08, WNL_FRAME)
+	_o = keep_o
+	_a = keep_a
+	_b = keep_b
+
+
+## Builds Wolf Nullo's set-back 5th-storey penthouse spine (15.2-17.8 m), skylight and low front hedge/fence (wiejska_row.md).
+func _wnl_penthouse_and_hedge(u0: float, u1: float, v0: float, v1: float, g: float) -> void:
+	var keep_o := _o
+	var keep_a := _a
+	var keep_b := _b
+	_mode = M_STONE
+	var cu := (u0 + u1) * 0.5
+	var pu0 := cu - 2.9
+	var pu1 := cu + 2.9
+	var pv0 := v0 + 9.0
+	var pv1 := v1 - 3.0
+	if pv1 > pv0 + 6.0:
+		var pent := _urect(pu0, pu1, pv0, pv1)
+		_prism(pent, g + WNL_MAIN_H, g + WNL_PENT_H, WNL_WALL.darkened(0.06), WNL_ROOF.lightened(0.06), M_STONE, M_STONE)
+		kit_ledge_ring(pent, g + WNL_PENT_H - 0.20, 0.24, WNL_BRONZE, 0.10)
+		var pa := _w(pu0, pv1)
+		var pb := _w(pu0, pv0)
+		var pw := kit_front_out(pa, pb, -keep_a)
+		kit_panes(_spread(1.4, pw - 1.4, 7), [g + WNL_MAIN_H + 0.55], 1.85, 1.55, WNL_GLASS[0], 0.05)
+	_o = keep_o
+	_a = keep_a
+	_b = keep_b
+	# Low roof skylight box near the south end (3D Tiles top view).
+	_prism(_urect(cu - 1.6, cu + 1.6, v0 + 3.0, v0 + 6.2), g + WNL_MAIN_H, g + WNL_MAIN_H + 0.75,
+			WNL_BRONZE, WNL_GLASS[2], M_STONE, M_STONE)
+	# Low trimmed green hedge rising above a slim front metal fence along the south boundary (within 0.5 m zone).
+	_prism(_urect(u0 + 0.2, u1 + 2.0, v0 - 0.36, v0 - 0.06), g - 0.2, g + 1.40, WNL_HEDGE, WNL_HEDGE.lightened(0.06), M_STONE, M_STONE)
+	_prism(_urect(u0 + 0.1, u1 + 2.1, v0 - 0.48, v0 - 0.42), g - 0.2, g + 0.92, PAL_DARK_STEEL, PAL_DARK_STEEL, M_STONE, M_STONE)
+
+
+# --- 3. Kamienica Karskich (docs/landmarks/specs/wiejska_row.md) ----------------------------------
+
+## Finds Kamienica Karskich's outline, registers `karskich` and marks photo front b1436 as replaced (wiejska_row.md).
+func _find_karskich() -> void:
+	var s := _wjr_find("karskich", KAR_NAME)
+	if not s.is_empty():
+		s["replaces_photo_front"] = "b1436"
+
+
+## Builds Kamienica Karskich: white-grey neo-Renaissance Wiejska 19 tenement with courtyard, hoods, balconies and mansard (wiejska_row.md).
+func _build_karskich(site: Dictionary) -> void:
+	var raw: PackedVector2Array = site.get("raw", PackedVector2Array())
+	if raw.size() < 3:
+		return
+	var ring := _wjr_clean_ring(raw, 0.55)
+	var street_i := _edge_facing(ring, Vector2(0.86, -0.51).normalized(), 25.0)
+	var back_i := _edge_facing(ring, Vector2(-0.99, 0.17).normalized(), 20.0)
+	if street_i < 0 or back_i < 0:
+		push_error("karskich: could not identify Wiejska street edge or back edge from outline")
+		return
+	var g := _ground_under(raw)
+	_g = g
+	_mode = M_STONE
+	var none := Color(0, 0, 0, 0)
+	# Banded white-grey body (0-4.8 rusticated ground, 4.8-12.2 lower storeys, 12.2-19.6 upper storeys).
+	_prism(ring, g - 0.5, g + KAR_GROUND_H, KAR_BASE, none, M_STONE)
+	_prism(ring, g + KAR_GROUND_H, g + KAR_MID_H, KAR_WALL, none, M_STONE)
+	_prism(ring, g + KAR_MID_H, g + KAR_EAVE_H, KAR_WALL.lightened(0.02), none, M_STONE)
+	kit_ledge_ring(ring, g + KAR_GROUND_H - 0.14, 0.30, KAR_HOOD, 0.14)
+	kit_ledge_ring(ring, g + 11.75, 0.20, KAR_HOOD, 0.10)
+	var sa := ring[street_i]
+	var sb := ring[(street_i + 1) % ring.size()]
+	_kar_dress_wiejska(sa, sb, _out(ring, sa, sb), g)
+	var ba := ring[back_i]
+	var bb := ring[(back_i + 1) % ring.size()]
+	_kar_dress_back(ba, bb, _out(ring, ba, bb), g)
+	_kar_courtyard_and_roof(ring, street_i, back_i, g)
+	_collide(raw)
+	_mode = M_STONE
+
+
+## Dresses Kamienica Karskich's 11-bay Wiejska 19 street front: arched ground floor, hoods, balconies and heavy cornice (wiejska_row.md).
+func _kar_dress_wiejska(a: Vector2, b: Vector2, out: Vector2, g: float) -> void:
+	var w := kit_front_out(a, b, out)
+	kit_flat(6.0)
+	var fa := _o
+	var fdir := _a
+	var fout := _b
+	var cols := kit_rhythm(1.1, w - 1.1, [1.2, 1, 1, 1, 1, 1.25, 1, 1, 1, 1, 1.2])
+	# Ground floor: darker plinth split cleanly at the central arched gate, plus 10 round-arched windows.
+	kit_ledge(0.05, cols[5] - 1.55, g - 0.4, 0.90, KAR_PLINTH, 0.10)
+	kit_ledge(cols[5] + 1.55, w - 0.05, g - 0.4, 0.90, KAR_PLINTH, 0.10)
+	var skips: Array[Vector2] = []
+	for k in cols.size():
+		var cu := cols[k]
+		if k == 5:
+			kit_door(cu, g + 0.08, 4.15, 1.32, KAR_WALL, PAL_IRON, true)
+			_kquad(cu - 0.95, cu + 0.95, g + 0.45, g + 2.70, 0.11, KAR_GLOW, M_PAVILION)
+			skips.append(Vector2(cu - 1.65, cu + 1.65))
+		else:
+			kit_round_window(fa + fdir * cu, fdir, fout, g + 1.15, g + 2.85, 0.56, KAR_WALL,
+					_wjr_glass(KAR_GLASS, k, 0))
+			skips.append(Vector2(cu - 0.92, cu + 0.92))
+	_wjr_rusticate_piers(0.18, w - 0.18, skips, g + 0.95, g + 4.10, 0.85, KAR_BASE)
+	kit_shade(0.05, w - 0.05, g + KAR_GROUND_H - 0.16, 0.30, KAR_BASE)
+	# Four upper storeys: dressed casements, contrasting stone hoods on 1st and 2nd floors, stacked balconies (no flags).
+	var sills := [g + 5.65, g + 9.25, g + 12.80, g + 16.25]
+	var heights := [2.30, 2.20, 2.05, 1.65]
+	var hws := [0.58, 0.56, 0.54, 0.48]
+	for fl in sills.size():
+		var sy: float = sills[fl]
+		var wh: float = heights[fl]
+		var hw: float = hws[fl]
+		var bar_style := Bars.MULLION if fl == 3 else Bars.CROSS
+		for k in cols.size():
+			var cu := cols[k]
+			kit_casement(cu, sy, wh, hw, KAR_FRAME, _wjr_glass(KAR_GLASS, k, fl + 1), bar_style, true)
+			if fl == 0 or fl == 1:
+				kit_ledge(cu - hw - 0.24, cu + hw + 0.24, sy + wh + 0.19, 0.22, KAR_HOOD, 0.22)
+				kit_shade(cu - hw - 0.18, cu + hw + 0.18, sy + wh + 0.18, 0.10, KAR_WALL)
+	# Symmetrical balconies matching Street View: 1st floor stone balustrade at bays 3 & 7, iron on 2nd & 3rd.
+	for bk: int in [3, 7]:
+		var cu := cols[bk]
+		kit_balcony_run(cu - 1.35, cu + 1.35, float(sills[0]) - 0.18, Rail.SOLID, KAR_HOOD, KAR_PLINTH, 1.05, KAR_WALL)
+		kit_balcony_run(cu - 1.20, cu + 1.20, float(sills[1]) - 0.18, Rail.SCREEN, PAL_IRON, KAR_PLINTH, 0.95, KAR_WALL)
+	for bk: int in [1, 5, 9]:
+		var cu := cols[bk]
+		kit_balcony_run(cu - 1.15, cu + 1.15, float(sills[2]) - 0.18, Rail.SCREEN, PAL_IRON, KAR_PLINTH, 0.90, KAR_WALL)
+	# Heavy main cornice with deep shadow band under it.
+	kit_shade(0.05, w - 0.05, g + KAR_EAVE_H - 0.92, 0.55, KAR_WALL.lightened(0.02))
+	kit_cornice(0.55, w - 0.55, g + KAR_EAVE_H - 0.50, KAR_HOOD, 0.50, 0.68)
+
+
+## Dresses Kamienica Karskich's full west back face with lean kit_panes rows (wiejska_row.md).
+func _kar_dress_back(a: Vector2, b: Vector2, out: Vector2, g: float) -> void:
+	var w := kit_front_out(a, b, out)
+	var cols := _spread(1.5, w - 1.5, maxi(7, roundi((w - 3.0) / 3.2)))
+	kit_panes(cols, [g + 1.4, g + 5.65, g + 9.25, g + 12.80, g + 16.25], 1.10, 1.85, KAR_GLASS[0], 0.06)
+
+
+## Cuts Kamienica Karskich's open courtyard with 10 m inner annex and builds its silver-grey mansard strictly inside the outline (wiejska_row.md).
+func _kar_courtyard_and_roof(ring: PackedVector2Array, street_i: int, back_i: int, g: float) -> void:
+	var sa := ring[street_i]
+	var sb := ring[(street_i + 1) % ring.size()]
+	var s_out := _out(ring, sa, sb)
+	var w := kit_front_out(sa, sb, s_out)
+	# Frame: +u along Wiejska (0..w), +v out into Wiejska (negative v goes deep into the plot).
+	var block_o := _o
+	var block_a := _a
+	var block_b := _b
+	# Measure the safe inner courtyard strictly inside the trapezoid outline so nothing overhangs.
+	var cu0 := 7.2
+	var cu1 := w - 8.4
+	var cv0 := -19.2
+	var cv1 := -10.4
+	var court := _urect(cu0, cu1, cv0, cv1)
+	_mode = M_STONE
+	_cap_holes(ring, [court], g + KAR_EAVE_H, KAR_ROOF_DARK)
+	# Inward courtyard walls with kit_panes, paved ground and the 10 m inner annex (LoD2 roof level 10 m).
+	_cap(court, g + 0.05, PAL_GREY_GRANITE)
+	var annex := _urect(cu0 + 0.1, (cu0 + cu1) * 0.5, cv0 + 0.1, cv1 - 0.1)
+	_prism(annex, g - 0.4, g + 10.0, KAR_BASE, KAR_ROOF_DARK, M_STONE, M_STONE)
+	for i in court.size():
+		var ca := court[i]
+		var cb := court[(i + 1) % court.size()]
+		var inward := -_out(court, ca, cb)
+		var cw := kit_front_out(ca, cb, inward)
+		_wall(_w(0.0, 0.0), _w(cw, 0.0), g - 0.4, g + KAR_EAVE_H, _b, KAR_BASE)
+		var nb := maxi(2, roundi((cw - 1.6) / 3.4))
+		kit_panes(_spread(1.0, cw - 1.0, nb), [g + 1.4, g + 5.65, g + 9.25, g + 12.80, g + 16.25],
+				1.05, 1.80, KAR_GLASS[1], 0.05)
+	# Restore Wiejska frame for the silver-grey mansard roof (19.6-23.6 m) and 9 street dormers.
+	_o = block_o
+	_a = block_a
+	_b = block_b
+	var eave := g + KAR_EAVE_H
+	var m_base := _urect(0.4, w - 0.4, -10.2, -0.3)
+	var m_mid := _urect(1.8, w - 1.8, -8.8, -1.7)
+	var m_top := _urect(3.0, w - 3.0, -7.2, -3.2)
+	_frustum(m_base, eave, m_mid, eave + 2.8, KAR_ROOF)
+	_frustum(m_mid, eave + 2.8, m_top, g + KAR_MANSARD_H, KAR_ROOF.lightened(0.06), KAR_ROOF.darkened(0.08))
+	for du: float in _spread(2.2, w - 2.2, 9):
+		kit_dormer(_w(du, -0.85), block_b, eave + 0.85, KAR_ROOF.lightened(0.05), KAR_FRAME, KAR_GLASS[0])
+	# North and south side-wing hipped roofs, tucked strictly inside the trapezoid sides.
+	_hip(cu0 * 0.5, (cv0 - 10.2) * 0.5, cu0 * 0.44, (10.2 + cv0) * -0.5, eave, 3.2, KAR_ROOF)
+	_hip((cu1 + w) * 0.5, (cv0 - 10.2) * 0.5, (w - cu1) * 0.44, (10.2 + cv0) * -0.5, eave, 3.2, KAR_ROOF)
+	# West back wing roof built in the west back edge's own frame so it never overhangs the angled wall (LoD2 25 m).
+	var ba := ring[back_i]
+	var bb := ring[(back_i + 1) % ring.size()]
+	var bw := kit_front_out(ba, bb, _out(ring, ba, bb))
+	var bw_base := _urect(0.8, bw - 0.8, -5.8, -0.3)
+	var bw_top := _urect(2.2, bw - 2.2, -4.4, -1.7)
+	_frustum(bw_base, eave, bw_top, g + KAR_BACK_H, KAR_ROOF.darkened(0.06), KAR_ROOF_DARK)
+
+
+# --- 4. Kamienica Jakuba Lindelfelda (docs/landmarks/specs/wiejska_row.md) ------------------------
+
+## Finds Kamienica Jakuba Lindelfelda's outline and registers the `lindelfelda` site (wiejska_row.md).
+func _find_lindelfelda() -> void:
+	_wjr_find("lindelfelda", LIN_NAME)
+
+
+## Builds Kamienica Jakuba Lindelfelda: long cream Al. Ujazdowskie tenement with two courtyards, balconies and brick party wall (wiejska_row.md).
+func _build_lindelfelda(site: Dictionary) -> void:
+	var raw: PackedVector2Array = site.get("raw", PackedVector2Array())
+	if raw.size() < 3:
+		return
+	var ring := _wjr_clean_ring(raw, 1.0)
+	var north_i := _edge_facing(ring, Vector2(-0.29, -0.96).normalized(), 35.0)
+	var south_i := _edge_facing(ring, Vector2(0.27, 0.96).normalized(), 30.0)
+	var west_i := _edge_facing(ring, Vector2(-0.99, 0.16).normalized(), 25.0)
+	if north_i < 0 or south_i < 0 or west_i < 0:
+		push_error("lindelfelda: could not identify north/south/west edges from outline")
+		return
+	# Frame aligned to the north party wall: _o = NW corner on Al. Ujazdowskie, _a = east along north wall, _b = south.
+	var na := ring[north_i]
+	var nb := ring[(north_i + 1) % ring.size()]
+	var n_out := _out(ring, na, nb)
+	kit_front_out(na, nb, n_out)
+	var block_o := _o if _o.x < (_o + _a * na.distance_to(nb)).x else (_o + _a * na.distance_to(nb))
+	var block_a := (nb - na).normalized()
+	if block_a.x < 0.0:
+		block_a = -block_a
+	var block_b := Vector2(-block_a.y, block_a.x)
+	if block_b.y < 0.0:
+		block_b = -block_b
+	_o = block_o
+	_a = block_a
+	_b = block_b
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for p in ring:
+		var l := _local(p)
+		lo = lo.min(l)
+		hi = hi.max(l)
+	var g := _ground_under(raw)
+	_g = g
+	_mode = M_STONE
+	var none := Color(0, 0, 0, 0)
+	# Stacked wall bands: darker plinth (0-4.5), cream main floors (4.5-12.0), lighter upper floors (12.0-19.5).
+	_prism(ring, g - 0.5, g + LIN_GROUND_H, LIN_PLINTH, none, M_STONE)
+	_prism(ring, g + LIN_GROUND_H, g + LIN_MID_H, LIN_WALL, none, M_STONE)
+	_prism(ring, g + LIN_MID_H, g + LIN_EAVE_H, LIN_WALL.lightened(0.03), none, M_STONE)
+	kit_ledge_ring(ring, g + LIN_GROUND_H - 0.16, 0.32, LIN_TRIM, 0.14)
+	kit_ledge_ring(ring, g + 11.45, 0.20, LIN_TRIM, 0.10)
+	var wa := ring[west_i]
+	var wb := ring[(west_i + 1) % ring.size()]
+	_lin_dress_avenue(wa, wb, _out(ring, wa, wb), g)
+	# Dress the exposed south party wall (brick patch + west windows) and notched east courtyard walls.
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var ln := a.distance_to(b)
+		var out := _out(ring, a, b)
+		if i == south_i:
+			_lin_dress_south_party(a, b, out, g)
+		elif out.dot(block_a) > 0.75 and ln >= 3.0:
+			var ew := kit_front_out(a, b, out)
+			var nbays := maxi(1, roundi((ew - 1.0) / 3.4))
+			kit_panes(_spread(0.8 if ew >= 3.2 else ew * 0.5, ew - 0.8 if ew >= 3.2 else ew * 0.5, nbays),
+					[g + 1.35, g + 5.25, g + 8.85, g + 12.35, g + 15.85], 1.05, 1.85, LIN_GLASS[1], 0.06)
+	_o = block_o
+	_a = block_a
+	_b = block_b
+	_lin_courtyards_and_roof(ring, west_i, g, lo, hi)
+	_collide(raw)
+	_mode = M_STONE
+
+
+## Dresses Lindelfelda's 11-bay Al. Ujazdowskie 22 street front: shops, arched gate, long 1st-floor balcony, hoods and pilasters (wiejska_row.md).
+func _lin_dress_avenue(a: Vector2, b: Vector2, out: Vector2, g: float) -> void:
+	var w := kit_front_out(a, b, out)
+	kit_flat(6.0)
+	var cols := kit_rhythm(0.9, w - 0.9, [1.3, 1, 1, 1, 1, 1.35, 1, 1, 1, 1, 1.3])
+	# Ground floor (darker plinth split cleanly at the gate): central arched gate + 10 glowing shop bays.
+	kit_ledge(0.05, cols[5] - 1.45, g - 0.4, 0.85, LIN_PLINTH.darkened(0.18), 0.08)
+	kit_ledge(cols[5] + 1.45, w - 0.05, g - 0.4, 0.85, LIN_PLINTH.darkened(0.18), 0.08)
+	for k in cols.size():
+		var cu := cols[k]
+		if k == 5:
+			kit_door(cu, g + 0.08, 3.85, 1.15, LIN_TRIM, PAL_IRON, true)
+			_kquad(cu - 0.84, cu + 0.84, g + 0.45, g + 2.55, 0.11, LIN_SHOP_GLOW, M_PAVILION)
+		else:
+			var hw := 0.90 if (k == 0 or k == 10) else 0.76
+			kit_shop_bay(cu, g + 0.55, g + 3.65, hw, LIN_TRIM, LIN_GLASS[0])
+			_kquad(cu - hw + 0.08, cu + hw - 0.08, g + 0.65, g + 3.55, 0.08, LIN_SHOP_GLOW, M_PAVILION)
+	kit_shade(0.08, cols[5] - 1.45, g + LIN_GROUND_H - 0.18, 0.35, LIN_PLINTH)
+	kit_shade(cols[5] + 1.45, w - 0.08, g + LIN_GROUND_H - 0.18, 0.35, LIN_PLINTH)
+	# Four upper storeys: 11 dressed casements per floor, stone window hoods on 2nd and 3rd floors.
+	var sills := [g + 5.25, g + 8.85, g + 12.35, g + 15.85]
+	var heights := [2.30, 2.20, 2.10, 1.90]
+	var hws := [0.54, 0.52, 0.50, 0.48]
+	for fl in sills.size():
+		var sy: float = sills[fl]
+		var wh: float = heights[fl]
+		var hw: float = hws[fl]
+		for k in cols.size():
+			var cu := cols[k]
+			var whw := hw + (0.10 if (k == 0 or k == 5 or k == 10) else 0.0)
+			kit_casement(cu, sy, wh, whw, LIN_FRAME, _wjr_glass(LIN_GLASS, k, fl + 1), Bars.CROSS, true)
+			if fl == 1 or fl == 2:
+				kit_ledge(cu - whw - 0.22, cu + whw + 0.22, sy + wh + 0.19, 0.20, LIN_TRIM, 0.20)
+				kit_shade(cu - whw - 0.16, cu + whw + 0.16, sy + wh + 0.18, 0.10, LIN_WALL)
+	# Iconic iron balconies matching Street View: full-width 1st-floor run, paired 2nd-floor runs, stacked ends & center.
+	var gap := minf(0.90, (cols[1] - cols[0]) * 0.38)
+	kit_balcony_run(cols[1] - gap, cols[9] + gap, float(sills[0]) - 0.18, Rail.SCREEN, PAL_IRON, LIN_PLINTH, 1.05, LIN_WALL)
+	for bk: int in [0, 10]:
+		kit_balcony_run(cols[bk] - gap, cols[bk] + gap, float(sills[0]) - 0.18, Rail.SOLID, LIN_TRIM, LIN_PLINTH, 1.05, LIN_WALL)
+		kit_balcony_run(cols[bk] - gap, cols[bk] + gap, float(sills[1]) - 0.18, Rail.SCREEN, PAL_IRON, LIN_PLINTH, 0.95, LIN_WALL)
+		kit_balcony_run(cols[bk] - gap, cols[bk] + gap, float(sills[2]) - 0.18, Rail.SCREEN, PAL_IRON, LIN_PLINTH, 0.90, LIN_WALL)
+		kit_balcony_run(cols[bk] - gap, cols[bk] + gap, float(sills[3]) - 0.18, Rail.SCREEN, PAL_IRON, LIN_PLINTH, 0.85, LIN_WALL)
+	kit_balcony_run(cols[2] - 0.90, cols[3] + 0.90, float(sills[1]) - 0.18, Rail.SCREEN, PAL_IRON, LIN_PLINTH, 0.95, LIN_WALL)
+	kit_balcony_run(cols[7] - 0.90, cols[8] + 0.90, float(sills[1]) - 0.18, Rail.SCREEN, PAL_IRON, LIN_PLINTH, 0.95, LIN_WALL)
+	kit_balcony_run(cols[5] - 1.10, cols[5] + 1.10, float(sills[2]) - 0.18, Rail.SCREEN, PAL_IRON, LIN_PLINTH, 0.95, LIN_WALL)
+	kit_balcony_run(cols[5] - 1.05, cols[5] + 1.05, float(sills[3]) - 0.18, Rail.SCREEN, PAL_IRON, LIN_PLINTH, 0.90, LIN_WALL)
+	# Giant pilasters framing the end bays and center portal bay, plus heavy main cornice and shadow.
+	for pu: float in [cols[0] + 1.35, cols[5] - 1.35, cols[5] + 1.35, cols[10] - 1.35]:
+		kit_pilaster(pu, g + LIN_GROUND_H + 0.20, g + LIN_EAVE_H - 0.95, LIN_TRIM, 0.44, 0.14)
+	kit_shade(0.05, w - 0.05, g + LIN_EAVE_H - 0.92, 0.55, LIN_WALL.lightened(0.03))
+	kit_cornice(0.55, w - 0.55, g + LIN_EAVE_H - 0.50, LIN_TRIM, 0.50, 0.65)
+
+
+## Dresses Lindelfelda's exposed south party wall: weathered brick firewall panel and 3 west window stacks (face000, wiejska_row.md).
+func _lin_dress_south_party(a: Vector2, b: Vector2, out: Vector2, g: float) -> void:
+	var w := kit_front_out(a, b, out)
+	# Orient west end (smaller world x) cleanly regardless of edge direction.
+	var p0 := _w(0.0, 0.0)
+	var p1 := _w(w, 0.0)
+	var west_is_0 := p0.x < p1.x
+	var br_u0 := w * 0.55 if west_is_0 else w * 0.12
+	var br_u1 := w * 0.88 if west_is_0 else w * 0.45
+	_kquad(br_u0, br_u1, g + LIN_GROUND_H + 0.25, g + LIN_EAVE_H - 0.20, 0.04, LIN_BRICK)
+	var win_u0 := 2.2 if west_is_0 else w - 9.8
+	var win_u1 := 9.8 if west_is_0 else w - 2.2
+	var cols := kit_rhythm(win_u0, win_u1, [1, 1, 1])
+	for fl in 4:
+		var sy := g + 5.25 + float(fl) * 3.50
+		for k in cols.size():
+			kit_casement(cols[k], sy, 1.95, 0.46, LIN_FRAME, _wjr_glass(LIN_GLASS, k, fl + 1), Bars.CROSS, true)
+
+
+## Cuts Lindelfelda's two open inner courtyards with dressed walls and builds dark-grey pitched roofs with dormers and skylights (wiejska_row.md).
+func _lin_courtyards_and_roof(ring: PackedVector2Array, west_i: int, g: float, lo: Vector2, hi: Vector2) -> void:
+	var block_o := _o
+	var block_a := _a
+	var block_b := _b
+	# Two open inner courtyards positioned inside the 54 x 28 m outline (matching 3D Tiles top view).
+	var c1 := _urect(lo.x + 12.5, lo.x + 24.5, lo.y + 6.2, hi.y - 6.8)
+	var c2 := _urect(lo.x + 30.8, lo.x + 39.2, lo.y + 6.8, hi.y - 7.4)
+	_mode = M_STONE
+	_cap_holes(ring, [c1, c2], g + LIN_EAVE_H, LIN_ROOF.darkened(0.10))
+	for court: PackedVector2Array in [c1, c2]:
+		_cap(court, g + 0.05, PAL_GREY_GRANITE)
+		for i in court.size():
+			var ca := court[i]
+			var cb := court[(i + 1) % court.size()]
+			var inward := -_out(court, ca, cb)
+			var cw := kit_front_out(ca, cb, inward)
+			_wall(_w(0.0, 0.0), _w(cw, 0.0), g - 0.4, g + LIN_EAVE_H, _b, LIN_WALL.darkened(0.08))
+			var nb := maxi(2, roundi((cw - 1.4) / 3.4))
+			kit_panes(_spread(0.9, cw - 0.9, nb), [g + 1.4, g + 5.25, g + 8.85, g + 12.35, g + 15.85],
+					1.05, 1.85, LIN_GLASS[2], 0.05)
+	var eave := g + LIN_EAVE_H
+	# West Al. Ujazdowskie main wing roof and 5 dormers built in the west wall's own frame so it aligns cleanly.
+	var wa := ring[west_i]
+	var wb := ring[(west_i + 1) % ring.size()]
+	var w_out := _out(ring, wa, wb)
+	var ww := kit_front_out(wa, wb, w_out)
+	_hip(ww * 0.5, -5.2, ww * 0.48, 4.9, eave, LIN_ROOF_MAIN - LIN_EAVE_H, LIN_ROOF)
+	for du: float in _spread(3.0, ww - 3.0, 5):
+		kit_dormer(_w(du, -1.15), w_out, eave + 0.90, LIN_ROOF.lightened(0.08), LIN_FRAME, LIN_GLASS[0])
+	# North, south, middle transverse, and east wing pitched roofs (19.5-22.5 m) framing both courtyards.
+	_o = block_o
+	_a = block_a
+	_b = block_b
+	var wing_rise := LIN_ROOF_WING - LIN_EAVE_H
+	_hip((lo.x + 12.3 + lo.x + 45.5) * 0.5, lo.y + 3.2, (45.5 - 12.3) * 0.5, 2.8, eave, wing_rise, LIN_ROOF)
+	_hip((lo.x + 12.3 + lo.x + 45.5) * 0.5, hi.y - 3.6, (45.5 - 12.3) * 0.5, 3.0, eave, wing_rise, LIN_ROOF)
+	_hip(lo.x + 27.6, (lo.y + 6.0 + hi.y - 6.6) * 0.5, 2.9, (hi.y - lo.y - 12.6) * 0.5, eave, wing_rise - 0.15, LIN_ROOF)
+	_hip(lo.x + 42.4, (lo.y + 6.4 + hi.y - 7.0) * 0.5, 3.0, (hi.y - lo.y - 13.4) * 0.5, eave, wing_rise - 0.15, LIN_ROOF)
+	# Three skylight strips along the inner wing ridges (matching 3D Tiles top view).
+	for sk: Array in [[lo.x + 18.5, lo.y + 3.2, 2.2, 0.85], [lo.x + 18.5, hi.y - 3.6, 2.2, 0.85], [lo.x + 27.6, (lo.y + hi.y) * 0.5, 0.9, 2.4]]:
+		_lbox(float(sk[0]), float(sk[1]), float(sk[2]), float(sk[3]), eave + wing_rise - 0.25, eave + wing_rise + 0.35,
+				LIN_ROOF.lightened(0.18), M_STONE, PAL_GLASS_PALE)

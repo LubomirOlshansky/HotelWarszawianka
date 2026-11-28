@@ -35,6 +35,7 @@ const BUDGET := {"crown_square": 4000, "crown_tower": 4000, "crown_point": 4000,
 		"rembielinskiego": 2800, "willa_raua": 2000, "dziewulskich": 1600, "pod_karczochem": 2800,
 		"ambasada_wegier": 2800, "leszczynskich": 2800, "szelechowa": 2800, "wielopolskich": 2400,
 		"ministerstwo_sprawiedliwosci": 5000, "witos": 700,
+		"kancelaria_senatu": 4500, "wolf_nullo": 3000, "karskich": 4500, "lindelfelda": 5500,
 		"prymasowski": 7000, "jablonowskich": 7500, "biskupow_krakowskich": 5000, "archiwum_agad": 6000, "gmach_chemii": 7500, "itc": 5500}  # itc raised to 5500 for 3D Tiles courtyard industrial hall and skylight strips
 ## The Królewska edge's skins: key -> a point in a building the skin must cover.
 const SKINNED := {"departament": Vector2(-596.0, -702.0)}
@@ -258,6 +259,14 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_ministerstwo_sprawiedliwosci(s)
 		"witos":
 			marks._build_witos(s)
+		"kancelaria_senatu":
+			marks._build_kancelaria_senatu(s)
+		"wolf_nullo":
+			marks._build_wolf_nullo(s)
+		"karskich":
+			marks._build_karskich(s)
+		"lindelfelda":
+			marks._build_lindelfelda(s)
 		"hotel_saski":
 			marks._build_hotel_saski(s)
 		"hotel_kasztel", "hotel_canaletto", "hotel_starowka":
