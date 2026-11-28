@@ -76,6 +76,8 @@ enum Saved {NONE, TAKEN, BOUGHT, DONE}
 ## waiting for him (he still rings again, `RETRY`).
 const NO_KEY := "tajny_no"
 const NO_FREE := 2
+## The longest the other callers wait for Kebabulo in one session (s of play).
+const HOLD_MAX := 600.0
 
 const WORDS := "tajny_klient"
 const COLOUR := Color("#ff7a2a")
@@ -260,9 +262,16 @@ static func answered_once(w: Node) -> bool:
 	return int(w.intro.get(STAGE_KEY, 0)) > Saved.NONE or int(w.intro.get(NO_KEY, 0)) >= NO_FREE or not is_due(w)
 
 
-## The director's opening hold (activity.gd `holds_opening`): on, due and not answered yet.
+## The director's opening hold (activity.gd `holds_opening`): on, due and not answered yet, and for
+## at most HOLD_MAX s of play in a session, so a player who never gives him a moment to ring (always
+## in the air, racing, inside) still gets the other friends' calls.
 func holds_opening() -> bool:
-	return active and not answered_once(wallet)
+	return active and holding(answered_once(wallet), _played)
+
+
+## The hold's rule (pure, for the check): not answered and under HOLD_MAX s of play.
+static func holding(answered: bool, played_s: float) -> bool:
+	return not answered and played_s < HOLD_MAX
 
 
 ## The mission is ahead on this save: not done, and a fresh save (the guide's own rule) or one

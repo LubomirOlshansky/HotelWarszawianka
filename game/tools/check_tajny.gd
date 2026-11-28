@@ -118,6 +118,8 @@ func _due() -> void:
 	w3.intro[Tajny.STAGE_KEY] = Tajny.Saved.TAKEN
 	_expect(Tajny.answered_once(w3), "taken: answered")
 	_expect(Tajny.answered_once(w2) and Tajny.answered_once(null), "an older save (not due) or no wallet holds nobody")
+	_expect(Tajny.holding(false, 30.0) and not Tajny.holding(true, 30.0), "the hold holds until answered")
+	_expect(not Tajny.holding(false, Tajny.HOLD_MAX + 1.0), "and never past HOLD_MAX s of play (never rang: always flying, racing)")
 	w3.free()
 	w.free()
 	w2.free()
