@@ -55,14 +55,20 @@ street by the terrain).
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| masts (plan) | 72 inner and 72 outer, radius 121.7 to 152.2 | the spike tips sit on the mapped outer points all round | kept |
-| axis | masts' principal axis, 58.3° | the opening's long axis on the same line | kept |
-| skin and roof edge | rings 22-44 m, rim 46.2 | roof edge about 0.62 of a near spike's height over the crest (model 0.65) | kept |
-| spikes | 44 to 60 m | as mapped within the views' accuracy | kept |
-| opening | OSM blue part 133 x 146 (the closed roof) | dark band 62-67 m along, 45-50 m across from the centre, diagonal 58-60 m (power about 4) | **fixed**: opening 124 x 92 m (STADIUM_OPEN), was 140 x 108 |
-| polycarbonate band | none | about 5 m wide, dark grey | **fixed**: 5 m, #46525c / #4e5a64 (was 7 m grey-blue) |
-| needle and drum | 30-100 m, drum 55-63 m | needle about 30 to 37 m over the drum's top | kept |
-| inner roof | none | closed in the 3D capture | left open (the game shows the pitch; the retractable roof is a state, not a shape) |
+| masts (plan) | 72 inner and 72 outer, radius 121.7 to 152.2 | the spike tips sit on the mapped outer points all round | match: 72 pairs on the mapped points |
+| axis | masts' principal axis, 58.3° | the opening's long axis on the same line | match: 58.3° |
+| skin and roof edge | rings 22-44 m, rim 46.2 | roof edge about 0.62 of a near spike's height over the crest (model 0.65) | match: rings 22-44 m, rim 46.2 m |
+| spikes | 44 to 60 m | as mapped within the views' accuracy | match: 44 to 60 m |
+| opening | OSM blue part 133 x 146 (the closed roof) | dark band 62-67 m along, 45-50 m across from the centre, diagonal 58-60 m (power about 4) | fixed: opening 124 x 92 m (STADIUM_OPEN), was 140 x 108 |
+| polycarbonate band | none | about 5 m wide, dark grey | fixed: 5 m, #46525c / #4e5a64 (was 7 m grey-blue) |
+| terrace | one 14 m part, 389 x 382 m round the bowl | the raised plaza round the skin, about 8 m over the streets, flat on top | differs: the map's terrain and its mapped plaza, lawns and stairs carry it, not a 14 m box (section 6) |
+| terrace blocks | 13 parts of 14 m, about 20 x 31 m, on the terrace's edge | the grey stair and ramp blocks down the terrace's sides | differs: drawn by the terrain's mapped stairs, no box of their own; the box would stand 6 m over the plaza |
+| concourse pavilions | 89 parts of 10 m and 37 of 15 m, 15 to 25 m long, ring at the skin's foot | under the skin, hidden by it in every view | match: the concourse curtain wall and the skin cover them |
+| stands | 36 parts each at 11.7, 13.4, 16.7, 18.4, 21.7, 23.4 m, 37 at 20 m, 18 at 17.9 and 22.9 m, 19 at 25 m | the stands under the roof, seen only through the opening | match: the site's own tier rings |
+| roof structure | 8 at 35 to 37 m, 4 to 5 at 36.5 to 38.5 m, single parts 19 to 46.2 m | the membrane and its ring under the skin's rim | match: the membrane rings and the rim at 46.2 m |
+| small parts | 15 at 5 m, 12 at 4 m, 12 at 6 m, 3 at 5.5 m, 2 at 8 m (slivers and huts at the square's corners) | the Arka's cut walls, the go-kart huts and the coach park's kiosks | not ours: the Arka's cut is the site's own (its second zone), the rest lie outside the masts' ring x 1.08 and stay the city's |
+| needle and drum | 30-100 m, drum 55-63 m (map: 100 m needle 2 x 2 m, 63 m drum 21 x 21 m) | needle about 30 to 37 m over the drum's top | match: needle to 100 m over the drum |
+| inner roof | none | closed in the 3D capture | differs: left open, so the game shows the pitch; the retractable roof is a state, not a shape |
 
 Neighbours in the zone (the masts' ring x 1.08 and the Arka's cut): the go-kart track, the coach
 park, the Wybrzeże Szczecińskie row and the station stay their own; nothing in the zone but the
