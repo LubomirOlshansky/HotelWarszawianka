@@ -231,6 +231,9 @@ const BUDGET := {
 	"city_gate": 3500,
 	"meridian": 3500,
 	"oxygen": 3500,
+	"crown_square": 4000,
+	"crown_tower": 4000,
+	"crown_point": 4000,
 	"dom_chlopa": 3000,  # 2026-11-16 from photos, over its street block: the wavy roof edge on every street front, GROMADKA, the HOTEL corner sign, KASYNO TRAF
 	"batalion_kilinski": 1100,  # 2026-11-16 from photos: the tilted granite slab, the white step and four stelae, the white blocks, five flower bowls
 	"powstancow_ramp": 1500,  # 2026-11-16: Plac Powstańców Warszawy's car park ramp: the concrete walls, 22 strips of setts
@@ -366,6 +369,7 @@ const BUDGET := {
 	"prymasowski": 7000,
 	"jablonowskich": 7500,
 	"biskupow_krakowskich": 5000,
+	"archiwum_agad": 6000,
 	"mansjonaria": 2700,  # 2026-11-26: the buttressed house by the oak modelled whole (measured 2458)
 	"nikidw": 2400,  # 2026-11-26: the Institute modelled whole: 12-bay two-storey arcade, wings, hipped roofs (measured 2268)
 	"arkady": 2600,

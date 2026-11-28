@@ -422,6 +422,9 @@ const INFO := {
 	"biskupow_krakowskich": ["Pałac Biskupów Krakowskich",
 			"Barokowy pałac na rogu Miodowej i Senatorskiej pod zieloną miedzią.",
 			"A baroque palace at Miodowa and Senatorska under green copper."],
+	"archiwum_agad": ["Archiwum Główne Akt Dawnych",
+			"Klasycystyczny Pałac Raczyńskich przy Długiej, siedziba archiwum.",
+			"The classicist Raczyński Palace on Długa, state archive of records."],
 	"karmelici": ["Kościół Karmelitów",
 			"Rokokowo-klasycystyczna fasada z końca XVIII wieku, ze złotym globem na szczycie.",
 			"A late-18th-century front with a gilt globe on top."],
@@ -635,6 +638,15 @@ const INFO := {
 	"meridian": ["Meridian",
 			"Jasne skrzydła z balkonami wokół otwartego dziedzińca.",
 			"Pale wings with balconies round an open courtyard."],
+	"crown_square": ["Crown Square",
+			"Szklana krata nad Przyokopową. Najmłodszy z trzech Crownów.",
+			"A glass grid above Przyokopowa. The youngest of the three Crowns."],
+	"crown_tower": ["Crown Tower",
+			"Czerwony okap wieńczy szklaną wieżę przy Hrubieszowskiej.",
+			"A red canopy crowns the glass tower on Hrubieszowska."],
+	"crown_point": ["Crown Point",
+			"Zaokrąglony szklany narożnik przy Prostej. Pierwszy z Crownów.",
+			"A rounded glass corner on Prosta. The first of the Crowns."],
 	"oxygen": ["Oxygen",
 			"Zaokrąglone narożniki, pasy okien, a z góry tarasy.",
 			"Rounded corners, ribbons of windows and terraces on top."],
@@ -1400,6 +1412,7 @@ func _find_sites() -> void:
 	_find_prymasowski()
 	_find_jablonowskich()
 	_find_biskupow_krakowskich()
+	_find_archiwum_agad()
 	_find_gmach_chemii()
 	_find_itc()
 	_find_zygmunt()
@@ -1870,6 +1883,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_jablonowskich(s)
 			"biskupow_krakowskich":
 				_build_biskupow_krakowskich(s)
+			"archiwum_agad":
+				_build_archiwum_agad(s)
 			"arkadia":
 				_build_arkadia(s)
 			"forest":
@@ -2000,6 +2015,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_meridian(s)
 			"oxygen":
 				_build_oxygen(s)
+			"crown_square":
+				_build_crown_square(s)
+			"crown_tower":
+				_build_crown_tower(s)
+			"crown_point":
+				_build_crown_point(s)
 			"mostowski":
 				_build_mostowski(s)
 			"hotel_saski":

@@ -27,6 +27,7 @@ const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
 		"muzeum_niepodleglosci": 5000,
+		"crown_square": 4000, "crown_tower": 4000, "crown_point": 4000,
 		"nik": 5000, "hotel_saski": 5000, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
 		"hotel_kasztel": 400, "hotel_canaletto": 400, "hotel_starowka": 400, "polonia": 1450, "ujazdowski": 1650, "sobieski": 1500,
 		"zamek": 24500, "arkady": 2400, "kino_muranow": 11000, "dekalog_estate": 18000, "inflancka_pools": 1000, "zamkowy": 2900,
@@ -35,7 +36,7 @@ const BUDGET := {
 		"rembielinskiego": 2800, "willa_raua": 2000, "dziewulskich": 1600, "pod_karczochem": 2800,
 		"ambasada_wegier": 2800, "leszczynskich": 2800, "szelechowa": 2800, "wielopolskich": 2400,
 		"ministerstwo_sprawiedliwosci": 5000,
-		"prymasowski": 7000, "jablonowskich": 7500, "biskupow_krakowskich": 5000, "gmach_chemii": 7500, "itc": 5500}  # itc raised to 5500 for 3D Tiles courtyard industrial hall and skylight strips
+		"prymasowski": 7000, "jablonowskich": 7500, "biskupow_krakowskich": 5000, "archiwum_agad": 6000, "gmach_chemii": 7500, "itc": 5500}  # itc raised to 5500 for 3D Tiles courtyard industrial hall and skylight strips
 ## The Królewska edge's skins: key -> a point in a building the skin must cover.
 const SKINNED := {"departament": Vector2(-596.0, -702.0)}
 ## Words no card may hold (the hotel's real brand and name).
@@ -192,6 +193,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_jablonowskich(s)
 		"biskupow_krakowskich":
 			marks._build_biskupow_krakowskich(s)
+		"archiwum_agad":
+			marks._build_archiwum_agad(s)
 		"gmach_chemii":
 			marks._build_gmach_chemii(s)
 		"itc":
@@ -216,6 +219,12 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_meridian(s)
 		"oxygen":
 			marks._build_oxygen(s)
+		"crown_square":
+			marks._build_crown_square(s)
+		"crown_tower":
+			marks._build_crown_tower(s)
+		"crown_point":
+			marks._build_crown_point(s)
 		"dom_poselski":
 			marks._build_dom_poselski(s)
 		"stary_dom_poselski":
