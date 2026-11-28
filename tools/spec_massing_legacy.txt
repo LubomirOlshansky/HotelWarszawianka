@@ -146,7 +146,6 @@ offices.md
 orly.md
 ostrogski.md
 oxygen.md
-palac_biskupow_krakowskich.md
 palac_jablonowskich.md
 palac_prymasowski.md
 palace.md

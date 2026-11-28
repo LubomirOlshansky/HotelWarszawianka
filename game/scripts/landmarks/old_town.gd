@@ -6988,6 +6988,7 @@ const BK_WING_WALL := Color("#e8dcc2")     # side wing pale cream render (spec)
 const BK_COPPER := Color("#7fa392")        # green copper hipped roof (spec & 3D Tiles)
 const BK_TILE := Color("#b4553f")          # red tile side-wing roof (spec & 3D Tiles)
 const BK_GLASS := Color("#4a5660")         # window glass (spec)
+const BK_GLASSES := [Color("#4a5660"), Color("#536068"), Color("#434e57"), Color("#59656c")]  # glass tones
 const BK_DOOR := Color("#6b4a32")          # arched wooden main portal (spec)
 const BK_DOOR_GLOW := Color("#ffd9a0")     # warm night glow in the main door arch
 const BK_IRON := Color("#2e3236")          # wrought-iron balcony railing (spec)
@@ -7047,22 +7048,6 @@ func _bk_set_frame(m: Dictionary) -> void:
 	kit_face(0.0)
 
 
-## Starts a kit_front along edge a->b oriented so _b matches the outward normal `out`.
-func _bk_front_edge(a: Vector2, b: Vector2, out: Vector2) -> float:
-	var dir := (b - a).normalized()
-	if Vector2(-dir.y, dir.x).dot(out) < 0.0:
-		return kit_front(b, a)
-	return kit_front(a, b)
-
-
-## Ensures counter-clockwise winding for plan rings handed to _prism, _cap, and ring helpers.
-func _bk_ccw(ring: PackedVector2Array) -> PackedVector2Array:
-	var out := PackedVector2Array(ring)
-	if Geometry2D.is_polygon_clockwise(out):
-		out.reverse()
-	return out
-
-
 ## Derives the L-plan axes and exact arm extents directly from the OSM outline vertices: east
 ## corner origin, +u along the NE palace arm (WNW), +v along the SW side wing (SSW).
 func _bk_frame(raw: PackedVector2Array) -> Dictionary:
@@ -7111,6 +7096,12 @@ func _bk_frame(raw: PackedVector2Array) -> Dictionary:
 	}
 
 
+## One of four close glass tones for a window, by a stable hash of its column and floor, so the
+## fronts do not read as one printed sheet (lean-kit refit 2026-11-28).
+func _bk_glass(c: int, r: int) -> Color:
+	return BK_GLASSES[absi(hash(Vector2i(c, r))) % BK_GLASSES.size()]
+
+
 ## Draws horizontal rustication bands (kit_bands) only on wall piers between ground-floor openings
 ## so grooves never overlap window surrounds or the arched portal.
 func _bk_rusticate_piers(u0: float, u1: float, skips: Array, y0: float, y1: float) -> void:
@@ -7134,7 +7125,7 @@ func _bk_palace_wing(m: Dictionary, g: float) -> void:
 	var u_split: float = m["u_split"]
 	var v_split: float = m["v_split"]
 	var none := Color(0, 0, 0, 0)
-	var ring := _bk_ccw(_urect(0.0, u_max, 0.0, v_split))
+	var ring := kit_ccw(_urect(0.0, u_max, 0.0, v_split))
 	# Courtyard and west-end ground floors are cream like the upper storeys (3D Tiles h045 & h090);
 	# emitting them first lets `_wall` clip the ochre street-front prism cleanly with zero z-fighting.
 	_wall(_w(u_split, v_split), _w(u_max, v_split), g - 0.5, g + BK_GROUND_H, m["b"] as Vector2, BK_PALACE_WALL)
@@ -7153,7 +7144,7 @@ func _bk_palace_wing(m: Dictionary, g: float) -> void:
 	var h1 := 2.40
 	var h2 := 2.15
 	# 1. Main NNE street front (v = 0, facing -b): 13 bays, central portal + iron balcony + pilasters.
-	var wn := _bk_front_edge(_w(0.0, 0.0), _w(u_max, 0.0), -(m["b"] as Vector2))
+	var wn := kit_front_out(_w(0.0, 0.0), _w(u_max, 0.0), -(m["b"] as Vector2))
 	var cu := wn * 0.5
 	var bays := 13
 	var bay_w := (wn - 2.70) / float(bays)
@@ -7175,11 +7166,13 @@ func _bk_palace_wing(m: Dictionary, g: float) -> void:
 		n_skips.append(Vector2(c - hw_gap, c + hw_gap))
 		if k != 6:
 			gf_cols.append(c)
-	kit_panes(gf_cols, [sy0], 1.28, h0, BK_GLASS, 0.06)
+	for c in gf_cols.size():
+		kit_casement(gf_cols[c], sy0, h0, 0.62, BK_TRIM, _bk_glass(c, 0), Bars.TEE, true)
 	_bk_rusticate_piers(0.12, wn - 0.12, n_skips, g + 0.80, g + BK_GROUND_H - 0.20)
 	# First floor (piano nobile): kit_window_grid on flanks, pedimented windows in the central 3 bays.
-	kit_window_grid(1.35, wn - 1.35, bays, [sy1], h1, Win.SILL_HEAD, BK_TRIM, BK_GLASS, 0.64,
-			[Vector2i(5, 0), Vector2i(6, 0), Vector2i(7, 0)])
+	for k in bays:
+		if k < 5 or k > 7:
+			kit_casement(float(centres[k]), sy1, h1, 0.64, BK_TRIM, _bk_glass(k, 1), Bars.TEE, true, BK_TRIM)
 	for k: int in [5, 6, 7]:
 		var c: float = centres[k]
 		kit_window(c, sy1, h1, Win.PEDIMENT, BK_TRIM, BK_GLASS, 0.65)
@@ -7189,7 +7182,8 @@ func _bk_palace_wing(m: Dictionary, g: float) -> void:
 	for k in bays:
 		if k < 5 or k > 7:
 			f2_cols.append(float(centres[k]))
-	kit_panes(f2_cols, [sy2], 1.24, h2, BK_GLASS, 0.06)
+	for c in f2_cols.size():
+		kit_casement(f2_cols[c], sy2, h2, 0.60, BK_TRIM, _bk_glass(c, 2), Bars.TEE, true)
 	# Wrought-iron balcony spanning the central 3 bays over the arched portal (Street View).
 	kit_balcony(cu, sy1, bay_w * 1.32, Balcony.IRON, BK_IRON, BK_TRIM, 1.02)
 	# Giant white pilasters flanking the central 3 bays and corners (rising from balcony to cornice).
@@ -7203,7 +7197,7 @@ func _bk_palace_wing(m: Dictionary, g: float) -> void:
 	kit_face(0.0)
 	_bk_set_frame(m)
 	# 2. Grand ESE east corner end (u = 0, v = 0..v_split, facing -a): 3 bays, pilasters, rustication.
-	var we := _bk_front_edge(_w(0.0, 0.0), _w(0.0, v_split), -(m["a"] as Vector2))
+	var we := kit_front_out(_w(0.0, 0.0), _w(0.0, v_split), -(m["a"] as Vector2))
 	kit_ledge(0.06, we - 0.06, g - 0.4, 1.15, BK_PLINTH, 0.10)
 	var ec := kit_window_grid(1.55, we - 1.55, 3, [sy0], h0, Win.SILL, BK_TRIM, BK_GLASS, 0.64)
 	kit_window_grid(1.55, we - 1.55, 3, [sy1], h1, Win.PEDIMENT, BK_TRIM, BK_GLASS, 0.65)
@@ -7217,7 +7211,7 @@ func _bk_palace_wing(m: Dictionary, g: float) -> void:
 		kit_pilaster(pu, g + BK_GROUND_H + 0.16, g + BK_PALACE_H - 0.92, BK_TRIM, 0.56, 0.14)
 	_bk_set_frame(m)
 	# 3. Plainer WNW west end (u = u_max, v = 0..v_split, facing +a).
-	var ww := _bk_front_edge(_w(u_max, 0.0), _w(u_max, v_split), m["a"] as Vector2)
+	var ww := kit_front_out(_w(u_max, 0.0), _w(u_max, v_split), m["a"] as Vector2)
 	kit_ledge(0.06, ww - 0.06, g - 0.4, 1.15, BK_PLINTH, 0.10)
 	var wcols := _spread(2.4, ww - 2.4, 2)
 	for row: Array in [[sy0, h0], [sy1, h1]]:
@@ -7226,7 +7220,7 @@ func _bk_palace_wing(m: Dictionary, g: float) -> void:
 	kit_panes(wcols, [sy2], 1.25, h2, BK_GLASS, 0.06)
 	_bk_set_frame(m)
 	# 4. Plainer SSW courtyard face of the palace wing (v = v_split, u = u_split..u_max, facing +b).
-	var wc := _bk_front_edge(_w(u_split, v_split), _w(u_max, v_split), m["b"] as Vector2)
+	var wc := kit_front_out(_w(u_split, v_split), _w(u_max, v_split), m["b"] as Vector2)
 	kit_ledge(0.14, wc - 0.06, g - 0.4, 1.15, BK_PLINTH, 0.10)
 	var ccols := _spread(1.5, wc - 1.5, 9)
 	for row: Array in [[sy0, h0], [sy1, h1]]:
@@ -7244,7 +7238,7 @@ func _bk_side_wing(m: Dictionary, g: float) -> void:
 	var v_split: float = m["v_split"]
 	var v_max: float = m["v_max"]
 	var none := Color(0, 0, 0, 0)
-	var ring := _bk_ccw(_urect(0.0, u_split, v_split, v_max))
+	var ring := kit_ccw(_urect(0.0, u_split, v_split, v_max))
 	_prism(ring, g - 0.5, g + BK_WING_H, BK_WING_WALL, none, M_STONE)
 	_cap(ring, g + BK_WING_H - 0.05, BK_TILE.darkened(0.24))
 	var sy0 := g + 1.20
@@ -7254,21 +7248,24 @@ func _bk_side_wing(m: Dictionary, g: float) -> void:
 	var h1 := 2.30
 	var h2 := 2.00
 	# 1. ESE street front (u = 0, v = v_split..v_max, facing -a): 11 regular bays, pilasters, cornice.
-	var ws := _bk_front_edge(_w(0.0, v_split), _w(0.0, v_max), -(m["a"] as Vector2))
+	var ws := kit_front_out(_w(0.0, v_split), _w(0.0, v_max), -(m["a"] as Vector2))
 	kit_ledge(0.14, ws - 0.06, g - 0.4, 1.15, BK_PLINTH, 0.10)
 	kit_ledge(0.14, ws - 0.06, g + 4.35, 0.22, BK_TRIM, 0.09)
 	kit_ledge(0.14, ws - 0.06, sy2 - 0.18, 0.16, BK_TRIM, 0.09)
 	kit_cornice(0.56, ws - 0.56, g + BK_WING_H - 0.46, BK_TRIM, 0.46, 0.48)
 	var sbays := 11
-	var sc := kit_window_grid(1.45, ws - 1.45, sbays, [sy1], h1, Win.SILL_HEAD, BK_TRIM, BK_GLASS, 0.62)
+	var sc := _spread(1.45, ws - 1.45, sbays)
+	for c in sc.size():
+		kit_casement(float(sc[c]), sy1, h1, 0.62, BK_TRIM, _bk_glass(c + 20, 1), Bars.TEE, true, BK_TRIM)
 	kit_ledge(0.80, ws - 0.80, sy0 - 0.16, 0.14, BK_TRIM, 0.09)
-	kit_panes(sc, [sy0], 1.22, h0, BK_GLASS, 0.06)
-	kit_panes(sc, [sy2], 1.22, h2, BK_GLASS, 0.06)
+	for c in sc.size():
+		kit_casement(float(sc[c]), sy0, h0, 0.59, BK_TRIM, _bk_glass(c + 20, 0), Bars.TEE, true)
+		kit_casement(float(sc[c]), sy2, h2, 0.59, BK_TRIM, _bk_glass(c + 20, 2), Bars.TEE, true)
 	for pu: float in [0.55, (sc[3] + sc[4]) * 0.5, (sc[6] + sc[7]) * 0.5, ws - 0.55]:
 		kit_pilaster(pu, g + 4.58, g + BK_WING_H - 0.88, BK_TRIM, 0.50, 0.12)
 	_bk_set_frame(m)
 	# 2. Plainer WNW courtyard face (u = u_split, v = v_split..v_max, facing +a): panes + sill ledges.
-	var wc := _bk_front_edge(_w(u_split, v_split), _w(u_split, v_max), m["a"] as Vector2)
+	var wc := kit_front_out(_w(u_split, v_split), _w(u_split, v_max), m["a"] as Vector2)
 	kit_ledge(0.14, wc - 0.06, g - 0.4, 1.15, BK_PLINTH, 0.10)
 	kit_ledge(0.14, wc - 0.06, g + 4.35, 0.18, BK_TRIM, 0.08)
 	kit_cornice(0.56, wc - 0.56, g + BK_WING_H - 0.42, BK_TRIM, 0.42, 0.36)
@@ -7278,7 +7275,7 @@ func _bk_side_wing(m: Dictionary, g: float) -> void:
 		kit_panes(ccols, [float(row[0])], 1.20, float(row[1]), BK_GLASS, 0.06)
 	_bk_set_frame(m)
 	# 3. SW end face (v = v_max, u = 0..u_split, facing +b).
-	var we := _bk_front_edge(_w(0.0, v_max), _w(u_split, v_max), m["b"] as Vector2)
+	var we := kit_front_out(_w(0.0, v_max), _w(u_split, v_max), m["b"] as Vector2)
 	kit_ledge(0.06, we - 0.06, g - 0.4, 1.15, BK_PLINTH, 0.10)
 	kit_ledge(0.06, we - 0.06, g + 4.35, 0.18, BK_TRIM, 0.08)
 	kit_cornice(0.56, we - 0.56, g + BK_WING_H - 0.42, BK_TRIM, 0.42, 0.36)
