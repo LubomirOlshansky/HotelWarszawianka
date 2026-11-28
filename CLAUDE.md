@@ -110,7 +110,8 @@ tools/export_android.sh [--skip-city|--apk]   # the signed Play AAB
   only its path (F, 2026-11-16). Then `tools/closeups.sh KEY`: the facade sheet shows the windows,
   balconies and colours at the driving camera's zoom; a new building follows the recipe in
   docs/design/facade-kit.md section 9 (lean kit parts, the real bay rhythm, three colours) and
-  its PR shows that sheet too (F, 2026-11-28).
+  its PR shows that sheet too (the recipe of 2026-11-28; F asked for windows, fronts, balconies
+  and colours that read as the real building, inside the budget).
 
 ## Git
 
