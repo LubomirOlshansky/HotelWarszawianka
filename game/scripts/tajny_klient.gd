@@ -21,11 +21,15 @@ extends "res://scripts/activity.gd"
 ##      the drumroll and the grade from the player's own run (the dish, how warm it came, the
 ##      bumps, the pour), an 11/10 for a perfect one, and the RECENZJA card.
 ##   3. PAYOFF. "Kto pierwszy pod Kemalem, ten przykleja!": a race back to the shop against his
-##      Porsza on the race session (race_session.gd: one racer, Halina's gentle profile). Whoever
-##      wins slaps the MLASK sticker on the window (the player taps PRZYKLEJ!), and for good the
-##      queue at Kemal's door (crowds.gd `kemal_mlask`, the save's `keep` KEEP), KEBAB FM's line,
-##      the RECENZJA card and CO DALEJ?: the three featured quests (F 11:52: the night meet,
-##      Rave na Smolnej, TESŁO) and a button to the QUESTS screen.
+##      Porsza on the race session (race_session.gd: one racer, Halina's gentle profile). At the
+##      door SZYBA, the 2D payoff (Fable's critique 2026-11-26: kemal_window.gd's beats,
+##      kemal_window_ui.gd's view, the city's 3D off): Kemal's window from the pavement, the
+##      winner's hand slaps the round MLASK sticker on the glass (one tap; the high five when
+##      Kebabulo won), the street queues at the door, Kemal cries, and PARAGON, the receipt (the
+##      order, the grade, +120 zł, +30 respect, the badges, the leak line). After it, for good, the
+##      queue at Kemal's door in the city (crowds.gd `kemal_mlask`, the save's `keep` KEEP), the
+##      sticker on the 3D window, KEBAB FM's line and CO DALEJ?: the three featured quests (F 11:52:
+##      the night meet, Rave na Smolnej, TESŁO) and a button to the QUESTS screen.
 ## Everyone gets the race, the sticker and the queue; the choices give badges (Fable's director
 ## pass: no bad endings).
 ##
@@ -54,6 +58,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const KebabStand := preload("res://scripts/kebab_stand.gd")
 const KebabStandUi := preload("res://scripts/kebab_stand_ui.gd")
 const PalmTastingUi := preload("res://scripts/palm_tasting_ui.gd")
+const KemalWindowUi := preload("res://scripts/kemal_window_ui.gd")
 
 const SITE := Crowds.KEMAL_ID
 const KEEP := "kemal_mlask"
@@ -67,6 +72,12 @@ const POUR_KEY := "tajny_pour"
 ## The pour's verdicts as the save keeps them (POUR_KEY).
 const POURS := ["good", "dry", "jacket"]
 enum Saved {NONE, TAKEN, BOUGHT, DONE}
+## The save's count of "not now"s to Kebabulo's call; after NO_FREE of them the other callers stop
+## waiting for him (he still rings again, `RETRY`).
+const NO_KEY := "tajny_no"
+const NO_FREE := 2
+## The longest the other callers wait for Kebabulo in one session (s of play).
+const HOLD_MAX := 600.0
 
 const WORDS := "tajny_klient"
 const COLOUR := Color("#ff7a2a")
@@ -77,6 +88,11 @@ const PALM := Vector2(-213.9, 238.5)
 ## place to park): a little way up each street, the first with free pavement.
 const PALM_TRIES := [Vector2(0, -70), Vector2(70, 0), Vector2(-70, 0), Vector2(0, 70), Vector2(50, -50), Vector2(-50, 50)]
 const PORSZA_SIZE := Vector3(1.85, 1.3, 4.4)
+## The race back's start (F 2026-11-26): both cars side by side on the Palm's kerb, 3, 2, 1, START!
+## (COUNT_S s; the Porsza held still, the player's car held on the brake until the start).
+const COUNT_S := 3.6
+## A one-lane kerb: the player's car this far behind the Porsza, in its lane.
+const GRID_BEHIND := 7.5
 const ARRIVE_R := 9.0
 const STOP_KMH := 12.0
 const HOLD := 0.8
@@ -147,10 +163,17 @@ var _race: RaceSession
 var _racer: RaceSession.Racer
 var _race_dist := PackedFloat32Array()
 var _race_t := 0.0
+## The countdown before the race back (COUNT_S down to 0, then the start); 0 while racing.
+var _count := 0.0
+var _count_said := 0
+## Puts the car at (position, yaw) at once, the camera cut too (main.gd `_place_car`, set after
+## the join, as street_meet.gd's).
+var place_car: Callable
 var _rank_t := 0.0
 var _sticker: MeshInstance3D
 var _stand_ui: KebabStandUi
 var _palm_ui: PalmTastingUi
+var _window_ui: KemalWindowUi
 var _city_drawn: Callable
 var _hud_was := true
 var _banner_t := 0.0
@@ -165,7 +188,9 @@ func install(ctx: GameCtx) -> bool:
 		return false
 	super(ctx)
 	name = "TajnyKlient"
-	on = flag != "" or setting_on
+	# On for every real launch (F 2026-11-26: "Tajny klient ON for everyone"; story PR 2); a --nosave
+	# run (the checks) keeps it off unless --tajny, so the guide's checks still see the guide.
+	on = flag != "" or (setting_on and bool(ctx.settings.get("persistent")))
 	test_jump = flag if flag in ["palm", "race"] else ""
 	dialogue_node = ctx.dialogue
 	graph = ctx.graph as LaneGraph
@@ -226,6 +251,27 @@ func joined(_ctx: GameCtx) -> void:
 		get_tree().create_timer(2.0).timeout.connect(func() -> void: _jump(test_jump))
 	elif log_on:
 		_due = 2.0
+
+
+## Kebabulo has had his answer on this save (story PR 2): the call was taken (a saved stage), turned
+## down NO_FREE times, or the opening is not due at all (done, or an older save). Until then the
+## other callers wait (`holds_opening`).
+static func answered_once(w: Node) -> bool:
+	if w == null:
+		return true
+	return int(w.intro.get(STAGE_KEY, 0)) > Saved.NONE or int(w.intro.get(NO_KEY, 0)) >= NO_FREE or not is_due(w)
+
+
+## The director's opening hold (activity.gd `holds_opening`): on, due and not answered yet, and for
+## at most HOLD_MAX s of play in a session, so a player who never gives him a moment to ring (always
+## in the air, racing, inside) still gets the other friends' calls.
+func holds_opening() -> bool:
+	return active and holding(answered_once(wallet), _played)
+
+
+## The hold's rule (pure, for the check): not answered and under HOLD_MAX s of play.
+static func holding(answered: bool, played_s: float) -> bool:
+	return not answered and played_s < HOLD_MAX
 
 
 ## The mission is ahead on this save: not done, and a fresh save (the guide's own rule) or one
@@ -323,6 +369,9 @@ func _offer_card() -> Dictionary:
 
 func _refused(timed_out: bool) -> void:
 	declines += 1
+	if wallet != null:
+		wallet.intro[NO_KEY] = int(wallet.intro.get(NO_KEY, 0)) + 1
+		wallet.save()
 	_due = _drove + RETRY
 	var l := w("retry")
 	hud.toast(l[0], l[1])
@@ -332,6 +381,7 @@ func _refused(timed_out: bool) -> void:
 func _ended() -> void:
 	_close_stand()
 	_close_palm()
+	_close_window()
 	if active and stage != Stage.NONE:
 		# Dropped with the ✕ (or the clock): the call comes again, the chapter kept.
 		_due = _drove + RETRY
@@ -355,7 +405,7 @@ func _begin() -> void:
 		_save(Saved.TAKEN)
 	hud.show_banner(w("banner")[0], COLOUR)
 	_banner_t = BANNER
-	hud.cue("start")
+	hud.cue("sting")
 	Access.buzz(120, 0.9)
 	if saved >= Saved.BOUGHT:
 		_to_palm(true)
@@ -529,14 +579,6 @@ func _card_pressed(index: int) -> void:
 			_bribe_answer(index)
 		"race_call":
 			_start_race()
-		"slap":
-			_slap()
-		"cry":
-			step = "result"
-			_result_card()
-		"result":
-			step = "next"
-			show_card(w("next_title"), w("next_body"), PackedStringArray([_b("btn_quests"), _b("btn_drive")]), 0.0, true)
 		"next":
 			_done(index == 0)
 		_:
@@ -663,6 +705,8 @@ func tasting_spec() -> Dictionary:
 		"cam": cam,
 		"order": ["%s · %s" % [order[0], sc[0]], "%s · %s" % [order[1], sc[1]]],
 		"badge": b[0] if not b.is_empty() else [],
+		"dish": KebabStand.dish_id(STAND, dish),
+		"caption": w("mlask_caption"),
 		"seed": int(grade * 10.0) + dish * 7 + bumps,
 	}
 
@@ -726,10 +770,12 @@ static func roast_of(cool: float, bump_n: int, for_cam: bool, g: float, poured :
 	return "fine"
 
 
-## His verdict, line by line: the bite (the sparklers if the camera saw Kemal), the bun, Berlin, and
-## DŻEMINI if the camera saw the bribe (or the quiet one if the player took it).
+## His verdict, line by line: the sparklers if the camera saw Kemal, the bun, Berlin, and DŻEMINI if
+## the camera saw the bribe (or the quiet one if the player took it). The bite's "…ale dobry" is the
+## MLASK panel's caption now (`mlask_caption`; Fable's critique: one tap fewer).
 func _verdict() -> Array:
-	var out: Array = [w("bite_cam" if cam else "bite"), w("bun"), w("berlin")]
+	var out: Array = [w("bite_cam")] if cam else []
+	out.append_array([w("bun"), w("berlin")])
 	if bribe == 2:
 		out.append(w("dzemini_roast"))
 	elif bribe == 1:
@@ -757,11 +803,14 @@ func _start_race() -> void:
 	_race_dist = graph.distances_to(node)
 	var e := int(_palm_kerb["edge"])
 	var lane: int = maxi(graph.e_lanes[e] - 1, 0)
-	_porsza_d = traffic.add_node_driver(_porsza, PORSZA_SIZE, e, lane, float(_palm_kerb["s"]))
+	var s := float(_palm_kerb["s"])
+	_porsza_d = traffic.add_node_driver(_porsza, PORSZA_SIZE, e, lane, s)
 	if _porsza_d == null:
 		_payoff(true)
 		return
 	_porsza_d.persistent = true
+	_porsza_d.stun = COUNT_S + 0.5
+	_grid(e, lane, s)
 	_race = RaceSession.new()
 	_race.setup(graph, traffic, RacePlanner.new(graph), RaceCuts.new(), {node: _race_dist})
 	_race.course(PackedInt32Array([node]), Vector2(goal.x, goal.z), RaceSession.FINISH_RADIUS)
@@ -771,15 +820,66 @@ func _start_race() -> void:
 	_racer = _race.add(_porsza_d, "Kebabulo", Ladder.FIRST_RACER, Ladder.pace(0),
 			{"top": Ladder.class_top(Ladder.race_class(0), pc), "cuts": false, "dice": _rng.randi()})
 	_race.prepare()
-	_race.start(_racer)
 	_race_t = 0.0
 	_rank_t = 0.0
+	_count = COUNT_S
+	_count_said = 0
 	set_target(Vector2(goal.x, goal.z))
-	hud.show_banner(w("race_banner")[0], COLOUR)
+	_beat("grid")
+	_log("the grid at the Palm, race to Kemal: %.0f m by road" % _player_left())
+
+
+## The player's car beside the Porsza on the next lane in (behind it on a one-lane kerb).
+func _grid(e: int, lane: int, s: float) -> void:
+	if not place_car.is_valid():
+		return
+	var d: Vector2 = graph.direction(e, s)
+	var at: Vector2
+	if lane >= 1:
+		at = graph.point_at(e, s, graph.lane_offset(e, lane - 1))
+	else:
+		at = graph.point_at(e, maxf(0.0, s - GRID_BEHIND), graph.lane_offset(e, lane))
+	place_car.call(Vector3(at.x, graph.surface(e, at), at.y), atan2(-d.x, -d.y))
+
+
+## The race's start, after the countdown: GO for him and for the player.
+func _go() -> void:
+	_count = 0.0
+	if _porsza_d != null:
+		_porsza_d.stun = 0.0
+	_race.start(_racer)
+	_race_t = 0.0
+	hud.show_banner(w("race_go")[0], COLOUR)
 	_banner_t = BANNER
 	hud.cue("go")
+	Access.buzz(80, 0.8)
 	_beat("race")
-	_log("race to Kemal: %.0f m by road" % _player_left())
+
+
+## The countdown's frame: a number a second, the cue once a number.
+func _count_tick(dt: float) -> void:
+	_count -= dt
+	_race.plan_tick(false)
+	var n := ceili(_count - 0.6)
+	if n >= 1:
+		if n != _count_said:
+			_count_said = n
+			hud.cue("count")
+			Access.buzz(30, 0.4)
+		hud.show_banner(str(n), COLOUR)
+	else:
+		_go()
+
+
+## The player's car held on the brake on the grid (main.gd calls it each frame, as rivals.gd's).
+func hold_car(c: Node) -> void:
+	if c == null or stage != Stage.RACE or _count <= 0.0 or phase != Phase.RUN:
+		return
+	c.target_dir = Vector3.ZERO
+	c.steer = 0.0
+	c.throttle = 0.0
+	c.nitro_on = false
+	c.braking = true
 
 
 func _player_left() -> float:
@@ -798,6 +898,9 @@ func _player_left() -> float:
 
 func _race_tick(dt: float, at: Vector3) -> void:
 	if _race == null:
+		return
+	if _count > 0.0:
+		_count_tick(dt)
 		return
 	_race_t += dt
 	_race.plan_tick(false)
@@ -826,9 +929,10 @@ func _race_end() -> void:
 		_porsza_d = null
 
 
-## At Kemal's door: the winner slaps the sticker (the player taps PRZYKLEJ!).
+## At Kemal's door: SZYBA, the 2D payoff (the winner's slap, the queue, Kemal's tears, PARAGON).
 func _payoff(player_first: bool) -> void:
 	won = player_first
+	result = Result.GOLD if won else Result.SILVER  # chapter 1: the race back to Kemal's won is gold
 	_race_end()
 	stage = Stage.PAYOFF
 	hide_status()
@@ -836,29 +940,73 @@ func _payoff(player_first: bool) -> void:
 	if not _shop_kerb.is_empty():
 		_park_porsza({"ring": _shop_kerb["ring"], "heading": _shop_kerb["heading"]})
 	_beat("race_end", "won" if won else "lost")
+	_open_window()
+
+
+## SZYBA over everything (the root's viewport, as the stand and the tasting), the city's 3D off.
+func _open_window() -> void:
 	step = "slap"
-	card_face = "Kebabulo"
-	show_card(w("kebabulo"), w("race_won" if won else "race_lost"), PackedStringArray([_b("btn_slap") if won else _b("btn_ok")]), 0.0)
+	if _window_ui == null:
+		_window_ui = KemalWindowUi.new()
+		_window_ui.name = "KemalWindow"
+		var host: Node = hud.get_parent() if hud != null and hud.get_parent() != null else self
+		host.add_child(_window_ui)
+		_window_ui.finished.connect(_window_done)
+	_window_ui.auto_play = autopilot
+	_window_ui.log_on = log_on
+	_window_ui.cue = func(n: String) -> void:
+		if hud != null:
+			hud.cue(n)
+	_hold_world(true)
+	_window_ui.open(window_spec())
+	_beat("szyba")
 
 
-func _slap() -> void:
+## What SZYBA shows, from this run: who won, the winner's line, Kemal's, and the receipt's rows.
+func window_spec() -> Dictionary:
+	var order := KebabStand.say("dish_%d" % dish)
+	var sc := KebabStand.say("sauce_%d" % sauce)
+	return {
+		"won": won,
+		"line": w("race_won" if won else "race_lost"),
+		"cry": w("kemal_cry"),
+		"title": w("result_title"),
+		"order": ["%s · %s" % [order[0], sc[0]], "%s · %s" % [order[1], sc[1]]],
+		"grade": grade_text(grade),
+		"pay": PAY,
+		"respect": RESPECT,
+		"badges": badges(),
+		"leak": w("leak") if bribe == 1 else [],
+	}
+
+
+func _close_window() -> void:
+	if _window_ui != null and _window_ui.inside:
+		_window_ui.hide_now()
+		_hold_world(false)
+
+
+## SZYBA over: the sticker for good (the queue in the city, the 3D sticker), the pay, KEBAB FM, and
+## CO DALEJ?.
+func _window_done(r: Dictionary) -> void:
+	_hold_world(false)
+	if phase != Phase.RUN or stage != Stage.PAYOFF:
+		return
 	if wallet != null:
 		wallet.keep[KEEP] = true
 	if crowds != null:
 		crowds.kemal_mlask()
 	_place_sticker()
-	hud.cue("checkpoint")
-	Access.buzz(80, 1.0)
-	var s := w("slapped")
-	hud.toast(s[0], s[1], Messages.QUEST_LINE)
 	var radio := w("radio")
 	hud.toast(radio[0], radio[1], Messages.RADIO)
 	if wallet != null:
 		wallet.pay(PAY, RESPECT, "tajny")
-	step = "cry"
-	card_face = "Kemal"
-	show_card(w("kemal"), w("kemal_cry"), PackedStringArray([_b("btn_next")]), 0.0)
 	_beat("sticker", "player" if won else "kebabulo")
+	if bool(r.get("skipped", false)):
+		_beat("szyba_skip")
+	_beat("paragon")
+	step = "next"
+	show_card(w("next_title"), w("next_body"), PackedStringArray([_b("btn_quests"), _b("btn_drive")]), 0.0, true)
 
 
 ## The badges of this run, [Polish, English] names.
@@ -871,22 +1019,6 @@ func badges() -> Array:
 	if bribe == 1:
 		out.append(w("badge_sold"))
 	return out
-
-
-func _result_card() -> void:
-	var order := KebabStand.say("dish_%d" % dish)
-	var sc := KebabStand.say("sauce_%d" % sauce)
-	var head := w("result_body")
-	var pl := str(head[0]).format({"dish": order[0], "sauce": sc[0], "grade": grade_text(grade), "zl": PAY, "respect": RESPECT})
-	var en := str(head[1]).format({"dish": order[1], "sauce": sc[1], "grade": grade_text(grade).replace(",", "."), "zl": PAY, "respect": RESPECT})
-	for b: Array in badges():
-		pl += "\n★ " + str(b[0])
-		en += "\n★ " + str(b[1])
-	if bribe == 1:
-		var leak := w("leak")
-		pl += "\n" + leak[0]
-		en += "\n" + leak[1]
-	show_card(w("result_title"), [pl, en], PackedStringArray([_b("btn_next")]), 0.0)
 
 
 func _done(quests: bool) -> void:

@@ -42,7 +42,9 @@ it, and hand it back for acceptance. You don't decide looks and you don't spawn 
    Ordinary windows are the lean parts (`kit_casements` on the spec's `kit_rhythm` list, in the
    spec's frame colour and bars; `kit_balcony_run`, `kit_loggia`, `kit_shade`, `kit_flat` on
    housing), a bare `kit_panes` only on courtyard and back faces; `kit_front_out` and `kit_ccw`
-   instead of a private `_xx_front_edge` or `_xx_ccw`. After the turntable run
+   instead of a private `_xx_front_edge` or `_xx_ccw`. The Warsaw types have their own lean
+   parts (kit doc section 3 "Lean parts II" and the archetype table in section 9); the spec's
+   budget comes from `python3 -I tools/facade_budget.py`, and you do not raise it. After the turntable run
    `tools/closeups.sh KEY` and look at the facade sheet (section 9 of the kit doc: five questions).
 3. The code: grep for the object's function first and read only that range. `map_builder.gd`
    and `main.gd` are thousands of lines; never read them whole.

@@ -141,6 +141,12 @@ func _initialize() -> void:
 	_expect(not (marien[0] as PackedColorArray)[0].is_equal_approx(Color.WHITE), "a Mariensztat roof takes its tiles")
 	_expect((marien[2]["pos"] as PackedVector3Array).size() > 0, "a Mariensztat roof takes a dormer")
 	_check_firewalls(mb)
+	# Krakowskie Przedmieście (2026-11-28): its houses count by the constant centre line, which
+	# works inside a sector batch too (their `data` holds no roads).
+	mb.data = {"buildings": []}
+	_expect(mb._krakowskie_roofs(Vector2(-715.0, -1260.0)), "a house by Krakowskie (Hotel Bristol's row) takes the tiles")
+	_expect(mb._krakowskie_roofs(Vector2(-470.0, -560.0)), "a house by Krakowskie's south end takes the tiles")
+	_expect(not mb._krakowskie_roofs(Vector2(-300.0, -1000.0)), "a house off Krakowskie keeps its roof")
 	mb.free()
 	if failed == 0:
 		print("check_old_town_roofs: OK")
