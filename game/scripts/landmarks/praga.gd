@@ -2484,14 +2484,6 @@ func _pr4_clean_ring(raw: PackedVector2Array, min_edge: float, col_dot: float) -
 	return cur if cur.size() >= 3 else raw
 
 
-## Starts a kit_front along edge a->b oriented so _b matches the outward normal `out`.
-func _pr4_front_edge(a: Vector2, b: Vector2, out: Vector2) -> float:
-	var dir := (b - a).normalized()
-	if Vector2(-dir.y, dir.x).dot(out) < 0.0:
-		return kit_front(b, a)
-	return kit_front(a, b)
-
-
 ## Returns the unit edge direction of `ring` best aligned with `pref`, oriented along `pref`.
 func _pr4_axis(ring: PackedVector2Array, pref: Vector2) -> Vector2:
 	var best := pref.normalized()
@@ -2562,7 +2554,7 @@ func _build_rainbow_center(site: Dictionary) -> void:
 ## floor (M_PAVILION night glow), six stacked colour bands separated by crisp kit_ledge dividers,
 ## and continuous ribbon windows (kit_panes) in every band.
 func _rc_dress_face(a: Vector2, b: Vector2, out: Vector2, g: float, band_h: float) -> void:
-	var w := _pr4_front_edge(a, b, out)
+	var w := kit_front_out(a, b, out)
 	var keep := _mode
 	_mode = M_STONE
 	# Ground floor backing: dark stone plinth + glazed ground storey.
@@ -2605,7 +2597,7 @@ func _rc_dress_face(a: Vector2, b: Vector2, out: Vector2, g: float, band_h: floa
 ## bands (as seen in 3D Tiles h045), while the main rear stretch is plain cream (#e6cf92) with
 ## punched windows.
 func _rc_dress_rear(a: Vector2, b: Vector2, out: Vector2, g: float, band_h: float) -> void:
-	var w := _pr4_front_edge(a, b, out)
+	var w := kit_front_out(a, b, out)
 	var keep := _mode
 	_mode = M_STONE
 	# Determine which end (u = 0 or u = w) is closer to the SE Okrzei corner (higher z = south).
@@ -2654,7 +2646,7 @@ func _rc_top_block(ring: PackedVector2Array, g: float) -> void:
 		if ln < 4.0:
 			continue
 		var out := _out(top_ring, a, b)
-		var w := _pr4_front_edge(a, b, out)
+		var w := kit_front_out(a, b, out)
 		var cols := _spread(1.0, w - 1.0, maxi(2, roundi((w - 2.0) / 2.8)))
 		kit_panes(cols, [y0 + 1.05], 1.15, 1.25, RC_RIBBON, 0.06)
 	# Rear raised white mechanical penthouse spine hugging the SW roof edge (measured from top_ring)
@@ -2774,7 +2766,7 @@ func _build_pod_sowami(site: Dictionary) -> void:
 ## and attic windows; rear/courtyard walls get efficient kit_panes rows.
 func _ps_dress_face(a: Vector2, b: Vector2, out: Vector2, g: float, kind: String,
 		corner: Vector2, has_corner: bool) -> void:
-	var w := _pr4_front_edge(a, b, out)
+	var w := kit_front_out(a, b, out)
 	var sills := [g + 5.35, g + 8.95, g + 12.55, g + 16.05]
 	var keep := _mode
 	if kind == "rear":
@@ -2889,7 +2881,7 @@ func _ps_corner_bay(corner: Vector2, out_dir: Vector2, g: float) -> void:
 		var f_out := _out(shaft, pa, pb)
 		if f_out.dot(out_dir) < 0.25:
 			continue
-		var fw := _pr4_front_edge(pa, pb, f_out)
+		var fw := kit_front_out(pa, pb, f_out)
 		kit_panes([fw * 0.5], sills, fw * 0.56, 1.95, SOW_GLASS, 0.06)
 	# Broad stepped grey sheet-metal dome (21.8 - 26.8 m) with a sturdy cap (no thin spire).
 	_mode = M_STONE
@@ -2916,7 +2908,7 @@ func _ps_mansard(ring: PackedVector2Array, okrzei_i: int, jag_i: int, g: float) 
 		var oa := ring[okrzei_i]
 		var ob := ring[(okrzei_i + 1) % ring.size()]
 		var o_out := _out(ring, oa, ob)
-		var w := _pr4_front_edge(oa, ob, o_out)
+		var w := kit_front_out(oa, ob, o_out)
 		# Main NW Okrzei wing mansard (10.4 m deep, staying clear of the inner courtyard notch).
 		var d := 10.4
 		var base := _urect(0.35, w - 0.35, -d, -0.15)
@@ -2936,7 +2928,7 @@ func _ps_mansard(ring: PackedVector2Array, okrzei_i: int, jag_i: int, g: float) 
 		var ja := ring[jag_i]
 		var jb := ring[(jag_i + 1) % ring.size()]
 		var j_out := _out(ring, ja, jb)
-		var w := _pr4_front_edge(ja, jb, j_out)
+		var w := kit_front_out(ja, jb, j_out)
 		# NE Jagiellońska wing mansard (10.2 m deep, staying clear of the inner courtyard notch).
 		var d := 10.2
 		var base := _urect(0.35, w - 0.35, -d, -0.15)
@@ -3007,7 +2999,7 @@ func _build_manufaktura_praska(site: Dictionary) -> void:
 ## projecting dark grey structural grid (kit_pilaster + kit_ledge) around terracotta recesses,
 ## sliding balcony windows and glass-railed kit_balcony bays; courtyard and SW sides stay pale plaster.
 func _mp_dress_face(a: Vector2, b: Vector2, out: Vector2, g: float, kind: String) -> void:
-	var w := _pr4_front_edge(a, b, out)
+	var w := kit_front_out(a, b, out)
 	var keep := _mode
 	_mode = M_STONE
 	if kind == "street":
@@ -3200,7 +3192,7 @@ func _build_na_okrzei(site: Dictionary) -> void:
 ## with dark horizontal floor string courses, tall French windows and projecting glass-railed
 ## balconies (kit_balcony PARAPET).
 func _no_dress_face(a: Vector2, b: Vector2, out: Vector2, g: float, is_street: bool) -> void:
-	var w := _pr4_front_edge(a, b, out)
+	var w := kit_front_out(a, b, out)
 	var keep := _mode
 	_mode = M_STONE
 	var margin := 1.4
@@ -3268,7 +3260,7 @@ func _no_top_block(ring: PackedVector2Array, g: float) -> void:
 		if ln < 5.0:
 			continue
 		var out := _out(top_ring, a, b)
-		var w := _pr4_front_edge(a, b, out)
+		var w := kit_front_out(a, b, out)
 		var cols := _spread(1.4, w - 1.4, maxi(3, roundi((w - 2.8) / 4.2)))
 		kit_panes(cols, [y0 + 0.40], 2.25, 2.35, PAL_GLASS_STEEL, 0.06)
 	# Three grey HVAC plant boxes on the flat roof.
