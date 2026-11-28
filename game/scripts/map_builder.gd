@@ -11935,12 +11935,17 @@ const POWISLE_PASTELS := ["#ecebe6", "#d9d9d4", "#e3d7bd", "#e8cfc4", "#e6d27a",
 ## pale yellow, sage, blue-grey, peach, oxblood): the rebuilt Old Town's palette.
 const TENEMENTS := ["#d9a441", "#e1968f", "#ebe1d1", "#c8733f", "#efd9a0", "#a9b98a", "#9fb6cf",
 		"#f0c1ab", "#9c4a43", "#e8c07a", "#cf8c59", "#dcc9a3"]
-## Their pitched roofs' tiles, half mixed into the aerial photo's colour (which reads pale pink).
-const TILES := ["#9c4a35", "#a85a3e", "#8a4434", "#b0603f", "#94503c", "#7a3b30", "#c0714a", "#b2663a",
-		"#84483a", "#a4503a", "#5f6168", "#6b6d73", "#8c9299", "#6e8f80"]
+## Their pitched roofs' tiles, mixed TILE_MIX into the aerial photo's colour (which reads pale pink).
+## The Old Town roofs pass (F, 2026-11-28, against the 3D Tiles views): the real roofs are bright
+## orange-red ceramic, nearly all of them, so the half-and-half mix with the photo's pale pink and
+## the old brown tiles read as dull salmon. Now saturated terracottas, a few greys (zinc, slate)
+## and the odd green copper.
+const TILES := ["#b4502e", "#c05a34", "#a8482b", "#c6653c", "#b85a38", "#9c452c", "#cc6e44", "#ae5433",
+		"#a24a30", "#93412b", "#7d8288", "#6a6f75", "#6e9a86"]
+const TILE_MIX := 0.85
 ## G7: how often each tile appears (same order): terracotta ones common, slate and zinc grey and
 ## the odd green copper rare.
-const TILE_WEIGHTS := [10, 10, 8, 8, 8, 5, 5, 5, 5, 5, 3, 2, 2, 1]
+const TILE_WEIGHTS := [10, 10, 9, 8, 8, 6, 5, 6, 5, 4, 3, 2, 1]
 ## Kinds whose walls keep their own colour there (the churches: a skin or brick of their own).
 const NOT_TENEMENTS := ["church", "cathedral", "chapel", "monastery", "convent", "religious"]
 
@@ -12322,10 +12327,13 @@ func _tenement_facades(pos: PackedVector3Array, nrm: PackedVector3Array, col: Pa
 		return [col, uv2, dress, painted]
 	var balc0 := TenementTrim.balconies
 	var covered := _gable_ends(pos, nrm)
+	var roof_tris := PackedInt32Array()  # the Old Town houses' tiled slopes, for the firewalls
 	for t in range(0, pos.size(), 3):
 		if dropped[t / 3] or uv2[t].x >= 1.0 or col[t].a < 0.9 or nrm[t].y > 0.95 or nrm[t].y < -0.3:
 			continue  # a landmark's, glass, a flat roof or an underside
-		var pitched := nrm[t].y >= 0.3
+		# A steep LoD2 roof face (a mansard, UV2.y -1 from the bake) counts as roof too: the Old Town
+		# roofs pass (2026-11-28) found them painted in the house's wall colour, a blue "roof".
+		var pitched := nrm[t].y >= 0.3 or (nrm[t].y >= 0.1 and uv2[t].y < -0.5)
 		var c := (pos[t] + pos[t + 1] + pos[t + 2]) / 3.0
 		# A wall's house is a metre behind it; a roof slope's is under its centre.
 		var probe := Vector2(c.x, c.z) if pitched else Vector2(c.x, c.z) - Vector2(nrm[t].x, nrm[t].z).normalized()
@@ -12349,12 +12357,13 @@ func _tenement_facades(pos: PackedVector3Array, nrm: PackedVector3Array, col: Pa
 				var wall_seed := HouseTypes.encode(HouseTypes.OLD_TOWN, seeds[k] * 0.5 + (0.5 if _faces_square(pos, nrm, t) else 0.0))
 				for v in 3:
 					if pitched:
-						col[t + v] = col[t + v].lerp(roofs[k], 0.5)
+						col[t + v] = col[t + v].lerp(roofs[k], TILE_MIX)
 					else:
 						painted[t / 3] = 1
 						col[t + v] = looks[k]
 						uv2[t + v].x = wall_seed
 				if pitched:
+					roof_tris.append(t)
 					# Old Town roof detail (OldTownRoofs): a dormer, now and then a chimney. The
 					# seed from the slope's place, not its index (a sector's batch numbers its
 					# triangles differently from the whole map's: check_streaming's identity).
@@ -12365,9 +12374,133 @@ func _tenement_facades(pos: PackedVector3Array, nrm: PackedVector3Array, col: Pa
 				else:
 					_square_gables(pos, nrm, t, polys, grid, cell, looks, seeds, covered, dress)
 				break
+	_party_firewalls(pos, roof_tris, polys, plain, seeds, dress)
 	if not _in_sector and tamka_houses > 0:
 		print("tamka: %d houses in the photos' looks, %d balconies" % [tamka_houses, TenementTrim.balconies - balc0])
 	return [col, uv2, dress, painted]
+
+
+## The Old Town roofs pass (F, 2026-11-28, against the 3D Tiles views): from above, what makes
+## the rebuilt Old Town read as a row of separate houses is the firewall between each two of them
+## (a plastered wall standing a little over both roofs, following their slopes, with a stack of
+## chimneys where it crosses the ridge). GUGiK models a block of tenements as one roof, so these
+## stand on the OpenStreetMap houses' shared edges: each edge two historic houses share (not
+## Nowy Świat's or Powiśle's plain dress) is sampled every FIREWALL_STEP against the LoD2 slopes on
+## both sides (`roof_tris`), and OldTownRoofs.firewall builds the wall. A sector's batch holds every
+## LoD2 building within its margin, so both sides are there for the walls in its own tiles (the
+## same on both city paths). Load time only; triangles into the walls' tiles.
+const FIREWALL_STEP := 0.8
+const FIREWALL_MIN := 3.0      ## m, a shared edge shorter than this takes none
+const FIREWALL_SNAP := 0.45    ## m, how close two houses' edges must lie to count as shared
+func _party_firewalls(pos: PackedVector3Array, roof_tris: PackedInt32Array, polys: Array[PackedVector2Array],
+		plain: Array[bool], seeds: Array[float], dress: Dictionary) -> void:
+	if roof_tris.is_empty():
+		return
+	var cell := 8.0
+	var slopes := {}
+	for t in roof_tris:
+		var lo := Vector2(minf(pos[t].x, minf(pos[t + 1].x, pos[t + 2].x)), minf(pos[t].z, minf(pos[t + 1].z, pos[t + 2].z)))
+		var hi := Vector2(maxf(pos[t].x, maxf(pos[t + 1].x, pos[t + 2].x)), maxf(pos[t].z, maxf(pos[t + 1].z, pos[t + 2].z)))
+		for gx in range(floori(lo.x / cell), floori(hi.x / cell) + 1):
+			for gz in range(floori(lo.y / cell), floori(hi.y / cell) + 1):
+				var key := Vector2i(gx, gz)
+				if not slopes.has(key):
+					slopes[key] = []
+				(slopes[key] as Array).append(t)
+	# The houses' edges in a coarse grid, to find each edge's neighbour.
+	var ecell := 16.0
+	var edges := {}
+	for k in polys.size():
+		if plain[k] or not _historic(polys[k][0], 0.0):
+			continue
+		var poly := polys[k]
+		for i in poly.size():
+			var mid := (poly[i] + poly[(i + 1) % poly.size()]) * 0.5
+			var key := Vector2i(floori(mid.x / ecell), floori(mid.y / ecell))
+			if not edges.has(key):
+				edges[key] = []
+			(edges[key] as Array).append(Vector2i(k, i))
+	var walls := 0
+	var before := (dress["pos"] as PackedVector3Array).size()
+	for k in polys.size():
+		if plain[k] or not _historic(polys[k][0], 0.0):
+			continue
+		var poly := polys[k]
+		for i in poly.size():
+			var a := poly[i]
+			var b := poly[(i + 1) % poly.size()]
+			var length := a.distance_to(b)
+			if length < FIREWALL_MIN:
+				continue
+			var dir := (b - a) / length
+			# The stretch of this edge another house shares (its own edge parallel and on it).
+			var t0 := INF
+			var t1 := -INF
+			var mid := (a + b) * 0.5
+			var mk := Vector2i(floori(mid.x / ecell), floori(mid.y / ecell))
+			for gx in range(mk.x - 1, mk.x + 2):
+				for gz in range(mk.y - 1, mk.y + 2):
+					for e: Vector2i in edges.get(Vector2i(gx, gz), []):
+						if e.x <= k:
+							continue  # each shared edge once, from the lower house
+						var other := polys[e.x]
+						var c := other[e.y]
+						var d := other[(e.y + 1) % other.size()]
+						if c.distance_to(d) < 0.5 or absf((d - c).normalized().dot(dir)) < 0.98:
+							continue
+						var nrm2 := Vector2(-dir.y, dir.x)
+						if absf((c - a).dot(nrm2)) > FIREWALL_SNAP or absf((d - a).dot(nrm2)) > FIREWALL_SNAP:
+							continue
+						var u0 := clampf(minf((c - a).dot(dir), (d - a).dot(dir)), 0.0, length)
+						var u1 := clampf(maxf((c - a).dot(dir), (d - a).dot(dir)), 0.0, length)
+						if u1 - u0 >= FIREWALL_MIN:
+							t0 = minf(t0, u0)
+							t1 = maxf(t1, u1)
+			if t1 - t0 < FIREWALL_MIN:
+				continue
+			# Sample the roofs either side, a little in from the shared stretch's ends.
+			var side := Vector2(-dir.y, dir.x) * 0.6
+			var tops: Array[Vector3] = []
+			var lows: Array[float] = []
+			var n := maxi(2, ceili((t1 - t0 - 0.6) / FIREWALL_STEP) + 1)
+			for j in n:
+				var at := a + dir * lerpf(t0 + 0.3, t1 - 0.3, float(j) / float(n - 1))
+				var y1 := _slope_y(pos, slopes, cell, at + side)
+				var y2 := _slope_y(pos, slopes, cell, at - side)
+				if is_nan(y1) or is_nan(y2):
+					continue  # a courtyard or a flat roof on one side: the wall skips it
+				tops.append(Vector3(at.x, maxf(y1, y2), at.y))
+				lows.append(minf(y1, y2))
+			if tops.size() < 2 or tops.size() * 10 < n * 6:
+				continue
+			var extra := OldTownRoofs.firewall(tops, lows, seeds[k])
+			if not extra.is_empty():
+				_add_dress(dress, extra)
+				walls += 1
+	if not _in_sector:
+		print("old town firewalls: %d, %d triangles" % [walls, ((dress["pos"] as PackedVector3Array).size() - before) / 3])
+
+
+## The height of the highest LoD2 roof slope over `at` among `slopes` (grid of triangle starts,
+## `cell` metres), NAN where there is none.
+func _slope_y(pos: PackedVector3Array, slopes: Dictionary, cell: float, at: Vector2) -> float:
+	var best := NAN
+	for t: int in slopes.get(Vector2i(floori(at.x / cell), floori(at.y / cell)), []):
+		var p0 := Vector2(pos[t].x, pos[t].z)
+		var p1 := Vector2(pos[t + 1].x, pos[t + 1].z)
+		var p2 := Vector2(pos[t + 2].x, pos[t + 2].z)
+		var den := (p1.y - p2.y) * (p0.x - p2.x) + (p2.x - p1.x) * (p0.y - p2.y)
+		if absf(den) < 0.0001:
+			continue
+		var w0 := ((p1.y - p2.y) * (at.x - p2.x) + (p2.x - p1.x) * (at.y - p2.y)) / den
+		var w1 := ((p2.y - p0.y) * (at.x - p2.x) + (p0.x - p2.x) * (at.y - p2.y)) / den
+		var w2 := 1.0 - w0 - w1
+		if w0 < -0.001 or w1 < -0.001 or w2 < -0.001:
+			continue
+		var y := w0 * pos[t].y + w1 * pos[t + 1].y + w2 * pos[t + 2].y
+		if is_nan(best) or y > best:
+			best = y
+	return best
 
 
 ## A Market Square house's painted colour: its OSM colour when it has one, the named table's,
