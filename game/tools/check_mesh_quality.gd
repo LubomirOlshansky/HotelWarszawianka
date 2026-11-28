@@ -404,7 +404,7 @@ const BUDGET := {
 	"wiktoria": 4500,  # 2026-11-15 photo rebuild (about 4100 tris): two white volumes, 8 and 6 floors of niche windows, glazed base; an exception to the L2 cap, one 117 by 79 m outline
 	"wtt": 1900,  # 2026-11-15 photo rework (1604 tris): crown slits, the mast from its mapped foot
 	"zacheta": 720,
-	"zlota44": 2900,  # 2026-11-28 3D Tiles rebuild (2280 tris, was 1659): two-volume back block + proud curved sail, thin-bar open crown, red leading + sloped top edge LEDs; +0 draw calls
+	"zlota44": 2510,  # 2026-11-28 3D Tiles rebuild (2280 tris, was 1659): two-volume back block + proud curved sail, thin-bar open crown, red leading + sloped top edge LEDs; +0 draw calls
 	"zygmunt": 320,
 	# Towarowa 22 built as finished (2026-11-03): seven towers and blocks, the hall's steel frame,
 	# the pavilion, the park, the drone port and the gilded crane.

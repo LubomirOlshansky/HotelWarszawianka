@@ -1112,8 +1112,9 @@ const TARASY_GOLD := Color(1.0, 0.78, 0.35)
 
 func _tarasy_signs(g: float) -> void:
 	var face := Vector3(0.22, 0.0, 0.975)
-	signs.append(["ZŁOTE", Vector3(-1384.0, g + 19.2, 447.9), face, 1.2, TARASY_GOLD])
-	signs.append(["TARASKI", Vector3(-1381.5, g + 22.6, 448.5), face, 0.7, TARASY_GOLD])
+	# 2026-11-28: 1.6 m proud of the plate, so the curved wall no longer cuts the words in half.
+	signs.append(["ZŁOTE", Vector3(-1384.0, g + 19.2, 447.9) + face * 1.6, face, 1.2, TARASY_GOLD])
+	signs.append(["TARASKI", Vector3(-1381.5, g + 22.6, 448.5) + face * 1.6, face, 0.7, TARASY_GOLD])
 
 
 # --- Złote Tarasy, update 2026-11-26 (spec docs/landmarks/specs/tarasy.md "3D Tiles + Street View pass") ---
