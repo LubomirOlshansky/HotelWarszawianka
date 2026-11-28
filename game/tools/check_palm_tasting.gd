@@ -17,6 +17,8 @@ extends SceneTree
 ##     drumroll, the fan, the selfie and the card, MEDIUM (MEDIUM_ZOOM, the crop inside the canvas,
 ##     Kebabulo and the player in it) for the hello, the verdict and the grade, the panels for the
 ##     chew and the MLASK; Zbyszek cut by the right edge in WIDE;
+##   - the hour's light: the sun's height picks day, golden, blue or night, every beat is drawn in
+##     each inside the budget, and after sunset the street is tinted while the sky and lamps are lit;
 ##   - the bubble (row 4) above the speaker's head in every frame that has a line, at both phone
 ##     widths: inside the screen, below the chips, never over the speaker's head or legs, at most
 ##     three lines, clear of the grade's board; every line the tasting speaks (dialogue.json
@@ -28,6 +30,7 @@ extends SceneTree
 
 const Tasting := preload("res://scripts/palm_tasting.gd")
 const TastingUi := preload("res://scripts/palm_tasting_ui.gd")
+const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Kit := preload("res://scripts/pixel_kit.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const Lang := preload("res://scripts/lang.gd")
@@ -64,6 +67,7 @@ func _initialize() -> void:
 	_skip_and_perfect()
 	_auto()
 	_shots()
+	_lights()
 	for w: int in WIDTHS:
 		_bubble_probe(w)
 	_view = TastingUi.new()
@@ -342,6 +346,61 @@ func _shots() -> void:
 		_expect(float(kb["top"]) > r.position.y + 30.0, "MEDIUM leaves room over his cap at W %d" % w)
 		_expect(r.end.y < TastingUi.FEET - 10.0 and r.end.y > float(kb["hips"]), "MEDIUM cuts at the knees at W %d (foot %.0f)" % [w, r.end.y])
 		v.free()
+
+
+## The hour's light (F 2026-11-26 23:18, the 2D scenes follow the game clock): the sun's height
+## picks it, the clock node gives it (a fixed look without the game clock), every light draws every
+## beat inside the budget, and at night the street is tinted while the sky, the lamps and the lit
+## windows give light; by day and in the golden hour nothing is tinted.
+func _lights() -> void:
+	for c: Array in [[40.0, "day"], [12.5, "day"], [8.0, "golden"], [-1.0, "golden"], [-4.0, "blue"], [-8.5, "blue"], [-12.0, "night"], [-60.0, "night"]]:
+		_expect(TastingUi.light_for(float(c[0])) == c[1], "the sun at %.1f degrees is the %s light (%s)" % [c[0], c[1], TastingUi.light_for(float(c[0]))])
+	_expect(TastingUi.light_of(null) == "golden", "no clock: the golden light")
+	var tod := TimeOfDay.new()
+	tod.game_clock = true
+	tod.sun_elevation = 30.0
+	_expect(TastingUi.light_of(tod) == "day", "the game clock with a high sun: day")
+	tod.sun_elevation = -15.0
+	_expect(TastingUi.light_of(tod) == "night", "the game clock with the sun far down: night")
+	tod.game_clock = false
+	for m: Array in [[TimeOfDay.DAY, "day"], [TimeOfDay.DUSK, "golden"], [TimeOfDay.DAWN, "golden"], [TimeOfDay.NIGHT, "night"]]:
+		tod.mode = int(m[0])
+		_expect(TastingUi.light_of(tod) == m[1], "the fixed look %s: the %s light" % [TimeOfDay.NAMES[int(m[0])], m[1]])
+	tod.free()
+	for light: String in TastingUi.LIGHTS:
+		var v := TastingUi.new()
+		v.auto_play = true
+		root.add_child(v)
+		var sp := _spec(8.6)
+		sp["light"] = light
+		v.open(sp)
+		_expect(v.light == light, "the spec's light %s reaches the view (%s)" % [light, v.light])
+		var most := 0
+		var seen := {}
+		var tinted := 0
+		var emitted := 0
+		for i in 1500:
+			if not v.inside or v.tasting == null:
+				break
+			v._process(1.0 / 30.0)
+			if v.inside and v.tasting != null and not seen.has(int(v.tasting.phase)):
+				seen[int(v.tasting.phase)] = true
+				most = maxi(most, v.dry_frame())
+				tinted = maxi(tinted, v.tinted)
+				emitted = maxi(emitted, v.emitted)
+		_expect(seen.size() >= Tasting.Phase.DONE - Tasting.Phase.IN, "every beat drawn in the %s light (%d)" % [light, seen.size()])
+		_expect(most > 0 and most <= RECTS_MAX, "the %s light's frames draw at most %d rects (%d)" % [light, RECTS_MAX, most])
+		_expect(tinted > 1000 and emitted > 40, "the %s light: the street under it (%d rects) and the sky and lights as they are (%d)" % [light, tinted, emitted])
+		var white: bool = TastingUi.TINT[light] == Color(1, 1, 1)
+		_expect(white == (light == "day" or light == "golden"), "the %s light tints the street only after sunset" % light)
+		v.free()
+	var bad := TastingUi.new()
+	root.add_child(bad)
+	var bs := _spec(8.6)
+	bs["light"] = "teatime"
+	bad.open(bs)
+	_expect(bad.light == "golden", "an unknown light falls back to golden")
+	bad.free()
 
 
 ## Each speaking beat at width `w` with the longest lines: the bubble's rules.

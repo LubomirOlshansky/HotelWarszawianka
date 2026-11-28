@@ -676,6 +676,7 @@ func tasting_spec() -> Dictionary:
 		"dish": KebabStand.dish_id(STAND, dish),
 		"caption": w("mlask_caption"),
 		"seed": int(grade * 10.0) + dish * 7 + bumps,
+		"light": PalmTastingUi.light_of(clock_node),
 	}
 
 
@@ -944,6 +945,7 @@ func window_spec() -> Dictionary:
 		"respect": RESPECT,
 		"badges": badges(),
 		"leak": w("leak") if bribe == 1 else [],
+		"light": PalmTastingUi.light_of(clock_node),
 	}
 
 

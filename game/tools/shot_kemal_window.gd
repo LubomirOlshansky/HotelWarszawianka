@@ -2,7 +2,7 @@ extends SceneTree
 ## Screenshots of SZYBA, the payoff at Kemal's window (kemal_window_ui.gd) on its own, no city: it
 ## plays itself and frames are saved at set moments. Needs a renderer (not --headless).
 ##   godot --path game --resolution 2532x1170 --script res://tools/shot_kemal_window.gd -- --out=DIR
-##       [--lang=en|pl] [--at=a,b,c] [--lost] [--bribe] [--cam]
+##       [--lang=en|pl] [--at=a,b,c] [--lost] [--bribe] [--cam] [--light=day|golden|blue|night]
 ## --lost: Kebabulo won the race (his hand slaps it, the high five); --bribe: the bribe was taken
 ## (the leak line, SPRZEDAWCZYK); --cam: the camera's badge.
 
@@ -16,6 +16,8 @@ var at: Array[float] = [0.3, 0.9, 1.6, 1.75, 1.95, 2.3, 2.8, 3.4, 4.0, 4.8, 5.6,
 var lost := false
 var bribe := false
 var cam := false
+## The hour's light (--light=day|golden|blue|night; palm_tasting_ui.gd LIGHTS).
+var light := "golden"
 var _t := 0.0
 var _k := 0
 
@@ -26,6 +28,8 @@ func _initialize() -> void:
 			out = a.trim_prefix("--out=")
 		elif a.begins_with("--lang="):
 			Lang.set_code(a.trim_prefix("--lang="))
+		elif a.begins_with("--light="):
+			light = a.trim_prefix("--light=")
 		elif a.begins_with("--at="):
 			at.clear()
 			for s in a.trim_prefix("--at=").split(","):
@@ -55,6 +59,7 @@ func _initialize() -> void:
 	view.log_on = true
 	root.add_child(view)
 	view.open.call_deferred({
+		"light": light,
 		"won": not lost,
 		"line": words.get("race_lost" if lost else "race_won", ["", ""]),
 		"cry": words.get("kemal_cry", ["", ""]),

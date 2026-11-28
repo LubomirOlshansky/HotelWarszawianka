@@ -98,6 +98,22 @@ const CAP_LIT := Color("#62617a")
 const SKY := [Color("#5f6694"), Color("#7c6f98"), Color("#a87892"), Color("#d08680"), Color("#ec9c68"), Color("#f4b866"), Color("#f8d488")]
 const SUN := Color("#fff4cc")
 const SUN_GLOW := Color("#ffe39a")
+## The light of the game clock's hour (F 2026-11-26 23:18: the 2D scenes follow the game time, which
+## runs 30x): "golden" is the look F approved (the sun low behind the Party House), "day" a high
+## sun in a clear sky, "blue" the blue hour after sunset with the lamps and some windows on,
+## "night" a dark sky with the moon and most windows lit. `light_for` picks it from the sun's height.
+const LIGHTS := ["day", "golden", "blue", "night"]
+## The sky's seven bands, top to the horizon, for each light ("golden" is SKY).
+const SKIES := {
+	"day": [Color("#5a8ad0"), Color("#6a98d8"), Color("#7aa6de"), Color("#8cb4e2"), Color("#a0c2e6"), Color("#b4d0ea"), Color("#cadeee")],
+	"blue": [Color("#1c2350"), Color("#262c62"), Color("#323874"), Color("#444684"), Color("#5c5690"), Color("#7a6496"), Color("#9a7096")],
+	"night": [Color("#0a0c1c"), Color("#0e1124"), Color("#12162c"), Color("#171c36"), Color("#1d2240"), Color("#252a4a"), Color("#2e3252")],
+}
+## What the street's (not lit) colours are multiplied by in each light; lit windows, lamps, the
+## sky and the sun or moon are drawn as they are (`_emit`).
+const TINT := {"day": Color(1.0, 1.0, 1.0), "golden": Color(1.0, 1.0, 1.0), "blue": Color(0.66, 0.68, 0.9), "night": Color(0.44, 0.48, 0.72)}
+const MOON := Color("#eef0f8")
+const LAMP_POOL := Color(1.0, 0.82, 0.48, 0.16)
 const STONE := Color("#d8cdb6")
 const STONE_D := Color("#b3a68c")
 const STONE_L := Color("#ece4d0")
@@ -192,6 +208,16 @@ var inside := false
 ## Plays a short sound by name (the owner's hud.cue): "tick", "win", "mlask", "drumroll", "voice_*".
 var cue := Callable()
 var W := MIN_W
+## The light of this showing (`LIGHTS`, from the spec's "light"); `_tint` is TINT's for it.
+var light := "golden"
+var _tint := Color.WHITE
+## While true, `_r` multiplies by `_tint` (the street and the people, not the panels or the stream).
+var _tint_on := false
+## While true, `_r` draws the colour as it is even under `_tint_on` (it gives light).
+var _emit := false
+## Rects drawn under the hour's light: multiplied by `_tint`, or giving light (for the check).
+var tinted := 0
+var emitted := 0
 ## Rects drawn this frame (or counted by `dry_frame`): the scene's per-frame budget for the check.
 var rects := 0
 
@@ -255,9 +281,45 @@ func _ready() -> void:
 # --- in and out ---------------------------------------------------------------------------------
 
 ## `spec` as palm_tasting.gd's `_init`.
+## The light for the sun `sun_deg` degrees over the horizon: a high sun is "day", a low one (and
+## the first minutes after it sets) the "golden" look, the blue hour "blue", then "night".
+static func light_for(sun_deg: float) -> String:
+	if sun_deg > 12.0:
+		return "day"
+	if sun_deg > -2.0:
+		return "golden"
+	if sun_deg > -9.0:
+		return "blue"
+	return "night"
+
+
+## The light of the clock node (time_of_day.gd) now: from the sun's height on the game clock, else
+## from the fixed look (Day, Dusk or Dawn, Night); "golden" without a clock (the checks, the shots).
+static func light_of(tod: Node) -> String:
+	if tod == null:
+		return "golden"
+	if bool(tod.get("game_clock")):
+		return light_for(float(tod.get("sun_elevation")))
+	match int(tod.get("mode")):
+		0:
+			return "day"
+		2:
+			return "night"
+	return "golden"
+
+
+## `light` and its tint from a spec's "light" (one of LIGHTS; "golden" when missing or unknown).
+func _set_light(spec: Dictionary) -> void:
+	light = str(spec.get("light", "golden"))
+	if not light in LIGHTS:
+		light = "golden"
+	_tint = TINT[light]
+
+
 func open(spec: Dictionary) -> void:
 	if _layer == null:
 		_build()
+	_set_light(spec)
 	tasting = Tasting.new(spec)
 	tasting.auto_play = auto_play
 	_t = 0.0
@@ -540,6 +602,8 @@ func _fan_goal() -> float:
 func dry_frame() -> int:
 	_dry = true
 	rects = 0
+	tinted = 0
+	emitted = 0
 	var ci := _ui_pen.ci
 	_ui_pen.ci = null
 	_ui_pen.rects = 0
@@ -605,6 +669,12 @@ func _r(x: float, y: float, w: float, h: float, c: Color) -> void:
 		_buf.append([x, y, w, h, c, _ol_on])
 		return
 	rects += 1
+	if _tint_on:
+		if _emit:
+			emitted += 1
+		else:
+			tinted += 1
+			c = Color(c.r * _tint.r, c.g * _tint.g, c.b * _tint.b, c.a)
 	if _ci == null:
 		return
 	var x0 := roundf(_offd.x + roundf(x) * _kd)
@@ -833,6 +903,7 @@ static func bubble_fit(text: String, room: float, w0: float) -> Array:
 
 func _draw_back() -> void:
 	_use(_back)
+	_tint_on = true
 	_sky()
 	_party_house()
 	_nowy_swiat()
@@ -840,32 +911,63 @@ func _draw_back() -> void:
 	_road_bed()
 	_pavement()
 	_props()
+	_lamp_pools()
+	_tint_on = false
 
 
 func _sky() -> void:
+	# the sky, the sun or moon and the stars give light: not tinted
+	_emit = true
+	var sky: Array = SKIES.get(light, SKY)
 	var stops := [0.0, 14.0, 27.0, 39.0, 50.0, 60.0, 69.0, ROAD_Y]
-	for i in SKY.size():
-		_u(0, stops[i], W, float(stops[i + 1]) - float(stops[i]), SKY[i])
+	for i in sky.size():
+		_u(0, stops[i], W, float(stops[i + 1]) - float(stops[i]), sky[i])
 		# a one-pixel seam of the next band's colour every few pixels: a hand-dithered edge
-		if i + 1 < SKY.size():
+		if i + 1 < sky.size():
 			var x := float(i * 3 % 5)
 			while x < W:
-				_u(x, float(stops[i + 1]) - 0.5, 2.0, 0.5, SKY[i + 1])
+				_u(x, float(stops[i + 1]) - 0.5, 2.0, 0.5, sky[i + 1])
 				x += 5.0
-	# the sun low behind the Party House, its glow in two steps
 	var sx := roundf(W * 0.30)
-	_disc(sx, 30, 17, 15, Color("#f8c878"))
-	_disc(sx, 30, 13, 11.5, SUN_GLOW)
-	_disc(sx, 30, 9.5, 8.5, SUN)
-	# clouds: stacked strips, a warm underside
+	match light:
+		"golden":
+			# the sun low behind the Party House, its glow in two steps
+			_disc(sx, 30, 17, 15, Color("#f8c878"))
+			_disc(sx, 30, 13, 11.5, SUN_GLOW)
+			_disc(sx, 30, 9.5, 8.5, SUN)
+		"day":
+			# a small white sun high on the left, a pale ring round it
+			_disc(roundf(W * 0.16), 10, 10, 9, Color("#e2eef6"))
+			_disc(roundf(W * 0.16), 10, 6.5, 6, Color("#fffbea"))
+		"blue":
+			# the last pink over the roofs where the sun went down
+			_u(0, 64, W, 3, Color("#b07898"))
+			_u(0, 67, W, 2, Color("#c88a94"))
+		"night":
+			# the moon, a crescent cut by the sky's own colour, and the stars
+			_disc(roundf(W * 0.72), 18, 6, 5.5, MOON)
+			_disc(roundf(W * 0.72) + 2.5, 16.5, 5, 4.5, sky[1])
+			for k in 28:
+				var h := _hash(k * 17 + 5)
+				var stx := float(h % maxi(1, int(W)))
+				var sty := float((h >> 8) % 50)
+				_u(stx, sty, 0.5 if k % 3 else 1.0, 0.5 if k % 3 else 1.0, Color("#f4f2e0") if k % 4 else Color("#c8d4ff"))
+	# clouds: stacked strips, their underside lit by the hour
+	var cloud: Array = {"day": [Color("#ffffff"), Color("#f2f6fa"), Color("#c8d6e4")],
+			"blue": [Color("#6a6490"), Color("#5a5684"), Color("#8a6a8e")],
+			"night": [Color("#262a44"), Color("#20243c"), Color("#2c3050")]}.get(light,
+			[Color("#ffe8d0"), Color("#fbd6b8"), Color("#e8a090")])
 	for c: Array in [[0.08, 16.0, 40.0], [0.52, 24.0, 52.0], [0.78, 12.0, 30.0]]:
 		var cx := roundf(W * float(c[0]))
 		var cy: float = c[1]
 		var cw: float = c[2]
-		_u(cx + cw * 0.2, cy - 2, cw * 0.4, 1, Color("#ffe8d0"))
-		_u(cx + cw * 0.1, cy - 1, cw * 0.7, 1, Color("#ffe8d0"))
-		_u(cx, cy, cw, 1.5, Color("#fbd6b8"))
-		_u(cx + 2, cy + 1.5, cw - 4, 0.5, Color("#e8a090"))
+		_u(cx + cw * 0.2, cy - 2, cw * 0.4, 1, cloud[0])
+		_u(cx + cw * 0.1, cy - 1, cw * 0.7, 1, cloud[0])
+		_u(cx, cy, cw, 1.5, cloud[1])
+		_u(cx + 2, cy + 1.5, cw - 4, 0.5, cloud[2])
+	_emit = false
+	if light == "night":
+		return
 	# far birds
 	for b: Array in [[0.62, 18.0], [0.66, 15.0], [0.70, 20.0]]:
 		var bx := roundf(W * float(b[0]))
@@ -1037,10 +1139,13 @@ func _nowy_swiat() -> void:
 
 
 func _window(wx: float, wy: float, wall: Color, h: int) -> void:
-	var lit := h % 7 == 0
+	# lit windows: a few in the golden hour, more in the blue hour, most at night, none by day
+	var lit: bool = {"day": false, "golden": h % 7 == 0, "blue": h % 3 == 0, "night": h % 5 != 0}[light]
 	_u(wx - 0.5, wy - 0.5, 4.5, 8, Color("#f4ead8"))
+	_emit = lit
 	_u(wx, wy, 3.5, 7, GLOW if lit else GLASS)
 	_u(wx, wy, 3.5, 1.5, Color("#ffe39a") if lit else GLASS_L)
+	_emit = false
 	_u(wx + 1.5, wy, 0.5, 7, Color("#f4ead8"))
 	_u(wx, wy + 2.5, 3.5, 0.5, Color("#f4ead8"))
 	_u(wx - 1, wy + 7.5, 5.5, 0.5, wall.darkened(0.3))
@@ -1132,8 +1237,10 @@ func _lamps() -> void:
 		_u(lx, 63, 4, 1, Color("#2a2e34"))
 		_u(lx + 3, 63, 5, 2, Color("#3a3e46"))
 		_u(lx + 3, 63, 5, 0.5, Color("#5a5e68"))
+		_emit = light == "blue" or light == "night"
 		_u(lx + 3.5, 65, 4, 0.5, SUN_GLOW)
 		_u(lx + 4.5, 65.5, 2, 0.5, SUN)
+		_emit = false
 
 
 func _road_bed() -> void:
@@ -1208,8 +1315,27 @@ func _pavement() -> void:
 		prev = y
 		y += step
 		row += 1
-	# the palm's long shadow toward the right, the sun being low on the left
-	_u(_palm_x() + 4, PAVE_Y + 0.5, 80, 2.5, Color(0.1, 0.05, 0.15, 0.16))
+	# the palm's shadow toward the right: long under the low sun, short at midday, none after dark
+	if light == "golden":
+		_u(_palm_x() + 4, PAVE_Y + 0.5, 80, 2.5, Color(0.1, 0.05, 0.15, 0.16))
+	elif light == "day":
+		_u(_palm_x() + 2, PAVE_Y + 0.5, 22, 2.5, Color(0.1, 0.05, 0.15, 0.2))
+
+
+## In the blue hour and at night each lamp throws a warm pool on the road and the pavement under
+## it (drawn as light, over the tinted street, behind the live layer).
+func _lamp_pools() -> void:
+	if light != "blue" and light != "night":
+		return
+	_emit = true
+	var a := 1.0 if light == "night" else 0.6
+	for lf: float in [0.05, 0.25, 0.535, 0.77]:
+		var lx := roundf(W * lf) + 5.0
+		var c := Color(LAMP_POOL, LAMP_POOL.a * a)
+		_u(lx - 3, 66, 6, ROAD_Y - 66, Color(c, c.a * 0.35))
+		_u(lx - 10, ROAD_Y + 12, 20, 6, c)
+		_u(lx - 16, PAVE_Y + 2, 32, 10, Color(c, c.a * 0.7))
+	_emit = false
 
 
 ## Street furniture behind the people: bollards, a green bin, a hydrant.
@@ -1262,6 +1388,7 @@ func _draw_live() -> void:
 	_use(_live_n)
 	if tasting == null:
 		return
+	_tint_on = true
 	var colours := [Kit.CUP, Kit.THEM, Kit.CHROME, Kit.GOLD, Color("#5a6ab0"), Color("#2e7a4a")]
 	for k in 4:
 		var sp := 38.0 + k * 9.0
@@ -1290,6 +1417,7 @@ func _draw_live() -> void:
 	_kebabulo()
 	# Zbyszek last: the foreground figure, nearer and bigger, cut by the right edge (row 3)
 	_zbyszek()
+	_tint_on = false
 
 
 ## A car side-on: two-tone body, framed glass with a glint, wheels with hubs, the lamps.

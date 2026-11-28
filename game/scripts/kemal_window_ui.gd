@@ -110,6 +110,7 @@ var _plask_at := -1.0
 func open(spec: Dictionary) -> void:
 	if _layer == null:
 		_build()
+	_set_light(spec)
 	win = Win.new(spec)
 	win.auto_play = auto_play
 	_t = 0.0
@@ -266,6 +267,8 @@ func _react() -> void:
 func dry_frame() -> int:
 	_dry = true
 	rects = 0
+	tinted = 0
+	emitted = 0
 	var ci := _ui_pen.ci
 	_ui_pen.ci = null
 	_ui_pen.rects = 0
@@ -348,6 +351,8 @@ func _slot_x(i: int) -> float:
 
 func _draw_shop() -> void:
 	_use(_back)
+	# the tenement and the frame in the hour's light; the sign and the room behind the glass are lit
+	_tint_on = true
 	# the tenement above: plaster, two first-floor windows, the cornice
 	_u(0, 0, W, 34, PLASTER[0])
 	for y: float in [6.0, 13.0, 20.0]:
@@ -361,12 +366,15 @@ func _draw_shop() -> void:
 		_u(wx - 3, 20, 46, 3, PLASTER[2])
 		_u(wx - 3, 23, 46, 1, PLASTER[1])
 		if i == 1:
+			_emit = light == "blue" or light == "night"
 			_u(wx + 2, 1, 6, 8, Color("#e8a85a"))
 			_u(wx + 22, 11, 16, 8, Color("#e8b870"))
+			_emit = false
 	_u(0, 28, W, 3, PLASTER[2])
 	_u(0, 31, W, 1.5, PLASTER[1])
 	_u(0, 32.5, W, 1.5, Color("#6a5e50"))
 	# the sign: the dark red box, its lit rim, the name in lit letters, a spit at each end
+	_emit = true
 	var sx0 := 4.0
 	var sx1 := W - 4.0
 	_u(sx0, 34, sx1 - sx0, 24, SIGN_RED)
@@ -386,10 +394,12 @@ func _draw_shop() -> void:
 		_k_cone(cx, 38.0, 0.55)
 	# the glow of the sign on the plaster above it
 	_u(0, 26, W, 2, Color(1.0, 0.75, 0.4, 0.18))
+	_emit = false
 	# the frame's lintel
 	_u(0, 58, W, 4, FRAME_C[0])
 	_u(0, 58, W, 1, FRAME_C[2])
 	# inside: the white tiles, warm, the cobalt band, the board, the spit
+	_emit = true
 	var gx0 := _glass_x0()
 	var gx1 := _glass_x1()
 	_u(gx0, 62, gx1 - gx0, 88, Kit.TILE)
@@ -407,6 +417,8 @@ func _draw_shop() -> void:
 	_k_board(roundf(W * 0.66), gx1 - 6.0)
 	_k_spit(_spit_x())
 	_u(gx0, 62, gx1 - gx0, 88, WARM)
+	_emit = false
+	_tint_on = false
 
 
 ## The lit menu board inside: four photo panels with gold prices (no words, the stand's art).
@@ -651,6 +663,10 @@ func _draw_front() -> void:
 	_use(_front)
 	var gx0 := _glass_x0()
 	var gx1 := _glass_x1()
+	# the counter, its trays and the jar are in the lit room; the glass, the frame and the pavement
+	# are in the hour's light
+	_tint_on = true
+	_emit = true
 	# the counter: its steel top, the salad trays and the sneeze guard, the panel under it
 	_u(gx0, 140, gx1 - gx0, 3, Kit.STEEL)
 	_u(gx0, 140, gx1 - gx0, 0.5, Kit.CHROME)
@@ -671,6 +687,7 @@ func _draw_front() -> void:
 	for i in 3:
 		_u(gx1 - 20 + i * 5, 130, 3, 10, [Kit.SAUCE_W, Kit.SAUCE_P, Kit.SAUCE_R][i])
 		_u(gx1 - 19.5 + i * 5, 128.5, 2, 1.5, Kit.STEEL_D)
+	_emit = false
 	# the glass: reflections in stepped streaks
 	var gw := gx1 - gx0
 	for s: Vector2 in [Vector2(0.12, 14.0), Vector2(0.46, 8.0), Vector2(0.80, 18.0)]:
@@ -736,6 +753,7 @@ func _draw_front() -> void:
 		while x < W:
 			_u(x, y0, 0.5, y1 - y0, PAVE_D)
 			x += step
+	_tint_on = false
 
 
 # --- the street: the sticker, the queue, the hands ------------------------------------------------
@@ -762,6 +780,9 @@ func _draw_street() -> void:
 				ry = R_GLASS * 1.12
 		if rx > 0.0:
 			_k_sticker(at.x, at.y, rx, ry)
+	# the queue and the hands are out on the street: in the hour's light (the sticker, PLASK! and
+	# PIONA! stay as they are)
+	_tint_on = true
 	# the queue: the ones in line, then the ones still walking (a step nearer)
 	if ph >= Win.Phase.QUEUE:
 		var walking: Array = []
@@ -784,6 +805,7 @@ func _draw_street() -> void:
 			_k_slap_pose(st)
 		Win.Phase.FIVE:
 			_k_five_pose(st)
+	_tint_on = false
 	# PLASK! over the sticker, PIONA! at the high five
 	if (ph == Win.Phase.SLAP and st >= 0.06) or (ph == Win.Phase.FIVE and st < 0.2) or (ph == Win.Phase.QUEUE and st < 0.4):
 		var k := 1.0 if Access.calm or ph != Win.Phase.SLAP or st > 0.14 else 1.25
