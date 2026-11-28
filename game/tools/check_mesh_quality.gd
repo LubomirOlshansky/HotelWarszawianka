@@ -193,6 +193,7 @@ const BUDGET := {
 	"hub_b": 380,  # RD-4: parapet, roof plant, podium skylight; 2026-11-19 the glass crown and the street-front boards
 	"hub_c": 280,  # RD-4: parapet, roof plant; 2026-11-19 the glass crown and the HUB board
 	"ilmet": 400,
+	"intraco": 3000,  # 2026-11-28 Intraco (Stawki 2): mirror-glass slab shaft with end notches, crown, 2-storey green podium
 	"jp2_21": 280,
 	"kopernik": 1720,
 	"legia": 2000,  # 2026-11-28 3D Tiles rebuild (budget set from the plan before the build): folded-plate roof ~300, upper wall ~150, podium and north shops ~120, main stand front ~520, columns, banners and stair blocks ~350, bowl and pitch ~150
