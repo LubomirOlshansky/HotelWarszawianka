@@ -34,6 +34,34 @@ SW (-1488.5, 334.8), NW (-1501.1, 298.5), about 30 x 37 m.
 | Crown box | the roof plan from 45 % of the slope on, 4.5 m back from the east face | from the slope to 184 m | photos 1 and 2 *(photo check: height, extent)* |
 | Podium | the mapped low parts (32 m east, 28 m north) | as mapped | OSM parts |
 
+
+**Shape from the 3D view (2026-11-28 rebuild).**
+
+3D check: refs/zlota44/3dtiles/zlota44_top.png 2026-11-28 (with the orbit views refs/zlota44/3dtiles_upper/zlota44_h000..h315.png aimed at 125 m, and F's night photos from the Palace)
+
+Map side from `python3 -I tools/massing_parts.py --at=-1478,315 --radius=45 --heights`; the volumes the 3D view shows that the map has no part for are the last rows. The table above (2026-11-02) is kept as history; this one is the shape now built.
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| part at -1469, 315 | h 192.0 m (LoD2), 23 corners, 41 x 24 m, 167 m2 | the sail: curved blade round the E and S faces, ~2 m proud of the back block, concave E face, waist at ~58 m, sharp tip 192 m over the SE corner (h270, h315, h045) | fixed: was one lofted shape with the block; now a separate proud sail (`_zlota_sail`) |
+| part at -1477, 318 | h 180.0 m (OSM tag only), 9 corners, 38 x 32 m, 1094 m2 | the back block: straight W and N faces, flat roof at ~175 m with an open crown of thin bars to ~184 m (h045, h090, h180; LoD2 147-154 m is the roof well) | fixed: block with its own vertical-strip skin, flat roof 175 m, crown screen 184.5 m (`_zlota_back_block`, `_zlota_crown`) |
+| part at -1464, 306 | h 99.0 m (LoD2), 8 corners, 30 x 3 m, 71 m2 | a thin skin strip of the sail's lower part (3 m wide) | match: inside the sail's loft, not drawn alone |
+| part at -1471, 330 | h 99.0 m (OSM tag only), 9 corners, 20 x 3 m, 41 m2 | a thin skin strip of the sail's lower part (3 m wide) | match: inside the sail's loft, not drawn alone |
+| part at -1472, 291 | h 99.0 m (OSM tag only), 6 corners, 15 x 3 m, 29 m2 | a thin skin strip of the sail's lower part (3 m wide) | match: inside the sail's loft, not drawn alone |
+| part at -1462, 308 | h 32.0 m (LoD2), 7 corners, 38 x 17 m, 460 m2 | the low east block with the lawn roof (h225, h270) | match: podium + roof garden (`_zlota_garden`, `_zlota_pool`) |
+| part at -1463, 293 | h 28.0 m (OSM tag only), 16 corners, 57 x 39 m, 518 m2 | the podium's north part, glazed, a few storeys | match: podium (`_zlota_foot`) |
+| part at -1502, 336 | h 8.0 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | a post of the street canopy along Złota | not ours: a street post the map draws |
+| part at -1504, 329 | h 8.0 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | a post of the street canopy along Złota | not ours: a street post the map draws |
+| part at -1504, 340 | h 8.0 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | a post of the street canopy along Złota | not ours: a street post the map draws |
+| part at -1507, 322 | h 8.0 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | a post of the street canopy along Złota | not ours: a street post the map draws |
+| part at -1509, 316 | h 8.0 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | a post of the street canopy along Złota | not ours: a street post the map draws |
+| part at -1511, 343 | h 8.0 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | a post of the street canopy along Złota | not ours: a street post the map draws |
+| part at -1512, 309 | h 8.0 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | a post of the street canopy along Złota | not ours: a street post the map draws |
+| part at -1518, 345 | h 8.0 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | a post of the street canopy along Złota | not ours: a street post the map draws |
+| part at -1523, 281 | h 4.3 m (OSM tag only), 9 corners, 17 x 7 m, 124 m2 | a small pavilion north-west on Złota | not ours: the map's building |
+| tip over the flat roof | (no part) | the sail's tip is a thin blade standing ~17 m over the back block's flat roof, seen from SW and N (h045, h180) | fixed: tip 192 m vs roof 175 m |
+| crown | (no part) | an open screen of many thin vertical bars on the N and W roof edges (night photo from the Palace, h180) | fixed: 0.42 m bars every ~1.55 m, 9.5 m tall, top rail; was a solid glass box |
+
 ## 3. Facade, base to top
 
 - **Base**: the podium's mapped parts in the same banded skin; the tower runs to the ground on
@@ -275,9 +303,9 @@ Varso Tower's night red edge lines and lit spire lattice).
 
 ### Budget and checks (2026-11-28)
 
-- Measured: **2280 tris** (was 1659; budget raised to 2900 in `game/tools/check_mesh_quality.gd`),
+- Measured: **2280 tris** (was 1659). Budget **2740** = the measured count plus 20 % (the project's rule), the same number and reason as `"zlota44"` in `game/tools/check_mesh_quality.gd`;
   +0 draw calls, 0 zfight/degenerate/badnormal/float/plain.
-- Shader budget: `building.gdshader` **386 of 505** (down 2 from 388).
+- Shader budget: `building.gdshader` **386 of 505** (check_shader_budget.gd on the PR head).
 - Varso Tower night pass (`_varso_pier_light`, `_varso_edge_lights`, `_varso_spire`): day-neutral
   `M_LAMP + 0.75` vertical red LED lines up piers and outer corners + red-lit spire lattice between
   warm-white dish rings and red tip; measured **3624 tris** (was 3614, budget 4300), +0 draw calls.
