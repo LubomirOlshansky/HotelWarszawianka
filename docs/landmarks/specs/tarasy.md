@@ -43,6 +43,99 @@ outline and heights (mh to h above the site's ground, the lowest terrain under t
 | Drum | circle about (-1459, 476), 27 points | 0 to 30 m, rim 30 to 30.5 m | OSM parts |
 | South block | the hall at (-1503, 499) and the parts on it | 14 to 35 m, roofs 35 to 41 m | OSM parts |
 
+
+**Shape from the 3D view (2026-11-28 rebuild).**
+
+3D check: refs/tarasy/3dtiles/tarasy_top.png 2026-11-28 (with the orbit views tarasy_h000..h315.png and refs/zlota44/3dtiles/zlota44_h000.png, h315.png)
+
+Map side from `python3 -I tools/massing_parts.py -1585,335,-1350,535 --min-h=3 --heights` (every part of 3 m and more in the zone; the zone box reaches past the mall's outline on the north-west, so the Złota x Jana Pawła II block and street posts show up as not ours). The massing was right already; the 2026-11-28 pass changed skins, details and the wave's smoothness, not volumes.
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| Skylight at -1385, 430 | h 105.0 m (LoD2), 21 corners, 59 x 29 m, 1404 m2 | Skylight: rounded 26-storey grey tower with punched windows, east half flat at 105 m, west scooped with a curved hood (h000, h270, h315) | match (hood and plant added 2026-11-28) |
+| Lumen at -1434, 370 | h 55.0 m (OSM tag only), 25 corners, 59 x 80 m, 1443 m2 | Lumen crescent on the podium, ribbon glass, top floor set back, plant on the roof (h000, h090) | match (glass toned, stair-core piers added) |
+| Lumen at -1524, 412 | h 55.0 m (OSM tag only), 36 corners, 75 x 92 m, 1809 m2 | Lumen crescent on the podium, ribbon glass, top floor set back, plant on the roof (h000, h090) | match (glass toned, stair-core piers added) |
+| part at -1510, 517 | h 41.0 m (OSM tag only), 25 corners, 16 x 11 m, 143 m2 | the white egg on the hall roof, tilted up to the NE | match (reshaped 2026-11-28) |
+| part at -1517, 487 | h 40.0 m (OSM tag only), 13 corners, 48 x 41 m, 1876 m2 | the teal box on the cinema hall roof, low hip with a NW-SE ridge | match |
+| part at -1496, 517 | h 36.0 m (OSM tag only), 20 corners, 69 x 29 m, 1672 m2 | the cinema hall (south block): grey-beige cladding, flat brown membrane roofs | match (hall walls re-clad 2026-11-28) |
+| part at -1432, 418 | h 35.0 m (OSM tag only), 14 corners, 48 x 47 m, 1778 m2 | one bubble of the rolling glass wave (heights differ 21-36 m, highest in the middle) | match: wave dome (`_tarasy_wave`), smoother glass since 2026-11-28 |
+| part at -1441, 395 | h 35.0 m (OSM tag only), 14 corners, 48 x 47 m, 1778 m2 | one bubble of the rolling glass wave (heights differ 21-36 m, highest in the middle) | match: wave dome (`_tarasy_wave`), smoother glass since 2026-11-28 |
+| part at -1463, 422 | h 35.0 m (OSM tag only), 14 corners, 48 x 47 m, 1776 m2 | one bubble of the rolling glass wave (heights differ 21-36 m, highest in the middle) | match: wave dome (`_tarasy_wave`), smoother glass since 2026-11-28 |
+| part at -1470, 394 | h 35.0 m (OSM tag only), 14 corners, 48 x 47 m, 1780 m2 | one bubble of the rolling glass wave (heights differ 21-36 m, highest in the middle) | match: wave dome (`_tarasy_wave`), smoother glass since 2026-11-28 |
+| part at -1493, 439 | h 35.0 m (OSM tag only), 14 corners, 48 x 47 m, 1777 m2 | one bubble of the rolling glass wave (heights differ 21-36 m, highest in the middle) | match: wave dome (`_tarasy_wave`), smoother glass since 2026-11-28 |
+| part at -1495, 409 | h 35.0 m (OSM tag only), 14 corners, 48 x 47 m, 1778 m2 | one bubble of the rolling glass wave (heights differ 21-36 m, highest in the middle) | match: wave dome (`_tarasy_wave`), smoother glass since 2026-11-28 |
+| part at -1500, 523 | h 35.0 m (OSM tag only), 29 corners, 72 x 32 m, 281 m2 | the cinema hall (south block): grey-beige cladding, flat brown membrane roofs | match (hall walls re-clad 2026-11-28) |
+| part at -1503, 499 | h 35.0 m (OSM tag only), 41 corners, 75 x 74 m, 4243 m2 | the cinema hall (south block): grey-beige cladding, flat brown membrane roofs | match (hall walls re-clad 2026-11-28) |
+| part at -1553, 346 | h 34.0 m (LoD2), 8 corners, 15 x 2 m, 15 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1459, 476 | h 30.5 m (OSM tag only), 18 corners, 12 x 12 m, 110 m2 | the drum: white floor rings round blue glass, white ring and blue oculus on top | match |
+| part at -1459, 476 | h 30.0 m (OSM tag only), 27 corners, 26 x 25 m, 508 m2 | the drum: white floor rings round blue glass, white ring and blue oculus on top | match |
+| part at -1553, 345 | h 29.0 m (LoD2), 10 corners, 37 x 11 m, 363 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1443, 499 | h 28.0 m (OSM tag only), 8 corners, 22 x 16 m, 357 m2 | the lift box by the drum | match |
+| part at -1383, 441 | h 27.0 m (OSM tag only), 19 corners, 41 x 26 m, 294 m2 | the grey plate over the Emilii Plater entrance (screen block), ZŁOTE TARASKI on it | match; the screen (L on Skylight's SE corner) kept |
+| part at -1395, 401 | h 27.0 m (OSM tag only), 13 corners, 32 x 26 m, 611 m2 | podium plate by Skylight | match |
+| part at -1549, 356 | h 26.5 m (OSM tag only), 42 corners, 17 x 17 m, 8 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1554, 344 | h 25.0 m (LoD2), 85 corners, 102 x 37 m, 2010 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1433, 440 | h 22.0 m (OSM tag only), 14 corners, 48 x 47 m, 1777 m2 | one bubble of the rolling glass wave (heights differ 21-36 m, highest in the middle) | match: wave dome (`_tarasy_wave`), smoother glass since 2026-11-28 |
+| part at -1461, 451 | h 22.0 m (OSM tag only), 14 corners, 48 x 47 m, 1777 m2 | one bubble of the rolling glass wave (heights differ 21-36 m, highest in the middle) | match: wave dome (`_tarasy_wave`), smoother glass since 2026-11-28 |
+| part at -1547, 356 | h 22.0 m (OSM tag only), 3 corners, 2 x 1 m, 1 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1549, 355 | h 22.0 m (OSM tag only), 29 corners, 28 x 6 m, 153 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1549, 355 | h 22.0 m (OSM tag only), 5 corners, 2 x 1 m, 2 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1550, 357 | h 22.0 m (OSM tag only), 3 corners, 2 x 1 m, 1 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1420, 354 | h 18.0 m (OSM tag only), 19 corners, 69 x 51 m, 998 m2 | the podium: grey-beige stone over a glass shop floor, ledges, pink-stone corners | match (re-toned from sandstone 2026-11-28) |
+| part at -1550, 401 | h 18.0 m (OSM tag only), 19 corners, 51 x 66 m, 1031 m2 | the podium: grey-beige stone over a glass shop floor, ledges, pink-stone corners | match (re-toned from sandstone 2026-11-28) |
+| part at -1386, 444 | h 17.0 m (OSM tag only), 20 corners, 36 x 42 m, 723 m2 | the podium: grey-beige stone over a glass shop floor, ledges, pink-stone corners | match (re-toned from sandstone 2026-11-28) |
+| part at -1426, 374 | h 17.0 m (OSM tag only), 33 corners, 80 x 79 m, 3013 m2 | the podium: grey-beige stone over a glass shop floor, ledges, pink-stone corners | match (re-toned from sandstone 2026-11-28) |
+| part at -1451, 495 | h 17.0 m (OSM tag only), 16 corners, 32 x 20 m, 577 m2 | the podium: grey-beige stone over a glass shop floor, ledges, pink-stone corners | match (re-toned from sandstone 2026-11-28) |
+| part at -1487, 365 | h 17.0 m (OSM tag only), 22 corners, 136 x 18 m, 623 m2 | the podium: grey-beige stone over a glass shop floor, ledges, pink-stone corners | match (re-toned from sandstone 2026-11-28) |
+| part at -1509, 515 | h 17.0 m (OSM tag only), 45 corners, 82 x 75 m, 66 m2 | the podium: grey-beige stone over a glass shop floor, ledges, pink-stone corners | match (re-toned from sandstone 2026-11-28) |
+| part at -1514, 419 | h 17.0 m (OSM tag only), 32 corners, 69 x 67 m, 1111 m2 | the podium: grey-beige stone over a glass shop floor, ledges, pink-stone corners | match (re-toned from sandstone 2026-11-28) |
+| part at -1535, 408 | h 17.0 m (OSM tag only), 41 corners, 83 x 92 m, 3653 m2 | the podium: grey-beige stone over a glass shop floor, ledges, pink-stone corners | match (re-toned from sandstone 2026-11-28) |
+| part at -1556, 459 | h 17.0 m (OSM tag only), 19 corners, 17 x 10 m, 162 m2 | the podium: grey-beige stone over a glass shop floor, ledges, pink-stone corners | match (re-toned from sandstone 2026-11-28) |
+| part at -1559, 451 | h 17.0 m (OSM tag only), 14 corners, 9 x 7 m, 64 m2 | the podium: grey-beige stone over a glass shop floor, ledges, pink-stone corners | match (re-toned from sandstone 2026-11-28) |
+| part at -1566, 395 | h 17.0 m (OSM tag only), 17 corners, 11 x 9 m, 54 m2 | the podium: grey-beige stone over a glass shop floor, ledges, pink-stone corners | match (re-toned from sandstone 2026-11-28) |
+| part at -1567, 432 | h 17.0 m (OSM tag only), 23 corners, 49 x 20 m, 493 m2 | the podium: grey-beige stone over a glass shop floor, ledges, pink-stone corners | match (re-toned from sandstone 2026-11-28) |
+| part at -1568, 404 | h 17.0 m (OSM tag only), 4 corners, 5 x 1 m, 2 m2 | the podium: grey-beige stone over a glass shop floor, ledges, pink-stone corners | match (re-toned from sandstone 2026-11-28) |
+| part at -1366, 532 | h 15.0 m (OSM tag only), 4 corners, 1 x 1 m, 1 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1500, 500 | h 14.0 m (OSM tag only), 39 corners, 72 x 74 m, 4084 m2 | the cinema hall (south block): grey-beige cladding, flat brown membrane roofs | match (hall walls re-clad 2026-11-28) |
+| part at -1559, 459 | h 11.0 m (OSM tag only), 5 corners, 2 x 1 m, 2 m2 | a podium part or the teal west wing on Jana Pawła II | match |
+| part at -1560, 455 | h 11.0 m (OSM tag only), 6 corners, 2 x 1 m, 2 m2 | a podium part or the teal west wing on Jana Pawła II | match |
+| part at -1560, 457 | h 11.0 m (OSM tag only), 5 corners, 2 x 1 m, 2 m2 | a podium part or the teal west wing on Jana Pawła II | match |
+| part at -1562, 451 | h 11.0 m (OSM tag only), 7 corners, 9 x 1 m, 9 m2 | a podium part or the teal west wing on Jana Pawła II | match |
+| part at -1564, 446 | h 11.0 m (OSM tag only), 7 corners, 2 x 1 m, 2 m2 | a podium part or the teal west wing on Jana Pawła II | match |
+| part at -1549, 356 | h 10.5 m (OSM tag only), 27 corners, 28 x 6 m, 156 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1543, 355 | h 10.0 m (OSM tag only), 7 corners, 4 x 4 m, 12 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1546, 357 | h 10.0 m (OSM tag only), 7 corners, 4 x 4 m, 12 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1550, 358 | h 10.0 m (OSM tag only), 7 corners, 4 x 4 m, 12 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1553, 359 | h 10.0 m (OSM tag only), 7 corners, 4 x 4 m, 12 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1502, 336 | h 8.0 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | a podium part or the teal west wing on Jana Pawła II | match |
+| part at -1504, 340 | h 8.0 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | a podium part or the teal west wing on Jana Pawła II | match |
+| part at -1511, 343 | h 8.0 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | a podium part or the teal west wing on Jana Pawła II | match |
+| part at -1518, 345 | h 8.0 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | a podium part or the teal west wing on Jana Pawła II | match |
+| part at -1525, 348 | h 8.0 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | a podium part or the teal west wing on Jana Pawła II | match |
+| part at -1532, 350 | h 8.0 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | a podium part or the teal west wing on Jana Pawła II | match |
+| part at -1539, 352 | h 8.0 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1540, 354 | h 8.0 m (OSM tag only), 5 corners, 3 x 2 m, 7 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1550, 350 | h 8.0 m (OSM tag only), 76 corners, 101 x 33 m, 71 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1556, 337 | h 8.0 m (OSM tag only), 28 corners, 101 x 32 m, 1992 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1556, 360 | h 8.0 m (OSM tag only), 5 corners, 3 x 2 m, 6 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1558, 359 | h 8.0 m (OSM tag only), 4 corners, 1 x 0 m, 0 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1565, 362 | h 8.0 m (OSM tag only), 4 corners, 1 x 0 m, 0 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1572, 364 | h 8.0 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1579, 367 | h 8.0 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1584, 347 | h 8.0 m (OSM tag only), 4 corners, 9 x 0 m, 4 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1416, 496 | h 7.6 m (OSM tag only), 8 corners, 3 x 4 m, 10 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1569, 511 | h 5.0 m (OSM tag only), 5 corners, 67 x 9 m, 541 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1365, 486 | h 4.3 m (OSM tag only), 27 corners, 23 x 6 m, 101 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1521, 530 | h 4.3 m (OSM tag only), 25 corners, 16 x 9 m, 113 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1550, 350 | h 4.0 m (OSM tag only), 27 corners, 96 x 32 m, 210 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1553, 457 | h 4.0 m (OSM tag only), 6 corners, 9 x 5 m, 45 m2 | a podium part or the teal west wing on Jana Pawła II | match |
+| part at -1555, 337 | h 4.0 m (LoD2), 26 corners, 96 x 29 m, 1566 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1555, 468 | h 4.0 m (OSM tag only), 11 corners, 1 x 1 m, 1 m2 | a podium part or the teal west wing on Jana Pawła II | match |
+| part at -1454, 437 | h 3.0 m (OSM tag only), 77 corners, 118 x 108 m, 9082 m2 | the wave's low south sweep to the plaza | match: wave floor |
+| part at -1534, 354 | h 3.0 m (OSM tag only), 7 corners, 7 x 5 m, 34 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1556, 336 | h 3.0 m (OSM tag only), 22 corners, 69 x 17 m, 859 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+| part at -1559, 366 | h 3.0 m (OSM tag only), 12 corners, 11 x 7 m, 74 m2 | outside the mall's outline: the street canopy, posts and low block at Złota x Jana Pawła II, or a kiosk / station entrance | not ours: drawn by the map's buildings and props |
+
 ## 3. Facade, base to top
 
 - **Mall podium (0-17 m)**: sandstone walls with a white grid of golden shop glass (skin
@@ -377,3 +470,63 @@ panel), each by day and night, runtime and `--prebuilt`.
 | t26_brick | 2 recessed quads with frames, gold signs on one | 12 x 8.5 m and 14 x 10.2 m | Złota x -1470; Emilii Plater (-1362, 448.5) | M_STONE #9c5a46, signs TARASY_GOLD | 2 terraced mall |
 | t26_cinema_sign | sign MULTIKINKO | size 1.6 | (-1535, 497), 27 m | sign #e0457b | 5 south block |
 | t26_grid | 6 beams | 0.4 m, edge to edge | lift box roof, 28.6 m | M_STONE #c3c7ca | 5 south block |
+
+## Update 2026-11-28 (3D Tiles detail and ads pass)
+
+Fidelity, facade rhythm, roof detail and parody advertising pass from Google 3D Tiles views
+(`refs/tarasy/3dtiles/tarasy_h000..h315.png`, `tarasy_face071..341.png`, `tarasy_top.png`,
+`refs/zlota44/3dtiles/zlota44_h000.png` and `zlota44_h315.png`), keeping the 3D LED cat screen
+(`tarasy_screen.gd`, `led_screen.gdshader`), sunken plaza and stair (`tarasy_plaza`), guitar, café,
+mall name signs (`ZŁOTE / TARASKI`) and existing shop boards untouched.
+
+### What changed
+
+- **The glass wave (`_tarasy_wave`, `_wave`, `building.gdshader` `glass_roof` pane mode)**: removed
+  the speckled white random sky-confetti panes; switched the wave to smooth vertex normals
+  (`_tri_smooth`) with calm valley-to-crest steel-slate blue-grey shading (`#465d78` → `#5d7896` →
+  `#85a1bc`), softer dome blending (`k = 1.9`), and lower-contrast uniform triangle lattice bars in
+  daylight (zero new shader branches; `building.gdshader` 386 of 505 on the PR head). Warm golden glow and bright
+  gold lattice bars preserved at night.
+  Scope of the shader edit: pane mode (`M_GLASS_ROOF + 0.5`) has one user in the game, this wave
+  (`centre.gd` `_tarasy_wave`; grep of every `M_GLASS_ROOF` use, 2026-11-28). Every edited value is
+  mixed by `panes`, so the plain glass roofs (param 0: skyline.gd Arkadia and others, plac.gd,
+  powisle.gd) and the unlit gallery roof (param 0.75, Muzeum Sztuki Nowoczesnej) render exactly as before.
+- **Podium, facades and entrances (`_tarasy_podium`, `_t28_facades`)**: toned the podium from
+  sandy-yellow (`#dccaa2`) to warm light grey-beige stone (`#d0cabf`), podium roofs to charcoal
+  membrane (`#7d7f80`), and cinema hall upper walls (`mh 14..35`) to solid grey-beige cladding
+  (`#c2bcb2`, no office windows) with coping and horizontal reveal band. Added soft reddish-pink
+  stone corner bands (`#cc9a92`) on the Emilii Plater/Złota NE corner, SE wave corner, NW Jana Pawła
+  II corner and SW hall base; horizontal louvers north of Skylight; dark vertical ground-floor
+  shopfront mullions; and four framed glazed entrances with projecting warm-lit steel canopies
+  (Złota, Emilii Plater, Jana Pawła II, Station SE).
+- **Lumen, Skylight, drum, egg, teal hall, west wing and roofs**:
+  - **Lumen**: toned glass to cool steel-slate (`#758d9d`) and added the two solid light-grey
+    concrete stair-core piers where the two arcs meet on the north-west.
+  - **Skylight**: added east roof perimeter parapet rim, expanded east HVAC plant enclosure with four
+    rooftop units, and a sculpted curved white-silver dome hood over the glazed west scoop; east/SE
+    LED screen faces left completely clear.
+  - **Drum**: re-skinned cylindrical walls in `S_RIBBON` (`#526d82`) for bold white horizontal floor
+    rings, added white top collar lip and refined the deep-blue oculus with slimmer `0.24 m` ribs.
+  - **Egg**: reshaped into the slanted white oval pavilion rising gently toward the north-east on a
+    pale-grey drum base.
+  - **Teal hall and west wing**: removed the unreferenced roof rails, brightened to verdigris teal
+    (`#74b8a8` / `#88ccbc`), gave the hall a true low NW–SE ridge-hip roof, and clad the west wing in
+    solid teal metal with three snapped dark glazed louver slits and shopfront piers.
+  - **Podium roofs**: added six framed blue-glass skylights on the NE/NW charcoal terraces and a
+    green sedum border behind the egg on the hall roof.
+- **Advertising and parody brands (`_t28_ads`, `neon_signs.gd` `LANDMARK_WORDS`)**: added framed
+  lit billboards and shop lightboxes (`M_LAMP` + `M_STONE` frames, proud of the `9.8 m` ledge where
+  tall, clear of `tarasy_screen.gd`) across all four street faces using affectionate Polish parodies
+  (`PLUTON RTV`, `MAKBUŁA`, `KINO 4D`, `STYLÓWKA`, `5F SPORT`, `MEGA RABAT`, `NOWA KOLEKCJA`,
+  `GALERIA`, plus existing `ROSZMAN`, `EMPIRYK`, `STARY BAKS`, `KAPCIE`, `BIURA`, `DO WYNAJĘCIA`,
+  `PROMOCJA`, `WYPRZEDAŻ`, `MULTIKINKO`, `ZŁOTE`, `TARASKI`).
+
+### Budget and checks
+
+- Triangle count: `8695` → `10320` measured (`+1625` tris, `+0` draw calls). Budget **12380** = the
+  measured count plus 20 % (the project's rule), the same number and reason as `"tarasy"` in
+  `game/tools/check_mesh_quality.gd` (this supersedes the 10600 planned in the 2026-11-26 section).
+- `check_mesh_quality.gd --site=tarasy`: 10320 tris, 0 zfight, 0 degenerate, 0 badnormal, 0 float,
+  0 plain (`OK`). `tarasy_plaza`: 2290 tris (`OK`).
+- Final turntable: `shots/turntable_tarasy/tarasy_turntable.png` (4 rounds).
+- Close-up day & night street shots: `shots/tarasy_close/day/*.png`, `shots/tarasy_close/night/*.png`.
