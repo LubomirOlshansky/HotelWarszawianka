@@ -25,7 +25,9 @@ const Landmarks := preload("res://scripts/landmarks.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
-const BUDGET := {"crown_square": 4000, "crown_tower": 4000, "crown_point": 4000,
+const BUDGET := {
+		"muzeum_niepodleglosci": 5000,
+		"crown_square": 4000, "crown_tower": 4000, "crown_point": 4000,
 		"nik": 5000, "hotel_saski": 5000, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
 		"hotel_kasztel": 400, "hotel_canaletto": 400, "hotel_starowka": 400, "polonia": 1450, "ujazdowski": 1650, "sobieski": 1500,
 		"zamek": 24500, "arkady": 2400, "kino_muranow": 11000, "intraco": 3000, "dekalog_estate": 18000, "inflancka_pools": 1000, "zamkowy": 2900,
@@ -260,6 +262,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_witos(s)
 		"hotel_saski":
 			marks._build_hotel_saski(s)
+		"muzeum_niepodleglosci":
+			marks._build_muzeum_niepodleglosci(s)
 		"hotel_kasztel", "hotel_canaletto", "hotel_starowka":
 			marks._build_hotel(s)
 	marks._id = 0

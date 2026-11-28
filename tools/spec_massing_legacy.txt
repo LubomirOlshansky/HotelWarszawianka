@@ -76,7 +76,6 @@ gmach_chemii.md
 gwardii.md
 harczyk.md
 hortus.md
-hotel_saski.md
 hotel_warszawa.md
 instytut_techniki_cieplnej.md
 intraco.md
@@ -129,7 +128,6 @@ misjonarze_radna.md
 misjonarze_tyl.md
 mlotek.md
 moderna.md
-mostowski.md
 mpw.md
 msn.md
 muzeum.md
@@ -200,7 +198,6 @@ rondo1.md
 rotunda.md
 rynek.md
 sad_najwyzszy.md
-sad_okregowy.md
 sala_faustyny.md
 saski.md
 scena_relax.md
