@@ -38,11 +38,7 @@ centrum_praha.md
 cerkiew.md
 chrystusa_krola.md
 churches.md
-city_gate.md
 cmarsz.md
-crown_point.md
-crown_square.md
-crown_tower.md
 cube_house.md
 czapski.md
 czestochowska.md
@@ -116,7 +112,6 @@ mansjonaria.md
 marcin.md
 mariensztat.md
 mdm.md
-meridian.md
 metro-wells.md
 mf.md
 mickiewicz.md
@@ -135,7 +130,6 @@ narodzenia.md
 nbp.md
 niecala7.md
 niepokalanego.md
-nik.md
 nikidw.md
 norblin.md
 nozyk.md
@@ -144,7 +138,6 @@ ochota.md
 offices.md
 orly.md
 ostrogski.md
-oxygen.md
 palac_biskupow_krakowskich.md
 palac_jablonowskich.md
 palac_prymasowski.md
@@ -241,7 +234,6 @@ ujazdowskie47.md
 ujazdowskie_row1.md
 ujazdowskie_row2.md
 underpass-emilii-plater.md
-unique.md
 uw_kampus.md
 varso.md
 varso_place.md
