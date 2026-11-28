@@ -417,7 +417,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 3600,  # 2985 measured: the facade kit's test building
+	"kit_sampler": 4400,  # the facade kit's test building (2985 before the lean block of 2026-11-28)
 }
 ## Known defects per site: {"zfight": n, "degenerate": n, "badnormal": n, "float": n}.
 ## Towarowa 22's drone taxi hovers 7 m over its pad by design (the "Warsaw of the future").
@@ -460,6 +460,8 @@ func _initialize() -> void:
 				keys.append(s["key"])
 	keys.sort()
 	if only != "":
+		if only == "kit_sampler":  # the facade kit's test building: not a site, built the same way
+			keys.append(only)
 		if keys.is_empty():
 			print("check_mesh_quality: no landmark site %s" % only)
 			map.free()
