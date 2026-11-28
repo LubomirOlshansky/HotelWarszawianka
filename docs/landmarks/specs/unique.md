@@ -51,7 +51,7 @@ and is excluded by the whole-building replacement list.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| North outline 7250 | h 91.0 m (OSM tag only), 20 corners, 66 × 31 m, 1645 m² | Construction-era plot in the 3D Tiles. Completed photos show the tower, the shoulder and low connector here. | differs: tiles predate completion and the tag describes only the tallest part |
+| North outline 7250 | h 91.0 m (OSM tag only), 20 corners, 66 × 31 m, 1645 m² | Construction-era plot in the 3D Tiles. Completed photos show the tower, the shoulder and low connector here. | differs: estimate, the tiles predate completion and the tag describes only the tallest part; heights from published figures, re-check when the tiles update |
 | South outline 7249 | h 91.0 m (OSM tag only), 10 corners, 24 × 27 m, 599 m² | No completed block in the 3D Tiles. Photos show a shorter block at the end of the shared base. | differs: south block is about 59 m including plant in completed views, below its map tag |
 | Five-level shared podium | Joined outlines 7250 and 7249 | Completed views show the shared street base and a west recess open to the sky | match completed photo evidence |
 | North shoulder and terrace | Within outline 7250, no separate tier tag | Completed views show a roof step south of the main shaft | match completed photo evidence |

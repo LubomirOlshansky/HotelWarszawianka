@@ -3,3 +3,4 @@
 ## Backlog
 - found: the NIK top view is too blurred to read the inner court, so the court stays an estimate; Unique's 3D tiles date from the construction years, so its height comes from the finished building's published figures
 - found: kit_panes ignores kit_flat's night grouping (flat panes light one by one); a kit fix was left out of this PR so other lanes' buildings don't change
+- found: re-check two estimates when better 3D data exists: the NIK inner court (blurred 3D top view) and the Unique heights (published figures; the 3D tiles show the construction site)

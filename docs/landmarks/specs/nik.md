@@ -55,7 +55,7 @@ and the published 4,926 m² covered area. Its exact position and proportions are
 | Krzywickiego wing | East limb of the named ring | Four visible rows and a projecting street end in the street views | match street evidence |
 | Entrance cross-range and pediment | Central projection of the ring | Three-door portico behind the open forecourt in the street views | match street evidence |
 | South range | Stepped rear of the named ring | Straight, pale four-row street wall in the south view | match street evidence |
-| Enclosed rear court | Outline has no inner ring | The 3D top has insufficient detail to locate the rear void | differs: the model keeps an estimated court from the registered covered area |
+| Enclosed rear court | Outline has no inner ring | The 3D top has insufficient detail to locate the rear void | differs: estimate, the model keeps a court from the registered covered area; re-check on a sharper top view |
 | Across Solariego and the rear street | Separate streets and parcels outside record 817 | Building walls across the street are distinct in the street views | not ours: the opposite street parcels |
 
 ## 3. Facade, base to top
