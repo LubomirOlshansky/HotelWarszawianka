@@ -8450,11 +8450,12 @@ func _gc_roofs(m: Dictionary, g: float) -> void:
 
 # --- Instytut Techniki Cieplnej PW (Nowowiejska 21/25) ------------------------------------------
 # Spec docs/landmarks/specs/instytut_techniki_cieplnej.md: 1950s socialist-realist block.
-# Six-storey pale beige front block (20.5 m) on Nowowiejska with light stone rusticated ground
+# Six-storey pale beige front block (24.5 m) on Nowowiejska with light stone rusticated ground
 # floor, strict window grid, central stone portal with three wooden doors, plain frieze (no
 # lettering) and broad front steps, two dark sloping canopies over side entrances, flat-roofed
-# four-storey East and West back wings (14.0 m), and a low industrial hall (9.2 m) with long
-# parallel skylight roof strips filling the courtyard between them.
+# East and West back wings (16.0 m) with tall hall windows and roof monitors, and a low hall
+# (6.0 m) with long parallel glass roof strips filling the courtyard between them.
+# Window refit 2026-11-28 (F's photos): lean kit casements, heights from the LoD2 roofs.
 
 const ITC_NAME := "Instytut Techniki Cieplnej"
 const ITC_WALL := Color("#d8cfb9")         # pale beige render (spec)
@@ -8463,15 +8464,18 @@ const ITC_PORTAL := Color("#ece8de")       # tall stone portal (spec)
 const ITC_TRIM := Color("#f1eee6")         # white frames, ledges and cornice (spec)
 const ITC_ROOF := Color("#5d6266")         # dark grey flat roofs and industrial hall roof (3D Tiles)
 const ITC_ROOF_WEST := Color("#787c80")    # slightly paler grey flat membrane on west back wing (3D Tiles)
-const ITC_SKYLIGHT := Color("#8fa3ad")     # skylight glass strips over industrial hall (3D Tiles)
+const ITC_SKYLIGHT := Color("#62717b")     # dark grey-blue glass roof strips over the hall (3D Tiles, F's photo)
 const ITC_FRAME := Color("#3f4448")        # dark steel skylight framing and roof monitors
 const ITC_GLASS := Color("#4a5660")        # window glass (spec)
 const ITC_DOOR := Color("#6b4a32")         # wooden doors (spec)
 const ITC_CANOPY := Color("#3e4448")       # dark grey-glass canopies (spec)
 const ITC_GLOW := Color("#ffd9a0")         # warm night portal glow (M_LAMP / M_PAVILION)
-const ITC_FRONT_H := 20.5                  # front block eaves height (6 storeys)
-const ITC_BACK_H := 14.0                   # back wings eaves height (4 storeys, flat-roofed)
-const ITC_HALL_H := 9.2                    # courtyard industrial hall eaves height (3D Tiles)
+const ITC_GLASSES := [Color("#4a5660"), Color("#536068"), Color("#434e57"), Color("#59656c")]  # window glass tones
+const ITC_FRONT_H := 24.5                  # front block roof (6 storeys; LoD2 roof level 25 m)
+const ITC_GF_H := 5.0                      # stone ground floor
+const ITC_UPPER_SILLS := [5.95, 9.90, 13.85, 17.80, 21.70]  # four 3.95 m office storeys and the top storey
+const ITC_BACK_H := 16.0                   # back wings roof (LoD2 roof level 16 m, monitors to 18 m)
+const ITC_HALL_H := 6.0                    # courtyard hall eaves (LoD2 roof levels 5 and 7 m)
 
 
 ## Finds Instytut Techniki Cieplnej's OSM outline and registers the `itc` site with a 0.5 m
@@ -8520,26 +8524,10 @@ func _itc_set_frame(m: Dictionary) -> void:
 	kit_face(0.0)
 
 
-## Starts a kit_front along edge a->b oriented so _b aligns with the outward normal `out`.
-func _itc_front_edge(a: Vector2, b: Vector2, out: Vector2) -> float:
-	var dir := (b - a).normalized()
-	if Vector2(-dir.y, dir.x).dot(out) < 0.0:
-		return kit_front(b, a)
-	return kit_front(a, b)
-
-
-## Returns a counter-clockwise copy of `ring` for _prism and _cap.
-func _itc_ccw(ring: PackedVector2Array) -> PackedVector2Array:
-	var out := PackedVector2Array(ring)
-	if Geometry2D.is_polygon_clockwise(out):
-		out.reverse()
-	return out
-
-
 ## Derives ITC's local frame (+u along Nowowiejska E->W, +v outward North) and measures the front
 ## block, wider rear wings and recessed south wall directly from the 33-node OSM outline.
 func _itc_frame(raw: PackedVector2Array) -> Dictionary:
-	var poly := _itc_ccw(raw)
+	var poly := kit_ccw(raw)
 	var n := poly.size()
 	var want_n := Vector2(0.052, -0.999).normalized()
 	var front_pts: Array[Vector2] = []
@@ -8617,9 +8605,10 @@ func _itc_rusticate_piers(u0: float, u1: float, skips: Array, y0: float, y1: flo
 		kit_bands(cur + 0.08, u1 - 0.08, y0, y1, 1.05, ITC_BASE)
 
 
-## Builds ITC's six-storey Nowowiejska front block (0-20.5 m) with light stone ground floor,
-## pale beige upper storeys, strict 19-bay window grid, string courses, crowning cornice, low
-## 2.5 m grey hipped roof and courtyard-facing back panes.
+## Builds ITC's six-storey Nowowiejska front block (0-24.5 m, the LoD2 roof is at 25 m): a light
+## stone ground floor 5.0 m tall, four pale beige office storeys and a shorter top storey, 19 dressed
+## bays in white cross casements (glass varied per window), shade under the cornice and over the
+## ground-floor glass, dressed end faces and plain panes on the courtyard side.
 func _itc_front_block(m: Dictionary, g: float) -> void:
 	_itc_set_frame(m)
 	var fhw: float = m["front_hw"]
@@ -8629,11 +8618,12 @@ func _itc_front_block(m: Dictionary, g: float) -> void:
 	var out_n: Vector2 = m["b"]
 	var a_w: Vector2 = m["a"]
 	var none := Color(0, 0, 0, 0)
-	var ring := _itc_ccw(_urect(-fhw, fhw, v_fb, 0.0))
+	var ring := kit_ccw(_urect(-fhw, fhw, v_fb, 0.0))
 	var top := g + ITC_FRONT_H
-	_prism(ring, g - 0.5, g + 4.5, ITC_BASE, none, M_STONE)
-	_prism(ring, g + 4.5, top, ITC_WALL, ITC_ROOF, M_STONE, M_STONE)
-	kit_ledge_ring(ring, g + 7.68, 0.28, ITC_TRIM, 0.15)
+	var gf := g + ITC_GF_H
+	_prism(ring, g - 0.5, gf, ITC_BASE, none, M_STONE)
+	_prism(ring, gf, top, ITC_WALL, ITC_ROOF, M_STONE, M_STONE)
+	kit_ledge_ring(ring, g + 8.90, 0.28, ITC_TRIM, 0.15)
 	kit_cornice_ring(ring, top - 0.60, ITC_TRIM, 0.60, 0.55)
 	# Low perimeter parapet and small rooftop plant boxes on the flat front block roof (3D Tiles).
 	var pw := 0.45
@@ -8644,21 +8634,30 @@ func _itc_front_block(m: Dictionary, g: float) -> void:
 	_ubox(fhw - pw, fhw, v_fb + pw, -pw, top, top + para_h, ITC_TRIM)
 	for ux: float in [-21.0, -10.5, 0.0, 10.5, 21.0]:
 		_lbox(ux, v_fb * 0.5, 2.2, 1.3, top, top + 0.90, ITC_BASE.darkened(0.08), M_STONE, ITC_ROOF.lightened(0.10))
-	# Nowowiejska north front: 19 strict 3.2 m bays across 63.5 m.
-	var wf := _itc_front_edge(_w(-fhw, 0.0), _w(fhw, 0.0), out_n)
+	# Nowowiejska north front: 19 equal bays (Street View, F's aerial photo).
+	var wf := kit_front_out(_w(-fhw, 0.0), _w(fhw, 0.0), out_n)
 	var cu := wf * 0.5
 	# Split ground-floor string course around the 12 m central portal so nothing z-fights.
-	kit_ledge(0.0, cu - 6.08, g + 4.44, 0.28, ITC_TRIM, 0.14)
-	kit_ledge(cu + 6.08, wf, g + 4.44, 0.28, ITC_TRIM, 0.14)
-	var upper_sills: Array = [g + 5.20, g + 8.40, g + 11.60, g + 14.80, g + 18.00]
-	# Ground floor windows: skip the 3 portal bays (8, 9, 10) and the 2 side-door bays (3, 15).
-	var gf_skip: Array = [Vector2i(3, 0), Vector2i(8, 0), Vector2i(9, 0), Vector2i(10, 0), Vector2i(15, 0)]
-	var bays := kit_window_grid(1.40, wf - 1.40, 19, [g + 1.45], 2.40, Win.SILL, ITC_TRIM, ITC_GLASS, 0.65, gf_skip)
-	# Five upper storeys: strict 19-bay grid with individual white sills and window sashes.
-	for sy_var in upper_sills:
-		var sy := float(sy_var)
-		for bu: float in bays:
-			kit_window(bu, sy, 1.90, Win.SILL, ITC_TRIM, ITC_GLASS, 0.65, ITC_TRIM)
+	kit_ledge(0.0, cu - 6.08, gf - 0.06, 0.28, ITC_TRIM, 0.14)
+	kit_ledge(cu + 6.08, wf, gf - 0.06, 0.28, ITC_TRIM, 0.14)
+	kit_shade(0.0, wf, top - 0.60, 0.45, ITC_WALL)
+	kit_shade(0.0, cu - 6.2, gf - 0.20, 0.30, ITC_BASE)
+	kit_shade(cu + 6.2, wf, gf - 0.20, 0.30, ITC_BASE)
+	var ones: Array = []
+	for k in 19:
+		ones.append(1.0)
+	var bays := kit_rhythm(0.0, wf, ones)
+	# Ground floor: skip the 3 portal bays (8, 9, 10) and the 2 side-door bays (3, 15).
+	var gf_skip: Array = [3, 8, 9, 10, 15]
+	for c in bays.size():
+		if not gf_skip.has(c):
+			kit_casement(bays[c], g + 1.45, 2.60, 0.62, ITC_TRIM, _itc_glass(c, 0), Bars.CROSS, true)
+	# Four office storeys (3.95 m) and a shorter top storey with smaller windows.
+	for r in ITC_UPPER_SILLS.size():
+		var sy: float = g + float(ITC_UPPER_SILLS[r])
+		var wh := 1.85 if r == ITC_UPPER_SILLS.size() - 1 else 2.30
+		for c in bays.size():
+			kit_casement(bays[c], sy, wh, 0.62, ITC_TRIM, _itc_glass(c, r + 1), Bars.CROSS, true)
 	# Rustication grooves on ground-floor stone piers between openings and outside the portal.
 	var band_skips: Array = []
 	for k in bays.size():
@@ -8668,30 +8667,42 @@ func _itc_front_block(m: Dictionary, g: float) -> void:
 		band_skips.append(Vector2(bays[k] - hw_gap, bays[k] + hw_gap))
 	band_skips.append(Vector2(cu - 6.15, cu + 6.15))
 	band_skips.sort_custom(func(x: Vector2, y: Vector2) -> bool: return x.x < y.x)
-	_itc_rusticate_piers(0.10, wf - 0.10, band_skips, g + 1.25, g + 4.35)
+	_itc_rusticate_piers(0.10, wf - 0.10, band_skips, g + 1.25, gf - 0.45)
 	# Save the exact side-entrance bay u-positions in front-block coordinates for the two canopies.
 	m["canopy_u_e"] = -fhw + bays[3]
 	m["canopy_u_w"] = -fhw + bays[15]
 	_itc_set_frame(m)
-	# East and West ends of the six-storey front block (4 bays x 6 storeys).
+	# East and West ends of the front block (4 bays): side faces, dressed windows without sills.
 	for end_cfg: Array in [[-fhw, -a_w], [fhw, a_w]]:
 		var eu: float = end_cfg[0]
 		var out_e: Vector2 = end_cfg[1]
-		var we := _itc_front_edge(_w(eu, v_fb), _w(eu, 0.0), out_e)
-		var e_cols := _spread(1.4, we - 1.4, 4)
-		kit_ledge(0.0, we, g + 4.44, 0.28, ITC_TRIM, 0.14)
-		kit_panes(e_cols, [g + 1.45], 1.30, 2.35, ITC_GLASS, 0.06)
-		kit_panes(e_cols, upper_sills, 1.30, 1.90, ITC_GLASS, 0.06)
+		var we := kit_front_out(_w(eu, v_fb), _w(eu, 0.0), out_e)
+		var e_cols := kit_rhythm(0.0, we, [1.0, 1.0, 1.0, 1.0])
+		kit_ledge(0.0, we, gf - 0.06, 0.28, ITC_TRIM, 0.14)
+		kit_shade(0.0, we, top - 0.60, 0.45, ITC_WALL)
+		for c in e_cols.size():
+			kit_casement(e_cols[c], g + 1.45, 2.60, 0.62, ITC_TRIM, _itc_glass(c + 20, 0), Bars.CROSS, false)
+			for r in ITC_UPPER_SILLS.size():
+				var wh := 1.85 if r == ITC_UPPER_SILLS.size() - 1 else 2.30
+				kit_casement(e_cols[c], g + float(ITC_UPPER_SILLS[r]), wh, 0.62, ITC_TRIM,
+						_itc_glass(c + 20, r + 1), Bars.CROSS, false)
 		_itc_set_frame(m)
-	# South face of the front block: visible panes above the 9.2 m courtyard hall and 14 m side wings.
-	var wc := _itc_front_edge(_w(cu0, v_fb), _w(cu1, v_fb), -out_n)
+	# Courtyard (south) face of the front block: plain panes where it shows over the low hall
+	# (from 6 m) and over the 16 m back wings (top two storeys).
+	var wc := kit_front_out(_w(cu0, v_fb), _w(cu1, v_fb), -out_n)
 	var c_cols := _spread(1.2, wc - 1.2, 8)
-	kit_panes(c_cols, [g + 11.60], 1.30, 1.90, ITC_GLASS, 0.06)
+	kit_panes(c_cols, [g + 9.90, g + 13.85], 1.30, 2.30, ITC_GLASS, 0.06)
 	_itc_set_frame(m)
-	var w_back_top := _itc_front_edge(_w(-fhw, v_fb), _w(fhw, v_fb), -out_n)
+	var w_back_top := kit_front_out(_w(-fhw, v_fb), _w(fhw, v_fb), -out_n)
 	var top_cols := _spread(1.4, w_back_top - 1.4, 18)
-	kit_panes(top_cols, [g + 14.80, g + 18.00], 1.30, 1.90, ITC_GLASS, 0.06)
+	kit_panes(top_cols, [g + 17.80, g + 21.70], 1.30, 2.10, ITC_GLASS, 0.06)
 	_itc_set_frame(m)
+
+
+## One of four close glass tones for the window in column c, row r: a stable hash, so the front
+## does not read as one printed sheet.
+func _itc_glass(c: int, r: int) -> Color:
+	return ITC_GLASSES[absi(hash(Vector2i(c, r))) % ITC_GLASSES.size()]
 
 
 ## Builds ITC's central 12 m pale stone portal on Nowowiejska (0-7.5 m, 0.6 m proud): broad
@@ -8701,7 +8712,7 @@ func _itc_front_block(m: Dictionary, g: float) -> void:
 func _itc_portal(m: Dictionary, g: float) -> void:
 	_itc_set_frame(m)
 	var fhw: float = m["front_hw"]
-	var wf := _itc_front_edge(_w(-fhw, 0.0), _w(fhw, 0.0), m["b"])
+	var wf := kit_front_out(_w(-fhw, 0.0), _w(fhw, 0.0), m["b"])
 	var cu := wf * 0.5
 	var proj := 0.60
 	var hw := 6.0
@@ -8736,7 +8747,7 @@ func _itc_portal(m: Dictionary, g: float) -> void:
 func _itc_canopies(m: Dictionary, g: float) -> void:
 	_itc_set_frame(m)
 	var fhw: float = m["front_hw"]
-	var wf := _itc_front_edge(_w(-fhw, 0.0), _w(fhw, 0.0), m["b"])
+	var wf := kit_front_out(_w(-fhw, 0.0), _w(fhw, 0.0), m["b"])
 	var post_col := ITC_ROOF.darkened(0.18)
 	var c_top := ITC_CANOPY.lightened(0.04)
 	var c_bot := ITC_CANOPY.darkened(0.16)
@@ -8785,8 +8796,9 @@ func _itc_canopies(m: Dictionary, g: float) -> void:
 	_itc_set_frame(m)
 
 
-## Builds ITC's flat-roofed four-storey East and West back wings (0-14.0 m) and the low industrial
-## hall (0-9.2 m) with long parallel skylight roof strips filling the courtyard between them.
+## Builds ITC's flat-roofed East and West back wings (0-16.0 m, LoD2 roofs at 16 m) with tall hall
+## windows over a ground-floor row (F's aerial photos), raised roof monitors to 18 m with a ribbon
+## of small windows along each side, and the low glazed hall (0-6.0 m) between them.
 func _itc_back_wings(m: Dictionary, g: float) -> void:
 	_itc_set_frame(m)
 	var fhw: float = m["front_hw"]
@@ -8801,20 +8813,22 @@ func _itc_back_wings(m: Dictionary, g: float) -> void:
 	var a_w: Vector2 = m["a"]
 	var none := Color(0, 0, 0, 0)
 	var btop := g + ITC_BACK_H
-	# Two flat-roofed four-storey flanking back wings (East and West), tucked 0.25 m into the front block.
-	var east_ring := _itc_ccw(_lpoly([
+	var plinth := g + 4.6
+	# Two flat-roofed flanking back wings (East and West), tucked 0.25 m into the front block.
+	var east_ring := kit_ccw(_lpoly([
 		[u_e, v_fb], [-fhw - 0.05, v_fb], [-fhw - 0.05, v_fb + 0.25], [rec_u0, v_fb + 0.25],
 		[rec_u0, v_s], [u_e, v_s],
 	]))
-	var west_ring := _itc_ccw(_lpoly([
+	var west_ring := kit_ccw(_lpoly([
 		[rec_u1, v_fb + 0.25], [fhw + 0.05, v_fb + 0.25], [fhw + 0.05, v_fb], [u_w, v_fb],
 		[u_w, v_s], [rec_u1, v_s],
 	]))
-	_prism(east_ring, g - 0.5, g + 3.8, ITC_BASE, none, M_STONE)
-	_prism(east_ring, g + 3.8, btop, ITC_WALL, ITC_ROOF, M_STONE, M_STONE)
-	_prism(west_ring, g - 0.5, g + 3.8, ITC_BASE, none, M_STONE)
-	_prism(west_ring, g + 3.8, btop, ITC_WALL, ITC_ROOF_WEST, M_STONE, M_STONE)
-	# Perimeter parapets and long central roof monitors on both flat-roofed back wings (3D Tiles top view).
+	_prism(east_ring, g - 0.5, plinth, ITC_BASE, none, M_STONE)
+	_prism(east_ring, plinth, btop, ITC_WALL, ITC_ROOF, M_STONE, M_STONE)
+	_prism(west_ring, g - 0.5, plinth, ITC_BASE, none, M_STONE)
+	_prism(west_ring, plinth, btop, ITC_WALL, ITC_ROOF_WEST, M_STONE, M_STONE)
+	# Perimeter parapets and the long raised roof monitors (3D Tiles top view, F's hall photo):
+	# 2.0 m tall, a ribbon of small windows down both long sides.
 	var pw := 0.45
 	var para_h := 0.52
 	for wing_cfg: Array in [[u_e, rec_u0, ITC_FRAME, ITC_ROOF.darkened(0.08)],
@@ -8826,10 +8840,16 @@ func _itc_back_wings(m: Dictionary, g: float) -> void:
 		_ubox(wu0, wu0 + pw, v_s, v_fb, btop, btop + para_h, ITC_TRIM)
 		_ubox(wu1 - pw, wu1, v_s, v_fb, btop, btop + para_h, ITC_TRIM)
 		_ubox(wu0 + pw, wu1 - pw, v_s, v_s + pw, btop, btop + para_h, ITC_TRIM)
-		_lbox((wu0 + wu1) * 0.5, (v_s + v_fb) * 0.5, 3.1, (v_fb - v_s) * 0.38,
-				btop, btop + 0.95, mon_wall, M_STONE, mon_top)
-	var rows: Array = [g + 1.20, g + 4.40, g + 7.60, g + 10.80]
-	# Outer faces of the four-storey East and West back wings: cornice, floor band and panes.
+		var mu := (wu0 + wu1) * 0.5
+		var mv := (v_s + v_fb) * 0.5
+		var mhv := (v_fb - v_s) * 0.38
+		_lbox(mu, mv, 3.1, mhv, btop, btop + 2.0, mon_wall, M_STONE, mon_top)
+		for side: float in [-1.0, 1.0]:
+			var mw := kit_front_out(_w(mu + side * 3.1, mv - mhv), _w(mu + side * 3.1, mv + mhv), a_w * side)
+			kit_panes(_spread(0.9, mw - 0.9, 16), [btop + 0.60], 1.15, 0.95, ITC_GLASS, 0.04)
+			_itc_set_frame(m)
+	# Outer faces (side faces, no sills: budget): a ground-floor row and tall hall windows
+	# through two storeys above it.
 	var outer_faces := [
 		[_w(u_e, v_s), _w(u_e, v_fb), -a_w, 17],         # East flank
 		[_w(u_w, v_s), _w(u_w, v_fb), a_w, 17],          # West flank
@@ -8839,32 +8859,38 @@ func _itc_back_wings(m: Dictionary, g: float) -> void:
 		[_w(rec_u1, v_s), _w(rec_u1, rec_v), -a_w, 1],   # Short inner SW south return
 	]
 	for of: Array in outer_faces:
-		var wo := _itc_front_edge(of[0], of[1], of[2])
-		var cols := _spread(minf(1.1, wo * 0.28), wo - minf(1.1, wo * 0.28), int(of[3]))
-		kit_ledge(0.0, wo, g + 3.76, 0.24, ITC_TRIM, 0.13)
+		var wo := kit_front_out(of[0], of[1], of[2])
+		var ones: Array = []
+		for k in int(of[3]):
+			ones.append(1.0)
+		var cols := kit_rhythm(0.0, wo, ones)
+		kit_ledge(0.0, wo, plinth - 0.04, 0.24, ITC_TRIM, 0.13)
 		kit_cornice(minf(0.50, wo * 0.15), wo - minf(0.50, wo * 0.15), btop - 0.45, ITC_TRIM, 0.45, 0.42)
-		kit_panes(cols, rows, 1.30, 1.90, ITC_GLASS, 0.06)
+		kit_shade(0.0, wo, btop - 0.45, 0.40, ITC_WALL)
+		var hw := minf(0.80, wo * 0.3)
+		for c in cols.size():
+			kit_casement(cols[c], g + 1.10, 2.80, hw, ITC_TRIM, _itc_glass(c + 40, 0), Bars.MULLION, false)
+			kit_casement(cols[c], g + 5.40, 8.40, hw, ITC_TRIM, _itc_glass(c + 40, 1), Bars.GRID, false)
 		_itc_set_frame(m)
 	# Short North-facing shoulders where the wider back wings step out past the front block.
 	for sh: Array in [[u_e, -fhw], [fhw, u_w]]:
-		var wsh := _itc_front_edge(_w(sh[0], v_fb), _w(sh[1], v_fb), out_n)
-		kit_ledge(0.0, wsh, g + 3.76, 0.24, ITC_TRIM, 0.13)
+		var wsh := kit_front_out(_w(sh[0], v_fb), _w(sh[1], v_fb), out_n)
+		kit_ledge(0.0, wsh, plinth - 0.04, 0.24, ITC_TRIM, 0.13)
 		kit_cornice(0.45, wsh - 0.45, btop - 0.45, ITC_TRIM, 0.45, 0.42)
 		_itc_set_frame(m)
-	# Visible upper storey of inner courtyard walls (above the 9.2 m industrial hall).
+	# Inner courtyard walls above the 6 m hall: plain tall panes in the wings' rhythm.
 	for cf: Array in [[_w(rec_u0, rec_v), _w(rec_u0, v_fb), a_w], [_w(rec_u1, rec_v), _w(rec_u1, v_fb), -a_w]]:
-		var wc := _itc_front_edge(cf[0], cf[1], cf[2])
+		var wc := kit_front_out(cf[0], cf[1], cf[2])
 		var cols := _spread(1.4, wc - 1.4, 14)
 		kit_ledge(0.2, wc - 0.2, btop - 0.32, 0.32, ITC_TRIM, 0.24)
-		kit_panes(cols, [g + 10.80], 1.30, 1.90, ITC_GLASS, 0.06)
+		kit_panes(cols, [g + 7.00], 1.50, 6.60, ITC_GLASS, 0.06)
 		_itc_set_frame(m)
-	# Low industrial hall with parallel skylight strips filling the courtyard between the back wings.
 	_itc_hall(m, g)
 
 
-## Builds ITC's low industrial hall (0-9.2 m) filling the courtyard between the East and West back
-## wings, with long parallel pitched skylight roof strips (glass #8fa3ad over dark grey #5d6266),
-## a central mechanical penthouse box, and an industrial glazed south elevation.
+## Builds ITC's low hall (0-6.0 m, LoD2 roof levels 5 and 7 m) filling the courtyard between the
+## back wings: parallel pitched glass roof strips in dark grey-blue (3D Tiles top view), a
+## penthouse box, and a glazed south gable wall in a dark steel grid toward the yard (F's photo).
 func _itc_hall(m: Dictionary, g: float) -> void:
 	_itc_set_frame(m)
 	var rec_u0: float = m["rec_u0"]
@@ -8873,34 +8899,32 @@ func _itc_hall(m: Dictionary, g: float) -> void:
 	var v_fb: float = m["v_fb"]
 	var out_n: Vector2 = m["b"]
 	var htop := g + ITC_HALL_H
-	var none := Color(0, 0, 0, 0)
-	# Solid hall body spanning the full courtyard between the East and West wings (rec_u0..rec_u1).
-	var hall_ring := _itc_ccw(_urect(rec_u0, rec_u1, rec_v, v_fb))
-	_prism(hall_ring, g - 0.5, g + 3.8, ITC_BASE, none, M_STONE)
-	_prism(hall_ring, g + 3.8, htop, ITC_WALL, ITC_ROOF, M_STONE, M_STONE)
-	# Low parapet along the south edge of the industrial hall roof.
+	var hall_ring := kit_ccw(_urect(rec_u0, rec_u1, rec_v, v_fb))
+	_prism(hall_ring, g - 0.5, htop, ITC_WALL, ITC_ROOF, M_STONE, M_STONE)
+	# Low parapet along the south edge of the hall roof.
 	_ubox(rec_u0, rec_u1, rec_v, rec_v + 0.45, htop, htop + 0.48, ITC_TRIM)
-	# South industrial hall facade: wide factory window panes and cornice band.
-	var ws := _itc_front_edge(_w(rec_u0, rec_v), _w(rec_u1, rec_v), -out_n)
-	var scols := _spread(1.6, ws - 1.6, 6)
-	kit_ledge(0.1, ws - 0.1, g + 3.76, 0.24, ITC_TRIM, 0.13)
+	# Glazed south wall: seven tall gridded bays in dark steel across the yard end.
+	var ws := kit_front_out(_w(rec_u0, rec_v), _w(rec_u1, rec_v), -out_n)
 	kit_ledge(0.1, ws - 0.1, htop - 0.34, 0.34, ITC_TRIM, 0.22)
-	kit_panes(scols, [g + 1.35, g + 5.15], 2.55, 2.35, ITC_GLASS, 0.06)
+	kit_shade(0.1, ws - 0.1, htop - 0.34, 0.30, ITC_WALL)
+	var g_cols := kit_rhythm(0.6, ws - 0.6, [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
+	var g_hw := minf(1.55, (ws - 1.2) / 14.0 - 0.12)
+	for c in g_cols.size():
+		kit_casement(g_cols[c], g + 0.45, 4.85, g_hw, ITC_FRAME, _itc_glass(c + 60, 0), Bars.GRID, false)
 	_itc_set_frame(m)
-	# Seven full-width long parallel skylight roof strips running East-West across the main hall bay.
+	# Seven long parallel glass roof strips running East-West across the hall.
 	var su0 := rec_u0 + 1.20
 	var su1 := rec_u1 - 1.20
 	var n_strips := 7
 	for k in n_strips:
 		var cv := lerpf(rec_v + 5.6, rec_v + 35.6, float(k) / float(n_strips - 1))
-		_itc_skylight_strip(su0, su1, cv, 1.62, htop, 1.80)
-	# Raised mechanical/ventilation penthouse box in the northern half of the hall, flanked by two
-	# shorter skylight strips (matching the 3D Tiles top view).
+		_itc_skylight_strip(su0, su1, cv, 1.62, htop, 1.50)
+	# Raised plant penthouse in the northern half of the hall, flanked by two shorter strips.
 	var cu := (rec_u0 + rec_u1) * 0.5
 	var pent_v := rec_v + 41.6
 	_lbox(cu, pent_v, 5.2, 3.8, htop, htop + 3.25, ITC_BASE.darkened(0.08), M_STONE, ITC_ROOF.lightened(0.06))
-	_itc_skylight_strip(su0, cu - 6.0, pent_v, 1.48, htop, 1.55)
-	_itc_skylight_strip(cu + 6.0, su1, pent_v, 1.48, htop, 1.55)
+	_itc_skylight_strip(su0, cu - 6.0, pent_v, 1.48, htop, 1.30)
+	_itc_skylight_strip(cu + 6.0, su1, pent_v, 1.48, htop, 1.30)
 	# Two low plant units on the northern flat hall deck between the penthouse and the front block.
 	for du: float in [-7.5, 7.5]:
 		_lbox(cu + du, v_fb - 5.2, 2.8, 2.1, htop, htop + 1.15, ITC_FRAME.lightened(0.12), M_STONE, ITC_ROOF)
