@@ -1,96 +1,125 @@
 # Stadion Leguminy (Legia's ground, Łazienkowska): spec
 
-Site key `legia` (`_find_legia`, `_build_legia` in `game/scripts/landmarks/ujazdow.gd`). First
-written 2026-11-01 in a cloud thread from `centrum.json` alone. Rewritten 2026-11-15 in a cloud
-thread from twelve Mapillary street photos (CC BY-SA 4.0, 2019 to 2025, reference only, never
-shipped) of the north and north-east fronts along Łazienkowska, in `refs/legia/street/`. The
-south and west fronts, the stands and the roof from above are not in them: those parts are
-estimates. Massing from the mapped 27 m outline (about 165 by 205 m), unchanged. The name is the
-parody "Stadion Leguminy" (the club name is a brand).
+Site key `legia` (`_find_legia`, `_build_legia` and its helpers in
+`game/scripts/landmarks/ujazdow.gd`). First written 2026-11-01 from `centrum.json` alone,
+rewritten 2026-11-15 from twelve Mapillary street photos of the Łazienkowska fronts, and
+rewritten again 2026-11-28 **shape first from 3D Tiles** (Cesium ion, `tools/tiles3d/render.mjs`:
+eight orbits at pitch -30, four square-on faces, the top view; `refs/legia/3dtiles/`, reference
+only, never committed, shipped, traced or posted). The name is the parody "Stadion Leguminy" (the
+club name and crest are a brand: no crest, no real lettering).
 
 ## 1. Identity
 
-1. A roofed four-sided bowl with cut corners, long axis about north-south (all photos).
-2. The roof's edge is the signature: a row of white membrane tents, peak after peak, on a dark
-   steel truss that overhangs the facade (every photo of the north front).
-3. Under it, the open concourse behind tall light grey columns, in shadow, with big green and
-   white banners hung between them (1357191621960202, 289530189548905, 499505714713979).
-4. A light grey concrete podium two floors high with a row of windows along the street
-   (1009753391008916, 1357191621960202).
-5. Glass at the corners, white fins on it (289530189548905, the north-east corner).
+1. A rectangular roofed bowl, long axis about north-south (top view).
+2. The roof is the signature: one full rectangle of white **folded plates** about 20 m wide all
+   round, the outer edge a zigzag in plan and in height, a diagonal ridge to each corner, and a
+   dark grey polycarbonate band round the hole over the pitch (top view, every orbit).
+3. Under the zigzag eave a dark upper band (dark glass and grey cladding; dark red on the north
+   side), a white fascia, the open concourse behind slim white columns, banners between them
+   (faces 000, 180, 270).
+4. The whole bowl stands on a podium deck about 7.5 m over Łazienkowska, whose north front is a
+   row of shop and office bays (face 180); on the east and south the deck is the plaza, with
+   concrete stair blocks between the columns (faces 000, 270).
+5. On the west the kept pre-war main stand front: three storeys of light grey wall in three
+   wings, tall windows on two floors and small square ones on top (face 090).
 
-## 2. Massing (heights over the lowest ground under the outline)
+## 2. Massing (heights over the pitch, which lies at street level)
 
-The mapped outline, unchanged, for the facade and the collision. The 20 m west part and the
-5.4 m footprint stay dropped with the zone, as before. The roof reaches 1.035 x the outline
-(about 4 m over the facade) and peaks at 31.5 m; the bowl inside as before.
+3D check: refs/legia/3dtiles/legia_top.png 2026-11-28, with the map's outlines drawn over it in the right
+projection, `refs/legia/work/overlay_top.png`) and the four face views (scale from the 20 m roof
+folds and the camera's range).
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| roof plan | 27 m octagon, 165 x 202 m with 21 m cut corners | a full rectangle about 160 x 200 m, square corners, ridges at the edge | model: rectangle 160 x 200 m (LEGIA_ROOF), corners not cut |
+| roof heights | one height, 27 m | eave valleys about 22.5 m, ridges and the inner fold line about 27 m | model: valleys 22.5, ridges 27 (corners 27.6), fold line 27.5, hole 26.6 |
+| roof hole | the 5.4 m outline's hole, about 80 x 124 m | the same, inside a dark band about 10 m wide | model: hole 80 x 124 m, band to 100 x 144 m |
+| facade | the octagon, 152 x 193 m | the octagon's long edges under the eave valleys; cut corners under the roof's square corners | kept: concourse and glass corners on the octagon; the upper band on the valleys' rectangle |
+| podium deck | 5.4 m outline, about 176 x 211 m | the plaza and the north podium at about 7.5 m | model: deck 175.5 x 211 m at 7.5 m (the DTM agrees: 7.4 m) |
+| main stand (west) | 20 m outline, 8 x 114 m out of the octagon | three storeys to about 14.5 m, a set-back top to 16.5 m | model: 14.5 m + parapet 16.5 m (the map's 20 m is the stand behind it) |
+| fascia | none | a white band about 10.5 m over the deck | model: 17 to 18 m |
+| first build's tents | 31.5 m peaks | none (folded plates, highest 27 m) | removed |
+
+Neighbours in the zone, checked on the top view: the training pitches and the two air domes to
+the west and south-west, the Łazienkowska car park to the north and the east plaza's lawns stay
+their own (the zone holds only the octagon and the deck rectangle, whose mapped parts are the
+stadium's own: the 5.4 m deck and the 20 m main stand).
 
 ## 3. Facade, base to top
 
-- **Podium** (long fronts): the kit's punched skin (S_PUNCHED) in light grey concrete #c9cccb, 0
-  to 8.5 m, a ledge on top.
-- **Concourse**: a dark recess (#2c3136) 3 % of the radius in (about 3 m), 8.5 to 24.5 m.
-- **Columns**: 1.2 m square, light grey (#d9dbda, sides #b9bcbc), at every tent's valley (about
-  12 m), 8.5 to 24.5 m.
-- **Banners**: every third bay, 8 m tall (11 to 19 m), green #2b6e3f and white #eef0ec in turn.
-- **Corners** (the short slanted edges): glass #3a4652 (M_GLASS) from the ground to 24.5 m.
-- **Sign**: LEGUMINA in green neon, 15 m up, on the longest south and east fronts.
+- **Deck front** (north, Łazienkowska): concrete #c9cccb, 15 shop and office bays in a rhythm of
+  seven, a gap, seven (dark glass #2b3237, lit from inside at night, a concrete lintel), the
+  deck's shade over them.
+- **Concourse** (7.5 to 18 m): a dark recess #2c3136 3 m in; slim white columns (0.9 m) under
+  every roof valley, about 20 m apart; green #2b6e3f and white banners on every third bay; on
+  the east and south fronts concrete stair blocks (8 x 3.6 x 3.4 m, #7b7570) between the
+  columns; a lit strip under the fascia (the concourse lights).
+- **Cut corners**: dark glass #3a4652 (M_GLASS) from the deck to the fascia.
+- **Fascia**: a white band #f6f7f4 1.1 m deep at 17 to 18 m round the upper band's rectangle,
+  its soffit closing the corners over the glass.
+- **Upper band** (18 m up to the plates): dark glass and cladding #3c454e, #5a3a34 on the north,
+  its top following the zigzag eave.
+- **Main stand front** (west): wall #d8d9d5 over a base band #c3aea8 to 1.8 m; `kit_rhythm` of
+  three wings, 11 + 10 + 11 bays with two blind gaps; `kit_casements` (white frames #f1f1ee, no
+  bars, 2.6 m tall, sills at 2.3 and 6.2 m) and small `kit_panes` (0.9 m) at 11.2 m; `kit_shade`
+  under the cornice at 14.5 m; a set-back parapet to 16.5 m.
+- **Sign**: LEGUMINA in green neon, 42 m wide, on the upper band of the north and east fronts.
 
 ## 4. Roof
 
-- **Truss**: a steel band #4b5259 at the eave, 24.5 to 26 m, its underside dark.
-- **Tents**: one a bay along every edge, a low pyramid from the eave (26 m) to the valley line
-  (0.9 x the outline), peaking at 31.5 m 30 % of the way in; neighbours meet in a valley.
-  White #f6f6f3 to the street, #e3e5e4 to the pitch (M_MEMBRANE).
-- **Inner membrane**: from the valley line (26 m) down to a rounded rectangle about 160 by
-  122 m round the pitch (24 m), its last 5 m grey-blue.
-- **Floodlights**: a lit strip under the inner edge, all round (M_LAMP). The photos show no
-  corner masts, so the four 46 m masts of the first build are gone.
+Four sides, each from the inner fold line (100 x 144 m, 27.5 m) out to the outer rectangle
+(160 x 200 m): N = round(side / 20 m) folds, 2N plate pairs of two triangles. Ridges on the
+rectangle at 27 m (corners 27.6 m, the diagonals are ridges); valleys 5 m in at 22.5 m. White
+#f6f6f3 and #e8eae7 in turn (M_MEMBRANE). The polycarbonate band #6d7880 from the fold line down
+to the hole (26.6 m); a dark rim #3b4046 round the hole; the floodlight strip under it (M_LAMP).
 
 ## 5. Colour and material
 
-Podium #c9cccb (S_PUNCHED skin); recess #2c3136, columns #d9dbda and #b9bcbc, truss #4b5259,
-banners #2b6e3f and #eef0ec, apron #b6b4ac, seats white, green and red, pitch stripes #5a9643
-and #4f8a3a (M_STONE); corner glass #3a4652 (M_GLASS); tents and inner membrane (M_MEMBRANE);
-floodlights #fff1c9 (M_LAMP). No new material.
+Wall / accent / frame: the stadium's three colours are the white roof and fascia, the dark grey
+upper band and recess, and the club green of seats and banners; the main stand is light grey
+#d8d9d5 with white frames and a pinkish base. Materials M_STONE, M_MEMBRANE, M_GLASS, M_LAMP,
+M_PAVILION; no new material.
 
 ## 6. Ground and night
 
-An apron 4 m round the outline (-1.5 to 0.25 m) meets the street. It is now a band and not a
-full cap: the full cap lay 15 cm under the pitch and hid the grass in the game's depth buffer,
-so the first build's pitch never showed. Collision is the mapped outline's. At night the
-floodlight strip and the two LEGUMINA signs are lit.
+The deck replaces the old apron and meets the raised plaza on the east and south (the DTM has
+the deck at 7.4 m there). Car walls on the deck's edge and on the octagon. At night: the
+floodlight strip, the concourse strip, the lit shop glass on the north, the main stand's
+windows by chance, the corner glass and the two LEGUMINA signs.
 
 ## 7. Detail level and budget
 
-L2 (the city's second stadium, a big landmark south-east of the centre, seen from Łazienkowska
-and the Trasa). 762 triangles, budget 950 (check_mesh_quality BUDGET "legia"); 0 z-fights; no
-draw call, no shader change (building.gdshader stays 501 of 505).
+L2 (the city's second stadium). Budget 2,000 triangles, set from the plan before the build
+(check_mesh_quality BUDGET "legia"): roof plates about 300, upper band about 150, deck and north
+bays about 120, main stand front about 520, columns, banners and stair blocks about 350, bowl
+and pitch about 150. Built: 1,258 triangles; 0 z-fights; one mesh in the shared building
+material, no draw call added.
 
 ## 8. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| apron | prism sides + band | outline + 4 m | round the outline | M_STONE #b6b4ac | 6 ground |
-| podium | walls | 0 to 8.5 m | long fronts | S_PUNCHED #c9cccb | 1.4 podium |
-| ledge | band | outline to 0.97 x | 8.5 m | M_STONE | 1.4 podium |
-| recess | walls | 8.5 to 24.5 m | 0.97 x the outline | M_STONE #2c3136 | 1.3 concourse |
-| columns | three walls each | 1.2 m, 8.5 to 24.5 m | every 12 m on the long fronts | M_STONE #d9dbda | 1.3 concourse |
-| banners | panels | 8 m tall | every third bay, 11 to 19 m | M_STONE green, white | 1.3 banners |
-| corners | walls | 0 to 24.5 m | the cut corners | M_GLASS #3a4652 | 1.5 glass corners |
-| truss | wall + soffit | 24.5 to 26 m | the eave, 1.035 x | M_STONE #4b5259 | 1.2 roof |
-| tents | 4 triangles each | a bay, peak 31.5 m | eave to 0.9 x | M_MEMBRANE white | 1.2 roof |
-| membrane | sloped ring | 26 to 24 m | 0.9 x to 160 x 122 m | M_MEMBRANE | 1.2 roof |
-| floodlights | strip | 0.7 m | under the inner edge | M_LAMP #fff1c9 | 6 night |
-| tiers | stepped rings | 1.2 to 23.5 m | round the pitch | M_STONE seats | 1.1 bowl |
+| deck | prism + capped ring | 175.5 x 211 m, 0 to 7.5 m | round the bowl | M_STONE #c9cccb, top #b6b4ac | 1.4 podium |
+| north bays | flat glass + lintels | 15 bays, 0.3 to 4.25 m | deck's north front | M_PAVILION #2b3237 | 1.4 podium |
+| main stand | box + parapet + kit casements and panes | 8 x 114 m, to 14.5 and 16.5 m | west, out of the octagon | M_STONE #d8d9d5 | 1.5 main stand |
+| recess | walls | 7.5 to 18 m | octagon 3 m in | M_STONE #2c3136 | 1.3 concourse |
+| concourse lights | strip | 0.4 m | under the fascia on the recess | M_LAMP | 6 night |
+| corners | walls | 7.5 to 18 m | the cut corners | M_GLASS #3a4652 | 1.3 corners |
+| columns | two walls each | 0.9 m, 7.5 to 16.9 m | under each valley | M_STONE #e2e4e2 | 1.3 concourse |
+| banners | panels | 6.5 m tall | every third bay | M_STONE green, white | 1.3 banners |
+| stair blocks | prisms | 8 x 3.6 x 3.4 m | east and south fronts, one a bay | M_STONE #7b7570 | 1.4 plaza |
+| fascia | prism + soffit | 1.1 m | 17 to 18 m, valleys' rectangle | M_STONE #f6f7f4 | 1.3 fascia |
+| upper band | quads | 18 m to the plates | valleys' rectangle | M_STONE #3c454e, north #5a3a34 | 1.3 upper band |
+| plates | 2 triangles each | about 10 m a half fold | fold line to the zigzag eave | M_MEMBRANE white | 1.2 roof |
+| polycarbonate | quads | 10 m wide | fold line to the hole | M_STONE #6d7880 | 1.2 roof |
+| rim + floodlights | strips | 1.6 m, 0.6 m | round the hole | M_STONE #3b4046, M_LAMP | 6 night |
+| tiers | stepped rings | 0.4 to 22 m | round the pitch | M_STONE green seats | 1.1 bowl |
 | pitch | slab + stripes + lines | 105 x 68 m | the centre, on the axis | M_STONE | 1.1 bowl |
-| signs | neon word | 0.55 of the front, max 60 m | south and east fronts, 15 m | M_LAMP | 6 night |
+| signs | neon word | 42 m | north and east upper band, 20 m | neon | 6 night |
 
 ## 9. Not built, and what only the phone can show
 
-- The banners' sponsors and pictures, the red, white and green rings on the ground-floor pillars,
-  the stairs inside the concourse, the white fins on the corner glass, the roof's struts.
-- The seats' real colours and the stands' shape (no photo from inside); the south and west
-  fronts (no photo).
-- Phone: whether the tent edge reads as peaks at the game's zoom, and whether the green pitch and
-  the banners read.
+- The V struts under the eave, the banners' pictures and sponsors, the mural on the east
+  concourse, the stairs inside, the club lettering in the seats (a brand), the screens.
+- Phone: whether the zigzag eave and the folded plates read at the driving zoom, and whether the
+  north deck's lit shop bays and the concourse strip read at night.
