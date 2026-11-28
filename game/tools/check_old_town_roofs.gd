@@ -1,8 +1,11 @@
 extends SceneTree
 ## The Old Town's roof detail (scripts/old_town_roofs.gd): a dormer and now and then a chimney
 ## on a big pitched roof triangle, none on a small or a flat one; every piece stays on or above
-## the slope, faces outward, and stays small (the budget: no more than 40 vertices a slope);
-## Mariensztat counts as a historic district (map_builder MARIENSZTAT).
+## the slope, faces outward, and stays small (the budget: no more than 160 vertices a slope, a row of three dormers);
+## Mariensztat counts as a historic district (map_builder MARIENSZTAT). Every piece is wound
+## clockwise seen from outside (Godot's front face; the roofs pass of 2026-11-28 found them all
+## wound the other way, lit from inside). The firewalls between two houses (OldTownRoofs.firewall,
+## map_builder _party_firewalls) stand over both slopes, follow the ridge, and stay small.
 ##   godot --headless --path game --script res://tools/check_old_town_roofs.gd
 
 var failed := 0
@@ -33,16 +36,18 @@ func _initialize() -> void:
 		var pos: PackedVector3Array = d["pos"]
 		var nrm: PackedVector3Array = d["nrm"]
 		_expect(pos.size() % 3 == 0 and pos.size() == nrm.size() and pos.size() == (d["col"] as PackedColorArray).size(), "arrays agree")
-		_expect(pos.size() <= 120, "a slope's dress stays small (%d vertices)" % pos.size())
+		_expect(pos.size() <= 160, "a slope's dress stays small (%d vertices)" % pos.size())
 		slopes += 1
-		if pos.size() > 48:
-			chimneys += 1
+		for t in range(0, pos.size(), 3):
+			if nrm[t].y > 0.999:  # only a chimney's cap lies flat
+				chimneys += 1
+				break
 		for i in pos.size():
 			# On or above the roof plane, bar a chimney's foot (under it, hidden by the slope).
 			_expect((pos[i] - p0).dot(n) > -0.7, "nothing sinks under the roof: %s" % pos[i])
 		for t in range(0, pos.size(), 3):
 			var face := (pos[t + 1] - pos[t]).cross(pos[t + 2] - pos[t]).normalized()
-			_expect(face.dot(nrm[t]) > 0.99, "winding matches the normal")
+			_expect(face.dot(nrm[t]) < -0.99, "wound clockwise round the normal (front face)")
 	_expect(chimneys > 0 and chimneys < slopes, "some slopes, not all, get a chimney (%d of %d)" % [chimneys, slopes])
 	# G7: the dress varies: some slopes bare, most dressed, and many different shapes and sizes.
 	_expect(bare > 3 and bare < 40, "a few slopes stay bare (%d of 120)" % bare)
@@ -75,7 +80,7 @@ func _initialize() -> void:
 		_expect(top > 2.5 and top < 5.0, "gable rises 2.5 to 5 m (%.1f)" % top)
 		for t in range(0, gp.size(), 3):
 			var gf := (gp[t + 1] - gp[t]).cross(gp[t + 2] - gp[t]).normalized()
-			_expect(gf.dot(gm[t]) > 0.99, "gable winding matches the normal")
+			_expect(gf.dot(gm[t]) < -0.99, "gable wound clockwise round the normal")
 	_expect(OldTownRoofs.gable(ga, ga + Vector3(3, 0, 0), gn, wall, 0.3).is_empty(), "a 3 m front takes none")
 	# Plac Zamkowy's gables: the three kinds (stepped, pediment, curved) by seed, each solid,
 	# on its wall, wound outward, rising a believable height; a 3 m front takes none.
@@ -95,7 +100,7 @@ func _initialize() -> void:
 		kinds[int(fposmod(sd * 17.0, 1.0) * 3.0)] = true
 		for t in range(0, pp.size(), 3):
 			var pf := (pp[t + 1] - pp[t]).cross(pp[t + 2] - pp[t]).normalized()
-			_expect(pf.dot(pn[t]) > 0.99, "plac gable winding matches the normal")
+			_expect(pf.dot(pn[t]) < -0.99, "plac gable wound clockwise round the normal")
 	_expect(kinds.size() == 3, "the test seeds cover all three plac gable kinds (%d)" % kinds.size())
 	_expect(OldTownRoofs.plac_gable(ga, ga + Vector3(3, 0, 0), gn, wall, 0.3).is_empty(), "plac: a 3 m front takes none")
 	# Through the builder: a 20 m east-side wall facing the square takes gables in the dress arrays.
@@ -135,10 +140,74 @@ func _initialize() -> void:
 			PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]), PackedByteArray([0]))
 	_expect(not (marien[0] as PackedColorArray)[0].is_equal_approx(Color.WHITE), "a Mariensztat roof takes its tiles")
 	_expect((marien[2]["pos"] as PackedVector3Array).size() > 0, "a Mariensztat roof takes a dormer")
+	_check_firewalls(mb)
 	mb.free()
 	if failed == 0:
 		print("check_old_town_roofs: OK")
 	quit(failed)
+
+
+## Firewalls: a gabled profile (eaves 10 m, ridge 14 m) simplifies to three points and stands
+## over it; through the builder, two Old Town houses side by side under one LoD2 gable roof get
+## one wall on their shared edge, none on their outer edges.
+func _check_firewalls(mb) -> void:
+	var tops: Array[Vector3] = []
+	var lows: Array[float] = []
+	for i in 13:
+		var z := float(i)
+		var y := 10.0 + 4.0 * (1.0 - absf(z - 6.0) / 6.0)
+		tops.append(Vector3(0.0, y, z))
+		lows.append(y - 0.1)
+	_expect(OldTownRoofs._simplify(tops).size() == 3, "a gable's profile keeps three points")
+	var fw := OldTownRoofs.firewall(tops, lows, 0.4)
+	var fp: PackedVector3Array = fw["pos"]
+	var fn: PackedVector3Array = fw["nrm"]
+	_expect(fp.size() > 0 and fp.size() <= 3 * 50, "a firewall stays small (%d vertices)" % fp.size())
+	var highest := -INF
+	for t in range(0, fp.size(), 3):
+		var face := (fp[t + 1] - fp[t]).cross(fp[t + 2] - fp[t]).normalized()
+		_expect(face.dot(fn[t]) < -0.99, "firewall wound clockwise round the normal")
+	for q in fp:
+		highest = maxf(highest, q.y)
+		_expect(absf(q.x) < 1.0, "the firewall stays on its edge: %s" % q)
+	_expect(highest > 14.3 and highest < 16.5, "a chimney stack stands on the ridge (%.1f m)" % highest)
+	# Through the builder: houses x -810..-800 and -800..-790 at z -1770..-1758, ridge along x at z -1764.
+	var rp := PackedVector3Array()
+	var e0 := -1770.0
+	var e1 := -1758.0
+	var ridge := -1764.0
+	for quad: Array in [[Vector3(-810, 10, e0), Vector3(-790, 10, e0), Vector3(-790, 14, ridge), Vector3(-810, 14, ridge)],
+			[Vector3(-810, 14, ridge), Vector3(-790, 14, ridge), Vector3(-790, 10, e1), Vector3(-810, 10, e1)]]:
+		for tri: Array in [[0, 1, 2], [0, 2, 3]]:
+			var a: Vector3 = quad[tri[0]]
+			var b: Vector3 = quad[tri[1]]
+			var c: Vector3 = quad[tri[2]]
+			if (b - a).cross(c - a).y < 0.0:
+				var t := b
+				b = c
+				c = t
+			rp.append_array([a, b, c])
+	var rn := PackedVector3Array()
+	var rc := PackedColorArray()
+	var ru := PackedVector2Array()
+	for t in range(0, rp.size(), 3):
+		var n := (rp[t + 1] - rp[t]).cross(rp[t + 2] - rp[t]).normalized()
+		for k in 3:
+			rn.append(n)
+			rc.append(Color.WHITE)
+			ru.append(Vector2(0.3, -1.0))
+	mb.data = {"buildings": [
+		{"p": [-810, e0, -800, e0, -800, e1, -810, e1], "c": "", "kind": "apartments", "h": 14, "mh": 0, "rc": "", "name": ""},
+		{"p": [-800, e0, -790, e0, -790, e1, -800, e1], "c": "", "kind": "apartments", "h": 14, "mh": 0, "rc": "", "name": ""}]}
+	var mb_out: Array = mb._tenement_facades(rp, rn, rc, ru, PackedByteArray([0, 0, 0, 0]))
+	var dp: PackedVector3Array = mb_out[2]["pos"]
+	var on_edge := 0
+	for q in dp:
+		if absf(q.x + 800.0) < 0.5 and q.y > 14.2:
+			on_edge += 1
+	_expect(on_edge > 0, "the shared edge takes a firewall over the ridge")
+	for q in dp:
+		_expect(absf(q.x + 810.0) > 0.3 and absf(q.x + 790.0) > 0.3 or q.y < 14.0, "no firewall on an outer edge: %s" % q)
 
 
 func _expect(ok: bool, what: String) -> void:
