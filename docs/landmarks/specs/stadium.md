@@ -38,7 +38,7 @@ radius); the pitch at the terrain under the centre.
 | Skin | from 0.965 x the inner masts' radius at the crest to 0.62 of the way to the outer masts | crest to 41 m, belly at 45 % | OSM rings 22-44 m, 269 x 286 to 289 x 307 m |
 | Roof rim | 1.5 m outside the outer masts | 42.4 to 46.2 m | OSM ring h 46.2, mh 44 (292 x 308 m) |
 | Roof membrane | from 1.5 m inside the outer masts to the opening | 44 m falling to 40.5 m | OSM roof h 44.5 |
-| Opening | rounded rectangle 140 x 108 m (power 4) along the pitch | 40.5 m | OSM 133 x 146 m blue part at 44.6 (the closed roof) |
+| Opening | rounded rectangle 124 x 92 m (power 4) along the pitch (3D Tiles 2026-11-28; was 140 x 108) | 40.5 m | the polycarbonate band's inner edge in the 3D Tiles top view |
 | Upper tier | from a rounded rectangle 162 x 124 m to 0.86 x the inner masts' radius | 19 to 38.5 m | OSM steps h 38.5, mh 19 |
 | Boxes | rounded rectangle 162 x 124 m | 13 to 19 m | between the tiers |
 | Lower tier | rounded rectangle 122 x 84 m to 156 x 118 m | 1.4 to 13 m | the pitch with its run-off |
@@ -46,6 +46,27 @@ radius); the pitch at the terrain under the centre.
 | Hub | 10-sided ring, 15.6 m across | 37 to 43 m | OSM part h 43, mh 37 |
 | Folded roof | 10-sided drum, 21 m across, cones above and below | 51.5 to 63.5 m | OSM part h 63, mh 55 |
 | Needle | 10-sided spindle, 2 m at the hub to 0.6 m at the tip | 30 to 100.5 m | OSM part h 100, mh 30, red top |
+
+3D check: refs/narodowy/3dtiles/narodowy_top.png 2026-11-28 (Cesium ion: eight orbits at pitch
+-30, four faces, the top; the 72 mapped mast pairs and the model's opening drawn over the top view
+in its projection, `refs/narodowy/overlay_top.png`; dark-band widths sampled along and across
+the pitch's axis; heights from the face views' near-side ratios over the crest, 14 m over the
+street by the terrain).
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| masts (plan) | 72 inner and 72 outer, radius 121.7 to 152.2 | the spike tips sit on the mapped outer points all round | kept |
+| axis | masts' principal axis, 58.3° | the opening's long axis on the same line | kept |
+| skin and roof edge | rings 22-44 m, rim 46.2 | roof edge about 0.62 of a near spike's height over the crest (model 0.65) | kept |
+| spikes | 44 to 60 m | as mapped within the views' accuracy | kept |
+| opening | OSM blue part 133 x 146 (the closed roof) | dark band 62-67 m along, 45-50 m across from the centre, diagonal 58-60 m (power about 4) | **fixed**: opening 124 x 92 m (STADIUM_OPEN), was 140 x 108 |
+| polycarbonate band | none | about 5 m wide, dark grey | **fixed**: 5 m, #46525c / #4e5a64 (was 7 m grey-blue) |
+| needle and drum | 30-100 m, drum 55-63 m | needle about 30 to 37 m over the drum's top | kept |
+| inner roof | none | closed in the 3D capture | left open (the game shows the pitch; the retractable roof is a state, not a shape) |
+
+Neighbours in the zone (the masts' ring x 1.08 and the Arka's cut): the go-kart track, the coach
+park, the Wybrzeże Szczecińskie row and the station stay their own; nothing in the zone but the
+stadium's own parts.
 
 ## 3. Facade, base to top
 
@@ -73,8 +94,8 @@ radius); the pitch at the terrain under the centre.
 ## 4. Roof
 
 The fixed roof: a white membrane in 72 panels (two tones in turn, the radial cables' rhythm)
-falling from the rim's inner foot at 44 m to the opening at 40.5 m; its last 7 m before the
-opening are grey-blue polycarbonate (#8f9aa3 / #98a2aa). The opening's size and axis were
+falling from the rim's inner foot at 44 m to the opening at 40.5 m; its last 5 m before the
+opening are dark grey polycarbonate, 5 m wide (#46525c / #4e5a64; the 3D Tiles top view, 2026-11-28). The opening's size and axis were
 confirmed on the Mac (2026-11-01). The opening is a rounded
 rectangle along the pitch (the retractable roof, stored in the needle's drum, is open). The
 needle hangs at the centre: the spindle from 30 m, the dark hub ring at 37-43 m where 24
@@ -88,7 +109,7 @@ dark cables from the hub across the membrane to the rim are gone (they read as c
 | --- | --- | --- |
 | Skin | red #c71f29, silver #cfd1d0, joints #29262b (shader) | M_WEAVE |
 | Concourse glass | #2b3440 | M_GLASS |
-| Polycarbonate ring | #8f9aa3 / #98a2aa | M_MEMBRANE |
+| Polycarbonate ring | #46525c / #4e5a64 | M_MEMBRANE |
 | Masts, spikes | #e4e6ea, #f2f3f5 | M_STONE |
 | Promenade | #cbc6ba / #c3beb2 | M_STONE |
 | Rim | outside #dcdee2, inside #c9ccd1, soffit #9da1a8 | M_STONE |
@@ -137,7 +158,7 @@ about 90, the needle and cables about 400). Shots: `--solo=stadium --solo-look=s
 | masts | 72 square beams | 0.55 m, foot to 60 m | inner mast to outer mast | M_STONE #e4e6ea | 2 ring of masts |
 | spikes | 72 square beams | 1 m, rim to 60 m | the masts' tops | M_STONE #f2f3f5 | 2 ring of masts |
 | concourse | 72 glass quads | crest to 7.5 m | 0.935 x inner radius | M_GLASS #2b3440 | 1 woven basket |
-| polycarbonate | 72 sloping quads | 7 m wide | the opening's edge | M_MEMBRANE #8f9aa3 | 3 white roof |
+| polycarbonate | 72 sloping quads | 5 m wide | the opening's edge | M_MEMBRANE #46525c | 3 white roof |
 | promenade | 72 quads and 72 kerb quads | 0.955 to 1.04 x inner radius | the crest | M_STONE #cbc6ba, kerb #a9a59b | 1 woven basket |
 | embankment | 1 grass band per mast gap (the ground's flat layer, not the site mesh) | 1.15 x inner radius to the slope's foot | the outer slope | ground L_GREEN #8fbd58 | the old stadium's bowl |
 | rim | 72 x (face, slope, soffit) | 42.4 to 46.2 m | 1.5 m outside the outer masts | M_STONE #dcdee2 | 3 white roof |

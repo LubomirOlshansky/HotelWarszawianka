@@ -130,6 +130,10 @@ static func _median3(a: float, b: float, c: float) -> float:
 ## The promenade's inner and outer edges, in inner-mast radii (the concourse glass is at 0.935).
 const PROM_FROM := 0.955
 ## F's night photos (2026-11-21): the spikes' tip lamps and the rim's line of light (pale by day).
+## The roof's opening, half sizes along and across the pitch (the polycarbonate band's inner edge in
+## the 3D Tiles top view, 2026-11-28), and the band's width.
+const STADIUM_OPEN := Vector2(62.0, 46.0)
+const STADIUM_BAND := 5.0
 const STADIUM_TIP := Color(0.96, 0.97, 1.0)
 const STADIUM_RIM_LIGHT := Color(0.84, 0.87, 0.92)
 const STADIUM_LAMP := Color("#fff1cf")
@@ -235,7 +239,9 @@ func _build_stadium(site: Dictionary) -> void:
 		edge.append(vo + (vo - c).normalized() * 1.5)
 		inset.append(vo - (vo - c).normalized() * 1.5)
 		foot.append(map.terrain_height(vi.x, vi.y) - 1.0)
-	var hole: PackedVector2Array = oblong.call(70.0, 54.0, 4.0)
+	# The opening (3D Tiles top view, 2026-11-28): the polycarbonate band's inner edge lies 62 m
+	# along and 46 m across from the centre, not 70 x 54 (the band's outer edge plus 3 m).
+	var hole: PackedVector2Array = oblong.call(STADIUM_OPEN.x, STADIUM_OPEN.y, 4.0)
 	# The concourse: a dark glass curtain wall set back behind the masts' feet, from the
 	# crest to 7.5 m (the Mac photo check, 2026-11-01); the skin starts over it.
 	_mode = M_GLASS
@@ -412,14 +418,15 @@ func _build_stadium(site: Dictionary) -> void:
 		var p1 := Vector3(inset[k1].x, roof_y, inset[k1].y)
 		var p2 := Vector3(hole[k1].x, hole_y, hole[k1].y)
 		var p3 := Vector3(hole[k].x, hole_y, hole[k].y)
-		# The last 7 m before the opening are grey-blue polycarbonate (the Mac photo check).
-		var g0 := p3 + (p0 - p3) * (7.0 / p0.distance_to(p3))
-		var g1 := p2 + (p1 - p2) * (7.0 / p1.distance_to(p2))
+		# The last STADIUM_BAND m before the opening are dark grey polycarbonate (the Mac photo
+		# check; its width and tone from the 3D Tiles top view, 2026-11-28).
+		var g0 := p3 + (p0 - p3) * (STADIUM_BAND / p0.distance_to(p3))
+		var g1 := p2 + (p1 - p2) * (STADIUM_BAND / p1.distance_to(p2))
 		var nr := (p1 - p0).cross(p3 - p0).normalized()
 		if nr.y < 0.0:
 			nr = -nr
 		_quad(p0, p1, g1, g0, nr, Color("#f4f4f1") if k % 2 == 0 else Color("#eaebe8"))
-		_quad(g0, g1, p2, p3, nr, Color("#8f9aa3") if k % 2 == 0 else Color("#98a2aa"))
+		_quad(g0, g1, p2, p3, nr, Color("#46525c") if k % 2 == 0 else Color("#4e5a64"))
 	# The bowl, from the pitch out: advertising boards, the lower tier of red seats, a grey
 	# gangway, the dark glass of the boxes, then the upper tier up under the roof. Every
 	# sixth wedge is a lighter aisle.
