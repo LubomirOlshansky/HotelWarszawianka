@@ -43,6 +43,7 @@ COST = {
     "curtain": (2, 2, "panes and mullions"),
     "chimney": (12, 0, ""),
     "panes": (2, 0, ""),               # kit_panes: one bare lit pane
+    "pier_windows": (0, 2, "panes"),   # kit_pier_windows: tall panes between piers, a row at a time
 }
 
 
