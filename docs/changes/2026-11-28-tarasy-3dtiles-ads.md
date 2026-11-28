@@ -1,0 +1,1 @@
+- Złote Tarasy now has a smoother blue-grey glass wave, realistic grey-beige and dusty-pink stone facades, refined Skylight/Lumen/drum/egg/teal roofs, entrance canopies, and lit parody billboards and shop signs on all four street sides.

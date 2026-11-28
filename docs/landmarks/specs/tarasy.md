@@ -377,3 +377,58 @@ panel), each by day and night, runtime and `--prebuilt`.
 | t26_brick | 2 recessed quads with frames, gold signs on one | 12 x 8.5 m and 14 x 10.2 m | Złota x -1470; Emilii Plater (-1362, 448.5) | M_STONE #9c5a46, signs TARASY_GOLD | 2 terraced mall |
 | t26_cinema_sign | sign MULTIKINKO | size 1.6 | (-1535, 497), 27 m | sign #e0457b | 5 south block |
 | t26_grid | 6 beams | 0.4 m, edge to edge | lift box roof, 28.6 m | M_STONE #c3c7ca | 5 south block |
+
+## Update 2026-11-28 (3D Tiles detail and ads pass)
+
+Fidelity, facade rhythm, roof detail and parody advertising pass from Google 3D Tiles views
+(`refs/tarasy/3dtiles/tarasy_h000..h315.png`, `tarasy_face071..341.png`, `tarasy_top.png`,
+`refs/zlota44/3dtiles/zlota44_h000.png` and `zlota44_h315.png`), keeping the 3D LED cat screen
+(`tarasy_screen.gd`, `led_screen.gdshader`), sunken plaza and stair (`tarasy_plaza`), guitar, café,
+mall name signs (`ZŁOTE / TARASKI`) and existing shop boards untouched.
+
+### What changed
+
+- **The glass wave (`_tarasy_wave`, `_wave`, `building.gdshader` `glass_roof` pane mode)**: removed
+  the speckled white random sky-confetti panes; switched the wave to smooth vertex normals
+  (`_tri_smooth`) with calm valley-to-crest steel-slate blue-grey shading (`#465d78` → `#5d7896` →
+  `#85a1bc`), softer dome blending (`k = 1.9`), and lower-contrast uniform triangle lattice bars in
+  daylight (zero new shader branches; `building.gdshader` 387 of 505). Warm golden glow and bright
+  gold lattice bars preserved at night.
+- **Podium, facades and entrances (`_tarasy_podium`, `_t28_facades`)**: toned the podium from
+  sandy-yellow (`#dccaa2`) to warm light grey-beige stone (`#d0cabf`), podium roofs to charcoal
+  membrane (`#7d7f80`), and cinema hall upper walls (`mh 14..35`) to solid grey-beige cladding
+  (`#c2bcb2`, no office windows) with coping and horizontal reveal band. Added soft reddish-pink
+  stone corner bands (`#cc9a92`) on the Emilii Plater/Złota NE corner, SE wave corner, NW Jana Pawła
+  II corner and SW hall base; horizontal louvers north of Skylight; dark vertical ground-floor
+  shopfront mullions; and four framed glazed entrances with projecting warm-lit steel canopies
+  (Złota, Emilii Plater, Jana Pawła II, Station SE).
+- **Lumen, Skylight, drum, egg, teal hall, west wing and roofs**:
+  - **Lumen**: toned glass to cool steel-slate (`#758d9d`) and added the two solid light-grey
+    concrete stair-core piers where the two arcs meet on the north-west.
+  - **Skylight**: added east roof perimeter parapet rim, expanded east HVAC plant enclosure with four
+    rooftop units, and a sculpted curved white-silver dome hood over the glazed west scoop; east/SE
+    LED screen faces left completely clear.
+  - **Drum**: re-skinned cylindrical walls in `S_RIBBON` (`#526d82`) for bold white horizontal floor
+    rings, added white top collar lip and refined the deep-blue oculus with slimmer `0.24 m` ribs.
+  - **Egg**: reshaped into the slanted white oval pavilion rising gently toward the north-east on a
+    pale-grey drum base.
+  - **Teal hall and west wing**: removed the unreferenced roof rails, brightened to verdigris teal
+    (`#74b8a8` / `#88ccbc`), gave the hall a true low NW–SE ridge-hip roof, and clad the west wing in
+    solid teal metal with three snapped dark glazed louver slits and shopfront piers.
+  - **Podium roofs**: added six framed blue-glass skylights on the NE/NW charcoal terraces and a
+    green sedum border behind the egg on the hall roof.
+- **Advertising and parody brands (`_t28_ads`, `neon_signs.gd` `LANDMARK_WORDS`)**: added framed
+  lit billboards and shop lightboxes (`M_LAMP` + `M_STONE` frames, proud of the `9.8 m` ledge where
+  tall, clear of `tarasy_screen.gd`) across all four street faces using affectionate Polish parodies
+  (`PLUTON RTV`, `MAKBUŁA`, `KINO 4D`, `STYLÓWKA`, `5F SPORT`, `MEGA RABAT`, `NOWA KOLEKCJA`,
+  `GALERIA`, plus existing `ROSZMAN`, `EMPIRYK`, `STARY BAKS`, `KAPCIE`, `BIURA`, `DO WYNAJĘCIA`,
+  `PROMOCJA`, `WYPRZEDAŻ`, `MULTIKINKO`, `ZŁOTE`, `TARASKI`).
+
+### Budget and checks
+
+- Triangle count: `8695` → `10320` measured (`+1625` tris, `+0` draw calls). Budget `"tarasy"` in
+  `game/tools/check_mesh_quality.gd` raised from `9400` to `11000` (cap `11500`).
+- `check_mesh_quality.gd --site=tarasy`: 10320 tris, 0 zfight, 0 degenerate, 0 badnormal, 0 float,
+  0 plain (`OK`). `tarasy_plaza`: 2290 tris (`OK`).
+- Final turntable: `shots/turntable_tarasy/tarasy_turntable.png` (4 rounds).
+- Close-up day & night street shots: `shots/tarasy_close/day/*.png`, `shots/tarasy_close/night/*.png`.
