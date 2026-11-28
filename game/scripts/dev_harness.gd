@@ -289,11 +289,26 @@ func _teleport_test() -> void:
 			why = "off the road's level (%.1f m)" % (p.y - level)
 		elif Vector2(p.x, p.z).distance_to(asked) > 110.0:
 			why = "%.0f m from where it was asked" % Vector2(p.x, p.z).distance_to(asked)
+		elif m.traffic != null and not m.traffic.cars_box.has_point(Vector3(p.x, p.y, p.z)):
+			why = "outside traffic's cull box (the cars there are not drawn)"
 		if why != "":
 			bad += 1
 			push_error("teleport test: %s: the car at %.0f, %.1f, %.0f is %s" % [t[2], p.x, p.y, p.z, why])
 		else:
 			print("teleport test: %s: %.0f, %.0f, %.1f m over the ground" % [t[2], p.x, p.z, p.y - ground])
+	# F (2026-11-28): cars at Rondo Radosława were there but not drawn: traffic's MultiMeshes
+	# were culled by a fixed box that ended at x -2500 / z -1500. Every lane node is inside now.
+	if m.traffic != null:
+		var box: AABB = m.traffic.cars_box
+		var out := 0
+		for q: Vector2 in m.graph.node_pos:
+			if not box.has_point(Vector3(q.x, 0.0, q.y)):
+				out += 1
+		if out > 0:
+			bad += 1
+			push_error("teleport test: %d lane nodes outside traffic's cull box %s" % [out, box])
+		else:
+			print("teleport test: traffic's cull box %s holds all %d lane nodes" % [box, m.graph.node_pos.size()])
 	if bad == 0:
 		print("teleport test: OK %d/%d" % [Main.TELEPORT_TESTS.size(), Main.TELEPORT_TESTS.size()])
 	m.get_tree().quit(1 if bad > 0 else 0)

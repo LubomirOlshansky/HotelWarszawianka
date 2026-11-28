@@ -674,6 +674,11 @@ const TELEPORT_TESTS := [
 	[-1013.0, -45.0, "Marszałkowska at the start"],
 	[-387.0, -187.0, "Nowy Świat"],
 	[-700.0, 900.0, "PT-19: the hold that twice left the car in place"],
+	# F (2026-11-28): cars there but not drawn (traffic's cull box ended at x -2500 / z -1500).
+	[-2850.0, -2295.0, "Rondo Radosława, the map's north-west"],
+	[-3060.0, -1446.0, "the map's west edge, Wola"],
+	[-1972.0, -2700.0, "the map's north edge"],
+	[-1202.0, 1690.0, "the map's south edge"],
 ]
 ## The helicopter's stick or keys are held (the follow camera waits, like Point).
 var _heli_held := false
