@@ -31,6 +31,7 @@ const Fakes := preload("res://tools/fakes.gd")
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
+	"nik": 5000,
 	"scena_relax": 600,
 	"smolna38": 2700,
 	"jerozolimskie57": 10000,  # 2026-11-15: the Jerozolimskie row from F's photos: four fronts, canopies, showcases, the building site (measured 9179)
@@ -122,6 +123,12 @@ const BUDGET := {
 	"willa_raua": 2000,
 	"dziewulskich": 1600,
 	"pod_karczochem": 2800,
+	"ambasada_wegier": 2800,
+	"leszczynskich": 2800,
+	"szelechowa": 2800,
+	"wielopolskich": 2400,
+	"ministerstwo_sprawiedliwosci": 5000,
+	"witos": 700,
 	"sobieski": 1500,
 	"vitkac": 2600,  # 2026-11-21 teaser 4 (F's photo): rounded granite corners, glass ribbons, shop glass and mullions, the glass top storey and its bar terrace: 2403 tris
 	"jablkowscy": 1450,
@@ -186,6 +193,7 @@ const BUDGET := {
 	"hub_b": 380,  # RD-4: parapet, roof plant, podium skylight; 2026-11-19 the glass crown and the street-front boards
 	"hub_c": 280,  # RD-4: parapet, roof plant; 2026-11-19 the glass crown and the HUB board
 	"ilmet": 400,
+	"intraco": 3000,  # 2026-11-28 Intraco (Stawki 2): mirror-glass slab shaft with end notches, crown, 2-storey green podium
 	"jp2_21": 280,
 	"kopernik": 1720,
 	"legia": 950,  # 2026-11-15 photo rework (762 tris): the roof's membrane tents, podium, concourse columns and banners, glass corners; no corner masts
@@ -203,6 +211,8 @@ const BUDGET := {
 	"poczta": 710,
 	"bez_kantow": 8000,  # 2026-11-15 Dom bez Kantów and Królewska 2 rebuilt whole from F's photos and the orthophoto: the ring, arcades, panes, cornices (measured 6679)
 	"politechnika": 950,  # 2026-11-15 front from F's photos: the columned middle on Plac Politechniki, attic and figures, stairs, lamp pillars
+	"gmach_chemii": 7500,  # 2026-11-28 Gmach Chemii PW on Noakowskiego: wings round courtyard, rusticated base, risalits, arched windows, hipped roofs
+	"itc": 5500,  # 2026-11-28 Instytut Techniki Cieplnej PW on Nowowiejska: 6-storey front, portal, canopies, flat back wings, courtyard industrial hall with parallel skylight strips (3D Tiles)
 	"pasta": 580,
 	"msn": 900,
 	# Norblin on its real block (2026-11-02, photo report): two blocks, Plater and Galwan, about
@@ -222,6 +232,9 @@ const BUDGET := {
 	"city_gate": 3500,
 	"meridian": 3500,
 	"oxygen": 3500,
+	"crown_square": 4000,
+	"crown_tower": 4000,
+	"crown_point": 4000,
 	"dom_chlopa": 3000,  # 2026-11-16 from photos, over its street block: the wavy roof edge on every street front, GROMADKA, the HOTEL corner sign, KASYNO TRAF
 	"batalion_kilinski": 1100,  # 2026-11-16 from photos: the tilted granite slab, the white step and four stelae, the white blocks, five flower bowls
 	"powstancow_ramp": 1500,  # 2026-11-16: Plac Powstańców Warszawy's car park ramp: the concrete walls, 22 strips of setts
@@ -356,6 +369,8 @@ const BUDGET := {
 	"zamkowy": 2900,  # 2026-11-26: + the oak's granite block bench in two tiers and railing (measured 2778)
 	"prymasowski": 7000,
 	"jablonowskich": 7500,
+	"biskupow_krakowskich": 5000,
+	"archiwum_agad": 6000,
 	"mansjonaria": 2700,  # 2026-11-26: the buttressed house by the oak modelled whole (measured 2458)
 	"nikidw": 2400,  # 2026-11-26: the Institute modelled whole: 12-bay two-storey arcade, wings, hipped roofs (measured 2268)
 	"arkady": 2600,
@@ -408,7 +423,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 3600,  # 2985 measured: the facade kit's test building
+	"kit_sampler": 4400,  # the facade kit's test building (2985 before the lean block of 2026-11-28)
 }
 ## Known defects per site: {"zfight": n, "degenerate": n, "badnormal": n, "float": n}.
 ## Towarowa 22's drone taxi hovers 7 m over its pad by design (the "Warsaw of the future").
@@ -451,6 +466,8 @@ func _initialize() -> void:
 				keys.append(s["key"])
 	keys.sort()
 	if only != "":
+		if only == "kit_sampler":  # the facade kit's test building: not a site, built the same way
+			keys.append(only)
 		if keys.is_empty():
 			print("check_mesh_quality: no landmark site %s" % only)
 			map.free()

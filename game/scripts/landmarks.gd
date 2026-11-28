@@ -198,6 +198,9 @@ const INFO := {
 	"kino_muranow": ["Kino Muranów",
 			"Kino studyjne z 1951 roku. Przed nim fontanna z puttami.",
 			"An arthouse cinema since 1951. A fountain with putti in front."],
+	"intraco": ["Intraco",
+			"Wieżowiec biurowy z 1975 roku przy Stawki 2, w ciemnozielonym szkle.",
+			"A 1975 office tower at Stawki 2, wrapped in dark teal mirror glass."],
 	"palace": ["Pałac Kultury i Nauki",
 			"237 m razem z iglicą. Otwarty w 1955 roku.",
 			"237 m with its spire. Opened in 1955."],
@@ -419,6 +422,12 @@ const INFO := {
 	"jablonowskich": ["Pałac Jabłonowskich",
 			"Neobarokowy pałac z wieżą zegarową przy placu Teatralnym.",
 			"A neo-baroque palace with a clock tower on Plac Teatralny."],
+	"biskupow_krakowskich": ["Pałac Biskupów Krakowskich",
+			"Barokowy pałac na rogu Miodowej i Senatorskiej pod zieloną miedzią.",
+			"A baroque palace at Miodowa and Senatorska under green copper."],
+	"archiwum_agad": ["Archiwum Główne Akt Dawnych",
+			"Klasycystyczny Pałac Raczyńskich przy Długiej, siedziba archiwum.",
+			"The classicist Raczyński Palace on Długa, state archive of records."],
 	"karmelici": ["Kościół Karmelitów",
 			"Rokokowo-klasycystyczna fasada z końca XVIII wieku, ze złotym globem na szczycie.",
 			"A late-18th-century front with a gilt globe on top."],
@@ -572,6 +581,24 @@ const INFO := {
 	"pod_karczochem": ["Pałac pod Karczochem",
 			"Pałacowa kamienica z balkonami i wieżyczką z kamiennym karczochem.",
 			"Five-storey tenement with balconies and a stone artichoke turret."],
+	"ambasada_wegier": ["Ambasada Węgier",
+			"Biały neorenesansowy pałacyk z arkadami przy Chopina.",
+			"A white neo-Renaissance palazzo with arcades by Chopina."],
+	"leszczynskich": ["Pałacyk Leszczyńskich",
+			"Kremowy klasycystyczny pałacyk z arkadową loggią w parterze.",
+			"A cream classical palace with an arched ground-floor loggia."],
+	"szelechowa": ["Kamienica Szelechowa",
+			"Czteropiętrowa eklektyczna kamienica z balkonami na konsolach.",
+			"A four-storey eclectic tenement with stone balconies on corbels."],
+	"wielopolskich": ["Pałacyk Wielopolskich",
+			"Dwupiętrowy klasycystyczny pałacyk wśród drzew w głębi.",
+			"A two-storey classical palace set back among the trees."],
+	"ministerstwo_sprawiedliwosci": ["Ministerstwo Sprawiedliwości",
+			"Kremowy gmach belle époque z mansardowym dachem i portalami.",
+			"A cream belle-époque block with mansard roofs, dormers and portals."],
+	"witos": ["Pomnik Wincentego Witosa",
+			"Premier z brązu w płaszczu u zbiegu Ujazdowskich i Wiejskiej.",
+			"The bronze premier in an open coat at Ujazdowskie and Wiejska."],
 	"sobieski": ["Radysław Blu",
 			"Hotel przy placu Zawiszy, w kolorowych pasach.",
 			"A hotel on Plac Zawiszy, in colourful bands."],
@@ -608,12 +635,24 @@ const INFO := {
 	"nbp": ["NBP, Oddział Okręgowy",
 			"Oddział Narodowego Banku Polskiego przy placu Powstańców: długi dom w ciemnych, pochylonych blachach, szklany parter na tarasie, szerokie granitowe schody. Tu pieniądze śpią, zanim pójdą w miasto.",
 			"The National Bank's Warsaw branch on Plac Powstańców: a long block in dark, leaning metal panels, a glass ground floor on a terrace, a wide flight of granite steps. The money sleeps here before it goes out into the city."],
+	"nik": ["Najwyższa Izba Kontroli",
+			"Za dziedzińcem przy Filtrowej od 1986 roku pracuje NIK.",
+			"Beyond the Filtrowa courtyard, NIK has worked here since 1986."],
 	"city_gate": ["City Gate",
 			"Biurowiec przy Wolskiej: białe pasy na wygiętym szkle.",
 			"An office block on Wolska: white bands on curved glass."],
 	"meridian": ["Meridian",
 			"Jasne skrzydła z balkonami wokół otwartego dziedzińca.",
 			"Pale wings with balconies round an open courtyard."],
+	"crown_square": ["Crown Square",
+			"Szklana krata nad Przyokopową. Najmłodszy z trzech Crownów.",
+			"A glass grid above Przyokopowa. The youngest of the three Crowns."],
+	"crown_tower": ["Crown Tower",
+			"Czerwony okap wieńczy szklaną wieżę przy Hrubieszowskiej.",
+			"A red canopy crowns the glass tower on Hrubieszowska."],
+	"crown_point": ["Crown Point",
+			"Zaokrąglony szklany narożnik przy Prostej. Pierwszy z Crownów.",
+			"A rounded glass corner on Prosta. The first of the Crowns."],
 	"oxygen": ["Oxygen",
 			"Zaokrąglone narożniki, pasy okien, a z góry tarasy.",
 			"Rounded corners, ribbons of windows and terraces on top."],
@@ -755,6 +794,12 @@ const INFO := {
 	"politechnika": ["Gmach Główny Politechniki",
 			"Gmach Główny Politechniki Warszawskiej z 1901 roku. W środku Duża Aula pod szklanym dachem, na froncie Nauka z pochodnią.",
 			"The Warsaw University of Technology's main building of 1901. Inside, the Great Hall under its glass roof; on the front, Science with her torch."],
+	"gmach_chemii": ["Gmach Chemii Politechniki Warszawskiej",
+			"Neorenesansowy gmach przy Noakowskiego z lat 1899-1901.",
+			"Neo-Renaissance chemistry building on Noakowskiego (1899-1901)."],
+	"itc": ["Instytut Techniki Cieplnej PW",
+			"Socrealistyczny gmach z lat 50. przy Nowowiejskiej z portalem.",
+			"1950s socialist-realist institute on Nowowiejska with a stone portal."],
 	"poczta": ["Poczta Główna",
 			"Główna poczta przy Świętokrzyskiej, z kopułką na rogu Jasnej. Kolejka do okienka jak zawsze.",
 			"The main post office on Świętokrzyska, a small dome on the Jasna corner. A queue at the counter, as ever."],
@@ -1369,6 +1414,10 @@ func _find_sites() -> void:
 	_find_zamkowy()
 	_find_prymasowski()
 	_find_jablonowskich()
+	_find_biskupow_krakowskich()
+	_find_archiwum_agad()
+	_find_gmach_chemii()
+	_find_itc()
 	_find_zygmunt()
 	_find_gaulle()
 	_find_rondo()
@@ -1445,6 +1494,7 @@ func _find_sites() -> void:
 	_find_inflancka_pools()
 	# Kino Muranów (F's photos, 2026-11-07): the cinema pavilion, its terrace, the arch, the fountain.
 	_find_kino_muranow()
+	_find_intraco()
 	# R5 of docs/design/start-area-real.md: the Cepelia pavilion and Zodiak.
 	_find_modern_pavilions()
 	# F's photos (2026-11-08): the cherry-liqueur kiosk in the park by Emilii Plater, as a parody.
@@ -1564,6 +1614,12 @@ func _find_sites() -> void:
 	_find_willa_raua()
 	_find_dziewulskich()
 	_find_pod_karczochem()
+	_find_ambasada_wegier()
+	_find_leszczynskich()
+	_find_szelechowa()
+	_find_wielopolskich()
+	_find_ministerstwo_sprawiedliwosci()
+	_find_witos()
 	# F's ask (2026-11-01): Norblin, Browary Warszawskie, Hala Koszyki, Elektrownia Powiśle.
 	_find_works()
 	# F's ask (2026-11-02, CITY_INVENTORY #21): the Warsaw Rising Museum, from the Mac's photos.
@@ -1830,6 +1886,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_prymasowski(s)
 			"jablonowskich":
 				_build_jablonowskich(s)
+			"biskupow_krakowskich":
+				_build_biskupow_krakowskich(s)
+			"archiwum_agad":
+				_build_archiwum_agad(s)
 			"arkadia":
 				_build_arkadia(s)
 			"forest":
@@ -1952,12 +2012,20 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_sad_okregowy(s)
 			"nbp":
 				_build_nbp(s)  # the whole branch (SKINS entry with `model`: it replaces LoD2)
+			"nik":
+				_build_nik(s)
 			"city_gate":
 				_build_city_gate(s)
 			"meridian":
 				_build_meridian(s)
 			"oxygen":
 				_build_oxygen(s)
+			"crown_square":
+				_build_crown_square(s)
+			"crown_tower":
+				_build_crown_tower(s)
+			"crown_point":
+				_build_crown_point(s)
 			"mostowski":
 				_build_mostowski(s)
 			"hotel_saski":
@@ -1982,6 +2050,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"politechnika":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the rounded front pavilion is ours
 				_build_politechnika(s)
+			"gmach_chemii":
+				_build_gmach_chemii(s)
+			"itc":
+				_build_itc(s)
 			"pasta":
 				_build_pasta(s)
 			"teatr":
@@ -2093,6 +2165,18 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_dziewulskich(s)
 			"pod_karczochem":
 				_build_pod_karczochem(s)
+			"ambasada_wegier":
+				_build_ambasada_wegier(s)
+			"leszczynskich":
+				_build_leszczynskich(s)
+			"szelechowa":
+				_build_szelechowa(s)
+			"wielopolskich":
+				_build_wielopolskich(s)
+			"ministerstwo_sprawiedliwosci":
+				_build_ministerstwo_sprawiedliwosci(s)
+			"witos":
+				_build_witos(s)
 			"sobieski":
 				_build_sobieski(s)
 			"bristol":
@@ -2136,6 +2220,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_inflancka_pools(s)
 			"kino_muranow":
 				_build_kino_muranow(s)
+			"intraco":
+				_build_intraco(s)
 			"pawilony":
 				_build_pawilony(s)
 			"cepelia":

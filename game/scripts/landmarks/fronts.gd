@@ -108,11 +108,16 @@ const SKINS := [
 	# NBP's regional branch on Plac Powstańców from F's photos (2026-11-16, docs/landmarks/specs/nbp.md):
 	# the whole building is the site's own model (_build_nbp), dark folded panels over a glass ground floor.
 	{"key": "nbp", "osm": "NBP Oddział Okręgowy w Warszawie", "model": true, "mode": M_STONE, "wall": "#4d4446", "roof": "#6f7173"},
+	## The whole NIK headquarters takes the named Filtrowa 57 outline.
+	{"key": "nik", "osm": "Najwyższa Izba Kontroli", "model": true, "mode": M_STONE, "wall": "#d5cbb7", "roof": "#777a7b"},
 	{"key": "city_gate", "osm": "City Gate", "model": true, "mode": M_STONE, "wall": "#d8dedd", "roof": "#5c6063"},
 	# Both the LoD2 bounds centre and the OSM vertex mean fall in the open court.
 	{"key": "meridian", "osm": "Meridian", "model": true, "mode": M_STONE, "wall": "#c8beb0", "roof": "#938780",
 			"runs": [[-2657.45, -305.6], [-2661.72, -298.11]]},
 	{"key": "oxygen", "osm": "Oxygen", "model": true, "mode": M_STONE, "wall": "#a8a6a2", "roof": "#aaa49a"},
+	{"key": "crown_square", "osm": "Crown Square", "model": true, "mode": M_STONE, "wall": "#54738a", "roof": "#72777a", "photo_front": "b4389"},
+	{"key": "crown_tower", "osm": "Crown Tower", "model": true, "mode": M_STONE, "wall": "#527a7c", "roof": "#72777a", "photo_front": "b2770"},
+	{"key": "crown_point", "osm": "Crown Point", "model": true, "mode": M_STONE, "wall": "#bcbab3", "roof": "#72777a", "photo_front": "b2776"},
 	# The named court outline registers the whole model and drops the GUGiK run.
 	{"key": "sad_okregowy", "osm": "Sąd Okręgowy w Warszawie", "model": true,
 			"mode": M_STONE, "wall": "#dcd6c9", "roof": "#7d7f8c"},
@@ -219,6 +224,11 @@ const LM_BLOCKS := [
 	"29042523",  # Willa Raua: rebuilt whole in ujazdow.gd (`willa_raua`)
 	"29042524",  # Pałacyk Dziewulskich: rebuilt whole in ujazdow.gd (`dziewulskich`)
 	"221947049",  # Pałac pod Karczochem: rebuilt whole in ujazdow.gd (`pod_karczochem`)
+	"2387794",  # Gmach Chemii PW: rebuilt whole in srodmiescie.gd (`gmach_chemii`)
+	"29092778",  # Ambasada Węgier: rebuilt whole in ujazdow.gd (`ambasada_wegier`)
+	"29092777",  # Pałacyk Leszczyńskich: rebuilt whole in ujazdow.gd (`leszczynskich`)
+	"996681677",  # Kamienica Szelechowa: rebuilt whole in ujazdow.gd (`szelechowa`)
+	"238560043",  # Intraco: whole tower and podium rebuilt in muranow.gd (`intraco`)
 ]
 
 
