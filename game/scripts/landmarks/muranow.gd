@@ -2208,3 +2208,364 @@ func _ip_dome(outline: PackedVector2Array) -> void:
 			var col := IP_DOME if (i + j) % 2 == 0 else IP_DOME.darkened(0.04)
 			_quad(a, b, d, e, nrm, col)
 	_collide(ring)
+
+
+# --- Intraco (Stawki 2, 1975; docs/landmarks/specs/intraco.md) --------------------------------
+
+const INT_GLASS := Color("#204e4c")       # deep teal-green mirror glass (tuned for S_MIRROR daylight tint)
+const INT_MULLION := Color("#1a3434")     # dark teal mullions, shaft collar and coping (spec)
+const INT_PODIUM := Color("#1f4a40")      # dark green metal podium panels (spec & Street View)
+const INT_ROOF := Color("#8a8d90")        # grey flat roofs (spec)
+const INT_PLANT := Color("#2c3436")       # dark set-back roof plant storey (spec)
+const INT_ACCENT := Color("#969ea2")      # brushed silver-grey canopy fascia and coping (Street View)
+const INT_CANOPY := Color("#7b8488")      # fluted metallic grey canopy face under bright coping trim
+const INT_FRAME := Color("#748a88")       # muted steel-teal window frames, clear of dark wall (Street View)
+const INT_LOBBY := Color("#6a9894")       # warm-lit entrance glazing under the south canopy (M_PAVILION)
+const INT_PANES: Array[Color] = [
+	Color("#1f3538"), Color("#284447"), Color("#325356"), Color("#243d41"),
+]
+
+const INT_PODIUM_H := 7.0
+const INT_SHAFT_H := 104.0
+const INT_CROWN_H := 107.5
+const INT_SHAFT_U0 := 7.6                 # west shaft edge from podium NW corner (intraco_top.png)
+const INT_SHAFT_E_PAD := 4.2              # east shaft setback from podium NE corner (intraco_top.png)
+const INT_SHAFT_V0 := 6.5                 # north shaft setback from podium north edge (intraco_top.png)
+const INT_SHAFT_V1 := 24.9                # south shaft edge: ~18.4 m slab depth (intraco_top.png)
+const INT_NOTCH_V0 := 12.8                # central recessed slot on both narrow ends (Street View & 3D Tiles)
+const INT_NOTCH_V1 := 18.6
+const INT_NOTCH_D := 1.7                  # inward depth of the full-height narrow-end notches
+
+
+## Finds Intraco by OSM landmark name, validates its measured podium frame, and registers its zone (docs/landmarks/specs/intraco.md).
+func _find_intraco() -> void:
+	var raw := _landmark("Intraco")
+	if raw.size() < 3:
+		push_error("intraco: OSM landmark 'Intraco' is missing")
+		return
+	var outline := kit_ccw(_simplify(raw, 0.3))
+	var frame := _int_measure(outline)
+	if frame.is_empty():
+		return
+	var zone := _largest(Geometry2D.offset_polygon(outline, 0.5, Geometry2D.JOIN_MITER))
+	if zone.size() < 3:
+		push_error("intraco: failed to offset Intraco outline for zone")
+		return
+	_add_site("intraco", [zone])
+	if sites.is_empty() or sites[-1]["key"] != "intraco":
+		return
+	sites[-1]["outline"] = outline
+	sites[-1]["frame"] = frame
+	var su1: float = float(frame["w"]) - INT_SHAFT_E_PAD
+	print("intraco: frame o=%s u=%s v=%s podium=%.1fx%.1f m recess=u[%.1f..%.1f] v=%.1f shaft=%.1fx%.1f m" % [
+		(frame["o"] as Vector2).snapped(Vector2(0.1, 0.1)),
+		(frame["a"] as Vector2).snapped(Vector2(0.001, 0.001)),
+		(frame["b"] as Vector2).snapped(Vector2(0.001, 0.001)),
+		float(frame["w"]), float(frame["d"]),
+		float(frame["rec_u0"]), float(frame["rec_u1"]), float(frame["rec_v"]),
+		su1 - INT_SHAFT_U0, INT_SHAFT_V1 - INT_SHAFT_V0,
+	])
+
+
+## Derives the podium local frame (u ENE along north edge, v SSE into site) and entrance recess from the outline; push_errors if missing (docs/landmarks/specs/intraco.md).
+func _int_measure(ring: PackedVector2Array) -> Dictionary:
+	var n := ring.size()
+	var north_i := -1
+	var best_len := 0.0
+	for i in n:
+		var a := ring[i]
+		var b := ring[(i + 1) % n]
+		var length := a.distance_to(b)
+		if length >= 45.0 and _out(ring, a, b).dot(Vector2(0.0, -1.0)) > 0.7 and length > best_len:
+			best_len = length
+			north_i = i
+	if north_i < 0:
+		push_error("intraco: north podium edge (>= 45 m) missing from outline (%d corners)" % n)
+		return {}
+	var na := ring[north_i]
+	var nb := ring[(north_i + 1) % n]
+	var b_v := -_out(ring, na, nb)
+	var a_u := Vector2(b_v.y, -b_v.x).normalized()
+	if a_u.dot(Vector2(1.0, 0.0)) < 0.7:
+		push_error("intraco: north podium edge does not run east-west")
+		return {}
+	var o := na if (na - nb).dot(a_u) < 0.0 else nb
+	var u_min := INF
+	var u_max := -INF
+	var v_min := INF
+	var v_max := -INF
+	for q in ring:
+		var d := q - o
+		var u := d.dot(a_u)
+		var v := d.dot(b_v)
+		u_min = minf(u_min, u)
+		u_max = maxf(u_max, u)
+		v_min = minf(v_min, v)
+		v_max = maxf(v_max, v)
+	var w := u_max - u_min
+	var depth := v_max - v_min
+	if w < 40.0 or depth < 40.0:
+		push_error("intraco: outline span %.1fx%.1f m too small for podium" % [w, depth])
+		return {}
+	o = o + a_u * u_min + b_v * v_min
+	var rec_u0 := INF
+	var rec_u1 := -INF
+	var rec_v_sum := 0.0
+	var rec_n := 0
+	for q in ring:
+		var d := q - o
+		var u := d.dot(a_u)
+		var v := d.dot(b_v)
+		if v > depth - 15.0 and v < depth - 4.0 and u > 10.0 and u < w - 10.0:
+			rec_u0 = minf(rec_u0, u)
+			rec_u1 = maxf(rec_u1, u)
+			rec_v_sum += v
+			rec_n += 1
+	if rec_n < 2 or rec_u1 - rec_u0 < 8.0:
+		push_error("intraco: south entrance recess missing from outline")
+		return {}
+	return {
+		"o": o, "a": a_u, "b": b_v, "w": w, "d": depth,
+		"rec_u0": rec_u0, "rec_u1": rec_u1, "rec_v": rec_v_sum / float(rec_n),
+	}
+
+
+## Builds Intraco's two-storey dark green podium, skinned glass slab shaft with narrow-end notches, crown and collision (docs/landmarks/specs/intraco.md).
+func _build_intraco(site: Dictionary) -> void:
+	var podium: PackedVector2Array = site.get("outline", PackedVector2Array())
+	var frame: Dictionary = site.get("frame", {})
+	if podium.size() < 3 or frame.is_empty():
+		return
+	_g = _ground_under(podium)
+	var g := _g
+	_mode = M_STONE
+	var shaft := _int_shaft_ring(frame)
+	_int_build_podium(podium, frame, g)
+	_int_build_canopy(frame, g)
+	_int_build_podium_roof(frame, g)
+	_int_build_shaft(shaft, g)
+	_int_build_crown(frame, g)
+	_collide(podium)
+	_collide(shaft)
+
+
+## Builds the 12-vertex H-plan shaft ring with symmetric recessed notches on both narrow ends (docs/landmarks/specs/intraco.md).
+func _int_shaft_ring(frame: Dictionary) -> PackedVector2Array:
+	_o = frame["o"]
+	_a = frame["a"]
+	_b = frame["b"]
+	var u0 := INT_SHAFT_U0
+	var u1: float = float(frame["w"]) - INT_SHAFT_E_PAD
+	var v0 := INT_SHAFT_V0
+	var v1 := INT_SHAFT_V1
+	var nv0 := INT_NOTCH_V0
+	var nv1 := INT_NOTCH_V1
+	var nd := INT_NOTCH_D
+	return kit_ccw(_lpoly([
+		[u0, v0], [u1, v0],
+		[u1, nv0], [u1 - nd, nv0], [u1 - nd, nv1], [u1, nv1],
+		[u1, v1], [u0, v1],
+		[u0, nv1], [u0 + nd, nv1], [u0 + nd, nv0], [u0, nv0],
+	]))
+
+
+## Builds the 104 m mirror-glass slab shaft with base collar, corner/notch pilasters and dark crown band (docs/landmarks/specs/intraco.md).
+func _int_build_shaft(shaft: PackedVector2Array, g: float) -> void:
+	var top := g + INT_SHAFT_H
+	var skin := M_SKIN + float(S_MIRROR) / 16.0
+	_prism(shaft, g - 0.5, top, INT_GLASS, INT_ROOF, skin, M_STONE)
+	var collar_top := g + INT_PODIUM_H + 0.75
+	var band_y := top - 2.6
+	var cope_y := top - 0.6
+	kit_ledge_ring(shaft, g + INT_PODIUM_H, 0.75, INT_MULLION, 0.09)
+	kit_ledge_ring(shaft, band_y, 2.0, INT_PLANT, 0.07)
+	kit_ledge_ring(shaft, cope_y, 0.8, INT_MULLION, 0.16)
+	var n := shaft.size()
+	for i in n:
+		var a := shaft[i]
+		var b := shaft[(i + 1) % n]
+		var length := a.distance_to(b)
+		if length < 3.0:
+			continue
+		var out := _out(shaft, a, b)
+		kit_front_out(a, b, out)
+		kit_pilaster(0.34, collar_top, band_y, INT_MULLION, 0.44, 0.14)
+		kit_pilaster(length - 0.34, collar_top, band_y, INT_MULLION, 0.44, 0.14)
+		kit_shade(0.68, length - 0.68, band_y, 0.55, INT_GLASS)
+
+
+## Builds the set-back dark plant storey (104-107.5 m) and plain roof plant boxes with no mast (docs/landmarks/specs/intraco.md).
+func _int_build_crown(frame: Dictionary, g: float) -> void:
+	_o = frame["o"]
+	_a = frame["a"]
+	_b = frame["b"]
+	var u0 := INT_SHAFT_U0
+	var u1: float = float(frame["w"]) - INT_SHAFT_E_PAD
+	var cu := (u0 + u1) * 0.5
+	var cv := (INT_SHAFT_V0 + INT_SHAFT_V1) * 0.5
+	var y0 := g + INT_SHAFT_H
+	var y1 := g + INT_CROWN_H
+	var plant := kit_ccw(_rect(cu, cv, 14.5, 5.0))
+	_prism(plant, y0, y1, INT_PLANT, INT_ROOF.darkened(0.08), M_STONE, M_STONE)
+	kit_ledge_ring(plant, y1 - 0.35, 0.35, INT_ACCENT.darkened(0.25), 0.12)
+	# Plain roof plant boxes and low antenna-base pad (no mast: helicopter clearance rule).
+	_lbox(u0 + 4.0, cv - 1.2, 2.2, 2.0, y0, y0 + 1.8, INT_PLANT.lightened(0.08), M_STONE, INT_ROOF.darkened(0.14))
+	_lbox(u1 - 4.2, cv + 1.4, 2.0, 1.8, y0, y0 + 1.5, INT_PLANT.lightened(0.06), M_STONE, INT_ROOF.darkened(0.14))
+	_prism(kit_ccw(_circle(_w(cu + 8.5, cv - 0.4), 2.5, 8)), y1, y1 + 0.55, INT_ROOF.darkened(0.18), INT_ROOF.darkened(0.1), M_STONE, M_STONE)
+
+
+## Builds the two-storey banded dark green podium, plinth, coping, and dressed ribbon windows by face (docs/landmarks/specs/intraco.md).
+func _int_build_podium(podium: PackedVector2Array, frame: Dictionary, g: float) -> void:
+	var split_y := g + 3.25
+	var top := g + INT_PODIUM_H
+	var none := Color(0.0, 0.0, 0.0, 0.0)
+	_prism(podium, g - 0.5, split_y, INT_PODIUM, none, M_STONE, M_STONE)
+	_prism(podium, split_y, top, INT_PODIUM.lightened(0.06), INT_ROOF, M_STONE, M_STONE)
+	kit_ledge_ring(podium, g - 0.5, 0.9, INT_PODIUM.darkened(0.38), 0.08)
+	kit_ledge_ring(podium, top - 0.18, 0.42, INT_ACCENT, 0.14)
+	var a_u: Vector2 = frame["a"]
+	var b_v: Vector2 = frame["b"]
+	var n := podium.size()
+	for i in n:
+		var a := podium[i]
+		var b := podium[(i + 1) % n]
+		var out := _out(podium, a, b)
+		var width := kit_front_out(a, b, out)
+		var dot_s := out.dot(b_v)
+		var dot_e := out.dot(a_u)
+		kit_shade(0.0, width, top - 0.18, 0.42, INT_PODIUM.lightened(0.06))
+		if dot_s > 0.7:
+			if width < 17.0:
+				# Central recessed entrance wall: glowing lobby, doors, upper clerestory above canopy.
+				_int_dress_entrance(width, g)
+			else:
+				# South Stawki wings: 6 wide grouped ground-floor bays under the tall green fascia.
+				var cols := kit_rhythm(0.7, width - 0.7, [2, 2, 2, -0.5, 2, 2, 2])
+				_int_ribbon(cols, [g + 0.65], 2.05, 1.32, Bars.THIRDS, 0)
+				_int_panel_seams(0.8, width - 0.8, g + 3.35, top - 0.62, 6)
+				kit_shade(0.2, width - 0.2, g + 3.10, 0.32, INT_PODIUM)
+				kit_ledge(0.0, width, g + 3.10, 0.18, INT_ACCENT.darkened(0.18), 0.09)
+		elif dot_s < -0.7:
+			# North service front: two horizontal ribbon bands between the two corner blocks.
+			var cols := kit_rhythm(6.2, width - 6.2, [2, 2, 2, -0.6, 2, 2, 2, -0.6, 2, 2, -0.6, 2, 2])
+			_int_ribbon(cols, [g + 0.65], 1.80, 1.55, Bars.MULLION, 0)
+			_int_ribbon(cols, [g + 3.55], 1.65, 1.55, Bars.MULLION, 1)
+			kit_shade(5.8, width - 5.8, g + 2.85, 0.30, INT_PODIUM)
+			kit_ledge(5.8, width - 5.8, g + 2.85, 0.18, INT_ACCENT.darkened(0.18), 0.08)
+			kit_shade(5.8, width - 5.8, g + 5.60, 0.32, INT_PODIUM.lightened(0.06))
+		elif width < 14.0:
+			# Side return walls of the south entrance recess: two ground bays under canopy shade.
+			var cols := kit_rhythm(0.8, width - 0.8, [2, -0.5, 2])
+			_int_ribbon(cols, [g + 0.65], 2.05, 1.25, Bars.THIRDS, 2)
+			kit_shade(0.2, width - 0.2, g + 3.45, 0.55, INT_PODIUM)
+		elif dot_e > 0.7:
+			# East front facing ul. Andersa: 11 grouped ground-floor ribbon bays under green fascia.
+			var cols := kit_rhythm(1.4, width - 1.4, [2, 2, 2, -0.7, 2, 2, 2, -0.7, 2, 2, 2, -0.7, 2, 2])
+			_int_ribbon(cols, [g + 0.65], 2.05, 1.50, Bars.THIRDS, 1)
+			_int_panel_seams(1.4, width - 1.4, g + 3.35, top - 0.62, 12)
+			kit_shade(0.2, width - 0.2, g + 3.10, 0.32, INT_PODIUM)
+			kit_ledge(0.0, width, g + 3.10, 0.18, INT_ACCENT.darkened(0.18), 0.09)
+		else:
+			# West front: service door under a small canopy at the north end, then grouped ribbon bays.
+			var cols := kit_rhythm(10.5, width - 1.4, [2, -0.6, 2, 2, -0.6, 2, 2, 2, 2, -0.7, 2, 2])
+			_int_ribbon(cols, [g + 0.65], 2.05, 1.40, Bars.THIRDS, 3)
+			_int_panel_seams(1.4, width - 1.4, g + 3.35, top - 0.62, 12)
+			kit_door(5.5, g, 2.55, 1.15, INT_ACCENT.darkened(0.12), PAL_DARK_DOOR, false)
+			kit_ledge(3.2, 7.8, g + 2.85, 0.35, INT_ACCENT, 1.4)
+			kit_shade(3.2, 7.8, g + 2.85, 0.45, INT_PODIUM)
+			kit_shade(9.5, width - 0.2, g + 3.10, 0.32, INT_PODIUM)
+			kit_ledge(9.5, width, g + 3.10, 0.18, INT_ACCENT.darkened(0.18), 0.09)
+
+
+## Draws subtle vertical metal-panel seam lines across the podium's upper green cladding band (docs/landmarks/specs/intraco.md).
+func _int_panel_seams(u0: float, u1: float, y0: float, y1: float, count: int) -> void:
+	var seam := INT_PODIUM.darkened(0.32)
+	for k in range(1, count):
+		var u := lerpf(u0, u1, float(k) / float(count))
+		_kquad(u - 0.035, u + 0.035, y0, y1, 0.03, seam)
+
+
+## Places dressed casement windows across a ribbon with per-bay glass tone variation (docs/landmarks/specs/intraco.md).
+func _int_ribbon(cols: Array[float], rows: Array[float], h: float, hw: float, bars: Bars, floor_off: int) -> void:
+	for r in rows.size():
+		for c in cols.size():
+			var glass: Color = INT_PANES[(c * 7 + (r + floor_off) * 3) % INT_PANES.size()]
+			kit_casement(cols[c], rows[r], h, hw, INT_FRAME, glass, bars, true)
+
+
+## Dresses the recessed south entrance wall with M_PAVILION glowing lobby glass, doors and clerestory (docs/landmarks/specs/intraco.md).
+func _int_dress_entrance(width: float, g: float) -> void:
+	var mid := width * 0.5
+	kit_door(mid, g, 3.0, 1.45, INT_ACCENT, PAL_DARK_DOOR, false)
+	for span: Vector2 in [Vector2(0.7, mid - 1.85), Vector2(mid + 1.85, width - 0.7)]:
+		_kquad(span.x, span.y, g + 0.45, g + 3.15, 0.06, INT_LOBBY, M_PAVILION)
+		for f: float in [0.33, 0.67]:
+			var m := lerpf(span.x, span.y, f)
+			_kquad(m - 0.04, m + 0.04, g + 0.45, g + 3.15, 0.09, INT_FRAME)
+		_kquad(span.x, span.y, g + 2.35, g + 2.43, 0.115, INT_FRAME)
+	kit_shade(0.0, width, g + 3.45, 0.60, INT_PODIUM)
+	var upper := kit_rhythm(0.7, width - 0.7, [2, 2, 2, 2])
+	_int_ribbon(upper, [g + 5.10], 1.15, 1.30, Bars.THIRDS, 2)
+
+
+## Builds the metallic grey south entrance canopy with bright trim lips, dark soffit and front columns (docs/landmarks/specs/intraco.md).
+func _int_build_canopy(frame: Dictionary, g: float) -> void:
+	_o = frame["o"]
+	_a = frame["a"]
+	_b = frame["b"]
+	var u0: float = float(frame["rec_u0"]) + 0.08
+	var u1: float = float(frame["rec_u1"]) - 0.08
+	var v0: float = float(frame["rec_v"]) - 0.15
+	var v1: float = float(frame["d"]) - 0.25
+	var y0 := g + 3.45
+	var y1 := g + 4.85
+	var slab := kit_ccw(_urect(u0, u1, v0, v1))
+	_prism(slab, y0, y1, INT_CANOPY, INT_ROOF, M_STONE, M_STONE)
+	kit_ledge_ring(slab, y1 - 0.16, 0.20, INT_ACCENT.lightened(0.08), 0.08)
+	kit_ledge_ring(slab, y0, 0.14, INT_ACCENT.darkened(0.08), 0.06)
+	_soffit(slab, y0, PAL_DARK_STEEL.darkened(0.25))
+	kit_column(u0 + 1.1, v1 - 0.75, g - 0.3, y0, PAL_DARK_STEEL, 0.24, Order.TUSCAN)
+	kit_column(u1 - 1.1, v1 - 0.75, g - 0.3, y0, PAL_DARK_STEEL, 0.24, Order.TUSCAN)
+
+
+## Builds the podium roof skylight pavilion with dressed casements, north corner stair blocks and HVAC units (docs/landmarks/specs/intraco.md).
+func _int_build_podium_roof(frame: Dictionary, g: float) -> void:
+	_o = frame["o"]
+	_a = frame["a"]
+	_b = frame["b"]
+	var w: float = float(frame["w"])
+	var y0 := g + INT_PODIUM_H
+	var su0: float = float(frame["rec_u0"])
+	var su1: float = float(frame["rec_u1"])
+	var sky := kit_ccw(_urect(su0, su1, 25.5, 35.5))
+	_prism(sky, y0, y0 + 2.6, INT_PODIUM, INT_ROOF.darkened(0.06), M_STONE, M_STONE)
+	kit_ledge_ring(sky, y0 + 2.35, 0.3, INT_ACCENT, 0.10)
+	for i in sky.size():
+		var a := sky[i]
+		var b := sky[(i + 1) % sky.size()]
+		var length := kit_front_out(a, b, _out(sky, a, b))
+		var cols := kit_rhythm(0.6, length - 0.6, [2, 2, 2, 2])
+		var hw := 1.25 if length > 12.0 else 0.85
+		_int_ribbon(cols, [y0 + 0.65], 1.35, hw, Bars.MULLION, i)
+	# Two taller dark-green stair/vent blocks flanking the north face with glazed fronts (Street View & 3D Tiles).
+	var b_v: Vector2 = frame["b"]
+	for cu: float in [3.2, w - 3.2]:
+		_o = frame["o"]
+		_a = frame["a"]
+		_b = frame["b"]
+		var blk := kit_ccw(_rect(cu, 3.0, 2.7, 2.5))
+		_prism(blk, y0, y0 + 2.3, INT_PODIUM.darkened(0.06), INT_ROOF.darkened(0.12), M_STONE, M_STONE)
+		kit_ledge_ring(blk, y0 + 2.05, 0.28, INT_ACCENT.darkened(0.1), 0.08)
+		for i in blk.size():
+			var a := blk[i]
+			var b := blk[(i + 1) % blk.size()]
+			var out := _out(blk, a, b)
+			if out.dot(b_v) < -0.7:
+				var length := kit_front_out(a, b, out)
+				kit_casement(length * 0.5, y0 + 0.35, 1.45, 1.45, INT_FRAME, INT_PANES[2], Bars.GRID, false)
+	# Two plain HVAC plant boxes on the east and west podium roof.
+	_o = frame["o"]
+	_a = frame["a"]
+	_b = frame["b"]
+	_lbox(10.5, 39.0, 3.2, 2.2, y0, y0 + 1.5, INT_ROOF.darkened(0.16), M_STONE, INT_ROOF.darkened(0.08))
+	_lbox(w - 11.5, 38.5, 3.6, 2.4, y0, y0 + 1.6, INT_ROOF.darkened(0.16), M_STONE, INT_ROOF.darkened(0.08))
