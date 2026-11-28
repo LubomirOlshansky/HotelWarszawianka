@@ -584,7 +584,7 @@ func _build_legia(site: Dictionary) -> void:
 	_prism(upper, g + LEGIA_FASCIA - 1.1, g + LEGIA_FASCIA, Color("#f6f7f4"), none, M_STONE)
 	_cap_holes(upper, [recess], g + LEGIA_FASCIA - 1.1, LEGIA_WHITE.darkened(0.25))
 	# Columns and banners on the long and short fronts, one column under each roof valley.
-	_build_legia_columns(wall, recess, p, g)
+	_build_legia_concourse(wall, recess, p, g)
 	# The roof: folded plates on each side, its own upper wall under the zigzag eave, the
 	# polycarbonate band and the rim round the hole.
 	_build_legia_roof(g)
@@ -679,7 +679,7 @@ func _build_legia_main_stand(g: float) -> void:
 
 ## The concourse columns (slim, white, one under each roof valley on the long and short fronts)
 ## and the banners hung between them on every third bay, green and white in turn.
-func _build_legia_columns(wall: PackedVector2Array, recess: PackedVector2Array, p: float, g: float) -> void:
+func _build_legia_concourse(wall: PackedVector2Array, recess: PackedVector2Array, p: float, g: float) -> void:
 	_mode = M_STONE
 	var bay_no := 0
 	for i in range(0, wall.size(), 2):
