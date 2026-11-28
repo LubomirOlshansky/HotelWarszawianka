@@ -229,6 +229,7 @@ const LM_BLOCKS := [
 	"29092778",  # Ambasada Węgier: rebuilt whole in ujazdow.gd (`ambasada_wegier`)
 	"29092777",  # Pałacyk Leszczyńskich: rebuilt whole in ujazdow.gd (`leszczynskich`)
 	"996681677",  # Kamienica Szelechowa: rebuilt whole in ujazdow.gd (`szelechowa`)
+	"238560043",  # Intraco: whole tower and podium rebuilt in muranow.gd (`intraco`)
 ]
 
 
