@@ -2173,9 +2173,20 @@ const S5_LOOK := {
 const MURANO_BOX := Rect2(-2285.0, -2298.0, 180.0, 146.0)
 const MURANO_LOOK := {
 	"wall": Color("#e9e7e0"), "frame": Color("#f3f2ed"), "accent": Color("#4b4e52"), "roof": Color("#9c9a94"),
-	"rail": Rail.SCREEN, "floor": 2.95, "ground": 4.2, "unit": [1, 1, 1.5], "unit_w": 9.3, "bands": false,
-	"bars": Bars.NONE, "fronts": [[Vector2(0.46, 0.89), "full"], [Vector2(-0.89, 0.46), "full"]],
-	"skin_over": 40.0, "panel": [Color("#8a4b42"), 1, 4],
+	"rail": Rail.SCREEN, "floor": 2.95, "ground": 4.2, "unit": [1, 1, 1.5], "unit_w": 9.8, "bands": false,
+	"bars": Bars.NONE, "fronts": [[Vector2(0.46, 0.89), "full"], [Vector2(-0.89, 0.46), "stacks"]],
+	"skin_over": 30.0, "skin_under": 12.0, "panel": [Color("#8a4b42"), 1, 4],
+	# The LoD2 roof levels (massing_parts.py --heights, 2026-11-28) and the 3D view: three of the
+	# outlines are a block with a tower on its end, and the map's one height fits only one of them.
+	"cuts": [
+		[[Vector2(-2258.4, -2207.7), Vector2(-2269.6, -2220.0), Vector2(-2249.2, -2238.3), Vector2(-2238.1, -2226.0)], 46.6],
+		[[Vector2(-2144.4, -2290.9), Vector2(-2136.0, -2274.7), Vector2(-2159.8, -2262.5), Vector2(-2168.2, -2278.7)], 56.3],
+		[[Vector2(-2136.5, -2284.1), Vector2(-2115.2, -2242.6), Vector2(-2125.9, -2237.1), Vector2(-2147.2, -2278.6)], 6.9],
+		[[Vector2(-2107.4, -2215.6), Vector2(-2121.5, -2208.4), Vector2(-2128.2, -2221.6), Vector2(-2114.2, -2228.8)], 55.6],
+		[[Vector2(-2123.0, -2211.8), Vector2(-2131.5, -2207.4), Vector2(-2136.6, -2217.4), Vector2(-2128.1, -2221.8)], 44.0],
+		[[Vector2(-2106.8, -2222.3), Vector2(-2116.8, -2217.2), Vector2(-2122.2, -2227.7), Vector2(-2112.1, -2232.8)], 34.1],
+	],
+	"rest": [[Vector2(-2246.0, -2185.0), 26.0], [Vector2(-2119.0, -2220.0), 22.0]],
 }
 const S5_BLUE := Color("#4f79ad")   # the tower's glass base and crown corner (Street View 2024)
 
@@ -2255,9 +2266,39 @@ func _mf_site(site: Dictionary, look: Dictionary) -> void:
 		if poly.size() < 3:
 			continue
 		var foot := float(bld.get("mh", 0.0))
-		_mf_part(poly, g, g + (foot if foot > 6.0 else 0.0), g + float(bld["h"]), look)
+		var y0 := g + (foot if foot > 6.0 else 0.0)
+		for vol: Array in _mf_volumes(poly, float(bld["h"]), look):
+			_mf_part(vol[0], g, y0, g + float(vol[1]), look)
 		_collide(poly)
 	_mode = M_STONE
+
+
+## A mapped part as the volumes the LoD2 roofs and the 3D view show: [[ring, height]].
+## One outline is often a block with a tower on its end, and the map's one height is the
+## tower's (or the block's): the look's "cuts" ([[four corners, height]], measured by
+## tools/massing_parts.py --heights) are taken out of the part in turn, each at its own height,
+## and the rest stands at the part's height or at the look's "rest" ([[a point in the part,
+## height]]) for it.
+func _mf_volumes(poly: PackedVector2Array, h: float, look: Dictionary) -> Array:
+	for rest: Array in look.get("rest", []):
+		if Geometry2D.is_point_in_polygon(rest[0], poly):
+			h = float(rest[1])
+	var out: Array = []
+	var left: Array = [poly]
+	for cut: Array in look.get("cuts", []):
+		var rect := PackedVector2Array(cut[0])
+		var next: Array = []
+		for piece: PackedVector2Array in left:
+			for hit: PackedVector2Array in Geometry2D.intersect_polygons(piece, rect):
+				if not Geometry2D.is_polygon_clockwise(hit) and _area(hit) > 12.0:
+					out.append([kit_ccw(_simplify(hit, 0.5)), float(cut[1])])
+			for rem: PackedVector2Array in Geometry2D.clip_polygons(piece, rect):
+				if not Geometry2D.is_polygon_clockwise(rem) and _area(rem) > 12.0:
+					next.append(kit_ccw(_simplify(rem, 0.5)))
+		left = next
+	for piece: PackedVector2Array in left:
+		out.append([piece, h])
+	return out
 
 
 ## One part: walls from `y0` (over the ground `g` for a part that bridges a gate) to `top`, the
@@ -2277,8 +2318,8 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 		for f: Array in look["fronts"]:
 			if out.dot(f[0]) > 0.6:
 				style = f[1]
-		if top - g >= float(look.get("skin_over", INF)):
-			style = ""   # a tower shaft stays all skin
+		if top - g >= float(look.get("skin_over", INF)) or top - g < float(look.get("skin_under", 0.0)):
+			style = ""   # a tower shaft stays all skin, and so does a low podium
 		var field := Vector2.ZERO   # the panel's band on this face (y from, y to)
 		if style != "" and width >= 2.6:
 			field = _mf_face(width, g, y0, top, look, style, bridged)
@@ -2297,7 +2338,7 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 		_soffit(poly, y0, wall.darkened(0.3))
 	_parapet(poly, top, 0.7, wall)
 	var plant := Geometry2D.offset_polygon(poly, -3.2)
-	if plant.size() == 1 and _area(plant[0]) > 30.0:
+	if plant.size() == 1 and _area(plant[0]) > 30.0 and top - g >= 12.0:   # no plant room on a podium
 		_prism(_simplify(plant[0], 0.8), top, top + 2.6, wall.darkened(0.14), (look["roof"] as Color).darkened(0.1), M_STONE, M_STONE)
 
 

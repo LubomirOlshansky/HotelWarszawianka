@@ -1108,6 +1108,27 @@ func kit_panes(cols: Array, rows: Array, w: float, h: float, glass: Color, proud
 	_mode = keep
 
 
+## Tall windows between stone piers across a front `width` wide (a lean part: flat panes, two
+## triangles each): at each of `rows` (absolute y) a pane `h` tall, in the turn wide (`wide` m),
+## narrow, narrow (`narrow` m) with a 0.6 m pier between, as on a stone-clad office front whose
+## windows run two floors high (Gdański Business Center's stone house, 2026-11-28).
+func kit_pier_windows(width: float, rows: Array, h: float, glass: Color, wide := 2.0, narrow := 1.1) -> void:
+	var wides: Array = []
+	var narrows: Array = []
+	var u := 0.7
+	var k := 0
+	while u + wide <= width - 0.5:
+		if k % 3 == 0:
+			wides.append(u + wide * 0.5)
+			u += wide + 0.6
+		else:
+			narrows.append(u + narrow * 0.5)
+			u += narrow + 0.6
+		k += 1
+	kit_panes(wides, rows, wide, h, glass)
+	kit_panes(narrows, rows, narrow, h, glass)
+
+
 ## A ground-floor opening at u, 2 * `hw` wide: dark glass from y0 to y1 (absolute) and a lintel
 ## band in `trim` over it.
 func kit_shop_bay(u: float, y0: float, y1: float, hw: float, trim: Color, glass: Color) -> void:

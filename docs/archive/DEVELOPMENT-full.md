@@ -6410,3 +6410,15 @@ triangle budget are stated, S3 the parts table has the columns id, shape, size, 
 material, feature, at least one row, every cell filled and unique ids, S4 the budget is within
 L1 1,500 / L2 3,000 / L3 8,000 unless the spec names an "exception". `--selftest` runs its own
 cases (also in the verify step); `check_spec.py FILE.md` checks one file. No spec is checked in yet.
+
+**S5, the 3D shape check (F, 2026-11-28).** Gdański Business Center kept an invented slanted
+crown and dressed the neighbouring stone house as its own; Apartamenty Murano stood as 47 m
+slabs where the view shows 26 m blocks with towers on their ends. The cause: the 3D view was a
+step to look at, the Massing section only had to be non-empty, and a refit inherited the old
+massing. Now the Massing section must hold `3D check: FILE_top.png YYYY-MM-DD` and a volumes
+table (`volume | map | 3D view | verdict`, verdict match / fixed / differs / not ours).
+`tools/massing_parts.py X0,Z0,X1,Z1 [--heights[=FILE.png]]` prints the map side: every mapped
+part in the zone, whether LoD2 covers it or its height is only an OpenStreetMap tag, and with
+`--heights` the LoD2 roof levels inside each part (one outline with a 26 m and a 47 m level is
+two volumes). Specs older than the rule are listed in `tools/spec_massing_legacy.txt` (it only
+shrinks); `check_spec.py --changed=REF` (CI on pull requests) fails a changed spec still on it.

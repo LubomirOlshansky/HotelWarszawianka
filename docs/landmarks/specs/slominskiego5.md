@@ -8,9 +8,20 @@ Site key `slominskiego5` (new 2026-11-28; `_find_slominskiego5`, `_build_slomins
 2. At its east end a taller tower on a blue glass base with a blue glass band at the crown.
 3. White balcony bands on every floor of the south side.
 
-## 2. Massing (the mapped parts)
+## 2. Massing (the mapped parts against the 3D view)
 
 Five mapped parts in the box (-2125, -2592) to (-2020, -2520): the bent block of 57 m (39 corners), the piece over the gate (from 16.5 m up), the towers of 67 and 73 m, a 24 m piece.
+
+3D check: refs/slominskiego57/3dtiles/slominskiego57_top.png 2026-11-28, with the eight orbit views and the LoD2 roof levels (`tools/massing_parts.py -2125,-2592,-2020,-2520 --heights`).
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| east tower | part at -2049, -2571, h 73 m, 34 x 27 m | the tall end, 23 storeys, blue glass at its foot and crown; LoD2 roofs 70 to 76 m | match |
+| tower shoulder | part at -2043, -2562, h 67 m, 35 x 24 m | a step beside the tower; LoD2 roof 64 m | match |
+| bent block | part at -2089, -2549, h 57 m, 42 x 41 m | the bent block of 17 storeys over a gateway; LoD2 roofs 56 to 58 m | match |
+| piece over the gate | part at -2078, -2561, h 57 m, 25 x 12 m | joins block and tower above the gateway; LoD2 roof 57 m | match |
+| small piece | part at -2092, -2529, h 24.1 m (OSM tag), 9 x 7 m | a stair house by the yard, LoD2 37 m on 16 m2 | differs: 34 m2 behind the block, kept at the map's height |
+| garage podium | part at -2111, -2536, h 8 m, 41 x 33 m | a garage deck with a garden | not ours: under 10 m, the city draws it |
 
 ## 3. Facade, base to top
 

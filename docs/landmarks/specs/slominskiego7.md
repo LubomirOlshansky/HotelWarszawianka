@@ -8,9 +8,20 @@ Site key `slominskiego7` (new 2026-11-28; `_find_slominskiego7`, `_build_slomins
 2. Stacks of glass-fronted loggias up the street faces.
 3. The towers step down to seven-storey wings round a yard behind.
 
-## 2. Massing (the mapped parts)
+## 2. Massing (the mapped parts against the 3D view)
 
 Seven mapped parts in the box (-2215, -2560) to (-2125, -2468): two towers of 56 m, their steps of 50.5 m, two wings and a link of 24 m. Each part is lofted to its own height.
+
+3D check: refs/slominskiego57/3dtiles/slominskiego57_top.png 2026-11-28, with the eight orbit views and the LoD2 roof levels (`tools/massing_parts.py -2215,-2560,-2125,-2468 --heights`).
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| east tower | part at -2154, -2537, h 56 m (OSM tag), 22 x 21 m | a white tower of 18 storeys; LoD2 roof 55 m | match |
+| west tower | part at -2192, -2527, h 56 m (OSM tag), 22 x 21 m | its twin; LoD2 roof 56 m | match |
+| two steps | parts at -2150, -2525 and -2189, -2514, h 50.5 m (OSM tag), 16 x 8 m | a step two storeys under each tower's top, on its south side | match |
+| east wing | part at -2143, -2501, h 24.1 m, 31 x 16 m | a wing of 7 storeys south of the tower; LoD2 roof 24 m | match |
+| west wing | part at -2185, -2489, h 24.1 m, 35 x 16 m | its twin; LoD2 roofs 22 to 25 m | match |
+| link | part at -2174, -2536, h 24.1 m, 19 x 13 m | a link of 6 storeys between the towers; LoD2 roof 19 m | differs: 5 m lower in LoD2, kept at the map's 24 m so its floors line up with the wings |
 
 ## 3. Facade, base to top
 

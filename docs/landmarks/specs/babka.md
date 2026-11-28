@@ -8,9 +8,17 @@ Site key `babka` (`_babka`, `_babka_block`, `_babka_office`, `_babka_flats` in `
 2. At its foot four different buildings in one ring: a grey office front with coffered window panels and a green shop fascia, a cream block of flats with loggias, a white block of flats, and the yard behind.
 3. The cable firm's parody name WEKTRA on the top floor and a red mast on the roof.
 
-## 2. Massing (the mapped parts)
+## 2. Massing (the mapped parts against the 3D view)
 
 The tower: one part, 0 to 96 m, fifteen corners, long faces 28 m. The block: one 60-corner outline, 0 to 34 m, round a yard; its walls are sorted by where they stand: within 16 m of the tower and west of its centre is the office, faces looking west are the cream flats, the rest white flats, faces into the yard keep the skin.
+
+3D check: refs/babka/3dtiles/babka_top.png 2026-11-28, with the eight orbit views and the LoD2 roof levels (`tools/massing_parts.py -2760,-2290,-2650,-2170 --heights`).
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| tower | Babka Tower at -2718, -2258, h 96 m (OSM tag), 39 x 29 m | one shaft of 28 storeys, flat top with a mast; LoD2 roofs at 92 to 97 m | match |
+| block round the yard | part at -2707, -2219, h 34 m (LoD2), 102 x 67 m | a ring of 10 to 11 storeys round a yard, one height; LoD2 roofs at 35 to 37 m, a 27 m corner of 184 m2 | match |
+| two fences of the yard | parts at -2668, -2219 and -2736, -2200, 3 m wide | thin walls by the yard, not buildings | not ours: under 10 m wide, the city draws them |
 
 ## 3. Facade, base to top
 
