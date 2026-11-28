@@ -47,6 +47,22 @@ street fronts from the outlines and the 3D top views.
   wing (if present) 0-12.5 m plus a 4.0 m mansard.
 - na_okrzei: stone base 0-7.0 m, brick storeys to 20.0 m, dark set-back top storey to 23.0 m.
 
+
+3D check: refs/rainbow_center/3dtiles/rainbow_center_top.png 2026-11-28 (also kamienica_pod_sowami_top.png, manufaktura_praska_top.png, na_okrzei_top.png, the orbits and the face views; the Na Okrzei mesh predates the building, so Street View counts its storeys).
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| Rainbow Center at 744, -1909 | h 24.1 m (LoD2), 20 corners, 47 x 27 m; LoD2 roof levels 31 m and 34 m above the part's lowest ground | glazed ground floor, six colour-banded storeys and a set-back white top storey with a rear plant spine, wrapping three street faces (top, face180, h090) | differs: the storey count and plan match; the model's roof is 27.0 m (plant 28.5 m) against LoD2's 31 m, which also counts the drop of the ground to the lowest corner; to be re-measured in this building's refit |
+| part at 721, -1910 | h 4.3 m (LoD2), 16 x 10 m | a low separate building west of the block (top) | not ours: a neighbour, outside the outline, left as the map's box |
+| Kamienica pod Sowami at 777, -1876 | h 24.1 m (LoD2), 23 corners; LoD2 roof levels 20 m and 22 m | U-plan tenement, cornice at about 20 m, grey mansard, rounded corner bay with a dome (top, h045) | match: cornice 19.5 m, mansard to 23.5 m, dome 26.8 m |
+| Manufaktura Praska at 648, -1783 | h 27.4 m (OSM tag only), 30 corners, 51 x 28 m | U-plan block: five storeys of frame grid and a two-storey steep mansard with dormers (top, h180, h090) | match: 0-16.8 m grid storeys, mansard to 24.0 m; the OSM tag counts the roof ridge |
+| part at 645, -1771 / 652, -1776 | h 4.3 m (OSM tag only), 2 x 2 m each | small entrance or kiosk boxes in the yard | not ours: outside the outline |
+| part at 615, -1769 | h 4.0 m (LoD2), 13 x 7 m | a low shed south-west of the block | not ours: outside the outline |
+| white neoclassical wing (spec mp_wing) | its own OSM building about 50 m south-west | a separate restored building down Okrzei (h180) | not ours: outside this outline, not built here |
+| Na Okrzei at 658, -1863 | h 27.4 m (OSM tag only), 12 corners, 51 x 35 m | 3D mesh older than the building (a car park); Street View: two-storey stone base, four brick storeys, a set-back dark top storey | differs: built to Street View's storey count (0-23.4 m), not the OSM tag; the 3D mesh shows no building yet |
+| Kamienica Juliana Różyckiego at 676, -1888 | h 10.9 m (LoD2), 27 x 31 m | the neighbouring tenement on the corner (top) | not ours: outside the outline, left as the map's box |
+| part at 680, -1869 | h 7.6 m (LoD2), 8 x 6 m | a low yard annex next to it | not ours: outside the outline |
+
 ## Facade
 
 Kit parts only: kit_window_grid / kit_panes for windows, kit_ledge for the colour-band edges and

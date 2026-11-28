@@ -15,7 +15,7 @@ x -1895 to -1830, z -2299 to -2237), found by name; it holds the tower and the p
 The 1975 office tower Intraco I, one of Warsaw's first glass high-rises. What makes it read as
 itself from the iso camera:
 1. A tall plain slab-like shaft wrapped entirely in dark teal-green mirror glass #2f5a5a in a fine
-   square mullion grid #1f3a3a, flat-topped, about 107 m to the roof (38 storeys).
+   square mullion grid #1f3a3a, flat-topped, about 108 m to the roof (38 storeys; LoD2).
 2. The shaft's narrow ends are stepped: a vertical recessed notch runs up one corner (see the 3D top
    and the orbit views), so the slab is not a simple box.
 3. A low two-storey podium round its foot in flat dark green metal panels #1f4a40 with a band of
@@ -28,9 +28,18 @@ itself from the iso camera:
 Ground = `_ground_under`; work out the shaft's footprint, its long axis and the corner notch from
 the 3D top view and the orbits (the OSM outline is the podium plus tower; print the frame once).
 - Podium: the outline (simplified), 0-7.0 m, flat roof.
-- Shaft: a slab inside the outline, about 22 x 40 m (measure on the top view), 0-104.0 m, with the
+- Shaft: a slab inside the outline, 46.3 x 18.4 m (measured on the top view), 0-108.0 m, with the
   stepped corner notch about 4 x 4 m running the full height.
-- Crown: a set-back dark plant storey 104.0-107.5 m.
+- Crown: a set-back dark plant storey 108.0-111.5 m.
+
+3D check: refs/intraco/3dtiles/intraco_top.png 2026-11-28 (also the orbits h000-h225 and face000-face270; heights from tools/massing_parts.py --heights, the GUGiK LoD2 roofs).
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| shaft (part at -1863, -2279) | h 107.0 m (LoD2), 12 corners, 46 x 18 m; roof levels 108 m (628 m2) and 112 m (61 m2) | a 46 x 18 m slab on the north side of the podium with a recessed slot up the middle of each narrow end (top, h045, h135) | fixed: built 0-108.0 m (was 104 m in the first build), slots 5.8 x 1.7 m on both ends |
+| plant storey | inside the shaft part, LoD2 level up to 112 m | a dark set-back plant storey on the roof, no other volume (orbits) | fixed: 108.0-111.5 m, 29 x 10 m; the roof mast is left out (heli rule) |
+| podium (part at -1861, -2256) | h 7.6 m (LoD2), 9 corners, 58 x 54 m; roof level 7 m, a 9 m level of 222 m2 | two-storey podium round the shaft, flat roof with a raised skylight block (top, faces) | match: 0-7.0 m on the outline, skylight pavilion to 9.6 m |
+| Intraco Prime and the offices beside it | their own outlines | separate buildings south and east (top) | not ours: outside the zone, left to queue row 51 |
 
 ## Facade
 
@@ -69,9 +78,9 @@ game/tools/check_mesh_quality.gd BUDGET and game/tools/check_sites.gd BUDGET.
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| int_shaft | glass slab with a stepped corner notch, mirror grid skin | about 22 x 40 m, 0-104.0 m | centre of the outline | M_SKIN #2f5a5a | 1 |
+| int_shaft | glass slab with a stepped corner notch, mirror grid skin | 46.3 x 18.4 m, 0-108.0 m | centre of the outline | M_SKIN #2f5a5a | 1 |
 | int_notch | recessed corner notch with mullion edges | about 4 x 4 m, full height | one corner | M_SKIN / M_STONE #1f3a3a | 2 |
-| int_crown | set-back dark plant storey, flat roof | 104.0-107.5 m | shaft top | M_STONE #2c3436 | 4 |
+| int_crown | set-back dark plant storey, flat roof | 108.0-111.5 m | shaft top | M_STONE #2c3436 | 4 |
 | int_podium | two-storey dark green panel podium, ribbon windows, canopy | 0-7.0 m | outline | M_STONE #1f4a40 | 3 |
 | collision | podium outline and shaft | full height | outline | (collider) | 1 |
 
