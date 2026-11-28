@@ -2,6 +2,3 @@
 
 ## Backlog
 - fixed: the player's arrow was too small to find on the full map
-
-## Roadmap
-- ticked: "Map: the player's mark readable at a glance"
