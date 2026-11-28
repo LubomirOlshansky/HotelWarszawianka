@@ -266,6 +266,7 @@ It replaces the phone lines scattered over `QUESTIONS.md`, the plans and the thr
 | 15zzbisw | By day and by night: drive Miodowa from Senatorska to Kapitulna | Biskupów's street fronts show white-framed windows in even bays on the ochre ground floor and the cream storeys, framed first-floor windows, the iron balcony over the arched door; at night windows light one by one and the door glows; nothing flickers | Biskupów window refit (Gemini lane) |
 | 15zzagdw | By day and by night: drive Długa past the Archiwum and round into Kilińskiego | the courtyard wings' outer faces show framed cross-barred windows, not dark stamps; the front keeps its columns and pediment; at night windows light one by one; nothing flickers | AGAD window refit (Gemini lane) |
 | 15zzchew | By day and by night: drive Noakowskiego past Gmach Chemii and round its side street | the side and back wings show white-framed cross-barred windows, the front keeps its round-headed windows and pilasters; at night windows light one by one; nothing flickers | Gmach Chemii window refit (Gemini lane) |
+| 15zzjabw | By day and by night: drive Senatorska past Pałac Jabłonowskich and its rear blocks | the rear blocks' lower two storeys show dark-framed windows, the palace front unchanged; at night windows light one by one; nothing flickers | Jabłonowskich window refit (Gemini lane) |
 
 ## Answers F owes that are not looks
 

@@ -6223,6 +6223,7 @@ const PJ_PLANT := Color("#aeb3b6")         # rooftop mechanical plant boxes on r
 const PJ_ATRIUM_GLASS := Color("#8fa3ad")  # pitched glass atrium roof over the courtyard (3D Tiles)
 const PJ_ATRIUM_FRAME := Color("#3b4044")  # thin dark steel frame lines on the glass atrium roof
 const PJ_GLASS := Color("#4a5660")         # window glass (spec)
+const PJ_GLASSES := [Color("#4a5660"), Color("#536068"), Color("#434e57"), Color("#59656c")]  # glass tones
 const PJ_DOOR := Color("#6b4a32")          # main arched wooden door (spec)
 const PJ_DOOR_GLOW := Color("#ffd9a0")     # warm night glow at the main entrance arch
 const PJ_CLOCK_FACE := Color("#f6f2e2")    # white clock face, softly lit at night via M_LAMP
@@ -6286,26 +6287,10 @@ func _pj_set_frame(m: Dictionary) -> void:
 	kit_face(0.0)
 
 
-## Starts a kit_front along edge a->b oriented so _b matches the outward normal `out`.
-func _pj_front_edge(a: Vector2, b: Vector2, out: Vector2) -> float:
-	var dir := (b - a).normalized()
-	if Vector2(-dir.y, dir.x).dot(out) < 0.0:
-		return kit_front(b, a)
-	return kit_front(a, b)
-
-
-## Ensures counter-clockwise winding for plan polygons handed to _prism, _cap, _slope and ring helpers.
-func _pj_ccw(ring: PackedVector2Array) -> PackedVector2Array:
-	var out := PackedVector2Array(ring)
-	if Geometry2D.is_polygon_clockwise(out):
-		out.reverse()
-	return out
-
-
 ## Derives the palace symmetry frame and measures the central front, angled wings, corner pavilions,
 ## and rear courtyard wings directly from the OSM outline vertices.
 func _pj_frame(raw: PackedVector2Array) -> Dictionary:
-	var poly := _pj_ccw(raw)
+	var poly := kit_ccw(raw)
 	var n := poly.size()
 	var want_se := Vector2(0.52, 0.85).normalized()
 	var best_i := -1
@@ -6390,6 +6375,12 @@ func _pj_frame(raw: PackedVector2Array) -> Dictionary:
 	}
 
 
+## One of four close glass tones for a window, by a stable hash of its column and floor (lean-kit
+## refit 2026-11-28).
+func _pj_glass(c: int, r: int) -> Color:
+	return PJ_GLASSES[absi(hash(Vector2i(c, r))) % PJ_GLASSES.size()]
+
+
 ## Draws horizontal rustication bands (kit_bands) only on the wall piers between openings so the
 ## grooves never overlap window panes or doors.
 func _pj_rusticate_piers(u0: float, u1: float, centres: Array, gap_hw: float, y0: float, y1: float) -> void:
@@ -6436,7 +6427,7 @@ func _pj_front_wing(m: Dictionary, g: float) -> void:
 	var ru1: float = m["rear_u1"]
 	var ris_hw: float = m["ris_hw"]
 	var none := Color(0, 0, 0, 0)
-	var ring := _pj_ccw(_lpoly([
+	var ring := kit_ccw(_lpoly([
 		[wp_u1, wp_v_in], [-mid_hw, 0.0], [mid_hw, 0.0], [ep_u0, ep_v_in],
 		[ep_u0, ep_v0], [ep_u0 + 10.2, ep_v0], [ru1 - 0.4, rv + 1.0], [ru1 - 0.4, rv],
 		[ru0 + 0.4, rv], [ru0 + 0.4, rv + 1.0], [wp_u1 - 10.9, wp_v0], [wp_u1, wp_v0],
@@ -6451,7 +6442,7 @@ func _pj_front_wing(m: Dictionary, g: float) -> void:
 	var h1 := 2.60
 	var h2 := 2.25
 	# Central straight front flanking spans (outside the central risalit).
-	var w_mid := _pj_front_edge(_w(-mid_hw, 0.0), _w(mid_hw, 0.0), m["b"])
+	var w_mid := kit_front_out(_w(-mid_hw, 0.0), _w(mid_hw, 0.0), m["b"])
 	var cu := w_mid * 0.5
 	var flank_spans := [
 		[0.06, cu - ris_hw - 0.06, 1],
@@ -6483,7 +6474,7 @@ func _pj_front_wing(m: Dictionary, g: float) -> void:
 		var out_n := Vector2(-d.y, d.x)
 		if out_n.dot(m["b"]) < 0.0:
 			out_n = -out_n
-		var wa := _pj_front_edge(a_pt, b_pt, out_n)
+		var wa := kit_front_out(a_pt, b_pt, out_n)
 		kit_ledge(0.08, wa - 0.08, g - 0.4, 1.12, PJ_PLINTH, 0.09)
 		kit_ledge(0.08, wa - 0.08, g + 4.88, 0.22, PJ_TRIM, 0.08)
 		kit_ledge(0.08, wa - 0.08, g + 9.70, 0.16, PJ_TRIM, 0.07)
@@ -6507,7 +6498,7 @@ func _pj_front_wing(m: Dictionary, g: float) -> void:
 		var out_n := Vector2(-d.y, d.x)
 		if out_n.dot((m["a"] as Vector2) * side_s - (m["b"] as Vector2)) < 0.0:
 			out_n = -out_n
-		var ws := _pj_front_edge(p0, p1, out_n)
+		var ws := kit_front_out(p0, p1, out_n)
 		var scols := _spread(1.4, ws - 1.4, 3)
 		kit_ledge(0.35, ws - 0.35, g + 4.88, 0.18, PJ_TRIM, 0.08)
 		kit_ledge(0.35, ws - 0.35, g + 9.70, 0.14, PJ_TRIM, 0.07)
@@ -6524,7 +6515,7 @@ func _pj_front_wing(m: Dictionary, g: float) -> void:
 func _pj_risalit(m: Dictionary, g: float) -> void:
 	_pj_set_frame(m)
 	var ris_hw: float = m["ris_hw"]
-	var w := _pj_front_edge(_w(-ris_hw, 0.0), _w(ris_hw, 0.0), m["b"])
+	var w := kit_front_out(_w(-ris_hw, 0.0), _w(ris_hw, 0.0), m["b"])
 	var cu := w * 0.5
 	var proj := 1.0
 	# Projecting risalit mass (1.0 m forward of v = 0.0, tucked 10 cm behind into the main wall).
@@ -6596,7 +6587,7 @@ func _pj_mansard(m: Dictionary, g: float) -> void:
 	var eave := g + PJ_FRONT_H + 0.03
 	var curb := eave + 3.30
 	var top := g + PJ_FRONT_H + PJ_MID_MANSARD_H
-	var m0 := _pj_ccw(_lpoly([
+	var m0 := kit_ccw(_lpoly([
 		[wp_u1 + 0.08, wp_v_in - 0.08], [-mid_hw, -0.05], [mid_hw, -0.05], [ep_u0 - 0.08, ep_v_in - 0.08],
 		[ep_u0 - 0.08, rv + 0.12], [wp_u1 + 0.08, rv + 0.12],
 	]))
@@ -6606,14 +6597,14 @@ func _pj_mansard(m: Dictionary, g: float) -> void:
 	_slope(m0, m1, curb, m2, top, PJ_ROOF.lightened(0.05))
 	_cap(m2, top, PJ_ROOF.darkened(0.06))
 	# Pitched grey-green mansard skirts over both diagonal rear shoulders so no flat wedges show from above.
-	var sh_e := _pj_ccw(_lpoly([
+	var sh_e := kit_ccw(_lpoly([
 		[ep_u0 + 0.04, ep_v0 - 0.06], [ep_u0 + 9.9, ep_v0 - 0.06],
 		[ru1 - 0.55, rv + 0.20], [ep_u0 + 0.04, rv + 0.20],
 	]))
 	var sh_e1 := _inset_ring(sh_e, 1.10)
 	_slope(sh_e, sh_e, eave + 0.04, sh_e1, eave + 2.40, PJ_ROOF)
 	_cap(sh_e1, eave + 2.40, PJ_ROOF.darkened(0.06))
-	var sh_w := _pj_ccw(_lpoly([
+	var sh_w := kit_ccw(_lpoly([
 		[wp_u1 - 10.6, wp_v0 - 0.06], [wp_u1 - 0.04, wp_v0 - 0.06],
 		[wp_u1 - 0.04, rv + 0.20], [ru0 + 0.55, rv + 0.20],
 	]))
@@ -6651,9 +6642,9 @@ func _pj_pavilion(m: Dictionary, side: float, g: float) -> void:
 	var none := Color(0, 0, 0, 0)
 	var ring: PackedVector2Array
 	if side < 0.0:
-		ring = _pj_ccw(_lpoly([[u0, v0], [u1, v0], [u1, v1], [u0, v1]]))
+		ring = kit_ccw(_lpoly([[u0, v0], [u1, v0], [u1, v1], [u0, v1]]))
 	else:
-		ring = _pj_ccw(_lpoly([[u0, v0], [u_back_out, v0], [u1, v1], [u0, v1]]))
+		ring = kit_ccw(_lpoly([[u0, v0], [u_back_out, v0], [u1, v1], [u0, v1]]))
 	_prism(ring, g - 0.5, g + 5.0, PJ_BASE, none, M_STONE)
 	_prism(ring, g + 5.0, g + PJ_PAV_H, PJ_WALL, none, M_STONE)
 	_cap(ring, g + PJ_PAV_H - 0.06, PJ_ROOF.darkened(0.24))
@@ -6669,7 +6660,7 @@ func _pj_pavilion(m: Dictionary, side: float, g: float) -> void:
 	var h1 := 2.75
 	var h2 := 2.25
 	# Senatorska front face: three grand bays, pilasters, central stone balcony, pedimented first floor.
-	var wf := _pj_front_edge(_w(u0, v1), _w(u1, v1), m["b"])
+	var wf := kit_front_out(_w(u0, v1), _w(u1, v1), m["b"])
 	var fbays := kit_window_grid(1.45, wf - 1.45, 3, [sy0], h0, Win.SILL_HEAD, PJ_TRIM, PJ_GLASS, 0.72)
 	kit_window_grid(1.45, wf - 1.45, 3, [sy1], h1, Win.PEDIMENT, PJ_TRIM, PJ_GLASS, 0.74)
 	kit_window_grid(1.45, wf - 1.45, 3, [sy2], h2, Win.SILL_HEAD, PJ_TRIM, PJ_GLASS, 0.70)
@@ -6683,7 +6674,7 @@ func _pj_pavilion(m: Dictionary, side: float, g: float) -> void:
 	# Inner forecourt return face (exposed between v_in and v1).
 	var in_u := u1 if side < 0.0 else u0
 	var in_out := -(m["a"] as Vector2) * side
-	var wi := _pj_front_edge(_w(in_u, v_in + 0.15), _w(in_u, v1), in_out)
+	var wi := kit_front_out(_w(in_u, v_in + 0.15), _w(in_u, v1), in_out)
 	var ibays := kit_window_grid(0.85, wi - 0.85, 2, [sy0], h0, Win.SILL, PJ_TRIM, PJ_GLASS, 0.62)
 	kit_window_grid(0.85, wi - 0.85, 2, [sy1], h1, Win.SILL_HEAD, PJ_TRIM, PJ_GLASS, 0.64)
 	kit_window_grid(0.85, wi - 0.85, 2, [sy2], h2, Win.SILL, PJ_TRIM, PJ_GLASS, 0.60)
@@ -6696,7 +6687,7 @@ func _pj_pavilion(m: Dictionary, side: float, g: float) -> void:
 	var n_out := Vector2(-d_out.y, d_out.x)
 	if n_out.dot((m["a"] as Vector2) * side) < 0.0:
 		n_out = -n_out
-	var wo := _pj_front_edge(p_out0, p_out1, n_out)
+	var wo := kit_front_out(p_out0, p_out1, n_out)
 	var ocols := _spread(1.4, wo - 1.4, 4)
 	for row: Array in [[sy0, h0], [sy1, h1], [sy2, h2]]:
 		kit_ledge(0.6, wo - 0.6, float(row[0]) - 0.18, 0.14, PJ_TRIM, 0.10)
@@ -6731,7 +6722,7 @@ func _pj_tower(m: Dictionary, g: float) -> void:
 	var tu := (wp_u0 + wp_u1) * 0.5 - 0.9
 	var tv := wp_v0 + 4.1
 	var h := 3.5
-	var ring := _pj_ccw(_rect(tu, tv, h, h))
+	var ring := kit_ccw(_rect(tu, tv, h, h))
 	# Square shaft rooted inside the west pavilion up to 34.0 m.
 	_prism(ring, g + 13.0, g + PJ_TOWER_TOP, PJ_WALL, PJ_ROOF.darkened(0.20), M_STONE, M_STONE)
 	# Four corner pilasters and horizontal stage string courses.
@@ -6762,7 +6753,7 @@ func _pj_tower(m: Dictionary, g: float) -> void:
 		var out_n: Vector2 = f[1]
 		var along: Vector2 = f[2]
 		var fc := _w(tu + fv.x * gal_h, tv + fv.y * gal_h)
-		var gw := _pj_front_edge(fc - along * (gal_h - 0.36), fc + along * (gal_h - 0.36), out_n)
+		var gw := kit_front_out(fc - along * (gal_h - 0.36), fc + along * (gal_h - 0.36), out_n)
 		kit_attic(0.0, gw, g + PJ_TOWER_TOP, PJ_TRIM, 1.08, Attic.BALUSTRADE)
 		_pj_set_frame(m)
 	for su: float in [-1.0, 1.0]:
@@ -6835,9 +6826,9 @@ func _pj_rear_wings(m: Dictionary, g: float) -> void:
 	var top := g + PJ_REAR_H
 	var para_h := 0.58
 	# Three non-overlapping modern rear wing volumes matching the exact stepped OSM rear footprint.
-	var west_ring := _pj_ccw(_urect(ru0, ct_u0, ct_v0, rv_f))
-	var east_ring := _pj_ccw(_urect(ct_u1, ru1, ct_v0, rv_f))
-	var back_ring := _pj_ccw(_lpoly([
+	var west_ring := kit_ccw(_urect(ru0, ct_u0, ct_v0, rv_f))
+	var east_ring := kit_ccw(_urect(ct_u1, ru1, ct_v0, rv_f))
+	var back_ring := kit_ccw(_lpoly([
 		[ru0, ct_v0], [ru1, ct_v0], [ru1, rv_mid], [rb_u1, rv_mid],
 		[rb_u1, rv_b], [rb_u0, rv_b], [rb_u0, rv_mid], [ru0, rv_mid],
 	]))
@@ -6882,7 +6873,7 @@ func _pj_rear_wings(m: Dictionary, g: float) -> void:
 		[_w(rb_u1, rv_b), _w(rb_u1, rv_mid), m["a"] as Vector2, 1, false],
 	]
 	for fc: Array in faces:
-		var wf := _pj_front_edge(fc[0], fc[1], fc[2])
+		var wf := kit_front_out(fc[0], fc[1], fc[2])
 		var cols := _spread(minf(1.2, wf * 0.28), wf - minf(1.2, wf * 0.28), int(fc[3]))
 		var long_face: bool = fc[4]
 		kit_ledge(0.04, wf - 0.04, g - 0.4, 1.25, PJ_REAR_PLINTH, 0.08)
@@ -6891,11 +6882,20 @@ func _pj_rear_wings(m: Dictionary, g: float) -> void:
 			kit_ledge(0.04, wf - 0.04, g + 12.30, 0.18, PJ_REAR_TRIM, 0.08)
 			kit_ledge(0.04, wf - 0.04, g + 16.25, 0.18, PJ_REAR_TRIM, 0.08)
 		kit_ledge(0.04, wf - 0.04, top - 0.42, 0.42, PJ_REAR_TRIM, 0.24)
-		kit_panes(cols, rows, 1.54, 2.45, PJ_GLASS, 0.06)
+		if long_face:
+			# The two street-level storeys of the long outer faces take framed windows in dark
+			# steel (lean-kit refit 2026-11-28); the upper storeys keep panes inside the budget.
+			for r in 2:
+				for c in cols.size():
+					kit_casement(float(cols[c]), float(rows[r]), 2.45, 0.77, PJ_ATRIUM_FRAME,
+							_pj_glass(c, r), Bars.NONE, false)
+			kit_panes(cols, rows.slice(2), 1.54, 2.45, PJ_GLASS, 0.06)
+		else:
+			kit_panes(cols, rows, 1.54, 2.45, PJ_GLASS, 0.06)
 		_pj_set_frame(m)
 	# Upper exposed SE-facing end walls of the West and East rear blocks rising above the 14 m front shoulders.
 	for se_span: Array in [[ru0, ct_u0], [ct_u1, ru1]]:
-		var wse := _pj_front_edge(_w(float(se_span[0]), rv_f), _w(float(se_span[1]), rv_f), m["b"] as Vector2)
+		var wse := kit_front_out(_w(float(se_span[0]), rv_f), _w(float(se_span[1]), rv_f), m["b"] as Vector2)
 		var se_cols := _spread(1.4, wse - 1.4, 2)
 		kit_ledge(0.08, wse - 0.08, top - 0.42, 0.42, PJ_REAR_TRIM, 0.22)
 		kit_panes(se_cols, [g + 16.95], 1.50, 2.40, PJ_GLASS, 0.06)

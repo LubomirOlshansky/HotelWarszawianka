@@ -46,6 +46,13 @@ shows south-east, and the model follows the outline.)
   the pavilion.
 - Rear wings: modern 5-6 storey grey-beige stone blocks (#cfc8bb, 0-21.0 m with 0.58 m parapets), flat dark roofs with mechanical plant boxes, round a courtyard covered by a big pitched glass atrium roof (18.8-22.35 m, glass #8fa3ad, thin dark steel frame lines). (As built from 3D Tiles, 2026-11-28: orbits show dark grey mansards and cupola #5f6468 instead of grey-green, modern 5-6 storey grey-beige stone rear blocks with flat dark roofs and plant boxes instead of low pale-yellow hipped wings, and a pitched glass atrium roof covering the courtyard.)
 
+3D check: refs/jablonowskich/3dtiles/jablonowskich_top.png 2026-11-28 (also the orbits h000-h315 and the faces; heights from tools/massing_parts.py --heights, the GUGiK LoD2 roofs).
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| palace front, pavilions, risalit and clock tower (part at -991, -1183) | h 14.0 m (LoD2), 39 corners, 69 x 69 m; LoD2 roof levels 18-19 m (593 m2) over the front's mansards | the white neo-baroque front with dark grey mansards and the clock tower at the west end (h000) | match: cornice 14.0 m, mansards to 19.5-21.5 m, tower to 34 m with its cupola |
+| rear blocks round the atrium (same part) | LoD2 roof levels 22 m (976 m2), 26 m (413 m2) and 28 m (469 m2) round -984, -1177; 6 m (232 m2) | on the Senatorska side a white block of four storeys under a tall dark grey mansard with round dormers, the glass atrium on its roof (h000) | differs: built as flat-roofed 21 m blocks in grey-beige with the atrium; the mansard block (26-28 m) and its white walls are the next refit of this site |
+
 ## Facade
 
 Kit parts only. kit_window_grid on the front (1.4 x 2.6 m windows, white frames, glass #4a5660, bays
@@ -95,3 +102,12 @@ game/tools/check_sites.gd BUDGET.
 | pj_rear | modern 5-6 storey grey-beige stone blocks, flat dark roofs, plant boxes | 0-21.0 m (+0.6 m parapet) | rest of the outline | M_STONE #cfc8bb / #52575b | 5 |
 | pj_atrium | pitched glass atrium roof with dark steel frame lines | 18.8-22.35 m | whole courtyard | M_GLASS #8fa3ad / M_STONE #3b4044 | 5 |
 | collision | outline | full height | outline | (collider) | 5 |
+
+## Window refit, 2026-11-28 (lean kit)
+
+F asked (2026-11-28 16:45 CET) for the day's buildings to get the new windows. The two street-level
+storeys of the rear blocks' long outer faces took `kit_casement` in dark steel with four glass tones
+(Bars.NONE, no sill: the budget had 315 triangles left); the upper storeys keep panes; the palace
+front keeps its dressed surrounds, pediments and risalit. The private `_pj_front_edge` and
+`_pj_ccw` went to the kit's. 7,417 triangles of the unchanged 7,500. Owed: the rear mansard block
+(see the volumes table), which will need its own budget line from a new spec.
