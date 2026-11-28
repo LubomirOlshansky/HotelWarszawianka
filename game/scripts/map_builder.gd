@@ -10707,9 +10707,16 @@ func _skin_run(skin: Dictionary, pos: PackedVector3Array, nrm: PackedVector3Arra
 	if not upper.is_empty():
 		for t in range(t0, t1):
 			foot = minf(foot, pos[t].y)
+	# `tiles` (a photo front, fronts.gd): on Krakowskie Przedmieście its tiled roof slopes (the
+	# aerial photo reads them reddish) stay LoD2's, for the Old Town roofs pass's tiles, dormers and
+	# firewalls (_tenement_facades); its walls keep the photo front's plaster.
+	var tiles: bool = skin.get("tiles", false)
 	for t in range(t0, t1, 3):
 		var c: Color = skin["wall"]
 		var n := nrm[t]
+		if tiles and n.y >= 0.3 and uv2[t].y < -0.5 and col[t].r - maxf(col[t].g, col[t].b) > KP_RED \
+				and _krakowskie_roofs(Vector2(pos[t].x + pos[t + 1].x + pos[t + 2].x, pos[t].z + pos[t + 1].z + pos[t + 2].z) / 3.0):
+			continue
 		if n.y >= steep and not keep.is_empty() and Geometry2D.is_point_in_polygon(
 				Vector2(pos[t].x + pos[t + 1].x + pos[t + 2].x, pos[t].z + pos[t + 1].z + pos[t + 2].z) / 3.0, keep):
 			continue
@@ -12278,6 +12285,7 @@ func _tenement_facades(pos: PackedVector3Array, nrm: PackedVector3Array, col: Pa
 	var seeds: Array[float] = []
 	var roofs: Array[Color] = []
 	var plain: Array[bool] = []  # Nowy Świat's and Dobra and Tamka's houses: the plaster only
+	var roof_only: Array[bool] = []  # Krakowskie Przedmieście's: the roofs only (their fronts are photo_fronts')
 	var trim: Array[bool] = []  # Dobra and Tamka's: the cornice and shop fronts too
 	var styles: Array = []  # Tamka's photo looks (tamka.gd): balconies, a brick base, an attic
 	for bld in data.get("buildings", []):
@@ -12292,10 +12300,14 @@ func _tenement_facades(pos: PackedVector3Array, nrm: PackedVector3Array, col: Pa
 		var hsh := absi(int(poly[0].x * 73.0 + poly[0].y * 31.0))
 		var tk := {} if nowy else _tamka_look(bld, poly, box.get_center(), hsh)
 		var powisle := not nowy and (not tk.is_empty() or _powisle_house(bld, poly, box.get_center()))
-		if not nowy and not powisle and not _historic(box.get_center(), 40.0):
+		# The historic ring's 40 m slack reaches Krakowskie's north end, whose houses' walls never
+		# took the Old Town dress (the walls' probe uses no slack): there, the roofs only too.
+		var kp := not nowy and not powisle and not _historic(box.get_center(), 0.0) and _krakowskie_roofs(box.get_center())
+		if not nowy and not powisle and not kp and not _historic(box.get_center(), 40.0):
 			continue
 		var k := polys.size()
 		polys.append(poly)
+		roof_only.append(kp)
 		plain.append(nowy or powisle)
 		trim.append(powisle)
 		styles.append(tk.get("style", {}))
@@ -12342,7 +12354,21 @@ func _tenement_facades(pos: PackedVector3Array, nrm: PackedVector3Array, col: Pa
 			continue
 		var in_old := _historic(probe, 0.0)
 		for k in cands:
-			if (in_old or plain[k]) and Geometry2D.is_point_in_polygon(probe, polys[k]):
+			if (in_old or plain[k] or roof_only[k]) and Geometry2D.is_point_in_polygon(probe, polys[k]):
+				if roof_only[k]:
+					# Krakowskie's tiled roofs (the aerial photo reads them reddish) take the Old
+					# Town's tiles, dormers and firewalls; its zinc and copper roofs stay grey and
+					# green, and its walls stay the photo fronts' (#1127).
+					var reddish := col[t].r - maxf(col[t].g, col[t].b) > KP_RED
+					if pitched and reddish:
+						roof_tris.append(t)
+						for v in 3:
+							col[t + v] = col[t + v].lerp(roofs[k], TILE_MIX)
+						var kx := OldTownRoofs.dress(pos[t], pos[t + 1], pos[t + 2], nrm[t], looks[k], roofs[k],
+								fposmod(seeds[k] + pos[t].x * 0.0731 + pos[t].z * 0.0417, 1.0))
+						if not kx.is_empty():
+							_add_dress(dress, kx)
+					break
 				if plain[k]:
 					if not pitched:
 						painted[t / 3] = 1
@@ -12374,7 +12400,10 @@ func _tenement_facades(pos: PackedVector3Array, nrm: PackedVector3Array, col: Pa
 				else:
 					_square_gables(pos, nrm, t, polys, grid, cell, looks, seeds, covered, dress)
 				break
-	_party_firewalls(pos, roof_tris, polys, plain, seeds, dress)
+	var walled: Array[bool] = []
+	for k in polys.size():
+		walled.append(roof_only[k] or (not plain[k] and _historic(polys[k][0], 0.0)))
+	_party_firewalls(pos, roof_tris, polys, walled, seeds, dress)
 	if not _in_sector and tamka_houses > 0:
 		print("tamka: %d houses in the photos' looks, %d balconies" % [tamka_houses, TenementTrim.balconies - balc0])
 	return [col, uv2, dress, painted]
@@ -12385,7 +12414,7 @@ func _tenement_facades(pos: PackedVector3Array, nrm: PackedVector3Array, col: Pa
 ## (a plastered wall standing a little over both roofs, following their slopes, with a stack of
 ## chimneys where it crosses the ridge). GUGiK models a block of tenements as one roof, so these
 ## stand on the OpenStreetMap houses' shared edges: each edge two historic houses share (not
-## Nowy Świat's or Powiśle's plain dress) is sampled every FIREWALL_STEP against the LoD2 slopes on
+## Nowy Świat's or Powiśle's plain dress; Krakowskie's tiled ones too) is sampled every FIREWALL_STEP against the LoD2 slopes on
 ## both sides (`roof_tris`), and OldTownRoofs.firewall builds the wall. A sector's batch holds every
 ## LoD2 building within its margin, so both sides are there for the walls in its own tiles (the
 ## same on both city paths). Load time only; triangles into the walls' tiles.
@@ -12393,7 +12422,7 @@ const FIREWALL_STEP := 0.8
 const FIREWALL_MIN := 3.0      ## m, a shared edge shorter than this takes none
 const FIREWALL_SNAP := 0.45    ## m, how close two houses' edges must lie to count as shared
 func _party_firewalls(pos: PackedVector3Array, roof_tris: PackedInt32Array, polys: Array[PackedVector2Array],
-		plain: Array[bool], seeds: Array[float], dress: Dictionary) -> void:
+		walled: Array[bool], seeds: Array[float], dress: Dictionary) -> void:
 	if roof_tris.is_empty():
 		return
 	var cell := 8.0
@@ -12411,7 +12440,7 @@ func _party_firewalls(pos: PackedVector3Array, roof_tris: PackedInt32Array, poly
 	var ecell := 16.0
 	var edges := {}
 	for k in polys.size():
-		if plain[k] or not _historic(polys[k][0], 0.0):
+		if not walled[k]:
 			continue
 		var poly := polys[k]
 		for i in poly.size():
@@ -12423,7 +12452,7 @@ func _party_firewalls(pos: PackedVector3Array, roof_tris: PackedInt32Array, poly
 	var walls := 0
 	var before := (dress["pos"] as PackedVector3Array).size()
 	for k in polys.size():
-		if plain[k] or not _historic(polys[k][0], 0.0):
+		if not walled[k]:
 			continue
 		var poly := polys[k]
 		for i in poly.size():
@@ -12501,6 +12530,29 @@ func _slope_y(pos: PackedVector3Array, slopes: Dictionary, cell: float, at: Vect
 		if is_nan(best) or y > best:
 			best = y
 	return best
+
+
+## Krakowskie Przedmieście's centre line (OSM, Plac Zamkowy to Świętokrzyska), a constant
+## and not the roads: a sector batch's and a chunk's `data` hold no roads, and both city paths
+## must pick the same houses.
+const KP_LINE: Array[Vector2] = [Vector2(-716.8, -1333.1), Vector2(-710.1, -1326.7), Vector2(-705.5, -1318.1), Vector2(-695.6, -1279), Vector2(-690.3, -1257.8), Vector2(-684.1, -1233.8), Vector2(-682.9, -1227.3), Vector2(-679.7, -1206.2), Vector2(-677.6, -1185.5), Vector2(-668.9, -1113.9), Vector2(-665.5, -1094.9), Vector2(-657.1, -1064.2), Vector2(-649.7, -1040.9), Vector2(-643, -1021.6), Vector2(-620.6, -972.7), Vector2(-608.5, -945), Vector2(-607.8, -943.2), Vector2(-600.3, -922.4), Vector2(-597, -914.5), Vector2(-590.2, -897.6), Vector2(-577.4, -866.8), Vector2(-569.7, -847.9), Vector2(-567.1, -841.5), Vector2(-554.8, -812), Vector2(-536.8, -768.2), Vector2(-530.4, -752), Vector2(-529.7, -750.4), Vector2(-524.1, -736.4), Vector2(-499.5, -673.4), Vector2(-483.5, -632.4), Vector2(-480.3, -623.9), Vector2(-471.2, -599.8), Vector2(-460.7, -572.4), Vector2(-445.9, -533.6), Vector2(-441.6, -520.9), Vector2(-438.3, -508.8), Vector2(-437.3, -503.5), Vector2(-437.1, -502.4), Vector2(-435.9, -493.1), Vector2(-435.3, -482.3), Vector2(-434.6, -470.5), Vector2(-434, -464.8)]
+
+## The Old Town roofs pass, Krakowskie Przedmieście (F, 2026-11-28): its tenements' tiled roofs
+## take the Old Town's tiles, dormer rows and firewalls (not their fronts: photo_fronts.json's).
+## A house counts within KP_ROOF_REACH of the street's centre line; KP_RED is how much redder
+## than green and blue a LoD2 slope's aerial colour must be to count as tiled.
+const KP_ROOF_REACH := 45.0
+const KP_RED := 0.03
+
+
+func _krakowskie_roofs(at: Vector2) -> bool:
+	for i in KP_LINE.size() - 1:
+		var a: Vector2 = KP_LINE[i]
+		if absf(at.x - a.x) > 160.0 or absf(at.y - a.y) > 160.0:
+			continue
+		if Geometry2D.get_closest_point_to_segment(at, a, KP_LINE[i + 1]).distance_to(at) < KP_ROOF_REACH:
+			return true
+	return false
 
 
 ## A Market Square house's painted colour: its OSM colour when it has one, the named table's,
