@@ -72,7 +72,11 @@ jobs:
           python3 -I tools/check_architecture.py
           python3 -I tools/check_architecture.py --selftest
           python3 -I tools/check_spec.py --selftest
-          python3 -I tools/check_spec.py
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            python3 -I tools/check_spec.py --changed=HEAD^1
+          else
+            python3 -I tools/check_spec.py
+          fi
           python3 -I tools/changelog.py --check
 
   quick:

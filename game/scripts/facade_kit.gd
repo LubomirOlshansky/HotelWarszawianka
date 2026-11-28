@@ -1108,6 +1108,27 @@ func kit_panes(cols: Array, rows: Array, w: float, h: float, glass: Color, proud
 	_mode = keep
 
 
+## Tall windows between stone piers across a front `width` wide (a lean part: flat panes, two
+## triangles each): at each of `rows` (absolute y) a pane `h` tall, in the turn wide (`wide` m),
+## narrow, narrow (`narrow` m) with a 0.6 m pier between, as on a stone-clad office front whose
+## windows run two floors high (Gdański Business Center's stone house, 2026-11-28).
+func kit_pier_windows(width: float, rows: Array, h: float, glass: Color, wide := 2.0, narrow := 1.1) -> void:
+	var wides: Array = []
+	var narrows: Array = []
+	var u := 0.7
+	var k := 0
+	while u + wide <= width - 0.5:
+		if k % 3 == 0:
+			wides.append(u + wide * 0.5)
+			u += wide + 0.6
+		else:
+			narrows.append(u + narrow * 0.5)
+			u += narrow + 0.6
+		k += 1
+	kit_panes(wides, rows, wide, h, glass)
+	kit_panes(narrows, rows, narrow, h, glass)
+
+
 ## A ground-floor opening at u, 2 * `hw` wide: dark glass from y0 to y1 (absolute) and a lintel
 ## band in `trim` over it.
 func kit_shop_bay(u: float, y0: float, y1: float, hw: float, trim: Color, glass: Color) -> void:
@@ -1454,6 +1475,21 @@ func kit_balcony_run(u0: float, u1: float, y: float, kind: Rail, rail: Color, sl
 	_kquad(u0, u1, top - 0.07, top, vf + 0.03, line)
 
 
+## A shop floor's glazing from u0 to u1, y0 to y1 (absolute): a pane of glass in every bay of
+## about `step` metres, lit by chance at night like the rooms over it, with 0.5 m of the wall
+## showing between panes as piers, and a shade line under the lintel. 2 triangles a bay + 2: the
+## ground floor of a block without a shop bay box per opening.
+func kit_shop_band(u0: float, u1: float, y0: float, y1: float, step: float, glass: Color) -> void:
+	if u1 - u0 < 1.0:
+		return
+	var n := maxi(1, roundi((u1 - u0) / maxf(step, 1.0)))
+	var bay := (u1 - u0) / float(n)
+	for k in n:
+		var c := u0 + bay * (float(k) + 0.5)
+		_kquad(c - bay * 0.5 + 0.25, c + bay * 0.5 - 0.25, y0, y1, _face + 0.03, glass, _lit(c, y0))
+	_kquad(u0, u1, y1 - 0.12, y1, _face + 0.055, KIT_SHADE)
+
+
 ## A loggia at u on the storey whose floor is at y (absolute), 2 * `hw` wide and `h` tall: the
 ## recess painted as a shaded opening in the wall's colour, a glazed door-window deep in it (lit
 ## by chance at night, by flat after `kit_flat`), and a parapet 1.0 high across its front (`GLASS`,
@@ -1574,4 +1610,7 @@ func kit_sampler() -> void:
 	kit_balcony_run(cols[1] - 1.0, cols[2] + 1.0, g + 9.4, Rail.SCREEN, PAL_IRON, PAL_PALE_CONCRETE, 1.0, plaster)
 	kit_balcony_run(cols[5] - 1.0, cols[6] + 1.0, g + 6.5, Rail.SOLID, PAL_CREAM_STONE, PAL_PALE_CONCRETE, 1.0, plaster)
 	kit_shade(0.0, mw, mtop, 0.5, plaster)
+	# the block's east side: a shop floor's glazing band between piers
+	kit_front(Vector2(x0 + 80.0, z0), Vector2(x0 + 80.0, z0 - 10.0))
+	kit_shop_band(0.5, 9.5, g + 0.7, g + 3.6, 3.0, glass)
 	kit_ledge(0.0, mw, mtop, 0.25, PAL_ALUMINIUM, 0.3)
