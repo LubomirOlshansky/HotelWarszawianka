@@ -31,10 +31,10 @@ against the sampled LoD2 heights.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| Shaft | Part 9030 at −2108, 764, h 82 m, 34 × 27 m, 880 m². LoD2 bands 74, 80 and 86 m | Owner's aerial shows a dark rectangular shaft with shallow ribs at the returns and a stepped mechanical crown | match 74.4 m shaft shoulder, 79.8 m cap step and 86.0 m screen |
-| Podium wings | Part 10242 at −2109, 759, h 10.9 m, 78 × 72 m, 3038 m², LoD2 27 m band over 2608 m² | Owner's plans show four corner wings connected around distinct open patios. The photos show continuous stone on the outside returns | differs: 26.1 m model ring uses the roof sample and leaves the four patio areas open |
-| Chmielna link | Part 3413 at −2116, 740, h 10.9 m, 298 m², LoD2 20 m band | North elevation shows the tapered glazed entrance between the two broad stone wings | match recessed lobby with a taller glazed link to the shaft |
-| Rail-side link | Part 3412 at −2101, 782, h 10.9 m, 132 m². LoD2 samples y 21.8 | Owner shows a low secondary entry/gallery between the inner wing and tower | match low glazed south link at 12.4 m |
+| Shaft | Part 9030 at −2108, 764, h 82 m, 34 × 27 m, 880 m². LoD2 bands 74, 80 and 86 m | Owner's aerial shows a dark rectangular shaft with shallow ribs at the returns and a stepped mechanical crown | differs: estimate, 74.4 m shaft shoulder, 79.8 m cap step and 86.0 m screen from the LoD2 bands; re-check when the 3D tiles here load (they are a coarse placeholder mesh in Nov 2026) |
+| Podium wings | Part 10242 at −2109, 759, h 10.9 m, 78 × 72 m, 3038 m², LoD2 27 m band over 2608 m² | Owner's plans show four corner wings connected around distinct open patios. The photos show continuous stone on the outside returns | differs: estimate, 26.1 m model ring uses the roof sample and leaves the four patio areas open; re-check when the 3D tiles here load (they are a coarse placeholder mesh in Nov 2026) |
+| Chmielna link | Part 3413 at −2116, 740, h 10.9 m, 298 m², LoD2 20 m band | North elevation shows the tapered glazed entrance between the two broad stone wings | differs: estimate, recessed lobby with a taller glazed link to the shaft from the owner's views; re-check when the 3D tiles here load (they are a coarse placeholder mesh in Nov 2026) |
+| Rail-side link | Part 3412 at −2101, 782, h 10.9 m, 132 m². LoD2 samples y 21.8 | Owner shows a low secondary entry/gallery between the inner wing and tower | differs: estimate, low glazed south link at 12.4 m from the owner's views; re-check when the 3D tiles here load (they are a coarse placeholder mesh in Nov 2026) |
 | Chmielna 89 | Groups of OSM parts at x −2150 to −2171, h 4.3–47.2 m in the survey zone | Aerial shows the neighbouring angular high-tech complex and its low podium west of the ring | not ours: Chmielna 89's stepped bands and low block |
 
 ## 3. Facade, base to top
