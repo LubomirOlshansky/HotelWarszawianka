@@ -45,6 +45,11 @@ const CityLife := preload("res://scripts/city_life.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const CoffeeRun := preload("res://scripts/coffee_run.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
+## Story PR 2 (fix-plan v2 "the next chapter rings early and first"): while padel is the story's next
+## chapter, Kuba's call comes this many seconds of play into a session, or after the run that
+## finished the chapter before it (the opening), instead of DESKI_FIRST.
+const NEXT_AT := Vector2(25.0, 40.0)
 
 ## Wiralek's pink (not the kebab's orange, not the passengers' teal).
 const COLOUR := Color("#ff7ac8")
@@ -366,6 +371,26 @@ func install(ctx: GameCtx) -> bool:
 ## two never run at once (jobs.gd `trend`).
 func joined(ctx: GameCtx) -> void:
 	ctx.jobs.trend = self
+	_padel_soon()
+
+
+## Another activity's run ended: when it finished the chapter before padel, Kuba rings soon.
+func other_ended(_a: Node) -> void:
+	_padel_soon()
+
+
+## Padel is the story's next chapter (story_arc.gd `next_id`): its call comes NEXT_AT s from now,
+## unless it is already sooner.
+func _padel_soon() -> void:
+	if wallet == null or not ("intro" in wallet) or StoryArc.next_id(wallet.intro, wallet.jobs) != "padel":
+		return
+	_deski_at = minf(_deski_at, _played + randf_range(NEXT_AT.x, NEXT_AT.y))
+
+
+## Kuba's chapter is still ahead on this save (not done, silver or gold): its call is Kuba's. After
+## it (or with no save to read) the random callers ring.
+func _padel_story() -> bool:
+	return wallet != null and "intro" in wallet and not StoryArc.is_done("padel", wallet.intro, wallet.jobs)
 
 
 ## `install` hands in the nodes (hud, dialogue, wallet, rivals, jobs, rides, graph, map, car, life,
@@ -697,6 +722,8 @@ func offer_deski_call(force := false) -> bool:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = done * 7001 + 53 + roundi(_played)
 	var who: String = DESKI_CALLERS[rng.randi() % DESKI_CALLERS.size()]
+	if _padel_story():
+		who = "Kuba"  # the story's chapter 2 is always Kuba's call (fix-plan v2 F4); repeats are anyone's
 	var hurt: String = DESKI_INJURED[rng.randi() % DESKI_INJURED.size()]
 	var gy: float = map.terrain_height(DESKI_GATE.x, DESKI_GATE.y)
 	var dist := Vector2(player_pos.x, player_pos.z).distance_to(DESKI_GATE)
