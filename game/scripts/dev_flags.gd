@@ -336,7 +336,7 @@ var blvd_t0 := 0.0
 var zajac_flag := false
 var trend_day_flag := -1
 var trend_job_flag := 0
-## --dzemini: Mrożulo's MLASK already on DŻEMINI KEBAB (the queue for good, the sticker), the car by
+## --dzemini: Kebabulo's MLASK already on DŻEMINI KEBAB (the queue for good, the sticker), the car by
 ## the shop (trend_job.gd "Dżemini"; shots without driving the job).
 var dzemini_flag := false
 ## --tajny[=palm|race|0]: the Tajny klient opening (tajny_klient.gd) on, whatever the DEV setting:

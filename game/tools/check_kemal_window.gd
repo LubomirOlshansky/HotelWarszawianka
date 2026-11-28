@@ -50,6 +50,7 @@ func _initialize() -> void:
 	_beats(false)
 	_skip()
 	_auto()
+	_lights()
 	for won: bool in [true, false]:
 		var v := WinUi.new()
 		v.auto_play = true
@@ -90,6 +91,35 @@ func _process(_dt: float) -> bool:
 	print("check_kemal_window: %s" % ("OK (%d checks, both endings by themselves in %.1f s, at most %d rects a frame)" % [checks, _steps / 30.0, _most] if problems.is_empty() else "%d problems" % problems.size()))
 	quit(0 if problems.is_empty() else 1)
 	return true
+
+
+## The hour's light (palm_tasting_ui.gd `light_for`): every light draws every beat inside the
+## budget; after sunset the street and the queue are tinted while the sign and the room are lit.
+func _lights() -> void:
+	for light: String in WinUi.LIGHTS:
+		var v := WinUi.new()
+		v.auto_play = true
+		root.add_child(v)
+		var sp := _spec(true)
+		sp["light"] = light
+		v.open(sp)
+		_expect(v.light == light, "the spec's light %s reaches the window (%s)" % [light, v.light])
+		var most := 0
+		var tinted := 0
+		var emitted := 0
+		var seen := {}
+		for i in 900:
+			if not v.inside or v.win == null:
+				break
+			v._process(1.0 / 30.0)
+			if v.inside and v.win != null and not seen.has(int(v.win.phase)):
+				seen[int(v.win.phase)] = true
+				most = maxi(most, v.dry_frame())
+				tinted = maxi(tinted, v.tinted)
+				emitted = maxi(emitted, v.emitted)
+		_expect(most > 0 and most <= RECTS_MAX, "the %s light's frames draw at most %d rects (%d)" % [light, RECTS_MAX, most])
+		_expect(tinted > 300 and emitted > 300, "the %s light: the street under it (%d rects), the sign and the room lit (%d)" % [light, tinted, emitted])
+		v.free()
 
 
 func _expect(ok: bool, what: String) -> void:

@@ -255,7 +255,7 @@ const PADEL_MAX := 14
 ## the evening line for the lift up to LORETKA, the date bar on its roof: 18:00-01:00, 10 (16 on
 ## Friday and Saturday), in twos, tag "timber".
 const KUKLA := ["kukla_marszalkowska", "kukla_nowy_swiat"]
-## G5: the "Mrożulo effect" (trend_job.gd's "Mlask"): a reviewed place's queue at its longest
+## G5: the "Kebabulo effect" (trend_job.gd's "Mlask"): a reviewed place's queue at its longest
 ## while it's open, for the rest of that game day, tag "mrozulo" (the fans' `viral` lines).
 const KUKLA_MAX := 30
 const PIURE_ID := "hotel_piure"
@@ -520,7 +520,7 @@ const ZAKWAS_MAX := 18
 ## queues for): the hype shop, open 12:00-23:00, never under 24 in the line, 40 at the Friday and
 ## Saturday dinner hours and on a Sunday afternoon; tag "kringula" (ecstatic fans, placeholder copy,
 ## the real joke is F's to write: QUESTIONS). Same trend-queue machinery as KUKŁA, so the
-## "Mrożulo effect" lifts it too.
+## "Kebabulo effect" lifts it too.
 const KRINGULA := ["kringula_pizza"]
 const KRINGULA_MAX := 40
 const KRINGULA_MIN := 24
@@ -530,7 +530,7 @@ const KRINGULA_MIN := 24
 const MIESZANE := ["kebab_mieszane"]
 const MIESZANE_MAX := 14
 ## DŻEMINI KEBAB (F, 2026-11-06; trend_job.gd "Dżemini"): the new kebab an AI agent carves, open
-## round the clock. Before Mrożulo's MLASK a handful wait (tag "dzemini_new"); after it (the save's
+## round the clock. Before Kebabulo's MLASK a handful wait (tag "dzemini_new"); after it (the save's
 ## `keep` "dzemini_mlask", `dzemini_hype`) the city's longest line for good: DZEMINI_MAX by day,
 ## DZEMINI_NIGHT 02:00-07:00, tag "dzemini" (the jokes about the agent).
 const DZEMINI_ID := "dzemini_kebab"
@@ -596,13 +596,13 @@ const POLICE_BUBBLE := Color("#8fb0ff")
 ## The pose of a figure.
 enum { STAND, SIT, BROAD }
 
-## The "Mrożulo effect": trend site id -> the weekday it was reviewed on (mrozulo_boost).
+## The "Kebabulo effect": trend site id -> the weekday it was reviewed on (mrozulo_boost).
 var mrozulo := {}
 ## Phase D: the steps' crowd now and the seated group the patrol's mandat walks to (BoulevardLife.fine_target; {} before
 ## the steps are placed or when no group is near enough): city_life.gd reads both, so the officer fines a group that is there.
 static var steps_n := 0
 static var steps_fine := {}
-## DŻEMINI KEBAB has had Mrożulo's MLASK (trend_job.gd sets it, from the save too): its line for good.
+## DŻEMINI KEBAB has had Kebabulo's MLASK (trend_job.gd sets it, from the save too): its line for good.
 var dzemini_hype := false
 ## KEBAB U KEMALA got Kebabulo's MLASK (tajny_klient.gd, or the save at start).
 var kemal_hype := false
@@ -1148,7 +1148,7 @@ static func padel_queue(hour: float, weekday: int) -> Array:
 	return [3, "padel"]
 
 
-## DŻEMINI KEBAB got Mrożulo's MLASK (trend_job.gd "Dżemini", or the save at start): its line for
+## DŻEMINI KEBAB got Kebabulo's MLASK (trend_job.gd "Dżemini", or the save at start): its line for
 ## good, rewritten at the next tick.
 func dzemini_mlask() -> void:
 	dzemini_hype = true
@@ -1164,7 +1164,7 @@ func kemal_mlask() -> void:
 		sites[by_id[KEMAL_ID]]["next"] = 0.0
 
 
-## The "Mrożulo effect" on a trend site (a Wiralek slot or KUKŁA) for today: its queue at its
+## The "Kebabulo effect" on a trend site (a Wiralek slot or KUKŁA) for today: its queue at its
 ## longest while it is open, and the fans' lines (trend_job.gd's "Mlask").
 func mrozulo_boost(id: String) -> void:
 	if by_id.has(id):
@@ -1172,7 +1172,7 @@ func mrozulo_boost(id: String) -> void:
 		var s: Dictionary = sites[by_id[id]]
 		s["next"] = 0.0
 		if log_on:
-			print("night: the Mrożulo effect at %s" % id)
+			print("night: the Kebabulo effect at %s" % id)
 
 
 ## KUKŁA's line now: [people, "kolejka"]. Warsaw queues: never under 8 while it's open.
