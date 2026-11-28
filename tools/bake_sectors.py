@@ -138,6 +138,7 @@ SITE_KINDS = ("boat", "houseboat")
 SITE_AREAS = [
     (370.0, -1745.0, 690.0, -1575.0),     # Port Praski's tenement blocks (praga.gd PP_BLOCKS)
     (495.0, -1510.0, 632.0, -1403.0),     # and its basin's tower, pump houses and sheds (PP_BASIN)
+    (-2215.0, -2592.0, -2020.0, -2468.0),   # Słomińskiego 5 and 7 (unnamed in OSM; muranow.gd S7_BOX, S5_BOX)
     (-1360.0, -262.0, -1275.0, -225.0),     # Próżna's two south tenements (landmarks.gd _find_prozna, F's photos 2026-11-08)
     (-1345.0, -1790.0, -1200.0, -1690.0),   # Sąd Najwyższy's colonnade (landmarks.gd SN_BOX: unnamed OSM columns)
     (-270.0, -1510.0, -20.0, -1260.0),      # the boulevards' bar pavilions (landmarks.gd BULWAR_PAW_BOX)
@@ -212,8 +213,8 @@ SITE_AREAS = [
     (-1858.0, 202.0, -1837.0, 236.0),
     (-1889.0, 361.0, -1864.0, 409.0),
     (-1858.0, 350.0, -1832.0, 395.0),
-    # Pokorna 2 (landmarks.gd _find_pokorna2): the 57 m residential block, found by the outline under POKORNA2_AT
-    (-2141.0, -2234.0, -2105.0, -2198.0),
+    # Apartamenty Murano, site pokorna2 (muranow.gd MURANO_BOX): its seven parts, unnamed in OSM
+    (-2285.0, -2298.0, -2105.0, -2152.0),
     # I Oddział PKO (landmarks.gd _find_pko_branch, 2026-11-09): the branch's ~26 parts, replaced by one block
     (-1000.0, -70.0, -890.0, 30.0),
     # The Dekalog estate and the Inflancka pools (landmarks.gd DE_AT, IP_*): the six slabs, the dome and the decks

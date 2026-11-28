@@ -272,6 +272,9 @@ func joined(ctx: GameCtx) -> void:
 
 func setup(world: Node3D) -> void:
 	tag = "boat race"
+	# Szymek's chapter counts only at the finish line: out (ODPADASZ), a free ride or the marina
+	# left is no result, so he rings again (fix-plan v2 "done means done").
+	default_result = Result.NONE
 	colour = COLOUR
 	dark = Color("#1f3a5f")
 	hours = Vector2(HOURS[0], HOURS[1])
@@ -942,6 +945,7 @@ func _finish() -> void:
 	stage = Stage.DONE
 	_stage_t = 0.0
 	var place := _finish_order.find(0) + 1
+	result = Result.GOLD if place == 1 or result == Result.GOLD else Result.SILVER  # first is gold; a rematch never lowers it
 	var pay: Array = PAY[clampi(place - 1, 0, PAY.size() - 1)]
 	if wallet != null and int(pay[0]) > 0:
 		wallet.pay(int(pay[0]), int(pay[1]), "boat_race")

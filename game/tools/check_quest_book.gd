@@ -236,6 +236,11 @@ func _invites() -> void:
 	_expect(not QuestBook.is_done(intro, "boat"), "a questline is not done before it is played")
 	QuestBook.mark_done(intro, "boat")
 	_expect(QuestBook.is_done(intro, "boat") and not QuestBook.is_done(intro, "rave"), "mark_done closes only that questline: %s" % [intro])
+	# Done means done: silver writes qdone_ once, gold writes qgold_ once (a replay's win too).
+	var r := {"qnew_rave": 1}
+	_expect(QuestBook.mark_result(r, "rave", false) and QuestBook.is_done(r, "rave") and not r.has("qnew_rave"), "mark_result silver: done, NEW off: %s" % [r])
+	_expect(not QuestBook.mark_result(r, "rave", false), "mark_result silver again writes nothing")
+	_expect(QuestBook.mark_result(r, "rave", true) and r.has("qgold_rave") and not QuestBook.mark_result(r, "rave", true), "mark_result gold once: %s" % [r])
 	_expect(not intro.has(QuestBook.NEW_KEY + "boat"), "a finished questline is no longer NEW: %s" % [intro])
 	intro.erase(QuestBook.DONE_KEY + "boat")
 	intro.erase(QuestBook.NEW_KEY + "boat")
