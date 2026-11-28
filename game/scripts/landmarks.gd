@@ -198,6 +198,9 @@ const INFO := {
 	"kino_muranow": ["Kino Muranów",
 			"Kino studyjne z 1951 roku. Przed nim fontanna z puttami.",
 			"An arthouse cinema since 1951. A fountain with putti in front."],
+	"intraco": ["Intraco",
+			"Wieżowiec biurowy z 1975 roku przy Stawki 2, w ciemnozielonym szkle.",
+			"A 1975 office tower at Stawki 2, wrapped in dark teal mirror glass."],
 	"palace": ["Pałac Kultury i Nauki",
 			"237 m razem z iglicą. Otwarty w 1955 roku.",
 			"237 m with its spire. Opened in 1955."],
@@ -1494,6 +1497,7 @@ func _find_sites() -> void:
 	_find_inflancka_pools()
 	# Kino Muranów (F's photos, 2026-11-07): the cinema pavilion, its terrace, the arch, the fountain.
 	_find_kino_muranow()
+	_find_intraco()
 	# R5 of docs/design/start-area-real.md: the Cepelia pavilion and Zodiak.
 	_find_modern_pavilions()
 	# F's photos (2026-11-08): the cherry-liqueur kiosk in the park by Emilii Plater, as a parody.
@@ -2225,6 +2229,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_inflancka_pools(s)
 			"kino_muranow":
 				_build_kino_muranow(s)
+			"intraco":
+				_build_intraco(s)
 			"pawilony":
 				_build_pawilony(s)
 			"cepelia":
