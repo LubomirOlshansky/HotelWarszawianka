@@ -110,7 +110,12 @@ tools/export_android.sh [--skip-city|--apk]   # the signed Play AAB
   only its path (F, 2026-11-16). Then `tools/closeups.sh KEY`: the facade sheet shows the windows,
   balconies and colours at the driving camera's zoom; a new building follows the recipe in
   docs/design/facade-kit.md section 9 (lean kit parts, the real bay rhythm, three colours) and
-  its PR shows that sheet too (the recipe of 2026-11-28; F asked for windows, fronts, balconies
+  its PR shows that sheet too. **Shape first, from the 3D view, every build and every refit**
+  (F, 2026-11-28): the spec's Massing section holds the `3D check` line and the volumes table
+  (`tools/massing_parts.py` for the map side, the 3D Tiles top and orbit views for the rest:
+  storeys, setbacks, roof, and which parts in the zone are a neighbour's), `tools/check_spec.py`
+  fails without it (rule S5), `tools/refs_compare.py KEY` is looked at before any facade work,
+  and the PR repeats the table with our own top render (the recipe of 2026-11-28; F asked for windows, fronts, balconies
   and colours that read as the real building, inside the budget).
 
 ## Git

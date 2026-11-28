@@ -122,7 +122,21 @@ photos say goes into the spec as values. Sections, every value filled:
    tiers, the spire, the corner pinnacles, the attic parapets). These are judged first.
 2. **Massing**: footprint from the OSM outline (`centrum.json`), heights from LoD2 and from the
    photos (storeys × ~3.2 m, or proportions measured against the footprint), each volume's
-   setbacks.
+   setbacks. **The shape is checked against the 3D view volume by volume, for a new build and
+   for every refit** (F, 2026-11-28; `check_spec.py` rule S5 fails without it). A mapped outline
+   is not a volume until the view says so: one outline may be two volumes of different heights,
+   an OSM height tag may be wrong by floors, and a part inside the site's box may be a
+   neighbour's building. So: `python3 -I tools/massing_parts.py X0,Z0,X1,Z1` prints the map side
+   (every mapped part in the zone, with whether LoD2 covers it); open the 3D top view and the
+   orbit views and write the section's **volumes table** (`volume | map | 3D view | verdict`),
+   one row per mapped part and per volume the view shows: its storeys counted on the view
+   (× 3.2 m for flats, × 3.7 m for offices), its setbacks and roof, and the verdict `match`,
+   `fixed: ...` (what the build changes: a split outline, a new height, an added volume),
+   `differs: ...` (kept on purpose, with the reason) or `not ours: ...` (a neighbour: its own
+   look or left to the city). Above the table one line `3D check: refs/SLUG/3dtiles/SLUG_top.png
+   YYYY-MM-DD`. **A refit never inherits the old spec's massing**: its spec comes off
+   `tools/spec_massing_legacy.txt` in the same change. The PR repeats the table and shows the
+   turntable's top tile (our render), never the Google image.
 3. **Facade, base to top**: the base (arcade, plinth, shop glass, entrance, steps), the middle
    (window grid: bays per face, storey bands, recess depth, piers or fins), the top (cornice,
    attic, parapet). Window rhythm in bays and storeys, not "some windows". **Each street front's
@@ -191,8 +205,10 @@ parts, z-fighting) are ones a judge looking at shots misses.
    `check_sites.gd` (headless, seconds) fails on a landmark over a street block, and the fix is the
    block's id in `fronts.gd` `_find_blocks`' skip list (Ufficio Primo's first city shot showed the old
    block's dome over the new model). Run it with the mesh check, and take one city shot at the end.
-2. **The builder's own look, in stages**: massing first (render, compare the silhouette with
-   the photos), then the facade, then the roof and the small details, each stage rendered
+2. **The builder's own look, in stages**: massing first (render, then
+   `python3 -I tools/refs_compare.py KEY` and compare every volume of the spec's volumes table
+   with the 3D view on that sheet, the top pair first: this step is not optional and comes
+   before any facade work), then the facade, then the roof and the small details, each stage rendered
    and compared before the next (a wrong silhouette is cheapest to fix before the facade).
    Measurable gaps (a height, a storey count, a setback) are fixed against the photo inside
    the stage; anything the photos don't settle goes to Escalate.

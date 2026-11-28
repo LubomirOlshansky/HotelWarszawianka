@@ -2716,78 +2716,209 @@ func _lim_mast(c: Vector2, along: Vector2, side: Vector2, foot: float, head: flo
 
 # --- Babka Tower (Rondo Babka; spec docs/landmarks/specs/babka.md) ---------------------------
 
-## Rebuilt 2026-11-15 from F's photos (top-50 T42, and his four of the same morning): the tower
-## and the office block that wraps its foot are one pale grey stone complex. The tower is the
-## kit's punched skin (small windows in the stone) with a glazed loggia column down the middle
-## of each face, a stone string course where the block's roof meets it, the parody name on the
-## top floor and a red mast. The 34 m block (the TOWERS `with` outline) is the same stone with
-## its rows of blue office windows, a cornice, and the planters of its roof garden at the
-## tower's foot.
+## v3, 2026-11-28 (the facade recipe, docs/design/facade-kit.md section 9; 3D Tiles and Street
+## View): the stone tower keeps the punched skin on its shaft and gets what the eye lands on as
+## real parts: the glazed loggia stack on both long faces, the roof plant, the mast. The mapped
+## 34 m outline round its foot is really three buildings, and each street face is now dressed as
+## its own: the grey office block by the roundabout (square coffered windows over green shop
+## fronts), the cream flats wing on the west (balcony stacks, white top floors) and the white
+## flats on the east and south. Courtyard faces keep the skin.
 const BABKA_LOGGIA := Color("#a9b8c4")
 const BABKA_STONE := Color("#d9d8d3")
-const BABKA_BLOCK := Color("#c9cac7")
 const BABKA_ROOF := Color("#8f918f")
 const BABKA_GREEN := Color("#5f7f45")
 const BABKA_RED := Color("#c8322b")
+const BABKA_OFFICE := Color("#b3b6b5")   # the office block's grey stone (3D Tiles face 073)
+const BABKA_COFFER := Color("#878c8f")   # the darker square each office window sits in
+const BABKA_CREAM := Color("#e3d3ad")    # the west flats wing's plaster (Street View, 2024)
+const BABKA_WHITE := Color("#ecebe5")    # the east and south flats, the cream wing's top floors
+const BABKA_SHOP := Color("#2f9a4a")     # the green shop fascia under the office block
 const BABKA_BLOCK_TOP := 34.0
+const BABKA_GROUND := 4.6                # the shop floor's height
+const BABKA_FLOOR := 3.2
 
 
 func _babka(poly: PackedVector2Array, g: float, h: float) -> void:
 	var keep := _mode
 	var roof := g + h
-	# The glazed loggia column: the middle 45 % of every face 12 m or longer, from over the
-	# block's roof to under the top floor, 0.1 m proud.
-	_mode = M_SKIN + float(S_EASTWALL) / 16.0
+	_mode = M_STONE
+	# The glazed loggia stack: three wide loggias a floor down the middle of both long faces,
+	# from over the block's roof to under the name's floor.
 	var n := poly.size()
 	for i in n:
 		var a := poly[i]
 		var b := poly[(i + 1) % n]
-		var length := kit_front(a, b)
-		if _b.dot(_out(poly, a, b)) < 0.0:
-			length = kit_front(b, a)
-		if length < 12.0:
+		var length := kit_front_out(a, b, _out(poly, a, b))
+		if length < 20.0:
 			continue
-		var w := length * 0.225
-		_wall(_w(length * 0.5 - w, 0.1), _w(length * 0.5 + w, 0.1), g + BABKA_BLOCK_TOP + 1.2, roof - 3.2, _b, BABKA_LOGGIA)
+		kit_face(0.05)
+		kit_flat(5.0)
+		var y := g + BABKA_BLOCK_TOP + 1.4
+		while y + BABKA_FLOOR < roof - 6.4:
+			for k: float in [-1.0, 0.0, 1.0]:
+				kit_loggia(length * 0.5 + k * 5.0, y, 2.75, 2.3, Rail.GLASS, BABKA_LOGGIA, BABKA_STONE, PAL_GLASS_STEEL)
+			y += BABKA_FLOOR
+		kit_face(0.0)
 	_mode = M_STONE
 	# The string course where the block's roof meets the tower.
 	var course := Geometry2D.offset_polygon(poly, 0.3)
 	if course.size() == 1:
 		_prism(course[0], g + BABKA_BLOCK_TOP + 0.6, g + BABKA_BLOCK_TOP + 1.2, BABKA_STONE, BABKA_STONE, M_STONE, M_STONE)
 		_soffit(course[0], g + BABKA_BLOCK_TOP + 0.6, BABKA_STONE.darkened(0.3))
-	# The top floor, 0.1 m proud in the same stone: the name goes on it.
+	# The top two floors, 0.1 m proud in the same stone: the name goes on them.
 	var crown := Geometry2D.offset_polygon(poly, 0.1)
 	if crown.size() == 1:
-		_prism(crown[0], roof - 3.2, roof, BABKA_STONE, Color(0, 0, 0, 0), M_STONE)
-	# The red lattice mast on the roof (T42 photos 1 and 4), a lamp on top.
-	var c := _centre(poly) + (poly[0] - _centre(poly)).normalized() * 4.0
-	_prism(_square(c, 0.7), roof, roof + 12.0, BABKA_RED, BABKA_RED, M_STONE, M_STONE)
-	_prism(_square(c, 0.75), roof + 4.0, roof + 5.0, BABKA_STONE, BABKA_STONE, M_STONE, M_STONE)
-	_prism(_square(c, 0.75), roof + 8.5, roof + 9.5, BABKA_STONE, BABKA_STONE, M_STONE, M_STONE)
-	_prism(_square(c, 0.2), roof + 12.0, roof + 12.4, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
+		_prism(crown[0], roof - 6.4, roof, BABKA_STONE, Color(0, 0, 0, 0), M_STONE)
+	# The roof: a parapet, the plant room in the middle and four cooling units round it.
+	_parapet(poly, roof, 1.1, BABKA_STONE)
+	var c := _centre(poly)
+	var plant := Geometry2D.offset_polygon(poly, -6.5)
+	if plant.size() == 1:
+		_prism(plant[0], roof, roof + 3.0, BABKA_STONE.darkened(0.12), BABKA_ROOF, M_STONE, M_STONE)
+	for q: Vector2 in [poly[3], poly[4], poly[11], poly[12]] if n == 15 else []:
+		var at := q + (c - q).normalized() * 5.0
+		_prism(_square(at, 1.6), roof, roof + 1.5, PAL_ALUMINIUM.darkened(0.15), PAL_DARK_STEEL, M_STONE, M_STONE)
+	# The red lattice mast on the plant room, a lamp on top.
+	var m := c + (poly[0] - c).normalized() * 3.0
+	_prism(_square(m, 0.7), roof + 3.0, roof + 15.0, BABKA_RED, BABKA_RED, M_STONE, M_STONE)
+	_prism(_square(m, 0.75), roof + 7.0, roof + 8.0, BABKA_STONE, BABKA_STONE, M_STONE, M_STONE)
+	_prism(_square(m, 0.75), roof + 11.5, roof + 12.5, BABKA_STONE, BABKA_STONE, M_STONE, M_STONE)
+	_prism(_square(m, 0.2), roof + 15.0, roof + 15.4, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
 	_mode = keep
 
 
-## The office block round the tower's foot (34 m, one U-shaped outline): stone with punched
-## windows, a cornice that is its roof, its car collision, and the roof garden's planters on the
-## block next to the tower.
+## The three buildings round the tower's foot (one mapped outline, 34 m): every wall is drawn
+## by what stands there. A face that looks into the yard (or lies on the tower) keeps the punched
+## skin; a street face is the office block (west of the tower, within 16 m of it), the cream
+## flats (the rest of the west) or the white flats (east and south), each with its own windows.
 func _babka_block(block: PackedVector2Array, tower: PackedVector2Array) -> void:
 	var g := _ground_under(block)
 	_g = g
-	var none := Color(0, 0, 0, 0)
-	_prism(block, g - 0.4, g + BABKA_BLOCK_TOP - 0.8, BABKA_BLOCK, none, M_SKIN + float(S_PUNCHED) / 16.0, M_STONE)
-	var eave := Geometry2D.offset_polygon(block, 0.2)
-	if eave.size() == 1:
-		_prism(eave[0], g + BABKA_BLOCK_TOP - 0.8, g + BABKA_BLOCK_TOP, BABKA_STONE, BABKA_ROOF, M_STONE, M_STONE)
-	else:
-		_prism(block, g + BABKA_BLOCK_TOP - 0.8, g + BABKA_BLOCK_TOP, BABKA_STONE, BABKA_ROOF, M_STONE, M_STONE)
+	var top := g + BABKA_BLOCK_TOP
+	var tc := _centre(tower)
+	var n := block.size()
+	for i in n:
+		var a := block[i]
+		var b := block[(i + 1) % n]
+		if a.distance_to(b) < 0.05:
+			continue
+		var out := _out(block, a, b)
+		var mid := (a + b) * 0.5
+		var near := _babka_gap(mid, tower)
+		if near < 0.6:
+			continue  # the wall lies on the tower's own
+		var kind := 2  # 0 yard, 1 office, 2 white flats, 3 cream flats
+		if _babka_into_yard(mid, out, block):
+			kind = 0
+		elif near < 16.0 and mid.x < tc.x:
+			kind = 1
+		elif out.x < -0.7:
+			kind = 3
+		var width := kit_front_out(a, b, out)
+		var from := _w(0.0, 0.0)
+		var to := _w(width, 0.0)
+		match kind:
+			0:
+				_mode = M_SKIN + float(S_PUNCHED) / 16.0
+				_wall(from, to, g - 0.4, top, _b, BABKA_WHITE.darkened(0.06))
+			1:
+				_babka_office(width, g, top)
+				_mode = M_STONE
+				_wall(from, to, g - 0.4, top, _b, BABKA_OFFICE)
+			_:
+				var cream := kind == 3
+				_babka_flats(width, g, top, cream)
+				_mode = M_STONE
+				var split := top - 2.0 * BABKA_FLOOR - 0.6 if cream else top
+				_wall(from, to, g - 0.4, split, _b, BABKA_CREAM if cream else BABKA_WHITE)
+				if cream:
+					_wall(from, to, split, top, _b, BABKA_WHITE)
+	_mode = M_STONE
+	_cap(block, top, BABKA_ROOF)
+	_parapet(block, top, 0.6, BABKA_STONE)
 	_collide(block)
 	# Planters 3 m out from the tower's corners, where that lands on the block's roof.
-	var tc := _centre(tower)
 	for q in tower:
 		var at := q + (q - tc).normalized() * 3.0
 		if Geometry2D.is_point_in_polygon(at, block) and not Geometry2D.is_point_in_polygon(at, tower):
-			_prism(_square(at, 0.9), g + BABKA_BLOCK_TOP, g + BABKA_BLOCK_TOP + 1.4, BABKA_GREEN.darkened(0.2), BABKA_GREEN, M_STONE, M_STONE)
+			_prism(_square(at, 0.9), top, top + 1.4, BABKA_GREEN.darkened(0.2), BABKA_GREEN, M_STONE, M_STONE)
+
+
+## How far a plan point is from the nearest edge of `ring`.
+func _babka_gap(p: Vector2, ring: PackedVector2Array) -> float:
+	var best := INF
+	for i in ring.size():
+		best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, ring[i], ring[(i + 1) % ring.size()])))
+	return best
+
+
+## True when a wall at `mid` facing `out` looks into the block's own yard: walking out of it
+## meets the block again within 70 m.
+func _babka_into_yard(mid: Vector2, out: Vector2, block: PackedVector2Array) -> bool:
+	var d := 3.0
+	while d < 70.0:
+		if Geometry2D.is_point_in_polygon(mid + out * d, block):
+			return true
+		d += 3.0
+	return false
+
+
+## The office block's street face on the current front: green shop fronts, nine floors of
+## square windows each in its darker coffer (3D Tiles face 073: six to a 22 m face), a parapet band.
+func _babka_office(width: float, g: float, top: float) -> void:
+	if width < 3.0:
+		return
+	kit_shop_band(0.3, width - 0.3, g + 0.4, g + BABKA_GROUND - 0.9, 3.7, PAL_GLASS_NAVY)
+	kit_ledge(0.0, width, g + BABKA_GROUND - 0.8, 0.6, BABKA_SHOP, 0.12)
+	var cols := kit_rhythm(0.5, width - 0.5, _babka_units(width - 1.0, 3.7, [1]))
+	var rows: Array = []
+	for k in 9:
+		rows.append(g + BABKA_GROUND + 0.75 + BABKA_FLOOR * k)
+	kit_casements(cols, rows, 1.7, 0.9, PAL_DARK_STEEL, PAL_GLASS_NAVY, Bars.NONE, false, BABKA_COFFER)
+	kit_shade(0.0, width, top - 0.05, 0.4, BABKA_OFFICE)
+
+
+## A flats wing's street face on the current front: a glazed shop floor between piers, then nine
+## floors in units of a balcony bay and two window bays (Street View: the stacks repeat every
+## 10 m or so), white-framed two-leaf windows; `cream` gives the west wing its plaster, solid
+## cream balcony fronts and the two white top floors, else white walls and screen railings.
+func _babka_flats(width: float, g: float, top: float, cream: bool) -> void:
+	if width < 3.0:
+		return
+	var wall := BABKA_CREAM if cream else BABKA_WHITE
+	kit_shop_band(0.3, width - 0.3, g + 0.4, g + BABKA_GROUND - 0.7, 3.4, PAL_GLASS_STEEL)
+	kit_ledge(0.0, width, g + BABKA_GROUND - 0.5, 0.3, BABKA_WHITE.darkened(0.1), 0.1)
+	kit_flat(6.8)
+	var unit: Array = [1.5, 1, 1]
+	var widths := _babka_units(width - 1.0, 10.2, unit)
+	var cols := kit_rhythm(0.5, width - 0.5, widths)
+	var frame := BABKA_WHITE if cream else PAL_ALUMINIUM
+	for k in 9:
+		var y := g + BABKA_GROUND + BABKA_FLOOR * k
+		var high := cream and k >= 7
+		for c in cols.size():
+			if is_equal_approx(float(widths[c]), 1.5):
+				kit_loggia(cols[c], y + 0.1, 2.7, 1.55, Rail.SOLID if cream else Rail.SCREEN,
+						(BABKA_WHITE if high else BABKA_CREAM.darkened(0.08)) if cream else PAL_DARK_STEEL,
+						BABKA_WHITE if high else wall)
+			else:
+				kit_casement(cols[c], y + 0.95, 1.55, 0.75, frame, PAL_GLASS_DARK, Bars.MULLION if cream else Bars.NONE, false)
+	if cream:
+		kit_ledge(0.0, width, top - 2.0 * BABKA_FLOOR - 0.6, 0.18, BABKA_WHITE, 0.19)
+	kit_shade(0.0, width, top - 0.05, 0.4, BABKA_WHITE if cream else wall)
+
+
+## `unit` (a `kit_rhythm` list) repeated as often as `length` holds units `unit_w` metres wide
+## (a face too short for one unit gets plain bays 3.6 m wide).
+func _babka_units(length: float, unit_w: float, unit: Array) -> Array:
+	var out: Array = []
+	if length < unit_w * 0.85:
+		for k in maxi(1, floori(length / 3.6)):
+			out.append(1)
+		return out
+	for k in maxi(1, roundi(length / unit_w)):
+		out.append_array(unit)
+	return out
 
 
 # --- Warsaw Trade Tower (Chłodna 51; spec docs/landmarks/specs/wtt.md) ------------------------
@@ -6393,16 +6524,61 @@ func _forest_courtyard() -> void:
 	_no_roof = false
 
 
-## Gdański Business Center (Inflancka, by Dworzec Gdański; spec docs/landmarks/specs/gbc.md):
-## a 74 m glass tower whose crown is cut on a slant, and the 45 m and 31 m blocks beside it,
-## built from their mapped parts (the box is also bake_sectors.py SITE_AREAS). The tower is blue
-## glass in a fine grid; the blocks are ten storeys of glass between white floor bands, a dark
-## top floor that overhangs a little, and the tenants' logos on it (parodies: AWIWA, NIELZEN).
+## Gdański Business Center (Inflancka, by Dworzec Gdański; spec docs/landmarks/specs/gbc.md).
+## Version 3, 2026-11-28: every volume read from the 3D view (refs/gbc, the spec's volumes table),
+## not from the four mapped outlines, which merge volumes and carry OpenStreetMap height tags only
+## (no LoD2 here). What the view shows and this builds:
+## - the tower: two glass volumes with flat roofs, a 74 m L and a 54 m west wing with a
+##   terracotta roof terrace (no slanted crown: version 2 invented it);
+## - the stone house south of it (two volumes of pale sandstone, tall dark windows two floors
+##   high between piers, a set-back upper stage, a dark plant box): not a glass block;
+## - the four glass bars west and south, all 38 m: pale slab bands and uprights round dark teal
+##   glass, a dark top stage set back 2 m, and a lower link with a roof terrace between two bars.
+## The volumes are constants in map metres, cut from the mapped corners along the lines the top
+## view shows; the mapped parts still give the zone and the car collision.
 const GBC_BOX := Rect2(-2175.0, -2520.0, 230.0, 185.0)
-const GBC_GLASS := Color("#5f86ae")
-const GBC_BLOCK := Color("#7f9fa6")
-const GBC_DARK := Color("#2a2d33")
+const GBC_GLASS := Color("#2c4a4d")    # the tower's dark green-teal curtain wall
+const GBC_BLOCK := Color("#3f5f63")    # the bars' glass
+const GBC_FRAME := Color("#d5d8d4")    # the bars' pale slab bands and uprights
+const GBC_STONE := Color("#d8c3a0")    # the stone house
+const GBC_WINDOW := Color("#3a4046")   # its tall dark windows
+const GBC_TERRACE := Color("#9a6a58")  # terracotta roof terraces
+const GBC_FLOOR := 3.7
+const GBC_BAY := 6.0
+const GBC_DARK := Color("#3a3d44")
 const GBC_ROOF := Color("#9ba1a5")
+const GBC_TOWER_TALL: Array[Vector2] = [Vector2(-2026.9, -2478.2), Vector2(-2039.1, -2499.5), Vector2(-2020.4, -2510.0),
+	Vector2(-2012.8, -2514.2), Vector2(-2010.3, -2512.4), Vector2(-1992.1, -2498.8), Vector2(-1978.2, -2474.6),
+	Vector2(-1999.6, -2462.5), Vector2(-2012.9, -2486.1), Vector2(-2016.9, -2483.9)]
+const GBC_TOWER_LOW: Array[Vector2] = [Vector2(-2032.3, -2475.2), Vector2(-2028.5, -2468.5), Vector2(-2043.0, -2460.2),
+	Vector2(-2059.1, -2488.3), Vector2(-2039.1, -2499.5), Vector2(-2026.9, -2478.2)]
+const GBC_STONE_W: Array[Vector2] = [Vector2(-2010.4, -2453.5), Vector2(-2032.6, -2440.9), Vector2(-2007.8, -2397.2),
+	Vector2(-1985.5, -2409.7)]
+const GBC_STONE_E: Array[Vector2] = [Vector2(-1965.0, -2452.5), Vector2(-1952.3, -2430.1), Vector2(-1975.0, -2417.4),
+	Vector2(-1987.7, -2439.8)]
+## The lower joint between the stone house's two volumes, under a terracotta roof.
+const GBC_STONE_LINK: Array[Vector2] = [Vector2(-1987.7, -2439.8), Vector2(-1975.0, -2417.4), Vector2(-1986.3, -2411.1),
+	Vector2(-1999.0, -2433.2), Vector2(-1996.2, -2434.8)]
+const GBC_STONE_LINK_H := 30.0
+## The four stone pylons on the plaza by the stone house's west face.
+const GBC_PYLONS := Vector2(-2029.0, -2409.5)
+const GBC_PYLON_STEP := Vector2(2.4, 1.1)
+const GBC_BARS: Array = [
+	[Vector2(-2076.7, -2477.7), Vector2(-2064.1, -2455.7), Vector2(-2115.2, -2426.7), Vector2(-2127.9, -2448.7)],
+	[Vector2(-2116.9, -2388.8), Vector2(-2139.1, -2376.2), Vector2(-2167.3, -2425.9), Vector2(-2145.1, -2438.3)],
+	[Vector2(-2054.8, -2422.9), Vector2(-2042.4, -2400.6), Vector2(-2071.2, -2384.3), Vector2(-2067.8, -2378.2),
+		Vector2(-2061.5, -2367.0), Vector2(-2109.3, -2340.2), Vector2(-2121.9, -2362.2), Vector2(-2086.9, -2382.1),
+		Vector2(-2088.0, -2384.1), Vector2(-2090.4, -2382.6), Vector2(-2101.3, -2402.0), Vector2(-2079.2, -2414.5),
+		Vector2(-2076.9, -2410.6), Vector2(-2072.1, -2413.1)],
+]
+const GBC_LINK: Array[Vector2] = [Vector2(-2133.5, -2417.9), Vector2(-2117.0, -2427.3), Vector2(-2096.0, -2437.6),
+	Vector2(-2089.8, -2433.2), Vector2(-2079.2, -2414.5), Vector2(-2101.3, -2402.0), Vector2(-2103.3, -2405.7),
+	Vector2(-2120.7, -2395.9)]
+const GBC_TOWER_H := 74.0
+const GBC_WING_H := 54.0
+const GBC_BAR_H := 38.0      # 31 m of glass floors and a 7 m dark top stage
+const GBC_LINK_H := 27.0
+const GBC_STONE_H := 36.0    # the stone body; the upper stage ends at 42.5, the plant box at 46.5
 func _find_gbc() -> void:
 	var zone: Array = []
 	var parts: Array = []
@@ -6418,38 +6594,110 @@ func _find_gbc() -> void:
 
 func _build_gbc(site: Dictionary) -> void:
 	var parts: Array = site["parts"]
-	var tallest := 0.0
 	_g = INF
 	for bld in parts:
-		tallest = maxf(tallest, float(bld["h"]))
 		_g = minf(_g, _ground_under(_pts(bld["p"])))
+		_collide(_pts(bld["p"]))
 	var g := _g
 	var none := Color(0, 0, 0, 0)
-	for bld in parts:
-		var poly := _pts(bld["p"])
-		var h := float(bld["h"])
-		if h >= tallest - 0.5:
-			# The tower: a lit lobby, blue glass in a fine grid, a crown cut on a slant with a
-			# dark band under its high edge.
-			var drop := 7.5
-			var shoulder := g + h - drop - 3.0
-			_prism(poly, g - 0.4, g + 5.0, GBC_GLASS.lightened(0.15), none, M_PAVILION)
-			_prism(poly, g + 5.0, shoulder, GBC_GLASS, GBC_DARK, M_SKIN + S_GRID / 16.0, M_STONE)
-			var band := Geometry2D.offset_polygon(poly, 0.35)
-			var ring: PackedVector2Array = band[0] if not band.is_empty() else poly
-			_sloped(_simplify(ring, 0.6), shoulder, g + h, g + h - drop, GBC_DARK, GBC_ROOF, M_STONE)
-			_crown_signs(poly, g + h - drop, "AWIWA", Color(0.96, 0.97, 1.0), 2.6, 0.45)
-		else:
-			# A ten-storey block: lit lobby, glass between white floor bands, a dark top floor
-			# that overhangs 0.5 m, a pale roof, one logo on the long faces facing the camera.
-			var crown := 3.8
-			_prism(poly, g - 0.4, g + 5.0, GBC_BLOCK.lightened(0.2), none, M_PAVILION)
-			_prism(poly, g + 5.0, g + h - crown, GBC_BLOCK, none, M_SKIN + S_RIBBON / 16.0)
-			var top := Geometry2D.offset_polygon(poly, 0.5)
-			var ring: PackedVector2Array = top[0] if not top.is_empty() else poly
-			_prism(ring, g + h - crown, g + h, GBC_DARK, GBC_ROOF, M_STONE, M_STONE)
-			_crown_signs(ring, g + h, "NIELZEN", Color(0.9, 0.96, 1.0), 1.0, 0.4)
-		_collide(poly)
+	var tall := PackedVector2Array(GBC_TOWER_TALL)
+	var low := PackedVector2Array(GBC_TOWER_LOW)
+	# The tower: two glass volumes in a fine grid, flat roofs, a plant box on the tall one and
+	# the terracotta terrace on the west wing.
+	for vol: Array in [[tall, GBC_TOWER_H, GBC_ROOF], [low, GBC_WING_H, GBC_TERRACE]]:
+		var ring: PackedVector2Array = vol[0]
+		var top: float = g + float(vol[1])
+		_prism(ring, g - 0.4, g + 5.0, GBC_GLASS.lightened(0.15), none, M_PAVILION)
+		_prism(ring, g + 5.0, top - 1.2, GBC_GLASS, none, M_SKIN + S_GRID / 16.0)
+		_prism(ring, top - 1.2, top, GBC_DARK, vol[2], M_STONE, M_STONE)
+	for piece: PackedVector2Array in Geometry2D.offset_polygon(tall, -5.0):
+		if _area(piece) > 80.0:
+			_prism(_simplify(piece, 1.0), g + GBC_TOWER_H, g + GBC_TOWER_H + 3.0, GBC_DARK.lightened(0.2), GBC_ROOF.darkened(0.15), M_STONE, M_STONE)
+	_crown_signs(tall, g + GBC_TOWER_H, "AWIWA", Color(0.96, 0.97, 1.0), 3.2, 0.45)
+	# The stone house: sandstone, dark windows two floors tall between piers in an uneven
+	# rhythm, a terracotta ledge where the upper stage steps back, a dark plant box.
+	var stone_w := PackedVector2Array(GBC_STONE_W)
+	var stone_e := PackedVector2Array(GBC_STONE_E)
+	var stone_link := PackedVector2Array(GBC_STONE_LINK)
+	_prism(stone_link, g - 0.4, g + GBC_STONE_LINK_H, GBC_STONE, GBC_TERRACE, M_STONE, M_STONE)
+	var link_rows: Array = []
+	for k in 4:
+		link_rows.append(g + 0.9 + GBC_STONE_H / 5.0 * k)
+	_gbc_stone_faces(stone_link, [stone_w, stone_e], link_rows, GBC_STONE_H / 5.0 - 1.1)
+	for k in 4:
+		_prism(_square(GBC_PYLONS + GBC_PYLON_STEP * k, 0.55), g - 0.4, g + 14.0, GBC_STONE.lightened(0.08), GBC_STONE, M_STONE, M_STONE)
+	for ring: PackedVector2Array in [stone_w, stone_e]:
+		var other: Array = [stone_link]
+		var body := g + GBC_STONE_H
+		_prism(ring, g - 0.4, body, GBC_STONE, GBC_TERRACE, M_STONE, M_STONE)
+		var rows: Array = []
+		for k in 5:
+			rows.append(g + 0.9 + GBC_STONE_H / 5.0 * k)
+		_gbc_stone_faces(ring, other, rows, GBC_STONE_H / 5.0 - 1.1)
+		for piece: PackedVector2Array in Geometry2D.offset_polygon(ring, -2.0):
+			_prism(piece, body, body + 6.5, GBC_STONE, GBC_ROOF, M_STONE, M_STONE)
+			_gbc_stone_faces(piece, [], [body + 0.7], 5.2)
+		for piece: PackedVector2Array in Geometry2D.offset_polygon(ring, -4.5):
+			_prism(piece, body + 6.5, body + 10.5, GBC_DARK, GBC_ROOF.darkened(0.1), M_STONE, M_STONE)
+	# The glass bars and their lower link.
+	var link := PackedVector2Array(GBC_LINK)
+	var vols: Array = [[link, GBC_LINK_H, false]]
+	for bar: Array in GBC_BARS:
+		vols.append([PackedVector2Array(bar), GBC_BAR_H, true])
+	for vol: Array in vols:
+		var ring: PackedVector2Array = kit_ccw(vol[0])
+		var crowned: bool = vol[2]
+		var glass_top := g + float(vol[1]) - (7.0 if crowned else 0.0)
+		_prism(ring, g - 0.4, g + 5.0, GBC_BLOCK.lightened(0.2), none, M_PAVILION)
+		_prism(ring, g + 5.0, glass_top, GBC_FRAME, GBC_ROOF if crowned else GBC_TERRACE, M_STONE, M_STONE)
+		var even: Array = []
+		var odd: Array = []
+		for k in floori((glass_top - g - 5.2) / GBC_FLOOR):
+			(even if k % 2 == 0 else odd).append(g + 5.5 + GBC_FLOOR * k)
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			var out := _out(ring, a, b)
+			var probe := (a + b) * 0.5 + out * 1.0
+			var hidden := false
+			for other: Array in vols:
+				if other[0] != vol[0] and Geometry2D.is_point_in_polygon(probe, other[0]):
+					hidden = true
+			if hidden:
+				continue
+			var width := kit_front_out(a, b, out)
+			# The uprights do not line up floor to floor: 6 m bays on even floors, 4 m on odd.
+			for pair: Array in [[even, GBC_BAY], [odd, 4.0]]:
+				var bays := floori((width - 0.6) / float(pair[1]))
+				if bays < 1:
+					continue
+				var step := (width - 0.6) / bays
+				var cols: Array = []
+				for k in bays:
+					cols.append(0.3 + step * (k + 0.5))
+				kit_panes(cols, pair[0], step - 0.4, GBC_FLOOR - 0.75, GBC_BLOCK)
+		_mode = M_STONE
+		if crowned:
+			for piece: PackedVector2Array in Geometry2D.offset_polygon(ring, -2.0):
+				_prism(piece, glass_top, g + float(vol[1]), GBC_DARK, GBC_ROOF, M_STONE, M_STONE)
+	_crown_signs(PackedVector2Array(GBC_BARS[2]), g + GBC_BAR_H, "NIELZEN", Color(0.9, 0.96, 1.0), 3.5, 0.3)
+
+
+## The stone house's windows on every outward face of `ring` (a face against one of `others`
+## is inside the building): `kit_pier_windows` at each of `rows`, `h` tall.
+func _gbc_stone_faces(ring: PackedVector2Array, others: Array, rows: Array, h: float) -> void:
+	var ccw := kit_ccw(ring)
+	for i in ccw.size():
+		var a := ccw[i]
+		var b := ccw[(i + 1) % ccw.size()]
+		var out := _out(ccw, a, b)
+		var hidden := false
+		for other: PackedVector2Array in others:
+			if Geometry2D.is_point_in_polygon((a + b) * 0.5 + out, other):
+				hidden = true
+		if not hidden:
+			kit_pier_windows(kit_front_out(a, b, out), rows, h, GBC_WINDOW)
+	_mode = M_STONE
 
 
 ## Rondo Radosława's flag (not in OpenStreetMap; the surface model's 57.8 m column in the

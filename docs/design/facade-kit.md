@@ -120,6 +120,8 @@ hood, an arched head).
 | `kit_flat(width)` | says how wide one flat is on the current front: the windows of one flat on one floor share their night light (on or off together, one room colour). 0, the default after `kit_front`, lights each window by itself | 0 |
 | `kit_shade(u0, u1, y, h, wall)` | a band of shade on the face, top at y: what a cornice, a slab or an overhang throws on the wall under it | 2 |
 | `kit_balcony_run(u0, u1, y, kind, rail, slab, depth := 1.2, wall := none)` | a balcony from u0 to u1, floor at y: one slab with its soffit, the shade under it when `wall` is given, one balustrade 1.05 high on the front and both ends (`Rail.GLASS` pale panels under a thin rail, `Rail.SOLID` a parapet with a coping line, `Rail.SCREEN` a veil of dark bars). One flat's balcony or a whole floor's band | 20 (`kit_balcony IRON`, 2.4 m wide: about 110) |
+| `kit_shop_band(u0, u1, y0, y1, step, glass)` | a shop floor's glazing: a pane in every bay of about `step` m (lit by chance at night), 0.5 m of wall between panes as piers, a shade line under the lintel | 2 a bay + 2 |
+| `kit_pier_windows(width, rows, h, glass, wide, narrow)` | tall windows between stone piers across a whole front: at each row a pane `h` tall, in the turn wide, narrow, narrow with 0.6 m piers (a stone-clad office whose windows run two floors high) | 2 a pane |
 | `kit_loggia(u, y, h, hw, kind, rail, wall, glass)` | a loggia painted on the face: a shaded opening in the wall's colour, a glazed door deep in it (lit by chance), a parapet 1.0 high across the front (`Rail` kinds as above). Nothing is cut into the wall | 10 |
 
 Glazing bars (`Bars`): `NONE`; `MULLION` (two leaves); `CROSS` (a mullion and a transom two
@@ -254,7 +256,7 @@ read in this order from the game's camera; spend the budget in the same order.
 
 | # | What the eye reads | How to get it | Cost |
 | --- | --- | --- | --- |
-| 1 | **Silhouette and roof** (the camera looks down) | massing from the outline and the 3D Tiles top view; the real roof shape, its colour, lift houses and plant as plain boxes | 100 to 600 |
+| 1 | **Silhouette and roof** (the camera looks down) | massing from the outline **checked volume by volume against the 3D Tiles top view (the spec's volumes table, check_spec S5; a refit redoes it)**; the real roof shape, its colour, lift houses and plant as plain boxes | 100 to 600 |
 | 2 | **Three colours**: wall, accent, frame | sampled from the daylight photo and kept apart: the wall's plaster or stone, ONE accent (the balcony panels, a brick base, a coloured stair bay), and the window frames (white, dark grey or brown). A trim within 10 % of the wall's lightness is invisible: move it or drop it | 0 |
 | 3 | **The bay rhythm** | count the bays of each street front on Street View and write them as a `kit_rhythm` list in the spec (paired windows, a wide living-room bay, a blind stair bay). Never `roundi(width / 3.5)` on a street front: that is the generic grid. Storeys differ too: shop glass at the foot, a taller first floor, a smaller top floor | 0 |
 | 4 | **Dressed windows** | `kit_casements` with the building's frame colour and bars. A bare `kit_panes` quad only on courtyard and back faces and on towers over 12 storeys | 12 a window |

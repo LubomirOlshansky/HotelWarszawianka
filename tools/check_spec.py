@@ -5,6 +5,7 @@ Usage:
   python3 -I tools/check_spec.py                 # every docs/landmarks/specs/*.md but README.md
   python3 -I tools/check_spec.py FILE.md ...     # just those files
   python3 -I tools/check_spec.py --selftest      # the checker's own tests
+  python3 -I tools/check_spec.py --changed=origin/main   # also: no changed spec may stay on the legacy list
 
 A spec follows the model-from-photos skill, section 2: eight sections as `## ` or `### `
 headings (Identity, Massing, Facade, Roof, Colour and material, Ground and night, Detail level
@@ -14,7 +15,17 @@ and budget, Parts table). A spec passes when:
   S3 the parts table has the columns id, shape, size, position, material, feature, at least
      one row, every cell filled, unique ids;
   S4 the budget is within the skill's range for the level (L1 <= 1500, L2 <= 3000, L3 <= 8000)
-     unless the spec names an exception with the word "exception".
+     unless the spec names an exception with the word "exception";
+  S5 the shape was checked against the 3D view, volume by volume (F, 2026-11-28: Gdański Business
+     Center kept an old simplified tower and dressed a neighbour's house as its own). The Massing
+     section holds a line `3D check: FILE YYYY-MM-DD` naming the top view that was read
+     (refs/SLUG/3dtiles/SLUG_top.png, or ortho.jpg with the words "no 3D view" and why), and a
+     volumes table with the columns volume, map, 3D view, verdict: one row for every mapped part
+     and every volume the 3D view shows in the site's zone (tools/massing_parts.py prints the map
+     side), each verdict starting with match, fixed, differs (with the reason) or not ours (a
+     neighbour's building inside the zone, with what dresses it). Specs written before the rule
+     are listed in tools/spec_massing_legacy.txt; a rebuild or refit takes its spec off the list
+     in the same change, and `--changed=REF` fails for a listed spec that differs from REF.
 Exit 0 and `check_spec: OK` when all pass, else 1 with one line per finding.
 Standard library only.
 """
@@ -43,6 +54,14 @@ COLUMNS = [
 	("material", r"material|mat"),
 	("feature", r"feature|serves|identity"),
 ]
+LEGACY = ROOT / "tools" / "spec_massing_legacy.txt"
+VOLUME_COLUMNS = [
+	("volume", r"volume"),
+	("map", r"map"),
+	("3d", r"3d"),
+	("verdict", r"verdict"),
+]
+VERDICT = re.compile(r"^(match|fixed|differs|not ours)\b", re.I)
 LEVEL_MAX = {"L1": 1500, "L2": 3000, "L3": 8000}
 OPEN = re.compile(r"^(todo|tbd|\?+|\.{2,}|…|-|n/?a|xxx|fixme)$", re.I)
 
@@ -73,9 +92,73 @@ def parse_table(body):
 	return rows
 
 
-def check(text):
+def tables(body):
+	"""The markdown tables of a section, each as parse_table rows."""
+	out, block = [], []
+	for ln in body.splitlines() + [""]:
+		if ln.strip().startswith("|"):
+			block.append(ln)
+		elif block:
+			out.append(parse_table("\n".join(block)))
+			block = []
+	return out
+
+
+def check_massing(body):
+	"""S5: the 3D check line and the volumes table of the Massing section."""
+	errs = []
+	line = re.search(r"3D check:\s*(.+)", body)
+	if not line:
+		errs.append("S5 massing has no `3D check: FILE YYYY-MM-DD` line (the top view that was read)")
+	else:
+		txt = line.group(1)
+		if not re.search(r"20\d\d-\d\d-\d\d", txt):
+			errs.append("S5 the 3D check line has no date (YYYY-MM-DD)")
+		if not (re.search(r"_top\.png", txt) or (re.search(r"ortho", txt) and re.search(r"no 3D view", txt, re.I))):
+			errs.append("S5 the 3D check line names no top view (SLUG_top.png, or ortho.jpg with \"no 3D view\" and why)")
+	found = None
+	for rows in tables(body):
+		hdr = [c.lower() for c in rows[0]] if rows else []
+		idx = {}
+		for name, pat in VOLUME_COLUMNS:
+			for j, h in enumerate(hdr):
+				if re.match(pat, h) and j not in idx.values():
+					idx[name] = j
+					break
+		if len(idx) == len(VOLUME_COLUMNS):
+			found = (rows[1:], idx)
+			break
+	if found is None:
+		errs.append("S5 massing has no volumes table (columns: volume, map, 3D view, verdict)")
+		return errs
+	body_rows, idx = found
+	if not body_rows:
+		errs.append("S5 volumes table has no rows")
+	for r in body_rows:
+		for name, j in idx.items():
+			if j >= len(r) or is_open(r[j]):
+				errs.append(f"S5 volume '{r[0] if r else '?'}' column {name} is empty or open")
+		j = idx["verdict"]
+		if j < len(r) and not is_open(r[j]):
+			v = r[j].strip("*_` ")
+			if not VERDICT.match(v):
+				errs.append(f"S5 volume '{r[0]}' verdict must start with match, fixed, differs or not ours")
+			elif re.match(r"(differs|not ours)\b", v, re.I) and len(v) < 20:
+				errs.append(f"S5 volume '{r[0]}' verdict '{v}' needs its reason")
+	return errs
+
+
+def legacy():
+	if not LEGACY.is_file():
+		return set()
+	return {ln.strip() for ln in LEGACY.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.startswith("#")}
+
+
+def check(text, massing=True):
 	errs = []
 	secs = split_sections(text)
+	if massing and "massing" in secs:
+		errs += check_massing(secs["massing"])
 	for key, _ in SECTIONS:
 		if key not in secs:
 			errs.append(f"S1 section missing: {key}")
@@ -129,6 +212,13 @@ GOOD = """# Spec
 The stepped tiers, the spire, the corner pinnacles and the attic parapets.
 ## 2. Massing
 Footprint 120 x 100 m from the OSM outline, 42 m tall, setbacks at 30 m.
+
+3D check: refs/palace/3dtiles/palace_top.png 2026-11-28, with the eight orbit views.
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| main block | 120 x 100 m, h 42 | a stepped block, about 11 storeys | match |
+| east wing | not mapped | a 3-storey wing on the east side | fixed: added as its own prism, 12 m |
 ## 3. Facade, base to top
 Base arcade of 9 bays, middle 11 storeys, top cornice and attic parapet.
 ## 4. Roof
@@ -159,11 +249,21 @@ def selftest():
 		"S3 row 'spire' column size": GOOD.replace("6x6x40", "?"),
 		"S3 duplicate part id: spire": GOOD.replace("tier1", "spire"),
 		"S3 parts table has no rows": GOOD.split("| tier1")[0],
+		"S5 massing has no `3D check": GOOD.replace("3D check:", "Looked at:"),
+		"S5 the 3D check line has no date": GOOD.replace(" 2026-11-28, with", ", with"),
+		"S5 the 3D check line names no top view": GOOD.replace("palace_top.png", "palace_h000.png"),
+		"S5 massing has no volumes table": GOOD.replace("| volume | map |", "| part | map |"),
+		"S5 volume 'main block' verdict must start": GOOD.replace("| match |", "| fine |"),
+		"S5 volume 'east wing' column 3d": GOOD.replace("a 3-storey wing on the east side", "TBD"),
+		"needs its reason": GOOD.replace("fixed: added as its own prism, 12 m", "differs"),
 	}
 	for want, txt in cases.items():
 		got = check(txt)
 		assert any(want in e for e in got), (want, got)
 	assert check(GOOD.replace("6000", "9000 (exception: the Palace)")) == []
+	old = GOOD.split("\n3D check:")[0] + "\n## 3." + GOOD.split("## 3.")[1]
+	assert check(old, massing=False) == [], check(old, massing=False)
+	assert any("S5" in e for e in check(old))
 	print("check_spec selftest: OK")
 
 
@@ -172,10 +272,26 @@ def main(argv):
 		selftest()
 		return 0
 	files = [Path(a) for a in argv if not a.startswith("-")] or sorted(f for f in SPEC_DIR.glob("*.md") if f.name != "README.md")
+	old = legacy()
 	bad = 0
+	for name in sorted(old - {f.name for f in SPEC_DIR.glob("*.md")}):
+		print(f"check_spec: {name}: S5 on the legacy list but not a spec file (remove the line)")
+		bad += 1
 	for f in files:
-		for e in check(f.read_text(encoding="utf-8")):
+		for e in check(f.read_text(encoding="utf-8"), massing=f.name not in old):
 			print(f"check_spec: {f.name}: {e}")
+			bad += 1
+	ref = next((a.split("=", 1)[1] for a in argv if a.startswith("--changed=")), "")
+	if ref:
+		import subprocess
+		res = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-only", ref, "--", "docs/landmarks/specs"],
+			capture_output=True, text=True)
+		if res.returncode != 0:
+			print(f"check_spec: --changed={ref}: git diff failed: {res.stderr.strip()}")
+			bad += 1
+		for name in sorted({Path(ln).name for ln in res.stdout.splitlines()} & old):
+			print(f"check_spec: {name}: S5 the spec changed but is still on tools/spec_massing_legacy.txt: "
+				"add its 3D check and volumes table and take it off the list")
 			bad += 1
 	print(f"check_spec counts: {len(files)} specs, {bad} findings")
 	print("check_spec: OK" if not bad else f"check_spec: FAIL ({bad} findings)")
