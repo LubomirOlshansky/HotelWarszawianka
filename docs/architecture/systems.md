@@ -216,7 +216,7 @@ in one file, `data/pacing.json`, read by the offer pacer (`pacer.gd`, tech-debt 
 | `upgrades.gd`, `garage.gd` | Parts and cars rules; the workshop. |
 | `notebook.gd` | MOJA WARSZAWA, 72 places found. |
 | `eggs.gd`, `egg_book.gd` | Easter eggs; their cards. |
-| `napkin.gd` (F 2026-11-26) | **The napkin, LISTA**: Kebabulo's list of 14 places where Warsaw lives (`data/napkin.json`), open after story chapter 1. No trigger code of its own: each line's points run through egg_book.gd's static `step`/`conditions` (stop, pass, hours, look). A tick saves wallet.gd `napkin` (id -> real date), pays respect, shows "LISTA n/14" and emits `ticked` (play_stats.gd `discover`, kind napkin). Phase 1 ticks the nine wide-hour lines. Check: `check_napkin` (verify step `napkin`). |
+| `napkin.gd` (F 2026-11-26) | **The napkin, LISTA**: Kebabulo's list of 14 places where Warsaw lives (`data/napkin.json`), open after story chapter 1. No trigger code of its own: each line's points run through egg_book.gd's static `step`/`conditions` (stop, pass, hours, look). A tick saves wallet.gd `napkin` (id -> real date), pays respect, shows "LISTA n/14" and emits `ticked` (play_stats.gd `discover`, kind napkin). All 14 tick (PHASE_NOW 2): a line with a `price` asks on a side card first (KUP / NIE DZIŚ, NA ZESZYT when too poor; `wallet.spend`), and out of hours at a place one card offers the time owner's jump (main.gd `_story_skip_to`); the card is the napkin's own (hud.gd `own_card`), one per visit. Check: `check_napkin` (verify step `napkin`). |
 | `syrenki.gd`, `cassettes.gd`, `tape.gd` | Collectibles: mermaids, mixtapes, then-cards. |
 
 ## 7. Look: light, weather and quality

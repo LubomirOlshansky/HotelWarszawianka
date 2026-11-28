@@ -9,8 +9,12 @@ extends Node
 ## look), so the napkin and the eggs agree on what "stopped at a place at night" means. Its
 ## conditions are looser than the eggs on the same places (e02, e06, e14, e26): not duplicates.
 ##
-## Opens after story chapter 1 (story_arc.gd `is_done("tajny")`: Kebabulo hands it over). Phase 1
-## ticks the lines with `phase` 1 (wide hours); phase 2 lines wait for the buy and off-hours cards.
+## Opens after story chapter 1 (story_arc.gd `is_done("tajny")`: Kebabulo hands it over). Every
+## line ticks now (PHASE_NOW 2, story plan v3 section E): a line with a `price` is bought on one
+## side card first (KUP · 31 zł / NIE DZIŚ; too poor, NA ZESZYT still ticks it), and at a line's
+## place out of its hours one card offers the clock's jump (Zamknięte. Wrócić o 2:00? PRZESKOCZ /
+## NIE; main.gd's `_story_skip_to`, the time owner's jump). One card per visit: after an answer the
+## line waits until the car has left its place. The cards' words are napkin.json's `cards`.
 ## A tick: wallet.gd `napkin` (line id -> the real date, yyyymmdd), +5 respect, a "LISTA n/14" note,
 ## the blip, and `ticked(id)` (play_stats.gd "discover", kind "napkin"). Checked at 2 Hz over at
 ## most ~20 points; nothing per frame but the timer.
@@ -24,8 +28,11 @@ const Lang := preload("res://scripts/lang.gd")
 const Access := preload("res://scripts/access.gd")
 const PATH := "res://data/napkin.json"
 const CHECK_EVERY := 0.5
-## The lines with a phase up to this one tick now.
-const PHASE_NOW := 1
+## The lines with a phase up to this one tick now (2: all, since the buy and off-hours cards).
+const PHASE_NOW := 2
+## The car is away from a line's place past this many times its `within`: a card it left is taken
+## down, and a line asked about may ask again.
+const AWAY_K := 2.5
 ## Paper: the note's colour.
 const COLOUR := Color("#f3e2b8")
 
@@ -38,6 +45,17 @@ var hud: CanvasLayer
 ## main.gd `_egg_state` (pos, kmh, flying, hour, look, sun, away...).
 var probe: Callable
 var blip: Callable
+## (hour: float) -> bool: the clock's jump (main.gd `_story_skip_to`). Unset: no off-hours card.
+var skip_to: Callable
+## () -> bool: nothing else is on (main.gd `_world_free`). Unset: free.
+var world_free: Callable
+## napkin.json's `cards`: the buy and off-hours cards' words ([pl, en] each).
+var words := {}
+## The line whose card is up ("" none) and what the card asks ("buy" or "jump").
+var asking := ""
+var ask_kind := ""
+## Lines answered on this visit (id -> true): no second card until the car leaves the place.
+var _asked := {}
 var spent_usec := 0
 ## A spot's memory between checks ("id#k" -> egg_book.gd's mem).
 var _mem := {}
@@ -53,6 +71,7 @@ func load_lines() -> bool:
 		push_error("napkin: %s does not parse" % PATH)
 		return false
 	respect = int(d.get("respect", 5))
+	words = d.get("cards", {})
 	lines.clear()
 	by_id.clear()
 	for l: Dictionary in d.get("lines", []):
@@ -73,9 +92,15 @@ func setup(places: Dictionary, origin: Array) -> void:
 	for line in lines:
 		var pts := points(line, places, origin)
 		var spots: Array = []
+		var any_hour: Array = []
+		var loose: Dictionary = (line["trigger"] as Dictionary).duplicate()
+		loose.erase("hours")
 		for p in pts:
 			spots.append({"trigger": line["trigger"], "at": p})
+			any_hour.append({"trigger": loose, "at": p})
 		line["spots"] = spots
+		# The same spots at any hour: met there out of hours, the clock's jump is offered.
+		line["any_hour"] = any_hour if (line["trigger"] as Dictionary).has("hours") else []
 		if spots.is_empty():
 			none.append(str(line["id"]))
 	print("napkin: %d lines (%d now), %d with no place%s" % [lines.size(), live_count(), none.size(),
@@ -135,16 +160,128 @@ func _process(dt: float) -> void:
 	spent_usec += Time.get_ticks_usec() - t0
 
 
-## One check on `s` (the probe's state), `dt` seconds after the last: ticks every line met.
+## One check on `s` (the probe's state), `dt` seconds after the last: ticks every line met, or
+## asks first (a line with a price; a line's place out of its hours).
 func tick(s: Dictionary, dt: float) -> void:
 	if bool(s.get("away", false)):
 		return
+	if asking != "" and (far(lines[by_id[asking]], s) or (hud != null and not hud.card_is(self))):
+		_drop_card()
 	for line in lines:
 		var id := str(line["id"])
 		if not is_live(line) or is_done(id):
 			continue
+		if _asked.has(id):
+			if far(line, s):
+				_asked.erase(id)
+			continue
 		if met(line, s, _mem, dt):
-			record(id)
+			if int(line.get("price", 0)) <= 0:
+				record(id)
+			elif asking == "" and _can_card():
+				_ask(line, "buy")
+		elif asking == "" and skip_to.is_valid() and _met_any_hour(line, s, dt) and _can_card():
+			_ask(line, "jump")
+
+
+## The car is away from every one of the line's spots (AWAY_K times its `within`).
+static func far(line: Dictionary, s: Dictionary) -> bool:
+	var pos: Vector3 = s["pos"]
+	var p := Vector2(pos.x, pos.z)
+	var r := float((line["trigger"] as Dictionary).get("within", 30.0)) * AWAY_K
+	for spot: Dictionary in line.get("spots", []):
+		if p.distance_to(spot["at"]) <= r:
+			return false
+	return true
+
+
+## The line's trigger without its hours fires: the player is there, the place is shut.
+func _met_any_hour(line: Dictionary, s: Dictionary, dt: float) -> bool:
+	var loose: Array = line.get("any_hour", [])
+	return not loose.is_empty() and met({"id": "%s~" % line["id"], "spots": loose}, s, _mem, dt)
+
+
+## A card may show: no other card up, nothing else on.
+func _can_card() -> bool:
+	return (hud == null or not hud.card_showing()) and (not world_free.is_valid() or bool(world_free.call()))
+
+
+## The hour a line's place opens (a few minutes in, so the clock is inside its window).
+static func open_hour(line: Dictionary) -> float:
+	var h: Array = (line["trigger"] as Dictionary).get("hours", [-1, -1])
+	return -1.0 if float(h[0]) < 0.0 else fmod(float(h[0]) + 0.05, 24.0)
+
+
+## The card's words `key` from napkin.json, `args` formatted into both: [pl, en].
+func word(key: String, args := []) -> Array:
+	var w: Array = words.get(key, ["", ""])
+	return [_fill(str(w[0]), args), _fill(str(w[1]), args)]
+
+
+static func _fill(text: String, args: Array) -> String:
+	return text % args if "%" in text and not args.is_empty() else text
+
+
+## Puts up line `line`'s card: "buy" (KUP · price / NIE DZIŚ, NA ZESZYT when too poor) or "jump".
+func _ask(line: Dictionary, kind: String) -> void:
+	asking = str(line["id"])
+	ask_kind = kind
+	var title: Array = line["title"]
+	var body: Array
+	var buttons: PackedStringArray
+	if kind == "buy":
+		var price := int(line["price"])
+		var poor: bool = wallet != null and wallet.zl < price
+		body = word("buy_poor" if poor else "buy", [price])
+		var yes: Array = word("tab" if poor else "buy_yes", [price])
+		var no: Array = word("buy_no")
+		buttons = PackedStringArray(["%s|%s" % yes, "%s|%s" % no])
+	else:
+		var at := "%d:00" % int(open_hour(line))
+		body = word("closed", [at])
+		var yes: Array = word("jump_yes")
+		var no: Array = word("jump_no")
+		buttons = PackedStringArray(["%s|%s" % yes, "%s|%s" % no])
+	print("napkin: %s card for %s" % [kind, asking])
+	if hud == null:
+		return
+	var head: Array = word("head")
+	hud.show_side_card("%s · %s" % [head[0], title[0]], str(body[0]), buttons, COLOUR,
+			"%s · %s" % [head[1], title[1]], str(body[1]))
+	hud.own_card(self)
+
+
+## The card's button `index` (hud.gd TD-16: the card is ours). Buy: 0 pays (or puts it on the tab)
+## and ticks; jump: 0 moves the clock to the opening hour, and the line ticks as usual from there.
+func card_pressed(index: int) -> void:
+	if asking == "":
+		return
+	var id := asking
+	var kind := ask_kind
+	var line := lines[by_id[id]]
+	_drop_card()
+	if index != 0:
+		_asked[id] = true
+		print("napkin: %s card for %s: not now" % [kind, id])
+		return
+	if kind == "buy":
+		var price := int(line["price"])
+		var paid: bool = wallet != null and wallet.spend(price)
+		print("napkin: %s %s" % [id, "bought, -%d zl" % price if paid else "on the tab"])
+		record(id, 0, [] if paid else word("tab_note"))
+	elif skip_to.is_valid():
+		var ok := bool(skip_to.call(open_hour(line)))
+		print("napkin: %s: the clock jumps to %.2f (%s)" % [id, open_hour(line), "ok" if ok else "refused"])
+		if not ok:
+			_asked[id] = true
+
+
+## Takes our card down (a press, the car left, another card took its place).
+func _drop_card() -> void:
+	if hud != null and hud.card_is(self):
+		hud.hide_card()
+	asking = ""
+	ask_kind = ""
 
 
 ## Line `line` met in state `s`: any of its spots fires egg_book.gd's `step` (`mem`: "id#k" ->
@@ -160,9 +297,9 @@ static func met(line: Dictionary, s: Dictionary, mem: Dictionary, dt: float) -> 
 	return false
 
 
-## Line `id` ticked for the first time: the save, the respect, the note, the blip. False if it
-## was ticked already (or isn't a line).
-func record(id: String, date := 0) -> bool:
+## Line `id` ticked for the first time: the save, the respect, the note (and `extra`, [pl, en]: the
+## tab's line), the blip. False if it was ticked already (or isn't a line).
+func record(id: String, date := 0, extra := []) -> bool:
 	if wallet == null or not by_id.has(id) or is_done(id):
 		return false
 	var line := lines[by_id[id]]
@@ -172,7 +309,9 @@ func record(id: String, date := 0) -> bool:
 	else:
 		wallet.save()
 	var title: Array = line["title"]
-	var note: Array = line.get("note", ["", ""])
+	var note: Array = (line.get("note", ["", ""]) as Array).duplicate()
+	if extra.size() == 2:
+		note = ["%s %s" % [note[0], extra[0]], "%s %s" % [note[1], extra[1]]]
 	print("napkin: ticked %s %s (%d/%d): +%d respect" % [id, title[0], done_count(), lines.size(), respect])
 	if hud != null:
 		hud.show_note(Lang.pick("LISTA %d/%d", "THE LIST %d/%d") % [done_count(), lines.size()],
