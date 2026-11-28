@@ -2345,3 +2345,936 @@ func _tg_skylight_strip(s0: float, s1: float, fixed: float, along_u: bool, segs:
 			continue
 		_prism(base, roof_y, roof_y + 0.35, TG_PARAPET.lightened(0.05), Color(0, 0, 0, 0), M_STONE)
 		_pyramid(base, roof_y + 0.35, roof_y + 1.55, TG_SKY_GLASS)
+
+
+# --- Praga by Okrzei and Targowa (docs/landmarks/specs/praga_okrzei_row.md) ---------------------
+
+## Rainbow Center (Okrzei / Jagiellońska corner): seven-storey office block wrapped in horizontal
+## colour bands from top down (red, orange, yellow, green, blue, blue) with continuous ribbon
+## windows, a glazed ground floor, a set-back white top storey and plain cream rear faces.
+## Colours from docs/landmarks/specs/praga_okrzei_row.md and refs/rainbow_center/.
+const RC_NAME := "Rainbow Center"
+const RC_BANDS: Array[Color] = [
+	Color("#2d4f9e"),  # 1st floor: blue
+	Color("#2d4f9e"),  # 2nd floor: blue
+	Color("#3f9a4e"),  # 3rd floor: green
+	Color("#f0c93a"),  # 4th floor: yellow
+	Color("#e8862e"),  # 5th floor: orange
+	Color("#d23c32"),  # 6th floor: red
+]
+const RC_RIBBON := Color("#3a4a58")        # continuous ribbon window glass
+const RC_GROUND_GLASS := Color("#8fa0a8")  # glazed ground floor (M_PAVILION at night)
+const RC_BASE := Color("#6b6d70")          # grey stone base plinth and ground piers
+const RC_TOP := Color("#eeeeea")           # set-back white top storey
+const RC_CREAM := Color("#e6cf92")         # plain cream side and rear faces
+const RC_ROOF := Color("#8a8d90")          # flat grey roof membrane
+const RC_H_GROUND := 4.5
+const RC_H_BANDS := 24.0
+const RC_H_TOP := 27.0
+
+## Kamienica pod Sowami (Okrzei / Jagiellońska corner): five-storey white Art Nouveau corner
+## tenement with rich window surrounds, iron balconies, a rounded corner bay rising to a small
+## grey dome, a strong cornice, grey mansard with dormers and ground-floor café awnings.
+const SOW_NAME := "Kamienica pod Sowami"
+const SOW_WALL := Color("#ecebe6")         # white Art Nouveau plaster
+const SOW_TRIM := Color("#dfd9cc")         # warm pale stone surrounds, cornice and ledges
+const SOW_PLINTH := Color("#8e8a82")       # grey granite plinth
+const SOW_MANSARD := Color("#6e7378")      # grey sheet-metal mansard and corner dome
+const SOW_GLASS := Color("#323a40")        # upper tenement window glass
+const SOW_SHOP_GLOW := Color("#c9b998")    # warm ground-floor café glazing (M_PAVILION)
+const SOW_AWNING := Color("#555a5e")       # plain dark grey café awnings (no logos)
+const SOW_H_GROUND := 4.5
+const SOW_H_CORNICE := 19.5
+const SOW_H_ATTIC := 20.5
+const SOW_H_MANSARD := 24.0
+const SOW_H_DOME := 26.8
+
+## Manufaktura Praska (Stefana Okrzei): new seven-storey residential U-block with a dark grey
+## structural frame grid, deep balconies with warm terracotta recesses and glass balustrades,
+## dark grey glazed shopfronts at street level and a two-storey steep dark charcoal mansard roof
+## matching the 3D Tiles and Street View views (the white neoclassical wing stands outside this
+## OSM outline).
+const MFP_NAME := "Manufaktura Praska"
+const MFP_FRAME := Color("#3b3f44")        # dark grey structural frame grid and shop base
+const MFP_TERRACOTTA := Color("#c98a64")   # warm terracotta recessed balcony walls
+const MFP_COURT := Color("#e2e0da")        # pale plaster on courtyard and SW end walls
+const MFP_GLASS := Color("#3a4a58")        # apartment window and balcony door glazing
+const MFP_GLASS_RAIL := Color("#8fa9b6")   # balcony glass balustrades
+const MFP_SHOP_GLOW := Color("#9fb2ba")    # ground-floor shopfront glass (M_PAVILION)
+const MFP_MANSARD := Color("#43484e")      # dark charcoal zinc mansard roof
+const MFP_ROOF := Color("#8a8d90")         # flat grey ridge cap membrane
+const MFP_GREEN := Color("#6f8454")        # planted recessed roof terrace patches
+const MFP_H_GROUND := 4.0
+const MFP_H_FRAME := 16.8
+const MFP_H_TOP := 24.0
+
+## Na Okrzei (Stefana Okrzei / Kłopotowskiego): new six-to-seven-storey red-brick apartment block
+## over a two-storey grey stone base, with rows of projecting glass-railed balconies, a dark grey
+## set-back top storey and a flat roof with plant boxes (Street View is authority: 3D Tiles predates
+## the building).
+const NOK_NAME := "Na Okrzei"
+const NOK_BRICK := Color("#9b4a35")        # red brick upper residential storeys
+const NOK_BASE := Color("#7d7b77")         # two-storey grey stone base
+const NOK_DARK := Color("#3b3f44")         # dark set-back top storey, bands and balcony edges
+const NOK_GLASS := Color("#364552")        # apartment glazing
+const NOK_GLASS_RAIL := Color("#8fa9b6")   # projecting balcony glass balustrades
+const NOK_SHOP_GLOW := Color("#b5b8b4")    # ground-floor glazed base (M_PAVILION)
+const NOK_ROOF := Color("#8a8d90")         # flat grey roof membrane
+const NOK_H_BASE := 7.0
+const NOK_H_BRICK := 20.0
+const NOK_H_TOP := 23.0
+
+
+## Shared finder for the four Okrzei/Targowa sites: fetches the named OSM outline, logs an error
+## and skips if missing, registers a 0.5 m outward replacement zone covering the map's plain prism,
+## and prints the primary street fronts once.
+func _pr4_find(key: String, osm_name: String) -> void:
+	var raw := _landmark(osm_name)
+	if raw.size() < 3:
+		push_error("%s: landmark outline '%s' is missing from centrum.json" % [key, osm_name])
+		return
+	var zone := _largest(Geometry2D.offset_polygon(raw, 0.5, Geometry2D.JOIN_MITER))
+	if zone.size() < 3:
+		zone = raw
+	_add_site(key, [zone])
+	if not sites.is_empty() and sites[-1]["key"] == key:
+		sites[-1]["raw"] = raw
+		_pr4_log_fronts(key, raw)
+
+
+## Prints the longest edges and outward directions derived from a site's outline once during find.
+func _pr4_log_fronts(key: String, raw: PackedVector2Array) -> void:
+	var ring := _pr4_clean_ring(raw, 0.9, 0.992)
+	var summary: Array[String] = []
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var ln := a.distance_to(b)
+		if ln >= 10.0:
+			var o := _out(ring, a, b)
+			summary.append("%.1fm@(%.2f,%.2f)" % [ln, o.x, o.y])
+	print("praga_okrzei_row: %s (%d pts -> %d clean) fronts: %s" % [key, raw.size(), ring.size(), ", ".join(summary)])
+
+
+## Cleans an outline by removing tiny jitter edges (< min_edge) and near-collinear nodes
+## (dot > col_dot), returning counter-clockwise winding.
+func _pr4_clean_ring(raw: PackedVector2Array, min_edge: float, col_dot: float) -> PackedVector2Array:
+	var cur := PackedVector2Array(raw)
+	var changed := true
+	while changed and cur.size() > 3:
+		changed = false
+		var next := PackedVector2Array()
+		var n := cur.size()
+		for i in n:
+			var prev := cur[(i + n - 1) % n]
+			var p := cur[i]
+			var nxt := cur[(i + 1) % n]
+			var d0 := p - prev
+			var d1 := nxt - p
+			if d0.length() < min_edge:
+				changed = true
+				continue
+			if d1.length() > 0.001 and d0.normalized().dot(d1.normalized()) > col_dot:
+				changed = true
+				continue
+			next.append(p)
+		cur = next
+	if Geometry2D.is_polygon_clockwise(cur):
+		cur.reverse()
+	return cur if cur.size() >= 3 else raw
+
+
+## Returns the unit edge direction of `ring` best aligned with `pref`, oriented along `pref`.
+func _pr4_axis(ring: PackedVector2Array, pref: Vector2) -> Vector2:
+	var best := pref.normalized()
+	var longest := 0.0
+	for i in ring.size():
+		var e := ring[(i + 1) % ring.size()] - ring[i]
+		var ln := e.length()
+		if ln > longest and absf(e.normalized().dot(pref.normalized())) > 0.7:
+			longest = ln
+			best = e.normalized()
+	if best.dot(pref) < 0.0:
+		best = -best
+	return best
+
+
+# --- 1. Rainbow Center --------------------------------------------------------------------------
+
+## Finds Rainbow Center's OSM outline and registers the `rainbow_center` site.
+func _find_rainbow_center() -> void:
+	_pr4_find("rainbow_center", RC_NAME)
+
+
+## Returns true if an outward normal faces the plain cream SW rear courtyard (away from Jagiellońska,
+## Okrzei and Kłopotowskiego).
+func _rc_is_rear(out: Vector2) -> bool:
+	return out.dot(Vector2(-0.80, 0.60).normalized()) > 0.78
+
+
+## Builds Rainbow Center: glazed ground floor with dark grey base, six colour-banded storeys
+## (blue, blue, green, yellow, orange, red from bottom to top) wrapping all street faces and the
+## curved Okrzei corner with continuous ribbon windows, plain cream SW rear with punched windows,
+## set-back white top storey with flat grey roof, rear penthouse spine and plant boxes, and collision.
+func _build_rainbow_center(site: Dictionary) -> void:
+	var raw: PackedVector2Array = site.get("raw", PackedVector2Array())
+	if raw.size() < 3:
+		return
+	# Keep the curved SE Okrzei corner (col_dot 0.9985 preserves its arc segments) while dropping jitter.
+	var ring := _pr4_clean_ring(raw, 0.9, 0.9985)
+	var g := _ground_under(raw)
+	_g = g
+	_mode = M_STONE
+	var band_h := (RC_H_BANDS - RC_H_GROUND) / float(RC_BANDS.size())
+	# Draw the perimeter edge-by-edge so street edges carry the six rainbow colour bands cleanly
+	# without coplanar overlap while the SW rear stays plain cream (with the 8 m SE corner return
+	# wrapped in rainbow bands as seen in 3D Tiles h045).
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var ln := a.distance_to(b)
+		if ln < 0.1:
+			continue
+		var out := _out(ring, a, b)
+		if _rc_is_rear(out) and ln > 12.0:
+			_rc_dress_rear(a, b, out, g, band_h)
+		else:
+			_rc_dress_face(a, b, out, g, band_h)
+	# Main roof deck at 24.0 m and thin perimeter red parapet rim.
+	_mode = M_STONE
+	_cap(ring, g + RC_H_BANDS, RC_ROOF)
+	kit_ledge_ring(ring, g + RC_H_BANDS - 0.18, 0.36, RC_BANDS[-1].darkened(0.08), 0.12)
+	# Set-back white top storey (24.0 - 27.0 m), rear white penthouse spine and grey plant boxes.
+	_rc_top_block(ring, g)
+	_collide(raw)
+	_mode = M_STONE
+
+
+## Builds one rainbow-banded street face (NE, curved SE or NW): grey stone base and glazed ground
+## floor (M_PAVILION night glow), six stacked colour bands separated by crisp kit_ledge dividers,
+## and continuous ribbon windows (kit_panes) in every band.
+func _rc_dress_face(a: Vector2, b: Vector2, out: Vector2, g: float, band_h: float) -> void:
+	var w := kit_front_out(a, b, out)
+	var keep := _mode
+	_mode = M_STONE
+	# Ground floor backing: dark stone plinth + glazed ground storey.
+	_wall(_w(0.0, 0.0), _w(w, 0.0), g - 0.5, g + 0.55, _b, RC_BASE)
+	_wall(_w(0.0, 0.0), _w(w, 0.0), g + 0.55, g + RC_H_GROUND, _b, RC_BASE.darkened(0.28))
+	# Stacked rainbow band wall strips (4.5 - 24.0 m) — strictly non-overlapping heights.
+	for fl in RC_BANDS.size():
+		var y0 := g + RC_H_GROUND + float(fl) * band_h
+		var y1 := y0 + band_h
+		_wall(_w(0.0, 0.0), _w(w, 0.0), y0, y1, _b, RC_BANDS[fl])
+	if w >= 2.2:
+		# Glazed ground-floor bays with soft night glow (M_PAVILION).
+		var bays := maxi(1, roundi((w - 0.6) / 3.8))
+		var step := (w - 0.6) / float(bays)
+		var shop_hw := clampf((step - 0.45) * 0.5, 0.75, 1.75)
+		for k in bays:
+			var cu := 0.3 + (float(k) + 0.5) * step
+			kit_shop_bay(cu, g + 0.55, g + RC_H_GROUND - 0.35, shop_hw, RC_BASE.lightened(0.08), RC_RIBBON)
+			_mode = M_PAVILION
+			_wall(_w(cu - shop_hw + 0.06, 0.08), _w(cu + shop_hw - 0.06, 0.08),
+					g + 0.62, g + RC_H_GROUND - 0.42, _b, RC_GROUND_GLASS)
+			_mode = M_STONE
+		# Continuous ribbon windows across every band + thin band-edge sill ledges on long faces.
+		var margin := 0.35 if w >= 8.0 else 0.12
+		var span := w - 2.0 * margin
+		var n_panes := maxi(1, roundi(span / 2.6))
+		var cols := _spread(margin, w - margin, n_panes)
+		var pane_w := maxf(span / float(n_panes) - 0.10, 0.6)
+		var win_rows: Array[float] = []
+		for fl in RC_BANDS.size():
+			var fy := g + RC_H_GROUND + float(fl) * band_h
+			if w >= 6.0:
+				kit_ledge(0.05, w - 0.05, fy, 0.14, RC_BANDS[fl].lightened(0.12), 0.08)
+			win_rows.append(fy + 1.48)
+		kit_panes(cols, win_rows, pane_w, 1.48, RC_RIBBON, 0.06)
+	_mode = keep
+
+
+## Builds Rainbow Center's SW rear face: the ~8.5 m nearest the Okrzei SE corner wraps the rainbow
+## bands (as seen in 3D Tiles h045), while the main rear stretch is plain cream (#e6cf92) with
+## punched windows.
+func _rc_dress_rear(a: Vector2, b: Vector2, out: Vector2, g: float, band_h: float) -> void:
+	var w := kit_front_out(a, b, out)
+	var keep := _mode
+	_mode = M_STONE
+	# Determine which end (u = 0 or u = w) is closer to the SE Okrzei corner (higher z = south).
+	var p0 := _w(0.0, 0.0)
+	var p1 := _w(w, 0.0)
+	var wrap := minf(8.5, w * 0.25)
+	var rb_u0 := 0.0 if p0.y > p1.y else w - wrap
+	var rb_u1 := wrap if p0.y > p1.y else w
+	var cr_u0 := wrap if p0.y > p1.y else 0.0
+	var cr_u1 := w if p0.y > p1.y else w - wrap
+	# Rainbow corner return strip.
+	_wall(_w(rb_u0, 0.0), _w(rb_u1, 0.0), g - 0.5, g + RC_H_GROUND, _b, RC_CREAM.darkened(0.08))
+	var rb_cols := _spread(rb_u0 + 0.4, rb_u1 - 0.4, 3)
+	var rb_rows: Array[float] = []
+	for fl in RC_BANDS.size():
+		var y0 := g + RC_H_GROUND + float(fl) * band_h
+		_wall(_w(rb_u0, 0.0), _w(rb_u1, 0.0), y0, y0 + band_h, _b, RC_BANDS[fl])
+		rb_rows.append(y0 + 1.48)
+	kit_panes(rb_cols, rb_rows, (wrap - 0.9) / 3.0 - 0.12, 1.48, RC_RIBBON, 0.06)
+	# Plain cream rear wall with punched windows.
+	_wall(_w(cr_u0, 0.0), _w(cr_u1, 0.0), g - 0.5, g + RC_H_BANDS, _b, RC_CREAM)
+	var cr_len := cr_u1 - cr_u0
+	var cols := _spread(cr_u0 + 2.5, cr_u1 - 2.5, maxi(4, roundi((cr_len - 5.0) / 5.2)))
+	var rows: Array[float] = [g + 1.4]
+	for fl in RC_BANDS.size():
+		rows.append(g + RC_H_GROUND + float(fl) * band_h + 1.25)
+	kit_panes(cols, rows, 1.45, 1.75, RC_RIBBON, 0.06)
+	_mode = keep
+
+
+## Builds Rainbow Center's set-back white top storey (24.0 - 27.0 m, inset 1.8 m), flat grey roof,
+## narrow top-storey windows, raised white rear penthouse spine and rooftop HVAC plant boxes.
+func _rc_top_block(ring: PackedVector2Array, g: float) -> void:
+	var top_ring := _largest(Geometry2D.offset_polygon(ring, -1.8, Geometry2D.JOIN_MITER))
+	if top_ring.size() < 3:
+		return
+	var y0 := g + RC_H_BANDS
+	var y1 := g + RC_H_TOP
+	_mode = M_STONE
+	_prism(top_ring, y0, y1, RC_TOP, RC_ROOF, M_STONE, M_STONE)
+	kit_ledge_ring(top_ring, y1 - 0.22, 0.42, RC_TOP.darkened(0.06), 0.14)
+	for i in top_ring.size():
+		var a := top_ring[i]
+		var b := top_ring[(i + 1) % top_ring.size()]
+		var ln := a.distance_to(b)
+		if ln < 4.0:
+			continue
+		var out := _out(top_ring, a, b)
+		var w := kit_front_out(a, b, out)
+		var cols := _spread(1.0, w - 1.0, maxi(2, roundi((w - 2.0) / 2.8)))
+		kit_panes(cols, [y0 + 1.05], 1.15, 1.25, RC_RIBBON, 0.06)
+	# Rear raised white mechanical penthouse spine hugging the SW roof edge (measured from top_ring)
+	# and three grey HVAC plant boxes beside it (matching 3D Tiles top & h180).
+	var ne_axis := _pr4_axis(ring, Vector2(0.60, 0.80))  # NW -> SE along Jagiellońska
+	var sw_dir := Vector2(-ne_axis.y, ne_axis.x)
+	if sw_dir.dot(Vector2(-0.80, 0.60)) < 0.0:
+		sw_dir = -sw_dir
+	_o = _centre(top_ring)
+	_a = ne_axis
+	_b = sw_dir
+	var t_lo := Vector2(INF, INF)
+	var t_hi := Vector2(-INF, -INF)
+	for p in top_ring:
+		var l := _local(p)
+		t_lo = t_lo.min(l)
+		t_hi = t_hi.max(l)
+	# Stepped white rear penthouse spine (27.0 - 29.2 m) along the SW edge of top_ring.
+	var p_u0 := t_lo.x + 1.2
+	var p_u1 := t_hi.x - 10.0
+	var p_v0 := t_hi.y - 5.4
+	var p_v1 := t_hi.y - 0.6
+	if p_u1 > p_u0 + 8.0 and p_v1 > p_v0 + 2.0:
+		var pent := _urect(p_u0, p_u1, p_v0, p_v1)
+		_prism(pent, y1, y1 + 2.1, RC_TOP, RC_ROOF.lightened(0.06), M_STONE, M_STONE)
+		kit_ledge_ring(pent, y1 + 1.88, 0.24, RC_TOP.darkened(0.08), 0.10)
+		# Projecting mid-spine stair/lift housing box visible in 3D Tiles top.
+		var mid_u := (p_u0 + p_u1) * 0.5 + 2.0
+		var bump := _urect(mid_u - 3.2, mid_u + 3.2, p_v0 - 2.6, p_v0 + 0.2)
+		_prism(bump, y1, y1 + 1.95, RC_TOP, RC_ROOF.lightened(0.04), M_STONE, M_STONE)
+	# Three grey HVAC plant boxes sitting on the roof clear of the penthouse spine.
+	for box_spec: Array in [
+		[p_u0 + 4.5, p_v0 - 2.6, 2.2, 1.3, 1.35],
+		[p_u0 + 10.5, p_v0 - 2.4, 1.9, 1.1, 1.15],
+		[p_u1 + 2.8, p_v0 + 1.8, 2.1, 1.2, 1.25],
+	]:
+		var bp := _rect(float(box_spec[0]), float(box_spec[1]), float(box_spec[2]), float(box_spec[3]))
+		var inside := true
+		for p in bp:
+			if not Geometry2D.is_point_in_polygon(p, top_ring):
+				inside = false
+				break
+		if inside:
+			_prism(bp, y1, y1 + float(box_spec[4]), RC_ROOF.lightened(0.10), RC_ROOF.darkened(0.08), M_STONE, M_STONE)
+
+
+# --- 2. Kamienica pod Sowami --------------------------------------------------------------------
+
+## Finds Kamienica pod Sowami's OSM outline and registers the `pod_sowami` site.
+func _find_pod_sowami() -> void:
+	_pr4_find("pod_sowami", SOW_NAME)
+
+
+## Builds Kamienica pod Sowami: five-storey white Art Nouveau corner tenement on Okrzei and
+## Jagiellońska with glazed ground-floor cafés and plain awnings, rich upper window surrounds,
+## iron balconies, strong cornice and attic frieze, rounded corner bay rising to a stepped grey
+## dome (~26.8 m), grey mansard roof with dormers over the street wings, and full outline collision.
+func _build_pod_sowami(site: Dictionary) -> void:
+	var raw: PackedVector2Array = site.get("raw", PackedVector2Array())
+	if raw.size() < 3:
+		return
+	var ring := _pr4_clean_ring(raw, 1.6, 0.990)
+	var g := _ground_under(raw)
+	_g = g
+	_mode = M_STONE
+	var none := Color(0, 0, 0, 0)
+	# Main five-storey white Art Nouveau body (0 - 19.5 m) and low attic parapet (19.5 - 20.5 m).
+	_prism(ring, g - 0.5, g + SOW_H_GROUND, SOW_WALL.darkened(0.03), none, M_STONE)
+	_prism(ring, g + SOW_H_GROUND, g + SOW_H_CORNICE, SOW_WALL, none, M_STONE)
+	_prism(ring, g + SOW_H_CORNICE, g + SOW_H_ATTIC, SOW_WALL.darkened(0.02), SOW_MANSARD.darkened(0.18), M_STONE, M_STONE)
+	# Plinth, ground-floor string course and attic coping (moderate proudness avoids concave mitre overlap).
+	kit_ledge_ring(ring, g - 0.4, 1.05, SOW_PLINTH, 0.10)
+	kit_ledge_ring(ring, g + SOW_H_GROUND - 0.16, 0.32, SOW_TRIM, 0.16)
+	kit_ledge_ring(ring, g + SOW_H_ATTIC - 0.20, 0.22, SOW_TRIM, 0.16)
+	# Identify the two street fronts: NW along Okrzei and NE along Jagiellońska, and their shared corner.
+	var okrzei_i := _edge_facing(ring, Vector2(-0.59, -0.81).normalized(), 20.0)
+	var jag_i := _edge_facing(ring, Vector2(0.82, -0.58).normalized(), 15.0)
+	var corner := Vector2.ZERO
+	var has_corner := false
+	if okrzei_i >= 0 and jag_i >= 0:
+		var oa := ring[okrzei_i]
+		var ob := ring[(okrzei_i + 1) % ring.size()]
+		var ja := ring[jag_i]
+		var jb := ring[(jag_i + 1) % ring.size()]
+		for p: Vector2 in [oa, ob]:
+			if p.distance_to(ja) < 1.5 or p.distance_to(jb) < 1.5:
+				corner = p
+				has_corner = true
+				break
+	# Dress every face: street fronts get Art Nouveau surrounds, strong cornice, iron balconies & awnings.
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var ln := a.distance_to(b)
+		if ln < 3.0:
+			continue
+		var out := _out(ring, a, b)
+		if i == okrzei_i:
+			_ps_dress_face(a, b, out, g, "okrzei", corner, has_corner)
+		elif i == jag_i:
+			_ps_dress_face(a, b, out, g, "jagiellonska", corner, has_corner)
+		else:
+			_ps_dress_face(a, b, out, g, "rear", corner, false)
+	# Rounded corner bay rising from a corbel bowl at 3.8 m to a stepped grey metal dome (~26.8 m).
+	if has_corner:
+		var ok_out := _out(ring, ring[okrzei_i], ring[(okrzei_i + 1) % ring.size()])
+		var jg_out := _out(ring, ring[jag_i], ring[(jag_i + 1) % ring.size()])
+		_ps_corner_bay(corner, (ok_out + jg_out).normalized(), g)
+	# Grey sheet-metal mansard roof (20.5 - 24.0 m) with dormers over both street wings.
+	_ps_mansard(ring, okrzei_i, jag_i, g)
+	_collide(raw)
+	_mode = M_STONE
+
+
+## Dresses one face of Kamienica pod Sowami: street fronts get glazed cafés with plain awnings,
+## rich Art Nouveau window surrounds (pedimented/framed/sill), strong main cornice, iron balconies
+## and attic windows; rear/courtyard walls get efficient kit_panes rows.
+func _ps_dress_face(a: Vector2, b: Vector2, out: Vector2, g: float, kind: String,
+		corner: Vector2, has_corner: bool) -> void:
+	var w := kit_front_out(a, b, out)
+	var sills := [g + 5.35, g + 8.95, g + 12.55, g + 16.05]
+	var keep := _mode
+	if kind == "rear":
+		var bays := maxi(1, roundi((w - 1.6) / 3.6))
+		var cols := _spread(1.1 if w >= 4.0 else w * 0.5, w - 1.1 if w >= 4.0 else w * 0.5, bays)
+		kit_ledge(0.2, w - 0.2, g + SOW_H_CORNICE - 0.34, 0.34, SOW_TRIM, 0.24)
+		kit_panes(cols, [g + 1.35, sills[0], sills[1], sills[2], sills[3]], 1.15, 2.05, SOW_GLASS, 0.06)
+		_mode = keep
+		return
+	# Leave clear room at the rounded corner bay end (~3.2 m) so nothing collides with the turret.
+	var u0 := 1.2
+	var u1 := w - 1.2
+	if has_corner:
+		if _w(0.0, 0.0).distance_to(corner) < 2.0:
+			u0 = 3.2
+		elif _w(w, 0.0).distance_to(corner) < 2.0:
+			u1 = w - 3.2
+	var usable := u1 - u0
+	if usable < 4.0:
+		_mode = keep
+		return
+	# Strong projecting main cornice along the street front, stopping clear of the corner turret.
+	var c0 := u0 - 0.8 if u0 > 2.0 else 0.55
+	var c1 := u1 + 0.8 if u1 < w - 2.0 else w - 0.55
+	kit_cornice(c0, c1, g + SOW_H_CORNICE - 0.48, SOW_TRIM, 0.48, 0.62)
+	var bays := 8 if kind == "okrzei" else 5
+	var centres := _spread(u0, u1, bays)
+	var step := usable / float(bays)
+	var mid_bay := bays / 2
+	# Ground floor: arched entrance portal in the centre bay, glazed cafés with plain awnings flanking.
+	for k in bays:
+		var cu: float = centres[k]
+		if k == mid_bay:
+			kit_door(cu, g + 0.10, 3.55, 0.98, SOW_TRIM, PAL_OAK, true)
+		else:
+			var hw := clampf(step * 0.34, 0.85, 1.35)
+			kit_shop_bay(cu, g + 0.55, g + 3.65, hw, SOW_TRIM, SOW_GLASS)
+			_mode = M_PAVILION
+			_wall(_w(cu - hw + 0.06, 0.08), _w(cu + hw - 0.06, 0.08), g + 0.62, g + 3.58, _b, SOW_SHOP_GLOW)
+			_mode = M_STONE
+			if k % 2 == 0:
+				_ps_awning(cu, hw + 0.18, g + 3.45)
+	# Four upper Art Nouveau storeys: pedimented centre + sill-head 1st floor, framed ledges above.
+	for k in bays:
+		var cu: float = centres[k]
+		var st0 := Win.PEDIMENT if k == mid_bay else Win.SILL_HEAD
+		kit_window(cu, float(sills[0]), 2.25, st0, SOW_TRIM, SOW_GLASS, 0.58)
+	for fl_i: int in [1, 2, 3]:
+		var sy: float = sills[fl_i]
+		var wh := 2.15 if fl_i == 1 else (2.05 if fl_i == 2 else 1.95)
+		kit_ledge(u0 - 0.4, u1 + 0.4, sy - 0.18, 0.14, SOW_TRIM, 0.12)
+		if fl_i == 1:
+			kit_ledge(u0 - 0.4, u1 + 0.4, sy + wh + 0.06, 0.16, SOW_TRIM, 0.14)
+		kit_panes(centres, [sy], 1.12, wh, SOW_GLASS, 0.06)
+	# Attic frieze strip small paired lights between cornice and mansard.
+	kit_panes(centres, [g + SOW_H_CORNICE + 0.18], 0.95, 0.55, SOW_GLASS, 0.06)
+	# Vertical pilasters framing the outer ends.
+	kit_pilaster(u0 - 0.55, g + SOW_H_GROUND + 0.20, g + SOW_H_CORNICE - 0.95, SOW_TRIM, 0.54, 0.16)
+	kit_pilaster(u1 + 0.55, g + SOW_H_GROUND + 0.20, g + SOW_H_CORNICE - 0.95, SOW_TRIM, 0.54, 0.16)
+	# Iron balconies on 1st and 3rd floors (Street View shows stacked wrought-iron balconies).
+	var bal_bays: Array[int] = [1, bays - 2]
+	if bays < 5:
+		bal_bays = [mid_bay]
+	for bk: int in bal_bays:
+		var bu: float = centres[bk]
+		kit_balcony(bu, float(sills[0]), 0.82, Balcony.IRON, PAL_IRON, SOW_TRIM, 0.90)
+		kit_balcony(bu, float(sills[2]), 0.82, Balcony.IRON, PAL_IRON, SOW_TRIM, 0.90)
+	_mode = keep
+
+
+## Draws a plain sloped café canvas awning (no logos or text) projecting 1.3 m over a shop bay.
+func _ps_awning(cu: float, hw: float, y_top: float) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var y_lo := y_top - 0.55
+	var p0 := _w(cu - hw, 0.06)
+	var p1 := _w(cu + hw, 0.06)
+	var q0 := _w(cu - hw, 1.36)
+	var q1 := _w(cu + hw, 1.36)
+	var n := (Vector3(_b.x, 0.0, _b.y) * 0.55 + Vector3.UP * 1.30).normalized()
+	_quad(Vector3(p0.x, y_top, p0.y), Vector3(p1.x, y_top, p1.y),
+			Vector3(q1.x, y_lo, q1.y), Vector3(q0.x, y_lo, q0.y), n, SOW_AWNING)
+	_wall(q0, q1, y_lo - 0.18, y_lo, _b, SOW_AWNING.darkened(0.12))
+	_mode = keep
+
+
+## Builds Kamienica pod Sowami's signature rounded corner bay (5 m across, 12-sided drum) projecting
+## over the Okrzei/Jagiellońska corner on a corbel bowl, with stone string bands, curved panes and
+## a broad stepped grey metal dome topping out at 26.8 m (no thin spire).
+func _ps_corner_bay(corner: Vector2, out_dir: Vector2, g: float) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var c := corner - out_dir * 0.45
+	var r := 2.45
+	var segs := 10
+	var none := Color(0, 0, 0, 0)
+	# Corbel bowl supporting the projecting turret above the ground floor (3.6 - 4.7 m).
+	_frustum(_circle(c, r * 0.45, segs), g + 3.60, _circle(c, r, segs), g + 4.70, SOW_TRIM)
+	# Rounded bay shaft (4.7 - 21.8 m) rising slightly above the main attic parapet.
+	var shaft := _circle(c, r, segs)
+	_prism(shaft, g + 4.70, g + 21.80, SOW_WALL, SOW_TRIM, M_STONE, M_STONE)
+	# Horizontal stone bands and bold turret cornice (offset 12 cm above street cornice so tops never share a plane).
+	for by: float in [8.55, 12.15, 15.75]:
+		kit_ledge_ring(shaft, g + by, 0.22, SOW_TRIM, 0.16)
+	kit_cornice_ring(shaft, g + 19.16, SOW_TRIM, 0.46, 0.40)
+	kit_ledge_ring(shaft, g + 21.45, 0.35, SOW_TRIM, 0.26)
+	# Curved turret windows on the outward-facing facets of all four upper floors.
+	var sills := [g + 5.35, g + 8.95, g + 12.55, g + 16.05]
+	for i in segs:
+		var pa := shaft[i]
+		var pb := shaft[(i + 1) % segs]
+		var f_out := _out(shaft, pa, pb)
+		if f_out.dot(out_dir) < 0.25:
+			continue
+		var fw := kit_front_out(pa, pb, f_out)
+		kit_panes([fw * 0.5], sills, fw * 0.56, 1.95, SOW_GLASS, 0.06)
+	# Broad stepped grey sheet-metal dome (21.8 - 26.8 m) with a sturdy cap (no thin spire).
+	_mode = M_STONE
+	var r_base := _circle(c, r + 0.18, segs)
+	var r_mid1 := _circle(c, r * 0.88, segs)
+	var r_mid2 := _circle(c, r * 0.56, segs)
+	var r_top := _circle(c, r * 0.22, segs)
+	_frustum(r_base, g + 21.80, r_mid1, g + 23.60, SOW_MANSARD)
+	_frustum(r_mid1, g + 23.60, r_mid2, g + 25.40, SOW_MANSARD.lightened(0.05))
+	_frustum(r_mid2, g + 25.40, r_top, g + SOW_H_DOME, SOW_MANSARD.lightened(0.10), SOW_MANSARD.lightened(0.12))
+	_mode = keep
+
+
+## Builds Kamienica pod Sowami's steep grey sheet-metal mansard (20.5 - 24.0 m) strictly inside the
+## three wings of its U-plan (Okrzei bar, Jagiellońska wing, SW courtyard return) with kit_dormer
+## rows along both street slopes (zero courtyard overhang).
+func _ps_mansard(ring: PackedVector2Array, okrzei_i: int, jag_i: int, g: float) -> void:
+	_mode = M_STONE
+	var eave := g + SOW_H_ATTIC
+	var top := g + SOW_H_MANSARD
+	var rise := top - eave
+	var inset := 1.9
+	if okrzei_i >= 0:
+		var oa := ring[okrzei_i]
+		var ob := ring[(okrzei_i + 1) % ring.size()]
+		var o_out := _out(ring, oa, ob)
+		var w := kit_front_out(oa, ob, o_out)
+		# Main NW Okrzei wing mansard (10.4 m deep, staying clear of the inner courtyard notch).
+		var d := 10.4
+		var base := _urect(0.35, w - 0.35, -d, -0.15)
+		var cap_r := _urect(0.35 + inset, w - 0.35 - inset, -d + inset, -0.15 - inset)
+		_frustum(base, eave, cap_r, top, SOW_MANSARD, SOW_MANSARD.darkened(0.12))
+		# Four dormers along the Okrzei street slope.
+		var d_y := eave + rise * 0.34
+		for du: float in _spread(4.5, w - 4.5, 4):
+			kit_dormer(_w(du, -0.15 - inset * 0.34), o_out, d_y, SOW_MANSARD.lightened(0.06), SOW_TRIM, SOW_GLASS)
+		# SW courtyard return wing mansard (~7.1 m wide, extending SE from the SW end of Okrzei bar).
+		var sw_u0 := 0.35 if _w(0.0, 0.0).x < _w(w, 0.0).x else w - 7.45
+		var sw_u1 := sw_u0 + 7.1
+		var sw_base := _urect(sw_u0, sw_u1, -23.6, -d + 1.5)
+		var sw_cap := _urect(sw_u0 + 1.5, sw_u1 - 1.5, -23.6 + 1.5, -d + 1.5 - 1.5)
+		_frustum(sw_base, eave, sw_cap, top - 0.14, SOW_MANSARD, SOW_MANSARD.darkened(0.12))
+	if jag_i >= 0:
+		var ja := ring[jag_i]
+		var jb := ring[(jag_i + 1) % ring.size()]
+		var j_out := _out(ring, ja, jb)
+		var w := kit_front_out(ja, jb, j_out)
+		# NE Jagiellońska wing mansard (10.2 m deep, staying clear of the inner courtyard notch).
+		var d := 10.2
+		var base := _urect(0.35, w - 0.35, -d, -0.15)
+		var cap_r := _urect(0.35 + inset, w - 0.35 - inset, -d + inset, -0.15 - inset)
+		_frustum(base, eave, cap_r, top - 0.08, SOW_MANSARD, SOW_MANSARD.darkened(0.12))
+		# Three dormers along the Jagiellońska street slope.
+		var d_y := eave + (rise - 0.08) * 0.34
+		for du: float in _spread(4.5, w - 3.5, 3):
+			kit_dormer(_w(du, -0.15 - inset * 0.34), j_out, d_y, SOW_MANSARD.lightened(0.06), SOW_TRIM, SOW_GLASS)
+
+
+# --- 3. Manufaktura Praska ----------------------------------------------------------------------
+
+## Finds Manufaktura Praska's OSM outline and registers the `manufaktura_praska` site, replacing
+## the older photo front (`b6131`) that previously stood on this footprint.
+func _find_manufaktura_praska() -> void:
+	_pr4_find("manufaktura_praska", MFP_NAME)
+	if not sites.is_empty() and sites[-1]["key"] == "manufaktura_praska":
+		sites[-1]["replaces_photo_front"] = "b6131"
+
+
+## Builds Manufaktura Praska: U-shaped seven-storey residential block on Okrzei with a dark grey
+## glazed shopfront ground floor (no signs), four storeys of deep dark-charcoal structural frame
+## grid enclosing warm terracotta balcony recesses with glass balustrades on the street fronts,
+## pale plaster courtyard walls, and a steep two-storey dark charcoal zinc mansard roof with
+## recessed dormer balconies and flat grey ridge cap (matching 3D Tiles and Street View).
+func _build_manufaktura_praska(site: Dictionary) -> void:
+	var raw: PackedVector2Array = site.get("raw", PackedVector2Array())
+	if raw.size() < 3:
+		return
+	var ring := _pr4_clean_ring(raw, 1.0, 0.992)
+	var g := _ground_under(raw)
+	_g = g
+	_mode = M_STONE
+	var ok_out_pref := Vector2(-0.59, -0.81).normalized()
+	var ne_out_pref := Vector2(0.81, -0.59).normalized()
+	var sw_out_pref := Vector2(-0.81, 0.59).normalized()
+	# Build perimeter wall by wall so street faces get dark ground + terracotta recesses while
+	# courtyard & SW flank walls get pale plaster (matching 3D Tiles h000 & h090).
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var ln := a.distance_to(b)
+		if ln < 0.2:
+			continue
+		var out := _out(ring, a, b)
+		var is_street := out.dot(ok_out_pref) > 0.65 or out.dot(ne_out_pref) > 0.65
+		var is_sw_end := out.dot(sw_out_pref) > 0.75
+		if is_street and ln >= 5.0:
+			_mp_dress_face(a, b, out, g, "street")
+		elif is_street:
+			_mp_dress_face(a, b, out, g, "street_corner")
+		elif is_sw_end and ln >= 6.0:
+			_mp_dress_face(a, b, out, g, "side_white")
+		else:
+			_mp_dress_face(a, b, out, g, "courtyard")
+	# Attic deck cap at 16.8 m and crisp dark cornice ring under the two-storey mansard.
+	_mode = M_STONE
+	_cap(ring, g + MFP_H_FRAME, MFP_ROOF.darkened(0.18))
+	kit_ledge_ring(ring, g + MFP_H_FRAME - 0.34, 0.38, MFP_FRAME, 0.24)
+	# Two-storey steep dark charcoal mansard (16.8 - 24.0 m) around the U-plan with dormers.
+	_mp_mansard(ring, g)
+	_collide(raw)
+	_mode = M_STONE
+
+
+## Dresses one face of Manufaktura Praska: street faces get glazed dark-framed shopfronts, a 4-floor
+## projecting dark grey structural grid (kit_pilaster + kit_ledge) around terracotta recesses,
+## sliding balcony windows and glass-railed kit_balcony bays; courtyard and SW sides stay pale plaster.
+func _mp_dress_face(a: Vector2, b: Vector2, out: Vector2, g: float, kind: String) -> void:
+	var w := kit_front_out(a, b, out)
+	var keep := _mode
+	_mode = M_STONE
+	if kind == "street":
+		# Ground floor (0 - 4.0 m) dark grey frame backing; upper recessed walls (4.0 - 16.8 m) terracotta.
+		_wall(_w(0.0, 0.0), _w(w, 0.0), g - 0.5, g + MFP_H_GROUND, _b, MFP_FRAME)
+		_wall(_w(0.0, 0.0), _w(w, 0.0), g + MFP_H_GROUND, g + MFP_H_FRAME, _b, MFP_TERRACOTTA)
+		var margin := 0.45
+		var usable := w - 2.0 * margin
+		var bays := maxi(1, roundi(usable / 5.2))
+		var step := usable / float(bays)
+		# Dark structural frame grid: continuous horizontal floor slabs (proud 1.04 m) and full-height
+		# vertical piers (proud 1.08 m, clearing the horizontal slab face by 4 cm so nothing z-fights).
+		for fl in 4:
+			var fy := g + MFP_H_GROUND + float(fl) * 3.2
+			kit_ledge(0.05, w - 0.05, fy - 0.22, 0.30, MFP_FRAME, 1.04)
+		for k in bays + 1:
+			var pu := margin + float(k) * step
+			kit_pilaster(pu, g + MFP_H_GROUND + 0.08, g + MFP_H_FRAME - 0.36, MFP_FRAME, 0.42, 1.08)
+		# Per-bay ground-floor shopfronts (M_PAVILION night glow, no signs) and 4 floors of deep
+		# glass-railed balconies + wide dark balcony windows on the terracotta back wall.
+		var shop_hw := clampf((step - 0.70) * 0.5, 0.9, 2.2)
+		var bal_hw := clampf((step - 0.54) * 0.5, 0.9, 2.25)
+		var cols: Array[float] = []
+		for k in bays:
+			var bc := margin + (float(k) + 0.5) * step
+			cols.append(bc)
+			kit_shop_bay(bc, g + 0.15, g + MFP_H_GROUND - 0.45, shop_hw, MFP_FRAME.lightened(0.08), MFP_GLASS)
+			_mode = M_PAVILION
+			_wall(_w(bc - shop_hw + 0.06, 0.08), _w(bc + shop_hw - 0.06, 0.08),
+					g + 0.22, g + MFP_H_GROUND - 0.52, _b, MFP_SHOP_GLOW)
+			_mode = M_STONE
+			for fl in 4:
+				var fy := g + MFP_H_GROUND + float(fl) * 3.2
+				# Balcony slab tucked cleanly on top of the structural ledge (offset >= 4 cm in y and v).
+				kit_balcony(bc, fy + 0.34, bal_hw, Balcony.PARAPET, MFP_GLASS_RAIL, MFP_FRAME, 0.96)
+		var win_rows: Array[float] = []
+		for fl in 4:
+			win_rows.append(g + MFP_H_GROUND + float(fl) * 3.2 + 0.36)
+		kit_panes(cols, win_rows, clampf(step * 0.66, 1.4, 3.2), 2.35, MFP_GLASS, 0.06)
+	elif kind == "street_corner":
+		# Short NE corner step edges: wrap seamlessly in dark charcoal frame + terracotta, no white slivers.
+		_wall(_w(0.0, 0.0), _w(w, 0.0), g - 0.5, g + MFP_H_GROUND, _b, MFP_FRAME)
+		_wall(_w(0.0, 0.0), _w(w, 0.0), g + MFP_H_GROUND, g + MFP_H_FRAME, _b, MFP_TERRACOTTA)
+		for fl in 4:
+			var fy := g + MFP_H_GROUND + float(fl) * 3.2
+			kit_ledge(0.02, w - 0.02, fy - 0.22, 0.30, MFP_FRAME, 0.24)
+	elif kind == "side_white":
+		_wall(_w(0.0, 0.0), _w(w, 0.0), g - 0.5, g + MFP_H_GROUND, _b, MFP_FRAME)
+		_wall(_w(0.0, 0.0), _w(w, 0.0), g + MFP_H_GROUND, g + MFP_H_FRAME, _b, MFP_COURT)
+		if w >= 6.0:
+			var bays := maxi(2, roundi((w - 2.0) / 4.2))
+			var cols := _spread(1.4, w - 1.4, bays)
+			var rows := [g + 4.5, g + 7.7, g + 10.9, g + 14.1]
+			kit_panes(cols, rows, 1.45, 2.05, MFP_GLASS, 0.06)
+	else:
+		# Inner courtyard walls: pale plaster with clean balcony ledges and window bays.
+		_wall(_w(0.0, 0.0), _w(w, 0.0), g - 0.5, g + MFP_H_GROUND, _b, MFP_COURT.darkened(0.08))
+		_wall(_w(0.0, 0.0), _w(w, 0.0), g + MFP_H_GROUND, g + MFP_H_FRAME, _b, MFP_COURT)
+		if w >= 4.0:
+			var bays := maxi(1, roundi((w - 1.2) / 3.8))
+			var cols := _spread(1.0, w - 1.0, bays)
+			var rows := [g + 1.1, g + 4.4, g + 7.6, g + 10.8, g + 14.0]
+			kit_panes(cols, rows, 1.55, 2.05, MFP_GLASS, 0.06)
+			if w >= 8.0:
+				for fl in 4:
+					kit_ledge(0.4, w - 0.4, g + MFP_H_GROUND + float(fl) * 3.2, 0.22, MFP_FRAME, 0.65)
+	_mode = keep
+
+
+## Builds Manufaktura Praska's steep two-storey dark charcoal zinc mansard (16.8 - 24.0 m) fitted
+## strictly inside each arm of its stepped U-plan (main NW Okrzei bar, stepped NE corner & wing,
+## stepped SW wing), topped with a flat grey ridge cap, green terrace patches and dormers along
+## the Okrzei and NE slopes (matching 3D Tiles top/h090/h180 with zero wing-tip overhang).
+func _mp_mansard(ring: PackedVector2Array, g: float) -> void:
+	_mode = M_STONE
+	var eave := g + MFP_H_FRAME
+	var top := g + MFP_H_TOP
+	var ok_axis := _pr4_axis(ring, Vector2(0.81, -0.59))  # SW -> NE along Okrzei
+	var se_dir := Vector2(-ok_axis.y, ok_axis.x)
+	if se_dir.dot(Vector2(0.59, 0.81)) < 0.0:
+		se_dir = -se_dir
+	_o = _centre(ring)
+	_a = ok_axis
+	_b = se_dir
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for p in ring:
+		var l := _local(p)
+		lo = lo.min(l)
+		hi = hi.max(l)
+	var inset := 2.3
+	# 1. Main NW Okrzei bar mansard (stopping cleanly at the NE front step, ~40.5 m x 16.0 m).
+	var m_u0 := lo.x + 0.40
+	var m_u1 := lo.x + 40.9
+	var m_v0 := lo.y + 0.40
+	var m_v1 := lo.y + 16.4
+	var mb := _urect(m_u0, m_u1, m_v0, m_v1)
+	var mt := _urect(m_u0 + inset, m_u1 - inset, m_v0 + inset, m_v1 - inset)
+	_frustum(mb, eave, mt, top, MFP_MANSARD, MFP_ROOF)
+	# Two recessed green terrace patches on the main ridge cap (visible in 3D Tiles top & h000).
+	var mid_u := (m_u0 + m_u1) * 0.5
+	var mid_v := (m_v0 + m_v1) * 0.5
+	for du: float in [-4.5, 4.5]:
+		_lbox(mid_u + du, mid_v, 3.2, 2.2, top, top + 0.25, MFP_FRAME, M_STONE, MFP_GREEN)
+	# 2. Stepped NE corner connector mansard (tucked 6 cm under main ridge, fitting the 1.7 m step).
+	var c_u0 := m_u1 - 2.0
+	var c_u1 := hi.x - 3.15
+	var c_v0 := lo.y + 2.15
+	var c_v1 := m_v1 - 0.18
+	if c_u1 > c_u0 + 3.0:
+		var cb := _urect(c_u0, c_u1, c_v0, c_v1)
+		var ct := _urect(c_u0 + inset, c_u1 - inset, c_v0 + inset, c_v1 - inset)
+		_frustum(cb, eave, ct, top - 0.06, MFP_MANSARD, MFP_ROOF)
+	# 3. NE wing return mansard (strictly inside the NE wing walls, tucked 12 cm under main ridge).
+	var ne_u0 := hi.x - 13.9
+	var ne_u1 := hi.x - 0.40
+	var ne_v0 := lo.y + 5.75
+	var ne_v1 := hi.y - 0.45
+	if ne_v1 > ne_v0 + 4.0:
+		var nb := _urect(ne_u0, ne_u1, ne_v0, ne_v1)
+		var nt := _urect(ne_u0 + inset, ne_u1 - inset, ne_v0 + inset, ne_v1 - inset)
+		_frustum(nb, eave, nt, top - 0.12, MFP_MANSARD, MFP_ROOF)
+	# 4. SW wing return mansard (inset 4.3 m from lo.x to fit strictly inside the stepped SW wing).
+	var sw_u0 := lo.x + 4.45
+	var sw_u1 := lo.x + 16.3
+	var sw_v0 := m_v1 - 2.0
+	var sw_v1 := hi.y - 4.75
+	if sw_v1 > sw_v0 + 3.0:
+		var sb := _urect(sw_u0, sw_u1, sw_v0, sw_v1)
+		var st_r := _urect(sw_u0 + inset, sw_u1 - inset, sw_v0 + inset, sw_v1 - inset)
+		_frustum(sb, eave, st_r, top - 0.18, MFP_MANSARD, MFP_ROOF)
+	# Projecting mansard dormers (kit_dormer) on two storeys of the Okrzei NW slope + NE slope.
+	var nw_out := -se_dir
+	var rise := top - eave
+	for du: float in _spread(m_u0 + 3.5, m_u1 - 3.5, 6):
+		kit_dormer(_w(du, m_v0 + inset * 0.22), nw_out, eave + rise * 0.16, MFP_TERRACOTTA, MFP_FRAME, MFP_GLASS)
+		kit_dormer(_w(du, m_v0 + inset * 0.62), nw_out, eave + rise * 0.58, MFP_TERRACOTTA, MFP_FRAME, MFP_GLASS)
+	if ne_v1 > ne_v0 + 5.0:
+		for dv: float in _spread(ne_v0 + 3.2, ne_v1 - 3.2, 3):
+			kit_dormer(_w(ne_u1 - inset * 0.30, dv), ok_axis, eave + rise * 0.28, MFP_TERRACOTTA, MFP_FRAME, MFP_GLASS)
+
+
+# --- 4. Na Okrzei -------------------------------------------------------------------------------
+
+## Finds Na Okrzei's OSM outline and registers the `na_okrzei` site.
+func _find_na_okrzei() -> void:
+	_pr4_find("na_okrzei", NOK_NAME)
+
+
+## Builds Na Okrzei: new six-to-seven-storey red-brick apartment block (7.0 - 20.0 m) on a
+## two-storey grey stone base (0 - 7.0 m) with glazed ground openings, rows of projecting
+## glass-railed balconies (kit_balcony PARAPET), a dark grey set-back top storey (20.0 - 23.0 m)
+## with flat grey roof, parapet and rooftop plant boxes, and full outline collision.
+func _build_na_okrzei(site: Dictionary) -> void:
+	var raw: PackedVector2Array = site.get("raw", PackedVector2Array())
+	if raw.size() < 3:
+		return
+	var ring := _pr4_clean_ring(raw, 1.5, 0.990)
+	var g := _ground_under(raw)
+	_g = g
+	_mode = M_STONE
+	var none := Color(0, 0, 0, 0)
+	# Two-storey grey stone base (0 - 7.0 m) and four-storey red-brick body (7.0 - 20.0 m).
+	_prism(ring, g - 0.5, g + NOK_H_BASE, NOK_BASE, none, M_STONE)
+	_prism(ring, g + NOK_H_BASE, g + NOK_H_BRICK, NOK_BRICK, NOK_ROOF, M_STONE, M_STONE)
+	# Dark plinth lip, stone-to-brick transition band, and dark parapet cornice at 20.0 m.
+	kit_ledge_ring(ring, g - 0.4, 0.75, NOK_BASE.darkened(0.16), 0.08)
+	kit_ledge_ring(ring, g + NOK_H_BASE - 0.22, 0.32, NOK_DARK, 0.16)
+	kit_ledge_ring(ring, g + NOK_H_BRICK - 0.28, 0.42, NOK_DARK, 0.16)
+	# Dress every face of the block: SE Okrzei, NW Kłopotowskiego and SW/NE flanks.
+	var ok_dir := Vector2(0.59, 0.81).normalized()
+	var klop_dir := Vector2(-0.57, -0.82).normalized()
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var ln := a.distance_to(b)
+		if ln < 6.0:
+			continue
+		var out := _out(ring, a, b)
+		var is_street := out.dot(ok_dir) > 0.75 or out.dot(klop_dir) > 0.75
+		_no_dress_face(a, b, out, g, is_street)
+	# Dark set-back top storey (20.0 - 23.0 m) with flat grey roof and plant boxes.
+	_no_top_block(ring, g)
+	_collide(raw)
+	_mode = M_STONE
+
+
+## Dresses one face of Na Okrzei: grey stone base with rusticated courses (kit_bands), glazed
+## ground shopfronts (M_PAVILION night glow, no signs) and 1st-floor panes, four red-brick storeys
+## with dark horizontal floor string courses, tall French windows and projecting glass-railed
+## balconies (kit_balcony PARAPET).
+func _no_dress_face(a: Vector2, b: Vector2, out: Vector2, g: float, is_street: bool) -> void:
+	var w := kit_front_out(a, b, out)
+	var keep := _mode
+	_mode = M_STONE
+	var margin := 1.4
+	var usable := w - 2.0 * margin
+	if usable < 4.0:
+		_mode = keep
+		return
+	var bays := maxi(3, roundi(usable / 5.0))
+	var step := usable / float(bays)
+	var cols := _spread(margin, w - margin, bays)
+	# Ground floor (0 - 3.6 m): glazed base openings on street fronts (M_PAVILION glow at night)
+	# and clean dark panes on side fronts; first floor (3.6 - 7.0 m) dark panes + stone bands.
+	if is_street:
+		var shop_hw := clampf((step - 1.05) * 0.5, 0.95, 1.85)
+		for k in bays:
+			var cu: float = cols[k]
+			kit_shop_bay(cu, g + 0.35, g + 3.15, shop_hw, NOK_DARK, NOK_GLASS)
+			_mode = M_PAVILION
+			_wall(_w(cu - shop_hw + 0.06, 0.08), _w(cu + shop_hw - 0.06, 0.08),
+					g + 0.42, g + 3.08, _b, NOK_SHOP_GLOW)
+			_mode = M_STONE
+	else:
+		kit_panes(cols, [g + 1.05], clampf(step * 0.46, 1.2, 2.0), 2.15, NOK_GLASS, 0.06)
+	kit_ledge(0.2, w - 0.2, g + 3.45, 0.20, NOK_DARK, 0.12)
+	kit_panes(cols, [g + 4.15], clampf(step * 0.44, 1.2, 1.9), 2.20, NOK_GLASS, 0.06)
+	# Four red-brick residential storeys (7.0 - 20.0 m): dark string courses, tall panes,
+	# and rhythmic projecting balconies with dark slabs and pale glass balustrades.
+	var sills := [g + 7.35, g + 10.55, g + 13.75, g + 16.95]
+	for sy: float in sills:
+		kit_ledge(0.2, w - 0.2, sy - 0.26, 0.16, NOK_DARK, 0.10)
+	kit_panes(cols, sills, clampf(step * 0.44, 1.2, 1.9), 2.35, NOK_GLASS, 0.06)
+	var bal_hw := clampf(step * 0.38, 1.20, 1.85)
+	for k in bays:
+		# Projecting balcony stacks on every other bay on long flanks, and dense pairs on street fronts.
+		if not is_street and k % 2 == 1:
+			continue
+		if is_street and k % 3 == 2 and bays >= 5:
+			continue
+		var bu: float = cols[k]
+		for sy: float in sills:
+			kit_balcony(bu, sy + 0.04, bal_hw, Balcony.PARAPET, NOK_GLASS_RAIL, NOK_DARK, 1.15)
+	_mode = keep
+
+
+## Builds Na Okrzei's set-back dark grey top storey (20.0 - 23.4 m, inset 1.5 m), wide steel-glass
+## glazing, crisp perimeter terrace glass rail, flat grey roof with coping and three plant boxes.
+func _no_top_block(ring: PackedVector2Array, g: float) -> void:
+	var top_ring := _largest(Geometry2D.offset_polygon(ring, -1.5, Geometry2D.JOIN_MITER))
+	if top_ring.size() < 3:
+		return
+	var y0 := g + NOK_H_BRICK
+	var y1 := g + NOK_H_TOP + 0.4
+	_mode = M_STONE
+	_prism(top_ring, y0, y1, NOK_DARK, NOK_ROOF, M_STONE, M_STONE)
+	kit_ledge_ring(top_ring, y1 - 0.20, 0.36, NOK_DARK.lightened(0.14), 0.16)
+	# Perimeter rooftop glass terrace rail round the 20.0 m setback edge with dark coping rim.
+	var rail_ring := _largest(Geometry2D.offset_polygon(ring, -0.25, Geometry2D.JOIN_MITER))
+	if rail_ring.size() >= 3:
+		_prism(rail_ring, y0 + 0.16, y0 + 0.92, NOK_GLASS_RAIL, Color(0, 0, 0, 0), M_STONE)
+		kit_ledge_ring(rail_ring, y0 + 0.92, 0.08, NOK_DARK, 0.06)
+	for i in top_ring.size():
+		var a := top_ring[i]
+		var b := top_ring[(i + 1) % top_ring.size()]
+		var ln := a.distance_to(b)
+		if ln < 5.0:
+			continue
+		var out := _out(top_ring, a, b)
+		var w := kit_front_out(a, b, out)
+		var cols := _spread(1.4, w - 1.4, maxi(3, roundi((w - 2.8) / 4.2)))
+		kit_panes(cols, [y0 + 0.40], 2.25, 2.35, PAL_GLASS_STEEL, 0.06)
+	# Three grey HVAC plant boxes on the flat roof.
+	var axis := _pr4_axis(ring, Vector2(0.81, -0.59))
+	_o = _centre(top_ring)
+	_a = axis
+	_b = Vector2(-axis.y, axis.x)
+	for spec: Array in [[-7.0, -5.0, 2.2, 1.3, 1.3], [6.5, -4.0, 2.0, 1.4, 1.2], [0.0, 6.0, 2.5, 1.5, 1.4]]:
+		var bp := _rect(float(spec[0]), float(spec[1]), float(spec[2]), float(spec[3]))
+		var inside := true
+		for p in bp:
+			if not Geometry2D.is_point_in_polygon(p, top_ring):
+				inside = false
+				break
+		if inside:
+			_prism(bp, y1, y1 + float(spec[4]), NOK_ROOF.darkened(0.10), NOK_ROOF.darkened(0.18), M_STONE, M_STONE)
+

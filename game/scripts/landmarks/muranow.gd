@@ -2407,8 +2407,8 @@ const INT_PANES: Array[Color] = [
 ]
 
 const INT_PODIUM_H := 7.0
-const INT_SHAFT_H := 104.0
-const INT_CROWN_H := 107.5
+const INT_SHAFT_H := 108.0  # LoD2 main roof level 108 m (tools/massing_parts.py --heights)
+const INT_CROWN_H := 111.5  # LoD2 plant level up to 112 m
 const INT_SHAFT_U0 := 7.6                 # west shaft edge from podium NW corner (intraco_top.png)
 const INT_SHAFT_E_PAD := 4.2              # east shaft setback from podium NE corner (intraco_top.png)
 const INT_SHAFT_V0 := 6.5                 # north shaft setback from podium north edge (intraco_top.png)
@@ -2550,7 +2550,7 @@ func _int_shaft_ring(frame: Dictionary) -> PackedVector2Array:
 	]))
 
 
-## Builds the 104 m mirror-glass slab shaft with base collar, corner/notch pilasters and dark crown band (docs/landmarks/specs/intraco.md).
+## Builds the 108 m mirror-glass slab shaft with base collar, corner/notch pilasters and dark crown band (docs/landmarks/specs/intraco.md).
 func _int_build_shaft(shaft: PackedVector2Array, g: float) -> void:
 	var top := g + INT_SHAFT_H
 	var skin := M_SKIN + float(S_MIRROR) / 16.0
@@ -2575,7 +2575,7 @@ func _int_build_shaft(shaft: PackedVector2Array, g: float) -> void:
 		kit_shade(0.68, length - 0.68, band_y, 0.55, INT_GLASS)
 
 
-## Builds the set-back dark plant storey (104-107.5 m) and plain roof plant boxes with no mast (docs/landmarks/specs/intraco.md).
+## Builds the set-back dark plant storey (108-111.5 m) and plain roof plant boxes with no mast (docs/landmarks/specs/intraco.md).
 func _int_build_crown(frame: Dictionary, g: float) -> void:
 	_o = frame["o"]
 	_a = frame["a"]
