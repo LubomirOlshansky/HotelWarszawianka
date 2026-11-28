@@ -913,7 +913,7 @@ func _find_photo_fronts() -> void:
 		var key := "pf_" + str(d["id"])
 		_add_site(key, [_pts(d["outline"])])
 		if not sites.is_empty() and sites[-1]["key"] == key:
-			sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": Color(d["wall"]), "roof": Color(d["roof"])}
+			sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": Color(d["wall"]), "roof": Color(d["roof"]), "tiles": true}
 			sites[-1]["fronts"] = d
 			sites[-1]["quiet"] = true
 
