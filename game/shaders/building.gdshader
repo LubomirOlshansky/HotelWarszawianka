@@ -881,8 +881,8 @@ vec3 glass_roof(vec3 col, vec2 xz, vec2 uv, float param, out vec3 glow) {
 	float bar = mix(step(0.43, max(f.x, f.y)), bar_pane, panes);
 	vec3 sky = srgb_to_linear(sky_colour);
 	float n = value_noise(xz * 0.035);
-	vec3 c = mix(col * mix(0.4, 0.95, daylight), sky, mix(0.12 + 0.2 * n, 0.14 + 0.14 * n, panes));
-	c = mix(c, mix(c, srgb_to_linear(vec3(0.84, 0.88, 0.92)), mix(0.7, 0.18, panes) * daylight + 0.05), bar);
+	vec3 c = mix(col * mix(0.4, 0.95, daylight), sky, mix(0.12 + 0.2 * n, 0.16 + 0.26 * n, panes));
+	c = mix(c, mix(c, srgb_to_linear(vec3(0.84, 0.88, 0.92)), mix(0.7, 0.38, panes) * daylight + 0.05), bar);
 	float lit = step(0.001, lights_on);
 	if (unlit > 0.5) {
 		glow = lit * step(0.92, hash12(floor(d))) * (1.0 - bar) * vec3(0.5, 0.56, 0.62) * 0.3;
