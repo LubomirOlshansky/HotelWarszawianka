@@ -78,7 +78,7 @@ ALLOWED = {
 FRAME_HELPER = re.compile(r"^(?:static )?func (_[a-z0-9]+_(?:front_edge|ccw))\(", re.M)
 FRAME_ALLOWED = {
     "_ag_ccw", "_ag_front_edge", "_bk_ccw", "_bk_front_edge", "_cp_front_edge", "_dp_front_edge", "_gc_ccw",
-    "_gc_front_edge", "_gpxz_front_edge", "_itc_ccw", "_itc_front_edge", "_km_front_edge",
+    "_gc_front_edge", "_gpxz_front_edge", "_km_front_edge",
     "_pj_ccw", "_pj_front_edge", "_pp_ccw", "_pp_front_edge", "_pr_front_edge",
     "_tg_front_edge", "_ur1_front_edge", "_ur2_front_edge",
 }
