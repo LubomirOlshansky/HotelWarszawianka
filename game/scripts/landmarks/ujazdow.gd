@@ -427,27 +427,45 @@ func _deski_player(at: Vector2, yaw: float, y: float, seed_n: int, padel: bool) 
 
 ## Stadion Wojska Polskiego on ul. Łazienkowska, home of the capital's football legion (rebuilt
 ## 2008-2010, about 31,000 seats), under the parody name "Stadion Leguminy" (spec
-## docs/landmarks/specs/legia.md). First built 2026-11-01 with no photos; rebuilt 2026-11-15 from
-## twelve Mapillary street photos of its Łazienkowska fronts (refs/legia/street/, never shipped).
-## The map has it as one 27 m outline (the bowl), a 20 m west stand and a 5.4 m footprint; the
-## model is built from that outline: a light grey concrete podium with a row of windows, the open
-## concourse behind tall columns above it with green banners between them, glass at the cut
-## corners, and the roof's signature: a row of white membrane tents along the edge, peak after
-## peak over a dark steel truss, overhanging the facade. Inside, three rings of seats round a
-## striped pitch (105 x 68 m along the bowl's long axis), the floodlights in a lit strip under the
-## roof's inner edge (no corner masts: the photos show none), LEGUMINA in neon on the south and
-## east fronts.
+## docs/landmarks/specs/legia.md). First built 2026-11-01 with no photos, reworked 2026-11-15 from
+## Mapillary street photos, rebuilt 2026-11-28 shape first from 3D Tiles (Cesium ion: eight orbits,
+## four faces and the top, refs/legia/3dtiles/, never shipped). What the 3D views showed and the
+## model now has: the roof is a full rectangle (about 160 x 200 m), not the mapped octagon, made
+## of white folded plates about 20 m wide whose outer edge zigzags in plan and height (ridges 27 m
+## out at the edge, valleys 22.5 m set 5 m in), diagonal ridges to its four corners, and a dark
+## grey polycarbonate band about 10 m wide round a hole of about 80 x 124 m over the pitch; under
+## it a dark upper band, a white fascia at 18 m, the open concourse behind slim columns, and all of
+## it on a podium deck 7.5 m over Łazienkowska (the north front's row of shops); on the west the
+## kept pre-war main stand front, three storeys of tall windows in light grey. Heights are over
+## the pitch, which lies at street level. Inside, a lower and an upper tier of green seats round a
+## striped 105 x 68 m pitch, floodlights under the hole's rim, LEGUMINA in neon on the north and
+## east.
 const LEGIA_AT := Vector2(1139.0, 1500.0)
 const LEGIA_GREEN := Color("#2b6e3f")
-const LEGIA_RED := Color("#b8212a")
 const LEGIA_CONCRETE := Color("#c9cccb")
 const LEGIA_RECESS := Color("#2c3136")
-const LEGIA_STEEL := Color("#4b5259")
-const LEGIA_PODIUM := 8.5
-const LEGIA_TOP := 24.5
-const LEGIA_EAVE := 26.0
-const LEGIA_PEAK := 31.5
-const LEGIA_BAY := 12.0
+const LEGIA_UPPER := Color("#3c454e")      # the upper band under the eave (dark glass and cladding)
+const LEGIA_UPPER_N := Color("#5a3a34")    # its dark red cladding on the north (Łazienkowska) side
+const LEGIA_WHITE := Color("#eef0ec")
+const LEGIA_POLY := Color("#6d7880")       # the polycarbonate band round the hole
+const LEGIA_STAND := Color("#d8d9d5")      # the pre-war main stand's front
+# Heights over the pitch (street level), from the 3D Tiles face views.
+const LEGIA_PODIUM := 7.5
+const LEGIA_FASCIA := 18.0
+const LEGIA_VALLEY := 22.5
+const LEGIA_RIDGE := 27.0
+const LEGIA_INNER := 27.5
+const LEGIA_HOLE := 26.6
+const LEGIA_FOLD := 20.0
+# Plan half sizes in the bowl's frame (u across, east; v along the pitch, south), from the top view
+# and the mapped outlines: the roof's outer rectangle, the plates' inner fold line, the hole, the
+# facade (the mapped 27 m octagon) and its cut corners, the podium deck (the mapped 5.4 m outline).
+const LEGIA_ROOF := Vector2(80.0, 100.0)
+const LEGIA_SAW := 5.0
+const LEGIA_FOLDLINE := Vector2(50.0, 72.0)
+const LEGIA_OPEN := Vector2(40.0, 62.0)
+const LEGIA_WALL := Vector2(76.0, 96.4)
+const LEGIA_CUT := 21.0
 
 
 func _find_legia() -> void:
@@ -461,230 +479,155 @@ func _find_legia() -> void:
 	var ring := _simplify(outline, 0.6)
 	if Geometry2D.is_polygon_clockwise(ring):
 		ring.reverse()
-	var c := box.get_center()
+	var c0 := _centre(ring)
 	# The pitch's long axis: the outline's principal axis (south-pointing).
 	var sxx := 0.0
 	var sxy := 0.0
 	var syy := 0.0
 	for v in ring:
-		var d := v - c
+		var d := v - c0
 		sxx += d.x * d.x
 		sxy += d.x * d.y
 		syy += d.y * d.y
 	var axis := Vector2.from_angle(0.5 * atan2(2.0 * sxy, sxx - syy))
 	if axis.y < 0.0:
 		axis = -axis
-	_add_site("legia", [outline])
+	var across := Vector2(axis.y, -axis.x)
+	# The middle: halfway between the outline's extremes in that frame.
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for v in ring:
+		var q := Vector2((v - c0).dot(across), (v - c0).dot(axis))
+		lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.y))
+		hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.y))
+	var mid := (lo + hi) * 0.5
+	var c := c0 + across * mid.x + axis * mid.y
+	# The zone: the bowl and the podium deck round it (the mapped 5.4 m outline and the 20 m west
+	# stand fall inside it and are drawn by this model).
+	_o = c
+	_a = across
+	_b = axis
+	var deck := _lpoly([[-84.0, -106.0], [91.5, -106.0], [91.5, 105.0], [-84.0, 105.0]])
+	_add_site("legia", [outline, deck])
 	if sites.is_empty() or sites[-1]["key"] != "legia":
 		return
-	sites[-1]["ring"] = ring
 	sites[-1]["centre"] = c
 	sites[-1]["axis"] = axis
 
 
+## A chamfered rectangle in the bowl's frame: half sizes h, corners cut by `cut`, eight corners
+## always (so rings of the bowl join quad by quad), counter-clockwise from the north-west.
+func _legia_ring(h: Vector2, cut: float) -> PackedVector2Array:
+	var k := minf(cut, minf(h.x, h.y) - 0.5)
+	return kit_ccw(_lpoly([[-h.x + k, -h.y], [h.x - k, -h.y], [h.x, -h.y + k], [h.x, h.y - k],
+			[h.x - k, h.y], [-h.x + k, h.y], [-h.x, h.y - k], [-h.x, -h.y + k]]))
+
+
+## Puts the bowl's frame back (u across, v along the pitch) after a `kit_front` moved it.
+func _legia_frame(c: Vector2, axis: Vector2) -> void:
+	_o = c
+	_b = axis
+	_a = Vector2(axis.y, -axis.x)
+
+
 func _build_legia(site: Dictionary) -> void:
-	var ring: PackedVector2Array = site["ring"]
 	var c: Vector2 = site["centre"]
 	var axis: Vector2 = site["axis"]
 	var across := Vector2(axis.y, -axis.x)
 	_o = c
-	_b = axis
 	_a = across
-	var n := ring.size()
-	var g := _ground_under(ring)
+	_b = axis
+	var g: float = map.terrain_height(c.x, c.y)
 	_g = g
-	var pitch: float = map.terrain_height(c.x, c.y)
 	var none := Color(0, 0, 0, 0)
-	var dirs: Array[Vector2] = []
-	for v in ring:
-		dirs.append((v - c).normalized())
-	# A rounded rectangle round the pitch (half-sizes along and across the axis), sampled at the
-	# outline's vertex angles so every ring meets the next one quad by quad.
-	var oblong := func(half_a: float, half_b: float, power: float) -> PackedVector2Array:
-		var out := PackedVector2Array()
-		for d: Vector2 in dirs:
-			var x := absf(d.dot(axis)) / half_a
-			var y := absf(d.dot(across)) / half_b
-			out.append(c + d * pow(pow(x, power) + pow(y, power), -1.0 / power))
-		return out
-	var scaled := func(s: float) -> PackedVector2Array:
-		var out := PackedVector2Array()
-		for v in ring:
-			out.append(c + (v - c) * s)
-		return out
-	# A flat band between two rings of the same corners (k to k), facing up or down.
-	var band := func(r0: PackedVector2Array, r1: PackedVector2Array, y: float, col: Color, up: bool) -> void:
-		for k in n:
-			var k1 := (k + 1) % n
-			_quad(Vector3(r0[k].x, y, r0[k].y), Vector3(r0[k1].x, y, r0[k1].y), Vector3(r1[k1].x, y, r1[k1].y),
-					Vector3(r1[k].x, y, r1[k].y), Vector3.UP if up else Vector3.DOWN, col)
-	# The cut corners (short edges at a slant to the bowl's axes) are glass from the ground to the
-	# roof (the photo from the north-east); the long fronts are podium, concourse and columns.
-	var corner: Array[bool] = []
-	for i in n:
-		var e := ring[(i + 1) % n] - ring[i]
-		var d := absf(e.normalized().dot(axis))
-		corner.append(e.length() < 45.0 and d > 0.3 and d < 0.95)
-	# The paved apron round the foot: its sides and a band out from the outline (not a full cap:
-	# a full one 15 cm under the pitch won over it in the game's depth buffer, hiding the grass).
-	var apron := PackedVector2Array()
-	for k in n:
-		apron.append(ring[k] + dirs[k] * 4.0)
+	var wall: PackedVector2Array = _legia_ring(LEGIA_WALL, LEGIA_CUT)
+	var deck := kit_ccw(_lpoly([[-84.0, -106.0], [91.5, -106.0], [91.5, 105.0], [-84.0, 105.0]]))
+	var p := g + LEGIA_PODIUM
+	# The podium deck: concrete walls from the street, the paved deck round the bowl on top.
 	_mode = M_STONE
-	_prism(apron, g - 1.5, g + 0.25, Color("#a9a79f"), none, M_STONE)
-	band.call(ring, apron, g + 0.25, Color("#b6b4ac"), true)
-	_collide(ring)
-	# The facade: on the long fronts a light grey concrete podium with a row of windows (the kit's
-	# punched skin), a ledge, then the open concourse set back 3 m in shadow up to the roof.
-	var inset: PackedVector2Array = scaled.call(0.97)
+	_prism(deck, g - 1.0, p, LEGIA_CONCRETE, none, M_STONE)
+	_cap_holes(deck, [wall], p, Color("#b6b4ac"))
+	_collide(deck)
+	_collide(wall)
+	# The north front on Łazienkowska: a row of shop and office bays under the deck's edge.
+	kit_front(_w(91.5, -106.0), _w(-84.0, -106.0))
+	kit_face(0.0)
+	for u in kit_rhythm(3.0, 172.5, [1, 1, 1, 1, 1, 1, 1, -0.6, 1, 1, 1, 1, 1, 1, 1]):
+		# Shop glass lit from inside at night (M_PAVILION), a concrete lintel over it.
+		_kquad(u - 4.6, u + 4.6, g + 0.3, g + 4.0, 0.05, Color("#2b3237"), M_PAVILION)
+		_kquad(u - 4.75, u + 4.75, g + 4.0, g + 4.25, 0.08, LEGIA_CONCRETE.darkened(0.15))
+	kit_shade(0.5, 175.0, p, 0.9, LEGIA_CONCRETE)
+	_legia_frame(c, axis)
+	_build_legia_main_stand(g)
+	_legia_frame(c, axis)
+	# The bowl's wall from the deck to the fascia: the concourse recess 3 m in on the long and
+	# short fronts, dark glass across the cut corners.
+	var recess: PackedVector2Array = _legia_ring(LEGIA_WALL - Vector2(3.0, 3.0), LEGIA_CUT - 1.2)
+	var n := wall.size()
 	for i in n:
 		var i1 := (i + 1) % n
-		var a := ring[i]
-		var b := ring[i1]
-		var out := _out(ring, a, b)
-		if corner[i]:
+		var out := _out(wall, wall[i], wall[i1])
+		if i % 2 == 1:  # the cut corners (the ring alternates long edge, corner)
 			_mode = M_GLASS
-			_wall(a, b, g - 1.0, g + LEGIA_TOP, out, Color("#3a4652"))
+			_wall(wall[i], wall[i1], p, g + LEGIA_FASCIA, out, Color("#3a4652"))
 			continue
-		_mode = M_SKIN + S_PUNCHED / 16.0
-		_wall(a, b, g - 1.0, g + LEGIA_PODIUM, out, LEGIA_CONCRETE)
 		_mode = M_STONE
-		_quad(Vector3(a.x, g + LEGIA_PODIUM, a.y), Vector3(b.x, g + LEGIA_PODIUM, b.y), Vector3(inset[i1].x, g + LEGIA_PODIUM, inset[i1].y),
-				Vector3(inset[i].x, g + LEGIA_PODIUM, inset[i].y), Vector3.UP, LEGIA_CONCRETE.darkened(0.08))
-		_wall(inset[i], inset[i1], g + LEGIA_PODIUM, g + LEGIA_TOP, out, LEGIA_RECESS)
-		# The recess's ends, where it meets a glass corner.
-		for end: Array in [[a, inset[i], corner[(i + n - 1) % n], (b - a).normalized()], [b, inset[i1], corner[i1], (a - b).normalized()]]:
-			if end[2]:
-				var p: Vector2 = end[0]
-				var q: Vector2 = end[1]
-				var f: Vector2 = end[3]
-				_quad(Vector3(p.x, g + LEGIA_PODIUM, p.y), Vector3(q.x, g + LEGIA_PODIUM, q.y), Vector3(q.x, g + LEGIA_TOP, q.y),
-						Vector3(p.x, g + LEGIA_TOP, p.y), Vector3(f.x, 0.0, f.y), LEGIA_CONCRETE.darkened(0.2))
-	# The roof: a dark steel truss at the eave, 1.035 x the outline out (about 4 m over the
-	# facade), and on it a row of white membrane tents, one a bay (about 12 m), each a low
-	# pyramid peaking at 31.5 m 30 % of the way in from the eave to the valley line (0.9 x the
-	# outline), its sides meeting the next tent's in a valley at the eave's height.
-	var eave: PackedVector2Array = scaled.call(1.035)
-	var inner: PackedVector2Array = scaled.call(0.9)
-	_mode = M_STONE
-	band.call(ring, eave, g + LEGIA_TOP, LEGIA_STEEL.darkened(0.3), false)
-	_mode = M_MEMBRANE
-	for k in n:
-		var k1 := (k + 1) % n
-		var out := _out(ring, ring[k], ring[k1])
-		_mode = M_STONE
-		_wall(eave[k], eave[k1], g + LEGIA_TOP, g + LEGIA_EAVE, out, LEGIA_STEEL)
-		_mode = M_MEMBRANE
-		var bays := maxi(int(round(eave[k].distance_to(eave[k1]) / LEGIA_BAY)), 1)
-		for j in bays:
-			var t0 := float(j) / bays
-			var t1 := float(j + 1) / bays
-			var e0 := eave[k].lerp(eave[k1], t0)
-			var e1 := eave[k].lerp(eave[k1], t1)
-			var i0 := inner[k].lerp(inner[k1], t0)
-			var i1 := inner[k].lerp(inner[k1], t1)
-			var top2 := ((e0 + e1) * 0.5).lerp((i0 + i1) * 0.5, 0.3)
-			var pk := Vector3(top2.x, g + LEGIA_PEAK, top2.y)
-			var y := g + LEGIA_EAVE
-			var faces := [[Vector3(e0.x, y, e0.y), Vector3(e1.x, y, e1.y), Color("#f6f6f3")],
-					[Vector3(i1.x, y, i1.y), Vector3(i0.x, y, i0.y), Color("#e3e5e4")],
-					[Vector3(i0.x, y, i0.y), Vector3(e0.x, y, e0.y), Color("#eceeeb")],
-					[Vector3(e1.x, y, e1.y), Vector3(i1.x, y, i1.y), Color("#eceeeb")]]
-			for f: Array in faces:
-				var p0: Vector3 = f[0]
-				var p1: Vector3 = f[1]
-				var nr := (p1 - p0).cross(pk - p0).normalized()
-				if nr.y < 0.0:
-					nr = -nr
-				_tri(p0, p1, pk, nr, f[2], Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
-	# The tall columns of the concourse, one at each tent's valley on the long fronts, and green
-	# and white banners hung between them on every third bay.
-	_mode = M_STONE
-	var bay_no := 0
-	for k in n:
-		if corner[k]:
-			continue
-		var k1 := (k + 1) % n
-		var a := ring[k]
-		var b := ring[k1]
-		var out := _out(ring, a, b)
-		var along := (b - a).normalized()
-		var bays := maxi(int(round(eave[k].distance_to(eave[k1]) / LEGIA_BAY)), 1)
-		for j in range(0, bays + 1):
-			var p := a.lerp(b, float(j) / bays)
-			if (j == 0 and corner[(k + n - 1) % n]) or (j == bays and corner[k1]):
-				continue  # the glass corner's edge
-			var s0 := p - along * 0.6
-			var s1 := p + along * 0.6
-			_wall(s0 + out * 0.6, s1 + out * 0.6, g + LEGIA_PODIUM, g + LEGIA_TOP, out, Color("#d9dbda"))
-			_wall(s0 - out * 0.6, s0 + out * 0.6, g + LEGIA_PODIUM, g + LEGIA_TOP, -along, Color("#b9bcbc"))
-			_wall(s1 + out * 0.6, s1 - out * 0.6, g + LEGIA_PODIUM, g + LEGIA_TOP, along, Color("#b9bcbc"))
-		for j in bays:
-			bay_no += 1
-			if bay_no % 3 != 1:
-				continue
-			var q0 := a.lerp(b, float(j) / bays) + along * 1.4 + out * 0.15
-			var q1 := a.lerp(b, float(j + 1) / bays) - along * 1.4 + out * 0.15
-			_wall(q0, q1, g + 11.0, g + 19.0, out, LEGIA_GREEN if bay_no % 2 == 1 else Color("#eef0ec"))
-	# The membrane inside the tents, from the valley line down to the open middle; its last 5 m
-	# grey-blue (the polycarbonate edge), the floodlights in a strip under it.
-	var hole: PackedVector2Array = oblong.call(80.0, 61.0, 4.0)
-	var hole_y := g + 24.0
-	for k in n:
-		var k1 := (k + 1) % n
-		var p0 := Vector3(inner[k].x, g + LEGIA_EAVE, inner[k].y)
-		var p1 := Vector3(inner[k1].x, g + LEGIA_EAVE, inner[k1].y)
-		var p2 := Vector3(hole[k1].x, hole_y, hole[k1].y)
-		var p3 := Vector3(hole[k].x, hole_y, hole[k].y)
-		var g0 := p3 + (p0 - p3) * (5.0 / p0.distance_to(p3))
-		var g1 := p2 + (p1 - p2) * (5.0 / p1.distance_to(p2))
-		var nr := (p1 - p0).cross(p3 - p0).normalized()
-		if nr.y < 0.0:
-			nr = -nr
-		_mode = M_MEMBRANE
-		_quad(p0, p1, g1, g0, nr, Color("#f4f4f1") if k % 2 == 0 else Color("#e9eae7"))
-		_quad(g0, g1, p2, p3, nr, Color("#8f9aa3") if k % 2 == 0 else Color("#98a2aa"))
-		var face := Vector3(c.x - (hole[k].x + hole[k1].x) * 0.5, 0.0, c.y - (hole[k].y + hole[k1].y) * 0.5).normalized()
+		_wall(recess[i], recess[i1], p, g + LEGIA_FASCIA, out, LEGIA_RECESS)
+		# The concourse's lights: a lit strip along the recess under the fascia, on at night.
 		_mode = M_LAMP
-		_quad(p3 + Vector3(0.0, -1.0, 0.0), p2 + Vector3(0.0, -1.0, 0.0), p2 + Vector3(0.0, -0.3, 0.0), p3 + Vector3(0.0, -0.3, 0.0),
-				face, Color("#fff1c9"))
-	# The bowl, from the pitch out: boards, the lower tier, a gangway, the dark glass of the
-	# boxes, the upper tier up under the roof. Seats in blocks of white, green and red.
+		_wall(recess[i] + out * 0.05, recess[i1] + out * 0.05, g + LEGIA_FASCIA - 2.0, g + LEGIA_FASCIA - 1.6, out,
+				Color("#fff1c9"))
+	# The white fascia: a band 1 m deep round the upper wall's rectangle, its soffit closing the
+	# corners over the cut glass.
+	var upper: PackedVector2Array = _legia_ring(LEGIA_ROOF - Vector2(LEGIA_SAW, LEGIA_SAW), 0.0)
 	_mode = M_STONE
-	var seat_cols := [Color("#e9ebe8"), LEGIA_GREEN.lightened(0.18), LEGIA_RED.lightened(0.12), Color("#e9ebe8"), LEGIA_GREEN.lightened(0.18)]
-	var bowl := [
-		[oblong.call(58.0, 41.0, 8.0), pitch + 0.4, Color("#2d3138"), false],
-		[oblong.call(58.0, 41.0, 8.0), pitch + 1.2, Color("#d0d3d6"), true],
-		[oblong.call(78.0, 61.0, 6.0), pitch + 10.0, Color("#8e8a88"), false],
-		[oblong.call(81.0, 64.0, 6.0), pitch + 10.0, Color("#3d4652"), false],
-		[oblong.call(81.0, 64.0, 6.0), pitch + 14.0, Color("#d0d3d6"), true],
-		[inner, pitch + 23.5, Color(), false]]
-	for t in range(1, bowl.size()):
-		var r0: PackedVector2Array = bowl[t - 1][0]
-		var y0: float = bowl[t - 1][1]
-		var col: Color = bowl[t - 1][2]
-		var seats: bool = bowl[t - 1][3]
-		var r1: PackedVector2Array = bowl[t][0]
-		var y1: float = bowl[t][1]
-		for k in n:
-			var k1 := (k + 1) % n
-			var p0 := Vector3(r0[k].x, y0, r0[k].y)
-			var p1 := Vector3(r0[k1].x, y0, r0[k1].y)
-			var p2 := Vector3(r1[k1].x, y1, r1[k1].y)
-			var p3 := Vector3(r1[k].x, y1, r1[k].y)
-			var nr := (p1 - p0).cross(p3 - p0).normalized()
+	_prism(upper, g + LEGIA_FASCIA - 1.1, g + LEGIA_FASCIA, Color("#f6f7f4"), none, M_STONE)
+	_cap_holes(upper, [recess], g + LEGIA_FASCIA - 1.1, LEGIA_WHITE.darkened(0.25))
+	# Columns and banners on the long and short fronts, one column under each roof valley.
+	_build_legia_concourse(wall, recess, p, g)
+	# The roof: folded plates on each side, its own upper wall under the zigzag eave, the
+	# polycarbonate band and the rim round the hole.
+	_build_legia_roof(g)
+	# The bowl inside: boards, the lower tier, a gangway, the boxes, the upper tier up under the
+	# roof. Seats green all round (the 3D views), the corners a shade darker.
+	var rings := [
+		[_legia_ring(Vector2(38.0, 55.5), 3.0), g + 0.4, Color("#2d3138"), 0],
+		[_legia_ring(Vector2(38.0, 55.5), 3.0), g + 1.2, none, 1],
+		[_legia_ring(Vector2(54.0, 71.0), 12.0), g + 9.5, Color("#8e8a88"), 0],
+		[_legia_ring(Vector2(57.0, 74.0), 13.0), g + 9.5, Color("#3d4652"), 0],
+		[_legia_ring(Vector2(57.0, 74.0), 13.0), g + 12.5, none, 2],
+		[_legia_ring(LEGIA_WALL - Vector2(3.2, 3.2), LEGIA_CUT - 1.3), g + 22.0, none, 0]]
+	var seat_lo := [Color("#2f7d4a"), Color("#28703f")]
+	var seat_hi := [Color("#2a7343"), Color("#2f7d4a")]
+	_mode = M_STONE
+	for t in range(1, rings.size()):
+		var r0: PackedVector2Array = rings[t - 1][0]
+		var y0: float = rings[t - 1][1]
+		var col: Color = rings[t - 1][2]
+		var seats: int = rings[t - 1][3]
+		var r1: PackedVector2Array = rings[t][0]
+		var y1: float = rings[t][1]
+		for k in r0.size():
+			var k1 := (k + 1) % r0.size()
+			var q0 := Vector3(r0[k].x, y0, r0[k].y)
+			var q1 := Vector3(r0[k1].x, y0, r0[k1].y)
+			var q2 := Vector3(r1[k1].x, y1, r1[k1].y)
+			var q3 := Vector3(r1[k].x, y1, r1[k].y)
+			var nr := (q1 - q0).cross(q3 - q0).normalized()
 			if absf(nr.y) < 0.2:
-				var mid := (r0[k] + r0[k1]) * 0.5 - c
-				if Vector2(nr.x, nr.z).dot(mid) > 0.0:
+				if Vector2(nr.x, nr.z).dot((r0[k] + r0[k1]) * 0.5 - c) > 0.0:
 					nr = -nr
 			elif nr.y < 0.0:
 				nr = -nr
 			var tone := col
-			if seats:
-				tone = seat_cols[(k * 7 + t * 3) % seat_cols.size()]
-			_quad(p0, p1, p2, p3, nr, tone)
+			if seats == 1:
+				tone = seat_lo[k % seat_lo.size()]
+			elif seats == 2:
+				tone = seat_hi[k % seat_hi.size()]
+			_quad(q0, q1, q2, q3, nr, tone)
 	# The pitch: grass out to the boards, mown in stripes, white lines.
-	_cap(bowl[0][0], pitch + 0.4, Color("#4f8a3a"))
+	var r_pitch: PackedVector2Array = rings[0][0]
+	_cap(r_pitch, g + 0.4, Color("#4f8a3a"))
 	var flat := func(a: Vector2, b: Vector2, w: float, y: float, col: Color) -> void:
 		var s := (b - a).normalized().orthogonal() * w * 0.5
 		_quad(Vector3(a.x - s.x, y, a.y - s.y), Vector3(b.x - s.x, y, b.y - s.y), Vector3(b.x + s.x, y, b.y + s.y),
@@ -693,35 +636,166 @@ func _build_legia(site: Dictionary) -> void:
 	for b in 12:
 		if b % 2 == 0:
 			var x0 := -52.5 + b * 8.75
-			flat.call(at.call(x0, 0.0), at.call(x0 + 8.75, 0.0), 68.0, pitch + 0.43, Color("#5a9643"))
+			flat.call(at.call(x0, 0.0), at.call(x0 + 8.75, 0.0), 68.0, g + 0.43, Color("#5a9643"))
 	var line := Color("#f2f2ee")
-	var y_long := pitch + 0.47
-	var y_short := pitch + 0.50
 	for side: float in [-1.0, 1.0]:
-		flat.call(at.call(-52.5, side * 34.0), at.call(52.5, side * 34.0), 0.6, y_long, line)
-		flat.call(at.call(side * 52.5, -34.3), at.call(side * 52.5, 34.3), 0.6, y_short, line)
-	flat.call(at.call(0.0, -34.3), at.call(0.0, 34.3), 0.6, y_short, line)
-	# LEGUMINA in neon on the two fronts the game's camera sees most (the longest edge facing
-	# south, the longest facing east): the sign's width is 0.55 of the front's.
+		flat.call(at.call(-52.5, side * 34.0), at.call(52.5, side * 34.0), 0.6, g + 0.47, line)
+		flat.call(at.call(side * 52.5, -34.3), at.call(side * 52.5, 34.3), 0.6, g + 0.50, line)
+	flat.call(at.call(0.0, -34.3), at.call(0.0, 34.3), 0.6, g + 0.50, line)
+	# LEGUMINA in neon on the upper band of the north (street) and east fronts.
 	var word := "LEGUMINA"
-	for want: Vector2 in [Vector2(0.0, 1.0), Vector2(1.0, 0.0)]:
-		var best_i := -1
-		var best_len := 0.0
-		for i in n:
-			var a := ring[i]
-			var b := ring[(i + 1) % n]
-			var len := a.distance_to(b)
-			if len > best_len and _out(ring, a, b).dot(want) > 0.8:
-				best_len = len
-				best_i = i
-		if best_i < 0:
-			continue
-		var ea := ring[best_i]
-		var eb := ring[(best_i + 1) % n]
-		var eo := _out(ring, ea, eb)
-		var mid_e := (ea + eb) * 0.5 + eo * 0.6
-		signs.append([word, Vector3(mid_e.x, g + 15.0, mid_e.y), Vector3(eo.x, 0.0, eo.y),
-				minf(60.0, best_len * 0.55) / Neon.length_of(word), Color(0.35, 1.0, 0.55)])
+	for s: Array in [[Vector2(0.0, -(LEGIA_ROOF.y - LEGIA_SAW) - 0.6), -axis], [Vector2(LEGIA_ROOF.x - LEGIA_SAW + 0.6, 0.0), across]]:
+		var q: Vector2 = s[0]
+		var f: Vector2 = s[1]
+		var at_w := _w(q.x, q.y)
+		signs.append([word, Vector3(at_w.x, g + 20.2, at_w.y), Vector3(f.x, 0.0, f.y),
+				42.0 / Neon.length_of(word), Color(0.35, 1.0, 0.55)])
+
+
+## The pre-war main stand's front on the west (the mapped 20 m outline): three storeys of light
+## grey wall over a darker base, tall windows on the two lower floors and small square ones in
+## the attic storey, in three wings (the face view from the west), a flat top and a set-back
+## parapet. The lean kit's casements in white frames, its shade under the cornice.
+func _build_legia_main_stand(g: float) -> void:
+	var u0 := -LEGIA_WALL.x
+	var u1 := -84.0
+	var v0 := -64.0
+	var v1 := 50.0
+	_lbox((u0 + u1) * 0.5, (v0 + v1) * 0.5, (u0 - u1) * 0.5, (v1 - v0) * 0.5, g - 1.0, g + 14.5, LEGIA_STAND, M_STONE,
+			Color("#9fa3a4"))
+	_lbox((u0 + u1) * 0.5 + 0.6, (v0 + v1) * 0.5, (u0 - u1) * 0.5 - 0.6, (v1 - v0) * 0.5 - 1.0, g + 14.5, g + 16.5,
+			Color("#c4c6c3"), M_STONE, Color("#8f9394"))
+	# The west face, u running north to south.
+	var width := kit_front(_w(u1, v0), _w(u1, v1))
+	kit_face(0.0)
+	_kquad(0.0, width, g - 0.5, g + 1.8, 0.03, Color("#c3aea8"))
+	var cols := kit_rhythm(3.0, width - 3.0, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -2,
+			1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+	var frame := Color("#f1f1ee")
+	kit_casements(cols, [g + 2.3, g + 6.2], 2.6, 0.62, frame, PAL_GLASS_DARK, Bars.NONE, false)
+	kit_panes(cols, [g + 11.2], 0.9, 0.9, PAL_GLASS_DARK)
+	kit_shade(0.0, width, g + 14.5, 0.6, LEGIA_STAND)
+
+
+## The concourse columns (slim, white, one under each roof valley on the long and short fronts)
+## and the banners hung between them on every third bay, green and white in turn.
+func _build_legia_concourse(wall: PackedVector2Array, recess: PackedVector2Array, p: float, g: float) -> void:
+	_mode = M_STONE
+	var bay_no := 0
+	for i in range(0, wall.size(), 2):
+		var a := wall[i]
+		var b := wall[(i + 1) % wall.size()]
+		var out := _out(wall, a, b)
+		var along := (b - a).normalized()
+		var bays := maxi(int(round(a.distance_to(b) / LEGIA_FOLD)), 1)
+		for j in range(1, bays):
+			var q := a.lerp(b, float(j) / bays)
+			var s0 := q - along * 0.45
+			var s1 := q + along * 0.45
+			_wall(s0, s1, p, g + LEGIA_FASCIA - 1.1, out, Color("#e2e4e2"))
+			_wall(s0 - out * 0.9, s0, p, g + LEGIA_FASCIA - 1.1, -along, Color("#b9bcbc"))
+		for j in bays:
+			bay_no += 1
+			if bay_no % 3 != 1:
+				continue
+			var q0 := a.lerp(b, float(j) / bays) + along * 1.2 - out * 0.4
+			var q1 := a.lerp(b, float(j + 1) / bays) - along * 1.2 - out * 0.4
+			_wall(q0, q1, p + 2.5, p + 9.0, out, LEGIA_GREEN if bay_no % 2 == 1 else LEGIA_WHITE)
+	# The concrete stair blocks at deck level between the columns (the east and south fronts).
+	for i in range(0, recess.size(), 2):
+		var a := recess[i]
+		var b := recess[(i + 1) % recess.size()]
+		var out := _out(recess, a, b)
+		if out.dot(_a) < 0.9 and out.dot(_b) < 0.9:
+			continue  # only the east and south fronts have them
+		var along := (b - a).normalized()
+		var bays := maxi(int(round(a.distance_to(b) / LEGIA_FOLD)), 1)
+		for j in bays:
+			var m := a.lerp(b, (float(j) + 0.5) / bays)
+			var r := PackedVector2Array([m - along * 4.0, m + along * 4.0, m + along * 4.0 + out * 3.6, m - along * 4.0 + out * 3.6])
+			_prism(kit_ccw(r), p, p + 3.4, Color("#7b7570"), Color("#6b6661"), M_STONE)
+
+
+## The roof: on each side folded plates from the inner fold line (LEGIA_FOLDLINE) out to a
+## zigzag eave on the outer rectangle (LEGIA_ROOF): ridges at the rectangle at LEGIA_RIDGE,
+## valleys LEGIA_SAW in at LEGIA_VALLEY, each corner's diagonal a ridge; under the eave the upper
+## wall from the fascia up to the plates (dark glass and cladding, dark red on the north); the
+## polycarbonate band down to the hole, a dark rim round it and the floodlight strip under it.
+func _build_legia_roof(g: float) -> void:
+	var outer: PackedVector2Array = _legia_ring(LEGIA_ROOF, 0.0)
+	var inner: PackedVector2Array = _legia_ring(LEGIA_FOLDLINE, 0.0)
+	var hole: PackedVector2Array = _legia_ring(LEGIA_OPEN, 0.0)
+	# _legia_ring with no cut repeats each corner: keep corners 0, 2, 4, 6 of the eight.
+	var oc := [outer[0], outer[2], outer[4], outer[6]]
+	var ic := [inner[0], inner[2], inner[4], inner[6]]
+	var hc := [hole[0], hole[2], hole[4], hole[6]]
+	var ctr := _w(0.0, 0.0)
+	var fascia := g + LEGIA_FASCIA
+	for s in 4:
+		var s1 := (s + 1) % 4
+		var o0: Vector2 = oc[s]
+		var o1: Vector2 = oc[s1]
+		var i0: Vector2 = ic[s]
+		var i1: Vector2 = ic[s1]
+		var mid := (o0 + o1) * 0.5
+		var inward := (ctr - mid).normalized()
+		inward = (inward - (o1 - o0).normalized() * inward.dot((o1 - o0).normalized())).normalized()
+		var north := inward.dot(_b) > 0.9  # the north side: its inward direction points south
+		var m := maxi(int(round(o0.distance_to(o1) / LEGIA_FOLD)), 1)
+		var pts_o: Array[Vector3] = []
+		var pts_i: Array[Vector3] = []
+		var pts_w: Array[Vector3] = []  # the upper wall's top, on the line of the valleys
+		for j in 2 * m + 1:
+			var t := float(j) / (2 * m)
+			var oo := o0.lerp(o1, t)
+			var ii := i0.lerp(i1, t)
+			var ridge := j % 2 == 0
+			var oy := g + (LEGIA_RIDGE + (0.6 if j == 0 or j == 2 * m else 0.0) if ridge else LEGIA_VALLEY)
+			if not ridge:
+				oo += inward * LEGIA_SAW
+			pts_o.append(Vector3(oo.x, oy, oo.y))
+			pts_i.append(Vector3(ii.x, g + LEGIA_INNER, ii.y))
+			# Where this fold line crosses the valleys' line (LEGIA_SAW in from the rectangle).
+			var depth := (oo - ii).dot(-inward)
+			var f := 0.0 if not ridge else clampf(LEGIA_SAW / maxf(depth, 0.1), 0.0, 1.0)
+			pts_w.append(Vector3(oo.x, oy, oo.y).lerp(Vector3(ii.x, g + LEGIA_INNER, ii.y), f))
+		for j in 2 * m:
+			var a := pts_o[j]
+			var b := pts_o[j + 1]
+			var bi := pts_i[j + 1]
+			var ai := pts_i[j]
+			_mode = M_MEMBRANE
+			var tone := Color("#f6f6f3") if j % 2 == 0 else Color("#e8eae7")
+			for tri: Array in [[a, b, bi], [a, bi, ai]]:
+				var q0: Vector3 = tri[0]
+				var q1: Vector3 = tri[1]
+				var q2: Vector3 = tri[2]
+				var nr := (q1 - q0).cross(q2 - q0).normalized()
+				if nr.y < 0.0:
+					nr = -nr
+				_tri(q0, q1, q2, nr, tone, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+			# The upper wall under this half fold, from the fascia to the plate.
+			var wa := pts_w[j]
+			var wb := pts_w[j + 1]
+			_mode = M_STONE
+			_quad(Vector3(wa.x, fascia, wa.z), Vector3(wb.x, fascia, wb.z), wb, wa,
+					Vector3(-inward.x, 0.0, -inward.y), LEGIA_UPPER_N if north else LEGIA_UPPER)
+		# The polycarbonate band from the fold line down to the hole, and the rim.
+		var h0: Vector2 = hc[s]
+		var h1: Vector2 = hc[s1]
+		_mode = M_STONE
+		_quad(Vector3(i0.x, g + LEGIA_INNER, i0.y), Vector3(i1.x, g + LEGIA_INNER, i1.y),
+				Vector3(h1.x, g + LEGIA_HOLE, h1.y), Vector3(h0.x, g + LEGIA_HOLE, h0.y), Vector3.UP, LEGIA_POLY)
+		_quad(Vector3(h0.x, g + LEGIA_HOLE - 1.3, h0.y), Vector3(h1.x, g + LEGIA_HOLE - 1.3, h1.y),
+				Vector3(h1.x, g + LEGIA_HOLE + 0.3, h1.y), Vector3(h0.x, g + LEGIA_HOLE + 0.3, h0.y),
+				Vector3(inward.x, 0.0, inward.y), Color("#3b4046"))
+		_mode = M_LAMP
+		var l0 := h0 + inward * 0.2
+		var l1 := h1 + inward * 0.2
+		_quad(Vector3(l0.x, g + LEGIA_HOLE - 2.0, l0.y), Vector3(l1.x, g + LEGIA_HOLE - 2.0, l1.y),
+				Vector3(l1.x, g + LEGIA_HOLE - 1.4, l1.y), Vector3(l0.x, g + LEGIA_HOLE - 1.4, l0.y),
+				Vector3(inward.x, 0.0, inward.y), Color("#fff1c9"))
+	_mode = M_STONE
 
 
 # --- Zamek Ujazdowski ---------------------------------------------------------------------------
