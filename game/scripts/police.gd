@@ -2029,7 +2029,9 @@ func _build_halos(world: Node3D) -> void:
 	_halo_mm.mesh = MapBuilder.halo_quad(1.0)
 	_halo_mm.instance_count = POOL * 2 + 1
 	_halo_mm.visible_instance_count = 0
-	_halo_mm.custom_aabb = traffic.cars_box  # the lane graph's extent (traffic.gd lanes_box)
+	# The lane graph's extent (traffic.gd lanes_box); a stand-in traffic (the checks) has none.
+	var box: Variant = traffic.get("cars_box") if traffic != null else null
+	_halo_mm.custom_aabb = box if box is AABB else AABB(Vector3(-2500, -200, -1500), Vector3(5000, 600, 3000))
 	_halo_buf.resize(_halo_mm.instance_count * 16)
 	_halo_buf.fill(0.0)
 	var glow := ShaderMaterial.new()
