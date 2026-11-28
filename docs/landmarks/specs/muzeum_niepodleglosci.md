@@ -26,6 +26,18 @@ the corner eaves near y 20.4 m and the low side links near y 14.8 m.
 | Four corner pavilions | u ±15.3 to ±20.9, v +4.6 to +12.1 and −12.2 to −4.7 | 11.1 eave, 15.5 roof crest and 15.9 finial |
 | Recessed side links | u ±15.3 to ±20.2, v −4.7 to +4.6 | 5.5 eave, low red cap |
 
+
+3D check: refs/muzeum_niepodleglosci/3dtiles/muzeum_niepodleglosci_top.png 2026-11-28
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| main range and mansard | GUGiK footprint 45.3 x 47.5 m; model 45.9 x 48.7 x 23.0 m | 3D mesh height p50 15.6, p90 20.8, max 22.2 m (sampled on the outline); green mansard with a central ridge | match |
+| oval salon bow, south-west | bow with its own rolled hip | bow with a domed copper hip and four columns | match |
+| garden centre, north-east | gabled three-axis centre | gabled centre with pediment | match |
+| four corner pavilions | pointed hips at the corners | four hipped pavilions, higher than the links | match |
+| two low links | flat red-brown link roofs | low links between the pavilions | match |
+| neighbours | the site is the whole outline | the office blocks and towers around stand apart | not ours: separate buildings |
+
 ## 3. Facade, base to top
 
 - The dark grey kit plinth carries white plaster. Shade below the frieze and above the lower

@@ -23,6 +23,17 @@ Heights are above the lowest game terrain sample on the outline (about 13.9 m on
 
 The other open-to-sky rear court is approximately 67 by 16.5 m between v 89 and 105.5. Both open side courts occupy the long setbacks in the outline between the front and rear blocks. The plan keeps the enclosed courts as holes between the roof planes.
 
+
+3D check: refs/sad_okregowy/3dtiles/sad_okregowy_top.png 2026-11-28
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| main block with inner courts | outline 133.5 x 146.3 m (bounding box); model 134.1 x 146.6 x 31.9 m | 3D mesh height p50 26.6, p90 30.9, max 32.2 m; a large block with two inner courts | match |
+| front on al. Solidarności with the entrance | long front with the stepped entrance | long front with the entrance in the middle | match |
+| plain side walls | two blind faces | blind gable walls where the neighbouring blocks stood | match |
+| wall colour | warm beige | the stone reads lighter and greyer in the 3D view | differs: colour only, kept for this refit; a colour pass is a follow-up |
+| neighbours | site is the court's outline | the housing blocks around are separate | not ours: separate buildings |
+
 ## 3. Facade, base to top
 
 - **Solidarności** has a 2.3 m recess beneath the upper front, a shaded soffit and three

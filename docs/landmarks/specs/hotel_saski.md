@@ -35,6 +35,17 @@ ring for collision and simplify sub-metre wall offsets in the visible shell. The
 front's eaves are 15.7–16.4 m. GUGiK gives y 24.9–25.6 m at the eaves and about y
 29.45 m on the high roof around the court, above a base near y 9.3 m.
 
+
+3D check: refs/hotel_saski/3dtiles/hotel_saski_top.png 2026-11-28
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| perimeter block round the court | outline 61.1 x 45.0 m; model 61.9 x 45.8 x 20.8 m | 3D mesh height p50 16.8, p90 18.9, max 20.8 m | match |
+| curved north-west corner on Plac Bankowy | rounded return | rounded corner | match |
+| inner court | open court with 3 to 9 axes per face | open court | match |
+| roof | grey hipped roof, was dark with 9 dormers | lighter grey roof, dormers along every street slope | fixed: lighter grey roof, 31 dormers |
+| neighbours | photo front b12827 is replaced by the site | the blocks on Plac Bankowy and Elektoralna are separate | not ours: separate buildings |
+
 ## 3. Facade, base to top
 
 - A dark grey stone plinth and shallow rustication sit below the 4.8 m string course. Alternate

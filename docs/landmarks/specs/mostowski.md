@@ -33,6 +33,16 @@ court widens from about 22 to 33 m and follows the skew of the rear wing. These 
 are rounded from the GUGiK court walls. Its ordinary eaves are around game y 22–23 m,
 with the entrance grade near y 9 m and the front crest near y 29 m.
 
+
+3D check: refs/mostowski/3dtiles/mostowski_top.png 2026-11-28
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| long palace range with three inner courts | outline 108.2 x 126.3 m (bounding box); model 109.5 x 127.5 x 20.2 m | 3D mesh height p50 15.6, p90 17.5, max 19.2 m; long range with inner courts | match |
+| portico front on Nowolipki / al. Solidarności | columned centre | columned portico centre | match |
+| hipped grey roof | grey hipped roof over all ranges | grey roof | match |
+| white modernist annex to the north-west | not in this site | a separate white flat-roofed block | not ours: separate building |
+
 ## 3. Facade, base to top
 
 - A low warm-granite plinth grounds the street faces. Shade sits below the cornice and
