@@ -14,6 +14,11 @@ extends RefCounted
 ## always show so the player learns where things live):
 ##   steps       FIRST STEPS, until all seven are done (first_steps.gd): each step,
 ##               done ones ticked at the bottom, with the place or request that does it;
+##   story       HISTORIA · STORY (plan v3, story PR 4): "Doba w Warszawie", the six chapters in
+##               order (story_arc.gd `rows`), each with its friend, its hour, ✓ gold or ✓ silver
+##               once done, the next one marked; its buttons are the questline's own (SHOW ON
+##               MAP, PHONE), so a chapter starts here as it does from QUESTLINES. Only when
+##               main.gd hands over the `arc` fact;
 ##   stories     QUESTLINES: every friend's questline (story_quests.gd), open ones first,
 ##               nearest first, "new" ones (invited, not opened here yet) on top;
 ##   jobs        SIDE JOBS: one entry per kind of job on offer now (the nearest place of
@@ -37,11 +42,12 @@ const FirstSteps := preload("res://scripts/first_steps.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const StoryQuests := preload("res://scripts/story_quests.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 
 const DIALOGUE_PATH := "res://data/dialogue.json"
 const GROUP := "quest_book"
 ## The tabs, in the order the screen shows them.
-const TABS := ["steps", "stories", "jobs", "taxi", "rivals", "collection"]
+const TABS := ["steps", "story", "stories", "jobs", "taxi", "rivals", "collection"]
 ## The tabs that show even when empty.
 const ALWAYS := ["stories", "jobs", "rivals"]
 ## The side jobs' kinds, in the tab's order, and the wallet.gd `jobs` key that counts each ("" none).
@@ -65,7 +71,7 @@ const DONE_KEY := "qdone_"
 const GOLD_KEY := "qgold_"
 const ICONS := {"kebab": "kebab", "ride": "ride", "call": "rescue", "rescue": "rescue", "sloik": "jars", "lezak": "scooter",
 		"trend": "trend", "mlask": "foodvan", "drop": "drop", "peacock": "peacock", "cassette": "cassette", "garage": "garage", "crawl": "club",
-		"boat": "boat", "rave": "rave", "smola": "club", "dekalog": "film_tour", "kawa": "coffee", "padel": "padel",
+		"boat": "boat", "rave": "rave", "smola": "club", "tajny": "kebab", "dekalog": "film_tour", "kawa": "coffee", "padel": "padel",
 		"meet": "meet", "bokiem": "meet", "kino": "cinema", "tesla": "ev_tow", "race": "rivals", "rivals": "rivals", "final": "rivals",
 		"heli": "heli", "police": "police", "districts": "collection", "syrenki": "collection", "tapes": "cassette",
 		"places": "collection", "collection": "collection"}
@@ -173,6 +179,7 @@ static func mark_invite(intro: Dictionary, defs: Array, id: String) -> Array:
 ##   entries: main.gd `_quest_entries` (places and requests; empty while something runs);
 ##   steps: [{"id", "pl", "en", "done", "entry"}] all seven in order (first_steps.gd), [] once done;
 ##   friends: the friends call now (the third First step);
+##   arc: story_arc.gd `rows` ([{id, n, title, friend, hour, done, gold, next}]), [] or missing: no STORY tab;
 ##   stories: [{"id", "pl", "en", "who", "blurb", "hello", "colour", "at", "open", "when", "new"}];
 ##   jobs: wallet.gd `jobs`; taxi: ride_rules.gd `account` ({} none); rivals: ladder.gd `chips`; final: [text, state] (ladder `rows`' last);
 ##   night: the final's night button shows; districts: [{"name_pl", "name_en", "found", "pct"}];
@@ -195,6 +202,17 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 				t["badge"] = "%d/%d" % [n, steps.size()]
 				t["head"] = fmt("steps_head", [FirstSteps.STEP_ZL, FirstSteps.RESPECT_ALL])
 				t["items"] = _steps(steps, n, car, str(f.get("tracked", "")))
+			"story":
+				var arc: Array = f.get("arc", [])
+				if arc.is_empty():
+					continue
+				var stories_items := _stories(f.get("stories", []), car, str(f.get("tracked", "")), f.get("jobs", {}))
+				t["items"] = _story(arc, stories_items)
+				var n := 0
+				for r: Dictionary in arc:
+					n += 1 if bool(r.get("done", false)) else 0
+				t["badge"] = "%d/%d" % [n, arc.size()]
+				t["head"] = words("story_head") if n < arc.size() else words("story_head_done")
 			"stories":
 				t["items"] = _stories(f.get("stories", []), car, str(f.get("tracked", "")), f.get("jobs", {}))
 				t["head"] = words("stories_head") if bool(f.get("friends", true)) else words("friends_wait")
@@ -360,6 +378,43 @@ static func _stories(stories: Array, car: Vector2, tracked: String, jobs: Dictio
 		it["d"] = (0.0 if it["new"] else 1e7) + (car.distance_to(at) if at != Vector2.INF else 1e6) + (0.0 if open else 1e8)
 		out.append(it)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["d"]) < float(b["d"]))
+	return out
+
+
+## The story's chapters in order (`arc`: story_arc.gd `rows`): the title with its number, the friend
+## and the hour, the result once done (gold or silver), "next" on the first one not done. A chapter
+## takes its questline's face, words and buttons from QUESTLINES' item (`stories_items`); one with
+## no questline here (the opening, before it is on) has none.
+static func _story(arc: Array, stories_items: Array) -> Array:
+	var by_id := {}
+	for it: Dictionary in stories_items:
+		by_id[str(it["id"]).trim_prefix("story_")] = it
+	var out: Array = []
+	for r: Dictionary in arc:
+		var id := str(r["id"])
+		var title: Array = r.get("title", ["", ""])
+		var friend: Array = r.get("friend", ["", ""])
+		var it := _item("arc_" + id, "story", ["%d. %s" % [int(r["n"]), title[0]], "%d. %s" % [int(r["n"]), title[1]]], GOLD, id)
+		var hour := float(r.get("hour", -1.0))
+		var at_hour: Array = ["%d:%02d" % [int(hour), int(round(fmod(hour, 1.0) * 60.0))]] if hour >= 0.0 else ["–"]
+		var state: Array = words("v_arc_next") if bool(r.get("next", false)) else words("v_arc_later")
+		if bool(r.get("done", false)):
+			state = words("v_arc_gold") if bool(r.get("gold", false)) else words("v_arc_silver")
+		it["done"] = bool(r.get("done", false))
+		it["new"] = bool(r.get("next", false))
+		it["sub"] = ["%s · %s" % [friend[0], state[0]], "%s · %s" % [friend[1], state[1]]]
+		it["facts"] = [[words("f_with"), [str(friend[0]), str(friend[1])]], [words("f_arc_hour"), [at_hour[0], at_hour[0]]],
+				[words("f_arc_result"), state]]
+		var own: Dictionary = by_id.get(id, {})
+		if not own.is_empty():
+			it["who"] = own["who"]
+			it["about"] = own["about"]
+			it["at"] = own["at"]
+			it["buttons"] = own["buttons"]
+		if it["done"] and not bool(r.get("gold", false)):
+			it["about"] = [("%s\n\n%s" % [it["about"][0], words("arc_again")[0]]).strip_edges(),
+					("%s\n\n%s" % [it["about"][1], words("arc_again")[1]]).strip_edges()]
+		out.append(it)
 	return out
 
 
