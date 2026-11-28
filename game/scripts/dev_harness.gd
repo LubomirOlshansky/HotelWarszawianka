@@ -264,7 +264,17 @@ func _quest_quit_test() -> void:
 	print("quest quit test: after, running %s, map open %s" % [m._quest_running(), m.hud.full_map.is_open()])
 
 
-## GAMEPLAY_PLAN 0.1: --teleport-test (see TELEPORT_TESTS).
+## F (2026-11-28): [x, z, what] at the map's far edges, after main.gd's TELEPORT_TESTS: cars were
+## there but not drawn (traffic's cull box ended at x -2500 / z -1500).
+const FAR_TELEPORTS := [
+	[-2850.0, -2295.0, "Rondo Radoslawa, the map's north-west"],
+	[-3060.0, -1446.0, "the map's west edge, Wola"],
+	[-1972.0, -2700.0, "the map's north edge"],
+	[-1202.0, 1690.0, "the map's south edge"],
+]
+
+
+## GAMEPLAY_PLAN 0.1: --teleport-test (see TELEPORT_TESTS and FAR_TELEPORTS).
 func _teleport_test() -> void:
 	var bad := 0
 	# PT-19: the map's hold asks main.gd first (a race, a job, a rescue, a chase say no).
@@ -276,7 +286,7 @@ func _teleport_test() -> void:
 		push_error("teleport test: the full map has no refusal (can_teleport), so a hold teleports mid-race")
 	if m.hud.full_map != null and m.hud.full_map.is_open():
 		m.hud.full_map.close()
-	for t: Array in Main.TELEPORT_TESTS:
+	for t: Array in Main.TELEPORT_TESTS + FAR_TELEPORTS:
 		var asked := Vector2(t[0], t[1])
 		m._teleport_from_map(asked)
 		var p := m.car.global_position
@@ -310,7 +320,8 @@ func _teleport_test() -> void:
 		else:
 			print("teleport test: traffic's cull box %s holds all %d lane nodes" % [box, m.graph.node_pos.size()])
 	if bad == 0:
-		print("teleport test: OK %d/%d" % [Main.TELEPORT_TESTS.size(), Main.TELEPORT_TESTS.size()])
+		var n := Main.TELEPORT_TESTS.size() + FAR_TELEPORTS.size()
+		print("teleport test: OK %d/%d" % [n, n])
 	m.get_tree().quit(1 if bad > 0 else 0)
 
 
