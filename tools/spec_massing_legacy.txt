@@ -1,7 +1,7 @@
 # Landmark specs written before the 3D shape check (check_spec.py rule S5, 2026-11-28).
 # The list only shrinks: a rebuild or refit adds the spec's `3D check` line and volumes table
 # and removes its line here in the same change. Never add a name; the one exception is a spec
-# that reached main before this rule did (intraco.md, merged 2026-11-28 in #1180: its lane owes the table).
+# that reached main before this rule did.
 adwentysci.md
 alberta.md
 aleksander.md
@@ -78,8 +78,6 @@ harczyk.md
 hortus.md
 hotel_saski.md
 hotel_warszawa.md
-instytut_techniki_cieplnej.md
-intraco.md
 jablkowscy.md
 jacek.md
 jarmark.md
