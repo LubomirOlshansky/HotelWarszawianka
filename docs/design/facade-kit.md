@@ -120,6 +120,7 @@ hood, an arched head).
 | `kit_flat(width)` | says how wide one flat is on the current front: the windows of one flat on one floor share their night light (on or off together, one room colour). 0, the default after `kit_front`, lights each window by itself | 0 |
 | `kit_shade(u0, u1, y, h, wall)` | a band of shade on the face, top at y: what a cornice, a slab or an overhang throws on the wall under it | 2 |
 | `kit_balcony_run(u0, u1, y, kind, rail, slab, depth := 1.2, wall := none)` | a balcony from u0 to u1, floor at y: one slab with its soffit, the shade under it when `wall` is given, one balustrade 1.05 high on the front and both ends (`Rail.GLASS` pale panels under a thin rail, `Rail.SOLID` a parapet with a coping line, `Rail.SCREEN` a veil of dark bars). One flat's balcony or a whole floor's band | 20 (`kit_balcony IRON`, 2.4 m wide: about 110) |
+| `kit_shop_band(u0, u1, y0, y1, step, glass)` | a shop floor's glazing: a pane in every bay of about `step` m (lit by chance at night), 0.5 m of wall between panes as piers, a shade line under the lintel | 2 a bay + 2 |
 | `kit_loggia(u, y, h, hw, kind, rail, wall, glass)` | a loggia painted on the face: a shaded opening in the wall's colour, a glazed door deep in it (lit by chance), a parapet 1.0 high across the front (`Rail` kinds as above). Nothing is cut into the wall | 10 |
 
 Glazing bars (`Bars`): `NONE`; `MULLION` (two leaves); `CROSS` (a mullion and a transom two

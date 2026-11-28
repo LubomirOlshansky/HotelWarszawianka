@@ -1,54 +1,45 @@
-# Gdański Business Center (site `gbc`): spec
+# Gdański Business Center: spec
 
-Site key `gbc` (`landmarks.gd` `_find_gbc`, `_build_gbc`). Written 2026-11-02 from F's four
-photos (the angled blue tower with the slanted crown; the two ten-storey glass blocks with white
-floor bands, a dark top floor and logo boxes, round a landscaped plaza) and four unnamed
-OpenStreetMap parts in `centrum.json` between Inflancka, Rondo Mackiewicza and Dworzec Gdański:
-a 74 m tower at (-2017, -2487), 45 m blocks at (-1996, -2429) and (-2081, -2384), a 31 m
-block at (-2105, -2428). The Mac photo check is open (QUESTIONS).
+Site key `gbc` (`_find_gbc`, `_build_gbc` in `game/scripts/landmarks/skyline.gd`). Version 2, 2026-11-28 (facade-recipe thread): the blocks were pale blue ribbon skins with white bands; they are a graphite frame with green-grey glass. Reference only, never shipped: the 3D view (tools/tiles3d/render.mjs, 2026-11-28) and Street View stills in the working copy's gitignored `refs/gbc/`. Built by the facade recipe (docs/design/facade-kit.md section 9): lean kit parts on the faces the player sees, the tower skin elsewhere.
 
 ## 1. Identity
 
-An office complex of 2007-2013 by the Gdański station: one tower and the blocks beside it, built
-from their mapped outlines. The tenants' logos are parodies (AWIWA on the tower, NIELZEN on the
-blocks).
+1. A 74 m dark glass tower whose crown is cut on a slant.
+2. Beside it office blocks of 31 to 45 m: a graphite frame, green-grey glass bay by bay, a dark top floor.
+3. The tenants' names on the crowns (parodies: AWIWA, NIELZEN).
 
-## 2. Massing
+## 2. Massing (the mapped parts)
 
-Each mapped part lofted: tower to 74 m with its notched footprint, the blocks 45 m and 31 m.
-The tower's crown is cut on a slant, high to the north, 7.5 m lower to the south.
+The mapped parts of 25 m or more in the box (-2175, -2520) to (-1945, -2335): the tower and five blocks, each lofted to its own height.
 
 ## 3. Facade, base to top
 
-Lit lobby 5 m; tower: blue glass in a fine grid (S_GRID); blocks: glass between white floor
-bands (S_RIBBON), pale blue-green.
+- **Tower**: a lit lobby 5 m tall, dark teal glass in the S_GRID skin to the shoulder, a dark crown sloping 7.5 m.
+- **Blocks**: a lit lobby 5 m tall; above it a graphite wall with one `kit_panes` pane per 6 m bay and 3.7 m floor on every face; a dark top floor 3.8 m tall that overhangs 0.5 m.
 
 ## 4. Roof
 
-Blocks: a dark top floor 3.8 m tall, 0.5 m proud of the glass, a grey roof, the logo on its
-long faces. Tower: a dark slanted crown 3 m deep at the low end, a grey roof.
+Tower: the slanted dark crown. Blocks: a pale flat roof with a dark plant box set 6 m in.
 
 ## 5. Colour and material
 
-Glass #5f86ae (tower), #7f9fa6 (blocks), dark #2a2d33, roof #9ba1a5. Existing M_SKIN, M_STONE and
-M_PAVILION only; two neon words (AWIWA, NIELZEN in `neon_signs.gd` LANDMARK_WORDS).
+Tower glass #2f5266, block glass #8fb0a8, frame #474d51, dark #2a2d33, roof #9ba1a5. Materials: M_STONE, M_PANE, M_PAVILION (lobbies), M_SKIN S_GRID.
 
 ## 6. Ground and night
 
-The plaza, paths and trees are the map's own. Car stops at every outline. Windows glow at night;
-lobbies are lit warm.
+Inflancka and the yards are the map's. Car collision round every part (`_collide`). Night: each pane and each shop bay lights by its own chance (M_PANE); skin faces light as the punched skin does. No lamp, no new material, no draw call, no shader change. The lobbies glow (M_PAVILION) and the names stay lit.
 
 ## 7. Detail level and budget
 
-L2, triangle budget 750 (`check_mesh_quality.gd`; built 622).
+L3. 2547 triangles, budget 3600 (check_mesh_quality BUDGET `gbc`), set from the plan before the build: about 190 bays of 6 m by 7 to 10 floors at 2 triangles a pane. The earlier 750 was for skins alone. 0 z-fights.
 
 ## 8. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| tower_lobby | prism | outline, 5 m | (-2017, -2487) | M_PAVILION | lit ground floor |
-| tower_body | prism + grid skin | outline, to 74 m less crown | same | S_GRID #5f86ae | blue shaft |
-| tower_crown | sloped prism | outline + 0.35 m, 7.5 m fall | top | dark #2a2d33 | slanted crown, AWIWA sign |
-| block_lobby | prism | outline, 5 m | (-1996, -2429), (-2081, -2384), (-2105, -2428) | M_PAVILION | lit ground floor |
-| block_body | prism + ribbon skin | outline | same | S_RIBBON #7f9fa6 | white floor bands |
-| block_crown | prism | outline + 0.5 m, 3.8 m | top | dark #2a2d33 | dark top floor, NIELZEN sign |
+| G1 | prism + sloped crown | 74 m | the tallest part | M_SKIN S_GRID #2f5266 | the tower and its slanted crown |
+| G2 | prisms | 31 to 45 m | five blocks | M_STONE #474d51 | the graphite frame |
+| G3 | kit_panes | 5.5 x 2.6 m per bay and floor | every block face | M_PANE #8fb0a8 | glass bay by bay, lit one by one |
+| G4 | prisms | 3.8 m tall, 0.5 m out | block tops | M_STONE #2a2d33 | the dark top floor |
+| G5 | prisms | 2.4 m tall | block roofs | M_STONE | plant boxes |
+| G6 | crown signs | 2.6 m and 1.0 m letters | tower and block crowns | sign material | AWIWA and NIELZEN |

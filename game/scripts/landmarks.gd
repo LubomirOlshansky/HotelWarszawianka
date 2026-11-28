@@ -1485,6 +1485,9 @@ func _find_sites() -> void:
 	_find_gpxz()
 	# Pokorna 2 (F, 2026-11-01): the 57 m residential block by Muranów, a model with balconies.
 	_find_pokorna2()
+	# Słomińskiego 5 and 7 (F, 2026-11-28): the flats north of Gdański Business Center, by the facade recipe.
+	_find_slominskiego7()
+	_find_slominskiego5()
 	# I Oddział PKO (F's photo, 2026-11-09): the first branch on Marszałkowska, rebuilt as one block.
 	_find_pko_branch()
 	_find_dekalog_estate()
@@ -2207,6 +2210,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"pokorna2":
 				_id = 0
 				_build_pokorna2(s)
+			"slominskiego7":
+				_id = 0
+				_build_slominskiego7(s)
+			"slominskiego5":
+				_id = 0
+				_build_slominskiego5(s)
 			"pko_branch":
 				_id = 0
 				_build_pko_branch(s)
