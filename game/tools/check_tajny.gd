@@ -107,6 +107,20 @@ func _due() -> void:
 	w2.intro["done"] = 1
 	_expect(not Tajny.is_due(w2), "a save whose guide is done does not get it")
 	_expect(not Tajny.is_due(null), "no wallet, no opening")
+	# Story PR 2: the other callers wait until Kebabulo is answered once.
+	var w3 := FakeWallet.new()
+	_expect(not Tajny.answered_once(w3), "a fresh save: not answered yet, the others wait")
+	w3.intro[Tajny.NO_KEY] = 1
+	_expect(not Tajny.answered_once(w3), "one \"not now\": still waiting")
+	w3.intro[Tajny.NO_KEY] = Tajny.NO_FREE
+	_expect(Tajny.answered_once(w3), "two \"not now\"s free the others")
+	w3.intro.erase(Tajny.NO_KEY)
+	w3.intro[Tajny.STAGE_KEY] = Tajny.Saved.TAKEN
+	_expect(Tajny.answered_once(w3), "taken: answered")
+	_expect(Tajny.answered_once(w2) and Tajny.answered_once(null), "an older save (not due) or no wallet holds nobody")
+	_expect(Tajny.holding(false, 30.0) and not Tajny.holding(true, 30.0), "the hold holds until answered")
+	_expect(not Tajny.holding(false, Tajny.HOLD_MAX + 1.0), "and never past HOLD_MAX s of play (never rang: always flying, racing)")
+	w3.free()
 	w.free()
 	w2.free()
 

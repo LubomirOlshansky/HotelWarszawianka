@@ -107,6 +107,8 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		"ZŁOTE", "TARASKI", "HARD BLOK", "CAFE",
 		# The mall's shops as parodies (F, 2026-11-11: the whole complex): the fashion corner and the cinema.
 		"ZARAZA", "H·M·M", "MULTIKINKO",
+		# Złote Tarasy 3D Tiles detail & ads pass (2026-11-28): parody electronics, fast food, cinema, fashion, billboards.
+		"PLUTON RTV", "MAKBUŁA", "KINO 4D", "STYLÓWKA", "5F SPORT", "MEGA RABAT", "NOWA KOLEKCJA", "GALERIA",
 		# Warsaw Unit's crown (the photo report, 2026-11-03): a parody of the insurer's logo.
 		"WARTKA", "MBĄK",
 		# Bracka and Plac Trzech Krzyży (photo builds, 2026-11-03): Vitkac's and the Sheraton's

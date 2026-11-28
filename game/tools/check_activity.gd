@@ -97,6 +97,11 @@ class Probe extends Activity:
 	## and each key it took: 0 for M, 1 for K.
 	var keys := false
 	var keyed: Array[int] = []
+	## It holds the opening (tajny_klient.gd's `holds_opening`): nobody else rings by their clock.
+	var opening := false
+
+	func holds_opening() -> bool:
+		return opening
 
 	func _call_card() -> Dictionary:
 		var c := {"who": "Próba", "about": ["Ktoś od prób.", "Somebody who tests."]}
@@ -879,6 +884,11 @@ func _director() -> void:
 	a.finish()
 	b.finish()
 	_expect(not d.busy(), "both idle again")
+	# Story PR 2: while one holds the opening, the other's turn never comes; it rings again once let go.
+	a.opening = true
+	_expect(not d.my_turn(b) and d.my_turn(a), "the opening holds every other caller's turn, not its own")
+	a.opening = false
+	_expect(d.my_turn(b), "and lets them ring once Kebabulo is answered")
 	_run(b, 101.0)
 	_expect(b.phase == Activity.Phase.RING, "now the second rings")
 	hud.press(1)

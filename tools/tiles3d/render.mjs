@@ -14,7 +14,7 @@
 //          on by default, aligned to the footprint's longest edge with --building) --height=H (m)
 //          --area=R (a square or street front: 8 orbits at pitch -35 plus the top, no faces, radius R)
 //          --no-top (skip the top-down view) --size=1600x1200 --timeout=150 (seconds per view)
-//          --out=DIR (default refs/<slug>/3dtiles)
+//          --out=DIR (default refs/<slug>/3dtiles) --aim=H (orbit target H m over the ground, for tall towers)
 //
 // Key: CESIUM_ION_TOKEN first (Google's tiles through Cesium ion asset 2275207: Google blocks 3D Tiles
 // for EEA-billed Cloud projects since 28 Nov 2026, HTTP 403 "not available for your account and
@@ -146,7 +146,7 @@ try {
 	const roofH = samples[0] !== null && ground !== null ? samples[0] - ground : 0;
 	const faceHeight = opt("height", "") ? height : Math.max(height, roofH);
 	if (ground === null) { console.warn("tiles3d_render: no ground sample, using 140 m"); ground = 140; }
-	const aim = ground + Math.min(radius * 0.35, 15);   // a little up the facade, not the pavement
+	const aim = opt("aim", "") ? ground + Number(opt("aim", "0")) : ground + Math.min(radius * 0.35, 15);   // a little up the facade, not the pavement (--aim=H: H m over the ground)
 
 	mkdirSync(out, { recursive: true });
 	const day = new Date().toISOString().slice(0, 10);

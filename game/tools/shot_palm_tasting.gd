@@ -2,7 +2,7 @@ extends SceneTree
 ## Screenshots of the tasting at the Palm (palm_tasting_ui.gd) on its own, no city: the livestream
 ## plays itself and frames are saved at set moments. Needs a renderer (not --headless).
 ##   godot --path game --resolution 2532x1170 --script res://tools/shot_palm_tasting.gd -- --out=DIR [--lang=en|pl]
-##       [--at=a,b,c] [--perfect] [--cam] [--dish=bun|wrap|box|xxl]
+##       [--at=a,b,c] [--perfect] [--cam] [--dish=bun|wrap|box|xxl] [--light=day|golden|blue|night]
 
 const Ui := preload("res://scripts/palm_tasting_ui.gd")
 const Tasting := preload("res://scripts/palm_tasting.gd")
@@ -15,6 +15,8 @@ var perfect := false
 var cam := false
 ## The dish in his hand: bun, wrap, box or xxl (--dish=).
 var dish := "xxl"
+## The hour's light (--light=day|golden|blue|night; palm_tasting_ui.gd LIGHTS).
+var light := "golden"
 var _t := 0.0
 var _k := 0
 
@@ -25,6 +27,8 @@ func _initialize() -> void:
 			out = a.trim_prefix("--out=")
 		elif a.begins_with("--lang="):
 			Lang.set_code(a.trim_prefix("--lang="))
+		elif a.begins_with("--light="):
+			light = a.trim_prefix("--light=")
 		elif a.begins_with("--at="):
 			at.clear()
 			for s in a.trim_prefix("--at=").split(","):
@@ -53,6 +57,7 @@ func _initialize() -> void:
 		"order": ["XXL · CZOSNKOWY", "XXL · GARLIC"],
 		"dish": dish,
 		"badge": ["ZŁOTY MLASK", "GOLDEN SMACK"] if perfect else [],
+		"light": light,
 	})
 
 
