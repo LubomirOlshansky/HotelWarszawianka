@@ -134,6 +134,35 @@ head by the lip, 0.14 m or 12 % of h, and of the left jamb by 0.07), bars f + 0.
 f + 0.155. The lip stands in for a cut reveal: a real 15 cm recess costs
 8 more triangles and a hole in the wall and shows as the same dark line at the game's zoom.
 
+### Lean parts II: Warsaw's building types (2026-11-28)
+
+F asked whether the window base should grow (windows, balconies and the rest). These are the
+parts the first lean set lacked for the kinds of building Warsaw is made of. Same rules: flat
+layers 2.5 cm apart, never through `_wall`, no new material, no draw call.
+
+| call | what | triangles |
+| --- | --- | --- |
+| `kit_tenement_window(u, y, h, hw, frame, trim, head := Head.HOOD, glass, bars := Bars.TEE)` | the tenement's window: a `kit_casement` in a surround band under a head: `Head.NONE`, `LINTEL` (a block), `HOOD` (a block under a cornice line with its shade), `GABLE` (the same under a triangular pediment), `ARCH` (a round head of glass in a round surround) | 14 to 24 (the box `kit_window` HOODED: 54) |
+| `kit_french_balcony(u, y, h, hw, frame, rail, glass, trim := none)` | a glazed door from the floor with a flat iron rail across it: two rails, three uprights | 18 (20 with the surround) |
+| `kit_oriel(u, y0, y1, hw, wall, frame, glass, floor := 3.0, depth := 0.9)` | an oriel (wykusz): one box out of the face with a window on its front on every floor | 12 + 8 a floor |
+| `kit_gateway(u, y, h, hw, trim, arched := true)` | a gateway (brama): the dark passage in a surround band, round-headed when `arched` | 4 square, 12 arched |
+| `kit_arcade(u0, u1, y0, y1, n, pier, wall, glass, arched := false)` | an arcade of `n` openings: the recess in shade, a lit shop pane deep in each, piers and a lintel; corner pieces turn the heads into arches | 4 + 4 an opening (6 arched) |
+| `kit_lesenes(u0, u1, y0, y1, n, col, w := 0.5)` | `n` flat vertical strips, one at each end: the order of a socialist-realist front, the piers of a 1960s office | 2 each (the box `kit_pilaster`: 10) |
+| `kit_joints(u0, u1, y0, y1, du, dy, wall)` | the joints of a panel block: a dark line every `du` across and `dy` up | 2 a line |
+| `kit_stair_strip(u, y0, y1, hw, frame, glass, floor := 2.8)` | a staircase's glazing: a frame strip and a pane a floor, each lit by its own chance | 2 + 2 a floor |
+| `kit_ribbon(u0, u1, y, h, step, frame, glass)` | a ribbon window: a frame band, a pane a bay with the frame showing between as mullions, a shaded lip | 4 + 2 a bay |
+| `kit_curtain(u0, u1, y0, y1, bay, floor, glass, spandrel, mullion)` | a curtain wall: the spandrel field, a vision pane per bay and floor (lit pane by pane), a mullion line at every bay edge | 2 + 2 a pane + 2 a mullion |
+| `kit_shopfront(u, y0, y1, hw, frame, glass, fascia, awning := none)` | one shop: frame, window and door leaf lit together, a fascia band for the sign, a sloped awning when `awning` is opaque | 8 (10 with the awning) |
+| `kit_canopy(u, y, hw, depth, col, wall)` | an entrance canopy: one slab and its shade on the wall | 14 |
+| `kit_balcony_cells(u0, u1, y, n, kind, rail, slab, depth, wall)` | a `kit_balcony_run` split into `n` flats' balconies by partition screens (the panel block's gallery) | 20 + 4 a partition |
+| `kit_chimney(u, v, y, h, col, w := 0.9)` | a chimney stack on the roof, `v` behind the front's line | 12 |
+
+One layer rule to know: every lean part's first layer is 3 cm out of the wall (surrounds,
+loggia recesses, shades, shop panes, ribbon and stair frames, lesenes, joints, the curtain
+wall's field). Two first layers must not overlap: run `kit_joints` and `kit_lesenes` between
+the stacks of loggias and stair strips, not across them, and give a balcony over joints no
+`wall` (its shade is a first layer). `check_mesh_quality --site=KEY` says so as z-fights.
+
 ### Balconies
 
 `kit_balcony(u, y, hw, kind, rail, slab, depth := 1.0)`: floor level with the sill at y.
@@ -224,8 +253,10 @@ python3 -I tools/site_parity.py /tmp/before /tmp/after
 
 ## 6. The sampler
 
-`kit_sampler()` builds one street front and one free-standing pavilion that use every part and
-style once. `check_mesh_quality` examines it like a site (z-fighting, floating parts, normals,
+`kit_sampler()` builds one street front, one free-standing pavilion, a modern apartment front
+(the lean parts) and a 42 m block of three Warsaw fronts side by side (lean parts II: tenement,
+socialist realism, panel block, a curtain wall on its side) that use every part and style once
+(4585 triangles, budget 5600). `check_mesh_quality` examines it like a site (z-fighting, floating parts, normals,
 a triangle budget), so a kit part that flickers or hangs in the air fails CI. To look at it:
 
 ```
@@ -291,3 +322,28 @@ minute). Put each day tile beside the Street View of the same side and answer fi
 
 The turntable stays the first look for massing and the roof; the facade sheet is the second
 look and goes into the pull request with it. Neither holds Google imagery, so both may be posted.
+
+### Which parts make which building (the archetypes, 2026-11-28)
+
+Pick the row, then count the plan with `python3 -I tools/facade_budget.py` before building.
+
+| building | the parts that say so | colours | about, for a 30 m front of 5 floors |
+| --- | --- | --- | --- |
+| tenement (kamienica), 1880-1914 | `kit_tenement_window` with a different `Head` per floor (GABLE on the piano nobile, HOOD, LINTEL, ARCH or NONE at the top), `kit_gateway`, `kit_shopfront` at the pavement, one or two `kit_oriel` or `kit_french_balcony`, a box `kit_cornice`, `kit_chimney` on the party walls | plaster, a paler trim, wood or white frames | 900 |
+| socialist realism (MDM, Muranów), 1950-55 | `kit_arcade` at the pavement, `kit_lesenes` between window columns, `kit_casement` with `Bars.TEE` in a strict grid, a box `kit_cornice` and `kit_attic` | sandstone or pale plaster, white trim | 600 |
+| panel block (PRL), 1960-89 | `kit_joints`, `kit_casement` bare or `Bars.MULLION`, `kit_balcony_cells` (SOLID rail in the block's one colour) or `kit_loggia` stacks, `kit_stair_strip` over each entrance, `kit_canopy` | grey or painted panels, one accent | 700 |
+| flats of 1995-2015 | `kit_rhythm` units, `kit_loggia` or `kit_balcony_run`, `kit_casement`, `kit_shop_band`; as data: a `look` for `_mf_site` (landmarks/muranow.gd) | white or pale, one accent, dark or white frames | 800 |
+| office of the 1960s-70s | `kit_ribbon` on every floor, `kit_lesenes` as piers, `kit_canopy` | pale concrete, dark glass | 250 |
+| glass office under 12 storeys | `kit_curtain`, or a frame wall with `kit_panes`; a dark top floor, a plant box | glass, spandrel, mullion | 300 |
+| tower | a tower skin on the shaft; real parts only at the base and where the eye lands | the skin's | 100 + base |
+
+### Planning a facade before building it (2026-11-28)
+
+1. From the square-on reference of each street face, count: floors, bays, the unit that
+   repeats (window, window, loggia), what the ground floor is.
+2. Write that as the spec's facade section and count it: `python3 -I tools/facade_budget.py
+   casement:120 loggia:40 shop_band:4:6 --base=500`. The total, rounded up about a tenth, is the
+   site's BUDGET, set before the build and not raised after it.
+3. Over the level's range? Thin first what the camera loses first: glazing bars, then sills,
+   then the faces off the street (a tower skin), then wider bays. Never the rhythm or the colours.
+4. Build, `check_mesh_quality --site=KEY`, the turntable, the facade sheet.

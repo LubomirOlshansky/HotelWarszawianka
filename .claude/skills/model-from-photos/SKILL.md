@@ -158,7 +158,12 @@ photos say goes into the spec as values. Sections, every value filled:
    feature it serves). The builder names its functions after the part ids, and a failed check
    or a reviewer's fix points at a row, not at prose. **Ordinary windows are `kit_casements`,
    balconies `kit_balcony_run`, loggias `kit_loggia` (the lean parts, 6 to 20 triangles); the box
-   styles of `kit_window` only where real stone shows (a pediment, a hood, an arch).** Windows, balconies, ledges, cornices,
+   styles of `kit_window` only where real stone shows (a pediment, a hood, an arch). Pick the
+   building's archetype row in the kit doc's section 9 (tenement `kit_tenement_window`,
+   `kit_gateway`, `kit_oriel`; socialist realism `kit_arcade`, `kit_lesenes`; panel block
+   `kit_joints`, `kit_balcony_cells`, `kit_stair_strip`; office `kit_ribbon`, `kit_curtain`;
+   shops `kit_shopfront`), count the plan with `python3 -I tools/facade_budget.py` and set the
+   budget from that count before the build.** Windows, balconies, ledges, cornices,
    pilasters, columns, pediments, porticos and lanterns are **facade kit parts**
    (`docs/design/facade-kit.md`): the shape cell names the part and its style
    (`kit_window SILL_HEAD`, `kit_balcony IRON`), and the material cell a palette name
