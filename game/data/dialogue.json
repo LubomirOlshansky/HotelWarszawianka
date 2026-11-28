@@ -180,16 +180,16 @@
       "A listener asks if GREEN CAFFE NERWO spells names right. No."
     ],
     [
-      "Pilne: Mrożulo zjadł pierogi na Mokotowie. Kolejka już na Puławskiej.",
-      "Breaking: Mrożulo ate pierogi in Mokotów. The queue's on Puławska."
+      "Pilne: Kebabulo zjadł pierogi na Mokotowie. Kolejka już na Puławskiej.",
+      "Breaking: Kebabulo ate pierogi in Mokotów. The queue's on Puławska."
     ],
     [
-      "Pizza Mrożula znowu wyprzedana. Frogsy proszą: nie stójcie w drzwiach.",
-      "Mrożulo's pizza is sold out again. Frogs asks: don't block the door."
+      "Pizza Kebabula znowu wyprzedana. Frogsy proszą: nie stójcie w drzwiach.",
+      "Kebabulo's pizza is sold out again. Frogs asks: don't block the door."
     ],
     [
-      "Mrożulo dał trzy mlaski. Lokal zamknięty z powodu remontu. Duszy.",
-      "Mrożulo gave three smacks. The place is closed for repairs. Of the soul."
+      "Kebabulo dał trzy mlaski. Lokal zamknięty z powodu remontu. Duszy.",
+      "Kebabulo gave three smacks. The place is closed for repairs. Of the soul."
     ],
     [
       "Kino Muranów wyświetla film o gołębiu. Trzy godziny, bez dialogów, sala pełna.",
@@ -1797,11 +1797,11 @@
       }
     ],
     [
-      "MROŻULO PIZZA · TŁUSTA PEPA · TYLKO WE FROGS",
-      "Mrożulo pizza · Fat Pepa · only at Frogs",
+      "KEBABULO PIZZA · TŁUSTA PEPA · TYLKO WE FROGS",
+      "Kebabulo pizza · Fat Pepa · only at Frogs",
       {
         "poster": [
-          "MROŻULO",
+          "KEBABULO",
           "PIZZA",
           "TŁUSTA",
           "PEPA"
@@ -2592,8 +2592,8 @@
       }
     ],
     [
-      "Stoję od szóstej. Mrożulo dał tu dziewięć mlasków.",
-      "Been here since six. Mrożulo gave it nine smacks.",
+      "Stoję od szóstej. Kebabulo dał tu dziewięć mlasków.",
+      "Been here since six. Kebabulo gave it nine smacks.",
       {
         "only": "mrozulo"
       }
@@ -2606,8 +2606,8 @@
       }
     ],
     [
-      "Zamówię to samo co Mrożulo. Nie wiem co, ale to samo.",
-      "I'll have what Mrożulo had. Don't know what. The same.",
+      "Zamówię to samo co Kebabulo. Nie wiem co, ale to samo.",
+      "I'll have what Kebabulo had. Don't know what. The same.",
       {
         "only": "mrozulo"
       }
@@ -2865,8 +2865,8 @@
       }
     ],
     [
-      "Mrożulo powiedział „wjeżdżam w to”. Stoję od szóstej.",
-      "Mrożulo said \"I'm going in\". I've been here since six.",
+      "Kebabulo powiedział „wjeżdżam w to”. Stoję od szóstej.",
+      "Kebabulo said \"I'm going in\". I've been here since six.",
       {
         "only": "dzemini"
       }
@@ -3244,8 +3244,8 @@
       }
     ],
     [
-      "Pizzy Mrożula nie ma od wtorku. Pytają co pięć minut.",
-      "No Mrożulo pizza since Tuesday. They ask every five minutes."
+      "Pizzy Kebabula nie ma od wtorku. Pytają co pięć minut.",
+      "No Kebabulo pizza since Tuesday. They ask every five minutes."
     ],
     [
       "TŁUSTA PEPA wyprzedana. SEROWY GRUBAS też. Został hot dog.",
@@ -4279,16 +4279,16 @@
   ],
   "mrozulo_owner": [
     [
-      "Mrożulo nas polecił? Otwieram drugą kasę.",
-      "Mrożulo recommends us? Opening a second till."
+      "Kebabulo nas polecił? Otwieram drugą kasę.",
+      "Kebabulo recommends us? Opening a second till."
     ],
     [
       "Przyklejam na szybie. Jutro kolejka do Pałacu.",
       "Sticking it on the window. Tomorrow the queue reaches the Palace."
     ],
     [
-      "Mlask od Mrożula? Mama będzie dumna. Kucharz płacze.",
-      "A smack from Mrożulo? Mum will be proud. The chef is crying."
+      "Mlask od Kebabula? Mama będzie dumna. Kucharz płacze.",
+      "A smack from Kebabulo? Mum will be proud. The chef is crying."
     ],
     [
       "Dziękuję! Podnoszę ceny, zanim fani dojadą.",
@@ -7849,7 +7849,7 @@
     ["Nocą zbierasz porzucone hulajnogi Leżak do zajezdni. Płatne od sztuki.", "At night you round up dumped Leżak scooters for the depot. Paid per scooter.", {"only": "job_lezak_about"}],
     ["Na czasie", "On trend", {"only": "job_trend"}],
     ["Ktoś z biura chce dzisiejszy trend, zanim przeminie. Odbierz i dowieź.", "Someone at the office wants today's trend before it's over. Pick it up and deliver it.", {"only": "job_trend_about"}],
-    ["Mlask · van Mrożula", "Smack · Mrożulo's van", {"only": "job_mlask"}],
+    ["Mlask · van Kebabula", "Smack · Kebabulo's van", {"only": "job_mlask"}],
     ["Recenzent na kółkach chce kęs nowego miejsca. Przywieź, póki ciepłe.", "The food reviewer on wheels wants a bite of a new place. Bring it back while it's warm.", {"only": "job_mlask_about"}],
     ["Limitka", "Limited drop", {"only": "job_drop"}],
     ["Piątkowy drop. Stań w kolejce i dowieź, zanim się roztopi.", "Friday's drop. Queue up and deliver it before it melts.", {"only": "job_drop_about"}],

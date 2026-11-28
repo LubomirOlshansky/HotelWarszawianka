@@ -4,7 +4,7 @@ extends "res://scripts/activity.gd"
 ## "Tajny klient", or --tajny) until its 2D stand and river diorama are real.
 ##
 ## Phase 1, the playable slice in 3D and cards:
-##   1. BUY. 25-35 s into the first drive Kebabulo (Mrożulo on screen since F's rename; the ids
+##   1. BUY. 25-35 s into the first drive Kebabulo (once Mrozulo; F renamed him, the ids
 ##      stay `mrozulo`) phones: be his secret customer at KEBAB U KEMALA, the new kebab on Aleje
 ##      Jerozolimskie. Turned down, he rings again a minute later. Taken: the sting (the banner
 ##      TAJNY KLIENT, the start sound, a buzz), 50 zł on BLIP for the kebab, the arrow to the shop.

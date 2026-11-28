@@ -189,7 +189,7 @@ func _check_offers_wait() -> void:
 		problems.append("offers: an offer may open the moment a card closed")
 	if TrendJob.hold_offers(103.0, 100.0 + TrendJob.CARD_REST, hud.cards_up()):
 		problems.append("offers: still held after the rest")
-	# F 2026-11-08: a friend's call (Mrożulo) never rings mid-mission, nor right after one, nor
+	# F 2026-11-08: a friend's call (Kebabulo) never rings mid-mission, nor right after one, nor
 	# over a rescue call already ringing; it rings once the rest is over.
 	if not TrendJob.hold_calls(true, 500.0, 0.0, false):
 		problems.append("calls: a friend's call may ring during a mission")

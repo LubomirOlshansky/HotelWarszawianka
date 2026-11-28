@@ -185,7 +185,7 @@ const VENUES := {
 	"dalej_gelato": [["DALEJ DALLA", "GELATO LODY"], DALEJ_TUBE, 2.8],
 	# F's ideas #6 (2026-11-02): the pizzeria everyone queues and cries for; the sign is final, the joke is not.
 	"kringula_pizza": [["KRINGULA", "PIZZA"], KRINGULA_TUBE, 3.0],
-	# F (2026-11-06): the new kebab whose meat an AI agent carves; Mrożulo's MLASK makes it the
+	# F (2026-11-06): the new kebab whose meat an AI agent carves; Kebabulo's MLASK makes it the
 	# city's longest queue (trend_job.gd "Dżemini", crowds.gd DZEMINI_ID).
 	"dzemini_kebab": [["DŻEMINI", "KEBAB 24H"], DZEMINI_TUBE, 2.8],
 	# F (2026-11-26, Tajny klient): the new kebab on Aleje Jerozolimskie the opening sends the player

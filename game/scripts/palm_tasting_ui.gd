@@ -30,13 +30,18 @@ extends Node
 ## line bottom right, hold-× to skip, the scoreboard, the selfie's flash, the RECENZJA card; the
 ## instant print rides over it at the scene's pixels.
 ##
+## The shots (Fable's critique 2026-11-26, section 2 rows 3-4, 10, 11, 14): hard cuts between WIDE,
+## MEDIUM (the same texture shown 1.5x through an AtlasTexture crop) and the comic panels; Zbyszek a
+## 1.25x foreground figure cut by the right edge; the line's bubble above the speaker's head, its
+## tail down toward the mouth, tracked through the shot (`to_shot`); the credit on a chip.
+##
 ## Touch: a tap anywhere advances, a hold on the skip chip skips. Keys for the Mac: Space or Enter
 ## a tap, Esc held the skip. Access.calm: no shake, no slam, a soft warm flash.
 ##
 ## Cost: while it is up the city's 3D is off; the frame is a 432-row and a 216-row canvas of flat
 ## rects (the back's ~3,300 replayed from its kept draw list; ~3,000 drawn a frame for the live
 ## layer, the people with their outlines and the stream's layer, up to ~5,000 under the MLASK's
-## rays); closed, both viewports are off (UPDATE_DISABLED), so nothing runs.
+## rays, the street hidden under the full panel; the check's peak ~8,000); closed, both viewports are off (UPDATE_DISABLED), so nothing runs.
 
 const Tasting := preload("res://scripts/palm_tasting.gd")
 const Kit := preload("res://scripts/pixel_kit.gd")
@@ -63,6 +68,31 @@ const TOUCH_PT := 44.0
 const MLASK_FACE := 2.8
 const MLASK_TOP := 100.0
 const MLASK_LOW := 176.0
+
+## The shot sizes (Fable's critique 2026-11-26, section 2 row 3), hard cuts only: WIDE the whole
+## street (IN, the drumroll, the fan, the selfie, the card); MEDIUM the same scene texture shown
+## MEDIUM_ZOOM bigger on Kebabulo and the player, knees up (HELLO, VERDICT, GRADE); PANEL the comic
+## panels over the wide street (CHEW, MLASK).
+enum Shot { WIDE, MEDIUM, PANEL }
+## MEDIUM: the scene's 432-row texture shown this much bigger (its own pixels, the nearest filter).
+const MEDIUM_ZOOM := 1.5
+## MEDIUM: the crop's top row (units): his cap ~64 units under it, the knees at its foot.
+const MEDIUM_TOP := 38.0
+## The player stands this far left of Kebabulo (units; was 28): close enough to overlap in depth.
+const YOU_GAP := 20.0
+## Zbyszek as the foreground figure cut by the right edge (row 3): his scale and his feet's row (lower
+## than the others': nearer the lens).
+const ZB_S := 1.25
+const ZB_FEET := FEET + 12.0
+## The speech bubble (row 4): above the speaker's head, its tail down toward the mouth, at most
+## BUBBLE_LINES lines, BUBBLE_GAP units over the head, never above CHIPS_Y (the chips' row), at most
+## BUBBLE_MAX units wide (it widens past line_w() only when a line needs more than three rows).
+const BUBBLE_LINES := 3
+const BUBBLE_GAP := 7.0
+const CHIPS_Y := 38.0
+const BUBBLE_MAX := 280.0
+## The cap's lit brim row (row 10).
+const CAP_LIT := Color("#62617a")
 
 # --- the palette (the first version's family; shades as [base, shade, light]) ---
 const SKY := [Color("#5f6694"), Color("#7c6f98"), Color("#a87892"), Color("#d08680"), Color("#ec9c68"), Color("#f4b866"), Color("#f8d488")]
@@ -176,6 +206,8 @@ var _fx: Node2D
 var _ui: Node2D
 var _over: Node2D
 var _tex: TextureRect
+## The scene's texture as `_tex` shows it: the whole canvas (WIDE, PANEL) or MEDIUM's crop.
+var _atlas: AtlasTexture
 var _ui_tex: TextureRect
 var _ui_pen: Kit
 var _t := 0.0
@@ -323,6 +355,10 @@ func _build() -> void:
 	_ui_vp.add_child(_ui)
 	_ui_pen = Kit.new(_ui)
 	_tex = _shown(_vp)
+	_atlas = AtlasTexture.new()
+	_atlas.atlas = _vp.get_texture()
+	_atlas.region = Rect2(0, 0, MIN_W * PX, H * PX)
+	_tex.texture = _atlas
 	_ui_tex = _shown(_ui_vp)
 	# The instant print over the card, at the scene's pixels, straight on the screen.
 	_over = Node2D.new()
@@ -374,6 +410,7 @@ func _resize() -> void:
 	_vp.size = Vector2i(W * PX, H * PX)
 	_vp.canvas_transform = Transform2D.IDENTITY.scaled(Vector2(PX, PX))
 	_ui_vp.size = Vector2i(W, H)
+	_frame_shot()
 	_back.queue_redraw()
 	pt = float(ScreenPoints.measure(s)["pt"])
 
@@ -436,7 +473,9 @@ func _process(dt: float) -> void:
 	if _shake > 0.0 and not Access.calm:
 		off = Vector2(roundf(sin(_t * 71.0) * 2.0), roundf(cos(_t * 53.0) * 1.5))
 	_world.position = off
+	_world.visible = not _panel_full()
 	_fx.position = off if tasting.phase == Tasting.Phase.MLASK else Vector2.ZERO
+	_frame_shot()
 	_live_n.queue_redraw()
 	_fx.queue_redraw()
 	_ui.queue_redraw()
@@ -504,8 +543,9 @@ func dry_frame() -> int:
 	var ci := _ui_pen.ci
 	_ui_pen.ci = null
 	_ui_pen.rects = 0
-	_draw_back()
-	_draw_live()
+	if not _panel_full():
+		_draw_back()
+		_draw_live()
 	_draw_fx()
 	_draw_ui()
 	_draw_over()
@@ -659,16 +699,134 @@ func _palm_x() -> float:
 	return roundf(W * 0.40)
 
 
+## The player, YOU_GAP left of Kebabulo (Fable's critique row 3: an overlap, not a line-up).
 func _you_x() -> float:
-	return roundf(W * 0.47)
+	return _kebabulo_x() - YOU_GAP
 
 
 func _kebabulo_x() -> float:
 	return roundf(W * 0.60)
 
 
+## Zbyszek in the foreground, his back half cut by the right edge (row 3).
 func _zbyszek_x() -> float:
-	return W - 28.0
+	return W - 9.0
+
+
+# --- the shot (Fable's critique 2026-11-26, section 2 rows 3-4) -----------------------------------
+
+## The shot size of a beat (hard cuts: it changes only with the beat).
+static func shot_of(ph: int) -> Shot:
+	match ph:
+		Tasting.Phase.HELLO, Tasting.Phase.VERDICT, Tasting.Phase.GRADE:
+			return Shot.MEDIUM
+		Tasting.Phase.CHEW, Tasting.Phase.MLASK:
+			return Shot.PANEL
+	return Shot.WIDE
+
+
+## The part of the scene on screen now (units): the whole canvas, or MEDIUM's crop centred between
+## Kebabulo and the player, MEDIUM_TOP down to the knees.
+func cam_rect() -> Rect2:
+	if tasting == null or shot_of(tasting.phase) != Shot.MEDIUM:
+		return Rect2(0, 0, W, H)
+	var sz := Vector2(W, H) / MEDIUM_ZOOM
+	var cx := (_you_x() + _kebabulo_x()) * 0.5
+	return Rect2(clampf(roundf(cx - sz.x * 0.5), 0.0, W - sz.x), MEDIUM_TOP, sz.x, sz.y)
+
+
+## A scene point (units) where the stream's layer sees it in this shot.
+func to_shot(p: Vector2) -> Vector2:
+	var r := cam_rect()
+	return (p - r.position) * (W / r.size.x)
+
+
+## Shows the shot's part of the scene's texture (no extra rects: the same pixels, bigger).
+func _frame_shot() -> void:
+	if _atlas == null:
+		return
+	var r := cam_rect()
+	var px := Rect2((r.position * PX).round(), (r.size * PX).round())
+	if _atlas.region != px:
+		_atlas.region = px
+
+
+## The MLASK panel covers the whole screen (after its slam): the street is not drawn under it.
+func _panel_full() -> bool:
+	return tasting != null and tasting.phase == Tasting.Phase.MLASK and (Access.calm or tasting.t >= 0.22)
+
+
+## Where a speaker's head is, in scene units: x, the top of the head (cap or hair included), the
+## mouth's row, the hips' row, the facing.
+func speaker(who: String) -> Dictionary:
+	var ph := tasting.phase if tasting != null else Tasting.Phase.IN
+	var x := _kebabulo_x()
+	var feet := FEET
+	var s := 1.0
+	var ll := 68.0
+	var body := 7.0 + 68.0 + 70.0 + 3.0
+	var hh := 30.0
+	var hat := 9.0
+	var f := 1 if ph == Tasting.Phase.FAN or ph == Tasting.Phase.SELFIE else -1
+	match who:
+		"zbyszek":
+			x = _zbyszek_x()
+			feet = ZB_FEET
+			s = ZB_S
+			ll = 64.0
+			body = 7.0 + 64.0 + 64.0 + 3.0
+			hat = 3.0
+			f = -1
+		"fan":
+			x = roundf(_fan_x)
+			ll = 54.0
+			body = 7.0 + 54.0 + 54.0 + 3.0
+			hh = 28.0
+			hat = 12.0
+			f = 1 if ph == Tasting.Phase.CARD else -1
+	var k := s / PX
+	return {"x": x, "top": feet - (body + hh + hat) * k, "mouth": feet - (body + hh - 23.0) * k,
+			"hips": feet - (7.0 + ll) * k, "f": f}
+
+
+## The spoken line's bubble in the stream layer's units: the card's rect (its name tab rides 6 above),
+## the wrapped lines, the tail's tip, the speaker's head top and hips there. Empty with no line.
+func bubble_layout(left: float, right: float) -> Dictionary:
+	if tasting == null or tasting.who == "" or str(tasting.line[0]) == "" or tasting.phase == Tasting.Phase.CARD:
+		return {}
+	var sp := speaker(tasting.who)
+	var head := to_shot(Vector2(float(sp["x"]), float(sp["top"])))
+	var z := W / cam_rect().size.x
+	var fit := bubble_fit(_pick(tasting.line), minf(right - left, BUBBLE_MAX), line_w())
+	var lines: PackedStringArray = fit[1]
+	var bw: float = fit[0]
+	var name := _w("name_" + tasting.who)
+	bw = maxf(bw, Kit.text_w(name) + 16.0)
+	var bh := 6.0 + lines.size() * 10.0
+	var hx := clampf(head.x, left + 4.0, right - 4.0)
+	# the grade's board stands left of centre: his bubble leans right of his head
+	var bx := hx - 24.0 if tasting.phase == Tasting.Phase.GRADE else hx - bw * 0.5
+	bx = roundf(clampf(bx, left, right - bw))
+	var by := roundf(maxf(CHIPS_Y + 6.0, head.y - BUBBLE_GAP - bh))
+	var tip := Vector2(roundf(clampf(head.x + float(sp["f"]) * 4.0 * z, left + 2.0, right - 2.0)), roundf(head.y - 2.0))
+	return {"rect": Rect2(bx, by, bw, bh), "lines": lines, "tip": tip, "head_top": head.y,
+			"hips": to_shot(Vector2(0.0, float(sp["hips"]))).y}
+
+
+## The bubble's width and wrapped lines for `text`: as narrow as the text allows up to `w0`, wider
+## (up to `room`) only when it would take more than BUBBLE_LINES rows; cut at BUBBLE_LINES.
+static func bubble_fit(text: String, room: float, w0: float) -> Array:
+	var w := minf(w0, room)
+	var lines := Kit.wrap(text, int(w) - 10)
+	while lines.size() > BUBBLE_LINES and w < room:
+		w = minf(room, w + 12.0)
+		lines = Kit.wrap(text, int(w) - 10)
+	if lines.size() > BUBBLE_LINES:
+		lines = lines.slice(0, BUBBLE_LINES)
+	var widest := 0
+	for l in lines:
+		widest = maxi(widest, Kit.text_w(l))
+	return [minf(w, float(widest) + 10.0), lines]
 
 
 # --- the back (drawn once a size) -----------------------------------------------------------------
@@ -1121,16 +1279,17 @@ func _draw_live() -> void:
 	_pigeon()
 	var ph := tasting.phase
 	var fan := ph == Tasting.Phase.FAN or ph == Tasting.Phase.SELFIE or ph == Tasting.Phase.CARD
-	for x: float in [_you_x(), _kebabulo_x(), _zbyszek_x()] + ([_fan_x] if fan else []):
+	for x: float in [_you_x(), _kebabulo_x()] + ([_fan_x] if fan else []):
 		_u(x - 8, FEET - 0.5, 16, 1.5, Color(0.1, 0.05, 0.15, 0.3))
 		_u(x + 4, FEET, 30, 1.5, Color(0.1, 0.05, 0.15, 0.14))
-	if fan and ph == Tasting.Phase.CARD:
+	_u(_zbyszek_x() - 10, ZB_FEET - 0.5, 20, 2, Color(0.1, 0.05, 0.15, 0.3))
+	if fan:
 		_fan()
-	_zbyszek()
-	if fan and ph != Tasting.Phase.CARD:
-		_fan()
-	_kebabulo()
+	# the player behind Kebabulo: they overlap now and his kebab must stay in sight
 	_you()
+	_kebabulo()
+	# Zbyszek last: the foreground figure, nearer and bigger, cut by the right edge (row 3)
+	_zbyszek()
 
 
 ## A car side-on: two-tone body, framed glass with a glint, wheels with hubs, the lamps.
@@ -1199,8 +1358,8 @@ func _tram(x: float, y: float) -> void:
 	_u(x + 49.5, y - 2.5, 1, 1.5, INK)
 
 
-## The Palm on its island: grass and kerb, the trunk in rings (lit left, shaded right), fronds as
-## stepped strips with leaflets, the dates; it sways by whole pixels.
+## The Palm on its island: grass and kerb, the trunk in rings (lit left, shaded right), nine fronds as
+## stepped arcs with a saw-tooth edge, the dates; it sways by whole pixels.
 func _palm() -> void:
 	var x := _palm_x()
 	var base := PAVE_Y - 8.0
@@ -1228,28 +1387,31 @@ func _palm() -> void:
 	var sway := roundf(sin(_t * 0.9) * 1.0 * PX) / PX
 	var cx := x + 3.0 + sway
 	var droop := 0.5 if fmod(_t, 2.4) < 1.2 else 0.0
-	# the fronds behind first (darker), then the front ones; each a rib of stepped rects with
-	# leaflets hanging under it, the tips drooping
-	for layer in 2:
-		for f in 6:
-			var a := -PI * 1.1 + (float(f) + 0.5 * layer) * PI * 1.2 / 5.5
+	# the crown (Fable's critique 2026-11-26, section 2 row 11): nine fronds as stepped arcs 3 units
+	# thick, silhouette first: the four behind in the dark green, the five in front in the base green
+	# lit along their top, a saw-tooth lower edge for the leaflets, no outline per step
+	for pass_i in 2:
+		for i in range(1 - pass_i, 9, 2):
+			var front := pass_i == 1
+			var a := -PI - 0.3 + float(i) * (PI + 0.6) / 8.0
 			var dx := cos(a)
 			var dy := sin(a)
-			var length := 9 + (f + layer * 3) % 4 - (2 if absf(dx) < 0.35 else 0)
-			var shade: Array = [FROND[1], FROND[1].darkened(0.2), FROND[0]] if layer == 0 else FROND
-			for k in length:
+			var steps := 4 + int(roundf(absf(dx) * 6.0))
+			var body: Color = FROND[0] if front else FROND[1]
+			var prev := top
+			for k in steps:
 				var fx := roundf((cx + dx * k * 3.0) * PX) / PX
-				var fy := roundf((top + dy * k * 2.4 + k * k * (0.16 + absf(dx) * 0.1) + (droop if k > length - 3 else 0.0)) * PX) / PX
-				var th := 2.0 if k < length - 3 else 1.5
-				_u(fx - 1.5, fy - 0.5, 4, th + 1, OUT)
-				_u(fx - 1, fy, 3, th, shade[2] if k % 3 == 0 and layer == 1 else shade[0])
-				_u(fx - 1, fy + th - 0.5, 3, 0.5, shade[1])
-				if k > 1 and k % 2 == 0:
-					var ll := 1.5 + minf(k, 6) * 0.25
-					_u(fx - 1, fy + th, 0.5, ll, shade[1])
-					_u(fx + 1, fy + th, 0.5, ll - 0.5, shade[0])
-				elif k > 1:
-					_u(fx, fy - 1, 0.5, 1, shade[2])
+				var fy := roundf((top + dy * k * 2.6 + k * k * (0.10 + absf(dx) * 0.07) + (droop if k >= steps - 2 else 0.0)) * PX) / PX
+				var th := 3.0 if k < steps - 2 else (2.0 if k == steps - 2 else 1.5)
+				# a step reaches back to the last one's row: the arc stays one piece where it is steep
+				var y0 := minf(fy, prev) if k > 0 else fy
+				var y1 := maxf(fy + th, (prev + 1.0) if k > 0 else fy + th)
+				_u(fx - 1.5, y0, 3.5, y1 - y0, body)
+				if front and k < steps - 1:
+					_u(fx - 1.5, fy, 3.5, 1, FROND[2])
+				if k > 0 and absf(dx) > 0.3:
+					_u(fx - 1.5 + (0.0 if k % 2 == 0 else 1.5), y1, 1.5, 1, body)
+				prev = fy
 	_u(cx - 3, top - 1, 6, 4, OUT)
 	_u(cx - 2.5, top - 0.5, 5, 3, FROND[1])
 	_u(cx - 2, top + 2, 1.5, 1.5, Color("#c8a020"))
@@ -1880,20 +2042,26 @@ func _head(cx: float, hy: float, hh: float, skin: Array, hair: String, hair_c: C
 	# the hair (or the cap) and the beard
 	match hair:
 		"cap_fwd":
-			# short neat hair above the ear, a baseball cap hugging the head, its bill forward
+			# short neat hair above the ear; a baseball cap hugging the head (Fable's critique row 10:
+			# it read as hair): the back panels CAP[0], the front panel (9 px) CAP[2] with a 3x3 gold
+			# kebab-spit patch, a button on top; the brim 3 px thick and 15 long, its top row lit, its
+			# underside dark and its 1 px shadow across the forehead
 			_q(l - 1, hy + 2, 4, 6, HAIR_K)
-			_q(l, hy - 5, hw, 7, CAP[0])
-			_q(l + 2, hy - 7, hw - 4, 2, CAP[0])
 			_q(l + 6, hy - 8, hw - 12, 1, CAP[0])
-			_q(l + hw - 4, hy, 13, 2, CAP[0])
+			_q(l + 2, hy - 7, hw - 4, 2, CAP[0])
+			_q(l, hy - 5, hw, 7, CAP[0])
+			_q(l + hw * 0.5 - 1, hy - 10, 3, 2, CAP[2])
+			_q(l + hw - 2, hy - 1, 15, 3, CAP[0])
 			_detail(true)
-			_qs(_sx(l, hw) + 2, hy - 6, 8, 1, CAP[2])
+			_q(l + hw - 9, hy - 7, 7, 1, CAP[2])
+			_q(l + hw - 9, hy - 6, 9, 5, CAP[2])
+			_q(l + hw - 10, hy - 7, 1, 6, CAP[1])
+			_q(l + hw - 7, hy - 5, 3, 3, GOLD)
+			_q(l + hw - 6, hy - 5, 1, 3, AMBER)
 			_qs(_sx(l, hw) + 1, hy - 5, 1, 4, CAP[2])
-			_q(l + hw * 0.5 - 1, hy - 9, 2, 1, CAP[2])
-			_q(l + hw * 0.5 + 2, hy - 7, 1, 7, CAP[1])
-			_q(l + hw - 4, hy, 13, 1, CAP[2])
-			_q(l + 3, hy + 2, hw - 6, 1, skin[1])
-			_q(l + hw - 2, hy + 2, 8, 1, Color(0, 0, 0, 0.18))
+			_q(l + hw - 2, hy - 1, 15, 1, CAP_LIT)
+			_q(l + hw - 2, hy + 1, 15, 1, CAP[1])
+			_q(l + 2, hy + 2, hw - 2, 1, skin[1])
 			_detail(false)
 		"messy":
 			_q(l - 1, hy - 4, hw + 2, 8, hair_c)
@@ -2155,7 +2323,8 @@ func _zbyszek() -> void:
 		face["talk"] = talk
 	_person({"x": _zbyszek_x(), "f": -1, "kind": "zbyszek", "top": CHARCOAL, "legs": DARK_JEANS, "shoe": Color("#c9d2d8"), "sole": Color("#6b737a"),
 			"skin": SKIN_FAIR, "tw": 28.0, "th": 64.0, "ll": 64.0, "hair": "short", "hair_c": Color("#e2c060"), "face": face,
-			"front": "out", "back": back, "hold_f": "gimbal", "bob": 1.0 if ph == Tasting.Phase.CHEW else 0.0, "seed": 2.1})
+			"front": "out", "back": back, "hold_f": "gimbal", "bob": 1.0 if ph == Tasting.Phase.CHEW else 0.0, "seed": 2.1,
+			"s": ZB_S, "feet": ZB_FEET})
 
 
 ## The fan: a teen in a raspberry puffer and a mustard beanie; walks in from the right, asks, hops at
@@ -2484,31 +2653,32 @@ func _big_face(cx: float, top: float, s: float, st: Dictionary, clip: Rect2) -> 
 	B.call(4, 3, 20, 2, SKIN_LIGHT[2])
 	B.call(2, 0, 60, 3, SKIN_LIGHT[1])
 	_detail(false)
-	# short neat hair at the temples, a baseball cap worn forward: the crown hugging the head, the
-	# bill seen from the front (its lit top, its edge lower in the middle), its shadow on the brow
+	# short neat hair at the temples, a baseball cap worn forward (Fable's critique row 10): the
+	# crown in two tones (the front panel CAP[2] between its seams, the gold kebab-spit patch, the
+	# button on top), the brim seen from the front as a band 4 px wider than the head each side, its
+	# lit top row and dark underside, lower in the middle, its 2 px shadow across the brows
 	B.call(-1, 2, 4, 12, HAIR_K)
 	B.call(61, 2, 4, 12, HAIR_K)
 	B.call(0, -10, 64, 10, CAP[0])
 	B.call(4, -14, 56, 4, CAP[0])
 	B.call(12, -17, 40, 3, CAP[0])
-	B.call(29, -19, 6, 2, CAP[0])
-	B.call(0, 0, 64, 3, CAP[0])
-	B.call(6, 0, 52, 6, CAP[0])
-	B.call(11, 6, 42, 2, CAP[0])
+	B.call(29, -21, 6, 4, CAP[2])
+	B.call(-4, 0, 72, 5, CAP[0])
+	B.call(8, 5, 48, 2, CAP[0])
 	_detail(true)
-	B.call(7, -15, 16, 2, CAP[2])
+	B.call(17, -16, 30, 16, CAP[2])
+	B.call(16, -16, 1, 16, CAP[1])
+	B.call(47, -16, 1, 16, CAP[1])
 	B.call(2, -11, 3, 9, CAP[2])
-	B.call(31, -18, 2, 18, CAP[1])
-	B.call(14, -14, 1, 14, CAP[1])
-	B.call(49, -14, 1, 14, CAP[1])
 	B.call(54, -12, 10, 12, CAP[1])
-	B.call(6, 0, 52, 4, Color("#3e3d4c"))
-	B.call(8, 0, 24, 1, Color("#5e5d70"))
-	B.call(6, 4, 52, 1, CAP[2])
-	B.call(11, 7, 42, 1, CAP[1])
-	B.call(3, 3, 3, 4, SKIN_LIGHT[1])
-	B.call(58, 3, 3, 4, SKIN_LIGHT[1])
-	B.call(4, 8, 56, 2, SKIN_LIGHT[1])
+	B.call(28, -12, 8, 2, GOLD)
+	B.call(29, -10, 6, 2, GOLD)
+	B.call(30, -8, 4, 2, GOLD)
+	B.call(31, -13, 2, 9, AMBER)
+	B.call(-4, 0, 72, 1, CAP_LIT)
+	B.call(-4, 4, 72, 1, CAP[1])
+	B.call(8, 6, 48, 1, CAP[1])
+	B.call(0, 7, 64, 2, SKIN_LIGHT[1])
 	_detail(false)
 	# the brows, the eyes, the nose, the blush
 	var brows: float = st.get("brows", 0.0)
@@ -2652,13 +2822,14 @@ func _particles(dt: float) -> void:
 
 ## Hearts and little kebabs rising up the right edge, as tiny pixel sprites.
 func _floaters_draw() -> void:
-	var right := W - 7.0
+	var cr := cam_rect()
+	var right := cr.end.x - 7.0
 	for f: Dictionary in _floaters:
 		var t: float = f["t"]
 		if t < 0.0 or t > 1.4:
 			continue
 		var px := roundf((right + float(f["x"]) + (1.0 if int(t * 4.0) % 2 == 0 else -1.0)) * PX)
-		var py := roundf((H - 34.0 - t * 80.0) * PX)
+		var py := roundf((cr.end.y - 34.0 - t * 80.0) * PX)
 		var kind: int = f["kind"]
 		var rows: Array = HEART if kind < 2 else MINI_KEBAB
 		for ry in rows.size():
@@ -2701,10 +2872,11 @@ func _draw_ui() -> void:
 		_caption(p)
 	else:
 		_chat(p, left)
+	var bubble := bubble_layout(left, right)
 	if ph == Tasting.Phase.DRUM or ph == Tasting.Phase.GRADE:
-		_scoreboard(p)
-	if tasting.line[0] != "" and ph != Tasting.Phase.CARD:
-		_line(p, left, right)
+		_scoreboard(p, scoreboard_rect(bubble, left))
+	if not bubble.is_empty():
+		_line(p, bubble, right)
 	if ph == Tasting.Phase.SELFIE:
 		_selfie_flash(p)
 	_top_chips(p, left, right)
@@ -2732,7 +2904,8 @@ func _top_chips(p: Kit, left: float, right: float) -> void:
 		p.rect(px, py, Kit.text_w(pl) + 8, 13, Color(Kit.INK, 0.86))
 		p.text(pl, px + 4, py + 1, Kit.GO)
 	if tasting.phase != Tasting.Phase.MLASK:
-		p.text(_w("channel"), left + 6, 21, Color(Kit.LINE, 0.8), 1, false, true)
+		# the credit on its own chip (Fable's critique row 14: white on pale stone did not read)
+		p.chip(left + 4, 21, _w("channel"), Kit.GOLD, "", 0.0, Kit.ALERT)
 	if tasting.phase < Tasting.Phase.CARD:
 		var label := _w("skip")
 		var sw := Kit.text_w(label) + 10.0
@@ -2842,27 +3015,26 @@ static func caption_scale(text: String, w: float) -> int:
 	return 3 if Kit.text_w(shown(text), 3) + 24 <= w - 24 else 2
 
 
-## The speaker's line bottom right (the chat keeps the left), the name on its tab.
-func _line(p: Kit, left: float, right: float) -> void:
-	var bw := line_w()
-	var bx := right - bw
-	var lines := Kit.wrap(_pick(tasting.line), int(bw) - 10)
-	var by := H - 8.0 - lines.size() * 10.0 - 6.0
-	var name := _w("name_" + tasting.who) if tasting.who != "" else ""
+## The speaker's line in a bubble above the speaker's head (Fable's critique row 4: it covered the
+## legs bottom right), its tail stepping down toward the mouth; the name on its tab; the chat keeps
+## the bottom left. The tap hint sits in the bottom right corner.
+func _line(p: Kit, b: Dictionary, right: float) -> void:
+	var r: Rect2 = b["rect"]
+	var tip: Vector2 = b["tip"]
+	var name := _w("name_" + tasting.who)
 	var nc := Kit.AMBER if tasting.who == "kebabulo" else (Color("#f47aa6") if tasting.who == "fan" else Kit.THEM)
-	var tail := bx + 20.0
-	match tasting.who:
-		"kebabulo":
-			tail = clampf(_kebabulo_x(), bx + 8.0, bx + bw - 8.0)
-		"zbyszek":
-			tail = clampf(_zbyszek_x(), bx + 8.0, bx + bw - 8.0)
-		"fan":
-			tail = clampf(_fan_x, bx + 8.0, bx + bw - 8.0)
-	p.bubble(bx, by, bw, name, lines, tail, nc, false)
+	var tx := clampf(tip.x, r.position.x + 6.0, r.end.x - 6.0)
+	p.bubble(r.position.x, r.position.y, r.size.x, name, b["lines"], tx, nc, true)
+	# the tail on from the kit's 4-row stub to the tip: two units wide, one row a step
+	var y0 := r.end.y + 3.0
+	var rows := int(tip.y - y0)
+	for i in rows:
+		var k := float(i + 1) / float(rows)
+		p.rect(roundf(lerpf(tx, tip.x, k)) - (1.0 if k < 0.6 else 0.0), y0 + i, 2.0 if k < 0.6 else 1.0, 1, Color(Kit.INK, 0.94))
 	var ph := tasting.phase
 	if (ph == Tasting.Phase.HELLO or ph == Tasting.Phase.VERDICT or ph == Tasting.Phase.GRADE or ph == Tasting.Phase.FAN) and tasting.t > Tasting.TAP_S and fmod(_t, 1.0) < 0.7:
 		var hint := _w("tap") + " \u2192"
-		p.text(hint, right - Kit.text_w(hint) - 4, by - 10, Kit.GOLD, 1, false, true)
+		p.text(hint, right - Kit.text_w(hint) - 4, H - 18, Kit.GOLD, 1, false, true)
 
 
 ## The line's bubble width.
@@ -2880,13 +3052,23 @@ static func chat_line_w(name: String, text: String) -> float:
 	return 4.0 + Kit.text_w(name) + Kit.text_w(shown(text)) + 12.0
 
 
+## Where the scoreboard stands: the middle, or left of his bubble when the middle would meet it.
+func scoreboard_rect(bubble: Dictionary, left: float) -> Rect2:
+	var r := Rect2(roundf(W * 0.5 - 60.0), 30.0, 120.0, 46.0)
+	if not bubble.is_empty():
+		var b: Rect2 = bubble["rect"]
+		if r.grow(4.0).intersects(b.grow_individual(0, 8, 0, 0)):
+			r.position.x = roundf(maxf(left, b.position.x - 8.0 - r.size.x))
+	return r
+
+
 ## The pixel scoreboard: the digits rolling, then the grade; 11 cracks it and a digit falls.
-func _scoreboard(p: Kit) -> void:
-	var bw := 120.0
-	var bh := 46.0
-	var x := roundf(W * 0.5 - bw * 0.5)
+func _scoreboard(p: Kit, at: Rect2) -> void:
+	var bw := at.size.x
+	var bh := at.size.y
+	var x := at.position.x
 	var slam := 0.0 if Access.calm or tasting.phase != Tasting.Phase.DRUM else roundf((1.0 - _pop(tasting.t / 0.2)) * -40.0)
-	var y := 30.0 + slam
+	var y := at.position.y + slam
 	p.rect(x + 2, y + 2, bw, bh, Color(Kit.VOID, 0.5))
 	p.card(x, y, bw, bh, Color(Kit.INK, 0.96), Kit.GOLD)
 	var txt := tasting.board_text()
