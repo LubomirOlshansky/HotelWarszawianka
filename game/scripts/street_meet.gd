@@ -2723,6 +2723,7 @@ func _shift(how: String, k := 1.0) -> void:
 func _drag_end(won: bool, how: String) -> void:
 	stage = Stage.RESULT
 	drag_won = won
+	result = Result.GOLD if won else Result.SILVER  # Darek's chapter: the drag won is gold, lost silver
 	_restore_car()
 	hud.hide_pill()
 	hud.hide_banner()

@@ -29,6 +29,7 @@ extends Node
 
 const PostHogScript := preload("res://addons/posthog/posthog.gd")
 const PostHogConfigScript := preload("res://addons/posthog/posthog_config.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 
 ## The project's token and host, written on the Mac (gitignored; data/*.json goes into the export).
 const KEY_PATH := "res://data/stats_key.json"
@@ -64,6 +65,15 @@ const EVENTS := {
 	"activity_start": {"activity": TYPE_STRING, "job": TYPE_BOOL, "t_play_s": TYPE_INT},
 	"activity_end": {"activity": TYPE_STRING, "job": TYPE_BOOL, "how": TYPE_STRING, "duration_s": TYPE_INT, "t_play_s": TYPE_INT},
 	"chase_end": {"how": TYPE_STRING, "t_play_s": TYPE_INT},
+	## The story funnel (plan v3 H, fix-plan v2 PR 2; median session 1.8 min): every answer to a
+	## ringing call (`id` the questline it invites to, or the activity's tag for a plain job; `choice`
+	## taken, declined, rang_out), and each chapter's start and result (`n` its number, `order` the
+	## chapters done before it, `result` silver or gold). A run that ends with no result (bounced,
+	## out, quit) shows in activity_end only, so the friend's next call is the retry.
+	"call": {"id": TYPE_STRING, "activity": TYPE_STRING, "choice": TYPE_STRING, "t_play_s": TYPE_INT},
+	"chapter_start": {"id": TYPE_STRING, "n": TYPE_INT, "order": TYPE_INT, "replay": TYPE_BOOL, "t_play_s": TYPE_INT},
+	"chapter_done": {"id": TYPE_STRING, "n": TYPE_INT, "order": TYPE_INT, "result": TYPE_STRING, "replay": TYPE_BOOL,
+			"duration_s": TYPE_INT, "t_play_s": TYPE_INT},
 	"discover": {"kind": TYPE_STRING, "id": TYPE_STRING, "t_play_s": TYPE_INT},
 	"garage": {"action": TYPE_STRING, "id": TYPE_STRING},
 	"heli_landed": {"t_play_s": TYPE_INT},
@@ -347,6 +357,8 @@ func watch(ctx: Dictionary) -> void:
 	if activities != null and activities.has_signal("run_started"):
 		activities.run_started.connect(_on_run_started)
 		activities.run_ended.connect(_on_run_ended)
+		if activities.has_signal("call_answered"):
+			activities.call_answered.connect(_on_call)
 	var police: Object = ctx.get("police")
 	if police != null:
 		police.chase_ended.connect(func(how: String) -> void: track("chase_end", {"how": how, "t_play_s": _play}))
@@ -568,6 +580,11 @@ func _on_run_started(a: Object) -> void:
 	if bool(a.get("is_job")) and _first_time("job_start"):
 		track("first_job", {"stage": "start", "activity": str(a.get("tag")), "t_play_s": _play})
 	track("activity_start", {"activity": str(a.get("tag")), "job": bool(a.get("is_job")), "t_play_s": _play})
+	var id := str(a.get("run_story"))
+	var n := StoryArc.number(id)
+	if n > 0:
+		_chapter_replay = _chapter_done(id)
+		track("chapter_start", {"id": id, "n": n, "order": _chapters_done(), "replay": _chapter_replay, "t_play_s": _play})
 
 
 func _on_run_ended(a: Object, how: String, seconds: float) -> void:
@@ -577,6 +594,36 @@ func _on_run_ended(a: Object, how: String, seconds: float) -> void:
 		_runs += 1
 	track("activity_end", {"activity": str(a.get("tag")), "job": bool(a.get("is_job")), "how": how,
 			"duration_s": seconds, "t_play_s": _play})
+	var id := str(a.get("ended_story"))
+	var res := int(a.get("ended_result")) if a.get("ended_result") != null else 0
+	var n := StoryArc.number(id)
+	if how == "done" and n > 0 and res > 0:
+		# `order`: the chapters done before this one (it is already counted in the save by now).
+		track("chapter_done", {"id": id, "n": n, "order": maxi(0, _chapters_done() - (0 if _chapter_replay else 1)),
+				"result": result_name(res), "replay": _chapter_replay, "duration_s": seconds, "t_play_s": _play})
+
+
+## activity.gd's Result as the stats' word: 0 none, 1 silver, 2 gold.
+static func result_name(res: int) -> String:
+	return ["none", "silver", "gold"][clampi(res, 0, 2)]
+
+
+## The answer to a ringing call (activities.gd `call_answered`).
+func _on_call(a: Object, choice: String) -> void:
+	var id := str(a.call("invite_id")) if a.has_method("invite_id") else ""
+	track("call", {"id": id if id != "" else str(a.get("tag")), "activity": str(a.get("tag")), "choice": choice, "t_play_s": _play})
+
+
+## The chapter under way was done before it started (a replay by the player's choice).
+var _chapter_replay := false
+
+
+func _chapter_done(id: String) -> bool:
+	return wallet != null and StoryArc.is_done(id, wallet.intro, wallet.jobs)
+
+
+func _chapters_done() -> int:
+	return StoryArc.done_count(wallet.intro, wallet.jobs) if wallet != null else 0
 
 
 func _on_setting(key: String, value: Variant) -> void:
