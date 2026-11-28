@@ -31,14 +31,16 @@ folds and the camera's range).
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| roof plan | 27 m octagon, 165 x 202 m with 21 m cut corners | a full rectangle about 160 x 200 m, square corners, ridges at the edge | model: rectangle 160 x 200 m (LEGIA_ROOF), corners not cut |
-| roof heights | one height, 27 m | eave valleys about 22.5 m, ridges and the inner fold line about 27 m | model: valleys 22.5, ridges 27 (corners 27.6), fold line 27.5, hole 26.6 |
-| roof hole | the 5.4 m outline's hole, about 80 x 124 m | the same, inside a dark band about 10 m wide | model: hole 80 x 124 m, band to 100 x 144 m |
-| facade | the octagon, 152 x 193 m | the octagon's long edges under the eave valleys; cut corners under the roof's square corners | kept: concourse and glass corners on the octagon; the upper band on the valleys' rectangle |
-| podium deck | 5.4 m outline, about 176 x 211 m | the plaza and the north podium at about 7.5 m | model: deck 175.5 x 211 m at 7.5 m (the DTM agrees: 7.4 m) |
-| main stand (west) | 20 m outline, 8 x 114 m out of the octagon | three storeys to about 14.5 m, a set-back top to 16.5 m | model: 14.5 m + parapet 16.5 m (the map's 20 m is the stand behind it) |
-| fascia | none | a white band about 10.5 m over the deck | model: 17 to 18 m |
-| first build's tents | 31.5 m peaks | none (folded plates, highest 27 m) | removed |
+| roof plan | 27 m octagon, 165 x 202 m with 21 m cut corners | a full rectangle about 160 x 200 m, square corners, ridges at the edge | fixed: rectangle 160 x 200 m (LEGIA_ROOF), corners not cut |
+| roof heights | one height, 27 m | eave valleys about 22.5 m, ridges and the inner fold line about 27 m | fixed: valleys 22.5, ridges 27 (corners 27.6), fold line 27.5, hole 26.6 |
+| roof hole | the 5.4 m outline's hole, about 80 x 124 m | the same, inside a dark band about 10 m wide | match: hole 80 x 124 m, band to 100 x 144 m |
+| facade | the octagon, 152 x 193 m | the octagon's long edges under the eave valleys; cut corners under the roof's square corners | match: concourse and glass corners on the octagon; the upper band on the valleys' rectangle |
+| podium deck | 5.4 m outline, about 176 x 211 m | the plaza and the north podium at about 7.5 m | fixed: deck 175.5 x 211 m at 7.5 m (the DTM agrees: 7.4 m) |
+| main stand (west) | 20 m outline, 8 x 114 m out of the octagon | three storeys to about 14.5 m, a set-back top to 16.5 m | fixed: 14.5 m + parapet 16.5 m (the map's 20 m is the stand behind it) |
+| fascia | none | a white band about 10.5 m over the deck | fixed: a white band at 17 to 18 m |
+| deck slivers | four 5.4 m parts of 2 to 300 m2 at the deck's edge (1051,1549; 1062,1435; 1147,1394; 1239,1446) | the deck's own edge, no volume of their own | match: inside the deck prism, nothing drawn apart |
+| two huts (east) | 4.3 m, 3 x 2 m each, at 1235,1463 and 1238,1428 | two small kiosks on the east plaza past the deck | not ours: outside the zone, the city's own building pass draws them |
+| first build's tents | 31.5 m peaks | none (folded plates, highest 27 m) | fixed: removed |
 
 Neighbours in the zone, checked on the top view: the training pitches and the two air domes to
 the west and south-west, the Łazienkowska car park to the north and the east plaza's lawns stay
