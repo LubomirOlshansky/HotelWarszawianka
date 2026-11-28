@@ -61,6 +61,8 @@ const NEW_KEY := "qnew_"
 ## The wallet intro key prefix of a questline played to its end (F 2026-11-25: its friend never phones
 ## again; the QUESTS screen and the start spot still start it on purpose).
 const DONE_KEY := "qdone_"
+## A questline won, not only finished (story_arc.gd's GOLD_KEY, the same key).
+const GOLD_KEY := "qgold_"
 const ICONS := {"kebab": "kebab", "ride": "ride", "call": "rescue", "rescue": "rescue", "sloik": "jars", "lezak": "scooter",
 		"trend": "trend", "mlask": "foodvan", "drop": "drop", "peacock": "peacock", "cassette": "cassette", "garage": "garage", "crawl": "club",
 		"boat": "boat", "rave": "rave", "smola": "club", "dekalog": "film_tour", "kawa": "coffee", "padel": "padel",
@@ -136,6 +138,20 @@ static func is_done(intro: Dictionary, id: String) -> bool:
 static func mark_done(intro: Dictionary, id: String) -> void:
 	intro[DONE_KEY + id] = 1
 	intro.erase(NEW_KEY + id)
+
+
+## A questline's run ended with a result (activity.gd `finish`, fix-plan v2 "done means done"): done
+## (`qdone_<id>`, silver or gold), or with `gold` won (`qgold_<id>`, story_arc.gd GOLD_KEY; a replay's
+## win too). True when it wrote a new mark (the caller saves).
+static func mark_result(intro: Dictionary, id: String, gold: bool) -> bool:
+	var key := (GOLD_KEY if gold else DONE_KEY) + id
+	if intro.has(key):
+		return false
+	if gold:
+		intro[key] = 1
+	else:
+		mark_done(intro, id)
+	return true
 
 
 ## A questline's call was turned down or rang out (activity.gd `declined`): mark it NEW in QUESTS in

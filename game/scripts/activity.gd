@@ -116,6 +116,8 @@ var my_turn: Callable = func() -> bool: return true
 var on_start: Callable
 var on_end: Callable
 var on_ring: Callable
+## The call card's answer, with the choice: "taken", "declined" or "rang_out" (play_stats.gd `call`).
+var on_call: Callable
 ## 2026-11-17 (F's QUESTS screen): the questlines this activity starts, id -> [pl, en] name
 ## (main.gd `_build_stories` fills it from the story defs). The call card says which one the friend
 ## invites to ("Invites you: ...", `_invite`); empty for a plain side job.
@@ -127,8 +129,25 @@ var declined: Callable
 ## questline's friend never phones by the clock again (`_ring_turn`); the QUESTS screen's PHONE
 ## button and the start spot still start it, because the player chose it (F 2026-11-25).
 var story_closed: Callable
-## Called with the questline's id when its run ends done (`finish`): main.gd saves `qdone_<id>`.
+## Called with the questline's id when its run ends done (`finish`) with a result (SILVER or GOLD):
+## main.gd saves `qdone_<id>`.
 var story_finished: Callable
+## Called with the questline's id when its run ends GOLD (`finish`, after `story_finished`): main.gd
+## saves `qgold_<id>` (story_arc.gd GOLD_KEY), on a replay too.
+var story_gold: Callable
+## How the run under way ends for its questline (fix-plan v2, "done means done", F 2026-11-27):
+## NONE writes nothing (bounced at a door, out of a race, a free ride, the marina left: the friend
+## rings again later), SILVER finishes it (a loss still counts), GOLD finishes it won. `start` sets it
+## to `default_result`; a subclass sets `result` where the run's outcome is known.
+enum Result { NONE, SILVER, GOLD }
+var result := Result.SILVER
+## What `start` resets `result` to: SILVER, so a lane that never sets it keeps the old behaviour (any
+## finish counts); NONE for a run that counts only once it reaches its result (the boat race).
+var default_result := Result.SILVER
+## The last run's questline and result, kept after `finish` clears `run_story` (play_stats.gd's
+## `chapter_done`, read in the director's `run_ended`).
+var ended_story := ""
+var ended_result := Result.NONE
 ## The questline the run under way belongs to ("" a plain job, or a run that does not count: a stranger's tow).
 var run_story := ""
 ## Testing aid: calls at any hour.
@@ -351,6 +370,8 @@ func _process(dt: float) -> void:
 		Phase.RING, Phase.OFFER:
 			if _t > card_life:
 				_hide_own_card()
+				if phase == Phase.RING:
+					_call_said("rang_out")
 				_declined()
 				_refused(true)
 				_end(call_cool * 0.5)
@@ -517,6 +538,9 @@ func start() -> void:
 	_run_t = 0.0
 	end_how = "ended"
 	run_story = _invite_id()
+	result = default_result
+	ended_story = ""
+	ended_result = Result.NONE
 	_card_up = false
 	if on_start.is_valid():
 		on_start.call()
@@ -592,6 +616,7 @@ func card_pressed(index: int) -> void:
 	match phase:
 		Phase.RING:
 			_hide_own_card()
+			_call_said("taken" if index == 0 else "declined")
 			if index == 0:
 				_offer()
 			else:
@@ -655,12 +680,24 @@ func drop(by_player: bool) -> void:
 
 
 ## The run is over and its last card closed.
+## A questline's run writes its result here (`result`): NONE nothing, so the friend rings again; SILVER
+## `story_finished`; GOLD both `story_finished` and `story_gold`.
 func finish() -> void:
 	end_how = "done"
-	if run_story != "" and story_finished.is_valid():
+	ended_story = run_story
+	ended_result = result if run_story != "" else Result.NONE
+	if run_story != "" and result != Result.NONE and story_finished.is_valid():
 		story_finished.call(run_story)
+	if run_story != "" and result == Result.GOLD and story_gold.is_valid():
+		story_gold.call(run_story)
 	run_story = ""
 	_end(call_cool)
+
+
+## The answer to a ringing call, for the director (play_stats.gd `call`).
+func _call_said(choice: String) -> void:
+	if on_call.is_valid():
+		on_call.call(choice)
 
 
 ## Back to idle, the next call `cool` s away. Everything this activity put up comes down here,
@@ -705,6 +742,11 @@ func _invite() -> Array:
 
 
 ## The questline's id `_invite` names, or "".
+## The questline this activity's call or offer invites to now ("" for a plain job): for the stats.
+func invite_id() -> String:
+	return _invite_id()
+
+
 func _invite_id() -> String:
 	var quest := _invite()
 	for id: String in invites:

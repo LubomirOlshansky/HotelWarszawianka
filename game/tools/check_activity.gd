@@ -194,6 +194,7 @@ func _go() -> void:
 	_phases()
 	_clock()
 	_closed_story()
+	_story_results()
 	_cards()
 	_target_and_end()
 	_refusals_and_looks()
@@ -313,6 +314,51 @@ func _closed_story() -> void:
 	a.start()
 	a.finish()
 	_expect(finished == ["boat"], "a plain job (no questline) reports nothing: %s" % [finished])
+
+
+## Done means done (fix-plan v2): a run's `result` decides what its questline writes. NONE nothing (the
+## friend rings again), SILVER `story_finished` only, GOLD both; `start` resets it to `default_result`.
+func _story_results() -> void:
+	var hud := _hud()
+	var a := _probe(hud)
+	a.invites["boat"] = ["Łódź", "Boat"]
+	var finished: Array = []
+	var gold: Array = []
+	a.story_finished = func(id: String) -> void: finished.append(id)
+	a.story_gold = func(id: String) -> void: gold.append(id)
+	a.start()
+	_expect(a.result == Activity.Result.SILVER and a.run_story == "boat", "start(): the result is the default, silver")
+	a.finish()
+	_expect(finished == ["boat"] and gold.is_empty(), "silver: finished, not gold (%s, %s)" % [finished, gold])
+	_expect(a.ended_story == "boat" and a.ended_result == Activity.Result.SILVER, "the ended run keeps its questline and result")
+	a.start()
+	a.result = Activity.Result.GOLD
+	a.finish()
+	_expect(finished == ["boat", "boat"] and gold == ["boat"], "gold: finished and gold (%s, %s)" % [finished, gold])
+	a.start()
+	a.result = Activity.Result.NONE
+	a.finish()
+	_expect(finished.size() == 2 and gold.size() == 1 and a.ended_result == Activity.Result.NONE, "none: nothing written")
+	a.default_result = Activity.Result.NONE
+	a.start()
+	_expect(a.result == Activity.Result.NONE, "start() takes default_result")
+	a.finish()
+	_expect(finished.size() == 2, "a run with a NONE default that never set a result writes nothing")
+	a.start()
+	a.drop(true)
+	_expect(finished.size() == 2 and a.ended_story == "", "a dropped run writes nothing and keeps no ended questline")
+	# The call's answers for the stats.
+	var said: Array = []
+	a.on_call = func(choice: String) -> void: said.append(choice)
+	a.ring()
+	hud.press(1)
+	a.ring()
+	_run(a, a.card_life + 0.3)
+	a.ring()
+	hud.press(0)
+	_expect(said == ["declined", "rang_out", "taken"], "the call's answers: %s" % [said])
+	hud.press(1)
+	_expect(a.invite_id() == "boat", "invite_id(): the questline the call invites to")
 
 
 func _clock() -> void:
