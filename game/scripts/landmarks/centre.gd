@@ -5561,7 +5561,7 @@ func _tr_crane(c: Array) -> void:
 	_ubox(jl * 0.55 - 0.6, jl * 0.55 + 0.6, -0.4, 0.4, g + h + 0.4, g + h + 1.0, Color("#3c3f43"), M_STONE)
 	_tr_bar(jl * 0.55, 0.0, g + h + 0.4, jl * 0.55, 0.0, g + h * 0.45, 0.04, TR_REBAR)
 	_ubox(jl * 0.55 - 0.25, jl * 0.55 + 0.25, -0.25, 0.25, g + h * 0.45 - 0.6, g + h * 0.45, TR_YELLOW, M_STONE)
-	_prism(_rect(0.0, 0.0, 0.25, 0.25), apex, apex + 0.6, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
+	_red_lamp(_rect(0.0, 0.0, 0.25, 0.25), apex, apex + 0.6)
 	_mode = M_STONE
 	_tr_frame()
 

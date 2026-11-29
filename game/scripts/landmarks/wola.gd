@@ -1522,7 +1522,7 @@ func _noho_crane(c: Array) -> void:
 	var hook := _w(jl * 0.66, 0.0)
 	_prism(_square(hook, 0.05), g + h - 12.0, g + h + 1.0, Color("#2c2f33"), none, M_STONE)
 	_prism(_square(hook, 0.45), g + h - 13.0, g + h - 12.0, Color("#e2b33a"), Color("#e2b33a"), M_STONE, M_STONE)
-	_prism(_rect(0.0, 0.0, 0.25, 0.25), g + h + 8.0, g + h + 8.6, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
+	_red_lamp(_rect(0.0, 0.0, 0.25, 0.25), g + h + 8.0, g + h + 8.6)
 	_mode = M_STONE
 	_d19_frame_set()
 
