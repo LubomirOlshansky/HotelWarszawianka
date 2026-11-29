@@ -27,6 +27,7 @@ const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
 		"nbp_centrala": 3000,
+		"auditorium_maximum": 2750,
 		"muzeum_niepodleglosci": 5000,
 		"muzeum_etnograficzne": 4400,
 		"crown_square": 4000, "crown_tower": 4000, "crown_point": 4000,
@@ -284,6 +285,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_nbp_centrala(s)
 		"muzeum_niepodleglosci":
 			marks._build_muzeum_niepodleglosci(s)
+		"auditorium_maximum":
+			marks._build_auditorium_maximum(s)
 		"muzeum_etnograficzne":
 			marks._build_muzeum_etnograficzne(s)
 		"hotel_kasztel", "hotel_canaletto", "hotel_starowka":

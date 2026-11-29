@@ -522,9 +522,9 @@ const INFO := {
 	"uw_mineralogiczny": ["Pawilon Mineralogiczny",
 			"Dawny pawilon minerałów, dziś poloniści.",
 			"The old minerals pavilion, now the Polish department."],
-	"auditorium_maximum": ["Auditorium Maximum",
-			"Największa aula kampusu, imienia Mickiewicza.",
-			"The campus's biggest hall, named after Mickiewicz."],
+	"auditorium_maximum": ["Auditorium Maximum Uniwersytetu Warszawskiego",
+			"Za portykiem mieści się aula im. Adama Mickiewicza.",
+			"Behind the portico is the Adam Mickiewicz lecture hall."],
 	"kazimierzowski": ["Pałac Kazimierzowski",
 			"Barokowy pałac w głębi kampusu, siedziba rektoratu.",
 			"A baroque palace deep in the campus, home of the rector's office."],
@@ -2200,6 +2200,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"stara_buw":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the front and flanks are ours
 				_build_stara_buw(s)
+			"auditorium_maximum":
+				_build_auditorium_maximum(s)
 			"uw_skarpa":
 				_id = 0  # the escarpment wall: no card, not on the picking grid
 				_build_uw_skarpa(s)
