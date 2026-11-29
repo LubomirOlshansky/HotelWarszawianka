@@ -247,6 +247,7 @@ const BUDGET := {
 	"wola_center": 5500,
 	"sienna_center": 3000,
 	"feniks": 2250,
+	"prosta_office": 3000,
 	"v_tower": 4300,
 	"dom_chlopa": 3000,  # 2026-11-16 from photos, over its street block: the wavy roof edge on every street front, GROMADKA, the HOTEL corner sign, KASYNO TRAF
 	"batalion_kilinski": 1100,  # 2026-11-16 from photos: the tilted granite slab, the white step and four stelae, the white blocks, five flower bowls
