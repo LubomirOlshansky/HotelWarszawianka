@@ -131,6 +131,10 @@ func set_on(value: bool) -> void:
 	if value == on:
 		return
 	on = value
+	# The night clock pins Evening while Promo Mode is open (night build plan section 1).
+	if game.tod != null:
+		game.tod.pin_evening = on
+		game.tod.update_night_share()
 	if on:
 		_build()
 		var c: Camera3D = game.cam

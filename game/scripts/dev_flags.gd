@@ -885,6 +885,9 @@ func parse_with(args: PackedStringArray) -> void:
 			start_weather = Weather.parse(arg.trim_prefix("--weather="))
 		elif arg.begins_with("--clock="):
 			live_clock = arg.trim_prefix("--clock=")
+		elif arg.begins_with("--night-share="):
+			var hws := arg.trim_prefix("--night-share=").split(",")
+			TimeOfDay.night_pin = Vector4(float(hws[0]), float(hws[1]) if hws.size() > 1 else 0.0, float(hws[2]) if hws.size() > 2 else 0.0, 0.0)
 		elif arg.begins_with("--date="):
 			live_date = int(arg.trim_prefix("--date="))
 		elif arg == "--game-clock":

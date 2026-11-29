@@ -8,6 +8,11 @@ global uniform float lights_on;
 global uniform float daylight;
 // The sky the glass reflects (sRGB): pale blue by day, pink at dusk, navy at night.
 global uniform vec3 sky_colour;
+// The night clock (time_of_day.gd night_share_at): the share of each class of window lit now,
+// (homes, work, shops, spare); 0.55 / 0.3 / 0.8 in the Evening, about 0.06 / 0.03 / 0.15 at 03:00.
+// A window rolls its rank once and lights while rank < share: whole office floors empty out by
+// the hour and at the weekend. `lights_on` still fades all of it in and out.
+global uniform vec4 night_share;
 
 // Street-lamp pools baked by tools/bake_lights.py: red = sodium lamps, green = LED lamps,
 // 160/255 = one lamp's full brightness. Loop 3d-2b: read per sector (city_maps.gdshaderinc).

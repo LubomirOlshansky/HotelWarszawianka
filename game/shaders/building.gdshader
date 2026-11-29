@@ -65,6 +65,11 @@ const vec3 WARM = vec3(1.0, 0.52, 0.2);
 const vec3 WARM_PALE = vec3(1.0, 0.72, 0.42);
 const vec3 COOL = vec3(0.62, 0.78, 1.0);
 const vec3 TV = vec3(0.22, 0.36, 1.0);
+// The night clock (night.gdshaderinc night_share) over its Evening values: 1 in the Evening, so
+// a window rule `rank < k * lights_on` written for the old always-Evening city becomes
+// `rank < k * hour_share.? * lights_on` and keeps its look at 19:00-22:00, then empties by the
+// hour (x homes, y work, z shops; the work column falls to a tenth at the weekend and at 03:00).
+#define HOUR_SHARE (night_share * vec4(1.0 / 0.55, 1.0 / 0.3, 1.0 / 0.8, 0.0))
 const vec3 NEON[3] = vec3[3](vec3(1.0, 0.08, 0.5), vec3(0.05, 0.85, 1.0), vec3(0.55, 0.16, 1.0));
 // The inner faces of a building the ghost cuts (sRGB, unlit): a step darker than the
 // street seen beside them, by day and at night (the look loop).
@@ -116,7 +121,8 @@ vec3 facade(vec3 col, float u, float h, float seed, float top, bool glass, out v
 			float whole = hash12(vec2(level, seed * 91.0));
 			// Bays light in runs of three, like one office's worth of desks.
 			float bay = hash12(vec2(floor(u / 4.8), level) + seed * 53.0);
-			if (any(bvec2(whole < 0.18 * busy * lights_on, bay < 0.12 * busy * lights_on))) {
+			float hw = HOUR_SHARE.y * busy * lights_on;
+			if (any(bvec2(whole < 0.18 * hw, bay < 0.12 * hw))) {
 				float tone = hash12(vec2(level, 3.3) + seed);
 				glow = (tone < 0.75 ? COOL : WARM_PALE) * (0.95 + 0.3 * bay);
 				col *= 0.45;
@@ -145,7 +151,7 @@ vec3 facade(vec3 col, float u, float h, float seed, float top, bool glass, out v
 				glow = tube * 2.6;
 				return tube * 0.25;
 			}
-			if (all(bvec2(shop, hash12(unit) < 0.72 * lights_on))) {
+			if (all(bvec2(shop, hash12(unit) < 0.72 * HOUR_SHARE.z * lights_on))) {
 				float tone = hash12(unit + 5.1);
 				glow = (tone < 0.65 ? WARM_PALE : vec3(0.9, 0.92, 1.0)) * 1.35;
 				return window_col * 0.6;
@@ -163,7 +169,7 @@ vec3 facade(vec3 col, float u, float h, float seed, float top, bool glass, out v
 		vec3 glass_col = mix(srgb_to_linear(vec3(0.24, 0.29, 0.36)), srgb_to_linear(vec3(0.56, 0.67, 0.78)), pane * pane);
 		if (night) {
 			bool office = top > 35.0;
-			float share = (office ? 0.42 : 0.34) * busy;
+			float share = (office ? 0.42 * HOUR_SHARE.y : 0.34 * HOUR_SHARE.x) * busy;
 			if (hash12(cell * 1.37 + seed * 59.0 + 7.7) < share * lights_on) {
 				glow = room(hash12(cell + seed * 13.0), office, cell) * (1.05 + 0.5 * hash12(cell + 2.2));
 				return mix(col * 0.5, glass_col, 0.66) * 0.35;
@@ -199,7 +205,7 @@ vec3 typed_pane(vec3 col, vec2 cell, float seed, bool office, out vec3 glow) {
 	vec3 glass_col = mix(srgb_to_linear(vec3(0.22, 0.27, 0.34)), srgb_to_linear(vec3(0.55, 0.66, 0.77)), pane * pane);
 	if (lights_on > 0.001) {
 		float busy = 0.35 + 1.3 * fract(seed * 17.31);
-		float share = (office ? 0.42 : 0.34) * busy;
+		float share = mix(0.34 * HOUR_SHARE.x, 0.42 * HOUR_SHARE.y, float(office)) * busy;
 		if (hash12(cell * 1.37 + seed * 59.0 + 7.7) < share * lights_on) {
 			glow = room(hash12(cell + seed * 13.0), office, cell) * (1.05 + 0.5 * hash12(cell + 2.2));
 			return mix(col * 0.5, glass_col, 0.66) * 0.35;
@@ -236,7 +242,7 @@ vec3 old_town_facade(vec3 col, float u, float h, float seed, float top, out vec3
 	float edge = mix(ax, length(vec2(dx, h - spring)), step(spring, h));
 	float shop = (1.0 - portal) * step(ax, 0.36 * sp) * step(0.55, h) * step(h, g - 0.75);
 	float shop_frame = (1.0 - portal) * step(ax, 0.36 * sp + 0.14) * step(0.41, h) * step(h, g - 0.61);
-	float lit = float(night) * shop * step(hash12(unit), 0.72 * lights_on);
+	float lit = float(night) * shop * step(hash12(unit), 0.72 * HOUR_SHARE.z * lights_on);
 	vec3 window_col = mix(col * 0.45, srgb_to_linear(vec3(0.2, 0.24, 0.28)), 0.75);
 	vec3 ground = mix(base, frame * 0.9, shop_frame);
 	ground = mix(ground, window_col * mix(1.0, 0.6, lit), shop);
@@ -255,7 +261,7 @@ vec3 old_town_facade(vec3 col, float u, float h, float seed, float top, out vec3
 	// typed_pane()'s rules written flat (no call, no branch): a pane by day, a lit room at night.
 	float pane_pick = hash12(cell + s * 31.0);
 	vec3 glass_col = mix(srgb_to_linear(vec3(0.22, 0.27, 0.34)), srgb_to_linear(vec3(0.55, 0.66, 0.77)), pane_pick * pane_pick);
-	float room_on = step(hash12(cell * 1.37 + s * 59.0 + 7.7), 0.34 * (0.35 + 1.3 * fract(s * 17.31)) * lights_on) * step(0.001, lights_on);
+	float room_on = step(hash12(cell * 1.37 + s * 59.0 + 7.7), 0.34 * HOUR_SHARE.x * (0.35 + 1.3 * fract(s * 17.31)) * lights_on) * step(0.001, lights_on);
 	glass_col *= mix(1.0, mix(0.45, 1.0, daylight), step(0.001, lights_on));
 	vec3 glass = mix(mix(col * 0.45, glass_col, 0.7), mix(col * 0.5, glass_col, 0.66) * 0.35, room_on);
 	float room_pick = hash12(cell + s * 13.0);
@@ -318,7 +324,7 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	float pane_pick = hash12(cell + s * 31.0);
 	vec3 glass_col = mix(glass_dark, glass_light, pane_pick * pane_pick);
 	float on = step(0.001, lights_on);
-	float room_on = on * step(hash12(cell * 1.37 + s * 59.0 + 7.7), pd.z * (0.35 + 1.3 * fract(s * 17.31)) * lights_on);
+	float room_on = on * step(hash12(cell * 1.37 + s * 59.0 + 7.7), pd.z * mix(HOUR_SHARE.x, HOUR_SHARE.y, step(1.5, pd.w)) * (0.35 + 1.3 * fract(s * 17.31)) * lights_on);
 	float dim = mix(1.0, mix(0.45, 1.0, daylight), on);
 	glass_col *= dim;
 	vec3 glass = mix(mix(col * 0.45, glass_col, 0.7), mix(col * 0.5, glass_col, 0.66) * 0.35, room_on);
@@ -367,7 +373,7 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	vec2 axis = vec2(bay, s * 77.0);
 	float shop = step(hash12(axis + 3.7), pc.x);
 	float shop_win = shop * step(ax, 0.38 * sp) * step(0.4, h) * step(h, g - 0.7);
-	float lit = on * shop_win * step(hash12(unit), 0.72 * lights_on);
+	float lit = on * shop_win * step(hash12(unit), 0.72 * HOUR_SHARE.z * lights_on);
 	vec3 window_col = mix(col * 0.45, srgb_to_linear(vec3(0.2, 0.24, 0.28)), 0.75);
 	vec3 ground = mix(col, col * 0.84, pd.x * step(fract(h / 0.42), 0.12));                    // rustication
 	ground = mix(ground, ground * 0.8, step(h, 0.45));                                        // the plinth
@@ -502,9 +508,9 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 		led_col = mix(led_col, vec3(1.0, 0.12, 0.34), smoothstep(0.46, 0.65, d));
 		led_col = mix(led_col, vec3(0.95, 0.05, 0.14), smoothstep(0.75, 0.96, d));
 		float led_band = step(fy, 0.60) * (0.72 + 0.48 * step(0.08, fy) * step(fy, 0.50)) * step(50.0, top);
-		float sail_win = (1.0 - step(fy, 0.60)) * step(hash12(vec2(floor(u / 3.0), level) + 7.1), 0.10 * lights_on);
+		float sail_win = (1.0 - step(fy, 0.60)) * step(hash12(vec2(floor(u / 3.0), level) + 7.1), 0.10 * HOUR_SHARE.x * lights_on);
 		vec3 sail_glow = led_col * led_band * 1.25 + WARM_PALE * 0.8 * sail_win;
-		float back_win = (1.0 - in_strip) * (1.0 - glass_grid) * step(hash12(vec2(floor(u / 3.0), level) + 13.7), 0.15 * lights_on);
+		float back_win = (1.0 - in_strip) * (1.0 - glass_grid) * step(hash12(vec2(floor(u / 3.0), level) + 13.7), 0.15 * HOUR_SHARE.x * lights_on);
 		vec3 back_glow = mix(WARM, WARM_PALE, hash12(vec2(col_i, level))) * 0.88 * back_win;
 		glow = mix(sail_glow, back_glow, vert) * n_on;
 		float any_win = mix(sail_win, back_win, vert) * n_on;
@@ -561,7 +567,7 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 			vec3 tile = white * (seam ? 0.72 : 1.0) * flood;
 			if (lights_on > 0.001) {
 				glow = srgb_to_linear(vec3(0.62, 0.66, 0.74)) * (seam ? 0.3 : 0.62) * lights_on;
-				if (all(bvec2(all(bvec4(gx > 0.3, gx < 0.62, gy > 0.35, gy < 0.62)), hash12(vec2(floor(u / 3.4), level) + 7.7) < 0.12 * lights_on))) {
+				if (all(bvec2(all(bvec4(gx > 0.3, gx < 0.62, gy > 0.35, gy < 0.62)), hash12(vec2(floor(u / 3.4), level) + 7.7) < 0.12 * HOUR_SHARE.x * lights_on))) {
 					glow = WARM_PALE * 0.9;
 				}
 			}
@@ -578,7 +584,7 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 			float fy = gy * pf;
 			float x = bay - (bay < 3.1 ? 1.9 : 4.3);
 			if (all(bvec3(abs(x) < 0.625, fy > 0.95, fy < 2.05))) {
-				if (all(bvec2(lights_on > 0.001, hash12(vec2(floor(u / 3.1), lvl) + 5.3) < 0.3 * lights_on))) {
+				if (all(bvec2(lights_on > 0.001, hash12(vec2(floor(u / 3.1), lvl) + 5.3) < 0.3 * HOUR_SHARE.x * lights_on))) {
 					glow = WARM_PALE * (0.8 + 0.3 * hash12(vec2(floor(u / 3.1), lvl) + 1.1));
 					return c * 0.3;
 				}
@@ -612,7 +618,7 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 		bool win = all(bvec3(abs(wx - 0.5) < 0.3125, wy > 0.3, wy < 0.775));
 		bool rim = all(bvec3(abs(wx - 0.5) < 0.345, wy > 0.27, wy < 0.805));
 		if (win) {
-			if (all(bvec2(lights_on > 0.001, hash12(vec2(floor(u / 3.2), lvl) + 2.9) < 0.42 * lights_on))) {
+			if (all(bvec2(lights_on > 0.001, hash12(vec2(floor(u / 3.2), lvl) + 2.9) < 0.42 * HOUR_SHARE.x * lights_on))) {
 				glow = WARM_PALE * 0.95;
 				return c * 0.3;
 			}
@@ -641,11 +647,11 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 		vec3 deep = col * 0.55 * mix(0.35, 1.0, daylight);
 		if (all(bvec3(abs(wx - 0.55) < 0.18, wy > 0.45, wy < 0.84))) {
 			deep = mix(srgb_to_linear(vec3(0.17, 0.19, 0.22)), sky * 0.4, 0.3) * mix(0.35, 1.0, daylight);
-			if (all(bvec2(lights_on > 0.001, hash12(vec2(bay, lvl) + 4.1) < 0.45 * lights_on))) {
+			if (all(bvec2(lights_on > 0.001, hash12(vec2(bay, lvl) + 4.1) < 0.45 * HOUR_SHARE.x * lights_on))) {
 				glow = WARM_PALE * 0.9;
 				return deep * 0.3;
 			}
-		} else if (all(bvec2(lights_on > 0.001, hash12(vec2(bay, lvl) + 8.3) < 0.1 * lights_on))) {
+		} else if (all(bvec2(lights_on > 0.001, hash12(vec2(bay, lvl) + 8.3) < 0.1 * HOUR_SHARE.x * lights_on))) {
 			glow = WARM * 0.5;
 		}
 		return deep;
@@ -673,14 +679,14 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 				return srgb_to_linear(accent) * mix(0.3, 1.0, daylight);   // the coloured parapet
 			}
 			vec3 deep = col * 0.4 * mix(0.35, 1.0, daylight);
-			if (all(bvec2(lights_on > 0.001, hash12(vec2(bay, lvl) + 5.9) < 0.18 * lights_on))) {
+			if (all(bvec2(lights_on > 0.001, hash12(vec2(bay, lvl) + 5.9) < 0.18 * HOUR_SHARE.x * lights_on))) {
 				glow = WARM * 0.55;
 			}
 			return deep;
 		}
 		if (all(bvec4(wy > 0.3, wy < 0.78, wx > 0.12, wx < 0.88))) {
 			vec3 pane = mix(srgb_to_linear(vec3(0.17, 0.2, 0.24)), sky * 0.4, 0.3) * mix(0.35, 1.0, daylight);
-			if (all(bvec2(lights_on > 0.001, hash12(vec2(bay, lvl) + 3.3) < 0.4 * lights_on))) {
+			if (all(bvec2(lights_on > 0.001, hash12(vec2(bay, lvl) + 3.3) < 0.4 * HOUR_SHARE.x * lights_on))) {
 				glow = WARM_PALE * 0.9;
 				return pane * 0.3;
 			}
@@ -713,7 +719,7 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 			if (fract(h / 3.1) < 0.06) {
 				return key * 0.6;
 			}
-			if (all(bvec2(lights_on > 0.001, hash12(vec2(floor(u / kw), lvl) + 6.7) < 0.4 * lights_on))) {
+			if (all(bvec2(lights_on > 0.001, hash12(vec2(floor(u / kw), lvl) + 6.7) < 0.4 * HOUR_SHARE.x * lights_on))) {
 				glow = WARM_PALE * 0.9;
 				return key * 0.4;
 			}
@@ -760,9 +766,13 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 		return mix(c, srgb_to_linear(vec3(0.2, 0.24, 0.28)), 0.5);
 	}
 	if (lights_on > 0.001) {
+		// The night clock, whole floors first and runs of bays breaking out: offices empty by the
+		// hour and at the weekend; the white grid (mostly hotels and flats: InterContinental,
+		// Cosmopolitan, the Westin, the Marriott) keeps the homes' hours, the Eastern Wall's stores the shops'.
+		float hk = mix(mix(HOUR_SHARE.y, HOUR_SHARE.x, float(s == S_GRID)), HOUR_SHARE.z, float(s == S_EASTWALL)) * lit * lights_on;
 		float whole = hash12(vec2(level, float(s) * 9.1 + top));
 		float bay = hash12(vec2(floor(u / 4.8), level) + float(s) * 5.3);
-		if (any(bvec2(whole < lit * 0.6 * lights_on, bay < lit * 0.4 * lights_on))) {
+		if (any(bvec2(whole < 0.6 * hk, bay < 0.4 * hk))) {
 			glow = (hash12(vec2(level, 3.3)) < 0.75 ? COOL : WARM_PALE) * 1.05;
 			return c * 0.45;
 		}
@@ -792,7 +802,7 @@ vec3 monument(vec3 col, float u, float h, float top, out vec3 glow) {
 		vec2 cell = vec2(bay, floor(h / fh));
 		float pane = hash12(cell * 1.7 + 3.1);
 		vec3 dark = mix(srgb_to_linear(vec3(0.2, 0.22, 0.27)), srgb_to_linear(vec3(0.42, 0.47, 0.55)), pane * pane);
-		if (all(bvec2(lights_on > 0.001, hash12(cell * 0.73 + 11.3) < 0.2 * lights_on))) {
+		if (all(bvec2(lights_on > 0.001, hash12(cell * 0.73 + 11.3) < 0.2 * HOUR_SHARE.y * lights_on))) {
 			glow = (pane < 0.7 ? WARM_PALE : WARM) * 0.9;
 			return dark * 0.4;
 		}
@@ -819,7 +829,7 @@ vec3 glass_wall(vec3 col, float u, float h, float top, float sp, float fh, float
 	if (all(bvec2(lights_on > 0.001, h > 0.6))) {
 		float level = floor(h / fh);
 		float b = hash12(vec2(floor(u / (sp * 3.0)), level) + 41.0);
-		if (b < lit * lights_on) {
+		if (b < lit * HOUR_SHARE.y * lights_on) {
 			glow = mix(COOL, WARM_PALE, step(0.6, hash12(vec2(level, 7.0)))) * 1.05;
 			c *= 0.45;
 		}

@@ -40,6 +40,8 @@ after the scale-up, so they stay sharp and need no 3D transparency.
 | `common`, `night`, `city_maps`, `ghost`, `tunnel_cut` `.gdshaderinc` | Shared code: noise macros, time of day, baked AO / light / surface maps, the see-through ghost, the tunnel cutaway |
 
 **Global shader uniforms** (project.godot `[shader_globals]`): `lights_on`, `daylight`,
+`night_share` (the night clock: the share of homes, work and shops windows lit now, by the hour
+and the weekday, time_of_day.gd `night_share_at`; a lit-window rule compares its rank with it),
 `sky_colour`, `wetness`, `rain`, `edge_haze`, the `city_*` maps and slots. `time_of_day.gd` and
 `weather.gd` write them; every city shader reads them. A new look that depends on the hour or the
 rain reads these, never its own copy.
