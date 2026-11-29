@@ -33,6 +33,8 @@ const StoryArc := preload("res://scripts/story_arc.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Access := preload("res://scripts/access.gd")
+const Props := preload("res://scripts/props.gd")
+const Models := preload("res://scripts/models.gd")
 const PATH := "res://data/napkin.json"
 const CHECK_EVERY := 0.5
 ## The lines with a phase up to this one tick now (2: all, since the buy and off-hours cards).
@@ -81,6 +83,15 @@ const DAWN_KEY := "qdawn"
 const DAWN_RESPECT := 150
 ## The dawn card is up (ours).
 var dawn_up := false
+## The friend seen again stands there (napkin.json `seen_look`: shirt and trousers per chapter): one
+## MeshInstance3D made on first use, shown FIGURE_LIFE s or until the car is FIGURE_GONE m away, at
+## FIGURE_STEP m from the car towards the place, facing the car. +1 draw call only while it shows.
+const FIGURE_LIFE := 25.0
+const FIGURE_GONE := 60.0
+const FIGURE_STEP := 3.0
+var looks := {}
+var figure: MeshInstance3D
+var _figure_t := 0.0
 ## A spot's memory between checks ("id#k" -> egg_book.gd's mem).
 var _mem := {}
 var _t := 0.0
@@ -97,6 +108,7 @@ func load_lines() -> bool:
 	respect = int(d.get("respect", 5))
 	words = d.get("cards", {})
 	seen = d.get("seen", {})
+	looks = d.get("seen_look", {})
 	_rng.randomize()
 	lines.clear()
 	by_id.clear()
@@ -214,6 +226,7 @@ func tick(s: Dictionary, dt: float) -> void:
 				_ask(line, "buy")
 		elif asking == "" and skip_to.is_valid() and _met_any_hour(line, s, dt) and _can_card():
 			_ask(line, "jump")
+	_figure_tick(s, dt)
 	_city_words(s)
 
 
@@ -228,18 +241,63 @@ func _city_words(s: Dictionary) -> void:
 			continue
 		if near(lines[by_id[id]], s, SEEN_K):
 			var friend: Array = StoryArc.chapter(ch).get("friend", ["", ""])
-			if _say(pos, Lang.pick(friend[0], friend[1]), ch):
+			var at := _stand_at(lines[by_id[id]], pos)
+			if _say(at, Lang.pick(friend[0], friend[1]), ch):
 				_seen_now[ch] = true
+				_show_figure(ch, at, pos)
 				print("napkin: %s seen again at %s" % [ch, id])
 			return
 	if _seen_now.has("fan") or float(s.get("kmh", 0.0)) > 5.0 or _rng.randf() >= fan_chance:
 		return
 	for line in lines:
 		if near(line, s, 1.0):
-			if _say(pos, "", "fan"):
+			if _say(pos + Vector3(1.8, 0.0, 0.0), "", "fan"):
 				_seen_now["fan"] = true
 				print("napkin: a passer-by knows you at %s" % line["id"])
 			return
+
+
+## Where the friend stands: FIGURE_STEP m from the car towards the line's nearest spot (on the car's
+## ground; the car itself when the spot is right under it).
+static func _stand_at(line: Dictionary, pos: Vector3) -> Vector3:
+	var best := Vector2.INF
+	for spot: Dictionary in line.get("spots", []):
+		var p: Vector2 = spot["at"]
+		if best == Vector2.INF or p.distance_to(Vector2(pos.x, pos.z)) < best.distance_to(Vector2(pos.x, pos.z)):
+			best = p
+	var d := best - Vector2(pos.x, pos.z) if best != Vector2.INF else Vector2.ZERO
+	if d.length() < 0.5:
+		d = Vector2(1.0, 0.0)
+	d = d.normalized() * clampf(d.length(), 1.5, FIGURE_STEP)
+	return pos + Vector3(d.x, 0.0, d.y)
+
+
+## The friend's figure up at `at`, facing the car at `car`, in their colours.
+func _show_figure(ch: String, at: Vector3, car: Vector3) -> void:
+	var look: Array = looks.get(ch, ["#3a6ea5", "#2d3442"])
+	if figure == null:
+		figure = MeshInstance3D.new()
+		figure.name = "SeenFriend"
+		figure.material_override = Models.material()
+		figure.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		figure.scale = Vector3.ONE * 1.35
+		add_child(figure)
+	figure.mesh = Props.person(Color(str(look[0])), Color(str(look[1])))
+	figure.position = at
+	var to_car := Vector2(car.x - at.x, car.z - at.z)
+	figure.rotation.y = atan2(to_car.x, to_car.y)
+	figure.visible = true
+	_figure_t = FIGURE_LIFE
+
+
+## The figure goes after its time, or once the car has left.
+func _figure_tick(s: Dictionary, dt: float) -> void:
+	if figure == null or not figure.visible:
+		return
+	_figure_t -= dt
+	var pos: Vector3 = s["pos"]
+	if _figure_t <= 0.0 or Vector2(pos.x, pos.z).distance_to(Vector2(figure.position.x, figure.position.z)) > FIGURE_GONE:
+		figure.visible = false
 
 
 ## Every story chapter is done and the dawn dedication has not come yet.
@@ -279,9 +337,8 @@ static func near(line: Dictionary, s: Dictionary, k: float) -> bool:
 	return false
 
 
-## One `story_seen` bubble by the car (a step to its side); false when the chatter budget said no.
-func _say(pos: Vector3, speaker: String, tag: String) -> bool:
-	var at := pos + Vector3(1.8, 0.0, 0.0)
+## One `story_seen` bubble over `at` (the friend's figure, or a step beside the car for the passer-by); false when the chatter budget said no.
+func _say(at: Vector3, speaker: String, tag: String) -> bool:
 	return not dialogue.say_ambient(func() -> Vector3: return at, speaker, "story_seen", tag, 4.5, COLOUR, 2.4, true).is_empty()
 
 

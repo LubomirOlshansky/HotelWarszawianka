@@ -207,6 +207,17 @@ func _check_city(nap: Napkin, wallet: Wallet) -> void:
 	nap.tick(_state(at, 5.0, 10.0), 0.5)
 	if heard.said != ["story_seen:padel"] or heard.speakers != ["Kuba"]:
 		problems.append("Kuba is seen again once, slow, at the coffee rave, after padel: %s %s" % [heard.said, heard.speakers])
+	var fig: MeshInstance3D = nap.figure
+	if fig == null or not fig.visible or Vector2(fig.position.x, fig.position.z).distance_to(at) > Napkin.FIGURE_STEP + 0.01:
+		problems.append("Kuba's figure stands within %.0f m of the car, towards the coffee rave" % Napkin.FIGURE_STEP)
+	if fig != null and fig.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+		problems.append("the friend's figure casts no sun shadow (draw calls)")
+	for ch: String in nap.seen:
+		if not nap.looks.has(ch) or (nap.looks[ch] as Array).size() != 2:
+			problems.append("seen %s: no seen_look [shirt, trousers]" % ch)
+	nap.tick(_state(at + Vector2(Napkin.FIGURE_GONE + 10.0, 0.0), 5.0, 10.0), 0.5)
+	if fig != null and fig.visible:
+		problems.append("Kuba's figure goes once the car has left")
 	heard.forget()
 	nap.fan_chance = 1.0
 	var other: Dictionary = nap.lines[nap.by_id["karowa"]]
