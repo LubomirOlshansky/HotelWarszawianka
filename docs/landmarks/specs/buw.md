@@ -74,7 +74,8 @@ LoD2 grid has no samples inside it. The 15 m datum comes from the earlier LoD2 s
 | Lower garden slope and ramps | Mapped lawn strips and parallel paths north of the library; no separate LoD2 slope volume | Long sloped lawns, two raised green approaches and glazed entrance canopies | Fixed by fitting the strips and their canopies to the mapped path grid. |
 | Lower garden dome | 8 × 8 m round at (20,-1004), tagged 4.3 m | Ribbed grey-glass half dome on a low curb with an entrance link | Fixed by replacing the generic map part with the domed skylight. |
 | Concrete drums | Two rows of four 3 m round parts at x 97–106 and x 140–153 | Pale service drums with dark tops in two rows; smaller ground heads by Dobra | Fixed by selecting the two service rows from the map and keeping the lookout separate. |
-| Villa, law faculty, flats and Kopernik | Separate footprints, including the 27 × 16 m Collegium Iuridicum IV villa at (99,-1018) | Independent street buildings around the library | Not ours. The map and their own sites supply these volumes. |
+| Collegium Iuridicum IV villa | 27 × 16 m footprint at (99,-1018) | Grey 19th-century villa with white stone trim, hipped metal roof and the square tower with its glass spire towards the river | Match. Kept as the site's own villa model from F's photos (2026-11-13), `_buw_ci4`. |
+| Law faculty, flats and Kopernik | Separate footprints round the library | Independent street buildings around the library | Not ours. The map and their own sites supply these volumes; Collegium Iuridicum II is passed to `_add_site` as a neighbour, so the map builds it. |
 
 ## 3. Facade, base to top
 
@@ -150,8 +151,11 @@ L2 named landmark with a roof-garden objective. The triangle budget for the 3D r
 is **10,600**, set before editing geometry. The baseline is 10,383 measured triangles.
 The prebuild estimate is 10,454 triangles, including four lean pavilion curtain walls
 (104 triangles) and a 10,350-triangle allowance for the retained mesh and custom massing.
-Removing the separate villa and court meshes and consolidating the old flat roofs and
-garden props pays for the ribbed vaults and the lower garden. Keep a single shared
+Removing the court mesh and consolidating the old flat roofs and garden props pays for the
+ribbed vaults and the lower garden. The Collegium Iuridicum IV villa from F's photos stays (review
+2026-11-29: the first refit dropped it, 10,378 triangles without it). To keep it inside the same
+10,600, the glass barrels' ribs are 3.8 m apart (the halls' and the arm) and 3.4 m (the second hall
+and the spine), and the green edge vaults' ribs 3.6 m: 10,495 triangles measured. Keep a single shared
 landmark mesh with the existing materials.
 
 ```sh
