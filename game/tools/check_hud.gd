@@ -557,6 +557,15 @@ func _check_screen(screen: Vector2i) -> int:
 		await process_frame
 		await process_frame
 		var where := "%s settings tab %s" % [tag, t]
+		if t == "page:notebook":
+			# Story leftovers: the napkin is the notebook's first page (its chip leftmost, the page open on it).
+			var np: Control = panel.get("notebook_page")
+			var first: int = np.order()[0]
+			var rects: Dictionary = np.hit_rects()
+			var nap_r: Rect2 = rects.get("notebook_chapter_%d" % first, Rect2())
+			var ch1: Rect2 = rects.get("notebook_chapter_0", Rect2())
+			if np.chapter != first or first < 9 or not (nap_r.has_area() and ch1.has_area() and nap_r.position.x < ch1.position.x):
+				problems.append("%s: the napkin is not the first page (chip %d at %.0f, chapter 1 at %.0f, open %d)" % [where, first, nap_r.position.x, ch1.position.x, np.chapter])
 		if not is_equal_approx(panel.card_scale(), 1.0):
 			problems.append("%s: the panel is shrunk to %.2f to fit" % [where, panel.card_scale()])
 		var card: Rect2 = panel.card_rect()
