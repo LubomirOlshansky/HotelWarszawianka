@@ -16,6 +16,7 @@ const Napkin := preload("res://scripts/napkin.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const MAX_LEN := 70
 const ORIGIN := [52.234, 21.024]
 
@@ -171,20 +172,11 @@ static func hours_in_out(h: Array) -> Array[float]:
 	return [fmod(a + len * 0.5, 24.0), fmod(b + (24.0 - len) * 0.5, 24.0)]
 
 
-## dialogue.gd's `say_ambient`, heard: [speaker, group, tag] each.
-class Heard extends Node:
-	var said: Array = []
-
-	func say_ambient(_anchor: Variant, speaker: String, group: String, tag := "", _seconds := 4.0,
-			_accent := Color.WHITE, _height := 2.6, _prefer := false) -> Array:
-		said.append([speaker, group, tag])
-		return ["", ""]
-
-
 ## The city reacts (story PR 6): a friend is seen again at their napkin place only once their chapter
 ## is done, only slow, once a session; the passer-by once; every `seen` entry has its place and words.
 func _check_city(nap: Napkin, wallet: Wallet) -> void:
-	var heard := Heard.new()
+	var heard := Fakes.Dialogue.new()
+	heard.say_words = ["…", "…"]
 	nap.dialogue = heard
 	nap.fan_chance = 0.0
 	var dlg: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
@@ -212,15 +204,15 @@ func _check_city(nap: Napkin, wallet: Wallet) -> void:
 		problems.append("Kuba seen again from a fast car: %s" % [heard.said])
 	nap.tick(_state(at, 5.0, 10.0), 0.5)
 	nap.tick(_state(at, 5.0, 10.0), 0.5)
-	if heard.said != [["Kuba", "story_seen", "padel"]]:
-		problems.append("Kuba is seen again once, slow, at the coffee rave, after padel: %s" % [heard.said])
-	heard.said.clear()
+	if heard.said != ["story_seen:padel"] or heard.speakers != ["Kuba"]:
+		problems.append("Kuba is seen again once, slow, at the coffee rave, after padel: %s %s" % [heard.said, heard.speakers])
+	heard.forget()
 	nap.fan_chance = 1.0
 	var other: Dictionary = nap.lines[nap.by_id["karowa"]]
 	var at2: Vector2 = (other["spots"] as Array)[0]["at"]
 	for k in 3:
 		nap.tick(_state(at2, 0.0, 10.0), 0.5)
-	if heard.said != [["", "story_seen", "fan"]]:
+	if heard.said != ["story_seen:fan"] or heard.speakers != [""]:
 		problems.append("the passer-by speaks once a session at a napkin place: %s" % [heard.said])
 	nap.dialogue = null
 	heard.free()

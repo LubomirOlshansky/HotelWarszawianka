@@ -25,6 +25,7 @@ extends SceneTree
 
 const Radio := preload("res://scripts/radio.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
 ## Loop MW-5: PÓŁNOC FM's tracks, exactly as vision.md 4.6's briefs.
@@ -453,18 +454,6 @@ func _check_polnoc(problems: Array[String]) -> void:
 
 
 ## A wallet that never reads or writes the player's save.
-## The host's ticker, heard (dialogue.gd `_speak` calls `announce` and `host_group`).
-class Ticker extends Node:
-	var station := 0
-	var said: Array[String] = []
-
-	func host_group() -> String:
-		return "radio_host"
-
-	func announce(pl: String, _en: String) -> void:
-		said.append(pl)
-
-
 ## The city reacts (story PR 6): KEBAB FM's `mlask` lines (the driver who drove Kebabulo) come
 ## only once story chapter 1 is done (`story_heard`), now and then, never in place of every line.
 func _check_mlask(problems: Array[String]) -> void:
@@ -472,7 +461,7 @@ func _check_mlask(problems: Array[String]) -> void:
 	root.add_child(d)
 	await process_frame
 	d._rng.seed = 2
-	var t := Ticker.new()
+	var t := Fakes.Radio.new()
 	d.radio = t
 	var mlask := {}
 	for l: Array in d.lines.get("radio_host", []):
