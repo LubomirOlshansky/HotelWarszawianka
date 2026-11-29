@@ -83,7 +83,9 @@ jobs:
     needs: tier
     if: needs.tier.outputs.quick == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 45 since 2026-11-29: the quick list sits at the 30 min limit on loaded runners (#1195 was cut
+    # mid-list with meshq at 413 s; another run printed PASS 170/171 and was cut during upload).
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
