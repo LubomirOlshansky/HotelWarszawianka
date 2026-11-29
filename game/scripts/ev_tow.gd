@@ -37,10 +37,13 @@ extends "res://scripts/activity.gd"
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 
 const NAME := "TESŁO"
 const MODEL := "Model Ś"
 const CALLER := "Bartek"
+## His questline's id (main.gd `_build_stories`, story_arc.json chapter 3).
+const STORY_ID := "tesla"
 const COLOUR := Color("#3fd17a")        ## the job's colour: charger green
 const PICK_COLOUR := Color("#ffc23a")   ## the car to pick up (the rescues' amber)
 const FAIL_COLOUR := Color("#e2574c")
@@ -550,6 +553,17 @@ func _idle_tick(_dt: float) -> void:
 
 func _free() -> bool:
 	return free_now.is_valid() and bool(free_now.call()) and chargers.size() > 0
+
+
+## Bartek's run waits for the helicopter: flying to his car (a player who landed on the way is
+## on the ground). hints.gd's "tesla" points at the HELI chip then (main.gd `_hints_frame`).
+func needs_heli() -> bool:
+	return phase == Phase.RUN and stage == Stage.FLY
+
+
+## Bartek's TESŁO is the story's next chapter (story_arc.gd), for the same hint before his call.
+static func story_next(intro: Dictionary, jobs: Dictionary) -> bool:
+	return StoryArc.next_id(intro, jobs) == STORY_ID
 
 
 ## The car hangs on the rope: the vehicle button can't land (main.gd).
