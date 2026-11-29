@@ -148,6 +148,11 @@ const SKINS := [
 			"run": [-2048.65, 363.95]},
 	{"key": "prosta_office", "osm": "Prosta Office Center", "model": true, "mode": M_STONE,
 			"wall": "#bbc5c7", "roof": "#c6c9c8"},
+	{"key": "dosir", "osm": "DOSIR \"Prawy Brzeg\"", "model": true, "mode": M_STONE,
+			"wall": "#87888b", "roof": "#e2e2df"},
+	{"key": "szpital_praski", "osm": "Budynek A", "near": Vector2(339, -1941),
+			"model": true, "mode": M_STONE, "wall": "#ded5c5", "roof": "#bdc2c8",
+			"run": [347.58, -1947.60]},
 ]
 
 

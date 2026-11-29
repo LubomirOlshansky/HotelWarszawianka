@@ -374,6 +374,8 @@ const BUDGET := {
 	"florian": 2480,
 	"bazar": 2210,
 	"centrum_praha": 4000,
+	"dosir": 1200,
+	"szpital_praski": 3000,
 	"targowa33a": 3000,
 	"rainbow_center": 2500,
 	"pod_sowami": 3500,

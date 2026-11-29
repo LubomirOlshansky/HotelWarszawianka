@@ -3285,3 +3285,354 @@ func _no_top_block(ring: PackedVector2Array, g: float) -> void:
 		if inside:
 			_prism(bp, y1, y1 + float(spec[4]), NOK_ROOF.darkened(0.10), NOK_ROOF.darkened(0.18), M_STONE, M_STONE)
 
+
+
+# --- DOSiR "Prawy Brzeg" (docs/landmarks/specs/dosir.md) ---------------------------------------
+
+const DOSIR_ORIGIN := Vector2(762.3, -1792.7)
+const DOSIR_AXIS := Vector2(0.604, 0.797)
+const DOSIR_PANEL := Color("#87888b")  # grey cladding at the northwest access
+const DOSIR_ACCENT := Color("#9b483e")  # red arch fascia, access and dormers
+const DOSIR_FRAME := Color("#c7ccca")
+const DOSIR_GLASS := Color("#57847a")
+const DOSIR_METAL := Color("#e2e2df")  # both pale barrel roofs in the top view
+const DOSIR_SERVICE := Color("#b9bcba")
+const DOSIR_FLAT := Color("#929392")
+const DOSIR_HALL_EAVE := 14.8
+const DOSIR_POOL_EAVE := 6.2
+const DOSIR_HALL_END := 22.5
+const DOSIR_POOL_END := 84.0
+const DOSIR_POOL_SPAN := 23.0
+const DOSIR_SERVICE_EDGES := [
+	Vector2(22.38, -22.88), Vector2(84.0, -22.88), Vector2(84.0, -36.7),
+	Vector2(76.7, -36.1), Vector2(72.0, -34.0), Vector2(60.0, -33.6),
+	Vector2(49.8, -32.1), Vector2(45.4, -35.0), Vector2(39.2, -37.9),
+	Vector2(31.7, -39.1), Vector2(22.38, -39.3),
+]
+
+
+## The large hall barrel runs at right angles to the long pool roof.
+func _build_dosir(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	kit_front(DOSIR_ORIGIN, DOSIR_ORIGIN + DOSIR_AXIS)
+	var access := _w(15.0, -2.5)
+	_g = map.terrain_height(access.x, access.y)
+	var foot := _ground_under(outline) - 0.6
+	_mode = M_STONE
+	var hall := _lpoly([[-1.8, 0.0], [9.8, 0.0], [9.8, -2.5], [20.9, -2.5],
+		[20.9, 0.0], [DOSIR_HALL_END, 0.0], [DOSIR_HALL_END, -39.5], [-1.8, -39.5]])
+	var pool := _lrect(Rect2(22.38, -DOSIR_POOL_SPAN, DOSIR_POOL_END - 22.38, DOSIR_POOL_SPAN))
+	var service := PackedVector2Array()
+	for p: Vector2 in DOSIR_SERVICE_EDGES:
+		service.append(_w(p.x, p.y))
+	_prism(hall, foot, _g + 3.8, DOSIR_PANEL, Color.TRANSPARENT)
+	var upper_hall := _lrect(Rect2(-1.8, -39.5, DOSIR_HALL_END + 1.8, 39.5))
+	var canopy_soffit := _lrect(Rect2(9.8, -2.5, 11.1, 2.5))
+	var soffit_y := _g + 3.8
+	_quad(Vector3(canopy_soffit[0].x, soffit_y, canopy_soffit[0].y),
+			Vector3(canopy_soffit[1].x, soffit_y, canopy_soffit[1].y),
+			Vector3(canopy_soffit[2].x, soffit_y, canopy_soffit[2].y),
+			Vector3(canopy_soffit[3].x, soffit_y, canopy_soffit[3].y), Vector3.DOWN, DOSIR_PANEL)
+	_prism(upper_hall, _g + 3.8, _g + DOSIR_HALL_EAVE, DOSIR_PANEL, Color.TRANSPARENT)
+	_prism(pool, foot, _g + DOSIR_POOL_EAVE, DOSIR_SERVICE, Color.TRANSPARENT)
+	_prism(service, foot, _g + 8.4, DOSIR_SERVICE, DOSIR_FLAT)
+	var upper_service := _lpoly([[22.42, -23.1], [47.0, -23.1], [47.0, -33.9],
+			[45.4, -34.9], [39.2, -37.8], [31.7, -39.0], [22.42, -39.18]])
+	_prism(upper_service, _g + 8.4, _g + 10.25, DOSIR_SERVICE, DOSIR_FLAT)
+	var link_end := Vector2(49.8, -32.1).lerp(Vector2(60.0, -33.6), 0.65)
+	var link := _lpoly([[49.8, -32.1], [link_end.x, link_end.y],
+			[link_end.x, -23.2], [49.8, -23.2]])
+	_prism(link, _g + 8.4, _g + 9.75, DOSIR_PANEL, DOSIR_GLASS)
+	_dosir_barrel(_w(-1.8, 0.0), _w(DOSIR_HALL_END, 0.0), _b * -39.5,
+			_g + DOSIR_HALL_EAVE, 4.2, DOSIR_GLASS, Vector2.ZERO)
+	_dosir_barrel(_w(22.38, 0.0), _w(22.38, -DOSIR_POOL_SPAN), _a * (DOSIR_POOL_END - 22.38),
+			_g + DOSIR_POOL_EAVE, 7.0, DOSIR_SERVICE, Vector2(0.52, 0.58))
+	_dosir_roof_details()
+	_dosir_elevations(hall, service)
+	_collide(outline)
+
+
+## Draw the curved metal in strips and close each high end above the eave.
+func _dosir_barrel(a: Vector2, b: Vector2, axis: Vector2, eave: float, rise: float,
+		end_color: Color, light: Vector2) -> void:
+	var end_normal := Vector3(-axis.x, 0.0, -axis.y).normalized()
+	var advance := Vector3(axis.x, 0.0, axis.y)
+	var breaks: Array[float] = [0.0]
+	if light != Vector2.ZERO:
+		breaks.append(light.x)
+		breaks.append(light.y)
+	breaks.append(1.0)
+	for i in 10:
+		var t0 := float(i) / 10.0
+		var t1 := float(i + 1) / 10.0
+		var from := a.lerp(b, t0)
+		var to := a.lerp(b, t1)
+		var p := Vector3(from.x, eave + rise * sin(PI * t0), from.y)
+		var q := Vector3(to.x, eave + rise * sin(PI * t1), to.y)
+		var p0 := Vector3(from.x, eave, from.y)
+		var q0 := Vector3(to.x, eave, to.y)
+		var normal := (q - p).cross(advance).normalized()
+		if normal.y < 0.0:
+			normal = -normal
+		for j in breaks.size() - 1:
+			var start := advance * breaks[j]
+			var end := advance * breaks[j + 1]
+			var col := DOSIR_METAL if j != 1 else PAL_GLASS_PALE.lerp(PAL_TIMBER, 0.33)
+			_quad(p + start, q + start, q + end, p + end, normal, col)
+		for offset: Vector3 in [Vector3.ZERO, advance]:
+			var outward := end_normal if offset == Vector3.ZERO else -end_normal
+			if end_color == DOSIR_GLASS:
+				var lip := Vector3.UP * 0.24
+				var face := offset + outward * 0.04
+				_quad(p + face - lip, q + face - lip, q + face, p + face, outward, DOSIR_ACCENT)
+			if i > 0:
+				_tri(p0 + offset, q0 + offset, p + offset, outward, end_color,
+						Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, -1.0)
+			if i < 9:
+				_tri(q0 + offset, q + offset, p + offset, outward, end_color,
+						Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, -1.0)
+
+
+## Six red dormer faces project out of the pool barrel, leaving its ridge unbroken.
+func _dosir_roof_details() -> void:
+	var marks: Array[float] = [24.8, 35.6, 46.0, 56.0, 67.9, 78.7]
+	var along := _a
+	var across := _b
+	var origin := _o
+	for u in marks:
+		kit_front(origin + along * u, origin + along * u + across)
+		_lbox(-4.6, 0.0, 3.45, 1.62, _g + 6.15, _g + 10.65, DOSIR_ACCENT)
+		_gable(-1.15, -8.12, 0.0, 1.7, _g + 10.65, 1.3, DOSIR_ACCENT, DOSIR_METAL, false)
+	kit_front(origin, origin + along)
+	for p: Vector2 in [Vector2(29, -29), Vector2(42, -31), Vector2(62, -29), Vector2(72, -30),
+			Vector2(77, -25), Vector2(81, -33)]:
+		var base := 10.25 if p.x < 48.0 else 8.4
+		_lbox(p.x, p.y, 0.56, 0.48, _g + base, _g + base + 0.6, PAL_ALUMINIUM)
+
+
+## Glaze the two hall ends and carry the recessed access under the panel field.
+func _dosir_elevations(hall: PackedVector2Array, service: PackedVector2Array) -> void:
+	var ends := PackedVector2Array([hall[0], hall[5], hall[6], hall[7]])
+	for i in [0, 2]:
+		var width := kit_front(ends[i], ends[i + 1])
+		kit_flat(width + 0.1)
+		kit_joints(0.10, width - 0.10, _g + 4.02, _g + 10.01, 2.0, 2.95, DOSIR_PANEL)
+		kit_ribbon(0.27, width - 0.27, _g + 10.25, 1.65, width * 0.49,
+				DOSIR_FRAME, DOSIR_GLASS)
+		kit_ribbon(0.27, width - 0.27, _g + 12.22, 2.38, width * 0.49,
+				DOSIR_FRAME, DOSIR_GLASS)
+		_kquad(width * 0.5 - 0.11, width * 0.5 + 0.11, _g + 14.70, _g + 18.66,
+				0.065, DOSIR_ACCENT)
+		kit_shade(0.15, width - 0.15, _g + 3.76, 0.24, DOSIR_PANEL)
+	var width := kit_front(hall[2], hall[3])
+	var doors := kit_rhythm(0.0, width, [-1, 1, 1, -1])
+	for entry in doors:
+		kit_shopfront(entry, _g + 0.12, _g + 2.55, 1.15, DOSIR_ACCENT, PAL_GLASS_STEEL, DOSIR_PANEL)
+		_kquad(entry - 0.73, entry + 0.26, _g + 1.9, _g + 2.4, 0.09, PAL_GLASS_PALE, M_PAVILION)
+	kit_canopy(width * 0.5, _g + 3.76, 3.25, 2.8, DOSIR_FRAME, DOSIR_PANEL)
+
+	width = kit_front(hall[7], hall[0])
+	kit_joints(0.2, width - 0.2, _g + 3.95, _g + 14.6, 2.05, 2.55, DOSIR_PANEL)
+	var entry := width * 0.68
+	kit_shopfront(entry, _g + 0.04, _g + 2.5, 1.45, DOSIR_ACCENT, PAL_GLASS_STEEL, DOSIR_PANEL)
+	kit_canopy(entry, _g + 3.7, 1.8, 1.7, DOSIR_ACCENT, DOSIR_PANEL)
+	_kquad(entry - 0.83, entry + 0.32, _g + 1.90, _g + 2.4, 0.09, PAL_GLASS_PALE, M_PAVILION)
+	kit_curtain(width * 0.78, width * 0.92, _g + 0.55, _g + 2.66, 1.3, 2.1,
+			PAL_GLASS_STEEL, DOSIR_PANEL.darkened(0.14), DOSIR_FRAME)
+
+	kit_front(DOSIR_ORIGIN, DOSIR_ORIGIN + DOSIR_AXIS)
+	var pool_from := _w(DOSIR_HALL_END, 0.0)
+	var pool_to := _w(DOSIR_POOL_END, 0.0)
+	var pool_far := _w(DOSIR_POOL_END, -DOSIR_POOL_SPAN)
+	width = kit_front(pool_from, pool_to)
+	kit_flat(width + 0.1)
+	var bays := kit_rhythm(0.0, width, [1.1, 1, 1, 1.1, 1, 1.2])
+	for bay in bays:
+		kit_ribbon(bay - 3.65, bay + 3.65, _g + 1.25, 1.18, 2.5, DOSIR_FRAME, PAL_GLASS_STEEL)
+	kit_shade(0.2, width - 0.2, _g + 3.12, 0.18, DOSIR_SERVICE)
+	width = kit_front(pool_to, pool_far)
+	kit_curtain(1.1, width - 1.1, _g + 1.0, _g + 4.9, 2.6, 3.9,
+			PAL_GLASS_STEEL, DOSIR_SERVICE.darkened(0.12), DOSIR_FRAME)
+
+	for i in range(2, service.size() - 1):
+		var a := service[i]
+		var b := service[i + 1]
+		width = kit_front_out(a, b, _out(service, a, b))
+		var rhythm := [-0.18, 1, 1, -0.18] if width < 8.0 else [-0.16, 1, 1, -0.48, 1, -0.16]
+		var cols := kit_rhythm(0.0, width, rhythm)
+		kit_flat(width + 0.1)
+		kit_casements(cols, [_g + 4.75], 1.77, 0.65, DOSIR_FRAME, PAL_GLASS_STEEL,
+				Bars.MULLION, false)
+	width = kit_front(service[5].lerp(service[6], 0.35), service[6])
+	kit_curtain(0.12, width - 0.12, _g + 6.75, _g + 9.5, 1.25, 2.75,
+			PAL_GLASS_PALE, DOSIR_GLASS, DOSIR_FRAME)
+
+
+# --- Szpital Praski, Budynek A (docs/landmarks/specs/szpital_praski.md) -----------------------
+
+const SP_WALL := Color("#e4e0d7")  # warm plaster seen at the Olszowa corner
+const SP_BASE := Color("#696466")  # dark tile below the street's round-headed row
+const SP_FRAME := Color("#f3f3ed")
+const SP_TRIM := Color("#c1b7a7")
+const SP_ROOF := Color("#bdc2c8")  # shallow silver-grey standing-seam hips
+const SP_PLANT := Color("#b9bcba")
+const SP_EAVE := 20.5
+const SP_RIDGE := 23.0
+const SP_STREET := [
+	Vector2(285.4, -1951.6), Vector2(303.4, -1965.6), Vector2(312.1, -1959.0),
+	Vector2(321.8, -1953.6), Vector2(332.0, -1949.6), Vector2(342.7, -1947.1),
+	Vector2(345.4, -1946.75), Vector2(362.0, -1946.3), Vector2(370.2, -1947.4),
+	Vector2(380.8, -1950.1), Vector2(391.0, -1954.3), Vector2(395.9, -1956.9),
+	Vector2(409.6, -1938.5),
+]
+const SP_COURT := [
+	Vector2(292.0, -1940.1), Vector2(304.4, -1946.0), Vector2(309.0, -1943.9),
+	Vector2(319.0, -1939.0), Vector2(329.2, -1935.3), Vector2(340.2, -1932.8),
+	Vector2(344.5, -1931.8), Vector2(360.7, -1932.1), Vector2(369.5, -1933.0),
+	Vector2(379.2, -1934.9), Vector2(388.5, -1937.5), Vector2(392.6, -1937.4),
+	Vector2(398.2, -1929.8),
+]
+
+
+const SP_STREET_BAYS := [
+	[-0.20, 1, 1, 1, 1, 1, 1, -0.20],
+	[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1],
+	[-0.15, 1, 1, 1, 1, 1, -0.15],
+	[-0.18, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1],
+	[-0.20, 1, 1, 1, 1, 1, 1, -0.20],
+]
+const SP_COURT_BAYS := [5, 1, 3, 3, 3, 1, 4, 2, 3, 3, 1, 4]
+
+
+## A curved bar between two opposing open spaces, with angled wings at both ends.
+func _build_szpital_praski(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	var ring := PackedVector2Array(SP_STREET)
+	var court := PackedVector2Array(SP_COURT)
+	court.reverse()
+	ring.append_array(court)
+	var grade := SP_STREET[6].lerp(SP_STREET[7], 0.5)
+	_g = map.terrain_height(grade.x, grade.y)
+	var foot := _ground_under(outline) - 0.6
+	_mode = M_STONE
+	var base := _g + 4.4
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var plinth := SP_BASE if i < SP_STREET.size() or i == ring.size() - 1 else PAL_PALE_CONCRETE
+		_wall(a, b, foot, base, out, plinth)
+		_wall(a, b, base, _g + SP_EAVE, out, SP_WALL)
+		var width := kit_front_out(a, b, out)
+		kit_flat(width + 0.1)
+		if i < SP_STREET_BAYS.size():
+			_szpital_praski_street(width, i)
+		elif i == SP_STREET_BAYS.size() or i == ring.size() - 1:
+			_szpital_praski_regular(width, [-0.25, 1.0, 1.0, 1.0, 1.0, -0.25],
+					i == SP_STREET_BAYS.size(), Bars.MULLION)
+		else:
+			_szpital_praski_court(width, ring.size() - 2 - i)
+	kit_ledge_ring(ring, _g + SP_EAVE - 0.29, 0.29, SP_TRIM, 0.30)
+	_szpital_praski_roof(ring)
+	_collide(ring)
+
+
+## Join the low hips along paired street and courtyard eaves.
+func _szpital_praski_roof(ring: PackedVector2Array) -> void:
+	var eaves := _ring_out(ring, 0.30)
+	var n := SP_STREET.size()
+	var ridge := PackedVector2Array()
+	for i in n:
+		ridge.append(eaves[i].lerp(eaves[-1 - i], 0.5))
+	ridge[0] = ridge[0].move_toward(ridge[1], 5.5)
+	ridge[-1] = ridge[-1].move_toward(ridge[-2], 5.5)
+	var y := _g + SP_EAVE
+	var top := _g + SP_RIDGE
+	for i in n - 1:
+		var hi := Vector3(ridge[i].x, top, ridge[i].y)
+		var next_hi := Vector3(ridge[i + 1].x, top, ridge[i + 1].y)
+		for p: Vector2i in [Vector2i(i, i + 1), Vector2i(-1 - i, -2 - i)]:
+			var a := Vector3(eaves[p.x].x, y, eaves[p.x].y)
+			var b := Vector3(eaves[p.y].x, y, eaves[p.y].y)
+			var normal := (b - a).cross(hi - a).normalized()
+			_quad(a, b, next_hi, hi, normal if normal.y > 0.0 else -normal, SP_ROOF)
+	for i in [0, n - 1]:
+		var a := Vector3(eaves[i].x, y, eaves[i].y)
+		var b := Vector3(eaves[-1 - i].x, y, eaves[-1 - i].y)
+		var c := Vector3(ridge[i].x, top, ridge[i].y)
+		var normal := (b - a).cross(c - a).normalized()
+		_tri(a, b, c, normal if normal.y > 0.0 else -normal, SP_ROOF,
+				Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+	for i in range(1, 11):
+		var p := ridge[i].lerp(ridge[i + 1], 0.27)
+		kit_front(p, ridge[i + 1])
+		kit_chimney(0.6, -2.3, y + 0.7, 2.4, PAL_GREY_STONE, 0.86)
+	kit_front(ridge[0], ridge[1])
+	_lbox(3.4, 0.5, 1.85, 1.4, y + 1.0, top + 1.45, SP_PLANT, M_STONE, SP_ROOF)
+
+
+## Keep the five pointed axes between the runs of punched windows.
+func _szpital_praski_street(width: float, edge: int) -> void:
+	if edge != 6:
+		var wing := edge == 0 or edge == SP_STREET_BAYS.size() - 1
+		_szpital_praski_regular(width, SP_STREET_BAYS[edge], edge > 0,
+				Bars.MULLION if wing else Bars.CROSS)
+		return
+	var bays := kit_rhythm(0.0, width, SP_STREET_BAYS[edge])
+	var shade := SP_TRIM.darkened(0.22)
+	for i in bays.size():
+		var u := bays[i]
+		var hw := 0.94
+		_kquad(u - hw, u + hw, _g + 4.58, _g + 17.25, 0.03, shade)
+		_ktri(u - hw, _g + 17.25, u + hw, _g + 17.25, u, _g + 19.02, 0.03, shade)
+		kit_face(0.045)
+		kit_casements([u], [_g + 9.05, _g + 12.72, _g + 15.95], 1.82, 0.62,
+				SP_FRAME, PAL_GLASS_STEEL, Bars.MULLION, false)
+		if i != 2:
+			kit_casement(u, _g + 5.31, 2.15, 0.63, SP_FRAME, PAL_GLASS_STEEL, Bars.MULLION, false)
+		kit_face(0.0)
+		if i != 2:
+			kit_casement(u, _g + 0.8, 2.1, 0.61, SP_FRAME, PAL_GLASS_STEEL, Bars.NONE, false)
+	var entry := bays[2]
+	kit_shopfront(entry, _g + 0.15, _g + 2.65, 0.99, PAL_DARK_STEEL, PAL_GLASS_STEEL, SP_BASE)
+	_kquad(entry - 0.76, entry + 0.34, _g + 2.05, _g + 2.47, 0.09, PAL_GLASS_PALE, M_PAVILION)
+
+
+## White sashes over the dark tiled base, with rounded heads on the crescent.
+func _szpital_praski_regular(width: float, rhythm: Array, arched: bool, bars: int) -> void:
+	var bays := kit_rhythm(0.0, width, rhythm)
+	var half := 0.71 if width / bays.size() > 3.0 else 0.59
+	kit_casements(bays, [_g + 0.81], 2.05, half, SP_FRAME, PAL_GLASS_STEEL, Bars.NONE, false)
+	if arched:
+		for u in bays:
+			kit_tenement_window(u, _g + 5.29, 1.73, half, SP_FRAME, SP_TRIM,
+					Head.ARCH, PAL_GLASS_STEEL, Bars.NONE)
+	else:
+		kit_casements(bays, [_g + 5.29], 2.27, half, SP_FRAME, PAL_GLASS_STEEL, Bars.MULLION, false)
+	kit_casements(bays, [_g + 9.35, _g + 12.98], 2.12, half,
+			SP_FRAME, PAL_GLASS_STEEL, bars, false)
+	kit_casements(bays, [_g + 16.53], 2.0, half, SP_FRAME, PAL_GLASS_STEEL,
+			Bars.MULLION, false)
+	kit_shade(0.04, width - 0.04, _g + SP_EAVE - 0.61, 0.16, SP_WALL)
+	_kquad(0.025, width - 0.025, _g + 4.25, _g + 4.48, 0.055, SP_TRIM)
+
+
+## Quiet ward rows and two lit admissions doors face the grounds.
+func _szpital_praski_court(width: float, edge: int) -> void:
+	var rhythm: Array = []
+	rhythm.resize(SP_COURT_BAYS[edge])
+	rhythm.fill(1.0)
+	var bays := kit_rhythm(0.25, width - 0.25, rhythm)
+	var pane_width := minf(1.47, width * 0.57 / bays.size())
+	for sill: float in [5.3, 9.35, 12.98, 16.53]:
+		var y := _g + sill
+		var light := _lit_flat(width * 0.5, y)
+		for u in bays:
+			_kquad(u - pane_width * 0.5, u + pane_width * 0.5, y, y + 2.1,
+					0.055, PAL_GLASS_STEEL, light)
+	if edge in [3, 10]:
+		var entry := width * 0.5
+		kit_shopfront(entry, _g + 0.17, _g + 2.55, minf(1.22, width * 0.38),
+				SP_FRAME, PAL_GLASS_STEEL, PAL_PALE_CONCRETE)
+		kit_canopy(entry, _g + 3.79, minf(1.63, width * 0.45), 1.38, PAL_GLASS_PALE, SP_WALL)
+		_kquad(entry - 0.53, entry + 0.28, _g + 1.95, _g + 2.4, 0.09, PAL_GLASS_PALE, M_PAVILION)
