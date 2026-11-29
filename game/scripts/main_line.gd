@@ -84,10 +84,29 @@ static func map_marks(at: Vector2) -> Array[Dictionary]:
 	return [{"layer": MapMarkers.Layer.MAIN, "at": at, "colour": COLOUR, "group": "main", "key": "star"}]
 
 
+## Past the guide (FIRST_JOB_ONLY): the story's star (`story`), or "done".
 static func now(f: Dictionary) -> Dictionary:
 	if FIRST_JOB_ONLY and (not bool(f.get("guide", false)) or int(f.get("jobs", 0)) >= 1):
-		return _out("done", 1, "", "", Vector2.INF)
+		return story(f)
 	return step(f)
+
+
+## The story's gold star (story plan v3 G, fix-plan v2 "story star"; F 2026-11-26): one star, on
+## the next chapter's start (story_quests.gd's `at`: Kuba's deck, Darek's kerb, Szymek's pontoon),
+## hidden while anything runs (F 2026-11-08 switched the old star off because it pointed away from
+## a quest he had taken). No toast and no edge arrow (main_nudge.gd knows no "story_" step), so it
+## never nags; the full map's goal line names the chapter. A chapter with no place (the TESŁO:
+## Bartek calls) is words only. The opening and the end of the day show nothing.
+## Facts (story_quests.gd `star_facts`): story_next (id, "" when all done), story_n, story_line
+## ([pl, en]: "Rozdział 2: Padel na Desce · Kuba"), story_at (Vector2, INF: no place), busy (bool).
+static func story(f: Dictionary) -> Dictionary:
+	var id := str(f.get("story_next", ""))
+	if id == "" or id == "tajny":
+		return _out("done", 1, "", "", Vector2.INF)
+	var line: Array = f.get("story_line", ["", ""])
+	var at: Vector2 = f.get("story_at", Vector2.INF)
+	var n := int(f.get("story_n", 0))
+	return _out("story_" + id, n, str(line[0]), str(line[1]), Vector2.INF if bool(f.get("busy", false)) else at)
 
 
 ## Polish "zlecenie" for `n`: 1 zlecenie, 2-4 zlecenia (not 12-14), else zleceń.
