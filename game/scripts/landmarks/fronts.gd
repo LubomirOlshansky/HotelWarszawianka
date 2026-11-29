@@ -146,6 +146,8 @@ const SKINS := [
 	# The centre of the LoD2 bounds sits in the open elbow.
 	{"key": "feniks", "osm": "Feniks", "model": true, "mode": M_STONE, "wall": "#c8c3b5", "roof": "#62666c",
 			"run": [-2048.65, 363.95]},
+	{"key": "prosta_office", "osm": "Prosta Office Center", "model": true, "mode": M_STONE,
+			"wall": "#bbc5c7", "roof": "#c6c9c8"},
 ]
 
 
@@ -231,6 +233,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
 	"13679068", "260448423",  # Sienna Center and Feniks: replaced by their whole models
+	"140371558",  # Prosta Office Center: replaced by its whole model
 	"28010955", "28010954", "44190667", "44190669",  # Aleje Jerozolimskie 57-63: the four houses, built whole
 	"1456269648", "1149651967",  # Prosta 28: the tower and its annex from the photos
 	"1186516012", "1186516013",  # Towarowa Towers (asbud): the quarter is rebuilt whole
