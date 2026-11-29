@@ -8976,3 +8976,324 @@ func _itc_skylight_strip(u0: float, u1: float, cv: float, hv: float, y0: float, 
 			_beam(at3.call(u, cv - hv, y_eave + 0.03), rp, 0.09, ITC_FRAME)
 			_beam(at3.call(u, cv + hv, y_eave + 0.03), rp, 0.09, ITC_FRAME)
 	_mode = keep
+
+
+# --- Centrala NBP, Świętokrzyska 11/21 (docs/landmarks/specs/nbp_centrala.md) ---
+
+const NBP_CENTRALA_ORIGIN := Vector2(-674.9, -234.3)
+const NBP_CENTRALA_AXIS := Vector2(0.943, -0.333)
+# Sunlit Warecka ends and shaded stone and glass in the h000/h090 3D Tiles views.
+const NBP_CENTRALA_WALL := Color("#f4f5f5")
+const NBP_CENTRALA_BASE := Color("#cccdcb")
+const NBP_CENTRALA_GLASS := Color("#575f66")
+const NBP_CENTRALA_ROOF := Color("#c4c6c3")
+const NBP_CENTRALA_HALL_GLASS := Color("#52636b")
+const NBP_CENTRALA_COPING := Color("#858b89")
+const NBP_CENTRALA_EAVE := 36.5
+const NBP_CENTRALA_PLINTH := 15.1
+const NBP_CENTRALA_STREET_BAYS := [-0.8, 1, -1.15, 1, 1, 1, -0.65, 1, 1, 1, -0.65, 1, 1, 1, -1.15, 1, -0.8]
+const NBP_CENTRALA_OFFICE_ROWS := [2.3, 6.48, 10.66, 14.84, 19.02, 23.2, 27.38, 31.56]
+const NBP_CENTRALA_STREET_ROWS := [16.9, 20.63, 24.36, 28.09, 31.82]
+
+
+## The high U and the lower perimeter and court ranges share one street-aligned plan.
+func _build_nbp_centrala(site: Dictionary) -> void:
+	_o = NBP_CENTRALA_ORIGIN
+	_a = NBP_CENTRALA_AXIS.normalized()
+	_b = Vector2(-_a.y, _a.x)
+	var north := _w(46.0, 0.0)
+	_g = map.terrain_height(north.x, north.y)
+	var outline: PackedVector2Array = site["zone"][0]
+	var foot := _ground_under(outline) - 0.8
+	_mode = M_STONE
+
+	var offices := kit_ccw(_lpoly([
+		[12.5, 4.3], [81.5, 4.3], [81.5, 127.5], [67.5, 127.5],
+		[67.5, 14.2], [26.5, 14.2], [26.5, 127.5], [12.5, 127.5],
+	]))
+	_prism(offices, foot, _g + NBP_CENTRALA_EAVE, NBP_CENTRALA_WALL, NBP_CENTRALA_ROOF)
+	_collide(offices)
+
+	var plinth := kit_ccw(_lpoly([
+		[0.9, 0.0], [94.0, 0.0], [94.0, 11.6], [81.35, 11.6],
+		[81.35, 4.48], [12.65, 4.48], [12.65, 11.1], [0.9, 11.1],
+	]))
+	_prism(plinth, foot, _g + NBP_CENTRALA_PLINTH, NBP_CENTRALA_BASE, NBP_CENTRALA_ROOF)
+	_collide(plinth)
+
+	_nbp_centrala_solid(Rect2(26.35, 69.8, 41.3, 11.4), foot, 27.0, NBP_CENTRALA_WALL)
+	_nbp_centrala_solid(Rect2(34.8, 63.5, 23.7, 6.45), foot, 8.4, NBP_CENTRALA_BASE)
+	_nbp_centrala_solid(Rect2(34.6, 81.05, 24.2, 15.85), foot, 11.0, NBP_CENTRALA_WALL)
+	_nbp_centrala_solid(Rect2(93.85, 0.0, 15.3, 133.5), foot, 15.2, NBP_CENTRALA_WALL)
+	_nbp_centrala_solid(Rect2(10.4, 126.9, 71.9, 4.65), foot, 15.6, NBP_CENTRALA_BASE)
+	_nbp_centrala_solid(Rect2(25.8, 120.8, 41.1, 6.25), foot, 15.35, NBP_CENTRALA_BASE)
+
+	var links := [Rect2(0.7, 62.5, 11.95, 4.7), Rect2(81.35, 77.5, 12.65, 4.6)]
+	for plan: Rect2 in links:
+		var ring := _lrect(plan)
+		_prism(ring, _g + 6.0, _g + 10.3, NBP_CENTRALA_BASE, NBP_CENTRALA_ROOF)
+		_soffit(ring, _g + 6.0, NBP_CENTRALA_BASE)
+		_collide_span(ring, _g + 6.0, _g + 10.3)
+
+	_nbp_centrala_roof(offices)
+	_nbp_centrala_street()
+	_nbp_centrala_side_ranges(links, foot)
+	_nbp_centrala_warecka()
+	_nbp_centrala_courts()
+
+
+## Grounded rectangular ranges use the same outline for masonry and car collision.
+func _nbp_centrala_solid(plan: Rect2, foot: float, height: float, wall: Color) -> void:
+	var ring := _lrect(plan)
+	_prism(ring, foot, _g + height, wall, NBP_CENTRALA_ROOF)
+	_collide(ring)
+
+
+## Roof plant is grouped by range, with three circular housings in the smaller court.
+func _nbp_centrala_roof(offices: PackedVector2Array) -> void:
+	var deck := _g + NBP_CENTRALA_EAVE
+	kit_ledge_ring(offices, deck - 0.42, 0.63, NBP_CENTRALA_COPING, 0.23)
+	for plant: Vector4 in [
+		Vector4(19.4, 17.0, 7.8, 10.0), Vector4(18.0, 111.0, 4.5, 14.4),
+		Vector4(74.9, 47.0, 6.5, 18.4),
+		Vector4(74.3, 113.9, 7.1, 12.0),
+	]:
+		_lbox(plant.x, plant.y, plant.z * 0.5, plant.w * 0.5, deck, deck + 1.25,
+				NBP_CENTRALA_COPING, M_STONE, NBP_CENTRALA_ROOF.lightened(0.18))
+	_ubox(30.0, 64.0, 73.0, 78.5, _g + 27.0, _g + 27.65, NBP_CENTRALA_COPING)
+	_ubox(99.5, 102.4, 12.0, 113.0, _g + 15.2, _g + 15.6, NBP_CENTRALA_ROOF.lightened(0.18))
+	for u: float in [39.9, 46.7, 53.5]:
+		_prism(_circle(_w(u, 88.0), 2.15, 8), _g + 11.0, _g + 11.55,
+				NBP_CENTRALA_COPING, NBP_CENTRALA_HALL_GLASS)
+
+
+## Convert a street-aligned plan point after a kit front has changed the drawing frame.
+func _nbp_centrala_at(u: float, v: float) -> Vector2:
+	var axis := NBP_CENTRALA_AXIS.normalized()
+	return NBP_CENTRALA_ORIGIN + axis * u + Vector2(-axis.y, axis.x) * v
+
+
+## The close-set attic lights and regular court runs use the shared punched-window skin.
+## Each span is mapped to whole bays and storeys of its 3.2 m by 2.95 m repeat.
+func _nbp_centrala_punched_band(u0: float, u1: float, y0: float, y1: float,
+		bays: int, floors: int, wall := NBP_CENTRALA_WALL) -> void:
+	var left := _w(u0, 0.055)
+	var right := _w(u1, 0.055)
+	var uv_width := 3.2 * bays
+	var uv_height := 2.95 * floors
+	var keep := _mode
+	_mode = M_SKIN + float(S_PUNCHED) / 16.0
+	_quad(Vector3(left.x, _g + y0, left.y), Vector3(right.x, _g + y0, right.y),
+			Vector3(right.x, _g + y1, right.y), Vector3(left.x, _g + y1, left.y),
+			Vector3(_b.x, 0.0, _b.y), wall,
+			Vector2.ZERO, Vector2(uv_width, 0.0), Vector2(uv_width, uv_height), Vector2(0.0, uv_height),
+			uv_height)
+	_mode = keep
+
+
+## Three-bay panels alternate punched openings and triple portals along Świętokrzyska.
+func _nbp_centrala_street() -> void:
+	var width := kit_front(_nbp_centrala_at(94.0, 0.0), _nbp_centrala_at(0.9, 0.0))
+	var rhythm: Array = []
+	rhythm.resize(21)
+	rhythm.fill(1.0)
+	var bays := kit_rhythm(0.8, width - 0.8, rhythm)
+	var trim := NBP_CENTRALA_BASE.lerp(NBP_CENTRALA_WALL, 0.38)
+	kit_ledge(0.1, width - 0.1, _g - 0.7, 1.26, NBP_CENTRALA_BASE.darkened(0.14), 0.11)
+	kit_cornice(0.56, width - 0.56, _g + 14.72, trim, 0.42, 0.26)
+	kit_shade(0.12, width - 0.12, _g + 14.3, 0.19, NBP_CENTRALA_BASE)
+	kit_joints(0.2, width - 0.2, _g + 8.65, _g + 9.15, width, 0.25, NBP_CENTRALA_BASE)
+	kit_flat(width)
+	for group in 7:
+		var first := group * 3
+		var middle := bays[first + 1]
+		var has_portal := group % 2 == 0
+		for index in range(first, first + 3):
+			var u := bays[index]
+			kit_tenement_window(u, _g + 9.55, 3.08, 0.74, NBP_CENTRALA_WALL, trim,
+					Head.NONE, NBP_CENTRALA_GLASS, Bars.TEE)
+			if not has_portal or index != first + 1:
+				kit_panes([u], [_g + 5.52], 1.2, 1.72, NBP_CENTRALA_GLASS)
+		if has_portal:
+			kit_gateway(middle, _g - 0.25, 5.45, 1.89, trim)
+			for side: int in [-1, 1]:
+				kit_gateway(bays[first + 1 + side], _g - 0.25, 3.35, 0.86, NBP_CENTRALA_BASE, false)
+			if group == 2 or group == 4:
+				_kquad(middle - 1.36, middle + 1.36, _g + 0.65, _g + 4.26, 0.108,
+						NBP_CENTRALA_GLASS, M_PAVILION)
+				_kquad(middle - 0.08, middle + 0.08, _g + 0.65, _g + 4.26, 0.137, NBP_CENTRALA_COPING)
+		else:
+			kit_panes(bays.slice(first, first + 3), [_g + 1.23], 1.17, 1.68, NBP_CENTRALA_GLASS)
+		if group < 6:
+			var pier := (bays[first + 2] + bays[first + 3]) * 0.5
+			kit_lesenes(pier - 0.39, pier + 0.39, _g + 0.65, _g + 8.55, 1, trim, 0.78)
+			kit_lesenes(pier - 0.39, pier + 0.39, _g + 9.2, _g + 14.02, 1, trim, 0.78)
+
+	width = kit_front(_nbp_centrala_at(81.5, 4.3), _nbp_centrala_at(12.5, 4.3))
+	kit_flat(width)
+	bays = kit_rhythm(0.4, width - 0.4, NBP_CENTRALA_STREET_BAYS)
+	for sill: float in NBP_CENTRALA_STREET_ROWS:
+		for u in bays:
+			var y := _g + sill
+			_kquad(u - 1.09, u + 1.09, y, y + 2.4, 0.055, NBP_CENTRALA_GLASS, _lit_flat(u, y))
+	_nbp_centrala_punched_band(0.64, width - 0.64, 34.8, 36.06, 43, 1)
+	kit_shade(0.12, width - 0.12, _g + 34.8, 0.18, NBP_CENTRALA_WALL)
+	for pier: float in [14.5, 27.8, 41.2, 54.5]:
+		kit_lesenes(pier - 0.42, pier + 0.42, _g + 15.25, _g + 34.55, 1,
+				NBP_CENTRALA_WALL.darkened(0.05), 0.84)
+
+	# Low end returns and the north gates at the ends of the service slots.
+	for face: Array in [
+		[Vector2(0.9, 0.0), Vector2(0.9, 11.1), false],
+		[Vector2(0.9, 11.1), Vector2(12.5, 11.1), true],
+		[Vector2(81.5, 11.6), Vector2(93.85, 11.6), true],
+	]:
+		var start: Vector2 = face[0]
+		var end: Vector2 = face[1]
+		width = kit_front(_nbp_centrala_at(start.x, start.y), _nbp_centrala_at(end.x, end.y))
+		bays = kit_rhythm(0.55, width - 0.55, [1, 1, 1])
+		kit_panes(bays, [_g + 10.05], 1.25, 2.05, NBP_CENTRALA_GLASS)
+		if face[2]:
+			kit_panes([bays[0], bays[2]], [_g + 6.2], 1.25, 2.05, NBP_CENTRALA_GLASS)
+			kit_gateway(width * 0.5, _g + 0.15, 5.1, 1.65, trim)
+		else:
+			kit_panes(bays, [_g + 1.4, _g + 6.2], 1.25, 1.76, NBP_CENTRALA_GLASS)
+
+
+## Continuous eight-storey office grids on either side, from the slots up to the attic lights.
+func _nbp_centrala_side_ranges(links: Array, foot: float) -> void:
+	var west_rhythm: Array = [-0.48]
+	for group in 11:
+		west_rhythm.append_array([1, 1, 1, -0.46 if group < 10 else -0.65])
+	var east_rhythm: Array = [-0.45, 1, 1, 1, -0.65]
+	for bay in 32:
+		east_rhythm.append(1)
+	east_rhythm.append_array([-0.8, 1, 1, 1, -0.65])
+	var rows := NBP_CENTRALA_OFFICE_ROWS.map(func(sill: float) -> float: return _g + sill)
+	for face: Array in [
+		[Vector2(12.5, 4.3), Vector2(12.5, 127.5), west_rhythm, 69],
+		[Vector2(81.5, 127.5), Vector2(81.5, 4.3), east_rhythm, 72],
+	]:
+		var start: Vector2 = face[0]
+		var end: Vector2 = face[1]
+		var width := kit_front(_nbp_centrala_at(start.x, start.y), _nbp_centrala_at(end.x, end.y))
+		_kquad(0.05, width - 0.05, foot, _g + 8.95, 0.025, NBP_CENTRALA_BASE)
+		var bays := kit_rhythm(0.55, width - 0.55, face[2])
+		kit_panes(bays, rows, 1.67, 2.2, NBP_CENTRALA_GLASS, 0.06)
+		if start.x == 12.5:
+			# The branch-side slot falls several metres below the main entrance.
+			var service_sill := maxf(foot + 0.12, _g - 2.3)
+			kit_panes(bays.slice(3, 30), [service_sill], 1.36, 1.15, NBP_CENTRALA_GLASS, 0.06)
+		_nbp_centrala_punched_band(0.65, width - 0.65, 34.8, 36.06, face[3], 1)
+		kit_shade(0.12, width - 0.12, _g + 34.8, 0.18, NBP_CENTRALA_WALL)
+
+	_nbp_centrala_annex(foot)
+	for link: Rect2 in links:
+		for v: float in [link.position.y, link.end.y]:
+			var from_u := link.end.x if v == link.position.y else link.position.x
+			var to_u := link.position.x if v == link.position.y else link.end.x
+			var width := kit_front(_nbp_centrala_at(from_u, v), _nbp_centrala_at(to_u, v))
+			kit_ribbon(0.34, width - 0.34, _g + 7.03, 2.25, 2.05, NBP_CENTRALA_WALL, NBP_CENTRALA_GLASS)
+
+
+## The low garden wing has three rows on the garden, service slot and two short ends.
+func _nbp_centrala_annex(foot: float) -> void:
+	var garden_rhythm: Array = []
+	garden_rhythm.resize(38)
+	garden_rhythm.fill(1)
+	for face: Array in [
+		[Vector2(109.15, 133.5), Vector2(109.15, 0.0), garden_rhythm],
+		[Vector2(109.15, 0.0), Vector2(94.0, 0.0), [1, 1, 1, 1, 1]],
+		[Vector2(93.85, 133.5), Vector2(109.15, 133.5), [1, 1, 1, 1, 1]],
+	]:
+		var start: Vector2 = face[0]
+		var end: Vector2 = face[1]
+		var width := kit_front(_nbp_centrala_at(start.x, start.y), _nbp_centrala_at(end.x, end.y))
+		var bays := kit_rhythm(0.6, width - 0.6, face[2])
+		kit_panes(bays, [_g + 1.72, _g + 11.0], 1.63, 2.16, NBP_CENTRALA_GLASS)
+		kit_panes(bays, [_g + 6.24], 1.82, 1.48, NBP_CENTRALA_GLASS)
+		kit_shade(0.12, width - 0.12, _g + 8.05, 0.29, NBP_CENTRALA_WALL)
+		kit_ledge(0.12, width - 0.12, _g + 8.05, 0.32, NBP_CENTRALA_BASE)
+		_kquad(0.05, width - 0.05, foot, _g + 0.83, 0.025, NBP_CENTRALA_BASE)
+		_nbp_centrala_punched_band(0.6, width - 0.6, -0.34, 0.83, face[2].size(), 1, NBP_CENTRALA_BASE)
+
+	var width := kit_front(_nbp_centrala_at(93.85, 11.6), _nbp_centrala_at(93.85, 133.5))
+	_nbp_centrala_punched_band(0.65, width - 0.65, 0.35, 4.9, 35, 1)
+	_nbp_centrala_punched_band(0.65, width - 0.65, 5.3, 8.05, 35, 1)
+	_nbp_centrala_punched_band(0.65, width - 0.65, 9.65, 14.2, 35, 1)
+
+
+## Each tall Warecka end has a single stack of stair lights above the three-storey return.
+func _nbp_centrala_warecka() -> void:
+	for u: float in [12.5, 67.5]:
+		var width := kit_front(_nbp_centrala_at(u, 127.5), _nbp_centrala_at(u + 14.0, 127.5))
+		kit_casements([width * 0.5], [_g + 16.9, _g + 20.55, _g + 24.2, _g + 27.85, _g + 31.5],
+				2.53, 1.04, NBP_CENTRALA_BASE, NBP_CENTRALA_GLASS, Bars.NONE, false)
+		kit_shade(0.12, width - 0.12, _g + 34.8, 0.18, NBP_CENTRALA_WALL)
+	var width := kit_front(_nbp_centrala_at(10.4, 131.55), _nbp_centrala_at(82.3, 131.55))
+	var bays := kit_rhythm(0.7, width - 0.7, [1, 1, 1, 1, 1, 1, 1, 1, -0.65, 1, 1, 1, 1, 1, 1, 1, 1])
+	kit_panes(bays, [_g + 2.18, _g + 6.3, _g + 10.42], 2.85, 2.22, NBP_CENTRALA_GLASS)
+	kit_ledge(0.15, width - 0.15, _g + 14.8, 0.5, NBP_CENTRALA_COPING, 0.24)
+	for face: Array in [
+		[Vector2(10.4, 126.9), Vector2(10.4, 131.55)],
+		[Vector2(82.3, 131.55), Vector2(82.3, 126.9)],
+	]:
+		var start: Vector2 = face[0]
+		var end: Vector2 = face[1]
+		width = kit_front(_nbp_centrala_at(start.x, start.y), _nbp_centrala_at(end.x, end.y))
+		kit_panes([width * 0.5], [_g + 2.18, _g + 6.3, _g + 10.42], 2.0, 2.15, NBP_CENTRALA_GLASS)
+
+	width = kit_front(_nbp_centrala_at(66.9, 120.8), _nbp_centrala_at(26.5, 120.8))
+	_nbp_centrala_punched_band(0.65, width - 0.65, 0.91, 13.27, 10, 3)
+
+
+## The long court elevations share the full eight-storey datum and a row of attic lights.
+func _nbp_centrala_courts() -> void:
+	for face: Array in [
+		[Vector2(26.5, 127.5), Vector2(26.5, 14.2), [[1.4, 4.75, 1], [8.5, 45.5, 11], [57.9, 111.7, 17]]],
+		[Vector2(67.5, 14.2), Vector2(67.5, 127.5), [[1.4, 54.6, 17], [67.8, 102.1, 11], [105.5, 112.6, 3]]],
+	]:
+		var start: Vector2 = face[0]
+		var end: Vector2 = face[1]
+		var width := kit_front(_nbp_centrala_at(start.x, start.y), _nbp_centrala_at(end.x, end.y))
+		for run: Array in face[2]:
+			_nbp_centrala_punched_band(run[0], run[1], 1.05, 34.49, run[2], 8)
+		_nbp_centrala_punched_band(0.65, width - 0.65, 34.8, 36.06, 66, 1)
+		kit_shade(0.12, width - 0.12, _g + 34.8, 0.18, NBP_CENTRALA_WALL)
+		var divider: float = 51.0 if start.x == 26.5 else 61.5
+		kit_panes([divider], [_g + 27.38, _g + 31.56], 1.68, 2.1, NBP_CENTRALA_GLASS)
+
+	var width := kit_front(_nbp_centrala_at(26.5, 14.2), _nbp_centrala_at(67.5, 14.2))
+	var bays := kit_rhythm(0.7, width - 0.7, [1, 1, 1, -0.55, 1, 1, 1, -0.55, 1, 1, 1])
+	var rows := NBP_CENTRALA_OFFICE_ROWS.map(func(sill: float) -> float: return _g + sill)
+	kit_panes(bays, rows.slice(1, 3), 1.8, 2.14, NBP_CENTRALA_GLASS)
+	var half_bay := (bays[1] - bays[0]) * 0.5
+	for group in 3:
+		var first := group * 3
+		_nbp_centrala_punched_band(bays[first] - half_bay, bays[first + 2] + half_bay,
+				13.59, 34.49, 3, 5)
+	for i in bays.size():
+		if i == 1 or i == 7:
+			kit_gateway(bays[i], _g + 0.15, 4.52, 1.53, NBP_CENTRALA_BASE)
+		else:
+			kit_panes([bays[i]], [rows[0]], 1.8, 2.14, NBP_CENTRALA_GLASS)
+	_nbp_centrala_punched_band(0.65, width - 0.65, 34.8, 36.06, 24, 1)
+
+	# The canopy and the hall mask the middle bays on the lower floors of the divider.
+	for side: int in [-1, 1]:
+		var v := 69.8 if side < 0 else 81.2
+		var from_u := 67.5 if side < 0 else 26.5
+		var to_u := 26.5 if side < 0 else 67.5
+		width = kit_front(_nbp_centrala_at(from_u, v), _nbp_centrala_at(to_u, v))
+		var divider_bays := _spread(0.65, width - 0.65, 14)
+		_nbp_centrala_punched_band(0.65, width - 0.65, 12.935, 25.085, 14, 3)
+		kit_panes(divider_bays.slice(0, 3) + divider_bays.slice(11), [_g + 2.0, _g + 6.05, _g + 10.1],
+				1.63, 2.03, NBP_CENTRALA_GLASS)
+		var exposed_y := 10.1 if side < 0 else 11.08
+		kit_panes(divider_bays.slice(3, 11), [_g + exposed_y], 1.63, 12.13 - exposed_y, NBP_CENTRALA_GLASS)
+
+	width = kit_front(_nbp_centrala_at(34.6, 96.9), _nbp_centrala_at(58.8, 96.9))
+	kit_panes(_spread(1.7, width - 1.7, 3), [_g + 4.15], 1.65, 3.1, NBP_CENTRALA_GLASS)
+
+	width = kit_front(_nbp_centrala_at(58.5, 63.5), _nbp_centrala_at(34.8, 63.5))
+	kit_panes(_spread(1.25, width - 1.25, 5), [_g + 3.35], 1.8, 2.66, NBP_CENTRALA_GLASS)
