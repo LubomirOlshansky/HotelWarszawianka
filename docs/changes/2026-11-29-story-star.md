@@ -1,4 +1,4 @@
-- A gold star on the map now shows where the story's next chapter starts (Kuba's padel deck, Darek's night spot, Mati's club, Szymek's pontoon). It hides while you're doing anything else and never nags.
+- A gold star on the map now shows where the story's next chapter starts (Kuba's padel deck, Darek's night spot, Mati's club, Szymek's pontoon). It hides while any quest, job or activity is running and never nags. (F switched the old star off on 2026-11-08 because it pointed away from a quest you had taken; this one only shows when you are free.)
 
 ## Backlog
 - fixed: after the guide the main line's star was off for good (F 2026-11-08, FIRST_JOB_ONLY), so nothing on the map said where the story goes next (story plan v3 G, fix-plan v2 "story star")
