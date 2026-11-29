@@ -3040,9 +3040,9 @@ func player_mark(at: Vector2, dir: Vector2, k: float) -> void:
 		_tri_fan(at, (float(g[0]) + 2.5 * pulse) * pt * k, 0.0, TAU, Color(UiKit.NEON_CYAN, float(g[1]) * (0.7 + 0.3 * pulse)))
 	var d := dir.normalized()
 	var side := Vector2(-d.y, d.x)
-	var arrow := Color("#d8432f")
+	var arrow := UiKit.ALERT
 	_tri_fan(at, 9.2 * pt * k, 0.0, TAU, OUTLINE)
-	_tri_fan(at, 8.0 * pt * k, 0.0, TAU, Color(1, 1, 1, 0.97))
+	_tri_fan(at, 8.0 * pt * k, 0.0, TAU, Color.WHITE)
 	var tip := at + d * 7.2 * pt * k
 	var notch := at - d * 2.4 * pt * k
 	var back := at - d * 4.6 * pt * k
@@ -3076,7 +3076,7 @@ func story_badge(at: Vector2, k: float, colour: Color) -> void:
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.003)
 	_tri_fan(at, (8.2 + 1.6 * pulse) * pt * k, 0.0, TAU, Color(c, 0.18 + 0.12 * pulse))
 	_tri_fan(at, 6.6 * pt * k, 0.0, TAU, OUTLINE)
-	_tri_fan(at, 5.6 * pt * k, 0.0, TAU, Color(1, 1, 1, 0.97))
+	_tri_fan(at, 5.6 * pt * k, 0.0, TAU, Color.WHITE)
 	_tri_fan(at, 4.5 * pt * k, 0.0, TAU, c)
 	var w := 1.5 * pt * k
 	_tri_rect(Rect2(at + Vector2(-w * 0.5, -3.1 * pt * k), Vector2(w, 3.6 * pt * k)), Color.WHITE)
