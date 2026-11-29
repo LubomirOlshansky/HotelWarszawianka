@@ -29,8 +29,8 @@ STYLEBOX = re.compile(r"StyleBoxFlat\.new\(\)")
 # the kit (steps 1 to 4 of the design doc); a 3D scene's own light colours count too until they
 # move to a named palette of that scene.
 BASELINE = {
-    "hud.gd": 64,
-    "full_map.gd": 10,
+    "hud.gd": 62,
+    "full_map.gd": 8,
     "quests_screen.gd": 1,
     "settings_panel.gd": 0,
     "garage_card.gd": 0,

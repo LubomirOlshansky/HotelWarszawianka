@@ -118,6 +118,8 @@ const SKINS := [
 	{"key": "crown_square", "osm": "Crown Square", "model": true, "mode": M_STONE, "wall": "#54738a", "roof": "#72777a", "photo_front": "b4389"},
 	{"key": "crown_tower", "osm": "Crown Tower", "model": true, "mode": M_STONE, "wall": "#527a7c", "roof": "#72777a", "photo_front": "b2770"},
 	{"key": "crown_point", "osm": "Crown Point", "model": true, "mode": M_STONE, "wall": "#bcbab3", "roof": "#72777a", "photo_front": "b2776"},
+	{"key": "wola_center", "osm": "Wola Center", "model": true, "mode": M_STONE, "wall": "#35414c", "roof": "#626956"},
+	{"key": "v_tower", "osm": "V Tower", "model": true, "mode": M_STONE, "wall": "#253b58", "roof": "#6a6d70"},
 	# The named court outline registers the whole model and drops the GUGiK run.
 	{"key": "sad_okregowy", "osm": "Sąd Okręgowy w Warszawie", "model": true,
 			"mode": M_STONE, "wall": "#dcd6c9", "roof": "#7d7f8c"},

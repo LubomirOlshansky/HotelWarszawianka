@@ -4310,3 +4310,374 @@ func _crown_lobby(width: float, bottom: float, top: float, rhythm: Array, door: 
 			false, Color.TRANSPARENT, skip)
 	kit_ledge(0.025, width - 0.025, _g + bottom - 0.04, 0.29, CROWN_PLINTH, 0.12)
 	kit_shade(0.02, width - 0.02, _g + top - 0.02, 0.23, CROWN_STONE)
+
+
+# --- Wola Center, Przyokopowa (docs/landmarks/specs/wola_center.md) ---------------------------
+
+const WOLA_CENTER_AT := Vector2(-3030.0, 287.0)
+const WOLA_CENTER_AXIS := Vector2(44.5, -9.1)
+const WOLA_CENTER_WALL := Color("#35414c")
+const WOLA_CENTER_METAL := Color("#84939a")
+const WOLA_CENTER_FRAME := Color("#232a31")
+const WOLA_CENTER_GLASS := Color("#627684")
+const WOLA_CENTER_DECK := Color("#626956")
+const WOLA_CENTER_LOW := 16.0
+const WOLA_CENTER_HIGH := 28.0
+const WOLA_CENTER_TOP := 48.5
+const WOLA_CENTER_ATRIUM := 18.8
+
+# The north and south wings meet the towers at the setbacks in the named outline.
+const WOLA_CENTER_NORTH := [[-43.1, -37.1], [2.3, -37.1], [2.2, -32.3], [7.5, -32.2],
+		[7.7, -37.5], [61.8, -28.5], [54.1, 6.0], [28.2, 1.9], [28.2, -18.6],
+		[8.3, -18.6], [8.3, -11.7], [-19.8, -11.7], [-19.8, -19.2], [-38.5, -19.2],
+		[-38.5, -13.5], [-43.2, -13.4]]
+const WOLA_CENTER_SOUTH := [[-38.5, -7.8], [-38.5, 20.8], [8.3, 20.8], [28.2, 20.6],
+		[31.6, 20.6], [34.0, 41.0], [-15.4, 38.1], [-15.6, 31.2], [-42.9, 31.3],
+		[-39.8, -7.6]]
+const WOLA_CENTER_WEST_BAR := [[-38.5, -19.2], [-19.8, -19.2], [-19.8, 20.8], [-38.5, 20.8]]
+const WOLA_CENTER_EAST_BAR := [[8.3, -18.6], [28.2, -18.6], [28.2, 20.6], [8.3, 20.8]]
+const WOLA_CENTER_PLAZA_BAYS := [-0.6, 1, 1, 1.35, 1, 1, -0.6]
+const WOLA_CENTER_WING_BAYS := [[1, 1, 1], [1, 1, 1, -0.25, 1, 1, 1.3],
+		[1, 1, 1, 1, -0.28, 1, 1, 1, 1], [1, 1, 1, -0.23, 1, 1, 1, -0.23, 1, 1, 1]]
+
+
+## Leave the plaza recess between the two podium wings and span the central slot with glass.
+func _build_wola_center(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(WOLA_CENTER_AT, WOLA_CENTER_AT + WOLA_CENTER_AXIS)
+	var north := _lpoly(WOLA_CENTER_NORTH)
+	var south := _lpoly(WOLA_CENTER_SOUTH)
+	var west_bar := _lpoly(WOLA_CENTER_WEST_BAR)
+	var east_bar := _lpoly(WOLA_CENTER_EAST_BAR)
+	var well := _rect(43.0, -11.0, 6.6, 5.7)
+	_prism(north, _g - 0.7, _g + WOLA_CENTER_LOW, WOLA_CENTER_WALL, Color.TRANSPARENT)
+	_cap_holes(north, [well], _g + WOLA_CENTER_LOW, WOLA_CENTER_DECK)
+	for i in well.size():
+		var a := well[i]
+		var b := well[(i + 1) % well.size()]
+		_wall(a, b, _g + 12.5, _g + WOLA_CENTER_LOW, -_out(well, a, b), WOLA_CENTER_METAL)
+	_cap(well, _g + 12.5, WOLA_CENTER_GLASS.darkened(0.48))
+	_parapet(well, _g + WOLA_CENTER_LOW, 0.45, WOLA_CENTER_METAL)
+	_prism(south, _g - 0.7, _g + WOLA_CENTER_HIGH, WOLA_CENTER_WALL, WOLA_CENTER_DECK)
+	for bar in [west_bar, east_bar]:
+		_prism(bar, _g - 0.7, _g + WOLA_CENTER_TOP, WOLA_CENTER_WALL, WOLA_CENTER_FRAME)
+		_parapet(_ring_out(bar, -0.18), _g + WOLA_CENTER_TOP, 1.0, WOLA_CENTER_FRAME)
+	_wola_center_roofs()
+	_wola_center_wing_fronts(north, WOLA_CENTER_LOW, 3, [0, 4, 5, 6, 15])
+	_wola_center_wing_fronts(south, WOLA_CENTER_HIGH, 6, [4, 5, 7, 8])
+	_wola_center_bar_fronts(west_bar, 1)
+	_wola_center_bar_fronts(east_bar, 3)
+	_wola_center_plaza()
+	_collide(kit_ccw(outline))
+
+
+## Roof banks sit within the rim, with the rooftop screen at the east end of the complex.
+func _wola_center_roofs() -> void:
+	var y := _g + WOLA_CENTER_TOP
+	for u: float in [-29.2, 18.25]:
+		_lbox(u, -0.15, 4.1, 13.1, y, y + 2.15, WOLA_CENTER_FRAME)
+		_lbox(u - 0.15, -1.25, 2.4, 10.5, y + 2.15, y + 2.85, WOLA_CENTER_METAL)
+		for v: float in [-12.1, -7.4, 3.3, 8.2, 13.2]:
+			_lbox(u + 5.7, v, 1.2, 1.05, y, y + 1.15, PAL_ROOF_PALE)
+			_lbox(u - 5.75, v, 0.95, 0.85, y, y + 1.0, WOLA_CENTER_METAL)
+	_lbox(18.25, 12.3, 8.25, 4.2, y, y + 5.95, WOLA_CENTER_FRAME)
+	_lbox(26.46, 12.3, 0.13, 4.16, y + 3.75, y + 5.65, Color("#647d3c"))
+	_lbox(18.25, 16.49, 8.20, 0.13, y + 3.75, y + 5.65, Color("#647d3c"))
+	y = _g + WOLA_CENTER_HIGH
+	_lbox(15.1, 30.2, 12.0, 4.0, y, y + 1.65, WOLA_CENTER_FRAME)
+	_lbox(12.3, 30.2, 5.5, 2.65, y + 1.65, y + 3.15, WOLA_CENTER_METAL)
+	_lbox(-29.9, 24.8, 2.9, 1.6, y, y + 1.8, WOLA_CENTER_METAL)
+	y = _g + WOLA_CENTER_LOW
+	_lbox(-2.0, -18.0, 6.7, 3.3, y, y + 2.6, WOLA_CENTER_FRAME)
+	_lbox(-3.45, -17.1, 2.9, 1.3, y + 2.6, y + 3.45, WOLA_CENTER_METAL)
+	var atrium := _lrect(Rect2(-19.8, -11.7, 28.1, 32.5))
+	_prism(atrium, _g - 0.7, _g + WOLA_CENTER_ATRIUM, WOLA_CENTER_FRAME, WOLA_CENTER_GLASS.darkened(0.20))
+	_lbox(-5.75, -2.3, 13.7, 8.95, _g + WOLA_CENTER_ATRIUM,
+			_g + WOLA_CENTER_ATRIUM + 0.18, WOLA_CENTER_GLASS.darkened(0.12))
+	y = _g + WOLA_CENTER_ATRIUM + 0.18
+	for u: float in _spread(-19.4, 7.9, 14):
+		_lbox(u, -2.3, 0.055, 8.90, y, y + 0.10, WOLA_CENTER_METAL)
+	for v: float in _spread(-11.2, 6.6, 9):
+		_lbox(-5.75, v, 13.64, 0.055, y + 0.01, y + 0.16, WOLA_CENTER_METAL)
+
+
+## Break the graphite ribbons at the street recesses, with glazing grouped by floor.
+func _wola_center_wing_fronts(ring: PackedVector2Array, top: float, floors: int, street: Array) -> void:
+	var pitch := (top - 4.6) / floors
+	for i: int in street:
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		var rhythm: Array = WOLA_CENTER_WING_BAYS[0]
+		if width > 41.0:
+			rhythm = WOLA_CENTER_WING_BAYS[3]
+		elif width > 31.0:
+			rhythm = WOLA_CENTER_WING_BAYS[2]
+		elif width > 20.0:
+			rhythm = WOLA_CENTER_WING_BAYS[1]
+		var bays := kit_rhythm(0.35, width - 0.35, rhythm)
+		var units := 0.0
+		for span: float in rhythm:
+			units += absf(span)
+		var bay := (width - 0.7) / units
+		var half := bay * 0.38
+		var bands: Array[Vector3] = []
+		var start := 0.35
+		var end := start
+		var count := 0
+		for span: float in rhythm + [0.0]:
+			if span > 0.0:
+				end += span * bay
+				count += 1
+				continue
+			if count > 0:
+				bands.append(Vector3(start + 0.13, end - 0.13, count))
+			end -= span * bay
+			start = end
+			count = 0
+		kit_flat(width + 1.0)
+		for u: float in bays:
+			kit_shopfront(u, _g + 0.26, _g + 3.44, half, WOLA_CENTER_FRAME,
+					WOLA_CENTER_GLASS, WOLA_CENTER_WALL)
+		kit_shade(0.1, width - 0.1, _g + 4.49, 0.24, WOLA_CENTER_FRAME)
+		kit_shade(0.1, width - 0.1, _g + top - 0.06, 0.36, WOLA_CENTER_FRAME)
+		for row in floors:
+			var y := _g + 4.6 + row * pitch
+			# Several short ribbons retain the stone joints on the long street frontage.
+			for band in bands:
+				kit_ribbon(band.x, band.y, y + pitch * 0.59, pitch * 0.28,
+						(band.y - band.x) / band.z, WOLA_CENTER_FRAME, WOLA_CENTER_GLASS)
+			_kquad(0.11, width - 0.11, y + pitch * 0.44, y + pitch * 0.49,
+					0.03, WOLA_CENTER_METAL.darkened(0.28))
+
+
+## Use narrow vertical slots on the street and continuous glazing beside the atrium.
+func _wola_center_bar_fronts(ring: PackedVector2Array, court: int) -> void:
+	var pitch := (WOLA_CENTER_TOP - 5.1) / 11.0
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		var span := width - 0.54
+		var y := _g + 5.1
+		if i == court:
+			kit_curtain(0.27, width - 0.27, _g + WOLA_CENTER_ATRIUM + 0.25,
+					_g + WOLA_CENTER_TOP - 0.75, span / 14.0, pitch,
+					WOLA_CENTER_GLASS.darkened(0.1), WOLA_CENTER_WALL, WOLA_CENTER_METAL.darkened(0.29))
+		else:
+			var count := 15 if width > 30.0 else 8
+			var bay := span / count
+			kit_flat(width + 1.0)
+			for row in 11:
+				kit_ribbon(0.27, width - 0.27, y + row * pitch + 0.55, pitch - 1.0,
+						bay, WOLA_CENTER_FRAME, WOLA_CENTER_GLASS)
+			# Full-height graphite fins cover the ribbon joints and narrow the vision panes.
+			for k in count + 1:
+				var u := 0.27 + bay * k
+				var half := 0.22 if k % 3 == 0 else 0.13
+				_kquad(u - half, u + half, y, _g + WOLA_CENTER_TOP - 0.48,
+						0.12, WOLA_CENTER_WALL.darkened(0.16))
+		kit_shade(0.12, width - 0.12, _g + WOLA_CENTER_TOP - 0.04, 0.29, WOLA_CENTER_FRAME)
+
+
+## Put the lit entry and its canopy on the recessed east tower face.
+func _wola_center_plaza() -> void:
+	kit_front(WOLA_CENTER_AT, WOLA_CENTER_AT + WOLA_CENTER_AXIS)
+	var width := kit_front(_w(28.2, 20.6), _w(28.2, 1.9))
+	var bays := kit_rhythm(0.0, width, WOLA_CENTER_PLAZA_BAYS)
+	for u: float in bays:
+		kit_shopfront(u, _g + 0.18, _g + 3.6, 1.25, WOLA_CENTER_FRAME,
+				WOLA_CENTER_GLASS, WOLA_CENTER_METAL.darkened(0.32))
+	var door: float = bays[2]
+	_kquad(door + 0.62, door + 1.33, _g + 0.26, _g + 3.49,
+			0.085, WOLA_CENTER_GLASS, M_PAVILION)
+	kit_canopy(door, _g + 4.9, 3.35, 1.75, WOLA_CENTER_FRAME, WOLA_CENTER_WALL)
+	kit_shade(0.2, width - 0.2, _g + 5.05, 0.13, WOLA_CENTER_FRAME)
+
+
+# --- V Tower, Chmielna (docs/landmarks/specs/v_tower.md) -------------------------------------
+
+const V_TOWER_AT := Vector2(-2107.0, 764.0)
+const V_TOWER_AXIS := Vector2(68.3, -23.6)
+const V_TOWER_WALL := Color("#77716b")
+const V_TOWER_ACCENT := Color("#a38b78")
+const V_TOWER_FRAME := Color("#29323c")
+const V_TOWER_GLASS := Color("#253b58")
+const V_TOWER_ROOF := Color("#6a6d70")
+const V_TOWER_DECK := 26.1
+const V_TOWER_SKIN_START := 15.8
+const V_TOWER_SHOULDER := 74.4
+const V_TOWER_CROWN := 79.8
+const V_TOWER_TOP := 86.0
+const V_TOWER_STREET_BAYS := [1, 1, 1, 1, 1, 1, -0.45, 1, 1, 1, 1, 1, 1]
+const V_TOWER_LOBBY_BAYS := [1, 1.25, 1.25, 1]
+
+# Follow the inner podium edge to preserve the courts and the setback at the Chmielna entry.
+const V_TOWER_PODIUM := [[-6.0, -39.2], [-5.9, -25.3], [-20.7, -25.2], [-20.7, -23.2],
+		[-22.6, -23.3], [-22.6, -10.5], [-27.8, -10.5], [-27.8, 10.4], [-22.7, 10.3],
+		[-22.7, 22.7], [-20.7, 22.8], [-20.6, 24.8], [19.9, 24.9], [19.8, 23.1],
+		[21.8, 23.2], [21.8, 10.4], [27.1, 10.4], [27.0, -10.2], [21.6, -10.3],
+		[21.6, -23.4], [19.7, -23.4], [19.8, -25.3], [5.1, -25.3], [5.1, -39.2],
+		[35.7, -39.2], [35.9, 38.6], [-36.4, 38.6], [-36.5, -39.2]]
+const V_TOWER_SHAFT := [[-15.8, -13.8], [14.4, -13.9], [14.4, -12.2], [16.2, -12.2],
+		[16.3, -3.0], [14.5, -2.9], [14.5, 2.2], [16.3, 2.1], [16.3, 12.0],
+		[14.5, 11.9], [14.5, 13.2], [-15.6, 13.2], [-15.6, 12.0], [-17.1, 12.0],
+		[-17.2, 2.2], [-15.7, 2.3], [-15.7, -2.9], [-17.3, -2.9], [-17.3, -12.2],
+		[-15.8, -12.2]]
+
+
+## Keep the street ring low and the mirror shaft independent so the courtyards read from above.
+func _build_v_tower(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(V_TOWER_AT, V_TOWER_AT + V_TOWER_AXIS)
+	var podium := _lpoly(V_TOWER_PODIUM)
+	var shaft := _lpoly(V_TOWER_SHAFT)
+	var north_link := _lpoly([[-5.9, -33.7], [5.1, -33.7], [5.1, -25.3], [8.5, -25.3],
+			[8.55, -13.877], [-9.4, -13.821], [-9.45, -25.3], [-5.9, -25.3]])
+	var south_link := _lrect(Rect2(-6.2, 13.2, 11.5, 11.65))
+	_prism(podium, _g - 1.0, _g + V_TOWER_DECK, V_TOWER_WALL, V_TOWER_ROOF)
+	_parapet(_ring_out(podium, -0.22), _g + V_TOWER_DECK, 0.62, V_TOWER_ACCENT)
+	_prism(north_link, _g - 0.7, _g + 19.8, V_TOWER_FRAME, V_TOWER_GLASS)
+	_prism(south_link, _g - 0.7, _g + 12.4, V_TOWER_FRAME, V_TOWER_ROOF)
+	_prism(shaft, _g - 0.7, _g + V_TOWER_SKIN_START, V_TOWER_FRAME, Color.TRANSPARENT)
+	var mirror := M_SKIN + float(S_MIRROR) / 16.0
+	_prism(shaft, _g + V_TOWER_SKIN_START, _g + V_TOWER_SHOULDER, V_TOWER_GLASS, V_TOWER_ROOF, mirror, M_STONE)
+	_v_tower_roofs()
+	_v_tower_podium_fronts(podium)
+	_v_tower_lower_glass(shaft)
+	_v_tower_lobbies(north_link, south_link, podium)
+	_collide(kit_ccw(outline))
+
+
+## Model the stepped mechanical enclosure and the four smaller podium plant banks.
+func _v_tower_roofs() -> void:
+	var shoulder := _g + V_TOWER_SHOULDER
+	var crown := _g + V_TOWER_CROWN
+	var top := _g + V_TOWER_TOP
+	var deck := _rect(-0.65, -0.35, 15.0, 12.95)
+	var screen := _rect(-0.7, -0.55, 12.35, 9.85)
+	_prism(deck, shoulder, crown, V_TOWER_GLASS, V_TOWER_ROOF,
+			M_SKIN + float(S_DARK) / 16.0, M_STONE)
+	_prism(screen, crown, top - 1.05, V_TOWER_FRAME, V_TOWER_ROOF)
+	_parapet(screen, top - 1.05, 1.05, V_TOWER_FRAME)
+	_lbox(-3.4, -0.5, 4.3, 4.6, top - 1.05, top - 0.17, V_TOWER_ROOF)
+	_lbox(6.2, -0.6, 2.9, 5.5, top - 1.05, top - 0.28, V_TOWER_ROOF)
+	var podium_y := _g + V_TOWER_DECK
+	for side: float in [-1.0, 1.0]:
+		for end: float in [-1.0, 1.0]:
+			_lbox(side * 23.7, end * 29.6, 3.1, 2.4, podium_y, podium_y + 1.8, V_TOWER_FRAME)
+	for i in screen.size():
+		var a := screen[i]
+		var b := screen[(i + 1) % screen.size()]
+		var width := kit_front_out(a, b, _out(screen, a, b))
+		kit_ribbon(0.55, width - 0.55, crown + 1.15, 2.9, width / 9.0,
+				V_TOWER_FRAME, V_TOWER_GLASS.darkened(0.16))
+
+
+## Carry the closely spaced tall slots around the stone ring and simplify the inner returns.
+func _v_tower_podium_fronts(podium: PackedVector2Array) -> void:
+	var pitch := (V_TOWER_DECK - 5.1) / 5.0
+	for i in podium.size():
+		var a := podium[i]
+		var b := podium[(i + 1) % podium.size()]
+		var width := kit_front_out(a, b, _out(podium, a, b))
+		kit_flat(width + 1.0)
+		if i in [23, 24, 25, 26, 27]:
+			var fields := 2 if i in [24, 25, 26] else 1
+			var field := width / fields
+			for k in fields:
+				var start := k * field + 0.72
+				var end := (k + 1) * field - 0.72
+				var bays := kit_rhythm(start, end, V_TOWER_STREET_BAYS)
+				var bay := (end - start) / 12.45
+				for row in 5:
+					var y := _g + 5.1 + pitch * row
+					kit_ribbon(start, end, y + 0.14, pitch - 0.54, bay,
+							V_TOWER_FRAME, V_TOWER_GLASS.lightened(0.32))
+				# The stone between the slots is wide enough to read across the street.
+				for j in bays.size() - 1:
+					var pier: float = (bays[j] + bays[j + 1]) * 0.5
+					var half: float = bay * (0.33 if j == 5 else 0.19)
+					_kquad(pier - half, pier + half, _g + 5.19, _g + V_TOWER_DECK - 0.34,
+							0.108, V_TOWER_WALL)
+				for j in range(0, bays.size(), 2):
+					var u: float = (bays[j] + bays[j + 1]) * 0.5
+					if i == 25 and absf(u - width * 0.5) < 5.5:
+						continue
+					kit_shopfront(u, _g + 0.18, _g + 3.92, bay * 0.92,
+							V_TOWER_FRAME, V_TOWER_GLASS.lightened(0.30), V_TOWER_ACCENT)
+			if i == 25:
+				kit_shade(0.12, width * 0.5 - 5.29, _g + 5.01, 0.29, V_TOWER_FRAME)
+				kit_shade(width * 0.5 + 5.29, width - 0.12, _g + 5.01, 0.29, V_TOWER_FRAME)
+			else:
+				kit_shade(0.12, width - 0.12, _g + 5.01, 0.29, V_TOWER_FRAME)
+			kit_shade(0.12, width - 0.12, _g + V_TOWER_DECK - 0.02, 0.24, V_TOWER_FRAME)
+		elif width > 5.0:
+			var count := 4 if width > 17.0 else 2
+			for row in 5:
+				kit_ribbon(0.42, width - 0.42, _g + 5.1 + pitch * row + 0.65,
+						pitch - 1.22, (width - 0.84) / count, V_TOWER_FRAME, V_TOWER_GLASS.lightened(0.23))
+			kit_ribbon(0.42, width - 0.42, _g + 0.55, 3.29,
+					(width - 0.84) / count, V_TOWER_FRAME, V_TOWER_GLASS.lightened(0.23))
+
+
+## Dress the first four levels in the courts, where the shaft is visible below its mirror skin.
+func _v_tower_lower_glass(shaft: PackedVector2Array) -> void:
+	for i in shaft.size():
+		var a := shaft[i]
+		var b := shaft[(i + 1) % shaft.size()]
+		var width := kit_front_out(a, b, _out(shaft, a, b))
+		if width < 3.0:
+			continue
+		var count := 12 if width > 25.0 else 3
+		kit_flat(width + 1.0)
+		for row in 4:
+			kit_ribbon(0.20, width - 0.20, _g + 0.70 + row * 3.85, 3.02,
+					(width - 0.40) / count, V_TOWER_FRAME, V_TOWER_GLASS.lightened(0.21))
+
+
+## Frame the public approaches on their own walls and light the central door glass.
+func _v_tower_lobbies(north: PackedVector2Array, south: PackedVector2Array, podium: PackedVector2Array) -> void:
+	var width := kit_front_out(north[0], north[1], _out(north, north[0], north[1]))
+	kit_curtain(0.28, width - 0.28, _g + 5.5, _g + 19.55, 1.47, 3.5,
+			V_TOWER_GLASS.lightened(0.36), V_TOWER_FRAME, V_TOWER_ACCENT)
+	var bays := kit_rhythm(0.25, width - 0.25, V_TOWER_LOBBY_BAYS)
+	for u: float in bays:
+		kit_shopfront(u, _g + 0.13, _g + 3.85, 1.04, V_TOWER_FRAME,
+				V_TOWER_GLASS.lightened(0.37), V_TOWER_ACCENT)
+	_kquad(width * 0.33, width * 0.67, _g + 0.3, _g + 3.62,
+			0.101, V_TOWER_GLASS.lightened(0.47), M_PAVILION)
+	kit_canopy(width * 0.5, _g + 5.22, width * 0.47, 2.25, V_TOWER_FRAME, V_TOWER_WALL)
+	var left := _w(0.33, 2.26)
+	var right := _w(width - 0.33, 2.26)
+	var back_left := _w(0.33, 0.11)
+	var back_right := _w(width - 0.33, 0.11)
+	var front_y := _g + 5.48
+	var back_y := _g + 8.02
+	var edge_a := Vector3(left.x, front_y, left.y)
+	var edge_b := Vector3(right.x, front_y, right.y)
+	var head_a := Vector3(back_left.x, back_y, back_left.y)
+	var head_b := Vector3(back_right.x, back_y, back_right.y)
+	var normal := (edge_b - edge_a).cross(head_a - edge_a).normalized()
+	_quad(edge_a, edge_b, head_b, head_a, normal, V_TOWER_GLASS.lightened(0.24))
+	_beam(edge_a, head_a, 0.18, V_TOWER_ACCENT)
+	_beam(edge_b, head_b, 0.18, V_TOWER_ACCENT)
+
+	var a := south[2]
+	var b := south[3]
+	width = kit_front_out(a, b, _out(south, a, b))
+	kit_curtain(0.24, width - 0.24, _g + 0.5, _g + 12.17, 1.48, 3.7,
+			V_TOWER_GLASS.lightened(0.23), V_TOWER_FRAME, V_TOWER_ACCENT)
+	a = podium[25]
+	b = podium[26]
+	width = kit_front_out(a, b, _out(podium, a, b))
+	var door := width * 0.5
+	kit_shopfront(door, _g + 0.14, _g + 3.92, 4.3, V_TOWER_FRAME,
+			V_TOWER_GLASS.lightened(0.35), V_TOWER_ACCENT)
+	_kquad(door + 1.9, door + 4.02, _g + 0.26, _g + 3.78,
+			0.085, V_TOWER_GLASS.lightened(0.43), M_PAVILION)
+	kit_canopy(door, _g + 5.16, 5.24, 1.75, V_TOWER_FRAME, V_TOWER_WALL)

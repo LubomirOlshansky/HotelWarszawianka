@@ -46,7 +46,7 @@ enum {SHOW, DEFER, DROP}
 
 const CONTEXT_NAMES := ["free", "quest", "chase", "focus"]
 const PRIORITY_NAMES := ["ambient", "radio", "info", "quest", "alert"]
-const CHANNELS := ["ticker", "toast", "note"]
+const CHANNELS := ["ticker", "toast", "note", "find"]
 
 ## The lowest priority each channel shows at once in each context; below it a line is deferred
 ## (`note`) or dropped (`ticker`, `toast`: a radio line or a flavour toast is stale a minute later).
@@ -54,9 +54,12 @@ const SHOW_FROM := {
 	"ticker": [AMBIENT, INFO, ALERT, ALERT],
 	"toast": [AMBIENT, RADIO, INFO, ALERT],
 	"note": [AMBIENT, QUEST_LINE, QUEST_LINE, ALERT],
+	# A find of the player's collections (the notebook's NEW ENTRY): a toast, but one that waits
+	# for the end of a race or a chase instead of covering it (Fable's critique of the race back).
+	"find": [AMBIENT, AMBIENT, QUEST_LINE, ALERT],
 }
 ## Channels whose lines wait in the queue instead of being dropped.
-const DEFERS := ["note"]
+const DEFERS := ["note", "find"]
 
 const FLUSH_GAP := 2.0
 const TTL := 240.0
@@ -77,9 +80,9 @@ static var DECLINE_MAX: float = Pacer.num("calls", "decline_max")
 var context := FREE
 var clock := 0.0
 ## Shown, deferred and dropped lines by channel (check_messages.gd, the bench log).
-var shown := {"ticker": 0, "toast": 0, "note": 0}
-var deferred := {"ticker": 0, "toast": 0, "note": 0}
-var dropped := {"ticker": 0, "toast": 0, "note": 0}
+var shown := {"ticker": 0, "toast": 0, "note": 0, "find": 0}
+var deferred := {"ticker": 0, "toast": 0, "note": 0, "find": 0}
+var dropped := {"ticker": 0, "toast": 0, "note": 0, "find": 0}
 
 var _queue: Array[Dictionary] = []
 var _flushed_at := -INF

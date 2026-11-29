@@ -435,7 +435,7 @@ func record(id: String, date := 0) -> bool:
 	if log_on:
 		print("notes: found %s (chapter %d, %d/%d)" % [id, ci + 1, k, chapter_places(ci).size()])
 	if hud != null:
-		hud.toast("NOWY WPIS · %s" % place["name_pl"], "NEW ENTRY · %s · %d/%d" % [place["name_en"], k, chapter_places(ci).size()])
+		hud.find_toast("NOWY WPIS · %s" % place["name_pl"], "NEW ENTRY · %s · %d/%d" % [place["name_en"], k, chapter_places(ci).size()])
 	if blip.is_valid():
 		blip.call()
 	Access.buzz(25, 0.3)

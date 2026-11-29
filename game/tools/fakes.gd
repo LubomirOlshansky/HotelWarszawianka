@@ -210,6 +210,10 @@ class Hud extends CanvasLayer:
 		toasts.append(a)
 		toasts_en.append(b)
 
+	## hud.gd's find toast (a collection's NEW ENTRY): shown at once here, as in free roam.
+	func find_toast(a: String, b := "") -> void:
+		toast(a, b)
+
 	## The English of each small toast, in step with `ambient`.
 	var ambient_en: Array[String] = []
 
