@@ -1,17 +1,23 @@
 #!/bin/zsh
-# The facade sheet: ONE landmark's four sides at the size the player sees them, by day and at night,
-# on one PNG. The turntable (tools/turntable.sh) shows the whole model small: right for massing and
+# The facade sheet: ONE landmark's four sides at the size the player sees them, by day, at dusk and
+# at night, on one PNG. The turntable (tools/turntable.sh) shows the whole model small: right for massing and
 # the roof, too small to judge windows, balconies and colours. This sheet is the look gate for the
 # facade (docs/design/facade-kit.md section 9): put it beside the Street View of the same side.
 #
-#   tools/closeups.sh KEY [--span=46] [--out=DIR] [--at=X,Z] [-- game flags]
+#   tools/closeups.sh KEY [--span=46] [--out=DIR] [--at=X,Z] [--rows=day,dusk,night] [--rain] [-- game flags]
 #
 # KEY is a landmark site key. Each tile is 1266x585 (a phone's shape) and shows `span` metres of
 # the side across (46 m: the driving camera's zoom), aimed at the middle of that side, 10 m up or
-# half the height when lower: yaw 0, 90, 180, 270 by day (row 1) and at night (row 2). --at=X,Z aims
-# somewhere else (a long site's far wing, one tower of a group). Output in DIR (default
-# shots/closeups_KEY/): the single PNGs and KEY_closeups.png, whose path is the last line printed.
-# Every run passes --nosave and quits by itself; with no display (Linux) it runs under xvfb-run.
+# half the height when lower: yaw 0, 90, 180, 270, one row per hour. The rows (night build plan,
+# 2026-11-29, Part A3): day, dusk (the low sun: which face goes gold, which glass mirrors the
+# sky), night (the spec's "Night and hours": every light element in its colour and place).
+# --rows= picks them (day, dusk, night, rain; --rows=day,night is the sheet before 29 Nov);
+# --rain adds a wet night row (for L3 sites and street fronts: what the street reflects).
+# --at=X,Z aims somewhere else (a long site's far wing, one tower of a group). Output in DIR
+# (default shots/closeups_KEY/): the single PNGs (KEY_ROW_YAW.png) and KEY_closeups.png, whose
+# path is the last line printed. At most 3 game runs at once (4 at software Vulkan run out of
+# memory in the cloud; CLOSEUPS_JOBS=N overrides). Every run passes --nosave and quits by itself;
+# with no display (Linux) it runs under xvfb-run.
 
 emulate -L zsh
 zmodload zsh/datetime
@@ -20,13 +26,16 @@ GAME=$ROOT/game
 GODOT=${GODOT:-godot}
 FRAME=30
 
-key=""; out=""; span=46; at=""; extra=()
+key=""; out=""; span=46; at=""; extra=(); rows=(day dusk night); rain=0
+jobs_max=${CLOSEUPS_JOBS:-3}
 while (( $# )); do
 	case $1 in
 		--span=*) span=${1#--span=} ;;
 		--out=*) out=${1#--out=} ;;
 		--at=*) at=${1#--at=} ;;
-		-h|--help) sed -n '2,15p' $0; exit 0 ;;
+		--rows=*) rows=(${(s:,:)${1#--rows=}}) ;;
+		--rain) rain=1 ;;
+		-h|--help) sed -n '2,22p' $0; exit 0 ;;
 		--) shift; extra=("$@"); break ;;
 		-*) print -r -- "unknown option $1 (try --help)"; exit 2 ;;
 		*) [[ -z $key ]] && key=$1 || { print -r -- "one KEY only"; exit 2; } ;;
@@ -35,6 +44,10 @@ while (( $# )); do
 done
 [[ -n $key ]] || { print -r -- "usage: tools/closeups.sh KEY [--span=46] [--out=DIR] [--at=X,Z]"; exit 2; }
 [[ $key =~ ^[a-z0-9_]+$ ]] || { print -r -- "KEY '$key' is not a site key"; exit 2; }
+(( rain )) && (( ! ${rows[(I)rain]} )) && rows+=(rain)
+for r in $rows; do
+	[[ $r == (day|dusk|night|rain) ]] || { print -r -- "unknown row '$r' (day, dusk, night, rain)"; exit 2; }
+done
 [[ -z $out ]] && out=$ROOT/shots/closeups_$key
 [[ $out == /* ]] || out=$PWD/$out
 mkdir -p $out || exit 1
@@ -75,19 +88,30 @@ for yaw in 0 90 180 270; do
 	cams+="${cams:++}f$(printf '%03d' $yaw):$(printf '%.1f' $x),,$(printf '%.1f' $z),$yaw,-14,$size"
 done
 
-# 2. two game runs, side by side: day and night
-for tod in day night; do
-	mkdir -p $out/.tmp_$tod
+# 2. one game run per row, side by side (at most jobs_max at once). A row is a fixed look and
+# its weather: rain is the night look on a wet street.
+row_flags() {
+	case $1 in
+		rain) print -r -- "--time=night --weather=rain" ;;
+		*) print -r -- "--time=$1" ;;
+	esac
+}
+running=0
+for tod in $rows; do
+	rm -rf $out/.tmp_$tod; mkdir -p $out/.tmp_$tod
 	( cd $GAME && $wrap perl -e 'alarm shift; exec @ARGV or die "cannot run $ARGV[0]: $!\n"' 600 \
 		$GODOT --path . --resolution 1266x585 --fixed-fps 60 --quit-after $(( FRAME + 3000 )) \
-		-- --nosave --nohud --no-traffic --quality=low --time=$tod --shots=$FRAME --out=$out/.tmp_$tod \
+		-- --nosave --nohud --no-traffic --quality=low ${=$(row_flags $tod)} --shots=$FRAME --out=$out/.tmp_$tod \
 		--solo=$key --solo-look=lit --lift=$lift "--cams=$cams" $extra ) > $out/.tmp_$tod/log.txt 2>&1 &
+	running=$(( running + 1 ))
+	(( running >= jobs_max )) && { wait; running=0 }
 done
 wait
 
-# 3. the sheet: row 1 day, row 2 night; columns yaw 0 (from the south), 90, 180, 270
+# 3. the sheet: one row per hour in the order asked; columns yaw 0 (from the south), 90, 180, 270
 files=()
-for tod in day night; do
+rm -f $out/${key}_*_(000|090|180|270).png(N)
+for tod in $rows; do
 	for yaw in 000 090 180 270; do
 		src=$out/.tmp_$tod/f${yaw}_$(printf '%04d' $FRAME).png
 		dst=$out/${key}_${tod}_${yaw}.png
@@ -104,4 +128,4 @@ done
 sheet=$out/${key}_closeups.png
 guard 120 $GODOT --headless --path $GAME --script res://tools/shot_sheet.gd -- --out=$sheet --cols=4 $files > $out/shot_sheet.log 2>&1
 [[ -f $sheet ]] || { print -r -- "no sheet: $(tail -2 $out/shot_sheet.log)"; exit 1; }
-printf '%s  (%.0f s)  rows: day, night; columns: yaw 0 90 180 270; %s m across\n' $sheet $(( EPOCHREALTIME - t0 )) $span
+printf '%s  (%.0f s)  rows: %s; columns: yaw 0 90 180 270; %s m across\n' $sheet $(( EPOCHREALTIME - t0 )) "${(j:, :)rows}" $span

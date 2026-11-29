@@ -116,7 +116,9 @@ tools/export_android.sh [--skip-city|--apk]   # the signed Play AAB
   storeys, setbacks, roof, and which parts in the zone are a neighbour's), `tools/check_spec.py`
   fails without it (rule S5), `tools/refs_compare.py KEY` is looked at before any facade work,
   and the PR repeats the table with our own top render (the recipe of 2026-11-28; F asked for windows, fronts, balconies
-  and colours that read as the real building, inside the budget).
+  and colours that read as the real building, inside the budget). **Night and hours** (night build plan,
+  2026-11-29): the spec's Night section (`check_spec.py` rule S6) names the night photo, the family, the
+  profile and the light elements, and the PR shows the facade sheet's dusk and night rows.
 
 ## Git
 

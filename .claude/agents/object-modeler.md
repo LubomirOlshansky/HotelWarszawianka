@@ -45,7 +45,13 @@ it, and hand it back for acceptance. You don't decide looks and you don't spawn 
    instead of a private `_xx_front_edge` or `_xx_ccw`. The Warsaw types have their own lean
    parts (kit doc section 3 "Lean parts II" and the archetype table in section 9); the spec's
    budget comes from `python3 -I tools/facade_budget.py`, and you do not raise it. After the turntable run
-   `tools/closeups.sh KEY` and look at the facade sheet (section 9 of the kit doc: five questions).
+   `tools/closeups.sh KEY` and look at the facade sheet (section 9 of the kit doc: seven
+   questions; rows day, dusk and night). **Night and hours**: build every row of the spec's
+   light elements table that today's kit can make (`M_LAMP` strips, `M_PAVILION` lobby glass,
+   the stone floodlight, neon signs) in its colour and place, write the `Profile:` beside the
+   site's `kit_flat` call as a comment, and list in the report any row whose kit call does not
+   exist yet (Part B of the night build plan builds those). A spec without a Night section, or
+   one that says nothing about a light you can see in the night photo, is an escalation.
 3. The code: grep for the object's function first and read only that range. `map_builder.gd`
    and `main.gd` are thousands of lines; never read them whole.
 
