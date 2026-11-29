@@ -1794,6 +1794,8 @@ for s in $want; do
 		# RF4 (scripts/osm_roofs.gd): pitched roofs for small OSM-only houses: shapes, cover, what stays flat.
 		osmroofs) check osmroofs '^check_osm_roofs:' --script res://tools/check_osm_roofs.gd ;;
 		landmarks) check landmarks '^landmark check:' --script res://tools/check_landmarks.gd ;;
+		# Night plan C1 (2026-11-29): red aviation lamps on every tower of 55 m or more, once each (headless, map).
+		aviation) check aviation '^check_aviation:' --script res://tools/check_aviation.gd ;;
 		# The museum and Plac loop: Muzeum Narodowe, Hotel Europejski and the Tomb from centrum.json
 		# alone (found, what they replace, triangles, one material, cards; no terrain or sectors).
 		sites) check sites '^check_sites:' --script res://tools/check_sites.gd ;;

@@ -407,7 +407,7 @@ func _varso_spire(at: Vector2, g: float) -> void:
 	_prism(_circle(at, 1.1, 10), g + 293.5, g + 294.0, VARSO_DISH, VARSO_DISH, M_LAMP, M_STONE)
 	_prism(_square(at, 0.34), g + VARSO_SPIRE_TOP - 4.0, g + VARSO_SPIRE_TOP - 1.2, Color("#ff3b30"), Color("#ff6a5c"), M_LAMP, M_LAMP)
 	# The dusk loop: the aviation light on the spire's very top.
-	_prism(_square(at, 0.28), g + VARSO_SPIRE_TOP - 1.2, g + VARSO_SPIRE_TOP, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
+	_red_lamp(_square(at, 0.28), g + VARSO_SPIRE_TOP - 1.2, g + VARSO_SPIRE_TOP)
 	_mode = keep
 
 
@@ -1284,7 +1284,7 @@ func _build_wcf(zone: PackedVector2Array, _spec: Dictionary) -> void:
 		var c := Color("#c8302a") if k % 2 == 0 else Color("#ecebe6")
 		var w := 0.9 - 0.1 * k
 		_prism(_square(foot, w), y + 4.0 * k, y + 4.0 * (k + 1), c, c, M_STONE, M_STONE)
-	_prism(_square(foot, 0.3), y + 24.0, y + 24.8, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
+	_red_lamp(_square(foot, 0.3), y + 24.0, y + 24.8)
 	var roof_hi := func(_q: Vector2) -> float: return g + WCF_HIGH_ROOF + 1.5
 	_aviation(high, roof_hi)
 	var roof_lo := func(_q: Vector2) -> float: return g + WCF_LOW_ROOF
@@ -1465,7 +1465,7 @@ func _spektrum_crown(c: Vector2, r: float, top: float) -> void:
 	# Three red aviation lamps on the rail (south-west, south-east, north-east, as _aviation).
 	for d: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1)]:
 		var p := c + d.normalized() * (rs - 0.08)
-		_prism(_square(p, 0.3), y1 + 0.35, y1 + 0.95, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
+		_red_lamp(_square(p, 0.3), y1 + 0.35, y1 + 0.95)
 
 
 ## The club: a round grey drum on the deck, its top edge a lit band (the ring F sees at night),
@@ -1768,7 +1768,7 @@ func _build_q22(zone: PackedVector2Array, spec: Dictionary) -> void:
 		var c := Color("#c8302a") if k % 2 == 0 else Color("#ecebe6")
 		var y0 := g + Q22_LATTICE + 0.4 + seg * k
 		_prism(_square(mast_at, 0.45 - 0.05 * k), y0, y0 + seg, c, c, M_STONE, M_STONE)
-	_prism(_square(mast_at, 0.3), g + Q22_ANTENNA, g + Q22_ANTENNA + 0.8, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
+	_red_lamp(_square(mast_at, 0.3), g + Q22_ANTENNA, g + Q22_ANTENNA + 0.8)
 	# The name in white on the crown, on the faces seen from Rondo ONZ and from Varso.
 	_crown_signs(crown, top, str(spec["sign"]), Q22_SIGN, 4.0, 0.6)
 	var roof_y := func(_q: Vector2) -> float: return top + 1.5
@@ -1872,7 +1872,7 @@ func _build_rondo1(zone: PackedVector2Array, spec: Dictionary) -> void:
 	for k in 6:
 		var col := Color("#c8302a") if k % 2 == 0 else Color("#ecebe6")
 		_prism(_square(foot, 0.5 - 0.05 * k), top + 12.0 + seg * k, top + 12.0 + seg * (k + 1), col, col, M_STONE, M_STONE)
-	_prism(_square(foot, 0.3), g + R1_ANTENNA, g + R1_ANTENNA + 0.8, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
+	_red_lamp(_square(foot, 0.3), g + R1_ANTENNA, g + R1_ANTENNA + 0.8)
 	# The clinic's name over the ground floor (kept from the tower table).
 	if spec.has("base_sign"):
 		_crown_signs(main, g + 5.2, str(spec["base_sign"]), Color(0.75, 1.0, 0.95), 0.0, 0.3)
@@ -2711,7 +2711,7 @@ func _lim_mast(c: Vector2, along: Vector2, side: Vector2, foot: float, head: flo
 		_prism(deck, y - 0.4, y, steel, steel.lightened(0.1), M_STONE, M_STONE)
 		_soffit(deck, y - 0.4, steel.darkened(0.25))
 	_frustum(_circle(c, 0.2, 6), head, _circle(c, 0.08, 6), head + 1.6, steel)
-	_prism(_square(c, 0.25), head + 1.6, head + 2.2, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
+	_red_lamp(_square(c, 0.25), head + 1.6, head + 2.2)
 
 
 # --- Babka Tower (Rondo Babka; spec docs/landmarks/specs/babka.md) ---------------------------
@@ -2783,7 +2783,7 @@ func _babka(poly: PackedVector2Array, g: float, h: float) -> void:
 	_prism(_square(m, 0.7), roof + 3.0, roof + 15.0, BABKA_RED, BABKA_RED, M_STONE, M_STONE)
 	_prism(_square(m, 0.75), roof + 7.0, roof + 8.0, BABKA_STONE, BABKA_STONE, M_STONE, M_STONE)
 	_prism(_square(m, 0.75), roof + 11.5, roof + 12.5, BABKA_STONE, BABKA_STONE, M_STONE, M_STONE)
-	_prism(_square(m, 0.2), roof + 15.0, roof + 15.4, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
+	_red_lamp(_square(m, 0.2), roof + 15.0, roof + 15.4)
 	_mode = keep
 
 
@@ -2987,7 +2987,7 @@ func _wtt_mast(poly: PackedVector2Array, y0: float, y1: float) -> void:
 		_prism(_square(c, 0.45), y, top, col, col, M_STONE, M_STONE)
 		y = top
 		red = not red
-	_prism(_square(c, 0.2), y1, y1 + 0.4, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
+	_red_lamp(_square(c, 0.2), y1, y1 + 0.4)
 
 
 # --- Błękitny Wieżowiec (Plac Bankowy 2; spec docs/landmarks/specs/blekitny.md) ---------------
@@ -3147,7 +3147,7 @@ func _blekitny_mast(at: Vector2, y0: float, y1: float, painted: bool) -> void:
 		var yb := lerpf(y0, y1, float(j + 1) / bands)
 		var col := BLEK_RED if j % 2 == 0 else BLEK_WHITE
 		_prism(_square(at, 0.35 - 0.03 * j), ya, yb, col, col, M_STONE, M_STONE)
-	_prism(_square(at, 0.18), y1, y1 + 0.5, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
+	_red_lamp(_square(at, 0.18), y1, y1 + 0.5)
 
 
 # --- Centrum LIM's podium (F's night photos, 2026-11-06) ----------------------------------------
@@ -3783,7 +3783,7 @@ func _zlota_sail(g: float, glass: Color, roof: Color, skin: float) -> void:
 	# A red aviation light on the 192 m sail tip itself.
 	var inward := tip - _zlota_flare_dir() * 1.1
 	var tip_y: float = g + plane.call(inward)
-	_prism(_square(inward, 0.35), tip_y - 0.2, tip_y + 0.75, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
+	_red_lamp(_square(inward, 0.35), tip_y - 0.2, tip_y + 0.75)
 	_mode = keep
 	_collide(_zlota_ring(0.0))
 
@@ -3869,7 +3869,7 @@ func _zlota_crown(g: float) -> void:
 	var c_mid := (ZLOTA_NE + ZLOTA_SE + ZLOTA_SW + ZLOTA_NW) * 0.25
 	for corner: Vector2 in [ZLOTA_NW, ZLOTA_NE, ZLOTA_SW]:
 		var p := corner + (c_mid - corner).normalized() * 0.7
-		_prism(_square(p, 0.35), y1, y1 + 0.85, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
+		_red_lamp(_square(p, 0.35), y1, y1 + 0.85)
 	_mode = keep
 
 
@@ -4212,7 +4212,7 @@ func _spire(outline: PackedVector2Array, g: float, glass: Color, roof: Color, sk
 		for k in 4:
 			var tip := SPIRE_MAST_RED if k % 2 == 0 else Color("#e8ecef")
 			_prism(post, g + 212.0 + k * 2.0, g + 214.0 + k * 2.0, tip, tip, M_STONE, M_STONE)
-		_prism(_square(m, 0.45), g + 220.0, g + 221.0, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
+		_red_lamp(_square(m, 0.45), g + 220.0, g + 221.0)
 	_collide(foot)
 	_aviation(top, func(_q: Vector2) -> float: return g + SPIRE_TOP + SPIRE_CROWN.x)  # the dusk loop
 	_spire_columns(foot, c, g)
