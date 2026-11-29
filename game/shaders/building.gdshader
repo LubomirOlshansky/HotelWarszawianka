@@ -1007,9 +1007,11 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 	} else if (mode == M_STONE) {
 		float grain = 0.95 + 0.07 * value_noise(wp.xz * 2.1 + wp.y * 1.3);
 		// M_STONE_LIT (fraction 0.5): stone washed by floodlights at night (the Cathedral's gable panels).
-		// M_STONE_FLOOD (fraction 0.75): a floodlit palace's stone, walls only, brightest low.
+		// M_STONE_FLOOD (fraction 0.75): a floodlit palace's stone, walls only, brightest low;
+		// facade_kit.gd kit_flood's other presets: 0.85 a warmer amber wash, 0.95 cool LED white.
 		if (param > 0.6) {
-			glow = wall ? col * palace_flood(uv.y, top) : vec3(0.0);
+			vec3 tint = mix(vec3(1.0), mix(vec3(1.08, 0.95, 0.8), vec3(0.82, 1.07, 1.55), step(0.9, param)), step(0.8, param));
+			glow = wall ? col * palace_flood(uv.y, top) * tint : vec3(0.0);
 		} else {
 			glow = col * vec3(1.0, 0.8, 0.56) * step(0.25, param) * 0.55;
 		}

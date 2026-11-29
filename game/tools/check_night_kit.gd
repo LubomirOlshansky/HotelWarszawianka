@@ -79,7 +79,7 @@ func _init() -> void:
 		quit(1)
 
 
-## B1: the pane packer round-trips; each profile's lit share at the Evening, Late and Dead phases
+## B1 and B2: the pane packer round-trips; each profile's lit share at the Evening, Late and Dead phases
 ## is in its range; two builds deal the same ranks; every profile a landmark script names exists.
 func _check_kit() -> void:
 	for cls in 2:
@@ -128,6 +128,20 @@ func _check_kit() -> void:
 				hi = rule[ph][1]
 			if got < lo or got > hi:
 				_fails.append("%s at %s lights %.3f, wanted %.2f..%.2f" % [prof, ph, got, lo, hi])
+	# B2: kit_flood's presets land in the shader's three bands of the M_STONE fraction (> 0.6, then
+	# 0.8 and 0.9) and only stone and monument walls take them
+	var bands := {KIT.FLOOD_CREAM: 0, KIT.FLOOD_WARM: 1, KIT.FLOOD_COOL: 2}
+	for preset: float in bands:
+		var k = KIT.new()
+		k.kit_flood(preset)
+		var stone: float = k._flooded(KIT.M_STONE) - KIT.M_STONE
+		var band := (1 if stone >= 0.8 else 0) + (1 if stone >= 0.9 else 0)
+		if stone <= 0.6 or band != bands[preset]:
+			_fails.append("kit_flood(%.2f) gives stone %.2f, not its band %d" % [preset, stone, bands[preset]])
+		if k._flooded(KIT.M_PANE + 0.3) != KIT.M_PANE + 0.3 or k._flooded(KIT.M_SKIN) != KIT.M_SKIN:
+			_fails.append("kit_flood(%.2f) floods panes or skins" % preset)
+	if not is_equal_approx(KIT.FLOOD_CREAM, KIT.M_STONE_FLOOD - KIT.M_STONE):
+		_fails.append("FLOOD_CREAM is not Krakowskie's M_STONE_FLOOD")
 	# every kit_night("...") in the landmark scripts names a profile
 	var call := RegEx.create_from_string("kit_night\\(\"([a-z_]+)\"")
 	for dir in ["res://scripts/", "res://scripts/landmarks/"]:
