@@ -71,7 +71,7 @@ const SKINS := [
 	{"key": "uw_poseminaryjny", "osm": "Wydział Prawa i Administracji UW", "mode": M_MONUMENT, "wall": "#ece6d6", "roof": "#b65a3c"},
 	{"key": "uw_audytoryjny", "osm": "Wydział Nauk Politycznych i Studiów Międzynarodowych", "mode": M_MONUMENT, "wall": "#e8dfc8", "roof": "#8a8d8a"},
 	{"key": "uw_mineralogiczny", "osm": "Wydział Polonistyki UW", "mode": M_MONUMENT, "wall": "#e9dcc0", "roof": "#b5553c"},
-	{"key": "auditorium_maximum", "osm": "Auditorium Maximum", "mode": M_MONUMENT, "wall": "#e4ddcc", "roof": "#8d8e8a"},
+	{"key": "auditorium_maximum", "osm": "Auditorium Maximum", "model": true, "mode": M_MONUMENT, "wall": "#f0f0eb", "roof": "#9da0a5"},
 	{"key": "sejm", "osm": "Sejm RP", "mode": M_MONUMENT, "wall": "#e2e0d8", "roof": "#8d8f8c"},
 	# The Mac photo reports (2026-11-02): the masses in their stone; the fronts are models.
 	{"key": "filharmonia", "osm": "Filharmonia Narodowa", "mode": M_MONUMENT, "wall": "#e3ded2", "roof": "#8e9392"},
