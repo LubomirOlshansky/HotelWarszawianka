@@ -5357,3 +5357,398 @@ func _lin_courtyards_and_roof(ring: PackedVector2Array, west_i: int, g: float, l
 	for sk: Array in [[lo.x + 18.5, lo.y + 3.2, 2.2, 0.85], [lo.x + 18.5, hi.y - 3.6, 2.2, 0.85], [lo.x + 27.6, (lo.y + hi.y) * 0.5, 0.9, 2.4]]:
 		_lbox(float(sk[0]), float(sk[1]), float(sk[2]), float(sk[3]), eave + wing_rise - 0.25, eave + wing_rise + 0.35,
 				LIN_ROOF.lightened(0.18), M_STONE, PAL_GLASS_PALE)
+
+
+# --- Pomnik Polskiego Państwa Podziemnego i Armii Krajowej, Wiejska -----------------------------
+# The north-up 3D view sets the plan, and the obliques show the thin, bowed section.
+# See docs/landmarks/specs/pomnik_ak.md.
+const AK_ORIGIN := Vector2(156.8, 971.9)
+const AK_AXIS := Vector2(0.997, 0.075)
+const AK_STONE := Color("#eeeee8")
+const AK_PAVING := Color("#cec8bd")
+const AK_BRONZE := Color("#31302c")
+const AK_DECK := 0.24
+const AK_BLADE_BAYS := 4
+# Horizontal sections: height, left and right u, left and right v, bow depth, thickness.
+const AK_BLADE := [
+	[5.8, -3.10, 1.95, 0.65, 0.08, 1.05, 0.68],
+	[8.5, -3.12, 1.48, 0.59, -0.03, 1.03, 0.66],
+	[12.0, -3.20, 1.43, 0.49, -0.15, 1.04, 0.62],
+	[17.0, -3.31, 1.91, 0.31, -0.24, 1.08, 0.60],
+	[22.0, -3.44, 2.52, 0.14, -0.33, 1.21, 0.56],
+	[23.5, -3.49, 2.88, 0.02, -0.37, 1.23, 0.43],
+	[24.3, -3.53, 3.97, -0.16, -0.59, 1.28, 0.25],
+]
+const AK_CROWN := [0.0, 1.0, 2.25, 4.33, 7.7]
+# Beyond the last full-height bay, the same granite face turns into the low wall.
+# Each entry is u, front v, height above grade, and thickness.
+const AK_SWEEP := [
+	Vector4(2.36, 0.50, 4.55, 0.78), Vector4(2.88, 0.97, 3.33, 0.85),
+	Vector4(3.64, 1.54, 2.45, 0.90), Vector4(4.65, 2.26, 1.84, 0.95),
+	Vector4(5.96, 3.19, 1.48, 0.98), Vector4(7.58, 4.38, 1.36, 0.98),
+	Vector4(10.0, 6.08, 1.34, 0.98), Vector4(13.0, 8.19, 1.34, 0.98),
+	Vector4(16.7, 10.62, 1.34, 0.98),
+]
+# The mapped paving is triangular. The stair treads end at its straight Matejki edge.
+const AK_PLAZA := [
+	[140.7, 990.6], [179.3, 985.7], [165.9, 968.7], [163.8, 967.7],
+	[161.0, 966.7], [156.1, 967.0], [153.8, 967.9], [151.7, 969.2],
+	[150.1, 970.8], [148.9, 972.5],
+]
+# Rear rim stations in game x/z, followed by their height above the platform.
+const AK_RIM := [
+	Vector3(140.95, 990.38, 0.18), Vector3(144.45, 982.85, 0.34),
+	Vector3(149.45, 972.80, 0.56), Vector3(151.13, 970.52, 0.64),
+	Vector3(153.62, 968.58, 0.68), Vector3(156.55, 967.49, 0.69),
+	Vector3(160.83, 967.19, 0.69), Vector3(163.58, 968.18, 0.65),
+	Vector3(165.56, 969.25, 0.52),
+]
+
+
+func _find_pomnik_ak() -> void:
+	_add_site("pomnik_ak", [_pts([139.7, 992.4, 180.6, 987.5, 170.4, 971.9,
+			164.4, 965.9, 155.3, 965.9, 148.0, 971.1])])
+
+
+func _build_pomnik_ak() -> void:
+	_o = AK_ORIGIN
+	_a = AK_AXIS.normalized()
+	_b = Vector2(-_a.y, _a.x)
+	_g = map.terrain_height(_o.x, _o.y)
+	_mode = M_STONE
+	_ak_platform()
+	_ak_rim()
+	var foot := _ak_blade()
+	_ak_stone_joints(foot)
+	_ak_kotwica(foot)
+	_ak_dedication(foot)
+	_ak_panels()
+	_ak_wreaths()
+
+
+## Local u follows the width of the blade. Positive v points into the forecourt.
+func _ak_point(u: float, v: float, y: float) -> Vector3:
+	var p := _w(u, v)
+	return Vector3(p.x, _g + y, p.y)
+
+
+## Use the surface's own normal even on sloping faces, oriented toward the expected outside.
+func _ak_face(a: Vector3, b: Vector3, c: Vector3, d: Vector3, toward: Vector3, colour: Color) -> void:
+	var normal := ((b - a).cross(c - a) + (c - a).cross(d - a)).normalized()
+	_quad(a, b, c, d, normal if normal.dot(toward) > 0.0 else -normal, colour)
+
+
+func _ak_blade_section(index: int) -> PackedVector4Array:
+	var section: Array = AK_BLADE[index]
+	var stations := PackedVector4Array()
+	for i in AK_BLADE_BAYS + 1:
+		var t := float(i) / AK_BLADE_BAYS
+		var u := lerpf(section[1], section[2], t)
+		var v := lerpf(section[3], section[4], t) - float(section[5]) * 4.0 * t * (1.0 - t)
+		var y := float(section[0])
+		if index == AK_BLADE.size() - 1:
+			y += AK_CROWN[i]
+		stations.append(Vector4(u, v, y, section[6]))
+	return stations
+
+
+func _ak_blade() -> PackedVector4Array:
+	var join := _ak_blade_section(0)
+	var foot := join.duplicate()
+	foot.append_array(PackedVector4Array(AK_SWEEP))
+	var base := foot.duplicate()
+	for i in base.size():
+		var p := base[i]
+		base[i] = Vector4(p.x, p.y, AK_DECK - 0.035, p.w)
+	_ak_blade_band(base, foot)
+	for i in range(AK_BLADE_BAYS, foot.size() - 1):
+		_ak_blade_cap(foot[i], foot[i + 1])
+
+	var previous := join
+	for i in range(1, AK_BLADE.size()):
+		var next := _ak_blade_section(i)
+		_ak_blade_band(previous, next)
+		previous = next
+	for i in AK_BLADE_BAYS:
+		_ak_blade_cap(previous[i], previous[i + 1])
+
+	# Narrow boxes follow the footprint of the bowed blade and its wall at car height.
+	for i in foot.size() - 1:
+		var a := foot[i]
+		var b := foot[i + 1]
+		var start := _w(a.x, a.y - a.w * 0.5)
+		var end := _w(b.x, b.y - b.w * 0.5)
+		var half_width := minf(a.w, b.w) * 0.5 * absf(start.direction_to(end).dot(_a))
+		_ak_wall_box(start, end, half_width, minf(a.z, b.z))
+	return foot
+
+
+func _ak_blade_band(bottom: PackedVector4Array, top: PackedVector4Array) -> void:
+	var front := Vector3(_b.x, 0, _b.y)
+	for i in bottom.size() - 1:
+		var a := bottom[i]
+		var b := bottom[i + 1]
+		var c := top[i + 1]
+		var d := top[i]
+		_ak_face(_ak_point(a.x, a.y, a.z), _ak_point(b.x, b.y, b.z),
+				_ak_point(c.x, c.y, c.z), _ak_point(d.x, d.y, d.z), front, AK_STONE)
+		_ak_face(_ak_point(a.x, a.y - a.w, a.z), _ak_point(b.x, b.y - b.w, b.z),
+				_ak_point(c.x, c.y - c.w, c.z), _ak_point(d.x, d.y - d.w, d.z),
+				-front, AK_STONE.darkened(0.035))
+	var along := Vector3(_a.x, 0, _a.y)
+	for i in [0, bottom.size() - 1]:
+		var a := bottom[i]
+		var b := top[i]
+		_ak_face(_ak_point(a.x, a.y, a.z), _ak_point(a.x, a.y - a.w, a.z),
+				_ak_point(b.x, b.y - b.w, b.z), _ak_point(b.x, b.y, b.z),
+				-along if i == 0 else along, AK_STONE.lightened(0.05))
+
+
+func _ak_blade_cap(a: Vector4, b: Vector4) -> void:
+	_ak_face(_ak_point(a.x, a.y, a.z), _ak_point(b.x, b.y, b.z),
+			_ak_point(b.x, b.y - b.w, b.z), _ak_point(a.x, a.y - a.w, a.z),
+			Vector3.UP, AK_STONE.lightened(0.08))
+
+
+## Put relief and lettering on the same ruled surface as the front of the foot.
+func _ak_front(foot: PackedVector4Array, u: float, y: float, relief: float) -> Vector3:
+	for i in range(1, foot.size()):
+		var b := foot[i]
+		if u <= b.x:
+			var a := foot[i - 1]
+			return _ak_point(u, lerpf(a.y, b.y, inverse_lerp(a.x, b.x, u)) + relief, y)
+	return _ak_point(u, foot[-1].y + relief, y)
+
+
+## The fine granite joints are most visible from the street, below the blade's first section.
+func _ak_stone_joints(foot: PackedVector4Array) -> void:
+	var normal := Vector3(_b.x, 0, _b.y)
+	var colour := AK_STONE.darkened(0.09)
+	for y: float in [1.18, 2.17, 4.13, 5.11]:
+		for i in AK_BLADE_BAYS:
+			var a := foot[i]
+			var b := foot[i + 1]
+			_quad(_ak_point(a.x, a.y + 0.029, y), _ak_point(b.x, b.y + 0.029, y),
+					_ak_point(b.x, b.y + 0.029, y + 0.018),
+					_ak_point(a.x, a.y + 0.029, y + 0.018), normal, colour)
+
+
+func _ak_dedication(foot: PackedVector4Array) -> void:
+	const TEXT := "TOBIE OJCZYZNO — ARMIA KRAJOWA"
+	var pitch := 12.05 / PixelFont.width(TEXT)
+	var normal := Vector3(_b.x, 0, _b.y)
+	var cursor := 4.38
+	for letter in TEXT:
+		var rows: Array = PixelFont.GLYPHS.get(letter, [])
+		for row in rows.size():
+			var line: String = rows[row] + "."
+			var start := -1
+			for column in line.length():
+				if line[column] == "#":
+					if start < 0:
+						start = column
+				elif start >= 0:
+					var u0 := cursor + start * pitch
+					var u1 := cursor + column * pitch
+					var y1 := 1.14 - row * 0.052
+					var y0 := y1 - 0.052
+					_quad(_ak_front(foot, u0, y0, 0.035), _ak_front(foot, u1, y0, 0.035),
+							_ak_front(foot, u1, y1, 0.035), _ak_front(foot, u0, y1, 0.035),
+							normal, AK_BRONZE.lightened(0.16))
+					start = -1
+		cursor += (PixelFont.char_width(letter) + PixelFont.GAP) * pitch
+
+
+func _ak_kotwica(foot: PackedVector4Array) -> void:
+	var anchor := PackedVector2Array([
+		Vector2(-0.09, 0.93), Vector2(0.075, 0.93), Vector2(0.075, -0.48),
+		Vector2(0.31, -0.57), Vector2(0.49, -0.51), Vector2(0.59, -0.39),
+		Vector2(0.54, -0.31), Vector2(0.75, -0.19), Vector2(0.77, -0.45),
+		Vector2(0.70, -0.43), Vector2(0.63, -0.63), Vector2(0.48, -0.73),
+		Vector2(0.28, -0.74), Vector2(0.0, -0.64), Vector2(-0.31, -0.74),
+		Vector2(-0.51, -0.71), Vector2(-0.65, -0.58), Vector2(-0.71, -0.43),
+		Vector2(-0.79, -0.45), Vector2(-0.76, -0.19), Vector2(-0.56, -0.31),
+		Vector2(-0.62, -0.40), Vector2(-0.51, -0.54), Vector2(-0.33, -0.59),
+		Vector2(-0.09, -0.48),
+	])
+	var outside := PackedVector2Array([
+		Vector2(0.075, 0.93), Vector2(0.35, 0.91), Vector2(0.51, 0.78),
+		Vector2(0.56, 0.59), Vector2(0.49, 0.41), Vector2(0.30, 0.32),
+		Vector2(0.075, 0.32),
+	])
+	var inside := PackedVector2Array([
+		Vector2(0.075, 0.77), Vector2(0.28, 0.75), Vector2(0.36, 0.68),
+		Vector2(0.39, 0.59), Vector2(0.35, 0.51), Vector2(0.26, 0.47),
+		Vector2(0.075, 0.47),
+	])
+	var normal := Vector3(_b.x, 0, _b.y)
+	var relief := func(p: Vector2, depth: float) -> Vector3:
+		return _ak_front(foot, p.x - 0.22, p.y + 3.08, depth)
+	var tri := Geometry2D.triangulate_polygon(anchor)
+	var uv := Vector2(-1, -1)
+	for i in range(0, tri.size(), 3):
+		_tri(relief.call(anchor[tri[i]], 0.085), relief.call(anchor[tri[i + 1]], 0.085),
+				relief.call(anchor[tri[i + 2]], 0.085), normal, AK_BRONZE, uv, uv, uv, -1.0)
+
+	for i in outside.size() - 1:
+		_quad(relief.call(outside[i], 0.085), relief.call(outside[i + 1], 0.085),
+				relief.call(inside[i + 1], 0.085), relief.call(inside[i], 0.085), normal, AK_BRONZE)
+
+	# Outline the relief, leaving the two joins of the P open on the stem.
+	var rim := PackedVector2Array([anchor[2]])
+	rim.append_array(anchor.slice(3))
+	rim.append(anchor[0])
+	rim.append_array(outside)
+	for i in rim.size() - 1:
+		var a := rim[i]
+		var b := rim[i + 1]
+		var side := (b - a).orthogonal()
+		_ak_face(relief.call(a, -0.015), relief.call(b, -0.015),
+				relief.call(b, 0.085), relief.call(a, 0.085),
+				Vector3(_a.x * side.x, side.y, _a.y * side.x), AK_BRONZE.darkened(0.13))
+	for i in inside.size() - 1:
+		var a := inside[i]
+		var b := inside[i + 1]
+		var side := (a - b).orthogonal()
+		_ak_face(relief.call(a, -0.015), relief.call(b, -0.015),
+				relief.call(b, 0.085), relief.call(a, 0.085),
+				Vector3(_a.x * side.x, side.y, _a.y * side.x), AK_BRONZE.darkened(0.13))
+
+
+func _ak_platform() -> void:
+	var plaza := PackedVector2Array()
+	for p: Array in AK_PLAZA:
+		plaza.append(Vector2(p[0], p[1]))
+	_prism(plaza, _g - 0.8, _g + AK_DECK, AK_PAVING.darkened(0.10), AK_PAVING)
+	var inner_left := plaza[0]
+	var inner_right := plaza[1]
+	var steps := [
+		[Vector2(140.2, 991.5), Vector2(179.95, 986.6), 0.06],
+		[Vector2(139.75, 992.3), Vector2(180.52, 987.5), -0.12],
+	]
+	for row: Array in steps:
+		var left: Vector2 = row[0]
+		var right: Vector2 = row[1]
+		var top := _g + float(row[2])
+		var tread := PackedVector2Array([inner_left, inner_right, right, left])
+		_cap(tread, top, AK_PAVING.lightened(0.08))
+		for i in range(1, 4):
+			var a := tread[i]
+			var b := tread[(i + 1) % 4]
+			_wall(a, b, _g - 0.8, top, _out(tread, a, b), AK_PAVING.darkened(0.14))
+		inner_left = left
+		inner_right = right
+
+	# Thin slab joints stay in the open portion of the fan.
+	for line: Array in [
+		[Vector2(141.1, 989.6), Vector2(178.1, 985.0)],
+		[Vector2(143.8, 984.1), Vector2(174.0, 980.5)],
+		[Vector2(146.3, 978.8), Vector2(169.3, 975.9)],
+		[Vector2(149.1, 973.3), Vector2(165.0, 971.4)],
+		[Vector2(150.4, 988.4), Vector2(152.0, 973.0)],
+		[Vector2(161.7, 987.0), Vector2(158.3, 972.4)],
+		[Vector2(172.5, 985.7), Vector2(164.2, 971.6)],
+	]:
+		var a: Vector2 = line[0]
+		var b: Vector2 = line[1]
+		var across := (b - a).normalized().orthogonal() * 0.034
+		var y := _g + AK_DECK + 0.024
+		_quad(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y),
+				Vector3(b.x + across.x, y, b.y + across.y), Vector3(a.x + across.x, y, a.y + across.y),
+				Vector3.UP, AK_PAVING.darkened(0.09))
+
+
+func _ak_rim() -> void:
+	var inner := PackedVector3Array()
+	var outer := PackedVector3Array()
+	for i in AK_RIM.size():
+		var p: Vector3 = AK_RIM[i]
+		var before: Vector3 = AK_RIM[maxi(i - 1, 0)]
+		var after: Vector3 = AK_RIM[mini(i + 1, AK_RIM.size() - 1)]
+		var inset := Vector2(before.y - after.y, after.x - before.x).normalized() * 0.24
+		var y := _g + AK_DECK + p.z
+		inner.append(Vector3(p.x + inset.x, y, p.y + inset.y))
+		outer.append(Vector3(p.x - inset.x, y, p.y - inset.y))
+	var base_y := _g - 0.65
+	for i in inner.size() - 1:
+		var a := inner[i]
+		var b := inner[i + 1]
+		var c := outer[i + 1]
+		var d := outer[i]
+		_ak_face(a, b, c, d, Vector3.UP, AK_STONE.darkened(0.08))
+		for edge: Array in [[a, b, a - d], [d, c, d - a]]:
+			var p: Vector3 = edge[0]
+			var q: Vector3 = edge[1]
+			_ak_face(p, q, Vector3(q.x, base_y, q.z), Vector3(p.x, base_y, p.z),
+					edge[2], AK_PAVING.darkened(0.02))
+		if minf(AK_RIM[i].z, AK_RIM[i + 1].z) >= 0.5:
+			_ak_wall_box(Vector2((a.x + d.x) * 0.5, (a.z + d.z) * 0.5),
+					Vector2((b.x + c.x) * 0.5, (b.z + c.z) * 0.5),
+					0.23, minf(a.y, b.y) - _g)
+	for i in [0, inner.size() - 1]:
+		var a := inner[i]
+		var b := outer[i]
+		var next := inner[1] if i == 0 else inner[-2]
+		_ak_face(a, b, Vector3(b.x, base_y, b.z), Vector3(a.x, base_y, a.z),
+				a - next, AK_PAVING)
+
+
+func _ak_wall_box(a: Vector2, b: Vector2, half_width: float, height: float) -> void:
+	var edge := (b - a).normalized().orthogonal() * half_width
+	var ring := PackedVector2Array([a - edge, b - edge, b + edge, a + edge])
+	_collide_span(ring, _g + AK_DECK - 0.04, _g + height)
+
+
+func _ak_panels() -> void:
+	for i in 3:
+		var u := 16.82 + i * 0.97
+		var v := 11.05 + i * 0.50
+		var height: float = [2.18, 2.83, 2.41][i]
+		var ring := _rect(u, v, 0.45, 0.49)
+		_prism(ring, _g + AK_DECK - 0.03, _g + AK_DECK + height,
+				AK_STONE.darkened(0.11), AK_STONE.darkened(0.05))
+		_collide_span(ring, _g + AK_DECK, _g + AK_DECK + height)
+		var normal := Vector3(_b.x, 0, _b.y)
+		var face := v + 0.522
+		for j in 5:
+			var y := AK_DECK + height - 0.92 - j * 0.18
+			var width := 0.25 if j < 4 else 0.16
+			_quad(_ak_point(u - width, face, y), _ak_point(u + width, face, y),
+					_ak_point(u + width, face, y + 0.044), _ak_point(u - width, face, y + 0.044),
+					normal, AK_PAVING.darkened(0.29))
+		if i == 1:
+			_ak_panel_cross(u, face, AK_DECK + height - 0.44)
+	_lbox(10.3, 7.7, 0.58, 0.39, _g + AK_DECK - 0.02, _g + AK_DECK + 0.12,
+			AK_PAVING.darkened(0.16), M_STONE, AK_STONE.darkened(0.24))
+
+
+func _ak_panel_cross(u: float, v: float, y: float) -> void:
+	var normal := Vector3(_b.x, 0, _b.y)
+	var inner := PackedVector2Array([
+		Vector2(-0.037, 0.037), Vector2(0.037, 0.037),
+		Vector2(0.037, -0.037), Vector2(-0.037, -0.037),
+	])
+	_quad(_ak_point(u - 0.037, v, y - 0.037), _ak_point(u + 0.037, v, y - 0.037),
+			_ak_point(u + 0.037, v, y + 0.037), _ak_point(u - 0.037, v, y + 0.037), normal, AK_BRONZE)
+	for i in inner.size():
+		var turn := -i * PI * 0.5
+		var a := inner[i]
+		var b := inner[(i + 1) % inner.size()]
+		var c := Vector2(0.095, 0.21).rotated(turn)
+		var d := Vector2(-0.095, 0.21).rotated(turn)
+		_quad(_ak_point(u + a.x, v, y + a.y), _ak_point(u + b.x, v, y + b.y),
+				_ak_point(u + c.x, v, y + c.y), _ak_point(u + d.x, v, y + d.y), normal, AK_BRONZE)
+
+
+func _ak_wreaths() -> void:
+	var leaf := Color("#48563f")
+	var palette := [Color("#a6323c"), Color("#eee7d8"), Color("#b84042")]
+	for i in 4:
+		var p := _w(-2.15 + i * 1.07, 1.35 + (i % 2) * 0.46)
+		var y := _g + AK_DECK
+		var bunch := _circle(p, 0.62, 7)
+		_pyramid(bunch, y - 0.02, y + 0.44, leaf)
+		for j in 4:
+			var c := p + Vector2.from_angle(j * TAU / 4.0 + i * 0.5) * 0.26
+			_pyramid(_circle(c, 0.20, 6), y + 0.17, y + 0.41 + (j % 2) * 0.11,
+					palette[(i + j) % palette.size()])

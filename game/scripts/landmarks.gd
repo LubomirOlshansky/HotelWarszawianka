@@ -690,6 +690,9 @@ const INFO := {
 	"batalion_kilinski": ["Pomnik Batalionu AK „Kiliński”",
 			"Pomnik żołnierzy batalionu Armii Krajowej „Kiliński”, który w sierpniu 1944 roku zdobył PAST-ę. Pochyła granitowa płyta, białe stele z Kotwicą, 1939 i 1945, zawsze świeże kwiaty.",
 			"The monument to the Home Army battalion \"Kiliński\", which took the PAST building in August 1944. A tilted granite slab, white stelae with the Kotwica, 1939 and 1945, and always fresh flowers."],
+	"pomnik_ak": ["Pomnik Polskiego Państwa Podziemnego i Armii Krajowej",
+			"Granitowy obelisk z Kotwicą, odsłonięty w 1999 roku przy Sejmie.",
+			"Granite monument to the Polish Underground State and Home Army."],
 	"zyletkowiec": ["Żyletkowiec",
 			"Biurowiec przy Marszałkowskiej z 1952 roku. Białe żyletki na każdej osi elewacji robią pasy światła i cienia, a ciemny dach wystaje nad ulicę.",
 			"The 1952 office block on Marszałkowska. A white razor-blade fin on every bay makes bands of light and shadow, and a dark roof overhangs the street."],
@@ -1657,6 +1660,7 @@ func _find_sites() -> void:
 	_find_wielopolskich()
 	_find_ministerstwo_sprawiedliwosci()
 	_find_witos()
+	_find_pomnik_ak()
 	_find_kancelaria_senatu()
 	_find_wolf_nullo()
 	_find_karskich()
@@ -2085,6 +2089,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_dom_chlopa(s)  # over its street block: the wavy roof edge and the signs
 			"batalion_kilinski":
 				_build_batalion_kilinski(s)  # the battalion's monument on Plac Powstańców Warszawy
+			"pomnik_ak":
+				_build_pomnik_ak()
 			"zyletkowiec":
 				_build_zyletkowiec(s)  # over its street block: the fins, the piers, the roof lid
 			"elektrownia":

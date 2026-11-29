@@ -90,6 +90,8 @@ SKIP = [
     ("Poległym i Pomordowanym na Wschodzie", -1718.0, -2183.0, 25.0),
     # The Kiliński battalion's monument on Plac Powstańców Warszawy (site batalion_kilinski, 2026-11-16)
     ("Pomnik Powstańców Warszawy", -743.6, -208.8, 8.0),
+    # The Polish Underground State and Home Army monument on Wiejska (site pomnik_ak)
+    ("Pomnik Państwa Podziemnego i AK", 158.39, 975.02, 8.0),
     # Pomnik Kościuszkowców by Port Praski, from photos (site kosciuszkowcy, praga.gd, 2026-11-20)
     ("Pomnik Kościuszkowców", 466.7, -1552.5, 12.0),
     # Pomnik Wincentego Witosa on al. Ujazdowskie / Wiejska, from 3D Tiles (site witos, ujazdow.gd, 2026-11-28)
