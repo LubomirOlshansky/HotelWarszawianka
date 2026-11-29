@@ -18,6 +18,10 @@ extends Node
 ## A tick: wallet.gd `napkin` (line id -> the real date, yyyymmdd), +5 respect, a "LISTA n/14" note,
 ## the blip, and `ticked(id)` (play_stats.gd "discover", kind "napkin"). Checked at 2 Hz over at
 ## most ~20 points; nothing per frame but the timer.
+## The city reacts (story plan v3, "A living cast, cheaply"; story PR 6): a friend whose chapter is
+## done is seen again at one napkin place (napkin.json `seen`: chapter -> line), with one line of
+## dialogue.json `story_seen` (tag: the chapter) in a bubble by the slow car, once a session each;
+## and once a session, rarely, a passer-by at a napkin place knows you ("To ten od kebsa!", tag `fan`).
 
 signal ticked(id: String)
 
@@ -57,6 +61,18 @@ var ask_kind := ""
 ## Lines answered on this visit (id -> true): no second card until the car leaves the place.
 var _asked := {}
 var spent_usec := 0
+## dialogue.gd, for the city's words (`story_seen`); unset: none.
+var dialogue: Node
+## napkin.json's `seen`: a chapter's id -> the napkin line where its friend turns up.
+var seen := {}
+## Who has been seen this session (chapter id -> true; "fan" for the passer-by).
+var _seen_now := {}
+## The car is near a `seen` place within this many times the line's `within`, below SEEN_KMH.
+const SEEN_K := 1.5
+const SEEN_KMH := 25.0
+## The passer-by's chance at each check the car stands at a napkin place (once a session).
+var fan_chance := 0.05
+var _rng := RandomNumberGenerator.new()
 ## A spot's memory between checks ("id#k" -> egg_book.gd's mem).
 var _mem := {}
 var _t := 0.0
@@ -72,6 +88,8 @@ func load_lines() -> bool:
 		return false
 	respect = int(d.get("respect", 5))
 	words = d.get("cards", {})
+	seen = d.get("seen", {})
+	_rng.randomize()
 	lines.clear()
 	by_id.clear()
 	for l: Dictionary in d.get("lines", []):
@@ -182,6 +200,48 @@ func tick(s: Dictionary, dt: float) -> void:
 				_ask(line, "buy")
 		elif asking == "" and skip_to.is_valid() and _met_any_hour(line, s, dt) and _can_card():
 			_ask(line, "jump")
+	_city_words(s)
+
+
+## The city's words (see the head): a friend seen again, the passer-by. Bubbles only, never a card.
+func _city_words(s: Dictionary) -> void:
+	if dialogue == null or wallet == null or float(s.get("kmh", 0.0)) > SEEN_KMH or bool(s.get("flying", false)):
+		return
+	var pos: Vector3 = s["pos"]
+	for ch: String in seen:
+		var id := str(seen[ch])
+		if _seen_now.has(ch) or not by_id.has(id) or not StoryArc.is_done(ch, wallet.intro, wallet.jobs):
+			continue
+		if near(lines[by_id[id]], s, SEEN_K):
+			var friend: Array = StoryArc.chapter(ch).get("friend", ["", ""])
+			if _say(pos, Lang.pick(friend[0], friend[1]), ch):
+				_seen_now[ch] = true
+				print("napkin: %s seen again at %s" % [ch, id])
+			return
+	if _seen_now.has("fan") or float(s.get("kmh", 0.0)) > 5.0 or _rng.randf() >= fan_chance:
+		return
+	for line in lines:
+		if near(line, s, 1.0):
+			if _say(pos, "", "fan"):
+				_seen_now["fan"] = true
+				print("napkin: a passer-by knows you at %s" % line["id"])
+			return
+
+
+## The car is within `k` times the line's `within` of one of its spots.
+static func near(line: Dictionary, s: Dictionary, k: float) -> bool:
+	var pos: Vector3 = s["pos"]
+	var r := float((line["trigger"] as Dictionary).get("within", 30.0)) * k
+	for spot: Dictionary in line.get("spots", []):
+		if Vector2(pos.x, pos.z).distance_to(spot["at"]) <= r:
+			return true
+	return false
+
+
+## One `story_seen` bubble by the car (a step to its side); false when the chatter budget said no.
+func _say(pos: Vector3, speaker: String, tag: String) -> bool:
+	var at := pos + Vector3(1.8, 0.0, 0.0)
+	return not dialogue.say_ambient(func() -> Vector3: return at, speaker, "story_seen", tag, 4.5, COLOUR, 2.4, true).is_empty()
 
 
 ## The car is away from every one of the line's spots (AWAY_K times its `within`).
