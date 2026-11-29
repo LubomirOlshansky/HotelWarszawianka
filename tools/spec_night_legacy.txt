@@ -199,6 +199,7 @@ praga_okrzei_row.md
 prezydencki.md
 prosta28.md
 prosta32.md
+prosta_office.md
 przystan.md
 pzu_jm.md
 q22.md
