@@ -142,6 +142,10 @@ const SKINS := [
 	{"key": "muzeum_etnograficzne", "model": true, "mode": M_STONE,
 			"at": [Vector2(-830, -446), Vector2(-770, -459), Vector2(-803, -440), Vector2(-787, -443)],
 			"run": [-817.14, -430.74], "wall": "#eadac1", "roof": "#888d90"},
+	{"key": "sienna_center", "osm": "Sienna Center", "model": true, "mode": M_STONE, "wall": "#c5c3b9", "roof": "#60646a"},
+	# The centre of the LoD2 bounds sits in the open elbow.
+	{"key": "feniks", "osm": "Feniks", "model": true, "mode": M_STONE, "wall": "#c8c3b5", "roof": "#62666c",
+			"run": [-2048.65, 363.95]},
 ]
 
 
@@ -226,6 +230,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"13679068", "260448423",  # Sienna Center and Feniks: replaced by their whole models
 	"28010955", "28010954", "44190667", "44190669",  # Aleje Jerozolimskie 57-63: the four houses, built whole
 	"1456269648", "1149651967",  # Prosta 28: the tower and its annex from the photos
 	"1186516012", "1186516013",  # Towarowa Towers (asbud): the quarter is rebuilt whole

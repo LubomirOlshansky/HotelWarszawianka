@@ -672,6 +672,12 @@ const INFO := {
 	"wola_center": ["Wola Center",
 			"Dwie grafitowe wieże i szklany dach nad patio.",
 			"Twin graphite towers flank a glass-roofed atrium."],
+	"sienna_center": ["Sienna Center",
+			"Trzy biurowe skrzydła otaczają trójkątny dziedziniec.",
+			"Three office wings enclose a triangular courtyard."],
+	"feniks": ["Biurowiec Feniks",
+			"Szklana fasada przy Żelaznej skręca w kamienny front Siennej.",
+			"A glass front on Żelazna turns into stone along Sienna."],
 	"v_tower": ["V Tower",
 			"Dawna Warta Tower przy Chmielnej. Wieża pośród dziedzińców.",
 			"The former Warta Tower on Chmielna rises among courtyards."],
@@ -2087,6 +2093,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_crown_point(s)
 			"wola_center":
 				_build_wola_center(s)
+			"sienna_center":
+				_build_sienna_center(s)
+			"feniks":
+				_build_feniks(s)
 			"v_tower":
 				_build_v_tower(s)
 			"mostowski":

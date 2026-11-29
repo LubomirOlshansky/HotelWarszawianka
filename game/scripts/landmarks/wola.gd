@@ -4681,3 +4681,352 @@ func _v_tower_lobbies(north: PackedVector2Array, south: PackedVector2Array, podi
 	_kquad(door + 1.9, door + 4.02, _g + 0.26, _g + 3.78,
 			0.085, V_TOWER_GLASS.lightened(0.43), M_PAVILION)
 	kit_canopy(door, _g + 5.16, 5.24, 1.75, V_TOWER_FRAME, V_TOWER_WALL)
+
+
+# --- Sienna Center (docs/landmarks/specs/sienna_center.md) -------------------------------------
+
+const SIENNA_CENTER_RING := [
+	Vector2(-1970.8, 406.7), Vector2(-1990.2, 453.4), Vector2(-2035.4, 467.0),
+	Vector2(-2051.9, 426.1), Vector2(-2044.5, 410.5), Vector2(-1983.9, 392.4),
+]
+const SIENNA_CENTER_COURT := [
+	Vector2(-1987.8, 409.1), Vector2(-2000.5, 439.3), Vector2(-2024.5, 447.1),
+	Vector2(-2030.1, 442.7), Vector2(-2035.7, 428.0), Vector2(-2032.8, 421.9),
+]
+const SIENNA_CENTER_RHYTHMS := [
+	[1, 1, 1, 1, 1, 1, 1, -1.35, 1, 1, 1],
+	[1, 1, 1, 1, -1.2, 1, 1, 1, 1, 1],
+	[1, 1, 1, -1.25, 1, 1, 1, -1.25, 1, 1, 1],
+	[1, 1, 1],
+	[1, 1, 1, 1, 1, 1, 1, -1.3, 1, 1, 1, 1, 1, 1],
+	[1, 1, 1],
+]
+const SIENNA_CENTER_WALL := Color("#c5c3b9")
+const SIENNA_CENTER_ACCENT := Color("#777366")
+const SIENNA_CENTER_FRAME := Color("#38454d")
+const SIENNA_CENTER_GLASS := Color("#7697ac")
+const SIENNA_CENTER_ROOF := Color("#a3a6a8")
+const SIENNA_CENTER_SLOT_TOP := 21.25
+const SIENNA_CENTER_EAVE := 28.1
+const SIENNA_CENTER_TERRACE := 31.4
+const SIENNA_CENTER_CROWN := 33.7
+const SIENNA_CENTER_RECESS := 1.45
+const SIENNA_CENTER_DRIVEWAY := 4.65
+
+
+func _build_sienna_center(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	var ring := PackedVector2Array(SIENNA_CENTER_RING)
+	var court := PackedVector2Array(SIENNA_CENTER_COURT)
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var foot := _g - 0.65
+	var gate := PackedVector2Array()
+	for edge in ring.size():
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		var slots := _sienna_center_slots(width, SIENNA_CENTER_RHYTHMS[edge])
+		var driveway := edge == 4
+		_sienna_center_shell(width, foot, slots, driveway)
+		if driveway:
+			gate = _sienna_center_driveway(slots[0], court[5], court[0], foot)
+		_sienna_center_street(width, SIENNA_CENTER_RHYTHMS[edge], slots, edge)
+	for edge in court.size():
+		var a := court[edge]
+		var b := court[(edge + 1) % court.size()]
+		var out := -_out(court, a, b)
+		if edge == 5:
+			var soffit := _g + SIENNA_CENTER_DRIVEWAY
+			_wall(a, b, soffit, _g + SIENNA_CENTER_CROWN, out, SIENNA_CENTER_WALL)
+			_wall(a, gate[0], foot, soffit, out, SIENNA_CENTER_WALL)
+			_wall(gate[1], b, foot, soffit, out, SIENNA_CENTER_WALL)
+			_wola_office_wall_collision(a, gate[0], out)
+			_wola_office_wall_collision(gate[1], b, out)
+		else:
+			_wall(a, b, foot, _g + SIENNA_CENTER_CROWN, out, SIENNA_CENTER_WALL)
+			_wola_office_wall_collision(a, b, out)
+		var width := kit_front_out(a, b, out)
+		var cols := _spread(0.5, width - 0.5, [4, 4, 2, 3, 2, 7][edge])
+		kit_panes(cols, [_g + 5.8, _g + 9.6, _g + 13.4, _g + 17.2, _g + 21.0, _g + 24.8],
+				1.45, 1.9, SIENNA_CENTER_GLASS.darkened(0.15))
+	_cap(court, map.terrain_height(-2010.0, 429.0) + 0.22, Color("#77756f"))
+	_sienna_center_roof(ring, court)
+
+
+## A negative rhythm width sets the position and width of a recessed entrance stack.
+func _sienna_center_slots(width: float, rhythm: Array) -> Array[Vector2]:
+	var units := 0.0
+	for span: float in rhythm:
+		units += absf(span)
+	var scale := (width - 1.2) / units
+	var cursor := 0.6
+	var slots: Array[Vector2] = []
+	for span: float in rhythm:
+		var next := cursor + absf(span) * scale
+		if span < 0.0:
+			slots.append(Vector2(cursor, next))
+		cursor = next
+	return slots
+
+
+## Granite spans over the glazing slots, with return jambs and a soffit in each cut.
+func _sienna_center_shell(width: float, foot: float, slots: Array[Vector2], driveway: bool) -> void:
+	var head := _g + SIENNA_CENTER_SLOT_TOP
+	var last := 0.0
+	for span in slots:
+		var a := _w(span.x, 0.0)
+		var b := _w(span.y, 0.0)
+		var inner_a := _w(span.x, -SIENNA_CENTER_RECESS)
+		var inner_b := _w(span.y, -SIENNA_CENTER_RECESS)
+		_wall(_w(last, 0.0), a, foot, head, _b, SIENNA_CENTER_WALL)
+		_wall(a, inner_a, foot, head, _a, SIENNA_CENTER_ACCENT)
+		var glass_foot := _g + SIENNA_CENTER_DRIVEWAY if driveway else foot
+		_wall(inner_a, inner_b, glass_foot, head, _b, SIENNA_CENTER_FRAME)
+		_wall(inner_b, b, foot, head, -_a, SIENNA_CENTER_ACCENT)
+		_quad(Vector3(a.x, head, a.y), Vector3(b.x, head, b.y),
+				Vector3(inner_b.x, head, inner_b.y), Vector3(inner_a.x, head, inner_a.y),
+				Vector3.DOWN, SIENNA_CENTER_ACCENT)
+		_wola_office_wall_collision(_w(last, 0.0), a, _b)
+		_wola_office_wall_collision(a, inner_a, _a)
+		if not driveway:
+			_wola_office_wall_collision(inner_a, inner_b, _b)
+		_wola_office_wall_collision(inner_b, b, -_a)
+		last = span.y
+	_wall(_w(last, 0.0), _w(width, 0.0), foot, head, _b, SIENNA_CENTER_WALL)
+	_wall(_w(0.0, 0.0), _w(width, 0.0), head, _g + SIENNA_CENTER_EAVE, _b, SIENNA_CENTER_WALL)
+	_wola_office_wall_collision(_w(last, 0.0), _w(width, 0.0), _b)
+
+
+## Continue the Sienna driveway under the north wing to its opening on the courtyard wall.
+func _sienna_center_driveway(slot: Vector2, court_west: Vector2, court_east: Vector2,
+		foot: float) -> PackedVector2Array:
+	var east := _w(slot.x, -SIENNA_CENTER_RECESS)
+	var west := _w(slot.y, -SIENNA_CENTER_RECESS)
+	var court_edge := court_east - court_west
+	var inner_east: Vector2 = Geometry2D.line_intersects_line(east, -_b, court_west, court_edge)
+	var inner_west: Vector2 = Geometry2D.line_intersects_line(west, -_b, court_west, court_edge)
+	var head := _g + SIENNA_CENTER_DRIVEWAY
+	_wall(east, inner_east, foot, head, _a, SIENNA_CENTER_ACCENT)
+	_wall(west, inner_west, foot, head, -_a, SIENNA_CENTER_ACCENT)
+	_quad(Vector3(east.x, head, east.y), Vector3(west.x, head, west.y),
+			Vector3(inner_west.x, head, inner_west.y), Vector3(inner_east.x, head, inner_east.y),
+			Vector3.DOWN, SIENNA_CENTER_ACCENT)
+	_wola_office_wall_collision(east, inner_east, _a)
+	_wola_office_wall_collision(west, inner_west, -_a)
+	return PackedVector2Array([inner_west, inner_east])
+
+
+## Five rows of punched granite bays stop at the entrance cuts, with two continuous rows above.
+func _sienna_center_street(width: float, rhythm: Array, slots: Array[Vector2], edge: int) -> void:
+	var upper: Array = []
+	var units := 0.0
+	for span: float in rhythm:
+		units += absf(span)
+		upper.append(absf(span))
+	var bay := (width - 1.2) / units
+	kit_flat(width / 3.0)
+	var lower_rows := [_g + 5.65, _g + 8.83, _g + 12.05, _g + 15.27, _g + 18.49]
+	var upper_rows := [_g + 21.72, _g + 24.86]
+	kit_casements(kit_rhythm(0.6, width - 0.6, rhythm), lower_rows, 1.87, bay * 0.32,
+			SIENNA_CENTER_FRAME, SIENNA_CENTER_GLASS, Bars.NONE, false)
+	kit_casements(kit_rhythm(0.6, width - 0.6, upper), upper_rows, 1.72, bay * 0.32,
+			SIENNA_CENTER_FRAME, SIENNA_CENTER_GLASS, Bars.NONE, false)
+	var last := 0.5
+	var first := true
+	for slot in slots:
+		kit_shop_band(last, slot.x - 0.22, _g + 0.38, _g + 4.55, bay * 1.16, SIENNA_CENTER_GLASS.darkened(0.23))
+		var mid := (slot.x + slot.y) * 0.5
+		var half := (slot.y - slot.x) * 0.5
+		kit_face(-SIENNA_CENTER_RECESS)
+		kit_curtain(slot.x + 0.19, slot.y - 0.19, _g + 5.0, _g + 20.98, half - 0.19, 3.2,
+				SIENNA_CENTER_GLASS.darkened(0.17), SIENNA_CENTER_FRAME, SIENNA_CENTER_ACCENT)
+		if edge != 4:
+			kit_shopfront(mid, _g + 0.26, _g + 3.45, half - 0.30,
+					SIENNA_CENTER_FRAME, SIENNA_CENTER_GLASS, SIENNA_CENTER_ACCENT)
+			_kquad(mid - 0.5, mid + 0.5, _g + 2.72, _g + 3.32, -SIENNA_CENTER_RECESS + 0.09,
+					SIENNA_CENTER_GLASS, M_PAVILION)
+		if first and edge in [0, 2]:
+			kit_canopy(mid, _g + 4.68, half - 0.14, SIENNA_CENTER_RECESS + 0.75,
+					SIENNA_CENTER_FRAME, SIENNA_CENTER_ACCENT)
+		kit_face(0.0)
+		last = slot.y + 0.22
+		first = false
+	kit_shop_band(last, width - 0.5, _g + 0.38, _g + 4.55, bay * 1.16, SIENNA_CENTER_GLASS.darkened(0.23))
+
+
+## The outer terraces and the slimmer service rim share the same opening into the court.
+func _sienna_center_roof(ring: PackedVector2Array, court: PackedVector2Array) -> void:
+	var belt := _ring_out(ring, -2.1)
+	var crown := _ring_out(ring, -5.6)
+	_strip(belt, ring, _g + SIENNA_CENTER_EAVE, SIENNA_CENTER_ROOF)
+	_prism(belt, _g + SIENNA_CENTER_EAVE, _g + SIENNA_CENTER_TERRACE, SIENNA_CENTER_WALL, Color.TRANSPARENT)
+	_strip(crown, belt, _g + SIENNA_CENTER_TERRACE, SIENNA_CENTER_ROOF.lightened(0.1))
+	_prism(crown, _g + SIENNA_CENTER_TERRACE, _g + SIENNA_CENTER_CROWN,
+			SIENNA_CENTER_ROOF.lightened(0.21), Color.TRANSPARENT)
+	_cap_holes(crown, [court], _g + SIENNA_CENTER_CROWN, SIENNA_CENTER_ROOF)
+	kit_front(Vector2(-2023.0, 415.0), Vector2(-2019.0, 413.8))
+	for box: Vector4 in [
+		Vector4(0.0, 0.0, 3.1, 1.0), Vector4(19.0, 0.0, 2.3, 0.9),
+		Vector4(-17.0, 12.0, 1.0, 3.0), Vector4(35.0, 10.0, 1.4, 2.4),
+		Vector4(8.0, 32.0, 3.5, 1.0), Vector4(22.7, 29.0, 2.5, 1.0),
+	]:
+		_lbox(box.x, box.y, box.z, box.w, _g + SIENNA_CENTER_CROWN, _g + SIENNA_CENTER_CROWN + 0.85,
+				SIENNA_CENTER_ROOF.lightened(0.37))
+	for edge in belt.size():
+		var a := belt[edge]
+		var b := belt[(edge + 1) % belt.size()]
+		var width := kit_front_out(a, b, _out(belt, a, b))
+		kit_flat(width / 3.0)
+		kit_ribbon(0.5, width - 0.5, _g + 28.62, 1.88, 4.1, SIENNA_CENTER_FRAME, SIENNA_CENTER_GLASS)
+
+
+# --- Feniks (docs/landmarks/specs/feniks.md) ---------------------------------------------------
+
+const FENIKS_RING := [
+	Vector2(-2083.8, 340.4), Vector2(-2071.1, 333.5), Vector2(-2057.0, 370.5),
+	Vector2(-2055.2, 372.5), Vector2(-2052.5, 372.9), Vector2(-2048.2, 371.6),
+	Vector2(-2049.1, 368.8), Vector2(-2030.7, 363.3), Vector2(-2029.9, 366.2),
+	Vector2(-2018.9, 362.9), Vector2(-2013.5, 380.9), Vector2(-2057.8, 394.0),
+	Vector2(-2060.3, 394.2), Vector2(-2062.6, 393.3), Vector2(-2064.3, 391.2),
+]
+const FENIKS_WALL := Color("#c8c3b5")
+const FENIKS_SPANDREL := Color("#374650")
+const FENIKS_MULLION := Color("#85999f")
+const FENIKS_FRAME := Color("#283943")
+const FENIKS_GLASS := Color("#7695a4")
+const FENIKS_ROOF := Color("#9ea1a4")
+const FENIKS_PLINTH := 7.7
+const FENIKS_LOWER := 25.1
+const FENIKS_UPPER := 28.9
+const FENIKS_ZELAZNA_BAYS := [1, 1, 1, 1, -0.4, 1, 1, 1, 1, 1, -0.42, 1, 1, 1, 1]
+const FENIKS_SIENNA_BAYS := [-0.3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -0.3]
+
+
+## The L reads as one building, with the ground floor set back from the office slab.
+func _build_feniks(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	var ring := PackedVector2Array(FENIKS_RING)
+	var base := _ring_out(ring, -0.85)
+	_g = map.terrain_height(-2073.4, 386.5)
+	_mode = M_STONE
+	_prism(base, _ground_under(outline) - 0.65, _g + FENIKS_PLINTH, FENIKS_WALL.darkened(0.16), Color.TRANSPARENT)
+	_strip(base, ring, _g + FENIKS_PLINTH, FENIKS_WALL.darkened(0.26), true)
+	_prism(ring, _g + FENIKS_PLINTH, _g + FENIKS_LOWER, FENIKS_WALL, Color.TRANSPARENT)
+	for edge in base.size():
+		var a := base[edge]
+		var b := base[(edge + 1) % base.size()]
+		_wola_office_wall_collision(a, b, _out(base, a, b))
+	_feniks_roof(ring)
+	_feniks_street(ring, base)
+
+
+## The tall belt follows the Żelazna edge and steps behind the low Sienna return.
+func _feniks_roof(ring: PackedVector2Array) -> void:
+	var upper := PackedVector2Array([
+		Vector2(-2082.8, 340.5), Vector2(-2074.0, 335.8), Vector2(-2059.8, 373.2),
+		Vector2(-2056.7, 377.0), Vector2(-2053.0, 377.6), Vector2(-2044.2, 375.0),
+		Vector2(-2044.6, 370.5), Vector2(-2033.1, 367.0), Vector2(-2030.6, 369.5),
+		Vector2(-2022.1, 367.0), Vector2(-2018.8, 378.0), Vector2(-2058.1, 389.6),
+		Vector2(-2060.4, 389.8), Vector2(-2062.1, 388.8), Vector2(-2063.5, 386.6),
+	])
+	_strip(upper, ring, _g + FENIKS_LOWER, FENIKS_ROOF)
+	_prism(upper, _g + FENIKS_LOWER, _g + FENIKS_UPPER, FENIKS_WALL, FENIKS_ROOF)
+	kit_front(Vector2(-2079.5, 341.4), Vector2(-2066.0, 337.3))
+	_lbox(2.6, 14.9, 2.1, 13.6, _g + FENIKS_UPPER, _g + 33.6, FENIKS_SPANDREL)
+	for v: float in [6.2, 11.0, 15.8, 20.6, 25.4]:
+		_lbox(2.6, v, 1.42, 0.95, _g + 33.6, _g + 34.05, FENIKS_MULLION)
+	kit_front(Vector2(-2031.8, 375.2), Vector2(-2022.4, 372.4))
+	_lbox(0.0, 0.0, 6.7, 3.35, _g + FENIKS_UPPER, _g + 33.1, FENIKS_SPANDREL)
+	for u: float in [-4.7, -1.6, 1.6, 4.7]:
+		_lbox(u, 0.5, 1.08, 1.7, _g + 33.1, _g + 33.55, FENIKS_MULLION)
+	for edge: int in [14, 10, 9, 1, 6]:
+		var a := upper[edge]
+		var b := upper[(edge + 1) % upper.size()]
+		var width := kit_front_out(a, b, _out(upper, a, b))
+		kit_flat(width / 3.0)
+		var count: int = {14: 22, 10: 15, 9: 5, 1: 13, 6: 5}[edge]
+		if edge in [1, 6]:
+			kit_ribbon(0.35, width - 0.35, _g + 25.56, 2.82, (width - 0.7) / count,
+					FENIKS_FRAME, FENIKS_GLASS)
+		else:
+			kit_casements(_spread(0.35, width - 0.35, count), [_g + 25.56], 2.82,
+					(width - 0.7) / count * 0.29, FENIKS_FRAME, FENIKS_GLASS, Bars.NONE, false)
+
+
+## Dark glass on Żelazna turns to tall punched bays around the stone corner on Sienna.
+func _feniks_street(ring: PackedVector2Array, base: PackedVector2Array) -> void:
+	var rows := [_g + 8.22, _g + 12.44, _g + 16.66, _g + 20.88]
+	for edge: int in [0, 1, 6, 8, 9, 10, 11, 12, 13, 14]:
+		var next := (edge + 1) % ring.size()
+		var a := ring[edge]
+		var b := ring[next]
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_flat(width / 3.0)
+		match edge:
+			14:
+				_feniks_zelazna(width)
+			10:
+				kit_casements(kit_rhythm(0.35, width - 0.35, FENIKS_SIENNA_BAYS), rows, 3.08,
+						0.72, FENIKS_FRAME, FENIKS_GLASS, Bars.NONE, false)
+			9, 11, 12, 13:
+				var count := 6 if edge == 9 else 1
+				kit_casements(_spread(0.08, width - 0.08, count), rows, 3.08, width / count * 0.31,
+						FENIKS_FRAME, FENIKS_GLASS, Bars.NONE, false)
+			_:
+				var count: int = {0: 5, 1: 9, 6: 6, 8: 4}[edge]
+				kit_curtain(0.42, width - 0.42, _g + 8.08, _g + 24.52,
+						(width - 0.84) / count, 4.11, FENIKS_GLASS, FENIKS_SPANDREL, FENIKS_MULLION)
+		width = kit_front_out(base[edge], base[next], out)
+		_feniks_shops(width, edge)
+
+
+## The Żelazna curtain wall has a continuous mullion grid and five rows of grouped vision glass.
+func _feniks_zelazna(width: float) -> void:
+	var start := 1.38
+	var end := width - 1.26
+	var bay := (end - start) / 23.0
+	_kquad(start, end, _g + 7.86, _g + 24.69, 0.03, FENIKS_SPANDREL)
+	kit_flat(width / 5.0)
+	kit_face(0.027)
+	for floor in 5:
+		kit_ribbon(start + 0.08, end - 0.08, _g + 8.85 + 3.27 * floor, 2.5, bay,
+				FENIKS_FRAME, FENIKS_GLASS)
+	kit_face(0.103)
+	kit_lesenes(start, end, _g + 7.86, _g + 24.69, 24, FENIKS_MULLION, 0.063)
+
+
+## Shop bays sit below the dark mezzanine ribbon and the projecting office floors.
+func _feniks_shops(width: float, edge: int) -> void:
+	kit_flat(width / 3.0)
+	var n: int = {0: 5, 1: 12, 6: 7, 8: 4, 9: 6, 10: 17, 11: 1, 12: 1, 13: 1, 14: 23}[edge]
+	kit_ribbon(0.19, width - 0.19, _g + 5.05, 2.17, (width - 0.38) / n, FENIKS_FRAME, FENIKS_GLASS.darkened(0.25))
+	if edge == 14:
+		var bays := kit_rhythm(0.65, width - 0.65, FENIKS_ZELAZNA_BAYS)
+		var half := (width - 1.3) / 13.82 * 0.43
+		for u in bays:
+			kit_shopfront(u, _g + 0.18, _g + 3.35, half, FENIKS_FRAME, FENIKS_GLASS, FENIKS_SPANDREL)
+		kit_canopy(width * 0.5, _g + 4.55, width * 0.45, 1.35, FENIKS_MULLION, FENIKS_WALL)
+		_kquad(bays[3] - 0.55, bays[3] + 0.55, _g + 2.44, _g + 3.23, 0.09, FENIKS_GLASS, M_PAVILION)
+	elif edge == 10:
+		var bays := kit_rhythm(0.7, width - 0.7, FENIKS_SIENNA_BAYS)
+		for k in bays.size():
+			var u := bays[k]
+			if k in [1, 4, 8, 13, 15]:
+				kit_shopfront(u, _g + 0.18, _g + 3.12, 0.72,
+						FENIKS_FRAME, FENIKS_GLASS, FENIKS_SPANDREL, FENIKS_MULLION)
+			else:
+				kit_casement(u, _g + 0.85, 2.56, 0.58, FENIKS_FRAME, FENIKS_GLASS, Bars.NONE, false)
+		_kquad(bays[1] - 0.45, bays[1] + 0.45, _g + 2.48, _g + 2.99, 0.09, FENIKS_GLASS, M_PAVILION)
+	elif edge in [0, 1, 6, 8, 9]:
+		kit_shop_band(0.45, width - 0.45, _g + 0.6, _g + 3.9, 3.45, FENIKS_GLASS.darkened(0.22))
+
+
+## Use shallow oriented boxes on the solid side of each wall, clear of both open courts.
+func _wola_office_wall_collision(a: Vector2, b: Vector2, out: Vector2) -> void:
+	var inset := (b - a).normalized() * 0.045
+	var depth := out * 0.24
+	var ring := PackedVector2Array([a + inset, b - inset, b - inset - depth, a + inset - depth])
+	var foot := minf(_collide_foot(a), _collide_foot(b))
+	_collide_span(ring, foot, foot + 7.0)
