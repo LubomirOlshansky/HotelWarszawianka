@@ -7770,6 +7770,7 @@
     ["GODZINA", "HOUR", {"only": "f_arc_hour"}],
     ["WYNIK", "RESULT", {"only": "f_arc_result"}],
     ["Srebro siedzi. Jeszcze raz po złoto? Zadzwoń, kiedy chcesz.", "Silver it is. Once more for gold? Call whenever you like.", {"only": "arc_again"}],
+    ["Dokończymy? Ostatnio urwało się w pół słowa.", "Shall we finish it? Last time it cut off mid-sentence.", {"only": "resume_call"}],
     ["ZLECENIA", "SIDE JOBS", {"only": "tab_jobs"}],
     ["ŁUBER", "ŁUBER", {"only": "tab_taxi"}],
     ["Konto kierowcy", "Driver account", {"only": "taxi_title"}],

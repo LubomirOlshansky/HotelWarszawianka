@@ -41,6 +41,7 @@ extends RefCounted
 ## who may interrupt whom, and the context `messages.gd` asks for.
 
 const Activity := preload("res://scripts/activity.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
 
 ## A run of the kit started (play_stats.gd counts it).
 signal run_started(a: Activity)
@@ -58,6 +59,8 @@ var finished: Callable
 ## the new friends, first10.gd `friend_rang`).
 var rang: Callable
 var list: Array[Activity] = []
+## The save (wallet.gd), for the chapters' run marks ("Dokończymy?"); null in checks without one.
+var wallet: Node
 ## An activity's own test in place of `world_free` (`add`'s second argument), by the activity.
 var _own_world := {}
 ## The activity whose phone rang last (`on_ring`), or null (`my_turn`).
@@ -84,7 +87,16 @@ func add(a: Activity, world := Callable()) -> void:
 	a.on_end = _ended.bind(a)
 	a.on_ring = _rang.bind(a)
 	a.on_call = func(choice: String) -> void: call_answered.emit(a, choice)
+	a.story_mark = _story_mark
+	a.story_cut = func(id: String) -> bool: return wallet != null and QuestBook.cut_short(wallet.intro, id)
 	_hear_abort(a)
+
+
+## A chapter's run starts (`on`) or ends: its mark in the save (quest_book.gd RUN_KEY), so a run
+## cut short by a closed app is called back next session ("Dokończymy?", fix-plan v2).
+func _story_mark(id: String, on: bool) -> void:
+	if wallet != null and QuestBook.mark_run(wallet.intro, id, on):
+		wallet.save()
 
 
 ## The activity that is on, or null.
