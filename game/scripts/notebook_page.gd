@@ -15,7 +15,9 @@ extends Control
 ## player's own photo of it (a small texture loaded only while that card is open: +1 2D draw call).
 ##
 ## Story leftovers (story plan v3 section E, "the napkin becomes its first page"): LISTA, Kebabulo's
-## napkin (napkin.gd), is the first section once chapter 1 has handed it over. Unlike the others
+## napkin (napkin.gd), is the notebook's first page once chapter 1 has handed it over: its chip
+## stands first in the row (`order`; its index stays after the chapters', so ids and targets keep
+## theirs) and the page opens on it until the player picks another chip or a target. Unlike the others
 ## it is a to-do list, so every line shows its title: a crossed-off one in ink with its number in
 ## gold, one still to do dimmed. Opened: the friend's line and the day it was crossed off, or for
 ## one still to do its hours, its place and its price (napkin.json `cards` `page_*`).
@@ -101,6 +103,8 @@ var _words := {}
 ## back to when an open card is left.
 var cursor := ""
 var _cursor_back := ""
+## A chip or a target was chosen: the page no longer opens on the napkin by itself.
+var chosen := false
 
 
 func _ready() -> void:
@@ -118,6 +122,7 @@ func _px(points: float) -> int:
 ## Shows a chapter (index, id or number "1"-"9") or a place's card (its id): --notebook=.
 func show_target(target: String) -> void:
 	card = ""
+	chosen = chosen or target != ""
 	if book == null or target == "":
 		queue_redraw()
 		return
@@ -243,6 +248,7 @@ func _on_input(e: InputEvent) -> void:
 func activate(h: Array) -> void:
 	match str(h[1]):
 		"chapter":
+			chosen = true
 			chapter = int(h[2])
 			card = ""
 			page = 0
@@ -328,6 +334,8 @@ func _draw() -> void:
 		_flush()
 		return
 	var extra := _sections()
+	if not chosen and "napkin" in extra:
+		chapter = book.chapters.size() + extra.find("napkin")  # the first page (story plan v3, E)
 	chapter = clampi(chapter, 0, book.chapters.size() + extra.size() - 1)
 	_chapters_row()
 	if chapter >= book.chapters.size():
@@ -356,15 +364,31 @@ static func _l(pair: Array) -> String:
 	return Lang.pick(str(pair[0]), str(pair[1]) if pair.size() > 1 else "")
 
 
+## The chips' indices left to right: the napkin first when it is shown, then the chapters, then
+## the other sections (an index is the `chapter` it opens).
+func order() -> Array[int]:
+	var extra := _sections()
+	var out: Array[int] = []
+	var nap := extra.find("napkin")
+	if nap >= 0:
+		out.append(book.chapters.size() + nap)
+	for i in book.chapters.size() + extra.size():
+		if i != book.chapters.size() + nap or nap < 0:
+			out.append(i)
+	return out
+
+
 func _chapters_row() -> void:
 	var extra := _sections()
-	var n: int = book.chapters.size() + extra.size()
+	var row := order()
+	var n: int = row.size()
 	var w := (W - CHIP_GAP * (n - 1)) / n
-	for i in n:
+	for slot in n:
+		var i := row[slot]
 		if i >= book.chapters.size():
-			_section_chip(Rect2(Vector2(i * (w + CHIP_GAP), 0.0) * pt, Vector2(w, ROW) * pt), i, extra[i - book.chapters.size()])
+			_section_chip(Rect2(Vector2(slot * (w + CHIP_GAP), 0.0) * pt, Vector2(w, ROW) * pt), i, extra[i - book.chapters.size()])
 			continue
-		var r := Rect2(Vector2(i * (w + CHIP_GAP), 0.0) * pt, Vector2(w, ROW) * pt)
+		var r := Rect2(Vector2(slot * (w + CHIP_GAP), 0.0) * pt, Vector2(w, ROW) * pt)
 		var k: int = book.found_in(i)
 		var total: int = book.chapter_places(i).size()
 		_box(r, ON if i == chapter else DIM, ACCENT if i == chapter else EDGE, 1.0 if i == chapter else 0.5)
