@@ -135,17 +135,31 @@ const SKINS := [
 	{"key": "mostowski", "osm": "Pałac Mostowskich", "model": true, "mode": M_STONE, "wall": "#eee3c9", "roof": "#9a9ba2"},
 	{"key": "hotel_saski", "osm": "Hotel Saski", "model": true, "mode": M_STONE, "wall": "#f0f0ec", "roof": "#a9b3bf", "photo_front": "b12827"},
 	{"key": "muzeum_niepodleglosci", "osm": "Muzeum Niepodległości", "model": true, "mode": M_STONE, "wall": "#f3f2ee", "roof": "#c2d1c3"},
+	{"key": "muzeum_etnograficzne", "model": true, "mode": M_STONE,
+			"at": [Vector2(-830, -446), Vector2(-770, -459), Vector2(-803, -440), Vector2(-787, -443)],
+			"run": [-817.14, -430.74], "wall": "#eadac1", "roof": "#888d90"},
 ]
 
 
 func _find_skins() -> void:
 	for t: Dictionary in SKINS:
-		# `near` picks one of several outlines that share a name (two "Pałac Branickich")
-		var outline := _landmark_near(t["osm"], t["near"], 60.0) if t.has("near") else _landmark(t["osm"])
-		if outline.size() < 3:
-			continue
-		# `hull`: a curved plan's centre falls outside it (Saski Crescent), so the hull joins the zone
-		var zones: Array = [outline, Geometry2D.convex_hull(outline)] if t.get("hull", false) else [outline]
+		var zones: Array = []
+		if t.has("at"):
+			for at: Vector2 in t["at"]:
+				var part := _outline_at(at)
+				if part.size() >= 3:
+					zones.append(part)
+			if zones.size() != t["at"].size():
+				continue
+		else:
+			# `near` picks one of several outlines that share a name (two "Pałac Branickich")
+			var outline := _landmark_near(t["osm"], t["near"], 60.0) if t.has("near") else _landmark(t["osm"])
+			if outline.size() < 3:
+				continue
+			zones.append(outline)
+			# A curved plan's centre can fall outside it (Saski Crescent).
+			if t.get("hull", false):
+				zones.append(Geometry2D.convex_hull(outline))
 		# `run`: a point inside a LoD2 model that merges this building with its neighbours, whose
 		# centre falls outside the outline (Pałac Uruskich, the Tyszkiewicz palace and its annex are
 		# one LoD2 run): a 2 m square there joins the zone, so `skin_at` finds that run too
@@ -218,6 +232,7 @@ const LM_BLOCKS := [
 	"141043447",  # Kino Muranów: whole complex (podium + residential blocks) rebuilt in muranow.gd
 	"1871615",  # Sądy na Lesznie: the whole court model includes the façades and roofs
 	"1371716",  # Pałac Mostowskich: the whole palace and its roofs are built in muranow.gd
+	"50228689",  # Kredytowa 1: the whole ethnographic museum is built in plac.gd
 	"295124092", "699441160",  # Generation Park X and Z: rebuilt whole in wola.gd (`gpxz`)
 	"947208951",  # Meridian: the whole office model includes its street front (wola.gd `meridian`)
 	"2892939",  # Oxygen: the whole office ring is built in wola.gd (`oxygen`)

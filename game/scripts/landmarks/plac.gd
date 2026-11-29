@@ -8,6 +8,243 @@ extends "res://scripts/landmarks/muranow.gd"
 ## common.gd.
 
 
+# --- Państwowe Muzeum Etnograficzne, Kredytowa 1 -----------------------------------------------
+
+const ETNO_CORNER := Vector2(-769.0, -477.1)
+const ETNO_WEST := Vector2(-848.3, -449.3)
+## The daylight references show ivory ashlar, ochre base and dressings, and pale painted sash.
+const ETNO_WALL := Color("#eadac1")
+const ETNO_STONE := Color("#b99a74")
+const ETNO_FRAME := Color("#eceee7")
+const ETNO_GLASS := Color("#8c9fa9")
+const ETNO_PLINTH := Color("#8a8176")
+const ETNO_ROOF := Color("#888d90")
+const ETNO_EAVE := 20.3
+const ETNO_DECK := 21.15
+const ETNO_KREDYTOWA := [
+	-0.36, 1.03, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.22, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.03, -0.36,
+]
+const ETNO_MAZOWIECKA := [
+	-0.42, 1.14, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.02, -0.40,
+]
+const ETNO_BLIND_ARCHES := [5, 6, 7, 8, 9, 10, 11]
+## Sill, springing height and glass half-width of each tier.
+const ETNO_OPENINGS := [Vector3(1.55, 2.96, 1.15), Vector3(8.15, 3.81, 1.12), Vector3(15.12, 1.92, 0.68)]
+## Roof groups in metres west along Kredytowa and back from its street wall.
+const ETNO_ROOF_LIGHTS := [
+	Rect2(18.0, 5.0, 9.4, 3.4), Rect2(37.0, 5.2, 10.3, 4.2), Rect2(56.5, 5.1, 12.0, 3.5),
+	Rect2(73.0, 19.0, 4.1, 9.4), Rect2(71.8, 36.5, 4.6, 9.5),
+	Rect2(7.7, 22.2, 3.9, 10.6), Rect2(10.1, 39.0, 3.7, 8.4),
+]
+const ETNO_ROOF_PLANT := [
+	Rect2(10.5, 9.1, 5.6, 2.6), Rect2(29.0, 8.4, 6.0, 2.7), Rect2(49.8, 8.2, 4.7, 3.4),
+	Rect2(64.0, 9.9, 4.5, 2.6), Rect2(75.1, 10.0, 5.2, 4.0),
+	Rect2(75.1, 31.0, 4.8, 3.3), Rect2(67.1, 46.6, 4.2, 4.0),
+	Rect2(6.4, 13.0, 4.2, 5.2), Rect2(8.4, 34.7, 4.3, 3.0), Rect2(12.2, 49.2, 5.2, 3.2),
+]
+
+
+## The two unnamed OSM ranges share a seam across the Kredytowa wing. The low courts are separate.
+## docs/landmarks/specs/muzeum_etnograficzne.md
+func _build_muzeum_etnograficzne(site: Dictionary) -> void:
+	var zone: Array = site["zone"]
+	var joined := Geometry2D.merge_polygons(zone[0], zone[1])
+	if joined.size() != 1:
+		push_error("muzeum_etnograficzne: the historic ranges no longer meet along the mapped seam")
+		return
+	var ring := kit_ccw(_simplify(joined[0], 0.65))
+	var pavement := ETNO_CORNER.lerp(ETNO_WEST, 0.5) + Vector2(-0.8, -2.3)
+	_g = map.terrain_height(pavement.x, pavement.y)
+	_mode = M_STONE
+	var foot := _ground_under(ring) - 0.5
+	_etno_elevations(ring, foot)
+	_frustum(ring, _g + ETNO_EAVE, _ring_out(ring, -1.4), _g + ETNO_DECK, ETNO_ROOF, ETNO_ROOF)
+	kit_ledge_ring(ring, _g + ETNO_EAVE - 0.24, 0.38, Color("#c1b8ad"), 0.24)
+	kit_cornice_ring(ring, _g + 19.66, ETNO_STONE.lerp(ETNO_WALL, 0.65), 0.34, 0.48)
+	kit_ledge_ring(ring, _g + 0.94, 0.18, ETNO_PLINTH, 0.20)
+	_collide(ring)
+	for i in range(2, 4):
+		var low := kit_ccw(_simplify(zone[i], 0.7))
+		# The two low roofs touch along a mapped seam at different heights.
+		low = _ring_out(low, -0.06)
+		var roof_y := _g + (11.0 if i == 2 else 6.8)
+		var wall := Color("#ad9281") if i == 2 else Color("#6d737c")
+		_prism(low, minf(foot, _ground_under(low) - 0.45), roof_y, wall, ETNO_ROOF.darkened(0.13))
+		_etno_court_infill(low, i == 2, wall)
+		_collide(low)
+	_etno_roofs()
+
+
+## Long banks of rooflights and smaller housings sit behind the street parapet.
+func _etno_roofs() -> void:
+	kit_front(ETNO_CORNER, ETNO_WEST)
+	var deck := _g + ETNO_DECK
+	var zinc := Color("#b1b5b3")
+	for strip: Rect2 in ETNO_ROOF_LIGHTS:
+		var c := strip.get_center()
+		_lbox(c.x, -c.y, strip.size.x * 0.5, strip.size.y * 0.5, deck - 0.04, deck + 0.58, zinc,
+				M_STONE, ETNO_ROOF.darkened(0.10))
+		var along := strip.size.x > strip.size.y
+		for j in [-1, 0, 1]:
+			var u := c.x + (float(j) * strip.size.x * 0.24 if along else 0.0)
+			var v := -c.y + (float(j) * strip.size.y * 0.24 if not along else 0.0)
+			_cap(_rect(u, v, strip.size.x * (0.109 if along else 0.41),
+					strip.size.y * (0.41 if along else 0.109)), deck + 0.62, Color("#62757e"))
+	for i in ETNO_ROOF_PLANT.size():
+		var block: Rect2 = ETNO_ROOF_PLANT[i]
+		var c := block.get_center()
+		_lbox(c.x, -c.y, block.size.x * 0.5, block.size.y * 0.5, deck - 0.05,
+				deck + (1.4 if i % 3 == 0 else 0.9), zinc)
+	_lbox(42.0, -25.3, 5.7, 3.4, _g + 10.95, _g + 12.4, zinc)
+	_lbox(42.0, -31.2, 3.7, 1.2, _g + 10.95, _g + 12.1, zinc)
+	_lbox(43.0, -10.8, 24.6, 0.40, deck - 0.03, deck + 0.48, zinc)
+	_lbox(75.5, -27.0, 0.5, 10.4, deck - 0.03, deck + 0.43, zinc)
+	_lbox(10.45, -28.4, 0.4, 7.1, deck - 0.03, deck + 0.44, zinc)
+
+
+## The two long edges that meet at Mazowiecka carry the ceremonial fronts.
+func _etno_elevations(ring: PackedVector2Array, foot: float) -> void:
+	var west := (ETNO_WEST - ETNO_CORNER).normalized()
+	var inland := Vector2(west.y, -west.x)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		var mid := (a + b) * 0.5 - ETNO_CORNER
+		var u := mid.dot(west)
+		var at_corner := minf(a.distance_to(ETNO_CORNER), b.distance_to(ETNO_CORNER)) < 1.0
+		var street := at_corner and width > 40.0
+		var court := not street and mid.dot(inland) > 11.0 and u > 13.0 and u < 72.0
+		var plaster := ETNO_WALL
+		if court and out.dot(inland) < 0.72:
+			plaster = Color("#cfab8c")
+		_wall(a, b, foot, _g + 1.10, out, ETNO_PLINTH)
+		_wall(a, b, _g + 1.10, _g + 6.63, out, ETNO_STONE.lightened(0.11) if street else plaster)
+		_wall(a, b, _g + 6.63, _g + ETNO_EAVE, out, plaster)
+		if street:
+			_etno_street(width, out.dot(inland) < -0.80)
+		elif width > 5.0:
+			_etno_secondary(width, court, plaster)
+
+
+## A shared stone order frames the ground arches, tall piano nobile and small upper lights.
+func _etno_street(width: float, main: bool) -> void:
+	var bays := kit_rhythm(0.0, width, ETNO_KREDYTOWA if main else ETNO_MAZOWIECKA)
+	var trim := ETNO_STONE.lerp(ETNO_WALL, 0.53)
+	var apron := ETNO_STONE.darkened(0.22)
+	var gallery := _g + ETNO_OPENINGS[1].x
+	kit_flat(width * 0.5 + 0.01)
+	kit_joints(0.05, width - 0.05, _g + 1.13, _g + 6.28, width, 0.52, ETNO_STONE)
+	kit_ledge(0.05, width - 0.05, _g + 6.45, 0.29, trim, 0.30)
+	kit_ledge(0.05, width - 0.05, _g + 14.03, 0.30, trim, 0.28)
+	kit_shade(0.05, width - 0.05, _g + 19.28, 0.34, ETNO_WALL)
+	kit_shade(0.05, width - 0.05, _g + 6.43, 0.23, ETNO_STONE)
+	for k in range(1, bays.size()):
+		var pier := (bays[k - 1] + bays[k]) * 0.5
+		kit_lesenes(pier - 0.25, pier + 0.25, _g + 7.23, _g + 13.86, 1, trim)
+		_kquad(pier - 0.38, pier + 0.38, _g + 13.60, _g + 13.91, 0.065, trim.lightened(0.12))
+	for i in bays.size():
+		var u := bays[i]
+		var entrance := main and i == bays.size() / 2
+		var side_door := not main and i == 0
+		var blind := not main and i in ETNO_BLIND_ARCHES
+		# Dressings sit in front of the rustication and lesenes.
+		kit_face(0.042)
+		if entrance:
+			_etno_entry(u)
+		elif side_door:
+			kit_gateway(u, _g + 0.40, 3.85, 1.05, trim)
+		elif blind:
+			_arch_panel(_w(u, 0.0), _a, _b, 1.38, _g + 1.42, _g + 4.45, trim, 0.072, M_STONE)
+			_arch_panel(_w(u, 0.0), _a, _b, 1.13, _g + 1.63, _g + 4.42,
+					ETNO_STONE.darkened(0.14), 0.113, M_STONE)
+		for floor in range(1 if entrance or side_door or blind else 0, ETNO_OPENINGS.size()):
+			var opening: Vector3 = ETNO_OPENINGS[floor]
+			var sill := _g + opening.x
+			kit_face(0.042)
+			kit_tenement_window(u, sill, opening.y, opening.z, ETNO_FRAME, trim, Head.ARCH, ETNO_GLASS, Bars.NONE)
+			# A 12 cm painted bar holds together at driving resolution.
+			var top := sill + opening.y * 0.66
+			if floor == 2:
+				top = sill + opening.y - 0.14
+			else:
+				_kquad(u - opening.z + 0.07, u + opening.z, top - 0.06, top + 0.06, 0.188, ETNO_FRAME)
+				top -= 0.06
+			kit_face(0.158)
+			kit_lesenes(u - 0.06, u + 0.06, sill, top, 1, ETNO_FRAME, 0.12)
+		_kquad(u - 1.03, u + 1.03, _g + 18.08, _g + 18.26, 0.097, trim)
+		if main and not entrance:
+			_kquad(u - 1.01, u + 1.01, gallery - 0.76, gallery - 0.26, 0.084, apron)
+			for j in [-1, 0, 1]:
+				var baluster := u + float(j) * 0.42
+				_kquad(baluster - 0.07, baluster + 0.07, gallery - 0.76, gallery - 0.28, 0.115, trim)
+		kit_face(0.0)
+
+
+## Two columns support the central stone balcony over the stepped Kredytowa entry.
+func _etno_entry(u: float) -> void:
+	var entry_grade: Vector2 = _w(u, 1.5)
+	var y := minf(_g, map.terrain_height(entry_grade.x, entry_grade.y))
+	kit_gateway(u, _g + 0.76, 3.64, 1.28, ETNO_STONE.lightened(0.13))
+	_arch_panel(_w(u, 0.0), _a, _b, 1.10, _g + 4.15, _g + 4.43,
+			Color("#8798a0"), 0.144, M_PAVILION)
+	_kquad(u - 1.06, u + 1.06, _g + 4.20, _g + 4.30, 0.173, Color("#5f4b3c"))
+	for step in 4:
+		var run := 1.62 - float(step) * 0.27
+		var top := lerpf(y, _g + 0.79, float(step + 1) / 4.0)
+		var bottom := lerpf(y, _g + 0.79, float(step) / 4.0) - 0.025
+		_kbox(u - 1.68, u + 1.68, -0.04, run, bottom, top, ETNO_PLINTH)
+	for du in [-1.95, 1.95]:
+		kit_column(u + du, 0.50, _g + 0.12, _g + 6.40, ETNO_STONE.lightened(0.14), 0.36, Order.CORINTHIAN)
+	_kbox(u - 2.60, u + 2.60, -0.03, 1.04, _g + 6.29, _g + 6.94, ETNO_STONE)
+	kit_face(-0.04)
+	kit_balcony_run(u - 2.57, u + 2.57, _g + 7.12, Rail.SOLID, ETNO_STONE.darkened(0.20),
+			ETNO_STONE.lightened(0.17), 1.08)
+	for i in range(-8, 9):
+		var baluster := u + float(i) * 0.266
+		_kquad(baluster - 0.055, baluster + 0.055, _g + 7.15, _g + 8.02, 1.081, ETNO_WALL)
+	kit_face(0.042)
+
+
+## Keep the service drive dressed and the court glazing light in geometry.
+func _etno_secondary(width: float, court: bool, plaster: Color) -> void:
+	var count := maxi(1, roundi(width / (3.85 if court else 4.25)))
+	var bays: Array = []
+	kit_flat(width + 1.0)
+	for i in count:
+		bays.append(width * (float(i) + 0.5) / count)
+	if court:
+		kit_panes(bays, [_g + 2.1, _g + 8.5], 1.60, 2.96, ETNO_GLASS)
+		kit_panes(bays, [_g + 15.4], 1.17, 2.3, ETNO_GLASS)
+		kit_ledge(0.1, width - 0.1, _g + 7.76, 0.13, plaster.darkened(0.17), 0.16)
+	else:
+		for u: float in bays:
+			kit_casement(u, _g + 1.95, 2.63, 0.88, ETNO_FRAME, ETNO_GLASS, Bars.MULLION, false, ETNO_STONE)
+			kit_casement(u, _g + 8.46, 3.12, 0.88, ETNO_FRAME, ETNO_GLASS, Bars.CROSS, false, ETNO_STONE)
+			kit_casement(u, _g + 15.27, 2.23, 0.64, ETNO_FRAME, ETNO_GLASS, Bars.MULLION, false, ETNO_STONE)
+
+
+## The two new courtyard ranges show utilitarian windows and a dark glazed pavilion.
+func _etno_court_infill(ring: PackedVector2Array, tall: bool, wall: Color) -> void:
+	for k in ring.size():
+		var a := ring[k]
+		var b := ring[(k + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		if width < 8.0 or out.y < -0.10:
+			continue
+		if tall:
+			var bays: Array = []
+			var count := maxi(1, roundi(width / 3.2))
+			for i in count:
+				bays.append(width * (float(i) + 0.5) / count)
+			kit_panes(bays, [_g + 2.05, _g + 6.58], 1.36, 1.9, ETNO_GLASS)
+		else:
+			kit_curtain(0.2, width - 0.2, _g + 0.85, _g + 6.25, 2.65, 2.7,
+					ETNO_GLASS.darkened(0.14), wall, Color("#a4a8a8"))
+
+
 # --- Muzeum Narodowe (the landmarks loop; a real model since the museum and Plac loop) ----------
 
 ## The museum's building (1927-1938) at the east end of Al. Jerozolimskie, mapped as one
