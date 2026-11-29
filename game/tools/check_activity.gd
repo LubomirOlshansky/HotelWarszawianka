@@ -48,6 +48,7 @@ extends SceneTree
 const Activity := preload("res://scripts/activity.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const Activities := preload("res://scripts/activities.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 const Tour := preload("res://scripts/tour.gd")
 const Pacer := preload("res://scripts/pacer.gd")
 const Hud := preload("res://scripts/hud.gd")
@@ -210,6 +211,7 @@ func _go() -> void:
 	_job_cards()
 	_ride_cards()
 	_director()
+	_napkin_lines()
 	_pacer_rules()
 	_real_hud()
 	_tour_data()
@@ -1086,6 +1088,60 @@ func _director() -> void:
 
 
 # --- the real HUD (TD-16) --------------------------------------------------------------------------
+
+## A save the director's napkin lines write to (wallet.gd's `intro` and `save`).
+class NapkinSave extends Node:
+	var intro := {}
+	var saves := 0
+
+	func save() -> void:
+		saves += 1
+
+
+## The friends' napkin lines (story plan v3): a chapter's first finish (silver or gold) brings one note in
+## its friend's hand and a `qnap_` mark; a replay, a gold after a silver, a run with no result, a drop,
+## a plain job and the opening bring none.
+func _napkin_lines() -> void:
+	var hud := _hud()
+	var d := Activities.new()
+	var save := NapkinSave.new()
+	d.wallet = save
+	var a := _probe(hud, "napkin")
+	d.add(a)
+	a.invites["padel"] = ["Padel", "Padel"]
+	var before := hud.notes.size()
+	a.start()
+	a.drop(true)
+	_expect(hud.notes.size() == before and save.intro.is_empty(), "a dropped chapter writes no napkin line")
+	a.start()
+	a.result = Activity.Result.NONE
+	a.finish()
+	_expect(hud.notes.size() == before, "a chapter run with no result writes no napkin line")
+	a.start()
+	a.finish()
+	var line: Array = StoryArc.napkin("padel")
+	_expect(hud.notes.size() == before + 1 and save.intro.has(StoryArc.NAPKIN_KEY + "padel") and save.saves > 0,
+			"padel's first finish: one napkin note, marked and saved (%s)" % [hud.notes.slice(before)])
+	_expect(hud.notes.size() > before and hud.notes[-1].begins_with("Kuba") and hud.notes[-1].ends_with("2. " + str(line[0])),
+			"the note is in Kuba's hand, line 2 of the napkin: '%s'" % [hud.notes[-1] if hud.notes.size() > before else ""])
+	a.start()
+	a.result = Activity.Result.GOLD
+	a.finish()
+	_expect(hud.notes.size() == before + 1, "a gold replay: no second line")
+	a.invites.clear()
+	a.invites["tajny"] = ["Tajny", "Tajny"]
+	a.start()
+	a.finish()
+	_expect(hud.notes.size() == before + 1 and not save.intro.has(StoryArc.NAPKIN_KEY + "tajny"),
+			"the opening: Kebabulo writes his own line at the hand-over, no note here")
+	a.invites.clear()
+	a.start()
+	a.finish()
+	_expect(hud.notes.size() == before + 1, "a plain job writes no napkin line")
+	for id: String in StoryArc.ids():
+		_expect((StoryArc.napkin(id) as Array).size() == 2 and str(StoryArc.napkin(id)[1]) != "", "%s has its napkin line in both languages" % id)
+	save.free()
+
 
 ## TD-3's rules on a real director (F 2026-11-15: variety on, a quiet time after a finish, the rescue
 ## call's card holds the other offers, the bench and a boat ride hold the calls by the same rule).

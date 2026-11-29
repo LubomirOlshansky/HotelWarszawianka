@@ -42,6 +42,10 @@ extends RefCounted
 
 const Activity := preload("res://scripts/activity.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
+const Lang := preload("res://scripts/lang.gd")
+## The napkin's paper (napkin.gd COLOUR): a friend's line looks like the list it joins.
+const NAPKIN_PAPER := Color("#f3e2b8")
 
 ## A run of the kit started (play_stats.gd counts it).
 signal run_started(a: Activity)
@@ -97,6 +101,24 @@ func add(a: Activity, world := Callable()) -> void:
 func _story_mark(id: String, on: bool) -> void:
 	if wallet != null and QuestBook.mark_run(wallet.intro, id, on):
 		wallet.save()
+
+
+## A chapter finished for the first time: its friend adds their line to Kebabulo's napkin (story plan
+## v3), one note ("Kuba dopisał na serwetce" and the line), saved so it is never written twice. The
+## note waits behind the run's own cards (hud.gd `show_note`, the message director).
+func _napkin_line(a: Activity) -> void:
+	var id := a.ended_story
+	if a.end_how != "done" or a.ended_result == Activity.Result.NONE or wallet == null:
+		return
+	if not StoryArc.write_napkin(wallet.intro, id):
+		return
+	wallet.save()
+	var c := StoryArc.chapter(id)
+	var head := QuestBook.fmt("napkin_added", [c.get("friend", ["", ""])])
+	var line: Array = StoryArc.napkin(id)
+	print("activities: napkin line for %s" % id)
+	if a.hud != null:
+		a.hud.show_note(Lang.pick(head[0], head[1]), "%d. %s" % [StoryArc.number(id), Lang.pick(line[0], line[1])], NAPKIN_PAPER)
 
 
 ## The activity that is on, or null.
@@ -316,6 +338,7 @@ func _started(a: Activity) -> void:
 ## after a run that restarts them), and the quiet time after a finish starts (`finished`).
 func _ended(a: Activity) -> void:
 	run_ended.emit(a, a.end_how, a._run_t)
+	_napkin_line(a)
 	for o in list:
 		if o != a:
 			o.other_ended(a)

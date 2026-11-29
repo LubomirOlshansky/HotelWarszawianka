@@ -83,6 +83,15 @@ func _initialize() -> void:
 	_expect(Array(first) == ["tajny", "boat"], "newly done gave %s" % first)
 	_expect(StoryArc.newly_done(intro, jobs).is_empty(), "newly done gave a chapter twice")
 
+	# The friends' napkin lines: written once, from chapter 2, every chapter has one.
+	var nap := {}
+	_expect(not StoryArc.write_napkin(nap, "tajny") and nap.is_empty(), "the opening's line is Kebabulo's own: no write")
+	_expect(StoryArc.write_napkin(nap, "padel") and nap.has(StoryArc.NAPKIN_KEY + "padel"), "padel's line is written once")
+	_expect(not StoryArc.write_napkin(nap, "padel"), "and never twice")
+	_expect(not StoryArc.write_napkin(nap, "nope") and nap.size() == 1, "a non-chapter writes nothing")
+	for r: Dictionary in StoryArc.rows(intro, jobs):
+		_expect(str(r["napkin"][0]) != "" and str(r["napkin"][1]) != "", "%s's row carries its napkin line" % r["id"])
+
 	# All six.
 	for id in ids:
 		intro["qdone_" + id] = 1

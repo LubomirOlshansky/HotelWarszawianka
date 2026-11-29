@@ -7773,6 +7773,8 @@
     ["Dokończymy? Ostatnio urwało się w pół słowa.", "Shall we finish it? Last time it cut off mid-sentence.", {"only": "resume_call"}],
     ["Rozdział %d: %s · %s", "Chapter %d: %s · %s", {"only": "star_line"}],
     ["Rozdział %d: %s · %s zadzwoni", "Chapter %d: %s · %s will call", {"only": "star_calls"}],
+    ["%s dopisał na serwetce", "%s added a line to the napkin", {"only": "napkin_added"}],
+    ["Na serwetce: %d. %s", "On the napkin: %d. %s", {"only": "arc_napkin"}],
     ["ZLECENIA", "SIDE JOBS", {"only": "tab_jobs"}],
     ["ŁUBER", "ŁUBER", {"only": "tab_taxi"}],
     ["Konto kierowcy", "Driver account", {"only": "taxi_title"}],

@@ -437,6 +437,10 @@ static func _story(arc: Array, stories_items: Array) -> Array:
 			it["about"] = own["about"]
 			it["at"] = own["at"]
 			it["buttons"] = own["buttons"]
+		var nap: Array = r.get("napkin", ["", ""])
+		if it["done"] and str(nap[0]) != "":
+			var line := fmt("arc_napkin", [int(r["n"]), nap])
+			it["about"] = [("%s\n\n%s" % [line[0], it["about"][0]]).strip_edges(), ("%s\n\n%s" % [line[1], it["about"][1]]).strip_edges()]
 		if it["done"] and not bool(r.get("gold", false)):
 			it["about"] = [("%s\n\n%s" % [it["about"][0], words("arc_again")[0]]).strip_edges(),
 					("%s\n\n%s" % [it["about"][1], words("arc_again")[1]]).strip_edges()]

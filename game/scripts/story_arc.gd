@@ -24,6 +24,8 @@ const DATA_PATH := "res://data/story_arc.json"
 const DONE_KEY := "qdone_"
 const GOLD_KEY := "qgold_"
 const SEEN_KEY := "qseen_"
+## `qnap_<id>`: the chapter's friend has written their line on the napkin (once, at the first finish).
+const NAPKIN_KEY := "qnap_"
 ## tajny_klient.gd STAGE_KEY and its Saved.DONE (not preloaded: that script is a node with a map).
 const TAJNY_KEY := "tajny"
 const TAJNY_DONE := 3
@@ -107,14 +109,30 @@ static func next_id(intro: Dictionary, jobs: Dictionary) -> String:
 	return ""
 
 
-## The rows a screen shows: [{id, n, title, friend, hour, done, gold, next}, ...] in order.
+## The chapter's line on Kebabulo's napkin, in its friend's hand ([pl, en]; ["", ""] for none).
+static func napkin(id: String) -> Array:
+	return chapter(id).get("napkin", ["", ""])
+
+
+## The chapter's friend writes their line now: true the first time (the save gains `qnap_<id>`, so a
+## replay, a gold after a silver, or a later session never writes it again). Chapter 1's line is
+## Kebabulo's own, written when he hands the napkin over, so it never asks for a note here.
+static func write_napkin(intro: Dictionary, id: String) -> bool:
+	if number(id) < 2 or intro.has(NAPKIN_KEY + id) or str(napkin(id)[0]) == "":
+		return false
+	intro[NAPKIN_KEY + id] = true
+	return true
+
+
+## The rows a screen shows: [{id, n, title, friend, hour, done, gold, next, napkin}, ...] in order.
 static func rows(intro: Dictionary, jobs: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var nxt := next_id(intro, jobs)
 	for c: Dictionary in chapters():
 		var id := str(c["id"])
 		out.append({"id": id, "n": number(id), "title": c["title"], "friend": c["friend"], "hour": float(c["hour"]),
-				"done": is_done(id, intro, jobs), "gold": is_gold(id, intro), "next": id == nxt})
+				"done": is_done(id, intro, jobs), "gold": is_gold(id, intro), "next": id == nxt,
+				"napkin": napkin(id)})
 	return out
 
 
