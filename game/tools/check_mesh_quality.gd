@@ -129,6 +129,10 @@ const BUDGET := {
 	"wielopolskich": 2400,
 	"ministerstwo_sprawiedliwosci": 5000,
 	"witos": 700,
+	"kancelaria_senatu": 4500,
+	"wolf_nullo": 3000,
+	"karskich": 4500,
+	"lindelfelda": 5500,
 	"sobieski": 1500,
 	"vitkac": 2600,  # 2026-11-21 teaser 4 (F's photo): rounded granite corners, glass ribbons, shop glass and mullions, the glass top storey and its bar terrace: 2403 tris
 	"jablkowscy": 1450,

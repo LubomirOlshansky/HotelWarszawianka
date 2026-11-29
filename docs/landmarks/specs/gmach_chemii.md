@@ -41,6 +41,14 @@ outline's north-east side, roughly from (-1038, 1325) to (-986, 1374), with its 
   (As built from 3D Tiles, 2026-11-28: orbits show this central courtyard block at the same height
   dividing the court into two light wells, and flat-ish low dark grey roofs ~1.4 m tall instead of
   4.0 m hips.)
+
+3D check: refs/gmach_chemii/3dtiles/gmach_chemii_top.png 2026-11-28 (also the orbits and faces; heights from tools/massing_parts.py --heights, the GUGiK LoD2 roofs).
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| four wings round the courtyard (part at -1035, 1369) | h 10.9 m (LoD2), 56 corners, 88 x 70 m; LoD2 roof level 20 m over 3,025 m2 | a square block of four wings under low dark grey roofs round a courtyard (top) | match: cornice 18.0 m, low roofs to 19.4 m, attics over the risalits to 19.0 m |
+| central inner block | the same part's 22 m level, 946 m2 round -1051, 1385 | a block in the middle of the courtyard dividing it into two light wells, at the wings' height (top, orbits) | differs: built at the wings' 18.0 m with its 19.4 m roof; the 22 m LoD2 level sits on its north-west half and reads 2 m higher than the orbits show |
+| the blocks round it (north-west villa, the courtyard blocks to the south) | their own outlines | separate buildings across the paths (top) | not ours: outside the outline |
 - Roof: flat-ish low dark grey roofs (1.4 m rise with broad flat tops) over all four outer wings
   and the central inner block (with a small rooftop skylight box); low flat attic tops over the
   risalits.
@@ -89,3 +97,12 @@ and game/tools/check_sites.gd BUDGET.
 | gc_roof | flat-ish low dark grey roofs + inner skylight box | 1.4 m rise | over outer wings and inner block | M_STONE #5b5f63 | 3 |
 | gc_court | courtyard perimeter and central inner block with panes | 0-18.0 m | inside courtyard (two light wells) | M_STONE #c9bd9f | 4 |
 | collision | outline | full height | outline | (collider) | 4 |
+
+## Window refit, 2026-11-28 (lean kit)
+
+F asked (2026-11-28 16:45 CET) for the day's buildings to get the new windows. Every box window of
+the outer faces (side wings, corner pavilions' side and rear faces, the rear wing, the front's
+ground floor) became `kit_casement` in the white trim colour with `Bars.CROSS`, sills where the box
+had one and the trim surround on the top floor, glass in four close tones by a hash; the front's
+round-headed windows, the pilasters, attics and the courtyard panes stay. The private
+`_gc_front_edge` and `_gc_ccw` went to the kit's. 6,806 triangles of the unchanged 7,500 (was 7,210).

@@ -1,14 +1,13 @@
 # Landmark specs written before the 3D shape check (check_spec.py rule S5, 2026-11-28).
 # The list only shrinks: a rebuild or refit adds the spec's `3D check` line and volumes table
 # and removes its line here in the same change. Never add a name; the one exception is a spec
-# that reached main before this rule did (intraco.md, merged 2026-11-28 in #1180: its lane owes the table).
+# that reached main before this rule did.
 adwentysci.md
 alberta.md
 aleksander.md
 anna.md
 antoniego.md
 archikatedra.md
-archiwum_agad.md
 arkadia.md
 asp37.md
 ateneum.md
@@ -68,13 +67,10 @@ forest.md
 franciszkanki_piwna.md
 generation_park_xz.md
 gigantami.md
-gmach_chemii.md
 gwardii.md
 harczyk.md
 hortus.md
 hotel_warszawa.md
-instytut_techniki_cieplnej.md
-intraco.md
 jablkowscy.md
 jacek.md
 jarmark.md
@@ -138,8 +134,6 @@ ochota.md
 offices.md
 orly.md
 ostrogski.md
-palac_biskupow_krakowskich.md
-palac_jablonowskich.md
 palac_prymasowski.md
 palace.md
 pallotyni.md

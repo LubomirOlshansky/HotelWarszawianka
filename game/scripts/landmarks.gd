@@ -600,6 +600,18 @@ const INFO := {
 	"witos": ["Pomnik Wincentego Witosa",
 			"Premier z brązu w płaszczu u zbiegu Ujazdowskich i Wiejskiej.",
 			"The bronze premier in an open coat at Ujazdowskie and Wiejska."],
+	"kancelaria_senatu": ["Kancelaria Senatu",
+			"Kremowy gmach przy Wiejskiej z narożnym pawilonem pod szarym dachem.",
+			"A cream office block on Wiejska with a grey-roofed corner pavilion."],
+	"wolf_nullo": ["Wolf Nullo",
+			"Trawertynowa willa z wysokimi oknami w brązie przy parku.",
+			"A travertine villa with bronze-framed windows by Ujazdów park."],
+	"karskich": ["Kamienica Karskich",
+			"Biało-szara neorenesansowa kamienica z mansardą przy Wiejskiej.",
+			"A white-grey neo-Renaissance tenement with dormers on Wiejska."],
+	"lindelfelda": ["Kamienica Jakuba Lindelfelda",
+			"Długa kremowa kamienica z balkonami i sklepami w Alejach.",
+			"A long cream eclectic tenement with iron balconies on the Aleje."],
 	"sobieski": ["Radysław Blu",
 			"Hotel przy placu Zawiszy, w kolorowych pasach.",
 			"A hotel on Plac Zawiszy, in colourful bands."],
@@ -1645,6 +1657,10 @@ func _find_sites() -> void:
 	_find_wielopolskich()
 	_find_ministerstwo_sprawiedliwosci()
 	_find_witos()
+	_find_kancelaria_senatu()
+	_find_wolf_nullo()
+	_find_karskich()
+	_find_lindelfelda()
 	# F's ask (2026-11-01): Norblin, Browary Warszawskie, Hala Koszyki, Elektrownia Powiśle.
 	_find_works()
 	# F's ask (2026-11-02, CITY_INVENTORY #21): the Warsaw Rising Museum, from the Mac's photos.
@@ -2212,6 +2228,14 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_ministerstwo_sprawiedliwosci(s)
 			"witos":
 				_build_witos(s)
+			"kancelaria_senatu":
+				_build_kancelaria_senatu(s)
+			"wolf_nullo":
+				_build_wolf_nullo(s)
+			"karskich":
+				_build_karskich(s)
+			"lindelfelda":
+				_build_lindelfelda(s)
 			"sobieski":
 				_build_sobieski(s)
 			"bristol":

@@ -40,6 +40,14 @@ sides meeting at the east corner) and the courtyard sides (facing west) from the
 - Corner: the copper roof wraps the corner bay; the red roof starts a few metres along the side
   wing (the top view shows the copper turning the corner).
 
+3D check: refs/biskupow_krakowskich/3dtiles/biskupow_krakowskich_top.png 2026-11-28 (also the orbits at pitch -30 and the four faces; heights from tools/massing_parts.py --heights, the GUGiK LoD2 roofs).
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| palace wing (north-east arm of the part at -834, -1352) | h 14.0 m (LoD2), 15 corners, 56 x 47 m; LoD2 roof levels 14 m (199 m2), 17 m (665 m2) and 19 m (410 m2) | three storeys under a tall green copper hip wrapping the east corner, round-top dormers (top) | match: eaves 14.0 m, copper ridge about 20 m |
+| side wing (south-south-west arm of the same part) | the same part's 17 m level along the arm | three storeys under a red tile roof with white dormers on both slopes (top) | match: eaves 13.0 m, tile ridge about 18 m |
+| the parallel red-roofed block to the west and the grey flat block in the courtyard's south | their own outlines | separate buildings beside the courtyard (top) | not ours: outside the outline, left to the map |
+
 ## Facade
 
 Kit parts only. kit_window_grid on both street fronts (1.3 x 2.4 m windows, white surrounds,
@@ -86,3 +94,12 @@ and game/tools/check_sites.gd BUDGET.
 
 As built, 2026-11-28: 4,884 triangles (budget 5,000), one site mesh, zero defects. Follows the 3D Tiles views and Street View: added the central attic pediment over the middle three bays of the NNE palace front (`face180`, `h225`), kept the ochre rusticated ground floor on the two street fronts while making the palace's courtyard and west-end ground floors cream (`h045`, `h090`), used `kit_dormer` (the kit's hip-capped dormer) for all 24 roof dormers (14 on the copper roof, 10 on the red tile roof), and paired `kit_window_grid` on the hero street-front storeys and east corner with `kit_panes` + unified white sill/string courses on secondary rows to stay under 5,000 triangles. Registers `replaces_photo_front = "b822"` to suppress the old photo front on the same outline.
 
+## Window refit, 2026-11-28 (lean kit)
+
+F asked (2026-11-28 16:45 CET) for the day's buildings to get the new windows. The street fronts'
+bare panes became `kit_casement` in white frames with `Bars.TEE` (ground floor and second floor),
+and the flank windows of the piano nobile and the side wing's first floor became trimmed casements
+(white surround band); the three pedimented centre windows, the balcony, the east corner end and
+all courtyard faces stay as built. Glass varies over four close tones by a hash of bay and floor.
+The private `_bk_front_edge` and `_bk_ccw` went to the kit's `kit_front_out` and `kit_ccw`.
+4,988 triangles of the unchanged 5,000.
