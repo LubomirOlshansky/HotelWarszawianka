@@ -6312,7 +6312,6 @@ func _main_line_tick(dt: float) -> void:
 			f["rival_at"] = rivals.rival_at(f["rival"])
 		f["night"] = rivals.night()
 		f["final_at"] = rivals.start_marker()
-		f["jobs"] = wallet.jobs_done()
 		f["end_jobs"] = First10.END_JOBS
 		f["end_seen"] = wallet.intro.has("end_seen")
 	else:
@@ -6320,6 +6319,7 @@ func _main_line_tick(dt: float) -> void:
 		f["end_seen"] = true
 	if wallet != null:
 		f["jobs"] = wallet.jobs_done()
+		if stories != null: f.merge(stories.star_facts(wallet.intro, wallet.jobs, _quest_running() or activities.busy()))
 	main_step = MainLine.now(f)
 	main_next = MainLine.step(f)
 	# The star is the marker registry's MAIN mark (TD-13), written only when it moves.

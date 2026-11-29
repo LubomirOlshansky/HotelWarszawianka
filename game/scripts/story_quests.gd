@@ -46,6 +46,7 @@ const Lines := preload("res://scripts/quest_lines.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const Lang := preload("res://scripts/lang.gd")
 const GameTime := preload("res://scripts/game_time.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 
 ## Within this many metres of a start (and slower than GREET_KMH) the friend walks up.
 const GREET_R := 30.0
@@ -412,6 +413,28 @@ func start(id: String) -> bool:
 	var ok := call.is_valid() and bool(call.call())
 	_log("%s: started from the list (%s)" % [id, "ok" if ok else "refused"])
 	return ok
+
+
+## The story star's facts (main_line.gd `story`): the next chapter (story_arc.gd, from the save's
+## `intro` and `jobs`), its words, and its start here (INF for a chapter with no place or not shown).
+## The star's goal line for the last (chapter, has-a-place) pair: main.gd asks 4 times a second
+## (MainLine.STEP_EVERY), the words change only when the chapter or its place does.
+var _star_key := ""
+var _star_line: Array = ["", ""]
+
+
+func star_facts(intro: Dictionary, jobs: Dictionary, busy: bool) -> Dictionary:
+	var id := StoryArc.next_id(intro, jobs)
+	var i := find(id)
+	var at: Vector2 = defs[i].get("at", Vector2.INF) if i >= 0 and shown(defs[i]) else Vector2.INF
+	var key := "%s|%s" % [id, at != Vector2.INF]
+	if key != _star_key:
+		_star_key = key
+		var c := StoryArc.chapter(id)
+		var qb: GDScript = load("res://scripts/quest_book.gd")  # not preloaded: quest_book preloads this script
+		_star_line = qb.fmt("star_line" if at != Vector2.INF else "star_calls",
+				[StoryArc.number(id), c.get("title", ["", ""]), c.get("friend", ["", ""])]) if id != "" else ["", ""]
+	return {"story_next": id, "story_n": StoryArc.number(id), "story_line": _star_line, "story_at": at, "busy": busy}
 
 
 ## True while the friend talks in person (the card is ours).
