@@ -11,7 +11,7 @@ extends RefCounted
 ## - ALERT, GO, POLICE and HEAT appear only when the colour says something (new / quit, won, police,
 ##   a timer). NEON_PINK and NEON_CYAN are the brand (title, radio, stars, portrait rings), never a
 ##   button. One named exception: the player's mark on the maps (hud.gd player_mark) wears a
-##   NEON_CYAN halo (F 2026-11-28), so it stands apart from the gold and pink quest marks.
+##   NEON_CYAN halo and an ALERT arrow (F 2026-11-28), so it stands apart from the gold and pink quest marks.
 ## - Corners: R_SMALL for chips, tiles and rows, R_CARD for cards and buttons, a pill for round
 ##   things. Button words in capitals; card titles gold capitals at T_TITLE.
 ## - A UI script uses these constants and builders instead of its own Color literals; the ratchet
