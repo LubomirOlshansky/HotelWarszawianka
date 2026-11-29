@@ -108,6 +108,10 @@ const SKINS := [
 	# NBP's regional branch on Plac Powstańców from F's photos (2026-11-16, docs/landmarks/specs/nbp.md):
 	# the whole building is the site's own model (_build_nbp), dark folded panels over a glass ground floor.
 	{"key": "nbp", "osm": "NBP Oddział Okręgowy w Warszawie", "model": true, "mode": M_STONE, "wall": "#4d4446", "roof": "#6f7173"},
+	# The low Warecka connector has a separate OSM centre and three separate LoD2 centres.
+	{"key": "nbp_centrala", "osm": "Narodowy Bank Polski", "near": Vector2(-603.0, -177.0),
+			"model": true, "mode": M_STONE, "wall": "#e3ddcc", "roof": "#c4c6c3",
+			"runs": [[-593.1, -129.1], [-607.6, -123.95], [-589.15, -130.6], [-569.55, -134.8]]},
 	## The whole NIK headquarters takes the named Filtrowa 57 outline.
 	{"key": "nik", "osm": "Najwyższa Izba Kontroli", "model": true, "mode": M_STONE, "wall": "#d5cbb7", "roof": "#777a7b"},
 	{"key": "city_gate", "osm": "City Gate", "model": true, "mode": M_STONE, "wall": "#d8dedd", "roof": "#5c6063"},
@@ -243,6 +247,7 @@ const LM_BLOCKS := [
 	"29042524",  # Pałacyk Dziewulskich: rebuilt whole in ujazdow.gd (`dziewulskich`)
 	"221947049",  # Pałac pod Karczochem: rebuilt whole in ujazdow.gd (`pod_karczochem`)
 	"2387794",  # Gmach Chemii PW: rebuilt whole in srodmiescie.gd (`gmach_chemii`)
+	"6182253",  # Centrala NBP: replaced by the whole headquarters model
 	"29092778",  # Ambasada Węgier: rebuilt whole in ujazdow.gd (`ambasada_wegier`)
 	"29092777",  # Pałacyk Leszczyńskich: rebuilt whole in ujazdow.gd (`leszczynskich`)
 	"996681677",  # Kamienica Szelechowa: rebuilt whole in ujazdow.gd (`szelechowa`)
