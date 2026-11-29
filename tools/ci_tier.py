@@ -16,7 +16,7 @@ under-checked. Pushes to main always run the full set: that run is the net under
 
     docs       text, the site, the wiki, agent files: the Python checks in the tier job only
     content    game data, dialogue, audio and art that the city build doesn't read: quick
-    code       gameplay scripts and check scripts: quick + the prebuilt city (smoke)
+    code       gameplay scripts and check scripts: quick + the prebuilt city (smoke, smokelong)
     landmarks  landmark, model, sign and prop code and their data: code + the landmark check
     full       map data, bakes, the map builder, streaming, shaders, CI itself, anything unknown
 
@@ -93,8 +93,17 @@ CODE = [
 # runtime steps grew 1.5 to 1.9 times on that run (drive 511 -> 873 s, stuckspots 292 -> 560 s,
 # water 575 s -> stopped at the 900 s step limit; 41 min of checks after a 15 min setup), so
 # `water` got a shard of its own and the map job's step limit went to 1500 s (verify.yml).
-FULL_SHARDS = [
-    ("smoke and landmarks", ["smoke", "landmarks"]),
+# 2026-11-29: the smoke and landmarks shard hit the 90 min job limit (#1211: a 15 min setup, then
+# 72 min of checks: smoke 55.5, landmarks 15.5; #1213 was killed). Smoke's three long steps
+# (`finite` 15 min, `lanedrive` 9, `drift-quest` 7) are the group `smokelong`, and smoke, smokelong
+# and landmarks are a shard each; the map setup is one job before the shards (verify.yml
+# `map-setup`), so a shard is its checks plus a cache restore: about 25, 31 and 16 min.
+SMOKE_SHARDS = [
+    ("smoke", ["smoke"]),
+    ("smoke long", ["smokelong"]),
+]
+FULL_SHARDS = SMOKE_SHARDS + [
+    ("landmarks", ["landmarks"]),
     ("roads and drive", ["roads"]),
     ("water", ["water"]),
     ("drape and ground", ["ground"]),
@@ -175,9 +184,9 @@ def plan(tier: str) -> dict:
     groups = steps()
     shards: list[tuple[str, list[str]]] = []
     if tier == "code":
-        shards = [("smoke", groups["smoke"])]
+        shards = [(name, [s for g in gs for s in groups[g]]) for name, gs in SMOKE_SHARDS]
     elif tier == "landmarks":
-        shards = [("smoke and landmarks", groups["smoke"] + ["landmarks"])]
+        shards = [(name, [s for g in gs for s in groups[g]]) for name, gs in SMOKE_SHARDS] + [("landmarks", ["landmarks"])]
     elif tier == "full":
         shards = [(name, [s for g in gs for s in groups[g]]) for name, gs in FULL_SHARDS]
     quick = tier != "docs"

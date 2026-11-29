@@ -3426,6 +3426,194 @@ func _build_kazimierzowski_garden() -> void:
 			hg + 0.15, hg + 0.45, olive.darkened(0.1), olive, M_STONE, M_STONE)  # the trail
 
 
+# --- Auditorium Maximum (docs/landmarks/specs/auditorium_maximum.md) ------------------------------
+
+const AUDIMAX_FRONT_WEST := Vector2(-376.4, -755.1)
+const AUDIMAX_FRONT_EAST := Vector2(-314.4, -783.2)
+const AUDIMAX_PLAN := [
+	[0.0, 0.0], [5.8, 0.0], [5.8, -1.1], [62.3, -1.1], [62.3, 0.0], [68.0, 0.0],
+	[68.0, -34.4], [53.5, -34.4], [53.5, -37.2], [47.7, -37.2], [47.7, -36.0],
+	[20.3, -36.0], [20.3, -37.2], [14.4, -37.2], [14.4, -34.5], [0.0, -34.5],
+]
+const AUDIMAX_WALL := Color("#f0f0eb")
+const AUDIMAX_STONE := Color("#f7f6ed")
+const AUDIMAX_GRANITE := Color("#b5b1a9")
+const AUDIMAX_DECK := Color("#9da0a5")
+const AUDIMAX_ZINC := Color("#c6cdd3")
+const AUDIMAX_SASH := Color("#fffdf3")
+const AUDIMAX_REVEAL := Color("#c6c2b6")
+const AUDIMAX_GLASS := Color("#758b91")
+const AUDIMAX_TIMBER := Color("#65483a")
+const AUDIMAX_FRONT_BAYS := [1, 1, 1, 1, 1, 1, 1, 1]
+const AUDIMAX_FLANK_BAYS := [-0.45, 1, 1, 1, 1, 1, 1, 1, 1, -0.53]
+const AUDIMAX_EAVE := 10.4
+
+
+## Keep the LoD2 height breaks within the named OSM outline's own axis.
+func _build_auditorium_maximum(site: Dictionary) -> void:
+	kit_front(AUDIMAX_FRONT_WEST, AUDIMAX_FRONT_EAST)
+	var plan := _lpoly(AUDIMAX_PLAN)
+	var ring := kit_ccw(plan)
+	var entrance := _w(34.05, 2.8)
+	_g = map.terrain_height(entrance.x, entrance.y)
+	var foot := minf(_ground_under(site["zone"][0]), _g) - 0.55
+	_mode = M_STONE
+	_prism(ring, foot, _g + 0.48, AUDIMAX_GRANITE, Color.TRANSPARENT)
+	_prism(ring, _g + 0.48, _g + AUDIMAX_EAVE, AUDIMAX_WALL, AUDIMAX_DECK)
+	_collide_span(_lrect(Rect2(0.0, -34.4, 68.0, 33.3)), foot, _g + AUDIMAX_EAVE)
+	for part: Rect2 in [Rect2(0, -1.1, 5.8, 1.1), Rect2(62.3, -1.1, 5.7, 1.1),
+			Rect2(14.4, -36.0, 39.1, 1.6), Rect2(14.4, -37.2, 5.9, 1.2),
+			Rect2(47.7, -37.2, 5.8, 1.2)]:
+		_collide_span(_lrect(part), foot, _g + AUDIMAX_EAVE)
+	kit_cornice_ring(ring, _g + 9.64, AUDIMAX_STONE, 0.38, 0.32)
+	kit_ledge_ring(ring, _g + 10.24, 0.19, AUDIMAX_ZINC.darkened(0.24), 0.14)
+	_audimax_roof()
+	_audimax_portico()
+	_audimax_campus_front()
+	_audimax_returns(plan)
+
+
+## Lift the hall hip above the low deck and place the larger plant shown from above.
+func _audimax_roof() -> void:
+	var hall := _rect(34.0, -18.0, 15.5, 10.5)
+	_prism(hall, _g + AUDIMAX_EAVE, _g + 12.78, AUDIMAX_WALL.darkened(0.12), Color.TRANSPARENT)
+	kit_ledge_ring(hall, _g + 12.58, 0.21, AUDIMAX_ZINC.lightened(0.12), 0.17)
+	_frustum(_ring_out(hall, 0.17), _g + 12.79, _rect(34.0, -18.0, 8.1, 0.12),
+			_g + 15.10, AUDIMAX_ZINC, AUDIMAX_ZINC.lightened(0.05))
+	var duct := AUDIMAX_ZINC.darkened(0.12)
+	for d: float in [15.9, 20.8]:
+		_lbox(58.2, -d, 5.45, 0.63, _g + AUDIMAX_EAVE, _g + 11.22, duct, M_STONE, AUDIMAX_ZINC)
+		_lbox(63.0, -d - 1.12, 0.65, 0.56, _g + AUDIMAX_EAVE, _g + 11.62, duct, M_STONE, AUDIMAX_ZINC)
+	for u: float in [22.8, 30.2, 38.0, 45.2]:
+		_lbox(u, -30.1, 2.5, 0.65, _g + AUDIMAX_EAVE, _g + 11.72, duct)
+	for d: float in [13.0, 17.7, 22.4, 27.0]:
+		_lbox(17.35, -d, 0.84, 0.72, _g + AUDIMAX_EAVE, _g + 11.24, duct)
+	for u: float in [17.9, 50.1]:
+		_lbox(u, -4.4, 0.13, 2.83, _g + AUDIMAX_EAVE, _g + 10.63, AUDIMAX_ZINC)
+	for run: Vector3 in [Vector3(7.8, -6.3, 0.47), Vector3(13.4, -4.9, 0.36),
+			Vector3(55.4, -6.0, 0.52), Vector3(62.2, -8.4, 0.68), Vector3(58.9, -28.9, 0.33)]:
+		_lbox(run.x, run.y, 0.56, 0.43, _g + AUDIMAX_EAVE, _g + AUDIMAX_EAVE + run.z, duct)
+	_lbox(39.2, -20.8, 0.73, 0.68, _g + 14.56, _g + 14.99, AUDIMAX_DECK.darkened(0.23))
+	var width := kit_front_out(hall[0], hall[1], -_b)
+	var clerestory := kit_rhythm(0.0, width, [-0.35, 1, 1, 1, 1, 1, 1, 1, 1, -0.40])
+	kit_panes(clerestory, [_g + 11.49], 1.86, 0.58, AUDIMAX_GLASS)
+	kit_front(AUDIMAX_FRONT_WEST, AUDIMAX_FRONT_EAST)
+
+
+## Four free columns and an open porch under the flat attic.
+func _audimax_portico() -> void:
+	var g := _g
+	for step in 4:
+		var run := float(3 - step) * 0.34
+		_kbox(27.35 - run, 40.75 + run, -1.13, 2.87 + run,
+				g - 0.08 + step * 0.18, g + 0.10 + step * 0.18, AUDIMAX_GRANITE)
+	var columns := kit_colonnade(28.5, 39.6, 4, 1.62, g + 0.64, g + 8.87, AUDIMAX_STONE, 0.49)
+	var out := Vector3(_b.x, 0.0, _b.y)
+	for u: float in columns:
+		_collide_span(_rect(u, 1.62, 0.55, 0.55), g + 0.64, g + 8.87)
+		for offset: float in [-0.42, 0.42]:
+			var p := _w(u + offset, 2.33)
+			_disc(Vector3(p.x, g + 8.61, p.y), out, 0.17, 8, AUDIMAX_STONE)
+	_kbox(27.45, 40.65, -1.18, 2.43, g + 8.87, g + 9.58, AUDIMAX_STONE)
+	var soffit := _lrect(Rect2(27.45, -1.11, 13.2, 3.54))
+	_quad(Vector3(soffit[0].x, g + 8.87, soffit[0].y),
+			Vector3(soffit[1].x, g + 8.87, soffit[1].y),
+			Vector3(soffit[2].x, g + 8.87, soffit[2].y),
+			Vector3(soffit[3].x, g + 8.87, soffit[3].y), Vector3.DOWN, AUDIMAX_STONE)
+	_kbox(27.21, 40.89, -1.4, 2.64, g + 9.58, g + 9.93, AUDIMAX_STONE)
+	_lbox(34.05, -0.95, 6.36, 3.31, g + 9.93, g + 10.78, AUDIMAX_WALL, M_STONE, AUDIMAX_DECK)
+	var attic := _rect(34.05, -0.95, 6.36, 3.31)
+	kit_ledge_ring(attic, g + 10.78, 0.15, AUDIMAX_STONE, 0.11)
+
+
+## Aligned paired sashes on the campus wings, and timber doors in the deep portico.
+func _audimax_campus_front() -> void:
+	var g := _g
+	kit_face(-1.1)
+	kit_flat(5.45)
+	for wing: Vector2 in [Vector2(5.8, 27.6), Vector2(40.5, 62.3)]:
+		var bays := kit_rhythm(wing.x, wing.y, AUDIMAX_FRONT_BAYS)
+		for u in bays:
+			kit_tenement_window(u, g + 1.16, 2.67, 0.66, AUDIMAX_SASH, AUDIMAX_REVEAL,
+					Head.NONE, AUDIMAX_GLASS, Bars.CROSS)
+			kit_tenement_window(u, g + 5.19, 2.35, 0.65, AUDIMAX_SASH, AUDIMAX_REVEAL,
+					Head.LINTEL, AUDIMAX_GLASS.lightened(0.08), Bars.CROSS)
+			_kquad(u - 0.59, u + 0.66, g + 2.01, g + 2.10, -0.97, AUDIMAX_SASH)
+			_kquad(u - 0.58, u + 0.65, g + 5.93, g + 6.02, -0.97, AUDIMAX_SASH)
+		var bay_width := (wing.y - wing.x) / float(bays.size())
+		kit_lesenes(wing.x + bay_width - 0.16, wing.y - bay_width + 0.16, g + 4.96,
+				g + 8.31, bays.size() - 1, AUDIMAX_STONE.darkened(0.11), 0.32)
+		kit_ledge(wing.x + 0.13, wing.y - 0.13, g + 4.38, 0.18, AUDIMAX_STONE, 0.15)
+		kit_shade(wing.x + 0.14, wing.y - 0.14, g + 4.38, 0.12, AUDIMAX_WALL)
+		kit_shade(wing.x + 0.12, wing.y - 0.12, g + 9.23, 0.15, AUDIMAX_WALL)
+	for u in kit_rhythm(28.5, 39.6, [1, 1, 1]):
+		kit_gateway(u, g + 0.64, 2.98, 0.84, AUDIMAX_STONE, false)
+		_kquad(u - 0.73, u + 0.73, g + 0.66, g + 3.57, -1.014, AUDIMAX_TIMBER)
+		for dx: float in [-0.34, 0.34]:
+			for row in 4:
+				var y := g + 1.02 + row * 0.59
+				_kquad(u + dx - 0.21, u + dx + 0.21, y, y + 0.38, -0.983,
+						AUDIMAX_GLASS.darkened(0.2), M_PAVILION)
+		kit_ledge(u - 1.05, u + 1.05, g + 3.96, 0.22, AUDIMAX_STONE, 0.22)
+		kit_tenement_window(u, g + 5.39, 2.12, 0.67, AUDIMAX_SASH, AUDIMAX_REVEAL,
+				Head.NONE, AUDIMAX_GLASS, Bars.CROSS)
+	for u: float in [30.35, 37.75]:
+		_kbox(u - 0.10, u + 0.10, -1.13, -0.72, g + 4.79, g + 4.87, AUDIMAX_TIMBER.darkened(0.6))
+		_kbox(u - 0.15, u + 0.15, -0.87, -0.61, g + 4.50, g + 4.80, Color("#f0d6ac"), M_LAMP)
+		_kbox(u - 0.19, u + 0.19, -0.90, -0.58, g + 4.80, g + 4.95, AUDIMAX_TIMBER.darkened(0.6))
+	kit_face(0.0)
+	for u: float in [2.92, 65.16]:
+		kit_gateway(u, g + 0.16, 2.69, 0.76, AUDIMAX_STONE, false)
+		_kquad(u - 0.63, u + 0.63, g + 0.25, g + 2.79, 0.09, AUDIMAX_TIMBER)
+		kit_casement(u, g + 5.28, 2.2, 0.61, AUDIMAX_SASH, AUDIMAX_GLASS,
+				Bars.CROSS, true, AUDIMAX_REVEAL)
+
+
+## Keep tall lecture-room windows on the short sides and the lighter treatment on the rear.
+func _audimax_returns(plan: PackedVector2Array) -> void:
+	var g := _g
+	for side: Vector2i in [Vector2i(5, 6), Vector2i(15, 0)]:
+		var a := plan[side.x]
+		var b := plan[side.y]
+		var width := kit_front_out(a, b, _out(plan, a, b))
+		var east := side.x == 5
+		var start := 12.1 if east else 2.85
+		var end := 31.7 if east else 22.45
+		var bays := kit_rhythm(start, end, AUDIMAX_FLANK_BAYS)
+		kit_flat(4.4)
+		kit_casements(bays, [g + 4.66], 3.56, 0.62, AUDIMAX_SASH, AUDIMAX_GLASS,
+				Bars.CROSS, true)
+		kit_casements(bays, [g + 1.24], 1.64, 0.57, AUDIMAX_SASH, AUDIMAX_GLASS,
+				Bars.MULLION, true)
+		kit_lesenes(start + 0.12, end - 0.16, g + 0.61, g + 9.02, 9,
+				AUDIMAX_STONE.darkened(0.12), 0.38)
+		kit_shade(0.16, width - 0.16, g + 9.23, 0.15, AUDIMAX_WALL)
+		var blind := Vector2(0.65, 10.98) if east else Vector2(23.54, width - 0.65)
+		kit_joints(blind.x, blind.y, g + 0.52, g + 4.1, 3.1, 0.83, AUDIMAX_WALL.lightened(0.35))
+		kit_ledge(blind.x, blind.y, g + 4.38, 0.16, AUDIMAX_STONE, 0.11)
+	var back := {
+		6: [-0.83, 1, 1, 1, 1, -0.55],
+		8: [-0.34, 1, 1, -0.34],
+		10: [-0.32, 1, 1, 1, 1, 1.12, 1, 1, 1, 1, -0.32],
+		12: [-0.34, 1, 1, -0.34],
+		14: [-0.55, 1, 1, 1, 1, -0.83],
+	}
+	for i: int in back:
+		var a := plan[i]
+		var b := plan[i + 1]
+		var width := kit_front_out(a, b, _out(plan, a, b))
+		var bays := kit_rhythm(0.0, width, back[i])
+		kit_lesenes(0.32, width - 0.32, g + 0.55, g + 9.02, bays.size() + 1,
+				AUDIMAX_STONE.darkened(0.1), 0.30)
+		if i == 10:
+			kit_flat(5.8)
+			kit_casements(bays, [g + 1.17, g + 5.21], 2.26, 0.62, AUDIMAX_SASH,
+					AUDIMAX_GLASS, Bars.MULLION, false)
+		else:
+			kit_panes(bays, [g + 1.17, g + 5.21], 1.24, 2.26, AUDIMAX_GLASS, 0.081)
+		kit_shade(0.17, width - 0.17, g + 9.23, 0.15, AUDIMAX_WALL)
+
+
 ## The escarpment wall round the campus's Powiśle side (OSM's wall line): red brick, from the
 ## lower ground on the slope side up to a parapet a metre over the campus, a concrete coping,
 ## brick piers every ~6 m, graffiti on the slope face (F's 8066: a big magenta-and-black piece, teal

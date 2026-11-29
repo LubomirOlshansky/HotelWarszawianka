@@ -123,19 +123,20 @@ jobs:
           path: ${{ runner.temp }}/verify
           retention-days: 14
 
-  # The tier's shards in parallel (tools/ci_tier.py). Two halves took 46-58 min (2026-11-11), most
-  # of it the runtime city: four shards of 21-23 min of checks end in about 35.
-  map:
-    name: map (${{ matrix.part }})
+  # 2026-11-29: the map setup (the split and the prebuilt sectors, ~15 min on a cache miss, which
+  # any game/scripts change is) runs once here, and every shard restores its result: before, each
+  # shard baked the same city on its own and the smoke and landmarks shard hit the 90 min limit
+  # (#1211 88 min, #1213 killed). The cache key is the derived files' inputs, exact; a shard never
+  # bakes (fail-on-cache-miss), so all shards check the same prebuilt city.
+  map-setup:
+    name: map setup
     needs: tier
     if: needs.tier.outputs.map == 'true'
     runs-on: ubuntu-latest
-    # 90 and a 1500 s step limit since 2026-11-21: after #980 the smoke and landmarks shard took
-    # 64 min and one runtime-city step 873 s on a slow runner (tools/ci_tier.py, FULL_SHARDS).
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.tier.outputs.matrix) }}
+    timeout-minutes: 45
+    outputs:
+      ready: ${{ steps.pack.outputs.ready }}
+      key: ${{ steps.key.outputs.key }}
     steps:
       - uses: actions/checkout@v4
 
@@ -183,11 +184,17 @@ jobs:
           fi
           echo "ready=true" >> "$GITHUB_OUTPUT"; exit $code
 
+      - name: The derived map files' cache key
+        id: key
+        run: echo "key=map-derived-${{ hashFiles('tools/map_pack.json', 'game/map/*.json', 'game/map/*.bin', 'tools/bake_sectors.py', 'game/tools/bake_city.gd', 'game/scripts/**', 'game/shaders/**', 'game/data/courts.json', 'game/data/object_palette.json') }}" >> "$GITHUB_OUTPUT"
+
       # The split and the prebuilt sectors from the last run whose inputs were the same; a stale
-      # or missing set is rebuilt below (check_map_data.py --fresh compares the stamps).
-      - name: Cache the derived map files
+      # or missing set (restore-keys: the newest other one) is rebuilt below (check_map_data.py
+      # --fresh compares the stamps) and saved under this run's key.
+      - name: Restore the derived map files
+        id: derived
         if: steps.pack.outputs.ready == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             game/map/index.json
@@ -195,7 +202,7 @@ jobs:
             game/map/proxies.scn
             game/map/sectors
             game/map/shared
-          key: map-derived-${{ hashFiles('tools/map_pack.json', 'game/map/*.json', 'game/map/*.bin', 'tools/bake_sectors.py', 'game/tools/bake_city.gd', 'game/scripts/**', 'game/shaders/**', 'game/data/courts.json', 'game/data/object_palette.json') }}
+          key: ${{ steps.key.outputs.key }}
           restore-keys: map-derived-
 
       - name: The split and the prebuilt sectors (tools/setup_map.sh)
@@ -206,8 +213,96 @@ jobs:
           mkdir -p build
           xvfb-run -a -s "-screen 0 1280x720x24" zsh tools/setup_map.sh --if-needed || { tail -30 build/setup_map.log; exit 1; }
 
+      - name: Save the derived map files
+        if: steps.pack.outputs.ready == 'true' && steps.derived.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            game/map/index.json
+            game/map/index.res
+            game/map/proxies.scn
+            game/map/sectors
+            game/map/shared
+          key: ${{ steps.key.outputs.key }}
+
+  # The tier's shards in parallel (tools/ci_tier.py), each on map-setup's city.
+  map:
+    name: map (${{ matrix.part }})
+    needs: [tier, map-setup]
+    if: needs.tier.outputs.map == 'true' && needs.map-setup.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    # 90 and a 1500 s step limit since 2026-11-21: after #980 the smoke and landmarks shard took
+    # 64 min and one runtime-city step 873 s on a slow runner (tools/ci_tier.py, FULL_SHARDS).
+    # Since 2026-11-29 the setup is map-setup's and the longest shard is about 31 min of checks.
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.tier.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # zsh for the scripts, Xvfb and Mesa's lavapipe (software Vulkan): bake_city.gd needs a
+      # renderer (--headless drops MultiMesh and texture data).
+      - name: Install zsh, Xvfb and software Vulkan
+        run: sudo apt-get update -q && sudo apt-get install -y -q zsh xvfb mesa-vulkan-drivers
+
+      - name: Cache Godot
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot && cd ~/godot
+          curl -sSfL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 godot && chmod +x godot
+
+      - name: Cache the map pack
+        uses: actions/cache@v4
+        with:
+          path: build/map-pack
+          key: map-pack-${{ hashFiles('tools/map_pack.json') }}
+
+      # Exit 3 (map-setup skipped the map checks then, and this job doesn't run): the pack
+      # tools/map_pack.json names is not published yet (a new pack's PR, before
+      # its release asset is up): the map checks are skipped with a warning instead of failing.
+      # The repository is private since 2026-11-08: the release asset downloads through the API
+      # with the job's token.
+      - name: Fetch the map pack
+        id: pack
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          python3 -I tools/map_pack.py fetch
+          code=$?
+          if [ $code -eq 3 ]; then
+            echo "::warning title=Map pack not published::the map checks were skipped (tools/map_pack.py: publish the release asset)"
+            echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"; exit $code
+
+      # map-setup's city, exactly (never a stale one): a shard doesn't bake.
+      - name: Restore the derived map files (map-setup)
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            game/map/index.json
+            game/map/index.res
+            game/map/proxies.scn
+            game/map/sectors
+            game/map/shared
+          key: ${{ needs.map-setup.outputs.key }}
+          fail-on-cache-miss: true
+
+      - name: The derived map files are current
+        run: python3 -I tools/check_map_data.py --fresh
+
       - name: tools/verify.sh, the map steps
-        if: steps.pack.outputs.ready == 'true'
         env:
           GODOT: /home/runner/godot/godot
           NW_STEP_LIMIT: 1500
@@ -225,14 +320,14 @@ jobs:
   # The one check to wait for (and to require on main): it passes when every job the tier asked
   # for passed; a job the tier skipped counts as passed, a failed or cancelled one fails it.
   gate:
-    needs: [tier, quick, map]
+    needs: [tier, quick, map-setup, map]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Every job of the "${{ needs.tier.outputs.tier }}" tier passed
         run: |
-          echo "tier=${{ needs.tier.result }} quick=${{ needs.quick.result }} map=${{ needs.map.result }}"
+          echo "tier=${{ needs.tier.result }} quick=${{ needs.quick.result }} map-setup=${{ needs.map-setup.result }} map=${{ needs.map.result }}"
           if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.tier.result != 'success' }}" = "true" ]; then
             echo "::error::a job of the ${{ needs.tier.outputs.tier }} tier did not pass"
             exit 1

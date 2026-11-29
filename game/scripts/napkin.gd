@@ -78,6 +78,8 @@ const SEEN_KMH := 25.0
 ## The passer-by's chance at each check the car stands at a napkin place (once a session).
 var fan_chance := 0.05
 var _rng := RandomNumberGenerator.new()
+## The radio (radio.gd): the dialogue's own (main.gd sets `dialogue.radio`) unless a check sets it.
+var radio: Object
 ## [intro]'s key for the dawn dedication (the date it was shown), and its respect.
 const DAWN_KEY := "qdawn"
 const DAWN_RESPECT := 150
@@ -300,6 +302,31 @@ func _figure_tick(s: Dictionary, dt: float) -> void:
 		figure.visible = false
 
 
+## The radio the napkin talks to (null: none, as in most checks).
+func _radio() -> Object:
+	if radio != null:
+		return radio
+	var r: Variant = dialogue.get("radio") if dialogue != null else null
+	return r if r is Object else null
+
+
+## What a ticked line gives besides the respect (napkin.json `gives`): "track" opens PÓŁNOC FM's
+## lowest locked track (radio.gd `unlock_track`, whose toast names it; story plan v3 section E,
+## line 3: the record bought with no turntable plays on the radio instead). Returns the note's
+## extra words [pl, en] (`gives_note`), or [] when nothing was given (every track open already).
+func _give(line: Dictionary) -> Array:
+	if str(line.get("gives", "")) != "track":
+		return []
+	var r := _radio()
+	if r == null or not r.has_method("next_locked"):
+		return []
+	var n := int(r.call("next_locked"))
+	if n <= 0 or not bool(r.call("unlock_track", n, "napkin %s" % line["id"])):
+		return []
+	print("napkin: %s opens the POLNOC FM track %d" % [line["id"], n])
+	return line.get("gives_note", [])
+
+
 ## Every story chapter is done and the dawn dedication has not come yet.
 func dawn_due() -> bool:
 	return wallet != null and not wallet.intro.has(DAWN_KEY) \
@@ -313,10 +340,10 @@ func _show_dawn() -> void:
 	wallet.intro[DAWN_KEY] = int(d["year"]) * 10000 + int(d["month"]) * 100 + int(d["day"])
 	wallet.pay(0, DAWN_RESPECT)
 	print("napkin: the dawn dedication, +%d respect" % DAWN_RESPECT)
-	var radio: Variant = dialogue.get("radio") if dialogue != null else null
-	if radio is Object and int(radio.get("station")) >= 0:
+	var on_air := _radio()
+	if on_air != null and int(on_air.get("station")) >= 0:
 		var r := word("dawn_radio")
-		radio.announce(str(r[0]), str(r[1]))
+		on_air.announce(str(r[0]), str(r[1]))
 	if hud == null:
 		return
 	var head := word("dawn_head")
@@ -474,6 +501,9 @@ func record(id: String, date := 0, extra := []) -> bool:
 		wallet.save()
 	var title: Array = line["title"]
 	var note: Array = (line.get("note", ["", ""]) as Array).duplicate()
+	var gift := _give(line)
+	if gift.size() == 2:
+		note = ["%s %s" % [note[0], gift[0]], "%s %s" % [note[1], gift[1]]]
 	if extra.size() == 2:
 		note = ["%s %s" % [note[0], extra[0]], "%s %s" % [note[1], extra[1]]]
 	print("napkin: ticked %s %s (%d/%d): +%d respect" % [id, title[0], done_count(), lines.size(), respect])

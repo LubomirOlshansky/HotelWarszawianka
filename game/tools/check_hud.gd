@@ -37,6 +37,7 @@ const Wallet := preload("res://scripts/wallet.gd")
 const EggBook := preload("res://scripts/egg_book.gd")
 const Tape := preload("res://scripts/tape.gd")
 const Fotka := preload("res://scripts/fotka.gd")
+const Napkin := preload("res://scripts/napkin.gd")
 const MainLine := preload("res://scripts/main_line.gd")
 const Hints := preload("res://scripts/hints.gd")
 const MapTrack := preload("res://scripts/map_track.gd")
@@ -534,13 +535,20 @@ func _check_screen(screen: Vector2i) -> int:
 	hud.settings_panel.notebook_eggs = egg_book
 	hud.settings_panel.notebook_tape = tape
 	hud.settings_panel.notebook_kadr = kadr
+	# Story leftovers: the napkin's LISTA page, handed over (chapter 1 done), one line crossed off.
+	var nap: Napkin = Napkin.new()
+	nap.wallet = notes_wallet
+	nap.load_lines()
+	notes_wallet.intro["qdone_tajny"] = 1
+	notes_wallet.napkin["kino"] = 20261030
+	hud.settings_panel.notebook_napkin = nap
 	hud.open_settings({"controls": 1, "follow": false, "traffic": 2, "quality": 0, "auto": "Medium ostry", "master": 1.0, "music": 0.5,
 			"effects": 1.0, "perf": 0, "fps": 0, "style": 0, "weather": 0, "time": 0})
 	var panel: Control = hud.settings_panel
 	# Loop MW-1: the tabs and the credits page (settings_panel.gd PAGES, by name), then the notebook with a
 	# found card open and one not found yet.
 	var views := ["page:game", "page:picture", "page:sound", "page:access", "page:general", "page:dev", "page:advanced", "page:credits", "page:notebook", "lusterko", "milosc_hipoteczna", "eggs", "e07", "e03", "e40", "tape", "t_defilad_2012",
-			"t_stadion_2010", "kadr", "k01", "k10"]
+			"t_stadion_2010", "kadr", "k01", "k10", "napkin", "kino", "winyl"]
 	for t in views:
 		if str(t).begins_with("page:"):
 			panel.set_page(str(t).trim_prefix("page:"))
@@ -549,6 +557,15 @@ func _check_screen(screen: Vector2i) -> int:
 		await process_frame
 		await process_frame
 		var where := "%s settings tab %s" % [tag, t]
+		if t == "page:notebook":
+			# Story leftovers: the napkin is the notebook's first page (its chip leftmost, the page open on it).
+			var np: Control = panel.get("notebook_page")
+			var first: int = np.order()[0]
+			var rects: Dictionary = np.hit_rects()
+			var nap_r: Rect2 = rects.get("notebook_chapter_%d" % first, Rect2())
+			var ch1: Rect2 = rects.get("notebook_chapter_0", Rect2())
+			if np.chapter != first or first < 9 or not (nap_r.has_area() and ch1.has_area() and nap_r.position.x < ch1.position.x):
+				problems.append("%s: the napkin is not the first page (chip %d at %.0f, chapter 1 at %.0f, open %d)" % [where, first, nap_r.position.x, ch1.position.x, np.chapter])
 		if not is_equal_approx(panel.card_scale(), 1.0):
 			problems.append("%s: the panel is shrunk to %.2f to fit" % [where, panel.card_scale()])
 		var card: Rect2 = panel.card_rect()
@@ -569,6 +586,7 @@ func _check_screen(screen: Vector2i) -> int:
 	egg_book.free()
 	tape.free()
 	kadr.free()
+	nap.free()
 	notes_wallet.free()
 	count += await _check_fotka(vp, hud, tag)
 	count += await _check_garage(vp, hud, tag)
