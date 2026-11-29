@@ -22,6 +22,9 @@ extends Node
 ## done is seen again at one napkin place (napkin.json `seen`: chapter -> line), with one line of
 ## dialogue.json `story_seen` (tag: the chapter) in a bubble by the slow car, once a session each;
 ## and once a session, rarely, a passer-by at a napkin place knows you ("To ten od kebsa!", tag `fan`).
+## The dawn dedication (story PR 6 part 2): once every story chapter is done, the first free moment
+## brings one card, KEBAB FM's dedication from the six friends (napkin.json cards `dawn_*`), +150
+## respect, saved as [intro] `qdawn` so it comes once; the host reads it on the ticker too.
 
 signal ticked(id: String)
 
@@ -73,6 +76,11 @@ const SEEN_KMH := 25.0
 ## The passer-by's chance at each check the car stands at a napkin place (once a session).
 var fan_chance := 0.05
 var _rng := RandomNumberGenerator.new()
+## [intro]'s key for the dawn dedication (the date it was shown), and its respect.
+const DAWN_KEY := "qdawn"
+const DAWN_RESPECT := 150
+## The dawn card is up (ours).
+var dawn_up := false
 ## A spot's memory between checks ("id#k" -> egg_book.gd's mem).
 var _mem := {}
 var _t := 0.0
@@ -183,6 +191,12 @@ func _process(dt: float) -> void:
 func tick(s: Dictionary, dt: float) -> void:
 	if bool(s.get("away", false)):
 		return
+	if dawn_up:
+		dawn_up = hud != null and hud.card_is(self)
+		return
+	if asking == "" and dawn_due() and _can_card():
+		_show_dawn()
+		return
 	if asking != "" and (far(lines[by_id[asking]], s) or (hud != null and not hud.card_is(self))):
 		_drop_card()
 	for line in lines:
@@ -226,6 +240,33 @@ func _city_words(s: Dictionary) -> void:
 				_seen_now["fan"] = true
 				print("napkin: a passer-by knows you at %s" % line["id"])
 			return
+
+
+## Every story chapter is done and the dawn dedication has not come yet.
+func dawn_due() -> bool:
+	return wallet != null and not wallet.intro.has(DAWN_KEY) \
+			and StoryArc.done_count(wallet.intro, wallet.jobs) >= StoryArc.ids().size()
+
+
+## The dawn dedication: saved first (it comes once), the respect paid, the card up (ours), and the
+## host's line on the ticker when a station is on.
+func _show_dawn() -> void:
+	var d := Time.get_date_dict_from_system()
+	wallet.intro[DAWN_KEY] = int(d["year"]) * 10000 + int(d["month"]) * 100 + int(d["day"])
+	wallet.pay(0, DAWN_RESPECT)
+	print("napkin: the dawn dedication, +%d respect" % DAWN_RESPECT)
+	var radio: Variant = dialogue.get("radio") if dialogue != null else null
+	if radio is Object and int(radio.get("station")) >= 0:
+		var r := word("dawn_radio")
+		radio.announce(str(r[0]), str(r[1]))
+	if hud == null:
+		return
+	var head := word("dawn_head")
+	var body := word("dawn_body", [DAWN_RESPECT])
+	var ok := word("dawn_ok")
+	hud.show_card(str(head[0]), str(body[0]), PackedStringArray(["%s|%s" % ok]), COLOUR, false, str(head[1]), str(body[1]))
+	hud.own_card(self)
+	dawn_up = true
 
 
 ## The car is within `k` times the line's `within` of one of its spots.
@@ -314,6 +355,12 @@ func _ask(line: Dictionary, kind: String) -> void:
 ## The card's button `index` (hud.gd TD-16: the card is ours). Buy: 0 pays (or puts it on the tab)
 ## and ticks; jump: 0 moves the clock to the opening hour, and the line ticks as usual from there.
 func card_pressed(index: int) -> void:
+	if dawn_up:
+		dawn_up = false
+		if hud != null and hud.card_is(self):
+			hud.hide_card()
+		print("napkin: the dawn card closed: free roam")
+		return
 	if asking == "":
 		return
 	var id := asking
