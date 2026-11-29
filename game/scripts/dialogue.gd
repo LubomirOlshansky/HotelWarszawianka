@@ -12,6 +12,11 @@ extends Node
 ## after a tune), on air only: the radio's host_group() says which group, or "" for silence
 ## (the daytime reruns). Never sooner than 60 s after his last line.
 
+## The city reacts (story PR 6): after story chapter 1, KEBAB FM's host sometimes greets the driver
+## who drove Kebabulo (radio_host lines `mlask`). main.gd's: () -> bool, chapter 1 done. Unset: never.
+var story_heard: Callable
+const MLASK_CHANCE := 0.25
+
 ## Loop 2b: time spent in this script's per-frame work since the bench last read it (µs).
 var spent_usec := 0
 
@@ -233,6 +238,8 @@ func _speak(group: String) -> void:
 	if group == "radio_polnoc" and _ident:
 		l = ident()
 	_ident = false
+	if l.is_empty() and group == "radio_host" and story_heard.is_valid() and _rng.randf() < MLASK_CHANCE and bool(story_heard.call()):
+		l = line(group, "mlask", true)
 	if l.is_empty():
 		l = line(group)
 	if not l.is_empty():

@@ -1,6 +1,7 @@
 {
-  "_about": "The napkin, LISTA 'zanim powiesz, że jesteś stąd' (napkin.gd; docs/design/story-structure.md). F 2026-11-26: places where Warsaw lives, not tourist sights; real names never on screen (parody names from places.json). Each line: `places` (notebook place ids, any one), `latlon` ([lat, lon] points, any one) or `xz` (map points); `trigger` in egg_book.gd's words (stop / pass, within, secs, max_kmh, hours [from, to] may wrap midnight, look); `phase`: 1 ticks now, 2 waits for the buy and off-hours cards. Words: title, note (the friend's line on the tick), both [pl, en].",
+  "_about": "seen: a story chapter -> the napkin line where its friend is seen again once the chapter is done (napkin.gd `_city_words`, dialogue.json story_seen). The napkin, LISTA 'zanim powiesz, że jesteś stąd' (napkin.gd; docs/design/story-structure.md). F 2026-11-26: places where Warsaw lives, not tourist sights; real names never on screen (parody names from places.json). Each line: `places` (notebook place ids, any one), `latlon` ([lat, lon] points, any one) or `xz` (map points); `trigger` in egg_book.gd's words (stop / pass, within, secs, max_kmh, hours [from, to] may wrap midnight, look); `phase`: 1 ticks now, 2 waits for the buy and off-hours cards. Words: title, note (the friend's line on the tick), both [pl, en].",
   "respect": 5,
+  "seen": {"padel": "kawowy_rave", "tesla": "plan_c", "meet": "kebab_3", "smola": "mazowiecka", "boat": "schodki"},
   "cards": {
     "head": ["LISTA", "THE LIST"],
     "buy": ["Jest na liście. Bierzesz?", "It's on the list. Taking it?"],

@@ -1656,7 +1656,7 @@ func _build_world() -> void:
 	dialogue = Dialogue.new()
 	dialogue.host_first = flags.host_in
 	dialogue.bubbles = bubbles
-	dialogue.radio = radio
+	dialogue.radio = radio; dialogue.story_heard = func() -> bool: return napkin != null and napkin.is_open()  # KEBAB FM's MLASK lines
 	add_child(dialogue)
 	radio.station_changed.connect(dialogue.on_station_changed)
 	missions.dialogue = dialogue  # the rescue line's lines: dialogue.gd is made after its install
@@ -4123,7 +4123,7 @@ func _build_moments(data: Dictionary, world: Node3D) -> void:
 	napkin.hud = hud
 	napkin.blip = _blip_sound
 	napkin.probe = _egg_state
-	napkin.skip_to = _story_skip_to; napkin.world_free = _world_free  # the buy and off-hours cards
+	napkin.skip_to = _story_skip_to; napkin.world_free = _world_free; napkin.dialogue = dialogue  # the cards; the city's words
 	add_child(napkin)
 	napkin.setup(places, data.get("origin", [52.234, 21.024]))
 	tape = Tape.new()

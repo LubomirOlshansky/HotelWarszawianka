@@ -15,6 +15,7 @@ extends SceneTree
 const Napkin := preload("res://scripts/napkin.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const Wallet := preload("res://scripts/wallet.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 const MAX_LEN := 70
 const ORIGIN := [52.234, 21.024]
 
@@ -52,6 +53,7 @@ func _run() -> void:
 	var ticks: Array[String] = []
 	nap.ticked.connect(func(id: String) -> void: ticks.append(id))
 	var ticked := _check_ticks(nap, wallet, ticks)
+	_check_city(nap, wallet)
 	var total := nap.lines.size()
 	nap.free()
 	wallet.free()
@@ -167,6 +169,61 @@ static func hours_in_out(h: Array) -> Array[float]:
 	var b := float(h[1])
 	var len := b - a if a <= b else b + 24.0 - a
 	return [fmod(a + len * 0.5, 24.0), fmod(b + (24.0 - len) * 0.5, 24.0)]
+
+
+## dialogue.gd's `say_ambient`, heard: [speaker, group, tag] each.
+class Heard extends Node:
+	var said: Array = []
+
+	func say_ambient(_anchor: Variant, speaker: String, group: String, tag := "", _seconds := 4.0,
+			_accent := Color.WHITE, _height := 2.6, _prefer := false) -> Array:
+		said.append([speaker, group, tag])
+		return ["", ""]
+
+
+## The city reacts (story PR 6): a friend is seen again at their napkin place only once their chapter
+## is done, only slow, once a session; the passer-by once; every `seen` entry has its place and words.
+func _check_city(nap: Napkin, wallet: Wallet) -> void:
+	var heard := Heard.new()
+	nap.dialogue = heard
+	nap.fan_chance = 0.0
+	var dlg: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
+	var tags := {}
+	for l: Array in (dlg as Dictionary).get("story_seen", []):
+		tags[str(l[2]["only"])] = true
+		if str(l[0]).length() > MAX_LEN or str(l[1]).length() > MAX_LEN:
+			problems.append("story_seen line over %d characters: %s" % [MAX_LEN, l[0]])
+	for ch: String in nap.seen:
+		if not nap.by_id.has(str(nap.seen[ch])) or StoryArc.number(ch) < 2:
+			problems.append("seen %s -> %s: no such chapter or napkin line" % [ch, nap.seen[ch]])
+		if not tags.has(ch):
+			problems.append("seen %s: no story_seen line" % ch)
+	if not tags.has("fan"):
+		problems.append("story_seen: no passer-by (fan) line")
+	var line: Dictionary = nap.lines[nap.by_id[str(nap.seen["padel"])]]
+	var at: Vector2 = (line["spots"] as Array)[0]["at"]
+	wallet.intro.erase("qdone_padel")
+	nap.tick(_state(at, 5.0, 10.0), 0.5)
+	if not heard.said.is_empty():
+		problems.append("Kuba seen again before padel is done: %s" % [heard.said])
+	wallet.intro["qdone_padel"] = 1
+	nap.tick(_state(at, 60.0, 10.0), 0.5)
+	if not heard.said.is_empty():
+		problems.append("Kuba seen again from a fast car: %s" % [heard.said])
+	nap.tick(_state(at, 5.0, 10.0), 0.5)
+	nap.tick(_state(at, 5.0, 10.0), 0.5)
+	if heard.said != [["Kuba", "story_seen", "padel"]]:
+		problems.append("Kuba is seen again once, slow, at the coffee rave, after padel: %s" % [heard.said])
+	heard.said.clear()
+	nap.fan_chance = 1.0
+	var other: Dictionary = nap.lines[nap.by_id["karowa"]]
+	var at2: Vector2 = (other["spots"] as Array)[0]["at"]
+	for k in 3:
+		nap.tick(_state(at2, 0.0, 10.0), 0.5)
+	if heard.said != [["", "story_seen", "fan"]]:
+		problems.append("the passer-by speaks once a session at a napkin place: %s" % [heard.said])
+	nap.dialogue = null
+	heard.free()
 
 
 func _state(at: Vector2, kmh: float, hour: float, look := "Day") -> Dictionary:
