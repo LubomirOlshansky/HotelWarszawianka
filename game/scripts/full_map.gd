@@ -81,7 +81,6 @@ const GameTime := preload("res://scripts/game_time.gd")
 ## The clock picker's choices, in the day's order: [time_of_day.gd mode, Polish, English].
 ## No Live here (F 2026-11-19: the game has its own clock).
 const TIME_PICKS := [[4, "Świt", "Dawn"], [0, "Dzień", "Day"], [1, "Zmierzch", "Dusk"], [2, "Noc", "Night"]]
-const ARROW := Color("#d8432f")
 ## Type sizes in points (hud.gd's).
 const T_TITLE := 17.0
 const T_SUB := 13.0
@@ -1324,14 +1323,7 @@ func _paint() -> void:
 		else:
 			hud.main_star(mp.clamp(inner.position, inner.end), 1.4, focus)
 	var c := to_screen(car)
-	var d := Vector2(-sin(car_yaw), -cos(car_yaw))
-	var side := Vector2(-d.y, d.x)
-	var tip := c + d * 9.0 * pt
-	var notch := c - d * 3.0 * pt
-	hud._tri_fan(c, 11.0 * pt, 0.0, TAU, hud.OUTLINE)
-	hud._tri_fan(c, 9.5 * pt, 0.0, TAU, Color(1, 1, 1, 0.95))
-	hud._tri(tip, c - d * 6.0 * pt + side * 6.0 * pt, notch, ARROW, ARROW, ARROW)
-	hud._tri(tip, notch, c - d * 6.0 * pt - side * 6.0 * pt, ARROW, ARROW, ARROW)
+	hud.player_mark(c, Vector2(-sin(car_yaw), -cos(car_yaw)), 2.3)  # F 2026-11-28: big, with a halo
 	if Gamepad.in_use():
 		# The gamepad follow-ups: the cross A teleports to (in the batch: +0 draw calls).
 		var m := _view() * 0.5

@@ -57,6 +57,7 @@ a warning, the player's own action such as a station they picked).
 | Radio ticker | all | INFO+ (no host, no news) | ALERT only | ALERT only | dropped (a joke is stale a minute later) |
 | Toast | all | RADIO+ (no flavour) | RADIO+ | ALERT only | dropped |
 | Note | all | QUEST_LINE+ | QUEST_LINE+ | ALERT only | **queued** |
+| Find (a toast: the notebook's NEW ENTRY) | all | all | QUEST_LINE+ | ALERT only | **queued** (2026-11-29: it covered the race back's start) |
 
 **Bubbles** follow the context through the chatter budget (`chatter.context`): in QUEST no ambient
 line; in CHASE and FOCUS no reaction either, and **one voice at a time** (the newest quest or police
@@ -66,7 +67,8 @@ and talked over races).
 **The queue**: a deferred note waits (the same note once), and comes back when the context lets it
 through, SETTLE (3 s) into a calm spell, then one every FLUSH_GAP (2 s), the highest priority first,
 at most MAX_QUEUED (6), each for at most TTL (4 min). So an easter egg found mid-chase is told after
-the chase, not lost and not on top of it.
+the chase, not lost and not on top of it. When the context gets busier (free roam to a quest, a quest to its race
+or chase) a host's line still up is cut short.
 
 **Toasts never wipe each other**: a new toast that comes within TOAST_GLANCE (1.6 s) of the one up
 waits for it (the first fades early), at most two waiting. ALERT does not wait.

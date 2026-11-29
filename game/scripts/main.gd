@@ -428,7 +428,7 @@ var _sunsets := {}
 ## --life=0|1|2 (none, normal, double; the Low tier halves it), --dogs-log, --trend-log,
 ## --life-log, --life-soak (the car driven at the dogs and riders, overlaps counted), --zajac
 ## (Live, Wednesday 28 October 2026 at 18:59, the car by Kolka's start; with --autopilot it paces
-## the club), --trend-day=N (the trend cycle's day number), --trend-job[=slot, 5 padel court, 6 van, 7 the DeSki call, 8 Mrożulo's Dżemini call, 9 Zuzia's coffee run with the car by its ROWERILO dock] (the request at a
+## the club), --trend-day=N (the trend cycle's day number), --trend-job[=slot, 5 padel court, 6 van, 7 the DeSki call, 8 Kebabulo's Dżemini call, 9 Zuzia's coffee run with the car by its ROWERILO dock] (the request at a
 ## Wiralek slot, 1-3).
 var life: CityLife
 var trend_job: TrendJob
@@ -3909,7 +3909,7 @@ func _life_start() -> void:
 	if flags.trend_job_flag > 0 and trend_job != null:
 		var i := flags.trend_job_flag - 1
 		if flags.trend_job_flag == 6:
-			# "Mlask" (G5): Mrożulo's van parked by the car, his request at once (KUKŁA by Nowy
+			# "Mlask" (G5): Kebabulo's van parked by the car, his request at once (KUKŁA by Nowy
 			# Świat if no Wiralek slot is new enough).
 			if crowds != null and crowds.by_id.has(Crowds.KUKLA[1]):
 				_put_car_near(crowds.sites[crowds.by_id[Crowds.KUKLA[1]]]["door"], 120.0)
@@ -3918,7 +3918,7 @@ func _life_start() -> void:
 				print("trend job: --trend-job=6: no request (no van spot or new place)")
 			return
 		if flags.trend_job_flag == 8:
-			# "Dżemini" (G5b): Mrożulo's call at once, the car by DŻEMINI KEBAB on Świętokrzyska.
+			# "Dżemini" (G5b): Kebabulo's call at once, the car by DŻEMINI KEBAB on Świętokrzyska.
 			if crowds != null and crowds.by_id.has(Crowds.DZEMINI_ID):
 				_put_car_near(crowds.sites[crowds.by_id[Crowds.DZEMINI_ID]]["at"], 80.0)
 			life.tick(0.0)
@@ -4857,7 +4857,7 @@ func _wire_full_map() -> void:
 ## the słoiki stations and the Leżak depots (jobs.gd `offer_places`), Warsztat u Mirka, and "ask for
 ## a ride" (Łuber's rule). HELI: the cassettes on the roofs not taken, and "a rescue call" (one
 ## only the helicopter reaches). Nothing while a race, a job or a rescue is on.
-## G12c: AUTO also lists the open "Na czasie" slots, Mrożulo's van (Mlask) and the Friday drop
+## G12c: AUTO also lists the open "Na czasie" slots, Kebabulo's van (Mlask) and the Friday drop
 ## (trend_job.gd `offer_places`), and the ladder's next rival where they cruise now (or Seba's start
 ## for "Trzy mosty" at night); HELI the peacock's roof call while Pan Paw is still up there. While a
 ## race, a job, a ride or a rescue is on, its one row ("Teraz · ...") leads the vehicle's tab.
@@ -5858,7 +5858,7 @@ func _process(dt: float) -> void:
 			trend_job.flying = flying or boating or touring
 			trend_job.player_pos = pos
 			trend_job.away = rides.away
-			# F 2026-11-08: no friend's call (Mrożulo's Dżemini, the coffee run, DESKA) mid-mission.
+			# F 2026-11-08: no friend's call (Kebabulo's Dżemini, the coffee run, DESKA) mid-mission.
 			trend_job.mission_on = _quest_running()
 		eggs.player = pos
 		eggs.player_vel = heli.vel if flying else car.vel
@@ -7079,6 +7079,8 @@ func _update_camera(dt: float) -> void:
 	var basis := Basis.from_euler(Vector3(deg_to_rad(_view_pitch()), deg_to_rad(cam_yaw), 0.0))
 	var focus := vehicle.get_global_transform_interpolated().origin
 	focus.y += flags.cam_lift
+	var shot := activities.close_shot(focus)  # a quest's close shot (activity.gd: the race back's grid)
+	focus = Vector3(shot.x, shot.y, shot.z)
 	var size: float
 	var focus_rate := FollowCamera.FOCUS_RATE
 	if flying:
@@ -7096,7 +7098,7 @@ func _update_camera(dt: float) -> void:
 		# it could not be told from a car): the view closes in to BIKE_VIEW of the player's, eased
 		# by zoom_step like the speed zoom, and back out when the car returns.
 		var bike: bool = car.model == "bike"
-		var view := base_size * (CoffeeRun.BIKE_VIEW if bike else 1.0)
+		var view := base_size * (CoffeeRun.BIKE_VIEW if bike else 1.0) * shot.w
 		var zoom := view * (FollowCamera.TOP_DOWN_ZOOM if top_down else FollowCamera.SPEED_ZOOM) * clampf(speed / (car.top_speed() if bike else car.max_speed * car.top_mult), 0.0, 1.0)
 		if boat_race != null and boat_race.boating():
 			zoom *= BOAT_ZOOM  # the boat race: the rings and the rivals stay big enough to read

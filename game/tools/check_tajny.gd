@@ -15,7 +15,11 @@ extends SceneTree
 ##   - the livestream's verdict and the MLASK's caption say F's three phrases;
 ##   - SZYBA (kemal_window_ui.gd, the payoff): what it is handed (who won, the lines, the receipt's
 ##     rows, the badges, the leak only for a taken bribe), and every way out gives the city back
-##     (its end, out of a run, the run's end).
+##     (its end, out of a run, the run's end);
+##   - the race back's start: the countdown's close shot (CLOSE_VIEW of the view, centred between the
+##     two cars), its ease back out after START, the usual view outside the race; the grid holds the
+##     car parked (a held brake at a standstill reverses); Kebabulo's race lines and the chat's are
+##     in dialogue.json.
 ##   godot --headless --path game --script res://tools/check_tajny.gd -- --nosave
 
 const Tajny := preload("res://scripts/tajny_klient.gd")
@@ -49,6 +53,8 @@ func _initialize() -> void:
 	_stand_exits()
 	_palm_exits()
 	_window_exits()
+	await process_frame  # the race start's Porsza joins the tree
+	_race_start()
 	for p in problems:
 		print("  PROBLEM " + p)
 	print("check_tajny: %s" % ("OK (%d checks)" % checks if problems.is_empty() else "%d problems" % problems.size()))
@@ -144,6 +150,8 @@ func _words() -> void:
 		if l.size() >= 3:
 			tags[str((l[2] as Dictionary).get("only", ""))] = true
 		all += str(l[0]) + "\n"
+	for t: String in ["race_say_go", "race_ahead", "race_passed", "race_near", "race_bump", "race_home", "race_chat"]:
+		_expect(tags.has(t), "dialogue.json \"%s\" has no race line \"%s\" (said by name)" % [Tajny.WORDS, t])
 	# The tags the script asks for: every w("...") and _b("...") in its source.
 	var src := FileAccess.get_file_as_string("res://scripts/tajny_klient.gd")
 	var re := RegEx.new()
@@ -316,3 +324,45 @@ func _window_exits() -> void:
 		t.queue_free()
 	car.queue_free()
 	dlg.queue_free()
+
+
+class HeldCar extends Node3D:
+	var target_dir := Vector3.ONE
+	var steer := 1.0
+	var throttle := 1.0
+	var nitro_on := true
+	var braking := false
+	var parked := false
+
+
+func _race_start() -> void:
+	var t := Tajny.new()
+	var porsza := Node3D.new()
+	porsza.position = Vector3(10.0, 0.0, 0.0)
+	root.add_child(porsza)
+	t._porsza = porsza
+	var car := Vector3(0.0, 2.0, 4.0)
+	var usual := t.close_shot(car)
+	_expect(usual == Vector4(0.0, 2.0, 4.0, 1.0), "outside the race the camera keeps the usual view, got %s" % usual)
+	t.stage = Tajny.Stage.RACE
+	t._race = Tajny.RaceSession.new()
+	t._count = 2.0
+	var close := t.close_shot(car)
+	_expect(is_equal_approx(close.w, Tajny.CLOSE_VIEW), "the countdown's view is CLOSE_VIEW, got %.2f" % close.w)
+	_expect(Vector3(close.x, close.y, close.z).is_equal_approx(Vector3(5.0, 2.0, 2.0)), "the countdown centres between the cars, got %s" % close)
+	t._count = 0.0
+	t._race_t = Tajny.CLOSE_EASE * 0.5
+	var mid := t.close_shot(car)
+	_expect(mid.w > Tajny.CLOSE_VIEW and mid.w < 1.0, "half a second after START the view is easing out, got %.2f" % mid.w)
+	t._race_t = Tajny.CLOSE_EASE
+	_expect(t.close_shot(car).w == 1.0, "CLOSE_EASE s after START the usual view")
+	t._count = 2.0
+	t.phase = Tajny.Phase.RUN
+	var c := HeldCar.new()
+	t.hold_car(c)
+	_expect(c.parked and c.braking and c.throttle == 0.0 and c.target_dir == Vector3.ZERO and not c.nitro_on,
+			"the grid holds the car parked, no gas, no nitro")
+	_expect(t.drive_player(), "a test run's autopilot leaves the car on the grid in the countdown")
+	c.free()
+	porsza.free()
+	t.free()

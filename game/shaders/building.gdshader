@@ -456,18 +456,59 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 	vec3 frame_col = silver;
 	float lit = 0.3;
 	if (s == S_SAIL) {
-		// Złota 44 (rebuilt 2026-11-02 from F's photos): silver-white aluminium cassettes, about
-		// 60 % of the face, in a band at every floor (3.55 m) with glass between. Each 4.5 m
-		// panel picks its own window, a tall pane, the usual slot or none, so the stripes break
-		// and stagger across the face like the real cladding; thin white mullions every 1.5 m.
+		// Złota 44 (3D Tiles rebuild 2026-11-28): two skins in one code, picked by the wall colour
+		// (like S_TILE): blue - red > 0.10 = the straight back block (mid sky-reflecting blue-grey
+		// glass with irregular vertical white aluminium strips 2-8 floors tall covering ~55 % on a
+		// 1.5 m module); neutral pale silver = the curved sail (crisp continuous horizontal white
+		// bands ~52 % of every 3.55 m floor over mid grey-blue sky-reflecting glass). At night the
+		// sail's bands glow densely along u measured from the SE tip edge: pale pink-white (0-8 %),
+		// blue (15-35 %), violet (~45 %), pink-red to strong red at the north/back end (60-100 %);
+		// the back block stays dark with scattered warm windows. Straight-line maths only.
 		fh = 3.55;
 		level = floor(h / fh);
 		float fy = fract(h / fh);
-		float r = hash12(vec2(floor(u / 4.5) + 17.0, level));
-		float lo = r < 0.25 ? 0.22 : 0.5;
-		float hi = r > 0.86 ? 0.0 : 0.9;
-		frame = any(bvec3(fy < lo, fy > hi, fract(u / 1.5) < 0.05));
-		frame_col = white * (0.97 + 0.06 * hash12(vec2(floor(u / 1.5), level)));
+		float vert = step(0.10, col.b - col.r);
+		vec3 sail_white = srgb_to_linear(vec3(0.97, 0.98, 0.99)) * mix(0.3, 1.0, daylight);
+		// Sail: crisp continuous horizontal white bands (~52 % of floor) over mid grey-blue glass.
+		float band = step(fy, 0.52);
+		float mull = step(fract(u / 1.5), 0.055);
+		float bridge = step(0.92, hash12(vec2(floor(u / 4.5) + 11.0, level)));
+		float h_white = max(band, max(mull, bridge));
+		vec3 sail_base_glass = srgb_to_linear(vec3(0.48, 0.56, 0.64)) * mix(0.32, 1.0, daylight);
+		vec3 glass_sail = mix(sail_base_glass, sky * mix(0.4, 1.0, daylight), 0.36 + refl * 0.65);
+		vec3 cass_h = sail_white * (0.95 + 0.06 * hash12(vec2(floor(u / 3.0), level)));
+		vec3 albedo_sail = mix(glass_sail, cass_h, h_white);
+		// Back block: irregular vertical white strips (~55 % white, 2-8 floors) on mid blue-grey glass.
+		float col_i = floor(u / 1.5);
+		float fx = fract(u / 1.5);
+		float len_f = floor(5.0 + 7.0 * hash12(vec2(col_i, 1.7)));
+		float ph = floor(hash12(vec2(col_i, 5.3)) * 11.0);
+		float v_idx = level + ph;
+		float seg = floor(v_idx / len_f);
+		float seg_pos = mod(v_idx, len_f) / len_f;
+		float strip_on = step(seg_pos, 0.48 + 0.42 * hash12(vec2(col_i, seg + 3.1))) * step(hash12(vec2(col_i, seg + 9.7)), 0.90);
+		float in_strip = strip_on * step(0.06, fx) * step(fx, 0.94);
+		float glass_grid = max(step(fx, 0.07), step(fy, 0.08));
+		vec3 glass_back = mix(mix(c, sky * mix(0.45, 1.0, daylight), 0.28), silver * 0.92, glass_grid * 0.35);
+		vec3 cass_v = sail_white * (0.92 + 0.08 * hash12(vec2(col_i, seg)));
+		vec3 albedo_back = mix(glass_back, cass_v, in_strip);
+		// Night (crop_from_palace.jpg): u is distance from the SE tip edge (0 at tip -> 34+ at far
+		// end): pale pink-white (0-8 %) -> blue (15-35 %) -> violet (~45 %) -> pink-red -> strong
+		// red (60-100 %), covering the sail bands densely (~60 % of floor height).
+		float n_on = step(0.001, lights_on) * (1.0 - daylight);
+		float d = clamp(u / 34.0, 0.0, 1.0);
+		vec3 led_col = mix(vec3(1.0, 0.72, 0.82), vec3(0.08, 0.44, 1.0), smoothstep(0.04, 0.18, d));
+		led_col = mix(led_col, vec3(0.58, 0.14, 0.90), smoothstep(0.32, 0.48, d));
+		led_col = mix(led_col, vec3(1.0, 0.12, 0.34), smoothstep(0.46, 0.65, d));
+		led_col = mix(led_col, vec3(0.95, 0.05, 0.14), smoothstep(0.75, 0.96, d));
+		float led_band = step(fy, 0.60) * (0.72 + 0.48 * step(0.08, fy) * step(fy, 0.50)) * step(50.0, top);
+		float sail_win = (1.0 - step(fy, 0.60)) * step(hash12(vec2(floor(u / 3.0), level) + 7.1), 0.10 * lights_on);
+		vec3 sail_glow = led_col * led_band * 1.25 + WARM_PALE * 0.8 * sail_win;
+		float back_win = (1.0 - in_strip) * (1.0 - glass_grid) * step(hash12(vec2(floor(u / 3.0), level) + 13.7), 0.15 * lights_on);
+		vec3 back_glow = mix(WARM, WARM_PALE, hash12(vec2(col_i, level))) * 0.88 * back_win;
+		glow = mix(sail_glow, back_glow, vert) * n_on;
+		float any_win = mix(sail_win, back_win, vert) * n_on;
+		return mix(albedo_sail, albedo_back, vert) * mix(1.0, 0.4, any_win);
 	} else if (s == S_BANDS) {
 		frame = any(bvec2(fract(h / fh) < 0.3, fract(u / 1.5) < 0.1));
 		frame_col = silver;
@@ -836,11 +877,15 @@ vec3 glass_roof(vec3 col, vec2 xz, vec2 uv, float param, out vec3 glow) {
 	// the grid of the plain roof, but dark at night but for a few faintly lit cool panels.
 	float unlit = step(0.7, param);
 	float panes = step(0.25, param) * (1.0 - unlit);
-	float bar = mix(step(0.43, max(f.x, f.y)), step(edge, 0.035), panes);
+	float bar_pane = 1.0 - smoothstep(0.012, 0.038, edge);
+	float bar = mix(step(0.43, max(f.x, f.y)), bar_pane, panes);
 	vec3 sky = srgb_to_linear(sky_colour);
 	float n = value_noise(xz * 0.035);
-	vec3 c = mix(col * mix(0.4, 0.95, daylight), sky, mix(0.12 + 0.2 * n, 0.18 + 0.32 * n, panes));
-	c = mix(c, mix(c, srgb_to_linear(vec3(0.93, 0.93, 0.9)), mix(0.7, 0.45, panes) * daylight + 0.1), bar);
+	vec3 c = mix(col * mix(0.4, 0.95, daylight), sky, mix(0.12 + 0.2 * n, 0.16 + 0.26 * n, panes));
+	// The bar colour and lift change only in pane mode (Tarasy's wave, 2026-11-28): plain and unlit
+	// roofs (param 0 / 0.75) keep the old white bars exactly.
+	vec3 bar_c = mix(vec3(0.93, 0.93, 0.9), vec3(0.84, 0.88, 0.92), panes);
+	c = mix(c, mix(c, srgb_to_linear(bar_c), mix(0.7, 0.38, panes) * daylight + mix(0.1, 0.05, panes)), bar);
 	float lit = step(0.001, lights_on);
 	if (unlit > 0.5) {
 		glow = lit * step(0.92, hash12(floor(d))) * (1.0 - bar) * vec3(0.5, 0.56, 0.62) * 0.3;
@@ -1034,8 +1079,12 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 		return skin(int(param * 16.0 + 0.5), col, uv.x, uv.y, top, glow, cut);
 	} else if (mode == M_LAMP) {
 		if (lights_on > 0.001) {
-			// param 0.5: a neon tube on a metal piece (Cedet's loop): its own colour by day, blue at night.
-			glow = (param > 0.25 ? vec3(0.17, 0.34, 1.0) : col) * 2.4;
+			// param 0: glows its own colour; 0.5: Cedet's blue neon tube (own colour by day, blue
+			// at night); 0.75: red LED strip on metal trim (own colour by day, bright red at night:
+			// Złota 44's sail edges and Varso Tower's vertical edge lines and spire lattice).
+			vec3 lamp_col = mix(col, vec3(0.17, 0.34, 1.0), step(0.25, param));
+			lamp_col = mix(lamp_col, vec3(1.0, 0.10, 0.22), step(0.65, param));
+			glow = lamp_col * 2.4;
 		}
 		return col;
 	} else if (mode == M_MEMBRANE) {

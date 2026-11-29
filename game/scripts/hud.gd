@@ -1765,6 +1765,17 @@ func ambient_toast(text: String, gloss := "") -> void:
 	toast(text, gloss, Messages.AMBIENT)
 
 
+## A find of the player's collections (notebook.gd's NEW ENTRY) as a toast: now in free roam and
+## in a quest, after the finish in a race or a chase (messages.gd channel "find": it waits in the
+## queue, not dropped).
+func find_toast(text: String, gloss := "") -> void:
+	match _decide("find", Messages.INFO):
+		Messages.SHOW:
+			toast(text, gloss)
+		Messages.DEFER:
+			messages.defer("find", Messages.INFO, [text, gloss], text)
+
+
 ## `priority` (messages.gd): a quest's toast is INFO; ALERT never waits behind another toast.
 func toast(text: String, gloss := "", priority := Messages.INFO) -> void:
 	if hush:
@@ -3020,13 +3031,7 @@ func _paint_minimap_overlay() -> void:
 		# The main line: a gold star in a pulsing ring, pinned to the rim at any distance.
 		var mr := ((main_at - _mini_car) * s).rotated(_mini_yaw).limit_length(_mini_radius - 8.0 * pt)
 		main_star(centre + mr, 1.3, quest_focus)
-	var d := _car_dir.normalized()
-	var side := Vector2(-d.y, d.x)
-	var tip := centre + d * 6.0 * pt
-	var arrow := Color("#d8432f")
-	var notch := centre - d * 2.0 * pt
-	_tri(tip, centre - d * 4.0 * pt + side * 4.0 * pt, notch, arrow, arrow, arrow)
-	_tri(tip, notch, centre - d * 4.0 * pt - side * 4.0 * pt, arrow, arrow, arrow)
+	player_mark(centre, _car_dir, 1.45)
 	var rim := Color(0.17, 0.15, 0.13, 0.85).lerp(Color(1, 1, 1, 0.3), _night)
 	_tri_rim(centre, _mini_radius - 1.9 * pt, _mini_radius - 0.1 * pt, rim)
 	_tri_flush(o)
@@ -3034,6 +3039,26 @@ func _paint_minimap_overlay() -> void:
 	var fs := _px(T_LABEL)
 	var n := centre + _north * (_mini_radius - 8.0 * pt)
 	o.draw_string(font, n + Vector2(-fs * 0.3, fs * 0.35), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#2a2622").lerp(INK, _night))
+
+
+## F 2026-11-28 ("a big mark where the player is"): the player's mark on a map, one shape for the
+## minimap and the full map: a soft cyan halo that breathes, a white disc with the dark rim and the
+## red arrow along `dir`. `k` scales it (1 = the old small arrow). Into the overlay's triangle batch,
+## +0 draw calls.
+func player_mark(at: Vector2, dir: Vector2, k: float) -> void:
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
+	for g: Array in [[17.0, 0.10], [13.5, 0.16], [10.5, 0.24]]:
+		_tri_fan(at, (float(g[0]) + 2.5 * pulse) * pt * k, 0.0, TAU, Color(UiKit.NEON_CYAN, float(g[1]) * (0.7 + 0.3 * pulse)))
+	var d := dir.normalized()
+	var side := Vector2(-d.y, d.x)
+	var arrow := UiKit.ALERT
+	_tri_fan(at, 9.2 * pt * k, 0.0, TAU, OUTLINE)
+	_tri_fan(at, 8.0 * pt * k, 0.0, TAU, Color.WHITE)
+	var tip := at + d * 7.2 * pt * k
+	var notch := at - d * 2.4 * pt * k
+	var back := at - d * 4.6 * pt * k
+	_tri(tip, back + side * 4.8 * pt * k, notch, arrow, arrow, arrow)
+	_tri(tip, notch, back - side * 4.8 * pt * k, arrow, arrow, arrow)
 
 
 ## The main line's marker at `at` (k: its size, 1 on the minimap): a gold five-point star with a
@@ -3062,7 +3087,7 @@ func story_badge(at: Vector2, k: float, colour: Color) -> void:
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.003)
 	_tri_fan(at, (8.2 + 1.6 * pulse) * pt * k, 0.0, TAU, Color(c, 0.18 + 0.12 * pulse))
 	_tri_fan(at, 6.6 * pt * k, 0.0, TAU, OUTLINE)
-	_tri_fan(at, 5.6 * pt * k, 0.0, TAU, Color(1, 1, 1, 0.97))
+	_tri_fan(at, 5.6 * pt * k, 0.0, TAU, Color.WHITE)
 	_tri_fan(at, 4.5 * pt * k, 0.0, TAU, c)
 	var w := 1.5 * pt * k
 	_tri_rect(Rect2(at + Vector2(-w * 0.5, -3.1 * pt * k), Vector2(w, 3.6 * pt * k)), Color.WHITE)
@@ -5344,22 +5369,31 @@ func _decide(channel: String, priority: int) -> int:
 	return messages.decide(channel, priority)
 
 
+## The message director's context as `_messages_tick` saw it last frame.
+var _ctx_seen := Messages.FREE
+
+
 func _messages_tick(dt: float) -> void:
 	_quest_poll -= dt
 	if _quest_poll <= 0.0:
 		_quest_poll = 1.0 / QUEST_POLL
 		_quest_now = quest_on.is_valid() and bool(quest_on.call())
-	var was := messages.context
 	messages.tick(dt, context_now())
 	if chatter != null:
 		chatter.context = messages.context
-	if was == Messages.FREE and messages.context != Messages.FREE \
+	# The context last frame, kept here: `_decide` moves messages.context too (a toast or a card in
+	# the same frame), so a change read from it alone was often missed and the host talked on.
+	var was := _ctx_seen
+	_ctx_seen = messages.context
+	if messages.context > was and messages.context != Messages.FREE \
 			and Time.get_ticks_msec() - _radio_touch_ms >= RADIO_OWN_MS:
-		ticker_out()  # the host was mid-line when the quest began
+		ticker_out()  # the host was mid-line when the quest began, or the quest's race or chase
 	var item := messages.next_ready()
 	if not item.is_empty() and String(item["channel"]) == "note":
 		var a: Array = item["args"]
 		_show_note_now(a[0], a[1], a[2])
+	elif not item.is_empty() and String(item["channel"]) == "find":
+		toast(item["args"][0], item["args"][1])
 	if _toast_left > 0.0:
 		_toast_age += dt
 	elif not _toast_wait.is_empty():

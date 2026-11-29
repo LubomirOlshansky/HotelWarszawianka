@@ -45,18 +45,43 @@ u 18.5–44.1, v 45.0–58.5 approximates the difference between the map's 5,266
 and the published 4,926 m² covered area. Its exact position and proportions are estimates.
 [Address and building register summary](https://sprawdzadres.pl/mazowieckie/warszawa/filtrowa/57)
 
+
+3D check: refs/nik/3dtiles/nik_top.png 2026-11-28
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| Named NIK outline | Landmarks record 817, 46 corners, 67.2 × 103.8 m, no height tag. The extractor returned no standalone building parts. | Parallel wings and an open Filtrowa forecourt are visible in the street views. The 3D top is very blurred. | match exterior outline supported by street views |
+| Solariego wing | West limb of the named ring | Four visible rows below a level eave, with an arcade at Filtrowa in the street views | match street evidence |
+| Krzywickiego wing | East limb of the named ring | Four visible rows and a projecting street end in the street views | match street evidence |
+| Entrance cross-range and pediment | Central projection of the ring | Three-door portico behind the open forecourt in the street views | match street evidence |
+| South range | Stepped rear of the named ring | Straight, pale four-row street wall in the south view | match street evidence |
+| Enclosed rear court | Outline has no inner ring | The 3D top has insufficient detail to locate the rear void | differs: estimate, the model keeps a court from the registered covered area; re-check on a sharper top view |
+| Across Solariego and the rear street | Separate streets and parcels outside record 817 | Building walls across the street are distinct in the street views | not ours: the opposite street parcels |
+
 ## 3. Facade, base to top
 
-- The grey base reaches 1.45 m above the datum. Four bays face Filtrowa on each wing end, with
-  light mullions and shallow vertical strips between them. Three tall rows start at 2.55,
-  6.45 and 10.55 m, with typical openings 1.45 × 2.4 m. The attic row has shorter windows.
-- The long side and court fronts repeat bays about 3.6 m apart. Dark grey-blue panes and pale
-  trim follow the heavier wing-end windows, with split panes on the longest faces. A continuous
-  cornice starts at 15.45 m and projects 0.42 m. The attic row starts at 16.5 m.
-- Three openings over each 11.7 m inner return form the low arcades just inside the forecourt.
-  A single dark arch turns toward Filtrowa on each wing end.
-- The entrance takes the 19.4 m centre projection. Three arched doors sit below four pale columns
-  framing the two rows above. A short cornice and shallow pediment with a 1.7 m eagle cap the portal.
+The bay lists run in the outward kit frame, with zero-based edge numbers from
+`NIK_PLAN`. Filtrowa wing ends use `[1, 1, 1, 1]` on all three tall floors
+and the attic, with a separate arch slot at the inside corner of each wing.
+The portal has `[-0.65, 1, 1, 1, -0.65]` for the doors, two tall rows and attic.
+The arcade returns use `[1, 1, 1]` from ground to attic. The tall rows start
+at 2.55, 6.45 and 10.55 m, the attic at 16.5 m and basement panes at 0.4 m.
+The three tall dressed rows have CROSS bars, the attic has a central mullion,
+and the budgeted south range has plain framed windows. Rear-court faces use
+`[1, 1, 1, 1, 1, 1, 1]`, `[1, 1, 1, 1]`, `[1, 1, 1, 1, 1, 1, 1]` and
+`[1, 1, 1, 1]` in court edge order, with panes on the same levels.
+
+- **Other exterior edges, same axes on the basement, tall floors and attic**
+  0 `[]` · 1 `[1, 1, 1]` · 2 `[]` · 3 `[1, 1, 1, 1, 1, 1, 1, 1]` · 4 `[1, 1]` · 5 `[1, 1]` · 6 `[]` ·
+  7 `[1, 1]` · 8 `[1]` · 9 `[1, 1]` · 10 `[]` · 11 `[1, 1, 1, 1, 1, 1]` · 12 `[]` · 13 `[1, 1, 1]` ·
+  14 `[]` · 15 `[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]` · 16 `[]` ·
+  17 `[1, 1, 1, 1, 1]` · 18 `[1, 1]` · 19 `[]` · 20 `[1, 1]` · 21 `[1, 1, 1]`.
+
+Use warm plaster `#d5cbb7`, taupe limestone accent `#a49a82`, pale
+frames `#eee9dd` and a darker granite plinth `#858178`. Shade sits below
+the cornice, above the first tall row and under the portico ledge.
+Office panes on a face share the floor’s night state. The three portal
+transoms glow independently of the office floors.
 
 ## 4. Roof
 
@@ -79,8 +104,8 @@ southern edge at z = 1736 m. Window panes use the standard night effect.
 
 ## 7. Detail level and budget
 
-L3, triangle budget 5000. Use modeled kit windows and sashes on the Filtrowa ends and
-entrance, and flat kit panes on the long ranges. Use the existing landmark mesh.
+L3, triangle budget 5000. The Filtrowa ends, portal and long street fronts
+use lean casements, with flat panes at the rear court and on side returns.
 
 ## 8. Parts table
 
@@ -94,6 +119,6 @@ entrance, and flat kit panes on the long ranges. Use the existing landmark mesh.
 
 ## 9. Left out
 
-The eagle is a flat silhouette. Lettering, dentil blocks, roof equipment, guard barriers
-and courtyard furnishings are omitted. The interior court dimensions and level roof
-approximate areas with limited views.
+The eagle is a simplified silhouette. The rear court dimensions, level roof,
+and long side bay counts are estimated where the views are obscured. The 3D
+top is too blurred for a geometric measurement and no 3D face views were supplied.

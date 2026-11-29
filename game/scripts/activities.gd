@@ -142,6 +142,16 @@ func targeted(flying := false) -> Activity:
 	return null
 
 
+## The follow camera's close shot now (activity.gd `close_shot`): the first activity that asks for
+## one, else the car's own `focus` at the usual view.
+func close_shot(focus: Vector3) -> Vector4:
+	for a in list:
+		var shot := a.close_shot(focus)
+		if shot.w != 1.0:
+			return shot
+	return Vector4(focus.x, focus.y, focus.z, 1.0)
+
+
 ## Why the helicopter is refused now: [Polish, English] from the activity that is on, or [].
 func grounded() -> Array:
 	var a := current()
