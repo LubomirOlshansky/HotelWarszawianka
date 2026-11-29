@@ -4173,11 +4173,11 @@ func _build_moments(data: Dictionary, world: Node3D) -> void:
 		var page: Control = hud.settings_panel.get("notebook_page")
 		hud.settings_panel.set("notebook_eggs", egg_book)
 		hud.settings_panel.set("notebook_tape", tape)
-		hud.settings_panel.set("notebook_kadr", fotka)
+		hud.settings_panel.set("notebook_kadr", fotka); hud.settings_panel.set("notebook_napkin", napkin)
 		if page != null:
 			page.eggs = egg_book
 			page.tape = tape
-			page.kadr = fotka
+			page.kadr = fotka; page.napkin = napkin
 	if flags.egg_flag != "" or flags.tape_flag != "" or flags.fotka_flag:
 		_moment_at = 1.0
 
