@@ -62,6 +62,10 @@ daylight={
 "type": "float",
 "value": 1.0
 }
+night_share={
+"type": "vec4",
+"value": Vector4(0.55, 0.3, 0.8, 0)
+}
 sky_colour={
 "type": "vec3",
 "value": Vector3(0.66, 0.8, 0.91)

@@ -20,7 +20,8 @@ them in this order and write no spec line before steps 2 and 3 are back.
 | 1 | Facts: Wikipedia, the owner's or architect's site (a `web-fetch` or Haiku `scout` run) | storeys, year, architect, materials, what stands on the roof | 1 min, ~50k tokens in a subagent |
 | 2 | Google 3D Tiles: `node tools/tiles3d/render.mjs --building="NAME" --slug=KEY --angles=8 --pitch=-25` (start it first, in the background; 8 views at -25 match the turntable's low ring for `refs_compare.py`; the tool's default 6 at -28 pairs only 6 sides; with `--building` it adds 4 square-on face views at pitch -10 that show the whole height down to the ground, `--no-faces` skips them) | massing, true height, **the roof** (the game's main view), hidden and back faces, the neighbours | 5-7 min, 1 billable run |
 | 3 | Street View: `python3 -I tools/streetview_fetch.py --building="NAME" --slug=KEY --fov=100` | bays and storeys per face, ground floor, doors, colour | 10 s, ≤ 16 images |
-| 4 | Mapillary / Panoramax / Commons / F's photos (below) | only what 2-3 lack: older or newer state, night, a detail | as needed |
+| 4 | Mapillary / Panoramax / Commons / F's photos (below) | only what 2-3 lack: older or newer state, a detail | as needed |
+| 4b | **Night photo** (below, "Night photos"): search "NAME nocą", "NAME w nocy", "NAME night"; the owner's, architect's or lighting maker's page; F's photo packs | what lights up, its colour and place, how the windows read at night (the spec's "Night and hours") | one per L3 site and per tower |
 | 5 | GUGiK orthophoto (below) | true footprint under a leaning tower | optional: the cloud proxy blocks geoportal |
 
 - `--building` takes the name as `game/map/centrum.json` has it (both tools). Street View picks one
@@ -67,7 +68,20 @@ them in this order and write no spec line before steps 2 and 3 are back.
   `landmarks.gd` when there is one; `tools/refs_slugs.tsv` ties slugs to inventory rows.
 - **What**: 3-4 photos a building: one street-level front, one elevated or aerial view that
   shows the whole silhouette and roof (the game is seen from above), one detail (base,
-  entrance, crown). Daylight; a night photo only for what lights up.
+  entrance, crown), in daylight; and **one night photo for every L3 site and every tower**
+  (below), for an L2 site when one is found.
+- **Night photos (night build plan, 2026-11-29)**: Mapillary, Panoramax and Street View are
+  daylight almost always, and 3D Tiles has no night. Search "NAME nocą", "NAME w nocy", "NAME
+  iluminacja", "NAME night"; the owner's, the architect's or the lighting designer's page (a
+  floodlit church or a tower's LED crown is often a lighting maker's reference project); news
+  photos of the opening; F's photo packs in the project files. Keep it as
+  `refs/<slug>/night/<slug>_night_N.jpg` with its SOURCES.md line and the hour it shows when
+  known. Read from it: which parts light up and in what colour (crown, edges, floodlit stone,
+  letters, lobby, screens, red aviation lamps), whether the windows read as rows of offices, as
+  flats, or dark, and what the wet street reflects. The cloud reaches few photo hosts: the Mac's
+  browser fetches them when it is online; otherwise the spec writes
+  `Night check: no night photo (WHY), family default` and takes the family's default below
+  (allowed for L1 and L2 only; an L3 site waits for the photo). Google imagery rules unchanged.
 - **From**: Wikimedia Commons first (the API
   (`commons.wikimedia.org/w/api.php`, `generator=search`, `gsrnamespace=6`,
   `prop=imageinfo`, `iiprop=url|extmetadata`, `iiurlwidth=1600`), the 1600 px thumb, a
@@ -151,10 +165,45 @@ photos say goes into the spec as values. Sections, every value filled:
    palette (the game's colours stay calmer than the photo); which material code each part uses.
    **Three colours named apart: wall, one accent, the window frames.** Calming must not merge
    them: a trim within 10 % of the wall's lightness is invisible at the game's zoom.
-6. **Ground and night**: what stands at its foot (steps, a forecourt, a canopy, the sign under
-   a parody name), what lights up at night.
-7. **Detail level and budget** (below), and the shots to take.
-8. **Parts table**: one row per part (id, shape, size, position, material code, which identity
+6. **Ground**: what stands at its foot (steps, a forecourt, a canopy, the sign under a parody
+   name). (Specs before 29 Nov have "Ground and night": the heading still counts as Ground.)
+7. **Night and hours** (night build plan, 2026-11-29; `check_spec.py` rule S6). Night is data,
+   not chance: the spec says what the building is after dark and how it changes from dusk to the
+   dead of night, the same way the Massing section says its shape. Lines, each starting with
+   its label (sub-headings are allowed, without the words "budget" or "parts"):
+   - `Night check: refs/SLUG/night/SLUG_night_1.jpg YYYY-MM-DD` naming the night photo that
+     was read, or `Night check: no night photo (WHY), family default` (L1 and L2 only).
+   - `Family:` one or two of: **office tower** (rows of lit floors that empty by the hour),
+     **edge and crown** (an LED line on the edges, a lit top), **floodlit stone** (warm or
+     cream light washing the walls from below), **residential grid** (flats lit one by one, warm),
+     **neon and letters** (a sign is the identity), **screens and shop glass** (a bright
+     ground floor, dark above), **bridge and river** (lamps in a row, reflections).
+   - `Profile:` how its ordinary windows are lit through the night: `flats_warm` (default for
+     housing), `panel_estate`, `office_rows`, `hotel_grid`, `public_dark` (museums, ministries,
+     courts: dark but the entrance), `retail_podium`, `glass_lantern` (lit all night: a lobby box,
+     a pavilion), `industrial`, or `skin` for a tower drawn by a shader skin. Part B of the plan
+     wires the profile into the build (`kit_night(profile)`); until then the builder writes it
+     beside the site's `kit_flat` call as a comment and changes nothing else.
+   - **The light elements table** `| element | where | colour | hours | kit call |`, one row
+     per element: `crown`, `edges`, `flood`, `letters`, `lobby`, `aviation` (steady red lamps
+     on anything over about 55 m), `screen`, `stairwells`. Hours as `dusk to 01:00`, `all night`
+     (the default for crowns, floods, neons, lobbies and stairwells), `with the offices`. The kit
+     call names the part (`kit_edge_line`, `kit_crown_band`, `kit_lobby`, `kit_aviation`,
+     `kit_flood(CREAM)`, an `M_LAMP` strip, a neon sign) even before it exists: the Part B PRs
+     build what the specs ask for. A building with nothing but lit windows writes one row
+     `| none | - | - | - | WHY (a plain block: its profile only) |`.
+   - `By day and in rain:` one line on the low sun (which face goes gold at golden hour, which
+     glass mirrors the sky) and on what the wet street reflects at night.
+   **The family defaults** (when there is no night photo): an office tower is `office_rows`
+   with `aviation` and `lobby`; a tower of flats `flats_warm` with `aviation` and `stairwells`;
+   a church, palace or ministry `public_dark` with `flood` (warm); a museum or theatre
+   `public_dark` with `flood` and `lobby`; a block of flats `flats_warm` (or `panel_estate`)
+   with `stairwells`; a shopping centre `retail_podium` with `letters` and `screen`; a hotel
+   `hotel_grid` with `letters` and `lobby`.
+   **The ladder** (night build plan, risk "too bright"): lamps and letters brightest, then lit
+   windows, then floodlit wall, then lit ground. A floodlit wall never outshines a lit window.
+8. **Detail level and budget** (below), and the shots to take.
+9. **Parts table**: one row per part (id, shape, size, position, material code, which identity
    feature it serves). The builder names its functions after the part ids, and a failed check
    or a reviewer's fix points at a row, not at prose. **Ordinary windows are `kit_casements`,
    balconies `kit_balcony_run`, loggias `kit_loggia` (the lean parts, 6 to 20 triangles); the box
@@ -172,7 +221,10 @@ photos say goes into the spec as values. Sections, every value filled:
 
 The spec lives at `docs/landmarks/specs/<slug>.md`, and `tools/check_spec.py` (a `verify.sh` step,
 `spec`) FAILs one that lacks a section, a level, a budget number or a filled parts-table cell
-(columns: id, shape, size, position, material, feature). Run it before handing a spec to the builder.
+(columns: id, shape, size, position, material, feature), a 3D check (S5) or a Night and hours
+section (S6). Specs older than S6 are on `tools/spec_night_legacy.txt`; a spec that is touched
+for any reason (a rebuild, a refit, a fix round) takes its Night section and leaves the list in
+the same change. Run it before handing a spec to the builder.
 
 ## 3. Detail levels
 
@@ -214,7 +266,9 @@ parts, z-fighting) are ones a judge looking at shots misses.
    `python3 -I tools/refs_compare.py KEY` and compare every volume of the spec's volumes table
    with the 3D view on that sheet, the top pair first: this step is not optional and comes
    before any facade work), then the facade, then the roof and the small details, each stage rendered
-   and compared before the next (a wrong silhouette is cheapest to fix before the facade).
+   and compared before the next (a wrong silhouette is cheapest to fix before the facade);
+   the night last, on the facade sheet's dusk and night rows and the turntable's night row,
+   against the night photo and the spec's light elements table.
    Measurable gaps (a height, a storey count, a setback) are fixed against the photo inside
    the stage; anything the photos don't settle goes to Escalate.
 3. **The reviewer** (`art-director`, Opus), section 5 below.
@@ -248,12 +302,15 @@ kind repeated across the whole map gets one MultiMesh. No new node, material or 
   sheet is `shots/turntable_KEY/KEY_turntable.png`; open it and look, then take matched shots for
   the sides that need a closer look. A kept skin (a SKINS entry, LoD2's mass recoloured) works the same:
   the sheet shows its LoD2 building alone, in the skin.
-- **The facade sheet is the second look**: `tools/closeups.sh KEY` (about a minute) renders the
-  four sides at the driving camera's zoom, by day and at night, on
-  `shots/closeups_KEY/KEY_closeups.png`. The turntable shows the model 250 px wide: right for
-  massing and the roof, blind to windows. Put each day tile beside the Street View of that side
-  and answer the five questions of docs/design/facade-kit.md section 9 (windows read as windows;
-  the bay count and grouping; wall, accent and frame apart; balconies in place; night by flat).
+- **The facade sheet is the second look**: `tools/closeups.sh KEY` (about two minutes) renders
+  the four sides at the driving camera's zoom in three rows, **day, dusk and night**, on
+  `shots/closeups_KEY/KEY_closeups.png` (`--rain` adds a wet night row: use it for L3 sites and
+  street fronts). The turntable shows the model 250 px wide: right for massing and the roof,
+  blind to windows; its **night row** (the low ring at night) shows the light elements from
+  every side. Put each day tile beside the Street View of that side, the night tiles beside the
+  night photo, and answer the seven questions of docs/design/facade-kit.md section 9 (windows
+  read as windows; the bay count and grouping; wall, accent and frame apart; balconies in place;
+  the night tile names the building; every light element shows; the ladder and the dusk line).
   A "no" is fixed before the pull request; the sheet goes into the PR and to F with the turntable
   (it holds no Google imagery).
 - **Show the turntable to F**: every "model done" reply opens with the turntable sheet, attached,
@@ -264,9 +321,12 @@ kind repeated across the whole map gets one MultiMesh. No new node, material or 
 - **Side by side, photo first**: the reviewer opens the photos and shots and scores them
   *before* reading the spec (a judge favours what it wrote or read; the spec comes after, to
   name what is missing). Scores 1-5 on silhouette, proportions, colour, identity features
-  (each one named: there or missing), facade rhythm, roof (against the top view), ground. Every score cites what in the
+  (each one named: there or missing), facade rhythm, roof (against the top view), ground,
+  **night identity** (the night tiles against the night photo, or the spec's family when there
+  is none). Every score cites what in the
   shot earns it ("the spire's base is 1.4x too wide against photo 2"). Pass: every score ≥ 4
-  for L3, ≥ 3 for L2. A missing identity feature is a fail whatever the scores. A one-point
+  for L3, ≥ 3 for L2 (night identity: ≥ 4 for L3, ≥ 3 for L2). A missing identity feature is
+  a fail whatever the scores. A one-point
   difference is within a judge's noise: a borderline score is looked at again, not argued.
 - **Anchors** (what the numbers mean, the same for every landmark):
 
@@ -275,6 +335,10 @@ kind repeated across the whole map gets one MultiMesh. No new node, material or 
   | 5 | reads as the photo's outline from its angle; every volume's ratio within ~10 % | the photo's hues, calmed to the palette, right light/dark split | all there and placed right | bays and storeys counted right, base/middle/top clear | what stands at its foot is there |
   | 3 | recognisable, one volume or ratio clearly off | right family, one part wrong | all there, one misplaced or crude | rhythm close, one band or level missing | partly |
   | 1 | could be another building | wrong colour family | one or more missing | generic grid | nothing |
+
+  Night identity (the night rows): **5** the photo's light pattern, colour and crown, the
+  building named from its night tile alone; **3** the right family, one light element missing
+  or in the wrong colour; **1** random lit windows only, could be any building.
 
 - **Choosing between two builds**: compare them pairwise, twice with the order swapped; if the
   two answers disagree, call it a tie.
@@ -302,6 +366,21 @@ pass, what was fixed, what still differs from the photos. The next thread reads 
 | Final pick | the user | | |
 
 Fable (F, 2026-11-13) only for deciding: a hero landmark's acceptance or a disputed look.
+
+## 6a. The NIGHT paragraph for a lane brief
+
+Every brief to a builder (the Codex and Gemini lanes, `object-modeler`) carries this beside the
+SHAPE FIRST paragraph:
+
+> NIGHT AND HOURS: the spec's "Night and hours" section is part of the build. Build every row
+> of its light elements table that the kit can make today in the named colour and place
+> (`M_LAMP` strips, `M_PAVILION` lobby glass, the stone floodlight of `FLOODLIT_SITES`, neon
+> signs); a row whose kit call does not exist yet is left for Part B and named in the report.
+> Write the `Profile:` beside the site's `kit_flat` call as a comment. Run `tools/closeups.sh
+> KEY` (rows day, dusk, night) and `tools/turntable.sh KEY` (its night row) and answer questions
+> 5 to 7 of docs/design/facade-kit.md section 9 in the report: from the night tile alone, could
+> you name the building; does every light element show; is the ladder kept (lamps and letters,
+> then windows, then floodlit wall, then ground).
 
 ## 6b. A place that is not a landmark site
 

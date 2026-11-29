@@ -1612,6 +1612,8 @@ for s in $want; do
 		# F 2026-11-15: the colour looks (grades.gd) against time_of_day.gd's base looks.
 		grades) check grades '^check_grades:' --script res://tools/check_grades.gd ;;
 		# 2026-11-08: the Adreno 6xx driver's shader size limit (gpu_quirks.gd); source only, CI too.
+		# The night clock (night build plan 1, B4): the lit shares by the hour and the weekday, no window rule without it (no map; CI too).
+		nightkit) check nightkit '^check_night_kit:' --script res://tools/check_night_kit.gd ;;
 		shaderbudget) check shaderbudget '^check_shader_budget:' --script res://tools/check_shader_budget.gd ;;
 		heliview) check heliview '^check_heli_view:' --script res://tools/check_heli_view.gd ;;
 		# Loop 2e: the HUD at phone size: 44 pt controls, 11 / 13 pt text, the safe area, no overlaps.

@@ -2,7 +2,7 @@
 # The site turntable: every side of ONE landmark on one PNG sheet in about a minute, so a builder
 # and F can check a model from all round instead of taking ten single shots.
 #
-#   tools/turntable.sh KEY [--looks=lit,flat,sil] [--out=DIR] [--tile=480x360] [-- game flags]
+#   tools/turntable.sh KEY [--looks=lit,flat,sil,night] [--out=DIR] [--tile=480x360] [-- game flags]
 #
 # KEY is a landmark site key (game/scripts/landmarks.gd; `rotunda`, `palace`, `dom_partii`).
 # A kept skin (SKINS in landmarks/fronts.gd, LoD2's mass recoloured) shows its LoD2 building(s)
@@ -10,12 +10,17 @@
 # game/tools/site_cams.gd builds the site alone (milliseconds) and works out the cameras from its
 # bounding box: 8 yaws at pitch -25 (lo_000 ... lo_315), 8 at pitch -50 (hi_*) and `top`. Then one
 # game run per look, in parallel (--solo=KEY --solo-look=lit|flat|sil, --cams, one shot each; the
-# lit look takes lo + hi + top, the others lo + top), and game/tools/shot_sheet.gd pastes them:
-#   row 1 lit lo, row 2 lit hi, row 3 flat lo, row 4 sil lo, row 5 the tops (lit, flat, sil);
+# lit look takes lo + hi + top, the others lo + top; `night` is the lit model at the fixed night
+# look, the low ring and the top: the spec's "Night and hours" from every side, night build plan
+# Part A3), and game/tools/shot_sheet.gd pastes them:
+#   row 1 lit lo, row 2 lit hi, row 3 flat lo, row 4 sil lo, row 5 night lo, row 6 the tops (lit,
+#   flat, sil, night);
 #   columns left to right: yaw 0, 45, ... 315 (0 = the view from the south, the camera's default).
 # Output in DIR (default shots/turntable_KEY/): the single PNGs (KEY_<look>_<cam>.png) and
 # KEY_turntable.png; the last line printed is the sheet's path and the legend.
 # Every run passes --nosave and quits by itself. With no display (Linux) it runs under xvfb-run.
+# At most 3 game runs at once (4 at software Vulkan run out of memory in the cloud;
+# TURNTABLE_JOBS=N overrides): the fourth look starts when the first three are done.
 # Extra game flags after `--` go to every run (e.g. `-- --prebuilt`). A look that fails prints
 # MISSING with its log's last error; the sheet then has dark tiles for it. A look that came back short
 # is re-run once alone, and the last lines warn when any tile is still missing.
@@ -30,7 +35,8 @@ GODOT=${GODOT:-godot}
 FRAME=30
 
 key=""
-looks=(lit flat sil)
+looks=(lit flat sil night)
+jobs_max=${TURNTABLE_JOBS:-3}
 out=""
 tile=480x360
 extra=()
@@ -39,7 +45,7 @@ while (( $# )); do
 		--looks=*) looks=(${(s:,:)${1#--looks=}}) ;;
 		--out=*) out=${1#--out=} ;;
 		--tile=*) tile=${1#--tile=} ;;
-		-h|--help) sed -n '2,20p' $0; exit 0 ;;
+		-h|--help) sed -n '2,25p' $0; exit 0 ;;
 		--) shift; extra=("$@"); break ;;
 		-*) print -r -- "unknown option $1 (try --help)"; exit 2 ;;
 		*) [[ -z $key ]] && key=$1 || { print -r -- "one KEY only"; exit 2; } ;;
@@ -50,7 +56,7 @@ done
 [[ $key =~ ^[a-z0-9_]+$ ]] || { print -r -- "KEY '$key' is not a site key"; exit 2; }
 [[ $tile == <->x<-> ]] || { print -r -- "--tile must look like 480x360"; exit 2; }
 for l in $looks; do
-	[[ $l == (lit|flat|sil) ]] || { print -r -- "unknown look '$l' (lit, flat, sil)"; exit 2; }
+	[[ $l == (lit|flat|sil|night) ]] || { print -r -- "unknown look '$l' (lit, flat, sil, night)"; exit 2; }
 done
 [[ -z $out ]] && out=$ROOT/shots/turntable_$key
 [[ $out == /* ]] || out=$PWD/$out  # Godot runs in the game folder: the path must be absolute
@@ -87,15 +93,19 @@ look_cams() {
 	print -r -- ${(j:+:)c}
 }
 run_look() {
-	local look=$1 tmp=$out/.tmp_$1
+	local look=$1 tmp=$out/.tmp_$1 solo=$1 tod=day
+	[[ $look == night ]] && { solo=lit; tod=night }
 	rm -rf $tmp; mkdir -p $tmp
 	( cd $GAME && $wrap perl -e 'alarm shift; exec @ARGV or die "cannot run $ARGV[0]: $!\n"' 600 \
 		$GODOT --path . --resolution $tile --fixed-fps 60 --quit-after $(( FRAME + 3000 )) \
-		-- --nosave --nohud --no-traffic --quality=low --time=day --shots=$FRAME --out=$tmp \
-		--solo=$key --solo-look=$look --lift=$lift "--cams=$(look_cams $look)" $extra ) > $tmp/log.txt 2>&1
+		-- --nosave --nohud --no-traffic --quality=low --time=$tod --shots=$FRAME --out=$tmp \
+		--solo=$key --solo-look=$solo --lift=$lift "--cams=$(look_cams $look)" $extra ) > $tmp/log.txt 2>&1
 }
+running=0
 for look in $looks; do
 	run_look $look &
+	running=$(( running + 1 ))
+	(( running >= jobs_max )) && { wait; running=0 }
 done
 wait
 # 2b. A run sometimes stops with "shots: missing" and writes few or no frames (2026-11-21, three
@@ -109,11 +119,11 @@ for look in $looks; do
 	fi
 done
 
-# 3. the sheet: rows lit lo, lit hi, flat lo, sil lo, then the tops
+# 3. the sheet: rows lit lo, lit hi, flat lo, sil lo, night lo, then the tops
 files=()
 rm -f $out/${key}_*.png(N)
 yaws=(000 045 090 135 180 225 270 315)
-for spec in "lit lo" "lit hi" "flat lo" "sil lo"; do
+for spec in "lit lo" "lit hi" "flat lo" "sil lo" "night lo"; do
 	s=(${=spec})
 	(( ${looks[(I)$s[1]]} )) || continue
 	for y in $yaws; do
@@ -143,4 +153,4 @@ dark=0
 for f in $files; do [[ -f $f ]] || dark=$(( dark + 1 )); done
 (( dark )) && print -r -- "WARNING: $dark of $#files tiles are missing (dark on the sheet): re-run before judging the model"
 [[ -f $sheet ]] || { print -r -- "no sheet: $(tail -2 $out/shot_sheet.log)"; exit 1; }
-printf '%s  (%.0f s)  rows: lit lo (pitch -25), lit hi (-50), flat lo, sil lo, tops lit|flat|sil; columns: yaw 0 45 90 135 180 225 270 315\n' $sheet $(( EPOCHREALTIME - t0 ))
+printf '%s  (%.0f s)  rows: lit lo (pitch -25), lit hi (-50), flat lo, sil lo, night lo, tops %s; columns: yaw 0 45 90 135 180 225 270 315\n' $sheet $(( EPOCHREALTIME - t0 )) ${(j:|:)looks}

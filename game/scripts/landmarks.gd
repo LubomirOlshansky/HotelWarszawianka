@@ -678,6 +678,9 @@ const INFO := {
 	"feniks": ["Biurowiec Feniks",
 			"Szklana fasada przy Żelaznej skręca w kamienny front Siennej.",
 			"A glass front on Żelazna turns into stone along Sienna."],
+	"prosta_office": ["Biurowiec Prosta Office Center",
+			"Szklane pasy od Prostej, trzy kamienne ryzality od Pańskiej.",
+			"Glass bands face Prosta, three stone bays face Pańska."],
 	"v_tower": ["V Tower",
 			"Dawna Warta Tower przy Chmielnej. Wieża pośród dziedzińców.",
 			"The former Warta Tower on Chmielna rises among courtyards."],
@@ -864,6 +867,12 @@ const INFO := {
 	"centrum_praha": ["Centrum Praha",
 			"Piaskowcowy gmach na Pradze z fryzem twarzy i cynkową mansardą.",
 			"A Praga sandstone block with a carved-faces frieze and zinc mansard."],
+	"dosir": ["DOSiR „Prawy Brzeg”",
+			"Hala sportowa i pływalnia przy Jagiellońskiej 7.",
+			"A sports hall and swimming pool at Jagiellońska 7."],
+	"szpital_praski": ["Szpital Praski – Budynek A",
+			"Łukowy gmach Szpitala Praskiego przy alei Solidarności.",
+			"The curved Praski Hospital building on Aleja Solidarności."],
 	"targowa33a": ["Pasaż Handlowy Targowa 33A",
 			"Dwukondygnacyjny pasaż handlowy w głębi kwartału przy Targowej.",
 			"A low two-storey trade podium tucked inside the Targowa block."],
@@ -2098,6 +2107,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_sienna_center(s)
 			"feniks":
 				_build_feniks(s)
+			"prosta_office":
+				_build_prosta_office(s)
 			"v_tower":
 				_build_v_tower(s)
 			"mostowski":
@@ -2444,6 +2455,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_bazar(s)
 			"centrum_praha":
 				_build_centrum_praha(s)
+			"dosir":
+				_build_dosir(s)
+			"szpital_praski":
+				_build_szpital_praski(s)
 			"targowa33a":
 				_build_targowa33a(s)
 			"rainbow_center":

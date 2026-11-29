@@ -5030,3 +5030,268 @@ func _wola_office_wall_collision(a: Vector2, b: Vector2, out: Vector2) -> void:
 	var ring := PackedVector2Array([a + inset, b - inset, b - inset - depth, a + inset - depth])
 	var foot := minf(_collide_foot(a), _collide_foot(b))
 	_collide_span(ring, foot, foot + 7.0)
+
+
+# --- Prosta Office Center (docs/landmarks/specs/prosta_office.md) -----------------------------
+
+const PROSTA_OFFICE_ORIGIN := Vector2(-2540.4, 388.2)
+const PROSTA_OFFICE_AXIS := Vector2(0.9463, -0.3233)
+const PROSTA_OFFICE_WALL := Color("#bbc5c7")
+const PROSTA_OFFICE_STONE := Color("#cec8b9")
+const PROSTA_OFFICE_FRAME := Color("#374955")
+const PROSTA_OFFICE_GLASS := Color("#7fa4b1")
+const PROSTA_OFFICE_ROOF := Color("#c6c9c8")
+const PROSTA_OFFICE_DECK := Color("#adb4b6")
+const PROSTA_OFFICE_TERRACE := Color("#bcb7ac")
+const PROSTA_OFFICE_PLINTH := 9.8
+const PROSTA_OFFICE_STEP := 24.0
+const PROSTA_OFFICE_EAVE := 38.7
+const PROSTA_OFFICE_WINGS := [
+	Rect2(0.4, 24.55, 23.75, 5.60),
+	Rect2(30.4, 24.55, 21.25, 5.00),
+	Rect2(57.9, 24.55, 23.10, 5.65),
+]
+const PROSTA_OFFICE_BASE := [
+	[0.4, 0.1], [33.65, 0.1], [33.65, 1.8], [48.1, 1.8], [48.1, 0.1],
+	[89.75, 0.1], [90.6, 30.2], [51.65, 30.2], [51.65, 28.2], [30.4, 28.2], [24.15, 28.2],
+	[24.15, 30.15], [0.4, 30.15],
+]
+const PROSTA_OFFICE_SLAB := [
+	[0.4, 0.1], [24.15, 0.1], [24.15, 0.55], [30.4, 0.55], [30.4, 0.1],
+	[51.65, 0.1], [51.65, 0.55], [57.9, 0.55], [57.9, 0.1], [81.0, 0.1],
+	[81.0, 24.55], [0.4, 24.55],
+]
+const PROSTA_OFFICE_NORTH_MODULES := [20, 17, 18]
+const PROSTA_OFFICE_SOUTH_MODULES := [12, 11, 12]
+const PROSTA_OFFICE_PIER_RHYTHM := [3, -0.75, 3]
+
+
+func _build_prosta_office(site: Dictionary) -> void:
+	kit_front(PROSTA_OFFICE_ORIGIN, PROSTA_OFFICE_ORIGIN + PROSTA_OFFICE_AXIS)
+	var pavement := _w(40.8, 0.1)
+	_g = map.terrain_height(pavement.x, pavement.y)
+	_mode = M_STONE
+	var foot := _ground_under(site["zone"][0]) - 0.5
+	var base := _lpoly(PROSTA_OFFICE_BASE)
+	_prosta_office_shell(base, foot)
+	_prosta_office_roof()
+	_prosta_office_elevations(_lpoly(PROSTA_OFFICE_SLAB))
+	_prosta_office_ground(base)
+	for i in base.size():
+		var a := base[i]
+		var b := base[(i + 1) % base.size()]
+		_wola_office_wall_collision(a, b, _out(base, a, b))
+
+
+## Cap the exposed steps and leave the roof clear where a higher volume takes over.
+func _prosta_office_shell(base: PackedVector2Array, foot: float) -> void:
+	var plinth := _g + PROSTA_OFFICE_PLINTH
+	var step := _g + PROSTA_OFFICE_STEP
+	_prism(base, foot, plinth, PROSTA_OFFICE_STONE, Color.TRANSPARENT)
+	_prism(_lpoly(PROSTA_OFFICE_SLAB), plinth, _g + PROSTA_OFFICE_EAVE,
+			PROSTA_OFFICE_WALL, PROSTA_OFFICE_ROOF)
+	for wing: Rect2 in PROSTA_OFFICE_WINGS:
+		var ring := _lrect(wing)
+		for edge in [1, 2, 3]:
+			var a := ring[edge]
+			var b := ring[(edge + 1) % ring.size()]
+			_wall(a, b, plinth, step, _out(ring, a, b), PROSTA_OFFICE_STONE)
+		_cap(ring, step, PROSTA_OFFICE_TERRACE)
+		_parapet(_lrect(wing.grow(-0.23)), step, 0.37, PROSTA_OFFICE_WALL)
+	_cap(_urect(24.15, 30.4, 24.55, 28.2), plinth, PROSTA_OFFICE_TERRACE)
+	_cap(_urect(51.65, 57.9, 24.55, 30.2), plinth, PROSTA_OFFICE_TERRACE)
+	_cap(_lpoly([[81, 0.1], [89.75, 0.1], [90.6, 30.2], [81, 30.2]]),
+			plinth, PROSTA_OFFICE_ROOF)
+	_cap(_urect(24.15, 30.4, 0.1, 0.55), plinth, PROSTA_OFFICE_WALL)
+	_cap(_urect(51.65, 57.9, 0.1, 0.55), plinth, PROSTA_OFFICE_WALL)
+	# Two overhangs above the set-back entrance glass.
+	for recess: Rect2 in [Rect2(33.65, 0.1, 14.45, 1.7), Rect2(30.4, 28.2, 21.25, 1.35)]:
+		var ring := _lrect(recess)
+		_quad(Vector3(ring[0].x, plinth, ring[0].y), Vector3(ring[1].x, plinth, ring[1].y),
+				Vector3(ring[2].x, plinth, ring[2].y), Vector3(ring[3].x, plinth, ring[3].y),
+				Vector3.DOWN, PROSTA_OFFICE_WALL)
+
+
+## Separate the light sheet-metal edge from the two equipment decks and the atrium roof.
+func _prosta_office_roof() -> void:
+	var eave := _g + PROSTA_OFFICE_EAVE
+	for span: Vector2 in [Vector2(-0.27, 24.6), Vector2(27.5, 53.2), Vector2(56.3, 81.65)]:
+		for side: Vector2 in [Vector2(-0.68, 3.55), Vector2(21.4, 25.25)]:
+			_prism(_urect(span.x, span.y, side.x, side.y), eave - 0.23, eave + 0.66,
+					PROSTA_OFFICE_WALL, PROSTA_OFFICE_ROOF)
+	for end: Vector2 in [Vector2(-0.27, 4.0), Vector2(77.4, 81.65)]:
+		for side: Vector2 in [Vector2(3.66, 9.4), Vector2(15.6, 21.29)]:
+			_prism(_urect(end.x, end.y, side.x, side.y), eave - 0.23, eave + 0.61,
+					PROSTA_OFFICE_WALL, PROSTA_OFFICE_ROOF)
+	var west_deck := _lpoly([[10.8, 4.3], [37.0, 4.3], [37.0, 20.5], [10.8, 20.5],
+			[8.9, 18.1], [8.9, 6.8]])
+	var east_deck := _lpoly([[44.3, 4.3], [70.4, 4.3], [72.3, 6.8], [72.3, 18.1],
+			[70.4, 20.5], [44.3, 20.5]])
+	var deck := eave + 1.0
+	for ring: PackedVector2Array in [west_deck, east_deck]:
+		_prism(ring, eave, deck, PROSTA_OFFICE_WALL, PROSTA_OFFICE_DECK)
+	_prosta_office_skylight(eave)
+	for u: float in [7.2, 74.0]:
+		_kbox(u - 0.65, u + 0.65, 7.7, 17.2, eave, eave + 0.65, PROSTA_OFFICE_WALL)
+		for i in 7:
+			var v := 8.0 + i * 1.32
+			var y := eave + 0.685
+			_quad(_prosta_office_vertex(u - 0.42, v, y), _prosta_office_vertex(u + 0.42, v, y),
+					_prosta_office_vertex(u + 0.42, v + 0.81, y), _prosta_office_vertex(u - 0.42, v + 0.81, y),
+					Vector3.UP, PROSTA_OFFICE_DECK.darkened(0.25))
+	for unit: Vector4 in [
+		Vector4(15, 12.5, 1.4, 0.65), Vector4(22, 12, 2.6, 1.05),
+		Vector4(24.1, 14.2, 1.8, 1.2), Vector4(31, 9, 1.2, 0.8), Vector4(49, 16.5, 1.3, 0.7),
+		Vector4(54, 11.3, 1.8, 1.1), Vector4(56, 9, 1.9, 1.25), Vector4(58.3, 12.4, 2.0, 1.3),
+		Vector4(59.5, 15.6, 1.6, 0.8), Vector4(65, 16, 1.1, 0.7),
+	]:
+		_lbox(unit.x, unit.y, unit.z * 0.5, unit.z * 0.39, deck, deck + unit.w,
+				PROSTA_OFFICE_WALL.darkened(0.17), M_STONE, PROSTA_OFFICE_ROOF)
+
+
+## Barrel glazing across the central gap between the plant decks.
+func _prosta_office_skylight(eave: float) -> void:
+	var ends := Vector2(36.95, 44.35)
+	var last_v := 5.9
+	var last_y := eave + 0.18
+	for i in range(1, 7):
+		var t := float(i) / 6.0
+		var v := lerpf(5.9, 19.8, t)
+		var y := eave + 0.18 + sin(t * PI) * 2.34
+		var a := _prosta_office_vertex(ends.x, last_v, last_y)
+		var b := _prosta_office_vertex(ends.y, last_v, last_y)
+		var c := _prosta_office_vertex(ends.y, v, y)
+		var d := _prosta_office_vertex(ends.x, v, y)
+		var normal := (d - a).cross(b - a).normalized()
+		_quad(a, b, c, d, normal, Color("#a0b6c4").darkened(0.12 if i % 2 == 0 else 0.0))
+		for p: Vector2 in [Vector2(ends.x, -1.0), Vector2(ends.y, 1.0)]:
+			var end_normal := Vector3(_a.x * p.y, 0.0, _a.y * p.y)
+			_quad(_prosta_office_vertex(p.x, last_v, eave), _prosta_office_vertex(p.x, v, eave),
+					_prosta_office_vertex(p.x, v, y), _prosta_office_vertex(p.x, last_v, last_y),
+					end_normal, Color("#82959e"))
+		last_v = v
+		last_y = y
+
+
+func _prosta_office_vertex(u: float, v: float, y: float) -> Vector3:
+	var p := _w(u, v)
+	return Vector3(p.x, y, p.y)
+
+
+## Wrap the high slab with office bands and darker glazing in the vertical joints.
+func _prosta_office_elevations(slab: PackedVector2Array) -> void:
+	var step := 3.46
+	for side in 2:
+		if side == 1:
+			kit_front(slab[11], slab[10])
+		for i in 3:
+			var u0 := 0.0
+			var u1 := 0.0
+			var modules: int = PROSTA_OFFICE_NORTH_MODULES[i]
+			var first_row := 0
+			if side == 0:
+				u1 = kit_front(slab[i * 4 + 1], slab[i * 4])
+			else:
+				u0 = PROSTA_OFFICE_SLAB[i * 4][0] - PROSTA_OFFICE_SLAB[0][0]
+				u1 = PROSTA_OFFICE_SLAB[i * 4 + 1][0] - PROSTA_OFFICE_SLAB[0][0]
+				modules = PROSTA_OFFICE_SOUTH_MODULES[i]
+				first_row = 4
+			kit_flat(6.0)
+			for row in range(first_row, 8):
+				kit_ribbon(u0 + 0.24, u1 - 0.24, _g + 10.02 + row * step, 2.72,
+						(u1 - u0 - 0.48) / modules, PROSTA_OFFICE_FRAME, PROSTA_OFFICE_GLASS)
+		for i in 2:
+			var start := 0.0
+			var end := 0.0
+			if side == 0:
+				end = kit_front(slab[i * 4 + 3], slab[i * 4 + 2])
+			else:
+				start = PROSTA_OFFICE_SLAB[i * 4 + 1][0] - PROSTA_OFFICE_SLAB[0][0]
+				end = PROSTA_OFFICE_SLAB[i * 4 + 4][0] - PROSTA_OFFICE_SLAB[0][0]
+			var bottom := 10.02 if side == 0 else 24.12
+			kit_curtain(start + 0.28, end - 0.28, _g + bottom, _g + 37.75, end - start, step,
+					PROSTA_OFFICE_GLASS.darkened(0.1), PROSTA_OFFICE_FRAME, PROSTA_OFFICE_WALL)
+
+	var width := kit_front(slab[0], slab[11])
+	for section: Vector2 in [Vector2(0.25, 9.25), Vector2(width - 9.25, width - 0.25)]:
+		kit_curtain(section.x, section.y, _g + 10.02, _g + 37.7, 1.82, step,
+				PROSTA_OFFICE_GLASS, PROSTA_OFFICE_WALL, PROSTA_OFFICE_FRAME)
+	kit_curtain(9.52, width - 9.52, _g + 10.02, _g + 38.2, 2.8, step,
+			PROSTA_OFFICE_GLASS, PROSTA_OFFICE_FRAME, PROSTA_OFFICE_WALL)
+	# The neighbouring tenements screen the lower east curtain wall.
+	width = kit_front(slab[10], slab[9])
+	_kquad(0.28, width - 0.28, _g + 10.02, _g + 23.83, 0.03, PROSTA_OFFICE_GLASS, M_GLASS)
+	kit_curtain(0.28, width - 0.28, _g + 23.86, _g + 37.7, 4.8, step,
+			PROSTA_OFFICE_GLASS, PROSTA_OFFICE_WALL, PROSTA_OFFICE_FRAME)
+
+	kit_front(PROSTA_OFFICE_ORIGIN, PROSTA_OFFICE_ORIGIN + PROSTA_OFFICE_AXIS)
+	var fronts: Array[PackedVector2Array] = []
+	for wing: Rect2 in PROSTA_OFFICE_WINGS:
+		fronts.append(_lrect(wing))
+	for ring in fronts:
+		width = kit_front(ring[3], ring[2])
+		for u in kit_rhythm(0.5, width - 0.5, [1, 1, 1, 1, 1]):
+			var half := (width - 1.0) * 0.086
+			kit_curtain(u - half, u + half, _g + 10.3, _g + 23.0, half, 4.23,
+					PROSTA_OFFICE_GLASS, PROSTA_OFFICE_FRAME, PROSTA_OFFICE_WALL)
+		for edge in [1, 3]:
+			var a := ring[edge]
+			var b := ring[(edge + 1) % ring.size()]
+			width = kit_front_out(a, b, _out(ring, a, b))
+			kit_curtain(0.19, width - 0.19, _g + 10.1, _g + 23.3, width, 4.4,
+					PROSTA_OFFICE_GLASS.darkened(0.12), PROSTA_OFFICE_FRAME, PROSTA_OFFICE_WALL)
+
+
+## Stone piers frame the Prosta lobby and glazed tall bays at pavement level.
+func _prosta_office_ground(base: PackedVector2Array) -> void:
+	var north_glass := PROSTA_OFFICE_GLASS.darkened(0.08)
+	for edge in [0, 4]:
+		var width := kit_front(base[edge + 1], base[edge])
+		var start := 8.95 if edge == 4 else 0.55
+		var run := width - 0.5
+		var bays := kit_rhythm(start, run, PROSTA_OFFICE_PIER_RHYTHM)
+		for u in bays:
+			var half := (run - start) * 1.5 / 6.75 - 0.17
+			kit_ribbon(u - half, u + half, _g + 4.35, 4.77, 1.18,
+					PROSTA_OFFICE_STONE.lightened(0.09), north_glass)
+			kit_ribbon(u - half, u + half, _g + 0.22, 3.4, 2.85, PROSTA_OFFICE_FRAME, north_glass)
+		if edge == 4:
+			kit_ribbon(0.38, start - 0.45, _g + 0.28, 8.84, 2.25, PROSTA_OFFICE_FRAME, north_glass)
+	var lobby := kit_front(base[3], base[2])
+	_prosta_office_lobby(lobby, 6.85, 3.35)
+
+	for edge in [6, 8, 11]:
+		var width := kit_front(base[(edge + 1) % base.size()], base[edge])
+		if edge == 8:
+			_prosta_office_lobby(width, 5.7, 2.25)
+			continue
+		kit_ribbon(0.32, width - 0.32, _g + 0.26, 8.85, 2.6, PROSTA_OFFICE_FRAME, PROSTA_OFFICE_GLASS)
+		kit_face(0.065)
+		kit_shade(0.36, width - 0.36, _g + 4.45, 0.28, PROSTA_OFFICE_WALL)
+	var east := kit_front(base[6], base[5])
+	kit_ribbon(0.38, east - 0.38, _g + 0.32, 8.81, 4.35, PROSTA_OFFICE_FRAME, PROSTA_OFFICE_GLASS)
+	var west := kit_front(base[0], base[-1])
+	for wing: Vector2 in [Vector2(0.38, 9.22), Vector2(15.63, west - 0.38)]:
+		kit_ribbon(wing.x, wing.y, _g + 4.1, 5.06, 1.88, PROSTA_OFFICE_WALL, PROSTA_OFFICE_GLASS)
+		kit_ribbon(wing.x, wing.y, _g + 0.27, 3.47, 3.12, PROSTA_OFFICE_FRAME, PROSTA_OFFICE_GLASS)
+	kit_shopfront(12.35, _g + 0.25, _g + 3.25, 2.6, PROSTA_OFFICE_FRAME,
+			PROSTA_OFFICE_GLASS, PROSTA_OFFICE_WALL)
+	kit_ribbon(9.66, 15.28, _g + 4.13, 5.08, 2.8, PROSTA_OFFICE_FRAME, PROSTA_OFFICE_GLASS)
+
+
+## Separate the lobby glass from the canopy's shade, and hold the slab on plain piers.
+func _prosta_office_lobby(width: float, canopy_y: float, canopy_depth: float) -> void:
+	var mid := width * 0.5
+	var half := minf(4.1, width * 0.4)
+	for bay: Vector2 in [Vector2(0.36, mid - 2.45), Vector2(mid + 2.45, width - 0.36)]:
+		kit_curtain(bay.x, bay.y, _g + 0.22, _g + canopy_y - 0.57, 3.1, 3.0,
+				PROSTA_OFFICE_GLASS, PROSTA_OFFICE_FRAME, PROSTA_OFFICE_WALL)
+	kit_ribbon(0.36, width - 0.36, _g + canopy_y + 0.24, 9.28 - canopy_y - 0.24, 2.3,
+			PROSTA_OFFICE_FRAME, PROSTA_OFFICE_GLASS)
+	kit_shopfront(mid, _g + 0.18, _g + 3.65, 2.1, PROSTA_OFFICE_FRAME,
+			PROSTA_OFFICE_GLASS, PROSTA_OFFICE_WALL)
+	_kquad(mid - 1.05, mid + 1.05, _g + 0.27, _g + 3.18, 0.085, PROSTA_OFFICE_GLASS, M_PAVILION)
+	kit_canopy(mid, _g + canopy_y, half, canopy_depth, PROSTA_OFFICE_WALL, PROSTA_OFFICE_STONE)
+	for u: float in [mid - half + 0.3, mid + half - 0.3]:
+		var pier := _circle(_w(u, canopy_depth - 0.42), 0.23, 6)
+		_prism(pier, _g - 0.32, _g + canopy_y, PROSTA_OFFICE_WALL, Color.TRANSPARENT)
