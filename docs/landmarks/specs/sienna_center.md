@@ -22,7 +22,7 @@ the nearly straight stretches on the north and south are joined.
 | Open court | Named outline fills the centre, LoD2 has a triangular hole | Angular open court with a rounded-off southwest angle, wing faces continue down to grade | fixed: cut the court through all roofs and line it with walls |
 | Sienna driveway | Included in the north wing outline | The street photo shows paving continuing under the tall glazed recess | fixed: open the passage below 4.65 m from the north street to the court |
 | Setback and crown | LoD2 roof bands near 28, 32 and 34 m | One set-back office belt and a further inset enclosure around the court | fixed: step from 28.1 m to 31.4 m and 33.7 m |
-| Roof equipment | Minor LoD2 roof shapes, no separate named parts | Flat dark roof with silver ventilation banks and small lift housings | fixed: add compact housings and equipment along the three wings |
+| Roof equipment | Minor LoD2 roof shapes, no separate named parts | Flat light-grey roof with silver ventilation banks and small lift housings | fixed: add compact housings and equipment along the three wings |
 | Feniks at (-2050, 376) | h 34.0 m (LoD2), 120 corners, 65 × 53 m, 1601 m² | Pale L and glazed face across Sienna | not ours: separate Feniks site north of Sienna |
 | Apartment slab at (-2046, 349) | h 43.9 m (LoD2), 35 × 21 m, 640 m² | Flat-roof slab just inside Feniks's L | not ours: separate apartment building |
 | Apartments at (-1996, 322) | h 60.4 m (LoD2), 70 × 38 m, 1323 m² | Tower and attached lower wing beyond the Sienna street row | not ours: residential tower and its own podium |
@@ -86,4 +86,4 @@ python3 -I tools/facade_budget.py casement:341 panes:156 ribbon:6:7 curtain:5:13
 | driveway | Open passage with two jamb walls and soffit | About 5.6 m wide, 4.65 m head | Below the Sienna entrance slot | Taupe granite | Drive-through into the court |
 | street | `kit_rhythm`, `kit_casement`, `kit_curtain` | Seven street rows and five slots | All street edges | Charcoal frame and blue-grey glass | Punched granite and vertical glazing |
 | base | `kit_shopfront`, `kit_canopy` | Ground storey | Street edges and glazed entry slots | Taupe, charcoal and glass | Entrances and shops |
-| roof | Two setbacks, `kit_ribbon`, flat roofs and plant boxes | 28.1 to 33.7 m before plant | Around the open court | Slate and silver grey | Office belt and rooftop rim |
+| roof | Two setbacks, `kit_ribbon`, flat roofs and plant boxes | 28.1 to 33.7 m before plant | Around the open court | Light grey and silver | Office belt and rooftop rim |
