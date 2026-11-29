@@ -46,6 +46,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_activity.gd
 
 const Activity := preload("res://scripts/activity.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Tour := preload("res://scripts/tour.gd")
 const Pacer := preload("res://scripts/pacer.gd")
@@ -200,6 +201,7 @@ func _go() -> void:
 	_clock()
 	_closed_story()
 	_story_results()
+	_resume()
 	_cards()
 	_target_and_end()
 	_refusals_and_looks()
@@ -364,6 +366,66 @@ func _story_results() -> void:
 	_expect(said == ["declined", "rang_out", "taken"], "the call's answers: %s" % [said])
 	hud.press(1)
 	_expect(a.invite_id() == "boat", "invite_id(): the questline the call invites to")
+
+
+## "Dokończymy?" (fix-plan v2): a chapter's run marks the save while it runs (any end in the game
+## clears it); a mark left by a closed app brings the friend's call back RESUME_AT s into the next
+## session, and the call says so. The opening (tajny) and plain jobs never mark.
+func _resume() -> void:
+	var intro := {}
+	var hud := _hud()
+	var a := _probe(hud)
+	a.invites["padel"] = ["Padel", "Padel"]
+	a.story_mark = func(id: String, on: bool) -> void: QuestBook.mark_run(intro, id, on)
+	a.story_cut = func(id: String) -> bool: return QuestBook.cut_short(intro, id)
+	a.start()
+	_expect(intro.has(QuestBook.RUN_KEY + "padel"), "a chapter's run marks the save: %s" % [intro])
+	a.finish()
+	_expect(intro.is_empty(), "a finished run clears its mark: %s" % [intro])
+	a.start()
+	a.drop(true)
+	_expect(intro.is_empty(), "a dropped run clears its mark too: %s" % [intro])
+	_expect(not QuestBook.mark_run(intro, "tajny", true) and intro.is_empty(), "the opening never marks")
+	# The app closed mid-run: the mark stays, and a new session's friend calls back early.
+	QuestBook.mark_run(intro, "padel", true)
+	_hour = 12.0
+	_fly = false
+	var b := _probe(hud, "resume")
+	b._next_call = 600.0  # its own first call far off
+	b.invites["padel"] = ["Padel", "Padel"]
+	b.story_mark = a.story_mark
+	b.story_cut = a.story_cut
+	var t := 0.0
+	while b.phase != Activity.Phase.RING and t < Activity.RESUME_AT.y + 2.0:
+		b._process(STEP)
+		t += STEP
+	_expect(b.phase == Activity.Phase.RING, "a chapter cut short rings back by %.0f s (rang at %.1f s)" % [Activity.RESUME_AT.y + 2.0, t])
+	_expect(t >= Activity.RESUME_AT.x - 1.0, "the call back waits about %.0f s first (rang at %.1f s)" % [Activity.RESUME_AT.x, t])
+	_expect(hud.body.begins_with(str(QuestBook.words("resume_call")[0])), "the call back says Dokończymy?: '%s'" % hud.body)
+	hud.press(1)
+	_expect(not QuestBook.cut_short(intro, "padel"), "a declined call back clears the mark: it rings once (%s)" % [intro])
+	QuestBook.mark_run(intro, "padel", true)
+	var m := _probe(hud, "missed")
+	m._next_call = 600.0
+	m.invites["padel"] = ["Padel", "Padel"]
+	m.story_mark = a.story_mark
+	m.story_cut = a.story_cut
+	_run(m, Activity.RESUME_AT.y + 2.0 + m.card_life + 0.5)
+	_expect(not QuestBook.cut_short(intro, "padel"), "a call back nobody answered clears the mark too (%s)" % [intro])
+	var n := _probe(hud, "next")
+	n._next_call = 600.0
+	n.invites["padel"] = ["Padel", "Padel"]
+	n.story_cut = a.story_cut
+	_run(n, Activity.RESUME_AT.y + 2.0)
+	_expect(n.idle(), "the next session after a no: no call back, the friend's own clock")
+	intro[QuestBook.DONE_KEY + "padel"] = 1
+	_expect(not QuestBook.cut_short(intro, "padel"), "a chapter done is never cut short")
+	var c := _probe(hud, "fresh")
+	c._next_call = 600.0
+	c.invites["padel"] = ["Padel", "Padel"]
+	c.story_cut = a.story_cut
+	_run(c, Activity.RESUME_AT.y + 2.0)
+	_expect(c.idle(), "without a mark the first call keeps its own clock")
 
 
 func _clock() -> void:

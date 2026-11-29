@@ -144,6 +144,16 @@ var result := Result.SILVER
 ## What `start` resets `result` to: SILVER, so a lane that never sets it keeps the old behaviour (any
 ## finish counts); NONE for a run that counts only once it reaches its result (the boat race).
 var default_result := Result.SILVER
+## fix-plan v2, "Dokończymy?": the director's (id, on): a story chapter's run starts (true) or ends
+## (false), and the save keeps a mark between (quest_book.gd RUN_KEY). `story_cut` (id) -> bool: that
+## chapter's last run was cut short by a closed app; its friend then calls back RESUME_AT s into the
+## session and the call says so, once: declined or rung out, the mark goes (`_declined`) and the
+## friend's own clock is back (F: no repeated calls).
+var story_mark: Callable
+var story_cut: Callable
+const RESUME_AT := Vector2(25, 40)
+var _marked := ""
+var _resume_seen := false
 ## The last run's questline and result, kept after `finish` clears `run_story` (play_stats.gd's
 ## `chapter_done`, read in the director's `run_ended`).
 var ended_story := ""
@@ -404,6 +414,11 @@ func _process(dt: float) -> void:
 ## Twice a second while idle: is it time to phone? The call that is due waits while the call gate
 ## holds it (`call_waits`), and lets another caller's waiting call go first when this one rang last (`_ring_turn`).
 func _idle_tick(dt: float) -> void:
+	if not _resume_seen:
+		_resume_seen = true
+		if cut_short():
+			_next_call = minf(_next_call, _session + randf_range(RESUME_AT.x, RESUME_AT.y))
+			_log("a chapter cut short last time: the call back comes early")
 	if _session < _next_call or int(_session * 2.0) == int((_session - dt) * 2.0):
 		return
 	if vehicle.is_valid() and bool(vehicle.call()[2]):
@@ -432,6 +447,12 @@ func _ring_turn(story := "?") -> bool:
 		return true
 	_waited = _session
 	return false
+
+
+## The questline this call invites to was cut short last session (a closed app mid-run).
+func cut_short() -> bool:
+	var id := _invite_id()
+	return id != "" and story_cut.is_valid() and bool(story_cut.call(id))
 
 
 ## The questline `id` is finished for good (false for "" and with no `story_closed` wired).
@@ -496,6 +517,10 @@ func _show_ring() -> void:
 		var line := QuestBook.fmt("invite", [quest])
 		pl = (pl + "\n" if pl != "" else "") + str(line[0])
 		en = (en + "\n" if en != "" else "") + str(line[1])
+	if cut_short():  # "Dokończymy?": the last run of this chapter was cut off by a closed app
+		var back := QuestBook.words("resume_call")
+		pl = "%s\n%s" % [back[0], pl]
+		en = "%s\n%s" % [back[1], en]
 	hud.show_call(str(c.get("who", "")), pl, colour, en, str(c.get("face", "")))
 	_own_card()
 	hud.ticker_out()
@@ -545,6 +570,9 @@ func start() -> void:
 	_run_t = 0.0
 	end_how = "ended"
 	run_story = _invite_id()
+	if run_story != "" and story_mark.is_valid():
+		story_mark.call(run_story, true)
+		_marked = run_story
 	result = default_result
 	ended_story = ""
 	ended_result = Result.NONE
@@ -712,6 +740,10 @@ func _call_said(choice: String) -> void:
 ## A run that ends tells the director after `_ended` (a call or an offer turned down does not).
 func _end(cool: float) -> void:
 	var ran := phase == Phase.RUN
+	if _marked != "":  # the run ended in the game, any way: no call back next session
+		if story_mark.is_valid():
+			story_mark.call(_marked, false)
+		_marked = ""
 	hide_status()
 	_card_up = false
 	_hide_own_card()
@@ -766,6 +798,8 @@ func _invite_id() -> String:
 ## QUESTS). Before `_refused`, which may change the state `_invite` reads.
 func _declined() -> void:
 	var id := _invite_id()
+	if cut_short() and story_mark.is_valid():
+		story_mark.call(id, false)  # "Dokończymy?" rings once per mark: a no or a miss lets it go
 	if id != "" and declined.is_valid():
 		declined.call(id)
 

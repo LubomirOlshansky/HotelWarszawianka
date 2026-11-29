@@ -69,6 +69,10 @@ const NEW_KEY := "qnew_"
 const DONE_KEY := "qdone_"
 ## A questline won, not only finished (story_arc.gd's GOLD_KEY, the same key).
 const GOLD_KEY := "qgold_"
+## A story chapter's run under way (fix-plan v2, "Dokończymy?"): set when it starts and cleared when
+## it ends in the game, any way. Still there next session: the app closed mid-run, and the friend
+## calls back early to finish it.
+const RUN_KEY := "qrun_"
 const ICONS := {"kebab": "kebab", "ride": "ride", "call": "rescue", "rescue": "rescue", "sloik": "jars", "lezak": "scooter",
 		"trend": "trend", "mlask": "foodvan", "drop": "drop", "peacock": "peacock", "cassette": "cassette", "garage": "garage", "crawl": "club",
 		"boat": "boat", "rave": "rave", "smola": "club", "tajny": "kebab", "dekalog": "film_tour", "kawa": "coffee", "padel": "padel",
@@ -133,6 +137,28 @@ static func story_facts(defs: Array, clock: Array, intro: Dictionary) -> Array:
 				"open": StoryQuests.open_at(d, float(clock[0]), int(clock[1])), "new": intro.has(NEW_KEY + str(d["id"])),
 				"when": [StoryQuests.when_text(d, true), StoryQuests.when_text(d, false)]})
 	return out
+
+
+## Sets or clears chapter `id`'s run mark (RUN_KEY) in `intro`; true when it changed. Only chapters
+## 2-6 (`resumable`): the opening keeps its own saved stage (tajny_klient.gd).
+static func mark_run(intro: Dictionary, id: String, on: bool) -> bool:
+	if not resumable(id) or intro.has(RUN_KEY + id) == on:
+		return false
+	if on:
+		intro[RUN_KEY + id] = 1
+	else:
+		intro.erase(RUN_KEY + id)
+	return true
+
+
+## Chapter `id`'s last run was cut short by a closed app: its mark survived and it is not done.
+static func cut_short(intro: Dictionary, id: String) -> bool:
+	return resumable(id) and intro.has(RUN_KEY + id) and not intro.has(DONE_KEY + id)
+
+
+## A story chapter after the opening (story_arc.gd: number 2 to 6).
+static func resumable(id: String) -> bool:
+	return StoryArc.number(id) >= 2
 
 
 ## Is questline `id` finished for good (`intro` is wallet.gd's)?
