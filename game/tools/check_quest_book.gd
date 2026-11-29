@@ -36,7 +36,7 @@ const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "qu
 		"v_rival_locked", "col_districts", "col_districts_about", "col_syrenki", "col_syrenki_about",
 		"col_tapes", "col_tapes_about", "col_places", "col_places_about",
 		"story_head", "story_head_done", "v_arc_next", "v_arc_later", "v_arc_gold", "v_arc_silver", "f_arc_hour",
-		"f_arc_result", "arc_again"]
+		"f_arc_result", "arc_again", "napkin_added", "arc_napkin"]
 
 var _problems := 0
 
@@ -132,6 +132,9 @@ func _arc(f: Dictionary) -> void:
 		_expect(not (items[5]["buttons"] as Array).is_empty(), "a chapter with a questline keeps its buttons")
 		_expect(str(items[5]["about"][1]).contains("gold"), "silver asks for gold once more: %s" % [items[5]["about"]])
 		_expect((items[0]["buttons"] as Array).is_empty(), "the opening with no questline here has no button")
+		var nap: Array = QuestBook.StoryArc.napkin("padel")
+		_expect(str(items[1]["about"][1]).begins_with("On the napkin: 2. " + str(nap[1])), "a done chapter shows its friend's napkin line: %s" % [items[1]["about"]])
+		_expect(not str(items[2]["about"][0]).contains("Na serwetce"), "a chapter not done shows no napkin line: %s" % [items[2]["about"]])
 	g["arc"] = []
 	_expect(not QuestBook.tabs(g).any(func(x: Dictionary) -> bool: return x["key"] == "story"), "no arc fact: no STORY tab")
 
