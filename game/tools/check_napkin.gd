@@ -2,10 +2,13 @@ extends SceneTree
 ## The napkin, LISTA (napkin.gd, data/napkin.json; F 2026-11-26), headless, no map. Checks that:
 ## - there are 14 lines with unique ids, a title and a note in Polish and English (at most 70
 ##   characters each), a stop or pass trigger, and a point: every `places` id is a notebook place
-##   (places.json), `latlon`/`xz` points are numbers; nine lines tick in phase 1;
-## - the napkin is shut until story chapter 1 is done (story_arc.gd), then each phase-1 line
-##   ticks at its place at its hour (3 s stopped, or a slow pass), and not outside its hours, not
-##   too fast, not without the Dusk look; phase-2 lines never tick yet;
+##   (places.json), `latlon`/`xz` points are numbers; all 14 tick now (phase 2), three with a price;
+## - the napkin is shut until story chapter 1 is done (story_arc.gd), then each line ticks at its
+##   place at its hour (3 s stopped, or a slow pass), and not outside its hours, not too fast, not
+##   without the Dusk look;
+## - a line with a price asks first (KUP pays and ticks; NIE DZIŚ waits until the car leaves; too
+##   poor, NA ZESZYT ticks for free); out of hours at the place one card offers the clock's jump
+##   (PRZESKOCZ calls skip_to with the opening hour, NIE waits until the car leaves);
 ## - a tick saves the real date in wallet.gd `napkin`, pays the respect once and emits `ticked`.
 ##   godot --headless --path game --script res://tools/check_napkin.gd
 
@@ -65,8 +68,15 @@ func _run() -> void:
 func _check_data(nap: Napkin, nb: Notebook) -> void:
 	if nap.lines.size() != 14:
 		problems.append("%d lines, want 14 (F's 13 places, the cinemas as one, Mazowiecka as one)" % nap.lines.size())
-	if nap.live_count() != 9:
-		problems.append("%d lines tick in phase 1, want 9" % nap.live_count())
+	if nap.live_count() != 14:
+		problems.append("%d lines tick now, want all 14" % nap.live_count())
+	var priced := nap.lines.filter(func(l: Dictionary) -> bool: return int(l.get("price", 0)) > 0).size()
+	if priced != 3:
+		problems.append("%d lines with a price, want 3 (matcha, winyl, pyzy)" % priced)
+	for k: String in ["head", "buy", "buy_poor", "buy_yes", "buy_no", "tab", "tab_note", "closed", "jump_yes", "jump_no"]:
+		var w: Array = nap.word(k, [31])
+		if str(w[0]) == "" or str(w[1]) == "":
+			problems.append("napkin.json cards: no '%s' in Polish and English" % k)
 	var ids := {}
 	for line in nap.lines:
 		var id := str(line.get("id", ""))
@@ -97,6 +107,60 @@ func _check_data(nap: Napkin, nb: Notebook) -> void:
 			problems.append("%s: no place and no point" % id)
 
 
+## Out of hours at the place: one jump card; NIE waits until the car leaves; PRZESKOCZ asks the
+## clock for the opening hour. Never a tick.
+func _check_jump(nap: Napkin, id: String, at: Vector2, slow: float, out: float, look: String) -> void:
+	var asked: Array[float] = []
+	nap.skip_to = func(h: float) -> bool:
+		asked.append(h)
+		return true
+	var s := _state(at, slow, out, look)
+	_stay(nap, s, 4.0)
+	if nap.asking != id or nap.ask_kind != "jump":
+		problems.append("%s: no jump card at %.1f h (asking '%s' %s)" % [id, out, nap.asking, nap.ask_kind])
+	nap.card_pressed(1)
+	_stay(nap, s, 4.0)
+	if nap.asking != "":
+		problems.append("%s: a second card after NIE on the same visit" % id)
+	_leave(nap)
+	_stay(nap, s, 4.0)
+	if nap.asking == id:
+		nap.card_pressed(0)
+	var want := Napkin.open_hour(nap.lines[nap.by_id[id]])
+	if asked.size() != 1 or absf(asked[0] - want) > 0.001:
+		problems.append("%s: PRZESKOCZ asked the clock for %s, want [%.2f]" % [id, asked, want])
+	_leave(nap)
+	nap.skip_to = Callable()
+	if nap.is_done(id):
+		problems.append("%s ticked out of hours through the jump card" % id)
+
+
+## A line with a price: NIE DZIŚ ticks nothing (and asks again only after leaving); too poor,
+## NA ZESZYT ticks it for free (the tick is checked by the caller); with money, KUP pays.
+func _check_buy(nap: Napkin, wallet: Wallet, line: Dictionary, s: Dictionary) -> void:
+	var id := str(line["id"])
+	var price := int(line["price"])
+	wallet.zl = price + 10
+	_stay(nap, s, 4.0)
+	if nap.asking != id or nap.ask_kind != "buy":
+		problems.append("%s: no buy card (asking '%s' %s)" % [id, nap.asking, nap.ask_kind])
+	if nap.is_done(id):
+		problems.append("%s ticked before the buy card" % id)
+	nap.card_pressed(1)
+	_stay(nap, s, 4.0)
+	if nap.asking != "" or nap.is_done(id):
+		problems.append("%s: asked again or ticked after NIE DZIŚ on the same visit" % id)
+	_leave(nap)
+	if id == "pyzy":
+		wallet.zl = 0  # one line on the tab
+	_stay(nap, s, 4.0)
+	nap.card_pressed(0)
+	_leave(nap)
+	var want := 0 if id == "pyzy" else 10
+	if wallet.zl != want:
+		problems.append("%s: %d zł left after KUP, want %d" % [id, wallet.zl, want])
+
+
 ## The hour in the middle of [a, b] (wrapping midnight), and one outside it.
 static func hours_in_out(h: Array) -> Array[float]:
 	var a := float(h[0])
@@ -111,10 +175,18 @@ func _state(at: Vector2, kmh: float, hour: float, look := "Day") -> Dictionary:
 
 
 func _run_ticks(nap: Napkin, s: Dictionary, secs: float) -> void:
+	_stay(nap, s, secs)
+	_leave(nap)
+
+
+func _stay(nap: Napkin, s: Dictionary, secs: float) -> void:
 	var t := 0.0
 	while t < secs:
 		nap.tick(s, 0.5)
 		t += 0.5
+
+
+func _leave(nap: Napkin) -> void:
 	nap.tick(_state(Vector2(-90000, -90000), 0.0, 14.0), 0.5)  # leave: a stop starts again
 
 
@@ -144,11 +216,6 @@ func _check_ticks(nap: Napkin, wallet: Wallet, ticks: Array[String]) -> int:
 			hour = io[0]
 			out = io[1]
 		var look := str(t.get("look", "Day"))
-		if not Napkin.is_live(line):
-			_run_ticks(nap, _state(at, slow, hour, look), 6.0)
-			if nap.is_done(id):
-				problems.append("%s: a phase-2 line ticked" % id)
-			continue
 		# Not outside its hours, not without its look, not too fast for a pass, not after 1 s.
 		if out >= 0.0:
 			_run_ticks(nap, _state(at, slow, out, look), 6.0)
@@ -166,8 +233,13 @@ func _check_ticks(nap: Napkin, wallet: Wallet, ticks: Array[String]) -> int:
 			_run_ticks(nap, _state(at, 0.0, hour, look), 1.0)
 			if nap.is_done(id):
 				problems.append("%s ticked after 1 s stopped" % id)
+		if out >= 0.0:
+			_check_jump(nap, id, at, slow, out, look)
 		var before := wallet.respect
-		_run_ticks(nap, _state(at, slow, hour, look), 4.0)
+		if int(line.get("price", 0)) > 0:
+			_check_buy(nap, wallet, line, _state(at, slow, hour, look))
+		else:
+			_run_ticks(nap, _state(at, slow, hour, look), 4.0)
 		if not nap.is_done(id):
 			problems.append("%s did not tick at its place at %.1f h (%s)" % [id, hour, t])
 			continue
