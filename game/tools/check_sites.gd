@@ -34,6 +34,7 @@ const BUDGET := {
 		"wola_center": 5500, "v_tower": 4300,
 		"sienna_center": 3000, "feniks": 2250,
 		"prosta_office": 3000,
+		"dosir": 1200, "szpital_praski": 3000,
 		"nik": 5000, "hotel_saski": 5000, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
 		"hotel_kasztel": 400, "hotel_canaletto": 400, "hotel_starowka": 400, "polonia": 1450, "ujazdowski": 1650, "sobieski": 1500,
 		"zamek": 24500, "arkady": 2400, "kino_muranow": 11000, "intraco": 3000, "dekalog_estate": 18000, "inflancka_pools": 1000, "zamkowy": 2900,
@@ -44,7 +45,7 @@ const BUDGET := {
 		"ambasada_wegier": 2800, "leszczynskich": 2800, "szelechowa": 2800, "wielopolskich": 2400,
 		"ministerstwo_sprawiedliwosci": 5000, "witos": 700, "pomnik_ak": 1300,
 		"kancelaria_senatu": 4500, "wolf_nullo": 3000, "karskich": 4500, "lindelfelda": 5500,
-		"prymasowski": 7000, "jablonowskich": 7500, "biskupow_krakowskich": 5000, "archiwum_agad": 6000, "gmach_chemii": 7500, "itc": 5500}  # itc raised to 5500 for 3D Tiles courtyard industrial hall and skylight strips
+		"prymasowski": 7000, "jablonowskich": 7500, "biskupow_krakowskich": 5000, "archiwum_agad": 8500, "gmach_chemii": 7500, "itc": 5500}  # 8,500: the Kilińskiego wing joined archiwum_agad (spec). itc raised to 5500 for 3D Tiles courtyard industrial hall and skylight strips
 ## The Królewska edge's skins: key -> a point in a building the skin must cover.
 const SKINNED := {"departament": Vector2(-596.0, -702.0)}
 ## Words no card may hold (the hotel's real brand and name).
@@ -116,7 +117,7 @@ func _centre(flat: Array) -> Vector2:
 
 func _check_zones(marks, data: Dictionary) -> void:
 	for s: Dictionary in marks.sites:
-		if s["key"] in ["muzeum", "metropolitan"] and s.has("skin"):
+		if s["key"] in ["muzeum", "metropolitan", "dosir", "szpital_praski"] and s.has("skin"):
 			problems.append("%s: still a skin site, not a model" % s["key"])
 	var dropped := 0
 	var kept := 0
@@ -129,10 +130,10 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (Rect2(-871.0, -776.0, 11.0, 15.0).has_point(c) and float(bld["h"]) < 7.0) \
 				or (str(bld["c"]) in ["#9cafb3", "#a9adb2"] and Rect2(-870, -1000, 130, 120).has_point(c)) \
 				or (str(bld.get("kind", "")) == "roof" and Rect2(-735, -670, 20, 15).has_point(c)) \
-				or name in ["Zachęta", "Pałac Prezydencki"] \
+				or name in ["Zachęta", "Pałac Prezydencki", "DOSIR \"Prawy Brzeg\"", "Budynek A"] \
 				or (name == "Kościół Świętej Trójcy" and Rect2(-880, -535, 50, 55).has_point(c))
 		var want_keep := (name == "Krzyż Papieski") or (str(bld.get("kind", "")) == "garage" and Rect2(80, 260, 40, 25).has_point(c)) \
-				or name in ["Pałac Potockich", "Teatr Narodowy"] \
+				or name in ["Pałac Potockich", "Teatr Narodowy", "Szpitalny Oddział Ratunkowy", "Przychodnia przyszpitalna"] \
 				or (str(bld.get("kind", "")) == "outbuilding" and Rect2(-735, -610, 25, 15).has_point(c))
 		if want_drop:
 			dropped += 1
@@ -150,6 +151,14 @@ func _check_zones(marks, data: Dictionary) -> void:
 		problems.append("metropolitan: a model centred in its courtyard (the LoD2 run) would stay")
 	if not marks.replaces(Vector2(-720.0, -638.0)):
 		problems.append("wiktoria: a model centred in the hotel's plot (the LoD2 run) would stay")
+	# LoD2 uses each run's bounds centre, including the one across the hospital's curved street wall.
+	for at: Vector2 in [Vector2(803.17, -1771.39), Vector2(347.58, -1947.60)]:
+		if not marks.replaces(at):
+			problems.append("Praga: the LoD2 run at %s would stay" % at)
+	for at: Vector2 in [Vector2(858.58, -1752.24), Vector2(260.32, -1907.82),
+			Vector2(365.94, -1915.01), Vector2(376.35, -1903.09)]:
+		if marks.replaces(at):
+			problems.append("Praga: the neighbouring LoD2 run at %s would be dropped" % at)
 	if dropped < 3 or kept < 3:
 		problems.append("the zone test found %d buildings to drop and %d to keep (map changed?)" % [dropped, kept])
 	print("check_sites: zones: %d buildings dropped under the sites, %d neighbours kept" % [dropped, kept])
@@ -221,6 +230,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_gpxz(s)
 		"centrum_praha":
 			marks._build_centrum_praha(s)
+		"dosir":
+			marks._build_dosir(s)
+		"szpital_praski":
+			marks._build_szpital_praski(s)
 		"targowa33a":
 			marks._build_targowa33a(s)
 		"rainbow_center":

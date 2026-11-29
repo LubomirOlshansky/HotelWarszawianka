@@ -7542,6 +7542,14 @@ const AG_FRONT_H := 15.0                # palace front wing eaves height
 const AG_FRONT_ROOF_H := 6.0            # front wing red tile hipped roof rise (ridge 21.0 m)
 const AG_WING_H := 13.0                 # courtyard wings eaves height
 const AG_WING_ROOF_H := 4.0             # courtyard wings grey-green metal roof rise (ridge 17.0 m)
+const AG_KIL_WALL := Color("#9f7d78")   # dusty mauve render of the Kilińskiego wing (3D Tiles 2026-11-29)
+const AG_KIL_PLINTH := Color("#7d6c66") # its darker socle
+const AG_KIL_TRIM := Color("#d9d0c5")   # its pale cornice, string course and window frames
+const AG_ZINC := Color("#b4bcc0")       # pale zinc mansard of the Kilińskiego wing (3D Tiles)
+const AG_KIL_H := 11.6                  # Kilińskiego wing eaves (LoD2 walls 11-12 m)
+const AG_KIL_CURB := 3.0                # its steep lower mansard rise (to 14.6 m)
+const AG_KIL_TOP := 4.4                 # its whole mansard rise (top 16.0 m, LoD2 15-16 m)
+const AG_KIL_BOX := [-1030.0, -1795.0, -1012.0, -1780.0]  # the box the wing's mapped part centres in
 
 
 ## Finds Archiwum Główne Akt Dawnych's OSM outline and registers the `archiwum_agad` site with a
@@ -7554,9 +7562,24 @@ func _find_archiwum_agad() -> void:
 	var zone := _largest(Geometry2D.offset_polygon(raw, 0.5, Geometry2D.JOIN_MITER))
 	if zone.size() < 3:
 		zone = raw
-	_add_site("archiwum_agad", [zone])
+	# The zinc-roofed Kilińskiego wing closing the yard's south-east end is its own mapped part
+	# (24 corners, 10.9 m, "apartments"): read it by its centre and make it part of the site.
+	var kil := PackedVector2Array()
+	var box := _lpoly_world_box(AG_KIL_BOX)
+	var kil_parts := _parts_in(box, func(b: Dictionary) -> bool:
+			return _pts(b["p"]).size() >= 16 and float(b.get("h", 0.0)) < 13.0)
+	if kil_parts.is_empty():
+		push_error("archiwum_agad: the Kilińskiego wing's mapped part is missing near (-1021, -1788)")
+	else:
+		kil = _pts(kil_parts[0]["p"])
+	var zones: Array = [zone]
+	if kil.size() >= 3:
+		var kz := _largest(Geometry2D.offset_polygon(kil, 0.5, Geometry2D.JOIN_MITER))
+		zones.append(kz if kz.size() >= 3 else kil)
+	_add_site("archiwum_agad", zones)
 	if not sites.is_empty() and sites[-1]["key"] == "archiwum_agad":
 		sites[-1]["raw"] = raw
+		sites[-1]["kil"] = kil
 		sites[-1]["replaces_photo_front"] = "b1828"
 
 
@@ -7581,6 +7604,9 @@ func _build_archiwum_agad(site: Dictionary) -> void:
 	_ag_roofs(m, g)
 	_ag_courtyard(m, g)
 	_collide(raw)
+	var kil: PackedVector2Array = site.get("kil", PackedVector2Array())
+	if kil.size() >= 3:
+		_ag_kilinskiego(kil, raw)
 	_mode = M_STONE
 
 
@@ -8081,4 +8107,67 @@ func _ag_courtyard(m: Dictionary, g: float) -> void:
 		_varso_tree(_w(cu, cv), g + 0.06, float(tr[2]), float(tr[3]))
 
 
+
+
+## A rectangle in world metres [x0, z0, x1, z1] as a polygon, for `_parts_in`.
+func _lpoly_world_box(b: Array) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(b[0], b[1]), Vector2(b[2], b[1]), Vector2(b[2], b[3]), Vector2(b[0], b[3])])
+
+
+## Builds the Kilińskiego wing of the Archiwum (shape from 3D Tiles and LoD2, 2026-11-29): an L of
+## three storeys in dusty mauve render on its own mapped outline, eaves at 11.6 m, a pale zinc
+## mansard (steep to 14.6 m, then to 16.0 m) with a dormer over every third bay, framed first-floor windows in the
+## lean kit on every long face (not the walls it shares with the palace's outline), and its own
+## collision.
+func _ag_kilinskiego(raw: PackedVector2Array, palace: PackedVector2Array) -> void:
+	var ring := kit_ccw(raw)
+	var g := _ground_under(ring)
+	_g = g
+	_mode = M_STONE
+	var none := Color(0, 0, 0, 0)
+	var eave := g + AG_KIL_H
+	_prism(ring, g - 0.5, eave, AG_KIL_WALL, none, M_STONE)
+	kit_ledge_ring(ring, g - 0.4, 1.0, AG_KIL_PLINTH, 0.08)
+	kit_ledge_ring(ring, g + 3.95, 0.2, AG_KIL_TRIM, 0.08)
+	kit_cornice_ring(ring, eave - 0.45, AG_KIL_TRIM, 0.45, 0.45)
+	# The zinc mansard: a steep lower slope and a low upper one to a flat top.
+	var m1 := _inset_ring(ring, 1.1)
+	var m2 := _inset_ring(ring, 2.3)
+	_slope(ring, ring, eave, m1, eave + AG_KIL_CURB, AG_ZINC)
+	_slope(ring, m1, eave + AG_KIL_CURB, m2, eave + AG_KIL_TOP, AG_ZINC.lightened(0.06))
+	_cap(m2, eave + AG_KIL_TOP, AG_ZINC.darkened(0.04))
+	# Windows on every face longer than 8 m (the short jogs stay plain): three storeys, about 3.3 m bays, framed casements on
+	# the two lower storeys and plain panes in the top one; a dormer over every second bay.
+	var sills: Array[float] = [g + 1.25, g + 4.75, g + 8.15]
+	var n := ring.size()
+	var c_idx := 0
+	for i in n:
+		var a := ring[i]
+		var b := ring[(i + 1) % n]
+		var ln := a.distance_to(b)
+		if ln < 8.0:
+			continue
+		# A wall on the palace's outline is a party wall: no windows on it.
+		var mid := (a + b) * 0.5
+		var shared := false
+		for k in palace.size():
+			var pc := Geometry2D.get_closest_point_to_segment(mid, palace[k], palace[(k + 1) % palace.size()])
+			if pc.distance_to(mid) < 1.0:
+				shared = true
+				break
+		if shared:
+			continue
+		var out := _out(ring, a, b)
+		var wf := kit_front_out(a, b, out)
+		var bays := maxi(1, int(round((wf - 1.6) / 3.3)))
+		var cols := _spread(0.8 + (wf - 1.6) / float(bays) * 0.5, wf - 0.8 - (wf - 1.6) / float(bays) * 0.5, bays)
+		for c in cols.size():
+			kit_casement(float(cols[c]), sills[1], 2.05, 0.62, AG_KIL_TRIM, _ag_glass(c_idx + c, 1), Bars.CROSS, false)
+		kit_panes(cols, [sills[0]], 1.24, 2.05, AG_GLASS, 0.06)
+		kit_panes(cols, [sills[2]], 1.24, 1.85, AG_GLASS, 0.06)
+		for c in range(1, cols.size(), 3):
+			var at := a.lerp(b, float(cols[c]) / wf) - out * 0.55
+			kit_dormer(at, out, eave + 0.6, AG_ZINC.lightened(0.10), AG_KIL_TRIM, AG_GLASS)
+		c_idx += cols.size()
+	_collide(raw)
 

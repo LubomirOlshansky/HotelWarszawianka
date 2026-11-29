@@ -374,6 +374,8 @@ const BUDGET := {
 	"florian": 2480,
 	"bazar": 2210,
 	"centrum_praha": 4000,
+	"dosir": 1200,
+	"szpital_praski": 3000,
 	"targowa33a": 3000,
 	"rainbow_center": 2500,
 	"pod_sowami": 3500,
@@ -390,7 +392,7 @@ const BUDGET := {
 	"prymasowski": 7000,
 	"jablonowskich": 7500,
 	"biskupow_krakowskich": 5000,
-	"archiwum_agad": 6000,
+	"archiwum_agad": 8500,  # 8,500 from 29 Nov: the Kilińskiego zinc wing joins the site (plan 5,418 + about 2,400)
 	"mansjonaria": 2700,  # 2026-11-26: the buttressed house by the oak modelled whole (measured 2458)
 	"nikidw": 2400,  # 2026-11-26: the Institute modelled whole: 12-bay two-storey arcade, wings, hipped roofs (measured 2268)
 	"arkady": 2600,
