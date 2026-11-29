@@ -310,7 +310,7 @@ as `kit_balcony_run` every floor or every second floor. Draw calls do not change
 one mesh in the shared building material.
 
 **The facade sheet is the look gate.** `tools/closeups.sh KEY` renders the four sides at the
-driving camera's zoom, by day, at dusk and at night, on one sheet
+driving camera's zoom, by day, at dusk, at night (Evening) and in the dead of night, on one sheet
 (`shots/closeups_KEY/KEY_closeups.png`, about two minutes; `--rain` adds a wet night row). Put
 each day tile beside the Street View of the same side and each night tile beside the night photo
 (or the spec's family when there is none), and answer seven questions; a "no" is fixed before

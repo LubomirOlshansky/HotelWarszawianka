@@ -303,7 +303,8 @@ kind repeated across the whole map gets one MultiMesh. No new node, material or 
   the sides that need a closer look. A kept skin (a SKINS entry, LoD2's mass recoloured) works the same:
   the sheet shows its LoD2 building alone, in the skin.
 - **The facade sheet is the second look**: `tools/closeups.sh KEY` (about two minutes) renders
-  the four sides at the driving camera's zoom in three rows, **day, dusk and night**, on
+  the four sides at the driving camera's zoom in four rows, **day, dusk, night (Evening) and dead
+  of night (01:00 to 05:00: offices empty, a few flats lit, crowns and floods still on)**, on
   `shots/closeups_KEY/KEY_closeups.png` (`--rain` adds a wet night row: use it for L3 sites and
   street fronts). The turntable shows the model 250 px wide: right for massing and the roof,
   blind to windows; its **night row** (the low ring at night) shows the light elements from
@@ -377,7 +378,7 @@ SHAPE FIRST paragraph:
 > (`M_LAMP` strips, `M_PAVILION` lobby glass, the stone floodlight of `FLOODLIT_SITES`, neon
 > signs); a row whose kit call does not exist yet is left for Part B and named in the report.
 > Write the `Profile:` beside the site's `kit_flat` call as a comment. Run `tools/closeups.sh
-> KEY` (rows day, dusk, night) and `tools/turntable.sh KEY` (its night row) and answer questions
+> KEY` (rows day, dusk, night, dead of night) and `tools/turntable.sh KEY` (its night row) and answer questions
 > 5 to 7 of docs/design/facade-kit.md section 9 in the report: from the night tile alone, could
 > you name the building; does every light element show; is the ladder kept (lamps and letters,
 > then windows, then floodlit wall, then ground).

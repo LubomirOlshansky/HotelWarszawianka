@@ -10,8 +10,10 @@
 # the side across (46 m: the driving camera's zoom), aimed at the middle of that side, 10 m up or
 # half the height when lower: yaw 0, 90, 180, 270, one row per hour. The rows (night build plan,
 # 2026-11-29, Part A3): day, dusk (the low sun: which face goes gold, which glass mirrors the
-# sky), night (the spec's "Night and hours": every light element in its colour and place).
-# --rows= picks them (day, dusk, night, rain; --rows=day,night is the sheet before 29 Nov);
+# sky), night (the spec's "Night and hours": every light element in its colour and place, at
+# Evening: a fixed look pins it), dead (the same night at 01:00 to 05:00: offices empty, a few
+# flats lit; crowns, floods and letters stay on).
+# --rows= picks them (day, dusk, night, dead, rain; --rows=day,night is the sheet before 29 Nov);
 # --rain adds a wet night row (for L3 sites and street fronts: what the street reflects).
 # --at=X,Z aims somewhere else (a long site's far wing, one tower of a group). Output in DIR
 # (default shots/closeups_KEY/): the single PNGs (KEY_ROW_YAW.png) and KEY_closeups.png, whose
@@ -26,7 +28,7 @@ GAME=$ROOT/game
 GODOT=${GODOT:-godot}
 FRAME=30
 
-key=""; out=""; span=46; at=""; extra=(); rows=(day dusk night); rain=0
+key=""; out=""; span=46; at=""; extra=(); rows=(day dusk night dead); rain=0
 jobs_max=${CLOSEUPS_JOBS:-3}
 while (( $# )); do
 	case $1 in
@@ -46,7 +48,7 @@ done
 [[ $key =~ ^[a-z0-9_]+$ ]] || { print -r -- "KEY '$key' is not a site key"; exit 2; }
 (( rain )) && (( ! ${rows[(I)rain]} )) && rows+=(rain)
 for r in $rows; do
-	[[ $r == (day|dusk|night|rain) ]] || { print -r -- "unknown row '$r' (day, dusk, night, rain)"; exit 2; }
+	[[ $r == (day|dusk|night|dead|rain) ]] || { print -r -- "unknown row '$r' (day, dusk, night, dead, rain)"; exit 2; }
 done
 [[ -z $out ]] && out=$ROOT/shots/closeups_$key
 [[ $out == /* ]] || out=$PWD/$out
@@ -93,6 +95,7 @@ done
 row_flags() {
 	case $1 in
 		rain) print -r -- "--time=night --weather=rain" ;;
+		dead) print -r -- "--time=night --night-share=0.06,0.03,0.15" ;;
 		*) print -r -- "--time=$1" ;;
 	esac
 }
