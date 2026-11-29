@@ -6,7 +6,8 @@
 #
 #   quick      no map needed, not even the sector split (game/map/index.json): the quick job has
 #              only what is committed; every code and content change (~8 min together)
-#   smoke      the prebuilt city (the phone's path) and the short map checks (~8 min after the bake)
+#   smoke      the prebuilt city (the phone's path) and the short map checks (~25 min)
+#   smokelong  smoke's three long steps, a shard of their own (finite, lanedrive, drift-quest; ~31 min)
 #   roads      road rules and the runtime drive (full set only)
 #   water      the runtime water check, a shard of its own (full set only)
 #   ground     drape and ground (full set only)
@@ -61,7 +62,7 @@ districts            quick
 drape                ground
 drift                quick
 drift-event          quick
-drift-quest          smoke     slow
+drift-quest          smokelong slow
 drift-run            runs      slow
 drive                roads
 drive-prebuilt       smoke     slow
@@ -76,7 +77,7 @@ facadekit            quick
 fakes                quick
 fans                 quick
 feedback             quick
-finite               smoke
+finite               smokelong
 first10              quick
 first10-run          local     slow
 firstlife            runs
@@ -111,7 +112,7 @@ ladder               quick
 landmarks            landmarks
 laneassist           quick
 lanechanges          quick
-lanedrive            smoke     slow
+lanedrive            smokelong slow
 lanedrive-grounded   local     slow
 language             smoke
 life                 quick
