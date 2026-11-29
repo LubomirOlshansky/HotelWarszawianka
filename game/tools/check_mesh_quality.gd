@@ -234,6 +234,7 @@ const BUDGET := {
 	"mostowski": 7000,  # the palace, portico and three open courts
 	"hotel_saski": 5000,  # the whole hotel, its courtyard and roof dormers
 	"muzeum_niepodleglosci": 5000,
+	"muzeum_etnograficzne": 4400,
 	"powszechny": 6000,
 	"city_gate": 3500,
 	"meridian": 3500,
