@@ -2208,52 +2208,58 @@ func _buw_hash(a: float, b: float) -> float:
 
 # --- Centrum Nauki Kopernik ---------------------------------------------------------------------
 
-## The Copernicus Science Centre on Wybrzeże Kościuszkowskie (RAr-2, opened 2010; spec
-## docs/landmarks/specs/kopernik.md, 2026-11-01, the Mac's photo check the same day): one long
-## block over the Wisłostrada tunnel, as big as its outline and as tall as GUGiK's LoD2 roof
-## (13 m over the street; OSM says 7.6). Its fronts are vertical panel strips in warm, varied
-## tones (dusty rose, beige-grey, grey, a few copper-red), cut by tall slits and multi-storey
-## glazed bays, some of them slanted; the south-east end is glass behind a light steel frame of
-## galleries and stairs. A dark strip cantilevers over the court on the planetarium's side; the
-## river corner hangs over a glazed ground floor (OSM's part from 3.3 m); the west corner and
-## the link to the planetarium are low glass wings. The roof is a garden: meandering paths
-## round mixed beds, seven concrete skylight craters, a teal glass strip, a glass pavilion.
-## Beside it the planetarium (2011): a copper-red faceted drum with leaning walls, its roof
-## edge level with the block's, a chamfered ring round a glazed clerestory and a white dome.
-const KOP_ROOF := 13.0           # the roof over the street on the city side (LoD2)
-const KOP_LIFT := 5.0            # the river corner's soffit over its own ground (OSM 3.3 of 7.6, scaled)
-const KOP_LOW := 4.5             # the low glass wings over the street
-const KOP_CANTI := 8.0           # the cantilever's soffit over the street
-const KOP_CANTI_DEPTH := 12.0
-const KOP_PLANET_RISE := 0.8     # the planetarium's roof edge over the block's roof
-const KOP_PATH_AXIS := Vector2(0.6248, 0.7810)  # along the block, to the south-east
-const KOP_STRIPS := ["#9b7d78", "#c8beb3", "#8f8984", "#a8908a", "#bdb2a6", "#87736e", "#b49f97"]
+## Plan datum at the street corner. U runs down the street, V toward the river.
+## The six roof corners straighten the named map outline where the low link joins it.
+const KOP_ORIGIN := Vector2(259.6, -887.6)
+const KOP_AXIS := Vector2(0.6248, 0.7810)
+const KOP_BODY := [[0.0, 0.0], [130.0, 0.4], [130.0, 49.7], [53.0, 49.7], [50.0, 100.5], [0.4, 100.2]]
+const KOP_ROOF := 13.0
+const KOP_PANELS := [Color("#ba8982"), Color("#a17670"), Color("#8f645f"),
+		Color("#be958d"), Color("#c4b2a9"), Color("#9d908c")]
+const KOP_FRAME := Color("#c5c2b9")
+const KOP_MULLION := Color("#a5a9a4")
+const KOP_GLASS := Color("#688187")
+const KOP_SPANDREL := Color("#38444a")
+const KOP_DARK := Color("#473839")
+const KOP_RUST := Color("#a24f42")
+const KOP_DRUM := Color("#ae5149")
+const KOP_RIM := Color("#cbc5b9")
+const KOP_DECK := Color("#b8b3a9")
+const KOP_TEAL := Color("#3f7978")
+const KOP_CONCRETE := Color("#c9c0ad")
+const KOP_WELL := Color("#283137")
+const KOP_BEDS := [Color("#788859"), Color("#849144"), Color("#a8a452"),
+		Color("#66784d"), Color("#9f8b60"), Color("#865b56"), Color("#9aa68a")]
+const KOP_DOME := Color("#edede7")
 
-const KOP_COPPER := Color("#a24a36")
-const KOP_COPPER_DARK := Color("#8e3b2c")
-const KOP_FACET := Color("#6f2e24")
-const KOP_PANEL := Color("#7d6f6a")  # the parapet, the soffits
-const KOP_WINDOW := Color("#3b4347")
-const KOP_LIT := Color("#8fa3a8")    # glass walls lit at night
-const KOP_TEAL := Color("#5f9c98")
-const KOP_STEEL := Color("#d9dad6")
-const KOP_DARK := Color("#3f3936")   # the cantilever
-const KOP_DECK := Color("#c2bfb7")   # the roof's paths
-const KOP_CONCRETE := Color("#d3c9b6")
-const KOP_SKYGLASS := Color("#2f3a40")
-const KOP_KERB := Color("#9c968b")
-const KOP_BEDS := ["#6f9a4c", "#87a659", "#b39a5a", "#4f6b3a", "#7ea052"]
-const KOP_DOME := Color("#eeeeea")
-## The roof's seven raised features, from the Mac's re-check against the orthophoto: (u along the
-## block to the south-east, v across it to the city side, both in metres from the world origin in
-## the KOP_PATH_AXIS frame; radius; kind 0 a hexagonal crater with a dark glazed centre, 1 the
-## crater with the glazed pyramid, 2 a dark octagonal stair and lift head). The wide north part
-## (roof inset u -528..-484, v -854..-760) holds two big craters 24 m in from the river wall and,
-## 39 m further to the city, a row of three kept just clear of the planetarium notch's corner;
-## the south wing (u -484..-404, v -803..-760) two more down its middle, 55 m apart.
-const KOP_CRATERS := [Vector4(-518.5, -834.0, 7.8, 0), Vector4(-493.5, -834.0, 7.8, 0),
-		Vector4(-519.5, -795.0, 7.0, 0), Vector4(-503.0, -795.0, 7.5, 1), Vector4(-488.0, -795.0, 4.5, 2),
-		Vector4(-467.0, -781.5, 7.0, 0), Vector4(-412.0, -781.5, 6.0, 0)]
+## The 24 groups across the street front in h045. The hall is group 3. Openings
+## after the hall alternate blind panels, slits, straight bays and leaning bays.
+const KOP_CITY_WIDTHS := [3, 4, 26, 4, 7, 4, 5, 7, 3, 5, 4, 6, 3, 4, 6, 4, 3, 5, 4, 6, 4, 4, 5, 4]
+const KOP_CITY_BAYS := [0, 1, 5, 0, -3, 1, 2, 3, 0, -3, 2, 4, 0, -3, 4, 1, 0, 3, 2, 4, 1, 2, -3, 1]
+const KOP_COURT_WIDTHS := [4, 3, 5, 2, 5, 7, 3, 4, 5, 3, 4, 6, 3, 4, 5, 3, 6, 5]
+const KOP_COURT_BAYS := [0, 1, 0, 2, 1, -3, 0, 2, 0, 1, 4, 0, 1, 2, 3, 0, 4, 1]
+const KOP_RETURN_WIDTHS := [3, 4, 4, 2, 6, 3, 4]
+const KOP_RETURN_BAYS := [0, 1, 3, 0, 4, -3, 1]
+
+## Roof craters, from the street side of the crossbar toward the river, then along
+## the long wing. U, V, radius and turn are in the roof's frame.
+const KOP_CRATERS := [Vector4(17, 13, 8.0, 0.18), Vector4(17, 32, 8.4, 0.8),
+		Vector4(23, 64, 8.8, 0.48), Vector4(23, 86, 8.8, -0.22),
+		Vector4(84, 19, 7.8, 1.04), Vector4(111, 12, 6.4, 0.42)]
+## Planting bands have their two side limits followed by the breaks along the band.
+## The crossbar bands run riverward. The stem bands run down the long wing.
+const KOP_CROSS_BEDS := [
+		[2.1, 9.3, 2, 12, 23, 37, 46, 65, 82, 98],
+		[10.0, 23.5, 3, 12, 23, 40, 51, 59, 73, 85, 98],
+		[24.6, 35.2, 2, 18, 28, 42, 54, 69, 79, 98],
+		[36.5, 47.6, 2, 15, 25, 36, 50, 61, 69, 83, 97],
+]
+const KOP_STEM_BEDS := [
+		[2.2, 11.5, 50, 65, 75, 91, 106, 116, 128],
+		[12.0, 23.3, 50, 63, 73, 90, 102, 114, 128],
+		[24.1, 35.5, 50, 57, 72, 83, 98, 113, 127],
+		[36.5, 47.6, 50, 61, 79, 92, 105, 116, 128],
+]
 
 
 func _find_kopernik() -> void:
@@ -2271,479 +2277,424 @@ func _find_kopernik() -> void:
 	for bld in _parts_in(outline, func(b2: Dictionary) -> bool: return float(b2["h"]) > float(b2["mh"])):
 		var q := _pts(bld["p"])
 		if float(bld["h"]) < 5.0:
-			low.append(q)  # the west corner's wing, the link to the planetarium
+			low.append(q)
 		elif float(bld["mh"]) > 1.0:
-			site["lifted"] = q  # the river corner, on its glazed ground floor
+			site["lifted"] = q
 	site["low"] = low
+
+
+func _kop_frame_plan() -> void:
+	_o = KOP_ORIGIN
+	_a = KOP_AXIS.normalized()
+	_b = Vector2(_a.y, -_a.x)
 
 
 func _build_kopernik(site: Dictionary) -> void:
 	var outline: PackedVector2Array = site["ring"]
 	_g = _ground_under(outline)
-	var g := _g
 	var street := -INF
 	for q in outline:
 		street = maxf(street, map.terrain_height(q.x, q.y))
 	var top := street + KOP_ROOF
-	# The block: the outline less its low wings, straightened.
-	var body := outline
-	for q: PackedVector2Array in site.get("low", []):
-		var cut := _largest(Geometry2D.clip_polygons(body, q))
-		if cut.size() >= 3:
-			body = cut
-	body = _simplify(body, 0.8)
-	var planet: PackedVector2Array = site.get("planet", PackedVector2Array())
-	# The river corner hangs over its ground floor: `under` stands on the ground, `hang` is the
-	# corner over the soffit (the two split the block's fronts between them exactly).
-	var lifted: PackedVector2Array = site.get("lifted", PackedVector2Array())
-	var under := body
-	var hang := PackedVector2Array()
-	var soffit := top
-	if lifted.size() >= 3:
-		var rest := _largest(Geometry2D.clip_polygons(body, lifted))
-		var over := _largest(Geometry2D.clip_polygons(body, rest)) if rest.size() >= 3 else PackedVector2Array()
-		if rest.size() >= 3 and over.size() >= 3 and absf(_area(over)) > 50.0:
-			under = rest
-			hang = over
-			soffit = minf(_ground_under(lifted) + KOP_LIFT, top - 4.0)
-	_mode = M_STONE
-	for i in under.size():
-		var a := under[i]
-		var b := under[(i + 1) % under.size()]
-		var mid := (a + b) * 0.5
-		var out := _out(under, a, b)
-		if _kop_edge_dist(body, mid) < 0.3:
-			var glass := out.dot(KOP_PATH_AXIS.normalized()) > 0.8 and a.distance_to(b) > 20.0
-			_kop_front(a, b, out, g - 0.4, top, map.terrain_height(mid.x, mid.y), i, glass)
-			if glass:
-				_kop_frame(a, b, out, street, top)
-		else:
-			# set back under the overhang: the glazed ground floor, lit at night
-			_mode = M_PAVILION
-			_wall(a, b, g - 0.4, soffit, out, KOP_LIT)
-			_mode = M_STONE
-	for i in hang.size():
-		var a := hang[i]
-		var b := hang[(i + 1) % hang.size()]
-		var mid := (a + b) * 0.5
-		if _kop_edge_dist(body, mid) < 0.3:
-			_kop_front(a, b, _out(hang, a, b), soffit, top, soffit, 100 + i, false)
-	if hang.size() >= 3:
-		_kop_soffit(hang, soffit, KOP_PANEL)
-	# The low glass wings (lit at night), their roofs paved.
-	for q: PackedVector2Array in site.get("low", []):
-		var wing := _simplify(q, 0.4)
-		_prism(wing, g - 0.4, street + KOP_LOW, KOP_LIT, KOP_DECK, M_PAVILION, M_STONE)
+	_kop_frame_plan()
+	var body := _lpoly(KOP_BODY)
+	for i in body.size():
+		var a := body[i]
+		var b := body[(i + 1) % body.size()]
+		var width := kit_front_out(a, b, _out(body, a, b))
+		var ground: float = minf(street, map.terrain_height((a.x + b.x) * 0.5, (a.y + b.y) * 0.5))
+		match i:
+			0:
+				_kop_front(width, ground, top, KOP_CITY_WIDTHS, KOP_CITY_BAYS, i)
+			1:
+				_kop_frame(width, ground, top)
+			2, 3:
+				_kop_front(width, ground, top, KOP_COURT_WIDTHS if i == 2 else KOP_RETURN_WIDTHS,
+						KOP_COURT_BAYS if i == 2 else KOP_RETURN_BAYS, i)
+			4:
+				_kop_river(width, ground, top)
+			5:
+				_kop_cantilever(width, street, top)
 	_collide(outline)
-	if planet.size() >= 3:
-		_kop_cantilever(body, planet, street, top)
+	_kop_frame_plan()
+	for wing: PackedVector2Array in site.get("low", []):
+		if _local(_centre(wing)).x < 0.0:
+			_kop_kiosk(wing, street)
 	_kop_roof(body, top)
+	var planet: PackedVector2Array = site["planet"]
 	if planet.size() >= 3:
 		_kop_planet(planet, top)
 
 
-## A front in vertical panel strips 1.5 to 4 m wide, each its own warm tone (one in a dozen
-## copper-red), cut by tall slits and multi-storey glazed bays (some slanted), lit at night.
-## `glass`: the whole front glazed (the south-east end, behind its steel frame).
-func _kop_front(a: Vector2, b: Vector2, out: Vector2, y0: float, y1: float, gl: float, edge: int, glass: bool) -> void:
-	var length := a.distance_to(b)
-	if length < 0.05:
-		return
-	var e := (b - a) / length
-	var n := Vector3(out.x, 0.0, out.y)
-	if glass:
-		_mode = M_PAVILION
-		_wall(a, b, y0, y1, out, KOP_LIT)
-		_mode = M_STONE
-		return
-	var t := 0.0
-	var k := 0
-	while t < length - 0.01:
-		var h := _kop_hash(float(edge), float(k))
-		var w := minf(1.5 + 2.5 * h, length - t)
-		if length - t - w < 1.0:
-			w = length - t
-		var col := Color(KOP_STRIPS[floori(_kop_hash(float(k), float(edge) + 0.5) * KOP_STRIPS.size()) % KOP_STRIPS.size()])
-		if _kop_hash(float(k) * 1.7, float(edge)) < 0.08:
-			col = KOP_COPPER
-		_mode = M_STONE
-		_wall(a + e * t, a + e * (t + w), y0, y1, out, col, t)
-		# openings, 7 cm out of the strip
-		var pick := _kop_hash(float(edge) + float(k) * 0.31, 9.0)
-		var p := a + out * 0.07
-		var lo := gl + 1.2
-		var hi := y1 - 1.4
-		if hi - lo > 3.0:
-			_mode = M_PAVILION
-			if pick < 0.22 and w >= 1.5:
-				var c := t + w * 0.5
-				_wall(p + e * (c - 0.3), p + e * (c + 0.3), lo, hi, out, KOP_WINDOW, c)
-			elif pick < 0.34 and w >= 2.6:
-				# a glazed bay over several storeys, leaning when the hash says so
-				var lean := 0.0
-				if _kop_hash(float(k), float(edge) * 2.3) < 0.5:
-					lean = (w - 1.6) * 0.5 * (1.0 if k % 2 == 0 else -1.0)
-				var s0 := t + 0.4 + maxf(-lean, 0.0)
-				var s1 := t + w - 0.4 - maxf(lean, 0.0)
-				var q0 := p + e * s0
-				var q1 := p + e * s1
-				var bot := lo + 1.0 if hi - lo > 6.0 else lo
-				_quad(Vector3(q0.x, bot, q0.y), Vector3(q1.x, bot, q1.y),
-						Vector3(q1.x + e.x * lean, hi, q1.y + e.y * lean), Vector3(q0.x + e.x * lean, hi, q0.y + e.y * lean), n,
-						KOP_WINDOW, Vector2(s0, bot - _g), Vector2(s1, bot - _g), Vector2(s1 + lean, hi - _g), Vector2(s0 + lean, hi - _g), hi - _g)
-			_mode = M_STONE
-		t += w
-		k += 1
-
-
-## The south-east end's steel frame: posts every 4 m 2.4 m out of the glass, two galleries and
-## two flights of stairs between them and the ground.
-func _kop_frame(a: Vector2, b: Vector2, out: Vector2, street: float, top: float) -> void:
-	var length := a.distance_to(b)
-	var e := (b - a) / length
-	var count := floori(length / 4.0)
-	var levels: Array[float] = [street + 4.6, street + 9.0]
-	for i in count + 1:
-		var p := a + e * (length * float(i) / float(count)) + out * 2.4
-		var gp: float = map.terrain_height(p.x, p.y)
-		_beam(Vector3(p.x, gp - 0.3, p.y), Vector3(p.x, top - 0.6, p.y), 0.22, KOP_STEEL)
-	for y: float in levels:
-		var deck := PackedVector2Array([a + out * 0.1, b + out * 0.1, b + out * 2.6, a + out * 2.6])
-		_prism(deck, y - 0.25, y, KOP_STEEL, KOP_STEEL.darkened(0.08), M_STONE, M_STONE)
-	# the stairs: from the lower gallery down to the ground at the near end, then up to the upper
-	for f in 2:
-		var u0 := length * (0.18 if f == 0 else 0.6)
-		var u1 := u0 + 9.0
-		var y_lo: float = map.terrain_height((a + e * u0).x, (a + e * u0).y) if f == 0 else levels[0]
-		var y_hi: float = levels[0] if f == 0 else levels[1]
-		var s0 := a + e * u0 + out * 3.6
-		var s1 := a + e * u1 + out * 3.6
-		_beam(Vector3(s0.x, y_lo, s0.y), Vector3(s1.x, y_hi, s1.y), 1.2, KOP_STEEL)
-
-
-## The dark strip cantilevered over the court on the planetarium's side: KOP_CANTI_DEPTH out of
-## the block's longest front facing the planetarium, from KOP_CANTI over the street to the roof,
-## kept clear of the planetarium.
-func _kop_cantilever(body: PackedVector2Array, planet: PackedVector2Array, street: float, top: float) -> void:
-	var pc := _centre(planet)
-	var best := -1
-	var best_len := 25.0
-	for i in body.size():
-		var a := body[i]
-		var b := body[(i + 1) % body.size()]
-		var mid := (a + b) * 0.5
-		if mid.distance_to(pc) > 90.0 or _out(body, a, b).dot((pc - mid).normalized()) < 0.4:
-			continue
-		if a.distance_to(b) > best_len:
-			best_len = a.distance_to(b)
-			best = i
-	if best < 0:
-		return
-	var a := body[best]
-	var b := body[(best + 1) % body.size()]
-	var e := (b - a) / a.distance_to(b)
-	var out := _out(body, a, b)
-	var strip := PackedVector2Array([a + e * 3.0, b - e * 3.0, b - e * 3.0 + out * KOP_CANTI_DEPTH, a + e * 3.0 + out * KOP_CANTI_DEPTH])
-	var keep_off := Geometry2D.offset_polygon(_kop_convex(planet), 3.0)
-	if not keep_off.is_empty():
-		strip = _largest(Geometry2D.clip_polygons(strip, keep_off[0]))
-	if strip.size() < 3 or absf(_area(strip)) < 60.0:
-		return
-	_prism(strip, street + KOP_CANTI, top, KOP_DARK, KOP_DARK.lightened(0.12), M_STONE, M_STONE)
-	_kop_soffit(strip, street + KOP_CANTI, KOP_DARK.lightened(0.1))
-	# a band of glass along its face
-	var far0 := strip[0]
-	var far1 := strip[1]
-	var best_d := -INF
-	for i in strip.size():
-		var p0 := strip[i]
-		var p1 := strip[(i + 1) % strip.size()]
-		var d := ((p0 + p1) * 0.5 - a).dot(out)
-		if d > best_d and p0.distance_to(p1) > 6.0:
-			best_d = d
-			far0 = p0
-			far1 = p1
-	var o := _out(strip, far0, far1)
-	_mode = M_PAVILION
-	_wall(far0 + o * 0.07, far1 + o * 0.07, street + KOP_CANTI + 1.2, top - 1.6, o, KOP_WINDOW)
-	_mode = M_STONE
-
-
-## The distance from p to a ring's edges.
-func _kop_edge_dist(ring: PackedVector2Array, p: Vector2) -> float:
-	var best := INF
-	for i in ring.size():
-		var c := Geometry2D.get_closest_point_to_segment(p, ring[i], ring[(i + 1) % ring.size()])
-		best = minf(best, c.distance_to(p))
-	return best
-
-
-## A flat ceiling (faces down) over a polygon: an overhang's underside.
-func _kop_soffit(poly: PackedVector2Array, y: float, col: Color) -> void:
-	for q in Geometry2D.merge_polygons(poly, PackedVector2Array()):
-		if q.size() < 3 or Geometry2D.is_polygon_clockwise(q):
-			continue
-		var idx := Geometry2D.triangulate_polygon(q)
-		for i in range(0, idx.size(), 3):
-			var a := q[idx[i]]
-			var b := q[idx[i + 1]]
-			var c := q[idx[i + 2]]
-			if absf((b - a).cross(c - a)) < 0.001:
-				continue
-			_tri(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(c.x, y, c.y), Vector3.DOWN, col,
-					Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0, false)
-
-
-## The roof garden: the deck paved, a parapet, seven skylight craters, the teal glass strip on
-## the city side of the southern half, a glass pavilion near the south end, and raised beds in
-## mixed greens, ochre and dark shrub between meandering paths.
-func _kop_roof(body: PackedVector2Array, top: float) -> void:
-	_cap(body, top, KOP_DECK)
-	_parapet(body, top, 0.9, KOP_PANEL)
-	var inner := _largest(Geometry2D.offset_polygon(body, -3.0, Geometry2D.JOIN_MITER))
-	if inner.size() < 3:
-		return
-	inner = _simplify(inner, 0.8)
-	_o = _centre(body)
-	_a = KOP_PATH_AXIS.normalized()
-	_b = Vector2(-_a.y, _a.x)  # to the city side
-	var half := 0.0
-	for q in body:
-		half = maxf(half, absf(_local(q).x))
-	var keep: Array[PackedVector2Array] = []
-	for c: Vector4 in KOP_CRATERS:
-		var p := _a * c.x + _b * c.y
-		var kind := int(c.w)
-		if not _kop_inside(_circle(p, c.z + 0.5, 8), inner):
-			continue
-		if kind == 2:
-			var head := _circle(p, c.z, 8)
-			_prism(head, top, top + 2.6, KOP_CONCRETE.darkened(0.25), KOP_SKYGLASS, M_STONE, M_STONE)
+func _kop_front(width: float, ground: float, top: float, widths: Array, bays: Array, side: int) -> void:
+	var centres := kit_rhythm(0.0, width, widths)
+	kit_flat(6.0)
+	var left := 0.0
+	for i in centres.size():
+		var right := 2.0 * centres[i] - left
+		var span := right - left
+		var kind: int = bays[i]
+		if kind == 5:
+			_kop_hall(left, right, ground, top)
 		else:
-			_kop_crater(p, c.z, top, kind == 1)
-		keep.append(_circle(p, c.z + 0.8, 8))
-	# the teal strip: along the city side of the southern half, 3 m in from the garden's edge
-	var su := half * 0.42
-	var sv := minf(_kop_span(inner, su - half * 0.26).y, _kop_span(inner, su + half * 0.26).y) - 4.8
-	var strip := _rect(su, sv, half * 0.26, 1.8)
-	if _kop_inside(strip, inner):
-		_prism(strip, top, top + 0.9, KOP_TEAL.darkened(0.15), KOP_TEAL, M_STONE, M_GLASS_ROOF)
-		keep.append(_rect(su, sv, half * 0.26 + 1.0, 2.8))
-	# the glass pavilion near the south end
-	var pu := half * 0.8
-	var pspan := _kop_span(inner, pu)
-	var pav := _rect(pu, (pspan.x + pspan.y) * 0.5, 3.5, 2.5)
-	var clear := true
-	for k0 in keep:
-		if not Geometry2D.intersect_polygons(pav, k0).is_empty():
-			clear = false
-	if clear and _kop_inside(pav, inner):
-		_prism(pav, top, top + 3.4, KOP_LIT, KOP_PANEL, M_PAVILION, M_STONE)
-		keep.append(_rect(pu, (pspan.x + pspan.y) * 0.5, 4.5, 3.5))
-	# meandering paths: two along the block, six across it
-	var paths: Array[PackedVector2Array] = []
-	for off: float in [-9.0, 8.0]:
-		var line := PackedVector2Array()
-		var u := -half - 10.0
-		while u <= half + 10.0:
-			line.append(_w(u, off + 4.0 * sin(u / 13.0 + off)))
-			u += 5.0
-		paths.append(line)
-	for f: float in [-0.78, -0.45, -0.12, 0.2, 0.5, 0.78]:
-		var cross := PackedVector2Array()
-		var v := -45.0
-		while v <= 45.0:
-			cross.append(_w(f * half + 4.0 * sin(v / 8.0 + f * 7.0), v))
-			v += 5.0
-		paths.append(cross)
-	var beds: Array[PackedVector2Array] = [inner]
-	for path in paths:
-		for shape in Geometry2D.offset_polyline(path, 1.3, Geometry2D.JOIN_ROUND, Geometry2D.END_ROUND):
-			var next: Array[PackedVector2Array] = []
-			for bed in beds:
-				for piece in Geometry2D.clip_polygons(bed, shape):
-					if piece.size() >= 3 and not Geometry2D.is_polygon_clockwise(piece):
-						next.append(piece)
-			beds = next
-	var k := 0
-	for bed in beds:
-		var parts: Array[PackedVector2Array] = [bed]
-		for kp in keep:
-			var next: Array[PackedVector2Array] = []
-			for part in parts:
-				var cut := Geometry2D.clip_polygons(part, kp)
-				var holed := false
-				for c in cut:
-					if Geometry2D.is_polygon_clockwise(c):
-						holed = true
-				if holed:
-					next.append(part)  # wholly round it: the bed stays under (hidden by) the crater
-				else:
-					for c in cut:
-						if c.size() >= 3:
-							next.append(c)
-			parts = next
-		for part in parts:
-			if absf(_area(part)) < 15.0:
-				continue
-			var col := Color(KOP_BEDS[floori(_kop_hash(float(k), 4.0) * KOP_BEDS.size()) % KOP_BEDS.size()])
-			_prism(_simplify(part, 0.6), top, top + 0.4, KOP_KERB, col, M_STONE, M_STONE)
-			k += 1
+			_kop_panels(left, right, _g - 0.4, top, side * 31 + i, true)
+			var sill := ground + (1.1 if kind != 1 else 2.6)
+			var height := top - sill - (1.0 if kind != 1 else 2.2)
+			match absi(kind):
+				1, 2:
+					var windows := 2 if kind == 2 and span > 4.5 else 1
+					for k in windows:
+						var centre := centres[i] + (float(k) - (windows - 1) * 0.5) * 1.36
+						_kop_straight_bay(centre, sill, height, 0.8 if kind == 1 else 1.15, 3)
+				3:
+					_kop_slanted_bay(centres[i], sill, height, span * 0.63, signf(kind) * minf(span * 0.27, 1.35))
+				4:
+					_kop_straight_bay(centres[i], sill, height, span * 0.62, 3)
+		left = right
+	kit_shade(0.0, width, top - 0.09, 0.26, KOP_DARK)
 
 
-## Across the block at `u` (the roof frame): the run of `ring` there, as (lowest v, highest v),
-## the longest one when the line crosses it more than once.
-func _kop_span(ring: PackedVector2Array, u: float) -> Vector2:
-	var best := Vector2.ZERO
-	var start := INF
-	var v := -60.0
-	while v <= 60.0:
-		var inside := Geometry2D.is_point_in_polygon(_w(u, v), ring)
-		if inside and start == INF:
-			start = v
-		if (not inside or v >= 60.0) and start != INF:
-			var end := v - 1.0 if not inside else v
-			if end - start > best.y - best.x:
-				best = Vector2(start, end)
-			start = INF
-		v += 1.0
-	return best
+## Flat strips fill every run, with a deterministic variation in width and panel tone.
+func _kop_panels(left: float, right: float, y0: float, y1: float, seed: int, seams := false) -> void:
+	var u := left
+	var i := 0
+	while u < right - 0.01:
+		var next := minf(right, u + lerpf(1.05, 3.9, _kop_hash(seed, i)))
+		if right - next < 0.7:
+			next = right
+		var colour: Color = KOP_PANELS[(seed * 7 + i * 5) % KOP_PANELS.size()]
+		_kquad(u, next, y0, y1, 0.0, colour)
+		if seams and i % 3 == seed % 3 and next - u > 1.4:
+			var seam := next - 0.28
+			_kquad(seam, next, y0 + (y1 - y0) * 0.23, y1 - 0.42, 0.023, KOP_PANELS[4])
+		u = next
+		i += 1
 
 
-## Whether every corner of `r` lies inside `ring`.
-func _kop_inside(r: PackedVector2Array, ring: PackedVector2Array) -> bool:
-	for q in r:
-		if not Geometry2D.is_point_in_polygon(q, ring):
-			return false
-	return true
+func _kop_straight_bay(u: float, sill: float, height: float, width: float, floors: int) -> void:
+	var rise := height / floors
+	for floor in floors:
+		kit_casement(u, sill + rise * floor, rise - 0.18, width * 0.5, KOP_FRAME,
+				KOP_GLASS, Bars.MULLION if width > 2.5 else Bars.NONE, false)
 
 
-## A skylight crater: a raised hexagon of beige concrete sloping in to a flat rim round a dark
-## glazed opening (or a glazed pyramid).
-func _kop_crater(c: Vector2, r: float, top: float, pyramid: bool) -> void:
-	var base := _circle(c, r, 6)
-	var rim := _circle(c, r * 0.72, 6)
-	var hole := _circle(c, r * 0.52, 6)
+## A leaning mullioned opening follows the panel cut through every storey.
+func _kop_slanted_bay(u: float, y: float, height: float, width: float, lean: float) -> void:
+	_kop_lean_quad(u, y - 0.08, height + 0.16, width + 0.22, lean, 0.045, KOP_FRAME, M_STONE)
+	_kop_lean_quad(u, y, height, width, lean, 0.07, KOP_WELL, M_STONE)
+	for floor in 3:
+		var rise := height / 3.0
+		var shift := lean * (float(floor) / 3.0 - 0.5)
+		_kop_lean_quad(u + shift + lean / 6.0, y + rise * floor + 0.10, rise - 0.23,
+				width - 0.13, lean / 3.0, 0.095, KOP_GLASS, _lit_flat(u, y + rise * floor))
+	_kop_lean_quad(u, y + 0.06, height - 0.12, 0.075, lean, 0.12, KOP_MULLION, M_STONE)
+
+
+func _kop_lean_quad(u: float, y: float, height: float, width: float, lean: float,
+		v: float, col: Color, material: float) -> void:
+	var a := _w(u - (width + lean) * 0.5, v)
+	var b := a + _a * width
+	var c := b + _a * lean
+	var d := a + _a * lean
+	var keep := _mode
+	_mode = material
+	_quad(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(c.x, y + height, c.y),
+			Vector3(d.x, y + height, d.y), Vector3(_b.x, 0, _b.y), col,
+			Vector2(0, y - _g), Vector2(width, y - _g), Vector2(width + lean, y + height - _g),
+			Vector2(lean, y + height - _g), y + height - _g)
+	_mode = keep
+
+
+func _kop_hall(left: float, right: float, ground: float, top: float) -> void:
+	var header := top - 2.7
+	_kop_panels(left, right, header, top, 19)
+	kit_face(-1.7)
+	_kquad(left, right, _g - 0.4, header, -1.7, KOP_DARK)
+	kit_curtain(left, right, ground + 0.2, header - 0.16, 2.35, 3.25, KOP_GLASS, KOP_SPANDREL, KOP_MULLION)
+	kit_face(-1.61)
+	kit_shade(left, right, header - 0.06, 0.62, KOP_DARK)
+	for u in kit_rhythm(left + 2.4, right - 2.4, [2, 3, 3, 2]):
+		_kquad(u - 1.18, u + 1.18, ground + 0.2, ground + 2.74, -1.59, KOP_FRAME)
+		_kquad(u - 1.08, u + 1.08, ground + 0.25, ground + 2.65, -1.56, KOP_GLASS, M_PAVILION)
+		_kquad(u - 0.035, u + 0.035, ground + 0.25, ground + 2.65, -1.53, KOP_FRAME)
+	kit_face(0.0)
+	for u: float in [left, right]:
+		var a := _w(u, -1.7)
+		var b := _w(u, 0.0)
+		_wall(a, b, _g - 0.4, header, _a if u == left else -_a, KOP_DARK)
+	_soffit(_rect((left + right) * 0.5, -0.85, (right - left) * 0.5, 0.85), header, KOP_DARK)
+
+
+## The southeast end has an open steel gallery in front of its curtain wall.
+func _kop_frame(width: float, ground: float, top: float) -> void:
+	_kquad(0.0, width, _g - 0.4, top, 0.0, KOP_DARK)
+	kit_curtain(0.2, width - 0.2, ground + 0.35, top - 0.6, 3.3, 3.4, KOP_GLASS, KOP_SPANDREL, KOP_MULLION)
+	var decks := [ground + 4.2, ground + 8.4]
+	for y: float in decks:
+		_prism(_rect(width * 0.5, 1.26, width * 0.5, 1.24), y - 0.17, y,
+				KOP_MULLION, KOP_MULLION, M_STONE, M_STONE)
+		kit_face(2.5)
+		kit_ribbon(0.2, width - 0.2, y + 0.07, 0.88, 3.4, KOP_MULLION, KOP_GLASS.darkened(0.24))
+	for i in 12:
+		var u := lerpf(0.2, width - 0.2, i / 11.0)
+		_kquad(u - 0.10, u + 0.10, ground + 0.05, top - 0.20, 2.66, KOP_FRAME)
+	for floor in 2:
+		var u := width * (0.18 + floor * 0.35)
+		var low := _w(u, 3.05)
+		var high := _w(u + 10.0, 3.05)
+		var y0: float = ground if floor == 0 else decks[floor - 1]
+		var y1: float = decks[floor]
+		_beam(Vector3(low.x, y0 + 0.1, low.y), Vector3(high.x, y1, high.y), 0.82, KOP_MULLION)
+
+
+func _kop_river(width: float, ground: float, top: float) -> void:
+	var soffit := top - 7.0
+	_kop_panels(0, width, soffit, top, 40)
+	kit_face(-1.55)
+	_kquad(0, width, _g - 0.4, soffit, -1.55, KOP_DARK)
+	kit_ribbon(0.25, width - 0.25, ground + 0.4, maxf(1.7, soffit - ground - 1.1), 3.7, KOP_MULLION, KOP_GLASS)
+	kit_face(0.0)
+	kit_shade(0.0, width, soffit + 0.38, 0.36, KOP_DARK)
+	for u: float in [0.0, width]:
+		_wall(_w(u, -1.55), _w(u, 0.0), _g - 0.4, soffit, -_a if u == 0.0 else _a, KOP_DARK)
+	_soffit(_rect(width * 0.5, -0.775, width * 0.5, 0.775), soffit, KOP_DARK)
+
+
+## The return's shadowed gallery projects below the continuous roof edge.
+func _kop_cantilever(width: float, street: float, top: float) -> void:
+	_kop_panels(0.0, width, _g - 0.4, top, 58)
+	var y := street + 4.6
+	var gallery := _rect(width * 0.5, 1.27, width * 0.5 - 0.20, 1.16)
+	_prism(gallery, y, y + 3.15, KOP_DARK, KOP_DARK.lightened(0.17), M_STONE, M_STONE)
+	_soffit(gallery, y, KOP_DARK)
+	kit_face(2.43)
+	kit_ribbon(0.45, width - 0.45, y + 0.55, 2.1, 5.0, KOP_MULLION.darkened(0.28), KOP_GLASS.darkened(0.18))
+	kit_face(0.0)
+	kit_ribbon(1.3, width - 1.3, y + 3.65, 2.25, 5.5, KOP_MULLION, KOP_GLASS.darkened(0.12))
+	kit_shade(0.2, width - 0.2, y, 0.60, KOP_DARK)
+
+
+func _kop_kiosk(wing: PackedVector2Array, street: float) -> void:
+	var base := kit_ccw(_simplify(wing, 0.65))
+	var centre := _centre(base)
+	var hip := _kop_scaled(base, centre, 0.66)
+	var ground := _ground_under(base)
+	_prism(base, ground - 0.25, street + 3.0, KOP_RUST, Color.TRANSPARENT, M_STONE, M_STONE)
+	_frustum(base, street + 3.0, hip, street + 4.75, KOP_RUST.lightened(0.18), KOP_GLASS)
+
+
+func _kop_roof(body: PackedVector2Array, top: float) -> void:
 	_mode = M_STONE
-	_kop_band(base, top, rim, top + 1.6, KOP_CONCRETE)
-	_kop_band(rim, top + 1.6, hole, top + 1.6, KOP_CONCRETE.lightened(0.06))
-	_mode = M_GLASS_ROOF
-	if pyramid:
-		_pyramid(hole, top + 1.6, top + 1.6 + r * 0.45, KOP_SKYGLASS.lightened(0.25))
+	var roof := kit_ccw(body)
+	_cap(roof, top, KOP_DECK)
+	var rim_in := _largest(Geometry2D.offset_polygon(roof, -0.44, Geometry2D.JOIN_MITER))
+	if rim_in.size() == roof.size():
+		# Match corners since Clipper can rotate the inset ring.
+		var inner := PackedVector2Array()
+		for i in roof.size():
+			var closest := 0
+			for j in rim_in.size():
+				if rim_in[j].distance_squared_to(roof[i]) < rim_in[closest].distance_squared_to(roof[i]):
+					closest = j
+			inner.append(rim_in[closest])
+		_parapet(roof, top, 0.55, KOP_RIM)
+		_parapet(inner, top, 0.55, KOP_RIM.darkened(0.16))
+		_kop_band(roof, top + 0.55, inner, top + 0.55, KOP_RIM)
+	var keep: Array[PackedVector2Array] = []
+	for i in KOP_CRATERS.size():
+		var c: Vector4 = KOP_CRATERS[i]
+		var base := _kop_crater(_w(c.x, c.y), c.z, c.w, top, i == 1, i)
+		keep.append(_kop_scaled(base, _w(c.x, c.y), 1.16))
+	var strip := _rect(44.5, 17.6, 1.82, 15.0)
+	_prism(strip, top, top + 0.38, KOP_RIM, Color.TRANSPARENT, M_STONE)
+	var glass := _rect(44.5, 17.6, 1.51, 14.70)
+	_kop_band(strip, top + 0.38, glass, top + 0.41, KOP_RIM)
+	_cap(kit_ccw(glass), top + 0.41, KOP_TEAL)
+	for i in 6:
+		var pane := _rect(44.5, 5.35 + i * 4.9, 1.40, 2.40)
+		_cap_piece(pane, top + 0.435, KOP_TEAL.lightened(0.06 + 0.10 * (i % 2)))
+	keep.append(_rect(44.5, 17.6, 2.65, 15.7))
+	keep.append(_kop_roof_head(Rect2(2.2, 28.0, 5.4, 4.1), top, 2.35))
+	keep.append(_kop_roof_head(Rect2(118.6, 27.0, 5.9, 4.5), top, 2.7))
+	_kop_planting(KOP_CROSS_BEDS, true, top, keep)
+	_kop_planting(KOP_STEM_BEDS, false, top, keep)
+
+
+func _kop_roof_head(box: Rect2, top: float, height: float) -> PackedVector2Array:
+	var ring := kit_ccw(_lrect(box))
+	_prism(ring, top, top + height - 0.3, KOP_GLASS, Color.TRANSPARENT, M_PAVILION)
+	_frustum(ring, top + height - 0.3, kit_ccw(_lrect(box, -0.29)), top + height,
+			KOP_MULLION, KOP_TEAL.lightened(0.10))
+	return _lrect(box, 0.8)
+
+
+## The inner ring drops to the dark well, with a low blue floor in the second crater.
+func _kop_crater(c: Vector2, radius: float, turn: float, top: float, blue: bool, index: int) -> PackedVector2Array:
+	var base := PackedVector2Array()
+	for i in 5:
+		var angle := turn + float(i) * TAU / 5.0
+		var d := _a * cos(angle) + _b * sin(angle)
+		base.append(c + d * radius * [1.03, 0.88, 1.16, 0.96, 1.06][(i + index) % 5])
+	var rim := _kop_scaled(base, c, 0.74)
+	var hole := _kop_scaled(base, c, 0.61 if blue else 0.52)
+	var foot := _kop_scaled(base, c, 0.57 if blue else 0.46)
+	var lip := top + (1.05 if blue else 1.15 + 0.25 * _kop_hash(index, 9))
+	var floor_y := top + (0.67 if blue else 0.11)
+	_kop_band(base, top, rim, lip, KOP_CONCRETE)
+	_kop_band(rim, lip, hole, lip, KOP_CONCRETE.lightened(0.12))
+	_kop_band(hole, lip, foot, floor_y, KOP_WELL.lightened(0.15))
+	if blue:
+		for i in foot.size():
+			var a := foot[i]
+			var b := foot[(i + 1) % foot.size()]
+			var tint := Color("#658798").lightened(_kop_hash(i, 4) * 0.14)
+			_kop_face(Vector3(a.x, floor_y, a.y), Vector3(b.x, floor_y, b.y),
+					Vector3(c.x, floor_y, c.y), tint)
 	else:
-		_cap(hole, top + 1.6, KOP_SKYGLASS)
-	_mode = M_STONE
+		_cap(kit_ccw(foot), floor_y, KOP_WELL)
+	return base
 
 
-## The planetarium: a faceted copper-red drum on its outline (straightened, convex), the walls
-## leaning in to a roof edge just over the block's roof, a chamfer, a flat ring round a glazed
-## clerestory (glowing faintly at night), and a white dome about 17 m across.
-func _kop_planet(planet: PackedVector2Array, block_top: float) -> void:
-	var ring := _kop_chamfer(_kop_convex(_simplify(_kop_convex(planet), 3.0)), 0.18)
+## The path is the exposed deck between irregular ten-sided planting patches.
+## Bend the bands together so the gaps go through at the junctions.
+func _kop_planting(bands: Array, across: bool, top: float, keep: Array[PackedVector2Array]) -> void:
+	for row in bands.size():
+		var band: Array = bands[row]
+		var low: float = band[0]
+		var high: float = band[1]
+		for i in range(2, band.size() - 1):
+			var start: float = band[i] + 0.65
+			var end: float = band[i + 1] - 0.65
+			var mid := lerpf(start, end, 0.38 + 0.24 * _kop_hash(row, i))
+			var cut := minf(2.0, (end - start) * 0.24)
+			var bite := (high - low) * (0.19 + _kop_hash(i, row) * 0.17)
+			var local := [Vector2(start, low + bite), Vector2(start + cut, low),
+					Vector2(mid, low + bite * 0.56), Vector2(end - cut, low + bite * 0.34),
+					Vector2(end, low + bite * 1.25), Vector2(end, high - bite * 0.8),
+					Vector2(end - cut, high), Vector2(mid, high - bite * 0.95),
+					Vector2(start + cut, high), Vector2(start, high - bite)]
+			var patch := PackedVector2Array()
+			for p: Vector2 in local:
+				var fade := smoothstep(1.0, 12.0, minf(p.y, 49.0 - p.y))
+				var bend := (2.45 * sin(p.x * 0.16) + 0.65 * sin(p.x * 0.49)) * fade
+				var along := p.x + 1.18 * sin(p.y * 0.29)
+				var cross := p.y + bend
+				patch.append(_w(cross, along) if across else _w(along, cross))
+			var parts: Array[PackedVector2Array] = [kit_ccw(patch)]
+			for obstacle in keep:
+				var clear: Array[PackedVector2Array] = []
+				for part in parts:
+					for piece in Geometry2D.clip_polygons(part, obstacle):
+						if piece.size() >= 3 and not Geometry2D.is_polygon_clockwise(piece):
+							clear.append(piece)
+				parts = clear
+			var colour: Color = KOP_BEDS[(i * 3 + row * 5 + (2 if across else 0)) % KOP_BEDS.size()]
+			for part in parts:
+				if absf(_area(part)) >= 3.0:
+					# _cap's near-coplanar clipping treats a 2.5 cm offset as the same deck.
+					_cap_piece(part, top + 0.025, colour)
+
+
+## Low connector from the notch to the recessed base of the planetarium.
+func _kop_planet(planet: PackedVector2Array, top: float) -> void:
 	_g = _ground_under(planet)
 	var g := _g
-	var c := _centre(ring)
-	var mean := 0.0
-	for q in ring:
-		mean += q.distance_to(c)
-	mean /= maxf(ring.size(), 1)
-	var edge := block_top + KOP_PLANET_RISE
-	var lean := _kop_scaled(ring, c, 0.95)
-	var n := ring.size()
-	_mode = M_STONE
-	for i in n:
-		var j := (i + 1) % n
-		var p0 := Vector3(ring[i].x, g - 0.4, ring[i].y)
-		var p1 := Vector3(ring[j].x, g - 0.4, ring[j].y)
-		var p2 := Vector3(lean[j].x, edge, lean[j].y)
-		var p3 := Vector3(lean[i].x, edge, lean[i].y)
-		var nrm := (p1 - p0).cross(p3 - p0).normalized()
-		if Vector2(nrm.x, nrm.z).dot((ring[i] + ring[j]) * 0.5 - c) < 0.0:
-			nrm = -nrm
-		var col := KOP_COPPER if i % 2 == 0 else KOP_COPPER_DARK
-		var l := ring[i].distance_to(ring[j])
-		_quad(p0, p1, p2, p3, nrm, col.lightened(0.05 * _kop_hash(float(i), 3.0)),
-				Vector2(0, -0.4), Vector2(l, -0.4), Vector2(l, edge - g), Vector2(0, edge - g), edge - g)
-	var chamfer := _kop_scaled(ring, c, 0.84)
-	_kop_band(lean, edge, chamfer, edge + 0.9, KOP_FACET)
-	# a flat copper ring, then the dark clerestory ring (4.5 m wide, rising to the dome's foot,
-	# glowing faintly at night), then the white dome, 17 m across
-	var dome_s := 8.5 / maxf(mean, 1.0)
-	var clere_s := 13.0 / maxf(mean, 1.0)
-	var clere := _kop_scaled(ring, c, clere_s)
-	_kop_band(chamfer, edge + 0.9, clere, edge + 0.9, KOP_COPPER_DARK.darkened(0.1))
-	var foot := _kop_scaled(ring, c, dome_s)
+	var link := _lpoly([[49.5, 64.0], [59.5, 71.5], [58.7, 76.4], [49.2, 69.0]])
+	_prism(kit_ccw(link), g - 0.4, g + 4.5, KOP_SPANDREL, KOP_DARK, M_PAVILION, M_STONE)
+	var base := _lpoly([[54.5, 72.0], [59.5, 68.2], [82.5, 68.5], [89.2, 74.0],
+			[88.0, 92.1], [82.6, 98.1], [62.2, 96.4], [54.7, 90.1]])
+	var c := _centre(base)
+	var foot := _kop_scaled(base, c, 0.82)
+	var edge := top + 0.80
+	var crown := _kop_scaled(base, c, 0.94)
+	var collar := _kop_scaled(base, c, 0.62)
+	var well := _kop_scaled(base, c, 0.57)
+	var base_y := g + 3.25
+	var shoulder := lerpf(base_y, edge, 0.80)
+	var bevel := _kop_scaled(base, c, 1.02)
 	_mode = M_PAVILION
-	_kop_band(clere, edge + 0.9, foot, edge + 2.0, KOP_SKYGLASS)
+	_frustum(foot, g - 0.4, foot, base_y, KOP_SPANDREL)
 	_mode = M_STONE
-	var y := edge + 2.0
-	var prev := foot
-	var prev_y := y
-	for step: Vector2 in [Vector2(0.87, 2.4), Vector2(0.6, 4.2), Vector2(0.3, 5.1)]:
-		var cur := _kop_scaled(ring, c, dome_s * step.x)
-		_kop_band(prev, prev_y, cur, y + step.y, KOP_DOME)
-		prev = cur
-		prev_y = y + step.y
-	_pyramid(prev, prev_y, y + 5.5, KOP_DOME)
+	_soffit(base, base_y, KOP_DARK)
+	_kop_band(base, base_y, bevel, shoulder, KOP_DRUM, true)
+	_kop_band(bevel, shoulder, crown, edge, KOP_DRUM.lightened(0.08), true)
+	_kop_band(crown, edge, collar, edge, KOP_DRUM.lightened(0.14))
+	_kop_band(collar, edge, well, edge - 2.4, KOP_WELL)
+	_mode = M_PAVILION
+	_kop_band(well, edge - 2.4, _kop_scaled(base, c, 0.49), edge - 2.88, KOP_SPANDREL)
+	_mode = M_STONE
+	var dome_y := edge - 2.67
+	var prev := _circle(c, 8.9, 16)
+	for step: Vector3 in [Vector3(7.9, 2.6, 0), Vector3(5.6, 4.6, 2.6), Vector3(2.85, 5.8, 4.6)]:
+		var ring := _circle(c, step.x, 16)
+		_kop_band(prev, dome_y + step.z, ring, dome_y + step.y, KOP_DOME)
+		prev = ring
+	_pyramid(prev, dome_y + 5.8, dome_y + 6.15, KOP_DOME)
 	_collide(planet)
+	_kop_terraces()
 
 
-## A convex ring with every corner cut: each corner becomes two, `share` of the way along its
-## two edges (the planetarium's chamfered facets: five corners become ten sides).
-func _kop_chamfer(ring: PackedVector2Array, share: float) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	var n := ring.size()
-	for i in n:
-		var prev := ring[(i + n - 1) % n]
-		var cur := ring[i]
-		var next := ring[(i + 1) % n]
-		out.append(cur.lerp(prev, share))
-		out.append(cur.lerp(next, share))
-	return out
+## Low parallel treads within the centre's lawn.
+func _kop_terraces() -> void:
+	for i in 5:
+		var u := 94.0 + i * 5.25
+		var ring := _rect(u, 87.9, 2.48, 10.0 - i * 0.52)
+		var p := PackedVector3Array()
+		for q in ring:
+			p.append(Vector3(q.x, map.terrain_height(q.x, q.y) + 0.35, q.y))
+		var a := p[1]
+		var b := p[2]
+		var inner_a := a.lerp(p[0], 0.14)
+		var inner_b := b.lerp(p[3], 0.14)
+		_kop_face(p[0], inner_a, inner_b, KOP_BEDS[3])
+		_kop_face(p[0], inner_b, p[3], KOP_BEDS[3])
+		_kop_face(inner_a, a, b, KOP_RIM.darkened(0.17))
+		_kop_face(inner_a, b, inner_b, KOP_RIM.darkened(0.17))
+		var out := _out(ring, ring[1], ring[2])
+		_quad(a - Vector3.UP * 0.40, b - Vector3.UP * 0.40, b, a, Vector3(out.x, 0.0, out.y),
+				KOP_DARK, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, -1.0)
 
 
-## A ring scaled towards c.
-func _kop_scaled(ring: PackedVector2Array, c: Vector2, s: float) -> PackedVector2Array:
-	var out := PackedVector2Array()
+func _kop_scaled(ring: PackedVector2Array, c: Vector2, scale: float) -> PackedVector2Array:
+	var result := PackedVector2Array()
 	for q in ring:
-		out.append(c + (q - c) * s)
-	return out
+		result.append(c + (q - c) * scale)
+	return result
 
 
-## The faces between two rings of the same corners (each facing up): a chamfer, a flat ring, a
-## dome's band.
-func _kop_band(r0: PackedVector2Array, y0: float, r1: PackedVector2Array, y1: float, col: Color) -> void:
-	var n := r0.size()
-	for i in n:
-		var j := (i + 1) % n
+## Join corresponding edges of two rings. The shell uses its own outward normals
+## where the bevel opens out. Roof rings and the recessed wells face upward.
+func _kop_band(r0: PackedVector2Array, y0: float, r1: PackedVector2Array, y1: float, col: Color, shell := false) -> void:
+	for i in r0.size():
+		var j := (i + 1) % r0.size()
 		var a := Vector3(r0[i].x, y0, r0[i].y)
 		var b := Vector3(r0[j].x, y0, r0[j].y)
 		var c := Vector3(r1[j].x, y1, r1[j].y)
 		var d := Vector3(r1[i].x, y1, r1[i].y)
-		_kop_face(a, b, c, col)
-		_kop_face(a, c, d, col)
+		if shell:
+			var nrm := (b - a).cross(d - a).normalized()
+			var out := _out(r0, r0[i], r0[j])
+			if Vector2(nrm.x, nrm.z).dot(out) < 0.0:
+				nrm = -nrm
+			var length := r0[i].distance_to(r0[j])
+			_quad(a, b, c, d, nrm, col.darkened(0.1 * (i % 3)),
+					Vector2(0, y0 - _g), Vector2(length, y0 - _g), Vector2(length, y1 - _g),
+					Vector2(0, y1 - _g), y1 - _g)
+		else:
+			_kop_face(a, b, c, col)
+			_kop_face(a, c, d, col)
 
 
-## A triangle facing up.
-func _kop_face(a: Vector3, b: Vector3, d: Vector3, col: Color) -> void:
-	var nrm := (b - a).cross(d - a)
+func _kop_face(a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+	var nrm := (b - a).cross(c - a)
 	if nrm.length_squared() < 1e-8:
 		return
 	nrm = nrm.normalized()
 	if nrm.y < 0.0:
 		nrm = -nrm
-	_tri(a, b, d, nrm, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+	_tri(a, b, c, nrm, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
 
 
-## A ring's convex hull, open and counter-clockwise like the outlines.
-func _kop_convex(q: PackedVector2Array) -> PackedVector2Array:
-	var h := Geometry2D.convex_hull(q)
-	if h.size() > 1 and h[0].is_equal_approx(h[-1]):
-		h.resize(h.size() - 1)
-	return h
-
-
-## A steady pseudo-random number in [0, 1) (the strips, the openings, the beds).
 func _kop_hash(a: float, b: float) -> float:
 	return fposmod(sin(a * 12.9898 + b * 78.233) * 43758.5453, 1.0)
 
