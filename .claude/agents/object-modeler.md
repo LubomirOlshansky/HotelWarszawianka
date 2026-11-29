@@ -46,7 +46,7 @@ it, and hand it back for acceptance. You don't decide looks and you don't spawn 
    parts (kit doc section 3 "Lean parts II" and the archetype table in section 9); the spec's
    budget comes from `python3 -I tools/facade_budget.py`, and you do not raise it. After the turntable run
    `tools/closeups.sh KEY` and look at the facade sheet (section 9 of the kit doc: seven
-   questions; rows day, dusk and night). **Night and hours**: build every row of the spec's
+   questions; rows day, dusk, night and dead of night). **Night and hours**: build every row of the spec's
    light elements table that today's kit can make (`M_LAMP` strips, `M_PAVILION` lobby glass,
    the stone floodlight, neon signs) in its colour and place, write the `Profile:` beside the
    site's `kit_flat` call as a comment, and list in the report any row whose kit call does not
