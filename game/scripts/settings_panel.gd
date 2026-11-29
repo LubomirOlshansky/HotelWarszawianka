@@ -170,6 +170,8 @@ var notebook_page: Control
 var notebook_eggs: Node
 var notebook_tape: Node
 var notebook_kadr: Node
+## The napkin (napkin.gd), the notebook page's LISTA section once chapter 1 has handed it over.
+var notebook_napkin: Node
 var _title: Label
 var _subtitle: Label
 var _subtitle_en: Label
@@ -435,6 +437,7 @@ func _build() -> void:
 	notebook_page.eggs = notebook_eggs
 	notebook_page.tape = notebook_tape
 	notebook_page.kadr = notebook_kadr
+	notebook_page.napkin = notebook_napkin
 	body.add_child(notebook_page)
 	_pages.append(notebook_page)
 	notebook_page.size = notebook_page.custom_minimum_size

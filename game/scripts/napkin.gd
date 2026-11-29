@@ -78,9 +78,9 @@ const SEEN_KMH := 25.0
 ## The passer-by's chance at each check the car stands at a napkin place (once a session).
 var fan_chance := 0.05
 var _rng := RandomNumberGenerator.new()
-## [intro]'s key for the dawn dedication (the date it was shown), and its respect.
 ## The radio (radio.gd): the dialogue's own (main.gd sets `dialogue.radio`) unless a check sets it.
 var radio: Object
+## [intro]'s key for the dawn dedication (the date it was shown), and its respect.
 const DAWN_KEY := "qdawn"
 const DAWN_RESPECT := 150
 ## The dawn card is up (ours).
