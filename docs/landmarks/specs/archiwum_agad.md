@@ -37,18 +37,22 @@ about 12-14 m from each outer side, matching the top view); simplify only short 
   with parked cars): ground floor 0-5.0 m (rusticated), two upper storeys to 15.0 m, cornice;
   central risalit 0.8 m forward with the columns and a pediment 3.5 m over the cornice; red tile
   hipped roof 6.0 m tall.
-- Kilińskiego wing (the outline's south-east side, toward the curving street and the red-brick
-  walls): 0-13.5 m, cornice, then a pale zinc mansard 4.5 m with dormers.
+- Kilińskiego wing (its own mapped part closing the yard's south-east end, toward the curving
+  street and the red-brick walls; built 2026-11-29 from the 3D view and LoD2): three storeys in
+  dusty mauve render to 11.6 m, cornice, then a pale zinc mansard, steep to 14.6 m and on to 16.0 m,
+  with a small dormer over every third bay. Party walls on the palace's outline stay plain. The
+  site reads the part inside AG_KIL_BOX (old_town.gd), and bake_sectors.py SITE_AREAS carries the
+  same box so the prebuilt city finds it too.
 - Courtyard and rear wings: 0-13.0 m, cornice, roofs 4.0 m (grey-green metal, red tile on the
   north rear block).
 
 
-3D check: refs/archiwum_agad/3dtiles/archiwum_agad_top.png 2026-11-28 (also the orbits and faces; heights from tools/massing_parts.py --heights, the GUGiK LoD2 roofs).
+3D check: refs/archiwum_agad/3dtiles/archiwum_agad_top.png 2026-11-29 (also the orbits and faces; heights from tools/massing_parts.py --heights, the GUGiK LoD2 roofs).
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
 | front wing and courtyard wings (part at -1056, -1769) | h 14.0 m (LoD2), 50 corners, 56 x 45 m; LoD2 roof levels 17 m (860 m2) and 19 m (506 m2) | red tile hipped front wing on Długa with the pedimented risalit, two grey-green courtyard wings running south-east round a green yard (top) | match: front eaves 15.0 m under a red hip (ridge 21 m, about a metre over the LoD2 level), wings 13.0 m with grey-green roofs to 17 m |
-| Kilińskiego wing (part at -1021, -1788) | h 10.9 m (LoD2), 24 corners, 66 x 36 m; LoD2 roof levels 14 m and 16 m | a pale zinc mansard wing closing the yard's south-east end (top) | differs: a separate mapped part, left to the map's own building; its zinc mansard is a follow-up |
+| Kilińskiego wing (part at -1021, -1788) | h 10.9 m (LoD2), 24 corners, 66 x 36 m; LoD2 above the street: walls 11-12 m, mansard 14-16 m | a three-storey mauve wing under a pale zinc mansard with small dormers, closing the yard's south-east end (top, h315) | fixed 2026-11-29: built on its own outline as part of this site, eaves 11.6 m, zinc mansard to 16.0 m |
 | north rear block (part at -1023, -1735) | h 14.0 m (LoD2), 17 corners, 47 x 31 m; LoD2 roof levels 14-18 m | a red-roofed block toward the next courtyard to the north (top) | not ours: outside the outline, left to the map |
 
 ## Facade
@@ -81,9 +85,10 @@ Collision follows the outline. At night the main door on Długa glows warm; the 
 
 ## Detail level and budget
 
-L3 (a palace front on Długa by the Barbican and the walls). Budget 6,000 triangles; set
-`"archiwum_agad": 6000` in both game/tools/check_mesh_quality.gd BUDGET and
-game/tools/check_sites.gd BUDGET.
+L3 (a palace front on Długa by the Barbican and the walls). Budget 8,500 triangles (exception: two buildings in one site, the palace and its Kilińskiego wing) from
+2026-11-29, set before the Kilińskiego wing was built: the palace's 5,418 plus a planned 2,400 for
+the wing (was 6,000). `"archiwum_agad": 8500` in both game/tools/check_mesh_quality.gd BUDGET
+and game/tools/check_sites.gd BUDGET. Built: 8,102.
 
 ## Parts table
 
