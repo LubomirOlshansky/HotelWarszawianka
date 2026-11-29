@@ -200,7 +200,7 @@ const BUDGET := {
 	"ilmet": 400,
 	"intraco": 3000,  # 2026-11-28 Intraco (Stawki 2): mirror-glass slab shaft with end notches, crown, 2-storey green podium
 	"jp2_21": 280,
-	"kopernik": 1720,
+	"kopernik": 3200,  # 2026-11-29 refit from 3D Tiles (roof garden, planetarium drum, halls): 2588 tris measured; the spec plan (facade_budget) was 2868; was 1720
 	"legia": 2000,  # 2026-11-28 3D Tiles rebuild (budget set from the plan before the build): folded-plate roof ~300, upper wall ~150, podium and north shops ~120, main stand front ~520, columns, banners and stair blocks ~350, bowl and pitch ~150
 	"lim": 2500,  # podium from F's photos (2026-11-06) + the tower from 25 photos (2026-11-15): 2087 measured
 	"loretka": 1120,

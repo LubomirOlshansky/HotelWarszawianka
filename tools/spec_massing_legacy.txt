@@ -91,7 +91,6 @@ kazimierzowski.md
 kino_muranow.md
 kladka.md
 klopotowskiego_18.md
-kopernik.md
 kordegarda.md
 kosciuszkowcy.md
 koszyki.md
