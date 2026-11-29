@@ -850,6 +850,14 @@ func drive_player() -> bool:
 	return false
 
 
+## A close shot of the follow camera this frame (main.gd `_update_camera` asks the director,
+## `activities.close_shot`): xyz the point the view centres on in place of the car's `focus`, w
+## its height as a share of the player's view (1.0: the usual view; the camera's own ease takes
+## it there and back). The race back's grid by the Palm: both cars close, side by side.
+func close_shot(focus: Vector3) -> Vector4:
+	return Vector4(focus.x, focus.y, focus.z, 1.0)
+
+
 ## Back to idle: a subclass clears its own run here.
 func _ended() -> void:
 	pass
