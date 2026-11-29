@@ -35,6 +35,7 @@ east and positive z is south. Heights share one terrain datum under the podium r
 | Upper north tower | u 0.7–30.2, v −2.3–22.2, matching the north profile below | 55.6 to 91.3 m, screen and plant to 96.3 m |
 | South block | u 0.8–26.4, v 64.1–86.1, lightly chamfered | 17.2 to 57.4 m, plant to 59.3 m |
 
+The combined map bounds are x −2358.5 to −2308.0 and z −6.2 to 89.1 m.
 Centrum outlines 7250 and 7249 are both tagged 91 m. The former contains the tower, shoulder
 and podium connector, and the latter is the south block. Both are in `lod2.json`'s
 `keep_osm` list. No LoD2 footprint centre belongs to either outline. The nearby LoD2
@@ -45,17 +46,53 @@ with a 3 m margin for replacement. The streamed index omits both outlines, so it
 authored podium ring with the same margin. Street block 905863487 matches outline 7250
 and is excluded by the whole-building replacement list.
 
+
+3D check: refs/unique/3dtiles/unique_top.png 2026-11-28
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| North outline 7250 | h 91.0 m (OSM tag only), 20 corners, 66 × 31 m, 1645 m² | Construction-era plot in the 3D Tiles. Completed photos show the tower, the shoulder and low connector here. | differs: estimate, the tiles predate completion and the tag describes only the tallest part; heights from published figures, re-check when the tiles update |
+| South outline 7249 | h 91.0 m (OSM tag only), 10 corners, 24 × 27 m, 599 m² | No completed block in the 3D Tiles. Photos show a shorter block at the end of the shared base. | differs: south block is about 59 m including plant in completed views, below its map tag |
+| Five-level shared podium | Joined outlines 7250 and 7249 | Completed views show the shared street base and a west recess open to the sky | match completed photo evidence |
+| North shoulder and terrace | Within outline 7250, no separate tier tag | Completed views show a roof step south of the main shaft | match completed photo evidence |
+| Tall north shaft and crown | 91 m tag, outline 7250 | Completed photos show the rounded street corner, dark crown and setback plant | match completed photo evidence and catalogue |
+| South block and rooftop plant | 91 m tag, outline 7249 | Completed photos show the separate-looking rounded/chamfered block and lower roofline | match completed photo evidence |
+| JM Tower and surrounding fronts | Separate LoD2 runs 992, 232/313 and the nearby low runs | Existing towers and low blocks surround the construction-era plot | not ours: JM Tower and the surrounding blocks |
+
 ## 3. Facade, base to top
 
-- **Podium**. Recessed dark lobby glass and broad bays between warm piers. The 5 m
-  ground storey sits below four 3.05 m levels. Shallow slab ledges band all four floors.
-  The entry doors sit on the street side of each block.
-- **Shoulder and south block**. Twelve levels above the podium at pitches of 3.2 m and
-  3.35 m. The white ledges project 0.78 m over the darker core. Blue-grey guards rise
-  0.83 m off the ledges on the courtyard and street faces. Flat lit openings sit in bays
-  about 3.35 m across, separated by dark wall strips.
-- **Upper tower**. Eleven floors at about 3.24 m above the shoulder. The bands continue
-  around the rounded northwestern corner. Champagne picks out that stack and the crown.
+The north and south blocks have a recessed 5 m lobby and four podium
+levels at 3.05 m. The ground-floor doors occupy the central slots on podium
+edges 5, 14 and 18. Pale aluminium mullions dress the ground and the next
+three rows on the formal approaches. Bays behind the upper balcony bands
+and on service faces use flat panes. The uppermost glazed row is framed on
+the main tower’s north and west fronts. Podium and shaft rhythms differ at
+the blind stair slots. Each row uses its tier’s list.
+
+- **Podium, ground through fourth upper row**
+  0 `[]` · 1 `[]` · 2 `[]` · 3 `[]` · 4 `[]` · 5 `[1.2, 1, 1, 1.5, 1, 1.2]` ·
+  6 `[1, 1, 1, 1, 1, 1, 1, -0.7, 1, 1, 1, 1, 1, 1]` · 7 `[1]` · 8 `[1, 1, 1, 1, 1, 1, 1]` ·
+  9 `[1, 1]` · 10 `[]` · 11 `[1, -1, 1]` · 12 `[]` · 13 `[1]` · 14 `[1, 1, 1, 1.45, 1, 1]` ·
+  15 `[1, 1, -0.7, 1]` · 16 `[1, 1, -1, 1, 1]` · 17 `[1, 1, 1, 1]` ·
+  18 `[1, 1, 1, 1, 1.45, 1, 1, 1, 1]`.
+- **North shoulder, 12 rows**
+  0 `[1]` · 1 `[1]` · 2 `[1]` · 3 `[1]` · 4 `[1]` · 5 `[1]` · 6 `[]` · 7 `[1]` · 8 `[]` ·
+  9 `[1, 1, 1.2, 1]` · 10 `[1, 1, 1, 1, 1, 1, -0.65, 1, 1, 1, 1, 1, 1]` ·
+  11 `[1, 1, 1, -0.65, 1, 1, 1, 1]` · 12 `[1, 1, 1, 1, 1, 1, 1, 1, 1, 1]`.
+- **Upper tower, 11 rows**
+  0 `[1]` · 1 `[1]` · 2 `[1]` · 3 `[1]` · 4 `[1]` · 5 `[1]` · 6 `[]` · 7 `[1]` · 8 `[]` ·
+  9 `[1, 1, 1.2, 1]` · 10 `[1, 1, 1, -0.65, 1, 1, 1]` · 11 `[1, 1, 1, -0.65, 1, 1, 1, 1]` ·
+  12 `[1, 1, 1, 1, 1, 1, 1]`.
+- **South block, 12 rows**
+  0 `[1]` · 1 `[1, 1, 1, -0.65, 1, 1, 1, 1]` · 2 `[1]` · 3 `[1, 1, 1, 1, 1, 1]` · 4 `[1]` ·
+  5 `[1, 1, 1, 1, 1, 1, 1]` · 6 `[1]` · 7 `[1, 1, 1, 1, 1, 1]`.
+
+Charcoal `#393e45` cladding takes champagne `#b7a080` at the rounded
+corner and aluminium `#acaeac` window frames. White slab fascias and
+blue-grey guards carry the balconies around the curved corners. The
+slab shadows and charcoal-brown lobby plinth read under the street
+front. Apartment panes light in approximate 6 m groups. The lobbies
+have lit glass inside the doors.
 
 ## 4. Roof
 
@@ -81,9 +118,8 @@ and tapping. Apartment and lobby panes use the shared night variation.
 
 ## 7. Detail level and budget
 
-L3, triangle budget 7000 (6888 measured). Slab and soffit geometry carries the horizontal profile and
-corners. The facade kit uses single quads for apartment openings. Review all sides and
-the tops in the turntable, then check the city replacement.
+L3, triangle budget 7000. Balcony lips and glazing bands carry the curved
+shafts. Spend framed parts at the entries, podium and crown.
 
 ## 8. Parts table
 
@@ -102,3 +138,5 @@ the tops in the turntable, then check the city replacement.
 Brand lettering, individual balustrade fasteners, apartment interiors and the exact HVAC
 layout. Floor setbacks, equipment sizes and the least visible back elevations are estimated
 from the outline and oblique photographs.
+The 3D Tiles predate the completed building. The bay counts, passage widths and
+rear elevations are estimates from the complete-building photographs and the map.

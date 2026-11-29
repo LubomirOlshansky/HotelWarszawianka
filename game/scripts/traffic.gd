@@ -1008,6 +1008,30 @@ var _lamp_turn := 0
 const LAMP_STRIDE := 6
 
 
+## The box every traffic MultiMesh (and police.gd's halos) is culled by: the lane graph's extent
+## plus a margin, so a car on any lane, a deck or a ramp is inside it. Set in setup.
+var cars_box := AABB(Vector3(-2500, -200, -1500), Vector3(5000, 600, 3000))
+
+
+## The lane graph's nodes and lane points as a box, grown by 60 m sideways (a car's length, a
+## parked car off the lane, a tow) and spanning -200..400 m in height (tunnels to the decks and
+## the helicopter's view). An empty graph keeps the old centre box.
+static func lanes_box(g: LaneGraph) -> AABB:
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for q: Vector2 in g.node_pos:
+		lo = lo.min(q)
+		hi = hi.max(q)
+	for q: Vector2 in g.pts:
+		lo = lo.min(q)
+		hi = hi.max(q)
+	if lo.x > hi.x:
+		return AABB(Vector3(-2500, -200, -1500), Vector3(5000, 600, 3000))
+	lo -= Vector2(60.0, 60.0)
+	hi += Vector2(60.0, 60.0)
+	return AABB(Vector3(lo.x, -200.0, lo.y), Vector3(hi.x - lo.x, 600.0, hi.y - lo.y))
+
+
 func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dictionary) -> void:
 	graph = lane_graph
 	map = map_node
@@ -1024,6 +1048,7 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		_lane_cars[i] = []
 	for i in MAX_CARS + 8:
 		_free.append(Driver.new())
+	cars_box = lanes_box(graph)
 	for k in POOL.size():
 		await LoadYield.tick("traffic kind %d" % k)  # the loading bar: a frame between the kinds' meshes
 		var mm := MultiMesh.new()
@@ -1034,8 +1059,10 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		mm.mesh = Models.police_mesh() if k == Kind.POLICE else Models.traffic_mesh(k)
 		mm.instance_count = POOL[k]
 		mm.visible_instance_count = 0
-		# Instances move all over the map; never cull the whole set.
-		mm.custom_aabb = AABB(Vector3(-2500, -200, -1500), Vector3(5000, 600, 3000))
+		# Instances move all over the map; never cull the whole set. The box is the lane graph's
+		# own extent (F, 2026-11-28: a fixed ±2500 x ±1500 m box ended at x -2500 / z -1500, so at
+		# Rondo Radosława, x -2850, z -2295, the whole set was culled: cars there, none drawn).
+		mm.custom_aabb = cars_box
 		var buf := PackedFloat32Array()
 		buf.resize(POOL[k] * 16)
 		buf.fill(0.0)
