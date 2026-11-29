@@ -38,7 +38,7 @@ const BUDGET := {
 		"dom_poselski": 5000, "stary_dom_poselski": 7000,
 		"rembielinskiego": 2800, "willa_raua": 2000, "dziewulskich": 1600, "pod_karczochem": 2800,
 		"ambasada_wegier": 2800, "leszczynskich": 2800, "szelechowa": 2800, "wielopolskich": 2400,
-		"ministerstwo_sprawiedliwosci": 5000, "witos": 700,
+		"ministerstwo_sprawiedliwosci": 5000, "witos": 700, "pomnik_ak": 1300,
 		"kancelaria_senatu": 4500, "wolf_nullo": 3000, "karskich": 4500, "lindelfelda": 5500,
 		"prymasowski": 7000, "jablonowskich": 7500, "biskupow_krakowskich": 5000, "archiwum_agad": 6000, "gmach_chemii": 7500, "itc": 5500}  # itc raised to 5500 for 3D Tiles courtyard industrial hall and skylight strips
 ## The Królewska edge's skins: key -> a point in a building the skin must cover.
@@ -183,6 +183,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_polonia(s)
 		"ujazdowski":
 			marks._build_ujazdowski(s)
+		"pomnik_ak":
+			marks._build_pomnik_ak()
 		"sobieski":
 			marks._build_sobieski(s)
 		"zamek":
