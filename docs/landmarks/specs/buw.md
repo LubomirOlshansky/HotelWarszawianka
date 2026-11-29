@@ -1,6 +1,6 @@
 # Biblioteka Uniwersytecka (BUW): spec
 
-Site key `buw` in `game/scripts/landmarks.gd` (`_find_buw`, `_build_buw`, `_buw_front`,
+Site key `buw` in `game/scripts/landmarks/powisle.gd` (`_find_buw`, `_build_buw`, `_buw_front`,
 `_buw_roof`). Written 2026-10-31 in a cloud thread from OpenStreetMap alone: the library's
 outline (101 points, its Dobra front traced panel by panel), its eleven building parts with
 heights, and the roof garden, which OpenStreetMap maps as 60 park and lawn areas inside the
@@ -40,153 +40,147 @@ boulevards. What makes a passer-by say its name:
    built on Dobra, before the copper pages)*.
 3. **The roof garden** (2002): lawns and beds in the mapped shapes over the whole roof, paths
    between them, 15 m up; what the helicopter and the cassette land on.
-4. **The glass roofs in the garden**: the flat glass field over the central hall (a fine
-   grid, a dark walkway across it) with its tail sweeping along the Dobra side to the south
-   corner, a second flat glass roof, the round oculus in a paved ring.
-5. **The green band**: a sloped patina-green glass and copper band 6 m wide all round the
-   roof's edge, over glass fronts.
-6. **The garden's parts**: formal square beds with yellow and orange flowers round a plaza in
-   the north, a dark green hill with a small teal glass pyramid in the middle, winding paths
-   through shrubs, heather and lawn, white pavilions and small white domes in the south; the
-   lower green court with its skylight in the south notch.
+4. **The glass roofs in the garden**. Ribbed barrels over both halls with a curved arm
+   parallel to Dobra, a narrow glazed spine and an open circular oculus in a paved ring.
+5. **The green band**. Sloped patina-green glazing around the roof's edge over the street
+   fronts, with a ribbed turn at the lookout.
+6. **The two gardens**. A square upper parterre with a round centre, low clipped hedges, a
+   red mound and a raised glazed pavilion. The lower garden has sloped lawn strips, two
+   green approaches under glass and a ribbed grey dome.
 
 ## 2. Massing
 
-Plan frame for the front: origin (-15.1, -965.9), the outline's west corner; u along Dobra,
-axis (0.667, 0.745), to the south-east; +v out of the front (south-west). Heights above the
-site's ground (the lowest terrain under the outline).
+3D check: refs/buw/3dtiles/buw_top.png 2026-11-29
 
-| Volume | Plan | Heights | Source |
+The Dobra frame starts at (-15.1, -965.9) and follows (0.667, 0.745) to the south-east.
+Heights are above the library's lowest ground unless noted. The map survey used
+`python3 -I tools/massing_parts.py -35,-1050,225,-875 --heights` for the complex,
+`-29,-1085,165,-980 --heights` for the lower garden and `55,-944,110,-898 --heights` for
+the notch. BUW itself is a named 101-point landmark outline, 10,958 m². The current
+LoD2 grid has no samples inside it. The 15 m datum comes from the earlier LoD2 survey.
+
+| volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| Block | the outline, straightened to 0.8 m (about 180 x 130 m, 11,000 m²) | 0 to 15 m | GUGiK LoD2 (the Mac, pass 3): the deck ~15 m over the 84.4 m base |
-| Copper screen | 12 plates, u 1.5 to 72.5, 5 m wide, 1 m apart, v 0.2 to 0.6 | 0 to 17.6 m | the outline's zigzag on Dobra (plates every ~6 m) |
-| Glass field | 51 x 23 m field, corners (33.6,-958.7) (81,-977.6) (88.8,-955.5) (39.6,-935.5), and its tail from (7,-980) along the Dobra side to (45,-914) (`BUW_FIELD`) | 15 to 16.6 m | the orthophoto (the field is OSM's bare band), LoD2 |
-| Second glass roof | 18 x 27 m, the mapped part's hull | 15 to 16.2 m | the mapped part, the orthophoto |
-| Oculus, hump | r 8.2 m at (124.3,-947.1) in a 4 m ring path; r 4.1 m at (92.7,-970.4) | 15 to 16.6 and 17.6 m | the mapped round parts, the orthophoto |
-| Hill, pyramid | 22 x 34 m ellipse at (99.8,-953), long side across the field's axis; the pyramid on OSM's 6 m part | 15 to 18 m, pyramid to 20 m | the orthophoto, mapped part, the Mac's check |
-| NW glass strip | the mapped 4.5 x 34 m part at (78,-998) | 15 to 17.2 m | mapped part, the orthophoto |
-| Stair house | the mapped pentagon at (12,-958) | 15 to 18.1 m | mapped part, white in the orthophoto |
-| Band | 6 m wide round the straightened outline, 3 m over the notch | 12.5 to 15.6 m | the orthophoto |
-| Court | Collegium Iuridicum II's outline in the south notch | 0 to 10 m | LoD2's lower part (6.5 % of the roof) |
+| Main block and Dobra screen | Named footprint, 10,958 m², with the 76.5 m screen along the straight Dobra front | Broad low block, cutouts around the atrium and court, continuous copper screen | Match. Keep the outline, 15 m deck, and street-level facade. |
+| Hall vaults | Combined hall and arm 1,876 m² at (39,-948); secondary hall 24 × 19 m at (104,-977) | Two raised green-glass barrels with regular ribbing | Fixed by fitting the two barrels separately to the mapped roof bays. |
+| Curved glass arm | The Dobra leg of the 1,876 m² roof polygon, bending near (24,-943) | Glazed arm curves around the end of the central vault and tapers toward Lipowa | Fixed by following the mapped bend and joining the hall at its eave. |
+| Edge glazing | 34 × 6 m strip at (74,-1007), 57 × 20 m L-shaped part at (47,-997), plus street-edge strips | Slender ribbed glazing along the edges and a narrow glazed spine beside the parterre | Fixed by giving the spine a shallow continuous profile and retaining the street-edge glazing. |
+| Upper parterre | Mapped 7 m footway grid and roof lawn polygons north of the hall | Rectangular garden with a round paved centre, lawn, flower quadrants, low clipped edges and taller planted groups | Fixed by aligning the beds to the path grid and establishing a graduated planting height. |
+| Raised glass pavilion and roof heads | Notch edge runs from (59.8,-921.1) to (93.3,-938); several small heads lack separate mapped parts | Long glazed garden pavilion on the library's inner shoulder with a planted lid; small pale heads along the paths | Fixed by adding the glazed volume on the library footprint and keeping the small pale heads. |
+| Oculus and ring | 16 × 16 m mapped round at (124,-947) with surrounding paths | Blue-grey glass funnel open below the roof with a pale ring path | Fixed by opening the raised rim above the existing funnel. |
+| Red mound and planted rise | 8 × 8 m round at (93,-970); 6 × 6 m light at (102,-952) | Red planted dome with a dark crown beside the smaller vault; low green rise with a separate square light | Fixed by moving the tall dome to the round part and reinstating the separate square light. |
+| Rotunda and lookout | Radius ~4.5 m at (158,-945), with the roof path ending behind it | Glazed rounded corner and circular lookout | Match. Retain the lookout height, stairs, access and crowd deck. |
+| Court and notch | Separate 32 × 18 m Collegium Iuridicum II footprint, map height 10.9 m | Deep recess between the library shoulders, with a lower building toward Lipowa | Fixed by keeping the notch open and leaving the law faculty footprint to the map. |
+| Lower garden slope and ramps | Mapped lawn strips and parallel paths north of the library; no separate LoD2 slope volume | Long sloped lawns, two raised green approaches and glazed entrance canopies | Fixed by fitting the strips and their canopies to the mapped path grid. |
+| Lower garden dome | 8 × 8 m round at (20,-1004), tagged 4.3 m | Ribbed grey-glass half dome on a low curb with an entrance link | Fixed by replacing the generic map part with the domed skylight. |
+| Concrete drums | Two rows of four 3 m round parts at x 97–106 and x 140–153 | Pale service drums with dark tops in two rows; smaller ground heads by Dobra | Fixed by selecting the two service rows from the map and keeping the lookout separate. |
+| Collegium Iuridicum IV villa | 27 × 16 m footprint at (99,-1018) | Grey 19th-century villa with white stone trim, hipped metal roof and the square tower with its glass spire towards the river | Match. Kept as the site's own villa model from F's photos (2026-11-13), `_buw_ci4`. |
+| Law faculty, flats and Kopernik | Separate footprints round the library | Independent street buildings around the library | Not ours. The map and their own sites supply these volumes; Collegium Iuridicum II is passed to `_add_site` as a neighbour, so the map builds it. |
 
 ## 3. Facade, base to top
 
-- **Dobra (u 0-75)**: the glass wall behind; before it the 12 copper plates from the pavement
-  to 17.6 m (2.6 m over the roof). Plates 6 and 7 (u 31.5-42.5) start at 4.5 m: the entrance
-  under them, dark glass doors. On each plate's face, lines of text: dark copper strokes 0.25 m
-  tall every 0.9 m from 2 m to 16.8 m, each line a different length (a page, not a grid).
-- **The other fronts**: glass (M_GLASS: mullions every 1.5 m, a floor every 4 m, lit
-  windows at night) in a green tint up to 12.5 m, a patina-green trellis post every 6 m 0.35 m
-  out, to 12.8 m.
-- **Top**: the band, sloping in and up from the walls' top (12.5 m) to 0.6 m over the roof;
-  over the notch narrower (3 m) and greener, heather between it and the deck.
+- **Dobra.** The copper frieze spans 76.5 m, from 10.8 m to 17.6 m above the base, with
+  BIBLIOTEKA UNIWERSYTECKA across the top and text strokes below. Twelve 4.4 m pages sit
+  under it on a 6.375 m pitch, with paired copper columns in the gaps. Pages six and
+  seven start at 4.5 m above the entrance. Four philosophers stand out on columns.
+- **Atrium and other fronts.** Dark green glass stands behind the copper, with a taller
+  blue glass recess beyond it. The other fronts use pale concrete with teal-framed
+  windows on three levels, climbing ivy and trellis posts approximately every 6 m.
+- **Crown.** The ribbed edge vault rises from 12.5 m to 15.6 m. It narrows along the
+  recess. The rotunda carries its own glazed dome and lookout.
 
-## 4. Roof
+## 4. Roof and gardens
 
-From the orthophoto. The deck at 15 m in pale paving (the paths), inside the band. On it:
+- **Hall roofs.** The main barrel follows the large mapped footprint and rises to 17.88 m.
+  The shallower curved arm follows Dobra and meets the main vault at its eave. A second
+  barrel covers the separate 450 m² roof bay. Both halls retain the stone-based glazing,
+  ribs and longitudinal bars. The two railed walks cross the glazing and the narrow spine
+  behind the parterre sits low on its own curb.
+- **Upper garden.** The 15 m deck carries the 7.1 m parterre grid and round plaza. Raised
+  flower quadrants and clipped planting groups distinguish it from the winding south beds.
+  A one-storey glazed pavilion with a planted cap is set on the library shoulder at the notch.
+  Small pale roof heads and benches sit alongside the paths.
+- **Oculus and mound.** The 16 m mapped opening retains the ribbed blue-grey funnel, railing
+  and 4 m ring path. The adjacent red dome rises 5.1 m over the roof and has a dark crown.
+  The low planted rise beside the oculus has its own small square skylight.
+- **Court and lookout.** The recess remains open between the library shoulders. Collegium
+  Iuridicum II sits lower on its separate map footprint. The library's rotunda, steel stair,
+  crowd deck and 18.3 m lookout floor remain in the Lipowa corner.
+- **Lower garden.** Three terraced lawn strips follow the mapped footway grid. Two green
+  approaches lead to glazed entrance covers. The 8.3 m grey dome has pale meridian ribs,
+  a planted surround and a small covered entrance link.
 
-- **The glass field**: `BUW_FIELD`, nearly flat glass (M_GLASS_ROOF's fine grid) at 16.6 m on
-  a 1.6 m copper curb; the walkways (`BUW_WALKS`) dark 2 m slabs over it: the long one from the
-  field's west corner (33.6,-958.7) across to the pavilions by the tail (42.4,-933.5), a short
-  one over the tail by the stair house.
-- **The second glass roof**: the mapped part's hull, flat glass at 16.2 m on a curb.
-- **The formal garden** (north-west of the field, along it, to the band): 5 m square beds on a
-  6.6 m grid in the field's frame, about one in three yellow or orange flowers, the rest lawn;
-  a paved round plaza (r 4.5 m) at (54.5,-989) with a ring of yellow in the middle.
-- **The hill** (`BUW_MOUND`): a 22 x 34 m ellipse at (99.8,-953) between the field and the
-  oculus, two dark green frustums (#456f3a) to 18 m with a flat top, the small teal glass
-  pyramid (OSM's 6 m part) on it to 20 m.
-- **The oculus**: r 8.2 m, a 0.6 m curb, a low glass cone to 16.6 m round a dark middle
-  (r 2.9 m), a paved ring path 4 m wide round it. **The hump**: r 4.1 m, a planted cone
-  with a small glass cone in its middle.
-- **The south garden**: four 2.5 m paths (`BUW_PATHS`, the deck showing between the beds):
-  the main one from the oculus's ring west along the notch to the south-west corner, a loop
-  round the notch's corner, one up to the field's east corner, one round the pavilions. The
-  beds they split south of the field are dark shrub, purple-brown heather or lawn.
-- **The rest of the garden**: every mapped park and lawn area inside the band over 6 m²,
-  kept off all of the above, as beds 0.12 m over the deck; five white pavilions
-  (`BUW_PAVILIONS`, rectangles 2.6 m tall, three by the glass tail, one each side of the
-  hill); four small white domes on brown rings along the south lawn.
-- **The NW glass strip** (OSM's 14 m part): a 0.8 m curb and a glass ridge to 17.2 m. **The
-  stair house** by Dobra: white, to 18.1 m. **The ventilators**: the four mapped round parts
-  on the north-east band, copper drums (r ~1.6 m) with dark tops to 1.4 m over the deck.
-- **The court** (Collegium Iuridicum II, the south notch): glass walls to 10 m, a green roof
-  with a paved path and a small glass pyramid skylight at its west end; it collides along its
-  outline (`tools/check_roads.py` mirrors it).
-
-The cassette (`cassettes.json` `c01_buw`) lies on the roof's highest flat spot
-(`missions.roof_spot`: a 4 m cell whose neighbours are within a metre). The flat glass (the
-field, the second roof, the oculus) stays out of the roof grid (`_no_roof`), the rest slopes or
-is too small, so the spot is in the garden (checked with PR #115's code after pass 3:
-(99, -958), on the hill by the pyramid, 18 m).
+Roof footways continue to use `garden_lift` at 15 m. The cassette `c01_buw` still uses
+the roof-grid flat-spot search. The raised glass surfaces and the oculus stay off the grid.
 
 ## 5. Colour and material
 
 | Part | Colour | Material code |
 | --- | --- | --- |
-| Glass walls | #7a978c | M_GLASS |
-| Copper plates | #6f9c86, plates vary ±4 % | M_STONE |
+| Dobra and atrium glass | #4f7f74 and #6b9fb0 | M_GLASS |
+| Other fronts | #dad8cf concrete, #2f7a6c frames, #3c5f60 panes | M_STONE, M_GLASS |
+| Copper plates | #5a9a80, plates vary ±5 % | M_STONE |
 | Text strokes | #3e6252 | M_STONE |
-| Trellis, curbs, ventilators | #557f6b | M_STONE |
-| Band | #5e8a77, over the notch #4f9068 | M_GLASS_ROOF |
-| Flowers | #d9c23e, #d9873a | M_STONE |
-| Plaza and ring path | #c9c4b4 | M_STONE |
-| Walkway, oculus middle | #2f3a38 | M_STONE |
-| Pavilions, stair house | #e2e0d6 | M_STONE |
-| Deck (paths) | #a9a799 | M_STONE |
-| Beds | park #5f8f4a, lawn #78a85a; south: shrub #3f5e36, heather #7b5d6a | M_STONE |
-| Hill | #456f3a | M_STONE |
-| Dome rings | #7a5a44 | M_STONE |
-| Glass roofs | #9cbdb6 | M_GLASS_ROOF |
+| Trellis and curbs | #557f6b | M_STONE |
+| Service drums | #bcb9b0 with dark recessed tops | M_STONE |
+| Perimeter glazing | #5f9f86 with dark green ribs | M_STONE |
+| Hall glazing | #7da5a7, modelled transverse ribs and pale glazing bars | M_STONE |
+| Lower dome | Cool grey glazing with pale meridian ribs | M_STONE |
+| Paths and plaza | #c9c4b4 and #a9a799 | M_STONE |
+| Low planting | Lawn greens, ochre flowers and purple-brown heather | M_STONE |
+| Red dome | #932f3e with shaded planted facets | M_STONE |
+| Roof heads | #e2e0d6 | M_STONE |
+| Square skylight | #7fae9c | M_GLASS_ROOF |
 | Doors | #34423f | M_GLASS |
 | Columns | #cfc9b8 | M_STONE |
 | Statues | #4a4239 | M_STONE |
 
-Calmer than life; the old skin's green (#7f9e8a) moves to the copper. No new material, no
-draw call of its own.
+The shared landmark material handles all of these surfaces in the city mesh.
 
 ## 6. Ground and night
 
-The pavement on Dobra and the lower garden round the building stay the map's. The car
-collides with the outline, the copper plates and the four columns (`tools/check_roads.py`
-mirrors the outline). At night the glass walls light floor by floor, the glass roofs glow
-from the halls under them, the copper stays dark. Card: "Biblioteka Uniwersytecka", PL
+The Dobra pavement and the lower garden's path grid come from the map. The car
+collides with the library outline, copper plates, four columns, service drums, lower dome
+and gate pier. At night the shared glass material lights individual facade bays. Card: "Biblioteka Uniwersytecka", PL
 "Otwarta w 1999 roku. Miedziane strony z tekstami, ogród na dachu.", EN "Opened in 1999.
 Copper pages of text out front, a garden on the roof."
 
 ## 7. Detail level and budget
 
-L2 (a named landmark on the boulevards; the roof garden is a beat of the first ten minutes),
-triangle budget 2900 (2431 measured after pass 3, plus about 20 %, in
-`check_mesh_quality.gd` BUDGET; the beds and the text strokes are most of it). Shots:
-`--solo=buw --solo-look=sil` and `flat` (the `first` set), the roof from the helicopter by
-day with the cassette, and Dobra at night.
+L2 named landmark with a roof-garden objective. The triangle budget for the 3D refit
+is **10,600**, set before editing geometry. The baseline is 10,383 measured triangles.
+The prebuild estimate is 10,454 triangles, including four lean pavilion curtain walls
+(104 triangles) and a 10,350-triangle allowance for the retained mesh and custom massing.
+Removing the court mesh and consolidating the old flat roofs and garden props pays for the
+ribbed vaults and the lower garden. The Collegium Iuridicum IV villa from F's photos stays (review
+2026-11-29: the first refit dropped it, 10,378 triangles without it). To keep it inside the same
+10,600, the glass barrels' ribs are 3.8 m apart (the halls' and the arm) and 3.4 m (the second hall
+and the spine), and the green edge vaults' ribs 3.6 m: 10,495 triangles measured. Keep a single shared
+landmark mesh with the existing materials.
+
+```sh
+python3 -I tools/facade_budget.py curtain:4:12 --base=10350 --budget=10600
+```
 
 ## 8. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| block | outline prism | 180 x 130 m, 0-12.5 m | the outline | M_GLASS #7a978c | 5 green on glass |
-| plates | 12 boxes | 5 x 0.4 m, 0-17.6 m | Dobra, u 1.5-72.5 | M_STONE #6f9c86 | 1 copper pages |
-| text | quads | 0.25 m lines every 0.9 m | the plates' faces | M_STONE #3e6252 | 1 copper pages |
-| doors | wall | 11 x 4 m | Dobra, u 31.5-42.5 | M_GLASS #34423f | 1 copper pages |
-| columns | 4 columns + statues | r 0.35 m, 9 m + 2.2 m | Dobra, v 4, u 31-43 | M_STONE #cfc9b8, #4a4239 | 2 philosophers |
-| trellis | posts | 0.3 m, every 6 m, to 8.7 m | the other fronts | M_STONE #557f6b | 5 green band |
-| band | mitred quads | 6 m wide (3 m over the notch), 12.5-15.6 m | the roof's edge | M_GLASS_ROOF #5e8a77, #4f9068 | 5 green band |
-| deck | cap | inside the band | 15 m | M_STONE #a9a799 | 3 roof garden |
-| beds | mapped caps | 0.12 m over the deck | the mapped lawns | M_STONE #5f8f4a / #78a85a | 3 roof garden |
-| formal | square caps on a grid, plaza | 5 m beds, 6.6 m grid | north-west of the field | M_STONE lawn, #d9c23e, #d9873a | 6 garden parts |
-| hill | 2 elliptic frustums + teal pyramid | 22 x 34 m, to 20 m | (99.8,-953) | M_STONE #456f3a, M_GLASS_ROOF | 6 garden parts |
-| field | curb + flat glass + walkways | 51 x 23 m + tail, 16.6 m | `BUW_FIELD` | M_GLASS_ROOF #9cbdb6 | 4 glass roofs |
-| light_roof | curb + flat glass | 18 x 27 m, 16.2 m | the mapped part | M_GLASS_ROOF #9cbdb6 | 4 glass roofs |
-| oculus | ring path, curb, glass cone, dark middle | r 8.2 m | (124.3,-947.1) | M_GLASS_ROOF, #c9c4b4, #2f3a38 | 4 glass roofs |
-| hump | planted cone + glass cone | r 6 m | (92.7,-970.4) | M_STONE, M_GLASS_ROOF | 6 garden parts |
-| strip | curb + glass ridge | 4.5 x 34 m, to 17.2 m | the NW edge | M_GLASS_ROOF #9cbdb6 | 4 glass roofs |
-| pavilions | 5 boxes + stair house | 4 x 6 m, 2.6 m | the south half; by Dobra | M_STONE #e2e0d6 | 6 garden parts |
-| domes | 4 rings + white domes | r 2.4 m | the south lawn | M_STONE #7a5a44, #e2e0d6 | 6 garden parts |
-| paths | the deck between the south beds | 2.5 m | `BUW_PATHS` | M_STONE #a9a799 | 6 garden parts |
-| vents | 4 drums | r ~1.6 m | the NE band (mapped) | M_STONE #557f6b | 5 green band |
-| court | prism + green cap + skylight | Collegium Iuridicum II, 10 m | the south notch | M_GLASS, M_STONE #5f8f4a, M_GLASS_ROOF | 6 garden parts |
+| block | outlined prism and roof deck | 10,958 m², deck at 15 m | named library outline | M_STONE, M_GLASS | main mass |
+| copper | frieze, letters, twelve pages and paired columns | 76.5 m front | Dobra | M_STONE | copper screen |
+| band | mitred quarter barrels | 6 m wide with a 3 m notch band | library edges | M_STONE | ribbed green crown |
+| hall | barrel on paired eaves | 56 × 24 m, 2.65 m rise | central hall | M_STONE | curved glazed roof |
+| arm | tapered barrel with paired stations | about 68 m, 1.8 m rise | Dobra leg | M_STONE | curved glass arm |
+| second hall | barrel on paired eaves | 24 × 19 m, 2.45 m rise | mapped bay at (104,-977) | M_STONE | secondary vault |
+| spine | shallow ribbed barrel | 34 × 6 m | north edge | M_STONE | narrow glazing |
+| parterre | clipped beds and circular plaza | 7.1 m grid | north of the hall | M_STONE | formal garden |
+| pavilion | four curtain walls and a planted cap | 26.6 × 5.6 × 3 m | inside library's court shoulder | M_STONE, shared lit panes | raised glass volume |
+| oculus | annular rim, ribbed funnel and ring | 8.2 m radius, 5.5 m deep | (124,-947) | M_STONE | circular opening |
+| mound | round planted dome with dark crown | 5.1 m rise | (93,-970) | M_STONE | red mound |
+| square light | glass hip above a low planted rise | 5.6 × 5.6 m | (102,-952) | M_STONE, M_GLASS_ROOF | skylight |
+| lower garden | lawn strips, green approaches and glazed covers | 43 m across the lawn strips | beyond the northern wall | M_STONE | garden slope and entries |
+| lower dome | ribbed half dome with planted surround | 8.3 m diameter, 3.05 m rise | (20,-1004) | M_STONE | grey dome |
+| drums | concrete shells with open tops | two rows of four, about 3 m diameter | service walls | M_STONE | concrete drums |
 
 ## Pass 5 (F, 2026-11-20): the lookout corner, the oculus, the mound, Boskajola
 

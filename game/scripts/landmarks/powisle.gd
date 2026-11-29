@@ -817,34 +817,48 @@ func _flisac_roof(ring: PackedVector2Array, y: float) -> void:
 ## long glass roof over the central hall (the bare band between the mapped lawns) with its
 ## trusses, a second glass roof, two round lights and three copper roof houses (mapped parts).
 ## The cassette of the first ten minutes lies on the garden: the only flat roof here.
-## Pass 3 (the Mac's LoD2, 2026-11-01): the deck at 15 m (OpenStreetMap's 10.9 is the court's
-## height), the glass ridges about 17 m; the court in the south notch is the 10 m roof of
-## Collegium Iuridicum II, built here as a lower garden with its own skylight.
-const BUW_ROOF := 15.0                  # GUGiK LoD2: 64 % of the roof at ~15 m
-const BUW_COURT := 10.0                 # LoD2's lower part, the notch's court
-const BUW_FRONT := Vector2(-15.1, -965.9)  # the outline's west corner, where Dobra's plates start
-const BUW_FRONT_AXIS := Vector2(0.667, 0.745)  # along Dobra, to the south-east
-const BUW_HALL := Vector2(59.8, -953.95)  # the long glass roof's centre (the bare band)
+## The upper deck stays at the earlier LoD2 datum. The hall roof and arm follow their
+## shared OSM footprint (2026-11-29 3D Tiles massing check).
+## Collegium Iuridicum IV (F's photos, 2026-11-13): kept as the site's own villa model.
+const CI4_NAME := "Wydział Prawa i Administracji UW. Collegium Iuridicum IV"
+const CI4_EAVE := 10.8
+const CI4_ROOF := 2.6
+const CI4_TOWER := 15.0
+const CI4_SPIRE_H := 11.5   # the glass spire over the tower's cornice
+const CI4_RIVER := Vector2(0.745, -0.667)  # towards Wybrzeże Kościuszkowskie
+const CI4_RENDER := Color("#8e9293")
+const CI4_STONE := Color("#dcd8ce")
+const CI4_GLASS := Color("#2d3537")
+const CI4_ROOF_COL := Color("#6f777b")
+const CI4_SPIRE := Color("#a7c2bb")
+const BUW_ROOF := 15.0
+const BUW_FRONT := Vector2(-15.1, -965.9)
+const BUW_FRONT_AXIS := Vector2(0.667, 0.745)
+const BUW_HALL := Vector2(59.8, -953.95)
 const BUW_HALL_AXIS := Vector2(0.8916, -0.4529)
-const BUW_HALL_SIZE := Vector2(28.2, 11.9)  # half sizes along and across
-## From GUGiK's orthophoto (the Mac, 2026-11-01), in map metres: the glass field over the
-## central hall (the OSM band between the lawns) and its tail sweeping along the Dobra side down
-## to the south corner by the entrance; the walkway across it; the formal garden's round plaza;
-## the mound round the small glass pyramid (OSM's 6 m part); the white pavilions.
-const BUW_FIELD := [Vector2(7.0, -980.0), Vector2(19.0, -982.0), Vector2(33.6, -958.7), Vector2(81.0, -977.6),
-		Vector2(88.8, -955.5), Vector2(39.6, -935.5), Vector2(45.0, -914.0), Vector2(40.5, -914.5),
-		Vector2(35.0, -925.5), Vector2(23.8, -940.0), Vector2(14.5, -958.0)]
-## the walkways over the glass: the long one from the field's west corner across to the
-## pavilions by the tail, a short one over the tail by the stair house
-const BUW_WALKS := [[Vector2(33.6, -958.7), Vector2(42.4, -933.5)], [Vector2(23.3, -973.0), Vector2(15.5, -952.7)]]
-const BUW_PLAZA := Vector3(54.5, -989.0, 4.5)  # x, z, radius
-## the hill between the glass field and the oculus: centre, half sizes across and along the
-## field's short side (BUW_HALL_AXIS, its normal); the glass pyramid (a mapped part) on its top
-const BUW_MOUND := Vector2(99.8, -953.0)
-const BUW_MOUND_SIZE := Vector2(11.0, 17.0)
+const BUW_HALL_SIZE := Vector2(28.2, 11.9)
+const BUW_FIELD := [Vector2(9.0, -974.7), Vector2(15.6, -978.8), Vector2(29.3, -951.7),
+		Vector2(79.3, -977.5), Vector2(90.1, -956.0), Vector2(40.0, -930.7),
+		Vector2(48.8, -913.3), Vector2(42.8, -911.4), Vector2(38.3, -921.8),
+		Vector2(29.4, -930.5), Vector2(24.6, -938.5), Vector2(20.9, -951.5),
+		Vector2(20.7, -956.0), Vector2(16.8, -964.2)]
+# Paired eaves along the Dobra arm, including the two corners of its junction with the hall.
+const BUW_ARM := [
+	[Vector2(9.0, -974.7), Vector2(15.6, -978.8)],
+	[Vector2(16.8, -964.2), Vector2(22.2, -965.6)],
+	[Vector2(20.7, -956.0), Vector2(29.3, -951.7)],
+	[Vector2(24.6, -938.5), Vector2(40.0, -930.7)],
+	[Vector2(38.3, -921.8), Vector2(43.5, -923.7)],
+	[Vector2(42.8, -911.4), Vector2(48.8, -913.3)],
+]
+const BUW_WALKS := [[Vector2(33.0, -954.8), Vector2(46.5, -930.0)], [Vector2(25.0, -970.2), Vector2(15.5, -950.7)]]
+const BUW_PLAZA := Vector3(55.6, -986.4, 3.1)
+const BUW_MOUND := Vector2(101.8, -952.0)
+const BUW_MOUND_SIZE := Vector2(7.6, 11.2)
+const BUW_ROOF_PAVILION := Vector4(76.7, -934.4, 13.3, 2.8)
 ## white pavilions: x, z, half width (along BUW_HALL_AXIS), half length (across it)
 const BUW_PAVILIONS := [Vector4(44.6, -927.9, 2.2, 3.6), Vector4(51.5, -933.0, 2.2, 2.8),
-		Vector4(58.9, -936.0, 1.8, 2.0), Vector4(89.2, -951.0, 2.0, 3.0), Vector4(108.8, -960.0, 2.0, 3.0)]
+		Vector4(89.2, -951.0, 1.35, 2.4), Vector4(108.8, -960.0, 1.4, 2.4)]
 ## the small white domes on brown rings along the south lawn
 const BUW_DOMES := [Vector2(64.4, -936.4), Vector2(70.2, -940.3), Vector2(77.5, -943.0), Vector2(84.1, -946.5)]
 ## the south garden's paths (2.5 m, the deck's paving between the beds): the main one from the
@@ -884,8 +898,8 @@ const BUW_PATINA := Color("#557f6b")
 const BUW_DECK := Color("#a9a799")
 const BUW_PARK := Color("#5f8f4a")
 const BUW_LAWN := Color("#78a85a")
-const BUW_SKY := Color("#7fae9c")  # the glass roofs: green (F's photos)
-const BUW_TRUSS := Color("#4c7563")
+const BUW_SKY := Color("#7fae9c")
+const BUW_VAULT_GLASS := Color("#7da5a7")
 const BUW_DOOR := Color("#34423f")
 const BUW_COLUMN := Color("#cfc9b8")
 const BUW_BRONZE := Color("#4a4239")
@@ -902,8 +916,8 @@ const BUW_FRAME := Color("#2f7a6c")   # the windows' teal frames
 const BUW_PANE := Color("#3c5f60")
 const BUW_IVY := [Color("#3e6233"), Color("#4b7139"), Color("#35562d"), Color("#56803f")]
 const BUW_IVY_RED := Color("#7c3b2c")
-const BUW_VAULT_STEPS := 4
-const BUW_RIB := 2.6               # the vault's ribs apart
+const BUW_VAULT_STEPS := 3
+const BUW_RIB := 3.6               # the vault's ribs apart
 const BUW_RIB_COL := Color("#2e5c4a")
 const BUW_RAIL := Color("#a9c9b4")     # the walkways' pale green mesh railings
 const BUW_RAIL_TOP := Color("#7fa892")
@@ -943,7 +957,8 @@ const BUW_FUNNEL_BLUE := Color("#5d7fa3")
 const BUW_FUNNEL_PALE := Color("#b9cad6")
 ## The ivy hill (F's photos): a big rounded mound all in ivy, reddening in autumn, a small opening on
 ## its top; BUW_MOUND_RISE over the deck.
-const BUW_MOUND_RISE := 6.5
+const BUW_MOUND_RISE := 5.1
+const BUW_MOUND_RED := Color("#932f3e")
 ## Boskajola, the pizzeria under the lookout (F, 2026-11-20; a parody name): white square umbrellas
 ## over tables on the Lipowa pavement by the corner, and the old stone gate pier with its arched
 ## niche at the corner itself (F's photos).
@@ -952,77 +967,59 @@ const BUW_CAFE_OUT := Vector2(0.451, 0.892)      # out of the Lipowa front
 const BUW_CAFE_FROM := Vector2(157.9, -940.2)    # the arc's end on Lipowa
 const BUW_UMBRELLA := Color("#f1eee6")
 const BUW_STONE := Color("#ddd3bd")
-const BUW_CASCADE := Vector2(70.0, -1024.5)    # the first step of the cascade by the north tip
-const BUW_CASCADE_DIR := Vector2(-0.55, -0.83) # down into the stream's end
+const BUW_LOWER_DOME := Vector2(20.3, -1004.0)
+const BUW_GARDEN_ORIGIN := Vector2(7.4, -1029.2)
+const BUW_GARDEN_PATHS := [0.0, 9.6, 23.7, 43.4]
 const BUW_WATER := Color("#4d7f86")
-const BUW_POOL := Vector2(45.0, -1022.0)
+const BUW_POOL := Vector2(53.0, -1060.1)
 const BUW_POOL_R := 2.6
 const BUW_STEEL := Color("#8d9693")
-const BUW_PANEL := Color("#3f4f5c")
-## the steel trees: x, z, trunk height
-const BUW_STEEL_TREES := [Vector3(35.0, -1016.0, 5.0), Vector3(52.0, -1027.0, 5.6), Vector3(39.0, -1025.0, 4.6)]
-## the lower garden's flower beds: x, z, radius
-const BUW_LOW_BEDS := [Vector3(30.0, -1013.0, 1.6), Vector3(49.5, -1018.0, 1.3), Vector3(42.0, -1027.0, 1.2)]
-## Collegium Iuridicum IV, Wybrzeże Kościuszkowskie 47 (F's photos): the grey villa with the glass spire.
-const CI4_NAME := "Wydział Prawa i Administracji UW. Collegium Iuridicum IV"
-const CI4_EAVE := 10.8
-const CI4_ROOF := 2.6
-const CI4_TOWER := 15.0
-const CI4_SPIRE_H := 11.5   # the glass spire over the tower's cornice
-const CI4_RIVER := Vector2(0.745, -0.667)  # towards Wybrzeże Kościuszkowskie
-const CI4_RENDER := Color("#8e9293")
-const CI4_STONE := Color("#dcd8ce")
-const CI4_GLASS := Color("#2d3537")
-const CI4_ROOF_COL := Color("#6f777b")
-const CI4_SPIRE := Color("#a7c2bb")
 
 
 func _find_buw() -> void:
 	var outline := _landmark("Biblioteka Uniwersytecka")
 	if outline.size() < 3:
 		return
-	# the court in the south notch: Collegium Iuridicum II's roof, part of the library's garden
-	var court := PackedVector2Array()
-	# F's photos (2026-11-13): the pink tower's parts by the south corner, Collegium Iuridicum IV
-	# (no. 47) by the north end and the drums standing just outside the north front
 	var pink_pts := PackedVector2Array()
+	var neighbours: Array[PackedVector2Array] = []
+	var vents: Array[Vector3] = []
+	var lower_dome := _circle(BUW_LOWER_DOME, 4.2, 16)
 	var ci4 := PackedVector2Array()
-	var outer_vents: Array[Vector3] = []
-	var box := _box_of([outline])
 	for bld in data["buildings"]:
-		var nm: String = bld.get("name", "")
 		var q := _pts(bld["p"])
 		if q.size() < 3:
 			continue
+		var c := _centre(q)
+		var nm: String = bld.get("name", "")
 		if nm == "Collegium Iuridicum II":
-			court = q
+			neighbours.append(q)
 		elif nm == CI4_NAME:
 			ci4 = q
-		elif String(bld.get("c", "")).to_upper() == "#C34DC0":
-			if _centre(q).distance_to(BUW_PINK_AT) < 12.0:
-				pink_pts.append_array(q)
-		elif q.size() >= 10 and absf(_area(q)) < 10.0 and box.has_point(_centre(q)) \
-				and not Geometry2D.is_point_in_polygon(_centre(q), outline) and _dist_to_ring(_centre(q), outline) < 4.0:
-			var c := _centre(q)
-			outer_vents.append(Vector3(c.x, c.y, sqrt(absf(_area(q)) / PI)))
+		elif String(bld.get("c", "")).to_upper() == "#C34DC0" and c.distance_to(BUW_PINK_AT) < 12.0:
+			pink_pts.append_array(q)
+		elif q.size() >= 10 and absf(_area(q)) < 10.0 and (
+				Rect2(96.0, -996.0, 12.0, 9.0).has_point(c) or Rect2(138.0, -975.0, 17.0, 21.0).has_point(c)):
+			vents.append(Vector3(c.x, c.y, sqrt(absf(_area(q)) / PI)))
 	var pink := _hull(Geometry2D.convex_hull(pink_pts)) if pink_pts.size() >= 3 else PackedVector2Array()
-	var zone: Array = [outline]
-	for z: PackedVector2Array in [court, pink, ci4]:
-		if z.size() >= 3:
-			zone.append(z)
-	for v: Vector3 in outer_vents:
+	var zone: Array = [outline, lower_dome]
+	if pink.size() >= 3:
+		zone.append(pink)
+	if ci4.size() >= 3:
+		zone.append(ci4)
+	for v: Vector3 in vents:
 		zone.append(_circle(Vector2(v.x, v.y), v.z + 0.4, 8))
-	_add_site("buw", zone)
+	_add_site("buw", zone, neighbours)
 	if sites.is_empty() or sites[-1]["key"] != "buw":
 		return
 	var site: Dictionary = sites[-1]
+	# The streamed mesh reaches past the replacement polygons into the lower garden.
+	var box: Rect2 = site["box"]
+	site["box"] = box.expand(BUW_POOL - Vector2(0.0, BUW_POOL_R + 0.4)).grow(0.1)
 	site["ring"] = outline
-	site["court"] = court
 	site["pink"] = pink
 	site["ci4"] = ci4
 	var houses: Array[Dictionary] = []
 	var rounds: Array[Vector3] = []  # x, z, radius
-	var vents: Array[Vector3] = []
 	for bld in _parts_in(outline, func(b2: Dictionary) -> bool: return float(b2["h"]) > float(b2["mh"])):
 		var q := _pts(bld["p"])
 		var area := absf(_area(q))
@@ -1031,14 +1028,10 @@ func _find_buw() -> void:
 		elif q.size() >= 19 and area < 300.0:
 			var c := _centre(q)
 			rounds.append(Vector3(c.x, c.y, sqrt(area / PI)))
-		elif q.size() >= 10 and area < 25.0:
-			var c := _centre(q)
-			vents.append(Vector3(c.x, c.y, sqrt(area / PI)))  # the round ventilators on the band
 		elif Geometry2D.is_point_in_polygon(BUW_LIGHT, q):
 			site["light"] = q
 	site["houses"] = houses
 	site["rounds"] = rounds
-	vents.append_array(outer_vents)
 	site["vents"] = vents
 	if houses.is_empty() or rounds.is_empty():
 		# The streamed city has the parts only from index.json's site_parts: an index split
@@ -1061,6 +1054,11 @@ static func garden_lift(line: PackedVector2Array, outline: PackedVector2Array) -
 			var q := Geometry2D.get_closest_point_to_segment(p, outline[i], outline[(i + 1) % outline.size()])
 			if p.distance_to(q) < BUW_BAND_W - 0.5:
 				return 0.0
+	# Endpoints can both be on the garden while a long segment crosses the curved glass.
+	for i in line.size() - 1:
+		for j in field.size():
+			if Geometry2D.segment_intersects_segment(line[i], line[i + 1], field[j], field[(j + 1) % field.size()]) != null:
+				return 0.0
 	return BUW_ROOF
 
 
@@ -1075,6 +1073,7 @@ func _buw_beds(site: Dictionary) -> Array:
 	var keep_off: Array[PackedVector2Array] = []
 	keep_off.append(_grow(PackedVector2Array(BUW_FIELD), 0.5))
 	keep_off.append(_buw_ellipse(1.0, 16))
+	keep_off.append(_grow(_buw_pavilion(BUW_ROOF_PAVILION), 0.4))
 	for pv: Vector4 in BUW_PAVILIONS:
 		keep_off.append(_grow(_buw_pavilion(pv), 0.6))
 	for d: Vector2 in BUW_DOMES:
@@ -1089,14 +1088,14 @@ func _buw_beds(site: Dictionary) -> Array:
 	var beds: Array = []
 	for f in formal:
 		keep_off.append(f)
-	beds.append_array(_buw_formal_beds(formal, keep_off))
 	var light: PackedVector2Array = site.get("light", PackedVector2Array())
 	if light.size() >= 3:
 		keep_off.append(light)
 	for r: Vector3 in site["rounds"]:
-		keep_off.append(_circle(Vector2(r.x, r.y), r.z + (BUW_RING_W + 0.3 if r.z > 6.0 else 2.7), 16))
+		keep_off.append(_circle(Vector2(r.x, r.y), r.z + (BUW_RING_W + 0.3 if r.z > 6.0 else 3.1), 16))
 	for h: Dictionary in site["houses"]:
 		keep_off.append(_pts(h["p"]))
+	beds.append_array(_buw_formal_beds(formal, keep_off))
 	var areas: Array = []
 	var box := _box_of([ring])
 	for ar in data.get("areas", []):
@@ -1174,8 +1173,7 @@ func _buw_formal(inner: PackedVector2Array) -> Array[PackedVector2Array]:
 	return out
 
 
-## The formal garden's beds: 5 m squares on a 6.6 m grid of light paths along the glass field,
-## about one in three in yellow or orange flowers, round the paved plaza with a flower ring.
+## The formal garden's lawn and flower beds follow the mapped grid around the round plaza.
 func _buw_formal_beds(formal: Array[PackedVector2Array], keep_off: Array[PackedVector2Array]) -> Array:
 	var a := BUW_HALL_AXIS
 	var b := Vector2(-a.y, a.x)
@@ -1186,14 +1184,13 @@ func _buw_formal_beds(formal: Array[PackedVector2Array], keep_off: Array[PackedV
 			off.append(k)
 	off.append(_circle(plaza, BUW_PLAZA.z + 1.0, 12))
 	var beds: Array = []
-	for i in range(-4, 5):
-		for j in range(-5, 0):
-			var cu := float(i) * 6.6
-			var cv := -BUW_HALL_SIZE.y - 1.5 - 3.3 + float(j + 1) * 6.6 - 3.3
-			var o := BUW_HALL + a * cu + b * cv
+	for i in range(-4, 3):
+		for j in range(-1, 3):
+			var o := plaza + a * (float(i) + 0.5) * 7.1 + b * (float(j) + 0.5) * 7.1
 			var sq := PackedVector2Array([o - a * 2.5 - b * 2.5, o + a * 2.5 - b * 2.5, o + a * 2.5 + b * 2.5, o - a * 2.5 + b * 2.5])
-			var h := _buw_hash(float(i) + 11.0, float(j) + 5.0)
-			var col: Color = BUW_LAWN if h < 0.5 else BUW_FLOWERS[int(h * 97.0) % BUW_FLOWERS.size()]
+			var col := Color("#839955") if (i + j) % 2 == 0 else Color("#91a15e")
+			if o.distance_to(plaza) < 10.5:
+				col = Color("#ad9550") if (i + j) % 2 == 0 else Color("#b29a62")
 			for f in formal:
 				for piece in Geometry2D.intersect_polygons(sq, f):
 					if Geometry2D.is_polygon_clockwise(piece):
@@ -1207,7 +1204,6 @@ func _buw_formal_beds(formal: Array[PackedVector2Array], keep_off: Array[PackedV
 					for p in parts:
 						if absf(_area(p)) > 2.0:
 							beds.append([p, col])
-	beds.append([_circle(plaza, 1.8, 10), BUW_FLOWERS[0]])
 	return beds
 
 
@@ -1265,13 +1261,12 @@ func _build_buw(site: Dictionary) -> void:
 	_collide(outline)
 	_buw_front(g, ring)
 	_buw_roof(site, g)
-	_buw_court(site, g)
 	_buw_pink(site, g)
 	_buw_drums(site, g)
 	_buw_rotunda(g)
 	_buw_cafe(g)
 	_buw_ci4(site)
-	_buw_lower_garden(site, g)
+	_buw_lower_garden(g)
 
 
 ## Which front an edge of the outline is (F's photos, 2026-11-13): 1 the glass behind Dobra's
@@ -1562,10 +1557,125 @@ func _buw_front(g: float, ring: PackedVector2Array) -> void:
 			_prism(post, g - 0.4, top - BUW_BAND_DROP + 0.3, BUW_PATINA, BUW_PATINA.darkened(0.1), M_STONE, M_STONE)
 
 
-## The roof garden: the mapped lawns as low beds on the deck (kept off the glass roofs and the
-## roof houses), the glass field and its railed walkways, the second glass roof, the hill with the
-## glass pyramid, the ribbed glass dome in its paved ring, benches, the pavilions and the roof
-## houses. Heights from GUGiK's LoD2 (pass 3): the deck at 15 m, the glass at 16-17 m.
+## A barrel roof follows paired eaves. Shorter facets at the crown carry the light, while
+## the ribs and the longitudinal glazing bars use the shared stone surface.
+func _buw_barrel(eaves: Array, heights: Vector2, rise: float, pitch: float, glass: Color, steps := 6) -> void:
+	var rows: Array[PackedVector3Array] = []
+	var crown := steps >> 1
+	var rib_col := glass.darkened(0.42)
+	var bar_col := glass.lightened(0.35)
+	for i in eaves.size():
+		var row := PackedVector3Array()
+		var y := lerpf(heights.x, heights.y, float(i) / (eaves.size() - 1))
+		for k in steps + 1:
+			var th := PI * float(k) / steps
+			var p: Vector2 = eaves[i][0].lerp(eaves[i][1], (1.0 - cos(th)) * 0.5)
+			row.append(Vector3(p.x, y + rise * sin(th), p.y))
+		rows.append(row)
+	for i in rows.size() - 1:
+		var a := rows[i]
+		var b := rows[i + 1]
+		var length := a[crown].distance_to(b[crown])
+		var ribs := maxi(1, roundi(length / pitch))
+		for k in steps:
+			var shade := glass.lightened(0.14 * sin(PI * (float(k) + 0.5) / steps))
+			_buw_roof_panel(a[k], b[k], b[k + 1], a[k + 1], shade)
+			var dt := 0.075 / length
+			for r in ribs:
+				var t := (float(r) + 0.5) / ribs
+				var lift := Vector3.UP * 0.15
+				_buw_roof_panel(a[k].lerp(b[k], t - dt) + lift, a[k].lerp(b[k], t + dt) + lift,
+						a[k + 1].lerp(b[k + 1], t + dt) + lift, a[k + 1].lerp(b[k + 1], t - dt) + lift, rib_col)
+			# One thin bar follows each longitudinal seam, sharing the underlying facet.
+			if k > 0:
+				var lift := Vector3.UP * 0.075
+				var w := 0.08 / a[k].distance_to(a[k + 1])
+				_buw_roof_panel(a[k] + lift, b[k] + lift, b[k].lerp(b[k + 1], w) + lift,
+						a[k].lerp(a[k + 1], w) + lift, bar_col)
+	for i: int in [0, rows.size() - 1]:
+		var row := rows[i]
+		var other := rows[1 if i == 0 else i - 1]
+		var direction := row[crown] - other[crown]
+		var out := Vector3.UP.cross(row[steps] - row[0]).normalized()
+		if out.dot(direction) < 0.0:
+			out = -out
+		var base := Vector3(row[0].x, row[0].y - 0.15, row[0].z)
+		for k in steps:
+			_tri(base, row[k], row[k + 1], out, glass.darkened(0.18),
+					Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0, false)
+		_tri(base, row[steps], row[steps] - Vector3.UP * 0.15, out, glass.darkened(0.18),
+				Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0, false)
+
+
+func _buw_roof_panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	for t: Array in [[a, b, c], [a, c, d]]:
+		var n: Vector3 = (t[1] - t[0]).cross(t[2] - t[0]).normalized()
+		if n.y < 0.0:
+			n = -n
+		_tri(t[0], t[1], t[2], n, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+
+
+## Dome with a small flat crown. On the lower garden light, strips follow the
+## meridians. The upper dome uses the same form with red planted facets.
+func _buw_garden_dome(c: Vector2, y: float, radius: float, rise: float, planted: bool) -> void:
+	var sides := 16
+	var levels := 4
+	var prev := _circle(c, radius, sides)
+	var low := y
+	for level in range(1, levels + 1):
+		var angle := PI * 0.5 * float(level) / levels
+		var ring := _circle(c, radius * maxf(cos(angle), 0.15), sides)
+		var high := y + rise * sin(angle)
+		for i in sides:
+			var j := (i + 1) % sides
+			var a := Vector3(prev[i].x, low, prev[i].y)
+			var b := Vector3(prev[j].x, low, prev[j].y)
+			var d := Vector3(ring[i].x, high, ring[i].y)
+			var e := Vector3(ring[j].x, high, ring[j].y)
+			var tone := _buw_hash(float(i), float(level) + 1.0)
+			var glass := Color("#839293").lerp(Color("#b0bcba"), tone * 0.5)
+			var leaves := BUW_MOUND_RED.lerp(Color("#573d37"), tone * 0.65)
+			_buw_roof_panel(a, b, e, d, leaves if planted else glass)
+			if not planted:
+				var n := (d - a).cross(b - a).normalized()
+				if n.y < 0.0:
+					n = -n
+				_buw_strip(a + n * 0.05, d + n * 0.05, (b - a).normalized(), 0.075, Color("#c6d0cc"), n)
+		prev = ring
+		low = high
+	_cap(prev, low, BUW_DARK if planted else BUW_CONCRETE)
+
+
+func _buw_parterre(top: float) -> void:
+	var centre := Vector2(BUW_PLAZA.x, BUW_PLAZA.y)
+	_cap(_circle(centre, BUW_PLAZA.z, 16), top + 0.16, BUW_PAVING)
+	var b := Vector2(-BUW_HALL_AXIS.y, BUW_HALL_AXIS.x)
+	for i: int in [-1, 1]:
+		for j: int in [-1, 1]:
+			var p := centre + (BUW_HALL_AXIS * i + b * j) * 4.04
+			var base := _buw_pavilion(Vector4(p.x, p.y, 1.95, 1.78))
+			var crown := _buw_pavilion(Vector4(p.x, p.y, 1.72, 1.54))
+			_frustum(base, top + 0.15, crown, top + 0.53, BUW_SHRUB, Color("#a58c4c"))
+	for plant: Vector4 in [Vector4(25.9, -973.2, 3.8, 2.5), Vector4(30.5, -978.1, 3.3, 2.0),
+			Vector4(35.2, -971.4, 3.75, 1.6), Vector4(74.1, -982.0, 2.7, 1.4)]:
+		var base := _buw_pavilion(plant)
+		var crown := _buw_pavilion(Vector4(plant.x, plant.y, plant.z * 0.77, plant.w * 0.73))
+		_frustum(base, top + 0.12, crown, top + 1.15, BUW_SHRUB, BUW_PARK)
+
+
+func _buw_glass_pavilion(top: float) -> void:
+	var q := kit_ccw(_buw_pavilion(BUW_ROOF_PAVILION))
+	var wall_top := top + 2.7
+	for i in q.size():
+		var a := q[i]
+		var b := q[(i + 1) % q.size()]
+		var width := kit_front_out(a, b, _out(q, a, b))
+		kit_curtain(0.0, width, top, wall_top, 2.8, 3.0, Color("#658b90"), BUW_DARK, BUW_RAIL_TOP)
+	_prism(_grow(q, 0.22), wall_top, wall_top + 0.3, BUW_WALL, BUW_SHRUB, M_STONE, M_STONE)
+
+
+## The 15 m roof deck holds the mapped planting beds, the raised volume at the inner court,
+## two hall vaults and the curved Dobra arm, the red mound and the open oculus.
 func _buw_roof(site: Dictionary, g: float) -> void:
 	var top := g + BUW_ROOF
 	var none := Color(0, 0, 0, 0)
@@ -1573,65 +1683,46 @@ func _buw_roof(site: Dictionary, g: float) -> void:
 	_mode = M_STONE
 	for bed: Array in site.get("beds", []):
 		_cap(bed[0], top + 0.12, bed[1])
-	# The glass field over the central hall and its tail down the Dobra side (the orthophoto):
-	# nearly flat green glass in a fine grid on a copper curb, the walkways' dark lines across it.
-	# Out of the roof grid: a flat roof the cassette must not pick.
-	var field := PackedVector2Array(BUW_FIELD)
-	_prism(field, top, top + 1.6, BUW_PATINA, none, M_STONE)
+	_buw_parterre(top)
+	_buw_glass_pavilion(top)
 	_no_roof = true
-	_mode = M_GLASS_ROOF
-	_cap(field, top + 1.6, BUW_SKY)
-	_mode = M_STONE
+	_buw_barrel([[Vector2(29.3, -951.7), Vector2(40.0, -930.7)],
+			[Vector2(79.3, -977.5), Vector2(90.1, -956.0)]], Vector2.ONE * (top + 0.23),
+			2.65, 3.8, BUW_VAULT_GLASS)
+	_buw_barrel(BUW_ARM, Vector2.ONE * (top + 0.23), 1.8, 3.8, BUW_VAULT_GLASS)
 	for walk: Array in BUW_WALKS:
 		var w0: Vector2 = walk[0]
 		var w1: Vector2 = walk[1]
 		var e := (w1 - w0).normalized()
 		var side := e.orthogonal() * 1.0
-		_prism(PackedVector2Array([w0 - side, w1 - side, w1 + side, w0 + side]), top + 1.0, top + 1.75,
+		_prism(PackedVector2Array([w0 - side, w1 - side, w1 + side, w0 + side]), top + 2.4, top + 3.08,
 				BUW_DARK, BUW_DARK, M_STONE, M_STONE)
 		# the pale green railings on both sides (F's photos): a mesh panel and its top rail,
 		# seen from both sides
 		for s: float in [-1.0, 1.0]:
 			var o := side * s * 0.95
 			var out := side.normalized() * s
-			_buw_face(w0 + o, w1 + o, top + 1.75, top + 2.7, out, BUW_RAIL)
-			_buw_face(w1 + o, w0 + o, top + 1.75, top + 2.7, -out, BUW_RAIL)
-			_buw_face(w0 + o * 1.01, w1 + o * 1.01, top + 2.7, top + 2.85, out, BUW_RAIL_TOP)
-	# The second glass roof: the same flat fine grid on its mapped part.
+			_buw_face(w0 + o, w1 + o, top + 3.08, top + 4.03, out, BUW_RAIL)
+			_buw_face(w1 + o, w0 + o, top + 3.08, top + 4.03, -out, BUW_RAIL)
+			_buw_face(w0 + o * 1.01, w1 + o * 1.01, top + 4.03, top + 4.18, out, BUW_RAIL_TOP)
 	if light.size() >= 3:
-		var lr := _hull(light)
-		_prism(lr, top, top + 1.2, BUW_PATINA, none, M_STONE)
-		_mode = M_GLASS_ROOF
-		_cap(lr, top + 1.2, BUW_SKY)
-		_mode = M_STONE
+		_buw_barrel([[Vector2(94.8, -985.3), Vector2(111.7, -993.8)],
+				[Vector2(105.6, -964.1), Vector2(122.5, -972.5)]], Vector2.ONE * (top + 0.23),
+				2.45, 3.4, BUW_VAULT_GLASS)
 	_no_roof = false
-	# The hill between the field and the oculus (F's photos, 2026-11-20): a big rounded mound all in
-	# ivy, its leaves reddening in patches in autumn, a small dark opening on its top.
-	var hill_c := Vector3(BUW_MOUND.x, top, BUW_MOUND.y)
-	var prev := _buw_ellipse(1.0, 20)
-	var prev_y := top
-	for k in range(1, 6):
-		var th := PI * 0.5 * float(k) / 5.0
-		var ring2 := _buw_ellipse(maxf(cos(th), 0.12), 20)
-		var y2 := top + BUW_MOUND_RISE * sin(th)
-		for i in 20:
-			var j := (i + 1) % 20
-			var p0 := Vector3(prev[i].x, prev_y, prev[i].y)
-			var p1 := Vector3(prev[j].x, prev_y, prev[j].y)
-			var p2 := Vector3(ring2[j].x, y2, ring2[j].y)
-			var p3 := Vector3(ring2[i].x, y2, ring2[i].y)
-			var nrm := (p1 - p0).cross(p3 - p0).normalized()
-			if nrm.dot((p0 + p2) * 0.5 - hill_c) < 0.0:
-				nrm = -nrm
-			var h := _buw_hash(float(i) + 3.0, float(k) + 17.0)
-			var col: Color = BUW_IVY_RED.lerp(BUW_IVY[1], 0.25) if h > 0.78 else BUW_IVY[int(h * 23.0) % BUW_IVY.size()]
-			_quad(p0, p1, p2, p3, nrm, col)
-		prev = ring2
-		prev_y = y2
-	_cap(prev, prev_y, BUW_DARK)
+	# A planted rise between the oculus and the separate red dome. Its square skylight has
+	# a low curb, recessed from the paths, so this part of the garden stays walkable.
+	_frustum(_buw_ellipse(1.0, 16), top, _buw_ellipse(0.48, 16), top + 0.72, BUW_SHRUB, BUW_PARK)
+	var sky := _buw_pavilion(Vector4(BUW_MOUND.x, BUW_MOUND.y, 2.8, 2.8))
+	_no_roof = true
+	_prism(sky, top + 0.72, top + 1.08, BUW_PATINA, none, M_STONE)
+	_mode = M_GLASS_ROOF
+	_pyramid(sky, top + 1.08, top + 1.85, BUW_SKY)
+	_mode = M_STONE
+	_no_roof = false
 	# The white pavilions, and the small white domes on brown rings along the south lawn.
 	for pv: Vector4 in BUW_PAVILIONS:
-		_prism(_buw_pavilion(pv), top, top + 2.6, BUW_WHITE, BUW_WHITE.darkened(0.08), M_STONE, M_STONE)
+		_prism(_buw_pavilion(pv), top, top + 1.55, BUW_WHITE, BUW_WHITE.darkened(0.08), M_STONE, M_STONE)
 	for d: Vector2 in BUW_DOMES:
 		_cap(_circle(d, 2.4, 10), top + 0.2, BUW_EARTH)
 		_frustum(_circle(d, 1.0, 8), top + 0.2, _circle(d, 0.55, 8), top + 0.9, BUW_WHITE, BUW_WHITE)
@@ -1663,8 +1754,17 @@ func _buw_roof(site: Dictionary, g: float) -> void:
 				_quad(Vector3(i0.x, top + 0.14, i0.y), Vector3(o0.x, top + 0.14, o0.y), Vector3(o1.x, top + 0.14, o1.y),
 						Vector3(i1.x, top + 0.14, i1.y), Vector3.UP, BUW_PAVING)
 			var rim := top + 0.45
-			_prism(_circle(c, r.z + 0.25, sides), top, rim, BUW_PATINA, BUW_PATINA, M_STONE, M_STONE)
 			_no_roof = true
+			_frustum(_circle(c, r.z + 0.27, sides), top + 0.14, _circle(c, r.z + 0.27, sides), rim, BUW_PATINA)
+			for i in sides:
+				var d0 := Vector2.from_angle(TAU * i / sides)
+				var d1 := Vector2.from_angle(TAU * (i + 1) / sides)
+				var a := c + d0 * r.z
+				var b := c + d1 * r.z
+				var p := c + d0 * (r.z + 0.27)
+				var q := c + d1 * (r.z + 0.27)
+				_quad(Vector3(a.x, rim, a.y), Vector3(p.x, rim, p.y),
+						Vector3(q.x, rim, q.y), Vector3(b.x, rim, b.y), Vector3.UP, BUW_PATINA)
 			var levels := 3
 			for k in levels:
 				var ra := r.z * lerpf(1.0, BUW_FUNNEL_FOOT, float(k) / levels)
@@ -1699,50 +1799,23 @@ func _buw_roof(site: Dictionary, g: float) -> void:
 				_buw_face(p0 + dm * 0.01, p1 + dm * 0.01, top + 1.15, top + 1.27, dm, BUW_RAIL_TOP)
 			_no_roof = false
 		else:
-			_frustum(_circle(c, r.z + 2.0, 12), top, _circle(c, 1.6, 12), top + 1.4, BUW_PARK)
-			_mode = M_GLASS_ROOF
-			_pyramid(_circle(c, 1.6, 12), top + 1.4, top + 2.6, BUW_SKY)
-			_mode = M_STONE
-	# The mapped roof parts: the 6 m one is the glass pyramid on the hill, the long one the
-	# glass strip along the north-west edge, the small one by Dobra a white stair house.
+			_no_roof = true
+			_buw_garden_dome(c, top + 0.06, r.z + 2.5, BUW_MOUND_RISE, true)
+			_no_roof = false
+	# The glazed spine beside the parterre and the mapped stair head by Dobra.
 	for h: Dictionary in site.get("houses", []):
 		var q := _hull(_pts(h["p"]))
-		var area := absf(_area(q))
-		if area < 60.0 and q.size() <= 5 and Geometry2D.is_point_in_polygon(_centre(q), _buw_ellipse(0.32, 16)):
-			pass  # OSM's 6 m part on the hill: its opening (above), under the ivy
-		elif area > 120.0:
-			_prism(q, top, top + 0.8, BUW_PATINA, none, M_STONE)
-			_mode = M_GLASS_ROOF
-			_pyramid(q, top + 0.8, top + 2.2, BUW_SKY)
-			_mode = M_STONE
+		var c := _centre(q)
+		if c.distance_to(BUW_MOUND) < 3.0:
+			continue
+		if absf(_area(q)) > 120.0:
+			_no_roof = true
+			_buw_barrel([[Vector2(67.8, -1012.2), Vector2(72.7, -1014.7)],
+					[Vector2(83.5, -981.8), Vector2(88.3, -984.3)]], Vector2.ONE * (top + 0.24),
+					0.86, 3.4, Color("#73999b"), 4)
+			_no_roof = false
 		else:
-			var hh := g + maxf(float(h["h"]), BUW_ROOF + 3.1)
-			_prism(q, top, hh, BUW_WHITE, BUW_WHITE.darkened(0.1), M_STONE, M_STONE)
-
-
-## The court in the south notch (the Mac's LoD2, pass 3): Collegium Iuridicum II's 10 m roof,
-## green, part of the garden, with its own small glass skylight; its walls white with teal
-## windows and ivy like the library's (F's photos).
-func _buw_court(site: Dictionary, g: float) -> void:
-	var court: PackedVector2Array = site.get("court", PackedVector2Array())
-	if court.size() < 3:
-		return
-	var y := g + BUW_COURT
-	_buw_walls(_simplify(court, 0.8), g, y)
-	_mode = M_STONE
-	_cap(court, y, BUW_PARK)
-	# a paved path along it and the skylight at its west end (the orthophoto)
-	var inner := _largest(Geometry2D.offset_polygon(court, -1.5))
-	for piece in Geometry2D.offset_polyline(PackedVector2Array([Vector2(78.0, -912.5), Vector2(99.0, -914.5)]), 0.9):
-		for p in Geometry2D.intersect_polygons(piece, inner):
-			if not Geometry2D.is_polygon_clockwise(p):
-				_cap(p, y + 0.08, BUW_PAVING)
-	var sky := _circle(Vector2(74.5, -912.2), 2.2, 4)
-	_prism(sky, y, y + 0.5, BUW_PATINA, Color(0, 0, 0, 0), M_STONE)
-	_mode = M_GLASS_ROOF
-	_pyramid(sky, y + 0.5, y + 1.8, BUW_SKY)
-	_mode = M_STONE
-	_collide(court)
+			_prism(q, top, top + 2.85, BUW_WHITE, BUW_WHITE.darkened(0.1), M_STONE, M_STONE)
 
 
 ## The pink tower at the south corner on Dobra (F's photos, 2026-11-13): an open steel lattice
@@ -1801,15 +1874,23 @@ func _buw_drums(site: Dictionary, g: float) -> void:
 	for v: Vector3 in vents:
 		var c := Vector2(v.x, v.y)
 		var r := maxf(v.z, BUW_DRUM_R)
-		var body := top + BUW_DRUM_UP - 2.2
-		_prism(_circle(c, r, 14), g - 0.4, body, BUW_CONCRETE, Color(0, 0, 0, 0), M_STONE)
-		_prism(_circle(c, r - 0.05, 14), body, top + BUW_DRUM_UP, BUW_SLIT, BUW_DARK, M_STONE, M_STONE)
-		_mode = M_STONE
-		for k in 10:
-			var d := Vector2.from_angle(TAU * (k + 0.5) / 10.0)
-			var t := d.orthogonal()
-			var p := c + d * (r + 0.02)
-			_buw_face(p - t * 0.22, p + t * 0.22, body, top + BUW_DRUM_UP, d, BUW_CONCRETE.lightened(0.05))
+		var rim := top + BUW_DRUM_UP
+		var body := rim - 2.2
+		var shell := _circle(c, r, 8)
+		var inner := _circle(c, r * 0.73, 8)
+		_prism(shell, g - 0.4, body, BUW_CONCRETE, Color(0, 0, 0, 0), M_STONE)
+		for i in shell.size():
+			var j := (i + 1) % shell.size()
+			var a := shell[i]
+			var b := shell[j]
+			var out := _out(shell, a, b)
+			_buw_face(a, b, body, rim, out, BUW_CONCRETE if i % 2 == 0 else BUW_SLIT)
+			var p := inner[i]
+			var q := inner[j]
+			_buw_face(q, p, body, rim, -out, BUW_SLIT)
+			_quad(Vector3(a.x, rim, a.y), Vector3(b.x, rim, b.y),
+					Vector3(q.x, rim, q.y), Vector3(p.x, rim, p.y), Vector3.UP, BUW_CONCRETE)
+		_cap(inner, body, BUW_DARK)
 		_collide(_circle(c, r, 8))
 
 
@@ -2027,6 +2108,8 @@ func _buw_cafe(g: float) -> void:
 	_g = g
 
 
+## The lower garden's lawn terraces run in the mapped footway grid. Their sides taper
+## to the local terrain, and the two raised approaches carry glazed entrance covers.
 ## Collegium Iuridicum IV, Wybrzeże Kościuszkowskie 47 (F's photos, 2026-11-13): the 19th-century
 ## grey villa by the library's north end. Grey render with white stone corners, string courses
 ## and window surrounds, three storeys of arched windows, a grey metal hipped roof with glass
@@ -2139,44 +2222,98 @@ func _buw_ci4(site: Dictionary) -> void:
 ## The lower garden by the library's north tip (F's photos, 2026-11-13): the stream's pool under a
 ## stepped concrete cascade from the roof, a concrete rim round it, three steel "trees" with
 ## their square sunshades and beds of flowers by the pool.
-func _buw_lower_garden(_site: Dictionary, g: float) -> void:
-	_g = g
-	var top := g + BUW_ROOF
-	# the cascade: four concrete steps from the roof's tip down to the pool, water on each
-	var e := BUW_CASCADE_DIR.normalized()
-	var s := e.orthogonal()
-	for k in 4:
-		var c := BUW_CASCADE + e * (k * 1.6)
-		var y1 := top - 1.0 - k * 3.4
-		var box := PackedVector2Array([c - e * 0.8 - s * 1.3, c + e * 0.8 - s * 1.3, c + e * 0.8 + s * 1.3, c - e * 0.8 + s * 1.3])
-		_prism(box, g - 0.4, y1, BUW_CONCRETE, Color(0, 0, 0, 0), M_STONE)
-		var inner := PackedVector2Array([c - e * 0.6 - s * 1.05, c + e * 0.6 - s * 1.05, c + e * 0.6 + s * 1.05, c - e * 0.6 + s * 1.05])
-		_cap(box, y1, BUW_CONCRETE.lightened(0.06))
-		_cap(inner, y1 + 0.03, BUW_WATER)
-	# the pool's concrete rim
-	var pool := _circle(BUW_POOL, BUW_POOL_R, 14)
-	var rim := _circle(BUW_POOL, BUW_POOL_R + 0.5, 14)
-	_frustum(rim, g - 0.2, rim, g + 0.45, BUW_CONCRETE, Color(0, 0, 0, 0))
-	_cap(rim, g + 0.45, BUW_CONCRETE.lightened(0.06))
-	_cap(pool, g + 0.47, BUW_WATER)
-	# the steel trees: a trunk, four arms up to a tilted square of panels
-	for t: Vector3 in BUW_STEEL_TREES:
-		var c := Vector2(t.x, t.y)
-		_prism(_circle(c, 0.22, 6), g - 0.2, g + t.z, BUW_STEEL, Color(0, 0, 0, 0), M_STONE)
-		var head := g + t.z
-		for k in 4:
-			var d := Vector2.from_angle(TAU * k / 4.0 + 0.6)
-			var p := c + d * 1.6
-			_frustum(_circle(c + d * 0.1, 0.12, 4), head, _circle(p, 0.08, 4), head + 1.4, BUW_STEEL)
-		var sq := PackedVector2Array()
-		for k in 4:
-			sq.append(c + Vector2.from_angle(TAU * k / 4.0 + 0.6 + PI * 0.25) * 2.6)
-		_prism(sq, head + 1.4, head + 1.6, BUW_STEEL, BUW_PANEL, M_STONE, M_STONE)
-		_collide(_circle(c, 0.4, 4))
-	# flower beds by the pool
-	for k in BUW_LOW_BEDS.size():
-		var bv: Vector3 = BUW_LOW_BEDS[k]
-		_cap(_circle(Vector2(bv.x, bv.y), bv.z, 10), g + 0.12, BUW_FLOWERS[k % BUW_FLOWERS.size()])
+
+
+func _buw_lower_garden(g: float) -> void:
+	_mode = M_STONE
+	_no_roof = true
+	var across := BUW_HALL_AXIS
+	var up := Vector2(-across.y, across.x)
+	var turf := [Color("#829b54"), Color("#91a460"), Color("#7c9756")]
+	for i in BUW_GARDEN_PATHS.size() - 1:
+		var a0: Vector2 = BUW_GARDEN_ORIGIN + across * (BUW_GARDEN_PATHS[i] + 1.15)
+		var b0: Vector2 = BUW_GARDEN_ORIGIN + across * (BUW_GARDEN_PATHS[i + 1] - 1.15)
+		var prev_a := _buw_ground(a0, 0.12)
+		var prev_b := _buw_ground(b0, 0.12)
+		var spans := [Vector2(7.8, 0.42), Vector2(16.5, 1.75), Vector2(22.3, 2.55), Vector2(25.0, 0.12)]
+		for k in spans.size():
+			var span: Vector2 = spans[k]
+			var a := _buw_ground(a0 + up * span.x, span.y)
+			var b := _buw_ground(b0 + up * span.x, span.y)
+			_buw_roof_panel(prev_a, prev_b, b, a, turf[i].darkened(0.06 * (k % 2)))
+			for edge: Array in [[prev_a, a, -across], [b, prev_b, across]]:
+				var p: Vector3 = edge[0]
+				var q: Vector3 = edge[1]
+				var n: Vector2 = edge[2]
+				_quad(p, q, _buw_ground(Vector2(q.x, q.z), -0.15), _buw_ground(Vector2(p.x, p.z), -0.15),
+						Vector3(n.x, 0, n.y), turf[i].darkened(0.22))
+			prev_a = a
+			prev_b = b
+	# Paved crossings tie the lawn strips into the mapped footway grid.
+	for u: float in BUW_GARDEN_PATHS:
+		var p := BUW_GARDEN_ORIGIN + across * u
+		var q := p + up * 18.0
+		_buw_roof_panel(_buw_ground(p - across * 1.05, 0.1), _buw_ground(p + across * 1.05, 0.1),
+				_buw_ground(q + across * 1.05, 0.1), _buw_ground(q - across * 1.05, 0.1), BUW_PAVING)
+	var far := BUW_GARDEN_ORIGIN + across * BUW_GARDEN_PATHS[-1]
+	_buw_roof_panel(_buw_ground(BUW_GARDEN_ORIGIN, 0.135), _buw_ground(far, 0.135),
+			_buw_ground(far - up * 1.45, 0.135), _buw_ground(BUW_GARDEN_ORIGIN - up * 1.45, 0.135), BUW_PAVING)
+	# Green approach strips on either side of the centre lawn. The upper glass is a
+	# second pitch over the entrance stairs, tied into the library's wall.
+	for u: float in [9.6, 23.7]:
+		var p := BUW_GARDEN_ORIGIN + across * u + up * 18.0
+		var q := p + up * 21.5
+		var base := _buw_ground(p, 0.18).y
+		var entry := g + BUW_ROOF - 2.5
+		var mid := p.lerp(q, 0.54)
+		var ramp := [
+			[p - across * 1.18, p + across * 1.18],
+			[mid - across * 1.18, mid + across * 1.18],
+			[q - across * 1.18, q + across * 1.18],
+		]
+		for i in 2:
+			var y := lerpf(base, entry - 1.8, i * 0.5)
+			var next_y := lerpf(base, entry - 1.8, (i + 1) * 0.5)
+			var a: Vector2 = ramp[i][0]
+			var b: Vector2 = ramp[i][1]
+			var c: Vector2 = ramp[i + 1][1]
+			var d: Vector2 = ramp[i + 1][0]
+			_buw_roof_panel(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y),
+					Vector3(c.x, next_y, c.y), Vector3(d.x, next_y, d.y), BUW_PATINA)
+			for side: float in [-1.0, 1.0]:
+				var edge0 := (a + b) * 0.5 + across * side * 1.18
+				var edge1 := (c + d) * 0.5 + across * side * 1.18
+				var n := across * side
+				_quad(Vector3(edge0.x, y, edge0.y), Vector3(edge1.x, next_y, edge1.y),
+						Vector3(edge1.x, next_y - 0.42, edge1.y), Vector3(edge0.x, y - 0.42, edge0.y),
+						Vector3(n.x, 0, n.y), BUW_CONCRETE)
+		var start := p.lerp(mid, 0.55)
+		var covers := [[start - across * 1.18, start + across * 1.18], ramp[1], ramp[2]]
+		_buw_barrel(covers, Vector2(lerpf(base + 2.4, entry + 0.65, 0.28), entry + 0.65),
+				0.38, 3.0, Color("#879f9b"), 4)
+		for support: Vector2 in [mid - across * 1.13, mid + across * 1.13]:
+			var support_y: float = map.terrain_height(support.x, support.y)
+			_prism(_circle(support, 0.13, 4), support_y - 0.2, lerpf(base + 2.4, entry + 0.65, 0.5),
+					BUW_STEEL, Color(0, 0, 0, 0), M_STONE)
+	var dome_y := _buw_ground(BUW_LOWER_DOME, 0.46).y
+	var dome := _circle(BUW_LOWER_DOME, 4.15, 16)
+	_frustum(dome, dome_y - 1.25, dome, dome_y, BUW_CONCRETE)
+	var planted_ring := _circle(BUW_LOWER_DOME, 5.4, 16)
+	_frustum(planted_ring, dome_y - 1.1, _circle(BUW_LOWER_DOME, 4.6, 16), dome_y - 0.08, BUW_SHRUB)
+	_collide(dome)
+	_buw_garden_dome(BUW_LOWER_DOME, dome_y, 4.15, 3.05, false)
+	var link := BUW_LOWER_DOME + up * 3.6
+	var end := link + up * 5.4
+	_buw_barrel([[link - across * 1.25, link + across * 1.25], [end - across * 1.25, end + across * 1.25]],
+			Vector2.ONE * (dome_y + 1.18), 0.48, 1.25, Color("#8fa4a1"), 4)
+	var pool_y := _buw_ground(BUW_POOL, 0.22).y
+	_prism(_circle(BUW_POOL, BUW_POOL_R + 0.4, 12), pool_y - 0.5, pool_y, BUW_CONCRETE, BUW_CONCRETE, M_STONE, M_STONE)
+	_cap(_circle(BUW_POOL, BUW_POOL_R, 12), pool_y + 0.05, BUW_WATER)
+	_no_roof = false
+
+
+func _buw_ground(p: Vector2, raised: float) -> Vector3:
+	return Vector3(p.x, map.terrain_height(p.x, p.y) + raised, p.y)
 
 
 ## A polygon's convex hull, open (a pyramid over a concave ring folds over itself).
