@@ -293,7 +293,7 @@ read in this order from the game's camera; spend the budget in the same order.
 | 4 | **Dressed windows** | `kit_casements` with the building's frame colour and bars. A bare `kit_panes` quad only on courtyard and back faces and on towers over 12 storeys | 12 a window |
 | 5 | **Balconies and loggias** | they are what makes a block of flats a block of flats: `kit_balcony_run` and `kit_loggia` in the real stack positions, in the accent colour | 10 to 20 each |
 | 6 | **Shade** | `kit_shade` under the main cornice, under every balcony band and over the ground-floor glass; a plinth band (`kit_ledge` in a darker tone) so the building stands on the ground | 2 each |
-| 7 | **Night** | `kit_flat(6.0)` on housing so flats light up as flats; a lit entrance (`M_PAVILION`) and the stair bay's column of small panes | 0 |
+| 7 | **Night and hours** | the spec's "Night and hours" section (skill section 2, check_spec S6): the family, the profile and the light elements table. `kit_flat(6.0)` on housing so flats light up as flats; a lit entrance (`M_PAVILION`) and the stair bay's column of small panes; crowns, edges, floodlight and letters from the table | 0 to 200 |
 | 8 | **The one thing people name** | the feature a passer-by would describe (a slanted crown, a red mast, a corner turret, a mural gable) modelled in 3D, never left to a skin | 100 to 500 |
 
 **The budget by face.** Street fronts the player drives past get rows 3 to 6 in full. Side
@@ -310,18 +310,26 @@ as `kit_balcony_run` every floor or every second floor. Draw calls do not change
 one mesh in the shared building material.
 
 **The facade sheet is the look gate.** `tools/closeups.sh KEY` renders the four sides at the
-driving camera's zoom, day and night, on one sheet (`shots/closeups_KEY/KEY_closeups.png`, about a
-minute). Put each day tile beside the Street View of the same side and answer five questions; a
-"no" is fixed before the pull request:
+driving camera's zoom, by day, at dusk and at night, on one sheet
+(`shots/closeups_KEY/KEY_closeups.png`, about two minutes; `--rain` adds a wet night row). Put
+each day tile beside the Street View of the same side and each night tile beside the night photo
+(or the spec's family when there is none), and answer seven questions; a "no" is fixed before
+the pull request:
 
 1. Do the windows read as windows (frame, bars, shade), not dark stamps?
 2. Is the bay count and grouping of each street front the photo's?
 3. Are wall, accent and frame three clearly different colours, and are they the photo's?
 4. Are the balconies or loggias where the photo has them?
-5. At night, do lights come on by flat or by floor, with the entrance lit?
+5. From the night tile alone, at the driving zoom, could you name the building, or at least its
+   kind (offices by floor, flats by flat, a dark museum with a lit entrance)?
+6. Does every row of the spec's light elements table show, in its colour and its place?
+7. Is the ladder kept (lamps and letters brightest, then lit windows, then floodlit wall, then
+   lit ground), and does the dusk row show what the spec's "By day and in rain" line says (the
+   face that goes gold, the glass that mirrors the sky)?
 
 The turntable stays the first look for massing and the roof; the facade sheet is the second
-look and goes into the pull request with it. Neither holds Google imagery, so both may be posted.
+look and goes into the pull request with it; the turntable's night row shows the light elements
+from every side. Neither holds Google imagery, so both may be posted.
 
 ### Which parts make which building (the archetypes, 2026-11-28)
 
