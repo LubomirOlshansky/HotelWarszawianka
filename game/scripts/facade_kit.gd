@@ -651,14 +651,95 @@ func _arch_cap(c: Vector3, n: Vector3, r: float, sides: int, col: Color) -> void
 				Vector2(r + cos(a1) * r, p1.y - _g), top)
 
 
-## A pane's material: its own number from where it stands, so night lights each window whole.
+## A pane's material: its night rank from where it stands (the current `kit_night` profile), so
+## night lights each window whole, by the hour (building.gdshader typed_pane, night build plan B1).
 func _lit(u: float, y: float) -> float:
-	return M_PANE + 0.01 + 0.98 * fposmod(sin(u * 12.9898 + y * 78.233 + _o.x) * 437.585, 1.0)
+	return _night_pane(u, y, _hash01(u, y))
 
 
-## A pane's lit-by-chance material from a place on the wall (a pane is lit whole at night).
+## A pane's material from a place on the wall (a pane is lit whole at night), the homes' hours.
 func _pane_at(a: float, b: float) -> float:
-	return M_PANE + 0.01 + 0.98 * fposmod(sin(a * 12.9898 + b * 78.233 + _o.x) * 437.585, 1.0)
+	return pack_pane(0, _hash01(a, b), _hash01(b + 3.1, a - 1.7))
+
+
+## The old pane number: a hash of where the pane stands on the current front, 0..1.
+func _hash01(a: float, b: float) -> float:
+	return fposmod(sin(a * 12.9898 + b * 78.233 + _o.x) * 437.585, 1.0)
+
+
+# --- the night kit (docs/design/night-build-plan.md B1) ---
+
+## A pane's night, packed into the M_PANE fraction: 1 class bit (0 homes, 1 work: which column of
+## the night clock `night_share` it follows), 5 rank bits (lit while rank < the share now), 6 bits
+## of room colour (typed_pane's pick). 4096 steps, each value in the middle of its step, so a
+## varying a hair off never crosses a bit (UV2 is float32: 15 + 12 bits is exact).
+const PANE_RANKS := 32
+const PANE_PICKS := 64
+## The profiles `kit_night` takes; each only says how the ranks are dealt.
+const NIGHT_PROFILES := ["flats_warm", "panel_estate", "office_rows", "hotel_grid", "public_dark",
+		"retail_podium", "glass_lantern", "industrial"]
+## Storey height the profiles count floors by (metres).
+const NIGHT_STOREY := 3.5
+var _night := ""
+var _night_top := 0.0
+
+
+## The M_PANE material for a pane of class `cls` (0 homes, 1 work), night rank `rank` (0..1: 0 lit
+## whenever any light is on, 1 never) and room colour pick `pick` (0..1).
+static func pack_pane(cls: int, rank: float, pick: float) -> float:
+	var r := clampi(int(rank * PANE_RANKS), 0, PANE_RANKS - 1)
+	var p := clampi(int(pick * PANE_PICKS), 0, PANE_PICKS - 1)
+	return M_PANE + (float(cls * PANE_RANKS * PANE_PICKS + r * PANE_PICKS + p) + 0.5) / float(2 * PANE_RANKS * PANE_PICKS)
+
+
+## The other way: Vector3(class, rank as the shader compares it, pick) from an M_PANE material.
+static func unpack_pane(m: float) -> Vector3:
+	var f := m - M_PANE
+	var cls := 1.0 if f >= 0.5 else 0.0
+	var r := fposmod(f * 2.0, 1.0)
+	return Vector3(cls, (floorf(r * PANE_RANKS) + 0.5) / PANE_RANKS, fposmod(r * PANE_RANKS, 1.0))
+
+
+## Says how the panes placed from here to the next `kit_front` light up at night: one of
+## NIGHT_PROFILES (the spec's "Profile:" line). `top` is the front's top over the ground, for the
+## profiles that treat the top floors apart (panel_estate); 0 = not known. Costs nothing.
+func kit_night(profile: String, top := 0.0) -> void:
+	assert(profile in NIGHT_PROFILES, "kit_night: no profile %s" % profile)
+	_night = profile
+	_night_top = top
+
+
+## A pane's material at (u, y) on the current front under the current profile; `h` its own hash.
+func _night_pane(u: float, y: float, h: float) -> float:
+	var floor_i := floorf((y - _g) / NIGHT_STOREY)
+	var h2 := _hash01(floor_i + 7.3, u * 0.37 + 1.9)
+	match _night:
+		"panel_estate":
+			# the top two floors go to bed later (fewer lit early, the same at 03:00)
+			var high := _night_top > 0.0 and y - _g > _night_top - 2.0 * NIGHT_STOREY
+			return pack_pane(0, (1.0 - (1.0 - h) * 0.8) if high else h, h2)
+		"office_rows":
+			# a floor shares one rank; a run of three bays breaks out of it, one low floor is the cleaners'
+			var whole := _hash01(floor_i * 3.7 + 11.0, 5.3)
+			var run := floorf(u / 4.5)
+			var breakout := _hash01(run + 2.2, floor_i * 1.3) > 0.75
+			var rank := _hash01(run * 1.9 + 4.4, floor_i) if breakout else whole
+			if floor_i == 1.0 + floorf(_hash01(0.5, 9.1) * 3.0):
+				rank = 0.05
+			return pack_pane(1, rank, 0.2 + 0.5 * h2)
+		"hotel_grid":
+			# an even spread by room, pale warm only (typed_pane's WARM_PALE band)
+			var room := floorf(u / 3.6) + floor_i * 17.0
+			return pack_pane(0, fposmod(room * 0.618034 + _hash01(0.3, 0.7), 1.0), 0.7)
+		"public_dark":
+			return pack_pane(1, h * 0.3 if y - _g < 4.5 else 0.99, 0.75)
+		"retail_podium":
+			return pack_pane(1, 0.0 if y - _g < 2.0 * NIGHT_STOREY else 0.99, 0.75)
+		"glass_lantern":
+			return pack_pane(0, 0.0, h2)
+		"industrial":
+			return pack_pane(1, 0.1 + 0.8 * h if y - _g < 2.0 * NIGHT_STOREY else 0.99, 0.2 + 0.5 * h2)
+	return pack_pane(0, h, h2)
 
 
 ## Evenly spaced centres between a and b, n of them (bay middles).
@@ -874,6 +955,8 @@ func kit_front(from: Vector2, to: Vector2) -> float:
 	_b = Vector2(-_a.y, _a.x)
 	_face = 0.0
 	_flat = 0.0
+	_night = ""
+	_night_top = 0.0
 	return from.distance_to(to)
 
 

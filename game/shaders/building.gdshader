@@ -198,21 +198,27 @@ const vec4 HOUSE_C[16] = vec4[16](vec4(0.6, 0, 0, 0), vec4(0.75, 0, 0, 0), vec4(
 const vec4 HOUSE_D[16] = vec4[16](vec4(0, 0, 0.34, 0), vec4(1, 0, 0.34, 0), vec4(0, 0, 0.32, 0), vec4(0, 0, 0.34, 0), vec4(0, 0, 0.34, 0), vec4(1, 0, 0.34, 0), vec4(0, 0, 0.34, 1), vec4(0, 0.1, 0.34, 1), vec4(0, 0.35, 0.34, 1), vec4(0, 0, 0.34, 1), vec4(0, 0.2, 0.34, 1), vec4(0, 0, 0.42, 2), vec4(0, 0, 0.42, 2), vec4(0, 0, 0.34, 2), vec4(0, 0, 0.34, 0), vec4(0, 0, 0.2, 1));
 // HOUSE_TYPES_END
 
-// A pane's colour by day, and a lit room at night: the same rules as facade()'s windows.
-vec3 typed_pane(vec3 col, vec2 cell, float seed, bool office, out vec3 glow) {
+// A pane's colour by day, and a lit room at night (night build plan B1). The M_PANE fraction `p`
+// packs the pane's night (facade_kit.gd pack_pane): 1 class bit (homes or work: which column of
+// the night clock it follows), 5 rank bits (lit while rank < the share now, so a profile's ranks
+// decide which windows wake first and go to bed last), then the room colour pick.
+vec3 typed_pane(vec3 col, float p, out vec3 glow) {
 	glow = vec3(0.0);
-	float pane = hash12(cell + seed * 31.0);
+	vec2 cell = vec2(floor(p * 97.0), floor(p * 311.0));
+	float pane = hash12(cell + p * 31.0);
 	vec3 glass_col = mix(srgb_to_linear(vec3(0.22, 0.27, 0.34)), srgb_to_linear(vec3(0.55, 0.66, 0.77)), pane * pane);
-	if (lights_on > 0.001) {
-		float busy = 0.35 + 1.3 * fract(seed * 17.31);
-		float share = mix(0.34 * HOUR_SHARE.x, 0.42 * HOUR_SHARE.y, float(office)) * busy;
-		if (hash12(cell * 1.37 + seed * 59.0 + 7.7) < share * lights_on) {
-			glow = room(hash12(cell + seed * 13.0), office, cell) * (1.05 + 0.5 * hash12(cell + 2.2));
-			return mix(col * 0.5, glass_col, 0.66) * 0.35;
-		}
-		glass_col *= mix(0.45, 1.0, daylight);
-	}
-	return mix(col * 0.45, glass_col, 0.7);
+	float work = step(0.5, p);
+	float r = fract(p * 2.0);
+	float rank = (floor(r * 32.0) + 0.5) / 32.0;
+	float pick = fract(r * 32.0);
+	float on = step(0.001, lights_on) * step(rank, mix(night_share.x, night_share.y, work) * lights_on);
+	// room()'s colours written flat: an office cool white or pale warm, a home warm, pale, cool or a TV
+	vec3 home = mix(mix(WARM, WARM_PALE, step(0.62, pick)), COOL, step(0.76, pick));
+	home = mix(home, TV * (0.65 + 0.35 * value_noise(vec2(TIME * 3.1 + cell.x * 7.0, cell.y * 3.0))), step(0.86, pick));
+	vec3 room_col = mix(home, mix(COOL, WARM_PALE, step(0.7, pick)), work);
+	glow = room_col * (1.05 + 0.5 * hash12(cell + 2.2)) * on;
+	glass_col *= mix(1.0, mix(0.45, 1.0, daylight), step(0.001, lights_on));
+	return mix(mix(col * 0.45, glass_col, 0.7), mix(col * 0.5, glass_col, 0.66) * 0.35, on);
 }
 
 // The Old Town and New Town (map_builder.gd _tenement_facades; the seed's upper half marks a
@@ -1076,8 +1082,8 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 		}
 		return c;
 	} else if (mode == M_PANE) {
-		// One pane of a modelled block: param is the pane's own number, so a pane is lit whole.
-		return typed_pane(col, vec2(floor(param * 97.0), floor(param * 311.0)), param, false, glow);
+		// One pane of a modelled block: param packs its night (class, rank, colour), so it is lit whole.
+		return typed_pane(col, param, glow);
 	} else if (mode == M_GLASS) {
 		return wall ? glass_wall(col, uv.x, uv.y, top, 1.5, 4.0, 0.34, glow) : col;
 	} else if (mode == M_GOTHIC) {

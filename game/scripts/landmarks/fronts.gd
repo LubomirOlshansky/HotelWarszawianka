@@ -387,7 +387,7 @@ func _build_block(site: Dictionary) -> void:
 				_mode = seed
 				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, top, false)
 			else:
-				_mode = M_PANE + data[panes + i] / 256.0 if role == "glass" else M_STONE
+				_mode = pack_pane(0, data[panes + i] / 256.0, fposmod(data[panes + i] * 0.618034, 1.0)) if role == "glass" else M_STONE
 				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, 0.0, false)
 		at = panes + (tris if role == "glass" else 0)
 	if piure:
