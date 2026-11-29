@@ -684,6 +684,9 @@ const INFO := {
 	"muzeum_niepodleglosci": ["Muzeum Niepodległości",
 			"Barokowy pałac Przebendowskich pośrodku alei Solidarności.",
 			"A Baroque palace on its own island in Aleja Solidarności."],
+	"muzeum_etnograficzne": ["Państwowe Muzeum Etnograficzne",
+			"Muzeum w dawnym gmachu Towarzystwa Kredytowego Ziemskiego.",
+			"The museum occupies Marconi’s former Land Credit Society building."],
 	"dom_chlopa": ["Dom Chłopa",
 			"Hotel na placu Powstańców z lat 1958-61, zbudowany dla chłopów przyjeżdżających do stolicy. Falisty gzyms na dachu, zielony neon, kasyno na parterze.",
 			"The hotel on Plac Powstańców of 1958-61, built for farmers visiting the capital. A wavy roof edge, a green neon on top, a casino on the ground floor."],
@@ -2011,6 +2014,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_trojca(s)
 			"zacheta":
 				_build_zacheta(s)
+			"muzeum_etnograficzne":
+				_build_muzeum_etnograficzne(s)
 			"mirowska":
 				_build_mirowska(s)
 			"gwardii":

@@ -153,6 +153,7 @@ SITE_AREAS = [
     (1398.0, -332.0, 1443.0, -267.0),
     (1085.0, 1470.0, 1120.0, 1515.0),       # Stadion Leguminy's bowl (landmarks.gd LEGIA_AT, the 27 m outline: its vertices average near 1100, 1492)
     (-7.0, 235.0, 13.0, 255.0),             # Muzeum Narodowe (its outline's centre, by landmarks.gd MUZEUM)
+    (-819.0, -446.0, -767.0, -429.0),      # Muzeum Etnograficzne (two unnamed ranges and the two court infills)
     (-680.0, 1180.0, -350.0, 1620.0),       # MDM (Plac Konstytucji to Plac Zbawiciela, landmarks.gd _find_mdm)
     (-2690.0, 170.0, -2655.0, 215.0),       # Warsaw Spire's east wing (landmarks.gd TOWERS spire "with")
     (-2765.0, 135.0, -2735.0, 170.0),       # and its north-west wing
