@@ -12,7 +12,11 @@
     "tab_note": ["(Na zeszyt. Kiedyś oddasz.)", "(On the tab. You'll pay it back. Someday.)"],
     "closed": ["Zamknięte. Wrócić o %s?", "Closed. Come back at %s?"],
     "jump_yes": ["PRZESKOCZ", "SKIP AHEAD"],
-    "jump_no": ["NIE", "NO"]
+    "jump_no": ["NIE", "NO"],
+    "dawn_head": ["DOBA W WARSZAWIE 6/6", "24 HOURS IN WARSAW 6/6"],
+    "dawn_body": ["KEBAB FM, dedykacja o świcie: od Kebabula, Kuby, Bartka, Darka, Matiego i Szymka dla kierowcy, który już jest stąd. Miejsce na ławce trzymamy. +%d szacunku", "KEBAB FM, a dedication at dawn: from Kebabulo, Kuba, Bartek, Darek, Mati and Szymek to the driver who's from here now. We're saving you a seat. +%d respect"],
+    "dawn_ok": ["JEDŹ DALEJ", "DRIVE ON"],
+    "dawn_radio": ["Dedykacja o świcie od szóstki przyjaciół dla kierowcy. Jesteś stąd.", "A dawn dedication from six friends to the driver. You're from here now."]
   },
   "lines": [
     {"id": "plan_c", "phase": 1, "places": ["plan_c"],

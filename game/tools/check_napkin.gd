@@ -55,6 +55,7 @@ func _run() -> void:
 	nap.ticked.connect(func(id: String) -> void: ticks.append(id))
 	var ticked := _check_ticks(nap, wallet, ticks)
 	_check_city(nap, wallet)
+	_check_dawn(nap, wallet)
 	var total := nap.lines.size()
 	nap.free()
 	wallet.free()
@@ -216,6 +217,45 @@ func _check_city(nap: Napkin, wallet: Wallet) -> void:
 		problems.append("the passer-by speaks once a session at a napkin place: %s" % [heard.said])
 	nap.dialogue = null
 	heard.free()
+
+
+## The dawn dedication (story PR 6 part 2): not before every chapter is done; then once, on the first
+## free moment, as one card of ours with +150 respect; its button closes it; never again.
+func _check_dawn(nap: Napkin, wallet: Wallet) -> void:
+	var hud := Fakes.Hud.new()
+	root.add_child(hud)
+	nap.hud = hud
+	var far := _state(Vector2(-90000, -90000), 0.0, 6.0)
+	var ids := StoryArc.ids()
+	for k in ids.size() - 1:
+		wallet.intro["qdone_" + ids[k]] = 1
+	wallet.intro.erase("qdone_" + ids[ids.size() - 1])
+	nap.tick(far, 0.5)
+	if hud.card != "" or wallet.intro.has(Napkin.DAWN_KEY):
+		problems.append("the dawn card came with %d of %d chapters done" % [ids.size() - 1, ids.size()])
+	wallet.intro["qdone_" + ids[ids.size() - 1]] = 1
+	hud.card = "someone else's"
+	nap.tick(far, 0.5)
+	if wallet.intro.has(Napkin.DAWN_KEY):
+		problems.append("the dawn card came over another card")
+	hud.card = ""
+	var before := int(wallet.respect)
+	nap.tick(far, 0.5)
+	if not (nap.dawn_up and hud.card_is(nap) and hud.card == str(nap.word("dawn_head")[0]) and hud.buttons == 1):
+		problems.append("all chapters done: the dawn card of ours, one button (%s, %d)" % [hud.card, hud.buttons])
+	if int(wallet.respect) != before + Napkin.DAWN_RESPECT or not wallet.intro.has(Napkin.DAWN_KEY):
+		problems.append("the dawn pays %d respect once and is saved (%d -> %d)" % [Napkin.DAWN_RESPECT, before, wallet.respect])
+	if str(nap.word("dawn_body", [Napkin.DAWN_RESPECT])[0]).contains("%"):
+		problems.append("the dawn's words keep a %% after formatting")
+	hud.press(0)
+	if nap.dawn_up or hud.card != "":
+		problems.append("the dawn card's button closes it (%s)" % hud.card)
+	nap.tick(far, 0.5)
+	nap.tick(far, 0.5)
+	if hud.card != "" or int(wallet.respect) != before + Napkin.DAWN_RESPECT:
+		problems.append("the dawn dedication comes once")
+	nap.hud = null
+	hud.free()
 
 
 func _state(at: Vector2, kmh: float, hour: float, look := "Day") -> Dictionary:
