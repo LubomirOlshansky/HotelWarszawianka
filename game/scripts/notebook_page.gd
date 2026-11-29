@@ -14,6 +14,12 @@ extends Control
 ## Opened: an egg's line and reward, a then card's year and line, a Kadr spot's look and the
 ## player's own photo of it (a small texture loaded only while that card is open: +1 2D draw call).
 ##
+## Story leftovers (story plan v3 section E, "the napkin becomes its first page"): LISTA, Kebabulo's
+## napkin (napkin.gd), is the first section once chapter 1 has handed it over. Unlike the others
+## it is a to-do list, so every line shows its title: a crossed-off one in ink with its number in
+## gold, one still to do dimmed. Opened: the friend's line and the day it was crossed off, or for
+## one still to do its hours, its place and its price (napkin.json `cards` `page_*`).
+##
 ## Drawn by hand, not as Buttons and Labels: every box is one triangle array (one draw call)
 ## and the words go after it grouped by size (a font size is a texture of its own), so the
 ## open page costs a handful of 2D draw calls whatever it shows (the HUD's rule 6, DEVELOPMENT
@@ -39,9 +45,9 @@ const T_BODY := 15.0
 const T_SUB := 13.0
 const T_LABEL := 11.0
 ## The page in points (at least; it takes the card's width when that is more): the chapters'
-## row, a gap, the area (the grid or one card). 572 pt holds 12 chips (9 chapters and 3 sections)
+## row, a gap, the area (the grid or one card). 620 pt holds 13 chips (9 chapters and 4 sections)
 ## at 44 pt: since the settings redesign step 2 the tab row (5 tabs) no longer widens the card.
-const MIN_W := 572.0
+const MIN_W := 620.0
 const ROW := 44.0
 const GAP := 6.0
 const AREA := 204.0
@@ -54,11 +60,12 @@ const XROWS := 3
 const PAGE_W := 52.0
 const ICON_PX := 2.2
 const ICONS := {
+	"napkin": ["######.", "#....##", "#.###.#", "#.##..#", "#######"],
 	"eggs": ["..###..", ".#####.", "#######", "#######", ".#####."],
 	"tape": ["#######", "#.###.#", "#######", "##...##", "#######"],
 	"kadr": ["..##...", "#######", "###.###", "##...##", "#######"],
 }
-const SECTIONS := [["eggs", "SEKRETY", "EASTER EGGS"], ["tape", "KASETA", "TAPE"], ["kadr", "KADR", "PHOTO SPOTS"]]
+const SECTIONS := [["napkin", "LISTA", "THE LIST"], ["eggs", "SEKRETY", "EASTER EGGS"], ["tape", "KASETA", "TAPE"], ["kadr", "KADR", "PHOTO SPOTS"]]
 ## Polish day names to English ones, for the hours' gloss.
 const DAYS := {"PN": "Mon", "WT": "Tue", "ŚR": "Wed", "CZ": "Thu", "PT": "Fri", "SB": "Sat", "ND": "Sun"}
 
@@ -74,6 +81,8 @@ var card := ""
 var eggs: Node
 var tape: Node
 var kadr: Node
+## The napkin (napkin.gd: `lines`, `word`, `is_open`): its section shows once it is open.
+var napkin: Node
 var page := 0
 var _photo: ImageTexture
 var _photo_id := ""
@@ -149,7 +158,8 @@ func _section_target(target: String) -> bool:
 func _sections() -> Array[String]:
 	var out: Array[String] = []
 	for sec: Array in SECTIONS:
-		if _source(sec[0]) != null:
+		var src := _source(sec[0])
+		if src != null and (sec[0] != "napkin" or bool(src.call("is_open"))):
 			out.append(sec[0])
 	return out
 
@@ -162,6 +172,8 @@ func _source(name: String) -> Node:
 			return tape
 		"kadr":
 			return kadr
+		"napkin":
+			return napkin
 	return null
 
 
@@ -170,7 +182,12 @@ func _items(name: String) -> Array:
 	var src := _source(name)
 	if src == null:
 		return []
-	return src.get("eggs") if name == "eggs" else src.get("spots")
+	match name:
+		"eggs":
+			return src.get("eggs")
+		"napkin":
+			return src.get("lines")
+	return src.get("spots")
 
 
 func _item_found(name: String, item: Dictionary) -> int:
@@ -185,6 +202,8 @@ func _item_found(name: String, item: Dictionary) -> int:
 			return int(w.tapes.get(id, 0))
 		"kadr":
 			return int(w.kadr.get(id, 0))
+		"napkin":
+			return int(w.napkin.get(id, 0))
 	return 0
 
 
@@ -537,11 +556,30 @@ func _extra_grid(name: String) -> void:
 			_word(Vector2(r.position.x + 5.0 * pt, r.position.y + 5.0 * pt), _fit(_l(_item_name(name, it)), T_LABEL, inner, 2),
 					T_LABEL, INK, inner, HORIZONTAL_ALIGNMENT_LEFT, 2)
 			_word(Vector2(r.position.x + 5.0 * pt, r.end.y - _line_h(T_LABEL) - 3.0 * pt), num, T_LABEL, GOLD, inner)
+			if name == "napkin":
+				_strike(r.position + Vector2(5.0, 5.0) * pt, _fit(_l(_item_name(name, it)), T_LABEL, inner, 2), inner)
+		elif name == "napkin":
+			_box(r, SHUT, EDGE, 0.5)  # a list: the line still to do shows its title, dimmed
+			_word(Vector2(r.position.x + 5.0 * pt, r.position.y + 5.0 * pt), _fit(_l(_item_name(name, it)), T_LABEL, inner, 2),
+					T_LABEL, SUB, inner, HORIZONTAL_ALIGNMENT_LEFT, 2)
+			_word(Vector2(r.position.x + 5.0 * pt, r.end.y - _line_h(T_LABEL) - 3.0 * pt), num, T_LABEL, SUB, inner)
 		else:
 			_box(r, SHUT, EDGE, 0.5)
 			_word(Vector2(r.position.x, r.position.y + r.size.y * 0.5 - _line_h(T_BODY) * 0.62), "?", T_BODY, SUB,
 					r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 			_word(Vector2(r.position.x + 5.0 * pt, r.end.y - _line_h(T_LABEL) - 3.0 * pt), num, T_LABEL, SUB, inner)
+
+
+## A napkin line crossed off in pen (story plan v3 section E): a gold stroke through each of the
+## title's lines (at most two, as the grid draws it), as long as its longest line.
+func _strike(at: Vector2, text: String, width: float) -> void:
+	var font := ThemeDB.fallback_font
+	var lines := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width, _px(T_LABEL), 2)
+	var n := mini(2, _lines(text, T_LABEL, width, 2))
+	var lw := minf(width, lines.x)
+	for k in n:
+		var y := at.y + (k + 0.55) * _line_h(T_LABEL)
+		_rect(Rect2(Vector2(at.x - 1.0 * pt, y), Vector2(lw + 2.0 * pt, maxf(1.0, 1.5 * pt))), GOLD)
 
 
 ## A card's number label: "E07", "1/40" for the old eggs' cards, a then card's year, "K03".
@@ -554,6 +592,8 @@ func _number(name: String, it: Dictionary) -> String:
 			return str(int(it.get("year", 0)))
 		"kadr":
 			return id.to_upper()
+		"napkin":
+			return str(_items(name).find(it) + 1)
 	return id
 
 
@@ -561,6 +601,8 @@ func _item_name(name: String, it: Dictionary) -> Array:
 	match name:
 		"eggs", "kadr":
 			return it["name"]
+		"napkin":
+			return it["title"]
 		"tape":
 			var pid := str(it.get("place", ""))
 			if book.by_id.has(pid):
@@ -613,6 +655,9 @@ func _extra_card(name: String, id: String) -> void:
 			meta = ["kaseta z %d · %s" % [int(it["year"]), meta[0]], "the tape of %d · %s" % [int(it["year"]), meta[1]]]
 		"kadr":
 			line = [kadr.look_text(it)[0], kadr.look_text(it)[1]]
+		"napkin":
+			line = it.get("note", ["", ""])
+			meta = napkin.word("page_done", [date_of(found)])
 	var text_w := full
 	if name == "kadr":
 		var tex := _photo_for(id)
@@ -643,7 +688,27 @@ func _hint(name: String, it: Dictionary) -> Array:
 		"kadr":
 			var lt: Array = kadr.look_text(it)
 			return ["Zrób tu zdjęcie w Fotce. %s" % lt[0], "Take a photo here in Fotka. %s" % lt[1]]
+		"napkin":
+			return napkin_todo(it)
 	return ["", ""]
+
+
+## A napkin line still to do: its hours, its place (the notebook's name) and its price, in the
+## napkin's own words ([pl, en]).
+func napkin_todo(it: Dictionary) -> Array:
+	var h: Array = (it.get("trigger", {}) as Dictionary).get("hours", [-1, -1])
+	var parts: Array = [napkin.word("page_any") if float(h[0]) < 0.0 else napkin.word("page_hours", ["%d-%d" % [int(h[0]), int(h[1])]])]
+	for pid: Variant in it.get("places", []):
+		if book.by_id.has(str(pid)):
+			var p: Dictionary = book.places[book.by_id[str(pid)]]
+			parts.append(napkin.word("page_where", [Lang.pick(str(p["name_pl"]), str(p["name_en"]))]))
+			break
+	if int(it.get("price", 0)) > 0:
+		parts.append(napkin.word("page_price", [int(it["price"])]))
+	var out := ["", ""]
+	for k in 2:
+		out[k] = " · ".join(parts.map(func(w: Array) -> String: return str(w[k])))
+	return out
 
 
 static func date_of(ymd: int) -> String:

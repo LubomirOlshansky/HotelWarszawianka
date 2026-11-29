@@ -17,6 +17,11 @@
     "dawn_head": ["DOBA W WARSZAWIE 6/6", "24 HOURS IN WARSAW 6/6"],
     "dawn_body": ["KEBAB FM, dedykacja o świcie: od Kebabula, Kuby, Bartka, Darka, Matiego i Szymka dla kierowcy, który już jest stąd. Miejsce na ławce trzymamy. +%d szacunku", "KEBAB FM, a dedication at dawn: from Kebabulo, Kuba, Bartek, Darek, Mati and Szymek to the driver who's from here now. We're saving you a seat. +%d respect"],
     "dawn_ok": ["JEDŹ DALEJ", "DRIVE ON"],
+    "page_hours": ["Godziny %s", "Hours %s"],
+    "page_any": ["O każdej porze", "Any time"],
+    "page_where": ["Gdzie: %s", "Where: %s"],
+    "page_price": ["%d zł", "%d zł"],
+    "page_done": ["skreślone %s", "crossed off %s"],
     "dawn_radio": ["Dedykacja o świcie od szóstki przyjaciół dla kierowcy. Jesteś stąd.", "A dawn dedication from six friends to the driver. You're from here now."]
   },
   "lines": [
@@ -52,7 +57,8 @@
     {"id": "winyl", "phase": 1, "price": 89, "places": ["zwir"],
       "trigger": {"kind": "stop", "within": 25, "secs": 3, "hours": [12, 20]},
       "title": ["Winyl w ŻWIRZE", "Vinyl at ŻWIR"],
-      "note": ["Kupiłeś płytę. Gramofonu nie masz.", "You bought a record. You don't own a turntable."]},
+      "note": ["Kupiłeś płytę. Gramofonu nie masz.", "You bought a record. You don't own a turntable."],
+      "gives": "track", "gives_note": ["Spoko, PÓŁNOC FM zagra ją za ciebie.", "Relax, PÓŁNOC FM will play it for you."]},
     {"id": "kino", "phase": 2, "xz": [[-1661.5, -1209.8]], "latlon": [[52.23158, 21.01253]],
       "trigger": {"kind": "stop", "within": 35, "secs": 3, "hours": [18, 24]},
       "title": ["Seans w kinie studyjnym", "A film at an arthouse cinema"],

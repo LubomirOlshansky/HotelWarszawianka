@@ -56,6 +56,7 @@ func _run() -> void:
 	var ticked := _check_ticks(nap, wallet, ticks)
 	_check_city(nap, wallet)
 	_check_dawn(nap, wallet)
+	_check_vinyl(nap, wallet)
 	var total := nap.lines.size()
 	nap.free()
 	wallet.free()
@@ -267,6 +268,42 @@ func _check_dawn(nap: Napkin, wallet: Wallet) -> void:
 		problems.append("the dawn dedication comes once")
 	nap.hud = null
 	hud.free()
+
+
+## The vinyl line gives a PÓŁNOC FM track (the lowest locked), once; with every track open it still
+## ticks, without the extra words; a line without `gives` opens nothing.
+func _check_vinyl(nap: Napkin, wallet: Wallet) -> void:
+	var r := Fakes.Radio.new()
+	root.add_child(r)
+	nap.radio = r
+	r.open = {1: true, 2: true}
+	var gives := PackedStringArray()
+	for line in nap.lines:
+		if str(line.get("gives", "")) != "":
+			gives.append(str(line["id"]))
+			if str(line["gives"]) != "track" or (line.get("gives_note", []) as Array).size() != 2:
+				problems.append("%s gives \"%s\" with a two-language gives_note" % [line["id"], line["gives"]])
+	if gives != PackedStringArray(["winyl"]):
+		problems.append("only the vinyl line gives something (%s)" % ", ".join(gives))
+	wallet.napkin.erase("winyl")
+	wallet.napkin.erase("pyzy")
+	nap.record("pyzy")
+	if not r.unlocks.is_empty():
+		problems.append("the pyzy line opened a track (%s)" % str(r.unlocks))
+	var note: Array = nap.lines[nap.by_id["winyl"]].get("gives_note", ["", ""])
+	if not (nap.record("winyl") and r.unlocks == [[3, "napkin winyl"]] and r.open.has(3)):
+		problems.append("the vinyl opens the lowest locked track, 3 (%s)" % str(r.unlocks))
+	if nap.record("winyl") or r.unlocks.size() != 1:
+		problems.append("the vinyl gives its track once")
+	wallet.napkin.erase("winyl")
+	for n in range(1, 8):
+		r.open[n] = true
+	if not nap.record("winyl") or r.unlocks.size() != 1 or nap._give(nap.lines[nap.by_id["winyl"]]) != []:
+		problems.append("with every track open the vinyl still ticks and gives nothing (%s)" % str(r.unlocks))
+	if str(note[0]) == "" or str(note[1]) == "":
+		problems.append("the vinyl's gives_note has both languages")
+	nap.radio = null
+	r.free()
 
 
 func _state(at: Vector2, kmh: float, hour: float, look := "Day") -> Dictionary:
