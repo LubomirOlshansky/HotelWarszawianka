@@ -38,20 +38,29 @@ short wiggles. (As built, 2026-11-28: the first draft of this spec said north-ea
 shows south-east, and the model follows the outline.)
 - Front block: ground floor 0-5.0 m (rusticated), two upper storeys to 14.0 m, cornice.
 - Corner pavilions (about 14 m wide each at both ends of the front): to 15.5 m, then a steep mansard
-  6.0 m tall.
-- Middle wings between pavilions: mansard 4.5 m with dormers.
+  9.5 m tall (curb at 22.7 m, top 25.0 m; LoD2 2026-11-29).
+- Middle wings between pavilions: mansard 11.5 m with dormers (curb 21 m at 2.6 m in, top 25.5 m;
+  LoD2 ridge 25.5-26 m). The diagonal rear shoulders: 3.4 m skirts.
 - Central risalit: 1.0 m forward, pediment 3.0 m over the cornice.
 - Clock tower: square about 7 x 7 m, from the roof to 34 m (body), balustrade, then cupola and lantern
   to about 42 m with a 3 m spire. Place it at the front's west end (toward Teatr Wielki), just behind
   the pavilion.
-- Rear wings: modern 5-6 storey grey-beige stone blocks (#cfc8bb, 0-21.0 m with 0.58 m parapets), flat dark roofs with mechanical plant boxes, round a courtyard covered by a big pitched glass atrium roof (18.8-22.35 m, glass #8fa3ad, thin dark steel frame lines). (As built from 3D Tiles, 2026-11-28: orbits show dark grey mansards and cupola #5f6468 instead of grey-green, modern 5-6 storey grey-beige stone rear blocks with flat dark roofs and plant boxes instead of low pale-yellow hipped wings, and a pitched glass atrium roof covering the courtyard.)
+- Courtyard block behind the front (refit 2026-11-29): five storeys of white-grey render (#e2e0d9)
+  to 15.0 m, a grey-green sheet roof (#6d7975) sloping 2.4 m in up to 18.0 m on the outer faces,
+  round an open light well whose floor is a low roof at 3.0 m (#4b4f4e) with three plant boxes. The
+  front wing's mansard closes the well on the Senatorska side. The 2026-11-28 build had flat 21 m
+  grey-beige blocks under a pitched glass atrium: that glass vault belongs to the neighbouring
+  office block west of the tower (part at -1041, -1160), not to this palace.
 
-3D check: refs/jablonowskich/3dtiles/jablonowskich_top.png 2026-11-28 (also the orbits h000-h315 and the faces; heights from tools/massing_parts.py --heights, the GUGiK LoD2 roofs).
+3D check: refs/jablonowskich/3dtiles/jablonowskich_top.png 2026-11-29 (also the orbits h000-h315 and the faces; heights from tools/massing_parts.py --heights, the GUGiK LoD2 roofs, read against the street at 10 m: the part's lowest LoD2 point is 6.3 m, so the tool's bands sit about 4 m high here).
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| palace front, pavilions, risalit and clock tower (part at -991, -1183) | h 14.0 m (LoD2), 39 corners, 69 x 69 m; LoD2 roof levels 18-19 m (593 m2) over the front's mansards | the white neo-baroque front with dark grey mansards and the clock tower at the west end (h000) | match: cornice 14.0 m, mansards to 19.5-21.5 m, tower to 34 m with its cupola |
-| rear blocks round the atrium (same part) | LoD2 roof levels 22 m (976 m2), 26 m (413 m2) and 28 m (469 m2) round -984, -1177; 6 m (232 m2) | on the Senatorska side a white block of four storeys under a tall dark grey mansard with round dormers, the glass atrium on its roof (h000) | differs: built as flat-roofed 21 m blocks in grey-beige with the atrium; the mansard block (26-28 m) and its white walls are the next refit of this site |
+| palace front, risalit and middle wings (part at -991, -1183) | h 14.0 m (LoD2), 39 corners, 69 x 69 m; LoD2 roofs over the front 18-19 m at the eaves line, ridge 25.5-26 m above the street | the white neo-baroque front with tall dark grey mansards (h000, h090) | fixed: cornice 14.0 m, mansard raised from 18.5 m to 25.5 m |
+| corner pavilions (same part) | LoD2 tops 24-26 m above the street at both ends | steep dark mansards with round-top dormer gables (h000) | fixed: mansard top raised from 21.5 m to 25.0 m |
+| clock tower (same part) | LoD2 shaft about 35 m, cupola to 43-44 m | the white tower at the west end (h000, h180) | match: 34 m body, cupola and lantern, spire to 47 m |
+| courtyard block round the light well (same part) | LoD2 ring flat at 18 m, eaves 15 m, well floor 3 m (about 14 x 18 m) | a white five-storey block under a low grey-green roof round an open well with plant (h090, h180, top) | fixed: was flat 21 m grey-beige blocks under a glass atrium; now 15 m walls, roof to 18 m, open well at 3 m |
+| white office block with the glass vault, west of the tower (part at -1041, -1160) | h 14.0 m (LoD2), 57 corners, 53 x 67 m; LoD2 roofs 23, 26, 28 m | a white block with a tall dark mansard, round dormers and a glass barrel vault on its roof (h000, h090, h180) | not ours: a neighbour with no model yet, queued |
 
 ## Facade
 
@@ -64,16 +73,15 @@ with sill ledges.
 
 ## Roof
 
-Steep mansards in dark grey #5f6468 on the pavilions and lower ones on the middle wings; tower
-cupola dark grey #5f6468 with a white lantern and a dark spire; modern rear blocks flat dark grey
-#52575b inside stone parapets with rooftop HVAC plant boxes; big pitched glass atrium roof
-(#8fa3ad, thin dark steel frame lines) covering the courtyard. (As built from 3D Tiles, 2026-11-28:
-recoloured mansards and tower cupola to dark grey, replaced rear hips with flat dark roofs + plant
-boxes, and added the pitched glass atrium roof.)
+Tall mansards in dark grey #5f6468: the pavilions to 25.0 m, the middle wings to 25.5 m (LoD2,
+2026-11-29), with dormers; tower cupola dark grey #5f6468 with a white lantern and a dark spire;
+the courtyard block under a grey-green sheet roof #6d7975 from 15 m to 18 m round an open light
+well, whose low roof at 3 m is dark felt #4b4f4e with plant boxes. No glass atrium (that vault is
+the neighbouring block's).
 
 ## Colour and material
 
-Front #ecebe6, ground floor #dcdad3, trim white #f4f3ef, roofs #6f7f7a, rear #e6d9b0, glass
+Front #ecebe6, ground floor #dcdad3, trim white #f4f3ef, roofs #5f6468, courtyard block #e2e0d9 under #6d7975, glass
 #4a5660, door #6b4a32, clock faces white with dark hands. All M_STONE; the clock faces may use
 M_LAMP so they read at night. No new material, light or node: one site mesh. No bank name, logo,
 sign or flag.
@@ -99,8 +107,7 @@ game/tools/check_sites.gd BUDGET.
 | pj_risalit | pilasters, balcony, arched door, pediment | 0-17.0 m | front middle | M_STONE | 3 |
 | pj_mansard | lower mansard with dormers | 4.5 m | middle wings | M_STONE #5f6468 | 3 |
 | pj_tower | square tower, clocks, balustrade, cupola, lantern, spire | to about 45 m | front's west end | M_STONE / M_LAMP | 4 |
-| pj_rear | modern 5-6 storey grey-beige stone blocks, flat dark roofs, plant boxes | 0-21.0 m (+0.6 m parapet) | rest of the outline | M_STONE #cfc8bb / #52575b | 5 |
-| pj_atrium | pitched glass atrium roof with dark steel frame lines | 18.8-22.35 m | whole courtyard | M_GLASS #8fa3ad / M_STONE #3b4044 | 5 |
+| pj_rear | white-grey five-storey courtyard block, grey-green roof round an open light well, plant boxes in the well | 0-15.0 m walls, roof to 18.0 m, well roof 3.0 m | rest of the outline | M_STONE #e2e0d9 / #6d7975 / #4b4f4e | 5 |
 | collision | outline | full height | outline | (collider) | 5 |
 
 ## Window refit, 2026-11-28 (lean kit)

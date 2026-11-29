@@ -6206,22 +6206,20 @@ func _pp_pavilion(m: Dictionary, side: float, g: float) -> void:
 ## dark grey mansards with round-top central dormers, a central risalit with four-column portico,
 ## arched wooden door, stone balcony, triangular pediment and attic lucarne, lower dark grey
 ## mansards with dormers between, a slender ~45 m clock tower with glowing dials, balustrade,
-## dark grey cupola, lantern and spire behind the west pavilion, and modern 5-6 storey grey-beige
-## stone rear blocks with flat dark roofs and plant boxes round a courtyard covered by a big
-## pitched glass atrium roof.
+## dark grey cupola, lantern and spire behind the west pavilion, and a white five-storey courtyard
+## block under a grey-green roof round an open light well (shape from 3D Tiles and LoD2, 2026-11-29).
 const PJ_NAME := "Pałac Jabłonowskich"
 const PJ_WALL := Color("#ecebe6")          # white neo-baroque front plaster (spec)
 const PJ_BASE := Color("#dcdad3")          # rusticated ground floor (spec)
 const PJ_TRIM := Color("#f4f3ef")          # white trim, frames, pilasters, cornices, lantern (spec)
 const PJ_PLINTH := Color("#cbc8bf")        # stone base plinth
 const PJ_ROOF := Color("#5f6468")          # dark grey mansards and tower cupola (3D Tiles 2026-11-28)
-const PJ_REAR := Color("#cfc8bb")          # modern 5-6 storey grey-beige stone rear blocks (3D Tiles)
-const PJ_REAR_PLINTH := Color("#b5aea0")   # stone base plinth on modern rear blocks
-const PJ_REAR_TRIM := Color("#ddd7cb")     # stone string courses and parapet coping on rear blocks
-const PJ_REAR_ROOF := Color("#52575b")     # flat dark grey roofs on modern rear blocks (3D Tiles)
-const PJ_PLANT := Color("#aeb3b6")         # rooftop mechanical plant boxes on rear flat roofs
-const PJ_ATRIUM_GLASS := Color("#8fa3ad")  # pitched glass atrium roof over the courtyard (3D Tiles)
-const PJ_ATRIUM_FRAME := Color("#3b4044")  # thin dark steel frame lines on the glass atrium roof
+const PJ_REAR := Color("#e2e0d9")          # white-grey render of the five-storey courtyard block (3D Tiles 2026-11-29)
+const PJ_REAR_PLINTH := Color("#c9c5bb")   # stone base plinth on the courtyard block
+const PJ_REAR_TRIM := Color("#efede7")     # white string courses and eaves band on the courtyard block
+const PJ_REAR_ROOF := Color("#6d7975")     # grey-green sheet roof round the light well (3D Tiles)
+const PJ_PLANT := Color("#aeb3b6")         # mechanical plant boxes on the light well's low roof
+const PJ_ATRIUM_FRAME := Color("#3b4044")  # dark steel window frames on the courtyard block
 const PJ_GLASS := Color("#4a5660")         # window glass (spec)
 const PJ_GLASSES := [Color("#4a5660"), Color("#536068"), Color("#434e57"), Color("#59656c")]  # glass tones
 const PJ_DOOR := Color("#6b4a32")          # main arched wooden door (spec)
@@ -6232,9 +6230,12 @@ const PJ_SPIRE := Color("#3a4042")         # dark metal tower spire
 const PJ_RELIEF := Color("#dedcd4")        # shaded tympanum relief panel
 const PJ_FRONT_H := 14.0                   # main wing eaves height
 const PJ_PAV_H := 15.5                     # corner pavilion attic top height
-const PJ_PAV_MANSARD_H := 6.0              # steep corner pavilion mansard rise
-const PJ_MID_MANSARD_H := 4.5              # lower middle wing mansard rise
-const PJ_REAR_H := 21.0                    # modern 5-6 storey rear blocks height (flat roof at 21.0 m)
+const PJ_PAV_MANSARD_H := 9.5              # steep corner pavilion mansard rise (LoD2 tops about 25 m)
+const PJ_MID_MANSARD_H := 11.5             # middle wing mansard rise (LoD2 ridge about 25.5-26 m)
+const PJ_REAR_H := 15.0                    # courtyard block eaves (LoD2: walls 15 m, roof 18 m, light well 3 m)
+const PJ_REAR_ROOF_H := 18.0               # courtyard block roof top
+const PJ_WELL_H := 3.0                     # low roof at the bottom of the light well
+const PJ_WELL_FLOOR := Color("#4b4f4e")    # dark felt of that low roof, so the well reads as a pit from above
 const PJ_TOWER_TOP := 34.0                 # clock tower square shaft top
 
 
@@ -6485,7 +6486,7 @@ func _pj_front_wing(m: Dictionary, g: float) -> void:
 		_pj_rusticate_piers(0.12, wa - 0.12, abays, 0.98, g + 0.72, g + 4.80)
 		_pj_set_frame(m)
 	# Two diagonal rear shoulder walls linking the corner pavilions back to the rear modern blocks
-	# (the courtyard-facing back wall of the front wing is enclosed under the pitched glass atrium).
+	# (the front wing's back wall closes the light well on the Senatorska side).
 	var shoulders := [
 		[_w(ep_u0 + 10.2, ep_v0), _w(ru1 - 0.4, rv + 1.0), 1.0],
 		[_w(ru0 + 0.4, rv + 1.0), _w(wp_u1 - 10.9, wp_v0), -1.0],
@@ -6585,14 +6586,14 @@ func _pj_mansard(m: Dictionary, g: float) -> void:
 	var ru1: float = m["rear_u1"]
 	var ris_hw: float = m["ris_hw"]
 	var eave := g + PJ_FRONT_H + 0.03
-	var curb := eave + 3.30
+	var curb := eave + 7.00
 	var top := g + PJ_FRONT_H + PJ_MID_MANSARD_H
 	var m0 := kit_ccw(_lpoly([
 		[wp_u1 + 0.08, wp_v_in - 0.08], [-mid_hw, -0.05], [mid_hw, -0.05], [ep_u0 - 0.08, ep_v_in - 0.08],
 		[ep_u0 - 0.08, rv + 0.12], [wp_u1 + 0.08, rv + 0.12],
 	]))
-	var m1 := _inset_ring(m0, 1.85)
-	var m2 := _inset_ring(m0, 4.40)
+	var m1 := _inset_ring(m0, 2.60)
+	var m2 := _inset_ring(m0, 4.80)
 	_slope(m0, m0, eave, m1, curb, PJ_ROOF)
 	_slope(m0, m1, curb, m2, top, PJ_ROOF.lightened(0.05))
 	_cap(m2, top, PJ_ROOF.darkened(0.06))
@@ -6602,15 +6603,15 @@ func _pj_mansard(m: Dictionary, g: float) -> void:
 		[ru1 - 0.55, rv + 0.20], [ep_u0 + 0.04, rv + 0.20],
 	]))
 	var sh_e1 := _inset_ring(sh_e, 1.10)
-	_slope(sh_e, sh_e, eave + 0.04, sh_e1, eave + 2.40, PJ_ROOF)
-	_cap(sh_e1, eave + 2.40, PJ_ROOF.darkened(0.06))
+	_slope(sh_e, sh_e, eave + 0.04, sh_e1, eave + 3.40, PJ_ROOF)
+	_cap(sh_e1, eave + 3.40, PJ_ROOF.darkened(0.06))
 	var sh_w := kit_ccw(_lpoly([
 		[wp_u1 - 10.6, wp_v0 - 0.06], [wp_u1 - 0.04, wp_v0 - 0.06],
 		[wp_u1 - 0.04, rv + 0.20], [ru0 + 0.55, rv + 0.20],
 	]))
 	var sh_w1 := _inset_ring(sh_w, 1.10)
-	_slope(sh_w, sh_w, eave + 0.04, sh_w1, eave + 2.40, PJ_ROOF)
-	_cap(sh_w1, eave + 2.40, PJ_ROOF.darkened(0.06))
+	_slope(sh_w, sh_w, eave + 0.04, sh_w1, eave + 3.40, PJ_ROOF)
+	_cap(sh_w1, eave + 3.40, PJ_ROOF.darkened(0.06))
 	# Rows of dormers on the steep lower mansard slopes (front wings, angled wings, rear slope).
 	var front_dir: Vector2 = m["b"]
 	var dorm_y := eave + 0.72
@@ -6693,10 +6694,10 @@ func _pj_pavilion(m: Dictionary, side: float, g: float) -> void:
 		kit_ledge(0.6, wo - 0.6, float(row[0]) - 0.18, 0.14, PJ_TRIM, 0.10)
 		kit_panes(ocols, [float(row[0])], 1.32, float(row[1]), PJ_GLASS, 0.06)
 	_pj_set_frame(m)
-	# Steep 6.0 m grey-green mansard roof over the corner pavilion (15.5 - 21.5 m).
+	# Steep 9.5 m grey mansard roof over the corner pavilion (15.5 - 25.0 m, LoD2 2026-11-29).
 	_mode = M_STONE
 	var eave := g + PJ_PAV_H + 0.03
-	var curb := eave + 5.15
+	var curb := eave + 7.20
 	var top := g + PJ_PAV_H + PJ_PAV_MANSARD_H
 	var m0 := _inset_ring(ring, 0.16)
 	var m1 := _inset_ring(ring, 3.10)
@@ -6808,9 +6809,10 @@ func _pj_clock_face(c: Vector2, y: float, n: Vector2, r: float) -> void:
 	_mode = keep
 
 
-## Builds the modern 5-6 storey grey-beige stone rear blocks (0 - 20.5 m) with flat dark grey roofs,
-## perimeter parapets and mechanical plant boxes round the courtyard, covered by a big pitched glass
-## atrium roof with thin dark structural frame lines.
+## Builds the five-storey courtyard block behind the palace (3D Tiles and LoD2, 2026-11-29): white-grey
+## walls to 15 m under a grey-green sheet roof that rises to 18 m on its outer faces, round an open
+## light well whose floor is a low roof at 3 m with plant boxes. The front wing's tall mansard closes
+## the well on the Senatorska side. The glass vault seen next door belongs to the neighbouring block.
 func _pj_rear_wings(m: Dictionary, g: float) -> void:
 	_pj_set_frame(m)
 	var ru0: float = m["rear_u0"]
@@ -6823,153 +6825,123 @@ func _pj_rear_wings(m: Dictionary, g: float) -> void:
 	var ct_u0 := ru0 + 10.0
 	var ct_u1 := ru1 - 9.9
 	var ct_v0 := rv_mid + 4.6
-	var top := g + PJ_REAR_H
-	var para_h := 0.58
-	# Three non-overlapping modern rear wing volumes matching the exact stepped OSM rear footprint.
-	var west_ring := kit_ccw(_urect(ru0, ct_u0, ct_v0, rv_f))
-	var east_ring := kit_ccw(_urect(ct_u1, ru1, ct_v0, rv_f))
-	var back_ring := kit_ccw(_lpoly([
-		[ru0, ct_v0], [ru1, ct_v0], [ru1, rv_mid], [rb_u1, rv_mid],
-		[rb_u1, rv_b], [rb_u0, rv_b], [rb_u0, rv_mid], [ru0, rv_mid],
-	]))
-	for wing_ring: PackedVector2Array in [west_ring, east_ring, back_ring]:
-		_prism(wing_ring, g - 0.5, top, PJ_REAR, PJ_REAR_ROOF, M_STONE, M_STONE)
-	# Crisp stone parapet strips framing the flat dark roofs along the outer and courtyard edges.
-	var pw := 0.48
-	_ubox(ru0, ru0 + pw, rv_mid, rv_f, top, top + para_h, PJ_REAR_TRIM)
-	_ubox(ru1 - pw, ru1, rv_mid, rv_f, top, top + para_h, PJ_REAR_TRIM)
-	_ubox(rb_u0, rb_u1, rv_b, rv_b + pw, top, top + para_h, PJ_REAR_TRIM)
-	_ubox(ru0, rb_u0 + pw, rv_mid, rv_mid + pw, top, top + para_h, PJ_REAR_TRIM)
-	_ubox(rb_u1 - pw, ru1, rv_mid, rv_mid + pw, top, top + para_h, PJ_REAR_TRIM)
-	_ubox(rb_u0, rb_u0 + pw, rv_b, rv_mid + pw, top, top + para_h, PJ_REAR_TRIM)
-	_ubox(rb_u1 - pw, rb_u1, rv_b, rv_mid + pw, top, top + para_h, PJ_REAR_TRIM)
-	_ubox(ct_u0 - pw, ct_u0, ct_v0, rv_f, top, top + para_h, PJ_REAR_TRIM)
-	_ubox(ct_u1, ct_u1 + pw, ct_v0, rv_f, top, top + para_h, PJ_REAR_TRIM)
-	_ubox(ct_u0 - pw, ct_u1 + pw, ct_v0 - pw, ct_v0, top, top + para_h, PJ_REAR_TRIM)
-	# Rooftop HVAC and mechanical plant boxes on the flat dark roofs (3D Tiles top view).
-	var p_top := PJ_REAR_ROOF.lightened(0.10)
-	var plants := [
-		[(ru0 + ct_u0) * 0.5, ct_v0 + 8.0, 2.2, 3.6, 1.35],
-		[(ru0 + ct_u0) * 0.5 + 0.6, rv_f - 7.5, 1.8, 2.8, 1.15],
-		[(ct_u1 + ru1) * 0.5, ct_v0 + 9.0, 2.1, 3.8, 1.35],
-		[(ct_u1 + ru1) * 0.5 - 0.5, rv_f - 7.0, 1.7, 2.6, 1.15],
-		[(rb_u0 + rb_u1) * 0.5 - 5.0, (rv_b + ct_v0) * 0.5, 3.4, 1.9, 1.40],
-		[(rb_u0 + rb_u1) * 0.5 + 4.5, (rv_b + ct_v0) * 0.5, 2.8, 1.7, 1.25],
+	var eave := g + PJ_REAR_H
+	var none := Color(0, 0, 0, 0)
+	# Three wall volumes on the stepped OSM rear footprint: west and east wings beside the well and
+	# the back range behind it.
+	var west_l := [[ru0, ct_v0], [ct_u0, ct_v0], [ct_u0, rv_f], [ru0, rv_f]]
+	var east_l := [[ct_u1, ct_v0], [ru1, ct_v0], [ru1, rv_f], [ct_u1, rv_f]]
+	var back_l := [
+		[ru0, ct_v0], [ru0, rv_mid], [rb_u0, rv_mid], [rb_u0, rv_b], [rb_u1, rv_b],
+		[rb_u1, rv_mid], [ru1, rv_mid], [ru1, ct_v0], [ct_u1, ct_v0], [ct_u0, ct_v0],
 	]
-	for pl: Array in plants:
+	for wing: Array in [west_l, east_l, back_l]:
+		_prism(kit_ccw(_lpoly(wing)), g - 0.5, eave, PJ_REAR, none, M_STONE)
+	# The roof: each outer face slopes 2.4 m in up to 18 m; faces on the well and on the front wing
+	# rise straight; edges two wings share get nothing, so the three tops meet flush.
+	var d := 2.4
+	_pj_hip_top(west_l, [0.0, -1.0, 0.0, d], eave, g + PJ_REAR_ROOF_H)
+	_pj_hip_top(east_l, [0.0, d, 0.0, -1.0], eave, g + PJ_REAR_ROOF_H)
+	_pj_hip_top(back_l, [d, d, d, d, d, d, d, -1.0, 0.0, -1.0], eave, g + PJ_REAR_ROOF_H)
+	# The light well: a low roof at 3 m and its plant boxes.
+	_cap(kit_ccw(_lpoly([[ct_u0, ct_v0], [ct_u1, ct_v0], [ct_u1, rv_f], [ct_u0, rv_f]])), g + PJ_WELL_H,
+			PJ_WELL_FLOOR)
+	var p_top := PJ_PLANT.lightened(0.08)
+	var cu := (ct_u0 + ct_u1) * 0.5
+	for pl: Array in [[cu - 3.0, ct_v0 + 2.4, 1.6, 1.0, 1.4], [cu + 2.8, ct_v0 + 2.6, 1.3, 1.0, 1.2],
+			[cu, (ct_v0 + rv_f) * 0.5 + 1.0, 2.0, 1.2, 1.6]]:
 		_lbox(float(pl[0]), float(pl[1]), float(pl[2]), float(pl[3]),
-				top, top + float(pl[4]), PJ_PLANT, M_STONE, p_top)
-	# Big pitched glass atrium roof covering the whole courtyard between the rear wings and front wing.
-	_pj_atrium_roof(ct_u0, ct_u1, ct_v0, rv_f, g)
-	# Dress all exposed outer, stepped-corner, and upper front-facing rear block walls.
-	var rows: Array = [g + 1.15, g + 5.10, g + 9.05, g + 13.00, g + 16.95]
+				g + PJ_WELL_H, g + PJ_WELL_H + float(pl[4]), PJ_PLANT, M_STONE, p_top)
+	# Five storeys of windows. The long outer faces take framed casements on the two street-level
+	# storeys (lean kit) and panes above; the short steps and the well's faces take panes only.
+	var rows: Array = [g + 1.15, g + 4.05, g + 6.95, g + 9.85, g + 12.75]
+	var win_h := 1.85
 	var faces := [
-		[_w(ru0, rv_mid), _w(ru0, rv_f), -(m["a"] as Vector2), 10, true],
-		[_w(ru1, rv_mid), _w(ru1, rv_f), m["a"] as Vector2, 10, true],
-		[_w(rb_u0, rv_b), _w(rb_u1, rv_b), -(m["b"] as Vector2), 9, true],
-		[_w(rb_u1, rv_mid), _w(ru1, rv_mid), -(m["b"] as Vector2), 2, false],
-		[_w(ru0, rv_mid), _w(rb_u0, rv_mid), -(m["b"] as Vector2), 1, false],
-		[_w(rb_u0, rv_b), _w(rb_u0, rv_mid), -(m["a"] as Vector2), 1, false],
-		[_w(rb_u1, rv_b), _w(rb_u1, rv_mid), m["a"] as Vector2, 1, false],
+		[_w(ru0, rv_mid), _w(ru0, rv_f), -(m["a"] as Vector2), 10, 0],
+		[_w(ru1, rv_mid), _w(ru1, rv_f), m["a"] as Vector2, 10, 0],
+		[_w(rb_u0, rv_b), _w(rb_u1, rv_b), -(m["b"] as Vector2), 9, 0],
+		[_w(rb_u1, rv_mid), _w(ru1, rv_mid), -(m["b"] as Vector2), 2, 1],
+		[_w(ru0, rv_mid), _w(rb_u0, rv_mid), -(m["b"] as Vector2), 1, 1],
+		[_w(rb_u0, rv_b), _w(rb_u0, rv_mid), -(m["a"] as Vector2), 1, 1],
+		[_w(rb_u1, rv_b), _w(rb_u1, rv_mid), m["a"] as Vector2, 1, 1],
+		[_w(ct_u0, ct_v0), _w(ct_u0, rv_f), m["a"] as Vector2, 5, 2],
+		[_w(ct_u1, rv_f), _w(ct_u1, ct_v0), -(m["a"] as Vector2), 5, 2],
+		[_w(ct_u1, ct_v0), _w(ct_u0, ct_v0), m["b"] as Vector2, 5, 2],
 	]
 	for fc: Array in faces:
 		var wf := kit_front_out(fc[0], fc[1], fc[2])
 		var cols := _spread(minf(1.2, wf * 0.28), wf - minf(1.2, wf * 0.28), int(fc[3]))
-		var long_face: bool = fc[4]
+		var kind: int = fc[4]
+		if kind == 2:
+			# The well's faces from its low roof up, under a white eaves band.
+			kit_ledge(0.04, wf - 0.04, eave - 0.38, 0.38, PJ_REAR_TRIM, 0.12)
+			kit_panes(cols, rows.slice(1), 1.40, win_h, PJ_GLASS, 0.06)
+			_pj_set_frame(m)
+			continue
 		kit_ledge(0.04, wf - 0.04, g - 0.4, 1.25, PJ_REAR_PLINTH, 0.08)
-		kit_ledge(0.04, wf - 0.04, g + 4.40, 0.22, PJ_REAR_TRIM, 0.09)
-		if long_face:
-			kit_ledge(0.04, wf - 0.04, g + 12.30, 0.18, PJ_REAR_TRIM, 0.08)
-			kit_ledge(0.04, wf - 0.04, g + 16.25, 0.18, PJ_REAR_TRIM, 0.08)
-		kit_ledge(0.04, wf - 0.04, top - 0.42, 0.42, PJ_REAR_TRIM, 0.24)
-		if long_face:
-			# The two street-level storeys of the long outer faces take framed windows in dark
-			# steel (lean-kit refit 2026-11-28); the upper storeys keep panes inside the budget.
+		kit_ledge(0.04, wf - 0.04, g + 3.70, 0.22, PJ_REAR_TRIM, 0.09)
+		kit_ledge(0.04, wf - 0.04, eave - 0.38, 0.38, PJ_REAR_TRIM, 0.24)
+		if kind == 0:
+			kit_ledge(0.04, wf - 0.04, g + 9.55, 0.18, PJ_REAR_TRIM, 0.08)
 			for r in 2:
 				for c in cols.size():
-					kit_casement(float(cols[c]), float(rows[r]), 2.45, 0.77, PJ_ATRIUM_FRAME,
+					kit_casement(float(cols[c]), float(rows[r]), win_h, 0.74, PJ_ATRIUM_FRAME,
 							_pj_glass(c, r), Bars.NONE, false)
-			kit_panes(cols, rows.slice(2), 1.54, 2.45, PJ_GLASS, 0.06)
+			kit_panes(cols, rows.slice(2), 1.48, win_h, PJ_GLASS, 0.06)
 		else:
-			kit_panes(cols, rows, 1.54, 2.45, PJ_GLASS, 0.06)
-		_pj_set_frame(m)
-	# Upper exposed SE-facing end walls of the West and East rear blocks rising above the 14 m front shoulders.
-	for se_span: Array in [[ru0, ct_u0], [ct_u1, ru1]]:
-		var wse := kit_front_out(_w(float(se_span[0]), rv_f), _w(float(se_span[1]), rv_f), m["b"] as Vector2)
-		var se_cols := _spread(1.4, wse - 1.4, 2)
-		kit_ledge(0.08, wse - 0.08, top - 0.42, 0.42, PJ_REAR_TRIM, 0.22)
-		kit_panes(se_cols, [g + 16.95], 1.50, 2.40, PJ_GLASS, 0.06)
+			kit_panes(cols, rows, 1.48, win_h, PJ_GLASS, 0.06)
 		_pj_set_frame(m)
 
 
-## Builds the pitched glass atrium roof (glass #8fa3ad, thin dark steel frame ribs) spanning the
-## entire inner courtyard behind Pałac Jabłonowskich's front wing.
-func _pj_atrium_roof(ct_u0: float, ct_u1: float, ct_v0: float, rv_f: float, g: float) -> void:
-	var cu := (ct_u0 + ct_u1) * 0.5
-	var y_kerb0 := g + 18.20
-	var y_eave := g + 18.80
-	var y_ridge := g + 22.35
-	# Front closure wall sealing the gap between the 14 m front wing and the 18.8 m atrium kerb.
-	_ubox(ct_u0 + 0.04, ct_u1 - 0.04, rv_f - 0.48, rv_f + 0.04, g + PJ_FRONT_H - 0.20, y_eave, PJ_REAR)
-	# Dark steel perimeter kerb framing the atrium glass roof inside the courtyard walls.
-	var u0 := ct_u0 + 0.14
-	var u1 := ct_u1 - 0.14
-	var v0 := ct_v0 + 0.14
-	var v1 := rv_f - 0.14
-	_ubox(u0, u1, v0, v1, y_kerb0, y_eave, PJ_ATRIUM_FRAME, M_STONE, PJ_ATRIUM_FRAME)
-	# Smooth pitched glass roof slopes (M_GLASS with roof UV = (-1,-1) so glass stays crisp #8fa3ad
-	# without white diagonal shader lines, letting the orthogonal dark steel rafters read clearly).
-	var at3 := func(u: float, v: float, y: float) -> Vector3:
-		var p := _w(u, v)
-		return Vector3(p.x, y, p.y)
-	var bu0 := u0 + 0.06
-	var bu1 := u1 - 0.06
-	var bv0 := v0 + 0.06
-	var bv1 := v1 - 0.06
-	var rv0 := v0 + 1.80
-	var rv1 := v1 - 1.80
-	var b00: Vector3 = at3.call(bu0, bv0, y_eave)
-	var b10: Vector3 = at3.call(bu1, bv0, y_eave)
-	var b11: Vector3 = at3.call(bu1, bv1, y_eave)
-	var b01: Vector3 = at3.call(bu0, bv1, y_eave)
-	var r00: Vector3 = at3.call(cu - 0.12, rv0, y_ridge)
-	var r10: Vector3 = at3.call(cu + 0.12, rv0, y_ridge)
-	var r11: Vector3 = at3.call(cu + 0.12, rv1, y_ridge)
-	var r01: Vector3 = at3.call(cu - 0.12, rv1, y_ridge)
-	var keep := _mode
-	_mode = M_GLASS
-	var add_slope := func(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3) -> void:
-		var n := (p1 - p0).cross(p3 - p0).normalized()
-		if n.y < 0.0:
-			n = -n
-		_quad(p0, p1, p2, p3, n, PJ_ATRIUM_GLASS)
-	add_slope.call(b00, b01, r01, r00)
-	add_slope.call(b11, b10, r10, r11)
-	add_slope.call(b00, b10, r10, r00)
-	add_slope.call(b11, b01, r01, r11)
-	_quad(r00, r10, r11, r01, Vector3.UP, PJ_ATRIUM_GLASS)
-	_mode = keep
-	# Thin dark steel glazing frame lines: ridge beam, two longitudinal purlins, hip and transverse rafters.
-	var w_bar := 0.15
-	var lift := 0.05
-	_beam(at3.call(cu, rv0, y_ridge + lift), at3.call(cu, rv1, y_ridge + lift), w_bar * 1.25, PJ_ATRIUM_FRAME)
-	var y_mid := (y_eave + y_ridge) * 0.5 + lift
-	for su: float in [-1.0, 1.0]:
-		var eu := bu1 if su > 0.0 else bu0
-		var mu := (eu + cu) * 0.5
-		_beam(at3.call(mu, v0 + 0.96, y_mid), at3.call(mu, v1 - 0.96, y_mid), w_bar, PJ_ATRIUM_FRAME)
-	# Four hip rafters from the kerb corners to the ridge ends.
-	_beam(at3.call(bu0, bv0, y_eave + lift), at3.call(cu, rv0, y_ridge + lift), w_bar, PJ_ATRIUM_FRAME)
-	_beam(at3.call(bu1, bv0, y_eave + lift), at3.call(cu, rv0, y_ridge + lift), w_bar, PJ_ATRIUM_FRAME)
-	_beam(at3.call(bu0, bv1, y_eave + lift), at3.call(cu, rv1, y_ridge + lift), w_bar, PJ_ATRIUM_FRAME)
-	_beam(at3.call(bu1, bv1, y_eave + lift), at3.call(cu, rv1, y_ridge + lift), w_bar, PJ_ATRIUM_FRAME)
-	# Seven transverse rafter pairs evenly spaced along the glass atrium slopes.
-	var n_raf := 7
-	for k in n_raf:
-		var tv := lerpf(rv0, rv1, float(k) / float(n_raf - 1))
-		var top_pt: Vector3 = at3.call(cu, tv, y_ridge + lift)
-		_beam(at3.call(bu0, tv, y_eave + lift), top_pt, w_bar, PJ_ATRIUM_FRAME)
-		_beam(at3.call(bu1, tv, y_eave + lift), top_pt, w_bar, PJ_ATRIUM_FRAME)
+## The roof over one courtyard-block wall volume, from its eaves `y0` to `y1`. `loc` is the volume's
+## plan in the palace frame (u, v, axis-aligned edges), and `insets` holds one entry per edge, from
+## that edge's first corner: a slope that far in (> 0), a straight rise (0), or nothing (< 0, an
+## edge another volume shares, so the tops meet flush). Writes the faces and the flat top.
+func _pj_hip_top(loc: Array, insets: Array, y0: float, y1: float) -> void:
+	var n := loc.size()
+	var pts: Array[Vector2] = []
+	for q: Array in loc:
+		pts.append(Vector2(float(q[0]), float(q[1])))
+	var area := 0.0
+	for i in n:
+		area += pts[i].cross(pts[(i + 1) % n])
+	var turn := 1.0 if area > 0.0 else -1.0
+	var top: Array[Vector2] = []
+	for i in n:
+		var a := pts[(i + n - 1) % n]
+		var p := pts[i]
+		var b := pts[(i + 1) % n]
+		var e0 := (p - a).normalized()
+		var e1 := (b - p).normalized()
+		var in0 := Vector2(-e0.y, e0.x) * turn
+		var in1 := Vector2(-e1.y, e1.x) * turn
+		top.append(p + in0 * maxf(float(insets[(i + n - 1) % n]), 0.0) + in1 * maxf(float(insets[i]), 0.0))
+	for i in n:
+		if float(insets[i]) < 0.0:
+			continue
+		var j := (i + 1) % n
+		var w0 := _w(pts[i].x, pts[i].y)
+		var w1 := _w(pts[j].x, pts[j].y)
+		var t0 := _w(top[i].x, top[i].y)
+		var t1 := _w(top[j].x, top[j].y)
+		var p0 := Vector3(w0.x, y0, w0.y)
+		var p1 := Vector3(w1.x, y0, w1.y)
+		var p2 := Vector3(t1.x, y1, t1.y)
+		var p3 := Vector3(t0.x, y1, t0.y)
+		var e := pts[j] - pts[i]
+		var out_l := -Vector2(-e.y, e.x).normalized() * turn
+		var out_w := _w(pts[i].x + out_l.x, pts[i].y + out_l.y) - w0
+		var nrm := (p1 - p0).cross(p3 - p0).normalized()
+		if Vector2(nrm.x, nrm.z).dot(out_w) < 0.0:
+			nrm = -nrm
+		var col := PJ_REAR_ROOF if float(insets[i]) > 0.0 else PJ_REAR
+		var l := w0.distance_to(w1)
+		_quad(p0, p1, p2, p3, nrm, col, Vector2(0, y0 - _g), Vector2(l, y0 - _g), Vector2(l, y1 - _g),
+				Vector2(0, y1 - _g), y1 - _g if float(insets[i]) > 0.0 else -1.0)
+	var top_w := PackedVector2Array()
+	for t in top:
+		top_w.append(_w(t.x, t.y))
+	_cap(kit_ccw(top_w), y1, PJ_REAR_ROOF.darkened(0.05))
 
 
 # --- Pałac Biskupów Krakowskich (Miodowa 5, corner of Senatorska; docs/landmarks/specs/palac_biskupow_krakowskich.md) ---
