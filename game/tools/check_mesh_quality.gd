@@ -129,6 +129,7 @@ const BUDGET := {
 	"wielopolskich": 2400,
 	"ministerstwo_sprawiedliwosci": 5000,
 	"witos": 700,
+	"pomnik_ak": 1300,
 	"kancelaria_senatu": 4500,
 	"wolf_nullo": 3000,
 	"karskich": 4500,
