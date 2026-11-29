@@ -395,10 +395,29 @@ func _resume() -> void:
 	b.invites["padel"] = ["Padel", "Padel"]
 	b.story_mark = a.story_mark
 	b.story_cut = a.story_cut
-	_run(b, Activity.RESUME_AT.y + 2.0)
-	_expect(b.phase == Activity.Phase.RING, "a chapter cut short rings back by %.0f s (phase %s)" % [Activity.RESUME_AT.y + 2.0, b.phase])
+	var t := 0.0
+	while b.phase != Activity.Phase.RING and t < Activity.RESUME_AT.y + 2.0:
+		b._process(STEP)
+		t += STEP
+	_expect(b.phase == Activity.Phase.RING, "a chapter cut short rings back by %.0f s (rang at %.1f s)" % [Activity.RESUME_AT.y + 2.0, t])
+	_expect(t >= Activity.RESUME_AT.x - 1.0, "the call back waits about %.0f s first (rang at %.1f s)" % [Activity.RESUME_AT.x, t])
 	_expect(hud.body.begins_with(str(QuestBook.words("resume_call")[0])), "the call back says Dokończymy?: '%s'" % hud.body)
 	hud.press(1)
+	_expect(not QuestBook.cut_short(intro, "padel"), "a declined call back clears the mark: it rings once (%s)" % [intro])
+	QuestBook.mark_run(intro, "padel", true)
+	var m := _probe(hud, "missed")
+	m._next_call = 600.0
+	m.invites["padel"] = ["Padel", "Padel"]
+	m.story_mark = a.story_mark
+	m.story_cut = a.story_cut
+	_run(m, Activity.RESUME_AT.y + 2.0 + m.card_life + 0.5)
+	_expect(not QuestBook.cut_short(intro, "padel"), "a call back nobody answered clears the mark too (%s)" % [intro])
+	var n := _probe(hud, "next")
+	n._next_call = 600.0
+	n.invites["padel"] = ["Padel", "Padel"]
+	n.story_cut = a.story_cut
+	_run(n, Activity.RESUME_AT.y + 2.0)
+	_expect(n.idle(), "the next session after a no: no call back, the friend's own clock")
 	intro[QuestBook.DONE_KEY + "padel"] = 1
 	_expect(not QuestBook.cut_short(intro, "padel"), "a chapter done is never cut short")
 	var c := _probe(hud, "fresh")

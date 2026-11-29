@@ -147,7 +147,8 @@ var default_result := Result.SILVER
 ## fix-plan v2, "Dokończymy?": the director's (id, on): a story chapter's run starts (true) or ends
 ## (false), and the save keeps a mark between (quest_book.gd RUN_KEY). `story_cut` (id) -> bool: that
 ## chapter's last run was cut short by a closed app; its friend then calls back RESUME_AT s into the
-## session and the call says so.
+## session and the call says so, once: declined or rung out, the mark goes (`_declined`) and the
+## friend's own clock is back (F: no repeated calls).
 var story_mark: Callable
 var story_cut: Callable
 const RESUME_AT := Vector2(25, 40)
@@ -797,6 +798,8 @@ func _invite_id() -> String:
 ## QUESTS). Before `_refused`, which may change the state `_invite` reads.
 func _declined() -> void:
 	var id := _invite_id()
+	if cut_short() and story_mark.is_valid():
+		story_mark.call(id, false)  # "Dokończymy?" rings once per mark: a no or a miss lets it go
 	if id != "" and declined.is_valid():
 		declined.call(id)
 
