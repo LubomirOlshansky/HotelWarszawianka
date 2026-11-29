@@ -53,6 +53,7 @@ const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const Messages := preload("res://scripts/messages.gd")
+const Lang := preload("res://scripts/lang.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const KebabStand := preload("res://scripts/kebab_stand.gd")
@@ -85,14 +86,31 @@ const DARK := Color("#7a2a08")
 const COTAM_COLOUR := Color("#2fd36b")
 const PALM := Vector2(-213.9, 238.5)
 ## Where the meeting's kerb is looked for round the Palm (the roundabout's own lanes are not a
-## place to park): a little way up each street, the first with free pavement.
-const PALM_TRIES := [Vector2(0, -70), Vector2(70, 0), Vector2(-70, 0), Vector2(0, 70), Vector2(50, -50), Vector2(-50, 50)]
+## place to park): up each street from the roundabout, PALM_REACH m away, near first (Fable's
+## critique: at 70 m the stop could be out of sight of the Palm), and a kerb of two lanes or more
+## before any one-lane kerb, so the race back's grid is side by side.
+const PALM_DIRS := [Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0.7071, -0.7071), Vector2(-0.7071, 0.7071)]
+const PALM_REACH := [40.0, 55.0, 70.0]
+## The roundabout itself: a kerb nearer the Palm than this is on its ring road.
+const PALM_CLEAR := 25.0
 const PORSZA_SIZE := Vector3(1.85, 1.3, 4.4)
 ## The race back's start (F 2026-11-26): both cars side by side on the Palm's kerb, 3, 2, 1, START!
 ## (COUNT_S s; the Porsza held still, the player's car held on the brake until the start).
 const COUNT_S := 3.6
 ## A one-lane kerb: the player's car this far behind the Porsza, in its lane.
 const GRID_BEHIND := 7.5
+## The countdown's close shot (activity.gd `close_shot`): the view at CLOSE_VIEW of the player's
+## height, centred between the two cars (Fable's critique: two specks under a "1"), then out to the
+## usual view over CLOSE_EASE s after START (the follow camera's own zoom ease on top).
+const CLOSE_VIEW := 0.45
+const CLOSE_EASE := 1.0
+## Kebabulo's race lines over the Porsza (the bubbles' face panel, his name tag over the car): the
+## chat line in the status card from RACE_CHAT_AT s, "the lead is mine" from AHEAD_AT s if he leads,
+## the last stretch under NEAR_M m left, a bump when the cars touch closer than BUMP_NEAR m.
+const RACE_CHAT_AT := 10.0
+const AHEAD_AT := 8.0
+const NEAR_M := 250.0
+const BUMP_NEAR := 6.0
 const ARRIVE_R := 9.0
 const STOP_KMH := 12.0
 const HOLD := 0.8
@@ -120,6 +138,8 @@ enum Stage {NONE, TO_SHOP, COUNTER, TO_PALM, TASTE, RACE, PAYOFF}
 var dialogue_node: Node
 var graph: LaneGraph
 var traffic: Node3D
+## The speech bubbles (bubbles.gd): Kebabulo's race lines and the name tag over the Porsza.
+var bubbles: Control
 var crowds: Node
 var storefronts: Node
 var jobs: Node
@@ -166,6 +186,10 @@ var _race_t := 0.0
 ## The countdown before the race back (COUNT_S down to 0, then the start); 0 while racing.
 var _count := 0.0
 var _count_said := 0
+## Kebabulo's race lines said in this race (each once), the player's place last frame, the chat line.
+var _race_said := {}
+var _place_was := 0
+var _race_chat: Array = []
 ## Puts the car at (position, yaw) at once, the camera cut too (main.gd `_place_car`, set after
 ## the join, as street_meet.gd's).
 var place_car: Callable
@@ -196,6 +220,7 @@ func install(ctx: GameCtx) -> bool:
 	graph = ctx.graph as LaneGraph
 	traffic = ctx.traffic
 	crowds = ctx.crowds
+	bubbles = ctx.bubbles
 	storefronts = ctx.storefronts
 	jobs = ctx.jobs
 	car = ctx.car
@@ -403,7 +428,7 @@ func _begin() -> void:
 	_beat("accepted", str(declines))
 	if saved == Saved.NONE:
 		_save(Saved.TAKEN)
-	hud.show_banner(w("banner")[0], COLOUR)
+	hud.show_banner(_pick("banner"), COLOUR)
 	_banner_t = BANNER
 	hud.cue("sting")
 	Access.buzz(120, 0.9)
@@ -477,7 +502,7 @@ func _status(t: String, goal: Vector3, at: Vector3, heat: float) -> void:
 	var m := roundi(Vector2(at.x, at.z).distance_to(Vector2(goal.x, goal.z)))
 	var l := w(t)
 	var icons := {"heat": heat} if stage == Stage.TO_PALM else {}
-	status(w("banner")[0], "", "%d m" % m, l, heat if stage == Stage.TO_PALM else 0.0, Color(0, 0, 0, 0), "", icons)
+	status(_pick("banner"), "", "%d m" % m, l, heat if stage == Stage.TO_PALM else 0.0, Color(0, 0, 0, 0), "", icons)
 
 
 func _arrived(dt: float, at: Vector3, kmh: float, to: Vector3) -> bool:
@@ -613,15 +638,54 @@ func _to_palm(resumed: bool) -> void:
 	_beat("bought", "resume" if resumed else "")
 
 
-## The meeting's kerb near the Palm: the first street round the roundabout with free pavement.
+## The meeting's kerb near the Palm: among the streets round the roundabout with free pavement,
+## one of two lanes or more (the grid side by side; a one-lane kerb only when no street has two),
+## and of those the one nearest the Palm and shortest back to Kemal's by road (the race back
+## starts there: the kerb east of the roundabout faces away from Kemal's, 5.2 km round).
 func _find_palm_kerb() -> Dictionary:
-	for off: Vector2 in PALM_TRIES:
-		var k := _kerb_near(PALM + off, PALM + off * 1.4)
-		if not k.is_empty():
+	var shop := _kerb_at(SITE)
+	var dist := PackedFloat32Array()
+	if not shop.is_empty():
+		dist = graph.distances_to(graph.e_b[int(shop["edge"])])
+	var best := {}
+	var best_key := INF
+	for reach: float in PALM_REACH:
+		for d: Vector2 in PALM_DIRS:
+			var off := d * reach
+			var k := _kerb_near(PALM + off, PALM + off * 1.4)
+			if k.is_empty():
+				continue
 			var r: Vector3 = k["ring"]
-			if Vector2(r.x, r.z).distance_to(PALM) > 25.0:
-				return k
-	return {}
+			if Vector2(r.x, r.z).distance_to(PALM) <= PALM_CLEAR:
+				continue
+			var g := _grid_edge(k)
+			var road: float = graph.remaining(dist, g[0], g[1]) if not dist.is_empty() else 0.0
+			# Two lanes first, then the way back by road plus the reach (a metre nearer the Palm is
+			# worth a metre less of race).
+			var key := (0.0 if graph.e_lanes[g[0]] >= 2 else 1.0e7) + minf(road, 1.0e6) + reach
+			if key < best_key:
+				best_key = key
+				best = k
+				best["road"] = road
+				best["lanes"] = graph.e_lanes[g[0]]
+	if not best.is_empty():
+		var r: Vector3 = best["ring"]
+		_log("the Palm's kerb %.0f m from the Palm, %d lanes, %.0f m back to Kemal's by road" % [
+				Vector2(r.x, r.z).distance_to(PALM), best["lanes"], best["road"]])
+	return best
+
+
+## The edge whose cars pass the kerb (its kerb is on their right) and the kerb's place along it:
+## [edge, s]. jobs.gd `_kerb` snaps to either direction of a two-way street; its `heading` is the
+## way the near lane's cars go.
+func _grid_edge(k: Dictionary) -> Array:
+	var e := int(k["edge"])
+	var s := float(k["s"])
+	var h: Vector2 = k["heading"]
+	var rev: int = graph.e_reverse[e]
+	if rev >= 0 and graph.direction(e, s).dot(h) < 0.0:
+		return [rev, graph.e_len[e] - s]
+	return [e, s]
 
 
 ## Kebabulo's Porsza parked a car's length ahead of the ring, nose along the kerb.
@@ -636,6 +700,9 @@ func _park_porsza(k: Dictionary) -> void:
 func _on_impact(_collider: Object, speed: float) -> void:
 	if stage == Stage.TO_PALM and speed >= BUMP_SPEED:
 		bumps += 1
+	elif stage == Stage.RACE and _count <= 0.0 and _porsza != null and car != null \
+			and _porsza.global_position.distance_to(car.global_position) < BUMP_NEAR:
+		_race_say("race_bump")
 
 
 ## DŻEMINI KEBAB's agent on COTAM, beside the road: 100 zł to say it was bad.
@@ -802,9 +869,10 @@ func _start_race() -> void:
 	var goal: Vector3 = _shop_kerb["ring"]
 	var node: int = graph.e_b[int(_shop_kerb["edge"])]
 	_race_dist = graph.distances_to(node)
-	var e := int(_palm_kerb["edge"])
+	var g := _grid_edge(_palm_kerb)
+	var e: int = g[0]
 	var lane: int = maxi(graph.e_lanes[e] - 1, 0)
-	var s := float(_palm_kerb["s"])
+	var s: float = g[1]
 	_porsza_d = traffic.add_node_driver(_porsza, PORSZA_SIZE, e, lane, s)
 	if _porsza_d == null:
 		_payoff(true)
@@ -825,6 +893,12 @@ func _start_race() -> void:
 	_rank_t = 0.0
 	_count = COUNT_S
 	_count_said = 0
+	_race_said = {}
+	_place_was = 0
+	_race_chat = w("race_chat")
+	if bubbles != null:
+		bubbles.clear()  # the grid: no passer-by or talking palm over the countdown
+		bubbles.tag(_porsza, w("kebabulo")[0], COLOUR, PORSZA_SIZE.y + 0.9)
 	set_target(Vector2(goal.x, goal.z))
 	_beat("grid")
 	_log("the grid at the Palm, race to Kemal: %.0f m by road" % _player_left())
@@ -850,7 +924,7 @@ func _go() -> void:
 		_porsza_d.stun = 0.0
 	_race.start(_racer)
 	_race_t = 0.0
-	hud.show_banner(w("race_go")[0], COLOUR)
+	hud.show_banner(_pick("race_go"), COLOUR)
 	_banner_t = BANNER
 	hud.cue("go")
 	Access.buzz(80, 0.8)
@@ -872,7 +946,7 @@ func _count_tick(dt: float) -> void:
 		_go()
 
 
-## The player's car held on the brake on the grid (main.gd calls it each frame, as rivals.gd's).
+## The player's car held on the grid, parked (main.gd calls it each frame, as rivals.gd's).
 func hold_car(c: Node) -> void:
 	if c == null or stage != Stage.RACE or _count <= 0.0 or phase != Phase.RUN:
 		return
@@ -881,6 +955,7 @@ func hold_car(c: Node) -> void:
 	c.throttle = 0.0
 	c.nitro_on = false
 	c.braking = true
+	c.parked = true  # a held brake at a standstill reverses (car.gd): parked, as rivals.gd's start
 
 
 func _player_left() -> float:
@@ -911,9 +986,12 @@ func _race_tick(dt: float, at: Vector3) -> void:
 		_rank_t = 0.2
 		_race.rank(_player_left())
 	var goal: Vector3 = _shop_kerb["ring"]
-	var place := _race.place_of(_player_left())
+	var left := _player_left()
+	var place := _race.place_of(left)
+	_race_lines(place, left)
 	var m := roundi(Vector2(at.x, at.z).distance_to(Vector2(goal.x, goal.z)))
-	status(w("race_banner")[0], "", "%d m" % m, w("st_race"), 0.0, Color(0, 0, 0, 0), "1ST" if place == 1 else "2/2")
+	var hint: Array = _race_chat if _race_t >= RACE_CHAT_AT and _race_chat.size() >= 2 else w("st_race")
+	status(_pick("race_banner"), "", "%d m" % m, hint, 0.0, Color(0, 0, 0, 0), "1ST" if place == 1 else "2/2")
 	if Vector2(at.x, at.z).distance_to(Vector2(goal.x, goal.z)) <= RaceSession.FINISH_RADIUS:
 		_payoff(not _racer.home)
 	elif _racer.home and _race_t > 0.0 and not won and step == "":
@@ -921,7 +999,65 @@ func _race_tick(dt: float, at: Vector3) -> void:
 		step = "waiting"
 
 
+## Kebabulo talks through the race (Fable's critique: one silent Porsza on 1.4 km): START, his lead,
+## the player passing him, the last stretch, each once; the bump from `_on_impact`.
+func _race_lines(place: int, left: float) -> void:
+	if _race_t > 0.4:
+		_race_say("race_say_go")
+	if _place_was == 2 and place == 1 and _race_t > 3.0:
+		_race_say("race_passed")
+	elif place == 2 and _race_t >= AHEAD_AT:
+		_race_say("race_ahead")
+	if left < NEAR_M:
+		_race_say("race_near")
+	if _racer != null and _racer.home:
+		_race_say("race_home")
+	_place_was = place
+
+
+## One of Kebabulo's race lines, once a race, over the Porsza (a face line: the bubbles' panel).
+func _race_say(key: String, seconds := 3.0) -> void:
+	if _race_said.has(key) or bubbles == null or _porsza == null:
+		return
+	_race_said[key] = true
+	var l := w(key)
+	if l[0] != "":
+		bubbles.say(_porsza, w("kebabulo")[0], l[0], l[1], seconds, COLOUR, PORSZA_SIZE.y + 1.0)
+		_log("race line %s" % key)
+
+
+## The countdown's close shot and its ease back out after START (activity.gd `close_shot`).
+func close_shot(focus: Vector3) -> Vector4:
+	if stage != Stage.RACE or _race == null or _porsza == null or (_count <= 0.0 and _race_t >= CLOSE_EASE):
+		return super(focus)
+	var k := 0.0 if _count > 0.0 else smoothstep(0.0, CLOSE_EASE, _race_t)
+	var p := _porsza.global_position
+	var mid := Vector3((focus.x + p.x) * 0.5, focus.y, (focus.z + p.z) * 0.5)
+	var at := mid.lerp(focus, k)
+	return Vector4(at.x, at.y, at.z, lerpf(CLOSE_VIEW, 1.0, k))
+
+
+## The race back's target is a race's finish: no camera look at it (main.gd `_new_target`; the
+## look flew the camera out over the countdown's close shot).
+func target_source() -> String:
+	return "race" if stage == Stage.RACE else super()
+
+
+## --autopilot: the car waits on the grid through the countdown (main.gd would slide it to the
+## target at once, and the countdown's shot would show it gone).
+func drive_player() -> bool:
+	return stage == Stage.RACE and _count > 0.0
+
+
+## A line in the player's language (lang.gd), for a title or a banner that has one label.
+func _pick(t: String) -> String:
+	var l := w(t)
+	return Lang.pick(l[0], l[1])
+
+
 func _race_end() -> void:
+	if bubbles != null and _porsza != null:
+		bubbles.untag(_porsza)
 	if _race != null:
 		_race.end()
 		_race = null

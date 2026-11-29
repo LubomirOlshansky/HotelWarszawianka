@@ -7078,6 +7078,8 @@ func _update_camera(dt: float) -> void:
 	var basis := Basis.from_euler(Vector3(deg_to_rad(_view_pitch()), deg_to_rad(cam_yaw), 0.0))
 	var focus := vehicle.get_global_transform_interpolated().origin
 	focus.y += flags.cam_lift
+	var shot := activities.close_shot(focus)  # a quest's close shot (activity.gd: the race back's grid)
+	focus = Vector3(shot.x, shot.y, shot.z)
 	var size: float
 	var focus_rate := FollowCamera.FOCUS_RATE
 	if flying:
@@ -7095,7 +7097,7 @@ func _update_camera(dt: float) -> void:
 		# it could not be told from a car): the view closes in to BIKE_VIEW of the player's, eased
 		# by zoom_step like the speed zoom, and back out when the car returns.
 		var bike: bool = car.model == "bike"
-		var view := base_size * (CoffeeRun.BIKE_VIEW if bike else 1.0)
+		var view := base_size * (CoffeeRun.BIKE_VIEW if bike else 1.0) * shot.w
 		var zoom := view * (FollowCamera.TOP_DOWN_ZOOM if top_down else FollowCamera.SPEED_ZOOM) * clampf(speed / (car.top_speed() if bike else car.max_speed * car.top_mult), 0.0, 1.0)
 		if boat_race != null and boat_race.boating():
 			zoom *= BOAT_ZOOM  # the boat race: the rings and the rivals stay big enough to read

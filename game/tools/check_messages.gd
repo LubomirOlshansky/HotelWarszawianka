@@ -67,6 +67,7 @@ func _check_rules() -> void:
 		["toast", Messages.INFO, Messages.SHOW, Messages.SHOW, Messages.SHOW, Messages.DROP],
 		["note", Messages.INFO, Messages.SHOW, Messages.DEFER, Messages.DEFER, Messages.DEFER],
 		["note", Messages.QUEST_LINE, Messages.SHOW, Messages.SHOW, Messages.SHOW, Messages.DEFER],
+		["find", Messages.INFO, Messages.SHOW, Messages.SHOW, Messages.DEFER, Messages.DEFER],
 	]
 	for row: Array in table:
 		for c in 4:

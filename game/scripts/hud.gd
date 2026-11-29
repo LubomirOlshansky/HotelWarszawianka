@@ -1765,6 +1765,17 @@ func ambient_toast(text: String, gloss := "") -> void:
 	toast(text, gloss, Messages.AMBIENT)
 
 
+## A find of the player's collections (notebook.gd's NEW ENTRY) as a toast: now in free roam and
+## in a quest, after the finish in a race or a chase (messages.gd channel "find": it waits in the
+## queue, not dropped).
+func find_toast(text: String, gloss := "") -> void:
+	match _decide("find", Messages.INFO):
+		Messages.SHOW:
+			toast(text, gloss)
+		Messages.DEFER:
+			messages.defer("find", Messages.INFO, [text, gloss], text)
+
+
 ## `priority` (messages.gd): a quest's toast is INFO; ALERT never waits behind another toast.
 func toast(text: String, gloss := "", priority := Messages.INFO) -> void:
 	if hush:
@@ -5358,22 +5369,31 @@ func _decide(channel: String, priority: int) -> int:
 	return messages.decide(channel, priority)
 
 
+## The message director's context as `_messages_tick` saw it last frame.
+var _ctx_seen := Messages.FREE
+
+
 func _messages_tick(dt: float) -> void:
 	_quest_poll -= dt
 	if _quest_poll <= 0.0:
 		_quest_poll = 1.0 / QUEST_POLL
 		_quest_now = quest_on.is_valid() and bool(quest_on.call())
-	var was := messages.context
 	messages.tick(dt, context_now())
 	if chatter != null:
 		chatter.context = messages.context
-	if was == Messages.FREE and messages.context != Messages.FREE \
+	# The context last frame, kept here: `_decide` moves messages.context too (a toast or a card in
+	# the same frame), so a change read from it alone was often missed and the host talked on.
+	var was := _ctx_seen
+	_ctx_seen = messages.context
+	if messages.context > was and messages.context != Messages.FREE \
 			and Time.get_ticks_msec() - _radio_touch_ms >= RADIO_OWN_MS:
-		ticker_out()  # the host was mid-line when the quest began
+		ticker_out()  # the host was mid-line when the quest began, or the quest's race or chase
 	var item := messages.next_ready()
 	if not item.is_empty() and String(item["channel"]) == "note":
 		var a: Array = item["args"]
 		_show_note_now(a[0], a[1], a[2])
+	elif not item.is_empty() and String(item["channel"]) == "find":
+		toast(item["args"][0], item["args"][1])
 	if _toast_left > 0.0:
 		_toast_age += dt
 	elif not _toast_wait.is_empty():
