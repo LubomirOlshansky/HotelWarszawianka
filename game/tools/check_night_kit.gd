@@ -1,0 +1,77 @@
+extends SceneTree
+## The night clock and the night kit (night build plan, docs/design/night-build-plan.md sections
+## 1 and 3 B4). B0: time_of_day.gd `night_share_at` gives each phase's lit shares on a weekday and
+## at the weekend, blends between phases instead of jumping, keeps the evening's day after
+## midnight; the shader global is declared; and building.gdshader has no window rule left that
+## rolls `rank < k * lights_on` without the night clock (stairwells, lobbies and lanterns, on all
+## night by the plan's Q2, are listed below). No map, no renderer.
+## Prints `check_night_kit: OK`, else what failed, and exits 0 / 1.
+##   godot --headless --path game --script res://tools/check_night_kit.gd
+
+const TOD := preload("res://scripts/time_of_day.gd")
+const SHADER := "res://shaders/building.gdshader"
+## Window rules that stay on all night by design (plan section 1, Q2): a post-war stairwell.
+const ALL_NIGHT := ["0.85 * lights_on"]
+
+var _fails: PackedStringArray = []
+
+
+func _init() -> void:
+	var sunset := 15.6  # late November in Warsaw
+	# (hour, weekday, homes range, work range, shops range); weekday 5 Friday, 6 Saturday, 1 Monday
+	var cases := [
+		["dusk", 15.7, 5, [0.30, 0.42], [0.45, 0.62], [0.85, 0.92]],
+		["evening", 20.0, 5, [0.54, 0.56], [0.29, 0.31], [0.79, 0.81]],
+		["late", 23.5, 5, [0.24, 0.26], [0.09, 0.11], [0.39, 0.41]],
+		["dead of night, Friday's", 3.0, 6, [0.05, 0.07], [0.02, 0.04], [0.14, 0.16]],
+		["dawn", 5.5, 6, [0.19, 0.21], [0.02, 0.06], [0.29, 0.31]],
+		["Saturday evening", 20.0, 6, [0.54, 0.56], [0.07, 0.09], [0.79, 0.81]],
+		["Sunday night, small hours of Monday", 23.5, 7, [0.24, 0.26], [0.04, 0.06], [0.39, 0.41]],
+		["Monday 00:30 is still Sunday's", 0.5, 1, [0.24, 0.26], [0.04, 0.06], [0.39, 0.41]],
+		["Friday 00:30 is Thursday's", 0.5, 5, [0.24, 0.26], [0.09, 0.11], [0.39, 0.41]],
+	]
+	for c in cases:
+		var v: Vector4 = TOD.night_share_at(c[1], c[2], sunset)
+		for i in 3:
+			var r: Array = c[3 + i]
+			if v[i] < r[0] or v[i] > r[1]:
+				_fails.append("%s (%.2f, day %d): %s %.3f outside %s" % [c[0], c[1], c[2], ["homes", "work", "shops"][i], v[i], r])
+	# Summer: a sunset at 21:00 still reaches the Evening before the Late blend.
+	var summer: Vector4 = TOD.night_share_at(21.8, 3, 21.0)
+	if absf(summer.x - 0.55) > 0.02:
+		_fails.append("a summer evening at 21:48 has homes %.3f, not the Evening's 0.55" % summer.x)
+	# No jumps: over a whole night, one game minute never moves a share by more than 0.03.
+	var prev: Vector4 = TOD.night_share_at(12.0, 5, sunset)
+	for m in range(1, 24 * 60):
+		var h := fposmod(12.0 + m / 60.0, 24.0)
+		var v: Vector4 = TOD.night_share_at(h, 5 if h >= 12.0 else 6, sunset)
+		var d := (v - prev).abs()
+		if maxf(maxf(d.x, d.y), d.z) > 0.03 and m != 24 * 60 - 1:
+			_fails.append("the share jumps at %02d:%02d: %s to %s" % [int(h), int(fmod(h, 1.0) * 60.0), prev, v])
+			break
+		prev = v
+	# The fixed looks pin Evening (shots, closeups), the global is declared.
+	if not is_equal_approx((TOD.NIGHT_PHASES[1] as Vector4).x, 0.55):
+		_fails.append("NIGHT_PHASES[1] is not the Evening (homes 0.55)")
+	if not ProjectSettings.has_setting("shader_globals/night_share"):
+		_fails.append("project.godot [shader_globals] has no night_share")
+	# The shader: every lit-window roll reads the night clock.
+	var code := FileAccess.get_file_as_string(SHADER)
+	var rule := RegEx.create_from_string("[0-9.]+ \\* lights_on")
+	for m in rule.search_all(code):
+		var line_start := code.rfind("\n", m.get_start()) + 1
+		var line := code.substr(line_start, code.find("\n", m.get_start()) - line_start)
+		if line.strip_edges().begins_with("//") or line.contains("HOUR_SHARE") or m.get_string() in ALL_NIGHT:
+			continue
+		if line.contains("hash12") or line.contains("< "):
+			_fails.append("building.gdshader rolls a window without the night clock: %s" % line.strip_edges())
+	if not code.contains("#define HOUR_SHARE"):
+		_fails.append("building.gdshader has no HOUR_SHARE")
+	if _fails.is_empty():
+		print("check_night_kit: OK")
+		quit(0)
+	else:
+		for f in _fails:
+			print("  " + f)
+		print("check_night_kit: %d failed" % _fails.size())
+		quit(1)

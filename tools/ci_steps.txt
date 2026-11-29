@@ -132,6 +132,7 @@ models               quick
 monumentmesh         quick
 monuments            quick
 napkin               quick
+nightkit             quick
 objects              quick
 objecttypes          quick
 oldtowndrive         smoke
