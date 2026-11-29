@@ -170,7 +170,7 @@ func _unique_glazing(ring: PackedVector2Array, bottom: float, step: float, floor
 		var rhythm: Array = rhythms[i]
 		if rhythm.is_empty():
 			continue
-		kit_flat(6.0)
+		kit_night("office_rows")
 		var places := kit_rhythm(0.0, width, rhythm)
 		var half := minf(1.18, width / rhythm.size() * 0.30)
 		var dressed := (bottom == 5.0 and i in [5, 8, 14, 18]) \
