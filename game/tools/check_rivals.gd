@@ -40,6 +40,7 @@ const Traffic := preload("res://scripts/traffic.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Rivals := preload("res://scripts/rivals.gd")
+const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Beacon := preload("res://scripts/beacon.gd")
@@ -153,10 +154,14 @@ class PlayCar extends Fakes.Car:
 		flashes += 1
 
 
-## time_of_day.gd's `mode` and `lights_on`.
+## time_of_day.gd's `mode` and `lights_on`, and its predicates (night audit PR 3) by the game's rule.
 class PlayTod extends Node:
 	var mode := 0
 	var lights_on := 0.0
+	func lit() -> bool:
+		return lights_on > NightLook.LIT
+	func is_night() -> bool:
+		return TimeOfDay.night_at(mode, lights_on)
 
 
 ## Another activity of the kit beside the race: on (a job, a tour), or with a request card up.

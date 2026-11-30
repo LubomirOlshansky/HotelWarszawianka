@@ -1,0 +1,123 @@
+# The release smoke (tech-debt TD-40, architecture plan PR-H): every night, the game on the release
+# engine that TestFlight and Play ship (TD-21), where a null typed call or an integer division by
+# zero ends the app with no script line. Two 60 s headless runs on the prebuilt city
+# (tools/release_smoke.sh: a player's launch, and the autopilot's drive). It is a spike: nightly
+# and by hand only, never on a pull request, and no part of `gate`.
+#
+# Costs (measured 2026-11-30): the Linux release template is fetched by byte ranges, about 28 MB
+# of the 1.3 GB archive in a few seconds, and cached; the export about a minute. The map setup is
+# verify.yml's (same cache key): a night after a change to game/scripts bakes the city once
+# (~15 min), otherwise it restores it.
+name: release smoke
+
+on:
+  schedule:
+    - cron: "10 2 * * *"  # 02:10 UTC, after the nightly local group starts (01:30)
+  workflow_dispatch:
+    inputs:
+      plant:
+        description: "Plant a null typed call and expect both runs to crash (proves the smoke)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-smoke
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  smoke:
+    name: release smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # zsh for tools/setup_map.sh, Xvfb and Mesa's lavapipe for bake_city.gd on a cache miss.
+      - name: Install zsh, Xvfb and software Vulkan
+        run: sudo apt-get update -q && sudo apt-get install -y -q zsh xvfb mesa-vulkan-drivers
+
+      - name: Cache Godot
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot && cd ~/godot
+          curl -sSfL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 godot && chmod +x godot
+
+      - name: Cache the Linux release template
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates
+          key: godot-templates-${{ env.GODOT_VERSION }}-linux-release
+
+      - name: Cache the map pack
+        uses: actions/cache@v4
+        with:
+          path: build/map-pack
+          key: map-pack-${{ hashFiles('tools/map_pack.json') }}
+
+      - name: Fetch the map pack
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -I tools/map_pack.py fetch
+
+      # verify.yml's key, exactly: the city main's last run baked is restored, not rebuilt.
+      - name: The derived map files' cache key
+        id: key
+        run: echo "key=map-derived-${{ hashFiles('tools/map_pack.json', 'game/map/*.json', 'game/map/*.bin', 'tools/bake_sectors.py', 'game/tools/bake_city.gd', 'game/scripts/**', 'game/shaders/**', 'game/data/courts.json', 'game/data/object_palette.json') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the derived map files
+        id: derived
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            game/map/index.json
+            game/map/index.res
+            game/map/proxies.scn
+            game/map/sectors
+            game/map/shared
+          key: ${{ steps.key.outputs.key }}
+          restore-keys: map-derived-
+
+      - name: The split and the prebuilt sectors (tools/setup_map.sh)
+        env:
+          GODOT: /home/runner/godot/godot
+        run: |
+          mkdir -p build
+          xvfb-run -a -s "-screen 0 1280x720x24" zsh tools/setup_map.sh --if-needed || { tail -30 build/setup_map.log; exit 1; }
+
+      - name: The release smoke
+        env:
+          GODOT: /home/runner/godot/godot
+          PLANT: ${{ inputs.plant }}
+        run: |
+          plant=""
+          [ "$PLANT" = "true" ] && plant="--plant"
+          tools/release_smoke.sh --out="$RUNNER_TEMP/release-smoke" $plant | tee "$RUNNER_TEMP/release-smoke-summary.txt"
+          code=${PIPESTATUS[0]}
+          { echo '```'; tail -8 "$RUNNER_TEMP/release-smoke-summary.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-smoke
+          path: |
+            ${{ runner.temp }}/release-smoke/*.log
+            ${{ runner.temp }}/release-smoke-summary.txt
+          retention-days: 14
+          if-no-files-found: ignore

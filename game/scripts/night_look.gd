@@ -33,6 +33,14 @@ const PHASES := [
 	Vector4(0.20, 0.09, 0.35, 0.0625),
 ]
 
+## "Is it night", the two thresholds time_of_day.gd's predicates use (night audit PR 3; scripts ask
+## `tod.lit()` and `tod.is_night()`, never `lights_on` against a number). LIT: the city's lights are
+## on at all (lights_on above it: night-only nodes, signs, light bars; the `lights_switched` signal).
+const LIT := 0.001
+## NIGHT: on the Live and game clock, night for the game's rules (night races, the rides' night pay,
+## the ladder's final) once lights_on is above it; the fixed Night look is night whatever its value.
+const NIGHT := 0.5
+
 ## Street lamps, linear colours. The streets' warm-white LED (about 3000 K as it reads at night;
 ## night plan C2, 2026-11-29: Warsaw replaced its sodium lamps): night.gdshaderinc STREET_WARM, the
 ## light the lamps throw on walls, trees and people (lamp_light).

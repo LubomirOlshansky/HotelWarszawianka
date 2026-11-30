@@ -2,7 +2,9 @@ extends SceneTree
 ## DEMO 3j (the TestFlight gate): the release build strips the testing flags, and the credits
 ## and licences page says what the build is made of.
 ##   - release.gd: a release build reads no flags (with "--" or without), a debug build reads the
-##     user args, or the engine's list when a launcher swallowed the "--";
+##     user args, or the engine's list when a launcher swallowed the "--"; a release build with
+##     the export feature `release_smoke` reads them too, and no preset but the Linux release
+##     smoke's carries that feature (a player's build never reads flags, TD-40);
 ##   - credits.gd names OpenStreetMap with ODbL 1.0, GUGiK, the trees' CC BY 4.0, the add-ons' MIT licences
 ##     and Godot; every add-on folder that ships (addons/*, minus the export's exclude filter) is
 ##     in credits.gd ADDONS and named on the page, and nothing in ADDONS is missing from addons/;
@@ -46,12 +48,31 @@ func _check_release() -> void:
 		[none, all, true, all, "debug, -- swallowed"],
 		[user, all, false, none, "release, after --"],
 		[none, all, false, none, "release, -- swallowed"],
+		[user, all, false, user, "release smoke, after --", true],
 	]
 	for c in cases:
-		var got := Release.pick(c[0], c[1], c[2])
+		var got := Release.pick(c[0], c[1], c[2], c.size() > 5 and c[5])
 		if got != c[3]:
 			problems.append("release.gd %s: %s, wanted %s" % [c[4], got, c[3]])
 	print("release flags: %d cases" % cases.size())
+	# The feature that opens the flags in a release build lives on the smoke preset only.
+	var cfg := ConfigFile.new()
+	if cfg.load("res://export_presets.cfg") != OK:
+		problems.append("export_presets.cfg not readable")
+		return
+	var smoke_presets := 0
+	for s in cfg.get_sections():
+		if not s.begins_with("preset.") or s.ends_with(".options"):
+			continue
+		var feats := String(cfg.get_value(s, "custom_features", ""))
+		if not Release.SMOKE_FEATURE in feats:
+			continue
+		var name := String(cfg.get_value(s, "name", ""))
+		var platform := String(cfg.get_value(s, "platform", ""))
+		if platform != "Linux" or name != "Linux release smoke":
+			problems.append("preset %s (%s) carries %s: only the Linux release smoke preset may" % [name, platform, Release.SMOKE_FEATURE])
+		smoke_presets += 1
+	print("release smoke presets: %d" % smoke_presets)
 
 
 func _check_text() -> void:
