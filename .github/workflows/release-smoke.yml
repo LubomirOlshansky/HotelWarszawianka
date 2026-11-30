@@ -11,8 +11,6 @@
 name: release smoke
 
 on:
-  push:  # TEMPORARY: one run of this branch before the merge; removed before it merges
-    branches: [claude/project-thread-4e9wor]
   schedule:
     - cron: "10 2 * * *"  # 02:10 UTC, after the nightly local group starts (01:30)
   workflow_dispatch:
