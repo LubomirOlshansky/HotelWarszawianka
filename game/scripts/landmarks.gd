@@ -702,6 +702,12 @@ const INFO := {
 	"mostowski": ["Pałac Mostowskich",
 			"Cztery kolumny w portyku Corazziego witają od strony alei Solidarności. Odbudowany po wojnie pałac jest dziś siedzibą stołecznej policji.",
 			"Four columns in Corazzi’s portico greet you from al. Solidarności. Rebuilt after the war, the palace is now home to Warsaw’s police headquarters."],
+	"radisson_coll": ["Radisson Collection Hotel",
+		"Hotel przy Grzybowskiej 24 z zielonym pasem dachu.",
+		"A hotel at 24 Grzybowska Street with a green roof strip."],
+	"atelier": ["Apartamentowiec Atelier Residence",
+		"Apartamenty i tarasy pomiędzy ulicami Bagno i Grzybowską.",
+		"Apartments and terraces between Bagno and Grzybowska."],
 	"hotel_saski": ["Hotel Saski",
 			"Dawny hotel przy placu Bankowym, z dziedzińcem ukrytym za bramą.",
 			"The old hotel on Plac Bankowy hides a courtyard behind its gate."],
@@ -2134,6 +2140,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_v_tower(s)
 			"mostowski":
 				_build_mostowski(s)
+			"radisson_coll":
+				_build_radisson_coll(s)
+			"atelier":
+				_build_atelier(s)
 			"hotel_saski":
 				_build_hotel_saski(s)
 			"muzeum_niepodleglosci":
