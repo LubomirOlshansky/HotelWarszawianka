@@ -163,6 +163,12 @@ const SKINS := [
 			"run": [-2048.65, 363.95]},
 	{"key": "prosta_office", "osm": "Prosta Office Center", "model": true, "mode": M_STONE,
 			"wall": "#bbc5c7", "roof": "#c6c9c8"},
+	{"key": "zegar", "osm": "Kamienica pod Zegarem", "model": true, "mode": M_STONE,
+			"wall": "#e4e0d6", "roof": "#836d65"},
+	{"key": "sanepid", "osm": "Wojewódzka Stacja Sanitarno-Epidemiologiczna", "model": true, "mode": M_STONE,
+			"wall": "#bfb9ab", "roof": "#54565a"},
+	{"key": "kai", "osm": "Katolicka Agencja Informacyjna", "model": true, "mode": M_STONE,
+			"wall": "#c8c5bd", "roof": "#777875"},
 	{"key": "dosir", "osm": "DOSIR \"Prawy Brzeg\"", "model": true, "mode": M_STONE,
 			"wall": "#87888b", "roof": "#e2e2df"},
 	{"key": "szpital_praski", "osm": "Budynek A", "near": Vector2(339, -1941),
@@ -260,6 +266,7 @@ const LM_BLOCKS := [
 	"6947575",  # Atelier Residence: whole podium, terraces and attached core
 	"13679068", "260448423",  # Sienna Center and Feniks: replaced by their whole models
 	"140371558",  # Prosta Office Center: replaced by its whole model
+	"6831881", "947208936",  # Chłodna 20 and Żelazna 79: replaced by their whole models
 	"28010955", "28010954", "44190667", "44190669",  # Aleje Jerozolimskie 57-63: the four houses, built whole
 	"1456269648", "1149651967",  # Prosta 28: the tower and its annex from the photos
 	"1186516012", "1186516013",  # Towarowa Towers (asbud): the quarter is rebuilt whole

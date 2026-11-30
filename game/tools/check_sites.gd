@@ -38,6 +38,9 @@ const BUDGET := {
 		"sienna_center": 3000, "feniks": 2250,
 		"klif": 2900,
 		"prosta_office": 3000,
+		"zegar": 1650,
+		"sanepid": 1550,
+		"kai": 1375,
 		"atrium2": 2800, "mlt_west": 2400, "pereca": 3000,
 		"dosir": 1200, "szpital_praski": 3000,
 		"nik": 5000, "hotel_saski": 5000, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
@@ -315,6 +318,12 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_feniks(s)
 		"prosta_office":
 			marks._build_prosta_office(s)
+		"zegar":
+			marks._build_zegar(s)
+		"sanepid":
+			marks._build_sanepid(s)
+		"kai":
+			marks._build_kai(s)
 		"cyfryzacja":
 			marks._build_cyfryzacja(s)
 		"atrium2":
