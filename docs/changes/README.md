@@ -32,6 +32,12 @@ Name: `YYYY-MM-DD-short-name.md` (today's date, lower case, hyphens), for exampl
 ## The weekly fold
 
 Once a week one bookkeeping pull request runs `python3 -I tools/changelog.py --fold`: the top
-lines move into `docs/CHANGELOG.md` under their day, the Backlog and Roadmap lines are printed
-and applied to those files by hand, and the notes are deleted. Nobody else edits the three big
-files, except to park or answer a question in `docs/QUESTIONS.md`.
+lines move into `docs/CHANGELOG.md` under their day, the notes are deleted, and their Backlog and
+Roadmap lines are printed. That pull request then files them (`docs/inbox/README.md`, first done
+2026-11-30):
+
+- `found:` lines go to `docs/inbox/<lane>.md`, one line each with the note's date and pull request;
+- `ticked:` lines tick their ROADMAP line, and `added:` lines join ROADMAP's v1.0 checklist;
+- everything, `fixed:` included, is kept in `docs/archive/fold-YYYY-MM-DD.md` as the record.
+
+Nobody else edits the three big files, except to park or answer a question in `docs/QUESTIONS.md`.

@@ -26,6 +26,8 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		"ethos": 3000,
+		"nautilus": 2500,
 		"nbp_centrala": 3000,
 		"aktywa": 3000,
 		"cyfryzacja": 3000,
@@ -125,7 +127,8 @@ func _centre(flat: Array) -> Vector2:
 
 func _check_zones(marks, data: Dictionary) -> void:
 	for s: Dictionary in marks.sites:
-		if s["key"] in ["muzeum", "metropolitan", "dosir", "szpital_praski", "atrium2", "mlt_west", "pereca", "cyfryzacja"] and s.has("skin"):
+		if s["key"] in ["muzeum", "metropolitan", "dosir", "szpital_praski", "atrium2", "mlt_west", "pereca",
+				"cyfryzacja", "ethos", "nautilus"] and s.has("skin"):
 			problems.append("%s: still a skin site, not a model" % s["key"])
 	var dropped := 0
 	var kept := 0
@@ -139,7 +142,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (str(bld["c"]) in ["#9cafb3", "#a9adb2"] and Rect2(-870, -1000, 130, 120).has_point(c)) \
 				or (str(bld.get("kind", "")) == "roof" and Rect2(-735, -670, 20, 15).has_point(c)) \
 				or name in ["Atrium 2", "Mennica Legacy Tower Budynek Zachodni", "Apartamenty Pereca"] \
-				or name in ["Ministerstwo Aktywów Państwowych", "Ministerstwo Cyfryzacji"] \
+				or name in ["Ministerstwo Aktywów Państwowych", "Ministerstwo Cyfryzacji", "Ethos", "Nautilus"] \
 				or name in ["Zachęta", "Pałac Prezydencki", "DOSIR \"Prawy Brzeg\"", "Budynek A"] \
 				or (name == "Kościół Świętej Trójcy" and Rect2(-880, -535, 50, 55).has_point(c))
 		var want_keep := (name == "Krzyż Papieski") or (str(bld.get("kind", "")) == "garage" and Rect2(80, 260, 40, 25).has_point(c)) \
@@ -183,6 +186,12 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for at: Vector2 in [Vector2(-373.13, 679.1), Vector2(-353.07, 699.29)]:
 		if marks.replaces(at):
 			problems.append("aktywa: the Mercure part at %s would be dropped" % at)
+	# LoD2 bounds centres for Ethos, the Nautilus prow and its inner tower.
+	for at: Vector2 in [Vector2(-65.35, 512.69), Vector2(-426.63, 477.65), Vector2(-408.36, 506.59)]:
+		if not marks.replaces(at):
+			problems.append("Ethos or Nautilus: the LoD2 run at %s would stay" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_b736", "pf_b441"]):
+		problems.append("Ethos or Nautilus: an old photo front is still registered")
 	# The ministry replaces its LoD2 run and leaves the detached kindergarten's run.
 	if not marks.replaces(Vector2(-1029.83, -498.30)):
 		problems.append("cyfryzacja: the ministry LoD2 run would stay")
@@ -310,6 +319,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_wola_center(s)
 		"aktywa":
 			marks._build_aktywa(s)
+		"ethos":
+			marks._build_ethos(s)
+		"nautilus":
+			marks._build_nautilus(s)
 		"sienna_center":
 			marks._build_sienna_center(s)
 		"klif":

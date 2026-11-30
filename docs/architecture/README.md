@@ -12,6 +12,7 @@ the file for the area you touch.
 | [map-markers.md](map-markers.md) | you add a quest, job or place to the minimap or full map, or change what shows when |
 | [pipelines.md](pipelines.md) | you touch the map bake, loading order, the save, tests or builds |
 | [graphics.md](graphics.md) | you touch shaders, materials, lights, quality levels or anything drawn every frame |
+| [night.md](night.md) | you add or change anything that lights up at night (windows, lamps, signs, floodlights) or asks "is it night": the clock, its four globals, the layers and their rules |
 | [extending.md](extending.md) | **before adding anything**: the one place each kind of change goes |
 | [tech-debt.md](tech-debt.md) | you hit a workaround, or you want to know what to clean up next and in what order |
 | [decisions.md](decisions.md) | you are about to propose a new pattern (an event bus, an autoload, a save format): what was decided, and what was decided against |
@@ -36,7 +37,7 @@ the file for the area you touch.
 
 ## The five facts that explain most of the code
 
-1. **One scene, one composition root.** `main.gd` (about 9,300 lines) creates every system with
+1. **One scene, one composition root.** `main.gd` (7,448 lines on 2026-11-30, held by a band in `tools/check_architecture.py`) creates every system with
    `X.new()`, hands it the references it needs as plain properties (`hud`, `wallet`, `map`, `car`,
    `dialogue`) and callables (`vehicle`, `clock`, `free_now`), adds it to the tree and calls its
    `setup()`. There are no autoload singletons except the camera add-on's manager. A system never

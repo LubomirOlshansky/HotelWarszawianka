@@ -1,0 +1,13 @@
+{
+	"about": "The functions of the sector build scripts allowed a call that waits for the main thread (load, ResourceLoader.load, surface_get_arrays, get_image, get_faces): each runs on the main thread at setup and fills what the streamer's worker then only reads. tools/check_architecture.py holds the rule; an entry with a site is one game/tools/check_worker_build.gd builds on a worker (its SITES). docs/architecture/extending.md, the row 'A call that reads a file or a mesh in a sector build'.",
+	"main_thread": [
+		{"script": "landmarks/centre.gd", "func": "palace_glb_surfaces", "site": "palace",
+			"why": "the Palace glb read once into _glb_surfaces by warm_palace_glb from landmarks.gd's constructor (the main thread); on another thread it only reads that cache, and gives [] when it is empty (#1165)"},
+		{"script": "map_builder.gd", "func": "_make_shared",
+			"why": "the shared materials and meshes, made by setup and setup_streamed before the streamer starts"},
+		{"script": "map_builder.gd", "func": "_mark_glow",
+			"why": "a helper of _make_shared (the lamp heads, the shelter posters), through _mark_head"},
+		{"script": "map_builder.gd", "func": "set_tree_detail",
+			"why": "the settings' fine trees, from main.gd on the main thread"}
+	]
+}

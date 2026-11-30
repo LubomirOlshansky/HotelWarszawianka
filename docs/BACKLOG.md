@@ -3,6 +3,12 @@
 Small problems that agents reported or that showed up in screenshots. They are fixed in the
 "loop" stage after the roadmap versions (or earlier, when an agent is already in that file).
 
+**Inbox (fold of 2026-11-30).** The 963 `found:` lines of the change notes from 2026-11-12 to
+2026-11-30 are not in this file: they wait in `docs/inbox/<lane>.md` (driving, map, visuals,
+content, performance, landing, store, tools), one line each with its date and pull request. A lane
+reads its own inbox before this file. What the notes fixed is recorded in
+`docs/archive/fold-2026-11-30.md` (grep it). Rules: `docs/inbox/README.md`.
+
 ## NEXT, Thursday 2026-11-26: F's big batch, activities in the phone, quests, heli, rival AI (F, 2026-11-25)
 
 F wrote this in one go (Ukrainian) and asked to sort and file it, then do it tomorrow. Grouped and ordered

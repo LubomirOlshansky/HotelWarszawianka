@@ -70,11 +70,12 @@ const vec3 WARM = vec3(1.0, 0.52, 0.2);
 const vec3 WARM_PALE = vec3(1.0, 0.72, 0.42);
 const vec3 COOL = vec3(0.62, 0.78, 1.0);
 const vec3 TV = vec3(0.22, 0.36, 1.0);
-// The night clock (night.gdshaderinc night_share) over its Evening values: 1 in the Evening, so
-// a window rule `rank < k * lights_on` written for the old always-Evening city becomes
-// `rank < k * hour_share.? * lights_on` and keeps its look at 19:00-22:00, then empties by the
+// The night clock over its Evening values, the `night_hours` global (night.gdshaderinc;
+// time_of_day.gd writes it from night_look.gd NightLook.hours): 1 in the Evening, so a window rule
+// `rank < k * lights_on` written for the old always-Evening city becomes
+// `rank < k * HOUR_SHARE.? * lights_on` and keeps its look at 19:00-22:00, then empties by the
 // hour (x homes, y work, z shops; the work column falls to about a fifth at the weekend and at 03:00).
-#define HOUR_SHARE (night_share * vec4(1.0 / 0.55, 1.0 / 0.3, 1.0 / 0.8, 0.0))
+#define HOUR_SHARE night_hours
 const vec3 NEON[3] = vec3[3](vec3(1.0, 0.08, 0.5), vec3(0.05, 0.85, 1.0), vec3(0.55, 0.16, 1.0));
 // The inner faces of a building the ghost cuts (sRGB, unlit): a step darker than the
 // street seen beside them, by day and at night (the look loop).
@@ -1297,7 +1298,7 @@ void fragment() {
 			vec2 out_dir = wn.xz / max(length(wn.xz), 0.001);
 			vec3 lamp = lamp_light(world_pos.xz + out_dir * 1.2);
 			glow += col * lamp * (1.0 - smoothstep(0.5, 12.0, UV.y)) * 1.6;
-			glow += col * srgb_to_linear(vec3(0.12, 0.13, 0.32)) * sky_lift * (1.0 - daylight) * smoothstep(8.0, 30.0, UV.y);
+			glow += col * night_sky * sky_lift * (1.0 - daylight) * smoothstep(8.0, 30.0, UV.y);
 		}
 		// The Palace of Culture, floodlit: its sandstone near its centre.
 		vec3 c = COLOR.rgb / max(COLOR.r, 0.001);

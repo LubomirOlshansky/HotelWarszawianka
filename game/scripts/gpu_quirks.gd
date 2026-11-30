@@ -15,7 +15,7 @@ class_name GpuQuirks
 const BUILDING := "res://shaders/building.gdshader"
 ## The line the lite copy changes (building.gdshader's first render_mode); the check asserts it.
 const BUILDING_MODE := "render_mode cull_disabled;"
-const BUILDING_LITE_MODE := "render_mode cull_disabled, specular_disabled;\n#define BUILDING_LITE"
+const BUILDING_LITE_MODE := "render_mode cull_disabled, specular_disabled;"
 
 static var forced := false   ## --lite-shaders: the lite copies on any GPU (Mac shots of the look)
 static var _lite := -1
