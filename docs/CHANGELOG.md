@@ -9,15 +9,620 @@ docs/changes/ (docs/changes/README.md) with one short line in plain words a play
 (no file names, no spoilers). The pages show the notes at once, and a weekly bookkeeping pull request
 moves them here (python3 -I tools/changelog.py --fold).
 
+## 2026-11-30
+- At night Warsaw UNIT's name on its crown now shines white, as on the real tower, and Skyliner's made-up sign no longer glows like a real one.
+- At night Most Świętokrzyski's pylon stands washed in cool white light and its cables glow as white lines over the river.
+- At night the tall buildings keep a faint blue-grey outline against the sky, even after their windows go dark.
+- Late at night the city keeps more windows awake: a few flats, an office floor for the cleaners, the corner shop's window, so 3 a.m. looks like a sleeping city, not a switched-off one.
+- Klif on Okopowa is now its own model, shaped from the 3D view: the long low mall with its silver diamond cladding and white curved fascia, the open car park deck on the north end with its ramps, and the glass office tower at the tip. At night the pink KLIF letters, the shop glass and the tower's office rows light up.
+- At night Plac Bankowy's classical palaces, Zachęta, the Church of the Saviour and St Alexander's rotunda on Plac Trzech Krzyży are floodlit in warm cream.
+- At night the Royal Castle, Zygmunt's Column, Teatr Wielki, Politechnika's main hall and the Sejm stand floodlit in warm cream, like the palaces on Krakowskie Przedmieście.
+- The Ministry of Digital Affairs on Królewska, facing the Saxon Garden, is now its own model, shaped from the 3D view: the long four-storey pale stone range with its grey granite base, the two lower entrance links with the canopies and flags, the plant on the flat roofs, and at night a few lit windows and warm lobbies.
+- Three Wola buildings by Rondo ONZ are now their own models, shaped from the 3D view and lit by the new night profiles: the white Atrium 2 office tower with its fins and roof plant, the curved glass west building of Mennica Legacy Tower with its green roof, and the white Apartamenty Pereca tower with its orange accents.
+- Two buildings on Grzybowska are now their own models, shaped from the 3D view: the Radysław Collection hotel with its long glass front, the green roof strip and the round crown at its east end, and Atelier Residence on Bagno with its white grid, orange panels, stepped terraces and the dark glass tower at its east end.
+- The Ministry of State Assets on Krucza and Wspólna is now its own model, shaped from the 3D view: the pale stone office block round its long open courtyard, the set-back top floor under the red-edged roofs, the entrance on Wspólna with its flag, and office windows that light by the hour at night.
+
+## 2026-11-29
+- The record you buy at ŻWIR (no turntable, of course) now plays on PÓŁNOC FM: buying it opens the station's next locked track.
+- Before Bartek's dead TESŁO (story chapter 3, the first one you must fly), the game points at the HELI button once: "TESŁO z nieba: tu jest HELI".
+- The race back to Kemal's starts side by side on a three-lane kerb just off the Palm, with the camera close on both cars for 3, 2, 1, START! Kebabulo talks through the race, his stream's chat shows in the race card, and new notebook entries wait until the finish.
+- Warsaw's streets are lit as they are today: warm white LED lamps instead of the old orange sodium, and Krakowskie Przedmieście's lamps throw white light on the ground to match their white heads.
+- A gold star on the map now shows where the story's next chapter starts (Kuba's padel deck, Darek's night spot, Mati's club, Szymek's pontoon). It hides while any quest, job or activity is running and never nags. (F switched the old star off on 2026-11-08 because it pointed away from a quest you had taken; this one only shows when you are free.)
+- Sienna Center and Feniks on Sienna Street in Wola are now their own buildings: the pale granite courtyard block with cut corners and a drive-through, and the L-shaped Feniks offices with the stone curve into Sienna and the glass front on Żelazna, both shaped from the 3D view with their stepped roofs.
+- Prosta Office Center by Rondo Daszyńskiego is now its own building: the long glass office slab with its stone piers, the three lower stone bays on Pańska, and the glazed atrium roof, shaped from the 3D view.
+- The Polish Underground State and Home Army monument on Wiejska now stands as itself: a 32 m white granite blade with the Kotwica, swept down into a low dedication wall round its paved court. A small generic stele stood there before.
+- Office fronts now light up and go dark floor by floor through the night, hotels keep an even spread of warm rooms, and the city's lived-in windows follow the hour.
+- Ordinary houses keep the hour too: the flats glow warm in the evening and keep a few windows at three, while the old office blocks go dark after work and at the weekend.
+- At night the city keeps the hour: office towers light whole floors in the evening and go dark towards three in the morning and at the weekend, while the flats keep a few warm windows.
+- The National Bank of Poland's head office on Świętokrzyska is now its own building: the tall off-white ranges round two courts, the stone north front with its four portals, the low hall with three round roof lights in the south court and the low link to Warecka, all shaped from the 3D view.
+- Kebabulo's napkin list has its own page in MOJA WARSZAWA now: all 14 lines, the ones you have done struck through in gold, the rest with their hours, place and price.
+- When you finish a story chapter for the first time, its friend writes their own line on Kebabulo's napkin ("Kuba dopisał na serwetce: 2. Zagraj w padla na Desce. Wynik nieważny, selfie ważne."), and HISTORIA keeps it on the chapter's row.
+- MOJA WARSZAWA now opens on Kebabulo's napkin: LISTA is the notebook's first page, its chip first in the row.
+- All 14 lines on Kebabulo's napkin can be ticked now. Matcha, the vinyl and the pyzy are bought on a small card (or put on the tab when you're broke), and at a place that's closed one tap skips the clock to its opening hour.
+- The State Ethnographic Museum on Kredytowa now stands as itself: three storeys of pale stone round an open yard, an arched ground floor along Mazowiecka and Kredytowa, a portal with a balcony, and low courtyard pavilions. Plain boxes stood there before.
+- The Copernicus Science Centre now matches the real building from the air: one L-shaped block with the whole roof as a garden of winding paths, planted beds and big concrete skylight craters, the rust-red planetarium drum with its white dome in the L's corner, the glazed entrance hall, the steel gallery at the south end and the terraces to the river.
+- Pałac Jabłonowskich now has its real tall dark mansards, and behind it a white courtyard block with an open light well instead of a glass roof.
+- Friends you meet again at their napkin places now stand there in their own colours (Kuba in white at a coffee rave, Mati in pink on Mazowiecka...), facing you, with their line over their head.
+- Two Praga buildings are now their own models, shaped from the 3D view: the DOSiR "Prawy Brzeg" sports centre with its two pale barrel-roofed halls and red dormers, and the long curved pale front of Szpital Praski on Aleja Solidarności with its tall arched centre windows.
+- If the app closes in the middle of a story chapter, that chapter's friend calls you back about half a minute into your next session with "Dokończymy?" ("Shall we finish it?").
+- Finish all six story chapters and KEBAB FM plays a dedication at dawn from Kebabulo, Kuba, Bartek, Darek, Mati and Szymek "to the driver who's from here now": one card, +150 respect, then you drive on.
+- The city now notices you: after the opening, KEBAB FM sometimes greets "the driver who drove Kebabulo", and friends whose chapter you finished turn up at their napkin place with one line (Kuba at a coffee rave, Bartek on Plac Zbawiciela, Darek at a night kebab, Mati on Mazowiecka, Szymek on the steps). Now and then, a passer-by recognises you.
+- The University Library's roof garden now matches the real one from the air: the two ribbed green-glass hall vaults, the curved glazed arm along Dobra, the raised glass pavilion, the open oculus, and the lower garden with its sloped lawns, glazed approaches and ribbed grey skylight dome, all fitted to the 3D view.
+- At night every tall building in the centre carries steady red aviation lights on its roof, as Warsaw's towers do, so the skyline reads from the car and the helicopter.
+- The University's Auditorium Maximum is now its own building: the white classical front with the four-column portico on its steps, the two-storey wings with their window rows, and the raised grey roof of the big lecture hall, all shaped from the 3D view.
+- The Archiwum on Długa now has its Kilińskiego wing: a mauve three-storey range under a pale zinc mansard with small dormers, closing the courtyard by the city walls.
+
+## 2026-11-28
+- Złota 44 has been rebuilt from 3D views: the curved white-banded sail now stands proud of the silver-and-glass back block with its vertical stripes, the sharp tip rises over an open crown of thin bars, and at night the sail glows in pink, blue and red LED bands with a red line along its edge, as seen from the Palace.
+- Varso Tower shows its red vertical edge lines and a red-lit spire at night.
+- Złote Tarasy got a smoother glossy glass wave, grey and dusty-pink stone fronts, entrance canopies and many lit parody shop signs and billboards (MAKBUŁA, PLUTON RTV, STYLÓWKA, KINO 4D and more); the cat screen stays.
+- Wola Center and V Tower now stand as themselves. Wola Center is two dark glass towers over a green-roofed podium with a glazed atrium. V Tower is a dark mirror-glass shaft with a stepped crown, rising from a stone podium of four wings round open patios. Plain grey boxes stood there before.
+- NIK on Filtrowa, Unique Tower, the Rondo Daszyńskiego offices (City Gate, Meridian, Oxygen) and the three Crown buildings on Prosta get new windows: framed, in each front's real bay rhythm, lit by flat or office floor at night. Their shapes were checked against the 3D view, and Meridian's and Crown Tower's roofs were raised to match it.
+- Four buildings round Wiejska and Ujazdów are real models now: the cream Kancelaria Senatu with its corner pavilion, the travertine Wolf Nullo villa with its bronze glass bay, and the Karskich and Lindelfelda tenements with arched gates, iron balconies and mansard roofs.
+- Five more buildings on al. Ujazdowskie are real models now: the white palazzo on the Chopina corner, Pałacyk Leszczyńskich with its arcade, the green-roofed Kamienica Szelechowa and Pałacyk Wielopolskich, and the big mansard-roofed Ministry of Justice block.
+- Traffic now shows across the whole map: at Rondo Radosława, in Wola and along the map's north and south edges the cars were there but not drawn.
+- QUESTS has a new STORY tab: "24 hours in Warsaw" with its six chapters in order, who rings for each, what's next, and gold or silver on the ones you've played. Call a friend from there to play a chapter again for gold.
+- Four buildings in Praga by Okrzei and Targowa are real models now: the Rainbow Center with its colour bands, the white Kamienica pod Sowami with its domed corner, the new Manufaktura Praska block and the red-brick Na Okrzei. The Intraco tower is now its measured 108 m tall.
+- The Wincenty Witos monument by the Sejm is a real model now: the dark bronze figure striding forward on its tall pale granite pedestal, with the low steps and hedges of its square.
+- Two more Politechnika buildings are real models now: the ochre Gmach Chemii on Noakowskiego, with its rusticated base, arched windows and columned entrance, and the pale six-storey Instytut Techniki Cieplnej on Nowowiejska, with its stone portal and glass canopies.
+- Pałac Prymasowski on Senatorska is a real model now: the cream palace with its red mansard roof and pediment, behind a courtyard framed by two curved colonnades and pillared pavilions.
+- Pałac Jabłonowskich on Plac Teatralny is a real model now: the white neo-baroque front with tall grey-green mansards, its balconies and pediment, and the slender clock tower with its cupola, facing Teatr Wielki.
+- Every new game now starts with Kebabulo's secret-customer call. Nobody else phones until you've answered him, and after the opening Kuba calls about padel within half a minute. Beating Kebabulo's Porsza back to Kemal's makes the first chapter gold.
+- The Old Town and the New Town look like they do from a drone: bright orange-red tiled roofs, a white firewall with its chimney stack between every two houses, and rows of small white-framed dormers.
+- The Supreme Audit Office (NIK) on Filtrowa now stands as itself: long pale ranges round two courts, a grey base, tall window rows and a bronze-doored portal under a shallow pediment, where a plain box stood before.
+- Stadion Narodowy checked against 3D views: the opening in its roof is now the real size, with the dark band of clear roofing round it.
+- The Independence Museum (the Przebendowski Palace on Solidarności) now stands as itself: a white palace with a pale green copper mansard, an oval bow with a balcony over the entrance, corner pavilions and rows of rounded dormers. It is the first building made with the new window kit, with framed, barred windows in the real bay rhythm.
+- Hotel Saski, Pałac Mostowskich and the District Court on Solidarności get new windows: framed and barred, in each front's real bay rhythm, lit by floor at night. Hotel Saski also gets a lighter grey roof, cooler white walls and 31 dormers in place of 9. The three buildings now use 20 % fewer triangles.
+- Stadion Leguminy (Łazienkowska) rebuilt from 3D views: the real white folded-plate roof with its zigzag edge, the podium with shops on Łazienkowska, the old main stand's windowed front on the west, green stands and lit concourses at night.
+- Krakowskie Przedmieście's tenements get the Old Town's roofs: bright orange-red tiles, white firewalls with their chimney stacks between the houses and rows of small dormers. Their painted fronts stay as they were.
+- Kebabulo is called Kebabulo everywhere now, on calls, cards, signs and in the city. At the Palm tasting the camera cuts closer for the talking, the speech bubbles sit over the speaker's head, and his cap and the palm read better. The livestream at the Palm and the payoff at Kemal's window now follow the game clock: a blue midday sky, the golden hour, the blue hour with the lamps on, or night with the moon and lit windows.
+- Pałac Jabłonowskich's rear blocks got framed windows along the street-level storeys.
+- The heat-engineering institute on Nowowiejska got new windows and its real heights: white cross-barred windows on the six-storey front, tall hall windows on the back wings, ribboned roof lanterns and a glazed hall end.
+- Intraco on Stawki is a real model now: the slim tower in dark teal mirror glass with its notched ends and dark plant storey on top, on a low green podium with ribbon windows and an entrance canopy.
+- Hotel Saski on Plac Bankowy now stands as itself: a pale classicist block with a rusticated ground floor, rows of tall windows, a dark hipped roof with dormers and an open court, where a plain box with a photo front stood before.
+- Around Dworzec Gdański and on Stawki five places now look like themselves: Babka Tower's foot is four different buildings, Słomińskiego 5 and 7 stand as white and grey blocks of flats with balconies, Gdański Business Center is a glass tower of two volumes, a sandstone house with its pylons and four glass blocks, and Apartamenty Murano has its red brick fronts under white towers.
+- New buildings get windows that read as windows: a frame in the building's own colour, glazing bars, a shaded lip, real bay rhythm, balconies and loggias, and flats that light up together at night.
+- The giant LED screen on the corner of Wars by the Rotunda: tiles, a Christmas window with a red-nosed boar, colour washes, and a site board that admits it has no permit. KEBAB FM has opinions.
+- Wars's roof signs now read PÓŁ CENY, BUCIK and TAK MAKS like the real ones, and the chicken place under the screen has opened.
+- Story chapters now end in gold when you win and silver when you lose. Getting turned away at Smoła's door, dropping out of the boat race or just taking a free boat ride no longer closes the chapter: the friend calls again.
+- Three office buildings by Prosta in Wola now stand as themselves: Crown Square with its stone ribbons and roof screen, Crown Tower's green glass with a silver oval canopy on top, and Crown Point's long Prosta front with a rounded prow, where plain grey boxes stood before.
+- Gmach Chemii on Noakowskiego got real windows on its side and back wings: white-framed, cross-barred casements in place of the old box windows.
+- Pałac Biskupów Krakowskich on Miodowa got dressed windows: white-framed casements on both street fronts with framed surrounds on the first floor, glass in slightly varied tones.
+- Pałac Biskupów Krakowskich on Miodowa is a real model now: the L-shaped palace with its green copper roof on the corner by the W-Z tunnel and the long red-roofed wing.
+- Your car is now a big, glowing mark on the map, easy to find at a glance on both the minimap and the full map.
+- Archiwum Główne Akt Dawnych on Długa (Pałac Raczyńskich) is a real model now: the classical front with its giant columns and pediment under a red roof, round a courtyard with trees.
+- The Archiwum Główne Akt Dawnych on Długa got framed, cross-barred windows on the outer faces of its courtyard wings.
+- Pałac Jabłonowskich now has its modern rear blocks and the big glass roof over the courtyard, Gmach Chemii has its inner courtyard wing, and the Instytut Techniki Cieplnej has its skylit hall filling the yard.
+
+## 2026-11-27
+- Unique Tower on Grzybowska now stands as itself: the rounded tower with its white floor bands, the shoulder block and the lower block with roof gardens, where only plain boxes stood before.
+- Four villas on the embassy stretch of al. Ujazdowskie and Wiejska are real models now: Pałacyk Rembielińskiego with its column loggia, the Italianate Willa Raua, Pałacyk Dziewulskich in its garden, and Pałac pod Karczochem with its artichoke-topped corner turret.
+- Teatr Powszechny on Praga now has a model of its own: the white theatre with its fly tower, the open light court, the glass foyer and its name over the door.
+- The second raid at the stadium is a searchlight now, not a second cordon: a light sweeps the car park, sitting on the short way to the strip for the first 4 s and then crossing to the long way round; get out of the square before it finds you, or the police come at koguty 2 and the night's pot is halved.
+- The Regional Court on al. Solidarności (Sądy na Lesznie) now stands as the real 1930s court complex: long pale stone ranges round its courts, the tall recessed entrance gallery and the rounded rear bay, where plain grey boxes stood before.
+- Three office buildings by Rondo Daszyńskiego now stand as themselves: City Gate's curved glass wing, Meridian's angled stone-and-glass blocks and Oxygen's rounded ring round its open court, where plain grey boxes stood before.
+- In the night raid two of the four police cars boxing you in now go after you a few seconds after NALOT!, so a player who watched the smoke fights out of the cordon with two cars on the bumper; the chase no longer has a 15 s floor.
+- CZYSTO (out of the ring before the sirens land) is reachable now: the ring's clean distance is 16 m, not 22. NA CZAS allows more time for a longer way to the first meet.
+- Two Praga buildings are real models now: Centrum Praha with its sandstone frames, carved-faces frieze and zinc mansard, and the low shopping pasaż at Targowa 33A with its sawtooth shopfronts and grey roof between the blocks.
+- Pałac Potockich on Krakowskie Przedmieście is built whole: the U of three storeys under an orange tile mansard with dormers, the wing ends on the street, the court with its lawns and path, and the gate piers with their sculpture groups, lanterns and iron gates; the Kordegarda gallery in front has its arched windows, pilasters, balustrade and figures.
+- Polskie Radio's long cream headquarters on Myśliwiecka is a real model now, with its steep grey hipped roof, rows of dormers and the entrance with a plain RADIO sign.
+- The phone is now a portrait handset on the right of the screen, like the incoming-call card: a status line (clock, 5G, battery), a 2x2 grid of drawn app icons (ŁUBER car, GŁODNO kebab, ZADANIA flag, COTAM envelope) and a home bar. Every app opens inside it, with BACK in its header.
+- The phone's four apps now have their own pixel-art icons: a taxi for ŁUBER, a kebab spit with a delivery bag for GŁODNO, a checkered flag with a star for ZADANIA, and a speech bubble with a pencil for COTAM.
+- COTAM, the phone's fourth app, is now the way to write to the author: tapping it opens the same feedback card as Settings, over the phone.
+- The phone is now a compact landscape handset with four apps. ŁUBER and the new food-delivery app GŁODNO search inside the phone and show an offer you take or skip (ŁUBER with the passenger's face and rating); ZADANIA opens the big quests screen.
+- Nothing new on screen: the phone test list now asks the tester to look at the four app icons on the phone.
+- Pałac Mostowskich on Nowolipki now stands as the real palace: cream plaster ranges round three open courts, the columned portico with its pediment and blue-grey hipped roofs, where the plain grey boxes stood before.
+- No visible change: padel's clean-hit timing was checked in a full test match and is right.
+- No visible change: padel's test log now lists every tap and hit with its timing, so a test run can check the CZYSTO count.
+- Padel on a 16:9 phone: the court is drawn a little smaller and higher, so the HIT and LOB buttons no longer hide a rival by the back glass. On a computer, P or Tab skips the warm-up (Enter starts it, like a tap on the card).
+- The night's bonuses (+60 CZYSTO!, +40 NA CZAS and the rest) should show as proper messages instead of being dropped, and Lena's meet subtitle goes when the sirens are heard.
+- English players now see ŁUBER too: the ride button, the new-ride card, the result and the cancelled card all carry the brand.
+- Kino Muranów is now the whole building: both four-storey 1950s blocks above the cinema, the tall arch between them and the arcaded terrace along the square.
+- The teacup ride at the Christmas market stands a few metres further from the WESOŁYCH ŚWIĄT sign, which opens the gap a car crosses.
+- The WESOŁYCH ŚWIĄT sign at the Christmas market stands a few metres further from the lawn's railing, so a car going round the lawn no longer gets wedged between them.
+- The city around the Christmas market loads faster: the market is no longer built again whole for every part of the map it touches.
+- Hotel Bristol on Krakowskie Przedmieście is built whole now: the giant paired pilasters, iron balconies, the segmental gable, a pale zinc mansard with dormers, the corner drum with its blue belvedere, and windows on the garden and Karowa sides too.
+- Generation Park X and Z by Rondo Daszyńskiego are real buildings now: the light stone grid over blue glass, X's long slab with its dark garage-door ground floor and green first-floor band, Z's glazed lobby corner and its taller west end.
+- Mirek's garage sells eight more cars, each with its own handling and engine sound: a heavy Bolonez Karo, a diesel Paszat estate, the open-top Mjata roadster with its lamps popped up, the Kadilak land yacht, the light rear-drive GieR 86, the Porsza 911 with its ducktail, Darek's silver-blue Bawarka and a pink Lambordżini Mruczelago.
+- The Porsza and the Mruczelago open only once the city respects you. The Ołdi TT is now the 8J coupe, with its active rear spoiler rising at speed.
+- Beat the night meet's drag and Darek gives you his Bawarka. Lose, and Mirek sells it to you for 2,500 zł.
+- The drift practice now happens inside the National Stadium: red and white stands full of fans (phones lit at night, a wave when you bank a drift), LED boards with made-up sponsors, two grass islands with stages, screens and flame jets that fire when you hit a zone, a track wall with tyre stacks, and floodlights at night.
+- New side quest, Bokiem na Narodowym: after your first night meet Darek calls with a drift event inside the National Stadium. Lena's warm-up lap first, then qualifying (try as often as you like until you beat the cut), then a tandem final against Hrabia: lead him, then chase him close without touching. Win it for 800 zł, respect and the neon "Bokiem" paint; lose it and the rematch starts at the final. After the win "Bokiem: trening" stays in your quests with your best score.
+- A first drift practice on the National Stadium's floor, for testers: one thumb, hold for gas, tap-tap to slide, a green wedge on the floor shows the angle, smoke and tyre marks, a score that piles up and banks.
+- The drag takes the car's own stats for Tadek's time every time: the line can no longer pick up a tuned car left over from an earlier start, and the log now says which accel and top the run used.
+- The strip's traffic is swept every frame during the drag, so a car that pulls in at speed is gone before you reach it.
+- The two houses beside the Sejm are real models now: the grey deputies' hotel with dark ribbon windows and blank concrete towers, and the pre-war stone Stary Dom Poselski on Wiejska with its rounded corner, round drum and grey hipped roof.
+- COTAM's pin messages in the night meet now show in COTAM green instead of the race's cyan.
+
+## 2026-11-26
+- Zebra crossings are full width again: the stripes were about half as long as real ones on almost every crossing in the city.
+- The Royal Castle is now one whole model: the five wings round the pentagonal courtyard under one coral tile roof with chimneys and dormers, the south front with its stone gate, and three more towers with green copper caps (Grodzka, the north wing and the corner over the slope).
+- The balcony on the castle's clock tower now sits on its stone ledge in cream stone with an iron railing, instead of a black slab floating under the clocks, and the gap on the castle's river side by the rotunda is closed.
+- Ufficio Primo on Wspólna is now its real self: the pale stone cube with paired windows, a deep cornice, two bronze doors with their guardians, and the big dome full of round skylights on the roof.
+- Złote Tarasy and Złota 44 have more detail from the air: the station side of the mall is glass with two parking boards, a white egg dome and a ringed glass crown sit on the roofs, the cinema box wears copper-green walls and a low hip roof, and Złota 44 gets an open crown with a plant block, a white canopy over its lobby, a dark plinth, a garden path and a small pool.
+- A new first mission is in testing behind a developer switch: a phone call, a secret order at a brand-new kebab shop on Aleje Jerozolimskie, a tasting by the Palm and a race back.
+- After your first job (or Kebabulo's secret client, once it is on for everyone), his napkin list starts: nine places where Warsaw lives tick when you stop there at the right hour.
+- Inside a story quest the clock now runs at real time, so a night quest stays night.
+- Smoła has a DJ game now: "Za deckami". The DJ needs five minutes, so you take the decks: line the kicks up with the jog, fix the tempo, push the crossfader over on the phrase. The crowd shows how you are doing, from phones in the air to the whole floor jumping, and the room remembers your set for the rest of the night.
+- Smoła's door now puts a sticker over your phone camera instead of making cash jokes. Behind the decks the club is dark now: coloured beams sweep from the truss, haze hangs over the floor and light catches heads and shoulders; a cold floor gets one blue work light and people looking down at their screens, the hottest set turns the room red. Mati talks you through your first set, a lock flashes LOCKED, and the club's titles show one language.
+- Rondo Dmowskiego looks like today's: open stairs that really go down into the underpass, with low railings and glass lifts instead of the old blue tubes, real flower beds on the island and the arm islands, and the new green square by the Empik pavilion, with the passage beside Hotel Metropol planted and lit.
+- Marszałkowska at ul. Widok rebuilt: a clean taxi bay along the Rotunda that closes before the corner, one smooth kerb into Widok with a zebra and a cycle crossing across it, continuous lane lines and kerbs, and cars turning in from the kerb lane.
+- The Royal Castle's river side is rebuilt: gabled wings, two loggias and the oval middle under a copper bell roof with a lantern.
+- St Anne's church is whole now, with its nave, chapels and the bell tower as it really looks, and the Institute next door is one long two-storey arcade.
+- The big oak on Plac Zamkowy stands in its round bench of granite blocks; the cathedral's windows and night light look like the real church.
+- The castle's side on the square has proper windows now, four storeys of them in cream frames, and the buttressed house by the oak (the Mansjonaria) is a whole model with its roof and dormers.
+- A phone in the corner: tap it to call a ride (ŁUBER), open the side jobs, open the quests, or start one of three featured quests (the night meet, Rave na Smolnej, the dead TESŁO) right from the list. During the new Tajny klient opening it stays hidden until the first quest is done.
+- The messenger is now COTAM and the ride app is ŁUBER, both parodies with their own green and teal look (no more TYGRAM or PODWÓZKA).
+- Parked cars now follow the district: the estates and the old tenement streets stay packed, while the Wola office belt, MDM's avenues, the embassies of Ujazdów and the shopping blocks by the Ściana Wschodnia have more empty kerb.
+- The tasting in the new first mission (still behind a developer switch) is now Zbyszek's livestream at the Palm on Rondo de Gaulle'a: Kebabulo bites in close-up, MLASK, his verdict, a drumroll and a grade that roasts your own drive, with a live chat and a review card to screenshot.
+- The livestream tasting at the Palm keeps its first pixel look with twice the pixels and much more detail: bigger people with faces that talk, chew and react, a busier street, a comic close-up for the bite and a full comic panel for the MLASK. A fan walks up for a selfie with Kebabulo, and the photo lands on the review card. The race back to Kemal's starts side by side with a 3-2-1 countdown. The MLASK now holds for a beat with his face filling the panel and "…ALE DOBRY." under it, and the payoff is a scene of its own at Kemal's window: the winner slaps the MLASK sticker on the glass, the street queues at the door, Kemal cries, and the receipt sums it up. The mission is still behind a developer switch.
+- The Palace of Culture and Science is the detailed model now: profiled cornices and pinnacles on every step, round columns on the main portico and the wings, the Congress Hall's colonnade, the clocks above the tower's arcade as in the photos, tall dark timber doors behind the main columns, and a crown with bigger clocks, a frieze of pointed panels above them and clusters of pinnacles at the corners, as in the photos.
+- Padel is more skilful: a ring closes on the ball, tap as it meets it for a CZYSTO! hit, tap early to send it cross-court, late down the line, and hold the left thumb to aim at a corner. Shorter pauses, a short third game, and Prezes changes rackets.
+- Padel teaches itself: the first match opens with a short "how to play" card, then Prezes feeds three warm-up balls while coach Dominik grades every tap. One tap skips it.
+- The night with Darek's club now has one pot of money: arriving on time, leaving the ring when the sirens are heard (CZYSTO!) and the race all feed it, a caution halves it, and the drag doubles it or halves it. The night bar shows where you are in the five beats.
+- Niecała 7, the Opera Residence by the Saxon Garden, is a real building now: cream walls on a sandstone base, round balconies up the garden side, a pergola on the roof. The houses beside it on Niecała have their street fronts too.
+- Muzeum Narodowe wears its big lit name on the roof, facing Rondo de Gaulle'a.
+- The glass corner at Nowy Świat 4A is built whole: glowing fins, a white-and-red band, a glass top floor and the Polish flag on its roof.
+- The Museum of Modern Art on Plac Defilad now has its real windows: the deep cut-out over Marszałkowska, the wide window and the tall entrance towards the Palace of Culture, the thin ribbon windows under the overhang, and the stacked white boxes on a lower glass ground floor. At night its white walls are floodlit and its roof stays dark, as in the real city.
+- The metro stairs all over the centre now really go down: 37 entrances at Metro Centrum's north end on Marszałkowska, Rondo ONZ, Rondo Daszyńskiego, Ratusz Arsenał, Nowy Świat-Uniwersytet, Politechnika and Centrum Nauki Kopernik, each built like the real one: granite or rough stone parapets on the old line, dark granite and glass on the new one, with Rondo ONZ's teal, Rondo Daszyńskiego's red and Nowy Świat's violet glass canopies, and Politechnika's glass barrels over the escalators.
+- Krakowskie Przedmieście's tenement rows got their real fronts: lit shop windows with signs over them, awnings, iron balconies and roof dormers, in the colours of F's night photos, Kino Kultura's building included. The Presidential Palace is rebuilt whole: rusticated wings with lanterns, grey slate roofs with dormers, the Corinthian centre, four lions, the inner fence and sentry boxes, and Poniatowski on his horse.
+- Krakowskie Przedmieście at night: the street's green-and-gold Christmas chandeliers hang on every lamp, the lamps are the tall crozier posts, the palaces and churches along it stand floodlit cream-white, and Hotel Bristol's rotunda glows blue.
+- The new first mission (still behind a developer switch) now goes inside KEBAB U KEMALA: a pixel-art kebab stand where you order, watch Kemal carve it and pour the sauce yourself.
+- The red-brick house at Marszałkowska 72 no longer has its side wall standing taller than the roof like a separate slab.
+- Warsaw's ordinary houses now look like their districts: brick-red tenements in Praga, sandstone MDM on Plac Konstytucji, Muranów's plain 1950s blocks, pastel insulated blocks on the estates and white new builds in Wola, instead of one beige city.
+- Flat roofs now have what real ones have: the post-war blocks get lift and stair rooms, TV masts, a satellite dish here and there and vent stacks, and the offices get air-conditioning units and glass skylight strips.
+- Ordinary houses look lived in: post-war blocks have lit stairwells and the odd flickering TV at night, and by day there are air conditioners by the windows, flower boxes on old sills, laundry and satellite dishes on the balconies.
+- Each kind of Warsaw house now has its own front: tall windows with surrounds and a heavy cornice on the kamienice, a two-storey shop floor at MDM, small plain windows on Muranów, panel joints and stacks of loggias on the slabs, ribbon glass on the PRL offices and big windows over loggias on the new builds.
+- Neon and roof signs now read the right way round from either side, so the HOTEL MDM, MDM, BYDŁO and XIAOMY signs at Plac Konstytucji are no longer mirrored.
+- The drag on Aleja Zieleniecka is a real contest now: five gears that fill the whole run, a green shift window of 0.12 s that is worth hitting, a KRÓTKO penalty for tapping in the yellow, and a rev needle you have to catch at the start (the blue zone narrows each night).
+- One nitro bottle on the strip, from the second night: use it in first or second gear and the tyres give up (BUKSOWANIE), fire it right after a perfect shift for a STRZAŁ, a longer burn. Tadek drives the same car by the same rules and gets faster each night.
+- Seventeen buildings that were drawn twice, one model inside another, now have one model each: no more flickering walls or mixed roofs at Aleje Jerozolimskie 57, Prosta 28, the Towarowa towers, Bellona, Marszałkowska 99, the blue tower on Plac Powstańców, Brama Zachodnia, Babka Tower, the Missionaries' house on Radna and Nowy Świat 4A; the Pekao and Equator towers keep their detailed street-block body.
+- All Saints church on Plac Grzybowski rebuilt whole from photos: twin towers with open lanterns and copper bell caps, the two-storey front, the arcades, the crossing dome and the pale copper roofs.
+
 ## 2026-11-25
+- THE TAPCZAN's inside is small and sharp now, in the same pixel look as the padel match: slim chips, speech bubbles at whoever speaks, and three tiles right on the bar, the pong table and the door. The tap list is a chalkboard.
+- Beer pong is new: "Rzut na raz". Hold your breath to steady the swing, let go to throw, drag down for a bounce shot worth two cups, flick their spinner out of your cup. Three rivals who each play differently, six rounds, then last orders.
+- More of the real pub inside: copper lamps over the bar, stickers on the column, a lit fridge, plants, a barrel table, and Chmiel the pub dog asleep on the slate.
+- On the maps THE TAPCZAN is now just the little beer mug, without the name beside it.
+- At THE TAPCZAN an empty wallet still gets you the first beer of a visit on the house, with a word from the barman, and Pani Gienia's "first time" is now a game you can win.
+- THE TAPCZAN has its own sound: the pub's chatter and clinking glasses inside, the tap pouring and a toast with every beer, and the ping-pong ball's bounce, the plop into a cup and a sting when you win or lose.
+- A friend no longer phones you about a mission you have already played to the end (Bartek and his dead TESŁO, Szymek, Mati, Claire, Wiktor, Darek, the coffee run, padel). Want to play one again? Start it yourself from the QUESTS screen or at its start spot.
 - At THE TAPCZAN an empty wallet still gets you the first beer of a visit on the house, with a word from the barman, and Pani Gienia's "first time" is now a game you can win.
 - THE TAPCZAN has its own sound: the pub's chatter and clinking glasses inside, the tap pouring and a toast with every beer, and the ping-pong ball's bounce, the plop into a cup and a sting when you win or lose.
 
 ## 2026-11-24
+- The roofs of Cosmopolitan, the Warsaw Financial Centre and a few other towers are closed now: from the helicopter you no longer look down into an open box.
+- Settings, Obraz, camera angle: a new "Z góry" choice looks straight down at the city.
+- THE TAPCZAN, a craft-beer pub with a pallet terrace on Sienkiewicza, and a new bar crawl route that starts there.
+- THE TAPCZAN on Sienkiewicza is open: stop at the amber ring and go in for a pint, or play beer pong against a beer sommelier, an office crew and a lady who swears it is her first time, for złoty. The drive after it is a little wobbly for a minute. The pub and its bar crawl now show in QUESTS with a pin on the map.
+- Inside THE TAPCZAN looks like the real pub: the curved bar with its copper top over a rubble-stone front, the long chrome tap pipes with glowing amber glasses, the chalk tap list on the curved soffit, brick with the round porthole, BREW ENJOY EMPTY REPEAT on the concrete wall, the steel mezzanine with its cable railing, square wooden tables, and craft-beer jokes on the chalkboards (tap one to read it).
+- WYPIJ PIWKO opens the tap list: six craft beers from a hazy NEIPA to a lager for the father-in-law and an alcohol-free one, each with its price, a word from the barman and a first-sip line. It goes on your bill, the bill shows in the pub, a stronger beer makes the drive after it wobblier, and with an empty wallet the barman says no.
+- THE TAPCZAN has its own beer-mug mark with its name on the minimap and the full map, from the very start.
+- The National Philharmonic on Jasna looks like the real one now: the arcade of arches at street level, the balcony with its doors behind the columns, Chopin and Moniuszko on the balcony, FILHARMONIA NARODOWA over the columns and the round fn sign on the corner. The house above THE TAPCZAN is cream again, as in the photos.
+- Kamienica Harczyka on the corner of Jasna and Sienkiewicza is warm cream like in the photos, with arched shop fronts, balconies on every other floor of the corner and round-topped gables along the roof.
+- Sienkiewicza Street gets its real houses: the cream Art Nouveau tenement at no. 4 behind THE TAPCZAN, the white Harczyk corner tenement at Jasna, and the arcaded block across the street.
+- Mirek's garage is a real building now: a tuning workshop on Grzybowska with a pink neon sign, a car up on the lift, supercars and a stripped car in the yard, and a car on the roof. Roll onto the blue bay and tap WJEŻDŻAM.
+- Mirek's garage is always on the map.
+- MOJE AUTO lists only the cars and paints you own, to switch between.
+- Inside Mirek's workshop your car turns on a diamond-plate stand under neon wrenches.
+- A red Porsza 911 with a GT wing stands outside Mirek's open door on Grzybowska.
+- New at Mirek's: a GT spoiler and underglow for your car, bought once and kept for any car.
+- The workshop's screen is redone: four tabs (AUTA, TUNING, LAKIER, STYL), clear tiles, one gold button for the buy.
+- A friend's call no longer rings with nothing on the screen: the phone always shows, wider when the invitation is long, and its clock tells the game's time. Offers and quiz cards always show too.
+- A rescue call left waiting on its button no longer keeps your friends from calling.
+- The beta guide now says open beta and early access, and asks testers which buildings, places and ideas they want in the game.
 - THE TAPCZAN on Sienkiewicza is open: stop at the amber ring and go in for a pint or a game of beer pong for złoty; the drive after it is a little wobbly for a minute.
 - Inside THE TAPCZAN now looks like the real pub (curved copper bar, chrome taps, chalk tap list, mezzanine, BREW ENJOY EMPTY REPEAT), WYPIJ PIWKO opens a tap list of six craft beers with prices on your bill, and the pub has a beer-mug mark on both maps from the start.
 
+## 2026-11-23
+- Nothing changes on the page for visitors; the author now sees, for every beta signup and feedback message, which country and city it came from and which language the browser uses.
+- Settings are regrouped into six tabs: GRA (tow truck, controls, lane assist, weather, traffic), OBRAZ, DŹWIĘK, DOSTĘP, OGÓLNE (language, stats, credits, tips) and DEV.
+- An ambulance on a call now races through the city with its siren: let it pass for respect, block it or hit it and you lose some.
+- Police now stop taxis by the kerb for a papers check, with the passenger fuming on the pavement.
+- Stand still at a green light and the driver behind you will let you know.
+- Tow trucks now drive around the city, some carrying a car on the platform.
+- Now and then a tow truck hauls a car off the pavement while its owner runs back with the shopping, and then drives off with it.
+- After a fender bender a tow truck sometimes comes for the wreck and takes it away.
+- Now and then a fire engine races up behind you with its siren instead of the ambulance: make way for it.
+- At a police taxi check the stranded passenger may wave you down: "Pan wolny?!" gives you a Podwózka fare on the spot.
+- Couriers park on their hazard lights "just for a sec", and honk at them to hear back.
+- At night the police run sobriety checks: stop and blow for respect, but not after the pub.
+- Driving-school cars with the L on the roof crawl through town, and wedding convoys honk their way to church: honk along to be a guest.
+- Słoik z Radomia no longer drives up a side street and back down it when his satnav fails: he takes a short way round a block, or stops unsure at a crossroads with his hazards on.
+- Pani Halina's first race is a little harder.
+- The win card's "behind you by" now shows the rival's real gap.
+- The night racing club's meet on Plac Defilad moved out of the Christmas market's chalets, to the paving by its north-east corner.
+- Settings → OGÓLNE has one PRZYWRÓĆ DOMYŚLNE button (tap twice) that puts every player setting back to its default; the language, the stats choice and the DEV switches stay.
+- Settings → OBRAZ: picture quality is now one choice, Auto, Bateria (battery) or Najlepsza (best), with ZAAWANSOWANE for the level, frame rate and pixel look.
+- The loading screen is calm: a plain thin loading bar, and the picture behind it (the sun, the stars, the neon road) stands still.
+- The city notebook (MOJA WARSZAWA) now opens from QUESTS → Kolekcja with "OTWÓRZ ZESZYT"; Settings no longer has a ZESZYT tab.
+- No more parked cars inside the Christmas market by the Palace: the rides, the Workshop and the stalls by the museum stand on a clear square.
+- Mirek's garage has a night box now: your car turns on a stand under neon tubes on a wet floor, with its class and four bars for speed, pull, grip and nitro, and the paint shows on the car before you buy it.
+- MOJE AUTO on the big map: a chip above QUESTS opens your own garage anywhere in the city, to switch between the cars you own; parts and new cars are still bought at Mirek's on Twarda.
+- The website opens in Polish for visitors whose browser speaks Polish; the EN / PL switch remembers your pick.
+- The boat race's finish can no longer be missed for good: cross the line beside the arch and the game tells you to turn round and go through it.
+- Android's back button no longer closes the game: in play it opens the settings card, on the map it closes the map.
+- The phone stops ringing under the map, the settings and the garage card.
+- The garage's parts tab and two phone calls speak the game's language.
+- The DESKA padel call can be flown to, as its card says.
+- Finished Dekalog and cinema tours now count on the QUESTS screen.
+- Android phones with a Mali or PowerVR graphics chip (Motorola, many Xiaomi and Oppo phones) now start on Medium graphics, and on any phone Auto drops one level after a session that struggled, then comes back after three smooth sessions.
+
+## 2026-11-22
+- The website's "What's new" list is short now: a few of the best player-facing lines per day, newest first, with no technical items.
+- The website's "Things to do tonight" shows the whole QUESTS screen and the five cards, no longer cropped at the sides.
+- The QUESTS picture in "Things to do tonight" is a fresh shot of the current QUESTS screen: new look, icons, SHOW ON MAP.
+- Lane assist (Asysta pasa) now sits in the normal Jazda settings, no longer on DEV. The Retro picture filter and the Spacer game mode are gone from Settings: the filter did not work on phones, and the game now always runs the city's own rhythm.
+- Pasaż Wiecha is dressed for Christmas: shooting stars on every lamp mast, a neon gingerbread man you can walk through, a neon fir, baubles you can sit in and the stores' photo frame.
+- The cafés along Pasaż Wiecha have their own signs and lights now, and people stroll and take photos there.
+- Drive up to any quest's spot outside its hours and you can still start it: say yes and the clock skips to its hour. Friends who call by day ask about tonight.
+- Level 26, the club on the Atlas Tower by Plac Zawiszy, is rebuilt from photos: the terrace now wraps round the round club room at the tower's top, with a glass railing glowing orange at night, string lights and orange paper lanterns, white deck chairs, birches in planters, the bar and the DJ under a truss. People lounge in the deck chairs from the late afternoon and dance in front of the DJ at night.
+- Deliveries, rides and other jobs no longer send you to the very end of the map: every target is now well inside the city.
+- The Christmas market at the Palace of Culture now follows the organiser's official map: the chalet rows, the big tree carousel, the kurant, the castle stage and the rides where they really stand.
+- Widok Towers on Aleje Jerozolimskie rebuilt: two glass slabs of different heights with the core between them, the upper floors overhanging a lit ground floor.
+- Santa's Workshop, the two-deck funhouse by the Palace, with its HOLIDAY ride; the castle stage with red-lit windows; the chalet rows beside the museum's wall.
+- The Centrum metro stairs no longer show a doubled flight.
+- The first-minutes guide remembers where you got to: no camera flyover, kebab arrow or beta card again on your next launch, and Pani Halina, Mirek's garage and the first call still come after your first 50 zł.
+- The beta card no longer says "That was just a kebab" to players who never took one.
+- Mirek's garage toast names Twarda, not Brzeska in Praga.
+- Closing the game no longer sends you back to the start: the next launch puts you where you were (off a road, on the nearest lane).
+- Mirek's garage has moved from Praga to Twarda street in the centre, a short drive from the start instead of a 3 km trip.
+- Nitro is now a tap: two bottles of 2.5 s each, the button sits right above the gas, and a swipe up from the gas fires it too, so the thumb never leaves the pedal.
+- Handling is one slider now, „Charakter jazdy", from calm to sharp: the new default steers almost like the old Sport and keeps the grip, and the slides only come on the slider's sporty end. Saves from before move over by themselves.
+- Races have classes now, D to S: the first rivals race the starter car's class, the later ones bring faster cars, and a tuned car meets rivals one class up, so a better car opens new races instead of making the old ones a walk.
+- Friends now phone you after a few minutes of driving, even if you skip the First steps.
+- The feedback button is now a gold "write to the author" button at the very top of Settings, and the feedback card stays above the on-screen keyboard with SEND and ✕ always visible.
+- Plac Zamkowy no longer has a hole in the square above the W-Z tunnel mouth: the paving runs on to the tunnel's top.
+- No more tall windowed walls sticking up over the roofs of Krakowskie Przedmieście and the Old Town: house fronts are no longer drawn on the walls two houses share.
+
+## 2026-11-21
+- In the typed walls look, fourteen walls and fences checked on street photos now look like the real ones: Plac Grzybowski's planter edges are knee-high, the Filters on Koszykowa have iron bars between piers, the fountain basin in the Powiśle park has a stone rim instead of a railing over the water, and kerb railings, bar fences and mesh panels stand where the photos show them.
+- Walls in the typed look gain marks: spray patches and a few painted words on precast and boulevard walls, drip stains under copings, ivy over wall tops, and parody developer banners on building-site hoardings.
+- Trams now sometimes ring a real "dzyń dzyń" bell, rung a few times in a row, when they pull out of a stop or brake for your car.
+- Rondo de Gaulle'a as it is today: the date palm without neon on a planted island, a few deckchairs on the lawn by the de Gaulle statue, taxis waiting at their rank on the brick inner road, the plaza's five-lantern lamps, and people at the Party House café tables (some with dogs) and at every zebra.
+- Round the rondo: Vitkac with rounded granite corners and glass ribbons, BGK's roof sign, and BANK PEPEO and ŻUBR on the Party House.
+- Stadion Narodowy at night: lamps on the mast tips, a line of light under the roof, warm light on every step of the stairs with glowing handrails, lamps every 10 m along the curved paths, and the Arka entrance at the end of its sunken road with a tall white-rimmed arch and lit doors.
+- Most Poniatowskiego's towers are floodlit at night.
+- In the rain everyone walks under an umbrella; Pasaż Wiecha has people out in the evening; the app taxi and the city taxi drive newer cars.
+- Wide, shallow camera views no longer show a blue strip at the bottom.
+- The big 3D screen at Złote Tarasy now runs the whole Emilii Plater side of Skylight, flush to the tower's end, instead of hiding behind the block over the entrance.
+- Arkadia's sign tower has new neighbours: the GeoBent sign, NOSE AGENCY and a big screen playing the Around Warsaw promo over the plaza.
+- The privacy policy now says what the beta signup and the in-game feedback card send and where it goes.
+- The website's "open beta" signup now asks which phone you have (iPhone or Android), the website says in the first screen that this is a free game for iPhone and Android, and the game has an OPINIA / FEEDBACK button in Settings that sends your message (and an email, if you want a reply) straight to the author.
+- The site's Worker can now take the signup and the feedback itself (stored in a Cloudflare database and mailed to the game's inbox, no monthly cap); it goes live after F's word.
+
+## 2026-11-20
+- Karowa's curved stone viaduct, Wiadukt Markiewicza, is built from photos: cream arches you drive under, balustrades with obelisk lamps, the Syrena and the sculpture group, and granite setts with old lanterns all down the serpentine.
+- A small memorial to Krzysztof "Szaya" Szaykowski, the voice of Karowa's rally night, stands by the loop.
+- The driving screen, the map, the quests screen, the garage, the title screen and the clubs now share one look: dark cards, one gold for what you can tap or have chosen, button words in capitals.
+- Every card's main action is one gold button, and card titles are gold.
+- Taxi rides are easier on the eyes: passengers make small talk in smaller bubbles and no longer ask a question to answer while you drive; how the ride went decides the tip.
+- The rating falls more slowly during a ride: a crash or hard braking costs less often, lateness counts every 25 seconds, and a ride loses at most 1.5 stars to driving.
+- Passengers now say a short funny line when you crash or smash through a fence.
+- A new PODWÓZKA tab in QUESTS is the taxi app: what you earned in total, the average fare, your rating, your rides and your best streak.
+- Syrenka nad Wisłą wróciła na swoje miejsce: w fontannie na skraju bulwaru przy Koperniku, a za nią lustro wody z mgiełką i światłami w granicie. / The riverside Mermaid is back where she really stands: in her fountain at the boulevard's edge by the Copernicus Science Centre, and behind her the water mirror plays mist jets over lit strips in the dark granite.
+- The plaza round her has red-granite boulder seats and hedges in sandstone planters, and the metro beside her is the real wide escalator pit with its tall granite slab and the M roundel.
+- The website now shows the Smoła club with its lights moving: beams, lasers and the strobe over the dance floor.
+- The Rivals picture on the website now shows the start of a street race: START! on screen and the rival car right next to yours.
+- The website's top section no longer carries the "Free. No ads, no purchases." line under the button.
+- The website no longer links to the stores: it says the open beta is coming soon and lets you leave your email to hear the day it opens.
+- Port Praski is built: the new tenement quarter by the basin, the red-brick works on Krowia, the lock with its tower, the boulevard where people sit on the steps, and the Docks' hoarding that promises "ships soon".
+- Eleven more characters now have their own faces on calls and speech bubbles: Kebonafide, Kolka, Pędzik, Mirek, Lena, Tadek, Kaptur, DJ Espresso, Pan Zdzisiek, Kamil and Pan Zbyszek. Bartek and Posterunkowy Kacper now also show the portraits they already had.
+- The map's fog of unexplored districts is now one soft-edged shade (no dark squares where districts touch), the time pill is a solid card, and the time card no longer hides behind the QUESTS button.
+- On a Mac with Apple silicon the iPhone app now plays like a computer game: a sharper picture with smooth edges, a HUD sized for a laptop screen, and the touch buttons step aside as soon as you drive with the keyboard (a click brings them back).
+- Pomnik Kościuszkowców by Port Praski: the 12 m bronze soldier with his cape and raised hand, the granite plaza with skaters riding and popping onto the ledges, and people watching them.
+- Kładka Abakanowicz, the footbridge from Karowa to Port Praski, is built from photos: the light grey deck on white piers, the wooden seating bays, the rust railings with their warm night light and the red meridian line. People sit on its steps, cyclists, scooters and walkers cross it both ways, and passers-by joke about the "bridge to nowhere".
+- The Christmas market at the Palace is open: Jarmark Warszawski 2026 with rows of chalets, the big LED tree, a Venetian carousel, a chair-swing tower on Plac Centralny, teacups, Santa's cabin, strings of lights over every aisle. The rides turn (the chair tower rises and spins, the carousel horses bob, the teacups go round) with riders aboard, and the aisles are packed with shoppers and strollers from 11:00 to 22:00, fullest after dark.
+- The graphics levels are rebuilt around what really costs frames, the picture's resolution: Ultra now draws the sharp 2x picture on every phone with smoother edges (MSAA) and soft shadows, and the iPhone 11 runs it at a steady 60 fps (it was about 42).
+- Experimental is now called Max and is open to everyone: every graphics extra at the sharp 2x picture.
+- A new Picture setting, Obraz Piksel / Pełny (Image Pixel / Full): Full draws the screen's own pixels on any level, the sharpest picture for screenshots.
+- Low graphics run at a steady 30 fps.
+- Dom Chłopa, the hotel with the green GROMADKA sign on Plac Powstańców, has its missing wall back: the long side that stood open above the ground floor now has its upper floors with their windows.
+- The game now starts with the camera a step closer to the car, so the street and the car read bigger. You can still zoom with the pinch, + and -.
+- The opening still wakes the city from night, but it now ends at 11:00 in the morning, with no jump to 14:00 when the car appears, and the camera moves from the very first frame instead of hanging still under the Palace.
+- The University Library's round corner is whole again: a ribbed green glass dome with the steel viewing platform on top, its stair down to the roof garden and people at the railing.
+- The library roof's round skylight is now a glass funnel sinking into the reading rooms, and the ivy hill is a big rounded mound that reddens in autumn.
+- Boskajola, a pizzeria with white umbrellas, sits under the viewing platform on Lipowa, by the old stone gate pier.
+- The Wisłostrada tunnel's mouth by the library is one wide portal with lane signs, and the hole beside it is gone.
+- The MUZEUM pavilion on the boulevard stands taller, its murals reaching up the whole wall.
+- Teatr Ateneum is the whole block now: the long wing on Wybrzeże Kościuszkowskie and the wing on Jaracza joined by the rounded colonnaded corner, pink walls with white pilasters, tall arched windows, a red and white attic and the tall coloured ATENEUM sign.
+- Lipowa 1A, across from the University Library's glass vault, is built as it stands: a white arched base and four copper-green floors with deep balconies on Lipowa and a solid copper end.
+
+## 2026-11-19
+- Zodiak's neon name and star now stand on the front of the pavilion, facing the square, not on the back, and a little bigger.
+- The glass towers at Rondo Daszyńskiego (Warsaw Spire, Skyliner, Warsaw Unit, Mennica, Generation Park Y, the HUB and The Bridge) are now dark navy, as in life, instead of light blue.
+- Pasaż Wiecha comes alive at night: lit shop windows with shelves, striped awnings, small light-box signs on the fascias, and a 24-hour kebab hatch with a glowing blade sign, a string of bulbs.
+- Zodiak's neon is now blue-white with its little star, and strings of lights hang over the square. The Eastern Wall stores' upper floors glow at night instead of reading dark. Widok 26 gets a dark-brown fast-food ground floor, big parody names and a café terrace.
+- A smashed fence throws bits of what it is made of (leaves from a green fence, light sheet from a hoarding), and in the panel-fence test build a fence you drive through now falls: a railing panel lies on the ground away from the car, a wire net loses its mesh between the posts and a hedge is cut to a low stump, and they stay so until the city repairs them out of sight.
+- Bulwary nad Wisłą ożyły: schodki z ludźmi, patrol z psem i mandaty, bary, barki i Muzeum nad Wisłą. / The Vistula boulevards came alive: the steps full of people, a police patrol with a dog and tickets, bars, barges and the Museum by the river.
+- On the steps, groups sit on picnic blankets with beer, speakers and backpacks, and the patrol's officer walks up to a real seated group to write the ticket.
+- The terraces of Palomka and Zachodni Brzeżek, the barges (Nowa Falka, Zanurzenie, Wirek, Kalmar, BarKa) and the beach bars under Most Poniatowskiego have guests at their tables and barmen behind the counters, busiest on summer evenings.
+- The MUZEUM letters now stand tall and lit on a steel frame over the pavilion's roof, and its line murals cover most of every wall.
+- Warsaw UNIT's podium now wears its Dragon Skin: thousands of small silver plates crossed by white light slits, glowing salmon pink at night, with its green wall and a red tenant sign.
+- The towers round Rondo Daszyńskiego have shops and cafés on their ground floors, with lit signs.
+- The menus now share one look: the same dark cards, gold for what you can tap, button words in capitals.
+- Your tyres now squeal with a recorded sound in slides and hard braking.
+- You can now hear the traffic: the nearest cars, buses and trams have their own engine and rail sounds that pass by you, rise with their speed and fade as they drive away.
+- The website's Wola picture is new: Rondo Daszyńskiego from a helicopter, with the dark navy glass towers, Warsaw UNIT and the HUB.
+- On a phone, the website puts your own store first: an iPhone sees TestFlight as the main button and Google Play quieter under it, an Android phone the other way round, in the header and in the "Come for a drive" cards.
+- The website has a Google Play button for the Android open beta, next to TestFlight, and an open "Got an idea to add, or something to fix?" form.
+- The radio no longer stutters when one song ends and the next begins: the next song is read in the background while the current one plays.
+- A rival chasing you now brakes and corners harder as well, so even a very good driver has one right behind.
+- The opening flight no longer shows models popping in: "tap to drive" now waits until every part of the city the flight looks at is loaded, and the flight starts lower and closer, as it did before the morning opening.
+- Hotel Metropol's METROPOLKA sign is whole again: green letters on a white light box that glows at night, with nothing covering them.
+- Metro Centrum's big glass pavilion by the Palace's park is now the real thing: a long barrel vault of smoky glass on dark blue steel ribs over a beige tiled base, with a fan-glazed end, instead of a grey box with a small canopy.
+- The two little boxes and the grey fence beside it are gone, leaving open lawn.
+- The full map has a small legend bottom left (main quest, questline, side job) and says once that holding the map jumps you there.
+- Kukuryźniks hit Warsaw: teenagers on fat-tyre e-scooters tear down the bike paths, the kerbs and the pavements, two to a deck or on one wheel. Walkers jump out of the way and shout after them, a rider overtakes your car and tells you about it, one wipes out and asks if you filmed it, another stops to tell his mum he's at the library. Late at night a gang hangs out by a kebab stand and the Kukuryźnik Mob rolls through the centre in a column. KEBAB FM has a few things to say about it.
+- The Warsaw HUB's hotel has The Roof on top: a glass screen round the edge, a pergola with festoon lights over lounge sofas, olive trees and cypresses, and a glazed lounge lit warm at night.
+- The HUB's office towers end in a glass crown over their roofs, and the HUB's names (the hotels and the tenants, as parodies) read over its street front.
+- Street races are harder: no more 3, 2, 1, you and your rival leave together at START!, and a rival you leave behind speeds up hard to get back on your tail.
+- A graphics level you pick by hand now stays: Experimental no longer drops back to Ultra by itself, and it is remembered for the next launch. If a level is too heavy for the phone, the game says so once instead.
+- Android phones with an older Adreno graphics chip (like the Nothing Phone 1) now start on Low graphics, which runs much smoother there.
+- Trees are simpler below Experimental graphics (the same kinds and colours, more angular crowns) and cast their shadows from a simple shape, so older iPhones run smoother.
+- On Android phones the buttons, minimap and speech bubbles are now as big as on an iPhone (they were about a third smaller).
+- The anonymous play stats now also say how long the game took to load and how smooth it runs after ten minutes.
+- The game has its own clock now: a whole day passes in 48 minutes, so you see the city go from day to sunset to night as you play.
+- The sun follows the real time of year in Warsaw: short winter days and long summer evenings.
+- Sunrise and sunset last much longer than in real life, with warm low light and long shadows.
+- On the map, tap the clock and drag the hand of the watch to wait until any hour.
+- The game now sounds what it tells you: GO at a race's start, a chime at checkpoints, a fanfare for a win and a "wah" for a loss, the last ten seconds ticking, and soft cues for job offers, the next place of a run and new notes.
+- The white Party House at Rondo de Gaulle'a has its café arcade: a terrace with steps and stone drums, cafés and bars with their signs, tables, lanterns and clipped trees.
+- Friends call less often and never in a burst: at least two and a half minutes apart, and a "no" or an unanswered call keeps them quiet for five to ten minutes.
+- No two cards or calls pop up back to back any more: rides, offers and the guide's cards wait their turn too.
+- Night friends (the shisha night, the bar crawl, the racing club, Mati's raves) call by day as well; say yes and the clock jumps to their night.
+- The map has a clock: tap it to see what is open now and to change the time of day.
+- Roofs no longer sink inside their own walls: about 80 apartment blocks in the centre (Al. Jerozolimskie by Nowy Świat, Śródmieście's tenements) now have their roofs on top again.
+
+## 2026-11-17
+- Varso Place now has its lower office wings round the two glass towers: eight storeys of cream stone grid, a dark set-back top floor, roof terraces with planters and small trees behind glass rails, and Varso 2's glass-roofed atrium against its tower.
+- Two new camera views in the DEV settings: a top-down view straight down over the car, north always up, in the style of the classic overhead city driving games (the view pulls back as you speed up), and an aerial view high over the city, like the website's pictures of Stadion Narodowy.
+- The website has a new look: four full-width chapters of the city, the game's own list of things to do, and one clear button to join the beta. Android shows "opening soon" with a one-email "tell me when".
+- The website shows the game's QUESTS screen and a clear shot of each activity (a kebab errand, a night inside Smoła, a hot delivery, a race to the Palace, the city notebook), sharp on phones, with one still picture at the top.
+- Every picture on the website is now from the current game with the experimental graphics: the Wisła helicopter shot, the Stadion Narodowy day and night slider and the Palace at night behind "Join the beta" are new.
+- The new website goes live: the first deploy of the redesign had stopped at a check.
+- The website's day/night slider shows the new day picture on phones that had visited before.
+- The full map is clean now: the city, your car, your route, your friends' quests with their names, and one big QUESTS button.
+- New QUESTS screen: first steps, friends' quests, side jobs, rivals and your collection in tabs, each with what it is, when and where, and how many you have done. SHOW ON MAP puts it on your route.
+- When a friend calls, the call says which quest they are inviting you to. Turn it down and it waits in QUESTS, marked NEW.
+- After your first kebab, a short card shows what else the city has (rides, races, rescues, friends' quests, the collection), with a button straight to QUESTS.
+- Every quest and side job in QUESTS has its own pixel-art icon (24 new icons, drawn with Codex in the style of the portraits).
+- The first start always opens at the Palace of Culture: even if you quit before your first job, the next launch still begins with the Palace flyover and the car at the start by Marszałkowska.
+- After the night club's raid on Plac Defilad the patrol cars that boxed you in now drive off by themselves, so you can leave the plaza. The map legend no longer shows more than its total ("ALL 70/62"), and the race hint no longer ends in "!.".
+- The Palace of Culture's two granite obelisks stand in their real places, one in each paved semicircle at the Palace's north and south ends on the Marszałkowska side, about 12 m tall, each with the low exit hatch from the Palace's underground beside it. One used to stand at the Patelnia and one on the park's corner, both twice too tall.
+- The north semicircle is level paving now, not a walled pit with a car park ramp and a garage door in it.
+- The phone call's Answer and Decline buttons are now named for screen readers.
+- Mirek's garage is much cheaper for the beta: paints from 50 zł, so your first delivery already buys one; tyres from 100 zł, engine from 120 zł, nitro 350 zł and the coupe 1,500 zł.
+
+## 2026-11-16
+- Żyletkowiec on Marszałkowska now has its white "razor blade" fins on every bay, a row of stone piers along the ground floor and its dark roof overhanging the street.
+- Nothing a player sees: a build-train note.
+- Town cars at busy junctions no longer pass through your car and then get stuck inside it.
+- Towarowa 22 by Rondo Daszyńskiego now has street life: café terraces with tables, parasols and heaters along Nowa Wronia and in front of the old printing hall's pavilion, benches among the trees under the yellow frame and round Park Słowa's path, planters, lamps and city bikes along Towarowa, and people sitting at the tables and on the benches and chatting on the paving.
+- The new Towarowa 22 quarter by Rondo Daszyńskiego now has paved squares and a lawn under the yellow hall frame, instead of patches of bare brown earth.
+- The beta's anonymous play stats now include the phone's model (for example iPhone 16 Pro), so we can see which phones the game runs on. No name, no account and no device ID are sent, and the setting still turns all of it off.
+- Testing aid only: the Tips and DEV pages can now be opened straight from a test run.
+- Plac Zawiszy: the Al. Jerozolimskie arm over the railway is one flat street again, paved between the carriageways like the real square, with no open rail pit, railings or raised strips between narrow bridges. Żelazna by Al. Jerozolimskie is a flat street over the cross-city tunnel, and the trains now run straight into a dark tunnel mouth under it.
+- The loading road animation no longer freezes for over a second in the middle of loading.
+- The world now waits for your tap: on "tap to drive" nothing moves, no traffic or city sounds play, and no talk or race offer pops up until you start (the radio still plays).
+- On Plac Powstańców Warszawy the monument to the Home Army battalion "Kiliński" now stands as it does: a tilted dark granite slab, white stelae with AK, 1939 and 1945, white blocks and flower bowls.
+- The car park entry on the square is a clean concrete ramp down to its mouth, with the WJAZD board and the count of free places glowing green at night.
+- The casino in Dom Chłopa moved to the building's south end, with its name on the roof, a row of coloured glass panels and a blue sign down the corner.
+- PKO BP's office on Marszałkowska by Nowogrodzka now wears its blue ribbon windows between light bands, and its neighbour Wolf Marszałkowska is glass with silver floor bands.
+- The full map has one list instead of three tabs: what runs now, your First steps (only the nearest few), the six rivals in one row (tap a name to call them out), one row per kind of job around town, your friends once you know the basics, and your collection after the first find.
+- When the final waits for the night, the map's list has a button that switches the night on.
+- Starting a new game from the title now takes you into the new game: the "start over?" screen no longer stays on top of it.
+- The National Bank's branch on Plac Powstańców now looks like the real one: dark metal panels in leaning bands over the square, a glass ground floor up a wide flight of granite steps, the white wall with the eagle and NBP, and a narrow glazed stair slot.
+- Fixed a rare glitch where the car could jump back a few metres while the city was still loading around it.
+- A new game now opens on Warsaw at night: during the flight in, the city wakes up, the street lamps and windows go out, the sun rises over Praga and it is morning when you get the car, in time with the radio host's "Dzień dobry, Warszawo!".
+- The full map can track one place: tap it in the list (or a "?") and a gold mark, the road line and the NEXT card follow it, even after you quit; tap it again to let it go. The legend's rows are now filters with counts (hide kebab stands, the questline starts, the garage or the metro), and a "?" shows where a first step you haven't done yet is waiting.
+- Every target now shows its way by road on the minimap and the full map: a rescue, a tour stop, a quest picked on the map or the guide's next place, not only kebab orders and races.
+- The full map's list is easier to read: a gold NEXT card stays pinned on top, the rivals fold into one RYWALE row, a fade and a small arrow say there is more to scroll, and a "?" button replays three short tips about the map.
+- The first-hour "What now?" card is now Pani Halina flashing you from behind the car: her face, the road to the Palm in kilometres, "60 zł + 100 respect", and a big gold START RACE that goes straight to the race (plus RIDES and FLY). After you beat her, a NEXT button calls out the next rival, and Mirek's garage comes right after the first race.
+- In the Park Świętokrzyski light garden the giant dandelions now stand first along the walk from the cherry-liqueur kiosk, and the bell-flower arches and flowers come after them, from the fountain towards the east end of the walk, like the real one.
+- The rival ladder is tougher: Pani Halina, Słoik, Bartek, Seba and Zbyszek all drive faster, so even the first race is a real race for a good driver (Mordor Mike is as fast as the car allows already).
+- New players get short hints exactly when they need them: stop in the ring, reverse out of a wall, open the map, take the helicopter to a roof, and the first flight.
+- The loading screen shows tips about what the city holds, and Settings has a page with all of them.
+- Pani Halina now drives off at START! instead of waiting for you, and her first race runs a little faster.
+- Dom Chłopa on Plac Powstańców now has its wavy roof edge, a green hotel name on the roof, a HOTEL sign down its corner and a casino over the ground floor (all with parody names).
+- Character dialogue now shows in one fixed panel at the bottom of the screen with the speaker's portrait, one line at a time, instead of two bubbles floating from the car. Objects like the Palm get a name-only caption, no portrait. The bouncer at Smoła now has a name and face on his questions and stands at the door.
+- Settings are simpler: the test switches moved to a hidden page, and the game's version shows under the title.
+- Cards can now be closed with a ✕ in the corner, so "no, thanks" is one tap.
+- Fences and hedges now break when you drive through them, bumps keep more of your speed (the Medium collision answer), and the test switches are one tap away in Settings.
+
+## 2026-11-15
+- The cream convent range on Żytnia at the Wolność corner now has its brick plinth, rusticated ground floor with barred windows, cornice and grey roof.
+- The long convent wing behind the cream range on Żytnia now matches it, with the same plaster, brick plinth and windows (provisional until a photo shows it).
+- The monastery block beside Our Lady of Victory in Kamionek now stands as a five-storey cream house under red tiles beside its church (provisional until a photo shows it).
+- Warsaw Trade Tower looks more like itself: a darker banded glass drum, warm beige stone, dark slits round its silver crown, and its mast running down the west face with a red-and-white top.
+- The Visitation sisters' convent behind their church on Krakowskie Przedmieście is a real building now: four ranges round a closed courtyard under steep tile roofs.
+- Hotel Wiktoria, the white 1970s hotel on Królewska by the square, is rebuilt from F's photos: a long white slab and a lower wing with rows of small windows in deep niches, on a glazed base with a dark canopy.
+- Varso Tower, the tallest building in the EU, rebuilt from photos: deep blue glass in its grey frame, the silver louvred crown, and the lattice spire with its four round platforms, which glow white at night.
+- The University of Warsaw's main campus behind its gate on Krakowskie Przedmieście, from F's photos: the gate rebuilt with its banded pavilions, statues, iron lamps, flags and the eagle over the iron gates; Pałac Uruskich's cream street front; the Old Library's front with its columns, a working clock and three statues on top; Kazimierzowski's garden front over Powiśle with the old howitzer; the red-brick escarpment wall with its graffiti and iron railing; the guards' green kiosk; bollards with chains and flagpoles; the campus buildings in their real colours instead of brick.
+- The University of Warsaw's campus comes alive: students stand and sit with their notes by the Old Library, the gate and on the lawn and walk between the faculties on term-time days, and the guards' little white cart "Straż Uniwersytecka 001" drives round the lawn, stops at the kiosk and has a word with anyone who parks in its way.
+- Pałac Uruskich beside the University's gate now has its green copper roof, as in F's photos, instead of a grey one.
+- Pałac Uruskich, the cream palace beside the University's gate, gets the details from F's photos: fluted giant pilasters and a frieze of close consoles on its corner wings, pediments over relief panels on the first floor, the sculpture group with the rearing horse on the roof, and the wing's side over the gate.
+- The Sister Disciples of the Divine Master's convent on Żytnia in Wola is now a five-storey red-brick house with cream strips behind its windows and the chapel's raised block on the roof, instead of a plain block.
+- The city's trees are no longer one shape: limes, maples, chestnuts, planes, robinias, oaks, birches, poplars, willows, spruces and pines each have their own silhouette, and the city shows a golden late autumn: most crowns gold or straw, about one in five bare and warm brown, the oaks russet and the conifers green.
+- The two slip roads down from Plac Zamkowy to Trasa W-Z are granite setts now, with the stone gutters along the kerbs.
+- The W-Z cutting under the Castle got its details: the pilastered wall along Grodzka, white railings, the Stare Miasto tram stop shelters and boards, the stone balustrades on the stairs under St Anne's, signs at the crossings, bollards, hire scooters and the kiosk's lit front.
+- Next to the white museum, TR Warszawa's theatre site is now what it looks like today: a concrete shell with red climbing formwork and rebar, two red tower cranes numbered 1 and 2, a black hoarding with a green site board, flagpoles with banners, blue skips, timber stacks and a portable toilet.
+- The giant gold scissors stand on their granite plinth in front of the museum.
+- TR Warszawa's site now runs almost to the Palace: a foundation slab with rebar mats, dug earth, the site offices and an excavator at the far end.
+- The Christmas market is going up on Plac Defilad, south of the museum by Marszałkowska: white and dark half-timbered huts (some still bare frames or roofless, ladders, a white van), wooden planters, a picket fence, and on the lawn to the south the big tree with red and gold baubles and the Jarmark hoarding.
+- Plac Centralny's ten lamps are the historic candelabras: granite columns on pedestals, five white globes each.
+- The two tall granite obelisks stand on Marszałkowska at the north and south ends of Plac Defilad.
+- Torwar now looks like the real hall on Łazienkowska: the white portico on twelve slender columns with its curved parapet and TORWAR across it (lit at night), the dark glass behind, and white pilasters with lattice panels down the long sides and the north end.
+- Fewer parked cars squeeze the tightest streets.
+- All six street rivals are open from the start: race them in any order, from Pani Halina (•) to Mordor Mike (••••••).
+- Each rival keeps to their own part of town, and the RACE button now comes up as soon as you are near one, standing or moving.
+- Open the map's RYWALE card and tap a rival to call them out: they wait for you nearby in a ring.
+- Lost a race? REWANŻ starts it again from the same spot. Beat all six and Trzy mosty opens, and the game offers you the night.
+- The Sisters of Charity on Tamka now look like themselves: long white ranges under tall green copper roofs, with their little onion turret.
+- The Sisters of Charity's two houses behind their convent on Tamka now wear the convent's white plaster and green copper roofs.
+- The Warsaw Spire's GeoBent LED sign and its night lines of light now show on the phone's city too (they were missing there).
+- Warsaw Spire glows blue at night like the real tower: lines of light on every floor, lit glass fins, a pink rim and red lamps on the masts, and a big running LED sign with a GeoBent advert and KOCHAM WARSZAWĘ. By day its glass is the real grey-blue, with glass fins and red-tipped masts.
+- Holy Trinity parish's house on Solec now wears the colours of its church instead of the plain default.
+- The Servants of Jesus sisters' generalate is now a six-storey ochre house with tall windows and its entrance canopy on the street, instead of a plain block.
+- The Sisters of Our Lady of Mercy's brick house on Żytnia, beside St Faustina's shrine, is now four storeys of red brick with white window strips and its white portal, instead of a plain block.
+- The game now saves the moment it goes to the background or closes, and it tells you if a save ever fails.
+- The low house by the Family of Mary sisters' convent in Wola now wears peach plaster under green copper.
+- At night the bridge lamps now throw long, shimmering columns of light across the river instead of round orange patches.
+- The Franciscan friary beside St Anthony's on Senatorska is now a white four-winged house round its courtyard under the church's red tiles, instead of a plain block.
+- With Łamliwe płoty on, parked cars no longer stop the car dead: bump one and it slides away with a knock and a spin, never into a lane, and is back in its bay later. Off (the default), they stay solid as before.
+- The Warsaw University of Technology's main building on Plac Politechniki looks like itself: pale stone instead of plain grey, the glass roof over its great hall, and the columned front with three tall arched windows, the name on the attic under its figure group, and the stairs with their lamp pillars.
+- Police chases no longer count down. The pill now says GET AWAY over a bar that fills as you open the gap, and SEARCHING over a bar that empties while they look for you.
+- During a chase the nearest tunnels and roads under a bridge blink on the minimap: hide there and they give up faster.
+- Slip into Mirek's garage on Brzeska while no patrol sees you and the chase is over: new paint, who's asking?
+- Chasers tire after half a minute, so every chase can be shaken off.
+- The presbytery by Our Lady of Victory in Praga now wears its cream plaster.
+- Our Lady of Częstochowa's parish house on Zagórna now wears the church's grey render.
+- The Pallottines' presbytery on Skaryszewska now wears the church block's plaster.
+- The presbytery of the Nativity church on Leszno now wears the colours of its church instead of the plain default.
+- The Field Cathedral's presbytery on Długa is now a cream three-storey house against the church, with framed windows, a balcony over its arched door and a gabled roof, instead of a plain block.
+- The presbytery behind St Florian's cathedral on Floriańska is now its own house: white plaster over a rusticated ground floor with round-headed windows, and a cream wing into the yard.
+- St Augustine's presbytery on Nowolipki is now a two-storey house with a raised middle block and its door in a recess, instead of a plain block.
+- The beta now counts anonymous play stats (sessions, play time, jobs finished, frame rate) to see what to fix next; Settings → Dźwięk → "Anonimowa statystyka" turns it off.
+- On the phone, Tamka's red-and-white bollards and Powiśle's blue street name plates are back, and Pasaż Wiecha has all eleven of its white Y lamp masts again (eight were missing everywhere).
+- On the phone, the ground in Patelnia's sunken square, on the stairs by the Rotunda, on Złote Tarasy's plaza and in the railway cutting west of Centralna is where it is drawn again, and people on the station's island platforms walk on the platforms.
+- The Pallottine fathers' house behind Christ the King in Praga now wears the church block's plaster.
+- Złote Tarasy's big corner screen now runs further along the curved left face, as on the real tower.
+- The light garden's flower arches are redone from F's own photos: white lace bell flowers with a green calyx and pearl beads, green tube stems out of round planters printed with mushrooms and autumn flowers, broad leaves, bulb strings between the arches with big butterflies hanging from them, and the gold lattice photo frame by the fountain.
+- The Sala Kongresowa is behind its renovation hoardings: printed white and navy boards (parody contractor names), green information boards, white palisade fencing, a barrier gate and a row of black bollards along the kerb.
+- After a job, a race, a rescue or a friend's night ends, the next call or ride request waits 30 seconds, so there is a breath after the result card.
+- The same caller no longer phones twice in a row while another friend's call is waiting.
+- During a tour, a race or a job, M (or the pad's A) and the helicopter list no longer start a rescue call on top of it.
+- The ✕ ends one thing at a time.
+- A rescue call card nobody answers now goes away by itself after 12 seconds.
+- The fence round Stadion Narodowy's park is now the tall black bar fence you see in real life, with numbered gates and red gate boards where the paths meet it; the iron panels break when Smashable fences is on, the gate piers stand.
+- The back wing of the Missionaries' house by Holy Cross now wears the colours of its church instead of the plain default.
+- The LIM tower across from Centralna, the Presidential hotel, rebuilt from photos: dark mirror glass between white corner piers, the dark crown and mid bands under its names, and the red-and-white mast on the roof.
+- Park Świętokrzyski by the Palace now has its light garden: giant glowing dandelions, arches of bell flowers over the alley from the cherry-liqueur kiosk, butterflies, mirror pylons and a carpet of projected flowers on the walk to the Palace at night.
+- The flower carpet in Park Świętokrzyski now answers your car at night: the flowers swap and swell round the wheels and rings of light run out, like the real one answers walkers.
+- Legia's stadium looks like itself: its roof's row of white membrane peaks over a dark steel truss, the grey concrete podium, the open concourse behind tall columns with green and white banners, glass corners, and the green pitch inside, which had been hidden.
+- Cars keep their lane across junctions: going straight on they no longer drift into the next lane, cars in a turn lane take its turn, and the turn arrows sit in the lanes they are for.
+- Crazy taxis no longer start in a cul-de-sac where no fare can reach them.
+- No visible change: the landmark list now records the Szarytki on Tamka and the Elizabethan sisters' house behind Piekarska.
+- Seventeen landmark signs that never lit now glow: LEGUMINA on Legia's stadium, WEKTRA on Babka Tower, DELOJT on Q22, HOTEL EUROPEJSKI, BRISTOL, POLONIA PALACE, the river bars' names and Śródmieście's cafés; long sign words are no longer cut short.
+- Królewska 2 and Dom bez Kantów, the long block on the square's south-east corner by the Piłsudski statue, are now the whole building: a cream part over a high arcade of round arches on the square side, the pale sandstone House without Corners with its small attic windows towards Krakowskie Przedmieście, every corner bowed, a deep cornice and an open courtyard in the middle.
+- Hala Koszyki now looks like the real one: both 1909 stone pavilions on Koszykowa with their red brick pylons and big green-framed arches, pale brick halls, and the paved forecourt with its steel canopy all round, festoon lights and the blue KOSZYKI sign.
+- The church house at Kłopotowskiego 18, the one with the window of life by its door, now looks like itself: white plaster over a cream rusticated ground floor, the door in its grey surround and the little iron balcony.
+- The little chapel in the yard behind Łucka is now a chapel with tall windows, an arched door and a cross, not a plain block.
+- The long chapel in the yard behind Hoża 55 is now a chapel with tall windows, an arched door and a cross, not a plain block.
+- The little octagonal brick chapel by St Florian's cathedral now stands with its dark slate bell roof.
+- The tenement row on Aleje Jerozolimskie across from the Palace of Culture, where Nowa Jerozolima was, is rebuilt from F's photos: the restored red tenement under its orange tile roof, the plain white house under its big white wrap, two white houses (one with an arched gate, one ornate with a zinc mansard), the green arcade canopies with their ad showcases and the striped barriers of the building site.
+- The Forest tower's low roofs are now the real green roof: lawns, wavy shrub beds in rusty corten edging, a paved walk inside a black railing, corten pavilions with glass fronts, and on the free public terrace a grey deck, a white stretch tent, patio heaters and a pavilion.
+- A new "First steps" list of seven things to try in any order (a kebab, a lift, a race, a rescue, the helicopter, the police, Mirek's garage): each one ticks with a small reward, the third brings a new paint, all seven a card.
+- After your first delivery the game asks once what you feel like (race, rides, fly, or just drive), then introduces only what you have not tried yet, when you are free, instead of on a timer.
+- Friends start calling once you know the basics (three first steps, or twelve minutes), one new friend at a time.
+- The first kebab order is no longer a duty: ignore it, press ✕ or say not now, and it simply goes back to the stand with a short note, ready when you come by.
+- A delivery you have left behind no longer hangs on the screen forever: a cold kebab or a słoiki run that is going nowhere ends by itself.
+- The convent round St Faustina's shrine on Żytnia is now one white house with the church instead of a patchwork of pink, brick and grey blocks.
+- The Elizabethan sisters' house behind Piekarska, over the Podwale gardens, now has its own colours and its rounded east end (provisional until a photo shows it).
+- The three department stores at the start (Junior, Sawa, Wars) look like they do now: a bronze louvre crown with a rounded corner, a frosted green wall with dark strip windows, a white ceiling with lights over the arcade, Junior's silver cube with the green bullseye, today's big ads (parody names), and shoppers walking and standing under the arcade.
+- St Barbara's parish house on Świętej Barbary now wears its pale yellow plaster.
+- New colours: deeper shade and richer light by day, a real orange sunset at dusk, a navy night where windows and lamps stand out. Settings → Picture → Colours switches between Natural, Neon and the old Classic look.
+- Every church, chapel, convent house and parish hall on the churches list now has its own model.
+- Błękitny Wieżowiec on Plac Bankowy rebuilt from photos: silver-blue mirror glass from the podium to the top, the glass barrel-vaulted hall beside it, and the helipad and red-and-white antennas on its roof.
+- Błękitny Wieżowiec now shines deep blue with its glass panel grid plain to see, as in F's photo, instead of a dull grey-blue.
+- Babka Tower, the tallest tower at the north end of the map, is now its own landmark built from F's photos: a pale stone tower with a glazed loggia column on each face and a red mast, rising out of the stone office block round its foot, its name lit on the top floor.
+- The Adventist church on Foksal now shows as the pale yellow house it lives in, with its arched gate and iron balconies.
+
+## 2026-11-14
+- Our Lady of Victory on Grochowska is the real church now: a cream-white 1930s co-cathedral with a tall front, a big round window in a yellow frame, a red nave roof and a round apse, no longer two invented brick spires.
+- The Pentecostal church on Sienna is rebuilt from photos as the 1950s modernist hall it is: a dark red brick ground floor under a cream upper storey with groups of tall fins and rows of windows, flat roofs, and the tall brick stair block by the entrance. The old model was a gabled church it never looked like.
+- The Visitationist church on Krakowskie Przedmieście is a whole new building from photos, and its front now faces the street and the Cardinal's statue (it used to face the back): the cream two-storey front with six pairs of columns below and four above, the bishops in their niches, the curved sweeps with urns, the crown with its saints, angels and cross, the tall nave under its steep red tile roof, and the little green copper turret with its onion.
+- Driving through the Wisłostrada tunnel under the river's edge no longer counts as falling into the water, so you are not stalled and towed there.
+- The Lutheran Holy Trinity rotunda on Plac Małachowskiego is rebuilt from photos all round: its white drum banded in courses with tall arched windows and big framed round windows, four porticoes of fluted columns with a half-moon window in each pediment and a gilt glory over the doors, the low copper dome with little dormers and a taller glazed lantern with its cross.
+- Holy Trinity church on Solec is rebuilt from photos: the cream classicist temple front with its pediment, the cross plan with a short transept, and the slim bell turret with a little bulb dome over the crossing. The old model was a plain box.
+- Fences and hedges along the streets no longer stop the car dead: drive through one and it costs a little speed, with a crunch and flying bits.
+- Steering is the thumb slider again by default, and gas and brake are now the big see-through pedals in every layout. The fixed arrows stay in Settings → Driving.
+- The St Faustina hall of St James' parish in Ochota is a real building now: red brick, a row of steep gables and a round-arched porch.
+- The Franciscan sisters' house of the Family of Mary is a real building now: a long, low peach house banded all over, with blind windows on its street end, dark hipped roofs and a taller middle block.
+- Torn roads mended across the centre: on Trasa Łazienkowska in its cutting, the Wisłostrada by Bednarska, Miodowa, Plac Powstańców Warszawy, Piękna, the riverside boulevards and 20 more places the ground no longer pokes through the asphalt in beige diamonds and wedges.
+- A street race's result card now stays until you press its OK, and comes back if another card covers it.
+- Rivals no longer challenge you, Pani Halina no longer rolls up and the Trzy mosty start no longer shows while something else is under way: a tour, a bar crawl, the boat race, a rave night or a job.
+- The Evangelical Reformed church on al. Solidarności is rebuilt from photos: the cream neo-Gothic hall with its buttresses and tall pointed windows, the front with a pointed portal, a rose window and two corner turrets, and the one tall tower with its grey openwork spire to 52 m. The old model was a brick box with a pyramid, facing the wrong way.
+- A hedge now closes off the grass inside the ramp loop at Most Poniatowskiego's west end, where a car that left the road kept getting stuck.
+- Police cars in a chase now drive like the street racers: they brake for corners and take a proper line, and they are just as easy or hard to shake off as before.
+- Sts Peter and Paul on Nowogrodzka is the real church now: a sand stucco basilica with three arched porches, a rose window, two slim front towers and a green copper dome on a tall drum.
+- The Pallottines' house on Skaryszewska is a real building now: a 1930s modernist block in beige render with white ribbon windows, flat roofs at four heights, planters on the terrace and an upper floor that oversails the street.
+- The Nożyk Synagogue on Twarda is rebuilt from photos all round, its front now facing the courtyard to the west: the cream rusticated front with its three-bay middle under a gable with a corbel-arch frieze, the big roundel with the Star of David, the arched door at the top of its steps with the Tablets of the Law between two little domed turrets, the urns on the pylons, the plainer wings with their triple arched windows, and behind them the nave, aisles and choir under grey roofs. The old model faced the wrong way and had a cross on its gable.
+- The Nowy Zjazd slip road below the Royal Castle, from the riverside loop up to the Śląsko-Dąbrowski bridge past the office block, is one smooth climb now: no more torn patches of pavement and ground poking through the asphalt, and no dip beside the office.
+- The little Res Sacra Miser church on Krakowskie Przedmieście (by Skwer Hoovera) is a whole new building from photos: its narrow apricot front with two columns before the door, the fanlight, the tall arched window and the stepped attic with its cross, in place of the old tower and onion dome it never had.
+- The Baroque church of the Nativity on Leszno (al. Solidarności) is rebuilt from photos: its salmon-pink three-storey front with white pilasters, the scrolls and the pediment, the small green clock turret on top, the nave over lean-to aisles and the lower chancel under red tiles. The old model was a beige box with a tower the church never had, facing away from the avenue.
+- The Missionaries' house by the Holy Cross church on Krakowskie Przedmieście is a real building now: the long ochre front over a white ground floor, and a row of white dormers on the roof.
+- The Missionaries' house on Radna in Powiśle is a real building now: the cream front, and the Virgin in her blue niche over the door.
+- The Divine Mercy church on Żytnia, where St Faustina lived, is rebuilt from photos: the white church with its slim bell tower on the street (an open arched top, a small grey dome and a cross), the long street wall with its big white-and-red mural over the low annex with the doors, and the sisters' white house under a dark tiled roof. The old model was a plain box with a pyramid tower.
+- The St Faustina church on Żytnia now has its red tile roofs and the green copper dome on its tower, checked against photos.
+- St Martin's church on Piwna is a whole new building from photos (no more plain box): the long ochre nave under its steep green copper roof with a gable to Piwna, the lower front with its arched portal, pilasters and a statue in the curved attic, arched windows down the sides, and the tall tower beside the chancel with its green bell dome, open lantern and spire, the one you see over the roofs from Plac Zamkowy.
+- Where a street goes from two lanes to one, the road now narrows along a long, smooth taper like a real street (about 1:15), instead of a step or a short wedge; the kerbs and edge lines follow and the dashed lane line ends where the lane closes.
+- The Field Cathedral of the Polish Army on Długa is a whole new building from your photos (no more plain box): the cream front with four giant pilasters, the pediment and the statue of the Virgin, the tall arch with the stained-glass window, the two low wings with urns, the twin belfries with green copper caps and needle spires, and the green roofs behind.
+- St Charles Borromeo on Chłodna is rebuilt from photos: the cream classical basilica with two slim towers on its west front (arched belfries, octagonal lanterns, small grey domes and crosses), the tall nave with round-headed windows over the pilastered aisles and their relief panels, the transept's pediments and doors, and the round apse toward Elektoralna under a grey-green half dome. Its card no longer places it by Powązki Cemetery.
+- The Capuchin church on Miodowa is a whole new building from your photo (no more plain box): the salmon-pink front with two pairs of cream pilasters, the arched window over a balcony, the pediment with its cross and urns, the steps and balustrades, the two low wings with a statue, and the long cream nave behind with tall arched windows and its pale green copper roof.
+- The Capuchin friars' monastery next to their church on Miodowa is a real building now: pale yellow ranges round a courtyard under green copper roofs.
+- Our Lady of Jerusalem on Łazienkowska, across from the stadium, is rebuilt from photos: the long red-and-yellow brick block on the street with its portico of seven stone columns, the nave under a steep grey roof with its clerestory, the lower chancel and the north apse, and the square brick bell tower on the next block west with a cross on its low roof. The old model was a box with a spire that faced away from the street.
+- St Hyacinth's church on Freta is a whole new building from your photos (no more plain box): the white stepped front with its porch, pilasters, arched window, gable and statues, the tall tower with its dark bell stage and green spire, the green dome chapel, the nave behind and the pink tenement beside the tower.
+- The Franciscan sisters' house on Piwna, round St Martin's, is a real building now: the long ochre front with its stone portal, and the church tower rising out of it.
+- The Child Jesus church by Lindleya is rebuilt from photos as the red-brick neo-Gothic church it is: the slender west tower with its tall cream pointed recess over the door, a stepped gable with blind lancets, a belfry of louvred lancets, four pinnacles and a green copper roof with a cross, the steep dark green roof over the nave, buttresses and lancets in cream recesses, two transepts with stepped gables and the lower chancel. The old model was a beige box with its tower on the wrong end.
+- The Holy Spirit church at the top of Freta, by the Barbican, is a whole new building from photos (no more kit church with one guessed tower): the cream two-tower front with paired pilasters, statues in niches, the arched portal and the pediment, both towers with their belfries and green copper bell caps and lanterns, the tall nave under its pale green roof, and the chapels with the Częstochowa chapel's gable along Długa.
+- The Dominican priory beside St Hyacinth's in the New Town is a real building now: pale yellow wings round the cloister under red-brown roofs, with lean-to galleries and the east wing stepping down the slope to the river.
+- The modernist church of Our Lady of Częstochowa on Zagórna is rebuilt from photos: its steep green copper A-frame roof down to the ground, the glass triangle of the front, and the twin concrete pylons with the bells and the tall cross. The old model was a beige box with a pyramid tower.
+- The crazy taxis, couriers and the Pasatini now drive to a fare across town and take proper racing lines through corners, while still cutting in, running reds and speeding as before.
+- Two new settings under Świat: how hard bumps feel (Zderzenia: Classic, Soft, Medium, Firm) and whether fences and hedges break when you drive through them (Łamliwe płoty, off to start with).
+- The Pallottines' church on Skaryszewska is a real church now: the little cream chapel with its white tower on the street and the big brown pyramid roof with a lantern behind it.
+- The Basilians' Greek Catholic church on Miodowa loses the onion dome it never had: its tall white hall now rises behind the monastery's street wing under a grey gable, with an oculus and a cross over the street and a polygonal east end.
+- The Basilian monastery on Miodowa is a real building now: a long white four-storey wing under a grey hipped roof, its middle with four giant pilasters, three arched doors and a low pediment with a cross, the front of the church behind it.
+- St Barbara's chapel by Sts Peter and Paul is a real building now: red brick under a steep dark roof with a gable at each end.
+- The Baptist church on Waliców is a real building now: the blank grey concrete box with its big dark cross, floating over a glazed ground floor.
+- St Augustine's church on Nowolipki gets its 70-metre tower (a provisional model, built from a written description and height data without a photo): the red-brick neo-Romanesque basilica is rebuilt with lean-to aisles, round windows in the clerestory, a great rose over three arches on the front, and the tall tower on the front's corner with its dark spire, gilded ball and cross. The old model was a brick box with a short pyramid tower at the wrong end.
+- St Augustine's church now matches its photos: orange-red brick, a green copper spire over a small arcaded top stage on the 70-metre tower, and slim corner turrets on the front gable.
+- St John's Archcathedral in the Old Town has its green copper roof now, as in the photos and from the air, instead of red tiles.
+- St Anthony's on Senatorska is the real church now: white Baroque walls under red tile roofs, the slim slate turret with its green double onion, the octagonal chapel and the cloister round the cross square.
+- The artists' church of St Brother Albert and St Andrew on Theatre Square is rebuilt from photos: the yellow church front behind its giant portico of four white columns and the pediment, between two white wings with arcaded ground floors and red mansard roofs with dormers. The old model was a plain box with a pyramid roof.
+
+## 2026-11-13
+- The Church of the Holiest Saviour on Plac Zbawiciela is rebuilt from photos: white walls, two slender towers with dark green spires about 70 m high, the tall arched window over the columned portal, green roofs, a lantern over the crossing and the small domed chapel at the back.
+- Plac Zbawiciela's colonnades stand on real columns now, with the green balustrade of the terrace on top and lanterns underneath at night.
+- The slip road below the Royal Castle, from the riverside up past Pałac pod Blachą into the W-Z tunnel, is one smooth climb now: no more steps, short walls and dips in a trench along it, and the W-Z's retaining wall stands straight up from the road.
+- At night the glass wave over Złote Tarasy now glows warm gold from the mall inside, like in the real photos from Varso: the steel grid shines bright and the panes between it glow amber in soft patches (it was a cold blue).
+- Spektrum Tower on Twarda is rebuilt from your photos: its slanted glass fin up the blue drum, a glazed podium with a white edge, the ring of glass screens round the top with a blue light along it at night, and on the roof the club THE WJU: white armchairs and curved sofas round glowing cube tables, palms in white pots, parasols and a round bar, its edge a ring of warm light over the city at night. People sit in the lounge from noon, and from 19:00 a DJ plays at the booth with a crowd dancing in front; you can hear the beat from the street below and loud from the helicopter.
+- The rivals' brake lights, indicators and headlight flashes are bigger now and throw a soft glow on the road, so you can see them from the normal camera.
+- The result card of a street race is short again: who won, the time and the small map of both routes, without the extra lines of detail.
+- The arched glass tram canopy by Ratusz Arsenał no longer sticks out over Aleja Solidarności: both canopies now stand on their platforms, following the platform's edge from end to end.
+- Rivals in a street race have lights that show what they do: brake lights, indicators, a flash of the headlights behind a slow car, hazard lights after a wrong turn. Each has its own habits: Pani Halina indicates early and never flashes, Seba never indicates and flashes at once.
+- After a street race the result card shows both routes on a small map, yours and the rival's, and says what decided it: the route, the standing in traffic or the pace.
+- Careful rivals wait for a longer gap before they overtake on the oncoming side, and every rival knows all the shortcuts of its own district.
+- Rivals in a race overtake for real now: they pull out only when the pass fits, give it up when a car comes the other way, and queue behind traffic like any car. They almost never drive through cars any more, and a rival stuck behind your parked car finds a way round it.
+- Rivals know the city's back ways now: Pani Halina, Taksiarz Zbyszek and the others cut through yards, car parks and alleys where it saves them time, and only where your own car fits through too.
+- Seba z Pragi and Mordor Mike now dart the wrong way down a short one-way street when it is empty, and only where your own car can do the same. Nobody else dares.
+- The second pair of Most Poniatowskiego's gate towers stands by Warszawa Powiśle now, built from street photos: stone bases, cream shafts, belfries with arches, battlements and pinnacles, the arcade and wing beside them, the little gabled kiosk, and a pink neon over the club in the south tower.
+- Warszawa Powiśle's upper pavilion has its real twisted roof, and the trains go into a proper tunnel mouth instead of a glass wall.
+- The car no longer drops through the gaps between the decks on the Powiśle viaduct and at the west end of Most Poniatowskiego.
+- At Mirek's garage, opening the big map over the paint card and closing it no longer sets the city moving behind the card.
+- The Patelnia by Metro Centrum is a lively front door now: both glass barrels have the blue arch with the yellow M and the blue CENTRUM band, the Pasaż Handlowy between them has its lit shop front, big sign, pharmacy cross, ticket machines and courts of little shops, two billboards stand on the roof, the walls carry four colourful murals (a Warsaw skyline in a blue wave, yellow pop faces, readers with speech bubbles and an orange ribbon), shrubs and globe lamps line the green slope above, and a busker, a breakdancer, painters, a gold living statue and market stalls fill the square.
+- The Palace's night floodlight looks like the real projectors: a calm cream light rising from each terrace and fading upwards, the low wings dimmer than the tower, instead of an even orange glow. On the Blender-built Palace the light starts at each terrace where the real projectors stand.
+- The two small fountains by the Palace of Culture's main entrance stand in front of the portico's ends now, where they really are, instead of squeezed into the corners against the wall.
+- PAŁAC KULTURY I NAUKI in red neon over the Palace's main columns, lit at night.
+- The Jesuit church on Świętojańska, next to the Cathedral, is a whole new building from your photos (no more old block showing through): dusty pink plaster with cream pilasters, the stepped four-tier front with scroll buttresses, gold-ball pinnacles and a gold cross, the low wing with its statue niche, the pilastered side wall, and the tall tower with its green copper helm, lantern and onion cap, plus the small green turret on the roof.
+- Tamka 2, the Flisac apartment block by the Świętokrzyski bridge, is rebuilt like the real one: a light stone grid of big dark windows with copper blinds and a few loggias, shops at the foot behind dark glass with a coffee place (KAWOBIURKO) under a white canopy on the corner, KAROLEK and WINOSTORY along the street, five floors and then two stepped floors with green roof terraces (a big terrace on the corner, a glass pergola, planters and a lift core on top), and a gold fin screen on the courtyard side; its low garden block stands in the elbow.
+- The church beside it on Tamka is rebuilt from your photos: light cream plaster instead of brick, tall round-headed lattice windows with panels under them, a round window over the big arched porch, a green copper gutter line, and a slim copper spire at the corner.
+- Settings → Picture has an Experimental quality after Ultra: the sharpest picture the game can draw, with soft sun shadows, smooth edges and crisp roads, for testing on newer phones. It lasts for the session only and steps back to Ultra on its own if the phone can't keep up.
+- The power company's building at Wybrzeże Kościuszkowskie 41, on the corner of Tamka, is rebuilt from your photos: two sandstone wings meeting in a rounded corner with twelve bronze medallions on the curve, the tall glass stair tower with its round lantern, the corner block a storey higher, and the red ELEKTRON letters on the roof. Next to it the Academy of Fine Arts now has its cream-peach school under a dark zinc roof and the glass-and-cream new wing along its side.
+- Elektrownia Powiśle is rebuilt as the whole complex, like the real one: brick halls with tall arched windows in cream frames and lit shop windows, the turbine hall's Dobra gable in steel and glass with bulbs along its edges, the four stacks glowing blue at night, a glass roof over the passage, the new dark-glass office on Zajęcza on its arcade of shops and the low old wing on the embankment; and it is alive: beer tables under festoons in the passage, the ZWARCIE summer bar with umbrellas and deck chairs on the yard by Leszczyńska, café tables on a setts plaza by Dobra, and people sitting at them in the afternoon and evening.
+- The night club's drivers now race like the street racers: each has their own skill, they really overtake, take shortcuts, no longer drive through each other, and none of them is faster than your car.
+- The University Library rebuilt from F's photos: the copper front with its name and pages, the green glass vaults, ivy, the pink steel tower, the drums with a lookout, the glass dome, people walking in the roof garden, the grey villa with the glass spire next door and the lower garden's cascade and pool.
+- New driving controls: two see-through arrows in the bottom left corner steer, and the GAS and BRAKE pedals sit in the bottom right corner, always in the same place. A quick tap on an arrow steers a little and holding it turns all the way. The old slide-to-steer controls are still in Settings → Driving → Controls ("Slider").
+- Lane assist is now on for everyone: when you are not steering, the car gently holds its lane. You can switch it off in Settings → Driving.
+- St Alexander's church on Plac Trzech Krzyży is rebuilt from photos: a tall blank white drum on a stepped podium, an upper ring of arched windows and niches, a low green copper dome with a small cross, and a portico of six white columns at each end.
+
 ## 2026-11-12
+- During Ivan's shisha night no delivery job starts until he is home, and no other call comes while his offer or the night's last card is up.
+- Rivals in a race now drive a racing line: they brake before a bend and take it no faster than your own car could. Before, they flew through some corners at speeds no car can hold. In busy traffic they also wait less behind slow cars.
+- While Bartek's dead TESŁO is being towed no side job, ride or other call starts, from his offer until the car has stood ten seconds on its charger, and the result card closes when the car goes.
+- The city sounds more real: the day and night street, the rain, the river bank, the park, the squares and the courtyards have new recorded background sound.
+- The title screen now comes up a few seconds sooner when you open the game: the loading that used to sit behind a plain blue screen now happens behind the title.
+- During a bar crawl no delivery job starts until the night is over, and no other call comes while the crawl's last card is still up.
 - Dom Partii (Centrum Bankowo-Finansowe) at Rondo de Gaulle'a is rebuilt from your photos: the two white corner towers a storey over the front, the open colonnade with its glass lobbies and the balcony over it, rows of windows between stone piers, a frieze of small windows under the cornice, the PEPEO ŻUBR board, WISTULA and ROBUR on the roof, and a courtyard you can drive into with the wavy fountain glowing warm at night.
 - The boat race rings are wider now (24 m instead of 16) to suit the faster boats, and the jump ramps along the Powiśle bank sit closer to the ring before them, so you land well short of the next ring.
 - Your progress is safer: if the save file ever gets damaged, the game now keeps it, loads the copy from your last session and tells you, instead of quietly starting from zero.

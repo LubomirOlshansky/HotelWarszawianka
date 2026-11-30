@@ -17,6 +17,38 @@ It replaces the phone lines scattered over `QUESTIONS.md`, the plans and the thr
 **Build:** 11, commit `1d063882`, archived 2026-11-15; the upload waits for F's go. Last uploaded: TestFlight build 10 (2026-11-14).
 **Mac gate at the build's commit:** run 2026-11-15, see `docs/builds/build-11.md`: no red step beyond the known `pois` Q3, `streaming` (step limit) and a flaky `police soak`.
 
+## Proposal for F: the next build's top 20 (2026-11-30, architecture audit C3)
+
+The page has about 264 open lines and its own rule cuts a build at 15. The audit proposes one sitting
+of these 20, ranked by what a mistake costs a tester (launch, the save, streaming hitches, the Adreno
+shader, the night frame, the first minutes). **Nothing is removed until F decides**: "go" runs these
+20 and the rest stay open for later builds; F may also mark the rest accepted unseen (F's call, not
+the agent's). Ids are the rows below; where an id is used twice (3e, 3f, 3g, 15zy), the
+row is named.
+
+| Rank | Row | Why it is in |
+| --- | --- | --- |
+| 1 | 1 | a fresh install froze once at launch and was never reproduced |
+| 2 | 2 | an update over the old build must keep the save and the settings |
+| 3 | 3b | the save written when the app leaves (swipe home, kill, relaunch) |
+| 4 | 3e "Play two minutes, swipe home" | stats reach PostHog and `session_end` arrives: the only crash signal from phones |
+| 5 | 3a | cold and warm launch time after the landmark split and two weeks of buildings |
+| 6 | 1a | the opening flight: hitches on the first night and sunrise frames, grey blocks popping in |
+| 7 | 15zzopen | the story's opening on a fresh save with no DEV switch: what every new tester sees |
+| 8 | 14z | the quiet first kebab: the first 90 s of a fresh save |
+| 9 | 3 | the first ten minutes taking what is offered: do calls crowd or leave nothing to do |
+| 10 | 17 | three minutes across the map without stopping: late streets, holes, heat (about 50 buildings merged since) |
+| 11 | 6 | hard fences, the default: the collider rebuild at each sector load (TD-26) |
+| 12 | 16 | BENCH against build 11's numbers |
+| 13 | 15zm | the graphics levels on the iPhone 11, the Nothing (Adreno) and the 16 Pro Max |
+| 14 | 15zzsky | the night sky glow on walls: buildings still draw on the Nothing's lite shader |
+| 15 | 15zznhouse | the night houses on the three phones, the frame as before |
+| 16 | 15zznrank | the night ranks on the three phones, the towers at 20:00 and 23:30 |
+| 17 | 15zzsgn | the neon shader's back faces: no sign reads backwards |
+| 18 | 15zu | Android back: nothing closes the game, no "lost session" on relaunch |
+| 19 | 15zzdrift2 | a scene off the map (the stadium bowl) entered and left at High and Low |
+| 20 | 3tm | the phone button and handset, in every save's HUD |
+
 ## 1. Launch and the first minutes (3 min)
 
 | # | Do | Look for | From |
@@ -57,6 +89,7 @@ It replaces the phone lines scattered over `QUESTIONS.md`, the plans and the thr
 | 3tp | Open the phone and tap ZADANIA | the phone closes and the big QUESTS screen opens on the questlines; the map's back button returns to the game; the tiles' colours are our own (ŁUBER cyan, GŁODNO pink), no real app's look; the flag icon on the ZADANIA tile is clear | phone v2, #1138 |
 | 3tq | Open the phone, tap COTAM, write a line, send | the feedback card opens over the phone (keyboard does not hide the SEND button), the line arrives at the author as from Settings, closing the card leaves the phone open, and closing the phone with the card open puts the keyboard away; the speech-bubble icon on the COTAM tile is clear | phone cotam |
 | 3tr | DEV → Tajny klient on: win the race back to Kemal's once and lose it once (or --tajny=race on a Mac build). At Kemal's window tap the MLASK sticker onto the glass with your thumb in both grips; on the lost run tap for the high five; on a third run hold the HOLD × TO SKIP chip; once with "Spokojny obraz" on; once on the Nothing Phone | the window opens straight from the finish with no look at the railway; the first tap slaps the sticker (PLASK!, the buzz) and never skips; the queue walks in and Kemal's tears read at arm's length; the skip lands on PARAGON with the sticker counted; DALEJ goes to CO DALEJ? and the city and the car come back; on Android the scene runs smooth (about 6,000 flat rects a frame: note the fps on the BENCH card) | Tajny klient SZYBA, #1105 |
+| 3ts | Delete the app, install, launch with the sound on and play to the car without touching RADIO; then deliver one kebab where the customer's door is near another stand and pull in slowly | a station plays from the first drive (KEBAB FM by day), never silence with the radio Off; after the delivery no new order starts by itself until you drive about 25 m away, while NASTĘPNE still points at the next stand | kebab repeat and radio Off, #1071 |
 | 3tow | Wait for a rescue call to ring (WEZWANIE on the context button; a DEV build can call at once) and do not answer it; drive nose-first into a wall and keep pressing gas for about 8 s | POMOC DROGOWA takes the button with its toast while the call rings; tap it: the car is towed and WEZWANIE is back on the button; a second time, back off the wall instead: the tow button goes and WEZWANIE returns | PT-60 tow over a ringing call, #1034 |
 
 ## 2. Driving feel: Settings → Świat (6 min)
@@ -303,7 +336,7 @@ It replaces the phone lines scattered over `QUESTIONS.md`, the plans and the thr
 | 15zzflood2 | At night, drive Plac Bankowy → Zachęta (Królewska) → Plac Trzech Krzyży → Plac Zbawiciela | Plac Bankowy's palaces round the square, Zachęta, St Alexander's rotunda and the Church of the Saviour's front and towers glow warm cream like Bristol; windows still read; no plain house turned cream; on OLED nothing blows out to flat white; the frame and draw calls as before | floodlit stone (night plan C5 part 2) |
 | 15zzbridge | At night, drive Wybrzeże Kościuszkowskie under Most Świętokrzyski, then fly the HELI across the river beside it | the pylon reads cool white from its foot up and the cables as thin white lines fanning to the deck; the red light still on top; by day the cables look as before; the frame and draw calls as before | Świętokrzyski night (night plan C8) |
 | 15zzsky | At night and at 03:00, drive Rondo ONZ and the Palace, then fly the HELI over the centre; once more at dusk | towers keep a faint outline against the sky, lit windows still lead, no grey haze over the low houses and the blacks stay deep on the OLED screen; dusk looks as before; buildings still draw on the Nothing (lite shader); the frame as before | Sky glow on walls (night plan C3) |
-| 15zzcrown | At night, drive Rondo Daszyńskiego and fly the HELI past Warsaw UNIT and Skyliner | UNIT's WARTKA on its crown reads white, not red; Skyliner's NOSE AGENCY is a dim grey strip, not a lit sign; the frame as before | UNIT and Skyliner signs (night plan C4) |
+| 15zzcrownsign | At night, drive Rondo Daszyńskiego and fly the HELI past Warsaw UNIT and Skyliner | UNIT's WARTKA on its crown reads white, not red; Skyliner's NOSE AGENCY is a dim grey strip, not a lit sign; the frame as before | UNIT and Skyliner signs (night plan C4) |
 | 15zzprosta | By day and at night, drive Prosta and then Pańska past Prosta Office Center, then fly the HELI over it for 20 s, with the BENCH card open | the long glass slab with pale stone piers, the three lower stone bays on Pańska, the glazed atrium on the light roof; the tenements beside it unchanged; the frame stays near the street's usual | Prosta Office Center model |
 | 15zzpraga35 | By day and at night, drive Aleja Solidarności past Szpital Praski, then Jagiellońska past DOSiR "Prawy Brzeg", then fly the HELI over both for 20 s, with the BENCH card open | the hospital: the long pale crescent with the dark plinth, the tall arched centre windows and silver hip roofs; DOSiR: the two pale barrel halls, the red dormers and the green hall glazing; the neighbours unchanged; the frame stays near the street's usual | DOSiR and Szpital Praski models |
 | 15zzonz37 | By day, at dusk and at night, drive Grzybowska and Pereca past Atrium 2 and Apartamenty Pereca, then Prosta past the Mennica Legacy Tower west building, then fly the HELI over them for 20 s, with the BENCH card open | Atrium 2: white fins, dark glass faces, roof plant, office rows lit by the hour; Pereca: white flats with orange accents, warm windows; Mennica west: curved glass bands under the green roof; the Mennica tower and neighbours unchanged; the frame stays near the street's usual | Atrium 2, Mennica west and Pereca models |
@@ -311,6 +344,7 @@ It replaces the phone lines scattered over `QUESTIONS.md`, the plans and the thr
 | 15zzaktywa | By day and at night, drive Krucza from Żurawia to Wspólna past the Ministry of State Assets, turn into Wspólna past its entrance, then fly the HELI over it for 20 s, with the BENCH card open | the pale stone block with the dense window grid and the darker base, the long open courtyard, the set-back top floor and the red-pink roof edges; the Wspólna entrance with its canopy and flag; at night office rows lit by the hour and the two entrances warm; the Mercure and the white block to the east unchanged; the frame stays near the street's usual | Ministerstwo Aktywów Państwowych model |
 | 15zzgrzyb43 | By day and at night, drive Grzybowska from al. Jana Pawła II east past the Radysław Collection hotel, then Bagno past Atelier Residence to Zielna, then fly the HELI over both for 20 s, with the BENCH card open | the hotel: the long glass front, the green roof strip and the round crown at the east end, the parody hotel sign; Atelier: the white grid with orange panels, the stepped terraces on the north side and the dark glass tower at the east end; the PZU tower, PAST-a and the slabs across Bagno unchanged; at night hotel rooms and flats lit, the tall part's red lamps; the frame stays near the street's usual | Atelier Residence and Radisson Collection models |
 | 15zzcyfr | By day and at night, drive Królewska from Marszałkowska toward Krakowskie Przedmieście past the Ministry of Digital Affairs, with the Saxon Garden on the other side, then fly the HELI over it for 20 s, with the BENCH card open | the long pale stone range with the grey granite base and the regular window rows; the two lower entrance links with canopies and flags; the blind east gable; the roof plant; at night only a few low windows lit, the cool lamps along the base and both lobbies warm; the rounded Centrum Królewska tower to the west and the kindergarten behind unchanged; the frame stays near the street's usual | Ministerstwo Cyfryzacji model |
+| 15zzethnau | By day and at night, drive round Plac Trzech Krzyży past Ethos, then Nowogrodzka past Nautilus, then fly the HELI over each for 20 s, with the BENCH card open | Ethos: the pale stone block with the dense window grid, the dark glass ground floor, the glass atrium and green roof from above, the long roof light on the square side; Nautilus: the dark grey office with the narrow prow and the lighter wing; at night office rows and lobbies lit by the hour; St Alexander's church, the palace next to Ethos and the ranges round Nautilus unchanged; the frame stays near the street's usual | Ethos and Nautilus models |
 
 ## Answers F owes that are not looks
 

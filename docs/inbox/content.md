@@ -1,0 +1,199 @@
+# Inbox: Content: quests, story, jobs, calls, text, sound and the HUD
+
+Lines the change notes found and did not fix, folded on 2026-11-30 from `docs/changes/` (one line each: the
+note's date, its pull request, the line). Sorted into lanes by keyword, so a line can sit in the wrong
+lane: move it. A lane's thread takes from here: fix it (its change note says `fixed:`), move it to
+`docs/BACKLOG.md` as an item, or strike it as stale (`~~line~~ stale, date`). Rules: `docs/inbox/README.md`.
+
+## Open (190)
+
+- 2026-11-12 (#687): with the PRZYSTAŃ pill on, a call from Szymek taken inside the pill's 45 m leaves the pill up through the call, the offer and the way (a press does nothing then) until the grid; left as it was, the old script did the same
+- 2026-11-12 (#679): a debug run on the phone cannot say why a launch stalls (the log has no clock, and nothing is printed when the app loses the focus or is paused); the device run used a test-only patch of `boot.gd` for it (a clock line every 2 s from its own thread, frame gaps over half a second, focus and pause notices), kept at `/mnt/project-files/architecture/boot-diag.patch`, to be made a debug-only flag if a hang is reported
+- 2026-11-12 (#673): the boot scene's numbers on a phone need one device run (parked in QUESTIONS), and one look on the Mac, with the real renderer, at the title handing over to the game
+- 2026-11-12 (#676): the rain is F's pick of six takes (medium take 2), made a little lighter as F asked: highs 3 dB down above 5 kHz and 2 dB lower than the old rain (`sfx.gd` LOOPS: -3.7 dB, the file is quieter); to hear on the phone
+- 2026-11-12 (#670): the report's note and the after-crash note have not been looked at on a phone
+- 2026-11-13 (#731): St Alexander's north portico base is seen only from the west; a side flight is assumed on the east too
+- 2026-11-13 (#708): the ghost finger's hint shows two languages (Polish over English) in every layout; one language only is the rule
+- 2026-11-13 (#718): Elektrownia Powiśle phone look (the bulbs' size at night, the shop names' size) and a Mac shot pass
+- 2026-11-13 (#647): Experimental graphics, give each extra its own switch if one proves cheap and good on the phone (today all five turn on together)
+- 2026-11-13 (#723): on a słoiki run the hint "Spokojnie! Słoiki dzwonią" (the jars' stress over 55 %) takes the place of "Wyląduj i weź auto" while the player is in the air, more than 13 m from the door. The old script did the same; kept as it was
+- 2026-11-13 (#723): when a delivery ends the kit takes down only a card of its own, a press reaches the job only on its own card, and its card comes back when a card that covered it goes; the old script took down whichever card was up and heard every press. Seen only when two cards meet
+- 2026-11-13 (#694): next detail for the Blender Palace if it stays: the shaft top's balustrade posts, the theatre and cinema entrances' own porticos, the attic sculptures over the main entrance
+- 2026-11-13 (#693): the Pasaż Handlowy's courts are flat paving; the real ones have the escalators down into the underground passage
+- 2026-11-13 (#730): the minimap still takes a tap while the garage card is up (`hud.gd` `_input` stops for the settings card and the full map, not for the garage card), so the full map opens over the card; harmless since TD-20 (the game stays paused, and the card is there again when the map closes). A fix gives `hud.gd` one "a card covers the HUD" test for the garage card too
+- 2026-11-13 (#695): a wrong-way hop is one block; a one-way street of several blocks is not hopped as a chain (most of the centre's longer one-way streets)
+- 2026-11-13 (#738): on the Mac, next to Słoik's result card the radio host's bubble cuts off mid-word ("...I've g")
+- 2026-11-13 (#688): the M and K keys reach a card of the kit only through `jobs.primary()` and `jobs.secondary()`, which name the round-up; the kit's other activities' cards have no key at all (they had none before the kit either). It goes when `jobs.gd` moves to the kit (tech-debt TD-1)
+- 2026-11-13 (#735): `hud.gd` still has `pill_free()`, which no script calls since the context button got its ranks (`pill_free_for`); `fakes.gd` has a switch of the same name
+- 2026-11-13 (#690): with the job's log on, turning down Zuzia's call prints `trend job: DESKA call declined (dock)` (the line is the DESKA call's, and the coffee run's order is a call too); the old script printed the same; a log line only
+- 2026-11-13 (#690): several of the job's result lines in the log (`trend job: delivered ...`) print whether the job's log is on or not; as in the old script; left
+- 2026-11-13 (#690): Mrożulo's grade (7,5 to 9,5 MLASKA) is drawn from a generator the job seeds from the clock, so two test runs of the same build print another grade; the pay does not depend on it
+- 2026-11-14 (#760): the corner pivot (build plan item 2, point 6) fires once or twice in 99 km of route set A; whether it is wanted at all is for the phone A/B
+- 2026-11-14 (#781): CLAUDE.md still says "New test flags are parsed in `main.gd`"; the change to `dev_flags.gd` waits for F's yes in its own PR
+- 2026-11-14 (#741): spires are plain needles and the scrolls stepped boxes; the back and sides are plain; no floodlights
+- 2026-11-14 (#779): each fixed place costs 1 m ground sub-cells (695 -> 1282 cells city-wide); a coarser sub-cell for these profiles would let the rest in for less
+- 2026-11-14 (#768): how the slider with the new pedals feels on the phone (pedal size, the strip hint beside HAMULEC)
+- 2026-11-15 (#802): the white entrance portal and the name on the shaft are not built; the antennas' exact spots are a guess from the ortho
+- 2026-11-15 (#868): eight small religious-tagged outlines no list named stay plain blocks (presbyteries 394, 2197, 6054, 10100; monastery wings 3049, 5803; unnamed 1000, 10482), left for street passes
+- 2026-11-15 (#863): the First steps list has no place on the map yet; step 4 (one map list) reads `first_steps.gd rows()` for it
+- 2026-11-15 (#842): the final's start marker (`set_minimap_final`) had not been drawn since the main line's star took its place; it is kept in the registry, not drawn
+- 2026-11-15 (#810): the rescue's result card (URATOWANI / ZA PÓŹNO) has no put-back if something else takes it down (the kit's put-back is for cards of the run shown with `show_card`; the line shows it itself)
+- 2026-11-15 (#810): a run started past the director (a questline's meeting, a test flag) can still be up beside another; the ✕ then takes the first in the director's order, which may not be the one whose status line shows
+- 2026-11-15 (#790): the plans in flight were reviewed a second time (docs/design/tech-plans-review-2.md); the order from here is in its section 10, in `city-objects-plan.md` section 5.1 and in the order of `tech-debt.md`
+- 2026-11-15 (#790): main's map cannot be made again from the raw data, also after #778 (28 of 70 keys differ from scratch); with main as the base (F, 2026-11-14) a map change is a guarded pass on main's file and the data is frozen until a re-stamp after the demo (tech-debt TD-25)
+- 2026-11-15 (#858): the numbers (30 s, 0.7, 120 s, 4 spots within 600 m) are first guesses; tune them on the phone (PHONE-CHECK 10b)
+- 2026-11-15 (#806): NOWA GRA does nothing visible when the old save's copy cannot be made (the player is not told why)
+- 2026-11-15 (#862): 35 m reach, the 550 m home areas, the 120-280 m call-out spot and the 4 s rest after a card are first guesses; tune them on the phone (PHONE-CHECK 10c)
+- 2026-11-15 (#862): the RYWALE card sits behind the map's ≡ button; the one map list (step 4) should show it at once, and step 6's hints should point at it
+- 2026-11-15 (#862): respect is now a score only; the critique's point 8 (hide it in the beta or give it a use in the garage) is open
+- 2026-11-15 (#835): Grodzka and Nowy Zjazd are drawn 3.25 m wide, about half the real width; widening them is a map change (a guarded pass), not done here
+- 2026-11-15 (#846): nothing new
+- 2026-11-15 (#855): under `typed` the two `removed` fragments (3.5 m each, by the Vistula and in Powiśle) are not drawn and stop colliding, as their row says; classic draws them
+- 2026-11-15 (#826): main.gd's other 12 `activities.add` call sites are still wired by hand (b2 to b12, docs/design/wiring-out-of-main.md)
+- 2026-11-15 (#843): main.gd's other 11 `activities.add` call sites are still wired by hand (b3 to b12, docs/design/wiring-out-of-main.md)
+- 2026-11-15 (#871): main.gd's other 10 `activities.add` call sites are still wired by hand (b4 to b12, docs/design/wiring-out-of-main.md)
+- 2026-11-15 (#820): "under 6,000 lines" for main.gd needs more than (b): the city's own systems (phase 2), TD-1's end and the flag reads TD-4 (a) left
+- 2026-11-16 (#899): only the phone shows the bouncer card and a clean frame-time number (PHONE-CHECK 18 and 19)
+- 2026-11-16 (#898): the light garden's arches stood on the kiosk end of the walk and the dandelions among them; F's aerial line shows dandelions first, then the flowers. Re-laid; the two far dandelions on the Palace walk are gone.
+- 2026-11-16 (#901): the NEXT card repeats the nearest First step that the list shows below it (kept on purpose, it is the one to tap)
+- 2026-11-16 (#890): store docs still said "no network code / no INTERNET permission" and the old iOS bundle ID; fixed in docs/store
+- 2026-11-16 (#900): Godot has no call for an Android phone's maker, only its model code; the dashboard shows that code
+- 2026-11-16 (#909): the ground is paved, but nobody strolls yet (the people are standing and sitting figures); walkers would be the crowd system's (crowds.gd) job
+- 2026-11-16 (#879): main.gd's other 9 `activities.add` call sites are still wired by hand (b5 to b12, docs/design/wiring-out-of-main.md)
+- 2026-11-16 (#888): main.gd's other 8 `activities.add` call sites are still wired by hand (b6 to b12, docs/design/wiring-out-of-main.md)
+- 2026-11-16 (#895): main.gd's other 7 `activities.add` call sites are still wired by hand (b7 to b12, docs/design/wiring-out-of-main.md)
+- 2026-11-17 (#915): Mirek's garage is 4 km from the start (QUESTIONS: a second garage or Mirek's van near the start?)
+- 2026-11-17 (#917): the old one list's code in quest_lines.gd has no reader (tech-debt TD-29)
+- 2026-11-17 (#917): QUESTS reopens on its first tab each time the map opens; whether it should remember the last tab is in QUESTIONS
+- 2026-11-17 (#921): places.json has 79 places while `places.json`'s `_about`, `notebook.gd` and the old site said 72; the site now says "more than 70"
+- 2026-11-17 (#920): the cinematic moments (the opening flight, "look at" shots) still fly at the 30° angle and the top-down view snaps back in when they end
+- 2026-11-17 (#920): the aerial view (260 m) draws far more than the 80 m view; its frame on the phone waits for PHONE-CHECK 7d
+- 2026-11-19 (#950): the fast game clock (30x, 1 day = 48 min, F's pick 2026-11-19) with the light following the hour, sunrise and sunset from the real date, a longer golden hour, no Live mode, a turnable watch on the map clock: next pull request
+- 2026-11-19 (#958): weather by the season (F, later): the clock already knows the date
+- 2026-11-19 (#955): the Kukuryźnik's horn should be a biplane buzz (a recorded sound; needs F's yes for a paid sound generator)
+- 2026-11-19 (#949): not checked in the running game yet, only by reading the code; the first look is on the phone
+- 2026-11-19 (#933): which end of the pavilion is the real mouth is a guess from the map (look check on the phone)
+- 2026-11-19 (#945): only the phone can show the extra loading time (about 1-2 s on a fresh save, estimated) and whether the first frames are clean (PHONE-CHECK line 1a)
+- 2026-11-19 (#945): open (F's call): a shorter flight than 12 s, with the host's line retimed
+- 2026-11-19 (#930): none
+- 2026-11-19 (#939): none
+- 2026-11-19 (#956): guest figures that stand still (the food queues) keep swinging their legs, as every pedestrian slot does
+- 2026-11-19 (#960): on a RenderingDevice a buffer write made inside `buffer_get_data_async`'s answer is accepted and lost (Godot 4.7.2, Mobile): `panel_states.gd` defers its writes
+- 2026-11-19 (#957): main.gd's other 6 `activities.add` call sites are still wired by hand (b8 to b12, docs/design/wiring-out-of-main.md)
+- 2026-11-20 (#980): the market has no sound yet (carousel music, the crowd's murmur)
+- 2026-11-20 (#966): phone check owed for the skaters' plaza (PHONE-CHECK 15za)
+- 2026-11-20 (#979): Mac step 1 is still owed a test on an M2 MacBook Air (the Auto pick there is High x2 with MSAA 4x; tested on the M4 Pro only)
+- 2026-11-20 (#989): shots of the fog edge, the pill and the time card still owed (PHONE-CHECK 15zk)
+- 2026-11-20 (#983): no faces yet for the generic customers (słoik, trend job, rescue passengers) and Glon (a shop, not a person); Kebonafide's hoodie has a star, not a K
+- 2026-11-20 (#962): the Docks (Port Praski's east part) are a hoarding only; build them when they stand
+- 2026-11-20 (#985): the lifetime taxi earnings are kept for an online leaderboard (`keep.podwozka_earned`, `podwozka_best`, `podwozka_best_streak`; `Rules.account` is the row); the leaderboard itself (server, nickname, anti-cheat, privacy) is not built: add "Online taxi leaderboard" to the backlog
+- 2026-11-20 (#985): the 26 stories' `ask`, `answers.say` and `reply` texts are not shown any more; their tips and outros still are. A pass could cut the stories' lines to 40 characters or fold the question into the third line
+- 2026-11-20 (#967): main.gd's other 2 `activities.add` call sites are still wired by hand (b11 and b12, docs/design/wiring-out-of-main.md)
+- 2026-11-20 (#972): main.gd's last `activities.add` call site is still wired by hand (the rescue line, b12, docs/design/wiring-out-of-main.md)
+- 2026-11-20 (#963): main.gd's other 4 `activities.add` call sites are still wired by hand (b9 to b12, docs/design/wiring-out-of-main.md)
+- 2026-11-20 (#964): main.gd's other 3 `activities.add` call sites are still wired by hand (b10 to b12, docs/design/wiring-out-of-main.md)
+- 2026-11-21 (#994): Formspree's free plan has a monthly limit of submissions; if the signups grow past it, move the signup to the Worker (site/worker.js) with a KV list
+- 2026-11-21 (#994): the in-game card's layout was written without a Godot or a phone to look at; check it at the phone's sizes (PHONE-CHECK) and on the Mac
+- 2026-11-21 (#1001): Cloudflare Email Routing's destination (aroundwarsaw@gmail.com) must stay verified, or the form mails silently fail (the rows are still kept in D1)
+- 2026-11-21 (#997): the stats could not tell F's own devices from players (now a DEV switch and `test_device`)
+- 2026-11-21 (#1000): the grass slope round the Arka is bare (no shrub rows); the kiosk beside the stairs is a plain box
+- 2026-11-21 (#991): only four hoardings on the map (21 m, eight banners); the W10 street sweeps add more
+- 2026-11-22 (#1014): not run on a device or in Godot from the cloud; needs the phone rows 15zw and 15zx
+- 2026-11-22 (#1011): rescue calls near the edge have fewer places now (their pad went from 40 to 80 m); watch on the phone that no job runs dry in a corner district (Wola west, Praga east; row 15zs)
+- 2026-11-22 (#1016): Spacer mode holds every call and every in-person greeting, so a player in Spacer never discovers the questlines (F was in Spacer when no calls came)
+- 2026-11-22 (#1008): the pasaż's decorations are always on; take them down after 6 January when the seasons plan (S0) lands
+- 2026-11-22 (#1008): the drone flyover take of the pasaż waits for the Mac (after the Jarmark takes)
+- 2026-11-22 (#1004): the privacy page used to tell people to write on Telegram for deletion requests; it now points to the Support page only
+- 2026-11-23 (#1017): session_end.minutes_played counts the whole launch after each background/resume (play_stats, owned by #1013/#1015); FOCUS_OUT ends a session too (Control Center)
+- 2026-11-23 (#1017): the friend's in-person card is not owned (story_quests.gd): its 45 s timeout can hide another call's card
+- 2026-11-23 (#1017): the garage card can open during non-job activities (tours, rave, shisha); a Leżak depot passed slowly ends a ringing rescue call
+- 2026-11-23 (#1039): the privacy policy still says the feedback card is in Settings → Dźwięk; it moved to the top of the first settings tab
+- 2026-11-23 (#1039): docs/support.md says the game makes no network connections; it sends opt-out anonymous stats since #997
+- 2026-11-23 (#1030): the signup stored the country already, but the language was empty (the page never sent it); the Worker now stores the browser language (from the page, else the Accept-Language header) and puts city, region and timezone into `meta`, so they show in the notification mail and the admin CSV. No new fields for the visitor, no migration. Needs the site deploy (F's word) to go live.
+- 2026-11-24 (#1052): no WebKit in the cloud, so mobile Safari was checked only by Chromium phone emulation (iPhone 13, Pixel 7, 1440 desktop; no sideways scroll)
+- 2026-11-24 (#1044): the trend job's own calls still wait while WEZWANIE waits (`call_waiting`)
+- 2026-11-24 (0e8cba4c): 15 minutes hands-off brought one friend's call, two rescue calls and two ride requests (one run): rescue calls reset the friends' call gap, and an unanswered call waits 300 s; a pacing call for F
+- 2026-11-24 (#1051): the pass's cost on the iPhone at High is still unmeasured (PHONE-CHECK 15zzm)
+- 2026-11-25 (#1069): the metro entrances at Rondo Dmowskiego must be realistic and very well modelled (BACKLOG "NEXT, Thursday 2026-11-26", the underpass entrances item)
+- 2026-11-25 (#1069): (BACKLOG was edited directly because the task asked for it; the fold should drop this note's duplicate line)
+- 2026-11-25 (#1058): PT-56, Pani Gienia runs the table in one turn after her late switch (parked in QUESTIONS)
+- 2026-11-25 (#1058): (CHANGELOG, BACKLOG and ROADMAP were edited directly in this pull request because the task asked for it; the fold should drop this note's duplicate lines)
+- 2026-11-25 (#1059): Pani Gienia is now easier than the sommelier for a decent player while her stake (150 zł) is the highest; the feel test on the phone decides (PHONE-CHECK 15zzk)
+- 2026-11-25 (#1059): (CHANGELOG and BACKLOG were edited directly in this pull request because the task asked for it; the fold should drop this note's duplicate lines)
+- 2026-11-25 (#1070): padel_match.gd still draws with its own copies of the pixel helpers (tech-debt TD-30)
+- 2026-11-25 (#1070): sfx.gd has no `crowd_murmur` or `fan_chant`; the pub's bed carries the regulars under pong for now
+- 2026-11-25 (#1060): wild boars (dziki) walking the city, a later idea from F (BACKLOG "Wild boars in the city")
+- 2026-11-25 (#1060): (BACKLOG and ROADMAP were edited directly in this pull request because the task asked for it; the fold should drop this note's duplicate lines)
+- 2026-11-26 (#1128): two Codex builds in parallel used up the ChatGPT Plus 5-hour limit in 14 minutes (one build is about 8% of the weekly limit)
+- 2026-11-26 (#1117): the dial still draws the old green stretch; the 0.12 s green is drawn as its own band only in a follow-up
+- 2026-11-26 (#1117): whether 0.12 s can be hit with a thumb in first gear is for the phone (widen first gear's to 0.18 s if not)
+- 2026-11-26 (#1085): street-list palettes (Old Town, Nowy Świat, Powiśle, Tamka, Aleja Jana Pawła II) still live in map_builder.gd (TD-37)
+- 2026-11-26 (#1089): the stand is drawn in flat rects like the pub; the plan's Codex sprites for the spit and Kemal, and its touch targets and haptics, want a look on the phone
+- 2026-11-26 (#1089): the stand is ready for the Tapczan crawl's kebab leg (the tipsy sway on the pour) and Kebabulo's MLASK job; neither uses it yet
+- 2026-11-26 (#1107): flights tagged n=40 on 4-8 m ways at Rondo ONZ and Ratusz (1628) count both the open and the covered part; the drop is capped by the run
+- 2026-11-26 (#1087): the Niecała 7 garden court and lawn behind the arc, and the neighbours' ground-floor shops, are not built yet
+- 2026-11-26 (#1113): the drag's own rework (five gears, a real Tadek, four nights), the raid's chasers and the searchlight raid 2 are still open (critique-night-quest.md)
+- 2026-11-26 (#1115): the warm-up shows once a session (not saved), so a returning player sees it again after a restart; a saved "taught" flag needs an owner in the save
+- 2026-11-26 (#1105): added: the FAN and SELFIE beats in `palm_tasting.gd`: the ask, his yes, one flash (soft under calm) and the instant print on the RECENZJA card.
+- 2026-11-26 (#1105): the kebab stand is still at 216 rows; it could get the same 2x detail pass.
+- 2026-11-26 (#1105): on a weak Android, the scene's frame rate (about 3,000 flat rects drawn a frame, up to ~5,000 under the MLASK's rays) needs a check.
+- 2026-11-26 (#1097): the scene is flat rects like the stand; Codex sprites for the three figures, the Palm and the close-up face want a look on the phone, with the skip chip's hold and the haptics
+- 2026-11-26 (#1097): the MLASK has no sound of its own yet (it uses the hud's tick and win cues); the sound phase makes the 2-second sting
+- 2026-11-26 (#1110): internal ids (podwozka_*, the "tygram" stage, save keys) keep the old spelling on purpose so saves and flags still work
+- 2026-11-26 (#1112): COTAM (the messenger's inbox) is only a greyed tile, not built
+- 2026-11-26 (#1112): the ride app's own look and the "add activity" food delivery app of BACKLOG item A are not built; ŁUBER is the existing PODWÓZKA request
+- 2026-11-26 (#1099): the city page "zielona-metamorfoza-placu-obok-ronda-dmowskiego" is blocked from the cloud; sizes are from the renders
+- 2026-11-26 (#1091): the crossfader on keys (1.5/s) can skip the judged blend if held from its start; touch is not affected (Mac and checks only)
+- 2026-11-26 (#1091): the two people who walk to the bar on a cold floor slide without walking and overlap others
+- 2026-11-26 (#1091): the view's rect budget raised 1100 → 1500 for the light (1,443 at most, cue of mix 2, hot band); only the phone can show whether that costs a frame (one canvas, 3D off)
+- 2026-11-26 (#1088): the bass-cut drop (hold and release on the phrase) is left for later, after F has played the set (docs/design/smola-decks.md section 12 point 2)
+- 2026-11-26 (#1119): taxi_stories.gd and jarmark_rides.gd have no call site we could trace (maybe unreachable)
+- 2026-11-26 (#1096): Google Street View reference tool tested live (key restricted, 300/day cap, budget alert set)
+- 2026-11-27 (#1131): TD-39, the club, the lounge, the padel hall and THE TAPCZAN still OR'd by hand in main.gd beside the new venue owner (venues.gd); each moves when its own thread next touches it
+- 2026-11-27 (#1131): (fixed) the drift's own smoke at render_priority 0 never showed; the stadium's tyre marks lay a quad apart along the path, so the trail is gapless
+- 2026-11-27 (#1131): main.gd's `_build_*` ratchet is at 1,613 of 1,613 with no headroom (the drift stadium joins in one line through `venues.join`); the next build line must move code to its owner or make room first
+- 2026-11-27 (#1158): the drift event has no own sounds yet (the call is the friend-call ring; KONTAKT, UCIEKASZ! and PREZENT! are silent), as the stadium's flame and crowd sounds before it
+- 2026-11-27 (#1158): the garage card holds two rows of paints; the "Bokiem" prize shows only once won, then the row is six across, so each name has less room (ellipsis on long names)
+- 2026-11-27 (#1158): main.gd STORY_BLURBS has no room under the `_build_*` ratchet; the event sets its own map blurb (drift_tracks.json "blurb")
+- 2026-11-27 (#1148): Low and Medium draw one step coarser, so a board's texel there is about 1.9 render pixels (2.7 at High)
+- 2026-11-27 (#1148): the paddock tent and the inflatable can's sponsor print from drift-narodowy.md section 6 are not built (the can is a plain Turbo Tur orange)
+- 2026-11-27 (#1141): the Bawarka keeps Darek's livery whatever the paint; whether paints should apply to it is F's call (parked)
+- 2026-11-27 (#1142): the terrace's paved area round the arch reads as one flat tan patch in the city shot (map plaza, not the model); worth a look in the next Muranów pass
+- 2026-11-27 (#1136): note: free swings (the serve, no booked tap) log q 1.00 and never count as clean, as designed
+- 2026-11-27 (#1144): nothing
+- 2026-11-27 (#1138): COTAM (the messenger's inbox) is only a greyed tile, not built
+- 2026-11-27 (#1138): GŁODNO offers the nearest kebab place and pins it; a real delivery order from the app (pick-up, then drop-off) is not built
+- 2026-11-27 (#1138): the GŁODNO name is a first guess (F can rename it in dialogue.json group phone_hub)
+- 2026-11-27 (#1140): the phone's app icons are drawn shapes; generated art (Codex) loads from art/phone_icons/<key>.png when the files are in, with the drawn glyph as the fallback
+- 2026-11-27 (#1140): COTAM is a form, not a messenger inbox; a real inbox (characters texting the player) is still unbuilt
+- 2026-11-27 (#1143): the icons are 256 px, so on a very large screen they are scaled up from pixel art; fine at phone size
+- 2026-11-27 (#1139): the icons are drawn shapes (no art yet); real icon art could replace them later
+- 2026-11-27 (#1139): no unread badge on ZADANIA yet (F's mockup shows one)
+- 2026-11-27 (#1121): the night bar is hidden during the meet talk and the raid, Lena's subtitle stays up during the tell, "PSY! Zwijamy się!" never shows in the run (not done here)
+- 2026-11-27 (#1159): Google's 3D view gave no usable top views; the plans follow the map outlines and GUGiK
+- 2026-11-28 (#1178): the 272 older specs have no volumes table; each refit owes one
+- 2026-11-28 (#1189): the player stands 20 units from Kebabulo, not the critique's ~16: at 16 their heads touch and the player's head covers Kebabulo's face in the fan beat.
+- 2026-11-28 (#1189): the drumroll is WIDE (Zbyszek speaks it and is off-frame in MEDIUM); the critique names shot sizes only for IN, HELLO, VERDICT, GRADE, CHEW and MLASK.
+- 2026-11-28 (#1189): in MEDIUM at 19.5:9 a shop door sits right behind Kebabulo's brim and makes the brim look longer; MEDIUM's framing has a lot of façade above the heads (the bubble uses it).
+- 2026-11-28 (#1181): the V struts under the eave and the east concourse mural are not modelled yet
+- 2026-11-28 (#1167): the map edge at z = 1736 m crosses the site, so the south side faces the map's end
+- 2026-11-28 (#1160): the waits for the worker (quit and jump) share one helper now, which prints "still waiting" every 10 s
+- 2026-11-29 (#1205): added: "the city reacts" from story plan v3, words only: two KEBAB FM host lines (radio_host `mlask`, about one host line in four after chapter 1), five "seen again" lines and one passer-by line (dialogue.json `story_seen`), at most once a session each, by bubble through the chatter budget, never a card or a call
+- 2026-11-29 (#1205): the plan puts Bartek "at a charger, 3 %", but there is no charger on the map, so he waits at the Plac Zbawiciela beer line instead. Mati (chapter added after the plan) gets Mazowiecka by night
+- 2026-11-29 (#1207): added: the story's ending from plan v3 ("Story 5/5: dawn dedication, end card, +150 respect"): one card at the first free moment after the last chapter, saved as [intro] `qdawn` so it comes once, with the host's line on the ticker when a station is on
+- 2026-11-29 (#1200): added: the call back rings once per mark: turned down or not answered, the mark goes and the friend's own clock is back (no repeated calls)
+- 2026-11-29 (#1200): the call back follows the friend's own hours (padel 8-22, the night lines at night); outside them it waits for them, as every call does
+- 2026-11-29 (#1195): added: type B lines (matcha 31 zł, vinyl 89 zł, pyzy 19 zł) with the buy card; NA ZESZYT when too poor still ticks
+- 2026-11-29 (#1195): the vinyl should also give a radio track (plan v3, "gives a track"); not built
+- 2026-11-29 (#1216): nothing new
+- 2026-11-29 (#1203): added: one line per chapter in story_arc.json `napkin`, written once (save key `qnap_<id>`): a replay or a gold after a silver never writes it again, and a chapter done on an old save shows its line in HISTORIA without a note
+- 2026-11-29 (#1203): the napkin has no page of its own yet (MOJA WARSZAWA's first page in plan v3, PR 4's napkin page); until then the friends' lines live in HISTORIA and the city lines in the "LISTA n/14" notes
+- 2026-11-29 (#1214): added: notebook_page.gd section `napkin` (first of the extra sections, shown once chapter 1 handed it over): every line's title, a gold stroke through a crossed-off one; its card has the friend's line and the day, or the hours, place and price (napkin.json `cards` `page_*`); MIN_W 572 -> 620 pt for 13 chips at 44 pt; settings_panel `notebook_napkin`
+- 2026-11-29 (#1214): the plan wants the napkin as the notebook's first page; it is the first extra chip after the nine chapters for now (moving it before them reorders the chips' indices); parked
+- 2026-11-29 (#1219): Part B of the night build plan owes the kit calls the specs now name (`kit_night`, `kit_edge_line`, `kit_crown_band`, `kit_lobby`, `kit_aviation`, `kit_flood`) and the closeups row "dead of night" with its clock flag
+- 2026-11-29 (#1201): added: the full map's goal line names the next chapter and its friend ("Rozdział 2: Padel na Desce · Kuba"); a chapter with no place says who will call
+- 2026-11-29 (#1210): nothing new
+- 2026-11-29 (#1212): added: napkin.json `gives: "track"` and `gives_note` on the vinyl line; napkin.gd `_give` opens radio.gd's lowest locked PÓŁNOC FM track once, at the tick (the radio's own toast names it); with every track open the line still ticks, with no extra words
+- 2026-11-29 (#1212): nothing new
+- 2026-11-30 (#1231): Dom Poselski is an office block; washed with floodlight it read as a cream outline round lit panes, so it stays unlit (the plan listed it)
+- 2026-11-30 (#1237): phone check owed: 15zznbal (the 03:00 look on the iPhone 16 Pro Max, the Samsung A56 and the Nothing)

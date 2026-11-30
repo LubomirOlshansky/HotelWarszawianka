@@ -9480,6 +9480,403 @@ func _aktywa_entrance(u: float, public_entry: bool) -> void:
 		_ns4a_flag(top, Vector3(fly.x, 0.0, fly.y), 0.93, 0.60)
 
 
+# --- Ethos, Plac Trzech Krzyży (docs/landmarks/specs/ethos.md) ---
+
+const ETHOS_OUTER := [
+	Vector2(-93.7, 477.8), Vector2(-91.0, 474.5), Vector2(-86.7, 472.0),
+	Vector2(-81.7, 470.8), Vector2(-76.5, 471.2), Vector2(-70.7, 474.4),
+	Vector2(-67.0, 471.7), Vector2(-44.8, 470.1), Vector2(-43.5, 489.5),
+	Vector2(-31.4, 491.4), Vector2(-27.0, 553.7), Vector2(-38.5, 554.4),
+	Vector2(-57.6, 554.8), Vector2(-88.6, 486.4), Vector2(-81.4, 484.3),
+]
+const ETHOS_WALL := Color("#d6c6a9")
+const ETHOS_BASE := Color("#41474a")
+const ETHOS_FRAME := Color("#242e38")
+const ETHOS_GLASS := Color("#587080")
+const ETHOS_ZINC := Color("#9ba9b0")
+const ETHOS_PODIUM := 13.2
+const ETHOS_DECK := 25.3
+const ETHOS_GARDEN := 22.5
+
+
+func _build_ethos(site: Dictionary) -> void:
+	var outer := PackedVector2Array(ETHOS_OUTER)
+	var main := outer.slice(0, 9)
+	main.append_array(PackedVector2Array([
+		Vector2(-54.0, 489.5), Vector2(-60.9, 501.5), Vector2(-57.4, 525.0),
+		Vector2(-41.6, 527.0),
+	]))
+	main.append_array(outer.slice(11))
+	var garden := outer.slice(8, 12)
+	garden.append(Vector2(-46.5, 489.5))
+	var court := PackedVector2Array([
+		Vector2(-54.5, 491.5), Vector2(-47.4, 491.2), Vector2(-44.9, 524.7),
+		Vector2(-55.8, 523.0), Vector2(-59.3, 501.6),
+	])
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var podium := _g + ETHOS_PODIUM
+	var deck := _g + ETHOS_DECK
+	for i in outer.size():
+		var a := outer[i]
+		var b := outer[(i + 1) % outer.size()]
+		var out := _out(outer, a, b)
+		var base_top := _g + (8.4 if i in [0, 10, 12, 13, 14] else 4.5)
+		_wall(a, b, _g - 0.65, base_top, out, ETHOS_BASE)
+		_wall(a, b, base_top, podium, out, ETHOS_WALL if i != 9 else ETHOS_BASE)
+		_srodmiescie_office_wall(a, b, out)
+	_cap(outer, podium, Color("#74777a"))
+	_prism(main, podium, deck, ETHOS_WALL, Color("#a49f94"))
+	_prism(garden, podium, _g + ETHOS_GARDEN, ETHOS_BASE, Color("#66686a"))
+	_ethos_roof(outer, court)
+	_ethos_elevations(outer, main, garden)
+
+
+## A shallow oriented collision box on the solid side of a street wall.
+func _srodmiescie_office_wall(a: Vector2, b: Vector2, out: Vector2) -> void:
+	var inset := (b - a).normalized() * 0.025
+	var depth := out * 0.26
+	var ring := PackedVector2Array([a + inset, b - inset, b - inset - depth, a + inset - depth])
+	var foot := minf(_collide_foot(a), _collide_foot(b))
+	_collide_span(ring, foot, foot + 7.0)
+
+
+## The set-back metal light, screened plant, glazed atrium and planted wing.
+func _ethos_roof(outer: PackedVector2Array, court: PackedVector2Array) -> void:
+	var deck := _g + ETHOS_DECK
+	var width := kit_front(outer[12], outer[13])
+	var eave := deck + 0.16
+	var ridge := _g + 28.4
+	var low := PackedVector2Array([_w(3.2, 0.7), _w(width - 2.1, 0.7)])
+	var high := PackedVector2Array([_w(3.2, 6.6), _w(width - 2.1, 6.6)])
+	var a := Vector3(low[0].x, eave, low[0].y)
+	var b := Vector3(low[1].x, eave, low[1].y)
+	var c := Vector3(high[1].x, ridge, high[1].y)
+	var d := Vector3(high[0].x, ridge, high[0].y)
+	var normal := (d - a).cross(b - a).normalized()
+	_quad(a, b, c, d, normal if normal.y > 0.0 else -normal, ETHOS_ZINC)
+	_wall(high[0], high[1], deck, ridge, _b, ETHOS_ZINC.darkened(0.35))
+	_tri(a, d, Vector3(d.x, eave, d.z), Vector3(-_a.x, 0.0, -_a.y), ETHOS_ZINC.darkened(0.22),
+			Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, ridge - _g)
+	_tri(b, c, Vector3(c.x, eave, c.z), Vector3(_a.x, 0.0, _a.y), ETHOS_ZINC.darkened(0.22),
+			Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, ridge - _g)
+	_kbox(6.0, 18.2, 8.5, 15.7, deck, deck + 1.45, Color("#777f83"))
+	_kbox(25.0, 46.4, 6.9, 9.1, deck, deck + 1.30, Color("#a6adb0"))
+	_kbox(9.0, 15.0, 10.0, 15.0, deck + 1.45, deck + 2.35, Color("#a6a8a6"))
+	kit_front(outer[6], outer[7])
+	_kbox(0.8, 19.0, 8.7, 11.6, deck, deck + 1.5, Color("#777f85"))
+	_kbox(3.2, 18.8, 5.9, 7.5, deck, deck + 0.83, Color("#adb1b3"))
+	_kbox(9.0, 19.8, 3.6, 5.0, deck, deck + 1.20, Color("#91999d"))
+	var short_light := PackedVector2Array([
+		Vector2(-85.5, 485.4), Vector2(-66.7, 482.8), Vector2(-65.9, 490.5),
+	])
+	_frustum(short_light, deck, short_light, deck + 1.9, ETHOS_ZINC.darkened(0.26), ETHOS_ZINC)
+
+	var glass_y := _g + ETHOS_PODIUM + 0.07
+	_cap(court, glass_y, Color("#283e58"))
+	for i in range(1, 9):
+		var t := float(i) / 9.0
+		var left := court[0].lerp(court[3], t)
+		var right := court[1].lerp(court[2], t)
+		kit_front(right, left)
+		_cap(_rect(_front_w * 0.5, 0, _front_w * 0.5 - 0.1, 0.08), glass_y + 0.04, Color("#5b6870"))
+	kit_front(outer[9], outer[10])
+	var garden_y := _g + ETHOS_GARDEN
+	_cap(_rect(44.5, 5.2, 16.0, 4.0), garden_y + 0.06, Color("#626949"))
+	_cap(_rect(21.1, 5.2, 7.0, 4.0), garden_y + 0.06, Color("#806b63"))
+	_cap(_rect(8.0, 5.2, 5.8, 4.0), garden_y + 0.06, Color("#50585c"))
+
+
+## The square's three punched rows, Książęca's five rows and the garden glazing.
+func _ethos_elevations(outer: PackedVector2Array, main: PackedVector2Array,
+		garden: PackedVector2Array) -> void:
+	var light := Color("#ffd6a0")
+	var width := kit_front(outer[13], outer[12])
+	kit_night("public_dark", ETHOS_DECK)
+	var square_rhythm: Array = []
+	square_rhythm.resize(29)
+	square_rhythm.fill(1.0)
+	square_rhythm.push_front(-0.65)
+	square_rhythm.push_back(-0.65)
+	var cols := kit_rhythm(0.5, width - 0.5, square_rhythm)
+	var rows := [_g + 10.2, _g + 14.35, _g + 18.5]
+	kit_casements(cols, rows, 2.35, 0.73, ETHOS_FRAME, ETHOS_GLASS, Bars.MULLION, false)
+	# The shopfronts keep separate pockets of light under the dark offices.
+	kit_night("office_rows", 8.15)
+	kit_curtain(0.2, width - 0.2, _g - 0.8, _g + 8.15, (width - 0.4) / 18.0, 4.45,
+			ETHOS_GLASS.darkened(0.17), ETHOS_BASE, ETHOS_FRAME)
+	kit_face(0.10)
+	kit_shade(0.0, width, _g + 8.65, 0.55, ETHOS_BASE)
+	kit_face(0.0)
+	kit_lobby(2.55, 5.75, 5.9, Color("#aea18b"))
+	kit_lobby(27.25, 30.45, 5.65, Color("#a59781"))
+	kit_face(0.20)
+	kit_canopy(5.3, _g + 7.37, 4.8, 1.1, ETHOS_FRAME, ETHOS_BASE)
+	kit_face(0.0)
+	kit_edge_line(Vector2(0.0, _g + 24.9), Vector2(width, _g + 24.9), light, 0.22)
+
+	var head_rhythms := [
+		[-0.62, 1.0], [1.0, 1.0], [1.0, 1.0], [1.0, 1.0], [1.0, 1.0],
+		[-1.0], [1, 1, 1, 1, 1, -0.26, 1, 1, 1, 1, 1, 1],
+		[1.0, 1.0, -1.7, 1.0, 1.0],
+	]
+	rows = [_g + 5.35, _g + 9.15, _g + 12.95, _g + 16.75, _g + 20.55]
+	for i in head_rhythms.size():
+		width = kit_front(outer[i + 1], outer[i])
+		kit_night("public_dark", ETHOS_DECK)
+		cols = kit_rhythm(0.2, width - 0.2, head_rhythms[i])
+		kit_casements(cols, rows, 2.3, 0.57, ETHOS_FRAME, ETHOS_GLASS, Bars.MULLION, false)
+		if i == 6:
+			kit_night("office_rows", 4.35)
+			kit_curtain(0.25, width - 0.25, _g - 0.5, _g + 4.35, 3.2, 4.2,
+					ETHOS_GLASS, ETHOS_BASE, ETHOS_FRAME)
+			kit_face(0.16)
+			kit_lesenes(0.2, width - 0.2, _g + 0.15, _g + 4.35, 7, ETHOS_WALL, 0.33)
+			kit_face(0.0)
+			kit_lobby(9.0, 11.2, 3.9, Color("#aea18b"))
+			kit_face(0.20)
+			kit_canopy(10.1, _g + 4.35, 1.65, 0.8, ETHOS_FRAME, ETHOS_BASE)
+			kit_face(0.0)
+		if i <= 6:
+			kit_edge_line(Vector2(0.0, _g + 24.9), Vector2(width, _g + 24.9), light, 0.22)
+
+	width = kit_front(outer[12], outer[11])
+	kit_night("public_dark", ETHOS_DECK)
+	cols = kit_rhythm(0.6, width - 0.6, [1, 1, 1, -0.35, 1, 1, 1])
+	kit_casements(cols, [_g + 7.7, _g + 11.65, _g + 15.6, _g + 19.55], 2.1, 0.64,
+			ETHOS_FRAME, ETHOS_GLASS, Bars.MULLION, false)
+	kit_shop_band(0.2, width - 0.2, _g + 0.15, _g + 4.2, 3.3, ETHOS_GLASS.darkened(0.18))
+	kit_shade(0.0, width, _g + 24.9, 0.33, ETHOS_WALL)
+
+	for edge: Vector2i in [Vector2i(9, 10), Vector2i(10, 11)]:
+		width = kit_front(outer[edge.y], outer[edge.x])
+		kit_night("public_dark", ETHOS_GARDEN)
+		var modules := 17.0 if edge.x == 9 else 5.0
+		for y: float in [2.2, 6.15, 10.1, 14.05, 18.0]:
+			kit_ribbon(0.28, width - 0.28, _g + y, 2.55, (width - 0.56) / modules,
+					ETHOS_FRAME, ETHOS_GLASS.darkened(0.11))
+
+	for i in range(9, 12):
+		width = kit_front(main[i + 1], main[i])
+		kit_night("public_dark", ETHOS_DECK)
+		kit_curtain(0.15, width - 0.15, _g + ETHOS_PODIUM, _g + 24.8, 2.6, 3.85,
+				ETHOS_GLASS.darkened(0.15), ETHOS_BASE, ETHOS_FRAME)
+	width = kit_front(garden[4], garden[3])
+	kit_night("public_dark", ETHOS_GARDEN)
+	kit_curtain(0.15, width - 0.15, _g + ETHOS_PODIUM, _g + 22.1, 2.8, 3.8,
+			ETHOS_GLASS.darkened(0.15), ETHOS_BASE, ETHOS_FRAME)
+
+
+# --- Nautilus, Nowogrodzka (docs/landmarks/specs/nautilus.md) ---
+
+const NAUTILUS_HULL := [
+	Vector2(0.0, 0.0), Vector2(11.48, 0.0), Vector2(11.35, 37.8), Vector2(-0.31, 38.55),
+]
+const NAUTILUS_TOWER := [
+	Vector2(-0.31, 38.55), Vector2(12.9, 37.85), Vector2(22.75, 37.95),
+	Vector2(22.78, 36.90), Vector2(30.59, 36.85), Vector2(30.63, 64.46),
+	Vector2(-1.09, 64.2),
+]
+const NAUTILUS_UPPER_TOWER := [
+	Vector2(2.1, 39.35), Vector2(29.7, 37.25), Vector2(29.75, 61.5), Vector2(2.0, 61.5),
+]
+const NAUTILUS_SHAFT := [
+	Vector2(10.9, 16.4), Vector2(13.5, 16.45), Vector2(14.45, 15.53),
+	Vector2(15.73, 15.74), Vector2(16.97, 16.7), Vector2(17.44, 19.0),
+	Vector2(17.19, 20.97), Vector2(16.19, 22.94), Vector2(15.14, 23.4),
+	Vector2(14.02, 22.94), Vector2(13.66, 21.7), Vector2(10.9, 21.7),
+]
+const NAUTILUS_HULL_TOP := 20.0
+const NAUTILUS_TOWER_TOP := 33.8
+const NAUTILUS_SHAFT_TOP := 23.05
+const NAUTILUS_SILVER := Color("#aeb6ba")
+const NAUTILUS_CHARCOAL := Color("#687079")
+const NAUTILUS_BASE := Color("#77716a")
+const NAUTILUS_FRAME := Color("#28353e")
+const NAUTILUS_GLASS := Color("#526c7b")
+const NAUTILUS_ZINC := Color("#667580")
+const NAUTILUS_DECK := Color("#a6a094")
+
+
+func _build_nautilus(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	var street_west := Vector2(-439.1, 464.9)
+	var street_east := Vector2(-428.2, 461.3)
+	var west_index := outline.find(street_west)
+	var east_index := outline.find(street_east)
+	if west_index < 0 or east_index < 0 or absi(west_index - east_index) not in [1, outline.size() - 1]:
+		push_error("nautilus: the measured Nowogrodzka frontage is missing")
+		return
+	kit_front(outline[west_index], outline[east_index])
+	_g = minf(map.terrain_height(street_west.x, street_west.y),
+			map.terrain_height(street_east.x, street_east.y))
+	_mode = M_STONE
+	var hull := PackedVector2Array()
+	var tower := PackedVector2Array()
+	var upper := PackedVector2Array()
+	var shaft := PackedVector2Array()
+	for p: Vector2 in NAUTILUS_HULL:
+		hull.append(_wl(p))
+	for p: Vector2 in NAUTILUS_TOWER:
+		tower.append(_wl(p))
+	for p: Vector2 in NAUTILUS_UPPER_TOWER:
+		upper.append(_wl(p))
+	for p: Vector2 in NAUTILUS_SHAFT:
+		shaft.append(_wl(p))
+
+	var foot := _g - 0.65
+	for ring in [hull, tower]:
+		var hull_ring: bool = ring == hull
+		for edge in ring.size():
+			# The hull and tower meet along the same lower seam.
+			if hull_ring and edge == 2:
+				continue
+			var a: Vector2 = ring[edge]
+			var b: Vector2 = ring[(edge + 1) % ring.size()]
+			var out := _out(ring, a, b)
+			_wall(a, b, foot, _g + 4.1, out, NAUTILUS_BASE if hull_ring else NAUTILUS_CHARCOAL.darkened(0.18))
+			var cladding := NAUTILUS_CHARCOAL
+			if hull_ring:
+				cladding = NAUTILUS_ZINC if edge == 0 else NAUTILUS_SILVER
+			_wall(a, b, _g + 4.1, _g + NAUTILUS_HULL_TOP, out, cladding)
+			_srodmiescie_office_wall(a, b, out)
+	_cap(hull, _g + NAUTILUS_HULL_TOP, NAUTILUS_ZINC.darkened(0.18))
+	_cap(tower, _g + NAUTILUS_HULL_TOP, NAUTILUS_DECK.darkened(0.08))
+	_prism(upper, _g + NAUTILUS_HULL_TOP, _g + NAUTILUS_TOWER_TOP, NAUTILUS_CHARCOAL, NAUTILUS_DECK)
+	_prism(shaft, foot, _g + NAUTILUS_SHAFT_TOP, Color("#78858e"), Color("#3d484f"))
+	_parapet(shaft, _g + NAUTILUS_SHAFT_TOP, 0.22, NAUTILUS_SILVER)
+	for edge in range(1, shaft.size() - 2):
+		var a := shaft[edge]
+		var b := shaft[edge + 1]
+		_srodmiescie_office_wall(a, b, _out(shaft, a, b))
+	_nautilus_roof()
+	_nautilus_elevations(hull, tower, upper, shaft)
+
+
+## The rolled prow climbs behind the street and falls onto the lower link.
+func _nautilus_roof() -> void:
+	var base := _g + NAUTILUS_HULL_TOP
+	var profile := [
+		Vector2(0.0, 22.1), Vector2(2.9, 23.9), Vector2(6.7, 24.9),
+		Vector2(11.2, 25.3), Vector2(16.5, 25.1), Vector2(20.0, 24.15),
+		Vector2(22.3, 22.55),
+	]
+	for i in profile.size() - 1:
+		var p: Vector2 = profile[i]
+		var q: Vector2 = profile[i + 1]
+		var west := _w(0.12, p.x)
+		var east := _w(11.24, p.x)
+		var next_east := _w(11.24, q.x)
+		var next_west := _w(0.12, q.x)
+		var a := Vector3(west.x, _g + p.y, west.y)
+		var b := Vector3(east.x, _g + p.y, east.y)
+		var c := Vector3(next_east.x, _g + q.y, next_east.y)
+		var d := Vector3(next_west.x, _g + q.y, next_west.y)
+		var normal := (d - a).cross(b - a).normalized()
+		_quad(a, b, c, d, normal if normal.y > 0.0 else -normal, NAUTILUS_ZINC)
+		_quad(a, d, Vector3(d.x, base, d.z), Vector3(a.x, base, a.z),
+				Vector3(-_a.x, 0.0, -_a.y), NAUTILUS_ZINC.darkened(0.18))
+		_quad(b, c, Vector3(c.x, base, c.z), Vector3(b.x, base, b.z),
+				Vector3(_a.x, 0.0, _a.y), NAUTILUS_ZINC.darkened(0.26))
+	_wall(_w(0.12, 0.0), _w(11.24, 0.0), base, _g + 22.1, -_b, NAUTILUS_ZINC)
+	_wall(_w(0.12, 22.3), _w(11.24, 22.3), base, _g + 22.55, _b, NAUTILUS_ZINC)
+	for u: float in [3.6, 5.1, 6.6]:
+		_kbox(u, u + 0.85, 10.7, 11.6, _g + 25.25, _g + 25.52, Color("#b9b9b2"))
+
+	var deck := _g + NAUTILUS_TOWER_TOP
+	_kbox(7.2, 19.5, 51.0, 61.0, deck, _g + 37.3, Color("#aaa396"))
+	_kbox(4.15, 7.0, 47.2, 60.1, deck, deck + 1.25, Color("#909694"))
+	_kbox(19.85, 21.85, 49.6, 59.8, deck, deck + 1.4, Color("#81868a"))
+	_kbox(8.4, 14.15, 44.1, 47.45, deck, deck + 1.1, Color("#858b8b"))
+	_kbox(23.8, 27.85, 41.4, 45.1, deck, deck + 0.62, Color("#b5aca0"))
+
+
+## Frontal glazing, portholes, the silver flank and the charcoal tower.
+func _nautilus_elevations(hull: PackedVector2Array, tower: PackedVector2Array,
+		upper: PackedVector2Array, shaft: PackedVector2Array) -> void:
+	kit_night("office_rows", 25.3)
+	var west_normal := Vector3(-_a.x, 0.0, -_a.y)
+	for v: float in [5.2, 8.1, 11.0]:
+		var at := _w(0.06, v)
+		var y := _g + 22.9 + v * 0.07
+		_disc(Vector3(at.x, y, at.y), west_normal, 0.54, 12, NAUTILUS_SILVER)
+		_mode = _lit(v, y)
+		_disc(Vector3(at.x, y, at.y) + west_normal * 0.04, west_normal, 0.40, 12, NAUTILUS_GLASS)
+		_mode = M_STONE
+
+	var width := kit_front(hull[1], hull[0])
+	kit_night("office_rows", 25.3)
+	var cols := kit_rhythm(0.55, width - 0.55, [1, 1, 1, -0.68, 1, 1, 1])
+	kit_casements(cols, [_g + 8.85, _g + 12.25, _g + 15.7, _g + 18.85],
+			1.95, 0.61, NAUTILUS_FRAME, NAUTILUS_GLASS, Bars.MULLION, false)
+	kit_curtain(0.3, width - 0.3, _g - 0.18, _g + 3.98, 1.66, 4.2,
+			NAUTILUS_GLASS, NAUTILUS_BASE, NAUTILUS_FRAME)
+	kit_lobby(5.9, 8.75, 3.35, Color("#a49b8e"))
+	_kbox(0.6, width - 0.45, 0.0, 0.66, _g + 4.45, _g + 8.28, NAUTILUS_ZINC)
+	kit_face(0.66)
+	kit_curtain(0.71, width - 0.56, _g + 4.62, _g + 8.18, 1.65, 3.55,
+			NAUTILUS_GLASS, NAUTILUS_FRAME, NAUTILUS_SILVER)
+	kit_face(0.0)
+	kit_balcony_run(7.9, 10.45, _g + 15.6, Rail.SCREEN, NAUTILUS_FRAME, NAUTILUS_ZINC, 0.78)
+	kit_face(0.2)
+	kit_canopy(7.45, _g + 3.96, 1.82, 0.83, NAUTILUS_FRAME, NAUTILUS_BASE)
+	kit_face(0.0)
+	kit_shade(0.3, width - 0.3, _g + 8.55, 0.22, NAUTILUS_ZINC)
+
+	width = kit_front(hull[0], hull[3])
+	kit_night("office_rows", 25.3)
+	for y: float in [4.9, 8.54, 12.18, 15.82, 19.36]:
+		for run: Vector3 in [Vector3(1.35, 10.2, 4), Vector3(11.7, 20.55, 4), Vector3(24.2, 36.7, 5)]:
+			kit_ribbon(run.x, run.y, _g + y, 1.44 if y < 19.0 else 1.02,
+					(run.y - run.x) / run.z, NAUTILUS_FRAME, NAUTILUS_GLASS)
+	kit_shade(0.0, width, _g + 4.2, 0.30, NAUTILUS_BASE)
+	kit_shop_band(0.5, 18.95, _g + 0.3, _g + 3.73, 2.8, NAUTILUS_GLASS)
+	kit_face(0.10)
+	kit_lesenes(0.1, 19.2, _g + 0.15, _g + 4.02, 6, NAUTILUS_BASE, 0.36)
+	kit_face(-0.17)
+	kit_casements([15.05, 18.25], [_g + 21.2], 2.4, 0.20, NAUTILUS_FRAME,
+			NAUTILUS_GLASS, Bars.NONE, false)
+
+	width = kit_front(hull[2], hull[1])
+	kit_night("office_rows", 25.3)
+	for y: float in [4.9, 8.54, 12.18, 15.82]:
+		kit_ribbon(1.8, 14.3, _g + y, 1.44, 3.13, NAUTILUS_FRAME, NAUTILUS_GLASS.darkened(0.13))
+		kit_ribbon(23.25, width - 0.75, _g + y, 1.44, 2.72, NAUTILUS_FRAME, NAUTILUS_GLASS)
+	width = kit_front(shaft[6], shaft[5])
+	kit_night("office_rows", NAUTILUS_SHAFT_TOP)
+	kit_casements([width * 0.5], [_g + 6.2, _g + 10.3, _g + 14.4, _g + 18.5], 2.75, 0.21,
+			NAUTILUS_FRAME, NAUTILUS_GLASS, Bars.NONE, false)
+
+	_nautilus_tower_elevations(tower, upper)
+
+
+## Keep paired shutters on the exposed tower and let the lower terrace read as a separate level.
+func _nautilus_tower_elevations(tower: PackedVector2Array, upper: PackedVector2Array) -> void:
+	var rows := [_g + 21.35, _g + 24.62, _g + 27.89, _g + 31.16]
+	var broad := [1, 1, -0.24, 1, 1, 1, -0.24, 1, 1]
+	var narrow := [1, 1, 1, -0.38, 1, 1, 1]
+	for edge in upper.size():
+		var width := kit_front(upper[(edge + 1) % upper.size()], upper[edge])
+		kit_night("office_rows", NAUTILUS_TOWER_TOP)
+		var cols := kit_rhythm(0.55, width - 0.55, broad if edge % 2 == 0 else narrow)
+		kit_casements(cols, rows, 1.58, 0.72, NAUTILUS_FRAME, NAUTILUS_GLASS.lightened(0.10),
+				Bars.MULLION, false)
+		kit_shade(0.05, width - 0.05, _g + 33.72, 0.22, NAUTILUS_CHARCOAL)
+
+	for edge: int in [4, 5, 6]:
+		var width := kit_front(tower[(edge + 1) % tower.size()], tower[edge])
+		kit_night("office_rows", NAUTILUS_HULL_TOP)
+		var cols := kit_rhythm(0.65, width - 0.65, broad if edge == 5 else narrow)
+		kit_panes(cols, [_g + 5.85, _g + 9.18, _g + 12.51, _g + 15.84], 1.45, 1.62,
+				NAUTILUS_GLASS.darkened(0.11))
+		kit_shade(0.05, width - 0.05, _g + 19.94, 0.27, NAUTILUS_CHARCOAL)
+	var width := kit_front(tower[2], tower[1])
+	kit_night("office_rows", NAUTILUS_HULL_TOP)
+	kit_lobby(2.0, 5.65, 3.45, Color("#a49b8e"))
+	kit_canopy(3.82, _g + 3.8, 2.24, 1.15, NAUTILUS_FRAME, NAUTILUS_BASE)
+	kit_ribbon(0.4, width - 0.4, _g + 5.3, 1.45, 2.2, NAUTILUS_FRAME, NAUTILUS_GLASS)
+
+
 # --- Ministerstwo Cyfryzacji (docs/landmarks/specs/cyfryzacja.md) ------------------------------
 
 const CYFRYZACJA_ORIGIN := Vector2(-1113.7, -468.2)
