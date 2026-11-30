@@ -43,6 +43,9 @@ uniform vec2 clock_hands = vec2(5.32, 1.05);
 uniform float windows = 1.0;
 // House types 2b: balcony and window clutter on the ordinary houses (tiers.gd house_clutter; Low 0).
 uniform float clutter = 1.0;
+// Night build plan B3 / C3: a faint lift of the night sky on walls above the street lamps' wash, so
+// a tower with its windows out keeps its outline at 03:00. 0 until F picks a strength (C3's A/B).
+uniform float sky_lift = 0.0;
 // The floodlit landmark: x, z of its centre and a radius (map_builder.gd, from the
 // Palace of Culture's outline); only its sandstone walls light up.
 uniform vec4 floodlit = vec4(0.0, 0.0, -1.0, 0.0);
@@ -196,6 +199,7 @@ const vec4 HOUSE_A[16] = vec4[16](vec4(4, 3.4, 2.8, 0.7), vec4(4.4, 3.7, 2.8, 0.
 const vec4 HOUSE_B[16] = vec4[16](vec4(0.45, 1.8, 0.85, 0), vec4(0.55, 2.1, 0.85, 0.18), vec4(0.45, 1.9, 0.8, 0.12), vec4(0.75, 1.5, 0.95, 0), vec4(0.45, 1.6, 0.8, 0.15), vec4(0.55, 1.8, 0.9, 0.2), vec4(0.5, 1.5, 0.9, 0.1), vec4(0.75, 1.45, 0.9, 0), vec4(0.8, 1.4, 0.95, 0), vec4(0.8, 1.4, 0.95, 0), vec4(0.7, 1.4, 0.95, 0), vec4(0.7, 1.7, 0.9, 0), vec4(0.8, 1.6, 0.9, 0.08), vec4(1, 1.9, 0.3, 0), vec4(0.45, 1.8, 0.85, 0), vec4(0.9, 2.6, 1, 0.15));
 const vec4 HOUSE_C[16] = vec4[16](vec4(0.6, 0, 0, 0), vec4(0.75, 0, 0, 0), vec4(0.45, 0, 0, 0), vec4(0.4, 0, 0, 0.15), vec4(0.7, 0, 0, 0), vec4(0.9, 0, 0, 0), vec4(0.1, 0, 0, 0), vec4(0.3, 0, 0, 0.15), vec4(0.05, 0, 1, 0.35), vec4(0.05, 0, 0.1, 0.3), vec4(0.05, 0, 0.5, 0.45), vec4(0.9, 1, 0, 0), vec4(0.9, 0, 0, 0), vec4(0.4, 0, 0, 0.5), vec4(0.6, 0, 0, 0), vec4(0, 0, 0, 0));
 const vec4 HOUSE_D[16] = vec4[16](vec4(0, 0, 0.34, 0), vec4(1, 0, 0.34, 0), vec4(0, 0, 0.32, 0), vec4(0, 0, 0.34, 0), vec4(0, 0, 0.34, 0), vec4(1, 0, 0.34, 0), vec4(0, 0, 0.34, 1), vec4(0, 0.1, 0.34, 1), vec4(0, 0.35, 0.34, 1), vec4(0, 0, 0.34, 1), vec4(0, 0.2, 0.34, 1), vec4(0, 0, 0.42, 2), vec4(0, 0, 0.42, 2), vec4(0, 0, 0.34, 2), vec4(0, 0, 0.34, 0), vec4(0, 0, 0.2, 1));
+const vec4 HOUSE_N[16] = vec4[16](vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 0.8, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 0.9, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(1, 1, 0, 0), vec4(1, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(1, 0.5, 0, 0));
 // HOUSE_TYPES_END
 
 // A pane's colour by day, and a lit room at night (night build plan B1). The M_PANE fraction `p`
@@ -267,7 +271,7 @@ vec3 old_town_facade(vec3 col, float u, float h, float seed, float top, out vec3
 	// typed_pane()'s rules written flat (no call, no branch): a pane by day, a lit room at night.
 	float pane_pick = hash12(cell + s * 31.0);
 	vec3 glass_col = mix(srgb_to_linear(vec3(0.22, 0.27, 0.34)), srgb_to_linear(vec3(0.55, 0.66, 0.77)), pane_pick * pane_pick);
-	float room_on = step(hash12(cell * 1.37 + s * 59.0 + 7.7), 0.34 * HOUR_SHARE.x * (0.35 + 1.3 * fract(s * 17.31)) * lights_on) * step(0.001, lights_on);
+	float room_on = step(hash12(cell * 1.37 + s * 59.0 + 7.7), HOUSE_N[T_OLDTOWN].y * night_share.x * (0.35 + 1.3 * fract(s * 17.31)) * lights_on) * step(0.001, lights_on);
 	glass_col *= mix(1.0, mix(0.45, 1.0, daylight), step(0.001, lights_on));
 	vec3 glass = mix(mix(col * 0.45, glass_col, 0.7), mix(col * 0.5, glass_col, 0.66) * 0.35, room_on);
 	float room_pick = hash12(cell + s * 13.0);
@@ -330,7 +334,7 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	float pane_pick = hash12(cell + s * 31.0);
 	vec3 glass_col = mix(glass_dark, glass_light, pane_pick * pane_pick);
 	float on = step(0.001, lights_on);
-	float room_on = on * step(hash12(cell * 1.37 + s * 59.0 + 7.7), pd.z * mix(HOUR_SHARE.x, HOUR_SHARE.y, step(1.5, pd.w)) * (0.35 + 1.3 * fract(s * 17.31)) * lights_on);
+	float room_on = on * step(hash12(cell * 1.37 + s * 59.0 + 7.7), HOUSE_N[t].y * mix(night_share.x, night_share.y, HOUSE_N[t].x) * (0.35 + 1.3 * fract(s * 17.31)) * lights_on);
 	float dim = mix(1.0, mix(0.45, 1.0, daylight), on);
 	glass_col *= dim;
 	vec3 glass = mix(mix(col * 0.45, glass_col, 0.7), mix(col * 0.5, glass_col, 0.66) * 0.35, room_on);
@@ -1291,6 +1295,7 @@ void fragment() {
 			vec2 out_dir = wn.xz / max(length(wn.xz), 0.001);
 			vec3 lamp = lamp_light(world_pos.xz + out_dir * 1.2);
 			glow += col * lamp * (1.0 - smoothstep(0.5, 12.0, UV.y)) * 1.6;
+			glow += col * srgb_to_linear(sky_colour) * sky_lift * smoothstep(8.0, 30.0, UV.y);
 		}
 		// The Palace of Culture, floodlit: its sandstone near its centre.
 		vec3 c = COLOR.rgb / max(COLOR.r, 0.001);

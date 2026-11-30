@@ -82,13 +82,13 @@ func _initialize() -> void:
 	var shader := FileAccess.get_file_as_string("res://shaders/building.gdshader")
 	for key in types:
 		var f: Array = types[key].get("facade", [])
-		_expect(f.size() == 16, "type %s has 16 facade numbers" % key)
-		if f.size() == 16:
-			for i in 4:
+		_expect(f.size() == 20, "type %s has 20 facade numbers (A-D and the night row N)" % key)
+		if f.size() == 20:
+			for i in 5:
 				var row := ", ".join(f.slice(i * 4, i * 4 + 4).map(func(v): return _g(float(v))))
-				var rows := _table(shader, "ABCD"[i])
+				var rows := _table(shader, "ABCDN"[i])
 				_expect(rows.size() == 16 and rows[int(key)] == row,
-						"building.gdshader HOUSE_%s row %s is type %s's (run tools/house_zones.py)" % ["ABCD"[i], key, key])
+						"building.gdshader HOUSE_%s row %s is type %s's (run tools/house_zones.py)" % ["ABCDN"[i], key, key])
 	var muranow := HouseTypes.zone_at(Vector2(-2099, -1262))
 	_expect(HouseTypes.zone_id(muranow) == "muranow", "Nowolipki is in Muranów (got %s)" % HouseTypes.zone_id(muranow))
 
