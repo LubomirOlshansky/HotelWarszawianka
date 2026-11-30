@@ -123,6 +123,11 @@ const SKINS := [
 	{"key": "crown_tower", "osm": "Crown Tower", "model": true, "mode": M_STONE, "wall": "#527a7c", "roof": "#72777a", "photo_front": "b2770"},
 	{"key": "crown_point", "osm": "Crown Point", "model": true, "mode": M_STONE, "wall": "#bcbab3", "roof": "#72777a", "photo_front": "b2776"},
 	{"key": "wola_center", "osm": "Wola Center", "model": true, "mode": M_STONE, "wall": "#35414c", "roof": "#626956"},
+	{"key": "atrium2", "osm": "Atrium 2", "model": true, "mode": M_STONE, "wall": "#e4e7e7", "roof": "#c5c9cd"},
+	{"key": "mlt_west", "osm": "Mennica Legacy Tower Budynek Zachodni", "model": true, "mode": M_STONE,
+			"wall": "#547582", "roof": "#7e845d"},
+	{"key": "pereca", "osm": "Apartamenty Pereca", "model": true, "photo_front": "b5899",
+			"run": [-1989, 67], "mode": M_STONE, "wall": "#e6e4df", "roof": "#8a7659"},
 	{"key": "v_tower", "osm": "V Tower", "model": true, "mode": M_STONE, "wall": "#253b58", "roof": "#6a6d70"},
 	# The named court outline registers the whole model and drops the GUGiK run.
 	{"key": "sad_okregowy", "osm": "Sąd Okręgowy w Warszawie", "model": true,
