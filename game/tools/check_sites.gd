@@ -27,6 +27,7 @@ const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
 		"nbp_centrala": 3000,
+		"aktywa": 3000,
 		"auditorium_maximum": 2750,
 		"muzeum_niepodleglosci": 5000,
 		"muzeum_etnograficzne": 4400,
@@ -133,6 +134,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (str(bld["c"]) in ["#9cafb3", "#a9adb2"] and Rect2(-870, -1000, 130, 120).has_point(c)) \
 				or (str(bld.get("kind", "")) == "roof" and Rect2(-735, -670, 20, 15).has_point(c)) \
 				or name in ["Atrium 2", "Mennica Legacy Tower Budynek Zachodni", "Apartamenty Pereca"] \
+				or name == "Ministerstwo Aktywów Państwowych" \
 				or name in ["Zachęta", "Pałac Prezydencki", "DOSIR \"Prawy Brzeg\"", "Budynek A"] \
 				or (name == "Kościół Świętej Trójcy" and Rect2(-880, -535, 50, 55).has_point(c))
 		var want_keep := (name == "Krzyż Papieski") or (str(bld.get("kind", "")) == "garage" and Rect2(80, 260, 40, 25).has_point(c)) \
@@ -171,6 +173,11 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("klif: the neighbour at %s would be dropped" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b1095"):
 		problems.append("klif: the old photo front is still registered")
+	if not marks.replaces(Vector2(-379.96, 612.25)):
+		problems.append("aktywa: the ministry LoD2 run would stay")
+	for at: Vector2 in [Vector2(-373.13, 679.1), Vector2(-353.07, 699.29)]:
+		if marks.replaces(at):
+			problems.append("aktywa: the Mercure part at %s would be dropped" % at)
 	if dropped < 3 or kept < 3:
 		problems.append("the zone test found %d buildings to drop and %d to keep (map changed?)" % [dropped, kept])
 	print("check_sites: zones: %d buildings dropped under the sites, %d neighbours kept" % [dropped, kept])
@@ -272,6 +279,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_crown_point(s)
 		"wola_center":
 			marks._build_wola_center(s)
+		"aktywa":
+			marks._build_aktywa(s)
 		"sienna_center":
 			marks._build_sienna_center(s)
 		"klif":
