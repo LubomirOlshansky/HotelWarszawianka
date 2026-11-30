@@ -1,0 +1,281 @@
+# The nightly run of the `local` group of tools/ci_steps.txt (audit PR-G, 2026-11-30): the long
+# autopilot runs, the soaks, the streaming walk and the sector order, which no pull request runs.
+# Before, they ran only at the Mac's build gate (docs/WORKFLOW.md, the build train), so a break
+# showed up days after the merge that made it. The jobs:
+#   plan       the shards: tools/ci_tier.py --nightly splits the local steps by their minutes.
+#   map-setup  the map pack, the split and the prebuilt sectors, as verify.yml's map-setup (same
+#              cache key, so a night after a main run restores main's city and bakes nothing).
+#   local      the shards in parallel, each tools/verify.sh --only=<its steps> under Xvfb (two
+#              steps, sectororder and streaming, need a renderer), each saving its table.
+#   summary    tools/nightly_summary.py merges the tables into one page: the job summary and the
+#              artifact `nightly-summary`; red when a step failed or a shard left no table. It
+#              ends with what only the Mac and the phones can check (tools/ci_tier.py MAC_ONLY).
+# Run it by hand from the Actions tab (Run workflow), optionally with a few steps only.
+name: nightly
+
+permissions:
+  contents: read
+
+on:
+  schedule:
+    # 01:30 UTC, 02:30 in Warsaw in winter: after the evening's merges, done before the morning.
+    - cron: "30 1 * * *"
+  # TEMPORARY (PR-G's proof run on its own branch; removed before the merge).
+  push:
+    branches: [claude/project-thread-br02pj]
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: "Only these local steps, comma separated (empty: all of them, in shards)"
+        required: false
+        default: ""
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+      parts: ${{ steps.pick.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The shards of the local steps
+        id: pick
+        env:
+          ONLY: ${{ github.event.inputs.steps }}
+        run: |
+          python3 -I tools/ci_tier.py --check
+          python3 -I tools/ci_tier.py --selftest
+          python3 -I tools/nightly_summary.py --selftest
+          if [ -n "$ONLY" ]; then
+            # A hand-picked list: one shard, the names checked against the local group.
+            python3 -I - "$ONLY" >> "$GITHUB_OUTPUT" <<'EOF'
+          import json, sys
+          sys.path.insert(0, "tools")
+          from ci_tier import step_lines, LOCAL
+          local = [n for n, g, _f in step_lines() if g == LOCAL]
+          want = [s.strip() for s in sys.argv[1].split(",") if s.strip()]
+          bad = [s for s in want if s not in local]
+          if bad:
+              sys.exit("not local steps: " + ", ".join(bad) + " (local: " + ", ".join(local) + ")")
+          print("matrix=" + json.dumps({"include": [{"part": "local 1", "steps": ",".join(want), "minutes": 0}]}))
+          print("parts=local 1")
+          EOF
+          else
+            python3 -I tools/ci_tier.py --nightly --github-output | tee -a "$GITHUB_STEP_SUMMARY"
+            python3 -I -c 'import json, sys; sys.path.insert(0, "tools"); from ci_tier import nightly_plan; print("parts=" + ",".join(r["part"] for r in nightly_plan()["matrix"]["include"]))' >> "$GITHUB_OUTPUT"
+          fi
+
+  map-setup:
+    name: map setup
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      ready: ${{ steps.pack.outputs.ready }}
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install zsh, Xvfb and software Vulkan
+        run: sudo apt-get update -q && sudo apt-get install -y -q zsh xvfb mesa-vulkan-drivers
+
+      - name: Cache Godot
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot && cd ~/godot
+          curl -sSfL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 godot && chmod +x godot
+
+      - name: Cache the map pack
+        uses: actions/cache@v4
+        with:
+          path: build/map-pack
+          key: map-pack-${{ hashFiles('tools/map_pack.json') }}
+
+      # Unlike verify.yml, a pack that is not published fails the night: main always has one.
+      - name: Fetch the map pack
+        id: pack
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I tools/map_pack.py fetch
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      # The same key as verify.yml's map-setup: keep the two lists equal.
+      - name: The derived map files' cache key
+        id: key
+        run: echo "key=map-derived-${{ hashFiles('tools/map_pack.json', 'game/map/*.json', 'game/map/*.bin', 'tools/bake_sectors.py', 'game/tools/bake_city.gd', 'game/scripts/**', 'game/shaders/**', 'game/data/courts.json', 'game/data/object_palette.json') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the derived map files
+        id: derived
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            game/map/index.json
+            game/map/index.res
+            game/map/proxies.scn
+            game/map/sectors
+            game/map/shared
+          key: ${{ steps.key.outputs.key }}
+          restore-keys: map-derived-
+
+      - name: The split and the prebuilt sectors (tools/setup_map.sh)
+        env:
+          GODOT: /home/runner/godot/godot
+        run: |
+          mkdir -p build
+          xvfb-run -a -s "-screen 0 1280x720x24" zsh tools/setup_map.sh --if-needed || { tail -30 build/setup_map.log; exit 1; }
+
+      - name: Save the derived map files
+        if: steps.derived.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            game/map/index.json
+            game/map/index.res
+            game/map/proxies.scn
+            game/map/sectors
+            game/map/shared
+          key: ${{ steps.key.outputs.key }}
+
+  local:
+    name: ${{ matrix.part }}
+    needs: [plan, map-setup]
+    runs-on: ubuntu-latest
+    # The shards are planned at about an hour each (tools/ci_tier.py NIGHTLY_MINUTES); one step may
+    # take up to NW_STEP_LIMIT (the soaks play 10-15 min of game on a city built in ~7 min).
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install zsh, Xvfb and software Vulkan
+        run: sudo apt-get update -q && sudo apt-get install -y -q zsh xvfb mesa-vulkan-drivers
+
+      - name: Cache Godot
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot && cd ~/godot
+          curl -sSfL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 godot && chmod +x godot
+
+      - name: Cache the map pack
+        uses: actions/cache@v4
+        with:
+          path: build/map-pack
+          key: map-pack-${{ hashFiles('tools/map_pack.json') }}
+
+      - name: Fetch the map pack
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -I tools/map_pack.py fetch
+
+      - name: Restore the derived map files (map-setup)
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            game/map/index.json
+            game/map/index.res
+            game/map/proxies.scn
+            game/map/sectors
+            game/map/shared
+          key: ${{ needs.map-setup.outputs.key }}
+          fail-on-cache-miss: true
+
+      - name: The derived map files are current
+        run: python3 -I tools/check_map_data.py --fresh
+
+      # The part's name goes first, so a shard that dies before its table still names itself.
+      - name: tools/verify.sh, the shard's local steps
+        env:
+          GODOT: /home/runner/godot/godot
+          NW_STEP_LIMIT: 3600
+          PART: ${{ matrix.part }}
+          STEPS: ${{ matrix.steps }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/table"
+          printf '%s\n' "$PART" > "$RUNNER_TEMP/table/part.txt"
+          set -o pipefail
+          xvfb-run -a -s "-screen 0 1280x720x24" zsh tools/verify.sh --only="$STEPS" --logs="$RUNNER_TEMP/verify-local" 2>&1 | tee "$RUNNER_TEMP/table/table.txt"
+
+      - name: Keep the table
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-table-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/table
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-logs-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/verify-local
+          retention-days: 14
+          if-no-files-found: ignore
+
+  summary:
+    needs: [plan, map-setup, local]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the shards' tables
+        uses: actions/download-artifact@v4
+        with:
+          pattern: nightly-table-*
+          path: ${{ runner.temp }}/tables
+
+      - name: One summary
+        env:
+          PARTS: ${{ needs.plan.outputs.parts }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/tables" "$RUNNER_TEMP/summary"
+          set +e
+          python3 -I tools/nightly_summary.py --tables="$RUNNER_TEMP/tables" --expect="$PARTS" \
+            --run-url="$RUN_URL" --out="$RUNNER_TEMP/summary/nightly-summary.md" > /dev/null
+          code=$?
+          cat "$RUNNER_TEMP/summary/nightly-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "map-setup=${{ needs.map-setup.result }} local=${{ needs.local.result }}"
+          exit $code
+
+      - name: Keep the summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-summary
+          path: ${{ runner.temp }}/summary
+          retention-days: 30
+          if-no-files-found: ignore

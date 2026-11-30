@@ -5,6 +5,7 @@ Usage:
     python3 -I tools/ci_tier.py PATH...          print the tier and its steps for these paths
     git diff --name-only A B | python3 -I tools/ci_tier.py --stdin [--github-output]
     python3 -I tools/ci_tier.py --full [--github-output]   the full set (pushes to main)
+    python3 -I tools/ci_tier.py --nightly [--github-output]   the `local` group in shards (nightly.yml)
     python3 -I tools/ci_tier.py --check          tools/ci_steps.txt is sorted and lists every verify.sh step
     python3 -I tools/ci_tier.py --selftest       the path rules on known examples
 
@@ -21,7 +22,8 @@ under-checked. Pushes to main always run the full set: that run is the net under
     full       map data, bakes, the map builder, streaming, shaders, CI itself, anything unknown
 
 --github-output appends tier, quick, quick_steps, map and matrix to $GITHUB_OUTPUT
-(.github/workflows/verify.yml reads them).
+(.github/workflows/verify.yml reads them). With --nightly it appends only matrix: the `local`
+group's steps in NIGHTLY_SHARDS shards balanced by NIGHTLY_MINUTES (.github/workflows/nightly.yml).
 """
 from __future__ import annotations
 
@@ -200,6 +202,45 @@ def plan(tier: str) -> dict:
     }
 
 
+# The nightly run (.github/workflows/nightly.yml, audit PR-G, 2026-11-30): the `local` group on a
+# Linux runner every night, so a long autopilot run or soak that breaks is seen the next morning and
+# not at the next build gate on the Mac. The steps go to NIGHTLY_SHARDS jobs, longest first, each to
+# the shard with the fewest minutes so far (a new local step with no measured time counts
+# NIGHTLY_DEFAULT_MINUTES). The minutes are one step's wall time on a CI runner, map setup excluded;
+# re-measure from a nightly summary when a shard nears nightly.yml's job limit.
+NIGHTLY_SHARDS = 6
+NIGHTLY_DEFAULT_MINUTES = 15
+NIGHTLY_MINUTES: dict[str, float] = {}
+
+# What no Linux runner can do: the Mac's tools/verify.sh and its hands. The nightly summary lists
+# these by name so nobody reads a green nightly as the build gate (docs/WORKFLOW.md, the build train).
+MAC_ONLY = [
+    "tools/verify.sh --ios (export_ios.sh and the unsigned xcodebuild)",
+    "the bench on both city paths (game --bench), against the last build's numbers",
+    "tools/race_bench.sh, the racer bench against game/data/race_bench.json",
+    "tools/shots.sh, tools/turntable.sh and tools/closeups.sh, and looking at them",
+    "Autopilot playtests in the Godot editor (docs/PLAYTEST.md)",
+    "the 60 s release-template run, unless the release smoke covers it (audit PR-H)",
+    "device runs on the phones (docs/PHONE-CHECK.md)",
+]
+
+
+def nightly_plan(shards: int = NIGHTLY_SHARDS) -> dict:
+    """The `local` group's steps in shards of about equal minutes, for nightly.yml's matrix."""
+    local = [n for n, g, _f in step_lines() if g == LOCAL]
+    mins = {n: NIGHTLY_MINUTES.get(n, NIGHTLY_DEFAULT_MINUTES) for n in local}
+    bins: list[tuple[float, list[str]]] = [(0.0, []) for _ in range(min(shards, len(local)) or 1)]
+    for n in sorted(local, key=lambda s: (-mins[s], s)):
+        i = min(range(len(bins)), key=lambda k: (bins[k][0], k))
+        bins[i] = (bins[i][0] + mins[n], bins[i][1] + [n])
+    order = {n: i for i, n in enumerate(local)}
+    rows = []
+    for i, (total, names) in enumerate(bins):
+        names.sort(key=order.get)
+        rows.append({"part": "local %d" % (i + 1), "steps": ",".join(names), "minutes": round(total)})
+    return {"matrix": {"include": rows}}
+
+
 def check() -> int:
     """ci_steps.txt is sorted, has no step twice, and lists exactly the steps tools/verify.sh has."""
     try:
@@ -278,6 +319,15 @@ def selftest() -> int:
     if sorted(full) != sorted(listed):
         print("ci_tier selftest: FAIL: the full set's shards don't cover every map step once")
         failed += 1
+    night = [s for row in nightly_plan()["matrix"]["include"] for s in row["steps"].split(",") if s]
+    local = [n for n, g, _f in step_lines() if g == LOCAL]
+    if sorted(night) != sorted(local):
+        print("ci_tier selftest: FAIL: the nightly shards don't cover every local step once")
+        failed += 1
+    unknown = sorted(set(NIGHTLY_MINUTES) - set(local))
+    if unknown:
+        print("ci_tier selftest: FAIL: NIGHTLY_MINUTES names steps not in the local group: " + ", ".join(unknown))
+        failed += 1
     print("ci_tier selftest: %s (%d cases)" % ("FAIL" if failed else "OK", len(cases)))
     return 1 if failed else 0
 
@@ -288,6 +338,14 @@ def main() -> int:
         return check()
     if "--selftest" in args:
         return selftest()
+    if "--nightly" in args:
+        night = nightly_plan()
+        for row in night["matrix"]["include"]:
+            print("%s (~%d min): %s" % (row["part"], row["minutes"], row["steps"]))
+        if "--github-output" in args:
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+                out.write("matrix=%s\n" % json.dumps(night["matrix"]))
+        return 0
     paths = [a for a in args if not a.startswith("--")]
     if "--stdin" in args:
         paths += sys.stdin.read().splitlines()

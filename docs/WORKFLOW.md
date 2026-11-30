@@ -208,8 +208,10 @@ kind has run. Runners differ by up to 45 % from run to run.
 - **A new check** gets one sorted line in `tools/ci_steps.txt` (its group decides the tier; `slow`
   keeps it out of `--quick`) and its case in `tools/verify.sh`. That file is the one list:
   `verify.sh` reads its steps from it, `verify.yml` is not edited, and the `tier` job fails when a
-  step has a case and no line. Group `local` is for what CI never runs (the long autopilot runs,
-  the soaks). Before 2026-11-12 42 steps were in no CI list, 24 of them a few seconds long; 26 run
+  step has a case and no line. Group `local` is for what no pull request runs (the long autopilot runs,
+  the soaks): the nightly (`.github/workflows/nightly.yml`, 01:30 UTC, or Run workflow by hand)
+  runs all of it on Linux in shards and leaves one page, the artifact `nightly-summary`, which
+  ends with what only the Mac and the phones can check. A red nightly is fixed like a red main. Before 2026-11-12 42 steps were in no CI list, 24 of them a few seconds long; 26 run
   there now.
 - **One change note per PR** (`docs/changes/README.md`) replaces the edits to CHANGELOG, BACKLOG
   and ROADMAP, which were the three most edited files in the repo and conflicted in most PRs.
@@ -237,8 +239,9 @@ Every plan ends a stage with "F looks on the phone", so the build has a beat of 
 1. **When.** A build is cut when `docs/PHONE-CHECK.md` has 15 open lines or three days have
    passed since the last build, whichever comes first. The coordinator names the commit.
 2. **The build gate at that commit**, on the Mac (a `qa-tester` run): every `local` step of
-   `tools/ci_steps.txt` (CI never runs them: the autopilot runs, the soaks, the streaming walk,
-   the race marks, the sector order), `tools/verify.sh --ios`, the bench on both city paths
+   `tools/ci_steps.txt` (no pull request runs them: the autopilot runs, the soaks, the streaming
+   walk, the race marks, the sector order; the nightly runs them on Linux too, and its last
+   summary goes into the build's note next to the Mac's run), `tools/verify.sh --ios`, the bench on both city paths
    against the last build's numbers, and one 60-second run of the build exported with the release
    template (what TestFlight ships), launched with no flags: the title, the city, no error (TD-21:
    only that template shows how a release build answers a script error; added with TD-4 a2, #798).
