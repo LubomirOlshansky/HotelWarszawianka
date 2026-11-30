@@ -654,6 +654,9 @@ const INFO := {
 	"aktywa": ["Ministerstwo Aktywów Państwowych",
 			"Gmach przy Kruczej 36 otacza długi dziedziniec.",
 			"The ministry at Krucza 36 wraps around a long courtyard."],
+	"cyfryzacja": ["Ministerstwo Cyfryzacji",
+			"Gmach przy Królewskiej 27 wychodzi na Ogród Saski.",
+			"The offices at Królewska 27 face the Saxon Garden."],
 	"nik": ["Najwyższa Izba Kontroli",
 			"Za dziedzińcem przy Filtrowej od 1986 roku pracuje NIK.",
 			"Beyond the Filtrowa courtyard, NIK has worked here since 1986."],
@@ -2111,6 +2114,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_nbp_centrala(s)
 			"aktywa":
 				_build_aktywa(s)
+			"cyfryzacja":
+				_build_cyfryzacja(s)
 			"nik":
 				_build_nik(s)
 			"city_gate":

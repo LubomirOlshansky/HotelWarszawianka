@@ -249,6 +249,7 @@ const BUDGET := {
 	"wola_center": 5500,
 	"sienna_center": 3000,
 	"aktywa": 3000,
+	"cyfryzacja": 3000,
 	"klif": 2900,
 	"feniks": 2250,
 	"prosta_office": 3000,

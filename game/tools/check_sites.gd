@@ -28,6 +28,7 @@ const Fakes := preload("res://tools/fakes.gd")
 const BUDGET := {
 		"nbp_centrala": 3000,
 		"aktywa": 3000,
+		"cyfryzacja": 3000,
 		"auditorium_maximum": 2750,
 		"radisson_coll": 2800, "atelier": 2950,
 		"muzeum_niepodleglosci": 5000,
@@ -121,7 +122,7 @@ func _centre(flat: Array) -> Vector2:
 
 func _check_zones(marks, data: Dictionary) -> void:
 	for s: Dictionary in marks.sites:
-		if s["key"] in ["muzeum", "metropolitan", "dosir", "szpital_praski", "atrium2", "mlt_west", "pereca"] and s.has("skin"):
+		if s["key"] in ["muzeum", "metropolitan", "dosir", "szpital_praski", "atrium2", "mlt_west", "pereca", "cyfryzacja"] and s.has("skin"):
 			problems.append("%s: still a skin site, not a model" % s["key"])
 	var dropped := 0
 	var kept := 0
@@ -135,7 +136,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (str(bld["c"]) in ["#9cafb3", "#a9adb2"] and Rect2(-870, -1000, 130, 120).has_point(c)) \
 				or (str(bld.get("kind", "")) == "roof" and Rect2(-735, -670, 20, 15).has_point(c)) \
 				or name in ["Atrium 2", "Mennica Legacy Tower Budynek Zachodni", "Apartamenty Pereca"] \
-				or name == "Ministerstwo Aktywów Państwowych" \
+				or name in ["Ministerstwo Aktywów Państwowych", "Ministerstwo Cyfryzacji"] \
 				or name in ["Zachęta", "Pałac Prezydencki", "DOSIR \"Prawy Brzeg\"", "Budynek A"] \
 				or (name == "Kościół Świętej Trójcy" and Rect2(-880, -535, 50, 55).has_point(c))
 		var want_keep := (name == "Krzyż Papieski") or (str(bld.get("kind", "")) == "garage" and Rect2(80, 260, 40, 25).has_point(c)) \
@@ -179,6 +180,13 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for at: Vector2 in [Vector2(-373.13, 679.1), Vector2(-353.07, 699.29)]:
 		if marks.replaces(at):
 			problems.append("aktywa: the Mercure part at %s would be dropped" % at)
+	# The ministry replaces its LoD2 run and leaves the detached kindergarten's run.
+	if not marks.replaces(Vector2(-1029.83, -498.30)):
+		problems.append("cyfryzacja: the ministry LoD2 run would stay")
+	if marks.replaces(Vector2(-1028.66, -450.56)):
+		problems.append("cyfryzacja: the kindergarten LoD2 run would be dropped")
+	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_238772839"):
+		problems.append("cyfryzacja: the corner tower's street block is missing")
 	# LoD2 run centres from the two named plots and Atelier's attached east core.
 	for at: Vector2 in [Vector2(-1733.0, -288.72), Vector2(-1267.81, -223.2),
 			Vector2(-1287.51, -219.3), Vector2(-1217.76, -226.07)]:
@@ -307,6 +315,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_feniks(s)
 		"prosta_office":
 			marks._build_prosta_office(s)
+		"cyfryzacja":
+			marks._build_cyfryzacja(s)
 		"atrium2":
 			marks._build_atrium2(s)
 		"mlt_west":
