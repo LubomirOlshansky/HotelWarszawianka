@@ -217,6 +217,14 @@ NIGHTLY_MINUTES: dict[str, float] = {
     "race": 9, "rain": 5, "ride": 8, "ride-police": 1, "sectororder": 17, "shisha-run": 14, "splash": 9,
     "tajny-run": 7, "tapczan-run": 6, "tour-run": 8, "trzy-mosty": 7,
 }
+# Rows of the nightly known to be red on main, each with the fix thread that owns it: the summary
+# marks them "known red" and they still fail the night. Remove the line with the fix.
+NIGHTLY_KNOWN_RED: dict[str, str] = {
+    "run: first10-run": "the first race never starts (\"race could not be made in 15 tries\"); fix thread "
+                        "\"Fix the first race starting too late\" (cmsg_01Wpeh8EWgTuMb2pLZqwgbx2GdubHVmuveckS5ifmywav9)",
+    "sectororder": "sectors 0_-3, 0_-2, 3_-2 differ by build order; fix thread "
+                   "\"Make sector builds order-independent\" (cmsg_01Wpeh8EWgTuMb2pLZqwgbx2CqBCBK4hVX1SHUSx8WG4d8)",
+}
 # Local steps the nightly leaves to the Mac, each with its reason (the summary lists them).
 NIGHTLY_SKIP: dict[str, str] = {
     # The proof run stopped it at the 60 min step limit: its pixels at the phone's 2868 x 1320 and

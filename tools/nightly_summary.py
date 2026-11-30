@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ci_tier import MAC_ONLY  # noqa: E402
+from ci_tier import MAC_ONLY, NIGHTLY_KNOWN_RED  # noqa: E402
 
 HEADER = re.compile(r"^check\s+result\s+time\s+detail\s*$")
 ROW = re.compile(r"^(?P<name>.*?)\s+(?P<res>PASS|WARN|FAIL)\s+(?P<secs>-?\d+)s  (?P<detail>.*)$")
@@ -53,8 +53,10 @@ def cell(s: str) -> str:
     return s.replace("|", "\\|").replace("\n", " ")
 
 
-def summarise(parts: dict[str, str | None], expect: list[str], run_url: str = "") -> tuple[str, bool]:
+def summarise(parts: dict[str, str | None], expect: list[str], run_url: str = "",
+              known: dict[str, str] | None = None) -> tuple[str, bool]:
     """parts: part name -> its table.txt text (None: no table). The page and whether it is green."""
+    known = NIGHTLY_KNOWN_RED if known is None else known
     all_rows: list[dict] = []
     missing: list[str] = []
     unfinished: list[str] = []
@@ -69,14 +71,15 @@ def summarise(parts: dict[str, str | None], expect: list[str], run_url: str = ""
         for r in rows:
             all_rows.append(dict(r, part=part))
     fails = [r for r in all_rows if r["res"] == "FAIL"]
+    known_fails = [r for r in fails if r["name"] in known]
     warns = [r for r in all_rows if r["res"] == "WARN"]
     passes = [r for r in all_rows if r["res"] == "PASS"]
     green = not fails and not missing and not unfinished
     minutes = sum(r["secs"] for r in all_rows) / 60
     out = ["# Nightly: the local steps", ""]
     verdict = "PASS" if green else "FAIL"
-    out.append("**%s**: %d passed, %d warned, %d failed of %d rows in %d parts; %.0f min of steps."
-               % (verdict, len(passes), len(warns), len(fails), len(all_rows), len(expect), minutes))
+    out.append("**%s**: %d passed, %d warned, %d failed (%d of them known red) of %d rows in %d parts; %.0f min of steps."
+               % (verdict, len(passes), len(warns), len(fails), len(known_fails), len(all_rows), len(expect), minutes))
     if run_url:
         out.append("")
         out.append("Run and step logs: " + run_url)
@@ -87,7 +90,9 @@ def summarise(parts: dict[str, str | None], expect: list[str], run_url: str = ""
     if fails or warns:
         out += ["", "## Failed and warned", "", "| step | result | time | part | detail |", "| --- | --- | --- | --- | --- |"]
         for r in fails + warns:
-            out.append("| %s | %s | %d s | %s | %s |" % (cell(r["name"]), r["res"], r["secs"], r["part"], cell(r["detail"][:220])))
+            res = "FAIL, known red" if r["res"] == "FAIL" and r["name"] in known else r["res"]
+            detail = r["detail"][:220] + (" · known red: " + known[r["name"]] if res != r["res"] else "")
+            out.append("| %s | %s | %d s | %s | %s |" % (cell(r["name"]), res, r["secs"], r["part"], cell(detail)))
     out += ["", "## Every row", "", "| step | result | time | part |", "| --- | --- | --- | --- |"]
     for r in all_rows:
         out.append("| %s | %s | %d s | %s |" % (cell(r["name"]), r["res"], r["secs"], r["part"]))
@@ -137,6 +142,10 @@ def selftest() -> int:
     page, green = summarise({"local 1": green_table.replace("RESULT: FAIL", "RESULT: PASS"), "local 2": None}, ["local 1", "local 2", "local 3"])
     if green or "- local 2" not in page or "- local 3" not in page:
         print("nightly_summary selftest: FAIL: a missing part did not fail the page")
+        failed += 1
+    page, green = summarise({"local 1": SAMPLE}, ["local 1"], known={"run: police P1-P7": "thread X"})
+    if green or "| run: police P1-P7 | FAIL, known red |" not in page or "thread X" not in page:
+        print("nightly_summary selftest: FAIL: a known red row was not marked, or it did not fail the page")
         failed += 1
     cut = SAMPLE.split("RESULT:")[0]
     page, green = summarise({"local 1": cut}, ["local 1"])
