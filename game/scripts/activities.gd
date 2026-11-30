@@ -142,11 +142,15 @@ func busy_tag() -> String:
 ## `a` may phone or start now: no activity of the kit is on, and nothing outside it either. The rescue
 ## line's card counts as its run does (TD-3, F 2026-11-15: a call's card on screen holds the other
 ## offers; before, only a rescue that sent the player somewhere counted here, and its cards held the
-## others through their own tests).
+## others through their own tests). Nor while another one's offer waits on the road (`holds_road`:
+## Pani Halina rolling up for the first race).
 func may_start(a: Activity) -> bool:
 	var on := current()
 	if on != null and on != a:
 		return false
+	for o in list:
+		if o != a and o.holds_road():
+			return false
 	var world: Callable = _own_world.get(a, world_free)
 	return bool(world.call())
 

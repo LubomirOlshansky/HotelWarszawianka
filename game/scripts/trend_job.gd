@@ -223,6 +223,11 @@ var away := false
 var quiet := false
 ## The first-10 guide (first10.gd `_hold_offers`): a beat is due, no offer until it has fired.
 var guide_hold := false
+## The first-10 guide runs (first10.gd sets it for the guide's whole run, `hold_padel`): Kuba's padel
+## call waits until it is over, and the story's early call (NEXT_AT) is not pulled in meanwhile. The
+## replay answers the call and the three-point match pushes the guide's rescue, helicopter, cassette
+## and ride minutes late (2026-11-09, again in the nightly of 2026-11-30 once NEXT_AT came in).
+var padel_held := false
 ## A mission of another script is on (main.gd `_quest_running`: a rescue, a race, a job, a
 ## questline): no offer and no call. When it ends, calls wait CALL_REST s more (`_call_rest`).
 var mission_on := false:
@@ -382,9 +387,17 @@ func other_ended(_a: Node) -> void:
 ## Padel is the story's next chapter (story_arc.gd `next_id`): its call comes NEXT_AT s from now,
 ## unless it is already sooner.
 func _padel_soon() -> void:
-	if wallet == null or not ("intro" in wallet) or StoryArc.next_id(wallet.intro, wallet.jobs) != "padel":
+	if padel_held or wallet == null or not ("intro" in wallet) or StoryArc.next_id(wallet.intro, wallet.jobs) != "padel":
 		return
 	_deski_at = minf(_deski_at, _played + randf_range(NEXT_AT.x, NEXT_AT.y))
+
+
+## The first-10 guide starts (`on`) or ends: Kuba's padel call waits for its end (`padel_held`). At the
+## start a call the story already pulled in (`joined`'s `_padel_soon`) goes back to DESKI_FIRST at least.
+func hold_padel(on: bool) -> void:
+	padel_held = on
+	if on:
+		_deski_at = maxf(_deski_at, DESKI_FIRST)
 
 
 ## Kuba's chapter is still ahead on this save (not done, silver or gold): its call is Kuba's. After
@@ -553,7 +566,7 @@ func _look() -> void:
 		_kawa_at = _played + CoffeeRun.COOL
 		if offer_kawa_call():
 			return
-	if calls_ok and not story_closed_now("padel") and hour >= DESKI_HOURS[0] and hour < DESKI_HOURS[1] and _played >= _deski_at:
+	if calls_ok and not padel_held and not story_closed_now("padel") and hour >= DESKI_HOURS[0] and hour < DESKI_HOURS[1] and _played >= _deski_at:
 		_deski_at = _played + DESKI_COOL
 		if offer_deski_call():
 			return
