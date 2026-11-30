@@ -125,6 +125,8 @@ phase. Its doc comment says how it recognises a shader that rolls lit windows.
 
 ## 4. Known exceptions and open drift risks
 
+Facade sheets made before 2026-11-30 (PR 4) have a dusk row at the Evening shares (offices 30 %, homes 55 %), not the game's dusk (60 %, 35 %); their night and dead rows are unchanged. Re-render a site's sheet only when a lamp or window rule being judged depends on the dusk row.
+
 No exception is left in `check_night_sync.gd` (PR 4 removed the last one, closeups' `dead` row
 written as numbers, and made the dusk row the game's dusk). The audit's remaining drift risks are
 written down here and not checked:
