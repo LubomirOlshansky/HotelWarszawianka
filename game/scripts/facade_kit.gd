@@ -67,7 +67,11 @@ const FLOODLIT_SITES := ["bristol", "europejski", "prezydencki", "potocki", "kor
 		# Night plan C5, first part: the floodlit stone landmarks off Krakowskie (Teatr Wielki, the Royal
 		# Castle and Zygmunt's Column on Plac Zamkowy, Politechnika's main hall, the Sejm). Dom Poselski,
 		# an office block, stays unlit: washed it read as a cream outline round lit panes.
-		"teatr", "zamek", "zygmunt", "politechnika", "sejm"]
+		"teatr", "zamek", "zygmunt", "politechnika", "sejm",
+		# C5 second part: Corazzi's Plac Bankowy (the Ratusz, the Voivode's office and the Bank and Exchange), Zachęta, and the
+		# churches of the Saviour and St Alexander. MDM on Plac Konstytucji is lit by its candelabra
+		# lamps, not floodlit, and stays as it is.
+		"ratusz", "wojewodzki", "gielda", "zacheta", "zbawiciela", "aleksander"]
 
 
 # --- state ---
