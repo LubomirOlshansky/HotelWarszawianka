@@ -15,7 +15,7 @@ extends SceneTree
 ##   E. Limitka (Friday's drop), F. Czwarty (PADELNIA), G. the DESKA call, its way, the card match, the
 ##      arcade court, every line of the rallies and the quest map's hooks;
 ##   H. Mlask (the van, the fans, the egg, the review, the sticker, the dice draw for draw);
-##   I. Dżemini (Mrożulo's call, the bite, the sticker, the TYGRAM card); J. the coffee run (Zuzia's
+##   I. Dżemini (Kebabulo's call, the bite, the sticker, the COTAM card); J. the coffee run (Zuzia's
 ##      call, the bike, four stamps, the glow, the late run, the ✕, the rest, the quest hooks);
 ##   K. one order over another and the seven answers "no" during a run; L. the autopilot to the end of
 ##      every kind; N. what deliberate breaks of the script showed (which comes first, the hours' ends,
@@ -46,7 +46,7 @@ const TEAL := Color("#2fd0e0")
 const ORANGE := Color("#ffbf5f")
 const BROWN := Color("#c98a4b")
 const RED := Color("#e2574c")
-const BLUE := Color("#3aa0e8")
+const COTAM_GREEN := Color("#2fd36b")
 const HOME := Vector2(5000.0, 5000.0)
 const SLOT_A := Vector2(0.0, 0.0)
 const SLOT_B := Vector2(300.0, 0.0)
@@ -239,7 +239,7 @@ class PlayLife extends Node3D:
 		return weekday
 
 
-## crowds.gd's side: the sites by id, Mrożulo's effect (the sites boosted), DŻEMINI's line (how often).
+## crowds.gd's side: the sites by id, Kebabulo's effect (the sites boosted), DŻEMINI's line (how often).
 class PlayCrowds extends Node:
 	var by_id := {}
 	var sites: Array = []
@@ -720,7 +720,7 @@ func _a_settings() -> void:
 	_ok(_stickers() == 1, "the sticker's node is on the wall within 1.2 s")
 	tj._dz_at = 0.0
 	_hour(12.0, 4)
-	_ok(_quiet(2.0), "Mrożulo never rings on a save that has the MLASK")
+	_ok(_quiet(2.0), "Kebabulo never rings on a save that has the MLASK")
 	_mark("A")
 
 
@@ -870,7 +870,7 @@ func _b_look() -> void:
 	if pl.size() == 3:
 		_ok(pl[0]["group"] == "trend" and pl[0]["at"] == SLOT_A and pl[0]["colour"] == PINK and pl[0]["name"] == ["Na czasie · DUBAJSKA", "On trend · DUBAJSKA"], "the first slot in the map's list")
 		_ok(pl[1]["group"] == "trend" and pl[1]["at"] == SLOT_B and pl[1]["name"] == ["Na czasie · MATCHA", "On trend · MATCHA"], "the second slot in the map's list")
-		_ok(pl[2]["group"] == "mlask" and pl[2]["at"] == Vector2(vr.x, vr.z) and pl[2]["colour"] == ORANGE and pl[2]["name"] == ["Mlask · van Mrożula", "Smack · Mrożulo's van"], "the van in the map's list")
+		_ok(pl[2]["group"] == "mlask" and pl[2]["at"] == Vector2(vr.x, vr.z) and pl[2]["colour"] == ORANGE and pl[2]["name"] == ["Mlask · van Kebabula", "Smack · Kebabulo's van"], "the van in the map's list")
 	tj._cool[0] = tj._played + 100.0
 	pl = tj.offer_places()
 	_ok(pl.size() == 2 and pl[0]["at"] == SLOT_B, "a slot that cools down is not listed")
@@ -1580,25 +1580,25 @@ func _watch_fans() -> void:
 		_said_n += 1
 
 
-## A Mlask run from Mrożulo's request (the car 20 m from his ring) to the sticker's result card.
+## A Mlask run from Kebabulo's request (the car 20 m from his ring) to the sticker's result card.
 ## `cold`: the bring takes over 300 s; `late`: the sticker takes over 240 s. Checks the pay.
 func _mlask_run(cold: bool, late: bool, close_by_clock := false) -> void:
 	_rested()
 	var vr: Vector3 = tj.van["ring"]
 	_by(vr, 20.0)
-	_ok(_until_phase(Activity.Phase.OFFER, 0.6), "Mrożulo's request at 20 m")
+	_ok(_until_phase(Activity.Phase.OFFER, 0.6), "Kebabulo's request at 20 m")
 	var place := _kerb_ring(_ans(SLOT_A))
 	_press(0)
-	_ok(_in_stage(Trend.Stage.PICKUP) and _toast("Mlask: na wynos dla Mrożula", "Smack: a takeaway for Mrożulo") and _ring_is(place, ORANGE, false), "ACCEPT: the toast, the orange ring at the new place")
+	_ok(_in_stage(Trend.Stage.PICKUP) and _toast("Mlask: na wynos dla Kebabula", "Smack: a takeaway for Kebabulo") and _ring_is(place, ORANGE, false), "ACCEPT: the toast, the orange ring at the new place")
 	_frame()
 	_ok(_status("MLASK · DUBAJSKA", "Stań przy kolejce", "Stop by the queue") and hud.tint == ORANGE, "the pickup's status")
 	_pick_up(1.5)
-	_ok(_toast("Kolejka przepuszcza: to dla Mrożula! Wieź, póki ciepłe", "The queue lets you through: it's for Mrożulo! Bring it warm") and _ring_is(vr, ORANGE, true), "picked up: the toast, the ring at the van")
+	_ok(_toast("Kolejka przepuszcza: to dla Kebabula! Wieź, póki ciepłe", "The queue lets you through: it's for Kebabulo! Bring it warm") and _ring_is(vr, ORANGE, true), "picked up: the toast, the ring at the van")
 	_secs(0.5)
-	_ok(_status("MLASK → MROŻULO", "Do vana Mrożula, póki ciepłe", "To Mrożulo's van while it's warm") and hud.count == "4:59" and hud.tint == ORANGE, "the way to the van: title, hint, 4:59")
+	_ok(_status("MLASK → KEBABULO", "Do vana Kebabula, póki ciepłe", "To Kebabulo's van while it's warm") and hud.count == "4:59" and hud.tint == ORANGE, "the way to the van: title, hint, 4:59")
 	tj._clock = 301.0
 	_frame()
-	_ok(_status("MLASK → MROŻULO", "Stygnie… jedź dalej", "It's going cold… keep going") and hud.tint == RED, "past 300 s: it's going cold, in red")
+	_ok(_status("MLASK → KEBABULO", "Stygnie… jedź dalej", "It's going cold… keep going") and hud.tint == RED, "past 300 s: it's going cold, in red")
 	tj._clock = 301.0 if cold else 10.0
 	var m0 := wallet.money
 	var r0 := wallet.respect
@@ -1679,10 +1679,10 @@ func _h_mlask() -> void:
 	_by(vr, 31.0)
 	_ok(_quiet(1.1), "no request from 31 m")
 	_by(vr, 29.0)
-	_ok(_until_phase(Activity.Phase.OFFER, 0.6), "Mrożulo's request from 29 m")
-	_ok(hud.side and hud.card_is(tj) and hud.card == "MLASK · MROŻULO" and hud.card_en == "Smack · Mrożulo" and hud.accent == ORANGE, "the request's title and orange")
-	_ok(hud.body == "Siema, tu Mrożulo! DUBAJSKA, nowe miejsce. Weź mi coś, tylko ma być ciepłe." \
-			and hud.body_en == "Hi, Mrożulo here! DUBAJSKA, a new place. Grab me something, and keep it warm.", "the request's words name the new place")
+	_ok(_until_phase(Activity.Phase.OFFER, 0.6), "Kebabulo's request from 29 m")
+	_ok(hud.side and hud.card_is(tj) and hud.card == "MLASK · KEBABULO" and hud.card_en == "Smack · Kebabulo" and hud.accent == ORANGE, "the request's title and orange")
+	_ok(hud.body == "Siema, tu Kebabulo! DUBAJSKA, nowe miejsce. Weź mi coś, tylko ma być ciepłe." \
+			and hud.body_en == "Hi, Kebabulo here! DUBAJSKA, a new place. Grab me something, and keep it warm.", "the request's words name the new place")
 	_ok(is_equal_approx(float(tj._cool.get(-3, -1.0)), tj._played + 300.0) and _sub() == "fetch", "the van cools down 300 s, the stage is fetch")
 	_ok(_near(tj.order["ring"], _kerb_ring(_ans(SLOT_A))), "the new place is the nearest open slot on its days 1 to 3")
 	_press(1)
@@ -1763,10 +1763,10 @@ func _i_dzemini() -> void:
 	_ok(_quiet(19.0), "no call for 19 s after a mission")
 	_ok(_until_phase(Activity.Phase.OFFER, 1.6), "the call once the 20 s are over")
 	_ok(not hud.card.is_empty(), "the call card is up")
-	_ok(hud.side and hud.card_is(tj) and hud.card == "📞 MROŻULO DZWONI" and hud.card_en == "Mrożulo is calling" and tj.phase == Activity.Phase.OFFER, "Mrożulo's call is a request card")
-	_ok(hud.body == "„Siema, tu Mrożulo! Na Świętokrzyskiej otworzyli DŻEMINI KEBAB, mięso kroi agent AI. Kup mi jednego i przywieź do vana, póki ciepły!”" \
-			and hud.body_en == "\"Hi, Mrożulo here! DŻEMINI KEBAB just opened on Świętokrzyska, an AI agent carves the meat. Get me one and bring it to my van while it's warm!\"", "the call's words")
-	_ok(hud.button_words == PackedStringArray(["JADĘ|ON MY WAY", "NIE TERAZ|NOT NOW"]) and hud.face == "Mrożulo" and hud.accent == ORANGE and is_equal_approx(tj._dz_at, tj._played + 900.0), "the buttons, his face, orange, the next call 900 s away")
+	_ok(hud.side and hud.card_is(tj) and hud.card == "📞 KEBABULO DZWONI" and hud.card_en == "Kebabulo is calling" and tj.phase == Activity.Phase.OFFER, "Kebabulo's call is a request card")
+	_ok(hud.body == "„Siema, tu Kebabulo! Na Świętokrzyskiej otworzyli DŻEMINI KEBAB, mięso kroi agent AI. Kup mi jednego i przywieź do vana, póki ciepły!”" \
+			and hud.body_en == "\"Hi, Kebabulo here! DŻEMINI KEBAB just opened on Świętokrzyska, an AI agent carves the meat. Get me one and bring it to my van while it's warm!\"", "the call's words")
+	_ok(hud.button_words == PackedStringArray(["JADĘ|ON MY WAY", "NIE TERAZ|NOT NOW"]) and hud.face == "Kebabulo" and hud.accent == ORANGE and is_equal_approx(tj._dz_at, tj._played + 900.0), "the buttons, his face, orange, the next call 900 s away")
 	_press(1)
 	# Not when quiet (unforced), nor with no kerb by the shop (forced).
 	tj.quiet = true
@@ -1783,20 +1783,20 @@ func _i_dzemini() -> void:
 	var m0 := wallet.money
 	var r0 := wallet.respect
 	_press(0)
-	_ok(_in_stage(Trend.Stage.PICKUP) and _toast("Dżemini: kebab dla Mrożula, Świętokrzyska", "Dżemini: a kebab for Mrożulo, on Świętokrzyska") and _ring_is(shop, ORANGE, false), "JADĘ: the toast, the orange ring at the shop's kerb")
+	_ok(_in_stage(Trend.Stage.PICKUP) and _toast("Dżemini: kebab dla Kebabula, Świętokrzyska", "Dżemini: a kebab for Kebabulo, on Świętokrzyska") and _ring_is(shop, ORANGE, false), "JADĘ: the toast, the orange ring at the shop's kerb")
 	_frame()
 	_ok(_status("DŻEMINI · ODBIÓR", "Stań przy kolejce", "Stop by the queue"), "the pickup's status")
 	_pick_up(1.5)
 	_ok(_toast("Agent: „Na pewno kebab? Mogę też napisać o nim wiersz.”", "The agent: \"Sure about the kebab? I can also write a poem about it.\""), "picked up: the agent's toast")
 	_secs(0.5)
-	_ok(_status("DŻEMINI → MROŻULO", "Do vana Mrożula, póki ciepłe", "To Mrożulo's van while it's warm"), "the way: DŻEMINI → MROŻULO")
+	_ok(_status("DŻEMINI → KEBABULO", "Do vana Kebabula, póki ciepłe", "To Kebabulo's van while it's warm"), "the way: DŻEMINI → KEBABULO")
 	var vr: Vector3 = tj.van["ring"]
 	fronts.placed = false
 	_arrive()
 	var road := 1.3 * _flat(shop, vr)
 	var pay := 60 + roundi(10.0 * road / 1000.0) + 20
 	_ok(wallet.money == m0 + pay and wallet.respect == r0 + 25 and tj.dz_done and wallet.keep.get("dzemini_mlask", false) == true and crowds.mlasks == 1, "the bite: %d zł, 25 respect, done, kept in the save, the crowds told" % pay)
-	_ok(_sub() == "review" and hud.side and hud.card == "MROŻULO · +%d zł" % pay and hud.card_en == "Mrożulo · +%d zł" % pay, "the bite's card")
+	_ok(_sub() == "review" and hud.side and hud.card == "KEBABULO · +%d zł" % pay and hud.card_en == "Kebabulo · +%d zł" % pay, "the bite's card")
 	_ok(hud.body == "„*mlask* … Wjeżdżam w to.”\n+%d zł (napiwek 20 zł), +25 szacunku" % pay and hud.body_en == "\"*smack* … I'm going in.\"\n+%d zł (tip 20 zł), +25 respect" % pay, "the bite's words")
 	_ok(_stickers() == 0, "no sticker while the wall is not there")
 	fronts.placed = true
@@ -1805,16 +1805,16 @@ func _i_dzemini() -> void:
 	var sticker := _sticker_node()
 	_ok(_stickers() == 1 and sticker != null and sticker.global_position.distance_to(wall) < 5.0, "the sticker is on the wall within 0.6 s of it being there")
 	_press(0)
-	_ok(_sub() == "tygram" and tj.busy() and hud.side and hud.card == "TYGRAM · MROŻULO" and hud.card_en == "TYGRAM · Mrożulo" and hud.accent == BLUE, "OK: the TYGRAM card in blue, still busy")
+	_ok(_sub() == "tygram" and tj.busy() and hud.side and hud.card == "COTAM · KEBABULO" and hud.card_en == "COTAM · Kebabulo" and hud.accent == COTAM_GREEN, "OK: the COTAM card in green, still busy")
 	_ok(hud.body == "„DŻEMINI: MLASK! Naklejka już wisi na szybie. Jutro kolejka do Marszałkowskiej. Dzięki, kierowco!”" \
-			and hud.body_en == "\"DŻEMINI: SMACK! The sticker's on the window. Tomorrow the queue reaches Marszałkowska. Thanks, driver!\"", "the TYGRAM text")
+			and hud.body_en == "\"DŻEMINI: SMACK! The sticker's on the window. Tomorrow the queue reaches Marszałkowska. Thanks, driver!\"", "the COTAM text")
 	_press(0)
 	_ok(_idle(), "OK: idle")
 	# Not once done.
 	_at(HOME)
 	_dz_due()
-	_ok(_quiet(1.1), "Mrożulo does not ring again once the MLASK is on DŻEMINI")
-	# Forced again, cold, the TYGRAM card by the clock; the van stays shown out of its hours.
+	_ok(_quiet(1.1), "Kebabulo does not ring again once the MLASK is on DŻEMINI")
+	# Forced again, cold, the COTAM card by the clock; the van stays shown out of its hours.
 	_rested()
 	_ok(tj.offer_dzemini(true), "the forced call")
 	_press(0)
@@ -1832,8 +1832,8 @@ func _i_dzemini() -> void:
 			and hud.body_en == "\"Lukewarm, but… *smack* … I'm going in.\"\n+%d zł (tip 0 zł), +0 respect" % half, "cold: the lukewarm line")
 	_ok(_stays_stage(Trend.Stage.RESULT, 9.9) and _sub() == "review", "the bite's card is still up 9.9 s after")
 	_secs(0.2)
-	_ok(_sub() == "tygram", "the TYGRAM card after 10 s")
-	_ok(_stays_stage(Trend.Stage.RESULT, 9.7) and _until_idle(0.6), "and the TYGRAM card closes by itself after 10 s")
+	_ok(_sub() == "tygram", "the COTAM card after 10 s")
+	_ok(_stays_stage(Trend.Stage.RESULT, 9.7) and _until_idle(0.6), "and the COTAM card closes by itself after 10 s")
 	_mark("I")
 
 
@@ -2125,11 +2125,11 @@ func _k_over() -> void:
 	_ok(tj.offer_kawa_call(true) and hud.card == "📞 ZUZIA DZWONI" and _sub() == "dock", "Zuzia's call takes the friend's card's place")
 	_secs(1.0)
 	_at(SLOT_B + Vector2(0.0, 200.0))
-	_ok(tj.offer_mlask(true) and hud.card == "MLASK · MROŻULO" and _sub() == "fetch", "Mrożulo's request takes Zuzia's call's place")
+	_ok(tj.offer_mlask(true) and hud.card == "MLASK · KEBABULO" and _sub() == "fetch", "Kebabulo's request takes Zuzia's call's place")
 	_secs(1.0)
-	_ok(tj.offer_deski_call(true) and _is_phase(Activity.Phase.RING), "the DESKA call takes Mrożulo's place")
+	_ok(tj.offer_deski_call(true) and _is_phase(Activity.Phase.RING), "the DESKA call takes Kebabulo's place")
 	_press(0)
-	_ok(tj.offer_dzemini(true) and hud.card == "📞 MROŻULO DZWONI" and _sub() == "fetch", "Mrożulo's call takes the friend's card's place")
+	_ok(tj.offer_dzemini(true) and hud.card == "📞 KEBABULO DZWONI" and _sub() == "fetch", "Kebabulo's call takes the friend's card's place")
 	_press(1)
 	_ok(_idle(), "NIE TERAZ: idle")
 	# During a run every one of the seven says no and changes nothing.
@@ -2235,7 +2235,7 @@ func _l_auto() -> void:
 	_ok(_auto_end(400.0) >= 0.0, "Mlask reaches idle within 400 s")
 	var base := 40 + roundi(10.0 * 2.0 * 1.3 * _flat(vr, place) / 1000.0)
 	_ok(wallet.money == m0 + base + 15, "the autopilot's Mlask pays %d zł" % (base + 15))
-	# Dżemini: the bite's card tapped, the TYGRAM waits out its 10 s.
+	# Dżemini: the bite's card tapped, the COTAM waits out its 10 s.
 	_at(DZEMINI + Vector2(0.0, 100.0))
 	_secs(2.6)
 	_rested()
@@ -2244,7 +2244,7 @@ func _l_auto() -> void:
 	var shop := _kerb_ring(_ans(DZEMINI))
 	vr = tj.van["ring"]
 	_ok(_until(func() -> bool: return _sub() == "tygram", 400.0), "the autopilot brings the kebab and taps the bite's card")
-	_ok(_stays_stage(Trend.Stage.RESULT, 9.7) and _auto_end(0.6) >= 0.0, "the TYGRAM message waits out its 10 s")
+	_ok(_stays_stage(Trend.Stage.RESULT, 9.7) and _auto_end(0.6) >= 0.0, "the COTAM message waits out its 10 s")
 	pay = 60 + roundi(10.0 * 1.3 * _flat(shop, vr) / 1000.0) + 20
 	_ok(wallet.money == m0 + pay, "the autopilot's Dżemini pays %d zł" % pay)
 	# The coffee run.
@@ -2301,14 +2301,14 @@ func _n_first() -> void:
 	_door_b(Vector2(ring.x + 20.0, ring.z + 10.0))
 	_by(ring, 20.0)
 	_rested()
-	_first("MLASK · MROŻULO", "Mrożulo's request before the slot's")
+	_first("MLASK · KEBABULO", "Kebabulo's request before the slot's")
 	_door_b(SLOT_B)
 	_hour(12.0, 4)
 	_at(HOME)
 	_door_b(HOME + Vector2(15.0, 0.0))
 	_rested()
 	tj._dz_at = tj._played
-	_first("📞 MROŻULO DZWONI", "Mrożulo's call before the slot's")
+	_first("📞 KEBABULO DZWONI", "Kebabulo's call before the slot's")
 	_door_b(SLOT_B)
 	_hour(17.0, 5)
 	_at(PISTACJA + Vector2(0.0, 50.0))
@@ -2548,7 +2548,7 @@ func _n_hooks_and_sticker() -> void:
 	_secs(0.6)
 	_ok(_stickers() == 0, "no sticker yet")
 	_rested()
-	_ok(tj.offer_dzemini(true), "Mrożulo's call")
+	_ok(tj.offer_dzemini(true), "Kebabulo's call")
 	_press(0)
 	_pick_up(1.5)
 	_ok(_stickers() == 0, "no sticker before the bite")
@@ -2556,7 +2556,7 @@ func _n_hooks_and_sticker() -> void:
 	_ok(_stickers() == 1 and str(_sticker_node().name) == "DzeminiSticker", "one sticker, named DzeminiSticker, in the very frame he bites")
 	_press(0)
 	_press(0)
-	_ok(_idle(), "the TYGRAM message closed")
+	_ok(_idle(), "the COTAM message closed")
 	_rested()
 	_ok(tj.offer_dzemini(true), "a second forced call")
 	_press(0)
@@ -2597,7 +2597,7 @@ func _o_gaps() -> void:
 ## The job's own tables (names, words, the first call of each friend) as the player meets them.
 func _o_head() -> void:
 	_rig()
-	_ok(first_at["kawa"] == 420.0 and first_at["dz"] == 300.0 and first_at["deska"] == 660.0, "the first calls are due after 420 s (Zuzia), 300 s (Mrożulo) and 660 s (DESKA) of play")
+	_ok(first_at["kawa"] == 420.0 and first_at["dz"] == 300.0 and first_at["deska"] == 660.0, "the first calls are due after 420 s (Zuzia), 300 s (Kebabulo) and 660 s (DESKA) of play")
 	# ...and they ring then, not before.
 	_hour(12.0, 1)
 	_at(DOCK + Vector2(0.0, 300.0))
@@ -2612,8 +2612,8 @@ func _o_head() -> void:
 	tj._dz_at = first_at["dz"]
 	tj._played = 298.0
 	_rested()
-	_ok(_quiet(1.4), "Mrożulo does not ring before 300 s of play")
-	_ok(_until_phase(Activity.Phase.OFFER, 1.0) and hud.card == "📞 MROŻULO DZWONI", "Mrożulo rings at 300 s of play")
+	_ok(_quiet(1.4), "Kebabulo does not ring before 300 s of play")
+	_ok(_until_phase(Activity.Phase.OFFER, 1.0) and hud.card == "📞 KEBABULO DZWONI", "Kebabulo rings at 300 s of play")
 	_press(1)
 	_rig()
 	_hour(12.0, 1)
@@ -2638,7 +2638,7 @@ func _o_head() -> void:
 	_ok(Trend.RALLIES == RALLY_WORDS, "every rally's situation, best shot, winning and losing words, both languages")
 	_ok(Trend.DESKI_CALLERS == O_CALLERS and Trend.DESKI_INJURED == INJURED and Trend.DROP_FRIENDS == FRIENDS, "the callers, the injured and the drop's friends, in order")
 	_ok(Trend.CUSTOMERS == CUSTOMERS and Trend.CZ_PLAYERS == CZ_PLAYERS, "the office customers and the fourth players, in order")
-	_ok(Trend.ML_GRADES == GRADES, "Mrożulo's grades")
+	_ok(Trend.ML_GRADES == GRADES, "Kebabulo's grades")
 	# The lowest grade reaches the card: a seed whose first draw is index 0.
 	var s0 := 1
 	var probe := RandomNumberGenerator.new()
@@ -2769,7 +2769,7 @@ func _o_results() -> void:
 	_secs(0.6)
 	for warm: bool in [true, false]:
 		_rested()
-		_ok(tj.offer_dzemini(true), "Mrożulo's call")
+		_ok(tj.offer_dzemini(true), "Kebabulo's call")
 		_press(0)
 		_pick_up(1.5)
 		if not warm:
@@ -2790,7 +2790,7 @@ func _o_results() -> void:
 	_rested()
 	var vr: Vector3 = tj.van["ring"]
 	_by(vr, 20.0)
-	_ok(_until_phase(Activity.Phase.OFFER, 0.6), "Mrożulo's request")
+	_ok(_until_phase(Activity.Phase.OFFER, 0.6), "Kebabulo's request")
 	var place := _kerb_ring(_ans(SLOT_A))
 	_press(0)
 	_pick_up(1.5)
@@ -2811,7 +2811,7 @@ func _o_results() -> void:
 	_ok(_sub() == "done" and hud.side, "the sticker's result: its stage is named done, beside the road")
 	_ok(_ring_dimmed(place) and hud.status_title == "" and wallet.kinds[-1] == "trend", "the sticker's result: the ring dimmed, its person not waving, the status line gone, paid as trend")
 	_ok(dlg.line_prefers[-1] == false and dlg.line_asks[-1] == "mrozulo_owner:", "the owner's line is not asked for as the preferred one")
-	_ok(hud.body.begins_with("„Mrożulo nas polecił? Otwieram drugą kasę.” · DUBAJSKA\n%s" % gw[0]) and hud.body_en.begins_with("\"Mrożulo recommends us? Opening a second till.\"\n%s" % gw[1]), "the sticker with an empty bag: the job's own words")
+	_ok(hud.body.begins_with("„Kebabulo nas polecił? Otwieram drugą kasę.” · DUBAJSKA\n%s" % gw[0]) and hud.body_en.begins_with("\"Kebabulo recommends us? Opening a second till.\"\n%s" % gw[1]), "the sticker with an empty bag: the job's own words")
 	_press(0)
 	_mark("O3")
 
@@ -2945,13 +2945,13 @@ func _o_kawa() -> void:
 
 ## Who goes first at a look, what a refused call leaves behind, what the calls wait for.
 func _o_look() -> void:
-	# Mrożulo's call and a slot's request due at one look: the call, and the look ends there.
+	# Kebabulo's call and a slot's request due at one look: the call, and the look ends there.
 	_rig()
 	_hour(12.0, 4)
 	_at(SLOT_A + Vector2(0.0, 30.0))
 	_secs(0.1)
 	_dz_due()
-	_ok(_until_phase(Activity.Phase.OFFER, 0.6) and hud.card == "📞 MROŻULO DZWONI" and str(tj.order["kind"]) == "dzemini", "Mrożulo's call comes first and the slot's request does not take its place")
+	_ok(_until_phase(Activity.Phase.OFFER, 0.6) and hud.card == "📞 KEBABULO DZWONI" and str(tj.order["kind"]) == "dzemini", "Kebabulo's call comes first and the slot's request does not take its place")
 	_press(1)
 	# DESKA's call, the same.
 	_rested()
@@ -3040,11 +3040,11 @@ func _o_offers() -> void:
 	_ok(tj.offer(0) and hud.tickers == t0 + 1, "a slot's request: the ticker goes out once")
 	_ok(tj.offer_czwarty() and hud.tickers == t0 + 2 and hud.card == "CZWARTY · PADELNIA" and _is_phase(Activity.Phase.OFFER), "the fourth player's request takes the place of the slot's that nobody answered, the ticker goes out")
 	_ok(tj.offer_drop() and hud.tickers == t0 + 3 and tj.order["word"] == "PISTACJA", "the drop's request: the ticker, the order's word")
-	_ok(tj.offer_mlask() and hud.tickers == t0 + 4, "Mrożulo's request: the ticker goes out")
-	_ok(tj.offer_dzemini(true) and hud.tickers == t0 + 5, "Mrożulo's call: the ticker goes out")
+	_ok(tj.offer_mlask() and hud.tickers == t0 + 4, "Kebabulo's request: the ticker goes out")
+	_ok(tj.offer_dzemini(true) and hud.tickers == t0 + 5, "Kebabulo's call: the ticker goes out")
 	_ok(tj.offer_kawa_call(true) and hud.tickers == t0 + 6 and bool(tj.order["call"]) == true, "Zuzia's call: the ticker, the order is a call")
 	_press(1)
-	# Mrożulo's call tries the next of his spots when today's has no kerb, and shows the van when it is away.
+	# Kebabulo's call tries the next of his spots when today's has no kerb, and shows the van when it is away.
 	_rig()
 	_hour(12.0, 2)
 	_secs(0.6)
@@ -3056,7 +3056,7 @@ func _o_offers() -> void:
 	_hour(22.0, 4)
 	_secs(0.6)
 	_ok(not tj._van_node.visible, "the van is away at 22:00")
-	_ok(tj.offer_dzemini(true) and tj._van_node.visible, "Mrożulo's call shows the van, out of its hours")
+	_ok(tj.offer_dzemini(true) and tj._van_node.visible, "Kebabulo's call shows the van, out of its hours")
 	_press(1)
 	# The van is parked once a day, not at every look.
 	_rig()
@@ -3147,7 +3147,7 @@ func _o_beat() -> void:
 	_rested()
 	var vr: Vector3 = tj.van["ring"]
 	_by(vr, 20.0)
-	_ok(_until_phase(Activity.Phase.OFFER, 0.6), "Mrożulo's request")
+	_ok(_until_phase(Activity.Phase.OFFER, 0.6), "Kebabulo's request")
 	_press(0)
 	_pick_up(1.5)
 	_arrive()

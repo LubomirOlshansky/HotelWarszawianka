@@ -1,115 +1,109 @@
-# Centrum Nauki Kopernik: spec
+# Centrum Nauki Kopernik
 
-Site key `kopernik` in `game/scripts/landmarks.gd` (`_find_kopernik`, `_build_kopernik`,
-`_kop_front`, `_kop_frame`, `_kop_cantilever`, `_kop_roof`, `_kop_crater`, `_kop_planet`).
-Written 2026-11-01 in a cloud thread from the OpenStreetMap outlines and parts in `centrum.json`
-and GUGiK's LoD2 roof (flat, 13 m over the street), then corrected the same day from the Mac's
-photo check against the reference photos in `refs/` (shots `kop_*.png` in that session). The
-values still marked *(photo check)* are the ones nobody has compared yet.
+Site key `kopernik` in `game/scripts/landmarks/powisle.gd`. Refit dated 2026-11-29 from the mapped
+plan, GUGiK LoD2 roof levels and the supplied 3D Tiles orbit. The tiles are local references.
 
 ## 1. Identity
 
-The Copernicus Science Centre (RAr-2, opened 5 November 2010) on Wybrzeże Kościuszkowskie, over
-the Wisłostrada tunnel, and its planetarium (June 2011) on the river side. What makes a
-passer-by say its name:
-
-1. **The long block in warm vertical strips**: 140 m of panel strips in dusty rose, beige-grey,
-   grey and a few copper-red, cut by tall slits and multi-storey glazed bays, some slanted.
-2. **The copper-red planetarium**: a faceted drum of rusty perforated metal, as big as the
-   block, its roof edge level with the block's, a white dome in the middle.
-3. **The roof garden**: meandering light paths round mixed beds, with concrete skylight
-   craters, a teal glass strip and a small glass pavilion.
-4. **The dark cantilever** on the planetarium's side, over a court.
-5. **At night**: the slits and bays lit, the planetarium's clerestory ring glowing.
+The Copernicus Science Centre and its planetarium sit above the Wisłostrada tunnel in Powiśle.
+A long, dusty-rose panel wall turns into a broad wing toward the Vistula. Tall glass slits
+and slanted bays follow the street, with a wide recessed entrance near its west end. Seen from
+above, the L is a roof garden with six concrete skylight craters. The detached rust-red
+planetarium is almost level with the garden rim, with its white dome visible inside the open crown.
 
 ## 2. Massing
 
-World plan (x east, z south), heights over the street on the city side (the highest ground
-under the outline, about -12.6 m; the river side lies 4 m lower).
+3D check: refs/kopernik/3dtiles/kopernik_top.png 2026-11-29
 
-| Volume | Plan | Heights | Source |
+Map inventory from `python3 -I tools/massing_parts.py 247,-955,395,-777 --heights`, supplemented by
+the two named landmark outlines in `centrum.json`. Model heights are relative to the high street
+edge unless specified. The 18 m LoD2 band measures from the part's lowest ground, on the river side.
+The tile views give proportions and relative levels. Small height offsets are visual estimates.
+
+| volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| Block | the outline less the low wings, straightened 0.8 m: x 259..379, z -950..-786 | ground to 13 m | OSM outline, LoD2 roof |
-| River corner | OSM part x 325..369, z -950..-904 | soffit 5 m over its own ground, to 13 m | OSM part h 7.6, mh 3.3 (kept, parked) |
-| Cantilever | 12 m out of the block's longest front facing the planetarium, 3 m short of its ends, clear of the planetarium by 3 m | 8 m to 13 m | Mac photo check |
-| West wing, link | OSM parts x 253..272 / 329..363 | ground to 4.5 m over the street | OSM parts h 4.3 |
-| Planetarium | its outline (convex, about ten sides with chamfered corners), about 44 x 38 m | walls leaning in 5 % to 13.8 m over the street (about 17.8 m over its own ground), chamfer to +0.9, clerestory ring 4.5 m wide, dome 5.5 m more | Mac photo check |
+| Main L | Part 322, −858, 90 × 130 m, OSM 7.6 m, dominant LoD2 band 18 m | Continuous roof, a 130 m street run and a 100 m return, h045 and top | Fixed to one L-shaped deck 13 m above the street, with a 0.55 m pale rim |
+| Overlooking river corner | Part 350, −925, 50 × 17 m, OSM 7.6 m with 3.3 m underside | Upper cladding above recessed lower glass, roof continuous with the crossbar, h180 and h225 | Match the upper edge and set the lower glass back under the wing |
+| Entrance hall | Within the main part, no separate tall hall in the map | Double-height glass at the west end of the street run, h045 and h090 | Fixed as a recessed 26 m opening under the upper panel fascia |
+| Dark overhang and rust kiosk | West part 261, −897, OSM 4.3 m, LoD2 bands 11 and 13 m sampling the edge | Small faceted rust pavilion beside the shadowed wing edge, h090 to h180 | Fixed as a low pavilion and a shallow projecting gallery on the crossbar front |
+| Planetarium | Named outline 347..391 X, −903..−866 Z, parts 363, −884 and 377, −891 at 7.6 m, part 366, −872 has a 3.3 m underside | Roughly square faceted drum in the L's notch, top rim around the white dome, h225 and h270 | Fixed to a roughly 35 × 31 m drum, rim about 0.8 m above the garden deck, dome crest about 3.5 m above the rim |
+| Planetarium link and base | Low parts 347, −886 and 379, −870, OSM 4.3 m | Narrow covered connector and recessed glazed foot under the drum, top and h270 | Fixed to a low connector in the notch and a dark lower plinth |
+| Garden levels and roof heads | LoD2 resolves the main flat band and general perimeter | Pale edge and six raised rims, a low transverse teal strip and small glazed heads, top and h135 | Fixed with a flat garden deck, 1.0–1.4 m crater rims and 2–3 m roof heads |
+| Steel gallery at the southeast end | Narrow part 361, −794, tagged 14 m, sampled LoD2 band 4 m | Exposed frame and horizontal galleries in front of end glazing, h000 and h315 | Match the end frame against the full-height wall, with two lower gallery decks |
+| River terraces | Upper boulevard, paths and steps in the base map | Short parallel terraces beside the planetarium and a paved river frontage, h225 to h315 | Fixed with shallow treads on the centre's garden edge |
+| Adjacent structures and plaza | Part 292, −781 and small lift 386, −813 near the block; Syrenka and road portal mapped independently | Surrounding street blocks, transit and plaza elements are separate from the centre | Not ours. The opposite buildings, Wisłostrada portal, metro entrances and Syrenka plaza stay with their owners |
 
 ## 3. Facade, base to top
 
-- **Block fronts**: vertical strips 1.5-4 m wide from below the ground to the roof, each a tone
-  from the palette (one in a dozen copper-red); a steady hash per front and strip.
-- **Openings** (7 cm proud, dark glass, lit at night, M_PAVILION): about one strip in five has
-  a 0.6 m slit from 1.2 m over the local ground to 1.4 m under the roof; about one in eight
-  (2.6 m or wider) a glazed bay over several storeys, half of them leaning (rhomboid).
-- **South-east end** (facing the car park): all glass (lit), and in front of it a light steel
-  frame: posts every 4 m 2.4 m out, two galleries (4.6 and 9 m) and two flights of stairs
-  *(photo check: where the flights run)*.
-- **Cantilever**: dark (#3f3936), a band of dark glass along its face, its soffit lighter.
-- **River corner**: as before, a glazed ground floor under the hanging corner.
-- **Low wings**: glass all round, paved roofs. **Parapet**: 0.9 m.
-- **Planetarium**: facets alternating two coppers, leaning in.
+The street grouping is read west to southeast from h045 and h090. Relative widths for
+`kit_rhythm` are `[3, 4, 26, 4, 7, 4, 5, 7, 3, 5, 4, 6, 3, 4, 6, 4, 3, 5, 4, 6, 4, 4, 5, 4]`.
+The third group is the entrance hall. Short and tall slits alternate with the broader two- and
+three-storey groups on its southeast side. The west return has a dark two-storey gallery ribbon.
+The river face gets recessed lower glass beneath the upper panels. The court side has irregular
+upright and slanted bays with a low link to the drum. The southeast end has long glass bands,
+two exposed galleries and sloping stairs. Repeating minor bars in the orbit are represented by
+the nearest readable group.
+
+Split the opaque runs into 1–4 m panel strips of six tones, using flat quads. Frame the upright
+slits and multi-storey bays, and carry frame, shade and transoms through the slanted bays.
+Use `kit_curtain` for the large glazed fields, `kit_ribbon` for the gallery and base,
+`kit_flat` to group the lights within tall bays, and `kit_shade` below fascia and overhangs.
 
 ## 4. Roof
 
-Flat at 13 m, paved light grey (the paths). Inset 3 m: two meandering paths along the block
-and six across it (2.6 m wide, sine-wave lines) cut the garden into beds 0.4 m high with a kerb,
-each a colour from mixed greens, ochre and dark shrub. Seven roof features (KOP_CRATERS, absolute in the roof frame), laid out 2 + 3 + 2 from the
-orthophoto: two big craters 24 m in from the river wall of the wide north part, 25 m apart; a row
-39 m further to the city of a crater on the outer edge, the crater with the glazed pyramid and,
-just beside it, a dark octagonal stair and lift head (9 m, 2.6 m high, not a crater); two craters
-down the middle of the south wing, 55 m apart. Craters are hexagons 12-16 m across of beige
-concrete sloping 1.6 m up to a flat rim round a dark glazed opening. A teal glass strip
-along the city side of the southern half (3.6 m wide, 0.9 m high); a glass pavilion near the
-south end (7 x 5 m, 3.4 m). The planetarium's top: a chamfer up 0.9 m to a flat copper ring,
-a dark glass clerestory ring sloping up from 13 m to 8.5 m radius (about 4.5 m wide), and the
-white dome (8.5 m radius, 5.5 m high, faceted like the drum).
+Use the pale deck as a continuous path surface. Stagger groups of irregular flat planted
+patches 2.5 cm above it, leaving connected gaps around beds, craters and roof heads.
+The crossbar has four craters in an offset run from the street toward the Vistula,
+including the blue-glazed crater. Two dark wells sit on the long wing. Each has an irregular
+five-sided sloping base, a pale rim and an inset well. The teal strip is transverse near the
+elbow. Small glass heads sit at the west edge and by the southeast gallery. A pale coping
+marks the continuous L-shaped garden rim.
 
 ## 5. Colour and material
 
 | Part | Colour | Material code |
 | --- | --- | --- |
-| Block strips | #9b7d78 #c8beb3 #8f8984 #a8908a #bdb2a6 #87736e #b49f97, copper #a24a36 | M_STONE |
-| Slits, bays, cantilever glass | #3b4347 | M_PAVILION |
-| Glass walls (wings, SE end, under the corner, pavilion, clerestory) | #8fa3a8 | M_PAVILION |
-| Steel frame | #d9dad6 | M_STONE |
-| Cantilever | #3f3936 | M_STONE |
-| Parapet, soffits, pavilion roof | #7d6f6a | M_STONE |
-| Roof paths | #c2bfb7 | M_STONE |
-| Beds | #6f9a4c #87a659 #b39a5a #4f6b3a #7ea052, kerbs #9c968b | M_STONE |
-| Craters | #d3c9b6, opening #2f3a40 | M_STONE, M_GLASS_ROOF |
-| Teal strip | #5f9c98 | M_GLASS_ROOF |
-| Planetarium | #a24a36 / #8e3b2c, chamfer #6f2e24, dome #eeeeea | M_STONE |
+| Main panels | Muted dusty rose, red-brown and grey-taupe in six tones | M_STONE |
+| Frames and shade | Pale warm grey, charcoal reveals | M_STONE |
+| Vision glass and doors | Smoky grey-blue, warm lit entrance | Shared lit pane modes, M_PAVILION |
+| Deck, rim and crater rims | Pale warm grey, darker paved gallery decks | M_STONE |
+| Beds | Olive, yellow-green, sage, straw and wine | M_STONE |
+| Crater floors, teal strip and roof heads | Soot blue, one blue glass floor, teal strip | M_STONE, M_PAVILION |
+| Planetarium | Rust-red facets, charcoal inner wall and off-white dome | M_STONE, M_PAVILION |
 
-No new material, no draw call of its own. The far skyline proxy takes #a8958c (`tower_colour`).
+The model uses one mesh through the existing landmark batch with the shared building material.
 
 ## 6. Ground and night
 
-The squares, the boulevard, the tunnel and the ramps stay the map's; the court under the
-cantilever is the map's paving *(photo check: light paving there)*. The car collides with the
-centre's outline and the planetarium's. The dog's ball (egg "Aport") lands on the roof's
-highest flat spot (the pavilion's roof). At night the slits, bays and glass walls glow, the
-planetarium's dark clerestory ring glows faintly, its copper takes the boulevard's lamps. Card:
-"Centrum Nauki Kopernik", PL "Otwarte w 2010 roku. Ogród na dachu, obok miedzianoczerwone
-planetarium.", EN "Opened in 2010. A roof garden, the copper-red planetarium beside it."
+The low west pavilion follows the mapped wing. Terrace treads follow the grade along the
+planetarium side. The map supplies the boulevard paving, river stairs and portal. Collision,
+picking and placement keep the two named site outlines and existing card. The landmark emitter
+continues to register heights for the roof grid, roof walkers and the helicopter pickup.
+The metro entrances and Syrenka plaza use their existing builders. At night the hall doors
+stay lit and the other glass lights in bay or floor groups.
 
 ## 7. Detail level and budget
 
-L2, triangle budget 1720 (1478 measured, plus about 20 %, in `check_mesh_quality.gd` BUDGET).
-Shots: `--solo=kopernik --solo-look=flat` and `sil` (the `first` set), then in the city by day
-and night from the river side.
+L3, triangle budget 3200, set before building. The counted plan is 2868 triangles plus 332
+(11.6%) for triangulating the irregular beds and fitting the mapped junctions. The 1850 base
+allowance includes flat panel strips, the hulls and frames, terraces, roughly 50–60 roof beds,
+six three-band rims and the faceted drum and dome. This gives the roof and planetarium over
+a third of the budget, with no separate draw call.
+
+```sh
+python3 -I tools/facade_budget.py casement_dressed:46 curtain:1:34 curtain:1:12 curtain:1:61 curtain:1:26 ribbon:1:20 ribbon:1:18 ribbon:1:13 ribbon:1:6 ribbon:3:5 shade:10 --base=1850 --budget=3200
+```
 
 ## 8. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| strips | wall pieces | 1.5-4 m wide, ground to 13 m | every front | M_STONE palette | 1 warm strips |
-| openings | 7 cm panes, some rhomboid | slits 0.6 m, bays 2-3 m, several storeys | the strips | M_PAVILION #3b4347 | 1, 5 night |
-| se_end | glass wall + steel frame | posts every 4 m, 2 galleries, 2 stairs | the south-east end | M_PAVILION, M_STONE #d9dad6 | 1 |
-| cantilever | prism with soffit | 12 m deep, 8-13 m | the planetarium's side | M_STONE #3f3936 | 4 cantilever |
-| corner | mapped corner over a glazed floor | 5-13 m | the river corner | M_STONE, M_PAVILION | 1 |
-| wings | 2 mapped glass prisms | 0-4.5 m | the city corner, the link | M_PAVILION | 5 night |
-| garden | beds between meandering paths | 0.4 m, 2 paths along, 6 across | the roof, inset 3 m | M_STONE beds | 3 roof garden |
-| craters | 6 hexagonal frustums, 1 octagonal stair head | 12-16 m across, 1.6 m; head 9 m, 2.6 m | the roof, 2 + 3 + 2 | M_STONE #d3c9b6, M_GLASS_ROOF | 3 roof garden |
-| strip_pavilion | glass prism, glass box | 3.6 m x 0.5 of the block; 7 x 5 x 3.4 m | the roof's south half | M_GLASS_ROOF, M_PAVILION | 3 roof garden |
-| planetarium | leaning faceted drum, chamfer, ring, clerestory, dome | 44 x 38 m, to 13.8 m over the street + dome | its outline | M_STONE coppers, M_PAVILION, dome #eeeeea | 2 copper drum, 5 night |
+| panels | flat wall strips and framed bays | 1–4 m strips, up to 13 m tall | all faces of the L | M_STONE, shared panes | street silhouette and varied rhythm |
+| hall | glazed recess below panel fascia | 26 m wide, double height | city front near west corner | shared panes, M_PAVILION | main doors and night light |
+| gallery | glazed end behind posts and decks | 49 m across, two decks | southeast end | M_STONE, shared panes | steel gallery and stairs |
+| canopy | thin overhang and small faceted kiosk | h 4–8 m at the outer edge | west tip and crossbar | M_STONE, shared panes | shadowed approach |
+| beds | flush irregular patches | 2.5 cm above paths | both arms of the roof | M_STONE | continuous roof garden |
+| craters | faceted rims around dark wells | 12–17 m across, 1.0–1.4 m high | four across the crossbar, two on the long wing | M_STONE | skylights with one blue glass floor |
+| roof_glass | transverse strip and two stair heads | 30 m strip, 2–3 m high heads | elbow and edges | M_STONE, M_PAVILION | teal skylight and access |
+| drum | chamfered shell, open ring and dome | 35 × 31 m, about level with the deck | river notch | M_STONE, M_PAVILION | white dome inside rust-red crown |
+| terrace | shallow stepped bands | low treads beside the drum | river lawn edge | M_STONE | tiers above the boulevard |

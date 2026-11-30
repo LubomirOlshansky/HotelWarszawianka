@@ -46,7 +46,9 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_activity.gd
 
 const Activity := preload("res://scripts/activity.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
 const Activities := preload("res://scripts/activities.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 const Tour := preload("res://scripts/tour.gd")
 const Pacer := preload("res://scripts/pacer.gd")
 const Hud := preload("res://scripts/hud.gd")
@@ -97,6 +99,11 @@ class Probe extends Activity:
 	## and each key it took: 0 for M, 1 for K.
 	var keys := false
 	var keyed: Array[int] = []
+	## It holds the opening (tajny_klient.gd's `holds_opening`): nobody else rings by their clock.
+	var opening := false
+
+	func holds_opening() -> bool:
+		return opening
 
 	func _call_card() -> Dictionary:
 		var c := {"who": "Próba", "about": ["Ktoś od prób.", "Somebody who tests."]}
@@ -193,6 +200,9 @@ func _go() -> void:
 	_world.add_child(_map)
 	_phases()
 	_clock()
+	_closed_story()
+	_story_results()
+	_resume()
 	_cards()
 	_target_and_end()
 	_refusals_and_looks()
@@ -201,6 +211,7 @@ func _go() -> void:
 	_job_cards()
 	_ride_cards()
 	_director()
+	_napkin_lines()
 	_pacer_rules()
 	_real_hud()
 	_tour_data()
@@ -286,6 +297,137 @@ func _phases() -> void:
 	_expect(a.meet() and a.phase == Activity.Phase.RUN and a.begun == 2, "meet(): it starts with no call")
 	a.finish()
 	_expect(hud.broadcast == 0, "no press of the activity's cards went to every listener (%d)" % hud.broadcast)
+
+
+## A questline played to its end never phones by the clock again (F 2026-11-25), the run that ends
+## done reports its questline once, and starting it by hand (the QUESTS screen) still works.
+func _closed_story() -> void:
+	var hud := _hud()
+	var a := _probe(hud)
+	a.invites["boat"] = ["Łódź", "Boat"]
+	var closed := [true]
+	a.story_closed = func(id: String) -> bool: return closed[0] and id == "boat"
+	var finished: Array = []
+	a.story_finished = func(id: String) -> void: finished.append(id)
+	_hour = 12.0
+	_fly = false
+	_run(a, a.first_call + a.call_cool + 30.0)
+	_expect(a.idle(), "a finished questline's friend does not phone by the clock")
+	_expect(a.ring() and a.phase == Activity.Phase.RING, "ring() (the QUESTS screen's PHONE) still rings it")
+	hud.press(1)
+	a.start()
+	a.finish()
+	_expect(finished == ["boat"], "a run that finishes reports its questline once: %s" % [finished])
+	closed[0] = false
+	a.invites.clear()
+	a.start()
+	a.finish()
+	_expect(finished == ["boat"], "a plain job (no questline) reports nothing: %s" % [finished])
+
+
+## Done means done (fix-plan v2): a run's `result` decides what its questline writes. NONE nothing (the
+## friend rings again), SILVER `story_finished` only, GOLD both; `start` resets it to `default_result`.
+func _story_results() -> void:
+	var hud := _hud()
+	var a := _probe(hud)
+	a.invites["boat"] = ["Łódź", "Boat"]
+	var finished: Array = []
+	var gold: Array = []
+	a.story_finished = func(id: String) -> void: finished.append(id)
+	a.story_gold = func(id: String) -> void: gold.append(id)
+	a.start()
+	_expect(a.result == Activity.Result.SILVER and a.run_story == "boat", "start(): the result is the default, silver")
+	a.finish()
+	_expect(finished == ["boat"] and gold.is_empty(), "silver: finished, not gold (%s, %s)" % [finished, gold])
+	_expect(a.ended_story == "boat" and a.ended_result == Activity.Result.SILVER, "the ended run keeps its questline and result")
+	a.start()
+	a.result = Activity.Result.GOLD
+	a.finish()
+	_expect(finished == ["boat", "boat"] and gold == ["boat"], "gold: finished and gold (%s, %s)" % [finished, gold])
+	a.start()
+	a.result = Activity.Result.NONE
+	a.finish()
+	_expect(finished.size() == 2 and gold.size() == 1 and a.ended_result == Activity.Result.NONE, "none: nothing written")
+	a.default_result = Activity.Result.NONE
+	a.start()
+	_expect(a.result == Activity.Result.NONE, "start() takes default_result")
+	a.finish()
+	_expect(finished.size() == 2, "a run with a NONE default that never set a result writes nothing")
+	a.start()
+	a.drop(true)
+	_expect(finished.size() == 2 and a.ended_story == "", "a dropped run writes nothing and keeps no ended questline")
+	# The call's answers for the stats.
+	var said: Array = []
+	a.on_call = func(choice: String) -> void: said.append(choice)
+	a.ring()
+	hud.press(1)
+	a.ring()
+	_run(a, a.card_life + 0.3)
+	a.ring()
+	hud.press(0)
+	_expect(said == ["declined", "rang_out", "taken"], "the call's answers: %s" % [said])
+	hud.press(1)
+	_expect(a.invite_id() == "boat", "invite_id(): the questline the call invites to")
+
+
+## "Dokończymy?" (fix-plan v2): a chapter's run marks the save while it runs (any end in the game
+## clears it); a mark left by a closed app brings the friend's call back RESUME_AT s into the next
+## session, and the call says so. The opening (tajny) and plain jobs never mark.
+func _resume() -> void:
+	var intro := {}
+	var hud := _hud()
+	var a := _probe(hud)
+	a.invites["padel"] = ["Padel", "Padel"]
+	a.story_mark = func(id: String, on: bool) -> void: QuestBook.mark_run(intro, id, on)
+	a.story_cut = func(id: String) -> bool: return QuestBook.cut_short(intro, id)
+	a.start()
+	_expect(intro.has(QuestBook.RUN_KEY + "padel"), "a chapter's run marks the save: %s" % [intro])
+	a.finish()
+	_expect(intro.is_empty(), "a finished run clears its mark: %s" % [intro])
+	a.start()
+	a.drop(true)
+	_expect(intro.is_empty(), "a dropped run clears its mark too: %s" % [intro])
+	_expect(not QuestBook.mark_run(intro, "tajny", true) and intro.is_empty(), "the opening never marks")
+	# The app closed mid-run: the mark stays, and a new session's friend calls back early.
+	QuestBook.mark_run(intro, "padel", true)
+	_hour = 12.0
+	_fly = false
+	var b := _probe(hud, "resume")
+	b._next_call = 600.0  # its own first call far off
+	b.invites["padel"] = ["Padel", "Padel"]
+	b.story_mark = a.story_mark
+	b.story_cut = a.story_cut
+	var t := 0.0
+	while b.phase != Activity.Phase.RING and t < Activity.RESUME_AT.y + 2.0:
+		b._process(STEP)
+		t += STEP
+	_expect(b.phase == Activity.Phase.RING, "a chapter cut short rings back by %.0f s (rang at %.1f s)" % [Activity.RESUME_AT.y + 2.0, t])
+	_expect(t >= Activity.RESUME_AT.x - 1.0, "the call back waits about %.0f s first (rang at %.1f s)" % [Activity.RESUME_AT.x, t])
+	_expect(hud.body.begins_with(str(QuestBook.words("resume_call")[0])), "the call back says Dokończymy?: '%s'" % hud.body)
+	hud.press(1)
+	_expect(not QuestBook.cut_short(intro, "padel"), "a declined call back clears the mark: it rings once (%s)" % [intro])
+	QuestBook.mark_run(intro, "padel", true)
+	var m := _probe(hud, "missed")
+	m._next_call = 600.0
+	m.invites["padel"] = ["Padel", "Padel"]
+	m.story_mark = a.story_mark
+	m.story_cut = a.story_cut
+	_run(m, Activity.RESUME_AT.y + 2.0 + m.card_life + 0.5)
+	_expect(not QuestBook.cut_short(intro, "padel"), "a call back nobody answered clears the mark too (%s)" % [intro])
+	var n := _probe(hud, "next")
+	n._next_call = 600.0
+	n.invites["padel"] = ["Padel", "Padel"]
+	n.story_cut = a.story_cut
+	_run(n, Activity.RESUME_AT.y + 2.0)
+	_expect(n.idle(), "the next session after a no: no call back, the friend's own clock")
+	intro[QuestBook.DONE_KEY + "padel"] = 1
+	_expect(not QuestBook.cut_short(intro, "padel"), "a chapter done is never cut short")
+	var c := _probe(hud, "fresh")
+	c._next_call = 600.0
+	c.invites["padel"] = ["Padel", "Padel"]
+	c.story_cut = a.story_cut
+	_run(c, Activity.RESUME_AT.y + 2.0)
+	_expect(c.idle(), "without a mark the first call keeps its own clock")
 
 
 func _clock() -> void:
@@ -806,6 +948,11 @@ func _director() -> void:
 	a.finish()
 	b.finish()
 	_expect(not d.busy(), "both idle again")
+	# Story PR 2: while one holds the opening, the other's turn never comes; it rings again once let go.
+	a.opening = true
+	_expect(not d.my_turn(b) and d.my_turn(a), "the opening holds every other caller's turn, not its own")
+	a.opening = false
+	_expect(d.my_turn(b), "and lets them ring once Kebabulo is answered")
 	_run(b, 101.0)
 	_expect(b.phase == Activity.Phase.RING, "now the second rings")
 	hud.press(1)
@@ -941,6 +1088,60 @@ func _director() -> void:
 
 
 # --- the real HUD (TD-16) --------------------------------------------------------------------------
+
+## A save the director's napkin lines write to (wallet.gd's `intro` and `save`).
+class NapkinSave extends Node:
+	var intro := {}
+	var saves := 0
+
+	func save() -> void:
+		saves += 1
+
+
+## The friends' napkin lines (story plan v3): a chapter's first finish (silver or gold) brings one note in
+## its friend's hand and a `qnap_` mark; a replay, a gold after a silver, a run with no result, a drop,
+## a plain job and the opening bring none.
+func _napkin_lines() -> void:
+	var hud := _hud()
+	var d := Activities.new()
+	var save := NapkinSave.new()
+	d.wallet = save
+	var a := _probe(hud, "napkin")
+	d.add(a)
+	a.invites["padel"] = ["Padel", "Padel"]
+	var before := hud.notes.size()
+	a.start()
+	a.drop(true)
+	_expect(hud.notes.size() == before and save.intro.is_empty(), "a dropped chapter writes no napkin line")
+	a.start()
+	a.result = Activity.Result.NONE
+	a.finish()
+	_expect(hud.notes.size() == before, "a chapter run with no result writes no napkin line")
+	a.start()
+	a.finish()
+	var line: Array = StoryArc.napkin("padel")
+	_expect(hud.notes.size() == before + 1 and save.intro.has(StoryArc.NAPKIN_KEY + "padel") and save.saves > 0,
+			"padel's first finish: one napkin note, marked and saved (%s)" % [hud.notes.slice(before)])
+	_expect(hud.notes.size() > before and hud.notes[-1].begins_with("Kuba") and hud.notes[-1].ends_with("2. " + str(line[0])),
+			"the note is in Kuba's hand, line 2 of the napkin: '%s'" % [hud.notes[-1] if hud.notes.size() > before else ""])
+	a.start()
+	a.result = Activity.Result.GOLD
+	a.finish()
+	_expect(hud.notes.size() == before + 1, "a gold replay: no second line")
+	a.invites.clear()
+	a.invites["tajny"] = ["Tajny", "Tajny"]
+	a.start()
+	a.finish()
+	_expect(hud.notes.size() == before + 1 and not save.intro.has(StoryArc.NAPKIN_KEY + "tajny"),
+			"the opening: Kebabulo writes his own line at the hand-over, no note here")
+	a.invites.clear()
+	a.start()
+	a.finish()
+	_expect(hud.notes.size() == before + 1, "a plain job writes no napkin line")
+	for id: String in StoryArc.ids():
+		_expect((StoryArc.napkin(id) as Array).size() == 2 and str(StoryArc.napkin(id)[1]) != "", "%s has its napkin line in both languages" % id)
+	save.free()
+
 
 ## TD-3's rules on a real director (F 2026-11-15: variety on, a quiet time after a finish, the rescue
 ## call's card holds the other offers, the bench and a boat ride hold the calls by the same rule).

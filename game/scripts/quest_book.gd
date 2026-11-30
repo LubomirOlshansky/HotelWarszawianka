@@ -14,11 +14,16 @@ extends RefCounted
 ## always show so the player learns where things live):
 ##   steps       FIRST STEPS, until all seven are done (first_steps.gd): each step,
 ##               done ones ticked at the bottom, with the place or request that does it;
+##   story       HISTORIA · STORY (plan v3, story PR 4): "Doba w Warszawie", the six chapters in
+##               order (story_arc.gd `rows`), each with its friend, its hour, ✓ gold or ✓ silver
+##               once done, the next one marked; its buttons are the questline's own (SHOW ON
+##               MAP, PHONE), so a chapter starts here as it does from QUESTLINES. Only when
+##               main.gd hands over the `arc` fact;
 ##   stories     QUESTLINES: every friend's questline (story_quests.gd), open ones first,
 ##               nearest first, "new" ones (invited, not opened here yet) on top;
 ##   jobs        SIDE JOBS: one entry per kind of job on offer now (the nearest place of
 ##               that kind), with how many the player has done (wallet.gd `jobs`);
-##   taxi        PODWÓZKA: the taxi app's driver account (F 2026-11-20): earned ever, the average fare,
+##   taxi        ŁUBER: the taxi app's driver account (F 2026-11-20): earned ever, the average fare,
 ##               the rating, rides, best ride and streaks (ride_rules.gd `account`); only when main.gd
 ##               hands over the `taxi` fact;
 ##   rivals      RIVALS: the Six (ladder.gd) and the final;
@@ -37,31 +42,41 @@ const FirstSteps := preload("res://scripts/first_steps.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const StoryQuests := preload("res://scripts/story_quests.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 
 const DIALOGUE_PATH := "res://data/dialogue.json"
 const GROUP := "quest_book"
 ## The tabs, in the order the screen shows them.
-const TABS := ["steps", "stories", "jobs", "taxi", "rivals", "collection"]
+const TABS := ["steps", "story", "stories", "jobs", "taxi", "rivals", "collection"]
 ## The tabs that show even when empty.
 const ALWAYS := ["stories", "jobs", "rivals"]
 ## The side jobs' kinds, in the tab's order, and the wallet.gd `jobs` key that counts each ("" none).
-const JOB_KINDS := ["kebab", "ride", "call", "sloik", "lezak", "trend", "mlask", "drop", "peacock", "cassette", "garage"]
+const JOB_KINDS := ["kebab", "ride", "call", "sloik", "lezak", "trend", "mlask", "drop", "peacock", "cassette", "garage", "crawl"]
 const JOB_COUNT := {"kebab": "kebab", "ride": "podwozka", "call": "rescue", "sloik": "sloik", "lezak": "roundup",
-		"trend": "trend", "mlask": "trend", "drop": "trend", "peacock": "", "cassette": "", "garage": ""}
+		"trend": "trend", "mlask": "trend", "drop": "trend", "peacock": "", "cassette": "", "garage": "", "crawl": "crawl"}
 ## A questline's wallet.gd `jobs` key, where its runs are counted on their own ("" none: the coffee
 ## run and padel are paid as "trend", with the other trend jobs).
 const STORY_COUNT := {"boat": "boat_race", "rave": "rave", "dekalog": "dekalog_tour", "kino": "kino_tour", "meet": "meet_race",
-		"tesla": "ev_tow"}
+		"tesla": "ev_tow", "bokiem": "bokiem"}
 ## Each item's icon (game/art/quest_icons/<name>.png, made with Codex on 2026-11-17 for F's ask "an
 ## icon for each quest"): by questline id, job group, First step id or tab. A missing file draws the
 ## item's colour dot instead (`icon`).
 const ICON_DIR := "res://art/quest_icons/"
 ## The wallet intro key prefix that marks a questline NEW in QUESTS (a turned-down invite, `mark_invite`).
 const NEW_KEY := "qnew_"
+## The wallet intro key prefix of a questline played to its end (F 2026-11-25: its friend never phones
+## again; the QUESTS screen and the start spot still start it on purpose).
+const DONE_KEY := "qdone_"
+## A questline won, not only finished (story_arc.gd's GOLD_KEY, the same key).
+const GOLD_KEY := "qgold_"
+## A story chapter's run under way (fix-plan v2, "Dokończymy?"): set when it starts and cleared when
+## it ends in the game, any way. Still there next session: the app closed mid-run, and the friend
+## calls back early to finish it.
+const RUN_KEY := "qrun_"
 const ICONS := {"kebab": "kebab", "ride": "ride", "call": "rescue", "rescue": "rescue", "sloik": "jars", "lezak": "scooter",
-		"trend": "trend", "mlask": "foodvan", "drop": "drop", "peacock": "peacock", "cassette": "cassette", "garage": "garage",
-		"boat": "boat", "rave": "rave", "smola": "club", "dekalog": "film_tour", "kawa": "coffee", "padel": "padel",
-		"meet": "meet", "kino": "cinema", "tesla": "ev_tow", "race": "rivals", "rivals": "rivals", "final": "rivals",
+		"trend": "trend", "mlask": "foodvan", "drop": "drop", "peacock": "peacock", "cassette": "cassette", "garage": "garage", "crawl": "club",
+		"boat": "boat", "rave": "rave", "smola": "club", "tajny": "kebab", "dekalog": "film_tour", "kawa": "coffee", "padel": "padel",
+		"meet": "meet", "bokiem": "meet", "kino": "cinema", "tesla": "ev_tow", "race": "rivals", "rivals": "rivals", "final": "rivals",
 		"heli": "heli", "police": "police", "districts": "collection", "syrenki": "collection", "tapes": "cassette",
 		"places": "collection", "collection": "collection"}
 ## The beta card's tiles (F 2026-11-17: "in the first minutes introduce that there are the different
@@ -115,6 +130,8 @@ static func fmt(key: String, args: Array) -> Array:
 static func story_facts(defs: Array, clock: Array, intro: Dictionary) -> Array:
 	var out: Array = []
 	for d: Dictionary in defs:
+		if not StoryQuests.shown(d):
+			continue  # a gated questline (drift_event.gd before the first night meet)
 		out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "blurb": d.get("blurb", ["", ""]),
 				"hello": d.get("hello", ["", ""]), "colour": d.get("colour", Lines.STORY_COLOUR), "at": d.get("at", Vector2.INF),
 				"open": StoryQuests.open_at(d, float(clock[0]), int(clock[1])), "new": intro.has(NEW_KEY + str(d["id"])),
@@ -122,10 +139,57 @@ static func story_facts(defs: Array, clock: Array, intro: Dictionary) -> Array:
 	return out
 
 
+## Sets or clears chapter `id`'s run mark (RUN_KEY) in `intro`; true when it changed. Only chapters
+## 2-6 (`resumable`): the opening keeps its own saved stage (tajny_klient.gd).
+static func mark_run(intro: Dictionary, id: String, on: bool) -> bool:
+	if not resumable(id) or intro.has(RUN_KEY + id) == on:
+		return false
+	if on:
+		intro[RUN_KEY + id] = 1
+	else:
+		intro.erase(RUN_KEY + id)
+	return true
+
+
+## Chapter `id`'s last run was cut short by a closed app: its mark survived and it is not done.
+static func cut_short(intro: Dictionary, id: String) -> bool:
+	return resumable(id) and intro.has(RUN_KEY + id) and not intro.has(DONE_KEY + id)
+
+
+## A story chapter after the opening (story_arc.gd: number 2 to 6).
+static func resumable(id: String) -> bool:
+	return StoryArc.number(id) >= 2
+
+
+## Is questline `id` finished for good (`intro` is wallet.gd's)?
+static func is_done(intro: Dictionary, id: String) -> bool:
+	return intro.has(DONE_KEY + id)
+
+
+## Questline `id` was played to its end: remember it, and drop its NEW mark.
+static func mark_done(intro: Dictionary, id: String) -> void:
+	intro[DONE_KEY + id] = 1
+	intro.erase(NEW_KEY + id)
+
+
+## A questline's run ended with a result (activity.gd `finish`, fix-plan v2 "done means done"): done
+## (`qdone_<id>`, silver or gold), or with `gold` won (`qgold_<id>`, story_arc.gd GOLD_KEY; a replay's
+## win too). True when it wrote a new mark (the caller saves).
+static func mark_result(intro: Dictionary, id: String, gold: bool) -> bool:
+	var key := (GOLD_KEY if gold else DONE_KEY) + id
+	if intro.has(key):
+		return false
+	if gold:
+		intro[key] = 1
+	else:
+		mark_done(intro, id)
+	return true
+
+
 ## A questline's call was turned down or rang out (activity.gd `declined`): mark it NEW in QUESTS in
 ## `intro` (wallet.gd) and return the toast's words, or [] and mark nothing for an id that is no
 ## questline of `defs` (story_quests.gd). It can't be one under way: `declined` fires only from that
-## activity's ringing or offer card. Questlines repeat, so a played one is a fresh invite on purpose.
+## activity's ringing or offer card. A finished questline never phones again (`mark_done`), but a played one can be started again from QUESTS.
 static func mark_invite(intro: Dictionary, defs: Array, id: String) -> Array:
 	for d: Dictionary in defs:
 		if str(d.get("id", "")) == id:
@@ -141,6 +205,7 @@ static func mark_invite(intro: Dictionary, defs: Array, id: String) -> Array:
 ##   entries: main.gd `_quest_entries` (places and requests; empty while something runs);
 ##   steps: [{"id", "pl", "en", "done", "entry"}] all seven in order (first_steps.gd), [] once done;
 ##   friends: the friends call now (the third First step);
+##   arc: story_arc.gd `rows` ([{id, n, title, friend, hour, done, gold, next}]), [] or missing: no STORY tab;
 ##   stories: [{"id", "pl", "en", "who", "blurb", "hello", "colour", "at", "open", "when", "new"}];
 ##   jobs: wallet.gd `jobs`; taxi: ride_rules.gd `account` ({} none); rivals: ladder.gd `chips`; final: [text, state] (ladder `rows`' last);
 ##   night: the final's night button shows; districts: [{"name_pl", "name_en", "found", "pct"}];
@@ -163,6 +228,17 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 				t["badge"] = "%d/%d" % [n, steps.size()]
 				t["head"] = fmt("steps_head", [FirstSteps.STEP_ZL, FirstSteps.RESPECT_ALL])
 				t["items"] = _steps(steps, n, car, str(f.get("tracked", "")))
+			"story":
+				var arc: Array = f.get("arc", [])
+				if arc.is_empty():
+					continue
+				var stories_items := _stories(f.get("stories", []), car, str(f.get("tracked", "")), f.get("jobs", {}))
+				t["items"] = _story(arc, stories_items)
+				var n := 0
+				for r: Dictionary in arc:
+					n += 1 if bool(r.get("done", false)) else 0
+				t["badge"] = "%d/%d" % [n, arc.size()]
+				t["head"] = words("story_head") if n < arc.size() else words("story_head_done")
 			"stories":
 				t["items"] = _stories(f.get("stories", []), car, str(f.get("tracked", "")), f.get("jobs", {}))
 				t["head"] = words("stories_head") if bool(f.get("friends", true)) else words("friends_wait")
@@ -328,6 +404,47 @@ static func _stories(stories: Array, car: Vector2, tracked: String, jobs: Dictio
 		it["d"] = (0.0 if it["new"] else 1e7) + (car.distance_to(at) if at != Vector2.INF else 1e6) + (0.0 if open else 1e8)
 		out.append(it)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["d"]) < float(b["d"]))
+	return out
+
+
+## The story's chapters in order (`arc`: story_arc.gd `rows`): the title with its number, the friend
+## and the hour, the result once done (gold or silver), "next" on the first one not done. A chapter
+## takes its questline's face, words and buttons from QUESTLINES' item (`stories_items`); one with
+## no questline here (the opening, before it is on) has none.
+static func _story(arc: Array, stories_items: Array) -> Array:
+	var by_id := {}
+	for it: Dictionary in stories_items:
+		by_id[str(it["id"]).trim_prefix("story_")] = it
+	var out: Array = []
+	for r: Dictionary in arc:
+		var id := str(r["id"])
+		var title: Array = r.get("title", ["", ""])
+		var friend: Array = r.get("friend", ["", ""])
+		var it := _item("arc_" + id, "story", ["%d. %s" % [int(r["n"]), title[0]], "%d. %s" % [int(r["n"]), title[1]]], GOLD, id)
+		var hour := float(r.get("hour", -1.0))
+		var at_hour: Array = ["%d:%02d" % [int(hour), int(round(fmod(hour, 1.0) * 60.0))]] if hour >= 0.0 else ["–"]
+		var state: Array = words("v_arc_next") if bool(r.get("next", false)) else words("v_arc_later")
+		if bool(r.get("done", false)):
+			state = words("v_arc_gold") if bool(r.get("gold", false)) else words("v_arc_silver")
+		it["done"] = bool(r.get("done", false))
+		it["new"] = bool(r.get("next", false))
+		it["sub"] = ["%s · %s" % [friend[0], state[0]], "%s · %s" % [friend[1], state[1]]]
+		it["facts"] = [[words("f_with"), [str(friend[0]), str(friend[1])]], [words("f_arc_hour"), [at_hour[0], at_hour[0]]],
+				[words("f_arc_result"), state]]
+		var own: Dictionary = by_id.get(id, {})
+		if not own.is_empty():
+			it["who"] = own["who"]
+			it["about"] = own["about"]
+			it["at"] = own["at"]
+			it["buttons"] = own["buttons"]
+		var nap: Array = r.get("napkin", ["", ""])
+		if it["done"] and str(nap[0]) != "":
+			var line := fmt("arc_napkin", [int(r["n"]), nap])
+			it["about"] = [("%s\n\n%s" % [line[0], it["about"][0]]).strip_edges(), ("%s\n\n%s" % [line[1], it["about"][1]]).strip_edges()]
+		if it["done"] and not bool(r.get("gold", false)):
+			it["about"] = [("%s\n\n%s" % [it["about"][0], words("arc_again")[0]]).strip_edges(),
+					("%s\n\n%s" % [it["about"][1], words("arc_again")[1]]).strip_edges()]
+		out.append(it)
 	return out
 
 

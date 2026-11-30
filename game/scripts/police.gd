@@ -858,6 +858,8 @@ func _on_bumped(d, speed: float) -> void:
 	if flying or speed < BUMP:
 		return
 	var u = _unit_of.get(d)
+	if u != null and u.role() == "ambulance":
+		return  # road life (road_life.gd): the ambulance's own rules, never a police offence
 	if u != null and u.role() == "crash":
 		# The crash scenes: the scene's car stays put; the offence is anyone's (a ram's chase
 		# goes to the nearest other unit).
@@ -1157,7 +1159,7 @@ func _nearest_unit():
 	var best = null
 	for u in _units:
 		# Loop 3g-2: never the guards' car (guards never call the police) nor the escort.
-		if u.driver != null and not u.role() in ["guard", "guard_follow", "escort", "club", "crash"] and (best == null or u.dist < best.dist):
+		if u.driver != null and not u.role() in ["guard", "guard_follow", "escort", "club", "crash", "ambulance"] and (best == null or u.dist < best.dist):
 			best = u
 	return best
 
@@ -1258,6 +1260,43 @@ func scene_car(e: int, lane: int, s: float, at: Vector3, yaw: float, shape: int)
 	return d
 
 
+## Road life (road_life.gd, F 2026-11-23): an ambulance on a call, the pool's shape 2, on lane
+## (e, lane) at s, standing, its lights on (the traffic gives way). A unit of role "ambulance": it
+## sees nothing, starts nothing, is never a chaser, and a bump into it is no offence (road_life.gd
+## has its own rules); road_life.gd drives it (traffic.gd race_to) and takes it away with
+## scene_leave. Null if the pool or the units are out.
+func ambulance_car(e: int, lane: int, s: float):
+	if _free.is_empty():
+		return null
+	var d = traffic.add_police(e, lane, s, 2)
+	if d == null:
+		return null
+	if _bind(d, "ambulance") == null:
+		traffic.remove(d)
+		return null
+	traffic.set_lights(d, true)
+	return d
+
+
+## A scene car turns chaser (street_meet.gd's raid, critique-night-quest 3.3: two of the cordon's four cars
+## go after the player): its parked pose is released onto the nearest lane and its unit takes the chase's
+## "chaser" role. False when it is no scene car, there is no chase to join, or no lane is near.
+func scene_to_chaser(d) -> bool:
+	var u = _unit_of.get(d)
+	if u == null or u.role() != "crash" or phase != Phase.CHASE or graph == null:
+		return false
+	var hit: Array = graph.snap(Vector2(d.pos.x, d.pos.z), 40.0, Vector2.ZERO, true, true)
+	if hit.is_empty():
+		return false
+	var e: int = hit[0]
+	var s := clampf(float(hit[2]), graph.e_s0[e] + 2.0, graph.e_s1[e] - 2.0)
+	traffic.unpark(d, e, 0, s)
+	d.v = 6.0
+	_engage(u, "chaser")
+	_log("scene car %d joins the chase" % u.number)
+	return true
+
+
 ## The scene's car goes (out of sight: crash_scenes.gd only clears a scene the view can't see).
 func scene_leave(d) -> void:
 	if d != null and d.active:
@@ -1281,7 +1320,7 @@ const RAID_HOLD := 15.0
 const RAID_ESCAPE := 160.0
 
 
-func raid(at: Vector3, n: int, lvl := 2) -> int:
+func raid(at: Vector3, n: int, lvl := 2, hold := RAID_HOLD) -> int:
 	if gentle or flying or graph == null or phase == Phase.PULLOVER:
 		return 0
 	var placed: Array = []
@@ -1327,7 +1366,7 @@ func raid(at: Vector3, n: int, lvl := 2) -> int:
 	_track_player()
 	if phase == Phase.CALM:
 		_start_chase(clampi(lvl, 1, 3), placed[0], "raid")
-	_raid_t = RAID_HOLD
+	_raid_t = hold
 	raid_chase = true
 	for u in placed:
 		_engage(u, "chaser")
@@ -1862,7 +1901,7 @@ func _talk_done() -> void:
 		_end("pullover")
 		dismiss(fu)
 		return
-	# --- loop 2d-1: a Podwózka passenger on board takes one star for the pull-over (police.md
+	# --- loop 2d-1: a Łuber passenger on board takes one star for the pull-over (police.md
 	# 8.3, parodies.md 3.3; rides.gd acts only while a ride runs). An escape costs nothing. ---
 	var rides = jobs.get("rides") if jobs != null else null
 	if rides != null:
@@ -1990,7 +2029,9 @@ func _build_halos(world: Node3D) -> void:
 	_halo_mm.mesh = MapBuilder.halo_quad(1.0)
 	_halo_mm.instance_count = POOL * 2 + 1
 	_halo_mm.visible_instance_count = 0
-	_halo_mm.custom_aabb = AABB(Vector3(-2500, -200, -1500), Vector3(5000, 600, 3000))
+	# The lane graph's extent (traffic.gd lanes_box); a stand-in traffic (the checks) has none.
+	var box: Variant = traffic.get("cars_box") if traffic != null else null
+	_halo_mm.custom_aabb = box if box is AABB else AABB(Vector3(-2500, -200, -1500), Vector3(5000, 600, 3000))
 	_halo_buf.resize(_halo_mm.instance_count * 16)
 	_halo_buf.fill(0.0)
 	var glow := ShaderMaterial.new()

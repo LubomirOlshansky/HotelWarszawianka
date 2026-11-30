@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/karowa.gd"
+extends "res://scripts/landmarks/niecala.gd"
 ## v0.8 "Landmarks": the buildings that make it Warsaw at a glance, built in code
 ## from the real footprints and heights in centrum.json (OpenStreetMap outlines and
 ## building parts, which carry `height` / `min_height`) instead of their GUGiK LoD2 or
@@ -31,8 +31,11 @@ extends "res://scripts/landmarks/karowa.gd"
 ## paler than life for the game's palette. The Rondo Daszyńskiego towers (Spire, Skyliner, Unit,
 ## Mennica, Generation Park Y, the HUB) are the exception: dark navy glass as in life (F's photos,
 ## 2026-11-17: the light blue read wrong next to them).
+const ChunkedSurface := preload("res://scripts/chunked_surface.gd")
+
 const TOWERS := [
-	{"key": "zlota44", "osm": "Złota 44", "style": S_SAIL, "glass": "#bccdd8", "roof": "#e4e8ea", "crest": "slope"},
+	{"key": "zlota44", "osm": "Złota 44", "style": S_SAIL, "glass": "#bccdd8", "roof": "#e4e8ea", "crest": "slope",
+			"podium": "#7c92a4", "podium_style": S_BANDS},
 	{"key": "spire", "osm": "Warsaw Spire", "style": S_MIRROR, "glass": "#2f4562", "roof": "#b9c4cc",
 			"with": [Vector2(-2672.0, 195.0), Vector2(-2745.0, 150.0)]},  # the two crescent wings
 	# Q22 and Rondo 1 rebuilt from the top-50 photo set (2026-11-08): _build_q22, _build_rondo1.
@@ -58,13 +61,15 @@ const TOWERS := [
 	# dark vertical strips at the long faces' ends and middles; `top`: a part's height cap.
 	# Skyliner: dark navy mirror glass (a fine spandrel at every floor), the roof cut rising to the east (the Rondo)
 	# with a glass fin on the high corner, the black crown block (130-180 m) and the mast at the
-	# north end; no real sign up there, so the parody NOSE AGENCY sits on the block's east face.
+	# north end; no real sign up there, so the parody NOSE AGENCY sits on the block's east face, dim grey
+	# (night plan C4: the photo report finds no lit sign, so it must not read as one).
 	# F's HUB photos (2026-11-06): the fin is bronze-gold (the full-height gold strip under it: BACKLOG).
-	{"key": "skyliner", "osm": "Skyliner", "style": S_MIRROR, "glass": "#2a4560", "roof": "#59636b", "sign": "NOSE AGENCY",
+	{"key": "skyliner", "osm": "Skyliner", "style": S_MIRROR, "glass": "#2a4560", "roof": "#59636b", "sign": "NOSE AGENCY", "sign_col": Color(0.42, 0.45, 0.5),
 			"crown_from": 125.0, "crown": "#1e2226", "crown_sign": true, "slope_to": Vector2(1.0, 0.0), "fin": "#c9a24a",
 			"shops": [["KANTOR", "#ffb81f", 0.25], ["SUSHI", "#ff4a6a", 0.7]], "shops_dir": Vector2(0.0, -1.0)},
 	# Warsaw Unit: dark navy glass between black strips (each corner and the middle of the long
-	# faces), the 22 m black crown block (180-202 m) with the insurer's logo, here WARTKA in red.
+	# faces), the 22 m black crown block (180-202 m) with the insurer's logo, here WARTKA in white (Mapillary night photo, Dec 2025: the name
+	# reads white at night; night plan C4).
 	# RD-1 (2026-11-06, the report and street photos): the shaft tapers from the 27 m base to
 	# 90 % at 168.8 m and the crown stands on the narrowed top (`taper`: from, to, scale); the
 	# base's lifted wings (9 m up) stand over a glass hall set 6 m in, so the tower's foot reads
@@ -76,7 +81,7 @@ const TOWERS := [
 	# plates' colour, building.gdshader S_SCALES; skyline.gd _unit_skin_dress); the shaft's glass
 	# runs down to the ground (`podium` is the tower's glass), and the café on the corner (`shops`).
 	{"key": "unit", "osm": "Warsaw Unit", "style": S_MIRROR, "glass": "#2c4264", "roof": "#8a96a0", "sign": "WARTKA",
-			"crown_from": 168.0, "crown": "#1b1e22", "crown_sign": true, "sign_col": Color(1.0, 0.15, 0.12), "strips": "#20252c",
+			"crown_from": 168.0, "crown": "#1b1e22", "crown_sign": true, "sign_col": Color(0.96, 0.97, 1.0), "strips": "#20252c",
 			"taper": Vector3(27.0, 168.8, 0.9), "hall": 6.0, "podium": "#2c4264", "podium_style": S_MIRROR,
 			"scales": "#80878e", "shops": [["STARY BAKS", "#2fd18a", 0.35]]},
 	# Mennica Legacy Tower: dark blue glass with vertical silver fins, a flat top (no crown).
@@ -124,8 +129,11 @@ const TOWERS := [
 	# Equator II graphite with blue-grey ribbon glass. The software house on Equator II's 9th floor
 	# gets the parody BLUZOFT on the roof edge.
 	{"key": "brama", "osm": "Brama Zachodnia", "style": S_PUNCHED, "glass": "#c99573", "roof": "#8d8a86", "h": 47.2},
-	{"key": "equator", "osm": "Equator", "style": S_RIBBON, "glass": "#4a5a6c", "roof": "#8a8f93", "h": 53.8},
-	{"key": "equator2", "osm": "Equator II", "style": S_RIBBON, "glass": "#5a7490", "roof": "#8a8f93", "h": 50.5, "sign": "BLUZOFT"},
+	# Both stand on modelled street blocks (blk_31002630, blk_305521858) that carry their roofs and
+	# plant: `on_block` (the block's roof height) leaves the body to the block, the tower adds its sign.
+	{"key": "equator", "osm": "Equator", "style": S_RIBBON, "glass": "#4a5a6c", "roof": "#8a8f93", "h": 53.8, "on_block": 63.4},
+	{"key": "equator2", "osm": "Equator II", "style": S_RIBBON, "glass": "#5a7490", "roof": "#8a8f93", "h": 50.5, "sign": "BLUZOFT",
+			"on_block": 61.9},
 	{"key": "skysawa", "osm": "Skysawa", "style": S_BANDS, "glass": "#7e93a3", "roof": "#a7b0b6"},
 	# Błękitny Wieżowiec (Plac Bankowy 2, 1991): untinted reflective float glass that mirrors the
 	# sky, hence blue (its first cladding was copper, the "Golden Tower"; spec blekitny.md). Deep
@@ -167,8 +175,9 @@ const TOWERS := [
 			"skins": {"#c1a48b": [S_PUNCHED, "#e4e0d6"], "#647887": [S_BANDS, "#8aa1ad"]}},
 	# The bank tower on Grzybowska (T37, 2026-11-08; OSM name kept for the lookup only): beige stone with punched windows over a green
 	# glass grid on the lower floors, the bank's name (the parody) on the crown, grey glass podium.
+	# The street block under it (blk_238169923) is the better body (the stone crown, the glass grid): `on_block`.
 	{"key": "pepeo_tower", "osm": "Pekao Tower", "style": S_PUNCHED, "glass": "#d9d2c2", "roof": "#a9a69c", "mapped": true,
-			"sign": "PEPEO ŻUBR",
+			"sign": "PEPEO ŻUBR", "on_block": 82.2,
 			"skins": {"#ffffff": [S_PUNCHED, "#d9d2c2"], "#2c4c50": [S_GRID, "#4f7a76"], "#545a56": [S_DARK, "#545a56"],
 					"": [S_GRID, "#6f7c80"]}},
 	# Widok Towers (F's photos, 2026-11-08, folder E4-widok): pale blue-grey glass in a white
@@ -192,6 +201,9 @@ const INFO := {
 	"kino_muranow": ["Kino Muranów",
 			"Kino studyjne z 1951 roku. Przed nim fontanna z puttami.",
 			"An arthouse cinema since 1951. A fountain with putti in front."],
+	"intraco": ["Intraco",
+			"Wieżowiec biurowy z 1975 roku przy Stawki 2, w ciemnozielonym szkle.",
+			"A 1975 office tower at Stawki 2, wrapped in dark teal mirror glass."],
 	"palace": ["Pałac Kultury i Nauki",
 			"237 m razem z iglicą. Otwarty w 1955 roku.",
 			"237 m with its spire. Opened in 1955."],
@@ -287,6 +299,9 @@ const INFO := {
 	"gpy": ["Generation Park Y",
 			"140 m przy rondzie Daszyńskiego.",
 			"140 m by Rondo Daszyńskiego."],
+	"gpxz": ["Generation Park X i Z",
+			"Dwa biurowce przy rondzie Daszyńskiego po bokach wieży Y.",
+			"Two office blocks by Rondo Daszyńskiego framing tower Y."],
 	"powstancow_blue": ["Szklana wieża przy placu Powstańców",
 			"70 m niebieskiego szkła przy Hotelu Warszawa.",
 			"70 m of blue glass beside Hotel Warszawa."],
@@ -315,6 +330,9 @@ const INFO := {
 			"Biurowiec z cegły i kamienia w stylu lat 50.: kamienne filary parteru, długi balkon nad ulicą. Stoi u stóp The Bridge.",
 			"An office block of brick and stone in the 1950s style: stone piers on the ground floor, a long balcony over the street. It stands at the foot of The Bridge."],
 	"grzybowska63": ["Chilton", "Hotel przy Grzybowskiej 63, 94 m. Na luzie.", "A hotel at Grzybowska 63, 94 m. Chilled."],
+	"unique": ["Unique Tower",
+			"Białe balkony oplatają trzy budynki przy Grzybowskiej 51.",
+			"White balconies wrap around three buildings at Grzybowska 51."],
 	"jp2_21": ["Westynka", "Hotel przy Jana Pawła II 21, 94 m, z rurą szkła na fasadzie.", "A hotel at Jana Pawła II 21, 94 m, with a glass tube up its front."],
 	"marszalkowska94": ["Nowotel", "Hotel przy Marszałkowskiej 94/98, 95 m. Nowy od 1974 roku.", "A hotel at Marszałkowska 94/98, 95 m. New since 1974."],
 	"central": ["Central Tower", "115 m przy Alejach Jerozolimskich.", "115 m on Al. Jerozolimskie."],
@@ -371,6 +389,12 @@ const INFO := {
 	"sw_anna": ["Kościół Świętej Anny",
 			"Na początku Krakowskiego Przedmieścia.",
 			"Where Krakowskie Przedmieście begins."],
+	"mansjonaria": ["Mansjonaria",
+			"Dom z wielkimi przyporami na rogu placu Zamkowego i Świętojańskiej, przy dębie.",
+			"The house with the big buttresses on the corner of Castle Square and Świętojańska, by the oak."],
+	"nikidw": ["Instytut Kultury Wsi",
+			"Długa arkada na Krakowskim Przedmieściu, tuż za kościołem św. Anny.",
+			"The long arcade on Krakowskie Przedmieście, right past St Anne's."],
 	"prezydencki": ["Pałac Prezydencki",
 			"Przed nim książę Józef Poniatowski na koniu i cztery kamienne lwy.",
 			"Prince Józef Poniatowski on horseback and four stone lions before it."],
@@ -395,6 +419,18 @@ const INFO := {
 	"branickich": ["Pałac Branickich",
 			"Barokowy pałac z 1740 roku przy Miodowej, z attyką pełną rzeźb i lukarnami z oculusami.",
 			"The baroque palace of 1740 on Miodowa, its attic crowded with statues and oculus dormers."],
+	"prymasowski": ["Pałac Prymasowski",
+			"Klasycystyczny pałac przy Senatorskiej z półkolistymi kolumnadami.",
+			"A classical palace on Senatorska with curved courtyard colonnades."],
+	"jablonowskich": ["Pałac Jabłonowskich",
+			"Neobarokowy pałac z wieżą zegarową przy placu Teatralnym.",
+			"A neo-baroque palace with a clock tower on Plac Teatralny."],
+	"biskupow_krakowskich": ["Pałac Biskupów Krakowskich",
+			"Barokowy pałac na rogu Miodowej i Senatorskiej pod zieloną miedzią.",
+			"A baroque palace at Miodowa and Senatorska under green copper."],
+	"archiwum_agad": ["Archiwum Główne Akt Dawnych",
+			"Klasycystyczny Pałac Raczyńskich przy Długiej, siedziba archiwum.",
+			"The classicist Raczyński Palace on Długa, state archive of records."],
 	"karmelici": ["Kościół Karmelitów",
 			"Rokokowo-klasycystyczna fasada z końca XVIII wieku, ze złotym globem na szczycie.",
 			"A late-18th-century front with a gilt globe on top."],
@@ -488,9 +524,9 @@ const INFO := {
 	"uw_mineralogiczny": ["Pawilon Mineralogiczny",
 			"Dawny pawilon minerałów, dziś poloniści.",
 			"The old minerals pavilion, now the Polish department."],
-	"auditorium_maximum": ["Auditorium Maximum",
-			"Największa aula kampusu, imienia Mickiewicza.",
-			"The campus's biggest hall, named after Mickiewicz."],
+	"auditorium_maximum": ["Auditorium Maximum Uniwersytetu Warszawskiego",
+			"Za portykiem mieści się aula im. Adama Mickiewicza.",
+			"Behind the portico is the Adam Mickiewicz lecture hall."],
 	"kazimierzowski": ["Pałac Kazimierzowski",
 			"Barokowy pałac w głębi kampusu, siedziba rektoratu.",
 			"A baroque palace deep in the campus, home of the rector's office."],
@@ -527,6 +563,57 @@ const INFO := {
 	"ujazdowski": ["Zamek Ujazdowski",
 			"Z 1624 roku, zburzony w 1944, odbudowany. Dziś sztuka współczesna.",
 			"Built 1624, razed 1944, rebuilt. Now a centre for modern art."],
+	"polskie_radio": ["Polskie Radio",
+			"Siedziba Polskiego Radia przy Myśliwieckiej, tuż obok Agrykoli.",
+			"Polish Radio headquarters on Myśliwiecka, right beside Agrykola."],
+	"dom_poselski": ["Dom Poselski",
+			"Hotel posłów przy Sejmie.",
+			"The deputies' hotel by the Sejm."],
+	"stary_dom_poselski": ["Stary Dom Poselski",
+			"Przedwojenny gmach przy Sejmie z okrągłym narożnikiem na Wiejskiej.",
+			"Pre-war Sejm building with a rounded corner on Wiejska."],
+	"rembielinskiego": ["Pałacyk Rembielińskiego",
+			"Klasycystyczny pałacyk z lat 40. XIX w. z kolumnową loggią.",
+			"An 1840s classical palace with a columned loggia on the avenue."],
+	"willa_raua": ["Willa Raua",
+			"Włoska willa z lat 60. XIX w. z boniowaniem i głębokim gzymsem.",
+			"An 1860s Italianate villa with rusticated corners and deep eaves."],
+	"dziewulskich": ["Pałacyk Dziewulskich",
+			"Kameralny kremowy pałacyk w ogrodzie przy Alejach Ujazdowskich.",
+			"A compact cream villa in a garden along Aleje Ujazdowskie."],
+	"pod_karczochem": ["Pałac pod Karczochem",
+			"Pałacowa kamienica z balkonami i wieżyczką z kamiennym karczochem.",
+			"Five-storey tenement with balconies and a stone artichoke turret."],
+	"ambasada_wegier": ["Ambasada Węgier",
+			"Biały neorenesansowy pałacyk z arkadami przy Chopina.",
+			"A white neo-Renaissance palazzo with arcades by Chopina."],
+	"leszczynskich": ["Pałacyk Leszczyńskich",
+			"Kremowy klasycystyczny pałacyk z arkadową loggią w parterze.",
+			"A cream classical palace with an arched ground-floor loggia."],
+	"szelechowa": ["Kamienica Szelechowa",
+			"Czteropiętrowa eklektyczna kamienica z balkonami na konsolach.",
+			"A four-storey eclectic tenement with stone balconies on corbels."],
+	"wielopolskich": ["Pałacyk Wielopolskich",
+			"Dwupiętrowy klasycystyczny pałacyk wśród drzew w głębi.",
+			"A two-storey classical palace set back among the trees."],
+	"ministerstwo_sprawiedliwosci": ["Ministerstwo Sprawiedliwości",
+			"Kremowy gmach belle époque z mansardowym dachem i portalami.",
+			"A cream belle-époque block with mansard roofs, dormers and portals."],
+	"witos": ["Pomnik Wincentego Witosa",
+			"Premier z brązu w płaszczu u zbiegu Ujazdowskich i Wiejskiej.",
+			"The bronze premier in an open coat at Ujazdowskie and Wiejska."],
+	"kancelaria_senatu": ["Kancelaria Senatu",
+			"Kremowy gmach przy Wiejskiej z narożnym pawilonem pod szarym dachem.",
+			"A cream office block on Wiejska with a grey-roofed corner pavilion."],
+	"wolf_nullo": ["Wolf Nullo",
+			"Trawertynowa willa z wysokimi oknami w brązie przy parku.",
+			"A travertine villa with bronze-framed windows by Ujazdów park."],
+	"karskich": ["Kamienica Karskich",
+			"Biało-szara neorenesansowa kamienica z mansardą przy Wiejskiej.",
+			"A white-grey neo-Renaissance tenement with dormers on Wiejska."],
+	"lindelfelda": ["Kamienica Jakuba Lindelfelda",
+			"Długa kremowa kamienica z balkonami i sklepami w Alejach.",
+			"A long cream eclectic tenement with iron balconies on the Aleje."],
 	"sobieski": ["Radysław Blu",
 			"Hotel przy placu Zawiszy, w kolorowych pasach.",
 			"A hotel on Plac Zawiszy, in colourful bands."],
@@ -557,15 +644,96 @@ const INFO := {
 	"torwar": ["Torwar",
 			"Hala przy Łazienkowskiej z lat 50.: hokej, koncerty, gale. Od ulicy biały portyk na smukłych kolumnach, po meczu zawsze korek.",
 			"The 1950s hall on Łazienkowska: hockey, concerts, galas. A white portico on slender columns faces the street, and there's a jam after every game."],
+	"sad_okregowy": ["Sąd Okręgowy w Warszawie",
+			"Sądy na Lesznie to dzieło Bohdana Pniewskiego z lat 1935–39. Za jasną fasadą kryje się pięć dziedzińców.",
+			"Bohdan Pniewski designed the Leszno courts, built in 1935–39. Five courtyards lie behind the pale stone front."],
 	"nbp": ["NBP, Oddział Okręgowy",
 			"Oddział Narodowego Banku Polskiego przy placu Powstańców: długi dom w ciemnych, pochylonych blachach, szklany parter na tarasie, szerokie granitowe schody. Tu pieniądze śpią, zanim pójdą w miasto.",
 			"The National Bank's Warsaw branch on Plac Powstańców: a long block in dark, leaning metal panels, a glass ground floor on a terrace, a wide flight of granite steps. The money sleeps here before it goes out into the city."],
+	"nbp_centrala": ["Narodowy Bank Polski, Centrala",
+			"Gmach Bohdana Pniewskiego z dwoma dziedzińcami i Centrum Pieniądza.",
+			"Pniewski's bank headquarters, with two courts and the Money Centre."],
+	"aktywa": ["Ministerstwo Aktywów Państwowych",
+			"Gmach przy Kruczej 36 otacza długi dziedziniec.",
+			"The ministry at Krucza 36 wraps around a long courtyard."],
+	"cyfryzacja": ["Ministerstwo Cyfryzacji",
+			"Gmach przy Królewskiej 27 wychodzi na Ogród Saski.",
+			"The offices at Królewska 27 face the Saxon Garden."],
+	"nik": ["Najwyższa Izba Kontroli",
+			"Za dziedzińcem przy Filtrowej od 1986 roku pracuje NIK.",
+			"Beyond the Filtrowa courtyard, NIK has worked here since 1986."],
+	"city_gate": ["City Gate",
+			"Biurowiec przy Wolskiej: białe pasy na wygiętym szkle.",
+			"An office block on Wolska: white bands on curved glass."],
+	"meridian": ["Meridian",
+			"Jasne skrzydła z balkonami wokół otwartego dziedzińca.",
+			"Pale wings with balconies round an open courtyard."],
+	"crown_square": ["Crown Square",
+			"Szklana krata nad Przyokopową. Najmłodszy z trzech Crownów.",
+			"A glass grid above Przyokopowa. The youngest of the three Crowns."],
+	"crown_tower": ["Crown Tower",
+			"Czerwony okap wieńczy szklaną wieżę przy Hrubieszowskiej.",
+			"A red canopy crowns the glass tower on Hrubieszowska."],
+	"crown_point": ["Crown Point",
+			"Zaokrąglony szklany narożnik przy Prostej. Pierwszy z Crownów.",
+			"A rounded glass corner on Prosta. The first of the Crowns."],
+	"wola_center": ["Wola Center",
+			"Dwie grafitowe wieże i szklany dach nad patio.",
+			"Twin graphite towers flank a glass-roofed atrium."],
+	"sienna_center": ["Sienna Center",
+			"Trzy biurowe skrzydła otaczają trójkątny dziedziniec.",
+			"Three office wings enclose a triangular courtyard."],
+	"klif": ["Dom Mody Klif i wieża biurowa",
+			"Galeria przy Okopowej z parkingiem na dachu i szklaną wieżą.",
+			"An Okopowa shopping centre with roof parking and a glass tower."],
+	"feniks": ["Biurowiec Feniks",
+			"Szklana fasada przy Żelaznej skręca w kamienny front Siennej.",
+			"A glass front on Żelazna turns into stone along Sienna."],
+	"prosta_office": ["Biurowiec Prosta Office Center",
+			"Szklane pasy od Prostej, trzy kamienne ryzality od Pańskiej.",
+			"Glass bands face Prosta, three stone bays face Pańska."],
+	"atrium2": ["Atrium 2",
+			"Biała siatka biurowca nad cofniętym parterem przy Pereca.",
+			"A white office grid above a recessed lobby on Pereca."],
+	"mlt_west": ["Mennica Legacy Tower Budynek Zachodni",
+			"Szklany łuk i zielony dach niższego budynku przy Prostej.",
+			"Curved glass and a planted roof on the lower Prosta building."],
+	"pereca": ["Apartamenty Pereca",
+			"Białe elewacje, rdzawe balkony i cofnięte górne piętra.",
+			"White walls, rust-coloured balconies and set-back upper floors."],
+	"v_tower": ["V Tower",
+			"Dawna Warta Tower przy Chmielnej. Wieża pośród dziedzińców.",
+			"The former Warta Tower on Chmielna rises among courtyards."],
+	"oxygen": ["Oxygen",
+			"Zaokrąglone narożniki, pasy okien, a z góry tarasy.",
+			"Rounded corners, ribbons of windows and terraces on top."],
+	"mostowski": ["Pałac Mostowskich",
+			"Cztery kolumny w portyku Corazziego witają od strony alei Solidarności. Odbudowany po wojnie pałac jest dziś siedzibą stołecznej policji.",
+			"Four columns in Corazzi’s portico greet you from al. Solidarności. Rebuilt after the war, the palace is now home to Warsaw’s police headquarters."],
+	"radisson_coll": ["Radysław Collection",
+		"Hotel przy Grzybowskiej 24 z zielonym pasem dachu.",
+		"A hotel at 24 Grzybowska Street with a green roof strip."],
+	"atelier": ["Apartamentowiec Atelier Residence",
+		"Apartamenty i tarasy pomiędzy ulicami Bagno i Grzybowską.",
+		"Apartments and terraces between Bagno and Grzybowska."],
+	"hotel_saski": ["Hotel Saski",
+			"Dawny hotel przy placu Bankowym, z dziedzińcem ukrytym za bramą.",
+			"The old hotel on Plac Bankowy hides a courtyard behind its gate."],
+	"muzeum_niepodleglosci": ["Muzeum Niepodległości",
+			"Barokowy pałac Przebendowskich pośrodku alei Solidarności.",
+			"A Baroque palace on its own island in Aleja Solidarności."],
+	"muzeum_etnograficzne": ["Państwowe Muzeum Etnograficzne",
+			"Muzeum w dawnym gmachu Towarzystwa Kredytowego Ziemskiego.",
+			"The museum occupies Marconi’s former Land Credit Society building."],
 	"dom_chlopa": ["Dom Chłopa",
 			"Hotel na placu Powstańców z lat 1958-61, zbudowany dla chłopów przyjeżdżających do stolicy. Falisty gzyms na dachu, zielony neon, kasyno na parterze.",
 			"The hotel on Plac Powstańców of 1958-61, built for farmers visiting the capital. A wavy roof edge, a green neon on top, a casino on the ground floor."],
 	"batalion_kilinski": ["Pomnik Batalionu AK „Kiliński”",
 			"Pomnik żołnierzy batalionu Armii Krajowej „Kiliński”, który w sierpniu 1944 roku zdobył PAST-ę. Pochyła granitowa płyta, białe stele z Kotwicą, 1939 i 1945, zawsze świeże kwiaty.",
 			"The monument to the Home Army battalion \"Kiliński\", which took the PAST building in August 1944. A tilted granite slab, white stelae with the Kotwica, 1939 and 1945, and always fresh flowers."],
+	"pomnik_ak": ["Pomnik Polskiego Państwa Podziemnego i Armii Krajowej",
+			"Granitowy obelisk z Kotwicą, odsłonięty w 1999 roku przy Sejmie.",
+			"Granite monument to the Polish Underground State and Home Army."],
 	"zyletkowiec": ["Żyletkowiec",
 			"Biurowiec przy Marszałkowskiej z 1952 roku. Białe żyletki na każdej osi elewacji robią pasy światła i cienia, a ciemny dach wystaje nad ulicę.",
 			"The 1952 office block on Marszałkowska. A white razor-blade fin on every bay makes bands of light and shadow, and a dark roof overhangs the street."],
@@ -629,6 +797,9 @@ const INFO := {
 	"swieto": ["Most Świętokrzyski",
 			"Most wantowy z 2000 roku: jeden pylon, wanty w jednej płaszczyźnie.",
 			"A cable-stayed bridge of 2000: one pylon, its stays in one plane."],
+	"ns4a": ["Nowy Świat 4A",
+			"Szklany róg przy Dom Partii: cztery piętra świecących żeber, biało-czerwony pas, flaga na maszcie. Na górze PGR, na dole PRZEGRYWKI, gdzie gra się do rana.",
+			"The glass corner by the Party House: four floors of glowing fins, a white-and-red band, a flag on the mast. PGR upstairs, PRZEGRYWKI downstairs, where the games run till morning."],
 	"dom_partii": ["Dom Partii",
 			"Biały gmach z 1952 roku. Była partia, giełda, dziś biura i bary.",
 			"A white block from 1952. Once the Party, then the stock exchange, now offices and bars."],
@@ -689,6 +860,12 @@ const INFO := {
 	"politechnika": ["Gmach Główny Politechniki",
 			"Gmach Główny Politechniki Warszawskiej z 1901 roku. W środku Duża Aula pod szklanym dachem, na froncie Nauka z pochodnią.",
 			"The Warsaw University of Technology's main building of 1901. Inside, the Great Hall under its glass roof; on the front, Science with her torch."],
+	"gmach_chemii": ["Gmach Chemii Politechniki Warszawskiej",
+			"Neorenesansowy gmach przy Noakowskiego z lat 1899-1901.",
+			"Neo-Renaissance chemistry building on Noakowskiego (1899-1901)."],
+	"itc": ["Instytut Techniki Cieplnej PW",
+			"Socrealistyczny gmach z lat 50. przy Nowowiejskiej z portalem.",
+			"1950s socialist-realist institute on Nowowiejska with a stone portal."],
 	"poczta": ["Poczta Główna",
 			"Główna poczta przy Świętokrzyskiej, z kopułką na rogu Jasnej. Kolejka do okienka jak zawsze.",
 			"The main post office on Świętokrzyska, a small dome on the Jasna corner. A queue at the counter, as ever."],
@@ -713,6 +890,33 @@ const INFO := {
 	"bazar": ["Bazar Różyckiego",
 			"Najstarszy bazar Warszawy, od 1882 roku. Stare budy obok nowych zielonych pawilonów. Kupisz tu wszystko.",
 			"Warsaw's oldest market, since 1882. Old sheds face the new green kiosks. Everything is for sale."],
+	"centrum_praha": ["Centrum Praha",
+			"Piaskowcowy gmach na Pradze z fryzem twarzy i cynkową mansardą.",
+			"A Praga sandstone block with a carved-faces frieze and zinc mansard."],
+	"dosir": ["DOSiR „Prawy Brzeg”",
+			"Hala sportowa i pływalnia przy Jagiellońskiej 7.",
+			"A sports hall and swimming pool at Jagiellońska 7."],
+	"szpital_praski": ["Szpital Praski – Budynek A",
+			"Łukowy gmach Szpitala Praskiego przy alei Solidarności.",
+			"The curved Praski Hospital building on Aleja Solidarności."],
+	"targowa33a": ["Pasaż Handlowy Targowa 33A",
+			"Dwukondygnacyjny pasaż handlowy w głębi kwartału przy Targowej.",
+			"A low two-storey trade podium tucked inside the Targowa block."],
+	"rainbow_center": ["Rainbow Center",
+			"Biurowiec w tęczowe pasy na rogu Okrzei i Jagiellońskiej.",
+			"A rainbow-banded office block on the Okrzei and Jagiellońska corner."],
+	"pod_sowami": ["Kamienica pod Sowami",
+			"Biała secesyjna kamienica z narożną kopułką przy Okrzei.",
+			"A white Art Nouveau corner tenement with a domed bay on Okrzei."],
+	"manufaktura_praska": ["Manufaktura Praska",
+			"Nowy kwartał przy Okrzei: ciemna rama, tarasy i mansardowy dach.",
+			"A new block on Okrzei with a dark frame grid, balconies and mansard."],
+	"na_okrzei": ["Na Okrzei",
+			"Ceglany apartamentowiec na kamiennym cokole ze szklanymi balkonami.",
+			"A red-brick apartment block on a stone base with glass balconies."],
+	"powszechny": ["Teatr Powszechny im. Zygmunta Hübnera",
+			"Przy Zamoyskiego 20 praska scena nosi imię Zygmunta Hübnera. Wysoka wieża nad dachem mieści sceniczne dekoracje.",
+			"At Zamoyskiego 20, Praga's theatre bears Zygmunt Hübner's name. The tower above the roof holds the stage scenery."],
 	"teresy": ["Kościół św. Teresy od Dzieciątka Jezus",
 			"Jasny kościół parafialny przy Tamce, z wysokimi łukowymi oknami, okrągłym oknem i wielkim portalem.",
 			"A light parish church on Tamka, with tall arched windows, a round window and a big arched porch."],
@@ -809,6 +1013,9 @@ const INFO := {
 	"bgk": ["Gmach Banku Gospodarstwa Krajowego",
 			"Al. Jerozolimskie 7, 1928–31: kamienny gmach Rudolfa Świerczyńskiego.",
 			"Al. Jerozolimskie 7, 1928–31: Rudolf Świerczyński's granite bank."],
+	"ufficio_primo": ["Ufficio Primo",
+			"Wspólna 62, 1952: kamienna kostka Marka Leykama, dziś biura.",
+			"Wspólna 62, 1952: Marek Leykam's stone cube, offices today."],
 	"mlotek": ["Młotek",
 			"Smolna 8, 1976: blok Bogusławskiego i Gniewiewskiego, głowa młotka nad skarpą.",
 			"Smolna 8, 1976: Bogusławski and Gniewiewski's block, a hammer's head over the escarpment."],
@@ -836,6 +1043,18 @@ const INFO := {
 	"cepelia": ["Pawilon Cepelii",
 			"Szklany pawilon z 1966 roku na rogu Alej, odnowiony w 2024: książki i winyle na trzech poziomach.",
 			"A 1966 glass pavilion on the Aleje corner, restored in 2024: books and vinyl on three levels."],
+	"tapczan": ["The Tapczan",
+			"Pub z piwem kraftowym na Sienkiewicza: szesnaście kranów, trzy poziomy i ogródek na paletach pod czarnymi parasolami. Tak, to parodia.",
+			"A craft-beer pub on Sienkiewicza: sixteen taps, three floors and a pallet terrace under black umbrellas. Yes, a parody."],
+	"sienkiewicza4": ["Sienkiewicza 4",
+			"Secesyjna kamienica z zaokrąglonymi narożnikami, żelaznymi balkonami i ciemnymi fryzami z liśćmi. Na parterze pub, a stalowy daszek nad bramą.",
+			"An Art Nouveau tenement with rounded corners, iron balconies and dark leafy friezes. A pub on the ground floor and a steel canopy over the gate."],
+	"harczyk": ["Kamienica Harczyka",
+			"Śnieżnobiała neobarokowa kamienica na rogu Jasnej: skośny narożnik z balkonami, mansarda z czerwonymi lukarnami i białymi szczytami.",
+			"A brilliant-white neo-baroque corner tenement on Jasna: a chamfered corner stacked with balconies, a mansard with red-brick dormers and white gables."],
+	"sienkiewicza3": ["Sienkiewicza 3",
+			"Socrealistyczny blok z lat 50.: siatka piaskowych filarów, czerwonawe płyty, długi balkon nad arkadą i przejście na południe.",
+			"A 1950s socialist-classicist block: a grid of sandstone piers, reddish panels, a long balcony over an arcade and a passage south."],
 	"pijana": ["Pijana Czereśnia",
 			"Ciemny ośmioboczny pawilon w parku, z beczkowatym bębnem na dachu. Nalewka z czereśni, drewniany taras i światełka. Tak, to parodia.",
 			"A dark octagonal pavilion in the park with a barrel-like drum on its roof. Cherry liqueur, a timber deck and string lights. Yes, a parody."],
@@ -848,6 +1067,12 @@ const INFO := {
 	"wiecha": ["Pasaż Wiecha",
 			"Deptak za Domami Towarowymi Centrum, nazwany na cześć Stefana Wiecheckiego „Wiecha”. Pawilony z witrynami pod blokami.",
 			"The walkway behind the Eastern Wall's stores, named after the writer Stefan Wiechecki, \"Wiech\". Shop pavilions under the slabs."],
+	"niecala7": ["Rezydencja Opera · Niecała 7",
+			"Luksusowa kamienica z 2005 roku tuż przy Ogrodzie Saskim: kremowy tynk na miodowym piaskowcu, okrągłe balkony na żelaznych wspornikach i pergola nad łukiem od strony ogrodu.",
+			"A luxury block of 2005 beside the Saxon Garden: cream plaster on honey sandstone, round balconies on iron brackets and a pergola over the arc on the garden side."],
+	"warsztat_mirka": ["Warsztat u Mirka",
+			"Tuning, lakier i kawa z fusami. Na dachu stoi auto, bo „zrobi się”, a na podwórku czekają dwa wyścigowe i jedno na kołkach. Wjedź pod niebieski neon.",
+			"Tuning, paint and coffee with grounds. There's a car on the roof because \"it'll get done\", and in the yard two racers and one on axle stands are waiting. Drive in under the blue neon."],
 	"wiecha_swieta": ["Święta w Pasażu Wiecha",
 			"Spadające gwiazdy na każdej latarni, piernikowy ludzik, przez którego się przechodzi, neonowa choinka i bombki, w których można usiąść. Do Trzech Króli.",
 			"Shooting stars on every lamp mast, a gingerbread man you walk through, a neon fir and baubles you can sit in. Until Epiphany."],
@@ -1135,6 +1360,8 @@ static func tower_colour(key: String, fallback: Color) -> Color:
 		return VITKAC_WALL
 	if key == "dom_partii":
 		return DOM_STONE
+	if key == "ns4a":
+		return NS4A_GLASS
 	if key == "eon41":
 		return EON_STONE
 	if key == "asp37":
@@ -1145,6 +1372,8 @@ static func tower_colour(key: String, fallback: Color) -> Color:
 		return SHER_WHITE
 	if key == "bgk":
 		return BGK_STONE
+	if key == "ufficio_primo":
+		return UP_STONE
 	if key == "mlotek":
 		return ML_WALL
 	if key == "kozia9":
@@ -1211,6 +1440,9 @@ func _find_sites() -> void:
 	var palace := _landmark("Pałac Kultury i Nauki")
 	if palace.size() >= 3:
 		_add_site("palace", [palace])
+		# The glb's triangles read here, on the main thread, for every build of the Palace's
+		# sector after, the streamer's worker's too (centre.gd `palace_glb_surfaces`).
+		warm_palace_glb()
 	# Złote Tarasy (spec docs/landmarks/specs/tarasy.md, 2026-10-31): the whole complex inside
 	# its outline is the landmark, built from its mapped parts. The glass wave is mapped as
 	# eight glass domes over the mall; the rest is the terraced mall, Lumen and Skylight.
@@ -1258,14 +1490,25 @@ func _find_sites() -> void:
 	_find_muzeum()
 	_find_mdm()
 	_find_skins()
+	# The Institute next to St Anne's (F, 2026-11-26): a model instead of a street block.
+	_find_nikidw()
+	# The buttressed house by the oak (F, 2026-11-26): a model instead of a street block.
+	_find_mansjonaria()
 	# Before the column: a later site's tap cells win, and the column's must (check_landmarks).
 	_find_zamkowy()
+	_find_prymasowski()
+	_find_jablonowskich()
+	_find_biskupow_krakowskich()
+	_find_archiwum_agad()
+	_find_gmach_chemii()
+	_find_itc()
 	_find_zygmunt()
 	_find_gaulle()
 	_find_rondo()
 	_find_sunken()
 	_find_deski()
 	_find_dom_partii()
+	_find_ns4a()
 	_find_eon41()
 	_find_asp37()
 	_find_rynek()
@@ -1325,18 +1568,30 @@ func _find_sites() -> void:
 	_find_behind()
 	# Osiedle Za Żelazną Bramą (2026-11-01): the eleven blocks between Żelazna and Jana Pawła II.
 	_find_zelazna()
+	# Generation Park X and Z (Rondo Daszyńskiego): the two stone-grid office blocks framing Y.
+	_find_gpxz()
 	# Pokorna 2 (F, 2026-11-01): the 57 m residential block by Muranów, a model with balconies.
 	_find_pokorna2()
+	# Słomińskiego 5 and 7 (F, 2026-11-28): the flats north of Gdański Business Center, by the facade recipe.
+	_find_slominskiego7()
+	_find_slominskiego5()
 	# I Oddział PKO (F's photo, 2026-11-09): the first branch on Marszałkowska, rebuilt as one block.
 	_find_pko_branch()
 	_find_dekalog_estate()
 	_find_inflancka_pools()
 	# Kino Muranów (F's photos, 2026-11-07): the cinema pavilion, its terrace, the arch, the fountain.
 	_find_kino_muranow()
+	_find_intraco()
 	# R5 of docs/design/start-area-real.md: the Cepelia pavilion and Zodiak.
 	_find_modern_pavilions()
 	# F's photos (2026-11-08): the cherry-liqueur kiosk in the park by Emilii Plater, as a parody.
 	_find_pijana()
+	# F's photos (2026-11-24): THE TAPCZAN, the craft-beer pub on Sienkiewicza 4 and its terrace.
+	_find_tapczan()
+	# F (2026-11-24): the three houses round THE TAPCZAN: no. 4 itself, Harczyk's corner and the block opposite.
+	_find_sienkiewicza4()
+	_find_harczyk()
+	_find_sienkiewicza3()
 	# First scene items 4-5 (2026-11-02, the Mac photo report dt_pawilony): Pasaż Wiecha's pavilions.
 	_find_wiecha()
 	# F's photos and the opening night's Instagram (2026-11-22): the pasaż's Christmas lights.
@@ -1409,6 +1664,8 @@ func _find_sites() -> void:
 	_find_bracka()
 	# The BGK building next to Vitkac (F, 2026-11-03), from the Mac photo gather.
 	_find_bgk()
+	# Ufficio Primo, Wspólna 62 (spec 2026-11-26): the whole stone cube from its four corners.
+	_find_ufficio_primo()
 	# Foksal 13 and 15 (F's photos, 2026-11-05): the two restored tenements' street fronts.
 	_find_foksal()
 	# Warsaw modernism (F, 2026-11-03), from the Mac photo gathers.
@@ -1437,6 +1694,24 @@ func _find_sites() -> void:
 	# F's ask (2026-11-01): the Old Town hotels, as fronts on the tenements.
 	_find_hotels()
 	_find_ujazdowski()
+	_find_polskie_radio()
+	_find_dom_poselski()
+	_find_stary_dom_poselski()
+	_find_rembielinskiego()
+	_find_willa_raua()
+	_find_dziewulskich()
+	_find_pod_karczochem()
+	_find_ambasada_wegier()
+	_find_leszczynskich()
+	_find_szelechowa()
+	_find_wielopolskich()
+	_find_ministerstwo_sprawiedliwosci()
+	_find_witos()
+	_find_pomnik_ak()
+	_find_kancelaria_senatu()
+	_find_wolf_nullo()
+	_find_karskich()
+	_find_lindelfelda()
 	# F's ask (2026-11-01): Norblin, Browary Warszawskie, Hala Koszyki, Elektrownia Powiśle.
 	_find_works()
 	# F's ask (2026-11-02, CITY_INVENTORY #21): the Warsaw Rising Museum, from the Mac's photos.
@@ -1455,6 +1730,12 @@ func _find_sites() -> void:
 	# Praga (2026-11-02, the Mac's photo reports): St Florian's cathedral and Bazar Różyckiego.
 	_find_florian()
 	_find_bazar()
+	_find_centrum_praha()
+	_find_targowa33a()
+	_find_rainbow_center()
+	_find_pod_sowami()
+	_find_manufaktura_praska()
+	_find_na_okrzei()
 	_find_port_praski()
 	_find_kosciuszkowcy()
 	# Stacja Filtrów (F, 2026-11-06): the water tower and Starynkiewicz's bust.
@@ -1570,6 +1851,12 @@ func _find_sites() -> void:
 		_add_site("solec_dom", [sld])
 		if not sites.is_empty() and sites[-1]["key"] == "solec_dom":
 			sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": SLD_WALL, "roof": SLD_ROOF}
+	# F (2026-11-24): Mirek's tuning workshop on the empty plot on Grzybowska (garage.gd's place).
+	# It has a card, so it comes before the first quiet site below (the cards skip quiet sites).
+	_find_warsztat_mirka()
+	# Rezydencja Opera, Niecała 7 (F, 2026-11-26): a whole model over the mapped outline, with a card.
+	_find_niecala7()
+	_find_unique()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	# The formal garden before Pałac Krasińskich (F's photos, 2026-11-06).
@@ -1612,7 +1899,15 @@ func _find_sites() -> void:
 ## `only` (the mesh-quality check, loop 0.1): build just the site with this key.
 func build(surface, near := Rect2(), only := "") -> void:
 	st = surface
+	# What this build keeps: a sector's own tiles (chunked_surface.gd `only`) when it has them,
+	# else `near`; the market skips the parts that reach none of it (jarmark.gd _jm_here).
+	_near = near
+	var tiles = surface.get("only") if near.has_area() else null
+	if tiles is Rect2i and (tiles as Rect2i).has_area():
+		var tile: float = ChunkedSurface.TILE
+		_near = Rect2(Vector2((tiles as Rect2i).position) * tile, Vector2((tiles as Rect2i).size) * tile)
 	pocket_rings.clear()
+	aviation.clear()
 	_pick.resize(map._roof_nx * map._roof_nz * 2)
 	_pick.fill(0)
 	if only == "kit_sampler":  # the facade kit's test building (facade_kit.gd), not a site: `--solo=kit_sampler`
@@ -1625,6 +1920,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 	var t0 := Time.get_ticks_msec()
 	var built := 0
 	for k in sites.size():
+		if _quit_stop():
+			return  # the quit fix: the game quits while this sector builds (map_builder.gd `cancel_build`)
 		var s: Dictionary = sites[k]
 		# Loop 3c: building one sector, only the sites that reach `near` (the sector grown by
 		# the split's margin); the builder keeps the triangles that lie in the sector. Every
@@ -1639,6 +1936,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 		_walls.clear()
 		_caps.clear()
 		_holes = s.get("courts", [] as Array[PackedVector2Array])
+		_flood = FLOODLIT_SITES.has(key)
+		_flood_frac = FLOOD_CREAM
 		built += 1
 		match key:
 			"palace":
@@ -1669,6 +1968,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_deski(s)
 			"dom_partii":
 				_build_dom_partii(s)
+			"ns4a":
+				_build_ns4a(s)
 			"eon41":
 				_build_eon41(s)
 			"asp37":
@@ -1679,6 +1980,14 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_syrenka(s)
 			"zamkowy":
 				_build_zamkowy(s)
+			"prymasowski":
+				_build_prymasowski(s)
+			"jablonowskich":
+				_build_jablonowskich(s)
+			"biskupow_krakowskich":
+				_build_biskupow_krakowskich(s)
+			"archiwum_agad":
+				_build_archiwum_agad(s)
 			"arkadia":
 				_build_arkadia(s)
 			"forest":
@@ -1755,6 +2064,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_trojca(s)
 			"zacheta":
 				_build_zacheta(s)
+			"muzeum_etnograficzne":
+				_build_muzeum_etnograficzne(s)
 			"mirowska":
 				_build_mirowska(s)
 			"gwardii":
@@ -1797,12 +2108,64 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_koszyki(s)
 			"torwar":
 				_build_torwar(s)
+			"sad_okregowy":
+				_build_sad_okregowy(s)
 			"nbp":
 				_build_nbp(s)  # the whole branch (SKINS entry with `model`: it replaces LoD2)
+			"nbp_centrala":
+				_build_nbp_centrala(s)
+			"aktywa":
+				_build_aktywa(s)
+			"cyfryzacja":
+				_build_cyfryzacja(s)
+			"nik":
+				_build_nik(s)
+			"city_gate":
+				_build_city_gate(s)
+			"meridian":
+				_build_meridian(s)
+			"oxygen":
+				_build_oxygen(s)
+			"crown_square":
+				_build_crown_square(s)
+			"crown_tower":
+				_build_crown_tower(s)
+			"crown_point":
+				_build_crown_point(s)
+			"wola_center":
+				_build_wola_center(s)
+			"sienna_center":
+				_build_sienna_center(s)
+			"klif":
+				_build_klif(s)
+			"feniks":
+				_build_feniks(s)
+			"prosta_office":
+				_build_prosta_office(s)
+			"atrium2":
+				_build_atrium2(s)
+			"mlt_west":
+				_build_mlt_west(s)
+			"pereca":
+				_build_pereca(s)
+			"v_tower":
+				_build_v_tower(s)
+			"mostowski":
+				_build_mostowski(s)
+			"radisson_coll":
+				_build_radisson_coll(s)
+			"atelier":
+				_build_atelier(s)
+			"hotel_saski":
+				_build_hotel_saski(s)
+			"muzeum_niepodleglosci":
+				_build_muzeum_niepodleglosci(s)
 			"dom_chlopa":
 				_build_dom_chlopa(s)  # over its street block: the wavy roof edge and the signs
 			"batalion_kilinski":
 				_build_batalion_kilinski(s)  # the battalion's monument on Plac Powstańców Warszawy
+			"pomnik_ak":
+				_build_pomnik_ak()
 			"zyletkowiec":
 				_build_zyletkowiec(s)  # over its street block: the fins, the piers, the roof lid
 			"elektrownia":
@@ -1819,6 +2182,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"politechnika":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the rounded front pavilion is ours
 				_build_politechnika(s)
+			"gmach_chemii":
+				_build_gmach_chemii(s)
+			"itc":
+				_build_itc(s)
 			"pasta":
 				_build_pasta(s)
 			"teatr":
@@ -1845,8 +2212,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the facade and towers are ours
 				_build_krzyz(s)
 			"wszystkich":
-				_mark_zone(s)  # the nave stays LoD2's, in its skin; the front and towers are ours
-				_build_wszystkich(s)
+				_build_wszystkich(s)  # the whole church (SKINS entry with `model`: it replaces LoD2)
 			"archikatedra":
 				_mark_zone(s)  # the nave stays LoD2's, in its brick; the stepped-gable front is ours
 				_build_archikatedra(s)
@@ -1869,7 +2235,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"brama_uw":
 				_build_brama_uw(s)
 			"potocki":
-				_mark_zone(s)  # the mass stays LoD2's, in its skin; the court front is ours
 				_build_potocki(s)
 			"kordegarda":
 				_build_kordegarda(s)
@@ -1900,6 +2265,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"stara_buw":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the front and flanks are ours
 				_build_stara_buw(s)
+			"auditorium_maximum":
+				_build_auditorium_maximum(s)
 			"uw_skarpa":
 				_id = 0  # the escarpment wall: no card, not on the picking grid
 				_build_uw_skarpa(s)
@@ -1918,14 +2285,53 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_polonia(s)
 			"ujazdowski":
 				_build_ujazdowski(s)
+			"polskie_radio":
+				_build_polskie_radio(s)
+			"dom_poselski":
+				_build_dom_poselski(s)
+			"stary_dom_poselski":
+				_build_stary_dom_poselski(s)
+			"rembielinskiego":
+				_build_rembielinskiego(s)
+			"willa_raua":
+				_build_willa_raua(s)
+			"dziewulskich":
+				_build_dziewulskich(s)
+			"pod_karczochem":
+				_build_pod_karczochem(s)
+			"ambasada_wegier":
+				_build_ambasada_wegier(s)
+			"leszczynskich":
+				_build_leszczynskich(s)
+			"szelechowa":
+				_build_szelechowa(s)
+			"wielopolskich":
+				_build_wielopolskich(s)
+			"ministerstwo_sprawiedliwosci":
+				_build_ministerstwo_sprawiedliwosci(s)
+			"witos":
+				_build_witos(s)
+			"kancelaria_senatu":
+				_build_kancelaria_senatu(s)
+			"wolf_nullo":
+				_build_wolf_nullo(s)
+			"karskich":
+				_build_karskich(s)
+			"lindelfelda":
+				_build_lindelfelda(s)
 			"sobieski":
 				_build_sobieski(s)
 			"bristol":
-				_mark_zone(s)  # the mass stays LoD2's, in its skin; the corner tower is ours
-				_build_bristol(s)
+				_build_bristol(s)  # the whole hotel replaces LoD2
 			"sw_anna":
-				_mark_zone(s)  # the nave stays LoD2's, in its skin; the portico and the bell tower's trim are ours
+				_mark_zone(s)  # the whole church and the bell tower are ours (a model, SKINS `runs`)
 				_build_anna(s)
+			"nikidw":
+				_mark_zone(s)
+				_build_nikidw(s)
+			"mansjonaria":
+				_mark_zone(s)
+				_build_mansjonaria(s)
 			"staszic":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the portico and the statue are ours
 				_build_staszic(s)
@@ -1935,14 +2341,24 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"tower75":
 				_id = 0  # unnamed: no card, not on the picking grid
 				_build_tower75(s)
+			"unique":
+				_build_unique(s)
 			"slabs":
 				_id = 0
 				_build_slabs(s)
 			"zelazna":
 				_build_zelazna(s)
+			"gpxz":
+				_build_gpxz(s)
 			"pokorna2":
 				_id = 0
 				_build_pokorna2(s)
+			"slominskiego7":
+				_id = 0
+				_build_slominskiego7(s)
+			"slominskiego5":
+				_id = 0
+				_build_slominskiego5(s)
 			"pko_branch":
 				_id = 0
 				_build_pko_branch(s)
@@ -1952,6 +2368,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_inflancka_pools(s)
 			"kino_muranow":
 				_build_kino_muranow(s)
+			"intraco":
+				_build_intraco(s)
 			"pawilony":
 				_build_pawilony(s)
 			"cepelia":
@@ -1961,7 +2379,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"rondo":
 				_id = 0
 				_build_rondo(s)
-			"sunken", "underpass", "defilad_ramp", "powstancow_ramp", "tarasy_plaza":
+			"sunken", "underpass", "defilad_ramp", "powstancow_ramp", "tarasy_plaza", "rondo_wells", "mw_cen", "mw_onz", "mw_dasz", "mw_ratusz", "mw_nsu", "mw_poli", "mw_cnk":
 				_id = 0
 				_build_sunken(s)
 			"metro_tubes":
@@ -1974,10 +2392,22 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_zodiak(s)
 			"pijana":
 				_build_pijana(s)
+			"tapczan":
+				_build_tapczan(s)
+			"sienkiewicza4":
+				_build_sienkiewicza4(s)  # the whole house (it replaces LoD2 and the mapped parts)
+			"harczyk":
+				_build_harczyk(s)
+			"sienkiewicza3":
+				_build_sienkiewicza3(s)
 			"wiecha":
 				_build_wiecha(s)
 			"wiecha_swieta":
 				_build_wiecha_swieta(s)
+			"warsztat_mirka":
+				_build_warsztat_mirka(s)
+			"niecala7":
+				_build_niecala7(s)
 			"orly":
 				_build_orly(s)
 			"hotel_warszawa":
@@ -2066,6 +2496,24 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_florian(s)
 			"bazar":
 				_build_bazar(s)
+			"centrum_praha":
+				_build_centrum_praha(s)
+			"dosir":
+				_build_dosir(s)
+			"szpital_praski":
+				_build_szpital_praski(s)
+			"targowa33a":
+				_build_targowa33a(s)
+			"rainbow_center":
+				_build_rainbow_center(s)
+			"pod_sowami":
+				_build_pod_sowami(s)
+			"manufaktura_praska":
+				_build_manufaktura_praska(s)
+			"na_okrzei":
+				_build_na_okrzei(s)
+			"powszechny":
+				_build_powszechny(s)
 			"port_praski":
 				_build_port_praski(s)
 			"kosciuszkowcy":
@@ -2089,6 +2537,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_sheraton(s)
 			"bgk":
 				_build_bgk(s)
+			"ufficio_primo":
+				_build_ufficio_primo(s)
 			"foksal":
 				_mark_zone(s)  # the masses and the mansards stay LoD2's, in their skin; the fronts are ours
 				_build_foksal(s)
@@ -2190,12 +2640,15 @@ func build(surface, near := Rect2(), only := "") -> void:
 					_build_photo_fronts(s)
 				elif s.has("tower"):
 					_build_tower(s)
+					if (s["tower"] as Dictionary).has("on_block"):
+						_mark_zone(s)  # no body of its own to tap: the block's outline
 				elif s.has("skin"):
 					_mark_zone(s)
 		if not _holes.is_empty():
 			_court_walls(_court_wall_colour(key))
 			_holes = []
 	_id = 0
+	_flood = false
 	if not near.has_area():
 		print("landmarks: %d built in %d ms" % [built, Time.get_ticks_msec() - t0])
 

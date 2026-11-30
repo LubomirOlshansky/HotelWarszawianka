@@ -4,6 +4,8 @@ extends SceneTree
 ##   - the paints: 8, ids unique, the factory red free and the default, black and green there
 ##     (the eggs need them), the gold one behind GOLD_EGGS egg cards, prices 50-150 zł (beta, F 2026-11-17) (ten paints since loop 3h slice 2: the Syrenki ones are free, opened by 5 and 20 Syrenki);
 ##   - the rule: on / switch / buy / short / locked for each case; when it shows (`open_rule`);
+##   - the place (F 2026-11-24): SPOT is mirek.gd's forecourt, FACE its door, off the street;
+##     MOJE AUTO (`mine_shows`) lists only the cars and paints owned;
 ##   - buying with enough money pays the price once and owns the paint; too little pays nothing;
 ##     switching to an owned paint (or the factory red) is free; the gold one opens at 5 eggs;
 ##   - a seeded walk of 200 taps (10 seeds): the złoty never go below 0, what was paid is the sum
@@ -26,7 +28,11 @@ const Crowds := preload("res://scripts/crowds.gd")
 const Car := preload("res://scripts/car.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")
 const SCRATCH := "user://check_garage.cfg"
-const TAGS := ["hello", "buy", "black", "green", "gold", "switch", "short", "locked", "parts", "tt", "nitro", "part", "max"]
+const TAGS := ["hello", "buy", "black", "green", "gold", "switch", "short", "locked", "parts", "tt", "nitro", "part", "max",
+		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "neon_buy"]
+const GarageCard := preload("res://scripts/garage_card.gd")
+## F 2026-11-24: the workshop's building (the forecourt the game stops the car on is its frame's).
+const Mirek := preload("res://scripts/landmarks/mirek.gd")
 
 var problems: Array[String] = []
 
@@ -39,6 +45,7 @@ func _run() -> void:
 	await process_frame
 	_check_paints()
 	_check_rules()
+	_check_place()
 	_check_buying()
 	for seed_value in 10:
 		_check_walk(seed_value + 1)
@@ -50,11 +57,12 @@ func _run() -> void:
 	_check_shop_buying()
 	_check_shop_save()
 	await _check_shop_car()
+	await _check_looks()
 	if FileAccess.file_exists(SCRATCH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH))
 	if problems.is_empty():
-		print("check_garage: OK (%d paints, the rules, buying and switching, 10 seeded walks, the save, the car's paint, Mirek's %d tags, E01 and E21 once; G13: %d cars, nitro, %d parts x 3 levels, the shop's rules, buying, save, the car's model, tuning and nitro tank)" % [
-				Garage.PAINTS.size(), TAGS.size(), Upgrades.CARS.size(), Upgrades.PARTS.size()])
+		print("check_garage: OK (%d paints, the rules, buying and switching, 10 seeded walks, the save, the car's paint, Mirek's %d tags, E01 and E21 once; G13: %d cars, nitro, %d parts x 3 levels, the shop's rules, buying, save, the car's model, tuning and nitro tank; %d looks)" % [
+				Garage.PAINTS.size(), TAGS.size(), Upgrades.CARS.size(), Upgrades.PARTS.size(), Upgrades.LOOKS.size()])
 		quit(0)
 	else:
 		for p in problems:
@@ -89,13 +97,13 @@ func _check_paints() -> void:
 		if name.size() != 2 or str(name[0]) == "" or str(name[1]) == "":
 			problems.append("paint %s: a name without Polish and English" % id)
 		var price := int(p["price"])
-		if id == Garage.DEFAULT or p.has("eggs") or p.has("syrenki"):
+		if id == Garage.DEFAULT or p.has("eggs") or p.has("syrenki") or p.has("prize"):
 			if price != 0:
 				problems.append("paint %s: %d zł (want free)" % [id, price])
 		elif price < 50 or price > 150:
 			problems.append("paint %s: %d zł (want 50-150)" % [id, price])
-	if Garage.PAINTS.size() < 6 or Garage.PAINTS.size() > 10:
-		problems.append("%d paints (want 6-10)" % Garage.PAINTS.size())
+	if Garage.PAINTS.size() < 6 or Garage.PAINTS.size() > 11:  # 11: the drift quest's prize (PR 3)
+		problems.append("%d paints (want 6-11)" % Garage.PAINTS.size())
 	for need in ["red", "black", "green", "gold"]:
 		if not ids.has(need):
 			problems.append("no %s paint" % need)
@@ -120,6 +128,8 @@ func _check_rules() -> void:
 	_expect("rule black a złoty short", Garage.rule("black", "red", black_zl - 1, {}, 0), "short")
 	_expect("rule gold 4 eggs", Garage.rule("gold", "red", 9999, {}, 4), "locked")
 	_expect("rule scale 4 syrenki", Garage.rule("scale", "red", 9999, {}, 99, 4), "locked")
+	_expect("rule bokiem not won", Garage.rule("bokiem", "red", 9999, {}, 99, 99), "locked")
+	_expect("rule bokiem won", Garage.rule("bokiem", "red", 0, {"bokiem": 1}, 0), "switch")
 	_expect("rule scale 5 syrenki", Garage.rule("scale", "red", 0, {}, 0, 5), "switch")
 	_expect("rule gold 5 eggs", Garage.rule("gold", "red", 0, {}, 5), "switch")
 	_expect("rule nothing", Garage.rule("chrome", "red", 0, {}, 0), "")
@@ -127,6 +137,29 @@ func _check_rules() -> void:
 	_expect("shown, a kebab done", Garage.open_rule({"kebab": 1}, 0, {}), true)
 	_expect("shown, money", Garage.open_rule({}, 25, {}), true)
 	_expect("shown, a paint bought, spent out", Garage.open_rule({}, 0, {"black": 1}), true)
+
+
+## F 2026-11-24: the forecourt (SPOT) is the building's (mirek.gd WM_FORECOURT), the door faces the
+## way the car is put there (FACE), the place is off the street (RING clear of the carriageway's
+## middle, WM_O), and MOJE AUTO shows only what is owned (garage_card.gd `mine_shows`).
+func _check_place() -> void:
+	var f: Vector2 = Mirek.mr_world(Mirek.WM_FORECOURT.x, Mirek.WM_FORECOURT.y)
+	if f.distance_to(Garage.SPOT) > 0.3:
+		problems.append("place: SPOT %s is %.2f m from mirek.gd's forecourt %s" % [Garage.SPOT, f.distance_to(Garage.SPOT), f])
+	var v: Vector2 = Mirek.mr_world(0.0, 1.0) - Mirek.mr_world(0.0, 0.0)
+	if v.dot(Garage.FACE) < 0.999:
+		problems.append("place: FACE %s is not the hall's way in %s" % [Garage.FACE, v])
+	if Mirek.WM_FORECOURT.y - Garage.RING < 5.0:
+		problems.append("place: the forecourt's ring reaches the carriageway (v %.1f)" % (Mirek.WM_FORECOURT.y - Garage.RING))
+	_expect("mine: a car owned", GarageCard.mine_shows("car", "switch"), true)
+	_expect("mine: the car driven", GarageCard.mine_shows("car", "on"), true)
+	_expect("mine: a car not bought", GarageCard.mine_shows("car", "buy"), false)
+	_expect("mine: a car too dear", GarageCard.mine_shows("car", "short"), false)
+	_expect("mine: a part", GarageCard.mine_shows("part", "on"), false)
+	_expect("mine: the nitro owned", GarageCard.mine_shows("nitro", "owned"), false)
+	_expect("mine: a paint owned", GarageCard.mine_shows("paint", "switch"), true)
+	_expect("mine: a paint not bought", GarageCard.mine_shows("paint", "buy"), false)
+	_expect("mine: a locked paint", GarageCard.mine_shows("paint", "locked"), false)
 
 
 func _check_buying() -> void:
@@ -363,8 +396,15 @@ func _check_shop_rules() -> void:
 				problems.append("shop: %s level %d is not dearer than the last" % [p["id"], i + 1])
 	for id: String in Upgrades.ORDER:
 		var row := Upgrades.find(id)
-		if row.is_empty() or (row["name"] as Array).size() != 2 or (row["blurb"] as Array).size() != 2:
+		var said: bool = Upgrades.kind(id) == "look" or (row.get("blurb", []) as Array).size() == 2
+		if row.is_empty() or (row["name"] as Array).size() != 2 or not said:
 			problems.append("shop: %s without names or blurbs in both languages" % id)
+		# The card's tile shows the short name whole (F 2026-11-24: everything reads).
+		for n: String in (row.get("short", row["name"]) as Array):
+			if n.length() > 15:
+				problems.append("shop: %s's tile name \"%s\" is over 15 characters" % [id, n])
+		if GarageCard.tab_of(id) == "paint":
+			problems.append("shop: %s is on no tab of the card" % id)
 		if str(row["name"][0]).length() > 32:
 			problems.append("shop: %s's Polish name is over 32 characters" % id)
 	var st := {"car": "hatch", "cars": {}, "nitro": false, "tune": {}}
@@ -396,6 +436,62 @@ func _check_shop_rules() -> void:
 		problems.append("shop: the tyres do not add grip")
 	_expect("after the TT", int(Upgrades.stats_after("tt", {"car": "hatch", "tune": {}, "nitro": false})["top_kmh"]), int(Upgrades.stats("tt", {})["top_kmh"]))
 	_expect("after the nitro", bool(Upgrades.stats_after("nitro", {"car": "hatch", "tune": {}, "nitro": false})["nitro"]), true)
+	_check_meme_cars()
+
+
+## C1a/C1b (F 2026-11-27): the meme cars and the Bawarka: their classes (the TT and the Bawarka
+## A, so the Trzy mosty final stays the hardest race; nothing in the shop S), a body each, the top two behind respect, the
+## Bawarka locked until the night meet's drag, and the drag's prize.
+func _check_meme_cars() -> void:
+	const Ladder := preload("res://scripts/ladder.gd")
+	const Models := preload("res://scripts/models.gd")
+	var want := {"hatch": 0, "bolonez": 0, "paszat": 1, "mjata": 1, "kadilak": 1, "gr86": 2, "tt": 3, "porsza": 3, "bawarka": 3, "mruczelago": 3}
+	for id: String in want:
+		var c := Upgrades.car(id)
+		if c.is_empty():
+			problems.append("cars: %s is missing" % id)
+			continue
+		_expect("class of %s" % id, Ladder.car_class(float(c["top"]), float(c["pull"])), int(want[id]))
+		if not Models.PLAYER_BODIES.has(id):
+			problems.append("cars: %s has no body" % id)
+		if not (id in (Upgrades.TABS["cars"] as Array)):
+			problems.append("cars: %s is not on AUTA" % id)
+	var maxed := Upgrades.stats("bawarka", {"engine": Upgrades.MAX_LEVEL})
+	if Ladder.car_class(float(maxed["top_mult"]), float(maxed["pull"])) > 4:
+		problems.append("cars: the Bawarka with engine 3 is above S")
+	if float(Upgrades.car("bawarka")["price"]) <= float(Upgrades.car("tt")["price"]):
+		problems.append("cars: the Bawarka is not dearer than the TT")
+	for c: Dictionary in Upgrades.CARS:
+		var f: Dictionary = c.get("feel", {})
+		for k: String in f:
+			if not Car.FEEL_PLAIN.has(k) or float(f[k]) < 0.5 or float(f[k]) > 1.7:
+				problems.append("cars: %s's feel %s = %s (a known key, 0.5-1.7)" % [c["id"], k, f[k]])
+	var st := {"car": "hatch", "cars": {}, "nitro": false, "tune": {}, "open": []}
+	_expect("bawarka locked", Upgrades.rule("bawarka", 99999, st), "locked")
+	_expect("bolonez to buy", Upgrades.rule("bolonez", 300, st), "buy")
+	# F 2026-11-27: the top cars open with respect (wallet.respect), not at once.
+	for id: String in ["porsza", "mruczelago"]:
+		var need := int(Upgrades.car(id).get("respect", 0))
+		if need <= 0:
+			problems.append("cars: %s has no respect gate" % id)
+		st["respect"] = need - 1
+		_expect("%s locked under %d respect" % [id, need], Upgrades.rule(id, 99999, st), "locked")
+		st["respect"] = need
+		_expect("%s open at %d respect" % [id, need], Upgrades.rule(id, 99999, st), "buy")
+	if int(Upgrades.car("mruczelago")["respect"]) <= int(Upgrades.car("porsza")["respect"]):
+		problems.append("cars: the Mruczelago does not need more respect than the Porsza")
+	st["respect"] = 0
+	st["open"] = ["bawarka"]
+	_expect("bawarka open", Upgrades.rule("bawarka", 2500, st), "buy")
+	_expect("bawarka open, short", Upgrades.rule("bawarka", 2499, st), "short")
+	var cars := {}
+	var keep := {}
+	_expect("drag lost: opened", Upgrades.meet_prize(cars, keep, false, 20261127), "opened")
+	_expect("drag lost again", Upgrades.meet_prize(cars, keep, false, 20261127), "")
+	_expect("drag won: given", Upgrades.meet_prize(cars, keep, true, 20261127), "given")
+	_expect("the Bawarka owned", cars.has("bawarka"), true)
+	_expect("drag won again", Upgrades.meet_prize(cars, keep, true, 20261128), "")
+	_expect("bawarka owned rule", Upgrades.rule("bawarka", 0, {"car": "hatch", "cars": cars, "tune": {}}), "switch")
 
 
 ## Buying walks: exact prices, levels stop at 3, the nitro once, a car once then free to switch.
@@ -498,7 +594,10 @@ func _check_shop_car() -> void:
 	_expect("car model", str(car.get("model")), "tt")
 	if (car.get("_body_mesh") as MeshInstance3D).mesh == mesh_before:
 		problems.append("car: the TT left the hatch's mesh on")
-	_expect("car nodes after the swap", car.find_children("*", "", true, false).size(), nodes)
+	# The TT alone carries one more node, its active spoiler (car.gd _fit_spoiler).
+	_expect("car nodes after the swap", car.find_children("*", "", true, false).size(), nodes + 1)
+	if car.find_child("Spoiler", true, false) == null:
+		problems.append("car: the TT has no active spoiler")
 	var st := Upgrades.stats("tt", {}, false)
 	_expect("car top_mult", is_equal_approx(float(car.get("top_mult")), float(st["top_mult"])), true)
 	g.choose_item("tyres")
@@ -512,6 +611,22 @@ func _check_shop_car() -> void:
 	car.set_handling(Car.Handling.CRUISE)
 	g.choose_item("hatch")
 	_expect("car back on the hatch", str(car.get("model")), "hatch")
+	await process_frame
+	if car.find_child("Spoiler", true, false) != null:
+		problems.append("car: the hatch kept the TT's spoiler")
+	# C1a: each car's own feel: the GieR 86 turns quicker than the hatch, the Bolonez slower, and
+	# the hatch is back to the plain numbers after them.
+	var plain_turn := float(car.get("turn_cap"))
+	g.choose_item("gr86")
+	_expect("car model gr86", str(car.get("model")), "gr86")
+	if float(car.get("turn_cap")) <= plain_turn or float(car.get("engine_note")) <= 1.0:
+		problems.append("car: the GieR 86 turns %.2f (hatch %.2f), note %.2f" % [float(car.get("turn_cap")), plain_turn, float(car.get("engine_note"))])
+	g.choose_item("bolonez")
+	if float(car.get("turn_cap")) >= plain_turn or float(car.get("steer_time")) <= float(Car.PROFILES[Car.Handling.CRUISE]["steer_time"]):
+		problems.append("car: the Bolonez is not heavier to steer than the hatch")
+	g.choose_item("hatch")
+	_expect("hatch's turn back", is_equal_approx(float(car.get("turn_cap")), plain_turn), true)
+	_expect("hatch's note back", float(car.get("engine_note")), 1.0)
 	# N1 nitro: not owned = never on; owned: a press (the tap) fires one bottle for NITRO_BURN s,
 	# holding adds nothing, the next press fires the next bottle, an empty kit stays off, a bottle
 	# refills in NITRO_REFILL s, BRAKE ends a burn and keeps the rest, a press on the drag's line
@@ -618,3 +733,46 @@ func _check_shop_car() -> void:
 	g.free()
 	w.free()
 	car.free()
+
+
+## F 2026-11-24 (upgrades.gd LOOKS): the GT wing and the underglow are bought once, kept, change
+## no numbers, show on the car (the wing in the body's mesh, the underglow a pad), and MOJE AUTO
+## lists them once owned.
+func _check_looks() -> void:
+	var st := {"car": "hatch", "cars": {}, "nitro": false, "tune": {}}
+	_expect("rule wing 250", Upgrades.rule("wing", 250, st), "buy")
+	_expect("rule neon 299", Upgrades.rule("neon", 299, st), "short")
+	_expect("look kind", Upgrades.kind("neon"), "look")
+	_expect("mine: a look owned", GarageCard.mine_shows("look", "owned"), true)
+	_expect("mine: a look not bought", GarageCard.mine_shows("look", "buy"), false)
+	var car: CharacterBody3D = Car.new()
+	root.add_child(car)
+	await process_frame
+	var mesh_before: Mesh = (car.get("_body_mesh") as MeshInstance3D).mesh
+	var w := _wallet(600)
+	var g := _garage(w)
+	g.car = car
+	var stats_before := Upgrades.stats("hatch", w.tune, false)
+	_expect("buy the wing", g.choose_item("wing"), "buy")
+	_expect("the wing again", g.choose_item("wing"), "owned")
+	_expect("buy the underglow", g.choose_item("neon"), "buy")
+	_expect("zł after the looks", int(w.zl), 600 - 250 - 300)
+	_expect("looks change no numbers", Upgrades.stats("hatch", w.tune, false), stats_before)
+	_expect("car wing", bool(car.get("wing")), true)
+	if (car.get("_body_mesh") as MeshInstance3D).mesh == mesh_before:
+		problems.append("looks: the wing left the plain body on")
+	var pad := car.find_child("Underglow", true, false) as MeshInstance3D
+	if pad == null or not pad.visible:
+		problems.append("looks: no underglow under the car after buying it")
+	car.set_model("tt")
+	_expect("the wing kept on the TT", bool(car.get("wing")), true)
+	car.set_model("bike")
+	if pad != null and pad.visible:
+		problems.append("looks: the underglow stays on under the ROWERILO bike")
+	car.set_model("hatch")
+	if pad != null and not pad.visible:
+		problems.append("looks: the underglow did not come back off the bike")
+	g.free()
+	w.free()
+	car.queue_free()
+	await process_frame

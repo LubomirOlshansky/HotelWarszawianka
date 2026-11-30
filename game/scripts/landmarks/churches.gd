@@ -3315,11 +3315,27 @@ func _build_antoniego(site: Dictionary) -> void:
 ## the left of that.
 const SPP_O := Vector2(-1128.8, 830.2)
 const SPP_A := Vector2(-0.9412, 0.3379)
-const SPP_WALL := Color("#d8c9a4")      ## the sand stucco (photos)
-const SPP_TRIM := Color("#e5dbc0")      ## pilasters, cornices, ledges
-const SPP_ROOF := Color("#6b6c66")      ## the grey sheet roofs
+const SPP_WALL := Color("#e2d8c2")      ## the pale cool stucco (3D Tiles rework 2026-11-26)
+const SPP_TRIM := Color("#ece5d4")      ## pilasters, cornices, ledges: cream stone
+const SPP_ROOF := Color("#86a898")      ## the patina-green copper roofs (paler than the dome)
 const SPP_COPPER := Color("#6f9e8c")    ## the green copper dome and caps
 const SPP_DARK := Color("#3b3732")      ## doors, porch recesses, belfry openings
+
+
+## A gabled roof whose ridge runs along v (the transept arms): eaves at u0 and u1 (y), the ridge
+## `rise` above them at the middle, from v0 to v1. The end triangles are the pediments' (kit).
+func _pp_ridge_roof(u0: float, u1: float, v0: float, v1: float, y: float, rise: float, col: Color) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var um := (u0 + u1) * 0.5
+	var at := func(u: float, v: float, yy: float) -> Vector3:
+		var q := _w(u, v)
+		return Vector3(q.x, yy, q.y)
+	for e: float in [u0, u1]:
+		var sg := signf(e - um)
+		var n := (Vector3(_a.x, 0.0, _a.y) * sg * rise + Vector3.UP * absf(e - um)).normalized()
+		_quad(at.call(e, v0, y), at.call(e, v1, y), at.call(um, v1, y + rise), at.call(um, v0, y + rise), n, col)
+	_mode = keep
 
 
 ## Panes along a wall from p to q (local metres), its outside on the left of p→q: one every
@@ -3353,7 +3369,9 @@ func _build_piotr_pawel(site: Dictionary) -> void:
 	# --- the crossing and the transept: flat-topped to 18.5, pediments on the arms' ends
 	_lbox(-11.5, 0.0, 7.5, 11.3, g - 1.0, g + 18.5, SPP_WALL, M_STONE, SPP_ROOF)
 	for s: float in [-1.0, 1.0]:
-		_lbox(-11.0, s * 13.15, 4.0, 2.15, g - 1.0, g + 18.4, SPP_WALL, M_STONE, SPP_ROOF)
+		_prism(_rect(-11.0, s * 13.15, 4.0, 2.15), g - 1.0, g + 18.5, SPP_WALL, none, M_STONE)
+	# each arm's gable roof along its own axis: eaves 18.5, ridge 22 (3D Tiles rework)
+	_pp_ridge_roof(-15.0, -7.0, -15.3, 15.3, g + 18.5, 3.5, SPP_ROOF)
 	var cross := _lpoly([[-19.0, -11.3], [-15.0, -11.3], [-15.0, -15.3], [-7.0, -15.3], [-7.0, -11.3], [-4.0, -11.3],
 			[-4.0, 11.3], [-7.0, 11.3], [-7.0, 15.3], [-15.0, 15.3], [-15.0, 11.3], [-19.0, 11.3]])
 	kit_ledge_ring(cross, g + 17.9, 0.5, SPP_TRIM, 0.2)
@@ -3362,13 +3380,14 @@ func _build_piotr_pawel(site: Dictionary) -> void:
 		var p1: Vector2 = e[1]
 		kit_front(SPP_O, SPP_O + SPP_A)
 		kit_front(_w(p0.x, p0.y), _w(p1.x, p1.y))
-		kit_pediment(4.0, 4.4, g + 18.5, 3.0, SPP_WALL, SPP_ROOF, 0.4)
+		kit_pediment(4.0, 4.4, g + 18.5, 3.5, SPP_WALL, SPP_ROOF, 0.4)
 		kit_panes([4.0], [g + 5.0], 2.0, 6.0, PAL_GLASS_DARK, 0.05)
 		kit_panes([4.0], [g + 11.0], 1.2, 0.6, PAL_GLASS_DARK, 0.05)
 	kit_front(SPP_O, SPP_O + SPP_A)
 	# --- the low wings beside the apse and the rounded apse with its roof
 	for s: float in [-1.0, 1.0]:
-		_lbox(-22.9, s * 10.1, 4.1, 4.9, g - 1.0, g + 11.0, SPP_WALL, M_STONE, SPP_ROOF)
+		_prism(_rect(-22.9, s * 10.1, 4.1, 4.9), g - 1.0, g + 11.0, SPP_WALL, none, M_STONE)
+		_hip(-22.9, s * 10.1, 4.1, 4.9, g + 11.0, 2.5, SPP_ROOF)  # green hip rising to 13.5
 	var apse: Array = [[-19.0, -5.5]]
 	for k in 7:
 		var ang := -PI * 0.5 - PI * float(k) / 6.0
@@ -3390,7 +3409,13 @@ func _build_piotr_pawel(site: Dictionary) -> void:
 		kit_panes([ln * 0.5], [g + 21.0], 1.2, 4.0, PAL_GLASS_DARK, 0.05)
 		kit_panes([ln * 0.5], [g + 25.0], 0.7, 0.4, PAL_GLASS_DARK, 0.05)
 	kit_front(SPP_O, SPP_O + SPP_A)
-	_frustum(_circle(dc, 7.1, 16), g + 28.5, _circle(dc, 6.4, 16), g + 33.0, SPP_COPPER)
+	# the balustrade ring: plinth and rail slabs with a pier on every drum corner, 1.3 m
+	kit_ledge_ring(drum, g + 28.5, 0.2, SPP_TRIM, 0.3)
+	kit_ledge_ring(drum, g + 29.5, 0.2, SPP_TRIM, 0.3)
+	for pv: Vector2 in drum:
+		_prism(_square(pv, 0.2), g + 28.5, g + 29.8, SPP_TRIM, SPP_TRIM, M_STONE)
+	_frustum(_circle(dc, 7.1, 16), g + 28.5, _circle(dc, 7.0, 16), g + 31.0, SPP_COPPER)  # near-vertical foot: a broad cap
+	_frustum(_circle(dc, 7.0, 16), g + 31.0, _circle(dc, 6.4, 16), g + 33.0, SPP_COPPER)
 	_frustum(_circle(dc, 6.4, 16), g + 33.0, _circle(dc, 4.9, 16), g + 37.2, SPP_COPPER)
 	_frustum(_circle(dc, 4.9, 16), g + 37.2, _circle(dc, 2.7, 16), g + 40.6, SPP_COPPER)
 	_frustum(_circle(dc, 2.7, 16), g + 40.6, _circle(dc, 1.0, 16), g + 42.4, SPP_COPPER)
@@ -6548,134 +6573,495 @@ func _build_zbawiciela(site: Dictionary) -> void:
 
 # --- Centrum Nauki Kopernik ---------------------------------------------------------------------
 
-## All Saints (Kościół Wszystkich Świętych; Marconi and Dziekoński, 1861-1892) on Plac Grzybowski:
-## the nave stays LoD2's (a kept skin); the model adds the south front, a stepped portal
-## of three arched doors under an entablature, a window storey and a pediment between two
-## square towers with belfries and copper domes with lanterns and spires. Spec
-## docs/landmarks/specs/wszystkich.md.
-## Frame: origin at the front's east end on the outline, u west along the front (36.9 m),
-## +v out of it to the square (south-south-west); the towers reach back to v -7.7.
-const WSZ := Vector2(-1393.3, -165.9)
-const WSZ_AXIS := Vector2(-0.925, 0.38)
-const WSZ_MID := 18.45
-const WSZ_WALL := Color("#c6b186")  # weathered sandy ochre (photo report wszystkich.md)
+## All Saints (Kościół Wszystkich Świętych; Marconi and Dziekoński, 1861–1892) on Plac Grzybowski.
+## Rebuilt 2026-11-26 as one model replacing LoD2: the two-storey portal screen, twin bell-capped
+## towers, open arcades and the full Latin-cross church under copper roofs and a crossing dome.
+## Sources: Google Photorealistic 3D Tiles, Street View, the 2026-11-06 photo report and LoD2
+## heights, as gathered in docs/landmarks/specs/wszystkich.md.
+## The frame starts at the front middle: u runs west-south-west and +v runs into the church.
+const WSZ := Vector2(-1410.12, -159.08)
+const WSZ_U := Vector2(-0.9238, 0.3829)
+const WSZ_V := Vector2(0.3829, 0.9238)
+const WSZ_FACE := -0.001  ## The front plane faces -v in the shared spandrel helper.
+const WSZ_PORTALS := [Vector3(-6.6, 1.3, 5.5), Vector3(0.0, 2.4, 7.2), Vector3(6.6, 1.3, 5.5)]  ## Axis, half-width, spring.
+const WSZ_PORTAL_BACK := 0.61
+const WSZ_WALL := Color("#c6b186")
 const WSZ_TRIM := Color("#d6c9a6")
-const WSZ_ARCADE := Color("#d9d0bb")
 const WSZ_BASE := Color("#b5aa8e")
-const WSZ_COPPER := Color("#6e8f7e")
+const WSZ_COPPER := Color("#96b8a4")  ## pale copper (3D Tiles; the game light reads it darker)
+const WSZ_DARK := Color("#3a3d40")
 const WSZ_GOLD := Color("#c9a24a")
-const WSZ_DOOR := Color("#3a3d40")
+const WSZ_RELIEF := Color("#8f8466")
+const WSZ_NO_CAP := Color(0, 0, 0, 0)
 
 
-func _build_wszystkich(_site: Dictionary) -> void:
+## Build the whole church on the terrain datum at the front middle, with collision at the outline
+## and the steps and arcades that extend into the square.
+func _build_wszystkich(site: Dictionary) -> void:
+	_wsz_body_frame()
+	_g = map.terrain_height(WSZ.x, WSZ.y)
+	_mode = M_STONE
+	_wsz_nave()
+	_wsz_transept()
+	_wsz_drum()
+	_wsz_chancel()
+	_wsz_sanctuary()
+	_wsz_screen()
+	_wsz_steps()
+	for side: float in [-1.0, 1.0]:
+		_wsz_tower(side * 14.8)
+		_wsz_arcade(side)
+	_collide(site["zone"][0])
+
+
+## Restore the plan axes after working on an outward-facing facade.
+func _wsz_body_frame() -> void:
 	_o = WSZ
-	_a = WSZ_AXIS.normalized()
-	_b = Vector2(-_a.y, _a.x)  # (-0.38, -0.925): out of the front, to the square
-	var m := WSZ_MID
-	_g = map.terrain_height(_w(m, 1.0).x, _w(m, 1.0).y)
-	var g := _g
+	_a = WSZ_U.normalized()
+	_b = WSZ_V.normalized()
+	kit_face(0.0)
+
+
+## Convert a local plan point and height above the church datum into a mesh vertex.
+func _wsz_point(u: float, v: float, y: float) -> Vector3:
+	var p := _w(u, v)
+	return Vector3(p.x, _g + y, p.y)
+
+
+## Give the portal and arcade arches masonry depth, using the same six segments as the spandrel.
+func _wsz_arch_reveal(u: float, hw: float, y0: float, spring: float, back: float) -> void:
+	_wall(_w(u - hw, WSZ_FACE), _w(u - hw, back), _g + y0, _g + spring, _a, WSZ_TRIM)
+	_wall(_w(u + hw, WSZ_FACE), _w(u + hw, back), _g + y0, _g + spring, -_a, WSZ_TRIM)
+	var prev := Vector2(u + hw, spring)
+	for k in range(1, 7):
+		var ang := PI * k / 6.0
+		var next := Vector2(u + cos(ang) * hw, spring + sin(ang) * hw)
+		var a := _wsz_point(prev.x, WSZ_FACE, prev.y)
+		var b := _wsz_point(next.x, WSZ_FACE, next.y)
+		var c := _wsz_point(next.x, back, next.y)
+		var d := _wsz_point(prev.x, back, prev.y)
+		var normal := (b - a).cross(d - a).normalized()
+		_quad(a, b, c, d, normal, WSZ_TRIM)
+
+
+## Build the facade's two orders, with pairs of pilasters on the same four axes in each storey.
+func _wsz_screen() -> void:
+	kit_front(WSZ, WSZ + WSZ_U * 20.0)
+	kit_face(-0.60)
+	for opening: Vector3 in WSZ_PORTALS:
+		# Emit the glass first so wall clipping keeps it in front of the kit door.
+		var at := _w(opening.x, -0.5)
+		var along := _a * opening.y
+		_mode = M_GLASS
+		_wall(at - along, at + along, _g + 1.2, _g + opening.z, _b, WSZ_DARK)
+		_arch_cap(_wsz_point(opening.x, -0.5, opening.z), Vector3(_b.x, 0.0, _b.y), opening.y, 6, WSZ_DARK)
+		_mode = M_STONE
+		kit_door(opening.x, _g + 1.2, opening.z + opening.y - 1.2, opening.y, WSZ_TRIM, WSZ_DARK, true)
+	kit_face(-1.76)
+	kit_ledge(-10.9, 10.9, _g + 10.5, 0.68, WSZ_TRIM, 2.04)
+	# The projecting slab meets the tower bands.
+	kit_ledge(-10.45, 10.45, _g + 11.18, 0.32, WSZ_TRIM, 2.36)
+	kit_ledge(-10.9, 10.9, _g + 20.2, 0.48, WSZ_TRIM, 2.07)
+	kit_ledge(-10.9, 10.9, _g + 20.68, 0.32, WSZ_TRIM, 2.28)
+	kit_face(-WSZ_FACE)
+	for u: float in [-8.8, -4.4, 4.4, 8.8]:
+		for offset: float in [-0.37, 0.37]:
+			var axis := u + offset
+			kit_ledge(axis - 0.3, axis + 0.3, _g + 1.23, 8.91, WSZ_TRIM, 0.35)
+			kit_ledge(axis - 0.35, axis + 0.35, _g + 10.14, 0.33, WSZ_TRIM, 0.41)
+			kit_pilaster(axis, _g + 11.53, _g + 20.17, WSZ_TRIM, 0.6, 0.35)
+	_arch_panel(_w(0.0, _face), _a, _b, 1.8, _g + 13.0, _g + 17.4, WSZ_DARK, 0.085, M_GLASS)
+	for u: float in [-2.3, 2.3]:
+		kit_column(u, 0.22, _g + 12.76, _g + 19.2, WSZ_TRIM, 0.26)
+	kit_ledge(-2.66, 2.66, _g + 12.55, 0.21, WSZ_TRIM, 0.48)
+	kit_pediment(0.0, 2.65, _g + 19.2, 0.82, WSZ_TRIM, WSZ_TRIM, 0.59)
+	for u: float in [-6.6, 6.6]:
+		kit_window(u, _g + 13.8, 3.6, Win.FRAMED, WSZ_TRIM, WSZ_DARK, 0.8)
+		kit_pediment(u, 1.2, _g + 17.62, 0.55, WSZ_TRIM, WSZ_TRIM, 0.32)
+	for side: float in [-1.0, 1.0]:
+		for tier in 3:
+			var u := side * (10.35 - 0.24 * tier)
+			var hw := 0.62 - 0.1 * tier
+			kit_ledge(u - hw, u + hw, _g + 11.5 + 0.55 * tier, 0.55, WSZ_TRIM, 0.54)
+	# A second, inset gable leaves the sloped stone trim visible around the field.
+	kit_face(-1.8)
+	kit_pediment(0.0, 10.9, _g + 20.68, 3.82, WSZ_TRIM, WSZ_COPPER, 2.21)
+	kit_face(0.40)
+	kit_pediment(0.0, 9.94, _g + 21.0, 3.17, WSZ_WALL, WSZ_WALL, 0.045)
+	_disc(_wsz_point(0.0, 0.49, 22.47), Vector3(_b.x, 0.0, _b.y), 0.91, 16, WSZ_RELIEF)
+	_wsz_body_frame()
+	_ubox(-10.9, 10.9, 0.0, 1.8, _g - 1.2, _g + 1.2, WSZ_BASE, M_STONE, WSZ_BASE)
+	_ubox(-10.9, 10.9, WSZ_PORTAL_BACK, 1.8, _g + 1.18, _g + 10.52, WSZ_WALL)
+	_wsz_portals()
+	_ubox(-10.9, 10.9, WSZ_FACE, 1.8, _g + 11.5, _g + 20.2, WSZ_WALL)
+	_wsz_cross(0.0, 0.32, 24.5, 27.0, 0.09, 0.65)
+
+
+## Build the three cutouts and the half-metre reveals in front of the door leaves.
+func _wsz_portals() -> void:
+	var last := -10.9
+	for opening: Vector3 in WSZ_PORTALS:
+		var left := opening.x - opening.y
+		var right := opening.x + opening.y
+		_wall(_w(last, WSZ_FACE), _w(left, WSZ_FACE), _g + 1.2, _g + 10.5, -_b, WSZ_WALL)
+		_arch(left, right, WSZ_FACE, _g + opening.z, _g + 10.5, WSZ_WALL)
+		_wsz_arch_reveal(opening.x, opening.y, 1.2, opening.z, WSZ_PORTAL_BACK)
+		last = right
+	_wall(_w(last, WSZ_FACE), _w(10.9, WSZ_FACE), _g + 1.2, _g + 10.5, -_b, WSZ_WALL)
+
+
+## Form five treads from the square up to the portal sill and collide their street footprint.
+func _wsz_steps() -> void:
+	for k in 5:
+		_ubox(-9.0, 9.0, -3.0 + 0.6 * k, 0.0, _g - 0.55, _g + 0.24 * (k + 1),
+				WSZ_BASE, M_STONE, WSZ_BASE)
+	_collide(_urect(-9.0, 9.0, -3.0, 0.0))
+
+
+## Build one of the paired tower shafts, with the cornices separating its three square stages.
+func _wsz_tower(u: float) -> void:
+	var c := Vector2(u, 3.9)
+	var centre := _wl(c)
+	var street := -_b
+	var flank := _a
+	kit_front(centre, centre + flank * 8.0)
+	for course: Vector3 in [Vector3(4.35, 11.18, 11.5), Vector3(4.1, 19.5, 20.0),
+			Vector3(3.98, 27.0, 27.5), Vector3(4.03, 35.2, 35.65), Vector3(4.2, 35.65, 36.0)]:
+		kit_face(0.04 - course.x)
+		kit_ledge(-course.x, course.x, _g + course.y, course.z - course.y, WSZ_TRIM, 2.0 * course.x - 0.04)
+	for out: Vector2 in [street, flank, -street, -flank]:
+		kit_front(centre, centre + Vector2(out.y, -out.x) * 8.0)
+		kit_face(3.9)
+		# The screen and nave cover both lower courses on the inward face.
+		if out.dot(flank) * signf(u) > -0.9:
+			for offset: float in [-3.4, 3.4]:
+				var behind_nave := out.dot(street) < -0.9 and offset * u > 0.0
+				if not behind_nave:
+					kit_ledge(offset - 0.27, offset + 0.27, _g + 1.22, 9.93, WSZ_TRIM, 0.19)
+				kit_ledge(offset - 0.27, offset + 0.27, _g + 11.5, 7.98, WSZ_TRIM, 0.19)
+		if out.dot(street) > 0.9 or out.dot(flank) * signf(u) > 0.9:
+			var normal := Vector3(_b.x, 0.0, _b.y)
+			_disc(_wsz_point(0.0, _face + 0.045, 15.0), normal, 1.16, 12, WSZ_TRIM)
+			_mode = M_GLASS
+			_disc(_wsz_point(0.0, _face + 0.085, 15.0), normal, 1.0, 12, WSZ_DARK)
+			_mode = M_STONE
+		kit_face(3.7)
+		for offset: float in [-3.18, 3.18]:
+			kit_ledge(offset - 0.26, offset + 0.26, _g + 20.03, 6.95, WSZ_TRIM, 0.19)
+		kit_face(3.735)
+		kit_window(0.0, _g + 21.8, 3.7, Win.PLAIN, WSZ_TRIM, WSZ_DARK, 0.8)
+		_mode = _lit(0.0, _g + 21.8)
+		_arch_cap(_wsz_point(0.0, _face + 0.05, 25.5), Vector3(_b.x, 0.0, _b.y), 0.8, 4, WSZ_DARK)
+		_mode = M_STONE
+		kit_face(3.55)
+		for offset: float in [-3.15, -2.44, 2.44, 3.15]:
+			kit_ledge(offset - 0.25, offset + 0.25, _g + 27.53, 7.65, WSZ_TRIM, 0.23)
+		kit_face(3.565)
+		kit_door(0.0, _g + 29.0, 5.5, 1.3, WSZ_TRIM, WSZ_DARK, true)
+	_wsz_body_frame()
+	_lbox(u, c.y, 4.03, 4.03, _g - 1.2, _g + 1.2, WSZ_BASE, M_STONE, WSZ_BASE)
+	_prism(_rect(u, c.y, 3.9, 3.9), _g + 1.2, _g + 20.0, WSZ_WALL, WSZ_NO_CAP, M_STONE)
+	_prism(_rect(u, c.y, 3.7, 3.7), _g + 20.0, _g + 27.5, WSZ_WALL, WSZ_NO_CAP, M_STONE)
+	_prism(_rect(u, c.y, 3.55, 3.55), _g + 27.5, _g + 36.0, WSZ_WALL, WSZ_NO_CAP, M_STONE)
+	_wsz_tower_urns(c)
+	_wsz_tower_lantern(c)
+	_wsz_tower_cap(c)
+	_wsz_tower_top(c)
+
+
+## Anchor a small stacked stone urn to each corner of the belfry cornice.
+func _wsz_tower_urns(c: Vector2) -> void:
+	for du: float in [-3.52, 3.52]:
+		for dv: float in [-3.52, 3.52]:
+			_lbox(c.x + du, c.y + dv, 0.35, 0.35, _g + 36.0, _g + 36.28, WSZ_TRIM)
+			_lbox(c.x + du, c.y + dv, 0.25, 0.25, _g + 36.28, _g + 37.16, WSZ_TRIM)
+			_lbox(c.x + du, c.y + dv, 0.29, 0.29, _g + 37.16, _g + 37.5, WSZ_TRIM)
+
+
+## Alternate stone piers and eight tall dark arches on the sixteen-sided lantern.
+func _wsz_tower_lantern(c: Vector2) -> void:
+	var centre := _wl(c)
+	var ring := _circle(centre, 2.9, 16)
+	_prism(ring, _g + 36.0, _g + 43.0, WSZ_WALL, WSZ_NO_CAP, M_STONE)
+	kit_ledge_ring(ring, _g + 36.0, 0.45, WSZ_TRIM, 0.12)
+	_wsz_lantern_panels(ring, 2, 0.47, 36.65, 41.75, M_STONE, 0.26)
+	kit_ledge_ring(ring, _g + 43.0, 0.5, WSZ_TRIM, 0.23)
+
+
+## Put arches on the facets themselves, leaving every group of facets divided by a stone pilaster.
+func _wsz_lantern_panels(ring: PackedVector2Array, group: int, hw: float, sill: float, spring: float,
+		mode: float, pilaster: float) -> void:
+	for k in ring.size():
+		var p := ring[k]
+		var q := ring[(k + 1) % ring.size()]
+		var at := (p + q) * 0.5
+		var along := (q - p).normalized()
+		var out := _out(ring, p, q)
+		if k % group == 0:
+			kit_front(q, p)
+			var mid := p.distance_to(q) * 0.5
+			kit_ledge(mid - pilaster, mid + pilaster, _g + sill - 0.34, spring + hw - sill + 0.61, WSZ_TRIM, 0.21)
+		else:
+			_arch_panel(at, along, out, hw, _g + sill, _g + spring, WSZ_DARK, 0.045, mode)
+	_wsz_body_frame()
+
+
+## Join a curved copper profile with open frustums so the stacked rings share their edges.
+func _wsz_ring_stack(centre: Vector2, sides: int, profile: Array[Vector2], col: Color) -> void:
+	var ring := _circle(centre, profile[0].x, sides)
+	for k in range(1, profile.size()):
+		var next := _circle(centre, profile[k].x, sides)
+		_frustum(ring, _g + profile[k - 1].y, next, _g + profile[k].y, col)
+		ring = next
+
+
+## Shape the copper bell with a flared lower lip and an ogee shoulder under the finial lantern.
+func _wsz_tower_cap(c: Vector2) -> void:
+	_wsz_ring_stack(_wl(c), 16, [Vector2(3.1, 43.5), Vector2(2.93, 44.05), Vector2(2.53, 44.85),
+			Vector2(1.77, 46.2), Vector2(1.1, 47.52), Vector2(0.9, 48.5)], WSZ_COPPER)
+
+
+## Finish the tower with its four-opening lantern, copper cap, gilt ball and cross.
+func _wsz_tower_top(c: Vector2) -> void:
+	var centre := _wl(c)
+	var ring := _circle(centre, 0.8, 8)
+	_prism(_circle(centre, 0.92, 16), _g + 48.5, _g + 48.7, WSZ_TRIM, WSZ_TRIM, M_STONE)
+	_prism(ring, _g + 48.7, _g + 51.5, WSZ_TRIM, WSZ_NO_CAP, M_STONE)
+	_wsz_lantern_panels(ring, 2, 0.23, 49.08, 50.53, M_STONE, 0.12)
+	_wsz_ring_stack(centre, 8, [Vector2(0.95, 51.5), Vector2(0.59, 51.97), Vector2(0.19, 52.25)], WSZ_COPPER)
+	_wsz_ring_stack(centre, 8, [Vector2(0.18, 52.25), Vector2(0.32, 52.51),
+			Vector2(0.28, 52.74), Vector2(0.08, 52.88)], WSZ_GOLD)
+	_wsz_cross(c.x, c.y, 52.88, 55.0, 0.07, 0.55)
+
+
+## Make the cross arms butt against the staff so their front faces share an edge.
+func _wsz_cross(u: float, v: float, foot: float, top: float, half: float, reach: float) -> void:
+	_lbox(u, v, half, half, _g + foot, _g + top, WSZ_GOLD)
+	var arm := lerpf(foot, top, 0.63)
+	_ubox(u - reach, u - half, v - half, v + half, _g + arm - half, _g + arm + half, WSZ_GOLD)
+	_ubox(u + half, u + reach, v - half, v + half, _g + arm - half, _g + arm + half, WSZ_GOLD)
+
+
+## Raise the side walls with a darker continuous plinth and a moulded cornice at the eaves.
+func _wsz_body(u0: float, u1: float, v0: float, v1: float, eave: float) -> void:
+	var ring := _urect(u0, u1, v0, v1)
+	_prism(ring, _g - 1.2, _g + eave, WSZ_WALL, WSZ_NO_CAP, M_STONE)
+	_ubox(u0 - 0.15, u1 + 0.15, v0 + 0.04, v1 - 0.04, _g - 1.21, _g + 1.2, WSZ_BASE, M_STONE, WSZ_BASE)
+	var frieze := maxf(eave - 1.0, 14.56)
+	var back := _w(0.0, v1)
+	kit_front(back, back + _a * 20.0)
+	# Each solid course spans the plan below the roof.
+	kit_face(0.08)
+	kit_ledge(u0 - 0.21, u1 + 0.21, _g + frieze, eave - 0.32 - frieze, WSZ_TRIM, v1 - v0 - 0.12)
+	kit_face(0.04)
+	kit_ledge(u0 - 0.3, u1 + 0.3, _g + eave - 0.32, 0.32, WSZ_TRIM, v1 - v0 - 0.04)
+	_wsz_body_frame()
+
+
+## Build the long nave and pilaster bays between the front towers and the crossing transept.
+func _wsz_nave() -> void:
+	_wsz_body(-15.5, 15.5, 1.8, 48.3, 17.0)
+	_wsz_side_bays(17.0, [8.0, 16.0, 24.0, 32.0, 40.0, 48.0], [12.0, 20.0, 28.0, 36.0, 44.0])
+	_wsz_nave_roof()
+
+
+## Carry the nave's bay treatment onto the chancel, lowering the cornice to its own eave.
+func _wsz_side_bays(eave: float, piers: Array[float], windows: Array[float]) -> void:
+	for side: float in [-1.0, 1.0]:
+		var start := _w(15.5 * side, 0.0)
+		kit_front(start, start + _b * side * 40.0)
+		for v in piers:
+			var u := v * side
+			kit_ledge(u - 0.33, u + 0.33, _g + 1.23, eave - 2.59, WSZ_TRIM, 0.19)
+			kit_ledge(u - 0.38, u + 0.38, _g + eave - 1.36, 0.33, WSZ_TRIM, 0.26)
+		for v in windows:
+			var u := v * side
+			_arch_panel(_w(u, 0.0), _a, _b, 1.1, _g + 8.0, _g + 12.9, WSZ_DARK, 0.085, M_GLASS)
+			kit_ledge(u - 1.31, u + 1.31, _g + 7.63, 0.19, WSZ_TRIM, 0.25)
+			kit_pediment(u, 1.38, _g + 14.13, 0.39, WSZ_TRIM, WSZ_TRIM, 0.12)
+		_wsz_body_frame()
+
+
+## Lay a planar copper face with its normal facing skyward. A repeated final vertex makes a hip.
+func _wsz_roof_face(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	var normal := (b - a).cross(c - a).normalized()
+	if normal.y < 0.0:
+		normal = -normal
+	if c == d:
+		var uv := Vector2(-1.0, -1.0)
+		_tri(a, b, c, normal, WSZ_COPPER, uv, uv, uv, -1.0)
+	else:
+		_quad(a, b, c, d, normal, WSZ_COPPER)
+
+
+## Pitch the copper nave up from its front hip to the ridge and into the transept's north valley.
+func _wsz_nave_roof() -> void:
+	var hip_foot := 1.8
+	var hip_peak := 10.0
+	var ridge_front := _wsz_point(0.0, hip_peak, 26.0)
+	var ridge_crossing := _wsz_point(0.0, 55.95, 26.0)
+	var cheek_end := lerpf(48.3, 55.95, 0.1)
+	var shoulder := lerpf(hip_foot, hip_peak, (21.0 - 17.0) / 9.0)
+	var crest := lerpf(hip_foot, hip_peak, (24.5 - 17.0) / 9.0)
+	var front_left := _wsz_point(-15.5, hip_foot, 17.0)
+	var front_right := _wsz_point(15.5, hip_foot, 17.0)
+	_wsz_roof_face(front_left, front_right, ridge_front, ridge_front)
+	for side: float in [-1.0, 1.0]:
+		var u := 15.5 * side
+		_wsz_roof_face(_wsz_point(u, hip_foot, 17.0), _wsz_point(u, cheek_end, 17.0), ridge_crossing, ridge_front)
+		# The smaller copper roof behind the pediment ends where it meets the nave hip.
+		var edge := _wsz_point(10.9 * side, hip_foot, 21.0)
+		var valley := _wsz_point(10.9 * side, shoulder, 21.0)
+		_wsz_roof_face(edge, valley, _wsz_point(0.0, crest, 24.5), _wsz_point(0.0, hip_foot, 24.5))
+		var uv := Vector2(-1.0, -1.0)
+		var normal := Vector3(_a.x * side, 0.0, _a.y * side)
+		_tri(_wsz_point(10.9 * side, hip_foot, 17.0), edge, valley, normal, WSZ_WALL, uv, uv, uv, -1.0)
+		var low := _wsz_point(u, 48.3, 16.0)
+		var high := _wsz_point(u, 48.3, 17.0)
+		var end := _wsz_point(u, cheek_end, 17.0)
+		_tri(low, high, end, normal, WSZ_WALL, uv, uv, uv, -1.0)
+
+
+## Cross the nave ridge with the gabled transept, dressing the two ends in a two-tier order.
+func _wsz_transept() -> void:
+	_wsz_body(-20.8, 20.8, 48.3, 63.6, 16.0)
+	_gable(-20.8, 20.8, 55.95, 7.65, _g + 16.0, 10.0, WSZ_WALL, WSZ_COPPER)
+	for side: float in [-1.0, 1.0]:
+		var centre := _w(20.8 * side, 55.95)
+		kit_front(centre, centre + _b * side * 15.3)
+		kit_ledge(-7.66, 7.66, _g + 5.08, 0.44, WSZ_TRIM, 0.24)
+		for v: float in [49.1, 52.1, 59.8, 62.8]:
+			var u := (v - 55.95) * side
+			kit_ledge(u - 0.32, u + 0.32, _g + 1.23, 3.85, WSZ_TRIM, 0.26)
+			kit_ledge(u - 0.4, u + 0.4, _g + 5.55, 9.02, WSZ_TRIM, 0.31)
+			kit_ledge(u - 0.47, u + 0.47, _g + 14.57, 0.43, WSZ_TRIM, 0.37)
+		_arch_panel(_w(0.0, 0.0), _a, _b, 1.5, _g + 6.0, _g + 11.5, WSZ_DARK, 0.085, M_GLASS)
+		kit_face(-0.05)
+		kit_pediment(0.0, 7.65, _g + 15.62, 10.35, WSZ_TRIM, WSZ_TRIM, 0.28)
+		kit_face(0.22)
+		kit_pediment(0.0, 7.31, _g + 16.0, 9.56, WSZ_WALL, WSZ_WALL, 0.045)
+		_wsz_body_frame()
+
+
+## Sit the windowed crossing drum on a copper skirt through the intersecting roof slopes.
+func _wsz_drum() -> void:
+	var centre := _w(0.0, 56.0)
+	var ring := _circle(centre, 5.6, 24)
+	_prism(ring, _g + 18.0, _g + 24.0, WSZ_COPPER, WSZ_NO_CAP, M_STONE)
+	_prism(ring, _g + 24.0, _g + 33.0, WSZ_WALL, WSZ_NO_CAP, M_STONE)
+	kit_ledge_ring(ring, _g + 24.0, 0.32, WSZ_TRIM, 0.12)
+	_wsz_lantern_panels(ring, 3, 0.5, 27.0, 29.9, M_GLASS, 0.28)
+	kit_ledge_ring(ring, _g + 33.0, 0.5, WSZ_TRIM, 0.31)
+	_wsz_dome(centre)
+	_wsz_dome_lantern(centre)
+
+
+## Form the dome from sixteen-sided rings and follow every second seam with a raised rib.
+func _wsz_dome(centre: Vector2) -> void:
+	var profile: Array[Vector2] = [Vector2(5.8, 33.5), Vector2(5.54, 34.62),
+			Vector2(4.65, 36.32), Vector2(3.2, 37.73), Vector2(1.4, 38.5)]
+	_wsz_ring_stack(centre, 16, profile, WSZ_COPPER)
+	var ring := _circle(centre, profile[0].x, 16)
+	for k in range(1, profile.size()):
+		var next := _circle(centre, profile[k].x, 16)
+		for rib in range(0, 16, 2):
+			var p := ring[rib]
+			var q := next[rib]
+			var foot := Vector3(p.x, _g + profile[k - 1].y, p.y)
+			var head := Vector3(q.x, _g + profile[k].y, q.y)
+			var side := Vector3.UP.cross(head - foot).normalized() * 0.06
+			var crest0 := foot + Vector3.UP * 0.06
+			var crest1 := head + Vector3.UP * 0.06
+			# The raised copper fold shares its underside with the dome skin.
+			for edge: Vector3 in [side, -side]:
+				var normal := ((head - foot).cross(crest0 - foot - edge)).normalized()
+				_quad(foot + edge, head + edge, crest1, crest0, normal * signf(normal.y),
+						WSZ_COPPER.lightened(0.11))
+		ring = next
+
+
+## Crown the dome with its octagonal lantern, arched windows, small copper cap and gilt cross.
+func _wsz_dome_lantern(centre: Vector2) -> void:
+	var ring := _circle(centre, 1.4, 8)
+	_prism(_circle(centre, 1.53, 16), _g + 38.5, _g + 38.72, WSZ_TRIM, WSZ_TRIM, M_STONE)
+	_prism(ring, _g + 38.72, _g + 41.5, WSZ_WALL, WSZ_NO_CAP, M_STONE)
+	for k in ring.size():
+		var p := ring[k]
+		var q := ring[(k + 1) % ring.size()]
+		var mid := kit_front(q, p) * 0.5
+		kit_face(0.035)
+		kit_window(mid, _g + 39.05, 1.48, Win.PLAIN, WSZ_TRIM, WSZ_DARK, 0.29)
+		_mode = _lit(mid, _g + 39.05)
+		_arch_cap(_wsz_point(mid, 0.085, 40.53), Vector3(_b.x, 0.0, _b.y), 0.29, 4, WSZ_DARK)
+		_mode = M_STONE
+	_wsz_body_frame()
+	kit_ledge_ring(ring, _g + 41.27, 0.23, WSZ_TRIM, 0.14)
+	_wsz_ring_stack(centre, 8, [Vector2(1.52, 41.5), Vector2(1.15, 42.04), Vector2(0.11, 42.42)], WSZ_COPPER)
+	_wsz_cross(0.0, 56.0, 42.42, 44.0, 0.065, 0.42)
+
+
+## Finish the body after the transept with a lower pitched ridge and a hip over the rear wall.
+func _wsz_chancel() -> void:
+	_wsz_body(-15.5, 15.5, 63.6, 77.3, 15.0)
+	_wsz_side_bays(15.0, [64.1, 70.45, 76.8], [67.28, 73.62])
+	var ridge_join := _wsz_point(0.0, lerpf(55.95, 63.6, 0.2), 24.0)
+	var ridge_back := _wsz_point(0.0, 71.0, 24.0)
+	for side: float in [-1.0, 1.0]:
+		var u := 15.5 * side
+		_wsz_roof_face(_wsz_point(u, 63.6, 15.0), _wsz_point(u, 77.3, 15.0), ridge_back, ridge_join)
+	_wsz_roof_face(_wsz_point(-15.5, 77.3, 15.0), _wsz_point(15.5, 77.3, 15.0), ridge_back, ridge_back)
+
+
+## Close the sanctuary's low rear projection with stone walls and a small copper hip.
+func _wsz_sanctuary() -> void:
+	# Flat UVs keep the large rear slab in the monument palette without patterned windows.
+	_mode = M_MONUMENT
+	_quad(_wsz_point(-7.1, 80.4, -1.2), _wsz_point(6.6, 80.4, -1.2),
+			_wsz_point(6.6, 80.4, 10.0), _wsz_point(-7.1, 80.4, 10.0),
+			Vector3(_b.x, 0.0, _b.y), WSZ_WALL)
 	_mode = M_STONE
-	for cu: float in [3.85, 2.0 * m - 3.85]:
-		_wsz_tower(cu)
-	# the plinth along the whole front, then the central screen: doors below, windows above
-	_lbox(m, 0.0, 19.0, 0.8, g - 0.6, g + 1.4, WSZ_BASE, M_STONE, WSZ_BASE.lightened(0.05))
-	_lbox(m, -0.55, 10.75, 0.75, g + 1.4, g + 9.0, WSZ_WALL, M_STONE, WSZ_WALL)
-	_lbox(m, -0.5, 10.5, 0.7, g + 9.0, g + 19.0, WSZ_WALL, M_MONUMENT, WSZ_WALL)
-	_mode = M_GLASS
-	_wall(_w(m - 2.0, 0.24), _w(m + 2.0, 0.24), g + 1.5, g + 8.4, _b, WSZ_DOOR)  # the large central portal
-	for u: float in [-6.2, 6.2]:  # two small arched doors
-		_wall(_w(m + u - 0.9, 0.24), _w(m + u + 0.9, 0.24), g + 1.5, g + 5.0, _b, WSZ_DOOR)
-	_mode = M_STONE
-	for u: float in [-8.1, -2.7, 2.7, 8.1]:
-		_lbox(m + u, 0.4, 0.35, 0.2, g + 1.4, g + 7.4, WSZ_TRIM, M_STONE, WSZ_TRIM)
-	_lbox(m, 0.5, 11.1, 0.7, g + 7.4, g + 8.4, WSZ_TRIM, M_STONE, WSZ_TRIM)
-	_lbox(m, 0.5, 11.3, 0.8, g + 8.4, g + 9.0, WSZ_WALL, M_STONE, WSZ_TRIM)
-	# the steps up to the portal
-	_lbox(m, 1.5, 7.2, 1.2, g - 0.6, g + 0.45, WSZ_BASE, M_STONE, WSZ_BASE.lightened(0.05))
-	_lbox(m, 0.9, 6.6, 0.7, g - 0.6, g + 0.9, WSZ_BASE, M_STONE, WSZ_BASE.lightened(0.04))
-	# the top: cornice, the pediment with an oculus, a gilt cross on the apex
-	_lbox(m, -0.4, 11.0, 0.9, g + 19.0, g + 19.9, WSZ_TRIM, M_STONE, WSZ_TRIM)
-	var ka := _a
-	var kb := _b
-	_a = kb
-	_b = ka
-	_gable(0.6, -1.3, m, 10.8, g + 19.9, 3.0, WSZ_WALL, WSZ_COPPER)
-	_a = ka
-	_b = kb
-	_lbox(m, -0.5, 0.15, 0.15, g + 22.9, g + 25.4, WSZ_GOLD, M_STONE, WSZ_GOLD)
-	_lbox(m, -0.5, 0.7, 0.15, g + 24.1, g + 24.5, WSZ_GOLD, M_STONE, WSZ_GOLD)
-	# the open round-arched galleries running out from both towers (about 20 m, 7 m high)
-	for sd: float in [-1.0, 1.0]:
-		_wsz_gallery(m + sd * (m + 0.2), sd)
-	# the crossing drum with its ribbed copper dome, behind the front (x -1375, z -106)
-	_wsz_drum(Vector2(-1375.0, -106.0))
-	# the car meets the steps
-	_collide(_rect(m, 1.5, 7.2, 1.2))
+	for u: float in [-7.1, 6.6]:
+		_wall(_w(u, 77.3), _w(u, 80.4), _g - 1.2, _g + 10.0, _a * signf(u), WSZ_WALL)
+	_ubox(-7.25, 6.75, 77.35, 80.55, _g - 1.21, _g + 1.2, WSZ_BASE, M_STONE, WSZ_BASE)
+	kit_ledge_ring(_urect(-7.1, 6.6, 77.51, 80.4), _g + 9.62, 0.38, WSZ_TRIM, 0.16)
+	_hip(-0.25, 78.85, 7.01, 1.71, _g + 10.0, 2.0, WSZ_COPPER)
 
 
-## One of the two towers: plinth, plain shaft with two window bands, double cornice, belfry
-## between corner piers, then the copper dome on an octagonal drum, a lantern and a gilt
-## spire (about 58 m to the tip).
-func _wsz_tower(cu: float) -> void:
-	var g := _g
-	var cv := -3.75
-	_lbox(cu, cv, 4.1, 4.3, g - 0.6, g + 1.6, WSZ_BASE, M_STONE, WSZ_BASE.lightened(0.05))
-	_lbox(cu, cv, 3.95, 4.15, g + 1.6, g + 24.0, WSZ_WALL, M_STONE, WSZ_WALL)
-	_mode = M_GLASS
-	for y: Array in [[8.0, 12.5], [15.5, 20.0]]:
-		_wall(_w(cu - 0.9, 0.5), _w(cu + 0.9, 0.5), g + float(y[0]), g + float(y[1]), _b, WSZ_DOOR)
-	_mode = M_STONE
-	for y: float in [7.2, 14.7]:  # string courses
-		_lbox(cu, cv, 4.1, 4.3, g + y, g + y + 0.5, WSZ_TRIM, M_STONE, WSZ_TRIM)
-	_lbox(cu, cv, 4.3, 4.5, g + 24.0, g + 24.9, WSZ_TRIM, M_STONE, WSZ_TRIM)
-	_lbox(cu, cv, 4.0, 4.2, g + 24.9, g + 25.5, WSZ_TRIM, M_STONE, WSZ_TRIM)
-	# the belfry: arched openings (the monument shader's windows) between four corner piers
-	_lbox(cu, cv, 3.2, 3.4, g + 25.5, g + 34.0, WSZ_WALL, M_MONUMENT, WSZ_WALL)
-	for su: float in [-1.0, 1.0]:
-		for sv: float in [-1.0, 1.0]:
-			_lbox(cu + su * 3.35, cv + sv * 3.55, 0.6, 0.6, g + 25.5, g + 34.0, WSZ_TRIM, M_STONE, WSZ_TRIM)
-	_lbox(cu, cv, 4.1, 4.3, g + 34.0, g + 35.0, WSZ_TRIM, M_STONE, WSZ_TRIM)
-	# the smaller open-arcade stage (35-46 m): four corner piers and a balustrade, then the
-	# pointed copper spire on a bulb with a ball and a cross, no domes (photo report)
-	_lbox(cu, cv, 2.7, 2.9, g + 35.0, g + 36.0, WSZ_TRIM, M_STONE, WSZ_TRIM)
-	_lbox(cu, cv, 2.3, 2.5, g + 36.0, g + 44.6, WSZ_WALL, M_MONUMENT, WSZ_WALL)
-	for su: float in [-1.0, 1.0]:
-		for sv: float in [-1.0, 1.0]:
-			_lbox(cu + su * 2.35, cv + sv * 2.5, 0.5, 0.5, g + 36.0, g + 44.6, WSZ_TRIM, M_STONE, WSZ_TRIM)
-	_lbox(cu, cv, 2.9, 3.1, g + 44.6, g + 46.0, WSZ_TRIM, M_STONE, WSZ_TRIM)
-	var c := _w(cu, cv)
-	var prof := [[2.8, 46.0], [2.2, 48.0], [2.5, 49.2], [1.5, 50.6], [0.9, 52.0], [0.2, 54.6]]
-	for k in prof.size() - 1:
-		_frustum(_circle(c, float(prof[k][0]), 8), g + float(prof[k][1]), _circle(c, float(prof[k + 1][0]), 8),
-				g + float(prof[k + 1][1]), WSZ_COPPER.lightened(0.03 * k), WSZ_COPPER)
-	_lbox(cu, cv, 0.18, 0.18, g + 54.6, g + 58.0, WSZ_GOLD, M_STONE, WSZ_GOLD)
-	_lbox(cu, cv, 0.7, 0.18, g + 56.4, g + 56.8, WSZ_GOLD, M_STONE, WSZ_GOLD)
-
-
-## One open arcade gallery of All Saints, 20 m long and 7 m high, from the tower at `u0` out
-## along the front in direction `sd`: rusticated piers, a cream arcade wall and a flat cornice.
-func _wsz_gallery(u0: float, sd: float) -> void:
-	var g := _g
-	var cu := u0 + sd * 10.0
-	_lbox(cu, 1.0, 10.0, 0.5, g - 0.4, g + 0.5, WSZ_BASE, M_STONE, WSZ_BASE)
-	_lbox(cu, 0.6, 10.0, 0.4, g + 0.5, g + 7.0, WSZ_ARCADE, M_MONUMENT, WSZ_ARCADE)
+## Run five open arches out from a tower, with a paved gallery behind the rusticated piers.
+func _wsz_arcade(side: float) -> void:
+	var u0 := minf(side * 18.7, side * 38.7)
+	var u1 := u0 + 20.0
+	_ubox(u0, u1, 0.0, 4.5, _g - 1.2, _g + 0.03, WSZ_BASE, M_STONE, WSZ_BASE)
+	_ubox(u0, u1, 4.23, 4.5, _g, _g + 7.2, WSZ_WALL)
+	# The gallery stays open in front. Its recessed inner face gives the arches their depth in shade.
+	_wall(_w(u0 + 0.06, 4.19), _w(u1 - 0.06, 4.19), _g + 0.03, _g + 7.12, -_b, WSZ_DARK)
+	for bay in 5:
+		var u := u0 + 2.0 + 4.0 * bay
+		_arch(u - 1.45, u + 1.45, WSZ_FACE, _g + 5.0, _g + 7.2, WSZ_WALL)
+		_wsz_arch_reveal(u, 1.45, 0.03, 5.0, 0.82)
 	for k in 6:
-		_lbox(u0 + sd * (1.0 + 3.6 * k), 0.8, 0.4, 0.35, g + 0.5, g + 6.4, WSZ_ARCADE.darkened(0.04), M_STONE, WSZ_ARCADE)
-	_lbox(cu, 0.6, 10.2, 0.6, g + 7.0, g + 7.5, WSZ_TRIM, M_STONE, WSZ_TRIM)
-
-
-## The crossing drum behind the front: a round drum about 12 m across under a ribbed copper
-## dome and a lantern, 40 m high. `c` is the world position (x, z) of its centre.
-func _wsz_drum(c: Vector2) -> void:
-	var g := _g
-	_prism(_circle(c, 6.0, 12), g - 0.6, g + 31.0, WSZ_WALL, WSZ_TRIM, M_MONUMENT, M_STONE)
-	_prism(_circle(c, 6.4, 12), g + 31.0, g + 31.8, WSZ_TRIM, WSZ_TRIM, M_STONE, M_STONE)
-	var prof := [[6.0, 31.8], [5.2, 33.6], [3.8, 35.6], [2.2, 37.4], [1.2, 38.6]]
-	for k in prof.size() - 1:
-		_frustum(_circle(c, float(prof[k][0]), 12), g + float(prof[k][1]), _circle(c, float(prof[k + 1][0]), 12),
-				g + float(prof[k + 1][1]), WSZ_COPPER, WSZ_COPPER)
-	_prism(_circle(c, 0.9, 8), g + 38.6, g + 40.4, WSZ_TRIM, WSZ_COPPER, M_STONE, M_STONE)
-	_prism(_circle(c, 0.12, 4), g + 40.4, g + 42.4, WSZ_GOLD, WSZ_GOLD, M_STONE, M_STONE)
+		var u := u0 + 4.0 * k
+		var left := maxf(u - 0.55, u0)
+		var right := minf(u + 0.55, u1)
+		_ubox(left, right, WSZ_FACE, 0.82, _g + 0.03, _g + 7.18, WSZ_WALL)
+	var canopy := _urect(u0 - 0.08, u1 + 0.08, -0.18, 4.61)
+	_soffit(canopy, _g + 7.2, WSZ_WALL)
+	kit_front(WSZ, WSZ + WSZ_U * 20.0)
+	kit_face(0.04 - 4.61)
+	kit_ledge(u0 - 0.08, u1 + 0.08, _g + 7.2, 0.48, WSZ_TRIM, 4.75)
+	kit_face(0.04 - 4.7)
+	kit_ledge(u0 - 0.17, u1 + 0.17, _g + 7.68, 0.32, WSZ_TRIM, 4.9)
+	kit_face(-WSZ_FACE)
+	for k in 6:
+		var u := u0 + 4.0 * k
+		var left := maxf(u - 0.55, u0)
+		var right := minf(u + 0.55, u1)
+		for band in 4:
+			var y := 0.26 + 1.14 * band
+			kit_ledge(left + 0.035, right - 0.035, _g + y, 0.95, WSZ_TRIM, 0.094)
+	_wsz_body_frame()
+	_hip((u0 + u1) * 0.5, 2.23, 10.17, 2.47, _g + 8.0, 1.5, WSZ_COPPER)
+	_collide(_urect(u0, u1, 0.0, 4.5))
 
 
 ## The Visitationists' church (Kościół Wizytek, św. Józefa Oblubieńca; Karol Bay 1728-1733, the
@@ -6993,11 +7379,11 @@ func _build_wizytki(site: Dictionary) -> void:
 
 
 ## St Anne's church (Kościół św. Anny; Aigner's classical front, 1786-1788) at the start of
-## Krakowskie Przedmieście: the nave stays LoD2's (a kept skin); the model adds the front, a
-## stone plinth, flanking wings with window storeys, a central block with a portico of four
-## Corinthian-style columns under a pediment and a gilt cross, and trims Kubicki's free-standing
-## bell tower (the separate square building to the north: cornices, corner pilasters,
-## louvres, a cornice over the octagon and a gilt cross). Spec docs/landmarks/specs/anna.md.
+## Krakowskie Przedmieście, modelled whole (F, 2026-11-26; it was a front on LoD2's mass): the
+## front (a giant order of four Corinthian columns under a pediment, niches with statues, a
+## stepped attic and a gilt cross), the church behind it (`_anna_body`), the arcade wall on the
+## square (`_anna_link`) and Kubicki's free-standing bell tower (`_anna_tower`), whose OSM blocks
+## the site replaces too (SKINS `runs`). Spec docs/landmarks/specs/anna.md.
 ## Frame: origin at the front's north end on the outline, u south along the front (25.5 m),
 ## +v out of it to the street (west).
 const ANNA := Vector2(-689.3, -1358.2)
@@ -7016,7 +7402,7 @@ const ANNA_DOOR_WOOD := Color("#7c4a2a")  # the great door (photo 1: reddish oak
 const ANNA_COPPER := Color("#6e9c8b")     # the tower's copper (photo 2)
 
 
-func _build_anna(_site: Dictionary) -> void:
+func _build_anna(site: Dictionary) -> void:
 	_o = ANNA
 	_a = ANNA_AXIS.normalized()
 	_b = Vector2(-_a.y, _a.x)  # (-0.969, 0.245): out of the front, to the street (west)
@@ -7071,7 +7457,7 @@ func _build_anna(_site: Dictionary) -> void:
 	var kb := _b
 	_a = kb
 	_b = ka
-	_gable(3.3, 0.2, m, 9.8, g + 14.4, 3.7, ANNA_WALL, ANNA_ROOF)
+	_gable(3.3, 0.2, m, 9.8, g + 14.4, 3.7, ANNA_WALL, ANNA_TRIM)  # the raking cornice cream, like the photos
 	_a = ka
 	_b = kb
 	var oc := _w(m, 3.35)
@@ -7086,53 +7472,372 @@ func _build_anna(_site: Dictionary) -> void:
 	# the car meets the steps and the stylobate
 	_collide(_rect(m, 3.9, 3.0, 0.4))
 	_collide(_rect(m, 1.6, 9.3, 1.6))
+	_anna_body(g)
+	_collide(site["zone"][0])
+	_anna_link(g)
 	_anna_tower()
 
 
-## The bell tower's trim (the square building north of the church, about 10.4 m a side, 25 m
-## high, with a copper octagon to 33.8 m): a stone plinth, a string course, corner pilasters,
-## dark louvres, a heavy cornice, then a ring and a gilt cross over the octagon.
+## The whole church behind the front (F, 2026-11-26: "only front like good, back side and the roof
+## not good"; it was LoD2's mass in a skin). From the outline (in the front's frame), the orthophoto
+## and the photos from Trasa W-Z below the escarpment (refs anna_back): the front block, the nave
+## under a green copper roof with its slim ridge turret, the low annexes and the north chapel, the
+## presbytery under a darker roof, the white domed chapel on its north side, the red-brick
+## octagonal Loreto chapel at the east end, the monastery wing under orange tile and the arcade
+## bay where the Institute's arcade starts. Spec docs/landmarks/specs/anna.md "The whole church".
+const ANNA_ROOF_CU := Color("#6f9f8a")    # the nave's copper (photo 6, orthophoto's south slope)
+const ANNA_ROOF_N := Color("#4c5154")     # the north slopes' dark grey sheet (3D views, top)
+const ANNA_ROOF_DARK := Color("#5c6266")  # the annexes' and the sacristy's grey sheet
+const ANNA_SLATE := Color("#7b8590")      # the domed chapel's grey-blue dome (photos 0-2)
+const ANNA_BRICK := Color("#a5563f")      # the Loreto chapel (photos 0-2)
+const ANNA_BRICK_ROOF := Color("#6a9c86")  # green copper (3D views), not tile
+const ANNA_TILE := Color("#b85f3e")       # the monastery wing (orthophoto)
+const ANNA_GLASS := Color("#3d4a52")
+
+
+## The foot of a part at local (u, v): the ground there, never above the front's, a little down.
+func _anna_foot(u: float, v: float) -> float:
+	var p := _w(u, v)
+	return minf(float(map.terrain_height(p.x, p.y)), _g) - 0.6
+
+
+## A row of round-headed windows (`kit_round_window`) along a side wall at u = `uf` facing `side`
+## (+1 south, -1 north), one at every v in `vs`: sill y0, spring `spring`, half width hw.
+func _anna_side_row(uf: float, side: float, vs: Array, y0: float, spring: float, hw: float) -> void:
+	for v: float in vs:
+		kit_round_window(_w(uf, v), _b, _a * side, y0, spring, hw, ANNA_TRIM, ANNA_GLASS)
+
+
+## The same along an end wall at v = `vf` facing `side` (+1 west, -1 east), one at every u in `us`.
+func _anna_end_row(vf: float, side: float, us: Array, y0: float, spring: float, hw: float) -> void:
+	for u: float in us:
+		kit_round_window(_w(u, vf), _a, _b * side, y0, spring, hw, ANNA_TRIM, ANNA_GLASS)
+
+
+## A ridge along v (the nave's way) from vf (the west end) to vb over u = cu, half width hu,
+## eaves at y, rise h: the gable ends in `face`, the south slope in `south`, the north one in
+## `north` (the 3D views, 2026-11-26: the nave's and presbytery's south slopes are green copper,
+## the north slopes dark grey sheet).
+func _anna_roof_v(vf: float, vb: float, cu: float, hu: float, y: float, h: float, face: Color, south: Color,
+		north: Color, back := true) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var at := func(u: float, v: float, yy: float) -> Vector3:
+		var p := _w(u, v)
+		return Vector3(p.x, yy, p.y)
+	var y0 := y - _g
+	var top := y + h - _g
+	var l: Vector3 = at.call(cu - hu, vf, y)
+	var r: Vector3 = at.call(cu + hu, vf, y)
+	var apex: Vector3 = at.call(cu, vf, y + h)
+	var lb: Vector3 = at.call(cu - hu, vb, y)
+	var rb: Vector3 = at.call(cu + hu, vb, y)
+	var apex_b: Vector3 = at.call(cu, vb, y + h)
+	var fwd := Vector3(_b.x, 0.0, _b.y)
+	_tri(l, r, apex, fwd, face, Vector2(0, y0), Vector2(hu * 2.0, y0), Vector2(hu, top), top)
+	if back:
+		_tri(lb, rb, apex_b, -fwd, face, Vector2(0, y0), Vector2(hu * 2.0, y0), Vector2(hu, top), top)
+	var side := Vector3(_a.x, 0.0, _a.y)
+	_quad(l, lb, apex_b, apex, (-side * h + Vector3.UP * hu).normalized(), north)
+	_quad(r, rb, apex_b, apex, (side * h + Vector3.UP * hu).normalized(), south)
+	_mode = keep
+
+
+func _anna_body(g: float) -> void:
+	_mode = M_STONE
+	# the front block behind the facade (the vestibule and the organ loft), to the entablature
+	_kbox(0.2, 25.3, -6.0, -0.35, _anna_foot(12.7, -3.0), g + 14.4, ANNA_WALL)
+	# the nave: one wide hall 20 m across with its side chapels, walls to 15 m, a steep copper roof
+	var nf := _anna_foot(14.5, -22.0)
+	_kbox(4.4, 24.5, -38.3, -6.0, nf, g + 15.0, ANNA_WALL)
+	for s: Array in [[24.5, 1.0], [4.4, -1.0]]:
+		var uf := float(s[0])
+		var sd := float(s[1])
+		# the cornice and a plinth along the side, pilasters between the window bays
+		_kbox(minf(uf, uf + sd * 0.55), maxf(uf, uf + sd * 0.55), -38.6, -6.0, g + 14.3, g + 15.0, ANNA_TRIM)
+		_kbox(minf(uf, uf + sd * 0.15), maxf(uf, uf + sd * 0.15), -38.3, -6.0, nf, g + 0.9, ANNA_BASE)
+		for v: float in [-11.7, -17.2, -22.7, -28.2, -33.7]:
+			_kbox(minf(uf, uf + sd * 0.18), maxf(uf, uf + sd * 0.18), v - 0.45, v + 0.45, g + 0.9, g + 14.3, ANNA_TRIM)
+	_anna_side_row(24.5, 1.0, [-9.0, -14.5, -20.0, -25.5, -31.0, -36.0], g + 7.6, g + 12.0, 1.0)
+	_anna_side_row(4.4, -1.0, [-17.5, -23.0], g + 9.4, g + 12.2, 0.9)
+	_anna_roof_v(-5.6, -38.7, 14.45, 10.6, g + 15.0, 8.8, ANNA_WALL, ANNA_ROOF_CU, ANNA_ROOF_N)
+	# the slim copper ridge turret near the nave's east end (photo 6): an octagon, a spire, a cross
+	var tc := _w(14.45, -34.5)
+	_prism(_circle(tc, 0.95, 8), g + 22.4, g + 26.0, ANNA_ROOF_CU.darkened(0.08), ANNA_ROOF_CU, M_STONE, M_STONE)
+	for k in 4:
+		var ang := TAU * float(k) / 4.0 + TAU / 16.0
+		var o2 := Vector2(cos(ang), sin(ang))
+		_arch_panel(tc + o2 * 0.88, Vector2(-o2.y, o2.x), o2, 0.3, g + 24.0, g + 25.2, ANNA_DOOR, 0.03, M_STONE)
+	_frustum(_circle(tc, 1.15, 8), g + 26.0, _circle(tc, 0.12, 8), g + 30.4, ANNA_ROOF_CU)
+	_lbox(14.45, -34.5, 0.07, 0.07, g + 30.4, g + 31.9, ANNA_GOLD, M_STONE, ANNA_GOLD)
+	_lbox(14.45, -34.5, 0.07, 0.4, g + 31.2, g + 31.45, ANNA_GOLD, M_STONE, ANNA_GOLD)
+	# the low north annexes between the bell tower's court and the nave, and the north chapel
+	_kbox(-2.5, 4.4, -15.5, -6.0, _anna_foot(1.0, -10.7), g + 8.4, ANNA_WALL)
+	_hip(0.95, -10.75, 3.45, 4.75, g + 8.4, 2.2, ANNA_ROOF_DARK)
+	_kbox(-6.5, 4.4, -38.3, -26.5, _anna_foot(-1.0, -32.4), g + 10.45, ANNA_WALL)
+	_kbox(-6.8, 4.4, -38.6, -26.2, g + 10.4, g + 11.0, ANNA_TRIM)
+	_hip(-1.05, -32.4, 5.45, 5.9, g + 11.0, 3.2, ANNA_ROOF_DARK)
+	_anna_side_row(-6.5, -1.0, [-29.4, -35.4], g + 4.0, g + 7.6, 0.85)
+	_anna_end_row(-26.5, 1.0, [-3.6, 1.4], g + 4.0, g + 7.6, 0.85)
+	# the presbytery, narrower and lower, its east gable a cream pediment over the escarpment
+	_kbox(6.0, 22.0, -56.5, -38.3, _anna_foot(14.0, -47.0), g + 13.45, ANNA_WALL)
+	_kbox(5.6, 22.4, -56.9, -38.3, g + 13.4, g + 14.0, ANNA_TRIM)
+	_anna_roof_v(-38.3, -56.9, 14.0, 8.4, g + 14.0, 6.6, ANNA_WALL, ANNA_ROOF_CU, ANNA_ROOF_N)
+	_anna_side_row(22.0, 1.0, [-42.5, -48.0, -53.0], g + 7.4, g + 11.4, 0.9)
+	_anna_side_row(6.0, -1.0, [-53.0], g + 7.4, g + 11.4, 0.9)
+	_anna_end_row(-56.5, -1.0, [10.0, 18.0], g + 7.4, g + 11.4, 0.9)
+	# the sacristy north of it and the block south of it, both low under hipped roofs
+	_kbox(1.5, 6.0, -49.2, -38.3, _anna_foot(3.7, -43.7), g + 9.0, ANNA_WALL)
+	_hip(3.75, -43.75, 2.25, 5.45, g + 9.0, 1.8, ANNA_ROOF_DARK)
+	_kbox(22.0, 29.6, -57.5, -38.3, _anna_foot(25.8, -47.9), g + 11.0, ANNA_WALL)
+	_hip(25.8, -47.9, 3.8, 9.6, g + 11.0, 2.6, ANNA_ROOF_DARK)
+	_anna_end_row(-57.5, -1.0, [24.0, 27.6], g + 2.0, g + 5.0, 0.6)
+	_anna_end_row(-57.5, -1.0, [24.0, 27.6], g + 6.6, g + 9.2, 0.6)
+	# the white domed chapel on the presbytery's north side (photos 0-2): a drum with tall
+	# round-headed windows, half-moon windows over them, a cornice, a grey dome and a lantern
+	var dc := _w(4.6, -45.6)
+	var df := _anna_foot(4.6, -45.6)
+	_prism(_circle(dc, 3.3, 12), df, g + 12.4, ANNA_WALL, Color(0, 0, 0, 0), M_STONE)
+	_frustum(_circle(dc, 3.65, 12), g + 12.4, _circle(dc, 3.6, 12), g + 13.0, ANNA_TRIM)
+	for k in 12:
+		var ang := TAU * (float(k) + 0.5) / 12.0
+		var o2 := Vector2(cos(ang), sin(ang))
+		if (o2.x * _a.x + o2.y * _a.y) > 0.55:
+			continue  # the side against the presbytery
+		var at := dc + o2 * 3.22
+		_arch_panel(at, Vector2(-o2.y, o2.x), o2, 0.7, g + 4.2, g + 8.0, ANNA_TRIM, 0.04, M_STONE)
+		_arch_panel(at, Vector2(-o2.y, o2.x), o2, 0.5, g + 4.4, g + 8.0, ANNA_GLASS, 0.08, _lit(float(k), g + 4.4))
+		_arch_panel(at, Vector2(-o2.y, o2.x), o2, 0.55, g + 10.0, g + 10.0, ANNA_GLASS, 0.08, M_STONE)
+	var dp := [[3.6, 13.0], [3.4, 14.2], [2.9, 15.3], [2.1, 16.1], [1.0, 16.6]]
+	for k in dp.size() - 1:
+		_frustum(_circle(dc, float(dp[k][0]), 12), g + float(dp[k][1]), _circle(dc, float(dp[k + 1][0]), 12),
+				g + float(dp[k + 1][1]), ANNA_SLATE.lightened(0.05 * float(k % 2)))
+	_prism(_circle(dc, 0.75, 8), g + 16.4, g + 17.6, ANNA_WALL, Color(0, 0, 0, 0), M_STONE)
+	_frustum(_circle(dc, 0.95, 8), g + 17.6, _circle(dc, 0.1, 8), g + 18.7, ANNA_SLATE, ANNA_SLATE)
+	_lbox(4.6, -45.6, 0.06, 0.06, g + 18.7, g + 19.9, ANNA_GOLD, M_STONE, ANNA_GOLD)
+	# the Loreto chapel (1643): a red-brick octagon on buttresses at the east end, a cream
+	# cornice, a steep tent roof with a little lantern and a cross
+	var lc := _w(16.2, -61.6)
+	var lf := _anna_foot(16.2, -61.6)
+	var ring := _circle(lc, 4.6, 8)
+	_prism(ring, lf, g + 9.6, ANNA_BRICK, Color(0, 0, 0, 0), M_STONE)
+	_frustum(_circle(lc, 4.95, 8), g + 9.6, _circle(lc, 4.95, 8), g + 10.2, ANNA_TRIM)
+	for k in 8:
+		var p: Vector2 = ring[k]
+		var q: Vector2 = ring[(k + 1) % 8]
+		var o2 := ((p + q) * 0.5 - lc).normalized()
+		var bo := (p - lc).normalized()
+		_prism(_square(p + bo * 0.35, 0.42), lf, g + 7.6, ANNA_BRICK.darkened(0.06), ANNA_BRICK, M_STONE, M_STONE)
+		if (o2.x * _b.x + o2.y * _b.y) > 0.5:
+			continue  # the side against the presbytery
+		var mid := (p + q) * 0.5
+		_arch_panel(mid, (q - p).normalized(), o2, 0.72, g + 2.8, g + 6.4, ANNA_TRIM, 0.04, M_STONE)
+		_arch_panel(mid, (q - p).normalized(), o2, 0.52, g + 3.0, g + 6.4, ANNA_GLASS, 0.08, _lit(float(k) + 7.0, g + 3.0))
+	_frustum(_circle(lc, 5.0, 8), g + 10.2, _circle(lc, 0.7, 8), g + 15.6, ANNA_BRICK_ROOF)
+	_prism(_circle(lc, 0.6, 8), g + 15.6, g + 16.6, ANNA_WALL, Color(0, 0, 0, 0), M_STONE)
+	_frustum(_circle(lc, 0.75, 8), g + 16.6, _circle(lc, 0.08, 8), g + 17.8, ANNA_BRICK_ROOF)
+	_lbox(16.2, -61.6, 0.06, 0.06, g + 17.8, g + 19.0, ANNA_GOLD, M_STONE, ANNA_GOLD)
+	# the monastery wing to the south-east: cream, two rows of windows, orange tile (orthophoto)
+	var mf := _anna_foot(36.2, -44.5)
+	_kbox(29.0, 43.5, -50.6, -38.4, mf, g + 10.15, ANNA_WALL)
+	_hip(36.25, -44.5, 7.25, 6.1, g + 10.6, 3.6, ANNA_TILE)
+	_kbox(28.7, 43.8, -50.9, -38.1, g + 10.1, g + 10.6, ANNA_TRIM)
+	for row: float in [g + 2.0, g + 6.4]:
+		_anna_end_row(-50.6, -1.0, [31.0, 33.6, 36.2, 38.8, 41.4], row, row + 2.0, 0.55)
+		_anna_side_row(43.5, 1.0, [-40.6, -43.2, -45.8, -48.4], row, row + 2.0, 0.55)
+		_anna_end_row(-38.4, 1.0, [31.6, 34.4, 37.2, 40.0, 42.4], row, row + 2.0, 0.55)
+	# where the Institute's arcade starts, in the church's outline: one bay of its two storeys
+	_kbox(24.6, 30.4, -6.4, -0.1, _anna_foot(27.5, -3.0), g + 11.05, ANNA_WALL)
+	_kbox(24.4, 30.6, -6.6, 0.25, g + 11.0, g + 11.6, ANNA_TRIM)
+	_hip(27.5, -3.25, 2.9, 3.15, g + 11.6, 1.8, ANNA_ROOF_DARK)
+	for y: Array in [[g + 0.6, g + 3.6], [g + 6.0, g + 9.0]]:
+		_arch_panel(_w(27.5, 0.0), _a, _b, 1.6, float(y[0]), float(y[1]), ANNA_TRIM, 0.03, M_STONE)
+		_arch_panel(_w(27.5, 0.0), _a, _b, 1.3, float(y[0]), float(y[1]), NK_SHADE.darkened(0.22 if y[0] < g + 3.0 else 0.0), 0.09, M_STONE)
+
+
+## The low arcade wall between the bell tower and the church's front, on the square (photo 4):
+## cream, a cornice, three round-headed gateways with dark iron gates.
+func _anna_link(g: float) -> void:
+	var p0 := Vector2(-689.275, -1379.575) + Vector2(0.985, -0.174) * -5.1 + Vector2(0.174, 0.985) * 5.4
+	var p1 := ANNA + ANNA_AXIS.normalized() * -0.3
+	var len := kit_front(p0, p1)  # u south along the square, v out to it (west)
+	var f := minf(float(map.terrain_height(p0.x, p0.y)), g) - 0.6
+	_kbox(0.0, len, -0.8, 0.0, f, g + 5.2, ANNA_WALL)
+	kit_cornice(0.0, len, g + 5.2, ANNA_TRIM, 0.35, 0.4)
+	kit_ledge(0.0, len, f, g + 0.6 - f, ANNA_BASE, 0.06)
+	for u: float in _spread(0.0, len, 3):
+		_arch_panel(_w(u, 0.0), _a, _b, 1.45, g + 0.6, g + 3.0, ANNA_TRIM, 0.03, M_STONE)
+		_arch_panel(_w(u, 0.0), _a, _b, 1.2, g + 0.6, g + 3.0, ANNA_DOOR, 0.09, M_STONE)
+
+
+## The bell tower (Kubicki's, 1806-1807), rebuilt whole (F, 2026-11-26: "no front, not like in real
+## life"; the mass was OSM's 25 m block with an octagon on it). From the photos (refs anna_tower,
+## st_anne 4): a square of 10.6 m, a ground stage of channelled rustication to 8.3 m, then two
+## stages with a triple arcade of blind round arches on every face (the middle one a dark window)
+## between rusticated corner quoins, a frieze of rosette - oculus - rosette, a row of round
+## modillions under the cornice, the observation terrace with an iron railing and the green copper
+## octagonal lantern with arched openings, a low dome and a cross. Frame: u east, v south.
+const ANNA_T_WALL := Color("#e6dbbe")  # a warmer cream, so the white arcades read on it
+const ANNA_T_PANEL := Color("#f6f2e8")
+const ANNA_IRON := Color("#2a2b2c")
+
+
 func _anna_tower() -> void:
 	_o = Vector2(-689.275, -1379.575)
-	_a = Vector2(0.985, -0.174).normalized()
-	_b = Vector2(-_a.y, _a.x)
+	var ax := Vector2(0.985, -0.174).normalized()
+	var bx := Vector2(-ax.y, ax.x)
+	_a = ax
+	_b = bx
 	_g = map.terrain_height(_o.x, _o.y)
 	var g := _g
 	_mode = M_STONE
-	var h := 5.35  # half the square's side, a little out of the wall
-	_lbox(0.0, 0.0, h + 0.3, h + 0.3, g - 0.6, g + 1.4, ANNA_BASE, M_STONE, ANNA_BASE.lightened(0.05))
-	_lbox(0.0, 0.0, h + 0.15, h + 0.15, g + 11.6, g + 12.2, ANNA_TRIM, M_STONE, ANNA_TRIM)
-	for su: float in [-1.0, 1.0]:
-		for sv: float in [-1.0, 1.0]:
-			_lbox(su * (h - 0.2), sv * (h - 0.2), 0.55, 0.55, g + 1.4, g + 24.0, ANNA_TRIM, M_STONE, ANNA_TRIM)
-	_mode = M_GLASS
-	for side: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-		var fa := _w(side.x * (h + 0.1) - side.y * 1.0, side.y * (h + 0.1) + side.x * 1.0)
-		var fb := _w(side.x * (h + 0.1) + side.y * 1.0, side.y * (h + 0.1) - side.x * 1.0)
-		_wall(fa, fb, g + 15.0, g + 21.0, Vector2(side.x * _a.x + side.y * _b.x, side.x * _a.y + side.y * _b.y), ANNA_DOOR)
-	_mode = M_STONE
-	_lbox(0.0, 0.0, h + 0.5, h + 0.5, g + 24.0, g + 25.1, ANNA_TRIM, M_STONE, ANNA_TRIM)
-	_lbox(0.0, 0.0, h + 0.3, h + 0.3, g + 23.2, g + 24.0, ANNA_WALL, M_STONE, ANNA_WALL)
-	# The observation terrace (F, 2026-11-01): a stone balustrade round the cornice's edge, a post
-	# at each corner, 1.1 m high over the walking level at g + 25.1 (the visitors stand inside it,
-	# crowds.gd DECKS `anna_deck`, 5 m from the centre).
-	for su: float in [-1.0, 1.0]:
-		_lbox(su * (h + 0.38), 0.0, 0.12, h + 0.5, g + 25.1, g + 26.2, ANNA_TRIM, M_STONE, ANNA_TRIM)
-		_lbox(0.0, su * (h + 0.38), h + 0.5, 0.12, g + 25.1, g + 26.2, ANNA_TRIM, M_STONE, ANNA_TRIM)
-		for sv: float in [-1.0, 1.0]:
-			_lbox(su * (h + 0.38), sv * (h + 0.38), 0.2, 0.2, g + 25.1, g + 26.7, ANNA_WALL, M_STONE, ANNA_WALL)
-	var c := _w(0.0, 0.0)
-	# photo 2: an octagonal belfry in cream with arched louvres under a copper dome and lantern
-	_prism(_circle(c, 2.9, 8), g + 25.1, g + 30.0, ANNA_WALL, ANNA_WALL, M_STONE, M_STONE)
+	var h := 5.3
+	var foot := g - 0.6
+	for c: Vector2 in [Vector2(-h, -h), Vector2(h, -h), Vector2(h, h), Vector2(-h, h)]:
+		foot = minf(foot, float(map.terrain_height(_w(c.x, c.y).x, _w(c.x, c.y).y)) - 0.6)
+	_lbox(0.0, 0.0, h + 0.2, h + 0.2, foot, g + 0.6, ANNA_BASE, M_STONE, ANNA_BASE.lightened(0.05))
+	_lbox(0.0, 0.0, h, h, g + 0.6, g + 24.4, ANNA_T_WALL, M_STONE, ANNA_T_WALL)
+	# every face in its own frame: u along it, v out of it, the face at v = h
+	for out: Vector2 in [-ax, bx, ax, -bx]:
+		_b = out
+		_a = Vector2(out.y, -out.x)
+		kit_face(h)
+		kit_bands(-h, h, g + 0.6, g + 8.2, 0.55, ANNA_T_WALL)
+		kit_ledge(-h, h, g + 8.2, 0.35, ANNA_TRIM, 0.14)
+		kit_ledge(-h, h, g + 14.5, 0.22, ANNA_TRIM, 0.1)
+		kit_ledge(-h, h, g + 20.6, 0.22, ANNA_TRIM, 0.1)
+		# the rusticated corner quoins up the two arcaded stages and the frieze
+		for e: Array in [[-h, -h + 1.3], [h - 1.3, h]]:
+			_kbox(float(e[0]), float(e[1]), h - 0.05, h + 0.1, g + 8.55, g + 23.1, ANNA_T_WALL.lightened(0.03))
+			kit_face(h + 0.1)
+			kit_bands(float(e[0]), float(e[1]), g + 8.55, g + 23.1, 0.52, ANNA_T_WALL)
+			kit_face(h)
+		# the two triple arcades: white blind arches on thin piers, the middle one a dark window
+		for y0: float in [g + 9.1, g + 15.2]:
+			kit_ledge(-3.6, 3.6, y0 - 0.1, 0.16, ANNA_TRIM, 0.14)
+			for u: float in [-2.4, 0.0, 2.4]:
+				_arch_panel(_w(u, h), _a, _b, 1.02, y0, y0 + 3.3, ANNA_T_PANEL, 0.04, M_STONE)
+			for u: float in [-3.5, -1.2, 1.2, 3.5]:
+				_kbox(u - 0.17, u + 0.17, h, h + 0.1, y0, y0 + 3.3, ANNA_TRIM)
+			_arch_panel(_w(0.0, h), _a, _b, 0.5, y0 + 0.9, y0 + 3.2, ANNA_DOOR, 0.08, M_GLASS)
+		# the frieze: rosette, oculus, rosette in cream frames
+		_kbox(-3.4, 3.4, h, h + 0.05, g + 21.2, g + 23.1, ANNA_T_PANEL)
+		for u: float in [-2.2, 0.0, 2.2]:
+			var c3 := _w(u, h + 0.09)
+			_disc(Vector3(c3.x, g + 22.15, c3.y), Vector3(out.x, 0.0, out.y), 0.82, 12, ANNA_TRIM)
+			var c4 := _w(u, h + 0.13)
+			var inner := ANNA_DOOR if u == 0.0 else ANNA_T_WALL.darkened(0.08)
+			_disc(Vector3(c4.x, g + 22.15, c4.y), Vector3(out.x, 0.0, out.y), 0.55 if u == 0.0 else 0.62, 10, inner)
+		# the round modillions under the cornice, then the cornice (the terrace's floor at 25.1)
+		for k in 11:
+			var u := -h + 0.5 + (2.0 * h - 1.0) * float(k) / 10.0
+			_kbox(u - 0.16, u + 0.16, h, h + 0.2, g + 23.45, g + 23.8, ANNA_T_PANEL)
+		kit_cornice(-h, h, g + 24.4, ANNA_TRIM, 0.7, 0.8)
+		# the terrace's iron railing on the cornice's edge
+		var rv := h + 0.7
+		_kbox(-h - 0.7, h + 0.7, rv - 0.03, rv + 0.03, g + 26.05, g + 26.15, ANNA_IRON)
+		_kbox(-h - 0.7, h + 0.7, rv - 0.03, rv + 0.03, g + 25.25, g + 25.32, ANNA_IRON)
+		for k in 10:
+			var u := -h - 0.7 + (2.0 * h + 1.4) * float(k) / 9.0
+			_kbox(u - 0.03, u + 0.03, rv - 0.03, rv + 0.03, g + 25.1, g + 26.15, ANNA_IRON)
+	_a = ax
+	_b = bx
+	# the green copper lantern, about half the tower's width (Fable 2026-11-26): an octagon of
+	# pilasters with arched openings, a cornice, a low dome
+	var c := _o
+	_prism(_circle(c, 2.7, 8), g + 25.1, g + 29.6, ANNA_COPPER.darkened(0.05), Color(0, 0, 0, 0), M_STONE)
 	for k in 8:
 		var ang := TAU * float(k) / 8.0 + TAU / 16.0
-		var out := Vector2(cos(ang), sin(ang))
-		_arch_panel(c + out * 2.68, Vector2(-out.y, out.x), out, 0.55, g + 26.5, g + 28.3, ANNA_DOOR, 0.03, M_GLASS)
-	_frustum(_circle(c, 3.5, 8), g + 30.0, _circle(c, 3.2, 8), g + 30.6, ANNA_TRIM, ANNA_TRIM)
-	_frustum(_circle(c, 3.2, 8), g + 30.6, _circle(c, 0.5, 8), g + 34.4, ANNA_COPPER, ANNA_COPPER)
-	_prism(_circle(c, 0.5, 8), g + 34.4, g + 35.6, ANNA_COPPER, ANNA_COPPER, M_STONE, M_STONE)
-	_lbox(0.0, 0.0, 0.14, 0.14, g + 35.6, g + 38.0, ANNA_GOLD, M_STONE, ANNA_GOLD)
-	_lbox(0.0, 0.0, 0.55, 0.14, g + 36.8, g + 37.2, ANNA_GOLD, M_STONE, ANNA_GOLD)
+		var o2 := Vector2(cos(ang), sin(ang))
+		var along := Vector2(-o2.y, o2.x)
+		var at := c + o2 * 2.5
+		_arch_panel(at, along, o2, 0.62, g + 25.4, g + 28.0, ANNA_DOOR, 0.04, M_GLASS)
+		_kbox_world(c + Vector2(cos(ang - TAU / 16.0), sin(ang - TAU / 16.0)) * 2.75, 0.22, g + 25.1, g + 29.6, ANNA_COPPER)
+	_frustum(_circle(c, 3.1, 8), g + 29.6, _circle(c, 3.0, 8), g + 30.3, ANNA_COPPER.lightened(0.05))
+	_frustum(_circle(c, 2.85, 8), g + 30.3, _circle(c, 2.2, 8), g + 31.4, ANNA_COPPER)
+	_frustum(_circle(c, 2.2, 8), g + 31.4, _circle(c, 0.45, 8), g + 32.6, ANNA_COPPER.lightened(0.04))
+	_prism(_circle(c, 0.35, 8), g + 32.6, g + 33.3, ANNA_COPPER, ANNA_COPPER, M_STONE, M_STONE)
+	_lbox(0.0, 0.0, 0.07, 0.07, g + 33.3, g + 35.1, ANNA_GOLD, M_STONE, ANNA_GOLD)
+	_lbox(0.0, 0.0, 0.45, 0.07, g + 34.3, g + 34.55, ANNA_GOLD, M_STONE, ANNA_GOLD)
+	_collide(_rect(0.0, 0.0, h + 0.2, h + 0.2))
+
+
+## A small square post at world p, `r` half wide, from y0 to y1 (the lantern's pilasters).
+func _kbox_world(p: Vector2, r: float, y0: float, y1: float, col: Color) -> void:
+	_prism(_square(p, r), y0, y1, col, col, M_STONE, M_STONE)
+
+
+## The Institute of Rural Culture and Heritage (Narodowy Instytut Kultury i Dziedzictwa Wsi,
+## Krakowskie Przedmieście 66, next to St Anne's), modelled whole (F, 2026-11-26: "the front like
+## stitched on another front", it was a street block's front on LoD2's mass). From the photos (refs
+## nikidw, Mapillary 11): one long two-storey arcade on the street, 12 bays: a ground floor of
+## rusticated piers and open round arches, a ledge, the upper loggia of tall round arches between
+## pilasters with a balustrade in each, the cornice and a plain attic; the wings behind (down the
+## escarpment) plain cream with rows of windows, grey hipped roofs over all. Frame: the outline's street
+## line from its north end (by the church) to its south end, u south along it, +v out to the street.
+const NK_WALL := Color("#e8dcc0")
+const NK_TRIM := Color("#f2ead8")
+const NK_DARK := Color("#34393d")
+const NK_SHADE := Color("#b9ac92")  # the loggias' back walls in their own shade (Fable 2026-11-26)
+const NK_ROOF := Color("#7d7f80")
+const NK_N := Vector2(-680.2, -1328.7)
+const NK_S := Vector2(-667.1, -1282.9)
+
+
+func _find_nikidw() -> void:
+	var outline := _landmark("Narodowy Instytut Kultury i Dziedzictwa Wsi")
+	if outline.size() < 3:
+		return
+	_add_site("nikidw", [outline])
+
+
+func _build_nikidw(site: Dictionary) -> void:
+	var ring: PackedVector2Array = site["zone"][0]
+	var length := kit_front(NK_N, NK_S)
+	_g = map.terrain_height(_w(length * 0.5, 2.0).x, _w(length * 0.5, 2.0).y)
+	var g := _g
+	var eave := g + 12.9
+	_mode = M_STONE
+	# the whole mass from the outline: plain cream walls with the tall windows of M_MONUMENT on the
+	# wings behind, a flat top under the hipped roofs
+	_prism(ring, _ground_under(ring) - 0.6, eave, NK_WALL, Color(0, 0, 0, 0), M_STONE, M_STONE)
+	_cap_holes(ring, [], eave - 0.25, NK_ROOF)
+	kit_cornice_ring(ring, eave - 0.6, NK_TRIM, 0.35, 0.35)
+	# the street front, 0.35 m proud of the outline so it covers the mass's wall whole
+	kit_face(0.35)
+	var foot := minf(float(map.terrain_height(NK_N.x, NK_N.y)), float(map.terrain_height(NK_S.x, NK_S.y))) - 0.6
+	_kbox(0.0, length, -0.2, 0.35, foot, eave, NK_WALL)
+	kit_bands(0.0, length, g + 0.4, g + 5.0, 0.5, NK_WALL)
+	kit_ledge(0.0, length, foot, g + 0.4 - foot, NK_WALL.darkened(0.12), 0.08)
+	kit_ledge(0.0, length, g + 5.1, 0.4, NK_TRIM, 0.18)
+	var bays := 12
+	var c := _spread(0.0, length, bays)
+	var bw := length / float(bays)
+	for i in bays:
+		var u: float = c[i]
+		# the ground arcade: a dark open arch in a cream archivolt
+		_arch_panel(_w(u, 0.35), _a, _b, bw * 0.36 + 0.25, g + 0.4, g + 3.45, NK_TRIM, 0.05, M_STONE)
+		_arch_panel(_w(u, 0.35), _a, _b, bw * 0.36, g + 0.4, g + 3.45, NK_SHADE.darkened(0.22), 0.1, M_STONE)
+		# the upper loggia: a taller dark arch with its balustrade
+		_arch_panel(_w(u, 0.35), _a, _b, bw * 0.34 + 0.22, g + 5.9, g + 9.8, NK_TRIM, 0.05, M_STONE)
+		_arch_panel(_w(u, 0.35), _a, _b, bw * 0.34, g + 5.9, g + 9.8, NK_SHADE, 0.1, M_STONE)
+		kit_face(0.45)
+		kit_attic(u - bw * 0.34, u + bw * 0.34, g + 5.9, NK_TRIM, 0.95, Attic.BALUSTRADE)
+		kit_face(0.35)
+	# pilasters between the upper arches, the frieze, the cornice and the attic
+	for i in bays + 1:
+		kit_pilaster(bw * float(i), g + 5.5, g + 11.7, NK_TRIM, 0.55, 0.14)
+	kit_ledge(0.0, length, g + 11.7, 0.5, NK_TRIM, 0.12)
+	kit_cornice(0.0, length, g + 12.3, NK_TRIM, 0.4, 0.6)
+	# grey hipped roofs (the 3D views, 2026-11-26): over the street range, then, in St Anne's frame,
+	# over the wing down the escarpment and the short wing by the church
+	_hip(length * 0.5, -6.6, length * 0.5 + 0.3, 6.9, eave, 3.4, NK_ROOF)
+	_o = ANNA
+	_a = ANNA_AXIS.normalized()
+	_b = Vector2(-_a.y, _a.x)
+	_hip(50.6, -33.6, 7.2, 17.5, eave, 3.0, ANNA_TILE)  # the east wing under orange tile, like the monastery
+	_hip(30.0, -11.45, 5.8, 5.3, eave, 2.4, NK_ROOF)
+	_collide(ring)
 
 
 ## St John's Archcathedral (Archikatedra św. Jana Chrzciciela, Old Town): the nave stays the
@@ -7174,7 +7879,7 @@ func _build_archikatedra(_site: Dictionary) -> void:
 	var g := _g
 	# the portal porch: a brick block with a stone plinth, a dark pointed opening, a gable
 	_lbox(m, 1.1, 4.6, 1.6, g - 0.6, g + 1.0, ARCH_TRIM, M_STONE, ARCH_TRIM.lightened(0.04))
-	_lbox(m, 1.0, 4.4, 1.4, g + 1.0, g + 8.5, ARCH_BRICK, M_GOTHIC, ARCH_BRICK)
+	_lbox(m, 1.0, 4.4, 1.4, g + 1.0, g + 8.5, ARCH_BRICK, M_GOTHIC_LIT, ARCH_BRICK)
 	_mode = M_GLASS
 	_wall(_w(m - 1.5, 2.43), _w(m + 1.5, 2.43), g + 1.2, g + 5.4, _b, ARCH_GLASS)
 	var ka := _a
@@ -7192,18 +7897,21 @@ func _build_archikatedra(_site: Dictionary) -> void:
 	# shafts rising in steps of 3.3 m, 2.2 m apart, cream panels each with a blind lancet between
 	# them, a cross on the top pair.
 	var body_top := 16.0
-	_lbox(m, 0.55, 13.3, 0.8, g - 0.55, g + body_top, ARCH_BRICK, M_GOTHIC, ARCH_BRICK)
-	_lbox(m, 0.55, 14.2, 1.05, g + body_top, g + body_top + 1.2, ARCH_TRIM, M_STONE, ARCH_TRIM)
+	_lbox(m, 0.55, 13.3, 0.8, g - 0.55, g + body_top, ARCH_BRICK, M_GOTHIC_LIT, ARCH_BRICK)
+	_lbox(m, 0.55, 14.2, 1.05, g + body_top, g + body_top + 1.2, ARCH_TRIM, M_STONE_LIT, ARCH_TRIM)
 	for bu: float in [m - 5.5, m + 5.5]:
-		_lbox(bu, 1.1, 1.3, 0.9, g - 0.45, g + 14.2, ARCH_BRICK, M_GOTHIC, ARCH_TRIM)
+		_lbox(bu, 1.1, 1.3, 0.9, g - 0.45, g + 14.2, ARCH_BRICK, M_GOTHIC_LIT, ARCH_TRIM)
 		_lbox(bu, 1.1, 1.45, 1.05, g + 14.2, g + 14.7, ARCH_TRIM, M_STONE, ARCH_TRIM)
 	# the three pointed windows: dark glass in a pale splay, a stone sill
 	_mode = M_GLASS
 	for wu: float in [m - 9.0, m, m + 9.0]:
 		var ww := 1.15 if absf(wu - m) < 1.0 else 1.0
 		var top := 14.2 if absf(wu - m) < 1.0 else 13.4
-		_arch_panel(_w(wu, 1.34), _a, _b, ww, g + 3.6, g + top - ww - 0.2, ARCH_GLASS, 0.08, M_GLASS)
-		_arch_panel(_w(wu, 1.34), _a, _b, ww + 0.45, g + 3.3, g + top - ww - 0.2, CATH_SPLAY, 0.05, M_STONE)
+		# leaded glass, not M_GLASS's office curtain wall (F, 2026-11-26: "strange windows"), and a
+		# stone mullion up the middle
+		_arch_panel(_w(wu, 1.34), _a, _b, ww, g + 3.6, g + top - ww - 0.2, ARCH_GLASS, 0.08, M_STONE)
+		_arch_panel(_w(wu, 1.34), _a, _b, ww + 0.45, g + 3.3, g + top - ww - 0.2, CATH_SPLAY, 0.05, M_STONE_LIT)
+		_lbox(wu, 1.45, 0.07, 0.04, g + 3.6, g + top - 0.5, CATH_SPLAY, M_STONE_LIT, CATH_SPLAY)
 	_mode = M_STONE
 	# the stepped gable: six levels, the outer one the full width
 	var base := g + body_top + 1.2
@@ -7211,15 +7919,15 @@ func _build_archikatedra(_site: Dictionary) -> void:
 	for i in 6:
 		var hw := 13.0 - 2.2 * float(i)
 		var ty: float = base + float(tops[i])
-		_lbox(m, 0.4, hw, 0.8, base - 0.1, ty, CATH_PANEL, M_STONE, ARCH_BRICK)
+		_lbox(m, 0.4, hw, 0.8, base - 0.1, ty, CATH_PANEL, M_STONE_LIT, ARCH_BRICK)
 		for sgn: float in [-1.0, 1.0]:
-			_lbox(m + sgn * hw, 0.62, 0.45, 0.62, base - 0.1, ty, ARCH_BRICK, M_GOTHIC, ARCH_BRICK)
+			_lbox(m + sgn * hw, 0.62, 0.45, 0.62, base - 0.1, ty, ARCH_BRICK, M_GOTHIC_LIT, ARCH_BRICK)
 			_pinnacle(m + sgn * hw, 0.62, 0.9, ty, 1.5, ARCH_BRICK)
 			# the blind lancet in the panel outside this shaft's neighbour
 			if i < 5:
 				var lu := m + sgn * (hw - 1.1)
-				_arch_panel(_w(lu, 1.2), _a, _b, 0.5, base + 1.2, base + float(tops[i]) - 1.9, ARCH_BRICK.lightened(0.25), 0.03, M_STONE)
-	_arch_panel(_w(m, 1.2), _a, _b, 0.6, base + 6.0, base + float(tops[5]) - 2.4, ARCH_BRICK.lightened(0.25), 0.03, M_STONE)
+				_arch_panel(_w(lu, 1.2), _a, _b, 0.5, base + 1.2, base + float(tops[i]) - 1.9, ARCH_BRICK.lightened(0.25), 0.03, M_STONE_LIT)
+	_arch_panel(_w(m, 1.2), _a, _b, 0.6, base + 6.0, base + float(tops[5]) - 2.4, ARCH_BRICK.lightened(0.25), 0.03, M_STONE_LIT)
 	# the cross on the top step
 	var cy := base + float(tops[5]) + 0.3
 	_lbox(m, 0.62, 0.14, 0.14, g + body_top + 1.2 + 20.9, g + body_top + 1.2 + 24.4, ARCH_GOLD, M_STONE, ARCH_GOLD)

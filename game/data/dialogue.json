@@ -27,8 +27,31 @@
     ["Wielka płyta to dla mnie egzotyka. Dla pana to pewnie babcia na czwartym piętrze.", "Large-panel blocks are exotic to me. To you it's probably grandma on the fourth floor."],
     ["Wpiszę pana w podziękowaniach: „kierowca, który rozumiał długie ujęcia”.", "I'll thank you in my thesis: \"the driver who understood long takes\"."]
   ],
-  "_about": "Original lines for Around Warsaw: affectionate Warsaw humour about the city and its stereotypes, never about real private people, no brand names. Each line is [Polish, English], optionally with a third element of notes for the game: {\"only\": tag or [tags]} limits it to one situation (kebab orders: \"powisle\", \"praga\" across the river, \"office\"; rescues: \"roof\", \"street\", \"river\", \"child\", \"square\"; słoiki: \"all\" jars intact, \"some\"; water_tow, loop 10a: \"river\", \"pond\"), {\"customer\": name} names who ordered. {\"poster\": [lines]} (column_posters, loop 1) is how the poster on an advertising column breaks the line: at most four lines of eight letters. Loop 3g-1 (police, docs/design/police.md section 6): police_warn \"speed\", \"red\", \"bump\"; police_chase \"start\", \"backup\", \"roadblock\" (untagged: every 10 to 12 s); police_lost \"escaped\", \"shift\", \"heli\"; police_stop \"routine\", \"roosters\", \"trap\", \"kebab\", \"sloik\" (untagged: the generic opener); police_reply \"trap\", \"kebab\" (untagged: always offered; at most 28 characters, they are buttons); police_caution \"police\", \"fifth\"; radio_host \"traps\" ({pl} / {en}: the day's three speed traps). Speech bubbles stay under 70 characters in Polish. Loop MW-0 (Moja Warszawa, docs/design/vision.md section 7): radio_polnoc (PÓŁNOC FM's host Kuba, \"south_gate\": entering the box from Plac Na Rozdrożu); radio_host (the Hyrax line); club_door (the bouncer: \"reject\", \"queue\", \"car\", \"car_black\", \"dawn\"); clubbers; dawn_crowd (\"palm\"); police_club (the units parked by the clubs, \"sober\"); schodki (\"sunset\", \"guitar\", \"fourth\"); viral (Wiralek: \"queue\", \"new\", \"gone\", \"glon\", \"late\"); runners (\"zajac\", \"hyrax\"); dog_walkers (\"horn\", \"influencer\"); cyclists (\"lane\"); metro_announce; bus_stop (\"night\"); podwozka_request and podwozka_passenger \"club\" (dawn rides from the club doors); notes (the notebook toasts: \"found\", \"chapter\", \"kadr\"); four signs and four column_posters. The notebook's place cards are in places.json and the tape's then cards in then_cards.json. Crash scenes (crash_scenes.gd, 2026-11-01): crash_scene \"driver\", \"officer\", \"medic\", \"gawker\" (bubbles at a fender bender); radio_host \"crash\" ({street}: the road's name, starting the line). Office crowds at Rondo Daszyńskiego (crowds.gd \"office\" sites and walkers, 2026-11-02): office (\"morning\" 07-10, \"lunch\" 11-14, \"evening\" 16-19, \"rain\"; untagged anywhere): overheard corporate jokes, no brand names. Beta radio (2026-11-02): the host's greeting when the game starts (dialogue.gd greeting) = radio_hello_morning / _day / _evening / _night + radio_weather_warm / _mild / _cold / _rain ({t}: the temperature, \"20 stopni\" / \"20 degrees\") + radio_bye (\"morning\", \"day\", \"evening\", \"night\"). City-life satire #1, loud cars (loud_cars.gd, 2026-11-02): car_meet (the crowd at the Browary meet; \"rev\" when a parked car revs), loud_driver (a passing loud supercar's driver), radio_host \"loud\" (KEBAB FM: \"Sąsiedzi znów liczą obroty\"). Crazy drivers (crazy_drivers.gd, docs/design/crazy-drivers.md, 2026-11-05): crazy_taxi (the Szkoda Oktawia taxis), crazy_courier (the Szprynter couriers), crazy_pasatini (Janusz in the Pasatini 1.9 TDJ), said when one cuts in or blocks near the player; radio_host \"pasatini\" (KEBAB FM: a Pasatini sighting). The city objects plan, step 7 (soft_things.gd, main.gd _on_soft_broke): smash (someone who saw the player drive through a fence or hedge; \"fence\", \"hedge\"). Step 8a (soft_things.gd, main.gd _on_car_pushed): parked_push (the owner of a parked car the player pushed).",
+  "_about": "Original lines for Around Warsaw: affectionate Warsaw humour about the city and its stereotypes, never about real private people, no brand names. Each line is [Polish, English], optionally with a third element of notes for the game: {\"only\": tag or [tags]} limits it to one situation (kebab orders: \"powisle\", \"praga\" across the river, \"office\"; rescues: \"roof\", \"street\", \"river\", \"child\", \"square\"; słoiki: \"all\" jars intact, \"some\"; water_tow, loop 10a: \"river\", \"pond\"), {\"customer\": name} names who ordered. {\"poster\": [lines]} (column_posters, loop 1) is how the poster on an advertising column breaks the line: at most four lines of eight letters. Loop 3g-1 (police, docs/design/police.md section 6): police_warn \"speed\", \"red\", \"bump\"; police_chase \"start\", \"backup\", \"roadblock\" (untagged: every 10 to 12 s); police_lost \"escaped\", \"shift\", \"heli\"; police_stop \"routine\", \"roosters\", \"trap\", \"kebab\", \"sloik\" (untagged: the generic opener); police_reply \"trap\", \"kebab\" (untagged: always offered; at most 28 characters, they are buttons); police_caution \"police\", \"fifth\"; radio_host \"traps\" ({pl} / {en}: the day's three speed traps). Speech bubbles stay under 70 characters in Polish. Loop MW-0 (Moja Warszawa, docs/design/vision.md section 7): radio_polnoc (PÓŁNOC FM's host Kuba, \"south_gate\": entering the box from Plac Na Rozdrożu); radio_host (the Hyrax line); club_door (the bouncer: \"reject\", \"queue\", \"car\", \"car_black\", \"dawn\"); clubbers; dawn_crowd (\"palm\"); police_club (the units parked by the clubs, \"sober\"); schodki (\"sunset\", \"guitar\", \"fourth\"); viral (Wiralek: \"queue\", \"new\", \"gone\", \"glon\", \"late\"); runners (\"zajac\", \"hyrax\"); dog_walkers (\"horn\", \"influencer\"); cyclists (\"lane\"); metro_announce; bus_stop (\"night\"); podwozka_request and podwozka_passenger \"club\" (dawn rides from the club doors); notes (the notebook toasts: \"found\", \"chapter\", \"kadr\"); four signs and four column_posters. The notebook's place cards are in places.json and the tape's then cards in then_cards.json. Crash scenes (crash_scenes.gd, 2026-11-01): crash_scene \"driver\", \"officer\", \"medic\", \"gawker\" (bubbles at a fender bender); tow_scene \"operator\", \"guard\", \"owner\", \"gawker\" (road life stage 2, the Odholowanie); radio_host \"crash\", \"tow\" ({street}: the road's name, starting the line). Office crowds at Rondo Daszyńskiego (crowds.gd \"office\" sites and walkers, 2026-11-02): office (\"morning\" 07-10, \"lunch\" 11-14, \"evening\" 16-19, \"rain\"; untagged anywhere): overheard corporate jokes, no brand names. Beta radio (2026-11-02): the host's greeting when the game starts (dialogue.gd greeting) = radio_hello_morning / _day / _evening / _night + radio_weather_warm / _mild / _cold / _rain ({t}: the temperature, \"20 stopni\" / \"20 degrees\") + radio_bye (\"morning\", \"day\", \"evening\", \"night\"). City-life satire #1, loud cars (loud_cars.gd, 2026-11-02): car_meet (the crowd at the Browary meet; \"rev\" when a parked car revs), loud_driver (a passing loud supercar's driver), radio_host \"loud\" (KEBAB FM: \"Sąsiedzi znów liczą obroty\"). Crazy drivers (crazy_drivers.gd, docs/design/crazy-drivers.md, 2026-11-05): crazy_taxi (the Szkoda Oktawia taxis), crazy_courier (the Szprynter couriers), crazy_pasatini (Janusz in the Pasatini 1.9 TDJ), said when one cuts in or blocks near the player; radio_host \"pasatini\" (KEBAB FM: a Pasatini sighting). The city objects plan, step 7 (soft_things.gd, main.gd _on_soft_broke): smash (someone who saw the player drive through a fence or hedge; \"fence\", \"hedge\"). Step 8a (soft_things.gd, main.gd _on_car_pushed): parked_push (the owner of a parked car the player pushed). Bokiem na Narodowym, the drift side quest (drift_event.gd, docs/design/drift-narodowy.md 0b.5, critique-drift.md 7, 8, 11): bokiem, each line {\"only\": tag, \"who\": the speaker}: Darek's call, car, gate, decline, practice, rematch, out; Lena's tip, retry, bank, transition, zone, spin, warm_kick, warm_shallow, warm_deep, warm_flick, warm_done, quali_pass, chase, draw, podium; bjorn, kaska; Hrabia's hrabia_intro, hrabia_run2, hrabia_lost, hrabia_won.",
   "radio_host": [
+    ["Pozdrawiamy kierowcę, który woził Kebabula! Mówi, że jeździsz jak z Berlina. To komplement. Chyba.", "Hello to the driver who drove Kebabulo around! He says you drive like you're from Berlin. It's a compliment. Probably.", {"only": "mlask"}],
+    ["Kebabulo na MLASKU poleca kierowcę. Kierowca nie poleca kebaba na tylnym siedzeniu.", "Kebabulo recommends his driver on MLASK. The driver does not recommend kebab on the back seat.", {"only": "mlask"}],
+    ["Nowy gigaekran na Marszałkowskiej: 450 metrów reklamy, zero metrów pozwolenia.", "The new giant screen on Marszałkowska: 450 square metres of ads, zero square metres of permit."],
+    ["Inspektorzy obejrzeli gigaekran z chodnika. Jak wszyscy. Przynajmniej za darmo.", "The inspectors watched the giant screen from the pavement. Like everyone else. At least it was free."],
+    ["Ratusz pisze do prokuratury, a ekran dalej świeci. Na razie ekran prowadzi.", "City Hall writes to the prosecutors, the screen keeps shining. So far the screen is winning."],
+    ["Jedenaście milionów kontaktów miesięcznie, chwali się ekran. Ja mam jeden: z krawężnikiem.", "Eleven million contacts a month, the screen boasts. I have one: with the kerb."],
+    ["{street}: drogówka dmucha w balonik. Kto był w Tapczanie, niech wybierze tramwaj.", "{street}: the police are doing breath tests. If you've been to the Tapczan, take the tram.", {"only": "sober"}],
+    ["Uwaga, {street}: kontrola trzeźwości. Ustniki nowe, humory różne.", "Heads up, {street}: a sobriety check. Fresh mouthpieces, mixed moods.", {"only": "sober"}],
+    ["{street}: jedzie wesele. Wstążki na masce, klaksony na full. Gorzko!", "{street}: a wedding coming through. Ribbons on the bonnet, horns flat out. Gorzko!", {"only": "wedding"}],
+    ["{street}: orszak weselny. Kto trąbi z nimi, ten gość.", "{street}: a wedding convoy. Honk along and you're a guest.", {"only": "wedding"}],
+    ["{street}: laweta zabiera auto z chodnika. Właściciel biegnie w szlafroku, zakupy w ręku.", "{street}: a tow truck is taking a car off the pavement. The owner's running in a bathrobe, shopping in hand.", {"only": "tow"}],
+    ["Z ostatniej chwili: {street}, odholowanie. Straż miejska ma dziś dobry dzień. Kierowca nie.", "Breaking: {street}, a tow-away. The city guards are having a good day. The driver isn't.", {"only": "tow"}],
+    ["{street}: auto stało na chodniku „pięć minut”. Laweta przyjechała w cztery.", "{street}: the car was on the pavement \"five minutes\". The tow truck came in four.", {"only": "tow"}],
+    ["{street}: drogówka sprawdza taksówkę. Pasażer na chodniku, licznik dalej bije.", "{street}: traffic police are checking a taxi. The passenger's on the pavement, the meter's still running.", {"only": "taxi_check"}],
+    ["Z ostatniej chwili: {street}, kontrola taksówki. Prawy pas zajęty, kierowca tłumaczy się aplikacją.", "Breaking: {street}, a taxi check. Right lane blocked; the driver is blaming the app.", {"only": "taxi_check"}],
+    ["{street}: policja zatrzymała taksówkę. Słuchacze pytają, czy kurs się wlicza. Nie wlicza.", "{street}: the police stopped a taxi. Listeners ask if the ride still counts. It doesn't.", {"only": "taxi_check"}],
+    ["Karetka na sygnale jedzie przez {street}. Korytarz życia, kochani, zróbcie miejsce.", "An ambulance on call is coming through {street}. Make a corridor, folks, give it room.", {"only": "ambulance"}],
+    ["Uwaga kierowcy, {street}: karetka. Na bok, a potem wracamy do muzyki.", "Heads up, drivers, {street}: an ambulance. Pull aside, then back to the music.", {"only": "ambulance"}],
+    ["Ktoś właśnie wjechał w karetkę na {street}. Nie róbcie tak. Serio.", "Someone just drove into an ambulance on {street}. Don't do that. Seriously.", {"only": "ambulance_hit"}],
+    ["{street}: kierowca kontra karetka. Ratownicy cali, reputacja kierowcy mniej.", "{street}: driver versus ambulance. The paramedics are fine; the driver's reputation, less so.", {"only": "ambulance_hit"}],
+    ["Wóz strażacki na sygnale, {street}. Zróbcie korytarz, panowie strażacy mają pilne.", "A fire engine on call, {street}. Make a corridor, the firefighters are in a hurry.", {"only": "fire"}],
+    ["{street}: jedzie straż. Gdzieś się pali, a my tu gramy dalej. Na bok, kochani.", "{street}: the fire brigade's coming. Something's burning, we keep playing. Pull aside, folks.", {"only": "fire"}],
+    ["Ktoś wjechał w wóz strażacki na {street}. Wóz cały. Duma kierowcy w gruzach.", "Someone drove into a fire engine on {street}. The engine's fine. The driver's pride, in ruins.", {"only": "fire_hit"}],
     ["Woda w kranie? Filtry przy Koszykowej robią to od 1886. Starsze niż twój remont.", "Water in your tap? The Filtry on Koszykowa have done that since 1886. Older than your renovation."],
     ["Lindley zaprojektował, Starynkiewicz wywalczył, Warszawa się kłóciła o koszty. Klasyka.", "Lindley designed it, Starynkiewicz fought for it, Warsaw argued about the cost. A classic."],
     ["Na Filtrach 36 filtrów leży pod trawą. Najdroższy trawnik w mieście i nikt na nim nie grilluje.", "At the Filtry, 36 filter beds lie under the grass. The city's priciest lawn, and nobody barbecues on it."],
@@ -107,8 +130,8 @@
       }
     ],
     [
-      "Podwózka: przyjedziemy tam, gdzie pokaże pinezka. Mniej więcej.",
-      "Podwózka: we'll come wherever the pin says. More or less."
+      "Łuber: przyjedziemy tam, gdzie pokaże pinezka. Mniej więcej.",
+      "Łuber: we'll come wherever the pin says. More or less."
     ],
     [
       "W sobotę Hyrax przy Narodowym. Prosimy nie gonić tramwajów.",
@@ -159,16 +182,16 @@
       "A listener asks if GREEN CAFFE NERWO spells names right. No."
     ],
     [
-      "Pilne: Mrożulo zjadł pierogi na Mokotowie. Kolejka już na Puławskiej.",
-      "Breaking: Mrożulo ate pierogi in Mokotów. The queue's on Puławska."
+      "Pilne: Kebabulo zjadł pierogi na Mokotowie. Kolejka już na Puławskiej.",
+      "Breaking: Kebabulo ate pierogi in Mokotów. The queue's on Puławska."
     ],
     [
-      "Pizza Mrożula znowu wyprzedana. Frogsy proszą: nie stójcie w drzwiach.",
-      "Mrożulo's pizza is sold out again. Frogs asks: don't block the door."
+      "Pizza Kebabula znowu wyprzedana. Frogsy proszą: nie stójcie w drzwiach.",
+      "Kebabulo's pizza is sold out again. Frogs asks: don't block the door."
     ],
     [
-      "Mrożulo dał trzy mlaski. Lokal zamknięty z powodu remontu. Duszy.",
-      "Mrożulo gave three smacks. The place is closed for repairs. Of the soul."
+      "Kebabulo dał trzy mlaski. Lokal zamknięty z powodu remontu. Duszy.",
+      "Kebabulo gave three smacks. The place is closed for repairs. Of the soul."
     ],
     [
       "Kino Muranów wyświetla film o gołębiu. Trzy godziny, bez dialogów, sala pełna.",
@@ -654,6 +677,10 @@
     ]
   ],
   "podwozka_request": [
+    ["PAN WOLNY?!", "FREE, MATE?!", {"only": "stranded_title"}],
+    ["Uwagi: „taksówkę mi zatrzymała policja, płacę podwójnie za nerwy”.", "Note: \"the police stopped my taxi, I'll pay double for the nerves\".", {"only": "stranded"}],
+    ["Uwagi: „stoję obok kontroli, ten w ładnym płaszczu”.", "Note: \"I'm by the police check, the one in the nice coat\".", {"only": "stranded"}],
+    ["Uwagi: „kierowca dmucha w balonik, ja się spieszę”.", "Note: \"my driver's blowing into the breathalyser, I'm in a hurry\".", {"only": "stranded"}],
     ["Uwagi: „randka Pod Gigantami, spóźnienie = koniec związku”.", "Note: \"date at Pod Gigantami, late = relationship over\".", {"only": "date"}],
     ["Uwagi: „mam kwiaty, proszę hamować delikatnie”.", "Note: \"I have flowers, please brake gently\".", {"only": "date"}],
     [
@@ -722,8 +749,8 @@
       "Five stars if we make it. Six if there's no honking."
     ],
     [
-      "To pan od Podwózki? Bo tu czeka jeszcze trzech.",
-      "Are you my Podwózka? Because three more are waiting here."
+      "To pan od Łubera? Bo tu czeka jeszcze trzech.",
+      "Are you my Łuber? Because three more are waiting here."
     ]
   ],
   "podwozka_gps": [
@@ -1041,8 +1068,8 @@
       "FROGS · HERE TOO"
     ],
     [
-      "PODWÓZKA · GPS WIE LEPIEJ",
-      "PODWÓZKA · THE GPS KNOWS BEST"
+      "ŁUBER · GPS WIE LEPIEJ",
+      "ŁUBER · THE GPS KNOWS BEST"
     ],
     [
       "PĘDZIK · PLECAK WIĘKSZY NIŻ KAWALERKA",
@@ -1642,14 +1669,14 @@
       }
     ],
     [
-      "ZAGINĄŁ SYGNAŁ GPS. PODWÓZKA.",
-      "Missing: one GPS signal. Podwózka.",
+      "ZAGINĄŁ SYGNAŁ GPS. ŁUBER.",
+      "Missing: one GPS signal. Łuber.",
       {
         "poster": [
           "ZAGINĄŁ",
           "SYGNAŁ",
           "GPS.",
-          "PODWÓZKA"
+          "ŁUBER"
         ]
       }
     ],
@@ -1772,11 +1799,11 @@
       }
     ],
     [
-      "MROŻULO PIZZA · TŁUSTA PEPA · TYLKO WE FROGS",
-      "Mrożulo pizza · Fat Pepa · only at Frogs",
+      "KEBABULO PIZZA · TŁUSTA PEPA · TYLKO WE FROGS",
+      "Kebabulo pizza · Fat Pepa · only at Frogs",
       {
         "poster": [
-          "MROŻULO",
+          "KEBABULO",
           "PIZZA",
           "TŁUSTA",
           "PEPA"
@@ -2178,8 +2205,8 @@
       "The pigeons look down on us. They have a point."
     ],
     [
-      "Bierzemy Podwózkę. Nikt z nas nie prowadzi, i bardzo dobrze.",
-      "We're getting a Podwózka. None of us is driving, and that's how it should be."
+      "Bierzemy Łubera. Nikt z nas nie prowadzi, i bardzo dobrze.",
+      "We're getting a Łuber. None of us is driving, and that's how it should be."
     ],
     [
       "Dzień dobry, Palmo. Ty też całą noc na nogach?",
@@ -2254,6 +2281,10 @@
     ]
   ],
   "viral": [
+    ["Kebabulo dał MLASK. Stoję tu od obiadu.", "Kebabulo gave it the MLASK. I've been here since lunch.", {"only": "kemal"}],
+    ["Podobno buła taka nie za sucha. Sprawdzam osobiście.", "Word is the bun's not too dry. Checking in person.", {"only": "kemal"}],
+    ["Kemal płakał na streamie. Ja płaczę w kolejce.", "Kemal cried on the stream. I'm crying in the queue.", {"only": "kemal"}],
+    ["W DŻEMINI pusto. Agent pisze do mnie wiersze.", "DŻEMINI is empty. The agent writes me poems.", {"only": "kemal"}],
     [
       "Stoję po rogala, którego nie widziałem. Ale widziałem film.",
       "Queuing for a croissant I've never seen. But I've seen the video.",
@@ -2563,8 +2594,8 @@
       }
     ],
     [
-      "Stoję od szóstej. Mrożulo dał tu dziewięć mlasków.",
-      "Been here since six. Mrożulo gave it nine smacks.",
+      "Stoję od szóstej. Kebabulo dał tu dziewięć mlasków.",
+      "Been here since six. Kebabulo gave it nine smacks.",
       {
         "only": "mrozulo"
       }
@@ -2577,8 +2608,8 @@
       }
     ],
     [
-      "Zamówię to samo co Mrożulo. Nie wiem co, ale to samo.",
-      "I'll have what Mrożulo had. Don't know what. The same.",
+      "Zamówię to samo co Kebabulo. Nie wiem co, ale to samo.",
+      "I'll have what Kebabulo had. Don't know what. The same.",
       {
         "only": "mrozulo"
       }
@@ -2836,8 +2867,8 @@
       }
     ],
     [
-      "Mrożulo powiedział „wjeżdżam w to”. Stoję od szóstej.",
-      "Mrożulo said \"I'm going in\". I've been here since six.",
+      "Kebabulo powiedział „wjeżdżam w to”. Stoję od szóstej.",
+      "Kebabulo said \"I'm going in\". I've been here since six.",
       {
         "only": "dzemini"
       }
@@ -3215,8 +3246,8 @@
       }
     ],
     [
-      "Pizzy Mrożula nie ma od wtorku. Pytają co pięć minut.",
-      "No Mrożulo pizza since Tuesday. They ask every five minutes."
+      "Pizzy Kebabula nie ma od wtorku. Pytają co pięć minut.",
+      "No Kebabulo pizza since Tuesday. They ask every five minutes."
     ],
     [
       "TŁUSTA PEPA wyprzedana. SEROWY GRUBAS też. Został hot dog.",
@@ -3323,10 +3354,87 @@
   ],
   "garage": [
     [
-      "Zmiana fury za darmo. Części i nowe auta kupisz u mnie na Twardej.",
-      "Switching is free. Parts and new cars: at my place on Twarda.",
+      "Tu tylko twoje fury, zmiana gratis. Części: u Mirka na Grzybowskiej.",
+      "Only your own rides here, switching is free. Parts: Mirek's, Grzybowska.",
       {
         "only": "mine"
+      }
+    ],
+    [
+      "Mirek macha z bramy: „Wjeżdżaj, zrobi się!”",
+      "Mirek waves from the door: \"Roll in, we'll sort it!\"",
+      {
+        "only": "ask"
+      }
+    ],
+    [
+      "Mirek wyciera ręce w szmatę: „No, co dziś robimy?”",
+      "Mirek wipes his hands on a rag: \"So, what are we doing today?\"",
+      {
+        "only": "ask"
+      }
+    ],
+    [
+      "Z warsztatu leci disco polo, a Mirek już otwiera bramę.",
+      "Disco polo blares from the workshop, and Mirek is already opening the door.",
+      {
+        "only": "ask"
+      }
+    ],
+    [
+      "WJEŻDŻAM",
+      "Drive in",
+      {
+        "only": "ask_yes"
+      }
+    ],
+    [
+      "NIE TERAZ",
+      "Not now",
+      {
+        "only": "ask_no"
+      }
+    ],
+    [
+      "Od Bolonezu po Lambo. Każde jeździ po swojemu.",
+      "From the Bolonez to the Lambo. Each drives its own way.",
+      {
+        "only": "cars"
+      }
+    ],
+    [
+      "Tu nie chodzi o szybkość. Tu chodzi o szacun na dzielni.",
+      "This isn't about speed. It's about respect on the block.",
+      {
+        "only": "style"
+      }
+    ],
+    [
+      "Spojler GT: docisk żaden, szacun pełny. Wygląda na +50 KM.",
+      "GT wing: zero downforce, full respect. Looks like +50 hp.",
+      {
+        "only": "wing"
+      }
+    ],
+    [
+      "Neon pod autem. Policja widzi cię z Pragi, ale jak ładnie.",
+      "Underglow. The police can see you from Praga, but so pretty.",
+      {
+        "only": "neon"
+      }
+    ],
+    [
+      "Przykręcone na cztery śruby i taśmę. Powyżej 200 nie sprawdzaj.",
+      "Bolted on with four screws and tape. Don't test it over 200.",
+      {
+        "only": "wing_buy"
+      }
+    ],
+    [
+      "Świeci! Teraz każdy parking to pokaz. Sąsiedzi zachwyceni.",
+      "It glows! Every car park is a show now. The neighbours love it.",
+      {
+        "only": "neon_buy"
       }
     ],
     [
@@ -3372,6 +3480,83 @@
       }
     ],
     [
+      "Bolonez Karo. Czołg z homologacją. Hamuj wcześniej.",
+      "The Bolonez Karo. A tank with a road licence. Brake early.",
+      {
+        "only": "bolonez"
+      }
+    ],
+    [
+      "Paszat TDI. Przebieg? Mało. Jak na Księżyc i z powrotem.",
+      "The Pashat TDI. Mileage? Low. To the Moon and back.",
+      {
+        "only": "paszat"
+      }
+    ],
+    [
+      "Mjata! Dach schowany, lampy w górze. Teraz tylko się uśmiechaj.",
+      "The Myata! Roof stowed, lamps up. Now just grin.",
+      {
+        "only": "mjata"
+      }
+    ],
+    [
+      "Kadilak! Hamuj wcześnie, skręcaj jeszcze wcześniej.",
+      "The Cadillack! Brake early, turn even earlier.",
+      {
+        "only": "kadilak"
+      }
+    ],
+    [
+      "GieR 86. Mało koni, dużo frajdy. Na Bulwarach będziesz bokiem.",
+      "The GeeR 86. Few horses, lots of fun. Sideways on the Boulevards.",
+      {
+        "only": "gr86"
+      }
+    ],
+    [
+      "Dziewięćset jedenastka. Gaz w zakręcie z wyczuciem, bo pokaże ci tył.",
+      "The nine-eleven. Easy on the gas in a bend, or it shows you its tail.",
+      {
+        "only": "porsza"
+      }
+    ],
+    [
+      "Za mało szacunku, młody. Najpierw się pokaż na mieście.",
+      "Not enough respect yet, kid. Show yourself in town first.",
+      {
+        "only": "porsza_locked"
+      }
+    ],
+    [
+      "Lambo? Różowe? Szacun, młody. Tylko nie zahacz o krawężnik.",
+      "A Lambo? Pink? Respect, kid. Just mind the kerb.",
+      {
+        "only": "mruczelago"
+      }
+    ],
+    [
+      "Różowe Lambo nie dla każdego. Wróć, jak cała Warszawa cię pozna.",
+      "The pink Lambo isn't for everyone. Come back when all Warsaw knows you.",
+      {
+        "only": "mruczelago_locked"
+      }
+    ],
+    [
+      "Bawarka Darka. Olej dolewaj częściej niż paliwo.",
+      "Darek's Bawarka. Top up the oil more often than the fuel.",
+      {
+        "only": "bawarka"
+      }
+    ],
+    [
+      "Bawarki Darek nie sprzedaje byle komu. Najpierw drag na Nocnym spocie.",
+      "Darek doesn't sell the Bawarka to just anyone. First the drag at the night meet.",
+      {
+        "only": "bawarka_locked"
+      }
+    ],
+    [
       "Kebab Boost: pachnie czosnkiem, ciągnie jak holownik.",
       "Kebab Boost: smells of garlic, pulls like a tug.",
       {
@@ -3400,8 +3585,8 @@
       }
     ],
     [
-      "Mirek, od lat na Twardej. Lakier od ręki, kawa z fusami.",
-      "Mirek, on Twarda for years. Paint while you wait, coffee with grounds.",
+      "Mirek, teraz na Grzybowskiej. Lakier od ręki, kawa z fusami.",
+      "Mirek, now on Grzybowska. Paint while you wait, coffee with grounds.",
       {
         "only": "hello"
       }
@@ -4096,16 +4281,16 @@
   ],
   "mrozulo_owner": [
     [
-      "Mrożulo nas polecił? Otwieram drugą kasę.",
-      "Mrożulo recommends us? Opening a second till."
+      "Kebabulo nas polecił? Otwieram drugą kasę.",
+      "Kebabulo recommends us? Opening a second till."
     ],
     [
       "Przyklejam na szybie. Jutro kolejka do Pałacu.",
       "Sticking it on the window. Tomorrow the queue reaches the Palace."
     ],
     [
-      "Mlask od Mrożula? Mama będzie dumna. Kucharz płacze.",
-      "A smack from Mrożulo? Mum will be proud. The chef is crying."
+      "Mlask od Kebabula? Mama będzie dumna. Kucharz płacze.",
+      "A smack from Kebabulo? Mum will be proud. The chef is crying."
     ],
     [
       "Dziękuję! Podnoszę ceny, zanim fani dojadą.",
@@ -5902,8 +6087,8 @@
       }
     ],
     [
-      "Mam wodę, gumę i gotówkę. Rave'y nie wierzą w terminale.",
-      "Water, gum and cash. Raves don't believe in card terminals.",
+      "Na wejściu zaklejają kamery. Mój telefon pierwszy raz w życiu odpocznie.",
+      "They tape over cameras at the door. My phone gets its first night off ever.",
       {
         "only": "ride"
       }
@@ -6179,6 +6364,10 @@
   ],
   "club_dj": [
     [
+      "Nikt mnie nie nagrywa. Mogę w końcu zagrać to, co naprawdę lubię.",
+      "Nobody's filming me. I can finally play what I actually like."
+    ],
+    [
       "Nie pytaj, co gram. Sam nie wiem. Dlatego jest dobrze.",
       "Don't ask what I'm playing. I don't know either. That's why it's good."
     ],
@@ -6219,6 +6408,10 @@
   ],
   "club_ziomek": [
     [
+      "Zakleili mi kamerę. Pierwszy raz od lat widzę imprezę oczami, nie ekranem.",
+      "They taped my camera. First party in years I've seen with my eyes, not a screen."
+    ],
+    [
       "Mówiłem! Weszliśmy! W poniedziałek nikt mi nie uwierzy.",
       "Told you! We're in! Nobody'll believe me on Monday."
     ],
@@ -6236,6 +6429,10 @@
     ]
   ],
   "club_bar": [
+    [
+      "Telefon z naklejką na aparacie? Szanuję. Ten bez naklejki stoi przy wyjściu.",
+      "Phone with a sticker on the camera? Respect. The one without is standing by the exit."
+    ],
     [
       "Woda dwanaście złotych. Woda z lodem piętnaście. Lód jest lokalny.",
       "Water's twelve złoty. Water with ice is fifteen. The ice is local."
@@ -6272,6 +6469,10 @@
     ]
   ],
   "club_crowd": [
+    [
+      "Bez telefonów w górze widać sufit. Kto wiedział, że jest taki ładny.",
+      "No phones in the air, so you can see the ceiling. Who knew it was this nice."
+    ],
     [
       "Mówią, że selekcja jak w Berlinie. W Berlinie mówią, że jak w Warszawie.",
       "They say the door's like Berlin. In Berlin they say it's like Warsaw."
@@ -6339,7 +6540,482 @@
       "That's enough, champ. Save some for Lusterko."
     ]
   ],
+  "club_decks_invite": [
+    [
+      "Wyjdę na powietrze. Potrzymasz set pięć minut? Dotykaj prawie niczego.",
+      "I'm stepping out for air. Hold the set for five minutes? Touch almost nothing."
+    ],
+    [
+      "Telefon od mamy. Pięć minut, zagraj coś. Nie ma złych decyzji, są tylko głośne.",
+      "A call from my mum. Five minutes, play something. No bad choices, only loud ones."
+    ],
+    [
+      "Kolejka do łazienki nie poczeka, ja też nie. Pięć minut za deckami?",
+      "The toilet queue won't wait, neither will I. Five minutes on the decks?"
+    ],
+    [
+      "Mam pięć minut przerwy i zero siły. Ty bierz decki, ja wezmę wodę.",
+      "I've got a five-minute break and zero energy. You take the decks, I'll take water."
+    ]
+  ],
+  "club_decks_mati": [
+    [
+      "Pomarańczowe kreski to ty. Kręć talerzem, aż staną równo z niebieskimi.",
+      "Orange marks are you. Spin the platter till they line up with the blue.",
+      {
+        "only": "learn_jog"
+      }
+    ],
+    [
+      "Złoty pas to wejście. Na złotej kresce przesuń suwak na dole w prawo.",
+      "The gold band is your way in. At the gold line, slide the bottom fader right.",
+      {
+        "only": "learn_fader"
+      }
+    ],
+    [
+      "Kreski uciekają? Suwak tempa z prawej, aż przestaną.",
+      "Marks drifting apart? Tempo slider on the right till they stop.",
+      {
+        "only": "learn_pitch"
+      }
+    ],
+    [
+      "Tak się to robi. Sala jest twoja.",
+      "That's how it's done. The room is yours.",
+      {
+        "only": "learn_done"
+      }
+    ],
+    [
+      "Stary, ludzie patrzą w telefony. Rusz tym talerzem, błagam.",
+      "Mate, people are looking at their phones. Move that platter, please.",
+      {
+        "only": "cold"
+      }
+    ],
+    [
+      "Zakrywam oczy. Powiedz, kiedy będzie po wszystkim.",
+      "I'm covering my eyes. Tell me when it's over.",
+      {
+        "only": "cold"
+      }
+    ],
+    [
+      "Kiwają głowami. To dobry znak. Albo grzeczność. Warszawa.",
+      "They're nodding. Good sign. Or politeness. Warsaw.",
+      {
+        "only": "polite"
+      }
+    ],
+    [
+      "Nie jest źle! Jest… uprzejmie. Dociśnij trochę.",
+      "Not bad! It's… polite. Push it a little.",
+      {
+        "only": "polite"
+      }
+    ],
+    [
+      "Idzie! Podłoga drży, a to nie tramwaj.",
+      "It's working! The floor's shaking and it's not a tram.",
+      {
+        "only": "moving"
+      }
+    ],
+    [
+      "Trzymaj tak! Ręce w górze na każdym takcie!",
+      "Hold it like that! Hands up on every bar!",
+      {
+        "only": "moving"
+      }
+    ],
+    [
+      "Skaczą! Ktoś zgubił but i nawet nie szuka!",
+      "They're jumping! Someone lost a shoe and isn't even looking!",
+      {
+        "only": "hot"
+      }
+    ],
+    [
+      "Stary, ty to masz w rękach. Nie puszczaj.",
+      "Mate, you've got it in your hands. Don't let go.",
+      {
+        "only": "hot"
+      }
+    ],
+    [
+      "To jest piec! Ściany się pocą! Pan Kołek kiwa głową!",
+      "It's an oven! The walls are sweating! Pan Kołek is nodding!",
+      {
+        "only": "piec"
+      }
+    ],
+    [
+      "Mówiłem, że umiesz! Nic nie mówiłem, ale umiesz!",
+      "I said you could do it! I said nothing, but you can!",
+      {
+        "only": "piec"
+      }
+    ]
+  ],
+  "club_decks_dj_back": [
+    [
+      "Wróciłem. Cicho jak na świetlicy w piątek. Dzięki, że ogrzałeś krzesło.",
+      "I'm back. Quiet as a youth club on a Friday. Thanks for keeping the chair warm.",
+      {
+        "only": "swietlica"
+      }
+    ],
+    [
+      "No, nikt nie uciekł. To już sukces. Odbieram decki.",
+      "Well, nobody ran away. That's already a win. Taking the decks back.",
+      {
+        "only": "swietlica"
+      }
+    ],
+    [
+      "Rozgrzałeś ich. Do letniego. Ale zawsze to coś.",
+      "You warmed them up. To lukewarm. Still something.",
+      {
+        "only": "rozgrzewka"
+      }
+    ],
+    [
+      "Niezła rozgrzewka. Teraz ja wejdę i wszystko zepsuję profesjonalnie.",
+      "A decent warm-up. Now I'll come in and ruin it professionally.",
+      {
+        "only": "rozgrzewka"
+      }
+    ],
+    [
+      "Nawet brzmiało jak set. Nie mów reszcie, że to powiedziałem.",
+      "It actually sounded like a set. Don't tell the others I said that.",
+      {
+        "only": "dobry"
+      }
+    ],
+    [
+      "Parkiet pełny, nikt nie śpi. Stawiam wodę. Tę za dwanaście złotych.",
+      "Floor's full, nobody's asleep. I'm buying you a water. The twelve-złoty one.",
+      {
+        "only": "dobry"
+      }
+    ],
+    [
+      "Co tu się stało? Ściany się pocą. Z szacunku.",
+      "What happened here? The walls are sweating. Out of respect.",
+      {
+        "only": "piec"
+      }
+    ],
+    [
+      "Piec. Prawdziwy piec. Moja babcia piekłaby tu chleb.",
+      "An oven. A real oven. My gran would bake bread in here.",
+      {
+        "only": "piec"
+      }
+    ],
+    [
+      "Dobra, dobra, oddawaj.",
+      "Okay, okay, hand it over.",
+      {
+        "only": "early"
+      }
+    ],
+    [
+      "Spokojnie, nikt cię nie wyprosi. Dobra, dobra, oddawaj, zanim zasną na stojąco.",
+      "Easy, nobody's throwing you out. Hand it over before they fall asleep standing.",
+      {
+        "only": "early"
+      }
+    ],
+    [
+      "Ty, a ty gdzie grasz?",
+      "Hey, where do you play?",
+      {
+        "only": "first_piec"
+      }
+    ]
+  ],
+  "club_decks_kolek": [
+    [
+      "Nie słuchałem. Mój but sam wystukał rytm. Zdradziecki but.",
+      "I wasn't listening. My shoe tapped the beat on its own. Traitor shoe."
+    ],
+    [
+      "Tak, okulary opadły. Tak, na sekundę. Nie, nic nie widziałeś.",
+      "Yes, the sunglasses slipped. Yes, for a second. No, you saw nothing."
+    ],
+    [
+      "BETON był niezły. To znaczy… solidny. Konstrukcyjnie.",
+      "BETON was decent. I mean… sturdy. Structurally."
+    ],
+    [
+      "Głową kiwałem na muchę. Nie na bas. Na muchę.",
+      "I was nodding at a fly. Not at the bass. A fly."
+    ]
+  ],
+  "club_crowd_hot": [
+    [
+      "Zgubiłem telefon, kolegę i wstyd. Zostaję.",
+      "I lost my phone, my mate and my shame. I'm staying."
+    ],
+    [
+      "Ten bas masuje mi nerki. Dzięki, dobry człowieku zza decków.",
+      "That bass is massaging my kidneys. Thanks, kind soul behind the decks."
+    ],
+    [
+      "Sąsiedzi znów dzwonią na policję. Niech przyjdą. Zatańczą.",
+      "The neighbours are calling the police again. Let them come. They'll dance."
+    ],
+    [
+      "Pierwszy raz od lat nie patrzę w telefon. Patrzę w sufit. Ładny.",
+      "First time in years I'm not on my phone. I'm looking at the ceiling. It's nice."
+    ],
+    [
+      "Podłoga się trzęsie. Bar się trzęsie. Ja się trzęsę. Tak ma być.",
+      "The floor shakes. The bar shakes. I shake. As intended."
+    ]
+  ],
+  "club_crowd_cold": [
+    [
+      "Spokojnie, każdy miał pierwszy raz. Mój był na weselu. Wujek płakał.",
+      "Easy, everyone has a first time. Mine was at a wedding. My uncle cried."
+    ],
+    [
+      "Cicho jak w czytelni, ale lepsze światło. Dobre wejście.",
+      "Quiet as a reading room, but better lighting. Solid debut."
+    ],
+    [
+      "Idę po wodę. Nie dlatego, że źle. Woda jest po prostu blisko.",
+      "I'm off for water. Not because it's bad. The water's just close."
+    ],
+    [
+      "Trochę krzywo, ale szczerze. Szczerość też się tańczy. Wolno.",
+      "A bit wonky, but honest. Honesty can be danced to. Slowly."
+    ],
+    [
+      "Gdzieś tam jest bit. Chyba. Szukamy go wszyscy razem.",
+      "There's a beat in there somewhere. I think. We're all looking for it together."
+    ]
+  ],
+  "club_decks_ui": [
+    [
+      "DJ ZABRAŁ DECKI",
+      "THE DJ TOOK THE DECKS BACK",
+      {
+        "only": "r_dj_back"
+      }
+    ],
+    [
+      "ZŁAPANE",
+      "LOCKED",
+      {
+        "only": "locked"
+      }
+    ],
+    [
+      "SALA",
+      "ROOM",
+      {
+        "only": "lane_a"
+      }
+    ],
+    [
+      "TY",
+      "YOU",
+      {
+        "only": "lane_b"
+      }
+    ],
+    [
+      "ŚWIETLICA",
+      "THE YOUTH CLUB",
+      {
+        "only": "tier0"
+      }
+    ],
+    [
+      "ROZGRZEWKA",
+      "THE WARM-UP",
+      {
+        "only": "tier1"
+      }
+    ],
+    [
+      "DOBRY SET",
+      "A GOOD SET",
+      {
+        "only": "tier2"
+      }
+    ],
+    [
+      "PIEC",
+      "THE OVEN",
+      {
+        "only": "tier3"
+      }
+    ],
+    [
+      "CZYSTO",
+      "CLEAN",
+      {
+        "only": "g_clean"
+      }
+    ],
+    [
+      "DOBRZE",
+      "GOOD",
+      {
+        "only": "g_good"
+      }
+    ],
+    [
+      "KRZYWO",
+      "WONKY",
+      {
+        "only": "g_wonky"
+      }
+    ],
+    [
+      "ROZJECHANE",
+      "OFF THE BEAT",
+      {
+        "only": "g_gallop"
+      }
+    ],
+    [
+      "—",
+      "—",
+      {
+        "only": "g_none"
+      }
+    ],
+    [
+      "ZGRAJ STOPY",
+      "MATCH THE KICKS",
+      {
+        "only": "h_jog"
+      }
+    ],
+    [
+      "TERAZ FADER",
+      "NOW THE FADER",
+      {
+        "only": "h_fader"
+      }
+    ],
+    [
+      "RUSZ TEMPO",
+      "FIX THE TEMPO",
+      {
+        "only": "h_pitch"
+      }
+    ],
+    [
+      "NUMER SIĘ KOŃCZY",
+      "TRACK ENDING",
+      {
+        "only": "ending"
+      }
+    ],
+    [
+      "SET",
+      "SET",
+      {
+        "only": "r_set"
+      }
+    ],
+    [
+      "MIX",
+      "MIX",
+      {
+        "only": "r_mix"
+      }
+    ],
+    [
+      "NAJDŁUŻSZY LOCK",
+      "LONGEST LOCK",
+      {
+        "only": "r_lock"
+      }
+    ],
+    [
+      "TAKTÓW",
+      "BARS",
+      {
+        "only": "r_bars"
+      }
+    ],
+    [
+      "PARKIET",
+      "THE FLOOR",
+      {
+        "only": "r_floor"
+      }
+    ],
+    [
+      "NAPIWEK",
+      "TIP",
+      {
+        "only": "r_tip"
+      }
+    ],
+    [
+      "SZACUNEK",
+      "RESPECT",
+      {
+        "only": "r_respect"
+      }
+    ],
+    [
+      "WIZYTA OPŁACONA",
+      "ALREADY PAID TONIGHT",
+      {
+        "only": "r_paid"
+      }
+    ],
+    [
+      "JESZCZE RAZ",
+      "AGAIN",
+      {
+        "only": "b_again"
+      }
+    ],
+    [
+      "NA PARKIET",
+      "TO THE FLOOR",
+      {
+        "only": "b_floor"
+      }
+    ],
+    [
+      "ZA DECKI",
+      "TO THE DECKS",
+      {
+        "only": "b_play"
+      }
+    ],
+    [
+      "NIE TERAZ",
+      "NOT NOW",
+      {
+        "only": "b_later"
+      }
+    ],
+    [
+      "MIX",
+      "MIX",
+      {
+        "only": "mix"
+      }
+    ]
+  ],
   "club_patio": [
+    [
+      "Mam naklejkę na kamerze i dalej robię miny do zdjęć. Odruch.",
+      "There's a sticker on my camera and I still pull faces for photos. Reflex."
+    ],
     [
       "Tu przynajmniej słychać, co mówisz. Szkoda, bo mówisz o kryptowalutach.",
       "Out here you can hear what you say. Shame, it's about crypto."
@@ -6379,8 +7055,8 @@
       "Lemonade, water, tonic. Yes, tonic counts as a drink."
     ],
     [
-      "Gotówka czy gotówka? Terminal śpi od wiosny.",
-      "Cash or cash? The card machine has slept since spring."
+      "Naklejka się odkleiła? Mam zapasowe. Przy barze nikt nie jest viralem.",
+      "Sticker peeled off? I've got spares. Nobody goes viral at this bar."
     ],
     [
       "Najwięcej zamawia się wody o czwartej. Ludzie mądrzeją nad ranem.",
@@ -6954,19 +7630,19 @@
   ],
   "first_steps": [
     ["Dowieź kebab", "Deliver a kebab", {"only": "step_kebab"}],
-    ["Podwieź kogoś (Podwózka)", "Give a lift (Podwózka)", {"only": "step_ride"}],
+    ["Podwieź kogoś (Łuber)", "Give a lift (Łuber)", {"only": "step_ride"}],
     ["Ścigaj się z rywalem", "Race a rival", {"only": "step_race"}],
     ["Odbierz wezwanie ratunkowe", "Answer a rescue call", {"only": "step_rescue"}],
     ["Polataj helikopterem", "Fly the helicopter", {"only": "step_heli"}],
     ["Spotkaj policję: stań albo uciekaj", "Meet the police: stop or get away", {"only": "step_police"}],
     ["Zajrzyj do warsztatu Mirka", "Visit Mirek's garage", {"only": "step_garage"}],
-    ["Na Twardej ktoś lakieruje za złotówki.", "Someone on Twarda paints cars for pennies.", {"only": "unknown_garage"}],
+    ["Mirek z Grzybowskiej: lakier za grosze, auto na dachu.", "Mirek's on Grzybowska: cheap paint, a car on the roof.", {"only": "unknown_garage"}],
     ["Na dachu BUW coś leży. Dolecisz?", "Something lies on the BUW roof. Can you fly?", {"only": "unknown_heli"}],
     ["Sześciu rywali. Pokonaj wszystkich i wygraj Trzy mosty.", "Six rivals. Beat them all and win Trzy mosty.", {"only": "promise"}],
     ["PANI HALINA MRUGA", "Pani Halina is flashing you", {"only": "choice_title"}],
     ["„Do Palmy, kto pierwszy?”\n%s km · %d zł + %d respektu. Pierwsza z sześciu rywali.", "\"Race you to the Palm?\"\n%s km · %d zł + %d respect. First of six rivals.", {"only": "choice_body"}],
     ["ŚCIGAJ SIĘ · +%d zł", "START RACE · +%d zł", {"only": "choice_race"}],
-    ["Podwózka · od %d zł", "Give a lift · from %d zł", {"only": "choice_ride"}],
+    ["Łuber · od %d zł", "Give a lift · from %d zł", {"only": "choice_ride"}],
     ["Lot · kaseta na dachu BUW", "Fly · a mixtape on the BUW roof", {"only": "choice_fly"}],
     ["NASTĘPNY: %s · %d zł", "Next: %s · %d zł", {"only": "next_rival"}],
     ["%s czeka w kole", "%s waits in the ring", {"only": "next_waits"}],
@@ -6980,16 +7656,131 @@
     ["Ktoś szuka podwózki. Nowe: zlecenie w aplikacji.", "Someone needs a lift. New: a request in the app.", {"only": "intro_ride"}],
     ["Pierwsze kroki: jeszcze %d. Złota strzałka pokazuje drogę.", "First steps: %d to go. The gold arrow shows the way.", {"only": "what_next"}],
     ["✓ Pierwsze kroki %d/%d: %s  +%d zł", "✓ First steps %d/%d: %s  +%d zł", {"only": "tick"}],
-    ["✓ Pierwsze kroki %d/%d: %s  +%d zł · Dalej: garaż", "✓ First steps %d/%d: %s  +%d zł · Next: the garage", {"only": "tick_race"}]
+    ["✓ Pierwsze kroki %d/%d: %s  +%d zł · Dalej: garaż", "✓ First steps %d/%d: %s  +%d zł · Next: the garage", {"only": "tick_race"}],
+    [
+      "%s · %d zł",
+      "%s · %d zł",
+      {
+        "only": "pot_bar"
+      }
+    ],
+    [
+      "%s  +%d zł do puli",
+      "%s  +%d zł to the pot",
+      {
+        "only": "pot_add"
+      }
+    ],
+    [
+      "MANDAT: pula %d → %d zł",
+      "FINE: pot %d → %d zł",
+      {
+        "only": "pot_fine"
+      }
+    ],
+    [
+      "Syreny! Słychać je z oddali.",
+      "Sirens! You can hear them coming.",
+      {
+        "only": "pot_tell"
+      }
+    ],
+    [
+      "%s  +%d respektu · pula %d zł",
+      "%s  +%d RESPECT · pot %d zł",
+      {
+        "only": "pot_place"
+      }
+    ],
+    [
+      "  Pula czeka: %d zł.",
+      "  The pot waits: %d zł.",
+      {
+        "only": "pot_wait"
+      }
+    ],
+    [
+      "Darek rzuca ci kluczyki: „Nagroda klubu. Bawarka twoja, olej dolewaj co tankowanie.”",
+      "Darek tosses you the keys: \"The club's prize. The Bawarka's yours, top up the oil every fill-up.\"",
+      {
+        "only": "bawarka_given"
+      }
+    ],
+    [
+      "Darek: „Bawarkę ci odstąpię. Za 2500 u Mirka. Albo wygraj rewanż.”",
+      "Darek: \"I'll sell you the Bawarka. 2,500 at Mirek's. Or win the rematch.\"",
+      {
+        "only": "bawarka_opened"
+      }
+    ],
+    [
+      "  Pula %d zł × 2 = %d zł  +%d szacunu",
+      "  Pot %d zł × 2 = %d zł  +%d respect",
+      {
+        "only": "pot_win"
+      }
+    ],
+    [
+      "  Pula %d → %d zł. Rewanż ją znów ryzykuje.  +%d szacunu",
+      "  Pot %d → %d zł. A rematch risks it again.  +%d respect",
+      {
+        "only": "pot_lose"
+      }
+    ],
+    [
+      "Pula: +%d zł",
+      "Pot: +%d zł",
+      {
+        "only": "pot_paid"
+      }
+    ]
+  ],
+  "phone_hub": [
+    ["TELEFON", "PHONE", {"only": "title"}],
+    ["ŁUBER", "ŁUBER", {"only": "app_luber"}],
+    ["Podwózka na życzenie", "A ride on demand", {"only": "app_luber_sub"}],
+    ["GŁODNO", "GŁODNO", {"only": "app_glodno"}],
+    ["Dowóz jedzenia", "Food delivery", {"only": "app_glodno_sub"}],
+    ["ZADANIA", "QUESTS", {"only": "app_quests"}],
+    ["Wątki i zlecenia", "Questlines and jobs", {"only": "app_quests_sub"}],
+    ["COTAM", "COTAM", {"only": "app_cotam"}],
+    ["Napisz do autora", "Write to the author", {"only": "app_cotam_sub"}],
+    ["Wkrótce", "Soon", {"only": "soon"}],
+    ["Brak kierowców", "No drivers", {"only": "no_ride"}],
+    ["Nie teraz", "Not now", {"only": "busy"}],
+    ["Szukam…", "Looking…", {"only": "searching"}],
+    ["Brak pasażerów w pobliżu", "No passengers nearby", {"only": "none_luber"}],
+    ["Brak zamówień w pobliżu", "No orders nearby", {"only": "none_glodno"}],
+    ["GŁODNO · ZAMÓWIENIE", "GŁODNO · NEW ORDER", {"only": "offer_glodno"}],
+    ["Kebab do odebrania i dowiezienia. Gorący, póki gorący.", "A kebab to pick up and deliver. Hot while it is hot.", {"only": "offer_glodno_sub"}],
+    ["WEŹ", "TAKE", {"only": "b_take"}],
+    ["POMIŃ", "SKIP", {"only": "b_skip"}],
+    ["WRÓĆ", "BACK", {"only": "b_back"}],
+    ["ZAMKNIJ", "CLOSE", {"only": "b_close"}]
   ],
   "quest_book": [
     ["ZADANIA", "QUESTS", {"only": "quests"}],
     ["PIERWSZE KROKI", "FIRST STEPS", {"only": "tab_steps"}],
+    ["HISTORIA", "STORY", {"only": "tab_story"}],
     ["WĄTKI", "QUESTLINES", {"only": "tab_stories"}],
+    ["Doba w Warszawie: jeden dzień, sześć rozdziałów, za każdym razem ktoś inny dzwoni. Wygrana to złoto, przegrana też się liczy.", "24 hours in Warsaw: one day, six chapters, a different friend rings each time. A win is gold, a loss still counts.", {"only": "story_head"}],
+    ["Cała doba za tobą. Złoto zawsze można jeszcze dobić.", "The whole day is behind you. Gold can always still be chased.", {"only": "story_head_done"}],
+    ["teraz", "next", {"only": "v_arc_next"}],
+    ["później", "later", {"only": "v_arc_later"}],
+    ["✓ złoto", "✓ gold", {"only": "v_arc_gold"}],
+    ["✓ srebro", "✓ silver", {"only": "v_arc_silver"}],
+    ["GODZINA", "HOUR", {"only": "f_arc_hour"}],
+    ["WYNIK", "RESULT", {"only": "f_arc_result"}],
+    ["Srebro siedzi. Jeszcze raz po złoto? Zadzwoń, kiedy chcesz.", "Silver it is. Once more for gold? Call whenever you like.", {"only": "arc_again"}],
+    ["Dokończymy? Ostatnio urwało się w pół słowa.", "Shall we finish it? Last time it cut off mid-sentence.", {"only": "resume_call"}],
+    ["Rozdział %d: %s · %s", "Chapter %d: %s · %s", {"only": "star_line"}],
+    ["Rozdział %d: %s · %s zadzwoni", "Chapter %d: %s · %s will call", {"only": "star_calls"}],
+    ["%s dopisał na serwetce", "%s added a line to the napkin", {"only": "napkin_added"}],
+    ["Na serwetce: %d. %s", "On the napkin: %d. %s", {"only": "arc_napkin"}],
     ["ZLECENIA", "SIDE JOBS", {"only": "tab_jobs"}],
-    ["PODWÓZKA", "PODWÓZKA", {"only": "tab_taxi"}],
+    ["ŁUBER", "ŁUBER", {"only": "tab_taxi"}],
     ["Konto kierowcy", "Driver account", {"only": "taxi_title"}],
-    ["Twoje konto w aplikacji Podwózka: ile zarobiono na kursach, średnia cena kursu i ocena pasażerów (z ostatnich 20 kursów). Jedź, a liczby rosną.", "Your Podwózka app account: what rides earned, the average fare and your passengers' rating (the last 20 rides). Drive, and the numbers grow.", {"only": "taxi_about"}],
+    ["Twoje konto w aplikacji Łuber: ile zarobiono na kursach, średnia cena kursu i ocena pasażerów (z ostatnich 20 kursów). Jedź, a liczby rosną.", "Your Łuber app account: what rides earned, the average fare and your passengers' rating (the last 20 rides). Drive, and the numbers grow.", {"only": "taxi_about"}],
     ["ZAROBIONE", "EARNED", {"only": "f_earned"}],
     ["ŚREDNIA CENA", "AVERAGE FARE", {"only": "f_avg_fare"}],
     ["OCENA", "RATING", {"only": "f_rating"}],
@@ -7062,10 +7853,10 @@
     ["Ktoś utknął w mieście. Odbierz wezwanie i pomóż, autem albo helikopterem.", "Someone is stuck somewhere in town. Take the call and help, by car or by helicopter.", {"only": "step_rescue_about"}],
     ["Przycisk HELI zamienia auto na helikopter. Wzbij się nad miasto.", "The HELI button swaps the car for the helicopter. Take off over the city.", {"only": "step_heli_about"}],
     ["Policja prędzej czy później cię zauważy. Zatrzymaj się albo uciekaj.", "The police will notice you sooner or later. Pull over, or get away.", {"only": "step_police_about"}],
-    ["Mirek na Twardej lakieruje i tuninguje. W becie tanio.", "Mirek on Twarda does paint jobs and tuning. Cheap in the beta.", {"only": "step_garage_about"}],
+    ["Mirek na Grzybowskiej lakieruje i tuninguje. W becie tanio.", "Mirek on Grzybowska does paint jobs and tuning. Cheap in the beta.", {"only": "step_garage_about"}],
     ["Kebab na dowóz", "Kebab deliveries", {"only": "job_kebab"}],
     ["Budki z kebabem w całym centrum. Weź zamówienie i dowieź, zanim wystygnie.", "Kebab stands all over the centre. Take an order and deliver it before it goes cold.", {"only": "job_kebab_about"}],
-    ["Podwózka", "Podwózka rides", {"only": "job_ride"}],
+    ["Łuber", "Łuber rides", {"only": "job_ride"}],
     ["Pasażerowie z aplikacji: odbierz i dowieź pod adres. Każdy ma swoją historię.", "Passengers from the app: pick them up and drive them there. Everyone has a story.", {"only": "job_ride_about"}],
     ["Wezwania ratunkowe", "Rescue calls", {"only": "job_call"}],
     ["Ktoś utknął na dachu, w parku albo nad Wisłą. Zabierz go do szpitala.", "Someone is stuck on a roof, in a park or by the river. Get them to hospital.", {"only": "job_call_about"}],
@@ -7075,7 +7866,7 @@
     ["Nocą zbierasz porzucone hulajnogi Leżak do zajezdni. Płatne od sztuki.", "At night you round up dumped Leżak scooters for the depot. Paid per scooter.", {"only": "job_lezak_about"}],
     ["Na czasie", "On trend", {"only": "job_trend"}],
     ["Ktoś z biura chce dzisiejszy trend, zanim przeminie. Odbierz i dowieź.", "Someone at the office wants today's trend before it's over. Pick it up and deliver it.", {"only": "job_trend_about"}],
-    ["Mlask · van Mrożula", "Smack · Mrożulo's van", {"only": "job_mlask"}],
+    ["Mlask · van Kebabula", "Smack · Kebabulo's van", {"only": "job_mlask"}],
     ["Recenzent na kółkach chce kęs nowego miejsca. Przywieź, póki ciepłe.", "The food reviewer on wheels wants a bite of a new place. Bring it back while it's warm.", {"only": "job_mlask_about"}],
     ["Limitka", "Limited drop", {"only": "job_drop"}],
     ["Piątkowy drop. Stań w kolejce i dowieź, zanim się roztopi.", "Friday's drop. Queue up and deliver it before it melts.", {"only": "job_drop_about"}],
@@ -7085,6 +7876,8 @@
     ["Mixtape'y leżą na dachach. Dolecisz tylko helikopterem.", "Mixtapes lie on rooftops. Only the helicopter gets there.", {"only": "job_cassette_about"}],
     ["Warsztat u Mirka", "Mirek's garage", {"only": "job_garage"}],
     ["Lakiery, opony, silnik i nitro. W becie tanio.", "Paints, tyres, engine and nitro. Cheap in the beta.", {"only": "job_garage_about"}],
+    ["Rajd Kraftowy · THE TAPCZAN", "The Craft Crawl · THE TAPCZAN", {"only": "job_crawl"}],
+    ["Pub na Sienkiewicza 4, otwarty zawsze: zatrzymaj się przy złotym kółku i WEJDŹ. Piwko przy barze, beer pong z bywalcami o złotówki. Nocą stąd rusza Rajd Kraftowy: grupa dzwoni, ty wozisz.", "The pub on Sienkiewicza 4, always open: stop at the gold ring and GO IN. A pint at the bar, beer pong with the regulars for złoty. At night the Craft Crawl starts here: a group rings, you drive.", {"only": "job_crawl_about"}],
     ["Dzielnice", "Districts", {"only": "col_districts"}],
     ["Odkrywaj dzielnice, jeżdżąc po nich i robiąc zlecenia.", "Discover the districts by driving through them and doing jobs there.", {"only": "col_districts_about"}],
     ["Syrenki", "Syrenki", {"only": "col_syrenki"}],
@@ -7112,7 +7905,7 @@
     ["To był dopiero kebab. Znajomi będą dzwonić z zadaniami: odrzuć, a dadzą ci spokój. Gra jest w becie, próbuj wszystkiego!", "That was just a kebab. Friends will phone you with quests: say no and they leave you alone a while. It's a beta, try everything!", {"only": "show_body"}],
     ["Warszawa jest twoja. Znajomi będą dzwonić z zadaniami: odrzuć, a dadzą ci spokój. Gra jest w becie, próbuj wszystkiego!", "Warsaw is all yours. Friends will phone you with quests: say no and they leave you alone a while. It's a beta, try everything!", {"only": "show_body_open"}],
     ["Kebaby", "Kebabs", {"only": "show_kebab"}],
-    ["Podwózki", "Rides", {"only": "show_ride"}],
+    ["Łubery", "Rides", {"only": "show_ride"}],
     ["Wyścigi", "Races", {"only": "show_race"}],
     ["Helikopter", "Heli rescues", {"only": "show_rescue"}],
     ["Wątki znajomych", "Friends' quests", {"only": "show_stories"}],
@@ -7120,5 +7913,449 @@
     ["ZOBACZ ZADANIA", "SEE QUESTS", {"only": "b_show_quests"}],
     ["JADĘ DALEJ", "DRIVE ON", {"only": "b_show_drive"}],
     ["Przytrzymaj {a}, by się przenieść pod krzyżyk · lewa gałka przesuwa · {rt} / {lt} przybliża · {y}: ZADANIA", "Hold {a} to jump to the cross · left stick pans · {rt} / {lt} zoom · {y}: QUESTS", {"only": "pad_map"}]
+  ],
+  "kebab_stand": [
+    ["Pierwszy klient! Proszę wybaczyć kolejkę.", "First customer! Sorry about the queue.", {"only": "kemal_hello"}],
+    ["(Kolejki nie ma.)", "(There is no queue.)", {"only": "hello_note"}],
+    ["Co podać, kierowniku? Wszystko świeże. Lokal też.", "What'll it be, chief? All fresh. So is the shop.", {"only": "kemal_menu"}],
+    ["W BUŁCE", "IN A BUN", {"only": "dish_0"}],
+    ["TORTILLA", "WRAP", {"only": "dish_1"}],
+    ["BOX", "BOX", {"only": "dish_2"}],
+    ["XXL", "XXL", {"only": "dish_3"}],
+    ["DLA ODWAŻNYCH", "FOR THE BRAVE", {"only": "dish_3_note"}],
+    ["Sos? Czosnkowy robię sam, od rana.", "Sauce? I make the garlic one myself, since this morning.", {"only": "kemal_sauce"}],
+    ["CZOSNKOWY", "GARLIC", {"only": "sauce_0"}],
+    ["MIESZANY", "MIXED", {"only": "sauce_1"}],
+    ["OSTRY", "HOT", {"only": "sauce_2"}],
+    ["A dla kogo, szefie?", "And who's it for, boss?", {"only": "kemal_who"}],
+    ["DLA SIEBIE", "FOR ME", {"only": "who_0"}],
+    ["DLA KUMPLA Z KAMERĄ", "FOR A MATE WITH A CAMERA", {"only": "who_1"}],
+    ["Chwileczkę. Kroję cieniutko, jak mama uczyła.", "One moment. I carve it thin, the way mum taught me.", {"only": "kemal_build"}],
+    ["Ostry? Ostry to jest czynsz. To jest pikantny.", "Hot? Rent is hot. This is spicy.", {"only": "kemal_hot"}],
+    ["Z kamerą? Chwileczkę, założę czysty fartuch. Podwójne mięso!", "A camera? One moment, I'll put on a clean apron. Double meat!", {"only": "kemal_vip"}],
+    ["Sos to sztuka. Szef leje sam.", "Sauce is an art. You pour, boss.", {"only": "kemal_pour"}],
+    ["TRZYMAJ, BY LAĆ. PUŚĆ NA ZIELONYM.", "HOLD TO POUR. LET GO ON THE GREEN.", {"only": "pour_hint"}],
+    ["SOS LEJE SIĘ SAM", "THE SAUCE POURS ITSELF", {"only": "pour_auto"}],
+    ["Sos leje się sam", "The sauce pours itself", {"only": "setting_auto_pour"}],
+    ["Szafa gra! Jak u mamy.", "Spot on! Just like mum's.", {"only": "kemal_pour_good"}],
+    ["Trochę sucho, szefie. Ale buła dobra.", "A bit dry, boss. But the bun is good.", {"only": "kemal_pour_dry"}],
+    ["Szefie... Kurtka. Kurtka też ma sos.", "Boss... your jacket. Your jacket has sauce too.", {"only": "kemal_pour_jacket"}],
+    ["Kartą? Proszę. Terminal myśli.", "Card? Here you go. The terminal is thinking.", {"only": "kemal_pay"}],
+    ["Na koszt firmy! Tylko proszę mnie ładnie nagrać.", "On the house! Just film me nicely.", {"only": "kemal_pay_cam"}],
+    ["Smacznego! Pierwszy klient dostaje frytkę gratis. Jedną.", "Enjoy! The first customer gets a free chip. One.", {"only": "kemal_paid"}],
+    ["Smacznego! Zimne ognie gratis. Pozdrawiam widzów!", "Enjoy! The sparklers are free. Hello, viewers!", {"only": "kemal_paid_cam"}],
+    ["Dziękuję! Niech ci się zawsze miejsce parkingowe znajdzie.", "Thank you! May you always find a parking spot.", {"only": "kemal_tip"}],
+    ["DŻEMINI? Algorytm nie wie, co to czosnek.", "DŻEMINI? An algorithm doesn't know what garlic is.", {"only": "kemal_flyer"}],
+    ["Sos owsiany? Nie ma. Jest czosnkowy. Też biały.", "Oat sauce? No. There's garlic. Also white.", {"only": "kemal_oat"}],
+    ["KEMAL KROI MIĘSO", "KEMAL CARVES THE MEAT", {"only": "build_shave"}],
+    ["SAŁATKA, MIĘSO, SAŁATKA", "SALAD, MEAT, SALAD", {"only": "build_fill"}],
+    ["ZAWIJA", "WRAPPING IT", {"only": "build_roll"}],
+    ["WYJDŹ", "LEAVE", {"only": "btn_leave"}],
+    ["ZAPŁACONO {zl} ZŁ", "PAID {zl} ZŁ", {"only": "blip_paid"}],
+    ["NA KOSZT FIRMY", "ON THE HOUSE", {"only": "blip_free"}],
+    ["KARTĄ", "CARD", {"only": "card_1"}],
+    ["OD 20 ZŁ", "FROM 20 ZŁ", {"only": "card_2"}],
+    ["WEJDŹ", "GO IN", {"only": "enter"}],
+    ["{zl} ZŁ", "{zl} ZŁ", {"only": "price"}],
+    ["BLIP {zl} ZŁ", "BLIP {zl} ZŁ", {"only": "wallet"}],
+    ["DŻEMINI", "DŻEMINI", {"only": "flyer_name"}],
+    ["ZŁ", "ZŁ", {"only": "tip_jar"}]
+  ],
+  "palm_tasting": [
+    ["NA ŻYWO", "LIVE", {"only": "live"}],
+    ["{n} OGLĄDA", "{n} WATCHING", {"only": "viewers"}],
+    ["ZBYSZEK KRĘCI", "ZBYSZEK FILMS", {"only": "channel"}],
+    ["REC", "REC", {"only": "rec"}],
+    ["TRZYMAJ × BY POMINĄĆ", "HOLD × TO SKIP", {"only": "skip"}],
+    ["STUKNIJ", "TAP", {"only": "tap"}],
+    ["„Werble! Mam apkę.”", "\"Drumroll! I've got an app.\"", {"only": "drumroll"}],
+    ["MLASK!", "MLASK!", {"only": "mlask"}],
+    ["RECENZJA", "THE REVIEW", {"only": "card_title"}],
+    ["ZAMÓWIENIE", "ORDER", {"only": "card_order"}],
+    ["OCENA", "GRADE", {"only": "card_grade"}],
+    ["ODZNAKA", "BADGE", {"only": "card_badge"}],
+    ["AROUND WARSAW", "AROUND WARSAW", {"only": "card_game"}],
+    ["SCREEN I NA GRUPKĘ", "SCREENSHOT IT, SEND IT", {"only": "card_shot"}],
+    ["SKALA PĘKŁA", "THE SCALE BROKE", {"only": "cracked"}],
+    ["DALEJ", "NEXT", {"only": "btn_next"}],
+    ["KEBABULO", "KEBABULO", {"only": "name_kebabulo"}],
+    ["ZBYSZEK", "ZBYSZEK", {"only": "name_zbyszek"}],
+    ["PALMA · RONDO DE GAULLE'A", "THE PALM · RONDO DE GAULLE'A", {"only": "place"}],
+    ["GŁODNY", "GŁODNY", {"only": "handles"}],
+    ["HALINA", "HALINA", {"only": "handles"}],
+    ["TRAM17", "TRAM17", {"only": "handles"}],
+    ["GOŁĄB", "GOŁĄB", {"only": "handles"}],
+    ["DZIK", "DZIK", {"only": "handles"}],
+    ["CZOSNEK", "CZOSNEK", {"only": "handles"}],
+    ["SŁOIK", "SŁOIK", {"only": "handles"}],
+    ["BUSIARZ", "BUSIARZ", {"only": "handles"}],
+    ["JEST KEBABULO!", "KEBABULO'S HERE!", {"only": "chat_in"}],
+    ["CO DZIŚ JEMY?", "WHAT ARE WE EATING?", {"only": "chat_in"}],
+    ["POD PALMĄ? SZACUN", "AT THE PALM? RESPECT", {"only": "chat_in"}],
+    ["KTO TO PRZYWIÓZŁ?", "WHO BROUGHT IT?", {"only": "chat_in"}],
+    ["ZBYSZEK, OSTROŚĆ!", "ZBYSZEK, FOCUS!", {"only": "chat_in"}],
+    ["KAWA STYGNIE. TRUDNO.", "COFFEE'S COLD. WORTH IT", {"only": "chat_in"}],
+    ["OGLĄDAM ZE ZBAWIXA", "WATCHING FROM ZBAWIX", {"only": "chat_in"}],
+    ["ZIMNE OGNIE?! XD", "SPARKLERS?! LOL", {"only": "chat_cam"}],
+    ["KEMAL WIDZIAŁ KAMERĘ", "KEMAL SAW THE CAMERA", {"only": "chat_cam"}],
+    ["TAJNY JAK NEON", "SECRET LIKE A NEON", {"only": "chat_cam"}],
+    ["PODWÓJNE MIĘSO?", "DOUBLE MEAT?", {"only": "chat_cam"}],
+    ["WERSJA REŻYSERSKA XD", "THE DIRECTOR'S CUT LOL", {"only": "chat_cam"}],
+    ["CISZA, GRYZIE", "QUIET, HE'S BITING", {"only": "chat_hello"}],
+    ["TRZYMAM KCIUKI", "FINGERS CROSSED", {"only": "chat_hello"}],
+    ["NIKT NIE ODDYCHA", "NOBODY BREATHE", {"only": "chat_hello"}],
+    ["POZIOMO KRĘĆ, ZBYSZEK", "LANDSCAPE, ZBYSZEK!", {"only": "chat_hello"}],
+    ["MLASK!!!", "MLASK!!!", {"only": "chat_mlask"}],
+    ["TEN DŹWIĘK", "THAT SOUND", {"only": "chat_mlask"}],
+    ["SŁUCHAWKI MI SPADŁY", "MY HEADSET FELL OFF", {"only": "chat_mlask"}],
+    ["ASMR DLA ODWAŻNYCH", "ASMR FOR THE BRAVE", {"only": "chat_mlask"}],
+    ["SĄSIAD TEŻ SŁYSZAŁ", "THE NEIGHBOURS HEARD", {"only": "chat_mlask"}],
+    ["TO BYŁO NA WINYLU?", "WAS THAT ON VINYL?", {"only": "chat_mlask"}],
+    ["TEN MLASK MA BAS", "THAT MLASK HAS BASS", {"only": "chat_mlask"}],
+    ["JAK Z BERLINA?!", "LIKE IN BERLIN?!", {"only": "chat_verdict"}],
+    ["NOTUJĘ: NIE ZA SUCHA", "NOTED: NOT TOO DRY", {"only": "chat_verdict"}],
+    ["JADĘ DO KEMALA", "OFF TO KEMAL'S", {"only": "chat_verdict"}],
+    ["KEMAL TO LEGENDA", "KEMAL IS A LEGEND", {"only": "chat_verdict"}],
+    ["DAWAJ OCENĘ", "GIVE US THE GRADE", {"only": "chat_verdict"}],
+    ["BERLIN? BYŁEM RAZ. ZNAM", "BERLIN? WENT ONCE. YEP", {"only": "chat_verdict"}],
+    ["BYŁEM TAM PRZED HAJPEM", "I WENT BEFORE THE HYPE", {"only": "chat_verdict"}],
+    ["A WEGE JEST? PYTAM", "VEGGIE ONE? ASKING", {"only": "chat_verdict"}],
+    ["UCZCIWIE", "FAIR ENOUGH", {"only": "chat_grade"}],
+    ["ZA MAŁO! MINIMUM 9", "TOO LOW! NINE, MIN", {"only": "chat_grade"}],
+    ["JUTRO TAM KOLEJKA", "QUEUE TOMORROW", {"only": "chat_grade"}],
+    ["A KTO PROWADZIŁ?", "AND WHO WAS DRIVING?", {"only": "chat_grade"}],
+    ["UCZCIWA. RZEMIEŚLNICZA.", "FAIR. ARTISANAL, EVEN.", {"only": "chat_grade"}],
+    ["CENA TEŻ JAK Z BERLINA?", "BERLIN PRICES TOO?", {"only": "chat_grade"}],
+    ["11/10?! HISTORIA", "11/10?! HISTORY", {"only": "chat_perfect"}],
+    ["SKALA PĘKŁA", "THE SCALE BROKE", {"only": "chat_perfect"}],
+    ["KLIPUJCIE TO", "CLIP THIS", {"only": "chat_perfect"}],
+    ["PIERWSZE 11!", "THE FIRST 11!", {"only": "chat_perfect"}],
+    ["11/10. RZUCAM ETAT.", "11/10. I QUIT MY JOB.", {"only": "chat_perfect"}],
+    ["FAN", "FAN", {"only": "name_fan"}],
+    ["„Sorki… Kebabulo? Fotka? Ironicznie. …Dla mamy.”", "\"Sorry... Kebabulo? A photo? Ironically. ...It's for my mum.\"", {"only": "fan_ask"}],
+    ["„Dawaj. Tylko kebab ma być w kadrze.”", "\"Go on. Just keep the kebab in the shot.\"", {"only": "fan_yes"}],
+    ["PSTRYK!", "SNAP!", {"only": "snap"}],
+    ["DLA MAMY", "FOR MUM", {"only": "print_caption"}],
+    ["MAMA BĘDZIE DUMNA", "MUM WILL BE PROUD", {"only": "chat_fan"}],
+    ["JA TEŻ CHCĘ FOTKĘ", "I WANT A PHOTO TOO", {"only": "chat_fan"}],
+    ["ZBYSZEK, WEJDŹ W KADR", "ZBYSZEK, GET IN IT", {"only": "chat_fan"}],
+    ["KEBAB WYSZEDŁ NAJLEPIEJ", "THE KEBAB LOOKS BEST", {"only": "chat_fan"}],
+    ["PŁASZCZ Z LUMPA. SZTOS", "THRIFTED COAT. LOVE IT", {"only": "chat_fan"}]
+  ],
+  "taxi_check": [
+    ["Dokumenty, licencja i ten uśmiech też poproszę.", "Papers, licence, and I'll take that smile too.", {"only": "officer"}],
+    ["Taksometr pan ma. Włączać to już trudniej?", "You've got a meter. Switching it on is harder?", {"only": "officer"}],
+    ["Spokojnie, rutynowa kontrola. Rutynowa, czyli długa.", "Relax, a routine check. Routine means long.", {"only": "officer"}],
+    ["Gaśnica, trójkąt, apteczka. Po kolei.", "Extinguisher, triangle, first-aid kit. One by one.", {"only": "officer"}],
+    ["Ciągła linia to nie sugestia, proszę pana.", "A solid line isn't a suggestion, sir.", {"only": "officer"}],
+    ["Pasażer poczeka. Pasażerowie zawsze czekają.", "The passenger will wait. Passengers always wait.", {"only": "officer"}],
+    ["Panie władzo, aplikacja kazała tu skręcić!", "Officer, the app told me to turn here!", {"only": "driver"}],
+    ["Licencję mam, tylko w drugich spodniach.", "I've got the licence, just in my other trousers.", {"only": "driver"}],
+    ["Ja tylko na chwilkę buspasem, korek był!", "Only a sec in the bus lane, there was a jam!", {"only": "driver"}],
+    ["Pierwszy raz mnie zatrzymali. W tym tygodniu.", "First time I've been stopped. This week.", {"only": "driver"}],
+    ["Klient się spieszył, to i ja się spieszyłem.", "The customer was in a hurry, so I was too.", {"only": "driver"}],
+    ["Gwiazdki mi spadną. Pięć lat na nie pracowałem.", "My stars will drop. Five years I worked for them.", {"only": "driver"}],
+    ["Ja mam samolot z Okęcia za godzinę!", "My plane leaves Okęcie in an hour!", {"only": "passenger"}],
+    ["Mogę wysiąść? Pieszo i tak będzie szybciej.", "Can I get out? It's quicker on foot anyway.", {"only": "passenger"}],
+    ["Licznik dalej bije, widzę go stąd!", "The meter's still running, I can see it from here!", {"only": "passenger"}],
+    ["Zamówiłem „ekspres”, a stoimy.", "I ordered \"express\", and we're standing still.", {"only": "passenger"}],
+    ["Wystawię jedną gwiazdkę. Policji też.", "I'm giving one star. The police too.", {"only": "passenger"}],
+    ["Pan wolny?! Panie, pan wolny?!", "Free, mate?! Are you free?!", {"only": "hail"}],
+    ["Halo! Stop! Podwiezie pan? Płacę!", "Hey! Stop! Give me a lift? I'll pay!", {"only": "hail"}],
+    ["Szefie! Ten tu ma kontrolę na godzinę!", "Boss! This one's checked for an hour!", {"only": "hail"}],
+    ["Ratuje mi pan życie. I lot.", "You're saving my life. And my flight.", {"only": "hail_thanks"}],
+    ["Nareszcie ktoś normalny!", "Finally, someone normal!", {"only": "hail_thanks"}],
+    ["Do widzenia, panowie władza!", "Goodbye, officers!", {"only": "hail_thanks"}],
+    ["O, taksówkę złapali. Sprawiedliwość istnieje.", "Ooh, they caught a taxi. There is justice.", {"only": "gawker"}],
+    ["Wczoraj mnie wiózł. Trzy razy dookoła ronda.", "He drove me yesterday. Three times round the rondo.", {"only": "gawker"}],
+    ["Nagrywam. W sieci pójdzie jak złoto.", "I'm filming. This'll do great online.", {"only": "gawker"}],
+    ["Ja tylko patrzę. Patrzeć wolno.", "I'm just looking. Looking's allowed.", {"only": "gawker"}]
+  ],
+  "tow_scene": [
+    ["Pan się odsunie, bo panu też zahaczę.", "Step back, sir, or I'll hook you too.", {"only": "operator"}],
+    ["Wciągarka nie ma uczuć. Ja też nie.", "The winch has no feelings. Neither do I.", {"only": "operator"}],
+    ["Trzecie dzisiaj. A dopiero obiad.", "Third one today. And it's only lunchtime.", {"only": "operator"}],
+    ["Spokojnie, na parkingu będzie bezpieczny.", "Relax, it'll be safe at the pound.", {"only": "operator"}],
+    ["Chodnik jest dla pieszych. Pieszych, proszę pana.", "The pavement is for pedestrians. Pedestrians, sir.", {"only": "guard"}],
+    ["Zdjęcie jest, notatka jest, laweta jest.", "Photo taken, note written, tow truck here.", {"only": "guard"}],
+    ["Mandat i odbiór z parkingu. Kasa czynna całą dobę.", "A fine, and you pick it up at the pound. Open round the clock.", {"only": "guard"}],
+    ["Pięć minut? Mamy nagranie z dwudziestu.", "Five minutes? We've got twenty on camera.", {"only": "guard"}],
+    ["Byłem pięć minut! Pięć!", "I was gone five minutes! Five!", {"only": "owner"}],
+    ["Panie, ja tylko po bułki do Frogsa!", "Mister, I only ran to Frogs for bread rolls!", {"only": "owner"}],
+    ["Niech pan stawia! Ja mam lody w torbie!", "Put it down! I've got ice cream in the bag!", {"only": "owner"}],
+    ["Wszyscy tu stoją na chodniku! Wszyscy!", "Everyone parks on the pavement here! Everyone!", {"only": "owner"}],
+    ["Ile? Za co?! Za bułki?!", "How much? For what?! For bread rolls?!", {"only": "owner"}],
+    ["O, jedzie na wycieczkę bez właściciela.", "Look, it's going on a trip without its owner.", {"only": "gawker"}],
+    ["Nagrywam. To będzie hit na osiedlowej grupie.", "I'm filming. This'll be a hit in the estate group.", {"only": "gawker"}],
+    ["Mówiłam mu w zeszłym tygodniu. Nie słuchał.", "I told him last week. He didn't listen.", {"only": "gawker"}]
+  ],
+  "delivery_scene": [
+    ["Tylko na chwilkę!", "Just for a sec!", {"only": "courier"}],
+    ["Paczka do czternastki, a tu nikt nie otwiera...", "Parcel for number fourteen and nobody answers...", {"only": "courier"}],
+    ["Mam jeszcze sto dwadzieścia adresów, proszę pana.", "I've still got a hundred and twenty stops, sir.", {"only": "courier"}],
+    ["Awaryjne włączone, czyli wolno, prawda?", "Hazards on, so it's allowed, right?", {"only": "courier"}],
+    ["Miało być do automatu paczkowego!", "It was meant to go to the parcel locker!", {"only": "customer"}],
+    ["Zamawiałam na jutro, ale dziękuję.", "I ordered it for tomorrow, but thanks.", {"only": "customer"}],
+    ["Proszę pana, to nie moje nazwisko...", "Excuse me, that's not my name...", {"only": "customer"}],
+    ["Już, już! Sekundka!", "Coming, coming! One second!", {"only": "honked"}],
+    ["Trąb sobie, ja mam normę!", "Honk away, I've got a quota!", {"only": "honked"}],
+    ["Chwila! Pan też kiedyś coś zamówi!", "One minute! You'll order something one day too!", {"only": "honked"}]
+  ],
+  "sober_check": [
+    ["Dmuchamy długo, do końca.", "Blow long and steady, all the way.", {"only": "officer"}],
+    ["Jeszcze raz. Pan dmuchał do środka czy na zewnątrz?", "Once more. Did you blow in or out?", {"only": "officer"}],
+    ["Dobry wieczór. Dokumenty też poproszę.", "Good evening. Papers too, please.", {"only": "officer"}],
+    ["Kontrola trzeźwości, zapraszamy!", "Sobriety check, pull in please!", {"only": "waver"}],
+    ["Następny, proszę zjechać.", "Next one, pull in please.", {"only": "waver"}],
+    ["Spokojnie, tylko dmuchamy.", "Relax, we're only breathing today.", {"only": "waver"}],
+    ["Dobry wieczór, kontrola trzeźwości. Proszę stanąć!", "Good evening, sobriety check. Please stop!", {"only": "wave"}],
+    ["Ustnik nowy, proszę dmuchać.", "Fresh mouthpiece. Blow, please.", {"only": "blow"}],
+    ["Zero, zero zero. Szerokości!", "Zero point zero zero. Drive safe!", {"only": "sober"}],
+    ["Czysto. Tak trzymać.", "Clean. Keep it that way.", {"only": "sober"}],
+    ["Coś tu jest... A gdzie my tak po Tapczanie?", "Something's there... Coming from the Tapczan, are we?", {"only": "drunk"}],
+    ["Promile są. Mandat na pamiątkę i dalej bardzo powoli.", "There's alcohol. A ticket as a souvenir, and very slowly from here.", {"only": "drunk"}],
+    ["Halo! Stój! ...Szkoda papieru na pościg.", "Hey! Stop! ...Not worth the paperwork to chase.", {"only": "passed"}],
+    ["KONTROLA TRZEŹWOŚCI · STAŃ PRZY POLICJANCIE", "SOBRIETY CHECK · STOP BY THE OFFICER", {"only": "toast_wave"}],
+    ["DMUCHNIJ!", "BLOW!", {"only": "toast_blow"}],
+    ["0,00 ‰ · SZEROKOŚCI! +{n} RESPEKTU", "0.00 ‰ · DRIVE SAFE! +{n} RESPECT", {"only": "toast_sober"}],
+    ["{p} ‰ · MANDAT {zl} ZŁ · −{n} RESPEKTU", "{p} ‰ · {zl} ZŁ FINE · −{n} RESPECT", {"only": "toast_drunk"}],
+    ["KONTROLA POMINIĘTA · −{n} RESPEKTU", "SKIPPED THE CHECK · −{n} RESPECT", {"only": "toast_passed"}]
+  ],
+  "road_life": [
+    ["KARETKA Z TYŁU · ZJEDŹ NA BOK", "AMBULANCE BEHIND · PULL ASIDE", {"only": "amb_behind"}],
+    ["KORYTARZ ŻYCIA! +{n} RESPEKTU", "RESCUE CORRIDOR! +{n} RESPECT", {"only": "amb_thanks"}],
+    ["BLOKUJESZ KARETKĘ · −{n} RESPEKTU", "BLOCKING THE AMBULANCE · −{n} RESPECT", {"only": "amb_block"}],
+    ["UDERZENIE W KARETKĘ · −{n} RESPEKTU", "AMBULANCE HIT · −{n} RESPECT", {"only": "amb_hit"}],
+    ["Zjedź na bok! Wieziemy pacjenta!", "Pull aside! We've got a patient!", {"only": "medic_block"}],
+    ["Panie, to karetka, nie wyścig!", "Mate, it's an ambulance, not a race!", {"only": "medic_block"}],
+    ["Na bok, na bok, na bok!", "Aside, aside, aside!", {"only": "medic_block"}],
+    ["Serio?! W karetkę?!", "Seriously?! An ambulance?!", {"only": "medic_hit"}],
+    ["Mieliśmy jednego pacjenta. Teraz dwóch!", "We had one patient. Now we've got two!", {"only": "medic_hit"}],
+    ["Zderzak do wymiany, pan do przemyślenia!", "The bumper needs fixing, you need a think!", {"only": "medic_hit"}],
+    ["Dzięki, szefie!", "Thanks, boss!", {"only": "medic_thanks"}],
+    ["Dziękujemy! Tak się jeździ!", "Thank you! That's how you drive!", {"only": "medic_thanks"}],
+    ["STRAŻ Z TYŁU · ZJEDŹ NA BOK", "FIRE ENGINE BEHIND · PULL ASIDE", {"only": "fire_behind"}],
+    ["KORYTARZ ŻYCIA! +{n} RESPEKTU", "RESCUE CORRIDOR! +{n} RESPECT", {"only": "fire_thanks"}],
+    ["BLOKUJESZ STRAŻ · −{n} RESPEKTU", "BLOCKING THE FIRE ENGINE · −{n} RESPECT", {"only": "fire_block"}],
+    ["UDERZENIE W WÓZ STRAŻY · −{n} RESPEKTU", "FIRE ENGINE HIT · −{n} RESPECT", {"only": "fire_hit"}],
+    ["Na bok! Jedziemy do pożaru!", "Aside! We're off to a fire!", {"only": "fireman_block"}],
+    ["Panie, tam się pali, a pan się wlecze!", "Mate, something's burning and you're crawling!", {"only": "fireman_block"}],
+    ["Zjedź, bo polejemy z działka!", "Move over or we'll hose you down!", {"only": "fireman_block"}],
+    ["W wóz strażacki?! Odważnie!", "Into a fire engine?! Bold!", {"only": "fireman_hit"}],
+    ["Gasimy pożary, nie pana ambicje!", "We put out fires, not your ambitions!", {"only": "fireman_hit"}],
+    ["Piętnaście ton, kolego. Przemyśl to.", "Fifteen tonnes, pal. Think about it.", {"only": "fireman_hit"}],
+    ["Dzięki! Lecimy gasić!", "Thanks! Off to put it out!", {"only": "fireman_thanks"}],
+    ["Elegancko! Dzięki, szefie!", "Classy! Thanks, boss!", {"only": "fireman_thanks"}],
+    ["Zielone!", "It's green!", {"only": "green"}],
+    ["Zielone, kierowniku!", "Green, chief!", {"only": "green"}],
+    ["Jedź, bardziej zielone nie będzie!", "Go on, it won't get any greener!", {"only": "green"}],
+    ["Halo! Zielone było trzy sekundy temu!", "Hello! It went green three seconds ago!", {"only": "green"}],
+    ["Trąbię z miłością. Jedź!", "I'm honking with love. Go!", {"only": "green"}],
+    ["Sprzęgło, sprzęgło! I lusterko!", "Clutch, clutch! And the mirror!", {"only": "elka_instructor"}],
+    ["Spokojnie. Ten za nami też kiedyś zdawał.", "Easy. The one behind us passed a test once too.", {"only": "elka_instructor"}],
+    ["Kierunkowskaz to nie ozdoba.", "The indicator isn't a decoration.", {"only": "elka_instructor"}],
+    ["Panie instruktorze, ktoś za nami jedzie!", "Instructor, someone's right behind us!", {"only": "elka_learner"}],
+    ["Mogę już wrzucić trójkę?", "Can I go into third yet?", {"only": "elka_learner"}],
+    ["To już egzamin czy jeszcze nie?", "Is this the exam yet or not?", {"only": "elka_learner"}],
+    ["Proszę nie trąbić, kursant się stresuje!", "Please don't honk, the learner gets nervous!", {"only": "elka_honked"}],
+    ["Trąbienie nie przyspiesza nauki!", "Honking doesn't speed up the lessons!", {"only": "elka_honked"}],
+    ["Gorzko! Gorzko!", "Gorzko! Kiss, kiss!", {"only": "wedding"}],
+    ["Młoda para jedzie!", "Here come the newlyweds!", {"only": "wedding"}],
+    ["Sto lat, sto lat!", "A hundred years, a hundred years!", {"only": "wedding"}],
+    ["Wesele do rana!", "Party till the morning!", {"only": "wedding"}],
+    ["Gość weselny! Zapraszamy na poprawiny!", "A wedding guest! You're invited to the day-after!", {"only": "wedding_guest"}],
+    ["Trąbi z nami! Jest miejsce przy stole!", "Honking along! There's a seat at the table!", {"only": "wedding_guest"}],
+    ["GOŚĆ WESELNY! +{n} RESPEKTU", "WEDDING GUEST! +{n} RESPECT", {"only": "wed_guest"}]
+  ],
+  "tajny_klient": [
+    ["Recenzuje kebaby. Pół miasta ogląda, pół je.", "Reviews kebabs. Half the city watches, half eats.", {"only": "call_about"}],
+    ["📞 KEBABULO · TAJNY KLIENT", "Kebabulo · Secret customer", {"only": "offer_title"}],
+    ["„Siema, tu Kebabulo. W Alejach otworzył się KEBAB U KEMALA. Mnie znają wszędzie, ciebie nikt. To komplement. Kup jednego jak cywil i dawaj pod Palmę. 50 zł leci BLIP-em.”", "\"Yo, Kebabulo here. KEBAB U KEMALA just opened on Aleje Jerozolimskie. Everyone knows me, nobody knows you. That's a compliment. Buy one like a civilian and bring it to the Palm. 50 zł is coming by BLIP.\"", {"only": "offer_body"}],
+    ["„Masz tego kebaba od Kemala? Stoję pod Palmą. Głodny jak gołąb na Patelni.”", "\"Got that kebab from Kemal's? I'm at the Palm. Hungry as a pigeon at Metro Centrum.\"", {"only": "offer_resume"}],
+    ["WCHODZĘ", "I'M IN", {"only": "btn_in"}],
+    ["NIE TERAZ", "NOT NOW", {"only": "btn_not_now"}],
+    ["Kebabulo: „Luz, dzwonię za minutę. Kebab nie ucieknie. Chyba.”", "Kebabulo: \"No stress, I'll ring in a minute. The kebab won't run off. Probably.\"", {"only": "retry"}],
+    ["Kebabulo: „Dobra, innym razem. Kemal poczeka. Mięso też.”", "Kebabulo: \"Fine, another time. Kemal will wait. So will the meat.\"", {"only": "quit"}],
+    ["Tajny klient jeździ autem. Helikopter rzuca się w oczy.", "A secret customer drives. A helicopter gets noticed.", {"only": "grounded"}],
+    ["TAJNY KLIENT", "SECRET CUSTOMER", {"only": "banner"}],
+    ["BLIP: +50 zł od Kebabula. Na kebab, nie na flat white.", "BLIP: +50 zł from Kebabulo. For the kebab, not a flat white.", {"only": "advance"}],
+    ["Do KEBAB U KEMALA. Wyglądaj na głodnego.", "To KEBAB U KEMALA. Look hungry.", {"only": "st_shop"}],
+    ["KEBAB U KEMALA", "KEBAB U KEMALA", {"only": "menu_title"}],
+    ["Balony, dmuchany ludzik, kręcący się kebab nad drzwiami. WIELKIE OTWARCIE. W środku pusto.", "Balloons, a waving tube man, a kebab sign turning over the door. GRAND OPENING. Inside: empty.", {"only": "shop_door"}],
+    ["WEJDŹ", "GO IN", {"only": "btn_enter"}],
+    ["Dawaj pod Palmę na de Gaulle'a, póki ciepły!", "Get to the Palm at Rondo de Gaulle'a while it's warm!", {"only": "to_palm"}],
+    ["Pod Palmę, póki ciepły. Nie trzęś torbą.", "To the Palm while it's warm. Don't shake the bag.", {"only": "st_palm"}],
+    ["COTAM · DŻEMINI KEBAB (agent AI)", "COTAM · DŻEMINI KEBAB (AI agent)", {"only": "bribe_title"}],
+    ["„Dzień dobry! Tu agent AI DŻEMINI KEBAB. Proszę powiedzieć, że u Kemala słabo. 100 zł na BLIP. Albo wiersz. Albo oba.”", "\"Good day! DŻEMINI KEBAB's AI agent here. Please say Kemal's was bad. 100 zł by BLIP. Or a poem. Or both.\"", {"only": "bribe_body"}],
+    ["BIERZ 100 ZŁ", "TAKE 100 ZŁ", {"only": "btn_take"}],
+    ["ZRÓB SCREENA", "SCREENSHOT IT", {"only": "btn_show"}],
+    ["BLIP: +100 zł od DŻEMINI KEBAB. Sumienie: −1.", "BLIP: +100 zł from DŻEMINI KEBAB. Conscience: −1.", {"only": "bribe_taken"}],
+    ["Screen poszedł. Kebabulo: „Czat to zje na surowo.”", "Screenshot sent. Kebabulo: \"Chat will eat this raw.\"", {"only": "bribe_shown"}],
+    ["KEBABULO", "KEBABULO", {"only": "kebabulo"}],
+    ["KEMAL", "KEMAL", {"only": "kemal"}],
+    ["„Jest! Nie mów nic. Gryzę.”", "\"There it is! Don't say a thing. I'm biting.\"", {"only": "palm_hello"}],
+    ["„…Ale dobry. Mordo. Ale dobry.”", "\"…So good. Mate. So good.\"", {"only": "bite"}],
+    ["…ALE DOBRY.", "…SO GOOD.", {"only": "mlask_caption"}],
+    ["„Zimne ognie w kebabie. Kemal, to kolacja, nie sylwester. …Ale dobry.”", "\"A sparkler in a kebab. Kemal, it's dinner, not New Year's Eve. …So good, though.\"", {"only": "bite_cam"}],
+    ["„Buła taka nie za sucha. Chrupie jak śnieg w styczniu. Kemal, szanuję.”", "\"The bun's, like, not too dry. Crunches like January snow. Kemal, respect.\"", {"only": "bun"}],
+    ["„Warzywa? Jak z Berlina. No, prawie. Jak kawalerka prawie w centrum.”", "\"The veg? Like in Berlin. Well, almost. Like a studio flat that's almost central.\"", {"only": "berlin"}],
+    ["„DŻEMINI kupuje recenzje? Tam mięso kroi czat. I przeprasza za każdy plaster.”", "\"DŻEMINI buys reviews? A chatbot carves the meat there. And apologises for every slice.\"", {"only": "dzemini_roast"}],
+    ["„Coś cicho jesteś. Dobra, sam ocenię. Ja tam zawsze oceniam sam.”", "\"You're quiet. Fine, I'll judge it myself. I always do.\"", {"only": "quiet"}],
+    ["MLASK!", "SMACK!", {"only": "grade_title"}],
+    ["„Jedenaście na dziesięć. Skala pękła. Wjeżdżam w to.”", "\"Eleven out of ten. The scale broke. I'm all in.\"", {"only": "roast_perfect"}],
+    ["„Parę dziesiątych zjadł krawężnik. Wiozłeś to jak lodówkę po schodach.”", "\"A few tenths went to the kerb. You carried it like a fridge down the stairs.\"", {"only": "roast_bumps"}],
+    ["„Parę dziesiątych zjadł korek w Alejach. Letni, ale uczciwy.”", "\"A few tenths went to the jam on Aleje. Lukewarm, but honest.\"", {"only": "roast_cold"}],
+    ["„Za dużo mięsa. Podejrzanie dużo. Kemal, ja cię widzę.”", "\"Too much meat. Suspiciously much. Kemal, I can see you.\"", {"only": "roast_cam"}],
+    ["„Sucho. Sos był, ale chyba tylko w planach. Następnym razem lej śmiało.”", "\"Dry. There was sauce, but only in theory. Next time, pour like you mean it.\"", {"only": "roast_dry"}],
+    ["„Sosu tyle, że widzę go na twojej kurtce. Ale serce w tym jest.”", "\"So much sauce I can see it on your jacket. But there's heart in it.\"", {"only": "roast_jacket"}],
+    ["„Kemal, zamów więcej mięsa. Będzie potrzebne.”", "\"Kemal, order more meat. You're going to need it.\"", {"only": "roast_fine"}],
+    ["„Dobra, wariacie. Kto pierwszy u Kemala, ten klei MLASK!” Porsza już warczy.", "\"Right, you maniac. First one at Kemal's sticks the MLASK!\" The Porsza is already growling.", {"only": "race_call"}],
+    ["ŚCIGAMY SIĘ!", "LET'S RACE!", {"only": "btn_race"}],
+    ["DALEJ", "NEXT", {"only": "btn_next"}],
+    ["OK", "OK", {"only": "btn_ok"}],
+    ["WYŚCIG DO KEMALA", "RACE TO KEMAL'S", {"only": "race_banner"}],
+    ["START!", "GO!", {"only": "race_go"}],
+    ["Pierwszy pod Kemalem przykleja MLASK", "First at Kemal's slaps the MLASK on", {"only": "st_race"}],
+    ["„Czat, patrzcie. Porsza kontra… to coś.”", "\"Chat, watch this. The Porsza versus… that thing.\"", {"only": "race_say_go"}],
+    ["„Widzisz mnie w lusterku? Nie? No właśnie.”", "\"See me in your mirror? No? Exactly.\"", {"only": "race_ahead"}],
+    ["„Czat! Wyprzedziło mnie to coś! Kemal, sabotaż!”", "\"Chat! That thing just passed me! Kemal, sabotage!\"", {"only": "race_passed"}],
+    ["„Ostatnia prosta! Klej już mam w ręce!”", "\"Home stretch! I've got the glue in my hand!\"", {"only": "race_near"}],
+    ["„Ej! To Porsza, nie autoskooter!”", "\"Hey! It's a Porsza, not a bumper car!\"", {"only": "race_bump"}],
+    ["„Jestem. Czat już wie. Kemal też.”", "\"I'm here. Chat knows. So does Kemal.\"", {"only": "race_home"}],
+    ["CZAT: „kto prowadzi?? bo ja tylko po kebaba”", "CHAT: \"who's winning?? I'm only here for the kebab\"", {"only": "race_chat"}],
+    ["CZAT: „Kebabulo, kierunkowskaz to nie ozdoba”", "CHAT: \"Kebabulo, the indicator isn't decoration\"", {"only": "race_chat"}],
+    ["CZAT: „ten mały jedzie jak słoik w piątek”", "CHAT: \"the small one drives like a słoik heading home on a Friday\"", {"only": "race_chat"}],
+    ["„Ej! Porsza ma czterysta koni, a ty masz… farta. Klej.”", "\"Hey! The Porsza has four hundred horses and you have… dumb luck. Stick it on.\"", {"only": "race_won"}],
+    ["„Porsza pierwsza. Ale spoko, kleimy razem.”", "\"Porsza first. But relax, we stick it on together.\"", {"only": "race_lost"}],
+    ["KEBAB FM: Uwaga, Aleje stoją. Nie przez remont. Przez kebaba.", "KEBAB FM: Heads up, Aleje are jammed. Not roadworks. A kebab.", {"only": "radio"}],
+    ["„Trzydzieści lat kroję. Pierwszy raz płaczę nie od cebuli.”", "\"Thirty years of carving. First time I cry and it's not the onions.\"", {"only": "kemal_cry"}],
+    ["PARAGON", "THE RECEIPT", {"only": "result_title"}],
+    ["ZŁOTY MLASK", "GOLDEN SMACK", {"only": "badge_gold"}],
+    ["KEBAB DLA KAMERY", "KEBAB FOR THE CAMERA", {"only": "badge_cam"}],
+    ["SPRZEDAWCZYK", "SELLOUT", {"only": "badge_sold"}],
+    ["COTAM · DŻEMINI KEBAB: „Przelew wysłany. Ups, czat wyciekł do KEBAB FM.”", "COTAM · DŻEMINI KEBAB: \"Transfer sent. Oops, the chat leaked to KEBAB FM.\"", {"only": "leak"}],
+    ["CO DALEJ?", "WHAT NEXT?", {"only": "next_title"}],
+    ["Miasto już o tobie gada. Na start:\n• Nocny zlot pod Narodowym\n• Rave na Smolnej\n• TESŁO z helikoptera", "The city's already talking about you. Start with:\n• The night car meet by the stadium\n• Rave na Smolnej\n• TESŁO by helicopter", {"only": "next_body"}],
+    ["ZADANIA", "QUESTS", {"only": "btn_quests"}],
+    ["JEŻDŻĘ", "JUST DRIVE", {"only": "btn_drive"}]
+  ],
+  "kemal_window": [
+    ["KEBAB U KEMALA", "KEBAB U KEMALA", {"only": "sign"}],
+    ["PLASK!", "SLAP!", {"only": "plask"}],
+    ["PIONA!", "HIGH FIVE!", {"only": "piona"}],
+    ["STUKNIJ I KLEJ", "TAP TO STICK IT", {"only": "tap_slap"}],
+    ["STUKNIJ: KLEIMY RAZEM", "TAP: TOGETHER", {"only": "tap_five"}],
+    ["TRZYMAJ × BY POMINĄĆ", "HOLD × TO SKIP", {"only": "skip"}],
+    ["KEMAL", "KEMAL", {"only": "name_kemal"}],
+    ["KEBABULO", "KEBABULO", {"only": "name_kebabulo"}],
+    ["ALEJE JEROZOLIMSKIE", "ALEJE JEROZOLIMSKIE", {"only": "r_place"}],
+    ["1 SZT.", "1 PC", {"only": "r_qty"}],
+    ["OCENA KEBABULA", "KEBABULO'S GRADE", {"only": "r_grade"}],
+    ["WYPŁATA", "PAY", {"only": "r_pay"}],
+    ["SZACUNEK", "RESPECT", {"only": "r_respect"}],
+    ["SOS NIE PODLEGA ZWROTOWI", "SAUCE IS NON-REFUNDABLE", {"only": "r_note"}],
+    ["+{n} ZŁ", "+{n} ZŁ", {"only": "r_zl"}],
+    ["MLASK", "MLASK", {"only": "sticker_word"}],
+    ["DALEJ", "NEXT", {"only": "btn_next"}]
+  ],
+  "padel_match": [
+    ["PADEL NA DESCE", "PADEL AT DESKA", {"only": "title"}],
+    ["UDERZ, GDY KÓŁKO SIĘ ZAMKNIE. WYSOKA PIŁKA: SMECZ.", "HIT WHEN THE RING CLOSES. A HIGH BALL: SMASH.", {"only": "hint"}],
+    ["BIEGASZ SAM. LEWY KCIUK CELUJE: W RÓG, GŁĘBOKO, SKRÓT.", "YOU RUN BY YOURSELF. THE LEFT THUMB AIMS: A CORNER, DEEP, A DROP.", {"only": "hint"}],
+    ["LOB NAD PARĄ PRZY SIATCE. SZYBA JEST CZĘŚCIĄ GRY.", "LOB OVER A PAIR AT THE NET. THE GLASS IS PART OF THE GAME.", {"only": "hint"}],
+    ["TWÓJ SERWIS: UDERZ", "YOUR SERVE: HIT", {"only": "serve"}],
+    ["SIATKA", "NET", {"only": "net"}],
+    ["NIE PRZESZŁA", "DIDN'T CROSS", {"only": "short"}],
+    ["ZA DŁUGO: W SZYBĘ", "LONG: INTO THE GLASS", {"only": "long"}],
+    ["W BOCZNĄ SIATKĘ", "INTO THE SIDE FENCE", {"only": "wide"}],
+    ["WINNER!", "WINNER!", {"only": "winner"}],
+    ["POR TRES! ZA KORT!", "POR TRES! OFF THE COURT!", {"only": "over"}],
+    ["AUT", "OUT", {"only": "out"}],
+    ["WRÓCIŁA ZA SIATKĘ!", "IT CAME BACK OVER!", {"only": "back"}],
+    ["PIŁKA UTKNĘŁA", "THE BALL GOT STUCK", {"only": "stall"}],
+    ["PUNKT DLA WAS", "YOUR POINT", {"only": "point_us"}],
+    ["PUNKT DLA RYWALI", "THEIR POINT", {"only": "point_them"}],
+    ["ZŁOTY PUNKT!", "GOLDEN POINT!", {"only": "golden"}],
+    ["GEM DLA WAS!", "GAME TO YOU!", {"only": "game_us"}],
+    ["GEM DLA RYWALI", "GAME TO THEM", {"only": "game_them"}],
+    ["WYGRANA!", "YOU WIN!", {"only": "win"}],
+    ["PRZEGRANA", "YOU LOSE", {"only": "lose"}],
+    ["CZYSTO!", "CLEAN!", {"only": "perfect"}],
+    ["ZA WCZEŚNIE", "TOO EARLY", {"only": "early"}],
+    ["ZA PÓŹNO", "TOO LATE", {"only": "late"}],
+    ["TWOJA!", "YOURS!", {"only": "yours"}],
+    ["WYMIANA ×%d", "RALLY ×%d", {"only": "rally"}],
+    ["PREZES: „RAKIETA NR %d.”", "PREZES: RACKET NUMBER %d.", {"only": "racket"}],
+    ["PREZES: „RAKIETA NR %d. TO WINA STRUN.”", "PREZES: RACKET NUMBER %d. IT'S THE STRINGS.", {"only": "racket"}],
+    ["PREZES: „TO PRZEZ STRUNY.”", "PREZES: IT'S THE STRINGS.", {"only": "strings"}],
+    ["SMECZ!", "SMASH!", {"only": "smash"}],
+    ["PUDŁO", "MISS", {"only": "whiff"}],
+    ["OOOCH!", "OOOH!", {"only": "ooh"}],
+    ["TY", "YOU", {"only": "you"}],
+    ["UDERZ", "HIT", {"only": "hit"}],
+    ["LOB", "LOB", {"only": "lob"}],
+    ["GEMY", "GAMES", {"only": "games"}],
+    ["DOMINIK: „NIE BIEGAJ, USTAW SIĘ!”", "DOMINIK: DON'T RUN, GET IN PLACE!", {"only": "coach"}],
+    ["DOMINIK: „ŚCIANA TO CZĘŚĆ GRY!”", "DOMINIK: THE WALL IS PART OF THE GAME!", {"only": "coach"}],
+    ["DOMINIK: „LOB, KIEDY STOJĄ PRZY SIATCE!”", "DOMINIK: LOB WHEN THEY'RE AT THE NET!", {"only": "coach"}],
+    ["DOMINIK: „NIE MACHAJ. CZEKAJ NA KÓŁKO.”", "DOMINIK: DON'T FLAIL. WAIT FOR THE RING.", {"only": "coach"}],
+    ["PANI BASIA: „PARKING DLA HELIKOPTERÓW OD STRONY WISŁY.”", "PANI BASIA: THE HELICOPTER PARKING IS ON THE RIVER SIDE.", {"only": "basia"}],
+    ["%s I %s KONTRA %s I %s", "%s AND %s VS %s AND %s", {"only": "vs"}],
+    ["JAK GRAĆ", "HOW TO PLAY", {"only": "howto_title"}],
+    ["UDERZ, GDY KÓŁKO ZAMKNIE SIĘ NA PIŁCE: CZYSTO!", "HIT AS THE RING CLOSES ON THE BALL: CLEAN!", {"only": "howto"}],
+    ["ZA WCZEŚNIE: PO SKOSIE. ZA PÓŹNO: PO LINII.", "EARLY: CROSS-COURT. LATE: DOWN THE LINE.", {"only": "howto"}],
+    ["BIEGASZ SAM. LEWY KCIUK CELUJE: W RÓG, GŁĘBOKO, SKRÓT.", "YOU RUN BY YOURSELF. THE LEFT THUMB AIMS: A CORNER, DEEP, A DROP.", {"only": "howto"}],
+    ["WYSOKA PIŁKA: SMECZ. ONI PRZY SIATCE: LOB.", "A HIGH BALL: SMASH. THEY'RE AT THE NET: LOB.", {"only": "howto"}],
+    ["DOTKNIJ: ROZGRZEWKA", "TAP: WARM-UP", {"only": "howto_go"}],
+    ["DOMINIK: „TRZY PIŁKI NA ROZGRZEWKĘ. NIE MACHAJ, CZEKAJ NA KÓŁKO.”", "DOMINIK: THREE BALLS TO WARM UP. DON'T FLAIL, WAIT FOR THE RING.", {"only": "howto_coach"}],
+    ["ROZGRZEWKA %d/%d", "WARM-UP %d/%d", {"only": "warm"}],
+    ["POMIŃ", "SKIP", {"only": "skip"}],
+    ["DOMINIK: „TAK JEST! TO JEST CZYSTO.”", "DOMINIK: THAT'S IT! THAT'S CLEAN.", {"only": "warm_clean"}],
+    ["DOMINIK: „PIĘKNIE. PREZES JUŻ SIĘ POCI.”", "DOMINIK: BEAUTIFUL. PREZES IS SWEATING ALREADY.", {"only": "warm_clean"}],
+    ["DOMINIK: „DOBRZE! JESZCZE BLIŻEJ KÓŁKA.”", "DOMINIK: GOOD! EVEN CLOSER TO THE RING.", {"only": "warm_good"}],
+    ["DOMINIK: „ZA WCZEŚNIE. KÓŁKO JESZCZE SIĘ ZAMYKAŁO.”", "DOMINIK: TOO EARLY. THE RING WAS STILL CLOSING.", {"only": "warm_early"}],
+    ["DOMINIK: „ZA PÓŹNO. KÓŁKO JUŻ BYŁO.”", "DOMINIK: TOO LATE. THE RING HAD CLOSED.", {"only": "warm_late"}],
+    ["DOMINIK: „SPOKOJNIE. JESZCZE RAZ.”", "DOMINIK: EASY. AGAIN.", {"only": "warm_miss"}],
+    ["GRAMY NA SERIO!", "NOW FOR REAL!", {"only": "warm_done"}],
+    ["PREZES: „JA SIĘ NIE ROZGRZEWAM. JA OD RAZU GRAM.”", "PREZES: I DON'T WARM UP. I JUST PLAY.", {"only": "prezes_warm"}]
+  ],
+  "bokiem": [
+    ["„Lena wypadła, słoik ogórków wygrał z jej nadgarstkiem. Dziś Puchar Bokiem na Narodowym. Wchodzisz?”", "\"Lena's out, a pickle jar beat her wrist. Puchar Bokiem at the Narodowy tonight. You in?\"", {"only": "call", "who": "Darek „Bawarka”"}],
+    ["„Bawarka stoi u Mirka bez dyfra, więc jedziesz swoim. Spawany dyfer dostaniesz na wieczór.”", "\"The Bawarka's at Mirek's with no diff, so you're driving yours. You get a welded diff for the night.\"", {"only": "car", "who": "Darek „Bawarka”"}],
+    ["„Pokaż ochronie opaskę. Nie masz? Powiedz, że od Darka.”", "\"Show security your wristband. None? Say Darek sent you.\"", {"only": "gate", "who": "Darek „Bawarka”"}],
+    ["„Spoko. Puchar nie zając, nie ucieknie. Zadzwonię później.”", "\"No worries. The cup's not a hare, it won't run off. I'll call later.\"", {"only": "decline", "who": "Darek „Bawarka”"}],
+    ["„Narodowy otwarty, ochrona już cię zna. Wpadaj pokręcić kółka, wynik zapisują.”", "\"The Narodowy's open and security knows you now. Come and burn some rubber, they keep your score.\"", {"only": "practice", "who": "Darek „Bawarka”"}],
+    ["„Hrabia dalej się puszy na parkingu. Rewanż? Kwalifikacje masz zaliczone.”", "\"Hrabia's still strutting round the car park. Rematch? You've already qualified.\"", {"only": "rematch", "who": "Darek „Bawarka”"}],
+    ["„Nic się nie stało. Jutro druga runda, a dyfer dalej spawany.”", "\"No harm done. Round two's tomorrow and the diff's still welded.\"", {"only": "out", "who": "Darek „Bawarka”"}],
+    ["„Trzymasz: gaz. Stuk-stuk: bokiem. Puszczasz: prosto.”", "\"Hold: gas. Tap-tap: sideways. Let go: straight.\"", {"only": "tip", "who": "Lena"}],
+    ["„Nos w zielonym klinie. Za płytko to jazda, za głęboko to bączek.”", "\"Nose in the green wedge. Too shallow is just driving, too deep is a spin.\"", {"only": "tip", "who": "Lena"}],
+    ["„Za wcześnie puszczasz. Trzymaj, aż nos dotknie zielonego.”", "\"You let go too early. Hold till the nose touches the green.\"", {"only": "retry", "who": "Lena"}],
+    ["„Zaksięgowane! Księgowa na trybunach płacze.”", "\"Banked! The accountant in the stands is crying.\"", {"only": "bank", "who": "Lena"}],
+    ["„Przekładka! Z lewej na prawą jak na Rondzie Dmowskiego.”", "\"Transition! Left to right, like on Rondo Dmowskiego.\"", {"only": "transition", "who": "Lena"}],
+    ["„Ogon przy bandzie, babcia przy telewizorze.”", "\"Tail on the wall, gran glued to the TV.\"", {"only": "zone", "who": "Lena"}],
+    ["„Bączek! Pełne trzysta sześćdziesiąt, gratis.”", "\"A spin! The full three-sixty, on the house.\"", {"only": "spin", "who": "Lena"}],
+    ["„Przed łukiem stuk-stuk, nie w łuku. Łuk nie lubi spóźnialskich.”", "\"Tap-tap before the bend, not in it. Bends hate latecomers.\"", {"only": "warm_kick", "who": "Lena"}],
+    ["„Płytko jak kałuża na Nowym Świecie. Trzymaj dłużej.”", "\"Shallow as a puddle on Nowy Świat. Hold it longer.\"", {"only": "warm_shallow", "who": "Lena"}],
+    ["„Za głęboko! Puść na chwilę, bo zobaczysz trybuny od tyłu.”", "\"Too deep! Let go a moment or you'll see the stands backwards.\"", {"only": "warm_deep", "who": "Lena"}],
+    ["„Niebieska bramka: tam stuk-stuk i zmieniasz stronę.”", "\"The blue gate: tap-tap there and swap sides.\"", {"only": "warm_flick", "who": "Lena"}],
+    ["„Dobra, łapiesz. Teraz na serio, sędziowie już piją kawę.”", "\"Right, you've got it. Now for real, the judges are on their coffee.\"", {"only": "warm_done", "who": "Lena"}],
+    ["„Jest próg! Hrabia już poprawia rękawiczki.”", "\"You're through! Hrabia's already adjusting his gloves.\"", {"only": "quali_pass", "who": "Lena"}],
+    ["„Płytko gonisz, głęboko hamujesz.”", "\"Shallow to catch him, deep to brake.\"", {"only": "chase", "who": "Lena"}],
+    ["„Remis? Sędziowie każą jeszcze raz. Ja bym brała.”", "\"A draw? The judges want one more. I'd take it.\"", {"only": "draw", "who": "Lena"}],
+    ["„Na pudle! Babcia dzwoniła, mówi, że ogórki w słoiku też się cieszą.”", "\"On the podium! Gran called, says even the pickles in the jar are cheering.\"", {"only": "podium", "who": "Lena"}],
+    ["„U nas zimą wszyscy jeżdżą bokiem. Tu jeszcze dają puchar.”", "\"Back home everyone drives sideways in winter. Here they even give you a cup.\"", {"only": "bjorn", "who": "Bjørn"}],
+    ["„Ścinam zakręty jak grzywkę: równo i bez litości.”", "\"I cut corners like a fringe: neat and merciless.\"", {"only": "kaska", "who": "Kaśka „Ścinka”"}],
+    ["„Hrabia jeździ bokiem od urodzenia, ty od dziś. Za mną, tylko nie w zderzak.”", "\"Hrabia's driven sideways since birth, you since today. Follow me, just not into my bumper.\"", {"only": "hrabia_intro", "who": "Hrabia"}],
+    ["„Teraz ty z przodu. Nie hamuj mi przed nosem, to nieeleganckie.”", "\"Your turn up front. Don't brake under my nose, it's ill-mannered.\"", {"only": "hrabia_run2", "who": "Hrabia"}],
+    ["„Przegrałem z seryjnym autem. Nikomu ani słowa. Zwłaszcza moim oponom.”", "\"Lost to a street car. Not a word to anyone. Especially my tyres.\"", {"only": "hrabia_lost", "who": "Hrabia"}],
+    ["„Piękna próba. Puchar zostaje w rodzinie, jak srebra po prababci.”", "\"A lovely try. The cup stays in the family, like great-gran's silver.\"", {"only": "hrabia_won", "who": "Hrabia"}]
+  ],
+  "story_seen": [
+    ["Zapisałem cię na jutro na padla. I na pojutrze. Nie dziękuj.", "I signed you up for padel tomorrow. And the day after. Don't thank me.", {"only": "padel"}],
+    ["Wiszę ci przysługę. Płacę radą: nigdy nie ufaj, że 3 % wystarczy.", "I owe you one. I pay in advice: never trust 3 % to get you there.", {"only": "tesla"}],
+    ["Znam gościa, co robi tu sos. Mówię ci, jak z Berlina.", "I know the guy who makes the sauce here. Like Berlin, I tell you.", {"only": "meet"}],
+    ["Selekcja? Powiedz, że jesteś od Matiego. Nie pomoże, ale powiedz.", "The bouncer? Say you're with Mati. It won't help, but say it.", {"only": "smola"}],
+    ["Woda ciepła! Serio. Prawie. Wskakuj.", "The water's warm! Really. Almost. Jump in.", {"only": "boat"}],
+    ["To ten od kebsa! Ten z MLASKA!", "That's the kebab guy! The one from MLASK!", {"only": "fan"}]
   ]
 }

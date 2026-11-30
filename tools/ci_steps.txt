@@ -6,7 +6,8 @@
 #
 #   quick      no map needed, not even the sector split (game/map/index.json): the quick job has
 #              only what is committed; every code and content change (~8 min together)
-#   smoke      the prebuilt city (the phone's path) and the short map checks (~8 min after the bake)
+#   smoke      the prebuilt city (the phone's path) and the short map checks (~25 min)
+#   smokelong  smoke's three long steps, a shard of their own (finite, lanedrive, drift-quest; ~31 min)
 #   roads      road rules and the runtime drive (full set only)
 #   water      the runtime water check, a shard of its own (full set only)
 #   ground     drape and ground (full set only)
@@ -20,6 +21,7 @@
 
 activity             quick
 architecture         quick
+aviation             landmarks
 barriergates         quick
 barrierlook          quick
 barrierpaths         smoke
@@ -28,6 +30,8 @@ boatrace             quick
 boot                 quick
 boot-run             smoke
 buses                quick
+callcards            quick
+calls-soak           local     slow
 campus               quick
 cassettes            quick
 centralnyramp        quick
@@ -47,6 +51,8 @@ crazy                quick
 credits              quick
 crowds               quick
 cyclehang            roads
+decks                quick
+decks-run            local     slow
 deckxray             smoke
 defiladobelisk       quick
 dekalog              quick
@@ -55,6 +61,10 @@ design               quick
 devflags             quick
 districts            quick
 drape                ground
+drift                quick
+drift-event          quick
+drift-quest          smokelong slow
+drift-run            runs      slow
 drive                roads
 drive-prebuilt       smoke     slow
 drivelog             smoke     slow
@@ -68,11 +78,12 @@ facadekit            quick
 fakes                quick
 fans                 quick
 feedback             quick
-finite               smoke
+finite               smokelong
 first10              quick
 first10-run          local     slow
 firstlife            runs
 fixes                quick
+footroad             quick
 freecam              quick
 gamepad              quick
 gametime             quick
@@ -87,11 +98,14 @@ heightthreads        smoke
 heli                 local     slow
 heliview             quick
 hints                quick
+housetypes           quick
 hud                  quick
 jobplay              quick
 jobs2                quick
 juice                quick
 kebab                local     slow
+kebabstand           quick
+kemalwindow          quick
 kinotour             quick
 kladka               quick
 kukuryznik           quick
@@ -99,7 +113,7 @@ ladder               quick
 landmarks            landmarks
 laneassist           quick
 lanechanges          quick
-lanedrive            smoke     slow
+lanedrive            smokelong slow
 lanedrive-grounded   local     slow
 language             smoke
 life                 quick
@@ -118,6 +132,9 @@ mixer                quick
 models               quick
 monumentmesh         quick
 monuments            quick
+napkin               quick
+nightkit             quick
+nightsync            quick
 objects              quick
 objecttypes          quick
 oldtowndrive         smoke
@@ -131,6 +148,7 @@ pacing               quick
 packs                quick
 padel                quick
 palacelights         quick
+palmtasting          quick
 panelrule            quick
 panelstates          smoke
 parkdetails          quick
@@ -139,11 +157,13 @@ parkmesh             quick
 parodies             quick
 pause                quick
 pause-run            smoke
+phonehub             quick
 photofronts          quick
 places               quick
 placescripts         quick
 placzamkowy          quick
 plain                runs
+playtestroute        quick
 pois                 roads
 police               quick
 police-runs          local     slow
@@ -178,6 +198,7 @@ ride-police          local     slow
 rideplay             quick
 rides                quick
 rivals               quick
+roadlife             quick
 roadprofiles         smoke
 roads                roads
 roadtruth            quick
@@ -205,7 +226,9 @@ steering             quick
 stopassist           smoke
 stops                quick
 stories              quick
+storyarc             quick
 streaming            local     slow
+streamquit           smoke
 streetdetails        quick
 streetmesh           roads
 streetpass           quick
@@ -214,7 +237,11 @@ stuckoffer           quick
 stuckspots           roads
 stuckspots-prebuilt  smoke     slow
 syrenki              quick
+tajny                quick
+tajny-run            local     slow
 tamka                quick
+tapczan              quick
+tapczan-run          local     slow
 tape                 quick
 tapers               quick
 tarasyscreen         quick
@@ -237,5 +264,7 @@ uikit                quick
 water                water     slow
 water-prebuilt       smoke     slow
 wellness             quick
+workerbuild          smoke
 zaglebie             quick
 zamekramps           quick
+zebras               quick

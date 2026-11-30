@@ -16,6 +16,8 @@ extends SceneTree
 ## the same way; the Królewska edge's skins (Dom bez Kantów, the Departament, the unnamed block on
 ## the square's south-east corner) are found and give the buildings under them their stone, and
 ## the unnamed one has no card (so it isn't on the picking grid).
+## Overlaps: no street block, photo-front house or other site may stand inside a landmark's outline
+## (two models of one building) beyond DRESSES_BLOCK and NESTED (2026-11-26).
 ## Prints a line per site, then `check_sites: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_sites.gd
 
@@ -23,9 +25,32 @@ const Landmarks := preload("res://scripts/landmarks.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
-const BUDGET := {"muzeum": 3300, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
+const BUDGET := {
+		"nbp_centrala": 3000,
+		"aktywa": 3000,
+		"cyfryzacja": 3000,
+		"auditorium_maximum": 2750,
+		"radisson_coll": 2800, "atelier": 2950,
+		"muzeum_niepodleglosci": 5000,
+		"muzeum_etnograficzne": 4400,
+		"crown_square": 4000, "crown_tower": 4000, "crown_point": 4000,
+		"wola_center": 5500, "v_tower": 4300,
+		"sienna_center": 3000, "feniks": 2250,
+		"klif": 2900,
+		"prosta_office": 3000,
+		"atrium2": 2800, "mlt_west": 2400, "pereca": 3000,
+		"dosir": 1200, "szpital_praski": 3000,
+		"nik": 5000, "hotel_saski": 5000, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
 		"hotel_kasztel": 400, "hotel_canaletto": 400, "hotel_starowka": 400, "polonia": 1450, "ujazdowski": 1650, "sobieski": 1500,
-		"zamek": 4400, "arkady": 2400, "kino_muranow": 6000, "dekalog_estate": 18000, "inflancka_pools": 1000, "zamkowy": 1800}
+		"zamek": 24500, "arkady": 2400, "kino_muranow": 11000, "intraco": 3000, "dekalog_estate": 18000, "inflancka_pools": 1000, "zamkowy": 2900,
+		"gpxz": 12000, "centrum_praha": 4000, "targowa33a": 3000, "rainbow_center": 2500, "pod_sowami": 3500,
+		"manufaktura_praska": 5000, "na_okrzei": 3500, "polskie_radio": 3000,
+		"dom_poselski": 5000, "stary_dom_poselski": 7000,
+		"rembielinskiego": 2800, "willa_raua": 2000, "dziewulskich": 1600, "pod_karczochem": 2800,
+		"ambasada_wegier": 2800, "leszczynskich": 2800, "szelechowa": 2800, "wielopolskich": 2400,
+		"ministerstwo_sprawiedliwosci": 5000, "witos": 700, "pomnik_ak": 1300,
+		"kancelaria_senatu": 4500, "wolf_nullo": 3000, "karskich": 4500, "lindelfelda": 5500,
+		"prymasowski": 7000, "jablonowskich": 7500, "biskupow_krakowskich": 5000, "archiwum_agad": 8500, "gmach_chemii": 7500, "itc": 5500}  # 8,500: the Kilińskiego wing joined archiwum_agad (spec). itc raised to 5500 for 3D Tiles courtyard industrial hall and skylight strips
 ## The Królewska edge's skins: key -> a point in a building the skin must cover.
 const SKINNED := {"departament": Vector2(-596.0, -702.0)}
 ## Words no card may hold (the hotel's real brand and name).
@@ -76,6 +101,7 @@ func _initialize() -> void:
 	for key: String in BUDGET:
 		_check_site(marks, map, key)
 	_check_skins(marks, data)
+	_check_block_overlaps(marks)
 	map.free()
 	if problems.is_empty():
 		print("check_sites: OK")
@@ -96,7 +122,7 @@ func _centre(flat: Array) -> Vector2:
 
 func _check_zones(marks, data: Dictionary) -> void:
 	for s: Dictionary in marks.sites:
-		if s["key"] in ["muzeum", "metropolitan"] and s.has("skin"):
+		if s["key"] in ["muzeum", "metropolitan", "dosir", "szpital_praski", "atrium2", "mlt_west", "pereca", "cyfryzacja"] and s.has("skin"):
 			problems.append("%s: still a skin site, not a model" % s["key"])
 	var dropped := 0
 	var kept := 0
@@ -109,10 +135,12 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (Rect2(-871.0, -776.0, 11.0, 15.0).has_point(c) and float(bld["h"]) < 7.0) \
 				or (str(bld["c"]) in ["#9cafb3", "#a9adb2"] and Rect2(-870, -1000, 130, 120).has_point(c)) \
 				or (str(bld.get("kind", "")) == "roof" and Rect2(-735, -670, 20, 15).has_point(c)) \
-				or name in ["Zachęta", "Pałac Prezydencki"] \
+				or name in ["Atrium 2", "Mennica Legacy Tower Budynek Zachodni", "Apartamenty Pereca"] \
+				or name in ["Ministerstwo Aktywów Państwowych", "Ministerstwo Cyfryzacji"] \
+				or name in ["Zachęta", "Pałac Prezydencki", "DOSIR \"Prawy Brzeg\"", "Budynek A"] \
 				or (name == "Kościół Świętej Trójcy" and Rect2(-880, -535, 50, 55).has_point(c))
 		var want_keep := (name == "Krzyż Papieski") or (str(bld.get("kind", "")) == "garage" and Rect2(80, 260, 40, 25).has_point(c)) \
-				or name in ["Pałac Potockich", "Teatr Narodowy"] \
+				or name in ["Pałac Potockich", "Teatr Narodowy", "Szpitalny Oddział Ratunkowy", "Przychodnia przyszpitalna"] \
 				or (str(bld.get("kind", "")) == "outbuilding" and Rect2(-735, -610, 25, 15).has_point(c))
 		if want_drop:
 			dropped += 1
@@ -130,6 +158,52 @@ func _check_zones(marks, data: Dictionary) -> void:
 		problems.append("metropolitan: a model centred in its courtyard (the LoD2 run) would stay")
 	if not marks.replaces(Vector2(-720.0, -638.0)):
 		problems.append("wiktoria: a model centred in the hotel's plot (the LoD2 run) would stay")
+	# LoD2 uses each run's bounds centre, including the one across the hospital's curved street wall.
+	for at: Vector2 in [Vector2(803.17, -1771.39), Vector2(347.58, -1947.60)]:
+		if not marks.replaces(at):
+			problems.append("Praga: the LoD2 run at %s would stay" % at)
+	for at: Vector2 in [Vector2(858.58, -1752.24), Vector2(260.32, -1907.82),
+			Vector2(365.94, -1915.01), Vector2(376.35, -1903.09)]:
+		if marks.replaces(at):
+			problems.append("Praga: the neighbouring LoD2 run at %s would be dropped" % at)
+	# LoD2 has separate bounds centres for the mall, parking run and office shaft.
+	for at: Vector2 in [Vector2(-3027.55, -1415.18), Vector2(-2992.78, -1497.99), Vector2(-3030.48, -1514.65)]:
+		if not marks.replaces(at):
+			problems.append("klif: the LoD2 run at %s would stay" % at)
+	for at: Vector2 in [Vector2(-2923, -1368), Vector2(-3050, -1276), Vector2(-2983, -1565), Vector2(-3094, -1224)]:
+		if marks.replaces(at):
+			problems.append("klif: the neighbour at %s would be dropped" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b1095"):
+		problems.append("klif: the old photo front is still registered")
+	if not marks.replaces(Vector2(-379.96, 612.25)):
+		problems.append("aktywa: the ministry LoD2 run would stay")
+	for at: Vector2 in [Vector2(-373.13, 679.1), Vector2(-353.07, 699.29)]:
+		if marks.replaces(at):
+			problems.append("aktywa: the Mercure part at %s would be dropped" % at)
+	# The ministry replaces its LoD2 run and leaves the detached kindergarten's run.
+	if not marks.replaces(Vector2(-1029.83, -498.30)):
+		problems.append("cyfryzacja: the ministry LoD2 run would stay")
+	if marks.replaces(Vector2(-1028.66, -450.56)):
+		problems.append("cyfryzacja: the kindergarten LoD2 run would be dropped")
+	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_238772839"):
+		problems.append("cyfryzacja: the corner tower's street block is missing")
+	# LoD2 run centres from the two named plots and Atelier's attached east core.
+	for at: Vector2 in [Vector2(-1733.0, -288.72), Vector2(-1267.81, -223.2),
+			Vector2(-1287.51, -219.3), Vector2(-1217.76, -226.07)]:
+		if not marks.replaces(at):
+			problems.append("Grzybowska: the LoD2 run at %s would stay" % at)
+	var grzybowska_sites: Array = marks.sites.filter(
+			func(s: Dictionary) -> bool: return s["key"] in ["radisson_coll", "atelier"])
+	for at: Vector2 in [Vector2(-1788.36, -275.10), Vector2(-1206, -255),
+			Vector2(-1198.0, -233.56), Vector2(-1190.32, -213.87),
+			Vector2(-1221.51, -176.68), Vector2(-1276.13, -160.84),
+			Vector2(-1251.02, -270.42), Vector2(-1297.13, -256.16)]:
+		for site: Dictionary in grzybowska_sites:
+			for ring: PackedVector2Array in site["zone"]:
+				if Geometry2D.is_point_in_polygon(at, ring):
+					problems.append("%s overlaps the neighbouring building at %s" % [site["key"], at])
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_b784", "blk_6947575"]):
+		problems.append("Grzybowska: an old front still overlaps a whole-building site")
 	if dropped < 3 or kept < 3:
 		problems.append("the zone test found %d buildings to drop and %d to keep (map changed?)" % [dropped, kept])
 	print("check_sites: zones: %d buildings dropped under the sites, %d neighbours kept" % [dropped, kept])
@@ -151,6 +225,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks._id = k + 1
 	var walls0 := map._wall_faces.size()
 	match key:
+		"nik":
+			marks._build_nik(s)
 		"muzeum":
 			marks._build_muzeum(s)
 		"europejski":
@@ -165,6 +241,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_polonia(s)
 		"ujazdowski":
 			marks._build_ujazdowski(s)
+		"pomnik_ak":
+			marks._build_pomnik_ak()
 		"sobieski":
 			marks._build_sobieski(s)
 		"zamek":
@@ -173,12 +251,126 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_arkady(s)
 		"zamkowy":
 			marks._build_zamkowy(s)
+		"prymasowski":
+			marks._build_prymasowski(s)
+		"jablonowskich":
+			marks._build_jablonowskich(s)
+		"biskupow_krakowskich":
+			marks._build_biskupow_krakowskich(s)
+		"archiwum_agad":
+			marks._build_archiwum_agad(s)
+		"gmach_chemii":
+			marks._build_gmach_chemii(s)
+		"itc":
+			marks._build_itc(s)
 		"dekalog_estate":
 			marks._build_dekalog_estate(s)
 		"inflancka_pools":
 			marks._build_inflancka_pools(s)
 		"kino_muranow":
 			marks._build_kino_muranow(s)
+		"intraco":
+			marks._build_intraco(s)
+		"gpxz":
+			marks._build_gpxz(s)
+		"centrum_praha":
+			marks._build_centrum_praha(s)
+		"dosir":
+			marks._build_dosir(s)
+		"szpital_praski":
+			marks._build_szpital_praski(s)
+		"targowa33a":
+			marks._build_targowa33a(s)
+		"rainbow_center":
+			marks._build_rainbow_center(s)
+		"pod_sowami":
+			marks._build_pod_sowami(s)
+		"manufaktura_praska":
+			marks._build_manufaktura_praska(s)
+		"na_okrzei":
+			marks._build_na_okrzei(s)
+		"polskie_radio":
+			marks._build_polskie_radio(s)
+		"city_gate":
+			marks._build_city_gate(s)
+		"meridian":
+			marks._build_meridian(s)
+		"oxygen":
+			marks._build_oxygen(s)
+		"crown_square":
+			marks._build_crown_square(s)
+		"crown_tower":
+			marks._build_crown_tower(s)
+		"crown_point":
+			marks._build_crown_point(s)
+		"wola_center":
+			marks._build_wola_center(s)
+		"aktywa":
+			marks._build_aktywa(s)
+		"sienna_center":
+			marks._build_sienna_center(s)
+		"klif":
+			marks._build_klif(s)
+		"feniks":
+			marks._build_feniks(s)
+		"prosta_office":
+			marks._build_prosta_office(s)
+		"cyfryzacja":
+			marks._build_cyfryzacja(s)
+		"atrium2":
+			marks._build_atrium2(s)
+		"mlt_west":
+			marks._build_mlt_west(s)
+		"pereca":
+			marks._build_pereca(s)
+		"v_tower":
+			marks._build_v_tower(s)
+		"dom_poselski":
+			marks._build_dom_poselski(s)
+		"stary_dom_poselski":
+			marks._build_stary_dom_poselski(s)
+		"rembielinskiego":
+			marks._build_rembielinskiego(s)
+		"willa_raua":
+			marks._build_willa_raua(s)
+		"dziewulskich":
+			marks._build_dziewulskich(s)
+		"pod_karczochem":
+			marks._build_pod_karczochem(s)
+		"ambasada_wegier":
+			marks._build_ambasada_wegier(s)
+		"leszczynskich":
+			marks._build_leszczynskich(s)
+		"szelechowa":
+			marks._build_szelechowa(s)
+		"wielopolskich":
+			marks._build_wielopolskich(s)
+		"ministerstwo_sprawiedliwosci":
+			marks._build_ministerstwo_sprawiedliwosci(s)
+		"witos":
+			marks._build_witos(s)
+		"kancelaria_senatu":
+			marks._build_kancelaria_senatu(s)
+		"wolf_nullo":
+			marks._build_wolf_nullo(s)
+		"karskich":
+			marks._build_karskich(s)
+		"lindelfelda":
+			marks._build_lindelfelda(s)
+		"radisson_coll":
+			marks._build_radisson_coll(s)
+		"atelier":
+			marks._build_atelier(s)
+		"hotel_saski":
+			marks._build_hotel_saski(s)
+		"nbp_centrala":
+			marks._build_nbp_centrala(s)
+		"muzeum_niepodleglosci":
+			marks._build_muzeum_niepodleglosci(s)
+		"auditorium_maximum":
+			marks._build_auditorium_maximum(s)
+		"muzeum_etnograficzne":
+			marks._build_muzeum_etnograficzne(s)
 		"hotel_kasztel", "hotel_canaletto", "hotel_starowka":
 			marks._build_hotel(s)
 	marks._id = 0
@@ -225,6 +417,72 @@ func _check_card(key: String, card: Array) -> void:
 	for word: String in DENY:
 		if (" ".join(card)).to_lower().contains(word):
 			problems.append("%s: its card names %s" % [key, word])
+
+
+## Landmarks over another model of their building (found 2026-11-26, the Ufficio Primo pilot): a
+## street block's model stood in the new site's outline and drew its own dome and windows over it,
+## in both city paths, and no single-site check saw it (the turntable builds the site alone). The 17
+## older pairs were looked at in the city on 2026-11-26: where the landmark is the better model the
+## block went to `_find_blocks`'s skip list (LM_BLOCKS, like CM_BLOCK, MP_BLOCK and UP_BLOCK); where
+## the block is better the tower builds only its sign on it (TOWERS `on_block`). What is left draws
+## on top of the block by design: the landmark is dress over the block's mass (its spec says so).
+const DRESSES_BLOCK := ["blk_25844922 torwar", "blk_2250406 dom_chlopa"]
+## Other sites inside a landmark's outline that are one scene by design (a statue on its square, a
+## barge in its dock, a church in its precinct), as "guest host".
+const NESTED := ["barka_kaskada kaskada", "kaskada barka_kaskada", "bulwary_bary kopernik",
+		"church_bazylianie church_cerkiew", "eon41 flisac", "flisac eon41", "rynek syrenka", "syrenka rynek",
+		"zygmunt zamkowy"]
+
+
+func _ring_centre(zone: Array) -> Vector2:
+	var c := Vector2.ZERO
+	var n := 0
+	for z: PackedVector2Array in zone:
+		for q in z:
+			c += q
+			n += 1
+	return c / maxf(n, 1)
+
+
+## The model site (not a skin, a street block or photo fronts) whose zone holds `c`, other than `guest`.
+func _host_at(marks, c: Vector2, guest: Dictionary) -> Dictionary:
+	for s: Dictionary in marks.sites:
+		if s == guest or s.has("block") or s.has("skin") or not (s["box"] as Rect2).has_point(c):
+			continue
+		for z: PackedVector2Array in s["zone"]:
+			if Geometry2D.is_point_in_polygon(c, z):
+				return s
+	return {}
+
+
+## Two models of one building (z-fighting walls, two roofs): a street block, a house's photo fronts or
+## another landmark whose outline's centre lies in a landmark's zone. A street block under a tower
+## that leaves its body to it (`on_block`), dress over a block and the NESTED scenes pass.
+func _check_block_overlaps(marks) -> void:
+	var counts := {"block": 0, "fronts": 0, "site": 0}
+	for b: Dictionary in marks.sites:
+		if b.has("skin") and not b.has("fronts"):
+			continue  # a skin only colours what stays: no geometry of its own
+		var kind := "block" if b.has("block") else ("fronts" if b.has("fronts") else "site")
+		var c: Vector2 = _ring_centre([b["raw"]]) if b.has("block") else _ring_centre(b["zone"])
+		var s := _host_at(marks, c, b)
+		if s.is_empty():
+			continue
+		var pair := "%s %s" % [b["key"], s["key"]]
+		if kind == "block" and (s.get("tower", {}) as Dictionary).has("on_block"):
+			continue
+		if pair in DRESSES_BLOCK or pair in NESTED:
+			continue
+		counts[kind] += 1
+		match kind:
+			"block":
+				problems.append("%s stands in %s's outline: two models of one building (skip the block in fronts.gd LM_BLOCKS, or `on_block` for a tower)" % [b["key"], s["key"]])
+			"fronts":
+				problems.append("%s (photo fronts) stand in %s's outline: two models of one building (drop the house from photo_fronts.json)" % [b["key"], s["key"]])
+			_:
+				problems.append("%s stands in %s's outline: two models of one building (or add the pair to NESTED)" % [b["key"], s["key"]])
+	print("check_sites: overlaps: %d blocks, %d photo fronts, %d sites over a landmark (%d dress a block, %d nested by design)" % [
+			counts["block"], counts["fronts"], counts["site"], DRESSES_BLOCK.size(), NESTED.size()])
 
 
 ## The Królewska edge: each skin site is found, gives the building at its point its own colours

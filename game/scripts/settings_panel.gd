@@ -35,6 +35,7 @@ signal closed
 
 const UiKit := preload("res://scripts/ui_kit.gd")  # the one look (docs/design/ui-kit.md)
 const Lang := preload("res://scripts/lang.gd")  # one language at a time
+const KebabStand := preload("res://scripts/kebab_stand.gd")  # the auto-pour heading's words
 const ACCENT := UiKit.GOLD
 const INK := UiKit.INK
 const SUB := UiKit.SUB
@@ -115,7 +116,8 @@ const CAMERA_VIEW := [["Normalny", "Normal"], ["Z góry", "Top"], ["Z lotu", "Ae
 ## grades.gd SETTING, in its order.
 const GRADE := [["Natura", "Natural"], ["Neon", "Neon"], ["Klasyk", "Classic"]]
 ## F (2026-11-07): the camera's angle over the ground, follow_camera.gd PITCHES (30° the default).
-const ANGLE := [["30°", "30°"], ["40°", "40°"], ["50°", "50°"]]
+## F 2026-11-24: a fourth choice, straight down (main.gd `top_down`, the same view as DEV's "Z góry").
+const ANGLE := [["30°", "30°"], ["40°", "40°"], ["50°", "50°"], ["Z góry", "Top"]]
 ## Loop 2b: frames per second (settings.gd FPS: 60, 30) and the benchmark button.
 const FPS := [["60 płynnie", "60 smooth"], ["30 bateria", "30 battery"]]
 ## H1: the Realnie switch on the DEV page (settings.gd `handling`: 0 off, 1 the car with weight);
@@ -168,6 +170,8 @@ var notebook_page: Control
 var notebook_eggs: Node
 var notebook_tape: Node
 var notebook_kadr: Node
+## The napkin (napkin.gd), the notebook page's LISTA section once chapter 1 has handed it over.
+var notebook_napkin: Node
 var _title: Label
 var _subtitle: Label
 var _subtitle_en: Label
@@ -323,6 +327,7 @@ func _build() -> void:
 	# Two pickers in one row: narrower buttons (still over 44 pt) keep the card's width.
 	for b: Button in _groups["angle"]:
 		b.custom_minimum_size.x = touch * 1.05
+	(_groups["angle"][ANGLE.size() - 1] as Button).custom_minimum_size.x = touch * 1.5
 	for b: Button in _groups["grade"]:
 		b.custom_minimum_size.x = touch * 1.6
 	# Step 4: the preset (Auto, Battery, Best, or Custom) and ZAAWANSOWANE for the level, the frame
@@ -355,7 +360,8 @@ func _build() -> void:
 		_level(sound[0], l[0], l[1], l[2])
 
 	# DOSTĘP · Access (access.gd).
-	var access := _page(body, 2)
+	# A third column for the stand's auto-pour (kebab_stand.gd): a fourth row would make the page too tall.
+	var access := _page(body, 3)
 	_heading(access[0], "Duży tekst", "Larger text (after restart)")
 	_segments(access[0], "text_large", ON_OFF)
 	_heading(access[0], "Spokojny obraz", "Calm: no flashing or shaking")
@@ -368,6 +374,9 @@ func _build() -> void:
 	_segments(access[1], "stop_assist", ON_OFF)
 	_heading(access[1], "Dla leworęcznych", "Left-handed: pedals on the left")
 	_segments(access[1], "left_handed", ON_OFF)
+	var auto_pour: Array = KebabStand.say("setting_auto_pour")
+	_heading(access[2], str(auto_pour[0]), str(auto_pour[1]))
+	_segments(access[2], "auto_pour", ON_OFF)
 
 	# OGÓLNE · General (step 3): the language, the stats, the credits and the tips (were on DŹWIĘK).
 	var general := _page(body, 2)
@@ -428,6 +437,7 @@ func _build() -> void:
 	notebook_page.eggs = notebook_eggs
 	notebook_page.tape = notebook_tape
 	notebook_page.kadr = notebook_kadr
+	notebook_page.napkin = notebook_napkin
 	body.add_child(notebook_page)
 	_pages.append(notebook_page)
 	notebook_page.size = notebook_page.custom_minimum_size
@@ -633,7 +643,7 @@ func _dev_page(body: Control) -> Control:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true  # the pad's focus brings the rows below into view
 	body.add_child(scroll)
-	var dev := _rows(scroll, [2, 2, 2, 2, 2, 1])
+	var dev := _rows(scroll, [2, 2, 2, 2, 2, 2])
 	_pages[_pages.size() - 1] = scroll
 	_heading(dev[0], "Kamera za autem", "Camera follows the car")
 	_segments(dev[0], "camera", CAMERA)
@@ -659,6 +669,14 @@ func _dev_page(body: Control) -> Control:
 		close()
 		changed.emit("bench", 1))
 	perf_row.add_child(bench)
+	# Bokiem na Narodowym's grey box (drift_stadium.gd, critique-drift.md 4): the drift practice on
+	# the stadium floor, so F can hold it on the phone before the quest exists.
+	var drift := _word_button("BOKIEM", "DRIFT")
+	drift.name = "drift"
+	drift.pressed.connect(func():
+		close()
+		changed.emit("drift", 1))
+	perf_row.add_child(drift)
 	# F 2026-11-20: Promo Mode (promo_mode.gd): framing tools for the trailer and the Reels.
 	_heading(dev[7], "Tryb promo", "Promo mode")
 	_segments(dev[7], "promo", ON_OFF)
@@ -673,7 +691,10 @@ func _dev_page(body: Control) -> Control:
 	_heading(dev[10], "Pora dnia", "Time of day")
 	_segments(dev[10], "time", TIME)
 	_groups["time"][3].visible = false  # F 2026-11-19: no Live, the game runs its own clock (time_of_day.gd)
-	for key: String in ["camera", "zones", "soft_fences", "perf", "promo", "test_device"]:
+	# F 2026-11-26: the new opening (tajny_klient.gd) instead of the guide, on a fresh save from the next launch.
+	_heading(dev[11], "Tajny klient (nowy start)", "Secret customer (new start)")
+	_segments(dev[11], "tajny", ON_OFF)
+	for key: String in ["camera", "zones", "soft_fences", "perf", "promo", "test_device", "tajny"]:
 		for b: Button in _groups[key]:
 			b.custom_minimum_size.x = touch * 1.05
 	return scroll

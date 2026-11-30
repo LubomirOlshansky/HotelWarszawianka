@@ -4888,6 +4888,25 @@ lines, symbols and ribbons past a free end are not clipped by FOOT_PAD), walls c
 `tools/bus_stops.py`, bake_street_details, bake_park_details, bake_sectors. retarget_graph: past a free end an
 edge keeps its median lane where it was (a centred, widened edge put the northbound inner lane on the Metro
 Świętokrzyska platform's edge: check_drive found 13 car/bus hits). street_pass records unchanged.
+
+**Marszałkowska at ul. Widok (F, 2026-11-25).** Road design area `widok` (docs/roads/widok.json): the
+northbound carriageway from Rondo Dmowskiego's ring (s 0) to 3 m short of the Złota stop line (s 77),
+measured on the map's own OSM kerbs (the GUGiK ortho was not reachable from the cloud). Main had OSM's
+area:highway=yes polygon: the taxi bay ending in a 2.5 m kerb step, the north corner a box round the old
+crossings, a 5 m gap in the tram-side kerb, 20 m without lines, Widok's link starting on the middle line.
+Now three lanes (T, T, TR arrows at s 18 and 33), the 2.35 m taxi bay closing over 5 m before the corner,
+one R 6.7 kerb return and R 3 on the north corner, the zebra (4 m) and cycle crossing across Widok, the
+tram-side edge line, and the first section's lines meeting main's at the seam (no line jog). road_design.py
+(opt-in, the other areas' output unchanged): the designed mouth (opening keys `radii`, `reach`, `xings`,
+`graph`: returns met on the street's actual kerb, the side road's own asphalt and kerbs out to `reach`,
+crossings across it, MouthCut and Orphans clearing the old kerbs there, `retarget_mouths` redrawing the
+side road's link from the kerb lane round the return with s0 where it has turned MOUTH_TURN 0.75 rad),
+street `edge_lines` and `arrows`, area `path_clear` (a footway hugging a designed kerb moved out to it).
+New check `tools/check_foot_on_road.py` (verify `footroad`): footway metres whose walking band
+(pedestrians.gd, 0.3 w aside + 0.25 m) reaches past a kerb onto carriage or a drawn ribbon, more than
+3 m from a crossing: main 9849 m on 398 footways, now 9820 m on 397 (the junction 36 → 7 m, the 7 on the
+southbound side). Map counts unchanged; road_truth unchanged (R3 255, R6 83, R8 56); street_pass
+marszalkowska-centrum 78 → 80 (not re-recorded).
 | Vertices (`count_vertices.gd`) | 18.70 M (meshes 11.50, instances 7.20) | 19.70 M (12.15, 7.55): +1.00 M, the extension's (0.96 M a km²); LoD2 in the box 1,549,362 → 1,548,197 vertices |
 | Probe draw calls (spawn, river, zoomed out, helicopter; 3D main / shadow) | 137, 104, 150, 220 (58/38, 36/25, 66/40, 111/74) | 138, 104, 151, 224 (58/38, 36/25, 66/41, 112/76): the city +0 (the helicopter view with `--no-traffic` 102/68 both); one more car or tram in view |
 | Probe over Rondo Radosława (`--at=-2833,-2292 --heading=60 --heli --size=150`; the car on Jana Pawła II `--at=-2790,-2200 --heading=340`) | (the map's edge) | 203 (100/68), 115 (46/28): inside the helicopter's 224 |
@@ -6030,6 +6049,9 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--ride=N` | loop 2d-1: Podwózka ride N's request, the car on the road 60 m before its passenger (the same N gives the same ride; with `--ride-quirk=river` or `zone` the passenger is picked near river spot / park N, so the leg fits); with `--autopilot` it is accepted after 2 s and driven |
 | `--ride-quirk=river\|zone\|oldtown\|rechotka\|reroute` | loop 2d-1: force the ride's quirk (`oldtown` becomes `zone` on today's map; `rechotka`, the Frogs turn: in the random pool since loop MW-2) |
 | `--crawl-call` / `--crawl-route=ID` / `--crawl-group=ID` / `--crawl=0` / `--crawl-log` | 2026-11-07: the bar crawl (bar_crawl.gd): the group rings a second in at any hour, that route (`klasyczna`, `nad_woda`, `odwazni`, `praga`) or group (`panienski`, `kawalerski`, `sesja`, `wdrozenie`), none of it, the `crawl:` log lines; with `--autopilot` the call is answered, accepted and driven (the whole crawl by itself: verify step `crawl-run`) |
+| `--tapczan=in` / `--tapczan=taps` / `--tapczan=pong[:RIVAL]` / `--tapczan=pour:ID` / `--tapczan=drunk` / `--tapczan=0` / `--tapczan-log` | 2026-11-24: THE TAPCZAN (tapczan.gd): straight into the pub's room; `taps`: straight in with the TAP LIST open (shots); straight in, a pint and a self-playing beer pong game against the first rival (2026-11-25: `pong:office`, `pong:first` for the others), then out to the tipsy drive (verify step `tapczan-run`); `pour:ID` (2026-11-25): straight in and one beer ID of data/tapczan.json "taps"; the tipsy minute at once; none of it; the `tapczan:`, `pong:` and (2026-11-25) `tipsy:` log lines: the pill with its distance, each pour with the wallet, the pong's pay with the wallet before and after, the spell every 10 s, the map mark and QUESTS entry at the join (docs/PLAYTEST.md P22). Put the car at the door with `--at=-778,-41` |
+| `--drift=osemka` / `--drift=osemka:bot` / `--drift=osemka:pose:H:B` / `--drift=0` | 2026-11-27: Bokiem na Narodowym, the grey box (drift_stadium.gd, docs/design/critique-drift.md section 4): straight into the drift practice on the stadium floor (Ósemka) a second after the city is built (the same as the DEV page's BOKIEM button); `bot`: the decent bot (drift_bot.gd) drives every run (verify step `drift-run`, shots with smoke and marks); `pose:H:B`: the car stands still at the first point of the line whose course is H° (rotation.y) with B° of slip on the bend's side, for the wedge's shots (change 4: 20, 40, 60° at 0, 90, 180, 270°); a last `:top` starts in WIDOK Z GÓRY (`--drift=osemka:pose:0:40:top`); `:wide` (2026-11-27, PR 2) frames the whole stadium from the iso side for shots of the venue (pitch 30°, view 150 m; with `:top` from above, 200 m), e.g. `--drift=osemka:bot:wide`; `0`: none. Any of them logs `drift:` lines (the visit, each bank, loss, zone and flick, `run over: total N (linia, kat, styl) ...`, and the frame's draw calls, live puffs and marks once 6 s into a run; PR 2 adds the level and its smoke cap, crowd and flames) |
+| `--drift=quest` / `--drift=quest:bot` / `--drift=final:bot` | 2026-11-27: Bokiem na Narodowym PR 3, the side quest (drift_event.gd, docs/design/drift-narodowy.md 0b.5, critique-drift.md 7, 8, 11): `quest` forces the gate open (no night meet needed) and Darek rings 1.5 s after the city is built; `quest:bot` plays the whole quest by itself: the call and the offer answered (the kit's autopilot taps), the car put in the gate's ring at "Parking pod Narodowym" a second later, the warm-up, qualifying and the final driven by the decent bot, every stadium card pressed (PONÓW up to twice on a short run, WYJDŹ on a lost final), ending with `drift: quest over: won|lost|out, paid N zł, qualifying N runs (best N, cut N), final N to N` (verify step `drift-quest`); `final:bot` the same as a rematch, straight to the final (shots of the tandem). Logs `drift:` lines for the call, the gate, the warm-up, each qualifying run, each final run (`final: run N over: you N, Hrabia N (contacts, gifts, close s)`) and the tandem's words (`tandem: close|contact|away|gift`) |
 | `--passenger=normal\|believer\|hurry\|detour` | loop 2d-1: force the passenger type (loop MW-2: `detour` asks for a Frogs stop, +½ star once) |
 | `--ride-story=ID\|none` | 2026-11-07: that story passenger (`data/taxi_stories.json` id) on the rides, or `none` for the old chat |
 | `--ride-answer=0\|1` | 2026-11-07: the autopilot's answer to the story passenger's question (default 0) |
@@ -6062,11 +6084,12 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--resume=x,z[,heading]` | save and resume: a kept spot in memory (the title forced on; with `--nosave` the resume path without a real save) |
 | `--time=live` | v0.9: the real sun for the device's clock (TIME's fourth mode) |
 | `--clock=HH:MM` / `--date=YYYYMMDD` | start Live's clock at that Warsaw time (and date; default today); loop MW-3: with a fixed look (`--time=night --clock=01:00`) the game clock starts there, the look stays |
+| `--night-share=h,w,s` | the night clock pinned: the share of homes, work and shops windows lit (`0.55,0.3,0.8` is the Evening, `0.06,0.03,0.15` 03:00); without it a fixed look with no `--clock=` and Promo Mode pin the Evening, `--clock=` and the game clock follow the hour and the weekday (night build plan, B0) |
 | `--game-clock` | F 2026-11-19: run the game clock in a test run (a normal launch always does): 30x (pacing.json time.speed), the sun by the date (`--date=`, else this week's Friday), the long golden hour; `--time=` / `--clock=` set where it starts |
 | `--weather=clear\|rain` | start dry or in the rain (default clear) |
 | `--perf` | show the performance overlay (loop 2e: four lines: fps, frame time, worst, cap · CPU process + physics + draw, GPU, memory · draw calls by pass · objects, triangles) |
 | `--quality=auto\|low\|medium\|high\|ultra\|experimental` | the quality for this run (not saved; loop G1: default Auto, the level `tiers.gd` picks for the device; 0–3 are Low–Ultra; `experimental`/`exp`/`max` by name only, F 2026-11-10: Ultra plus the trailer's extras; saved from Settings since 2026-11-19, with a guard that falls back to Ultra once after a launch that never got going; since 2026-11-20 it is Max, every extra at the x2 image, and the screen's own pixels are `--gfx=full=true` or Settings → Obraz Pełny on any level) |
-| `--gfx=key=value,...` | per-option overrides on top of the quality level, for this run (perf thread 2026-11-19, `tiers.gd value`/`parse_overrides`): any key of `Tiers.QUALITY` (`shadows`, `shadow_size`, `soft` 0-5, `small_shadows`, `reflect`, `glow`, `rain`, `traffic`, `people`, `tree_limbs`, `fine_trees`, `panel_holes`, `step`, `budget`, `full`, `msaa` 0/2/4/8, `aniso` 0-16, `lod`) plus `scale`, the image's exact screen pixels per image pixel. The bench card's quality line names them |
+| `--gfx=key=value,...` | per-option overrides on top of the quality level, for this run (perf thread 2026-11-19, `tiers.gd value`/`parse_overrides`): any key of `Tiers.QUALITY` (`shadows`, `shadow_size`, `soft` 0-5, `small_shadows`, `reflect`, `glow`, `rain`, `traffic`, `people`, `tree_limbs`, `fine_trees`, `panel_holes`, `screen_fx` (Low false: the tipsy drive's screen pass off), `step`, `budget`, `full`, `msaa` 0/2/4/8, `aniso` 0-16, `lod`) plus `scale`, the image's exact screen pixels per image pixel. The bench card's quality line names them |
 | `--mac` / `--mac=off` | Mac step 1 (2026-11-20, `mac_mode.gd`): the rules of the iPhone app on a Mac on any computer, or off on one: Auto Ultra (High on a base M1 / M2), the image x2 inside 2 MP (Low / Medium x3) with MSAA 4x from High up, the HUD at least the window's height / 600 px a point, and a letter, arrow or space key hides the touch pads (a touch or click brings them back). Every launch logs `mac: on/off · OS · model · GPU`. `--gfx=` still wins |
 | `--model=ID` | loop G1: pick Auto's level as if on that device (`--model=iPhone12,1` is the iPhone 11: High; since loop G1b Auto draws it sharp, 1792×828 ×1, and 896×414 ×2 in the fallback; `iPhone17,2` the Pro Max: Ultra) |
 | `--last-session=struggled\|calm` | loop G1b: start Auto as if the last session at the sharp image struggled (this launch is the ×2 fallback) or was calm (the sharp image), whatever the settings file says; nothing of it is written. The `quality:` lines say what Auto picked and why (`quality: Auto→High ×1 sharp (iPhone12,1) · image 1792x828`, `quality: Auto→High ×2 fallback (last session: GPU extras down 74 s of 410) · …`) |
@@ -6131,6 +6154,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--trend-day=N` | loop MW-4: the Wiralek cycle's day number (0 = slot 1 on day 1, slot 2 on day 3, slot 3 on day 5; 88 = all three on day 1) instead of Live's date or the session's |
 | `--trend-job[=1\|2\|3\|4\|5\|6\|7\|8]` | loop MW-4: start by that Wiralek slot (1 Plac Zbawiciela, 2 Chmielna, 3 Tamka; 4: PISTACJA's "Limitka" drop job, whatever the clock; 5: PADELNIA's "Czwarty"; 6: Mrożulo's van parked by the car near KUKŁA on Nowy Świat with his "Mlask" request, docs/design/gaulle-and-food-hype.md G5; 7: the DESKA padel call; 8: Mrożulo's "Dżemini" call, the car by DŻEMINI KEBAB on Świętokrzyska, G5b) with its request offered; with `--autopilot` accepted and driven (Mlask: the review card closes by itself); implies `--trend-log` |
 | `--dzemini` | G5b: Mrożulo's MLASK already on DŻEMINI KEBAB (its queue for good, the sticker on its wall), the car by the shop; implies `--trend-log` (docs/design/gaulle-and-food-hype.md G5b) |
+| `--tajny[=palm\|race\|0]` | The Tajny klient opening (tajny_klient.gd, F 2026-11-26) on whatever the DEV setting: Kebabulo calls 2 s in; `=palm` the order made and the car at the Palm's kerb; `=race` the tasting done and the race back to KEBAB U KEMALA on; `=0` off. No title |
 | `--night-hub` | night-buses loop: a gathering of night buses at Dworzec Centralny now, whatever the time (with `--time=night`, the N signs too); its buses park at their bays at once |
 | `--train=X,Z[,K]` | railway T1 (docs/design/railway.md): a train put on the track nearest that point at the start, rolling on (shots); K picks its kind (trains.gd KINDS: 0 Koleje Mazowe, 1 SKiM, 2 the long-distance one) |
 | `--old-tram` / `--old-tram=follow` | vintage-tram loop: the old two-car set now, on the track nearest the car, whatever the time (it stays); `=follow`: and the car (no collisions) kept 22 m behind its tail, so the view goes with it and E39's 300 m count runs |
@@ -6154,6 +6178,13 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--bus-log` | night-buses loop: print `buses:` lines: the hub's bays and stops, each gathering and ring bus, the car at the ring, the race to the Palm, each honk and called bus, the stop lines, a summary every 20 s |
 | `--crash=now` / `--crash=X,Z` / `--crash=on` / `--crash=0` | crash scenes (`crash_scenes.gd`): a scene now 45-130 m ahead of the car (shots; it may be in view), or on the fitting road nearest X,Z; `on`: the 3-5 minute timer in a test run too (it runs in a normal launch only); `0`: none |
 | `--crash-log` | crash scenes: print `crash:` lines: the first scene's wait, each scene (where, street, lane, vehicles, distance, life), the radio line, every bubble line, each clear and the next wait |
+| `--crash=taxi` | crash scenes: a taxi check (kontrola taksówki) now 45-130 m ahead of the car instead of a crash |
+| `--crash=tow` / `--crash=tow,X,Z` (`taxi,X,Z` too) | crash scenes: an Odholowanie (a laweta loading a car off the pavement) now 45-130 m ahead of the car (or on the fitting road nearest X,Z) instead of a crash; it loads when the car comes within 50 m |
+| `--wedding=now` / `--wedding=on` / `--wedding=0` | road life (`road_life.gd`, 2026-11-26): a wedding convoy starts 2 s in, 50-70 m ahead on the player's road; `on`: its timer in a test run too (normal launch only otherwise, 12:00-21:00); `0`: none |
+| `--elka=X` | road life (`traffic.gd`): that share (0-1) of the band's cars are a driving school's Elka (default 0.025 in a normal launch, none in a test run) |
+| `--crash=delivery` / `--crash=sober` (also `KIND,X,Z`) | crash scenes: a courier's van on its hazards / a sobriety check ahead now (the check at any hour) |
+| `--ambulance=now` / `--ambulance=fire` / `--ambulance=on` / `--ambulance=0` | road life (`road_life.gd`): an ambulance on a call starts 2 s in, 40-60 m behind the car (it may be in view); `fire`: the same with every run a fire engine; `on`: the 2.5-5 minute timer in a test run too (it runs in a normal launch only); `0`: none |
+| `--road-log` | road life: print `road:` lines: each ambulance (lane, hospital, distance), in its way, blocking, thanks, hits, its end; each "Zielone!" honk |
 | `--boat-race`, `--boat-race=call` | boat race (`boat_race.gd`): Szymek rings now, whatever the time |
 | `--boat-race=race` | boat race: the car at the start pontoon and straight onto the grid (3-2-1) |
 | `--boat-race=auto` | boat race: as `race`, with the player's boat driven by the rivals' driver (the shots and the full-race probe) |
@@ -6172,8 +6203,11 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--rave-call` | secret rave (`rave.gd`): LEKTI's break-in on MORDOR FM now (with his voice) and Ziomek rings a second later, whatever the time |
 | `--rave-smola` | secret rave: Ziomek rings now for the club night at Smoła (the door's three questions, then the room) |
 | `--rave-club` | secret rave: straight into Smoła's cutaway room (option A: the jungle, the DJ, the dancers, the lights, TAŃCZ, PATIO and WYJDŹ) |
+| `--decks` | Za deckami (`decks_match.gd`, `club.gd`): straight into a DJ set in Smoła's room (it sets `--rave-club` too; the set starts 1 s after entering, once a run) |
+| `--decks-bot=perfect\|mid\|poor\|none` | Za deckami: a bot plays the set (`decks_sim.gd`'s bots), the view closes itself 2.5 s after the receipt |
+| `--decks-log` | Za deckami: `decks:` lines (the start and its tracks, each mix's grade, `decks: over: <TIER> avg <x> paid <zł>/<respect>`, a frame note 3 s into the set). Verify step `decks-run` |
 | `--padel-match[=HOUR]` | arcade padel (padel_match.gd): straight onto the DESKA court at HOUR (default 12; 20 is the floodlit night), the match plays itself, the game quits at its end |
-| `--padel-log` | arcade padel: one line per point, the match's in and out |
+| `--padel-log` | arcade padel: one line per point, the match's in and out, each of your taps (ring ms left) and hits (err ms in game time, clean, clean total) |
 | `--shisha-call` | shisha night (shisha.gd): Ivan rings now (ODBIERZ, then JADĘ!). With `--autopilot` the whole night plays itself: the call and the offer taken, the drive to Ivan, the courts and the lounge, the evening inside, both drop-offs, the result card (`--shisha-log`: `shisha: done: smoke, score N, +N zł +N respect`). Verify step `shisha-run` |
 | `--shisha-meet` | shisha night: the car at Ivan's kerb in 19. Dzielnica, Ivan gets in, on to Bogdan at the Żelazna court |
 | `--shisha-door` | shisha night: both friends in, the car 25 m up Emilii Plater from the lounge's kerb, facing the entrance's teal kerb ring and gold door ring |
@@ -6377,3 +6411,15 @@ triangle budget are stated, S3 the parts table has the columns id, shape, size, 
 material, feature, at least one row, every cell filled and unique ids, S4 the budget is within
 L1 1,500 / L2 3,000 / L3 8,000 unless the spec names an "exception". `--selftest` runs its own
 cases (also in the verify step); `check_spec.py FILE.md` checks one file. No spec is checked in yet.
+
+**S5, the 3D shape check (F, 2026-11-28).** Gdański Business Center kept an invented slanted
+crown and dressed the neighbouring stone house as its own; Apartamenty Murano stood as 47 m
+slabs where the view shows 26 m blocks with towers on their ends. The cause: the 3D view was a
+step to look at, the Massing section only had to be non-empty, and a refit inherited the old
+massing. Now the Massing section must hold `3D check: FILE_top.png YYYY-MM-DD` and a volumes
+table (`volume | map | 3D view | verdict`, verdict match / fixed / differs / not ours).
+`tools/massing_parts.py X0,Z0,X1,Z1 [--heights[=FILE.png]]` prints the map side: every mapped
+part in the zone, whether LoD2 covers it or its height is only an OpenStreetMap tag, and with
+`--heights` the LoD2 roof levels inside each part (one outline with a 26 m and a 47 m level is
+two volumes). Specs older than the rule are listed in `tools/spec_massing_legacy.txt` (it only
+shrinks); `check_spec.py --changed=REF` (CI on pull requests) fails a changed spec still on it.

@@ -34,7 +34,9 @@ const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "qu
 		"v_not_yet", "v_no_start", "v_on_request", "v_found", "f_done", "f_reward", "f_where", "f_with",
 		"f_when", "f_nearest", "f_stake", "f_skill", "f_turf", "f_found", "v_rival_won", "v_rival_open",
 		"v_rival_locked", "col_districts", "col_districts_about", "col_syrenki", "col_syrenki_about",
-		"col_tapes", "col_tapes_about", "col_places", "col_places_about"]
+		"col_tapes", "col_tapes_about", "col_places", "col_places_about",
+		"story_head", "story_head_done", "v_arc_next", "v_arc_later", "v_arc_gold", "v_arc_silver", "f_arc_hour",
+		"f_arc_result", "arc_again", "napkin_added", "arc_napkin"]
 
 var _problems := 0
 
@@ -55,6 +57,7 @@ func _initialize() -> void:
 	_rivals(f)
 	_icons(f)
 	_invites()
+	_arc(f)
 	if _problems == 0:
 		print("check_quest_book: OK (%d tabs, %d words, %d icons named)" % [QuestBook.tabs(f).size(), KEYS.size(), QuestBook.ICONS.size()])
 		quit(0)
@@ -87,7 +90,7 @@ func _words() -> void:
 func _facts() -> Dictionary:
 	var L := Lines
 	var e: Array = [
-		L.entry("ride", "ride", L.Line.CAR, "Podwózka", "Ride", Vector2.INF, Color.CYAN, "ride"),
+		L.entry("ride", "ride", L.Line.CAR, "Łuber", "Ride", Vector2.INF, Color.CYAN, "ride"),
 		L.entry("garage", "garage", L.Line.CAR, "Warsztat u Mirka", "Mirek's garage", Vector2(400, 0), Color.BLUE),
 		L.entry("k_far", "kebab", L.Line.CAR, "Kebab daleko", "Kebab far", Vector2(3000, 0), Color.ORANGE),
 		L.entry("k_near", "kebab", L.Line.CAR, "Kebab blisko", "Kebab near", Vector2(100, 0), Color.ORANGE),
@@ -108,6 +111,32 @@ func _facts() -> Dictionary:
 			"steps": steps, "stories": [story.call("boat", Vector2(800, 0), false), story.call("rave", Vector2(2000, 0), true),
 			story.call("tesla", Vector2.INF, false), story.call("kino", Vector2(300, 0), false)],
 			"rivals": chips, "final": ["po sześciu", "locked"], "night": false, "districts": [], "total": 0}
+
+
+## The STORY tab (story PR 4): only with the `arc` fact, after First steps and before QUESTLINES; its
+## rows in chapter order with n/6, gold and silver, the next one marked, the questline's buttons.
+func _arc(f: Dictionary) -> void:
+	var intro := {"tajny": 3, "qdone_padel": 1, "qgold_padel": 1, "qdone_boat": 1}
+	var g := f.duplicate(true)
+	g["arc"] = QuestBook.StoryArc.rows(intro, {})
+	var tabs := QuestBook.tabs(g)
+	var keys := tabs.map(func(t: Dictionary) -> String: return str(t["key"]))
+	_expect(keys.slice(0, 3) == ["steps", "story", "stories"], "STORY sits between First steps and QUESTLINES: %s" % [keys])
+	var t: Dictionary = tabs[1]
+	var items: Array = t["items"]
+	_expect(t["badge"] == "3/6" and items.size() == 6, "STORY: 3/6 and six chapters (%s, %d)" % [t["badge"], items.size()])
+	if items.size() == 6:
+		_expect(str(items[0]["id"]) == "arc_tajny" and str(items[0]["title"][0]).begins_with("1. "), "chapter 1 first, numbered: %s" % [items[0]["title"]])
+		_expect(str(items[1]["sub"][1]).ends_with("✓ gold") and str(items[5]["sub"][1]).ends_with("✓ silver"), "gold and silver: %s / %s" % [items[1]["sub"], items[5]["sub"]])
+		_expect(bool(items[2]["new"]) and str(items[2]["sub"][1]).ends_with("next") and not bool(items[3]["new"]), "the first not done is next: %s" % [items[2]["sub"]])
+		_expect(not (items[5]["buttons"] as Array).is_empty(), "a chapter with a questline keeps its buttons")
+		_expect(str(items[5]["about"][1]).contains("gold"), "silver asks for gold once more: %s" % [items[5]["about"]])
+		_expect((items[0]["buttons"] as Array).is_empty(), "the opening with no questline here has no button")
+		var nap: Array = QuestBook.StoryArc.napkin("padel")
+		_expect(str(items[1]["about"][1]).begins_with("On the napkin: 2. " + str(nap[1])), "a done chapter shows its friend's napkin line: %s" % [items[1]["about"]])
+		_expect(not str(items[2]["about"][0]).contains("Na serwetce"), "a chapter not done shows no napkin line: %s" % [items[2]["about"]])
+	g["arc"] = []
+	_expect(not QuestBook.tabs(g).any(func(x: Dictionary) -> bool: return x["key"] == "story"), "no arc fact: no STORY tab")
 
 
 func _tabs(f: Dictionary) -> void:
@@ -232,6 +261,19 @@ func _invites() -> void:
 			"the toast names the questline in both languages: %s" % [w])
 	_expect(not QuestBook.mark_invite(intro, defs, "boat").is_empty() and intro.size() == 1,
 			"turning the same questline down again keeps one NEW mark")
+	# A questline played to its end (F 2026-11-25): remembered per id, drops its NEW mark, no other id.
+	_expect(not QuestBook.is_done(intro, "boat"), "a questline is not done before it is played")
+	QuestBook.mark_done(intro, "boat")
+	_expect(QuestBook.is_done(intro, "boat") and not QuestBook.is_done(intro, "rave"), "mark_done closes only that questline: %s" % [intro])
+	# Done means done: silver writes qdone_ once, gold writes qgold_ once (a replay's win too).
+	var r := {"qnew_rave": 1}
+	_expect(QuestBook.mark_result(r, "rave", false) and QuestBook.is_done(r, "rave") and not r.has("qnew_rave"), "mark_result silver: done, NEW off: %s" % [r])
+	_expect(not QuestBook.mark_result(r, "rave", false), "mark_result silver again writes nothing")
+	_expect(QuestBook.mark_result(r, "rave", true) and r.has("qgold_rave") and not QuestBook.mark_result(r, "rave", true), "mark_result gold once: %s" % [r])
+	_expect(not intro.has(QuestBook.NEW_KEY + "boat"), "a finished questline is no longer NEW: %s" % [intro])
+	intro.erase(QuestBook.DONE_KEY + "boat")
+	intro.erase(QuestBook.NEW_KEY + "boat")
+	QuestBook.mark_invite(intro, defs, "boat")
 	# The questlines' facts (`story_facts`): open by their hours at the clock, NEW by the mark.
 	defs[1]["who"] = "Mati"
 	defs[1]["hours"] = Vector2(22.0, 4.0)

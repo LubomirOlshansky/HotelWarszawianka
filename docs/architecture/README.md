@@ -12,6 +12,7 @@ the file for the area you touch.
 | [map-markers.md](map-markers.md) | you add a quest, job or place to the minimap or full map, or change what shows when |
 | [pipelines.md](pipelines.md) | you touch the map bake, loading order, the save, tests or builds |
 | [graphics.md](graphics.md) | you touch shaders, materials, lights, quality levels or anything drawn every frame |
+| [night.md](night.md) | you add or change anything that lights up at night (windows, lamps, signs, floodlights) or asks "is it night": the clock, its four globals, the layers and their rules |
 | [extending.md](extending.md) | **before adding anything**: the one place each kind of change goes |
 | [tech-debt.md](tech-debt.md) | you hit a workaround, or you want to know what to clean up next and in what order |
 | [decisions.md](decisions.md) | you are about to propose a new pattern (an event bus, an autoload, a save format): what was decided, and what was decided against |

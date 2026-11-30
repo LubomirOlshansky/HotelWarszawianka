@@ -178,6 +178,8 @@ func _fly_checks() -> int:
 			c = Vector2(-2718.0, -2258.0)  # the tower (the box holds its office block's courtyard: its middle is open air)
 		if str(info["key"]).begins_with("bulwary_"):
 			continue  # the boulevards' 3.6 m pavilions, 2.6 m containers and 25 cm decks: the heli hovers over them
+		if str(info["key"]).begins_with("mw_"):
+			continue  # the metro stations' wells (2026-11-26): holes in the pavement under 2.6 m canopies, the heli hovers over them; their neighbours' towers are their own sites' checks
 		var heli: Node3D = Heli.new()
 		heli.ground_height = map.ground_height
 		heli.top_height = map.top_height
@@ -204,6 +206,8 @@ func _fly_checks() -> int:
 			alt = 22.0  # the Clock Tower's thin helm (56 m) would lift the heli over the 25 m roofs into the yard
 		elif info["key"] == "arkadia":
 			alt = 12.0  # the sign tower's 49 m crown would lift the heli over the 21 m deck it aims at
+		elif info["key"] == "sienkiewicza4":
+			alt = 10.0  # the tenement stands 20.8-24.1 m; a taller block in its box would lift the heli over it
 		elif info["key"] == "tr":
 			alt = 6.0  # a building site: the cranes are thin, the theatre's closed floors stand 9 m
 		elif info["key"] == "sw_anna":
@@ -224,8 +228,18 @@ func _fly_checks() -> int:
 			alt = 35.0  # ground-level stairs; the way in from the east crosses Jerozolimskie's 25 m tenements
 		elif info["key"] == "sowa":
 			alt = 4.0  # the pavilion stands 7.6-8.5 m over its plinth; the 1950s block behind lifts the default
+		elif info["key"] == "wszystkich":
+			alt = 14.0  # the towers' crosses (56 m) would lift the heli over the 26 m ridges it aims at (eave 16-17 m)
+		elif info["key"] == "biskupow_krakowskich":
+			alt = 16.0  # the 14 m offices east of the crossing stop a 10 m heli 115 m out; at 16 m it clears them and meets the palace's 14-20 m copper roof
+		elif info["key"] == "jablonowskich":
+			alt = 12.0  # the clock tower (47 m) would lift the heli over the 14 m cornice and 21.5 m mansards it aims at
 		elif info["key"] == "tarasy":
 			alt = 15.0  # the wave stands 30 m; the towers in its box (110 m) would lift the heli over it
+		elif info["key"] == "radisson_coll":
+			alt = 20.0  # the hotel stands 31.5-40 m; its west link meets PZU Tower, whose 92 m cell at the seam would lift the heli over it
+		elif info["key"] == "cyfryzacja":
+			alt = 12.0  # the ministry stands 16.65 m; its west end is a few metres from Centrum Królewska, whose 54 m cell would lift the heli over it
 		elif LOW_MONUMENTS.has(info["key"]):
 			alt = LOW_MONUMENTS[info["key"]]
 		var dir := Vector2(1, 0.35).normalized()

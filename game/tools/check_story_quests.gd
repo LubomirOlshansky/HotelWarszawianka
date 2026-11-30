@@ -184,6 +184,17 @@ func _initialize() -> void:
 	car[0] = Vector3(12, 0, 0)
 	s.step()
 	_expect("no greeting while a quest runs", not s.talking())
+	# The story star's facts (main_line.gd `story`): the next chapter after the opening, its start.
+	s.add({"id": "padel", "pl": "Padel", "en": "Padel", "who": ["Kuba", "Kuba"], "hello": ["Siema", "Hi"],
+			"closed": ["Zamknięte", "Closed"], "at": Vector2(40, 60), "hours": Vector2(8, 22)})
+	var intro := {"tajny": 3}
+	var f: Dictionary = s.star_facts(intro, {}, false)
+	_expect("star: the next chapter is padel at its start: %s" % [f], f["story_next"] == "padel" and f["story_at"] == Vector2(40, 60) \
+			and f["story_n"] == 2 and str(f["story_line"][0]).contains("Kuba") and str(f["story_line"][1]).contains("Kuba"))
+	intro["qdone_padel"] = 1
+	f = s.star_facts(intro, {}, true)
+	_expect("star: the TESŁO next has no start here, and busy passes: %s" % [f], f["story_next"] == "tesla" and f["story_at"] == Vector2.INF \
+			and bool(f["busy"]) and str(f["story_line"][1]).contains("will call"))
 	if _problems == 0:
 		print("check_story_quests: OK")
 	quit(1 if _problems > 0 else 0)

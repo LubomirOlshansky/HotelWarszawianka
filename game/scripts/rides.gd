@@ -1,10 +1,10 @@
 extends "res://scripts/activity.gd"
-## Loop 2d-1: Podwózka, the app-taxi side job (docs/design/parodies.md 3.3; the rules and the
+## Loop 2d-1: Łuber, the app-taxi side job (docs/design/parodies.md 3.3; the rules and the
 ## pay are ride_rules.gd, the GPS moments of the app-taxis in traffic gps_moments.gd).
 ##
 ## Start: in the car with nothing else on (one activity at a time, like the kebab and słoiki
 ## jobs) and not in the first 2 minutes: a request card at the bottom every 75-120 s (not
-## modal, gone after 10 s), or the context button PODWÓZKA in the top row (a request within
+## modal, gone after 10 s), or the context button ŁUBER in the top row (a request within
 ## 2 s). Pickup: the app's pin (teal ring and column, the minimap dot) at a real address door
 ## 150-600 m by road; half the time the passenger waits 30-60 m away instead, waving under a
 ## teal "!" (the pin is a bit off). Stop within 7 m of them under 2.5 m/s for 1 s. The ride:
@@ -128,10 +128,10 @@ var map_data := {}
 ## (no offers, and the first 2 minutes wait).
 var flying := false
 var away := false
-## Loop MW-6: Spacer (spacer.gd): a request comes only when the PODWÓZKA button is tapped.
+## Loop MW-6: Spacer (spacer.gd): a request comes only when the ŁUBER button is tapped.
 var quiet := false
 ## The first-10 guide (first10.gd `_hold_offers`): a beat is due, so no request comes by itself
-## until it has fired; the PODWÓZKA button still asks for one.
+## until it has fired; the ŁUBER button still asks for one.
 var guide_hold := false
 ## Testing: --autopilot drives the app's route (--ignore-app: the shortest one); --parody-log
 ## prints `ride:` lines; --ride-quirk, --passenger and --stars force the quirk, the passenger
@@ -162,7 +162,7 @@ var start_stars := -1.0
 ## Loop MW-3 (vision.md 4.5, 4.7): at dawn the requests come from the club doors: -> [[club id,
 ## door: Vector2], ...] while the dawn crowd is out (crowds.gd), else []. Unset: none.
 var club_doors: Callable
-## F 2026-11-10: true while any mission, race, job, questline or tour is on (main.gd); PODWÓZKA
+## F 2026-11-10: true while any mission, race, job, questline or tour is on (main.gd); ŁUBER
 ## stays off the context button for all of it.
 var mission_on: Callable
 ## Loop MW-4 (vision.md 3.7, 4.7): where a `hurry` passenger goes now, -> Vector2 (Saturday
@@ -238,7 +238,7 @@ var _drive_counts: Array[int] = []
 var drive_toasts := 0
 
 
-## Wires Podwózka from the game (activity.gd `install`; main.gd's `_build_side_jobs` until TD-4 b8),
+## Wires Łuber from the game (activity.gd `install`; main.gd's `_build_side_jobs` until TD-4 b8),
 ## after the deliveries (`jobs`), whose addresses it picks from. --autopilot drives the app's route,
 ## --ignore-app the shortest; --parody-log, --ride-quirk, --passenger, --ride-story, --ride-answer,
 ## --stars and --gps-in= as the flags table says.
@@ -586,7 +586,7 @@ func _free() -> bool:
 	if jobs != null and jobs.side_busy():
 		return false  # loop MW-4: the "Na czasie" job too
 	# PT-15 (2026-11-03): nor while a rival's prompt is up or Pani Halina rolls up to flash for the
-	# first race (rivals.gd `calling`): a "New ride" card came up over her flash-back offer.
+	# first race (rivals.gd `calling`): a "ŁUBER · New ride" card came up over her flash-back offer.
 	return rivals == null or not (rivals.busy() or rivals.calling())
 
 
@@ -602,18 +602,18 @@ func _idle_tick(dt: float) -> void:
 	if guide_hold:
 		_offer_in = maxf(_offer_in, HOLD_GAP)  # a beat comes first; a request a while after it
 	# A request that comes by itself waits for the quiet time after a finish (TD-3); one the player
-	# asked for with the PODWÓZKA button does not.
+	# asked for with the ŁUBER button does not.
 	if (_offer_in <= 0.0 and not quiet and not guide_hold and not _hushed()) or (_pill_at >= 0.0 and _t - _pill_at >= PILL_DELAY):
 		_pill_at = -1.0
 		_offer_in = _rng.randf_range(OFFER_GAP.x, OFFER_GAP.y)
 		_offer_here()
 
 
-## The top row's context button reads PODWÓZKA while the player could take a ride.
+## The top row's context button reads ŁUBER while the player could take a ride.
 func _set_pill(on: bool) -> void:
 	var shown: bool = hud.pill_shown("ride")
 	if on and not shown and hud.pill_free_for("ride"):
-		hud.show_pill("PODWÓZKA", "ride app", "ride")
+		hud.show_pill("ŁUBER", "ŁUBER", "ride")
 	elif not on and shown:
 		hud.hide_pill()
 
@@ -638,16 +638,59 @@ func _on_context(owner: String) -> void:
 		hud.toast("Szukam kursu…", "Finding you a ride…")
 
 
-## G12 part 2: the AUTO list may offer "ask for a ride" now (the PODWÓZKA button's rule: in the
+## G12 part 2: the AUTO list may offer "ask for a ride" now (the ŁUBER button's rule: in the
 ## car, nothing else on, past the first FIRST_OFFER seconds).
 func can_request() -> bool:
 	return idle() and _free() and _played >= FIRST_OFFER
 
 
-## G12 part 2: the AUTO list's request: as a tap on PODWÓZKA (a request within PILL_DELAY s).
+## G12 part 2: the AUTO list's request: as a tap on ŁUBER (a request within PILL_DELAY s).
 func request() -> void:
 	if can_request():
 		_on_context("ride")
+
+
+## F 2026-11-27 (the phone, ŁUBER app): the next passenger looked at without a card on the road.
+## Returns {"who" (the face), "title", "body" ([pl, en] as the card would say), "their" (their stars)},
+## or {} when nothing is on offer here. `take_peeked` takes it; a passenger not taken is gone.
+var peeked := {}
+
+
+func peek() -> Dictionary:
+	peeked = {}
+	if not can_request() or car == null:
+		return {}
+	var p := Vector2(car.global_position.x, car.global_position.z)
+	var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
+	var hit := graph.snap(p, 40.0, heading, true, true)
+	if hit.is_empty():
+		hit = graph.snap(p, 60.0, Vector2.ZERO, true, true)
+	if hit.is_empty():
+		return {}
+	_offers += 1
+	var r := _make_ride(_base + _offers, hit[0], hit[2], p, PICKUP_MIN, PICKUP_MAX)
+	if r.is_empty():
+		return {}
+	var keep := _ride
+	_ride = r
+	var c := _offer_card()
+	_ride = keep
+	peeked = r
+	return {"who": str(r["name"]), "title": c["title"], "body": c["body"], "their": float(r["their"])}
+
+
+## The peeked passenger is taken: the ride starts as if ACCEPT had been pressed. False when none
+## is waiting or something else is on now.
+func take_peeked() -> bool:
+	if peeked.is_empty() or not idle():
+		return false
+	_ride = peeked
+	peeked = {}
+	_set_pill(false)
+	hud.ticker_out()
+	_log("offer %d taken from the phone" % _ride["n"])
+	start()
+	return true
 
 
 ## First hour, step 3: the guide's first request (first10.gd: RIDES on the choice card, or the
@@ -658,6 +701,26 @@ func offer_now() -> bool:
 		return false
 	_offer_here()
 	return not idle()
+
+
+## Road life stage 3, "Pan wolny?!" (crash_scenes.gd's taxi check): the passenger whose taxi the
+## police stopped waves the player down at `at` (the pavement by the check): a request from right
+## there, its card titled PAN WOLNY?! (no story: they say where they were going). False when the
+## player is busy or no ride fits.
+func offer_stranded(at: Vector2) -> bool:
+	if not idle() or not _free():
+		return false
+	_offers += 1
+	var r := _make_ride(_base + _offers, -1, 0.0, at, 0.0, 0.0, at)
+	if r.is_empty():
+		return false
+	_show_offer(r)
+	return not idle()
+
+
+## True while the ride taken (on the way to them, the ride, its result) is a stranded taxi passenger's.
+func stranded_on() -> bool:
+	return stage != Stage.NONE and bool(_ride.get("stranded", false))
 
 
 ## A request from near where the car is.
@@ -695,6 +758,10 @@ func _offer_card() -> Dictionary:
 	var r := _ride
 	var text := Rules.offer_text({"name": r["name"], "away": r["away"], "road": r["road"], "their": r["their"],
 			"note": r["note"], "night": r["night"], "rain": r["rain"], "rating": _rating()})
+	var hail: Array = dialogue.line("podwozka_request", "stranded_title", true) if bool(r.get("stranded", false)) else []
+	if not hail.is_empty():
+		text[0] = "%s · %s" % [hail[0], text[0].get_slice(" · ", 1)]
+		text[2] = "%s · %s" % [hail[1], text[2]]
 	return {"title": [text[0], text[2]], "body": [text[1], text[3]], "buttons": ["ACCEPT", "SKIP"]}
 
 
@@ -714,15 +781,24 @@ func _withdraw() -> void:
 
 ## Ride n: a pickup door lo-hi m by road from lane point (e, s), the passenger (and where they
 ## really wait), the destination and the quirk (resolved on accepting). Same n, same ride from
-## the same lane point.
-func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float) -> Dictionary:
+## the same lane point. `here` (road life's "Pan wolny?!"): the passenger stands right there
+## instead (no door picked, no story, they wait by the pin).
+func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, here := Vector2.INF) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = n * 9973 + 17
 	var west := func(a: Dictionary) -> bool: return a["d"] != "praga"
 	# Loop MW-3: at dawn, most requests are at an address by a club's door (a `club` passenger).
 	var club := ""
 	var pick: Dictionary = {}
-	var doors: Array = club_doors.call() if club_doors.is_valid() else []
+	var stranded := here != Vector2.INF
+	if stranded:
+		var hit := graph.snap(here, 30.0, Vector2.ZERO, true, true)
+		if hit.is_empty():
+			return {}
+		var street: String = graph.e_name[hit[0]]
+		pick = {"name": street if street != "" else "?", "ring": Vector3(here.x, map.ground_height(here.x, here.y), here.y),
+				"road": 0.0, "door": here, "at": graph.point_at(hit[0], hit[2]), "edge": hit[0], "s": hit[2]}
+	var doors: Array = club_doors.call() if club_doors.is_valid() and not stranded else []
 	if not doors.is_empty() and rng.randf() < 0.7:
 		var door: Array = doors[rng.randi() % doors.size()]
 		var by_door := func(a: Dictionary) -> bool: return a["d"] != "praga" and (a["door"] as Vector2).distance_to(door[1]) < 60.0
@@ -736,7 +812,7 @@ func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float) -
 	var r := {"n": n, "pin_name": String(pick["name"]), "pin": pick["ring"], "away": float(pick["road"])}
 	# Where the passenger really is: by the pin, or (half the time) 30-60 m along the street or across it.
 	var door: Vector2 = pick["door"]
-	var offset := rng.randf() < OFFSET_SHARE
+	var offset := rng.randf() < OFFSET_SHARE and not stranded
 	var off_m := rng.randf_range(OFFSET.x, OFFSET.y)
 	var k: Dictionary = {}
 	if offset:
@@ -848,13 +924,16 @@ func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float) -
 	r["rain"] = _rain()
 	r["eta"] = Rules.eta_for(r["road"], kind == "hurry" or kind == "date")
 	var l: Array = dialogue.line("podwozka_request", kind, true) if kind == "club" or kind == "timber" or kind == "date" else dialogue.line("podwozka_request")
+	if stranded:
+		l = dialogue.line("podwozka_request", "stranded", true)
 	r["note"] = [l[0], l[1]] if not l.is_empty() else []
+	r["stranded"] = stranded
 	# F (2026-11-07): most passengers are story passengers (taxi_stories.json), in turn; a club
 	# night, a date and a late Hyrax competitor keep their own lines.
 	r["story"] = {}
 	var sroll := rng.randf()
-	var can: bool = kind != "club" and kind != "date" and not bool(r.get("hyrax", false))
-	if force_story != "none" and not _stories.is_empty() and ((can and sroll < Stories.SHARE) or force_story != ""):
+	var can: bool = kind != "club" and kind != "date" and not bool(r.get("hyrax", false)) and not stranded
+	if force_story != "none" and not stranded and not _stories.is_empty() and ((can and sroll < Stories.SHARE) or force_story != ""):
 		var seen: Array = wallet.keep.get("podwozka_stories", []) if wallet != null else []
 		var skip: Array = []
 		# F (2026-11-07): each story goes to its real place (`to`); one whose place doesn't fit
@@ -992,7 +1071,7 @@ func _pickup_tick(dt: float) -> void:
 		hint = ["Stań przy pasażerze", "Pull up by the passenger"]
 	elif _ride["offset"] and (to_pin < 40.0 or to_rider < 70.0):
 		hint = ["Pinezka swoje, pasażer swoje: szukaj „!”", "The pin is here, the passenger isn't: look for the !"]
-	status("PODWÓZKA · ODBIÓR: %s" % _ride["name"], _clock_text(_t), "%d m" % roundi(_flat(p, target_position())),
+	status("ŁUBER · ODBIÓR: %s" % _ride["name"], _clock_text(_t), "%d m" % roundi(_flat(p, target_position())),
 			hint, _hold / BOARD_HOLD)
 
 
@@ -1128,7 +1207,7 @@ func _ride_tick(dt: float) -> void:
 		hint = ["Stań w kręgu", "Pull up inside the ring"]
 	elif _ride["quirk"] != "" and _quirk_done == "":
 		hint = ["Cel to turkusowe światło. Kropki to pomysł aplikacji.", "The goal is the teal beacon. The dots are the app's idea."]
-	status("PODWÓZKA → %s" % _ride["dest"], Rules.stars_text(_rules.stars()), "%d m" % roundi(d),
+	status("ŁUBER → %s" % _ride["dest"], Rules.stars_text(_rules.stars()), "%d m" % roundi(d),
 			hint, _rules.clock / _rules.eta)
 
 
@@ -1500,11 +1579,11 @@ func _cancel(by_passenger: bool) -> void:
 				PackedStringArray(), RESULT_LIFE, FAIL_COLOUR)
 	elif by_passenger:
 		show_side_card(["PASAŻER ANULOWAŁ", "The passenger cancelled"],
-				["%s wybiera inną Podwózkę. Bez opłat; seria przepadła." % who,
-				"%s picked another Podwózka. No charge; the streak is gone." % who],
+				["%s wybiera innego Łubera. Bez opłat; seria przepadła." % who,
+				"%s picked another Łuber. No charge; the streak is gone." % who],
 				PackedStringArray(), RESULT_LIFE, FAIL_COLOUR)
 	else:
-		show_side_card(["KURS ANULOWANY", "Ride cancelled"],
+		show_side_card(["KURS ANULOWANY", "ŁUBER · Ride cancelled"],
 				[("%s wysiada tutaj." if riding else "%s zostaje na chodniku.") % who + " Bez opłat; seria przepadła.",
 				("%s gets out here." if riding else "%s stays on the pavement.") % who + " No charge; the streak is gone."],
 				PackedStringArray(), RESULT_LIFE, FAIL_COLOUR)

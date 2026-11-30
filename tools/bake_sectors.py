@@ -111,7 +111,7 @@ SITE_NAMES = ["Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "R
               "Central Tower", "Ilmet", "Platinum Tower A", "Platinum Tower B", "Pekao Tower", "Łucka City", "Prosta Tower", "Widok Towers", "PZU Tower", "JM Tower",
               "Babka Tower",  # Babka Tower (landmarks.gd TOWERS babka, 2026-11-15)
               # map north (2026-10-31): Arkadia, for the landmarks lane (docs/DEMO.md 2.2)
-              "Westfield Arkadia",
+              "Westfield Arkadia", "Klif",
               # first scene item 3 (2026-10-31): the Eastern Wall's stores (landmarks.gd DTC)
               "Junior", "Sawa", "Wars",
               # the Copernicus Science Centre (2026-11-01): its low wings and the overhanging corner
@@ -136,20 +136,27 @@ SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")
 SITE_AREAS = [
+    (-1260.0, -234.0, -1210.0, -213.0),  # Atelier Residence and its attached east core
+    (-3044.0, -1538.0, -2975.0, -1495.0),   # Klif's unnamed office tower and parking deck
     (370.0, -1745.0, 690.0, -1575.0),     # Port Praski's tenement blocks (praga.gd PP_BLOCKS)
     (495.0, -1510.0, 632.0, -1403.0),     # and its basin's tower, pump houses and sheds (PP_BASIN)
+    (-2215.0, -2592.0, -2020.0, -2468.0),   # Słomińskiego 5 and 7 (unnamed in OSM; muranow.gd S7_BOX, S5_BOX)
     (-1360.0, -262.0, -1275.0, -225.0),     # Próżna's two south tenements (landmarks.gd _find_prozna, F's photos 2026-11-08)
     (-1345.0, -1790.0, -1200.0, -1690.0),   # Sąd Najwyższy's colonnade (landmarks.gd SN_BOX: unnamed OSM columns)
     (-270.0, -1510.0, -20.0, -1260.0),      # the boulevards' bar pavilions (landmarks.gd BULWAR_PAW_BOX)
+    (1015.0, -1845.0, 1152.0, -1714.0),     # Pasaż Targowa 33A's podium and the flats it keeps (unnamed in OSM; praga.gd TG_PODIUM_AT)
+    (300.0, 995.0, 335.0, 1025.0),          # Stary Dom Poselski's east drum (unnamed in OSM; ujazdow.gd _find_stary_dom_poselski reads it by height)
     (25.0, -1110.0, 65.0, -1065.0),         # and their containers and kiosks (BULWAR_BAR_BOXES)
     (195.0, -1068.0, 245.0, -1025.0),
     (670.0, -575.0, 712.0, -525.0),
     (1250.0, -820.0, 1700.0, -370.0),       # Stadion Narodowy's masts (Rect2(1250, -820, 450, 450))
+    (-1030.0, -1795.0, -1012.0, -1780.0),   # the Archiwum's Kilińskiego wing (old_town.gd AG_KIL_BOX, 2026-11-29)
     (-1520.0, 472.5, -1320.0, 672.5),       # Warszawa Centralna (CENTRALNA ± its 146 x 92 m zone)
     (910.0, -165.0, 950.0, -105.0),         # Most Poniatowskiego's towers (the fallback search)
     (1398.0, -332.0, 1443.0, -267.0),
     (1085.0, 1470.0, 1120.0, 1515.0),       # Stadion Leguminy's bowl (landmarks.gd LEGIA_AT, the 27 m outline: its vertices average near 1100, 1492)
     (-7.0, 235.0, 13.0, 255.0),             # Muzeum Narodowe (its outline's centre, by landmarks.gd MUZEUM)
+    (-819.0, -446.0, -767.0, -429.0),      # Muzeum Etnograficzne (two unnamed ranges and the two court infills)
     (-680.0, 1180.0, -350.0, 1620.0),       # MDM (Plac Konstytucji to Plac Zbawiciela, landmarks.gd _find_mdm)
     (-2690.0, 170.0, -2655.0, 215.0),       # Warsaw Spire's east wing (landmarks.gd TOWERS spire "with")
     (-2765.0, 135.0, -2735.0, 170.0),       # and its north-west wing
@@ -163,6 +170,7 @@ SITE_AREAS = [
     (-260.0, 325.0, -240.0, 345.0),         # the BGK building, Al. Jerozolimskie 7 (unnamed in OSM; landmarks.gd BGK_AT)
     (-290.0, 356.0, -288.0, 358.0),         # BGK's stray roof part by Bracka (srodmiescie.gd BGK_STRAY_PARTS)
     (-313.0, 363.0, -311.0, 365.0),         # the other one
+    (-1053.0, 795.0, -995.0, 852.0),        # Ufficio Primo, Wspólna 62 (unnamed in OSM; srodmiescie.gd UP_AT, _find_ufficio_primo)
     (-165.0, 55.0, -155.0, 65.0),           # Foksal 13 (unnamed in OSM; landmarks.gd _find_foksal, its address point)
     (-193.0, 46.0, -183.0, 56.0),           # and Foksal 15
     (70.0, 20.0, 100.0, 45.0),              # Młotek, Smolna 8 (landmarks.gd ML_AT)
@@ -173,6 +181,7 @@ SITE_AREAS = [
     (-690.0, 525.0, -628.0, 635.0),         # Cyfrowy Parking Novotel, Nowogrodzka 27 (landmarks.gd CP_AT)
     (-475.0, -960.0, -450.0, -940.0),       # Karowa 18a (unnamed in OSM; landmarks.gd KR_AT)
     (-175.0, 125.0, -145.0, 150.0),         # Smolna 38 (building=office, no name; landmarks.gd S38_AT)
+    (-1062.0, -918.0, -1015.0, -868.0),     # Niecała 7, Rezydencja Opera (unnamed in OSM; landmarks/niecala.gd N7_AT)
     (-3105.0, -2455.0, -2920.0, -2335.0),   # map north: the Forest tower's office block (unnamed in OSM; docs/DEMO.md 2.2)
     (440.0, -580.0, 465.0, -555.0),         # Flisac, Tamka 2: the 14 m wings and the 7.6 m garden block in the elbow (unnamed in OSM; landmarks.gd FLISAC_AT, FLISAC_PODIUM_AT)
     (-2175.0, -2520.0, -1945.0, -2335.0),   # Gdański Business Center (unnamed in OSM; landmarks.gd GBC_BOX)
@@ -208,8 +217,8 @@ SITE_AREAS = [
     (-1858.0, 202.0, -1837.0, 236.0),
     (-1889.0, 361.0, -1864.0, 409.0),
     (-1858.0, 350.0, -1832.0, 395.0),
-    # Pokorna 2 (landmarks.gd _find_pokorna2): the 57 m residential block, found by the outline under POKORNA2_AT
-    (-2141.0, -2234.0, -2105.0, -2198.0),
+    # Apartamenty Murano, site pokorna2 (muranow.gd MURANO_BOX): its seven parts, unnamed in OSM
+    (-2285.0, -2298.0, -2105.0, -2152.0),
     # I Oddział PKO (landmarks.gd _find_pko_branch, 2026-11-09): the branch's ~26 parts, replaced by one block
     (-1000.0, -70.0, -890.0, 30.0),
     # The Dekalog estate and the Inflancka pools (landmarks.gd DE_AT, IP_*): the six slabs, the dome and the decks
@@ -281,6 +290,15 @@ SITE_AREAS = [
     (-1018, 1015, -997, 1043),   # church_kaplica_hoza
     (519, -1995, 559, -1936),   # church_plebania_florian
     (527, -1822, 579, -1775),   # church_klopotowskiego_18
+    # Sienkiewicza 4, Harczyk's tenement and the block opposite (landmarks.gd _find_sienkiewicza4, _find_harczyk,
+    # _find_sienkiewicza3): the outlines found by probe points, boxes round their centroids
+    (-812.0, -64.0, -806.0, -57.0),
+    (-783.0, -66.0, -776.0, -60.0),
+    (-791.0, -79.0, -784.0, -73.0),
+    (-788.0, -75.0, -782.0, -69.5),
+    (-764.0, -29.0, -757.0, -22.0),
+    (-768.0, -26.0, -762.0, -20.5),
+    (-756.0, -33.0, -750.0, -26.5),
     (-1264, 566, -1098, 670),   # jerozolimskie57 (the row's five outlines and the pavement strip)
     (2011, -1375, 2056, -1345),   # church_zwycieska_klasztor
     (-2704, -752, -2654, -720),   # church_zytnia_dom_zakonny
@@ -292,6 +310,7 @@ SITE_AREAS = [
     (1715.0, 1295.0, 1755.0, 1345.0),       # the Monkey Love garden (landmarks.gd MONKEY_AT, built as Małpi Love)
     (1385.0, 670.0, 1480.0, 900.0),         # Port Czerniakowski's spit: Majami, WTW and the halls (landmarks.gd PORT_TIP, PORT_WTW, PORT_HALLS)
     (1025.0, -2032.0, 1135.0, -1962.0),     # Bazar Różyckiego's stalls (landmarks.gd BAZAR_BOX, unnamed retail outlines)
+    (-2365.0, -5.0, -2295.0, 100.0),        # Unique Tower's two unnamed outlines (wola.gd UNIQUE_NORTH_AT, UNIQUE_SOUTH_AT)
 ]
 
 

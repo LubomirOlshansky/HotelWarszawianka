@@ -10,11 +10,12 @@ should grow into. Design background: docs/design/quest-map.md and docs/design/ma
 | --- | --- | --- | --- | --- | --- |
 | Active target | glowing, pulsing pin in the quest's colour, edge arrow, metres, dotted route | yes (the registry's TARGET mark `MapMarkers.ACTIVE_TARGET`, `active_pin`; `set_minimap_route`) | yes, with a dotted line from the car | `beacon.gd` ring and light column | each activity sets its own (missions, jobs, rides, rivals, tours, boat race...) |
 | Picked place | the same pin, for a place tapped in the map's one list (first hour step 4; it was the ZADANIA tabs) | yes | yes | arrow only | main.gd `quest_pin` (`_on_quest_picked`) |
-| Main line | gold star in a breathing glow | registry MAIN `main:star` (`MainLine.map_marks`); goal line `hud.set_main_goal` | yes, same mark | the guide's beacon | `main_line.gd`; today only for the first kebab (`FIRST_JOB_ONLY`) |
+| Main line | gold star in a breathing glow | registry MAIN `main:star` (`MainLine.map_marks`); goal line `hud.set_main_goal` | yes, same mark | the guide's beacon | `main_line.gd`; the guide's first kebab (`FIRST_JOB_ONLY`), then the story's next chapter start (`story`, facts from story_quests.gd `star_facts`), hidden while anything runs, no toast or arrow |
 | Questline starts | round badge, white "!", the line's own colour | pinned to the rim up to 1.5 km | twice a job icon, with the name | lit column and the waving friend within `BEACON_R` 320 m | registry STORY, owner "stories" (`StoryQuests.map_marks`: name, line, small in `extra`); quest focus `hud.set_quest_focus` |
 | Street jobs | small icon per stand, station or depot | yes (registry JOB) | yes, zoomed in | the kebab stands' rings | `jobs.gd` (owner "jobs"), `roundup_job.gd` (owner "roundup", its pins during a run), main.gd `_quest_entries` for the list |
 | Ladder and final | the list's RYWALE section: six chips (`ladder.gd` `chips`), the final's line, the night button; the final's start is the main line's star | registry MAIN "rivals:final" (kept, not drawn) | `set_rivals` | the race beacon at Rondo Daszyńskiego | `ladder.gd`, `rivals.gd` |
 | Garage | its diamond within reach | registry SERVICE "garage:workshop" | yes | | `garage.gd` |
+| THE TAPCZAN (pub) | its beer mug (`POI_MUG`) within reach | registry SERVICE "tapczan:door", shape `POI_MUG`, `extra.name` "THE TAPCZAN" (the full map prints the name; a SERVICE mark may carry a shape and a name) | yes | | `tapczan.gd` |
 | Unfound places | "?" | registry PLACE (owner "notebook") | no (F 2026-11-08) | | `notebook.gd` |
 | Police and traps | chasers, known traps, edge rooster | yes | | the patrol cars | `police.gd` |
 | Districts, landmarks, metro, hospitals | printed silhouettes and names, hospitals only during a rescue | | `set_districts`, map art | | `districts.gd`, `map_icons.gd`, `missions.gd` |
@@ -56,7 +57,7 @@ should grow into. Design background: docs/design/quest-map.md and docs/design/ma
    the garage, the "?" marks and the final (TD-13 step 1), the questlines and the main line's star
    (step 2), the active target's pin on both maps (step 3) and its road route (step 4).
 2. **Quest focus has its own busy test.** `_quest_running()` checks six activities and the
-   questlines' `busy`; `_free_block()` checks fifteen. They disagree: a Podwózka ride or a plain trend delivery blocks new starts in `_free_block()` but does not count for `_quest_running()`.
+   questlines' `busy`; `_free_block()` checks fifteen. They disagree: a Łuber ride or a plain trend delivery blocks new starts in `_free_block()` but does not count for `_quest_running()`.
 3. **The active target is set by each activity.** 24 scripts touch the route line or beacon;
    forgetting one clear leaves a stale arrow (PR #637).
 4. **Visibility rules live in several places**: quest focus in main.gd, flying in quest_lines.gd,
@@ -137,7 +138,7 @@ target (`markers.target()`) and the HUD's car (`minimap_car`, `minimap_heading`,
 the lane graph once per goal (a moving goal, a rival's pin, again after 40 m and 3 s; ~6-11 ms a
 search on the cloud CPU), walks the line again from the car every second, and puts it in the HUD's
 one route slot under the owner "target". An activity that draws its own route (jobs.gd's
-deliveries and next stand, the street races, Podwózka) wins the slot and this one steps aside. The
+deliveries and next stand, the street races, Łuber) wins the slot and this one steps aside. The
 full map's dotted line follows the slot's route when it ends at the target, else it stays straight.
 In the air there is no road route. The edge arrow still points straight at the target: a road
 arrow would change how the drive feels, so it waits for F (QUESTIONS.md).

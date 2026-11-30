@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Triangle budget of a facade plan, before the build (docs/design/facade-kit.md section 9).
+
+    python3 -I tools/facade_budget.py PART:COUNT[:EXTRA] ... [--base=N] [--budget=N]
+    python3 -I tools/facade_budget.py --list
+
+A plan is what the spec's facade section says, counted: so many windows, loggias, shop bays.
+PART is a lean kit part without `kit_` (casement, loggia, balcony_run ...), COUNT how many, and
+EXTRA the part's own multiplier where its cost grows (floors of an oriel or a stair strip, bays
+of a ribbon or a shop band, openings of an arcade, panes of a curtain wall). --base adds the
+massing (walls, roofs, parapets: about 2 triangles a wall, 12 a box); --budget fails over it.
+
+    python3 -I tools/facade_budget.py casement:240 loggia:36 shop_band:6:5 --base=600 --budget=3000
+
+Prints one line a part and the total; exits 1 over --budget or on an unknown part. The site's
+BUDGET in game/tools/check_mesh_quality.gd is set from this total (rounded up about a tenth)
+before the build, and is not raised after it. `tools/check_facade_kit.py` fails when a lean part
+of facade_kit.gd has no row in COST.
+"""
+import sys
+
+# part: (triangles each, triangles per EXTRA, what EXTRA counts). The numbers are the parts'
+# doc comments in game/scripts/facade_kit.gd.
+COST = {
+    "casement": (6, 0, ""),            # bare; +2 sill, +2 surround, +2..6 bars: use casement_dressed
+    "casement_dressed": (12, 0, ""),   # frame, lip, pane, sill and a cross of bars
+    "tenement_window": (20, 0, ""),    # HOOD; 16 LINTEL, 24 GABLE, 22 ARCH
+    "french_balcony": (18, 0, ""),
+    "loggia": (10, 0, ""),
+    "balcony_run": (20, 0, ""),
+    "balcony_cells": (20, 4, "partitions"),
+    "shade": (2, 0, ""),
+    "shop_band": (2, 2, "bays"),
+    "shopfront": (10, 0, ""),
+    "canopy": (14, 0, ""),
+    "gateway": (12, 0, ""),
+    "arcade": (4, 6, "openings"),
+    "oriel": (12, 8, "floors"),
+    "lesenes": (0, 2, "strips"),
+    "joints": (0, 2, "lines"),
+    "stair_strip": (2, 2, "floors"),
+    "ribbon": (4, 2, "bays"),
+    "curtain": (2, 2, "panes and mullions"),
+    "chimney": (12, 0, ""),
+    "panes": (2, 0, ""),               # kit_panes: one bare lit pane
+    "pier_windows": (0, 2, "panes"),   # kit_pier_windows: tall panes between piers, a row at a time
+}
+
+
+def main(argv: list[str]) -> int:
+    if "--list" in argv:
+        for name, (each, per, what) in COST.items():
+            print("%-18s %3d each%s" % (name, each, ("  + %d a %s" % (per, what.rstrip("s"))) if per else ""))
+        return 0
+    base = 0
+    budget = 0
+    total = 0
+    bad = 0
+    for arg in argv:
+        if arg.startswith("--base="):
+            base = int(arg.split("=", 1)[1])
+            continue
+        if arg.startswith("--budget="):
+            budget = int(arg.split("=", 1)[1])
+            continue
+        bits = arg.split(":")
+        name = bits[0].removeprefix("kit_")
+        if name not in COST or len(bits) < 2:
+            print("facade_budget: unknown part or no count: %s (--list shows the parts)" % arg)
+            bad += 1
+            continue
+        count = int(bits[1])
+        extra = int(bits[2]) if len(bits) > 2 else 0
+        each, per, what = COST[name]
+        cost = count * (each + per * extra)
+        total += cost
+        print("%-18s %5d x %3d%s = %6d" % (name, count, each + per * extra,
+                                             (" (%d %s)" % (extra, what)) if per else "", cost))
+    if bad or not argv:
+        if not argv:
+            print(__doc__)
+        return 1
+    if base:
+        print("%-18s %25s" % ("massing", base))
+    total += base
+    print("facade_budget: %d triangles%s" % (total, (" of %d" % budget) if budget else ""))
+    if budget and total > budget:
+        print("facade_budget: over the budget by %d: thin the bars, skin the faces off the street, widen the bays" % (total - budget))
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

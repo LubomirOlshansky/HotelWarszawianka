@@ -93,7 +93,7 @@ var run_hours := Vector2(-1.0, -1.0)
 var clock_node: Node
 ## Nothing else is on (the director sets this when the activity joins it).
 var free_now: Callable = func() -> bool: return true
-## Another activity's request card that leaves the player free is up (`offer_busy` off: Podwózka's,
+## Another activity's request card that leaves the player free is up (`offer_busy` off: Łuber's,
 ## the trend job's). The director sets this too; a rival's challenge waits for it (rivals.gd, PT-15).
 var request_up: Callable = func() -> bool: return false
 ## Another activity's run holds the rescue calls now (its `rescue_calls` is HOLD or RESTART): the director
@@ -116,6 +116,8 @@ var my_turn: Callable = func() -> bool: return true
 var on_start: Callable
 var on_end: Callable
 var on_ring: Callable
+## The call card's answer, with the choice: "taken", "declined" or "rang_out" (play_stats.gd `call`).
+var on_call: Callable
 ## 2026-11-17 (F's QUESTS screen): the questlines this activity starts, id -> [pl, en] name
 ## (main.gd `_build_stories` fills it from the story defs). The call card says which one the friend
 ## invites to ("Invites you: ...", `_invite`); empty for a plain side job.
@@ -123,6 +125,41 @@ var invites := {}
 ## Called with the questline's id when its call or offer is turned down or rings out: main.gd marks
 ## it NEW in the QUESTS screen and toasts where it waits.
 var declined: Callable
+## Is this questline finished for good? (id -> bool; main.gd: wallet.intro `qdone_<id>`). A finished
+## questline's friend never phones by the clock again (`_ring_turn`); the QUESTS screen's PHONE
+## button and the start spot still start it, because the player chose it (F 2026-11-25).
+var story_closed: Callable
+## Called with the questline's id when its run ends done (`finish`) with a result (SILVER or GOLD):
+## main.gd saves `qdone_<id>`.
+var story_finished: Callable
+## Called with the questline's id when its run ends GOLD (`finish`, after `story_finished`): main.gd
+## saves `qgold_<id>` (story_arc.gd GOLD_KEY), on a replay too.
+var story_gold: Callable
+## How the run under way ends for its questline (fix-plan v2, "done means done", F 2026-11-27):
+## NONE writes nothing (bounced at a door, out of a race, a free ride, the marina left: the friend
+## rings again later), SILVER finishes it (a loss still counts), GOLD finishes it won. `start` sets it
+## to `default_result`; a subclass sets `result` where the run's outcome is known.
+enum Result { NONE, SILVER, GOLD }
+var result := Result.SILVER
+## What `start` resets `result` to: SILVER, so a lane that never sets it keeps the old behaviour (any
+## finish counts); NONE for a run that counts only once it reaches its result (the boat race).
+var default_result := Result.SILVER
+## fix-plan v2, "Dokończymy?": the director's (id, on): a story chapter's run starts (true) or ends
+## (false), and the save keeps a mark between (quest_book.gd RUN_KEY). `story_cut` (id) -> bool: that
+## chapter's last run was cut short by a closed app; its friend then calls back RESUME_AT s into the
+## session and the call says so, once: declined or rung out, the mark goes (`_declined`) and the
+## friend's own clock is back (F: no repeated calls).
+var story_mark: Callable
+var story_cut: Callable
+const RESUME_AT := Vector2(25, 40)
+var _marked := ""
+var _resume_seen := false
+## The last run's questline and result, kept after `finish` clears `run_story` (play_stats.gd's
+## `chapter_done`, read in the director's `run_ended`).
+var ended_story := ""
+var ended_result := Result.NONE
+## The questline the run under way belongs to ("" a plain job, or a run that does not count: a stranger's tow).
+var run_story := ""
 ## Testing aid: calls at any hour.
 var force_hours := false
 
@@ -343,6 +380,8 @@ func _process(dt: float) -> void:
 		Phase.RING, Phase.OFFER:
 			if _t > card_life:
 				_hide_own_card()
+				if phase == Phase.RING:
+					_call_said("rang_out")
 				_declined()
 				_refused(true)
 				_end(call_cool * 0.5)
@@ -375,6 +414,11 @@ func _process(dt: float) -> void:
 ## Twice a second while idle: is it time to phone? The call that is due waits while the call gate
 ## holds it (`call_waits`), and lets another caller's waiting call go first when this one rang last (`_ring_turn`).
 func _idle_tick(dt: float) -> void:
+	if not _resume_seen:
+		_resume_seen = true
+		if cut_short():
+			_next_call = minf(_next_call, _session + randf_range(RESUME_AT.x, RESUME_AT.y))
+			_log("a chapter cut short last time: the call back comes early")
 	if _session < _next_call or int(_session * 2.0) == int((_session - dt) * 2.0):
 		return
 	if vehicle.is_valid() and bool(vehicle.call()[2]):
@@ -392,12 +436,34 @@ func _idle_tick(dt: float) -> void:
 
 ## The call's own clock says ring now: false while another caller's call goes first (TD-3's variety:
 ## this one rang last and another's call waits, the director's `my_turn`); this one then waits too.
-func _ring_turn() -> bool:
+func _ring_turn(story := "?") -> bool:
+	# A questline played to its end stays quiet (F 2026-11-25: "a character must not call again about a
+	# mission already done"). Not `_waited`: nobody else's turn is held for a call that will never ring.
+	if story_closed_now(_invite_id() if story == "?" else story):
+		return false
 	# The call gate (F 2026-11-19): `free_now` holds every offer for the spacing and the quiet time;
 	# a call by its own clock waits the call gap as well (messages.gd `call_ok`).
 	if _call_gate() and bool(my_turn.call()):
 		return true
 	_waited = _session
+	return false
+
+
+## The questline this call invites to was cut short last session (a closed app mid-run).
+func cut_short() -> bool:
+	var id := _invite_id()
+	return id != "" and story_cut.is_valid() and bool(story_cut.call(id))
+
+
+## The questline `id` is finished for good (false for "" and with no `story_closed` wired).
+func story_closed_now(id: String) -> bool:
+	return id != "" and story_closed.is_valid() and bool(story_closed.call(id))
+
+
+## The opening (Tajny klient) is due and Kebabulo has not been answered yet: every other caller
+## waits (the director's `my_turn`, fix-plan v2 PR 4: the opening could be lost to the first job's
+## call). Only the opening's own activity says yes.
+func holds_opening() -> bool:
 	return false
 
 
@@ -451,6 +517,10 @@ func _show_ring() -> void:
 		var line := QuestBook.fmt("invite", [quest])
 		pl = (pl + "\n" if pl != "" else "") + str(line[0])
 		en = (en + "\n" if en != "" else "") + str(line[1])
+	if cut_short():  # "Dokończymy?": the last run of this chapter was cut off by a closed app
+		var back := QuestBook.words("resume_call")
+		pl = "%s\n%s" % [back[0], pl]
+		en = "%s\n%s" % [back[1], en]
 	hud.show_call(str(c.get("who", "")), pl, colour, en, str(c.get("face", "")))
 	_own_card()
 	hud.ticker_out()
@@ -499,6 +569,13 @@ func start() -> void:
 	_t = 0.0
 	_run_t = 0.0
 	end_how = "ended"
+	run_story = _invite_id()
+	if run_story != "" and story_mark.is_valid():
+		story_mark.call(run_story, true)
+		_marked = run_story
+	result = default_result
+	ended_story = ""
+	ended_result = Result.NONE
 	_card_up = false
 	if on_start.is_valid():
 		on_start.call()
@@ -574,6 +651,7 @@ func card_pressed(index: int) -> void:
 	match phase:
 		Phase.RING:
 			_hide_own_card()
+			_call_said("taken" if index == 0 else "declined")
 			if index == 0:
 				_offer()
 			else:
@@ -637,9 +715,24 @@ func drop(by_player: bool) -> void:
 
 
 ## The run is over and its last card closed.
+## A questline's run writes its result here (`result`): NONE nothing, so the friend rings again; SILVER
+## `story_finished`; GOLD both `story_finished` and `story_gold`.
 func finish() -> void:
 	end_how = "done"
+	ended_story = run_story
+	ended_result = result if run_story != "" else Result.NONE
+	if run_story != "" and result != Result.NONE and story_finished.is_valid():
+		story_finished.call(run_story)
+	if run_story != "" and result == Result.GOLD and story_gold.is_valid():
+		story_gold.call(run_story)
+	run_story = ""
 	_end(call_cool)
+
+
+## The answer to a ringing call, for the director (play_stats.gd `call`).
+func _call_said(choice: String) -> void:
+	if on_call.is_valid():
+		on_call.call(choice)
 
 
 ## Back to idle, the next call `cool` s away. Everything this activity put up comes down here,
@@ -647,6 +740,10 @@ func finish() -> void:
 ## A run that ends tells the director after `_ended` (a call or an offer turned down does not).
 func _end(cool: float) -> void:
 	var ran := phase == Phase.RUN
+	if _marked != "":  # the run ended in the game, any way: no call back next session
+		if story_mark.is_valid():
+			story_mark.call(_marked, false)
+		_marked = ""
 	hide_status()
 	_card_up = false
 	_hide_own_card()
@@ -684,6 +781,11 @@ func _invite() -> Array:
 
 
 ## The questline's id `_invite` names, or "".
+## The questline this activity's call or offer invites to now ("" for a plain job): for the stats.
+func invite_id() -> String:
+	return _invite_id()
+
+
 func _invite_id() -> String:
 	var quest := _invite()
 	for id: String in invites:
@@ -696,6 +798,8 @@ func _invite_id() -> String:
 ## QUESTS). Before `_refused`, which may change the state `_invite` reads.
 func _declined() -> void:
 	var id := _invite_id()
+	if cut_short() and story_mark.is_valid():
+		story_mark.call(id, false)  # "Dokończymy?" rings once per mark: a no or a miss lets it go
 	if id != "" and declined.is_valid():
 		declined.call(id)
 
@@ -778,6 +882,14 @@ func secondary() -> bool:
 ## straight to the target.
 func drive_player() -> bool:
 	return false
+
+
+## A close shot of the follow camera this frame (main.gd `_update_camera` asks the director,
+## `activities.close_shot`): xyz the point the view centres on in place of the car's `focus`, w
+## its height as a share of the player's view (1.0: the usual view; the camera's own ease takes
+## it there and back). The race back's grid by the Palm: both cars close, side by side.
+func close_shot(focus: Vector3) -> Vector4:
+	return Vector4(focus.x, focus.y, focus.z, 1.0)
 
 
 ## Back to idle: a subclass clears its own run here.

@@ -81,7 +81,6 @@ const GameTime := preload("res://scripts/game_time.gd")
 ## The clock picker's choices, in the day's order: [time_of_day.gd mode, Polish, English].
 ## No Live here (F 2026-11-19: the game has its own clock).
 const TIME_PICKS := [[4, "Świt", "Dawn"], [0, "Dzień", "Day"], [1, "Zmierzch", "Dusk"], [2, "Noc", "Night"]]
-const ARROW := Color("#d8432f")
 ## Type sizes in points (hud.gd's).
 const T_TITLE := 17.0
 const T_SUB := 13.0
@@ -1276,7 +1275,11 @@ func _paint() -> void:
 	for i in (service["at"] as PackedVector2Array).size():
 		var g := to_screen((service["at"] as PackedVector2Array)[i])
 		if view.has_point(g):
-			hud._tri_diamond(g, 6.5 * pt, (service["colour"] as PackedColorArray)[i])
+			var sshape := (service["shape"] as PackedInt32Array)[i]
+			if sshape == MapIcons.POI_MUG:
+				hud.poi_mark(g, 6.0 * pt, (service["colour"] as PackedColorArray)[i], sshape)
+			else:
+				hud._tri_diamond(g, 6.5 * pt, (service["colour"] as PackedColorArray)[i])
 	# Loop 3h slice 3's diamond at the final's start is the main line's star now.
 	var targets := markers.shown(MapMarkers.Layer.TARGET, MapMarkers.View.FULL_MAP, ctx)
 	for i in (targets["at"] as PackedVector2Array).size():
@@ -1320,14 +1323,7 @@ func _paint() -> void:
 		else:
 			hud.main_star(mp.clamp(inner.position, inner.end), 1.4, focus)
 	var c := to_screen(car)
-	var d := Vector2(-sin(car_yaw), -cos(car_yaw))
-	var side := Vector2(-d.y, d.x)
-	var tip := c + d * 9.0 * pt
-	var notch := c - d * 3.0 * pt
-	hud._tri_fan(c, 11.0 * pt, 0.0, TAU, hud.OUTLINE)
-	hud._tri_fan(c, 9.5 * pt, 0.0, TAU, Color(1, 1, 1, 0.95))
-	hud._tri(tip, c - d * 6.0 * pt + side * 6.0 * pt, notch, ARROW, ARROW, ARROW)
-	hud._tri(tip, notch, c - d * 6.0 * pt - side * 6.0 * pt, ARROW, ARROW, ARROW)
+	hud.player_mark(c, Vector2(-sin(car_yaw), -cos(car_yaw)), 2.3)  # F 2026-11-28: big, with a halo
 	if Gamepad.in_use():
 		# The gamepad follow-ups: the cross A teleports to (in the batch: +0 draw calls).
 		var m := _view() * 0.5
@@ -1422,6 +1418,21 @@ func _paint() -> void:
 		var a := FOCUS_DIM if focus else 1.0
 		o.draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, _px(5), Color(0.11, 0.1, 0.14, 0.95 * a))
 		o.draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, Color(col.lightened(0.35), a))
+	# The service marks' names (THE TAPCZAN's mug, any zoom): coloured text like the badges' names.
+	var svc := markers.shown(MapMarkers.Layer.SERVICE, MapMarkers.View.FULL_MAP, ctx)
+	for i in (svc["at"] as PackedVector2Array).size():
+		var text := str((svc["extra"][i] as Dictionary).get("name", ""))
+		if text == "":
+			continue
+		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x
+		var p := to_screen((svc["at"] as PackedVector2Array)[i]) + Vector2(-w * 0.5, 10.0 * pt + ns)
+		var box := Rect2(p - Vector2(0.0, ns), Vector2(w, ns * 1.3)).grow(2.0 * pt)
+		if not view.has_point(p):
+			continue
+		taken.append(box)
+		var col := Access.tint((svc["colour"] as PackedColorArray)[i])
+		o.draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, _px(5), UiKit.OUTLINE)
+		o.draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, col.lightened(0.35))
 	for ic in named:
 		var text: String = ic["pl"]
 		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x

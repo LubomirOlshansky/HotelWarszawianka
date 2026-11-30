@@ -18,18 +18,34 @@ uniform float strength = 1.0;
 // Metres the surface is pulled towards the camera (depth only): pools lie on the
 // road, whose layers are already pulled up to 0.42 m (ground.gdshader).
 uniform float lift = 0.9;
-// Halos: turn the quad to face the camera, `radius` metres from the centre.
+// Halos: turn the quad to face the camera (its instance's scale only as `small_px` says).
 uniform bool billboard = false;
 // Halos fade with the distance from the quad's centre (UV 0..1 across it).
 uniform bool radial = false;
 // Loop 1: blink in the roadwork lamps' beat (actor.gdshader, part 7).
 uniform bool blink = false;
+// Night plan C1: the least size in pixels of a halo whose instance is scaled under 1 (0: none).
+uniform float small_px = 0.0;
 
 void vertex() {
 	// The tunnel cutaway (tunnel_cut.gdshaderinc): a lamp's halo over the opened ground goes with it.
 	VERTEX = tunnel_hide(VERTEX, MODEL_MATRIX[3].xyz);
 	if (billboard) {
-		MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+		// Night plan C1: with `small_px` set (the city's lamp halos only), an instance scaled under 1
+		// (a tower's aviation lamp) keeps its scale, and at least `small_px` pixels across under the
+		// game's orthographic camera, so it still reads from the helicopter. Every other halo
+		// ignores its instance's scale, as before.
+		float s = 1.0;
+		float own = length(MODEL_MATRIX[0].xyz);
+		if (small_px > 0.0 && own < 0.99) {
+			s = own;
+			if (PROJECTION_MATRIX[3][3] > 0.5) {
+				float quad = 2.0 * max(abs(VERTEX.x), abs(VERTEX.y));
+				float px_per_m = 0.5 * abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y;
+				s = max(s, small_px / max(quad * px_per_m, 0.001));
+			}
+		}
+		MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * s, INV_VIEW_MATRIX[1] * s, INV_VIEW_MATRIX[2] * s, MODEL_MATRIX[3]);
 	}
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	view.z += lift;
