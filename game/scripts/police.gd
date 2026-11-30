@@ -2052,7 +2052,7 @@ func _build_halos(world: Node3D) -> void:
 
 
 func _halos_frame() -> void:
-	if tod == null or tod.lights_on < 0.01:
+	if tod == null or not tod.lit():
 		_halo_mmi.visible = false
 		return
 	var n := 0

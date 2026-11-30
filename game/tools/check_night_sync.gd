@@ -16,15 +16,18 @@ extends SceneTree
 ##      closeups `dead` row is NightLook.DEAD
 ##   d. a .gdshader that uses one of the six names includes night.gdshaderinc (directly or through
 ##      another include) or declares that name `global uniform`, never a plain `uniform`
-##   e. a shader that rolls lit windows reads the night clock (`night_share` or `night_hours`),
-##      WINDOW_EXCEPTIONS aside
+##   e. a shader that rolls lit windows reads the night clock: `night_share`, or `night_hours`
+##      (time_of_day.gd, the one writer, derives it from night_share; map_edge.gdshader reads it
+##      since audit PR 3), WINDOW_EXCEPTIONS aside (empty since PR 3)
 ##   f. no shader copies the Night look's sky colour as a literal (SKY_EXCEPTIONS, empty since PR 2:
 ##      the `night_sky` global carries it), and project.godot's `night_sky` default is that colour
 ##      made linear
 ##   g. the street lamps: night.gdshaderinc's STREET_WARM, STREET_WARM_POOL and LED equal NightLook's,
 ##      map_builder.gd's WARM_GLOW and LED_GLOW are NightLook's, and the families hold: warm
 ##      (r >= g >= b), LED cool (b >= g >= r)
-##   h. scripts that test `lights_on` against a number ("is it night"): no file above PREDICATES
+##   h. scripts that test `lights_on` against a number or as a truth value (`not tod.lights_on`,
+##      `bool(...lights_on)`) to ask "is it night": none outside time_of_day.gd, whose `lit()` and
+##      `is_night()` they call (audit PR 3); no file above PREDICATES (empty since PR 3)
 ## Each rule's helper reads text only; `_selftest` feeds it broken text first and fails the check
 ## when a rule would not fire. Prints `check_night_sync: OK`, else what failed, and exits 0 / 1.
 ##   godot --headless --path game --script res://tools/check_night_sync.gd
@@ -36,26 +39,19 @@ const BUILDING := "res://shaders/building.gdshader"
 const NIGHT_INC := "res://shaders/night.gdshaderinc"
 const BUILDER := "res://scripts/map_builder.gd"
 const TOD_PATH := "res://scripts/time_of_day.gd"
-## Shaders whose windows are lit at every hour (rule e). Each goes when its PR lands.
-const WINDOW_EXCEPTIONS := {
-	# 42 % of the blocks' windows past the map edge light whenever lights_on > 0, also at 03:00.
-	# Removed by night system audit PR 3 (map_edge windows follow the homes' night_share).
-	"map_edge.gdshader": "PR 3",
-}
+## Shaders whose windows are lit at every hour (rule e). Empty since audit PR 3: map_edge.gdshader's
+## windows follow the homes' hours (night_hours.x).
+const WINDOW_EXCEPTIONS := {}
 ## Shaders the window heuristic (rule e) must find, so it cannot go blind after a rewrite.
 const WINDOW_SHADERS := ["building.gdshader", "map_edge.gdshader"]
 ## Shaders allowed to hold the Night look's sky colour as a literal (rule f), present or not. Empty
 ## since audit PR 2: building.gdshader's sky lift reads the `night_sky` global.
 const SKY_EXCEPTIONS := {}
-## Rule h, a ratchet: lines per script (path under game/scripts/) that compare `lights_on` with a
-## number, measured on main 2026-11-30 (38754de). A count may go down (lower it here), never up;
-## audit PR 3 brings `tod.lit()` / `tod.is_night()` and takes them to 0. time_of_day.gd is exempt.
-const PREDICATES := {
-	"main.gd": 3,  # storefronts.lit, event_day.lit, the night nodes' sweep: lights_on > 0.001
-	"police.gd": 1,  # lights_on < 0.01
-	"rides.gd": 1,  # mode 2, or mode 3 and lights_on > 0.5
-	"rivals.gd": 1,  # the same as rides.gd's
-}
+## Rule h, a ratchet: lines per script (path under game/scripts/) that test `lights_on` against a
+## number or as a truth value. Measured on main 2026-11-30 (38754de): main.gd 4, police.gd, rides.gd
+## and rivals.gd 1 each; audit PR 3 replaced them all with `tod.lit()` / `tod.is_night()`, so it is
+## empty and stays so (a script asks the clock). time_of_day.gd, where the predicates live, is exempt.
+const PREDICATES := {}
 
 var _fails: PackedStringArray = []
 var _notes: PackedStringArray = []
@@ -366,7 +362,7 @@ func predicate_problems(texts: Dictionary, allowed: Dictionary) -> PackedStringA
 	for f: String in counts:
 		var limit: int = allowed.get(f, 0)
 		if counts[f] > limit:
-			out.append("%s tests lights_on against a number on %d lines (allowed %d): use the shared predicate (tod.lit() / is_night(), coming in audit PR 3)" % [f, counts[f], limit])
+			out.append("%s tests lights_on against a number or as a truth value on %d lines (allowed %d): ask tod.lit() (the lights are on) or tod.is_night() (night for a game rule)" % [f, counts[f], limit])
 		elif counts[f] < limit:
 			_notes.append("%s has %d lights_on tests, PREDICATES allows %d: lower it" % [f, counts[f], limit])
 	for f: String in allowed:
@@ -375,14 +371,18 @@ func predicate_problems(texts: Dictionary, allowed: Dictionary) -> PackedStringA
 	return out
 
 
-## h. {script: lines comparing lights_on with a number}, comments left out.
+## h. {script: lines testing lights_on}, comments left out: compared with a number (`lights_on >
+## 0.5`, `0.01 > x.lights_on`), or taken as a truth value (`not tod.lights_on`, `!tod.lights_on`,
+## `bool(tod.lights_on)`, `if tod.lights_on:`, `and tod.lights_on` at the end of a test). Reading
+## the number (`car.lights = tod.lights_on`, `hud.set_night(tod.lights_on)`) is not a test.
 func predicate_counts(texts: Dictionary) -> Dictionary:
 	var re := RegEx.create_from_string("lights_on\\)?\\s*(<=|>=|<|>|==|!=)\\s*-?\\.?[0-9]|[0-9]\\s*(<=|>=|<|>|==|!=)\\s*[\\w.(]*lights_on\\b")
+	var truth := RegEx.create_from_string("(\\bnot\\s+|!\\s*|\\bbool\\(\\s*)[\\w.]*\\blights_on\\b(?!\\s*[<>=!(])|\\b(if|elif|while|and|or)\\s+[\\w.]*\\blights_on\\b\\s*(:|$|\\)|\\band\\b|\\bor\\b)")
 	var out := {}
 	for f: String in texts:
 		var n := 0
 		for line: String in _gd_code(texts[f]).split("\n"):
-			if re.search(line) != null:
+			if re.search(line) != null or truth.search(line) != null:
 				n += 1
 		if n > 0:
 			out[f] = n
@@ -444,6 +444,12 @@ func _selftest() -> void:
 	var pred := "\tif tod.lights_on " + "> 0.2:\n"
 	cases["h fires"] = not predicate_problems({"x.gd": pred}, {}).is_empty()
 	cases["h allowed"] = predicate_problems({"x.gd": pred + "\t# lights_on " + "> 0\n"}, {"x.gd": 1}).is_empty()
+	for t: String in ["\tf = a and not tod.lights_" + "on and b\n", "\tif !tod.lights_" + "on:\n",
+			"\treturn bool(tod.lights_" + "on)\n", "\tif tod.lights_" + "on:\n", "\treturn x != null and tod.lights_" + "on\n"]:
+		cases["h truthiness: " + t.strip_edges()] = not predicate_problems({"x.gd": t}, {}).is_empty()
+	for t: String in ["\tcar.lights = tod.lights_" + "on\n", "\thud.set_night(tod.lights_" + "on)\n",
+			"\treturn tod != null and tod.lit()\n", "\tvar k := tod.lights_" + "on * 2.0\n"]:
+		cases["h reads: " + t.strip_edges()] = predicate_problems({"x.gd": t}, {}).is_empty()
 	var win := "// the windows\nvoid fragment() {\n\tfloat on = step(0.5, hash12(c));\n\tE = w * on * lights_on;\n}\n"
 	cases["e fires"] = not window_problems({"x.gdshader": win}, {}, []).is_empty()
 	cases["e clock"] = window_problems({"x.gdshader": win.replace("hash12(c)", "hash12(c) * night_share.x")}, {}, []).is_empty()

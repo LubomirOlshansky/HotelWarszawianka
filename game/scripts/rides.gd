@@ -2000,9 +2000,9 @@ func timber_hour() -> bool:
 	return h >= float(TIMBER_HOURS[0]) or h < float(TIMBER_HOURS[1]) - 24.0
 
 
-## Night or Live after dusk: the MNOŻNIK's ×1.5.
+## Night or Live after dusk (time_of_day.gd is_night()): the MNOŻNIK's ×1.5.
 func _night() -> bool:
-	return tod != null and (tod.mode == 2 or (tod.mode == 3 and tod.lights_on > 0.5))
+	return tod != null and bool(tod.is_night())
 
 
 func _rain() -> bool:

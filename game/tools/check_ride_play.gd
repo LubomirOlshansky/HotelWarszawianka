@@ -26,6 +26,7 @@ extends SceneTree
 ##   godot --headless --fixed-fps 60 --path game --script res://tools/check_ride_play.gd
 
 const Rides := preload("res://scripts/rides.gd")
+const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -143,6 +144,11 @@ class PlayTod extends Node:
 	var lights_on := 0.0
 	func local_clock() -> Dictionary:
 		return {"hour": hour}
+	## time_of_day.gd's predicates (night audit PR 3), by the game's own rule.
+	func lit() -> bool:
+		return lights_on > NightLook.LIT
+	func is_night() -> bool:
+		return TimeOfDay.night_at(mode, lights_on)
 
 
 class PlayWeather extends Node:

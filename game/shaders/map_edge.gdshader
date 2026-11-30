@@ -5,12 +5,15 @@ shader_type spatial;
 // The haze is emitted, not lit: at 1 the surface is exactly the background (edge_haze, linear,
 // set with it by time_of_day.gd), by day, at dusk, at night and in the rain.
 // UV.y 1 marks a block's wall: rows of windows from the world position, darker glass by day,
-// some of them lit while the city's lights are on.
+// some of them lit while the city's lights are on: 42 % in the Evening, times the homes' hours of
+// the night clock (night_hours.x, 1 in the Evening), so they thin out with the city's homes late at
+// night (night audit PR 3; before it they stayed at 42 % until dawn).
 
 #include "res://shaders/common.gdshaderinc"
 
 global uniform vec3 edge_haze;
 global uniform float lights_on;
+global uniform vec4 night_hours;
 varying float haze;
 varying float wall;
 varying vec3 world_pos;
@@ -31,8 +34,9 @@ void fragment() {
 		vec2 cell = vec2(along / 3.6, (world_pos.y - 0.6) / 3.2);
 		vec2 f = fract(cell);
 		float pane = step(0.22, f.x) * step(f.x, 0.78) * step(0.3, f.y) * step(f.y, 0.8);
-		// Rounded so a wall's own windows agree on their cell (the lit ones among them).
-		float on = step(0.58, hash12(floor(cell) + floor(world_pos.xz / 40.0) * 7.1));
+		// Rounded so a wall's own windows agree on their cell (the lit ones among them). The bar is
+		// 1 - 0.42 * hours, as mix() so it is exactly the old 0.58 in the Evening (hours 1).
+		float on = step(max(mix(1.0, 0.58, night_hours.x), 0.0), hash12(floor(cell) + floor(world_pos.xz / 40.0) * 7.1));
 		base = mix(base, base * vec3(0.42, 0.46, 0.52), pane);
 		lit = vec3(1.0, 0.72, 0.38) * 0.75 * pane * on * lights_on;
 	}
