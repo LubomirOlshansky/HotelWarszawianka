@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""The sector weight ratchet (architecture audit C3, PR-E, 2026-11-30).
+
+The phone's frame and its load hitches grow with what a prebuilt sector holds, so every sector's
+weight is recorded and a change that makes one heavier by more than 10 % fails here, on purpose
+only: the change that means it records the new numbers in the same pull request.
+
+tools/bake_city.gd (the prebuilt city) prints a line per sector and writes the same numbers to
+game/map/sectors/weights.json (derived, never committed): nodes in the scene, its own saved
+pieces (meshes, multimeshes, collider shapes in map/sectors/s_<i>_<j>/), and its bytes on disk
+(the scene plus the pieces' folder). This compares them with tools/sector_weight.json:
+
+  heavier   above max(recorded * 1.10, recorded + SLACK) in any number: FAIL
+  lighter   below recorded * 0.90 in any number: a NOTE (record it, so the ratchet tightens)
+  new       a sector the record doesn't have: FAIL (record it)
+  gone      a recorded sector the bake didn't make: a NOTE
+
+SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, pieces 2, 64 KiB).
+
+Usage:
+  python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
+  python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record
+  python3 -I tools/check_sector_weight.py --selftest   each rule broken once on made-up numbers
+  [--weights PATH] [--record-file PATH]                other files (tests)
+
+Prints `check_sector_weight: OK` or `check_sector_weight: FAIL ...`, and a `counts:` line.
+"""
+import json
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WEIGHTS = os.path.join(ROOT, "game", "map", "sectors", "weights.json")
+RECORD = os.path.join(ROOT, "tools", "sector_weight.json")
+KEYS = ("nodes", "pieces", "bytes")
+GROWTH = 1.10
+SHRINK = 0.90
+SLACK = {"nodes": 2, "pieces": 2, "bytes": 65536}
+
+
+def limit(key: str, recorded: int) -> int:
+    """The most a recorded number may grow to before the check fails."""
+    return max(int(recorded * GROWTH), recorded + SLACK[key])
+
+
+def compare(now: dict, rec: dict) -> tuple[list[str], list[str]]:
+    """(failures, notes) for the bake's numbers `now` against the record's sectors `rec`."""
+    fails: list[str] = []
+    notes: list[str] = []
+    for name in sorted(now):
+        if name not in rec:
+            fails.append("%s is new (not in tools/sector_weight.json): record it with --record" % name)
+            continue
+        for k in KEYS:
+            n = int(now[name].get(k, 0))
+            r = int(rec[name].get(k, 0))
+            if n > limit(k, r):
+                fails.append("%s: %s %d, recorded %d (+%.0f %%, limit %d)" % (name, k, n, r, (n / r - 1) * 100 if r else 100, limit(k, r)))
+            elif r > 0 and n < r * SHRINK:
+                notes.append("%s: %s %d, recorded %d (%.0f %%): lighter, record it to tighten" % (name, k, n, r, (n / r - 1) * 100))
+    for name in sorted(set(rec) - set(now)):
+        notes.append("%s is recorded but the bake made no such sector (record to drop it)" % name)
+    return fails, notes
+
+
+def totals(w: dict) -> str:
+    return "%d sectors, %d nodes, %d pieces, %.1f MB" % (len(w), sum(int(v["nodes"]) for v in w.values()),
+            sum(int(v["pieces"]) for v in w.values()), sum(int(v["bytes"]) for v in w.values()) / 1048576.0)
+
+
+def load(path: str) -> dict | None:
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def selftest() -> int:
+    rec = {"s_0_0": {"nodes": 1000, "pieces": 100, "bytes": 4000000}, "s_0_1": {"nodes": 3, "pieces": 1, "bytes": 2000}}
+    cases = [
+        ("same", rec, 0, 0),
+        ("within 10 %", {"s_0_0": {"nodes": 1090, "pieces": 109, "bytes": 4390000}, "s_0_1": rec["s_0_1"]}, 0, 0),
+        ("fattened sector", {"s_0_0": {"nodes": 1200, "pieces": 100, "bytes": 4000000}, "s_0_1": rec["s_0_1"]}, 1, 0),
+        ("fattened bytes", {"s_0_0": {"nodes": 1000, "pieces": 100, "bytes": 4500000}, "s_0_1": rec["s_0_1"]}, 1, 0),
+        ("tiny sector, slack", {"s_0_0": rec["s_0_0"], "s_0_1": {"nodes": 5, "pieces": 3, "bytes": 9000}}, 0, 0),
+        ("new sector", dict(rec, s_9_9={"nodes": 1, "pieces": 0, "bytes": 10}), 1, 0),
+        ("lighter", {"s_0_0": {"nodes": 800, "pieces": 100, "bytes": 4000000}, "s_0_1": rec["s_0_1"]}, 0, 1),
+        ("gone", {"s_0_0": rec["s_0_0"]}, 0, 1),
+    ]
+    bad = 0
+    for name, now, want_fails, want_notes in cases:
+        fails, notes = compare(now, rec)
+        if len(fails) != want_fails or len(notes) != want_notes:
+            print("check_sector_weight selftest: FAIL %s: %d failures, %d notes (want %d, %d)" % (name, len(fails), len(notes), want_fails, want_notes))
+            bad += 1
+    if bad:
+        return 1
+    print("check_sector_weight selftest: OK (%d cases)" % len(cases))
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    weights, record, mode = WEIGHTS, RECORD, "check"
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in ("--record", "--selftest"):
+            mode = a[2:]
+        elif a in ("--weights", "--record-file") and i + 1 < len(argv):
+            i += 1
+            if a == "--weights":
+                weights = argv[i]
+            else:
+                record = argv[i]
+        else:
+            print(__doc__)
+            return 2
+        i += 1
+    if mode == "selftest":
+        return selftest()
+    now = load(weights)
+    if not isinstance(now, dict) or not now:
+        print("check_sector_weight: FAIL no %s: bake the prebuilt city first (tools/setup_map.sh)" % os.path.relpath(weights, ROOT))
+        return 2
+    if mode == "record":
+        out = {"about": "Each prebuilt sector's weight (tools/check_sector_weight.py; nodes, own pieces, bytes on disk), "
+                "from game/map/sectors/weights.json. A change that makes a sector heavier on purpose records it again.",
+                "sectors": {k: {key: int(now[k][key]) for key in KEYS} for k in sorted(now)}}
+        with open(record, "w", encoding="utf-8") as f:
+            json.dump(out, f, indent="\t", sort_keys=False)
+            f.write("\n")
+        print("check_sector_weight: recorded %s" % totals(now))
+        return 0
+    data = load(record)
+    if not isinstance(data, dict) or not isinstance(data.get("sectors"), dict):
+        print("check_sector_weight: FAIL no record in %s (run --record)" % os.path.relpath(record, ROOT))
+        return 1
+    rec = data["sectors"]
+    fails, notes = compare(now, rec)
+    for n in notes:
+        print("note: " + n)
+    for f in fails:
+        print("  " + f)
+    print("check_sector_weight counts: now %s; recorded %s" % (totals(now), totals(rec)))
+    if fails:
+        print("check_sector_weight: FAIL %d over the record (+10 %%): %s" % (len(fails), fails[0]))
+        return 1
+    print("check_sector_weight: OK%s" % (" (%d lighter or gone: --record tightens it)" % len(notes) if notes else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

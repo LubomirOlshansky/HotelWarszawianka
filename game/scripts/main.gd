@@ -194,6 +194,7 @@ const Garage := preload("res://scripts/garage.gd")
 ## Loop 3h slice 4: the guided first 10 minutes and the end card.
 const First10 := preload("res://scripts/first10.gd")
 const Hints := preload("res://scripts/hints.gd")
+const StuckOffer := preload("res://scripts/stuck_offer.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const MapTrack := preload("res://scripts/map_track.gd")
 const PlayStats := preload("res://scripts/play_stats.gd")
@@ -396,6 +397,7 @@ var cassettes: Cassettes
 var first10: First10
 ## First hour step 6: the hints in play (hints.gd), ticked five times a second by `_hints_frame`.
 var hints: Hints
+var _stuck_offer: StuckOffer
 var _hints_t := 0.0
 ## The beta's anonymous play stats (play_stats.gd, docs/STATS.md): it listens to the systems' signals.
 var play_stats: PlayStats
@@ -1593,6 +1595,7 @@ func _build_world() -> void:
 	hud.set_touch_off(flags.no_touch)  # desktop: --no-touch
 	hud.settings_pressed.connect(_open_settings)
 	hud.context_pressed.connect(_on_context_pressed)  # the stuck offer's tow (2026-11-03)
+	_stuck_offer = StuckOffer.new(hud)  # PT-60: the offer and its button (stuck_offer.gd)
 	hud.settings_panel.changed.connect(_on_setting)
 	hud.settings_panel.closed.connect(_close_settings)
 	hud.map_pressed.connect(_open_full_map)  # F's asks: a tap on the minimap
@@ -5335,12 +5338,6 @@ func _unstuck() -> void:
 	_tow_to_lane("unstuck")
 
 
-## The stuck offer (G14's "later", 2026-11-03; F: "if the user is stuck in textures, click and
-## move to the main road"): driven for Car.STALL_TIME s and still in one spot (car.gd `stalled`,
-## whatever holds it: a wall nothing pins it against, a gap inside a building), POMOC DROGOWA comes
-## up on the context button once it is free, with one toast; a tap tows (`_unstuck`). It goes when
-## the car leaves the spot, takes to the air or is towed. The pinned car's own turn-out and tow
-## (car.gd) still come first: this is for what they miss.
 ## First hour step 6: the facts hints.gd decides on, five times a second; the save keeps what was
 ## shown. Off on the bench, the probe, the demo and with --no-hints; --hint=ID puts one up at once
 ## (hints.gd `use_flags`).
@@ -5367,25 +5364,18 @@ func _hints_frame(dt: float) -> void:
 		wallet.save()
 
 
+## The stuck offer (stuck_offer.gd): POMOC DROGOWA when the car is stalled; main.gd says when it may.
 func _stuck_offer_frame() -> void:
 	var want: bool = not flying and not flags.autopilot and _bench_ghost == null and title == null \
 			and not car.in_water and car.stalled >= Car.STALL_TIME \
 			and not (fotka != null and fotka.is_open())
-	if want and not hud.pill_shown("unstuck") and hud.pill_free_for("unstuck"):
-		hud.show_pill("POMOC DROGOWA", "tow truck", "unstuck")
-		if Gamepad.in_use():
-			hud.toast(Gamepad.fmt("Utknąłeś? {a}: pomoc drogowa."), Gamepad.fmt("Stuck? {a}: tow truck."))
-		else:
-			hud.toast("Utknąłeś? Stuknij POMOC DROGOWA.", "Stuck? Tap TOW TRUCK.")
-		print("stuck offer: %.0f s trying at %.1f, %.1f, frame %d" % [car.stalled, car.global_position.x, car.global_position.z, frame])
-	elif not want and hud.pill_shown("unstuck"):
-		hud.hide_pill()
+	_stuck_offer.frame(want, car, missions.ringing(), frame)
 
 
 ## The context button's press (hud.context_pressed): the stuck offer's tow is the game's own.
 func _on_context_pressed(owner: String) -> void:
 	if owner == "unstuck":
-		hud.hide_pill()
+		_stuck_offer.pressed(missions.ringing())
 		_unstuck()
 
 

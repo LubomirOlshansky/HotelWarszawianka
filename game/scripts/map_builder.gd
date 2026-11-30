@@ -11855,8 +11855,8 @@ const LAMP_HEAD := Color("#d9d4c3")
 const SHELTER_POSTER := [Color("#e8603f"), Color("#f1e7cf")]
 const SHELTER_GLOW := Color(0.62, 0.66, 0.72)
 ## Night plan C2 (2026-11-29): the streets' warm-white LED heads (about 3000 K; sodium orange before).
-const WARM_GLOW := Color(1.0, 0.76, 0.5, 0.6)
-const LED_GLOW := Color(0.72, 0.82, 1.0, 0.5)
+const WARM_GLOW := NightLook.WARM_GLOW
+const LED_GLOW := NightLook.LED_GLOW
 
 
 ## The landmarks loop (street furniture): the historic lantern's glass centre above its spot.
