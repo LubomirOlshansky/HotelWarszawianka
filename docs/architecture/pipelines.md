@@ -123,6 +123,7 @@ preloads is loaded before the title can show (`check_boot` holds the list).
 | Play | Autopilot (AI player) on the Mac | skill `autopilot-playtest`, bug log PT-n in docs/PLAYTEST.md |
 | A debug run with no log to read (the phone, not plugged in) | the errors with counts, the last printed lines, whether the last session closed by itself | Settings → DŹWIĘK → RAPORT copies it (`error_trap.gd`, debug builds); `--report` prints it when a run ends |
 | Testers' builds (release) | nothing: the release engine does not report a script's mistakes (tech-debt TD-21), so a quiet TestFlight proves nothing about the scripts | find them in the rows above |
+| The release engine itself | whether the game crashes on it: a call on a null typed value, on a freed object, an integer division by zero (TD-21, TD-40) | `tools/release_smoke.sh` (the Linux release template, a player's launch and an autopilot drive, 60 s each, headless, prebuilt city; `--plant` proves it catches a crash); nightly in `.github/workflows/release-smoke.yml`, not part of `gate` |
 
 Test flags (`--at=`, `--time=`, `--shots=`, `--kino-tour=go` ...) are parsed only in `main.gd` and
 listed in the archive's flags table. Every run passes `--nosave` and quits.
