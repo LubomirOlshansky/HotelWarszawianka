@@ -698,6 +698,15 @@ const INFO := {
 	"prosta_office": ["Biurowiec Prosta Office Center",
 			"Szklane pasy od Prostej, trzy kamienne ryzality od Pańskiej.",
 			"Glass bands face Prosta, three stone bays face Pańska."],
+	"zegar": ["Kamienica pod Zegarem",
+			"Secesyjna kamienica z zegarem przy Chłodnej 20.",
+			"An Art Nouveau tenement with a clock at Chłodna 20."],
+	"sanepid": ["Wojewódzka Stacja Sanitarno-Epidemiologiczna",
+			"Gmach przy Żelaznej z pasami okien i muralem na szczycie.",
+			"The Żelazna office has ribbon windows and a gable mural."],
+	"kai": ["Katolicka Agencja Informacyjna",
+			"Dawne biuro agencji w kamiennym gmachu przy skwerze.",
+			"The agency’s former office in a stone building on the square."],
 	"atrium2": ["Atrium 2",
 			"Biała siatka biurowca nad cofniętym parterem przy Pereca.",
 			"A white office grid above a recessed lobby on Pereca."],
@@ -1942,6 +1951,13 @@ func build(surface, near := Rect2(), only := "") -> void:
 		_walls.clear()
 		_caps.clear()
 		_holes = s.get("courts", [] as Array[PackedVector2Array])
+		# What a site's helpers carry from part to part starts afresh with every site, so a site
+		# builds the same whatever was built before it (check_sector_order.gd, 2026-11-30): the
+		# sunken tops laid (`_sunk_top` clips against them: kept, a sector lost the stadium's Arka
+		# cut coping after another sector's build) and the Pawilon Tańca murals' paint depths
+		# (`_bbc_poly` counts levels: kept, the murals stood a few millimetres off by build order).
+		_sunk_done.clear()
+		_bbc_lvl = 0
 		_flood = FLOODLIT_SITES.has(key)
 		_flood_frac = FLOOD_CREAM
 		built += 1
@@ -2152,6 +2168,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_feniks(s)
 			"prosta_office":
 				_build_prosta_office(s)
+			"zegar":
+				_build_zegar(s)
+			"sanepid":
+				_build_sanepid(s)
+			"kai":
+				_build_kai(s)
 			"atrium2":
 				_build_atrium2(s)
 			"mlt_west":

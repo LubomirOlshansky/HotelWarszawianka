@@ -3,8 +3,9 @@ extends SceneTree
 ## collider face of the city knows its class (scripts/solidity.gd, data/object_palette.json).
 ##   S1 in each of SECTORS, the faces per class are the same on the runtime path (map_builder.gd
 ##      build_sector) and the prebuilt path (map/sectors/s_<i>_<j>.scn), and their total is TOTAL;
-##   S2 every StaticBody3D in those sectors is a class's body: named Solid_<class>, with
-##      meta "solid" = a class solidity.gd knows, and nothing but its own class's shapes;
+##   S2 every StaticBody3D in those sectors is a class's body: named Solid_<class> (or, TD-26, the
+##      soft lines' SoftHard_<class>), with meta "solid" = a class solidity.gd knows, and nothing but
+##      its own class's shapes;
 ##   S3 the map's own bodies (the edge walls, Edges; the roadworks' Barriers) carry `edge`, on
 ##      both paths (index.json built, index.res loaded);
 ##   S4 the dressing scripts' bodies (street_details.gd, park_details.gd with monuments.gd's,
@@ -15,6 +16,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_solids.gd [-- --verbose --record --barriers=typed]
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const CityBarriers := preload("res://scripts/city_barriers.gd")
 const Solidity := preload("res://scripts/solidity.gd")
 const EdgeRoadworks := preload("res://scripts/edge_roadworks.gd")
 const StreetDetails := preload("res://scripts/street_details.gd")
@@ -87,6 +89,9 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## bar fence of the palace garden 1-5 m east of Ethos (x -26..-22, z 488..552) is no longer dropped under
 ## the site now that the model replaces the old photo front b736; `--record` on a fresh bake of the branch
 ## after merging main; TOTAL_TYPED not measured again here.
+## 2026-11-30 (TD-26): unchanged. The soft fences' and hedges' colliders are filed again, but in bodies of
+## their own (`SoftHard_<class>`, on while the fences are hard, soft_things.gd turns them off): S1 compares
+## them on both paths under "soft:<class>" and keeps them out of TOTAL (printed apart, `soft faces`).
 const TOTAL := 47982
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
@@ -135,6 +140,7 @@ func _initialize() -> void:
 		problems.append("S1 no prebuilt city (map/index.res): run tools/setup_map.sh")
 	# S1, S2: the sectors on both paths.
 	var total := 0
+	var soft_total := 0
 	var classes_seen := {}
 	for key in SECTORS:
 		var built: Node3D = runtime.build_sector(key)
@@ -149,6 +155,9 @@ func _initialize() -> void:
 		elif prebuilt != null:
 			problems.append("S1 %s: no prebuilt sector %s" % [key, path])
 		for cls: StringName in a:
+			if String(cls).begins_with("soft:"):
+				soft_total += int(a[cls])  # TD-26: the soft lines' bodies, compared but not in TOTAL
+				continue
 			total += int(a[cls])
 			classes_seen[cls] = int(classes_seen.get(cls, 0)) + int(a[cls])
 		if prebuilt != null and a != b:
@@ -185,8 +194,8 @@ func _initialize() -> void:
 	for cls in names:
 		per.append("%s %d" % [cls, classes_seen[cls]])
 	if problems.is_empty():
-		print("solids: OK (%d sectors, %d faces in %d classes, the same on both paths; %d dressing bodies classed; %d ms)" % [
-				SECTORS.size(), total, names.size(), dressing, Time.get_ticks_msec() - t0])
+		print("solids: OK (%d sectors, %d faces in %d classes, the same on both paths; %d soft faces (TD-26), the same on both paths; %d dressing bodies classed; %d ms)" % [
+				SECTORS.size(), total, names.size(), soft_total, dressing, Time.get_ticks_msec() - t0])
 		if verbose:
 			print("  " + ", ".join(per))
 		quit(0)
@@ -205,6 +214,8 @@ func _faces(sector: Node, where: String) -> Dictionary:
 		if n is AnimatableBody3D:
 			continue
 		var cls := StringName(str(n.get_meta("solid", "")))
+		if str(n.name).begins_with(CityBarriers.SOFT_BODY) and cls != &"parked":
+			cls = StringName("soft:" + String(cls))  # TD-26: the soft lines' bodies, counted apart
 		for cs in n.find_children("*", "CollisionShape3D", true, false):
 			var shape := (cs as CollisionShape3D).shape
 			var count := 0
@@ -230,7 +241,7 @@ func _check_bodies(node: Node, where: String, sector: bool) -> int:
 		var cls := StringName(str(b.get_meta("solid")))
 		if not Solidity.is_known(cls):
 			problems.append("S2 %s: body %s's class %s is not in solidity.gd" % [where, node.get_path_to(b), cls])
-		if sector and str(b.name) != "Solid_" + str(cls):
+		if sector and str(b.name) != "Solid_" + str(cls) and str(b.name) != CityBarriers.SOFT_BODY + str(cls):
 			problems.append("S2 %s: body %s carries class %s" % [where, b.name, cls])
 	return n
 

@@ -40,6 +40,9 @@ const BUDGET := {
 		"sienna_center": 3000, "feniks": 2250,
 		"klif": 2900,
 		"prosta_office": 3000,
+		"zegar": 1650,
+		"sanepid": 1550,
+		"kai": 1375,
 		"atrium2": 2800, "mlt_west": 2400, "pereca": 3000,
 		"dosir": 1200, "szpital_praski": 3000,
 		"nik": 5000, "hotel_saski": 5000, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
@@ -189,6 +192,22 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("Ethos or Nautilus: the LoD2 run at %s would stay" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_b736", "pf_b441"]):
 		problems.append("Ethos or Nautilus: an old photo front is still registered")
+	# Queue #49 (Wola): the three named runs go, their neighbours and street blocks as checked.
+	for at: Vector2 in [Vector2(-2301.0, -448.0), Vector2(-2446.0, -388.0), Vector2(-2847.0, -677.0)]:
+		if not marks.replaces(at):
+			problems.append("Wola #49: the LoD2 run at %s would stay" % at)
+	# Chłodna's east wing, west box and slabs; the Żelazna housing and corner; KAI's sisters' house and wings.
+	for at: Vector2 in [Vector2(-2246.0, -450.0), Vector2(-2349.0, -432.0), Vector2(-2252.0, -498.0),
+			Vector2(-2382.0, -425.0), Vector2(-2474.0, -344.0), Vector2(-2437.0, -428.0),
+			Vector2(-2832.0, -656.0), Vector2(-2842.0, -621.0)]:
+		if marks.replaces(at):
+			problems.append("Wola #49: the neighbour at %s would be dropped" % at)
+	# The southwest slab by Chłodna and the sisters' house by KAI keep their own models.
+	for key: String in ["blk_168011453", "church_uczennice_boskiego_mistrza"]:
+		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == key):
+			problems.append("Wola #49: the neighbouring site %s is missing" % key)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_6831881", "blk_947208936"]):
+		problems.append("Wola #49: a replaced street block is still a site")
 	# The ministry replaces its LoD2 run and leaves the detached kindergarten's run.
 	if not marks.replaces(Vector2(-1029.83, -498.30)):
 		problems.append("cyfryzacja: the ministry LoD2 run would stay")
@@ -328,6 +347,12 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_feniks(s)
 		"prosta_office":
 			marks._build_prosta_office(s)
+		"zegar":
+			marks._build_zegar(s)
+		"sanepid":
+			marks._build_sanepid(s)
+		"kai":
+			marks._build_kai(s)
 		"cyfryzacja":
 			marks._build_cyfryzacja(s)
 		"atrium2":
