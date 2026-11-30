@@ -9297,3 +9297,184 @@ func _nbp_centrala_courts() -> void:
 
 	width = kit_front(_nbp_centrala_at(58.5, 63.5), _nbp_centrala_at(34.8, 63.5))
 	kit_panes(_spread(1.25, width - 1.25, 5), [_g + 3.35], 1.8, 2.66, NBP_CENTRALA_GLASS)
+
+
+# --- Ministerstwo Aktywów Państwowych (docs/landmarks/specs/aktywa.md) --------------------------
+
+const AKTYWA_ORIGIN := Vector2(-418.8, 582.2)
+const AKTYWA_AXIS := Vector2(0.9550, -0.2966)
+# The shallow pier offsets are facade detail. The deeper north and south breaks are in the plan.
+const AKTYWA_PLAN := [
+	[0.0, 0.0], [13.8, 0.0], [13.8, 1.6], [41.7, 1.6], [41.7, 0.0], [55.5, 0.0],
+	[55.5, 79.6], [41.7, 79.6], [41.7, 75.0], [14.3, 75.0], [14.3, 79.6], [0.0, 79.6],
+]
+const AKTYWA_COURT := Rect2(14.7, 15.4, 27.1, 49.3)
+const AKTYWA_ATTIC := Rect2(3.2, 4.6, 49.0, 67.3)
+const AKTYWA_WALL := Color("#c5bfb1")
+const AKTYWA_BASE := Color("#82796f")
+const AKTYWA_ROOF := Color("#484950")
+const AKTYWA_COPING := Color("#c8807b")
+const AKTYWA_FRAME := Color("#e5e4da")
+const AKTYWA_GLASS := Color("#5d6d77")
+const AKTYWA_EAVE := 26.5
+const AKTYWA_TOP := 29.1
+const AKTYWA_PLINTH := 3.8
+const AKTYWA_LONG_BAYS := [
+	1, 1, 1, 1, 1, 1, 1, -0.45, 1, 1, 1, 1, 1, 1, 1, -0.45, 1, 1, 1, 1, 1, 1, 1,
+]
+const AKTYWA_END_BAYS := [1, 1, 1, 1]
+const AKTYWA_CENTRE_BAYS := [1, 1, 1, 1, 1, 1, 1, 1]
+
+
+func _build_aktywa(site: Dictionary) -> void:
+	kit_front(AKTYWA_ORIGIN, AKTYWA_ORIGIN + AKTYWA_AXIS)
+	_mode = M_STONE
+	var grade := _w(0.0, 39.8)
+	_g = map.terrain_height(grade.x, grade.y)
+	var foot := _ground_under(site["zone"][0]) - 0.65
+	var ring := _lpoly(AKTYWA_PLAN)
+	var court := _lrect(AKTYWA_COURT)
+	var attic := _lrect(AKTYWA_ATTIC)
+	var eave := _g + AKTYWA_EAVE
+	var top := _g + AKTYWA_TOP
+
+	_prism(ring, foot, _g + AKTYWA_PLINTH, AKTYWA_BASE, Color.TRANSPARENT)
+	_prism(ring, _g + AKTYWA_PLINTH, eave - 0.24, AKTYWA_WALL, Color.TRANSPARENT)
+	_prism(ring, eave - 0.24, eave, AKTYWA_COPING, Color.TRANSPARENT)
+	_prism(attic, eave, top, AKTYWA_WALL.darkened(0.16), Color.TRANSPARENT)
+	for i in court.size():
+		var a := court[i]
+		var b := court[(i + 1) % court.size()]
+		var inward := -_out(court, a, b)
+		_wall(a, b, foot, top - 0.24, inward, AKTYWA_WALL)
+		_wall(a, b, top - 0.24, top, inward, AKTYWA_COPING)
+
+	_aktywa_roof(ring, court, attic)
+	_aktywa_service()
+	# Collision boxes tile the solid ranges, including the two pairs of returns.
+	var court_end := AKTYWA_COURT.end
+	for plan: Rect2 in [
+		Rect2(0.0, 1.6, 55.5, AKTYWA_COURT.position.y - 1.6),
+		Rect2(0.0, AKTYWA_COURT.position.y, AKTYWA_COURT.position.x, AKTYWA_COURT.size.y),
+		Rect2(court_end.x, AKTYWA_COURT.position.y, 55.5 - court_end.x, AKTYWA_COURT.size.y),
+		Rect2(0.0, court_end.y, 55.5, 75.0 - court_end.y),
+		Rect2(0.0, 0.0, 13.8, 1.6), Rect2(41.7, 0.0, 13.8, 1.6),
+		Rect2(0.0, 75.0, 14.3, 4.6), Rect2(41.7, 75.0, 13.8, 4.6),
+	]:
+		_collide_span(_lrect(plan), foot, eave)
+
+	_aktywa_elevations(ring, court, attic)
+
+
+func _aktywa_roof(ring: PackedVector2Array, court: PackedVector2Array, attic: PackedVector2Array) -> void:
+	var eave := _g + AKTYWA_EAVE
+	var top := _g + AKTYWA_TOP
+	var outer_flashing := _ring_out(ring, -0.42)
+	var inner_flashing := _ring_out(court, 0.42)
+	_cap_holes(outer_flashing, [attic], eave, AKTYWA_ROOF)
+	_strip(outer_flashing, ring, eave, AKTYWA_COPING)
+	_cap_holes(attic, [inner_flashing], top, AKTYWA_ROOF.lightened(0.05))
+	_strip(court, inner_flashing, top, AKTYWA_COPING)
+	_lbox(45.2, 10.4, 3.8, 2.4, top, top + 1.72, AKTYWA_WALL.darkened(0.12))
+	for u: float in [15.7, 22.5, 29.2, 36.0]:
+		_lbox(u, 9.4, 1.45, 0.49, top, top + 0.36, AKTYWA_ROOF.lightened(0.34))
+	var yard := _wl(AKTYWA_COURT.get_center())
+	_cap(court, map.terrain_height(yard.x, yard.y) + 0.16, Color("#777570"))
+
+
+## The red service deck sits over a low retaining wall, stepped in beside the grey lane.
+func _aktywa_service() -> void:
+	var deck := _lpoly([
+		[55.5, 5.0], [61.2, 5.0], [61.2, 53.0], [59.3, 53.0],
+		[59.3, 66.0], [61.2, 66.0], [61.2, 75.0], [55.5, 75.0],
+	])
+	var low := _ground_under(deck) - 0.5
+	var centre := _wl(Vector2(60.0, 40.0))
+	var high: float = map.terrain_height(centre.x, centre.y) + 0.8
+	_prism(deck, low, high, AKTYWA_BASE, Color("#9c6663"))
+	for plan: Rect2 in [
+		Rect2(55.5, 5.0, 5.7, 48.0), Rect2(55.5, 53.0, 3.8, 13.0), Rect2(55.5, 66.0, 5.7, 9.0),
+	]:
+		_collide_span(_lrect(plan), low, high)
+
+func _aktywa_elevations(ring: PackedVector2Array, court: PackedVector2Array, attic: PackedVector2Array) -> void:
+	var office := [_g + 4.67, _g + 8.22, _g + 11.77, _g + 15.32, _g + 18.87, _g + 22.42]
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var w := kit_front_out(a, b, _out(ring, a, b))
+		if w < 6.0:
+			continue  # the short returns are blind
+		kit_night("office_rows", AKTYWA_EAVE)
+		var rhythm := AKTYWA_END_BAYS
+		if i in [5, 11]:
+			rhythm = AKTYWA_LONG_BAYS
+		elif i in [2, 8]:
+			rhythm = AKTYWA_CENTRE_BAYS
+		var cols := kit_rhythm(0.47, w - 0.47, rhythm)
+		var street := i in [6, 8, 10, 11]
+		var pane_width := 1.38 if i in [6, 8, 10] else 1.86
+		if street:
+			kit_casements(cols, [office[0]], 2.13, pane_width * 0.5, AKTYWA_FRAME, AKTYWA_GLASS, Bars.MULLION, false)
+			var end_pavilion := i in [6, 10]
+			kit_casements(cols, office.slice(1, 5 if end_pavilion else 6), 2.13, pane_width * 0.5,
+					AKTYWA_FRAME, AKTYWA_GLASS, Bars.NONE, false)
+			if end_pavilion:
+				kit_panes(cols, [office[5]], pane_width, 2.13, AKTYWA_GLASS)
+			kit_lesenes(0.22, w - 0.22, _g + 4.12, _g + 25.9, cols.size() + 1, AKTYWA_WALL.lightened(0.25), 0.24)
+		else:
+			kit_panes(cols, office, pane_width, 2.13, AKTYWA_GLASS)
+			if i == 5:
+				kit_lesenes(0.22, w - 0.22, _g + 4.12, _g + 25.9, 4, AKTYWA_WALL.lightened(0.25), 0.36)
+		kit_face(0.032)
+		for y: float in [office[0] - 0.38, office[2] - 0.38, _g + 26.18]:
+			kit_shade(0.12, w - 0.12, y, 0.14, AKTYWA_WALL)
+		kit_face(0.0)
+
+		var door := w * (0.44 if i == 8 else 0.53)
+		var base_cols: Array[float] = []
+		for u: float in cols:
+			if i not in [8, 11] or absf(door - u) > (2.85 if i == 8 else 2.25):
+				base_cols.append(u)
+		kit_panes(base_cols, [_g + 0.91], pane_width * 0.76, 2.25, AKTYWA_GLASS)
+		if i in [8, 11]:
+			_aktywa_entrance(door, i == 8)
+
+	for i in court.size():
+		var a := court[i]
+		var b := court[(i + 1) % court.size()]
+		var w := kit_front_out(a, b, -_out(court, a, b))
+		kit_night("office_rows", AKTYWA_TOP)
+		var cols := _spread(0.55, w - 0.55, 11 if w > 35.0 else 7)
+		kit_panes(cols, office, 1.5, 2.13, AKTYWA_GLASS)
+		kit_panes(cols, [_g + 27.1], 1.48, 1.04, AKTYWA_GLASS)
+
+	for i in attic.size():
+		var a := attic[i]
+		var b := attic[(i + 1) % attic.size()]
+		var w := kit_front_out(a, b, _out(attic, a, b))
+		kit_night("office_rows", AKTYWA_TOP)
+		var cols := _spread(1.35, w - 1.35, 7 if w > 55.0 else 3)
+		kit_panes(cols, [_g + 27.1], 1.14, 1.03, AKTYWA_GLASS)
+
+
+func _aktywa_entrance(u: float, public_entry: bool) -> void:
+	var half := 1.48 if public_entry else 1.18
+	var opening_top := _g + 3.16
+	kit_lobby(u - half, u + half, 3.16, Color("#a49b8c"))
+	kit_face(0.125)
+	kit_lesenes(u - half - 0.12, u + half + 0.12, _g + 0.12, opening_top, 3, AKTYWA_FRAME.darkened(0.24), 0.12)
+	kit_face(0.0)
+	kit_canopy(u, opening_top + 0.55, 4.8 if public_entry else 1.85, 1.15 if public_entry else 0.65,
+			AKTYWA_BASE, AKTYWA_BASE)
+	_lbox(u, 0.32, half + 0.52, 0.64, _g - 0.18, _g + 0.18, AKTYWA_BASE)
+	if public_entry:
+		var plaque := u + 2.15
+		for y: float in [_g + 2.22, _g + 2.55, _g + 2.88]:
+			_kquad(plaque - 0.23, plaque + 0.23, y, y + 0.23, 0.065, Color("#a1383b"))
+		var bracket := _w(u + 2.85, 0.01)
+		var hoist := _w(u + 2.85, 0.66)
+		var top := Vector3(hoist.x, _g + 3.68, hoist.y)
+		_beam(Vector3(bracket.x, _g + 3.26, bracket.y), top, 0.05, AKTYWA_FRAME, false)
+		var fly := (_a * 0.8 + _b * 0.6).normalized()
+		_ns4a_flag(top, Vector3(fly.x, 0.0, fly.y), 0.93, 0.60)
