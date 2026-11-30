@@ -33,6 +33,7 @@ const BUDGET := {
 		"crown_square": 4000, "crown_tower": 4000, "crown_point": 4000,
 		"wola_center": 5500, "v_tower": 4300,
 		"sienna_center": 3000, "feniks": 2250,
+		"klif": 2900,
 		"prosta_office": 3000,
 		"dosir": 1200, "szpital_praski": 3000,
 		"nik": 5000, "hotel_saski": 5000, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
@@ -159,6 +160,15 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(365.94, -1915.01), Vector2(376.35, -1903.09)]:
 		if marks.replaces(at):
 			problems.append("Praga: the neighbouring LoD2 run at %s would be dropped" % at)
+	# LoD2 has separate bounds centres for the mall, parking run and office shaft.
+	for at: Vector2 in [Vector2(-3027.55, -1415.18), Vector2(-2992.78, -1497.99), Vector2(-3030.48, -1514.65)]:
+		if not marks.replaces(at):
+			problems.append("klif: the LoD2 run at %s would stay" % at)
+	for at: Vector2 in [Vector2(-2923, -1368), Vector2(-3050, -1276), Vector2(-2983, -1565), Vector2(-3094, -1224)]:
+		if marks.replaces(at):
+			problems.append("klif: the neighbour at %s would be dropped" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b1095"):
+		problems.append("klif: the old photo front is still registered")
 	if dropped < 3 or kept < 3:
 		problems.append("the zone test found %d buildings to drop and %d to keep (map changed?)" % [dropped, kept])
 	print("check_sites: zones: %d buildings dropped under the sites, %d neighbours kept" % [dropped, kept])
@@ -262,6 +272,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_wola_center(s)
 		"sienna_center":
 			marks._build_sienna_center(s)
+		"klif":
+			marks._build_klif(s)
 		"feniks":
 			marks._build_feniks(s)
 		"prosta_office":

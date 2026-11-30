@@ -5295,3 +5295,353 @@ func _prosta_office_lobby(width: float, canopy_y: float, canopy_depth: float) ->
 	for u: float in [mid - half + 0.3, mid + half - 0.3]:
 		var pier := _circle(_w(u, canopy_depth - 0.42), 0.23, 6)
 		_prism(pier, _g - 0.32, _g + canopy_y, PROSTA_OFFICE_WALL, Color.TRANSPARENT)
+
+
+# --- Dom Mody Klif and Klif Tower (docs/landmarks/specs/klif.md) -------------------------------
+
+const KLIF_FASCIA := Color("#e0e4e6")
+const KLIF_METAL := Color("#a4acb4")
+const KLIF_FRAME := Color("#343d47")
+const KLIF_ROOF := Color("#868c95")
+const KLIF_DECK := Color("#acb1bb")
+const KLIF_GLASS := Color("#8daab7")
+const KLIF_ROOF_H := 10.4
+const KLIF_DECK_H := 7.6
+const KLIF_SHAFT_BASE := 6.2
+const KLIF_SHAFT_TOP := 56.1
+const KLIF_MALL_AXIS := Vector2(0.906, 0.423)
+const KLIF_PLANT := [
+	Vector4(-3005, -1477, 8, 2.8), Vector4(-2971, -1447, 12.8, 4.0),
+	Vector4(-3028, -1437, 13.2, 4.6), Vector4(-3033, -1432, 13.2, 3.4),
+	Vector4(-3001, -1428, 11.7, 4.1), Vector4(-2979, -1408, 11.5, 4.4),
+	Vector4(-2981, -1402, 11.5, 3.2), Vector4(-3010, -1377, 5.0, 20.0),
+	Vector4(-2997, -1383, 12.9, 3.7), Vector4(-3068, -1388, 12.8, 3.0),
+	Vector4(-3065, -1393, 12.8, 3.8), Vector4(-3050, -1358, 13.0, 3.5),
+]
+const KLIF_HALL := [
+	Vector2(-3043, -1399), Vector2(-3037, -1394), Vector2(-3032, -1387),
+	Vector2(-3032, -1381), Vector2(-3038, -1376), Vector2(-3046, -1371),
+	Vector2(-3054, -1369), Vector2(-3059, -1371), Vector2(-3061, -1376),
+	Vector2(-3058, -1382), Vector2(-3052, -1388), Vector2(-3048, -1397),
+]
+
+
+func _build_klif(site: Dictionary) -> void:
+	var zones: Array = site["zone"]
+	var mall := _klif_ring(zones[0], 0.65)
+	var deck := _klif_ring(zones[1], 0.53)
+	var tower := _klif_ring(zones[2], 0.55)
+	_g = _ground_under(mall)
+	_mode = M_STONE
+	_klif_mall(mall)
+	_klif_roof()
+	_klif_mall_fronts(mall)
+	_klif_parking(deck)
+	_klif_tower(tower)
+
+
+## Simplify the tiny outline jogs while keeping the long bends and joining edges.
+func _klif_ring(raw: PackedVector2Array, tolerance: float) -> PackedVector2Array:
+	var closed := PackedVector2Array(raw)
+	closed.append(raw[0])
+	var ring := _dp(closed, tolerance)
+	ring.resize(ring.size() - 1)
+	return kit_ccw(ring)
+
+
+func _klif_mall(ring: PackedVector2Array) -> void:
+	var foot := _g - 0.75
+	var roof := _g + KLIF_ROOF_H
+	_prism(ring, foot, _g + 7.45, KLIF_METAL.darkened(0.16), Color.TRANSPARENT)
+	_prism(ring, _g + 7.45, roof, KLIF_FASCIA, KLIF_ROOF)
+	_ring_slab(ring, roof - 0.28, roof + 0.19, 0.18, KLIF_FASCIA)
+	_collide_span(ring, foot, roof)
+
+
+func _klif_roof() -> void:
+	var roof := _g + KLIF_ROOF_H
+	var hall := kit_ccw(PackedVector2Array(KLIF_HALL))
+	_prism(hall, roof, roof + 2.25, KLIF_FRAME.lightened(0.17), KLIF_ROOF.lightened(0.18))
+
+	# A dark, shallow sawtooth beside the change from car park to membrane.
+	kit_front(Vector2(-3004.5, -1466), Vector2(-3004.5, -1466) + KLIF_MALL_AXIS)
+	var light := _rect(0.0, 0.0, 6.2, 13.0)
+	var high := roof + 2.65
+	var low := roof + 0.52
+	var heights := [low, high, high, low]
+	for i in light.size():
+		var j := (i + 1) % light.size()
+		var a := light[i]
+		var b := light[j]
+		var n := _out(light, a, b)
+		_quad(Vector3(a.x, roof, a.y), Vector3(b.x, roof, b.y),
+				Vector3(b.x, heights[j], b.y), Vector3(a.x, heights[i], a.y),
+				Vector3(n.x, 0.0, n.y), KLIF_FRAME)
+	var pitch := Vector3(-_a.x * (high - low) / 12.4, 1.0, -_a.y * (high - low) / 12.4).normalized()
+	_quad(Vector3(light[0].x, low, light[0].y), Vector3(light[1].x, high, light[1].y),
+			Vector3(light[2].x, high, light[2].y), Vector3(light[3].x, low, light[3].y),
+			pitch, KLIF_FRAME.lightened(0.12))
+
+	kit_front(Vector2.ZERO, KLIF_MALL_AXIS)
+	for i in KLIF_PLANT.size():
+		var bank: Vector4 = KLIF_PLANT[i]
+		var centre := _local(Vector2(bank.x, bank.y))
+		var height := 1.0 if i % 3 else 1.55
+		_lbox(centre.x, centre.y, bank.z * 0.5, bank.w * 0.5, roof, roof + height,
+				KLIF_FRAME, M_STONE, KLIF_METAL)
+		if i % 3 == 0 and i < 9:
+			_lbox(centre.x, centre.y, bank.z * 0.36, bank.w * 0.32, roof + height, roof + height + 0.45,
+					KLIF_METAL.lightened(0.18))
+
+
+func _klif_parking(ring: PackedVector2Array) -> void:
+	var deck := _g + KLIF_DECK_H
+	var lower := _g + 3.63
+	_prism(ring, _g + 3.2, lower, KLIF_FASCIA, Color.TRANSPARENT)
+	_prism(ring, deck - 0.62, deck + 0.22, KLIF_FASCIA, Color.TRANSPARENT)
+	_ring_slab(ring, deck + 0.76, deck + 0.90, 0.02, KLIF_FASCIA)
+	_klif_ramp(ring, Vector2(-2977.3, -1527.5), Vector2(-2975.3, -1500.9),
+			_g + 0.1, lower, KLIF_DECK.darkened(0.1))
+	_klif_ramp(ring, Vector2(-2969.0, -1506.5), Vector2(-2961.0, -1480.0), lower, deck, KLIF_DECK)
+	for v in [-2.6, 2.6]:
+		_kbox(0.0, _front_w, v - 0.14, v + 0.14, deck - 0.04, deck + 0.62, KLIF_METAL)
+
+	for i in ring.size():
+		var p := ring[i]
+		var q := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(p, q, _out(ring, p, q))
+		var supports := maxi(1, roundi(width / 8.0))
+		for j in supports:
+			var u := width * (float(j) + 0.5) / float(supports)
+			_kbox(u - 0.23, u + 0.23, -0.8, -0.32, _g - 0.45, deck + 0.82, KLIF_METAL)
+			_collide_span(_urect(u - 0.23, u + 0.23, -0.8, -0.32), _g - 0.45, deck + 0.82)
+	_klif_parking_details()
+
+
+## Sloping drive through an opening in the deck it reaches.
+func _klif_ramp(ring: PackedVector2Array, from: Vector2, to: Vector2, low: float, high: float,
+		paving: Color) -> void:
+	var width := kit_front(from, to)
+	var slot := _urect(0.0, width, -2.6, 2.6)
+	_cap_holes(ring, [slot], high, paving)
+	var rise := Vector3(to.x - from.x, high - low, to.y - from.y)
+	var slope := Vector3(_b.x, 0.0, _b.y).cross(rise).normalized()
+	var a := _w(0.0, -2.6)
+	var b := _w(0.0, 2.6)
+	var c := _w(width, 2.6)
+	var d := _w(width, -2.6)
+	_quad(Vector3(a.x, low, a.y), Vector3(b.x, low, b.y),
+			Vector3(c.x, high, c.y), Vector3(d.x, high, d.y), slope, KLIF_DECK.darkened(0.15))
+
+
+func _klif_tower(ring: PackedVector2Array) -> void:
+	var shaft := _g + KLIF_SHAFT_BASE
+	var top := _g + KLIF_SHAFT_TOP
+	_prism(ring, shaft, top, KLIF_FRAME, KLIF_ROOF)
+	_mode = M_STONE
+	for t in range(1, ring.size() - 1):
+		var a := ring[0]
+		var b := ring[t]
+		var c := ring[t + 1]
+		_tri(Vector3(a.x, shaft, a.y), Vector3(b.x, shaft, b.y), Vector3(c.x, shaft, c.y),
+				Vector3.DOWN, KLIF_FRAME, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, -1.0, false)
+	_ring_slab(ring, top - 0.3, top + 0.12, 0.12, KLIF_METAL)
+	var lobby := _ring_out(ring, -2.2)
+	_prism(lobby, _g - 0.55, shaft, KLIF_FRAME, Color.TRANSPARENT)
+	_collide_span(lobby, _g - 0.55, shaft)
+	_collide_span(ring, shaft, top)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		if a.distance_to(b) < 10.0:
+			continue
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		_klif_office_rows(width)
+		for t in [0.17, 0.5, 0.83]:
+			var u := width * float(t)
+			_prism(_circle(_w(u, -0.75), 0.36, 6), _g - 0.6, shaft, KLIF_METAL, Color.TRANSPARENT)
+			_collide_span(_rect(u, -0.75, 0.35, 0.35), _g - 0.6, shaft)
+
+	_klif_office_lobby(lobby)
+	kit_front(Vector2(-3041.6, -1502.0), Vector2(-3025.7, -1536.1))
+	_ubox(6.1, 31.8, 2.5, 12.4, top, _g + 59.45, KLIF_METAL, M_STONE, KLIF_ROOF)
+	_ubox(19.7, 30.0, 3.5, 10.8, _g + 59.45, _g + 61.0, KLIF_FRAME, M_STONE, KLIF_DECK)
+	_ubox(8.0, 15.8, 4.15, 10.3, _g + 59.45, _g + 60.5, KLIF_FRAME, M_STONE, KLIF_DECK)
+	var beacons: Array[Vector3] = []
+	for uv in [Vector2(27.7, 5.0), Vector2(9.6, 8.2), Vector2(3.0, 11.5)]:
+		var p := _wl(uv)
+		var y := _g + (61.0 if uv.x > 20.0 else 60.5 if uv.x > 8.0 else KLIF_SHAFT_TOP)
+		beacons.append(Vector3(p.x, y + 0.23, p.y))
+	kit_aviation(beacons, 0.46)
+	aviation.append_array(PackedVector3Array(beacons))
+
+
+const KLIF_ROSE := Color("#ed5480")
+const KLIF_COOL_LIGHT := Color("#d5e6f7")
+const KLIF_ENTRY_LIGHT := Color("#a99480")
+const KLIF_WEST_RHYTHMS := [[1, 1, 1, 2, 1], [1, 1, 2, 1, 1], [1, 2, 1, 1]]
+const KLIF_SIGN_STROKES := [
+	[Vector4(0.0, 0.0, 0.0, 1.0), Vector4(0.11, 0.48, 0.61, 1.0), Vector4(0.11, 0.48, 0.67, 0.0)],
+	[Vector4(0.96, 1.0, 0.96, 0.0), Vector4(1.06, 0.0, 1.56, 0.0)],
+	[Vector4(1.89, 0.0, 1.89, 1.0)],
+	[Vector4(2.26, 0.0, 2.26, 1.0), Vector4(2.37, 1.0, 2.91, 1.0), Vector4(2.37, 0.54, 2.77, 0.54)],
+]
+
+
+func _klif_mall_fronts(ring: PackedVector2Array) -> void:
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_night("retail_podium", KLIF_ROOF_H)
+		if out.x < -0.75 and width > 20.0:
+			var group := 1 if width > 60.0 else (0 if width > 34.0 else 2)
+			_klif_west_cladding(width)
+			var glazed := Vector2(width * 0.08, width * 0.94)
+			if group == 1:
+				_klif_retail_group(glazed.x, width * 0.39, KLIF_WEST_RHYTHMS[group], true)
+				_klif_retail_group(width * 0.57, glazed.y, KLIF_WEST_RHYTHMS[group], true)
+			else:
+				_klif_retail_group(glazed.x, glazed.y, KLIF_WEST_RHYTHMS[group], group == 0)
+		elif out.y > 0.5 or out.x > 0.5:
+			_klif_retail_return(width, out)
+
+
+## The folded silver screens above the Okopowa shop windows catch light along diagonal ridges.
+func _klif_west_cladding(width: float) -> void:
+	kit_flood(FLOOD_COOL)
+	var panels := maxi(1, roundi(width / 6.45))
+	var bay := width / float(panels)
+	var colours := [KLIF_FASCIA, KLIF_METAL.lightened(0.12), KLIF_METAL.lightened(0.36), KLIF_METAL]
+	var out := Vector3(_b.x, 0.0, _b.y)
+	for row in 2:
+		var y := _g + 4.75 + 2.82 * row
+		for i in panels:
+			var u := bay * i
+			var a := _w(u, 0.18)
+			var b := _w(u + bay, 0.18)
+			var ridge := _w(u + bay * (0.56 if row == 0 else 0.44), 0.67)
+			var edge := [
+				Vector3(a.x, y, a.y), Vector3(b.x, y, b.y),
+				Vector3(b.x, y + 2.8, b.y), Vector3(a.x, y + 2.8, a.y),
+			]
+			var tip := Vector3(ridge.x, y + 1.4, ridge.y)
+			for j in 4:
+				var start: Vector3 = edge[j]
+				var end: Vector3 = edge[(j + 1) % 4]
+				var normal := (end - start).cross(tip - start).normalized()
+				if normal.dot(out) < 0.0:
+					normal = -normal
+				_tri(start, end, tip, normal, colours[(j + row * 2) % 4],
+						Vector2(u, y - _g), Vector2(u + bay, y + 2.8 - _g),
+						Vector2(u + bay * 0.5, y + 1.4 - _g), KLIF_ROOF_H, false)
+	_flood = false
+
+
+func _klif_retail_group(u0: float, u1: float, rhythm: Array, entrance: bool) -> void:
+	var centres := kit_rhythm(u0, u1, rhythm)
+	var door_index := rhythm.find(2)
+	var unit := (u1 - u0) / (rhythm.size() + 1)
+	var door := centres[door_index]
+	for i in centres.size():
+		var centre := centres[i]
+		var half := minf(2.45, unit * float(rhythm[i]) * 0.44)
+		kit_shopfront(centre, _g + 0.22, _g + 3.76, half, KLIF_FRAME, KLIF_GLASS, KLIF_FRAME)
+	if entrance:
+		var half := minf(3.65, unit * 0.84)
+		_klif_entrance(door, half)
+
+
+func _klif_retail_return(width: float, out: Vector2) -> void:
+	if width < 8.0:
+		return
+	_kquad(0.16, width - 0.16, _g - 0.1, _g + 0.16, 0.04, KLIF_FRAME)
+	if out.x > 0.85 and width > 45.0:
+		kit_shop_band(3.0, width - 5.0, _g + 4.68, _g + 5.87, 7.4, KLIF_GLASS.darkened(0.17))
+		_klif_retail_group(width * 0.31, width * 0.64, [1, 2, 1], true)
+	elif width > 24.0:
+		kit_shop_band(width * 0.12, width * 0.86, _g + 0.55, _g + 3.83, 4.8, KLIF_GLASS)
+	else:
+		kit_shopfront(width * 0.52, _g + 0.25, _g + 3.16, minf(width * 0.29, 2.9),
+				KLIF_FRAME, KLIF_GLASS.darkened(0.15), KLIF_METAL)
+
+
+func _klif_entrance(centre: float, half: float) -> void:
+	var glass := KLIF_ENTRY_LIGHT
+	kit_lobby(centre - half * 0.52, centre + half * 0.52, 3.76, glass)
+	for u in [centre - 0.63, centre + 0.63]:
+		_kquad(u - 0.055, u + 0.055, _g + 0.1, _g + 3.76, 0.17, KLIF_FRAME)
+	kit_face(0.06)
+	kit_canopy(centre, _g + 4.25, half + 0.45, 2.24, KLIF_METAL, KLIF_FRAME)
+	kit_face(2.19)
+	kit_edge_line(Vector2(centre - half, _g + 4.29), Vector2(centre + half, _g + 4.29),
+			KLIF_COOL_LIGHT, 0.075)
+	_klif_sign(centre, _g + 5.65, 1.62)
+	kit_face(0.0)
+
+
+## Lit capitals within the shared building mesh.
+func _klif_sign(centre: float, y: float, height: float) -> void:
+	var left := centre - 1.455 * height
+	for letter in KLIF_SIGN_STROKES:
+		for i in letter.size():
+			var s: Vector4 = letter[i]
+			kit_face(0.81 + 0.028 * i)
+			kit_edge_line(Vector2(left + s.x * height, y + s.y * height),
+					Vector2(left + s.z * height, y + s.w * height), KLIF_ROSE, height * 0.123)
+
+
+func _klif_parking_details() -> void:
+	var deck := _g + KLIF_DECK_H
+	kit_front(Vector2(-3011.0, -1493.0), Vector2(-3011.0, -1493.0) + KLIF_MALL_AXIS)
+	var stripe := Color("#d4d6d9")
+	for row in [3.0, 8.2, 23.7, 29.0]:
+		for i in 9:
+			var u := 4.2 + 4.0 * i
+			var box := _rect(u, -float(row), 0.061, 2.52)
+			_cap(box, deck + 0.045, stripe)
+	for p: Vector2 in [Vector2(8, -15.5), Vector2(25, -15.5), Vector2(36, -8.6), Vector2(46, -21.0)]:
+		_lbox(p.x, p.y, 0.1, 0.1, deck, deck + 4.35, KLIF_FRAME)
+		_lbox(p.x, p.y, 0.55, 0.18, deck + 4.27, deck + 4.48, KLIF_COOL_LIGHT, M_LAMP)
+		_collide_span(_rect(p.x, p.y, 0.1, 0.1), deck, deck + 4.35)
+	for u in [14.0, 32.0]:
+		var core := _rect(u, -8.0, 2.15, 1.38)
+		_prism(core, _g - 0.35, deck + 0.34, KLIF_METAL.darkened(0.17), KLIF_DECK)
+		_collide_span(core, _g - 0.35, deck + 0.34)
+
+
+func _klif_office_rows(width: float) -> void:
+	kit_night("office_rows", KLIF_SHAFT_TOP)
+	var base := _g + KLIF_SHAFT_BASE
+	var top := _g + KLIF_SHAFT_TOP
+	var floor_pitch := (top - base - 1.2) / 14.0
+	if width > 28.0:
+		var mullions := KLIF_METAL.darkened(0.05)
+		var glass := Color("#8ba4b6")
+		for row in 14:
+			var y := base + 0.55 + floor_pitch * row
+			kit_ribbon(0.31, width - 0.31, y, floor_pitch * 0.65,
+					(width - 0.62) / 9.0, mullions, glass)
+			if row < 4:
+				_kquad(0.12, width - 0.12, y - 0.43, y - 0.11, 0.12, KLIF_METAL.darkened(0.22))
+	else:
+		kit_curtain(0.15, width - 0.15, base + 0.1, top - 1.25, (width - 0.3) / 5.0,
+				floor_pitch, Color("#9bbbc1"), Color("#657684"), KLIF_FASCIA.darkened(0.12))
+	kit_crown_band(top - 0.78, top - 0.53, Color("#506c87"), 0.2, width - 0.2)
+
+
+func _klif_office_lobby(ring: PackedVector2Array) -> void:
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_night("office_rows", KLIF_SHAFT_BASE)
+		if out.x < -0.5:
+			kit_lobby(0.6, width - 0.6, 4.8, KLIF_ENTRY_LIGHT.darkened(0.18))
+			for u in _spread(0.6, width - 0.6, 9):
+				_kquad(u - 0.09, u + 0.09, _g + 0.1, _g + 4.8, 0.18, KLIF_FRAME)
+		else:
+			kit_ribbon(0.32, width - 0.32, _g + 0.3, 4.15, 2.7, KLIF_METAL, KLIF_GLASS)
