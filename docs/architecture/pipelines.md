@@ -28,7 +28,11 @@ sectors/weights.json                   (each sector's nodes, pieces, bytes)
   holds each prebuilt sector's nodes, own pieces and bytes against `tools/sector_weight.json`; a
   sector more than 10 % heavier fails. A change that is heavier on purpose runs
   `python3 -I tools/check_sector_weight.py --record` after the bake and commits the record with
-  its bench before/after; a lighter sector is a WARN until someone records it.
+  its bench before/after; a lighter sector is a WARN until someone records it. No quiet raises:
+  the PR text names each sector over the limit and by how much. The band (+10 %) is never loosened;
+  if the CI bake and a local one differ, record from CI's bake. `tools/sector_weight.json` is a
+  conflict hotspot: on a conflict, take main's file, re-bake the merged tree and `--record` again,
+  never hand-merge the numbers.
 - Skill `bake-map` before editing any bake. Roads have their own system (skill `road-design`).
 - The last pass of `bake_osm.py` is `tools/object_types.py` (city objects plan step 5): each barrier
   line's type, class, hazard and height by setting are decided here, in the bake, never at run time;
