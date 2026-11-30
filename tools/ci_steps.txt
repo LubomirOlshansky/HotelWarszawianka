@@ -13,8 +13,10 @@
 #   ground     drape and ground (full set only)
 #   landmarks  the landmark check (joins a landmark change; full set otherwise)
 #   runs       the runtime game runs (full set only; each rebuilds the city, ~7 min in CI)
-#   local      not in CI: the long autopilot runs, the soaks and the streaming walk, for the Mac's
-#              tools/verify.sh. A step moves into a CI group when it is worth its minutes there.
+#   local      no pull request runs them: the long autopilot runs, the soaks and the streaming walk.
+#              The nightly (.github/workflows/nightly.yml) runs them on Linux in shards
+#              (tools/ci_tier.py --nightly) and the Mac's tools/verify.sh at the build gate.
+#              A step moves into a CI group when it is worth its minutes there.
 #
 # A new check: add its line here and its case in tools/verify.sh. `python3 -I tools/ci_tier.py
 # --check` (CI, every pull request) fails when a step has a case and no line, or a line and no case.
