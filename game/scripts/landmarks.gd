@@ -698,6 +698,15 @@ const INFO := {
 	"prosta_office": ["Biurowiec Prosta Office Center",
 			"Szklane pasy od Prostej, trzy kamienne ryzality od Pańskiej.",
 			"Glass bands face Prosta, three stone bays face Pańska."],
+	"zegar": ["Kamienica pod Zegarem",
+			"Secesyjna kamienica z zegarem przy Chłodnej 20.",
+			"An Art Nouveau tenement with a clock at Chłodna 20."],
+	"sanepid": ["Wojewódzka Stacja Sanitarno-Epidemiologiczna",
+			"Gmach przy Żelaznej z pasami okien i muralem na szczycie.",
+			"The Żelazna office has ribbon windows and a gable mural."],
+	"kai": ["Katolicka Agencja Informacyjna",
+			"Dawne biuro agencji w kamiennym gmachu przy skwerze.",
+			"The agency’s former office in a stone building on the square."],
 	"atrium2": ["Atrium 2",
 			"Biała siatka biurowca nad cofniętym parterem przy Pereca.",
 			"A white office grid above a recessed lobby on Pereca."],
@@ -2152,6 +2161,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_feniks(s)
 			"prosta_office":
 				_build_prosta_office(s)
+			"zegar":
+				_build_zegar(s)
+			"sanepid":
+				_build_sanepid(s)
+			"kai":
+				_build_kai(s)
 			"atrium2":
 				_build_atrium2(s)
 			"mlt_west":
