@@ -59,10 +59,15 @@ const M_STONE_LIT := M_STONE + 0.5
 const M_STONE_FLOOD := M_STONE + 0.75
 const M_MONUMENT_FLOOD := M_MONUMENT + 0.5
 ## Krakowskie Przedmieście's floodlit palaces, churches and monuments (F's night photos,
-## 2026-11-26): their stone walls glow cream-white at night (facade_kit.gd M_STONE_FLOOD).
+## 2026-11-26), and from night plan C5 the other floodlit stone landmarks: their stone walls glow
+## cream-white at night (facade_kit.gd M_STONE_FLOOD).
 const FLOODLIT_SITES := ["bristol", "europejski", "prezydencki", "potocki", "kordegarda", "karmelici",
 		"wizytki", "staszic", "czapski", "kazimierzowski", "uruski", "brama_uw", "sw_krzyz", "mickiewicz", "kopernik",
-		"mostowski"]
+		"mostowski",
+		# Night plan C5, first part: the floodlit stone landmarks off Krakowskie (Teatr Wielki, the Royal
+		# Castle and Zygmunt's Column on Plac Zamkowy, Politechnika's main hall, the Sejm). Dom Poselski,
+		# an office block, stays unlit: washed it read as a cream outline round lit panes.
+		"teatr", "zamek", "zygmunt", "politechnika", "sejm"]
 
 
 # --- state ---
