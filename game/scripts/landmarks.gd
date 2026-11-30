@@ -705,7 +705,7 @@ const INFO := {
 	"mostowski": ["Pałac Mostowskich",
 			"Cztery kolumny w portyku Corazziego witają od strony alei Solidarności. Odbudowany po wojnie pałac jest dziś siedzibą stołecznej policji.",
 			"Four columns in Corazzi’s portico greet you from al. Solidarności. Rebuilt after the war, the palace is now home to Warsaw’s police headquarters."],
-	"radisson_coll": ["Radisson Collection Hotel",
+	"radisson_coll": ["Radysław Collection",
 		"Hotel przy Grzybowskiej 24 z zielonym pasem dachu.",
 		"A hotel at 24 Grzybowska Street with a green roof strip."],
 	"atelier": ["Apartamentowiec Atelier Residence",
