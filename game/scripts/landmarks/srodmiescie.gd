@@ -9875,3 +9875,158 @@ func _nautilus_tower_elevations(tower: PackedVector2Array, upper: PackedVector2A
 	kit_lobby(2.0, 5.65, 3.45, Color("#a49b8e"))
 	kit_canopy(3.82, _g + 3.8, 2.24, 1.15, NAUTILUS_FRAME, NAUTILUS_BASE)
 	kit_ribbon(0.4, width - 0.4, _g + 5.3, 1.45, 2.2, NAUTILUS_FRAME, NAUTILUS_GLASS)
+
+
+# --- Ministerstwo Cyfryzacji (docs/landmarks/specs/cyfryzacja.md) ------------------------------
+
+const CYFRYZACJA_ORIGIN := Vector2(-1113.7, -468.2)
+const CYFRYZACJA_AXIS := Vector2(0.905126, -0.425143)
+const CYFRYZACJA_DEPTH := 15.9
+const CYFRYZACJA_PLINTH := 3.7
+const CYFRYZACJA_LINK_DECK := 15.25
+const CYFRYZACJA_WING_DECK := 16.1
+const CYFRYZACJA_WALL := Color("#d7d6cf")
+const CYFRYZACJA_BASE := Color("#90918c")
+const CYFRYZACJA_LINK := Color("#a7aaa6")
+const CYFRYZACJA_ROOF := Color("#8a9199")
+const CYFRYZACJA_FRAME := Color("#343c40")
+const CYFRYZACJA_GLASS := Color("#6b8290")
+const CYFRYZACJA_NORTH_BAYS := [
+	[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+	[1, 1.55, 1],
+	[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+	[1, 1.55, 1],
+	[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+]
+# Each section is its west and east station and its setback from Królewska.
+const CYFRYZACJA_SPANS := [
+	Vector3(0.0, 47.1, 0.0),
+	Vector3(47.1, 61.8, 1.3),
+	Vector3(61.8, 112.2, 0.0),
+	Vector3(112.2, 126.7, 1.15),
+	Vector3(126.7, 177.0, 0.0),
+]
+
+
+func _build_cyfryzacja(site: Dictionary) -> void:
+	kit_front(CYFRYZACJA_ORIGIN, CYFRYZACJA_ORIGIN + CYFRYZACJA_AXIS)
+	var midpoint := _w(88.5, 0.0)
+	_g = map.terrain_height(midpoint.x, midpoint.y)
+	_mode = M_STONE
+	var foot := _ground_under(site["zone"][0]) - 0.6
+	var ring := PackedVector2Array([_w(0.0, CYFRYZACJA_DEPTH)])
+	for span: Vector3 in CYFRYZACJA_SPANS:
+		ring.append(_w(span.x, span.z))
+		ring.append(_w(span.y, span.z))
+	ring.append(_w(177.0, CYFRYZACJA_DEPTH))
+	_prism(ring, foot, _g + CYFRYZACJA_PLINTH, CYFRYZACJA_BASE, Color.TRANSPARENT)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var wall := CYFRYZACJA_LINK if i in [3, 7] else CYFRYZACJA_WALL
+		_wall(a, b, _g + CYFRYZACJA_PLINTH, _g + CYFRYZACJA_LINK_DECK, _out(ring, a, b), wall)
+	for span: Vector3 in CYFRYZACJA_SPANS:
+		var plan := Rect2(span.x, span.z, span.y - span.x, CYFRYZACJA_DEPTH - span.z)
+		var solid := _lrect(plan)
+		_collide_span(solid, foot, _g + 6.0)
+		if span.z > 0.0:
+			_cap(solid, _g + CYFRYZACJA_LINK_DECK, CYFRYZACJA_ROOF.darkened(0.12))
+			_parapet(_lrect(plan.grow(-0.18)), _g + CYFRYZACJA_LINK_DECK, 0.4, CYFRYZACJA_LINK)
+		else:
+			_prism(solid, _g + CYFRYZACJA_LINK_DECK, _g + CYFRYZACJA_WING_DECK,
+					CYFRYZACJA_WALL, CYFRYZACJA_ROOF)
+			_parapet(_lrect(plan.grow(-0.18)), _g + CYFRYZACJA_WING_DECK, 0.55, CYFRYZACJA_WALL)
+	_cyfryzacja_plant()
+	_cyfryzacja_elevations()
+
+
+## Vent banks follow the three long decks, with larger housings behind them.
+func _cyfryzacja_plant() -> void:
+	var deck := _g + CYFRYZACJA_WING_DECK
+	for i in 3:
+		var span: Vector3 = CYFRYZACJA_SPANS[i * 2]
+		for u: float in _spread(span.x + 3.0, span.y - 2.2, 11 + i):
+			kit_chimney(u, 6.0, deck, 0.95, CYFRYZACJA_ROOF.darkened(0.12), 1.28)
+	for plan: Rect2 in [
+		Rect2(21.4, 9.2, 4.4, 3.0), Rect2(66.2, 9.2, 4.5, 3.7),
+		Rect2(97.1, 8.5, 5.2, 4.2), Rect2(105.0, 7.6, 3.7, 4.7),
+		Rect2(161.2, 9.0, 4.8, 3.8), Rect2(170.7, 8.2, 4.0, 3.4),
+	]:
+		_prism(_lrect(plan), deck, deck + 1.45, CYFRYZACJA_LINK, CYFRYZACJA_ROOF.lightened(0.16))
+
+
+## Read the street as three repeated office grids punctuated by two entrance and stair bays.
+func _cyfryzacja_elevations() -> void:
+	var along := CYFRYZACJA_AXIS
+	var inward := Vector2(-along.y, along.x)
+	var office_rows := [_g + 4.85, _g + 8.60, _g + 12.25]
+	for i in CYFRYZACJA_SPANS.size():
+		var span: Vector3 = CYFRYZACJA_SPANS[i]
+		var west := CYFRYZACJA_ORIGIN + along * span.x
+		var east := CYFRYZACJA_ORIGIN + along * span.y
+		var width := kit_front(east + inward * span.z, west + inward * span.z)
+		var rhythm: Array = CYFRYZACJA_NORTH_BAYS[i]
+		var cols := kit_rhythm(0.75, width - 0.75, rhythm)
+		if span.z > 0.0:
+			kit_night("public_dark", CYFRYZACJA_LINK_DECK)
+			_cyfryzacja_entry(width, cols, i == 3)
+		else:
+			kit_night("public_dark", CYFRYZACJA_WING_DECK)
+			kit_casements(cols, office_rows, 1.91, 0.86, CYFRYZACJA_FRAME, CYFRYZACJA_GLASS, Bars.MULLION, false)
+			# The survey shows isolated ground windows. Use the kit's sparser ground-level ranks.
+			kit_night("industrial", CYFRYZACJA_WING_DECK)
+			kit_casements(cols, [_g + 1.15], 1.7, 0.86, CYFRYZACJA_FRAME, CYFRYZACJA_GLASS, Bars.MULLION, false)
+			kit_shade(0.14, width - 0.14, _g + 15.6, 0.17, CYFRYZACJA_WALL)
+			for sill: float in office_rows:
+				_kquad(0.19, width - 0.19, sill - 0.42, sill - 0.33, 0.03, CYFRYZACJA_WALL.darkened(0.11))
+			for fraction: float in [0.23, 0.72]:
+				var u := width * fraction
+				kit_edge_line(Vector2(u, _g + 3.55), Vector2(u, _g + 3.72), Color("#e0edf5"), 0.18)
+		width = kit_front(west + inward * CYFRYZACJA_DEPTH, east + inward * CYFRYZACJA_DEPTH)
+		var top := CYFRYZACJA_LINK_DECK if span.z > 0.0 else CYFRYZACJA_WING_DECK
+		kit_night("public_dark", top)
+		var rear := _spread(0.65, width - 0.65, rhythm.size())
+		kit_panes(rear, office_rows, 1.46, 1.8, CYFRYZACJA_GLASS.darkened(0.11))
+		kit_night("industrial", top)
+		kit_panes(rear, [_g + 1.2], 1.46, 1.55, CYFRYZACJA_GLASS.darkened(0.16))
+
+	var east := CYFRYZACJA_ORIGIN + along * 177.0
+	var gable := kit_front(east + inward * CYFRYZACJA_DEPTH, east)
+	kit_lesenes(0.7, gable - 0.7, _g + 4.1, _g + 14.65, 2, CYFRYZACJA_WALL.darkened(0.08), 1.25)
+	for sill: float in office_rows:
+		_kquad(2.1, gable - 2.1, sill - 0.42, sill - 0.33, 0.03, CYFRYZACJA_WALL.darkened(0.11))
+
+
+## The two recessed links share their stair glazing. A has the deeper canopy and flag mounts.
+func _cyfryzacja_entry(width: float, cols: Array, main_entry: bool) -> void:
+	var middle := width * 0.5
+	kit_casements(cols, [_g + 4.86, _g + 11.96], 1.74, 0.64,
+			CYFRYZACJA_FRAME, CYFRYZACJA_GLASS, Bars.MULLION, false)
+	kit_casements([cols[0], cols[2]], [_g + 8.45], 1.8, 0.64,
+			CYFRYZACJA_FRAME, CYFRYZACJA_GLASS, Bars.MULLION, false)
+	kit_ribbon(middle - 1.98, middle + 1.98, _g + 8.45, 1.8, 0.99, CYFRYZACJA_FRAME, CYFRYZACJA_GLASS)
+	kit_shade(0.15, width - 0.15, _g + 14.9, 0.14, CYFRYZACJA_LINK)
+	kit_night("industrial", CYFRYZACJA_LINK_DECK)
+	kit_flat(width)
+	kit_casements([cols[0], cols[2]], [_g + 1.15], 1.55, 0.62,
+			CYFRYZACJA_FRAME, CYFRYZACJA_GLASS, Bars.MULLION, false)
+
+	var half := 2.25 if main_entry else 1.65
+	kit_lobby(middle - half, middle + half, 2.9, Color("#9b9387"))
+	kit_face(0.125)
+	kit_lesenes(middle - half - 0.06, middle + half + 0.06, _g + 0.12, _g + 2.9,
+			5 if main_entry else 4, CYFRYZACJA_FRAME, 0.10)
+	kit_face(0.0)
+	kit_canopy(middle, _g + 3.48, 3.2 if main_entry else 2.35, 2.4 if main_entry else 1.65,
+			CYFRYZACJA_BASE.darkened(0.18), CYFRYZACJA_BASE)
+	_lbox(middle, 0.58, half + 0.42, 0.76, _g - 0.34, _g + 0.14, CYFRYZACJA_BASE)
+	if main_entry:
+		for u: float in [middle + 3.78, middle + 5.48]:
+			var seat := _w(u, 0.0)
+			var mount := _w(u, 0.62)
+			var tip := Vector3(mount.x, _g + 4.2, mount.y)
+			_beam(Vector3(seat.x, _g + 3.78, seat.y), tip, 0.06, CYFRYZACJA_FRAME, false)
+			var fly := (_a * 0.65 + _b * 0.76).normalized()
+			_ns4a_flag(tip, Vector3(fly.x, 0.0, fly.y), 1.08, 0.73)
+		_kquad(middle + half + 0.23, middle + half + 0.76, _g + 1.83, _g + 2.21,
+				0.065, Color("#a1383b"))

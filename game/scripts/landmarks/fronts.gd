@@ -174,6 +174,8 @@ const SKINS := [
 	{"key": "szpital_praski", "osm": "Budynek A", "near": Vector2(339, -1941),
 			"model": true, "mode": M_STONE, "wall": "#e4e0d7", "roof": "#bdc2c8",
 			"run": [347.58, -1947.60]},
+	{"key": "cyfryzacja", "osm": "Ministerstwo Cyfryzacji", "model": true,
+			"mode": M_STONE, "wall": "#d7d6cf", "roof": "#8a9199"},
 ]
 
 
@@ -259,6 +261,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"28894937",  # Królewska 27: the ministry replaces its street block
 	"13743480",  # Ministerstwo Aktywów Państwowych: whole model with an open court
 	"6947575",  # Atelier Residence: whole podium, terraces and attached core
 	"13679068", "260448423",  # Sienna Center and Feniks: replaced by their whole models

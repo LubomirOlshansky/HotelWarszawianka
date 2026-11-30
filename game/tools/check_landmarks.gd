@@ -238,6 +238,8 @@ func _fly_checks() -> int:
 			alt = 15.0  # the wave stands 30 m; the towers in its box (110 m) would lift the heli over it
 		elif info["key"] == "radisson_coll":
 			alt = 20.0  # the hotel stands 31.5-40 m; its west link meets PZU Tower, whose 92 m cell at the seam would lift the heli over it
+		elif info["key"] == "cyfryzacja":
+			alt = 12.0  # the ministry stands 16.65 m; its west end is a few metres from Centrum Królewska, whose 54 m cell would lift the heli over it
 		elif LOW_MONUMENTS.has(info["key"]):
 			alt = LOW_MONUMENTS[info["key"]]
 		var dir := Vector2(1, 0.35).normalized()
