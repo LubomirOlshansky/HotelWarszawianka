@@ -148,6 +148,9 @@ const SKINS := [
 			"at": [Vector2(-830, -446), Vector2(-770, -459), Vector2(-803, -440), Vector2(-787, -443)],
 			"run": [-817.14, -430.74], "wall": "#eadac1", "roof": "#888d90"},
 	{"key": "sienna_center", "osm": "Sienna Center", "model": true, "mode": M_STONE, "wall": "#c5c3b9", "roof": "#60646a"},
+	{"key": "klif", "osm": "Klif", "model": true, "mode": M_STONE,
+			"at": [Vector2(-2984, -1514), Vector2(-3027, -1513)],
+			"wall": "#a4acb4", "roof": "#868c95", "photo_front": "b1095"},
 	# The centre of the LoD2 bounds sits in the open elbow.
 	{"key": "feniks", "osm": "Feniks", "model": true, "mode": M_STONE, "wall": "#c8c3b5", "roof": "#62666c",
 			"run": [-2048.65, 363.95]},
@@ -164,14 +167,7 @@ const SKINS := [
 func _find_skins() -> void:
 	for t: Dictionary in SKINS:
 		var zones: Array = []
-		if t.has("at"):
-			for at: Vector2 in t["at"]:
-				var part := _outline_at(at)
-				if part.size() >= 3:
-					zones.append(part)
-			if zones.size() != t["at"].size():
-				continue
-		else:
+		if t.has("osm"):
 			# `near` picks one of several outlines that share a name (two "Pałac Branickich")
 			var outline := _landmark_near(t["osm"], t["near"], 60.0) if t.has("near") else _landmark(t["osm"])
 			if outline.size() < 3:
@@ -180,6 +176,14 @@ func _find_skins() -> void:
 			# A curved plan's centre can fall outside it (Saski Crescent).
 			if t.get("hull", false):
 				zones.append(Geometry2D.convex_hull(outline))
+		var parts: Array = t.get("at", [])
+		var outlines := zones.size()
+		for at: Vector2 in parts:
+			var part := _outline_at(at)
+			if part.size() >= 3:
+				zones.append(part)
+		if zones.size() != outlines + parts.size():
+			continue
 		# `run`: a point inside a LoD2 model that merges this building with its neighbours, whose
 		# centre falls outside the outline (Pałac Uruskich, the Tyszkiewicz palace and its annex are
 		# one LoD2 run): a 2 m square there joins the zone, so `skin_at` finds that run too

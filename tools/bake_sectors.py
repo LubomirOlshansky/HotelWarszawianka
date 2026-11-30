@@ -111,7 +111,7 @@ SITE_NAMES = ["Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "R
               "Central Tower", "Ilmet", "Platinum Tower A", "Platinum Tower B", "Pekao Tower", "Łucka City", "Prosta Tower", "Widok Towers", "PZU Tower", "JM Tower",
               "Babka Tower",  # Babka Tower (landmarks.gd TOWERS babka, 2026-11-15)
               # map north (2026-10-31): Arkadia, for the landmarks lane (docs/DEMO.md 2.2)
-              "Westfield Arkadia",
+              "Westfield Arkadia", "Klif",
               # first scene item 3 (2026-10-31): the Eastern Wall's stores (landmarks.gd DTC)
               "Junior", "Sawa", "Wars",
               # the Copernicus Science Centre (2026-11-01): its low wings and the overhanging corner
@@ -136,6 +136,7 @@ SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")
 SITE_AREAS = [
+    (-3044.0, -1538.0, -2975.0, -1495.0),   # Klif's unnamed office tower and parking deck
     (370.0, -1745.0, 690.0, -1575.0),     # Port Praski's tenement blocks (praga.gd PP_BLOCKS)
     (495.0, -1510.0, 632.0, -1403.0),     # and its basin's tower, pump houses and sheds (PP_BASIN)
     (-2215.0, -2592.0, -2020.0, -2468.0),   # Słomińskiego 5 and 7 (unnamed in OSM; muranow.gd S7_BOX, S5_BOX)
