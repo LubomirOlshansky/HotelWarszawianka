@@ -134,6 +134,7 @@ monumentmesh         quick
 monuments            quick
 napkin               quick
 nightkit             quick
+nightsync            quick
 objects              quick
 objecttypes          quick
 oldtowndrive         smoke
