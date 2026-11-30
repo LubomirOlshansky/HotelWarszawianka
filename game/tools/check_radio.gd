@@ -25,6 +25,7 @@ extends SceneTree
 
 const Radio := preload("res://scripts/radio.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
 ## Loop MW-5: PÓŁNOC FM's tracks, exactly as vision.md 4.6's briefs.
@@ -105,6 +106,7 @@ func _initialize() -> void:
 	await _check_radio(problems)
 	await _check_polnoc(problems)
 	await _check_greeting(problems)
+	await _check_mlask(problems)
 	var summary := "%d stations, %d tracks, %d jingles, %.2f MB of Ogg in game/audio/radio" % [
 			(data["stations"] as Array).size(), tracks, jingles, total_bytes / 1048576.0]
 	print("radio: ", summary)
@@ -452,6 +454,39 @@ func _check_polnoc(problems: Array[String]) -> void:
 
 
 ## A wallet that never reads or writes the player's save.
+## The city reacts (story PR 6): KEBAB FM's `mlask` lines (the driver who drove Kebabulo) come
+## only once story chapter 1 is done (`story_heard`), now and then, never in place of every line.
+func _check_mlask(problems: Array[String]) -> void:
+	var d := Dialogue.new()
+	root.add_child(d)
+	await process_frame
+	d._rng.seed = 2
+	var t := Fakes.Radio.new()
+	d.radio = t
+	var mlask := {}
+	for l: Array in d.lines.get("radio_host", []):
+		if d.notes(l).get("only", "") == "mlask":
+			mlask[str(l[0])] = true
+	if mlask.size() < 2:
+		problems.append("radio_host has %d mlask lines (want 2)" % mlask.size())
+	var heard := [false]
+	d.story_heard = func() -> bool: return heard[0]
+	for k in 60:
+		d._speak("radio_host")
+	var before := t.said.filter(func(x: String) -> bool: return mlask.has(x)).size()
+	if before > 0:
+		problems.append("an mlask line before chapter 1 is done (%d of 60)" % before)
+	t.said.clear()
+	heard[0] = true
+	for k in 60:
+		d._speak("radio_host")
+	var after := t.said.filter(func(x: String) -> bool: return mlask.has(x)).size()
+	if after < 5 or after > 30:
+		problems.append("after chapter 1, %d of 60 host lines are mlask ones (want about a quarter)" % after)
+	d.free()
+	t.free()
+
+
 func _wallet() -> Node:
 	var w := Wallet.new()
 	w.persistent = false

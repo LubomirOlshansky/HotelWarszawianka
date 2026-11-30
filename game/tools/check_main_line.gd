@@ -59,6 +59,39 @@ func _check_gate(here: Vector2) -> void:
 		_expect(st["id"] == "done" and st["at"] == Vector2.INF, "gate: the ladder's rival is off: %s" % [st])
 		st = MainLine.now({"guide": false, "jobs": 0})
 		_expect(st["id"] == "done", "gate: no guide, no main line: %s" % [st])
+		_check_story(here)
+
+
+## The story's star (main_line.gd `story`): past the guide it stands on the next chapter's start,
+## hidden while anything runs; a chapter with no place is words only; the opening and the end of
+## the day show nothing; never a nudge (no toast, no arrow).
+func _check_story(here: Vector2) -> void:
+	var line := ["Rozdział 2: Padel na Desce · Kuba", "Chapter 2: Padel at the Deck · Kuba"]
+	var f := {"guide": false, "jobs": 3, "story_next": "padel", "story_n": 2, "story_line": line, "story_at": here, "busy": false}
+	var st := MainLine.now(f)
+	_expect(st["id"] == "story_padel" and st["at"] == here and st["pl"] == line[0] and st["chapter"] == 2, "story: the star on Kuba's deck: %s" % [st])
+	f["busy"] = true
+	st = MainLine.now(f)
+	_expect(st["id"] == "story_padel" and st["at"] == Vector2.INF, "story: hidden while anything runs: %s" % [st])
+	_expect(MainLine.map_marks(st["at"]).is_empty(), "story: no star mark while busy")
+	f["busy"] = false
+	f["story_next"] = "tesla"
+	f["story_at"] = Vector2.INF
+	st = MainLine.now(f)
+	_expect(st["id"] == "story_tesla" and st["at"] == Vector2.INF and st["pl"] != "", "story: the TESŁO has no place, words only: %s" % [st])
+	for id: String in ["tajny", ""]:
+		f["story_next"] = id
+		st = MainLine.now(f)
+		_expect(st["id"] == "done" and st["at"] == Vector2.INF, "story: nothing for '%s': %s" % [id, st])
+	# Never a nudge: the story's steps are not in main_nudge.gd's toast or arrow lists.
+	var nudge := MainNudge.new()
+	f["story_next"] = "padel"
+	f["story_at"] = here
+	var any := false
+	for i in 2000:
+		var n := nudge.tick(0.25, MainLine.now(f), true, false)
+		any = any or bool(n["arrow"]) or bool(n["toast"])
+	_expect(not any, "story: no toast and no edge arrow in 500 s of free driving")
 
 
 func _initialize() -> void:

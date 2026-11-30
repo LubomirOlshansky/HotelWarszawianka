@@ -1,0 +1,449 @@
+extends SceneTree
+## The tasting at the Palm as Zbyszek's livestream (palm_tasting.gd's rules, palm_tasting_ui.gd's
+## view; plan doc "First 10 minutes: Tajny klient", "The river scene and the viral moment"):
+##   - the beats in order: the viewfinder, the hello, the chew (the chat frozen), the MLASK, his
+##     verdict line by line, the drumroll, the grade, the fan's photo, the RECENZJA card, done; a tap too soon after
+##     a line does nothing; the card holds CARD_S before its tap;
+##   - the MLASK is held MLASK_S by itself (the autopilot does not cut it), a tap before MLASK_TAP_S does
+##     nothing and one after cuts it short (Fable's critique 2026-11-26, section 2 row 1); its caption
+##     (F's "…ALE DOBRY.", dialogue.json "tajny_klient" `mlask_caption`) fits the narrowest screen;
+##   - a held × skips to the card; a perfect run's board reads 11;
+##   - the chat: three lines at most, the viewers climb and jump at the MLASK and the grade;
+##   - every line the rules and the view ask is in dialogue.json "palm_tasting" in both languages,
+##     every chat bag has lines, all drawable by the kit's 5x7 pixel font (pixel_font.gd), and on
+##     the narrowest screen (MIN_W) every chat line fits left of the bubble, every spoken line wraps
+##     into the bubble below the chips, the MLASK's chat panel and the card's words fit;
+##   - the shot sizes (Fable's critique 2026-11-26, section 2 row 3): WIDE for the viewfinder, the
+##     drumroll, the fan, the selfie and the card, MEDIUM (MEDIUM_ZOOM, the crop inside the canvas,
+##     Kebabulo and the player in it) for the hello, the verdict and the grade, the panels for the
+##     chew and the MLASK; Zbyszek cut by the right edge in WIDE;
+##   - the hour's light: the sun's height picks day, golden, blue or night, every beat is drawn in
+##     each inside the budget, and after sunset the street is tinted while the sky and lamps are lit;
+##   - the bubble (row 4) above the speaker's head in every frame that has a line, at both phone
+##     widths: inside the screen, below the chips, never over the speaker's head or legs, at most
+##     three lines, clear of the grade's board; every line the tasting speaks (dialogue.json
+##     "tajny_klient" and "palm_tasting") fits three lines on the narrowest screen;
+##   - the scene plays itself (auto) to the end in under 30 s, and the view to `finished`, passing
+##     every beat (FAN, SELFIE and CARD among them) and drawing each (a dry frame: no errors, the
+##     rects within RECTS_MAX).
+##   godot --headless --path game --script res://tools/check_palm_tasting.gd -- --nosave
+
+const Tasting := preload("res://scripts/palm_tasting.gd")
+const TastingUi := preload("res://scripts/palm_tasting_ui.gd")
+const TimeOfDay := preload("res://scripts/time_of_day.gd")
+const Kit := preload("res://scripts/pixel_kit.gd")
+const PixelFont := preload("res://scripts/pixel_font.gd")
+const Lang := preload("res://scripts/lang.gd")
+
+## The most rects one frame of the view may draw (the back's included).
+const RECTS_MAX := 9000
+
+## The lines of dialogue.json "tajny_klient" the tasting speaks (tajny_klient.gd tasting_spec()).
+const SPOKEN_TK := ["palm_hello", "bite_cam", "bun", "berlin", "dzemini_roast", "quiet", "roast_perfect", "roast_bumps",
+		"roast_cold", "roast_cam", "roast_dry", "roast_jacket", "roast_fine"]
+## The phones' widths in units the bubble is checked at (the narrowest screen and a 19.5:9 iPhone).
+const WIDTHS := [384, 467]
+
+## Every tag the rules and the view ask (the chat bags and "name_" + the speaker built by name).
+const TAGS := ["live", "viewers", "channel", "rec", "skip", "tap", "drumroll", "mlask", "card_title", "card_order",
+		"card_grade", "card_badge", "card_game", "card_shot", "cracked", "btn_next", "name_kebabulo", "name_zbyszek",
+		"place", "name_fan", "fan_ask", "fan_yes", "snap", "print_caption"]
+const BAGS := ["chat_in", "chat_cam", "chat_hello", "chat_mlask", "chat_verdict", "chat_grade", "chat_perfect", "chat_fan", "handles"]
+
+var problems: Array[String] = []
+var checks := 0
+var _view: TastingUi
+var _got: Array = []
+var _steps := 0
+var _seen: Dictionary = {}
+var _most := 0
+var _bubbles := 0
+
+
+func _initialize() -> void:
+	_words()
+	_beats()
+	_mlask_hold()
+	_skip_and_perfect()
+	_auto()
+	_shots()
+	_lights()
+	for w: int in WIDTHS:
+		_bubble_probe(w)
+	_view = TastingUi.new()
+	_view.auto_play = true
+	root.add_child(_view)
+	_view.finished.connect(func(r: Dictionary) -> void: _got.append(r))
+	_view.open(_spec(8.6))
+
+
+func _process(_dt: float) -> bool:
+	if _got.is_empty() and _steps < 3000:
+		_view._process(1.0 / 30.0)
+		_steps += 1
+		if _view.inside and _view.tasting != null:
+			var ph := int(_view.tasting.phase)
+			if not _seen.has(ph) or _steps % 5 == 0:
+				_most = maxi(_most, _view.dry_frame())
+				_bubble_ok(_view, "auto W %d" % _view.W)
+			_seen[ph] = true
+		return false
+	for ph in range(Tasting.Phase.IN, Tasting.Phase.DONE):
+		_expect(_seen.has(ph), "the view shows the beat %s" % Tasting.Phase.keys()[ph])
+	_expect(_most > 0 and _most <= RECTS_MAX, "a frame of the view draws %d rects (at most %d)" % [_most, RECTS_MAX])
+	_expect(_got.size() == 1, "the view's livestream ends with `finished` (after %d steps)" % _steps)
+	if _got.size() == 1:
+		_expect(not bool((_got[0] as Dictionary)["skipped"]), "the auto livestream is not skipped: %s" % _got[0])
+	_expect(not _view.inside, "the view is closed after the card")
+	_expect(_bubbles > 10, "the bubble was checked in the auto livestream's frames (%d)" % _bubbles)
+	for p in problems:
+		print("  PROBLEM " + p)
+	print("check_palm_tasting: %s" % ("OK (%d checks, the auto livestream in %.1f s, at most %d rects a frame)" % [checks, _steps / 30.0, _most] if problems.is_empty() else "%d problems" % problems.size()))
+	quit(0 if problems.is_empty() else 1)
+	return true
+
+
+func _expect(ok: bool, what: String) -> void:
+	checks += 1
+	if not ok:
+		problems.append(what)
+
+
+func _spec(g: float) -> Dictionary:
+	return {
+		"hello": ["„Nie mów nic. Gryzę.”", "\"Don't say a thing. I'm biting.\""],
+		"verdict": [["Ale dobry.", "So good."], ["Buła nie za sucha.", "The bun's not too dry."], ["Jak z Berlina.", "Like Berlin."]],
+		"roast": ["Uczciwie.", "Fair."],
+		"caption": ["…ALE DOBRY.", "…SO GOOD."],
+		"grade": g,
+		"grade_label": "11 / 10" if g >= 11.0 else "%.1f / 10" % g,
+		"order": ["XXL · CZOSNKOWY", "XXL · GARLIC"],
+		"badge": ["ZŁOTY MLASK", "GOLDEN SMACK"],
+	}
+
+
+func _run(s: Tasting, secs: float) -> void:
+	var n := int(secs * 60.0)
+	for i in n:
+		s.tick(1.0 / 60.0)
+
+
+func _beats() -> void:
+	var s := Tasting.new(_spec(8.6))
+	_expect(s.phase == Tasting.Phase.IN, "it opens on the viewfinder")
+	_expect(not s.tap(), "a tap in the viewfinder does nothing")
+	_run(s, Tasting.IN_S + 0.05)
+	_expect(s.phase == Tasting.Phase.HELLO and s.who == "kebabulo", "then his hello")
+	_expect(not s.tap(), "a tap right after a line does nothing")
+	_run(s, Tasting.TAP_S)
+	_expect(s.tap() and s.phase == Tasting.Phase.CHEW, "a tap: the bite")
+	var chat_n := s.chat.size()
+	var last: Dictionary = s.chat.back() if chat_n > 0 else {}
+	_run(s, Tasting.CHEW_S * 0.9)
+	_expect(s.chat.size() == chat_n and (chat_n == 0 or s.chat.back() == last), "the chat is frozen while he chews")
+	var v0 := s.viewers
+	_run(s, Tasting.CHEW_S * 0.1 + 0.05)
+	_expect(s.phase == Tasting.Phase.MLASK and s.viewers > v0, "then the MLASK, the viewers jump (%d to %d)" % [v0, s.viewers])
+	_run(s, Tasting.MLASK_TAP_S - 0.1)
+	_expect(not s.tap() and s.phase == Tasting.Phase.MLASK, "a tap before %.1f s does not cut the MLASK" % Tasting.MLASK_TAP_S)
+	_run(s, Tasting.MLASK_S - Tasting.MLASK_TAP_S + 0.15)
+	_expect(s.phase == Tasting.Phase.VERDICT and s.line_i == 0, "then his verdict")
+	for i in 2:
+		_run(s, Tasting.TAP_S + 0.05)
+		s.tap()
+	_expect(s.phase == Tasting.Phase.VERDICT and s.line_i == 2 and str(s.line[0]).contains("Berlina"), "line by line, a tap each")
+	_run(s, Tasting.TAP_S + 0.05)
+	s.tap()
+	_expect(s.phase == Tasting.Phase.DRUM and s.who == "zbyszek", "then Zbyszek's drumroll")
+	_run(s, Tasting.DRUM_S + 0.05)
+	_expect(s.phase == Tasting.Phase.GRADE and s.board_text() == "8,6", "then the grade: %s" % s.board_text())
+	_run(s, Tasting.TAP_S + 0.05)
+	s.tap()
+	_expect(s.phase == Tasting.Phase.FAN and s.who == "fan", "then a fan asks for a photo")
+	_run(s, Tasting.TAP_S + 0.05)
+	_expect(not s.tap(), "a tap while the fan walks up does nothing")
+	_run(s, Tasting.FAN_WALK_S)
+	_expect(s.tap() and s.phase == Tasting.Phase.FAN and s.who == "kebabulo", "a tap: his yes")
+	_run(s, Tasting.TAP_S + 0.05)
+	_expect(s.tap() and s.phase == Tasting.Phase.SELFIE, "a tap: the selfie")
+	_run(s, Tasting.SELFIE_S + 0.05)
+	_expect(s.phase == Tasting.Phase.CARD, "then the RECENZJA card")
+	_run(s, Tasting.TAP_S + 0.05)
+	_expect(not s.tap(), "the card holds before its tap")
+	_run(s, Tasting.CARD_S)
+	_expect(s.tap() and s.done(), "then done")
+	_expect(s.chat.size() <= Tasting.CHAT_MAX and s.chat.size() > 0, "the chat keeps %d lines at most (%d)" % [Tasting.CHAT_MAX, s.chat.size()])
+	_expect(s.viewers > Tasting.VIEWERS_0 + 500, "the viewers climbed (%d)" % s.viewers)
+
+
+## The MLASK's hold: a tap after MLASK_TAP_S cuts it short; it lasts at least 2 s untouched and the
+## staging lands in order.
+func _mlask_hold() -> void:
+	_expect(Tasting.MLASK_S >= 2.0, "the MLASK is held %.1f s (at least 2)" % Tasting.MLASK_S)
+	_expect(Tasting.MLASK_FACE_AT < Tasting.MLASK_INSET_AT and Tasting.MLASK_INSET_AT < Tasting.MLASK_CHAT_AT
+			and Tasting.MLASK_CHAT_AT < Tasting.MLASK_CAPTION_AT and Tasting.MLASK_CAPTION_AT < Tasting.MLASK_S,
+			"the MLASK's staging in order: the face, Zbyszek, the chat, the caption")
+	var s := Tasting.new(_spec(8.6))
+	_run(s, Tasting.IN_S + 0.05)
+	_run(s, Tasting.TAP_S)
+	s.tap()
+	_run(s, Tasting.CHEW_S + 0.05)
+	_run(s, Tasting.MLASK_TAP_S + 0.05)
+	_expect(s.tap() and s.phase == Tasting.Phase.VERDICT, "a tap after %.1f s cuts the MLASK short" % Tasting.MLASK_TAP_S)
+	var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
+	var cap: Array = []
+	for l: Array in words.get("tajny_klient", []):
+		if l.size() >= 3 and str((l[2] as Dictionary).get("only", "")) == "mlask_caption":
+			cap = l
+	_expect(cap.size() >= 2 and str(cap[0]).to_lower().contains("ale dobry"), "dialogue.json \"tajny_klient\" has F's caption \"…ale dobry\" (mlask_caption)")
+	if cap.size() >= 2:
+		_font("mlask_caption", cap)
+		for lang in 2:
+			var t := TastingUi.shown(str(cap[lang]))
+			var sc := TastingUi.caption_scale(t, TastingUi.MIN_W)
+			var w := Kit.text_w(t, sc) + 8 * sc
+			_expect(w <= TastingUi.MIN_W - 16, "the MLASK caption \"%s\" fits the narrowest screen (%d of %d)" % [t, w, TastingUi.MIN_W - 16])
+
+
+func _skip_and_perfect() -> void:
+	var s := Tasting.new(_spec(9.0))
+	_run(s, Tasting.IN_S + 0.05)
+	for i in int(Tasting.SKIP_S * 60.0) + 2:
+		s.tick(1.0 / 60.0, true)
+	_expect(s.phase == Tasting.Phase.CARD and s.skipped, "a held × skips to the card")
+	s = Tasting.new(_spec(11.0))
+	_expect(s.perfect and s.board_text() == "11", "a perfect run reads 11 on the board")
+	s = Tasting.new({"cam": true})
+	_expect(s.viewers > Tasting.VIEWERS_0, "the camera's stream starts with more viewers")
+
+
+func _auto() -> void:
+	var s := Tasting.new(_spec(8.6))
+	s.auto_play = true
+	var n := 0
+	var held := 0
+	while not s.done() and n < 60 * 60:
+		s.tick(1.0 / 60.0)
+		if s.phase == Tasting.Phase.MLASK:
+			held += 1
+		n += 1
+	_expect(held / 60.0 >= Tasting.MLASK_S - 0.05, "the autopilot lets the MLASK run its %.1f s (%.2f s)" % [Tasting.MLASK_S, held / 60.0])
+	_expect(s.done() and n / 60.0 < 30.0, "the auto livestream ends in under 30 s (%.1f s)" % (n / 60.0))
+
+
+func _words() -> void:
+	for t: String in TAGS:
+		_expect(Tasting.has_words(t), "dialogue.json \"%s\" has no line \"%s\"" % [Tasting.GROUP, t])
+		_font(t, Tasting.say(t))
+	var probe := TastingUi.new()
+	probe.W = TastingUi.MIN_W
+	var chat_w := probe.chat_w()
+	probe.free()
+	for b: String in BAGS:
+		var lines := Tasting.lines_of(b)
+		_expect(lines.size() >= (3 if b != "handles" else 6), "the chat bag \"%s\" has lines (%d)" % [b, lines.size()])
+		for l: Array in lines:
+			_font(b, l)
+	var widest := ""
+	for h: Array in Tasting.lines_of("handles"):
+		if Kit.text_w(str(h[0])) > Kit.text_w(widest):
+			widest = str(h[0])
+	for b: String in BAGS:
+		if b == "handles":
+			continue
+		for l: Array in Tasting.lines_of(b):
+			for lang in 2:
+				var w := TastingUi.chat_line_w(widest, str(l[lang]))
+				_expect(w <= chat_w, "the chat line \"%s\" fits left of the bubble (%d of %d units)" % [l[lang], w, chat_w])
+				# the MLASK's chat panel: handle + text + padding, at most half the screen
+				var pw := Kit.text_w(widest) + 4 + Kit.text_w(TastingUi.shown(str(l[lang]))) + 10
+				_expect(pw <= TastingUi.MIN_W * 0.5, "the MLASK chat panel fits \"%s\" (%d units)" % [l[lang], pw])
+	_fits()
+
+
+## The spoken lines wrap into the bubble without climbing into the chips; the card's words fit.
+func _fits() -> void:
+	var probe := TastingUi.new()
+	probe.W = TastingUi.MIN_W
+	var w0 := probe.line_w()
+	probe.free()
+	var room := minf(TastingUi.MIN_W - 12.0, TastingUi.BUBBLE_MAX)
+	for l: Array in _spoken():
+		for lang in 2:
+			var text := TastingUi.shown(str(l[lang]))
+			var fit: Array = TastingUi.bubble_fit(text, room, w0)
+			var lines: PackedStringArray = fit[1]
+			_expect(lines.size() <= TastingUi.BUBBLE_LINES and " ".join(lines).length() >= text.strip_edges().length() - 1,
+					"\"%s\" fits the bubble in %d lines on the narrowest screen (%d)" % [text, TastingUi.BUBBLE_LINES, lines.size()])
+			for line in lines:
+				_expect(Kit.text_w(line) <= float(fit[0]) - 10.0, "the bubble's line \"%s\" fits (%d of %d)" % [line, Kit.text_w(line), float(fit[0]) - 10.0])
+	for tag: String in ["card_title", "place", "card_shot", "card_game", "card_order"]:
+		for lang in 2:
+			var w := Kit.text_w(TastingUi.shown(str(Tasting.say(tag)[lang]))) * (2 if tag == "card_title" else 1)
+			_expect(w <= 184 - 12, "the card's \"%s\" fits (%d of 172)" % [Tasting.say(tag)[lang], w])
+	var skip_w := 0
+	for lang in 2:
+		skip_w = maxi(skip_w, Kit.text_w(str(Tasting.say("skip")[lang])))
+	var chips := 6 + 4 + Kit.text_w(str(Tasting.say("live")[0])) + 9 + 2 + Kit.text_w(str(Tasting.say("viewers")[0]).replace("{n}", "12 345")) + 9 + 30
+	_expect(chips + skip_w + 10 + 8 <= TastingUi.MIN_W, "the top chips and skip fit side by side (%d of %d)" % [chips + skip_w + 18, TastingUi.MIN_W])
+
+
+func _font(tag: String, p: Array) -> void:
+	for s: String in [str(p[0]), str(p[1])]:
+		_expect(s != "", "\"%s\" in both languages" % tag)
+		var up := TastingUi.shown(s).to_upper().replace("\"", "\u201d").replace("{N}", "")
+		for ch in up:
+			if ch != " " and ch != "\n" and PixelFont.char_width(ch) == 0:
+				problems.append("\"%s\": the kit's 5x7 font has no '%s': %s" % [tag, ch, s])
+				break
+
+
+## Every line the tasting speaks: its own (dialogue.json "palm_tasting") and the run's (its
+## "tajny_klient"), and the check's spec.
+func _spoken() -> Array:
+	var out: Array = [Tasting.say("drumroll"), Tasting.say("fan_ask"), Tasting.say("fan_yes")]
+	var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
+	var found := {}
+	for l: Array in words.get("tajny_klient", []):
+		if l.size() >= 3 and l[2] is Dictionary and SPOKEN_TK.has(str((l[2] as Dictionary).get("only", ""))):
+			out.append(l)
+			found[str((l[2] as Dictionary)["only"])] = true
+	for tag: String in SPOKEN_TK:
+		_expect(found.has(tag), "dialogue.json \"tajny_klient\" has the tasting's line \"%s\"" % tag)
+	var spec := _spec(8.6)
+	out.append(spec["hello"])
+	out.append_array(spec["verdict"])
+	out.append(spec["roast"])
+	return out
+
+
+## The shot size of every beat, MEDIUM's crop, and Zbyszek cut by the right edge in WIDE.
+func _shots() -> void:
+	var want := {Tasting.Phase.IN: TastingUi.Shot.WIDE, Tasting.Phase.HELLO: TastingUi.Shot.MEDIUM,
+			Tasting.Phase.CHEW: TastingUi.Shot.PANEL, Tasting.Phase.MLASK: TastingUi.Shot.PANEL,
+			Tasting.Phase.VERDICT: TastingUi.Shot.MEDIUM, Tasting.Phase.DRUM: TastingUi.Shot.WIDE,
+			Tasting.Phase.GRADE: TastingUi.Shot.MEDIUM, Tasting.Phase.FAN: TastingUi.Shot.WIDE,
+			Tasting.Phase.SELFIE: TastingUi.Shot.WIDE, Tasting.Phase.CARD: TastingUi.Shot.WIDE}
+	for ph: int in want:
+		_expect(TastingUi.shot_of(ph) == want[ph], "the beat %s is shot %s (%s)" % [Tasting.Phase.keys()[ph],
+				TastingUi.Shot.keys()[want[ph]], TastingUi.Shot.keys()[TastingUi.shot_of(ph)]])
+	for w: int in WIDTHS:
+		var v := TastingUi.new()
+		v.W = w
+		v.tasting = Tasting.new(_spec(8.6))
+		var wide := v.cam_rect()
+		_expect(wide == Rect2(0, 0, w, TastingUi.H), "WIDE shows the whole canvas at W %d" % w)
+		var zb := v.speaker("zbyszek")
+		_expect(float(zb["x"]) + (14.0 + 6.0) * TastingUi.ZB_S / TastingUi.PX > w and float(zb["x"]) < w,
+				"Zbyszek stands in the foreground cut by the right edge at W %d (x %.1f)" % [w, zb["x"]])
+		v.tasting._go(Tasting.Phase.HELLO)
+		var r := v.cam_rect()
+		_expect(is_equal_approx(w / r.size.x, TastingUi.MEDIUM_ZOOM) and r.position.x >= 0.0 and r.end.x <= w + 0.01
+				and r.position.y >= 0.0 and r.end.y <= TastingUi.H, "MEDIUM is a %.1fx crop inside the canvas at W %d (%s)" % [TastingUi.MEDIUM_ZOOM, w, r])
+		var kb := v.speaker("kebabulo")
+		for x: float in [float(kb["x"]), v._you_x()]:
+			_expect(x - 10.0 > r.position.x and x + 10.0 < r.end.x, "MEDIUM has Kebabulo and the player in frame at W %d" % w)
+		_expect(float(kb["top"]) > r.position.y + 30.0, "MEDIUM leaves room over his cap at W %d" % w)
+		_expect(r.end.y < TastingUi.FEET - 10.0 and r.end.y > float(kb["hips"]), "MEDIUM cuts at the knees at W %d (foot %.0f)" % [w, r.end.y])
+		v.free()
+
+
+## The hour's light (F 2026-11-26 23:18, the 2D scenes follow the game clock): the sun's height
+## picks it, the clock node gives it (a fixed look without the game clock), every light draws every
+## beat inside the budget, and at night the street is tinted while the sky, the lamps and the lit
+## windows give light; by day and in the golden hour nothing is tinted.
+func _lights() -> void:
+	for c: Array in [[40.0, "day"], [12.5, "day"], [8.0, "golden"], [-1.0, "golden"], [-4.0, "blue"], [-8.5, "blue"], [-12.0, "night"], [-60.0, "night"]]:
+		_expect(TastingUi.light_for(float(c[0])) == c[1], "the sun at %.1f degrees is the %s light (%s)" % [c[0], c[1], TastingUi.light_for(float(c[0]))])
+	_expect(TastingUi.light_of(null) == "golden", "no clock: the golden light")
+	var tod := TimeOfDay.new()
+	tod.game_clock = true
+	tod.sun_elevation = 30.0
+	_expect(TastingUi.light_of(tod) == "day", "the game clock with a high sun: day")
+	tod.sun_elevation = -15.0
+	_expect(TastingUi.light_of(tod) == "night", "the game clock with the sun far down: night")
+	tod.game_clock = false
+	for m: Array in [[TimeOfDay.DAY, "day"], [TimeOfDay.DUSK, "golden"], [TimeOfDay.DAWN, "golden"], [TimeOfDay.NIGHT, "night"]]:
+		tod.mode = int(m[0])
+		_expect(TastingUi.light_of(tod) == m[1], "the fixed look %s: the %s light" % [TimeOfDay.NAMES[int(m[0])], m[1]])
+	tod.free()
+	for light: String in TastingUi.LIGHTS:
+		var v := TastingUi.new()
+		v.auto_play = true
+		root.add_child(v)
+		var sp := _spec(8.6)
+		sp["light"] = light
+		v.open(sp)
+		_expect(v.light == light, "the spec's light %s reaches the view (%s)" % [light, v.light])
+		var most := 0
+		var seen := {}
+		var tinted := 0
+		var emitted := 0
+		for i in 1500:
+			if not v.inside or v.tasting == null:
+				break
+			v._process(1.0 / 30.0)
+			if v.inside and v.tasting != null and not seen.has(int(v.tasting.phase)):
+				seen[int(v.tasting.phase)] = true
+				most = maxi(most, v.dry_frame())
+				tinted = maxi(tinted, v.tinted)
+				emitted = maxi(emitted, v.emitted)
+		_expect(seen.size() >= Tasting.Phase.DONE - Tasting.Phase.IN, "every beat drawn in the %s light (%d)" % [light, seen.size()])
+		_expect(most > 0 and most <= RECTS_MAX, "the %s light's frames draw at most %d rects (%d)" % [light, RECTS_MAX, most])
+		_expect(tinted > 1000 and emitted > 40, "the %s light: the street under it (%d rects) and the sky and lights as they are (%d)" % [light, tinted, emitted])
+		var white: bool = TastingUi.TINT[light] == Color(1, 1, 1)
+		_expect(white == (light == "day" or light == "golden"), "the %s light tints the street only after sunset" % light)
+		v.free()
+	var bad := TastingUi.new()
+	root.add_child(bad)
+	var bs := _spec(8.6)
+	bs["light"] = "teatime"
+	bad.open(bs)
+	_expect(bad.light == "golden", "an unknown light falls back to golden")
+	bad.free()
+
+
+## Each speaking beat at width `w` with the longest lines: the bubble's rules.
+func _bubble_probe(w: int) -> void:
+	var longest: Array = ["", ""]
+	for l: Array in _spoken():
+		if str(l[1]).length() > str(longest[1]).length():
+			longest = l
+	var spec := _spec(8.6)
+	spec["hello"] = longest
+	spec["verdict"] = [longest, longest]
+	spec["roast"] = longest
+	for lang in ["pl", "en"]:
+		Lang.set_code(lang)
+		var v := TastingUi.new()
+		v.W = w
+		v.tasting = Tasting.new(spec)
+		for ph: int in [Tasting.Phase.HELLO, Tasting.Phase.VERDICT, Tasting.Phase.DRUM, Tasting.Phase.GRADE, Tasting.Phase.FAN]:
+			v.tasting._go(ph)
+			_expect(not v.bubble_layout(6.0, w - 6.0).is_empty(), "a bubble in %s at W %d" % [Tasting.Phase.keys()[ph], w])
+			_bubble_ok(v, "%s W %d %s" % [Tasting.Phase.keys()[ph], w, lang])
+			if ph == Tasting.Phase.FAN:
+				v.tasting.fan_i = 1
+				v.tasting._set_line(Tasting.say("fan_yes"), "kebabulo")
+				_bubble_ok(v, "FAN (his yes) W %d %s" % [w, lang])
+		v.free()
+	Lang.set_code("en")
+
+
+## The bubble now, if any: inside the screen below the chips, above the speaker's head (so never on
+## his legs), three lines at most, clear of the grade's board.
+func _bubble_ok(v: TastingUi, where: String) -> void:
+	var b := v.bubble_layout(6.0, v.W - 6.0)
+	if b.is_empty():
+		return
+	_bubbles += 1
+	var r: Rect2 = b["rect"]
+	var tip: Vector2 = b["tip"]
+	_expect(r.position.x >= 0.0 and r.end.x <= v.W and r.position.y - 6.0 >= TastingUi.CHIPS_Y and r.end.y <= TastingUi.H,
+			"%s: the bubble %s is inside the screen below the chips" % [where, r])
+	_expect(r.end.y + 4.0 <= float(b["head_top"]) and r.end.y < float(b["hips"]),
+			"%s: the bubble (foot %.0f) is above the speaker's head (%.0f), not on the legs (%.0f)" % [where, r.end.y, b["head_top"], b["hips"]])
+	_expect(tip.y > r.end.y and tip.x >= 0.0 and tip.x <= v.W, "%s: the tail points down from the bubble" % where)
+	_expect((b["lines"] as PackedStringArray).size() <= TastingUi.BUBBLE_LINES, "%s: at most %d lines" % [where, TastingUi.BUBBLE_LINES])
+	if v.tasting.phase == Tasting.Phase.GRADE:
+		_expect(not v.scoreboard_rect(b, 6.0).intersects(r), "%s: the board and the bubble do not meet" % where)

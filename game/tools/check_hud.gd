@@ -37,6 +37,7 @@ const Wallet := preload("res://scripts/wallet.gd")
 const EggBook := preload("res://scripts/egg_book.gd")
 const Tape := preload("res://scripts/tape.gd")
 const Fotka := preload("res://scripts/fotka.gd")
+const Napkin := preload("res://scripts/napkin.gd")
 const MainLine := preload("res://scripts/main_line.gd")
 const Hints := preload("res://scripts/hints.gd")
 const MapTrack := preload("res://scripts/map_track.gd")
@@ -45,7 +46,7 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 const Garage := preload("res://scripts/garage.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
-## Loop 2d-1: Podwózka's card words.
+## Loop 2d-1: Łuber's card words.
 const RideRules := preload("res://scripts/ride_rules.gd")
 ## Width x height in pixels (landscape): the user's 6.9" Pro Max, the 6.1" class, a computer
 ## window (taken as a phone 390 pt tall), the SE (375 pt tall, no insets), the 13" iPad (the
@@ -189,7 +190,7 @@ func _check_offers_wait() -> void:
 		problems.append("offers: an offer may open the moment a card closed")
 	if TrendJob.hold_offers(103.0, 100.0 + TrendJob.CARD_REST, hud.cards_up()):
 		problems.append("offers: still held after the rest")
-	# F 2026-11-08: a friend's call (Mrożulo) never rings mid-mission, nor right after one, nor
+	# F 2026-11-08: a friend's call (Kebabulo) never rings mid-mission, nor right after one, nor
 	# over a rescue call already ringing; it rings once the rest is over.
 	if not TrendJob.hold_calls(true, 500.0, 0.0, false):
 		problems.append("calls: a friend's call may ring during a mission")
@@ -325,7 +326,7 @@ func _check_screen(screen: Vector2i) -> int:
 					hud.show_status("DO SZPITALA · Samodzielny Szpital Kliniczny im. prof. Witolda Orłowskiego", "2:31", "640 m",
 							"Pacjent na pokładzie: do zielonego światła", 0.3, Color("#ffc23a"), "", {}, "Patient on board: head for the green beacon")
 					# The message director keeps the radio and an egg's note back during a quest; the worst
-					# case left is a station the player picked and a quest's own note (TYGRAM).
+					# case left is a station the player picked and a quest's own note (COTAM).
 					hud.radio_touched()
 					hud.ticker("87,3 KEBAB FM:  Jest trzecia w nocy, a Rondo Dmowskiego wciąż stoi. Szacunek.", Color("#ff5fc8"),
 							"It's 3 a.m. and Rondo Dmowskiego is still jammed. Respect.")
@@ -399,7 +400,7 @@ func _check_screen(screen: Vector2i) -> int:
 							[["Przepraszam, już nie będę.", "Sorry, won't happen again."], ["Suszarka? Mam krótkie włosy.", "Hair dryer? But I've got short hair."]])
 					hud.show_panel(talk, true)
 					hud.ticker("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
-				# Loop 2d-1: Podwózka at its longest: the longest note, the MNOŻNIK for night and rain,
+				# Loop 2d-1: Łuber at its longest: the longest note, the MNOŻNIK for night and rain,
 				# the longest destination; the result with every star note and a streak.
 				"drag shift":
 					hud.show_pill("⬆ BIEG", "⬆ SHIFT", "drag_shift")
@@ -408,10 +409,10 @@ func _check_screen(screen: Vector2i) -> int:
 							"note": ["Uwagi: „jestem tam, gdzie pinezka, tylko po drugiej stronie”.",
 							"Note: \"I'm where the pin is, just on the other side.\""], "night": true, "rain": true, "rating": 4.87})
 					hud.show_side_card(offer[0], offer[1], PackedStringArray(["ACCEPT", "SKIP"]), Color("#4fd8c4"), offer[2], offer[3])
-					hud.show_pill("PODWÓZKA", "ride app", "ride")
+					hud.show_pill("ŁUBER", "ŁUBER", "ride")
 					hud.ticker("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
 				"ride":
-					hud.show_status("PODWÓZKA → Plac Trzech Krzyży", RideRules.stars_text(4.5), "1840 m",
+					hud.show_status("ŁUBER → Plac Trzech Krzyży", RideRules.stars_text(4.5), "1840 m",
 							"Cel to turkusowe światło. Kropki to pomysł aplikacji.", 0.4, Color("#4fd8c4"), "", {},
 							"The goal is the teal beacon. The dots are the app's idea.")
 					hud.toast("−½ ★ · hamowanie", "−½ star · harsh braking")
@@ -445,7 +446,7 @@ func _check_screen(screen: Vector2i) -> int:
 					# words give: first10.gd `choice_words`), the three buttons one under the other with the first
 					# gold and taller, and the ✕ for "just drive".
 					hud.show_card("PANI HALINA MRUGA", "„Do Palmy, kto pierwszy?”\n12,8 km · 60 zł + 100 respektu. Pierwsza z sześciu rywali.",
-							PackedStringArray(["ŚCIGAJ SIĘ · +60 zł|START RACE · +60 zł", "Podwózka · od 15 zł|Give a lift · from 15 zł",
+							PackedStringArray(["ŚCIGAJ SIĘ · +60 zł|START RACE · +60 zł", "Łuber · od 15 zł|Give a lift · from 15 zł",
 							"Lot · kaseta na dachu BUW|Fly · a mixtape on the BUW roof"]), Color("#ffd23f"), false,
 							"Pani Halina is flashing you", "\"Race you to the Palm?\"\n12.8 km · 60 zł + 100 respect. First of six rivals.", true)
 					hud.own_card(_closer)
@@ -534,13 +535,20 @@ func _check_screen(screen: Vector2i) -> int:
 	hud.settings_panel.notebook_eggs = egg_book
 	hud.settings_panel.notebook_tape = tape
 	hud.settings_panel.notebook_kadr = kadr
+	# Story leftovers: the napkin's LISTA page, handed over (chapter 1 done), one line crossed off.
+	var nap: Napkin = Napkin.new()
+	nap.wallet = notes_wallet
+	nap.load_lines()
+	notes_wallet.intro["qdone_tajny"] = 1
+	notes_wallet.napkin["kino"] = 20261030
+	hud.settings_panel.notebook_napkin = nap
 	hud.open_settings({"controls": 1, "follow": false, "traffic": 2, "quality": 0, "auto": "Medium ostry", "master": 1.0, "music": 0.5,
 			"effects": 1.0, "perf": 0, "fps": 0, "style": 0, "weather": 0, "time": 0})
 	var panel: Control = hud.settings_panel
 	# Loop MW-1: the tabs and the credits page (settings_panel.gd PAGES, by name), then the notebook with a
 	# found card open and one not found yet.
 	var views := ["page:game", "page:picture", "page:sound", "page:access", "page:general", "page:dev", "page:advanced", "page:credits", "page:notebook", "lusterko", "milosc_hipoteczna", "eggs", "e07", "e03", "e40", "tape", "t_defilad_2012",
-			"t_stadion_2010", "kadr", "k01", "k10"]
+			"t_stadion_2010", "kadr", "k01", "k10", "napkin", "kino", "winyl"]
 	for t in views:
 		if str(t).begins_with("page:"):
 			panel.set_page(str(t).trim_prefix("page:"))
@@ -549,6 +557,15 @@ func _check_screen(screen: Vector2i) -> int:
 		await process_frame
 		await process_frame
 		var where := "%s settings tab %s" % [tag, t]
+		if t == "page:notebook":
+			# Story leftovers: the napkin is the notebook's first page (its chip leftmost, the page open on it).
+			var np: Control = panel.get("notebook_page")
+			var first: int = np.order()[0]
+			var rects: Dictionary = np.hit_rects()
+			var nap_r: Rect2 = rects.get("notebook_chapter_%d" % first, Rect2())
+			var ch1: Rect2 = rects.get("notebook_chapter_0", Rect2())
+			if np.chapter != first or first < 9 or not (nap_r.has_area() and ch1.has_area() and nap_r.position.x < ch1.position.x):
+				problems.append("%s: the napkin is not the first page (chip %d at %.0f, chapter 1 at %.0f, open %d)" % [where, first, nap_r.position.x, ch1.position.x, np.chapter])
 		if not is_equal_approx(panel.card_scale(), 1.0):
 			problems.append("%s: the panel is shrunk to %.2f to fit" % [where, panel.card_scale()])
 		var card: Rect2 = panel.card_rect()
@@ -569,6 +586,7 @@ func _check_screen(screen: Vector2i) -> int:
 	egg_book.free()
 	tape.free()
 	kadr.free()
+	nap.free()
 	notes_wallet.free()
 	count += await _check_fotka(vp, hud, tag)
 	count += await _check_garage(vp, hud, tag)
@@ -721,7 +739,7 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 	const FS := preload("res://scripts/first_steps.gd")
 	where += " QUESTS"
 	var e: Array = [
-		L.entry("ride", "ride", L.Line.CAR, "Podwózka · poproś o kurs", "Podwózka · ask for a ride", Vector2.INF,
+		L.entry("ride", "ride", L.Line.CAR, "Łuber · poproś o kurs", "Łuber · ask for a ride", Vector2.INF,
 				Color("#4fd8c4"), "ride"),
 		L.entry("garage", "garage", L.Line.CAR, "Warsztat u Mirka", "Mirek's garage", Vector2(400, 300), Color("#5aa0ff")),
 		L.entry("k", "kebab", L.Line.CAR, "Kebab · Zakwas I Rożen", "Kebab · Zakwas I Rożen", Vector2(-1800, -2400),
@@ -1189,7 +1207,7 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 	# G13: the parts tab, with every cell's state (the TT to buy, short, owned; the nitro; a maxed part).
 	g.card.show_tab("parts")
 	w.zl = 12345
-	for pick in ["tt", "nitro", "tyres", "engine", "hatch", "tt", "tyres"]:
+	for pick in ["tt", "nitro", "tyres", "engine", "hatch", "tt", "tyres", "bolonez", "paszat", "mjata", "kadilak", "gr86", "porsza", "bawarka", "mruczelago"]:
 		if pick == "tt" and states == 9:
 			w.zl = 100  # short
 		if pick == "tyres" and states == 10:
@@ -1629,7 +1647,7 @@ func _check_state(hud: CanvasLayer, bubbles: Control, where: String) -> void:
 			if ra.intersection(rb).get_area() > pt * pt:
 				problems.append("%s: %s %s overlaps %s %s" % [where, names[a], _pts(ra, pt), names[b], _pts(rb, pt)])
 	# The passing panels keep clear of the player's car (the middle of the screen); loop 2d-1: so
-	# does a Podwózka card (the side card).
+	# does a Łuber card (the side card).
 	var keep_clear := ["ticker", "toast", "note", "info", "perf", "banner"]
 	if where.contains(" ride"):
 		keep_clear.append("card")

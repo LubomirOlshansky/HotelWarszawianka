@@ -18,6 +18,8 @@ extends SceneTree
 
 const Hints := preload("res://scripts/hints.gd")
 const Messages := preload("res://scripts/messages.gd")
+const EvTow := preload("res://scripts/ev_tow.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 const Title := preload("res://scripts/title.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Wallet := preload("res://scripts/wallet.gd")
@@ -124,6 +126,28 @@ func _decide() -> void:
 	h.tick(0.2, _free({"heli_call": true, "flying": true, "climbed": true}), null)
 	_expect(h.current == "", "the HELI hint goes at the take-off")
 	_expect(h.did.has("flown"), "the flight is noted")
+	# Bartek's TESŁO (story chapter 3): HELI before his call to a player who never flew, once;
+	# not to one who has flown, not in a job; and while his run waits on the ground.
+	h = Hints.new()
+	_expect(h.tick(0.2, _free({"tesla_next": true, "heli_shown": false}), null) == "", "no TESŁO hint while the chip is hidden")
+	_expect(h.tick(0.2, _free({"tesla_next": true, "context": Messages.QUEST}), null) == "", "no TESŁO hint during a job")
+	_expect(h.tick(0.2, _free({"tesla_next": true}), null) == "tesla" and h.words("tesla") != "", "TESŁO: the HELI chip before chapter 3")
+	_expect(Hints.TARGETS.get("tesla", "") == "heli", "the TESŁO hint rings the HELI chip")
+	h.tick(0.2, _free({"tesla_next": true, "flying": true}), null)
+	_expect(h.current != "tesla", "the TESŁO hint goes at the take-off (the climb pad may follow)")
+	h.tick(0.2, _free({"tesla_next": true, "flying": true, "climbed": true}), null)
+	_expect(h.tick(0.2, _free({"tow_call": true}), null) == "", "the TESŁO hint shows once")
+	h = Hints.new()
+	h.did["flown"] = 1
+	_expect(h.tick(0.2, _free({"tesla_next": true}), null) == "", "no TESŁO hint to a player who has flown")
+	_expect(h.tick(0.2, _free({"tow_call": true, "context": Messages.QUEST}), null) == "tesla", "TESŁO: HELI while his run waits on the ground")
+	_expect(EvTow.STORY_ID in StoryArc.ids(), "Bartek's questline is a story chapter")
+	var arc := {}
+	for id in StoryArc.ids():
+		if id == EvTow.STORY_ID:
+			break
+		arc[StoryArc.DONE_KEY + id] = 1
+	_expect(EvTow.story_next(arc, {}) and not EvTow.story_next({}, {}), "his chapter is next once the two before it are done")
 	# The first flight: the climb pad until it is used; then "land" near the person.
 	h = Hints.new()
 	_expect(h.tick(0.2, _free({"flying": true}), null) == "climb", "the climb pad on the first flight")

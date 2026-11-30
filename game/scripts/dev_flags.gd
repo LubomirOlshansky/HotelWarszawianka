@@ -230,12 +230,29 @@ var bus_log := false
 var honk_frames: Array[int] = []
 var crash_flag := ""
 var crash_log := false
+## Road life (road_life.gd): --ambulance=now (one comes up behind in 2 s, 40-60 m back), =0 (none;
+## the honk at a green stays), =on (on in a test run too); --road-log prints its log.
+var ambulance_flag := ""
+## Road life (2026-11-26): --wedding=now (a wedding convoy just ahead in 2 s), =0 (none), =on (on in
+## a test run too); --elka=X (that share of the band's cars are an Elka, 0..1; default ELKA_CHANCE
+## in a normal launch, none in a test run).
+var wedding_flag := ""
+var elka_flag := -1.0
+var road_log := false
 var crawl_flag := ""
 var crawl_route := ""
 var crawl_group := ""
 var crawl_log := false
 ## THE TAPCZAN (tapczan.gd): --tapczan=0|in|taps|pong|drunk, --tapczan-log.
 var tapczan_flag := ""
+## Bokiem na Narodowym, the grey box (drift_stadium.gd): --drift=osemka (straight in),
+## --drift=osemka:bot (the decent bot drives), --drift=osemka:pose:H:B (posed for the wedge's shots),
+## a last `:top` (WIDOK Z GÓRY) or `:wide` (the whole stadium, PR 2), --drift=0 (none). Any of them logs the run ("drift: ...").
+## PR 3, the side quest (drift_event.gd): --drift=quest (the gate forced open, Darek calls at once),
+## --drift=quest:bot (the whole quest plays itself: the call, the car put at the gate, the warm-up, the
+## qualifying and the final with the decent bot, every card pressed; "drift: quest over: ..."),
+## --drift=final:bot (the same as a rematch: straight to the final).
+var drift_flag := ""
 var tapczan_log := false
 var _crawl_auto := false
 var ev_flag := ""
@@ -250,6 +267,13 @@ var rave_flag := ""
 var rave_spot := ""
 var rave_log := false
 var _rave_auto := false
+## Za deckami (smola-decks loop, stage B; club.gd `wire`): --decks goes straight into a set in Smoła's
+## room (it sets --rave-club too, so the room's own test start takes the run in); --decks-bot=perfect|
+## mid|poor|none lets a bot play it (decks_sim.gd's bots); --decks-log prints the set's lines (the
+## `decks: over:` line, a frame note 3 s in).
+var decks_flag := ""
+var decks_bot := ""
+var decks_log := false
 var dekalog_flag := ""
 var dekalog_log := false
 var stories_log := false
@@ -312,9 +336,13 @@ var blvd_t0 := 0.0
 var zajac_flag := false
 var trend_day_flag := -1
 var trend_job_flag := 0
-## --dzemini: Mrożulo's MLASK already on DŻEMINI KEBAB (the queue for good, the sticker), the car by
+## --dzemini: Kebabulo's MLASK already on DŻEMINI KEBAB (the queue for good, the sticker), the car by
 ## the shop (trend_job.gd "Dżemini"; shots without driving the job).
 var dzemini_flag := false
+## --tajny[=palm|race|0]: the Tajny klient opening (tajny_klient.gd) on, whatever the DEV setting:
+## Kebabulo's call 2 s in; =palm: the order made, the car at the Palm's kerb; =race: the tasting done,
+## the race back to Kemal's on; =0: off, even with the setting on.
+var tajny_flag := ""
 var start_kebab := -1
 ## Loop jobs-2: --courier-race[=N] (kebab order N, default 0, with the courier's challenge forced).
 var courier_race := false
@@ -792,7 +820,7 @@ func parse_with(args: PackedStringArray) -> void:
 			start_heat = clampf(float(arg.trim_prefix("--heat=")), 0.0, 1.0)
 		elif arg == "--craft=plain":
 			craft_plain = true
-		# --- loop 2d-1: Podwózka's flags ---
+		# --- loop 2d-1: Łuber's flags ---
 		elif arg.begins_with("--ride="):
 			start_ride = maxi(0, int(arg.trim_prefix("--ride=")))
 		elif arg.begins_with("--ride-quirk="):
@@ -857,6 +885,9 @@ func parse_with(args: PackedStringArray) -> void:
 			start_weather = Weather.parse(arg.trim_prefix("--weather="))
 		elif arg.begins_with("--clock="):
 			live_clock = arg.trim_prefix("--clock=")
+		elif arg.begins_with("--night-share="):
+			var hws := arg.trim_prefix("--night-share=").split(",")
+			TimeOfDay.night_pin = Vector4(float(hws[0]), float(hws[1]) if hws.size() > 1 else 0.0, float(hws[2]) if hws.size() > 2 else 0.0, 0.0)
 		elif arg.begins_with("--date="):
 			live_date = int(arg.trim_prefix("--date="))
 		elif arg == "--game-clock":
@@ -958,10 +989,19 @@ func parse_with(args: PackedStringArray) -> void:
 			crawl_log = true
 		elif arg.begins_with("--tapczan="):
 			tapczan_flag = arg.trim_prefix("--tapczan=")
+		elif arg.begins_with("--drift="):
+			drift_flag = arg.trim_prefix("--drift=")
 		elif arg == "--tapczan-log":
 			tapczan_log = true
 		elif arg == "--rave-log":
 			rave_log = true
+		elif arg == "--decks":
+			decks_flag = "on"
+			rave_flag = "club"
+		elif arg.begins_with("--decks-bot="):
+			decks_bot = arg.trim_prefix("--decks-bot=")
+		elif arg == "--decks-log":
+			decks_log = true
 		elif arg in ["--shisha-call", "--shisha-meet", "--shisha-door", "--shisha-arrive", "--shisha-lounge", "--shisha-terrace", "--shisha-hold"]:
 			shisha_flag = arg.trim_prefix("--shisha-")
 		elif arg.begins_with("--shisha="):
@@ -1017,6 +1057,14 @@ func parse_with(args: PackedStringArray) -> void:
 			ev_log = true
 		elif arg == "--crash-log":
 			crash_log = true
+		elif arg.begins_with("--ambulance="):
+			ambulance_flag = arg.trim_prefix("--ambulance=")
+		elif arg.begins_with("--wedding="):
+			wedding_flag = arg.trim_prefix("--wedding=")
+		elif arg.begins_with("--elka="):
+			elka_flag = clampf(float(arg.trim_prefix("--elka=")), 0.0, 1.0)
+		elif arg == "--road-log":
+			road_log = true
 		elif arg.begins_with("--loud="):
 			loud_flag = clampi(int(arg.trim_prefix("--loud=")), 0, 16)
 		elif arg == "--loud-log":
@@ -1112,6 +1160,8 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--dzemini":
 			dzemini_flag = true
 			trend_log = true
+		elif arg == "--tajny" or arg.begins_with("--tajny="):
+			tajny_flag = arg.trim_prefix("--tajny=") if arg.contains("=") else "on"
 		elif arg == "--zajac":
 			zajac_flag = true
 			life_log = true
@@ -1246,7 +1296,7 @@ func parse_with(args: PackedStringArray) -> void:
 	# Loop MW-6: and the eggs', the tape's and Fotka's flags; --egg sets its moment's time.
 	if egg_flag != "" or tape_flag != "" or fotka_flag or pop_flag > 0:
 		show_title = false
-	if first10_flag or end_card_flag or first_race_flag:
+	if first10_flag or end_card_flag or first_race_flag or (tajny_flag != "" and tajny_flag != "0"):
 		show_title = false  # loop 3h slice 4: --first10 and --end-card are test runs
 	# Loop MW-4: --zajac is Kolka's Wednesday evening (Live), --life-soak a Friday dusk.
 	if zajac_flag or life_soak or trend_job_flag > 0 or armchair_flag or dzemini_flag:

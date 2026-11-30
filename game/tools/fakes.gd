@@ -200,9 +200,19 @@ class Hud extends CanvasLayer:
 		buttons = 0
 		button_words = PackedStringArray()
 
+	## hud.gd's minimap mark of a road scene (crash_scenes.gd; INF: none).
+	var scene_mark := Vector2.INF
+
+	func set_scene_mark(at: Vector2) -> void:
+		scene_mark = at
+
 	func toast(a: String, b := "", _priority := 2) -> void:  # 2 is Messages.INFO, hud.gd's default
 		toasts.append(a)
 		toasts_en.append(b)
+
+	## hud.gd's find toast (a collection's NEW ENTRY): shown at once here, as in free roam.
+	func find_toast(a: String, b := "") -> void:
+		toast(a, b)
 
 	## The English of each small toast, in step with `ambient`.
 	var ambient_en: Array[String] = []
@@ -607,6 +617,8 @@ class Wallet extends Node:
 	## wallet.gd's kept facts (a club card, a count of wins) and the best time under each key.
 	var keep := {}
 	var best := {}
+	## The joke notebook's count today (wallet.gd), the night's mandat reads it.
+	var cautions_today := 0
 
 	## Every payment as [amount, gain, kind], in step with `kinds` (a check that tells two payments of one delivery apart).
 	var payments: Array = []
@@ -634,6 +646,15 @@ class Wallet extends Node:
 			return false
 		best[key] = seconds
 		return true
+
+	## wallet.gd's `add_respect` and `lose_respect` (road life: the ambulance's rules).
+	func add_respect(gain: int) -> void:
+		respect += gain
+
+	func lose_respect(loss: int, least: int) -> int:
+		var take := clampi(respect - least, 0, maxi(loss, 0))
+		respect -= take
+		return take
 
 	## wallet.gd's `save`: how often it was asked for.
 	var saves := 0
@@ -869,6 +890,19 @@ class Sfx extends Node3D:
 
 	func soften_engine(_seconds: float) -> void:
 		softened += 1
+
+	## sfx.gd's `horn` and road life's `ambulance_siren`: the horns' places, the siren's last place.
+	var horns: Array = []
+	var siren := Vector3.INF
+	## True while the last siren asked for was the fire engine's.
+	var siren_fire := false
+
+	func horn(at: Vector3) -> void:
+		horns.append(at)
+
+	func ambulance_siren(at: Vector3, fire := false) -> void:
+		siren = at
+		siren_fire = fire
 
 
 ## city_sounds.gd for a check with no city sounds (TD-11 group 3): the crowds asked for, by id.

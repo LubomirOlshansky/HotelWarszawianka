@@ -1069,13 +1069,13 @@
 		{
 			"id": "easter_mlask",
 			"name": [
-				"W kadrze u Mrożula",
-				"In Mrożulo's shot"
+				"W kadrze u Kebabula",
+				"In Kebabulo's shot"
 			],
 			"place": "plac_zbawiciela",
 			"line": [
-				"W kadrze. Mrożulo: „Kto to?” Fani: „Nikt, ale ma auto”.",
-				"In shot. Mrożulo: \"Who's that?\" Fans: \"Nobody, has a car.\""
+				"W kadrze. Kebabulo: „Kto to?” Fani: „Nikt, ale ma auto”.",
+				"In shot. Kebabulo: \"Who's that?\" Fans: \"Nobody, has a car.\""
 			],
 			"trigger": {
 				"kind": "event",

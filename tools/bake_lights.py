@@ -1,5 +1,5 @@
 """Bake the street-lamp light map for the night look: a pool of light on the
-ground under every lamp, warm sodium orange or cold white LED, cut off where a
+ground under every lamp, the streets' warm white or the neutral white, cut off where a
 building stands between the lamp and the ground (pools stop at walls). The
 ground, facade and tree shaders add it as emission when the lights are on, so
 1.8k lamps cost one texture read instead of 1.8k lights.
@@ -8,21 +8,23 @@ Usage: python3 -I tools/bake_lights.py game/map
 
 Reads  game/map/centrum.json (lamps, roads, paths, buildings), game/map/lod2.json (footprints)
 Writes game/map/lights.bin (uint32 width, uint32 height, float32 x0, z0, metres per pixel,
-       then width*height pairs of bytes: sodium, LED; 160 = full brightness, so
+       then width*height pairs of bytes: warm, neutral; 160 = full brightness, so
        overlapping pools have headroom up to 255; then uint32 n and n triples of
        float32 x, z, yaw: lamps this bake adds where OpenStreetMap maps none, on
        the bridges; map_builder.gd puts lamp posts there)
 
-Which lamps are LED: lamps by footpaths and in parks (no street within 14 m), and every
-lamp along about a quarter of the named streets (picked by a hash of the name, so a
-street is lit one way along its length). The rest are sodium.
+Night plan C2 (2026-11-29): Warsaw's streets are LED now, warm white (about 3000-3500 K); the
+sodium orange is gone. The first byte ("sodium" in the code, a name kept for the history) is
+the streets' warm white; the second ("led") the neutral white of the lamps by footpaths and in
+parks (no street within 14 m), the stadium's ring and the named streets in NEUTRAL_STREETS
+(Krakowskie Przedmieście's white croziers, F's night photos). Before C2 a hash of the name put
+about a quarter of the streets on the second channel.
 """
 import json
 import math
 import os
 import struct
 import sys
-import zlib
 
 PX = 1.0             # metres per pixel (matches ao.bin)
 RADIUS = {"sodium": 15.0, "led": 12.0}
@@ -32,7 +34,7 @@ RAYS = 240           # shadow rays per lamp
 STEP = 0.5           # ray march step, metres
 SINK = 1.5           # light reaches this far into a wall (lights the facade's own pixels)
 SCALE = 160.0        # byte value of brightness 1.0
-LED_STREETS = 0.27   # share of named streets with LED lamps
+NEUTRAL_STREETS = {"Krakowskie Przedmieście"}  # named streets on the neutral-white channel (C2)
 BRIDGE_SPACING = 34.0  # metres between the lamps added along bridges
 ROAD_KINDS = {"primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link",
               "residential", "living_street", "unclassified", "service"}
@@ -59,10 +61,6 @@ def fill_polygon(grid, w, h, x0, z0, poly):
             i1 = min(w - 1, int((b - x0) / PX - 0.5))
             for i in range(i0, i1 + 1):
                 grid[row + i] = 1
-
-
-def name_hash(s):
-    return (zlib.crc32(s.encode("utf-8")) % 1000) / 1000.0
 
 
 class RoadIndex:
@@ -437,7 +435,7 @@ def main(map_dir):
                 from_bridge.add(r["name"])
 
     def street_is_led(name):
-        return bool(name) and name not in from_bridge and name_hash(name) < LED_STREETS
+        return bool(name) and name not in from_bridge and name in NEUTRAL_STREETS
     warm = [0.0] * (w * h)
     cold = [0.0] * (w * h)
     lamps = osm.get("lamps", [])
@@ -493,7 +491,7 @@ def main(map_dir):
                                "k": "secondary", "name": "", "oneway": False})
     abut = street_lamps(approaches, lamps, lamp_blocked, added + streets, decks, osm.get("trams", []),
                         lambda x, z: (-1.0,) if carriage.hit(x, z) else None, APPROACH_SPACING, 12.0, 12.0, None)
-    # The street's own kind (as its mapped lamps: LED_STREETS by its name), not the nearest
+    # The street's own kind (as its mapped lamps: NEUTRAL_STREETS by its name), not the nearest
     # road's at the lamp (an unnamed ramp beside it made every other lamp LED).
     for (px, pz, a, name) in streets:
         todo.append((px, pz, a, "led" if street_is_led(name) else "sodium"))

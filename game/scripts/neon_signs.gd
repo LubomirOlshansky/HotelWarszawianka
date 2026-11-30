@@ -65,6 +65,9 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		"ELEKTRON",
 		# HOTEL PIURE's rooftop date bar (G3).
 		"LORETKA",
+		# Nowy Świat 4A's band (F's photo, 2026-11-26): the arms group's three letters as the old
+		# state farm's.
+		"PGR",
 		# Arkadka from F's photos (2026-11-03): Westfield as "west field" in Polish, the
 		# hypermarket, the DIY store and the cinema on the sign tower.
 		"ZACHODNIE", "POLE", "KARFUREK", "GEOBENT",
@@ -104,6 +107,8 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		"ZŁOTE", "TARASKI", "HARD BLOK", "CAFE",
 		# The mall's shops as parodies (F, 2026-11-11: the whole complex): the fashion corner and the cinema.
 		"ZARAZA", "H·M·M", "MULTIKINKO",
+		# Złote Tarasy 3D Tiles detail & ads pass (2026-11-28): parody electronics, fast food, cinema, fashion, billboards.
+		"PLUTON RTV", "MAKBUŁA", "KINO 4D", "STYLÓWKA", "5F SPORT", "MEGA RABAT", "NOWA KOLEKCJA", "GALERIA",
 		# Warsaw Unit's crown (the photo report, 2026-11-03): a parody of the insurer's logo.
 		"WARTKA", "MBĄK",
 		# Bracka and Plac Trzech Krzyży (photo builds, 2026-11-03): Vitkac's and the Sheraton's
@@ -179,7 +184,9 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		"STRYCH", "WEGE FUD", "AUREOLA TEA", "BLISKI ZACHÓD", "SŁOICZEK", "PIEROŻKARNIA", "KISIEL SUSHI",
 		"PO CZESKU", "KAWIARNIA RELAKS", "WŁOSKI ZASTÓJ", "KOSMOSIK",
 		# Warsztat u Mirka on Grzybowska (F, 2026-11-24): the fascia, the west wall, the roof's meme.
-		"WARSZTAT U MIRKA", "CHIP TUNING", "OLEJ DO BAWARKI", "ZROBI SIĘ!"]
+		"WARSZTAT U MIRKA", "CHIP TUNING", "OLEJ DO BAWARKI", "ZROBI SIĘ!",
+		# Polskie Radio on Myśliwiecka: plain RADIO sign over the main entrance (no brand logo).
+		"RADIO"]
 ## Tube colours (linear, bright): pink, cyan, violet, and a few words' usual colours.
 const PINK := Color(1.0, 0.1, 0.55)
 const CYAN := Color(0.1, 0.9, 1.0)

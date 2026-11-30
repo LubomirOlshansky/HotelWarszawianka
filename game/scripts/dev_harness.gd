@@ -264,7 +264,17 @@ func _quest_quit_test() -> void:
 	print("quest quit test: after, running %s, map open %s" % [m._quest_running(), m.hud.full_map.is_open()])
 
 
-## GAMEPLAY_PLAN 0.1: --teleport-test (see TELEPORT_TESTS).
+## F (2026-11-28): [x, z, what] at the map's far edges, after main.gd's TELEPORT_TESTS: cars were
+## there but not drawn (traffic's cull box ended at x -2500 / z -1500).
+const FAR_TELEPORTS := [
+	[-2850.0, -2295.0, "Rondo Radoslawa, the map's north-west"],
+	[-3060.0, -1446.0, "the map's west edge, Wola"],
+	[-1972.0, -2700.0, "the map's north edge"],
+	[-1202.0, 1690.0, "the map's south edge"],
+]
+
+
+## GAMEPLAY_PLAN 0.1: --teleport-test (see TELEPORT_TESTS and FAR_TELEPORTS).
 func _teleport_test() -> void:
 	var bad := 0
 	# PT-19: the map's hold asks main.gd first (a race, a job, a rescue, a chase say no).
@@ -276,7 +286,7 @@ func _teleport_test() -> void:
 		push_error("teleport test: the full map has no refusal (can_teleport), so a hold teleports mid-race")
 	if m.hud.full_map != null and m.hud.full_map.is_open():
 		m.hud.full_map.close()
-	for t: Array in Main.TELEPORT_TESTS:
+	for t: Array in Main.TELEPORT_TESTS + FAR_TELEPORTS:
 		var asked := Vector2(t[0], t[1])
 		m._teleport_from_map(asked)
 		var p := m.car.global_position
@@ -289,13 +299,29 @@ func _teleport_test() -> void:
 			why = "off the road's level (%.1f m)" % (p.y - level)
 		elif Vector2(p.x, p.z).distance_to(asked) > 110.0:
 			why = "%.0f m from where it was asked" % Vector2(p.x, p.z).distance_to(asked)
+		elif m.traffic != null and not m.traffic.cars_box.has_point(Vector3(p.x, p.y, p.z)):
+			why = "outside traffic's cull box (the cars there are not drawn)"
 		if why != "":
 			bad += 1
 			push_error("teleport test: %s: the car at %.0f, %.1f, %.0f is %s" % [t[2], p.x, p.y, p.z, why])
 		else:
 			print("teleport test: %s: %.0f, %.0f, %.1f m over the ground" % [t[2], p.x, p.z, p.y - ground])
+	# F (2026-11-28): cars at Rondo Radosława were there but not drawn: traffic's MultiMeshes
+	# were culled by a fixed box that ended at x -2500 / z -1500. Every lane node is inside now.
+	if m.traffic != null:
+		var box: AABB = m.traffic.cars_box
+		var out := 0
+		for q: Vector2 in m.graph.node_pos:
+			if not box.has_point(Vector3(q.x, 0.0, q.y)):
+				out += 1
+		if out > 0:
+			bad += 1
+			push_error("teleport test: %d lane nodes outside traffic's cull box %s" % [out, box])
+		else:
+			print("teleport test: traffic's cull box %s holds all %d lane nodes" % [box, m.graph.node_pos.size()])
 	if bad == 0:
-		print("teleport test: OK %d/%d" % [Main.TELEPORT_TESTS.size(), Main.TELEPORT_TESTS.size()])
+		var n := Main.TELEPORT_TESTS.size() + FAR_TELEPORTS.size()
+		print("teleport test: OK %d/%d" % [n, n])
 	m.get_tree().quit(1 if bad > 0 else 0)
 
 
@@ -328,7 +354,7 @@ func _contact_street(x: float, z: float) -> Array:
 
 
 ## Loop 2c, --lineup: every vehicle model standing round the car, all facing its way: beside it
-## the taxi, Podwózka, the police car, the guards' car and the two vans; a row ahead the cars'
+## the taxi, Łuber, the police car, the guards' car and the two vans; a row ahead the cars'
 ## four shapes; a row behind the six rivals; further back the articulated and the solo bus (and the
 ## solo one with its night sign) and a tram cab car.
 ## Family shapes go through a MultiMesh with the shape in the custom alpha, as traffic draws

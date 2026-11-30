@@ -112,6 +112,18 @@ var post: ShaderMaterial
 ## The current blended look, readable by anything that wants it (car lights, sound).
 var lights_on := 0.0
 var daylight := 1.0
+## The night clock (docs/design/night-build-plan section 1): the share of each class of window
+## lit now, (homes, work, shops, spare), written to the `night_share` shader global every
+## NIGHT_TICK real seconds and on every look change; `lights_on` still fades all of it.
+var night_share := Vector4(0.55, 0.3, 0.8, 0.0)
+## --night-share=h,w,s (dev_flags.gd): pins it (x < 0: not pinned).
+static var night_pin := Vector4(-1.0, 0.0, 0.0, 0.0)
+## Promo Mode (promo_mode.gd) pins Evening while it is open, so its takes never show a dead city.
+var pin_evening := false
+var _share_wait := 0.0
+var _share_day := -1
+var _share_sent := false
+var _sunset := 16.0
 ## Quality (main.gd): shadows and the night glow may be switched off.
 var shadows_allowed := true
 var glow_allowed := true
@@ -137,12 +149,23 @@ var _started_ms := Time.get_ticks_msec()
 var _look_ms := Time.get_ticks_msec()
 ## Loop MW-3: --clock=HH:MM with a fixed look: the hour its clock starts from (-1: the look's own,
 ## vision.md 4.5). Cleared when the look changes.
-var fixed_start := -1.0
+var fixed_start := -1.0:
+	set(v):
+		fixed_start = v
+		update_night_share()  # the night clock follows the new start at once
 ## F 2026-11-19: the game clock is on (`start_clock`); it runs `speed` game seconds a real second
 ## and stands at `_game_utc` (Unix seconds UTC, read by now_utc). Sunrise and sunset (local hours)
 ## per game day, worked out once a day.
 var game_clock := false
 var speed := 1.0
+## F 2026-11-26 (docs/design/story-structure.md, "The clock"): while a story chapter or a questline
+## runs the clock goes at real time (1 game second a real second), so a 3-minute boat race started
+## at 21:00 ends at 21:03, not in the dark at 22:30 (pacing.json time.hold_speed: 1; 3 if real time
+## feels frozen on the phone). Set by main.gd's story tick through
+## game_time.gd `held_for`; jobs, rides, rival races and rescues leave it off. A flag, not a write
+## to `speed`, so Promo mode's speeds (promo_mode.gd) come back untouched.
+var held := false
+var hold_speed := 1.0
 var _game_utc := 0.0
 var _golden := 1.0
 var _look_every := 10.0
@@ -240,6 +263,7 @@ func start_clock(date := 0, m := DAY, hour := -1.0) -> void:
 		date = int(fri["year"]) * 10000 + int(fri["month"]) * 100 + int(fri["day"])
 	game_clock = true
 	speed = Pacer.num("time", "speed")
+	hold_speed = Pacer.num("time", "hold_speed")
 	_golden = Pacer.num("time", "golden")
 	_look_every = Pacer.num("time", "look_every")
 	mode = LIVE
@@ -442,7 +466,10 @@ func _frame(dt: float) -> void:
 			_apply(_wake_look())
 		return
 	if game_clock:
-		_game_utc += dt * speed
+		_game_utc += dt * (hold_speed if held else speed)
+	_share_wait -= dt
+	if _share_wait <= 0.0:
+		update_night_share()
 	if mode == LIVE:
 		_live_wait -= dt
 		if _live_wait <= 0.0:
@@ -686,6 +713,7 @@ func _apply(look: Dictionary) -> void:
 	RenderingServer.global_shader_parameter_set("lights_on", lights_on)
 	RenderingServer.global_shader_parameter_set("daylight", look["daylight"])
 	RenderingServer.global_shader_parameter_set("sky_colour", look["sky_colour"])
+	update_night_share()
 	post.set_shader_parameter("tone_amount", look["tone_amount"])
 	post.set_shader_parameter("tone_shadow", look["tone_shadow"])
 	post.set_shader_parameter("tone_light", look["tone_light"])
@@ -712,6 +740,92 @@ func _apply(look: Dictionary) -> void:
 	if lit != _lit:
 		_lit = lit
 		lights_switched.emit(lit)
+
+
+## Writes `night_share` for the clock now (see night_share_at). A fixed look started without
+## --clock= (shots, closeups, --time=night) and Promo Mode pin Evening: the fixed Night's own
+## clock starts at 01:30, and a sheet or a trailer must not show the dead of night by accident.
+func update_night_share() -> void:
+	_share_wait = NIGHT_TICK
+	var v := night_share
+	if night_pin.x >= 0.0:
+		v = night_pin
+	elif pin_evening or (mode != LIVE and fixed_start < 0.0):
+		v = NIGHT_PHASES[1]
+	else:
+		var c := local_clock()
+		v = night_share_at(float(c["hour"]), int(c["weekday"]), _sunset_hour())
+	# While a phase blends the share moves every tick: send it every second then, so windows go
+	# out one by one rather than in a few steps (CPU only; the 10 s tick when it holds still).
+	if v != night_share and _share_sent:
+		_share_wait = 1.0
+	if v != night_share or not _share_sent:
+		_share_sent = true
+		night_share = v
+		RenderingServer.global_shader_parameter_set("night_share", v)
+
+
+## Today's sunset (local hours) for the night clock, worked out once a day.
+func _sunset_hour() -> float:
+	if game_clock:
+		return sun_times().y
+	var t := now_utc()
+	var off := warsaw_offset(t)
+	var day := int(floorf((t + off) / 86400.0))
+	if day != _share_day:
+		_share_day = day
+		_sunset = sun_times_on(day * 86400.0 - off).y
+	return _sunset
+
+
+const NIGHT_TICK := 10.0
+## The night clock's phases (plan section 1): homes, work on a weekday, shops, work at the weekend.
+## Dusk (sunset to +40 min, homes still rising), Evening (to 22:00), Late (to 01:00), Dead of
+## night (to 05:00), Dawn (to sunrise; held until noon, when the lights are off anyway).
+## The night balance (F, 2026-11-30, Fable plan and critique in the project's night-research/balance):
+## Late and Dead hold a floor of about a fifth of the Evening, not a tenth, so the dead of night
+## (8 real minutes at 30x) still reads as a sleeping city, not an unlit model: about four times
+## real Warsaw at 03:00, on purpose. Values sit midway between the panes' rank steps (1/32,
+## facade_kit.gd pack_pane), so lights_on a hair under 1 never drops a whole rank; 0.0625 lights
+## the offices' cleaners' floor (rank 0.047) and about one floor in thirty on the tower skins.
+const NIGHT_PHASES := [
+	Vector4(0.35, 0.60, 0.9, 0.10),
+	Vector4(0.55, 0.30, 0.8, 0.08),
+	Vector4(0.28, 0.125, 0.5, 0.0625),
+	Vector4(0.125, 0.0625, 0.3, 0.0625),
+	Vector4(0.20, 0.09, 0.35, 0.0625),
+]
+## Phases blend over this much game clock (hours).
+const NIGHT_BLEND := 1.0 / 3.0
+
+
+## The share of each class of window lit at `hour` (0-24, Warsaw) on `weekday` (1 Monday .. 7
+## Sunday), with sunset at `sunset` (local hours): Vector4(homes, work, shops, 0). The evening
+## belongs to the day it started on, so 02:00 on a Saturday is still Friday's night (work keeps
+## the weekday column) and 02:00 on a Monday is Sunday's (the weekend's).
+static func night_share_at(hour: float, weekday: int, sunset: float) -> Vector4:
+	# hours since noon of the evening's day
+	var t := fposmod(hour - 12.0, 24.0)
+	var evening_day := weekday if hour >= 12.0 else (weekday + 5) % 7 + 1
+	var weekend := evening_day >= 6
+	var ss := clampf(sunset - 12.0, 2.0, 9.5)
+	var dusk_end := minf(ss + 0.67, 10.0 - NIGHT_BLEND)
+	# keys: (hours since noon, phase); linear between keys, held between a key and the next blend
+	var keys := [[0.0, 0], [ss, 0], [dusk_end, 1], [10.0, 1], [10.0 + NIGHT_BLEND, 2], [13.0, 2],
+			[13.0 + NIGHT_BLEND, 3], [17.0, 3], [17.0 + NIGHT_BLEND, 4], [24.0, 4]]
+	var a: Vector4 = NIGHT_PHASES[0]
+	var b: Vector4 = a
+	var k := 0.0
+	for i in range(keys.size() - 1):
+		var t0: float = keys[i][0]
+		var t1: float = keys[i + 1][0]
+		if t >= t0 and t <= t1:
+			a = NIGHT_PHASES[keys[i][1]]
+			b = NIGHT_PHASES[keys[i + 1][1]]
+			k = 0.0 if t1 <= t0 else (t - t0) / (t1 - t0)
+			break
+	var v := a.lerp(b, k)
+	return Vector4(v.x, v.w if weekend else v.y, v.z, 0.0)
 
 
 ## A vec3 uniform takes a Vector3: an sRGB colour, made linear for the post pass.

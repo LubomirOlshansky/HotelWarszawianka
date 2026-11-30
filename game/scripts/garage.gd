@@ -83,6 +83,10 @@ const PAINTS: Array[Dictionary] = [
 			"stripe": Color("#f4efe4"), "stripe_glow": 0.3, "price": 0, "syrenki": 5},
 	{"id": "silver", "name": ["Srebro Syreny", "Mermaid silver"], "paint": Color("#c9ced6"), "glow": 1.1,
 			"stripe": Color("#2b2620"), "stripe_glow": 0.0, "price": 0, "syrenki": 20},
+	# PR 3 of the drift side quest (drift_event.gd): the prize of the Puchar Bokiem, WNRC's neon red; owned
+	# only by winning it (`prize`: the questline's id), never bought.
+	{"id": "bokiem", "name": ["Neon Bokiem", "Bokiem neon"], "paint": Color("#ff2d55"), "glow": 1.8,
+			"stripe": Color("#111318"), "stripe_glow": 0.0, "price": 0, "prize": "bokiem"},
 ]
 
 var wallet: Node
@@ -133,7 +137,8 @@ static func find(id: String) -> Dictionary:
 
 ## What a tap on `id` would do with `zl` złoty, `owned` (id -> day) and `eggs` egg cards found:
 ## "on" (on the car now), "switch" (owned: free), "buy" (affordable), "short" (too little money),
-## "locked" (gold, too few eggs; loop 3h slice 2: or too few `syrenki`), "" (no such paint).
+## "locked" (gold, too few eggs; loop 3h slice 2: or too few `syrenki`; PR 3 of the drift quest: a prize not
+## won yet), "" (no such paint).
 static func rule(id: String, current: String, zl: int, owned: Dictionary, eggs: int, syrenki := 0) -> String:
 	var p := find(id)
 	if p.is_empty():
@@ -142,6 +147,8 @@ static func rule(id: String, current: String, zl: int, owned: Dictionary, eggs: 
 		return "on"
 	if owned.has(id) or id == DEFAULT:
 		return "switch"
+	if p.has("prize"):
+		return "locked"  # a quest's prize: owned once won (drift_event.gd puts it in `paints`)
 	if p.has("eggs"):
 		return "switch" if eggs >= int(p["eggs"]) else "locked"
 	if p.has("syrenki"):
@@ -275,7 +282,11 @@ func line(tag: String) -> Array:
 func shop_state() -> Dictionary:
 	if wallet == null:
 		return {"car": Upgrades.DEFAULT_CAR, "cars": {}, "nitro": false, "tune": {}}
-	return {"car": wallet.car, "cars": wallet.cars, "nitro": wallet.nitro, "tune": wallet.tune}
+	var open: Array = []
+	for c: Dictionary in Upgrades.CARS:
+		if c.has("open") and bool(wallet.keep.get(Upgrades.OPEN_KEY + str(c["id"]), false)):
+			open.append(str(c["id"]))
+	return {"car": wallet.car, "cars": wallet.cars, "nitro": wallet.nitro, "tune": wallet.tune, "open": open, "respect": wallet.respect}
 
 
 ## What a tap on shop item `id` would do now (upgrades.gd `rule`).
@@ -319,6 +330,8 @@ func apply_car() -> void:
 	if car == null or wallet == null:
 		return
 	var st := Upgrades.stats(str(wallet.car), wallet.tune, bool(wallet.nitro))
+	if car.has_method("set_feel"):
+		car.feel = car.FEEL_PLAIN.merged(Upgrades.feel(str(wallet.car)), true)
 	car.set_tuning(float(st["top_mult"]), float(st["pull"]), float(st["grip"]))
 	car.nitro_owned = bool(wallet.nitro)
 	if str(wallet.car) != car.model:
@@ -330,13 +343,17 @@ func apply_car() -> void:
 
 
 ## --upgrades=all: every car, the nitro and every part at level 3, for this run (with --nosave nothing
-## stays); --upgrades=tt|nitro: just that.
+## stays); --upgrades=tt|nitro (or any car id of upgrades.gd CARS): just that.
 func preset_upgrades(what: String) -> void:
 	if wallet == null:
 		return
 	if what in ["all", "tt"]:
 		wallet.cars["tt"] = today()
 		wallet.car = "tt"
+	elif not Upgrades.car(what).is_empty():
+		# --upgrades=bolonez|paszat|mjata|kadilak|gr86|porsza|bawarka|mruczelago: that car, owned and on the road.
+		wallet.cars[what] = today()
+		wallet.car = what
 	if what in ["all", "nitro"]:
 		wallet.nitro = true
 	if what == "all":

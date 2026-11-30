@@ -10,6 +10,7 @@ extends RefCounted
 ## | reverse | "Hold BRAKE to reverse" round the brake | trying to drive in one spot for STALL_HINT s (car.gd `stalled`), before the tow offer at Car.STALL_TIME | the car moves |
 ## | minimap | "Tap the map: all of Warsaw" round the minimap | free driving after the first pay or MINIMAP_DRIVE_S s of it, the full map never opened; twice at most | the map opens |
 ## | heli | "Roof? Take the helicopter" round HELI | a rescue only the helicopter reaches, by car | the take-off |
+## | tesla | "TESŁO from the sky: here's HELI" round HELI | story chapter 3 (Bartek's TESŁO) is next and the player has never flown, or his run waits for the helicopter on the ground | the take-off |
 ## | climb | "Hold: up and down" round the up pad | the first flight, until the up or down pad (or key) is used | climbing or sinking |
 ## | land | "Land by the person" over the helicopter | flying within LAND_NEAR m of a roof rescue's person | the pick-up |
 ##
@@ -26,7 +27,7 @@ extends RefCounted
 const Lang := preload("res://scripts/lang.gd")
 const Messages := preload("res://scripts/messages.gd")
 const FILE := "res://data/tips.json"
-const IDS := ["stop", "reverse", "minimap", "heli", "climb", "land"]
+const IDS := ["stop", "reverse", "minimap", "heli", "tesla", "climb", "land"]
 ## Things done that a hint or a loading tip asks about, kept beside the hints: the full map opened
 ## once, a flight once (`tick` notes them from `map_open` and `flying`).
 const DID := ["map", "flown"]
@@ -38,7 +39,7 @@ const MINIMAP_DRIVE_S := 60.0
 ## A map coach mark gives way to the next after this long (s) if the thing was not done.
 const COACH_LIFE := 9.0
 ## Where each hint's ring goes (hud.gd `spotlight`).
-const TARGETS := {"stop": "car", "reverse": "brake", "minimap": "minimap", "heli": "heli", "climb": "climb", "land": "car"}
+const TARGETS := {"stop": "car", "reverse": "brake", "minimap": "minimap", "heli": "heli", "tesla": "heli", "climb": "climb", "land": "car"}
 ## How many times each shows at most.
 const TIMES := {"stop": 2, "minimap": 2}
 ## Faster than this (m/s, ~16 km/h) in a job's ring: "stop in the ring".
@@ -150,6 +151,8 @@ func decide(f: Dictionary) -> String:
 		return "reverse"
 	if not flying and bool(f.get("heli_call", false)) and bool(f.get("heli_shown", false)) and _left("heli"):
 		return "heli"
+	if not flying and bool(f.get("heli_shown", false)) and _wants_tesla(f, ctx) and _left("tesla"):
+		return "tesla"
 	if flying and not bool(f.get("climbed", false)) and _left("climb"):
 		return "climb"
 	if flying and bool(f.get("land_near", false)) and _left("land"):
@@ -158,6 +161,15 @@ func decide(f: Dictionary) -> String:
 	if ctx == Messages.FREE and _since >= GAP and asked and not did.has("map") and _left("minimap"):
 		return "minimap"
 	return ""
+
+
+## Story chapter 3 is the first one the helicopter must fly, and the HELI chip was hidden through
+## chapter 1 (fix-plan critique items 14 and 41): its chip is pointed at while Bartek's run waits
+## for the helicopter on the ground (`tow_call`), or, in free driving, while his chapter is the
+## story's next (`tesla_next`) and the player has never flown.
+func _wants_tesla(f: Dictionary, ctx: int) -> bool:
+	return bool(f.get("tow_call", false)) \
+			or (ctx == Messages.FREE and bool(f.get("tesla_next", false)) and not did.has("flown"))
 
 
 ## The hint up now is done with (the player did the thing, or a chase began).
@@ -175,6 +187,8 @@ func done_now(f: Dictionary) -> bool:
 			return did.has("map")
 		"heli":
 			return flying or not bool(f.get("heli_call", false))
+		"tesla":
+			return flying or not _wants_tesla(f, int(f.get("context", Messages.FREE)))
 		"climb":
 			return bool(f.get("climbed", false)) or not flying
 		"land":
@@ -185,6 +199,7 @@ func done_now(f: Dictionary) -> bool:
 ## Five times a second (main.gd): takes a hint down when it is done, puts up the next one.
 ## `f`: context (messages.gd), card (a card is up), flying, speed (m/s), in_ring (in a job's ring),
 ## stalled (car.gd), heli_call (a rescue only the helicopter reaches), heli_shown (the HELI chip),
+## tow_call and tesla_next (Bartek's TESŁO: ev_tow.gd `needs_heli`, `story_next`),
 ## climbed (this flight), land_near, earned (any pay so far), map_open (the full map is open),
 ## driving (the car is moving in free driving: `tick` sums it into drive_s, which a check may give).
 ## Returns the id it put up ("" none); `hud` may be null (a check).

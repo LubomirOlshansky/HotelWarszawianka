@@ -17,6 +17,9 @@ var data := {}
 ## dev_flags.gd preloads main.gd, which preloads every activity, so a typed field would load all of
 ## main.gd with the kit's base (and into every check that builds an activity).
 var flags: Variant
+## The player's settings (settings.gd): an activity behind an A/B switch of the DEV page reads it
+## here (tajny_klient.gd: `tajny`). Untyped for the same reason as `flags`.
+var settings: Variant
 var hud: CanvasLayer
 ## The talk (dialogue.gd): the call and card lines.
 var dialogue: Node
@@ -28,6 +31,10 @@ var radio: Node
 ## The city's sounds (city_sounds.gd): an activity's crowds and their beat at its spots. Null when
 ## the notebook's places did not load.
 var city_sounds: Node
+## The game's sounds (sfx.gd): road life's siren and horns.
+var sfx: Node
+## The rescue line (missions.gd): its `places` (the hospitals road life's ambulance drives to).
+var missions: Node
 ## The lane graph (centrum.json's `graph`): there with --no-traffic too (the side jobs ride it).
 var graph: RefCounted
 ## The traffic, null with --no-traffic.
@@ -37,11 +44,11 @@ var traffic: Node3D
 var jobs: Node
 ## The police (police.gd), null with --no-police.
 var police: Node
-## Podwózka (rides.gd), null without a lane graph: the trend job keeps out of its rides.
+## Łuber (rides.gd), null without a lane graph: the trend job keeps out of its rides.
 var rides: Node
 ## The street racers (rivals.gd), null with --no-traffic: the side jobs ask who is racing.
 var rivals: Node
-## The weather (weather.gd): Podwózka's passengers and its pay read the rain.
+## The weather (weather.gd): Łuber's passengers and its pay read the rain.
 var weather: Node
 ## Everyday life (city_life.gd): the trend slots and their doors. Null with --life=0 or without the
 ## notebook's places.

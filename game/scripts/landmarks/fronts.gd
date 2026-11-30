@@ -9,26 +9,28 @@ extends "res://scripts/landmarks/works.gd"
 
 # --- the low-rise landmarks (the landmarks loop) -----------------------------------------------
 
-const ZAMEK_ROOF := "#ad5c3f"  # terracotta tile (photos #c0502e, calmed; was #8d6350, read brown)
-
 const SKINS := [
 	{"key": "teatr", "osm": "Teatr Wielki", "mode": M_MONUMENT, "wall": "#ddd2b6", "roof": "#7fa894"},
 	# F's look check (2026-11-03): LoD2's steep roof slopes in the roof's tile (`steep`), and its
 	# walls on the river side of the courtyard in the Vistula front's cream (`pale`), not salmon.
-	{"key": "zamek", "osm": "Zamek Królewski", "mode": M_MONUMENT, "wall": ZAMEK_WALL, "roof": ZAMEK_ROOF,
-			"steep": 0.3},
+	# The Royal Castle is one model, whole (F, 2026-11-26, pass 3: old_town.gd `_build_zamek`): no LoD2 is left.
+	{"key": "zamek", "osm": "Zamek Królewski", "model": true, "mode": M_MONUMENT, "wall": ZAMEK_WALL, "roof": ZAMEK_ROOF},
 	# The cathedral's roof is green copper (2026-11-14, photo and orthophoto); LoD2 draws it steeper than
 	# the default 0.7, so `steep` 0.3 keeps its slopes in the roof colour, not the brick.
-	{"key": "archikatedra", "osm": "Archikatedra pw. Świętego Jana Chrzciciela", "mode": M_GOTHIC, "wall": "#9a4b38", "roof": "#829a8f",
+	# Floodlit at night like the real one (F, 2026-11-26; M_GOTHIC_LIT).
+	{"key": "archikatedra", "osm": "Archikatedra pw. Świętego Jana Chrzciciela", "mode": M_GOTHIC_LIT, "wall": "#9a4b38", "roof": "#829a8f",
 			"steep": 0.3},
 	# The Jesuit church (F's Old Town trailer pass, 2026-11-08): LoD2 draws the church with its tower
 	# over 55 m, so the bake gave it the office towers' blue glass. Salmon plaster with white
 	# pilasters on Świętojańska and the brick tower above the roofs (Mapillary photos, refs/oldtown_jezuici2).
 	{"key": "jezuici", "osm": "Sanktuarium Matki Bożej Łaskawej", "model": true, "mode": M_MONUMENT, "wall": "#dd8f82", "roof": "#6a4d44"},
-	{"key": "sw_anna", "osm": "Kościół pw. Świętej Anny", "mode": M_MONUMENT, "wall": "#e6dcc4", "roof": "#8a5a44"},
+	# St Anne's is a model now, whole (F, 2026-11-26): the church and, by `runs`, the bell tower's two
+	# OSM blocks (the square and the octagon on it, both centred there).
+	{"key": "sw_anna", "osm": "Kościół pw. Świętej Anny", "model": true, "runs": [[-689.2, -1379.6]], "mode": M_MONUMENT,
+			"wall": "#e6dcc4", "roof": "#6f9f8a"},
 	{"key": "sw_krzyz", "osm": "Kościół pw. Świętego Krzyża", "mode": M_MONUMENT, "wall": "#e3d9c0", "roof": "#5d6e64"},
 	{"key": "staszic", "osm": "Pałac Staszica", "mode": M_MONUMENT, "wall": "#e6dcc4", "roof": "#6a8f80"},
-	{"key": "wszystkich", "osm": "Kościół Wszystkich Świętych", "mode": M_MONUMENT, "wall": "#c6b186", "roof": "#6e7f6e"},
+	{"key": "wszystkich", "osm": "Kościół Wszystkich Świętych", "model": true, "mode": M_MONUMENT, "wall": "#c6b186", "roof": "#96b8a4"},
 	{"key": "wizytki", "osm": "Kościół Wizytek", "model": true, "mode": M_MONUMENT, "wall": "#ecdfc0", "roof": "#6d8f7f"},
 	{"key": "karmelici", "osm": "Kościół Wniebowzięcia Najświętszej Maryi Panny i świętego Józefa Oblubieńca", "mode": M_MONUMENT, "wall": "#d9cba6", "roof": "#5e8f80"},
 	{"key": "zamoyski", "osm": "Pałac Zamoyskich", "mode": M_MONUMENT, "wall": "#e7dcba", "roof": "#6a6762"},
@@ -37,8 +39,11 @@ const SKINS := [
 	{"key": "burger", "osm": "Kamienica Bürgera", "mode": M_MONUMENT, "wall": "#e8d7a8", "roof": "#6f655d"},
 	{"key": "jasinski", "osm": "Kamienica Jasińskiego", "mode": M_MONUMENT, "wall": "#e5b9a0", "roof": "#6b6059"},
 	{"key": "kossakowski", "osm": "Pałac Kossakowskich", "mode": M_MONUMENT, "wall": "#efe3c4", "roof": "#6e6a64"},
-	{"key": "potocki", "osm": "Pałac Potockich", "mode": M_MONUMENT, "wall": "#ede8dc", "roof": "#c5502f"},
-	{"key": "bristol", "osm": "Hotel Bristol", "mode": M_MONUMENT, "wall": "#e9e1c8", "roof": "#6f7477"},
+	# The LoD2 run for the whole U is centred in the open court, outside the mapped walls. A map-space
+	# point: re-check it after a LoD2 re-bake (the court must show grass, no LoD2 mass, in a city shot).
+	{"key": "potocki", "osm": "Pałac Potockich", "model": true, "run": [-669.55, -944.90],
+			"mode": M_MONUMENT, "wall": "#ede8dc", "roof": "#d0643a"},
+	{"key": "bristol", "osm": "Hotel Bristol", "mode": M_MONUMENT, "wall": "#e9e1c8", "roof": "#a9adb0", "model": true},
 	# Plac Bankowy (2026-11-02): the palaces round the square in their real colours.
 	# The Mac photo report (ratusz.md, 2026-11-02): pale ochre-cream walls under green copper;
 	# the colonnades, the portico and the rotunda are models (_build_ratusz, _build_gielda).
@@ -66,7 +71,7 @@ const SKINS := [
 	{"key": "uw_poseminaryjny", "osm": "Wydział Prawa i Administracji UW", "mode": M_MONUMENT, "wall": "#ece6d6", "roof": "#b65a3c"},
 	{"key": "uw_audytoryjny", "osm": "Wydział Nauk Politycznych i Studiów Międzynarodowych", "mode": M_MONUMENT, "wall": "#e8dfc8", "roof": "#8a8d8a"},
 	{"key": "uw_mineralogiczny", "osm": "Wydział Polonistyki UW", "mode": M_MONUMENT, "wall": "#e9dcc0", "roof": "#b5553c"},
-	{"key": "auditorium_maximum", "osm": "Auditorium Maximum", "mode": M_MONUMENT, "wall": "#e4ddcc", "roof": "#8d8e8a"},
+	{"key": "auditorium_maximum", "osm": "Auditorium Maximum", "model": true, "mode": M_MONUMENT, "wall": "#f0f0eb", "roof": "#9da0a5"},
 	{"key": "sejm", "osm": "Sejm RP", "mode": M_MONUMENT, "wall": "#e2e0d8", "roof": "#8d8f8c"},
 	# The Mac photo reports (2026-11-02): the masses in their stone; the fronts are models.
 	{"key": "filharmonia", "osm": "Filharmonia Narodowa", "mode": M_MONUMENT, "wall": "#e3ded2", "roof": "#8e9392"},
@@ -103,6 +108,34 @@ const SKINS := [
 	# NBP's regional branch on Plac Powstańców from F's photos (2026-11-16, docs/landmarks/specs/nbp.md):
 	# the whole building is the site's own model (_build_nbp), dark folded panels over a glass ground floor.
 	{"key": "nbp", "osm": "NBP Oddział Okręgowy w Warszawie", "model": true, "mode": M_STONE, "wall": "#4d4446", "roof": "#6f7173"},
+	# The low Warecka connector has a separate OSM centre and three separate LoD2 centres.
+	{"key": "nbp_centrala", "osm": "Narodowy Bank Polski", "near": Vector2(-603.0, -177.0),
+			"model": true, "mode": M_STONE, "wall": "#e3ddcc", "roof": "#c4c6c3",
+			"runs": [[-593.1, -129.1], [-607.6, -123.95], [-589.15, -130.6], [-569.55, -134.8]]},
+	{"key": "aktywa", "osm": "Ministerstwo Aktywów Państwowych", "model": true, "mode": M_STONE,
+			"wall": "#c5bfb1", "roof": "#484950"},
+	## The whole NIK headquarters takes the named Filtrowa 57 outline.
+	{"key": "nik", "osm": "Najwyższa Izba Kontroli", "model": true, "mode": M_STONE, "wall": "#d5cbb7", "roof": "#777a7b"},
+	{"key": "city_gate", "osm": "City Gate", "model": true, "mode": M_STONE, "wall": "#d8dedd", "roof": "#5c6063"},
+	# Both the LoD2 bounds centre and the OSM vertex mean fall in the open court.
+	{"key": "meridian", "osm": "Meridian", "model": true, "mode": M_STONE, "wall": "#c8beb0", "roof": "#938780",
+			"runs": [[-2657.45, -305.6], [-2661.72, -298.11]]},
+	{"key": "oxygen", "osm": "Oxygen", "model": true, "mode": M_STONE, "wall": "#a8a6a2", "roof": "#aaa49a"},
+	{"key": "crown_square", "osm": "Crown Square", "model": true, "mode": M_STONE, "wall": "#54738a", "roof": "#72777a", "photo_front": "b4389"},
+	{"key": "crown_tower", "osm": "Crown Tower", "model": true, "mode": M_STONE, "wall": "#527a7c", "roof": "#72777a", "photo_front": "b2770"},
+	{"key": "crown_point", "osm": "Crown Point", "model": true, "mode": M_STONE, "wall": "#bcbab3", "roof": "#72777a", "photo_front": "b2776"},
+	{"key": "wola_center", "osm": "Wola Center", "model": true, "mode": M_STONE, "wall": "#35414c", "roof": "#626956"},
+	{"key": "atrium2", "osm": "Atrium 2", "model": true, "mode": M_STONE, "wall": "#e4e7e7", "roof": "#c5c9cd"},
+	{"key": "mlt_west", "osm": "Mennica Legacy Tower Budynek Zachodni", "model": true, "mode": M_STONE,
+			"wall": "#547582", "roof": "#7e845d"},
+	{"key": "pereca", "osm": "Apartamenty Pereca", "model": true, "photo_front": "b5899",
+			"run": [-1989, 67], "mode": M_STONE, "wall": "#e6e4df", "roof": "#8a7659"},
+	{"key": "v_tower", "osm": "V Tower", "model": true, "mode": M_STONE, "wall": "#253b58", "roof": "#6a6d70"},
+	# The named court outline registers the whole model and drops the GUGiK run.
+	{"key": "sad_okregowy", "osm": "Sąd Okręgowy w Warszawie", "model": true,
+			"mode": M_STONE, "wall": "#dcd6c9", "roof": "#7d7f8c"},
+	# The mapped theatre registers here as a whole model, so its LoD2 run is replaced.
+	{"key": "powszechny", "osm": "Teatr Powszechny", "model": true, "mode": M_STONE, "wall": "#ebe8df", "roof": "#b9babc"},
 	# PKO BP's office on Marszałkowska by Nowogrodzka from Mapillary photos (2026-11-16,
 	# docs/landmarks/specs/pko_marszalkowska.md): light grey bands round the floors with blue ribbon
 	# glazing between them, not the dark glass box LoD2 gave it.
@@ -110,39 +143,81 @@ const SKINS := [
 	# Its neighbour Wolf Marszałkowska (the same photos): a glass tower with silver floor bands
 	# over a dark stone and glass base, not a dark punched block.
 	{"key": "wolf_marszalkowska", "osm": "Wolf Marszałkowska", "mode": M_SKIN + float(S_BANDS) / 16.0, "wall": "#5f7a90", "roof": "#596066"},
+	{"key": "mostowski", "osm": "Pałac Mostowskich", "model": true, "mode": M_STONE, "wall": "#eee3c9", "roof": "#9a9ba2"},
+	{"key": "hotel_saski", "osm": "Hotel Saski", "model": true, "mode": M_STONE, "wall": "#f0f0ec", "roof": "#a9b3bf", "photo_front": "b12827"},
+	{"key": "muzeum_niepodleglosci", "osm": "Muzeum Niepodległości", "model": true, "mode": M_STONE, "wall": "#f3f2ee", "roof": "#c2d1c3"},
+	{"key": "muzeum_etnograficzne", "model": true, "mode": M_STONE,
+			"at": [Vector2(-830, -446), Vector2(-770, -459), Vector2(-803, -440), Vector2(-787, -443)],
+			"run": [-817.14, -430.74], "wall": "#eadac1", "roof": "#888d90"},
+	{"key": "radisson_coll", "osm": "Radisson Collection Hotel", "model": true, "mode": M_STONE,
+			"wall": "#c6c8c3", "roof": "#c4c7c6", "photo_front": "b784"},
+	# Atelier is named in buildings. Its main outline and east core ride in site_parts.
+	{"key": "atelier", "at": [Vector2(-1255, -217), Vector2(-1215, -229)],
+			"model": true, "mode": M_STONE, "wall": "#e4e4df", "roof": "#cbcdca"},
+	{"key": "sienna_center", "osm": "Sienna Center", "model": true, "mode": M_STONE, "wall": "#c5c3b9", "roof": "#60646a"},
+	{"key": "klif", "osm": "Klif", "model": true, "mode": M_STONE,
+			"at": [Vector2(-2984, -1514), Vector2(-3027, -1513)],
+			"wall": "#a4acb4", "roof": "#868c95", "photo_front": "b1095"},
+	# The centre of the LoD2 bounds sits in the open elbow.
+	{"key": "feniks", "osm": "Feniks", "model": true, "mode": M_STONE, "wall": "#c8c3b5", "roof": "#62666c",
+			"run": [-2048.65, 363.95]},
+	{"key": "prosta_office", "osm": "Prosta Office Center", "model": true, "mode": M_STONE,
+			"wall": "#bbc5c7", "roof": "#c6c9c8"},
+	{"key": "dosir", "osm": "DOSIR \"Prawy Brzeg\"", "model": true, "mode": M_STONE,
+			"wall": "#87888b", "roof": "#e2e2df"},
+	{"key": "szpital_praski", "osm": "Budynek A", "near": Vector2(339, -1941),
+			"model": true, "mode": M_STONE, "wall": "#e4e0d7", "roof": "#bdc2c8",
+			"run": [347.58, -1947.60]},
+	{"key": "cyfryzacja", "osm": "Ministerstwo Cyfryzacji", "model": true,
+			"mode": M_STONE, "wall": "#d7d6cf", "roof": "#8a9199"},
 ]
 
 
 func _find_skins() -> void:
 	for t: Dictionary in SKINS:
-		# `near` picks one of several outlines that share a name (two "Pałac Branickich")
-		var outline := _landmark_near(t["osm"], t["near"], 60.0) if t.has("near") else _landmark(t["osm"])
-		if outline.size() < 3:
+		var zones: Array = []
+		if t.has("osm"):
+			# `near` picks one of several outlines that share a name (two "Pałac Branickich")
+			var outline := _landmark_near(t["osm"], t["near"], 60.0) if t.has("near") else _landmark(t["osm"])
+			if outline.size() < 3:
+				continue
+			zones.append(outline)
+			# A curved plan's centre can fall outside it (Saski Crescent).
+			if t.get("hull", false):
+				zones.append(Geometry2D.convex_hull(outline))
+		var parts: Array = t.get("at", [])
+		var outlines := zones.size()
+		for at: Vector2 in parts:
+			var part := _outline_at(at)
+			if part.size() >= 3:
+				zones.append(part)
+		if zones.size() != outlines + parts.size():
 			continue
-		# `hull`: a curved plan's centre falls outside it (Saski Crescent), so the hull joins the zone
-		var zones: Array = [outline, Geometry2D.convex_hull(outline)] if t.get("hull", false) else [outline]
 		# `run`: a point inside a LoD2 model that merges this building with its neighbours, whose
 		# centre falls outside the outline (Pałac Uruskich, the Tyszkiewicz palace and its annex are
 		# one LoD2 run): a 2 m square there joins the zone, so `skin_at` finds that run too
+		# `runs`: the same for several points (a model's other blocks: St Anne's bell tower)
+		var runs: Array = t.get("runs", [])
 		if t.has("run"):
-			var c := Vector2(float(t["run"][0]), float(t["run"][1]))
+			runs = runs + [t["run"]]
+		for r: Array in runs:
+			var c := Vector2(float(r[0]), float(r[1]))
 			zones.append(PackedVector2Array([c + Vector2(-1, -1), c + Vector2(1, -1), c + Vector2(1, 1), c + Vector2(-1, 1)]))
 		_add_site(t["key"], zones)
 		# `model`: the whole building is a model now (it replaces LoD2); the entry keeps its place in
 		# the site order (tap ids) and its wall colour for the skyline (tower_colour)
 		if t.get("model", false):
+			if t.has("photo_front") and not sites.is_empty() and sites[-1]["key"] == t["key"]:
+				sites[-1]["replaces_photo_front"] = t["photo_front"]
 			continue
 		if not sites.is_empty() and sites[-1]["key"] == t["key"]:
-			sites[-1]["skin"] = {"mode": t["mode"], "wall": Color(t["wall"]), "roof": Color(t["roof"])}
+			sites[-1]["skin"] = {"mode": M_MONUMENT_FLOOD if FLOODLIT_SITES.has(t["key"]) and t["mode"] == M_MONUMENT else t["mode"], "wall": Color(t["wall"]), "roof": Color(t["roof"])}
 			if t.has("steep"):
 				sites[-1]["skin"]["steep"] = t["steep"]
 			if t.has("upper"):
 				sites[-1]["skin"]["upper"] = {"over": float(t["upper"][0]), "wall": Color(t["upper"][1])}
 			if t.has("keep"):
 				sites[-1]["skin"]["keep"] = PackedVector2Array(t["keep"])
-			if t["key"] == "zamek":
-				sites[-1]["skin"]["pale"] = {"wall": ZAMEK_VISTULA, "edges": _zamek_river_edges(outline), "near": 3.0}
-				_zamek_tops()
 
 
 # --- Domy Towarowe Centrum (the Eastern Wall) ----------------------------------------------
@@ -157,39 +232,6 @@ const RELAX_GLYPHS := ["110101110101101", "111100110100111", "100100100100111", 
 
 # --- Plac Małachowskiego and the Presidential Palace (2026-10-31) ------------------------------
 
-## The Vistula front's edges of the castle's outline (the ones `_zamek_vistula` fronts: facing east,
-## east of x -615), as pairs of ends, for the skin's `pale` walls (map_builder `_skin_run`): LoD2's
-## walls stand up to 0.9 m proud of the outline there (5 m at the risalits) and showed salmon
-## round and over the model's cream front (F's look check, 2026-11-03).
-func _zamek_river_edges(ring: PackedVector2Array) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	var n := ring.size()
-	for i in n:
-		var p := ring[i]
-		var q := ring[(i + 1) % n]
-		if p.distance_to(q) < 0.4:
-			continue
-		if _out(ring, p, q).x < 0.3 or (p.x + q.x) * 0.5 < -615.0:
-			continue
-		out.append(p)
-		out.append(q)
-	return out
-
-
-## The Clock Tower's LoD2 cut under the model's cornice (`lod2_tops`): LoD2 carries the shaft 3.5 m
-## past it and the helm as a salmon mass to 46.7 m, which stood out of the copper helm on every
-## side (F's look check, 2026-11-03). The ring is the shaft's square grown to 6 m a side from its
-## middle (LoD2's shaft is 4.5-4.7 m); the cut, 30.0 m over the square, hides inside the cornice
-## (29.5-30.3 m, 5.0 m), whose top caps it.
-func _zamek_tops() -> void:
-	var a := ZAMEK_FRONT
-	var b := Vector2(a.y, -a.x)
-	var ring := PackedVector2Array()
-	for c: Vector2 in [Vector2(-6, -6), Vector2(6, -6), Vector2(6, 6), Vector2(-6, 6)]:
-		ring.append(ZAMEK_CLOCK + a * c.x + b * c.y)
-	lod2_tops.append([ring, 30.0, ZAMEK_CLOCK + b * 9.0])
-
-
 # --- street blocks with modelled fronts ------------------------------------------------------
 
 const BLOCKS_DIR := "res://data/street_blocks"
@@ -203,6 +245,50 @@ const BLOCKS_DIR := "res://data/street_blocks"
 
 ## The street blocks (game/data/street_blocks) that stood in for four of them: the site builds those.
 const DE_BLOCKS := ["118344657", "118344539", "279988290", "138607846"]
+## The Institute next to St Anne's (Krakowskie Przedmieście 66): a model of its own since
+## 2026-11-26 (churches.gd `_build_nikidw`), its street block no longer stands in for it.
+const NIKIDW_BLOCK := "43281056"
+## The Mansjonaria on Plac Zamkowy, likewise (old_town.gd `_build_mansjonaria`, 2026-11-26).
+const MANSJONARIA_BLOCK := "101331240"
+
+## Street blocks that stood under a landmark built whole, so the building was drawn twice (z-fighting
+## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
+## the landmark reads better in each, so the block goes.
+const LM_BLOCKS := [
+	"28894937",  # Królewska 27: the ministry replaces its street block
+	"13743480",  # Ministerstwo Aktywów Państwowych: whole model with an open court
+	"6947575",  # Atelier Residence: whole podium, terraces and attached core
+	"13679068", "260448423",  # Sienna Center and Feniks: replaced by their whole models
+	"140371558",  # Prosta Office Center: replaced by its whole model
+	"28010955", "28010954", "44190667", "44190669",  # Aleje Jerozolimskie 57-63: the four houses, built whole
+	"1456269648", "1149651967",  # Prosta 28: the tower and its annex from the photos
+	"1186516012", "1186516013",  # Towarowa Towers (asbud): the quarter is rebuilt whole
+	"32129912",  # the blue glass tower on Plac Powstańców: its LoD2 mesh is open (see-through)
+	"338542425",  # Marszałkowska 99's white slab
+	"6520917",  # Grzybowska 77 (Bellona): the brick house from F's photos
+	"905863487",  # Unique Tower's north and shoulder outline, rebuilt by the unique site
+	"141043447",  # Kino Muranów: whole complex (podium + residential blocks) rebuilt in muranow.gd
+	"1871615",  # Sądy na Lesznie: the whole court model includes the façades and roofs
+	"1371716",  # Pałac Mostowskich: the whole palace and its roofs are built in muranow.gd
+	"50228689",  # Kredytowa 1: the whole ethnographic museum is built in plac.gd
+	"295124092", "699441160",  # Generation Park X and Z: rebuilt whole in wola.gd (`gpxz`)
+	"947208951",  # Meridian: the whole office model includes its street front (wola.gd `meridian`)
+	"2892939",  # Oxygen: the whole office ring is built in wola.gd (`oxygen`)
+	"947207781",  # City Gate: the whole curved office is built in wola.gd (`city_gate`)
+	"964367459",  # Stary Dom Poselski: rebuilt whole in ujazdow.gd (`stary_dom_poselski`)
+	"29092781",  # Pałacyk Rembielińskiego: rebuilt whole in ujazdow.gd (`rembielinskiego`)
+	"29042523",  # Willa Raua: rebuilt whole in ujazdow.gd (`willa_raua`)
+	"29042524",  # Pałacyk Dziewulskich: rebuilt whole in ujazdow.gd (`dziewulskich`)
+	"221947049",  # Pałac pod Karczochem: rebuilt whole in ujazdow.gd (`pod_karczochem`)
+	"2387794",  # Gmach Chemii PW: rebuilt whole in srodmiescie.gd (`gmach_chemii`)
+	"6182253",  # Centrala NBP: replaced by the whole headquarters model
+	"29092778",  # Ambasada Węgier: rebuilt whole in ujazdow.gd (`ambasada_wegier`)
+	"29092777",  # Pałacyk Leszczyńskich: rebuilt whole in ujazdow.gd (`leszczynskich`)
+	"996681677",  # Kamienica Szelechowa: rebuilt whole in ujazdow.gd (`szelechowa`)
+	"138607835",  # Apartamenty Murano: the whole estate is built in muranow.gd (`pokorna2`)
+	"238560043",  # Intraco: whole tower and podium rebuilt in muranow.gd (`intraco`)
+	"2070907",  # Kamienica Jakuba Lindelfelda: rebuilt whole in ujazdow.gd (`lindelfelda`)
+]
 
 
 func _find_blocks() -> void:
@@ -215,7 +301,8 @@ func _find_blocks() -> void:
 		var q := _pts(d["outline"])
 		if q.size() < 3:
 			continue
-		if str(d["id"]) in DE_BLOCKS or str(d["id"]) in [CM_BLOCK, MP_BLOCK]:
+		if str(d["id"]) in DE_BLOCKS or str(d["id"]) in LM_BLOCKS \
+				or str(d["id"]) in [CM_BLOCK, MP_BLOCK, UP_BLOCK, NIKIDW_BLOCK, MANSJONARIA_BLOCK]:
 			continue
 		var key := "blk_" + str(d["id"])
 		var zone: Array = [_largest(Geometry2D.offset_polygon(q, 1.0, Geometry2D.JOIN_MITER))]
@@ -281,6 +368,7 @@ func _build_block(site: Dictionary) -> void:
 	var oz: float = d["oz"]
 	var top: float = d["top"]
 	var piure: bool = site["block"] == PIURE_BLOCK
+	var plain_front: bool = site["block"] in PLAIN_FRONT_BLOCKS
 	var piure_wins: Array = []
 	for grp: Dictionary in d["groups"]:
 		var col := Color(grp["color"])
@@ -313,17 +401,27 @@ func _build_block(site: Dictionary) -> void:
 			var ua := Vector2(Vector2(q[0].x, q[0].z).dot(t), q[0].y - _g)
 			var ub := Vector2(Vector2(q[1].x, q[1].z).dot(t), q[1].y - _g)
 			var uc := Vector2(Vector2(q[2].x, q[2].z).dot(t), q[2].y - _g)
-			if role == "facade":
+			if role == "facade" and plain_front:
+				_mode = M_STONE  # its own modelled windows only (PLAIN_FRONT_BLOCKS)
+				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, 0.0, false)
+			elif role == "facade":
 				_mode = seed
 				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, top, false)
 			else:
-				_mode = M_PANE + data[panes + i] / 256.0 if role == "glass" else M_STONE
+				_mode = pack_pane(0, data[panes + i] / 256.0, fposmod(data[panes + i] * 0.618034, 1.0)) if role == "glass" else M_STONE
 				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, 0.0, false)
 		at = panes + (tris if role == "glass" else 0)
 	if piure:
 		_piure_strips(piure_wins)
 	_mode = keep
 	_collide_raw(site)
+
+
+## Blocks whose `facade` walls are their main fronts, in front of their own modelled windows: the
+## building shader's windows on those walls stood among the model's, two grids of different
+## panes and sills over each other (F, 2026-11-26, Kamienica Roesslera i Hurtiga opposite St Anne's:
+## "some have artifacts"). Their facade walls are plain plaster in the block's colour.
+const PLAIN_FRONT_BLOCKS := ["30302033"]
 
 
 ## HOTEL PIURE (Widok 9, F's photos 2026-11-11): the street block's white panel fronts carry a
@@ -862,11 +960,18 @@ func _find_photo_fronts() -> void:
 	var list = JSON.parse_string(FileAccess.get_file_as_string(PF_PATH))
 	if not list is Array:
 		return
+	var replaced := {}
+	for site: Dictionary in sites:
+		if site.has("replaces_photo_front"):
+			replaced[site["replaces_photo_front"]] = true
 	for d: Dictionary in list:
+		# Whole-building sites that already supply their own frontages (Teatr Powszechny, Centrum Praha, Dom Poselski).
+		if replaced.has(str(d["id"])) or str(d["id"]) in ["b12747", "b12642", "b7893"]:
+			continue
 		var key := "pf_" + str(d["id"])
 		_add_site(key, [_pts(d["outline"])])
 		if not sites.is_empty() and sites[-1]["key"] == key:
-			sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": Color(d["wall"]), "roof": Color(d["roof"])}
+			sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": Color(d["wall"]), "roof": Color(d["roof"]), "tiles": true}
 			sites[-1]["fronts"] = d
 			sites[-1]["quiet"] = true
 
@@ -911,9 +1016,13 @@ func _pf_front(f: Dictionary, d: Dictionary) -> void:
 	_lbox(mid, 0.12, mid, 0.16, g - 0.3, g + gf, base)
 	_lbox(mid, 0.12, mid, 0.16, g + gf, g + h, wall)
 	_lbox(mid, 0.34, mid, 0.08, g + gf - 0.25, g + gf, trim)
+	var shops: bool = d.get("shops", false)
 	for k in bays:  # street level
 		var u := (k + 0.5) * bay
-		_lbox(u, 0.32, bay * 0.36, 0.03, g + 0.7, g + gf - 0.8, glass, _lit(u, 1.0))
+		# `shops`: the ground floor is shops and cafés, every window lit warm at night (Krakowskie
+		# Przedmieście's row, F's night photos 2026-11-26); otherwise lit by chance.
+		_lbox(u, 0.32, bay * 0.36, 0.03, g + 0.7, g + gf - 0.8, glass, M_PAVILION if shops else _lit(u, 1.0))
+	_pf_extras(f, d, width, h, gf, fh, bay, bays, floors, trim)
 	for i in floors:
 		var y := g + gf + 0.7 + i * fh
 		match style:
@@ -942,6 +1051,47 @@ func _pf_front(f: Dictionary, d: Dictionary) -> void:
 		_lbox(mid, 0.62, mid + 0.3, 0.44, g + h - 0.5, g + h, trim)
 	else:
 		_lbox(mid, 0.3, mid, 0.14, g + h - 0.3, g + h, trim)
+
+
+## A photo front's optional extras (Krakowskie Przedmieście's tenements, F's night photos and
+## Street View, 2026-11-26), each a field of the entry (`d`) or of the front (`f`):
+## - `sign` (front or entry): a colour; a lit sign board over the ground floor across the middle of
+##   the front (M_LAMP: its colour by day, glowing at night), the shops' and cafés' boards.
+## - `dormers` (front): that many dormers in the roof over the front, each a small plastered box with
+##   a window and a little gable roof, set back from the cornice into the roof.
+## - `balcony` (front): the storey (1 = the first floor) with an iron balcony across the middle bays.
+## - `awning` (front): a colour; a café awning over the middle bays of the ground floor.
+func _pf_extras(f: Dictionary, d: Dictionary, width: float, h: float, gf: float, fh: float, bay: float, bays: int,
+		floors: int, trim: Color) -> void:
+	var g := _g
+	var mid := width * 0.5
+	var wall := Color(d["wall"])
+	var sign_col: String = f.get("sign", d.get("sign", ""))
+	if sign_col != "":
+		var sw := clampf(width * 0.55, 3.0, 14.0)
+		_lbox(mid, 0.42, sw * 0.5, 0.08, g + gf - 0.75, g + gf - 0.3, Color(sign_col), M_LAMP)
+	var awning: String = f.get("awning", "")
+	if awning != "":
+		var aw := clampf(width * 0.6, 3.0, 14.0)
+		_lbox(mid, 1.1, aw * 0.5, 0.9, g + 2.6, g + 2.75, Color(awning), M_STONE)
+		_lbox(mid, 1.95, aw * 0.5, 0.04, g + 2.3, g + 2.7, Color(awning).darkened(0.15), M_STONE)
+	var balcony: int = f.get("balcony", 0)
+	if balcony > 0 and balcony <= floors:
+		var y := g + gf + 0.7 + (balcony - 1) * fh
+		var bw := minf(bay * clampf(bays - 2, 1, 3), width - 1.0) * 0.5
+		var keep := _face
+		_face = 0.28  # the front wall's face (`_pf_front`: 0.12 out, 0.16 thick)
+		kit_balcony(mid, y, bw, Balcony.IRON, PAL_IRON, trim)
+		_face = keep
+	var dormers: int = f.get("dormers", 0)
+	if dormers > 0:
+		var roof := Color(d["roof"])
+		for k in dormers:
+			var u := (k + 0.5) * width / dormers
+			_lbox(u, -1.3, 0.7, 0.6, g + h - 0.3, g + h + 1.5, wall, M_STONE)
+			_lbox(u, -0.68, 0.38, 0.03, g + h + 0.15, g + h + 1.2, Color("#2c3640"), _lit(u, h + 1.0))
+			_lbox(u, -1.3, 0.82, 0.72, g + h + 1.5, g + h + 1.7, roof, M_STONE)
+			_lbox(u, -1.3, 0.5, 0.5, g + h + 1.7, g + h + 2.0, roof, M_STONE)
 
 
 # --- The Tides (F's photos, 2026-11-06): spec docs/landmarks/specs/tides.md ---------------------

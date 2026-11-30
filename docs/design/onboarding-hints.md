@@ -18,6 +18,7 @@ a scripted moment (the message director's CHASE and FOCUS contexts), nor while a
 | reverse | Hold BRAKE to reverse | the brake | 3 s trying to drive in one spot (car.gd `stalled`), before the tow offer at 8 s | the car moves |
 | minimap | Tap the map: all of Warsaw | the minimap | free driving after the first pay or after 60 s of it (`drive_s`), 20 s after another hint, the full map never opened; twice at most | the map opens |
 | heli | Roof? Take the helicopter | HELI | a rescue only the helicopter reaches, by car | take-off |
+| tesla | TESŁO from the sky: here's HELI | HELI | story chapter 3 (Bartek's TESŁO) is next and the player has never flown, in free driving; or his run waits for the helicopter on the ground | take-off |
 | climb | Hold: up and down | the up pad | the first flight | the up or down pad (or key) is used |
 | land | Land by the person | over the helicopter | flying within 120 m of a roof rescue's person | the pick-up |
 

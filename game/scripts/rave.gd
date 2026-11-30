@@ -709,10 +709,15 @@ func _tick(dt: float) -> void:
 			tease_in -= _due
 			if tease_in <= 0.0:
 				# Mati's nights take turns: Smoła (he rings straight away), then a secret rave
-				# (LEKTI first).
-				if next_kind == "smola" and not smola.is_empty():
+				# (LEKTI first). A night already played to its end is skipped, and with both
+				# played he stays quiet (F 2026-11-25); the QUESTS screen still starts either.
+				if story_closed_now(next_kind):
+					next_kind = "rave" if next_kind == "smola" else "smola"
+				if story_closed_now(next_kind) or (next_kind == "smola" and smola.is_empty() and story_closed_now("rave")):
+					tease_in = RETRY
+				elif next_kind == "smola" and not smola.is_empty():
 					# Not again straight after its own call while another's waits (TD-3's variety): retry.
-					if not (_ring_turn() and ring("smola")):
+					if not (_ring_turn("smola") and ring("smola")):
 						tease_in = RETRY
 				else:
 					tease()
@@ -1208,18 +1213,21 @@ func _answer(i: int) -> void:
 	_enter(door_result(quiz_right))
 
 
-## The verdict: "in" (all three right), "out" (a wrong answer: "Nie tym razem. Wróć później.",
+## The `verdict`: "in" (all three right), "out" (a wrong answer: "Nie tym razem. Wróć później.",
 ## Mati's plan C, half the fare); the pay.
-func _enter(result: String) -> void:
-	var p := pay_for(result == "in")
-	last_pay = {"zl": p[0], "respect": p[1], "result": result, "right": quiz_right}
+func _enter(verdict: String) -> void:
+	# Mati's chapter (and the secret rave): turned away is no result, so he rings again; in is silver,
+	# a perfect door (all three right) gold.
+	result = Result.NONE if verdict == "out" else (Result.GOLD if quiz_right >= 3 else Result.SILVER)
+	var p := pay_for(verdict == "in")
+	last_pay = {"zl": p[0], "respect": p[1], "result": verdict, "right": quiz_right}
 	if wallet != null:
 		wallet.pay(p[0], p[1], "rave")
-	_say("door_ok" if result == "in" else "door_out")
+	_say("door_ok" if verdict == "in" else "door_out")
 	var place: String = "Smoła" if kind == "smola" else "rave"
 	var pl := ""
 	var en := ""
-	match result:
+	match verdict:
 		"in":
 			raves += 1
 			pl = "%d na 3. Bramkarz kiwa głową, Mati znika w tłumie. Na odchodne: „Dzięki! Za kurs %d zł. Widzimy się o świcie.” +%d szacunku." % [quiz_right, p[0], p[1]]
@@ -1229,21 +1237,22 @@ func _enter(result: String) -> void:
 			pl = "Bramkarz patrzy na ciebie trzy długie sekundy. „Nie tym razem. Wróć później.” Mati wzdycha: „Kebab i do domu. Plan C.” Płaci za kurs %d zł." % p[0]
 			en = "The bouncer looks at you for three long seconds. \"Not this time. Come back later.\" Mati sighs: \"A kebab and home. Plan C.\" He pays %d zł for the ride." % p[0]
 	stage = Stage.RESULT
-	var title := ("SMOŁA" if kind == "smola" else "SEKRETNY RAVE") if result != "out" else "NIE DZIŚ"
-	var title_en := ("SMOŁA" if kind == "smola" else "SECRET RAVE") if result != "out" else "NOT TONIGHT"
-	if result != "out" and enter_club.is_valid():
+	var title := ("SMOŁA" if kind == "smola" else "SEKRETNY RAVE") if verdict != "out" else "NIE DZIŚ"
+	var title_en := ("SMOŁA" if kind == "smola" else "SECRET RAVE") if verdict != "out" else "NOT TONIGHT"
+	if verdict != "out" and enter_club.is_valid():
 		pl += " " + entry_note()[0]
 		en += " " + entry_note()[1]
-	var pay_card: bool = result != "out" and enter_club.is_valid()
-	var buttons := PackedStringArray(["PŁACĘ %d ZŁ|PAY %d ZŁ CASH" % [ENTRY, ENTRY], "POTEM|LATER"]) if pay_card else PackedStringArray(["OK"])
+	var pay_card: bool = verdict != "out" and enter_club.is_valid()
+	var buttons := PackedStringArray(["PŁACĘ %d ZŁ|PAY %d ZŁ" % [ENTRY, ENTRY], "POTEM|LATER"]) if pay_card else PackedStringArray(["OK"])
 	show_card([title, title_en], [pl, en], buttons, PAY_LIFE if pay_card else RESULT_LIFE)
-	_log("%s: %s, %d/3 right, +%d zł +%d respect" % [place, result, quiz_right, p[0], p[1]])
+	_log("%s: %s, %d/3 right, +%d zł +%d respect" % [place, verdict, quiz_right, p[0], p[1]])
 
 
-## The door's cash line under the result: the ticket, cash only, the card machine a joke.
+## The door's ticket line under the result: the price and the house rule, a sticker over the
+## phone camera (F, 2026-11-26: Smoła tapes cameras; the cash-only jokes belong to another club).
 static func entry_note() -> Array:
-	return ["Bilet: %d zł. Tylko gotówka, terminal „chwilowo nie działa” od 2019." % ENTRY,
-			"Ticket: %d zł. Cash only, the card machine has been \"temporarily down\" since 2019." % ENTRY]
+	return ["Bilet: %d zł. Na wejściu naklejka na aparat. Zdjęcia zostają w głowie." % ENTRY,
+			"Ticket: %d zł. A sticker on your phone camera at the door. The photos stay in your head." % ENTRY]
 
 
 ## Where the quest drives now: the secret spot or Smoła.
@@ -1264,10 +1273,10 @@ func _card_pressed(i: int) -> void:
 			finish()
 			if go_in and wallet != null and not wallet.spend(ENTRY):
 				go_in = false
-				hud.toast("Za mało gotówki. Bramkarz wskazuje bankomat… trzy ulice dalej.", "Not enough cash. The bouncer points to a cash machine… three streets away.")
-				_log("door: no cash for the %d zł ticket" % ENTRY)
+				hud.toast("Brakuje na bilet. Bramkarz kiwa głową: następnym razem.", "Not enough for the ticket. The bouncer nods: next time.")
+				_log("door: not enough for the %d zł ticket" % ENTRY)
 			if go_in:
-				_log("door: paid %d zł cash" % ENTRY)
+				_log("door: paid %d zł" % ENTRY)
 				enter_club.call(t[0], t[1])
 
 

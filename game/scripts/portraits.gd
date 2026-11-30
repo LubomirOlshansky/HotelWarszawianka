@@ -2,8 +2,8 @@ class_name Portraits
 extends RefCounted
 ## The callers' faces for the phone view and the quest cards (hud.gd show_call, show_side_card's
 ## `face`). A face is res://art/portraits/<key>.png (256 px, the 2026-11-10 portrait set), the
-## key being the caller's first name in lower case without Polish letters ("Mrożulo" ->
-## mrozulo). A caller without art yet gets null, and the HUD draws the fallback: their initial on a disc in the activity's colour, so every
+## key being the caller's first name in lower case without Polish letters ("Śledź" -> sledz; Kebabulo goes through ALIAS to
+## mrozulo.png). A caller without art yet gets null, and the HUD draws the fallback: their initial on a disc in the activity's colour, so every
 ## call looks finished before its portrait lands (F 2026-11-10).
 ## F 2026-11-11: the same small face sits beside every quest and police line too (bubbles.gd, the
 ## Senatorek talk panel in lounge.gd, the club's in club.gd), so a line says who is speaking at a
@@ -13,7 +13,8 @@ const DIR := "res://art/portraits/"
 ## A name whose face file has a longer key (the only Kuba who calls is the padel one).
 const ALIAS := {"kuba": "kuba_padel", "bogdan": "bogdan_tenis", "sierzant": "sierzant_bogdan", "straznik": "henio",
 		"mistrz": "pan_dymek", "taksiarz": "taksiarz_zbyszek", "sloik": "sloik", "mordor": "mordor_mike", "trener": "trener_dominik", "dj": "club_dj",
-		"bartek": "bartek_padel", "posterunkowy": "kacper", "zbyszek": "pan_zbyszek"}
+		"bartek": "bartek_padel", "posterunkowy": "kacper", "zbyszek": "pan_zbyszek",
+		"kebabulo": "mrozulo"}  # F 2026-11-26: Kebabulo everywhere on screen; his art file keeps the old id
 ## First words that are not a name on their own: the file key is this word and the next ("Pani Halina" ->
 ## pani_halina, "Pan Kołek" -> pan_kolek, "Bulwar Bartek" -> bulwar_bartek).
 const TITLES := ["pan", "pani", "bulwar"]

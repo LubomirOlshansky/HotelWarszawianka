@@ -10,7 +10,8 @@ extends RefCounted
 ##   and rows, screen titles and labels. Never a decoration.
 ## - ALERT, GO, POLICE and HEAT appear only when the colour says something (new / quit, won, police,
 ##   a timer). NEON_PINK and NEON_CYAN are the brand (title, radio, stars, portrait rings), never a
-##   button.
+##   button. One named exception: the player's mark on the maps (hud.gd player_mark) wears a
+##   NEON_CYAN halo and an ALERT arrow (F 2026-11-28), so it stands apart from the gold and pink quest marks.
 ## - Corners: R_SMALL for chips, tiles and rows, R_CARD for cards and buttons, a pill for round
 ##   things. Button words in capitals; card titles gold capitals at T_TITLE.
 ## - A UI script uses these constants and builders instead of its own Color literals; the ratchet
@@ -59,6 +60,11 @@ const ALERT := Color("#ff4f6d")   # NEW badges, quit, wrong way, a rescue
 const GO := Color("#5fd38a")      # won, delivered, safe, hidden
 const POLICE := Color("#3d7bff")  # police and the chase
 const HEAT := Color("#ffb020")    # timers and hot food
+## Road life (road_life.gd): the ambulance's edge mark, a yellow disc with a red cross.
+const AMBULANCE := Color("#f2cf1d")
+const AMBULANCE_CROSS := Color("#d9262c")
+## Road life stage 3: the fire engine's red (models.gd FIRE_RED) on the HUD's edge mark.
+const FIRE_ENGINE := Color("#c4161c")
 
 ## The brand neon (the title's sunset, KEBAB FM, stars, portrait rings, photo mode's frame).
 const NEON_PINK := Color("#ff4fd8")

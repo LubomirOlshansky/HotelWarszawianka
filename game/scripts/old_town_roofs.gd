@@ -7,11 +7,12 @@ extends RefCounted
 
 const MIN_AREA := 14.0       ## m², a roof triangle smaller than this stays bare
 const MIN_INRADIUS := 1.25   ## m, room for a dormer and its cheeks inside the triangle
+const DORMER_ROW := 3        ## the most dormers on one slope's row
 const FRAME := Color("#efe3cb")
-const GLASS := Color("#2c3a4d")
+const GLASS := Color("#3e4b5b")
 const BRICK := Color("#8c4a3a")
-## The trailer pass (F's drone photos E05, 2026-11-08): most Old Town stacks are white-plastered,
-## and most dormers wear dark grey zinc on their cheeks and caps.
+## The trailer pass (F's drone photos E05, 2026-11-08): most Old Town stacks are white-plastered;
+## the dormers' zinc (now a quarter of them, see `_dormer`) is grey.
 const PLASTER := Color("#ebe5da")
 const ZINC := Color("#5d6266")
 const SINK := 0.45           ## m, a chimney's foot under the slope
@@ -60,19 +61,35 @@ static func dress(a: Vector3, b: Vector3, c: Vector3, n: Vector3, wall: Color, t
 	# in height, width and plaster or brick.
 	var kind := fposmod(seed * 17.0, 1.0)
 	var shift := (fposmod(seed * 23.0, 1.0) - 0.5) * 0.5 * (2.0 * area / perimeter)
-	var half := 0.55 + 0.5 * fposmod(seed * 7.0, 1.0)
+	var half := 0.42 + 0.3 * fposmod(seed * 7.0, 1.0)
 	var spot := p + across * shift
-	if kind < 0.5:
+	if kind < 0.55:
+		# The Old Town roofs pass (F, 2026-11-28, 3D Tiles views): a slope carries a row of one to
+		# three small dormers on one contour, not one big one.
 		p = _inside(p, spot, across, half + 0.3, tri2)
-		_dormer(out, p, run, across, r, half, seed, wall, tile)
+		var gap := 2.0 * half + 0.9 + 0.6 * fposmod(seed * 19.0, 1.0)
+		var placed := 0
+		for k in [0, 1, -1, 2, -2]:
+			var q: Vector3 = p + across * (gap * float(k))
+			var fits := true
+			for sgn in [-1.0, 1.0]:
+				var e: Vector3 = q + across * sgn * (half + 0.3)
+				if not Geometry2D.is_point_in_polygon(Vector2(e.x, e.z), tri2):
+					fits = false
+			if fits:
+				_dormer(out, q, run, across, r, half, seed, wall, tile)
+				placed += 1
+				if placed >= DORMER_ROW:
+					break
+		half = gap * 2.5  # a chimney, if any, past the row's ends
 	elif kind < 0.68:
 		p = _inside(p, spot, across, 1.2, tri2)
 		_skylights(out, p, run, across, r, n, seed, tri2)
-	var chimney_odds := 0.35 if kind < 0.5 else (0.9 if kind < 0.85 else 0.5)
-	if kind < 0.68:
 		half += 0.2
 	else:
 		half = 0.6
+	# Most stacks now stand on the firewalls (`firewall`), so fewer loose ones on the slopes.
+	var chimney_odds := 0.2 if kind < 0.55 else (0.6 if kind < 0.85 else 0.35)
 	# A chimney on some slopes: a stack on the same contour (so the same roof height).
 	var side_sign := -1.0 if fposmod(seed * 29.0, 1.0) < 0.5 else 1.0
 	var cb := p + across * side_sign * (half + 1.3)
@@ -98,7 +115,7 @@ static func _dormer(out: Dictionary, p: Vector3, run: Vector3, across: Vector3, 
 		wall: Color, tile: Color) -> void:
 	var up := Vector3.UP
 	var wall_h := 0.9 + 0.5 * fposmod(seed * 3.0, 1.0)
-	var rise := half * (0.6 + 0.4 * fposmod(seed * 5.0, 1.0))
+	var rise := half * (0.45 + 0.3 * fposmod(seed * 5.0, 1.0))  # flatter caps: less of a shaded slope
 	var b1 := p - across * half
 	var b2 := p + across * half
 	var e1 := b1 + up * wall_h
@@ -108,19 +125,23 @@ static func _dormer(out: Dictionary, p: Vector3, run: Vector3, across: Vector3, 
 	var q2 := e2 - run * (wall_h / r)
 	var ridge := apex - run * ((wall_h + rise) / r)
 	var centre := p + up * (wall_h * 0.5) - run * 0.5
-	var zinc := fposmod(seed * 59.0, 1.0) < 0.7
-	var roof := ZINC if zinc else tile.darkened(0.12)
-	var cheek := ZINC.lightened(0.08) if zinc else wall
-	var front := wall.lerp(FRAME, 0.7)
+	# F (2026-11-26, his night shots of Plac Zamkowy): the dark zinc cheeks and caps on most dormers
+	# read as holes in the roofs. Now most dormers wear the roof's own tile on cheeks and cap, a
+	# quarter keep a lighter zinc.
+	var zinc := fposmod(seed * 59.0, 1.0) < 0.25
+	var roof := ZINC.lightened(0.18) if zinc else tile.lightened(0.05)
+	var cheek := ZINC.lightened(0.24) if zinc else tile.lightened(0.02)
+	var front := wall.lerp(FRAME, 0.85)
 	# The front: a cream pentagon, then the window pane just proud of it.
 	_tri(out, b1, b2, e2, front, centre)
 	_tri(out, b1, e2, e1, front, centre)
 	_tri(out, e1, e2, apex, front, centre)
 	var f := run * 0.03
-	var g1 := b1 + across * 0.18 + up * 0.22 + f
-	var g2 := b2 - across * 0.18 + up * 0.22 + f
-	var g3 := g2 + up * (wall_h - 0.34)
-	var g4 := g1 + up * (wall_h - 0.34)
+	# A white frame round a smaller pane (F, 2026-11-28: the big dark panes read as holes).
+	var g1 := b1 + across * 0.24 + up * 0.26 + f
+	var g2 := b2 - across * 0.24 + up * 0.26 + f
+	var g3 := g2 + up * (wall_h - 0.46)
+	var g4 := g1 + up * (wall_h - 0.46)
 	_tri(out, g1, g2, g3, GLASS, centre)
 	_tri(out, g1, g3, g4, GLASS, centre)
 	# The cheeks, then the two slopes of the cap.
@@ -179,6 +200,108 @@ static func _chimney(out: Dictionary, cb: Vector3, seed: float, wall: Color) -> 
 	_tri(out, t0, t2, t3, body.darkened(0.3), cc)
 
 
+## A firewall (the plastered wall between two Old Town houses, standing a little over both roofs
+## and following their slopes) on a shared edge, from `tops` (the higher roof's height at each
+## sample along the edge, world metres) and `lows` (the lower roof's there, where its foot goes
+## in), with a stack of chimneys where it is highest (the ridge). The profile is simplified first
+## (FIREWALL_TOL), so a plain gable takes three points. Keys "pos", "nrm", "col" as in dress();
+## empty when the edge is too short. About 20 to 40 triangles.
+const FIREWALL_RISE := 0.38      ## m over the higher roof
+const FIREWALL_HALF := 0.22      ## m, half its thickness
+const FIREWALL_SINK := 0.35      ## m under the lower roof
+const FIREWALL_TOL := 0.12       ## m, the profile's simplification
+const FIREWALL := Color("#f0dfc2")
+static func firewall(tops: Array[Vector3], lows: Array[float], seed: float) -> Dictionary:
+	var out := {"pos": [], "nrm": [], "col": []}
+	if tops.size() < 2:
+		return {}
+	var keep := _simplify(tops)
+	var along := tops[tops.size() - 1] - tops[0]
+	along.y = 0.0
+	if along.length() < 1.0:
+		return {}
+	along = along.normalized()
+	var across := Vector3(-along.z, 0.0, along.x) * FIREWALL_HALF
+	# Warm limewash: in the shade the sky's blue reads a plain white plaster as grey-blue.
+	var body := FIREWALL.darkened(0.07 * fposmod(seed * 61.0, 1.0))
+	var cap := body.darkened(0.05)
+	var up := Vector3.UP
+	var hi := 0
+	for j in keep:
+		if tops[j].y > tops[hi].y:
+			hi = j
+	for i in keep.size() - 1:
+		var j0: int = keep[i]
+		var j1: int = keep[i + 1]
+		var a := tops[j0] + up * FIREWALL_RISE
+		var b := tops[j1] + up * FIREWALL_RISE
+		var a0 := Vector3(a.x, lows[j0] - FIREWALL_SINK, a.z)
+		var b0 := Vector3(b.x, lows[j1] - FIREWALL_SINK, b.z)
+		var inside := (a + b + a0 + b0) * 0.25
+		for sgn in [-1.0, 1.0]:
+			var o: Vector3 = across * sgn
+			_tri(out, a0 + o, b0 + o, b + o, body, inside)
+			_tri(out, a0 + o, b + o, a + o, body, inside)
+		_tri(out, a - across, b - across, b + across, cap, inside - up * 2.0)
+		_tri(out, a - across, b + across, a + across, cap, inside - up * 2.0)
+	# The two ends (the eaves' side): a thin upright quad each.
+	for e: int in [keep[0], keep[keep.size() - 1]]:
+		var t := tops[e] + up * FIREWALL_RISE
+		var f := Vector3(t.x, lows[e] - FIREWALL_SINK, t.z)
+		var away := (tops[e] - tops[hi]).normalized() if tops[e].distance_to(tops[hi]) > 0.1 else along
+		var inside := (t + f) * 0.5 - Vector3(away.x, 0.0, away.z) * 0.5
+		_tri(out, f - across, f + across, t + across, body, inside)
+		_tri(out, f - across, t + across, t - across, body, inside)
+	# The chimney stack on the ridge: a block along the wall, a darker cap.
+	var ridge := tops[hi] + up * FIREWALL_RISE
+	var len_half := 0.55 + 0.35 * fposmod(seed * 67.0, 1.0)
+	var wide := FIREWALL_HALF + 0.22
+	var tall := 0.7 + 0.6 * fposmod(seed * 71.0, 1.0)
+	var sa := along * len_half
+	var sx := across.normalized() * wide
+	var c0 := ridge - sa - sx - up * 0.2
+	var c1 := ridge + sa - sx - up * 0.2
+	var c2 := ridge + sa + sx - up * 0.2
+	var c3 := ridge - sa + sx - up * 0.2
+	var t0 := c0 + up * (tall + 0.2)
+	var t1 := c1 + up * (tall + 0.2)
+	var t2 := c2 + up * (tall + 0.2)
+	var t3 := c3 + up * (tall + 0.2)
+	var cc := ridge + up * (tall * 0.5)
+	for quad: Array in [[c0, c1, t1, t0], [c1, c2, t2, t1], [c2, c3, t3, t2], [c3, c0, t0, t3]]:
+		_tri(out, quad[0], quad[1], quad[2], body, cc)
+		_tri(out, quad[0], quad[2], quad[3], body, cc)
+	_tri(out, t0, t1, t2, body.darkened(0.25), cc)
+	_tri(out, t0, t2, t3, body.darkened(0.25), cc)
+	return {"pos": PackedVector3Array(out["pos"]), "nrm": PackedVector3Array(out["nrm"]), "col": PackedColorArray(out["col"])}
+
+
+## The indices of `pts` a Douglas-Peucker pass keeps (heights against the straight line between
+## kept points, within FIREWALL_TOL), first and last always.
+static func _simplify(pts: Array[Vector3]) -> Array[int]:
+	var keep: Array[int] = [0, pts.size() - 1]
+	var stack: Array[Vector2i] = [Vector2i(0, pts.size() - 1)]
+	while not stack.is_empty():
+		var span: Vector2i = stack.pop_back()
+		var a := pts[span.x]
+		var b := pts[span.y]
+		var run := Vector2(b.x - a.x, b.z - a.z).length()
+		var worst := -1
+		var err := FIREWALL_TOL
+		for j in range(span.x + 1, span.y):
+			var u := Vector2(pts[j].x - a.x, pts[j].z - a.z).length() / maxf(run, 0.001)
+			var e := absf(pts[j].y - lerpf(a.y, b.y, u))
+			if e > err:
+				err = e
+				worst = j
+		if worst >= 0:
+			keep.append(worst)
+			stack.append(Vector2i(span.x, worst))
+			stack.append(Vector2i(worst, span.y))
+	keep.sort()
+	return keep
+
+
 ## One triangle, wound and lit so its normal points away from `inside`.
 static func _tri(out: Dictionary, p0: Vector3, p1: Vector3, p2: Vector3, colour: Color, inside: Vector3) -> void:
 	var nrm := (p1 - p0).cross(p2 - p0)
@@ -187,10 +310,15 @@ static func _tri(out: Dictionary, p0: Vector3, p1: Vector3, p2: Vector3, colour:
 	nrm = nrm.normalized()
 	var mid := (p0 + p1 + p2) / 3.0
 	if nrm.dot(mid - inside) < 0.0:
+		nrm = -nrm
+	else:
+		# The Old Town roofs pass (2026-11-28): Godot's front faces wind clockwise (map_builder's
+		# CLOCKWISE_FRONT), so a triangle wound with its normal by the right-hand rule showed its
+		# back: the building material draws both sides and lit it from inside, and every dormer,
+		# chimney and gable here read dark slate-blue whatever its colour.
 		var t := p1
 		p1 = p2
 		p2 = t
-		nrm = -nrm
 	(out["pos"] as Array).append_array([p0, p1, p2])
 	(out["nrm"] as Array).append_array([nrm, nrm, nrm])
 	(out["col"] as Array).append_array([colour, colour, colour])

@@ -74,6 +74,7 @@ Irreversible things, paid tools, device runs and store submissions wait for the 
 tools/verify.sh [--quick|--ios|--only=a,b]   # the verification set, one PASS/FAIL table
 tools/shots.sh [--set=core|quick|names] [--size=2532x1170]   # phone-size screenshots
 tools/turntable.sh KEY [--looks=lit,flat,sil]   # one site alone from every side, one sheet (~50 s)
+tools/closeups.sh KEY [--span=46] [--at=X,Z]     # the facade sheet: four sides at the driving zoom, day and night (~1 min)
 cd game && godot --path . --disable-vsync -- --bench --nosave  # bench
 tools/export_ios.sh   # splits the map, prebuilds sectors, exports build/ios
 tools/export_android.sh [--skip-city|--apk]   # the signed Play AAB
@@ -106,7 +107,18 @@ tools/export_android.sh [--skip-city|--apk]   # the signed Play AAB
   sides, lit, flat and silhouette, the top; a kept skin shows its LoD2 building) and say in the
   PR what it showed. City shots come after it, not instead of it (F, 2026-11-13). The "model
   done" reply to F opens with the sheet itself, attached or on the lane's turntable page, never
-  only its path (F, 2026-11-16).
+  only its path (F, 2026-11-16). Then `tools/closeups.sh KEY`: the facade sheet shows the windows,
+  balconies and colours at the driving camera's zoom; a new building follows the recipe in
+  docs/design/facade-kit.md section 9 (lean kit parts, the real bay rhythm, three colours) and
+  its PR shows that sheet too. **Shape first, from the 3D view, every build and every refit**
+  (F, 2026-11-28): the spec's Massing section holds the `3D check` line and the volumes table
+  (`tools/massing_parts.py` for the map side, the 3D Tiles top and orbit views for the rest:
+  storeys, setbacks, roof, and which parts in the zone are a neighbour's), `tools/check_spec.py`
+  fails without it (rule S5), `tools/refs_compare.py KEY` is looked at before any facade work,
+  and the PR repeats the table with our own top render (the recipe of 2026-11-28; F asked for windows, fronts, balconies
+  and colours that read as the real building, inside the budget). **Night and hours** (night build plan,
+  2026-11-29): the spec's Night section (`check_spec.py` rule S6) names the night photo, the family, the
+  profile and the light elements, and the PR shows the facade sheet's dusk and night rows.
 
 ## Git
 

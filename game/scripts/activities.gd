@@ -19,7 +19,7 @@ extends RefCounted
 ##   - `abort()`: the ✕ (hud.abort_pressed) goes to one activity, the first that takes it
 ##     (`takes_abort`), where every joined activity heard it and dropped its run before (TD-16's rule
 ##     for the cards, for the ✕; 2026-11-15: one ✕ ended a tour's run and a rescue at once);
-##   - `offering()`: a request card that leaves the player free is up (Podwózka's, the trend
+##   - `offering()`: a request card that leaves the player free is up (Łuber's, the trend
 ##     job's), each joined activity's `request_up`;
 ##   - `holds_calls(a)`: another activity's run holds the rescue calls (its `rescue_calls`), or one of
 ##     main.gd's own holds does (`hold_calls`, `release_calls`: the phone bench, a boat ride, with the
@@ -41,11 +41,18 @@ extends RefCounted
 ## who may interrupt whom, and the context `messages.gd` asks for.
 
 const Activity := preload("res://scripts/activity.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
+const Lang := preload("res://scripts/lang.gd")
+## The napkin's paper (napkin.gd COLOUR): a friend's line looks like the list it joins.
+const NAPKIN_PAPER := Color("#f3e2b8")
 
 ## A run of the kit started (play_stats.gd counts it).
 signal run_started(a: Activity)
 ## A run of the kit ended: `how` is the activity's `end_how`, `seconds` its time in the run.
 signal run_ended(a: Activity, how: String, seconds: float)
+## A ringing call was answered: `choice` "taken", "declined" or "rang_out" (play_stats.gd `call`).
+signal call_answered(a: Activity, choice: String)
 
 ## main.gd's test for everything outside the kit; true when nothing there holds the player.
 var world_free: Callable = func() -> bool: return true
@@ -56,6 +63,8 @@ var finished: Callable
 ## the new friends, first10.gd `friend_rang`).
 var rang: Callable
 var list: Array[Activity] = []
+## The save (wallet.gd), for the chapters' run marks ("Dokończymy?"); null in checks without one.
+var wallet: Node
 ## An activity's own test in place of `world_free` (`add`'s second argument), by the activity.
 var _own_world := {}
 ## The activity whose phone rang last (`on_ring`), or null (`my_turn`).
@@ -81,7 +90,35 @@ func add(a: Activity, world := Callable()) -> void:
 	a.on_start = _started.bind(a)
 	a.on_end = _ended.bind(a)
 	a.on_ring = _rang.bind(a)
+	a.on_call = func(choice: String) -> void: call_answered.emit(a, choice)
+	a.story_mark = _story_mark
+	a.story_cut = func(id: String) -> bool: return wallet != null and QuestBook.cut_short(wallet.intro, id)
 	_hear_abort(a)
+
+
+## A chapter's run starts (`on`) or ends: its mark in the save (quest_book.gd RUN_KEY), so a run
+## cut short by a closed app is called back next session ("Dokończymy?", fix-plan v2).
+func _story_mark(id: String, on: bool) -> void:
+	if wallet != null and QuestBook.mark_run(wallet.intro, id, on):
+		wallet.save()
+
+
+## A chapter finished for the first time: its friend adds their line to Kebabulo's napkin (story plan
+## v3), one note ("Kuba dopisał na serwetce" and the line), saved so it is never written twice. The
+## note waits behind the run's own cards (hud.gd `show_note`, the message director).
+func _napkin_line(a: Activity) -> void:
+	var id := a.ended_story
+	if a.end_how != "done" or a.ended_result == Activity.Result.NONE or wallet == null:
+		return
+	if not StoryArc.write_napkin(wallet.intro, id):
+		return
+	wallet.save()
+	var c := StoryArc.chapter(id)
+	var head := QuestBook.fmt("napkin_added", [c.get("friend", ["", ""])])
+	var line: Array = StoryArc.napkin(id)
+	print("activities: napkin line for %s" % id)
+	if a.hud != null:
+		a.hud.show_note(Lang.pick(head[0], head[1]), "%d. %s" % [StoryArc.number(id), Lang.pick(line[0], line[1])], NAPKIN_PAPER)
 
 
 ## The activity that is on, or null.
@@ -114,10 +151,14 @@ func may_start(a: Activity) -> bool:
 	return bool(world.call())
 
 
-## `a` may ring now by its own clock (TD-3's variety, F 2026-11-15): unless its phone rang last and
+## `a` may ring now by its own clock (TD-3's variety, F 2026-11-15): never while another activity holds
+## the opening (`holds_opening`: Tajny klient due and not answered yet); and not its phone rang last and
 ## another activity's call is due and waits (`call_waits`: held by the call gate or by this rule), which
 ## then goes first. A call the player asks for does not ask.
 func my_turn(a: Activity) -> bool:
+	for o in list:  # the opening first: nobody else rings before Kebabulo is answered once
+		if o != a and o.holds_opening():
+			return false
 	if a != _last:
 		return true
 	for o in list:
@@ -133,6 +174,16 @@ func targeted(flying := false) -> Activity:
 		if a.has_target() and (not flying or a.flown):
 			return a
 	return null
+
+
+## The follow camera's close shot now (activity.gd `close_shot`): the first activity that asks for
+## one, else the car's own `focus` at the usual view.
+func close_shot(focus: Vector3) -> Vector4:
+	for a in list:
+		var shot := a.close_shot(focus)
+		if shot.w != 1.0:
+			return shot
+	return Vector4(focus.x, focus.y, focus.z, 1.0)
 
 
 ## Why the helicopter is refused now: [Polish, English] from the activity that is on, or [].
@@ -151,9 +202,9 @@ func job_on() -> bool:
 
 
 ## A request card that leaves the player free is up: an activity of the kit other than `a` is in
-## its offer with `offer_busy` off (Podwózka's, the trend job's request beside the road). Each
+## its offer with `offer_busy` off (Łuber's, the trend job's request beside the road). Each
 ## joined activity's `request_up`: a rival's challenge waits for it (rivals.gd, PT-15), which
-## asked Podwózka by name before it joined.
+## asked Łuber by name before it joined.
 func offering(a: Activity = null) -> bool:
 	for o in list:
 		if o != a and not o.offer_busy and o.phase == Activity.Phase.OFFER:
@@ -287,6 +338,7 @@ func _started(a: Activity) -> void:
 ## after a run that restarts them), and the quiet time after a finish starts (`finished`).
 func _ended(a: Activity) -> void:
 	run_ended.emit(a, a.end_how, a._run_t)
+	_napkin_line(a)
 	for o in list:
 		if o != a:
 			o.other_ended(a)
