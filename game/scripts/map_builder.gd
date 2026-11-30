@@ -13820,7 +13820,11 @@ func _soft_bodies(parent: Node3D, soft: Dictionary) -> void:
 		var body := StaticBody3D.new()
 		body.name = CityBarriers.SOFT_BODY + String(cls)
 		body.set_meta(&"solid", cls)
-		var parts: Array[PackedVector3Array] = _collider_chunks(by[cls]) if _in_sector else [by[cls] as PackedVector3Array]
+		var parts: Array[PackedVector3Array] = []
+		if _in_sector:
+			parts = _collider_chunks(by[cls])
+		else:
+			parts.append(by[cls])  # the whole city (--monolithic): one shape, as `_build_collision` files it
 		for part in parts:
 			var cs := CollisionShape3D.new()
 			var piece := ConcavePolygonShape3D.new()
