@@ -13,6 +13,11 @@ extends SceneTree
 ##   signals   the director passes each run's start and end on (activities.gd run_started,
 ##             run_ended) and an activity keeps how its run ended (activity.gd end_how); the
 ##             story funnel: `call` answers, `chapter_start`, `chapter_done` with silver or gold
+##   crumbs    the crash and hang crumbs (architecture audit, 2026-11-30): the checkpoint holds where
+##             the player was (activity, district, vehicle, sector, worker, venue), a lost session's
+##             end carries them (a key off the list, a position, never does); a worker that holds
+##             the main thread (sector_streamer.gd `_join_worker`, `stuck_ms` shortened here) writes
+##             `hang` into the checkpoint at once, and a wait that ends says `stall` and clears it
 ## No map, no network. Exits 1 on a problem.
 ##
 ##   godot --headless --path game --script res://tools/check_stats.gd
@@ -20,6 +25,7 @@ extends SceneTree
 const PlayStats := preload("res://scripts/play_stats.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Activity := preload("res://scripts/activity.gd")
+const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 
 var _problems: Array[String] = []
 
@@ -35,6 +41,7 @@ func _initialize() -> void:
 	_log()
 	_device()
 	_signals()
+	_crumbs()
 	if _problems.is_empty():
 		print("check_stats: OK")
 		quit(0)
@@ -186,6 +193,85 @@ func _log() -> void:
 	_expect(PlayStats.result_name(0) == "none" and PlayStats.result_name(1) == "silver" and PlayStats.result_name(2) == "gold", "result_name")
 	var g := PlayStats.clean("first_job", {"stage": "start", "activity": "Bar Crawl", "t_play_s": 5})
 	_expect(not g.is_empty() and g["props"].get("stage") == "start", "first_job is not on the list")
+
+
+## The crash and hang crumbs: the white list, the checkpoint, the recovery and the streamer's hang.
+func _crumbs() -> void:
+	var e := PlayStats.clean("session_end", {"how": "lost", "activity": "Bar Crawl", "district": "Śródmieście",
+			"vehicle": "heli", "sector": "s_-2_1", "worker": "s_-3_1", "venue": "drift", "hang": "jump",
+			"x": 1780.6, "pos": "(-1780.6, 133.3)"})
+	var p: Dictionary = e.get("props", {})
+	_expect(p.get("activity") == "bar_crawl" and p.get("district") == "srodmiescie" and p.get("sector") == "s_-2_1"
+			and p.get("worker") == "s_-3_1" and p.get("hang") == "jump" and p.get("vehicle") == "heli", "crumbs dropped from session_end: %s" % p)
+	_expect(not p.has("x") and not p.has("pos"), "a position left with the crumbs: %s" % p)
+	var st := PlayStats.clean("stall", {"why": "jump", "sector": "s_0_0", "seconds": 31.6, "t_play_s": 90})
+	_expect(not st.is_empty() and int(st["props"].get("seconds", 0)) == 31, "stall is not on the list: %s" % st)
+	# A session with the director, the districts and the streamer handed in.
+	var acts := FakeActs.new()
+	var dist := FakeDistricts.new()
+	var streamer: SectorStreamer = SectorStreamer.new()
+	streamer.stuck_ms = 100
+	streamer.stuck_error = false
+	var s: PlayStats = PlayStats.new()
+	root.add_child(s)
+	s.setup(true, false, true, "log", {})
+	s.watch({"activities": acts, "districts": dist, "streamer": streamer})
+	s.begin()
+	var c := s.crumbs()
+	_expect(c.get("activity") == "trend job" and c.get("district") == "powisle" and c.get("vehicle") == "car"
+			and not c.has("sector") and not c.has("worker") and not c.has("venue"), "crumbs: %s" % c)
+	# The worker holds the main thread past stuck_ms: the checkpoint says hang at once.
+	var mid: Array = []
+	streamer.worker_stuck.connect(func(_w: String, _s: String, _ms: int, done: bool) -> void:
+		if not done:
+			mid.append(_checkpoint()))
+	streamer._task_key = Vector2i(-2, 1)
+	streamer._thread = Thread.new()
+	streamer._thread.start(func() -> void: OS.delay_msec(400))
+	var waited: int = streamer._join_worker("jump", false)
+	_expect(waited >= 300, "the fake worker was not waited for: %d ms" % waited)
+	_expect(mid.size() == 1 and str(mid[0].get("hang", "")) == "jump" and str(mid[0].get("crumbs", {}).get("worker", "")) == "s_-2_1",
+			"no hang in the checkpoint while the worker held the main thread: %s" % [mid])
+	var stalls := s.tracked.filter(func(x: Dictionary) -> bool: return x["event"] == "stall")
+	_expect(stalls.size() == 1 and stalls[0]["props"].get("sector") == "s_-2_1" and stalls[0]["props"].get("why") == "jump", "stall: %s" % [stalls])
+	_expect(str(_checkpoint().get("hang", "x")) == "", "the hang stayed in the checkpoint after the wait ended")
+	# Killed during a hang: the next launch's lost end carries the crumbs and the hang.
+	acts.tag = "bar crawl"
+	s._hang = "quit"
+	s._write_checkpoint()
+	s.set_process(false)
+	s.queue_free()
+	var t: PlayStats = PlayStats.new()
+	root.add_child(t)
+	t.setup(true, false, true, "log", {})
+	t.begin()
+	var lost := t.tracked.filter(func(x: Dictionary) -> bool: return x["event"] == "session_end")
+	var lp: Dictionary = lost[0]["props"] if lost.size() == 1 else {}
+	_expect(lp.get("how") == "lost" and lp.get("hang") == "quit" and lp.get("activity") == "bar_crawl"
+			and lp.get("district") == "powisle" and lp.get("vehicle") == "car", "the lost end's crumbs: %s" % lp)
+	t.pause()
+	t.queue_free()
+	streamer.free()
+	acts.free()
+	dist.free()
+
+
+func _checkpoint() -> Dictionary:
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(PlayStats.CHECKPOINT_PATH)) == OK and json.data is Dictionary:
+		return json.data
+	return {}
+
+
+class FakeActs extends Node:
+	var tag := "trend job"
+	func busy_tag() -> String:
+		return tag
+
+
+class FakeDistricts extends Node:
+	signal discovered(id: String, card: bool)
+	var current := "powisle"
 
 
 func _names(s: PlayStats) -> Array:

@@ -1111,6 +1111,8 @@ for s in $want; do
 		# 2026-11-15 also the boundaries at zero and the ratchets (tech-debt.md), and its selftest
 		# (each rule broken once on a copy); an exact ratchet under its number is a WARN row (the
 		# change that lowered it writes the new number).
+		# Since 2026-11-30 also the worker rule (no load/surface_get_arrays/get_image/get_faces in
+		# sector build code outside game/tools/worker_main_thread.json) and the save's two ratchets.
 		architecture)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/check_architecture.py > $logs/architecture.log 2>&1
@@ -1141,6 +1143,29 @@ for s in $want; do
 			case $code in
 				0) row PASS "blockeaves" $secs "block_eaves: OK" ;;
 				*) row FAIL "blockeaves" $secs "$(grep -m1 '^block_eaves:' $logs/blockeaves.log) ($logs/blockeaves.log)" ;;
+			esac ;;
+		# Sector weight ratchet (architecture audit PR-E, 2026-11-30): each prebuilt sector's nodes,
+		# pieces and bytes (game/map/sectors/weights.json, written by bake_city.gd) against
+		# tools/sector_weight.json; a sector over +10 % fails, a lighter one is a note to record.
+		sectorweight)
+			t0=$EPOCHREALTIME
+			if skip_prebuilt "sector weight"; then continue; fi
+			python3 -I $ROOT/tools/check_sector_weight.py > $logs/sectorweight.log 2>&1
+			code=$?
+			if (( code == 0 )); then
+				python3 -I $ROOT/tools/check_sector_weight.py --selftest >> $logs/sectorweight.log 2>&1
+				code=$?
+			fi
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			counts=$(grep -m1 '^check_sector_weight counts:' $logs/sectorweight.log)
+			counts=${counts#check_sector_weight counts: }
+			case $code in
+				0) if grep -q '^note:' $logs/sectorweight.log; then
+						row WARN "sector weight" $secs "$(grep -m1 '^check_sector_weight:' $logs/sectorweight.log) · ${counts[1,120]}"
+					else
+						row PASS "sector weight" $secs "check_sector_weight: OK · ${counts[1,120]}"
+					fi ;;
+				*) row FAIL "sector weight" $secs "$(grep -m1 -E '^check_sector_weight( selftest)?:' $logs/sectorweight.log) ($logs/sectorweight.log)" ;;
 			esac ;;
 		# Reference-photo store (2026-11-13): tools/refs_store.py builds a fake store, inventory and repo
 		# in a temp dir and exercises index, gaps, pull, push, aliases and conflicts (no map, no photos).

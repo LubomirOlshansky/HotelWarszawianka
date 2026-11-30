@@ -1,55 +1,57 @@
 extends SceneTree
 ## The night lighting's layers agree with its one clock (night system audit 2026-11-30, PR 1;
 ## docs/architecture/night.md). time_of_day.gd alone writes the shader globals `lights_on`,
-## `daylight`, `sky_colour` and `night_share`; the layers below it (shaders, the builder, the sheet
-## tools) still copy some of its numbers, and this check holds every copy to the clock's own value,
-## parsed from the files rather than written here, so a retune of the clock fails the check until
-## the copies follow it. No map, no renderer.
-##   a. one writer: `global_shader_parameter_set` of the four globals only in time_of_day.gd
-##   b. the Evening base: building.gdshader's HOUR_SHARE divisors, project.godot's `night_share`
-##      default and time_of_day.gd's first `night_share` equal NIGHT_PHASES[1] (homes, work, shops)
-##   c. the sheet tools: every `--night-share=a,b,c` in tools/*.sh is a NIGHT_PHASES row, the
-##      closeups `dead` row is NIGHT_PHASES[3]
-##   d. a .gdshader that uses one of the four names includes night.gdshaderinc (directly or through
+## `daylight`, `sky_colour`, `night_share`, `night_hours` and `night_sky`; the night's numbers live
+## in night_look.gd (NightLook, PR 2). The layers below the clock (shaders, the builder, the sheet
+## tools) may still copy a few of them, and this check holds every copy to the table's own value,
+## read from NightLook or parsed from the files rather than written here, so a retune of the table
+## fails the check until the copies follow it. No map, no renderer.
+##   a. one writer: `global_shader_parameter_set` of the six globals only in time_of_day.gd, and
+##      time_of_day.gd sets each of them
+##   b. the Evening base has no copies: building.gdshader defines HOUR_SHARE as `night_hours`, no
+##      shader divides `night_share` by a number or writes the Evening's three shares in a row,
+##      time_of_day.gd's first `night_share` is NightLook.PHASES[NightLook.EVENING], project.godot's
+##      `night_share` default equals that row and its `night_hours` default is (1, 1, 1, 0)
+##   c. the sheet tools: every `--night-share=a,b,c` in tools/*.sh is a NightLook.PHASES row, the
+##      closeups `dead` row is NightLook.DEAD
+##   d. a .gdshader that uses one of the six names includes night.gdshaderinc (directly or through
 ##      another include) or declares that name `global uniform`, never a plain `uniform`
-##   e. a shader that rolls lit windows reads the night clock (`night_share`), WINDOW_EXCEPTIONS aside
-##   f. no shader copies the Night look's sky colour as a literal, SKY_EXCEPTIONS aside
-##   g. the street lamps keep their families: warm (r >= g >= b), LED cool (b >= g >= r)
-##   h. scripts that test `lights_on` against a number ("is it night"): no file above PREDICATES
+##   e. a shader that rolls lit windows reads the night clock: `night_share`, or `night_hours`
+##      (time_of_day.gd, the one writer, derives it from night_share; map_edge.gdshader reads it
+##      since audit PR 3), WINDOW_EXCEPTIONS aside (empty since PR 3)
+##   f. no shader copies the Night look's sky colour as a literal (SKY_EXCEPTIONS, empty since PR 2:
+##      the `night_sky` global carries it), and project.godot's `night_sky` default is that colour
+##      made linear
+##   g. the street lamps: night.gdshaderinc's STREET_WARM, STREET_WARM_POOL and LED equal NightLook's,
+##      map_builder.gd's WARM_GLOW and LED_GLOW are NightLook's, and the families hold: warm
+##      (r >= g >= b), LED cool (b >= g >= r)
+##   h. scripts that test `lights_on` against a number or as a truth value (`not tod.lights_on`,
+##      `bool(...lights_on)`) to ask "is it night": none outside time_of_day.gd, whose `lit()` and
+##      `is_night()` they call (audit PR 3); no file above PREDICATES (empty since PR 3)
 ## Each rule's helper reads text only; `_selftest` feeds it broken text first and fails the check
 ## when a rule would not fire. Prints `check_night_sync: OK`, else what failed, and exits 0 / 1.
 ##   godot --headless --path game --script res://tools/check_night_sync.gd
 
 const TOD := preload("res://scripts/time_of_day.gd")
 const SELF := "res://tools/check_night_sync.gd"
-const GLOBALS := ["lights_on", "daylight", "sky_colour", "night_share"]
+const GLOBALS := ["lights_on", "daylight", "sky_colour", "night_share", "night_hours", "night_sky"]
 const BUILDING := "res://shaders/building.gdshader"
 const NIGHT_INC := "res://shaders/night.gdshaderinc"
 const BUILDER := "res://scripts/map_builder.gd"
 const TOD_PATH := "res://scripts/time_of_day.gd"
-## Shaders whose windows are lit at every hour (rule e). Each goes when its PR lands.
-const WINDOW_EXCEPTIONS := {
-	# 42 % of the blocks' windows past the map edge light whenever lights_on > 0, also at 03:00.
-	# Removed by night system audit PR 3 (map_edge windows follow the homes' night_share).
-	"map_edge.gdshader": "PR 3",
-}
+## Shaders whose windows are lit at every hour (rule e). Empty since audit PR 3: map_edge.gdshader's
+## windows follow the homes' hours (night_hours.x).
+const WINDOW_EXCEPTIONS := {}
 ## Shaders the window heuristic (rule e) must find, so it cannot go blind after a rewrite.
 const WINDOW_SHADERS := ["building.gdshader", "map_edge.gdshader"]
-## Shaders allowed to hold the Night look's sky colour as a literal (rule f), present or not.
-const SKY_EXCEPTIONS := {
-	# PR #1238 (sky glow) writes srgb_to_linear(vec3(0.12, 0.13, 0.32)) for the wall's sky lift:
-	# the sky_colour global is nine times brighter at dusk. Removed by audit PR 2 (a `night_sky` global).
-	"building.gdshader": "PR 2",
-}
-## Rule h, a ratchet: lines per script (path under game/scripts/) that compare `lights_on` with a
-## number, measured on main 2026-11-30 (38754de). A count may go down (lower it here), never up;
-## audit PR 3 brings `tod.lit()` / `tod.is_night()` and takes them to 0. time_of_day.gd is exempt.
-const PREDICATES := {
-	"main.gd": 3,  # storefronts.lit, event_day.lit, the night nodes' sweep: lights_on > 0.001
-	"police.gd": 1,  # lights_on < 0.01
-	"rides.gd": 1,  # mode 2, or mode 3 and lights_on > 0.5
-	"rivals.gd": 1,  # the same as rides.gd's
-}
+## Shaders allowed to hold the Night look's sky colour as a literal (rule f), present or not. Empty
+## since audit PR 2: building.gdshader's sky lift reads the `night_sky` global.
+const SKY_EXCEPTIONS := {}
+## Rule h, a ratchet: lines per script (path under game/scripts/) that test `lights_on` against a
+## number or as a truth value. Measured on main 2026-11-30 (38754de): main.gd 4, police.gd, rides.gd
+## and rivals.gd 1 each; audit PR 3 replaced them all with `tod.lit()` / `tod.is_night()`, so it is
+## empty and stays so (a script asks the clock). time_of_day.gd, where the predicates live, is exempt.
+const PREDICATES := {}
 
 var _fails: PackedStringArray = []
 var _notes: PackedStringArray = []
@@ -57,7 +59,9 @@ var _notes: PackedStringArray = []
 
 func _init() -> void:
 	_selftest()
-	var phases: Array = TOD.NIGHT_PHASES
+	var phases: Array = NightLook.PHASES
+	if TOD.NIGHT_PHASES != phases:
+		_fails.append("time_of_day.gd NIGHT_PHASES is not NightLook.PHASES")
 	# a
 	var scripts := {}
 	for dir in ["res://scripts", "res://tools"]:
@@ -66,14 +70,19 @@ func _init() -> void:
 				scripts[f] = FileAccess.get_file_as_string(f)
 	_fails.append_array(writer_problems(scripts, TOD_PATH))
 	# b
-	var project_share: Variant = ProjectSettings.get_setting("shader_globals/night_share")
-	if project_share is Dictionary:
-		project_share = (project_share as Dictionary).get("value")
-	if not project_share is Vector4:
-		_fails.append("project.godot [shader_globals] night_share has no vec4 value")
-		project_share = Vector4(-1, -1, -1, -1)
-	_fails.append_array(evening_problems(phases[1], FileAccess.get_file_as_string(BUILDING),
-			project_share, FileAccess.get_file_as_string(TOD_PATH)))
+	var project_share: Variant = _project_global("night_share", TYPE_VECTOR4)
+	var project_hours: Variant = _project_global("night_hours", TYPE_VECTOR4)
+	var shaders := {}
+	for f in _files("res://shaders", ".gdshader"):
+		shaders[f.get_file()] = FileAccess.get_file_as_string(f)
+	var incs := {}
+	for f in _files("res://shaders", ".gdshaderinc"):
+		incs[f] = FileAccess.get_file_as_string(f)
+	var all_shaders := shaders.duplicate()
+	for f: String in incs:
+		all_shaders[f.get_file()] = incs[f]
+	_fails.append_array(evening_problems(phases[NightLook.EVENING], all_shaders, project_share,
+			project_hours, FileAccess.get_file_as_string(TOD_PATH)))
 	# c
 	var tools_dir := ProjectSettings.globalize_path("res://").path_join("../tools")
 	var sheets := {}
@@ -84,22 +93,14 @@ func _init() -> void:
 		_fails.append("tools/closeups.sh not found from %s" % tools_dir)
 	_fails.append_array(sheet_problems(sheets, phases))
 	# d, e, f
-	var shaders := {}
-	for f in _files("res://shaders", ".gdshader"):
-		shaders[f.get_file()] = FileAccess.get_file_as_string(f)
-	var incs := {}
-	for f in _files("res://shaders", ".gdshaderinc"):
-		incs[f] = FileAccess.get_file_as_string(f)
 	for name: String in shaders:
 		_fails.append_array(include_problems(name, shaders[name], incs))
 	_fails.append_array(window_problems(shaders, WINDOW_EXCEPTIONS, WINDOW_SHADERS))
-	var all_shaders := shaders.duplicate()
-	for f: String in incs:
-		all_shaders[f.get_file()] = incs[f]
 	var sky: Vector3 = TOD.LOOKS[TOD.NIGHT]["sky_colour"]
 	_fails.append_array(sky_problems(all_shaders, sky, SKY_EXCEPTIONS))
+	_fails.append_array(sky_default_problems(sky, _project_global("night_sky", TYPE_VECTOR3)))
 	# g
-	_fails.append_array(lamp_problems(FileAccess.get_file_as_string(NIGHT_INC), FileAccess.get_file_as_string(BUILDER)))
+	_fails.append_array(lamp_problems(FileAccess.get_file_as_string(NIGHT_INC), FileAccess.get_file_as_string(BUILDER), _lamp_table()))
 	# h
 	var game_scripts := {}
 	for f in _files("res://scripts", ".gd"):
@@ -118,7 +119,8 @@ func _init() -> void:
 		quit(1)
 
 
-## a. Every call that sets one of the four night globals, outside `owner`: "file: name".
+## a. Every call that sets one of the night globals outside `owner` ("file: name"), and every one of
+## them the owner does not set.
 func writer_problems(texts: Dictionary, owner: String) -> PackedStringArray:
 	var out: PackedStringArray = []
 	var re := RegEx.create_from_string("global_shader_parameter_set\\s*\\(\\s*&?\"(%s)\"" % "|".join(GLOBALS))
@@ -127,33 +129,54 @@ func writer_problems(texts: Dictionary, owner: String) -> PackedStringArray:
 			continue
 		for m in re.search_all(_gd_code(texts[f])):
 			out.append("%s sets the shader global %s: only time_of_day.gd writes it" % [f.get_file(), m.get_string(1)])
+	var set_by_owner := {}
+	for m in re.search_all(_gd_code(texts.get(owner, ""))):
+		set_by_owner[m.get_string(1)] = true
+	for g: String in GLOBALS:
+		if not set_by_owner.has(g):
+			out.append("%s never sets the shader global %s" % [owner.get_file(), g])
 	return out
 
 
-## b. The Evening base (NIGHT_PHASES[1]) against its three copies.
-func evening_problems(evening: Vector4, building: String, project_share: Vector4, tod_text: String) -> PackedStringArray:
+## b. The Evening base (NightLook.PHASES[EVENING]) has no copies left: `shaders` maps file names to
+## the text of every .gdshader and .gdshaderinc, `tod_text` is time_of_day.gd.
+func evening_problems(evening: Vector4, shaders: Dictionary, project_share: Vector4, project_hours: Vector4, tod_text: String) -> PackedStringArray:
 	var out: PackedStringArray = []
 	var want := Vector3(evening.x, evening.y, evening.z)
-	var define := RegEx.create_from_string("#define\\s+HOUR_SHARE[^\\n]*").search(building)
+	var building: String = _shader_code(shaders.get(BUILDING.get_file(), ""))
+	var define := RegEx.create_from_string("(?m)^\\s*#define\\s+HOUR_SHARE\\b(.*)$").search(building)
 	if define == null:
-		out.append("building.gdshader has no #define HOUR_SHARE (audit PR 2 replaces it: update rule b with it)")
-	else:
-		var divs: Array[float] = []
-		for m in RegEx.create_from_string("1\\.0\\s*/\\s*([0-9]*\\.?[0-9]+)").search_all(define.get_string()):
-			divs.append(m.get_string(1).to_float())
-		if divs.size() < 3 or not _near3(Vector3(divs[0], divs[1], divs[2]), want):
-			out.append("building.gdshader HOUR_SHARE divides by %s, the Evening is %s" % [divs, want])
+		out.append("building.gdshader has no #define HOUR_SHARE")
+	elif define.get_string(1).strip_edges().replace("(", "").replace(")", "").strip_edges() != "night_hours":
+		out.append("building.gdshader defines HOUR_SHARE as `%s`, not the night_hours global" % define.get_string(1).strip_edges())
+	# A share divided by a number, or the Evening's three values in a row (as divisors or a vector).
+	var divided := RegEx.create_from_string("\\bnight_share\\b[^;\\n]*/\\s*[0-9.]|[0-9.]\\s*/\\s*[^;\\n]*\\bnight_share\\b")
+	var parts: PackedStringArray = []
+	for i in 3:
+		parts.append("(?:1\\.0\\s*/\\s*)?" + _num_re(want[i]))
+	var row := RegEx.create_from_string("(?<![0-9.])" + "\\s*,\\s*".join(parts) + "(?![0-9])")
+	for n: String in shaders:
+		var code := _shader_code(shaders[n])
+		if divided.search(code) != null:
+			out.append("%s divides night_share by a number: read the night_hours global" % n)
+		if row.search(code) != null:
+			out.append("%s writes the Evening's shares %s: read night_hours (NightLook.hours)" % [n, want])
+	var first := RegEx.create_from_string("var\\s+night_share\\s*(?::\\s*\\w+\\s*)?:?=\\s*([^\\n]*)").search(_gd_code(tod_text))
+	var init := first.get_string(1).strip_edges() if first != null else ""
+	if init != "NightLook.PHASES[NightLook.EVENING]":
+		out.append("time_of_day.gd's first night_share is `%s`, not NightLook.PHASES[NightLook.EVENING]" % init)
 	if not _near3(Vector3(project_share.x, project_share.y, project_share.z), want):
 		out.append("project.godot night_share default %s is not the Evening %s" % [project_share, want])
-	var first := RegEx.create_from_string("var\\s+night_share\\s*:?=\\s*Vector4\\(([^)]*)\\)").search(tod_text)
-	var v := _floats(first.get_string(1)) if first != null else PackedFloat64Array()
-	if v.size() < 3 or not _near3(Vector3(v[0], v[1], v[2]), want):
-		out.append("time_of_day.gd's first night_share %s is not the Evening %s" % [v, want])
+	if not project_hours.is_equal_approx(Vector4(1, 1, 1, 0)):
+		out.append("project.godot night_hours default %s is not (1, 1, 1, 0), the Evening's hours" % project_hours)
+	if not NightLook.hours(evening).is_equal_approx(Vector4(1, 1, 1, 0)):
+		out.append("NightLook.hours of the Evening is %s, not (1, 1, 1, 0)" % NightLook.hours(evening))
 	return out
 
 
 ## c. Every `--night-share=a,b,c` in the sheet tools is one of the phases; closeups' `dead` row is
-## the Dead of night (PR 4 makes the rows name their phase; until then the numbers are copies).
+## the Dead of night, NightLook.DEAD (PR 4 makes the rows name their phase; until then the numbers
+## are copies).
 func sheet_problems(sheets: Dictionary, phases: Array) -> PackedStringArray:
 	var out: PackedStringArray = []
 	var re := RegEx.create_from_string("--night-share=([0-9.]+),([0-9.]+),([0-9.]+)")
@@ -169,9 +192,9 @@ func sheet_problems(sheets: Dictionary, phases: Array) -> PackedStringArray:
 				if _near3(got, Vector3(p.x, p.y, p.z)):
 					row = i
 			if row < 0:
-				out.append("tools/%s passes --night-share=%s, no NIGHT_PHASES row" % [f, m.get_string(0).get_slice("=", 1)])
-			elif f == "closeups.sh" and line.strip_edges().begins_with("dead)") and row != 3:
-				out.append("tools/closeups.sh's dead row is NIGHT_PHASES[%d], not the Dead of night [3]" % row)
+				out.append("tools/%s passes --night-share=%s, no NightLook.PHASES row" % [f, m.get_string(0).get_slice("=", 1)])
+			elif f == "closeups.sh" and line.strip_edges().begins_with("dead)") and row != NightLook.DEAD:
+				out.append("tools/closeups.sh's dead row is NightLook.PHASES[%d], not the Dead of night [%d]" % [row, NightLook.DEAD])
 	return out
 
 
@@ -277,30 +300,58 @@ func sky_problems(shaders: Dictionary, sky: Vector3, exceptions: Dictionary) -> 
 		if exceptions.has(n):
 			continue
 		if re.search(_shader_code(shaders[n])) != null:
-			out.append("%s copies the Night sky colour vec3(%s, %s, %s): read the sky_colour global (a night_sky global comes in audit PR 2)" % [n, String.num(sky.x, 4), String.num(sky.y, 4), String.num(sky.z, 4)])
+			out.append("%s copies the Night sky colour vec3(%s, %s, %s): read the night_sky global (linear) or sky_colour" % [n, String.num(sky.x, 4), String.num(sky.y, 4), String.num(sky.z, 4)])
 	return out
 
 
-## g. The lamps' colour families in night.gdshaderinc (`inc`) and map_builder.gd (`builder`).
-func lamp_problems(inc: String, builder: String) -> PackedStringArray:
+## f. project.godot's `night_sky` default (`project_sky`) is the base Night look's sky made linear,
+## what time_of_day.gd writes for the "classic" and every grade that keeps the Night's sky.
+func sky_default_problems(sky: Vector3, project_sky: Vector3) -> PackedStringArray:
+	var l := Color(sky.x, sky.y, sky.z).srgb_to_linear()
+	var want := Vector3(l.r, l.g, l.b)
+	if project_sky.distance_to(want) > 1e-4:
+		return PackedStringArray(["project.godot night_sky default %s is not the Night sky %s made linear %s" % [project_sky, sky, want]])
+	return PackedStringArray()
+
+
+## g. The street lamps' colours: night.gdshaderinc's three constants (`inc`) equal `table`'s (name ->
+## Vector3, NightLook's), map_builder.gd (`builder`) takes WARM_GLOW and LED_GLOW from NightLook,
+## and every colour keeps its family (warm r >= g >= b, LED cool b >= g >= r).
+func lamp_problems(inc: String, builder: String, table: Dictionary) -> PackedStringArray:
 	var out: PackedStringArray = []
-	var want := {
-		"STREET_WARM": [inc, "const\\s+vec3\\s+STREET_WARM\\s*=\\s*vec3\\(([^)]*)\\)", true],
-		"STREET_WARM_POOL": [inc, "const\\s+vec3\\s+STREET_WARM_POOL\\s*=\\s*vec3\\(([^)]*)\\)", true],
-		"LED": [inc, "const\\s+vec3\\s+LED\\s*=\\s*vec3\\(([^)]*)\\)", false],
-		"WARM_GLOW": [builder, "const\\s+WARM_GLOW\\s*:?=\\s*Color\\(([^)]*)\\)", true],
-		"LED_GLOW": [builder, "const\\s+LED_GLOW\\s*:?=\\s*Color\\(([^)]*)\\)", false],
-	}
-	for k: String in want:
-		var row: Array = want[k]
-		var m := RegEx.create_from_string(row[1]).search(row[0])
+	var code := _shader_code(inc)
+	for k: String in ["STREET_WARM", "STREET_WARM_POOL", "LED"]:
+		var m := RegEx.create_from_string("const\\s+vec3\\s+%s\\s*=\\s*vec3\\(([^)]*)\\)" % k).search(code)
 		var c := _floats(m.get_string(1)) if m != null else PackedFloat64Array()
-		if c.size() < 3:
-			out.append("lamp colour %s not found" % k)
-		elif row[2] and not (c[0] >= c[1] and c[1] >= c[2]):
-			out.append("lamp colour %s %s is not warm (r >= g >= b)" % [k, c])
-		elif not row[2] and not (c[2] >= c[1] and c[1] >= c[0]):
-			out.append("lamp colour %s %s is not cool (b >= g >= r)" % [k, c])
+		var want: Vector3 = table.get(k, Vector3(-1, -1, -1))
+		if c.size() != 3:
+			out.append("night.gdshaderinc lamp colour %s not found" % k)
+		elif not _near3(Vector3(c[0], c[1], c[2]), want):
+			out.append("night.gdshaderinc %s is vec3(%s), NightLook.%s is %s: change both (the table is the source)" % [k, ", ".join(Array(c).map(func(x: float) -> String: return String.num(x, 4))), k, want])
+	var b := _gd_code(builder)
+	for k: String in ["WARM_GLOW", "LED_GLOW"]:
+		if RegEx.create_from_string("(?m)^const\\s+%s\\s*(:\\s*\\w+\\s*)?:?=\\s*NightLook\\.%s\\s*$" % [k, k]).search(b) == null:
+			out.append("map_builder.gd's %s is not NightLook.%s" % [k, k])
+	for k: String in table:
+		var v: Vector3 = table[k]
+		var warm := not k.begins_with("LED")
+		if warm and not (v.x >= v.y and v.y >= v.z):
+			out.append("lamp colour %s %s is not warm (r >= g >= b)" % [k, v])
+		elif not warm and not (v.z >= v.y and v.y >= v.x):
+			out.append("lamp colour %s %s is not cool (b >= g >= r)" % [k, v])
+	return out
+
+
+## g. NightLook's lamp colours by name, as Vector3 (the glows' alpha is the halo's brightness).
+static func _lamp_table() -> Dictionary:
+	var out := {
+		"STREET_WARM": NightLook.STREET_WARM,
+		"STREET_WARM_POOL": NightLook.STREET_WARM_POOL,
+		"LED": NightLook.LED,
+	}
+	for k: String in ["WARM_GLOW", "LED_GLOW"]:
+		var c: Color = NightLook.WARM_GLOW if k == "WARM_GLOW" else NightLook.LED_GLOW
+		out[k] = Vector3(c.r, c.g, c.b)
 	return out
 
 
@@ -311,7 +362,7 @@ func predicate_problems(texts: Dictionary, allowed: Dictionary) -> PackedStringA
 	for f: String in counts:
 		var limit: int = allowed.get(f, 0)
 		if counts[f] > limit:
-			out.append("%s tests lights_on against a number on %d lines (allowed %d): use the shared predicate (tod.lit() / is_night(), coming in audit PR 3)" % [f, counts[f], limit])
+			out.append("%s tests lights_on against a number or as a truth value on %d lines (allowed %d): ask tod.lit() (the lights are on) or tod.is_night() (night for a game rule)" % [f, counts[f], limit])
 		elif counts[f] < limit:
 			_notes.append("%s has %d lights_on tests, PREDICATES allows %d: lower it" % [f, counts[f], limit])
 	for f: String in allowed:
@@ -320,32 +371,45 @@ func predicate_problems(texts: Dictionary, allowed: Dictionary) -> PackedStringA
 	return out
 
 
-## h. {script: lines comparing lights_on with a number}, comments left out.
+## h. {script: lines testing lights_on}, comments left out: compared with a number (`lights_on >
+## 0.5`, `0.01 > x.lights_on`), or taken as a truth value (`not tod.lights_on`, `!tod.lights_on`,
+## `bool(tod.lights_on)`, `if tod.lights_on:`, `and tod.lights_on` at the end of a test). Reading
+## the number (`car.lights = tod.lights_on`, `hud.set_night(tod.lights_on)`) is not a test.
 func predicate_counts(texts: Dictionary) -> Dictionary:
 	var re := RegEx.create_from_string("lights_on\\)?\\s*(<=|>=|<|>|==|!=)\\s*-?\\.?[0-9]|[0-9]\\s*(<=|>=|<|>|==|!=)\\s*[\\w.(]*lights_on\\b")
+	var truth := RegEx.create_from_string("(\\bnot\\s+|!\\s*|\\bbool\\(\\s*)[\\w.]*\\blights_on\\b(?!\\s*[<>=!(])|\\b(if|elif|while|and|or)\\s+[\\w.]*\\blights_on\\b\\s*(:|$|\\)|\\band\\b|\\bor\\b)")
 	var out := {}
 	for f: String in texts:
 		var n := 0
 		for line: String in _gd_code(texts[f]).split("\n"):
-			if re.search(line) != null:
+			if re.search(line) != null or truth.search(line) != null:
 				n += 1
 		if n > 0:
 			out[f] = n
 	return out
 
 
-## Breaks each rule on made-up text and fails the check if one stays quiet (b, c and f by the
-## brief; a and h too).
+## Breaks each rule on made-up text and fails the check if one stays quiet (a, b, c, f, g and h; e
+## by its own cases).
 func _selftest() -> void:
 	var ev := Vector4(0.55, 0.3, 0.8, 0.08)
-	var shader := "#define HOUR_SHARE (night_share * vec4(1.0 / 0.55, 1.0 / 0.3, 1.0 / 0.8, 0.0))\n"
-	var tod := "var night_share := Vector4(0.55, 0.3, 0.8, 0.0)\n"
+	var shader := "#define HOUR_SHARE night_hours\nfloat k = 0.42 * HOUR_SHARE.y;\n"
+	var tod := "var night_share: Vector4 = NightLook.PHASES[NightLook.EVENING]\n"
 	var proj := Vector4(0.55, 0.3, 0.8, 0.0)
+	var hrs := Vector4(1, 1, 1, 0)
+	var old := "#define HOUR_SHARE (night_share * vec4(1.0 / 0.55, 1.0 / 0.3, 1.0 / 0.8, 0.0))\n"
+	var b := func(sh: Dictionary, p: Vector4, h: Vector4, t: String) -> bool:
+		return not evening_problems(ev, sh, p, h, t).is_empty()
 	var cases := {
-		"b passes": evening_problems(ev, shader, proj, tod).is_empty(),
-		"b divisor": not evening_problems(ev, shader.replace("1.0 / 0.3", "1.0 / 0.35"), proj, tod).is_empty(),
-		"b project": not evening_problems(ev, shader, Vector4(0.5, 0.3, 0.8, 0.0), tod).is_empty(),
-		"b var": not evening_problems(ev, shader, proj, tod.replace("0.8", "0.7")).is_empty(),
+		"b passes": not b.call({"building.gdshader": shader}, proj, hrs, tod),
+		"b old macro": b.call({"building.gdshader": old}, proj, hrs, tod),
+		"b no macro": b.call({"building.gdshader": "float k = night_hours.y;\n"}, proj, hrs, tod),
+		"b divided": b.call({"building.gdshader": shader, "x.gdshader": "float w = night_share.y / 0.3;\n"}, proj, hrs, tod),
+		"b row": b.call({"building.gdshader": shader, "x.gdshaderinc": "const vec3 EV = vec3(0.55, .30, 0.8);\n"}, proj, hrs, tod),
+		"b row comment": not b.call({"building.gdshader": shader + "// was 1.0 / 0.55, 1.0 / 0.3, 1.0 / 0.8\n"}, proj, hrs, tod),
+		"b project": b.call({"building.gdshader": shader}, Vector4(0.5, 0.3, 0.8, 0.0), hrs, tod),
+		"b hours default": b.call({"building.gdshader": shader}, proj, Vector4(1, 1, 1, 1), tod),
+		"b var": b.call({"building.gdshader": shader}, proj, hrs, "var night_share := Vector4(0.55, 0.3, 0.8, 0.0)\n"),
 	}
 	var phases := [Vector4(0.35, 0.6, 0.9, 0.1), ev, Vector4(0.25, 0.1, 0.4, 0.05), Vector4(0.06, 0.03, 0.15, 0.03)]
 	var sh := "\t\tdead) print -r -- \"--time=night --night-share=0.06,0.03,0.15\" ;;\n"
@@ -357,20 +421,63 @@ func _selftest() -> void:
 	cases["f fires"] = not sky_problems({"x.gdshader": lit}, sky, {}).is_empty()
 	cases["f exception"] = sky_problems({"x.gdshader": lit}, sky, {"x.gdshader": "PR 2"}).is_empty()
 	cases["f comment"] = sky_problems({"x.gdshader": "// " + lit}, sky, {}).is_empty()
+	var lin := Color(0.12, 0.13, 0.32).srgb_to_linear()
+	cases["f default passes"] = sky_default_problems(sky, Vector3(lin.r, lin.g, lin.b)).is_empty()
+	cases["f default sRGB"] = not sky_default_problems(sky, sky).is_empty()
+	var set_all := ""
+	for g: String in GLOBALS:
+		set_all += "RenderingServer.global_shader_parameter_set(" + "\"%s\", x)\n" % g
 	var call := "RenderingServer.global_shader_parameter_set(" + "\"lights_on\", 1.0)\n"
-	cases["a fires"] = not writer_problems({"res://scripts/x.gd": call}, TOD_PATH).is_empty()
-	cases["a owner"] = writer_problems({TOD_PATH: call}, TOD_PATH).is_empty()
+	cases["a fires"] = not writer_problems({"res://scripts/x.gd": call, TOD_PATH: set_all}, TOD_PATH).is_empty()
+	cases["a owner"] = writer_problems({TOD_PATH: set_all}, TOD_PATH).is_empty()
+	cases["a owner misses one"] = not writer_problems({TOD_PATH: set_all.replace("\"night_sky\"", "\"edge_haze\"")}, TOD_PATH).is_empty()
+	var table := {"STREET_WARM": Vector3(1.0, 0.7, 0.42), "STREET_WARM_POOL": Vector3(1.0, 0.72, 0.44),
+			"LED": Vector3(0.62, 0.74, 1.0), "WARM_GLOW": Vector3(1.0, 0.76, 0.5), "LED_GLOW": Vector3(0.72, 0.82, 1.0)}
+	var inc := "const vec3 STREET_WARM = vec3(1.0, 0.7, 0.42);\nconst vec3 LED = vec3(0.62, 0.74, 1.0);\nconst vec3 STREET_WARM_POOL = vec3(1.0, 0.72, 0.44);\n"
+	var bld := "const WARM_GLOW := NightLook.WARM_GLOW\nconst LED_GLOW := NightLook.LED_GLOW\n"
+	cases["g passes"] = lamp_problems(inc, bld, table).is_empty()
+	cases["g shader drifts"] = not lamp_problems(inc.replace("0.72, 0.44", "0.72, 0.45"), bld, table).is_empty()
+	cases["g builder copy"] = not lamp_problems(inc, bld.replace("NightLook.LED_GLOW", "Color(0.72, 0.82, 1.0, 0.5)"), table).is_empty()
+	var cold := table.duplicate()
+	cold["WARM_GLOW"] = Vector3(0.5, 0.76, 1.0)
+	cases["g family"] = not lamp_problems(inc, bld, cold).is_empty()
 	var pred := "\tif tod.lights_on " + "> 0.2:\n"
 	cases["h fires"] = not predicate_problems({"x.gd": pred}, {}).is_empty()
 	cases["h allowed"] = predicate_problems({"x.gd": pred + "\t# lights_on " + "> 0\n"}, {"x.gd": 1}).is_empty()
+	for t: String in ["\tf = a and not tod.lights_" + "on and b\n", "\tif !tod.lights_" + "on:\n",
+			"\treturn bool(tod.lights_" + "on)\n", "\tif tod.lights_" + "on:\n", "\treturn x != null and tod.lights_" + "on\n"]:
+		cases["h truthiness: " + t.strip_edges()] = not predicate_problems({"x.gd": t}, {}).is_empty()
+	for t: String in ["\tcar.lights = tod.lights_" + "on\n", "\thud.set_night(tod.lights_" + "on)\n",
+			"\treturn tod != null and tod.lit()\n", "\tvar k := tod.lights_" + "on * 2.0\n"]:
+		cases["h reads: " + t.strip_edges()] = predicate_problems({"x.gd": t}, {}).is_empty()
 	var win := "// the windows\nvoid fragment() {\n\tfloat on = step(0.5, hash12(c));\n\tE = w * on * lights_on;\n}\n"
 	cases["e fires"] = not window_problems({"x.gdshader": win}, {}, []).is_empty()
 	cases["e clock"] = window_problems({"x.gdshader": win.replace("hash12(c)", "hash12(c) * night_share.x")}, {}, []).is_empty()
+	cases["e hours"] = window_problems({"x.gdshader": win.replace("hash12(c)", "hash12(c) * night_hours.x")}, {}, []).is_empty()
 	var saved := _notes.duplicate()
 	for k: String in cases:
 		if not cases[k]:
 			_fails.append("selftest: %s" % k)
 	_notes = saved
+
+
+## A [shader_globals] default from project.godot, or a value no check accepts when it is missing.
+func _project_global(name: String, type: int) -> Variant:
+	var v: Variant = ProjectSettings.get_setting("shader_globals/" + name)
+	if v is Dictionary:
+		v = (v as Dictionary).get("value")
+	if typeof(v) != type:
+		_fails.append("project.godot [shader_globals] %s has no %s value" % [name, type_string(type)])
+		return Vector4(-1, -1, -1, -1) if type == TYPE_VECTOR4 else Vector3(-1, -1, -1)
+	return v
+
+
+## A regex for `x` as a shader may write it: 0.3 also as .3 or 0.30.
+static func _num_re(x: float) -> String:
+	var s := String.num(x, 4)
+	if s.begins_with("0."):
+		return "0?\\." + s.substr(2) + "0*"
+	return s.replace(".", "\\.") + ("0*" if s.contains(".") else "(?:\\.0*)?")
 
 
 static func _near3(a: Vector3, b: Vector3) -> bool:

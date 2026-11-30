@@ -10,7 +10,15 @@ Usage: python3 -I tools/check_architecture.py [--root=DIR | --selftest]
    alone does stays with it (BOUNDARIES; comments and strings do not count). The tree's pause
    (step `pause`), the command line (step `devflags`) and the checks' private fakes (step
    `fakes`) have their own steps.
-3. Ratchets (RATCHETS): a count that may go down, not up. An exact one fails above its number
+3. Worker-unsafe calls (WORKER_CALL): a sector's build runs on the streamer's worker thread
+   (sector_streamer.gd `_thread`) while the main thread may wait for it (`_join_worker`); `load(`,
+   `ResourceLoader.load`, `surface_get_arrays`, `get_image()` and `get_faces()` wait for the main
+   thread there, and the two wait for each other for ever (the Palace hang, #1100 -> #1165). In
+   the sector build scripts (WORKER_SCRIPTS) such a call is allowed only inside a function named
+   in game/tools/worker_main_thread.json, which runs on the main thread at setup and fills a cache
+   the worker then reads. An entry whose function is gone fails too, so the list stays true.
+   Entries with a `site` are the sites check_worker_build.gd builds on a worker (its SITES).
+4. Ratchets (RATCHETS): a count that may go down, not up. An exact one fails above its number
    and warns below it, so the pull request that lowers it writes the new number here (the warning
    does not hold up another lane's change). A band (main.gd's size) has room above the measured
    count for the feature changes that land meanwhile; only a structural change lowers its number.
@@ -53,6 +61,43 @@ BOUNDARIES = [
         {"activity.gd", "missions.gd", "activities.gd"}),
 ]
 
+# The scripts whose code a sector's build runs on the streamer's worker, and the calls that wait for
+# the main thread there (comments and strings blanked; `preload` is compile time and passes).
+WORKER_SCRIPTS = {"landmarks.gd", "facade_kit.gd", "city_barriers.gd", "house_types.gd", "map_builder.gd"}
+WORKER_CALL = re.compile(r"(?<![\w.])load\s*\(|\bResourceLoader\.load\s*\(|\b(?:surface_get_arrays|get_image|get_faces)\s*\(")
+WORKER_LIST = "game/tools/worker_main_thread.json"
+# A write into the save outside its owner (TD-17): `wallet.<field>[...] = / += ...`, or a call that
+# changes the field's dictionary or array in place. Reads, comparisons and `wallet.save()` pass.
+WALLET_WRITE = re.compile(r"\bwallet\.[A-Za-z_]\w*(?:\s*\[[^\]\n]*\])*\s*(?:(?:[-+*/%|&^]|<<|>>)?=(?!=)|\.(?:"
+        r"erase|clear|merge|append|append_array|push_back|push_front|pop_back|pop_front|pop_at|insert|remove_at|"
+        r"sort|sort_custom|shuffle|fill|resize|assign)\s*\()")
+
+
+def worker_script(rel: str) -> bool:
+    """Whether a sector's build runs this script's code on the worker."""
+    return rel in WORKER_SCRIPTS or rel.startswith("landmarks/")
+
+
+def functions_at(code: str) -> list[tuple[int, str]]:
+    """(offset, name) of each top-level `func` in the code, in order."""
+    return [(m.start(), m.group(1)) for m in re.finditer(r"^(?:static )?func ([A-Za-z0-9_]+)", code, re.M)]
+
+
+def function_around(code: str, at: int) -> str:
+    """The top-level function whose body holds offset `at` of the code (comments and strings blanked):
+    the nearest line before it that starts at column 0 is its `func` line; "" when that line is
+    anything else (a `var`, a `const`: the script's own setup)."""
+    i = code.rfind("\n", 0, at) + 1
+    while True:
+        line = code[i:code.find("\n", i) if code.find("\n", i) >= 0 else len(code)]
+        if line[:1] not in ("", " ", "\t"):
+            m = re.match(r"(?:static )?func ([A-Za-z0-9_]+)", line)
+            return m.group(1) if m else ""
+        if i == 0:
+            return ""
+        i = code.rfind("\n", 0, i - 1) + 1
+
+
 # Ratchets: name -> (ceiling, kind). `exact`: the measured count; `band`: the measured count plus
 # room. The 25 changes to main.gd from 2026-11-13 (#688) to 2026-11-15 (#810), the three structural
 # ones (#733, #781, #798) aside, added 431 lines, 18 functions, 97 `_build_*` lines and 4 flag reads
@@ -71,6 +116,11 @@ RATCHETS = {
     "main.gd activities.add outside _add": (0, "exact"),
     "hud.card_pressed listeners": (2, "exact"),  # story_quests.gd, first10.gd (TD-16)
     "Polish literals outside sign scripts": (1125, "band"),  # 1,105 + 20 (TD-19: spoken lines go to dialogue.json)
+    # TD-17 (architecture audit H1, 2026-11-30): 43 on 2026-11-12 (dictionaries only), 76 of that kind
+    # on 38754de; with plain fields (`wallet.zl +=`, 25) and in-place calls (`.erase(`, 9): 110 on 54d0e72.
+    # A section with get/set/bump (wave 3) lowers it.
+    "wallet writes outside wallet.gd": (110, "exact"),
+    "wallet.gd public vars": (43, "exact"),  # top-level `var` without `_` (45 with _extra and _saved_frame)
 }
 
 
@@ -142,11 +192,20 @@ def build_lines(code: str) -> int:
     return total
 
 
-@functools.lru_cache(maxsize=None)  # the selftest checks the same scripts 24 times
-def script_facts(rel: str, text: str) -> tuple[tuple[str, ...], tuple[tuple[str, int], ...]]:
-    """One script's boundary problems, and what it adds to the ratchets' counts."""
+@functools.lru_cache(maxsize=None)  # the selftest checks the same scripts 40 times
+def script_facts(rel: str, text: str, main_thread: frozenset = frozenset()) -> tuple[tuple[str, ...], tuple[tuple[str, int], ...]]:
+    """One script's boundary problems, and what it adds to the ratchets' counts. `main_thread` holds
+    the (script, function) pairs allowed a worker-unsafe call."""
     nocomment, code, strings = blank(text)
     found = []
+    if worker_script(rel):
+        for m in WORKER_CALL.finditer(code):
+            inside = function_around(code, m.start())
+            if (rel, inside) not in main_thread:
+                line = code.count("\n", 0, m.start()) + 1
+                where = f"in {inside}()" if inside else "outside any function"
+                found.append(f"a worker-unsafe call ({m.group(0).strip(' (')}) in sector build code {where}, "
+                        f"not in {WORKER_LIST}: game/scripts/{rel}:{line}")
     for name, pattern, on_strings, allowed in BOUNDARIES:
         if rel in allowed:
             continue
@@ -156,6 +215,10 @@ def script_facts(rel: str, text: str) -> tuple[tuple[str, ...], tuple[tuple[str,
     own = {"hud.card_pressed listeners": len(re.findall(r"\bcard_pressed\.connect\s*\(", code))}
     sign = rel in SIGN_SCRIPTS or rel.startswith("landmarks/") or re.search(
             r'^extends\s+"res://scripts/place\.gd"', text, re.M) is not None
+    if rel == "wallet.gd":
+        own["wallet.gd public vars"] = len(re.findall(r"^(?:static )?var [A-Za-z]", code, re.M))
+    else:
+        own["wallet writes outside wallet.gd"] = len(WALLET_WRITE.findall(code))
     if not sign:
         own["Polish literals outside sign scripts"] = sum(1 for _, s in strings if POLISH.search(s))
     if rel == "main.gd":
@@ -197,10 +260,30 @@ def run(root: pathlib.Path) -> tuple[list[str], list[str], dict, int]:
             if not (arch / link).exists():
                 problems.append(f"docs/architecture/{page.name} links to missing {link}")
 
+    # 3. The worker list: each entry's function must still be there.
+    main_thread: set[tuple[str, str]] = set()
+    listed = root / WORKER_LIST
+    try:
+        import json
+        entries = json.loads(listed.read_text(encoding="utf-8"))["main_thread"]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        problems.append(f"{WORKER_LIST} unreadable: {e}")
+        entries = []
+    for e in entries:
+        rel, fn = str(e.get("script", "")), str(e.get("func", ""))
+        path = scripts_dir / rel
+        if not worker_script(rel):
+            problems.append(f"{WORKER_LIST}: {rel} is not a sector build script (WORKER_SCRIPTS)")
+        elif not path.exists() or fn not in [n for _, n in functions_at(blank(path.read_text(encoding="utf-8"))[1])]:
+            problems.append(f"{WORKER_LIST}: no func {fn} in game/scripts/{rel} (renamed or gone: fix the list)")
+        elif not str(e.get("why", "")).strip():
+            problems.append(f"{WORKER_LIST}: {rel} {fn} says no `why` (where it runs on the main thread)")
+        main_thread.add((rel, fn))
+
     # 2. Boundaries, and the counts the ratchets read, in one pass over the scripts.
     counts = dict.fromkeys(RATCHETS, 0)
     for rel in scripts:
-        found, own = script_facts(rel, (scripts_dir / rel).read_text(encoding="utf-8"))
+        found, own = script_facts(rel, (scripts_dir / rel).read_text(encoding="utf-8"), frozenset(main_thread))
         problems.extend(found)
         for k, v in own:
             counts[k] += v
@@ -215,7 +298,7 @@ def run(root: pathlib.Path) -> tuple[list[str], list[str], dict, int]:
                 if not value.strip().strip('"').lstrip("*").startswith("res://addons/"):
                     problems.append(f"an autoload of the game's own: game/project.godot [autoload] {name.strip()}")
 
-    # 3. Ratchets.
+    # 4. Ratchets.
     for name, (ceiling, kind) in RATCHETS.items():
         n = counts[name]
         if n > ceiling:
@@ -238,6 +321,8 @@ def selftest() -> int:
         shutil.copytree(ROOT / "game" / "scripts", tmp / "game" / "scripts", ignore=shutil.ignore_patterns("*.uid"))
         shutil.copytree(ROOT / "docs" / "architecture", tmp / "docs" / "architecture")
         shutil.copy(ROOT / "game" / "project.godot", tmp / "game" / "project.godot")
+        (tmp / WORKER_LIST).parent.mkdir(parents=True)
+        shutil.copy(ROOT / WORKER_LIST, tmp / WORKER_LIST)
         problems, base_warns, base, _ = run(tmp)
         failed = [f"the copy itself: {p}" for p in problems]
         scripts = tmp / "game" / "scripts"
@@ -292,6 +377,31 @@ def selftest() -> int:
             ("../project.godot", "\n[autoload]\n\nGame=\"*res://scripts/main.gd\"\n", "an autoload of the game's own"),
             ("../project.godot", "\n[autoload]\n\nTool=\"*res://addons/selftest/tool.gd\"\n", ""),
             ("", "under", "WARN"),  # an exact ratchet whose number is above the count
+            # The worker rule: each call in a build script outside the list, then what passes.
+            ("facade_kit.gd", "\nfunc _selftest() -> void:\n\tvar m = load(\"res://x.tres\")\n", "a worker-unsafe call (load)"),
+            (landmark, "\nfunc _selftest() -> void:\n\tvar m = ResourceLoader.load(\"res://x.tres\")\n",
+                "a worker-unsafe call (ResourceLoader.load)"),
+            ("map_builder.gd", "\nfunc _selftest(m: ArrayMesh) -> Array:\n\treturn m.surface_get_arrays(0)\n",
+                "a worker-unsafe call (surface_get_arrays)"),
+            ("city_barriers.gd", "\nfunc _selftest(t: Texture2D) -> Image:\n\treturn t.get_image()\n", "a worker-unsafe call (get_image)"),
+            ("house_types.gd", "\nfunc _selftest(m: Mesh) -> PackedVector3Array:\n\treturn m.get_faces()\n", "a worker-unsafe call (get_faces)"),
+            ("landmarks.gd", "\nvar _selftest_res = load(\"res://x.tres\")\n", "a worker-unsafe call (load) in sector build code outside"),
+            ("facade_kit.gd", "\n# load(\"res://x.tres\") in a comment\nconst _SELFTEST := preload(\"res://scripts/gpu_quirks.gd\")\n"
+                "func _selftest(r) -> void:\n\tr.load(\"x\")\n\tprint(\"surface_get_arrays(0)\")\n", ""),
+            ("map_builder.gd", "\nfunc set_tree_detail_selftest() -> void:\n\tpass\n", ""),
+            ("hud.gd", "\nfunc _selftest(m: ArrayMesh) -> Array:\n\treturn m.surface_get_arrays(0)\n", ""),
+            ("../tools/worker_main_thread.json", "a gone func", "game/tools/worker_main_thread.json: no func _selftest_gone"),
+            ("../tools/worker_main_thread.json", "no why", "game/tools/worker_main_thread.json: map_builder.gd _make_shared says no `why`"),
+            # The wallet ratchets: one write of each kind over the number, and what passes.
+            ("hud.gd", "\nfunc _selftest(wallet) -> void:\n\twallet.jobs[\"x\"] = 1\n", "ratchet wallet writes outside"),
+            ("hud.gd", "\nfunc _selftest(wallet) -> void:\n\twallet.zl += 5\n", "ratchet wallet writes outside"),
+            ("hud.gd", "\nfunc _selftest(main) -> void:\n\tmain.wallet.best[\"a\"][\"b\"] = 1\n", "ratchet wallet writes outside"),
+            ("hud.gd", "\nfunc _selftest(wallet) -> void:\n\twallet.eggs.erase(\"x\")\n", "ratchet wallet writes outside"),
+            ("hud.gd", "\nfunc _selftest(wallet) -> bool:\n\tvar a = wallet.zl >= 5 and wallet.jobs[\"x\"] == 1 and wallet.zl != 2\n"
+                "\twallet.save()\n\t# wallet.zl = 0\n\tself._wallet.size = Vector2.ZERO\n\treturn a\n", "same wallet writes outside wallet.gd"),
+            ("wallet.gd", "\nfunc _selftest() -> void:\n\tjobs[\"x\"] = 1\n", "same wallet writes outside wallet.gd"),
+            ("wallet.gd", "\nvar selftest_field := 0\n", "ratchet wallet.gd public vars"),
+            ("wallet.gd", "\nvar _selftest_field := 0\n", "same wallet.gd public vars"),
         ]
         for rel, change, want in cases:
             if change == "under":
@@ -303,7 +413,15 @@ def selftest() -> int:
             else:
                 path = scripts / rel
                 old = path.read_text(encoding="utf-8") if path.exists() else None
-                path.write_text((old or "") + change, encoding="utf-8")
+                if change == "a gone func":
+                    new = old.replace('"main_thread": [', '"main_thread": [\n\t\t{"script": "map_builder.gd", '
+                            '"func": "_selftest_gone", "why": "a renamed function"},')
+                elif change == "no why":
+                    new = re.sub(r'("func": "_make_shared",\s*"why": )"[^"]*"', r'\1""', old)
+                else:
+                    new = (old or "") + change
+                assert new != old, f"selftest case {rel} {change[:30]!r} changed nothing"
+                path.write_text(new, encoding="utf-8")
                 problems, warns, counts, _ = run(tmp)
                 if old is None:
                     path.unlink()
@@ -342,7 +460,7 @@ def main() -> int:
     problems, warns, counts, nscripts = run(root)
     shown = ", ".join(f"{k} {counts[k]:,}/{RATCHETS[k][0]:,}" for k in RATCHETS)
     print(f"check_architecture counts: {nscripts} scripts, {len(PAGES)} pages, "
-            f"{len(BOUNDARIES) + 1} boundaries at zero, ratchets {shown}")
+            f"{len(BOUNDARIES) + 2} boundaries at zero, ratchets {shown}")
     if problems:
         for p in problems:
             print(f"check_architecture: {p}")

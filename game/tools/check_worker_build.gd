@@ -8,20 +8,24 @@ extends SceneTree
 ##
 ## This check builds the sectors that hold the sites read from files (the Palace's glb) on a
 ## second thread while the main thread only sleeps, as `_join_worker` does: each build must end
-## within the deadline. Prints `check_worker_build: OK`, else the sector and exit 1. From the map
-## index alone, ~40 s.
+## within the deadline. The sites come from game/tools/worker_main_thread.json (the entries with a
+## `site`), the same list tools/check_architecture.py holds every sector build script to. Prints
+## `check_worker_build: OK`, else the sector and exit 1. From the map index alone, ~40 s.
 ##   godot --headless --path game --script res://tools/check_worker_build.gd [-- --seconds=S]
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const INDEX_JSON := "res://map/index.json"
-## The sites whose build reads a file; each one's sectors are built on the worker.
-const SITES := ["palace"]
+## The functions allowed to read a file or a mesh in sector build code (tools/check_architecture.py's
+## worker rule); an entry with a `site` names a site whose build reads what such a function cached.
+const WORKER_LIST := "res://tools/worker_main_thread.json"
 ## A sector builds in ~15 s on one CI core; a stuck worker never ends.
 const SECONDS := 120.0
 
 var map: Node3D
 var seconds := SECONDS
+## The sites whose build reads a file, from WORKER_LIST; each one's sectors are built on the worker.
+var sites: Array[String] = []
 ## The glb's triangles in the cache after `setup_streamed`.
 var _glb_tris := 0
 
@@ -30,6 +34,11 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seconds="):
 			seconds = float(a.trim_prefix("--seconds="))
+	sites = worker_sites()
+	if sites.is_empty():
+		print("check_worker_build: no entry with a site in %s" % WORKER_LIST)
+		quit(1)
+		return
 	if not FileAccess.file_exists(INDEX_JSON):
 		print("check_worker_build: no map/index.json: run tools/setup_map.sh once")
 		quit(1)
@@ -39,21 +48,23 @@ func _initialize() -> void:
 	map.setup_streamed(JSON.parse_string(FileAccess.get_file_as_string(INDEX_JSON)), ShaderMaterial.new(), ShaderMaterial.new())
 	# A worker that finds no glb surfaces in the cache builds the code model and ends quickly, so
 	# a fast build alone would pass a silent fallback (audit, 2026-11-28): the cache must hold the
-	# glb that the Palace builds from, filled on this (the main) thread by `setup_streamed`.
-	if Landmarks.palace_source() == "code":
-		print("check_worker_build: the Palace builds from code (--palace= or AW_PALACE): nothing read from a file")
-		quit(1)
-		return
-	var path := Landmarks.palace_glb_path()
-	_glb_tris = _cached_tris(path)
-	if _glb_tris <= 0:
-		print("check_worker_build: setup_streamed left no surfaces of %s in the cache: every Palace sector would be the code model" % path)
-		quit(1)
-		return
-	print("check_worker_build: %s cached on the main thread, %d triangles" % [path, _glb_tris])
+	# glb that the Palace builds from, filled on this (the main) thread by `setup_streamed`. A new
+	# site in WORKER_LIST adds its own "was it cached" test here.
+	if "palace" in sites:
+		if Landmarks.palace_source() == "code":
+			print("check_worker_build: the Palace builds from code (--palace= or AW_PALACE): nothing read from a file")
+			quit(1)
+			return
+		var path := Landmarks.palace_glb_path()
+		_glb_tris = _cached_tris(path)
+		if _glb_tris <= 0:
+			print("check_worker_build: setup_streamed left no surfaces of %s in the cache: every Palace sector would be the code model" % path)
+			quit(1)
+			return
+		print("check_worker_build: %s cached on the main thread, %d triangles" % [path, _glb_tris])
 	var keys: Array[Vector2i] = []
 	for s: Dictionary in map._marks.sites:
-		if not str(s["key"]) in SITES:
+		if not str(s["key"]) in sites:
 			continue
 		var box: Rect2 = s["box"]
 		for c in [box.position, box.end, Vector2(box.position.x, box.end.y), Vector2(box.end.x, box.position.y)]:
@@ -61,7 +72,7 @@ func _initialize() -> void:
 			if not k in keys:
 				keys.append(k)
 	if keys.is_empty():
-		print("check_worker_build: none of %s in the map" % [SITES])
+		print("check_worker_build: none of %s in the map" % [sites])
 		quit(1)
 		return
 	for key in keys:
@@ -75,6 +86,18 @@ func _initialize() -> void:
 		print("check_worker_build: %s built on the worker in %d ms" % [MapBuilder.sector_name(key), ms])
 	print("check_worker_build: OK")
 	quit(0)
+
+
+## The `site` of each entry of WORKER_LIST that has one, in its order, each once.
+static func worker_sites() -> Array[String]:
+	var out: Array[String] = []
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(WORKER_LIST))
+	if not data is Dictionary or not data.get("main_thread") is Array:
+		return out
+	for e: Variant in data["main_thread"]:
+		if e is Dictionary and str(e.get("site", "")) != "" and not str(e["site"]) in out:
+			out.append(str(e["site"]))
+	return out
 
 
 ## The triangles of the cached surfaces of the glb at `path` (centre.gd `_glb_surfaces`, read

@@ -42,9 +42,11 @@ after the scale-up, so they stay sharp and need no 3D transparency.
 **Global shader uniforms** (project.godot `[shader_globals]`): `lights_on`, `daylight`,
 `night_share` (the night clock: the share of homes, work and shops windows lit now, by the hour
 and the weekday, time_of_day.gd `night_share_at`; a lit-window rule compares its rank with it),
-`sky_colour`, `wetness`, `rain`, `edge_haze`, the `city_*` maps and slots. `time_of_day.gd` and
+`night_hours` (that share over the Evening, 1 at 19:00-22:00: `building.gdshader`'s `HOUR_SHARE`),
+`sky_colour`, `night_sky` (the grade's night sky, linear, at every hour: the walls' sky lift), `wetness`, `rain`, `edge_haze`, the `city_*` maps and slots. `time_of_day.gd` and
 `weather.gd` write them; every city shader reads them. A new look that depends on the hour or the
-rain reads these, never its own copy. The night's globals, the layers that read them and the rules for a new light
+rain reads these, never its own copy; the night's numbers behind them are one table,
+`night_look.gd`. The night's globals, the layers that read them and the rules for a new light
 element: [night.md](night.md) (`check_night_sync`).
 
 ## 3. Quality: tiers and the governor
@@ -63,7 +65,7 @@ element: [night.md](night.md) (`check_night_sync`).
   Measure with `--probe` at 2868x1320 on the Mobile renderer.
 - **Scripts**: all systems about 1 ms a frame on the Mac at the spawn.
 - **Adreno shader budget**: the Android driver fails to link fragment shaders past a
-  control-flow ceiling. The lite building shader stands at 503 of 505 (2026-11-19; `check_shader_budget` prints the number, trust it over this line), and all 16 skin slots are taken (slot 1 went to Warsaw UNIT's Dragon Skin, `S_SCALES`). Prefer `step`, `mix`,
+  control-flow ceiling. The building shader (the lite copy differs only in its render mode) stands at 371 of 505 (`check_shader_budget`, 2026-11-30 on 54d0e72; the house types moved the facades to rows on 2026-11-26; the check prints the number, trust it over this line), and all 16 skin slots are taken (slot 1 went to Warsaw UNIT's Dragon Skin, `S_SCALES`). Prefer `step`, `mix`,
   ternaries and `all()`/`any()` over `if`; run `check_shader_budget.gd`. The next shader change to
   building must slim it first.
 - **Streaming**: a frame that loads a sector at most 33 ms; the main thread per frame at most 3 ms.

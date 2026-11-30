@@ -18,11 +18,21 @@ game/map/index.json + sectors/<i>_<j>.json             (derived, gitignored)
    │ godot --script res://tools/bake_city.gd (with a renderer, never --headless)
    ▼
 sectors/s_<i>_<j>.scn, proxies.scn, index.res, shared/*.res   (the prebuilt city)
+sectors/weights.json                   (each sector's nodes, pieces, bytes)
 ```
 
 - A fresh clone runs `tools/setup_map.sh` once (`--full` with the GUGiK raw data).
 - After any re-bake: the whole chain, then `python3 -I tools/check_map_data.py`. New counts only on
   purpose, recorded in that script and the archive's "Map data" together.
+- Sector weight (TD-42, verify step `sectorweight`, group smoke): `tools/check_sector_weight.py`
+  holds each prebuilt sector's nodes, own pieces and bytes against `tools/sector_weight.json`; a
+  sector more than 10 % heavier fails. A change that is heavier on purpose runs
+  `python3 -I tools/check_sector_weight.py --record` after the bake and commits the record with
+  its bench before/after; a lighter sector is a WARN until someone records it. No quiet raises:
+  the PR text names each sector over the limit and by how much. The band (+10 %) is never loosened;
+  if the CI bake and a local one differ, record from CI's bake. `tools/sector_weight.json` is a
+  conflict hotspot: on a conflict, take main's file, re-bake the merged tree and `--record` again,
+  never hand-merge the numbers.
 - Skill `bake-map` before editing any bake. Roads have their own system (skill `road-design`).
 - The last pass of `bake_osm.py` is `tools/object_types.py` (city objects plan step 5): each barrier
   line's type, class, hazard and height by setting are decided here, in the bake, never at run time;
@@ -113,6 +123,7 @@ preloads is loaded before the title can show (`check_boot` holds the list).
 | Play | Autopilot (AI player) on the Mac | skill `autopilot-playtest`, bug log PT-n in docs/PLAYTEST.md |
 | A debug run with no log to read (the phone, not plugged in) | the errors with counts, the last printed lines, whether the last session closed by itself | Settings → DŹWIĘK → RAPORT copies it (`error_trap.gd`, debug builds); `--report` prints it when a run ends |
 | Testers' builds (release) | nothing: the release engine does not report a script's mistakes (tech-debt TD-21), so a quiet TestFlight proves nothing about the scripts | find them in the rows above |
+| The release engine itself | whether the game crashes on it: a call on a null typed value, on a freed object, an integer division by zero (TD-21, TD-40) | `tools/release_smoke.sh` (the Linux release template, a player's launch and an autopilot drive, 60 s each, headless, prebuilt city; `--plant` proves it catches a crash); nightly in `.github/workflows/release-smoke.yml`, not part of `gate` |
 
 Test flags (`--at=`, `--time=`, `--shots=`, `--kino-tour=go` ...) are parsed only in `main.gd` and
 listed in the archive's flags table. Every run passes `--nosave` and quits.
