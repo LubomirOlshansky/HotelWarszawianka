@@ -117,12 +117,13 @@ preloads is loaded before the title can show (`check_boot` holds the list).
 | Map data | invariants and counts | `python3 -I tools/check_map_data.py`, `check_roads.py`, `check_streets.py`, `road_truth.py` (lanes, turns, roundabouts) ... |
 | Rules | pure scripts, no map | `game/tools/check_*.gd` (about 200), each prints `<name>: OK` |
 | Headless runs | the game for N seconds with flags; `boot-run` starts it as a player's launch does (the title first, the game loaded behind it) | `tools/verify.sh` steps `plain`, `prebuilt`, `boot-run`, `police-runs` ... |
-| All of it | one PASS / WARN / FAIL table | `tools/verify.sh [--quick]`; the steps and their sets are one list, `tools/ci_steps.txt`; CI picks its jobs from the changed paths (`tools/ci_tier.py`) and sums them up in one `gate` check; main runs every group |
+| All of it | one PASS / WARN / FAIL table | `tools/verify.sh [--quick]`; the steps and their sets are one list, `tools/ci_steps.txt`; CI picks its jobs from the changed paths (`tools/ci_tier.py`) and sums them up in one `gate` check; main runs every group but `local`, and the nightly (`.github/workflows/nightly.yml`, 01:30 UTC) runs `local` in shards with one summary (`tools/nightly_summary.py`, artifact `nightly-summary`). A row red on main is named with its fix thread in `tools/ci_tier.py` `NIGHTLY_KNOWN_RED` and still fails the night; nobody removes a name from that list without a green run of that step (the summary then says "known red, now passing: remove the line") |
 | Looks | phone-size screenshots | `tools/shots.sh`, skill `screenshot-review` |
 | Cost | frame, draw calls, scripts | `--bench`, `--probe`; the phone's BENCH card |
 | Play | Autopilot (AI player) on the Mac | skill `autopilot-playtest`, bug log PT-n in docs/PLAYTEST.md |
 | A debug run with no log to read (the phone, not plugged in) | the errors with counts, the last printed lines, whether the last session closed by itself | Settings → DŹWIĘK → RAPORT copies it (`error_trap.gd`, debug builds); `--report` prints it when a run ends |
 | Testers' builds (release) | nothing: the release engine does not report a script's mistakes (tech-debt TD-21), so a quiet TestFlight proves nothing about the scripts | find them in the rows above |
+| The release engine itself | whether the game crashes on it: a call on a null typed value, on a freed object, an integer division by zero (TD-21, TD-40) | `tools/release_smoke.sh` (the Linux release template, a player's launch and an autopilot drive, 60 s each, headless, prebuilt city; `--plant` proves it catches a crash); nightly in `.github/workflows/release-smoke.yml`, not part of `gate` |
 
 Test flags (`--at=`, `--time=`, `--shots=`, `--kino-tour=go` ...) are parsed only in `main.gd` and
 listed in the archive's flags table. Every run passes `--nosave` and quits.

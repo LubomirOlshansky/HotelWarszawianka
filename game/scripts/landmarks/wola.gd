@@ -6410,3 +6410,382 @@ func _klif_office_lobby(ring: PackedVector2Array) -> void:
 				_kquad(u - 0.09, u + 0.09, _g + 0.1, _g + 4.8, 0.18, KLIF_FRAME)
 		else:
 			kit_ribbon(0.32, width - 0.32, _g + 0.3, 4.15, 2.7, KLIF_METAL, KLIF_GLASS)
+
+
+# --- Kamienica pod Zegarem (docs/landmarks/specs/zegar.md) -----------------------------------
+
+const ZEGAR_ORIGIN := Vector2(-2295.7, -412.2)
+const ZEGAR_AXIS := Vector2(0.8784, -0.4777)
+const ZEGAR_WALL := Color("#e4e0d6")
+const ZEGAR_YARD := Color("#afa598")
+const ZEGAR_BASE := Color("#827b70")
+const ZEGAR_FRAME := Color("#f5f2e9")
+const ZEGAR_GLASS := Color("#65717b")
+const ZEGAR_ROOF := Color("#836d65")
+const ZEGAR_EAVE := 20.8
+
+
+func _build_zegar(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(ZEGAR_ORIGIN, ZEGAR_ORIGIN + ZEGAR_AXIS * 24.55)
+	var shell := _lrect(Rect2(0.0, -68.6, 24.55, 68.6))
+	var courts := [
+		_lrect(Rect2(6.0, -30.6, 12.7, 19.0)),
+		_lrect(Rect2(6.2, -60.0, 12.4, 17.8)),
+	]
+	_zegar_roof()
+	var a := _w(0.0, 0.0)
+	var b := _w(24.55, 0.0)
+	for court: PackedVector2Array in courts:
+		for i in court.size():
+			var p := court[i]
+			var q := court[(i + 1) % court.size()]
+			var out := -_out(court, p, q)
+			_wall(p, q, _g - 0.9, _g + ZEGAR_EAVE, out, ZEGAR_YARD)
+			_wola_office_wall_collision(p, q, out)
+			var width := kit_front_out(p, q, out)
+			kit_night("flats_warm", ZEGAR_EAVE)
+			kit_flat(6.0)
+			var columns := _spread(0.6, width - 0.6, 5 if width > 15.0 else 4)
+			kit_panes(columns, [_g + 5.0, _g + 8.6, _g + 12.2, _g + 15.8, _g + 18.4],
+					1.10, 1.60, ZEGAR_GLASS)
+		_cap(court, _g + 0.06, Color("#756c60"))
+	for i in shell.size():
+		var p := shell[i]
+		var q := shell[(i + 1) % shell.size()]
+		var out := _out(shell, p, q)
+		_wola_office_wall_collision(p, q, out)
+		if out.dot(Vector2(0.4777, 0.8784)) > 0.95:
+			continue
+		_wall(p, q, _g - 0.9, _g + ZEGAR_EAVE, out, ZEGAR_YARD)
+		var width := kit_front_out(p, q, out)
+		kit_night("flats_warm", ZEGAR_EAVE)
+		kit_flat(6.0)
+		var columns := kit_rhythm(1.0, width - 1.0, [1, 1, -8, 1, -4, 1] if width > 30.0 else [1, 1, -2, 1, 1])
+		kit_panes(columns, [_g + 5.1, _g + 9.3, _g + 14.0, _g + 17.9], 0.85, 1.25, ZEGAR_GLASS)
+	_zegar_chlodna(a, b)
+
+
+## Roof ranges surround the two open courts, with a zinc patch on the north wing.
+func _zegar_roof() -> void:
+	var y := _g + ZEGAR_EAVE
+	_hip(12.275, -5.8, 12.275, 5.8, y, 4.0, ZEGAR_ROOF)
+	_hip(3.0, -21.1, 3.0, 9.5, y, 2.8, ZEGAR_ROOF.darkened(0.16))
+	_hip(21.625, -21.1, 2.925, 9.5, y, 2.6, ZEGAR_ROOF)
+	_hip(12.275, -36.4, 12.275, 5.8, y, 3.1, ZEGAR_ROOF.darkened(0.08))
+	_hip(3.1, -51.1, 3.1, 8.9, y, 2.5, ZEGAR_ROOF.darkened(0.22))
+	_hip(21.575, -51.1, 2.975, 8.9, y, 2.9, ZEGAR_ROOF)
+	_hip(5.0, -64.3, 5.0, 4.3, y, 2.0, Color("#77797a"))
+	_hip(17.275, -64.3, 7.275, 4.3, y, 2.4, ZEGAR_ROOF.darkened(0.08))
+	for at: Vector3 in [
+		Vector3(3.5, 2.25, -6.3), Vector3(10.2, 2.85, -6.0), Vector3(19.7, 2.8, -6.1),
+		Vector3(3.0, 2.75, -20.3), Vector3(21.6, 2.6, -25.0),
+		Vector3(6.6, 2.85, -36.5), Vector3(16.7, 3.0, -36.8),
+		Vector3(3.2, 2.4, -49.0), Vector3(21.6, 2.85, -52.5),
+		Vector3(5.3, 1.9, -64.0), Vector3(18.9, 2.4, -64.6),
+	]:
+		kit_chimney(at.x, at.z, y + at.y - 0.28, 1.05, ZEGAR_YARD, 0.88)
+
+
+func _zegar_chlodna(a: Vector2, b: Vector2) -> void:
+	var width := kit_front(a, b)
+	var g := _g
+	var iron := Color("#4f4c47")
+	var trim := ZEGAR_WALL.lightened(0.32)
+	kit_night("flats_warm", ZEGAR_EAVE)
+	kit_flat(6.0)
+	kit_wall(0.0, width, g - 0.9, g + 0.78, ZEGAR_BASE)
+	kit_wall(0.0, width, g + 0.78, g + ZEGAR_EAVE, ZEGAR_WALL)
+	kit_ledge(0.0, width, g + 0.76, 0.20, ZEGAR_BASE, 0.17)
+	kit_cornice(0.0, width, g + 8.85, trim, 0.46, 0.40)
+	kit_cornice(0.0, width, g + ZEGAR_EAVE - 0.21, trim, 0.38, 0.42)
+	kit_shade(0.05, width - 0.05, g + 8.78, 0.25, ZEGAR_WALL)
+	kit_shade(0.05, width - 0.05, g + ZEGAR_EAVE - 0.27, 0.22, ZEGAR_WALL)
+	var axes := kit_rhythm(0.25, width - 0.25, [0.8, 1.2, 1.0, 1.2, 0.8])
+	for i in [0, 1, 2, 4]:
+		kit_shopfront(axes[i], g + 0.91, g + 4.22, 1.10 if i in [0, 4] else 1.72,
+				ZEGAR_FRAME, ZEGAR_GLASS, ZEGAR_WALL)
+	kit_gateway(axes[3], g + 0.08, 3.45, 1.15, trim, false)
+	kit_crown_band(g + 2.8, g + 3.4, Color("#887663"), axes[3] - 0.8, axes[3] + 0.8)
+	kit_shade(0.24, width - 0.24, g + 4.99, 0.065, ZEGAR_WALL)
+	for i in axes.size():
+		var u := axes[i]
+		var wide := i in [1, 3]
+		kit_tenement_window(u, g + 5.25, 1.95, 1.10 if wide else 0.68,
+				ZEGAR_FRAME, trim, Head.ARCH, ZEGAR_GLASS, Bars.THIRDS if wide else Bars.CROSS)
+		if wide:
+			kit_lesenes(u - 2.30, u + 2.30, g + 9.03, g + 20.18, 2, trim, 0.42)
+		var openings := [u - 1.05, u + 1.05] if i == 2 else [u]
+		for row in [g + 9.92, g + 13.55, g + 17.18]:
+			for center: float in openings:
+				kit_casement(center, row, 2.25, 1.33 if wide else 0.56, ZEGAR_FRAME, ZEGAR_GLASS,
+						Bars.THIRDS if wide else Bars.CROSS, true, trim)
+				if not wide:
+					kit_balcony_run(center - 0.78, center + 0.78, row - 0.10,
+							Rail.SCREEN, iron, trim, 0.72, ZEGAR_WALL)
+		if i in [0, 2, 4]:
+			kit_balcony_run(u - 1.2, u + 1.2, g + 5.1, Rail.SOLID, trim, trim, 0.87)
+	var last := 0.15
+	for i in axes.size():
+		var gap := [1.35, 1.95, 1.95, 1.77, 1.35][i] as float
+		kit_joints(last, axes[i] - gap, g + 1.0, g + 8.2, width, 0.86, ZEGAR_WALL)
+		last = axes[i] + gap
+	kit_joints(last, width - 0.15, g + 1.0, g + 8.2, width, 0.86, ZEGAR_WALL)
+	_zegar_clock(axes[2], g + 9.45, trim, iron)
+
+
+## The dial sits in a raised plaster medallion on the central cornice.
+func _zegar_clock(u: float, y: float, trim: Color, iron: Color) -> void:
+	var at := _w(u, 0.46)
+	var face := Vector3(at.x, y, at.y)
+	var normal := Vector3(_b.x, 0.0, _b.y)
+	var along := Vector3(_a.x, 0.0, _a.y)
+	_disc(face, normal, 0.80, 16, trim)
+	_disc(face + normal * 0.04, normal, 0.62, 16, iron)
+	var dial := face + normal * 0.08
+	_disc(dial, normal, 0.54, 16, Color("#ddd3ae"))
+	var hands := dial + normal * 0.04
+	for i in 12:
+		var ray := Vector2.from_angle(TAU * i / 12.0)
+		var inner := Vector2(u, y) + ray * 0.42
+		var outer := Vector2(u, y) + ray * 0.50
+		var side := ray.orthogonal() * 0.017
+		_ktri(inner.x, inner.y, outer.x + side.x, outer.y + side.y,
+				outer.x - side.x, outer.y - side.y, 0.57, iron)
+	_beam(hands, hands + Vector3.UP * 0.42 - along * 0.065, 0.079, iron, false)
+	_beam(hands, hands + along * 0.30 + Vector3.UP * 0.12, 0.090, iron, false)
+
+
+# --- Wojewódzka Stacja Sanitarno-Epidemiologiczna (docs/landmarks/specs/sanepid.md) -------------
+
+const SANEPID_ORIGIN := Vector2(-2440.4, -412.8)
+const SANEPID_AXIS := Vector2(0.435, 0.900)
+const SANEPID_WALL := Color("#bfb9ab")
+const SANEPID_BASE := Color("#77796e")
+const SANEPID_FRAME := Color("#e3e6df")
+const SANEPID_GLASS := Color("#657785")
+const SANEPID_ROOF := Color("#54565a")
+const SANEPID_SLAB := 19.9
+const SANEPID_EAST := 16.9
+const SANEPID_WEST := 10.7
+const SANEPID_LINK := 8.8
+
+
+func _build_sanepid(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(SANEPID_ORIGIN, SANEPID_ORIGIN + SANEPID_AXIS * 58.0)
+	var slab := _lpoly([[0.05, 6.7], [58.0, 6.7], [58.0, 13.4],
+		[56.55, 13.4], [56.55, 21.85], [0.28, 21.85]])
+	var east := _lpoly([[-0.15, -23.3], [8.76, -23.62], [8.85, 6.76], [0.07, 6.76]])
+	var west := _lpoly([[0.36, 26.37], [9.77, 26.37], [10.06, 40.28], [0.50, 40.32]])
+	var link := _lpoly([[0.28, 21.85], [9.59, 21.85], [9.78, 26.41], [0.36, 26.41]])
+	_sanepid_shell(slab, SANEPID_SLAB)
+	_sanepid_shell(east, SANEPID_EAST)
+	_sanepid_shell(west, SANEPID_WEST)
+	_sanepid_shell(link, SANEPID_LINK)
+	_lbox(28.7, 14.15, 27.15, 2.72, _g + SANEPID_SLAB, _g + 22.9,
+			SANEPID_WALL.darkened(0.22), M_STONE, SANEPID_ROOF.lightened(0.14))
+	_sanepid_roof(slab, east, west)
+	var main_rows := [1.60, 5.39, 9.19, 12.99, 16.79]
+	var wing_rows := [1.55, 5.35, 9.15, 12.95]
+	_sanepid_ribbons(slab[1], east[2], SANEPID_SLAB, main_rows, [11, 12, 12], 2)
+	_sanepid_ribbons(link[1], slab[4], SANEPID_SLAB, main_rows, [10, 9, 10], 2)
+	_sanepid_ribbons(east[1], east[0], SANEPID_EAST, wing_rows, [3])
+	_sanepid_ribbons(east[2], east[1], SANEPID_EAST, wing_rows, [7, 10], 0, true)
+	_sanepid_ribbons(east[0], east[3], SANEPID_EAST, wing_rows, [17])
+	_sanepid_ribbons(west[2], west[1], SANEPID_WEST, [4.05, 7.33], [8])
+	_sanepid_ribbons(west[0], west[3], SANEPID_WEST, [4.05, 7.33], [8])
+	_sanepid_ribbons(west[3], west[2], SANEPID_WEST, [4.05, 7.33], [5])
+	_sanepid_ribbons(link[2], link[1], SANEPID_LINK, [1.65, 4.95], [3])
+	_sanepid_ribbons(link[0], link[3], SANEPID_LINK, [1.65, 4.95], [3])
+	_sanepid_mural(slab)
+
+
+func _sanepid_shell(ring: PackedVector2Array, height: float) -> void:
+	_prism(ring, _g - 0.8, _g + 1.1, SANEPID_BASE, Color.TRANSPARENT)
+	_prism(ring, _g + 1.1, _g + height, SANEPID_WALL, SANEPID_ROOF)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		_wola_office_wall_collision(a, b, _out(ring, a, b))
+
+
+func _sanepid_roof(slab: PackedVector2Array, east: PackedVector2Array, west: PackedVector2Array) -> void:
+	_parapet(slab, _g + SANEPID_SLAB, 0.35, SANEPID_WALL)
+	_parapet(east, _g + SANEPID_EAST, 0.29, SANEPID_WALL)
+	_parapet(west, _g + SANEPID_WEST, 0.29, SANEPID_WALL)
+	var vent := SANEPID_ROOF.lightened(0.38)
+	for u: float in [4.3, 13.2, 20.9, 28.2, 35.6, 43.0, 51.5]:
+		_lbox(u, 13.75, 0.86, 0.55, _g + 22.9, _g + 23.38, vent)
+	_lbox(4.7, -13.4, 0.69, 1.3, _g + SANEPID_EAST, _g + 17.62, vent)
+	_lbox(4.7, -2.6, 0.69, 1.13, _g + SANEPID_EAST, _g + 17.48, vent)
+	_lbox(5.3, 32.1, 0.51, 1.22, _g + SANEPID_WEST, _g + 11.18, vent)
+
+
+func _sanepid_ribbons(a: Vector2, b: Vector2, height: float, rows: Array, groups: Array,
+		piers := 0, entrance := false) -> void:
+	var width := kit_front(a, b)
+	kit_night("office_rows", height)
+	var count := 0
+	for group: int in groups:
+		count += group
+	var module := (width - 1.48) / count
+	var centers := kit_rhythm(0.74, width - 0.74, groups)
+	for row: float in rows:
+		for i in groups.size():
+			if entrance and row == rows[0] and i == 0:
+				continue
+			var half := module * float(groups[i]) * 0.5 - 0.15
+			kit_ribbon(centers[i] - half, centers[i] + half, _g + row, 1.78,
+					module, SANEPID_FRAME, SANEPID_GLASS)
+	if piers > 0:
+		kit_lesenes(0.13, width - 0.13, _g + 1.1, _g + height - 0.55, piers, SANEPID_FRAME, 0.34)
+	kit_shade(0.22, width - 0.22, _g + height - 0.34, 0.12, SANEPID_WALL)
+	if entrance:
+		var door := centers[0]
+		kit_lobby(door - 1.26, door + 1.26, 2.74, Color("#827d70"))
+		kit_face(0.15)
+		kit_lesenes(door - 1.30, door + 1.30, _g + 0.10, _g + 2.76, 3, SANEPID_FRAME, 0.085)
+		kit_face(0.0)
+		kit_canopy(door, _g + 3.22, 1.95, 1.56, SANEPID_BASE, SANEPID_WALL)
+		_kquad(door + 1.58, door + 2.20, _g + 1.61, _g + 2.06, 0.09, Color("#d0c9ab"))
+
+
+## Flat washes of the capture's blue and green paint, divided by the real stair slit.
+func _sanepid_mural(slab: PackedVector2Array) -> void:
+	for edge: int in [1, 3]:
+		var a := slab[edge]
+		var b := slab[edge + 1]
+		var width := kit_front_out(a, b, _out(slab, a, b))
+		var alternate := edge == 3
+		var field := Color("#8dbfbb") if alternate else Color("#74b8c2")
+		var g := _g
+		kit_night("office_rows", SANEPID_SLAB)
+		_kquad(0.04, width - 0.04, g + 2.25, g + 19.68, 0.04, field)
+		var blue := Color("#526e83") if alternate else Color("#5c91a0")
+		var green := Color("#adc788") if alternate else Color("#d1d6ac")
+		_ktri(width * 0.10, g + 5.6, width * 0.86, g + 7.1,
+				width * 0.27, g + 12.2, 0.075, blue)
+		_ktri(width * 0.23, g + 12.8, width * 0.91, g + 13.9,
+				width * 0.50, g + 18.8, 0.075, green)
+		if alternate:
+			kit_face(0.11)
+			kit_stair_strip(width - 0.66, g + 2.0, g + 19.45, 0.51, SANEPID_FRAME, SANEPID_GLASS, 3.5)
+
+
+# --- Katolicka Agencja Informacyjna (docs/landmarks/specs/kai.md) -----------------------------
+
+const KAI_ORIGIN := Vector2(-2866.2, -680.5)
+const KAI_AXIS := Vector2(0.9623, -0.2724)
+const KAI_WALL := Color("#c8c5bd")
+const KAI_FIELD := Color("#918576")
+const KAI_BASE := Color("#b3aa99")
+const KAI_FRAME := Color("#4a4542")
+const KAI_GLASS := Color("#788793")
+const KAI_ROOF := Color("#777875")
+const KAI_CORNICE := 19.35
+const KAI_ATTIC := 22.65
+const KAI_GROUND := 3.7
+
+
+func _build_kai(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(KAI_ORIGIN, KAI_ORIGIN + KAI_AXIS * 33.35)
+	var body := _lpoly([[0.0, 0.0], [13.2, 0.0], [13.2, 1.05], [16.9, 1.05], [16.9, 0.0],
+		[29.94, 0.0], [29.94, 3.4], [33.34, 3.4], [33.34, 22.3], [19.85, 22.0],
+		[19.68, 15.65], [-0.08, 15.77]])
+	var base := _ring_out(body, -0.52)
+	var attic := _ring_out(body, -1.0)
+	_prism(base, _g - 0.85, _g + KAI_GROUND, KAI_BASE, Color.TRANSPARENT)
+	_prism(body, _g + KAI_GROUND, _g + KAI_CORNICE, KAI_WALL, KAI_ROOF)
+	_soffit(body, _g + KAI_GROUND, KAI_WALL.darkened(0.12))
+	_prism(attic, _g + KAI_CORNICE, _g + KAI_ATTIC, KAI_WALL.lightened(0.10), KAI_ROOF.lightened(0.12))
+	_lbox(16.5, 10.1, 5.68, 4.82, _g + KAI_ATTIC, _g + 26.5,
+			KAI_WALL.lightened(0.08), M_STONE, KAI_ROOF.darkened(0.06))
+	for at: Vector2 in [Vector2(4.6, 5.0), Vector2(5.4, 11.8), Vector2(8.3, 4.1),
+			Vector2(23.8, 5.3), Vector2(26.2, 9.2), Vector2(27.0, 16.1), Vector2(24.2, 18.5)]:
+		_lbox(at.x, at.y, 0.72, 0.45, _g + KAI_ATTIC, _g + KAI_ATTIC + 0.58, KAI_FIELD)
+	var rhythms := {0: [1, 1, 1, 1], 2: [1, 1], 4: [1, 1, 1, 1],
+		7: [1, 1, 1, 1, 1, -0.36], 11: [1, 1, 1, 1]}
+	for i in base.size():
+		var a := base[i]
+		var b := base[(i + 1) % base.size()]
+		_wola_office_wall_collision(a, b, _out(base, a, b))
+		var next := (i + 1) % body.size()
+		if rhythms.has(i):
+			_kai_stone_bays(body, i, next, rhythms[i])
+			_kai_setback(attic, i, next, rhythms[i])
+			_kai_base_glass(base, i, next, rhythms[i].size())
+		elif i in [8, 10]:
+			var width := kit_front_out(body[i], body[next], _out(body, body[i], body[next]))
+			kit_night("office_rows", KAI_CORNICE)
+			kit_panes(_spread(0.5, width - 0.5, 4 if i == 10 else 3),
+					[_g + 5.15, _g + 8.7, _g + 12.2, _g + 15.75], 1.12, 1.48, KAI_GLASS)
+	_kai_entrance(base)
+
+
+func _kai_stone_bays(ring: PackedVector2Array, edge: int, next: int, rhythm: Array) -> void:
+	var a := ring[edge]
+	var b := ring[next]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	kit_night("office_rows", KAI_CORNICE)
+	var bays := kit_rhythm(0.58, width - 0.58, rhythm)
+	var rows := [_g + 5.15, _g + 8.7, _g + 12.2, _g + 15.75]
+	var field_width := (width - 1.16) / rhythm.size() * 0.59
+	for u: float in bays:
+		kit_lesenes(u - field_width * 0.5, u + field_width * 0.5, _g + 4.38,
+				_g + KAI_CORNICE - 0.72, 1, KAI_FIELD, field_width)
+	kit_casements(bays, rows, 1.55, field_width * 0.31, KAI_FRAME, KAI_GLASS, Bars.NONE, true)
+	kit_shade(0.10, width - 0.10, _g + KAI_CORNICE - 0.02, 0.15, KAI_WALL)
+
+
+func _kai_setback(ring: PackedVector2Array, edge: int, next: int, rhythm: Array) -> void:
+	var a := ring[edge]
+	var b := ring[next]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	kit_night("office_rows", KAI_ATTIC)
+	kit_casements(kit_rhythm(0.3, width - 0.3, rhythm), [_g + 19.91], 1.44, 0.49,
+			KAI_FRAME, KAI_GLASS, Bars.NONE, false)
+
+
+func _kai_base_glass(ring: PackedVector2Array, edge: int, next: int, bays: int) -> void:
+	if edge == 2:
+		return  # the recessed doorway is built as one lit entrance
+	var a := ring[edge]
+	var b := ring[next]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	kit_night("office_rows", KAI_GROUND)
+	var bay := (width - 0.56) / bays
+	var centers := _spread(0.28, width - 0.28, bays)
+	var sidelights: Array[float] = []
+	for u: float in centers:
+		sidelights.append(u - bay * 0.30)
+		sidelights.append(u + bay * 0.30)
+	var glass := KAI_GLASS.darkened(0.12)
+	kit_panes(centers, [_g + 2.47], bay - 0.48, 0.81, glass)
+	kit_panes(sidelights, [_g + 1.04], 0.38, 1.40, glass)
+	kit_shade(0.28, width - 0.28, _g + 3.68, 0.065, KAI_BASE)
+	kit_lesenes(0.12, width - 0.12, _g + 0.06, _g + KAI_GROUND - 0.10, bays + 1, KAI_FRAME, 0.23)
+	kit_ledge(0.1, width - 0.1, _g + 0.07, 0.14, KAI_FIELD.darkened(0.24), 0.09)
+
+
+func _kai_entrance(base: PackedVector2Array) -> void:
+	var a := base[2]
+	var b := base[3]
+	var width := kit_front_out(a, b, _out(base, a, b))
+	var door := width * 0.5
+	kit_night("office_rows", KAI_GROUND)
+	kit_lobby(door - 1.20, door + 1.20, 2.86, Color("#847c6c"))
+	kit_face(0.15)
+	kit_lesenes(door - 1.29, door + 1.29, _g + 0.10, _g + 2.9, 3, KAI_FRAME, 0.11)
+	kit_face(0.0)
+	kit_canopy(door, _g + 3.08, 1.67, 3.0, KAI_FRAME, KAI_BASE)
+	_kquad(door + 1.35, door + 1.76, _g + 1.58, _g + 1.99, 0.07, Color("#913d37"))
+	var bracket := _w(door + 0.88, 0.04)
+	var tip := _w(door + 0.88, 1.02)
+	_beam(Vector3(bracket.x, _g + 3.97, bracket.y), Vector3(tip.x, _g + 5.16, tip.y),
+			0.048, KAI_FRAME, false)
+	_mpw_flag(tip, _g + 5.16, 0.94)
