@@ -44,7 +44,8 @@ after the scale-up, so they stay sharp and need no 3D transparency.
 and the weekday, time_of_day.gd `night_share_at`; a lit-window rule compares its rank with it),
 `sky_colour`, `wetness`, `rain`, `edge_haze`, the `city_*` maps and slots. `time_of_day.gd` and
 `weather.gd` write them; every city shader reads them. A new look that depends on the hour or the
-rain reads these, never its own copy.
+rain reads these, never its own copy. The night's globals, the layers that read them and the rules for a new light
+element: [night.md](night.md) (`check_night_sync`).
 
 ## 3. Quality: tiers and the governor
 
