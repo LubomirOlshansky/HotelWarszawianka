@@ -40,10 +40,13 @@ extends Node
 ## "debris" table (Solidity.debris_colour).
 ##
 ## `no_soft` on (main.gd: Settings → Łamliwe płoty off, the default since 2026-11-14, or `--no-soft`):
-## nothing is swept, and every loaded sector's soft lines get their colliders back (`harden`: the very
-## faces the builder would have filed, city_barriers.gd `slab_faces` / `rail_faces`), so both paths
-## collide exactly as before step 7. `set_soft` turns it over live on the sectors already loaded (the
-## restored bodies go, or come), so the setting needs no restart.
+## nothing is swept, and every loaded sector's soft lines collide: TD-26, the sector carries their
+## colliders ready (map_builder.gd `_soft_bodies`, `SoftHard_<class>` bodies on, the very faces of
+## city_barriers.gd `soft_hard_faces`, built on the streamer's worker and saved with the prebuilt
+## scene), so both paths collide exactly as before step 7 and a load makes no faces on the main thread;
+## going soft only turns those bodies off (collision layer 0, `fences_hard`), as `cars_hard` does for
+## the parked cars. A sector built without them (none today) gets them made here (`harden`).
+## `set_soft` turns it over live on the sectors already loaded, so the setting needs no restart.
 ##
 ## Step 8a (drivable-city-build.md item 4): the parked cars are pushed. The builder files their
 ## colliders as ever (`Solid_parked`); swept, that body is turned off (`cars_hard`: its collision layer
@@ -143,12 +146,16 @@ var contacts: RefCounted
 ## Nothing breaks; loaded sectors get their soft lines' colliders back (set before the first sector,
 ## then through `set_soft`).
 var no_soft := false
-## Microseconds spent restoring colliders (`harden`, on the main thread when a sector comes in with
-## the fences hard, or at a toggle), for the bench and the check.
+## Microseconds spent making a sector's fences hard (on the main thread when a sector comes in with
+## the fences hard, or at a toggle; TD-26: a layer flip on the builder's bodies, `harden` only for a
+## sector without them), for the bench and the check.
 var harden_usec := 0
-## How many sectors `harden` restored, and the longest one (µs): the stream soak prints them.
+## How many sectors were made hard, and the longest one (µs): the stream soak prints them.
 var harden_count := 0
 var harden_most := 0
+## TD-26: of those, the sectors that had no builder's `SoftHard_<class>` bodies, so `harden` made their
+## faces on the main thread (0 on both city paths: the check and the stream soak say so).
+var harden_made := 0
 ## Microseconds spent in the physics step (the bench's systems table).
 var spent_usec := 0
 ## Panels broken this session, and the sweeps run (frames the car was tested).
@@ -279,8 +286,7 @@ func set_soft(on: bool) -> int:
 		if no_soft:
 			_harden_root(key, root)
 		else:
-			soften(root)
-			_watch(key, root)
+			_watch(key, root)  # its fences' bodies off and swept
 		n += 1
 	if no_soft:
 		reset()
@@ -288,9 +294,10 @@ func set_soft(on: bool) -> int:
 	return n
 
 
-## A sector's soft list into the sweep's hash (step 8a: and its parked cars into theirs, their
-## collider off).
+## A sector's soft list into the sweep's hash, its fences' bodies off (TD-26: the builder files them
+## on; step 8a: and its parked cars into theirs, their collider off).
 func _watch(key: Vector2i, root: Node3D) -> void:
+	fences_hard(root, false)
 	if root.has_meta(&"soft_cars"):
 		cars_hard(root, false, _rect_of(key, root))
 		_watch_cars(key, root)
@@ -304,16 +311,18 @@ func _watch(key: Vector2i, root: Node3D) -> void:
 		_mat_of[ids[i]] = mats[i]
 
 
-## A sector's soft lines hard (once: the root's "soft_hard" meta says it has them).
+## A sector's soft lines hard: TD-26, the builder's `SoftHard_<class>` bodies on; a sector without
+## them gets them made (`harden`, once).
 func _harden_root(key: Vector2i, root: Node3D) -> void:
 	_sectors.erase(key)
 	_unwatch_cars(key, false)  # hard in their bays: the pushed ones go back first
 	cars_hard(root, true, Rect2())
-	if root.has_meta(&"soft_hard") or not root.has_meta(&"soft"):
+	if not root.has_meta(&"soft"):
 		return
 	var t0 := Time.get_ticks_usec()
-	root.set_meta(&"soft_hard", true)
-	harden(root, root.get_meta(&"soft", {}), _rect_of(key, root))
+	if fences_hard(root, true) == 0:
+		harden(root, root.get_meta(&"soft", {}), _rect_of(key, root))
+		harden_made += 1
 	var took := Time.get_ticks_usec() - t0
 	harden_usec += took
 	harden_count += 1
@@ -367,14 +376,15 @@ static func _cells_of(soft: Dictionary) -> Dictionary:
 	return cells
 
 
-## A sector with its fences hard: its soft lines' collider faces, one body per class (`Solid_<class>`
-## meta, as the builder's own), the faces whose centre lies in `rect` (an empty rect: all of them);
-## step 8a: and its parked cars' (`cars`, the root's "soft_cars" meta) under `parked`.
+## A sector with its fences hard and no `SoftHard_<class>` bodies of the builder's (TD-26: none is
+## built so today; kept for a sector made without them): its soft lines' collider faces, one body per
+## class (the class in its "solid" meta, as the builder's own), the faces whose centre lies in `rect`
+## (an empty rect: all of them).
 static func harden(root: Node3D, soft: Dictionary, rect: Rect2) -> void:
 	var by := hard_faces(soft, rect) if not soft.is_empty() else {}
 	for cls: StringName in by:
 		var body := StaticBody3D.new()
-		body.name = "SoftHard_" + String(cls)
+		body.name = CityBarriers.SOFT_BODY + String(cls)
 		body.set_meta(&"solid", cls)
 		var shape := CollisionShape3D.new()
 		var concave := ConcavePolygonShape3D.new()
@@ -424,16 +434,21 @@ static func cars_hard(root: Node3D, hard: bool, rect: Rect2) -> void:
 	root.add_child(g)
 
 
-## `harden` undone: the restored bodies (`SoftHard_<class>`) leave the sector, its soft lines break
-## again. Returns the bodies taken out.
-static func soften(root: Node3D) -> int:
+## TD-26: `root`'s soft lines' bodies (`SoftHard_<class>` but the parked cars' guard, which `cars_hard`
+## owns) on (`hard`: the collision layer they were built with) or off (layer 0, the old one kept in
+## their "layer_was" meta). Cheap: no faces are made. Returns the bodies found.
+static func fences_hard(root: Node3D, hard: bool) -> int:
 	var n := 0
 	for c in root.get_children():
-		if String(c.name).begins_with("SoftHard_"):
-			root.remove_child(c)
-			c.queue_free()
-			n += 1
-	root.remove_meta(&"soft_hard")
+		var body := c as CollisionObject3D
+		if body == null or not String(body.name).begins_with(CityBarriers.SOFT_BODY) or body.get_meta(&"solid", &"") == &"parked":
+			continue
+		n += 1
+		if hard and body.collision_layer == 0:
+			body.collision_layer = int(body.get_meta(&"layer_was", 1))
+		elif not hard and body.collision_layer != 0:
+			body.set_meta(&"layer_was", body.collision_layer)
+			body.collision_layer = 0
 	return n
 
 
@@ -464,28 +479,11 @@ static func car_id(x: float, z: float) -> String:
 	return "parked:%.1f:%.1f" % [x, z]
 
 
-## The faces the builder would have filed for the soft list's segments ({class: faces}), cut to the
-## faces whose centre lies in `rect` as the sectors' colliders are (an empty rect: all).
+## The faces the builder files for the soft list's segments ({class: faces}), cut to the faces whose
+## centre lies in `rect` as the sectors' colliders are (an empty rect: all): city_barriers.gd's
+## `soft_hard_faces`, the one function (TD-26).
 static func hard_faces(soft: Dictionary, rect: Rect2) -> Dictionary:
-	var out := {}
-	var segs: PackedFloat64Array = soft["segs"]
-	var kinds: PackedStringArray = soft["kinds"]
-	var n := CityBarriers.SOFT_STRIDE
-	for s in segs.size() / n:
-		var o := s * n
-		var a := Vector2(segs[o + 1], segs[o + 2])
-		var b := Vector2(segs[o + 3], segs[o + 4])
-		var faces := CityBarriers.slab_faces(a, b, segs[o + 7], segs[o + 5], segs[o + 6], segs[o + 8]) if segs[o + 7] > 0.0 \
-				else CityBarriers.rail_faces(a, b, segs[o + 5], segs[o + 6], segs[o + 8])
-		var cls := StringName(kinds[int(segs[o])])
-		var kept: PackedVector3Array = out.get(cls, PackedVector3Array())
-		for i in range(0, faces.size() - 2, 3):
-			var c := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
-			if rect.size == Vector2.ZERO or rect.has_point(Vector2(c.x, c.z)):
-				kept.append_array([faces[i], faces[i + 1], faces[i + 2]])
-		if not kept.is_empty():
-			out[cls] = kept
-	return out
+	return CityBarriers.soft_hard_faces(soft, rect)
 
 
 func _physics_process(dt: float) -> void:

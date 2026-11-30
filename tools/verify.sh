@@ -657,10 +657,12 @@ check() {
 }
 
 # shown NAME OKLINE GODOTARGS...: like check, with a renderer (loop 3c: pixels and meshes' data).
+# The dummy audio driver: a Linux runner has no sound card, and ALSA's failed open is an ERROR
+# line that failed the step before its own result (the nightly, 2026-11-30); no check listens.
 shown() {
 	local name=$1 okline=$2; shift 2
 	local logf=$logs/$name.log t0=$EPOCHREALTIME code
-	( cd $GAME && limited $STEP_LIMIT $GODOT --path . --resolution 1280x720 "$@" ) > $logf 2>&1
+	( cd $GAME && limited $STEP_LIMIT $GODOT --path . --resolution 1280x720 --audio-driver Dummy "$@" ) > $logf 2>&1
 	code=$?
 	local secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 	local np=$(problems $logf | wc -l | tr -d ' ')
