@@ -71,7 +71,7 @@ const vec3 TV = vec3(0.22, 0.36, 1.0);
 // The night clock (night.gdshaderinc night_share) over its Evening values: 1 in the Evening, so
 // a window rule `rank < k * lights_on` written for the old always-Evening city becomes
 // `rank < k * hour_share.? * lights_on` and keeps its look at 19:00-22:00, then empties by the
-// hour (x homes, y work, z shops; the work column falls to a tenth at the weekend and at 03:00).
+// hour (x homes, y work, z shops; the work column falls to about a fifth at the weekend and at 03:00).
 #define HOUR_SHARE (night_share * vec4(1.0 / 0.55, 1.0 / 0.3, 1.0 / 0.8, 0.0))
 const vec3 NEON[3] = vec3[3](vec3(1.0, 0.08, 0.5), vec3(0.05, 0.85, 1.0), vec3(0.55, 0.16, 1.0));
 // The inner faces of a building the ghost cuts (sRGB, unlit): a step darker than the
@@ -271,7 +271,7 @@ vec3 old_town_facade(vec3 col, float u, float h, float seed, float top, out vec3
 	// typed_pane()'s rules written flat (no call, no branch): a pane by day, a lit room at night.
 	float pane_pick = hash12(cell + s * 31.0);
 	vec3 glass_col = mix(srgb_to_linear(vec3(0.22, 0.27, 0.34)), srgb_to_linear(vec3(0.55, 0.66, 0.77)), pane_pick * pane_pick);
-	float room_on = step(hash12(cell * 1.37 + s * 59.0 + 7.7), HOUSE_N[T_OLDTOWN].y * night_share.x * (0.35 + 1.3 * fract(s * 17.31)) * lights_on) * step(0.001, lights_on);
+	float room_on = step(hash12(cell * 1.37 + s * 59.0 + 7.7), HOUSE_N[T_OLDTOWN].y * night_share.x * mix(1.0, 0.35 + 1.3 * fract(s * 17.31), smoothstep(0.1, 0.4, night_share.x)) * lights_on) * step(0.001, lights_on);
 	glass_col *= mix(1.0, mix(0.45, 1.0, daylight), step(0.001, lights_on));
 	vec3 glass = mix(mix(col * 0.45, glass_col, 0.7), mix(col * 0.5, glass_col, 0.66) * 0.35, room_on);
 	float room_pick = hash12(cell + s * 13.0);
@@ -334,7 +334,7 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	float pane_pick = hash12(cell + s * 31.0);
 	vec3 glass_col = mix(glass_dark, glass_light, pane_pick * pane_pick);
 	float on = step(0.001, lights_on);
-	float room_on = on * step(hash12(cell * 1.37 + s * 59.0 + 7.7), HOUSE_N[t].y * mix(night_share.x, night_share.y, HOUSE_N[t].x) * (0.35 + 1.3 * fract(s * 17.31)) * lights_on);
+	float room_on = on * step(hash12(cell * 1.37 + s * 59.0 + 7.7), HOUSE_N[t].y * mix(night_share.x, night_share.y, HOUSE_N[t].x) * mix(1.0, 0.35 + 1.3 * fract(s * 17.31), smoothstep(0.1, 0.4, night_share.x)) * lights_on);
 	float dim = mix(1.0, mix(0.45, 1.0, daylight), on);
 	glass_col *= dim;
 	vec3 glass = mix(mix(col * 0.45, glass_col, 0.7), mix(col * 0.5, glass_col, 0.66) * 0.35, room_on);

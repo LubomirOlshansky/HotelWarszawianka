@@ -755,6 +755,10 @@ func update_night_share() -> void:
 	else:
 		var c := local_clock()
 		v = night_share_at(float(c["hour"]), int(c["weekday"]), _sunset_hour())
+	# While a phase blends the share moves every tick: send it every second then, so windows go
+	# out one by one rather than in a few steps (CPU only; the 10 s tick when it holds still).
+	if v != night_share and _share_sent:
+		_share_wait = 1.0
 	if v != night_share or not _share_sent:
 		_share_sent = true
 		night_share = v
@@ -778,12 +782,18 @@ const NIGHT_TICK := 10.0
 ## The night clock's phases (plan section 1): homes, work on a weekday, shops, work at the weekend.
 ## Dusk (sunset to +40 min, homes still rising), Evening (to 22:00), Late (to 01:00), Dead of
 ## night (to 05:00), Dawn (to sunrise; held until noon, when the lights are off anyway).
+## The night balance (F, 2026-11-30, Fable plan and critique in the project's night-research/balance):
+## Late and Dead hold a floor of about a fifth of the Evening, not a tenth, so the dead of night
+## (8 real minutes at 30x) still reads as a sleeping city, not an unlit model: about four times
+## real Warsaw at 03:00, on purpose. Values sit midway between the panes' rank steps (1/32,
+## facade_kit.gd pack_pane), so lights_on a hair under 1 never drops a whole rank; 0.0625 lights
+## the offices' cleaners' floor (rank 0.047) and about one floor in thirty on the tower skins.
 const NIGHT_PHASES := [
 	Vector4(0.35, 0.60, 0.9, 0.10),
 	Vector4(0.55, 0.30, 0.8, 0.08),
-	Vector4(0.25, 0.10, 0.4, 0.05),
-	Vector4(0.06, 0.03, 0.15, 0.03),
-	Vector4(0.20, 0.05, 0.3, 0.03),
+	Vector4(0.28, 0.125, 0.5, 0.0625),
+	Vector4(0.125, 0.0625, 0.3, 0.0625),
+	Vector4(0.20, 0.09, 0.35, 0.0625),
 ]
 ## Phases blend over this much game clock (hours).
 const NIGHT_BLEND := 1.0 / 3.0
