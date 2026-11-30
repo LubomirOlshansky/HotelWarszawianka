@@ -95,7 +95,7 @@ done
 row_flags() {
 	case $1 in
 		rain) print -r -- "--time=night --weather=rain" ;;
-		dead) print -r -- "--time=night --night-share=0.06,0.03,0.15" ;;
+		dead) print -r -- "--time=night --night-share=0.125,0.0625,0.3" ;;
 		*) print -r -- "--time=$1" ;;
 	esac
 }
