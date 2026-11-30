@@ -792,9 +792,9 @@ func _claim() -> void:
 ## Back to idle (the kit took down the status line, the card and the ring): the calls ring again,
 ## the newcomers stand at their stations, the test run's ghost and the route go.
 func _ended() -> void:
+	_cool_places_near_car()
 	stage = Stage.NONE
 	job = Job.NONE
-	_cool_places_near_car()
 	for st in _stations:
 		(st["person"] as Node3D).visible = true
 	_remove_ghost()
@@ -813,7 +813,16 @@ func _cool_places_near_car() -> void:
 	if car == null:
 		return
 	var p := car.global_position
+	# The place this job started at is left alone: it follows the NOT NOW / drop rules of its own
+	# (check_job_play E: after an OK or a dropped order its stand is not cool).
+	var own: Dictionary = {}
+	if job == Job.KEBAB and _order.has("stand") and int(_order["stand"]) < _stands.size():
+		own = _stands[int(_order["stand"])]
+	elif job == Job.SLOIK and not _station.is_empty():
+		own = _station
 	for place: Dictionary in _stands + _stations:
+		if not own.is_empty() and is_same(place, own):
+			continue
 		if _flat(p, place["ring"]) < COOL_NEAR:
 			place["cool"] = true
 
