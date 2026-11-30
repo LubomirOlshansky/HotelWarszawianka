@@ -14,36 +14,39 @@ global uniform vec3 sky_colour;
 // the hour and at the weekend. `lights_on` still fades all of it in and out.
 global uniform vec4 night_share;
 
-// Street-lamp pools baked by tools/bake_lights.py: red = sodium lamps, green = LED lamps,
+// Street-lamp pools baked by tools/bake_lights.py: red = the streets' warm-white LED lamps (night
+// plan C2, 2026-11-29: Warsaw replaced its sodium lamps; was sodium orange), green = the neutral
+// white LED of the parks, footpaths and Krakowskie Przedmieście,
 // 160/255 = one lamp's full brightness. Loop 3d-2b: read per sector (city_maps.gdshaderinc).
 #include "res://shaders/city_maps.gdshaderinc"
 
-const vec3 SODIUM = vec3(1.0, 0.4, 0.08);
+// Warm white LED (about 3000 K as it reads at night; linear): not sodium's orange.
+const vec3 STREET_WARM = vec3(1.0, 0.7, 0.42);
 const vec3 LED = vec3(0.62, 0.74, 1.0);
 
 // Lamp light falling on a point of the map (linear colour, ~1 under a lamp).
 vec3 lamp_light(vec2 xz) {
 	vec2 lm = city_light_at(xz) * (255.0 / 160.0);
-	return lm.r * SODIUM + lm.g * LED;
+	return lm.r * STREET_WARM + lm.g * LED;
 }
 
 // Rec. 709 luma of a linear colour.
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 // The look loop (2026-10-28): a lamp pool is pixel light, four hard bands with a one-pixel
 // checker dither along each step, never a smooth radial gradient. The steps of the pool's
-// strength (1 = one lamp's full brightness; a sodium pool reaches them about 12, 9, 6 and
+// strength (1 = one lamp's full brightness; a street pool reaches them about 12, 9, 6 and
 // 3.5 m from the lamp) and the level each band shows (the outermost a faint skirt).
 const vec4 POOL_STEPS = vec4(0.1, 0.3, 0.55, 0.8);
 const vec4 POOL_LEVELS = vec4(0.07, 0.27, 0.52, 0.85);
-// A sodium pool's colour on the ground: a little more amber than the lamp's own (dimmed
-// under the cap, the full sodium red read pink on pale paving).
-const vec3 SODIUM_POOL = vec3(1.0, 0.5, 0.15);
+// A street pool's colour on the ground: a little warmer than the lamp's own (dimmed under the
+// cap, a pale colour washes out on pale paving).
+const vec3 STREET_WARM_POOL = vec3(1.0, 0.72, 0.44);
 // The most a pool may add to a surface (linear luma of the emission, at the top band): with
 // the moonlit surface under it, about 80 % of a lit window's luma on screen, pale paving
 // included (the art bible's value ladder: lamps > lit windows > lit ground > the car).
 const float POOL_CAP = 0.3;
 
-// The lamps' light at a point in bands: rgb = its colour (sodium, LED or a mix, at full
+// The lamps' light at a point in bands: rgb = its colour (warm, neutral or a mix, at full
 // strength), a = the band's level (0 outside the pools). `frag` is FRAGCOORD.xy.
 vec4 lamp_pool(vec2 xz, vec2 frag) {
 	vec2 lm = city_light_at(xz) * (255.0 / 160.0);
@@ -54,13 +57,13 @@ vec4 lamp_pool(vec2 xz, vec2 frag) {
 	vec4 above = step(POOL_STEPS, vec4(s)) + checker * step(POOL_STEPS - e, vec4(s)) * step(vec4(s), POOL_STEPS);
 	float band = min(dot(above, vec4(1.0)), 4.0);
 	float level = band < 0.5 ? 0.0 : (band < 1.5 ? POOL_LEVELS.x : (band < 2.5 ? POOL_LEVELS.y : (band < 3.5 ? POOL_LEVELS.z : POOL_LEVELS.w)));
-	return vec4((lm.r * SODIUM_POOL + lm.g * LED) / max(s, 1e-4), level);
+	return vec4((lm.r * STREET_WARM_POOL + lm.g * LED) / max(s, 1e-4), level);
 }
 
 // What a lamp pool adds to a surface of colour `surf` (linear) at the pool's band:
 // lit like before (the surface's colour times the lamp's, a little light even on dark
 // asphalt), capped so its top band stays under POOL_CAP. `multiply` (grass, cycle lanes,
-// flowerbeds): the lamp only tints the surface's own colour, half desaturated, so sodium on
+// flowerbeds): the lamp only tints the surface's own colour, half desaturated, so a warm lamp on
 // grass reads warm olive rather than adding orange (it read chartreuse).
 vec3 pool_glow(vec3 surf, vec4 pool, bool multiply) {
 	if (pool.a <= 0.0) {
