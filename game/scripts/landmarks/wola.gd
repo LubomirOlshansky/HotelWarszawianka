@@ -5295,3 +5295,379 @@ func _prosta_office_lobby(width: float, canopy_y: float, canopy_depth: float) ->
 	for u: float in [mid - half + 0.3, mid + half - 0.3]:
 		var pier := _circle(_w(u, canopy_depth - 0.42), 0.23, 6)
 		_prism(pier, _g - 0.32, _g + canopy_y, PROSTA_OFFICE_WALL, Color.TRANSPARENT)
+
+
+# --- Atrium 2 (docs/landmarks/specs/atrium2.md) -------------------------------------------------
+
+const ATRIUM2_WALL := Color("#e4e7e7")
+const ATRIUM2_ROOF := Color("#c5c9cd")
+const ATRIUM2_SCREEN := Color("#a6afb7")
+const ATRIUM2_FRAME := Color("#343e49")
+const ATRIUM2_GLASS := Color("#5c7488")
+const ATRIUM2_BASE := 5.5
+const ATRIUM2_EAVE := 52.0
+const ATRIUM2_TOP := 56.5
+
+
+func _build_atrium2(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	var origin := Vector2(-1927.4, 17.8)
+	kit_front(origin, origin + Vector2(0.966, -0.259))
+	var shaft := _lpoly([[0, 0], [55.7, 0.1], [57.5, 30.4], [2.0, 34.1]])
+	var lobby := _inset_ring(shaft, 1.25)
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	_prism(shaft, _g + ATRIUM2_BASE, _g + ATRIUM2_EAVE, ATRIUM2_WALL, ATRIUM2_ROOF)
+	_prism(lobby, _g - 0.55, _g + ATRIUM2_BASE, ATRIUM2_FRAME, Color.TRANSPARENT)
+	_soffit(shaft, _g + ATRIUM2_BASE, ATRIUM2_FRAME)
+	_atrium2_roof(_inset_ring(shaft, 2.0))
+	_atrium2_elevations(shaft)
+	_atrium2_lobby(shaft, lobby)
+	_collide_span(shaft, _g + ATRIUM2_BASE, _g + ATRIUM2_EAVE)
+
+
+## Put the plant behind a silver louvre screen with the concrete roof visible from above.
+func _atrium2_roof(screen: PackedVector2Array) -> void:
+	var roof := _g + ATRIUM2_EAVE
+	for plant: Vector4 in [Vector4(15, 25, 8.0, 2.2), Vector4(34, 25, 7, 2.25),
+			Vector4(20, 11, 3.1, 4.7), Vector4(28, 13, 3.5, 4.0), Vector4(41, 12, 5.3, 3.3),
+			Vector4(9, 13, 2.5, 2.1), Vector4(48, 17, 2.2, 3.5)]:
+		_lbox(plant.x, plant.y, plant.z, plant.w, roof, roof + 2.1, ATRIUM2_SCREEN.darkened(0.18),
+				M_STONE, ATRIUM2_SCREEN)
+	for u: float in [9, 12, 15, 18, 31, 34, 37, 40]:
+		_lbox(u, 25, 0.75, 1.1, roof + 2.1, roof + 2.55, ATRIUM2_FRAME, M_STONE, ATRIUM2_SCREEN)
+	var inner := _inset_ring(screen, 0.32)
+	var top := _g + ATRIUM2_TOP
+	_parapet(screen, roof, ATRIUM2_TOP - ATRIUM2_EAVE, ATRIUM2_SCREEN)
+	for edge in screen.size():
+		var next := (edge + 1) % screen.size()
+		var out := _out(screen, screen[edge], screen[next])
+		_wall(inner[edge], inner[next], roof, top, -out, ATRIUM2_SCREEN.darkened(0.16))
+		var width := kit_front_out(screen[edge], screen[next], out)
+		kit_lesenes(0.18, width - 0.18, roof + 0.1, top - 0.08,
+				roundi(width / 1.17), ATRIUM2_SCREEN.lightened(0.16), 0.12)
+	_strip(inner, screen, top, ATRIUM2_ROOF)
+	for edge in [0, 2]:
+		var a := screen[edge].lerp(inner[edge], 0.52)
+		var b := screen[edge + 1].lerp(inner[edge + 1], 0.52)
+		kit_front(a, b)
+		_lbox(1.0, 0.0, 0.22, 0.15, top, top + 0.32, ATRIUM2_FRAME, M_LAMP + 0.75)
+
+
+## Keep the grid on the long elevations and three much wider passages on each short end.
+func _atrium2_elevations(shaft: PackedVector2Array) -> void:
+	for edge in shaft.size():
+		var a := shaft[edge]
+		var b := shaft[(edge + 1) % shaft.size()]
+		var width := kit_front_out(a, b, _out(shaft, a, b))
+		kit_night("office_rows", ATRIUM2_EAVE)
+		for floor_index in 13:
+			var y := _g + ATRIUM2_BASE + 0.54 + floor_index * 3.5
+			if edge in [0, 2]:
+				var stack := width * 0.18
+				var at_start := edge == 2
+				var start := stack + 0.06 if at_start else 0.45
+				var end := width - 0.45 if at_start else width - stack - 0.06
+				kit_ribbon(start, end, y, 2.88, (end - start) / 27.0, ATRIUM2_WALL, ATRIUM2_GLASS)
+				var u0 := 0.45 if at_start else width - stack + 0.24
+				var u1 := stack - 0.24 if at_start else width - 0.45
+				kit_panes(kit_rhythm(u0, u1, [1, 1]), [y], (u1 - u0) * 0.48, 2.88,
+						ATRIUM2_GLASS.darkened(0.23), 0.055)
+			else:
+				var bays := kit_rhythm(0.2, width - 0.2, [-1.8, 1, -0.65, 1, -0.65, 1, -1.8])
+				var half := width * 0.058
+				if floor_index < 3:
+					kit_casements(bays, [y], 2.74, half, ATRIUM2_FRAME, ATRIUM2_GLASS.darkened(0.29),
+							Bars.MULLION, false)
+				else:
+					kit_panes(bays, [y], half * 2.0, 2.74, ATRIUM2_GLASS.darkened(0.34), 0.055)
+				for u in bays:
+					_kquad(u - half, u + half, y - 0.13, y + 0.50, 0.15, ATRIUM2_SCREEN)
+		if edge in [1, 3]:
+			for start: float in [width * 0.055, width * 0.825]:
+				kit_lesenes(start, start + width * 0.12, _g + ATRIUM2_BASE + 0.1, _g + ATRIUM2_EAVE - 0.5,
+						2, ATRIUM2_WALL.darkened(0.11), 0.08)
+		kit_shade(0.13, width - 0.13, _g + ATRIUM2_EAVE - 0.06, 0.22, ATRIUM2_WALL)
+
+
+## Glaze the set-back walls and leave clear space between the columns along the overhang.
+func _atrium2_lobby(shaft: PackedVector2Array, lobby: PackedVector2Array) -> void:
+	for edge in lobby.size():
+		var a := lobby[edge]
+		var b := lobby[(edge + 1) % lobby.size()]
+		var out := _out(lobby, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_night("office_rows", ATRIUM2_BASE)
+		var bays := kit_rhythm(0.5, width - 0.5, [1, 1, 1.25, 1, 1] if edge in [0, 2] else [1, 1, 1])
+		kit_face(0.052)
+		kit_shop_band(0.35, width - 0.35, _g + 0.22, _g + 4.88, 3.65, ATRIUM2_GLASS.darkened(0.27))
+		kit_face(0.0)
+		if edge in [0, 2]:
+			var door := bays[2]
+			_kquad(door - 2.05, door + 2.05, _g + 0.32, _g + 3.82, 0.115, ATRIUM2_GLASS, M_PAVILION)
+			kit_canopy(door, _g + 4.14, 2.7, 1.65, ATRIUM2_FRAME, ATRIUM2_FRAME)
+		_wola_office_wall_collision(a, b, out)
+		width = kit_front_out(shaft[edge], shaft[(edge + 1) % shaft.size()], out)
+		for u in kit_rhythm(1.4, width - 1.4, [1, 1, 1, 1, 1] if edge in [0, 2] else [1, 1, 1]):
+			var pier := _rect(u, -0.50, 0.23, 0.23)
+			_prism(pier, _g - 0.55, _g + ATRIUM2_BASE, ATRIUM2_FRAME, Color.TRANSPARENT)
+			_collide_span(pier, _g - 0.55, _g + ATRIUM2_BASE)
+
+
+# --- Mennica Legacy Tower Budynek Zachodni (docs/landmarks/specs/mlt_west.md) -------------------
+
+const MLT_WEST_WALL := Color("#344d53")
+const MLT_WEST_GLASS := Color("#547582")
+const MLT_WEST_FIN := Color("#a8b5b9")
+const MLT_WEST_ROOF := Color("#b4bec0")
+const MLT_WEST_GARDEN := Color("#7e845d")
+const MLT_WEST_COPPER := Color("#845e4b")
+const MLT_WEST_BASE := 8.0
+const MLT_WEST_STEP := 28.0
+const MLT_WEST_TOP := 36.0
+const MLT_WEST_PLAN := [[0, 0], [21.8, 0], [18.4, 10.8], [15.6, 25.5], [15.0, 33.8],
+		[14.8, 74.6], [13.9, 79.1], [10.5, 85.3], [6, 88.6], [0.6, 91.4],
+		[-6.0, 94.1], [-8.3, 86.3], [-13.3, 23.7], [0.2, 23.7]]
+const MLT_WEST_HIGH_PLAN := [[-13.3, 23.7], [0.2, 23.7], [6.9, 24.7], [12.8, 29.7],
+		[15.0, 33.8], [14.8, 74.6], [13.9, 79.1], [10.5, 85.3], [6, 88.6],
+		[0.6, 91.4], [-6.0, 94.1], [-8.3, 86.3]]
+
+
+func _build_mlt_west(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	var origin := Vector2(-2172.1, 81.1)
+	kit_front(origin, origin + Vector2(0.9627, -0.2706))
+	var slab := _lpoly(MLT_WEST_PLAN)
+	var upper := _lpoly(MLT_WEST_HIGH_PLAN)
+	var lobby := _inset_ring(slab, 3.1)
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	_prism(lobby, _g - 0.55, _g + MLT_WEST_BASE, MLT_WEST_GLASS, Color.TRANSPARENT)
+	_prism(slab, _g + MLT_WEST_BASE, _g + MLT_WEST_STEP, MLT_WEST_WALL, Color.TRANSPARENT)
+	_soffit(slab, _g + MLT_WEST_BASE, MLT_WEST_WALL)
+	_cap(_lpoly([[0, 0], [21.8, 0], [18.4, 10.8], [15.6, 25.5], [15, 33.8],
+			[12.8, 29.7], [6.9, 24.7], [0.2, 23.7]]), _g + MLT_WEST_STEP, MLT_WEST_ROOF)
+	_prism(upper, _g + MLT_WEST_STEP, _g + MLT_WEST_TOP, MLT_WEST_WALL, Color.TRANSPARENT)
+	_mlt_west_roof(upper)
+	_mlt_west_curtain(slab, MLT_WEST_BASE, MLT_WEST_STEP, [7, 3, 5, 3, 17, 2, 3, 2, 2, 3, 3, 24, 5, 8])
+	_mlt_west_curtain(upper, MLT_WEST_STEP, MLT_WEST_TOP, [5, 3, 2, 2, 17, 2, 3, 2, 2, 3, 3, 24])
+	_mlt_west_lobby(slab, lobby)
+	_collide_span(slab, _g + MLT_WEST_BASE, _g + MLT_WEST_STEP)
+	_collide_span(upper, _g + MLT_WEST_STEP, _g + MLT_WEST_TOP)
+
+
+## Two equipment lines sit in the green roof, between the grey rim and the straight plant path.
+func _mlt_west_roof(upper: PackedVector2Array) -> void:
+	var roof := _g + MLT_WEST_TOP
+	var garden := _inset_ring(upper, 0.92)
+	_cap(garden, roof, MLT_WEST_GARDEN)
+	_strip(garden, upper, roof, MLT_WEST_ROOF)
+	_parapet(_inset_ring(upper, 0.19), roof, 0.63, MLT_WEST_FIN)
+	_lbox(8.5, 54.7, 2.45, 18.6, roof, roof + 0.27, MLT_WEST_ROOF, M_STONE, MLT_WEST_ROOF)
+	_lbox(7.9, 55.3, 1.75, 16.9, roof + 0.27, roof + 1.38, MLT_WEST_FIN, M_STONE, MLT_WEST_ROOF)
+	for v: float in [40.3, 45.8, 51.3, 56.8, 62.3, 67.8]:
+		_lbox(2.8, v, 1.32, 2.42, roof, roof + 1.10, MLT_WEST_WALL, M_STONE, MLT_WEST_ROOF)
+
+
+## Break the reflective wall at each change of tangent and let the silver fins catch the light.
+func _mlt_west_curtain(ring: PackedVector2Array, base: float, top: float, bays: Array) -> void:
+	for edge in ring.size():
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("office_rows", top)
+		var glass := MLT_WEST_GLASS.lerp(Color("#73908e"), 0.24 if edge % 2 == 0 else 0.06)
+		var columns: int = bays[edge]
+		var bay := (width - 0.24) / float(columns)
+		var sill := _g + base + 0.03
+		var head := _g + top - 0.23
+		kit_curtain(0.12, width - 0.12, sill, head, bay, 4.0, glass,
+				MLT_WEST_GLASS.darkened(0.14), MLT_WEST_FIN)
+		if columns >= 16:
+			var fins := (columns - 1) / 3
+			kit_face(0.08)
+			kit_lesenes(0.04 + 3.0 * bay, 0.20 + fins * 3.0 * bay, sill, head, fins,
+					MLT_WEST_FIN, 0.16)
+
+
+## Use the stone and glass core for collision and leave pedestrian space within the arcade.
+func _mlt_west_lobby(slab: PackedVector2Array, lobby: PackedVector2Array) -> void:
+	for edge in lobby.size():
+		var a := lobby[edge]
+		var b := lobby[(edge + 1) % lobby.size()]
+		var out := _out(lobby, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_night("office_rows", MLT_WEST_BASE)
+		if width > 1.3:
+			kit_shop_band(0.23, width - 0.23, _g + 4.56, _g + 7.27, 2.75, MLT_WEST_GLASS)
+			if edge in [4, 11]:
+				var rhythm := [1, 1, 1, -0.45, 1.3, 1.3, 1] if edge == 4 else [1, 1, 1, 1, -0.55, 1, 1, 1]
+				var bays := kit_rhythm(0.30, width - 0.30, rhythm)
+				var door := bays[bays.size() / 2]
+				kit_shop_band(0.23, door - 2.10, _g + 0.22, _g + 3.55, 3.25, MLT_WEST_GLASS)
+				kit_shop_band(door + 2.10, width - 0.23, _g + 0.22, _g + 3.55, 3.25, MLT_WEST_GLASS)
+				kit_shopfront(door, _g + 0.22, _g + 3.23, 1.69, MLT_WEST_WALL, MLT_WEST_GLASS, MLT_WEST_COPPER)
+				_kquad(door - 1.58, door + 1.58, _g + 0.45, _g + 3.07, 0.09, MLT_WEST_GLASS, M_PAVILION)
+				kit_canopy(door, _g + 4.46, 1.91, 1.45, MLT_WEST_FIN, MLT_WEST_WALL)
+				if edge == 4:
+					_kquad(door - 5.2, door + 5.2, _g + 6.85, _g + 6.99,
+							0.08, Color("#ffe2b3"), M_LAMP)
+			else:
+				kit_shop_band(0.23, width - 0.23, _g + 0.22, _g + 3.55, 2.85, MLT_WEST_GLASS)
+				if edge in [7, 8, 9]:
+					_kquad(width * 0.27, width * 0.73, _g + 0.50, _g + 3.33,
+							0.08, MLT_WEST_GLASS, M_PAVILION)
+		_wola_office_wall_collision(a, b, out)
+		width = kit_front_out(slab[edge], slab[(edge + 1) % slab.size()], out)
+		var posts := [1, 1, 1, 1, 1] if width > 25.0 else ([1] if width > 6.5 else [])
+		for u in kit_rhythm(0.5, width - 0.5, posts):
+			var pier := _rect(u, -1.0, 0.24, 0.24)
+			_prism(pier, _g - 0.5, _g + MLT_WEST_BASE, MLT_WEST_FIN, Color.TRANSPARENT)
+			_collide_span(pier, _g - 0.5, _g + MLT_WEST_BASE)
+
+
+# --- Apartamenty Pereca (docs/landmarks/specs/pereca.md) ---------------------------------------
+
+const PERECA_WALL := Color("#e6e4df")
+const PERECA_RUST := Color("#ab6545")
+const PERECA_FRAME := Color("#343941")
+const PERECA_GLASS := Color("#627584")
+const PERECA_ROOF := Color("#8a7659")
+const PERECA_STONE := Color("#c2c0b5")
+const PERECA_BASE := 4.8
+const PERECA_STEP := 37.1
+const PERECA_TOP := 46.6
+const PERECA_PLAN := [[0, 0], [45.3, 0], [45.4, 22.7], [15.4, 22.7], [15.4, 29], [0, 29]]
+
+
+func _build_pereca(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	var origin := Vector2(-2026.7, 44.7)
+	kit_front(origin, origin + Vector2(0.966, -0.259))
+	var shaft := _lpoly(PERECA_PLAN)
+	var crown := _inset_ring(shaft, 1.05)
+	var terrace := _lpoly([[15.4, 22.7], [41.4, 22.7], [41.4, 32.8], [15.4, 32.8], [15.4, 29]])
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	_prism(shaft, _g - 0.55, _g + PERECA_BASE, PERECA_FRAME, Color.TRANSPARENT)
+	_prism(shaft, _g + PERECA_BASE, _g + PERECA_STEP, PERECA_WALL, PERECA_STONE)
+	_prism(crown, _g + PERECA_STEP, _g + PERECA_TOP, PERECA_WALL, PERECA_ROOF)
+	for edge in [1, 2, 3]:
+		_wall(terrace[edge], terrace[edge + 1], _g - 0.55, _g + 4.25,
+				_out(terrace, terrace[edge], terrace[edge + 1]), PERECA_FRAME)
+	_cap(terrace, _g + 4.25, Color("#64676a"))
+	_lbox(30.65, 31.3, 4.75, 0.57, _g + 4.25, _g + 4.85, PERECA_STONE)
+	_pereca_roof(crown)
+	_pereca_floors(shaft, PERECA_BASE, PERECA_STEP, 10, false)
+	_pereca_floors(crown, PERECA_STEP, PERECA_TOP, 3, true)
+	_pereca_ground(shaft)
+	_collide_span(shaft, _g + PERECA_BASE, _g + PERECA_STEP)
+	_collide_span(crown, _g + PERECA_STEP, _g + PERECA_TOP)
+	for edge in [1, 2, 3]:
+		var a := terrace[edge]
+		var b := terrace[edge + 1]
+		_wola_office_wall_collision(a, b, _out(terrace, a, b))
+
+
+## Keep the green roof open with a low pale parapet and two loose groups of vents.
+func _pereca_roof(crown: PackedVector2Array) -> void:
+	var y := _g + PERECA_TOP
+	var parapet := _inset_ring(crown, 0.18)
+	_parapet(parapet, y, 0.54, PERECA_WALL)
+	_lbox(42.5, 11.3, 1.35, 9.5, y, y + 0.20, PERECA_STONE, M_STONE, PERECA_STONE)
+	for plant: Vector4 in [Vector4(9, 9, 2.3, 2.1), Vector4(13, 16, 2.2, 3.2), Vector4(19, 12, 3.4, 2.0),
+			Vector4(23.5, 15, 1.0, 1.65), Vector4(31, 8, 1.4, 1.55), Vector4(35.5, 13, 1.4, 1.9),
+			Vector4(7, 23, 1.2, 1.2), Vector4(39, 8, 1.3, 2.1)]:
+		_lbox(plant.x, plant.y, plant.z, plant.w, y, y + 1.35, PERECA_STONE, M_STONE, Color("#aeb8bd"))
+	for vent: Vector2 in [Vector2(5, 8), Vector2(17, 7.7), Vector2(24.5, 7),
+			Vector2(31, 17.7), Vector2(10.4, 25.5)]:
+		_lbox(vent.x, vent.y, 0.66, 0.63, y, y + 0.65, PERECA_STONE, M_STONE, Color("#aeb8bd"))
+	for edge in [0, 4]:
+		kit_front(parapet[edge], parapet[edge + 1])
+		_lbox(1.0, 0.04, 0.18, 0.15, y + 0.47, y + 0.80, PERECA_FRAME, M_LAMP + 0.75)
+
+
+## Preserve distinct Pereca, garden, west and inner-return rhythms through the setback.
+func _pereca_floors(ring: PackedVector2Array, base: float, top: float, floors: int, crown: bool) -> void:
+	var rhythms := [
+		[1, 1, 1.25, 1.3, 1, 1, 1.15, 1.25, 1, 1, 1], [1.0, -2.6, 1.0],
+		[1, 1.15, 1, 1.3, 1, 1, 1.15, 1], [1.3, 1.0], [1.2, 1, 1, 1.32], [1.15, 1, 1, 1.15, 1.2, 1],
+	]
+	var step := (top - base) / floors
+	for edge in ring.size():
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("flats_warm", top)
+		kit_flat(6.0)
+		if edge == 1 and not crown:
+			continue
+		var bays := kit_rhythm(0.32, width - 0.32, rhythms[edge])
+		var half := minf(1.38, (width - 0.64) / (bays.size() * 3.05))
+		for floor_index in floors:
+			var y := _g + base + step * floor_index
+			var windows := bays.duplicate()
+			if edge in [2, 3] and not crown:
+				var loggia := bays[1]
+				windows.remove_at(1)
+				kit_loggia(loggia, y + 0.16, 2.55, half * 1.18, Rail.GLASS, PERECA_GLASS, PERECA_WALL, PERECA_GLASS)
+			if edge == 3:
+				windows.remove_at(0)
+				var stair := bays[0]
+				_kquad(stair - 0.4, stair + 0.4, y + 0.7, y + 2.16, 0.08, PERECA_GLASS, M_PAVILION)
+			var dressed := not crown and floor_index < 3 and edge in [0, 4, 5]
+			if dressed:
+				kit_casements(windows, [y + 0.55], 1.94, half, PERECA_FRAME, PERECA_GLASS, Bars.MULLION, false)
+			else:
+				for u in windows:
+					_kquad(u - half, u + half, y + 0.57, y + 2.49, 0.055, PERECA_GLASS, _lit_flat(u, y + 0.57))
+					if edge == 0 and not crown:
+						_kquad(u - 0.035, u + 0.035, y + 0.57, y + 2.49, 0.082, PERECA_FRAME)
+			if not crown:
+				_pereca_outdoor_stacks(edge, bays, y, half, floor_index)
+			var band := PERECA_RUST if crown and floor_index != 2 and edge in [0, 2, 4] else PERECA_STONE
+			_kquad(0.10, width - 0.10, y + step - 0.45, y + step - 0.15, 0.064, band)
+
+
+## Widen the balcony pairs on the street and keep a staggered return on the garden side.
+func _pereca_outdoor_stacks(edge: int, bays: Array[float], y: float, half: float, floor_index: int) -> void:
+	var rail := PERECA_RUST if floor_index % 3 != 1 else PERECA_GLASS
+	var kind := Rail.SOLID if floor_index % 3 != 1 else Rail.GLASS
+	var shade_wall := Color.TRANSPARENT if floor_index == 0 else PERECA_WALL
+	match edge:
+		0:
+			kit_balcony_run(bays[2] - half * 1.1, bays[3] + half * 1.1, y + 0.17,
+					kind, rail, PERECA_WALL, 1.12, shade_wall)
+			kit_balcony_run(bays[7] - half * 1.25, bays[8] + half, y + 0.17,
+					Rail.GLASS, PERECA_GLASS, PERECA_WALL, 1.02, shade_wall)
+		2:
+			kit_balcony_run(bays[4] - half * 1.05, bays[5] + half * 1.05, y + 0.17,
+					kind, rail, PERECA_WALL, 1.05, shade_wall)
+		4:
+			kit_balcony_run(bays[1] - half, bays[2] + half, y + 0.17,
+					kind, rail, PERECA_WALL, 0.95, shade_wall)
+		5:
+			if floor_index % 2 == 1:
+				kit_balcony_run(bays[1] - half, bays[1] + half, y + 0.17,
+						kind, rail, PERECA_WALL, 0.95, shade_wall)
+
+
+## Continue the retail fascia round the corner and keep the low garden entrance behind the terrace.
+func _pereca_ground(ring: PackedVector2Array) -> void:
+	for edge in ring.size():
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_night("flats_warm", PERECA_BASE)
+		_wola_office_wall_collision(a, b, out)
+		if edge in [0, 5]:
+			var rhythm := [1, 1, 1.3, -0.55, 1, 1.15, 1] if edge == 0 else [1, 1, 1]
+			var bays := kit_rhythm(1.0, width - 1.0, rhythm)
+			for u in bays:
+				kit_shopfront(u, _g + 0.24, _g + 3.3, minf(2.55, width / (bays.size() * 2.4)),
+						PERECA_FRAME, PERECA_GLASS, PERECA_WALL)
+			kit_canopy(width * 0.5, _g + 4.57, width * 0.5 - 0.24, 1.25, PERECA_WALL, PERECA_FRAME)
+			kit_shade(0.18, width - 0.18, _g + 4.02, 0.02, PERECA_FRAME)
+		elif edge == 4:
+			kit_shop_band(0.5, width - 0.5, _g + 0.25, _g + 3.72, 3.65, PERECA_GLASS)

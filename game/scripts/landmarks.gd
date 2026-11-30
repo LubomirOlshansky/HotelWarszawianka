@@ -681,6 +681,15 @@ const INFO := {
 	"prosta_office": ["Biurowiec Prosta Office Center",
 			"Szklane pasy od Prostej, trzy kamienne ryzality od Pańskiej.",
 			"Glass bands face Prosta, three stone bays face Pańska."],
+	"atrium2": ["Atrium 2",
+			"Biała siatka biurowca nad cofniętym parterem przy Pereca.",
+			"A white office grid above a recessed lobby on Pereca."],
+	"mlt_west": ["Mennica Legacy Tower Budynek Zachodni",
+			"Szklany łuk i zielony dach niższego budynku przy Prostej.",
+			"Curved glass and a planted roof on the lower Prosta building."],
+	"pereca": ["Apartamenty Pereca",
+			"Białe elewacje, rdzawe balkony i cofnięte górne piętra.",
+			"White walls, rust-coloured balconies and set-back upper floors."],
 	"v_tower": ["V Tower",
 			"Dawna Warta Tower przy Chmielnej. Wieża pośród dziedzińców.",
 			"The former Warta Tower on Chmielna rises among courtyards."],
@@ -2108,6 +2117,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_feniks(s)
 			"prosta_office":
 				_build_prosta_office(s)
+			"atrium2":
+				_build_atrium2(s)
+			"mlt_west":
+				_build_mlt_west(s)
+			"pereca":
+				_build_pereca(s)
 			"v_tower":
 				_build_v_tower(s)
 			"mostowski":
