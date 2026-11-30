@@ -54,8 +54,15 @@ enum Mode { OFF, LOG, SEND }
 const EVENTS := {
 	"session_start": {"fresh_save": TYPE_BOOL, "resumed": TYPE_BOOL, "zl": TYPE_INT, "load_ms": TYPE_INT,
 			"title_ms": TYPE_INT, "quality": TYPE_STRING, "crashed_before": TYPE_BOOL},
+	## A `how=lost` end (a session killed or crashed in the foreground, `_recover`) also carries the
+	## crumbs of its last checkpoint (CRUMBS, slugs only) and `hang` (the streamer's wait word, when
+	## the main thread was held by the worker: `worker_stuck`).
 	"session_end": {"minutes_played": TYPE_FLOAT, "km_driven": TYPE_FLOAT, "zl_earned": TYPE_INT, "runs_done": TYPE_INT,
-			"heli_pct": TYPE_INT, "how": TYPE_STRING},
+			"heli_pct": TYPE_INT, "how": TYPE_STRING, "activity": TYPE_STRING, "district": TYPE_STRING,
+			"vehicle": TYPE_STRING, "sector": TYPE_STRING, "worker": TYPE_STRING, "venue": TYPE_STRING, "hang": TYPE_STRING},
+	## A wait for the streamer's worker that held the main thread STUCK_MS or more and then ended
+	## (`why` quit or jump, the worker's `sector`, `seconds` the whole wait).
+	"stall": {"why": TYPE_STRING, "sector": TYPE_STRING, "seconds": TYPE_INT, "t_play_s": TYPE_INT},
 	"fps_sample": {"avg_fps": TYPE_FLOAT, "low_fps": TYPE_FLOAT, "draw_calls": TYPE_INT, "frame_cap": TYPE_INT,
 			"minute": TYPE_INT, "quality": TYPE_STRING, "scale": TYPE_INT, "flying": TYPE_BOOL},
 	"guide_beat": {"beat": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT},
@@ -110,6 +117,9 @@ const MAC_PREFIXES := ["iphone99,", "ipad99,", "mac", "macbook", "imac"]
 ## still there at the next launch is a session that was killed or crashed in the foreground.
 const CHECKPOINT_PATH := "user://play_stats_session.json"
 const CHECKPOINT := 15.0
+## The crash and hang crumbs (architecture audit C1, 2026-11-30): where the player was at the last
+## checkpoint, written into it and sent with a lost session's end. Slugs only, never a position.
+const CRUMBS := ["activity", "district", "vehicle", "sector", "worker", "venue"]
 ## The settings flag file for F's own devices: the DEV page's "test device" toggle sets
 ## settings `test_device`; PostHog's filter drops events with `test_device = true`.
 ## A string property: a short slug, so no free text (a name, a sentence) can leave by mistake.
@@ -154,6 +164,14 @@ var _checkpoint_t := 0.0
 ## A session found unfinished at launch (`_recover`): the next `begin` says so.
 var _crashed_before := false
 var _test_device := false
+## Handed in by main.gd (`watch`) for the crumbs; any of them may be missing.
+var _activities: Object
+var _districts: Object
+var _boats: Object
+var _venues: Object
+var _streamer: Object
+## The streamer's wait word while its worker holds the main thread (`_on_worker_stuck`), else "".
+var _hang := ""
 
 
 ## The rule for this run (pure: check_stats tests it). `flag`: --stats= ("", "log", "send", "off").
@@ -354,6 +372,13 @@ func watch(ctx: Dictionary) -> void:
 		image_scale = func() -> int: return int(look.call()[1])
 		frame_cap = func() -> int: return int(look.call()[2])
 	var activities: Object = ctx.get("activities")
+	_activities = activities
+	_districts = ctx.get("districts")
+	_boats = ctx.get("boat_race")
+	_venues = ctx.get("venues")
+	_streamer = ctx.get("streamer")
+	if _streamer != null and _streamer.has_signal("worker_stuck"):
+		_streamer.worker_stuck.connect(_on_worker_stuck)
 	if activities != null and activities.has_signal("run_started"):
 		activities.run_started.connect(_on_run_started)
 		activities.run_ended.connect(_on_run_ended)
@@ -472,9 +497,17 @@ func _recover() -> void:
 		return
 	var d: Dictionary = json.data
 	_crashed_before = true
-	track("session_end", {"minutes_played": float(d.get("play", 0.0)) / 60.0, "km_driven": float(d.get("km", 0.0)) / 1000.0,
+	var props := {"minutes_played": float(d.get("play", 0.0)) / 60.0, "km_driven": float(d.get("km", 0.0)) / 1000.0,
 			"zl_earned": int(d.get("zl", 0)), "runs_done": int(d.get("runs", 0)),
-			"heli_pct": int(d.get("heli_pct", 0)), "how": "lost"})
+			"heli_pct": int(d.get("heli_pct", 0)), "how": "lost"}
+	var c: Variant = d.get("crumbs", {})
+	if c is Dictionary:
+		for k: String in CRUMBS:
+			if (c as Dictionary).has(k):
+				props[k] = (c as Dictionary)[k]
+	if str(d.get("hang", "")) != "":
+		props["hang"] = d["hang"]
+	track("session_end", props)
 
 
 func _write_checkpoint() -> void:
@@ -485,8 +518,42 @@ func _write_checkpoint() -> void:
 		return
 	f.store_string(JSON.stringify({"play": _stretch(), "km": _km, "runs": _runs,
 			"zl": (int(wallet.zl) - _zl0) if wallet != null else 0,
-			"heli_pct": int(round(100.0 * _fly_s / maxf(_stretch(), 1.0)))}))
+			"heli_pct": int(round(100.0 * _fly_s / maxf(_stretch(), 1.0))), "crumbs": crumbs(), "hang": _hang}))
 	f.close()
+
+
+## Where the player is now (CRUMBS; a key whose system is missing or says nothing is left out). Every
+## 15 s and at a hang: a few reads, no search.
+func crumbs() -> Dictionary:
+	var c := {"vehicle": "heli" if bool(is_flying.call()) else ("boat" if _boats != null and bool(_boats.call("boating")) else "car")}
+	if _activities != null:
+		c["activity"] = str(_activities.call("busy_tag"))
+	if _districts != null:
+		c["district"] = str(_districts.get("current"))
+	if _venues != null:
+		c["venue"] = str(_venues.call("inside_name"))
+	if _streamer != null:
+		var at: Array = _streamer.call("crumb_sectors")
+		c["sector"] = str(at[0])
+		c["worker"] = str(at[1])
+	for k: String in c.keys():
+		if str(c[k]) == "":
+			c.erase(k)
+	return c
+
+
+## The streamer's worker holds the main thread (sector_streamer.gd `worker_stuck`). At the hang
+## (`done` false) the checkpoint is written at once with `hang`, so a phone killed by its watchdog
+## (or a player who gives up) says so at the next launch; a wait that ends after all is one `stall`
+## and the checkpoint loses its `hang` again. Nothing at a quit after the session ended in order.
+func _on_worker_stuck(why: String, sector: String, ms: int, done: bool) -> void:
+	if not done:
+		_hang = why
+	else:
+		_hang = ""
+		track("stall", {"why": why, "sector": sector, "seconds": ms / 1000, "t_play_s": _play})
+	if _begun and not _ended:
+		_write_checkpoint()
 
 
 func _drop_checkpoint() -> void:
