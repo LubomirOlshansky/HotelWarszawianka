@@ -209,6 +209,7 @@ roadworks-prebuilt   smoke     slow
 roofdress            quick
 save                 quick
 sectororder          local     slow
+sectorweight         smoke
 settings             quick
 sfx                  quick
 shaderbudget         quick

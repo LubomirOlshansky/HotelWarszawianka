@@ -18,11 +18,21 @@ game/map/index.json + sectors/<i>_<j>.json             (derived, gitignored)
    │ godot --script res://tools/bake_city.gd (with a renderer, never --headless)
    ▼
 sectors/s_<i>_<j>.scn, proxies.scn, index.res, shared/*.res   (the prebuilt city)
+sectors/weights.json                   (each sector's nodes, pieces, bytes)
 ```
 
 - A fresh clone runs `tools/setup_map.sh` once (`--full` with the GUGiK raw data).
 - After any re-bake: the whole chain, then `python3 -I tools/check_map_data.py`. New counts only on
   purpose, recorded in that script and the archive's "Map data" together.
+- Sector weight (TD-42, verify step `sectorweight`, group smoke): `tools/check_sector_weight.py`
+  holds each prebuilt sector's nodes, own pieces and bytes against `tools/sector_weight.json`; a
+  sector more than 10 % heavier fails. A change that is heavier on purpose runs
+  `python3 -I tools/check_sector_weight.py --record` after the bake and commits the record with
+  its bench before/after; a lighter sector is a WARN until someone records it. No quiet raises:
+  the PR text names each sector over the limit and by how much. The band (+10 %) is never loosened;
+  if the CI bake and a local one differ, record from CI's bake. `tools/sector_weight.json` is a
+  conflict hotspot: on a conflict, take main's file, re-bake the merged tree and `--record` again,
+  never hand-merge the numbers.
 - Skill `bake-map` before editing any bake. Roads have their own system (skill `road-design`).
 - The last pass of `bake_osm.py` is `tools/object_types.py` (city objects plan step 5): each barrier
   line's type, class, hazard and height by setting are decided here, in the bake, never at run time;
@@ -107,7 +117,7 @@ preloads is loaded before the title can show (`check_boot` holds the list).
 | Map data | invariants and counts | `python3 -I tools/check_map_data.py`, `check_roads.py`, `check_streets.py`, `road_truth.py` (lanes, turns, roundabouts) ... |
 | Rules | pure scripts, no map | `game/tools/check_*.gd` (about 200), each prints `<name>: OK` |
 | Headless runs | the game for N seconds with flags; `boot-run` starts it as a player's launch does (the title first, the game loaded behind it) | `tools/verify.sh` steps `plain`, `prebuilt`, `boot-run`, `police-runs` ... |
-| All of it | one PASS / WARN / FAIL table | `tools/verify.sh [--quick]`; the steps and their sets are one list, `tools/ci_steps.txt`; CI picks its jobs from the changed paths (`tools/ci_tier.py`) and sums them up in one `gate` check; main runs every group but `local`, and the nightly (`.github/workflows/nightly.yml`, 01:30 UTC) runs `local` in shards with one summary (`tools/nightly_summary.py`, artifact `nightly-summary`) |
+| All of it | one PASS / WARN / FAIL table | `tools/verify.sh [--quick]`; the steps and their sets are one list, `tools/ci_steps.txt`; CI picks its jobs from the changed paths (`tools/ci_tier.py`) and sums them up in one `gate` check; main runs every group but `local`, and the nightly (`.github/workflows/nightly.yml`, 01:30 UTC) runs `local` in shards with one summary (`tools/nightly_summary.py`, artifact `nightly-summary`). A row red on main is named with its fix thread in `tools/ci_tier.py` `NIGHTLY_KNOWN_RED` and still fails the night; nobody removes a name from that list without a green run of that step (the summary then says "known red, now passing: remove the line") |
 | Looks | phone-size screenshots | `tools/shots.sh`, skill `screenshot-review` |
 | Cost | frame, draw calls, scripts | `--bench`, `--probe`; the phone's BENCH card |
 | Play | Autopilot (AI player) on the Mac | skill `autopilot-playtest`, bug log PT-n in docs/PLAYTEST.md |

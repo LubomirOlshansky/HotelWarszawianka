@@ -1,6 +1,7 @@
-// The time of day, shared by the city shaders. main.gd sets these globals
-// (project.godot [shader_globals]); in the day they are lights_on 0 and
-// daylight 1, which leaves every shader's daytime output untouched.
+// The time of day, shared by the city shaders. time_of_day.gd alone sets these globals
+// (project.godot [shader_globals]; docs/architecture/night.md); in the day they are lights_on 0
+// and daylight 1, which leaves every shader's daytime output untouched. The night's numbers
+// behind them live in game/scripts/night_look.gd (NightLook): read a global, never copy a number.
 
 // How far the city's lights are on: 0 day, ~0.8 dusk, 1 night.
 global uniform float lights_on;
@@ -9,10 +10,17 @@ global uniform float daylight;
 // The sky the glass reflects (sRGB): pale blue by day, pink at dusk, navy at night.
 global uniform vec3 sky_colour;
 // The night clock (time_of_day.gd night_share_at): the share of each class of window lit now,
-// (homes, work, shops, spare); 0.55 / 0.3 / 0.8 in the Evening, about 0.06 / 0.03 / 0.15 at 03:00.
+// (homes, work, shops, spare), from NightLook.PHASES: highest in the Evening, a sleeping city's
+// floor in the dead of night, the work column lower at the weekend.
 // A window rolls its rank once and lights while rank < share: whole office floors empty out by
 // the hour and at the weekend. `lights_on` still fades all of it in and out.
 global uniform vec4 night_share;
+// night_share over the Evening's, per class (NightLook.hours; spare 0): 1 in the Evening, so a
+// window rule tuned on the Evening keeps its look then and thins out by the hour.
+global uniform vec4 night_hours;
+// This grade's Night sky (linear), at every hour: the walls' faint night-sky lift, which must not
+// follow sky_colour (dusk's sky is about nine times brighter).
+global uniform vec3 night_sky;
 
 // Street-lamp pools baked by tools/bake_lights.py: red = the streets' warm-white LED lamps (night
 // plan C2, 2026-11-29: Warsaw replaced its sodium lamps; was sodium orange), green = the neutral
@@ -20,7 +28,9 @@ global uniform vec4 night_share;
 // 160/255 = one lamp's full brightness. Loop 3d-2b: read per sector (city_maps.gdshaderinc).
 #include "res://shaders/city_maps.gdshaderinc"
 
-// Warm white LED (about 3000 K as it reads at night; linear): not sodium's orange.
+// Warm white LED (about 3000 K as it reads at night; linear): not sodium's orange. The lamp
+// colours here are text copies of night_look.gd's table (NightLook STREET_WARM, LED,
+// STREET_WARM_POOL): a shader cannot read GDScript; check_night_sync holds them equal.
 const vec3 STREET_WARM = vec3(1.0, 0.7, 0.42);
 const vec3 LED = vec3(0.62, 0.74, 1.0);
 

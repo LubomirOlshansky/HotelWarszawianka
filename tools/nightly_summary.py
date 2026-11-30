@@ -72,6 +72,9 @@ def summarise(parts: dict[str, str | None], expect: list[str], run_url: str = ""
             all_rows.append(dict(r, part=part))
     fails = [r for r in all_rows if r["res"] == "FAIL"]
     known_fails = [r for r in fails if r["name"] in known]
+    # A known red row that passed: its fix landed. It counts as a pass (the night stays green), and
+    # the page says to remove its line, after this green run (docs/architecture/pipelines.md).
+    now_passing = [r for r in all_rows if r["res"] == "PASS" and r["name"] in known]
     warns = [r for r in all_rows if r["res"] == "WARN"]
     passes = [r for r in all_rows if r["res"] == "PASS"]
     green = not fails and not missing and not unfinished
@@ -87,6 +90,11 @@ def summarise(parts: dict[str, str | None], expect: list[str], run_url: str = ""
                          ("Parts whose table never reached its RESULT line", unfinished)):
         if names:
             out += ["", "## " + title, ""] + ["- " + n for n in names]
+    if now_passing:
+        out += ["", "## Known red, now passing: remove the line", "",
+                "These rows are in tools/ci_tier.py NIGHTLY_KNOWN_RED and passed tonight: remove each line "
+                "(this run is the green run that allows it).", ""]
+        out += ["- %s (%s): %s" % (r["name"], r["part"], known[r["name"]]) for r in now_passing]
     if fails or warns:
         out += ["", "## Failed and warned", "", "| step | result | time | part | detail |", "| --- | --- | --- | --- | --- |"]
         for r in fails + warns:
@@ -95,7 +103,10 @@ def summarise(parts: dict[str, str | None], expect: list[str], run_url: str = ""
             out.append("| %s | %s | %d s | %s | %s |" % (cell(r["name"]), res, r["secs"], r["part"], cell(detail)))
     out += ["", "## Every row", "", "| step | result | time | part |", "| --- | --- | --- | --- |"]
     for r in all_rows:
-        out.append("| %s | %s | %d s | %s |" % (cell(r["name"]), r["res"], r["secs"], r["part"]))
+        res = r["res"]
+        if r["name"] in known:
+            res += ", known red" if res == "FAIL" else ", known red, now passing: remove the line" if res == "PASS" else ""
+        out.append("| %s | %s | %d s | %s |" % (cell(r["name"]), res, r["secs"], r["part"]))
     out += ["", "## Not covered here (the Mac and the phones)", ""] + ["- " + m for m in MAC_ONLY]
     return "\n".join(out) + "\n", green
 
@@ -146,6 +157,11 @@ def selftest() -> int:
     page, green = summarise({"local 1": SAMPLE}, ["local 1"], known={"run: police P1-P7": "thread X"})
     if green or "| run: police P1-P7 | FAIL, known red |" not in page or "thread X" not in page:
         print("nightly_summary selftest: FAIL: a known red row was not marked, or it did not fail the page")
+        failed += 1
+    page, green = summarise({"local 1": green_table.replace("RESULT: FAIL", "RESULT: PASS")}, ["local 1"],
+                            known={"run: police P1-P7": "thread X"})
+    if not green or "known red, now passing: remove the line" not in page or "- run: police P1-P7 (local 1): thread X" not in page:
+        print("nightly_summary selftest: FAIL: a known red row that passed was not a pass with its 'remove the line'")
         failed += 1
     cut = SAMPLE.split("RESULT:")[0]
     page, green = summarise({"local 1": cut}, ["local 1"])

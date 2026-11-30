@@ -2126,10 +2126,10 @@ func _out_tick(dt: float) -> void:
 
 # --- loop 3h slice 3: the ladder and the final "Trzy mosty" ---------------------------------
 
-## It is night for the final: the Night look, or the live clock with the lights well on (rides.gd's
-## rule). The clock is never changed here.
+## It is night for the final: the Night look, or the live clock with the lights well on
+## (time_of_day.gd is_night(), the rides' rule too). The clock is never changed here.
 func night() -> bool:
-	return tod != null and (int(tod.mode) == 2 or (int(tod.mode) == 3 and float(tod.lights_on) > 0.5))
+	return tod != null and bool(tod.is_night())
 
 
 ## The final is open on the ladder and has a route.

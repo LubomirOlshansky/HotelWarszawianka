@@ -94,6 +94,9 @@ func _bake() -> Error:
 		keys.append(Vector2i(int(k[0]), int(k[1])))
 	var total := 0
 	var panel_total := 0
+	# PR-E (sector weight ratchet): the numbers of each sector's line below, also as
+	# map/sectors/weights.json for tools/check_sector_weight.py (derived, cached with the sectors).
+	var weights := {}
 	# The loading fix: the sectors' builds note each roof-grid cell's roof and wall colours, for the
 	# proxies (sector_proxies.gd); the grids aren't saved.
 	map.proxy_colours = true
@@ -127,6 +130,7 @@ func _bake() -> Error:
 		var panel_node := root.get_node_or_null("Panels")
 		var panel_n := int(panel_node.get_meta(&"panel_pieces", 0)) if panel_node != null else 0
 		panel_total += panel_n
+		weights[MapBuilder.sector_name(key)] = {"nodes": _count(root), "pieces": pieces, "bytes": size}
 		print("  %s: %d nodes, %d pieces, %.2f MB, %d ms%s" % [path.get_file(), _count(root), pieces, size / 1048576.0,
 				Time.get_ticks_msec() - t, ", %d panel pieces" % panel_n if panel_n > 0 else ""])
 		root.free()
@@ -174,6 +178,8 @@ func _bake() -> Error:
 			FileAccess.get_file_as_bytes("res://map/proxies.scn").size() / 1048576.0, proxy_tris])
 	if panel_total > 0:
 		print("bake_city: %d panel pieces in the sectors (barriers %s)" % [panel_total, Solidity.barrier_look()])
+	if err == OK:
+		err = _write_weights(weights)
 	if err == OK:
 		err = _write_stamp()
 	_finished = true
@@ -251,6 +257,18 @@ func _write_stamp() -> Error:
 		push_error("bake_city: can't write map/sectors/city.stamp")
 		return FileAccess.get_open_error()
 	f.store_string(JSON.stringify(stamp, " ", true))
+	f.close()
+	return OK
+
+
+## PR-E: each sector's nodes, saved pieces and bytes on disk (the scene and its pieces' folder), the
+## numbers its bake line prints, for tools/check_sector_weight.py (the CI ratchet on sector weight).
+func _write_weights(weights: Dictionary) -> Error:
+	var f := FileAccess.open("res://map/sectors/weights.json", FileAccess.WRITE)
+	if f == null:
+		push_error("bake_city: can't write map/sectors/weights.json")
+		return FileAccess.get_open_error()
+	f.store_string(JSON.stringify(weights, " ", true))
 	f.close()
 	return OK
 
