@@ -113,9 +113,10 @@ var post: ShaderMaterial
 var lights_on := 0.0
 var daylight := 1.0
 ## The night clock (docs/design/night-build-plan section 1): the share of each class of window
-## lit now, (homes, work, shops, spare), written to the `night_share` shader global every
-## NIGHT_TICK real seconds and on every look change; `lights_on` still fades all of it.
-var night_share := Vector4(0.55, 0.3, 0.8, 0.0)
+## lit now, (homes, work, shops, spare), written to the `night_share` shader global (and its hours,
+## `night_hours`) every NIGHT_TICK real seconds and on every look change; `lights_on` still fades
+## all of it. Starts at the Evening, like the global's project.godot default.
+var night_share: Vector4 = NightLook.PHASES[NightLook.EVENING]
 ## --night-share=h,w,s (dev_flags.gd): pins it (x < 0: not pinned).
 static var night_pin := Vector4(-1.0, 0.0, 0.0, 0.0)
 ## Promo Mode (promo_mode.gd) pins Evening while it is open, so its takes never show a dead city.
@@ -199,8 +200,12 @@ func set_grade(name: String) -> void:
 
 ## The looks for this grade: Day, Dusk, Night, then Live (no entry of its own: it blends the
 ## three) and Dawn (loop MW-3: Dusk's with the sun in the east-north-east).
+## Also writes the `night_sky` global (night audit PR 2): this grade's Night sky made linear, for
+## the walls' sky lift in building.gdshader at every hour; it changes only with the grade.
 func _build_looks() -> void:
 	_looks = build_looks(grade, _day_pitch)
+	var sky: Vector3 = _looks[NIGHT]["sky_colour"]
+	RenderingServer.global_shader_parameter_set("night_sky", _linear3(Color(sky.x, sky.y, sky.z)))
 
 
 ## The looks of `grade`, indexed by mode (Live's entry empty), then the opening's sunrise
@@ -742,8 +747,9 @@ func _apply(look: Dictionary) -> void:
 		lights_switched.emit(lit)
 
 
-## Writes `night_share` for the clock now (see night_share_at). A fixed look started without
-## --clock= (shots, closeups, --time=night) and Promo Mode pin Evening: the fixed Night's own
+## Writes `night_share` for the clock now (see night_share_at), and with it `night_hours`, the
+## share over the Evening (NightLook.hours; building.gdshader's HOUR_SHARE). A fixed look started
+## without --clock= (shots, closeups, --time=night) and Promo Mode pin Evening: the fixed Night's own
 ## clock starts at 01:30, and a sheet or a trailer must not show the dead of night by accident.
 func update_night_share() -> void:
 	_share_wait = NIGHT_TICK
@@ -751,7 +757,7 @@ func update_night_share() -> void:
 	if night_pin.x >= 0.0:
 		v = night_pin
 	elif pin_evening or (mode != LIVE and fixed_start < 0.0):
-		v = NIGHT_PHASES[1]
+		v = NightLook.PHASES[NightLook.EVENING]
 	else:
 		var c := local_clock()
 		v = night_share_at(float(c["hour"]), int(c["weekday"]), _sunset_hour())
@@ -763,6 +769,7 @@ func update_night_share() -> void:
 		_share_sent = true
 		night_share = v
 		RenderingServer.global_shader_parameter_set("night_share", v)
+		RenderingServer.global_shader_parameter_set("night_hours", NightLook.hours(v))
 
 
 ## Today's sunset (local hours) for the night clock, worked out once a day.
@@ -779,22 +786,10 @@ func _sunset_hour() -> float:
 
 
 const NIGHT_TICK := 10.0
-## The night clock's phases (plan section 1): homes, work on a weekday, shops, work at the weekend.
-## Dusk (sunset to +40 min, homes still rising), Evening (to 22:00), Late (to 01:00), Dead of
-## night (to 05:00), Dawn (to sunrise; held until noon, when the lights are off anyway).
-## The night balance (F, 2026-11-30, Fable plan and critique in the project's night-research/balance):
-## Late and Dead hold a floor of about a fifth of the Evening, not a tenth, so the dead of night
-## (8 real minutes at 30x) still reads as a sleeping city, not an unlit model: about four times
-## real Warsaw at 03:00, on purpose. Values sit midway between the panes' rank steps (1/32,
-## facade_kit.gd pack_pane), so lights_on a hair under 1 never drops a whole rank; 0.0625 lights
-## the offices' cleaners' floor (rank 0.047) and about one floor in thirty on the tower skins.
-const NIGHT_PHASES := [
-	Vector4(0.35, 0.60, 0.9, 0.10),
-	Vector4(0.55, 0.30, 0.8, 0.08),
-	Vector4(0.28, 0.125, 0.5, 0.0625),
-	Vector4(0.125, 0.0625, 0.3, 0.0625),
-	Vector4(0.20, 0.09, 0.35, 0.0625),
-]
+## The night clock's phases (homes, work on a weekday, shops, work at the weekend): Dusk, Evening,
+## Late, Dead of night, Dawn. The rows and why they are what they are live in night_look.gd
+## (NightLook.PHASES, night audit PR 2); this name stays for the readers and checks that use it.
+const NIGHT_PHASES := NightLook.PHASES
 ## Phases blend over this much game clock (hours).
 const NIGHT_BLEND := 1.0 / 3.0
 

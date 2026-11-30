@@ -227,6 +227,7 @@ See [graphics.md](graphics.md).
 | --- | --- |
 | `time_of_day.gd` | The game clock (30x, the sun by the date, the long golden hour) and dawn, day, dusk, night; sun, sky, grade, city lights; global shader uniforms. |
 | `game_time.gd` (F 2026-11-19) | **The time owner**: every activity's opening hours from `data/pacing.json` in one table (`hours`, `open_now`, `open_ids`), whether a friend may call now (`may_call`: the night friends call by day with `time.by_day`), the clock's jump with the look that fits (`jump`, `jump_into`; Promo Mode's `nudge` moves it a quarter hour either way: activity.gd `start` jumps a night run taken by day to its `run_hours`; story_quests.gd and main.gd's quest nights jump through it), and the map clock's words (`label`). `held_for` says the clock goes at real time (time_of_day.gd `held`, pacing.json `time.hold_speed`) while a story chapter or questline runs. |
+| `night_look.gd` (night audit PR 2) | **The night's numbers** (`NightLook`, constants and static helpers, no node): the night clock's five phases and their names, `hours()` (a share over the Evening, the `night_hours` global), the street lamps' colours. `time_of_day.gd` and `map_builder.gd` alias them; `night.gdshaderinc` writes the lamps' as text held equal by `check_night_sync` ([night.md](night.md)). |
 | `grades.gd` | The colour looks (Settings → Kolory: Natural, the default, Neon, Classic): overrides on `time_of_day.gd`'s looks and the post pass's grade values. |
 | `weather.gd` | Rain and wetness. |
 | `tiers.gd` | Quality levels and what Auto picks per device. |
