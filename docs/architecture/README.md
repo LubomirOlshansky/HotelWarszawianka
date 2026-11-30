@@ -37,7 +37,7 @@ the file for the area you touch.
 
 ## The five facts that explain most of the code
 
-1. **One scene, one composition root.** `main.gd` (about 9,300 lines) creates every system with
+1. **One scene, one composition root.** `main.gd` (7,448 lines on 2026-11-30, held by a band in `tools/check_architecture.py`) creates every system with
    `X.new()`, hands it the references it needs as plain properties (`hud`, `wallet`, `map`, `car`,
    `dialogue`) and callables (`vehicle`, `clock`, `free_now`), adds it to the tree and calls its
    `setup()`. There are no autoload singletons except the camera add-on's manager. A system never

@@ -1,0 +1,5 @@
+## Backlog
+- fixed: architecture audit C2 (static half): a `load(`, `ResourceLoader.load`, `surface_get_arrays`, `get_image()` or `get_faces()` in sector build code (landmarks, the facade kit, city barriers, house types, map_builder.gd) now fails step `architecture` unless its function is listed in `game/tools/worker_main_thread.json`; `check_worker_build.gd` takes its sites from the same list
+- fixed: architecture audit H1 (first step): ratchets on writes into the save outside `wallet.gd` (110, exact) and on `wallet.gd`'s public variables (43, exact)
+- fixed: architecture audit Q6, Q7, Q10: docs/architecture README's main.gd size, graphics.md's Adreno number (371 of 505, not 503), TD-17 and TD-9 counts; the unread `#define BUILDING_LITE` removed from the lite building shader
+- found: `load(` of shaders and scripts outside the linted scripts that a sector build may reach: `models.gd` `material` and `glow_material`, `props.gd` `glow_material`, `map_edge.gd` `build`, `edge_roadworks.gd` `build`, `storefronts.gd` `_venue_neon` (and `_build_atlas`'s `get_image`); each needs a "main thread or cached" verdict before the worker rule covers those scripts (map lane)
