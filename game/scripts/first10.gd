@@ -290,6 +290,8 @@ var _jobs_at_intro := 0
 ## the police met, the garage opened).
 var _raced := false
 var _answered := false
+## The rescue call the guide let through has rung at least once (`rescue_owed`).
+var _rescue_rang := false
 var _flown := false
 var _police_met := false
 var _garage_opened := false
@@ -470,7 +472,7 @@ static func _all_intros(done: Dictionary, now_out: Array) -> bool:
 ## (the first Łuber request comes after it), then the intro waiting once a job was done since the
 ## last intro (`jobs_since`): one job between two intros, so a player who takes every ride still
 ## meets each intro (run 12, 2026-11-03: the call came 83 s late behind a ride), and a rider gets
-## rides between them.
+## rides between them; and the rescue call the guide let through until it rings (`rescue_owed`).
 static func due(_now: float, f: Dictionary, done: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	if done.has("done"):
@@ -478,6 +480,8 @@ static func due(_now: float, f: Dictionary, done: Dictionary) -> Array[String]:
 	if not done.has("choice"):
 		out.append("choice")
 		return out
+	if f.get("rescue_owed", false):
+		out.append("rescue")
 	if f.get("jobs_since", false) or not f.get("want", []).is_empty():
 		var w := waiting_intro(f, done)
 		if w != "":
@@ -567,6 +571,8 @@ func setup(want_guide: bool) -> void:
 			garage.held = not fired.has("garage")
 		# 2026-11-01 (F, beta): the helicopter and the map teleport are open from the first second;
 		# the "heli" intro stays as a hint.
+		# Kuba's padel call (the story's next chapter) waits for the guide's end (trend_job.gd `padel_held`).
+		_hold_padel(true)
 		if jobs != null:
 			_stand = jobs.first_stand()
 			if _stand >= 0:
@@ -684,6 +690,11 @@ func tick() -> void:
 			if not fired.has(id):
 				_trigger(id, "met")
 		for id in decide(t, f, fired):
+			# "done" comes with the last intros in one tick; an intro that waited instead (the ride's
+			# request over a card's quiet time: hud.gd `offer_ok`) is not made, so the guide is not over
+			# yet (the nightly first10 replay of 2026-11-30 ended with the ride never made).
+			if id == "done" and t < GUIDE_END and not _all_intros(fired, []):
+				continue
 			_fire(id)
 		_follow_up(f)
 	_hold_offers(guide and not due(t, f, fired).is_empty())
@@ -774,7 +785,17 @@ func facts() -> Dictionary:
 		"retry_t": _retry_t,
 		"ways": how,
 		"jobs_since": wallet != null and wallet.jobs_done() > _jobs_at_intro,
+		"rescue_owed": _rescue_owed(missions != null and not missions.idle()),
 	}
+
+
+## The guide let the rescue call through and it has not rung yet: the offers wait for it (`due`), so
+## a side-of-road offer taken in the RESCUE_RING s before it rings does not push it minutes late (the
+## nightly first10 replay of 2026-11-30: the call rang 280 s after the intro, behind three trend jobs).
+func _rescue_owed(rang: bool) -> bool:
+	if rang and fired.has("rescue"):
+		_rescue_rang = true
+	return fired.has("rescue") and how.get("rescue") == "fired" and not _rescue_rang and not _answered
 
 
 ## The First steps the facts show now (first_steps.gd `from_facts`), ticked once each.
@@ -958,6 +979,7 @@ func _follow_up(f: Dictionary) -> void:
 func _end_guide() -> void:
 	if missions != null:
 		missions.held = false
+	_hold_padel(false)
 	if garage != null:
 		garage.held = false
 	if hud != null:
@@ -1096,9 +1118,10 @@ func _pick(index: int, why := "pressed") -> void:
 			raced = bool(rivals.first_start())
 		elif rivals.first_waiting():
 			rivals.first_decline()
-	# START RACE with no Halina behind the car (no lane to roll up on): the arrow to her ring at once,
-	# so the button does something; the race intro still comes when she can roll up.
-	if index == 0 and not raced and not _choice_halina:
+	# START RACE with no Halina behind the car (no lane to roll up on, or her roll-up given up before
+	# the press): the arrow to her ring at once, so the button does something; the race intro still
+	# comes when she can roll up.
+	if index == 0 and not raced:
 		_race_ring()
 	_choice_halina = false
 	for id: String in picks:
@@ -1126,6 +1149,13 @@ func _race_ring() -> void:
 		var w: Array = FirstSteps.words("race_ring")
 		hud.toast(w[0], w[1])
 	print("first10: the arrow to Halina's ring")
+
+
+## Kuba's padel call held (`on`) or let go for the guide (trend_job.gd `hold_padel`).
+func _hold_padel(on: bool) -> void:
+	var trend: Variant = jobs.get("trend") if jobs != null else null
+	if trend is Node and trend.has_method("hold_padel"):
+		trend.call("hold_padel", on)
 
 
 ## A button of a card the guide owns (hud.gd `own_card`): the choice card's, or the First steps
@@ -1350,7 +1380,10 @@ func _script(f: Dictionary) -> void:
 		# The race's result card is its own too: its OK, as the press above did when rivals.gd
 		# listened to every card.
 		if rivals != null and int(rivals.state) == 5 and rivals.has_method("card_pressed"):
-			rivals.card_pressed(1 if rivals.next_offered() else 0)  # not the NEXT rival's call-out
+			# OK: not the NEXT rival's call-out, nor the lose card's REMATCH (the replay raced Halina
+			# again and every later intro slid two minutes, nightly of 2026-11-30).
+			var offered: bool = rivals.next_offered() or (rivals.has_method("rematch_offered") and rivals.rematch_offered())
+			rivals.card_pressed(1 if offered else 0)
 	# First hour, step 3: RACE on the choice card after a moment (the race, then the police's first
 	# contact, as before the card); the First steps card's button the same way.
 	if _choice_up and t - _choice_t > 2.0:

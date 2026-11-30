@@ -1911,9 +1911,20 @@ func first_waiting() -> bool:
 	return _caller >= 0
 
 
+## The kit's question (activity.gd `holds_road`): Pani Halina rolls up for the first race, or waits
+## behind the car for its flash back or the choice card; no other activity phones over her.
+func holds_road() -> bool:
+	return _caller >= 0
+
+
 ## The result card shows a NEXT button (the next rival's call-out) now.
 func next_offered() -> bool:
 	return _card_offer == "next"
+
+
+## The lose card shows REMATCH first and OK second now (The Six's one big REWANŻ).
+func rematch_offered() -> bool:
+	return _card_offer == "rematch"
 
 
 ## The first race's rival has stopped behind the car (rolled up and flashed: the prompt is up, or in

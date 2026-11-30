@@ -484,6 +484,12 @@ func _picks() -> void:
 	f["jobs_since"] = true
 	_expect(First10.due(160.0, f, {"choice": 150.0}) == ["race"], "a job done since the card: held for Halina: %s" % [First10.due(160.0, f, {"choice": 150.0})])
 	_expect(First10.due(200.0, f, {"done": 900.0}).is_empty(), "nothing held once the guide is over")
+	var owed := f.duplicate()
+	owed["jobs_since"] = false
+	owed["rescue_owed"] = true
+	_expect(First10.due(430.0, owed, {"choice": 150.0, "rescue": 420.0}) == ["rescue"], "the rescue call let through and not rung yet: the offers wait for it")
+	owed["rescue_owed"] = false
+	_expect(First10.due(430.0, owed, {"choice": 150.0, "rescue": 420.0}).is_empty(), "the rescue call has rung: the offers are free")
 	_summary.append("picks: FLY heli %.0f, RIDES ride %.0f" % [fly_heli, _at(done, "ride")])
 
 
