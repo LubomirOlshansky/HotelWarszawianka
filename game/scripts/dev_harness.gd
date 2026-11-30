@@ -1031,8 +1031,9 @@ func _soak_frame(dt: float) -> void:
 	if _soak_t >= m._soak_minutes * 60.0:
 		print("stream soak: %.0f s over %d sectors: %s" % [_soak_t, m.streamer.keys.size(), m.streamer.summary()])
 		if m.soft_things != null:
-			print("stream soak: soft things hardened %d sectors, %.2f ms on average, %.2f ms the most" % [m.soft_things.harden_count,
-					m.soft_things.harden_usec / 1000.0 / maxf(m.soft_things.harden_count, 1), m.soft_things.harden_most / 1000.0])
+			print("stream soak: soft things hardened %d sectors, %.2f ms on average, %.2f ms the most, %d with faces made (TD-26: 0)" % [m.soft_things.harden_count,
+					m.soft_things.harden_usec / 1000.0 / maxf(m.soft_things.harden_count, 1), m.soft_things.harden_most / 1000.0,
+					m.soft_things.harden_made])
 		var numbers := m.streamer.stats()
 		numbers["governor"] = "%s, %d changes%s" % [m.governor.state(), m.governor.changes, ", held" if m.governor.held else ""]
 		print("stream soak stats: " + JSON.stringify(numbers))

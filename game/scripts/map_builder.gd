@@ -343,6 +343,7 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 	var soft: Dictionary = barriers.soft_data()
 	if not soft.is_empty():
 		set_meta(&"soft", soft)
+		_soft_bodies(self, soft)  # TD-26: and their hard colliders, on (the fences are hard by default)
 	# Step 8a: the whole city's parked cars (pushed, soft_things.gd).
 	var cars := soft_cars_data()
 	if not cars.is_empty():
@@ -613,6 +614,9 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 		var soft: Dictionary = barriers.soft_data()
 		if not soft.is_empty():
 			root.set_meta(&"soft", soft)
+			# TD-26: and their hard colliders, built here on the worker (and saved with the prebuilt
+			# scene) instead of on the main thread at every load: soft_things.gd only turns them off.
+			_soft_bodies(root, soft)
 		# Step 8a: and its parked cars, which are pushed (soft_things.gd), the same way.
 		var cars := soft_cars_data()
 		if not cars.is_empty():
@@ -13800,6 +13804,31 @@ func _build_collision() -> void:
 		var edge := _solid_body(&"edge")
 		_add_edge_walls(edge)
 		add_child(edge)
+
+
+## TD-26 (docs/architecture/tech-debt.md): the soft lines' colliders as the fences are by default
+## (Settings → Łamliwe płoty off): one `SoftHard_<class>` body per class (CityBarriers.SOFT_BODY, the
+## class in its "solid" meta, layer 1) under `parent`, with CityBarriers.soft_hard_faces of the soft
+## list, cut to the sector as `_build_collision` cuts (in COLLIDER_CHUNK patches in a sector, so the
+## prebuilt sector's worker loads them one a frame like the rest). soft_things.gd turns them off
+## (collision layer 0) while the fences break, and on again: no faces are made at a sector's load.
+func _soft_bodies(parent: Node3D, soft: Dictionary) -> void:
+	var by := CityBarriers.soft_hard_faces(soft, _sector_rect if _in_sector else Rect2())
+	for cls: StringName in Solidity.classes():
+		if not by.has(cls):
+			continue
+		var body := StaticBody3D.new()
+		body.name = CityBarriers.SOFT_BODY + String(cls)
+		body.set_meta(&"solid", cls)
+		var parts: Array[PackedVector3Array] = _collider_chunks(by[cls]) if _in_sector else [by[cls] as PackedVector3Array]
+		for part in parts:
+			var cs := CollisionShape3D.new()
+			var piece := ConcavePolygonShape3D.new()
+			piece.backface_collision = true
+			piece.set_faces(part)
+			cs.shape = piece
+			body.add_child(cs)
+		parent.add_child(body)
 
 
 ## A class's collider body (step 1): named after it, the class in its "solid" meta, layer 1.
