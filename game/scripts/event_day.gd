@@ -117,7 +117,7 @@ var hud: Node
 var clock: Callable
 var calendar: Callable
 var focus: Callable
-## Whether the city's lights are on (tod.lights_on > 0).
+## Whether the city's lights are on (main.gd: tod.lit()).
 var lit: Callable
 ## The player's vehicle -> [position, km/h, flying] (main.gd).
 var vehicle: Callable
