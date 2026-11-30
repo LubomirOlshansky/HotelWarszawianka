@@ -18,11 +18,17 @@ game/map/index.json + sectors/<i>_<j>.json             (derived, gitignored)
    │ godot --script res://tools/bake_city.gd (with a renderer, never --headless)
    ▼
 sectors/s_<i>_<j>.scn, proxies.scn, index.res, shared/*.res   (the prebuilt city)
+sectors/weights.json                   (each sector's nodes, pieces, bytes)
 ```
 
 - A fresh clone runs `tools/setup_map.sh` once (`--full` with the GUGiK raw data).
 - After any re-bake: the whole chain, then `python3 -I tools/check_map_data.py`. New counts only on
   purpose, recorded in that script and the archive's "Map data" together.
+- Sector weight (TD-42, verify step `sectorweight`, group smoke): `tools/check_sector_weight.py`
+  holds each prebuilt sector's nodes, own pieces and bytes against `tools/sector_weight.json`; a
+  sector more than 10 % heavier fails. A change that is heavier on purpose runs
+  `python3 -I tools/check_sector_weight.py --record` after the bake and commits the record with
+  its bench before/after; a lighter sector is a WARN until someone records it.
 - Skill `bake-map` before editing any bake. Roads have their own system (skill `road-design`).
 - The last pass of `bake_osm.py` is `tools/object_types.py` (city objects plan step 5): each barrier
   line's type, class, hazard and height by setting are decided here, in the bake, never at run time;
