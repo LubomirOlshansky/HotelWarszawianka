@@ -10,9 +10,10 @@
 # the side across (46 m: the driving camera's zoom), aimed at the middle of that side, 10 m up or
 # half the height when lower: yaw 0, 90, 180, 270, one row per hour. The rows (night build plan,
 # 2026-11-29, Part A3): day, dusk (the low sun: which face goes gold, which glass mirrors the
-# sky), night (the spec's "Night and hours": every light element in its colour and place, at
-# Evening: a fixed look pins it), dead (the same night at 01:00 to 05:00: offices empty, a few
-# flats lit; crowns, floods and letters stay on).
+# sky; the windows at the game's dusk, offices still in, homes filling), night (the spec's "Night
+# and hours": every light element in its colour and place, at Evening: a fixed Night look pins
+# it), dead (the same night at 01:00 to 05:00: offices empty, a few flats lit; crowns, floods and
+# letters stay on).
 # --rows= picks them (day, dusk, night, dead, rain; --rows=day,night is the sheet before 29 Nov);
 # --rain adds a wet night row (for L3 sites and street fronts: what the street reflects).
 # --at=X,Z aims somewhere else (a long site's far wing, one tower of a group). Output in DIR
@@ -37,7 +38,7 @@ while (( $# )); do
 		--at=*) at=${1#--at=} ;;
 		--rows=*) rows=(${(s:,:)${1#--rows=}}) ;;
 		--rain) rain=1 ;;
-		-h|--help) sed -n '2,22p' $0; exit 0 ;;
+		-h|--help) sed -n '2,23p' $0; exit 0 ;;
 		--) shift; extra=("$@"); break ;;
 		-*) print -r -- "unknown option $1 (try --help)"; exit 2 ;;
 		*) [[ -z $key ]] && key=$1 || { print -r -- "one KEY only"; exit 2; } ;;
@@ -91,11 +92,15 @@ for yaw in 0 90 180 270; do
 done
 
 # 2. one game run per row, side by side (at most jobs_max at once). A row is a fixed look and
-# its weather: rain is the night look on a wet street.
+# its weather: rain is the night look on a wet street. The night clock's phase is named, never
+# written as numbers (night audit PR 4; check_night_sync rule c): dusk is the game's dusk (a fixed
+# Dusk look pins it anyway, the flag says what the row shows), dead the Dead of night; night and
+# rain keep the Evening, which a fixed Night look pins by itself.
 row_flags() {
 	case $1 in
 		rain) print -r -- "--time=night --weather=rain" ;;
-		dead) print -r -- "--time=night --night-share=0.125,0.0625,0.3" ;;
+		dusk) print -r -- "--time=dusk --night-phase=dusk" ;;
+		dead) print -r -- "--time=night --night-phase=dead" ;;
 		*) print -r -- "--time=$1" ;;
 	esac
 }

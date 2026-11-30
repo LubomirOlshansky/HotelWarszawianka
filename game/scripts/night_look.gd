@@ -13,6 +13,10 @@ const EVENING := 1
 const LATE := 2
 const DEAD := 3
 const DAWN := 4
+## The phases' names, in PHASES order: what `--night-phase=NAME` (dev_flags.gd) and the sheet tools
+## (tools/closeups.sh's rows) pass, so a script names a phase and never copies its numbers (night
+## audit PR 4).
+const NAMES := ["dusk", "evening", "late", "dead", "dawn"]
 
 ## The night clock's phases (plan section 1): homes, work on a weekday, shops, work at the weekend.
 ## Dusk (sunset to +40 min, homes still rising), Evening (to 22:00), Late (to 01:00), Dead of
@@ -54,6 +58,11 @@ const LED := Vector3(0.62, 0.74, 1.0)
 ## brightness), baked per instance into the prebuilt city: a change rebuilds the prebuilt sectors.
 const WARM_GLOW := Color(1.0, 0.76, 0.5, 0.6)
 const LED_GLOW := Color(0.72, 0.82, 1.0, 0.5)
+
+
+## The PHASES index of the phase called `name` (NAMES, any case), -1 for no such phase.
+static func phase_index(name: String) -> int:
+	return NAMES.find(name.strip_edges().to_lower())
 
 
 ## `share` (a night_share: homes, work, shops, spare) over the Evening per class, spare 0: 1 in the

@@ -5,7 +5,8 @@ From the night system audit of 2026-11-30 (main at 38754de); its PR 1 added this
 `game/tools/check_night_sync.gd` (verify step `nightsync`), its PR 2 the table of night numbers
 `game/scripts/night_look.gd` and the globals `night_hours` and `night_sky` (neither changed anything
 on screen), its PR 3 the shared "is it night" (`tod.lit()`, `tod.is_night()`) and the edge windows'
-hours. The plan behind the hours is docs/design/night-build-plan.md; the shader list is
+hours, its PR 4 the phases by name (`NightLook.NAMES`, `--night-phase=`) for the sheet tools and
+each fixed look's own phase; with it the audit's four PRs are done. The plan behind the hours is docs/design/night-build-plan.md; the shader list is
 [graphics.md](graphics.md).
 
 ## 1. The owner: `time_of_day.gd`, and its numbers: `night_look.gd`
@@ -21,7 +22,8 @@ with two methods (PR 3): `lit()`, the city's lights are on at all (`lights_on > 
 clock with `lights_on > NightLook.NIGHT`, 0.5): night races, the rides' night pay, the ladder's final.
 
 **The night's numbers live in `game/scripts/night_look.gd`** (`NightLook`, constants and static
-helpers only): the five phases `PHASES` with their names (`DUSK`, `EVENING`, `LATE`, `DEAD`, `DAWN`),
+helpers only): the five phases `PHASES` with their indices (`DUSK`, `EVENING`, `LATE`, `DEAD`, `DAWN`) and
+names (`NAMES`, `phase_index()`: `dusk` ... `dawn`, what `--night-phase=` and the sheet tools pass),
 `hours()` (a share over the Evening), the two "is it night" thresholds `LIT` and `NIGHT`, and the street lamps' colours (`STREET_WARM`,
 `STREET_WARM_POOL`, `LED` for the pools and the wash, `WARM_GLOW`, `LED_GLOW` for the heads and halos).
 `time_of_day.gd` `NIGHT_PHASES` and `map_builder.gd` `WARM_GLOW` / `LED_GLOW` are aliases of it. A
@@ -33,7 +35,7 @@ shader cannot read GDScript, so `night.gdshaderinc` writes the three lamp colour
 | `lights_on` | float | How far the city's lights are on: 0 by day, 0.8 at dusk, 1 at night (blended between looks). Fades every glow; the scripts' `tod.lights_on` is the same number. |
 | `daylight` | float | How much day is in the light: 1 by day, 0.36 at dusk, 0 at night. Cloud shadows, sky reflections, the dimming of glass. Not the inverse of `lights_on` (see rule 6). |
 | `sky_colour` | vec3, sRGB | The sky the glass and the river reflect, from the look and the colour grade (`grades.gd`): pale blue by day, slate or pink at dusk, navy `(0.12, 0.13, 0.32)` at night. |
-| `night_share` | vec4 | The night clock: the share of windows lit now, (homes, work, shops, spare), from `NightLook.PHASES` (the Evening row is the `project.godot` default). Work takes the weekend column on Saturday and Sunday nights. A fixed look started without `--clock=` (shots, sheets, `--time=night`) and Promo Mode pin the Evening. |
+| `night_share` | vec4 | The night clock: the share of windows lit now, (homes, work, shops, spare), from `NightLook.PHASES` (the Evening row is the `project.godot` default). Work takes the weekend column on Saturday and Sunday nights. A fixed look started without `--clock=` (shots, sheets, `--time=`) pins its own phase (`fixed_phase`: Dusk the dusk, Dawn the dawn, Night and Day the Evening, PR 4); Promo Mode pins the Evening; `--night-phase=NAME` or `--night-share=` pin any. |
 | `night_hours` | vec4 | `night_share` over the Evening per class, spare 0 (`NightLook.hours`): 1, 1, 1, 0 in the Evening, so a window rule written for the always-Evening city (`rank < k * night_hours.x * lights_on`) keeps its look then and empties by the hour. Written with `night_share`. `building.gdshader` reads it as `HOUR_SHARE`. |
 | `night_sky` | vec3, linear | The current grade's Night look `sky_colour`, made linear, whatever the hour: the walls' sky lift (`building.gdshader`), which must not follow `sky_colour` (nine times brighter at dusk). Written when the looks are built (`setup`, `set_grade`), not every frame. |
 
@@ -67,7 +69,7 @@ Everything below the clock is a layer with numbers of its own. Checked against t
 | Sky, stars, grade, glow | `time_of_day.gd` `LOOKS`, `grades.gd`, `post.gdshader` | per look and per grade | the look |
 | Vehicles | `car.gd` and `heli.gd` `lights` (set by `main.gd` from `tod.lights_on`), traffic's headlight pools | | `tod.lights_on`, group `night_lights` |
 | Game rules that ask "is it night" | `rides.gd`, `rivals.gd`, `police.gd`, `main.gd` (storefronts', event day's and the night nodes' tests, the ladder's final) | `NightLook.LIT`, `NightLook.NIGHT` | `tod.lit()`, `tod.is_night()` |
-| Sheets and shots | `tools/closeups.sh`, `turntable.sh`, `shots.sh` | `--time=`, a hardcoded `--night-share=` (closeups' `dead` row) | fixed looks |
+| Sheets and shots | `tools/closeups.sh`, `turntable.sh`, `shots.sh` | `--time=`, `--night-phase=NAME` (closeups' `dusk` and `dead` rows); no numbers | fixed looks, `NightLook.NAMES` |
 
 The only real lights are the player's car spot (`car.gd`, a `SpotLight3D`) and the garage stage
 (`car_stage.gd`); everything else is emission, as the performance rules ask. The lite building
@@ -116,20 +118,17 @@ so it cannot drift from the full one at night.
 
 `check_night_sync.gd` checks rules 1 to 3, 6 (scripts) and 7 (the shader's lamp colours equal the
 table, the builder's are aliases of it), the one writer, the `project.godot` defaults of
-`night_share`, `night_hours` and `night_sky`, and that the sheet tools' night shares are rows of
-`NightLook.PHASES`. Its doc comment says how it recognises a shader that rolls lit windows.
+`night_share`, `night_hours` and `night_sky`, that the sheet tools name their phases
+(`--night-phase=`, a `NightLook.NAMES` entry; no numeric `--night-share=` in `tools/*.sh`, which
+stays legal on the command line for one-off experiments) and that each fixed look pins its own
+phase. Its doc comment says how it recognises a shader that rolls lit windows.
 
-## 4. Known exceptions, each with the PR that removes it
+## 4. Known exceptions and open drift risks
 
-| Where | What | Held by | Removed by |
-| --- | --- | --- | --- |
-| `tools/closeups.sh` `dead` row | `--night-share=0.06,0.03,0.15`, a copy of the Dead of night | rule c, equal to `NIGHT_PHASES[3]` | PR 4: rows name their phase |
+No exception is left in `check_night_sync.gd` (PR 4 removed the last one, closeups' `dead` row
+written as numbers, and made the dusk row the game's dusk). The audit's remaining drift risks are
+written down here and not checked:
 
-The audit's other drift risks are written down here and not checked yet:
-
-- **The dusk row of every facade sheet is not the game's dusk.** A fixed look pins the Evening
-  shares, for the Dusk look too; the game's own dusk is phase 0 (offices 60 %, homes 35 %), the
-  sheet shows offices 30 %, homes 55 %. PR 4.
 - **Other answers to "is it night"** outside the ratchet: the shaders' `lights_on > 0.001`,
   `spire_ticker`'s `< 0.05`, `drift_venue`'s `step(0.3, lights_on)`, the sun below -6 degrees
   (`look_mode`) and plain hours (`rave.gd`, `street_meet.gd`, `crowds.gd`). At the golden hour
@@ -138,11 +137,15 @@ The audit's other drift risks are written down here and not checked yet:
 - **Two scalars for "how dark"**: `lights_on` in some shaders, `1 - daylight` in others
   (`building.gdshader`'s skins and sky lift, `drift_venue`, the river); they differ at dusk and
   sunrise. The audit's `night_amount` global is deferred until a reader exists (section 1).
-- **The lamp colours** are one table now (`night_look.gd`), with the shader's text copy held equal by
-  rule g; the edge windows' own warm `(1.0, 0.72, 0.38)` is not in it, and `bake_lights.py` still
-  calls the warm channel "sodium".
+- **The lamp colours** are one table now (`night_look.gd`), but a shader cannot read it: the
+  three pool colours are written as text in `night.gdshaderinc`, held equal by rule g. The edge
+  windows' own warm `(1.0, 0.72, 0.38)` (`map_edge.gdshader`) is not in the table, and
+  `bake_lights.py` still calls the warm channel "sodium".
 - **Neon and LED screens have no hours**: shop windows fall to 15 % at 03:00, the signs above them
-  stay fully on. A question for F (default: leave as is).
+  stay fully on. A question for F (default: leave as is, on all night).
+- **A fixed look switched by hand** (N in a test run without the game clock) changes its phase at
+  once while the look blends over 2 s: Dusk to Night drops the offices from the dusk's share to the
+  Evening's at the start of the blend. Test runs only (a normal launch runs the game clock).
 
 ## 5. Planned follow-ups (night system audit, section 4)
 
@@ -150,6 +153,6 @@ The audit's other drift risks are written down here and not checked yet:
 | --- | --- | --- |
 | 2 (done, 2026-11-30) | `night_look.gd` (constants only: the phases, the Evening base, the lamp colours) read by `time_of_day.gd`, `map_builder.gd` and the checks; two more globals, `night_hours` (behind `HOUR_SHARE`) and `night_sky` (replaces #1238's literal); `night_amount` deferred until a reader exists; the "night is on" thresholds move with PR 3's predicate. | none: before and after shots matched |
 | 3 (done, 2026-11-30) | `tod.lit()` and `tod.is_night()` replace the scripts' thresholds (one invisible difference: the police light bars' halos switch at `lights_on` 0.001, not 0.01); `check_night_sync` rule h fails on any script test of `lights_on`; the `map_edge` windows follow the homes' hours (`night_hours.x`). Night races and rides keep their start hours. | the edge windows thin out late at night; Evening shots matched pixel for pixel |
-| 4 | `closeups.sh` rows take phases by name from the table (`--night-phase=dusk` and so on), so the dusk row shows the real dusk. | sheets only |
+| 4 (done, 2026-11-30) | `--night-phase=NAME` (`NightLook.NAMES`); `closeups.sh` rows name their phase (`dusk`, `dead`), `check_night_sync` rule c fails on a numeric `--night-share=` in `tools/*.sh`; a fixed Dusk or Dawn look without `--clock=` pins its own phase (`fixed_phase`), Night and Day keep the Evening. | sheets and `--time=dusk` / `--time=dawn` runs only: the dusk row shows the game's dusk (more office windows, fewer homes); night and dead rows matched pixel for pixel |
 
-Each removes its rows from section 4 and its exception from `check_night_sync.gd` in the same change.
+Each removed its rows from section 4 and its exception from `check_night_sync.gd` in the same change; the audit's four PRs are complete.

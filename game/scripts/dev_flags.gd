@@ -888,6 +888,14 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg.begins_with("--night-share="):
 			var hws := arg.trim_prefix("--night-share=").split(",")
 			TimeOfDay.night_pin = Vector4(float(hws[0]), float(hws[1]) if hws.size() > 1 else 0.0, float(hws[2]) if hws.size() > 2 else 0.0, 0.0)
+		elif arg.begins_with("--night-phase="):
+			# Night audit PR 4: the same pin by the phase's name (NightLook.NAMES), so the sheet tools
+			# never copy a phase's numbers.
+			var phase := NightLook.phase_index(arg.trim_prefix("--night-phase="))
+			if phase < 0:
+				push_error("--night-phase: '%s' is not one of %s" % [arg.trim_prefix("--night-phase="), ", ".join(NightLook.NAMES)])
+			else:
+				TimeOfDay.night_pin = NightLook.PHASES[phase]
 		elif arg.begins_with("--date="):
 			live_date = int(arg.trim_prefix("--date="))
 		elif arg == "--game-clock":
