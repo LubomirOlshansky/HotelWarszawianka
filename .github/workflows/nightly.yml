@@ -21,9 +21,6 @@ on:
   schedule:
     # 01:30 UTC, 02:30 in Warsaw in winter: after the evening's merges, done before the morning.
     - cron: "30 1 * * *"
-  # TEMPORARY (PR-G's proof run on its own branch; removed before the merge).
-  push:
-    branches: [claude/project-thread-br02pj]
   workflow_dispatch:
     inputs:
       steps:
@@ -234,7 +231,8 @@ jobs:
         run: |
           for f in "$RUNNER_TEMP"/verify-local/*.log; do
             [ -f "$f" ] || continue
-            if grep -qE '^(ERROR|SCRIPT ERROR|USER ERROR|Parse Error|WARNING|USER WARNING)' "$f"; then
+            # A problem line, or a check's own FAIL line (check_sector_order prints no ERROR).
+            if grep -qE '^(ERROR|SCRIPT ERROR|USER ERROR|Parse Error|WARNING|USER WARNING)|^[a-z_0-9]+: FAIL' "$f"; then
               echo "::group::${f##*/}"
               grep -n -m 20 -E '^(ERROR|SCRIPT ERROR|USER ERROR|Parse Error|WARNING|USER WARNING)' -A 2 "$f"
               echo "--- last 25 lines"
