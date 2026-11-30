@@ -25,6 +25,9 @@ var signs: Array = []
 ## buildings would (Jabłkowski's corner by the glass block on the Chmielna square, PT-7). Opt-in:
 ## a site appends its own ring; filled anew by each `build`.
 var pocket_rings: Array[PackedVector2Array] = []
+## Night plan C1: the middles of the sites' red aviation lamps (`_red_lamp`, world x, y, z), for
+## map_builder's `_aviation_lamps`; filled anew by each `build`.
+var aviation := PackedVector3Array()
 ## The city objects plan, step 4: the site being built, the hint its colliders hand map_builder's
 ## `_solid` (game/tools/check_colliders.gd names the site in a finding).
 var _r2 := {}
@@ -245,6 +248,20 @@ func _dist_to_ring(p: Vector2, ring: PackedVector2Array) -> float:
 const DUSK_RED := Color(1.0, 0.12, 0.1)
 
 
+## Night plan C1 (2026-11-29): a red aviation lamp, the box `poly` from y0 to y1 lit at night,
+## its middle noted in `aviation` so map_builder puts a red halo there (in the lamp halos'
+## MultiMesh, no draw call of its own) and gives the tower no second set of lamps.
+## A lamp where this build already put one (two OSM parts on one mast) is left out.
+func _red_lamp(poly: PackedVector2Array, y0: float, y1: float) -> void:
+	var c := _centre(poly)
+	var at := Vector3(c.x, (y0 + y1) * 0.5, c.y)
+	for p in aviation:
+		if p.distance_to(at) < 1.0:
+			return
+	_prism(poly, y0, y1, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
+	aviation.append(at)
+
+
 # --- Centrum LIM's podium (F's night photos, 2026-11-06) ----------------------------------------
 
 ## The dusk loop: a lit name on the two faces of `poly` that face the camera most, south and
@@ -311,7 +328,7 @@ func _aviation(poly: PackedVector2Array, roof_y: Callable) -> void:
 			p = near
 		p += (c - p).normalized() * minf(0.8, p.distance_to(c))
 		var y: float = roof_y.call(p)
-		_prism(_square(p, 0.35), y, y + 0.7, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
+		_red_lamp(_square(p, 0.35), y, y + 0.7)
 
 
 # --- the low-rise landmarks (the landmarks loop) -----------------------------------------------

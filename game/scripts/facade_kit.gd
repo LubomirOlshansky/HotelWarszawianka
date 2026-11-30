@@ -73,7 +73,8 @@ var st  # the city's building surface (chunked_surface.gd)
 var _mode := M_STONE
 var _no_roof := false  # true: triangles go into the mesh but not the roof grid (glass the cassette must not pick)
 var _g := 0.0          # the landmark's ground height
-var _flood := false    # the current site is floodlit at night (landmarks.gd FLOODLIT_SITES)
+var _flood := false    # the current site is floodlit at night (landmarks.gd FLOODLIT_SITES, `kit_flood`)
+var _flood_frac := 0.75  # its preset (FLOOD_*): the M_STONE fraction its stone walls take
 var _id := 0           # landmark id for the picking grid (0: none)
 var _pick := PackedByteArray()  # 16-bit landmark ids, two bytes a cell (257 sites by 2026-11-08)
 ## Walls already drawn by the current site, to cut a later coplanar wall back to what shows
@@ -104,7 +105,7 @@ func _flooded(mode: float) -> float:
 	if not _flood:
 		return mode
 	if mode == M_STONE:
-		return M_STONE_FLOOD
+		return M_STONE + _flood_frac
 	if mode == M_MONUMENT:
 		return M_MONUMENT_FLOOD
 	return mode
@@ -682,6 +683,7 @@ const NIGHT_PROFILES := ["flats_warm", "panel_estate", "office_rows", "hotel_gri
 const NIGHT_STOREY := 3.5
 var _night := ""
 var _night_top := 0.0
+var _front_w := 0.0
 
 
 ## The M_PANE material for a pane of class `cls` (0 homes, 1 work), night rank `rank` (0..1: 0 lit
@@ -707,6 +709,70 @@ func kit_night(profile: String, top := 0.0) -> void:
 	assert(profile in NIGHT_PROFILES, "kit_night: no profile %s" % profile)
 	_night = profile
 	_night_top = top
+
+
+# --- light parts (night build plan B2): existing material codes, merged into the site's mesh ---
+
+## `kit_flood` presets: the M_STONE fraction a floodlit site's stone walls take (building.gdshader's
+## M_STONE branch). CREAM is Krakowskie Przedmieście's palaces (F's night photos, 2026-11-26).
+const FLOOD_CREAM := 0.75
+const FLOOD_WARM := 0.85
+const FLOOD_COOL := 0.95
+
+
+## Washes the current site's stone walls (`kit_wall`, M_STONE, M_MONUMENT) with floodlight at night,
+## brightest low, the cornice caught at the top: FLOOD_CREAM, FLOOD_WARM (amber) or FLOOD_COOL (LED
+## white). Only stone: panes, skins and the ordinary houses' walls don't take it. Lasts the site.
+func kit_flood(preset := FLOOD_CREAM) -> void:
+	_flood = true
+	_flood_frac = preset
+
+
+## An LED line on the current front from a to b (each Vector2(u, y): along the front, absolute
+## height), `w` metres wide, just proud of the wall: a lit edge or a tower's corner line. Glows its
+## own colour at night (M_LAMP); by day it reads as a thin trim in that colour.
+func kit_edge_line(a: Vector2, b: Vector2, colour: Color, w := 0.25) -> void:
+	var d := b - a
+	if d.length() < 0.05:
+		return
+	var side := Vector2(-d.y, d.x).normalized() * w * 0.5
+	var v := _face + 0.13  # proud of the panes (up to _face + 0.105) and their frames
+	var keep := _mode
+	_mode = M_LAMP
+	var p := []
+	for q in [a - side, b - side, b + side, a + side]:
+		var xz := _w(q.x, v)
+		p.append(Vector3(xz.x, q.y, xz.y))
+	var top := maxf(a.y, b.y) - _g + w
+	_quad(p[0], p[1], p[2], p[3], Vector3(_b.x, 0.0, _b.y), colour,
+			Vector2(a.x, p[0].y - _g), Vector2(b.x, p[1].y - _g), Vector2(b.x, p[2].y - _g), Vector2(a.x, p[3].y - _g), top)
+	_mode = keep
+
+
+## A lit band round the top of the current front from y0 to y1 (absolute), u0 to u1 (u1 < 0: the
+## front's whole width): lit glass (M_PAVILION, warm or cool by the colour, on all night), or with
+## `lamp` an LED band in its own colour (M_LAMP, brighter).
+func kit_crown_band(y0: float, y1: float, colour: Color, u0 := 0.0, u1 := -1.0, lamp := false) -> void:
+	var mode := M_LAMP if lamp else M_PAVILION + (0.5 if colour.b > colour.r else 0.0)
+	_kquad(u0, _front_w if u1 < 0.0 else u1, y0, y1, _face + 0.12, colour, mode)
+
+
+## Tall lit glass at the foot of the current front from u0 to u1, `h` metres high: a lobby that
+## stays lit all night (M_PAVILION, warm or cool by the colour).
+func kit_lobby(u0: float, u1: float, h: float, colour: Color) -> void:
+	_kquad(u0, u1, _g + 0.1, _g + h, _face + 0.12, colour, M_PAVILION + (0.5 if colour.b > colour.r else 0.0))
+
+
+## Steady red aviation lamps at `points` (world, Vector3): small cubes in red LED (M_LAMP + 0.75),
+## out of the roof grid. A tower's own; the city-wide tops get theirs from the lamp halos (C1).
+func kit_aviation(points: Array, size := 0.5) -> void:
+	var keep := _no_roof
+	_no_roof = true
+	var h := size * 0.5
+	for q: Vector3 in points:
+		var ring := PackedVector2Array([Vector2(q.x - h, q.z - h), Vector2(q.x + h, q.z - h), Vector2(q.x + h, q.z + h), Vector2(q.x - h, q.z + h)])
+		_prism(ring, q.y - h, q.y + h, Color("#b3202a"), Color("#b3202a"), M_LAMP + 0.75, M_LAMP + 0.75)
+	_no_roof = keep
 
 
 ## A pane's material at (u, y) on the current front under the current profile; `h` its own hash.
@@ -957,7 +1023,8 @@ func kit_front(from: Vector2, to: Vector2) -> float:
 	_flat = 0.0
 	_night = ""
 	_night_top = 0.0
-	return from.distance_to(to)
+	_front_w = from.distance_to(to)
+	return _front_w
 
 
 ## `kit_front` along the edge a-b, turned so that v points the way `out` does (a plan direction

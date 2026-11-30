@@ -744,6 +744,8 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	marks.build(walls, _near if _in_sector else Rect2())
 	if _cancelled():
 		return
+	if not roofs_only:
+		_aviation_lamps(marks)
 	if not _in_sector:
 		_pick = marks.pick_grid()
 	elif _merge:
@@ -11197,6 +11199,7 @@ func _make_shared() -> void:
 	halo.set_shader_parameter("billboard", true)
 	halo.set_shader_parameter("radial", true)
 	halo.set_shader_parameter("lift", 1.5)
+	halo.set_shader_parameter("small_px", AVIATION_PX)  # night plan C1: the aviation lamps' least size
 	halo.render_priority = 1
 	cut_materials.append(halo)
 	_shared["halo"] = halo
@@ -11769,6 +11772,10 @@ func _build_street_furniture() -> void:
 	glows.append_array(lantern_glows)
 	glows.append_array(candelabra_glows)
 	glows.append_array(kp_glows)
+	# Night plan C1: the towers' red aviation lamps ride in the same halos (no draw call of their own).
+	heads.append_array(_av_heads)
+	for t in _av_heads:
+		glows.append(AVIATION_GLOW)
 	_build_lamp_halos(heads, glows)
 
 	spots = []
@@ -12948,6 +12955,114 @@ func _build_lamp_halos(heads: Array[Transform3D], glows: Array[Color]) -> void:
 	_tree_multimesh(_shared["halo_quad"], _shared["halo"], heads, glows, none, holder)
 	for c in holder.get_children():
 		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Night plan C1 (docs/changes/2026-11-29-aviation-lamps.md): every building of AVIATION_H metres
+## or more carries steady red aviation lamps at night, as Warsaw's towers do. Their halos go in
+## the street lamps' halo MultiMesh (`_build_lamp_halos`), so they cost no draw call.
+const AVIATION_H := 55.0
+const AVIATION_GLOW := Color(1.0, 0.06, 0.03, 1.0)
+## The share of the street lamps' 4.6 m halo an aviation lamp's takes (glow.gdshader keeps a
+## billboard instance's scale): a hard red point from the car, still a dot from the helicopter.
+const AVIATION_SIZE := 0.42
+## ...and never under this many pixels across (glow.gdshader `small_px`): from the helicopter
+## the 1.9 m halo would be a pixel or two.
+const AVIATION_PX := 13.0
+## A tower's parts closer than this (their boxes grown by it) are one tower: one set of lamps,
+## on its tallest part.
+const AVIATION_GAP := 6.0
+## A tower whose tallest part is narrower than this (its box's short side) has one lamp, on top
+## in the middle; a wider one three, at the corners (as landmarks/common.gd `_aviation`).
+const AVIATION_ONE := 14.0
+## Halo transforms built by `_aviation_lamps` for this build's `_build_street_furniture`.
+var _av_heads: Array[Transform3D] = []
+
+
+## Night plan C1: the aviation lamps of this build. A site's own lamps (`marks.aviation`, from
+## landmarks/common.gd `_red_lamp`) get a halo each; every other tower (the parts of AVIATION_H
+## or more, clustered) gets lamps on its tallest part, at the height the built roof grid holds
+## there (LoD2, the map's buildings or a site, whichever stands), never a second set on a site's
+## tower. Built after the landmarks, so the roof grid is whole; tiles outside the sector drop
+## their lamps in `_tree_multimesh`, as the street lamps' are.
+func _aviation_lamps(marks) -> void:
+	_av_heads.clear()
+	var site_pts: PackedVector3Array = marks.aviation
+	for p in site_pts:
+		_av_heads.append(_av_transform(p))
+	var parts: Array = []  # [poly, box, h]
+	for bld: Dictionary in data.get("buildings", []):
+		if float(bld["h"]) < AVIATION_H or (bld["p"] as Array).size() < 6 or bld.has("br"):
+			continue
+		if str(bld.get("u", "")) == "none":
+			continue
+		var poly := _pts(bld["p"])
+		parts.append([poly, _poly_box(poly), float(bld["h"])])
+	# Union-find over the boxes grown by AVIATION_GAP: the parts of one tower.
+	var up := range(parts.size())
+	var find := func(i: int) -> int:
+		while up[i] != i:
+			up[i] = up[up[i]]
+			i = up[i]
+		return i
+	for i in parts.size():
+		var bi: Rect2 = (parts[i][1] as Rect2).grow(AVIATION_GAP)
+		for j in range(i + 1, parts.size()):
+			if bi.intersects(parts[j][1] as Rect2):
+				var ri: int = find.call(i)
+				var rj: int = find.call(j)
+				if ri != rj:
+					up[maxi(ri, rj)] = mini(ri, rj)
+	var tallest := {}  # root -> index of its tallest part (the first of equals, in data order)
+	var box := {}  # root -> the tower's whole box
+	for i in parts.size():
+		var r: int = find.call(i)
+		if not tallest.has(r) or float(parts[i][2]) > float(parts[tallest[r]][2]):
+			tallest[r] = i
+		box[r] = (box[r] as Rect2).merge(parts[i][1]) if box.has(r) else parts[i][1]
+	var roots: Array = tallest.keys()
+	roots.sort()
+	for r: int in roots:
+		var reach: Rect2 = (box[r] as Rect2).grow(20.0)
+		var lit := false
+		for p in site_pts:
+			if reach.has_point(Vector2(p.x, p.z)):
+				lit = true  # a site models this tower and its lamps
+				break
+		if lit:
+			continue
+		var poly: PackedVector2Array = parts[tallest[r]][0]
+		var plan: Rect2 = parts[tallest[r]][1]
+		var ground := INF
+		for q in poly:
+			ground = minf(ground, terrain_height(q.x, q.y))
+		var top := ground + float(parts[tallest[r]][2])
+		var c := plan.get_center()
+		var spots := PackedVector2Array()
+		if minf(plan.size.x, plan.size.y) < AVIATION_ONE:
+			spots.append(c if Geometry2D.is_point_in_polygon(c, poly) else poly[0].lerp(c, 0.2))
+		else:
+			var lo := plan.position
+			var hi := plan.end
+			for corner: Vector2 in [Vector2(lo.x, hi.y), hi, Vector2(hi.x, lo.y)]:
+				var p := corner
+				if not Geometry2D.is_point_in_polygon(p, poly):
+					var best := INF
+					for i in poly.size():
+						var q := Geometry2D.get_closest_point_to_segment(corner, poly[i], poly[(i + 1) % poly.size()])
+						if q.distance_to(corner) < best:
+							best = q.distance_to(corner)
+							p = q
+				spots.append(p + (c - p).normalized() * minf(1.0, p.distance_to(c)))
+		for p in spots:
+			# The roof the city built here (a LoD2 roof can sit a few metres off the map's height;
+			# a mast in the same 8 m cell must not lift a corner lamp into the air).
+			var y := _built_roof(p.x, p.y)
+			y = top if y == NO_ROOF else clampf(y, top - 8.0, top + 3.0)
+			_av_heads.append(_av_transform(Vector3(p.x, y + 0.45, p.y)))
+
+
+func _av_transform(at: Vector3) -> Transform3D:
+	return Transform3D(Basis().scaled(Vector3.ONE * AVIATION_SIZE), at)
 
 
 ## A square of `size` metres centred on the origin, UV 0..1, white: a halo sprite.
