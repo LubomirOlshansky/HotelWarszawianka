@@ -83,7 +83,11 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-11-27 (#1107, the metro wells): +66 faces (47881 → 47947), the other stations' 37 sunken wells'
 ## edge and mouth colliders (sites `mw_*`), less the wall lines on their rings; `--record` on a fresh bake
 ## of the branch after merging main; TOTAL_TYPED not measured again here.
-const TOTAL := 47947
+## 2026-11-30 (#1240, Ethos and Nautilus): +35 faces (47947 → 47982), all fence faces in (0, 0): the black
+## bar fence of the palace garden 1-5 m east of Ethos (x -26..-22, z 488..552) is no longer dropped under
+## the site now that the model replaces the old photo front b736; `--record` on a fresh bake of the branch
+## after merging main; TOTAL_TYPED not measured again here.
+const TOTAL := 47982
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The

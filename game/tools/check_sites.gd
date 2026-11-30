@@ -189,8 +189,6 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("Ethos or Nautilus: the LoD2 run at %s would stay" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_b736", "pf_b441"]):
 		problems.append("Ethos or Nautilus: an old photo front is still registered")
-
-
 	# The ministry replaces its LoD2 run and leaves the detached kindergarten's run.
 	if not marks.replaces(Vector2(-1029.83, -498.30)):
 		problems.append("cyfryzacja: the ministry LoD2 run would stay")
