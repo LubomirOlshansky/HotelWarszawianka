@@ -7,6 +7,395 @@ extends "res://scripts/landmarks/powisle.gd"
 ## common.gd and the facade kit, never another area: a helper two areas need goes to common.gd.
 
 
+# --- Grzybowska 24 and Bagno 2/6 --------------------------------------------------------------
+
+const RADCOL_ORIGIN := Vector2(-1763.0, -256.7)
+const RADCOL_AXIS := Vector2(0.862, -0.507)
+const RADCOL_STONE := Color("#c6c8c3")
+const RADCOL_ROOF := Color("#c4c7c6")
+const RADCOL_DRUM := Color("#51565b")
+const RADCOL_GREEN := Color("#65a182")
+const RADCOL_DECK := [[0.55, 0.16], [78.35, 0.16], [78.45, -13.0], [82.1, -13.2],
+		[85.0, -24.3], [45.3, -35.9], [43.4, -35.3], [43.4, -37.4],
+		[24.0, -37.2], [22.4, -34.5], [17.0, -17.2], [4.85, -16.7]]
+const RADCOL_RANGE := [[9.7, 0.20], [78.25, 0.20], [78.25, -14.2], [61.5, -18.95],
+		[46.2, -16.9], [17.2, -17.0], [10.0, -16.55]]
+const RADCOL_CROSSWING := [[45.0, -17.65], [61.5, -18.15], [76.4, -13.95], [81.8, -13.65],
+		[84.65, -24.25], [46.0, -35.46], [44.55, -34.8]]
+const RADCOL_WEST := [[0.75, 0.11], [9.7, 0.11], [10.1, -16.4], [4.98, -16.55]]
+const RADCOL_BOW := [[53.8, -28.7], [61.2, -29.1], [68.2, -27.9], [73.5, -25.3],
+		[77.15, -21.3], [78.7, -16.35], [77.95, -11.1], [75.0, -7.0],
+		[70.3, -3.9], [62.0, -2.8], [53.8, -2.5]]
+
+
+const RADCOL_FRAME := Color("#b8c8c5")
+const RADCOL_GLASS := Color("#82aaa4")
+const RADCOL_INFILL := Color("#bba090")
+const RADCOL_BASE := Color("#383c40")
+const RADCOL_LIGHT := Color("#fff5e4")
+
+
+## Grzybowska's hotel ends at the west link on the PZU plot line. Spec radisson_coll.md.
+func _build_radisson_coll(_site: Dictionary) -> void:
+	_o = RADCOL_ORIGIN
+	_a = RADCOL_AXIS.normalized()
+	_b = Vector2(-_a.y, _a.x)
+	var base := _lpoly(RADCOL_DECK)
+	var street := _lpoly(RADCOL_RANGE)
+	var rear := _lpoly(RADCOL_CROSSWING)
+	var link := _lpoly(RADCOL_WEST)
+	var bow := _lpoly(RADCOL_BOW)
+	_g = _ground_under(base)
+	_mode = M_STONE
+	_prism(base, _g - 0.65, _g + 5.25, RADCOL_BASE, Color.TRANSPARENT)
+	_prism(base, _g + 5.25, _g + 11.8, RADCOL_STONE, Color("#555b60"))
+	_prism(street, _g + 11.8, _g + 35.8, RADCOL_STONE, RADCOL_ROOF)
+	_prism(rear, _g + 11.8, _g + 33.0, RADCOL_STONE, RADCOL_ROOF)
+	_prism(link, _g + 11.8, _g + 31.5, RADCOL_STONE.darkened(0.11), RADCOL_ROOF)
+	_prism(bow, _g + 32.8, _g + 40.2, RADCOL_DRUM, RADCOL_ROOF)
+	_radisson_coll_roofs(bow)
+	_radisson_coll_street(street[0], street[1])
+	_radisson_coll_entrance(base[0], base[1])
+	_radisson_coll_returns(street, rear, link, base)
+	_collide(base)
+
+
+## The shallow green ridge ends at the grey plant drum and its equipment banks.
+func _radisson_coll_roofs(bow: PackedVector2Array) -> void:
+	_mode = M_GLASS_ROOF + 0.75
+	_frustum(_urect(11.3, 54.0, -12.3, -4.0), _g + 35.8,
+			_urect(11.3, 54.0, -8.36, -7.94), _g + 37.4, RADCOL_GREEN, RADCOL_GREEN)
+	_mode = M_STONE
+	_lbox(64.8, -16.4, 6.0, 6.25, _g + 40.2, _g + 40.38, RADCOL_GREEN, M_STONE, RADCOL_GREEN)
+	for item: Vector4 in [Vector4(65.0, -24.1, 4.1, 0.8), Vector4(72.9, -18.2, 0.9, 3.1),
+			Vector4(58.1, -16.0, 0.8, 5.2), Vector4(64.8, -9.8, 2.3, 0.9)]:
+		_lbox(item.x, item.y, item.z, item.w, _g + 40.2, _g + 41.05, RADCOL_FRAME, M_STONE, RADCOL_DRUM)
+	kit_ledge_ring(bow, _g + 40.2, 0.31, RADCOL_ROOF, 0.15)
+
+
+## Three room groups pick up the seams in the actual Grzybowska curtain wall.
+func _radisson_coll_street(a: Vector2, b: Vector2) -> void:
+	var width := kit_front(a, b)
+	kit_night("hotel_grid", 35.8)
+	var start := 0.42
+	var floor_h := 3.02
+	var bottom := _g + 11.88
+	for group: Vector2 in [Vector2(11.92, 4), Vector2(55.55, 14), Vector2(width - 0.60, 4)]:
+		var step := (group.x - start) / group.y
+		kit_curtain(start, group.x, bottom, bottom + 7.0 * floor_h, step, floor_h,
+				RADCOL_GLASS, RADCOL_FRAME.darkened(0.18), RADCOL_FRAME)
+		var rhythm: Array = []
+		rhythm.resize(int(group.y))
+		rhythm.fill(1)
+		for u in kit_rhythm(start, group.x, rhythm):
+			_kquad(u + step * 0.12, u + step * 0.43, bottom + 0.34, bottom + 7.0 * floor_h - 0.15,
+					0.092, RADCOL_INFILL)
+		for row in range(1, 8):
+			var y := bottom + row * floor_h
+			_kquad(start, group.x, y - 0.16, y + 0.13, 0.125, RADCOL_FRAME.darkened(0.12))
+		start = group.x + 0.12
+	kit_ribbon(0.5, width - 0.60, _g + 33.4, 1.55, 2.15, RADCOL_FRAME, RADCOL_GLASS.darkened(0.12))
+	kit_shade(0.4, width - 0.55, _g + 33.31, 0.25, RADCOL_STONE)
+	kit_ledge(0.1, width - 0.12, _g + 35.62, 0.26, RADCOL_FRAME, 0.19)
+
+
+## The charcoal panel and sheltered glass mark the two parts of the public base.
+func _radisson_coll_entrance(a: Vector2, b: Vector2) -> void:
+	var width := kit_front(a, b)
+	kit_night("hotel_grid", 35.8)
+	kit_lobby(28.45, 41.75, 4.25, Color("#aa8b63"))
+	kit_lobby(52.85, width - 0.90, 4.4, Color("#a88c65"))
+	for u: float in [4.0, 8.6, 13.0, 17.4, 21.8, 25.7]:
+		kit_shopfront(u, _g + 0.18, _g + 4.03, 1.78, RADCOL_FRAME.darkened(0.32),
+				RADCOL_GLASS.darkened(0.22), RADCOL_BASE)
+	for u: float in [30.6, 33.0, 35.4, 37.8, 40.2, 55.6, 59.3, 63.0, 66.7, 70.4, 74.1]:
+		_kquad(u - 0.08, u + 0.08, _g + 0.10, _g + 4.24, 0.151, RADCOL_FRAME.darkened(0.40))
+	kit_curtain(9.85, width - 0.50, _g + 5.43, _g + 11.74, 3.03, 3.15,
+			RADCOL_GLASS, RADCOL_FRAME.darkened(0.19), RADCOL_FRAME)
+	kit_canopy(35.0, _g + 4.88, 7.0, 2.7, RADCOL_DRUM, RADCOL_BASE)
+	kit_face(2.65)
+	kit_edge_line(Vector2(28.06, _g + 4.97), Vector2(41.94, _g + 4.97), RADCOL_LIGHT, 0.09)
+	kit_face(0.0)
+	_radisson_coll_letters("RADYSŁAW", 47.10, _g + 2.98, 0.13)
+	_radisson_coll_letters("COLLECTION", 47.10, _g + 1.97, 0.102)
+
+
+## Bright letters in the shared mesh, including the isolated night views.
+func _radisson_coll_letters(word: String, centre: float, y: float, size: float) -> void:
+	var width := 0
+	for ch in word:
+		width += _pow_glyph_w(ch) + 1
+	var left := centre - (width - 1) * size * 0.5
+	for ch in word:
+		var lit := {}
+		for pixel: Vector2i in _pow_glyph(ch):
+			lit[pixel] = true
+		for pixel: Vector2i in lit:
+			if lit.has(pixel - Vector2i(1, 0)):
+				continue
+			var right := pixel.x + 1
+			while lit.has(Vector2i(right, pixel.y)):
+				right += 1
+			var row := PixelFont.BODY + 6 - pixel.y
+			_kquad(left + pixel.x * size, left + right * size, y + row * size,
+					y + (row + 1) * size, 0.159, RADCOL_LIGHT, M_LAMP)
+		left += (_pow_glyph_w(ch) + 1) * size
+
+
+## Rear rooms are punched into pale stone, with a slimmer glazed link against PZU.
+func _radisson_coll_returns(street: PackedVector2Array, rear: PackedVector2Array,
+		link: PackedVector2Array, base: PackedVector2Array) -> void:
+	for i: int in [1, 3, 4]:
+		var a := base[i]
+		var b := base[(i + 1) % base.size()]
+		var width := kit_front_out(a, b, _out(base, a, b))
+		kit_night("hotel_grid", 11.8)
+		var rhythm: Array = []
+		rhythm.resize(roundi(width / 3.3))
+		rhythm.fill(1)
+		var cols := kit_rhythm(0.35, width - 0.35, rhythm)
+		kit_panes(cols, [_g + 6.28, _g + 9.35], 1.65, 1.28, RADCOL_GLASS.darkened(0.24))
+	var high_rows: Array[float] = []
+	for floor_index in 7:
+		high_rows.append(_g + 12.32 + 3.05 * floor_index)
+	for ring in [street, rear]:
+		for i: int in ([1, 4, 5] if ring == street else [3, 4, 6]):
+			var a: Vector2 = ring[i]
+			var b: Vector2 = ring[(i + 1) % ring.size()]
+			var width := kit_front_out(a, b, _out(ring, a, b))
+			if width < 7.0:
+				continue
+			var east_end: bool = (ring == street and i == 1) or (ring == rear and i == 3)
+			kit_night("hotel_grid", 35.8 if ring == street else 33.0)
+			var rhythm: Array = [-0.5, 1, 1, 1, -0.5] if east_end else []
+			if rhythm.is_empty():
+				rhythm.resize(roundi(width / 3.3))
+				rhythm.fill(1)
+			var cols := kit_rhythm(0.12, width - 0.12, rhythm)
+			if east_end:
+				kit_casements(cols, high_rows, 1.27, 0.67, RADCOL_FRAME.darkened(0.24),
+						RADCOL_GLASS.darkened(0.22), Bars.MULLION, true)
+			else:
+				kit_panes(cols, high_rows, 1.65, 1.33, RADCOL_GLASS.darkened(0.24))
+			kit_shade(0.15, width - 0.15, _g + (35.65 if ring == street else 32.85), 0.26, RADCOL_STONE)
+	for i: int in [0, 2]:
+		var a := link[i]
+		var b := link[(i + 1) % link.size()]
+		var width := kit_front_out(a, b, _out(link, a, b))
+		kit_night("hotel_grid", 31.5)
+		for floor_index in 6:
+			kit_ribbon(0.65, width - 0.62, _g + 12.45 + 3.03 * floor_index, 1.6,
+					2.1, RADCOL_FRAME, RADCOL_GLASS.darkened(0.15))
+
+
+const ATELIER_ORIGIN := Vector2(-1319.4, -222.5)
+const ATELIER_AXIS := Vector2(0.929, -0.3715)
+const ATELIER_WHITE := Color("#e4e4df")
+const ATELIER_ROOF := Color("#cbcdca")
+const ATELIER_TERRACE := Color("#737772")
+const ATELIER_BASE := [[0.15, 0.18], [88.6, 0.18], [88.6, 7.8], [84.5, 7.8],
+		[84.55, 21.9], [100.6, 21.9], [100.6, 28.8], [105.7, 28.9],
+		[105.7, 35.7], [100.7, 35.9], [100.9, 45.9], [83.0, 45.6],
+		[66.0, 43.7], [43.6, 41.5], [25.0, 40.4], [0.45, 38.0]]
+const ATELIER_RANGE := [[3.7, 22.5], [89.0, 22.5], [88.8, 43.45],
+		[66.0, 43.4], [43.6, 41.2], [25.0, 40.1], [3.7, 38.0]]
+const ATELIER_CORE := [[88.35, 23.15], [100.3, 22.5], [100.3, 29.15], [105.35, 29.25],
+		[105.35, 35.45], [100.45, 35.6], [100.65, 45.4], [88.4, 44.95]]
+const ATELIER_STEPS := [Vector2(2.7, 22.4), Vector2(36.7, 55.8), Vector2(67.6, 84.3)]
+
+
+const ATELIER_FRAME := Color("#535c60")
+const ATELIER_GLASS := Color("#536a74")
+const ATELIER_RED := Color("#b56554")
+const ATELIER_PLINTH := Color("#9b9b93")
+const ATELIER_RAIL := Color("#68818c")
+const ATELIER_BAGNO_BAYS := [[1, 1, 1], [1, 1, -0.35, 1], [1, 1, 1], [1, 1, 1]]
+const ATELIER_NORTH_BAYS := [1, 1, 1, 1, 1, -0.35, 1, 1, 1, 1, 1, 1, 1]
+
+
+## The common Bagno podium is solid below the open terrace recesses. Spec atelier.md.
+func _build_atelier(_site: Dictionary) -> void:
+	_o = ATELIER_ORIGIN
+	_a = ATELIER_AXIS.normalized()
+	_b = Vector2(-_a.y, _a.x)
+	var base := _lpoly(ATELIER_BASE)
+	var range_ring := _lpoly(ATELIER_RANGE)
+	var core := _lpoly(ATELIER_CORE)
+	var north_base := _urect(1.0, 84.0, 0.42, 8.6)
+	var terraces: Array[PackedVector2Array] = []
+	_g = _ground_under(base)
+	_mode = M_STONE
+	_prism(base, _g - 0.65, _g + 5.30, ATELIER_PLINTH, Color.TRANSPARENT)
+	_prism(base, _g + 5.30, _g + 12.9, ATELIER_WHITE, ATELIER_TERRACE)
+	_prism(north_base, _g + 12.9, _g + 19.1, ATELIER_WHITE, ATELIER_TERRACE)
+	_prism(range_ring, _g + 12.9, _g + 50.0, ATELIER_WHITE, ATELIER_ROOF)
+	_prism(core, _g + 12.9, _g + 55.0, ATELIER_WHITE.darkened(0.08), ATELIER_ROOF)
+	for step: Vector2 in ATELIER_STEPS:
+		var lower := _urect(step.x, step.y, 8.85, 23.0)
+		var upper := _urect(step.x + 0.45, step.y - 0.50, 14.35, 23.1)
+		_prism(lower, _g + 12.9, _g + 30.8, ATELIER_WHITE, ATELIER_TERRACE)
+		_prism(upper, _g + 30.8, _g + 36.9, ATELIER_WHITE, ATELIER_TERRACE)
+		terraces.append_array([lower, upper])
+	_atelier_crown()
+	_atelier_bagno(base)
+	_atelier_residential(range_ring, north_base, terraces)
+	_atelier_east_core(core)
+	_collide(base)
+
+
+## Pale mechanical roofs above the terrace line, with lamps on the two 55 m plant tops.
+func _atelier_crown() -> void:
+	var plant := Color("#9c9d97")
+	var crown := _urect(8.5, 84.2, 24.7, 34.5)
+	_prism(crown, _g + 50.0, _g + 54.1, plant, ATELIER_ROOF)
+	_lbox(48.2, 28.3, 10.1, 2.0, _g + 54.1, _g + 55.6, Color("#949895"), M_STONE, ATELIER_ROOF)
+	_lbox(96.0, 33.0, 3.8, 8.0, _g + 55.0, _g + 56.8, plant, M_STONE, ATELIER_ROOF)
+	for item: Vector4 in [Vector4(15, 29, 2.4, 1.35), Vector4(26, 29, 3.1, 1.5),
+			Vector4(67, 29, 2.2, 1.35), Vector4(78, 30, 3.3, 1.05)]:
+		_lbox(item.x, item.y, item.z, item.w, _g + 54.1, _g + 54.85, ATELIER_FRAME, M_STONE, plant)
+	for u: float in [39.1, 41.6, 44.1, 46.6, 49.1, 51.6, 54.1, 56.6]:
+		_cap(_rect(u, 28.3, 0.58, 1.6), _g + 55.645, ATELIER_FRAME)
+	var beacons: Array[Vector3] = []
+	for pos: Vector3 in [Vector3(38.6, 55.83, 29.9), Vector3(98.9, 57.03, 38.9)]:
+		var p := _w(pos.x, pos.z)
+		beacons.append(Vector3(p.x, _g + pos.y, p.y))
+	kit_aviation(beacons, 0.46)
+	aviation.append_array(PackedVector3Array(beacons))
+	var width := kit_front_out(crown[2], crown[3], _out(crown, crown[2], crown[3]))
+	kit_night("flats_warm", 54.1)
+	kit_ribbon(1.9, width - 1.9, _g + 51.05, 1.82, 5.1, ATELIER_FRAME, ATELIER_GLASS)
+
+
+## Glazed Bagno shops flank the covered entrance below the broader residential bays.
+func _atelier_bagno(base: PackedVector2Array) -> void:
+	for i in range(10, 16):
+		var a := base[i]
+		var b := base[(i + 1) % base.size()]
+		var width := kit_front_out(a, b, _out(base, a, b))
+		var rhythm: Array = [1, 1, 1] if i != 12 else [1, -0.65, 1.4, 1]
+		var cols := kit_rhythm(0.35, width - 0.35, rhythm)
+		kit_night("retail_podium", 5.28)
+		var shop_half := minf(width / (2.0 * cols.size()) - 0.65, 2.64)
+		for u in cols:
+			kit_shopfront(u, _g + 0.16, _g + 4.28, shop_half, ATELIER_FRAME,
+					Color("#80999b"), ATELIER_FRAME.darkened(0.16))
+		if i == 12:
+			var u := cols[1]
+			kit_lobby(u - 1.75, u + 1.75, 4.18, Color("#ae9469"))
+			kit_canopy(u, _g + 5.53, 3.05, 1.48, ATELIER_FRAME, ATELIER_WHITE)
+			kit_shade(0.22, u - 3.10, _g + 5.29, 0.28, ATELIER_WHITE)
+			kit_shade(u + 3.10, width - 0.22, _g + 5.29, 0.28, ATELIER_WHITE)
+			for offset: float in [-2.70, 2.70]:
+				var p := _w(u + offset, 1.24)
+				_prism(_circle(p, 0.17, 6), _g - 0.12, _g + 5.53, ATELIER_WHITE, Color.TRANSPARENT)
+		else:
+			kit_shade(0.22, width - 0.22, _g + 5.29, 0.28, ATELIER_WHITE)
+		kit_night("flats_warm", 12.9)
+		kit_flat(6.0)
+		var rows := [_g + 6.28, _g + 9.51]
+		if i in [11, 12, 13]:
+			kit_casements(cols, rows, 2.05, 1.66, ATELIER_FRAME, ATELIER_GLASS, Bars.MULLION, false)
+		else:
+			kit_panes(cols, rows, 3.28, 2.05, ATELIER_GLASS)
+		kit_ledge(0.2, width - 0.2, _g + 12.55, 0.29, ATELIER_ROOF, 0.13)
+
+
+## Stack paired floors in the white grid and reserve balustrades for the terrace stacks.
+func _atelier_residential(range_ring: PackedVector2Array, north_base: PackedVector2Array,
+		terraces: Array[PackedVector2Array]) -> void:
+	for i: int in [0, 2, 3, 4, 5, 6]:
+		var a := range_ring[i]
+		var b := range_ring[(i + 1) % range_ring.size()]
+		var width := kit_front_out(a, b, _out(range_ring, a, b))
+		var north := i == 0
+		var rhythm: Array = ATELIER_NORTH_BAYS if north else ([1, 1] if i == 6 else ATELIER_BAGNO_BAYS[i - 2])
+		var cols := kit_rhythm(0.35, width - 0.35, rhythm)
+		kit_night("flats_warm", 50.0)
+		kit_flat(6.0)
+		var half := minf(width / (2.0 * cols.size()) - 0.65, 2.62)
+		for pair in 6:
+			var y := _g + 13.22 + float(pair) * 6.05
+			var height := minf(5.48, _g + 49.62 - y)
+			for k in cols.size():
+				if north and pair < 4:
+					var u := 89.0 - cols[k]
+					if (u > 3.7 and u < 23.5) or (u > 35.75 and u < 56.75) or (u > 66.7 and u < 85.3):
+						continue
+				if i == 6 and pair >= 4:
+					kit_panes([cols[k]], [y + 0.24, y + 2.93], half * 1.75, 1.94, ATELIER_GLASS)
+				else:
+					_atelier_pair(cols[k], y, height, half)
+			if i in [2, 4, 5] and pair in [2, 4]:
+				var u := cols[0]
+				kit_balcony_run(u - half, u + half, y + 0.13, Rail.GLASS,
+						ATELIER_RAIL, ATELIER_WHITE, 0.81, ATELIER_WHITE)
+		kit_shade(0.25, width - 0.25, _g + 49.95, 0.25, ATELIER_WHITE)
+	for i in terraces.size():
+		var ring := terraces[i]
+		var width := kit_front_out(ring[0], ring[1], _out(ring, ring[0], ring[1]))
+		var lower := i % 2 == 0
+		var top := 30.8 if lower else 36.9
+		kit_night("flats_warm", top)
+		kit_flat(6.0)
+		var columns := kit_rhythm(0.38, width - 0.38, [1, 1, 1])
+		var half := width / 6.0 - 0.48
+		for u in columns:
+			var y := 13.24 if lower else 31.14
+			for pair in (3 if lower else 1):
+				_atelier_pair(u, _g + y + 5.95 * pair, 5.32, half)
+		kit_balcony_run(0.25, width - 0.25, _g + top + 0.025, Rail.GLASS,
+				ATELIER_RAIL, ATELIER_ROOF, 0.46)
+		for end: int in ([1, 3] if lower else [1]):
+			var a := ring[end]
+			var b := ring[(end + 1) % ring.size()]
+			width = kit_front_out(a, b, _out(ring, a, b))
+			kit_night("flats_warm", top)
+			kit_flat(6.0)
+			var u := width * 0.43
+			for i_floor in (3 if lower else 2):
+				var y := _g + (16.35 if lower else 31.3) + 3.1 * i_floor
+				kit_loggia(u, y, 2.65, 1.64, Rail.GLASS, ATELIER_RAIL, ATELIER_WHITE, ATELIER_GLASS)
+	_atelier_grzybowska(north_base)
+
+
+## Dark frames sit inside the white grid, with one terracotta panel spanning the paired floors.
+func _atelier_pair(u: float, y: float, height: float, half: float) -> void:
+	_kquad(u - half, u + half, y, y + height, 0.03, ATELIER_FRAME)
+	_kquad(u + half * 0.48, u + half * 0.94, y + 0.055, y + height - 0.055, 0.056, ATELIER_RED)
+	var pane_w := half * 1.40
+	var pane_u := u - half * 0.24
+	kit_panes([pane_u], [y + 0.14, y + height * 0.53], pane_w, height * 0.42, ATELIER_GLASS, 0.085)
+
+
+## The low Grzybowska range has a shallow shop floor and a continuous short attic.
+func _atelier_grzybowska(ring: PackedVector2Array) -> void:
+	var width := kit_front_out(ring[0], ring[1], _out(ring, ring[0], ring[1]))
+	kit_night("flats_warm", 19.1)
+	kit_flat(6.0)
+	var bays := kit_rhythm(0.6, width - 0.6, ATELIER_NORTH_BAYS)
+	kit_panes(bays, [_g + 13.85, _g + 16.58], 2.8, 1.73, ATELIER_GLASS)
+	kit_shade(0.45, width - 0.45, _g + 18.95, 0.31, ATELIER_WHITE)
+
+
+## The east core is a distinct glass stack tied to the shaft by a narrow stair bay.
+func _atelier_east_core(core: PackedVector2Array) -> void:
+	for i: int in [0, 3, 5, 6]:
+		var a := core[i]
+		var b := core[(i + 1) % core.size()]
+		var width := kit_front_out(a, b, _out(core, a, b))
+		kit_night("flats_warm", 55.0)
+		kit_flat(6.0)
+		for floor_index in 13:
+			var y := _g + 13.35 + 3.14 * floor_index
+			if i in [0, 6]:
+				kit_crown_band(y + 0.22, y + 1.43, Color("#aa9574"), width - 1.37, width - 0.34)
+			if i in [5, 6]:
+				kit_ribbon(0.35, width - (1.82 if i == 6 else 0.35), y, 2.40, 2.8,
+						ATELIER_FRAME, ATELIER_GLASS.darkened(0.33))
+			elif i == 3:
+				kit_panes([width * 0.5], [y], width - 0.8, 2.4, ATELIER_GLASS.darkened(0.33))
+
+
 # --- Unique Tower, Grzybowska 51 --------------------------------------------------------------
 
 ## Two unnamed footprints share a podium. The north outline also contains the main tower's shoulder.

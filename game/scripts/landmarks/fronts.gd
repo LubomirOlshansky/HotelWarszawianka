@@ -149,6 +149,11 @@ const SKINS := [
 	{"key": "muzeum_etnograficzne", "model": true, "mode": M_STONE,
 			"at": [Vector2(-830, -446), Vector2(-770, -459), Vector2(-803, -440), Vector2(-787, -443)],
 			"run": [-817.14, -430.74], "wall": "#eadac1", "roof": "#888d90"},
+	{"key": "radisson_coll", "osm": "Radisson Collection Hotel", "model": true, "mode": M_STONE,
+			"wall": "#c6c8c3", "roof": "#c4c7c6", "photo_front": "b784"},
+	# Atelier is named in buildings. Its main outline and east core ride in site_parts.
+	{"key": "atelier", "at": [Vector2(-1255, -217), Vector2(-1215, -229)],
+			"model": true, "mode": M_STONE, "wall": "#e4e4df", "roof": "#cbcdca"},
 	{"key": "sienna_center", "osm": "Sienna Center", "model": true, "mode": M_STONE, "wall": "#c5c3b9", "roof": "#60646a"},
 	{"key": "klif", "osm": "Klif", "model": true, "mode": M_STONE,
 			"at": [Vector2(-2984, -1514), Vector2(-3027, -1513)],
@@ -249,6 +254,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
 	"13743480",  # Ministerstwo Aktywów Państwowych: whole model with an open court
+	"6947575",  # Atelier Residence: whole podium, terraces and attached core
 	"13679068", "260448423",  # Sienna Center and Feniks: replaced by their whole models
 	"140371558",  # Prosta Office Center: replaced by its whole model
 	"28010955", "28010954", "44190667", "44190669",  # Aleje Jerozolimskie 57-63: the four houses, built whole
