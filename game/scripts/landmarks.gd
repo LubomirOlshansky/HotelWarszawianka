@@ -1911,6 +1911,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 		_caps.clear()
 		_holes = s.get("courts", [] as Array[PackedVector2Array])
 		_flood = FLOODLIT_SITES.has(key)
+		_flood_frac = FLOOD_CREAM
 		built += 1
 		match key:
 			"palace":
