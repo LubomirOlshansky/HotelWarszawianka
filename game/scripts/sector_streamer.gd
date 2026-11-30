@@ -84,6 +84,22 @@ const AHEAD_EVERY := 4
 ## A sector's root got its nodes (before they go into the tree, and again once all are in):
 ## main.gd gives them the time of day, the quality's shadows, the fine detail and --exp.
 signal sector_ready(root: Node3D)
+## The hang crumb (architecture audit C2, 2026-11-30): the main thread has waited STUCK_MS for the
+## worker (`done` false, once per wait; a GDScript thread cannot be stopped, so the wait goes on),
+## and, when such a wait ends at last, how long it took (`done` true). play_stats.gd hears it and
+## writes it into its session checkpoint at once (its own 15 s tick never comes while the main
+## thread is held here); no SDK call in the streamer. `why`: quit, jump; `sector`: the worker's.
+signal worker_stuck(why: String, sector: String, ms: int, done: bool)
+
+## A wait for the worker this long is a hang, not a slow load: the prebuilt city (the phones) loads a
+## sector in under a second. The runtime city (the editor, CI) builds one: s_-2_1 takes 30 s on 4
+## cores and up to 63 s on CI's 2, and a jump into the sector being built waits for the rest of it,
+## so it gets STUCK_MS_RUNTIME. `stuck_ms` > 0 overrides both (check_stats.gd shortens it).
+const STUCK_MS := 30000
+const STUCK_MS_RUNTIME := 120000
+var stuck_ms := 0
+## The hang's `push_error` (any ERROR line fails a verify step: check_stats.gd's fake hang turns it off).
+var stuck_error := true
 
 enum { QUEUED, WANTED, LOADING, ADDING, IN }
 
@@ -117,6 +133,8 @@ var _task_root: Node3D
 var _gate := Semaphore.new()
 var _gate_lock := Mutex.new()
 var _gate_waiting := false
+## The camera's focus at the last `update`: the crumbs' sector (`crumb_sectors`).
+var _focus := Vector3.INF
 var _quitting := false
 ## The main thread waits for the worker (a sector needed at once): no more gates.
 var _rush := false
@@ -374,6 +392,7 @@ func _exit_tree() -> void:
 ## camera's focus, `car` where the car (or helicopter) is.
 func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 	var t0 := Time.get_ticks_usec()
+	_focus = focus
 	frame_usec.append(t0 - _last_tick)
 	_last_tick = t0
 	frame += 1
@@ -849,17 +868,37 @@ func _join_worker(why: String, cancel: bool) -> int:
 	if runtime_cancel:
 		map.cancel_build = true
 	var said := 0
+	var stuck := false
+	var limit := stuck_ms if stuck_ms > 0 else (STUCK_MS if prebuilt else STUCK_MS_RUNTIME)
+	var sector := MapBuilder.sector_name(_task_key)
 	while _thread.is_alive():
 		OS.delay_msec(2)
-		if Time.get_ticks_msec() - t0 >= (said + 1) * 10000:
+		var waited := Time.get_ticks_msec() - t0
+		if waited >= (said + 1) * 10000:
 			said += 1
 			print("stream: %s: still waiting for the worker's %s %s after %d s" % [why,
-					"load of" if prebuilt else "build of", MapBuilder.sector_name(_task_key), said * 10])
+					"load of" if prebuilt else "build of", sector, said * 10])
+		if not stuck and waited >= limit:
+			stuck = true
+			if stuck_error:
+				push_error("stream: %s: the worker's %s %s has held the main thread for %d s" % [why,
+						"load of" if prebuilt else "build of", sector, waited / 1000])
+			worker_stuck.emit(why, sector, waited, false)
 	_thread.wait_to_finish()
 	_thread = null
 	if runtime_cancel:
 		map.cancel_build = false
-	return Time.get_ticks_msec() - t0
+	var ms := Time.get_ticks_msec() - t0
+	if stuck:
+		worker_stuck.emit(why, sector, ms, true)
+	return ms
+
+
+## The crumbs' sectors (play_stats.gd, every 15 s): the one under the camera's focus and the one the
+## worker loads or builds now ("" for none).
+func crumb_sectors() -> Array[String]:
+	var at := "" if _focus == Vector3.INF else MapBuilder.sector_name(MapBuilder.sector_of(_focus.x, _focus.z))
+	return [at, MapBuilder.sector_name(_task_key) if _thread != null else ""]
 
 
 ## Waits for the worker and keeps what it made when it is still wanted. `need`: the sector the
