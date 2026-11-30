@@ -234,6 +234,8 @@ const BUDGET := {
 	"nbp": 1000,  # 2026-11-16 from photos, the whole branch: the folded panel bands, the glass ground floor, the steps, the white wall with the eagle and NBP, the stair slot, planters
 	"nbp_centrala": 3000,  # 2026-11-29 from 3D Tiles, the whole head office (high U and crosswing, two courts, stone north front, glazed hall, Warecka link): 2984 tris; L2 plan in docs/landmarks/specs/nbp_centrala.md
 	"mostowski": 7000,  # the palace, portico and three open courts
+	"radisson_coll": 2800,
+	"atelier": 2950,
 	"hotel_saski": 5000,  # the whole hotel, its courtyard and roof dormers
 	"muzeum_niepodleglosci": 5000,
 	"muzeum_etnograficzne": 4400,

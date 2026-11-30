@@ -30,6 +30,7 @@ const BUDGET := {
 		"aktywa": 3000,
 		"cyfryzacja": 3000,
 		"auditorium_maximum": 2750,
+		"radisson_coll": 2800, "atelier": 2950,
 		"muzeum_niepodleglosci": 5000,
 		"muzeum_etnograficzne": 4400,
 		"crown_square": 4000, "crown_tower": 4000, "crown_point": 4000,
@@ -186,6 +187,23 @@ func _check_zones(marks, data: Dictionary) -> void:
 		problems.append("cyfryzacja: the kindergarten LoD2 run would be dropped")
 	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_238772839"):
 		problems.append("cyfryzacja: the corner tower's street block is missing")
+	# LoD2 run centres from the two named plots and Atelier's attached east core.
+	for at: Vector2 in [Vector2(-1733.0, -288.72), Vector2(-1267.81, -223.2),
+			Vector2(-1287.51, -219.3), Vector2(-1217.76, -226.07)]:
+		if not marks.replaces(at):
+			problems.append("Grzybowska: the LoD2 run at %s would stay" % at)
+	var grzybowska_sites: Array = marks.sites.filter(
+			func(s: Dictionary) -> bool: return s["key"] in ["radisson_coll", "atelier"])
+	for at: Vector2 in [Vector2(-1788.36, -275.10), Vector2(-1206, -255),
+			Vector2(-1198.0, -233.56), Vector2(-1190.32, -213.87),
+			Vector2(-1221.51, -176.68), Vector2(-1276.13, -160.84),
+			Vector2(-1251.02, -270.42), Vector2(-1297.13, -256.16)]:
+		for site: Dictionary in grzybowska_sites:
+			for ring: PackedVector2Array in site["zone"]:
+				if Geometry2D.is_point_in_polygon(at, ring):
+					problems.append("%s overlaps the neighbouring building at %s" % [site["key"], at])
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_b784", "blk_6947575"]):
+		problems.append("Grzybowska: an old front still overlaps a whole-building site")
 	if dropped < 3 or kept < 3:
 		problems.append("the zone test found %d buildings to drop and %d to keep (map changed?)" % [dropped, kept])
 	print("check_sites: zones: %d buildings dropped under the sites, %d neighbours kept" % [dropped, kept])
@@ -339,6 +357,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_karskich(s)
 		"lindelfelda":
 			marks._build_lindelfelda(s)
+		"radisson_coll":
+			marks._build_radisson_coll(s)
+		"atelier":
+			marks._build_atelier(s)
 		"hotel_saski":
 			marks._build_hotel_saski(s)
 		"nbp_centrala":
