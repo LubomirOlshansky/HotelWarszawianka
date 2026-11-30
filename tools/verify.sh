@@ -1104,6 +1104,8 @@ for s in $want; do
 		# 2026-11-15 also the boundaries at zero and the ratchets (tech-debt.md), and its selftest
 		# (each rule broken once on a copy); an exact ratchet under its number is a WARN row (the
 		# change that lowered it writes the new number).
+		# Since 2026-11-30 also the worker rule (no load/surface_get_arrays/get_image/get_faces in
+		# sector build code outside game/tools/worker_main_thread.json) and the save's two ratchets.
 		architecture)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/check_architecture.py > $logs/architecture.log 2>&1
