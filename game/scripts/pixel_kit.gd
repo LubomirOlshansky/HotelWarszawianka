@@ -12,6 +12,8 @@ extends RefCounted
 ## cache, once per character.
 
 const PixelFont := preload("res://scripts/pixel_font.gd")
+## How many words stamp() keeps as textures before it starts over.
+const STAMPS_MAX := 256
 
 # --- padel's nine ---
 const US := Color("#ff7a2a")
@@ -107,6 +109,9 @@ var o := Vector2.ZERO
 ## Rects drawn (or, with no `ci`, that would be) since the owner last zeroed it: the Za deckami view's
 ## per-frame budget (check_decks.gd reads it from a dry pen).
 var rects := 0
+## stamp()'s words as white textures, by the upper-cased text; this pen's own, so they go with it
+## (cleared past STAMPS_MAX).
+var _stamps: Dictionary = {}
 
 static var _glyphs: Dictionary = {}
 
@@ -206,6 +211,30 @@ func _text_at(s: String, x0: float, y0: float, c: Color, scale: int) -> void:
 			rect(x + p.x * scale, y0 + p.y * scale, (j - i + 1) * scale, scale, c)
 			i = j + 1
 		x += cw * scale
+
+
+## Pixel text as one cached texture tinted `c`: one draw (and one count in `rects`) instead of one rect
+## a run, for words redrawn every frame (the office-chair race's HUD and tags, loop chairs PR 1). Same
+## place and look as text() without the shadow; the canvas item should filter NEAREST.
+func stamp(s: String, x: float, y: float, c: Color, scale := 1, centre := false) -> void:
+	s = s.to_upper().replace("\"", "”")
+	var w := PixelFont.width(s)
+	if w <= 0:
+		return
+	var x0 := roundf(x - w * scale * 0.5) if centre else roundf(x)
+	rects += 1
+	if ci == null:
+		return
+	var tex: ImageTexture = _stamps.get(s)
+	if tex == null:
+		if _stamps.size() >= STAMPS_MAX:
+			_stamps.clear()
+		var img := Image.create(w, PixelFont.ROWS, false, Image.FORMAT_RGBA8)
+		PixelFont.draw(img, s, 0, 0, Color.WHITE)
+		tex = ImageTexture.create_from_image(img)
+		_stamps[s] = tex
+	var at := Vector2(roundf(o.x + x0 * u), roundf(o.y + roundf(y) * u))
+	ci.draw_texture_rect(tex, Rect2(at, Vector2(w, PixelFont.ROWS) * scale * u), false, c)
 
 
 ## Text wrapped to `max_w` canvas px (pixel_font.gd's rule), upper-cased.

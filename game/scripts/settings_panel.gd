@@ -677,6 +677,14 @@ func _dev_page(body: Control) -> Control:
 		close()
 		changed.emit("drift", 1))
 	perf_row.add_child(drift)
+	# Open Space Grand Prix's grey box (chair_race.gd, docs/design/chair-race.md): the office-chair race,
+	# so F can hold it on the phone before the Spire's door exists.
+	var chairs := _word_button("KRZESŁA", "CHAIRS")
+	chairs.name = "chairs"
+	chairs.pressed.connect(func():
+		close()
+		changed.emit("chairs", 1))
+	perf_row.add_child(chairs)
 	# F 2026-11-20: Promo Mode (promo_mode.gd): framing tools for the trailer and the Reels.
 	_heading(dev[7], "Tryb promo", "Promo mode")
 	_segments(dev[7], "promo", ON_OFF)
