@@ -2,9 +2,10 @@
 
 Written 2026-11-30 by the game-designer, from F's ask (a reel of an office-chair kart racer; "a game
 like this, in the bank's office at Rondo Daszyńskiego"). The four concepts and why this one is first:
-`office-chair-race/concepts.md` on the project mount. **Status: spec for the grey box (PR 1). F has
-not picked a concept yet; nothing here is built.** Numbers marked *guess* are first values with the
-way to tune them. We take the genre idea only (chairs as karts in an office); no name, character,
+`office-chair-race/concepts.md` on the project mount. **Status (2026-11-30): PR 1, the grey box, is
+built, as changed by the critique of 2026-11-30 (`office-chair-race/critique.md` on the mount);
+section 12a says what was built where it differs from sections 3 to 6 and 11. PR 2 and 3 are still
+spec.** Numbers marked *guess* are first values with the way to tune them. We take the genre idea only (chairs as karts in an office); no name, character,
 level or look of the reel's game.
 
 The player's minute: stop at the Spire's canopy, GO IN, the guard waves you to floor 45, six chairs
@@ -20,7 +21,7 @@ on a grid between the trading desks, three laps round the lift core in about a m
 Every line that names the bank carries the token `{bank}`; `chair_race.gd` replaces it when it reads
 a line (dialogue.gd already does this for `{t}`). The Polish lines keep the token in the nominative
 ("Biuro: {bank}"), so a new name needs no grammar fix. Check C9 fails on the literal name outside
-the constant. The real bank's name joins `game/data/brand_denylist.json` `names` in PR 3.
+the constant. The real bank's name is on `game/data/brand_denylist.json` `names` (PR 1, critique 12).
 
 ## 1. What exists and what this plugs into
 
@@ -192,7 +193,7 @@ All *guess*; each row says what to watch when tuning.
 | `chair_bounce`, `chair_keep` | 0.5, 0.9 | chair against chair: a shove, never a spin |
 | `count_step`, `clean_window`, `clean_boost`, `clean_s`, `false_stall` | 0.8 s, 0.15 s, 1.5 m/s, 1.0 s, 0.6 s | |
 | `laps`, `finish_grace`, `race_cap` | 3, 15 s, 120 s | |
-| `rubber` | 0.04 | a bot's speed caps times 1 ± this by its gap to the player over 15 m; 0 to 0.08 |
+| ~~`rubber`~~ | deleted (critique 1) | every chair has the same top speed; bots differ by skill only |
 
 ## 6. Rivals, items, hazards
 
@@ -307,7 +308,7 @@ email-meeting, the quick sync, ASAP, the KPI lines).
 "chair_guard": [
   ["Przepustka? Nie ma. Wyścig krzeseł? Czwarta winda, 45. piętro.", "A pass? No pass. Chair race? Lift four, floor 45.", {"only": "hello"}],
   ["Ja nic nie widziałem. Ja od dwudziestu lat nic nie widzę.", "I saw nothing. I've been seeing nothing for twenty years.", {"only": "hello"}],
-  ["Tylko nie windą towarową. Tam jeździ prezes. Hulajnogą.", "Not the goods lift. That one's the CEO's. He rides a scooter in it.", {"only": "hello"}],
+  ["Tylko nie windą towarową. Tam jeździ zarząd. Hulajnogami.", "Not the goods lift. That one's for the board. They ride scooters in it.", {"only": "hello"}],
   ["Piątek. Premie razy dwa, rozsądek przez dwa.", "Friday. Double the bonus, half the sense.", {"only": "friday"}],
   ["Zrzutka na kawę to 20 zł. Dziś stawia firma. Dziś.", "The coffee fund is 20 zł. Today the firm pays. Today.", {"only": "broke"}],
   ["I jak, premia jest? To jutro też nic nie widziałem.", "Well, got a bonus? Then I saw nothing tomorrow either.", {"only": "bye_won"}],
@@ -350,7 +351,7 @@ email-meeting, the quick sync, ASAP, the KPI lines).
   ["Pracownik miesiąca. Zdjęcie zawiśnie w kuchni, przy mikrofali.", "Employee of the Month. Your photo goes up in the kitchen, by the microwave.", {"only": "p1"}],
   ["Podium. Premia uznaniowa: uznano, że mała.", "Podium. A discretionary bonus: at their discretion, small.", {"only": "p23"}],
   ["Poza podium. Feedback dostaniesz na piśmie. Kiedyś.", "Off the podium. You'll get feedback in writing. Someday.", {"only": "p46"}],
-  ["Nie dojechałeś. W systemie: urlop na żądanie.", "Did not finish. In the system: leave on demand.", {"only": "dnf"}]
+  ["Brak mety. W systemie: urlop na żądanie.", "Did not finish. In the system: leave on demand.", {"only": "dnf"}]
 ]
 ```
 
@@ -452,6 +453,41 @@ QUESTS, the map mark, the invite, the lines of section 9.
 - The PR says: owners used (the Activity kit, the venue owner, `pixel_kit.gd`, `dev_flags.gd`),
   Beehave and Dialogue Manager not used and why, the measured lap time and track length, and what
   only the phone can show (section 8).
+
+## 12a. What PR 1 built (2026-11-30, after the critique)
+
+- **Equal chairs.** No `rubber`, no `pace`: every chair has the same numbers. A bot is five skill
+  numbers (`corner`, `line`, `rhythm`, `react`, `mistake`; Olek also `early`, his false start); a
+  league moves the skills only (`gentle` for a session's races until the first win, then `etat`).
+- **Two feels** (`chair_race.json` `feels`, `--chairs=gp:feel:kick|roll`): `kick` (the default) is
+  a free swivel and grip; a press kicks, stronger inside a 0.08 s window of the 0.45 s stride; a held
+  thumb kicks by itself every 0.52 s at 0.8. `roll` is section 5's model with the COFFEE bar.
+- **Two steerings** (`:steer:slide|point`): the slider of section 4, or the chair turns to where the
+  left thumb points from where it landed; both feed the same steer input.
+- **Two tracks** (`:track:tour|oval`), written in the data as a turtle path of straights and arcs
+  (exact radii) instead of section 3's spline: the tour 131.5 m, 3 laps, six bends of 3.5 m (the
+  kitchen S and the core's corners) and two of 10 m (the lift lobby); the oval 42.4 m, 7 laps, two
+  3.25 m hairpins and two chevron pads. The plate and core are section 3's.
+- **Walls** (critique 7): a hit over 1 m/s keeps 0.6 with a bounce and locks the kick 0.3 s; over
+  4 m/s into the wall the chair spins 0.6 s, comes out nose along the track and is immune for 1 s;
+  under 1 m/s it scrapes (a deceleration). A wall-rider never wins.
+- **The start** (critique 8): a press within 0.10 s of GO is PERFECT (+3 m/s fading), within 0.20 s
+  GOOD (+1.5); pressed and let go earlier is TOO EARLY (0.3 s wheel-spin); a thumb resting through the
+  lights starts normally (no stall).
+- **The view**: the static floor baked once into a texture; at most 300 rects a frame for the movers
+  and the HUD (words drawn as cached textures, `pixel_kit.gd` `stamp`); the card drawn once and held.
+  The camera is a pure function: look-ahead of 1.3 s or more, the chair kept out of the thumbs'
+  shadows, clamped to the plate; `:zoom:N` 12 to 20 px a metre.
+- **The card** at the player's own finish: the gap to the chair ahead (or behind, when first), the
+  laps with the best in gold, AGAIN under the right thumb (one tap to a 0.5 s-step countdown), BACK.
+- **The log** (`--chairs-log`): one `chairs: race ...` line a race for F's phone session.
+- **The check** (`check_chair_race.gd`): C1 to C4, C6 to C9, C11, C13 (the camera), K (the activity on
+  the kit), the four scripted players' win/podium table (critique 3.4) and the never-lift and
+  pass-Brajan probes; the tuning targets the first numbers miss are printed as WARN, not failed.
+- **Measured** (first numbers, all *guess* until F's session): laps alone in the kick feel, ace 16.6 s,
+  decent 17.8 s, clumsy 19.1 s, hold-only 20.0 s; in races of six (100 seeds, ETAT) the ace wins
+  79 %, the decent script makes the podium 10 %. In the kick feel a bend costs by the slide, not the
+  wall, so a never-lift player is as fast as the decent one: lifting does not matter yet (WARN).
 
 ## 13. Open questions (defaults are what this spec builds)
 

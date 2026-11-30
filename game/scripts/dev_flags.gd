@@ -254,6 +254,11 @@ var tapczan_flag := ""
 ## --drift=final:bot (the same as a rematch: straight to the final).
 var drift_flag := ""
 var tapczan_log := false
+## Open Space Grand Prix, the grey box (chair_race.gd reads it): --chairs=0 (none), --chairs=gp (straight
+## to the grid) with `:bot`, `:seed:N`, `:feel:kick|roll`, `:steer:slide|point`, `:track:tour|oval`,
+## `:zoom:N`, `:league:gentle|staz|etat|zarzad`; --chairs-log (the `chairs:` lines).
+var chairs_flag := ""
+var chairs_log := false
 var _crawl_auto := false
 var ev_flag := ""
 var ev_log := false
@@ -993,6 +998,10 @@ func parse_with(args: PackedStringArray) -> void:
 			drift_flag = arg.trim_prefix("--drift=")
 		elif arg == "--tapczan-log":
 			tapczan_log = true
+		elif arg.begins_with("--chairs="):
+			chairs_flag = arg.trim_prefix("--chairs=")
+		elif arg == "--chairs-log":
+			chairs_log = true
 		elif arg == "--rave-log":
 			rave_log = true
 		elif arg == "--decks":
