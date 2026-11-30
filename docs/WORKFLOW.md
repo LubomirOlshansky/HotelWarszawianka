@@ -210,7 +210,8 @@ kind has run. Runners differ by up to 45 % from run to run.
   `verify.sh` reads its steps from it, `verify.yml` is not edited, and the `tier` job fails when a
   step has a case and no line. Group `local` is for what no pull request runs (the long autopilot runs,
   the soaks): the nightly (`.github/workflows/nightly.yml`, 01:30 UTC, or Run workflow by hand)
-  runs all of it on Linux in shards and leaves one page, the artifact `nightly-summary`, which
+  runs it on Linux in four shards (all but `streaming`, whose frame-time budgets
+  mean nothing on a runner's software Vulkan) and leaves one page, the artifact `nightly-summary`, which
   ends with what only the Mac and the phones can check. A red nightly is fixed like a red main. Before 2026-11-12 42 steps were in no CI list, 24 of them a few seconds long; 26 run
   there now.
 - **One change note per PR** (`docs/changes/README.md`) replaces the edits to CHANGELOG, BACKLOG

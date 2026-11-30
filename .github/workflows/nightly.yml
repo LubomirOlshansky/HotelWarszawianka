@@ -5,8 +5,9 @@
 #   plan       the shards: tools/ci_tier.py --nightly splits the local steps by their minutes.
 #   map-setup  the map pack, the split and the prebuilt sectors, as verify.yml's map-setup (same
 #              cache key, so a night after a main run restores main's city and bakes nothing).
-#   local      the shards in parallel, each tools/verify.sh --only=<its steps> under Xvfb (two
-#              steps, sectororder and streaming, need a renderer), each saving its table.
+#   local      the shards in parallel, each tools/verify.sh --only=<its steps> under Xvfb (the
+#              sectororder step needs a renderer), each saving its table. `streaming` stays on
+#              the Mac (tools/ci_tier.py NIGHTLY_SKIP).
 #   summary    tools/nightly_summary.py merges the tables into one page: the job summary and the
 #              artifact `nightly-summary`; red when a step failed or a shard left no table. It
 #              ends with what only the Mac and the phones can check (tools/ci_tier.py MAC_ONLY).
@@ -159,9 +160,9 @@ jobs:
     name: ${{ matrix.part }}
     needs: [plan, map-setup]
     runs-on: ubuntu-latest
-    # The shards are planned at about an hour each (tools/ci_tier.py NIGHTLY_MINUTES); one step may
-    # take up to NW_STEP_LIMIT (the soaks play 10-15 min of game on a city built in ~7 min).
-    timeout-minutes: 240
+    # The shards are planned at about 50 min each (tools/ci_tier.py NIGHTLY_MINUTES, measured on the
+    # first run); one step may take up to NW_STEP_LIMIT (sectororder took 17 min, the soaks 7-14).
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -216,7 +217,7 @@ jobs:
       - name: tools/verify.sh, the shard's local steps
         env:
           GODOT: /home/runner/godot/godot
-          NW_STEP_LIMIT: 3600
+          NW_STEP_LIMIT: 2400
           PART: ${{ matrix.part }}
           STEPS: ${{ matrix.steps }}
         run: |
@@ -224,6 +225,23 @@ jobs:
           printf '%s\n' "$PART" > "$RUNNER_TEMP/table/part.txt"
           set -o pipefail
           xvfb-run -a -s "-screen 0 1280x720x24" zsh tools/verify.sh --only="$STEPS" --logs="$RUNNER_TEMP/verify-local" 2>&1 | tee "$RUNNER_TEMP/table/table.txt"
+
+      # The step logs are artifacts, and an artifact is one more download (a cloud session's proxy
+      # refuses the artifact host): a failed step's first problem lines and its last lines go into
+      # the job log, which is what a reader opens first.
+      - name: The failed steps' logs, in short
+        if: failure()
+        run: |
+          for f in "$RUNNER_TEMP"/verify-local/*.log; do
+            [ -f "$f" ] || continue
+            if grep -qE '^(ERROR|SCRIPT ERROR|USER ERROR|Parse Error|WARNING|USER WARNING)' "$f"; then
+              echo "::group::${f##*/}"
+              grep -n -m 20 -E '^(ERROR|SCRIPT ERROR|USER ERROR|Parse Error|WARNING|USER WARNING)' -A 2 "$f"
+              echo "--- last 25 lines"
+              tail -25 "$f"
+              echo "::endgroup::"
+            fi
+          done
 
       - name: Keep the table
         if: always()
@@ -265,7 +283,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/tables" "$RUNNER_TEMP/summary"
           set +e
           python3 -I tools/nightly_summary.py --tables="$RUNNER_TEMP/tables" --expect="$PARTS" \
-            --run-url="$RUN_URL" --out="$RUNNER_TEMP/summary/nightly-summary.md" > /dev/null
+            --run-url="$RUN_URL" --out="$RUNNER_TEMP/summary/nightly-summary.md"
           code=$?
           cat "$RUNNER_TEMP/summary/nightly-summary.md" >> "$GITHUB_STEP_SUMMARY"
           echo "map-setup=${{ needs.map-setup.result }} local=${{ needs.local.result }}"

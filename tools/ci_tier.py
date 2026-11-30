@@ -208,9 +208,22 @@ def plan(tier: str) -> dict:
 # the shard with the fewest minutes so far (a new local step with no measured time counts
 # NIGHTLY_DEFAULT_MINUTES). The minutes are one step's wall time on a CI runner, map setup excluded;
 # re-measure from a nightly summary when a shard nears nightly.yml's job limit.
-NIGHTLY_SHARDS = 6
+NIGHTLY_SHARDS = 4
 NIGHTLY_DEFAULT_MINUTES = 15
-NIGHTLY_MINUTES: dict[str, float] = {}
+# Measured on the first nightly (PR #1246's proof run, 2026-11-30, ubuntu-latest, one step's row time).
+NIGHTLY_MINUTES: dict[str, float] = {
+    "calls-soak": 12, "classic": 5, "coffee": 8, "crawl-run": 7, "decks-run": 6, "first10-run": 13,
+    "heli": 9, "kebab": 7, "lanedrive-grounded": 6, "life-soak": 7, "police-runs": 8, "police-soak": 10,
+    "race": 9, "rain": 5, "ride": 8, "ride-police": 1, "sectororder": 17, "shisha-run": 14, "splash": 9,
+    "tajny-run": 7, "tapczan-run": 6, "tour-run": 8, "trzy-mosty": 7,
+}
+# Local steps the nightly leaves to the Mac, each with its reason (the summary lists them).
+NIGHTLY_SKIP: dict[str, str] = {
+    # The proof run stopped it at the 60 min step limit: its pixels at the phone's 2868 x 1320 and
+    # its soak and passes, judged on frame times, run on Mesa's software Vulkan there, where the
+    # times say nothing about the phone.
+    "streaming": "frame-time budgets and phone-size pixels; over 60 min on a runner's software Vulkan",
+}
 
 # What no Linux runner can do: the Mac's tools/verify.sh and its hands. The nightly summary lists
 # these by name so nobody reads a green nightly as the build gate (docs/WORKFLOW.md, the build train).
@@ -222,12 +235,12 @@ MAC_ONLY = [
     "Autopilot playtests in the Godot editor (docs/PLAYTEST.md)",
     "the 60 s release-template run, unless the release smoke covers it (audit PR-H)",
     "device runs on the phones (docs/PHONE-CHECK.md)",
-]
+] + ["tools/verify.sh --only=%s (%s)" % (n, why) for n, why in NIGHTLY_SKIP.items()]
 
 
 def nightly_plan(shards: int = NIGHTLY_SHARDS) -> dict:
     """The `local` group's steps in shards of about equal minutes, for nightly.yml's matrix."""
-    local = [n for n, g, _f in step_lines() if g == LOCAL]
+    local = [n for n, g, _f in step_lines() if g == LOCAL and n not in NIGHTLY_SKIP]
     mins = {n: NIGHTLY_MINUTES.get(n, NIGHTLY_DEFAULT_MINUTES) for n in local}
     bins: list[tuple[float, list[str]]] = [(0.0, []) for _ in range(min(shards, len(local)) or 1)]
     for n in sorted(local, key=lambda s: (-mins[s], s)):
@@ -321,10 +334,10 @@ def selftest() -> int:
         failed += 1
     night = [s for row in nightly_plan()["matrix"]["include"] for s in row["steps"].split(",") if s]
     local = [n for n, g, _f in step_lines() if g == LOCAL]
-    if sorted(night) != sorted(local):
+    if sorted(night + list(NIGHTLY_SKIP)) != sorted(local):
         print("ci_tier selftest: FAIL: the nightly shards don't cover every local step once")
         failed += 1
-    unknown = sorted(set(NIGHTLY_MINUTES) - set(local))
+    unknown = sorted((set(NIGHTLY_MINUTES) | set(NIGHTLY_SKIP)) - set(local))
     if unknown:
         print("ci_tier selftest: FAIL: NIGHTLY_MINUTES names steps not in the local group: " + ", ".join(unknown))
         failed += 1
