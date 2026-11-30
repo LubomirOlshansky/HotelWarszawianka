@@ -61,13 +61,15 @@ const TOWERS := [
 	# dark vertical strips at the long faces' ends and middles; `top`: a part's height cap.
 	# Skyliner: dark navy mirror glass (a fine spandrel at every floor), the roof cut rising to the east (the Rondo)
 	# with a glass fin on the high corner, the black crown block (130-180 m) and the mast at the
-	# north end; no real sign up there, so the parody NOSE AGENCY sits on the block's east face.
+	# north end; no real sign up there, so the parody NOSE AGENCY sits on the block's east face, dim grey
+	# (night plan C4: the photo report finds no lit sign, so it must not read as one).
 	# F's HUB photos (2026-11-06): the fin is bronze-gold (the full-height gold strip under it: BACKLOG).
-	{"key": "skyliner", "osm": "Skyliner", "style": S_MIRROR, "glass": "#2a4560", "roof": "#59636b", "sign": "NOSE AGENCY",
+	{"key": "skyliner", "osm": "Skyliner", "style": S_MIRROR, "glass": "#2a4560", "roof": "#59636b", "sign": "NOSE AGENCY", "sign_col": Color(0.42, 0.45, 0.5),
 			"crown_from": 125.0, "crown": "#1e2226", "crown_sign": true, "slope_to": Vector2(1.0, 0.0), "fin": "#c9a24a",
 			"shops": [["KANTOR", "#ffb81f", 0.25], ["SUSHI", "#ff4a6a", 0.7]], "shops_dir": Vector2(0.0, -1.0)},
 	# Warsaw Unit: dark navy glass between black strips (each corner and the middle of the long
-	# faces), the 22 m black crown block (180-202 m) with the insurer's logo, here WARTKA in red.
+	# faces), the 22 m black crown block (180-202 m) with the insurer's logo, here WARTKA in white (Mapillary night photo, Dec 2025: the name
+	# reads white at night; night plan C4).
 	# RD-1 (2026-11-06, the report and street photos): the shaft tapers from the 27 m base to
 	# 90 % at 168.8 m and the crown stands on the narrowed top (`taper`: from, to, scale); the
 	# base's lifted wings (9 m up) stand over a glass hall set 6 m in, so the tower's foot reads
@@ -79,7 +81,7 @@ const TOWERS := [
 	# plates' colour, building.gdshader S_SCALES; skyline.gd _unit_skin_dress); the shaft's glass
 	# runs down to the ground (`podium` is the tower's glass), and the café on the corner (`shops`).
 	{"key": "unit", "osm": "Warsaw Unit", "style": S_MIRROR, "glass": "#2c4264", "roof": "#8a96a0", "sign": "WARTKA",
-			"crown_from": 168.0, "crown": "#1b1e22", "crown_sign": true, "sign_col": Color(1.0, 0.15, 0.12), "strips": "#20252c",
+			"crown_from": 168.0, "crown": "#1b1e22", "crown_sign": true, "sign_col": Color(0.96, 0.97, 1.0), "strips": "#20252c",
 			"taper": Vector3(27.0, 168.8, 0.9), "hall": 6.0, "podium": "#2c4264", "podium_style": S_MIRROR,
 			"scales": "#80878e", "shops": [["STARY BAKS", "#2fd18a", 0.35]]},
 	# Mennica Legacy Tower: dark blue glass with vertical silver fins, a flat top (no crown).
