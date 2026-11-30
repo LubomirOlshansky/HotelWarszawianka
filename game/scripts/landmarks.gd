@@ -651,6 +651,12 @@ const INFO := {
 	"nbp_centrala": ["Narodowy Bank Polski, Centrala",
 			"Gmach Bohdana Pniewskiego z dwoma dziedzińcami i Centrum Pieniądza.",
 			"Pniewski's bank headquarters, with two courts and the Money Centre."],
+	"ethos": ["Ethos przy placu Trzech Krzyży",
+			"Kamienny biurowiec ze szklanym atrium i zielonym dachem.",
+			"A stone office block with a glass atrium and a green roof."],
+	"nautilus": ["Biurowiec Nautilus",
+			"Srebrny dziób przy Nowogrodzkiej kryje ciemną wieżę w głębi.",
+			"A silver prow on Nowogrodzka fronts a dark tower in the yard."],
 	"aktywa": ["Ministerstwo Aktywów Państwowych",
 			"Gmach przy Kruczej 36 otacza długi dziedziniec.",
 			"The ministry at Krucza 36 wraps around a long courtyard."],
@@ -2109,6 +2115,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_nbp(s)  # the whole branch (SKINS entry with `model`: it replaces LoD2)
 			"nbp_centrala":
 				_build_nbp_centrala(s)
+			"ethos":
+				_build_ethos(s)
+			"nautilus":
+				_build_nautilus(s)
 			"aktywa":
 				_build_aktywa(s)
 			"nik":

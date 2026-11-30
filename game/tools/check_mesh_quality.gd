@@ -247,6 +247,8 @@ const BUDGET := {
 	"crown_tower": 4000,
 	"crown_point": 4000,
 	"wola_center": 5500,
+	"ethos": 3000,  # L2 plan in docs/landmarks/specs/ethos.md
+	"nautilus": 2500,  # L2 plan in docs/landmarks/specs/nautilus.md
 	"sienna_center": 3000,
 	"aktywa": 3000,
 	"klif": 2900,

@@ -154,6 +154,12 @@ const SKINS := [
 	# Atelier is named in buildings. Its main outline and east core ride in site_parts.
 	{"key": "atelier", "at": [Vector2(-1255, -217), Vector2(-1215, -229)],
 			"model": true, "mode": M_STONE, "wall": "#e4e4df", "roof": "#cbcdca"},
+	{"key": "ethos", "osm": "Ethos", "model": true, "mode": M_STONE,
+			"wall": "#d6c6a9", "roof": "#9ba9b0", "photo_front": "b736"},
+	# The OSM vertex mean sits in the gap beside the narrow prow.
+	{"key": "nautilus", "osm": "Nautilus", "model": true, "mode": M_STONE,
+			"wall": "#687079", "roof": "#a6a094", "photo_front": "b441",
+			"run": [-416.4, 484.25]},
 	{"key": "sienna_center", "osm": "Sienna Center", "model": true, "mode": M_STONE, "wall": "#c5c3b9", "roof": "#60646a"},
 	{"key": "klif", "osm": "Klif", "model": true, "mode": M_STONE,
 			"at": [Vector2(-2984, -1514), Vector2(-3027, -1513)],
