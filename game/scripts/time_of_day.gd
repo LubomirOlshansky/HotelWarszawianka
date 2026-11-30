@@ -117,7 +117,7 @@ var daylight := 1.0
 ## `night_hours`) every NIGHT_TICK real seconds and on every look change; `lights_on` still fades
 ## all of it. Starts at the Evening, like the global's project.godot default.
 var night_share: Vector4 = NightLook.PHASES[NightLook.EVENING]
-## --night-share=h,w,s (dev_flags.gd): pins it (x < 0: not pinned).
+## --night-share=h,w,s or --night-phase=NAME (dev_flags.gd): pins it (x < 0: not pinned).
 static var night_pin := Vector4(-1.0, 0.0, 0.0, 0.0)
 ## Promo Mode (promo_mode.gd) pins Evening while it is open, so its takes never show a dead city.
 var pin_evening := false
@@ -770,15 +770,18 @@ static func night_at(m: int, lights: float) -> bool:
 
 ## Writes `night_share` for the clock now (see night_share_at), and with it `night_hours`, the
 ## share over the Evening (NightLook.hours; building.gdshader's HOUR_SHARE). A fixed look started
-## without --clock= (shots, closeups, --time=night) and Promo Mode pin Evening: the fixed Night's own
-## clock starts at 01:30, and a sheet or a trailer must not show the dead of night by accident.
+## without --clock= (shots, closeups, --time=night) pins its phase (fixed_phase) and Promo Mode pins
+## Evening: the fixed Night's own clock starts at 01:30, and a sheet or a trailer must not show the
+## dead of night by accident.
 func update_night_share() -> void:
 	_share_wait = NIGHT_TICK
 	var v := night_share
 	if night_pin.x >= 0.0:
 		v = night_pin
-	elif pin_evening or (mode != LIVE and fixed_start < 0.0):
+	elif pin_evening:
 		v = NightLook.PHASES[NightLook.EVENING]
+	elif mode != LIVE and fixed_start < 0.0:
+		v = NightLook.PHASES[fixed_phase(mode)]
 	else:
 		var c := local_clock()
 		v = night_share_at(float(c["hour"]), int(c["weekday"]), _sunset_hour())
@@ -791,6 +794,19 @@ func update_night_share() -> void:
 		night_share = v
 		RenderingServer.global_shader_parameter_set("night_share", v)
 		RenderingServer.global_shader_parameter_set("night_hours", NightLook.hours(v))
+
+
+## The NightLook phase a fixed look `m` started without --clock= pins (night audit PR 4): the Dusk
+## look the game's dusk (offices still in, homes filling), the Dawn look the dawn, the others (Night,
+## Day, whose windows are dark) the Evening, so a sheet's dusk row is the dusk a player drives
+## through. The opening's morning runs in the Day look (`wake`), so its windows keep the Evening.
+static func fixed_phase(m: int) -> int:
+	match m:
+		DUSK:
+			return NightLook.DUSK
+		DAWN:
+			return NightLook.DAWN
+	return NightLook.EVENING
 
 
 ## Today's sunset (local hours) for the night clock, worked out once a day.

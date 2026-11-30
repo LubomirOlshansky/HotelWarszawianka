@@ -12,8 +12,12 @@ extends SceneTree
 ##      shader divides `night_share` by a number or writes the Evening's three shares in a row,
 ##      time_of_day.gd's first `night_share` is NightLook.PHASES[NightLook.EVENING], project.godot's
 ##      `night_share` default equals that row and its `night_hours` default is (1, 1, 1, 0)
-##   c. the sheet tools: every `--night-share=a,b,c` in tools/*.sh is a NightLook.PHASES row, the
-##      closeups `dead` row is NightLook.DEAD
+##   c. the sheet tools name the night clock's phases, never write them as numbers (audit PR 4): no
+##      numeric `--night-share=` in tools/*.sh (a numeric pin stays legal on the command line, for a
+##      one-off experiment), every `--night-phase=NAME` there is a NightLook.NAMES entry, closeups'
+##      `dusk` row passes `dusk` and its `dead` row `dead`; and a fixed look started without
+##      --clock= pins its own phase (time_of_day.gd fixed_phase: Dusk the dusk, Dawn the dawn, Night
+##      and Day the Evening)
 ##   d. a .gdshader that uses one of the six names includes night.gdshaderinc (directly or through
 ##      another include) or declares that name `global uniform`, never a plain `uniform`
 ##   e. a shader that rolls lit windows reads the night clock: `night_share`, or `night_hours`
@@ -91,7 +95,8 @@ func _init() -> void:
 			sheets[f] = FileAccess.get_file_as_string(tools_dir.path_join(f))
 	if not sheets.has("closeups.sh"):
 		_fails.append("tools/closeups.sh not found from %s" % tools_dir)
-	_fails.append_array(sheet_problems(sheets, phases))
+	_fails.append_array(sheet_problems(sheets, NightLook.NAMES))
+	_fails.append_array(fixed_look_problems())
 	# d, e, f
 	for name: String in shaders:
 		_fails.append_array(include_problems(name, shaders[name], incs))
@@ -174,27 +179,42 @@ func evening_problems(evening: Vector4, shaders: Dictionary, project_share: Vect
 	return out
 
 
-## c. Every `--night-share=a,b,c` in the sheet tools is one of the phases; closeups' `dead` row is
-## the Dead of night, NightLook.DEAD (PR 4 makes the rows name their phase; until then the numbers
-## are copies).
-func sheet_problems(sheets: Dictionary, phases: Array) -> PackedStringArray:
+## c. The sheet tools (`sheets`: file name -> text of tools/*.sh) pass the night clock's phases by
+## name: no numeric `--night-share=` (a copy of a PHASES row that a retune would leave behind), every
+## `--night-phase=NAME` one of `names` (NightLook.NAMES), and closeups.sh's `dusk` and `dead` rows
+## name their own phase.
+func sheet_problems(sheets: Dictionary, names: Array) -> PackedStringArray:
 	var out: PackedStringArray = []
-	var re := RegEx.create_from_string("--night-share=([0-9.]+),([0-9.]+),([0-9.]+)")
+	var numeric := RegEx.create_from_string("--night-share=\\s*-?[0-9.]")
+	var named := RegEx.create_from_string("--night-phase=([A-Za-z_$\\{][\\w${}]*)")
+	var rows := {"dusk": "", "dead": ""}
 	for f: String in sheets:
 		for line: String in (sheets[f] as String).split("\n"):
-			var m := re.search(line)
-			if m == null:
-				continue
-			var got := Vector3(m.get_string(1).to_float(), m.get_string(2).to_float(), m.get_string(3).to_float())
-			var row := -1
-			for i in phases.size():
-				var p: Vector4 = phases[i]
-				if _near3(got, Vector3(p.x, p.y, p.z)):
-					row = i
-			if row < 0:
-				out.append("tools/%s passes --night-share=%s, no NightLook.PHASES row" % [f, m.get_string(0).get_slice("=", 1)])
-			elif f == "closeups.sh" and line.strip_edges().begins_with("dead)") and row != NightLook.DEAD:
-				out.append("tools/closeups.sh's dead row is NightLook.PHASES[%d], not the Dead of night [%d]" % [row, NightLook.DEAD])
+			if numeric.search(line) != null:
+				out.append("tools/%s writes a phase as numbers (%s): pass --night-phase=NAME (NightLook.NAMES)" % [f, line.strip_edges()])
+			for m in named.search_all(line):
+				var n := m.get_string(1)
+				if not n.to_lower() in names:
+					out.append("tools/%s passes --night-phase=%s, not one of NightLook.NAMES %s" % [f, n, names])
+				elif f == "closeups.sh":
+					for r: String in rows:
+						if line.strip_edges().begins_with(r + ")"):
+							rows[r] = n.to_lower()
+	if sheets.has("closeups.sh"):
+		for r: String in rows:
+			if rows[r] != r:
+				out.append("tools/closeups.sh's %s row does not pass --night-phase=%s%s" % [r, r, (" (it passes %s)" % rows[r]) if rows[r] != "" else ""])
+	return out
+
+
+## c. A fixed look started without --clock= pins its own phase: the Dusk look the dusk, the Dawn look
+## the dawn, Night and Day the Evening (a sheet must not show the dead of night by accident).
+func fixed_look_problems() -> PackedStringArray:
+	var out: PackedStringArray = []
+	var want := {TOD.DAY: NightLook.EVENING, TOD.DUSK: NightLook.DUSK, TOD.NIGHT: NightLook.EVENING, TOD.DAWN: NightLook.DAWN}
+	for m: int in want:
+		if TOD.fixed_phase(m) != want[m]:
+			out.append("time_of_day.gd fixed_phase(%s) is phase %d, not %s" % [TOD.NAMES[m], TOD.fixed_phase(m), NightLook.NAMES[want[m]]])
 	return out
 
 
@@ -411,11 +431,14 @@ func _selftest() -> void:
 		"b hours default": b.call({"building.gdshader": shader}, proj, Vector4(1, 1, 1, 1), tod),
 		"b var": b.call({"building.gdshader": shader}, proj, hrs, "var night_share := Vector4(0.55, 0.3, 0.8, 0.0)\n"),
 	}
-	var phases := [Vector4(0.35, 0.6, 0.9, 0.1), ev, Vector4(0.25, 0.1, 0.4, 0.05), Vector4(0.06, 0.03, 0.15, 0.03)]
-	var sh := "\t\tdead) print -r -- \"--time=night --night-share=0.06,0.03,0.15\" ;;\n"
-	cases["c passes"] = sheet_problems({"closeups.sh": sh}, phases).is_empty()
-	cases["c stale"] = not sheet_problems({"closeups.sh": sh.replace("0.06,", "0.07,")}, phases).is_empty()
-	cases["c other row"] = not sheet_problems({"closeups.sh": sh.replace("0.06,0.03,0.15", "0.25,0.1,0.4")}, phases).is_empty()
+	var names := ["dusk", "evening", "late", "dead", "dawn"]
+	var sh := "\t\tdusk) print -r -- \"--time=dusk --night-phase=dusk\" ;;\n\t\tdead) print -r -- \"--time=night --night-phase=dead\" ;;\n"
+	cases["c passes"] = sheet_problems({"closeups.sh": sh}, names).is_empty()
+	cases["c numbers"] = not sheet_problems({"closeups.sh": sh.replace("--night-phase=dead", "--night-share=0.125,0.0625,0.3")}, names).is_empty()
+	cases["c numbers elsewhere"] = not sheet_problems({"closeups.sh": sh, "shots.sh": "S[x]=\"--time=night --night-share=.5,0.3,0.8\"\n"}, names).is_empty()
+	cases["c unknown name"] = not sheet_problems({"closeups.sh": sh, "shots.sh": "S[x]=\"--night-phase=midnight\"\n"}, names).is_empty()
+	cases["c other row"] = not sheet_problems({"closeups.sh": sh.replace("--night-phase=dead", "--night-phase=late")}, names).is_empty()
+	cases["c dusk row unnamed"] = not sheet_problems({"closeups.sh": sh.replace(" --night-phase=dusk", "")}, names).is_empty()
 	var sky := Vector3(0.12, 0.13, 0.32)
 	var lit := "vec3 s = srgb_to_linear(vec3(0.12, 0.13,0.32)) * sky_lift;\n"
 	cases["f fires"] = not sky_problems({"x.gdshader": lit}, sky, {}).is_empty()
