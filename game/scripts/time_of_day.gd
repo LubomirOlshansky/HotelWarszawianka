@@ -741,10 +741,31 @@ func _apply(look: Dictionary) -> void:
 		env.glow_bloom = 0.0
 		env.glow_hdr_threshold = 0.62
 		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	var lit := lights_on > 0.001
-	if lit != _lit:
-		_lit = lit
-		lights_switched.emit(lit)
+	var on := lit()
+	if on != _lit:
+		_lit = on
+		lights_switched.emit(on)
+
+
+## The city's lights are on at all (lights_on above NightLook.LIT): what night-only nodes, signs and
+## the police light bars ask, and what `lights_switched` reports. Night audit PR 3: the one place a
+## script's "are the lights on" lives; never test `lights_on` against a number in a script.
+func lit() -> bool:
+	return lights_on > NightLook.LIT
+
+
+## Night for the game's rules (night races, the rides' night pay, the ladder's final): the fixed
+## Night look, or the Live and game clock with the lights well on (night_at). Night audit PR 3, the
+## rule rides.gd and rivals.gd each wrote out before. False at dusk and at the golden hour, where
+## `lit()` is already true.
+func is_night() -> bool:
+	return night_at(mode, lights_on)
+
+
+## is_night() for a look `m` and a `lights` (lights_on): the checks' stand-ins of the clock call it,
+## so they keep the game's rule rather than a copy.
+static func night_at(m: int, lights: float) -> bool:
+	return m == NIGHT or (m == LIVE and lights > NightLook.NIGHT)
 
 
 ## Writes `night_share` for the clock now (see night_share_at), and with it `night_hours`, the

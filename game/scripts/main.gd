@@ -2636,7 +2636,7 @@ func _build_storefronts(data: Dictionary, world: Node3D) -> void:
 		if flying:
 			return [heli.global_position, heli.speed() * 3.6, true]
 		return [car.global_position, car.vel.length() * 3.6, false]
-	storefronts.lit = func() -> bool: return tod != null and tod.lights_on > 0.001
+	storefronts.lit = func() -> bool: return tod != null and tod.lit()
 	storefronts.fine_shown = func() -> bool: return _fine_shown
 	world.add_child(storefronts)
 	await storefronts.setup(data, notes.places)
@@ -2818,7 +2818,7 @@ func _build_event_day(data: Dictionary, world: Node3D) -> void:
 	event_day.clock = tod.local_clock
 	event_day.calendar = _crowd_calendar
 	event_day.focus = func() -> Vector3: return cam_focus
-	event_day.lit = func() -> bool: return tod != null and tod.lights_on > 0.001
+	event_day.lit = func() -> bool: return tod != null and tod.lit()
 	event_day.vehicle = func() -> Array:
 		if flying:
 			return [heli.global_position, heli.speed() * 3.6, true]
@@ -4772,7 +4772,7 @@ func _fill_map_list(entries: Array) -> void:
 		var rows: Array = rivals.ladder_rows()
 		f["rivals"] = rivals.ladder.chips()
 		f["final"] = rows[rows.size() - 1] if not rows.is_empty() else []
-		f["night"] = rivals.ladder.final_waits_night() and not tod.lights_on and rivals.night_now.is_valid()
+		f["night"] = rivals.ladder.final_waits_night() and not tod.lit() and rivals.night_now.is_valid()
 	if districts != null and districts.ready_ok:
 		f["districts"] = districts.view()
 		f["total"] = districts.percent_total()
@@ -7336,7 +7336,7 @@ func _on_sector_ready(root: Node3D) -> void:
 		storefronts.on_sector_ready(root)
 	if buses != null:
 		buses.on_sector_ready(root)  # the night-buses loop: the sector's shelters become stops
-	var lit := tod != null and tod.lights_on > 0.001
+	var lit := tod != null and tod.lit()
 	var small: bool = _small_cast == 1 if _small_cast >= 0 else bool(Tiers.value(quality, "small_shadows"))
 	var cast := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if small else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Sweep 2 x loop 3c: each sector holds its own "Neon" node (not the map's root, where
