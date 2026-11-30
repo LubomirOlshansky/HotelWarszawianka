@@ -1,0 +1,121 @@
+# Inbox: Map, roads, heights, trees, water and sectors
+
+Lines the change notes found and did not fix, folded on 2026-11-30 from `docs/changes/` (one line each: the
+note's date, its pull request, the line). Sorted into lanes by keyword, so a line can sit in the wrong
+lane: move it. A lane's thread takes from here: fix it (its change note says `fixed:`), move it to
+`docs/BACKLOG.md` as an item, or strike it as stale (`~~line~~ stale, date`). Rules: `docs/inbox/README.md`.
+
+## Open (112)
+
+- 2026-11-12 (#676): six of the beds were raised 4 to 29 dB from quiet 128 kbps mp3 files and nobody has heard them in the game; listen on the phone for hiss, for the loop point, and for the night and river levels (`sfx.gd` LOOPS: night -12.4 dB, river -9.6 dB)
+- 2026-11-12 (#686): the baseline for step 4b on the 272 races (step 4a's driver; nothing in the game changed): 473 cars driven through (139, 136 and 147 by draw in Busy traffic), 382 dead stops, moved by the game in view 170 times, a wait of more than 4 s behind a slower car in 21 of 196 races in traffic (12 of them in Low traffic), 3 races that never finish (one race in three draws)
+- 2026-11-12 (#686): the final's last stretch takes 20.2 s on clear roads and 33.8 to 39.8 s in Low traffic: Seba sits behind the town's cars on the bridge (step 4b's pass)
+- 2026-11-12 (#686): no test player drives all of the car yet, so no race has the top rival behind the player (step 4b, with the driver)
+- 2026-11-12 (#684): reword "Behind the player's car stopped in her lane a rival that turns back pays for it ... the full matrix's Independence, 1 point over its limit": the race itself is as it was, 204 s with the U-turn and the longer way by Dobra (her time alone there in Busy traffic is 187 s where it was 177 s). Independence on the full matrix is recorded unsteady, and the rule behind the U-turn misfires far worse in other draws of the town's cars: the two lines below (step 4b: round the player's car)
+- 2026-11-13 (#708): testers find the car hard to drive. Causes from the code (F, 2026-11-13): the slide-to-steer strip had no fixed place and full lock only 1.5 cm from where the thumb landed; BRAKE was small and right next to GAS; the camera turns the whole city with the car at up to 64°/s; nothing held the car straight (lane assist was off). The arrows, bigger pedals and lane assist on by default deal with the first, second and fourth; a calmer camera is still open (F's pick)
+- 2026-11-13 (#722): one plan now orders the drivable-city items 0 to 11 and the walls phases W0 to W7 as 16 steps in four stages (docs/design/city-objects-plan.md); the two sections "A city built for driving" and "Walls, fences and rails that look real" keep their items as the briefs
+- 2026-11-13 (#722): PR #642 (delete the fences, hedges and walls round Stadion Narodowy) is superseded by the plan's Smash class; to close unmerged when step 7 lands (F to confirm)
+- 2026-11-13 (#737): a club racer far from the player pays up to 170 s of the out-of-sight traffic delay on the 2.9 km club course in Busy traffic, about twice its clear-road time (`traffic.gd` `AWAY_*`, fitted on narrower streets); with nobody near, the eight still drive through 17 cars in Marszałkowska's queue (the old driver: 32)
+- 2026-11-13 (#737): step 6b-2 (police chasers) and 6b-3 (crazy drivers) on the racers' driver
+- 2026-11-13 (#733): Tamka's bollards and plates are missing on the prebuilt city (the log says 0 bollards, 0 plates; the runtime city has them): tamka.gd reads the baked roads from the map's data, which the prebuilt index does not carry. Not changed in the places owner change (the picture had to stay the same).
+- 2026-11-13 (#691): Step 5b of the Racer AI rebuild: wrong-way hops on short one-way streets for Seba and Mike (question 3 in docs/QUESTIONS.md, default: 150 m at most, only where the player's car can); needs the driver to see the town's cars coming at it on the street it drives the wrong way
+- 2026-11-13 (#691): 15 race links the player's car could not drive in its test (10 strayed over 2.5 m from the curve in a tight yard corner, 1 touched a wall, 4 with no street into them or no way on; `refused` in game/data/race_links.json); a smoother curve through the yard's corners, or a slower test driver, may prove some of them
+- 2026-11-13 (#691): a race link is proven from one street into it and one way on; the other ways in and on differ only in the junction's curve
+- 2026-11-13 (#689): 91 cars are still driven through in 272 races, about 80 of them at junctions: two curves from two lanes into one lane side by side, and cars of another road at the mouth of a junction
+- 2026-11-13 (#689): Independence in traffic still fails: 31 % for the worst pair over its draws (Pani Halina from Tamka in Busy traffic with the fast player; 52 % before), 47 % in one race (169 %). And it is wider than before: 13 of the 46 pairs are over 15 % (3 of 45), the mean pair is 10.2 % off (6.1 %), most of them a rival that is faster with a player than alone. A rival that queues honestly stands 35 s of a Busy race in sight of the town's cars, and what it pays out of their sight is one expected number that is right to 15 % for a race; the fix is the delay by street and light, or the town's cars round a rival out of sight (before step 6a's tuning). Clear roads, where the standing rule is tested without the town's cars, are at 11 % (12 %)
+- 2026-11-13 (#689): rivals are slower among the town's cars now that they queue: alone, the middle race in Low traffic takes 107.7 s (96.8 s), in Busy traffic 172.9 s (131.0 s), of which 35.6 s standing (8.6 s); clear roads are the same. Parked for F in docs/QUESTIONS.md
+- 2026-11-13 (#689): the way round the player's stopped car has no body: it does not look at walls, posts or the kerb's height
+- 2026-11-13 (#692): the GPS moments' river joke (an app-taxi in traffic pulls up by the water's edge, waits and turns away) cannot start in the built city: `rides.gd`'s `setup` keeps the bake's river spots before the GPS moments exist, so their list of river streets stays empty (since the spots come from the bake, map round 2b; with the scan they were told). The old script did the same; kept as it was, a fix is its own change
+- 2026-11-13 (#732): the water's edge (map_builder `_build_shore`) has no solid class of its own; filed under `struct_wall` until the palette gets a `shore` class
+- 2026-11-13 (#732): the Old Town's city walls are filed under `wall` (barrier walls); a later rule by height must not treat a 1-1.5 m ruin stub of the city wall as a garden wall
+- 2026-11-13 (#732): a car park mouth's barrier arm is filed under `garage_door` and the Powiśle viaduct's closed bays under `struct_wall`, the nearest classes
+- 2026-11-13 (#703): Spektrum look check on the iPhone (the club's lit ring and the LED rail at night, the fin from street level)
+- 2026-11-14 (#780): `soft_things.gd` writes the player car's `vel` from outside the car (the smash's cost and the grind's nudge): `# WORKAROUND(arch)`, tech-debt TD-24 (a car-side hook when the controls lane allows `car.gd` edits)
+- 2026-11-14 (#760): trains (`trains.gd`) still answer as traffic with a v2 preset (car_keep by angle), not as a wall like trams and buses: one `set_meta(&"heavy", true)` if F wants it
+- 2026-11-14 (#747): on Most Księcia Józefa Poniatowskiego's east end (1537,-169) the sloppy driver ends up 3 m under the road (`drive_height`), towed
+- 2026-11-14 (#748): the race planner does not know the crazy drivers' cap over the limit (`CRAZY_OVER`): it plans by the limit, the car then goes over it
+- 2026-11-14 (#748): the chasers and the crazy drivers both stop dead at Tamka and Most Świętokrzyski, where a red follows a junction curve
+- 2026-11-14 (#748): noted: "Racer AI rebuild": step 6b done (6b-3, the crazy drivers, is in: every race mode drives the new driver)
+- 2026-11-14 (#754): hard colliders drawn 0.3-0.8 m (R2 asks 0.8 m): 3,283 walls, 371 platforms, 88 fences, 34 hedges over the whole map; later steps
+- 2026-11-14 (#772): 39 lane drops stay abrupt, on squares (Plac Bankowy, Plac Narutowicza, Plac Teatralny) and where a wall, tram platform or cycle track stands at the change (Targowa, Anielewicza, Aleja Solidarności); they want paint (RT-4) or the road design areas
+- 2026-11-14 (#772): city-street lane drops should end in paint (P-21 hatched wedge, P-9 arrows) with a straight kerb (RT-4, parked in TD-23)
+- 2026-11-14 (#749): 8.4 km of fences are hard by a hazard (the plan expected 4 to 5 km): drop 3.3 km (retaining walls 1.7, terrain 0.9, fills 0.7), deck 2.0, railway 2.0, water 1.1
+- 2026-11-14 (#740): the police have no shortcuts yet (a patrol keeps to the roads); the search phase, the escort and the blockers still drive the old way, with no plan
+- 2026-11-14 (#776): the bake chain cannot reproduce main's map from scratch: (1) `bake_structures.py` `clear_carriageways` drops OSM `h`, `m` and `ft` on every wall, fence and hedge line; (2) `bake_osm.py` never calls `road_design.apply_all`; (3) even with both put right the structure solver drifts by about 25 fills, walls and asphalt fills (details in docs/changes/2026-11-14-barrier-types-stamped.md). Needs its own thread.
+- 2026-11-14 (#776): a broken fence or hedge still stands drawn (the car passes through the panel; only the debris shows it went): the falling panels are "Fences and hedges as see-through instanced panels that fall when broken" (W3 to W5)
+- 2026-11-14 (#776): `map_builder.gd` `build_sector` depends on the order the sectors are built in (sector 0,-1 has 233,655 vertices built after its neighbours in index order, 239,556 built with only three others first); the same on main
+- 2026-11-14 (#777): races and chases have not been measured with a player who cuts through the soft fences (#776 leaves racers, traffic and police unchanged)
+- 2026-11-14 (#777): ROADMAP lists the collision rework twice and the soft fences twice, and still has "Racer AI rebuild, steps 4a-6b" open though all eight steps are merged
+- 2026-11-14 (#777): `walls-true-to-life.md` section 10 still names `barrier_kit.json` and the builder in `map_builder.gd`; `street_pass.py` and `object_types.py` both classify the same objects
+- 2026-11-14 (#742): the palette's barrier types (`game/data/object_palette.json` "types", the city objects plan's step 2: the wall builder `game/scripts/city_barriers.gd` draws them) carry a `family` (heavy, light, low) that is a first guess nothing reads yet; set it before steps 9 to 12 build on it
+- 2026-11-15 (#840): OpenStreetMap's "Dom Bez Kantów" outline is only the east and south-east wings; the cream west and north wings (Królewska 2) have no name or tags in OSM, so the card says Dom bez Kantów for the whole block
+- 2026-11-15 (#859): 39 blips (Miedziana, Hoża, Bracka, Tamka, Browarna ...) whose drawn asphalt bulges or pinches for a few dozen metres; joining them moves kerbs, lines and junction corners (RT-4 geometry, a guarded pass or road design areas)
+- 2026-11-15 (#859): where a lane ends there is no P-21 hatching or P-9 arrows yet (RT-4 paint)
+- 2026-11-15 (#859): 212 R3 lane shifts are inside junctions (a one-way street meeting a two-way one, the next street's lanes elsewhere); they need the edges moved (RT-6, road design areas)
+- 2026-11-15 (#841): 261 straight-on links still land over 1.75 m aside where the two edges' lanes do not line up at all (a two-way street into a one-way half, a widening on one side); no lane choice fixes them, the edges' offsets must (RT-4, RT-6)
+- 2026-11-15 (#842): TD-13 steps 2 to 4 left: the questline badges, the main line's star and quest focus; the active target and the arrow; road routes for every target
+- 2026-11-15 (#824): added: bake_city.gd opens the saved index as the game does and fails when its heights differ from the map it was saved from at any sample every 10 m; the prebuilt checks (stuck spots, the old town drive, the lane drive) open the prebuilt map as the game does (SectorStreamer.ready_prebuilt)
+- 2026-11-15 (#818): the prebuilt city's heights differ from the runtime city's in 685 of 240,464 samples (every 10 m): the railway cutting west of Centralna (up to 7 m), Patelnia's sunken square and its stairs, the Rotunda stair, Złote Tarasy's plaza, because the sunken places, the rail cut and the rail yard are not saved in the prebuilt index (map_builder `_sunk`, `_cut`, `_yard`); the people on the four island platforms walk on the tracks' level on the phone too (next pull request)
+- 2026-11-15 (#818): city_barriers.gd reads `map.data` only while a sector is built (its data is then the sector's file), so both paths match there; hud.gd, jobs.gd and rides.gd read the data main.gd hands them (the index on both paths)
+- 2026-11-15 (#790): with fences hard (the default) every sector rebuilds its fence and hedge colliders on the main thread as it loads; step 8a adds parked cars to it (tech-debt TD-26)
+- 2026-11-15 (#790): the first review's measuring items were skipped (the sloppy table with `mid` and soft fences; a race and a chase with a player who cuts through); each now names its thread
+- 2026-11-15 (#790): town traffic, walkers, trams and buses still have no plan; a first outline, T0 to T5, in the review's section 7 and `city-ai.md` section 8
+- 2026-11-15 (#796): a pushed car rests at the ground's height (`map_builder.gd` `terrain_height`), so on a raised pavement it sits up to a kerb's height low; on Krucza it reads fine at phone size
+- 2026-11-15 (#814): the brief's estimate of a few hundred cars does not hold with its own rule: only 142 parked cars stand by a lane whose free width is under 3.6 m, most of them alone in their row (a lone car is index 0 and stays); 3.8 m would take 67 from the rows, 4.0 m 98 (QUESTIONS)
+- 2026-11-15 (#835): the escarpment under St Anne's still shows the rough beige terrain fill between the stair flights
+- 2026-11-15 (#857): the GUGiK scan's crown radius follows the tree's height (no tree narrower than a quarter of its height), so the scan cannot tell a poplar from a lime; kinds are guessed by place until the map data names them (step T1: OSM genus, rows, parks, willows by the water)
+- 2026-11-15 (#857): no tree has a real kind yet: OpenStreetMap names one for about 4 % (623 of 15,555 nearby) and Warsaw's tree inventory is out of the cloud's reach
+- 2026-11-15 (#833): the campus paths are not in the lane graph, so the cart keeps its own ring (`campus_cart.gd`), not a traffic Driver
+- 2026-11-15 (#807): the walls look was planned again after F's four answers (docs/design/walls-true-to-life.md sections 6, 8, 9, 10; docs/design/city-objects-plan.md section 5.2): phases W2 to W10, each behind the palette's `barrier_look` key, which stays `classic` until F's phone look
+- 2026-11-15 (#807): every line has a type since step 5 and the game still draws by the old styles: 157 km of fence is one grey band, 62 km of wall one beige slab; W2 makes the game read `ty` and `hs`
+- 2026-11-15 (#807): some unknown fences along Wola's kerbs are bollard rows (Prosta, Grzybowska); a new type `post_row`, W3
+- 2026-11-15 (#807): the stadium's sixteen 6.2 m fences are typed as lawn guards and bar fences; a new type `stadium_fence` and their ids in the exception file, W3
+- 2026-11-15 (#807): hedges mapped 3 to 5 m in the fountain park by Wybrzeże Gdańskie are typed `hedge_low`; W3
+- 2026-11-15 (#887): the bollard-row rule (`kerb_posts`) failed its 20-sample check (0 of 6 judged right): the default share went 11.9 % to 11.5 %, not to the 9 % the walls doc aimed for (QUESTIONS)
+- 2026-11-15 (#887): five of the stadium's 6.2 m fences on the podium's edge are hard by the drop and typed `parapet_concrete` / `guard_rail`; their light type (a net) would contradict the hard class (QUESTIONS)
+- 2026-11-15 (#855): thin typed rails and crossed-quad posts may flicker at the default zoom while driving: only the phone can show it (PHONE-CHECK part 2, row 7b)
+- 2026-11-16 (#889): the edge arrow still points straight at the goal; a road arrow is parked in QUESTIONS.md ("Should the edge arrow follow the road?")
+- 2026-11-16 (#884): the edge arrow and its metres stay `hud.set_target` (a point on the screen, the camera's business); TD-13 step 4, road routes for every target, is left
+- 2026-11-16 (#880): map_builder.gd height reads are shared by the main thread and the streamer's thread; any new member written inside a height function brings this back (the check catches it for drive, terrain and ground height).
+- 2026-11-16 (#876): the headquarters on Świętokrzyska (street block 6182253) lacks its granite lower floors and the bronze "Narodowy Bank Polski" letters (F's T13-02)
+- 2026-11-16 (#906): the bus and tram stops of Plac Zawiszy sit on the square's four arms (Al. Jerozolimskie east, Grójecka and Raszyńska), as in the real city; none belongs on the slab
+- 2026-11-16 (#905): the walls doc's "visibility range 400 m" for the panels cannot be a distance from the camera (it sits 500 m back at every play zoom); none is set (an open question of W4)
+- 2026-11-19 (#931): Plac Zawiszy's slab and the Żelazna tunnel mouth (#906) still need the phone: PHONE-CHECK row 15i
+- 2026-11-19 (#956): footways crossing the band are walked on the ground under the steps, not on the treads
+- 2026-11-19 (#956): the barge and beach-bar pins are estimates good to 30 to 60 m, snapped to the river's bank; the Mac look check can move them
+- 2026-11-19 (#960): under every look, 484 `green_fence` lines now throw leaves and sound like a hedge, and 4 `hoarding` lines throw light sheet and sound like metal (their rows' `debris`; before W6 metal and wood)
+- 2026-11-20 (#977): the camera is orthographic (the post pass reads its depth as one), so there is no field of view to change; the view's height in metres is the zoom
+- 2026-11-20 (#976): 128 footways only end on a fence (a dead end on the map); they get no gap
+- 2026-11-20 (#965): at night the board fences and tall hedges are near black in `typed` and `panels` alike (the night lift of 0.15 does not reach them)
+- 2026-11-21 (#1000): the Nowy Świat / Smolna zebra by the palm sits in a darker junction patch with a pavement wedge on one side (needs the road design pass on that corner)
+- 2026-11-21 (#999): the bell take sits ~5 dB under the synth bell by RMS (the file peaks at -3 dBFS first); judge by ear on the phone and raise `tram_bell` in `Sfx.SHOTS` if it is too soft (PHONE-CHECK, by ear)
+- 2026-11-21 (#991): the bake has no setting for a wall (railway land, Wola works, the boulevards), so graffiti is a flat share per wall type; a bake pass that tags lines by setting would let the share follow the place
+- 2026-11-21 (#993): the boulevards' wall on Wybrzeże Gdańskie gets no steel top rail, because the rail is drawn only on a wall marked as standing over water or a drop; a rule that marks the boulevard wall's edge would add it (a rule, not a sweep type)
+- 2026-11-21 (#993): a sweep can set a line's type but not its height, so the fountain basin's rim stays at its mapped 1.0 m (it is about 0.4 m)
+- 2026-11-21 (#993): Koszykowa's graphite metal-slat fences by the Filters (two lines) have no palette row; kept as they were
+- 2026-11-22 (#1019): beside the W-Z east portal's right post the trench walls (110, 112, 964, 965) are low (-1.9 to -5 m) and the apron taper leaves a ragged sloped face
+- 2026-11-22 (#1020): Level 26 seen on the phone at night from the street and the helicopter (the railing's strip, the lanterns, the red band)
+- 2026-11-23 (#1090): road life stage 3 (F wants all): all built but the bus pulling out of a stop; left: the dostawczak in a one-lane street, the Elka stalling at a green
+- 2026-11-23 (#1090): PHONE-CHECK had two rows each for 15zze-15zzj (road life's and main's); stage 1's rows are 15zzv-15zzx, stages 2 and 3 are 15zzy-15zzzc
+- 2026-11-23 (#1035): road life stage 2 waits on F: laweta (tow truck, VAN family), bus pulling out of a stop, "Pan wolny?!" ride from the taxi check
+- 2026-11-23 (#1035): dostawczak on hazards deferred: traffic queues cannot pass a car blocking a one-lane street
+- 2026-11-25 (#1068): the Marszałkowska / Widok junction (right-turn lane into Widok, pedestrians on it, join artifacts), same Thursday section
+- 2026-11-26 (#1089): still ahead for the opening: the river diorama with the livestream, the rename everywhere, the phone hub, the camera reveal and its sound
+- 2026-11-26 (#1107): Ratusz Arsenał's flight 931 by Andersa (16 steps on a 2.4 m way, inside the irregular wall 2371) and the stair 2091 by Dworzec Wodny (not a metro well; the boulevards' stair) were left as they were
+- 2026-11-26 (#1099): the satellite (older imagery) shows the taxi strip running straight into the corner with hatching; the map follows OSM (bay closing before the corner): check on the Mac's GUGiK ortho
+- 2026-11-26 (#1082): the Tajny klient opening's phase 2 and on: the 2D kebab stand (shared with the Tapczan crawl and the MLASK job), the river diorama with the livestream, the Mrożulo → Kebabulo rename everywhere, the phone hub with the three featured quests, the camera reveal and the opening's sound
+- 2026-11-26 (#1096): a new site on an unnamed OSM outline needs a SITE_AREAS box in bake_sectors.py or the runtime city draws nothing there, and no check catches it
+- 2026-11-26 (#1083): the city generation audit and Fable's roads review (2026-11-26): tech-debt TD-31 heights owner, TD-32 places baked ahead, TD-33 road quick wins, TD-34 protected places for road fixes, TD-35 sites registry, TD-36 map_builder.gd split
+- 2026-11-27 (#1131): the drift's own sounds (kick, bank, loss, the limiter) are the kit's cues and the engine loop for now; SHOTS `drift_kick`, `drift_bank`, `drift_lost`, `drift_limit` wait for make_sfx.py
+- 2026-11-27 (#1158): the tandem's KONTAKT box test and the 0.5-4 m BLISKO band are tuned against bot drivers only; a real thumb may find the chase too tight or too loose
+- 2026-11-27 (#1148): the drift stadium's own sounds are still missing: a flame jet's whoosh (SHOT `zone_flame`) and a crowd roar on a bank wait for make_sfx.py, as the kick, bank and loss sounds already did
+- 2026-11-27 (#1156): the chalets still cost ~3 s of the market's 6 s (7,500 walls); kit instancing would cut that but changes how the market's mesh is merged, left for later if the sector build is still slow on the phone
+- 2026-11-27 (#1121): PT-60 the car sticks about 60 s on the Christmas market railing and carousel near (-1015,186): a map-lane fix, not done here
+- 2026-11-27 (#1130): the fence that closes the way north onto the railway bed (critique-night-quest 3.4) is not built: it needs a map-lane prop at the stadium car park, to hand to a map thread
+- 2026-11-27 (#1153): while the worker builds a runtime sector, `map.data` is that sector's file for the main thread too (build_sector swaps it); a main-thread reader of `map.data` meanwhile sees the sector, not the index. Not seen to break anything yet
+- 2026-11-28 (#1181): Stadion Narodowy next in the same lane (F asked, 28 Nov)
+- 2026-11-28 (#1192): any fixed `custom_aabb` on a MultiMesh that moves over the map must come from the map's or the lane graph's extent; a grep finds no other undersized box today (trains.gd passengers and pedestrians.gd use ±6000 m, the rest are computed from their content).
+- 2026-11-29 (#1207): the plan's "five friends on the bank" picture is not built; the card has words only (a picture or a scene for later)
+- 2026-11-29 (#1208): the figure stands where the car stopped, towards the place, so it can land on a kerb or a parked car's spot; a stand point per place is for later if the phone shows it
+- 2026-11-29 (#1198): the kerb east of the roundabout (3 lanes, 40 m) faces away from Kemal's and makes a 5.2 km race. The first version of this change picked it; route length now counts in the pick.
+- 2026-11-30 (#1241): Skyliner's black crown block reads as a fully lit white box at night (the S_DARK skin's lit rows), while the real crown is a dark box; for the visuals lane
