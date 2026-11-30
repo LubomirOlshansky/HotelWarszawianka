@@ -15,12 +15,16 @@ extends SceneTree
 ##   pill     the real HUD's context button (PT-23): POMOC DROGOWA takes it from the ride app's
 ##            ŁUBER (up whenever a ride could be taken) and from KASETA, never from a rescue
 ##            call; ŁUBER can't take it back while the offer is up, and can once it goes
+##   call     PT-60, stuck_offer.gd on the real HUD: a stalled car's POMOC DROGOWA takes the button
+##            from a ringing call (the ranks above stay), WEZWANIE comes back when the offer goes
+##            and when it is pressed; with no call ringing the button is left free
 ## Exits 1 on a problem.
 ##
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/check_stuck_offer.gd
 
 const Car := preload("res://scripts/car.gd")
 const Hud := preload("res://scripts/hud.gd")
+const StuckOffer := preload("res://scripts/stuck_offer.gd")
 
 ## [name, seconds, walls ("pen", "corridor" or ""), inputs(t) -> [throttle, braking, parked]]
 var _tests: Array = []
@@ -57,6 +61,7 @@ func _physics_process(delta: float) -> bool:
 		_i += 1
 		if _i >= _tests.size():
 			_pill_ranks()
+			_call_part()
 			print("check_stuck_offer: %s" % ("OK" if _problems == 0 else "%d problem(s)" % _problems))
 			quit(1 if _problems > 0 else 0)
 			return true
@@ -174,3 +179,37 @@ func _pill_ranks() -> void:
 	if not fails.is_empty():
 		_problems += 1
 	print("  %-7s %s  %s" % ["pill", "ok  " if fails.is_empty() else "FAIL", "; ".join(fails) if not fails.is_empty() else "ranks hold"])
+
+
+## PT-60: the offer over a ringing rescue call, through stuck_offer.gd on the real HUD.
+func _call_part() -> void:
+	var hud: CanvasLayer = Hud.new()
+	root.add_child(hud)
+	var car: CharacterBody3D = Car.new()
+	root.add_child(car)
+	var offer := StuckOffer.new(hud)
+	var fails: Array[String] = []
+	hud.show_pill("WEZWANIE", "rescue call")
+	car.stalled = Car.STALL_TIME + 0.5
+	offer.frame(true, car, true, 1)
+	if not hud.pill_shown("unstuck"):
+		fails.append("a stalled car got no POMOC DROGOWA over a ringing call")
+	car.stalled = 0.0
+	offer.frame(false, car, true, 2)
+	if not hud.pill_shown("call"):
+		fails.append("WEZWANIE did not come back when the offer went")
+	car.stalled = Car.STALL_TIME + 0.5
+	offer.frame(true, car, true, 3)
+	offer.pressed(true)
+	if not hud.pill_shown("call"):
+		fails.append("WEZWANIE did not come back after the tow was pressed")
+	hud.hide_pill()
+	offer.frame(true, car, false, 4)
+	offer.pressed(false)
+	if not hud.pill_free():
+		fails.append("the button was not left free after a tow with no call")
+	car.queue_free()
+	hud.queue_free()
+	if not fails.is_empty():
+		_problems += 1
+	print("  %-7s %s  %s" % ["call", "ok  " if fails.is_empty() else "FAIL", "; ".join(fails) if not fails.is_empty() else "the tow takes a ringing call's button and gives it back"])
