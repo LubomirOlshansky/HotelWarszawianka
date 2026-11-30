@@ -16,12 +16,15 @@ extends SceneTree
 ##   M1 in SECTORS, the runtime build's soft list (map_builder.gd build_sector, the root's "soft"
 ##      meta) is the prebuilt sector's, number for number, and only S fences and hedges are in it
 ##      (centrum.json `sc`);
-##   M2 `--no-soft`: the builder's faces with CityBarriers.soft_off are the soft build's faces plus
-##      SoftThings.hard_faces of its soft list, class by class (the prebuilt path's restore is exact);
+##   M2 `--no-soft`: the builder's faces with CityBarriers.soft_off are the build's own, class by class
+##      (TD-26: the sector carries its soft lines' colliders, `SoftHard_<class>` bodies on), and those
+##      bodies hold exactly SoftThings.hard_faces of its soft list (the build's faces with them off plus
+##      the restore are the --no-soft faces: the prebuilt path's hard fences are exact);
 ##   M3 the settings row (Łamliwe płoty, 2026-11-14), live: a sector loaded with the fences hard (the
-##      default) has the --no-soft build's fence and hedge faces, on both paths; `set_soft(true)` takes
-##      the restored bodies out (the soft build's faces, the sector swept) and `set_soft(false)` puts
-##      them back (the --no-soft faces again, nothing swept, every broken panel standing).
+##      default) has the --no-soft build's fence and hedge faces, on both paths; `set_soft(true)` turns
+##      the soft lines' bodies off (the faces that collide are the build's without them, the sector
+##      swept) and `set_soft(false)` on again (the --no-soft faces again, nothing swept, every broken
+##      panel standing); TD-26: the sector's load makes no faces (no `harden`, only a layer flip).
 ## Step 8a (drivable-city-build.md item 4), the parked cars that are pushed:
 ##   P1 end-on: square into a car's end the player keeps 0.75 of its speed, the car slides along its
 ##      length Solidity.push_slide of PUSH_SHARE of it, no spin, one `pushed`, one soft contact line;
@@ -731,7 +734,9 @@ func _map_part(all: bool, only: Array[Vector2i]) -> String:
 		var guarded: int = runtime.soft_cars_guarded
 		var soft: Dictionary = built.get_meta(&"soft", {})
 		var cars: Dictionary = built.get_meta(&"soft_cars", {})
-		var soft_faces := _class_faces(built)
+		var built_faces := _class_faces(built)
+		var soft_faces := _class_faces(built, true)  # TD-26: the soft lines' bodies off
+		var soft_bodies := _soft_body_faces(built)
 		var drawn_rt := _car_instances(built, cars)
 		built.free()
 		var path := "res://map/sectors/%s.scn" % MapBuilder.sector_name(key)
@@ -790,6 +795,15 @@ func _map_part(all: bool, only: Array[Vector2i]) -> String:
 		guard_keys.sort()
 		soft_live[&"parked"] = guard_keys
 		_expect(not hard_meta, "M2 %s: no soft list with --no-soft" % key)
+		# TD-26: the build files the soft lines' colliders itself (bodies of their own, on), the restore's faces.
+		for cls: StringName in SAME_CLASSES:
+			var w: PackedStringArray = want.get(cls, PackedStringArray())
+			_expect(built_faces.get(cls, PackedStringArray()) == w, "M2 %s %s: the build's faces (its soft lines' bodies on) are the --no-soft build's (%d, want %d)" % [
+					key, cls, (built_faces.get(cls, PackedStringArray()) as PackedStringArray).size(), w.size()])
+			var r := _keys(restored.get(cls, PackedVector3Array()))
+			r.sort()
+			_expect(soft_bodies.get(cls, PackedStringArray()) == r, "M2 %s %s: the sector's SoftHard body holds the soft list's hard faces (%d, want %d)" % [
+					key, cls, (soft_bodies.get(cls, PackedStringArray()) as PackedStringArray).size(), r.size()])
 		for cls: StringName in SAME_CLASSES:
 			var got: PackedStringArray = soft_faces.get(cls, PackedStringArray()).duplicate()
 			got.append_array(_keys(restored.get(cls, PackedVector3Array())))
@@ -983,8 +997,10 @@ func _m3_toggle(sector: Node3D, key: Vector2i, path: String, hard: Dictionary, s
 	st.add_sector(sector)
 	_expect(_same_faces(_class_faces(sector), hard), "M3 %s %s: loaded with the soft things hard, its faces are the --no-soft build's" % [key, path])
 	_expect(st.segment_count() == 0 and st.car_count() == 0, "M3 %s %s: nothing swept while hard (%d segments, %d cars)" % [key, path, st.segment_count(), st.car_count()])
+	_expect(st.harden_count == (1 if lines else 0) and st.harden_made == 0, "M3 %s %s: TD-26, loaded hard it made no faces (%d sectors hardened, %d with faces made)" % [
+			key, path, st.harden_count, st.harden_made])
 	var n := st.set_soft(true)
-	_expect(n == 1 and _same_faces(_class_faces(sector), soft_faces), "M3 %s %s: soft live, the restored bodies are gone (%d sectors turned)" % [key, path, n])
+	_expect(n == 1 and _same_faces(_class_faces(sector), soft_faces), "M3 %s %s: soft live, the soft lines' bodies are off (%d sectors turned)" % [key, path, n])
 	_expect((st.segment_count() > 0) == lines and (st.car_count() > 0) == (cars > 0), "M3 %s %s: soft live, the sector is swept (%d segments, %d cars)" % [
 			key, path, st.segment_count(), st.car_count()])
 	st._remember("x#0", "x", 0, Vector3.ZERO)
@@ -1009,12 +1025,15 @@ static func _same_faces(a: Dictionary, b: Dictionary) -> bool:
 	return true
 
 
-## Every collider face of a sector root by class, as sorted byte keys (fence, hedge and parked only).
-func _class_faces(node: Node) -> Dictionary:
+## Every collider face of a sector root by class, as sorted byte keys (fence, hedge and parked only);
+## `no_soft_bodies`: without the soft lines' `SoftHard_<class>` bodies (TD-26: as with the fences soft).
+func _class_faces(node: Node, no_soft_bodies := false) -> Dictionary:
 	var out := {}
 	for n in node.find_children("*", "CollisionShape3D", true, false):
 		var body := n.get_parent()
 		if body == null or not body.has_meta(&"solid") or (body is CollisionObject3D and (body as CollisionObject3D).collision_layer == 0):
+			continue
+		if no_soft_bodies and _is_soft_body(body):
 			continue
 		var cls := StringName(body.get_meta(&"solid"))
 		if not cls in SAME_CLASSES:
@@ -1027,6 +1046,28 @@ func _class_faces(node: Node) -> Dictionary:
 		out[cls] = keys
 	for cls: StringName in out.keys():
 		var keys: PackedStringArray = out[cls]
+		keys.sort()
+		out[cls] = keys
+	return out
+
+
+## TD-26: a soft lines' body of the builder's (`SoftHard_<class>`, not the parked cars' guard).
+static func _is_soft_body(body: Node) -> bool:
+	return String(body.name).begins_with(CityBarriers.SOFT_BODY) and StringName(body.get_meta(&"solid", &"")) != &"parked"
+
+
+## TD-26: the faces of the soft lines' bodies of a sector root by class, as sorted byte keys.
+func _soft_body_faces(node: Node) -> Dictionary:
+	var out := {}
+	for body in node.get_children():
+		if not _is_soft_body(body):
+			continue
+		var cls := StringName(body.get_meta(&"solid"))
+		var keys: PackedStringArray = out.get(cls, PackedStringArray())
+		for cs in body.get_children():
+			var shape := (cs as CollisionShape3D).shape as ConcavePolygonShape3D if cs is CollisionShape3D else null
+			if shape != null:
+				keys.append_array(_keys(shape.get_faces()))
 		keys.sort()
 		out[cls] = keys
 	return out

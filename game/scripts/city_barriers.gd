@@ -424,6 +424,39 @@ func soft_data() -> Dictionary:
 	return {"ids": soft_ids, "kinds": soft_kinds, "mats": soft_mats, "panels": soft_panels, "segs": soft_segs}
 
 
+## TD-26: the name of the body a sector's soft lines collide with while the fences are hard
+## (`SoftHard_<class>`, meta "solid" = the class): the builder files it with the sector (both city
+## paths), soft_things.gd turns it off (collision layer 0) when they break and on again.
+const SOFT_BODY := "SoftHard_"
+
+
+## TD-26: the faces the builder would have filed for soft list `soft`'s segments ({class: faces}),
+## cut to the faces whose centre lies in `rect` as the sectors' colliders are (an empty rect: all):
+## `slab_faces` and `rail_faces` of each segment, so the hard fences are the very faces of main
+## before step 7 (map_builder.gd `_soft_bodies`, soft_things.gd `harden`).
+static func soft_hard_faces(soft: Dictionary, rect: Rect2) -> Dictionary:
+	var out := {}
+	if soft.is_empty():
+		return out
+	var segs: PackedFloat64Array = soft["segs"]
+	var kinds: PackedStringArray = soft["kinds"]
+	for s in segs.size() / SOFT_STRIDE:
+		var o := s * SOFT_STRIDE
+		var a := Vector2(segs[o + 1], segs[o + 2])
+		var b := Vector2(segs[o + 3], segs[o + 4])
+		var faces := slab_faces(a, b, segs[o + 7], segs[o + 5], segs[o + 6], segs[o + 8]) if segs[o + 7] > 0.0 \
+				else rail_faces(a, b, segs[o + 5], segs[o + 6], segs[o + 8])
+		var cls := StringName(kinds[int(segs[o])])
+		var kept: PackedVector3Array = out.get(cls, PackedVector3Array())
+		for i in range(0, faces.size() - 2, 3):
+			var c := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
+			if rect.size == Vector2.ZERO or rect.has_point(Vector2(c.x, c.z)):
+				kept.append_array([faces[i], faces[i + 1], faces[i + 2]])
+		if not kept.is_empty():
+			out[cls] = kept
+	return out
+
+
 ## Step 7: whether barrier line `l`, drawn in `style` and solid, breaks instead of stopping the car:
 ## a fence or hedge the bake classed S (tools/object_types.py `sc`; the game decides no class), not a
 ## stair's balustrade (`cls` stair_wall), not drawn as a tram railing or a balustrade, not kept
