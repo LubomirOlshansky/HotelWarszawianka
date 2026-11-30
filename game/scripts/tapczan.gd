@@ -47,8 +47,8 @@ const AMBER_D := Color("#7a4a12")
 const PILL := "tapczan"
 
 var room: Room
-## The sound (sfx.gd; main.gd sets it after the join): the room's bed while inside, the pour, the
-## clink and the ball (the room and the pong view get it through `room.sfx`). Null in checks.
+## The sound (sfx.gd; from the ctx at install): the room's bed while inside, the pour, the clink and
+## the ball (the room and the pong view get it through `room.sfx`). Null in checks.
 var sfx: Node:
 	set(v):
 		sfx = v
@@ -87,6 +87,7 @@ func install(ctx: GameCtx) -> bool:
 	_car_body = ctx.car
 	world_node = ctx.world
 	_city_drawn = ctx.city_drawn
+	sfx = ctx.sfx
 	return true
 
 

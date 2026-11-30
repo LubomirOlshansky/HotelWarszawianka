@@ -1841,6 +1841,7 @@ func _build_world() -> void:
 	ev_tow = _join(EvTow.new(), self, _ev_free) as EvTow
 	await LoadYield.tick("ev_tow")
 	drift = venues.join("stadium", _join(DriftEvent.new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
+	venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
 	_build_stories(world)
 	await LoadYield.tick("_build_stories")
 	# The night groups' calls and their crawls (bar_crawl.gd wires itself); none with --no-traffic or --crawl=0.
@@ -1848,8 +1849,6 @@ func _build_world() -> void:
 	# The pub's door is open any time (no quest): its own test, not the offers' `_free_block` (the guide,
 	# the quiet time after a finish); only a title, the bench or a card up keeps the pill away.
 	tapczan = _join(Tapczan.new(), world, func() -> bool: return title == null and not _phone_bench and not hud.cards_up()) as Tapczan
-	if tapczan != null:
-		tapczan.sfx = sfx  # the pub's bed, pour, clink and ball (sfx.gd)
 	await LoadYield.tick("crawl")
 	await _build_storefronts(data, world)  # the Leżak round-up joins the director here
 	await LoadYield.tick("_build_storefronts")
@@ -5243,8 +5242,8 @@ func _on_setting(key: String, value: Variant) -> void:
 		"unstuck":
 			_unstuck.call_deferred()
 			return
-		"drift":
-			return  # DEV → BOKIEM: drift_stadium.gd's own (`_ask_in`), nothing to save
+		"drift", "chairs":
+			return  # DEV → BOKIEM / KRZESŁA: drift_stadium.gd's and chair_race.gd's own (`_ask_in`), nothing to save
 		"new_game":
 			_on_new_game.call_deferred()  # G14: NOWA GRA in the settings (confirmed by two taps)
 			return

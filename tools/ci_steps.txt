@@ -37,6 +37,8 @@ calls-soak           local     slow
 campus               quick
 cassettes            quick
 centralnyramp        quick
+chairrace            quick
+chairs-run           runs      slow
 chatter              quick
 classic              local     slow
 coffee               local     slow

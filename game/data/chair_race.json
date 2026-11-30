@@ -1,0 +1,130 @@
+{
+	"_about": "Open Space Grand Prix, the office-chair race on floor 45 of the Spire (docs/design/chair-race.md, as changed by the critique of 2026-11-30). PR 1, the grey box: chair_sim.gd reads `tracks`, `tune`, `feels`, `bots`, `leagues` and `scripts`; chair_match.gd and chair_race.gd read `ui`; `pay` is unused until PR 3. `bank` is the parody bank's name and the only place it is written: a line names it with the token {bank}. A track is a path of straights [\"s\", metres, half-width] and arcs [\"a\", radius, degrees (+ turns clockwise on screen), half-width] from `start` (u, v, heading in degrees: 0 along +u, 90 down the screen), in metres on its floor `plate` (u drawn left to right, v top to bottom). `pads` are chevron pads at `s` metres after the line, `lat` metres to the inside (+) or outside (-). All chairs share every number; a bot is five skill numbers; `short` is its name on the result card. Every number is a first guess; the scripted players in check_chair_race.gd print what they give.",
+	"bank": ["Goldmen Snacks", "Goldmen Snacks"],
+	"ui": {
+		"title": ["OPEN SPACE GRAND PRIX", "OPEN SPACE GRAND PRIX"],
+		"place": ["M. %d/6", "P%d/6"],
+		"lap": ["OKR. %d/%d", "LAP %d/%d"],
+		"coffee": ["KAWA", "COFFEE"],
+		"go": ["START!", "GO!"],
+		"last_lap": ["OSTATNIE OKRĄŻENIE", "LAST LAP"],
+		"finish": ["META", "FINISH"],
+		"dev_button": ["KRZESŁA", "CHAIRS"],
+		"perfect": ["IDEALNIE!", "PERFECT!"],
+		"too_early": ["ZA WCZEŚNIE", "TOO EARLY"],
+		"in_time": ["W RYTM!", "IN TIME!"],
+		"hint_steer": ["SKRĘT", "STEER"],
+		"hint_kick": ["TRZYMAJ LUB STUKAJ W RYTM", "HOLD, OR TAP IN TIME"],
+		"hint_coffee": ["TRZYMAJ: KOPNIAK NA KAWIE", "HOLD: KICK ON COFFEE"],
+		"gap_behind": ["%d. MIEJSCE · %s S ZA: %s", "P%d · %s S BEHIND %s"],
+		"gap_ahead": ["1. MIEJSCE · %s S PRZED: %s", "1ST · %s S AHEAD OF %s"],
+		"no_finish": ["BRAK METY", "NO FINISH"],
+		"again": ["JESZCZE RAZ", "AGAIN"],
+		"back": ["WRÓĆ", "BACK"],
+		"refuse_air": ["Najpierw wyląduj.", "Land first."],
+		"refuse_busy": ["Najpierw skończ to, co trwa.", "Finish what is on first."]
+	},
+	"tracks": {
+		"tour": {
+			"plate": [[10, 0], [50, 0], [60, 10], [60, 34], [50, 44], [10, 44], [0, 34], [0, 10]],
+			"core": [20, 14, 40, 30],
+			"start": [16, 6, 0],
+			"line": [22, 6],
+			"laps": 3,
+			"path": [
+				["s", 31.5, 2.5], ["a", 3.5, 90, 2.0], ["s", 2.0, 2.0],
+				["a", 3.5, -45, 2.0], ["a", 3.5, 45, 2.0], ["s", 3.0, 2.0], ["a", 3.5, 45, 2.0], ["a", 3.5, -45, 2.0],
+				["s", 4.1, 2.0], ["a", 3.5, 90, 2.0], ["s", 31.5, 2.0],
+				["a", 10.0, 90, 2.25], ["s", 6.0, 2.25], ["a", 10.0, 90, 2.25]
+			],
+			"pads": [{"s": 12.0, "lat": 0.0, "len": 1.6, "w": 1.0}, {"s": 96.0, "lat": -1.3, "len": 1.6, "w": 0.6}]
+		},
+		"oval": {
+			"plate": [[0, 0], [29, 0], [29, 13.5], [0, 13.5]],
+			"core": [9, 5.1, 20, 8.4],
+			"start": [9, 3.5, 0],
+			"line": [19, 3.5],
+			"laps": 7,
+			"path": [["s", 11.0, 1.6], ["a", 3.25, 180, 1.6], ["s", 11.0, 1.6], ["a", 3.25, 180, 1.6]],
+			"pads": [{"s": 12.0, "lat": 0.0, "len": 1.4, "w": 0.9}, {"s": 27.3, "lat": -0.9, "len": 1.4, "w": 0.6}]
+		}
+	},
+	"grid": {"across": 1.2, "rows": 3.0, "behind": 3.0},
+	"tune": {
+		"radius": 0.38,
+		"wall_keep": 0.6,
+		"wall_bounce": 0.3,
+		"hit_v": 1.0,
+		"hit_lock": 0.3,
+		"scrape": 6.0,
+		"spin_normal": 4.0,
+		"spin_s": 0.6,
+		"spin_keep": 0.5,
+		"spin_immune": 1.0,
+		"chair_bounce": 0.5,
+		"chair_keep": 0.9,
+		"count_step": 0.8,
+		"count_rematch": 0.5,
+		"perfect_window": 0.10,
+		"perfect_boost": 3.0,
+		"good_window": 0.20,
+		"good_boost": 1.5,
+		"boost_fade": 1.2,
+		"early_spin": 0.3,
+		"pad_boost": 2.5,
+		"pad_s": 0.8,
+		"finish_grace": 15.0,
+		"race_cap": 120.0
+	},
+	"feels": {
+		"kick": {
+			"swivel": 270.0,
+			"grip": 3.0,
+			"scrub": 4.0,
+			"kick_dv": 2.2,
+			"stride": 0.45,
+			"rhythm_window": 0.08,
+			"rhythm_gain": 1.2,
+			"hold_every": 0.52,
+			"hold_gain": 0.8,
+			"roll": 4.5,
+			"top": 9.0,
+			"drag": 1.3,
+			"bend_acc": 16.0
+		},
+		"roll": {
+			"roll": 6.0,
+			"top": 8.5,
+			"accel_roll": 5.0,
+			"accel_kick": 9.0,
+			"coast": 3.0,
+			"turn": 150.0,
+			"grip": 6.0,
+			"coffee_drain": 0.25,
+			"coffee_refill": 0.08,
+			"coffee_lock": 0.25
+		}
+	},
+	"bots": [
+		{"id": "olek", "name": ["Stażysta Olek", "Olek the intern"], "short": ["Olek", "Olek"], "tag": "OL", "corner": 1.05, "line": 0.5, "rhythm": 0.9, "react": 0.12, "early": 0.25, "mistake": 0.3, "colour": "#ffd23a"},
+		{"id": "bozena", "name": ["Pani Bożena z Płac", "Pani Bożena, Payroll"], "short": ["Bożena", "Bożena"], "tag": "BO", "corner": 0.8, "line": 0.15, "rhythm": 0.5, "react": 0.45, "mistake": 0.0, "colour": "#c88ad8"},
+		{"id": "brajan", "name": ["Brajan z Compliance", "Brajan, Compliance"], "short": ["Brajan", "Brajan"], "tag": "BR", "corner": 0.88, "line": 0.2, "rhythm": 0.7, "react": 0.3, "mistake": 0.05, "colour": "#5fd38a"},
+		{"id": "aga", "name": ["Aga z IT", "Aga, IT"], "short": ["Aga", "Aga"], "tag": "AG", "corner": 0.95, "line": 0.2, "rhythm": 0.8, "react": 0.25, "mistake": 0.1, "colour": "#27c4dc"},
+		{"id": "marek", "name": ["Dyrektor Marek", "Marek, the director"], "short": ["Marek", "Marek"], "tag": "MA", "corner": 0.85, "line": 0.35, "rhythm": 1.0, "react": 0.35, "mistake": 0.1, "colour": "#e2e6ea"}
+	],
+	"leagues": {
+		"gentle": {"corner": -0.12, "rhythm": -0.2, "react": 0.35},
+		"staz": {"corner": -0.08, "rhythm": -0.2, "react": 0.2},
+		"etat": {},
+		"zarzad": {"corner": 0.04, "rhythm": 0.15, "mistake_x": 0.5}
+	},
+	"scripts": {
+		"hold": {"lag": 0.15, "line": 0.0, "hold": true, "corner": 1.0},
+		"clumsy": {"lag": 0.15, "line": 0.6, "rhythm": 0.4, "react": 0.3, "corner": 1.1, "mistake": 0.15},
+		"decent": {"lag": 0.08, "line": 0.3, "rhythm": 0.75, "react": 0.12, "react_bad": 0.35, "react_ok": 0.5, "corner": 1.0, "mistake": 0.03},
+		"ace": {"lag": 0.0, "line": 0.0, "racing": true, "rhythm": 0.95, "react": -0.03, "corner": 1.02, "mistake": 0.0},
+		"nolift": {"lag": 0.08, "line": 0.0, "rhythm": 0.75, "react": 0.12, "corner": 3.0, "mistake": 0.0},
+		"wallrider": {"steer": 1.0, "hold": true}
+	},
+	"pay": {"buy_in": 20, "zl": [80, 40, 20, 0, 0, 0], "respect": [10, 5, 0, 0, 0, 0], "first_win_respect": 40, "friday": 2}
+}
