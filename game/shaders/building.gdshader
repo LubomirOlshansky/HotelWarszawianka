@@ -44,8 +44,10 @@ uniform float windows = 1.0;
 // House types 2b: balcony and window clutter on the ordinary houses (tiers.gd house_clutter; Low 0).
 uniform float clutter = 1.0;
 // Night build plan B3 / C3: a faint lift of the night sky on walls above the street lamps' wash, so
-// a tower with its windows out keeps its outline at 03:00. 0 until F picks a strength (C3's A/B).
-uniform float sky_lift = 0.0;
+// a tower with its windows out keeps its outline at 03:00. F picked 1.2 on C3's A/B sheet
+// (2026-11-30). It lifts by the night sky's own colour (time_of_day.gd's night), not by sky_colour,
+// and fades with daylight, so dusk's much brighter sky does not wash the walls (Fable review).
+uniform float sky_lift = 1.2;
 // The floodlit landmark: x, z of its centre and a radius (map_builder.gd, from the
 // Palace of Culture's outline); only its sandstone walls light up.
 uniform vec4 floodlit = vec4(0.0, 0.0, -1.0, 0.0);
@@ -1295,7 +1297,7 @@ void fragment() {
 			vec2 out_dir = wn.xz / max(length(wn.xz), 0.001);
 			vec3 lamp = lamp_light(world_pos.xz + out_dir * 1.2);
 			glow += col * lamp * (1.0 - smoothstep(0.5, 12.0, UV.y)) * 1.6;
-			glow += col * srgb_to_linear(sky_colour) * sky_lift * smoothstep(8.0, 30.0, UV.y);
+			glow += col * srgb_to_linear(vec3(0.12, 0.13, 0.32)) * sky_lift * (1.0 - daylight) * smoothstep(8.0, 30.0, UV.y);
 		}
 		// The Palace of Culture, floodlit: its sandstone near its centre.
 		vec3 c = COLOR.rgb / max(COLOR.r, 0.001);
