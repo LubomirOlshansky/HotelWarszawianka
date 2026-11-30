@@ -148,7 +148,7 @@ const BROADLEAF_RES := "res://map/shared/broadleaf.res"
 ## tunnel cutaway (tunnel_cut.gdshaderinc): the trees' crowns and trunks, the street lamps and their
 ## halos, the benches and bins. The ground's (flat_material) and the buildings' are set beside them.
 @export_storage var cut_materials: Array[ShaderMaterial] = []
-## The street-lamp light map's rectangle (tools/bake_lights.py; _sodium_at reads it).
+## The street-lamp light map's rectangle (tools/bake_lights.py; _warm_at reads it).
 @export_storage var light_rect := Vector4(0, 0, 1, 1)
 ## v0.9: the surface map's rectangle (tools/bake_water.py: distance to the shore, the river's
 ## flow, what reflects, bridge-deck heights; the ground shader and the post pass read it).
@@ -950,8 +950,8 @@ func _load_water() -> void:
 	_shore_zip = _shore.compress(FileAccess.COMPRESSION_ZSTD)
 
 
-## The baked street-lamp pools (tools/bake_lights.py): two bytes per metre, sodium
-## and LED. Kept as an image: each lamp's head glows in its pool's colour, and (loop 3d-2b)
+## The baked street-lamp pools (tools/bake_lights.py): two bytes per metre, the streets' warm white
+## and the neutral white (night plan C2). Kept as an image: each lamp's head glows in its pool's colour, and (loop 3d-2b)
 ## the sectors' slices come from it. Its grid is the AO map's.
 func _load_lights() -> void:
 	if not FileAccess.file_exists("res://map/lights.bin"):
@@ -1030,8 +1030,8 @@ func open_maps_whole() -> void:
 		city_maps.show(key)
 
 
-## Sodium (true) or LED (false) light at a point of the light map.
-func _sodium_at(x: float, z: float) -> bool:
+## The streets' warm-white channel (true) or the neutral-white one (false) at a point of the light map.
+func _warm_at(x: float, z: float) -> bool:
 	if _light_image == null:
 		return true
 	var i := clampi(int((x - light_rect.x) / light_rect.z * _light_image.get_width()), 0, _light_image.get_width() - 1)
@@ -11698,7 +11698,7 @@ func _build_street_furniture() -> void:
 		var t := Transform3D(Basis(Vector3.UP, fposmod(x * 0.37 + z * 0.11, TAU)), Vector3(x, terrain_height(x, z), z))
 		if Vector2(x, z).distance_to(Vector2(CANDELABRAS.x, CANDELABRAS.y)) < CANDELABRAS.z:
 			candelabras.append(t)
-			candelabra_glows.append(SODIUM_GLOW)
+			candelabra_glows.append(WARM_GLOW)
 			continue
 		var kp_dir := _kp_facing(Vector2(x, z), kp_segs)
 		if kp_dir != Vector2.ZERO:
@@ -11708,13 +11708,13 @@ func _build_street_furniture() -> void:
 			continue
 		if _on_royal_route(x, z, royal) or _on_karowa(Vector2(x, z)):
 			lanterns.append(t)
-			lantern_glows.append(SODIUM_GLOW if _sodium_at(x, z) else LED_GLOW)
+			lantern_glows.append(WARM_GLOW if _warm_at(x, z) else LED_GLOW)
 			continue
 		spots.append(t)
 		var head := t * Vector3(1.2, 0.0, 0.0)
-		glows.append(SODIUM_GLOW if _sodium_at(head.x, head.z) else LED_GLOW)
+		glows.append(WARM_GLOW if _warm_at(head.x, head.z) else LED_GLOW)
 	# The bake's own lamps (bridges; map round 2: the streets' unlit stretches too): on the deck or
-	# the kerb, arm over the carriageway, sodium or LED as the light map has them at the head.
+	# the kerb, arm over the carriageway, warm or neutral white as the light map has them at the head.
 	for i in range(0, _extra_lamps.size() - 2, 3):
 		var x := _extra_lamps[i]
 		var z := _extra_lamps[i + 1]
@@ -11725,7 +11725,7 @@ func _build_street_furniture() -> void:
 		var t := Transform3D(Basis(Vector3.UP, _extra_lamps[i + 2]), Vector3(x, ground_height(x, z), z))
 		spots.append(t)
 		var head := t * Vector3(1.2, 0.0, 0.0)
-		glows.append(SODIUM_GLOW if _sodium_at(head.x, head.z) else LED_GLOW)
+		glows.append(WARM_GLOW if _warm_at(head.x, head.z) else LED_GLOW)
 	# A railed deck's own lamps (tools/port_bridge.py `lp`: shares of its length), on its left
 	# edge, the arm over the deck.
 	for d: Dictionary in _decks:
@@ -11750,7 +11750,7 @@ func _build_street_furniture() -> void:
 			var t := Transform3D(Basis(Vector3.UP, atan2(-right.y, right.x)), Vector3(at.x, y, at.y))
 			spots.append(t)
 			var head := t * Vector3(1.2, 0.0, 0.0)
-			glows.append(SODIUM_GLOW if _sodium_at(head.x, head.z) else LED_GLOW)
+			glows.append(WARM_GLOW if _warm_at(head.x, head.z) else LED_GLOW)
 	var none: Array[Color] = []
 	for mmi in _tree_multimesh(_shared["lamp"], _shared["fixture"], spots, none, glows):
 		mmi.add_to_group(SMALL_CASTERS, true)
@@ -11850,7 +11850,8 @@ const LAMP_HEAD := Color("#d9d4c3")
 ## lit at night in SHELTER_GLOW through the street lamps' fixture.gdshader.
 const SHELTER_POSTER := [Color("#e8603f"), Color("#f1e7cf")]
 const SHELTER_GLOW := Color(0.62, 0.66, 0.72)
-const SODIUM_GLOW := Color(1.0, 0.45, 0.12, 0.6)
+## Night plan C2 (2026-11-29): the streets' warm-white LED heads (about 3000 K; sodium orange before).
+const WARM_GLOW := Color(1.0, 0.76, 0.5, 0.6)
 const LED_GLOW := Color(0.72, 0.82, 1.0, 0.5)
 
 

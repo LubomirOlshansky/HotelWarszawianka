@@ -43,13 +43,15 @@ TYPES = {
  "15": {"name": "factory", "rhythm": 0, "family": "prewar", "walls": ["#9a4f3c", "#8a4636", "#a5604a"]},
 }
 # PR 2a: each type's drawn facade, read by building.gdshader's house_facade() from the const
-# block this script writes there (HOUSE_A..HOUSE_D, row = type). Metres unless noted.
+# block this script writes there (HOUSE_A..HOUSE_D and HOUSE_N, row = type). Metres unless noted.
 #   A: ground floor height, upper floor height, window axis spacing, cornice depth (0 none)
 #   B: window half width, window height, window foot over the floor line, surround width (0 none)
 #   C: share of ground-floor axes with a shop window, ribbon (1 = one band of glass), panel joints
 #      (0..1), share of bays with a loggia
 #   D: rusticated ground floor (0/1), mix towards pale panel concrete (0..1), share of lit rooms
-#      at night, roof (0 by the photo's colour, 1 tar paper, 2 membrane)
+#      at night (before the night clock; B3 reads N instead), roof (0 by the photo's colour, 1 tar
+#      paper, 2 membrane)
+#   N: night class (0 homes, 1 work), share of the class's lit windows, 0, 0 (NIGHT below)
 # The share of the bake's parked cars a zone keeps (map_builder.gd, seeded by place): the estates
 # and the pre-war streets stay full, the office belt (garages under the towers), MDM's wide paid
 # avenues, the embassies of Ujazdów and the Ściana Wschodnia's shopping street run thinner.
@@ -74,6 +76,13 @@ FACADE = {
  "14": [4.0, 3.4, 2.8, 0.7,  0.45, 1.8, 0.85, 0.0,   0.6, 0.0, 0.0, 0.0,   0.0, 0.0, 0.34, 0.0],
  "15": [4.5, 4.5, 3.6, 0.5,  0.9, 2.6, 1.0, 0.15,    0.0, 0.0, 0.0, 0.0,   0.0, 0.0, 0.2, 1.0],
 }
+# Night build plan B3: each type's night, the fifth row HOUSE_N: (class: 0 homes, 1 work; the
+# share of the night clock's lit windows it takes; 0, 0). house_facade() and old_town_facade()
+# light a room while its rank < share x night_share's class column, so the offices empty by the
+# hour and at the weekend and the flats keep a few warm windows at 03:00.
+NIGHT = {"11": [1.0, 1.0], "12": [1.0, 1.0], "15": [1.0, 0.5], "8": [0.0, 0.9], "4": [0.0, 0.8]}
+for k in FACADE:
+	FACADE[k] = FACADE[k][:16] + NIGHT.get(k, [0.0, 1.0]) + [0.0, 0.0]
 for k, t in TYPES.items():
 	t["facade"] = FACADE[k]
 
@@ -95,7 +104,7 @@ open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'game', 'dat
 def shader_block():
 	"""building.gdshader's const rows, between the HOUSE_TYPES markers (check_house_types compares)."""
 	lines = ["// HOUSE_TYPES_BEGIN (written by tools/house_zones.py from FACADE; do not edit by hand)"]
-	for i, name in enumerate("ABCD"):
+	for i, name in enumerate("ABCDN"):
 		rows = ", ".join("vec4(%s)" % ", ".join("%g" % v for v in FACADE[str(t)][i * 4:i * 4 + 4]) for t in range(16))
 		lines.append("const vec4 HOUSE_%s[16] = vec4[16](%s);" % (name, rows))
 	lines.append("// HOUSE_TYPES_END")

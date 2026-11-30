@@ -69,6 +69,7 @@ func _init() -> void:
 	if not code.contains("#define HOUR_SHARE"):
 		_fails.append("building.gdshader has no HOUR_SHARE")
 	_check_kit()
+	_check_houses()
 	if _fails.is_empty():
 		print("check_night_kit: OK")
 		quit(0)
@@ -162,3 +163,22 @@ func _deal(prof: String) -> Array:
 		for b in 40:
 			out.append(kit._lit(b * 1.6 + 0.8, f * KIT.NIGHT_STOREY + 1.0))
 	return out
+
+
+## B3: every house type carries a night row (HOUSE_N): class 0 or 1, a share in (0, 1.2]; the office
+## family's types follow the office hours, every other type the flats'.
+func _check_houses() -> void:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/house_types.json"))
+	for key: String in d["types"]:
+		var t: Dictionary = d["types"][key]
+		var f: Array = t.get("facade", [])
+		if f.size() != 20:
+			_fails.append("house type %s has no night row" % key)
+			continue
+		var cls := float(f[16])
+		var share := float(f[17])
+		var office: bool = t.get("family", "") == "office" or t.get("name", "") == "factory"
+		if not (cls in [0.0, 1.0]) or share <= 0.0 or share > 1.2:
+			_fails.append("house type %s night row %s, %s" % [key, cls, share])
+		if (cls == 1.0) != office:
+			_fails.append("house type %s (%s) follows the %s hours" % [key, t.get("name"), "office" if cls == 1.0 else "homes'"])
