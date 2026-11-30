@@ -1,0 +1,282 @@
+# Inbox: Buildings, landmarks, night and the look
+
+Lines the change notes found and did not fix, folded on 2026-11-30 from `docs/changes/` (one line each: the
+note's date, its pull request, the line). Sorted into lanes by keyword, so a line can sit in the wrong
+lane: move it. A lane's thread takes from here: fix it (its change note says `fixed:`), move it to
+`docs/BACKLOG.md` as an item, or strike it as stale (`~~line~~ stale, date`). Rules: `docs/inbox/README.md`.
+
+## Open (273)
+
+- 2026-11-12 (#684): the town puts cars down in a racer's way: in the oncoming lane 60 to 110 m ahead of a rival that is out in it for a pass (most of the 37 head-ons of the 110 races, 38 before), and as near as 12 m and a car's length in front of a rival at speed (`traffic.gd` `_try_spawn` minds the player's view and the cars in the lane, not a racer coming) (step 4b: no car put down in a racer's way)
+- 2026-11-13 (#706): building pipeline review (docs/design/building-pipeline-review.md), ten changes ranked by payoff: a site turntable with a contact sheet, one review board for F's look checks, one photo store with an index, a facade kit and palette, the landmarks.gd split with a per-site hash proof, freeing the building shader, one owner for place scripts, rules for Blender, one source per fact, the skill's eval
+- 2026-11-13 (#706): docs/models/library.md is stale (125 landmarks, the generator counts 185) and stores landmarks.gd line numbers that move with every edit
+- 2026-11-13 (#712): the BUW lower garden's sloping lawn with its glass strip and stairs up to the roof is not built (north wing flat at 15 m)
+- 2026-11-13 (#718): Elektrownia Powiśle, Wybrzeże Kościuszkowskie 43B (the block on the embankment) is still the city's plain block; no photo of it after 2020
+- 2026-11-13 (#700): the Academy of Fine Arts (Wybrzeże Kościuszkowskie 37) is built from Commons photos gathered on the Mac (the school's two white columns and arched door window, its back and the roof from above are not modelled yet, spec `docs/landmarks/specs/asp37.md`); the power company's courtyard side and Tamka ground floor still need photos (`eon41.md`)
+- 2026-11-13 (#726): the landmarks that exist keep their own colours; taking the palette's names changes their look a little and goes landmark by landmark, with a look check
+- 2026-11-13 (#701): the Flisac's courtyard side has gold fins but no deep balconies, and the wing ends do not rise as taller pavilions like in the photos (photo check)
+- 2026-11-13 (#701): the church's window count, the side door's place and the spire's exact corner come from one corner photo (photo check)
+- 2026-11-13 (#701): coffeedesk, Carrefour and winestory signs are parodies (KAWOBIURKO, KAROLEK, WINOSTORY); the real shop on the Tamka corner could change
+- 2026-11-13 (#734): the Jesuit church's front is floodlit warm at night in F's photo; no floodlights built
+- 2026-11-13 (#694): the code Palace has its clocks under the arcade; the photos show the arcade under the clocks (fixed in the Blender model only)
+- 2026-11-13 (#714): the towers' club neon WIEŻYCZKA is a parody name; the real club's look inside is not modelled
+- 2026-11-13 (#689): the 62 dead stops left are on a street: a car that changes into the rival's lane close in front of it, and the last metres of a queue met over a crest of the line's speed
+- 2026-11-13 (#724): the Palace's turntable shows a few specks round the model and a strip of green at the edge of one silhouette tile (yaw 90); something outside the site is still in a solo run for it
+- 2026-11-13 (#703): Spektrum's club has its own techno loop only (the shared techno_thump); a house set for THE WJU would suit it better; the night event truss with flames (photo S-08) not built
+- 2026-11-13 (#736): the wave's glow is one shader tone for the whole roof; the real one is brighter over the busy mall floors and darker over the plaza (phone look check open)
+- 2026-11-13 (#702): the real tower height is in no source we reached (OSM said 76 m); built at about 70 m from the front photo's proportions; worth a check against LoD2 or a survey
+- 2026-11-13 (#702): Plac Zbawiciela's east colonnade stands about 15 m in front of the block behind it on the map (OSM's roof part and LoD2's building do not meet); the real colonnade is part of the building's front
+- 2026-11-13 (#702): the café sign on the old solid colonnade block (Storefronts.ZBAWICIELA) now hangs behind the columns, with no wall behind it
+- 2026-11-14 (#766): St Anthony of Padua on Senatorska has no open street photos; kept as the kit church (QUESTIONS)
+- 2026-11-14 (#769): the Franciscan monastery block south-east of it is still the plain OSM building
+- 2026-11-14 (#775): the side walls and east end are still the LoD2 mass in brick skin; side photos are needed for a whole-building pass
+- 2026-11-14 (#767): the model is provisional, from a text description plus LoD2 with no photo; it waits for a photo check (KEY-PLACES-NEED-PHOTOS, first line). No open street photo of St Augustine reaches the cloud; details follow the published description (QUESTIONS)
+- 2026-11-14 (#773): its four-storey extension at the back (built 2025) is not in the map data yet
+- 2026-11-14 (#773): its windows and door are defaults; a photo from inside the fence would settle them
+- 2026-11-14 (#767): the pane rows on the back wings' outer walls are defaults; no photo reaches those courtyards (QUESTIONS)
+- 2026-11-14 (#767): St Augustine (Nowolipki) and Sts Peter and Paul (Nowogrodzka 51) have no usable open photos; kept as kit churches (QUESTIONS)
+- 2026-11-14 (#773): the Pallottines' house (`church_pallotyni`) faces Skaryszewska with its west end, not its long side; its ribbons there are right, its frame note says otherwise
+- 2026-11-14 (#769): only one open photo reaches the priory (the west passage); the garth sides and the east wing follow LoD2 with default windows (QUESTIONS)
+- 2026-11-14 (#753): Holy Spirit church front's middle may bow out (one close photo); check with a straight-on photo with the caps' profile
+- 2026-11-14 (#764): Child Jesus church: the east end, the sacristy and the south side are only seen from far off (QUESTIONS)
+- 2026-11-14 (#783): the roof colour is a default (tile); no photo shows the roofs, an aerial one would settle it
+- 2026-11-14 (#766): Our Lady of Jerusalem: the back yard, the north apse and the bell tower's top are unphotographed or under scaffolding (QUESTIONS)
+- 2026-11-14 (#782): the garden wall along Kapucyńska with its red coping and arched niches is not built; the courtyard windows are defaults
+- 2026-11-14 (#766): St Charles Borromeo: the west front and the towers' exact place are unphotographed (QUESTIONS)
+- 2026-11-14 (#751): St Martin's Piwna front needs a straight-on photo check (front plane and the attic's shape; built from LoD2, the outline and a drone view)
+- 2026-11-14 (#766): Divine Mercy church: the south side and the west end are unphotographed (QUESTIONS)
+- 2026-11-14 (#773): where the Miraculous Medal chapel's leaded windows sit on the back block is a default; a courtyard photo would settle it
+- 2026-11-14 (#773): the back wing (OSM building 5803, the one tagged as the Missionaries' house) stays the plain block; the windows round the Karowa wing and the courtyard are defaults
+- 2026-11-14 (#756): Res Sacra Miser church: the back, the chancel and the roof's covering are unseen in the photos (built from LoD2)
+- 2026-11-14 (#761): Nożyk Synagogue: the sides and the east end are unphotographed (built in the front's language from LoD2)
+- 2026-11-14 (#749): most context rules are unproven by the 20-sample check (fewer than five judged lines per rule: villa, housing, office, works and garages, school, pitch, stairs); judge them on the Mac orthophoto or in a further photo round
+- 2026-11-14 (#749): the palette (`game/data/object_palette.json` "types") has no rows yet for the new type ids (rail_tram, rail_street, guard_rail, deck_railing, rail_waterfront, basin_rim, low_lawn and others); add them in W2 before the game reads `ty`
+- 2026-11-14 (#769): the chapel of Our Lady of Częstochowa beside it (OSM building 3051) is still a plain block (next)
+- 2026-11-14 (#769): the photos show only the street end; the long sides' windows are defaults (QUESTIONS)
+- 2026-11-14 (#785): the Archikatedra's side walls and east end stay the LoD2 mass in brick: the canons' houses on Kanonia and Dziekania hide almost all of them, and no exterior photo of them was found (Commons, Mapillary)
+- 2026-11-14 (#777): `main.gd` is 9,456 lines (9,325 when the target of under 6,000 was set) and `landmarks.gd` 42,830 (35,322 on 2026-11-12); the ratchets proposed in tech-debt.md are not built and TD-10 waits for a quiet moment that does not come
+- 2026-11-14 (#767): the site key `church_trojca_praga` says Praga, but the church is on Solec; Our Lady of Victory (Grochowska) has no close open photos and stays the kit church (QUESTIONS)
+- 2026-11-14 (#757): Holy Trinity church: only the north-west portico is photographed; the other three, the main door and the dome's ribs are unchecked
+- 2026-11-14 (#755): Visitationist church: the chancel, the south wing and the turret's place along the ridge are unseen in the photos (built from LoD2)
+- 2026-11-14 (#769): the wooden bell tower in the old Kamionek graveyard is not in the map; a small prop could add it
+- 2026-11-15 (#791): the church's name over the ground floor is a plain band (no letters), the roof colour is a default
+- 2026-11-15 (#812): the glass shader (M_GLASS) mixes a tower's own colour only about 40 % against sky and deep blue, so a strongly coloured curtain wall reads grey in it: use a kit skin for those
+- 2026-11-15 (#837): the colour looks were tuned on the cloud's software renderer at three spots; the phone's glow and shadow edges, rain and the helicopter's height are unchecked (PHONE-CHECK 13a)
+- 2026-11-15 (#839): the S_FINS skin is silver-white only, so the louvres are a solid bronze prism; a real fins skin with a tint would need the building shader, which is at its 501/505 budget
+- 2026-11-15 (#793): no photo shows the range; plaster, tiles and the reading of the rounded end as an apse are defaults (QUESTIONS)
+- 2026-11-15 (#821): no photo shows the ranges behind the shrine; plaster and roof colours follow the church (QUESTIONS); buildings 4473 and 10480 south of the yard are left as they are
+- 2026-11-15 (#861): the other activities (Podwózka, the trend jobs, the round-up, tours) were not checked for an end of their own in this change; the spec's "every activity gets an end of its own" needs one pass over them with one check
+- 2026-11-15 (#830): the Forest tower's own top floor (the 120 m slab) has no public terrace in the map; the free viewing terrace is the low wing's roof, built here (to be checked with F)
+- 2026-11-15 (#836): the red|plain party wall is a guess (OSM has one outline for both); the real numbers of the houses (57, 59, 61, 63) are not confirmed
+- 2026-11-15 (#836): the pale yellow tenements east of the red house (towards Poznańska and Nowy Świat) still have no model
+- 2026-11-15 (#850): no photo shows its door or the side away from the street; the east door is a default (QUESTIONS)
+- 2026-11-15 (#860): no open photo faces the yard; plaster, windows, door and cross are defaults (QUESTIONS)
+- 2026-11-15 (#853): no open photo reaches the yard; plaster, windows, door and cross are defaults (QUESTIONS)
+- 2026-11-15 (#827): no photo shows the roof or the yard; the wing's lean-to roof is built flat at its mean height (QUESTIONS)
+- 2026-11-15 (#845): the hall's green steel clerestory is only inside; the street block's roof stands for it
+- 2026-11-15 (#840): where the cream and the sandstone meet (OSM's line), the cream corners' radii and the east front are estimates from photos; the columned neighbour on Tokarzewskiego-Karaszewicza is still LoD2's plain mass
+- 2026-11-15 (#831): Torwar's hall is a street block (blk_25844922) whose brick base and cream upper match the street photos; a photo pass needs aerial or Commons photos (draft in the shared files, torwar/torwar-draft.patch)
+- 2026-11-15 (#799): `facade_kit.gd` was missing from the prebuilt city's inputs (`CITY_INPUTS`), so a kit change did not mark the prebuilt sectors stale; added with the area files
+- 2026-11-15 (#786): the park's 56 new LED lamps (August 2026) are still baked as the old sodium lamps
+- 2026-11-15 (#800): the roof plant beyond one box and the mast's antennas are not built (from photos taken from the ground and the Palace)
+- 2026-11-15 (#883): no open photo reaches the yard behind the street wing; provisional (QUESTIONS)
+- 2026-11-15 (#808): the park's lamps, bollards and the wide asphalt path round the stadium still look generic
+- 2026-11-15 (#834): the Tarasy screen shows no real brand and never did (cat, AROUND WARSAW, NOSE.); a parody car-brand scene is a shader job, not done
+- 2026-11-15 (#834): the tenement facades on Aleje Jerozolimskie from the same photo set belong to their own thread
+- 2026-11-15 (#874): no open photo faces it; provisional (QUESTIONS)
+- 2026-11-15 (#790): `landmarks.gd` is 43,134 lines and every church has its own builder: the split (TD-10) goes now, before the plain blocks
+- 2026-11-15 (#809): no street photo of the house anywhere open; plaster, windows and door are defaults (QUESTIONS)
+- 2026-11-15 (#825): no photo shows the roofs; their colour is a default (QUESTIONS)
+- 2026-11-15 (#804): trees hide the upper floors and the roof in both street photos; the roof colour, window rhythm and balcony are defaults (QUESTIONS)
+- 2026-11-15 (#881): one Mapillary photo within 45 m faces it at a steep slant from 42 m (2022), too far and too slanted to read; provisional (QUESTIONS)
+- 2026-11-15 (#873): the street photos show only the fence before it; the colours follow the church (QUESTIONS)
+- 2026-11-15 (#877): the photos show only one corner; the gold window frames and the roof are not built (QUESTIONS)
+- 2026-11-15 (#870): the photos show only the end wall over the railings; the roof colour is a default (QUESTIONS)
+- 2026-11-15 (#816): main.gd's band holds about a day of the growth measured on 2026-11-13..15; TD-4 (b), the wiring out of main.gd, has no spec yet, and it is what lowers the band
+- 2026-11-15 (#801): no photo shows the friary's outer walls; windows and the missing door are defaults (QUESTIONS). LANDMARKS' "Klasztor Ojców Dominikanów: plain block" row was stale (built 2026-11-14), corrected here
+- 2026-11-15 (#878): the hipped roof is not built; which pavilion this outline is comes from the cameras' spots (QUESTIONS)
+- 2026-11-15 (#819): the convent's other buildings round the shrine (4468, 4469, 4473, 10477, 10480) are still plain blocks; the roof and yard side are defaults (QUESTIONS)
+- 2026-11-15 (#815): the roof and the yard wing are seen by no photo; defaults (QUESTIONS)
+- 2026-11-15 (#885): no open photo within 45 m; provisional (QUESTIONS). With it no religious outline is a plain block any more
+- 2026-11-15 (#784): the tower's lit office windows are the building shader's white blocks; the real ones are softer blue-white bands (a building.gdshader change, which is at its budget)
+- 2026-11-15 (#813): other place scripts reading `map.data` may be empty on the prebuilt path too (first_scene.gd reads `map.data.get("lamps")`, city_barriers.gd reads steps, islands, paths): worth a sweep
+- 2026-11-15 (#844): no open photo shows them (the street photos near them look along Tamka); colours follow the convent (QUESTIONS)
+- 2026-11-15 (#789): the dormer rows on its roofs are not built (the roofs are LoD2's); the turret's exact spot is a default
+- 2026-11-15 (#869): the street block's own arc over the entrance is wider than the photo's (22 m against about 12 m); the parapet covers it, so it is built at the block's width
+- 2026-11-15 (#869): the east side's four-column loggia near the front and the red COS logo on the roof are not built
+- 2026-11-15 (#848): the market's hut positions and the obelisks' spots and 24 m height are read from photos (no plan, no mapped point; Overpass and Commons are blocked from the cloud); check them on the Mac against the orthophoto
+- 2026-11-15 (#857): the season stands at mid-November (`tree_season`, a shader global, so the prebuilt city follows it too); the season module (step S1) will set it from the game's date
+- 2026-11-15 (#857): the far sectors' tree blobs still take their November colours at the bake (step T4 recolours them at load)
+- 2026-11-15 (#811): the back walls and the chapel's raised block are seen by no photo; defaults (QUESTIONS)
+- 2026-11-15 (#851): LoD2 draws Uruski, the Tyszkiewicz palace and its annex as one model, so all three take this roof until they are split
+- 2026-11-15 (#822): the board's 6, 9-11, 14, 19-23 and Biblioteka Królewska have no photo yet; the campus students and the guards' cart are the next pull request of this thread
+- 2026-11-15 (#792): Varso I and Varso II are still the map's plain extrusions (a photo pass of their own)
+- 2026-11-15 (#792): the louvre bands' heights come from ground photos; one from the crown's level would settle them
+- 2026-11-15 (#807): an unknown wall in a square is a knee-high planter edge, drawn 1.6 m and hard today (Plac Grzybowski: 10 of 10 lines on the photos of 2026-11-15); W3's pass `ctx_square`
+- 2026-11-15 (#887): Legia's 6.4 m fences are tagged `fence_type=railing` (bars_black): the typed look clamps them to 2.5 m (QUESTIONS)
+- 2026-11-15 (#855): the walls doc gives `rail_waterfront` no post width; the row has 0.06 m (the classic railing's) until it does
+- 2026-11-15 (#856): the floor count, depths and the wing's place are estimates from two photo angles; the base's marble piers and the restaurant terrace are not built; the sign has no text (the real brand's name is not used)
+- 2026-11-15 (#787): no open street photo shows the convent; its plaster, roof colour and windows are defaults until photos arrive
+- 2026-11-15 (#817): a slab's tall narrow windows (WTT's stone, the kit's punched skin is wider) have no kit skin; a wall drawn in the plane of a `crown_from` cladding (6 cm proud) is cut away by the facade kit's coplanar check, so trims on a crown sit at least 0.2 m out
+- 2026-11-15 (#829): no open photo reaches it; plaster, tiles, windows and the door are defaults after the church (QUESTIONS)
+- 2026-11-15 (#838): no open photo reaches the yard; the walls and the roof's form are defaults (QUESTIONS)
+- 2026-11-15 (#832): the yard side is a default; the long range behind it (building 10480) is seen by no photo (QUESTIONS)
+- 2026-11-16 (#882): Dom Chłopa's globe logo, the casino's vertical sign and the courtyard's glass link bridge are not built
+- 2026-11-16 (#875): "the list glows" on the first map open waits for step 4's one list; "what next" is step 3's
+- 2026-11-16 (#872): the map itself still shows every street job's place when zoomed in and none far out; the spec's "nearest one of each kind far out, all close in" waits for TD-13 step 3 (the arrow and the full-map pin) or a later pass
+- 2026-11-16 (#891): Wolf's dark stone base and PKO BP's shop fronts are not built; the skin's bands are thinner than the real grey bands
+- 2026-11-16 (#894): the corten planters with lavender and the bust on the square are not built (waiting on F's word that they stand there today); the car park's glass lift pavilion is not built
+- 2026-11-16 (#886): Żyletkowiec's blank white corner panels, the deep arcade behind the piers and the courtyard fronts are not built; the Ekspozytura next door is still a plain block
+- 2026-11-17 (#913): not traced without a render or run (no Godot in the cloud): the choice card not showing for 110 s after the first delivery while the "Tap or L" strip is up; the club invite lapsing without a sign (a "Missed call" toast exists in the code); the clipped "2706 r" label under the side card or the Stuck? banner
+- 2026-11-17 (#914): the exit hatches' size and side are a guess (not mapped); check against a photo of each obelisk's surroundings
+- 2026-11-17 (#918): the wings' ground floors are glass all round (no entrances, no passage through Varso 1 to the station side); the atrium's olive trees and the passage between the towers are not built; the wing heights (8 storeys + 1) are read from photos, not measured
+- 2026-11-19 (#934): a few blocks' LoD2 outline is another building's (the walls stand 18-38 m over the kept roof: blocks 118254740, 853013401, 152199063); left as they are (lift capped at 6.5 m), each needs its own look.
+- 2026-11-19 (#937): Dom Partii's courtyard is now reached only through the back colonnade (the front terrace collides)
+- 2026-11-19 (#936): ArrayMesh.shadow_mesh does nothing for the trees: Godot's Mobile renderer uses it only for materials that keep the shared shadow material, and foliage.gdshader moves its vertices; the crowns' shadows come from twin MultiMeshes instead (map_builder.gd `_shadow_twins`)
+- 2026-11-19 (#942): 17 more street blocks stand inside other modelled sites (jerozolimskie57, prosta28, asbud, equator, equator2, grzybowska77, pepeo_tower, torwar, kino_muranow, powstancow_blue, dom_chlopa, marszalkowska99): check each for a double model
+- 2026-11-19 (#945): the far-sector proxies (sector_proxies.gd) have no night look, so any that still show stand out against the lit city; the preload makes this moot for the opening, not for a fast night drive
+- 2026-11-19 (#952): the interface had 129 colours, two golds, three reds and ten corner sizes; garage title blue, quests' chosen row crimson on one tab and gold on the next, title buttons cyan (docs/design/ui-kit.md section 1)
+- 2026-11-19 (#932): the Dragon Skin's real extent round the box (which faces carry plates, where the green wall and the tenant's name stand) is from three street photos; a photo from Prosta's north side would settle it
+- 2026-11-19 (#956): the real steps' rise and tread are in no source (0.41 m rise is a guess; needs a photo check on the Mac)
+- 2026-11-19 (#956): the inventory pins Zachodni Brzeg on "the ground floor of The Tides", but no outline stands at that pin; the bar is dressed on the rowing club's glass block, the nearest real wall (a Mac look check settles the building)
+- 2026-11-19 (#956): the OSM Marina Warszawa barge is 40 m, F's aerial photo shows an 80 m barge in front of the Pawilon: built as a new neighbour, NOWA FALKA (which inventory row it is wants F's eye)
+- 2026-11-19 (#938): the pavilions lie outside the crowds' start box, so no customers can stand at the kebab hatch yet; the pasaż's wet paving shows no reflections of the new lit windows beyond the shared lamp-pool shader; a night café terrace under the Y masts is still open
+- 2026-11-19 (#927): the light-blue towers further east (the Hilton, the tall glass tower in front of Unit) were not checked against photos
+- 2026-11-20 (#988): the Ateneum's courtyard side and the part of the block beyond the Jaracza wing's far end (the neighbouring 20.8 m house) are still the map's plain masses
+- 2026-11-20 (#988): Lipowa 1A's height (24.8 m) and colours come from F's photos; the map says 10.9 m
+- 2026-11-20 (#984): which house "with the green front" F meant is unclear, not changed yet (QUESTIONS)
+- 2026-11-20 (#984): the long glass roof and the second glass roof on the BUW roof slope in F's photos; still built nearly flat
+- 2026-11-20 (#978): the baked block also has courtyard faces that stand on the podium roof and an east notch (edges 16-18) of ground floor only; the notch matches LoD2's low roof so it was left, the courtyard ones are a podium and left too (QUESTIONS: confirm with a photo from the courtyard)
+- 2026-11-20 (#962): Port Praski's city towers are plans only, not modelled
+- 2026-11-20 (#982): `sector_proxies.gd` still bakes the season (`map.season`) into the far trees' colours, so the helicopter view would not follow `tree_season`
+- 2026-11-20 (#986): the game's 10 m terrain grid makes the boulevard's 3.4 m drop by the Syrenka a gentle slope, so her front wall stands about 1 m instead of 3 m (a finer ground there is a map change)
+- 2026-11-20 (#965): the three `bars_pier` lines sit inside the landmark guard, so they never break; their `down` look is only seen in a check
+- 2026-11-20 (#968): the Szaya memorial's real place and look wait for a photo (QUESTIONS.md)
+- 2026-11-21 (#1002): Arkadia's real screen is curved; ours is flat (the LED shader's parallax box works per flat face)
+- 2026-11-21 (#1000): the Party House's ZAMĘT venue sign is gone (it floated off the corner); the building wears ZAMIESZAJ
+- 2026-11-21 (#1000): the curved Solec 24 slab (Muzeum Azji i Pacyfiku) has no building colour in OSM, so it is generic grey-blue by day; real walls are white (needs a colour override in the bake)
+- 2026-11-21 (#991): walls take no street-lamp light at night (the barrier walls are on the building shader's prop path, not its wall path), so a wall and the words on it are lit only by the moon and the car's own lamp
+- 2026-11-21 (#993): a rust-red bar fence on Prosta is drawn black: the palette has no colour for painted bars
+- 2026-11-21 (#993): in 2026 photos the stadium's perimeter railing along Al. Poniatowskiego is covered by a dark sheet hoarding
+- 2026-11-21 (#993): 182 of 237 swept lines have no usable street photo (yard and gap walls behind buildings); they need the orthophoto on the Mac or a walk
+- 2026-11-22 (#1019): bake_structures.py place_aprons lowers the ground over a tunnel's inner apron under whatever stands on the roof; the lid covers it at runtime, the bake itself still does it
+- 2026-11-22 (#1019): photo fronts were read per outline edge without looking at the neighbour; the same fronts' heights (31.4 m on 15-21 m houses) came from a taller building nearby
+- 2026-11-22 (#1009): the garage is still only a ring on the street; a workshop front (sign, open door) on Twarda would make it read as a place
+- 2026-11-22 (#1020): the Atlas Tower itself is the map's dark blue box; the real one is blue glass in a white frame with white bands round its round end (a tower rebuild)
+- 2026-11-22 (#1013): missions `calls_off`, rides/trend_job/rivals `quiet` and police `gentle` are no longer set by the game (only by checks); remove them with their checks in a later cleanup. The KASETA tape still pulses vhs.gdshader for 6 s
+- 2026-11-24 (#1044): with the nitro owned on a 667 pt screen or a 16:9 window a long call stands over the car's spot (`hud.forced()`), as no column has room; only the 12 s it rings
+- 2026-11-24 (#1053): looks only change the look; a later item may tie the underglow to the night races
+- 2026-11-24 (#1051): Harczyk's corner chamfer is wider than the OSM outline (5.5 m, from the photo); the passage and pillar spacing of the arcaded block are from one photo only
+- 2026-11-24 (#1051): Sienkiewicza 4 still reads tan in daylight; F's photo shows a pale cream
+- 2026-11-24 (#1046): THE TAPCZAN needs a phone look by night (the sign's neon and the warm bays)
+- 2026-11-25 (#1066): Niecała 7 and the houses round it to model from photos, priority for 2026-11-26 (BACKLOG "NEXT, Thursday 2026-11-26")
+- 2026-11-25 (#1066): (BACKLOG, ROADMAP and LANDMARKS were edited directly in this pull request because the task asked for it; the fold should drop this note's duplicate lines)
+- 2026-11-25 (#1068): glass pavilions on Rondo Dmowskiego where the real underpass entrances are open stairs
+- 2026-11-25 (#1068): (BACKLOG, ROADMAP and LANDMARKS were edited directly because the task asked for it; the fold should drop this note's duplicate lines)
+- 2026-11-26 (#1117): Tadek's tells (launch smoke, the shift's nose dip, the black puff, the blue flame), the gap bar, SERIA x3, the hit-stop and the photo finish (critique 3.6, 4.5 to 4.9) are not built yet; the rev limiter bounce in the launch was left out on purpose
+- 2026-11-26 (#1104): none of the other landmark signs were rendered one by one; the shader change covers them all
+- 2026-11-26 (#1106): the clutter is painted in the facade (no geometry), so it is flat up close; Low quality turns it off (`tiers.gd` house_clutter)
+- 2026-11-26 (#1098): furniture only goes on the highest flat level of 150 m² or more, 1.5 m inside its outer edges, square to them, a metre clear of GUGiK's plant boxes and never under a higher part; a slab with two or more baked boxes gets no lift rooms (GUGiK already has them). Not yet in the sector path's report (the `roofs:` line prints only in the whole-map build)
+- 2026-11-26 (#1095): the other photo_fronts houses may have the same front-vs-eave mismatch; a check against LoD2 eaves would catch them
+- 2026-11-26 (#1116): Krakowskie's ground light pools are still sodium orange in the baked light map; the real lamps are white LED (bake_lights)
+- 2026-11-26 (#1116): Krakowskie Przedmieście rework continues: the tenement rows (dormers, balconies, lit shop fronts) and the Presidential Palace, Bristol and Potocki rebuilds from 3D Tiles
+- 2026-11-26 (#1127): the per-house photo fronts can now carry shops, signs, awnings, balconies and dormers (photo_fronts.json fields), ready for other streets
+- 2026-11-26 (#1107): Politechnika's two south escalator barrels are not in OSM (3D Tiles shows four); only the two mapped ones are built
+- 2026-11-26 (#1107): Rondo Daszyńskiego's wells have no mapped walls: ring = the flight, 9 m from the mouth, as the canopies measure on 3D Tiles; check against the Mac's GUGiK ortho
+- 2026-11-26 (#1103): the museum's north end (Świętokrzyska) has no daylight reference photo; its two windows still come from F's night photo
+- 2026-11-26 (#1103): Google 3D Tiles show Plac Defilad before the museum was built, so they can't be used for anything opened after about 2022 there
+- 2026-11-26 (#1094): the museum sign and the fins' night glow want a look on the phone
+- 2026-11-26 (#1105): the 3D sticker on Kemal's window is still the old sticker mesh; it could be a miniature of the MLASK panel (red word, gold rays) to rhyme with SZYBA's.
+- 2026-11-26 (#1105): SZYBA's frame is about 6,000 flat rects with the kept back and front (the eight people are most of the live part); the tasting's MLASK frame is about 8,800 of its 9,000 budget. Both want the phone check the tasting already needs.
+- 2026-11-26 (#1093): the castle's river front is still a model on LoD2's mass behind it; the courtyard side and the Lower Garden stay as they were
+- 2026-11-26 (#1099): lamp masts by the rondo are blue (the real ones are grey); the neon-green boxes at the tram stops read as debug; a mirrored "WARS" sign on Wars's back face (Fable's critique, 2026-11-26)
+- 2026-11-26 (#1099): the cycle crossing over Widok's mouth (OSM's) ends at the Rotunda's pavement with no cycle track on it (open end in the spec)
+- 2026-11-26 (#1082): KEBAB U KEMALA's door and sign want the Mac look check (both city paths), like the other invented shops
+- 2026-11-26 (#1108): Złota 44's paired double-height glass panes (spec item z26_cells) and the blue glass patches along its crease need a change in the building shader's S_SAIL skin; the patches only show faintly now
+- 2026-11-26 (#1086): Google Photorealistic 3D Tiles reference renders (6 angles + top-down) available to modelling threads
+- 2026-11-26 (#1096): the GUGiK orthophoto WMS (mapy.geoportal.gov.pl) is blocked from the cloud proxy and from the Mac's VM; 3D Tiles top views stand in
+- 2026-11-26 (#1096): cloud city shots take about 14 min each (software Vulkan); the turntable (80 s) and the new reference sheet are the inner loop
+- 2026-11-26 (#1096): Street View sees nothing of buildings set back in gardens (the Sts Peter and Paul church); 3D Tiles is their only new source
+- 2026-11-27 (#1129): the ŁUBER request card's title and ACCEPT button read yellow on screen although the card's accent is teal (the hud's card title and button colours are fixed, not the accent); decide in the hud pass whether ride cards should follow their accent
+- 2026-11-27 (#1158): Hrabia's needle is 41.5° (the spec said 44°): with no chase help for the player's bot (a thumb has none), a decent bot player wins 7, draws 2 and loses 7 of 16 seeded finals at 41.5°, 4 of 16 at 43°, 11 at 41°; his pace on the phone is for F to judge (PHONE-CHECK 15zzdrift3)
+- 2026-11-27 (#1148): fixed (PR review): the stadium's floodlight no longer flashes the last visit's energy on entry and lights only the floor, the wedge, the marks and the stadium's car (its own render layer); the crowd's bounds take the wave; the stands' cells fade to their mean colour where they are under two pixels (no sparkle in wide views); the tip card goes on the first thumb press
+- 2026-11-27 (#1148): the track wall's banners are plain blocks in each sponsor's colours, no words (at 1 m high a word would be under two pixels a texel); a taller banner fence with words is the alternative
+- 2026-11-27 (#1141): the starter hatch's tail lamps vanish on red paint by day (a black tail band would fix it; not done here)
+- 2026-11-27 (#1141): phone check owed: the AUTA tab's two rows of five cars at 50 pt, the new bodies at night (lamps, glow), and each car's feel on the slider's sporty end
+- 2026-11-27 (#1142): Gemini 4 Neon (Antigravity CLI, F's Google AI Pro) builds whole landmarks to the same gates as Codex; pilot numbers in the PR
+- 2026-11-27 (#1151): Google's 3D view gave no usable top view of the palace; the roofs and courts follow the GUGiK building data
+- 2026-11-27 (#1151): the first roof grey (#818594) rendered darker than the photos (sampled 3D Tiles roof #8f8e94 to #949093); lightened to #9a9ba2
+- 2026-11-27 (#1154): Google's 3D view gave no usable top view of the court; the courts and roof levels follow the map outline and GUGiK
+- 2026-11-27 (#1146): Teatr Powszechny's west front is partly hidden by trees in every reference, so the foyer glazing spacing is an estimate
+- 2026-11-27 (#1150): Google's 3D view of the Unique Tower plot predates the tower; refs came from 2026 street photos
+- 2026-11-28 (#1172): the mauve-pink wing on Kilińskiego and the rear blocks are separate OpenStreetMap buildings and stay map boxes; queue row 26 (Muzeum Wodociągów, stacja „Sokrates”) is skipped for now: the Filtry grounds are blurred in 3D Tiles and hidden behind the wall from the street
+- 2026-11-28 (#1171): the landmark heli test stops 115 m short of this site (a neighbour blocks the approach first), so the site's own body is not what stops the heli there; the pass is real but weak
+- 2026-11-28 (#1188): shape checked against the 3D Tiles top view and the LoD2 roofs: the wings match (LoD2 20 m); the inner block's LoD2 level reads 22 m on its north-west half, 2 m over the orbits; left at the wings' height and noted in the spec
+- 2026-11-28 (#1173): built from Google 3D Tiles obliques (Cesium ion), two Crown Square angles missing; bay spacing and roof plant estimated from photos
+- 2026-11-28 (#1179): the real screen's content changes with the season and the advertisers; the loop is fixed in the shader (swap scenes there)
+- 2026-11-28 (#1186): the heaviest existing buildings by box windows could move to the lean parts (10 sites to measure first; each needs its before/after sheet); historic stone fronts keep their box parts
+- 2026-11-28 (#1186): the modern-flats builder (`_mf_site`) is the first archetype as data; the tenement, the socialist-realist block and the panel block could follow the same way when the first building of each kind is modelled
+- 2026-11-28 (#1175): the 18 copies and the box windows of the 27-28 Nov lane buildings are refitted building by building by the lanes (each with its facade sheet)
+- 2026-11-28 (#1178): a mapped outline is often several volumes (Murano's west block: a 26 m block and a 47 m tower under one 47 m height; one part with a 56 m tower mapped at 24 m); `_mf_site` now takes `cuts` and `rest` from the look, no map edit needed
+- 2026-11-28 (#1164): Google 3D Tiles were not available (the key's daily cap was used up); the plan follows the map outline and GUGiK, and bay spacing and openings are estimated from the photo-front data
+- 2026-11-28 (#1188): the 3D Tiles orbit and the LoD2 roofs (26 and 28 m) show the Senatorska-side rear block as a white four-storey building under a tall dark mansard with round dormers and the glass atrium on top; the model has flat 21 m grey-beige blocks. Next refit of this site, with a new spec and budget
+- 2026-11-28 (#1185): a street lookup in map_builder that reads `data["roads"]` finds nothing inside a sector batch or a runtime chunk (their `data` holds buildings only); the Krakowskie roofs use a constant centre line instead (KP_LINE)
+- 2026-11-28 (#1177): built from Google 3D Tiles obliques (Cesium ion); trees hide some lower and side bays, whose positions were inferred
+- 2026-11-28 (#1177): Hotel Saski's curved corner and south returns and Mostowskich's side bays are approximate; trees hide part of the Sąd Okręgowy fronts
+- 2026-11-28 (#1191): the 3D capture shows the retractable inner roof closed; the game keeps it open (a state, not a shape)
+- 2026-11-28 (#1167): Google 3D Tiles were blocked by the daily cap; heights come from street proportions (19.3 m roof edge), the rear court size is estimated
+- 2026-11-28 (#1176): roof_dress.gd `_tri2` winds the same way (right-hand rule, but Godot's front faces are clockwise), so the city-wide chimneys, parapets and roof rooms may be lit from inside too; check before changing (it changes the look map-wide)
+- 2026-11-28 (#1176): one light-blue pitched LoD2 face west of the Rynek still takes the wall colour; its UV2.y is not -1
+- 2026-11-28 (#1176): Krakowskie Przedmieście roofs (not in the historic circles) keep the photo colour; next PR of the Old Town roofs lane
+- 2026-11-28 (#1162): the rear annexes behind the main block are built from Street View only, so their heights are assumed (no 3D Tiles orbit that day); check them when the 3D Tiles cap allows
+- 2026-11-28 (#1165): the firstlife EXIT HANG (#1153) and the jump wait (#1160) are likely this same wait for a worker that waits for the main thread. Any other build code that calls `surface_get_arrays` or loads a file during a sector build can do the same (map_builder.gd `_mark_glow` does, on meshes it made itself).
+- 2026-11-28 (#1166): both were built from Street View only (no 3D Tiles orbit that day), so their courtyard sides and roof heights are assumed; check them when the 3D Tiles cap allows
+- 2026-11-28 (#1174): the landmark heli test there is stopped 89 m out by a neighbouring building at its altitude, so it passes without proving the monument itself (the figure is 8.4 m high, nothing tall and thin by design)
+- 2026-11-28 (#1183): the restored white neoclassical wing of Manufaktura is its own OSM building 50 m down Okrzei and stays a map box
+- 2026-11-28 (#1183): the landmark heli test at Rainbow Center and Na Okrzei is stopped 112 m and 124 m out by neighbours at its altitude, so it passes without proving these two buildings
+- 2026-11-28 (#1183): these four were built before the lean facade kit (#1175); their windows are still the old kit_window stamps and get the window refit next
+- 2026-11-28 (#1168): #1162, #1164 and #1166 blamed "the daily cap" for missing 3D Tiles; it was this 403. Their "check when the cap allows" items (Pałac Prymasowski annexes, Hotel Saski bays, Politechnika courtyards) can be checked now
+- 2026-11-28 (#1169): Google 3D Tiles now answer 403 for this account's region (EEA); renders go through Cesium ion (CESIUM_ION_TOKEN), and a 3D re-check of the Street View-only builds found fixes owed on Pałac Jabłonowskich (rear wings, glass atrium), Gmach Chemii (inner block) and ITC (courtyard hall)
+- 2026-11-28 (#1188): the first row built with the S5 shape tables from the start; heights follow the LoD2 roof levels (Kancelaria 21-24.6 m, Wolf Nullo 15.2-17.8 m, Karskich 19.6-24.4 m, Lindelfelda 19.5-23.5 m)
+- 2026-11-28 (#1188): Karskich's tallest cell reads 28.9 m above ground at its west edge, where the ground falls away from Wiejska; the building's own top is 24.4 m
+- 2026-11-28 (#1188): Wolf Nullo sits on its own OpenStreetMap outline "Wolf Nullo" (35 nodes, about 20 x 42 m round (256.8, 713.3)), found by name; no photo front or street block was under it, so it is the row's one net new site (1315)
+- 2026-11-28 (#1194): the NIK top view is too blurred to read the inner court, so the court stays an estimate; Unique's 3D tiles date from the construction years, so its height comes from the finished building's published figures
+- 2026-11-28 (#1194): kit_panes ignores kit_flat's night grouping (flat panes light one by one); a kit fix was left out of this PR so other lanes' buildings don't change
+- 2026-11-28 (#1194): re-check two estimates when better 3D data exists: the NIK inner court (blurred 3D top view) and the Unique heights (published figures; the 3D tiles show the construction site)
+- 2026-11-28 (#1196): built from Google 3D Tiles obliques (Cesium ion); V Tower's tiles loaded only coarsely, so its podium and crown also lean on GUGiK LoD2 heights and the owner's published views
+- 2026-11-28 (#1187): the Marriott's red night verticals (in F's photos) are not built yet
+- 2026-11-29 (#1221): the prebuilt city reads a site's unnamed part only when bake_sectors.py SITE_AREAS covers it (the AGAD landmark is not in SITE_NAMES); added the wing's box
+- 2026-11-29 (#1213): shape checked against our 3D Tiles renders (S5); the OSM height tag (7.6 m) is wrong, the building is 10-11 m to the parapet and about 15 m at the hall ridge
+- 2026-11-29 (#1225): aviation halos live in a sector's lamp halos, so a far tower still shown as its low-detail proxy (while its sector loads) has no lamp for that moment; check on the phone (PHONE-CHECK 15zzavia)
+- 2026-11-29 (#1225): real tall masts (Varso, Palace) blink their top lamp at night; ours are steady (night plan section 4 C1 says steady)
+- 2026-11-29 (#1220): shape checked against our 3D Tiles renders (S5); both specs already carry the new "Night and hours" section (S6, family defaults, no night photo found)
+- 2026-11-29 (#1199): the glass barrel vault and round-dormer mansard we read as this palace's are on the neighbouring white office block west of the tower (OSM part at -1041, -1160; LoD2 23-28 m), which has no model yet. Queue it as a new build
+- 2026-11-29 (#1199): Archiwum Główne Akt Dawnych's zinc-roofed Kilińskiego wing is a separate volume the model does not build yet (S5 "differs" of 2026-11-28); next refit of that site
+- 2026-11-29 (#1206): shape checked against our 3D Tiles renders (S5); the spec is off the legacy list. The roof garden reads a little greener and busier than the real one from the helicopter; a later pass can calm its colours
+- 2026-11-29 (#1204): the queue's first guess for the outline was the office block north of Traugutta; the museum is the two unnamed ranges and two court infills at Kredytowa/Mazowiecka (fronts.gd SKINS gains an `at` list for unnamed outlines)
+- 2026-11-29 (#1211): shape checked against our 3D Tiles renders (S5) from the start; bay counts in the partly hidden service slots are estimates
+- 2026-11-29 (#1222): the white-grid towers are mostly hotels and flats and follow the homes' hours; a real hotel profile comes with the pane ranks (night build plan B1)
+- 2026-11-29 (#1227): phone check 15zznhouse (Muranów and the office belt by the hour)
+- 2026-11-29 (#1227): the sky lift on dark walls is in the shader at 0 until F picks its strength from an A/B sheet (night build plan C3)
+- 2026-11-29 (#1219): no night photo store yet: night photos go to `refs/SLUG/night/` on the Mac when it is online (the cloud reaches few photo hosts)
+- 2026-11-29 (#1223): phone check 15zznrank (office rows on Unique Tower by the hour)
+- 2026-11-29 (#1223): sites take their profile when a lane next touches them (night build plan C7); only Unique Tower has one so far
+- 2026-11-29 (#1202): built from our Cesium 3D Tiles obliques and Mapillary street frames (Commons images were blocked by the proxy); the smaller memorial panels' texts are bands, not words
+- 2026-11-29 (#1218): shape checked against our 3D Tiles renders (S5)
+- 2026-11-29 (#1217): shape checked against our 3D Tiles renders (S5); both replace their old street-block models (13679068, 260448423), so the site count stays the same
+- 2026-11-29 (#1229): Praga's streets could keep a sodium look with a third lamp channel (night plan Q6, not built)
+- 2026-11-30 (#1232): shape checked against our 3D Tiles renders (S5); the mapped part south of Wspólna is the Mercure's wing, not the ministry's; no night photo found, so the office default lights it
+- 2026-11-30 (#1234): shape checked against our 3D Tiles renders (S5); the round PZU tower and its podium stay a separate site, as do PAST-a and Mała PAST-a beside Atelier; no night photos found, so both use their family defaults
+- 2026-11-30 (#1228): shape checked against our 3D Tiles renders (S5); our 3D capture still shows the Mennica west plot as an excavation, so its massing comes from completed aerial photos
+- 2026-11-30 (#1236): shape checked against our 3D Tiles renders (S5); the rounded corner tower to the west (Centrum Królewska) and the low kindergarten in the yard are separate buildings, not the ministry's; the 14 m map tag is low against the 17–18 m LoD2 roof, so the model follows LoD2 and the photos
+- 2026-11-30 (#1231): Teatr Wielki's and Politechnika's back wings and courtyards are washed too (the whole LoD2 skin takes the flood); the real ones light mostly the main fronts. A per-front flood would need the skin split by side (not built)
+- 2026-11-30 (#1233): Plac Konstytucji (MDM) is lit by its candelabra lamps, not by floodlights on its fronts, so it is left as it is
+- 2026-11-30 (#1230): shape checked against our 3D Tiles renders (S5); the office tower and the parking deck were unnamed outlines next to Klif and are now part of the site; the tower's LoD2 roof plant reaches about 61 m, above its 53.8 m tag, so it carries aviation lamps
+- 2026-11-30 (#1239): the windows past the map edge ignore the night clock: map_edge.gdshader lights 42 % of them whenever the lights are on, also at 03:00 when the city shows 6 % of homes (night system audit PR 3)
+- 2026-11-30 (#1239): the dusk row of every facade sheet is not the game's dusk: a fixed look pins the Evening shares (offices 30 %, homes 55 %), the game's dusk is phase 0 (offices 60 %, homes 35 %) (night system audit PR 4)
+- 2026-11-30 (#1239): #1238 copies the Night look's sky colour into building.gdshader as vec3(0.12, 0.13, 0.32); it drifts the day a grade gives the night its own sky (night system audit PR 2, a night_sky global)
+- 2026-11-30 (#1239): the audit's drift risks 5 to 9 (phase numbers in closeups.sh, six answers to "is it night", two "how dark" scalars, five lamp colour constants in three files, neon and screens without hours) are tracked in docs/architecture/night.md section 4
+- 2026-11-30 (#1238): the lift follows the sky colour, which is about nine times brighter at dusk; it now fades out by daylight squared, so dusk and the golden and neon grades look as before (Fable review)
+- 2026-11-30 (#1235): the river already reflects the bridges' lamp rows (ground.gdshader lamp_reflection) and Poniatowski's towers are already floodlit; Śląsko-Dąbrowski has only its lamp posts, as in real life
+- 2026-11-30 (#1241): the night plan's C4 inventory (/mnt/project-files/night-research/c4/inventory.md): the pink LED crown in the Wola dashcam photos is the Warsaw Spire's band, which the game already has; the other signature crowns are built too
+- 2026-11-30 (#1241): open: Spektrum's crown screens lit blue (an older photo only): waits on a fresh night photo from F

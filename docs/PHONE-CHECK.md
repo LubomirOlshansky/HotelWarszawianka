@@ -17,6 +17,38 @@ It replaces the phone lines scattered over `QUESTIONS.md`, the plans and the thr
 **Build:** 11, commit `1d063882`, archived 2026-11-15; the upload waits for F's go. Last uploaded: TestFlight build 10 (2026-11-14).
 **Mac gate at the build's commit:** run 2026-11-15, see `docs/builds/build-11.md`: no red step beyond the known `pois` Q3, `streaming` (step limit) and a flaky `police soak`.
 
+## Proposal for F: the next build's top 20 (2026-11-30, architecture audit C3)
+
+The page has about 264 open lines and its own rule cuts a build at 15. The audit proposes one sitting
+of these 20, ranked by what a mistake costs a tester (launch, the save, streaming hitches, the Adreno
+shader, the night frame, the first minutes). **Nothing is removed until F decides**: "go" runs these
+20 and the rest stay open for later builds; F may also mark the rest accepted unseen (F's call, not
+the agent's). Ids are the rows below; where an id is used twice (3e, 3f, 3g, 15zy, 15zzcrown), the
+row is named.
+
+| Rank | Row | Why it is in |
+| --- | --- | --- |
+| 1 | 1 | a fresh install froze once at launch and was never reproduced |
+| 2 | 2 | an update over the old build must keep the save and the settings |
+| 3 | 3b | the save written when the app leaves (swipe home, kill, relaunch) |
+| 4 | 3e "Play two minutes, swipe home" | stats reach PostHog and `session_end` arrives: the only crash signal from phones |
+| 5 | 3a | cold and warm launch time after the landmark split and two weeks of buildings |
+| 6 | 1a | the opening flight: hitches on the first night and sunrise frames, grey blocks popping in |
+| 7 | 15zzopen | the story's opening on a fresh save with no DEV switch: what every new tester sees |
+| 8 | 14z | the quiet first kebab: the first 90 s of a fresh save |
+| 9 | 3 | the first ten minutes taking what is offered: do calls crowd or leave nothing to do |
+| 10 | 17 | three minutes across the map without stopping: late streets, holes, heat (about 50 buildings merged since) |
+| 11 | 6 | hard fences, the default: the collider rebuild at each sector load (TD-26) |
+| 12 | 16 | BENCH against build 11's numbers |
+| 13 | 15zm | the graphics levels on the iPhone 11, the Nothing (Adreno) and the 16 Pro Max |
+| 14 | 15zzsky | the night sky glow on walls: buildings still draw on the Nothing's lite shader |
+| 15 | 15zznhouse | the night houses on the three phones, the frame as before |
+| 16 | 15zznrank | the night ranks on the three phones, the towers at 20:00 and 23:30 |
+| 17 | 15zzsgn | the neon shader's back faces: no sign reads backwards |
+| 18 | 15zu | Android back: nothing closes the game, no "lost session" on relaunch |
+| 19 | 15zzdrift2 | a scene off the map (the stadium bowl) entered and left at High and Low |
+| 20 | 3tm | the phone button and handset, in every save's HUD |
+
 ## 1. Launch and the first minutes (3 min)
 
 | # | Do | Look for | From |
