@@ -104,9 +104,10 @@ jobs:
       - name: The release smoke
         env:
           GODOT: /home/runner/godot/godot
+          PLANT: ${{ inputs.plant }}
         run: |
           plant=""
-          [ "${{ inputs.plant }}" = "true" ] && plant="--plant"
+          [ "$PLANT" = "true" ] && plant="--plant"
           tools/release_smoke.sh --out="$RUNNER_TEMP/release-smoke" $plant | tee "$RUNNER_TEMP/release-smoke-summary.txt"
           code=${PIPESTATUS[0]}
           { echo '```'; tail -8 "$RUNNER_TEMP/release-smoke-summary.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
