@@ -66,6 +66,14 @@ night_share={
 "type": "vec4",
 "value": Vector4(0.55, 0.3, 0.8, 0)
 }
+night_hours={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 0)
+}
+night_sky={
+"type": "vec3",
+"value": Vector3(0.0134117, 0.0153252, 0.0835351)
+}
 sky_colour={
 "type": "vec3",
 "value": Vector3(0.66, 0.8, 0.91)
