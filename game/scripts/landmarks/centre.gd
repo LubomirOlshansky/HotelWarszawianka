@@ -5790,7 +5790,7 @@ const CEP_CORE_WALL := Color("#e7e3da")
 const CEP_GRANITE := Color("#b9b6ae")
 const CEP_MOSAIC := Color("#2b7a86")
 const CEP_WORD := "EMPIRYK"
-const CEP_SIGN := Color(0.96, 0.97, 1.0)
+const CEP_SIGN := Color(1.0, 0.9, 0.7)   # warm bulb letters (F's dusk photo, 2026-12-01)
 const ZOD_OSM := "Zodiak"
 const ZOD_FRONT := Vector2(-0.939, 0.344)   # west: Pasaż Wiecha's square
 const ZOD_LOW := 3.4           # the ground floor's top
@@ -5832,31 +5832,37 @@ func _build_cepelia(site: Dictionary) -> void:
 	_ubox(u0 - 2.2, u1 + 2.2, v0 - 2.2, v1 + 2.2, g - 0.4, g + CEP_PLINTH * 0.5, CEP_GRANITE.darkened(0.05), M_STONE,
 			CEP_GRANITE.darkened(0.05))
 	var b := g + CEP_PLINTH
-	var uc := u1 - CEP_CORE   # where the stair core starts
-	# The ground floor: dark glass set back under the upper storey, lit warm at night.
-	var low := _urect(u0 + CEP_RECESS, uc, v0 + CEP_RECESS, v1 - CEP_RECESS)
-	_prism(low, b, b + CEP_LOW, CEP_GLASS.lightened(0.1), none, M_PAVILION)
+	# F 2026-12-01 ("all Empik should be remodelled to look like it now", the dusk photo of the
+	# reopened pavilion): one long box, no stair core of its own. The upper storey overhangs a
+	# glazed ground floor set back on every side; it is a deep band of ribbed silver cladding, a
+	# full-height glass storey with the shop lit warm behind it, and a slim ribbed fascia; lantern
+	# downlights in the overhang; the name in warm bulb letters on posts on the roof's edge.
+	var low := _urect(u0 + CEP_RECESS, u1 - CEP_RECESS, v0 + CEP_RECESS, v1 - CEP_RECESS)
+	_prism(low, b, b + CEP_LOW, CEP_GLASS_UP.lightened(0.15), none, M_PAVILION)
 	_mullions(low, b, b + CEP_LOW, 2.4, 0.05, CEP_FRAME)
 	# The teal tile mosaic on the west front's north half (the street-front photo).
 	_ubox(u0 + 3.0, u0 + 10.0, v0 + CEP_RECESS - 0.25, v0 + CEP_RECESS - 0.02, b, b + CEP_LOW - 0.2, CEP_MOSAIC)
-	# The white stair core with its upright fins at the south end, the full height.
-	_ubox(uc, u1, v0 + 1.0, v1 - 1.0, b, g + CEP_TOP, CEP_CORE_WALL, M_STONE, CEP_ROOF)
-	var core := _urect(uc, u1, v0 + 1.0, v1 - 1.0)
-	_mullions(core, b + 0.3, g + CEP_TOP - 0.4, 0.55, 0.12, CEP_CORE_WALL.darkened(0.1))
-	# The upper storey: the ribbed silver band, the glass ribbon, the deep fascia.
-	var top := _urect(u0, uc, v0, v1)
+	var top := _urect(u0, u1, v0, v1)
 	_mode = M_STONE
 	_soffit(top, b + CEP_LOW, CEP_EDGE.darkened(0.05))
 	_prism(top, b + CEP_LOW, g + CEP_BAND, CEP_SILVER, none, M_STONE)
-	_mullions(top, b + CEP_LOW, g + CEP_BAND, 0.6, 0.03, CEP_RIB)
+	_mullions(top, b + CEP_LOW, g + CEP_BAND, 0.3, 0.03, CEP_RIB)
 	_prism(top, g + CEP_BAND, g + CEP_GLASS_TOP, CEP_GLASS_UP, none, M_PAVILION)
 	_mullions(top, g + CEP_BAND, g + CEP_GLASS_TOP, 2.4, 0.06, CEP_FRAME)
-	# The shop's ceiling lights seen through the glass (F's dusk photo, 2026-12-01): a warm band
-	# just under the upper storey's ceiling, a hand inside the glass.
-	var lit := _urect(u0 + 0.05, uc - 0.05, v0 + 0.05, v1 - 0.05)
-	_prism(lit, g + CEP_GLASS_TOP - 0.55, g + CEP_GLASS_TOP - 0.4, CEP_DOWNLIGHT, Color(0, 0, 0, 0), M_LAMP)
+	_prism(top, g + CEP_GLASS_TOP, g + CEP_TOP, CEP_SILVER, CEP_ROOF, M_STONE, M_STONE)
+	_mullions(top, g + CEP_GLASS_TOP, g + CEP_TOP, 0.3, 0.03, CEP_RIB)
+	# The shop's ceiling lights seen through the glass: a warm band under the upper ceiling.
+	var lit := _urect(u0 + 0.05, u1 - 0.05, v0 + 0.05, v1 - 0.05)
+	_prism(lit, g + CEP_GLASS_TOP - 0.55, g + CEP_GLASS_TOP - 0.4, CEP_DOWNLIGHT, none, M_LAMP)
+	# The lantern downlights in the overhang's underside, a row round the recessed ground floor.
+	var dl := b + CEP_LOW - 0.03
+	var dn := maxi(2, roundi((u1 - u0) / 2.4))
+	for k in dn:
+		var du := lerpf(u0 + 1.0, u1 - 1.0, (float(k) + 0.5) / float(dn))
+		for dv: float in [v0 + 0.8, v1 - 0.8]:
+			_ubox(du - 0.18, du + 0.18, dv - 0.18, dv + 0.18, dl - 0.25, dl, CEP_DOWNLIGHT, M_LAMP, CEP_DOWNLIGHT)
 	# The street entrance: two pillars in green tile, a red-and-green Christmas garland over the doors.
-	var eu := (u0 + uc) * 0.5 + 3.0
+	var eu := (u0 + u1) * 0.5 + 3.0
 	for pu: float in [eu - 2.3, eu + 2.3]:
 		_ubox(pu - 0.35, pu + 0.35, v1 - CEP_RECESS - 0.35, v1 - CEP_RECESS + 0.35, b, b + CEP_LOW, Color("#2f6b5c"), M_STONE, Color("#2f6b5c"))
 		_ubox(pu - 0.5, pu + 0.5, v1 - CEP_RECESS + 0.35, v1 - CEP_RECESS + 0.7, b, b + 3.1, Color("#2d5a2a"), M_STONE, Color("#2d5a2a"))
@@ -5864,23 +5870,26 @@ func _build_cepelia(site: Dictionary) -> void:
 	for k in 7:
 		var gu := eu - 2.4 + 0.8 * float(k)
 		_ubox(gu - 0.14, gu + 0.14, v1 - CEP_RECESS + 0.72, v1 - CEP_RECESS + 0.82, b + 2.9, b + 3.2, Color("#d8343a"), M_LAMP, Color("#d8343a"))
-	# The downlights in the overhang's underside, a row round the recessed ground floor.
-	var dl := b + CEP_LOW - 0.03
-	var dn := maxi(2, roundi((uc - u0) / 2.4))
-	for k in dn:
-		var du := lerpf(u0 + 1.0, uc - 1.0, (float(k) + 0.5) / float(dn))
-		for dv: float in [v0 + 0.8, v1 - 0.8]:
-			_ubox(du - 0.18, du + 0.18, dv - 0.18, dv + 0.18, dl - 0.04, dl, CEP_DOWNLIGHT, M_LAMP, CEP_DOWNLIGHT)
-	_prism(top, g + CEP_GLASS_TOP, g + CEP_TOP, CEP_SILVER, CEP_ROOF, M_STONE, M_STONE)
-	_mullions(top, g + CEP_GLASS_TOP, g + CEP_TOP, 0.6, 0.03, CEP_RIB)
-	# The glass roof light in the middle of the white roof (the city's 2026 render, F 2026-11-25).
-	var um := (u0 + uc) * 0.5
+	# The glass roof light in the middle of the roof (the city's 2026 render).
+	var um := (u0 + u1) * 0.5
 	var vm := (v0 + v1) * 0.5
 	_ubox(um - 5.0, um + 5.0, vm - 3.0, vm + 3.0, g + CEP_TOP, g + CEP_TOP + 0.45, CEP_FRAME, M_STONE, Color("#6d93a0"))
-	# The name on the roof over the north end, facing the crossing, and on the street front.
-	_usign(CEP_WORD, u0 + 0.8, (v0 + v1) * 0.5, g + CEP_TOP + 0.1, -_a, 0.6 * (v1 - v0), 1.5, CEP_SIGN)
-	_usign(CEP_WORD, u0 + 6.0, v1 - 0.5, g + CEP_TOP + 0.1, _b, 9.0, 1.5, CEP_SIGN)
-	_collide(_urect(u0 + CEP_RECESS, u1, v0 + 1.0, v1 - 1.0))
+	# The name in warm bulb letters on slim posts over the roof's edge: over the north end, facing
+	# the crossing, and over the street front.
+	var sy := g + CEP_TOP + 0.9
+	for sp: Array in [[u0 + 0.8, vm, 0.6 * (v1 - v0)], [u0 + 6.0, v1 - 0.5, 9.0]]:
+		var su := float(sp[0])
+		var sv := float(sp[1])
+		var sw := float(sp[2])
+		if absf(sv - vm) < 0.01:
+			for o: float in [-0.3, 0.3]:
+				_ubox(su - 0.04, su + 0.04, sv + o * sw - 0.04, sv + o * sw + 0.04, g + CEP_TOP, sy + 0.2, CEP_FRAME)
+		else:
+			for o: float in [-0.3, 0.3]:
+				_ubox(su + o * sw - 0.04, su + o * sw + 0.04, sv - 0.04, sv + 0.04, g + CEP_TOP, sy + 0.2, CEP_FRAME)
+	_usign(CEP_WORD, u0 + 0.8, vm, sy, -_a, 0.6 * (v1 - v0), 1.5, CEP_SIGN)
+	_usign(CEP_WORD, u0 + 6.0, v1 - 0.5, sy, _b, 9.0, 1.5, CEP_SIGN)
+	_collide(_urect(u0 + CEP_RECESS, u1 - CEP_RECESS, v0 + CEP_RECESS, v1 - CEP_RECESS))
 
 
 func _build_zodiak(site: Dictionary) -> void:
