@@ -4687,12 +4687,14 @@ func _build_dtc(_site: Dictionary) -> void:
 	var none := Color(0, 0, 0, 0)
 	var skin := M_SKIN + float(S_EASTWALL) / 16.0
 	var shops := dtc_shops()
+	var masses: Array[Dictionary] = []
 	for d: Dictionary in DTC:
 		var outline := _landmark(d["osm"])
 		if outline.size() < 3:
 			continue
 		_g = _ground_under(outline)
 		var g := _g
+		masses.append({"outline": outline, "g": g})
 		# shop: the dark glazed ground floor, its mapped outline (the piers are its jogs) kept at
 		# least DTC_RECESS in from the edge (the photo check: 4-5 m under the cantilever).
 		var mapped := PackedVector2Array()
@@ -4711,16 +4713,21 @@ func _build_dtc(_site: Dictionary) -> void:
 		_prism(outline, g + DTC_BASE, g + DTC_BASE + DTC_FASCIA, DTC_ALU, none, M_STONE)
 		_prism(outline, g + DTC_BASE + DTC_FASCIA, g + DTC_BODY - DTC_CORNICE, DTC_GLASS, none, skin)
 		_prism(outline, g + DTC_BODY - DTC_CORNICE, g + DTC_BODY, DTC_ALU, DTC_ROOF, M_STONE, M_STONE)
+		# The aerial reads the pale cornice as a low parapet above the dark roof, not merely as
+		# the top curtain-wall band. Sedum and roof furniture remain below its 0.55 m rim.
+		_prism(outline, g + DTC_BODY, g + DTC_BODY + 0.55, DTC_ALU, none, M_STONE)
+		_dtc_service(outline, g)
 		# soffit: the cantilever's light aluminium underside round the shop floor.
 		_mode = M_STONE
 		_soffit(outline, g + DTC_BASE, DTC_SOFFIT)
 		_dtc_ceiling(outline, shop, g)
-		# top: the set-back top storey, 3 m in on the long sides and DTC_TOP_END at the ends.
-		var top := _dtc_top(outline)
+		# top: localized raised crowns, rather than one bronze band along every store.
+		var top := _dtc_top(outline, str(d["osm"]))
 		if top.size() >= 3:
 			var y := g + DTC_BODY + DTC_TOP
-			_prism(top, g + DTC_BODY, y, DTC_TOP_WALL, DTC_TOP_ROOF, M_STONE, M_STONE)   # solid bronze: the S_FINS skin is silver-white
-			_dtc_roof(top, y, d["osm"] == "Junior")
+			_prism(top, g + DTC_BODY, y - 0.25, DTC_TOP_WALL, none, M_STONE)   # solid bronze: the S_FINS skin is silver-white
+			_prism(top, y - 0.25, y, DTC_ALU, DTC_TOP_ROOF, M_STONE, M_STONE)
+		_dtc_roof(outline, top, g + DTC_BODY, str(d["osm"]))
 		var store: Dictionary = shops.get(str(d["osm"]), {})
 		_dtc_banners(outline, top, g, store.get("banners", []))
 		_dtc_fronts(outline, shop, g, store.get("fronts", []))
@@ -4731,6 +4738,11 @@ func _build_dtc(_site: Dictionary) -> void:
 			_dtc_cube(outline, g)
 			_dtc_corner_box(outline, g + DTC_BODY)
 		_collide(shop)
+	# The glazed bridges occupy only the gaps: each main curtain-wall box still reads separately.
+	for i in range(maxi(0, masses.size() - 1)):
+		var north: PackedVector2Array = masses[i]["outline"]
+		var south: PackedVector2Array = masses[i + 1]["outline"]
+		_dtc_link(north, float(masses[i]["g"]), south, float(masses[i + 1]["g"]), i == 1)
 	_mode = M_STONE
 	_dtc_relax()
 
@@ -4739,25 +4751,108 @@ func _dtc_relax() -> void:
 	pass  # the word is on the banner now (_build_scena_relax)
 
 
-## The top storey's plan: the outline drawn in 3 m, then cut back to DTC_TOP_END from each end
-## (along the street).
-func _dtc_top(outline: PackedVector2Array) -> PackedVector2Array:
+## F 2026-12-01, the aerial of Domy Towarowe Centrum: the two glazed links belong only in the
+## gaps between store boxes, with Sawa-Wars lower, narrower and farther back from the street.
+func _dtc_link(north: PackedVector2Array, north_g: float, south: PackedVector2Array, south_g: float,
+		recessed: bool) -> void:
+	var north_end := -INF
+	var south_end := INF
+	var street := -INF
+	var back := INF
+	for q in north:
+		north_end = maxf(north_end, q.dot(DTC_SOUTH))
+	for q in south:
+		south_end = minf(south_end, q.dot(DTC_SOUTH))
+	for poly: PackedVector2Array in [north, south]:
+		var edge := INF
+		var rear := -INF
+		for q in poly:
+			edge = minf(edge, q.dot(DTC_EAST))
+			rear = maxf(rear, q.dot(DTC_EAST))
+		street = maxf(street, edge)
+		back = minf(back, rear)
+	var mid := (north_end + south_end) * 0.5
+	var half := maxf(1.5, absf(south_end - north_end) * 0.5 + 0.45)
+	var s0 := mid - half
+	var s1 := mid + half
+	var e0 := street + (8.0 if recessed else 4.8)
+	var e1 := back - (7.0 if recessed else 2.6)
+	if e1 - e0 < 5.0:
+		var ec := (street + back) * 0.5 + (1.2 if recessed else 0.4)
+		e0 = ec - (2.5 if recessed else 3.2)
+		e1 = ec + (2.5 if recessed else 3.2)
+	var link := PackedVector2Array([
+			DTC_SOUTH * s0 + DTC_EAST * e0, DTC_SOUTH * s1 + DTC_EAST * e0,
+			DTC_SOUTH * s1 + DTC_EAST * e1, DTC_SOUTH * s0 + DTC_EAST * e1])
+	var g := minf(north_g, south_g)
+	var h := 6.9 if recessed else 8.2
+	_prism(link, g + 0.2, g + h - 0.55, DTC_SHOP, Color(0, 0, 0, 0), M_PAVILION)
+	_prism(link, g + h - 0.55, g + h, DTC_ALU, DTC_ROOF, M_STONE, M_STONE)
+
+
+## F 2026-12-01, the aerial of Domy Towarowe Centrum: one-storey-lower service boxes step along
+## every east side, broken into two unequal roof levels so the rear is not another full-height slab.
+func _dtc_service(outline: PackedVector2Array, g: float) -> void:
+	var lo := INF
+	var hi := -INF
+	var back := -INF
+	for q in outline:
+		lo = minf(lo, q.dot(DTC_SOUTH))
+		hi = maxf(hi, q.dot(DTC_SOUTH))
+		back = maxf(back, q.dot(DTC_EAST))
+	var length := hi - lo
+	var specs := [
+			[lo + length * 0.08, lo + length * 0.36, back - 0.7, back + 3.7, DTC_BODY - 3.8],
+			[lo + length * 0.70, lo + length * 0.92, back - 0.7, back + 5.0, DTC_BODY - 6.7]]
+	for spec: Array in specs:
+		var box := PackedVector2Array([
+				DTC_SOUTH * float(spec[0]) + DTC_EAST * float(spec[2]),
+				DTC_SOUTH * float(spec[1]) + DTC_EAST * float(spec[2]),
+				DTC_SOUTH * float(spec[1]) + DTC_EAST * float(spec[3]),
+				DTC_SOUTH * float(spec[0]) + DTC_EAST * float(spec[3])])
+		var y := g + float(spec[4])
+		_prism(box, g + 0.15, y - 0.45, DTC_ALU.darkened(0.13), Color(0, 0, 0, 0), M_STONE)
+		_prism(box, y - 0.45, y, DTC_ALU, DTC_ROOF, M_STONE, M_STONE)
+
+
+## F 2026-12-01, the aerial of Domy Towarowe Centrum: the raised crown occurs only on Junior's
+## north end and Wars's south half. DTC_TOP_IN clears the sides, DTC_TOP_END the
+## exposed outer end, and an extra street-side cut leaves the continuous sedum strip visible.
+func _dtc_top(outline: PackedVector2Array, store: String) -> PackedVector2Array:
+	if store == "Sawa":
+		return PackedVector2Array()
 	var inset := Geometry2D.offset_polygon(outline, -DTC_TOP_IN, Geometry2D.JOIN_MITER)
 	if inset.is_empty():
 		return PackedVector2Array()
 	var lo := INF
 	var hi := -INF
+	var street := INF
+	var back := -INF
 	var c := _centre(outline)
 	for q in outline:
 		var s := (q - c).dot(DTC_SOUTH)
 		lo = minf(lo, s)
 		hi = maxf(hi, s)
+		street = minf(street, q.dot(DTC_EAST))
+		back = maxf(back, q.dot(DTC_EAST))
 	var across := Vector2(-DTC_SOUTH.y, DTC_SOUTH.x)
 	var a := lo + DTC_TOP_END
-	var b := hi - DTC_TOP_END
+	var b := lerpf(lo, hi, 0.31)
+	if store == "Wars":
+		a = lerpf(lo, hi, 0.48)
+		b = hi - DTC_TOP_END
 	var band := PackedVector2Array([c + DTC_SOUTH * a - across * 60.0, c + DTC_SOUTH * b - across * 60.0,
 			c + DTC_SOUTH * b + across * 60.0, c + DTC_SOUTH * a + across * 60.0])
 	var crown := _largest(Geometry2D.intersect_polygons(inset[0], band))
+	# DTC_EAST is the across-store coordinate; its low side is Marszałkowska.
+	var side := PackedVector2Array([
+			DTC_SOUTH * (c.dot(DTC_SOUTH) + lo - 2.0) + DTC_EAST * (street + 3.8),
+			DTC_SOUTH * (c.dot(DTC_SOUTH) + hi + 2.0) + DTC_EAST * (street + 3.8),
+			DTC_SOUTH * (c.dot(DTC_SOUTH) + hi + 2.0) + DTC_EAST * (back + 2.0),
+			DTC_SOUTH * (c.dot(DTC_SOUTH) + lo - 2.0) + DTC_EAST * (back + 2.0)])
+	crown = _largest(Geometry2D.intersect_polygons(crown, side))
+	if crown.size() < 3:
+		return PackedVector2Array()
 	# Rounded corners: draw it in and out again with round joins.
 	var in_ := Geometry2D.offset_polygon(crown, -DTC_TOP_ROUND, Geometry2D.JOIN_MITER)
 	if not in_.is_empty():
@@ -4850,57 +4945,82 @@ func _dtc_corner_box(outline: PackedVector2Array, y: float) -> void:
 	signs.append(["CITY", Vector3(m.x + o.x * 1.25, y + 2.2, m.y + o.y * 1.25), Vector3(o.x, 0.0, o.y), 0.7 * 2.0 * w / Neon.length_of("CITY"), Color(0.2, 0.5, 0.9)])
 
 
-## The top storey's roof (the photo check): small square skylights in pairs and 2 x 2
-## clusters every 12 m down the middle, a few curved half-cylinder vents, and fewer, larger
-## plant boxes at the north end. Junior's roof is stepped: a lighter raised strip over its east
-## half, a light-blue glazed skylight block and more plant.
-func _dtc_roof(top: PackedVector2Array, y: float, junior: bool) -> void:
-	var c := _centre(top)
+## F 2026-12-01, the aerial of Domy Towarowe Centrum: paired square roof lights, vents, plant
+## boxes and a long service walk sit on every main roof; Wars's
+## raised south crown alone gets the field of small dark perforations.
+func _dtc_roof(outline: PackedVector2Array, top: PackedVector2Array, y: float, store: String) -> void:
+	var c := _centre(outline)
 	var across := Vector2(-DTC_SOUTH.y, DTC_SOUTH.x)
 	var lo := INF
 	var hi := -INF
-	for q in top:
+	for q in outline:
 		var s := (q - c).dot(DTC_SOUTH)
 		lo = minf(lo, s)
 		hi = maxf(hi, s)
-	var mid_off := 0.0
-	if junior:
-		# The raised strip over the east half (the side away from the street).
-		var strip := _largest(Geometry2D.intersect_polygons(top, PackedVector2Array([
-				c + DTC_SOUTH * (lo - 1.0) + across * 0.5, c + DTC_SOUTH * (hi + 1.0) + across * 0.5,
-				c + DTC_SOUTH * (hi + 1.0) - across * 40.0, c + DTC_SOUTH * (lo - 1.0) - across * 40.0])))
-		if strip.size() >= 3:
-			_prism(strip, y, y + 1.2, DTC_TOP_WALL.darkened(0.08), Color("#848b8f"), M_STONE, M_STONE)
-		mid_off = 4.0   # the skylights move onto the lower west half
-		# The glazed skylight block, on the strip near the south end.
-		var gb := c + DTC_SOUTH * (hi - 14.0) - across * 4.5
-		var block := PackedVector2Array([gb - DTC_SOUTH * 5.0 - across * 2.6, gb + DTC_SOUTH * 5.0 - across * 2.6,
-				gb + DTC_SOUTH * 5.0 + across * 2.6, gb - DTC_SOUTH * 5.0 + across * 2.6])
-		_prism(block, y + 1.2, y + 2.6, Color("#a9c6d6"), Color("#b4d2e0"), M_PAVILION + 0.5, M_GLASS_ROOF)
-	var line := c + across * mid_off
+	var inset := _largest(Geometry2D.offset_polygon(outline, -1.1, Geometry2D.JOIN_MITER))
+	if inset.size() < 3:
+		return
+	# A narrow raised service path along the back half of the roof.
+	var walk_band := PackedVector2Array([
+			c + DTC_SOUTH * (lo + 2.0) - across * 3.2,
+			c + DTC_SOUTH * (hi - 2.0) - across * 3.2,
+			c + DTC_SOUTH * (hi - 2.0) - across * 4.4,
+			c + DTC_SOUTH * (lo + 2.0) - across * 4.4])
+	var walk := _largest(Geometry2D.intersect_polygons(inset, walk_band))
+	if walk.size() >= 3:
+		_prism(walk, y + 0.03, y + 0.13, DTC_ALU.darkened(0.18), DTC_ALU, M_STONE, M_STONE)
+	# Pairs of roof lights occupy the middle clear strip; every fourth station is a vent.
+	var line := c + across * 0.2
 	var n := 0
-	var s := lo + 6.0
+	var s := lo + 7.0
 	while s < hi - 5.0:
 		var p := line + DTC_SOUTH * s
 		if n % 4 == 2:
-			# A curved vent, its axis along the store.
-			_dtc_vent(p, y)
+			var vent := p - across * 2.0
+			if Geometry2D.is_point_in_polygon(vent, inset) and (top.size() < 3 or not Geometry2D.is_point_in_polygon(vent, top)):
+				_dtc_vent(vent, y + 0.04)
 		else:
-			var cluster := n % 2 == 0
-			for i in (4 if cluster else 2):
-				var off := Vector2(-1.5 if i % 2 == 0 else 1.5, -1.5 if i < 2 else 1.5)
-				if not cluster:
-					off.y = 0.0
-				var q := p + across * off.x + DTC_SOUTH * off.y
-				_prism(_rot_square(q, 1.1), y, y + 0.45, DTC_ALU, DTC_SKY, M_STONE, M_GLASS_ROOF)
-		s += 12.0
+			for off: float in [-1.55, 1.55]:
+				var q := p + across * off
+				if Geometry2D.is_point_in_polygon(q, inset) and (top.size() < 3 or not Geometry2D.is_point_in_polygon(q, top)):
+					_prism(_rot_square(q, 1.05), y + 0.04, y + 0.42, DTC_ALU, DTC_SKY, M_STONE, M_GLASS_ROOF)
+		s += 14.0
 		n += 1
-	# The plant: a few large boxes at the north end (more on Junior).
-	var boxes := 3 if junior else 2
-	for i in boxes:
-		var q := line + DTC_SOUTH * (lo + 3.5) + across * (-4.0 + i * 4.0) + (DTC_SOUTH * 6.0 if i == 2 else Vector2.ZERO)
-		if Geometry2D.is_point_in_polygon(q, top):
-			_prism(_rot_square(q, 1.7), y, y + 1.9, Color("#a3aaac"), Color("#8d9497"), M_STONE, M_STONE)
+	# Three plant housings step down the back side without making another continuous upper band.
+	for f: float in [0.18, 0.50, 0.82]:
+		var q := c + DTC_SOUTH * lerpf(lo + 3.5, hi - 3.5, f) - across * 6.0
+		if Geometry2D.is_point_in_polygon(q, inset) and (top.size() < 3 or not Geometry2D.is_point_in_polygon(q, top)):
+			_prism(_rot_square(q, 1.55), y + 0.04, y + 1.7, Color("#a3aaac"), Color("#8d9497"), M_STONE, M_STONE)
+	# Junior has compact plant on its north crown; Wars has the dotted/grid roof seen at Widok.
+	if store == "Junior" and top.size() >= 3:
+		var tc := _centre(top)
+		for off: float in [-2.2, 2.2]:
+			var q := tc + DTC_SOUTH * off
+			if Geometry2D.is_point_in_polygon(q, top):
+				_prism(_rot_square(q, 1.15), y + DTC_TOP + 0.04, y + DTC_TOP + 1.35,
+						Color("#a3aaac"), Color("#8d9497"), M_STONE, M_STONE)
+	elif store == "Wars" and top.size() >= 3:
+		var tlo := INF
+		var thi := -INF
+		var elo := INF
+		var ehi := -INF
+		for q in top:
+			tlo = minf(tlo, q.dot(DTC_SOUTH))
+			thi = maxf(thi, q.dot(DTC_SOUTH))
+			elo = minf(elo, q.dot(DTC_EAST))
+			ehi = maxf(ehi, q.dot(DTC_EAST))
+		_mode = M_STONE
+		for i in 9:
+			for j in 5:
+				var q := (DTC_SOUTH * lerpf(tlo + 1.0, thi - 1.0, (i + 0.5) / 9.0)
+						+ DTC_EAST * lerpf(elo + 1.0, ehi - 1.0, (j + 0.5) / 5.0))
+				if not Geometry2D.is_point_in_polygon(q, top):
+					continue
+				var dot := _rot_square(q, 0.16)
+				var dy := y + DTC_TOP + 0.06
+				_quad(Vector3(dot[0].x, dy, dot[0].y), Vector3(dot[1].x, dy, dot[1].y),
+						Vector3(dot[2].x, dy, dot[2].y), Vector3(dot[3].x, dy, dot[3].y),
+						Vector3.UP, DTC_TOP_ROOF.darkened(0.38))
 
 
 ## A square of half side h with its sides along and across the stores.
@@ -4997,7 +5117,10 @@ func _dtc_words(lines: Array, at: Vector2, o: Vector2, y0: float, y1: float, w: 
 func _dtc_banners(outline: PackedVector2Array, top: PackedVector2Array, g: float, list: Array) -> void:
 	for spec: Dictionary in list:
 		var on_top := bool(spec.get("top", false))
-		var poly := top if on_top else outline
+		var raised := on_top and top.size() >= 3
+		# Sawa has no raised crown in the aerial; keep its former crown advert on the upper
+		# curtain wall instead of retaining a false storey or silently dropping the artwork.
+		var poly := top if raised else outline
 		if poly.size() < 3:
 			continue
 		var w := float(spec.get("w", 10.0))
@@ -5008,8 +5131,11 @@ func _dtc_banners(outline: PackedVector2Array, top: PackedVector2Array, g: float
 		var dir: Vector2 = spot[1]
 		var o: Vector2 = spot[2]
 		w = minf(w, float(spot[3]) * 0.85)
-		var y0 := g + (DTC_BODY + 0.4 if on_top else DTC_BASE + DTC_FASCIA + 0.4)
-		var y1 := g + (DTC_BODY + DTC_TOP - 0.3 if on_top else DTC_BODY - DTC_CORNICE - 0.4)
+		var y0 := g + (DTC_BODY + 0.4 if raised else DTC_BASE + DTC_FASCIA + 0.4)
+		var y1 := g + (DTC_BODY + DTC_TOP - 0.3 if raised else DTC_BODY - DTC_CORNICE - 0.4)
+		if on_top and not raised:
+			y0 = g + DTC_BODY - DTC_CORNICE - 2.8
+			y1 = g + DTC_BODY - DTC_CORNICE - 0.4
 		if spec.has("y0"):
 			y0 = g + float(spec["y0"])
 		if spec.has("y1"):
@@ -5084,10 +5210,19 @@ func _dtc_fronts(outline: PackedVector2Array, shop: PackedVector2Array, g: float
 	_mode = M_STONE
 
 
-## The green roof strips (`roof_green`, F's aerial photos): sedum along a long side of the main
-## roof, between the cornice and the set-back top storey, kept off the ends.
+## F 2026-12-01, the aerial of Domy Towarowe Centrum: a continuous 2.5-3 m sedum run follows
+## every Marszałkowska roof edge, just below the pale parapet. Optional
+## file entries still add secondary strips, such as Wars's narrower east-side planting.
 func _dtc_green(outline: PackedVector2Array, g: float, list: Array) -> void:
+	var west_colour := "#6f8f4a"
 	for spec: Dictionary in list:
+		if str(spec.get("face", "west")) == "west":
+			west_colour = str(spec.get("colour", west_colour))
+	var strips: Array[Dictionary] = [{"face": "west", "w": 2.75, "colour": west_colour}]
+	for spec: Dictionary in list:
+		if str(spec.get("face", "west")) != "west":
+			strips.append(spec)
+	for spec: Dictionary in strips:
 		var want := _dtc_dir(str(spec.get("face", "west")))
 		var right := Vector2(want.y, -want.x)
 		var lo := INF
@@ -5098,17 +5233,17 @@ func _dtc_green(outline: PackedVector2Array, g: float, list: Array) -> void:
 			hi = maxf(hi, q.dot(right))
 			top = maxf(top, q.dot(want))
 		var w := float(spec.get("w", 2.0))
-		var s0 := top - 0.9 - w
-		var s1 := top - 0.9
-		var r0 := lo + DTC_TOP_END * 0.5
-		var r1 := hi - DTC_TOP_END * 0.5
+		var s0 := top - 0.7 - w
+		var s1 := top - 0.7
+		var r0 := lo + 0.5
+		var r1 := hi - 0.5
 		var band := PackedVector2Array([right * r0 + want * s0, right * r1 + want * s0, right * r1 + want * s1, right * r0 + want * s1])
-		var inset := Geometry2D.offset_polygon(outline, -0.9, Geometry2D.JOIN_MITER)
+		var inset := Geometry2D.offset_polygon(outline, -0.65, Geometry2D.JOIN_MITER)
 		if inset.is_empty():
 			continue
 		var strip := _largest(Geometry2D.intersect_polygons(inset[0], band))
 		if strip.size() >= 3:
-			_prism(strip, g + DTC_BODY, g + DTC_BODY + 0.3, Color("#7d8a66"), Color(str(spec.get("colour", "#6f8f4a"))), M_STONE, M_STONE)
+			_prism(strip, g + DTC_BODY + 0.06, g + DTC_BODY + 0.27, Color("#7d8a66"), Color(str(spec.get("colour", "#6f8f4a"))), M_STONE, M_STONE)
 
 
 ## The furniture outside a shop (`props`): FROGS XXL's cream parasols and green seats on the corner.
