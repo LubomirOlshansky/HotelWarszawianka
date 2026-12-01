@@ -4709,6 +4709,17 @@ func _find_dtc() -> void:
 			continue
 		var grown := Geometry2D.offset_polygon(outline, 1.0, Geometry2D.JOIN_MITER)
 		zone.append(grown[0] if not grown.is_empty() else outline)
+	# F 2026-12-01: the map's unnamed parts in the gaps between the stores (the Wars-Sawa link
+	# tagged 17.5 m) drew as a green tenement; the glazed links (_dtc_link) stand there instead.
+	var all := PackedVector2Array()
+	for z: PackedVector2Array in zone:
+		all.append_array(z)
+	var hull := Geometry2D.convex_hull(all)
+	if hull.size() >= 3:
+		for part in _parts_in(hull, func(b: Dictionary) -> bool: return str(b["name"]) == "" and str(b["c"]).to_upper() in ["#78B3A1", "#B2E1C7"]):
+			var q := _pts(part["p"])
+			var g2 := Geometry2D.offset_polygon(q, 0.5, Geometry2D.JOIN_MITER)
+			zone.append(g2[0] if not g2.is_empty() else q)
 	_add_site("dtc", zone)
 
 
@@ -5351,6 +5362,9 @@ const TOWER75_AT := Vector2(-819.0, 254.0)
 const TOWER75_PODIUM := 7.0
 const TOWER75_CLAD := Color("#d9dcdc")
 const TOWER75_GLASS := Color("#3e4e5e")
+const TOWER75_STOREY := 2.95
+const TOWER75_RAIL := Color("#c9cdcf")
+const TOWER75_WINDOWS := Color("#6c7680")  # the ribbon of windows between the bands
 ## F's photos (2026-11-05): the appliance maker's red script on the tower's crown, beside the
 ## discount store's red box; ours a parody, PRALKA PLUS (KOKA-KOLKA moves to the Sezam corner, the
 ## Eastern Wall photo pass in BACKLOG).
@@ -5426,9 +5440,45 @@ func _build_tower75(site: Dictionary) -> void:
 	var shaft := _largest(Geometry2D.offset_polygon(outline, -1.2, Geometry2D.JOIN_MITER))
 	if shaft.size() < 3:
 		shaft = outline
+	# F 2026-12-01 (3D Tiles and the street photo): cut corners, a ribbon of windows a storey
+	# between light spandrel bands that stand proud, and small balconies staggered up the long faces.
+	var cut := _largest(Geometry2D.offset_polygon(shaft, -2.2, Geometry2D.JOIN_SQUARE))
+	if cut.size() >= 3:
+		var chamf := _largest(Geometry2D.offset_polygon(cut, 2.2, Geometry2D.JOIN_SQUARE))
+		if chamf.size() >= 3:
+			shaft = chamf
 	var top := g + 75.0
-	_prism(shaft, g + TOWER75_PODIUM, top - 0.9, TOWER75_CLAD, none, M_SKIN + float(S_PUNCHED) / 16.0)
+	_prism(shaft, g + TOWER75_PODIUM, top - 0.9, TOWER75_WINDOWS, none, M_SKIN + float(S_RIBBON) / 16.0)
 	_prism(shaft, top - 0.9, top, TOWER75_CLAD.lightened(0.08), Color("#8b9296"), M_STONE, M_STONE)
+	var band := _largest(Geometry2D.offset_polygon(shaft, 0.14, Geometry2D.JOIN_MITER))
+	var floors := 0
+	var y := g + TOWER75_PODIUM + TOWER75_STOREY
+	while y < top - 1.6:
+		if band.size() >= 3:
+			_prism(band, y - 0.95, y + 0.05, TOWER75_CLAD.lightened(0.1), TOWER75_CLAD, M_STONE, M_STONE)
+		floors += 1
+		y += TOWER75_STOREY
+	var longest := 0.0
+	for i in shaft.size():
+		longest = maxf(longest, shaft[i].distance_to(shaft[(i + 1) % shaft.size()]))
+	for i in shaft.size():
+		var a := shaft[i]
+		var b := shaft[(i + 1) % shaft.size()]
+		var run := a.distance_to(b)
+		if run < longest * 0.6:
+			continue
+		var d := (b - a) / run
+		var o := _out(shaft, a, b)
+		for f in floors:
+			var fy := g + TOWER75_PODIUM + TOWER75_STOREY * (f + 1) - 0.95
+			var s0 := 3.0 + (3.1 if f % 2 == 1 else 0.0)
+			while s0 + 2.4 < run - 2.0:
+				var p0 := a + d * s0 + o * 0.14
+				var p1 := p0 + d * 2.4
+				_prism(PackedVector2Array([p0, p1, p1 + o * 0.95, p0 + o * 0.95]), fy - 0.18, fy, TOWER75_CLAD, TOWER75_CLAD.lightened(0.1), M_STONE, M_STONE)
+				_prism(PackedVector2Array([p0 + o * 0.88, p1 + o * 0.88, p1 + o * 0.95, p0 + o * 0.95]), fy, fy + 1.0,
+						TOWER75_RAIL, TOWER75_RAIL, M_STONE, M_STONE)
+				s0 += 6.2
 	# The roof: a plant room, the big letters' frame facing down the street, a small billboard on
 	# the edge beside it.
 	var c := _centre(shaft)
