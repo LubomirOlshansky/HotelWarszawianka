@@ -75,6 +75,29 @@ Per store, all from its OSM parts (no frame of its own: the parts are in world p
 Ground: the lowest terrain under each outline. Junior: 25 x 100 m; Sawa: 27 x 107 m; Wars:
 27 x 85 m.
 
+3D check: refs/dtc/3dtiles/dtc_top.png 2026-12-01 (the top and orbit views and F's aerial photos were read on the Mac on 2026-12-01 per the build commits; this table is from tools/massing_parts.py and the code of PR #1264. game/map/lod2.bin was not present when it was written, so LoD2 roof levels are not measured here).
+
+The 2026-12-01 code (F's aerial of Domy Towarowe Centrum, PR #1264): the glazed links stand only
+in the gaps between the stores, the raised crown stands only on Junior's north end and Wars's
+south half, one-storey-lower service boxes step along every east side, a continuous sedum run
+follows the street side. The 2026-11-01 table above is the first model; this table wins.
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| Junior shop floor | part at -931, 80: h 5.5 m (OSM tag only), 30 corners, 91 x 24 m, 2116 m2 | glazed shop floor set back under the cantilever | match: shop floor 0 to 5.5 m, set back 4.5 m, fascia 0.8 m |
+| Junior box | part at -931, 71: h 17.5 m (OSM tag only), 16 corners, 97 x 30 m, 2875 m2 | one long curtain-wall box | match: curtain wall to 17.5 m, cornice 0.9 m |
+| Junior crown | part at -931, 79: h 20.5 m (OSM tag only), 12 corners, 86 x 23 m, 1812 m2 | a lower bronze-louvred crown on the north end only | differs: the map's 20.5 m part spans the whole store; built 3.6 m high on the north end only (F's aerial) |
+| Sawa shop floor | part at -875, 215: h 5.5 m (OSM tag only), 28 corners, 99 x 24 m, 2295 m2 | glazed shop floor | match: 0 to 5.5 m, mapped piers |
+| Sawa box | Sawa at -883, 211: h 17.5 m (OSM tag only), 20 corners, 104 x 30 m, 3100 m2 | one long curtain-wall box, no crown | match: 17.5 m, no crown on Sawa (F's aerial) |
+| Sawa and Wars tops | parts at -863, 249 (h 20.5 m, 42 corners, 194 x 24 m, 4497 m2) and -869, 247 (h 23.5 m, 44 corners, 194 x 24 m, 3597 m2) | the 3D view shows no 20 to 23 m volume over Sawa | differs: two 194 m long tags over Sawa, the link and Wars; only Wars's south half gets the 3.6 m crown |
+| Wars shop floor | part at -846, 294: h 5.5 m (OSM tag only), 26 corners, 83 x 24 m, 1915 m2 | glazed shop floor | match: 0 to 5.5 m |
+| Wars box | Wars at -853, 308: h 17.5 m (OSM tag only), 29 corners, 84 x 30 m, 2489 m2 | one long curtain-wall box | match: 17.5 m |
+| Wars-Sawa link | parts at -868, 260: h 17.5 m (20 x 30 m, 545 m2) and h 5.5 m (8 x 18 m, 138 m2), unnamed | a glazed link, lower, narrower and farther back from the street | fixed: the unnamed 17.5 m part drew a green tenement; a glazed bridge stands in the gap (`_dtc_link`) |
+| service boxes | not mapped | lower boxes stepping along the east sides | fixed: two boxes per store, 13.7 m and 10.8 m, on the east side (`_dtc_service`); heights not measured on the view |
+| Scena Relax | part at -886, 97: h 14.0 m (OSM tag only), 6 corners, 38 x 24 m, 910 m2 | a low block between Junior and Sawa | not ours: its own model `_build_scena_relax` |
+| slabs and Dom pod Orlami | parts at -862, 86 (h 37.3 m, 41 x 12 m), -853, 190 (h 37.3 m, 67 x 9 m), Dom pod Orłami at -832, 44 (h 20.8 m, 51 x 29 m) | the housing slabs and the house behind the stores | not ours: sites `slabs` and the map's own extrusion |
+| Eastern Wall towers | parts at -898, 59 (h 75.0 m, 29 x 16 m) and -816, 264 (h 75.0 m, 28 x 1 m) | the 75 m point blocks | not ours: sites `tower_white` and `tower75` (their specs) |
+
 ## 3. Facade, base to top
 
 - **Base (0-5.5 m)**: the shop windows all round, glass lit warm from inside at night
@@ -147,6 +170,22 @@ opposite pavement are first-scene items 4-5 (`first_scene.gd`), not this site. C
 "Domy Towarowe Centrum", PL "Trzy szklane domy towarowe Ściany Wschodniej, 1962–1970. Nazwy
 po Warsie i Sawie z legendy.", EN "The Eastern Wall's three glass department stores,
 1962–1970, named after the legend's Wars and Sawa."
+
+## Night and hours
+
+Night check: refs/dt_centrum/night/ (F's dusk views of the Marszałkowska front, 2026-11 and 2026-12-01 aerial; file names not recorded here) 2026-12-01
+
+Family: screens and shop glass, neon and letters
+
+Profile: retail_podium
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| lobby | the shop floor under the cantilever and the arcade's slatted ceiling lights | warm, tinted by each shop (`eastern_wall_shops.json`) | shop hours to late | M_PAVILION lit glass, `_dtc_ceiling` |
+| letters | JUNIOREK, SAWKA, WARSIK on the steel frame over each south end; lit name boards under the cantilever | warm white (1.0, 0.86, 0.55) | all night | neon atlas (`_dtc_sign`) |
+
+By day and in rain: the frosted pale green-grey curtain wall takes the sky and the low sun; the
+white arcade ceiling and the wet pavement under the cantilever carry the shops' warm light.
 
 ## 7. Detail level and budget
 

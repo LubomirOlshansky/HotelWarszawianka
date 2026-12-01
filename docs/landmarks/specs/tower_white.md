@@ -1,0 +1,103 @@
+# The two sister towers (Eastern Wall, north of Chmielna 35): spec
+
+Site key `tower_white` in `game/scripts/landmarks/centre.gd` (`_find_behind`, `_build_tower_white`,
+`_build_wall_tower` with `metal` and no crown). Written 2026-12-01 (PR #1264) from F's aerial
+photo from Plac Defilad, the street photos and the 3D Tiles view of that day, over the mapped 75 m
+outlines at (-897.7, 59.4) and (-985.0, -128.0) (`TOWER_WHITE_AT`). Unnamed: no card, not on the
+picking grid. Chmielna 35 (`tower75`, tower75.md) is the third of the one design; only it has the
+masts and the letters.
+
+## 1. Identity
+
+Two 1960s point blocks of the Eastern Wall, north of Domy Towarowe Centrum, in white floor bands
+over dark window rows. What makes them read:
+
+1. **White spandrel bands** every storey over **dark window rows**, a white pier every 1.5 m.
+2. **A dark glass shop floor** with grey stone piers, the shaft overhanging it.
+3. **A flat roof with a plant room**, no masts and no letters (Chmielna 35's only).
+
+## 2. Massing
+
+| Volume | Plan | Heights above ground |
+| --- | --- | --- |
+| Shop floor | the mapped outline drawn in 0.6 m | -0.4 to 7 m |
+| Overhang soffit | the shaft's plan | 6.5 to 7 m |
+| Shaft | convex hull of the outline and every 75 m part within 14 m, grown 0.8 m, simplified at 0.6 m | 7 to 74 m |
+| Parapet and roof | the shaft | 74 to 75 m |
+| Plant room | 6.4 m square at the roof's centre | 75 to 78 m |
+
+The zone is that hull grown 7 m.
+
+3D check: refs/tower_white/3dtiles/tower_white_top.png 2026-12-01 (the top and orbit views and F's aerial from Plac Defilad were read on the Mac on 2026-12-01 per the build commits; this table is from tools/massing_parts.py and the code of PR #1264. game/map/lod2.bin was not present when it was written, so LoD2 roof levels and storeys are not measured here).
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| south sister shaft | part at -898, 59: h 75.0 m (OSM tag only), 15 corners, 29 x 16 m, 437 m2 | a point block in white bands over dark window rows | match: one prism from 7 to 75 m, 22 floors from the code (not counted on the view) |
+| south sister side pieces | three more 75 m tags: 11 x 1 m (-894, 54), 28 x 1 m (-896, 72), 9 x 1 m (-909, 60), 8-31 m2 | the block's outer edges, not separate volumes | fixed: taken into the shaft's hull, not drawn as boxes |
+| north sister shaft | part at -979, -131: h 75.0 m (OSM tag only), 23 corners, 24 x 18 m, 401 m2 | the same design, white bands over dark rows | match: one prism from 7 to 75 m |
+| north sister side piece | part at -970, -134: h 75.0 m (OSM tag only), 16 corners, 17 x 5 m, 81 m2 | no separate volume; it drew as a blank box beside the model | fixed: inside the hull, which is grown 0.8 m so the LoD2 skin stays inside |
+| north sister shop floor | part at -986, -129: h 7.0 m (OSM tag only), 5 corners, 18 x 13 m, 237 m2, and about a dozen 1 x 1 m parts at 7.0 and 8.9 m (the piers) | a two-storey dark glass floor with grey piers | match: 7 m, piers 0.38 m every 4.6 m of the outline |
+| south sister shop floor | not mapped as a 7 m part in this box | the same glazed floor | fixed: drawn from the outline inset 0.6 m, 7 m high; not measured on the view |
+| roof plant | not mapped | a plant room only (no masts, no frame) | fixed: 6.4 m square, 3 m tall; masts and letters left to tower75 |
+| Junior's parts beside the south sister | parts at -932, 58 (h 22.0 m, 6 x 6 m), -931, 79 (h 20.5 m, 86 x 23 m), -931, 71 (h 17.5 m, 97 x 30 m), -901, 37 (h 14.0 m, 58 corners, 24 x 21 m) | the department store and a low part by the tower | not ours: Domy Towarowe Centrum's Junior (site `dtc`) and a neighbour's low part; the 14 m part is not confirmed outside the zone on the view |
+| parts beside the north sister | parts at -958, -126 (h 27.4 m, 25 x 8 m) and -957, -140 (h 24.1 m, 15 x 3 m) | lower buildings east of the tower | not ours: a neighbour's buildings, no model of this site covers them |
+
+## 3. Facade, base to top
+
+- **Shop floor (-0.4 to 7 m)**: dark glass #3e4e5e in a fine grid (M_SKIN S_DARK), grey stone piers #8e9396.
+- **Shaft (7 to 74 m)**: plain dark window rows #6c7680, a white band #e4e4df a storey (2.95 m, 1.05 m tall, 0.14 m proud), white piers every 1.5 m, 0.28 m wide, so each window is a single pane between bands and piers.
+- **Parapet (74 to 75 m)**: the white, a shade lighter.
+
+## 4. Roof
+
+Flat, #8b9296, a plant room #b9bdbe in the middle. No masts and no letters.
+
+## 5. Colour and material
+
+| Part | Colour | Material code |
+| --- | --- | --- |
+| Shop glass | #3e4e5e | M_SKIN + S_DARK / 16 |
+| Piers (shop floor) | #8e9396 | M_STONE |
+| Window rows | #6c7680 | M_STONE |
+| Bands, piers, parapet | #e4e4df | M_STONE |
+| Roofs, plant room | #8b9296, #b9bdbe | M_STONE |
+
+No new material and no new draw calls: the city's building surface.
+
+## 6. Ground
+
+The car stops at the shop floor's outline (`_collide`).
+
+## 7. Night and hours
+
+Night check: no night photo (none was read for this audit; F's aerial is a daylight view), family default
+
+Family: office tower
+
+Profile: office_rows
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| none | no light is built on these two towers in code | the building surface's window glow only | all night | the masts and letters are Chmielna 35's only (`_build_wall_tower`, `crown` false) |
+
+By day and in rain: the white bands catch the low sun and stand out against the dark window rows;
+the wet street shows the dark shop floor.
+
+## 8. Detail level and budget
+
+L2, triangle budget 1500 (a provisional ceiling: `check_mesh_quality.gd` has no BUDGET entry for
+`tower_white` yet and the count was not measured; the bands and piers make this the heaviest of the
+three towers).
+
+## 9. Parts table
+
+| id | shape | size | position | material | feature |
+| --- | --- | --- | --- | --- | --- |
+| shop | prism of the outline in 0.6 m | 7.4 m tall | y -0.4..7 | M_SKIN S_DARK #3e4e5e | 2 shop floor |
+| piers | square posts 0.38 m | every 4.6 m of the outline | y -0.4..7 | M_STONE #8e9396 | 2 shop floor |
+| soffit | prism of the shaft | 0.5 m | y 6.5..7 | M_STONE | 2 shop floor |
+| rows | prism of the shaft | 67 m tall | y 7..74 | M_STONE #6c7680 | 1 bands |
+| bands | prisms of the shaft grown 0.14 m | 1.05 m, one a storey | y 7 up | M_STONE #e4e4df | 1 bands |
+| piers_up | posts 0.28 m | every 1.5 m of each face | y 7..74 | M_STONE #dcdcd7 | 1 bands |
+| parapet | prism of the shaft | 1 m | y 74..75 | M_STONE #eaeae5 | 1 bands |
+| plant | box | 6.4 x 6.4 x 3 m | roof centre | M_STONE #b9bdbe | 3 roof |
