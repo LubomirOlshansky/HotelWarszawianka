@@ -395,6 +395,9 @@ func _quest_text() -> void:
 		_expect(row.get("en", "") == "Now · " + objective, "QUESTS shows the current Tajny step")
 		var words: Array = fm.next_info["words"]
 		_expect(str(words[1]).ends_with(objective) and fm.next_info["at"] == at, "NEXT points at the current Tajny step")
+	var tracked := Vector2(500.0, 500.0)
+	fm.set_book(facts, {"id": "place", "pl": "Park", "en": "Park", "at": tracked})
+	_expect(fm.next_info.get("tracked", false) and fm.next_info["at"] == tracked, "NEXT keeps the tracked place ahead of live Tajny")
 	tajny.phase = Tajny.Phase.IDLE
 	facts["now"] = m._quest_now()
 	fm.set_book(facts)

@@ -32,6 +32,7 @@ const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Stories := preload("res://scripts/taxi_stories.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 const DT := 1.0 / 60.0
 const SEED := 20261113
 const BASE := 4242
@@ -246,6 +247,8 @@ class PlayJobs extends Node:
 	var no_kerb := false
 	## No kerb anywhere but by an address door (a passenger away from the pin finds no place).
 	var no_kerb_away := false
+	## A specific pavement spot for the opposite-carriageway pickup regression.
+	var fixed_kerb: Dictionary = {}
 	## An address asked for with this reach or more is handed back as one no road reaches.
 	var unreached_hi := INF
 	## The lane the last pickup was looked for from (the car's own).
@@ -261,6 +264,8 @@ class PlayJobs extends Node:
 		kerbs.append(door)
 		if no_kerb:
 			return {}
+		if not fixed_kerb.is_empty():
+			return fixed_kerb
 		if no_kerb_away:
 			var by_door := false
 			for a in _addresses:
@@ -1971,18 +1976,13 @@ func _f_quirks() -> void:
 	_ok(hud.route[0].distance_to(HOME) < 3.0 and _route_has(Vector2(1200.0, 1200.0)) and not _route_has(Vector2(800.0, 1200.0)),
 			"PT-76: the new line leads to the junction ahead")
 	_ok(q._legs.size() == 3 and q._legs[0]["node"] == _node(3, 4), "the autopilot takes the new exit via the next junction: %s" % [q._legs])
-	var wanted_eta := 0.4 * initial_eta + Rides.Rules.eta_for(1800.0)
-	_ok(absf(q._rules.eta - wanted_eta) < 0.1 and q._rules.police == Rides.Rules.POLICE,
-			"PT-76: %.1f s ETA should be %.1f s, with the police penalty still applied" % [q._rules.eta, wanted_eta])
+	_ok(q._rules.eta == initial_eta and q._rules.police == Rides.Rules.POLICE,
+			"PT-76: an equal-length recalculation keeps the %.1f s ETA and police penalty (ETA %.1f s)" % [initial_eta, q._rules.eta])
 	_secs(1.0)
 	_ok(_count_said("podwozka_gps:reroute") == 1, "the app recalculated twice")
-	q._rules.clock = 3.0 * initial_eta + 1.0
-	_ok(not q._rules.overdue(), "PT-76: the ride is still active beyond triple the original ETA")
-	q._rules.clock = initial_eta + Rides.Rules.LATE_EVERY + 1.0
-	_secs(0.1)
-	_ok(q._rules.late == 0.0, "PT-76: the old ETA no longer costs late stars")
 	_arrive(r)
-	_ok(q._rules.early, "PT-76: the early-arrival threshold follows the new ETA")
+	_ok(q._rules.early, "PT-76: the equal-length reroute still allows early arrival")
+	_pt76_short_exit()
 	_rig()
 	q.force_quirk = "reroute"
 	_request(5)
@@ -2022,6 +2022,59 @@ func _f_quirks() -> void:
 	_f_detour()
 
 
+## PT-76: use a real traffic ghost at a junction where the detour node is already within 12 m.
+func _pt76_short_exit() -> void:
+	_rig()
+	var nodes := [Vector2(100, 100), Vector2(140, 100), Vector2(160, 100), Vector2(140, 107), Vector2(200, 115)]
+	var flat: Array = []
+	var edges: Array = []
+	for p: Vector2 in nodes:
+		flat.append_array([p.x, p.y])
+	for pair: Vector2i in [Vector2i(0, 1), Vector2i(1, 2), Vector2i(1, 3), Vector2i(2, 4), Vector2i(3, 4)]:
+		var a: Vector2 = nodes[pair.x]
+		var b: Vector2 = nodes[pair.y]
+		edges.append({"a": pair.x, "b": pair.y, "p": [a.x, a.y, b.x, b.y], "s0": 0.5, "s1": a.distance_to(b) - 0.5,
+				"n": 1, "o": 1.75, "lw": 3.5, "v": 13.9, "k": "residential"})
+	var short_graph := LaneGraph.new({"nodes": flat, "scc": [1, 1, 1, 1, 1], "edges": edges, "ctrl": []}, _road)
+	var street := Traffic.new()
+	var camera := Camera3D.new()
+	world.add_child(camera)
+	world.add_child(street)
+	street.setup(short_graph, _map, camera, {})
+	q.graph = short_graph
+	q.traffic = street
+	q.autopilot = true
+	q.stage = Rides.Stage.RIDE
+	q._ride = {"finish": 4, "ring": Vector3(200, 0, 115), "type": "hurry"}
+	var at := short_graph.point_at(0, 34.0, short_graph.lane_offset(0, 0))
+	car.global_position = Vector3(at.x, 0.0, at.y)
+	car.rotation.y = EAST
+	q._rules.begin(100.0)
+	q._rules.clock = 99.0
+	_ok(q._reroute(), "PT-76: the app found the short exit")
+	var direct := 6.0 + short_graph.e_len[1] + short_graph.e_len[3]
+	var detour := 6.0 + short_graph.e_len[2] + short_graph.e_len[4]
+	var eta := 100.0 + (Rides.Rules.eta_for(detour, true) - Rides.Rules.eta_for(direct, true))
+	_ok(is_equal_approx(q._rules.eta, eta), "PT-76: the longer exit adds only its extra allowance (%.3f s, expected %.3f s)" % [q._rules.eta, eta])
+	q._rules.clock = eta + 10.0
+	_ok(q._reroute() and q._rules.eta == q._rules.clock, "PT-76: a recalculated ETA cannot precede the current clock")
+	q.drive_player()
+	var ghost: Traffic.Driver = q._ghost
+	_ok(ghost != null and q._leg == 0 and at.distance_to(nodes[3]) < 12.0,
+			"PT-76: the short exit's node is in range but the incoming leg stays active")
+	if ghost == null:
+		return
+	var took_exit := false
+	for i in 180:
+		street._drive(ghost, DT)
+		took_exit = took_exit or ghost.edge == 2
+		q.drive_player()
+		if q._leg != 0:
+			break
+	_ok(took_exit and q._leg == 1 and car.global_position.is_equal_approx(ghost.pos) and q._ghost == ghost and ghost.finish == 4,
+			"PT-76: the ghost took the short connector and kept the detour lane for the next leg")
+
+
 ## PT-76: seed offset pickups with unavailable waypoints on --ride=1 and --ride=2,
 ## so both failures can be checked independently of Warsaw's map bake.
 func _pt76_pickups_and_plans() -> void:
@@ -2037,10 +2090,30 @@ func _pt76_pickups_and_plans() -> void:
 		_ok(r["quirk"] == rolled, "PT-76: ride %d rolled %s, expected %s" % [n, r["quirk"], rolled])
 		var gap := _boarding_lane_gap(r)
 		_ok(r["offset"] and gap < 0.05, "PT-76: ride %d offset %s, boarding point %.2f m from a surface lane" % [n, r["offset"], gap])
+		var lane := _graph.snap(_v2(r["board"]), 10.0, Vector2.ZERO, true, true, true)
+		_ok(not lane.is_empty() and r["p_e"] == lane[0] and is_equal_approx(r["p_s"], lane[2]) \
+				and (r["heading"] as Vector2).is_equal_approx(_graph.direction(lane[0], lane[2])),
+				"PT-76: ride %d plans and faces along the boarding lane" % n)
 		q.river_spots.clear()
 		q._parks.clear()
 		_take()
 		_ok(_board(r) and r["quirk"] == "", "PT-76: ride %d with no waypoint should board as a plain ride" % n)
+	_rig()
+	var centre := Vector2(1200.0, 1000.0)
+	var kerb_lane := _graph.snap(centre, 10.0, Vector2.UP)
+	var pavement := centre + Vector2.LEFT * 5.0
+	jobs.fixed_kerb = {"centre": centre, "side": Vector2.LEFT, "heading": Vector2.UP,
+			"edge": kerb_lane[0], "s": kerb_lane[2], "spot": pavement}
+	if not _request(101):
+		_ok(false, "PT-76: the opposite-carriageway pickup made no offer")
+		return
+	var r: Dictionary = q._ride
+	_ok(r["offset"] and r["p_e"] == _graph.e_reverse[int(kerb_lane[0])] and r["heading"] == Vector2.DOWN \
+			and _v2(r["spot"]) == pavement and _boarding_lane_gap(r) < 0.05,
+			"PT-76: an opposite-carriageway snap uses the boarding direction and keeps the passenger on the pavement")
+	_take()
+	_ok(_board(r) and hud.route[0].is_equal_approx(centre) and hud.route[1].y > centre.y,
+			"PT-76: the first passenger route leaves in the boarding lane's direction")
 
 
 ## One forced quirk ride, driven by the waypoint or passed by.
@@ -3231,11 +3304,11 @@ func _n_golden() -> void:
 	jobs.kerbs.clear()
 	_request(101)
 	var r: Dictionary = q._ride
-	_ok(r["pin_name"] == "Pionowa 5 m. 12" and r["offset"] and absf(r["away"] - 17.4) < 0.05 and absf(r["off_m"] - 45.52) < 0.05,
+	_ok(r["pin_name"] == "Pionowa 5 m. 12" and r["offset"] and absf(r["away"] - 17.51) < 0.05 and absf(r["off_m"] - 45.52) < 0.05,
 			"ride 101: the pin %s is %.1f m by road away, the passenger %.2f m off it" % [r["pin_name"], r["away"], r["off_m"]])
 	_ok(jobs.kerbs.size() == 1 and jobs.kerbs[0].distance_to(Vector2(2006.0, 2204.893)) < 0.01 and absf(r["spot_yaw"] - 1.571) < 0.001 and absf(r["spot"].x - 2004.9) < 0.01,
 			"ride 101: the kerb asked for at %s, the passenger faces %.3f at %s" % [jobs.kerbs, r["spot_yaw"], r["spot"]])
-	_ok(hud.body.contains("17 m"), "ride 101: the card says how far away: %s" % hud.body)
+	_ok(hud.body.contains("18 m"), "ride 101: the card says how far away: %s" % hud.body)
 	hud.press(1)
 	jobs.kerbs.clear()
 	_request(108)
@@ -3497,9 +3570,9 @@ func _p_pickup() -> void:
 	car.forward_speed = 12.0
 	_request(101)
 	var p := car.global_position
-	_ok(p.distance_to(Vector3(2002.0, 1.616775, 2264.893)) < 0.01 and absf(car.rotation.y) < 0.001 and car.vel == Vector3.ZERO and car.forward_speed == 0.0,
+	_ok(p.distance_to(Vector3(2001.75, 1.6165, 2264.893)) < 0.01 and absf(car.rotation.y) < 0.001 and car.vel == Vector3.ZERO and car.forward_speed == 0.0,
 			"ride 101 by the flag: the car at %s heading %.3f, going %s at %.1f" % [p, car.rotation.y, car.vel, car.forward_speed])
-	_ok(absf(q._ride["away"] - 17.4) < 0.05, "ride 101 by the flag: the pin is %.1f m from the car" % q._ride["away"])
+	_ok(absf(q._ride["away"] - 17.51) < 0.05, "ride 101 by the flag: the pin is %.1f m from the car" % q._ride["away"])
 	hud.press(1)
 	_request(108)
 	p = car.global_position

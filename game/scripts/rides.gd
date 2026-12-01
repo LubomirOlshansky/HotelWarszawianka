@@ -448,7 +448,8 @@ func start_ride(n: int) -> bool:
 	var heading: Vector2 = r["heading"]
 	var along := 1.0 if heading.dot(graph.direction(pe, ps)) > 0.0 else -1.0
 	var back := clampf(ps - along * 60.0, graph.e_s0[pe] + 1.0, graph.e_s1[pe] - 1.0)
-	var at: Vector2 = graph.point_at(pe, back) + ((r["kerb"] as Vector2) - graph.point_at(pe, ps))
+	var board: Vector3 = r["board"]
+	var at := graph.point_at(pe, back) + (Vector2(board.x, board.z) - graph.point_at(pe, ps))
 	var y: float = graph.surface(pe, at)
 	car.global_position = Vector3(at.x, y, at.y)
 	car.rotation.y = atan2(-r["heading"].x, -r["heading"].y)
@@ -841,18 +842,23 @@ func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, h
 	var kerb: Vector2 = k["centre"] + (k["side"] as Vector2) * 2.0
 	var board := kerb
 	var board_edge: int = k["edge"]
+	var board_s: float = k["s"]
+	var heading: Vector2 = k["heading"]
+	# PT-76: start the route and ETA on the boarding lane, even across the road from the kerb.
 	if offset:
 		board_edge = pickup_lane[0]
-		board = graph.point_at(board_edge, pickup_lane[2], graph.lane_offset(board_edge, pickup_lane[1]))
+		board_s = pickup_lane[2]
+		heading = graph.direction(board_edge, board_s)
+		board = graph.point_at(board_edge, board_s, graph.lane_offset(board_edge, pickup_lane[1]))
 	r["offset"] = offset
 	r["off_m"] = Vector2(pick["ring"].x, pick["ring"].z).distance_to(spot)
 	r["spot"] = Vector3(spot.x, map.terrain_height(spot.x, spot.y), spot.y)
 	r["spot_yaw"] = atan2((k["side"] as Vector2).x, (k["side"] as Vector2).y)
 	r["kerb"] = kerb
 	r["board"] = Vector3(board.x, graph.surface(board_edge, board), board.y)
-	r["heading"] = k["heading"]
-	r["p_e"] = k["edge"]
-	r["p_s"] = k["s"]
+	r["heading"] = heading
+	r["p_e"] = board_edge
+	r["p_s"] = board_s
 	# Where to: an address, or now and then a named place (the race finishes).
 	var named: Array = []
 	if rivals != null and rng.randf() < NAMED_SHARE:
@@ -1327,15 +1333,14 @@ func _reroute() -> bool:
 	var road_left := graph.e_len[e] - s + detour_cost + graph.node_pos[last].distance_to(door)
 	var direct_road := road_left - detour_cost + direct_cost
 	var hurry: bool = _ride["type"] == "hurry" or _ride["type"] == "date"
-	# Keep any time already in hand and give the new road its own allowance.
-	var base_time := maxf(_rules.clock, _rules.eta - Rules.eta_for(direct_road, hurry))
-	_rules.eta = base_time + Rules.eta_for(road_left, hurry)
+	# PT-76: only the change in road allowance moves the existing deadline.
+	_rules.eta = maxf(_rules.clock, _rules.eta + (Rules.eta_for(road_left, hurry) - Rules.eta_for(direct_road, hurry)))
 	_quirk_done = "reroute"
 	dialogue.say(_gps_anchor, "Nawigacja", "podwozka_gps", "reroute", 4.5, COLOUR, 0.0, true)
 	_route = route
 	hud.set_minimap_route(_route, COLOUR)
 	if autopilot and not ignore_app:
-		_legs = [{"node": via, "dist": via_dist}, {"node": last, "dist": dist}, {"to": door}]
+		_legs = [{"node": via, "dist": via_dist, "through_exit": true}, {"node": last, "dist": dist}, {"to": door}]
 		_leg = 0
 		_remove_ghost()
 	_log("quirk reroute: recalculated at %.1f s via the junction ahead at %d,%d, %.0f -> %.0f m remaining, ETA %.0f s" % [
@@ -1973,8 +1978,21 @@ func drive_player() -> bool:
 				_legs[_leg] = {"to": target}
 				return true
 		var at := Vector2(_ghost.pos.x, _ghost.pos.z)
-		if _ghost.arrived or at.distance_to(target) < 12.0 or (leg.has("near") and at.distance_to(leg["near"]) < 10.0):
-			_remove_ghost()
+		# PT-76: the next node can be within 12 m on the incoming street. Follow the exit to its end.
+		var through_exit: bool = leg.get("through_exit", false)
+		var done: bool = _ghost.arrived or (not through_exit and (at.distance_to(target) < 12.0 \
+				or (leg.has("near") and at.distance_to(leg["near"]) < 10.0)))
+		if done:
+			if through_exit:
+				car.global_position = _ghost.pos
+				car.rotation.y = _ghost.yaw
+				car.reset_physics_interpolation()
+				# Keep the lane the ghost reached so a fresh snap at the junction can't undo the turn.
+				var onward: Dictionary = _legs[_leg + 1]
+				_ghost.arrived = false
+				traffic.race_to(_ghost, onward["node"], onward["dist"])
+			else:
+				_remove_ghost()
 			_leg += 1
 			_log("autopilot: leg %d of %d done at %d,%d" % [_leg, _legs.size(), roundi(at.x), roundi(at.y)])
 			return true

@@ -40,6 +40,8 @@ var _wins := 0
 ## PT-72: one DEV request can wait through a short blocker and a hidden HUD.
 var _pending_start := 0.0
 var _request_toast := ""
+## PT-72: once due, the flag waits for the player-start gate so it cannot interrupt a flyover.
+var _flag_start_pending := false
 
 
 func install(ctx: GameCtx) -> bool:
@@ -128,13 +130,12 @@ func setup(world: Node3D) -> void:
 				_ask_in.call_deferred())
 
 
-## The test start: straight to the grid a moment after the join.
+## Queue the flag start after the join so the director can wait for camera control.
 func joined(_ctx: GameCtx) -> void:
 	_log("joined%s" % ("" if _flag == "" else " (--chairs=%s)" % _flag))
 	if bool(_opts.get("go", false)):
 		get_tree().create_timer(1.5).timeout.connect(func() -> void:
-			if phase == Phase.IDLE:
-				start())
+			_flag_start_pending = phase == Phase.IDLE)
 
 
 ## PT-72: remember a busy DEV press after Settings closes so the player only needs to press once.
@@ -145,13 +146,14 @@ func _ask_in() -> void:
 		_pending_start = 0.0
 		_request_toast = "refuse_air"
 		_log("refused: refuse_air")
-	elif not free_now.call():
+	else:
+		var blocker: String = start_blocker.call()
+		if blocker == "":
+			start()
+			return
 		_pending_start = START_WAIT
 		_request_toast = "start_queued"
-		_log("refused: refuse_busy (by %s), queued for %.0f s" % [start_blocker.call(), START_WAIT])
-	else:
-		start()
-		return
+		_log("refused: refuse_busy (by %s), queued for %.0f s" % [blocker, START_WAIT])
 	_show_request_toast()
 
 
@@ -171,12 +173,15 @@ func _show_request_toast() -> void:
 
 ## Let the director start the race on the first free tick, then forget an old request.
 func _idle_tick(dt: float) -> void:
+	if _flag_start_pending and not _airborne() and start_blocker.call() == "":
+		start()
+		return
 	if _pending_start > 0.0:
 		_pending_start = maxf(0.0, _pending_start - dt)
 		if _pending_start == 0.0:
 			_request_toast = ""
 			_log("queued start expired")
-		elif not _airborne() and free_now.call():
+		elif not _airborne() and start_blocker.call() == "":
 			_log("queued start ready")
 			start()
 			return
@@ -185,6 +190,7 @@ func _idle_tick(dt: float) -> void:
 
 
 func _begin() -> void:
+	_flag_start_pending = false
 	_pending_start = 0.0
 	_request_toast = ""
 	_hud_was = hud.visible

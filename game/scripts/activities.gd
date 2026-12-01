@@ -56,8 +56,8 @@ signal call_answered(a: Activity, choice: String)
 
 ## main.gd's test for everything outside the kit; true when nothing there holds the player.
 var world_free: Callable = func() -> bool: return true
-## main.gd's reason for a closed world gate, for player-requested start logs (PT-72).
-var world_block: Callable
+## main.gd's blocker for a player request, which skips automatic-offer pacing (PT-72).
+var player_world_block: Callable
 ## main.gd's: a run of an activity has ended (the message director's `finished`: the quiet time after a
 ## finish, TD-3).
 var finished: Callable
@@ -154,14 +154,18 @@ func may_start(a: Activity) -> bool:
 	return bool(world.call())
 
 
-## The reason for a refused start (PT-72), using the same kit gate as `may_start`.
+## PT-72: the player-start gate returns the blocker for queue feedback, or "" when free.
+## It shares the kit gate with `may_start` and uses the player world gate for manual starts.
 func start_blocker(a: Activity) -> String:
 	var blocker := _blocking_activity(a)
 	if blocker != null:
 		return blocker.tag
-	if not _own_world.has(a) and world_block.is_valid():
-		return str(world_block.call())
-	return "world gate"
+	if player_world_block.is_valid():
+		var reason := str(player_world_block.call())
+		if reason != "" or not _own_world.has(a):
+			return reason
+	var world: Callable = _own_world.get(a, world_free)
+	return "" if world.call() else "world gate"
 
 
 ## The active run or roadside offer that holds other starts.

@@ -39,6 +39,8 @@ const GameCtx := preload("res://scripts/game_ctx.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Main := preload("res://scripts/main.gd")
+const Messages := preload("res://scripts/messages.gd")
 
 ## The table's seeds a script: 40 in tools/verify.sh (about 35 s); `-- --seeds=100` for the full table.
 const SEEDS_DEFAULT := 40
@@ -665,6 +667,7 @@ func _c13() -> void:
 
 # ---- K: the activity on the kit ----
 
+## Play and close a race through the kit, including the real world gate and HUD cooldowns.
 func _kit() -> void:
 	var o := ChairRace.parse("gp:bot:seed:7:feel:roll:steer:point:track:oval:zoom:30:league:staz")
 	if not (bool(o.get("go")) and bool(o.get("bot")) and int(o.get("seed")) == 7 and o.get("feel") == "roll"
@@ -680,7 +683,7 @@ func _kit() -> void:
 	var hud := Hud.new()
 	var wallet := Fakes.Wallet.new()
 	var map := Fakes.FlatMap.new()
-	var car := Node3D.new()
+	var car := Main.Car.new()
 	for node: Node in [hud, wallet, map, car]:
 		world.add_child(node)
 	var drawn := [true]
@@ -704,15 +707,21 @@ func _kit() -> void:
 	a.set_process(false)
 	if a.race_view.get_parent() != hud.get_parent():
 		_fail("K: the race view is not beside the HUD (the city's SubViewport stops drawing while it plays)")
-	var director := Activities.new()
+	var main := Main.new()
+	main.hud = hud
+	main.car = car
+	main._started = true
+	main.moments = Main.CameraShots.new()
+	var director: Activities = main.activities
+	director.world_free = main._world_free
+	director.player_world_block = main._player_start_block
+	director.finished = hud.messages.finished
 	director.add(a)
-	# PT-72: verify the gate, the visible feedback and the start on the next free tick.
-	var world_blocked := [true]
-	director.world_free = func() -> bool: return not world_blocked[0]
-	director.world_block = func() -> String: return "HUD offer pacing"
+	# PT-72: a real blocker can expire a DEV request, and a press from the air is refused.
+	main.moments.state = Main.CameraShots.OPEN
 	a._ask_in()
 	a._idle_tick(21.0)
-	world_blocked[0] = false
+	main.moments.state = Main.CameraShots.IDLE
 	a._idle_tick(0.1)
 	if not a.idle():
 		_fail("PT-72: a stale request started after 20 seconds")
@@ -722,17 +731,24 @@ func _kit() -> void:
 	a._idle_tick(0.1)
 	if not a.idle():
 		_fail("PT-72: an airborne request started after landing")
-	world_blocked[0] = true
+	hud.messages.tick(60.0, Messages.FREE)
+	hud.show_card("Card", "", PackedStringArray(["OK"]), Color.WHITE)
 	hud.visible = false
 	a._ask_in()
 	hud.visible = true
 	a._idle_tick(0.1)
 	hud._relayout()
 	var words := Sim.ui("start_queued")
-	if not a.idle() or a.start_blocker.call() != "HUD offer pacing" or not hud._toast_box.is_visible_in_tree() \
+	if not a.idle() or a.start_blocker.call() != "a card or a rescue call is up" or not hud._toast_box.is_visible_in_tree() \
 			or hud._toast.text != Lang.pick(str(words[0]), str(words[1])):
 		_fail("PT-72: the blocked DEV press did not wait and show its queue toast when the HUD returned")
-	world_blocked[0] = false
+	hud.hide_card()
+	main.moments.state = Main.CameraShots.OPEN
+	hud.messages.tick(19.0, Messages.FREE)
+	a._idle_tick(19.0)
+	if not a.idle() or a.start_blocker.call() != "camera moment" or hud.messages.spaced() or director.may_start(a):
+		_fail("PT-72: the queued start crossed the camera gate or the card cooldown was missing")
+	main.moments.state = Main.CameraShots.IDLE
 	a._idle_tick(0.1)
 	if not a.inside() or hud.visible or car.process_mode != Node.PROCESS_MODE_DISABLED or drawn[0]:
 		_fail("K: inside: the HUD, the car's process or the city's 3D still on")
@@ -742,11 +758,29 @@ func _kit() -> void:
 		frames += 1
 	if a.phase != a.Phase.IDLE or not hud.visible or car.process_mode != Node.PROCESS_MODE_INHERIT or not drawn[0]:
 		_fail("K: after the race: phase %d, HUD %s, the city %s" % [a.phase, hud.visible, drawn[0]])
+	if not hud.messages.quiet() or director.may_start(a):
+		_fail("PT-72: finishing did not hold the automatic offers")
+	a._ask_in()
+	if not a.inside():
+		_fail("PT-72: the DEV press waited for the finish cooldown")
+	a.finish()
+	main.moments.state = Main.CameraShots.OPEN
+	a._flag_start_pending = true  # the flag's timer has elapsed
+	a._idle_tick(0.1)
+	if not a.idle():
+		_fail("PT-72: the flag started during the opening")
+	main.moments.state = Main.CameraShots.IDLE
+	a._idle_tick(0.1)
+	if not a.inside():
+		_fail("PT-72: the due flag did not start after the camera released control")
+	a.finish()
+	main.moments.free()
+	main.free()
 	ctx.flags = {"chairs_flag": "0", "chairs_log": false, "solo_site": "", "autopilot": false}
 	var b := ChairRace.new()
 	if b.install(ctx):
 		_fail("K: --chairs=0 should keep it out")
 	b.free()
-	print("chair_race: PT-72 busy start, visible queue toast, expiry and air refusal checked")
+	print("chair_race: PT-72 card spacing, finish quiet, DEV queue, flag camera hold, expiry and air refusal checked")
 	print("chair_race: K the activity: in, a race of %d frames to its card, out" % frames)
 	vp.queue_free()

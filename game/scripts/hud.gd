@@ -1782,18 +1782,17 @@ func toast(text: String, gloss := "", priority := Messages.INFO) -> void:
 		return  # PT-49: the first-10 guide's hints waited under the drag's rev counter
 	if _decide("toast", priority) != Messages.SHOW:
 		return  # a flavour toast during a quest or a chase
-	text = Lang.pick(text, gloss)
-	gloss = ""
+	var shown := Lang.pick(text, gloss)
 	# PT-20 (Autopilot run 20261103-152518): the same toast again while it is still up only
 	# keeps it up; it is not shown (and logged, and laid out) a second time.
-	if _toast_left > 0.0 and _toast.text == text and bool(_wants.get(_toast_box, false)):
-		_toast_left = Chatter.read_time(text)
+	if _toast_left > 0.0 and _toast_words == [text, gloss] and _toast.text == shown and bool(_wants.get(_toast_box, false)):
+		_toast_left = Chatter.read_time(shown)
 		return
 	# The message director: a new toast never wipes one that came up a moment ago (the two used
 	# to flicker past unread); it waits until that one has been glanced at (TOAST_GLANCE s).
 	if priority < Messages.ALERT and _toast_left > 0.0 and _toast_age < TOAST_GLANCE and bool(_wants.get(_toast_box, false)):
 		for w: Array in _toast_wait:
-			if w[0] == text:
+			if w[0] == text and w[1] == gloss:
 				return
 		_toast_wait.append([text, gloss])
 		if _toast_wait.size() > TOAST_WAIT_MAX:
@@ -1803,16 +1802,20 @@ func toast(text: String, gloss := "", priority := Messages.INFO) -> void:
 	_toast_now(text, gloss)
 
 
-## PT-73: retire a step's toast, including any queued copy, when its directions are out of date.
+## PT-73: retire stale directions in either language, even after a language change.
 func dismiss_toast(text: String, gloss := "") -> void:
-	var shown := Lang.pick(text, gloss)
-	_toast_wait = _toast_wait.filter(func(words: Array) -> bool: return words[0] != shown)
-	if _toast_left > 0.0 and _toast.text == shown:
+	var keep := func(words: Array) -> bool:
+		return (text == "" or not words.has(text)) and (gloss == "" or not words.has(gloss))
+	_toast_wait = _toast_wait.filter(keep)
+	if _toast_left > 0.0 and not keep.call(_toast_words):
 		_toast_left = 0.0
 		_show(_toast_box, false)
 
 
 func _toast_now(text: String, gloss: String) -> void:
+	_toast_words = [text, gloss]
+	text = Lang.pick(text, gloss)
+	gloss = ""
 	_toast_age = 0.0
 	# A long line wraps at TOAST_W points rather than running off a phone's screen.
 	var font := ThemeDB.fallback_font
@@ -5310,7 +5313,8 @@ var _quest_poll := 0.0
 ## When the player last pressed RADIO or its next key (ms): the caption that follows is theirs.
 var _radio_touch_ms := -100000
 const RADIO_OWN_MS := 3000
-## Toasts waiting for the one up to be glanced at ([text, gloss] each, oldest first).
+## Both languages of the active toast and the waiting ones, so either can retire old directions.
+var _toast_words: Array[String] = []
 var _toast_wait: Array = []
 var _toast_age := 0.0
 const TOAST_GLANCE := 1.6
