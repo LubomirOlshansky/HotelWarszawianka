@@ -505,6 +505,17 @@ func _status(t: String, goal: Vector3, at: Vector3, heat: float) -> void:
 	status(_pick("banner"), "", "%d m" % m, l, heat if stage == Stage.TO_PALM else 0.0, Color(0, 0, 0, 0), "", icons)
 
 
+## PT-73: the map's QUESTS and NEXT use the current driving objective because Tajny replaces the guide.
+func quest_objective() -> Array:
+	if phase != Phase.RUN or not has_target():
+		return []
+	match stage:
+		Stage.TO_SHOP: return w("st_shop")
+		Stage.TO_PALM: return w("st_palm")
+		Stage.RACE: return w("race_banner")
+	return []
+
+
 func _arrived(dt: float, at: Vector3, kmh: float, to: Vector3) -> bool:
 	if Vector2(at.x, at.z).distance_to(Vector2(to.x, to.z)) <= ARRIVE_R and kmh < STOP_KMH:
 		_hold_t += dt
@@ -860,6 +871,9 @@ static func grade_text(g: float) -> String:
 # --- chapter 3: the race back and the sticker --------------------------------------------------------
 
 func _start_race() -> void:
+	# PT-73: the Palm directions can still be visible when the race jump reaches the grid.
+	var palm_line := w("to_palm")
+	hud.dismiss_toast(palm_line[0], palm_line[1])
 	_shop_kerb = _kerb_at(SITE)
 	if _shop_kerb.is_empty() or _palm_kerb.is_empty():
 		_payoff(true)

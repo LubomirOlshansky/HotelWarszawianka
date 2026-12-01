@@ -1315,6 +1315,9 @@ func parse_with(args: PackedStringArray) -> void:
 		show_title = false
 	if first10_flag or end_card_flag or first_race_flag or (tajny_flag != "" and tajny_flag != "0"):
 		show_title = false  # loop 3h slice 4: --first10 and --end-card are test runs
+	# PT-71: --chairs= and --drift= start their test race at once; the title would sit over it.
+	if (chairs_flag != "" and chairs_flag != "0") or (drift_flag != "" and drift_flag != "0"):
+		show_title = false
 	# Loop MW-4: --zajac is Kolka's Wednesday evening (Live), --life-soak a Friday dusk.
 	if zajac_flag or life_soak or trend_job_flag > 0 or armchair_flag or dzemini_flag:
 		show_title = false

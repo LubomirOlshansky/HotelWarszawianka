@@ -210,6 +210,12 @@ class Hud extends CanvasLayer:
 		toasts.append(a)
 		toasts_en.append(b)
 
+	## The requests to retire a toast, kept apart from the history of what was sent.
+	var dismissed_toasts: Array[String] = []
+
+	func dismiss_toast(_text: String, gloss := "") -> void:
+		dismissed_toasts.append(gloss)
+
 	## hud.gd's find toast (a collection's NEW ENTRY): shown at once here, as in free roam.
 	func find_toast(a: String, b := "") -> void:
 		toast(a, b)

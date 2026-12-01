@@ -151,8 +151,8 @@ questlines' dots and names show in every context (dimmed in quest focus; STORY's
 dot tapped shows its line with ROUTE (its start becomes the pin) and DETAILS. What to do lives on the
 QUESTS screen (big button bottom right; quest_book.gd builds it from main.gd `_fill_map_list`'s
 facts, quests_screen.gd draws it), whose SHOW ON MAP is the track below. The NEXT line (top left)
-leads with the tracked place, else the nearest First step, else the main line's next step, else a
-questline that invited. The Filters paragraph below is history.
+leads with the tracked place, else the live Tajny objective (PT-73), else the nearest First step,
+else the main line's next step, else a questline that invited. The Filters paragraph below is history.
 
 Three things on the full map, all on the registry and the existing quest pin, none a private copy.
 

@@ -25,6 +25,7 @@ extends SceneTree
 
 const Access := preload("res://scripts/access.gd")
 const Hud := preload("res://scripts/hud.gd")
+const Lang := preload("res://scripts/lang.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
 const Bubbles := preload("res://scripts/bubbles.gd")
 const Chatter := preload("res://scripts/chatter.gd")
@@ -209,6 +210,29 @@ func _check_offers_wait() -> void:
 	hud.queue_free()
 
 
+## PT-73: a stale toast can leave the screen or the waiting queue after the player changes language.
+func _check_toast_language() -> void:
+	var hud := Hud.new()
+	root.add_child(hud)
+	var old := Lang.code
+	for lang: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(lang)
+		hud.toast("Jedź na spot", "Drive to the meet")
+		hud.toast("Stary cel", "Old objective")
+		hud.toast("Nowy cel", "New objective")
+		Lang.set_code(Lang.EN if lang == Lang.PL else Lang.PL)
+		hud.dismiss_toast(Lang.pick("Jedź na spot", "Drive to the meet"))
+		hud.dismiss_toast(Lang.pick("Stary cel", "Old objective"))
+		if hud._toast_left != 0.0 or hud._toast_wait.size() != 1:
+			problems.append("PT-73: a stale active or queued toast survived a switch from %s" % lang)
+		hud._messages_tick(0.0)
+		if hud._toast.text != Lang.pick("Nowy cel", "New objective"):
+			problems.append("PT-73: the surviving toast did not show in the new language")
+		hud.clear_all()
+	Lang.set_code(old)
+	hud.queue_free()
+
+
 func _run() -> void:
 	await process_frame  # the tree is ready for nodes only once the first frame runs
 	var states := 0
@@ -217,6 +241,7 @@ func _run() -> void:
 	_check_android_points()
 	_check_quiet_driving()
 	_check_offers_wait()
+	_check_toast_language()
 	_check_faces()
 	for w in _waits:
 		print("  waits for room: %s" % w)

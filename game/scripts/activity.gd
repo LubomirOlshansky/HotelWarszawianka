@@ -93,6 +93,8 @@ var run_hours := Vector2(-1.0, -1.0)
 var clock_node: Node
 ## Nothing else is on (the director sets this when the activity joins it).
 var free_now: Callable = func() -> bool: return true
+## The director's blocker for a player request, empty when the player can start (PT-72).
+var start_blocker: Callable = func() -> String: return "world gate"
 ## Another activity's request card that leaves the player free is up (`offer_busy` off: Łuber's,
 ## the trend job's). The director sets this too; a rival's challenge waits for it (rivals.gd, PT-15).
 var request_up: Callable = func() -> bool: return false
