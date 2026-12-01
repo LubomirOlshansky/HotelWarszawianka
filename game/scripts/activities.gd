@@ -56,6 +56,8 @@ signal call_answered(a: Activity, choice: String)
 
 ## main.gd's test for everything outside the kit; true when nothing there holds the player.
 var world_free: Callable = func() -> bool: return true
+## main.gd's blocker for a player request, which skips automatic-offer pacing (PT-72).
+var player_world_block: Callable
 ## main.gd's: a run of an activity has ended (the message director's `finished`: the quiet time after a
 ## finish, TD-3).
 var finished: Callable
@@ -82,6 +84,7 @@ func add(a: Activity, world := Callable()) -> void:
 	if world.is_valid():
 		_own_world[a] = world
 	a.free_now = may_start.bind(a)
+	a.start_blocker = start_blocker.bind(a)
 	a.request_up = offering.bind(a)
 	a.calls_held = holds_calls.bind(a)
 	a.call_waiting = call_on_pill.bind(a)
@@ -145,14 +148,35 @@ func busy_tag() -> String:
 ## others through their own tests). Nor while another one's offer waits on the road (`holds_road`:
 ## Pani Halina rolling up for the first race).
 func may_start(a: Activity) -> bool:
-	var on := current()
-	if on != null and on != a:
+	if _blocking_activity(a) != null:
 		return false
-	for o in list:
-		if o != a and o.holds_road():
-			return false
 	var world: Callable = _own_world.get(a, world_free)
 	return bool(world.call())
+
+
+## PT-72: the player-start gate returns the blocker for queue feedback, or "" when free.
+## It shares the kit gate with `may_start` and uses the player world gate for manual starts.
+func start_blocker(a: Activity) -> String:
+	var blocker := _blocking_activity(a)
+	if blocker != null:
+		return blocker.tag
+	if player_world_block.is_valid():
+		var reason := str(player_world_block.call())
+		if reason != "" or not _own_world.has(a):
+			return reason
+	var world: Callable = _own_world.get(a, world_free)
+	return "" if world.call() else "world gate"
+
+
+## The active run or roadside offer that holds other starts.
+func _blocking_activity(a: Activity) -> Activity:
+	var on := current()
+	if on != null and on != a:
+		return on
+	for o in list:
+		if o != a and o.holds_road():
+			return o
+	return null
 
 
 ## `a` may ring now by its own clock (TD-3's variety, F 2026-11-15): never while another activity holds

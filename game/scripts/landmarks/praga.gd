@@ -3636,3 +3636,160 @@ func _szpital_praski_court(width: float, edge: int) -> void:
 				SP_FRAME, PAL_GLASS_STEEL, PAL_PALE_CONCRETE)
 		kit_canopy(entry, _g + 3.79, minf(1.63, width * 0.45), 1.38, PAL_GLASS_PALE, SP_WALL)
 		_kquad(entry - 0.53, entry + 0.28, _g + 1.95, _g + 2.4, 0.09, PAL_GLASS_PALE, M_PAVILION)
+
+
+# --- Narodowe Centrum Sportu (docs/landmarks/specs/ncs.md) -----------------------------------
+
+## The former sports pavilion sits on a bank, under one continuous flat deck.
+func _build_ncs(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	var wing: PackedVector2Array = site["zone"][1]
+	_o = outline[4]
+	_a = (outline[5] - _o).normalized()
+	_b = Vector2(-_a.y, _a.x)
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var wall := Color("#d2cec0")
+	var roof := Color("#7b7d87")
+	var plan := Rect2(0.0, 0.0, 15.15, 66.15)
+	var lower := _simplify(outline, 0.13)
+	var upper := _lrect(plan, -0.18)
+	_prism(lower, _g - 0.65, _g + 6.9, wall, wall.darkened(0.12))
+	_prism(upper, _g + 6.9, _g + 10.76, wall, Color.TRANSPARENT)
+	var roof_y := _g + 11.1
+	var eave := _lrect(plan, 0.25)
+	var soffit_y := _g + 10.76
+	var edge := Color("#484952")
+	_prism(eave, soffit_y, roof_y, edge, roof)
+	_quad(Vector3(eave[0].x, soffit_y, eave[0].y), Vector3(eave[1].x, soffit_y, eave[1].y),
+			Vector3(eave[2].x, soffit_y, eave[2].y), Vector3(eave[3].x, soffit_y, eave[3].y), Vector3.DOWN, edge)
+	var wing_ground := _ground_under(wing)
+	_prism(wing, wing_ground - 0.6, wing_ground + 3.6, wall.darkened(0.09), Color("#829098"))
+
+	# Small separate housings and a somewhat denser plant cluster at the southeast end.
+	var zinc := Color("#bcbdc1")
+	for unit: Vector4 in [
+		Vector4(6.0, 6.4, 0.36, 0.55), Vector4(6.5, 13.2, 0.42, 0.75),
+		Vector4(5.5, 19.8, 0.32, 0.6), Vector4(6.1, 27.1, 0.38, 0.65),
+		Vector4(6.3, 38.8, 0.4, 0.65), Vector4(7.7, 47.4, 0.48, 0.8),
+		Vector4(6.8, 53.8, 0.48, 0.75), Vector4(4.4, 57.9, 0.45, 0.65),
+		Vector4(7.0, 61.2, 0.55, 0.85), Vector4(1.4, 62.4, 0.25, 1.1),
+		Vector4(13.8, 62.5, 0.25, 1.25),
+	]:
+		_lbox(unit.x, unit.y, unit.z, unit.z, roof_y, roof_y + unit.w, zinc)
+	_lbox(10.7, 53.7, 1.05, 0.72, roof_y, roof_y + 0.66, zinc)
+	_lbox(5.8, 59.1, 1.35, 0.45, roof_y, roof_y + 0.55, zinc.darkened(0.13))
+
+	_collide(outline)
+	_collide(wing)
+	_ncs_facades(PackedVector2Array([outline[4], outline[5], outline[6], outline[1]]), upper, wall)
+	_g = wing_ground
+	var wing_width := kit_front_out(wing[0], wing[1], _out(wing, wing[0], wing[1]))
+	kit_night("office_rows", 3.6)
+	var wing_bays := kit_rhythm(0.2, wing_width - 0.2, [-3.5, 1.0, 1.0, 1.0, -1.5])
+	kit_casements(wing_bays, [_g + 1.38], 1.15, 0.59, Color("#f2f0e6"), Color("#4b5864"), Bars.NONE, false)
+
+
+## Two long faces and the short ends have different window groups under the ceramic frieze.
+func _ncs_facades(lower: PackedVector2Array, upper: PackedVector2Array, wall: Color) -> void:
+	var frame := Color("#f2f0e6")
+	var glass := Color("#4b5864")
+	var end_bays := [[-1.4, 1.0, 1.0, -1.1], [], [-1.2, 1.0, 1.0, 1.0, 1.0, -1.2], []]
+	for edge in 4:
+		var next := (edge + 1) % 4
+		var width := kit_front_out(upper[edge], upper[next], _out(upper, upper[edge], upper[next]))
+		kit_night("office_rows", 11.1)
+		_ncs_frieze(width, 8 if edge % 2 == 1 else 2)
+		kit_shade(0.12, width - 0.12, _g + 9.94, 0.14, wall)
+		if edge % 2 == 1:
+			# The upper storey is a long narrow ribbon between the end piers.
+			var bands := kit_rhythm(0.1, width - 0.1, [-1.05, 8.5, -1.2])
+			var half_span := (width - 0.2) * 0.5 * 8.5 / 10.75
+			if edge == 1:
+				kit_ribbon(bands[0] - half_span, bands[0] + half_span, _g + 7.42, 2.16,
+						half_span * 2.0 / 36.0, frame.darkened(0.22), glass.darkened(0.1))
+			else:
+				# Narrow joints keep the three office runs reading as one ribbon in daylight.
+				var start := _w(bands[0] - half_span, 0.0)
+				var along := _a
+				var span := 2.0 * half_span / 3.0
+				for suite in 3:
+					kit_front(start + along * (suite * span), start + along * ((suite + 1) * span))
+					kit_night("office_rows", 11.1)
+					kit_ribbon(0.08, span - 0.08, _g + 7.42, 2.16,
+							(span - 0.16) / 12.0, frame.darkened(0.22), glass.darkened(0.1))
+		else:
+			kit_casements(kit_rhythm(0.15, width - 0.15, end_bays[edge]), [_g + 7.47],
+					2.03, 0.82, frame, glass, Bars.MULLION, false)
+
+		width = kit_front_out(lower[edge], lower[next], _out(lower, lower[edge], lower[next]))
+		kit_night("office_rows", 11.1)
+		match edge:
+			1:
+				# Nine punched window groups of six lights, from the southeast end by the wing.
+				var rhythm := [-1.05, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, -1.05]
+				_kquad(5.9, width - 5.9, _g + 3.97, _g + 6.66, 0.033, Color("#e6e1d6"))
+				var start := _o
+				var along := _a
+				var half_span := (width - 0.4) * 0.44 / 11.1
+				for u: float in kit_rhythm(0.2, width - 0.2, rhythm):
+					# Each punched group is its own suite. After hours only a few stay occupied.
+					kit_front(start + along * (u - half_span), start + along * (u + half_span))
+					kit_night("office_rows", 11.1)
+					kit_face(0.032)
+					kit_ribbon(0.0, 2.0 * half_span, _g + 4.77, 1.54, half_span / 3.0, frame, glass)
+				kit_front(start, start + along * width)
+				kit_night("office_rows", 11.1)
+				kit_face(0.032)
+				kit_shade(5.9, width - 5.9, _g + 6.63, 0.23, wall)
+				kit_face(0.0)
+				var door := width * 0.22
+				var lower_bays := kit_rhythm(0.3, width - 0.3, [1.0, -2.0, 1.5, 1.6, -1.35, 1.65, 1.7, 1.6, 1.0])
+				kit_casements(lower_bays, [_g + 1.12], 1.20, 0.74, frame, glass, Bars.NONE, false)
+				_kquad(door - 1.48, door + 1.48, _g + 0.12, _g + 2.94, 0.065, frame.darkened(0.34))
+				kit_lobby(door - 1.33, door + 1.33, 2.83, Color("#837766"))
+				_kquad(door - 0.045, door + 0.045, _g + 0.22, _g + 2.83, 0.15, frame)
+				kit_canopy(door, _g + 3.02, 1.65, 1.15, Color("#635c55"), wall)
+				var plinth := wall.darkened(0.25)
+				_kquad(0.14, door - 1.5, _g + 0.03, _g + 0.23, 0.063, plinth)
+				_kquad(door + 1.5, width - 0.14, _g + 0.03, _g + 0.23, 0.063, plinth)
+			3:
+				kit_shade(3.2, width - 3.2, _g + 6.75, 0.16, wall)
+				var groups := [8, 9, 9]
+				var rhythm := [-1.4]
+				for count: int in groups:
+					for i in count:
+						rhythm.append(1.0)
+				rhythm.append(-1.4)
+				var all_bays := kit_rhythm(0.18, width - 0.18, rhythm)
+				var start := _o
+				var along := _a
+				var first := 0
+				for count: int in groups:
+					var origin := all_bays[first]
+					kit_front(start + along * origin, start + along * all_bays[first + count - 1])
+					kit_night("office_rows", 11.1)
+					var local_bays: Array[float] = []
+					for i in count:
+						local_bays.append(all_bays[first + i] - origin)
+					kit_panes(local_bays, [_g + 4.55], 1.22, 1.16, glass, 0.08)
+					first += count
+			2:
+				kit_casements(kit_rhythm(0.2, width - 0.2, [-2.0, 1.0, 1.0, 1.0, -1.0]),
+						[_g + 4.25], 1.12, 0.58, frame, glass, Bars.NONE, false)
+
+
+## The wraparound ceramic band uses raised angular figures and alternating fired-clay panels.
+func _ncs_frieze(width: float, groups: int) -> void:
+	var accent := Color("#78534b")
+	_kquad(0.04, width - 0.04, _g + 9.98, _g + 10.71, 0.038, accent)
+	for i in groups:
+		var span := (width - 0.3) / float(groups)
+		var u := 0.15 + span * (i + 0.5)
+		var clay := accent.lerp(Color("#bc8a6b"), 0.44 if i % 2 == 0 else 0.66)
+		_kquad(u - span * 0.44, u + span * 0.46, _g + 10.06, _g + 10.62, 0.066, clay)
+		var stride := span * 0.22
+		_ktri(u - stride, _g + 10.11, u + stride, _g + 10.16,
+				u + stride * 0.18, _g + 10.57, 0.093, accent.darkened(0.2))
+		_ktri(u - stride * 0.62, _g + 10.55, u + stride * 0.5, _g + 10.38,
+				u + stride * 0.74, _g + 10.61, 0.117, Color("#d0a184"))

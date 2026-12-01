@@ -5688,6 +5688,13 @@
   ],
   "ev_tow": [
     [
+      "Za nisko, wznieś się!",
+      "Too low, climb!",
+      {
+        "only": "roof_blocked"
+      }
+    ],
+    [
       "Tu jestem! Ten biały, co nie dymi i nie jedzie.",
       "Over here! The white one that doesn't smoke and doesn't move.",
       {

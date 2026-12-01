@@ -1195,7 +1195,10 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(m.meet_in_person() and m.stage == Meet.Stage.TO_MEET and m.phase == Activity.Phase.RUN and _hud.shown == shown and _hud.card == "", "meet_in_person() starts the night with no call")
 	_nights += 1
 	_ok(not _director.may_start(_other) and not m.meet_in_person() and not m.ring(), "the director refuses a second while the night is on; no second start")
+	var approach := "Drive to the meet: Plac Defilad"
+	_ok(_hud.toasts_en.back() == approach, "the normal approach gives directions to Plac Defilad")
 	m.jump("drag")
+	_ok(_hud.dismissed_toasts.has(approach), "PT-73: jumping to the drag retires the skipped approach's toast")
 	_ok(_until(func() -> bool: return m._shows.is_empty(), 60.0), "(the jump to the drag) the pairs run and go")
 	_park_at(m.strip_at(0.0))
 	_ok(_until(_in.bind(Meet.Stage.LINE), 3.0) and _hud.pill == "", "stopping on the line stages the run")

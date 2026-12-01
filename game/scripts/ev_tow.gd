@@ -38,6 +38,7 @@ const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const Messages := preload("res://scripts/messages.gd")
 
 const NAME := "TESŁO"
 const MODEL := "Model Ś"
@@ -68,6 +69,10 @@ const HOOK_HOLD := 0.8
 const DROP_R := 9.0
 const DROP_HOLD := 0.6
 const REST := 0.35           ## the car's floor this close to the ground counts as resting
+## A stalled push takes a second of near-zero horizontal speed to count as a blockage.
+const ROOF_HINT_SPEED := 1.0  ## m/s
+const ROOF_HINT_HOLD := 1.0
+const ROOF_HINT_GAP := 8.0
 ## The pendulum: the air's drag on the car (per second: what makes it trail behind a flying
 ## helicopter, about 25° at full speed), the swing's own damping (its motion relative to the hook,
 ## so it doesn't add to the trail) and how far (radians) counts as a wild swing.
@@ -149,6 +154,9 @@ var hang_v := Vector3.ZERO
 var _hook_t := 0.0
 var _drop_t := 0.0
 var _carry_clock := 0.0
+var _roof_push := 0.0
+var _roof_hint_shown := false
+var _roof_hint_at := -INF
 var _talk_t := 0.0
 var _swing_t := 0.0
 var _result_t := 0.0
@@ -705,6 +713,8 @@ func _hook() -> void:
 	heli.sling = 1.0
 	stage = Stage.CARRY
 	_carry_clock = 0.0
+	_roof_push = 0.0
+	_roof_hint_shown = false
 	_talk_t = 5.0
 	_swing_t = 5.0  # the first yank is expected
 	_drop_t = 0.0
@@ -725,6 +735,7 @@ func _hook() -> void:
 
 ## Every frame while the car hangs: the pendulum, the car's pose, the rope.
 func _carry(dt: float) -> void:
+	_roof_hint(dt)
 	var anchor := _anchor()
 	var before := hang
 	var floor_y := _floor(hang, anchor)
@@ -761,6 +772,26 @@ func _carry(dt: float) -> void:
 		# rope_mesh runs from 0 down to -1: its local +y is the way up the rope (car to hook).
 		_rope.global_transform = Transform3D(Basis(rx, ry, rz) * Basis.from_scale(Vector3(1, len, 1)), anchor)
 	_carry_clock += dt
+
+
+## PT-70: tell the player to climb after a roof holds the loaded helicopter against the stick.
+func _roof_hint(dt: float) -> void:
+	if not heli.blocked or heli.input_dir == Vector3.ZERO or heli.speed() >= ROOF_HINT_SPEED:
+		_roof_push = 0.0
+		_roof_hint_shown = false
+		return
+	if _roof_hint_shown:
+		return
+	_roof_push += dt
+	if _roof_push < ROOF_HINT_HOLD or _clock - _roof_hint_at < ROOF_HINT_GAP:
+		return
+	var words: Array = dialogue.line("ev_tow", "roof_blocked", true) if dialogue != null else []
+	if words.is_empty():
+		return
+	_roof_hint_shown = true
+	_roof_hint_at = _clock
+	hud.toast(words[0], words[1], Messages.ALERT)
+	_log("roof blocked: %s / %s" % [words[0], words[1]])
 
 
 ## The floor under the hanging car at `p`: the top of whatever is there (ground, deck, roof),

@@ -230,6 +230,7 @@ const BUDGET := {
 	"browary": 3900,   # 2026-11-03: paved main path and clearing edges (look check)
 	"koszyki": 1900,
 	"torwar": 1500,  # 2026-11-15 from photos, over its street block: the portico's columns, entablature, parapet and letters; pilasters and lattice panels round the hall
+	"torwar2": 1150,
 	"sad_okregowy": 7000,
 	"nbp": 1000,  # 2026-11-16 from photos, the whole branch: the folded panel bands, the glass ground floor, the steps, the white wall with the eagle and NBP, the stair slot, planters
 	"nbp_centrala": 3000,  # 2026-11-29 from 3D Tiles, the whole head office (high U and crosswing, two courts, stone north front, glazed hall, Warecka link): 2984 tris; L2 plan in docs/landmarks/specs/nbp_centrala.md
@@ -251,6 +252,7 @@ const BUDGET := {
 	"nautilus": 2500,  # L2 plan in docs/landmarks/specs/nautilus.md
 	"sienna_center": 3000,
 	"aktywa": 3000,
+	"min_funduszy": 4400,
 	"cyfryzacja": 3000,
 	"klif": 2900,
 	"feniks": 2250,
@@ -258,6 +260,13 @@ const BUDGET := {
 	"zegar": 1650,
 	"sanepid": 1550,
 	"kai": 1375,
+	"architektura": 2800,
+	"inz_srodowiska": 2400,
+	"krakowiacy": 1450,
+	"dom_oficerski": 1800,
+	"breslauer": 1400,
+	"ncs": 800,
+	"wschodnia_podm": 780,
 	"atrium2": 2800,
 	"mlt_west": 2400,
 	"pereca": 3000,

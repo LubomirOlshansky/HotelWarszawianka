@@ -139,6 +139,7 @@ SITE_AREAS = [
     (-930.0, 30.0, -870.0, 90.0),         # the Eastern Wall's middle tower and its parts (centre.gd TOWER_WHITE_AT)
     (-1015.0, -165.0, -950.0, -95.0),     # the Eastern Wall's north tower and its parts
     (-850.0, 225.0, -790.0, 285.0),       # Chmielna 35 and its parts (tower75)
+    (1376.0, -793.0, 1380.0, -789.0),    # Narodowe Centrum Sportu's attached service wing
     (-1260.0, -234.0, -1210.0, -213.0),  # Atelier Residence and its attached east core
     (-3044.0, -1538.0, -2975.0, -1495.0),   # Klif's unnamed office tower and parking deck
     (370.0, -1745.0, 690.0, -1575.0),     # Port Praski's tenement blocks (praga.gd PP_BLOCKS)

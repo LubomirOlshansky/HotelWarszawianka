@@ -192,14 +192,20 @@ changes and picks the highest tier any of them asks for; a path no rule knows is
 | Tier | Paths | CI runs | About |
 | --- | --- | --- | --- |
 | docs | `docs/` text, `site/`, `wiki/`, `console/`, `.claude/`, root `*.md` | the Python checks in the `tier` job (architecture map, landmark specs, change notes) | 1 min |
-| content | dialogue, audio, art and the `game/data` files the city build doesn't read | `quick` | 7 min |
-| code | gameplay and check scripts | `quick` + the prebuilt city (`smoke`) | 15-20 min |
-| landmarks | landmark, model, sign and prop code and their data | code + `landmarks` | 20-25 min |
-| full | `game/map/`, `tools/`, the map builder, streaming, shaders, `.github/`, anything unknown | every group, in five shards | about 65 min (2026-11-21) |
+| content | dialogue, audio, art and the `game/data` files the city build doesn't read | `quick` (three jobs) | about 13 min |
+| code | gameplay and check scripts | `quick` + the prebuilt city (`smoke` and `smoke long`, two parts each) | about 20 min on a city cache hit |
+| landmarks | landmark, model, sign and prop code and their data | code + `landmarks` (two parts) | about 20 min on a city cache hit |
+| full | `game/map/`, `tools/`, the map builder, streaming, shaders, `.github/`, anything unknown | every group, in fourteen map jobs | about 20 min on a city cache hit (44-51 min before 2026-12-01) |
 
 The full set took 42 min on its first run (2026-11-12; 46-61 min before), `quick` 6 min and the
 `tier` job 11 s. The other rows are estimates from the step times until a pull request of each
 kind has run. Runners differ by up to 45 % from run to run.
+
+Since 2026-12-01 a long group runs in parts (`tools/ci_tier.py`: `QUICK_PARTS`, the part count in
+`FULL_SHARDS`, split by the measured seconds in `STEP_SECONDS`); `python3 -I tools/ci_tier.py --full`
+prints every job with its estimate. When a job grows past about 20 min, re-measure from a main run
+and add a part. The city's cache misses on any `game/scripts` change and then adds the 10-15 min
+map setup in front of the map jobs.
 
 - **Main runs the full set** after merges, one run at a time: the newest merge waits for the
   running one and covers the merges before it. That run is the net under the tiers.

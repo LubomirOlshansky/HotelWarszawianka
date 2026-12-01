@@ -1780,6 +1780,7 @@ func _build_world() -> void:
 	# (the boat race's pill by the pontoon asks every frame). A run's end starts the message
 	# director's quiet time (TD-3).
 	activities.world_free = _world_free; activities.wallet = wallet  # wallet: the chapters' run marks
+	activities.player_world_block = _free_block.bind(false, true, true)  # PT-72: a player's own start
 	activities.finished = hud.messages.finished
 	# First hour, step 3: a friend's phone rang (first10.gd: one new friend at a time in the guide).
 	activities.rang = func(a: Activity) -> void:
@@ -3560,8 +3561,10 @@ func _on_padel_done(g_us: int, g_them: int, stats: Dictionary) -> void:
 
 ## Why nothing may start now ("" when free): the first gate that holds, for --stories-log.
 ## Nothing else on: no title, bench, guide, card, call, ride, job, race; on the ground.
-## `ringing_ok`: a rescue call still ringing (not answered) does not count (the questline friend).
-func _free_block(ringing_ok := false, guide_ok := false) -> String:
+## `ringing_ok`: a rescue call still ringing (not answered) does not count (the questline friend);
+## `player`: a player's own start (PT-72) waits for loading and the camera, not the offer cooldowns.
+func _free_block(ringing_ok := false, guide_ok := false, player := false) -> String:
+	if player and (not _started or (moments != null and moments.playing()) or (police != null and police.chasing())): return "loading, camera moment or chase"
 	if club != null and club.inside:
 		return "club inside"
 	if lounge != null and lounge.inside:
@@ -3575,8 +3578,8 @@ func _free_block(ringing_ok := false, guide_ok := false) -> String:
 	# then one new friend at a time (first10.gd `friends_wait`); before, it held them all its run.
 	if first10 != null and first10.friends_wait() and not guide_ok:
 		return "first-10 guide"
-	if not ringing_ok and not hud.offer_ok():  # spacing, settle, quiet; a call's gap: activity.gd `_ring_turn`
-		return "offers: a card was up lately, or a quest or a chase is on or just ended (messages.gd)"
+	if not ringing_ok and not player and not hud.offer_ok():  # a call's gap: activity.gd `_ring_turn`
+		return "HUD offer pacing (settle, spacing, quiet or quest/chase)"
 	# Any card on screen, and the rescue line's call just come to the context button (the director's
 	# `call_fresh`) unless `ringing_ok`; its card or run is the director's (`activities.busy` below).
 	if hud.cards_up() or (activities.call_fresh() and not ringing_ok):
@@ -4927,7 +4930,12 @@ func _quest_now() -> Dictionary:
 	var what: Array = []
 	var at := Vector3.INF
 	var colour := Color.WHITE
-	if rivals != null and rivals.has_target():
+	var objective: Array = tajny.quest_objective() if tajny != null else []
+	if not objective.is_empty():
+		what = ["Teraz · %s" % objective[0], "Now · %s" % objective[1]]
+		at = tajny.target_position()
+		colour = tajny.target_colour()
+	elif rivals != null and rivals.has_target():
 		what = ["Teraz · Trzy mosty", "Now · Three bridges"] if rivals.final_on else ["Teraz · wyścig do mety", "Now · race to the finish"]
 		at = rivals.target_position()
 		colour = rivals.target_colour()
@@ -4966,7 +4974,10 @@ func _quest_now() -> Dictionary:
 		return {}
 	var line := Lines.Line.HELI if flying else Lines.Line.CAR
 	var xz := Vector2(at.x, at.z) if at != Vector3.INF else Vector2.INF
-	return Lines.entry("now", "now", line, str(what[0]), str(what[1]), xz, colour, Lines.NOW)
+	var entry := Lines.entry("now", "now", line, str(what[0]), str(what[1]), xz, colour, Lines.NOW)
+	if not objective.is_empty():
+		entry["objective"] = objective  # PT-73: NEXT uses the same live objective as QUESTS.
+	return entry
 
 
 ## F (2026-11-08): the name of the quest under way, [pl, en], for the full map's quit button

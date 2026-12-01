@@ -21,7 +21,7 @@ under-checked. Pushes to main always run the full set: that run is the net under
     landmarks  landmark, model, sign and prop code and their data: code + the landmark check
     full       map data, bakes, the map builder, streaming, shaders, CI itself, anything unknown
 
---github-output appends tier, quick, quick_steps, map and matrix to $GITHUB_OUTPUT
+--github-output appends tier, quick, quick_steps, quick_matrix, map and matrix to $GITHUB_OUTPUT
 (.github/workflows/verify.yml reads them). With --nightly it appends only matrix: the `local`
 group's steps in NIGHTLY_SHARDS shards balanced by NIGHTLY_MINUTES (.github/workflows/nightly.yml).
 """
@@ -100,17 +100,65 @@ CODE = [
 # (`finite` 15 min, `lanedrive` 9, `drift-quest` 7) are the group `smokelong`, and smoke, smokelong
 # and landmarks are a shard each; the map setup is one job before the shards (verify.yml
 # `map-setup`), so a shard is its checks plus a cache restore: about 25, 31 and 16 min.
+# 2026-12-01 (thread "Speed up CI"): the full run took 44-51 min, set by two jobs that ran their
+# steps one after another: `runs` (6 runtime-city runs of ~7 min, 43 min) and `quick` (174 checks,
+# 28-34 min, `meshq` 8 of them). A shard now has a part count: its steps go to that many jobs,
+# longest first, each to the job with the fewest seconds so far (STEP_SECONDS, measured on main's
+# run 46497669304 on 2026-11-30; a step not listed counts DEFAULT_STEP_SECONDS). Each extra job
+# costs about 1-2 runner minutes of setup and the checks' longest job is about 16 min.
 SMOKE_SHARDS = [
-    ("smoke", ["smoke"]),
-    ("smoke long", ["smokelong"]),
+    ("smoke", ["smoke"], 2),
+    ("smoke long", ["smokelong"], 2),
 ]
 FULL_SHARDS = SMOKE_SHARDS + [
-    ("landmarks", ["landmarks"]),
-    ("roads and drive", ["roads"]),
-    ("water", ["water"]),
-    ("drape and ground", ["ground"]),
-    ("runs", ["runs"]),
+    ("landmarks", ["landmarks"], 2),
+    ("roads and drive", ["roads"], 2),
+    ("water", ["water"], 1),
+    ("drape and ground", ["ground"], 2),
+    ("runs", ["runs"], 3),
 ]
+LANDMARK_SHARDS = SMOKE_SHARDS + [("landmarks", ["landmarks"], 2)]
+# The quick group's jobs.
+QUICK_PARTS = 3
+DEFAULT_STEP_SECONDS = 5
+STEP_SECONDS: dict[str, int] = {
+    # quick (15 s and over)
+    "architecture": 24, "barrierlook": 51, "boatrace": 30, "callcards": 49, "chairrace": 90, "devflags": 25,
+    "drift": 77, "drift-event": 22, "edge": 16, "fans": 15, "hud": 27, "jobplay": 54, "meshq": 471,
+    "packs": 17, "padel": 83, "placescripts": 108, "postpasses": 19, "racebench": 88, "raceline": 24,
+    "raceplanner": 18, "rivals": 25, "sites": 39, "tapczan": 15, "turntable": 15,
+    # the map groups split in parts
+    "finite": 929, "lanedrive": 528, "drift-quest": 436,
+    "landmarks": 940, "aviation": 514,
+    "drive": 750, "stuckspots": 467, "courts": 56, "lod2": 40, "roads": 19,
+    "chairs-run": 454, "drift-run": 426, "ram": 421, "teleport": 417, "plain": 417, "firstlife": 394,
+    # smoke (split since #1257's run: 27 min on a slow runner) and the groups in one job
+    "water": 668, "drape": 447, "ground": 520, "barrierpaths": 86, "colliders": 100, "drivelog": 78,
+    "panelstates": 104, "softthings": 112, "solids": 60, "water-prebuilt": 74,
+    "oldtowndrive": 40, "streamquit": 35,
+}
+
+
+def split(names: list[str], parts: int) -> list[list[str]]:
+    """`names` in `parts` lists of about equal seconds (longest first to the lightest list), each
+    in the given order; an empty list is dropped."""
+    secs = {n: STEP_SECONDS.get(n, DEFAULT_STEP_SECONDS) for n in names}
+    bins: list[tuple[int, list[str]]] = [(0, []) for _ in range(max(1, min(parts, len(names))))]
+    for n in sorted(names, key=lambda s: (-secs[s], s)):
+        i = min(range(len(bins)), key=lambda k: (bins[k][0], k))
+        bins[i] = (bins[i][0] + secs[n], bins[i][1] + [n])
+    order = {n: i for i, n in enumerate(names)}
+    return [sorted(b, key=order.get) for _t, b in bins if b]
+
+
+def expand(shards: list[tuple[str, list[str], int]], groups: dict[str, list[str]]) -> list[tuple[str, list[str]]]:
+    """(name, groups, parts) rows as (job name, steps) rows: "runs 1/3", "runs 2/3", ..."""
+    out = []
+    for name, gs, parts in shards:
+        pieces = split([s for g in gs for s in groups.get(g, [])], parts)
+        for i, piece in enumerate(pieces):
+            out.append((name if len(pieces) == 1 else "%s %d/%d" % (name, i + 1, len(pieces)), piece))
+    return out
 
 
 def matches(path: str, patterns: list[str]) -> bool:
@@ -186,18 +234,20 @@ def plan(tier: str) -> dict:
     groups = steps()
     shards: list[tuple[str, list[str]]] = []
     if tier == "code":
-        shards = [(name, [s for g in gs for s in groups[g]]) for name, gs in SMOKE_SHARDS]
+        shards = expand(SMOKE_SHARDS, groups)
     elif tier == "landmarks":
-        shards = [(name, [s for g in gs for s in groups[g]]) for name, gs in SMOKE_SHARDS] + [("landmarks", ["landmarks"])]
+        shards = expand(LANDMARK_SHARDS, groups)
     elif tier == "full":
-        shards = [(name, [s for g in gs for s in groups[g]]) for name, gs in FULL_SHARDS]
+        shards = expand(FULL_SHARDS, groups)
     quick = tier != "docs"
+    quick_rows = expand([("quick", ["quick"], QUICK_PARTS)], groups) if quick else []
     return {
         "tier": tier,
         "quick": quick,
         "quick_steps": ",".join(groups["quick"]) if quick else "",
-        "map": bool(shards),
         # Never empty: an empty matrix is an error even on a skipped job.
+        "quick_matrix": {"include": [{"part": n, "steps": ",".join(s)} for n, s in quick_rows] or [{"part": "none", "steps": ""}]},
+        "map": bool(shards),
         "matrix": {"include": [{"part": n, "steps": ",".join(s)} for n, s in shards] or [{"part": "none", "steps": ""}]},
     }
 
@@ -270,7 +320,7 @@ def check() -> int:
         print("ci_tier: FAIL: %s" % e)
         return 1
     names = [n for n, _g, _f in lines]
-    known_groups = {"quick", LOCAL} | {g for _, gs in FULL_SHARDS for g in gs}
+    known_groups = {"quick", LOCAL} | {g for _, gs, _p in FULL_SHARDS for g in gs}
     bad = sorted({g for _n, g, _f in lines} - known_groups)
     if bad:
         print("ci_tier: FAIL: unknown group(s) %s (known: %s)" % (", ".join(bad), ", ".join(sorted(known_groups))))
@@ -340,6 +390,22 @@ def selftest() -> int:
     if sorted(full) != sorted(listed):
         print("ci_tier selftest: FAIL: the full set's shards don't cover every map step once")
         failed += 1
+    for tier in ("code", "landmarks", "full"):
+        rows = plan(tier)["quick_matrix"]["include"]
+        got = [s for row in rows for s in row["steps"].split(",")]
+        if sorted(got) != sorted(steps()["quick"]) or len(rows) != QUICK_PARTS:
+            print("ci_tier selftest: FAIL: the quick jobs of %s don't cover every quick step once" % tier)
+            failed += 1
+    if plan("docs")["quick_matrix"]["include"] != [{"part": "none", "steps": ""}]:
+        print("ci_tier selftest: FAIL: a docs change gets quick jobs")
+        failed += 1
+    if split(["a", "b", "c"], 5) != [["a"], ["b"], ["c"]] or split([], 3) != []:
+        print("ci_tier selftest: FAIL: split() of fewer steps than parts")
+        failed += 1
+    unknown_secs = sorted(set(STEP_SECONDS) - {n for n, g, _f in step_lines() if g != LOCAL})
+    if unknown_secs:
+        print("ci_tier selftest: FAIL: STEP_SECONDS names steps CI doesn't run: " + ", ".join(unknown_secs))
+        failed += 1
     night = [s for row in nightly_plan()["matrix"]["include"] for s in row["steps"].split(",") if s]
     local = [n for n, g, _f in step_lines() if g == LOCAL]
     if sorted(night + list(NIGHTLY_SKIP)) != sorted(local):
@@ -373,14 +439,18 @@ def main() -> int:
     result = plan("full" if "--full" in args else tier_for(paths))
     print("tier: %s" % result["tier"])
     print("quick: %s" % ("yes" if result["quick"] else "no"))
+    for row in result["quick_matrix"]["include"]:
+        if row["steps"]:
+            print("%s (~%d min): %s" % (row["part"], sum(STEP_SECONDS.get(n, DEFAULT_STEP_SECONDS) for n in row["steps"].split(",")) / 60, row["steps"]))
     for row in result["matrix"]["include"]:
         if row["steps"]:
-            print("map (%s): %s" % (row["part"], row["steps"]))
+            print("map (%s, ~%d min): %s" % (row["part"], sum(STEP_SECONDS.get(n, DEFAULT_STEP_SECONDS) for n in row["steps"].split(",")) / 60, row["steps"]))
     if "--github-output" in args:
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
             out.write("tier=%s\n" % result["tier"])
             out.write("quick=%s\n" % str(result["quick"]).lower())
             out.write("quick_steps=%s\n" % result["quick_steps"])
+            out.write("quick_matrix=%s\n" % json.dumps(result["quick_matrix"]))
             out.write("map=%s\n" % str(result["map"]).lower())
             out.write("matrix=%s\n" % json.dumps(result["matrix"]))
     return 0
