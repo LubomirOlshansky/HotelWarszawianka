@@ -2913,7 +2913,7 @@ func _build_square() -> void:
 	for p: PackedVector2Array in pieces:
 		if p.size() >= 3 and not Geometry2D.is_polygon_clockwise(p):
 			_drape_cap(p, SQ_LIFT, SQ_PAVE)  # over the old service lane's asphalt
-	_sq_paving_detail(pieces)
+	# F 2026-12-01: the plain paving was right; the slab grid stays off (_sq_paving_detail kept for later).
 	_sq_edges(square_ring)
 	# The big lawn island: a raised granite edge, the lawn, five trees and six shrub clumps.
 	if island.size() >= 3:
