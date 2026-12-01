@@ -1,4 +1,4 @@
-- The cinema tour now shows a road route to Kino Atlantic and Kinoteka.
+- The cinema tour's Kino Atlantic and Kinoteka stops now sit on kerbs the route can reach, so the minimap draws a road line to them.
 
 ## Backlog
 
