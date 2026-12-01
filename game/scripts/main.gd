@@ -1780,6 +1780,7 @@ func _build_world() -> void:
 	# (the boat race's pill by the pontoon asks every frame). A run's end starts the message
 	# director's quiet time (TD-3).
 	activities.world_free = _world_free; activities.wallet = wallet  # wallet: the chapters' run marks
+	activities.world_block = _free_block  # PT-72: log the world gate that held a DEV start.
 	activities.finished = hud.messages.finished
 	# First hour, step 3: a friend's phone rang (first10.gd: one new friend at a time in the guide).
 	activities.rang = func(a: Activity) -> void:
@@ -3576,7 +3577,7 @@ func _free_block(ringing_ok := false, guide_ok := false) -> String:
 	if first10 != null and first10.friends_wait() and not guide_ok:
 		return "first-10 guide"
 	if not ringing_ok and not hud.offer_ok():  # spacing, settle, quiet; a call's gap: activity.gd `_ring_turn`
-		return "offers: a card was up lately, or a quest or a chase is on or just ended (messages.gd)"
+		return "HUD offer pacing (settle, spacing, quiet or quest/chase)"
 	# Any card on screen, and the rescue line's call just come to the context button (the director's
 	# `call_fresh`) unless `ringing_ok`; its card or run is the director's (`activities.busy` below).
 	if hud.cards_up() or (activities.call_fresh() and not ringing_ok):

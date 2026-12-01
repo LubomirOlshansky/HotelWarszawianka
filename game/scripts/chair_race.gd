@@ -21,9 +21,11 @@ extends "res://scripts/activity.gd"
 const Match := preload("res://scripts/chair_match.gd")
 const Sim := preload("res://scripts/chair_sim.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Messages := preload("res://scripts/messages.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 
 const STEERS := ["slide", "point"]
+const START_WAIT := 20.0
 
 var race_view: Match
 var sfx: Node
@@ -35,6 +37,9 @@ var _city_drawn := Callable()
 ## The test start's options (from the flag) and the session's wins.
 var _opts: Dictionary = {}
 var _wins := 0
+## PT-72: one DEV request can wait through a short blocker and a hidden HUD.
+var _pending_start := 0.0
+var _request_toast := ""
 
 
 func install(ctx: GameCtx) -> bool:
@@ -132,29 +137,56 @@ func joined(_ctx: GameCtx) -> void:
 				start())
 
 
-## The DEV page's CHAIRS: in only when the director says the player is free; not from the air.
+## PT-72: remember a busy DEV press after Settings closes so the player only needs to press once.
 func _ask_in() -> void:
 	if phase != Phase.IDLE:
 		return
-	var why := ""
-	if vehicle.is_valid() and bool(vehicle.call()[2]):
-		why = "refuse_air"
+	if _airborne():
+		_pending_start = 0.0
+		_request_toast = "refuse_air"
+		_log("refused: refuse_air")
 	elif not free_now.call():
-		why = "refuse_busy"
-	if why != "":
-		var w := Sim.ui(why)
-		hud.toast(str(w[0]), str(w[1]))
-		_log("refused: " + why)
+		_pending_start = START_WAIT
+		_request_toast = "start_queued"
+		_log("refused: refuse_busy (by %s), queued for %.0f s" % [start_blocker.call(), START_WAIT])
+	else:
+		start()
 		return
-	start()
+	_show_request_toast()
 
 
-## No call: the DEV page or the flag starts it.
-func _idle_tick(_dt: float) -> void:
-	pass
+## Check both the press and the queued start, since the player may take off while waiting.
+func _airborne() -> bool:
+	return vehicle.is_valid() and bool(vehicle.call()[2])
+
+
+## A DEV press is player feedback. Wait until the closed panel and the HUD let it be seen.
+func _show_request_toast() -> void:
+	if not hud.visible or hud.hush or hud.settings_open():
+		return
+	var words := Sim.ui(_request_toast)
+	hud.toast(str(words[0]), str(words[1]), Messages.ALERT)
+	_request_toast = ""
+
+
+## Let the director start the race on the first free tick, then forget an old request.
+func _idle_tick(dt: float) -> void:
+	if _pending_start > 0.0:
+		_pending_start = maxf(0.0, _pending_start - dt)
+		if _pending_start == 0.0:
+			_request_toast = ""
+			_log("queued start expired")
+		elif not _airborne() and free_now.call():
+			_log("queued start ready")
+			start()
+			return
+	if _request_toast != "":
+		_show_request_toast()
 
 
 func _begin() -> void:
+	_pending_start = 0.0
+	_request_toast = ""
 	_hud_was = hud.visible
 	hud.visible = false
 	if _car_body != null:

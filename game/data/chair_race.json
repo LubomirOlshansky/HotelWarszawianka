@@ -22,6 +22,7 @@
 		"again": ["JESZCZE RAZ", "AGAIN"],
 		"back": ["WRÓĆ", "BACK"],
 		"refuse_air": ["Najpierw wyląduj.", "Land first."],
+		"start_queued": ["Zaczniemy, jak skończysz.", "Starts when you're free."],
 		"refuse_busy": ["Najpierw skończ to, co trwa.", "Finish what is on first."]
 	},
 	"tracks": {
