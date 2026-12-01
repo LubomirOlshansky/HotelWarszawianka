@@ -2,6 +2,7 @@
 """Check the baked map data and the prebuilt city without opening Godot.
 
     python3 -I tools/check_map_data.py [--trees3d=N] [--pois=N] [--fresh]
+    python3 -I tools/check_map_data.py --inputs
 
 Checks game/map/centrum.json against the counts the last full bake produced (a re-bake
 that changes them must say so and update EXPECTED below in the same change), that the
@@ -21,6 +22,12 @@ doesn't match today's files is a WARN (stale: re-run, see docs/DEVELOPMENT.md "S
 there and match their inputs, 3 when either is missing or stale (tools/setup_map.sh
 --if-needed and tools/verify.sh use it).
 
+--inputs: no map needed. Follows game/tools/bake_city.gd through the scripts it reaches (res://
+paths, `extends`, class_name uses, comments left out) and fails when a reached script, or a
+res://data/ file a reached script names, is not a city input here and in bake_city.gd's
+CITY_INPUTS (2026-12-01: 26 scripts and 5 data files were missing, so a change to one of them,
+props.gd say, left the prebuilt city "fresh"). A change to a city input needs the usual re-bake.
+
 Prints one line per check: OK / WARN / FAIL. Exits 1 if any check fails.
 Reads only; writes nothing.
 """
@@ -28,6 +35,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -132,7 +140,17 @@ CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/lights.bin
                "scripts/pixel_font.gd", "scripts/index_pack.gd", "scripts/city_maps.gd",
                "tools/bake_city.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
                "scripts/city_barriers.gd", "scripts/facade_kit.gd", "scripts/panel_rule.gd",
-               "scripts/house_types.gd", "data/house_types.json"]
+               "scripts/house_types.gd", "data/house_types.json",
+               # 2026-12-01 (thread "Speed up CI"): the scripts the bake reaches that the list missed,
+               # and the data files they read; --inputs fails when another one is missing.
+               "scripts/edge_roadworks.gd", "scripts/first_scene.gd", "scripts/gpu_quirks.gd", "scripts/instance_buffers.gd",
+               "scripts/lang.gd", "scripts/load_yield.gd", "scripts/map_edge.gd", "scripts/night_look.gd",
+               "scripts/old_town_roofs.gd", "scripts/osm_roofs.gd", "scripts/place.gd", "scripts/powisle_houses.gd",
+               "scripts/props.gd", "scripts/rail_cut.gd", "scripts/rail_yard.gd", "scripts/ratusz_hub.gd",
+               "scripts/roof_dress.gd", "scripts/sector_streamer.gd", "scripts/small_buildings.gd", "scripts/spire_motion.gd",
+               "scripts/station_lines.gd", "scripts/tamka.gd", "scripts/tarasy_screen.gd", "scripts/tenement_trim.gd",
+               "scripts/trains.gd", "scripts/wall_marks.gd", "data/eastern_wall_shops.json", "data/photo_fronts.json",
+               "data/pkin_grounds.json", "data/road_objects.json", "data/wall_marks.json"]
 # TD-10 (2026-11-15): and every file of landmarks.gd's base chain, by name (bake_city.gd city_inputs).
 CITY_INPUT_DIRS = ["scripts/landmarks"]
 SETUP = "run tools/setup_map.sh"
@@ -143,6 +161,8 @@ GUGIK_DERIVED = ["lod2.bin", "lod2.json", "terrain.json"]
 
 def main() -> int:
     expected = dict(EXPECTED)
+    if "--inputs" in sys.argv[1:]:
+        return inputs_check()
     if "--fresh" in sys.argv[1:]:
         state = freshness()
         print("derived map files: %s" % state[1])
@@ -346,6 +366,99 @@ def city_inputs():
         if os.path.isdir(folder):
             out += [d + "/" + f for f in sorted(os.listdir(folder)) if f.endswith(".gd")]
     return out
+
+
+def gd_code(text):
+    """GDScript without its comments (a `#` outside a string to the line's end)."""
+    out = []
+    for line in text.splitlines():
+        quote, kept = None, []
+        for c in line:
+            if quote:
+                kept.append(c)
+                if c == quote:
+                    quote = None
+            elif c in "\"'":
+                quote = c
+                kept.append(c)
+            elif c == "#":
+                break
+            else:
+                kept.append(c)
+        out.append("".join(kept))
+    return "\n".join(out)
+
+
+def bake_reach(game=None):
+    """(scripts, data files) bake_city.gd reaches, as paths under game/: res:// .gd paths,
+    `extends "..."`, and class_name names used in code (strings and comments left out)."""
+    game = game or os.path.join(ROOT, "game")
+    names = {}
+    for folder, _dirs, files in os.walk(game):
+        if os.sep + "addons" in folder or os.sep + ".godot" in folder:
+            continue
+        for f in files:
+            if f.endswith(".gd"):
+                path = os.path.join(folder, f)
+                with open(path, encoding="utf-8") as fh:
+                    m = re.search(r"^class_name\s+(\w+)", fh.read(), re.M)
+                if m:
+                    names[m.group(1)] = os.path.relpath(path, game).replace(os.sep, "/")
+    seen, data, todo = set(), set(), ["tools/bake_city.gd"]
+    while todo:
+        rel = todo.pop()
+        path = os.path.join(game, rel)
+        if rel in seen or not os.path.isfile(path):
+            continue
+        seen.add(rel)
+        with open(path, encoding="utf-8") as fh:
+            code = gd_code(fh.read())
+        todo += re.findall(r"res://([\w/.-]+\.gd)\b", code)
+        data.update(re.findall(r"res://(data/[\w/.-]+\.json)\b", code))
+        for ext in re.findall(r'^extends\s+"([^"]+)"', code, re.M):
+            todo.append(os.path.normpath(os.path.join(os.path.dirname(rel), ext)).replace(os.sep, "/"))
+        bare = re.sub(r'"[^"\n]*"', '""', code)
+        todo += [names[w] for w in set(re.findall(r"\b[A-Z]\w*\b", bare)) if w in names]
+    return seen, data
+
+
+def gd_city_inputs():
+    """bake_city.gd's CITY_INPUTS and CITY_INPUT_DIRS, read from its source."""
+    with open(os.path.join(ROOT, "game", "tools", "bake_city.gd"), encoding="utf-8") as fh:
+        text = fh.read()
+    lists = []
+    for name in ("CITY_INPUTS", "CITY_INPUT_DIRS"):
+        m = re.search(r"^const %s := \[(.*?)\]" % name, text, re.M | re.S)
+        lists.append(re.findall(r'"([^"]+)"', gd_code(m.group(1))) if m else [])
+    return lists
+
+
+def inputs_check():
+    """--inputs: every script and data file the bake reaches is a city input, in both lists."""
+    scripts, data = bake_reach()
+    gd_inputs, gd_dirs = gd_city_inputs()
+    listed = set(city_inputs())
+    failed = 0
+    if (gd_inputs, gd_dirs) != (CITY_INPUTS, CITY_INPUT_DIRS):
+        only_py = sorted(set(CITY_INPUTS + CITY_INPUT_DIRS) - set(gd_inputs + gd_dirs))
+        only_gd = sorted(set(gd_inputs + gd_dirs) - set(CITY_INPUTS + CITY_INPUT_DIRS))
+        print("check_map_data: FAIL: CITY_INPUTS differ between tools/check_map_data.py and game/tools/"
+              "bake_city.gd (only here: %s; only there: %s; or the order)" % (", ".join(only_py) or "-", ", ".join(only_gd) or "-"))
+        failed += 1
+    missing = sorted((scripts | data) - listed)
+    if missing:
+        print("check_map_data: FAIL: the bake reaches %d file(s) that are not city inputs (add them to "
+              "CITY_INPUTS in tools/check_map_data.py and game/tools/bake_city.gd, then re-bake): %s"
+              % (len(missing), ", ".join(missing)))
+        failed += 1
+    gone = sorted(p for p in listed if not os.path.isfile(os.path.join(ROOT, "game", p)) and not p.startswith("map/"))
+    if gone:
+        print("check_map_data: FAIL: city inputs that don't exist: " + ", ".join(gone))
+        failed += 1
+    if not failed:
+        print("check_map_data: OK (the bake reaches %d scripts and %d data files, all %d city inputs)"
+              % (len(scripts), len(data), len(listed)))
+    return 1 if failed else 0
 
 
 def gugik_missing():

@@ -39,6 +39,8 @@
 # quest's ring from 30-90 km/h and holds for the quest's hold, never touches a car passing or driving
 # away, lets BRAKE reverse out; the quests share the ring and "stopped" (no map; CI too).
 # `spec` runs tools/check_spec.py (LANDMARKS 0.4): the landmark specs are complete.
+# `cityinputs` runs tools/check_map_data.py --inputs (2026-12-01): every script and data file the city
+# bake reaches is a city input in both lists, so a change to one makes the prebuilt city stale; no map.
 # `pois` runs tools/check_pois.py (content POIs, 2026-10-31): the baked corner shops, metro
 # entrances, bike docks, Leżaks and zones (Q1-Q6: none on the carriageway, a crossing, a kerb ramp,
 # in anything solid or off the map; the density, the egg zone, the odd shares).
@@ -1522,6 +1524,16 @@ for s in $want; do
 			case $code in
 				0) row PASS "uikit" $secs "check_ui_kit: OK · $counts" ;;
 				*) row FAIL "uikit" $secs "$(grep '^check_ui_kit: ' $logs/uikit.log | tail -1) · $counts ($logs/uikit.log)" ;;
+			esac ;;
+		# The prebuilt city's inputs (2026-12-01): bake_city.gd's reach is all listed (~0.2 s, no map).
+		cityinputs)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_map_data.py --inputs > $logs/cityinputs.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "cityinputs" $secs "$(grep -m1 '^check_map_data: OK' $logs/cityinputs.log)" ;;
+				*) row FAIL "cityinputs" $secs "$(grep -m1 '^check_map_data: FAIL' $logs/cityinputs.log | cut -c1-200) ($logs/cityinputs.log)" ;;
 			esac ;;
 		# Landmark specs (LANDMARKS 0.4): every docs/landmarks/specs/*.md has all eight sections, a
 		# detail level, a triangle budget and a filled parts table (tools/check_spec.py; ~0.1 s).
