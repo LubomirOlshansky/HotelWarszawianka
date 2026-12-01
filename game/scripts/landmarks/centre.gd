@@ -2400,6 +2400,8 @@ const ROT_PLAZA_POLY := [Vector2(-835.0, 369.0), Vector2(-812.0, 360.0), Vector2
 		Vector2(-769.0, 411.0), Vector2(-801.0, 411.5), Vector2(-821.0, 401.0), Vector2(-837.0, 383.0)]
 const ROT_PLAZA_BAND := Color("#55585b")
 const ROT_PLAZA_STEP := 4.8
+const ROT_PLAZA_STONE := Color("#c4c4bf")  # the light granite between the bands
+const ROT_PLAZA_LIFT := 0.18  # over the pavements round it, so nothing pokes through the floor
 const ROT_BOLLARDS := [Vector2(-804.0, 410.6), Vector2(-768.0, 410.2)]
 
 
@@ -2414,6 +2416,33 @@ func _rot_plaza(c: Vector2, r: float) -> void:
 	var u := Vector2.from_angle(deg_to_rad(65.0))
 	var v := Vector2(-u.y, u.x)
 	_mode = M_STONE
+	# F 2026-12-01: the bands lay on the bare ground and broke up where the pavements stand higher;
+	# one granite floor over the whole plaza now carries them, so the grid reads whole as in the photos.
+	var floor_pieces: Array = [plaza]
+	for h: PackedVector2Array in holes:
+		var hc := _centre(h)
+		var dir := (hc - _centre(plaza)).normalized()
+		if dir == Vector2.ZERO:
+			dir = Vector2.RIGHT
+		var sd := Vector2(-dir.y, dir.x) * 0.01
+		var slit := PackedVector2Array([hc - sd, hc + dir * 200.0 - sd, hc + dir * 200.0 + sd, hc + sd])
+		if Geometry2D.is_polygon_clockwise(slit):
+			slit.reverse()
+		var hp := h.duplicate()
+		if Geometry2D.is_polygon_clockwise(hp):
+			hp.reverse()
+		var next: Array = []
+		for fp: PackedVector2Array in floor_pieces:
+			for k: PackedVector2Array in Geometry2D.clip_polygons(fp, slit):
+				if Geometry2D.is_polygon_clockwise(k):
+					continue
+				for q: PackedVector2Array in Geometry2D.clip_polygons(k, hp):
+					if not Geometry2D.is_polygon_clockwise(q):
+						next.append(q)
+		floor_pieces = next
+	for fp: PackedVector2Array in floor_pieces:
+		if fp.size() >= 3:
+			_drape_cap(fp, ROT_PLAZA_LIFT, ROT_PLAZA_STONE)
 	for dir: Vector2 in [u, v]:
 		var across := Vector2(-dir.y, dir.x)
 		for k in range(-14, 15):
@@ -2431,7 +2460,7 @@ func _rot_plaza(c: Vector2, r: float) -> void:
 					continue  # the clip can hand back one piece twice
 				seen[key] = true
 				# The second direction 3 cm over the first: no z-fight where the bands cross.
-				_rot_band(ln[0], ln[ln.size() - 1], 0.45, 0.06 if dir == u else 0.09)
+				_rot_band(ln[0], ln[ln.size() - 1], 0.45, ROT_PLAZA_LIFT + (0.03 if dir == u else 0.05))
 	# The bollards: black posts every 1.8 m.
 	var a: Vector2 = ROT_BOLLARDS[0]
 	var b: Vector2 = ROT_BOLLARDS[1]
