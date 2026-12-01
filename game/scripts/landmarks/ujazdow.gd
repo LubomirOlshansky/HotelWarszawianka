@@ -6055,3 +6055,262 @@ func _breslauer_pitch(a: Vector3, b: Vector3, c: Vector3, d: Vector3, colour: Co
 	var uv := Vector2(-1.0, -1.0)
 	_tri(a, b, c, n0 if n0.y > 0.0 else -n0, colour, uv, uv, uv, -1.0)
 	_tri(a, c, d, n1 if n1.y > 0.0 else -n1, colour, uv, uv, uv, -1.0)
+
+
+# --- Torwar II (docs/landmarks/specs/torwar2.md) --------------------------------------------
+
+const TORWAR2_WALL := Color("#c4c2b9")
+const TORWAR2_BASE := Color("#a06353")
+const TORWAR2_HALL := Color("#565964")
+const TORWAR2_ROOF := Color("#a35f62")
+const TORWAR2_DECK := Color("#99575a")
+const TORWAR2_MONITOR := Color("#4e5b69")
+const TORWAR2_FRAME := Color("#41536b")
+const TORWAR2_GLASS := Color("#738291")
+const TORWAR2_RIM_HEIGHT := 9.1
+const TORWAR2_RIDGE_U := 34.6
+
+
+## The ground shell follows the named outline. The red deck wraps three sides of the tall rink.
+func _build_torwar2(site: Dictionary) -> void:
+	var ring: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(ring)
+	_mode = M_STONE
+	kit_front(ring[0], ring[1])
+	var ledge := _g + 5.2
+	var base := _g + 3.2
+	var rim := _g + TORWAR2_RIM_HEIGHT
+	var upper := ring.duplicate()
+	# The eastern part of the south base projects past the upper face.
+	upper[5] = _w(_local(ring[6]).x, _local(ring[4]).y)
+	for i in ring.size():
+		var next := (i + 1) % ring.size()
+		var hall_edge := i in [0, 1, 13]
+		var out := _out(ring, ring[i], ring[next])
+		_wall(ring[i], ring[next], _g - 0.8, base, out,
+				TORWAR2_HALL if hall_edge else TORWAR2_BASE)
+		_wall(ring[i], ring[next], base, ledge, out, TORWAR2_HALL if hall_edge else TORWAR2_WALL)
+		_wall(upper[i], upper[next], ledge, rim, _out(upper, upper[i], upper[next]),
+				TORWAR2_HALL if hall_edge else TORWAR2_WALL)
+	_cap(PackedVector2Array([ring[4], ring[5], ring[6], upper[5]]), ledge, TORWAR2_DECK)
+	var southwest := _w(0.58, 41.9)
+	var southeast := _w(69.32, 41.9)
+	var deck := PackedVector2Array([ring[13], ring[12], ring[11], ring[10], ring[9], ring[8],
+			ring[7], ring[6], upper[5], ring[4], ring[3], ring[2], southeast, southwest])
+	_cap(deck, rim, TORWAR2_DECK)
+	_torwar2_hall(PackedVector2Array([ring[0], _w(TORWAR2_RIDGE_U, 0.0), ring[1],
+			southeast, _w(TORWAR2_RIDGE_U, 41.9), southwest]))
+	_torwar2_skylight()
+	for at: Vector3 in [Vector3(-8.25, 19.0, 0.85), Vector3(-7.55, 30.0, 0.38),
+			Vector3(10.5, 44.26, 0.65), Vector3(20.3, 45.47, 0.48), Vector3(38.9, 44.4, 0.66),
+			Vector3(71.8, 23.0, 0.74), Vector3(72.9, 25.6, 1.26), Vector3(72.0, 28.3, 0.95)]:
+		kit_chimney(at.x, at.y, rim - 0.02, at.z, Color("#88888a"), 1.1)
+	_collide(ring)
+	pocket_rings.append(ring)
+	_torwar2_access()
+	_torwar2_south(ring, upper)
+	_torwar2_returns(ring)
+
+
+## The two broad planes rise gently southward as well as towards the ridge.
+func _torwar2_roof_point(plan: Vector2) -> Vector3:
+	var at := _local(plan)
+	var across := 0.55 * (1.0 - absf(at.x - TORWAR2_RIDGE_U) / 36.0)
+	return Vector3(plan.x, _g + 13.3 + at.y * 0.05 + across, plan.y)
+
+
+func _torwar2_hall(walls: PackedVector2Array) -> void:
+	var roof_plan := _lpoly([[-1.55, -0.7], [TORWAR2_RIDGE_U, -0.7], [71.9, -0.7],
+			[71.9, 43.0], [TORWAR2_RIDGE_U, 43.0], [-1.55, 43.0]])
+	var eaves := PackedVector3Array()
+	for at: Vector2 in roof_plan:
+		eaves.append(_torwar2_roof_point(at))
+	var rim := _g + TORWAR2_RIM_HEIGHT
+	for i in walls.size():
+		var next := (i + 1) % walls.size()
+		var a := walls[i]
+		var b := walls[next]
+		var top_a := _torwar2_roof_point(a) - Vector3.UP * 0.26
+		var top_b := _torwar2_roof_point(b) - Vector3.UP * 0.26
+		var out := _out(walls, a, b)
+		_quad(Vector3(a.x, rim, a.y), Vector3(b.x, rim, b.y), top_b, top_a,
+				Vector3(out.x, 0.0, out.y), TORWAR2_HALL)
+		var lip_a := eaves[i] - Vector3.UP * 0.23
+		var lip_b := eaves[next] - Vector3.UP * 0.23
+		_quad(top_a, top_b, lip_b, lip_a, Vector3.DOWN, TORWAR2_HALL.darkened(0.28))
+		var edge_out := _out(roof_plan, roof_plan[i], roof_plan[next])
+		_quad(lip_a, lip_b, eaves[next], eaves[i], Vector3(edge_out.x, 0.0, edge_out.y), TORWAR2_ROOF.darkened(0.23))
+	for i in 2:
+		var a := eaves[i]
+		var b := eaves[i + 1]
+		var c := eaves[4 - i]
+		var d := eaves[5 - i]
+		var colour := TORWAR2_ROOF if i == 0 else TORWAR2_ROOF.darkened(0.035)
+		_quad(a, b, c, d, (c - a).cross(b - a).normalized(), colour)
+
+
+## One low pitched roof monitor, with its ends clear of the main eaves.
+func _torwar2_skylight() -> void:
+	var north := 4.5
+	var south := 35.5
+	var west := TORWAR2_RIDGE_U - 2.25
+	var east := TORWAR2_RIDGE_U + 2.25
+	var curb := _lpoly([[west, north], [east, north], [east, south], [west, south]])
+	var cap := PackedVector3Array()
+	for at: Vector2 in curb:
+		cap.append(_torwar2_roof_point(at) + Vector3.UP * 0.40)
+	for i in curb.size():
+		var next := (i + 1) % curb.size()
+		var out := _out(curb, curb[i], curb[next])
+		_quad(cap[i] - Vector3.UP * 0.54, cap[next] - Vector3.UP * 0.54, cap[next], cap[i],
+				Vector3(out.x, 0.0, out.y), TORWAR2_MONITOR)
+	var apex_north := _torwar2_roof_point(_w(TORWAR2_RIDGE_U, north)) + Vector3.UP * 1.9
+	var apex_south := _torwar2_roof_point(_w(TORWAR2_RIDGE_U, south)) + Vector3.UP * 1.9
+	var cross := Vector3(_b.x, 0.0, _b.y)
+	var uv := Vector2(-1.0, -1.0)
+	_tri(cap[0], cap[1], apex_north, -cross, TORWAR2_MONITOR, uv, uv, uv, -1.0)
+	_tri(cap[3], cap[2], apex_south, cross, TORWAR2_MONITOR, uv, uv, uv, -1.0)
+	var west_normal := (apex_south - cap[0]).cross(apex_north - cap[0]).normalized()
+	var east_normal := (cap[2] - apex_north).cross(cap[1] - apex_north).normalized()
+	for i in 8:
+		var t := float(i) / 8.0
+		var next := float(i + 1) / 8.0
+		var a := apex_north.lerp(apex_south, t)
+		var b := apex_north.lerp(apex_south, next)
+		var colour := TORWAR2_MONITOR.lightened(0.055) if i % 2 == 0 else TORWAR2_MONITOR
+		_quad(cap[0].lerp(cap[3], t), a, b, cap[0].lerp(cap[3], next), west_normal, colour)
+		_quad(a, cap[1].lerp(cap[2], t), cap[1].lerp(cap[2], next), b, east_normal, colour)
+
+
+## The stair runs between the pale side walls to the covered upper landing.
+func _torwar2_access() -> void:
+	var stair := _lrect(Rect2(21.5, 48.05, 11.0, 5.1))
+	var foot := _g - 0.8
+	var landing := _g + 4.3
+	var heights := [_g + 0.25, landing, landing, _g + 0.25]
+	var top := PackedVector3Array()
+	for i in stair.size():
+		top.append(Vector3(stair[i].x, heights[i], stair[i].y))
+	for i in stair.size():
+		if i == 1:
+			continue  # this end meets the landing block
+		var next := (i + 1) % stair.size()
+		var out := _out(stair, stair[i], stair[next])
+		_quad(Vector3(stair[i].x, foot, stair[i].y), Vector3(stair[next].x, foot, stair[next].y),
+				top[next], top[i], Vector3(out.x, 0.0, out.y), TORWAR2_WALL)
+	var rise_normal := Vector3(-_a.x, 0.0, -_a.y)
+	var steps := 22
+	for i in steps:
+		var from := float(i) / steps
+		var to := float(i + 1) / steps
+		var left := top[0].lerp(top[1], from)
+		var right := top[3].lerp(top[2], from)
+		var next_left := top[0].lerp(top[1], to)
+		var next_right := top[3].lerp(top[2], to)
+		var tread_left := Vector3(next_left.x, left.y, next_left.z)
+		var tread_right := Vector3(next_right.x, right.y, next_right.z)
+		_quad(left, tread_left, tread_right, right, Vector3.UP, TORWAR2_BASE)
+		if i + 1 < steps:  # the landing block already closes the top riser
+			_quad(tread_left, next_left, next_right, tread_right, rise_normal, TORWAR2_BASE.darkened(0.25))
+	var platform := _lrect(Rect2(32.5, 48.05, 5.6, 5.1))
+	_prism(platform, foot, landing, TORWAR2_WALL, TORWAR2_BASE)
+	_collide_span(stair, foot, landing)
+	_collide_span(platform, foot, landing)
+	var canopy := _lrect(Rect2(32.2, 47.8, 6.2, 6.0))
+	_prism(canopy, _g + 6.73, _g + 7.0, TORWAR2_MONITOR, Color.TRANSPARENT)
+	_soffit(canopy, _g + 6.73, TORWAR2_MONITOR)
+	for i in 6:
+		var strip := _lrect(Rect2(32.2, 47.8 + float(i), 6.2, 1.0))
+		_cap(strip, _g + 7.0, Color("#8999a9") if i % 2 == 0 else Color("#798996"))
+	var metal := Color("#784d48")
+	var rail_v := 52.99
+	for u: float in [21.68, 23.45, 25.25, 27.05, 28.85, 30.65, 32.5, 34.9, 37.9]:
+		var y := lerpf(heights[0], landing, clampf((u - 21.5) / 11.0, 0.0, 1.0))
+		var p := _w(u, rail_v)
+		_beam(Vector3(p.x, y - 0.09, p.y), Vector3(p.x, y + 0.86, p.y), 0.09, metal, false)
+	var start := _w(21.68, rail_v)
+	var corner := _w(32.5, rail_v)
+	var end := _w(37.9, rail_v)
+	var rail_top := landing + 0.86
+	_beam(Vector3(start.x, heights[0] + 0.93, start.y), Vector3(corner.x, rail_top, corner.y), 0.14, metal, false)
+	_beam(Vector3(corner.x, rail_top, corner.y), Vector3(end.x, rail_top, end.y), 0.14, metal, false)
+	for u: float in [32.64, 37.94]:
+		var p := _w(u, 52.73)
+		_beam(Vector3(p.x, landing - 0.04, p.y), Vector3(p.x, _g + 6.79, p.y), 0.19, TORWAR2_FRAME, false)
+
+
+## Follow the steps in the south wall so the pale upper row reads across the entrance break.
+func _torwar2_south(ring: PackedVector2Array, upper: PackedVector2Array) -> void:
+	var g := _g
+	var rim := g + TORWAR2_RIM_HEIGHT
+	var width := kit_front(ring[11], ring[9])
+	kit_face(0.045)
+	kit_night("public_dark", TORWAR2_RIM_HEIGHT)
+	kit_casements(kit_rhythm(0.42, width - 0.48, [-1.8, 1, 1, 1]), [g + 5.78],
+			1.60, 0.83, TORWAR2_FRAME, TORWAR2_GLASS, Bars.MULLION)
+	for u: float in kit_rhythm(0.25, width - 0.22, [1, 1, 1]):
+		kit_gateway(u, g - 0.06, 2.72, 1.85, TORWAR2_HALL, false)
+	kit_shade(0.18, width - 0.18, rim, 0.34, TORWAR2_WALL)
+
+	width = kit_front(ring[8], ring[7])
+	kit_night("public_dark", TORWAR2_RIM_HEIGHT)
+	var bays := kit_rhythm(0.32, width - 0.27, [0.8, 0.8, -0.46, 1, 1, 1, 1, -0.9, 1, -2.3])
+	kit_casements(bays, [g + 5.74], 1.52, 0.74, TORWAR2_FRAME, TORWAR2_GLASS, Bars.MULLION)
+	kit_casements(bays.slice(0, 5), [g + 1.32], 1.22, 0.58, TORWAR2_FRAME, TORWAR2_GLASS, Bars.NONE, false)
+	for u: float in [(bays[1] + bays[2]) * 0.5, (bays[5] + bays[6]) * 0.5]:
+		kit_lesenes(u, u, g + 0.08, rim - 0.40, 1, TORWAR2_HALL, 0.20)
+	kit_shade(0.06, width - 0.06, rim, 0.34, TORWAR2_WALL)
+
+	width = kit_front(ring[7], ring[6])
+	kit_night("public_dark", TORWAR2_RIM_HEIGHT)
+	kit_shopfront(1.66, g + 4.29, g + 6.55, 1.42, TORWAR2_FRAME, TORWAR2_GLASS, TORWAR2_WALL)
+	bays = kit_rhythm(0.0, width - 0.18, [-2.45, 0.55, 0.55, 0.55, -0.68, 1, 1, -0.26])
+	kit_casements(bays.slice(0, 3), [g + 6.62], 0.72, 0.47, TORWAR2_FRAME, TORWAR2_GLASS, Bars.NONE, false)
+	kit_casements(bays.slice(3), [g + 5.71], 1.77, 0.76, TORWAR2_FRAME, TORWAR2_GLASS, Bars.MULLION)
+	kit_casements(bays.slice(3), [g + 1.16], 1.35, 0.61, TORWAR2_FRAME, TORWAR2_GLASS, Bars.NONE, false)
+	var joint := (bays[2] + bays[3]) * 0.5
+	kit_lesenes(joint, joint, g + 0.07, rim - 0.40, 1, TORWAR2_HALL, 0.22)
+	kit_shade(0.06, width - 0.06, rim, 0.34, TORWAR2_WALL)
+
+	width = kit_front(upper[5], upper[4])
+	kit_night("public_dark", TORWAR2_RIM_HEIGHT)
+	bays = kit_rhythm(0.38, width - 0.35, [1, 1, -0.65, 1, 1, 1, 1])
+	kit_casements(bays, [g + 6.42], 1.51, 0.82, TORWAR2_FRAME, TORWAR2_GLASS, Bars.MULLION)
+	kit_shade(0.10, width - 0.10, rim, 0.34, TORWAR2_WALL)
+
+	width = kit_front(ring[6], ring[5])
+	kit_night("public_dark", 5.2)
+	var doors := kit_rhythm(1.08, 5.38, [1, 1, 1])
+	kit_lesenes(0.94, 5.52, g + 0.03, g + 3.18, 1, TORWAR2_FRAME, 4.58)
+	for u: float in doors:
+		kit_lobby(u - 0.62, u + 0.62, 2.97, Color("#a49b8b"), true)
+	kit_shade(0.11, width - 0.12, g + 5.19, 0.40, TORWAR2_WALL)
+	bays = kit_rhythm(5.74, width - 0.4, [1, 0.8, -0.6, 1, 1, 1])
+	kit_casements(bays, [g + 1.28], 1.40, 0.71, TORWAR2_FRAME, TORWAR2_GLASS, Bars.NONE)
+
+
+## The service wings have their own rhythms. The high rear wall is blind.
+func _torwar2_returns(ring: PackedVector2Array) -> void:
+	var g := _g
+	var rim := g + TORWAR2_RIM_HEIGHT
+	var width := kit_front(ring[12], ring[11])
+	kit_night("public_dark", TORWAR2_RIM_HEIGHT)
+	var bays := kit_rhythm(0.55, width - 0.55, [1, 1, 1, 1, -0.6, 1, 1, 1, -1.6, 1, 1, 1])
+	kit_casements(bays, [g + 5.67], 1.43, 0.71, TORWAR2_FRAME, TORWAR2_GLASS, Bars.NONE)
+	kit_casements([bays[0], bays[3], bays[5], bays[8]], [g + 1.41],
+			1.25, 0.62, TORWAR2_FRAME, TORWAR2_GLASS, Bars.NONE, false)
+	var door := (bays[6] + bays[7]) * 0.5
+	kit_door(door, g + 0.05, 3.01, 0.88, TORWAR2_HALL, TORWAR2_FRAME)
+	kit_casement(door, g + 4.96, 2.7, 0.82, TORWAR2_FRAME, TORWAR2_GLASS, Bars.MULLION, false)
+	kit_shade(0.10, width - 0.1, rim, 0.34, TORWAR2_WALL)
+
+	width = kit_front(ring[4], ring[3])
+	kit_night("public_dark", TORWAR2_RIM_HEIGHT)
+	bays = kit_rhythm(0.58, width - 0.62, [1, 1, 1, -1.5, 1, 1, 1, 1])
+	kit_casements(bays, [g + 5.63], 1.55, 0.75, TORWAR2_FRAME, TORWAR2_GLASS, Bars.NONE)
+	kit_casements([bays[0], bays[4], bays[6]], [g + 1.45],
+			1.27, 0.66, TORWAR2_FRAME, TORWAR2_GLASS, Bars.NONE, false)
+	door = (bays[2] + bays[3]) * 0.5
+	kit_door(door, g + 0.05, 3.0, 0.91, TORWAR2_HALL, Color("#456276"))
+	kit_casement(door, g + 4.83, 2.85, 0.92, TORWAR2_FRAME, TORWAR2_GLASS, Bars.MULLION, false)
+	kit_shade(0.10, width - 0.1, rim, 0.34, TORWAR2_WALL)

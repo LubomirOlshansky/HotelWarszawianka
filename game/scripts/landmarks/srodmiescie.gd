@@ -9877,6 +9877,200 @@ func _nautilus_tower_elevations(tower: PackedVector2Array, upper: PackedVector2A
 	kit_ribbon(0.4, width - 0.4, _g + 5.3, 1.45, 2.2, NAUTILUS_FRAME, NAUTILUS_GLASS)
 
 
+# --- Ministerstwo Funduszy i Polityki Regionalnej (docs/landmarks/specs/min_funduszy.md) --------
+
+const MIN_FUNDUSZY_ORIGIN := Vector2(-341.3, 558.4)
+const MIN_FUNDUSZY_AXIS := Vector2(0.9511, -0.3090)
+const MIN_FUNDUSZY_WALL := Color("#cfd2d2")
+const MIN_FUNDUSZY_ROOF := Color("#bcc2c5")
+const MIN_FUNDUSZY_BASE := Color("#959b9d")
+const MIN_FUNDUSZY_FRAME := Color("#e8e7df")
+const MIN_FUNDUSZY_GLASS := Color("#667780")
+const MIN_FUNDUSZY_SOUTH := [4, 6, 8, 10, 12, 14, 16]
+const MIN_FUNDUSZY_ARCADES := [6, 10, 14]
+
+
+func _build_min_funduszy(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(MIN_FUNDUSZY_ORIGIN, MIN_FUNDUSZY_ORIGIN + MIN_FUNDUSZY_AXIS)
+	var foot := _g - 0.85
+	var deck := _g + 25.7
+	var west_bridge := _g + 27.1
+	var east_bridge := _g + 22.2
+	var roof := MIN_FUNDUSZY_ROOF
+	var raised_roof := roof.lightened(0.20)
+	var court_wall := MIN_FUNDUSZY_WALL.lightened(0.12)
+	# Żurawia is straight. Four broad projections interrupt the Wspólna wall.
+	var outer := _lpoly([[-1.0, 0.2], [105.3, 0.2], [106.0, 58.0], [104.0, 58.0],
+		[104.0, 60.8], [95.0, 60.8], [95.0, 57.6], [72.6, 57.6], [72.6, 60.9],
+		[63.5, 60.9], [63.5, 57.6], [41.4, 57.6], [41.4, 60.9], [32.4, 60.9],
+		[32.4, 57.6], [10.1, 57.6], [10.1, 61.0], [0.3, 61.0], [0.3, 57.7], [-1.0, 57.7]])
+	# One opening in the perimeter deck. The two bridges within it have independent roofs.
+	var opening := _lpoly([[13.0, 14.6], [42.4, 14.6], [42.4, 16.6], [62.2, 16.6],
+		[62.2, 14.6], [94.5, 14.6], [94.5, 45.3], [13.0, 45.3]])
+	_cap_holes(outer, [opening], deck, roof)
+	var courts := [_lrect(Rect2(13.0, 14.6, 17.4, 30.7)), _lrect(Rect2(42.4, 16.6, 19.8, 28.7)),
+		_lrect(Rect2(74.9, 14.6, 19.6, 30.7))]
+	var tops := [[deck, west_bridge, deck, deck], [deck, east_bridge, deck, west_bridge],
+		[deck, deck, deck, east_bridge]]
+	for c in courts.size():
+		var ring: PackedVector2Array = courts[c]
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			_wall(a, b, foot, tops[c][i], -_out(ring, a, b), court_wall)
+		_collide(ring)
+
+	_cap(_lrect(Rect2(30.4, 14.6, 12.0, 30.7)), west_bridge, raised_roof)
+	_wall(_w(30.4, 14.6), _w(42.4, 14.6), deck, west_bridge, -_b, court_wall)
+	_wall(_w(30.4, 45.3), _w(42.4, 45.3), deck, west_bridge, _b, court_wall)
+	_wall(_w(42.4, 14.6), _w(42.4, 16.6), deck, west_bridge, _a, court_wall)
+	var lower_roof := roof.darkened(0.07)
+	_cap(_lrect(Rect2(62.2, 14.6, 12.7, 30.7)), east_bridge, lower_roof)
+	_wall(_w(62.2, 14.6), _w(74.9, 14.6), east_bridge, deck, _b, court_wall)
+	_wall(_w(62.2, 45.3), _w(74.9, 45.3), east_bridge, deck, -_b, court_wall)
+	_wall(_w(62.2, 14.6), _w(62.2, 16.6), east_bridge, deck, _a, court_wall)
+	_frustum(_lrect(Rect2(66.1, 14.65, 4.7, 30.6)), east_bridge,
+			_lrect(Rect2(67.5, 14.95, 1.7, 30.0)), _g + 26.0, lower_roof, roof.darkened(0.17))
+
+	# The shallow raised band follows the outside roof while the court rims stay lower.
+	var ridge := _lrect(Rect2(4.5, 4.6, 96.0, 50.3))
+	var inset := _lrect(Rect2(8.7, 10.1, 87.0, 39.6))
+	var ridge_top := _g + 27.0
+	var ridge_side := roof.darkened(0.18)
+	_prism(ridge, deck, ridge_top, ridge_side, Color.TRANSPARENT)
+	for i in inset.size():
+		var a := inset[i]
+		var b := inset[(i + 1) % inset.size()]
+		_wall(a, b, deck, ridge_top, -_out(inset, a, b), ridge_side)
+	_cap_holes(ridge, [inset], ridge_top, raised_roof)
+
+	# Roof housings read as a cluster along the south rim and smaller masses to the north.
+	_lbox(62.7, 47.5, 13.0, 1.55, deck, _g + 27.4, ridge_side)
+	_lbox(56.2, 47.5, 3.1, 1.05, _g + 27.4, _g + 29.1, roof.darkened(0.15))
+	_lbox(73.9, 47.5, 1.05, 0.95, _g + 27.4, _g + 28.6, roof)
+	_lbox(67.7, 7.7, 1.65, 1.45, ridge_top, _g + 28.7, roof)
+	_lbox(33.1, 19.8, 0.9, 1.45, west_bridge, _g + 28.5, ridge_side)
+	_lbox(39.5, 30.8, 1.0, 1.5, west_bridge, _g + 28.2, roof)
+	kit_ledge_ring(outer, deck - 0.30, 0.30, MIN_FUNDUSZY_WALL.lightened(0.18), 0.27)
+	_min_funduszy_fronts(outer, foot, deck)
+	for c in courts.size():
+		var ring: PackedVector2Array = courts[c]
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			var width := kit_front_out(a, b, -_out(ring, a, b))
+			var height: float = tops[c][i] - _g
+			kit_night("office_rows", height)
+			var rows := [_g + 10.2, _g + 14.25, _g + 18.3]
+			if height > 24.0:
+				rows.append(_g + 22.6)
+			kit_panes(_spread(1.0, width - 1.0, roundi(width / 5.5)), rows,
+					1.05, 1.65, MIN_FUNDUSZY_GLASS.lightened(0.05))
+
+
+## The three Wspólna arcades recess the base while the upper ranges follow the signed outline.
+func _min_funduszy_fronts(outer: PackedVector2Array, foot: float, deck: float) -> void:
+	var collision := PackedVector2Array()
+	var head := _g + 5.15
+	for i in outer.size():
+		var a := outer[i]
+		var b := outer[(i + 1) % outer.size()]
+		var out := _out(outer, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_night("office_rows", deck - _g)
+		var inset := i in MIN_FUNDUSZY_ARCADES
+		collision.append(a)
+		if inset:
+			const DEPTH := 1.65
+			collision.append(a - out * DEPTH)
+			collision.append(b - out * DEPTH)
+			_min_funduszy_portico(width, foot, head, DEPTH, i == 10)
+		else:
+			_wall(a, b, foot, head, out, MIN_FUNDUSZY_BASE)
+		_wall(a, b, head, deck, out, MIN_FUNDUSZY_WALL)
+		var bays := _min_funduszy_rhythm(i, width)
+		if bays.is_empty():
+			continue
+		var south := i in MIN_FUNDUSZY_SOUTH
+		var half := clampf(width / float(bays.size()) * 0.23, 0.36, 0.83)
+		var frame := MIN_FUNDUSZY_FRAME
+		var glass := MIN_FUNDUSZY_GLASS
+		var surround := MIN_FUNDUSZY_WALL.darkened(0.19) if inset else Color.TRANSPARENT
+		kit_casements(bays, [_g + 6.1], 2.85, half, frame, glass,
+				Bars.MULLION if south else Bars.NONE, false, surround)
+		kit_casements(bays, [_g + 10.2, _g + 14.25, _g + 18.3], 2.22, half, frame, glass, Bars.NONE, false)
+		kit_panes(bays, [_g + 22.6], half * 1.80, 1.45, glass, 0.064)
+		for y: float in [head, _g + 9.72, _g + 13.77, _g + 17.82, _g + 22.08, deck - 0.32]:
+			kit_shade(0.02, width - 0.02, y + 0.15, 0.15, MIN_FUNDUSZY_WALL)
+		if i == 1:
+			var arcade_start := width * 0.17
+			var arcade_end := width * 0.82
+			kit_arcade(arcade_start, arcade_end, _g + 0.45, head, 10, MIN_FUNDUSZY_WALL, MIN_FUNDUSZY_BASE, glass, false, false)
+			var side_bays := bays.filter(func(u: float) -> bool: return u < arcade_start - half or u > arcade_end + half)
+			kit_panes(side_bays, [_g + 2.87], half * 1.6, 1.03, glass, 0.05, false)
+		elif i == 0:
+			var doorway := width * 0.5
+			var side_bays := bays.filter(func(u: float) -> bool: return absf(u - doorway) > 2.15)
+			kit_panes(side_bays, [_g + 2.87], half * 1.6, 1.03, glass, 0.05, false)
+			kit_gateway(doorway, _g + 0.82, 2.9, 1.06, MIN_FUNDUSZY_WALL.darkened(0.15), false)
+			kit_face(0.045)
+			for pier: float in [12.2, 31.1, 43.8, 61.6, 75.1, 93.2]:
+				kit_lesenes(pier - 0.19, pier + 0.19, head, deck - 0.5, 1, MIN_FUNDUSZY_WALL.darkened(0.09), 0.38)
+		elif not inset:
+			kit_panes(bays, [_g + 2.87], half * 1.6, 1.03, glass, 0.05, false)
+	_collide(collision)
+
+
+## Group widths follow the Wspólna projections and the stone breaks on the straight fronts.
+func _min_funduszy_rhythm(edge: int, width: float) -> Array[float]:
+	if edge in MIN_FUNDUSZY_SOUTH:
+		return kit_rhythm(0.32, width - 0.32, [1, 1, 1, 1, 1])
+	if edge == 1 or edge == 19:
+		return kit_rhythm(0.50, width - 0.50, [1, 1, 1, 1, -0.65, 1, 1, 1, 1, 1, 1, 1,
+			1, 1, 1, 1, 1, 1, 1, -0.65, 1, 1, 1, 1])
+	var bays: Array[float] = []
+	if edge == 0:
+		var limits := [0.30, 12.2, 31.1, 43.8, 61.6, 75.1, 93.2, width - 0.30]
+		for i in limits.size() - 1:
+			var rhythm := [1, 1, 1, 1] if i % 2 == 0 else [1, 1, 1, 1, 1, 1]
+			bays.append_array(kit_rhythm(limits[i] + 0.30, limits[i + 1] - 0.30, rhythm))
+	return bays
+
+
+## Real square stone piers sit at the pavement edge. The middle run shelters the lit doors.
+func _min_funduszy_portico(width: float, foot: float, head: float, depth: float, main_entry: bool) -> void:
+	var base := MIN_FUNDUSZY_BASE
+	var stone := MIN_FUNDUSZY_WALL
+	if main_entry:
+		kit_flood(FLOOD_CREAM)
+	_wall(_w(0.0, -depth), _w(width, -depth), foot, head, _b, base.darkened(0.27))
+	_wall(_w(0.0, 0.0), _w(0.0, -depth), foot, head, _a, base)
+	_wall(_w(width, -depth), _w(width, 0.0), foot, head, -_a, base)
+	_soffit(_rect(width * 0.5, -depth * 0.5, width * 0.5, depth * 0.5), head, base.darkened(0.15))
+	kit_face(0.06)
+	var first := 0.43
+	var step := (width - 2.0 * first) / 5.0
+	for i in 6:
+		var u := first + step * i
+		kit_wall(u - 0.36, u + 0.36, foot, head, stone)
+		_collide(_rect(u, -0.14, 0.36, 0.20))
+	_flood = false
+	kit_face(-depth)
+	var recess_bays := kit_rhythm(first, width - first, [1, 1, 1, 1, 1])
+	if main_entry:
+		for c: float in recess_bays.slice(1, 4):
+			kit_lobby(c - 1.11, c + 1.11, 3.9, Color("#8e8372"))
+			kit_face(-depth + 0.13)
+			kit_lesenes(c - 1.10, c + 1.10, _g + 0.75, _g + 3.9, 3, MIN_FUNDUSZY_FRAME.darkened(0.25), 0.11)
+			kit_face(-depth)
+		kit_ledge(recess_bays[1] - 1.2, recess_bays[3] + 1.2, _g + 0.4, 0.24, base, 0.40)
+	else:
+		kit_panes(recess_bays, [_g + 2.05], 1.85, 1.70, MIN_FUNDUSZY_GLASS.darkened(0.18), 0.05, false)
+	kit_face(0.0)
+
+
 # --- Ministerstwo Cyfryzacji (docs/landmarks/specs/cyfryzacja.md) ------------------------------
 
 const CYFRYZACJA_ORIGIN := Vector2(-1113.7, -468.2)
