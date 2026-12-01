@@ -1,0 +1,16 @@
+## Backlog
+- found: PT-63 (S1, map) story pins with no minimap route (Kinoteka, Kino Atlantic, Parking pod Narodowym, the chapter 6 boat spot; also 2 hospitals, 9 squares, 25 parks): pins off the lane graph's main component; move them and add a pin-snap check (docs/PLAYTEST.md row)
+- found: PT-64 (S2, map) short quest legs that are 3 km by road (Dekalog Europejski → Krakowskie 27: 227 m straight) and route length jumping at junctions (RouteLine picks the car's lane by heading)
+- found: PT-65 (S2, driving, suspect) the Aleje Jerozolimskie tram bed near -1462,674 traps the car at 5-6 km/h; seen in the Tajny race, not from a clean start
+- found: PT-66 (S3, driving) traffic.gd:1217 and :4995 out-of-bounds errors when the title is tapped while the city builds
+- found: PT-67 (S3, tools, suspect) on the title path the editor's remote debugger drops the game ("Packet too large")
+- found: PT-68 (S2, content, suspect) after a long Tajny opening Szymek and the kino friend ring before Kuba; held calls jump the chapter order
+- found: PT-69 (S3, content, question) First steps "race" pays +50 zł for a lost race
+- found: PT-70 (S3, driving) the loaded helicopter stops dead against a roof with no "climb" hint (chapter 3 TESŁO)
+- found: PT-71 (S3, tools) --chairs=gp and --drift= do not hide the title (show_title list)
+- found: PT-72 (S3, content) the first DEV → CHAIRS press is refused silently (refuse_busy)
+- found: PT-73 (S3, content, suspect) stale QUESTS / HUD step texts in the Tajny race back and the drag
+- found: PT-74 (S3, content, questions for F) rescue clock from straight lines, late coffee run pays 0, drift spin wipes unbanked points, door limits, Łuber offer spam, #1254 path, police reply choice
+- found: PT-75 (S3, watch) Kebabulo's van no road at hala_koszyki, a boat-race solid over the water, police stop mid-chase, police-soak with 0 chases, padel log score order
+- found: PT-76 (S2, content) Łuber's GPS "reroute" is the fallback quirk and costs the ride (late stars, 3 × ETA cancel); offset pickups 37 m off the lane
+- found: PT-77 (S3, content) Dżemini's pay and 5-minute clock use straight × 1.3 while the road is ~2 × straight
