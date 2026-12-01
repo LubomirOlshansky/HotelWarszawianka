@@ -5395,7 +5395,12 @@ const TOWER75_CLAD := Color("#d9dcdc")
 const TOWER75_GLASS := Color("#3e4e5e")
 const TOWER75_STOREY := 2.95
 const TOWER75_RAIL := Color("#c9cdcf")
-const TOWER75_WINDOWS := Color("#6c7680")  # the ribbon of windows between the bands
+const TOWER75_WINDOWS := Color("#6c7680")  # the sisters' window rows between the bands
+const TOWER75_METAL := Color("#a7adb2")    # Chmielna 35's grey metal panels (F's photos 2026-12-01)
+const TOWER75_WHITE := Color("#e4e4df")    # the sisters' white bands
+const TOWER75_STONE := Color("#8e9396")    # the shop floor's piers
+const TOWER75_LOGGIA := Color("#3d4348")   # a loggia's recess
+const TOWER_WHITE_AT := [Vector2(-897.7, 59.4), Vector2(-985.0, -128.0)]
 ## F's photos (2026-11-05): the appliance maker's red script on the tower's crown, beside the
 ## discount store's red box; ours a parody, PRALKA PLUS (KOKA-KOLKA moves to the Sezam corner, the
 ## Eastern Wall photo pass in BACKLOG).
@@ -5417,6 +5422,12 @@ func _find_behind() -> void:
 	if tower.size() >= 3:
 		_add_site("tower75", [_largest(Geometry2D.offset_polygon(tower, 3.0, Geometry2D.JOIN_MITER))])
 		sites[-1]["outline"] = tower
+	# F 2026-12-01 (the photo from Plac Defilad): the two sister towers north along the wall.
+	for at: Vector2 in TOWER_WHITE_AT:
+		var q := _outline_at(at)
+		if q.size() >= 3:
+			_add_site("tower_white", [_largest(Geometry2D.offset_polygon(q, 3.0, Geometry2D.JOIN_MITER))])
+			sites[-1]["outline"] = q
 	var slabs: Array[PackedVector2Array] = []
 	var outlines: Array[PackedVector2Array] = []
 	for at: Vector2 in SLAB_AT:
@@ -5461,68 +5472,108 @@ func _roof_frame(poly: PackedVector2Array, i: int, y: float, inset: float, tall:
 
 
 func _build_tower75(site: Dictionary) -> void:
+	_build_wall_tower(site, true)
+
+
+func _build_tower_white(site: Dictionary) -> void:
+	_build_wall_tower(site, false)
+
+
+## The Eastern Wall's 1960s point blocks (75 m, 22 storeys over a two-storey shop floor that the
+## shaft overhangs: OSM's 7 m parts round the podium). F 2026-12-01, the street photos and 3D Tiles:
+## Chmielna 35 (`metal`) re-clad in grey metal panels with punched windows and a stack of recessed
+## loggias up the middle of each end face, two masts on the roof; its two sisters north along the
+## wall in their white floor bands over dark window rows.
+func _build_wall_tower(site: Dictionary, metal: bool) -> void:
 	var outline: PackedVector2Array = _simplify(site["outline"], 0.6)
 	_g = _ground_under(outline)
 	var g := _g
 	var none := Color(0, 0, 0, 0)
-	# The podium: two storeys of dark grey-blue glass in a square grid.
-	_prism(outline, g - 0.4, g + TOWER75_PODIUM, TOWER75_GLASS, Color("#6e767b"), M_SKIN + float(S_DARK) / 16.0, M_STONE)
-	# The shaft, a step in from the podium, in its cladding with punched windows.
-	var shaft := _largest(Geometry2D.offset_polygon(outline, -1.2, Geometry2D.JOIN_MITER))
-	if shaft.size() < 3:
+	# The shaft: the whole mapped tower, the podium and the overhangs round it.
+	var pts := PackedVector2Array(outline)
+	for part in _parts_in(site["zone"][0], func(b: Dictionary) -> bool: return float(b["h"]) >= 60.0):
+		pts.append_array(_pts(part["p"]))
+	var shaft := _simplify(Geometry2D.convex_hull(pts), 0.6)
+	if shaft.size() < 4:
 		shaft = outline
-	# F 2026-12-01 (3D Tiles and the street photo): cut corners, a ribbon of windows a storey
-	# between light spandrel bands that stand proud, and small balconies staggered up the long faces.
-	var cut := _largest(Geometry2D.offset_polygon(shaft, -2.2, Geometry2D.JOIN_SQUARE))
-	if cut.size() >= 3:
-		var chamf := _largest(Geometry2D.offset_polygon(cut, 2.2, Geometry2D.JOIN_SQUARE))
-		if chamf.size() >= 3:
-			shaft = chamf
+	if Geometry2D.is_polygon_clockwise(shaft) != Geometry2D.is_polygon_clockwise(outline):
+		shaft.reverse()
 	var top := g + 75.0
-	_prism(shaft, g + TOWER75_PODIUM, top - 0.9, TOWER75_WINDOWS, none, M_SKIN + float(S_RIBBON) / 16.0)
-	_prism(shaft, top - 0.9, top, TOWER75_CLAD.lightened(0.08), Color("#8b9296"), M_STONE, M_STONE)
-	var band := _largest(Geometry2D.offset_polygon(shaft, 0.14, Geometry2D.JOIN_MITER))
-	var floors := 0
-	var y := g + TOWER75_PODIUM + TOWER75_STOREY
-	while y < top - 1.6:
-		if band.size() >= 3:
-			_prism(band, y - 0.95, y + 0.05, TOWER75_CLAD.lightened(0.1), TOWER75_CLAD, M_STONE, M_STONE)
-		floors += 1
-		y += TOWER75_STOREY
-	var longest := 0.0
-	for i in shaft.size():
-		longest = maxf(longest, shaft[i].distance_to(shaft[(i + 1) % shaft.size()]))
-	for i in shaft.size():
-		var a := shaft[i]
-		var b := shaft[(i + 1) % shaft.size()]
+	var base := g + TOWER75_PODIUM
+	var clad := TOWER75_METAL if metal else TOWER75_WHITE
+	# The shop floor: dark glass under the overhang, grey stone piers along it.
+	var shop := _largest(Geometry2D.offset_polygon(outline, -0.6, Geometry2D.JOIN_MITER))
+	if shop.size() < 3:
+		shop = outline
+	_prism(shop, g - 0.4, base, TOWER75_GLASS, none, M_SKIN + float(S_DARK) / 16.0)
+	_mode = M_STONE
+	for i in shop.size():
+		var a := shop[i]
+		var b := shop[(i + 1) % shop.size()]
 		var run := a.distance_to(b)
-		if run < longest * 0.6:
-			continue
-		var d := (b - a) / run
-		var o := _out(shaft, a, b)
+		var d := (b - a) / maxf(run, 0.01)
+		var o := _out(shop, a, b)
+		var n := maxi(1, int(run / 4.6))
+		for k in n + 1:
+			var p := a + d * (run * k / n) + o * 0.1
+			_prism(_square(p, 0.38), g - 0.4, base, TOWER75_STONE, TOWER75_STONE, M_STONE, M_STONE)
+	# The overhang's soffit, then the shaft.
+	_prism(shaft, base - 0.5, base, clad.darkened(0.25), none, M_STONE)
+	if metal:
+		_prism(shaft, base, top - 1.0, clad, none, M_SKIN + float(S_PUNCHED) / 16.0)
+	else:
+		_prism(shaft, base, top - 1.0, TOWER75_WINDOWS, none, M_SKIN + float(S_RIBBON) / 16.0)
+	_prism(shaft, top - 1.0, top, clad.lightened(0.06), Color("#8b9296"), M_STONE, M_STONE)
+	var floors := int((top - 1.6 - base) / TOWER75_STOREY)
+	if not metal:
+		# A white spandrel band a storey, 0.14 m proud of the window rows.
+		var band := _largest(Geometry2D.offset_polygon(shaft, 0.14, Geometry2D.JOIN_MITER))
 		for f in floors:
-			var fy := g + TOWER75_PODIUM + TOWER75_STOREY * (f + 1) - 0.95
-			var s0 := 3.0 + (3.1 if f % 2 == 1 else 0.0)
-			while s0 + 2.4 < run - 2.0:
-				var p0 := a + d * s0 + o * 0.14
-				var p1 := p0 + d * 2.4
-				_prism(PackedVector2Array([p0, p1, p1 + o * 0.95, p0 + o * 0.95]), fy - 0.18, fy, TOWER75_CLAD, TOWER75_CLAD.lightened(0.1), M_STONE, M_STONE)
-				_prism(PackedVector2Array([p0 + o * 0.88, p1 + o * 0.88, p1 + o * 0.95, p0 + o * 0.95]), fy, fy + 1.0,
-						TOWER75_RAIL, TOWER75_RAIL, M_STONE, M_STONE)
-				s0 += 6.2
-	# The roof: a plant room, the big letters' frame facing down the street, a small billboard on
-	# the edge beside it.
+			var y := base + TOWER75_STOREY * (f + 1)
+			if band.size() >= 3:
+				_prism(band, y - 1.05, y, clad, clad.lightened(0.05), M_STONE, M_STONE)
+	else:
+		# The loggia stacks: up the middle of each end face, a dark recess a storey with its
+		# light balustrade, so the column reads as stripes from the street.
+		var longest := 0.0
+		for i in shaft.size():
+			longest = maxf(longest, shaft[i].distance_to(shaft[(i + 1) % shaft.size()]))
+		for i in shaft.size():
+			var a := shaft[i]
+			var b := shaft[(i + 1) % shaft.size()]
+			var run := a.distance_to(b)
+			if run < 8.0 or run > longest * 0.85:
+				continue
+			var d := (b - a) / run
+			var o := _out(shaft, a, b)
+			var mid := (a + b) * 0.5
+			var p0 := mid - d * 2.3
+			var p1 := mid + d * 2.3
+			for f in floors:
+				var y := base + TOWER75_STOREY * f + 0.15
+				_prism(PackedVector2Array([p0, p1, p1 + o * 0.04, p0 + o * 0.04]), y + 0.1, y + TOWER75_STOREY - 0.2,
+						TOWER75_LOGGIA, none, M_STONE)
+				_prism(PackedVector2Array([p0 - d * 0.1, p1 + d * 0.1, p1 + d * 0.1 + o * 0.12, p0 - d * 0.1 + o * 0.12]), y, y + 1.0,
+						TOWER75_RAIL, TOWER75_RAIL.lightened(0.1), M_STONE, M_STONE)
+	# The roof: a plant room, the big letters' frame facing down the street, a small billboard
+	# on the edge beside it, and (Chmielna 35) the two masts.
 	var c := _centre(shaft)
 	_prism(_square(c, 3.2), top, top + 3.0, Color("#b9bdbe"), Color("#8b9296"), M_STONE, M_STONE)
-	var face := _edge_facing(shaft, BEHIND_FACE, 10.0)
-	if face >= 0:
-		_roof_frame(shaft, face, top, 1.2, 6.0, TOWER75_WORD, Color(1.0, 0.16, 0.12), 0.9)
-		var side := _edge_facing(shaft, Vector2(BEHIND_FACE.y, -BEHIND_FACE.x), 8.0)
-		if side >= 0 and side != face:
-			# The four-floor discount store below (opened Sep 2026) put its red box up here
-			# (F's photos, 2026-11-05).
-			_roof_frame(shaft, side, top, 0.8, 3.2, "TAK MAKS", Color(1, 1, 1), 0.6, Color("#d0161e"))
-	_collide(outline)
+	if metal:
+		var axis := (shaft[1] - shaft[0]).normalized()
+		for s: float in [-4.5, 4.5]:
+			var m := c + axis * s
+			_beam(Vector3(m.x, top + 3.0, m.y), Vector3(m.x, top + 19.0, m.y), 0.22, Color("#8d9296"))
+			_beam(Vector3(m.x, top + 17.0, m.y), Vector3(m.x, top + 19.0, m.y), 0.24, Color("#c8322b"))
+		var face := _edge_facing(shaft, BEHIND_FACE, 10.0)
+		if face >= 0:
+			_roof_frame(shaft, face, top, 1.2, 6.0, TOWER75_WORD, Color(1.0, 0.16, 0.12), 0.9)
+			var side := _edge_facing(shaft, Vector2(BEHIND_FACE.y, -BEHIND_FACE.x), 8.0)
+			if side >= 0 and side != face:
+				# The four-floor discount store below (opened Sep 2026) put its red box up here
+				# (F's photos, 2026-11-05).
+				_roof_frame(shaft, side, top, 0.8, 3.2, "TAK MAKS", Color(1, 1, 1), 0.6, Color("#d0161e"))
+	_collide(shop)
 
 
 func _build_slabs(site: Dictionary) -> void:
