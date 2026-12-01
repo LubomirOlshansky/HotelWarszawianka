@@ -16,13 +16,13 @@ The 23.7 m Mokotowska face runs from (−173.7, 964.3) toward
 land in the open yard beside the narrow west range. Its old street
 block is `630544014`.
 
-3D check: refs/krakowiacy/3dtiles/krakowiacy_top.png 2026-12-01
+3D check: refs/krakowiacy/3dtiles/krakowiacy_top.png 2026-12-01 (differs/LoD2: the capture is under renovation tarps, so heights follow LoD2 and the street photo)
 
 Map survey: `python3 -I tools/massing_parts.py -230,921,-148,987 --heights`.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| Mokotowska street house | Eastern end of the named 710 m² outline, h 14.2 m. LoD2 reaches about 21 m above its base | Tall shop base and three upper floors, 4 × 3.2 m with extra height at the shops and cornice. Stepped back edge and low grey pitched roof. The capture shows work in progress | fixed: 15.6 m street eave, grey hip and ridge around 18.0 m, using the restored street photo for the plaster |
+| Mokotowska street house | Eastern end of the named 710 m² outline, h 14.2 m. LoD2 reaches about 21 m above its base | Tall shop base and three upper floors, 4 × 3.2 m with extra height at the shops and cornice. Stepped back edge and low grey pitched roof. The capture shows work in progress | differs/LoD2: 15.6 m street eave, grey hip and ridge around 18.0 m, using the restored street photo for the plaster |
 | Bent party-wall link and long west range | Same 66 × 23 m outline. 162 m² in the LoD2 band around 17 m | Grey low slopes running roughly east–west. A shallow bend connects the last street bay to a thin range forming the south side of the yard. Four rows face the yard | fixed: 14.9 m eave and 16.7 m low ridge, open yard to the north |
 | North crosswing off the west range | Rectangular branch of the same outline at about −205, 958 | Four to five closely spaced levels and a short grey pitched cap. The wider roof across the gap belongs to the neighbouring block | fixed: 14.9 m eave and 17.9 m hip within the crosswing |
 | Northeast −172, 937 | h 27.4 m, 377 m², LoD2 24–31 m | Taller adjoining house beyond the party wall, with pale setback levels | not ours: keep its photo front and LoD2 |
