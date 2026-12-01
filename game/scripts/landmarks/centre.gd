@@ -4655,7 +4655,7 @@ const DTC_BASE := 5.5        # the shop floor's top (OSM part h 5.5)
 const DTC_FASCIA := 0.8      # the slab edge over the shop windows
 const DTC_BODY := 17.5       # the curtain wall's top (OSM part h 17.5)
 const DTC_CORNICE := 0.9   # the light band along the roof edge (F's aerials and street photos)
-const DTC_TOP := 3.0         # the top storey (OSM parts 17.5 to 20.5)
+const DTC_TOP := 3.6         # the top storey (OSM parts 17.5 to 20.5)
 const DTC_TOP_IN := 1.6      # and how far it stands back from the long sides (F's photos 2026-11-15: the crown nearly sits on the cornice)
 const DTC_TOP_END := 3.0     # and from the ends (F's photos 2026-11-15: the louvres run almost to the corner)
 const DTC_TOP_ROUND := 3.5   # the crown's rounded corners (the corner by the Half Price banner)
@@ -4666,6 +4666,7 @@ const DTC_SOUTH := Vector2(0.349, 0.937)
 const DTC_SHOP := Color("#6e7f84")      # the dark shop windows deep under the cantilever, lit warm at night
 const DTC_GLASS := Color("#a6bdb4")     # the curtain wall: frosted pale green-grey panels (F's photos 2026-11-15)
 const DTC_ALU := Color("#c9cdcf")       # fascia, cornice, soffit: light aluminium
+const DTC_SLAT := Color("#a47a4c")      # the top storey's timber slats (F's aerial 2026-12-01)
 const DTC_TOP_WALL := Color("#8a6d4a")  # the crown: vertical bronze louvres (F's photos 2026-11-15)
 const DTC_ROOF := Color("#4f5559")      # the main roof
 const DTC_TOP_ROOF := Color("#5d6468")  # the top storey's roof
@@ -4764,9 +4765,7 @@ func _build_dtc(_site: Dictionary) -> void:
 		# top: localized raised crowns, rather than one bronze band along every store.
 		var top := _dtc_top(outline, str(d["osm"]))
 		if top.size() >= 3:
-			var y := g + DTC_BODY + DTC_TOP
-			_prism(top, g + DTC_BODY, y - 0.25, DTC_TOP_WALL, none, M_STONE)   # solid bronze: the S_FINS skin is silver-white
-			_prism(top, y - 0.25, y, DTC_ALU, DTC_TOP_ROOF, M_STONE, M_STONE)
+			_dtc_crown(top, g + DTC_BODY)
 		_dtc_roof(outline, top, g + DTC_BODY, str(d["osm"]))
 		var store: Dictionary = shops.get(str(d["osm"]), {})
 		_dtc_banners(outline, top, g, store.get("banners", []))
@@ -4859,8 +4858,6 @@ func _dtc_service(outline: PackedVector2Array, g: float) -> void:
 ## north end and Wars's south half. DTC_TOP_IN clears the sides, DTC_TOP_END the
 ## exposed outer end, and an extra street-side cut leaves the continuous sedum strip visible.
 func _dtc_top(outline: PackedVector2Array, store: String) -> PackedVector2Array:
-	if store == "Sawa":
-		return PackedVector2Array()
 	var inset := Geometry2D.offset_polygon(outline, -DTC_TOP_IN, Geometry2D.JOIN_MITER)
 	if inset.is_empty():
 		return PackedVector2Array()
@@ -4876,11 +4873,9 @@ func _dtc_top(outline: PackedVector2Array, store: String) -> PackedVector2Array:
 		street = minf(street, q.dot(DTC_EAST))
 		back = maxf(back, q.dot(DTC_EAST))
 	var across := Vector2(-DTC_SOUTH.y, DTC_SOUTH.x)
+	# F 2026-12-01 (the aerial at dusk): the top storey runs nearly the whole length of every store.
 	var a := lo + DTC_TOP_END
-	var b := lerpf(lo, hi, 0.31)
-	if store == "Wars":
-		a = lerpf(lo, hi, 0.48)
-		b = hi - DTC_TOP_END
+	var b := hi - DTC_TOP_END
 	var band := PackedVector2Array([c + DTC_SOUTH * a - across * 60.0, c + DTC_SOUTH * b - across * 60.0,
 			c + DTC_SOUTH * b + across * 60.0, c + DTC_SOUTH * a + across * 60.0])
 	var crown := _largest(Geometry2D.intersect_polygons(inset[0], band))
@@ -4900,6 +4895,40 @@ func _dtc_top(outline: PackedVector2Array, store: String) -> PackedVector2Array:
 		if not out_.is_empty() and _area(out_[0]) > _area(crown) * 0.85:
 			return out_[0]
 	return crown
+
+
+## F 2026-12-01 (the aerial at dusk): the set-back top storey is a strip of dark glass, then a
+## screen of vertical timber slats with glass behind, under a rounded silver coping that overhangs.
+func _dtc_crown(top: PackedVector2Array, y0: float) -> void:
+	var none := Color(0, 0, 0, 0)
+	var y := y0 + DTC_TOP
+	var glass_top := y0 + 0.95
+	var slat_top := y - 0.55
+	_prism(top, y0, slat_top, DTC_SHOP, none, M_PAVILION)
+	# The slats: 0.09 m timber fins every 0.55 m, standing 0.12 m off the glass.
+	_mode = M_STONE
+	for i in top.size():
+		var a := top[i]
+		var b := top[(i + 1) % top.size()]
+		var run := a.distance_to(b)
+		if run < 0.6:
+			continue
+		var d := (b - a) / run
+		var o := _out(top, a, b)
+		var n := int(run / 0.55)
+		for k in n:
+			var p := a + d * (0.275 + 0.55 * k) + o * 0.12
+			_prism(PackedVector2Array([p - d * 0.045, p + d * 0.045, p + d * 0.045 + o * 0.16, p - d * 0.045 + o * 0.16]),
+					glass_top, slat_top, DTC_SLAT, DTC_SLAT.lightened(0.1), M_STONE, M_STONE)
+	# The coping: a silver band 0.55 m deep, out 0.35 m over the slats, its corners round.
+	var cop := Geometry2D.offset_polygon(top, 0.35, Geometry2D.JOIN_ROUND)
+	if not cop.is_empty():
+		_prism(cop[0], slat_top, y, DTC_ALU, DTC_TOP_ROOF, M_STONE, M_STONE)
+
+
+## How far up a roof item at p stands: on the top storey's roof where that covers it (F 2026-12-01).
+func _dtc_lift(p: Vector2, top: PackedVector2Array) -> float:
+	return DTC_TOP if top.size() >= 3 and Geometry2D.is_point_in_polygon(p, top) else 0.0
 
 
 ## The arcade's ceiling (F's photo of the pasaż): a row of small recessed lights down the middle of
@@ -5017,20 +5046,22 @@ func _dtc_roof(outline: PackedVector2Array, top: PackedVector2Array, y: float, s
 		var p := line + DTC_SOUTH * s
 		if n % 4 == 2:
 			var vent := p - across * 2.0
-			if Geometry2D.is_point_in_polygon(vent, inset) and (top.size() < 3 or not Geometry2D.is_point_in_polygon(vent, top)):
-				_dtc_vent(vent, y + 0.04)
+			if Geometry2D.is_point_in_polygon(vent, inset):
+				_dtc_vent(vent, y + _dtc_lift(vent, top) + 0.04)
 		else:
 			for off: float in [-1.55, 1.55]:
 				var q := p + across * off
-				if Geometry2D.is_point_in_polygon(q, inset) and (top.size() < 3 or not Geometry2D.is_point_in_polygon(q, top)):
-					_prism(_rot_square(q, 1.05), y + 0.04, y + 0.42, DTC_ALU, DTC_SKY, M_STONE, M_GLASS_ROOF)
+				if Geometry2D.is_point_in_polygon(q, inset):
+					var ly := y + _dtc_lift(q, top)
+					_prism(_rot_square(q, 1.05), ly + 0.04, ly + 0.42, DTC_ALU, DTC_SKY, M_STONE, M_GLASS_ROOF)
 		s += 14.0
 		n += 1
 	# Three plant housings step down the back side without making another continuous upper band.
 	for f: float in [0.18, 0.50, 0.82]:
 		var q := c + DTC_SOUTH * lerpf(lo + 3.5, hi - 3.5, f) - across * 6.0
-		if Geometry2D.is_point_in_polygon(q, inset) and (top.size() < 3 or not Geometry2D.is_point_in_polygon(q, top)):
-			_prism(_rot_square(q, 1.55), y + 0.04, y + 1.7, Color("#a3aaac"), Color("#8d9497"), M_STONE, M_STONE)
+		if Geometry2D.is_point_in_polygon(q, inset):
+			var ly := y + _dtc_lift(q, top)
+			_prism(_rot_square(q, 1.55), ly + 0.04, ly + 1.7, Color("#a3aaac"), Color("#8d9497"), M_STONE, M_STONE)
 	# Junior has compact plant on its north crown; Wars has the dotted/grid roof seen at Widok.
 	if store == "Junior" and top.size() >= 3:
 		var tc := _centre(top)
