@@ -5772,12 +5772,15 @@ const CEP_ALONG := Vector2(0.344, 0.939)
 const CEP_FRONT := Vector2(0.939, -0.344)   # east: Marszałkowska
 const CEP_PLINTH := 0.45       # the granite plinth over the pavement
 const CEP_LOW := 3.6           # the ground floor's top over the plinth
-const CEP_BAND := 4.9          # the ribbed band's top
-const CEP_GLASS_TOP := 7.1     # the glass ribbon's top
+const CEP_BAND := 5.4          # the ribbed band's top (F's photo 2026-12-01: a deep silver overhang)
+const CEP_GLASS_TOP := 7.75    # the upper storey's tall glass, up to a thin edge
 const CEP_TOP := 8.0           # the fascia's top (OSM h 8)
 const CEP_RECESS := 1.6        # the ground floor's set-back under the upper storey
 const CEP_CORE := 5.5          # the stair core's length at the south end
 const CEP_GLASS := Color("#3f5866")
+## The upper storey's glass: the shop lit warm behind it (the bookshelves in F's photo).
+const CEP_GLASS_UP := Color("#5c6058")
+const CEP_DOWNLIGHT := Color("#ffd89a")
 const CEP_FRAME := Color("#33383d")
 const CEP_SILVER := Color("#c3c7cb")
 const CEP_RIB := Color("#a9aeb3")
@@ -5846,8 +5849,15 @@ func _build_cepelia(site: Dictionary) -> void:
 	_soffit(top, b + CEP_LOW, CEP_EDGE.darkened(0.05))
 	_prism(top, b + CEP_LOW, g + CEP_BAND, CEP_SILVER, none, M_STONE)
 	_mullions(top, b + CEP_LOW, g + CEP_BAND, 0.6, 0.03, CEP_RIB)
-	_prism(top, g + CEP_BAND, g + CEP_GLASS_TOP, CEP_GLASS, none, M_PAVILION)
-	_mullions(top, g + CEP_BAND, g + CEP_GLASS_TOP, 1.6, 0.05, CEP_FRAME)
+	_prism(top, g + CEP_BAND, g + CEP_GLASS_TOP, CEP_GLASS_UP, none, M_PAVILION)
+	_mullions(top, g + CEP_BAND, g + CEP_GLASS_TOP, 2.4, 0.06, CEP_FRAME)
+	# The downlights in the overhang's underside, a row round the recessed ground floor.
+	var dl := b + CEP_LOW - 0.03
+	var dn := maxi(2, roundi((uc - u0) / 2.4))
+	for k in dn:
+		var du := lerpf(u0 + 1.0, uc - 1.0, (float(k) + 0.5) / float(dn))
+		for dv: float in [v0 + 0.8, v1 - 0.8]:
+			_ubox(du - 0.18, du + 0.18, dv - 0.18, dv + 0.18, dl - 0.04, dl, CEP_DOWNLIGHT, M_LAMP, CEP_DOWNLIGHT)
 	_prism(top, g + CEP_GLASS_TOP, g + CEP_TOP, CEP_SILVER, CEP_ROOF, M_STONE, M_STONE)
 	_mullions(top, g + CEP_GLASS_TOP, g + CEP_TOP, 0.6, 0.03, CEP_RIB)
 	# The glass roof light in the middle of the white roof (the city's 2026 render, F 2026-11-25).
