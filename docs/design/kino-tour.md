@@ -30,11 +30,11 @@ No real film's title, footage or poster; the posters on the cinemas are shapes a
    has driven 8 minutes, then every 30 minutes. 📞 WIKTOR DZWONI: ODBIERZ / ODRZUĆ, then
    "Zawieziesz mnie?" JADĘ / NIE DZIŚ.
 2. **The pickup** on Plac Zbawiciela (a beacon with a person; stop in the ring).
-3. **Four cinemas, south to north**, each a stop in the ring, then a pitch card (the manager's
+3. **Four cinemas, from Żurawia to Muranów**, each a stop in the ring, then a pitch card (the manager's
    answer, his comeback) with JEDZIEMY DALEJ:
    - **Amondo** (Żurawia): "forty seats and one sofa", a no.
-   - **Atlantic** (Chmielna; the car stops round the corner on Widok): "we show stories", a no.
-   - **Kinoteka** (the Palace; the service road on its west side): "Wednesday 3 a.m., screen 7",
+   - **Atlantic** (Chmielna, with a stop at the cinema-side kerb on Marszałkowska): "we show stories", a no.
+   - **Kinoteka** (the Palace, with a stop on Emilii Plater): "Wednesday 3 a.m., screen 7",
      almost a yes.
    - **Kino Muranów** (Andersa, by the fountain): yes, tonight at 21:00. The end card and the pay.
 4. **TAŚMA (the reel)**: five frames; a hit over 3 m/s scratches one (one per 1.2 s). No fail: at
