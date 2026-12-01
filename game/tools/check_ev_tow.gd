@@ -45,6 +45,8 @@ class Sling extends Node3D:
 	var sling := 0.0
 	var vel := Vector3.ZERO
 	var vy := 0.0
+	var blocked := false
+	var input_dir := Vector3.ZERO
 	var v := 0.0
 	func speed() -> float:
 		return v
@@ -149,7 +151,7 @@ func _check_lines(digest: PackedStringArray) -> void:
 		var only: String = (l[2] as Dictionary).get("only", "") if l.size() > 2 else ""
 		by_tag[only] = int(by_tag.get(only, 0)) + 1
 		_line_ok("ev_tow", l, banned)
-	for tag: String in ["hello", "hook", "carry", "swing", "drop", "stranger"]:
+	for tag: String in ["hello", "hook", "carry", "swing", "drop", "stranger", "roof_blocked"]:
 		var want := 12 if tag == "carry" else 1
 		if int(by_tag.get(tag, 0)) < want:
 			problems.append("ev_tow: %d lines tagged %s (want %d+)" % [int(by_tag.get(tag, 0)), tag, want])
@@ -401,6 +403,44 @@ func _carry_home() -> void:
 	_frames(3.0)
 
 
+## PT-70: a loaded stall needs sustained input and one prompt, with eight seconds between prompts.
+func _check_roof_hint() -> void:
+	var pl := "Za nisko, wznieś się!"
+	var en := "Too low, climb!"
+	_talk.line_words = [pl, en]
+	_heli.blocked = true
+	_frames(1.2)
+	_ok(_hud.toasts.count(pl) == 0, "a blocked hover without input gives no climb hint")
+	_heli.input_dir = Vector3.FORWARD
+	_heli.v = 5.0
+	_frames(1.2)
+	_ok(_hud.toasts.count(pl) == 0, "sliding along a roof gives no climb hint")
+	_heli.v = 0.0
+	_frames(0.9)
+	_ok(_hud.toasts.count(pl) == 0, "a short stall gives no climb hint")
+	_frames(0.2)
+	_ok(_hud.toasts.count(pl) == 1 and _hud.toasts_en.back() == en
+			and _talk.line_asks.back() == "ev_tow:roof_blocked", "one bilingual clue after a second of pushing")
+	_frames(8.2)
+	_ok(_hud.toasts.count(pl) == 1, "the same blockage never repeats the climb hint")
+	_heli.blocked = false
+	_frames(DT)
+	_heli.blocked = true
+	_frames(1.1)
+	_ok(_hud.toasts.count(pl) == 2, "a fresh blockage gives another climb hint")
+	_heli.blocked = false
+	_frames(DT)
+	_heli.blocked = true
+	_frames(1.1)
+	_ok(_hud.toasts.count(pl) == 2, "a fresh blockage cannot repeat the clue within eight seconds")
+	_frames(6.7)
+	_ok(_hud.toasts.count(pl) == 2, "the full eight-second gap applies")
+	_frames(0.3)
+	_ok(_hud.toasts.count(pl) == 3, "a fresh blockage that outlasts the gap gets the clue")
+	_heli.blocked = false
+	_heli.input_dir = Vector3.ZERO
+
+
 func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedStringArray) -> void:
 	var world := Node3D.new()
 	root.add_child(world)
@@ -529,7 +569,13 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_frames(2.0)
 	_ok(_said("ev_tow:hello") == 1, "he says it once")
 	_hover(car + Vector3(0.0, 30.0, 0.0))
+	var toasts_before := _hud.toasts.size()
+	_heli.blocked = true
+	_heli.input_dir = Vector3.FORWARD
 	_frames(1.5)
+	_ok(_hud.toasts.size() == toasts_before, "a stall before the hook gives no climb hint")
+	_heli.blocked = false
+	_heli.input_dir = Vector3.ZERO
 	_hover(car + Vector3(1.0, 8.0, 0.0), EvTow.HOOK_SPEED + 4.0)
 	_frames(1.5)
 	_ok(_is(fly) and not t.carrying(), "too high, then too fast: no hook")
@@ -544,6 +590,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 			and is_equal_approx(b._ring_radius, EvTow.DROP_R) and b.position.is_equal_approx(bay), "the bay's ring: solid, green, nobody in it")
 	_ok(t.target_position() == bay and t.target_colour() == EvTow.COLOUR and _director.targeted() == t, "the arrow leads to the bay")
 	_ok(_said("ev_tow:hook") + _said("ev_tow:elektrownia") == 1, "Bartek has a word as it hooks on")
+	_check_roof_hint()
 	var p := _heli.global_position
 	_fly_to(Vector3(p.x, 45.0, p.z), 7.0)
 	_fly_to(Vector3(p.x, 45.0, p.z).lerp(Vector3(bay.x, 45.0, bay.z), 0.5), 30.0)
