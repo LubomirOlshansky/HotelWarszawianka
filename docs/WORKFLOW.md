@@ -195,7 +195,7 @@ changes and picks the highest tier any of them asks for; a path no rule knows is
 | content | dialogue, audio, art and the `game/data` files the city build doesn't read | `quick` (three jobs) | about 13 min |
 | code | gameplay and check scripts | `quick` + the prebuilt city (`smoke` and `smoke long`, two parts each) | about 20 min on a city cache hit |
 | landmarks | landmark, model, sign and prop code and their data | code + `landmarks` (two parts) | about 20 min on a city cache hit |
-| full | `game/map/`, `tools/`, the map builder, streaming, shaders, `.github/`, anything unknown | every group, in thirteen map jobs | about 20 min on a city cache hit (44-51 min before 2026-12-01) |
+| full | `game/map/`, `tools/`, the map builder, streaming, shaders, `.github/`, anything unknown | every group, in fourteen map jobs | about 20 min on a city cache hit (44-51 min before 2026-12-01) |
 
 The full set took 42 min on its first run (2026-11-12; 46-61 min before), `quick` 6 min and the
 `tier` job 11 s. The other rows are estimates from the step times until a pull request of each

@@ -114,7 +114,7 @@ FULL_SHARDS = SMOKE_SHARDS + [
     ("landmarks", ["landmarks"], 2),
     ("roads and drive", ["roads"], 2),
     ("water", ["water"], 1),
-    ("drape and ground", ["ground"], 1),
+    ("drape and ground", ["ground"], 2),
     ("runs", ["runs"], 3),
 ]
 LANDMARK_SHARDS = SMOKE_SHARDS + [("landmarks", ["landmarks"], 2)]
