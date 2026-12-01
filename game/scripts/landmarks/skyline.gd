@@ -6909,10 +6909,10 @@ const NV_SLANT_DARK := Color("#b9bcb8")
 func _nv_slant_band(g: float, top: float) -> void:
 	var faces := [[Vector2(-38.0, -5.3), Vector2(-38.0, -35.1)], [Vector2(-38.0, -35.1), Vector2(-24.8, -47.9)],
 			[Vector2(-24.8, -47.9), Vector2(-10.5, -47.5)], [Vector2(-10.5, -50.4), Vector2(29.8, -50.6)]]
-	var y_lo := g + 4.2
+	var y_lo := g + 5.6   # the glass takes most of the storey (F's Street View, 2026-12-01)
 	var y_hi := top - 1.1
-	var lean := 1.3
-	var rows := 6
+	var lean := 0.8
+	var rows := 3
 	for f: Array in faces:
 		var a: Vector2 = _w(f[0].x, f[0].y)
 		var b: Vector2 = _w(f[1].x, f[1].y)
@@ -6955,11 +6955,11 @@ func _nv_rondo_front(g: float) -> void:
 	_mode = M_STONE
 	# Lighter shop glass a hand in front of the dark podium glazing, both storeys.
 	for f: Vector3 in [Vector3(-38.0, -34.9, -5.5), Vector3(-39.2, -5.1, 1.0)]:
-		_prism(_lrect(Rect2(f.x - 0.12, f.y, 0.1, f.z - f.y)), g - 0.1, g + 3.6, NV_SHOP, NV_SHOP, M_PAVILION, M_STONE)
+		_prism(_lrect(Rect2(f.x - 0.12, f.y, 0.1, f.z - f.y)), g - 0.1, g + 5.5, NV_SHOP, NV_SHOP, M_PAVILION, M_STONE)
 		# Mullions every 2.5 m and the transom between the storeys.
 		var v := f.y
 		while v <= f.z + 0.01:
-			_prism(_lrect(Rect2(f.x - 0.3, v - 0.07, 0.3, 0.14)), g - 0.1, g + 7.5, NV_ALU, NV_ALU, M_STONE, M_STONE)
+			_prism(_lrect(Rect2(f.x - 0.3, v - 0.07, 0.3, 0.14)), g - 0.1, g + 5.6, NV_ALU, NV_ALU, M_STONE, M_STONE)
 			v += 2.5
 		_prism(_lrect(Rect2(f.x - 0.3, f.y, 0.3, f.z - f.y)), g + 3.6, g + 3.9, NV_ALU, NV_ALU, M_STONE, M_STONE)
 	# Backlit poster cases behind the glass and the ATM by the entrance.
