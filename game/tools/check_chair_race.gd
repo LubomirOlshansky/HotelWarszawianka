@@ -714,7 +714,7 @@ func _kit() -> void:
 	main.moments = Main.CameraShots.new()
 	var director: Activities = main.activities
 	director.world_free = main._world_free
-	director.player_world_block = main._player_start_block
+	director.player_world_block = main._free_block.bind(false, true, true)
 	director.finished = hud.messages.finished
 	director.add(a)
 	# PT-72: a real blocker can expire a DEV request, and a press from the air is refused.
@@ -746,7 +746,7 @@ func _kit() -> void:
 	main.moments.state = Main.CameraShots.OPEN
 	hud.messages.tick(19.0, Messages.FREE)
 	a._idle_tick(19.0)
-	if not a.idle() or a.start_blocker.call() != "camera moment" or hud.messages.spaced() or director.may_start(a):
+	if not a.idle() or a.start_blocker.call() != "loading, camera moment or chase" or hud.messages.spaced() or director.may_start(a):
 		_fail("PT-72: the queued start crossed the camera gate or the card cooldown was missing")
 	main.moments.state = Main.CameraShots.IDLE
 	a._idle_tick(0.1)

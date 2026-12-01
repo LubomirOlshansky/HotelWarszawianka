@@ -3564,7 +3564,7 @@ func _on_padel_done(g_us: int, g_them: int, stats: Dictionary) -> void:
 ## `ringing_ok`: a rescue call still ringing (not answered) does not count (the questline friend);
 ## `player`: a player's own start (PT-72) waits for loading and the camera, not the offer cooldowns.
 func _free_block(ringing_ok := false, guide_ok := false, player := false) -> String:
-	if player and (not _started or (moments != null and moments.playing())): return "loading or camera moment"
+	if player and (not _started or (moments != null and moments.playing()) or (police != null and police.chasing())): return "loading, camera moment or chase"
 	if club != null and club.inside:
 		return "club inside"
 	if lounge != null and lounge.inside:

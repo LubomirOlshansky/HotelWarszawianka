@@ -11,3 +11,4 @@
 - fixed: PT-73, NEXT said "Deliver a kebab" during the Tajny opening; --tajny=race and --meet-at=drag left the skipped leg's toast up
 - fixed: PT-76, Łuber reroute was the fallback quirk, turned back behind the car and kept the old ETA; offset pickups now board on a lane
 - found: BOKIEM (drift DEV button) still refuses a busy press instead of queueing it like CHAIRS
+- found: Łuber autopilot ghost: an offset pickup across a divided road routes to the kerb edge's downstream junction, and the pickup timer counts from the pin, not the legal loop to the boarding lane
