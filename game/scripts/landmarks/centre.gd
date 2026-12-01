@@ -5435,7 +5435,14 @@ func _find_behind() -> void:
 	for at: Vector2 in TOWER_WHITE_AT:
 		var q := _outline_at(at)
 		if q.size() >= 3:
-			_add_site("tower_white", [_largest(Geometry2D.offset_polygon(q, 3.0, Geometry2D.JOIN_MITER))])
+			# The zone takes in every tall part of the tower (the north one maps a narrow side
+			# piece of its own that drew as a blank box beside the model, F 2026-12-01).
+			var all := PackedVector2Array(q)
+			var near := _largest(Geometry2D.offset_polygon(q, 14.0, Geometry2D.JOIN_MITER))
+			for part in _parts_in(near, func(b: Dictionary) -> bool: return float(b["h"]) >= 60.0):
+				all.append_array(_pts(part["p"]))
+			var hull := Geometry2D.convex_hull(all)
+			_add_site("tower_white", [_largest(Geometry2D.offset_polygon(hull, 7.0, Geometry2D.JOIN_MITER))])
 			sites[-1]["outline"] = q
 	var slabs: Array[PackedVector2Array] = []
 	var outlines: Array[PackedVector2Array] = []
@@ -5505,6 +5512,12 @@ func _build_wall_tower(site: Dictionary, metal: bool) -> void:
 	var shaft := _simplify(Geometry2D.convex_hull(pts), 0.6)
 	if shaft.size() < 4:
 		shaft = outline
+	if not metal:
+		# Out a hair past the mapped parts, so the LoD2 skin of the north tower's side piece
+		# stays inside the model instead of showing as a blank slab (F 2026-12-01).
+		var grown := _largest(Geometry2D.offset_polygon(shaft, 0.8, Geometry2D.JOIN_MITER))
+		if grown.size() >= 3:
+			shaft = grown
 	if Geometry2D.is_polygon_clockwise(shaft) != Geometry2D.is_polygon_clockwise(outline):
 		shaft.reverse()
 	var top := g + 75.0
