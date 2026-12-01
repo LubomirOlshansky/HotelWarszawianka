@@ -5544,7 +5544,9 @@ func _build_wall_tower(site: Dictionary, metal: bool) -> void:
 	if metal:
 		_prism(shaft, base, top - 1.0, clad, none, M_SKIN + float(S_PUNCHED) / 16.0)
 	else:
-		_prism(shaft, base, top - 1.0, TOWER75_WINDOWS, none, M_SKIN + float(S_RIBBON) / 16.0)
+		# The window rows: plain dark glass; the bands and piers below make the single windows
+		# (a skin of its own storey pitch beat against the bands, F 2026-12-01).
+		_prism(shaft, base, top - 1.0, TOWER75_WINDOWS, none, M_STONE)
 	_prism(shaft, top - 1.0, top, clad.lightened(0.06), Color("#8b9296"), M_STONE, M_STONE)
 	var floors := int((top - 1.6 - base) / TOWER75_STOREY)
 	if not metal:
@@ -5554,6 +5556,20 @@ func _build_wall_tower(site: Dictionary, metal: bool) -> void:
 			var y := base + TOWER75_STOREY * (f + 1)
 			if band.size() >= 3:
 				_prism(band, y - 1.05, y, clad, clad.lightened(0.05), M_STONE, M_STONE)
+		# White piers every 1.5 m up each face, between the bands: one window each.
+		for i in shaft.size():
+			var a := shaft[i]
+			var b := shaft[(i + 1) % shaft.size()]
+			var run := a.distance_to(b)
+			if run < 1.5:
+				continue
+			var d := (b - a) / run
+			var o := _out(shaft, a, b)
+			var n := int(run / 1.5)
+			for k in range(1, n):
+				var p := a + d * (run * k / n)
+				_prism(PackedVector2Array([p - d * 0.14, p + d * 0.14, p + d * 0.14 + o * 0.08, p - d * 0.14 + o * 0.08]),
+						base, top - 1.0, clad.darkened(0.04), clad, M_STONE, M_STONE)
 	else:
 		# The loggia stacks: up the middle of each end face, a dark recess a storey with its
 		# light balustrade, so the column reads as stripes from the street.
