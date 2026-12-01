@@ -48,6 +48,7 @@ const BUDGET := {
 		"krakowiacy": 1450,
 		"dom_oficerski": 1800,
 		"breslauer": 1400,
+		"ncs": 800, "wschodnia_podm": 780,
 		"atrium2": 2800, "mlt_west": 2400, "pereca": 3000,
 		"dosir": 1200, "szpital_praski": 3000,
 		"nik": 5000, "hotel_saski": 5000, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
@@ -153,11 +154,15 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or name in ["Ministerstwo Aktywów Państwowych", "Ministerstwo Cyfryzacji", "Ethos", "Nautilus"] \
 				or name in ["Zachęta", "Pałac Prezydencki", "DOSIR \"Prawy Brzeg\"", "Budynek A"] \
 				or name in ["Gmach Architektury", "Gmach Inżynierii Środowiska"] or architecture_garden \
+				or name in ["Narodowe Centrum Sportu", "Warszawa Wschodnia (podmiejski)"] \
+				or (name.is_empty() and (c.distance_to(Vector2(1378, -790.82)) < 0.25 \
+						or c.distance_to(Vector2(1955.45, -1874.95)) < 0.25)) \
 				or (name == "Kościół Świętej Trójcy" and Rect2(-880, -535, 50, 55).has_point(c))
 		var want_keep: bool = (name == "Krzyż Papieski") or (str(bld.get("kind", "")) == "garage" and Rect2(80, 260, 40, 25).has_point(c)) \
 				or name in ["Pałac Potockich", "Teatr Narodowy", "Szpitalny Oddział Ratunkowy", "Przychodnia przyszpitalna"] \
 				or name in ["Gmach Mechaniki", "Budynek Starej Kotłowni"] \
 				or (bld.get("u") == "metro_vent" and c.distance_to(Vector2(-1097.28, 1483.81)) < 1.0) \
+				or name in ["Koleje Mazowieckie", "Stacja elektroenergetyczna 110/15 kV „RPZ Warszawa Stadion”"] \
 				or (str(bld.get("kind", "")) == "outbuilding" and Rect2(-735, -610, 25, 15).has_point(c))
 		if want_drop:
 			dropped += 1
@@ -243,6 +248,15 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if marks.sites.any(func(s: Dictionary) -> bool:
 			return s["key"] in ["blk_630544014", "blk_194448938", "blk_12966425"]):
 		problems.append("Embassy row 3: a replaced street block is still a site")
+	# Queue #40: each landmark takes its own roof run and stops short of its neighbours.
+	for at: Vector2 in [Vector2(1352.12, -825.06), Vector2(1965.67, -1868.03)]:
+		if not marks.replaces(at):
+			problems.append("Praga #40: the LoD2 run at %s would stay" % at)
+	if marks.replaces(Vector2(1931.69, -1855.59)):
+		problems.append("wschodnia_podm: the neighbouring Koleje Mazowieckie LoD2 run would be dropped")
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_238605131"):
+		problems.append("wschodnia_podm: the replaced hall's street block is still a site")
+	_check_suburban_hall(marks, data)
 	# The ministry replaces its LoD2 run and leaves the detached kindergarten's run.
 	if not marks.replaces(Vector2(-1029.83, -498.30)):
 		problems.append("cyfryzacja: the ministry LoD2 run would stay")
@@ -270,6 +284,32 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if dropped < 3 or kept < 3:
 		problems.append("the zone test found %d buildings to drop and %d to keep (map changed?)" % [dropped, kept])
 	print("check_sites: zones: %d buildings dropped under the sites, %d neighbours kept" % [dropped, kept])
+
+
+func _check_suburban_hall(marks, data: Dictionary) -> void:
+	var suburban: Dictionary = {}
+	var main: Dictionary = {}
+	for s: Dictionary in marks.sites:
+		match s["key"]:
+			"wschodnia_podm":
+				suburban = s
+			"wschodnia":
+				main = s
+	if suburban.is_empty() or main.is_empty():
+		problems.append("wschodnia_podm: the suburban and Kijowska halls must both be registered")
+		return
+	for ring: PackedVector2Array in suburban["zone"]:
+		for other: PackedVector2Array in main["zone"]:
+			if not Geometry2D.intersect_polygons(ring, other).is_empty():
+				problems.append("wschodnia_podm: the suburban hall overlaps the Kijowska hall")
+		for platform: Array in main["platforms"]:
+			if not Geometry2D.intersect_polygons(ring, platform[0]).is_empty():
+				problems.append("wschodnia_podm: the suburban hall overlaps a railway roof's platform")
+		var box: Rect2 = marks._box_of([ring])
+		for cut: Array in data.get("outside", []):
+			var outside := Rect2(cut[0], cut[1], cut[2] - cut[0], cut[3] - cut[1])
+			if box.intersects(outside):
+				problems.append("wschodnia_podm: the suburban hall reaches the north-east map cut")
 
 
 func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
@@ -398,6 +438,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_dom_oficerski(s)
 		"breslauer":
 			marks._build_breslauer(s)
+		"ncs":
+			marks._build_ncs(s)
+		"wschodnia_podm":
+			marks._build_wschodnia_podm(s)
 		"cyfryzacja":
 			marks._build_cyfryzacja(s)
 		"atrium2":

@@ -2261,3 +2261,176 @@ func _build_wkd_ochota(_site: Dictionary) -> void:
 	_lbox(u1 - 0.6, 1.9, 0.12, 0.12, ground, pt + rise + 2.6, WKD_BOARD, M_STONE, WKD_BOARD)
 	var face := _b if _b.dot(BEHIND_FACE) > 0.0 else -_b
 	_wkd_logo(_w(u1 - 0.6, 1.9) + face * 0.12, pt + rise + 2.1, face, 0.45)
+
+
+# --- Warszawa Wschodnia suburban hall (docs/landmarks/specs/wschodnia_podm.md) -----------------
+
+## The Lubelska hall and its service rooms sit south of the tracks, below the main station site.
+func _build_wschodnia_podm(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_o = Vector2(1946.3, -1866.7)  # rear wall's west end, beside Koleje Mazowieckie
+	_a = (Vector2(1980.9, -1884.3) - _o).normalized()
+	_b = Vector2(-_a.y, _a.x)
+	var street := _w(18.5, 23.3)
+	_g = map.terrain_height(street.x, street.y)
+	_mode = M_STONE
+
+	var stone := Color("#b8ada0")
+	var flat_roof := Color("#6e6863")
+	var rear := _lrect(Rect2(0.0, 0.0, 34.35, 8.8))
+	var east := _lpoly([[34.35, 0.0], [38.82, 0.0], [38.94, 9.03], [34.35, 9.05]])
+	var rear_projection := _lpoly([[8.45, -6.69], [15.43, -6.51], [15.34, 0.06], [8.5, 0.06]])
+	var hall := _lpoly([[2.59, 8.8], [34.34, 8.8], [32.87, 18.97], [4.25, 18.99]])
+	_prism(rear, _ground_under(rear) - 0.6, _g + 4.3, stone, flat_roof)
+	_prism(east, _ground_under(east) - 0.6, _g + 3.8, stone, Color("#807268"))
+	_prism(rear_projection, _ground_under(rear_projection) - 0.6, _g + 3.4, stone.darkened(0.12), flat_roof.darkened(0.18))
+	_prism(hall, _g - 0.5, _g + 4.48, stone.darkened(0.18), Color.TRANSPARENT)
+
+	# The forecourt rises under a canopy whose fascia stays level across all nine folds.
+	for step in 3:
+		var reach := 4.4 - step * 1.25
+		var stair := _lrect(Rect2(3.95 + step * 0.17, 18.78, 29.25 - step * 0.34, reach))
+		var y0 := _g - 0.25 if step == 0 else _g + step * 0.23
+		_prism(stair, y0, _g + (step + 1) * 0.23, stone.darkened(0.12), stone)
+	_wschodnia_podm_roof()
+	_lbox(11.6, 3.5, 3.5, 1.15, _g + 4.3, _g + 5.05, stone.darkened(0.08), M_STONE, Color("#89766a"))
+	_lbox(5.9, 3.3, 0.95, 0.57, _g + 4.3, _g + 4.9, stone)
+	_lbox(28.8, 3.4, 1.15, 0.8, _g + 4.3, _g + 4.78, flat_roof.lightened(0.16))
+
+	_collide(outline)
+	_collide(rear_projection)
+	_wschodnia_podm_facades(hall, east, stone)
+
+
+## Each fold has a long rising back and a smaller front peak. Their height break forms
+## a triangular face above the front slope, while both slopes taper into the same valleys.
+func _wschodnia_podm_roof() -> void:
+	var eave := _g + 4.8
+	var soffit_y := _g + 4.48
+	# The orthophoto confirms the taper from the service bar to the street.
+	var slab := _lpoly([[2.1, 6.4], [35.0, 6.4], [31.9, 25.9], [5.1, 25.9]])
+	var concrete := Color("#8c867a")
+	var fascia := Color("#4b4842")
+	_prism(slab, soffit_y, eave, fascia, Color.TRANSPARENT)
+	_quad(Vector3(slab[0].x, soffit_y, slab[0].y), Vector3(slab[1].x, soffit_y, slab[1].y),
+			Vector3(slab[2].x, soffit_y, slab[2].y), Vector3(slab[3].x, soffit_y, slab[3].y),
+			Vector3.DOWN, concrete.lightened(0.16))
+
+	var ridge := (18.8 - 6.4) / (25.9 - 6.4)
+	var south := Vector3(_b.x, 0.0, _b.y)
+	var roof_uv := Vector2(-10, -10)
+	for bay in 9:
+		var start := float(bay) / 9.0
+		var end := float(bay + 1) / 9.0
+		var back_left := slab[0].lerp(slab[1], start)
+		var back_right := slab[0].lerp(slab[1], end)
+		var front_left := slab[3].lerp(slab[2], start)
+		var front_right := slab[3].lerp(slab[2], end)
+		var lo := back_left.lerp(front_left, ridge)
+		var hi := back_right.lerp(front_right, ridge)
+		var peak := (lo + hi) * 0.5
+		var l := Vector3(lo.x, eave, lo.y)
+		var r := Vector3(hi.x, eave, hi.y)
+		var tall := Vector3(peak.x, _g + 7.1, peak.y)
+		var low := Vector3(peak.x, _g + 5.85, peak.y)
+		var a := Vector3(back_left.x, eave, back_left.y)
+		var b := Vector3(back_right.x, eave, back_right.y)
+		var c := Vector3(front_right.x, eave, front_right.y)
+		var d := Vector3(front_left.x, eave, front_left.y)
+		for tri: Array in [[a, b, tall], [a, tall, l], [b, r, tall], [l, low, d], [r, c, low], [d, low, c]]:
+			var p: Vector3 = tri[0]
+			var q: Vector3 = tri[1]
+			var s: Vector3 = tri[2]
+			var normal := (q - p).cross(s - p).normalized()
+			if normal.y < 0.0:
+				normal = -normal
+			_tri(p, q, s, normal, concrete, roof_uv, roof_uv, roof_uv, -1.0)
+		var ridge_face := Color("#bcbfb5")
+		_tri(l, low, tall, south, ridge_face, roof_uv, roof_uv, roof_uv, -1.0)
+		_tri(tall, low, r, south, ridge_face, roof_uv, roof_uv, roof_uv, -1.0)
+
+
+## Full-height concourse glazing under the cantilever, with the diagonal supports outboard.
+func _wschodnia_podm_facades(hall: PackedVector2Array, east: PackedVector2Array, stone: Color) -> void:
+	var canopy_a := _w(5.1, 25.9)
+	var canopy_b := _w(31.9, 25.9)
+	var steel := Color("#4b4842")
+	var mullion := Color("#777e68")
+	var glass := Color("#626c6b")
+	var concourse := Color("#82766a")
+	var width := kit_front_out(hall[2], hall[3], _out(hall, hall[2], hall[3]))
+	kit_night("glass_lantern", 4.8)
+	kit_face(-0.075)
+	kit_lobby(0.16, width - 0.16, 4.33, concourse)
+	kit_face(0.0)
+	_kquad(0.13, width - 0.13, _g + 0.1, _g + 0.83, 0.085, steel)
+	_kquad(0.13, width - 0.13, _g + 2.48, _g + 2.59, 0.095, mullion)
+	kit_shade(0.12, width - 0.12, _g + 4.47, 0.12, stone)
+	var rhythm := [1.0, 1.0, 1.0, 1.2, 1.35, 1.2, 1.0, 1.0, 1.0]
+	var bays := kit_rhythm(0.18, width - 0.18, rhythm)
+	var unit := (width - 0.36) / 9.75
+	kit_face(0.102)
+	for i in bays.size():
+		var u := bays[i]
+		var band := unit * float(rhythm[i])
+		var divisions := 4 if i in [3, 4, 5] else 5
+		var left := u - band * 0.5
+		for light in divisions:
+			var m := left + band * float(light) / divisions
+			kit_lesenes(m, m, _g + 0.8, _g + 4.35, 1, mullion, 0.095)
+		for side: float in [-1.0, 1.0]:
+			var foot := _w(u + side * 0.13, 0.5)
+			var head := _w(u + side * band * 0.43, 0.86)
+			_beam(Vector3(foot.x, _g + 0.665, foot.y), Vector3(head.x, _g + 4.53, head.y), 0.19, steel, false)
+	kit_lesenes(width - 0.18, width - 0.18, _g + 0.8, _g + 4.35, 1, mullion, 0.095)
+
+	# The short returns have a raised stone apron below eight panes. The remainder is blank.
+	for edge in [1, 3]:
+		var next: int = (edge + 1) % 4
+		width = kit_front_out(hall[edge], hall[next], _out(hall, hall[edge], hall[next]))
+		kit_night("glass_lantern", 4.8)
+		var weights := [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, -2.0] if edge == 1 else [
+				-2.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+		var lights := kit_rhythm(0.12, width - 0.12, weights)
+		var pane := (width - 0.24) / 10.0
+		kit_curtain(lights[0] - pane * 0.5, lights[-1] + pane * 0.5,
+				_g + 1.26, _g + 4.33, pane, 3.07, glass, mullion.darkened(0.2), steel)
+		kit_shade(0.12, width - 0.12, _g + 4.46, 0.12, stone)
+
+	for edge in [1, 2]:
+		var next: int = edge + 1
+		width = kit_front_out(east[edge], east[next], _out(east, east[edge], east[next]))
+		kit_joints(0.14, width - 0.14, _g + 0.12, _g + 3.67, width, 1.05, stone)
+
+	width = kit_front(canopy_a, canopy_b)
+	kit_face(-0.095)
+	kit_edge_line(Vector2(width * 0.32, _g + 4.44), Vector2(width * 0.68, _g + 4.44),
+			Color("#fff0d3"), 0.085)
+	_wschodnia_podm_letters(width)
+
+
+## Merge contiguous pixels of the common font into flat, softly lit letters on the roof edge.
+func _wschodnia_podm_letters(width: float) -> void:
+	var name_line := "WARSZAWA WSCHODNIA"
+	var pixel_w := 0.16
+	var pixel_h := 0.094
+	var start := (width - PixelFont.width(name_line) * pixel_w) * 0.5
+	var top := _g + 4.81 + 7.0 * pixel_h
+	var colour := Color("#eceae3")
+	for ch: String in name_line:
+		var pixels: Array[Vector2i] = PixelFont.pixels(ch)
+		while not pixels.is_empty():
+			var p := pixels[0]
+			var w := 1
+			while pixels.has(p + Vector2i(w, 0)):
+				w += 1
+			var h := 1
+			while range(w).all(func(x: int) -> bool: return pixels.has(p + Vector2i(x, h))):
+				h += 1
+			for y in h:
+				for x in w:
+					pixels.erase(p + Vector2i(x, y))
+			var y1 := top - (p.y - PixelFont.BODY) * pixel_h
+			_kquad(start + p.x * pixel_w, start + (p.x + w) * pixel_w,
+					y1 - h * pixel_h, y1, -0.035, colour, M_LAMP)
+		start += (PixelFont.char_width(ch) + PixelFont.GAP) * pixel_w

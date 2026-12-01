@@ -1124,6 +1124,12 @@ const INFO := {
 	"stadion_pkp": ["Warszawa Stadion",
 			"Przystanek z 1958 roku pod stadionem: biała hala z żaglem i perony w czerwono-białej mozaice.",
 			"A 1958 stop by the stadium: a white hall with a sail and platforms in red-and-white mosaic."],
+	"ncs": ["Narodowe Centrum Sportu",
+			"Dawny pawilon Stadionu Dziesięciolecia, dziś biura operatora.",
+			"The former Stadion Dziesięciolecia pavilion, now stadium offices."],
+	"wschodnia_podm": ["Warszawa Wschodnia (podmiejski)",
+			"Hala od ulicy Lubelskiej pod fałdowanym żelbetowym dachem.",
+			"The Lubelska suburban hall under its folded concrete roof."],
 	"wschodnia": ["Warszawa Wschodnia",
 			"Dworzec praski z 1969 roku, odnowiony na Euro 2012: przeszklona hala pod dachem z łamaną krawędzią na stalowych podporach V.",
 			"Praga's station of 1969, refitted for Euro 2012: a glazed hall under a roof with a folded edge on V-shaped steel struts."],
@@ -2498,6 +2504,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_stadion_pkp(s)
 			"wschodnia":
 				_build_wschodnia(s)
+			"wschodnia_podm":
+				_build_wschodnia_podm(s)
+			"ncs":
+				_build_ncs(s)
 			"barka_wieczor", "barka_biala", "barka_marina", "barka_kaskada":
 				_build_barge(s)
 			"marina":

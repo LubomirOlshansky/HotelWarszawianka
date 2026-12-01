@@ -136,6 +136,7 @@ SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")
 SITE_AREAS = [
+    (1376.0, -793.0, 1380.0, -789.0),    # Narodowe Centrum Sportu's attached service wing
     (-1260.0, -234.0, -1210.0, -213.0),  # Atelier Residence and its attached east core
     (-3044.0, -1538.0, -2975.0, -1495.0),   # Klif's unnamed office tower and parking deck
     (370.0, -1745.0, 690.0, -1575.0),     # Port Praski's tenement blocks (praga.gd PP_BLOCKS)

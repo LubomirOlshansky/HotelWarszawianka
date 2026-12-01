@@ -181,6 +181,12 @@ const SKINS := [
 			"photo_front": "b1372"},
 	{"key": "inz_srodowiska", "osm": "Gmach Inżynierii Środowiska", "model": true, "mode": M_STONE,
 			"wall": "#b6b1a6", "roof": "#555a61", "run": [-1099.92, 1479.48]},
+	{"key": "ncs", "osm": "Narodowe Centrum Sportu", "at": [Vector2(1378, -791)],
+			"model": true, "mode": M_STONE, "wall": "#d2cec0", "roof": "#7b7d87"},
+	# The rear projection is drawn from the hall's frame. Claim only its shell centre in the
+	# replacement zone so an existing sector index also finds the complete site by name.
+	{"key": "wschodnia_podm", "osm": "Warszawa Wschodnia (podmiejski)", "run": [1955.5, -1875.0],
+			"model": true, "mode": M_STONE, "wall": "#b8ada0", "roof": "#8c867a"},
 	{"key": "dosir", "osm": "DOSIR \"Prawy Brzeg\"", "model": true, "mode": M_STONE,
 			"wall": "#87888b", "roof": "#e2e2df"},
 	{"key": "szpital_praski", "osm": "Budynek A", "near": Vector2(339, -1941),
@@ -287,6 +293,7 @@ const LM_BLOCKS := [
 	"13679068", "260448423",  # Sienna Center and Feniks: replaced by their whole models
 	"140371558",  # Prosta Office Center: replaced by its whole model
 	"6831881", "947208936",  # Chłodna 20 and Żelazna 79: replaced by their whole models
+	"238605131",  # Warszawa Wschodnia's suburban hall: the folded roof and service block
 	"28010955", "28010954", "44190667", "44190669",  # Aleje Jerozolimskie 57-63: the four houses, built whole
 	"1456269648", "1149651967",  # Prosta 28: the tower and its annex from the photos
 	"1186516012", "1186516013",  # Towarowa Towers (asbud): the quarter is rebuilt whole

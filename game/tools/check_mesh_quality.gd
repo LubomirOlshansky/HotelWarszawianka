@@ -263,6 +263,8 @@ const BUDGET := {
 	"krakowiacy": 1450,
 	"dom_oficerski": 1800,
 	"breslauer": 1400,
+	"ncs": 800,
+	"wschodnia_podm": 780,
 	"atrium2": 2800,
 	"mlt_west": 2400,
 	"pereca": 3000,
