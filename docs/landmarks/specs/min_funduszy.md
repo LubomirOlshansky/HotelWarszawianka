@@ -53,9 +53,9 @@ Night check: no night photo (downloaded Mapillary views are daylight and ministr
 
 Family: floodlit stone
 
-Profile: public_dark
+Profile: office_rows (F, 1 Dec: office windows light by the hour like an office, not only the entrance)
 
-The basement slots and secondary arcade glazing stay dark through the night. The entrance wash and its three glazed doors light the middle Wspólna arcade.
+Office windows light floor by floor in the evening and thin out late (office_rows); a low cleaners' floor stays lit. The basement slots and secondary arcade glazing stay dark through the night. The entrance wash and its three glazed doors light the middle Wspólna arcade.
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |

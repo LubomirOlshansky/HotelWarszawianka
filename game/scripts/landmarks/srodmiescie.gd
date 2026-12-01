@@ -9962,7 +9962,7 @@ func _build_min_funduszy(site: Dictionary) -> void:
 			var b := ring[(i + 1) % ring.size()]
 			var width := kit_front_out(a, b, -_out(ring, a, b))
 			var height: float = tops[c][i] - _g
-			kit_night("public_dark", height)
+			kit_night("office_rows", height)
 			var rows := [_g + 10.2, _g + 14.25, _g + 18.3]
 			if height > 24.0:
 				rows.append(_g + 22.6)
@@ -9979,7 +9979,7 @@ func _min_funduszy_fronts(outer: PackedVector2Array, foot: float, deck: float) -
 		var b := outer[(i + 1) % outer.size()]
 		var out := _out(outer, a, b)
 		var width := kit_front_out(a, b, out)
-		kit_night("public_dark", deck - _g)
+		kit_night("office_rows", deck - _g)
 		var inset := i in MIN_FUNDUSZY_ARCADES
 		collision.append(a)
 		if inset:
