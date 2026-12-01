@@ -5488,11 +5488,13 @@ func _roof_frame(poly: PackedVector2Array, i: int, y: float, inset: float, tall:
 
 
 func _build_tower75(site: Dictionary) -> void:
-	_build_wall_tower(site, true)
+	_build_wall_tower(site, true, true)
 
 
 func _build_tower_white(site: Dictionary) -> void:
-	_build_wall_tower(site, false)
+	# F 2026-12-01 (the aerial): the three towers are one design; only Chmielna 35 has the masts
+	# and the letters.
+	_build_wall_tower(site, true, false)
 
 
 ## The Eastern Wall's 1960s point blocks (75 m, 22 storeys over a two-storey shop floor that the
@@ -5500,7 +5502,7 @@ func _build_tower_white(site: Dictionary) -> void:
 ## Chmielna 35 (`metal`) re-clad in grey metal panels with punched windows and a stack of recessed
 ## loggias up the middle of each end face, two masts on the roof; its two sisters north along the
 ## wall in their white floor bands over dark window rows.
-func _build_wall_tower(site: Dictionary, metal: bool) -> void:
+func _build_wall_tower(site: Dictionary, metal: bool, crown := true) -> void:
 	var outline: PackedVector2Array = _simplify(site["outline"], 0.6)
 	_g = _ground_under(outline)
 	var g := _g
@@ -5512,7 +5514,7 @@ func _build_wall_tower(site: Dictionary, metal: bool) -> void:
 	var shaft := _simplify(Geometry2D.convex_hull(pts), 0.6)
 	if shaft.size() < 4:
 		shaft = outline
-	if not metal:
+	if not crown:
 		# Out a hair past the mapped parts, so the LoD2 skin of the north tower's side piece
 		# stays inside the model instead of showing as a blank slab (F 2026-12-01).
 		var grown := _largest(Geometry2D.offset_polygon(shaft, 0.8, Geometry2D.JOIN_MITER))
@@ -5597,7 +5599,7 @@ func _build_wall_tower(site: Dictionary, metal: bool) -> void:
 	# on the edge beside it, and (Chmielna 35) the two masts.
 	var c := _centre(shaft)
 	_prism(_square(c, 3.2), top, top + 3.0, Color("#b9bdbe"), Color("#8b9296"), M_STONE, M_STONE)
-	if metal:
+	if metal and crown:
 		var axis := (shaft[1] - shaft[0]).normalized()
 		for s: float in [-4.5, 4.5]:
 			var m := c + axis * s
