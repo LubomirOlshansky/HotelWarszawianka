@@ -7391,6 +7391,20 @@ func _build_ground(st) -> void:
 	ground_hidden += hidden
 
 
+func _area_skipped(a: Dictionary) -> bool:
+	var q := _pts(a["p"])
+	if q.is_empty():
+		return false
+	var c := Vector2.ZERO
+	for v in q:
+		c += v
+	c /= float(q.size())
+	for r: Rect2 in AREA_SKIP:
+		if r.has_point(c):
+			return true
+	return false
+
+
 func _build_areas(st) -> void:
 	# Plazas first so parks, sand and water sit on top of them. Loop 3b-2: laid on the
 	# terrain grid's own triangles (_fill_on_grid), so the bare earth never pokes through;
@@ -7415,6 +7429,8 @@ func _build_areas(st) -> void:
 			if _cancelled():
 				return  # _build_parts' _flat_cancelled puts the state back
 			var k: String = a["k"]
+			if k != "plaza" and k != "water" and _area_skipped(a):
+				continue
 			var group := "plaza" if k == "plaza" else ("water" if k == "water" else "green")
 			if group != pass_kind:
 				continue
@@ -8097,7 +8113,12 @@ const STAIR_CHEEK := Color("#a49e93")
 const STAIR_RAIL := Color("#2c3035")
 ## Places whose stairs a landmark builds itself (centre, half size): Most Poniatowskiego's tower
 ## stairs (landmarks._pt_ramp).
-const STAIR_SKIP: Array[Rect2] = []
+## F 2026-12-01 ("what is this on the Empik side"): the pavilion's old north-west corner, two short
+## OSM flights and a scrap of mapped park under the Empik square (landmarks/centre.gd _build_square);
+## its stone plinth is the step now.
+const STAIR_SKIP: Array[Rect2] = [Rect2(-861.0, 540.0, 15.0, 12.0)]
+## Green areas under a landmark's paving (their centre in the rect): not drawn.
+const AREA_SKIP: Array[Rect2] = [Rect2(-861.0, 540.0, 15.0, 12.0)]
 
 
 ## Every flight's 3D build (see above). Returns how many flights were built.

@@ -1625,6 +1625,20 @@ func _gate(st, at: Vector2, d: Vector2) -> void:
 ## generic (its kind's own row, or what `_mapped_style` made of it; a wall that only got its mapped
 ## `h` stays generic) is drawn from its `ty`'s `looks` row (`_typed`); every line a rule, a site, the
 ## bake's `st` or a street pass gave a look keeps it. Under classic nothing of that runs.
+## Wall lines wholly inside these (x, z) rects are gone under a landmark's paving (map_builder
+## STAIR_SKIP / AREA_SKIP: the Empik pavilion's old north-west corner).
+func _paved_over(flat: Array) -> bool:
+	for r: Rect2 in map.STAIR_SKIP:
+		var inside := true
+		for i in range(0, flat.size() - 1, 2):
+			if not r.has_point(Vector2(float(flat[i]), float(flat[i + 1]))):
+				inside = false
+				break
+		if inside:
+			return true
+	return false
+
+
 func build_barriers(st) -> void:
 	map._uv2 = Vector2(0.5, -1.0)
 	_load_object_overrides()
@@ -1659,6 +1673,8 @@ func build_barriers(st) -> void:
 			continue
 		if map._in_trybuna(l["p"]):
 			continue
+		if l["k"] == "wall" and _paved_over(l["p"]):
+			continue  # F 2026-12-01: the Empik pavilion's old corner walls, under the square now
 		if (l["k"] == "fence" or l["k"] == "wall") and map._on_markiewicz(map._pts(l["p"])):
 			continue  # Wiadukt Markiewicza's balustrades and their colliders are the landmark's (landmarks/karowa.gd)
 		if l["k"] == "fence" and _over_river(l["p"]):
