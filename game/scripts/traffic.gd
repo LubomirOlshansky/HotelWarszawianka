@@ -820,6 +820,9 @@ signal bus_left(d: Driver)
 var graph: LaneGraph
 var map: Node3D
 var cam: Camera3D
+## PT-66: setup yields during loading, so wait for all pools and lamps before using them.
+## This also keeps spawning out of partially built pools (PT-58).
+var _ready_done: bool = false
 ## Quality (v0.9) × the Traffic setting (loop 2a): scales how many cars fill the view
 ## (1 = High, Busy). A change applies at once: the view's car count is worked out again.
 var density := 1.0:
@@ -859,10 +862,8 @@ var night_sign := false:
 		if value == night_sign:
 			return
 		night_sign = value
-		if _mm.size() > Kind.BUS:
-			if _bus_day == null:
-				_bus_day = _mm[Kind.BUS].mesh
-			_mm[Kind.BUS].mesh = night_bus_mesh() if value else _bus_day
+		if _ready_done:
+			_apply_bus_sign()
 ## The day bus (kept while the night one is on).
 var _bus_day: Mesh
 static var _bus_night: ArrayMesh
@@ -1115,19 +1116,21 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		_body_driver.append(null)
 	await LoadYield.tick("traffic bodies")
 	_build_lamps(data.get("signals", []))
+	if night_sign:
+		_apply_bus_sign()
+	_ready_done = true
 
 
 # --- the frame ------------------------------------------------------------------
 
 func _process(dt: float) -> void:
-	if dt <= 0.0 or graph == null:
+	if not _ready_done or dt <= 0.0:
 		return
 	var t0 := Time.get_ticks_usec()
 	graph.clock += dt
 	_update_lamps()
 	_update_view()
-	# setup() awaits between the kinds' pools: nothing spawns before all of them exist (PT-58).
-	if spawning and _free_slots.size() >= POOL.size():
+	if spawning:
 		_manage()
 		# Loop 3g-1: patrol cars, by their own count.
 		patrol_wait -= dt
@@ -1176,6 +1179,8 @@ func _process(dt: float) -> void:
 
 
 func _physics_process(_dt: float) -> void:
+	if not _ready_done:
+		return
 	var t0 := Time.get_ticks_usec()
 	_bodies_step(_dt)
 	spent_usec += Time.get_ticks_usec() - t0
@@ -1240,7 +1245,7 @@ func _bodies_step(_dt: float) -> void:
 func on_player_bump(collider: Object, speed := 0.0) -> void:
 	# Walls, kiosks and statues are static bodies: not one of ours (and a typed
 	# array's find() refuses another type).
-	if not collider is AnimatableBody3D:
+	if not _ready_done or not collider is AnimatableBody3D:
 		return
 	var k := _bodies.find(collider)
 	if k >= 0 and _body_driver[k] != null:
@@ -1569,7 +1574,7 @@ func _crazy_stats(d: Driver) -> void:
 ## decides.
 func add_crazy(e: int, lane: int, s: float, crazy: int) -> Driver:
 	var kind := Kind.VAN if crazy == 2 else Kind.TAXI
-	if crazy < 1 or crazy > 3 or _free.is_empty() or _free_slots[kind].is_empty():
+	if not _ready_done or crazy < 1 or crazy > 3 or _free.is_empty() or _free_slots[kind].is_empty():
 		return null
 	var d: Driver = _free.pop_back()
 	d.kind = kind
@@ -1604,7 +1609,7 @@ func add_crazy(e: int, lane: int, s: float, crazy: int) -> Driver:
 ## `dress` (DRESS_*) on lane (e, lane) at s, standing, out of the pool; persistent (the caller lets
 ## it go); null if the pool has no car. Its pace is the town's (speed_factor 1: the caller sets it).
 func add_car(e: int, lane: int, s: float, shape: int, paint: Color, dress := DRESS_NONE) -> Driver:
-	if _free.is_empty() or _free_slots[Kind.CAR].is_empty():
+	if not _ready_done or _free.is_empty() or _free_slots[Kind.CAR].is_empty():
 		return null
 	var d: Driver = _free.pop_back()
 	d.kind = Kind.CAR
@@ -1996,7 +2001,7 @@ func _police_reset(d: Driver) -> void:
 ## Loop 3g-1, for police.gd: a police car on lane (e, lane) at s (a blocker, the roadblock, a
 ## test's chaser), kept until remove(); null if the pool is empty.
 func add_police(e: int, lane: int, s: float, shape := 0) -> Driver:
-	if _free_slots[Kind.POLICE].is_empty() or _free.is_empty():
+	if not _ready_done or _free_slots[Kind.POLICE].is_empty() or _free.is_empty():
 		return null
 	var d := _take_police(shape)
 	d.persistent = true
@@ -2036,7 +2041,7 @@ func park(d: Driver, e: int, s: float, at: Vector3, yaw: float, block_lane := -1
 ## `yaw` and standing in lane `block_lane` of edge e at s (as park()): a wreck, a stopped taxi.
 ## Kept until drop_parked(); null if the pool is out.
 func add_parked_car(e: int, s: float, at: Vector3, yaw: float, block_lane: int, shape: int, paint: Color, kind := Kind.CAR) -> Driver:
-	if _free_slots[kind].is_empty() or _free.is_empty():
+	if not _ready_done or _free_slots[kind].is_empty() or _free.is_empty():
 		return null
 	var d: Driver = _free.pop_back()
 	d.kind = kind
@@ -4999,6 +5004,13 @@ func _write() -> void:
 
 # --- the night-buses loop: the N sign, stops, extra buses ------------------------------------
 
+## Apply the requested sign once the bus mesh exists, including requests made during setup.
+func _apply_bus_sign() -> void:
+	if _bus_day == null:
+		_bus_day = _mm[Kind.BUS].mesh
+	_mm[Kind.BUS].mesh = night_bus_mesh() if night_sign else _bus_day
+
+
 ## The N, four by five (the route sign's letter; no operator's name or number).
 const N_GLYPH := ["#..#", "##.#", "#.##", "#..#", "#..#"]
 
@@ -5060,7 +5072,7 @@ func buses() -> Array[Driver]:
 ## A bus from the pool on lane (e, lane) at s, standing (buses.gd: a ring bus, the one that
 ## comes for the player's horn); null if the pool is empty. Not persistent: the caller decides.
 func add_bus(e: int, lane: int, s: float) -> Driver:
-	if _free_slots[Kind.BUS].is_empty() or _free.is_empty():
+	if not _ready_done or _free_slots[Kind.BUS].is_empty() or _free.is_empty():
 		return null
 	var look: Dictionary = Models.TRAFFIC[Kind.BUS][0]
 	var d: Driver = _free.pop_back()
@@ -5088,7 +5100,7 @@ func add_bus(e: int, lane: int, s: float) -> Driver:
 ## (e, lane) at s, tagged "fire" so buses.gd never takes it for a stop; persistent until remove();
 ## null if the pool is empty.
 func add_fire_engine(e: int, lane: int, s: float) -> Driver:
-	if _free_slots[Kind.BUS].is_empty() or _free.is_empty():
+	if not _ready_done or _free_slots[Kind.BUS].is_empty() or _free.is_empty():
 		return null
 	var look: Dictionary = Models.TRAFFIC[Kind.BUS][Models.BUS_FIRE]
 	var d: Driver = _free.pop_back()

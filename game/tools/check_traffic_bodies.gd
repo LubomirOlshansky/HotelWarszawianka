@@ -9,6 +9,7 @@ extends SceneTree
 ##      metres in a step, which the physics reads as its speed against the player's car);
 ##   3. the stand is a crowded one (more cars in range than bodies), or 1 proves nothing;
 ##   4. with the player off the road, no body has a layer.
+## PT-66: an unpaused traffic node stays idle when setup yields before the pools exist.
 ## Prints "check_traffic_bodies: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_traffic_bodies.gd [-- --verbose]
 
@@ -39,14 +40,11 @@ func _run() -> void:
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 90.0
 	root.add_child(cam)
-	var traffic: Node3D = Traffic.new()
+	var traffic := Traffic.new()
 	root.add_child(traffic)
-	traffic.setup(g, map, cam, {})
-	# (setup builds the pools over a few frames.)
-	for i in 4:
-		await process_frame
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
+	await _check_startup(traffic, g, map, cam)
 	var focus := Vector3(AT.x, 0.0, AT.y)
 	cam.global_transform = Transform3D(Basis.IDENTITY, focus + Vector3(0.0, 80.0, 60.0)).looking_at(focus, Vector3.UP)
 	traffic.player_on_road = true
@@ -125,7 +123,7 @@ func _run() -> void:
 		c.queue_free()
 	await process_frame
 	if problems.is_empty():
-		print("check_traffic_bodies: OK (%d s at %s: most %d cars in %.0f m, %d crowded steps, the %d nearest bodied every step, no body handed over; %.1f µs a step)" % [
+		print("check_traffic_bodies: OK (PT-66 setup stayed idle; %d s at %s: most %d cars in %.0f m, %d crowded steps, the %d nearest bodied every step, no body handed over; %.1f µs a step)" % [
 				SECONDS, AT, most, Traffic.BODY_RANGE, crowded, Traffic.BODIES, float(usec) / (60 * SECONDS)])
 		quit(0)
 	else:
@@ -133,3 +131,24 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_traffic_bodies: %d problems" % problems.size())
 		quit(1)
+
+
+## PT-66: force the first loading yield and call both callbacks before the coroutine resumes.
+func _check_startup(traffic: Traffic, g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
+	LoadYield.begin()
+	OS.delay_msec(LoadYield.GAP_MS)
+	traffic.setup(g, map, cam, {})
+	if not traffic._mm.is_empty():
+		problems.append("PT-66: setup did not yield before building the pools")
+	traffic._process(1.0 / 60.0)
+	traffic._physics_process(1.0 / 60.0)
+	if g.clock != 0.0 or traffic.spent_usec != 0:
+		problems.append("PT-66: traffic ran while setup was still building the pools")
+	if traffic.add_police(0, 0, 0.0) != null:
+		problems.append("PT-66: a driver spawned while setup was still building the pools")
+	traffic.night_sign = true
+	LoadYield.finish()
+	await process_frame
+	if traffic._mm[Traffic.Kind.BUS].mesh != Traffic.night_bus_mesh():
+		problems.append("PT-66: the bus sign requested during setup was not applied")
+	traffic.night_sign = false
