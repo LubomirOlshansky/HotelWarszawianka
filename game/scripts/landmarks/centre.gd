@@ -5851,6 +5851,19 @@ func _build_cepelia(site: Dictionary) -> void:
 	_mullions(top, b + CEP_LOW, g + CEP_BAND, 0.6, 0.03, CEP_RIB)
 	_prism(top, g + CEP_BAND, g + CEP_GLASS_TOP, CEP_GLASS_UP, none, M_PAVILION)
 	_mullions(top, g + CEP_BAND, g + CEP_GLASS_TOP, 2.4, 0.06, CEP_FRAME)
+	# The shop's ceiling lights seen through the glass (F's dusk photo, 2026-12-01): a warm band
+	# just under the upper storey's ceiling, a hand inside the glass.
+	var lit := _urect(u0 + 0.05, uc - 0.05, v0 + 0.05, v1 - 0.05)
+	_prism(lit, g + CEP_GLASS_TOP - 0.55, g + CEP_GLASS_TOP - 0.4, CEP_DOWNLIGHT, Color(0, 0, 0, 0), M_LAMP)
+	# The street entrance: two pillars in green tile, a red-and-green Christmas garland over the doors.
+	var eu := (u0 + uc) * 0.5 + 3.0
+	for pu: float in [eu - 2.3, eu + 2.3]:
+		_ubox(pu - 0.35, pu + 0.35, v1 - CEP_RECESS - 0.35, v1 - CEP_RECESS + 0.35, b, b + CEP_LOW, Color("#2f6b5c"), M_STONE, Color("#2f6b5c"))
+		_ubox(pu - 0.5, pu + 0.5, v1 - CEP_RECESS + 0.35, v1 - CEP_RECESS + 0.7, b, b + 3.1, Color("#2d5a2a"), M_STONE, Color("#2d5a2a"))
+	_ubox(eu - 2.8, eu + 2.8, v1 - CEP_RECESS + 0.35, v1 - CEP_RECESS + 0.75, b + 2.7, b + 3.3, Color("#2d5a2a"), M_STONE, Color("#2d5a2a"))
+	for k in 7:
+		var gu := eu - 2.4 + 0.8 * float(k)
+		_ubox(gu - 0.14, gu + 0.14, v1 - CEP_RECESS + 0.72, v1 - CEP_RECESS + 0.82, b + 2.9, b + 3.2, Color("#d8343a"), M_LAMP, Color("#d8343a"))
 	# The downlights in the overhang's underside, a row round the recessed ground floor.
 	var dl := b + CEP_LOW - 0.03
 	var dn := maxi(2, roundi((uc - u0) / 2.4))
