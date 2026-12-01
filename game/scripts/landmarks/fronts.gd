@@ -175,6 +175,18 @@ const SKINS := [
 			"wall": "#bfb9ab", "roof": "#54565a"},
 	{"key": "kai", "osm": "Katolicka Agencja Informacyjna", "model": true, "mode": M_STONE,
 			"wall": "#c8c5bd", "roof": "#777875"},
+	# The Architecture L leaves both the LoD2 bounds centre and the OSM vertex mean in the garden.
+	{"key": "architektura", "osm": "Gmach Architektury", "model": true, "mode": M_STONE,
+			"wall": "#d6cbb7", "roof": "#626b78", "runs": [[-744.11, 1322.06], [-747.90, 1304.66]],
+			"photo_front": "b1372"},
+	{"key": "inz_srodowiska", "osm": "Gmach Inżynierii Środowiska", "model": true, "mode": M_STONE,
+			"wall": "#b6b1a6", "roof": "#555a61", "run": [-1099.92, 1479.48]},
+	{"key": "ncs", "osm": "Narodowe Centrum Sportu", "at": [Vector2(1378, -791)],
+			"model": true, "mode": M_STONE, "wall": "#d2cec0", "roof": "#7b7d87"},
+	# The rear projection is drawn from the hall's frame. Claim only its shell centre in the
+	# replacement zone so an existing sector index also finds the complete site by name.
+	{"key": "wschodnia_podm", "osm": "Warszawa Wschodnia (podmiejski)", "run": [1955.5, -1875.0],
+			"model": true, "mode": M_STONE, "wall": "#b8ada0", "roof": "#8c867a"},
 	{"key": "dosir", "osm": "DOSIR \"Prawy Brzeg\"", "model": true, "mode": M_STONE,
 			"wall": "#87888b", "roof": "#e2e2df"},
 	{"key": "szpital_praski", "osm": "Budynek A", "near": Vector2(339, -1941),
@@ -182,6 +194,14 @@ const SKINS := [
 			"run": [347.58, -1947.60]},
 	{"key": "cyfryzacja", "osm": "Ministerstwo Cyfryzacji", "model": true,
 			"mode": M_STONE, "wall": "#d7d6cf", "roof": "#8a9199"},
+	# Both centres fall in the yard beside the narrow west range.
+	{"key": "krakowiacy", "osm": "Kamienica \"Krakowiacy i Górale\"", "model": true, "mode": M_STONE,
+			"wall": "#ddd9d0", "roof": "#686a70", "runs": [[-195.24, 956.99], [-196.48, 959.01]]},
+	# The two houses share a LoD2 style run. Its bounds centre is between their plots.
+	{"key": "dom_oficerski", "osm": "Dom Oficerski Funduszu Kwaterunku Wojskowego", "model": true,
+			"mode": M_STONE, "wall": "#f1f3f0", "roof": "#af6156", "run": [431.71, 1089.91]},
+	{"key": "breslauer", "osm": "Kamienica Leona Breslauera", "model": true, "mode": M_STONE,
+			"wall": "#b9b4a8", "roof": "#555661"},
 ]
 
 
@@ -273,6 +293,7 @@ const LM_BLOCKS := [
 	"13679068", "260448423",  # Sienna Center and Feniks: replaced by their whole models
 	"140371558",  # Prosta Office Center: replaced by its whole model
 	"6831881", "947208936",  # Chłodna 20 and Żelazna 79: replaced by their whole models
+	"238605131",  # Warszawa Wschodnia's suburban hall: the folded roof and service block
 	"28010955", "28010954", "44190667", "44190669",  # Aleje Jerozolimskie 57-63: the four houses, built whole
 	"1456269648", "1149651967",  # Prosta 28: the tower and its annex from the photos
 	"1186516012", "1186516013",  # Towarowa Towers (asbud): the quarter is rebuilt whole
@@ -301,6 +322,7 @@ const LM_BLOCKS := [
 	"138607835",  # Apartamenty Murano: the whole estate is built in muranow.gd (`pokorna2`)
 	"238560043",  # Intraco: whole tower and podium rebuilt in muranow.gd (`intraco`)
 	"2070907",  # Kamienica Jakuba Lindelfelda: rebuilt whole in ujazdow.gd (`lindelfelda`)
+	"630544014", "194448938", "12966425",  # Mokotowska 57, Myśliwiecka 11 and Górnośląska 22
 ]
 
 

@@ -614,6 +614,15 @@ const INFO := {
 	"lindelfelda": ["Kamienica Jakuba Lindelfelda",
 			"Długa kremowa kamienica z balkonami i sklepami w Alejach.",
 			"A long cream eclectic tenement with iron balconies on the Aleje."],
+	"krakowiacy": ["Kamienica Krakowiacy i Górale",
+			"Kamienica przy Mokotowskiej z atlantami w strojach ludowych.",
+			"A Mokotowska tenement with atlantes in traditional folk dress."],
+	"dom_oficerski": ["Dom Oficerski Funduszu Kwaterunku Wojskowego",
+			"Jasny dom przy Myśliwieckiej z czterema narożnymi dachami.",
+			"A pale house on Myśliwiecka with four red pavilion roofs."],
+	"breslauer": ["Kamienica Leona Breslauera",
+			"Secesyjna kamienica przy Górnośląskiej z otwartym podwórzem.",
+			"An Art Nouveau tenement on Górnośląska with an open court."],
 	"sobieski": ["Radysław Blu",
 			"Hotel przy placu Zawiszy, w kolorowych pasach.",
 			"A hotel on Plac Zawiszy, in colourful bands."],
@@ -881,6 +890,12 @@ const INFO := {
 	"itc": ["Instytut Techniki Cieplnej PW",
 			"Socrealistyczny gmach z lat 50. przy Nowowiejskiej z portalem.",
 			"1950s socialist-realist institute on Nowowiejska with a stone portal."],
+	"architektura": ["Gmach Architektury",
+			"Dawne gimnazjum na rogu Koszykowej i Lwowskiej.",
+			"Former gymnasium at the corner of Koszykowa and Lwowska."],
+	"inz_srodowiska": ["Gmach Inżynierii Środowiska",
+			"Modernistyczne skrzydła Politechniki przy Nowowiejskiej.",
+			"Modernist university wings on Nowowiejska."],
 	"poczta": ["Poczta Główna",
 			"Główna poczta przy Świętokrzyskiej, z kopułką na rogu Jasnej. Kolejka do okienka jak zawsze.",
 			"The main post office on Świętokrzyska, a small dome on the Jasna corner. A queue at the counter, as ever."],
@@ -1109,6 +1124,12 @@ const INFO := {
 	"stadion_pkp": ["Warszawa Stadion",
 			"Przystanek z 1958 roku pod stadionem: biała hala z żaglem i perony w czerwono-białej mozaice.",
 			"A 1958 stop by the stadium: a white hall with a sail and platforms in red-and-white mosaic."],
+	"ncs": ["Narodowe Centrum Sportu",
+			"Dawny pawilon Stadionu Dziesięciolecia, dziś biura operatora.",
+			"The former Stadion Dziesięciolecia pavilion, now stadium offices."],
+	"wschodnia_podm": ["Warszawa Wschodnia (podmiejski)",
+			"Hala od ulicy Lubelskiej pod fałdowanym żelbetowym dachem.",
+			"The Lubelska suburban hall under its folded concrete roof."],
 	"wschodnia": ["Warszawa Wschodnia",
 			"Dworzec praski z 1969 roku, odnowiony na Euro 2012: przeszklona hala pod dachem z łamaną krawędzią na stalowych podporach V.",
 			"Praga's station of 1969, refitted for Euro 2012: a glazed hall under a roof with a folded edge on V-shaped steel struts."],
@@ -1505,6 +1526,7 @@ func _find_sites() -> void:
 	_find_muzeum()
 	_find_mdm()
 	_find_skins()
+	_find_architektura_garden()
 	# The Institute next to St Anne's (F, 2026-11-26): a model instead of a street block.
 	_find_nikidw()
 	# The buttressed house by the oak (F, 2026-11-26): a model instead of a street block.
@@ -2218,6 +2240,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_gmach_chemii(s)
 			"itc":
 				_build_itc(s)
+			"architektura":
+				_build_architektura(s)
+			"inz_srodowiska":
+				_build_inz_srodowiska(s)
 			"pasta":
 				_build_pasta(s)
 			"teatr":
@@ -2351,6 +2377,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_karskich(s)
 			"lindelfelda":
 				_build_lindelfelda(s)
+			"krakowiacy":
+				_build_krakowiacy(s)
+			"dom_oficerski":
+				_build_dom_oficerski(s)
+			"breslauer":
+				_build_breslauer(s)
 			"sobieski":
 				_build_sobieski(s)
 			"bristol":
@@ -2472,6 +2504,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_stadion_pkp(s)
 			"wschodnia":
 				_build_wschodnia(s)
+			"wschodnia_podm":
+				_build_wschodnia_podm(s)
+			"ncs":
+				_build_ncs(s)
 			"barka_wieczor", "barka_biala", "barka_marina", "barka_kaskada":
 				_build_barge(s)
 			"marina":
