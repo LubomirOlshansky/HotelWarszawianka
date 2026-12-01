@@ -1943,45 +1943,59 @@ func _f_quirks() -> void:
 	_rig()
 	q.force_quirk = "reroute"
 	_request(5)
+	# A diagonal destination gives the eastbound car two ways on at the next junction.
+	var initial_eta := 100.0
+	q._ride["finish"] = _node(5, 5)
+	q._ride["ring"] = Vector3(2000.0, 0.0, 2000.0)
+	q._ride["eta"] = initial_eta
+	q._ride["type"] = "normal"
 	var r: Dictionary = q._ride.duplicate(true)
 	var door := _v2(r["ring"])
-	var straight := _flat(r["board"], r["ring"])
 	_take()
 	_board(r)
 	_ok(str(q._ride["quirk"]) == "reroute", "the recalculation is planned")
 	_secs(0.3)
 	_ok(_count_said("podwozka_gps:reroute") == 0, "the app recalculated at the kerb")
 	_at(HOME, 9.0)
-	q._rules.clock = 0.4 * _eta(r) - 0.2
+	q._ride["straight"] = HOME.distance_to(door)
+	q._rules.clock = 0.4 * initial_eta - 0.2
 	_secs(0.1)
 	_ok(_count_said("podwozka_gps:reroute") == 0, "the app recalculated before 40 percent of the ETA")
 	var routes0 := hud.routes_set
+	q.autopilot = true
+	q._rules.pull_over()
 	_secs(0.4)
 	_ok(_count_said("podwozka_gps:reroute") == 1 and dialogue.speakers.back() == "Nawigacja" and dialogue.hows.back() == [4.5, TEAL, 0.0, true],
 			"no recalculation 40 %% of the ETA in (%s)" % [dialogue.said.back()])
 	_ok(hud.routes_set > routes0 and hud.route[hud.route.size() - 1].is_equal_approx(door), "the minimap's route changed and still ends at the door")
-	_ok(hud.route[0].distance_to(HOME) < 3.0 and _route_has(Vector2(800.0, 1200.0)), "the new line first leads back to the junction behind the car")
+	_ok(hud.route[0].distance_to(HOME) < 3.0 and _route_has(Vector2(1200.0, 1200.0)) and not _route_has(Vector2(800.0, 1200.0)),
+			"PT-76: the new line leads to the junction ahead")
+	_ok(q._legs.size() == 3 and q._legs[0]["node"] == _node(3, 4), "the autopilot takes the new exit via the next junction: %s" % [q._legs])
+	var wanted_eta := 0.4 * initial_eta + Rides.Rules.eta_for(1800.0)
+	_ok(absf(q._rules.eta - wanted_eta) < 0.1 and q._rules.police == Rides.Rules.POLICE,
+			"PT-76: %.1f s ETA should be %.1f s, with the police penalty still applied" % [q._rules.eta, wanted_eta])
 	_secs(1.0)
 	_ok(_count_said("podwozka_gps:reroute") == 1, "the app recalculated twice")
+	q._rules.clock = 3.0 * initial_eta + 1.0
+	_ok(not q._rules.overdue(), "PT-76: the ride is still active beyond triple the original ETA")
+	q._rules.clock = initial_eta + Rides.Rules.LATE_EVERY + 1.0
+	_secs(0.1)
+	_ok(q._rules.late == 0.0, "PT-76: the old ETA no longer costs late stars")
 	_arrive(r)
+	_ok(q._rules.early, "PT-76: the early-arrival threshold follows the new ETA")
 	_rig()
 	q.force_quirk = "reroute"
 	_request(5)
 	_take()
-	_board(r)
+	_board(q._ride)
+	var old_line := hud.route.duplicate()
+	var old_eta: float = q._rules.eta
 	_at(Vector2(200.0, 200.0), 9.0)
-	q._rules.clock = 0.4 * _eta(r) + 0.5
+	q._rules.clock = 0.4 * old_eta + 0.5
 	_secs(0.2)
-	_ok(_count_said("podwozka_gps:reroute") == 1, "no recalculation off the road")
-	_rig()
-	q.force_quirk = "reroute"
-	_request(5)
-	_take()
-	_board(r)
-	_at(door + (_v2(r["board"]) - door).normalized() * straight * 0.58, 9.0)
-	_secs(0.2)
-	_ok(_count_said("podwozka_gps:reroute") == 1, "no recalculation 0.58 of the way from the door")
-	# A forced quirk with no place for it: none. A quirk by the dice with no place: the recalculation.
+	_ok(_count_said("podwozka_gps:reroute") == 0 and q._ride["quirk"] == "" and hud.route == old_line and q._rules.eta == old_eta,
+			"PT-76: recalculation off the road keeps the route and ETA")
+	# A forced quirk with no place for it leaves a plain ride.
 	_rig()
 	q.force_quirk = "zone"
 	q._parks = [] as Array[Dictionary]
@@ -1989,14 +2003,7 @@ func _f_quirks() -> void:
 	_take()
 	_board(q._ride)
 	_ok(str(q._ride["quirk"]) == "", "a park's paths with no park: \"%s\"" % q._ride["quirk"])
-	_rig()
-	q.force_quirk = ""
-	var zn := _find(1, func(x: Dictionary) -> bool: return str(x["quirk"]) == "zone")
-	_ok(zn > 0, "a ride with a park quirk by the dice")
-	q._parks = [] as Array[Dictionary]
-	_take()
-	_board(q._ride)
-	_ok(str(q._ride["quirk"]) == "reroute", "a park quirk by the dice with no park becomes a recalculation: \"%s\"" % q._ride["quirk"])
+	_pt76_pickups_and_plans()
 	# The Frogs turn with none placed: the first turn 250 m or more in.
 	_rig()
 	q.force_quirk = "rechotka"
@@ -2013,6 +2020,27 @@ func _f_quirks() -> void:
 			break
 	_ok(found and run >= 250.0, "the Frogs turn with none placed is the first turn 250 m or more in (%.0f m)" % run)
 	_f_detour()
+
+
+## PT-76: seed offset pickups with unavailable waypoints on --ride=1 and --ride=2,
+## so both failures can be checked independently of Warsaw's map bake.
+func _pt76_pickups_and_plans() -> void:
+	for n: int in [1, 2]:
+		_rig()
+		# Trim the fake address pool so ride 1 rolls river and ride 2 rolls zone.
+		jobs._addresses = jobs._addresses.slice(3 if n == 1 else 27)
+		if not _request(n):
+			_ok(false, "PT-76: forced ride %d made no offer" % n)
+			continue
+		var r: Dictionary = q._ride
+		var rolled := "river" if n == 1 else "zone"
+		_ok(r["quirk"] == rolled, "PT-76: ride %d rolled %s, expected %s" % [n, r["quirk"], rolled])
+		var gap := _boarding_lane_gap(r)
+		_ok(r["offset"] and gap < 0.05, "PT-76: ride %d offset %s, boarding point %.2f m from a surface lane" % [n, r["offset"], gap])
+		q.river_spots.clear()
+		q._parks.clear()
+		_take()
+		_ok(_board(r) and r["quirk"] == "", "PT-76: ride %d with no waypoint should board as a plain ride" % n)
 
 
 ## One forced quirk ride, driven by the waypoint or passed by.
@@ -3031,8 +3059,8 @@ func _i_autopilot() -> void:
 	_ok(_dmin > 15.0, "the shortest way passes %.1f m from the river waypoint" % _dmin)
 	_ok(hud.toasts.count("+½ ★ · za aplikacją") == 0 and _count_said("podwozka_passenger:believer") == 1, "the believer grumbled %d times on the shortest way" % _count_said("podwozka_passenger:believer"))
 	var rr4 := await _auto_ride("autopilot, a recalculation", {"quirk": "reroute", "who": "normal"})
-	_ok(_auto_raced == [16, 24, 16, 24], "the recalculation the app's way: the ghosts raced to junctions %s (back to 16, on to 24)" % [_auto_raced])
-	_ok(_count_said("podwozka_gps:reroute") == 1, "the app recalculated %d times" % _count_said("podwozka_gps:reroute"))
+	_ok(_auto_raced == [16, 24], "with no forward detour the ghosts raced to the original junctions: %s" % [_auto_raced])
+	_ok(_count_said("podwozka_gps:reroute") == 0, "with no forward detour the app recalculated %d times" % _count_said("podwozka_gps:reroute"))
 	var rr6 := await _auto_ride("autopilot, a recalculation on the shortest way", {"quirk": "reroute", "who": "normal", "ignore": true})
 	_ok(_auto_raced == [16, 24], "the recalculation on the shortest way: the ghosts raced to junctions %s" % [_auto_raced])
 	var rr7 := await _auto_ride("autopilot, the river from a street before it", {"quirk": "river", "who": "believer", "fits": func(x: Dictionary) -> bool: return float(x["road"]) < 1500.0 and int(x["p_e"]) != 76})
@@ -3057,6 +3085,15 @@ func _side_of(e: int, p: Vector2) -> int:
 	var c: Vector2 = _graph.point_at(e, s)
 	var dir: Vector2 = _graph.direction(e, s)
 	return 1 if dir.cross(p - c) > 0.0 else -1
+
+
+## The boarding point's gap to the nearest surface lane, so the car can stop in the ring.
+func _boarding_lane_gap(r: Dictionary) -> float:
+	var board := _v2(r["board"])
+	var lane := _graph.snap(board, 10.0, Vector2.ZERO, true, true, true)
+	if lane.is_empty():
+		return INF
+	return board.distance_to(_graph.point_at(lane[0], lane[2], _graph.lane_offset(lane[0], lane[1])))
 
 
 ## What a run of seeded requests (ride numbers `from` to `to`) holds: counts of kinds, quirks, the kinds of
@@ -3102,7 +3139,7 @@ func _census(from: int, to: int) -> Dictionary:
 		if (r["story"] as Dictionary).has("when") and str(r["story"]["when"]) == "night":
 			out["night_story"] += 1
 		var cc: Vector2 = _graph.point_at(r["p_e"], r["p_s"])
-		if absf(_flat(r["board"], Vector3(cc.x, 0.0, cc.y)) - 2.0) > 0.01:
+		if (_boarding_lane_gap(r) > 0.05 if r["offset"] else absf(_v2(r["board"]).distance_to(cc) - 2.0) > 0.01):
 			out["bad_kerb"] += 1
 		if absf(r["board"].y - (1.0 + 0.0011 * r["board"].x - 0.0007 * r["board"].z)) > 0.01:
 			out["bad_board"] += 1
@@ -3125,7 +3162,7 @@ func _n_requests() -> void:
 			"the shirts: %s" % [(c["shirts"] as Dictionary).keys()])
 	_ok(c["named"] == 82 and c["named_min"] == 650.0 and c["named_max"] == 2250.0, "the named places: %d, %.0f to %.0f m by road" % [c["named"], c["named_min"], c["named_max"]])
 	_ok(c["bad_kerb"] == 0 and c["bad_board"] == 0 and c["bad_spot"] == 0 and c["detour"] == 0,
-			"the boarding point is 2 m from the lane's middle on the road's surface (%d wrong, %d off the road's height), the passenger on the terrain (%d wrong), %d Frogs stops with no Frogs" % [
+			"the boarding point is on the road's surface, lane-snapped for offset pickups (%d wrong, %d off the road's height), the passenger on the terrain (%d wrong), %d Frogs stops with no Frogs" % [
 			c["bad_kerb"], c["bad_board"], c["bad_spot"], c["detour"]])
 	_ok(c["off_min"] > 30.0 and c["off_min"] < 31.0 and c["off_max"] > 61.0 and c["off_max"] < 62.0,
 			"the passenger waits %.1f to %.1f m from the pin (30 to 60 m along the street, a little across)" % [c["off_min"], c["off_max"]])
@@ -4563,14 +4600,14 @@ func _t_lanes() -> void:
 	_ok(_lane_offer(EAST, Vector2(1000.0, 1195.0)) == 90 and _lane_offer(-EAST, Vector2(1000.0, 1195.0)) == 83,
 			"a request from a car facing east/west 5 m north of the road: the pin lanes %d / %d" % [_lane_offer(EAST, Vector2(1000.0, 1195.0)), _lane_offer(-EAST, Vector2(1000.0, 1195.0))])
 	var lines := {
-		[1, -EAST]: "1000,1200 800,1200 1000,1200 1200,1200 1200,1200 1200,1000 1200,800 1200,1000 1200,1200 1200,1200",
-		[1, EAST]: "1000,1200 1200,1200 1000,1200 800,1200 800,1200 1000,1200 1200,1200 1200,1200",
-		[3, -EAST]: "1000,1200 800,1200 1000,1200 1200,1200 1200,1200 1200,1400 1200,1600 1200,1800 1200,2000 1320,1989",
-		[3, EAST]: "1000,1200 1200,1200 1000,1200 800,1200 800,1200 1000,1200 1200,1200 1200,1400 1200,1600 1200,1800 1200,2000 1320,1989",
-		[4, -EAST]: "1000,1200 800,1200 1000,1200 1200,1200 1200,1200 1200,1000 1200,800 1189,550",
-		[4, EAST]: "1000,1200 1200,1200 1000,1200 800,1200 800,1200 800,1000 800,800 1000,800 1200,800 1189,550",
-		[6, -EAST]: "1000,1200 800,1200 1000,1200 1200,1200 1200,1200 1400,1200 1600,1200 1600,1400 1600,1600 1600,1800 1600,2000 1600,2200 1600,2400 1720,2389",
-		[6, EAST]: "1000,1200 1200,1200 1000,1200 800,1200 800,1200 1000,1200 1200,1200 1400,1200 1600,1200 1600,1400 1600,1600 1600,1800 1600,2000 1600,2200 1600,2400 1720,2389"}
+		[1, -EAST]: "800,550 800,600 800,800 1000,800 1200,800 1200,1000 1200,1200 1200,1200",
+		[1, EAST]: "800,550 800,600 800,800 1000,800 1200,800 1200,1000 1200,1200 1200,1200",
+		[3, -EAST]: "1000,1200 800,1200 800,1200 800,1400 800,1600 1000,1600 1200,1600 1200,1800 1200,2000 1320,1989",
+		[3, EAST]: "2000,1898 2000,1800 2000,1600 1800,1600 1600,1600 1400,1600 1200,1600 1200,1800 1200,2000 1320,1989",
+		[4, -EAST]: "2400,1050 2400,1000 2400,800 2200,800 2000,800 1800,800 1600,800 1400,800 1200,800 1189,550",
+		[4, EAST]: "2400,1050 2400,1000 2400,800 2200,800 2000,800 1800,800 1600,800 1400,800 1200,800 1189,550",
+		[6, -EAST]: "1000,1200 800,1200 800,1200 800,1400 800,1600 1000,1600 1200,1600 1400,1600 1600,1600 1600,1800 1600,2000 1600,2200 1600,2400 1720,2389",
+		[6, EAST]: "1000,1200 1200,1200 1200,1200 1200,1400 1200,1600 1400,1600 1600,1600 1600,1800 1600,2000 1600,2200 1600,2400 1720,2389"}
 	for k: Array in lines:
 		var got := _reroute_line(int(k[0]), Vector2(1000.0, 1195.0), float(k[1]))
 		_ok(got == lines[k], "ride %d recalculated facing %s: %s" % [k[0], "east" if float(k[1]) == EAST else "west", got])

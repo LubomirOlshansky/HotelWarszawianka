@@ -815,6 +815,7 @@ func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, h
 	var offset := rng.randf() < OFFSET_SHARE and not stranded
 	var off_m := rng.randf_range(OFFSET.x, OFFSET.y)
 	var k: Dictionary = {}
+	var pickup_lane: Array = []
 	if offset:
 		var pe: int = pick["edge"]
 		var ps: float = pick["s"]
@@ -825,8 +826,11 @@ func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, h
 		if rng.randf() < 0.4:
 			side = -side  # across the street
 		k = jobs._kerb(c + side * 6.0, c + side * 12.0, 3.5, [1.4, 2.2, 3.0])
-		# The walk along the street never takes the passenger out to the map's edge.
-		if not k.is_empty() and not graph.in_play(k["spot"]):
+		# PT-76: keep the passenger on the pavement and put the boarding point on a surface lane.
+		if not k.is_empty() and graph.in_play(k["spot"]):
+			var curb_stop: Vector2 = k["centre"] + (k["side"] as Vector2) * 2.0
+			pickup_lane = graph.snap(curb_stop, 30.0, Vector2.ZERO, true, true, true)
+		if pickup_lane.is_empty():
 			k = {}
 	if k.is_empty():
 		offset = false
@@ -835,12 +839,17 @@ func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, h
 		return {}
 	var spot: Vector2 = k["spot"]
 	var kerb: Vector2 = k["centre"] + (k["side"] as Vector2) * 2.0
+	var board := kerb
+	var board_edge: int = k["edge"]
+	if offset:
+		board_edge = pickup_lane[0]
+		board = graph.point_at(board_edge, pickup_lane[2], graph.lane_offset(board_edge, pickup_lane[1]))
 	r["offset"] = offset
 	r["off_m"] = Vector2(pick["ring"].x, pick["ring"].z).distance_to(spot)
 	r["spot"] = Vector3(spot.x, map.terrain_height(spot.x, spot.y), spot.y)
 	r["spot_yaw"] = atan2((k["side"] as Vector2).x, (k["side"] as Vector2).y)
 	r["kerb"] = kerb
-	r["board"] = Vector3(kerb.x, graph.surface(k["edge"], kerb), kerb.y)
+	r["board"] = Vector3(board.x, graph.surface(board_edge, board), board.y)
 	r["heading"] = k["heading"]
 	r["p_e"] = k["edge"]
 	r["p_s"] = k["s"]
@@ -1009,15 +1018,14 @@ func _begin() -> void:
 	_ride["pickup_eta"] = Rules.eta_for(maxf(float(_ride["away"]), 60.0))
 	# The app's line to the pin, then (once boarded) its route.
 	var hit := _car_lane()
+	var board := Vector2(_ride["board"].x, _ride["board"].z)
 	_route = PackedVector2Array()
+	_legs = [{"to": board}]
 	if not hit.is_empty():
 		var to_node: int = graph.e_b[_ride["p_e"]]
 		_path_to(hit[0], hit[2], _ride["p_e"], _ride["p_s"], graph.distances_to(graph.e_a[_ride["p_e"]]), _route)
-		_legs = [{"node": to_node, "near": _ride["kerb"]}, {"to": _ride["kerb"]}]
-		if _flat(car.global_position, _ride["board"]) < 60.0:
-			_legs = [{"to": _ride["kerb"]}]
-	else:
-		_legs = [{"to": _ride["kerb"]}]
+		if _flat(car.global_position, _ride["board"]) >= 60.0:
+			_legs.push_front({"node": to_node, "near": board})
 	_route.append(Vector2(_ride["pin"].x, _ride["pin"].z))
 	hud.set_minimap_route(_route, COLOUR)
 	_leg = 0
@@ -1131,10 +1139,9 @@ func _plan() -> void:
 	if quirk == "river" or quirk == "zone":
 		var dist_a := graph.distances_from(graph.e_b[a_e])
 		q = _river_plan(a_e, a_s, dist_a, dist_b) if quirk == "river" else _zone_plan(a_e, a_s, dist_a, dist_b)
-		if q.is_empty() and force_quirk == "":
-			quirk = "reroute"
-		elif q.is_empty():
-			_log("quirk %s: no place for it on this ride" % quirk)
+		# PT-76: a missing waypoint leaves a plain ride. Recalculation has its own roll.
+		if q.is_empty():
+			_log("quirk %s: no place for it, continuing with no quirk" % quirk)
 			quirk = ""
 	elif quirk == "rechotka":
 		q = _rechotka_plan(a_e, a_s, dist_b)
@@ -1222,7 +1229,9 @@ func _quirk_tick(p: Vector3) -> void:
 	var to_door := Vector2(p.x - goal.x, p.z - goal.y).length()
 	if quirk == "reroute":
 		if _rules.clock > 0.4 * _rules.eta or to_door < 0.6 * float(_ride["straight"]):
-			_reroute()
+			if not _reroute():
+				_ride["quirk"] = ""
+				_log("quirk reroute: no forward detour, keeping the route and ETA")
 		return
 	var w: Vector2 = q["w"]
 	var dw := Vector2(p.x - w.x, p.z - w.y).length()
@@ -1269,35 +1278,70 @@ func _detour_tick(p: Vector3, speed: float, dt: float) -> void:
 		_star_note(Rules.BONUS, "a Frogs stop", ["postój przy Frogsie", "a Frogs stop"])
 
 
-## The app recalculates once: a new line that first turns back to the junction behind the car.
-func _reroute() -> void:
-	_quirk_done = "reroute"
-	var hit := _car_lane()
-	dialogue.say(_gps_anchor, "Nawigacja", "podwozka_gps", "reroute", 4.5, COLOUR, 0.0, true)
-	if hit.is_empty():
-		return
+## PT-76: take a different exit at the junction ahead, and budget time for the new road.
+func _reroute() -> bool:
+	var pos := Vector2(car.global_position.x, car.global_position.z)
+	var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
+	var hit := graph.snap(pos, 12.0, heading, true)
+	if hit.is_empty() or flying:
+		return false
 	var e: int = hit[0]
-	var back: int = graph.e_a[e]
+	var s: float = hit[2]
+	var junction: int = graph.e_b[e]
 	var last: int = _ride["finish"]
+	if junction == last or (graph.point_at(e, minf(s + 8.0, graph.e_len[e])) - pos).dot(heading) <= 0.0:
+		return false
+	var dist := graph.distances_to(last, INF, false)
+	var direct := -1
+	var direct_cost := INF
+	for f: int in graph.node_out[junction]:
+		var cost := graph.e_len[f] + dist[graph.e_b[f]]
+		if cost < direct_cost:
+			direct = f
+			direct_cost = cost
+	if direct < 0:
+		return false
+	var detour := -1
+	var detour_cost := INF
+	for f: int in graph.node_out[junction]:
+		var next: int = graph.e_b[f]
+		# With less distance left at its far end, the detour cannot route back via this junction.
+		if next == graph.e_b[direct] or next == graph.e_a[e] or next == last or dist[next] >= dist[junction]:
+			continue
+		var cost := graph.e_len[f] + dist[next]
+		if cost < detour_cost:
+			detour = f
+			detour_cost = cost
+	if detour < 0:
+		return false
+	var via: int = graph.e_b[detour]
+	var via_dist := graph.distances_to(via, INF, false)
+	if not is_equal_approx(via_dist[junction], graph.e_len[detour]):
+		return false
 	var goal: Vector3 = _ride["ring"]
+	var door := Vector2(goal.x, goal.z)
 	var route := PackedVector2Array()
-	_road_path(e, hit[2], back, graph.distances_to(back), route)
-	var n := back
-	var dist_b := graph.distances_to(last)
-	var first := -1
-	for f in graph.node_out[n]:
-		if first < 0 or graph.e_len[f] + dist_b[graph.e_b[f]] < graph.e_len[first] + dist_b[graph.e_b[first]]:
-			first = f
-	if first >= 0:
-		_road_path(first, 0.0, last, dist_b, route)
-	route.append(Vector2(goal.x, goal.z))
+	_road_path(e, s, junction, dist, route)
+	_road_path(detour, 0.0, last, dist, route)
+	route.append(door)
+	var road_left := graph.e_len[e] - s + detour_cost + graph.node_pos[last].distance_to(door)
+	var direct_road := road_left - detour_cost + direct_cost
+	var hurry: bool = _ride["type"] == "hurry" or _ride["type"] == "date"
+	# Keep any time already in hand and give the new road its own allowance.
+	var base_time := maxf(_rules.clock, _rules.eta - Rules.eta_for(direct_road, hurry))
+	_rules.eta = base_time + Rules.eta_for(road_left, hurry)
+	_quirk_done = "reroute"
+	dialogue.say(_gps_anchor, "Nawigacja", "podwozka_gps", "reroute", 4.5, COLOUR, 0.0, true)
 	_route = route
 	hud.set_minimap_route(_route, COLOUR)
 	if autopilot and not ignore_app:
-		_legs.insert(_leg, {"node": back})
+		_legs = [{"node": via, "dist": via_dist}, {"node": last, "dist": dist}, {"to": door}]
+		_leg = 0
 		_remove_ghost()
-	_log("quirk reroute: recalculated at %.1f s, the new line turns back to the junction at %d,%d" % [_rules.clock,
-			roundi(graph.node_pos[back].x), roundi(graph.node_pos[back].y)])
+	_log("quirk reroute: recalculated at %.1f s via the junction ahead at %d,%d, %.0f -> %.0f m remaining, ETA %.0f s" % [
+			_rules.clock, roundi(graph.node_pos[junction].x), roundi(graph.node_pos[junction].y),
+			direct_road, road_left, _rules.eta])
+	return true
 
 
 ## A believer's or the game's star change: logged, a short toast.
@@ -1924,7 +1968,7 @@ func drive_player() -> bool:
 	if leg.has("node"):
 		var target: Vector2 = graph.node_pos[int(leg["node"])]
 		if _ghost == null:
-			_start_ghost(int(leg["node"]))
+			_start_ghost(int(leg["node"]), leg.get("dist", PackedFloat32Array()))
 			if _ghost == null:
 				_legs[_leg] = {"to": target}
 				return true
@@ -1964,7 +2008,8 @@ func drive_player() -> bool:
 	return true
 
 
-func _start_ghost(node: int) -> void:
+## A road leg uses the route's distances when supplied, so the ghost takes the GPS's detour.
+func _start_ghost(node: int, dist: PackedFloat32Array) -> void:
 	var hit := _car_lane()
 	if hit.is_empty() or traffic == null:
 		return
@@ -1972,7 +2017,8 @@ func _start_ghost(node: int) -> void:
 	# The test drive goes briskly, as the kebab one does: it should arrive inside the ETA.
 	_ghost.speed_factor = 1.3
 	_ghost.accel_factor = 1.5
-	var dist := graph.distances_to(node)
+	if dist.is_empty():
+		dist = graph.distances_to(node)
 	traffic.race_to(_ghost, node, dist)
 	_log("autopilot: on the road at %d,%d to the junction at %d,%d, %d m" % [roundi(car.global_position.x),
 			roundi(car.global_position.z), roundi(graph.node_pos[node].x), roundi(graph.node_pos[node].y),
