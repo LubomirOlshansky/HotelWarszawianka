@@ -4757,7 +4757,7 @@ func _build_dtc(_site: Dictionary) -> void:
 		# The aerial reads the pale cornice as a low parapet above the dark roof, not merely as
 		# the top curtain-wall band. Sedum and roof furniture remain below its 0.55 m rim.
 		_prism(outline, g + DTC_BODY, g + DTC_BODY + 0.55, DTC_ALU, none, M_STONE)
-		_dtc_service(outline, g)
+		# F 2026-12-01: the stepped service boxes along the backs were Codex's guess, not on the photos.
 		# soffit: the cantilever's light aluminium underside round the shop floor.
 		_mode = M_STONE
 		_soffit(outline, g + DTC_BASE, DTC_SOFFIT)
