@@ -674,6 +674,9 @@ const INFO := {
 	"aktywa": ["Ministerstwo Aktywów Państwowych",
 			"Gmach przy Kruczej 36 otacza długi dziedziniec.",
 			"The ministry at Krucza 36 wraps around a long courtyard."],
+	"min_funduszy": ["Ministerstwo Funduszy i Polityki Regionalnej",
+			"Gmach przy Wspólnej 2/4 mieści trzy dziedzińce.",
+			"The ministry at Wspólna 2/4 encloses three courtyards."],
 	"cyfryzacja": ["Ministerstwo Cyfryzacji",
 			"Gmach przy Królewskiej 27 wychodzi na Ogród Saski.",
 			"The offices at Królewska 27 face the Saxon Garden."],
@@ -2169,6 +2172,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_nautilus(s)
 			"aktywa":
 				_build_aktywa(s)
+			"min_funduszy":
+				_build_min_funduszy(s)
 			"cyfryzacja":
 				_build_cyfryzacja(s)
 			"nik":

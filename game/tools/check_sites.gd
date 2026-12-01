@@ -30,6 +30,7 @@ const BUDGET := {
 		"nautilus": 2500,
 		"nbp_centrala": 3000,
 		"aktywa": 3000,
+		"min_funduszy": 4400,
 		"cyfryzacja": 3000,
 		"auditorium_maximum": 2750,
 		"radisson_coll": 2800, "atelier": 2950,
@@ -135,7 +136,7 @@ func _centre(flat: Array) -> Vector2:
 func _check_zones(marks, data: Dictionary) -> void:
 	for s: Dictionary in marks.sites:
 		if s["key"] in ["muzeum", "metropolitan", "dosir", "szpital_praski", "atrium2", "mlt_west", "pereca",
-				"cyfryzacja", "ethos", "nautilus", "architektura", "inz_srodowiska"] and s.has("skin"):
+				"cyfryzacja", "ethos", "nautilus", "architektura", "inz_srodowiska", "min_funduszy"] and s.has("skin"):
 			problems.append("%s: still a skin site, not a model" % s["key"])
 	var dropped := 0
 	var kept := 0
@@ -153,6 +154,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (str(bld.get("kind", "")) == "roof" and Rect2(-735, -670, 20, 15).has_point(c)) \
 				or name in ["Atrium 2", "Mennica Legacy Tower Budynek Zachodni", "Apartamenty Pereca"] \
 				or name in ["Ministerstwo Aktywów Państwowych", "Ministerstwo Cyfryzacji", "Ethos", "Nautilus"] \
+				or name == "Ministerstwo Funduszy i Polityki Regionalnej" \
 				or name in ["Zachęta", "Pałac Prezydencki", "DOSIR \"Prawy Brzeg\"", "Budynek A", "Torwar II"] \
 				or name in ["Gmach Architektury", "Gmach Inżynierii Środowiska"] or architecture_garden \
 				or name in ["Narodowe Centrum Sportu", "Warszawa Wschodnia (podmiejski)"] \
@@ -216,6 +218,22 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("Ethos or Nautilus: the LoD2 run at %s would stay" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_b736", "pf_b441"]):
 		problems.append("Ethos or Nautilus: an old photo front is still registered")
+	# Wspólna 2/4 replaces its whole courtyard run and leaves the gap and the other frontages.
+	if not marks.replaces(Vector2(-281.96, 570.99)):
+		problems.append("min_funduszy: the LoD2 run would stay")
+	for at: Vector2 in [Vector2(-319.37, 511.49), Vector2(-333.13, 502.14),
+			Vector2(-199.98, 530.52), Vector2(-219.9, 574.47)]:
+		if marks.replaces(at):
+			problems.append("min_funduszy: the neighbour at %s would be dropped" % at)
+	# These small parts already sit inside the street block to the east.
+	for at: Vector2 in [Vector2(-194.53, 564.67), Vector2(-204.75, 611.08), Vector2(-203.72, 614.65)]:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") == "min_funduszy":
+			problems.append("min_funduszy: the east street block no longer owns the part at %s" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_13743479"):
+		problems.append("min_funduszy: the replaced street block is still a site")
+	for key: String in ["aktywa", "blk_1503421"]:
+		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == key):
+			problems.append("min_funduszy: the neighbouring site %s is missing" % key)
 	# Queue #49 (Wola): the three named runs go, their neighbours and street blocks as checked.
 	for at: Vector2 in [Vector2(-2301.0, -448.0), Vector2(-2446.0, -388.0), Vector2(-2847.0, -677.0)]:
 		if not marks.replaces(at):
@@ -435,6 +453,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_wola_center(s)
 		"aktywa":
 			marks._build_aktywa(s)
+		"min_funduszy":
+			marks._build_min_funduszy(s)
 		"ethos":
 			marks._build_ethos(s)
 		"nautilus":

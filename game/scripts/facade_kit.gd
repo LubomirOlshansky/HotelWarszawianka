@@ -1258,15 +1258,16 @@ func kit_window_grid(u0: float, u1: float, bays: int, sills: Array, h: Variant, 
 	return centres
 
 
-## Flat lit panes with no surround, one quad each, `proud` metres out of the face: a pane `w`
+## Flat panes with no surround, one quad each, `proud` metres out of the face: a pane `w`
 ## wide and `h` tall at every u in `cols` (centres) and every sill height in `rows` (absolute).
-func kit_panes(cols: Array, rows: Array, w: float, h: float, glass: Color, proud := 0.05) -> void:
+## `lights` controls whether the panes can glow at night.
+func kit_panes(cols: Array, rows: Array, w: float, h: float, glass: Color, proud := 0.05, lights := true) -> void:
 	var keep := _mode
 	for r in rows:
 		var y := float(r)
 		for c in cols:
 			var u := float(c)
-			_mode = _lit(u, y)
+			_mode = _lit(u, y) if lights else pack_pane(1, 0.99, 0.75)
 			_wall(_w(u - w * 0.5, _face + proud), _w(u + w * 0.5, _face + proud), y, y + h, _b, glass)
 	_mode = keep
 
@@ -1778,11 +1779,11 @@ func kit_gateway(u: float, y: float, h: float, hw: float, trim: Color, arched :=
 
 
 ## An arcade from u0 to u1, y0 to y1 (absolute), of `n` openings (the ground floor of MDM and of
-## Muranów's socialist-realist blocks): the recess as one band of shade, a lit shop pane deep in
-## every opening, `n` + 1 piers 0.8 wide and a lintel 0.6 tall in `pier`, and when `arched` two
+## Muranów's socialist-realist blocks): the recess as one band of shade, a shop pane deep in every
+## opening (lit when `lights`), `n` + 1 piers 0.8 wide and a lintel 0.6 tall in `pier`, and when `arched` two
 ## corner pieces in every opening that turn its head into an arch. 4 + 4 an opening (6 arched).
 func kit_arcade(u0: float, u1: float, y0: float, y1: float, n: int, pier: Color, wall: Color,
-		glass := PAL_GLASS_DARK, arched := false) -> void:
+		glass := PAL_GLASS_DARK, arched := false, lights := true) -> void:
 	if n < 1 or u1 - u0 < 1.5:
 		return
 	var f := _face
@@ -1796,7 +1797,8 @@ func kit_arcade(u0: float, u1: float, y0: float, y1: float, n: int, pier: Color,
 	for k in n:
 		var a := u0 + bay * k + 0.8
 		var b := u0 + bay * (k + 1)
-		_kquad(a + 0.25, b - 0.25, y0 + 0.3, head - 0.9, f + 0.08, glass, _lit((a + b) * 0.5, y0))
+		var pane := _lit((a + b) * 0.5, y0) if lights else pack_pane(1, 0.99, 0.75)
+		_kquad(a + 0.25, b - 0.25, y0 + 0.3, head - 0.9, f + 0.08, glass, pane)
 		if arched:
 			var r := minf((b - a) * 0.3, head - y0 - 0.5)
 			_ktri(a, head, a, head - r, a + r, head, f + 0.055, pier)

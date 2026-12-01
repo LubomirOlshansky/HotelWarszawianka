@@ -252,6 +252,7 @@ const BUDGET := {
 	"nautilus": 2500,  # L2 plan in docs/landmarks/specs/nautilus.md
 	"sienna_center": 3000,
 	"aktywa": 3000,
+	"min_funduszy": 4400,
 	"cyfryzacja": 3000,
 	"klif": 2900,
 	"feniks": 2250,

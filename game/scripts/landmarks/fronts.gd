@@ -156,6 +156,8 @@ const SKINS := [
 			"model": true, "mode": M_STONE, "wall": "#e4e4df", "roof": "#cbcdca"},
 	{"key": "ethos", "osm": "Ethos", "model": true, "mode": M_STONE,
 			"wall": "#d6c6a9", "roof": "#9ba9b0", "photo_front": "b736"},
+	{"key": "min_funduszy", "osm": "Ministerstwo Funduszy i Polityki Regionalnej", "model": true,
+			"mode": M_STONE, "wall": "#cfd2d2", "roof": "#bcc2c5"},
 	# The OSM vertex mean sits in the gap beside the narrow prow.
 	{"key": "nautilus", "osm": "Nautilus", "model": true, "mode": M_STONE,
 			"wall": "#687079", "roof": "#a6a094", "photo_front": "b441",
@@ -291,6 +293,7 @@ const MANSJONARIA_BLOCK := "101331240"
 const LM_BLOCKS := [
 	"28894937",  # Królewska 27: the ministry replaces its street block
 	"13743480",  # Ministerstwo Aktywów Państwowych: whole model with an open court
+	"13743479",  # Wspólna 2/4: whole model with three courts
 	"6947575",  # Atelier Residence: whole podium, terraces and attached core
 	"13679068", "260448423",  # Sienna Center and Feniks: replaced by their whole models
 	"140371558",  # Prosta Office Center: replaced by its whole model
