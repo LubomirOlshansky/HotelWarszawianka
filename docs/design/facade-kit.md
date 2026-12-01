@@ -122,7 +122,7 @@ hood, an arched head).
 | `kit_flood(preset := FLOOD_CREAM)` | washes the current site's stone and monument walls with floodlight at night, brightest low with the cornice caught (night build plan B2): `FLOOD_CREAM` (Krakowskie's palaces), `FLOOD_WARM` (amber), `FLOOD_COOL` (LED white). Panes, skins and ordinary houses' walls don't take it | 0 |
 | `kit_edge_line(a, b, colour, w := 0.25)` | an LED line on the current front from a to b (each `Vector2(u, y)`), proud of the panes; glows its colour at night (`M_LAMP`) | 2 tris |
 | `kit_crown_band(y0, y1, colour, u0 := 0, u1 := -1, lamp := false)` | a lit band across the current front (lit glass, on all night; `lamp`: an LED band in its colour) | 2 tris |
-| `kit_lobby(u0, u1, h, colour)` | tall lit glass at the foot of the current front, on all night | 2 tris |
+| `kit_lobby(u0, u1, h, colour, closes := false)` | tall lit glass at the foot of the current front. A closing lobby is lit at dusk and in the evening, and dark by the dead-of-night phase | 2 tris |
 | `kit_aviation(points, size := 0.5)` | steady red aviation lamps (world points); a tower's own, the city's tops come from the lamp halos | 12 tris a lamp |
 | `kit_shade(u0, u1, y, h, wall)` | a band of shade on the face, top at y: what a cornice, a slab or an overhang throws on the wall under it | 2 |
 | `kit_balcony_run(u0, u1, y, kind, rail, slab, depth := 1.2, wall := none)` | a balcony from u0 to u1, floor at y: one slab with its soffit, the shade under it when `wall` is given, one balustrade 1.05 high on the front and both ends (`Rail.GLASS` pale panels under a thin rail, `Rail.SOLID` a parapet with a coping line, `Rail.SCREEN` a veil of dark bars). One flat's balcony or a whole floor's band | 20 (`kit_balcony IRON`, 2.4 m wide: about 110) |

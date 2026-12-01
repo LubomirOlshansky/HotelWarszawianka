@@ -653,6 +653,9 @@ const INFO := {
 	"torwar": ["Torwar",
 			"Hala przy Łazienkowskiej z lat 50.: hokej, koncerty, gale. Od ulicy biały portyk na smukłych kolumnach, po meczu zawsze korek.",
 			"The 1950s hall on Łazienkowska: hockey, concerts, galas. A white portico on slender columns faces the street, and there's a jam after every game."],
+	"torwar2": ["Torwar II",
+			"Kryte lodowisko przy Łazienkowskiej pod czerwonym dachem.",
+			"The indoor ice rink off Łazienkowska has a red roof."],
 	"sad_okregowy": ["Sąd Okręgowy w Warszawie",
 			"Sądy na Lesznie to dzieło Bohdana Pniewskiego z lat 1935–39. Za jasną fasadą kryje się pięć dziedzińców.",
 			"Bohdan Pniewski designed the Leszno courts, built in 1935–39. Five courtyards lie behind the pale stone front."],
@@ -2152,6 +2155,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_koszyki(s)
 			"torwar":
 				_build_torwar(s)
+			"torwar2":
+				_build_torwar2(s)
 			"sad_okregowy":
 				_build_sad_okregowy(s)
 			"nbp":

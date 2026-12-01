@@ -187,6 +187,8 @@ const SKINS := [
 	# replacement zone so an existing sector index also finds the complete site by name.
 	{"key": "wschodnia_podm", "osm": "Warszawa Wschodnia (podmiejski)", "run": [1955.5, -1875.0],
 			"model": true, "mode": M_STONE, "wall": "#b8ada0", "roof": "#8c867a"},
+	{"key": "torwar2", "osm": "Torwar II", "model": true, "mode": M_STONE,
+			"wall": "#c4c2b9", "roof": "#a35f62"},
 	{"key": "dosir", "osm": "DOSIR \"Prawy Brzeg\"", "model": true, "mode": M_STONE,
 			"wall": "#87888b", "roof": "#e2e2df"},
 	{"key": "szpital_praski", "osm": "Budynek A", "near": Vector2(339, -1941),
@@ -294,6 +296,7 @@ const LM_BLOCKS := [
 	"140371558",  # Prosta Office Center: replaced by its whole model
 	"6831881", "947208936",  # Chłodna 20 and Żelazna 79: replaced by their whole models
 	"238605131",  # Warszawa Wschodnia's suburban hall: the folded roof and service block
+	"25844884",  # Torwar II rink: the Torwar arena keeps blk_25844922
 	"28010955", "28010954", "44190667", "44190669",  # Aleje Jerozolimskie 57-63: the four houses, built whole
 	"1456269648", "1149651967",  # Prosta 28: the tower and its annex from the photos
 	"1186516012", "1186516013",  # Towarowa Towers (asbud): the quarter is rebuilt whole

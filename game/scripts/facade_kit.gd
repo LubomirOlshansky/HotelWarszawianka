@@ -766,10 +766,14 @@ func kit_crown_band(y0: float, y1: float, colour: Color, u0 := 0.0, u1 := -1.0, 
 	_kquad(u0, _front_w if u1 < 0.0 else u1, y0, y1, _face + 0.12, colour, mode)
 
 
-## Tall lit glass at the foot of the current front from u0 to u1, `h` metres high: a lobby that
-## stays lit all night (M_PAVILION, warm or cool by the colour).
-func kit_lobby(u0: float, u1: float, h: float, colour: Color) -> void:
-	_kquad(u0, u1, _g + 0.1, _g + h, _face + 0.12, colour, M_PAVILION + (0.5 if colour.b > colour.r else 0.0))
+## Tall lit glass at the foot of the current front, warm or cool by colour. A closing lobby
+## follows the evening-to-dead-of-night pane schedule, including on weekends.
+func kit_lobby(u0: float, u1: float, h: float, colour: Color, closes := false) -> void:
+	var cool := colour.b > colour.r
+	var mode := M_PAVILION + (0.5 if cool else 0.0)
+	if closes:
+		mode = pack_pane(0, 0.25, 0.8 if cool else 0.7)
+	_kquad(u0, u1, _g + 0.1, _g + h, _face + 0.12, colour, mode)
 
 
 ## Steady red aviation lamps at `points` (world, Vector3): small cubes in red LED (M_LAMP + 0.75),

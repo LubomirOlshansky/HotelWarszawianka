@@ -49,6 +49,7 @@ const BUDGET := {
 		"dom_oficerski": 1800,
 		"breslauer": 1400,
 		"ncs": 800, "wschodnia_podm": 780,
+		"torwar2": 1150,
 		"atrium2": 2800, "mlt_west": 2400, "pereca": 3000,
 		"dosir": 1200, "szpital_praski": 3000,
 		"nik": 5000, "hotel_saski": 5000, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
@@ -152,7 +153,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (str(bld.get("kind", "")) == "roof" and Rect2(-735, -670, 20, 15).has_point(c)) \
 				or name in ["Atrium 2", "Mennica Legacy Tower Budynek Zachodni", "Apartamenty Pereca"] \
 				or name in ["Ministerstwo Aktywów Państwowych", "Ministerstwo Cyfryzacji", "Ethos", "Nautilus"] \
-				or name in ["Zachęta", "Pałac Prezydencki", "DOSIR \"Prawy Brzeg\"", "Budynek A"] \
+				or name in ["Zachęta", "Pałac Prezydencki", "DOSIR \"Prawy Brzeg\"", "Budynek A", "Torwar II"] \
 				or name in ["Gmach Architektury", "Gmach Inżynierii Środowiska"] or architecture_garden \
 				or name in ["Narodowe Centrum Sportu", "Warszawa Wschodnia (podmiejski)"] \
 				or (name.is_empty() and (c.distance_to(Vector2(1378, -790.82)) < 0.25 \
@@ -257,6 +258,26 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_238605131"):
 		problems.append("wschodnia_podm: the replaced hall's street block is still a site")
 	_check_suburban_hall(marks, data)
+	# The rink replaces its LoD2 run. The arena and its annexes belong to the older site.
+	if not marks.replaces(Vector2(1133.2, 1292.2)):
+		problems.append("torwar2: the rink's LoD2 run would stay")
+	for at: Vector2 in [Vector2(1010.45, 1318.4), Vector2(1006.0, 1300.0),
+			Vector2(1015.0, 1351.0), Vector2(1036.0, 1349.0), Vector2(1165.0, 1364.0)]:
+		if marks.replaces(at):
+			problems.append("torwar2: the neighbouring run at %s would be dropped" % at)
+	for site: Dictionary in marks.sites:
+		if site["key"] != "torwar2":
+			continue
+		for at: Vector2 in [Vector2(1201.2, 1262.55), Vector2(1199.0, 1314.0),
+				Vector2(1240.9, 1323.6), Vector2(1244.4, 1263.95)]:
+			for zone: PackedVector2Array in site["zone"]:
+				if Geometry2D.is_point_in_polygon(at, zone):
+					problems.append("torwar2: claims the neighbouring arena at %s" % at)
+	for key: String in ["torwar", "blk_25844922"]:
+		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == key):
+			problems.append("torwar2: the neighbouring site %s is missing" % key)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_25844884"):
+		problems.append("torwar2: the replaced rink street block is still a site")
 	# The ministry replaces its LoD2 run and leaves the detached kindergarten's run.
 	if not marks.replaces(Vector2(-1029.83, -498.30)):
 		problems.append("cyfryzacja: the ministry LoD2 run would stay")
@@ -442,6 +463,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_ncs(s)
 		"wschodnia_podm":
 			marks._build_wschodnia_podm(s)
+		"torwar2":
+			marks._build_torwar2(s)
 		"cyfryzacja":
 			marks._build_cyfryzacja(s)
 		"atrium2":
