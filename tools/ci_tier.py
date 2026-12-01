@@ -107,7 +107,7 @@ CODE = [
 # run 46497669304 on 2026-11-30; a step not listed counts DEFAULT_STEP_SECONDS). Each extra job
 # costs about 1-2 runner minutes of setup and the checks' longest job is about 16 min.
 SMOKE_SHARDS = [
-    ("smoke", ["smoke"], 1),
+    ("smoke", ["smoke"], 2),
     ("smoke long", ["smokelong"], 2),
 ]
 FULL_SHARDS = SMOKE_SHARDS + [
@@ -132,9 +132,10 @@ STEP_SECONDS: dict[str, int] = {
     "landmarks": 940, "aviation": 514,
     "drive": 750, "stuckspots": 467, "courts": 56, "lod2": 40, "roads": 19,
     "chairs-run": 454, "drift-run": 426, "ram": 421, "teleport": 417, "plain": 417, "firstlife": 394,
-    # the map groups in one job (for the printed estimate)
+    # smoke (split since #1257's run: 27 min on a slow runner) and the groups in one job
     "water": 668, "drape": 447, "ground": 520, "barrierpaths": 86, "colliders": 100, "drivelog": 78,
     "panelstates": 104, "softthings": 112, "solids": 60, "water-prebuilt": 74,
+    "oldtowndrive": 40, "streamquit": 35,
 }
 
 
