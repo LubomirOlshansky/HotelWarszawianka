@@ -10486,3 +10486,146 @@ func _inz_srodowiska_deck(ring: PackedVector2Array, bottom: float, deck: float) 
 		var a := inner[i]
 		var b := inner[(i + 1) % inner.size()]
 		_wall(a, b, deck, top, -_out(inner, a, b), INZ_SRODOWISKA_ROOF.lightened(0.08))
+# --- Kamienica Krakowiacy i Górale (docs/landmarks/specs/krakowiacy.md) ---------------------------
+const KRAKOWIACY_STREET_WALL := Color("#ddd9d0")  # Restored plaster on the Mokotowska panorama.
+const KRAKOWIACY_YARD_WALL := Color("#b2a79a")
+const KRAKOWIACY_STREET_ROOF := Color("#686a70")
+const KRAKOWIACY_YARD_ROOF := Color("#868b8b")  # Light zinc on the top view's long west range.
+const KRAKOWIACY_ACCENT := Color("#9c8c78")
+const KRAKOWIACY_FRAME := Color("#55433b")
+const KRAKOWIACY_GLASS := Color("#687784")
+
+
+## The Mokotowska house and its narrow west ranges enclose the south side of the shared yard.
+func _build_krakowiacy(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var street_eave := _g + 15.6
+	var yard_eave := _g + 14.9
+	var yard_axis := Vector2(0.9814, -0.1922)
+	var yard_end := Vector2(-226.7, 969.1)
+	kit_front(yard_end, yard_end + yard_axis)
+	var seam := _w(40.36, 4.69)
+	var wing := PackedVector2Array([seam])
+	wing.append_array(outline.slice(9, 29))
+	var street := outline.slice(0, 9)
+	street.append(seam)
+	street.append_array(outline.slice(28))
+	_prism(kit_ccw(wing), _g - 0.9, yard_eave, KRAKOWIACY_YARD_WALL, KRAKOWIACY_YARD_ROOF)
+	_prism(kit_ccw(street), _g - 0.9, street_eave, KRAKOWIACY_STREET_WALL, KRAKOWIACY_STREET_ROOF)
+
+	# The lateral range is shallow; the crosswing reaches into the yard under its own hip.
+	_hip(20.18, 2.35, 20.12, 2.34, yard_eave, 1.8, KRAKOWIACY_YARD_ROOF)
+	_hip(23.56, -4.7, 6.18, 7.15, yard_eave, 3.0, KRAKOWIACY_YARD_ROOF.darkened(0.18))
+	var width := kit_front(outline[7], outline[5])
+	_hip(11.85, -3.5, 11.85, 3.55, street_eave, 2.35, KRAKOWIACY_STREET_ROOF)
+	_hip(8.0, -9.45, 8.0, 4.75, street_eave, 1.9, KRAKOWIACY_STREET_ROOF.lightened(0.08))
+	_krakowiacy_mokotowska(width)
+	_krakowiacy_oficyny(outline, yard_eave)
+	_collide(outline)
+
+
+## Ten axes across Mokotowska, including the two projecting stone loggia stacks.
+func _krakowiacy_mokotowska(width: float) -> void:
+	var wall := KRAKOWIACY_STREET_WALL
+	var trim := KRAKOWIACY_ACCENT.lightened(0.24)
+	var frame := KRAKOWIACY_FRAME
+	var base := KRAKOWIACY_ACCENT.lerp(wall, 0.44)
+	var columns := kit_rhythm(0.4, width - 0.4, [1, 1, 1.32, 1, 0.72, 0.72, 1, 1.32, 1, 1])
+	kit_night("flats_warm", 15.6)
+	kit_flat(6.0)
+	_kquad(0.02, width - 0.02, _g - 0.7, _g + 4.52, 0.027, base)
+	kit_ledge(0.04, width - 0.04, _g + 0.15, 0.36, KRAKOWIACY_ACCENT, 0.08)
+	kit_ledge(0.04, width - 0.04, _g + 4.44, 0.28, wall, 0.27)
+	_kquad(0.1, width - 0.1, _g + 4.28, _g + 4.44, 0.054, base.darkened(0.27))
+	for y: float in [8.66, 11.89]:
+		_kquad(0.06, width - 0.06, _g + y, _g + y + 0.12, 0.067, trim)
+	kit_ledge(0.04, width - 0.04, _g + 15.03, 0.39, wall.lightened(0.12), 0.41)
+	kit_shade(0.1, width - 0.1, _g + 15.04, 0.3, wall)
+	for row in 3:
+		var y: float = _g + [5.16, 8.96, 12.19][row]
+		var h: float = [2.3, 1.86, 1.35][row]
+		var head: int = [Head.HOOD, Head.LINTEL, Head.ARCH][row]
+		for i in columns.size():
+			var u := columns[i]
+			if i == 2 or i == 7:
+				kit_loggia(u, y, h + 0.58, 1.08, Rail.SOLID, trim, wall, KRAKOWIACY_GLASS)
+				kit_balcony_run(u - 1.27, u + 1.27, y, Rail.SOLID, wall, trim, 0.67, wall)
+				kit_face(0.69)
+				kit_lesenes(u - 1.05, u + 1.05, y + 0.19, y + 0.88, 3, trim.darkened(0.16), 0.12)
+				kit_face(0.0)
+			else:
+				var half := 0.40 if i in [4, 5] else 0.56
+				kit_tenement_window(u, y, h, half, frame, trim, head, KRAKOWIACY_GLASS, Bars.MULLION)
+	var pair := (columns[4] + columns[5]) * 0.5
+	kit_balcony_run(columns[4] - 0.48, columns[5] + 0.48, _g + 8.91, Rail.SCREEN, frame, trim, 0.58, wall)
+	_krakowiacy_shop_base(width, columns, pair, trim, base)
+	for i: int in [2, 7]:
+		var u := columns[i]
+		for side: float in [-1.0, 1.0]:
+			var pier := u + side * 1.08
+			_kbox(pier - 0.12, pier + 0.12, 0.4, 0.65, _g + 5.23, _g + 14.51, wall)
+		_krakowiacy_atlantes(u, i == 7)
+
+
+## The restored shop arches, dark carriage gate, and narrow warm glass within the door.
+func _krakowiacy_shop_base(width: float, columns: Array[float], gate: float, trim: Color, base: Color) -> void:
+	for y: float in [1.40, 1.94, 2.48, 3.02, 3.57, 4.1]:
+		_kquad(0.11, width - 0.11, _g + y, _g + y + 0.045, 0.054, base.darkened(0.18))
+	kit_face(0.054)
+	kit_night("retail_podium", 4.6)
+	for i: int in [0, 2, 3, 6, 7, 9]:
+		var y := _g + (1.0 if i in [0, 3, 6, 9] else 0.82)
+		kit_tenement_window(columns[i], y, _g + 3.36 - y, 0.61, KRAKOWIACY_FRAME,
+				trim, Head.ARCH, Color("#535348"), Bars.MULLION)
+	for i: int in [1, 8]:
+		kit_gateway(columns[i], _g + 0.69, 2.58, 0.53, trim)
+	kit_gateway(gate, _g + 0.63, 2.56, 1.02, trim)
+	kit_crown_band(_g + 2.53, _g + 2.94, Color("#ac8860"), gate - 0.68, gate + 0.68)
+	kit_face(0.177)
+	kit_lesenes(gate - 0.7, gate + 0.7, _g + 2.53, _g + 2.94, 3, KRAKOWIACY_FRAME, 0.05)
+	for i: int in [0, 3, 6]:
+		kit_shopfront(columns[i], _g + 1.06, _g + 2.82, 0.55, KRAKOWIACY_FRAME,
+				Color("#575849"), Color("#414042"), Color("#393938"))
+	kit_face(0.0)
+
+
+## The two pairs of stone figures carry the lower loggia slabs. Hats and raised arms distinguish
+## the two costumes at street scale.
+func _krakowiacy_atlantes(u: float, highlanders: bool) -> void:
+	var pale := KRAKOWIACY_STREET_WALL.lightened(0.11)
+	kit_ledge(u - 1.46, u + 1.46, _g + 1.27, 0.24, pale, 0.54)
+	for side: float in [-1.0, 1.0]:
+		var hip := u + side * 1.12
+		var shoulder := hip + side * 0.07
+		var torso_base := _rect(hip, 0.32, 0.24, 0.18)
+		var torso_top := _rect(shoulder, 0.34, 0.26, 0.19)
+		_frustum(torso_base, _g + 2.61, torso_top, _g + 4.03, pale)
+		var at := func(x: float, y: float, depth: float) -> Vector3:
+			var p := _w(x, depth)
+			return Vector3(p.x, _g + y, p.y)
+		for offset: float in [-0.13, 0.13]:
+			_beam(at.call(hip + offset * 1.16, 1.48, 0.34),
+					at.call(hip + offset, 2.66, 0.31), 0.2, pale.darkened(0.07), false)
+		_lbox(shoulder - side * 0.05, 0.36, 0.15, 0.14, _g + 4.00, _g + 4.43, pale)
+		var hat := _rect(shoulder - side * 0.05, 0.36, 0.23 if highlanders else 0.18, 0.18)
+		_pyramid(hat, _g + 4.4, _g + (4.52 if highlanders else 4.66), pale.darkened(0.09))
+		var elbow: Vector3 = at.call(shoulder + side * 0.34, 4.42, 0.38)
+		_beam(at.call(shoulder + side * 0.2, 3.75, 0.34), elbow, 0.16, pale, false)
+		_beam(elbow, at.call(shoulder + side * 0.09, 4.99, 0.45), 0.14, pale, false)
+
+
+## The court walls carry simple openings. A lit stair strip marks the bend of the rear ranges.
+func _krakowiacy_oficyny(outline: PackedVector2Array, eave: float) -> void:
+	for i: int in [15, 19, 20, 21, 27, 28]:
+		var a := outline[i]
+		var b := outline[(i + 1) % outline.size()]
+		var width := kit_front_out(a, b, _out(outline, a, b))
+		kit_night("flats_warm", eave - _g)
+		kit_flat(6.0)
+		var cols := _spread(0.28, width - 0.28, 3 if i == 20 else 2)
+		kit_panes(cols, [_g + 2.18, _g + 5.45, _g + 8.63, _g + 11.73], 1.05, 1.68, Color("#686864"))
+		if i == 27:
+			kit_stair_strip(width * 0.5, _g + 2.7, _g + 14.09, 0.43, KRAKOWIACY_FRAME,
+					Color("#93806b"), 2.85)

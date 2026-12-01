@@ -5752,3 +5752,306 @@ func _ak_wreaths() -> void:
 			var c := p + Vector2.from_angle(j * TAU / 4.0 + i * 0.5) * 0.26
 			_pyramid(_circle(c, 0.20, 6), y + 0.17, y + 0.41 + (j % 2) * 0.11,
 					palette[(i + j) % palette.size()])
+
+
+# --- Dom Oficerski FKW (docs/landmarks/specs/dom_oficerski.md) ----------------------------------
+const DOM_OFICERSKI_WALL := Color("#f1f3f0")  # Mapped plaster and tile, checked on the park views.
+const DOM_OFICERSKI_TILE := Color("#af6156")
+const DOM_OFICERSKI_BASE := Color("#a39c8e")
+const DOM_OFICERSKI_FRAME := Color("#c4bab0")
+const DOM_OFICERSKI_GLASS := Color("#64717b")
+
+
+## Roofs of the Myśliwiecka house, including the staggered hips around the west court.
+func _build_dom_oficerski(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var wall := DOM_OFICERSKI_WALL
+	var tile := DOM_OFICERSKI_TILE
+	var eave := _g + 17.8
+	_prism(kit_ccw(outline), _g - 1.0, eave, wall, tile)
+
+	kit_front(outline[28], outline[0])
+	_hip(16.48, 22.55, 6.20, 13.45, eave, 5.9, tile)
+	_hip(5.58, 5.53, 5.67, 5.65, eave, 5.3, tile.lightened(0.05))
+	_hip(17.84, 9.39, 6.85, 5.73, eave, 4.9, tile)
+	_hip(5.68, 39.63, 5.64, 5.56, eave, 5.4, tile.lightened(0.03))
+	_hip(17.99, 35.52, 6.86, 5.74, eave, 4.9, tile.darkened(0.04))
+
+	var stair := outline.slice(15, 26)
+	var stair_ridge := _w(9.8, 22.55)
+	var tip := PackedVector2Array()
+	for point in stair:
+		tip.append(stair_ridge.lerp(point, 0.07))
+	_frustum(stair, eave, tip, eave + 3.0, tile, tile)
+	_dom_oficerski_shed(eave)
+	kit_front(outline[28], outline[0])
+	# Long plastered chimney banks on the roof spine and the west pavilion hips.
+	var stack := wall.darkened(0.23)
+	_lbox(16.6, 21.5, 0.36, 2.65, eave + 4.25, eave + 6.48, stack)
+	_lbox(16.55, 31.1, 0.43, 1.82, eave + 3.1, eave + 5.9, stack)
+	_lbox(5.35, 5.75, 1.75, 0.33, eave + 3.05, eave + 5.7, stack)
+	_lbox(5.85, 39.5, 1.52, 0.36, eave + 3.05, eave + 5.8, stack)
+	# The west pavilions have shorter gabled dormer silhouettes.
+	var origin := _w(0.0, 0.0)
+	kit_front(origin, _w(0.0, 1.0))
+	_gable(1.8, 5.35, -5.45, 1.85, eave + 1.7, 1.85, tile.darkened(0.25), tile)
+	_gable(43.25, 39.7, -5.55, 2.05, eave + 1.7, 2.15, tile.darkened(0.25), tile)
+	_dom_oficerski_elevations(outline, eave)
+	_collide(outline)
+
+
+## The broad east dormer has a single shed plane that runs back into the main pitch.
+func _dom_oficerski_shed(eave: float) -> void:
+	var plan := _lpoly([[22.15, 18.0], [22.15, 26.45], [18.1, 26.45], [18.1, 18.0]])
+	var top := PackedVector3Array()
+	var face := DOM_OFICERSKI_WALL.darkened(0.43)
+	for i in plan.size():
+		var p := plan[i]
+		top.append(Vector3(p.x, eave + (3.2 if i < 2 else 5.6), p.y))
+	for i in plan.size():
+		var j := (i + 1) % plan.size()
+		var out := _out(plan, plan[i], plan[j])
+		_quad(Vector3(plan[i].x, eave, plan[i].y), Vector3(plan[j].x, eave, plan[j].y),
+				top[j], top[i], Vector3(out.x, 0.0, out.y), face)
+	var normal := (Vector3(_a.x, 0.0, _a.y) * (2.4 / 4.05) + Vector3.UP).normalized()
+	_quad(top[0], top[1], top[2], top[3], normal, DOM_OFICERSKI_TILE)
+	var width := kit_front(plan[1], plan[0])
+	kit_night("flats_warm", 23.7)
+	kit_flat(6.0)
+	var dormer := kit_rhythm(0.65, width - 0.65, [1, 1, 1.1, 1])
+	kit_casements(dormer, [eave + 2.08], 0.86, 0.51,
+			DOM_OFICERSKI_FRAME, DOM_OFICERSKI_GLASS, Bars.MULLION, false)
+	kit_shade(0.05, width - 0.05, eave + 3.15, 0.16, face)
+
+
+## The end fronts are unequal. Each pavilion, the park spine and the court returns have their
+## own grouping as seen from outside.
+func _dom_oficerski_elevations(outline: PackedVector2Array, eave: float) -> void:
+	var wall := DOM_OFICERSKI_WALL
+	var frame := DOM_OFICERSKI_FRAME
+	var glass := DOM_OFICERSKI_GLASS
+	var fronts := {
+		28: [-0.72, 1, 1, -0.72],
+		2: [1.15, 0.8, 0.8, 1],
+		3: [1.12, 0.83, 1.12],
+		5: [1, 1.2, 1, -0.48],
+		7: [1, 0.9, 1.1],
+		8: [1.05, 0.83, 1.12],
+		11: [-0.66, 1, 1, -0.66],
+		12: [1.05, 1, -0.4],
+		27: [1, -0.36, 1],
+	}
+	for i: int in fronts:
+		var a := outline[i]
+		var b := outline[(i + 1) % outline.size()]
+		var width := kit_front_out(a, b, _out(outline, a, b))
+		var cols := kit_rhythm(0.62, width - 0.62, fronts[i])
+		var sill_rows: Array[float] = [_g + 4.81, _g + 8.11, _g + 11.39]
+		kit_night("flats_warm", eave - _g)
+		kit_flat(6.0)
+		var bars := Bars.MULLION if i in [11, 12, 27] else Bars.CROSS
+		if i in [3, 7]:
+			kit_casements([cols[0], cols[2]], sill_rows, 1.67, 0.64, frame, glass, bars)
+			kit_casements([cols[1]], [_g + 5.04, _g + 8.35, _g + 11.62], 1.22, 0.38, frame, glass, bars)
+		else:
+			kit_casements(cols, sill_rows, 1.67, 0.64, frame, glass, bars)
+		kit_casements(cols, [_g + 15.13], 1.08, 0.49, frame, glass, Bars.MULLION, false)
+		var base := DOM_OFICERSKI_BASE.lerp(wall, 0.65)
+		_kquad(0.02, width - 0.02, _g - 0.93, _g + 3.95, 0.024, base)
+		_kquad(0.05, width - 0.05, _g + 3.76, _g + 3.95, 0.053, DOM_OFICERSKI_BASE)
+		kit_ledge(0.05, width - 0.05, _g + 14.23, 0.22, wall.darkened(0.13), 0.2)
+		kit_shade(0.06, width - 0.06, _g + 14.2, 0.18, wall)
+		kit_shade(0.06, width - 0.06, eave - 0.12, 0.2, wall)
+		var lower_cols := cols.slice(0, 2) if i == 2 else cols
+		if i in [28, 11]:
+			for u: float in lower_cols:
+				kit_round_window(_w(u, 0.028), _a, _b, _g + 0.89, _g + 2.25, 0.51, DOM_OFICERSKI_BASE, glass)
+		else:
+			kit_face(0.029)
+			kit_casements(lower_cols, [_g + 1.06], 1.51, 0.53, frame, glass, Bars.MULLION, false)
+			kit_face(0.0)
+		if i == 8:
+			var balcony := cols[1]
+			kit_balcony_run(balcony - 1.03, balcony + 1.03, _g + 8.05,
+					Rail.SCREEN, frame.darkened(0.46), wall.darkened(0.14), 0.51, wall)
+
+	for i: int in [13, 14, 25, 26]:
+		var a := outline[i]
+		var b := outline[i + 1]
+		var width := kit_front_out(a, b, _out(outline, a, b))
+		var cols := _spread(0.76, width - 0.76, 2)
+		kit_night("flats_warm", eave - _g)
+		kit_flat(6.0)
+		kit_panes(cols, [_g + 1.18, _g + 4.85, _g + 8.15, _g + 11.43], 1.12, 1.55, glass)
+		kit_panes(cols, [_g + 15.16], 0.92, 0.97, glass)
+		kit_shade(0.06, width - 0.06, _g + 14.24, 0.2, wall)
+
+	var stair_a := outline[20]
+	var stair_b := outline[21]
+	var mid := kit_front_out(stair_a, stair_b, _out(outline, stair_a, stair_b)) * 0.5
+	kit_night("glass_lantern", eave - _g)
+	for y: float in [3.95, 7.25, 10.55, 14.02]:
+		kit_stair_strip(mid, _g + y, _g + y + 1.42, 0.23, frame, Color("#a09179"), 1.42)
+	_kquad(mid - 0.30, mid + 0.30, _g + 0.45, _g + 2.9, 0.032, DOM_OFICERSKI_BASE.darkened(0.28))
+	kit_lobby(mid - 0.21, mid + 0.21, 2.75, Color("#a58c66"))
+
+
+# --- Kamienica Leona Breslauera (docs/landmarks/specs/breslauer.md) ------------------------------
+const BRESLAUER_WALL := Color("#b9b4a8")  # Weathered plaster and brick in the 3D and street views.
+const BRESLAUER_COURT_WALL := Color("#92786d")
+const BRESLAUER_ROOF := Color("#555661")
+const BRESLAUER_ACCENT := Color("#8f8070")
+const BRESLAUER_FRAME := Color("#524d47")
+const BRESLAUER_GLASS := Color("#59636b")
+
+
+## Górnośląska 22 has four roof ranges around an open, brick-walled court.
+func _build_breslauer(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var width := kit_front(outline[6], outline[5])
+	var court := _lpoly([[7.4, -13.0], [21.0, -13.0], [21.0, -23.2], [7.4, -23.2]])
+	var eave := _g + 17.1
+	_prism(kit_ccw(outline), _g - 1.0, eave, BRESLAUER_WALL, Color.TRANSPARENT)
+	for i in court.size():
+		var a := court[i]
+		var b := court[(i + 1) % court.size()]
+		_wall(a, b, _g - 1.0, eave, -_out(court, a, b), BRESLAUER_COURT_WALL)
+	_cap_holes(kit_ccw(outline), [kit_ccw(court)], eave, BRESLAUER_ROOF)
+	_breslauer_roof(PackedVector2Array([outline[6], outline[5], outline[3], outline[2]]), court, eave)
+	# Largest stack groups on the street ridge. The smaller pots follow with the facade.
+	for u: float in [3.5, 10.3, 17.5, 25.0]:
+		_lbox(u, -6.65, 0.64, 0.46, eave + 2.4, eave + 4.35, BRESLAUER_WALL.darkened(0.24))
+	_breslauer_gornoslaska(width)
+	for i in court.size():
+		var a := court[i]
+		var b := court[(i + 1) % court.size()]
+		var span := kit_front_out(a, b, -_out(court, a, b))
+		kit_night("public_dark", 17.1)
+		var centres := _spread(0.65, span - 0.65, 5 if i % 2 == 0 else 4)
+		kit_panes(centres, [_g + 4.92, _g + 8.59, _g + 12.38, _g + 14.87],
+				0.92, 1.42, BRESLAUER_GLASS.darkened(0.28))
+	_collide(outline)
+	_collide(court)
+
+
+## The street range has paired end windows, two peacocks and a continuous weather canopy.
+func _breslauer_gornoslaska(width: float) -> void:
+	var wall := BRESLAUER_WALL
+	var trim := BRESLAUER_ACCENT.lightened(0.15)
+	var frame := BRESLAUER_FRAME
+	var cols := kit_rhythm(0.48, width - 0.48, [1.52, 0.82, 1, 1, 1, 1, 1, 0.82, 1.52])
+	kit_night("public_dark", 17.1)
+	for row in 3:
+		var y: float = _g + [5.11, 9.08, 13.11][row]
+		var h: float = [2.24, 2.02, 1.96][row]
+		var head: int = [Head.HOOD, Head.HOOD, Head.LINTEL][row]
+		for i in cols.size():
+			var u := cols[i]
+			if i == 0 or i == 8:
+				kit_casements([u - 0.49, u + 0.49], [y], h, 0.34, frame, BRESLAUER_GLASS,
+						Bars.TEE, true, Color.TRANSPARENT)
+				_kquad(u - 1.1, u + 1.1, y + h + 0.19, y + h + 0.32, 0.061, trim)
+			else:
+				kit_tenement_window(u, y, h, 0.51, frame, trim, head, BRESLAUER_GLASS, Bars.TEE)
+
+	# Open iron rails on the high end balconies. The inner groups use the lean screen.
+	var iron := frame.darkened(0.4)
+	for i: int in [0, 8]:
+		kit_balcony(cols[i], _g + 13.04, 1.04, Balcony.IRON, iron, trim, 0.63)
+		kit_shade(cols[i] - 1.04, cols[i] + 1.04, _g + 12.77, 0.32, wall)
+	for pos: Vector2i in [Vector2i(2, 1), Vector2i(6, 1), Vector2i(2, 0), Vector2i(5, 0)]:
+		var u := cols[pos.x]
+		var y: float = _g + [5.04, 9.0][pos.y]
+		kit_balcony_run(u - 0.93, u + 0.93, y, Rail.SCREEN, iron, trim, 0.63, wall)
+	_breslauer_peacock(cols[0], _g + 7.97, 1.0)
+	_breslauer_peacock(cols[8], _g + 7.97, -1.0)
+
+	kit_ledge(0.05, width - 0.05, _g + 16.55, 0.31, wall.darkened(0.16), 0.37)
+	kit_shade(0.09, width - 0.09, _g + 16.55, 0.27, wall)
+	kit_ledge(0.05, width - 0.05, _g + 4.43, 0.22, trim, 0.2)
+	var base := wall.lerp(BRESLAUER_ACCENT, 0.36)
+	_kquad(0.025, width - 0.025, _g - 0.72, _g + 4.39, 0.025, base)
+	kit_ledge(0.05, width - 0.05, _g + 0.49, 0.32, BRESLAUER_ACCENT, 0.085)
+	kit_face(0.032)
+	kit_gateway(cols[4], _g + 0.89, 2.3, 1.02, trim)
+	var vents := kit_rhythm(0.72, width - 0.72, [1.24, 1, 1, 0.8, -1.25, 0.8, 1, 1, 1.24])
+	for u in vents:
+		_kquad(u - 0.53, u + 0.53, _g + 1.61, _g + 2.4, 0.065, frame)
+		_kquad(u - 0.38, u + 0.38, _g + 1.73, _g + 2.29, 0.093, KIT_SHADE)
+	var split := cols[4] + 0.64
+	kit_face(0.095)
+	kit_canopy((0.67 + split) * 0.5, _g + 3.43, (split - 0.67) * 0.5, 1.43, BRESLAUER_ROOF, base)
+	kit_canopy((split + width - 0.78) * 0.5, _g + 3.41, (width - 0.98 - split) * 0.5,
+			1.31, BRESLAUER_ROOF.lightened(0.07), base)
+	for u in _spread(1.15, width - 1.3, 7):
+		var wall_at := _w(u, 0.07)
+		var canopy_at := _w(u, 1.27)
+		_beam(Vector3(wall_at.x, _g + 2.73, wall_at.y), Vector3(canopy_at.x, _g + 3.50, canopy_at.y),
+				0.08, frame.darkened(0.25), false)
+	kit_face(0.0)
+
+
+## Low stone relief over each end window pair, with the peacock's neck proud of the tail.
+func _breslauer_peacock(u: float, y: float, side: float) -> void:
+	var stone := BRESLAUER_ACCENT.lightened(0.2)
+	var breast := u + side * 0.24
+	for k in 7:
+		var a := PI * (0.10 + 0.8 * k / 7.0)
+		var b := a + PI * 0.8 / 7.0
+		var m := (a + b) * 0.5
+		_ktri(breast, y, breast + side * cos(a) * 0.72, y + sin(a) * 0.77,
+				breast + side * cos(m) * 0.88, y + sin(m) * 0.93, 0.14, stone)
+		_ktri(breast, y, breast + side * cos(m) * 0.88, y + sin(m) * 0.93,
+				breast + side * cos(b) * 0.72, y + sin(b) * 0.77, 0.14, stone.lightened(0.14))
+	var p := _w(breast, 0.14)
+	var q := _w(breast - side * 0.25, 0.22)
+	_beam(Vector3(p.x, y, p.y), Vector3(q.x, y + 0.63, q.y), 0.19, stone.lightened(0.28), false)
+	_lbox(breast - side * 0.25, 0.22, 0.12, 0.08, y + 0.58, y + 0.78, stone.lightened(0.26))
+
+
+func _breslauer_roof(outer: PackedVector2Array, court: PackedVector2Array, eave: float) -> void:
+	var ridge := PackedVector3Array()
+	for i in outer.size():
+		var corner := _local(outer[i])
+		var inner := _local(court[i])
+		# The long street ridge reaches almost to the party walls.
+		var p := _w(lerpf(corner.x, inner.x, 0.24 if i < 2 else 0.51), lerpf(corner.y, inner.y, 0.51))
+		ridge.append(Vector3(p.x, eave + (3.4 if i < 2 else 2.6), p.y))
+	var rear_drop := PackedFloat32Array([0.0, 0.0, 1.05, 1.05, 0.0, 0.0])
+	for i in outer.size():
+		var j := (i + 1) % outer.size()
+		var outer_a := Vector3(outer[i].x, eave, outer[i].y)
+		var outer_b := Vector3(outer[j].x, eave, outer[j].y)
+		var court_a := Vector3(court[i].x, eave, court[i].y)
+		var court_b := Vector3(court[j].x, eave, court[j].y)
+		# The flank widths taper into the street ridge. Short faces keep that change gradual.
+		var breaks := PackedFloat32Array([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
+		if i == 0:
+			breaks = PackedFloat32Array([0.0, 0.33, 0.40, 0.56, 0.63, 1.0])
+		elif i == 2:
+			breaks = PackedFloat32Array([0.0, 0.26, 0.36, 0.64, 0.74, 1.0])
+		for k in breaks.size() - 1:
+			var t0 := breaks[k]
+			var t1 := breaks[k + 1]
+			var r0 := ridge[i].lerp(ridge[j], t0)
+			var r1 := ridge[i].lerp(ridge[j], t1)
+			if i == 2:
+				# A lower central bay in the rear wing.
+				r0.y -= rear_drop[k]
+				r1.y -= rear_drop[k + 1]
+			var pitch_col := BRESLAUER_ROOF.lightened(0.32) if i == 0 and (k == 1 or k == 3) else BRESLAUER_ROOF
+			_breslauer_pitch(outer_a.lerp(outer_b, t0), outer_a.lerp(outer_b, t1), r1, r0, pitch_col)
+			_breslauer_pitch(court_a.lerp(court_b, t0), court_a.lerp(court_b, t1), r1, r0, BRESLAUER_ROOF.darkened(0.06))
+
+
+func _breslauer_pitch(a: Vector3, b: Vector3, c: Vector3, d: Vector3, colour: Color) -> void:
+	# The irregular eave and the stepped rear ridge can leave non-planar quads.
+	var n0 := (b - a).cross(c - a).normalized()
+	var n1 := (c - a).cross(d - a).normalized()
+	var uv := Vector2(-1.0, -1.0)
+	_tri(a, b, c, n0 if n0.y > 0.0 else -n0, colour, uv, uv, uv, -1.0)
+	_tri(a, c, d, n1 if n1.y > 0.0 else -n1, colour, uv, uv, uv, -1.0)

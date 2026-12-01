@@ -45,6 +45,9 @@ const BUDGET := {
 		"kai": 1375,
 		"architektura": 2800,
 		"inz_srodowiska": 2400,
+		"krakowiacy": 1450,
+		"dom_oficerski": 1800,
+		"breslauer": 1400,
 		"atrium2": 2800, "mlt_west": 2400, "pereca": 3000,
 		"dosir": 1200, "szpital_praski": 3000,
 		"nik": 5000, "hotel_saski": 5000, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
@@ -223,6 +226,23 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("Wola #49: the neighbouring site %s is missing" % key)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_6831881", "blk_947208936"]):
 		problems.append("Wola #49: a replaced street block is still a site")
+	# Mokotowska's two centres are outside its bent outline. Myśliwiecka and Górnośląska share one run.
+	for at: Vector2 in [Vector2(-195.24, 956.99), Vector2(-196.48, 959.01), Vector2(431.71, 1089.91),
+			Vector2(481.21, 1128.10), Vector2(379.63, 1044.27)]:
+		if not marks.replaces(at):
+			problems.append("Embassy row 3: the run or shell centred at %s would stay" % at)
+	var embassy_row: Array = marks.sites.filter(
+			func(s: Dictionary) -> bool: return s["key"] in ["krakowiacy", "dom_oficerski", "breslauer"])
+	for at: Vector2 in [Vector2(-166.29, 930.64), Vector2(-220.42, 945.35), Vector2(-207.61, 981.45),
+			Vector2(-186.96, 930.40), Vector2(379.40, 1022.75), Vector2(401.52, 1041.67),
+			Vector2(336.59, 1056.21)]:
+		for site: Dictionary in embassy_row:
+			for ring: PackedVector2Array in site["zone"]:
+				if Geometry2D.is_point_in_polygon(at, ring):
+					problems.append("%s overlaps the neighbouring building at %s" % [site["key"], at])
+	if marks.sites.any(func(s: Dictionary) -> bool:
+			return s["key"] in ["blk_630544014", "blk_194448938", "blk_12966425"]):
+		problems.append("Embassy row 3: a replaced street block is still a site")
 	# The ministry replaces its LoD2 run and leaves the detached kindergarten's run.
 	if not marks.replaces(Vector2(-1029.83, -498.30)):
 		problems.append("cyfryzacja: the ministry LoD2 run would stay")
@@ -372,6 +392,12 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_sanepid(s)
 		"kai":
 			marks._build_kai(s)
+		"krakowiacy":
+			marks._build_krakowiacy(s)
+		"dom_oficerski":
+			marks._build_dom_oficerski(s)
+		"breslauer":
+			marks._build_breslauer(s)
 		"cyfryzacja":
 			marks._build_cyfryzacja(s)
 		"atrium2":

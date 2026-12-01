@@ -614,6 +614,15 @@ const INFO := {
 	"lindelfelda": ["Kamienica Jakuba Lindelfelda",
 			"Długa kremowa kamienica z balkonami i sklepami w Alejach.",
 			"A long cream eclectic tenement with iron balconies on the Aleje."],
+	"krakowiacy": ["Kamienica Krakowiacy i Górale",
+			"Kamienica przy Mokotowskiej z atlantami w strojach ludowych.",
+			"A Mokotowska tenement with atlantes in traditional folk dress."],
+	"dom_oficerski": ["Dom Oficerski Funduszu Kwaterunku Wojskowego",
+			"Jasny dom przy Myśliwieckiej z czterema narożnymi dachami.",
+			"A pale house on Myśliwiecka with four red pavilion roofs."],
+	"breslauer": ["Kamienica Leona Breslauera",
+			"Secesyjna kamienica przy Górnośląskiej z otwartym podwórzem.",
+			"An Art Nouveau tenement on Górnośląska with an open court."],
 	"sobieski": ["Radysław Blu",
 			"Hotel przy placu Zawiszy, w kolorowych pasach.",
 			"A hotel on Plac Zawiszy, in colourful bands."],
@@ -2362,6 +2371,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_karskich(s)
 			"lindelfelda":
 				_build_lindelfelda(s)
+			"krakowiacy":
+				_build_krakowiacy(s)
+			"dom_oficerski":
+				_build_dom_oficerski(s)
+			"breslauer":
+				_build_breslauer(s)
 			"sobieski":
 				_build_sobieski(s)
 			"bristol":

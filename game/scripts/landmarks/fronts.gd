@@ -188,6 +188,14 @@ const SKINS := [
 			"run": [347.58, -1947.60]},
 	{"key": "cyfryzacja", "osm": "Ministerstwo Cyfryzacji", "model": true,
 			"mode": M_STONE, "wall": "#d7d6cf", "roof": "#8a9199"},
+	# Both centres fall in the yard beside the narrow west range.
+	{"key": "krakowiacy", "osm": "Kamienica \"Krakowiacy i Górale\"", "model": true, "mode": M_STONE,
+			"wall": "#ddd9d0", "roof": "#686a70", "runs": [[-195.24, 956.99], [-196.48, 959.01]]},
+	# The two houses share a LoD2 style run. Its bounds centre is between their plots.
+	{"key": "dom_oficerski", "osm": "Dom Oficerski Funduszu Kwaterunku Wojskowego", "model": true,
+			"mode": M_STONE, "wall": "#f1f3f0", "roof": "#af6156", "run": [431.71, 1089.91]},
+	{"key": "breslauer", "osm": "Kamienica Leona Breslauera", "model": true, "mode": M_STONE,
+			"wall": "#b9b4a8", "roof": "#555661"},
 ]
 
 
@@ -307,6 +315,7 @@ const LM_BLOCKS := [
 	"138607835",  # Apartamenty Murano: the whole estate is built in muranow.gd (`pokorna2`)
 	"238560043",  # Intraco: whole tower and podium rebuilt in muranow.gd (`intraco`)
 	"2070907",  # Kamienica Jakuba Lindelfelda: rebuilt whole in ujazdow.gd (`lindelfelda`)
+	"630544014", "194448938", "12966425",  # Mokotowska 57, Myśliwiecka 11 and Górnośląska 22
 ]
 
 
