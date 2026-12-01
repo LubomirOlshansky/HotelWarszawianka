@@ -4814,7 +4814,7 @@ func _dtc_link(north: PackedVector2Array, north_g: float, south: PackedVector2Ar
 	var half := maxf(1.5, absf(south_end - north_end) * 0.5 + 0.45)
 	var s0 := mid - half
 	var s1 := mid + half
-	var e0 := street + (8.0 if recessed else 4.8)
+	var e0 := street + (2.6 if recessed else 2.0)  # F 2026-12-01: nearly flush with the stores
 	var e1 := back - (7.0 if recessed else 2.6)
 	if e1 - e0 < 5.0:
 		var ec := (street + back) * 0.5 + (1.2 if recessed else 0.4)
@@ -4824,9 +4824,18 @@ func _dtc_link(north: PackedVector2Array, north_g: float, south: PackedVector2Ar
 			DTC_SOUTH * s0 + DTC_EAST * e0, DTC_SOUTH * s1 + DTC_EAST * e0,
 			DTC_SOUTH * s1 + DTC_EAST * e1, DTC_SOUTH * s0 + DTC_EAST * e1])
 	var g := minf(north_g, south_g)
-	var h := 6.9 if recessed else 8.2
-	_prism(link, g + 0.2, g + h - 0.55, DTC_SHOP, Color(0, 0, 0, 0), M_PAVILION)
-	_prism(link, g + h - 0.55, g + h, DTC_ALU, DTC_ROOF, M_STONE, M_STONE)
+	# F 2026-12-01 (the aerial at dusk): the link is a glass block the stores' full height, its
+	# own aluminium cornice, and the WARS SAWA letters on its street edge.
+	var h := DTC_BODY
+	_prism(link, g + 0.2, g + DTC_BASE, DTC_SHOP, Color(0, 0, 0, 0), M_PAVILION)
+	_prism(link, g + DTC_BASE, g + h - 0.7, DTC_GLASS.darkened(0.1), Color(0, 0, 0, 0), M_SKIN + float(S_EASTWALL) / 16.0)
+	_prism(link, g + h - 0.7, g + h, DTC_ALU, DTC_ROOF, M_STONE, M_STONE)
+	if recessed:
+		var word := "WARSIK SAWKA"
+		var at := DTC_SOUTH * ((s0 + s1) * 0.5) + DTC_EAST * (e0 - 0.3)
+		var wide := (s1 - s0) * 0.9
+		var k := minf(wide / Neon.length_of(word), 1.1 / (Neon.ROW_H * Neon.PIXEL))
+		signs.append([word, Vector3(at.x, g + h - 2.2, at.y), Vector3(-DTC_EAST.x, 0.0, -DTC_EAST.y), k, DTC_SIGN])
 
 
 ## F 2026-12-01, the aerial of Domy Towarowe Centrum: one-storey-lower service boxes step along
