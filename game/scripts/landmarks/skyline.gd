@@ -6905,7 +6905,7 @@ func _build_novotel(zone: PackedVector2Array) -> void:
 ## floor's head (4.2 m) up to the fascia, its top 1.3 m out, in pale horizontal cladding stripes;
 ## the glazed ground floor stays back under it.
 const NV_SLANT := Color("#c9cbc7")
-const NV_SLANT_DARK := Color("#9fa3a2")
+const NV_SLANT_DARK := Color("#b9bcb8")
 func _nv_slant_band(g: float, top: float) -> void:
 	var faces := [[Vector2(-38.0, -5.3), Vector2(-38.0, -35.1)], [Vector2(-38.0, -35.1), Vector2(-24.8, -47.9)],
 			[Vector2(-24.8, -47.9), Vector2(-10.5, -47.5)], [Vector2(-10.5, -50.4), Vector2(29.8, -50.6)]]
@@ -6948,7 +6948,7 @@ func _nv_slant_band(g: float, top: float) -> void:
 ## frame as _build_novotel's: the face is u = -38.0 (v -35.1 to -5.3) and u = -39.2 (v -5.3 to
 ## 10.3), out of it is -u.
 const NV_ALU := Color("#c9ced2")
-const NV_SHOP := Color("#8fa6ad")
+const NV_SHOP := Color("#6f9a8c")   # green-tinted glass (F's Street View, Apr 2026)
 const NV_POSTER := [Color("#e0b44a"), Color("#c2463c"), Color("#3e6fb0"), Color("#7a4a9a")]
 const NV_BLUE := Color(0.18, 0.32, 0.92)
 func _nv_rondo_front(g: float) -> void:
