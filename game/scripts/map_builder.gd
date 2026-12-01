@@ -7567,12 +7567,27 @@ func _on_sandbar(p: Vector2) -> bool:
 	return false
 
 
+## Foot paths mostly (70 %) inside this (x, z) rect are under a landmark's paving: the Empik
+## pavilion and its square (landmarks/centre.gd _build_square, _build_cepelia).
+const FOOT_PAVED_OVER := Rect2(-861.0, 535.0, 33.0, 40.0)
+func _mostly_in(flat: Array, r: Rect2) -> bool:
+	var n := 0
+	var inside := 0
+	for i in range(0, flat.size() - 1, 2):
+		n += 1
+		if r.has_point(Vector2(float(flat[i]), float(flat[i + 1]))):
+			inside += 1
+	return n > 0 and float(inside) >= 0.7 * float(n)
+
+
 func _build_paths(st) -> void:
 	for p in data["paths"]:
 		if p["k"] in ["cyclecross", "zebra"]:
 			continue  # these lie on the road; the crossing builder paints them
 		if p["k"] == "foot" and _in_pkin_forecourt(p["p"]):
 			continue  # Teatr Studio's forecourt is one granite square, its bands drawn with it
+		if p["k"] == "foot" and _mostly_in(p["p"], FOOT_PAVED_OVER):
+			continue  # F 2026-12-01: the Empik square's own paving; OSM's old walks round the pavilion poked through
 		var col: Color = COL["cycle"] if p["k"] == "cycle" else COL["foot"]
 		var y := Y_PATH + (0.005 if p["k"] == "cycle" else 0.0)
 		_layer = L_CYCLE if p["k"] == "cycle" else L_FOOT
@@ -7959,6 +7974,8 @@ func _is_lawn_carpet(flat: Array) -> bool:
 func _build_surfaces(st) -> void:
 	var platforms := _rail_platform_polys()
 	for a in data.get("surfaces", []):
+		if a["k"] == "construction" and _mostly_in(a["p"], FOOT_PAVED_OVER.grow(40.0)):
+			continue  # F 2026-12-01: the old car park's building site, the Empik square now (brown strips)
 		var style: Array = SURFACE_STYLE.get(a["k"], ["#cfc7b5", 0.0])
 		if a["k"] == "fountain" and is_dry_fountain(a["p"]):
 			style = SURFACE_STYLE["mirror"]

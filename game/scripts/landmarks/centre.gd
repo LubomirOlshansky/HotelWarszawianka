@@ -2875,7 +2875,7 @@ func _build_square() -> void:
 	var rings: Array = [ring]
 	var cep := _landmark(CEP_OSM)
 	if cep.size() >= 3:
-		var plinth := _largest(Geometry2D.offset_polygon(cep, 2.2, Geometry2D.JOIN_MITER))
+		var plinth := _largest(Geometry2D.offset_polygon(cep, 1.45, Geometry2D.JOIN_MITER))  # up to the upper plinth (F 2026-12-01: no bare ground at its foot)
 		rings.clear()
 		for p: PackedVector2Array in Geometry2D.clip_polygons(ring, plinth):
 			if not Geometry2D.is_polygon_clockwise(p) and absf(_area(p)) > 12.0:
