@@ -1,8 +1,8 @@
 extends SceneTree
 ## The cinema tour "Kino objazdowe" (tour.gd with data/kino_tour.json, docs/design/kino-tour.md).
 ## Checks that:
-## - the pickup and every cinema stop stand on a drivable road of game/map/centrum.json (ON_ROAD m),
-##   each cinema stop within DOOR_MAX m of its cinema's door (the OSM point), in order south to north;
+## - the pickup and cinema stops sit on drivable roads or their kerbs, near each cinema's door.
+##   The authored itinerary stays in order when a stop moves to another kerb;
 ## - the call (ODBIERZ, JADĘ) starts the tour, stopping at the pickup takes Wiktor in, each cinema
 ##   gives its pitch card and DRIVE ON leads to the next, Muranów ends it with the pay;
 ## - each leg's shot (long take, static, reverse, rush) fills only when driven its way;
@@ -14,12 +14,21 @@ extends SceneTree
 
 const Tour := preload("res://scripts/tour.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const LaneGraph := preload("res://scripts/lane_graph.gd")
+const TargetRoute := preload("res://scripts/target_route.gd")
 
 const ON_ROAD := 4.0
 const DOOR_MAX := 80.0
 ## The cinemas' doors (OpenStreetMap points, game x/z).
 const DOORS := {"amondo": Vector2(-555.9, 588.5), "atlantic": Vector2(-781.9, 267.2), "kinoteka": Vector2(-1195.7, 296.1),
 		"muranow": Vector2(-1653.5, -1212.1)}
+## PT-63: the connected kerbs for the two pedestrian approaches sit further from the doors.
+const DOOR_REACH := {"atlantic": 130.0, "kinoteka": 160.0}
+const LANE_REACH := 3.0
+## PT-63: keep Atlantic's stopping ring clear of the junction where Widok leaves Marszałkowska.
+const WIDOK_JUNCTION := Vector2(-855.8, 376.5)
+const JUNCTION_CLEAR_M := 25.0
+const ITINERARY := ["amondo", "atlantic", "kinoteka", "muranow"]
 const DRIVE := ["primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "service",
 		"primary_link", "secondary_link", "tertiary_link"]
 const TAGS := ["hello", "bump", "ruined", "shot_long", "shot_static", "shot_reverse", "shot_rush"]
@@ -70,6 +79,8 @@ func _roads() -> void:
 		print("check_kino_tour: (no centrum.json, the road test skipped)")
 		return
 	var data: Dictionary = JSON.parse_string(text)
+	var map := Fakes.FlatMap.new()
+	var graph := LaneGraph.new(data["graph"], map)
 	var spots: Array = [["pickup", Tour.spot(_data["pickup"]["at"])]]
 	for s: Dictionary in _stops:
 		spots.append([s["id"], Tour.spot(s["at"])])
@@ -84,15 +95,49 @@ func _roads() -> void:
 				var a := Vector2(float(p[i]), float(p[i + 1]))
 				var b := Vector2(float(p[i + 2]), float(p[i + 3]))
 				best = minf(best, at.distance_to(Geometry2D.get_closest_point_to_segment(at, a, b)))
-		_expect(best <= ON_ROAD, "%s: %.1f m from a drivable road" % [sp[0], best])
+		if sp[0] == "atlantic":
+			_atlantic_kerb(data["kerbs"], at)
+		else:
+			_expect(best <= ON_ROAD, "%s: %.1f m from a drivable road" % [sp[0], best])
 		if DOORS.has(sp[0]):
 			var dd: float = at.distance_to(DOORS[sp[0]])
-			_expect(dd <= DOOR_MAX, "%s: the stop is %.0f m from the door" % [sp[0], dd])
-	var z := INF
+			_expect(dd <= float(DOOR_REACH.get(sp[0], DOOR_MAX)), "%s: the stop is %.0f m from the door" % [sp[0], dd])
+		if DOOR_REACH.has(sp[0]):
+			_connected_kerb(graph, sp[0], at)
+	map.free()
+	var order: Array[String] = []
 	for s: Dictionary in _stops:
-		var sz: float = Tour.spot(s["at"]).y
-		_expect(sz < z, "%s: not north of the stop before" % s["id"])
-		z = sz
+		order.append(str(s["id"]))
+	# PT-63: moving Atlantic to a different kerb keeps the authored order and pitch cards.
+	_expect(order == ITINERARY, "unexpected cinema order: %s" % [order])
+
+
+## PT-63: both moved stops need a lane the target router can use, close enough to serve the ring.
+func _connected_kerb(graph: LaneGraph, id: String, at: Vector2) -> void:
+	var hit := graph.snap(at, TargetRoute.SNAP_M, Vector2.ZERO, true)
+	if hit.is_empty():
+		_expect(false, "%s: no connected lane within %.0f m" % [id, TargetRoute.SNAP_M])
+		return
+	var edge := int(hit[0])
+	var metres := at.distance_to(graph.point_at(edge, float(hit[2]), graph.lane_offset(edge, int(hit[1]))))
+	_expect(metres <= LANE_REACH, "%s: %.1f m from the connected lane" % [id, metres])
+	print("check_kino_tour: %s %.1f m from connected lane on %s" % [id, metres, graph.e_name[edge]])
+
+
+## The wide carriageway's kerb is farther from its centreline than the other stops.
+func _atlantic_kerb(kerbs: Array, at: Vector2) -> void:
+	var best := INF
+	for kerb: Dictionary in kerbs:
+		var p: Array = kerb["p"]
+		for i in range(0, p.size() - 3, 2):
+			var a := Vector2(float(p[i]), float(p[i + 1]))
+			var b := Vector2(float(p[i + 2]), float(p[i + 3]))
+			best = minf(best, at.distance_to(Geometry2D.get_closest_point_to_segment(at, a, b)))
+	var junction := at.distance_to(WIDOK_JUNCTION)
+	var door := at.distance_to(DOORS["atlantic"])
+	_expect(best <= 1.5, "atlantic: %.1f m from a baked kerb" % best)
+	_expect(junction >= JUNCTION_CLEAR_M, "atlantic: only %.1f m from the Widok junction" % junction)
+	print("check_kino_tour: Atlantic %.1f m from kerb, %.1f m from Widok junction, %.1f m from door" % [best, junction, door])
 
 
 func _lines() -> void:
