@@ -1803,6 +1803,15 @@ func toast(text: String, gloss := "", priority := Messages.INFO) -> void:
 	_toast_now(text, gloss)
 
 
+## PT-73: retire a step's toast, including any queued copy, when its directions are out of date.
+func dismiss_toast(text: String, gloss := "") -> void:
+	var shown := Lang.pick(text, gloss)
+	_toast_wait = _toast_wait.filter(func(words: Array) -> bool: return words[0] != shown)
+	if _toast_left > 0.0 and _toast.text == shown:
+		_toast_left = 0.0
+		_show(_toast_box, false)
+
+
 func _toast_now(text: String, gloss: String) -> void:
 	_toast_age = 0.0
 	# A long line wraps at TOAST_W points rather than running off a phone's screen.

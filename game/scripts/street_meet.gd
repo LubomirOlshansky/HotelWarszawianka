@@ -1543,6 +1543,12 @@ func meet_in_person() -> bool:
 	return true
 
 
+## The approach toast names the first meet so the player knows where to go.
+func _meet_directions() -> Array:
+	var meet_name: Array = meets[0]["name"]
+	return ["Jedź na spot: %s" % meet_name[0], "Drive to the meet: %s" % meet_name[1]]
+
+
 ## JADĘ!: the meet goes up on Plac Defilad, the beacon in the ring's gap.
 func _begin() -> void:
 	nights += 1
@@ -1559,7 +1565,8 @@ func _begin() -> void:
 	set_target(Vector2(g.x, g.z), false, g, MEET_R * 0.7)
 	stage = Stage.TO_MEET
 	_hold_t = 0.0
-	hud.toast("Jedź na spot: %s" % meets[0]["name"][0], "Drive to the meet: %s" % meets[0]["name"][1])
+	var directions := _meet_directions()
+	hud.toast(directions[0], directions[1])
 	_log("accepted: to %s" % meets[0]["id"])
 
 
@@ -2948,6 +2955,9 @@ func jump(beat: String) -> void:
 				place_car.call(meets[1]["gap"], 0.0)
 			_race_done(1)
 		"drag", "stage":
+			# PT-73: the jump skips the drive and can leave its approach toast on the drag screen.
+			var directions := _meet_directions()
+			hud.dismiss_toast(directions[0], directions[1])
 			_release_racers()
 			_scene.visible = false
 			meet_i = 1

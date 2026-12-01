@@ -20,6 +20,7 @@ extends SceneTree
 ##     two cars), its ease back out after START, the usual view outside the race; the grid holds the
 ##     car parked (a held brake at a standstill reverses); Kebabulo's race lines and the chat's are
 ##     in dialogue.json.
+##   - PT-73: the live driving objective leads QUESTS and NEXT, and the Palm toast can be retired.
 ##   godot --headless --path game --script res://tools/check_tajny.gd -- --nosave
 
 const Tajny := preload("res://scripts/tajny_klient.gd")
@@ -29,6 +30,8 @@ const StandUi := preload("res://scripts/kebab_stand_ui.gd")
 const PalmUi := preload("res://scripts/palm_tasting_ui.gd")
 const WindowUi := preload("res://scripts/kemal_window_ui.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
+const Main := preload("res://scripts/main.gd")
+const FullMap := preload("res://scripts/full_map.gd")
 
 var problems: Array[String] = []
 var checks := 0
@@ -55,6 +58,7 @@ func _initialize() -> void:
 	_window_exits()
 	await process_frame  # the race start's Porsza joins the tree
 	_race_start()
+	_quest_text()
 	for p in problems:
 		print("  PROBLEM " + p)
 	print("check_tajny: %s" % ("OK (%d checks)" % checks if problems.is_empty() else "%d problems" % problems.size()))
@@ -366,3 +370,55 @@ func _race_start() -> void:
 	c.free()
 	porsza.free()
 	t.free()
+
+
+## PT-73: the map follows the opening from the Palm to Kemal with First Steps still unfinished.
+func _quest_text() -> void:
+	var m := Main.new()
+	var tajny := Tajny.new()
+	var dlg := Dialogue.new()
+	var fm := FullMap.new()
+	root.add_child(dlg)
+	tajny.dialogue_node = dlg
+	m.tajny = tajny
+	var facts := {"steps": [{"id": "kebab", "pl": "Dowieź kebab", "en": "Deliver a kebab", "done": false}]}
+	tajny.phase = Tajny.Phase.RUN
+	for sample: Array in [[Tajny.Stage.TO_PALM, Vector2(120.0, 300.0), "To the Palm while it's warm. Don't shake the bag."],
+			[Tajny.Stage.RACE, Vector2(200.0, 400.0), "RACE TO KEMAL'S"]]:
+		var at: Vector2 = sample[1]
+		var objective: String = sample[2]
+		tajny.stage = sample[0]
+		tajny._target = Vector3(at.x, 0.0, at.y)
+		var row := m._quest_now()
+		facts["now"] = row
+		fm.set_book(facts)
+		_expect(row.get("en", "") == "Now · " + objective, "QUESTS shows the current Tajny step")
+		var words: Array = fm.next_info["words"]
+		_expect(str(words[1]).ends_with(objective) and fm.next_info["at"] == at, "NEXT points at the current Tajny step")
+	tajny.phase = Tajny.Phase.IDLE
+	facts["now"] = m._quest_now()
+	fm.set_book(facts)
+	_expect(facts["now"].is_empty() and fm.next_info["id"] == "step_kebab", "NEXT returns to First Steps after Tajny")
+	_palm_toast(tajny.w("to_palm"))
+	fm.free()
+	dlg.free()
+	tajny.free()
+	m.free()
+
+
+## A retired toast can neither stay up nor come back from the queue during the race.
+func _palm_toast(words: Array) -> void:
+	var hud := Main.Hud.new()
+	root.add_child(hud)
+	hud.toast(words[0], words[1])
+	hud.toast("Inny komunikat", "Another message")
+	hud.dismiss_toast(words[0], words[1])
+	_expect(hud._toast_left == 0.0 and not hud._toast_box.visible, "the active Palm toast is gone")
+	hud._messages_tick(0.0)
+	var next := hud._toast.text
+	hud.toast(words[0], words[1])
+	_expect(hud._toast_wait.size() == 1, "the Palm toast can queue behind another message")
+	hud.dismiss_toast(words[0], words[1])
+	_expect(next != "" and hud._toast.text == next and hud._toast_left > 0.0 and hud._toast_wait.is_empty(),
+			"retiring the queued Palm toast keeps the unrelated message up")
+	hud.free()

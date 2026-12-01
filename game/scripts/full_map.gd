@@ -879,7 +879,7 @@ func _stories() -> Dictionary:
 
 ## 2026-11-17: the QUESTS screen's facts (quest_book.gd `tabs` reads them; main.gd gathers them on
 ## open) and the quest pin as main.gd keeps it ({} none; a place's pin is drawn and is the NEXT
-## line's). Call after open().
+## line's). The NOW entry can supply a live objective for NEXT. Call after open().
 func set_book(facts: Dictionary, pin := {}) -> void:
 	book = facts
 	quest_pick = pin if not pin.is_empty() and pin.get("at", Vector2.INF) != Vector2.INF and str(pin.get("action", "")) == "" else {}
@@ -915,9 +915,8 @@ func set_next(words: Array, at := Vector2.INF) -> void:
 	next_at = at
 
 
-## What the NEXT line says and does ({} nothing): the tracked place (gold; a tap looks at it), else
-## the First step nearest (a tap pins its place, or opens QUESTS on a step without one), else the
-## main line's next step (a tap looks at its place), else a questline that invited the player.
+## What the NEXT line says and does ({} nothing): the tracked place, then the live opening objective,
+## the nearest First step, the main line's next step, or a questline that invited the player.
 func _next_of() -> Dictionary:
 	var tr := _tracked()
 	var nx: Array = QuestBook.words("next")
@@ -926,6 +925,12 @@ func _next_of() -> Dictionary:
 		return {"words": ["◆ %s · %s · %s" % [tw[0], tr["pl"], Lines.far_text(car, tr["at"], true)],
 				"◆ %s · %s · %s" % [tw[1], tr["en"], Lines.far_text(car, tr["at"], false)]],
 				"colour": GOLD, "at": tr["at"], "entry": {}, "id": "", "tracked": true}
+	# PT-73: while Tajny sends the player somewhere, its objective takes priority over First steps.
+	var now: Dictionary = book.get("now", {})
+	var objective: Array = now.get("objective", [])
+	if not objective.is_empty():
+		return {"words": ["%s · %s" % [nx[0], objective[0]], "%s · %s" % [nx[1], objective[1]]],
+				"colour": now["colour"], "at": now["at"], "entry": {}, "id": ""}
 	for t: Dictionary in tabs:
 		if str(t["key"]) != "steps":
 			continue

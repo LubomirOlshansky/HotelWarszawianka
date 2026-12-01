@@ -4928,7 +4928,12 @@ func _quest_now() -> Dictionary:
 	var what: Array = []
 	var at := Vector3.INF
 	var colour := Color.WHITE
-	if rivals != null and rivals.has_target():
+	var objective: Array = tajny.quest_objective() if tajny != null else []
+	if not objective.is_empty():
+		what = ["Teraz · %s" % objective[0], "Now · %s" % objective[1]]
+		at = tajny.target_position()
+		colour = tajny.target_colour()
+	elif rivals != null and rivals.has_target():
 		what = ["Teraz · Trzy mosty", "Now · Three bridges"] if rivals.final_on else ["Teraz · wyścig do mety", "Now · race to the finish"]
 		at = rivals.target_position()
 		colour = rivals.target_colour()
@@ -4967,7 +4972,10 @@ func _quest_now() -> Dictionary:
 		return {}
 	var line := Lines.Line.HELI if flying else Lines.Line.CAR
 	var xz := Vector2(at.x, at.z) if at != Vector3.INF else Vector2.INF
-	return Lines.entry("now", "now", line, str(what[0]), str(what[1]), xz, colour, Lines.NOW)
+	var entry := Lines.entry("now", "now", line, str(what[0]), str(what[1]), xz, colour, Lines.NOW)
+	if not objective.is_empty():
+		entry["objective"] = objective  # PT-73: NEXT uses the same live objective as QUESTS.
+	return entry
 
 
 ## F (2026-11-08): the name of the quest under way, [pl, en], for the full map's quit button
