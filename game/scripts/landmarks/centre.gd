@@ -3100,8 +3100,23 @@ func _sq_edges(ring: PackedVector2Array) -> void:
 		var along := (b - a) / length
 		for k in count:
 			var p := a + along * (0.75 + 1.5 * float(k)) + inward * 0.42
+			if _sq_by_well(p, 1.2):
+				continue  # F 2026-12-01: posts fell into the underpass stairs
 			var g: float = map.terrain_height(p.x, p.y) + SQ_LIFT
 			_prism(_square(p, 0.075), g, g + 0.9, Color("#292d31"), Color("#3a3e42"), M_STONE, M_STONE)
+
+
+## Whether `p` is within `margin` m of one of the square's two stairwells (RONDO_WELLS 1 and 11).
+func _sq_by_well(p: Vector2, margin: float) -> bool:
+	for i in [1, 11]:
+		var w: Array = RONDO_WELLS[i]
+		var c := Vector2(float(w[0]), float(w[1]))
+		var up := Vector2(float(w[2]), float(w[3]))
+		var sd := Vector2(-up.y, up.x)
+		var d := p - c
+		if absf(d.dot(up)) <= float(w[4]) * 0.5 + margin and absf(d.dot(sd)) <= float(w[5]) * 0.5 + margin:
+			return true
+	return false
 
 
 ## Makes one correctly scaled terrace set; F 2026-12-01, the plaza should not look like a sticker,
