@@ -2833,6 +2833,12 @@ const SQ_PAVE := Color("#c8c4ba")
 const SQ_LAWN := Color("#5c8a44")
 const SQ_EDGE := Color("#b4b0a8")
 const SQ_LEAF := [Color("#6f8a3a"), Color("#7d8f45"), Color("#5f7a3a")]
+## The paving's lift over the ground. The mapped service lane (OSM road 794, 4.5 m) still runs
+## under the square up the Metropol front, and its asphalt stood through a 0.18 m cap in jagged
+## dark patches (F, 2026-12-01, the day 1 / day 20 reel: "black islands"); 0.26 m keeps it under
+## and stays below the beds' 0.31 m kerbs.
+const SQ_LIFT := 0.26
+const SQ_SEAT := Color("#c08a52")
 ## The square's outline (world x, z): the Metropol front, the ring road's pavement edge, the
 ## pavilion's north end and west side.
 const SQ_RING := [
@@ -2905,11 +2911,11 @@ func _build_square() -> void:
 		pieces = next
 	for p: PackedVector2Array in pieces:
 		if p.size() >= 3 and not Geometry2D.is_polygon_clockwise(p):
-			_drape_cap(p, 0.18, SQ_PAVE)  # over the old service lane's asphalt
+			_drape_cap(p, SQ_LIFT, SQ_PAVE)  # over the old service lane's asphalt
 	# Its kerb on the outer edge only (a hole's clip leaves a bridge edge inside a piece, whose two
 	# walls would overlap; the holes' own edges are the beds' and the wells' walls).
 	for r: PackedVector2Array in rings:
-		_drape_walls(r, 0.18, SQ_EDGE.darkened(0.1))
+		_drape_walls(r, SQ_LIFT, SQ_EDGE.darkened(0.1))
 	# The big lawn island: a granite edge, the lawn, five trees and two shrub clumps.
 	if island.size() >= 3:
 		var isl := Geometry2D.offset_polygon(island, 1.0, Geometry2D.JOIN_ROUND)
@@ -2928,18 +2934,26 @@ func _build_square() -> void:
 			_frustum(_circle(s, 1.3, 6), map.terrain_height(s.x, s.y) + 0.35, _circle(s, 0.7, 6), map.terrain_height(s.x, s.y) + 1.3, RONDO_SHRUB)
 	# The rows of tree beds between the pavilion and the block.
 	for b: Array in SQ_BEDS:
-		var bed := _urect(float(b[0]), float(b[1]), float(b[2]), float(b[3]))
+		# The plan's beds are soft-cornered islands, not boxes: the corners rounded 1.2 m.
+		var bed := _sq_round(_urect(float(b[0]), float(b[1]), float(b[2]), float(b[3])), 1.2)
 		# 0.31 / 0.37: the first bed's corner runs under the lawn island's edge (0.35 / 0.4).
 		_drape_prism(bed, 0.31, SQ_EDGE.darkened(0.08), SQ_EDGE)
-		_drape_cap(_urect(float(b[0]) + 0.3, float(b[1]) - 0.3, float(b[2]) + 0.3, float(b[3]) - 0.3), 0.37, SQ_LAWN)
+		_drape_cap(_sq_round(_urect(float(b[0]) + 0.3, float(b[1]) - 0.3, float(b[2]) + 0.3, float(b[3]) - 0.3), 0.9), 0.37, SQ_LAWN)
+		# A low shrub clump at each bed's end, as in the plan's planting.
+		for e: float in [float(b[0]) + 1.4, float(b[1]) - 1.4]:
+			var s := _w(e, (float(b[2]) + float(b[3])) * 0.5)
+			var sg: float = map.terrain_height(s.x, s.y) + 0.37
+			_frustum(_circle(s, 0.9, 6), sg, _circle(s, 0.5, 6), sg + 0.8, RONDO_SHRUB)
 		var n := int(b[4])
 		for k in n:
 			var u := lerpf(float(b[0]), float(b[1]), (float(k) + 0.5) / float(n))
 			_sq_tree(_w(u, (float(b[2]) + float(b[3])) * 0.5), k + int(b[0]))
 	# The café terrace by the block's shops: tables under cream umbrellas.
 	var cafe: Array[Vector2] = []
-	for k in 4:
-		cafe.append(_w(5.0 + 2.6 * float(k), 3.0))
+	# Three tables 4.2 m apart: a 3.4 m canopy each, so they read as umbrellas, not the white
+	# stepped slab four of them made 2.6 m apart (F, 2026-12-01).
+	for k in 3:
+		cafe.append(_w(5.0 + 4.2 * float(k), 3.0))
 	for p in cafe:
 		_umbrella(p, 0.0, map.terrain_height(p.x, p.y) + 0.18, Color("#efe6cf"))  # (moves the frame)
 	# The advertising column by the corner (a 1.2 m drum, 2.8 m, a dark cap).
@@ -2947,6 +2961,19 @@ func _build_square() -> void:
 	var cg: float = map.terrain_height(col.x, col.y)
 	_prism(_circle(col, 0.6, 10), cg, cg + 2.6, Color("#e9e2cf"), Color(0, 0, 0, 0), M_STONE)
 	_prism(_circle(col, 0.7, 10), cg + 2.6, cg + 2.85, Color("#3a4a3f"), Color("#3a4a3f"), M_STONE, M_STONE)
+	# The plan's timber seats: five low ovals strewn between the lawn island and the bed rows.
+	_o = SQ_O
+	_a = RONDO_U
+	_b = RONDO_V
+	for k in 5:
+		var c := _w(6.0 + 2.3 * float(k), 10.4 + (0.7 if k % 2 == 0 else -0.5))
+		var sg: float = map.terrain_height(c.x, c.y) + SQ_LIFT
+		var ov := PackedVector2Array()
+		var ang := 0.5 * float(k)
+		for j in 10:
+			var q := Vector2(cos(TAU * j / 10.0) * 1.0, sin(TAU * j / 10.0) * 0.55).rotated(ang)
+			ov.append(c + q)
+		_prism(ov, sg, sg + 0.42, SQ_SEAT.darkened(0.15), SQ_SEAT, M_STONE, M_STONE)
 	_build_passage()
 
 
@@ -2990,6 +3017,15 @@ func _build_passage() -> void:
 
 ## One of the square's young trees at `p` (seed `k` picks the height and the olive shade): a
 ## trunk and a two-tier crown, 5-6.5 m, crown at most 2 m across (simple for performance).
+## A plan polygon with its corners rounded by `rad` m (shrunk, then grown round).
+func _sq_round(poly: PackedVector2Array, rad: float) -> PackedVector2Array:
+	var inner := Geometry2D.offset_polygon(poly, -rad, Geometry2D.JOIN_MITER)
+	if inner.is_empty():
+		return poly
+	var out := Geometry2D.offset_polygon(inner[0], rad, Geometry2D.JOIN_ROUND)
+	return out[0] if not out.is_empty() else poly
+
+
 func _sq_tree(p: Vector2, k: int) -> void:
 	var g: float = map.terrain_height(p.x, p.y) + 0.4
 	var h := 5.0 + 1.5 * fmod(absf(float(k) * 0.618), 1.0)

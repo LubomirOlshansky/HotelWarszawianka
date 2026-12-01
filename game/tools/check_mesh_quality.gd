@@ -208,7 +208,7 @@ const BUDGET := {
 	"lucka": 850,  # 2026-11-06: rebuilt from F's photos (white stepped block, INTERBRUK board, masts)
 	"prosta28": 1400,  # 2026-11-06: X-braced base, stepped tree terraces, stone stack, annex
 	"prosta32": 3300,  # 2026-11-06: the diamond lattice, ~480 members of six triangles
-	"marszalkowska94": 590,  # rebuilt from F's photos (2026-11-07): 402 -> 490 tris
+	"marszalkowska94": 1050,  # rebuilt from F's photos (2026-11-07): 402 -> 490 tris; the rondo front (F, 2026-12-01): 951
 	"mariensztat": 660,
 	"mennica": 650,
 	"mirowska": 2050,

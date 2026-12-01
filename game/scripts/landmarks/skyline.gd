@@ -6894,8 +6894,62 @@ func _build_novotel(zone: PackedVector2Array) -> void:
 	for u: float in [NV_DOOR - 4.2, NV_DOOR + 4.2]:
 		_lbox(u, fv + 2.4, 0.5, 0.5, g - 0.2, g + 0.8, Color("#c3c4c2"), M_STONE, Color("#c3c4c2"))
 		_lbox(u, fv + 2.4, 0.42, 0.42, g + 0.8, g + 1.55, Color("#3f5a34"), M_STONE, Color("#4b6a3c"))
+	_nv_rondo_front(g)
 	_mode = M_STONE
 	_collide(_simplify(zone, 0.3))
+
+
+## The podium's front onto Rondo Dmowskiego (F's two Street Views, 2026-12-01: "adjust the Novotel's
+## first floor"): not a dark band but the real glazed shopfront, pale aluminium mullions every
+## 2.5 m and a transom, backlit poster cases and the ATM in the ground floor, and at its east end
+## the hotel's rondo entrance: a glass vestibule under a white canopy with a rounded front, the
+## name in big blue letters standing on it, and the round advertising column beside it. Local
+## frame as _build_novotel's: the face is u = -38.0 (v -35.1 to -5.3) and u = -39.2 (v -5.3 to
+## 10.3), out of it is -u.
+const NV_ALU := Color("#c9ced2")
+const NV_SHOP := Color("#8fa6ad")
+const NV_POSTER := [Color("#e0b44a"), Color("#c2463c"), Color("#3e6fb0"), Color("#7a4a9a")]
+const NV_BLUE := Color(0.18, 0.32, 0.92)
+func _nv_rondo_front(g: float) -> void:
+	_mode = M_STONE
+	# Lighter shop glass a hand in front of the dark podium glazing, both storeys.
+	for f: Vector3 in [Vector3(-38.0, -34.9, -5.5), Vector3(-39.2, -5.1, 1.0)]:
+		_prism(_lrect(Rect2(f.x - 0.12, f.y, 0.1, f.z - f.y)), g - 0.1, g + 3.6, NV_SHOP, NV_SHOP, M_PAVILION, M_STONE)
+		# Mullions every 2.5 m and the transom between the storeys.
+		var v := f.y
+		while v <= f.z + 0.01:
+			_prism(_lrect(Rect2(f.x - 0.3, v - 0.07, 0.3, 0.14)), g - 0.1, g + 7.5, NV_ALU, NV_ALU, M_STONE, M_STONE)
+			v += 2.5
+		_prism(_lrect(Rect2(f.x - 0.3, f.y, 0.3, f.z - f.y)), g + 3.6, g + 3.9, NV_ALU, NV_ALU, M_STONE, M_STONE)
+	# Backlit poster cases behind the glass and the ATM by the entrance.
+	for i in 4:
+		var pv := -31.0 + 6.2 * float(i)
+		_prism(_lrect(Rect2(-38.35, pv, 0.1, 1.8)), g + 0.4, g + 2.9, NV_POSTER[i], NV_POSTER[i], M_LAMP, M_STONE)
+	_prism(_lrect(Rect2(-39.9, -8.4, 0.7, 1.0)), g - 0.1, g + 2.1, Color("#3b3f44"), Color("#2a2d31"), M_STONE, M_STONE)
+	_prism(_lrect(Rect2(-40.0, -8.2, 0.12, 0.6)), g + 1.2, g + 1.6, Color("#9ec8e8"), Color("#9ec8e8"), M_LAMP, M_STONE)
+	# The vestibule: a glass box out from the face under the canopy.
+	_prism(_lrect(Rect2(-42.0, 2.0, 2.8, 6.0)), g - 0.1, g + 3.3, Color("#9fb4bb"), NV_CREAM, M_PAVILION, M_STONE)
+	# The canopy: a white slab with a rounded front, 4.6 m out, 11 m wide.
+	var can := PackedVector2Array()
+	can.append(_w(-39.2, -0.5))
+	for i in 13:
+		var t := PI * float(i) / 12.0
+		can.append(_w(-41.0 - 2.8 * sin(t), 5.0 - 5.5 * cos(t)))
+	can.append(_w(-39.2, 10.5))
+	if Geometry2D.is_polygon_clockwise(can):
+		can.reverse()
+	_prism(can, g + 3.6, g + 4.25, Color("#f2f2ef"), Color("#e6e6e2"), M_STONE, M_STONE)
+	# The name stands on the canopy's front in big blue letters, facing the rondo.
+	var np := _w(-43.2, 5.0)
+	var nk := 9.0 / Neon.length_of("NOWOTEL")
+	signs.append(["NOWOTEL", Vector3(np.x, g + 4.35, np.y), Vector3(-_a.x, 0.0, -_a.y), nk, NV_BLUE])
+	# The round advertising column on the east side of the entrance.
+	var cp := _w(-41.5, 12.0)
+	_prism(_circle(cp, 0.75, 12), g - 0.1, g + 3.4, Color("#e5b24a"), Color("#4a4f55"), M_STONE, M_STONE)
+	_prism(_circle(cp, 0.85, 12), g + 3.4, g + 3.7, Color("#4a4f55"), Color("#4a4f55"), M_STONE, M_STONE)
+	# Low granite planters along the front, as in the street views.
+	for pv: float in [-28.0, -20.0, -12.0]:
+		_lbox(-41.2, pv, 0.6, 1.6, g - 0.1, g + 0.55, Color("#b8b6b0"), M_STONE, Color("#4f6b3c"))
 
 
 # --- Cosmopolitan (Twarda 2/4; F's photos, 2026-11-08) ---------------------------------------

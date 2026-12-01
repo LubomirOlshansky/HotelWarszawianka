@@ -2717,6 +2717,21 @@ static func in_sunken(x: float, z: float) -> bool:
 	return false
 
 
+## Whether (x, z) lies in a SUNKEN ring or within `reach` m of one (a metro entrance point on a
+## well's rim: storefronts.gd draws no stair prop of its own there, F 2026-12-01).
+static func near_sunken(x: float, z: float, reach: float) -> bool:
+	var p := Vector2(x, z)
+	for e: Dictionary in SUNKEN:
+		var ring := PackedVector2Array(e["ring"])
+		if Geometry2D.is_point_in_polygon(p, ring):
+			return true
+		for i in ring.size():
+			var q := Geometry2D.get_closest_point_to_segment(p, ring[i], ring[(i + 1) % ring.size()])
+			if q.distance_to(p) < reach:
+				return true
+	return false
+
+
 ## Whether plan point p lies in a SUNKEN ring of style "ramp" (static: the plan rings only).
 static func _in_ramp_ring(p: Vector2) -> bool:
 	for e: Dictionary in SUNKEN:
@@ -7557,10 +7572,30 @@ const MINOR_ROAD_BIAS := 0.25
 
 ## Roads as strips `w` wide around their centreline shifted `c` to the right, except
 ## where a mapped carriageway area already covers them ("hide": metres along the road).
+## Service lanes a landmark site has paved over (their ends, x z): the Empik square's old lane up
+## the Metropol front (OSM 794's ends; landmarks/centre.gd _build_square), whose asphalt drew
+## through the square's paving in dark patches (F, 2026-12-01, the day 1 / day 20 reel).
+const PAVED_OVER := [[Vector2(-852.2, 593.2), Vector2(-881.0, 517.6)]]
+func _paved_over(r: Dictionary) -> bool:
+	if str(r.get("k", "")) != "service":
+		return false
+	var p: Array = r["p"]
+	if p.size() < 4:
+		return false
+	var a := Vector2(float(p[0]), float(p[1]))
+	var b := Vector2(float(p[p.size() - 2]), float(p[p.size() - 1]))
+	for ends: Array in PAVED_OVER:
+		if a.distance_to(ends[0]) < 1.0 and b.distance_to(ends[1]) < 1.0:
+			return true
+	return false
+
+
 func _build_roads(st) -> void:
 	_layer = L_ROAD
 	var keep := _drape_bias
 	for r in data["roads"]:
+		if _paved_over(r):
+			continue
 		var minor: bool = r["k"] in ["service", "living_street"]
 		var col: Color = COL["road_minor"] if minor else COL["road"]
 		var w := float(r["w"])
