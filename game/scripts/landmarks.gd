@@ -881,6 +881,12 @@ const INFO := {
 	"itc": ["Instytut Techniki Cieplnej PW",
 			"Socrealistyczny gmach z lat 50. przy Nowowiejskiej z portalem.",
 			"1950s socialist-realist institute on Nowowiejska with a stone portal."],
+	"architektura": ["Gmach Architektury",
+			"Dawne gimnazjum na rogu Koszykowej i Lwowskiej.",
+			"Former gymnasium at the corner of Koszykowa and Lwowska."],
+	"inz_srodowiska": ["Gmach Inżynierii Środowiska",
+			"Modernistyczne skrzydła Politechniki przy Nowowiejskiej.",
+			"Modernist university wings on Nowowiejska."],
 	"poczta": ["Poczta Główna",
 			"Główna poczta przy Świętokrzyskiej, z kopułką na rogu Jasnej. Kolejka do okienka jak zawsze.",
 			"The main post office on Świętokrzyska, a small dome on the Jasna corner. A queue at the counter, as ever."],
@@ -1505,6 +1511,7 @@ func _find_sites() -> void:
 	_find_muzeum()
 	_find_mdm()
 	_find_skins()
+	_find_architektura_garden()
 	# The Institute next to St Anne's (F, 2026-11-26): a model instead of a street block.
 	_find_nikidw()
 	# The buttressed house by the oak (F, 2026-11-26): a model instead of a street block.
@@ -2218,6 +2225,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_gmach_chemii(s)
 			"itc":
 				_build_itc(s)
+			"architektura":
+				_build_architektura(s)
+			"inz_srodowiska":
+				_build_inz_srodowiska(s)
 			"pasta":
 				_build_pasta(s)
 			"teatr":

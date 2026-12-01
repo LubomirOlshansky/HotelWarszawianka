@@ -175,6 +175,12 @@ const SKINS := [
 			"wall": "#bfb9ab", "roof": "#54565a"},
 	{"key": "kai", "osm": "Katolicka Agencja Informacyjna", "model": true, "mode": M_STONE,
 			"wall": "#c8c5bd", "roof": "#777875"},
+	# The Architecture L leaves both the LoD2 bounds centre and the OSM vertex mean in the garden.
+	{"key": "architektura", "osm": "Gmach Architektury", "model": true, "mode": M_STONE,
+			"wall": "#d6cbb7", "roof": "#626b78", "runs": [[-744.11, 1322.06], [-747.90, 1304.66]],
+			"photo_front": "b1372"},
+	{"key": "inz_srodowiska", "osm": "Gmach Inżynierii Środowiska", "model": true, "mode": M_STONE,
+			"wall": "#b6b1a6", "roof": "#555a61", "run": [-1099.92, 1479.48]},
 	{"key": "dosir", "osm": "DOSIR \"Prawy Brzeg\"", "model": true, "mode": M_STONE,
 			"wall": "#87888b", "roof": "#e2e2df"},
 	{"key": "szpital_praski", "osm": "Budynek A", "near": Vector2(339, -1941),

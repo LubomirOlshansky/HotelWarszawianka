@@ -258,6 +258,8 @@ const BUDGET := {
 	"zegar": 1650,
 	"sanepid": 1550,
 	"kai": 1375,
+	"architektura": 2800,
+	"inz_srodowiska": 2400,
 	"atrium2": 2800,
 	"mlt_west": 2400,
 	"pereca": 3000,

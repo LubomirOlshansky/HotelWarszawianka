@@ -10030,3 +10030,459 @@ func _cyfryzacja_entry(width: float, cols: Array, main_entry: bool) -> void:
 			_ns4a_flag(tip, Vector3(fly.x, 0.0, fly.y), 1.08, 0.73)
 		_kquad(middle + half + 0.23, middle + half + 0.76, _g + 1.83, _g + 2.21,
 				0.065, Color("#a1383b"))
+
+
+# --- Gmach Architektury PW (docs/landmarks/specs/architektura.md) -------------------------------
+
+const ARCHITEKTURA_WALL := Color("#d6cbb7")
+const ARCHITEKTURA_ZINC := Color("#626b78")
+const ARCHITEKTURA_TILE := Color("#b4664d")
+const ARCHITEKTURA_EAVE := 19.7
+# The restored Lwowska stone base, pale sashes and recessed glass in the Mapillary/PW photos.
+const ARCHITEKTURA_BASE := Color("#a39989")
+const ARCHITEKTURA_FRAME := Color("#f2f0e8")
+const ARCHITEKTURA_GLASS := Color("#677683")
+
+
+## The three unnamed mapped outlines share the main building's LoD2 run. Keep their rings here
+## so the landmark has the same footprint with the full map and with the prebuilt landmark index.
+func _find_architektura_garden() -> void:
+	for site: Dictionary in sites:
+		if site["key"] != "architektura":
+			continue
+		var garden: Array[PackedVector2Array] = [
+			# Exhibition pavilion and the approach from the Koszykowa wing.
+			_pts([-714.0, 1309.3, -714.8, 1316.8, -716.7, 1335.4, -717.4, 1342.4,
+				-724.1, 1341.6, -729.3, 1341.0, -726.8, 1315.5, -723.0, 1315.9,
+				-722.7, 1312.2, -719.2, 1312.6, -718.9, 1308.9]),
+			# Raised connection to the oficyna.
+			_pts([-717.4, 1342.4, -718.3, 1350.1, -718.4, 1351.5, -717.9, 1351.7,
+				-718.8, 1360.9, -724.9, 1360.5, -724.0, 1349.6, -725.0, 1349.4, -724.1, 1341.6]),
+			# Oficyna along the south side of the garden.
+			_pts([-718.8, 1360.9, -719.6, 1368.6, -777.3, 1364.6, -776.0, 1355.0,
+				-761.6, 1357.0, -761.8, 1358.2, -749.5, 1359.3, -749.5, 1358.6,
+				-745.3, 1358.9, -745.4, 1359.6, -725.3, 1361.3, -725.1, 1360.5, -724.9, 1360.5]),
+		]
+		site["zone"].append_array(garden)
+		site["box"] = _box_of(site["zone"])
+		site["garden"] = garden
+		return
+
+
+## The main two wings and their roof hierarchy leave the garden open between the outbuildings.
+func _build_architektura(site: Dictionary) -> void:
+	var ring: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(ring)
+	_mode = M_STONE
+	kit_front(ring[15], ring[18])
+	var eave := _g + ARCHITEKTURA_EAVE
+	_prism(ring, _g - 0.9, _g + 4.48, ARCHITEKTURA_BASE, Color.TRANSPARENT)
+	_prism(ring, _g + 4.48, eave, ARCHITEKTURA_WALL, ARCHITEKTURA_ZINC)
+	_collide(ring)
+	_hip(13.0, 7.0, 13.08, 7.08, eave, 8.1, ARCHITEKTURA_TILE)
+	_hip(7.7, 40.0, 7.65, 26.5, eave, 1.5, ARCHITEKTURA_ZINC)
+	_hip(40.4, 16.3, 14.4, 10.4, eave, 2.0, ARCHITEKTURA_ZINC)
+	_hip(7.65, 71.15, 9.45, 4.55, eave, 5.1, ARCHITEKTURA_TILE)
+
+	_architektura_hall(eave)
+	for v: float in [33.0, 44.5, 55.7, 64.0]:
+		_lbox(9.4, v, 0.85, 0.5, eave + 0.55, eave + 2.2, ARCHITEKTURA_ZINC.lightened(0.16))
+	for at: Vector2 in [Vector2(34.0, 14.4), Vector2(37.6, 15.7), Vector2(40.8, 14.3)]:
+		_lbox(at.x, at.y, 1.0, 0.72, eave + 1.0, eave + 2.65, ARCHITEKTURA_ZINC.lightened(0.19))
+	_architektura_garden(site["garden"])
+	_architektura_street(ring)
+	_architektura_court(ring, site["garden"])
+
+
+## The tall arched openings of the corner pavilion and the shorter classroom rows of its wings.
+func _architektura_street(ring: PackedVector2Array) -> void:
+	var width := kit_front_out(ring[15], ring[18], _out(ring, ring[15], ring[18]))
+	kit_face(0.023)
+	var axes := kit_rhythm(0.9, width - 0.9, [1, 1, 1.16, 1, 1])
+	var entry := axes[2]
+	var dress := ARCHITEKTURA_BASE.lerp(ARCHITEKTURA_WALL, 0.34)
+	_architektura_stone(width, false, entry)
+	# The kit's workroom ranks leave a few ground-floor windows on around the porter's desk.
+	kit_night("industrial")
+	kit_casements(axes, [_g + 1.35], 2.55, 0.90, ARCHITEKTURA_FRAME, ARCHITEKTURA_GLASS,
+			Bars.CROSS, true, Color.TRANSPARENT, [Vector2i(2, 0)])
+	kit_night("public_dark", ARCHITEKTURA_EAVE)
+	for u in axes:
+		kit_tenement_window(u, _g + 5.72, 3.22, 1.05, ARCHITEKTURA_FRAME, dress,
+				Head.LINTEL, ARCHITEKTURA_GLASS)
+		kit_tenement_window(u, _g + 10.60, 5.35, 1.18, ARCHITEKTURA_FRAME, dress,
+				Head.ARCH, ARCHITEKTURA_GLASS, Bars.GRID)
+	var piers: Array[float] = [0.75, width - 0.75]
+	for i in axes.size() - 1:
+		piers.append((axes[i] + axes[i + 1]) * 0.5)
+	for u in piers:
+		kit_lesenes(u - 0.40, u + 0.40, _g + 5.18, _g + 18.42, 1, dress, 0.78)
+		kit_ledge(u - 0.53, u + 0.53, _g + 18.11, 0.27, dress, 0.14)
+	kit_gateway(entry, _g + 0.09, 2.93, 1.70, dress)
+	kit_lobby(entry - 1.21, entry + 1.21, 2.79, Color("#736353"))
+	# Bronze kick plates and astragal keep the glass in two leaves below the arch.
+	_kquad(entry - 1.21, entry + 1.21, _g + 0.10, _g + 0.94, _face + 0.155, PAL_OAK)
+	_kquad(entry - 0.06, entry + 0.06, _g + 0.94, _g + 2.81, _face + 0.155, PAL_OAK)
+
+	width = kit_front_out(ring[14], ring[15], _out(ring, ring[14], ring[15]))
+	_architektura_stone(width, false)
+	var return_axes := kit_rhythm(0.6, width - 0.6, [-1.1, 1.6, -1.1])
+	var central := return_axes[0]
+	kit_tenement_window(central, _g + 10.30, 5.50, 1.28, ARCHITEKTURA_FRAME, dress,
+			Head.ARCH, ARCHITEKTURA_GLASS, Bars.GRID)
+	var lower_axes := kit_rhythm(1.20, width - 1.20, [1, -1.2, 1])
+	kit_casements(lower_axes, [_g + 5.65], 2.65, 0.78, ARCHITEKTURA_FRAME, ARCHITEKTURA_GLASS)
+	kit_night("industrial")
+	kit_casements(lower_axes, [_g + 1.35], 2.65, 0.78, ARCHITEKTURA_FRAME, ARCHITEKTURA_GLASS)
+	for u: float in [central - 2.28, central + 2.28, 0.63, width - 0.63]:
+		kit_lesenes(u - 0.3, u + 0.3, _g + 5.20, _g + 18.28, 1, dress, 0.58)
+
+	# Endpoints use the mapped facets. They preserve the step at each risalit and the
+	# slight angle between the seven- and two-bay runs on the recessed Koszykowa wing.
+	for front: Array in [
+		[20, 21, [1, 1, 1, 1, 1, 1, 1], 0.78],
+		[21, 22, [1, 1], 0.80],
+		[12, 13, [1.25, -0.36, 1.25], 1.28],
+		[10, 11, [1, 1, 1, 1.11, 1, 1, 1, 1.11, 1, 1, 1, 1.11, 1], 0.82],
+		[8, 9, [1, -0.46, 1], 0.83],
+		[7, 8, [1, 1.25, 1], 0.99],
+	]:
+		var a: Vector2 = ring[front[0]]
+		var b: Vector2 = ring[front[1]]
+		width = kit_front_out(a, b, _out(ring, a, b))
+		_architektura_classrooms(width, front[2], front[3], int(front[0]) == 12)
+
+
+## Pale stone above a rusticated base. The lower courses leave the Koszykowa doorway clear.
+func _architektura_stone(width: float, has_attic: bool, entry := -1.0) -> void:
+	kit_night("public_dark", ARCHITEKTURA_EAVE)
+	for level: float in [0.87, 1.56, 2.25, 2.94, 3.63, 4.26]:
+		if entry > 0.0:
+			kit_shade(0.07, entry - 2.08, _g + level, 0.065, ARCHITEKTURA_BASE)
+			kit_shade(entry + 2.08, width - 0.07, _g + level, 0.065, ARCHITEKTURA_BASE)
+		else:
+			kit_shade(0.07, width - 0.07, _g + level, 0.065, ARCHITEKTURA_BASE)
+	var stone := ARCHITEKTURA_WALL.lerp(ARCHITEKTURA_BASE, 0.46)
+	if entry > 0.0 and not has_attic:
+		kit_ledge(0.04, entry - 2.08, _g + 4.48, 0.30, stone, 0.14)
+		kit_ledge(entry + 2.08, width - 0.04, _g + 4.48, 0.30, stone, 0.14)
+	else:
+		kit_ledge(0.04, width - 0.04, _g + 4.48, 0.30, stone, 0.14)
+	kit_shade(0.08, width - 0.08, _g + 19.23, 0.29, ARCHITEKTURA_WALL)
+	kit_ledge(0.03, width - 0.03, _g + 19.24, 0.37, ARCHITEKTURA_WALL.lerp(ARCHITEKTURA_FRAME, 0.24), 0.19)
+	if has_attic:
+		kit_shade(0.08, width - 0.08, _g + 16.24, 0.32, ARCHITEKTURA_WALL)
+		kit_ledge(0.04, width - 0.04, _g + 16.24, 0.25, ARCHITEKTURA_WALL, 0.14)
+
+
+## Classroom sashes, with shorter lights at the attic and a paired rhythm beside the pavilion.
+func _architektura_classrooms(width: float, rhythm: Array, half: float, paired: bool) -> void:
+	_architektura_stone(width, true, width * 0.5 if paired else -1.0)
+	var axes := kit_rhythm(0.54, width - 0.54, rhythm)
+	var bars := Bars.THIRDS if paired else Bars.CROSS
+	var surround := ARCHITEKTURA_BASE.lerp(ARCHITEKTURA_WALL, 0.22)
+	kit_night("industrial")
+	kit_casements(axes, [_g + 1.32], 2.66, half, ARCHITEKTURA_FRAME, ARCHITEKTURA_GLASS,
+			Bars.MULLION, false)
+	kit_night("public_dark", ARCHITEKTURA_EAVE)
+	kit_casements(axes, [_g + 5.92], 3.25, half, ARCHITEKTURA_FRAME, ARCHITEKTURA_GLASS, bars, false, surround)
+	kit_casements(axes, [_g + 10.87], 3.25, half, ARCHITEKTURA_FRAME, ARCHITEKTURA_GLASS, bars, true, surround)
+	kit_casements(axes, [_g + 16.93], 1.88, half * 0.86, ARCHITEKTURA_FRAME, ARCHITEKTURA_GLASS,
+			Bars.MULLION, false)
+	if paired:
+		var door := width * 0.5
+		kit_gateway(door, _g + 0.08, 3.21, 0.87, ARCHITEKTURA_BASE, false)
+
+
+## Plain punched openings to the garden, with the raised link's distinct glazed strip.
+func _architektura_court(ring: PackedVector2Array, garden: Array[PackedVector2Array]) -> void:
+	for edge: Vector2i in [Vector2i(1, 8), Vector2i(3, 3), Vector2i(4, 12), Vector2i(6, 2)]:
+		var a := ring[edge.x]
+		var b := ring[edge.x + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		var bays := _spread(0.7, width - 0.7, edge.y)
+		kit_night("industrial")
+		kit_panes(bays, [_g + 1.44], 1.30, 2.74, ARCHITEKTURA_GLASS)
+		kit_night("public_dark")
+		kit_panes(bays, [_g + 5.96, _g + 10.87], 1.30, 2.74, ARCHITEKTURA_GLASS)
+		kit_panes(bays, [_g + 16.93], 1.24, 1.88, ARCHITEKTURA_GLASS)
+
+	var annex := garden[2]
+	# The south rear is one plane. The north garden front follows the two longest runs.
+	for edge: Vector2i in [Vector2i(1, 16), Vector2i(3, 4), Vector2i(5, 3), Vector2i(9, 6)]:
+		var a := annex[edge.x]
+		var b := annex[edge.x + 1]
+		var width := kit_front_out(a, b, _out(annex, a, b))
+		var bays := _spread(0.6, width - 0.6, edge.y)
+		kit_night("industrial")
+		kit_panes(bays, [_g + 1.55], 1.55, 2.65, ARCHITEKTURA_GLASS)
+		kit_night("public_dark")
+		kit_panes(bays, [_g + 6.01, _g + 10.45], 1.55, 2.65, ARCHITEKTURA_GLASS)
+	var link := garden[1]
+	for i: int in [5, 7]:
+		var a := link[i]
+		var b := link[i + 1]
+		var width := kit_front_out(a, b, _out(link, a, b))
+		kit_night("public_dark")
+		kit_ribbon(0.48, width - 0.48, _g + 5.24, 2.55, 1.39, ARCHITEKTURA_FRAME.darkened(0.26), ARCHITEKTURA_GLASS)
+
+
+## The central hall's low monitor has a sheet-metal north slope and paler glazing to the garden.
+func _architektura_hall(eave: float) -> void:
+	var sill := _g + 21.2
+	var corners := _rect(16.65, 16.75, 8.95, 4.0)
+	_prism(corners, eave, sill, ARCHITEKTURA_ZINC, Color.TRANSPARENT)
+	var ridge_w := _w(7.7, 16.75)
+	var ridge_e := _w(25.6, 16.75)
+	var r0 := Vector3(ridge_w.x, _g + 24.0, ridge_w.y)
+	var r1 := Vector3(ridge_e.x, _g + 24.0, ridge_e.y)
+	var nw := Vector3(corners[0].x, sill, corners[0].y)
+	var ne := Vector3(corners[1].x, sill, corners[1].y)
+	var se := Vector3(corners[2].x, sill, corners[2].y)
+	var sw := Vector3(corners[3].x, sill, corners[3].y)
+	_quad(nw, ne, r1, r0, (r0 - nw).cross(ne - nw).normalized(), Color("#68676b"))
+	var south_normal := (se - sw).cross(r0 - sw).normalized()
+	_quad(sw, r0, r1, se, south_normal, Color("#727c80"))
+	# Six flush rooflights on the garden slope. The ridge and roof perimeter stay as approved.
+	for i in 6:
+		var start := (2.08 + float(i) * 2.43) / 17.9
+		var end := start + 0.69 / 17.9
+		var a := r0.lerp(r1, start).lerp(sw.lerp(se, start), 0.32)
+		var b := r0.lerp(r1, end).lerp(sw.lerp(se, end), 0.32)
+		var c := r0.lerp(r1, end).lerp(sw.lerp(se, end), 0.62)
+		var d := r0.lerp(r1, start).lerp(sw.lerp(se, start), 0.62)
+		var lift := south_normal * 0.038
+		_quad(a + lift, b + lift, c + lift, d + lift, south_normal, Color("#9ea7a7"))
+	var no_uv := Vector2(-1.0, -1.0)
+	_tri(nw, r0, sw, Vector3(-_a.x, 0.0, -_a.y), ARCHITEKTURA_ZINC, no_uv, no_uv, no_uv, 24.0)
+	_tri(ne, se, r1, Vector3(_a.x, 0.0, _a.y), ARCHITEKTURA_ZINC, no_uv, no_uv, no_uv, 24.0)
+
+
+## A single-pitch exhibition hall at the east boundary, a raised link and a slate-roofed oficyna.
+func _architektura_garden(garden: Array[PackedVector2Array]) -> void:
+	var exhibition := garden[0]
+	var link := garden[1]
+	var oficyna := garden[2]
+	var pavilion := PackedVector2Array([exhibition[6], exhibition[1], exhibition[3], exhibition[5]])
+	var low := _g + 9.4
+	var high := _g + 16.1
+	var neck := PackedVector2Array([exhibition[0], pavilion[1], pavilion[0],
+		exhibition[7], exhibition[8], exhibition[9], exhibition[10]])
+	_prism(neck, _g - 0.8, _g + 8.6, ARCHITEKTURA_WALL, ARCHITEKTURA_ZINC)
+	_prism(pavilion, _g - 0.8, low, ARCHITEKTURA_WALL.lightened(0.12), Color.TRANSPARENT)
+	var a := Vector3(pavilion[0].x, low, pavilion[0].y)
+	var b := Vector3(pavilion[1].x, high, pavilion[1].y)
+	var c := Vector3(pavilion[2].x, high, pavilion[2].y)
+	var d := Vector3(pavilion[3].x, low, pavilion[3].y)
+	var no_uv := Vector2(-1.0, -1.0)
+	_quad(a, b, c, d, (d - a).cross(b - a).normalized(), Color("#9c4b42"))
+	_wall(pavilion[1], pavilion[2], low, high, _out(pavilion, pavilion[1], pavilion[2]), ARCHITEKTURA_WALL)
+	_tri(a, Vector3(b.x, low, b.z), b, Vector3(-_b.x, 0.0, -_b.y), ARCHITEKTURA_WALL,
+			no_uv, no_uv, no_uv, high - _g)
+	_tri(d, c, Vector3(c.x, low, c.z), Vector3(_b.x, 0.0, _b.y), ARCHITEKTURA_WALL,
+			no_uv, no_uv, no_uv, high - _g)
+	_collide(exhibition)
+
+	_prism(link, _g + 4.0, _g + 9.8, Color("#91999a"), ARCHITEKTURA_ZINC.darkened(0.13))
+	_soffit(link, _g + 4.0, Color("#777775"))
+
+	var eave := _g + 15.2
+	var width := kit_front(oficyna[2], oficyna[1])
+	_prism(oficyna, _g - 0.8, eave, ARCHITEKTURA_WALL, ARCHITEKTURA_ZINC.darkened(0.08))
+	_gable(0.85, width - 0.2, -4.05, 3.65, eave, 4.8, ARCHITEKTURA_WALL, ARCHITEKTURA_ZINC.darkened(0.14))
+	_collide(oficyna)
+
+
+# --- Gmach Inżynierii Środowiska PW (docs/landmarks/specs/inz_srodowiska.md) ---------------------
+
+const INZ_SRODOWISKA_WALL := Color("#b6b1a6")
+const INZ_SRODOWISKA_ROOF := Color("#555a61")
+const INZ_SRODOWISKA_PV := Color("#3d4c5e")
+# Courtyard mosaic and aluminium glazing in the October 2022 campus photos.
+const INZ_SRODOWISKA_MOSAIC := Color("#3f8289")
+const INZ_SRODOWISKA_FRAME := Color("#e1e3de")
+const INZ_SRODOWISKA_GLASS := Color("#637983")
+
+
+## Keep the mapped L as a single body under the roof step, with neither adjacent hall in its zone.
+func _build_inz_srodowiska(site: Dictionary) -> void:
+	var ring: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(ring)
+	_mode = M_STONE
+	kit_front(ring[0], ring[-1])
+	var neck := _g + 29.4
+	var south := _g + 30.7
+	var west := _g + 41.5
+	_prism(ring, _g - 0.8, neck, INZ_SRODOWISKA_WALL, Color.TRANSPARENT)
+	_collide(ring)
+
+	var street_ring := _largest(Geometry2D.intersect_polygons(ring, _lrect(Rect2(-2.0, -16.55, 77.0, 19.0))))
+	var west_ring := _largest(Geometry2D.intersect_polygons(ring, _lrect(Rect2(-2.0, -68.0, 22.0, 44.95))))
+	var neck_ring := _largest(Geometry2D.intersect_polygons(ring, _lrect(Rect2(-2.0, -23.05, 77.0, 6.5))))
+	_cap(neck_ring, neck, Color("#77776e"))
+	_inz_srodowiska_deck(street_ring, neck, south)
+	_inz_srodowiska_deck(west_ring, neck, west)
+
+	# Grouped PV rows on the street roof and two smaller fields by the high wing's service heads.
+	for bank: Vector4 in [Vector4(18.0, -3.5, 3.4, 1.15), Vector4(29.0, -3.6, 5.8, 1.2),
+			Vector4(43.0, -3.6, 6.5, 1.25), Vector4(58.0, -3.7, 4.9, 1.15),
+			Vector4(22.0, -8.1, 7.2, 0.95), Vector4(46.5, -11.6, 4.9, 1.4),
+			Vector4(59.5, -12.2, 5.3, 1.35)]:
+		_lbox(bank.x, bank.y, bank.z, bank.w, south - 0.1, south + 0.6,
+				INZ_SRODOWISKA_PV.darkened(0.15), M_STONE, INZ_SRODOWISKA_PV)
+	for at: Vector2 in [Vector2(5.1, -38.0), Vector2(5.1, -54.5)]:
+		_lbox(at.x, at.y, 1.65, 4.7, west - 0.1, west + 0.5,
+				INZ_SRODOWISKA_PV.darkened(0.15), M_STONE, INZ_SRODOWISKA_PV)
+	# The main deck's lighter centre group and the small vents north of the elbow.
+	_lbox(42.0, -7.4, 5.4, 1.05, south - 0.1, south + 0.68,
+			INZ_SRODOWISKA_ROOF, M_STONE, Color("#777f84"))
+	for v: float in [-4.4, -8.0, -11.8, -14.0]:
+		_lbox(8.6, v, 0.48, 0.61, south - 0.1, south + 0.42, INZ_SRODOWISKA_WALL)
+	for at: Vector2 in [Vector2(12.2, -35.1), Vector2(12.4, -49.8)]:
+		_lbox(at.x, at.y, 1.85, 2.45, west - 0.1, west + 2.05,
+				INZ_SRODOWISKA_WALL, M_STONE, INZ_SRODOWISKA_ROOF.lightened(0.22))
+
+	# Three compact triplets on the tall wing above the neck, seen on the aerial street side.
+	var elbow := _edge_facing(west_ring, _b, 8.0)
+	var width := kit_front_out(west_ring[elbow], west_ring[(elbow + 1) % west_ring.size()], _b)
+	kit_night("public_dark", 41.5)
+	var slots := kit_rhythm(width * 0.5 - 1.36, width * 0.5 + 1.36, [1, 1, 1])
+	_inz_srodowiska_ribbons(slots, [Vector2i(0, 2)], 3, 31.65, 3.72, 1.0)
+	_inz_srodowiska_nowowiejska(ring)
+	_inz_srodowiska_approach(ring)
+	_inz_srodowiska_courtyard(ring)
+
+
+## The long openings and photovoltaic spandrels of the Nowowiejska wing.
+func _inz_srodowiska_nowowiejska(ring: PackedVector2Array) -> void:
+	var width := kit_front_out(ring[12], ring[0], _out(ring, ring[12], ring[0]))
+	kit_night("public_dark", 30.7)
+	kit_ledge(0.07, width - 0.07, _g - 0.14, 0.93, INZ_SRODOWISKA_WALL.darkened(0.14), 0.10)
+	kit_shade(0.12, width - 0.12, _g + 30.30, 0.31, INZ_SRODOWISKA_WALL)
+
+	var street := kit_rhythm(0.58, width - 0.58,
+			[1, 1, 1, 1, 1, 1, -0.6,
+			1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -0.6,
+			1, 1, 1, 1, 1, 1])
+	var pitch := street[1] - street[0]
+	var fields: Array[Vector2i] = [Vector2i(0, 5), Vector2i(6, 22), Vector2i(23, 28)]
+	_inz_srodowiska_ribbons(street, fields, 6, 6.38, 4.04, 1.78)
+	for row in range(3, 6):
+		var y := _g + 6.38 + float(row) * 4.04
+		_kquad(street[6] - 0.47 * pitch, street[22] + 0.47 * pitch, y - 1.64, y - 0.19,
+				0.051, INZ_SRODOWISKA_PV)
+		for i in range(7, 22, 3):
+			var seam := (street[i] + street[i + 1]) * 0.5
+			_kquad(seam - 0.027, seam + 0.027, y - 1.61, y - 0.22, 0.078,
+					INZ_SRODOWISKA_PV.lightened(0.25))
+	var y := _g + 27.9
+	_kquad(street[0] - 0.47 * pitch, street[5] + 0.47 * pitch, y + 0.79, y + 1.60, 0.051,
+			INZ_SRODOWISKA_PV)
+
+	var ground_bays := kit_rhythm(0.50, width - 0.50, [
+		1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+	# Keep the ground-floor lab occupancy sparse so the entrance reads after hours.
+	kit_night("industrial")
+	for u in ground_bays:
+		kit_casement(u - 0.43, _g + 1.08, 3.08, 0.76, INZ_SRODOWISKA_FRAME,
+				INZ_SRODOWISKA_GLASS, Bars.TEE, false)
+		_kquad(u + 0.46, u + 1.37, _g + 1.07, _g + 4.18, 0.043,
+				INZ_SRODOWISKA_MOSAIC.lerp(INZ_SRODOWISKA_WALL, 0.44))
+	kit_shade(0.08, width - 0.08, _g + 4.59, 0.31, INZ_SRODOWISKA_WALL)
+
+
+## Shared repeated rows of this building. Each range is one continuous band between blind piers.
+func _inz_srodowiska_ribbons(bays: Array[float], fields: Array[Vector2i], floors: int,
+		first_sill: float, floor_height: float, pane_height: float) -> void:
+	var pitch := bays[1] - bays[0]
+	for row in floors:
+		var sill := _g + first_sill + float(row) * floor_height
+		for field in fields:
+			kit_ribbon(bays[field.x] - 0.47 * pitch, bays[field.y] + 0.47 * pitch, sill, pane_height, pitch,
+					INZ_SRODOWISKA_FRAME, INZ_SRODOWISKA_GLASS)
+
+
+## Campus entrance, the tall western curtains and the small panes in the mostly blind north end.
+func _inz_srodowiska_approach(ring: PackedVector2Array) -> void:
+	var width := kit_front_out(ring[0], ring[1], _out(ring, ring[0], ring[1]))
+	kit_night("public_dark", 30.7)
+	var short_bays := kit_rhythm(0.65, width - 0.65, [1, 1, -1.9, 1, 1])
+	_inz_srodowiska_ribbons(short_bays, [Vector2i(0, 1), Vector2i(2, 3)], 6, 6.38, 4.04, 1.78)
+	var door := width * 0.52
+	kit_lesenes(door - 2.79, door + 2.79, _g + 0.58, _g + 3.97, 2,
+			INZ_SRODOWISKA_WALL.darkened(0.24), 0.46)
+	kit_gateway(door, _g + 0.54, 3.02, 1.91, INZ_SRODOWISKA_WALL.darkened(0.27), false)
+	kit_lobby(door - 1.78, door + 1.78, 3.53, Color("#716150"))
+	for u: float in [door - 0.89, door, door + 0.89]:
+		_kquad(u - 0.045, u + 0.045, _g + 0.57, _g + 3.54, 0.15, INZ_SRODOWISKA_FRAME.darkened(0.35))
+	kit_canopy(door, _g + 4.48, 2.98, 1.75, INZ_SRODOWISKA_ROOF, INZ_SRODOWISKA_WALL)
+	for step in 3:
+		var reach := 1.28 - float(step) * 0.33
+		var y := _g + float(step) * 0.18
+		_kbox(door - 2.43, door + 2.43, -0.05, reach, y - 0.04, y + 0.18,
+				INZ_SRODOWISKA_WALL.darkened(0.14))
+
+	width = kit_front_out(ring[5], ring[6], _out(ring, ring[5], ring[6]))
+	kit_night("public_dark", 41.5)
+	var west := kit_rhythm(0.75, width - 0.75,
+			[1, 1, 1, 1, 1, 1, 1, -0.86, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+	var west_fields: Array[Vector2i] = [Vector2i(0, 6), Vector2i(7, 18)]
+	_inz_srodowiska_ribbons(west, west_fields, 9, 5.94, 3.92, 1.92)
+	kit_night("industrial")
+	_inz_srodowiska_ribbons(west, west_fields, 1, 1.30, 3.92, 2.96)
+	kit_ledge(0.08, width - 0.08, _g - 0.14, 1.00, INZ_SRODOWISKA_WALL.darkened(0.19), 0.10)
+	kit_shade(0.10, width - 0.10, _g + 40.98, 0.38, INZ_SRODOWISKA_WALL)
+
+	width = kit_front_out(ring[6], ring[7], _out(ring, ring[6], ring[7]))
+	var stair_axis := kit_rhythm(0.48, width - 0.48, [-3, 1, -2])
+	var u := stair_axis[0]
+	kit_ledge(0.08, width - 0.08, _g - 0.12, 0.96, INZ_SRODOWISKA_WALL.darkened(0.20), 0.10)
+	for floor_no in 9:
+		var sill := _g + 2.78 + float(floor_no) * 3.94
+		_kquad(u - 0.86, u + 0.86, sill - 0.13, sill + 1.39, 0.045,
+				INZ_SRODOWISKA_WALL.darkened(0.28))
+		kit_crown_band(sill, sill + 1.25, Color("#516977"), u - 0.71, u + 0.71)
+		_kquad(u - 0.045, u + 0.045, sill, sill + 1.25, 0.14, INZ_SRODOWISKA_FRAME)
+	kit_ledge(u - 1.02, u + 1.02, _g + 2.49, 0.18, INZ_SRODOWISKA_ROOF, 0.33)
+
+
+## The two shades of water-coloured masonry between the ribbons on the campus side.
+func _inz_srodowiska_courtyard(ring: PackedVector2Array) -> void:
+	var width := kit_front_out(ring[7], ring[8], _out(ring, ring[7], ring[8]))
+	kit_night("public_dark", 41.5)
+	var east := kit_rhythm(0.65, width - 0.65, [1, 1, 1, 1, 1, 1, -1.35, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+	var fields: Array[Vector2i] = [Vector2i(0, 5), Vector2i(6, 15)]
+	_inz_srodowiska_ribbons(east, fields, 9, 5.94, 3.92, 1.92)
+	kit_night("industrial")
+	_inz_srodowiska_ribbons(east, fields, 1, 1.31, 3.92, 2.95)
+	var pitch := east[1] - east[0]
+	var inset := (east[5] + east[6]) * 0.5
+	_kquad(inset - 0.64 * pitch, inset + 0.64 * pitch, _g + 0.97, _g + 39.35, 0.033,
+			INZ_SRODOWISKA_MOSAIC)
+	for i in 5:
+		var y := _g + 1.02 + float(i) * 7.72
+		_kquad(inset - 0.64 * pitch, inset + 0.64 * pitch, y, y + 3.84, 0.061,
+				INZ_SRODOWISKA_MOSAIC.lerp(INZ_SRODOWISKA_PV, 0.39))
+
+	width = kit_front_out(ring[10], ring[11], _out(ring, ring[10], ring[11]))
+	kit_night("public_dark", 30.7)
+	var b := kit_rhythm(0.65, width - 0.65, [1, 1, 1, 1, 1, -1.2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+	kit_panes(b, [_g + 6.38, _g + 10.42, _g + 14.46, _g + 18.50, _g + 22.54, _g + 26.58],
+			3.14, 1.86, INZ_SRODOWISKA_GLASS)
+	kit_night("industrial")
+	kit_panes(b, [_g + 1.23], 2.20, 2.8, INZ_SRODOWISKA_GLASS)
+	inset = (b[4] + b[5]) * 0.5
+	_kquad(inset - 1.38, inset + 1.38, _g + 0.99, _g + 28.55, 0.031, INZ_SRODOWISKA_MOSAIC)
+
+
+## A low concrete roof rim with an inset dark membrane, all in the building surface.
+func _inz_srodowiska_deck(ring: PackedVector2Array, bottom: float, deck: float) -> void:
+	var top := deck + 0.45
+	var inner := _inset_ring(ring, 0.26)
+	_prism(ring, bottom, top, INZ_SRODOWISKA_WALL, Color.TRANSPARENT)
+	_cap(inner, deck, INZ_SRODOWISKA_ROOF)
+	_strip(inner, ring, top, INZ_SRODOWISKA_WALL.lightened(0.13))
+	for i in inner.size():
+		var a := inner[i]
+		var b := inner[(i + 1) % inner.size()]
+		_wall(a, b, deck, top, -_out(inner, a, b), INZ_SRODOWISKA_ROOF.lightened(0.08))

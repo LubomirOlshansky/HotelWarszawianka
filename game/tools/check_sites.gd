@@ -43,6 +43,8 @@ const BUDGET := {
 		"zegar": 1650,
 		"sanepid": 1550,
 		"kai": 1375,
+		"architektura": 2800,
+		"inz_srodowiska": 2400,
 		"atrium2": 2800, "mlt_west": 2400, "pereca": 3000,
 		"dosir": 1200, "szpital_praski": 3000,
 		"nik": 5000, "hotel_saski": 5000, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
@@ -128,13 +130,16 @@ func _centre(flat: Array) -> Vector2:
 func _check_zones(marks, data: Dictionary) -> void:
 	for s: Dictionary in marks.sites:
 		if s["key"] in ["muzeum", "metropolitan", "dosir", "szpital_praski", "atrium2", "mlt_west", "pereca",
-				"cyfryzacja", "ethos", "nautilus"] and s.has("skin"):
+				"cyfryzacja", "ethos", "nautilus", "architektura", "inz_srodowiska"] and s.has("skin"):
 			problems.append("%s: still a skin site, not a model" % s["key"])
 	var dropped := 0
 	var kept := 0
 	for bld: Dictionary in data["buildings"]:
 		var c := _centre(bld["p"])
 		var name := str(bld.get("name", ""))
+		var architecture_garden := str(bld["kind"]) in ["university", "apartments"] and (
+				c.distance_to(Vector2(-720.63, 1322.87)) < 1.0 or c.distance_to(Vector2(-720.98, 1350.86)) < 1.0
+				or c.distance_to(Vector2(-744.62, 1360.23)) < 1.0)
 		# The museum (its outline round the courtyards), Hotel Europejski, the Tomb's parts.
 		var want_drop := (Rect2(-60, 170, 215, 135).has_point(c) and (bld["p"] as Array).size() > 40) \
 				or name == "Hotel Europejski" \
@@ -144,9 +149,12 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or name in ["Atrium 2", "Mennica Legacy Tower Budynek Zachodni", "Apartamenty Pereca"] \
 				or name in ["Ministerstwo Aktywów Państwowych", "Ministerstwo Cyfryzacji", "Ethos", "Nautilus"] \
 				or name in ["Zachęta", "Pałac Prezydencki", "DOSIR \"Prawy Brzeg\"", "Budynek A"] \
+				or name in ["Gmach Architektury", "Gmach Inżynierii Środowiska"] or architecture_garden \
 				or (name == "Kościół Świętej Trójcy" and Rect2(-880, -535, 50, 55).has_point(c))
-		var want_keep := (name == "Krzyż Papieski") or (str(bld.get("kind", "")) == "garage" and Rect2(80, 260, 40, 25).has_point(c)) \
+		var want_keep: bool = (name == "Krzyż Papieski") or (str(bld.get("kind", "")) == "garage" and Rect2(80, 260, 40, 25).has_point(c)) \
 				or name in ["Pałac Potockich", "Teatr Narodowy", "Szpitalny Oddział Ratunkowy", "Przychodnia przyszpitalna"] \
+				or name in ["Gmach Mechaniki", "Budynek Starej Kotłowni"] \
+				or (bld.get("u") == "metro_vent" and c.distance_to(Vector2(-1097.28, 1483.81)) < 1.0) \
 				or (str(bld.get("kind", "")) == "outbuilding" and Rect2(-735, -610, 25, 15).has_point(c))
 		if want_drop:
 			dropped += 1
@@ -164,6 +172,13 @@ func _check_zones(marks, data: Dictionary) -> void:
 		problems.append("metropolitan: a model centred in its courtyard (the LoD2 run) would stay")
 	if not marks.replaces(Vector2(-720.0, -638.0)):
 		problems.append("wiktoria: a model centred in the hotel's plot (the LoD2 run) would stay")
+	# The campus runs are L-shaped and their bounds centres are in their gardens.
+	for at: Vector2 in [Vector2(-744.11, 1322.06), Vector2(-1099.92, 1479.48)]:
+		if not marks.replaces(at):
+			problems.append("Politechnika: the LoD2 run at %s would stay" % at)
+	for at: Vector2 in [Vector2(-1087.26, 1459.41), Vector2(-1050.97, 1481.87), Vector2(-749.69, 1380.60)]:
+		if marks.replaces(at):
+			problems.append("Politechnika: the neighbouring LoD2 run at %s would be dropped" % at)
 	# LoD2 uses each run's bounds centre, including the one across the hospital's curved street wall.
 	for at: Vector2 in [Vector2(803.17, -1771.39), Vector2(347.58, -1947.60)]:
 		if not marks.replaces(at):
@@ -291,6 +306,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_gmach_chemii(s)
 		"itc":
 			marks._build_itc(s)
+		"architektura":
+			marks._build_architektura(s)
+		"inz_srodowiska":
+			marks._build_inz_srodowiska(s)
 		"dekalog_estate":
 			marks._build_dekalog_estate(s)
 		"inflancka_pools":
