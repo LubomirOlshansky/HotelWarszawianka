@@ -2870,12 +2870,20 @@ func _build_square() -> void:
 			outer.append(m)
 	if not outer.is_empty():
 		ring = _largest(outer)
+	# F 2026-12-01 ("no seam where the tiles end; redo the whole space up to the road"): the square,
+	# the pavement round the pavilion and the pavement along Marszałkowska are one paved floor, out
+	# to the carriageway's edge. SQ_AREA less every carriageway and every building but the pavilion;
+	# the piece that holds the square is kept.
+	var whole := _sq_whole_area(ring)
+	if whole.size() >= 3:
+		ring = whole
+	square_ring = ring
 	# Less the pavilion's plinth, which splits it: the square and the passage up the Metropol
 	# front, and the strip south of the pavilion (every piece is kept).
 	var rings: Array = [ring]
 	var cep := _landmark(CEP_OSM)
 	if cep.size() >= 3:
-		var plinth := _largest(Geometry2D.offset_polygon(cep, 1.45, Geometry2D.JOIN_MITER))  # up to the upper plinth (F 2026-12-01: no bare ground at its foot)
+		var plinth := _largest(Geometry2D.offset_polygon(cep, -CEP_RECESS, Geometry2D.JOIN_MITER))  # paved under the overhang to the glass (F 2026-12-01: one floor, no plinth step)
 		rings.clear()
 		for p: PackedVector2Array in Geometry2D.clip_polygons(ring, plinth):
 			if not Geometry2D.is_polygon_clockwise(p) and absf(_area(p)) > 12.0:
@@ -2886,9 +2894,11 @@ func _build_square() -> void:
 	_b = RONDO_V
 	# Holes: the two stairwells and the big lawn island (built on its own below).
 	var holes: Array = []
-	for i in [1, 11]:
+	for i in RONDO_WELLS.size():
 		var w: Array = RONDO_WELLS[i]
 		var c := Vector2(float(w[0]), float(w[1]))
+		if not Geometry2D.is_point_in_polygon(c, ring):
+			continue
 		var up := Vector2(float(w[2]), float(w[3]))
 		var sd := Vector2(-up.y, up.x)
 		var hl := float(w[4]) * 0.5 + 0.4
@@ -2902,6 +2912,21 @@ func _build_square() -> void:
 		if q.size() >= 3 and _centre(q).distance_to(Vector2(-856.8, 530.6)) < 3.0:
 			island = q
 	var pieces: Array = rings
+	# A hole wholly inside the floor comes back as a separate inner ring that the cap would ignore:
+	# a hairline slit from each stairwell out through the floor's edge keeps it an open notch.
+	for h in holes:
+		var hc := _centre(h)
+		var dir := (hc - _centre(ring)).normalized()
+		var sd := Vector2(-dir.y, dir.x) * 0.01
+		var slit := PackedVector2Array([hc - sd, hc + dir * 200.0 - sd, hc + dir * 200.0 + sd, hc + sd])
+		if Geometry2D.is_polygon_clockwise(slit):
+			slit.reverse()
+		var cut: Array = []
+		for p: PackedVector2Array in pieces:
+			for k: PackedVector2Array in Geometry2D.clip_polygons(p, slit):
+				if not Geometry2D.is_polygon_clockwise(k):
+					cut.append(k)
+		pieces = cut
 	for h in holes + ([island] if island.size() >= 3 else []):
 		var hp: PackedVector2Array = h
 		if Geometry2D.is_polygon_clockwise(hp):
@@ -3079,7 +3104,7 @@ func _sq_edges(ring: PackedVector2Array) -> void:
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
 		var inward := -_out(ring, a, b)
-		var road_side := i < 5
+		var road_side := _sq_by_road(a, b)
 		var width := 0.25 if road_side else 0.4
 		var strip := PackedVector2Array([a, b, b + inward * width, a + inward * width])
 		if Geometry2D.is_polygon_clockwise(strip):
@@ -3107,8 +3132,82 @@ func _sq_edges(ring: PackedVector2Array) -> void:
 
 
 ## Whether `p` is within `margin` m of one of the square's two stairwells (RONDO_WELLS 1 and 11).
+## The whole paved floor's outline (world x, z): from the Metropol front east past the pavilion to
+## Marszałkowska and from the rondo's carriageway south to the street behind the pavilion. The
+## carriageways and the buildings cut it.
+const SQ_AREA := [
+	Vector2(-892.5, 507.5), Vector2(-860.5, 503.5), Vector2(-851.5, 509.0), Vector2(-843.5, 519.0),
+	Vector2(-838.5, 528.0), Vector2(-834.0, 536.5), Vector2(-829.0, 546.5), Vector2(-824.0, 556.5),
+	Vector2(-818.5, 566.5), Vector2(-812.0, 584.0), Vector2(-806.0, 598.0), Vector2(-877.0, 600.0),
+	Vector2(-893.0, 560.0),
+]
+func _sq_whole_area(seed_ring: PackedVector2Array) -> PackedVector2Array:
+	var area := PackedVector2Array(SQ_AREA)
+	if Geometry2D.is_polygon_clockwise(area):
+		area.reverse()
+	var pieces: Array = []
+	for m: PackedVector2Array in Geometry2D.merge_polygons(area, seed_ring):
+		if not Geometry2D.is_polygon_clockwise(m):
+			pieces.append(m)
+	var box := _box_of(pieces).grow(2.0)
+	_sq_road.clear()
+	for c in data.get("carriage", []):
+		var q := _pts(c["p"])
+		if q.size() >= 3 and box.intersects(_box_of([q])):
+			_sq_road.append(q)
+	# The roads themselves (the rondo draws its carriageway from them, not from `carriage`): each
+	# drivable way's band, half its width either side.
+	for rd in data.get("roads", []):
+		if str(rd.get("k", "")) in ["foot", "footway", "path", "steps", "pedestrian", "cycleway", "service"]:
+			continue
+		var rp := _pts(rd["p"])
+		if rp.size() < 2 or not box.intersects(_box_of([rp]).grow(float(rd.get("w", 6.0)))):
+			continue
+		for band: PackedVector2Array in Geometry2D.offset_polyline(rp, float(rd.get("w", 6.0)) * 0.5 + 0.3, Geometry2D.JOIN_ROUND, Geometry2D.END_ROUND):
+			if not Geometry2D.is_polygon_clockwise(band):
+				_sq_road.append(band)
+	var cuts: Array = _sq_road.duplicate()
+	var cep := _landmark(CEP_OSM)
+	for bd in data.get("buildings", []):
+		if float(bd.get("h", 0.0)) < 3.0:
+			continue
+		var q := _pts(bd["p"])
+		if q.size() < 3 or not box.intersects(_box_of([q])):
+			continue
+		if cep.size() >= 3 and Geometry2D.is_point_in_polygon(_centre(q), Geometry2D.offset_polygon(cep, 1.0)[0]):
+			continue  # the pavilion stands on the floor
+		cuts.append(q)
+	for q: PackedVector2Array in cuts:
+		var cq := q
+		if Geometry2D.is_polygon_clockwise(cq):
+			cq.reverse()
+		var next: Array = []
+		for p: PackedVector2Array in pieces:
+			for k: PackedVector2Array in Geometry2D.clip_polygons(p, cq):
+				if not Geometry2D.is_polygon_clockwise(k):
+					next.append(k)
+		pieces = next
+	var keep := PackedVector2Array()
+	for p: PackedVector2Array in pieces:
+		if Geometry2D.is_point_in_polygon(Vector2(-856.0, 520.0), p):
+			keep = p
+	return keep
+
+
+## The roads beside the floor (carriageways and road bands): an edge along one is a kerb with bollards.
+var _sq_road: Array = []
+func _sq_by_road(a: Vector2, b: Vector2) -> bool:
+	var m := (a + b) * 0.5
+	for q: PackedVector2Array in _sq_road:
+		var n := q.size()
+		for i in n:
+			if Geometry2D.get_closest_point_to_segment(m, q[i], q[(i + 1) % n]).distance_to(m) < 0.8:
+				return true
+	return false
+
+
 func _sq_by_well(p: Vector2, margin: float) -> bool:
-	for i in [1, 11]:
+	for i in RONDO_WELLS.size():
 		var w: Array = RONDO_WELLS[i]
 		var c := Vector2(float(w[0]), float(w[1]))
 		var up := Vector2(float(w[2]), float(w[3]))
@@ -5912,7 +6011,7 @@ func _build_obeliski(_site: Dictionary) -> void:
 const CEP_OSM := "Pawilon Cepelii"
 const CEP_ALONG := Vector2(0.344, 0.939)
 const CEP_FRONT := Vector2(0.939, -0.344)   # east: Marszałkowska
-const CEP_PLINTH := 0.45       # the granite plinth over the pavement
+const CEP_PLINTH := 0.26       # the floor's level under the pavilion (SQ_LIFT): no step
 const CEP_LOW := 3.6           # the ground floor's top over the plinth
 const CEP_BAND := 5.4          # the ribbed band's top (F's photo 2026-12-01: a deep silver overhang)
 const CEP_GLASS_TOP := 7.75    # the upper storey's tall glass, up to a thin edge
@@ -5970,9 +6069,7 @@ func _build_cepelia(site: Dictionary) -> void:
 	var g := _g
 	var none := Color(0, 0, 0, 0)
 	# The granite plinth with its steps (F's corner photos): a metre and a half round the pavilion.
-	_ubox(u0 - 1.5, u1 + 1.5, v0 - 1.5, v1 + 1.5, g - 0.4, g + CEP_PLINTH, CEP_GRANITE, M_STONE, CEP_GRANITE)
-	_ubox(u0 - 2.2, u1 + 2.2, v0 - 2.2, v1 + 2.2, g - 0.4, g + CEP_PLINTH * 0.5, CEP_GRANITE.darkened(0.05), M_STONE,
-			CEP_GRANITE.darkened(0.05))
+	# F 2026-12-01: no plinth steps; the square's floor (SQ_LIFT) runs flush to the glass.
 	var b := g + CEP_PLINTH
 	# F 2026-12-01 ("all Empik should be remodelled to look like it now", the dusk photo of the
 	# reopened pavilion): one long box, no stair core of its own. The upper storey overhangs a

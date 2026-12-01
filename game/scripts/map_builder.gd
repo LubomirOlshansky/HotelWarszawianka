@@ -7569,7 +7569,7 @@ func _on_sandbar(p: Vector2) -> bool:
 
 ## Foot paths mostly (70 %) inside this (x, z) rect are under a landmark's paving: the Empik
 ## pavilion and its square (landmarks/centre.gd _build_square, _build_cepelia).
-const FOOT_PAVED_OVER := Rect2(-861.0, 535.0, 33.0, 40.0)
+const FOOT_PAVED_OVER := Rect2(-893.0, 488.0, 75.0, 117.0)  # the whole Empik floor (SQ_AREA), F 2026-12-01: paths crossed the paving
 func _mostly_in(flat: Array, r: Rect2) -> bool:
 	var n := 0
 	var inside := 0

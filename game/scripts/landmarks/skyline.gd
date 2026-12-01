@@ -6895,8 +6895,49 @@ func _build_novotel(zone: PackedVector2Array) -> void:
 		_lbox(u, fv + 2.4, 0.5, 0.5, g - 0.2, g + 0.8, Color("#c3c4c2"), M_STONE, Color("#c3c4c2"))
 		_lbox(u, fv + 2.4, 0.42, 0.42, g + 0.8, g + 1.55, Color("#3f5a34"), M_STONE, Color("#4b6a3c"))
 	_nv_rondo_front(g)
+	_nv_slant_band(g, y0)
 	_mode = M_STONE
 	_collide(_simplify(zone, 0.3))
+
+
+## The podium's upper storey leans out (F 2026-12-01, the Google 3D view: "it has some angle"): along
+## Marszałkowska, the corner cut to the rondo and the Jerozolimskie side, a band from the ground
+## floor's head (4.2 m) up to the fascia, its top 1.3 m out, in pale horizontal cladding stripes;
+## the glazed ground floor stays back under it.
+const NV_SLANT := Color("#c9cbc7")
+const NV_SLANT_DARK := Color("#9fa3a2")
+func _nv_slant_band(g: float, top: float) -> void:
+	var faces := [[Vector2(-38.0, -5.3), Vector2(-38.0, -35.1)], [Vector2(-38.0, -35.1), Vector2(-24.8, -47.9)],
+			[Vector2(-24.8, -47.9), Vector2(-10.5, -47.5)], [Vector2(-10.5, -50.4), Vector2(29.8, -50.6)]]
+	var y_lo := g + 4.2
+	var y_hi := top - 1.1
+	var lean := 1.3
+	var rows := 6
+	for f: Array in faces:
+		var a: Vector2 = _w(f[0].x, f[0].y)
+		var b: Vector2 = _w(f[1].x, f[1].y)
+		var along := (b - a).normalized()
+		var out := Vector2(along.y, -along.x)
+		# Outward: away from the shaft's centre (the frame's origin).
+		if out.dot((a + b) * 0.5 - NV_O) < 0.0:
+			out = -out
+		var n := Vector3(out.x, lean / (y_hi - y_lo), out.y).normalized()
+		for r in rows:
+			var t0 := float(r) / float(rows)
+			var t1 := float(r + 1) / float(rows)
+			var ya := lerpf(y_lo, y_hi, t0)
+			var yb := lerpf(y_lo, y_hi, t1)
+			var oa := out * (0.25 + lean * t0)
+			var ob := out * (0.25 + lean * t1)
+			var col: Color = NV_SLANT if r % 2 == 0 else NV_SLANT_DARK
+			_quad(Vector3(a.x + oa.x, ya, a.y + oa.y), Vector3(b.x + oa.x, ya, b.y + oa.y),
+					Vector3(b.x + ob.x, yb, b.y + ob.y), Vector3(a.x + ob.x, yb, a.y + ob.y), n, col)
+			_quad(Vector3(a.x + ob.x, yb, a.y + ob.y), Vector3(b.x + ob.x, yb, b.y + ob.y),
+					Vector3(b.x + oa.x, ya, b.y + oa.y), Vector3(a.x + oa.x, ya, a.y + oa.y), -n, col)
+		# The underside, from the wall to the band's foot.
+		var foot := out * 0.25
+		_quad(Vector3(a.x, y_lo, a.y), Vector3(b.x, y_lo, b.y), Vector3(b.x + foot.x, y_lo, b.y + foot.y),
+				Vector3(a.x + foot.x, y_lo, a.y + foot.y), Vector3.DOWN, NV_SLANT_DARK.darkened(0.2))
 
 
 ## The podium's front onto Rondo Dmowskiego (F's two Street Views, 2026-12-01: "adjust the Novotel's
