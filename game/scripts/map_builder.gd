@@ -2717,6 +2717,21 @@ static func in_sunken(x: float, z: float) -> bool:
 	return false
 
 
+## Whether (x, z) lies in a SUNKEN ring or within `reach` m of one (a metro entrance point on a
+## well's rim: storefronts.gd draws no stair prop of its own there, F 2026-12-01).
+static func near_sunken(x: float, z: float, reach: float) -> bool:
+	var p := Vector2(x, z)
+	for e: Dictionary in SUNKEN:
+		var ring := PackedVector2Array(e["ring"])
+		if Geometry2D.is_point_in_polygon(p, ring):
+			return true
+		for i in ring.size():
+			var q := Geometry2D.get_closest_point_to_segment(p, ring[i], ring[(i + 1) % ring.size()])
+			if q.distance_to(p) < reach:
+				return true
+	return false
+
+
 ## Whether plan point p lies in a SUNKEN ring of style "ramp" (static: the plan rings only).
 static func _in_ramp_ring(p: Vector2) -> bool:
 	for e: Dictionary in SUNKEN:
@@ -7376,6 +7391,20 @@ func _build_ground(st) -> void:
 	ground_hidden += hidden
 
 
+func _area_skipped(a: Dictionary) -> bool:
+	var q := _pts(a["p"])
+	if q.is_empty():
+		return false
+	var c := Vector2.ZERO
+	for v in q:
+		c += v
+	c /= float(q.size())
+	for r: Rect2 in AREA_SKIP:
+		if r.has_point(c):
+			return true
+	return false
+
+
 func _build_areas(st) -> void:
 	# Plazas first so parks, sand and water sit on top of them. Loop 3b-2: laid on the
 	# terrain grid's own triangles (_fill_on_grid), so the bare earth never pokes through;
@@ -7400,6 +7429,8 @@ func _build_areas(st) -> void:
 			if _cancelled():
 				return  # _build_parts' _flat_cancelled puts the state back
 			var k: String = a["k"]
+			if k != "plaza" and k != "water" and _area_skipped(a):
+				continue
 			var group := "plaza" if k == "plaza" else ("water" if k == "water" else "green")
 			if group != pass_kind:
 				continue
@@ -7536,12 +7567,27 @@ func _on_sandbar(p: Vector2) -> bool:
 	return false
 
 
+## Foot paths mostly (70 %) inside this (x, z) rect are under a landmark's paving: the Empik
+## pavilion and its square (landmarks/centre.gd _build_square, _build_cepelia).
+const FOOT_PAVED_OVER := Rect2(-893.0, 488.0, 75.0, 117.0)  # the whole Empik floor (SQ_AREA), F 2026-12-01: paths crossed the paving
+func _mostly_in(flat: Array, r: Rect2) -> bool:
+	var n := 0
+	var inside := 0
+	for i in range(0, flat.size() - 1, 2):
+		n += 1
+		if r.has_point(Vector2(float(flat[i]), float(flat[i + 1]))):
+			inside += 1
+	return n > 0 and float(inside) >= 0.7 * float(n)
+
+
 func _build_paths(st) -> void:
 	for p in data["paths"]:
 		if p["k"] in ["cyclecross", "zebra"]:
 			continue  # these lie on the road; the crossing builder paints them
 		if p["k"] == "foot" and _in_pkin_forecourt(p["p"]):
 			continue  # Teatr Studio's forecourt is one granite square, its bands drawn with it
+		if p["k"] == "foot" and _mostly_in(p["p"], FOOT_PAVED_OVER):
+			continue  # F 2026-12-01: the Empik square's own paving; OSM's old walks round the pavilion poked through
 		var col: Color = COL["cycle"] if p["k"] == "cycle" else COL["foot"]
 		var y := Y_PATH + (0.005 if p["k"] == "cycle" else 0.0)
 		_layer = L_CYCLE if p["k"] == "cycle" else L_FOOT
@@ -7557,10 +7603,30 @@ const MINOR_ROAD_BIAS := 0.25
 
 ## Roads as strips `w` wide around their centreline shifted `c` to the right, except
 ## where a mapped carriageway area already covers them ("hide": metres along the road).
+## Service lanes a landmark site has paved over (their ends, x z): the Empik square's old lane up
+## the Metropol front (OSM 794's ends; landmarks/centre.gd _build_square), whose asphalt drew
+## through the square's paving in dark patches (F, 2026-12-01, the day 1 / day 20 reel).
+const PAVED_OVER := [[Vector2(-852.2, 593.2), Vector2(-881.0, 517.6)]]
+func _paved_over(r: Dictionary) -> bool:
+	if str(r.get("k", "")) != "service":
+		return false
+	var p: Array = r["p"]
+	if p.size() < 4:
+		return false
+	var a := Vector2(float(p[0]), float(p[1]))
+	var b := Vector2(float(p[p.size() - 2]), float(p[p.size() - 1]))
+	for ends: Array in PAVED_OVER:
+		if a.distance_to(ends[0]) < 1.0 and b.distance_to(ends[1]) < 1.0:
+			return true
+	return false
+
+
 func _build_roads(st) -> void:
 	_layer = L_ROAD
 	var keep := _drape_bias
 	for r in data["roads"]:
+		if _paved_over(r):
+			continue
 		var minor: bool = r["k"] in ["service", "living_street"]
 		var col: Color = COL["road_minor"] if minor else COL["road"]
 		var w := float(r["w"])
@@ -7908,6 +7974,8 @@ func _is_lawn_carpet(flat: Array) -> bool:
 func _build_surfaces(st) -> void:
 	var platforms := _rail_platform_polys()
 	for a in data.get("surfaces", []):
+		if a["k"] == "construction" and _mostly_in(a["p"], FOOT_PAVED_OVER.grow(40.0)):
+			continue  # F 2026-12-01: the old car park's building site, the Empik square now (brown strips)
 		var style: Array = SURFACE_STYLE.get(a["k"], ["#cfc7b5", 0.0])
 		if a["k"] == "fountain" and is_dry_fountain(a["p"]):
 			style = SURFACE_STYLE["mirror"]
@@ -8062,7 +8130,12 @@ const STAIR_CHEEK := Color("#a49e93")
 const STAIR_RAIL := Color("#2c3035")
 ## Places whose stairs a landmark builds itself (centre, half size): Most Poniatowskiego's tower
 ## stairs (landmarks._pt_ramp).
-const STAIR_SKIP: Array[Rect2] = []
+## F 2026-12-01 ("what is this on the Empik side"): the pavilion's old north-west corner, two short
+## OSM flights and a scrap of mapped park under the Empik square (landmarks/centre.gd _build_square);
+## its stone plinth is the step now.
+const STAIR_SKIP: Array[Rect2] = [Rect2(-861.0, 540.0, 15.0, 12.0)]
+## Green areas under a landmark's paving (their centre in the rect): not drawn.
+const AREA_SKIP: Array[Rect2] = [Rect2(-861.0, 540.0, 15.0, 12.0)]
 
 
 ## Every flight's 3D build (see above). Returns how many flights were built.

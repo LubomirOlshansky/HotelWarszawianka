@@ -28,6 +28,23 @@ Sawa and Wars, seen in the lower part of the frame from the start. What makes it
 
 The zone is the outline grown 3 m (the LoD2 model stands a little off it).
 
+3D check: refs/tower75/3dtiles/tower75_top.png 2026-12-01 (the top and orbit views and F's aerial photos were read on the Mac on 2026-12-01 per the build commits; this table is from tools/massing_parts.py and the code of PR #1264. game/map/lod2.bin was not present when it was written, so LoD2 roof levels are not measured here).
+
+The code (centre.gd `_build_wall_tower`, PR #1264, F's photos and the 3D Tiles view of 2026-12-01)
+now draws Chmielna 35 as the convex hull of every mapped 75 m part in the zone, re-clad in grey
+metal (#a7adb2, S_PUNCHED), 22 floors of 2.95 m over a 7 m shop floor, a loggia stack up the
+middle of each end face, two masts on the roof; the text above is the 2026-11-01 spec, this table
+wins where they differ.
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| shaft | part at -819, 254: h 75.0 m (OSM tag only), 15 corners, 29 x 16 m, 439 m2 | one slab-sided point block, about 22 storeys, overhanging its shop floor (F's aerial, 3D Tiles) | match: hull of the mapped parts, 22 floors (7 to 74 m), parapet to 75 m; roof levels not measured |
+| shaft side pieces | three more 75 m tags: 11 x 1 m (-816, 247), 28 x 1 m (-816, 264), 9 x 1 m (-831, 252), 7-31 m2 each | the block's outer edges, not separate volumes | fixed: swallowed into the shaft's hull instead of drawn as boxes |
+| shop floor | no part in this box: OSM's 7 m parts round the podium are not listed here | two glazed storeys under the overhang, grey piers every 4.6 m | fixed: the outline drawn in 0.6 m, -0.4 to 7 m, dark glass and 0.38 m piers |
+| roof plant, masts, letters | not mapped | a plant room, two masts (red tips) and the red name on a frame, a red box on the next edge | fixed: plant 6.4 m square to 78 m, masts to 19 m over the roof, PRALKA PLUS frame (6 m) and TAK MAKS box (3.2 m); not measured against the 3D view |
+| Kiseki | part at -826, 227: h 7.6 m (OSM tag only), 5 corners, 16 x 10 m, 162 m2 | a low building north-west of the tower, 27 m from its centre | not ours: outside the zone (outline grown 3 m); drawn by the map's own extrusion, no model |
+| Zodiak | part at -799, 279: h 7.6 m (OSM tag only), 10 corners, 30 x 11 m, 317 m2 | the Zodiak pavilion | not ours: its own site `zodiak` (pavilions.md) |
+
 ## 3. Facade, base to top
 
 - **Podium (0-7 m)**: dark grey-blue glass #3e4e5e in a fine square grid (M_SKIN S_DARK).
@@ -63,6 +80,22 @@ No new material: the building surface (+0 draw calls) and the signs' MultiMesh (
 
 The car stops at the podium's outline. At night about 42 % of the punched windows glow warm,
 the podium shows its lit grid, the red letters and the billboard stay lit.
+
+## Night and hours
+
+Night check: no night photo (none was read for this audit; the night text is the 2026-11-01 spec and the 2026-12-01 code), family default
+
+Family: office tower, neon and letters
+
+Profile: skin (the shaft is drawn by the S_PUNCHED shader skin)
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| letters | PRALKA PLUS on the roof frame, south-south-east edge, up to 6 m; TAK MAKS box on the next edge | red (1.0, 0.16, 0.12); white on a red panel | all night | `_roof_frame` (neon atlas signs) |
+| aviation | the two roof masts' red tips (#c8322b), 17 to 19 m over the roof | red | all night | `_beam` in `_build_wall_tower` (not kit_aviation) |
+
+By day and in rain: the grey metal panels take the low sun on the street faces and mirror a
+little sky; the wet street reflects the red letters, the shop floor's dark glass stays dark.
 
 ## 7. Detail level and budget
 

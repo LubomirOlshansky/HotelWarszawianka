@@ -55,7 +55,6 @@ dom_parafialny_barbara.md
 dom_partii.md
 dom_poselski.md
 dominikanie.md
-dtc.md
 duch.md
 dworzec_wodny.md
 dzieciatka.md
@@ -163,7 +162,6 @@ pallotyni.md
 pallotyni_dom.md
 pasta.md
 patelnia.md
-pavilions.md
 pawilon_tanca.md
 pawilony.md
 piano_house.md
@@ -209,7 +207,6 @@ rodziny_maryi.md
 rodziny_maryi_pawilon.md
 rondo-dmowskiego.md
 rondo1.md
-rotunda.md
 rynek.md
 sad_najwyzszy.md
 sad_okregowy.md
@@ -250,7 +247,6 @@ teresy.md
 tides.md
 torwar.md
 towarowa22.md
-tower75.md
 trojca.md
 trojca_solec.md
 uczennice_boskiego_mistrza.md

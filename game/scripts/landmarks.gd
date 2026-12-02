@@ -2415,6 +2415,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"tower75":
 				_id = 0  # unnamed: no card, not on the picking grid
 				_build_tower75(s)
+			"tower_white":
+				_id = 0
+				_build_tower_white(s)
 			"unique":
 				_build_unique(s)
 			"slabs":

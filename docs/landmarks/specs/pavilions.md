@@ -26,6 +26,20 @@ in cool white neon, facing the square to the west.
 | Zodiak slab | outline, proud at the front | 3.4 to 4.2 m | photos |
 | Zodiak glass room | set back 3.2 m from the front | 4.2 to 7.1 m | photos |
 
+3D check: refs/cepelia/3dtiles/cepelia_top.png 2026-12-01 (the top and orbit views and F's aerial photos were read on the Mac on 2026-12-01 per the build commits; this table is from tools/massing_parts.py and the code of PR #1264. game/map/lod2.bin was not present when it was written, so LoD2 roof levels are not measured here).
+
+The Cepelia rows follow the 2026-12-01 remodel (F's dusk photo of the reopened pavilion, PR #1264,
+centre.gd `_build_cepelia`): one long box, no stair core, the floor flush with the square's paving
+(CEP_PLINTH 0.26 m, no steps); where the table above says steps or a core, the rows below win.
+Zodiak was not changed in that PR.
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| Cepelia box | part at -846, 561: h 8.0 m (OSM tag only), 20 corners, 33 x 18 m, 571 m2 | one long two-storey box, the upper storey overhanging a glazed ground floor | fixed: ground floor set back 1.6 m to 3.6 m, silver band to 5.4 m, glass to 7.75 m, fascia to 8.0 m (the map's 8.0 m) |
+| Cepelia plinth and core | part at -844, 561: h 3.5 m (OSM tag only), 32 corners, 29 x 17 m, 406 m2 | no steps and no stair core in the reopened pavilion; the paving runs to the glass | fixed: the plinth steps and the core dropped, floor at 0.26 m over the ground (the older rows above are out of date) |
+| Zodiak | Zodiak at -799, 279: h 7.6 m (OSM tag only), 10 corners, 30 x 11 m, 317 m2 | a white-framed glass pavilion with a terrace and a glass room on the roof | match: ground glass 3.4 m, slab to 4.2 m, glass room to 7.1 m (not re-read in this audit) |
+| square and passage | not a building part (SQ_RING, `_build_square`) | the paved square, lawn island and tree beds beside the pavilion | not ours: a ground site (the Empik square), not a volume of these pavilions |
+
 ## 3. Facade, base to top
 
 Cepelia: granite steps, a dark recessed shop front with mullions every 2.4 m, a soffit, the
@@ -49,6 +63,22 @@ Zodiak: white frame, concrete slab, glass #5f7782 (M_PAVILION), rail, grass.
 Both shop floors glow at night (M_PAVILION). Signs: EMPIRYK in white on Cepelia's north end
 and east front (parody of the bookshop chain); ZODIAK in cool white over Zodiak's terrace,
 facing the square.
+
+## Night and hours
+
+Night check: refs/cepelia/night/ (F's dusk photo of the reopened pavilion, 2026-12-01; file name not recorded here) 2026-12-01
+
+Family: screens and shop glass, neon and letters
+
+Profile: retail_podium
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| lobby | Cepelia's glazed ground floor and the upper glass storey, lantern downlights in the overhang; Zodiak's glass floor | warm (#ffd89a downlights), shop light behind the glass | shop hours to late | M_PAVILION lit glass |
+| letters | EMPIRYK (parody) in warm bulb letters on posts on Cepelia's roof edge; ZODIAK in cool white neon over the terrace | warm (1.0, 0.9, 0.7); cool white | all night | neon atlas (LandmarkSigns) |
+
+By day and in rain: the ribbed silver bands and the white roof catch the sun; the wet square
+mirrors the lit glass and the bulb letters.
 
 ## 7. Detail level and budget
 

@@ -1523,7 +1523,8 @@ func _load_metros(pois: Array) -> void:
 		var form := metro_form(str(p.get("st", "")), str(p.get("f", "canopy")))
 		# On a sunken square (the Patelnia, map_builder SUNKEN) the landmark site's glass barrels are
 		# the entrances: no canopy of our own.
-		if MapBuilderStatic.in_sunken(x, z):
+		var sunk := MapBuilderStatic.in_sunken(x, z)
+		if sunk:
 			form = "none"
 		# Metro Centrum's refs 4 and 10 by the Palace's park are the landmark site `metro_tubes`' barrels
 		# (OSM outlines 3401 and 3224), not a prop on top of a box.
@@ -1540,7 +1541,11 @@ func _load_metros(pois: Array) -> void:
 			# F 2026-11-21 ("two in one"): where the map already builds this stair as a railed flight
 			# (map_builder _build_stair_flights, an OSM `steps` way ending at the entrance), the
 			# prop's own treads and balustrade doubled it: only the red M post stays.
-			if _stair_flight_ends_at(Vector2(x, z)):
+			# F 2026-12-01 ("an entrance on the entrance"): Centrum's refs 6-9 by the museum sit in
+			# map_builder's sunken wells (mw_cen), which are the stair: the prop's treads and box stood
+			# inside them. Only the red M post stays.
+			# Within 2.5 m: the bake's entrance points sit on the well's rim, just outside its ring.
+			if sunk or MapBuilderStatic.near_sunken(x, z, 2.5) or _stair_flight_ends_at(Vector2(x, z)):
 				form = "post"
 		# Centrum Nauki Kopernik's ref 1 on the upper boulevard by the Syrenka (F's photo, 2026-11-21):
 		# the wide escalator pit with the tall granite slab beside it (props.gd _metro_escalator_pit).

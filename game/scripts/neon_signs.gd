@@ -19,7 +19,7 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		"PEGE", "POLSKA GRUPA", "ENERGICZNA",
 		"METROPOLKA", "HOTEL AHOJ", "PORT PRASKI", "STATKI WKRÓTCE", "ENELMEDIK", "ACORN", "HOTELS", "--",
 		# First scene item 3: the Eastern Wall's stores (parodies of their roof names).
-		"JUNIOREK", "SAWKA", "WARSIK", "ATOMIK 24H",
+		"JUNIOREK", "SAWKA", "WARSIK", "WARSIK SAWKA", "ATOMIK 24H",
 		# Junior's hanging cube and the rooftop box beside it (F's photos, 2026-11-15).
 		"JUNIOR", "CITY",
 		# The stores' printed ad banners (the Mac photo check, 2026-11-01).

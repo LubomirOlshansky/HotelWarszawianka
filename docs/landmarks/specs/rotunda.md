@@ -51,6 +51,17 @@ a passer-by say "the Rotunda":
 | Crown | 48 folds from the edge to the oculus (radius 5.4 m, 10.8 m across) | ridges 12.3 m at the edge to 14.4 m at the oculus; valleys 10.8 to 14.0 m |
 | Oculus kerb and glazed top | a 24-gon of radius 5.4 m | 13.9 to 15.3 m, the glass at 15.3 m |
 
+3D check: refs/rotunda/3dtiles/rotunda_top.png 2026-12-01 (the top and orbit views and F's aerial photos were read on the Mac on 2026-12-01 per the build commits; this table is from tools/massing_parts.py and the code of PR #1264. game/map/lod2.bin was not present when it was written, so LoD2 roof levels are not measured here).
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| drum and crown | part at -794, 392: h 14.0 m (OSM tag only), 48 corners, 34 x 34 m, 917 m2 | a low glass drum under a folded silver roof (F's photos, the Varso view, 3D Tiles) | match: drum 0.3 to 10.8 m, folds to 14.4 m (the map's 14.0 within 0.4 m); outline kept at the mapped radius 17.1 m |
+| oculus, outer | part at -794, 392: h 12.5 m (OSM tag only), 24 corners, 10 x 10 m, 78 m2 | the raised kerb and glazed top in the cone's middle | match: kerb r 5.4 m (10.8 m across), 13.9 to 15.3 m |
+| oculus, inner | part at -794, 392: h 12.5 m (OSM tag only), 24 corners, 8 x 8 m, 50 m2 | the glazed top inside the kerb (white rim r 4.5 to 5.4 m, blue glass) | match: the white rim and the blue glass 6 cm into it (2026-11-11) |
+| plaza and stair | not a building part (`ROT_PLAZA_POLY`, drawn on the orthophoto; stair `rotunda_stair` in map_builder.gd, drop 3.6 m) | flat paving, the green stair with sitters, bollards along Marszałkowska | fixed: dark granite grid, bollards, step lights and grass at ground + 0.06 to 0.09 m; heights not measured |
+| Widok Towers | part at -775, 370: h 95.0 m (OSM tag only), 4 corners, 20 x 2 m, 31 m2 | the tall green glass tower north-east, against the drum | not ours: its own tower (TOWERS `widok`, S_GRID), not part of this site |
+| side bits | parts at -768, 381 (h 7.0 m, 5 x 2 m) and -810, 413 (h 2.5 m, 3 x 2 m) | small street-furniture-sized pieces | not ours: neighbours' kiosks and steps, no model here |
+
 ## 3. Facade, base to top
 
 - **Plinth**: a dark granite strip, 0.7 m.
@@ -101,6 +112,23 @@ The car stops at the drum (the 52-gon). At night the glass glows warm, nearly ev
 oculus glows, the names stay lit white. Context: Widok Towers right to the north-east is now a
 green glass grid with white mullions (TOWERS `widok`: S_GRID, #5d8478) instead of a plain blue
 box. Card unchanged.
+
+## Night and hours
+
+Night check: /mnt/project-files/pkin-surroundings/photos/E3-rotunda/street-night.jpg 2026-11-08, F's night front of the drum (the photo shows a violet-lit edge, not built)
+
+Family: screens and shop glass, edge and crown
+
+Profile: glass_lantern
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| lobby | the glass drum, nearly every pane; the oculus glass | warm gold (1.0, 0.76, 0.4), a little uneven pane to pane | dusk to dawn | M_PAVILION + 0.75 lit panes (`_build_rotunda`) |
+| letters | BANK POLSKA (parody) either side of the south door, y 5.2 m | white (0.95, 0.97, 1.0) | all night | neon atlas (LandmarkSigns) |
+| edges | a warm LED on every riser of `rotunda_stair` | warm (M_LAMP) | dusk to dawn | `rotunda_stair` step lights |
+
+By day and in rain: the white folds and mullions take the low sun and show the crown's teeth; the
+wet plaza and its dark granite grid mirror the lit drum.
 
 ## 7. Detail level and budget
 
