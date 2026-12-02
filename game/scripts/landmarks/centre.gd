@@ -3144,9 +3144,9 @@ func _sq_edges(ring: PackedVector2Array) -> void:
 			if Geometry2D.is_polygon_clockwise(clipped):
 				clipped.reverse()
 			if road_side:
-				_drape_prism(clipped, SQ_LIFT + 0.12, SQ_EDGE.darkened(0.08), SQ_EDGE.lightened(0.1))
+				_drape_prism(clipped, SQ_LIFT + 0.12 + 0.03 * float(i % 2), SQ_EDGE.darkened(0.08), SQ_EDGE.lightened(0.1))
 			else:
-				_drape_prism(clipped, SQ_LIFT, SQ_EDGE.darkened(0.12), SQ_EDGE.darkened(0.06))
+				_drape_prism(clipped, SQ_LIFT + 0.02 + 0.03 * float(i % 2), SQ_EDGE.darkened(0.12), SQ_EDGE.darkened(0.06))  # 2 cm over the paving cap: coplanar tops flickered
 		if not road_side:
 			continue
 		var length := a.distance_to(b)
