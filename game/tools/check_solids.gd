@@ -92,7 +92,10 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-11-30 (TD-26): unchanged. The soft fences' and hedges' colliders are filed again, but in bodies of
 ## their own (`SoftHard_<class>`, on while the fences are hard, soft_things.gd turns them off): S1 compares
 ## them on both paths under "soft:<class>" and keeps them out of TOTAL (printed apart, `soft faces`).
-const TOTAL := 47982
+## 2026-12-02 (Eastern Wall towers, Domy Towarowe, Empik): -134 faces (47982 → 47848): the doubled street blocks
+## 235884187/89 and the photo fronts b8318 and b78 no longer stand under the whole models (`tower_white`, `dtc`);
+## recorded on a fresh bake of the branch; TOTAL_TYPED not measured again here.
+const TOTAL := 47848
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The
