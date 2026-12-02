@@ -5,3 +5,5 @@
 - fixed: F 2026-12-01 (day 1 / day 20 reel) black islands on the Empik square: OSM service lane 794 drew through the paving (road depth bias); map_builder PAVED_OVER skips it
 - fixed: F 2026-12-01 "an entrance on the entrance" at Metro Centrum refs 6-9: the bake's points sit on the sunken wells' rims, so the stair prop stood inside them; storefronts keeps only the M post
 - found: the Novotel's east-face entrance and the new rondo-front canopy both carry NOWOTEL; check against photos which is the main door
+- found: mesh quality records three leftovers (check_mesh_quality KNOWN): `rondo` 90 coplanar triangles at the Empik square's tree beds (lawn caps and kerb tops near 0.5 m; the kerb-strip overlaps, 502 before, are fixed); `tower75` 26 coplanar and 2 floating triangles at the crown, 78-92 m; `cepelia` 769 floating triangles (the square's paving is lifted 0.26 m, over the check's 0.2 m ground line on the flat stub, so it counts as hanging; draped on the real terrain it should not)
+- found: `dtc` is 14271 triangles now (budget was 2250); check the phone's frame there
