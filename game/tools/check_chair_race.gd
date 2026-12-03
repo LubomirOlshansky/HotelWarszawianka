@@ -1548,8 +1548,8 @@ func _c11() -> void:
 			_fail("C11: the %s race did not reach its card (finished %d)" % [track, got[0]])
 		if top > RECT_BUDGET:
 			_fail("C11: %d rects in one frame on the %s (%s), the budget is %d" % [top, track, top_at, RECT_BUDGET])
-		if v.W != 467:
-			_fail("C11: the canvas is %d wide at 2532x1170, want 467" % v.W)
+		if v.W != 467 or v.WW != 844:
+			_fail("C11: the canvases are %d (HUD) and %d (world) wide at 2532x1170, want 467 and 844" % [v.W, v.WW])
 		print("chair_race: C11 the %s: at most %d rects a frame (%s); the card %d rects once" % [track, top, top_at, card])
 		# Critique-2 item 13: AGAIN waits for every finger to lift and ARM_S s; a thumb still tapping
 		# KICK at the finish does not start the next race.
@@ -1655,8 +1655,7 @@ func _c13() -> void:
 	for c: Array in [[Vector2(2532, 1170), 3.0], [Vector2(2048, 1536), 2.0]]:
 		var size: Vector2 = c[0]
 		var p := float(c[1])
-		var w := Match.canvas_w(size)
-		var view := Vector2(w, Match.H) / Match.ZOOM_DEFAULT
+		var view := Match.view_m(size, Match.ZOOM_DEFAULT)
 		var shadows := Match.shadows_m(size, p, Match.ZOOM_DEFAULT)
 		for track in Sim.TRACKS:
 			var s := Sim.new(1, {"player": Sim.script("decent"), "chairs": 1, "track": track})
@@ -1695,7 +1694,7 @@ func _c13() -> void:
 func _kit() -> void:
 	var o := ChairRace.parse("gp:bot:seed:7:feel:roll:steer:point:track:oval:zoom:30:league:staz:items:0:hazards:0")
 	if not (bool(o.get("go")) and bool(o.get("bot")) and int(o.get("seed")) == 7 and o.get("feel") == "roll"
-			and o.get("steer") == "point" and o.get("track") == "oval" and float(o.get("zoom")) == 20.0 and o.get("league") == "staz"
+			and o.get("steer") == "point" and o.get("track") == "oval" and float(o.get("zoom")) == Match.ZOOM_MAX and o.get("league") == "staz"
 			and o.get("items") == false and o.get("hazards") == false):
 		_fail("K: --chairs parse gave %s" % o)
 	if not ChairRace.parse("").is_empty() or not ChairRace.parse("0").is_empty():
