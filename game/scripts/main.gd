@@ -1649,10 +1649,7 @@ func _build_world() -> void:
 	# M1: the rescue line counts through `_quest_running` (its target), not its two cards, as before it
 	# joined the director (the pacer, TD-3, is to settle whether its cards are a quest too).
 	hud.local_clock = func() -> Dictionary: return tod.local_clock()
-	hud.quest_on = func() -> bool:
-		return _quest_running() \
-				or (activities.busy() and activities.current() != missions) \
-				or (rides != null and rides.busy()) or (trend_job != null and trend_job.busy())
+	hud.quest_on = func() -> bool: return activities.focus(_quest_running(), missions)
 	bubbles.project = func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink)
 	hud.add_speech(bubbles)  # above the target pointer, below the panels (PT-10)
 	bubbles.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -5013,8 +5010,10 @@ func _quit_quest() -> void:
 func _on_quest_picked(e: Dictionary) -> void:
 	match str(e.get("action", "")):
 		"ride":
-			rides.request()
+			# F 2026-12-03: one way to ask for a ride, the phone's ŁUBER app (look, TAKE or SKIP);
+			# opened once the map has closed (full_map.gd emits before it closes).
 			quest_pin = {}
+			(func() -> void: phone.open_app("luber")).call_deferred()
 		"call":
 			missions.request_call(true)
 			quest_pin = {}
@@ -5127,7 +5126,7 @@ func _settings_state() -> Dictionary:
 			"master": settings.master, "music": settings.music, "effects": settings.effects, "perf": int(show_perf),
 			"fps": maxi(0, Settings.FPS.find(settings.fps)), "style": style_index,
 			"grade": maxi(0, Grades.SETTING.find(tod.grade)),
-			"angle": FollowCamera.PITCHES.size() if top_down else maxi(0, FollowCamera.PITCHES.find(-camera_pitch)), "camera_view": FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, "promo": int(promo != null and promo.on), "test_device": int(settings.test_device), "tajny": int(settings.tajny),
+			"angle": FollowCamera.PITCHES.size() if top_down else FollowCamera.PITCHES.find(-camera_pitch), "dev_pitch": FollowCamera.TEST_PITCHES.size() if top_down else FollowCamera.test_pitch_step(-camera_pitch), "ghost": maxi(0, FollowCamera.GHOST_SCALES.find(settings.ghost_scale)), "camera_view": FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, "promo": int(promo != null and promo.on), "test_device": int(settings.test_device), "tajny": int(settings.tajny),
 			"weather": weather.state, "time": tod.look_mode(), "zones": int(zone_cap_on), "handling": settings.handling, "chatter": settings.chatter,
 			"collide": maxi(0, Car.CollideRules.PRESETS.find(car.collide)) if car != null else settings.collide,
 			"soft_fences": int(not soft_things.no_soft) if soft_things != null else int(settings.soft_fences), "character": settings.character,
@@ -5221,16 +5220,16 @@ func _on_setting(key: String, value: Variant) -> void:
 		"fps":
 			settings.fps = Settings.FPS[clampi(int(value), 0, Settings.FPS.size() - 1)]
 			_apply_fps()
-		"angle":
-			# F (2026-11-07): the camera's angle (follow_camera.gd PITCHES); the camera follows next frame.
-			# F (2026-11-24): the choice after the last pitch is the top-down view (`top_down`, saved as camera_view).
-			if int(value) >= FollowCamera.PITCHES.size():
+		"angle", "dev_pitch":  # F 2026-11-07 (Obraz) and 2026-12-03 (DEV's test slider): the angle; past the last step, top-down
+			var angle := FollowCamera.angle_of(key == "dev_pitch", int(value))
+			if angle < 0.0:
 				_set_view(FollowCamera.VIEW_TOP_DOWN)
 			else:
-				settings.pitch = FollowCamera.PITCHES[clampi(int(value), 0, FollowCamera.PITCHES.size() - 1)]
-				camera_pitch = -settings.pitch
+				settings.pitch = angle
+				camera_pitch = -angle
 				if top_down:
 					_set_view(FollowCamera.VIEW_NORMAL)
+		"ghost": settings.ghost_scale = FollowCamera.GHOST_SCALES[clampi(int(value), 0, FollowCamera.GHOST_SCALES.size() - 1)]  # F 2026-12-03: DEV's see-through window (`_update_ghost`)
 		"camera_view":
 			_set_view(int(value))
 		"promo":
@@ -5960,7 +5959,7 @@ func _update_ghost(pos: Vector3, car_view: Vector3) -> void:
 	var ahead := -cam.global_transform.basis.z
 	var ahead_xz := Vector2(ahead.x, ahead.z).normalized()
 	var occ := Vector4(pos.x, pos.z, ahead_xz.x, ahead_xz.y)
-	var ghost_r := clampf(cam.size * 0.22, 14.0, 50.0) * (0.6 if flying else 1.0)
+	var ghost_r := clampf(cam.size * 0.22, 14.0, 50.0) * (0.6 if flying else 1.0) * settings.ghost_scale
 	if flags.no_ghost or top_down:
 		ghost_r = 0.0
 	for m: ShaderMaterial in [building_mat, map.flat_material, post_mat] + _neon_materials() + _wall_marks_material():  # sweep 2: + neon; W9: + the words on walls

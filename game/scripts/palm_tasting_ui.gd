@@ -26,7 +26,7 @@ extends Node
 ## moustache, a plain black cap worn forward, a beige hoodie with the hood down behind the neck, a
 ## black puffer vest, light skin, the big open grin; slim. He shows three wraps at the hello.
 ## The stream's own layer (its own 216-row viewport, the kit's 5x7 font, the first version's style):
-## the REC corners, NA ŻYWO and the viewers with a "+N", three chat lines bottom left, the speaker's
+## the REC corners (no LIVE badge, viewer count or chat since 2026-12-03), the speaker's
 ## line bottom right, hold-× to skip, the scoreboard, the selfie's flash, the RECENZJA card; the
 ## instant print rides over it at the scene's pixels.
 ##
@@ -246,9 +246,6 @@ var _last_said := ""
 var _shake := 0.0
 var _skip_rect := Rect2()
 ## The viewer count as drawn (it rolls toward the real one) and the last jump's "+N".
-var _shown_viewers := 0.0
-var _plus := 0
-var _plus_t := 9.0
 ## Hearts and little kebabs rising up the right edge: {x, t, kind}.
 var _floaters: Array = []
 ## The 11/10's confetti: {p, v, t, c}.
@@ -333,8 +330,6 @@ func open(spec: Dictionary) -> void:
 	_floaters.clear()
 	_bits.clear()
 	_rng.seed = 7
-	_shown_viewers = float(tasting.viewers)
-	_plus_t = 9.0
 	inside = true
 	_layer.visible = true
 	_live(true)
@@ -527,8 +522,6 @@ func _process(dt: float) -> void:
 			_leaving = true
 	_react()
 	_shake = maxf(0.0, _shake - dt)
-	_plus_t += dt
-	_shown_viewers = lerpf(_shown_viewers, float(tasting.viewers), 1.0 - exp(-dt * 4.0))
 	_fan_tick(dt)
 	_particles(dt)
 	var off := Vector2.ZERO
@@ -579,9 +572,6 @@ func _react() -> void:
 			_log("selfie")
 		Tasting.Phase.CARD:
 			_log("card%s" % (" (skipped)" if tasting.skipped else ""))
-	if tasting.viewers > int(_shown_viewers) + 30:
-		_plus = tasting.viewers - int(_shown_viewers)
-		_plus_t = 0.0
 
 
 func _fan_tick(dt: float) -> void:
@@ -2470,7 +2460,7 @@ func _fan() -> void:
 		face["look"] = -1
 		face["eyes"] = "open"
 		back = "scratch"
-	if ph == Tasting.Phase.FAN and tasting.fan_i == 1:
+	if ph == Tasting.Phase.FAN and tasting.fan_i == 2:
 		face["eyes"] = "happy"
 		face["mouth"] = "grin"
 		bob = 3.0 if t < 0.3 else 0.0
@@ -2567,7 +2557,7 @@ func _close_up() -> void:
 ## centre and the giant word bouncing letter by letter at once; his face rises at MLASK_FACE_AT, big
 ## (MLASK_FACE scene px a face px, the panel's hero, over the word's lower third), in bliss with
 ## sauce drops; a dead hold; Zbyszek's small inset bottom left at MLASK_INSET_AT; the chat panel
-## (the stream layer's) at MLASK_CHAT_AT and the caption strip under his face at MLASK_CAPTION_AT.
+## (the stream layer's) and the caption strip under his face at MLASK_CAPTION_AT.
 ## No pigeon inset and no hearts in the panel. A hard cut back to the street after it.
 func _mlask_panel() -> void:
 	var t := tasting.t
@@ -2996,10 +2986,7 @@ func _draw_ui() -> void:
 	var ph := tasting.phase
 	_rec_frame(p, left, right)
 	if ph == Tasting.Phase.MLASK:
-		_chat_panel(p, right)
 		_caption(p)
-	else:
-		_chat(p, left)
 	var bubble := bubble_layout(left, right)
 	if ph == Tasting.Phase.DRUM or ph == Tasting.Phase.GRADE:
 		_scoreboard(p, scoreboard_rect(bubble, left))
@@ -3016,24 +3003,12 @@ func _draw_ui() -> void:
 		_draw_wipe(p)
 
 
-## NA ŻYWO, the viewers and the "+N", the channel; hold-× to skip top right until the card.
+## The channel credit and hold-x-to-skip top right until the card. No LIVE badge, viewer count or
+## chat (F 2026-12-03: it read as a fake stream; the fan asks about the channel instead).
 func _top_chips(p: Kit, left: float, right: float) -> void:
-	var lw := p.chip(left + 4, 6, _w("live"), Kit.LINE, "", 0.0, Kit.ALERT)
-	p.rect(left + 4, 6, lw, 13, Color(Kit.ALERT, 0.9))
-	if fmod(_t, 1.0) < 0.6:
-		p.rect(left + 4, 6, 2, 13, Kit.LINE)
-	p.text(_w("live"), left + 8, 7, Kit.LINE)
-	var vt := _w("viewers").format({"n": _thousands(int(round(_shown_viewers)))})
-	var vw := p.chip(left + 6 + lw, 6, vt, Kit.GOLD)
-	if _plus_t < 1.2 and _plus > 0 and int(_plus_t * 8.0) % 4 != 3:
-		var pl := "+%d" % _plus
-		var px := left + 8 + lw + vw
-		var py := 6.0 - floorf(_plus_t * 4.0)
-		p.rect(px, py, Kit.text_w(pl) + 8, 13, Color(Kit.INK, 0.86))
-		p.text(pl, px + 4, py + 1, Kit.GO)
 	if tasting.phase != Tasting.Phase.MLASK:
 		# the credit on its own chip (Fable's critique row 14: white on pale stone did not read)
-		p.chip(left + 4, 21, _w("channel"), Kit.GOLD, "", 0.0, Kit.ALERT)
+		p.chip(left + 4, 6, _w("channel"), Kit.GOLD, "", 0.0, Kit.ALERT)
 	if tasting.phase < Tasting.Phase.CARD:
 		var label := _w("skip")
 		var sw := Kit.text_w(label) + 10.0
@@ -3044,12 +3019,6 @@ func _top_chips(p: Kit, left: float, right: float) -> void:
 		_skip_rect = _grow(Rect2(sx, 6, sw, 13))
 	else:
 		_skip_rect = Rect2()
-
-
-func _thousands(n: int) -> String:
-	if n < 1000:
-		return str(n)
-	return "%d %03d" % [n / 1000, n % 1000]
 
 
 ## The REC corners and the dot.
@@ -3064,58 +3033,6 @@ func _rec_frame(p: Kit, left: float, right: float) -> void:
 		var sy: int = corner[3]
 		p.rect(x if sx > 0 else x - 12, y if sy > 0 else y - 1, 12, 1, c)
 		p.rect(x if sx > 0 else x - 1, y if sy > 0 else y - 12, 1, 12, c)
-	if tasting.phase == Tasting.Phase.MLASK:
-		return
-	if fmod(_t, 1.0) < 0.6:
-		p.rect(W * 0.5 - 16, 9, 4, 4, Kit.ALERT)
-		p.rect(W * 0.5 - 15, 8, 2, 6, Kit.ALERT)
-		p.rect(W * 0.5 - 17, 10, 6, 2, Kit.ALERT)
-	var secs := int(tasting.total) + 754
-	p.text("%s %02d:%02d" % [_w("rec"), secs / 60, secs % 60], W * 0.5 - 8, 5, Kit.LINE, 1, false, true)
-
-
-## Three chat lines bottom left, the newest at the bottom, rising in.
-func _chat(p: Kit, left: float) -> void:
-	var n := tasting.chat.size()
-	for i in n:
-		var c: Dictionary = tasting.chat[i]
-		var y := H - 28.0 - (n - 1 - i) * 11.0
-		var rise := clampf(float(c["t"]) / 0.2, 0.0, 1.0)
-		y += roundf((1.0 - rise) * 6.0)
-		var name := str(c["name"])
-		var text := shown(Lang.pick(str(c["pl"]), str(c["en"])))
-		var nw := Kit.text_w(name)
-		var tw := Kit.text_w(text)
-		p.rect(left + 4, y - 1, nw + tw + 12, 11, Color(Kit.INK, 0.6 * rise))
-		p.text(name, left + 7, y - 1, Color(NICKS[absi(name.hash()) % NICKS.size()], rise))
-		p.text(text, left + 11 + nw, y - 1, Color(Kit.LINE, rise))
-
-
-## The MLASK's chat as its own dark comic inset bottom right: the viewers, then the lines.
-func _chat_panel(p: Kit, right: float) -> void:
-	if tasting.t < Tasting.MLASK_CHAT_AT and not Access.calm:
-		return
-	var vt := _w("viewers").format({"n": _thousands(int(round(_shown_viewers)))})
-	var lines: Array = []
-	var w := Kit.text_w(vt)
-	for c: Dictionary in tasting.chat:
-		var name := str(c["name"])
-		var text := shown(Lang.pick(str(c["pl"]), str(c["en"])))
-		lines.append([name, text])
-		w = maxi(w, Kit.text_w(name) + 4 + Kit.text_w(text))
-	var pw := float(w) + 10.0
-	var ph := 16.0 + lines.size() * 11.0
-	var x := right - pw - 2.0
-	var y := MLASK_LOW - ph
-	p.rect(x - 2, y - 2, pw + 4, ph + 4, Kit.VOID)
-	p.rect(x - 1, y - 1, pw + 2, ph + 2, Kit.LINE)
-	p.rect(x, y, pw, ph, Kit.INK)
-	p.text(vt, x + 5, y + 2, Kit.GOLD)
-	for i in lines.size():
-		var l: Array = lines[i]
-		var name: String = l[0]
-		p.text(name, x + 5, y + 13 + i * 11, NICKS[absi(name.hash()) % NICKS.size()])
-		p.text(str(l[1]), x + 9 + Kit.text_w(name), y + 13 + i * 11, Kit.LINE)
 
 
 ## The MLASK's caption strip under his face (F's "…ALE DOBRY.", handed in): a cream comic caption box
@@ -3170,15 +3087,6 @@ func line_w() -> float:
 	return minf(roundf(W * 0.42), 200.0)
 
 
-## The room the chat has, left of the bubble (the check holds every chat line to it).
-func chat_w() -> float:
-	return W - line_w() - 6.0 - 6.0 - 14.0
-
-
-## A chat line's width, for the check: the handle and the text on their strip.
-static func chat_line_w(name: String, text: String) -> float:
-	return 4.0 + Kit.text_w(name) + Kit.text_w(shown(text)) + 12.0
-
 
 ## Where the scoreboard stands: the middle, or left of his bubble when the middle would meet it.
 func scoreboard_rect(bubble: Dictionary, left: float) -> Rect2:
@@ -3202,6 +3110,9 @@ func _scoreboard(p: Kit, at: Rect2) -> void:
 	var txt := tasting.board_text()
 	p.text(txt, x + bw * 0.42, y + 6, Kit.GOLD, 4, true)
 	p.text("/ 10", x + bw - 26, y + bh - 16, Kit.LINE)
+	var lab := Kit.wrap(_w("board_label"), int(bw * 0.38))
+	for i in mini(lab.size(), 3):
+		p.text(lab[i], x + 6, y + 6 + i * 10, Kit.CHALK_D)
 	if tasting.perfect and tasting.phase == Tasting.Phase.GRADE:
 		for i in 8:
 			p.rect(x + 30 + i * 4, y + 4 + (i % 3) * 5 + i * 2, 3, 2, Kit.LINE)

@@ -1,7 +1,7 @@
 extends "res://scripts/activity.gd"
 ## **"Tajny klient"** (F 2026-11-26; plan doc "First 10 minutes: Tajny klient"): the opening
-## mission that replaces the first-ten-minutes guide on a fresh save, behind a flag (DEV →
-## "Tajny klient", or --tajny) until its 2D stand and river diorama are real.
+## mission that replaces the first-ten-minutes guide on a fresh save; on for everyone since story PR 2
+## (settings.gd `tajny`; DEV → "Tajny klient" turns it off, --tajny forces it in a `--nosave` run).
 ##
 ## Phase 1, the playable slice in 3D and cards:
 ##   1. BUY. 25-35 s into the first drive Kebabulo (once Mrozulo; F renamed him, the ids
@@ -34,7 +34,9 @@ extends "res://scripts/activity.gd"
 ## pass: no bad endings).
 ##
 ## Chapter saves in the save's [intro] (STAGE_KEY: 1 taken, 2 bought, 3 done; the order's picks
-## beside it): a session that ends mid-chapter is called again and resumes at its chapter. The
+## beside it): a session that ends mid-chapter (the app closed) resumes at its chapter by itself at
+## the next launch's first free moment, no call and nobody else's call first (`resume_due`,
+## F 2026-12-03); a run dropped with the ✕ is called again RETRY s later. The
 ## HELI chip stays hidden until the payoff (F: the phone and the helicopter come after the first
 ## quest). Every beat reaches the stats as a `guide_beat` ("tk_*", `beat`).
 ##
@@ -79,6 +81,9 @@ const NO_KEY := "tajny_no"
 const NO_FREE := 2
 ## The longest the other callers wait for Kebabulo in one session (s of play).
 const HOLD_MAX := 600.0
+## A chapter left mid-way last session resumes this many s into the first free moment (the city
+## settled, the title gone; `_idle_tick`).
+const RESUME_SETTLE := 2.0
 
 const WORDS := "tajny_klient"
 const COLOUR := Color("#ff7a2a")
@@ -93,6 +98,8 @@ const PALM_DIRS := [Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1)
 const PALM_REACH := [40.0, 55.0, 70.0]
 ## The roundabout itself: a kerb nearer the Palm than this is on its ring road.
 const PALM_CLEAR := 25.0
+## The Palm's own area: stopping within this of it (on its island) arrives as well as the kerb ring.
+const PALM_AREA_R := ARRIVE_R
 const PORSZA_SIZE := Vector3(1.85, 1.3, 4.4)
 ## The race back's start (F 2026-11-26): both cars side by side on the Palm's kerb, 3, 2, 1, START!
 ## (COUNT_S s; the Porsza held still, the player's car held on the brake until the start).
@@ -111,6 +118,9 @@ const RACE_CHAT_AT := 10.0
 const AHEAD_AT := 8.0
 const NEAR_M := 250.0
 const BUMP_NEAR := 6.0
+## Arriving: within this many metres of the kerb ring (`_arrived`) and slow; the beacon's ring is drawn
+## this big (PT: the ring was StopAssist.RING - 0.5, bigger than the zone that counts). The kerb ring
+## itself (`_kerb_near`) already stands on the pavement side of the lane, not in the building.
 const ARRIVE_R := 9.0
 const STOP_KMH := 12.0
 const HOLD := 0.8
@@ -165,6 +175,12 @@ var grade := 0.0
 var bumps := 0
 var won := false
 var declines := 0
+## A chapter taken in an earlier session and not finished (`resumes`): it starts again by itself
+## at the first free moment of this one, no call (F 2026-12-03: the app closed mid-mission, the next
+## launch showed no mission and no phone, and Wiktor's cinema call rang first). Until then every
+## other caller waits (`holds_opening`).
+var resume_due := false
+var _free_t := 0.0
 
 var _world: Node3D
 var _rng := RandomNumberGenerator.new()
@@ -243,6 +259,7 @@ func setup(world: Node3D) -> void:
 	_rng.randomize()
 	saved = _saved()
 	active = on and is_due(wallet)
+	resume_due = active and resumes(saved)
 	if wallet != null and bool(wallet.keep.get(KEEP, false)) and crowds != null:
 		crowds.kemal_mlask()
 	if active:
@@ -291,7 +308,7 @@ static func answered_once(w: Node) -> bool:
 ## at most HOLD_MAX s of play in a session, so a player who never gives him a moment to ring (always
 ## in the air, racing, inside) still gets the other friends' calls.
 func holds_opening() -> bool:
-	return active and holding(answered_once(wallet), _played)
+	return active and holding(answered_once(wallet) and not resume_due, _played)
 
 
 ## The hold's rule (pure, for the check): not answered and under HOLD_MAX s of play.
@@ -310,6 +327,17 @@ static func is_due(w: Node) -> bool:
 	if st > Saved.NONE:
 		return true
 	return not w.intro.has("done") and w.jobs_done() == 0 and int(w.zl) == 0 and w.ladder.is_empty()
+
+
+## The save stands mid-mission (taken or bought, not done): the next launch picks it up by itself.
+static func resumes(st: int) -> bool:
+	return st > Saved.NONE and st < Saved.DONE
+
+
+## The 50 zł advance is paid once per save, at the first yes (a resume or a yes after the ✕ is not
+## paid again).
+static func pays_advance(st_before: int) -> bool:
+	return st_before == Saved.NONE
 
 
 func _saved() -> Saved:
@@ -371,6 +399,10 @@ func _idle_tick(dt: float) -> void:
 	if bool(v[2]):
 		return  # not in the air: the secret customer drives
 	if not free_now.call():
+		_free_t = 0.0
+		return
+	if resume_due:
+		_resume_tick()
 		return
 	if float(v[1]) > MOVING_KMH or log_on:
 		_drove += 0.5
@@ -380,6 +412,21 @@ func _idle_tick(dt: float) -> void:
 		_due = INF
 		ring()
 		_beat("call", "resume" if saved > Saved.NONE else "")
+
+
+## The chapter left mid-way resumes once the player has been free RESUME_SETTLE s (twice a second
+## from `_idle_tick`): its toast, then the run from its saved chapter (`_begin`), no call, no money.
+func _resume_tick() -> void:
+	_free_t += 0.5
+	if _free_t < RESUME_SETTLE or phase != Phase.IDLE:
+		return
+	resume_due = false
+	_due = INF
+	_beat("resumed", str(int(saved)))
+	start()
+	if hud != null and phase == Phase.RUN:  # "Back to it" only when the run really started
+		var l := w("resumed")
+		hud.toast(l[0], l[1], Messages.INFO)
 
 
 func _call_card() -> Dictionary:
@@ -426,6 +473,7 @@ func grounded() -> Array:
 
 func _begin() -> void:
 	_beat("accepted", str(declines))
+	var first := pays_advance(saved)
 	if saved == Saved.NONE:
 		_save(Saved.TAKEN)
 	hud.show_banner(_pick("banner"), COLOUR)
@@ -435,10 +483,10 @@ func _begin() -> void:
 	if saved >= Saved.BOUGHT:
 		_to_palm(true)
 		return
-	if wallet != null:
+	if first and wallet != null:
 		wallet.pay(ADVANCE, 0)
-	var a := w("advance")
-	hud.toast(a[0], a[1], Messages.INFO)
+		var a := w("advance")
+		hud.toast(a[0], a[1], Messages.INFO)
 	_to_shop()
 
 
@@ -451,7 +499,7 @@ func _to_shop() -> void:
 	stage = Stage.TO_SHOP
 	_hold_t = 0.0
 	var r: Vector3 = _shop_kerb["ring"]
-	set_target(Vector2(r.x, r.z))
+	set_target(Vector2(r.x, r.z), false, Vector3.INF, ARRIVE_R)  # the ring is the zone `_arrived` tests
 	_log("to KEBAB U KEMALA: %.0f m" % Vector2(car.global_position.x, car.global_position.z).distance_to(Vector2(r.x, r.z)))
 
 
@@ -492,7 +540,7 @@ func _run_tick(dt: float) -> void:
 			_status("st_palm", r, at, clampf(1.0 - _bag_t / WARM, 0.0, 1.0))
 			if bribe == 0 and _bag_t >= BRIBE_AT:
 				_bribe()
-			elif _arrived(dt, at, kmh, r):
+			elif _arrived(dt, at, kmh, r, PALM):
 				_taste()
 		Stage.RACE:
 			_race_tick(dt, at)
@@ -516,8 +564,14 @@ func quest_objective() -> Array:
 	return []
 
 
-func _arrived(dt: float, at: Vector3, kmh: float, to: Vector3) -> bool:
-	if Vector2(at.x, at.z).distance_to(Vector2(to.x, to.z)) <= ARRIVE_R and kmh < STOP_KMH:
+## `landmark`: the goal's own place when it stands on an island across the carriageways (the Palm on
+## Rondo de Gaulle'a); stopping within PALM_AREA_R of it counts as well as the kerb ring, so a player
+## who drives straight onto the island is not punished. The ring still shows the kerb point.
+func _arrived(dt: float, at: Vector3, kmh: float, to: Vector3, landmark := Vector2.INF) -> bool:
+	var here := Vector2(at.x, at.z)
+	var in_zone := here.distance_to(Vector2(to.x, to.z)) <= ARRIVE_R \
+			or (landmark.is_finite() and here.distance_to(landmark) <= PALM_AREA_R)
+	if in_zone and kmh < STOP_KMH:
 		_hold_t += dt
 	else:
 		_hold_t = 0.0
@@ -643,7 +697,7 @@ func _to_palm(resumed: bool) -> void:
 	_hold_t = 0.0
 	var r: Vector3 = _palm_kerb["ring"]
 	_park_porsza(_palm_kerb)
-	set_target(Vector2(r.x, r.z), true)
+	set_target(Vector2(r.x, r.z), true, Vector3.INF, ARRIVE_R)
 	var l := w("to_palm")
 	hud.toast(l[0], l[1], Messages.QUEST_LINE)
 	_beat("bought", "resume" if resumed else "")
@@ -785,7 +839,6 @@ func tasting_spec() -> Dictionary:
 		"badge": b[0] if not b.is_empty() else [],
 		"dish": KebabStand.dish_id(STAND, dish),
 		"caption": w("mlask_caption"),
-		"seed": int(grade * 10.0) + dish * 7 + bumps,
 		"light": PalmTastingUi.light_of(clock_node),
 	}
 
@@ -913,7 +966,7 @@ func _start_race() -> void:
 	if bubbles != null:
 		bubbles.clear()  # the grid: no passer-by or talking palm over the countdown
 		bubbles.tag(_porsza, w("kebabulo")[0], COLOUR, PORSZA_SIZE.y + 0.9)
-	set_target(Vector2(goal.x, goal.z))
+	set_target(Vector2(goal.x, goal.z), false, Vector3.INF, RaceSession.FINISH_RADIUS)  # the finish's own radius
 	_beat("grid")
 	_log("the grid at the Palm, race to Kemal: %.0f m by road" % _player_left())
 
