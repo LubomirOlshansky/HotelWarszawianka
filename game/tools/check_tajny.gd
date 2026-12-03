@@ -21,6 +21,9 @@ extends SceneTree
 ##     car parked (a held brake at a standstill reverses); Kebabulo's race lines and the chat's are
 ##     in dialogue.json.
 ##   - PT-73: the live driving objective leads QUESTS and NEXT, and the Palm toast can be retired.
+##   - F 2026-12-03 (closed the app mid-mission: no mission, no phone, Wiktor's cinema call first): a
+##     save left mid-chapter resumes by itself at the first free moment of the next launch, parked or
+##     not, no call; until then it holds every other caller; the 50 zł advance is paid once per save.
 ##   godot --headless --path game --script res://tools/check_tajny.gd -- --nosave
 
 const Tajny := preload("res://scripts/tajny_klient.gd")
@@ -37,6 +40,15 @@ var problems: Array[String] = []
 var checks := 0
 
 
+## The opening with its run's start counted instead of played (no map, no HUD).
+class ResumeProbe extends "res://scripts/tajny_klient.gd":
+	var started := 0
+
+	func start() -> void:
+		started += 1
+		phase = Phase.RUN
+
+
 class FakeWallet extends Node:
 	var intro := {}
 	var zl := 0
@@ -50,6 +62,7 @@ class FakeWallet extends Node:
 func _initialize() -> void:
 	_grades()
 	_due()
+	_resume()
 	_queue()
 	_words()
 	_tables()
@@ -143,6 +156,48 @@ func _due() -> void:
 	w3.free()
 	w.free()
 	w2.free()
+
+
+func _resume() -> void:
+	_expect(not Tajny.resumes(Tajny.Saved.NONE) and not Tajny.resumes(Tajny.Saved.DONE), "nothing to resume before the yes or after the end")
+	_expect(Tajny.resumes(Tajny.Saved.TAKEN) and Tajny.resumes(Tajny.Saved.BOUGHT), "taken or bought: the next launch resumes it")
+	_expect(Tajny.pays_advance(Tajny.Saved.NONE), "the first yes pays the advance")
+	_expect(not Tajny.pays_advance(Tajny.Saved.TAKEN) and not Tajny.pays_advance(Tajny.Saved.BOUGHT), "a resume or a yes after the ✕ pays nothing again")
+	# The launch after a closed app: taken last session (answered), the mission due, nothing on yet.
+	var w := FakeWallet.new()
+	w.intro[Tajny.STAGE_KEY] = Tajny.Saved.TAKEN
+	var t := ResumeProbe.new()
+	t.wallet = w
+	t.on = true
+	t.saved = Tajny.Saved.TAKEN
+	t.active = t.on and Tajny.is_due(w)
+	t.resume_due = t.active and Tajny.resumes(t.saved)
+	_expect(Tajny.answered_once(w) and t.holds_opening(), "a mission left mid-way holds every other caller until it resumes (Wiktor's cinema call rang first)")
+	var free := [false]
+	t.free_now = func() -> bool: return free[0]
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]  # parked: no driving needed
+	for i in 20:
+		t._played += 0.5
+		t._idle_tick(0.5)
+	_expect(t.started == 0 and t.resume_due, "not while the player is not free (the title, the loading, a card)")
+	free[0] = true
+	for i in 3:
+		t._played += 0.5
+		t._idle_tick(0.5)
+	_expect(t.started == 0, "the city settles first (RESUME_SETTLE)")
+	for i in 3:
+		t._played += 0.5
+		t._idle_tick(0.5)
+	_expect(t.started == 1 and not t.resume_due and t.phase == Tajny.Phase.RUN, "then it resumes by itself, parked, with no call (started %d)" % t.started)
+	_expect(not t.holds_opening(), "resumed: the hold lets go")
+	# F's second case: no second advance. `_begin` pays only behind `pays_advance` of the stage before.
+	var src := FileAccess.get_file_as_string("res://scripts/tajny_klient.gd")
+	var re := RegEx.new()
+	re.compile("var first := pays_advance\\(saved\\)[\\s\\S]*?if first and wallet != null:\\s*wallet\\.pay\\(ADVANCE, 0\\)")
+	_expect(re.search(src) != null, "_begin pays the advance only at the first yes: keep `var first := pays_advance(saved)` before `_save` and `if first and wallet != null: wallet.pay(ADVANCE, 0)` in tajny_klient.gd `_begin`, or move this guard with them")
+	_expect(src.count("wallet.pay(ADVANCE") == 1, "the advance is paid in one place only")
+	t.free()
+	w.free()
 
 
 func _queue() -> void:

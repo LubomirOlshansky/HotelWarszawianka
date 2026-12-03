@@ -204,21 +204,31 @@ func _blocking_activity(a: Activity) -> Activity:
 ## PT-68 (Autopilot 2026-12-01): of two story chapters' calls that both wait, the earlier chapter's
 ## goes first (story_arc.json's order: after a long Tajny opening chapter 6's Szymek rang before
 ## chapter 2's Kuba). A call with no chapter keeps the variety rule only.
+## F 2026-12-03 (the app closed mid-mission, the next launch rang Wiktor's cinema call first): a
+## waiting "Dokończymy?" call (`cut_short`: its chapter was cut off by a closed app) goes before
+## every call that is not one.
 ## F 2026-12-03: after a story chapter ends, nobody rings by their own clock until the next chapter's
-## friend has called (`story_owed`: story_quests.gd `owes`, whose call is the list's, asked for).
+## friend has called (`story_owed`: story_quests.gd `owes`, whose call is the list's, asked for);
+## a mission's own "Dokończymy?" call back still rings.
 func my_turn(a: Activity) -> bool:
 	for o in list:  # the opening first: nobody else rings before Kebabulo is answered once
 		if o != a and o.holds_opening():
 			return false
-	if story_owed.is_valid() and bool(story_owed.call()):  # the next chapter's friend rings first (F 2026-12-03)
+	var mine_cut := a.cut_short()
+	if not mine_cut and story_owed.is_valid() and bool(story_owed.call()):  # the next chapter's friend rings first (F 2026-12-03)
 		return false
 	for o in list:
-		if o != a and o.call_waits() and _chapter_before(o, a):
+		if o == a or not o.call_waits():
+			continue
+		var o_cut := o.cut_short()
+		if o_cut and not mine_cut:
+			return false
+		if o_cut == mine_cut and _chapter_before(o, a):
 			return false
 	if a != _last:
 		return true
 	for o in list:
-		if o != a and o.call_waits() and not _chapter_before(a, o):
+		if o != a and o.call_waits() and (o.cut_short() or not mine_cut) and not _chapter_before(a, o):
 			return false
 	return true
 

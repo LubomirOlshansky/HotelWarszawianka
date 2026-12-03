@@ -33,7 +33,7 @@ extends SceneTree
 ##   refused; `job_on` is true while a side job (`is_job`) is on and only then; the M and K keys
 ##   go to the first activity that takes them, in the order they joined, and to nobody after it;
 ## - the pacer's rules (TD-3, F 2026-11-15): the one whose phone rang last lets another's waiting call
-##   go first (`my_turn`, `call_waits`), an earlier story chapter's waiting call before a later one's
+##   go first (`my_turn`, `call_waits`), a cut-off chapter's call back before any other, an earlier story chapter's waiting call before a later one's
 ##   (PT-68), a call the player asks for does not wait, a stale wait holds
 ##   nobody; the rescue line's card holds every other activity as its run does; main.gd's own holds of
 ##   the rescue calls (`hold_calls`: HOLD stands, RESTART puts off at both ends, by name) and a RESTART
@@ -1215,6 +1215,15 @@ func _pacer_rules() -> void:
 	d._last = b
 	_expect(d.my_turn(b) and not d.my_turn(a), "chapters: the earlier chapter goes first even when its phone rang last")
 	d._last = last_was
+	# F 2026-12-03: a chapter cut short by a closed app ("Dokończymy?") rings before a call that is not
+	# one, even a call of an earlier chapter, and even when its phone rang last.
+	a.story_cut = func(id: String) -> bool: return id == "boat"
+	_expect(a.cut_short() and not b.cut_short(), "cut short: only the boat chapter's run was cut off")
+	_expect(d.my_turn(a) and not d.my_turn(b), "cut short: the call back to a cut-off chapter goes before the others")
+	d._last = a
+	_expect(d.my_turn(a) and not d.my_turn(b), "cut short: first even when its phone rang last")
+	d._last = last_was
+	a.story_cut = Callable()
 	# F 2026-12-03: a story chapter just ended and its next chapter's friend has not called yet
 	# (story_quests.gd `owes`): nobody rings by their own clock, chapter or not.
 	var owed := [true]
@@ -1222,6 +1231,12 @@ func _pacer_rules() -> void:
 	_expect(not d.my_turn(a) and not d.my_turn(b), "owed: the next chapter's friend first, nobody else rings by their own clock")
 	owed[0] = false
 	_expect(d.my_turn(b), "owed: once that friend has called, the order is as before")
+	# and the hold lets a "Dokończymy?" call back through.
+	owed[0] = true
+	a.story_cut = func(id: String) -> bool: return id == "boat"
+	_expect(d.my_turn(a) and not d.my_turn(b), "owed: a cut-short chapter's call back still rings, the others wait")
+	a.story_cut = Callable()
+	owed[0] = false
 	d.story_owed = Callable()
 	a.invites = {}
 	b.invites = {}
