@@ -54,6 +54,9 @@ const BUDGET := {
 		"intraco_prime": 1750,
 		"rez_foksal": 2700,
 		"restaura_gorskiego": 3000,
+		"mokotowska_square": 3000,
+		"stratos": 1900,
+		"norway_house": 2200,
 		"architektura": 2800,
 		"inz_srodowiska": 2400,
 		"krakowiacy": 1450,
@@ -146,7 +149,8 @@ func _centre(flat: Array) -> Vector2:
 func _check_zones(marks, data: Dictionary) -> void:
 	for s: Dictionary in marks.sites:
 		if s["key"] in ["muzeum", "metropolitan", "dosir", "szpital_praski", "atrium2", "mlt_west", "pereca",
-				"cyfryzacja", "ethos", "nautilus", "architektura", "inz_srodowiska", "min_funduszy"] and s.has("skin"):
+				"cyfryzacja", "ethos", "nautilus", "architektura", "inz_srodowiska", "min_funduszy",
+				"mokotowska_square", "stratos", "norway_house"] and s.has("skin"):
 			problems.append("%s: still a skin site, not a model" % s["key"])
 	var dropped := 0
 	var kept := 0
@@ -163,6 +167,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (str(bld["c"]) in ["#9cafb3", "#a9adb2"] and Rect2(-870, -1000, 130, 120).has_point(c)) \
 				or (str(bld.get("kind", "")) == "roof" and Rect2(-735, -670, 20, 15).has_point(c)) \
 				or name in ["Atrium 2", "Mennica Legacy Tower Budynek Zachodni", "Apartamenty Pereca"] \
+				or name in ["Mokotowska Square", "Stratos Office Center", "Norway House"] \
 				or name in ["Ministerstwo Aktywów Państwowych", "Ministerstwo Cyfryzacji", "Ethos", "Nautilus"] \
 				or name == "Ministerstwo Funduszy i Polityki Regionalnej" \
 				or name in ["Zachęta", "Pałac Prezydencki", "DOSIR \"Prawy Brzeg\"", "Budynek A", "Torwar II"] \
@@ -325,6 +330,29 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("Wola #49: the neighbouring site %s is missing" % key)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_6831881", "blk_947208936"]):
 		problems.append("Wola #49: a replaced street block is still a site")
+	# Row 52: bounds centres of both Mokotowska Square runs, Stratos under its
+	# open court, and Norway House, with their separate neighbouring shells.
+	var south_centre_runs := {
+		"mokotowska_square": [Vector2(-249.4, 1072.0), Vector2(-279.0, 1058.1)],
+		"stratos": [Vector2(-560.2, 884.2)],
+		"norway_house": [Vector2(-791.4, 1238.0)],
+	}
+	var south_centre_neighbours := {
+		"mokotowska_square": [Vector2(-216.9, 1053.6), Vector2(-285.8, 1036.6)],
+		"stratos": [Vector2(-586.3, 857.0), Vector2(-570.6, 859.6), Vector2(-601.0, 900.4),
+				Vector2(-576.9, 882.0)],
+		"norway_house": [Vector2(-813.0, 1238.5)],
+	}
+	for key: String in south_centre_runs:
+		for at: Vector2 in south_centre_runs[key]:
+			if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: the LoD2 run at %s is not replaced by its model" % [key, at])
+		for at: Vector2 in south_centre_neighbours[key]:
+			if marks.replaces(at):
+				problems.append("%s: the neighbouring building at %s would be dropped" % [key, at])
+	if marks.sites.any(func(s: Dictionary) -> bool:
+			return s["key"] in ["blk_28895071", "blk_30258364", "pf_b748"]):
+		problems.append("South Centre #52: an old street block or photo front is still registered")
 	# Mokotowska's two centres are outside its bent outline. Myśliwiecka and Górnośląska share one run.
 	for at: Vector2 in [Vector2(-195.24, 956.99), Vector2(-196.48, 959.01), Vector2(431.71, 1089.91),
 			Vector2(481.21, 1128.10), Vector2(379.63, 1044.27)]:
@@ -568,6 +596,12 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_rez_foksal(s)
 		"restaura_gorskiego":
 			marks._build_restaura_gorskiego(s)
+		"mokotowska_square":
+			marks._build_mokotowska_square(s)
+		"stratos":
+			marks._build_stratos(s)
+		"norway_house":
+			marks._build_norway_house(s)
 		"krakowiacy":
 			marks._build_krakowiacy(s)
 		"dom_oficerski":
