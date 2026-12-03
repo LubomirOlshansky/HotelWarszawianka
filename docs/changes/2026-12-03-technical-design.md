@@ -1,5 +1,3 @@
-- No change in the game: the technical side now has one design page and one ranked to-do list.
-
 ## Backlog
 - found: `docs/PHONE-CHECK.md` holds 367 lines and still names build 11 (2026-11-15)
 - found: the walls look W2 to W9 is built and `barrier_look` still defaults to classic; it waits for F's A/B on the phone

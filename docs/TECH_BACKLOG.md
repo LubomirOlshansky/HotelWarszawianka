@@ -1,7 +1,7 @@
 # Around Warsaw: technical backlog
 
 The one prioritised list of technical work, written 2026-12-03 from every architecture plan and
-audit (see [TECHNICAL_DESIGN.md](TECHNICAL_DESIGN.md) section 4). It ranks; the detail of each item
+audit (see [TECHNICAL_DESIGN.md](TECHNICAL_DESIGN.md) section 14; its risks are section 12). It ranks; the detail of each item
 stays in its TD row (`docs/architecture/tech-debt.md`) or its plan. Content, models and gameplay
 ideas are not here: they live in ROADMAP and the lane inboxes (`docs/inbox/`).
 
