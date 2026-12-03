@@ -191,7 +191,7 @@ func _pill_ranks() -> void:
 ## ranked as a call by accident, so the tow and calls could not take the pub door's or the marina's
 ## button, and START DRAG could be taken by a call). The sources are read: each show_pill's owner (a
 ## two-argument call is "call"; a constant name is looked up in that file). Also Ivan's secret "+ hold"
-## call must wait for a free line (main.gd `_shisha_secret`).
+## call must wait for a free line (shisha.gd `ring`).
 func _every_owner_ranked(rank: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var call := RegEx.create_from_string("show_pill\\(([^\\n]*)\\)")
@@ -216,11 +216,11 @@ func _every_owner_ranked(rank: Dictionary) -> Array[String]:
 				out.append("%s puts up the context button as '%s', which has no PILL_RANK" % [f, owner])
 	if seen < 9:
 		out.append("only %d show_pill calls found: the scan is broken" % seen)
-	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
-	var at := main_src.find("func _shisha_secret(")
-	var body := main_src.substr(at, main_src.find("\nfunc ", at + 10) - at) if at >= 0 else ""
+	var sh_src := FileAccess.get_file_as_string("res://scripts/shisha.gd")
+	var at := sh_src.find("\nfunc ring(")
+	var body := sh_src.substr(at, sh_src.find("\nfunc ", at + 10) - at) if at >= 0 else ""
 	if not (body.contains("hud.call_showing()") and body.contains("hud.pill_shown(\"call\")")):
-		out.append("Ivan's secret + hold rings over another call (main.gd _shisha_secret)")
+		out.append("Ivan's secret + hold rings over another call (shisha.gd ring)")
 	return out
 
 

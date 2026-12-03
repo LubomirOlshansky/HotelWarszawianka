@@ -5,3 +5,6 @@
 - fixed: Ivan's "+ hold" secret call could ring over a waiting rescue call
 - fixed: four context-button owners (START DRAG, ⬆ BIEG, PRZYSTAŃ, the Tapczan door) had no rank; every owner is ranked now and a check fails on an unranked one
 - fixed: dead nitro_pressed signal; stale "AUTO / HELI list" notes (the ZADANIA list)
+
+## Roadmap
+- ticked: none (a cleanup from F's side-quest and HUD review; no v1.0 checklist line)
