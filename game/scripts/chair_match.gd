@@ -347,7 +347,7 @@ func start(seed_value := 0, again := false) -> void:
 	cam_at = sim.pos[0]
 	var view := _view_m()
 	for i in 30:
-		cam_at = cam(cam_at, sim.pos[0], Vector2.ZERO, 0.1, _plate_box(), view, _shadows_m())
+		cam_at = cam(cam_at, sim.pos[0], Vector2.ZERO, 0.1, _plate_box(), view, _shadows_m(), sign_m(track))
 	_vz = zoom
 	_vc = cam_at
 	_races += 1
@@ -539,6 +539,11 @@ func _plate_box() -> Rect2:
 	return plate_box(track)
 
 
+## Track `id`'s bank sign in the camera's metres (Art.sign_box), which the camera keeps out of the band.
+static func sign_m(id: String) -> Rect2:
+	return Art.sign_box(Sim.track(id)["plate"])
+
+
 ## Track `id`'s floor plate's bounding box (m).
 static func plate_box(id: String) -> Rect2:
 	var plate: PackedVector2Array = Sim.track(id)["plate"]
@@ -587,9 +592,25 @@ static func item_rest(size_px: Vector2, pt_px: float) -> Vector2:
 ## velocity, eased at CAM_RATE; the chair kept MARGIN m inside the view; the view on the plate's box
 ## widened RUN_OFF m east and west and SKY_M m north (centred where the box is narrower than the view); and the chair and
 ## its point 1 s ahead moved up out of the thumb `shadows` (rects in view metres from its top left).
-static func cam(prev: Vector2, pos: Vector2, vel: Vector2, dt: float, plate: Rect2, view: Vector2, shadows: Array[Rect2]) -> Vector2:
+static func cam(prev: Vector2, pos: Vector2, vel: Vector2, dt: float, plate: Rect2, view: Vector2, shadows: Array[Rect2],
+		sign: Rect2 = Rect2()) -> Vector2:
 	var half := view * 0.5
-	var c := prev.lerp(pos + vel * LEAD, 1.0 - exp(-CAM_RATE * dt))
+	var aim := pos + vel * LEAD
+	# Pass 2: the bank's sign never sits in the HUD's band (under the place numeral): while it is in
+	# view across, the aim moves to the nearer of "the sign just under the band" and "the sign just over
+	# the view's top"; the lerp eases the change and the chair's margins below still win.
+	if sign.size.x > 0.0 and absf(aim.x - sign.get_center().x) < half.x + sign.size.x * 0.5 + 1.0:
+		var band := view.y * (BAND + 2.0) / H
+		var under := sign.position.y + half.y - band
+		var over := sign.end.y + half.y
+		# Only an exit the chair's own margins (below) allow: on the window straight that is "under".
+		var hi := pos.y + half.y - minf(TOP_M, half.y * 1.2)
+		var lo := pos.y - half.y + minf(MARGIN, half.y * 0.5)
+		var ok_u := under >= lo and under <= hi
+		var ok_o := over >= lo and over <= hi
+		if aim.y > under and aim.y < over and (ok_u or ok_o):
+			aim.y = under if ok_u and (not ok_o or aim.y - under < over - aim.y) else over
+	var c := prev.lerp(aim, 1.0 - exp(-CAM_RATE * dt))
 	# PR 2c (critique-2 item 12): SKY_M m past the plate's north edge too, so Wola is the window
 	# straight's backdrop and the HUD sits over the city, not over the track.
 	var lo := plate.position - Vector2(RUN_OFF, SKY_M)
@@ -724,7 +745,7 @@ func _process(dt: float) -> void:
 			_pad.queue_redraw()
 			_vp_mode(SubViewport.UPDATE_ONCE)
 			return
-	cam_at = cam(cam_at, sim.pos[0], sim.vel[0], dt, _plate_box(), _view_m(), _shadows_m())
+	cam_at = cam(cam_at, sim.pos[0], sim.vel[0], dt, _plate_box(), _view_m(), _shadows_m(), sign_m(track))
 	_view()
 	_people(dt)
 	_call_t -= dt

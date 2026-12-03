@@ -1665,22 +1665,28 @@ func _c13() -> void:
 			var ticks := 0
 			var good := 0
 			var under := 0
+			var signed := 0
+			var sign := Match.sign_m(track)
+			var band := view.y * Match.BAND / Match.H
 			while s.phase != Sim.DONE:
 				s.tick()
-				cam = Match.cam(cam, s.pos[0], s.vel[0], Sim.DT, box, view, shadows)
+				cam = Match.cam(cam, s.pos[0], s.vel[0], Sim.DT, box, view, shadows, Match.sign_m(track))
 				if s.phase == Sim.GRID or s.spd[0] < 1.0:
 					continue
 				ticks += 1
 				if Match.look_ahead(cam, s.pos[0], s.vel[0], view) >= 1.3:
 					good += 1
 				var tl := cam - view * 0.5
+				# The sign's panel under the HUD's band (pass 2: printed; the numeral must not cover it).
+				if sign.size.x > 0.0 and sign.intersects(Rect2(tl, Vector2(view.x, band))):
+					signed += 1
 				for q: Vector2 in [s.pos[0], s.pos[0] + s.vel[0]]:
 					var at := q - tl
 					for r in shadows:
 						if r.has_point(at):
 							under += 1
 			var share := good * 100.0 / maxf(ticks, 1)
-			print("chair_race: C13 %s at %s: look-ahead 1.3 s+ on %.0f %% of ticks; %d ticks with the chair or its next second under a thumb" % [track, size, share, under])
+			print("chair_race: C13 %s at %s: look-ahead 1.3 s+ on %.0f %% of ticks; %d ticks with the chair or its next second under a thumb; the sign under the band on %.1f %%" % [track, size, share, under, signed * 100.0 / maxf(ticks, 1)])
 			if under > 0:
 				_fail("C13: on the %s at %s the chair or its point 1 s ahead sat under a thumb %d tick(s)" % [track, size, under])
 			# B10: the tour's look-ahead fails under 95 %; the oval's is printed only.

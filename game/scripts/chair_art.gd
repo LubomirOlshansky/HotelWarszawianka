@@ -50,6 +50,9 @@ const META := "res://data/chair_art.json"
 ## The projection: depth into the room per px across, height per px across (true 3/4 x 1.25).
 const DEPTH := 0.75
 const HEIGHT := 0.8268
+## The bank's sign on the north wall: its foot over the floor and its height (m).
+const SIGN_LOW_M := 0.2
+const SIGN_H_M := 1.7
 ## The zoom the sheets were drawn at (px a metre across; pass 2: 30, the race's default).
 const BASE_Z := 30.0
 ## Pass 1's zoom: the room's hand-placed px sizes are in its px, times `u()` now.
@@ -385,20 +388,40 @@ func _quad(a: Vector2, u: Vector2, v: Vector2, col: Color) -> void:
 
 # --- the window walls ------------------------------------------------------------------------------
 
-func _walls(tr: Dictionary, words: Callable, night: bool) -> void:
-	if _ci == null:
-		return
-	var plate: PackedVector2Array = tr["plate"]
-	var wh := _h(WALL_M)
-	# The longest north face carries the sign's panel.
-	var sign_edge := -1
+## The plate's edge that carries the bank's sign: its longest north face (-1 for none).
+static func sign_edge_of(plate: PackedVector2Array) -> int:
+	var edge := -1
 	var best := 0.0
 	for i in plate.size():
 		var a := plate[i]
 		var b := plate[(i + 1) % plate.size()]
 		if absf(a.y - b.y) < 0.01 and a.distance_to(b) > best and _inward(plate, i).y > 0.5:
 			best = a.distance_to(b)
-			sign_edge = i
+			edge = i
+	return edge
+
+
+## Where the sign's panel and its spots show, in the camera's metres (x as the floor, y the floor's y
+## that projects to the same screen row): the camera keeps it out of the HUD's band (chair_match.cam).
+static func sign_box(plate: PackedVector2Array) -> Rect2:
+	var i := sign_edge_of(plate)
+	if i < 0:
+		return Rect2()
+	var a := plate[i]
+	var b := plate[(i + 1) % plate.size()]
+	var half := minf(4.5, a.distance_to(b) * 0.2)
+	var k := HEIGHT / DEPTH
+	var top := a.y - (SIGN_LOW_M + SIGN_H_M) * k - 0.3
+	return Rect2((a.x + b.x) * 0.5 - half, top, half * 2.0, a.y - SIGN_LOW_M * k - top)
+
+
+func _walls(tr: Dictionary, words: Callable, night: bool) -> void:
+	if _ci == null:
+		return
+	var plate: PackedVector2Array = tr["plate"]
+	var wh := _h(WALL_M)
+	# The longest north face carries the sign's panel.
+	var sign_edge := sign_edge_of(plate)
 	for i in plate.size():
 		var a := plate[i]
 		var b := plate[(i + 1) % plate.size()]
@@ -463,8 +486,8 @@ func _bank_sign(a: Vector2, b: Vector2, words: Callable, night: bool) -> void:
 	var half := minf(4.5, a.distance_to(b) * 0.2)
 	var pa := _m(mid - Vector2(half, 0))
 	var pb := _m(mid + Vector2(half, 0))
-	var y0 := pa.y - _h(0.2)
-	var ph := _h(1.7)
+	var y0 := pa.y - _h(SIGN_LOW_M)
+	var ph := _h(SIGN_H_M)
 	var top := y0 - ph
 	var w := pb.x - pa.x
 	_pen.rect(pa.x, top, w, ph, Kit.WOOD_D)
