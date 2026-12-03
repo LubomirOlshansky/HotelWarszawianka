@@ -1234,12 +1234,23 @@ func _dg() -> void:
 				s.tick()
 			var d := s.digest().md5_text()
 			if not on and DIGEST_2A.has(key) and d != str(DIGEST_2A[key]):
-				_fail("DG: %s with items and hazards off is not 2a's race (%s)" % [key, d])
+				_dg_miss("DG: %s with items and hazards off is not 2a's race (%s)" % [key, d])
 			if on:
 				line.append("%s %s" % [key, d])
 				if str(DIGEST_2B[key]) != "" and d != str(DIGEST_2B[key]):
-					_fail("DG: %s with items and hazards on moved (%s, held %s): the sim or its data changed" % [key, d, DIGEST_2B[key]])
+					_dg_miss("DG: %s with items and hazards on moved (%s, held %s): the sim or its data changed" % [key, d, DIGEST_2B[key]])
 	print("chair_race: DG items and hazards off: 2a's ETAT race to the bit; on (held for 2c): %s" % ", ".join(line))
+
+
+## A digest is the race to the last bit of a float, so it holds only on the machine that took it: the
+## CI runner's libm rounds sin and cos differently from the cloud box's (2026-12-03, #1306: all four
+## digests moved on CI, every band passed). The gate (`--full`, run where the digests were taken)
+## fails on a miss; the quick run in CI only warns.
+func _dg_miss(msg: String) -> void:
+	if full:
+		_fail(msg)
+	else:
+		_warn(msg + " (a digest is per machine; the --full gate holds it)")
 
 
 # ---- RB: no rubber band ----
