@@ -2485,6 +2485,45 @@ func _build_plac_masts(_site: Dictionary) -> void:
 		_a = Vector2(1.0, 0.0)
 		_b = Vector2(0.0, 1.0)
 		_collide(_rect(0.0, 0.0, 0.3, 0.3))
+	_plac_lawn_edge()
+
+
+## The masts' merged mesh also carries the chamfer at the lawn side of the paving border.
+func _plac_lawn_edge() -> void:
+	# Plan coordinates match plac_at() in ground.gdshader. Extra points follow terrain breaks.
+	var east := Vector2(0.969445, -0.245307)
+	var south := Vector2(-east.y, east.x)
+	var origin := Vector2(-800.0, -790.0)
+	var stone := Color("#8a8b86")
+	var runs: Array[PackedVector2Array] = [
+		PackedVector2Array([Vector2(-79, -14.4), Vector2(-53.4, -14.4), Vector2(-44.5, -14.4),
+			Vector2(-26, -14.4), Vector2(-26, -28.4), Vector2(-26, -36.3), Vector2(-26, -44.3),
+			Vector2(-15.6, -44.3), Vector2(-10, -44.3), Vector2(-10, -53.6)]),
+		PackedVector2Array([Vector2(5.6, -53.6), Vector2(69.6, -53.6)]),
+		PackedVector2Array([Vector2(69.1, 63.3), Vector2(38.2, 63.3), Vector2(5.2, 63.3)]),
+		PackedVector2Array([Vector2(-10, 63.3), Vector2(-10, 53.2), Vector2(-19.3, 53.2),
+			Vector2(-26, 53.2), Vector2(-26, 41.2), Vector2(-26, 23.1), Vector2(-40.1, 23.1),
+			Vector2(-61.3, 23.1), Vector2(-79, 23.1)]),
+	]
+	var saved_roof := _no_roof
+	_no_roof = true
+	for run: PackedVector2Array in runs:
+		var top := PackedVector3Array()
+		var foot := PackedVector3Array()
+		for i in run.size():
+			var p := run[i]
+			var incoming := (p - run[maxi(i - 1, 0)]).normalized()
+			var outgoing := (run[mini(i + 1, run.size() - 1)] - p).normalized()
+			# Right-angle mitres use both outside normals. Straight segments share one.
+			var d := (incoming + outgoing) / maxf(1.0, 1.0 + incoming.dot(outgoing))
+			var a := origin + east * p.x + south * p.y
+			var b := a + (east * d.y - south * d.x) * 0.22
+			top.append(Vector3(a.x, map.terrain_height(a.x, a.y) + 0.10, a.y))
+			foot.append(Vector3(b.x, map.terrain_height(b.x, b.y) - 0.06, b.y))
+		for i in run.size() - 1:
+			var normal := (top[i + 1] - top[i]).cross(foot[i] - top[i]).normalized()
+			_quad(top[i], top[i + 1], foot[i + 1], foot[i], normal, stone)
+	_no_roof = saved_roof
 
 
 # --- Plac Centralny (F's photos, 2026-11-05; the tribune and the field's place, 2026-11-08) ---------

@@ -63,3 +63,50 @@ arches, the masts' light pools, the guard). Out of this ground step.
    plac site's merged mesh (no collider, no new material or draw call).
 5. Checks: verify set, the grey-box frame and a close frame at the driving camera, day and night,
    runtime and `--prebuilt`, before and after; bench before/after (shader cost in the square only).
+
+### Build measurements (2026-12-03)
+
+The 1600 × 1600 top view was registered with a weighted similarity fit. Image coordinates
+increase east and south from the top left. Subtract (800, 800), rotate by **−0.216°**, scale by
+**0.24788 m/px** (4.034 px/m), and add **(−800.175, −789.315) m**. The weighted RMS residual is
+1.12 m. The Metropolitan facade feet carry 0.35 weight each because the facade obscures the
+exact footprint corners in the nearly vertical view. The other ties carry unit weight.
+
+| Control | Image (px) | Game (x, z), m |
+| --- | --- | --- |
+| West kerb 1713, bend into straight | (1074, 492) | (−732.99, −867.38) |
+| West kerbs 1713 / 6710, shared point | (1138, 753) | (−716.70, −801.32) |
+| West kerb 6710, south bend | (1204, 997) | (−700.70, −740.32) |
+| East kerb 5038, north end | (1108, 397) | (−723.06, −889.80) |
+| Tomb, centre of the site | (533, 881) | GROB (−865.75, −768.70) |
+| Metropolitan, west of entrance | (737, 399) | (−817.20, −887.60) |
+| Metropolitan, south facade at entrance | (805, 411) | (−798.60, −884.00) |
+
+The paving lines fit within about 0.5 m of a field frame at **−14.2°** from game +x towards
++z (14.2° north of east), with origin (−800, −790). Its unit vectors are
+`u = (0.969445, −0.245307)` and `v = (0.245307, 0.969445)`. The rects overlap at the
+arms so the border runs only around the perimeter.
+
+| Field rectangle | u min … max (m) | v min … max (m) |
+| --- | --- | --- |
+| East body and north/south arms | −10 … 81.5 | −53.6 … 63.3 |
+| Shoulders | −26 … 81.5 | −44.3 … 53.2 |
+| Tomb arm | −79 … 81.5 | −14.4 … 23.1 |
+
+The registered walk mouths measure about 15.5 m across. The shader follows those mouths and
+the mapped plaza and lawn edges. The north walk steps out into the Metropolitan corner and
+the south walk ends on the skewed Królewska pavement. The east promenade joins the mapped
+kerbs. The lawn edge follows four runs in the mast mesh, with terrain samples at 20 intervals.
+Its chamfer is 0.22 m wide and about 8 cm above the mapped grass at the crest. It uses 40
+triangles and the site's stone material. The runtime city grew by 120 vertices to 3,696,701
+and reported 10,919 instances in both runs. The shader takes effect in existing prebuilt
+sectors. A sector rebuild is required to ship the mesh.
+
+The southeast lawn (area 160) starts roughly 9.4 m south of the field in the map. The shader
+fills that gap and the smaller seams against park area 1 and lawn 161. A map override should
+extend area 160's north boundary to the field at v = 63.3, snap areas 1 and 161 to the outline,
+and add the north walk and missing south walk polygons. The override should join paving
+surfaces 563–565, 581 and 582 and plaza area 10719 at their existing shared edges. Replace the
+inferred widths or realign the internal segments of paths 4528–4531, 4536, 4666 and 19269 when
+walkway geometry or pedestrian routing needs to match the new surfaces. Area 1016 lies across
+the east road and keeps its mapped edge.
