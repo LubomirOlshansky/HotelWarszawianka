@@ -113,6 +113,10 @@ drops. Footways, stairs and sunken edges are not walked per PR (their drops are 
 in the nightly with a stair join, report only. Lanes and corridors run per PR from the index, as
 `check_height_threads` does; if they pass 5 minutes in CI they move to their own shard.
 
+**Baseline policy** (audit, 2026-12-03): the baseline is re-recorded on the actual main right before a
+merge (`-- --record` on the merged tree, its sha in the PR). Any map PR that moves a baseline cell
+re-records it and says why in its PR; a new cell or a worse one fails `walk` otherwise.
+
 ### 4.2 Save every height store, freeze the reads (kinds D and E)
 
 - `_sunk`, `_sunk_box`, the cut's deck cells and landings, `_deck_cells`, `_deck_feet`, `_deck_joints`,
@@ -144,6 +148,29 @@ and the road drape read the tag instead of guessing the highest level. LEVEL goe
 Phase 1's PRs: (1) the walk check and its baseline, (2) saved and frozen stores, (3) seams and the
 `STRIP` delete, (4) level tags on roads and paths. None changes how the city looks; (3) changes the
 car's height only where the walk check lists a fall.
+
+### 4.5 After Astra's review and the first run (2026-12-03)
+
+A second critique (Codex Astra) and PR 1's first run changed these details:
+
+- **The walk check** reports two more kinds: HIDDEN (a fall the height without `STRIP` has and the
+  carried `drive_height` hides: what PR 3 must close before `STRIP` goes) and SAG (traffic's 8 m
+  centreline samples off its own lane's surface; LEVEL is now only a different level, over 0.5 m),
+  and walks named probes at the old crash points both ways. Main's baseline: FALL 2, HIDDEN 1,390
+  (333 cells, Most Łazienkowski up to 18 m), LEVEL 60 (4 cells), CROSS 4, HOLE 20,190, SAG 31,136,
+  PATHS 0. Both paths in about 85 s.
+- **PR 2**: `_deck_any` is saved with `_deck_cells` (else the phone's car loses the decks over it);
+  `_rail_state` keeps hydrating `_cut` and `_yard`; `ready_prebuilt` keeps setting `data` and the
+  roadworks; `_fine_index` sets its ready flag only after its tables are full; `restore_heights` goes
+  only with PATHS = 0 and probes at the cut, the platforms, the sunken floors and the tunnels.
+- **PR 3**: a seam is **height only**: it is never drawn and never gets a parapet, guard or collider
+  (an ordinary deck piece would grow walls inside a bridge). Seams are made from the final pieces
+  (after every Python pass and Godot's footbridge lifts) and need support on both sides at the car's
+  level, as `STRIP` does, so two separate ramps are never joined across open air. Each fallback
+  (`STRIP`, `FILL_SEAM`, `DECK_JOINT_SLACK`) goes only when its own HIDDEN and PROBE cells are 0, and
+  colliders at each repaired place are compared before and after.
+- **PR 4**: LEVEL compares the player's height with the lane's own surface, so cross-slope is SAG, not
+  a wrong level.
 
 ## 5. Phase 2: decided after phase 1, with numbers
 
