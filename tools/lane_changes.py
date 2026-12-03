@@ -424,18 +424,21 @@ def apply(out, listing=None, force=False):
 def check(out):
     edges, G, outs, rev = ll.build(out)
     found = abrupt(edges, G, outs, rev)
-    # PT-63 (2026-12-03): links between two access lanes (bake_osm GRAPH_SERVICE: the stadium gate's,
-    # the port's, Zaruskiego) follow the narrow real service ways and are not ratcheted, as road_truth.py
-    # leaves them out; they are listed.
+    # PT-63 (2026-12-03): links whose both ends are access lanes (k "service", lane_graph.gd e_access:
+    # bake_osm GRAPH_SERVICE, the stadium gate's, the port's and Zaruskiego's ways) are listed and counted
+    # apart, not ratcheted, as road_truth.py leaves them out: quiet access lanes with no town traffic
+    # (traffic.gd never spawns there), following the narrow real service ways (Zaruskiego: 0.88 m aside
+    # over about 3 m, three links at the time). Nothing else is left out.
     access = [x for x in found if edges[x[0]].get("k") == "service" and edges[x[1]].get("k") == "service"]
     for i, f, shift, span in access:
         print("lane_changes: access lane %s %d -> %d: %.2f m aside over %.1f m (not counted)" % (edges[i].get("name") or "service", i, f, shift, span))
     n = len(found) - len(access)
     if n > CHECK_ABRUPT:
-        print("lane_changes: %d continuation links move a lane over steeper than 1:%.0f (ratchet %d)" % (n, RATE, CHECK_ABRUPT))
+        print("lane_changes: %d continuation links move a lane over steeper than 1:%.0f (ratchet %d; %d between access lanes not counted)"
+              % (n, RATE, CHECK_ABRUPT, len(access)))
         return 1
-    print("lane_changes: OK (%d abrupt continuation links, ratchet %d%s)" % (
-        n, CHECK_ABRUPT, "" if int(out.get(KEY, 0)) >= VERSION else "; the pass is parked, TD-27"))
+    print("lane_changes: OK (%d abrupt continuation links, ratchet %d; %d between access lanes not counted%s)" % (
+        n, CHECK_ABRUPT, len(access), "" if int(out.get(KEY, 0)) >= VERSION else "; the pass is parked, TD-27"))
     return 0
 
 
