@@ -428,6 +428,8 @@ func _resume() -> void:
 	b.story_cut = a.story_cut  # the director wires its own (from the wallet); the made-up save's here
 	b.story_mark = a.story_mark
 	b.free_now = func() -> bool: return free[0]
+	var said: Array = []
+	b.on_call = func(choice: String) -> void: said.append(choice)
 	_expect(not d.my_turn(other), "while a chapter waits to resume, no other caller rings (Wiktor's cinema call)")
 	free[0] = true
 	var t := 0.0
@@ -436,7 +438,8 @@ func _resume() -> void:
 		t += STEP
 	_expect(b.phase == Activity.Phase.RUN and b.begun > 0, "a chapter cut short starts again by itself (%.1f s after free)" % t)
 	_expect(t >= Activity.RESUME_SETTLE - 0.1, "after the settle (%.1f s)" % t)
-	_expect(not hud.card.contains("DZWONI"), "no call card for the resume ('%s')" % hud.card)
+	_expect(not hud.card_showing(), "no call card left up by the resume ('%s')" % hud.card)
+	_expect(said == ["taken"], "the resume took the real accept path: the call taken, then the offer (%s)" % [said])
 	_expect(not b.resume_due, "resumed: nothing pending")
 	b.drop(true)
 	_expect(not QuestBook.cut_short(intro, "padel"), "the resumed run dropped with the ✕ clears the mark: no resume next time (%s)" % [intro])

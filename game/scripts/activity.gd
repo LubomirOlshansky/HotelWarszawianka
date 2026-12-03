@@ -450,7 +450,8 @@ func _idle_tick(dt: float) -> void:
 
 
 ## A pending resume (`resume_due`): free on the ground RESUME_SETTLE s and its turn, the run starts
-## as if its call were taken (no call, no card); past RESUME_GIVE_UP s, the early call back instead.
+## as if its call were taken (the call and the offer accepted in the same frame, never drawn); past
+## RESUME_GIVE_UP s, the early call back instead.
 func _resume_tick(dt: float) -> void:
 	if not cut_short():  # finished or cleared meanwhile
 		resume_due = false
@@ -468,11 +469,16 @@ func _resume_tick(dt: float) -> void:
 	if _resume_free < RESUME_SETTLE:
 		return
 	resume_due = false
-	if _offer_card().is_empty():  # nowhere to meet now: the call back as before
+	# The real accept path, the player's two taps: the call (`ring`, a subclass's own setup and
+	# preconditions), "taken", the offer (`_offer`, `_offer_card`), its first button (`start`). So
+	# a resume marks, pays and starts exactly as a taken call does, all in this frame.
+	if not ring():  # not possible now (a subclass's precondition): the call back as before
 		_next_call = minf(_next_call, _session + RESUME_AT.x)
 		return
 	_log("resumed by itself")
-	start()
+	card_pressed(0)
+	if phase == Phase.OFFER:
+		card_pressed(0)
 	if phase == Phase.RUN and hud != null:
 		var back := QuestBook.words("resumed")
 		hud.toast(str(back[0]), str(back[1]))
