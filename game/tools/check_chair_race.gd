@@ -128,6 +128,8 @@ var seeds := SEEDS_QUICK
 var full := false
 var only := PackedStringArray()
 var _problems := 0
+## The first problem, repeated on the last line: CI keeps only verify.sh's row, which shows that line.
+var _first_problem := ""
 var _warns: PackedStringArray = []
 ## Lap alone of each script (B1), and the table's rows for the doc.
 var _solo := {}
@@ -135,6 +137,8 @@ var _solo := {}
 
 func _fail(msg: String) -> void:
 	_problems += 1
+	if _first_problem.is_empty():
+		_first_problem = msg
 	print("chair_race: PROBLEM " + msg)
 
 
@@ -180,7 +184,7 @@ func _go() -> void:
 		print("chair_race: OK")
 		quit(0)
 	else:
-		print("chair_race: %d problem(s)" % _problems)
+		print("chair_race: %d problem(s), the first: %s" % [_problems, _first_problem])
 		quit(1)
 
 
