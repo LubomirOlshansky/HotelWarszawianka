@@ -6,91 +6,153 @@
 <style>
 /* VOICE work: a model archive for one person picking the next build
    IDEA the city planner's plan table: the map is the index, each model sits on its plot
-   PICTURE the city map with every place coloured by status, and the model turning in 3D beside it
-   COLOUR night-city ground #0f1318, ink #e9edf2, green done, amber planned, blue in PR
+   PICTURE what to build next on top, the city map coloured by status or approach, the model turning in 3D beside it
+   COLOUR night-city ground #0f1318, ink #e9edf2, green done, orange planned, blue in PR, yellow accent
    TYPE Space Grotesk 600 + Inter
-   LAYOUT laptop: map left, list right, model sheet over the map; phone: title, map, filters, list, model sheet full screen */
+   LAYOUT laptop: next-up strip, map left, list right, model sheet over the map; phone: next-up, List/Map tabs, model sheet full screen */
 :root{color-scheme:dark;--bg:#0f1318;--panel:#161b22;--panel2:#1d232c;--ink:#e9edf2;--mut:#98a2b0;--line:#2a313b;--acc:#f1c40f}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
 h1,h2,h3{font-family:"Space Grotesk",Inter,system-ui,sans-serif;font-weight:600;letter-spacing:-.02em;margin:0}
-header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;padding:14px max(2vw,16px,env(safe-area-inset-left,0px)) 10px;border-bottom:1px solid var(--line)}
-h1{font-size:clamp(24px,3vw,34px);line-height:1.05}
+.gut{padding-left:max(16px,2vw,env(safe-area-inset-left,0px));padding-right:max(16px,2vw,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;gap:6px 28px;align-items:end;padding-top:12px;padding-bottom:8px}
+h1{font-size:clamp(22px,2.6vw,30px);line-height:1.05}
 .sub{color:var(--mut);font-size:13px}
-#totals{display:flex;flex-wrap:wrap;gap:6px 18px;flex:1 1 420px}
-.tot{white-space:nowrap}.tot b{font:600 22px "Space Grotesk",Inter,sans-serif;margin-right:4px}
-.bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);flex-basis:100%}.bar i{display:block}
-.wrap{display:grid;grid-template-columns:minmax(0,1fr) 400px;height:calc(100% - 92px);min-height:520px}
+#prog{display:flex;flex-wrap:wrap;gap:4px 22px;flex:1 1 380px;align-items:baseline}
+.pg{white-space:nowrap;font-size:13px;color:var(--mut)}.pg b{font:600 20px "Space Grotesk",Inter,sans-serif;color:var(--ink);margin-right:3px}
+.bar{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--line);flex-basis:100%}.bar i{display:block}
+#nextbox{border-bottom:1px solid var(--line);padding-bottom:10px}
+.strip-h{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.strip-h button{min-height:32px;padding:4px 10px;font-size:13px}
+#strip{display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
+.card{flex:0 0 250px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--c,#888);border-radius:8px;padding:7px 10px;cursor:pointer;text-align:left;font:inherit;color:inherit;min-height:0;display:block}
+.card:hover{background:var(--panel2)}
+.card .nm{font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .nx{font-size:13px;color:var(--mut);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tabs{display:none}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 420px;flex:1;min-height:480px}
 #mapbox{position:relative;background:#0b0e12;overflow:hidden}
 #cv{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
-#legend{position:absolute;left:12px;bottom:12px;background:#161b22e6;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 12px;max-width:calc(100% - 24px)}
+#legend{position:absolute;left:12px;bottom:12px;background:#161b22e6;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;display:flex;flex-wrap:wrap;gap:2px 12px;max-width:min(560px,calc(100% - 24px))}
+#maptools{position:absolute;left:12px;top:12px;display:flex;gap:6px;align-items:center;background:#161b22e6;border:1px solid var(--line);border-radius:8px;padding:4px 6px}
+#maptools select{width:auto;padding:4px 6px;font-size:14px}
+#pick{position:absolute;z-index:4;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px;display:grid;min-width:200px;max-width:280px;box-shadow:0 6px 24px #0008}
+#pick[hidden]{display:none}
+#pick button{text-align:left;border:0;background:none;min-height:36px;padding:4px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pick button:hover{background:var(--panel2)}
 #side{display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--panel);min-height:0}
-.filters{padding:12px 16px;border-bottom:1px solid var(--line);display:grid;gap:8px}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:14px;padding:4px 10px;font:500 13px Inter,sans-serif;cursor:pointer;min-height:30px}
-.chip.off{opacity:.38}.chip:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
-input,select{font:16px Inter,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%}
+#fbox{border-bottom:1px solid var(--line)}
+#fbox summary{padding:8px 16px;cursor:pointer;color:var(--mut);font-size:13px;list-style:none}
+#fbox summary::-webkit-details-marker{display:none}
+#fbox summary::before{content:"▸ "}#fbox[open] summary::before{content:"▾ "}
+.filters{padding:0 16px 10px;display:grid;gap:7px}
+.fl{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:-3px}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:16px;padding:3px 10px;font:500 13px Inter,sans-serif;cursor:pointer;min-height:32px}
+.chip.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.chip.dim{opacity:.4}
+.chip:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;flex:none}
+input,select{font:16px Inter,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 9px;width:100%}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#count{font-size:13px;color:var(--mut)}
+#qbox{padding:10px 16px 4px;display:grid;gap:6px}
+#count{font-size:13px;color:var(--mut);display:flex;justify-content:space-between;gap:8px}
+#count a{color:var(--acc);cursor:pointer}
 #list{overflow:auto;flex:1;min-height:200px}
-.item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;padding:8px 16px;border-bottom:1px solid var(--line);cursor:pointer;align-items:baseline}
+.item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:1px 10px;padding:8px 16px;border-bottom:1px solid var(--line);cursor:pointer;align-items:baseline}
 .item:hover,.item.sel{background:#ffffff10}
 .item .nm{font-weight:600;overflow-wrap:anywhere}.item .meta{grid-column:2/4;color:var(--mut);font-size:13px}
+.item .nx{grid-column:2/4;font-size:13px;color:#d6c07a}
 .pri{font:600 12px "Space Grotesk",sans-serif;border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.pri.P1{border-color:#e74c3c;color:#ff8a7a}.pri.P2{border-color:#e67e22;color:#f5b06b}
 .cube{font-size:12px;color:var(--acc);white-space:nowrap}
+.sect{padding:10px 16px 4px;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--line)}
 #more{margin:10px 16px 16px;width:calc(100% - 32px)}
-button{font:500 14px Inter,sans-serif;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:40px}
+button{font:500 14px Inter,sans-serif;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;min-height:40px}
 button.on{background:var(--acc);color:#111;border-color:var(--acc)}
-#sheet{position:absolute;top:12px;right:12px;bottom:12px;width:min(560px,calc(100% - 24px));background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
+#sheet{position:absolute;top:12px;right:12px;bottom:12px;width:min(580px,calc(100% - 24px));background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;overflow:hidden;z-index:3}
 #sheet[hidden]{display:none!important}
-.sh-head{display:flex;gap:10px;align-items:start;padding:12px 14px 8px}
+.sh-head{display:flex;gap:10px;align-items:start;padding:12px 14px 4px}
 .sh-head h2{font-size:22px;line-height:1.1;flex:1}
-#view{position:relative;flex:1;min-height:260px;background:#cfe0ee}
+#sh-sub{padding:0 14px 6px;font-size:14px;color:var(--mut)}
+#sh-next{margin:0 14px 8px;padding:6px 10px;border-radius:6px;background:#f1c40f1a;border:1px solid #f1c40f55;font-size:14px}
+#sh-next[hidden]{display:none}
+#view{position:relative;flex:1;min-height:250px;background:#cfe0ee}
+#sheet.no3d #view,#sheet.no3d .ctrl{display:none}
 #view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #vmsg{position:absolute;inset:0;display:grid;place-items:center;color:#334;font-size:14px;text-align:center;padding:20px;pointer-events:none}
-.ctrl{display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px;border-top:1px solid var(--line);align-items:center}
-.ctrl input[type=range]{width:120px;accent-color:var(--acc);padding:0}
-#info{padding:8px 14px 14px;font-size:14px;max-height:34%;overflow:auto}
+#vtag{position:absolute;left:8px;bottom:6px;font-size:12px;color:#334;pointer-events:none}
+.ctrl{display:flex;flex-wrap:wrap;gap:6px;padding:6px 14px;border-top:1px solid var(--line);align-items:center}
+.ctrl button{min-height:36px;padding:4px 10px;font-size:13px}
+.ctrl .grp{display:flex;gap:4px}
+.ctrl label{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mut)}
+.ctrl input[type=range]{width:140px;accent-color:var(--acc);padding:0}
+#info{padding:8px 14px 14px;font-size:14px;max-height:36%;overflow:auto}
+#sheet.no3d #info{max-height:none;flex:1}
+#sheet.no3d{bottom:auto;max-height:calc(100% - 24px)}
 #info dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 12px;margin:0}
 #info dt{color:var(--mut)}#info dd{margin:0;overflow-wrap:anywhere}
 #info a{color:var(--acc)}
 .tag{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:0 6px;margin:0 4px 3px 0;font-size:13px}
 @media (max-width:900px){
- .wrap{grid-template-columns:1fr;height:auto}
- #mapbox{height:52vh;min-height:320px}
+ body{display:block;height:auto}
+ .card{flex-basis:220px}
+ .tabs{display:flex;gap:0;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2;background:var(--bg)}
+ .tabs button{flex:1;border:0;border-radius:0;background:none;border-bottom:3px solid transparent;min-height:44px}
+ .tabs button.on{color:var(--ink);background:none;border-bottom-color:var(--acc)}
+ .wrap{display:block;min-height:0}
+ #mapbox{height:calc(100vh - 44px);height:calc(100dvh - 44px);min-height:360px}
  #side{border-left:0}
- #list{max-height:none;overflow:visible}
- #sheet{position:fixed;inset:0;width:auto;border-radius:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+ #list{overflow:visible}
+ body.tab-list #mapbox{height:0;min-height:0}
+ body.tab-map #side{display:none}
+ #sheet{position:fixed;inset:0;width:auto;border-radius:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);z-index:6}
+ .ctrl input[type=range]{width:110px}
+ #sheet.no3d{bottom:0;max-height:none}
+ #maptools{top:8px;left:8px}
+ #legend{left:8px;bottom:8px;font-size:12px}
 }
 </style></head><body>
-<header>
+<header class="gut">
  <div><h1>Around Warsaw models</h1><div class="sub" id="gen">Every place we have modelled, are modelling or plan to.</div></div>
- <div id="totals"></div>
+ <div id="prog"></div>
 </header>
+<section id="nextbox" class="gut" aria-label="What to build next">
+ <div class="strip-h"><h3 style="font-size:15px;margin-right:6px">What next</h3><button data-strip="next" class="on">Next up</button><button data-strip="flight">In flight</button></div>
+ <div id="strip"></div>
+</section>
+<nav class="tabs" aria-label="View"><button data-tab="list" class="on">List</button><button data-tab="map">Map</button></nav>
 <div class="wrap">
- <div id="mapbox"><canvas id="cv" aria-label="City map of the models"></canvas><div id="legend"></div>
+ <div id="mapbox"><canvas id="cv" aria-label="City map of the models"></canvas>
+  <div id="maptools"><span class="sub">Colour</span><select id="colby" aria-label="Colour the map by"><option value="status">by status</option><option value="appr">by approach</option><option value="pri">by priority</option></select></div>
+  <div id="legend"></div><div id="pick" hidden></div>
   <section id="sheet" hidden aria-label="Model">
    <div class="sh-head"><h2 id="sh-name"></h2><button id="close" aria-label="Close">Close</button></div>
-   <div id="view"><div id="vmsg"></div></div>
+   <div id="sh-sub"></div>
+   <div id="sh-next" hidden></div>
+   <div id="view"><div id="vmsg"></div><div id="vtag"></div></div>
    <div class="ctrl" id="ctrl">
-    <button data-t="day" class="on">Day</button><button data-t="dusk">Dusk</button><button data-t="night">Night</button>
-    <label class="sub">Sun <input type="range" id="sun" min="0" max="360" value="210"></label>
-    <button id="spin">Spin</button>
+    <div class="grp"><button data-t="13" class="on">Day</button><button data-t="15.5">Dusk</button><button data-t="22">Night</button></div>
+    <label>Time <input type="range" id="time" min="0" max="24" step="0.1" value="13" aria-label="Time of day"><span id="tlab">13:00</span></label>
+    <div class="grp"><button data-v="iso">3/4</button><button data-v="front">Front</button><button data-v="top">Top</button></div>
+    <button id="spin">Spin</button><button id="scale" title="A person, a car and a tram beside the model">Scale</button><button id="pin" title="Keep this model beside the next one you open">Pin</button>
    </div>
    <div id="info"></div>
   </section>
  </div>
  <aside id="side">
-  <div class="filters">
-   <input id="q" placeholder="Search a place, key or district" aria-label="Search">
-   <div class="chips" id="stchips"></div>
-   <div class="chips" id="kchips"></div>
-   <div class="row2"><select id="dist" aria-label="District"></select><select id="pri" aria-label="Priority"><option value="">All priorities</option><option>P1</option><option>P2</option><option>P3</option><option>P4</option></select></div>
-   <div class="row2"><select id="sort" aria-label="Sort"><option value="pri">Sort: priority</option><option value="name">Sort: name</option><option value="tris">Sort: triangles</option></select><label class="sub" style="align-self:center"><input type="checkbox" id="only3d" style="width:auto"> with a 3D model</label></div>
-   <div id="count"></div>
-  </div>
+  <div id="qbox"><input id="q" placeholder="Search a place, key or district" aria-label="Search"><div id="count"></div></div>
+  <details id="fbox"><summary id="fsum">Filters</summary>
+   <div class="filters">
+    <div class="fl">Status</div><div class="chips" data-g="st"></div>
+    <div class="fl">Build kind</div><div class="chips" data-g="k"></div>
+    <div class="fl">Approach</div><div class="chips" data-g="ap"></div>
+    <div class="fl">Lane</div><div class="chips" data-g="ln"></div>
+    <div class="row2"><select id="dist" aria-label="District"></select><select id="pri" aria-label="Priority"><option value="">All priorities</option><option>P1</option><option>P2</option><option>P3</option><option>P4</option></select></div>
+    <div class="row2"><select id="sort" aria-label="Sort"><option value="pri">Sort: what next</option><option value="dist">Sort: district</option><option value="name">Sort: name</option><option value="tris">Sort: triangles</option></select><label class="sub" style="align-self:center;display:flex;gap:6px;align-items:center"><input type="checkbox" id="only3d" style="width:auto"> with a 3D model</label></div>
+   </div>
+  </details>
   <div id="list"></div>
  </aside>
 </div>
@@ -99,58 +161,107 @@ button.on{background:var(--acc);color:#111;border-color:var(--acc)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 {
+document.body.classList.add('tab-list');
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let D=null,ST={},rows=[],sel=null,shown=200;
-const on={st:new Set(),k:new Set()};
-const KS={model:'Bespoke',tower:'Tower',skin:'Skin',front:'Photo front',quiet:'Garden',coded:'Inside',listed:'Listed',place:'Not built'};
-const ST_ORDER=['done','partial','in_pr','in_progress','planned','parked','skipped'];
+let D=null,ST={},rows=[],sel=null,shown=150,strip='next';
+const F={st:'',k:'',ap:'',ln:null};
+const KS={model:'Bespoke',tower:'Tower',skin:'Skin',front:'Photo front',quiet:'Garden',coded:'Inside another',listed:'Listed',place:'Not built'};
+const AP={tiles:['From 3D Tiles spec','#4fc3f7'],photo:['From photo spec','#ba68c8'],code:['Coded, no spec','#90a4ae'],skin:['LoD2 skin','#a1887f'],front:['Photo fronts','#ffb74d'],none:['Not built','#e57373']};
+const PC={P1:'#e74c3c',P2:'#e67e22',P3:'#3d8bfd',P4:'#6b7480'};
+const ST_ORDER=['done','partial','in_pr','in_progress','refit','planned','parked','skipped'];
+const OPEN=new Set(['planned','refit','partial']),FLIGHT=new Set(['in_pr','in_progress']);
+const phone=()=>matchMedia('(max-width:900px)').matches;
 $('gen').textContent='Loading the tracker…';
 fetch('data.json').then(r=>r.json()).then(d=>{D=d;init()}).catch(e=>{$('gen').textContent='Could not load data.json ('+e.message+').'});
 
+const appr=r=>r.spec_kind==='3dtiles'?'tiles':r.spec_kind==='photo'?'photo':r.kind==='skin'?'skin':r.kind==='front'?'front':(r.status==='done'||r.status==='partial'||r.status==='refit')&&r.kind!=='place'?'code':'none';
+const colour=r=>{const c=$('colby').value;return c==='appr'?AP[r.ap][1]:c==='pri'?PC[r.priority]:ST[r.status].color};
+const isOpen=r=>OPEN.has(r.status),busy=r=>isOpen(r)||FLIGHT.has(r.status);
+
 function init(){
  D.status.forEach(s=>ST[s[0]]={label:s[1],color:s[2]});
- rows=D.rows.map((r,i)=>Object.assign(r,{i,m:(r.glb||[]).reduce((a,k)=>a+(D.models[k]?D.models[k].tris:0),0)}));
- ST_ORDER.forEach(s=>on.st.add(s));Object.keys(KS).forEach(k=>on.k.add(k));
+ rows=D.rows.map((r,i)=>Object.assign(r,{i,ap:appr(r),lane:r.lane||'',m:(r.glb||[]).reduce((a,k)=>a+(D.models[k]?D.models[k].tris:0),0)}));
+ // Progress by priority: how much of each tier the game builds.
  const n=rows.length,by={};rows.forEach(r=>by[r.status]=(by[r.status]||0)+1);
- $('totals').innerHTML=ST_ORDER.filter(s=>by[s]).map(s=>'<span class="tot"><b>'+by[s]+'</b><span class="dot" style="background:'+ST[s].color+'"></span>'+esc(ST[s].label)+'</span>').join('')
-  +'<span class="tot"><b>'+D.blocks.length+'</b>street blocks</span><div class="bar">'+ST_ORDER.filter(s=>by[s]).map(s=>'<i style="width:'+(by[s]/n*100)+'%;background:'+ST[s].color+'"></i>').join('')+'</div>';
- $('gen').textContent=n+' places, '+Object.keys(D.models).length+' with a 3D model. Tap a dot or a row.';
- $('stchips').innerHTML=ST_ORDER.filter(s=>by[s]).map(s=>'<button class="chip" data-s="'+s+'"><span class="dot" style="background:'+ST[s].color+'"></span>'+esc(ST[s].label)+'</button>').join('');
- const kc={};rows.forEach(r=>kc[r.kind]=(kc[r.kind]||0)+1);
- $('kchips').innerHTML=Object.keys(KS).filter(k=>kc[k]).map(k=>'<button class="chip" data-k="'+k+'" title="'+esc(D.kinds[k])+'">'+esc(KS[k])+' '+kc[k]+'</button>').join('');
- const ds=[...new Set(rows.map(r=>r.district||'No position'))].sort();
+ const tier=p=>{const t=rows.filter(r=>r.priority===p&&r.status!=='skipped');return [t.filter(r=>r.status==='done').length,t.length]};
+ $('prog').innerHTML=['P1','P2','P3'].map(p=>{const [a,b]=tier(p);return '<span class="pg"><b>'+a+'/'+b+'</b>'+p+' built</span>'}).join('')
+  +'<span class="pg"><b>'+(by.done||0)+'</b>of '+n+' places built</span><span class="pg"><b>'+((by.in_pr||0)+(by.in_progress||0))+'</b>in flight</span>'
+  +'<div class="bar">'+ST_ORDER.filter(s=>by[s]).map(s=>'<i title="'+esc(ST[s].label)+' '+by[s]+'" style="width:'+(by[s]/n*100)+'%;background:'+ST[s].color+'"></i>').join('')+'</div>';
+ $('gen').textContent=n+' places, '+Object.keys(D.models).length+' with a 3D model. Tap a card, a dot or a row.';
+ const cnt=f=>{const c={};rows.forEach(r=>{const v=f(r);c[v]=(c[v]||0)+1});return c};
+ const groups={st:[ST_ORDER,r=>r.status,s=>'<span class="dot" style="background:'+ST[s].color+'"></span>'+esc(ST[s].label)],
+  k:[Object.keys(KS),r=>r.kind,k=>esc(KS[k])],ap:[Object.keys(AP),r=>r.ap,a=>'<span class="dot" style="background:'+AP[a][1]+'"></span>'+esc(AP[a][0])],
+  ln:[['Codex','Gemini',''],r=>r.lane,l=>l||'No lane']};
+ for(const g in groups){const [vals,f,lab]=groups[g],c=cnt(f);
+  document.querySelector('.chips[data-g="'+g+'"]').innerHTML=vals.filter(v=>c[v]).map(v=>'<button class="chip" data-g="'+g+'" data-v="'+esc(v)+'" title="'+esc(g==='k'?D.kinds[v]:'')+'">'+lab(v)+' <span class="sub">'+c[v]+'</span></button>').join('')}
+ // One tap shows only that value; a second tap on it shows all again.
+ document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const g=b.dataset.g,v=b.dataset.v;F[g]=F[g]===v?(g==='ln'?null:''):v;shown=150;refresh()});
+ const ds=[...new Set(rows.map(r=>r.district||'Not placed'))].sort();
  $('dist').innerHTML='<option value="">All districts</option>'+ds.map(d=>'<option>'+esc(d)+'</option>').join('');
- $('legend').innerHTML=ST_ORDER.filter(s=>by[s]).map(s=>'<span><span class="dot" style="background:'+ST[s].color+'"></span>'+esc(ST[s].label)+'</span>').join('')+'<span class="sub">● model ■ skin or photo front ▲ tower ◆ not built</span>';
- document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const set=b.dataset.s?on.st:on.k,v=b.dataset.s||b.dataset.k;set.has(v)?set.delete(v):set.add(v);b.classList.toggle('off',!set.has(v));shown=200;refresh()});
- ['q','dist','pri','sort','only3d'].forEach(id=>$(id).oninput=()=>{shown=200;refresh()});
- fit();const b=D.map.bounds;view.s=Math.min(W/(b[2]-b[0]),H/(b[3]-b[1]))*0.95;
+ ['q','dist','pri','sort','only3d'].forEach(id=>$(id).oninput=()=>{shown=150;refresh()});
+ $('colby').onchange=()=>{legend();draw()};
+ document.querySelectorAll('[data-strip]').forEach(b=>b.onclick=()=>{strip=b.dataset.strip;document.querySelectorAll('[data-strip]').forEach(x=>x.classList.toggle('on',x===b));strips()});
+ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+ $('fbox').open=!phone();
+ fit();if(W&&H>50)home();
+ legend();strips();refresh();
  const h=decodeURIComponent(location.hash.slice(1));const hit=h&&rows.find(r=>r.id===h);
- refresh();if(hit)select(hit.i,true);
+ if(hit)select(hit.i,true,true);
 }
+function tab(t){document.body.classList.toggle('tab-map',t==='map');document.body.classList.toggle('tab-list',t!=='map');
+ document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab===t));if(t==='map'){scrollTo(0,document.querySelector('.tabs').offsetTop);fit();if(!fitted)home();draw()}}
+function byNext(a,b){return a.priority.localeCompare(b.priority)||a.order-b.order||a.name.localeCompare(b.name)}
+function strips(){const v=rows.filter(r=>strip==='next'?isOpen(r):FLIGHT.has(r.status)).sort(byNext).slice(0,strip==='next'?12:40);
+ $('strip').innerHTML=v.length?v.map(r=>'<button class="card" data-i="'+r.i+'" style="--c:'+ST[r.status].color+'"><span class="nm">'+esc(r.name)+'</span>'
+  +'<span class="sub"><span class="pri '+r.priority+'">'+r.priority+'</span> '+esc(ST[r.status].label)+(r.lane?' · '+r.lane:'')+(r.district?' · '+esc(r.district):'')+'</span>'
+  +'<span class="nx">'+esc(r.pr?'#'+r.pr[0]+' '+r.pr[1]:(r.next||r.note||''))+'</span></button>').join(''):'<span class="sub">Nothing here right now.</span>';
+ $('strip').querySelectorAll('.card').forEach(e=>e.onclick=()=>select(+e.dataset.i,true))}
+function legend(){const c=$('colby').value;let items;
+ if(c==='appr')items=Object.keys(AP).map(a=>[AP[a][1],AP[a][0]]);
+ else if(c==='pri')items=Object.keys(PC).map(p=>[PC[p],p]);
+ else{const has=new Set(rows.map(r=>r.status));items=ST_ORDER.filter(s=>has.has(s)).map(s=>[ST[s].color,ST[s].label])}
+ $('legend').innerHTML=items.map(i=>'<span><span class="dot" style="background:'+i[0]+'"></span>'+esc(i[1])+'</span>').join('')
+  +'<span class="sub" style="flex-basis:100%">● model &nbsp;■ skin or photo front &nbsp;▲ tower &nbsp;◆ not built yet · open places drawn larger</span>'}
 function vis(){const q=$('q').value.trim().toLowerCase(),d=$('dist').value,p=$('pri').value,m3=$('only3d').checked;
- return rows.filter(r=>on.st.has(r.status)&&on.k.has(r.kind)&&(!d||(r.district||'No position')===d)&&(!p||r.priority===p)&&(!m3||r.m)&&(!q||(r.name+' '+r.keys.join(' ')+' '+r.district+' '+r.sources.join(' ')).toLowerCase().includes(q)))}
+ return rows.filter(r=>(!F.st||r.status===F.st)&&(!F.k||r.kind===F.k)&&(!F.ap||r.ap===F.ap)&&(F.ln===null||r.lane===F.ln)&&(!d||(r.district||'Not placed')===d)&&(!p||r.priority===p)&&(!m3||r.m)
+  &&(!q||(r.name+' '+r.keys.join(' ')+' '+r.district+' '+r.sources.join(' ')+' '+(r.next||'')).toLowerCase().includes(q)))}
 function sorted(v){const s=$('sort').value;
  if(s==='name')return v.sort((a,b)=>a.name.localeCompare(b.name));
  if(s==='tris')return v.sort((a,b)=>b.m-a.m);
- return v.sort((a,b)=>(a.status==='done')-(b.status==='done')||a.priority.localeCompare(b.priority)||a.order-b.order||a.name.localeCompare(b.name))}
-function refresh(){const v=sorted(vis());$('count').textContent=v.length+' shown';
- $('list').innerHTML=v.slice(0,shown).map(r=>'<div class="item'+(r.i===sel?' sel':'')+'" data-i="'+r.i+'"><span class="dot" style="background:'+ST[r.status].color+'"></span><span class="nm">'+esc(r.name)+'</span><span><span class="pri">'+r.priority+'</span>'+(r.m?' <span class="cube">3D</span>':'')+'</span><span class="meta">'+esc(ST[r.status].label)+' · '+esc(r.district||'no position')+' · '+esc(D.kinds[r.kind])+'</span></div>').join('')
-  +(v.length>shown?'<button id="more">Show '+Math.min(200,v.length-shown)+' more</button>':'');
+ if(s==='dist')return v.sort((a,b)=>(a.district||'~').localeCompare(b.district||'~')||byNext(a,b));
+ const rank=r=>isOpen(r)?0:FLIGHT.has(r.status)?1:r.status==='done'?3:2;
+ return v.sort((a,b)=>rank(a)-rank(b)||byNext(a,b))}
+function item(r){return '<div class="item'+(r.i===sel?' sel':'')+'" data-i="'+r.i+'"><span class="dot" style="background:'+ST[r.status].color+'"></span><span class="nm">'+esc(r.name)+'</span>'
+ +'<span><span class="pri '+r.priority+'">'+r.priority+'</span>'+(r.m?' <span class="cube">3D</span>':'')+'</span>'
+ +'<span class="meta">'+esc(ST[r.status].label)+(r.ap!=='none'?' · '+esc(AP[r.ap][0]):'')+(r.lane?' · '+r.lane:'')+' · '+esc(r.district||'not placed')+'</span>'
+ +(r.status!=='done'&&r.next?'<span class="nx">Next: '+esc(r.next)+'</span>':'')+'</div>'}
+function refresh(){const v=sorted(vis()),act=['st','k','ap'].filter(g=>F[g]).length+(F.ln!==null?1:0)+['dist','pri'].filter(id=>$(id).value).length+($('only3d').checked?1:0);
+ document.querySelectorAll('.chip').forEach(b=>{const cur=F[b.dataset.g],none=cur===''||cur===null;b.classList.toggle('on',!none&&cur===b.dataset.v);b.classList.toggle('dim',!none&&cur!==b.dataset.v)});
+ $('fsum').textContent='Filters'+(act?' ('+act+' on)':'')+' · tap a chip for only that, again for all';
+ const placed=v.filter(r=>r.x!=null),off=v.filter(r=>r.x==null),lst=placed.concat(off);
+ $('count').innerHTML='<span>'+v.length+' shown'+(off.length?' · '+off.length+' not on the map':'')+'</span>'+(act||$('q').value?'<a id="clr" role="button" tabindex="0">Clear filters</a>':'');
+ let html='';lst.slice(0,shown).forEach((r,k)=>{if(k===placed.length)html+='<div class="sect">Not placed on the map ('+off.length+')</div>';html+=item(r)});
+ $('list').innerHTML=html+(lst.length>shown?'<button id="more">Show '+Math.min(150,lst.length-shown)+' more</button>':'');
  $('list').querySelectorAll('.item').forEach(e=>e.onclick=()=>select(+e.dataset.i,true));
- const mb=$('more');if(mb)mb.onclick=()=>{shown+=200;refresh()};draw()}
+ const mb=$('more');if(mb)mb.onclick=()=>{shown+=150;refresh()};
+ const cl=$('clr');if(cl)cl.onclick=()=>{F.st=F.k=F.ap='';F.ln=null;$('q').value='';$('dist').value='';$('pri').value='';$('only3d').checked=false;refresh()};
+ draw()}
 
 // --- the map ---
 const cv=$('cv'),cx=cv.getContext('2d');let W=0,H=0;const view={cx:-477,cz:-520,s:.12};
 function fit(){const r=cv.getBoundingClientRect(),dp=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*dp;cv.height=H*dp;cx.setTransform(dp,0,0,dp,0,0)}
+let fitted=false;
+// The whole map in view (done once the map has a size: on a phone, when its tab first opens).
+function home(){const bb=D.map.bounds;view.s=Math.min(W/(bb[2]-bb[0]),H/(bb[3]-bb[1]))*0.95;view.cx=(bb[0]+bb[2])/2;view.cz=(bb[1]+bb[3])/2;fitted=true}
 const sx=x=>(x-view.cx)*view.s+W/2,sz=z=>(z-view.cz)*view.s+H/2;
 function path(p,close){cx.moveTo(sx(p[0]),sz(p[1]));for(let k=2;k<p.length;k+=2)cx.lineTo(sx(p[k]),sz(p[k+1]));if(close)cx.closePath()}
 function mark(r,x,y,rad){cx.beginPath();
  if(r.kind==='skin'||r.kind==='front')cx.rect(x-rad*.85,y-rad*.85,rad*1.7,rad*1.7);
  else if(r.kind==='tower'){cx.moveTo(x,y-rad*1.1);cx.lineTo(x+rad,y+rad*.8);cx.lineTo(x-rad,y+rad*.8);cx.closePath()}
- else if(r.status!=='done'){cx.moveTo(x,y-rad);cx.lineTo(x+rad,y);cx.lineTo(x,y+rad);cx.lineTo(x-rad,y);cx.closePath()}
+ else if(r.kind==='place'){cx.moveTo(x,y-rad*1.2);cx.lineTo(x+rad*1.2,y);cx.lineTo(x,y+rad*1.2);cx.lineTo(x-rad*1.2,y);cx.closePath()}
  else cx.arc(x,y,rad,0,6.283)}
-function draw(){if(!D)return;const M=D.map;cx.clearRect(0,0,W,H);const b=M.bounds;
+function draw(){if(!D||!W)return;const M=D.map;cx.clearRect(0,0,W,H);const b=M.bounds;
  cx.fillStyle='#161b21';cx.fillRect(sx(b[0]),sz(b[1]),(b[2]-b[0])*view.s,(b[3]-b[1])*view.s);
  cx.fillStyle='#0b0e12';M.outside.forEach(o=>cx.fillRect(sx(o[0]),sz(o[1]),(o[2]-o[0])*view.s,(o[3]-o[1])*view.s));
  cx.fillStyle='#1b3326';cx.beginPath();M.green.forEach(p=>path(p,1));cx.fill();
@@ -158,87 +269,147 @@ function draw(){if(!D)return;const M=D.map;cx.clearRect(0,0,W,H);const b=M.bound
  cx.strokeStyle='#272e38';cx.lineWidth=Math.max(.5,view.s*5);cx.beginPath();M.roads.minor.forEach(p=>path(p));cx.stroke();
  cx.strokeStyle='#3d4552';cx.lineWidth=Math.max(1,view.s*10);cx.beginPath();M.roads.major.forEach(p=>path(p));cx.stroke();
  cx.fillStyle='#262c35';cx.beginPath();M.buildings.forEach(p=>path(p,1));cx.fill();
- cx.fillStyle='#4b5563';const bs=Math.max(1.5,view.s*6);D.blocks.forEach(p=>cx.fillRect(sx(p[0])-bs/2,sz(p[1])-bs/2,bs,bs));
- const rad=Math.max(3.5,Math.min(10,view.s*16)),v=vis();let selr=null;
- v.forEach(r=>{if(r.x==null)return;const x=sx(r.x),y=sz(r.z);if(x<-20||y<-20||x>W+20||y>H+20)return;if(r.i===sel){selr=r;return}
-  mark(r,x,y,rad);cx.fillStyle=ST[r.status].color;cx.fill();cx.lineWidth=1;cx.strokeStyle='#000a';cx.stroke()});
- if(view.s>.5){cx.font='12px Inter,sans-serif';cx.fillStyle='#e9edf2';cx.strokeStyle='#0b0e12';cx.lineWidth=3;
-  v.forEach(r=>{if(r.x==null||(r.kind==='front'&&view.s<1.2))return;const x=sx(r.x),y=sz(r.z);if(x<0||y<0||x>W||y>H)return;cx.strokeText(r.name.slice(0,28),x+rad+3,y+4);cx.fillText(r.name.slice(0,28),x+rad+3,y+4)})}
- if(selr){const x=sx(selr.x),y=sz(selr.z);mark(selr,x,y,rad+4);cx.fillStyle=ST[selr.status].color;cx.fill();cx.lineWidth=3;cx.strokeStyle='#fff';cx.stroke()}}
+ cx.fillStyle='#3a414c';const bs=Math.max(1.5,view.s*6);D.blocks.forEach(p=>cx.fillRect(sx(p[0])-bs/2,sz(p[1])-bs/2,bs,bs));
+ const big=Math.max(4.5,Math.min(11,view.s*16)),small=Math.max(2.2,Math.min(7,view.s*9));
+ const v=vis().filter(r=>r.x!=null);let selr=null;
+ // Built places small and dimmed underneath, open places larger on top: what is left stands out.
+ const back=v.filter(r=>!busy(r)),front=v.filter(busy).sort((a,b)=>byNext(b,a));
+ const one=(r,rad,alpha)=>{const x=sx(r.x),y=sz(r.z);if(x<-20||y<-20||x>W+20||y>H+20)return;if(r.i===sel){selr=r;return}
+  cx.globalAlpha=alpha;mark(r,x,y,rad);cx.fillStyle=colour(r);cx.fill();cx.globalAlpha=1;cx.lineWidth=1;cx.strokeStyle='#000b';cx.stroke()};
+ const dimBack=$('colby').value==='status'&&front.length>0;
+ back.forEach(r=>one(r,dimBack?small:big*.8,dimBack?.6:.9));front.forEach(r=>one(r,big,1));
+ // Labels in priority order, skipped where they would overlap one already drawn.
+ if(view.s>.3){cx.font='12px Inter,sans-serif';cx.lineWidth=3;const boxes=[];let n=0;
+  const cand=front.slice().reverse().concat(view.s>.9||!front.length?back.filter(r=>r.kind!=='front'||view.s>1.6):[]);
+  for(const r of cand){if(n>140)break;const x=sx(r.x),y=sz(r.z);if(x<0||y<0||x>W||y>H)continue;const t=r.name.length>30?r.name.slice(0,29)+'…':r.name,w=cx.measureText(t).width,bx=[x+big+3,y-8,w,14];
+   if(boxes.some(o=>bx[0]<o[0]+o[2]&&o[0]<bx[0]+bx[2]&&bx[1]<o[1]+o[3]&&o[1]<bx[1]+bx[3]))continue;boxes.push(bx);n++;
+   cx.strokeStyle='#0b0e12';cx.strokeText(t,bx[0],y+4);cx.fillStyle=busy(r)?'#f3f5f8':'#a9b2bf';cx.fillText(t,bx[0],y+4)}}
+ if(selr){const x=sx(selr.x),y=sz(selr.z);mark(selr,x,y,big+4);cx.fillStyle=colour(selr);cx.fill();cx.lineWidth=3;cx.strokeStyle='#fff';cx.stroke()}}
 let drag=null,moved=0;const pts=new Map();
-cv.onpointerdown=e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,cx:view.cx,cz:view.cz,s:view.s,d:pinch()};moved=0};
+cv.onpointerdown=e=>{$('pick').hidden=true;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,cx:view.cx,cz:view.cz,s:view.s,d:pinch()};moved=0};
 function pinch(){if(pts.size<2)return 0;const [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
 cv.onpointermove=e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(!drag)return;
  if(pts.size>1){const d=pinch();if(drag.d)view.s=Math.min(4,Math.max(.04,drag.s*d/drag.d));moved=99;draw();return}
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved=Math.max(moved,Math.abs(dx)+Math.abs(dy));view.cx=drag.cx-dx/view.s;view.cz=drag.cz-dy/view.s;draw()};
-cv.onpointerup=cv.onpointercancel=e=>{pts.delete(e.pointerId);if(moved<6&&e.type==='pointerup'){const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let best=null,bd=20*20;
- vis().forEach(i=>{if(i.x==null)return;const d=(sx(i.x)-mx)**2+(sz(i.z)-my)**2;if(d<bd){bd=d;best=i}});if(best)select(best.i,false)}
+// A tap on several dots close together offers a short list to pick from.
+cv.onpointerup=cv.onpointercancel=e=>{pts.delete(e.pointerId);if(moved<6&&e.type==='pointerup'){const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+ const hits=vis().filter(i=>i.x!=null).map(i=>[(sx(i.x)-mx)**2+(sz(i.z)-my)**2,i]).filter(h=>h[0]<22*22).sort((a,b)=>a[0]-b[0]).map(h=>h[1]);
+ if(hits.length===1||(hits.length>1&&view.s>2))select(hits[0].i,false);
+ else if(hits.length>1){const p=$('pick');p.innerHTML=hits.slice(0,8).map(h=>'<button data-i="'+h.i+'"><span class="dot" style="background:'+colour(h)+'"></span>'+esc(h.name)+'</button>').join('');
+  p.style.left=Math.max(4,Math.min(mx,W-290))+'px';p.style.top=Math.max(4,Math.min(my,H-40*Math.min(8,hits.length)-10))+'px';p.hidden=false;
+  p.querySelectorAll('button').forEach(b=>b.onclick=()=>{p.hidden=true;select(+b.dataset.i,false)})}}
  drag=pts.size?{x:[...pts.values()][0].x,y:[...pts.values()][0].y,cx:view.cx,cz:view.cz,s:view.s,d:0}:null};
-cv.onwheel=e=>{e.preventDefault();const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;const wx=(mx-W/2)/view.s+view.cx,wz=(my-H/2)/view.s+view.cz;
+cv.onwheel=e=>{e.preventDefault();$('pick').hidden=true;const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;const wx=(mx-W/2)/view.s+view.cx,wz=(my-H/2)/view.s+view.cz;
  view.s=Math.min(4,Math.max(.04,view.s*(e.deltaY<0?1.2:1/1.2)));view.cx=wx-(mx-W/2)/view.s;view.cz=wz-(my-H/2)/view.s;draw()};
 new ResizeObserver(()=>{fit();draw();rsz3()}).observe($('mapbox'));
 
 // --- the model sheet ---
-function select(i,centre){sel=i;const r=rows[i];
- try{history.replaceState(null,'','#'+encodeURIComponent(r.id))}catch(e){}
- if(centre&&r.x!=null){view.cx=r.x;view.cz=r.z;view.s=Math.max(view.s,.6)}
+let pushed=false;
+function select(i,centre,fromHash){sel=i;const r=rows[i];
+ try{if(fromHash||!$('sheet').hidden)history.replaceState({m:1},'','#'+encodeURIComponent(r.id));else{history.pushState({m:1},'','#'+encodeURIComponent(r.id));pushed=true}}catch(e){}
+ // Centre the place in the part of the map the sheet leaves free.
+ if(centre&&r.x!=null){view.s=Math.max(view.s,.6);const sw=phone()?0:Math.min(580,W-24)+12;view.cx=r.x+sw/2/view.s;view.cz=r.z;fitted=true}
  $('sheet').hidden=false;$('sh-name').textContent=r.name;
+ $('sh-sub').innerHTML='<span class="dot" style="background:'+ST[r.status].color+'"></span>'+esc(ST[r.status].label)+' · <span class="pri '+r.priority+'">'+r.priority+'</span>'+(r.ap!=='none'?' · '+esc(AP[r.ap][0]):'')+(r.lane?' · '+r.lane:'')+' · '+esc(r.district||'not placed on the map');
+ const nx=r.pr&&r.status!=='done'?'in pull request #'+r.pr[0]:r.next;
+ $('sh-next').hidden=!nx;$('sh-next').innerHTML=nx?'<b>Next step:</b> '+esc(nx):'';
  const link=(p,t)=>p?'<a href="'+esc(D.repo+p.replace(/:(\d+)$/,'#L$1'))+'" target="_blank" rel="noopener">'+esc(t||p)+'</a>':'';
  const mod=(r.glb||[]).map(k=>esc(k)+' ('+D.models[k].tris.toLocaleString()+' tris, '+D.models[k].kb+' KB)').join(', ');
- $('info').innerHTML='<dl><dt>Status</dt><dd><span class="dot" style="background:'+ST[r.status].color+'"></span>'+esc(ST[r.status].label)+(r.pr?' · <a href="'+esc(r.pr[2])+'" target="_blank" rel="noopener">#'+r.pr[0]+' '+esc(r.pr[1])+'</a>':'')+'</dd>'
-  +'<dt>Priority</dt><dd>'+r.priority+'</dd><dt>District</dt><dd>'+esc(r.district||'not placed on the map')+'</dd>'
+ $('info').innerHTML='<dl>'+(r.pr?'<dt>Pull request</dt><dd><a href="'+esc(r.pr[2])+'" target="_blank" rel="noopener">#'+r.pr[0]+' '+esc(r.pr[1])+'</a></dd>':'')
   +'<dt>How</dt><dd>'+(r.how.length?r.how.map(h=>'<span class="tag">'+esc(h)+'</span>').join(''):esc(D.kinds[r.kind]))+'</dd>'
+  +(mod?'<dt>Size</dt><dd id="dims">measuring…</dd><dt>3D model</dt><dd>'+mod+'</dd>':'')
   +(r.keys.length?'<dt>Site keys</dt><dd>'+r.keys.map(esc).join(', ')+'</dd>':'')
-  +(mod?'<dt>3D model</dt><dd>'+mod+'</dd>':'')
   +'<dt>Sources</dt><dd>'+r.sources.map(esc).join('; ')+'</dd>'
   +(r.spec?'<dt>Spec</dt><dd>'+link(r.spec)+'</dd>':'')+(r.code?'<dt>Code</dt><dd>'+link(r.code.split(',')[0])+'</dd>':'')
   +(r.note?'<dt>Note</dt><dd>'+esc(r.note)+'</dd>':'')+'</dl>';
+ $('sheet').classList.toggle('no3d',!(r.glb||[]).length&&!pin);
  refresh();show3d(r.glb||[])}
-$('close').onclick=()=>{$('sheet').hidden=true;sel=null;draw()};
+function closeSheet(){$('sheet').hidden=true;sel=null;spin=false;$('spin').classList.remove('on');refresh()}
+$('close').onclick=()=>{if(pushed){pushed=false;history.back()}else{try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}closeSheet()}};
+addEventListener('popstate',()=>{pushed=false;const h=decodeURIComponent(location.hash.slice(1)),hit=h&&rows.find(r=>r.id===h);if(hit)select(hit.i,true,true);else if(!$('sheet').hidden)closeSheet()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden)$('close').click()});
 
-let R=null,scene,cam,ctl,mat,group,ground,spin=false,tod='day';
-const SKY={day:0xcfe0ee,dusk:0xe9a77a,night:0x0b1020};
+let R=null,scene,cam,ctl,mat,group,ground,grid,figs,spin=false,hours=13,pin=null,fitR=30,fitC=null,vmode='iso';
 function init3d(){R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(2,devicePixelRatio||1));$('view').prepend(R.domElement);
- scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(35,1,1,8000);ctl=new THREE.OrbitControls(cam,R.domElement);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*.49;
- mat=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{sunDir:{value:new THREE.Vector3()},sunCol:{value:new THREE.Color()},amb:{value:new THREE.Color()},night:{value:0}},
+ scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(35,1,1,8000);ctl=new THREE.OrbitControls(cam,R.domElement);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*.495;
+ scene.fog=new THREE.Fog(0xcfe0ee,100,400);
+ mat=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{sunDir:{value:new THREE.Vector3()},sunCol:{value:new THREE.Color()},amb:{value:new THREE.Color()},night:{value:0},baseY:{value:0}},
   vertexShader:'attribute vec4 color;varying vec4 vC;varying vec3 vW;varying float vCode;void main(){vC=color;vCode=uv.x/256.0;vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-  fragmentShader:`uniform vec3 sunDir,sunCol,amb;uniform float night;varying vec4 vC;varying vec3 vW;varying float vCode;
+  // The game's night look, sketched: lamps and dials glow, glass pavilions shine, floodlit stone is lit from
+  // below and fades with height, and a few panes and windows are lit. An approximation, not the game's shader.
+  fragmentShader:`uniform vec3 sunDir,sunCol,amb;uniform float night,baseY;varying vec4 vC;varying vec3 vW;varying float vCode;
 float h(float x){return fract(sin(x*127.1)*43758.5453);}
-void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));vec3 base=vC.rgb;float m=floor(vCode+0.002);float f=vCode-m;
- float d=max(dot(n,sunDir),0.0);vec3 col=base*(amb*(0.6+0.4*n.y)+sunCol*d);vec3 e=vec3(0.0);
+void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));vec3 base=vC.rgb;float m=floor(vCode+0.002);float f=vCode-m;float y=vW.y-baseY;
+ float d=max(dot(n,sunDir),0.0);vec3 col=base*(amb*(0.55+0.45*n.y)+sunCol*d);vec3 e=vec3(0.0);
  if(m>9.5&&m<10.5)e=vec3(1.0,0.82,0.5)*1.3;
  else if(m>4.5&&m<5.5)e=vec3(1.0,0.95,0.8);
- else if(m>7.5&&m<8.5)e=(f>0.4?vec3(0.6,0.8,1.0):vec3(1.0,0.8,0.5))*0.9;
- else if(m>14.5&&m<15.5){if(h(floor(f*4096.0))<0.45)e=mix(vec3(1.0,0.78,0.45),vec3(0.75,0.85,1.0),step(0.8,h(f*91.0)))*0.9;}
- else if((m>2.5&&m<3.5&&f>0.4)||(m>13.5&&m<14.5&&f>0.4)||(m>1.5&&m<2.5&&f>0.4))e=base*vec3(1.0,0.88,0.7)*mix(0.9,0.45,clamp(vW.y/40.0,0.0,1.0));
- else if(abs(n.y)<0.3&&(vCode<2.0||(m>11.5&&m<13.5))){vec2 c=vec2(floor((vW.x+vW.z)/2.6),floor(vW.y/3.3));if(vW.y>3.0&&h(c.x*7.3+c.y*31.1)<0.22)e=vec3(1.0,0.8,0.5)*0.7;}
+ else if(m>7.5&&m<8.5)e=(f>0.4?vec3(0.6,0.8,1.0):vec3(1.0,0.8,0.5))*0.8;
+ else if(m>14.5&&m<15.5){if(h(floor(f*4096.0))<0.3)e=mix(vec3(1.0,0.78,0.45),vec3(0.75,0.85,1.0),step(0.8,h(f*91.0)))*0.7;}
+ else if((m>2.5&&m<3.5&&f>0.4)||(m>13.5&&m<14.5&&f>0.4)||(m>1.5&&m<2.5&&f>0.4))e=base*vec3(1.0,0.86,0.66)*(0.12+0.75*exp(-max(y,0.0)/9.0))*step(0.2,1.0-abs(n.y));
+ else if(abs(n.y)<0.3&&(vCode<2.0||(m>11.5&&m<13.5))){vec2 c=vec2(floor((vW.x+vW.z)/2.6),floor(vW.y/3.3));if(y>3.0&&h(c.x*7.3+c.y*31.1)<0.12)e=vec3(1.0,0.8,0.5)*0.5;}
  gl_FragColor=vec4(col+e*night,1.0);}`});
- ground=new THREE.Mesh(new THREE.CircleGeometry(1,64).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x9aa3ad}));scene.add(ground);
+ ground=new THREE.Mesh(new THREE.CircleGeometry(1,96).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x9aa3ad}));scene.add(ground);
  const loop=()=>{requestAnimationFrame(loop);if(spin&&group)group.rotation.y+=0.004;ctl.update();R.render(scene,cam)};loop();rsz3()}
 function rsz3(){if(!R)return;const v=$('view'),w=v.clientWidth,h=v.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
-function light(){if(!mat)return;const a=$('sun').value*Math.PI/180,el={day:.9,dusk:.18,night:.5}[tod];
- mat.uniforms.sunDir.value.set(Math.cos(a)*Math.cos(el),Math.sin(el),Math.sin(a)*Math.cos(el)).normalize();
- mat.uniforms.sunCol.value.set({day:0xfff4e2,dusk:0xffa060,night:0x2a3550}[tod]);
- mat.uniforms.amb.value.set({day:0x8a97a8,dusk:0x6a5a70,night:0x1a2236}[tod]);
- mat.uniforms.night.value={day:0,dusk:.55,night:1}[tod];
- scene.background=new THREE.Color(SKY[tod]);ground.material.color.set({day:0x9aa3ad,dusk:0x7d6f6c,night:0x1c212b}[tod]);
- $('vmsg').style.color=tod==='night'?'#ccd':'#334'}
-document.querySelectorAll('#ctrl [data-t]').forEach(b=>b.onclick=()=>{tod=b.dataset.t;document.querySelectorAll('#ctrl [data-t]').forEach(x=>x.classList.toggle('on',x===b));light()});
-$('sun').oninput=()=>light();$('spin').onclick=()=>{spin=!spin;$('spin').classList.toggle('on',spin)};
+const C=x=>new THREE.Color(x),mix=(a,b,t)=>C(a).lerp(C(b),Math.min(1,Math.max(0,t))),ss=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+// Time of day: the sun's height and colour from the hour (a low December arc, sunset about 15:30), the moon after dark.
+function light(){if(!mat)return;const t=hours,el=0.55*Math.sin((t-7.7)/8*Math.PI)-(t<7.7||t>15.7?0.3:0),az=(t-12)/12*Math.PI+Math.PI/2;
+ const day=ss(-0.02,0.3,el),dusk=ss(-0.25,0.02,el),nightF=1-ss(-0.2,0.04,el);
+ const up=el>0?el:0.7,dir=new THREE.Vector3(Math.cos(az)*Math.cos(up),Math.sin(Math.max(up,0.08)),Math.sin(az)*Math.cos(up)).normalize();
+ mat.uniforms.sunDir.value.copy(dir);
+ mat.uniforms.sunCol.value.copy(el>0?mix(0xff9a50,0xfff2de,day).multiplyScalar(0.55+0.45*day):C(0x2a3550).multiplyScalar(0.7));
+ mat.uniforms.amb.value.copy(mix(0x1a2236,0x6e6478,dusk).lerp(C(0x8a97a8),day));
+ mat.uniforms.night.value=nightF;
+ const sky=mix(0x0b1020,0xe9a77a,dusk).lerp(C(0xcfe0ee),day);scene.background=sky;scene.fog.color.copy(sky);
+ ground.material.color.copy(mix(0x1c212b,0x7d6f6c,dusk).lerp(C(0x9aa3ad),day));
+ if(grid)grid.material.color.set(nightF>.5?0x46506a:0x6f7882);
+ if(figs)figs.children.forEach(o=>o.material.color.copy(mix(0x0e1118,o.userData.c,Math.max(day,0.25))));
+ const dark=nightF>0.5;$('vmsg').style.color=$('vtag').style.color=dark?'#ccd':'#334';
+ $('vtag').textContent=nightF>0.05?'Night look: an approximation of the game':'';
+ const hh=Math.floor(t),mm=Math.round((t-hh)*60);$('tlab').textContent=String((hh+(mm>59?1:0))%24).padStart(2,'0')+':'+String(mm%60).padStart(2,'0');
+ document.querySelectorAll('#ctrl [data-t]').forEach(x=>x.classList.toggle('on',Math.abs(+x.dataset.t-t)<0.05))}
+document.querySelectorAll('#ctrl [data-t]').forEach(b=>b.onclick=()=>{hours=+b.dataset.t;$('time').value=hours;light()});
+$('time').oninput=()=>{hours=+$('time').value;light()};
+$('spin').onclick=()=>{spin=!spin;$('spin').classList.toggle('on',spin)};
+$('scale').onclick=()=>{$('scale').classList.toggle('on');if(figs)figs.visible=$('scale').classList.contains('on')};
+$('pin').onclick=()=>{const r=rows[sel];if(!r)return;if(pin&&pin.i===r.i)pin=null;else if((r.glb||[]).length)pin={i:r.i,keys:r.glb,name:r.name};
+ $('pin').classList.toggle('on',!!pin);$('pin').textContent=pin?'Pinned: '+(pin.name.length>16?pin.name.slice(0,15)+'…':pin.name):'Pin'};
+document.querySelectorAll('#ctrl [data-v]').forEach(b=>b.onclick=()=>{vmode=b.dataset.v;frame()});
+// Frame the model: the camera sits where the whole bounding sphere fits the view's real width and height.
+function frame(){if(!fitC)return;const vf=cam.fov*Math.PI/180,hf=2*Math.atan(Math.tan(vf/2)*cam.aspect),d=fitR/Math.sin(Math.min(vf,hf)/2)*0.78;
+ const dir={iso:[1,.62,1.15],front:[0,.12,1],top:[0.001,1,0.002]}[vmode];const v=new THREE.Vector3(...dir).normalize().multiplyScalar(d);
+ ctl.target.copy(fitC);cam.position.copy(fitC).add(v);cam.near=Math.max(.1,d/300);cam.far=d*30;cam.updateProjectionMatrix();ctl.update();
+ document.querySelectorAll('#ctrl [data-v]').forEach(x=>x.classList.toggle('on',x.dataset.v===vmode))}
+// Scale figures beside the model: a person (1.8 m), a car (4.4 m) and a tram (30 m).
+function figures(box){if(figs)scene.remove(figs);figs=new THREE.Group();const y=box.min.y,x=box.max.x-3,z=box.max.z+3;
+ const add=(w,h,d,dx,dz,c)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({color:c}));m.userData.c=c;m.position.set(x+dx,y+h/2,z+dz);figs.add(m)};
+ add(0.5,1.8,0.35,0,0,0xd04a3a);add(4.4,1.45,1.8,-5,0,0x2f6fb5);add(30,3.3,2.4,-24,4.5,0xe2b33c);
+ figs.visible=$('scale').classList.contains('on');scene.add(figs)}
 const cache={},packs={};let token=0;
 function pack(i){return packs[i]||(packs[i]=fetch('glb/p'+i+'.'+(D.packs||'bin')).then(r=>{if(!r.ok)throw new Error(r.status);return D.packs==='txt'?r.text().then(unpack):r.arrayBuffer()}))}
 function unpack(t){const b=atob(t.trim()),u=new Uint8Array(b.length);for(let k=0;k<b.length;k++)u[k]=b.charCodeAt(k);return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}
+const loadKey=k=>cache[k]||(cache[k]=pack(D.models[k].p).then(buf=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(buf.slice(D.models[k].o,D.models[k].o+D.models[k].n),'',g=>ok(g.scene),no))));
+function place(keys,scs){const g=new THREE.Group(),k0=D.models[keys[0]];
+ scs.forEach((s,j)=>{const c=s.clone();c.traverse(o=>{if(o.isMesh)o.material=mat});const site=D.models[keys[j]];
+  if(j>0&&site&&site.x!=null)c.position.set(site.x-k0.x,site.y0-k0.y0,site.z-k0.z);g.add(c)});return g}
 function show3d(keys){if(typeof THREE==='undefined'){$('vmsg').textContent='The 3D library did not load.';return}
+ if(!keys.length&&!pin)return;
  if(!R)init3d();rsz3();light();if(group){scene.remove(group);group=null}
- if(!keys.length){$('vmsg').textContent='No 3D model yet: this place is not built in the game.';return}
- $('vmsg').textContent='Loading the model…';const my=++token;const loader=new THREE.GLTFLoader();
- Promise.all(keys.map(k=>cache[k]||(cache[k]=pack(D.models[k].p).then(buf=>new Promise((ok,no)=>loader.parse(buf.slice(D.models[k].o,D.models[k].o+D.models[k].n),'',g=>ok(g.scene),no)))))).then(sc=>{
-  if(my!==token)return;group=new THREE.Group();const base=rows[sel];
-  sc.forEach((s,j)=>{const c=s.clone();c.traverse(o=>{if(o.isMesh)o.material=mat});const site=D.models[keys[j]];
-   if(j>0&&site&&site.x!=null){c.position.set(site.x-D.models[keys[0]].x,site.y0-D.models[keys[0]].y0,site.z-D.models[keys[0]].z)}group.add(c)});
-  scene.add(group);const box=new THREE.Box3().setFromObject(group),sz=box.getSize(new THREE.Vector3()),ctr=box.getCenter(new THREE.Vector3());
-  const r=Math.max(sz.x,sz.y,sz.z,10);ground.scale.setScalar(r*1.6);ground.position.set(ctr.x,box.min.y-0.05,ctr.z);
-  ctl.target.copy(ctr);cam.near=r/200;cam.far=r*40;cam.updateProjectionMatrix();cam.position.set(ctr.x+r*1.3,ctr.y+r*.9,ctr.z+r*1.5);ctl.update();
+ const pk=pin&&pin.i!==sel?pin.keys:[];
+ $('vmsg').textContent=keys.length?'Loading the model…':'No 3D model yet: showing the pinned one.';const my=++token;
+ Promise.all([Promise.all(keys.map(loadKey)),Promise.all(pk.map(loadKey))]).then(([a,b])=>{
+  if(my!==token)return;group=new THREE.Group();let main=null;
+  if(a.length){main=place(keys,a);group.add(main)}
+  if(b.length){const p=place(pk,b),pb=new THREE.Box3().setFromObject(p);
+   if(main){const mb=new THREE.Box3().setFromObject(main);p.position.x+=mb.max.x-pb.min.x+8;p.position.y+=mb.min.y-pb.min.y}group.add(p)}
+  scene.add(group);const box=new THREE.Box3().setFromObject(group),sph=box.getBoundingSphere(new THREE.Sphere());
+  if(main){const ms=new THREE.Box3().setFromObject(main).getSize(new THREE.Vector3()),dd=$('dims');
+   if(dd)dd.textContent=Math.round(ms.y)+' m high, '+Math.round(Math.max(ms.x,ms.z))+' × '+Math.round(Math.min(ms.x,ms.z))+' m across (bounding box)'}
+  mat.uniforms.baseY.value=box.min.y;fitR=Math.max(sph.radius,8);fitC=sph.center;
+  ground.scale.setScalar(fitR*30);ground.position.set(sph.center.x,box.min.y-0.05,sph.center.z);
+  if(grid)scene.remove(grid);const gs=Math.ceil(fitR*6/10)*10;grid=new THREE.GridHelper(gs,gs/10,0x6f7882,0x6f7882);grid.material.transparent=true;grid.material.opacity=.35;
+  grid.position.set(Math.round(sph.center.x/10)*10,box.min.y-0.02,Math.round(sph.center.z/10)*10);scene.add(grid);
+  scene.fog.near=fitR*4;scene.fog.far=fitR*14;figures(box);light();frame();
   $('vmsg').textContent=''}).catch(()=>{if(my===token)$('vmsg').textContent='Could not load the model file.'})}
 }
 </script>
