@@ -157,6 +157,27 @@ const DEFAULT_RACER := {"share": 0.82, "race_accel": 10.5, "brake": 9.0, "lat": 
 const FIRST_RACER := {"catch": 1.6, "share": 0.775, "race_accel": 9.8, "brake": 7.0, "lat": 11.8, "knows": 1.0, "caution": 1.0,
 		"cuts": 0.3, "yards": 1.0, "narrow": 3.5, "hops": 0.0, "mistake": 0.2, "wrong": 0, "block": 0.0, "phone": false,
 		"dare": 2.5, "indicate": 3.0, "flash": 0.0, "home": ["powisle", "srodmiescie", "trakt"]}
+## Kebabulo in his Porsza, the race back from the Palm to Kemal's (tajny_klient.gd; F's playtest
+## 2026-12-03: "too slow, waits at the roundabout for other cars, takes the turns properly; he
+## should drive like a racer"). It was Halina's gentle day without a single shortcut: 23 m/s on the
+## straights, every queue at a red stood out to its end (18 s at Rondo Czterdziestolatka in Low
+## traffic, 50 s at Rondo Dmowskiego in Busy). Now an influencer who races: Seba's straights,
+## brakes and grip (`share` 0.89 of the race's class top), every shortcut and yard down to 3 m,
+## he plans with all of the town's traffic and fears no narrow street (`caution` 0), bold over the
+## centre line (`dare`), no indicators, flashes at once. His nerve (`knot`, `cross_wait`; traffic.gd
+## `race_knot`, `race_cross_wait`: 30 s and 6 s for everyone else): stuck in a queue he slips
+## through it after KEBABULO_KNOT s, and a car standing across his way he waits for
+## KEBABULO_CROSS_WAIT s. No wrong-way hops (F allowed those for Seba and Mike only), no phone; he
+## defends a little (`block`) and never rams. His catch-up is the guided race's (`catch`): a clean
+## drive still wins (tools/race_bench.sh's Kebabulo races, game/tools/check_kebabulo_race.gd).
+const KEBABULO_KNOT := 3.0
+const KEBABULO_CROSS_WAIT := 1.5
+const KEBABULO_RACER := {"catch": 1.6, "share": 0.89, "race_accel": 12.8, "brake": 13.0, "lat": 16.3, "knows": 1.0, "caution": 0.0,
+		"cuts": 1.0, "yards": 1.0, "narrow": 3.0, "hops": 0.0, "mistake": 0.08, "wrong": 0, "block": 0.3, "phone": false,
+		"dare": 0.6, "indicate": 0.0, "flash": 1.0, "home": ["srodmiescie"],
+		"knot": KEBABULO_KNOT, "cross_wait": KEBABULO_CROSS_WAIT}
+## His pace off the racing line (traffic.gd speed_factor, accel_factor): Seba's.
+const KEBABULO_PACE := Vector2(1.4, 1.65)
 ## Racer AI step 6b (street_meet.gd, the race from Plac Defilad to meet 2): the night club's eight
 ## racers, in the order of street_meet.gd `_racers` (the six cars of the ring, then Darek „Bawarka",
 ## then Lena „Bokiem"), slowest first. Locals: every shortcut and yard down to 3 m (`cuts`, `yards`,
