@@ -586,7 +586,7 @@ func _look() -> void:
 			return
 
 
-## G12c: the places for the full map's ZADANIA AUTO list while nothing is on: the open Wiralek
+## G12c: the places for the full map's ZADANIA list while nothing is on: the open Wiralek
 ## slots ("Na czasie", only those not cooling down, so driving there brings the request), Kebabulo's
 ## van while it is out (Mlask) and PISTACJA's door during its Friday drop (Limitka). Each:
 ## {group, at (map x, z), colour, name [pl, en]}, as jobs.gd `offer_places`.

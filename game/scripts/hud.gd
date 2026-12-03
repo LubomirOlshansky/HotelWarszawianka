@@ -177,7 +177,6 @@ signal tapped(at: Vector2)            # a short tap on the city, not on a contro
 signal perf_gesture                   # three fingers down at once: the performance overlay
 signal settings_pressed               # loop 2a: the gear
 signal map_pressed                    # F's asks (2026-10-30): a tap on the minimap (the full-screen map)
-signal nitro_pressed                  # G13: the nitro's disc went down (nitro_held while the finger stays)
 
 var stick := Vector2.ZERO   # -1..1 in screen space, x right, y down
 var brake := false
@@ -1501,8 +1500,12 @@ func pill_free() -> bool:
 ## Who may take the context button from whom (PT-23, 2026-11-06). A higher rank takes the button;
 ## the one it took comes back on its own once the button is free again. A rescue call ranks top.
 ## F 2026-12-03: no idle ŁUBER button any more (a ride is asked for in the phone's ŁUBER app), so
-## "ride" has no rank and must not come back (check_phone_hub.gd).
-const PILL_RANK := {"tape": 1, "ride_start": 1, "unstuck": 2, "call": 3}
+## "ride" has no rank and must not come back (check_phone_hub.gd). F 2026-12-03 review: every owner
+## has a rank (check_stuck_offer.gd fails on an unranked show_pill): the offers by a place (KASETA,
+## START KURS, PRZYSTAŃ, the Tapczan door) lowest, the tow, a rescue call, and the drag race's own
+## controls (START DRAG, ⬆ BIEG) on top, since a race must never lose its start or its gear button.
+const PILL_RANK := {"tape": 1, "ride_start": 1, "boat": 1, "tapczan": 1, "unstuck": 2, "call": 3,
+		"drag": 4, "drag_shift": 4}
 
 
 ## True when `owner` outranks `held` (an owner not in PILL_RANK ranks with a call).
@@ -3999,7 +4002,6 @@ func _input(event: InputEvent) -> void:
 			elif _on_nitro(touch.position):
 				_nitro_index = touch.index
 				nitro_held = true
-				nitro_pressed.emit()
 				_pad.queue_redraw()
 			elif _on_arrow(touch.position) != 0:
 				# F 2026-11-13: an arrow (a second finger on the other arrow holds both: straight on).
@@ -4119,7 +4121,6 @@ func _input(event: InputEvent) -> void:
 				if on_n and _nitro_index == -1:
 					_nitro_index = drag.index
 					nitro_held = true
-					nitro_pressed.emit()
 					_pad.queue_redraw()
 				elif not on_n and _nitro_index == drag.index:
 					_nitro_index = -1

@@ -1854,7 +1854,7 @@ func _build_world() -> void:
 	# the arrow and the stop assist ask every other activity first, as they did before it joined; the
 	# other activities' runs hold or restart its calls through the director (activity.gd
 	# `rescue_calls`). Its own test for the world: none (its calls have their own holds, `_held`, and
-	# ring in the air too); the kit's rule, one at a time, is what M and the HELI list ask (`free_now`).
+	# ring in the air too); the kit's rule, one at a time, is what M and the ZADANIA list ask (`free_now`).
 	_add(missions, func() -> bool: return true)
 	_build_packs(data, world)
 	await LoadYield.tick("_build_packs")
@@ -3266,6 +3266,10 @@ func _shisha_secret(busy: bool) -> void:
 	if busy or shisha == null or shisha.home.is_empty() or flying or car == null or not shisha.idle():
 		return
 	if (club != null and club.inside) or (lounge != null and lounge.inside) or hud.zoom_in_held_s() < Shisha.SECRET_HOLD_S:
+		return
+	# F 2026-12-03 review: not over another call (a call card up, or WEZWANIE waiting on the button);
+	# Ivan rings once the line is free and + is still held.
+	if hud.call_showing() or hud.pill_shown("call"):
 		return
 	if shisha.ring():
 		print("shisha: + held: Ivan rings")
