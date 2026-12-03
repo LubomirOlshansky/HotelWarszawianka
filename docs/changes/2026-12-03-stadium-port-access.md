@@ -5,3 +5,6 @@
 - found: the port arm meets only Czerniakowska's northbound carriageway, which no in-map road leads to; a game-only left turn in from the southbound side (F, 2026-12-03) makes it reachable
 - found: game/data/police_traps.json `graph_edge` values were already stale against main's graph
 - found: a fresh OSM bake drifts a few Krucza/Marszałkowska graph edges by 1-3 m; tools/graft_graph.py now splices only the new access lanes into the committed graph
+
+## Roadmap
+- nothing to tick: PT-63 is a playtest bug-log row (docs/PLAYTEST.md), no v1.0 checklist line

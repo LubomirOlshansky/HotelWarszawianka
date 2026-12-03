@@ -1,6 +1,7 @@
 """Splice a freshly baked lane graph's new edges into the committed map's graph (PT-63, 2026-12-03).
 
 Usage: python3 -I tools/graft_graph.py FRESH.json BASE.json [OUT.json]
+       python3 -I tools/graft_graph.py --selftest   (the splice rules on a synthetic graph; no map, verify step `graftgraph`)
 
 FRESH is a full bake (tools/bake_all.sh --roads) with the bake_osm change; BASE is the committed
 game/map/centrum.json. A fresh OpenStreetMap bake drifts: other keys (trees3d, parked, barrier
@@ -209,6 +210,53 @@ def splice(base_g, fresh_g):
     return graph, report
 
 
+def selftest():
+    """The splice on a made-up graph: a kept edge with a new trim, a split edge with its stop lines and
+    portal, a service edge joined to an old node, a drift edge left out, scc worked out again."""
+    def edge(a, b, ps, k="secondary", name="", s0=0.0, s1=0.0, **kw):
+        return dict(a=a, b=b, p=[v for q in ps for v in q], k=k, name=name, s0=s0, s1=s1, **kw)
+    # Base: a square loop 0-1-2-3 (one way), and a dead end 3 -> 4 out of the loop.
+    base = {"nodes": [0, 0, 100, 0, 100, 100, 0, 100, 0, 200], "ctrl": [], "poles": [], "edges": [
+        edge(0, 1, [(0, 0), (100, 0)], name="A", s0=1.0),
+        edge(1, 2, [(100, 0), (100, 50), (100, 100)], name="B", st=[[20.0, 0, 0], [80.0, 0, 1]]),
+        edge(2, 3, [(100, 100), (0, 100)], name="C"),
+        edge(3, 0, [(0, 100), (0, 0)], name="D"),
+        edge(3, 4, [(0, 100), (0, 200)], name="E"),
+    ], "portals": [[1, 2, 0]]}
+    base["scc"] = scc_of(5, base["edges"], base["portals"])
+    fresh = {"nodes": [], "edges": [
+        edge(0, 1, [(0, 0), (100, 0)], name="A", s0=2.5),                        # same line, new trim
+        edge(1, 5, [(100, 0), (100, 50)], name="B"),                             # B split at (100,50)
+        edge(5, 2, [(100, 50), (100, 100)], name="B"),
+        edge(2, 3, [(100, 100), (0, 100)], name="C"),
+        edge(3, 0, [(0, 100), (0, 0)], name="D"),
+        edge(3, 4, [(0, 100), (0, 200)], name="E"),
+        edge(5, 6, [(100, 50), (150, 50)], k="service", name="S in"),          # a service spur off the split
+        edge(6, 5, [(150, 50), (100, 50)], k="service", name="S out"),
+        edge(7, 8, [(300, 300), (301.5, 300)], name="drift"),                    # a drifted town edge
+    ]}
+    g, rep = splice(base, fresh)
+    bad, n = [], [0]
+    def want(cond, what):
+        n[0] += 1
+        if not cond:
+            bad.append(what)
+    e = g["edges"]
+    want(len(e) == 8, f"8 edges (5 kept, 1 piece appended, 2 service), got {len(e)}")
+    want([x["name"] for x in e[:5]] == ["A", "B", "C", "D", "E"], "base edges keep their indices")
+    want(e[0]["s0"] == 2.5 and rep["trims taken"] == 1, "the kept edge takes the fresh trim")
+    want(e[1]["a"] == 1 and e[5]["b"] == 2 and e[1]["b"] == e[5]["a"], "the split pieces join old ends through one new node")
+    want(e[1].get("st") == [[20.0, 0, 0]] and e[5].get("st") == [[30.0, 0, 1]], f"stop lines move to their piece: {e[1].get('st')} {e[5].get('st')}")
+    want(g["portals"] == [[5, 2, 0]], f"a portal leaving the split edge follows its last piece: {g['portals']}")
+    want(rep["service edges added"] == 2 and e[6]["a"] == e[1]["b"], "service edges join the split node")
+    want(len(g["nodes"]) // 2 == 7, f"7 nodes (5 + split + spur end), got {len(g['nodes']) // 2}")
+    want(len(rep["fresh edges left out (drift)"]) == 1, "the drift edge is left out and listed")
+    want(g["scc"] == [1, 1, 1, 1, 0, 1, 1], f"scc: loop, split node and spur in, dead end out: {g['scc']}")
+    want(base["edges"][1]["name"] == "B" and "st" in base["edges"][1], "BASE is not changed in place")
+    print("graft_graph selftest: %s (%s)" % ("OK" if not bad else "FAIL", "; ".join(bad) or f"{n[0]} rules"))
+    return 0 if not bad else 1
+
+
 def main(fresh_path, base_path, out_path):
     fresh = json.load(open(fresh_path, encoding="utf-8"))
     base = json.load(open(base_path, encoding="utf-8"))
@@ -228,6 +276,8 @@ def main(fresh_path, base_path, out_path):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     if len(sys.argv) not in (3, 4):
         sys.exit(__doc__)
     main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) == 4 else sys.argv[2])
