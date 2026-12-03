@@ -37,6 +37,7 @@ callcards            quick
 calls-soak           local     slow
 campus               quick
 cassettes            quick
+centralnataxis       smoke
 centralnyramp        quick
 chairrace            quick
 chairs-run           runs      slow
@@ -222,7 +223,6 @@ shisha-run           local     slow
 sites                quick
 smooth               quick
 softthings           smoke
-centralnataxis       smoke
 solids               smoke
 sounds               quick
 spec                 quick
