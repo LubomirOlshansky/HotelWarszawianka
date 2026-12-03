@@ -9,8 +9,9 @@ heights 0.83, one light from the upper left), shades each material in four tones
 outlines the silhouette. The skyline and the city below the glass are drawn in 2D.
 
 Writes PNG sheets and game/data/chair_art.json (each sprite's rect and pivot, read by chair_art.gd):
-  riders.png   six riders x 8 headings x 4 kick poses, 56 x 68 cells, pivot the wheel hub (28, 52)
-  fans.png     four coworkers x 2 facings x 5 poses (idle, cheer, clap, point, slump), 32 x 36 cells
+  riders.png   six riders x 5 drawn headings (W, SW, NW mirrored) x 4 kick poses, 106 x 134 cells, pivot
+               the wheel hub (53, 101) (pass 2: drawn at 30 px a metre, riders 1.25x life)
+  fans.png     four coworkers x 2 facings x 5 poses (idle, cheer, clap, point, slump), 64 x 100 cells
   props.png    the cubicle desks, printer, cooler, ficus, plants, stools, sofa, tables, espresso
                machine, fridge, meeting chairs, cake, in-tray, coffee spill, hazards and item icons
   fx.png       the chair's soft shadow, caster dust, boost streaks

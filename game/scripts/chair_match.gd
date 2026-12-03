@@ -1737,7 +1737,7 @@ func _draw_hud() -> void:
 	var col := Kit.GOLD if place == 1 else Kit.LINE
 	# Pass 2: the top band, a dark strip with a gold rule, holds the place, the lap, the clock and the
 	# minimap (F's "safe top band": the place numeral never sits on the room's sign).
-	p.rect(0, 0, W, BAND, Color(Kit.INK, 0.74))
+	p.rect(0, 0, W, BAND, Color(Kit.INK, 0.55))
 	p.rect(0, BAND, W, 1, Color(Kit.GOLD, 0.45))
 	p.rect(0, BAND + 1, W, 1, Color(Kit.INK, 0.35))
 	_outlined(num, x, 5, col, 3)

@@ -1276,6 +1276,64 @@ faces turned to the apex; the coffee spill moved onto its own encounter (needs t
 fog as a dithered mask (now three feathered rims); the meeting-room masters and the panorama from a
 generated master; a light pass over the riders' faces at 1x on the phone.
 
+**Pass 2 (2026-12-03, "upscale 2"; the side by side with F's target).** Pass 1 read better, but the
+riders were still a third of the target's size, tags and bubbles sat on each other and on the sign, and the
+room read thin. Again a view change only: chair_sim.gd untouched, every DG digest and B table the same.
+
+- **The zoom.** The race view is **30 px a metre** across (`ZOOM_DEFAULT`, was 20; `:zoom:` 20 to 40), so
+  it sees about **28 x 17 m** (C13: the tour's look-ahead 1.3 s+ on 100 % of ticks at both screens, the
+  oval's 91 %, printed only). The sheets are drawn at that zoom (`BASE_Z` 30), so a sprite is 1:1 on the
+  canvas, still 3 screen px a canvas px. The room's hand-placed px are pass 1's times `u()` (`OLD_Z` 20).
+- **The riders** are drawn 1.25x life on top (riders.png **106 x 134** cells, pivot (53, 101); about
+  1.9x pass 1 on screen, the target's size): a chibi head with brows, eyes with a catch-light, a nose and
+  a grin, the hair set back so the face shows from above, ears, a white shirt with collar and tie on
+  everyone (Bożena's cardigan and brooch, Marek's jacket and lapels, Brajan's hoodie over the shirt), the
+  sleeves and hands on the armrests, a taller back in the chair's colour, a seat rim and a wider
+  five-star base. Five headings are drawn (E, SE, S, N, NE) and W, SW, NW are those mirrored
+  (`Art.rider_flip`; pixel_kit.gd's `sprite` now mirrors in place), which keeps the sheet at 6.5 MiB.
+  **Your rider is never lost**: covered by a rival nearer the camera, it is drawn again over it at 45 %.
+- **The spray**: the caster dust is now **a white spray** of crescents and specks (fx.png, 24 x 16 a
+  puff), from 10° of slip at 2 m/s (was 14° and 2.5), thickest at 26°, flung out behind the base on the
+  outside and, when hard, a smaller fan on the inside; shadows and streaks are twice pass 1's.
+- **The clutter.** The HUD has a **top band** (34 of the 216 rows, dark at 55 %, a gold rule) holding the
+  place (numeral and suffix), the lap, the clock, the grid's lights and league and the minimap (52 x 30);
+  nothing of the HUD lies on the room any more. The sign moved low on the north wall (0.2 to 1.9 m, one
+  row), so on the window straight it sits under the band, readable. The camera keeps the chair `TOP_M`
+  6.5 m below the view's top (a rider stands 4.6 m of floor tall). Over the chairs: your small orange tab,
+  **each rival's place as a small badge** (2ND, 3RD .. in its colour), a rival's word over its badge, then
+  the crowd's one bubble; every box is placed against the ones already drawn (`_place`: as asked, one or
+  two rows up, else left out, your tab and the nearest rival's always), the band and the item card.
+- **The room.** The core's 20 x 16 m is no longer one slab: **an infield** ringed by a low partition, with
+  two rows of cubicles back to back and one facing us (their coworkers drawn live and cheering like the
+  rest, placed only where a head clears the core's roof), plants, a printer, and on its south side, flush
+  with the track, **the lift core** (12 x 5.5 m): a roof with the machine room, vents, a duct, two
+  condensers and a lit hatch; steel doors with a brushed finish in a steel frame; the **green 45** at
+  double size with its arrows; the **WORK / HARD / DRIFT / HARDER** plate in four rows (PRACUJ CIĘŻKO /
+  DRIFTUJ CIĘŻEJ); a poster each side, a cooler, two ficuses and two plants. **Cubicles** have side
+  walls (an L with the back one), keyboards, files, a plant, monitors with blue and green screens.
+  **Coworkers stand up to cheer**, arms over their heads, clear of the partitions (fans.png 64 x 100).
+  The coffee bar has two shelves (cups and jars, a plant), two machines and the KAWA 24/7 board; the
+  meeting rooms a whiteboard with a chart and notes, a plant, papers and a mug on the table; the lift bank
+  plants either side. **The skyline** (2400 x 240) has a Palace of Culture after the photos (the wings,
+  the main block's corner pinnacles, three stepped stages, the drum with the clock, the lantern and the
+  long needle spire) between Warsaw's glass: Varso's spike, the Spire's steps, Złota 44's sail, Rondo 1,
+  and more. The chevrons have a painted glow, the track's tape is wider, the ceiling's lamps throw light
+  pools on a 7.5 m grid, and each north bay throws daylight on the carpet.
+- **The coffee spill** is twice the size (72 x 40, a glossy puddle with splashes and a glint) with the
+  tipped mug: the same wet-floor hazard, the same numbers.
+
+**Cost of pass 2** (the phone bench is still owed, PHONE-CHECK 15zzchairsup): pen operations a frame at most
+**136** on the tour and 140 on the oval (C11; pass 1 143 and 131; budget 300); the card 1,441 once. Textures:
+the bake **2280 x 1238** (10.8 MiB, was 5.0), the sheets about **10.7 MiB** (riders 6.5, the hour's sky 2.2,
+fans 1.0, props 0.8), the canvases 1.6 MiB: about **23 MiB** in all (pass 1 about 11; Astra's ceiling 24).
+The bake takes about 14 ms on the Linux software renderer (9 before). If the phone wants memory back, the
+first cut is the bake's run-off (16 of its 76 m are the city below, which could be drawn live as one tiled
+rect).
+
+**Left after pass 2:** the sign still scrolls under the band once the camera leaves the window straight
+(a floor decal of the name would be the alternative); the riders' legs are long for a chibi; the meeting
+rooms' chairs are dark blobs; the lap-three fog, Reply All's envelope and the tow's cue as before.
+
 ## 14. Open questions of the first spec (2026-11-30; the current list is 13.5)
 
 1. **Where the car stops at the Spire** is not measured (section 2). Default: the ring 25 m north of
