@@ -207,8 +207,10 @@
 # (C7), no input (C6), the bands B1 (laps alone), B2 (the ace's skill budget), B3 (never-lift, the
 # wall-rider), B10, two cells of B4 (gentle and ETAT decent, failing 10 points outside), no rubber band
 # (RB), the rhythm paying on the stride (RH), no lap-1 queue at the kitchen (KQ), races to the end (C4), the view (C11), the camera (C13) and the activity on the kit with the
-# league ladder (K); races on the worker threads, ~55 s on four cores. The gate for a change to
-# chair_sim.gd or chair_race.json is `-- --full` (four leagues at 100 seeds, every 2a band, ~6 min).
+# league ladder (K); PR 2b (2026-12-03): the items and hazards on synthetic states (C10), the digests (DG:
+# 2a's races to the bit with them off), items fair (B8) and hazards fair (B9), every band with them on;
+# races on the worker threads, ~115 s on four cores. The gate for a change to chair_sim.gd or
+# chair_race.json is `-- --full` (four leagues at 100 seeds, items on and off paired, ~15 min).
 # `chairs-run` (full set only) plays one race in the whole game with the decent script, its
 # `chairs: race` line.
 # Bokiem na Narodowym, the grey box (2026-11-27, critique-drift.md 4): `drift` runs
