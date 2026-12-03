@@ -41,6 +41,7 @@ const BUDGET := {
 		"wola_center": 5500, "v_tower": 4300,
 		"sienna_center": 3000, "feniks": 2250,
 		"klif": 2900,
+		"kemal": 2700,
 		"prosta_office": 3000,
 		"zegar": 1650,
 		"sanepid": 1550,
@@ -439,6 +440,17 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("torwar2: the neighbouring site %s is missing" % key)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_25844884"):
 		problems.append("torwar2: the replaced rink street block is still a site")
+	# Kemal replaces No. 89's LoD2 run. Keep the runs of Nos. 87 and 91 and the WKD stop.
+	var kemal_run := Vector2(-1653.07, 815.68)
+	if not marks.replaces(kemal_run) or _host_at(marks, kemal_run, {}).get("key") != "kemal":
+		problems.append("kemal: the slab's LoD2 run is still present")
+	for at: Vector2 in [Vector2(-1620.08, 780.27), Vector2(-1683.17, 814.09),
+			Vector2(-1670.19, 806.71), Vector2(-1579.95, 802.81)]:
+		if marks.replaces(at):
+			problems.append("kemal: neighbouring run %s would be dropped" % at)
+	for at: Vector2 in [Vector2(-1592, 768), Vector2(-1722, 728), Vector2(-1632, 711)]:
+		if _host_at(marks, at, {}).get("key") == "kemal":
+			problems.append("kemal: claims a neighbour or the WKD station at %s" % at)
 	# Row 45: the ministry takes its run and leaves the detached kindergarten's run.
 	var ministry_run := Vector2(-1029.83, -498.30)
 	if not marks.replaces(ministry_run) or _host_at(marks, ministry_run, {}).get("key") != "cyfryzacja":
@@ -626,6 +638,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_klif(s)
 		"feniks":
 			marks._build_feniks(s)
+		"kemal":
+			marks._build_kemal(s)
 		"prosta_office":
 			marks._build_prosta_office(s)
 		"zegar":
@@ -747,6 +761,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		if rec.codes[t * 3] < 2.0:
 			plain += 1
 		tiles[Chunked.tile_of(c)] = true
+	if key == "kemal":
+		_check_kemal_shop(rec)
 	var cells := 0
 	for c in map._roof_nx * map._roof_nz:
 		if marks._pick.decode_u16(c * 2) == k + 1:
@@ -773,6 +789,25 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		problems.append("%s: no info card" % key)
 	else:
 		_check_card(key, card)
+
+
+## Verify that a lit entrance still reaches the existing queue and there is a tube fascia above it.
+func _check_kemal_shop(rec: Recorder) -> void:
+	var door := Vector2(-1643.0, 765.2)
+	var glass := 0
+	var tubes := 0
+	for i in range(0, rec.pos.size(), 3):
+		var p := (rec.pos[i] + rec.pos[i + 1] + rec.pos[i + 2]) / 3.0
+		var d := door.distance_to(Vector2(p.x, p.z))
+		var material := rec.codes[i]
+		if material == Landmarks.M_PAVILION and p.y < 2.8 and d < 2.0:
+			glass += 1
+		if material == Landmarks.M_LAMP and p.y > 3.1 and p.y < 4.4 and d < 6.0:
+			tubes += 1
+	if glass < 2 or tubes < 20:
+		problems.append("kemal: missing lit entrance or tube fascia (glass %d, tubes %d)" % [glass, tubes])
+	else:
+		print("check_sites: kemal shopfront: %d queue-side glass triangles, %d fascia triangles" % [glass, tubes])
 
 
 func _check_card(key: String, card: Array) -> void:

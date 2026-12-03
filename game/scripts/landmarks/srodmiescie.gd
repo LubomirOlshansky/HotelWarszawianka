@@ -11750,3 +11750,220 @@ func _norway_house_fronts(body: PackedVector2Array, attic: PackedVector2Array) -
 		kit_night("office_rows", 25.8)
 		kit_ribbon(0.14, w - 0.14, _g + 22.88, 2.64, 1.42 if edge == 8 else 2.12,
 				NORWAY_HOUSE_FRAME, NORWAY_HOUSE_ACCENT.darkened(0.15))
+
+
+# --- Aleje Jerozolimskie 89 and Kebab u Kemala ---------------------------------------------------
+
+const KEMAL_CORNER := Vector2(-1659.4, 769.6)
+const KEMAL_AXIS := Vector2(0.943, -0.333)
+const KEMAL_DOOR := Vector2(-1643.0, 765.2)
+const KEMAL_WALL := Color("#b6ac9b")
+const KEMAL_GRANITE := Color("#737c80")
+const KEMAL_ROOF := Color("#45474a")
+const KEMAL_FRAME := Color("#d3d9d6")
+const KEMAL_GLASS := Color("#627580")
+const KEMAL_TUBE := Color(1.0, 0.42, 0.16)  # the original venue tube
+const KEMAL_RIBBON_BAYS := [
+	1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+]
+const KEMAL_HEADS := [5.2, 20.5, 35.9, 51.0, 66.6, 82.2]
+
+
+## The low east wing, long shaft and six raised roof heads follow the GUGiK roof bands.
+## The game's shop occupies the ground-floor extension beside the shaft's avenue end.
+func _build_kemal(_site: Dictionary) -> void:
+	_g = map.terrain_height(KEMAL_DOOR.x, KEMAL_DOOR.y)
+	_mode = M_STONE
+	kit_front(KEMAL_CORNER, KEMAL_CORNER + KEMAL_AXIS)
+	var base := kit_ccw(_lpoly([
+		[-14.8, 0.0], [0.0, 0.0], [0.0, 2.2], [22.8, 2.2], [22.8, 8.8],
+		[0.0, 8.8], [0.0, 52.2], [-1.1, 52.2], [-1.1, 66.8], [0.0, 66.8],
+		[0.0, 92.7], [-14.4, 92.7], [-14.4, 10.7], [-20.3, 10.7],
+		[-20.3, 2.4], [-14.8, 2.4],
+	]))
+	_prism(base, _g - 1.0, _g + 4.85, KEMAL_GRANITE, KEMAL_ROOF, M_STONE, M_STONE)
+	_collide(base)
+	# Five of the west stair stacks carry the projections of the roof heads to the plinth.
+	var shaft_points := [[-14.4, 0.0], [-3.5, 0.0], [-3.5, 92.7], [-14.4, 92.7]]
+	for i in range(KEMAL_HEADS.size() - 1, 0, -1):
+		var start: float = KEMAL_HEADS[i]
+		shaft_points.append_array([[-14.4, start + 5.6], [-15.45, start + 5.6], [-15.45, start], [-14.4, start]])
+	var shaft := kit_ccw(_lpoly(shaft_points))
+	_prism(shaft, _g + 4.85, _g + 28.0, KEMAL_WALL, KEMAL_ROOF, M_STONE, M_STONE)
+	var shoulder := _lrect(Rect2(-20.3, 2.4, 5.9, 8.3))
+	_prism(shoulder, _g + 4.85, _g + 26.5, KEMAL_WALL.darkened(0.1), KEMAL_ROOF, M_STONE, M_STONE)
+	for start: float in KEMAL_HEADS:
+		var left := -14.4 if start < 10.0 else -15.45
+		var head := _lrect(Rect2(left, start, -9.05 - left, 5.6))
+		_prism(head, _g + 28.0, _g + 31.0, KEMAL_GRANITE, KEMAL_ROOF, M_STONE, M_STONE)
+	_kemal_facades()
+	_kemal_shop()
+
+
+## Avenue end first, then the long ribbons and quieter courtyard elevations.
+func _kemal_facades() -> void:
+	var north := Vector2(KEMAL_AXIS.y, -KEMAL_AXIS.x)
+	var south := -north
+	var head_east := KEMAL_CORNER - KEMAL_AXIS * 3.5
+	var head_west := KEMAL_CORNER - KEMAL_AXIS * 14.4
+	var rows: Array[float] = []
+	for floor_index in 8:
+		rows.append(_g + 5.55 + float(floor_index) * 2.75)
+	var width := kit_front_out(head_west, head_east, north)
+	kit_flat(5.0)
+	kit_night("flats_warm")
+	kit_lesenes(0.02, 2.25, _g + 4.88, _g + 27.98, 1, KEMAL_GRANITE, 2.23)
+	# The blind corner field also wraps onto the first few metres of the flank.
+	kit_casements(kit_rhythm(0.12, width - 0.18, [-0.8, 1.0, 1.0]), rows, 1.55, 1.36,
+			KEMAL_FRAME, KEMAL_GLASS, Bars.MULLION, false)
+	for row: int in [3, 4]:
+		kit_balcony_run(2.55, width - 0.45, rows[row] - 0.15, Rail.SCREEN,
+				KEMAL_GRANITE, KEMAL_WALL, 0.38, KEMAL_WALL)
+	kit_shade(2.36, width - 0.04, _g + 27.88, 0.35, KEMAL_WALL)
+
+	var tail_east := head_east + south * 92.7
+	var tail_west := head_west + south * 92.7
+	width = kit_front_out(head_east, tail_east, KEMAL_AXIS)
+	kit_night("flats_warm")
+	kit_flat(7.7)
+	var bays := kit_rhythm(0.68, width - 3.95, KEMAL_RIBBON_BAYS)
+	var band_start := bays[0] - 1.66
+	var band_end := bays[-1] + 1.66
+	for y: float in rows:
+		kit_ribbon(band_start, band_end, y, 1.48, (band_end - band_start) / bays.size(),
+				KEMAL_FRAME, KEMAL_GLASS)
+	kit_ledge(0.1, width - 0.1, _g + 27.88, 0.22, KEMAL_GRANITE)
+	kit_lesenes(width - 3.65, width - 0.01, _g + 4.87, _g + 27.87, 1, KEMAL_GRANITE, 3.64)
+
+	width = kit_front_out(tail_east, tail_west, south)
+	kit_flat(5.0)
+	kit_night("flats_warm")
+	kit_panes(kit_rhythm(1.0, width - 1.0, [1.0, 1.0, 1.0]), rows, 2.2, 1.45, KEMAL_GLASS)
+	width = kit_front_out(tail_west, head_west, -KEMAL_AXIS)
+	kit_flat(6.0)
+	kit_night("flats_warm")
+	# Three paired fields fit between each run of raised stair stacks.
+	for section in 6:
+		var centre := 13.0 + float(section) * 15.4
+		var columns := kit_rhythm(centre - 6.4, minf(centre + 3.7, width - 1.0), [1, 1, 1])
+		kit_panes(columns, rows, 2.25, 1.4, KEMAL_GLASS)
+	for i in range(1, KEMAL_HEADS.size()):
+		kit_face(1.05)
+		var stair_u := width - float(KEMAL_HEADS[i]) - 2.8
+		kit_panes([stair_u], rows, 1.08, 0.97, Color("#839088"))
+	kit_front_out(KEMAL_CORNER + KEMAL_AXIS * 22.8 - north * 2.2,
+			KEMAL_CORNER + KEMAL_AXIS * 22.8 - north * 8.8, KEMAL_AXIS)
+	kit_shop_band(0.18, 6.44, _g + 0.72, _g + 3.73, 1.45, KEMAL_GLASS)
+
+	# Tall glazing on the low east wing with a granite plinth below and a dark head above.
+	kit_front_out(KEMAL_CORNER + south * 9.1, KEMAL_CORNER + south * 51.9, KEMAL_AXIS)
+	kit_shop_band(0.12, 42.68, _g + 0.73, _g + 3.72, 1.92, KEMAL_GLASS)
+	kit_shade(0.05, 42.75, _g + 4.2, 0.48, KEMAL_GRANITE)
+	kit_front_out(KEMAL_CORNER + south * 67.05, KEMAL_CORNER + south * 92.7, KEMAL_AXIS)
+	kit_shop_band(0.12, 25.49, _g + 0.73, _g + 3.72, 1.92, KEMAL_GLASS)
+	kit_shade(0.06, 25.6, _g + 4.2, 0.48, KEMAL_GRANITE)
+
+
+## The old two-row tube uses the same text and font on a warm red-orange fascia.
+## The wall behind the serving hatch is the lit back of a shallow display window.
+func _kemal_shop() -> void:
+	var north := Vector2(KEMAL_AXIS.y, -KEMAL_AXIS.x)
+	var front := KEMAL_CORNER - north * 2.2
+	var width := kit_front_out(front, front + KEMAL_AXIS * 22.8, north)
+	var soffit := Color("#292d30")
+	var red := Color("#ad3323")
+	var orange := Color("#ec6240")
+	var cream := Color("#ffe5b0")
+	var hatch := Color("#929c98")
+	kit_shopfront(4.25, _g + 0.08, _g + 2.92, 3.86, hatch, KEMAL_GLASS, red)
+	kit_shop_band(8.35, width - 0.12, _g + 0.64, _g + 3.21, 1.65, KEMAL_GLASS)
+	kit_canopy(width * 0.5, _g + 4.55, width * 0.5, 1.48, soffit, KEMAL_GRANITE)
+	_soffit(_lrect(Rect2(0.01, 0.01, width - 0.02, 1.47)), _g + 4.55, soffit)
+	# Set the fascia near the canopy edge so the upper row clears it at the driving pitch.
+	kit_ledge(0.17, 12.35, _g + 2.91, 1.59, red.darkened(0.16), 1.21)
+	kit_face(1.23)
+	kit_edge_line(Vector2(0.24, _g + 4.43), Vector2(12.28, _g + 4.43), orange, 0.075)
+	kit_edge_line(Vector2(0.24, _g + 2.98), Vector2(12.28, _g + 2.98), orange, 0.075)
+	var tube := KEMAL_TUBE.lerp(cream, 0.44)
+	kit_letters("KEBAB", 4.05, _g + 3.68, 0.64, tube, M_LAMP)
+	kit_letters("U KEMALA", 4.05, _g + 3.06, 0.52, tube, M_LAMP)
+	kit_letters("PRAWDZIWY KEBAB", 9.53, _g + 3.53, 0.37, cream)
+	kit_face(0.0)
+
+	# The counter, its metal sill and dark hatch surround give the serving opening depth.
+	kit_crown_band(_g + 1.08, _g + 2.76, Color("#9f825d"), 0.65, 5.66)
+	kit_crown_band(_g + 0.19, _g + 2.79, Color("#857669"), 5.84, 7.99)
+	_kbox(0.58, 5.76, 0.12, 0.62, _g + 0.10, _g + 1.05, red)
+	_kbox(0.50, 5.82, 0.18, 0.74, _g + 1.06, _g + 1.19, hatch)
+	_kbox(0.64, 5.71, 0.10, 0.49, _g + 2.68, _g + 2.79, soffit)
+	for u: float in [0.71, 3.49, 5.69, 5.85, 7.96]:
+		_lbox(u, 0.23, 0.038, 0.115, _g + 1.2, _g + 2.68, hatch)
+	_kbox(6.68, 6.83, 0.13, 0.24, _g + 1.05, _g + 1.35, hatch)
+	kit_face(0.08)
+	kit_edge_line(Vector2(0.83, _g + 2.61), Vector2(5.54, _g + 2.61), Color("#d0a36c"), 0.095)
+	kit_face(0.0)
+
+	# An amber heater sits behind the stacked meat. The cone, skewer and drip tray
+	# are static geometry in the building surface, alongside the glass.
+	_kbox(1.02, 2.58, 0.21, 0.33, _g + 1.23, _g + 2.61, soffit)
+	for y: float in [1.52, 1.81, 2.10, 2.39]:
+		_kbox(1.12, 2.42, 0.35, 0.40, _g + y, _g + y + 0.075, Color("#c44924"), M_LAMP)
+	_lbox(1.88, 0.49, 0.55, 0.31, _g + 1.21, _g + 1.27, hatch)
+	var spit := _w(1.88, 0.55)
+	_lbox(1.88, 0.55, 0.058, 0.058, _g + 1.28, _g + 2.57, hatch)
+	_mode = M_MEMBRANE  # low warm spill on the meat from the grill
+	_frustum(_circle(spit, 0.22, 8), _g + 1.39, _circle(spit, 0.39, 8),
+			_g + 2.19, Color("#bd7147"))
+	_frustum(_circle(spit, 0.39, 8), _g + 2.19, _circle(spit, 0.31, 8),
+			_g + 2.44, Color("#dfa46c"), Color("#e2a571"))
+	_mode = M_STONE
+
+	var keep_roof := _no_roof
+	_no_roof = true
+	for u: float in [0.62, 6.36]:
+		var a := _w(u, 0.78)
+		var b := _w(u + 5.61, 0.78)
+		_pow_festoon(Vector3(a.x, _g + 2.91, a.y), Vector3(b.x, _g + 2.91, b.y), 0.28, 7)
+	_kemal_terrace(soffit, red, cream)
+	_no_roof = keep_roof
+
+
+## Keep the three dining sets in one narrow line to the west of the queue and doorway.
+func _kemal_terrace(steel: Color, red: Color, cream: Color) -> void:
+	for u: float in [9.85, 12.7, 15.55]:
+		var at := _w(u, 2.75)
+		var foot: float = map.terrain_height(at.x, at.y)
+		_lbox(u, 2.75, 0.27, 0.27, foot - 0.05, foot + 0.15, steel)
+		_lbox(u, 2.75, 0.1, 0.1, foot + 0.12, foot + 0.86, steel)
+		var top := _circle(at, 0.67, 8)
+		_prism(top, foot + 0.84, foot + 0.94, red, Color("#ce825e"), M_STONE, M_STONE)
+		for offset: float in [-0.97, 0.97]:
+			var seat := _w(u + offset, 3.17)
+			var y: float = map.terrain_height(seat.x, seat.y)
+			_lbox(u + offset, 3.17, 0.14, 0.15, y - 0.06, y + 0.44, steel)
+			_prism(_circle(seat, 0.27, 6), y + 0.43, y + 0.54, red, Color("#b96b4e"), M_STONE, M_STONE)
+	var shade_at := _w(15.55, 2.75)
+	var shade_y: float = map.terrain_height(shade_at.x, shade_at.y)
+	_lbox(15.55, 2.75, 0.06, 0.06, shade_y + 0.95, shade_y + 2.89, steel)
+	var rim := _circle(shade_at, 1.24, 8)
+	_prism(rim, shade_y + 2.47, shade_y + 2.59, cream, Color.TRANSPARENT, M_STONE)
+	_pyramid(rim, shade_y + 2.59, shade_y + 2.95, Color("#d56a48"))
+
+	var board := _w(8.55, 1.64)
+	var board_y: float = map.terrain_height(board.x, board.y)
+	_lbox(8.55, 1.64, 0.4, 0.065, board_y + 0.22, board_y + 1.34, steel)
+	for u: float in [8.19, 8.91]:
+		_lbox(u, 1.64, 0.055, 0.052, board_y - 0.055, board_y + 1.37, cream)
+		var back := _w(u, 1.23)
+		var top := _w(u, 1.60)
+		_beam(Vector3(back.x, board_y - 0.03, back.y), Vector3(top.x, board_y + 1.34, top.y),
+				0.09, cream, false)
+	kit_face(1.73)
+	kit_letters("MENU", 8.55, board_y + 0.94, 0.18, cream)
+	for y: float in [0.46, 0.59, 0.72]:
+		_kquad(8.30, 8.80, board_y + y, board_y + y + 0.035, 1.742, cream)
+	kit_face(0.0)
+	var bin := _w(0.58, 1.56)
+	var bin_y: float = map.terrain_height(bin.x, bin.y)
+	_prism(_circle(bin, 0.32, 8), bin_y - 0.05, bin_y + 0.79, steel, steel, M_STONE, M_STONE)
+	_prism(_circle(bin, 0.36, 8), bin_y + 0.79, bin_y + 0.89, KEMAL_GRANITE, steel, M_STONE, M_STONE)

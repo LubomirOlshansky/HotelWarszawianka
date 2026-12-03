@@ -170,6 +170,8 @@ const SKINS := [
 	# The centre of the LoD2 bounds sits in the open elbow.
 	{"key": "feniks", "osm": "Feniks", "model": true, "mode": M_STONE, "wall": "#c8c3b5", "roof": "#62666c",
 			"run": [-2048.65, 363.95]},
+	{"key": "kemal", "at": [Vector2(-1653.07, 815.68)], "model": true, "mode": M_STONE,
+			"wall": "#b6ac9b", "roof": "#45474a"},
 	{"key": "prosta_office", "osm": "Prosta Office Center", "model": true, "mode": M_STONE,
 			"wall": "#bbc5c7", "roof": "#c6c9c8"},
 	{"key": "zegar", "osm": "Kamienica pod Zegarem", "model": true, "mode": M_STONE,
@@ -244,6 +246,9 @@ func _find_skins() -> void:
 		# `model`: the whole building is a model now (it replaces LoD2); the entry keeps its place in
 		# the site order (tap ids) and its wall colour for the skyline (tower_colour)
 		if t.get("model", false):
+			if t["key"] == "kemal":
+				# The shop extension covers this one mapped tree in the gap beside No. 87.
+				tree_free.append([Vector2(-1647.8, 772.7), 1.0])
 			if t.has("photo_front") and not sites.is_empty() and sites[-1]["key"] == t["key"]:
 				sites[-1]["replaces_photo_front"] = t["photo_front"]
 			continue
