@@ -45,6 +45,7 @@ const BUDGET := {
 		"zegar": 1650,
 		"sanepid": 1550,
 		"kai": 1375,
+		"rpo": 1400,
 		"rez_symfonia": 2900,
 		"symfonia": 1300,
 		"stacja_dializ": 1450,
@@ -180,6 +181,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or name in ["Narodowe Centrum Sportu", "Warszawa Wschodnia (podmiejski)"] \
 				or name in ["Rezydencja Symfonia", "Symfonia", "Stacja Dializ"] \
 				or name in ["Pracownia Sztuk Plastycznych", "Urząd Stanu Cywilnego Warszawa Praga-Północ", "Desa Unicum"] \
+				or (name == Landmarks.RPO_NAME and c.distance_to(Landmarks.RPO_AT) < 2.0) \
 				or name in ["Vizja Park", "Intraco Prime", "Rezydencja Foksal", "Restaura Górskiego"] \
 				or name in ["Atelier Residence", "Radisson Collection Hotel"] \
 				or (name.is_empty() and c.distance_to(Vector2(-1215.11, -228.91)) < 1.0) \
@@ -191,6 +193,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or name in ["Gmach Mechaniki", "Budynek Starej Kotłowni"] \
 				or name == "Ambasada Kanady Wydział Wizowy i Imigracji" \
 				or name in ["Izba Wytrzeźwień", "Rezydencja Warecka"] \
+				or (name == Landmarks.RPO_NAME and c.distance_to(Landmarks.RPO_AT) >= 2.0) \
 				or c.distance_to(Vector2(-3043.17, -1819.11)) < 0.25 \
 				or (bld.get("u") == "metro_vent" and c.distance_to(Vector2(-1097.28, 1483.81)) < 1.0) \
 				or name in ["Koleje Mazowieckie", "Stacja elektroenergetyczna 110/15 kV „RPZ Warszawa Stadion”"] \
@@ -259,6 +262,14 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(160.32, 1082), Vector2(210.61, 1106.51), Vector2(163.41, 1177.96)]:
 		if marks.replaces(at):
 			problems.append("desa_unicum: the neighbour at %s would be dropped" % at)
+	# Row 55 keeps both Długa 27 runs and the separate office of the same name on Solidarności.
+	var rpo_run := Vector2(-1263.71, -1490.02)
+	if not marks.replaces(rpo_run) or _host_at(marks, rpo_run, {}).get("key") != "rpo":
+		problems.append("rpo: Długa 23/25's LoD2 run would stay")
+	for at: Vector2 in [Vector2(-1287.91, -1472.56), Vector2(-1294.47, -1448.52),
+			Vector2(-1290.0, -1460.4), Vector2(-1418.0, -1164.0)]:
+		if marks.replaces(at):
+			problems.append("rpo: the retained building or run at %s would be dropped" % at)
 	# Row 51 replaces OSM shells above. Vizja Park keeps the LoD2 range and service yard to its north.
 	for at: Vector2 in [Vector2(-3050.14, -1892.02), Vector2(-3082.02, -1916.31)]:
 		if marks.replaces(at):
@@ -634,6 +645,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_sanepid(s)
 		"kai":
 			marks._build_kai(s)
+		"rpo":
+			marks._build_rpo(s)
 		"rez_symfonia":
 			marks._build_rez_symfonia(s)
 		"symfonia":

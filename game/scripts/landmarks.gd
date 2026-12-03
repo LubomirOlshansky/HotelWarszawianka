@@ -728,6 +728,9 @@ const INFO := {
 	"kai": ["Katolicka Agencja Informacyjna",
 			"Dawne biuro agencji w kamiennym gmachu przy skwerze.",
 			"The agency’s former office in a stone building on the square."],
+	"rpo": ["Biuro Rzecznika Praw Obywatelskich",
+			"Zabytkowe kamienice z otwartym dziedzińcem przy Długiej.",
+			"Historic houses around an open courtyard on Długa."],
 	"mokotowska_square": ["Mokotowska Square",
 			"Jasny biurowiec dawnego Metalexportu przy Mokotowskiej.",
 			"The former Metalexport offices in pale stone on Mokotowska."],
@@ -1747,6 +1750,7 @@ func _find_sites() -> void:
 	_find_sad_najwyzszy()
 	_find_pomnik_powstania()
 	_find_krasinski()
+	_find_rpo()
 	# Bracka and Plac Trzech Krzyży (CITY_INVENTORY 80-82, 2026-11-03): Vitkac, Jabłkowski's, the Sheraton.
 	_find_bracka()
 	# The BGK building next to Vitkac (F, 2026-11-03), from the Mac photo gather.
@@ -2272,6 +2276,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_sanepid(s)
 			"kai":
 				_build_kai(s)
+			"rpo":
+				_build_rpo(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":

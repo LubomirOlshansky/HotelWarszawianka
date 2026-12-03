@@ -262,6 +262,7 @@ const BUDGET := {
 	"zegar": 1650,
 	"sanepid": 1550,
 	"kai": 1375,
+	"rpo": 1400,
 	"rez_symfonia": 2900,
 	"symfonia": 1300,
 	"stacja_dializ": 1450,
