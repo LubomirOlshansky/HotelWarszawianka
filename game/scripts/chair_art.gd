@@ -50,8 +50,10 @@ const META := "res://data/chair_art.json"
 ## The projection: depth into the room per px across, height per px across (true 3/4 x 1.25).
 const DEPTH := 0.75
 const HEIGHT := 0.8268
-## The zoom the sheets were drawn at (px a metre across).
-const BASE_Z := 20.0
+## The zoom the sheets were drawn at (px a metre across; pass 2: 30, the race's default).
+const BASE_Z := 30.0
+## Pass 1's zoom: the room's hand-placed px sizes are in its px, times `u()` now.
+const OLD_Z := 20.0
 ## Metres of the bake past the plate: east and west (the camera's run-off), north (the window wall and
 ## the horizon over it) and south.
 const RUN_OFF := 8.0
@@ -61,19 +63,22 @@ const SOUTH_M := 2.0
 const WALL_M := 6.0
 const CORE_M := 3.0
 ## A rider's cell and pivot (the wheel hub) and a coworker's (the waist), in sheet px.
-const RW := 56
-const RH := 68
-const R_PIVOT := Vector2(28, 52)
+const RW := 106
+const RH := 134
+const R_PIVOT := Vector2(53, 101)
 const HEADINGS := 8
+## The headings drawn in riders.png (E, SE, S, N, NE); W, SW and NW are those mirrored.
+const DRAWN := [0, 1, 2, 6, 7]
+const MIRROR := {4: 0, 3: 1, 5: 7}
 const POSES := 4
-const FW := 32
-const FH := 36
-const F_PIVOT := Vector2(16, 33)
+const FW := 64
+const FH := 100
+const F_PIVOT := Vector2(32, 92)
 const F_POSES := ["idle", "cheer", "clap", "point", "slump"]
 ## The riders' rows in riders.png by id.
 const LOOKS := ["you", "olek", "bozena", "brajan", "aga", "marek"]
 ## The minimap's sprite (HUD px): 72 x 54.
-const MINI := Vector2(72, 54)
+const MINI := Vector2(52, 30)
 
 ## The bake box in metres (the floor drawn), its size in px.
 var box := Rect2()
@@ -152,10 +157,23 @@ func fx(name: String) -> Array:
 
 
 ## A rider's cell in riders.png: chair index `chair` (its look by the race's ids), heading 0..7 (0 east,
-## clockwise on screen), pose 0..3 (rest, reach, pull, tuck).
+## clockwise on screen), pose 0..3 (rest, reach, pull, tuck). West-facing headings use the mirrored cell
+## (`rider_flip`).
 func rider(chair: int, heading: int, pose: int) -> Rect2:
 	var look := looks[chair] if chair < looks.size() else 0
-	return Rect2((posmod(heading, HEADINGS) * POSES + clampi(pose, 0, POSES - 1)) * RW, look * RH, RW, RH)
+	var h := posmod(heading, HEADINGS)
+	var col := DRAWN.find(int(MIRROR.get(h, h)))
+	return Rect2((col * POSES + clampi(pose, 0, POSES - 1)) * RW, look * RH, RW, RH)
+
+
+## Whether heading 0..7 is drawn mirrored (W, SW, NW).
+static func rider_flip(heading: int) -> bool:
+	return MIRROR.has(posmod(heading, HEADINGS))
+
+
+## Pass 1's px (at OLD_Z) as px at the bake's zoom.
+func u(px: float) -> int:
+	return roundi(px * zoom / OLD_Z)
 
 
 ## A coworker's cell in fans.png: look 0..3, pose by name, facing "s" (to us) or "n".
@@ -251,6 +269,17 @@ func _poly(pts: PackedVector2Array, col: Color, tex: Texture2D = null, tile := 6
 	_ci.draw_colored_polygon(pts, col, uv, tex)
 
 
+## A filled ellipse (24 sides) centred at `c` px.
+func _ellipse(c: Vector2, rx: float, ry: float, col: Color) -> void:
+	if _ci == null:
+		return
+	var pts := PackedVector2Array()
+	for k in 24:
+		var a := TAU * k / 24.0
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	_ci.draw_colored_polygon(pts, col)
+
+
 func _quad_px(a: Vector2, b: Vector2, up: float, col: Color) -> void:
 	_poly(PackedVector2Array([a, b, b - Vector2(0, up), a - Vector2(0, up)]), col)
 
@@ -315,9 +344,9 @@ func _track(tr: Dictionary) -> void:
 			outer.append(_m(c[k] + nn[k] * side * (hw[k] + 2.0 / zoom)))
 			tape.append(_m(c[k] + nn[k] * side * hw[k]))
 			inner.append(_m(c[k] + nn[k] * side * (hw[k] - 2.2 / zoom)))
-		_ci.draw_polyline(outer, Color(Kit.VOID, 0.35), 2.0)
-		_ci.draw_polyline(inner, Color(Kit.CHALK_D, 0.55), 1.0)
-		_ci.draw_polyline(tape, Kit.LINE, 2.0)
+		_ci.draw_polyline(outer, Color(Kit.VOID, 0.35), u(2))
+		_ci.draw_polyline(inner, Color(Kit.CHALK_D, 0.55), u(1))
+		_ci.draw_polyline(tape, Kit.LINE, u(3))
 	# The start line: a chequer across the track at sample 0.
 	var t0 := Vector2(nn[0].y, -nn[0].x)
 	var cells := maxi(2, roundi(hw[0] * 2.0 / 0.5))
@@ -337,6 +366,9 @@ func _track(tr: Dictionary) -> void:
 		var w := float(pd[3])
 		for m in 3:
 			var o := mid + tg * ((s1 - s0) * (m / 3.0 - 0.33))
+			# Pass 2: a soft glow painted round each chevron.
+			_chevron(o - tg * 0.12, tg, nn[k], w + 0.32, 1.1, Color(Kit.AMBER_L, 0.14))
+			_chevron(o - tg * 0.05, tg, nn[k], w + 0.18, 0.86, Color(Kit.AMBER_L, 0.18))
 			_chevron(o, tg, nn[k], w + 0.06, 0.62, Kit.AMBER)
 			_chevron(o, tg, nn[k], w, 0.5, Kit.GOLD)
 			_chevron(o + tg * 0.18, tg, nn[k], w * 0.55, 0.22, Kit.PEARL)
@@ -374,39 +406,44 @@ func _walls(tr: Dictionary, words: Callable, night: bool) -> void:
 		var pa := _m(a)
 		var pb := _m(b)
 		if inward.y > 0.3:
-			# A tall glass face: tint, a reflection, mullions every 1.5 m, the header and the sill.
+			# Floor-to-ceiling glass: a tint, a sheen a bay in three, mullions every 1.5 m, the header,
+			# the sill, the daylight it throws on the carpet.
 			_quad_px(pa, pb, wh, Color(Kit.GLASS_C, 0.10 if not night else 0.05))
 			var n := maxi(1, int(a.distance_to(b) / 1.5))
 			for k in n:
 				var q0 := pa.lerp(pb, float(k) / n)
 				var q1 := pa.lerp(pb, float(k + 1) / n)
 				if k % 3 == 1:
-					# One diagonal sheen a bay in three.
 					var d := (q1 - q0) * 0.25
 					_poly(PackedVector2Array([q0 + d - Vector2(0, wh * 0.15), q0 + d * 2.0 - Vector2(0, wh * 0.15),
-							q0 + d * 1.2 - Vector2(0, wh * 0.85), q0 + d * 0.4 - Vector2(0, wh * 0.85)]), Color(Kit.LINE, 0.08))
+							q0 + d * 1.2 - Vector2(0, wh * 0.85), q0 + d * 0.4 - Vector2(0, wh * 0.85)]), Color(Kit.LINE, 0.09))
+				if not night:
+					# The bay's daylight on the floor: a pale slanted patch.
+					var f := Vector2(0, u(26))
+					_poly(PackedVector2Array([q0 + Vector2(u(3), 0), q1 - Vector2(u(3), 0), q1 + f + Vector2(u(10), 0),
+							q0 + f + Vector2(u(10), 0)]), Color(Kit.LINE, 0.05))
 			for k in n + 1:
 				var q := pa.lerp(pb, float(k) / n).round()
-				_pen.rect(q.x - 2, q.y - wh, 4, wh, Kit.STEEL_D)
-				_pen.rect(q.x - 2, q.y - wh, 1, wh, Kit.CHROME)
-			_quad_px(pa, pb, 6.0, Kit.CONCRETE_D)
-			_quad_px(pa - Vector2(0, 6), pb - Vector2(0, 6), 1.0, Kit.CHROME)
-			_quad_px(pa - Vector2(0, wh - 8), pb - Vector2(0, wh - 8), 10.0, Kit.SLATE_D)
-			_quad_px(pa - Vector2(0, wh - 8), pb - Vector2(0, wh - 8), 1.0, Kit.STEEL_D)
+				_pen.rect(q.x - u(2), q.y - wh, u(4), wh, Kit.STEEL_D)
+				_pen.rect(q.x - u(2), q.y - wh, u(1), wh, Kit.CHROME)
+			_quad_px(pa, pb, u(6), Kit.CONCRETE_D)
+			_quad_px(pa - Vector2(0, u(6)), pb - Vector2(0, u(6)), u(1), Kit.CHROME)
+			_quad_px(pa - Vector2(0, wh - u(8)), pb - Vector2(0, wh - u(8)), u(10), Kit.SLATE_D)
+			_quad_px(pa - Vector2(0, wh - u(8)), pb - Vector2(0, wh - u(8)), u(1), Kit.STEEL_D)
 			if i == sign_edge:
 				_bank_sign(a, b, words, night)
 		elif absf(inward.x) > 0.7:
 			# East and west: the glass is edge on; its frame and the posts.
-			_ci.draw_line(pa, pb, Kit.STEEL_D, 5.0)
-			_ci.draw_line(pa + Vector2(inward.x * 2.0, 0), pb + Vector2(inward.x * 2.0, 0), Kit.CHROME, 1.0)
+			_ci.draw_line(pa, pb, Kit.STEEL_D, u(5))
+			_ci.draw_line(pa + Vector2(inward.x * u(2), 0), pb + Vector2(inward.x * u(2), 0), Kit.CHROME, u(1))
 			var n := maxi(1, int(a.distance_to(b) / 1.5))
 			for k in n + 1:
 				var q := pa.lerp(pb, float(k) / n).round()
-				_pen.rect(q.x - 2, q.y - 3, 5, 5, Kit.STEEL)
+				_pen.rect(q.x - u(2), q.y - u(3), u(5), u(5), Kit.STEEL)
 		else:
 			# The near faces: a low parapet so the floor stays in view.
-			_quad_px(pa, pb, 9.0, Kit.CONCRETE_D)
-			_quad_px(pa - Vector2(0, 9), pb - Vector2(0, 9), 2.0, Kit.CHROME)
+			_quad_px(pa, pb, u(9), Kit.CONCRETE_D)
+			_quad_px(pa - Vector2(0, u(9)), pb - Vector2(0, u(9)), u(2), Kit.CHROME)
 
 
 static func _inward(plate: PackedVector2Array, i: int) -> Vector2:
@@ -418,47 +455,58 @@ static func _inward(plate: PackedVector2Array, i: int) -> Vector2:
 	return inward
 
 
-## The bank's sign on the north wall: a dark wood panel 9 m wide, the gold name and the snack-bag mark,
-## two warm spots from the header.
+## The bank's sign (pass 2: low on the north wall, 0.4 to 2.7 m up, so the HUD's top band never sits on
+## it when the window straight is in view): a dark wood panel 9 m wide, two warm spots, the snack-bag mark
+## and the gold name in two rows.
 func _bank_sign(a: Vector2, b: Vector2, words: Callable, night: bool) -> void:
 	var mid := (a + b) * 0.5
 	var half := minf(4.5, a.distance_to(b) * 0.2)
 	var pa := _m(mid - Vector2(half, 0))
 	var pb := _m(mid + Vector2(half, 0))
-	var wh := _h(WALL_M)
-	_quad_px(pa, pb, wh - 2.0, Kit.WOOD_D)
-	for k in range(int(pa.x) + 6, int(pb.x) - 2, 12):
-		_pen.rect(k, pa.y - wh + 2, 1, wh - 8, Kit.WOOD_D.darkened(0.25))
-	_quad_px(pa, pb, 6.0, Kit.SLATE_D)
+	var y0 := pa.y - _h(0.4)
+	var ph := _h(2.3)
+	var top := y0 - ph
+	var w := pb.x - pa.x
+	_pen.rect(pa.x, top, w, ph, Kit.WOOD_D)
+	for k in range(int(pa.x) + u(6), int(pb.x) - u(2), u(12)):
+		_pen.rect(k, top + u(2), 1, ph - u(4), Kit.WOOD_D.darkened(0.25))
+	_pen.rect(pa.x, top, w, u(2), Kit.AMBER)
+	_pen.rect(pa.x, y0 - u(2), w, u(2), Kit.WOOD.darkened(0.2))
+	_pen.rect(pa.x - u(2), top - u(1), u(2), ph + u(2), Kit.SLATE_D)
+	_pen.rect(pb.x, top - u(1), u(2), ph + u(2), Kit.SLATE_D)
+	# The spots over the panel and their light on it.
 	var cx := (pa.x + pb.x) * 0.5
-	var top := pa.y - wh
-	# The spots' light on the panel.
-	for sx: float in [cx - 46.0, cx + 46.0]:
-		_poly(PackedVector2Array([Vector2(sx - 4, top + 10), Vector2(sx + 4, top + 10), Vector2(sx + 26, top + wh - 12),
-				Vector2(sx - 26, top + wh - 12)]), Color(Kit.AMBER_L, 0.10 if not night else 0.16))
-		_pen.rect(sx - 4, top + 8, 8, 3, Kit.INK)
-		_pen.rect(sx - 2, top + 11, 4, 1, Kit.AMBER_L)
+	for sx: float in [pa.x + w * 0.22, pb.x - w * 0.22]:
+		_poly(PackedVector2Array([Vector2(sx - u(4), top - u(4)), Vector2(sx + u(4), top - u(4)), Vector2(sx + u(30), y0),
+				Vector2(sx - u(30), y0)]), Color(Kit.AMBER_L, 0.10 if not night else 0.18))
+		_pen.rect(sx - u(5), top - u(8), u(10), u(4), Kit.INK)
+		_pen.rect(sx - u(3), top - u(4), u(6), u(1), Kit.AMBER_L)
 	# The mark: a gold crisps bag with a pretzel (an original mark, nothing of the real firm's).
-	var bx := cx - 14.0
-	var by := top + 8.0
-	_pen.rect(bx + 2, by, 24, 2, Kit.AMBER)
-	_pen.rect(bx, by + 2, 28, 26, Kit.GOLD)
-	_pen.rect(bx + 2, by + 28, 24, 2, Kit.AMBER)
-	_pen.rect(bx, by + 2, 28, 2, Kit.AMBER_L)
-	_pen.rect(bx + 24, by + 4, 4, 24, Kit.AMBER)
-	_pen.rect(bx, by + 2, 1, 26, Kit.WOOD_D)
-	_pen.rect(bx + 27, by + 2, 1, 26, Kit.WOOD_D)
+	var s2 := u(2)
+	var bw := s2 * 14
+	var bh := s2 * 15
+	var bx := pa.x + w * 0.08
+	var by := top + (ph - bh) * 0.5
+	_pen.rect(bx + s2, by, bw - s2 * 2, s2, Kit.AMBER)
+	_pen.rect(bx, by + s2, bw, bh - s2 * 2, Kit.GOLD)
+	_pen.rect(bx + s2, by + bh - s2, bw - s2 * 2, s2, Kit.AMBER)
+	_pen.rect(bx, by + s2, bw, s2, Kit.AMBER_L)
+	_pen.rect(bx + bw - s2 * 2, by + s2 * 2, s2 * 2, bh - s2 * 4, Kit.AMBER)
 	var pretzel := [".###..###.", "#...##...#", "#...##...#", "#..#..#..#", ".##....##.", "..#....#..", "..######.."]
 	for ry in pretzel.size():
 		var row: String = pretzel[ry]
 		for rx in row.length():
 			if row[rx] == "#":
-				_pen.rect(bx + 4 + rx * 2, by + 8 + ry * 2, 2, 2, Kit.WOOD_D)
+				_pen.rect(bx + s2 * 2 + rx * s2, by + s2 * 4 + ry * s2, s2, s2, Kit.WOOD_D)
 	var bank: Array = Sim.table().get("bank", ["", ""])
 	var parts := str(bank[1]).to_upper().split(" ")
+	var sc := maxi(1, roundi(2.0 * zoom / OLD_Z))
+	var lh := 8 * sc
+	var tx := (bx + bw + pb.x) * 0.5
+	var ty := top + (ph - parts.size() * lh) * 0.5 + sc
 	for k in parts.size():
-		_pen.text(parts[k], cx + 1, by + 37 + k * 17, Kit.WOOD_D.darkened(0.5), 2, true)
-		_pen.text(parts[k], cx, by + 36 + k * 17, Kit.GOLD, 2, true)
+		_pen.text(parts[k], tx + sc * 0.5, ty + k * lh + sc * 0.5, Kit.WOOD_D.darkened(0.5), sc, true)
+		_pen.text(parts[k], tx, ty + k * lh, Kit.GOLD, sc, true)
 
 
 # --- props ----------------------------------------------------------------------------------------
@@ -474,7 +522,7 @@ func _prop(d: Array, tr: Dictionary, words: Callable, n: int, night: bool) -> vo
 			_stamp(PROPS, prop("desk_%s%d" % [face, n % 4]), at)
 			_sit(m + Vector2(0, -0.8 if face == "s" else 0.7), 0.8, face, "desks")
 		"core":
-			_core(tr["core"], words, night)
+			_core(tr["core"], words, night, n)
 		"lifts":
 			_lifts(m)
 		"printer", "cooler", "ficus", "plant", "sofa":
@@ -503,97 +551,171 @@ func _sit(m: Vector2, lift: float, face: String, band: String) -> void:
 	crowd.append({"at": m, "lift": lift, "band": band, "look": crowd.size() % 4, "face": face})
 
 
-## The lift core: its roof (an open machine room), its front face with the lift doors, the green 45,
-## the WORK HARD DRIFT HARDER plate, a cooler and two ficuses.
-func _core(r: Rect2, words: Callable, night: bool) -> void:
+## A low partition (1.1 m) from `a` to `b` (m) seen from the south: its face where it runs east-west, its
+## cap where it runs north-south.
+func _rim(a: Vector2, b: Vector2) -> void:
+	var pa := _m(a)
+	var pb := _m(b)
+	var h := _h(1.1)
+	if absf(a.y - b.y) < 0.01:
+		_pen.rect(minf(pa.x, pb.x), pa.y - h, absf(pb.x - pa.x), h, Color("#7f8a96"))
+		_pen.rect(minf(pa.x, pb.x), pa.y - h, absf(pb.x - pa.x), u(2), Kit.CHROME)
+		_pen.rect(minf(pa.x, pb.x), pa.y - u(2), absf(pb.x - pa.x), u(2), Kit.SLATE_D)
+		for k in range(int(minf(pa.x, pb.x)) + u(30), int(maxf(pa.x, pb.x)), u(30)):
+			_pen.rect(k, pa.y - h + u(2), 1, h - u(4), Kit.SLATE_D)
+	else:
+		_pen.rect(pa.x - u(2), minf(pa.y, pb.y) - h, u(4), absf(pb.y - pa.y) + h, Color("#7f8a96"))
+		_pen.rect(pa.x - u(2), minf(pa.y, pb.y) - h, u(4), absf(pb.y - pa.y), Kit.CHROME)
+
+
+## The infield (pass 2): the core's 20 x 16 m is no longer one grey slab. A low partition rings it; inside,
+## two rows of cubicles back to back with their coworkers (they stand and cheer like the rest), plants and
+## a printer; on its south side, flush with the track, the lift core (12 x 7 m, 3.4 m tall) with its roof
+## (the machine room, vents, a cable tray, a lit hatch), its steel lift doors, the green 45 over them,
+## the WORK HARD / DRIFT HARDER plate in four rows, two posters, a cooler and two ficuses.
+func _core(r: Rect2, words: Callable, night: bool, n0: int) -> void:
+	var cx := r.get_center().x
+	var tw := minf(12.0, r.size.x * 0.6)
+	var td := minf(7.0, r.size.y * 0.45)
+	var t := Rect2(cx - tw * 0.5, r.end.y - td, tw, td)
+	if _ci != null:
+		_poly(PackedVector2Array([_m(r.position), _m(Vector2(r.end.x, r.position.y)), _m(r.end), _m(Vector2(r.position.x, r.end.y))]),
+				Color(Kit.INK, 0.14))
+		_rim(r.position, Vector2(r.end.x, r.position.y))
+	# The cubicles: rows back to back, every 3 m, between the north rim and the core.
+	var rows := floori((t.position.y - r.position.y - 1.6) / 3.2)
+	var k := 0
+	for row in maxi(1, rows):
+		var ys := r.position.y + 2.4 + row * 3.2
+		var x := r.position.x + 2.0
+		while x <= r.end.x - 1.9:
+			_prop(["desk", x, ys, "s"], {}, words, n0 + k, night)
+			k += 1
+			x += 3.0
+		x = r.position.x + 2.0
+		while x <= r.end.x - 1.9:
+			if ys + 1.45 < t.position.y - 0.6:
+				_prop(["desk", x, ys + 1.45, "n"], {}, words, n0 + k, night)
+			k += 1
+			x += 3.0
 	if _ci == null:
 		return
+	# Plants in the infield's corners and by the core.
+	_stamp(PROPS, prop("plant"), _m(Vector2(r.position.x + 0.8, t.position.y + 0.6)))
+	_stamp(PROPS, prop("printer"), _m(Vector2(r.end.x - 1.2, t.position.y + 0.4)))
+	_stamp(PROPS, prop("ficus"), _m(Vector2(t.position.x - 1.2, r.end.y - 0.6)))
+	_stamp(PROPS, prop("cooler"), _m(Vector2(t.position.x - 2.6, r.end.y - 0.5)))
+	_stamp(PROPS, prop("ficus"), _m(Vector2(t.end.x + 1.2, r.end.y - 0.6)))
+	_stamp(PROPS, prop("plant"), _m(Vector2(t.end.x + 2.8, r.end.y - 0.5)))
+	_rim(r.position, Vector2(r.position.x, r.end.y))
+	_rim(Vector2(r.end.x, r.position.y), r.end)
+	_rim(Vector2(r.position.x, r.end.y), Vector2(t.position.x, r.end.y))
+	_rim(Vector2(t.end.x, r.end.y), r.end)
+	_tower(t, words, night)
+
+
+## The lift core proper: roof, front face, doors, the 45, the plate.
+func _tower(r: Rect2, words: Callable, night: bool) -> void:
 	var p := _pen
-	var ch := _h(CORE_M)
+	var ch := _h(3.4)
 	var a := _m(r.position)
 	var b := _m(r.end)
-	# The roof: concrete panels, a lit rim on the light's side, the shadowed edge, vents and the lift
-	# machine room.
 	var rw := b.x - a.x
 	var rh := b.y - a.y
-	p.rect(a.x, a.y - ch, rw, rh, Kit.SLATE_L)
-	for gx in range(int(a.x) + 40, int(b.x) - 4, 40):
-		p.rect(gx, a.y - ch + 4, 1, rh - 8, Kit.SLATE_D)
-	for gy in range(int(a.y - ch) + 30, int(b.y - ch) - 4, 30):
-		p.rect(a.x + 4, gy, rw - 8, 1, Kit.SLATE_D)
-	# A cable tray and two rooftop units catch the window light.
-	p.rect(a.x + 12, a.y - ch + rh - 26, rw - 24, 3, Kit.STEEL_D)
-	p.rect(a.x, a.y - ch, rw, 3, Kit.CONCRETE)
-	p.rect(a.x, a.y - ch, 3, rh, Kit.CONCRETE)
-	p.rect(a.x, a.y - ch, rw, 1, Kit.CHROME)
-	p.rect(b.x - 3, a.y - ch + 3, 3, rh - 3, Kit.STEEL_D)
+	var ry := a.y - ch
+	# The roof: a lit rim, panels, vents, the machine room, a cable tray, a lit hatch.
+	p.rect(a.x, ry, rw, rh, Kit.SLATE_L)
+	p.rect(a.x + u(6), ry + u(6), rw - u(12), rh - u(12), Kit.SLATE_L.darkened(0.12))
+	for gx in range(int(a.x) + u(40), int(b.x) - u(8), u(40)):
+		p.rect(gx, ry + u(6), 1, rh - u(12), Kit.SLATE_D)
+	p.rect(a.x, ry, rw, u(3), Kit.CONCRETE)
+	p.rect(a.x, ry, u(3), rh, Kit.CONCRETE)
+	p.rect(a.x, ry, rw, 1, Kit.CHROME)
+	p.rect(b.x - u(3), ry + u(3), u(3), rh - u(3), Kit.STEEL_D)
 	var mx := (a.x + b.x) * 0.5
-	for k in 4:
-		var vx := a.x + 24 + k * (b.x - a.x - 72) / 3.0
-		p.rect(vx, a.y - ch + 16, 24, 14, Kit.STEEL_D)
-		p.rect(vx + 2, a.y - ch + 18, 20, 2, Kit.STEEL)
-		p.rect(vx + 2, a.y - ch + 23, 20, 2, Kit.STEEL)
-		p.rect(vx, a.y - ch + 30, 24, 2, Kit.VOID)
-	# The machine room: its own little box with a front and a roof.
-	var my := a.y - ch + rh * 0.55
-	p.rect(mx - 50, my - 40, 100, 30, Kit.CONCRETE)
-	p.rect(mx - 50, my - 40, 100, 2, Kit.CHROME)
-	p.rect(mx - 50, my - 10, 100, 26, Kit.STEEL)
-	p.rect(mx - 50, my - 10, 100, 1, Kit.CHROME)
-	for k in 7:
-		p.rect(mx - 44 + k * 13, my - 6, 7, 18, Kit.STEEL_D)
-	p.rect(mx - 50, my + 16, 100, 3, Color(Kit.VOID, 0.35))
-	# The front face.
+	p.rect(a.x + u(14), ry + rh - u(20), rw - u(28), u(3), Kit.STEEL_D)
+	for k in 3:
+		var vx := a.x + u(18) + k * u(30)
+		p.rect(vx, ry + u(12), u(22), u(14), Kit.STEEL_D)
+		p.rect(vx + u(2), ry + u(14), u(18), u(2), Kit.STEEL)
+		p.rect(vx + u(2), ry + u(19), u(18), u(2), Kit.STEEL)
+		p.rect(vx, ry + u(26), u(22), u(2), Kit.VOID)
+	var hx := b.x - u(56)
+	p.rect(hx, ry + u(12), u(36), u(22), Kit.STEEL_D)
+	p.rect(hx + u(3), ry + u(15), u(30), u(16), Color("#cfe6f2") if not night else Kit.AMBER_L)
+	p.rect(hx + u(3), ry + u(15), u(30), u(2), Kit.LINE)
+	# The machine room box.
+	var my := ry + rh * 0.62
+	p.rect(mx - u(36), my - u(30), u(72), u(22), Kit.CONCRETE)
+	p.rect(mx - u(36), my - u(30), u(72), u(2), Kit.CHROME)
+	p.rect(mx - u(36), my - u(8), u(72), u(18), Kit.STEEL)
+	for k in 5:
+		p.rect(mx - u(31) + k * u(13), my - u(5), u(7), u(13), Kit.STEEL_D)
+	p.rect(mx - u(36), my + u(10), u(72), u(3), Color(Kit.VOID, 0.35))
+	# The front face: concrete panels, its cap and foot.
 	var fy := b.y - ch
-	p.rect(a.x, fy, b.x - a.x, ch, Kit.CONCRETE)
-	p.rect(a.x, fy, b.x - a.x, 2, Kit.CHROME)
-	p.rect(a.x, fy + 2, b.x - a.x, 2, Kit.CONCRETE.lightened(0.1))
-	p.rect(a.x, b.y - 4, b.x - a.x, 4, Kit.CONCRETE_D)
-	for k in range(int(a.x) + 30, int(b.x) - 8, 40):
-		p.rect(k, fy + 4, 1, ch - 8, Kit.CONCRETE_D)
-	# The lift: a recessed opening, brushed doors, the indicator.
-	var dw := 64.0
-	var dh := ch - 14.0
+	p.rect(a.x, fy, rw, ch, Kit.CONCRETE)
+	p.rect(a.x, fy, rw, u(2), Kit.CHROME)
+	p.rect(a.x, fy + u(2), rw, u(2), Kit.CONCRETE.lightened(0.1))
+	p.rect(a.x, b.y - u(4), rw, u(4), Kit.CONCRETE_D)
+	for k in range(int(a.x) + u(30), int(b.x) - u(8), u(30)):
+		p.rect(k, fy + u(4), 1, ch - u(8), Kit.CONCRETE_D)
+	p.rect(a.x, fy + ch * 0.5, rw, 1, Color(Kit.CONCRETE_D, 0.6))
+	# The lift: a recessed steel frame, two brushed doors, the seam, the light on them.
+	var dw := float(u(64))
+	var dh := ch - float(u(22))
 	var dx := mx - dw * 0.5
 	var dy := b.y - dh
-	p.rect(dx - 6, dy - 4, dw + 12, dh + 4, Kit.STEEL_D)
-	p.rect(dx - 4, dy - 2, dw + 8, dh + 2, Kit.SLATE_D)
+	p.rect(dx - u(7), dy - u(6), dw + u(14), dh + u(6), Kit.STEEL_D)
+	p.rect(dx - u(5), dy - u(4), dw + u(10), dh + u(4), Kit.STEEL)
+	p.rect(dx - u(2), dy - u(1), dw + u(4), dh + u(1), Kit.SLATE_D)
 	for k in 2:
 		var lx := dx + k * (dw * 0.5 + 1)
 		p.rect(lx, dy, dw * 0.5 - 1, dh, Kit.CHROME)
 		for s in range(2, int(dw * 0.5) - 2, 3):
 			p.rect(lx + s, dy + 1, 1, dh - 2, Kit.STEEL)
 		p.rect(lx, dy, dw * 0.5 - 1, 1, Kit.LINE)
-		p.rect(lx + (dw * 0.5 - 3 if k == 0 else 0), dy, 2, dh, Kit.STEEL_D)
-	p.rect(mx - 18, fy + 2, 36, 11, Kit.INK)
-	p.frame(mx - 18, fy + 2, 36, 11, Kit.STEEL_D)
-	p.text("45", mx, fy + 4, Kit.GO, 1, true)
-	p.rect(mx - 15, fy + 6, 3, 1, Kit.GO)
-	p.rect(mx - 14, fy + 5, 1, 3, Kit.GO)
-	p.rect(mx + 12, fy + 6, 3, 1, Kit.GO)
-	p.rect(mx + 13, fy + 5, 1, 3, Kit.GO)
-	p.rect(dx + dw + 10, dy + 14, 5, 9, Kit.STEEL_D)
-	p.px(dx + dw + 12, dy + 16, Kit.AMBER_L)
-	p.px(dx + dw + 12, dy + 20, Kit.AMBER_L)
-	# The plate beside the doors: brushed steel, dark capitals, two rows.
-	var w1 := str(words.call("plate_1"))
-	var w2 := str(words.call("plate_2"))
-	var pw := maxf(Kit.text_w(w1), Kit.text_w(w2)) + 10.0
-	var px_ := dx + dw + 24.0
-	var py := fy + 12.0
-	p.rect(px_ + 1, py + 1, pw, 24, Kit.CONCRETE_D)
-	p.rect(px_, py, pw, 24, Kit.CHROME)
-	p.frame(px_, py, pw, 24, Kit.STEEL_D)
-	p.text(w1, px_ + pw * 0.5, py + 3, Kit.INK, 1, true)
-	p.text(w2, px_ + pw * 0.5, py + 13, Kit.CUP_D, 1, true)
-	# The posters further out, the cooler and the ficuses by the door.
+		p.rect(lx + u(3), dy + u(4), u(3), dh - u(8), Color(Kit.LINE, 0.5))
+	p.rect(mx - 1, dy, 2, dh, Kit.STEEL_D)
+	# The indicator: a black panel, the green 45 at double size, the arrows.
+	var iw := float(u(44))
+	p.rect(mx - iw * 0.5, fy + u(3), iw, u(14), Kit.INK)
+	p.frame(mx - iw * 0.5, fy + u(3), iw, u(14), Kit.STEEL_D)
+	var sc := maxi(1, roundi(zoom / OLD_Z))
+	p.text("45", mx, fy + u(4), Kit.GO, sc, true)
+	for sgn: float in [-1.0, 1.0]:
+		var ax := mx + sgn * (iw * 0.5 - u(6))
+		p.rect(ax - u(2), fy + u(9), u(5), 1, Kit.GO)
+		p.rect(ax - u(1), fy + u(8), u(3), 1, Kit.GO)
+		p.px(ax, fy + u(7), Kit.GO)
+	# The call button.
+	p.rect(dx + dw + u(9), dy + u(14), u(5), u(9), Kit.STEEL_D)
+	p.px(dx + dw + u(11), dy + u(16), Kit.AMBER_L)
+	p.px(dx + dw + u(11), dy + u(20), Kit.AMBER_L)
+	# The plate: brushed steel, four rows of dark capitals (WORK / HARD / DRIFT / HARDER).
+	var lines := PackedStringArray()
+	for wd in [str(words.call("plate_1")), str(words.call("plate_2"))]:
+		for part in wd.split(" ", false):
+			lines.append(part)
+	var pw := 0.0
+	for l in lines:
+		pw = maxf(pw, Kit.text_w(l))
+	pw += 8.0
+	var lh := 8.0
+	var phh := lines.size() * lh + 5.0
+	var px_ := dx + dw + u(22)
+	var py := b.y - u(4) - phh - u(6)
+	p.rect(px_ + 1, py + 1, pw, phh, Kit.CONCRETE_D)
+	p.rect(px_, py, pw, phh, Kit.CHROME)
+	p.rect(px_, py, pw, 1, Kit.LINE)
+	p.frame(px_, py, pw, phh, Kit.STEEL_D)
+	for k in lines.size():
+		p.text(lines[k], px_ + pw * 0.5, py + 3 + k * lh, Kit.INK if k < lines.size() / 2 else Kit.CUP_D, 1, true)
+	# The posters further out.
 	var t1 := str(words.call("poster_1"))
 	var t2 := str(words.call("poster_2"))
-	_poster(a.x + 18, fy + 10, t1)
-	_poster(b.x - 18 - _poster_w(t2), fy + 10, t2, true)
-	_stamp(PROPS, prop("cooler"), Vector2(dx - 22, b.y + 2))
-	_stamp(PROPS, prop("ficus"), Vector2(dx - 44, b.y + 3))
-	_stamp(PROPS, prop("ficus"), Vector2(px_ + pw + 16, b.y + 3))
+	_poster(a.x + u(16), fy + u(12), t1)
+	_poster(b.x - u(16) - _poster_w(t2), fy + u(12), t2, true)
 
 
 static func _poster_w(text: String) -> float:
@@ -612,11 +734,11 @@ func _poster(x: float, y: float, text: String, gold := false) -> void:
 	p.rect(x, y, w, h, Kit.GOLD if gold else Kit.COBALT_D)
 	p.frame(x, y, w, h, Kit.LINE if not gold else Kit.WOOD_D)
 	for k in lines.size():
-		p.text(lines[k], x + w * 0.5, y + k * 9.0, Kit.INK if gold else Kit.LINE, 1, true)
+		p.text(lines[k], x + w * 0.5, y + k * 9.0 + 1.0, Kit.INK if gold else Kit.LINE, 1, true)
 
 
 ## The lobby's lift bank (where the person steps out, PR 2b): a steel block 4 m wide, two chrome doors
-## on its front, the floor counter (45) over each.
+## on its front, the floor counter (45) over each, plants either side.
 func _lifts(m: Vector2) -> void:
 	if _ci == null:
 		return
@@ -628,23 +750,27 @@ func _lifts(m: Vector2) -> void:
 	var h := _h(3.2)
 	var depth := 1.6 * zoom * DEPTH
 	p.rect(x, y - h - depth, w, depth, Kit.STEEL_D)
-	p.rect(x, y - h - depth, w, 2, Kit.STEEL)
+	p.rect(x, y - h - depth, w, u(2), Kit.STEEL)
 	p.rect(x, y - h, w, h, Kit.STEEL)
-	p.rect(x, y - h, w, 2, Kit.CHROME)
+	p.rect(x, y - h, w, u(2), Kit.CHROME)
+	var sc := maxi(1, roundi(zoom / OLD_Z))
 	for k in 2:
-		var dx := x + 8 + k * (w * 0.5)
-		var dw := w * 0.5 - 16
-		p.rect(dx - 2, y - h + 12, dw + 4, h - 12, Kit.SLATE_D)
-		p.rect(dx, y - h + 14, dw, h - 14, Kit.CHROME)
+		var dx := x + u(8) + k * (w * 0.5)
+		var dw := w * 0.5 - u(16)
+		p.rect(dx - u(2), y - h + u(14), dw + u(4), h - u(14), Kit.SLATE_D)
+		p.rect(dx, y - h + u(16), dw, h - u(16), Kit.CHROME)
 		for s in range(2, int(dw) - 1, 3):
-			p.rect(dx + s, y - h + 15, 1, h - 16, Kit.STEEL)
-		p.rect(dx + dw * 0.5 - 1, y - h + 14, 2, h - 14, Kit.STEEL_D)
-		p.rect(dx + dw * 0.5 - 9, y - h + 3, 18, 8, Kit.INK)
-		p.text("45", dx + dw * 0.5, y - h + 3, Kit.GO, 1, true)
+			p.rect(dx + s, y - h + u(17), 1, h - u(18), Kit.STEEL)
+		p.rect(dx + dw * 0.5 - 1, y - h + u(16), 2, h - u(16), Kit.STEEL_D)
+		p.rect(dx + dw * 0.5 - u(10), y - h + u(3), u(20), u(10), Kit.INK)
+		p.text("45", dx + dw * 0.5, y - h + u(4), Kit.GO, sc, true)
+	_stamp(PROPS, prop("plant"), Vector2(x - u(8), y + u(2)))
+	_stamp(PROPS, prop("plant"), Vector2(x + w + u(8), y + u(2)))
 
 
-## The coffee bar (8 m): the back wall with a dark shelf of bright cups and the KAWA sign, the counter
-## (its top and front), the silver machine, a fruit bowl, the fridge at the end.
+## The coffee bar (8 m): the back wall of dark tiles with two shelves (bright cups, jars, a plant), the
+## KAWA 24/7 board, the counter (its top and front), the silver machine, a grinder, a fruit bowl, the
+## fridge at the end.
 func _kitchen(m: Vector2, words: Callable, night: bool) -> void:
 	if _ci == null:
 		return
@@ -654,67 +780,78 @@ func _kitchen(m: Vector2, words: Callable, night: bool) -> void:
 	var front := _m(m)
 	var ctop := _h(0.95)
 	var wall := _h(2.4)
-	# The back wall: dark tiles, the shelf, the cup stack.
-	p.rect(back.x, back.y - wall, w, wall, Kit.SLATE_L)
-	for k in range(0, int(w), 10):
-		p.rect(back.x + k, back.y - wall, 1, wall, Kit.SLATE_D)
-	for k in range(0, int(wall), 8):
-		p.rect(back.x, back.y - wall + k, w, 1, Kit.SLATE_D)
-	p.rect(back.x + 40, back.y - wall + 14, 64, 3, Kit.WOOD)
-	p.rect(back.x + 40, back.y - wall + 30, 64, 3, Kit.WOOD)
-	for k in 9:
-		var cx := back.x + 42 + k * 7
-		p.rect(cx, back.y - wall + 8, 5, 6, Kit.LINE)
-		p.rect(cx, back.y - wall + 8, 5, 1, Kit.PEARL)
-		p.rect(cx + 4, back.y - wall + 9, 1, 5, Kit.CHALK_D)
-		if k % 3 != 1:
-			p.rect(cx, back.y - wall + 24, 5, 6, [Kit.CUP, Kit.GOLD, Kit.COBALT_L][k % 3])
-	# The sign.
-	var sign := "KAWA"
-	p.rect(back.x + 106, back.y - wall + 6, 30, 22, Kit.INK)
-	p.frame(back.x + 106, back.y - wall + 6, 30, 22, Kit.AMBER)
-	p.text(sign, back.x + 121, back.y - wall + 9, Kit.AMBER, 1, true)
-	p.text("24/7", back.x + 121, back.y - wall + 18, Kit.AMBER_L, 1, true)
+	var by := back.y - wall
+	p.rect(back.x, by, w, wall, Kit.SLATE_L)
+	for k in range(0, int(w), u(10)):
+		p.rect(back.x + k, by, 1, wall, Kit.SLATE_D)
+	for k in range(0, int(wall), u(8)):
+		p.rect(back.x, by + k, w, 1, Kit.SLATE_D)
+	var sx := back.x + u(40)
+	var sw := float(u(64))
+	for row in 2:
+		var ry := by + u(15) + row * u(16)
+		p.rect(sx, ry, sw, u(3), Kit.WOOD)
+		p.rect(sx, ry + u(3), sw, 1, Kit.WOOD_D)
+		for k in 9:
+			var cx := sx + u(2) + k * u(7)
+			if row == 0:
+				p.rect(cx, ry - u(6), u(5), u(6), Kit.LINE)
+				p.rect(cx, ry - u(6), u(5), 1, Kit.PEARL)
+				p.rect(cx + u(4), ry - u(5), 1, u(5), Kit.CHALK_D)
+			elif k % 3 != 1:
+				p.rect(cx, ry - u(7), u(5), u(7), [Kit.CUP, Kit.GOLD, Kit.COBALT_L][k % 3])
+				p.rect(cx, ry - u(7), u(5), u(1), Kit.WOOD_D)
+	_stamp(PROPS, prop("plant"), Vector2(sx + sw - u(4), by + u(15)))
+	# The board.
+	p.rect(back.x + u(110), by + u(6), u(32), u(24), Kit.INK)
+	p.frame(back.x + u(110), by + u(6), u(32), u(24), Kit.AMBER)
+	p.text("KAWA", back.x + u(126), by + u(9), Kit.AMBER, 1, true)
+	p.text("24/7", back.x + u(126), by + u(18), Kit.AMBER_L, 1, true)
 	# The counter: its top, its front, the light on its edge.
 	p.rect(front.x, back.y - ctop, w, front.y - back.y, Kit.WOOD_L)
 	p.rect(front.x, back.y - ctop, w, 1, Kit.PEARL)
 	p.rect(front.x, front.y - ctop, w, ctop, Kit.WOOD_D)
-	p.rect(front.x, front.y - ctop, w, 2, Kit.WOOD)
-	for k in range(12, int(w) - 8, 28):
-		p.rect(front.x + k, front.y - ctop + 6, 16, 1, Kit.WOOD.darkened(0.2))
+	p.rect(front.x, front.y - ctop, w, u(2), Kit.WOOD)
+	for k in range(u(12), int(w) - u(8), u(28)):
+		p.rect(front.x + k, front.y - ctop + u(6), u(16), 1, Kit.WOOD.darkened(0.2))
 	if night:
 		p.rect(front.x, front.y - ctop - 1, w, 1, Kit.AMBER_L)
-	# The machine, the cups by it, a fruit bowl, the fridge.
+	# The machine, the grinder, cups by it, a fruit bowl, the fridge.
 	_stamp(PROPS, prop("espresso"), _m(m + Vector2(1.2, -0.4)), ctop)
+	_stamp(PROPS, prop("espresso"), _m(m + Vector2(2.4, -0.4)), ctop)
 	for k in 3:
-		p.rect(front.x + 44 + k * 5, back.y - ctop + 2, 4, 4, Kit.LINE)
-	p.rect(front.x + 90, back.y - ctop + 3, 14, 4, Kit.WOOD)
-	p.px(front.x + 93, back.y - ctop + 2, Kit.TOMATO)
-	p.px(front.x + 97, back.y - ctop + 2, Kit.LETTUCE)
-	p.px(front.x + 100, back.y - ctop + 2, Kit.FRIES)
+		p.rect(front.x + u(70) + k * u(6), back.y - ctop + u(2), u(4), u(4), Kit.LINE)
+	p.rect(front.x + u(100), back.y - ctop + u(3), u(14), u(4), Kit.WOOD)
+	p.rect(front.x + u(103), back.y - ctop + u(1), u(3), u(3), Kit.TOMATO)
+	p.rect(front.x + u(107), back.y - ctop + u(1), u(3), u(3), Kit.LETTUCE)
+	p.rect(front.x + u(110), back.y - ctop + u(1), u(3), u(3), Kit.FRIES)
 	_stamp(PROPS, prop("fridge"), _m(m + Vector2(7.4, -0.35)))
 
 
-## A glass meeting room `size` m from `m` (its top-left): its floor, the back wall's whiteboard, the oval
-## table and chairs, `people` coworkers at it (the crowd), the glass and the sign.
+## A glass meeting room `size` m from `m` (its top-left): its oak floor, the back wall's whiteboard (a
+## chart and scribbles), a plant, the oval table and chairs, `people` coworkers at it (the crowd), the glass
+## with its mullions, a door with its handle, a sheen, the sign.
 func _room(m: Vector2, size: Vector2, sign: String, people: int) -> void:
 	var a := _m(m)
 	var b := _m(m + size)
-	var back := _h(1.0)
+	var back := _h(1.2)
 	var glass := _h(2.2)
 	var mid := m + Vector2(size.x * 0.5, size.y * 0.5)
 	if _ci != null:
 		_poly(PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)]), Color.WHITE, ROOM_TEX, 32.0)
-		# The back: a low wall with the whiteboard and a chart going up.
 		_pen.rect(a.x, a.y - back, b.x - a.x, back, Kit.SLATE_L)
-		_pen.rect(a.x, a.y - back, b.x - a.x, 2, Kit.STEEL)
-		var wx := a.x + 14.0
-		_pen.rect(wx, a.y - back + 2, 40, back - 4, Kit.LINE)
-		_pen.rect(wx + 4, a.y - 6, 4, 3, Kit.ALERT)
-		_pen.rect(wx + 11, a.y - 9, 4, 6, Kit.COBALT)
-		_pen.rect(wx + 18, a.y - 12, 4, 9, Kit.GO)
-		_pen.rect(wx + 25, a.y - 15, 4, 12, Kit.GOLD)
-		# Chairs behind the table, the table, chairs in front.
+		_pen.rect(a.x, a.y - back, b.x - a.x, u(2), Kit.STEEL)
+		var wx := a.x + u(14)
+		var ww := float(u(44))
+		_pen.rect(wx - 1, a.y - back + u(2) - 1, ww + 2, back - u(4) + 2, Kit.STEEL_D)
+		_pen.rect(wx, a.y - back + u(2), ww, back - u(4), Kit.LINE)
+		for k in 4:
+			var hgt := u(3) * (k + 1)
+			_pen.rect(wx + u(4) + k * u(7), a.y - u(4) - hgt, u(4), hgt, [Kit.ALERT, Kit.COBALT, Kit.GO, Kit.GOLD][k])
+		_pen.rect(wx + u(32), a.y - back + u(6), u(8), 1, Kit.COBALT)
+		_pen.rect(wx + u(32), a.y - back + u(9), u(6), 1, Kit.COBALT)
+		_pen.rect(wx + u(32), a.y - back + u(12), u(7), 1, Kit.ALERT)
+		_stamp(PROPS, prop("plant"), Vector2(b.x - u(12), a.y + u(6)))
 		for k in 3:
 			_stamp(PROPS, prop("mchair1"), _m(mid + Vector2(-2.2 + k * 2.2, -1.25)))
 	var seats: Array = []
@@ -724,30 +861,32 @@ func _room(m: Vector2, size: Vector2, sign: String, people: int) -> void:
 		_sit(s, 0.9, "s", "rooms")
 	if _ci != null:
 		_stamp(PROPS, prop("table_oval"), _m(mid))
+		_pen.rect(_m(mid).x - u(10), _m(mid).y - _h(0.78) - u(2), u(8), u(5), Kit.LINE)
+		_pen.rect(_m(mid).x + u(6), _m(mid).y - _h(0.78) - u(1), u(4), u(4), Kit.CUP)
 		for k in 2:
 			_stamp(PROPS, prop("mchair3"), _m(mid + Vector2(-1.4 + k * 2.8, 1.35)))
-		# The glass: the side frames, the front pane with mullions, a door with its handle, one sheen.
-		_quad_px(Vector2(a.x, b.y), b, glass, Color(Kit.GLASS_C, 0.14))
-		_pen.rect(a.x, a.y - back, 3, b.y - a.y + back, Kit.SLATE_D)
-		_pen.rect(b.x - 3, a.y - back, 3, b.y - a.y + back, Kit.SLATE_D)
-		for k in range(0, int(b.x - a.x) + 1, 50):
-			_pen.rect(a.x + k - 1, b.y - glass, 3, glass, Kit.SLATE_D)
-		_pen.rect(a.x, b.y - glass, b.x - a.x, 3, Kit.SLATE_D)
-		_pen.rect(a.x, b.y - 2, b.x - a.x, 2, Kit.SLATE_D)
+		_quad_px(Vector2(a.x, b.y), b, glass, Color(Kit.GLASS_C, 0.16))
+		_pen.rect(a.x, a.y - back, u(3), b.y - a.y + back, Kit.SLATE_D)
+		_pen.rect(b.x - u(3), a.y - back, u(3), b.y - a.y + back, Kit.SLATE_D)
+		for k in range(0, int(b.x - a.x) + 1, u(50)):
+			_pen.rect(a.x + k - 1, b.y - glass, u(3), glass, Kit.SLATE_D)
+		_pen.rect(a.x, b.y - glass, b.x - a.x, u(3), Kit.SLATE_D)
+		_pen.rect(a.x, b.y - u(2), b.x - a.x, u(2), Kit.SLATE_D)
 		var door := a.x + (b.x - a.x) * 0.62
-		_pen.rect(door, b.y - glass, 2, glass, Kit.STEEL_D)
-		_pen.rect(door + 34, b.y - glass, 2, glass, Kit.STEEL_D)
-		_pen.rect(door + 30, b.y - glass * 0.5 - 6, 2, 12, Kit.CHROME)
+		_pen.rect(door, b.y - glass, u(2), glass, Kit.STEEL_D)
+		_pen.rect(door + u(34), b.y - glass, u(2), glass, Kit.STEEL_D)
+		_pen.rect(door + u(30), b.y - glass * 0.5 - u(6), u(2), u(12), Kit.CHROME)
 		var sx := a.x + (b.x - a.x) * 0.18
-		_poly(PackedVector2Array([Vector2(sx, b.y - 4), Vector2(sx + 14, b.y - 4), Vector2(sx + 44, b.y - glass + 4),
-				Vector2(sx + 30, b.y - glass + 4)]), Color(Kit.LINE, 0.16))
+		_poly(PackedVector2Array([Vector2(sx, b.y - u(4)), Vector2(sx + u(14), b.y - u(4)), Vector2(sx + u(44), b.y - glass + u(4)),
+				Vector2(sx + u(30), b.y - glass + u(4))]), Color(Kit.LINE, 0.18))
 		if sign != "":
 			var sw := Kit.text_w(sign) + 8.0
-			_pen.rect(door - sw - 6, b.y - glass + 5, sw, 11, Kit.INK)
-			_pen.text(sign, door - sw - 2, b.y - glass + 7, Kit.LINE)
+			_pen.rect(door - sw - u(6), b.y - glass + u(5), sw, 11, Kit.INK)
+			_pen.text(sign, door - sw - u(6) + 4, b.y - glass + u(5) + 2, Kit.LINE)
 
 
-## The room's light: cool daylight from the north glass, warm pools at the bar and the sign.
+## The room's light: cool daylight from the north glass; pools of light from the ceiling's lamps on a
+## 7.5 m grid (warm at night); warm spots at the bar.
 func _light(tr: Dictionary, night: bool, dusk: bool) -> void:
 	var plate: PackedVector2Array = tr["plate"]
 	var r := Rect2(plate[0], Vector2.ZERO)
@@ -758,11 +897,22 @@ func _light(tr: Dictionary, night: bool, dusk: bool) -> void:
 	var cool := Color(Kit.SKY_DAY, 0.07) if not night else Color(Kit.NIGHT1, 0.25)
 	if dusk:
 		cool = Color(Kit.SKY_DUSK, 0.06)
-	# A soft band of window light along the north side, fading south in three steps.
 	for k in 3:
-		_pen.rect(a.x, a.y + k * 30, b.x - a.x, 30, Color(cool, cool.a * (1.0 - k * 0.3)))
+		_pen.rect(a.x, a.y + k * u(30), b.x - a.x, u(30), Color(cool, cool.a * (1.0 - k * 0.3)))
 	if night:
 		_pen.rect(a.x, a.y, b.x - a.x, b.y - a.y, Color(Kit.NIGHT1, 0.18))
+	var warm := Color(Kit.AMBER_L, 0.05) if night else Color(Kit.LINE, 0.035)
+	var y := r.position.y + 4.0
+	while y < r.end.y - 1.0:
+		var x := r.position.x + 4.0
+		while x < r.end.x - 1.0:
+			if Geometry2D.is_point_in_polygon(Vector2(x, y), plate):
+				var c := _m(Vector2(x, y))
+				for k in 3:
+					var rr := (2.6 - k * 0.8) * zoom
+					_ellipse(c, rr, rr * DEPTH, warm)
+			x += 7.5
+		y += 7.5
 
 
 ## The evacuation-plan minimap in plan view (north up): the track as a pale ribbon on a dark card, the
@@ -772,7 +922,7 @@ func _minimap(tr: Dictionary) -> void:
 	var r := Rect2(plate[0], Vector2.ZERO)
 	for q in plate:
 		r = r.expand(q)
-	var k := minf((MINI.x - 12.0) / r.size.x, (MINI.y - 12.0) / r.size.y)
+	var k := minf((MINI.x - 8.0) / r.size.x, (MINI.y - 8.0) / r.size.y)
 	mini_box = r
 	mini_k = k
 	if _ci == null:
@@ -786,8 +936,8 @@ func _minimap(tr: Dictionary) -> void:
 	for i in range(0, c.size(), 2):
 		line.append(Vector2(x, y) + mini_at(c[i]))
 	line.append(line[0])
-	_ci.draw_polyline(line, Kit.SLATE_L, 5.0)
-	_ci.draw_polyline(line, Kit.CHALK_D, 3.0)
+	_ci.draw_polyline(line, Kit.SLATE_L, 4.0)
+	_ci.draw_polyline(line, Kit.CHALK_D, 2.0)
 	_ci.draw_polyline(line, Kit.LINE, 1.0)
 	var core: Rect2 = tr["core"]
 	if core.size != Vector2.ZERO:

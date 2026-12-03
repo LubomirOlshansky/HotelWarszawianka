@@ -93,6 +93,8 @@ const MAX_TICKS := 4
 ## view may run past the plate's east and west ends (m), the smoothing rate (1/s), the thumb shadows (pt).
 const LEAD := 1.0
 const MARGIN := 2.5
+## Pass 2: the chair kept this far below the view's top edge (m into the room).
+const TOP_M := 6.5
 const RUN_OFF := 8.0
 const SKY_M := 7.5
 const CAM_RATE := 6.0
@@ -110,10 +112,10 @@ const POINT_LEASH := 60.0
 const POINT_FULL := 30.0
 const HINT_S := 4.0
 const RESULT_AFTER := 0.6
-const ZOOM_DEFAULT := 20.0
+const ZOOM_DEFAULT := 30.0
 ## The zoom flag's range (world canvas px a metre across).
-const ZOOM_MIN := 14.0
-const ZOOM_MAX := 28.0
+const ZOOM_MIN := 20.0
+const ZOOM_MAX := 40.0
 ## The player's chair, the static layer's colours.
 const ME := Kit.US
 ## Lap 3's fog (alpha from the track's data).
@@ -134,6 +136,9 @@ const PASS_S := 1.6
 const PASS_GAP := 3.0
 ## The callout strip: two rows of STRIP_ROW characters at most (C9 checks the words).
 const STRIP_ROW := 26
+## Pass 2: the HUD's top band (HUD rows): the place, the lap, the clock and the minimap live in it, so
+## none of them sits on the room (the sign on the north wall is drawn below it on the window straight).
+const BAND := 34.0
 ## Critique-2 item 13: AGAIN arms ARM_S s after the card drew, once every finger is up.
 const ARM_S := 0.8
 ## PR 3a: the payslip's width beside the card (canvas px).
@@ -244,6 +249,8 @@ var _bubble_t := 0.0
 ## A rival's word: its chair, the words, until when; the player's place last frame.
 var _pass_chair := -1
 var _pass_text := ""
+## The HUD boxes placed this frame (pass 2: tags, words and the bubble never overlap).
+var _taken: Array[Rect2] = []
 var _pass_t := 0.0
 var _pass_next := 0.0
 var _was_place := 0
@@ -595,7 +602,10 @@ static func cam(prev: Vector2, pos: Vector2, vel: Vector2, dt: float, plate: Rec
 	# The chair inside the margin wins over the plate.
 	for k in 2:
 		var m := minf(MARGIN, half[k] * 0.5)
-		c[k] = clampf(c[k], pos[k] - half[k] + m, pos[k] + half[k] - m)
+		# Pass 2: TOP_M m clear above the chair (its rider stands 4.6 m of floor tall on screen, and the
+		# HUD's band covers the view's top).
+		var top_m := minf(TOP_M, half[k] * 0.8) if k == 1 else m
+		c[k] = clampf(c[k], pos[k] - half[k] + m, pos[k] + half[k] - top_m)
 	# Out of the thumbs' way: shift the view down until both points sit above a shadow they are over.
 	var push := 0.0
 	for p: Vector2 in [pos, pos + vel]:
@@ -1276,6 +1286,11 @@ func _k() -> float:
 	return _vz / Art.BASE_Z
 
 
+## Pass 1's px offsets (drawn at Art.OLD_Z) as px now.
+func _q() -> float:
+	return _vz / Art.OLD_Z
+
+
 ## Px of height a metre on the world canvas now.
 func _hz() -> float:
 	return Art.hz(_vz)
@@ -1323,6 +1338,9 @@ func _draw_hud_layer() -> void:
 	if sim.phase == Sim.DONE and _done_t >= RESULT_AFTER:
 		_draw_card()
 		return
+	_taken.clear()
+	_taken.append(Rect2(0, 0, W, BAND + 1))
+	_taken.append(_item_box())
 	_draw_tags()
 	_draw_bubble()
 	_draw_hud()
@@ -1346,6 +1364,7 @@ func _pose(i: int) -> int:
 func _draw_chairs() -> void:
 	var p := _pen
 	var k := _k()
+	var q1 := _q()
 	# The rhythm ring round your chair while you tap (critique-2 item 12 (d)): it closes as the leg comes
 	# back and turns gold in the window.
 	if sim.feel == "kick" and sim.phase == Sim.RACE and _tap_t < TAP_SHOW and sim.finish_t[0] < 0.0 and not sim.parked:
@@ -1354,7 +1373,7 @@ func _draw_chairs() -> void:
 		var f := clampf(st / sim.stride, 0.0, 1.0)
 		var now := absf(st - sim.stride) <= sim.rhythm_window
 		if st <= sim.stride + sim.rhythm_window:
-			var rr := lerpf(26.0, 14.0, f) * k
+			var rr := lerpf(26.0, 14.0, f) * q1
 			var col := Kit.GOLD if now else Color(Kit.CHALK_D, 0.7)
 			for j in 10:
 				var a := TAU * j / 10.0
@@ -1376,7 +1395,7 @@ func _draw_chairs() -> void:
 		var v := sim.vel[i]
 		var nose := Vector2.from_angle(sim.head[i])
 		var sp := v.length()
-		_spr(Art.FX, shadow, c + Vector2(2, 2) * k)
+		_spr(Art.FX, shadow, c + Vector2(2, 2) * q1)
 		if sp > 0.5 and sim.phase == Sim.RACE:
 			var back := Vector2(-v.x, -v.y * DEPTH).normalized()
 			if sim.boost_v[i] > 0.3:
@@ -1384,22 +1403,26 @@ func _draw_chairs() -> void:
 				var side := back.orthogonal()
 				for s: float in [-1.0, 1.0]:
 					for j in 7:
-						var q := c + back * (10.0 + j * 5.0) * k + side * s * 7.0 * k
+						var q := c + back * (10.0 + j * 5.0) * q1 + side * s * 7.0 * q1
 						var col := Kit.PEARL if j < 2 else (Kit.GOLD if j < 5 else Kit.AMBER)
 						p.rect(q.x - 2, q.y - 1, 4 - j * 0.4, 2, Color(col, 1.0 - j * 0.12))
 			else:
-				# Caster dust: from 14° of slip at 2.5 m/s, thickest at 30°, along the travel.
+				# The caster spray (pass 2, F's target): from 10° of slip at 2 m/s, thickest at 26°, white
+				# crescents flung out behind the base on the outside, a smaller fan on the inside when hard.
 				var slip_a := absf(v.angle_to(nose))
 				if slip_a > PI * 0.5:
 					slip_a = PI - slip_a
-				if sp > 2.5 and slip_a > deg_to_rad(14.0):
-					var dens := clampf((rad_to_deg(slip_a) - 14.0) / 16.0, 0.25, 1.0)
+				if sp > 2.0 and slip_a > deg_to_rad(10.0):
+					var dens := clampf((rad_to_deg(slip_a) - 10.0) / 16.0, 0.25, 1.0)
 					var outer := back.orthogonal() * signf(v.cross(nose))
 					var puffs := 2 + int(dens * 3.0)
 					for j in puffs:
 						var ph := fposmod(_t * 7.0 + j * 0.37 + i * 0.13, 1.0)
-						var q := c + (back * (6.0 + (j + ph) * 7.0) + outer * (6.0 + j * 2.0)) * k
+						var q := c + (back * (3.0 + (j + ph) * 6.0) + outer * (7.0 + j * 2.5)) * q1
 						_spr(Art.FX, _art.fx("dust%d" % clampi(j + int(ph * 2.0), 0, 3)), q)
+					if dens > 0.6:
+						var ph2 := fposmod(_t * 6.0 + i * 0.31, 1.0)
+						_spr(Art.FX, _art.fx("dust%d" % clampi(1 + int(ph2 * 3.0), 1, 3)), c + (back * (4.0 + ph2 * 6.0) - outer * 7.0) * q1)
 	for i in order:
 		var c := _px(sim.pos[i])
 		if not _on_view(c, Art.RH * k):
@@ -1407,7 +1430,7 @@ func _draw_chairs() -> void:
 		var h := Art.heading_of(sim.head[i])
 		if sim.spin_t[i] > 0.0:
 			h = posmod(h + int(_t * 16.0), Art.HEADINGS)
-		_spr(Art.RIDERS, [_art.rider(i, h, _pose(i)), Art.R_PIVOT], c)
+		_spr(Art.RIDERS, [_art.rider(i, h, _pose(i)), Art.R_PIVOT], c, 0.0, Color.WHITE, Art.rider_flip(h))
 
 
 ## The coworkers, live from fans.png at their seats (13.10): idle, or cheering (CHEER_S s as a chair passes,
@@ -1430,17 +1453,18 @@ func _draw_crowd() -> void:
 			hop = 2.0 if int(_t * 6.0) % 2 == 0 else 0.0
 		elif down:
 			pose = "slump"
-		_spr(Art.FANS, [_art.fan(int(cr["look"]), pose, str(cr["face"])), Art.F_PIVOT], q, float(cr["lift"]) * hz + hop * _k())
+		_spr(Art.FANS, [_art.fan(int(cr["look"]), pose, str(cr["face"])), Art.F_PIVOT], q, float(cr["lift"]) * hz + hop * _q())
 
 
-## The tags over the chairs on the HUD canvas: your orange tab, each rival's short tag and place (the
-## nearest rival's and yours always; another only where it does not cover one already drawn), a rival's
-## word when it passes you or you pass it.
+## The tags over the chairs on the HUD canvas (pass 2, F's target): your small orange YOU / TY tab and,
+## over each rival's head, its place as a small badge (2ND, 3RD .. in its colour); a rival's word when
+## it passes you or you pass it. Nothing lands on anything else: each box is placed against `_taken` (the
+## top band, the boxes already drawn), lifted one row if it would cover one, else left out (your tag and
+## the nearest rival's always show).
 func _draw_tags() -> void:
 	if _overview and sim.phase == Sim.GRID and _k() < 0.7:
 		return
 	var p := _hpen
-	var taken: Array[Rect2] = []
 	var near := -1
 	var nd := INF
 	for j in range(1, sim.n):
@@ -1454,63 +1478,83 @@ func _draw_tags() -> void:
 	for j in range(1, sim.n):
 		if j != near:
 			order.append(j)
+	var ords := _w("ord").split(" ")
+	var words: Array = []
 	for i in order:
 		if i == 0 and sim.parked:
 			continue
 		var c := _px(sim.pos[i])
 		if not _on_view(c, 0.0):
 			continue
-		var top := _hud_at(c - Vector2(0, (Art.R_PIVOT.y - 4) * _k()))
+		var top := _hud_at(c - Vector2(0, (Art.R_PIVOT.y - 8) * _k()))
 		if i == 0:
 			var w := _w("you_tag")
-			var tw := Kit.text_w(w) + 6.0
-			var r := Rect2(roundf(top.x - tw * 0.5), roundf(top.y - 11), tw, 10)
+			var tw := Kit.text_w(w) + 4.0
+			var r := _place(Rect2(roundf(top.x - tw * 0.5), roundf(top.y - 10), tw, 9), true)
 			p.rect(r.position.x, r.position.y, r.size.x, r.size.y, ME)
 			p.rect(r.position.x, r.end.y, r.size.x, 1, Kit.US_D)
-			p.rect(top.x - 1, r.end.y + 1, 3, 2, ME)
-			p.stamp(w, top.x, r.position.y + 2, Kit.LINE, 1, true)
-			taken.append(r.grow(1.0))
+			p.stamp(w, r.get_center().x, r.position.y + 1, Kit.LINE, 1, true)
 		elif _t > HINT_S or sim.phase == Sim.DONE:
-			var t := "%d %s" % [sim.place_of(i), _tags[i]]
-			var tw := Kit.text_w(t) + 5.0
-			var r := Rect2(roundf(top.x - tw * 0.5), roundf(top.y - 10), tw, 9)
-			var hit := false
-			for o in taken:
-				if o.intersects(r):
-					hit = true
-					break
-			if hit and i == near:
-				# The nearest rival's tag always shows: lifted over what it would cover.
-				r.position.y -= 11.0
-				top.y -= 11.0
-				hit = false
-			if hit:
+			var pl := sim.place_of(i)
+			var t := ords[clampi(pl - 1, 0, ords.size() - 1)] if ords.size() > 0 else str(pl)
+			var tw := Kit.text_w(t) + 4.0
+			var r := _place(Rect2(roundf(top.x - tw * 0.5), roundf(top.y - 9), tw, 8), i == near)
+			if r.size == Vector2.ZERO:
 				continue
-			p.rect(r.position.x, r.position.y, r.size.x, r.size.y, Color(Kit.INK, 0.85))
+			p.rect(r.position.x, r.position.y, r.size.x, r.size.y, Color(Kit.INK, 0.8))
 			p.rect(r.position.x, r.end.y - 1, r.size.x, 1, _cols[i])
-			p.stamp(t, top.x, r.position.y + 1, _cols[i].lightened(0.2), 1, true)
-			taken.append(r.grow(1.0))
+			p.stamp(t, r.get_center().x, r.position.y, _cols[i].lightened(0.35), 1, true)
 		if i == _pass_chair and _pass_t > 0.0:
-			var tw := Kit.text_w(_pass_text) + 6.0
-			var bx := clampf(top.x - tw * 0.5, 2.0, W - tw - 2.0)
-			p.rect(bx, top.y - 24, tw, 11, Color(Kit.INK, 0.9))
-			p.rect(bx, top.y - 24, tw, 1, _cols[i])
-			p.stamp(_pass_text, bx + 3, top.y - 24, Kit.LINE)
+			words.append([i, top])
+	# The rivals' words after every tag, above their tags.
+	for wd: Array in words:
+		var top: Vector2 = wd[1]
+		var tw := Kit.text_w(_pass_text) + 6.0
+		var r := _place(Rect2(clampf(top.x - tw * 0.5, 2.0, W - tw - 2.0), top.y - 22, tw, 11), false)
+		if r.size == Vector2.ZERO:
+			continue
+		p.rect(r.position.x, r.position.y, r.size.x, r.size.y, Color(Kit.INK, 0.9))
+		p.rect(r.position.x, r.position.y, r.size.x, 1, _cols[int(wd[0])])
+		p.stamp(_pass_text, r.position.x + 3, r.position.y + 1, Kit.LINE)
 
 
-## The crowd's bubble over a coworker (HUD canvas).
+## A box `r` (HUD px) placed against `_taken`: as asked, else one or two rows up, else (unless `must`)
+## Rect2() for "leave it out". The placed box joins `_taken`.
+func _place(r: Rect2, must: bool) -> Rect2:
+	for lift in [0.0, r.size.y + 2.0, (r.size.y + 2.0) * 2.0]:
+		var q := Rect2(r.position - Vector2(0, lift), r.size)
+		var hit := false
+		for o in _taken:
+			if o.intersects(q):
+				hit = true
+				break
+		if not hit:
+			_taken.append(q.grow(1.0))
+			return q
+	if must:
+		_taken.append(r.grow(1.0))
+		return r
+	return Rect2()
+
+
+## The crowd's bubble over a coworker (HUD canvas): one at a time, the lowest priority of the words over
+## the floor, so it is placed last and left out where it would cover a tag or a rival's word.
 func _draw_bubble() -> void:
 	if _bubble_t <= 0.0 or _bubble_at < 0 or _bubble_at >= _art.crowd.size():
 		return
 	var p := _hpen
 	var cr: Dictionary = _art.crowd[_bubble_at]
-	var q := _hud_at(_px(cr["at"]) - Vector2(0, (float(cr["lift"]) * _hz() + 26.0 * _k())))
+	var q := _hud_at(_px(cr["at"]) - Vector2(0, (float(cr["lift"]) * _hz() + 70.0 * _k())))
 	var tw := Kit.text_w(_bubble) + 8.0
 	var bx := clampf(q.x - tw * 0.5, 4.0, W - tw - 4.0)
-	var by := clampf(q.y - 14.0, 36.0, H - 40.0)
-	p.card(bx, by, tw, 12, Color(Kit.PEARL, 0.95), Kit.INK)
-	p.rect(q.x - 1, by + 12, 3, 2, Color(Kit.PEARL, 0.95))
-	p.stamp(_bubble, bx + 4, by + 1, Kit.INK)
+	var by := clampf(q.y - 14.0, BAND + 2.0, H - 40.0)
+	var r := _place(Rect2(bx, by, tw, 12), false)
+	if r.size == Vector2.ZERO:
+		return
+	p.card(r.position.x, r.position.y, tw, 12, Color(Kit.PEARL, 0.95), Kit.INK)
+	if absf(r.position.y - by) < 0.5:
+		p.rect(q.x - 1, r.position.y + 12, 3, 2, Color(Kit.PEARL, 0.95))
+	p.stamp(_bubble, r.position.x + 4, r.position.y + 1, Kit.INK)
 
 
 ## PR 2b's things on the floor, from props.png in 13.10: lap 3's fog first (under the trays and notes too,
@@ -1562,7 +1606,7 @@ func _draw_floor_things() -> void:
 			# tipped mug at its edge; dull and smeared once it is down.
 			_spr(Art.PROPS, _art.prop("spill_dull" if down else "spill"), c)
 			if not down:
-				_spr(Art.PROPS, _art.prop("mug_tipped"), c + Vector2(9, -3) * _k())
+				_spr(Art.PROPS, _art.prop("mug_tipped"), c + Vector2(9, -3) * _q())
 		else:
 			_spr(Art.PROPS, _art.prop("ficus_down" if down else "ficus_standing"), c)
 	if sim._cake_at >= 0 and sim.cake_left > 0:
@@ -1628,10 +1672,19 @@ func _draw_chair_marks() -> void:
 		if sim.ping_t[i] > 0.0:
 			_spr(Art.PROPS, env, Vector2(c.x, top - 12 - (1.0 if int(_t * 8.0) % 2 == 0 else 0.0)))
 		if sim.shield_t[i] > 0.0:
-			p.frame(c.x - 16 * k, top - 2, 32 * k, (Art.R_PIVOT.y + 4) * k, Kit.GO)
+			p.frame(c.x - 34 * k, top - 2, 68 * k, (Art.R_PIVOT.y + 4) * k, Kit.GO)
 		if sim.slow_t[i] > 0.0 or sim.grip_t[i] > 0.0:
-			p.rect(c.x + 12 * k, top + 4, 4, 4, Kit.ALERT)
-			p.rect(c.x + 13 * k, top + 5, 2, 2, Kit.CUP_L)
+			p.rect(c.x + 26 * k, top + 8, 6, 6, Kit.ALERT)
+			p.rect(c.x + 26 * k + 2, top + 10, 2, 2, Kit.CUP_L)
+
+
+## The item card's box on the HUD canvas (empty when items are off).
+func _item_box() -> Rect2:
+	if not sim.items_on:
+		return Rect2()
+	var r: Rect2 = zones(_screen(), pt)["item"]
+	var c := (_to_canvas(r.position) + _to_canvas(r.end)) * 0.5
+	return Rect2(roundf(c.x - 23.0), roundf(c.y - 22.0) - 10.0, 46.0, 54.0)
 
 
 ## PR 2b, 13.10: the item card on the KICK thumb's arc (critique-2 item 9; the hit zone unchanged, the card
@@ -1671,26 +1724,31 @@ func _draw_hud() -> void:
 	var num := str(place)
 	var suf := ords[clampi(place - 1, 0, ords.size() - 1)] if ords.size() > 0 else ""
 	var col := Kit.GOLD if place == 1 else Kit.LINE
-	_outlined(num, x, 3, col, 4)
-	var nx := x + Kit.text_w(num, 4) + 3
-	_outlined(suf, nx, 3 + 14, col, 2)
+	# Pass 2: the top band, a dark strip with a gold rule, holds the place, the lap, the clock and the
+	# minimap (F's "safe top band": the place numeral never sits on the room's sign).
+	p.rect(0, 0, W, BAND, Color(Kit.INK, 0.74))
+	p.rect(0, BAND, W, 1, Color(Kit.GOLD, 0.45))
+	p.rect(0, BAND + 1, W, 1, Color(Kit.INK, 0.35))
+	_outlined(num, x, 5, col, 3)
+	var nx := x + Kit.text_w(num, 3) + 3
+	_outlined(suf, nx, 5, col, 2)
 	var lap_words := _w("lap") % [mini(sim.lap_of(0), sim.laps), sim.laps]
-	_outlined(lap_words, x, 36, Kit.LINE, 1)
+	_outlined(lap_words, nx, 21, Kit.LINE, 1)
 	var clock := maxf(0.0, sim.race_t)
 	var cw := 36.0
-	p.rect(W * 0.5 - cw * 0.5, 2, cw, 11, Color(Kit.INK, 0.7))
-	p.stamp("%d:%04.1f" % [int(clock) / 60, fmod(clock, 60.0)], W * 0.5, 4, Kit.CHALK_D, 1, true)
+	p.rect(W * 0.5 - cw * 0.5, 3, cw, 11, Color(Kit.INK, 0.7))
+	p.stamp("%d:%04.1f" % [int(clock) / 60, fmod(clock, 60.0)], W * 0.5, 5, Kit.CHALK_D, 1, true)
 	if sim.feel == "roll":
-		var bx := x
-		p.stamp(_w("coffee"), bx, 47, Kit.CHALK_D, 1)
+		var bx := nx + Kit.text_w(lap_words) + 10.0
+		p.stamp(_w("coffee"), bx, 8, Kit.CHALK_D, 1)
 		var bw := 40.0
-		p.rect(bx, 57, bw, 3, Kit.SLATE_D)
-		p.rect(bx, 57, bw * sim.coffee[0], 3, Kit.ALERT if sim.dry[0] else Kit.AMBER)
-	# The minimap left of the ✕: five rival dots, your diamond on top.
+		p.rect(bx, 19, bw, 3, Kit.SLATE_D)
+		p.rect(bx, 19, bw * sim.coffee[0], 3, Kit.ALERT if sim.dry[0] else Kit.AMBER)
+	# The minimap in the band left of the ✕: five rival dots, your diamond on top.
 	var qc := _to_canvas(_quit_c())
 	var mr := _art.mini_src()
 	var mx := roundf(qc.x - 16.0 - mr.size.x)
-	var my := 3.0
+	var my := roundf((BAND - mr.size.y) * 0.5)
 	p.sprite(_atlas_tex(), mr, mx, my)
 	for kk in sim.n:
 		var i := (kk + 1) % sim.n
@@ -1707,18 +1765,18 @@ func _draw_hud() -> void:
 			p.rect(mx + d.x - 1, my + d.y - 1, 2, 2, _cols[i])
 	if sim.phase == Sim.GRID:
 		var lit := sim.leds()
-		p.rect(W * 0.5 - 20, 15, 40, 9, Color(Kit.INK, 0.8))
+		p.rect(W * 0.5 - 20, 17, 40, 9, Color(Kit.INK, 0.8))
 		for kk in 3:
-			p.rect(W * 0.5 - 16 + kk * 12, 17, 8, 5, Kit.ALERT if kk < lit else Kit.SLATE_L)
+			p.rect(W * 0.5 - 16 + kk * 12, 19, 8, 5, Kit.ALERT if kk < lit else Kit.SLATE_L)
 		# The league on the grid (the DEV page's ladder, PR 2a).
-		p.stamp(_w("league_" + sim.league), W * 0.5, 26, Kit.CHALK_D, 1, true)
+		p.stamp(_w("league_" + sim.league), W * 0.5, BAND + 4, Kit.CHALK_D, 1, true)
 	_draw_item_disc()
 	if _flash_t > 0.0:
 		p.stamp(_w("in_time"), W - safe.y - 4, H - 46, Kit.GOLD, 1, true)
 	if _call_t > 0.0 and _call != "":
 		var cw2 := Kit.text_w(_call, 2) + 10.0
-		p.rect(W * 0.5 - cw2 * 0.5, 34, cw2, 20, Color(Kit.INK, 0.7))
-		p.stamp(_call, W * 0.5, 34, _call_c, 2, true)
+		p.rect(W * 0.5 - cw2 * 0.5, BAND + 6, cw2, 20, Color(Kit.INK, 0.7))
+		p.stamp(_call, W * 0.5, BAND + 6, _call_c, 2, true)
 	_draw_strip()
 	if _t < HINT_S and auto == "":
 		var z := zones(_screen(), pt)

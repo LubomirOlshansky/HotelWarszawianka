@@ -326,9 +326,18 @@ def render(prims, w, h, pivot, heading=0.0, outline=True, flat=False, inner=True
 
 # --- riders --------------------------------------------------------------------------------------
 
-RW, RH = 56, 68
-R_PIVOT = (28, 52)
+# Pass 2 (2026-12-03, "upscale 2"): the sheets are drawn at S x the old 20 px a metre (BASE_Z 30 in
+# chair_art.gd), and the riders and the coworkers another RS bigger than life, so a rider reads on the phone
+# like F's target (about 2x pass 1 on screen: faces, hair, the shirt and tie, the arms, the chair's seat,
+# back and five-star base).
+S = 1.5
+RS = 1.25
+R_SCALE = 1.05 * S * RS
+RW, RH = 106, 134
+R_PIVOT = (53, 101)
 HEADINGS = 8
+# Only five headings are drawn (E, SE, S, N, NE); W, SW and NW are those mirrored (chair_art.gd `rider`).
+DRAWN = [0, 1, 2, 6, 7]
 POSES = 4
 LOOKS = ["you", "olek", "bozena", "brajan", "aga", "marek"]
 
@@ -342,40 +351,48 @@ def chair_colours():
 
 
 def rider_model(look, pose, seat):
-    """A rider on a swivel chair facing +x. `pose` 0 rest (feet planted), 1 reach (heels out front),
-    2 pull (the plant dragged back under the seat), 3 tuck (feet up, recovering)."""
+    """A rider on a swivel chair facing +x (pass 2: a chibi head, a white shirt and a tie on everyone but
+    the intern's hoodie, the arms on the armrests, a clear seat, back and five-star base). `pose` 0 rest
+    (feet planted), 1 reach (heels out front), 2 pull (the plant dragged back under the seat), 3 tuck
+    (feet up, recovering)."""
     steel = ramp(K["STEEL"])
     chrome = ramp(K["CHROME"])
-    rubber = ramp((52, 56, 64, 255))
+    rubber = ramp((44, 48, 56, 255))
     seat_r = ramp(seat)
     seat_d = ramp(mix(seat, INK, 0.35))
     skin = ramp(K["SKIN"][{"you": 0, "olek": 0, "bozena": 1, "brajan": 2, "aga": 0, "marek": 3}[look]])
     hair = ramp({"you": K["HAIR_BR"], "olek": K["HAIR_BL"], "bozena": K["HAIR_GR"], "brajan": K["HAIR_BK"],
                  "aga": K["COPPER"], "marek": K["HAIR_BK"]}[look])
-    shirt = ramp({"you": K["LINE"], "olek": hexc("#dbe8f6"), "bozena": hexc("#8a62b8"), "brajan": K["LINE"],
-                  "aga": hexc("#2c3340"), "marek": hexc("#2a3350")}[look])
-    trousers = ramp({"you": K["JEANS"], "olek": hexc("#c9b48a"), "bozena": hexc("#3a3040"), "brajan": hexc("#30343c"),
-                     "aga": K["JEANS"], "marek": hexc("#2a3350")}[look])
+    white = ramp(hexc("#f4f4ee"))
+    shirt = ramp({"you": hexc("#f4f4ee"), "olek": hexc("#d6e6f8"), "bozena": hexc("#f4f0f4"), "brajan": hexc("#f4f4ee"),
+                  "aga": hexc("#f4f4ee"), "marek": hexc("#f4f4ee")}[look])
+    # The sleeves and the body's outer layer: the shirt, Bożena's cardigan, Marek's jacket, Brajan's hoodie.
+    outer = ramp({"bozena": hexc("#8a62b8"), "marek": hexc("#2a3350"), "brajan": hexc("#2e7a4a")}.get(look, shirt[2]))
+    trousers = ramp({"you": hexc("#2c3a5c"), "olek": hexc("#c9b48a"), "bozena": hexc("#3a3040"), "brajan": hexc("#30343c"),
+                     "aga": hexc("#2c3a5c"), "marek": hexc("#2a3350")}[look])
     shoe = ramp({"you": hexc("#5a3020"), "olek": hexc("#e8e8e0"), "bozena": hexc("#7a2a3a"), "brajan": hexc("#202024"),
                  "aga": hexc("#e8e8e0"), "marek": hexc("#1a1a1e")}[look])
-    tie = {"you": ramp(K["US"]), "olek": ramp(K["COBALT_L"]), "brajan": ramp(hexc("#2e7a4a")), "marek": ramp(K["GOLD"])}.get(look)
-    eye = mix(INK, (0, 0, 0, 255), 0.3)
+    tie = ramp({"you": K["US"], "olek": K["COBALT"], "bozena": hexc("#b03a6a"), "brajan": hexc("#1e5a34"), "aga": hexc("#1c2a44"),
+                "marek": K["GOLD"]}[look])
+    eye = (24, 20, 28, 255)
+    brow = mix(hair[1], INK, 0.4)
     p = []
-    # The base: five legs, five castors, the gas post.
+    # The base: five legs, five castors, the gas post (bigger than life, so the star reads).
     for k in range(5):
         a = math.radians(36 + k * 72)
-        tip = (7.5 * math.cos(a), 7.5 * math.sin(a), 2.2)
-        p.append(Cap((0, 0, 3.2), tip, 1.1, steel, 1))
-        p.append(Ell((tip[0], tip[1], 1.3), (1.6, 1.3, 1.3), rubber, 1))
-    p.append(Cap((0, 0, 3), (0, 0, 11.5), 1.3, chrome, 1))
-    # The seat and the back.
-    p.append(Ell((0.5, 0, 13.8), (8.6, 8.2, 2.6), seat_r, 2))
-    p.append(Cap((-3, 0, 13), (-7.8, 0, 17), 1.1, steel, 1))
-    p.append(Ell((-8.6, 0, 25.5), (2.3, 7.2, 9.5), seat_r, 3))
-    p.append(Ell((-9.4, 0, 25.5), (1.6, 6.6, 8.8), seat_d, 3))
+        tip = (9.0 * math.cos(a), 9.0 * math.sin(a), 2.4)
+        p.append(Cap((0, 0, 3.6), tip, 1.25, steel, 1))
+        p.append(Ell((tip[0], tip[1], 1.4), (1.9, 1.5, 1.5), rubber, 1))
+    p.append(Cap((0, 0, 3), (0, 0, 11.5), 1.4, chrome, 1))
+    # The seat, its rim and the back (taller, its colour the chair's).
+    p.append(Ell((0.5, 0, 13.8), (8.8, 8.4, 2.6), seat_r, 2))
+    p.append(Ell((0.5, 0, 12.6), (8.4, 8.0, 1.4), seat_d, 2))
+    p.append(Cap((-3, 0, 13), (-8.4, 0, 17), 1.2, steel, 1))
+    p.append(Ell((-9.0, 0, 27.0), (2.4, 7.8, 11.0), seat_r, 3))
+    p.append(Ell((-9.8, 0, 27.0), (1.7, 7.2, 10.2), seat_d, 3))
     for s in (-1, 1):
-        p.append(Cap((-0.5, s * 8.2, 14), (-0.5, s * 8.2, 19), 0.9, steel, 4))
-        p.append(Cap((-3.5, s * 8.3, 19.6), (3.5, s * 8.3, 19.6), 1.3, rubber, 4))
+        p.append(Cap((-0.5, s * 8.4, 14), (-0.5, s * 8.4, 19), 0.9, steel, 4))
+        p.append(Cap((-3.5, s * 8.5, 19.6), (3.5, s * 8.5, 19.6), 1.3, rubber, 4))
     # The legs by pose: [knee, ankle] per side (y < 0 the left).
     legs = {
         0: [((7.5, -4.0, 18.5), (8.5, -4.4, 2.8)), ((7.5, 4.0, 18.5), (8.5, 4.4, 2.8))],
@@ -388,78 +405,87 @@ def rider_model(look, pose, seat):
         g = 6 if side < 0 else 7
         p.append(Cap((-1.0, side * 3.2, 17.5), knee, 2.6, trousers, g))
         p.append(Cap(knee, ank, 2.2, trousers, g))
-        p.append(Ell((ank[0] + 1.8, ank[1], ank[2] - 0.8), (3.2, 1.9, 1.6), shoe, g))
-    # The torso, leaning back a little; the tie or the cardigan's front.
-    p.append(Ell((-4.0, 0, 26.5), (4.6, 7.2, 8.2), shirt, 8))
-    if tie:
-        p.append(Ell((0.4, 0, 26.0), (0.7, 1.1, 5.2), tie, 9))
-    if look == "bozena":
-        p.append(Ell((0.2, 0, 27.0), (0.6, 2.2, 6.0), ramp(K["LINE"]), 9))
+        p.append(Ell((ank[0] + 1.8, ank[1], ank[2] - 0.8), (3.4, 2.0, 1.7), shoe, g))
+    # The torso: the outer layer, the white shirt's front, the collar, the tie.
+    p.append(Ell((-4.0, 0, 26.5), (4.6, 7.2, 8.2), outer, 8))
+    p.append(Ell((-1.0, 0, 27.0), (2.4, 3.6 if look in ("bozena", "marek", "brajan") else 5.6, 7.2), white, 8))
+    p.append(Ell((-1.2, 0, 32.4), (2.6, 3.6, 1.4), white, 9))
+    if look != "bozena":
+        p.append(Ell((1.2, 0, 27.0), (0.8, 1.3, 5.6), tie, 9))
+        p.append(Ell((1.25, 0, 31.6), (0.8, 1.0, 0.9), tie, 9))
+    else:
+        p.append(Ell((1.0, 0, 30.5), (0.8, 1.6, 1.2), tie, 9))  # a brooch, a pearl scarf
     if look == "marek":
-        p.append(Ell((0.3, 0, 30.5), (0.6, 2.0, 2.2), ramp(K["LINE"]), 9))
-    if look == "aga":
-        p.append(Ell((0.5, 0, 28.0), (0.5, 2.6, 2.0), ramp(hexc("#27c4dc")), 9))
-    # The arms: shoulder, elbow on the armrest, the hand on the knee.
+        for s in (-1, 1):
+            p.append(Cap((0.6, s * 2.6, 33.0), (1.2, s * 1.4, 24.0), 0.8, outer, 9))  # the lapels
+    if look == "brajan":
+        p.append(Ell((-3.0, 0, 33.6), (5.0, 7.0, 2.6), outer, 9))  # the hoodie's hood round the neck
+    # The arms: shoulder, elbow on the armrest, the hand on the armrest's front (sleeves of the outer layer).
     for s in (-1, 1):
         g = 10 if s < 0 else 11
-        sh_ = (-4.5, s * 6.8, 31.0)
-        el = (-1.0, s * 8.6, 22.0)
-        hand = (5.0, s * 6.6, 20.6)
-        p.append(Cap(sh_, el, 2.1, shirt, g))
-        p.append(Cap(el, hand, 1.8, shirt, g))
-        p.append(Ell((hand[0] + 0.8, hand[1], hand[2]), (1.7, 1.5, 1.5), skin, g))
-    # The neck, the head (big: it reads at phone size), the hair, the eyes.
-    p.append(Cap((-3.8, 0, 33.0), (-3.4, 0, 36.0), 2.1, skin, 12))
-    p.append(Ell((-3.0, 0, 41.5), (6.2, 6.0, 6.4), skin, 12))
-    hair_c = {"you": ((-4.6, 0, 44.6), (6.2, 6.5, 5.2)), "olek": ((-4.2, 0, 45.2), (6.3, 6.4, 4.8)),
-              "bozena": ((-4.8, 0, 44.8), (6.1, 6.6, 5.2)), "brajan": ((-4.6, 0, 45.2), (6.0, 6.3, 4.6)),
-              "aga": ((-4.8, 0, 44.4), (6.4, 6.8, 5.6)), "marek": ((-5.0, 0, 45.0), (5.8, 6.3, 4.6))}[look]
-    p.append(Ell(hair_c[0], hair_c[1], hair, 13))
+        sh_ = (-4.0, s * 7.4, 31.0)
+        el = (-1.0, s * 9.2, 22.0)
+        hand = (4.5, s * 8.6, 21.4)
+        p.append(Cap(sh_, el, 2.3, outer, g))
+        p.append(Cap(el, hand, 2.0, outer, g))
+        p.append(Ell((hand[0] + 1.0, hand[1], hand[2]), (2.1, 1.9, 1.9), skin, g))
+    # The neck, the head (a chibi head: it reads at phone size), ears, hair, brows, eyes, the mouth.
+    p.append(Cap((-3.6, 0, 33.0), (-3.2, 0, 36.0), 2.3, skin, 12))
+    hc = (-2.6, 0, 43.0)
+    p.append(Ell(hc, (8.3, 8.1, 8.2), skin, 12))
+    for s in (-1, 1):
+        p.append(Ell((-3.0, s * 8.1, 42.4), (1.4, 1.0, 1.9), skin, 12))
+    hair_c = {"you": ((-4.4, 0, 46.6), (7.6, 8.0, 6.2)), "olek": ((-4.0, 0, 47.4), (7.6, 7.8, 5.6)),
+              "bozena": ((-4.8, 0, 46.8), (7.4, 8.0, 6.2)), "brajan": ((-4.4, 0, 47.4), (7.2, 7.6, 5.4)),
+              "aga": ((-4.6, 0, 46.4), (7.8, 8.2, 6.6)), "marek": ((-5.0, 0, 47.4), (7.0, 7.7, 5.4))}[look]
+    # The hair sits back on the head, so the face shows to a camera looking down.
+    p.append(Ell((hair_c[0][0] - 1.2, 0, hair_c[0][2] + 0.9), (hair_c[1][0] + 0.5, hair_c[1][1] + 0.7, hair_c[1][2] + 0.2), hair, 13))
     if look == "you":
-        p.append(Ell((-1.0, 2.5, 47.5), (3.0, 2.5, 2.0), hair, 13))  # a quiff
+        p.append(Ell((0.0, 3.0, 50.0), (3.6, 3.0, 2.4), hair, 13))  # a quiff
+        p.append(Ell((2.4, -2.0, 49.0), (2.6, 2.6, 1.8), hair, 13))
     if look == "olek":
-        for k in range(3):
-            p.append(Ell((-3.0 + k * 2.2, -2.0 + k * 2.0, 48.8), (1.8, 1.8, 2.4), hair, 13))
+        for k in range(4):
+            p.append(Ell((-3.4 + k * 2.0, -3.0 + k * 2.0, 52.0), (2.0, 2.0, 2.8), hair, 13))
     if look == "bozena":
-        p.append(Ell((-8.6, 0, 47.5), (3.2, 3.2, 3.0), hair, 13))  # the bun
+        p.append(Ell((-10.0, 0, 50.0), (3.6, 3.6, 3.4), hair, 13))  # the bun
         for s in (-1, 1):
-            p.append(Ell((2.9, s * 2.3, 41.6), (0.5, 1.6, 1.4), (90, 60, 120, 255), 14))  # glasses
+            p.append(Ell((5.4, s * 3.0, 43.4), (0.5, 2.1, 1.8), (110, 60, 150, 255), 14))  # glasses
     if look == "aga":
-        p.append(Ell((-7.0, 0, 36.5), (3.6, 5.8, 6.5), hair, 13))  # long hair down the back
-        p.append(Cap((-3.0, -6.6, 41.0), (-3.4, 0, 49.6), 0.9, ramp(INK), 15))
-        p.append(Cap((-3.4, 0, 49.6), (-3.0, 6.6, 41.0), 0.9, ramp(INK), 15))
+        p.append(Ell((-8.0, 0, 38.0), (4.0, 7.0, 7.4), hair, 13))  # long hair down the back
+        p.append(Cap((-3.0, -8.0, 42.0), (-3.4, 0, 52.2), 1.0, ramp(INK), 15))
+        p.append(Cap((-3.4, 0, 52.2), (-3.0, 8.0, 42.0), 1.0, ramp(INK), 15))
         for s in (-1, 1):
-            p.append(Ell((-3.0, s * 6.4, 41.0), (1.8, 1.3, 2.2), ramp(hexc("#27c4dc")), 15))
-        p.append(Cap((-2.4, -6.4, 40.0), (2.4, -4.0, 37.6), 0.6, ramp(INK), 15))
-    if look == "brajan":
-        p.append(Ell((-3.0, 0, 37.0), (5.0, 7.0, 2.6), ramp(hexc("#2e7a4a")), 8))  # a hoodie collar
-    if look != "bozena":
-        for s in (-1, 1):
-            p.append(Ell((2.9, s * 2.4, 41.6), (0.7, 0.95, 1.5), eye, 14))
-    else:
-        for s in (-1, 1):
-            p.append(Ell((3.05, s * 2.3, 41.7), (0.5, 0.6, 0.9), eye, 14))
-    p.append(Ell((3.05, 0, 38.6), (0.4, 1.4, 0.5), (150, 70, 60, 255), 14))
+            p.append(Ell((-3.0, s * 7.8, 42.0), (2.0, 1.4, 2.4), ramp(hexc("#27c4dc")), 15))
+        p.append(Cap((-2.4, -7.8, 41.0), (3.4, -4.4, 38.0), 0.6, ramp(INK), 15))
+    if look == "marek":
+        p.append(Ell((-4.0, 0, 52.0), (5.0, 6.0, 1.4), hair, 13))  # slicked back
+    for s in (-1, 1):
+        p.append(Ell((5.0, s * 3.1, 46.0), (0.6, 1.7, 0.5), (brow,) * 4, 14))
+        p.append(Ell((5.3, s * 3.0, 43.4), (0.7, 1.1, 1.8), (eye,) * 4, 14))
+        p.append(Ell((5.7, s * 2.7, 44.0), (0.4, 0.45, 0.5), ((250, 250, 250, 255),) * 4, 16))
+    p.append(Ell((5.5, 0, 39.8), (0.6, 1.7, 0.5), ((120, 50, 50, 255),) * 4, 14))  # the grin
+    p.append(Ell((5.6, 0, 41.8), (0.9, 0.9, 1.2), skin, 16))  # the nose
     return p
 
 
 def riders(out, meta):
     cols = chair_colours()
-    sh = Sheet(RW * HEADINGS * POSES, RH * len(LOOKS))
+    sh = Sheet(RW * len(DRAWN) * POSES, RH * len(LOOKS))
     for li, look in enumerate(LOOKS):
-        for h in range(HEADINGS):
+        for hi, h in enumerate(DRAWN):
             for pose in range(POSES):
-                cell = render(rider_model(look, pose, cols.get(look, K["CHROME"])), RW, RH, R_PIVOT, h * math.pi / 4, scale=1.05)
-                sh.blit((h * POSES + pose) * RW, li * RH, cell)
+                cell = render(rider_model(look, pose, cols.get(look, K["CHROME"])), RW, RH, R_PIVOT, h * math.pi / 4, scale=R_SCALE)
+                sh.blit((hi * POSES + pose) * RW, li * RH, cell)
         print("chair_art_sheets: rider %s" % look)
     sh.save(os.path.join(out, "riders.png"))
-    meta["riders"] = {"cell": [RW, RH], "pivot": list(R_PIVOT), "headings": HEADINGS, "poses": POSES, "looks": LOOKS}
+    meta["riders"] = {"cell": [RW, RH], "pivot": list(R_PIVOT), "headings": HEADINGS, "drawn": DRAWN, "poses": POSES, "looks": LOOKS}
 
 
 # --- coworkers -----------------------------------------------------------------------------------
 
-FW, FH = 32, 36
-F_PIVOT = (16, 33)
+F_SCALE = S * 1.3
+FW, FH = 64, 100
+F_PIVOT = (32, 92)
 F_POSES = ["idle", "cheer", "clap", "point", "slump"]
 
 
@@ -489,7 +515,7 @@ def fan_model(look, pose, back):
             p.append(Ell((hx + 5.4, 0, hz - 3.0), (0.6, 1.4, 1.0), (120, 40, 40, 255), 5))
     arms = {
         "idle": [((3, -6, 9), (7, -5, 3)), ((3, 6, 9), (7, 5, 3))],
-        "cheer": [((0, -9, 18), (1, -10, 27)), ((0, 9, 18), (1, 10, 27))],
+        "cheer": [((0, -9.5, 19), (1, -11, 31)), ((0, 9.5, 19), (1, 11, 31))],
         "clap": [((5, -6, 12), (8, -1.5, 18)), ((5, 6, 12), (8, 1.5, 18))],
         "point": [((3, -6, 9), (7, -5, 3)), ((4, 10, 15), (6, 16, 22))],
         "slump": [((2, -7, 6), (3, -6, 0)), ((2, 7, 6), (3, 6, 0))],
@@ -499,7 +525,17 @@ def fan_model(look, pose, back):
         sh_ = (-0.5, side * 6.4, 13.0)
         p.append(Cap(sh_, el, 1.9, shirt, g))
         p.append(Cap(el, hand, 1.7, shirt, g))
-        p.append(Ell(hand, (1.7, 1.6, 1.7), skin, g))
+        p.append(Ell(hand, (2.0, 1.9, 2.0), skin, g))
+    if pose in ("cheer", "clap", "point"):
+        # Pass 2: up on their feet to cheer, so the arms and the shirt clear the partition (F's target).
+        up = 7.0
+        q = [Ell((-0.5, 0, 1.0), (4.0, 6.4, 6.0), shirt, 1)]
+        for pr in p:
+            if isinstance(pr, Ell):
+                q.append(Ell((pr.c[0], pr.c[1], pr.c[2] + up), pr.r, pr.mat, pr.group))
+            elif isinstance(pr, Cap):
+                q.append(Cap((pr.a[0], pr.a[1], pr.a[2] + up), (pr.b[0], pr.b[1], pr.b[2] + up), pr.r, pr.mat, pr.group))
+        p = q
     return p
 
 
@@ -509,7 +545,7 @@ def fans(out, meta):
         for f, back in enumerate((False, True)):
             for pi, pose in enumerate(F_POSES):
                 # Facing the camera the model's +x points south (heading 90°); away, north (270°).
-                cell = render(fan_model(look, pose, back), FW, FH, F_PIVOT, math.pi / 2 if not back else -math.pi / 2)
+                cell = render(fan_model(look, pose, back), FW, FH, F_PIVOT, math.pi / 2 if not back else -math.pi / 2, scale=F_SCALE)
                 sh.blit((f * len(F_POSES) + pi) * FW, look * FH, cell)
     sh.save(os.path.join(out, "fans.png"))
     meta["fans"] = {"cell": [FW, FH], "pivot": list(F_PIVOT), "poses": F_POSES, "facings": ["s", "n"], "looks": 4}
@@ -560,6 +596,20 @@ def desk_model(face, variant):
     p.append(bx(-1.05, 0.05, 0.75, -0.75, 0.30, 0.77, ramp(K["LINE"]), 9))
     if variant % 2 == 1:
         p.append(bx(0.0, 0.08, 0.75, 0.25, 0.26, 0.78, ramp(K["FRIES"]), 9))
+    # Pass 2: the cubicle's side walls (an L with the back one), a keyboard, a pile of files, a plant.
+    for sx in (-w - 0.05, w - 0.01):
+        p.append(bx(sx, py, 0.0, sx + 0.06, py + 0.95, 1.15, part, 11))
+        p.append(bx(sx - 0.01, py, 1.15, sx + 0.07, py + 0.95, 1.19, cap, 11))
+    ky = -0.05 if face == "s" else -0.05
+    p.append(bx(-0.4, ky - 0.08 if face == "n" else ky + 0.02, 0.75, 0.3, ky + 0.08 if face == "n" else ky + 0.16, 0.775, ramp(K["SLATE_D"]), 12))
+    if variant % 4 == 2:
+        p.append(Cap((-0.95 * M, -0.2 * M, 0.75 * M), (-0.95 * M, -0.2 * M, 0.88 * M), 0.08 * M, ramp(K["BRICK_L"]), 13))
+        for k in range(4):
+            a = k * math.pi / 2 + 0.4
+            p.append(Ell(((-0.95 + 0.06 * math.cos(a)) * M, (-0.2 + 0.06 * math.sin(a)) * M, 0.98 * M), (0.08 * M, 0.08 * M, 0.07 * M), ramp(K["CUCUMBER"]), 13))
+    if variant % 4 == 3:
+        for k in range(3):
+            p.append(bx(0.55, 0.05, 0.75 + k * 0.04, 0.95, 0.32, 0.785 + k * 0.04, ramp([K["COBALT_L"], K["LINE"], K["FRIES"]][k]), 14 + k))
     # Pinned papers on the partition, the side towards the worker.
     side = py + 0.065
     p.append(bx(-0.9, side, 0.95, -0.65, side + 0.01, 1.18, ramp(K["LINE"]), 10))
@@ -703,7 +753,7 @@ def props(out, meta):
     items = []  # (name, w, h, pivot, prims, heading)
     for face in ("s", "n"):
         for v in range(4):
-            items.append(("desk_%s%d" % (face, v), 56, 60, (28, 44), desk_model(face, v), 0.0))
+            items.append(("desk_%s%d" % (face, v), 58, 62, (29, 45), desk_model(face, v), 0.0))
     for name, col in (("mchair", K["SLATE_L"]), ("mchair_b", K["COBALT_D"])):
         for h in range(4):
             items.append(("%s%d" % (name, h), 26, 32, (13, 25), chair_model(col), h * math.pi / 2))
@@ -727,7 +777,7 @@ def props(out, meta):
     items.append(("wet_down", 16, 10, (8, 6), wet_model(True), 0.0))
     items.append(("ficus_standing", 24, 34, (12, 31), ficus_model(0.85, 0), 0.0))
     items.append(("person", 24, 44, (12, 40), person_model(), math.pi / 2))
-    sh = Sheet(512, 256)
+    sh = Sheet(768, 512)
     x = y = 0
     row_h = 0
     rects = {}
@@ -736,7 +786,8 @@ def props(out, meta):
             x = 0
             y += row_h + 2
             row_h = 0
-        cell = render(prims, w, h, piv, head)
+        w, h, piv = int(round(w * S)), int(round(h * S)), (int(round(piv[0] * S)), int(round(piv[1] * S)))
+        cell = render(prims, w, h, piv, head, scale=S)
         sh.blit(x, y, cell)
         rects[name] = [x, y, w, h, piv[0], piv[1]]
         x += w + 2
@@ -756,9 +807,9 @@ def props(out, meta):
         x += w + 2
         row_h = max(row_h, h)
     row_h = 0
-    put("spill", 36, 20, lambda a, b: _spill(sh, a, b, False))
-    put("spill_dull", 36, 20, lambda a, b: _spill(sh, a, b, True))
-    put("ficus_down", 26, 14, lambda a, b: _ficus_down(sh, a, b))
+    put("spill", 72, 40, lambda a, b: _spill(sh, a, b, False))
+    put("spill_dull", 72, 40, lambda a, b: _spill(sh, a, b, True))
+    put("ficus_down", 39, 21, lambda a, b: _ficus_down(sh, a, b))
     put("notes", 24, 20, lambda a, b: _notes(sh, a, b))
     put("env", 13, 10, lambda a, b: _env(sh, a, b))
     put("sheet", 8, 7, lambda a, b: _sheet(sh, a, b))
@@ -773,33 +824,43 @@ def props(out, meta):
     meta["props"] = rects
 
 
-def _spill(sh, x0, y0, dull):
+def _spill(sh, x0, y0, dull, k=2.0):
+    """The coffee spill (pass 2: about 2.5 m across, a glossy brown puddle, splashes and a rim), `k` x the
+    old 36 x 20 px."""
     rnd = random.Random(11)
     dark = hexc("#3a2214") if not dull else hexc("#2e2a2a")
-    mid = hexc("#5a3420") if not dull else hexc("#3a3434")
+    mid = hexc("#6a3c1e") if not dull else hexc("#3a3434")
+    lite = hexc("#8a5428") if not dull else hexc("#443e3c")
     blobs = [(18, 10, 13, 6), (9, 12, 6, 4), (27, 8, 6, 4), (14, 6, 5, 3), (24, 14, 5, 3)]
-    for y in range(20):
-        for x in range(36):
-            inside = any(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1 for cx, cy, rx, ry in blobs)
-            if inside:
-                edge = any(0.7 < ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1 for cx, cy, rx, ry in blobs)
-                sh.put(x0 + x, y0 + y, (mid if not edge else dark)[:3] + (235,))
-    for k in range(5):
-        sh.put(x0 + rnd.randint(2, 33), y0 + rnd.randint(1, 18), dark[:3] + (220,))
+    blobs = [(cx * k, cy * k, rx * k, ry * k) for cx, cy, rx, ry in blobs]
+    W, H = int(36 * k), int(20 * k)
+    for y in range(H):
+        for x in range(W):
+            d = min(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 for cx, cy, rx, ry in blobs)
+            if d <= 1:
+                c = dark if d > 0.78 else (mid if d > 0.25 or (x + y) % 7 else lite)
+                sh.put(x0 + x, y0 + y, c[:3] + (240,))
+    for j in range(14):
+        sx, sy = rnd.randint(1, W - 3), rnd.randint(1, H - 3)
+        r = rnd.choice([1, 1, 2])
+        for yy in range(r):
+            for xx in range(r + 1):
+                sh.put(x0 + sx + xx, y0 + sy + yy, dark[:3] + (230,))
     if not dull:
-        for x in range(12, 21):
-            sh.put(x0 + x, y0 + 8 - (x - 12) // 4, (190, 240, 250, 200))
-        sh.put(x0 + 22, y0 + 6, (230, 250, 255, 230))
+        # The sheen: a pale arc and a glint.
+        for x in range(int(12 * k), int(22 * k)):
+            sh.put(x0 + x, y0 + int(8 * k) - (x - int(12 * k)) // 5, (200, 240, 250, 190))
+        sh.rect(x0 + int(23 * k), y0 + int(6 * k), 2, 2, (235, 250, 255, 235))
 
 
 def _ficus_down(sh, x0, y0):
-    cell = render(ficus_model(0.8, 0), 26, 40, (13, 36), 0.0)
+    cell = render(ficus_model(0.8, 0), 39, 60, (19, 54), 0.0, scale=S)
     # Lay it down: rotate the standing sprite a quarter turn (rows to columns), squashed.
-    for y in range(40):
-        for x in range(26):
+    for y in range(60):
+        for x in range(39):
             c = cell[y][x]
             if c[3]:
-                nx, ny = 25 - y * 25 // 40, x * 13 // 26
+                nx, ny = 38 - y * 38 // 60, x * 20 // 39
                 sh.put(x0 + nx, y0 + ny, c)
 
 
@@ -908,87 +969,142 @@ def _chev(sh, x0, y0, ph):
 # --- effects -------------------------------------------------------------------------------------
 
 def fx(out, meta):
-    sh = Sheet(128, 24)
+    """Pass 2: twice pass 1's sizes, for the bigger riders: the soft shadow, the caster spray (a white
+    crescent of carpet fluff and specks, F's target's drift spray), the boost streaks, the tow's wake."""
+    sh = Sheet(256, 64)
     rects = {}
-    # The chair's soft shadow, 24 x 9 (three alphas, dithered at the rim).
-    for y in range(9):
-        for x in range(24):
-            d = ((x - 11.5) / 11.5) ** 2 + ((y - 4) / 4.2) ** 2
+    rnd = random.Random(5)
+    # The chair's soft shadow, 48 x 18 (three alphas, dithered at the rim).
+    for y in range(18):
+        for x in range(48):
+            d = ((x - 23.5) / 23.5) ** 2 + ((y - 8.5) / 8.6) ** 2
             if d <= 1:
-                a = 110 if d < 0.45 else (80 if d < 0.8 else (55 if (x + y) % 2 == 0 else 0))
+                a = 120 if d < 0.45 else (85 if d < 0.8 else (55 if (x + y) % 2 == 0 else 0))
                 if a:
                     sh.put(x, y, (10, 14, 32, a))
-    rects["shadow"] = [0, 0, 24, 9, 12, 4]
-    # Caster dust: four puffs, 12 x 8, from dense to gone.
+    rects["shadow"] = [0, 0, 48, 18, 24, 9]
+    # The spray: four crescents 24 x 16, from dense to gone, each a curl of white with specks flung out.
     for k in range(4):
-        for y in range(8):
-            for x in range(12):
-                d = math.hypot((x - 5.5) / (5.5 - k * 0.6), (y - 4) / (3.5 - k * 0.5))
-                if d <= 1 and (k < 2 or (x + y + k) % 2 == 0):
-                    a = int((220 - k * 50) * (1.0 - d * 0.5))
-                    sh.put(26 + k * 14 + x, y, (232, 236, 240, max(0, a)))
-        rects["dust%d" % k] = [26 + k * 14, 0, 12, 8, 6, 4]
-    # Boost streaks: a long gold stroke fading back, 3 widths.
+        x0 = 50 + k * 26
+        for y in range(16):
+            for x in range(24):
+                d = math.hypot((x - 11.5) / (11.5 - k * 1.2), (y - 9) / (7.0 - k * 0.8))
+                inner = math.hypot((x - 14.0) / 8.0, (y - 11.5) / 5.0)
+                if d <= 1 and inner > 1.0 and (k < 2 or (x + y + k) % 2 == 0):
+                    a = int((235 - k * 45) * (1.0 - d * 0.35))
+                    c = (246, 250, 252) if d < 0.75 else (200, 214, 232)
+                    sh.put(x0 + x, y, c + (max(0, a),))
+        for j in range(5 + k * 2):
+            sh.put(x0 + rnd.randint(0, 23), rnd.randint(0, 15), (236, 244, 250, 220 - k * 40))
+        rects["dust%d" % k] = [x0, 0, 24, 16, 12, 9]
+    # Boost streaks: a long gold stroke fading back, 3 widths, 48 long.
     for k in range(3):
-        for x in range(24):
-            for y in range(3 - (1 if k == 2 else 0)):
-                a = int(255 * (1 - x / 24.0))
-                c = K["PEARL"] if x < 4 else (K["GOLD"] if x < 14 else K["AMBER"])
-                sh.put(x, 12 + k * 4 + y, c[:3] + (a,))
-        rects["streak%d" % k] = [0, 12 + k * 4, 24, 3, 0, 1]
+        for x in range(48):
+            for y in range(4 - (1 if k == 2 else 0)):
+                a = int(255 * (1 - x / 48.0))
+                c = K["PEARL"] if x < 8 else (K["GOLD"] if x < 28 else K["AMBER"])
+                sh.put(x, 24 + k * 6 + y, c[:3] + (a,))
+        rects["streak%d" % k] = [0, 24 + k * 6, 48, 4, 0, 2]
     # The tow's wake: two faint strokes.
-    for x in range(16):
-        for y in (0, 4):
-            sh.put(30 + x, 13 + y, (207, 238, 242, int(150 * (1 - x / 16.0))))
-    rects["wake"] = [30, 12, 16, 7, 0, 3]
+    for x in range(32):
+        for y in (0, 8):
+            sh.put(60 + x, 26 + y, (207, 238, 242, int(150 * (1 - x / 32.0))))
+            sh.put(60 + x, 27 + y, (207, 238, 242, int(100 * (1 - x / 32.0))))
+    rects["wake"] = [60, 24, 32, 12, 0, 6]
     sh.save(os.path.join(out, "fx.png"))
     meta["fx"] = rects
 
 
 # --- the skyline and the city below --------------------------------------------------------------
 
-SKY_W, SKY_H = 1600, 160
+SKY_W, SKY_H = 2400, 240
+HORIZON = 156
+PALACE_X = 700
 
 
-def _palace(sh, cx, base, scale, col, lit, rnd, night):
-    """The Palace of Culture and Science, front on: the wide stepped base, the stepped tower, the crown,
-    the spire."""
-    s = scale
-    tiers = [  # (half width, height) from the ground up
-        (62, 18), (44, 14), (30, 22), (24, 30), (19, 16), (15, 12), (12, 10), (9, 8), (6.5, 7), (4.5, 6)]
+def _palace(sh, cx, base, s, col, lit, rnd, night):
+    """The Palace of Culture and Science, front on, `s` px a unit (pass 2, after photos: the wide low wings,
+    the main block with its corner pinnacles, the tower's three stepped stages with pinnacled attics, the
+    drum with the clock, the narrow lantern and the long needle spire, about a fifth of the height)."""
+    edge = mix(col, INK, 0.3)
+    hi = mix(col, (255, 250, 235, 255), 0.25)
+    def block(hw, y0, hh, pins=True, ribs=3):
+        x0, x1 = int(cx - hw * s), int(cx + hw * s)
+        top = int(y0 - hh * s)
+        sh.rect(x0, top, x1 - x0, y0 - top, col)
+        sh.rect(x0, top, 1, y0 - top, hi)
+        sh.rect(x1 - 1, top, 1, y0 - top, edge)
+        for wx in range(x0 + 2, x1 - 1, ribs):
+            for wy in range(top + 2, y0 - 1, 3):
+                if (night and rnd.random() < 0.4) or (not night and wx % (ribs * 2) < ribs):
+                    sh.put(wx, wy, lit)
+        if pins:
+            for px_ in (x0, x1 - max(2, int(2 * s))):
+                sh.rect(px_, top - int(5 * s), max(2, int(2 * s)), int(5 * s), col)
+                sh.put(px_ + max(1, int(s)) - 1, top - int(6 * s), col)
+        return top
     y = base
-    for hw, hh in tiers:
-        hw *= s
-        hh *= s
-        sh.rect(cx - hw, y - hh, hw * 2, hh, col)
-        # Pinnacles at the corners of each step.
-        sh.rect(cx - hw, y - hh - 2 * s, max(1, 2 * s), 2 * s, col)
-        sh.rect(cx + hw - max(1, 2 * s), y - hh - 2 * s, max(1, 2 * s), 2 * s, col)
-        # Windows: vertical piers.
-        for wx in range(int(cx - hw + 2), int(cx + hw - 1), 3):
-            for wy in range(int(y - hh + 2), int(y - 1), 3):
-                if night and rnd.random() < 0.35:
-                    sh.put(wx, wy, lit)
-                elif not night:
-                    sh.put(wx, wy, lit)
-        y -= hh
-    # The spire.
-    for k in range(int(28 * s)):
-        w = max(1, int((3 - k / (10 * s)) * s))
-        sh.rect(cx - w // 2, y - k, max(1, w), 1, col)
+    # The wings, low and long, with their own towers.
+    for side in (-1, 1):
+        wx = cx + side * 52 * s
+        sh.rect(int(wx - 26 * s), int(y - 12 * s), int(52 * s), int(12 * s), col)
+        sh.rect(int(wx - 4 * s), int(y - 20 * s), int(8 * s), int(8 * s), col)
+    y = block(34, y, 22)
+    y = block(25, y, 26)
+    y = block(19, y, 30)
+    y = block(14, y, 22)
+    y = block(10.5, y, 16)
+    # The drum with the clock faces, the lantern.
+    y2 = block(7, y, 9, pins=False, ribs=2)
+    sh.rect(int(cx - 2 * s), int(y - 7 * s), int(4 * s), int(4 * s), lit if night else hi)
+    y3 = block(4.5, y2, 8, pins=False, ribs=2)
+    # The needle spire.
+    n = int(46 * s)
+    for k in range(n):
+        w = max(1, int(round((3.2 - 2.4 * k / n) * s)))
+        sh.rect(int(cx - w / 2), y3 - k, w, 1, col if k < n - 2 else hi)
     if night:
-        sh.put(int(cx), int(y - 28 * s), (255, 80, 80, 255))
+        sh.rect(int(cx), y3 - n - 1, 2, 2, (255, 80, 80, 255))
+
+
+def _glass_tower(sh, x, base, w, h, body, lit, night, rnd, top="flat"):
+    """A modern glass tower: a body with two tones split by the light, window rows, a crown."""
+    x, w, h = int(x), int(w), int(h)
+    dark = mix(body, INK, 0.3)
+    for yy in range(base - h, base):
+        sh.rect(x, yy, w // 2, 1, body)
+        sh.rect(x + w // 2, yy, w - w // 2, 1, dark)
+    for wy in range(base - h + 3, base, 3):
+        for wx in range(x + 1, x + w - 1, 2):
+            if night:
+                if rnd.random() < 0.35:
+                    sh.put(wx, wy, lit)
+            elif (wy // 3) % 2 == 0:
+                sh.put(wx, wy, mix(body, (255, 255, 255, 255), 0.35))
+    if top == "spike":
+        for k in range(int(h * 0.25)):
+            ww = max(1, int(w * 0.5 * (1 - k / (h * 0.25))))
+            sh.rect(x + w // 2 - ww // 2, base - h - k, ww, 1, dark)
+        if night:
+            sh.put(x + w // 2, base - h - int(h * 0.25), (255, 80, 80, 255))
+    elif top == "sail":
+        # Złota 44's sail: one side curving in to the top.
+        for k in range(int(h * 0.3)):
+            cut = int(w * (k / (h * 0.3)) ** 2)
+            sh.rect(x + cut, base - h - k, max(1, w - cut), 1, body)
+    elif top == "steps":
+        for k in range(3):
+            sh.rect(x + (k + 1) * w // 8, base - h - (k + 1) * 6, w - (k + 1) * w // 4, 6, body if k % 2 else dark)
 
 
 def sky(out, meta):
-    rnd_all = random.Random(45)
     for kind in ("day", "dusk", "night"):
         rnd = random.Random(45)
         sh = Sheet(SKY_W, SKY_H)
         night = kind == "night"
         top, bot = {"day": (hexc("#6fa8dc"), hexc("#cfe6f2")), "dusk": (hexc("#3a4a8a"), hexc("#f0a070")),
                     "night": (hexc("#0a1028"), hexc("#26365c"))}[kind]
-        horizon = 104
+        horizon = HORIZON
         for y in range(SKY_H):
             t = min(1.0, y / float(horizon))
             for x in range(SKY_W):
@@ -997,48 +1113,69 @@ def sky(out, meta):
                 tt = min(1.0, int(t * 8 + bayer) / 8.0)
                 sh.px[y][x] = mix(top, bot, tt)
         if kind != "night":
-            # Clouds: long flat bands.
-            for k in range(9):
-                cx, cy = rnd.randint(0, SKY_W), rnd.randint(14, 70)
+            for k in range(14):
+                cx, cy = rnd.randint(0, SKY_W), rnd.randint(14, 100)
                 for j in range(rnd.randint(3, 6)):
-                    w = rnd.randint(30, 90)
-                    sh.rect(cx + rnd.randint(-40, 40), cy + j * 3, w, 3, (255, 255, 255, 70 if kind == "day" else 50))
+                    w = rnd.randint(40, 130)
+                    sh.rect(cx + rnd.randint(-60, 60), cy + j * 4, w, 4, (255, 255, 255, 70 if kind == "day" else 50))
         else:
-            for k in range(140):
-                sh.put(rnd.randint(0, SKY_W - 1), rnd.randint(0, 80), (220, 230, 255, rnd.choice([120, 200, 255])))
-        # The far skyline: three layers, farther paler; the Palace once, between the middle layers.
+            for k in range(210):
+                sh.put(rnd.randint(0, SKY_W - 1), rnd.randint(0, 120), (220, 230, 255, rnd.choice([120, 200, 255])))
         far = mix(bot, top, 0.35) if not night else hexc("#1a2448")
         mid = mix(far, INK, 0.25) if not night else hexc("#141c38")
         near = mix(far, INK, 0.5) if not night else hexc("#0e1428")
         lit = (255, 220, 140, 255)
         win = mix(near, (255, 255, 255, 255), 0.25) if not night else lit
-        for layer, (col, hmin, hmax, wmin, wmax) in enumerate(((far, 6, 22, 8, 26), (mid, 8, 40, 10, 22), (near, 10, 30, 14, 40))):
-            x = -rnd.randint(0, 20)
+        base0 = horizon + 12
+        # The far blocks of Wola, Ochota, Praga: low and pale.
+        for layer, (col, hmin, hmax, wmin, wmax) in enumerate(((far, 8, 30, 12, 40), (mid, 12, 44, 14, 34))):
+            x = -rnd.randint(0, 30)
             while x < SKY_W:
                 w = rnd.randint(wmin, wmax)
                 h = rnd.randint(hmin, hmax)
-                if layer == 1 and rnd.random() < 0.12 and abs(x - 470) > 70:
-                    h = rnd.randint(46, 64)  # a tower (Wola's glass)
-                if abs(x + w * 0.5 - 470) < 60:
-                    h = min(h, 12 if layer == 1 else 7)  # the Palace stands clear
-                base = horizon + 8 + layer * 10
+                if abs(x + w * 0.5 - PALACE_X) < 110:
+                    h = min(h, 14)  # the Palace stands clear
+                base = base0 + layer * 14
                 sh.rect(x, base - h, w, SKY_H - base + h, col)
                 if layer > 0:
-                    for wy in range(base - h + 3, base, 4 if layer == 1 else 3):
+                    for wy in range(base - h + 3, base, 4):
                         for wx in range(x + 2, x + w - 2, 3):
-                            if (not night and rnd.random() < 0.25) or (night and rnd.random() < 0.3):
+                            if (not night and rnd.random() < 0.2) or (night and rnd.random() < 0.3):
                                 sh.put(wx, wy, win)
-                x += w + rnd.randint(0, 4)
-            if layer == 1:
-                stone = mix(hexc("#b8a88c"), far, 0.45) if not night else hexc("#2a3460")
-                _palace(sh, 470, horizon + 22, 0.46, stone, mix(stone, INK, 0.25) if not night else lit, rnd, night)
+                x += w + rnd.randint(0, 6)
+        # The centre's glass: Varso (the spike), the Spire (steps), Złota 44 (the sail), Rondo 1, the
+        # InterContinental, Cosmopolitan; teal and blue glass with the light on their west halves.
+        glass = (hexc("#5f8fb4") if kind == "day" else hexc("#5a6a9a")) if not night else hexc("#18264a")
+        glass2 = (hexc("#7aa6c4") if kind == "day" else hexc("#7a7a9a")) if not night else hexc("#1c2c54")
+        towers = [(PALACE_X - 260, 34, 118, glass, "steps"), (PALACE_X - 200, 26, 96, glass2, "flat"),
+                  (PALACE_X - 140, 22, 84, glass, "sail"), (PALACE_X + 150, 30, 150, glass2, "spike"),
+                  (PALACE_X + 210, 28, 104, glass, "flat"), (PALACE_X + 270, 22, 92, glass2, "steps"),
+                  (PALACE_X + 560, 26, 80, glass, "flat"), (PALACE_X - 520, 24, 70, glass2, "flat"),
+                  (PALACE_X + 900, 30, 88, glass, "spike"), (PALACE_X + 1300, 22, 64, glass2, "flat"),
+                  (PALACE_X + 1500, 28, 76, glass, "steps")]
+        for tx, tw, th, tc, tt in towers:
+            _glass_tower(sh, tx, base0 + 6, tw, th, tc, lit, night, rnd, tt)
+        stone = mix(hexc("#c8b898"), far, 0.3) if not night else hexc("#2a3460")
+        _palace(sh, PALACE_X, base0 + 8, 1.0, stone, mix(stone, INK, 0.22) if not night else lit, rnd, night)
+        # The near roofs, darker.
+        x = -rnd.randint(0, 30)
+        while x < SKY_W:
+            w = rnd.randint(20, 60)
+            h = rnd.randint(10, 30)
+            base = base0 + 30
+            sh.rect(x, base - h, w, SKY_H - base + h, near)
+            for wy in range(base - h + 3, base, 3):
+                for wx in range(x + 2, x + w - 2, 3):
+                    if (not night and rnd.random() < 0.2) or (night and rnd.random() < 0.3):
+                        sh.put(wx, wy, win)
+            x += w + rnd.randint(0, 5)
         # The haze over the bottom.
-        for y in range(horizon + 20, SKY_H):
-            a = int(90 * (y - horizon - 20) / float(SKY_H - horizon - 20))
+        for y in range(horizon + 30, SKY_H):
+            a = int(90 * (y - horizon - 30) / float(SKY_H - horizon - 30))
             for x in range(SKY_W):
                 sh.put(x, y, bot[:3] + (a,))
         sh.save(os.path.join(out, "sky_%s.png" % kind))
-    meta["sky"] = {"size": [SKY_W, SKY_H], "horizon": 104, "palace_x": 470}
+    meta["sky"] = {"size": [SKY_W, SKY_H], "horizon": HORIZON, "palace_x": PALACE_X}
     # The city below: a 256 x 256 tile of 3/4 blocks (roofs and their south faces), seen from 180 m.
     for kind in ("day", "night"):
         rnd = random.Random(180)
