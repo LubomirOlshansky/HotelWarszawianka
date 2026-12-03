@@ -827,6 +827,35 @@ vec3 monument(vec3 col, float u, float h, float top, out vec3 glow) {
 	return col;
 }
 
+// A plaster wall with a regular 3.2 m window grid (M_STONE fraction 0.125; MDM's courtyard walls
+// first, any site may select it): its UV origin is the wall's own, on the existing stone mesh.
+vec3 court_grid(vec3 plaster, vec2 uv, float top, out vec3 glow) {
+	const float bay = 3.2;
+	const float storey = 3.2;
+	vec2 cell = floor(uv / vec2(bay, storey));
+	float x = (fract(uv.x / bay) - 0.5) * bay;
+	float y = uv.y - cell.y * storey;
+	float full_floor = step(0.0, cell.y) * step(cell.y * storey + 2.64, top);
+	float opening = full_floor * step(abs(x), 0.71) * step(0.70, y) * step(y, 2.60);
+	float sill = full_floor * step(abs(x), 0.77) * step(0.62, y) * step(y, 0.71);
+	float glass = opening * step(abs(x + 0.025), 0.56) * step(0.82, y) * step(y, 2.46);
+	float bars = max(step(abs(x), 0.045), step(abs(y - 1.97), 0.037));
+	// The flats_warm profile uses the residential night share and typed room colours.
+	// Adjacent bays share the flat's rank and tone, like kit_flat on the street casements.
+	vec2 apartment = vec2(floor(cell.x * 0.5), cell.y);
+	float rank = floor(hash12(apartment + 7.7) * 32.0);
+	float pick = floor(hash12(apartment + 19.3) * 64.0);
+	float pane_state = (rank * 64.0 + pick + 0.5) / 4096.0;
+	vec3 room_glow;
+	vec3 pane = typed_pane(srgb_to_linear(vec3(0.50, 0.56, 0.63)), pane_state, room_glow);
+	float aperture = glass * (1.0 - bars);
+	glow = room_glow * aperture;
+	vec3 wall = mix(plaster, plaster * 0.81, sill);
+	wall = mix(wall, plaster * 0.48, opening);
+	wall = mix(wall, plaster * 0.77, glass * bars);
+	return mix(wall, pane, aperture);
+}
+
 // Glass with mullions every `sp` metres and a transom band every `fh`; `lit` is the
 // share of the bays glowing at night, `warmth` their tone.
 vec3 glass_wall(vec3 col, float u, float h, float top, float sp, float fh, float lit, out vec3 glow) {
@@ -1013,6 +1042,10 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 		return m;
 	} else if (mode == M_STONE) {
 		float grain = 0.95 + 0.07 * value_noise(wp.xz * 2.1 + wp.y * 1.3);
+		// Fraction 0.125: court_grid, a plaster wall with a full window grid (MDM's courtyards).
+		if (all(bvec3(wall, param > 0.10, param < 0.15))) {
+			return court_grid(col * grain, uv, top, glow);
+		}
 		// M_STONE_LIT (fraction 0.5): stone washed by floodlights at night (the Cathedral's gable panels).
 		// M_STONE_FLOOD (fraction 0.75): a floodlit palace's stone, walls only, brightest low;
 		// facade_kit.gd kit_flood's other presets: 0.85 a warmer amber wash, 0.95 cool LED white.

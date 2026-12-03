@@ -648,6 +648,13 @@ func _build_parts(marks, roofs_only: bool) -> void:
 		_solo_skin = {}
 		if not roofs_only:
 			_add_mesh(solo_walls, building_material, true)
+			if solo_site == "mdm":
+				_make_shared()
+				var heads: Array[Transform3D] = []
+				var glows: Array[Color] = []
+				_place_mdm_candelabras(heads, glows)
+				_build_lamp_halos(heads, glows)
+				_build_landmark_signs(marks)
 		return
 	if not roofs_only:
 		var flat := _new_surface()
@@ -10211,7 +10218,7 @@ func _district_roof(at: Vector2, hsh: int, kind: String, royal: Array) -> Color:
 	var col: Color
 	if _on_royal_route(at.x, at.y, royal):
 		col = Color(PATINA) if pick < 0.55 else Color(RED_SHEET)
-	elif at.distance_to(Vector2(CANDELABRAS.x, CANDELABRAS.y)) < MDM_REACH:
+	elif at.distance_to(Landmarks.MDM_SQUARE) < MDM_REACH:
 		col = Color(RED_SHEET).darkened(0.1)
 	elif kind == "house" or kind == "detached" or kind == "semidetached_house" or kind == "terrace":
 		col = Color(TILE_RED)
@@ -11218,22 +11225,7 @@ func _make_shared() -> void:
 	_box(lantern, LANTERN_HEAD + Vector3(0, 0.45, 0), Vector3(0.34, 0.14, 0.34), iron)
 	_box(lantern, LANTERN_HEAD + Vector3(0, 0.62, 0), Vector3(0.06, 0.22, 0.06), iron)
 	_shared["lantern"] = _mark_head(lantern.commit())
-	# Plac Konstytucji's candelabras (MDM, 1952): a stone plinth, a tall iron column and three
-	# lanterns, two on a crossarm and one on top. The pole stands on the spot.
-	var candelabra := SurfaceTool.new()
-	candelabra.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_box(candelabra, Vector3(0, 0.5, 0), Vector3(1.0, 1.0, 1.0), Color("#a59b88"))
-	_box(candelabra, Vector3(0, 1.1, 0), Vector3(0.6, 0.2, 0.6), iron)
-	_box(candelabra, Vector3(0, 4.2, 0), Vector3(0.24, 6.0, 0.24), iron)
-	_box(candelabra, Vector3(0, 7.2, 0), Vector3(2.1, 0.14, 0.16), iron)
-	for x in [-1.0, 1.0]:
-		_box(candelabra, Vector3(x, 7.4, 0), Vector3(0.08, 0.3, 0.08), iron)
-	_box(candelabra, Vector3(0, 7.7, 0), Vector3(0.1, 0.9, 0.1), iron)
-	for c: Vector3 in [Vector3(-1.0, 7.9, 0), Vector3(1.0, 7.9, 0), CANDELABRA_HEAD]:
-		_box(candelabra, c, Vector3(0.5, 0.7, 0.5), LAMP_HEAD)
-		_box(candelabra, c + Vector3(0, 0.4, 0), Vector3(0.62, 0.1, 0.62), iron)
-		_box(candelabra, c + Vector3(0, 0.55, 0), Vector3(0.08, 0.22, 0.08), iron)
-	_shared["candelabra"] = _mark_head(candelabra.commit())
+	_shared["candelabra"] = _mdm_candelabra_mesh()
 	_shared["kp_lamp"] = _mark_glow(_kp_lamp_mesh(), [LAMP_HEAD], [KP_GLASS, KP_GOLD])
 	var fixture := ShaderMaterial.new()
 	fixture.shader = load("res://shaders/fixture.gdshader")
@@ -11749,6 +11741,89 @@ func _box(st, centre: Vector3, size: Vector3, col: Color) -> void:
 			_quad(st, c - u - v, c + u - v, c + u + v, c - u + v, n, col)
 
 
+## Place the same eight-arm fixture in a whole-city run or in the owning baked sector.
+func _place_mdm_candelabras(heads: Array[Transform3D], glows: Array[Color]) -> void:
+	var spots: Array[Transform3D] = []
+	var colours: Array[Color] = []
+	var empty: Array[Color] = []
+	for at: Vector2 in Landmarks.MDM_CANDELABRAS:
+		if not _owns(at):
+			continue
+		var basis := Basis(Vector3.UP, -0.35)
+		var t := Transform3D(basis, Vector3(at.x, terrain_height(at.x, at.y), at.y))
+		spots.append(t)
+		colours.append(CANDELABRA_GLOW)
+		for arm in CANDELABRA_ARMS:
+			var c := t * _mdm_lantern_centre(arm)
+			heads.append(Transform3D(Basis().scaled(Vector3.ONE * 0.6), c))
+			glows.append(CANDELABRA_GLOW)
+		var up := Vector3(0.0, 0.9, 0.0)
+		var faces := PackedVector3Array()
+		for i in 8:
+			var a := t * _mdm_fixture_rim(i, 8, CANDELABRA_PLINTH, -0.16)
+			var b := t * _mdm_fixture_rim(i + 1, 8, CANDELABRA_PLINTH, -0.16)
+			faces.append_array([a, b, b + up, a, b + up, a + up])
+		_solid(&"landmark", faces)
+	for mmi in _tree_multimesh(_shared["candelabra"], _shared["fixture"], spots, empty, colours):
+		mmi.add_to_group(SMALL_CASTERS, true)
+
+
+func _mdm_candelabra_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stone := Color("#a59b88")
+	var iron := Color("#34483f")
+	var o := Vector3.ZERO
+	_mdm_fixture_course(st, o, -0.16, 0.18, CANDELABRA_PLINTH, CANDELABRA_PLINTH, 8, stone, true)
+	_mdm_fixture_course(st, o, 0.18, 0.38, 2.31, 2.31, 8, stone, true)
+	_mdm_fixture_course(st, o, 0.38, 0.64, 1.98, 1.98, 8, stone, true)
+	_mdm_fixture_course(st, o, 0.64, 1.16, 1.67, 1.49, 8, stone, true)
+	_mdm_fixture_course(st, o, 1.16, 3.2, 1.28, 0.96, 8, stone, true)
+	_mdm_fixture_course(st, o, 3.2, 3.63, 0.83, 0.70, 8, stone, true)
+	_mdm_fixture_course(st, o, 3.63, 14.55, 0.61, 0.42, 8, stone)
+	_mdm_fixture_course(st, o, 14.55, 15.05, 0.42, 0.61, 8, stone)
+	_mdm_fixture_course(st, o, 15.05, 15.33, 0.61, 0.33, 8, iron)
+	_mdm_fixture_course(st, o, 15.33, 18.9, 0.20, 0.025, 6, iron)
+	for arm in CANDELABRA_ARMS:
+		var head := _mdm_lantern_centre(arm)
+		var radial := Vector3(head.x, 0.0, head.z).normalized()
+		var side := radial.cross(Vector3.UP)
+		var points := [radial * 0.31 + Vector3.UP * 15.1,
+			radial * 0.91 + Vector3.UP * 15.19, radial * 1.49 + Vector3.UP * 15.44,
+			head - Vector3.UP * 0.53]
+		for i in points.size() - 1:
+			var a: Vector3 = points[i]
+			var b: Vector3 = points[i + 1]
+			var up := side.cross(b - a).normalized() * 0.065
+			_quad(st, a - up, b - up, b + up, a + up, side, iron)
+			_quad(st, a - up, b - up, b + up, a + up, -side, iron)
+		_mdm_fixture_course(st, head, -0.50, -0.35, 0.10, 0.22, 6, iron)
+		_mdm_fixture_course(st, head, -0.35, 0.34, 0.22, 0.27, 6, LAMP_HEAD)
+		_mdm_fixture_course(st, head, 0.34, 0.58, 0.30, 0.045, 6, iron)
+	return _mark_head(st.commit())
+
+
+func _mdm_lantern_centre(arm: int) -> Vector3:
+	return _mdm_fixture_rim(arm, CANDELABRA_ARMS, 1.82, 16.45)
+
+
+func _mdm_fixture_rim(i: int, sides: int, radius: float, y: float) -> Vector3:
+	var angle := (float(i) + 0.5) * TAU / sides
+	return Vector3(cos(angle) * radius, y, sin(angle) * radius)
+
+
+func _mdm_fixture_course(st: SurfaceTool, at: Vector3, y0: float, y1: float,
+		r0: float, r1: float, sides: int, col: Color, cap := false) -> void:
+	for i in sides:
+		var a := at + _mdm_fixture_rim(i, sides, r0, y0)
+		var b := at + _mdm_fixture_rim(i + 1, sides, r0, y0)
+		var c := at + _mdm_fixture_rim(i + 1, sides, r1, y1)
+		var d := at + _mdm_fixture_rim(i, sides, r1, y1)
+		_quad(st, a, b, c, d, (d - a).cross(b - a).normalized(), col)
+		if cap and i > 0 and i < sides - 1:
+			_tri(st, at + _mdm_fixture_rim(0, sides, r1, y1), c, d, Vector3.UP, col)
+
+
 func _build_street_furniture() -> void:
 	_make_shared()
 	var metal: Material = _shared["metal"]
@@ -11757,8 +11832,6 @@ func _build_street_furniture() -> void:
 	var lanterns: Array[Transform3D] = []
 	var lantern_glows: Array[Color] = []
 	var royal := _royal_segments()
-	var candelabras: Array[Transform3D] = []
-	var candelabra_glows: Array[Color] = []
 	var kp: Array[Transform3D] = []
 	var kp_glows: Array[Color] = []
 	var kp_segs := _street_segments(KP_STREET)
@@ -11773,10 +11846,6 @@ func _build_street_furniture() -> void:
 		if Landmarks.jarmark_lift(Vector2(x, z)) > 0.0:
 			continue  # Jarmark Warszawski's car park: the market is lit by its strings and counters
 		var t := Transform3D(Basis(Vector3.UP, fposmod(x * 0.37 + z * 0.11, TAU)), Vector3(x, terrain_height(x, z), z))
-		if Vector2(x, z).distance_to(Vector2(CANDELABRAS.x, CANDELABRAS.y)) < CANDELABRAS.z:
-			candelabras.append(t)
-			candelabra_glows.append(WARM_GLOW)
-			continue
 		var kp_dir := _kp_facing(Vector2(x, z), kp_segs)
 		if kp_dir != Vector2.ZERO:
 			# Krakowskie Przedmieście: the crozier over the carriageway.
@@ -11833,8 +11902,6 @@ func _build_street_furniture() -> void:
 		mmi.add_to_group(SMALL_CASTERS, true)
 	for mmi in _tree_multimesh(_shared["lantern"], _shared["fixture"], lanterns, none, lantern_glows):
 		mmi.add_to_group(SMALL_CASTERS, true)
-	for mmi in _tree_multimesh(_shared["candelabra"], _shared["fixture"], candelabras, none, candelabra_glows):
-		mmi.add_to_group(SMALL_CASTERS, true)
 	for mmi in _tree_multimesh(_shared["kp_lamp"], _shared["fixture"], kp, none, kp_glows):
 		mmi.add_to_group(SMALL_CASTERS, true)
 	var heads: Array[Transform3D] = []
@@ -11842,13 +11909,11 @@ func _build_street_furniture() -> void:
 		heads.append(Transform3D(Basis(), t * Vector3(1.2, 6.78, 0.0)))
 	for t in lanterns:
 		heads.append(Transform3D(Basis(), t * LANTERN_HEAD))
-	for t in candelabras:
-		heads.append(Transform3D(Basis(), t * Vector3(0, 7.9, 0)))
 	for t in kp:
 		heads.append(Transform3D(Basis(), t * KP_HEAD))
 	glows.append_array(lantern_glows)
-	glows.append_array(candelabra_glows)
 	glows.append_array(kp_glows)
+	_place_mdm_candelabras(heads, glows)
 	# Night plan C1: the towers' red aviation lamps ride in the same halos (no draw call of their own).
 	heads.append_array(_av_heads)
 	for t in _av_heads:
@@ -11950,9 +12015,10 @@ const ROYAL_STREETS := ["Krakowskie Przedmieście", "Nowy Świat", "Senatorska",
 		"Kozia", "Brzozowa"]
 const ROYAL_REACH := 8.0
 const OLD_TOWN := Vector3(-760.0, -1680.0, 190.0)
-## Plac Konstytucji (x, z, radius): its lamps are MDM's candelabras, three lanterns each.
-const CANDELABRAS := Vector3(-533.8, 1282.4, 75.0)
-const CANDELABRA_HEAD := Vector3(0, 8.5, 0)
+## Plac Konstytucji: the Radków sandstone plinth and the cool-white iron crown.
+const CANDELABRA_PLINTH := 2.64
+const CANDELABRA_ARMS := 8
+const CANDELABRA_GLOW := Color(0.67, 0.94, 0.92)
 
 ## The landmarks loop (Old Town): the historic districts (x, z, radius), the Old Town and the
 ## New Town, where GUGiK models a whole block of tenements as one building (Rynek's sides are
