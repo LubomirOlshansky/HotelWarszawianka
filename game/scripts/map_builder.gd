@@ -2577,6 +2577,22 @@ func _hold_grid() -> void:
 		if i < 0 or j < 0 or i >= nx or j >= nz:
 			continue
 		_t_h[j * nx + i] = maxf(_t_h[j * nx + i], float(e[1]))
+	# Boxes held at a level (GRID_HOLD_BOXES): every node in them, never lowered.
+	var x0 := float(_terrain["x0"])
+	var z0 := float(_terrain["z0"])
+	for e: Array in GRID_HOLD_BOXES:
+		var r: Rect2 = e[0]
+		for j in range(maxi(0, ceili((r.position.y - z0) / step)), mini(nz, floori((r.end.y - z0) / step) + 1)):
+			for i in range(maxi(0, ceili((r.position.x - x0) / step)), mini(nx, floori((r.end.x - x0) / step) + 1)):
+				_t_h[j * nx + i] = maxf(_t_h[j * nx + i], float(e[1]))
+
+
+## [box, level]: grid nodes held at the street's level. The WKD's slot by Varso (rail_cut.gd
+## WKD_BOX) is 7.5 m wide, under the 10 m grid's spacing, so GUGiK's grid holds it as a soft
+## 1-7 m dip that sank the street, the parking strip and the car park beside it by up to 2 m
+## (F, 2026-12-03: "a kind of road going down"). The street there stands at 14.0-14.5 m; the slot
+## itself is carved by the cutting (rail_cut.gd FLOORS, WALLED), not the grid (check_rail_cut).
+const GRID_HOLD_BOXES: Array = [[RailCut.WKD_BOX, 14.0]]
 
 
 ## How far past a ring's grown outline the drawn ground's cells go fine (a sub-cell touching it).

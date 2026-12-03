@@ -39,7 +39,7 @@ import json
 import math
 import sys
 
-VERSION = 2
+VERSION = 3
 # A point inside the railway land's outline (OSM way 1064841724) and inside no other ballast.
 RAIL_LAND = (-1700.0, 680.0)
 # OSM ways (amenity=parking), projected as bake_osm.py does; the order of the outline kept.
@@ -114,31 +114,82 @@ def trackless(out):
     return found
 
 
-def bay_lines(poly):
-    """The separators of the bake's bays (bake_osm.py extras: the same rows and bays), each a line
-    across one row where both its ends lie in the lot: [(x0, z0, x1, z1)]."""
+# The rows' common frame (F, 2026-12-03: "strange angles"): every lot's rows run along the WKD slot,
+# as on Street View (April 2026), from one origin, so the four lots' bays line up instead of each
+# turning to its own longest side (the west lot's crossed the big one's at 40 degrees).
+AXIS = (-0.94675, 0.32174)   # along the slot, westward
+ORIGIN = (-1608.0, 701.0)    # the slot's east end
+PERIOD = 16.0                # a double row: 5 m between the two rows' centres, then 11 m to the next pair
+CAR_COLOURS = 10             # bake_osm.py's
+PARKED_FILL = 0.27           # bake_osm.py's: share of bays with a car
+BAY = 2.5
+
+
+def _frame():
+    ux, uz = AXIS
+    return ux, uz, -uz, ux
+
+
+def _rows(vmin, vmax):
+    """Row centres (v, row parity) of the common frame inside vmin + 2.5 .. vmax - 2.5."""
+    out = []
+    k = math.floor((vmin - 2.5) / PERIOD) - 1
+    while True:
+        base = 2.5 + k * PERIOD
+        for v, odd in ((base, 0), (base + 5.0, 1)):
+            if vmin + 2.5 <= v < vmax - 2.5:
+                out.append((v, odd))
+        if base > vmax:
+            return out
+        k += 1
+
+
+def _bays(poly):
+    """The bays of one lot: [(centre x, z, v of its row, odd row, u)], each 2.5 x 4.6 m inside it."""
     if abs(ring_area(poly)) < MIN_AREA:
         return []
-    a, b = max(((poly[i], poly[(i + 1) % len(poly)]) for i in range(len(poly))),
-               key=lambda e: math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]))
-    ln = math.hypot(b[0] - a[0], b[1] - a[1])
-    ux, uz = (b[0] - a[0]) / ln, (b[1] - a[1]) / ln
-    vx, vz = -uz, ux
-    us = [(p[0] - a[0]) * ux + (p[1] - a[1]) * uz for p in poly]
-    vs = [(p[0] - a[0]) * vx + (p[1] - a[1]) * vz for p in poly]
+    ux, uz, vx, vz = _frame()
+    us = [(p[0] - ORIGIN[0]) * ux + (p[1] - ORIGIN[1]) * uz for p in poly]
+    vs = [(p[0] - ORIGIN[0]) * vx + (p[1] - ORIGIN[1]) * vz for p in poly]
     out = []
-    v = min(vs) + 2.5
-    row = 0
-    while v < max(vs) - 2.5:
-        u = min(us)
-        while u < max(us) + 0.01:
-            ends = [(a[0] + ux * u + vx * (v + dv), a[1] + uz * u + vz * (v + dv)) for dv in (-2.4, 2.4)]
-            if all(point_in_poly(x, z, poly) for x, z in ends):
-                out.append((ends[0][0], ends[0][1], ends[1][0], ends[1][1]))
-            u += 2.5
-        row += 1
-        v += 5.0 if row % 2 else 11.0
+    for v, odd in _rows(min(vs), max(vs)):
+        u = math.floor(min(us) / BAY) * BAY + BAY / 2
+        while u < max(us):
+            cx, cz = ORIGIN[0] + ux * u + vx * v, ORIGIN[1] + uz * u + vz * v
+            corners = [(cx + ux * du + vx * dv, cz + uz * du + vz * dv) for du in (-1.1, 1.1) for dv in (-2.3, 2.3)]
+            if all(point_in_poly(x, z, poly) for x, z in corners):
+                out.append((cx, cz, v, odd, u))
+            u += BAY
     return out
+
+
+def bay_lines(poly):
+    """The separators between a lot's bays: a line across the row at each end of every bay,
+    [(x0, z0, x1, z1)], each once."""
+    ux, uz, vx, vz = _frame()
+    seen = set()
+    out = []
+    for _cx, _cz, v, _odd, u in _bays(poly):
+        for e in (u - BAY / 2, u + BAY / 2):
+            key = (round(v, 1), round(e, 2))
+            if key in seen:
+                continue
+            seen.add(key)
+            ends = [(ORIGIN[0] + ux * e + vx * (v + dv), ORIGIN[1] + uz * e + vz * (v + dv)) for dv in (-2.4, 2.4)]
+            out.append((ends[0][0], ends[0][1], ends[1][0], ends[1][1]))
+    return out
+
+
+def lot_cars(poly):
+    """bake_osm.py's parked cars, in the common frame's bays: [x, z, yaw, colour] flat."""
+    ux, uz, vx, vz = _frame()
+    cars = []
+    for cx, cz, _v, odd, _u in _bays(poly):
+        h = (math.sin(cx * 3.1 + cz * 1.7) * 43758.5453) % 1.0
+        if h < PARKED_FILL:
+            yaw = math.atan2(-vx, -vz) + (math.pi if odd else 0.0)
+            cars += [round(cx, 1), round(cz, 1), round(yaw, 2), int(h * 1000) % CAR_COLOURS]
+    return cars
 
 
 def apply(out):
@@ -153,6 +204,20 @@ def apply(out):
     for s, _area, _metres in trackless({"surfaces": surfaces, "rails": out.get("rails", []), "trams": out.get("trams", [])}):
         s["k"] = "paving"
         paved += 1
+    # The parked cars in the lots: the bake's own (rows along each lot's longest side) out, the
+    # common frame's in, so they stand in the painted bays.
+    parked = out.get("parked", [])
+    keep = []
+    for i in range(0, len(parked) - 3, 4):
+        x, z = parked[i], parked[i + 1]
+        if not any(point_in_poly(x, z, poly) for poly in LOTS.values()):
+            keep += parked[i:i + 4]
+    cars = 0
+    for poly in LOTS.values():
+        c = lot_cars(poly)
+        keep += c
+        cars += len(c) // 4
+    out["parked"] = keep
     lines = 0
     for wid, poly in LOTS.items():
         surfaces.append({"k": "parking", "p": [round(c, 2) for q in poly for c in q], "lot": wid})
@@ -161,8 +226,8 @@ def apply(out):
             lines += 1
     out["surfaces"] = surfaces
     out["markings"] = markings
-    out["varso_lot"] = {"v": VERSION, "lots": len(LOTS), "lines": lines, "paved": paved}
-    return f"{len(LOTS)} lots as asphalt, {lines} bay lines, {paved} railway land outline as paving (v{VERSION})"
+    out["varso_lot"] = {"v": VERSION, "lots": len(LOTS), "lines": lines, "paved": paved, "cars": cars}
+    return f"{len(LOTS)} lots as asphalt, {lines} bay lines, {cars} cars in their bays, {paved} railway land outline as paving (v{VERSION})"
 
 
 def check(out):
@@ -181,6 +246,14 @@ def check(out):
         p = s["p"]
         problems.append(f"gravel with no tracks: {area:.0f} m2 by ({sum(p[0::2]) / (len(p) // 2):.0f}, "
                         f"{sum(p[1::2]) / (len(p) // 2):.0f}) holds {metres:.0f} m of track (railway land is paving where no train runs)")
+    ux, uz, vx, vz = _frame()
+    parked = out.get("parked", [])
+    for i in range(0, len(parked) - 3, 4):
+        x, z, yaw = parked[i], parked[i + 1], parked[i + 2]
+        if any(point_in_poly(x, z, poly) for poly in LOTS.values()):
+            fx, fz = math.sin(yaw), math.cos(yaw)
+            if abs(fx * vx + fz * vz) < 0.98:
+                problems.append(f"a parked car at ({x:.0f}, {z:.0f}) stands across the bays (yaw {yaw:.2f})")
     lines = sum(1 for m in out.get("markings", []) if m.get("lot"))
     if lines < 100:
         problems.append(f"only {lines} bay lines")

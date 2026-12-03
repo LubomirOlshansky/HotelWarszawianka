@@ -283,8 +283,15 @@ func _banks(t: Dictionary) -> void:
 	var br := PackedFloat32Array()
 	var rl := PackedFloat32Array()
 	var rr := PackedFloat32Array()
-	for arr in [bl, br, rl, rr]:
+	# How far the other track an inner side runs on to lies (INF where none): the floor runs on
+	# only that far (at a junction the scan meets the branch a few metres off, and the floor ran
+	# on 23 m into the street by the WKD slot: check_rail_cut step 7).
+	var ol := PackedFloat32Array()
+	var orr := PackedFloat32Array()
+	for arr in [bl, br, rl, rr, ol, orr]:
 		arr.resize(n)
+	ol.fill(INF)
+	orr.fill(INF)
 	for k in n:
 		if cut[k] == 0 and (k == 0 or cut[k - 1] == 0) and (k == n - 1 or cut[k + 1] == 0):
 			continue  # no bank needed (its neighbours' smoothing reads zeros)
@@ -300,7 +307,10 @@ func _banks(t: Dictionary) -> void:
 			var b := 0.0
 			var inner := false
 			var other := INF
-			o = 2.0
+			# From 3.5 m: a track that runs on top of this one (the two sides of a switch, 0-1.5 m
+			# apart) is not beside it; seen from 2 m it made the WKD slot's south side by the
+			# crossover "inner", unwalled and its floor open to the street (check_rail_cut step 7).
+			o = 3.5
 			while o <= NEAR_TRACK:
 				var q: Vector2 = pts[k] + nm * sgn * o
 				var hit := _track_at(t, q, 1.6)
@@ -312,6 +322,10 @@ func _banks(t: Dictionary) -> void:
 				o += 1.0
 			if inner:
 				b = -1.0
+				if side == 0:
+					ol[k] = other
+				else:
+					orr[k] = other
 			elif rim - f[k] > 1.0:
 				o = fw
 				while o <= SCAN:
@@ -335,6 +349,7 @@ func _banks(t: Dictionary) -> void:
 	var srr := _blur(rr, 3)
 	var b2 := PackedVector2Array()
 	var r2 := PackedVector2Array()
+	var o2 := PackedVector2Array()
 	var walls := PackedVector2Array()
 	for k in n:
 		var b := Vector2(-1.0 if bl[k] < 0.0 else sbl[k], -1.0 if br[k] < 0.0 else sbr[k])
@@ -353,9 +368,11 @@ func _banks(t: Dictionary) -> void:
 			wall.y = 1.0
 		b2.append(b)
 		r2.append(r)
+		o2.append(Vector2(ol[k], orr[k]))
 		walls.append(wall)
 	t["b"] = b2
 	t["r"] = r2
+	t["o"] = o2
 	t["w"] = walls
 	t["cut"] = cut
 
@@ -529,8 +546,10 @@ func at(x: float, z: float, g: float) -> Vector3:
 		if walled and past < b:
 			h = floor_h if past < WALL_FLAT else lerpf(floor_h, maxf(rim, floor_h), (past - WALL_FLAT) / (b - WALL_FLAT))
 			kind = 2.0
+		elif b < 0.0 and past <= _other_gap(t, bk, bu, left):
+			h = floor_h  # another track's floor beyond: the floor runs on, as far as that track
 		elif b < 0.0:
-			h = floor_h  # another track's floor beyond: the floor runs on
+			return Vector3(g, 0.0, 0.0)
 		elif b < 0.25:
 			# An open side: from the floor back to the grid over the shoulder.
 			if past >= SHOULDER:
@@ -548,6 +567,18 @@ func at(x: float, z: float, g: float) -> Vector3:
 	if w < 1.0:
 		h = lerpf(g, h, w)
 	return Vector3(h, kind, past)
+
+
+## How far past the floor's edge an inner side's floor runs on: to the other track it found.
+static func _other_gap(t: Dictionary, k: int, u: float, left: bool) -> float:
+	if not t.has("o"):
+		return INF
+	var ov: PackedVector2Array = t["o"]
+	var a := ov[k].x if left else ov[k].y
+	var b := ov[k + 1].x if left else ov[k + 1].y
+	if is_inf(a) or is_inf(b):
+		return minf(a, b)
+	return lerpf(a, b, u)
 
 
 ## The outer edges of the cutting, as polylines: [{"toe": PackedVector2Array (the floor's edge),

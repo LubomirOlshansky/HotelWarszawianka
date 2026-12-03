@@ -101,7 +101,10 @@ MAP = os.path.join(ROOT, "game", "map")
 # (every other car where the lane's free width is under 3.6 m) and 23 by a junction's mouth (within
 # 15 m of a junction node, the box within 1 m of a lane's edge); 25 bays that reached into a lane
 # moved 0.2-0.3 m out of it. Before: 19572.
-EXPECTED = {"trees3d": 269232, "pois": 4572, "trees3d_crown": 44872, "parked": 19284}
+# Varso's car park (F, 2026-12-03, tools/varso_lot.py v3): the four lots' cars stand in the painted
+# bays of one frame along the WKD slot (the bake's rows turned to each lot's longest side): 4,908
+# cars, the lots' 98 out, 185 in (the same 0.27 fill of more bays). Before: 19284.
+EXPECTED = {"trees3d": 269232, "pois": 4572, "trees3d_crown": 44872, "parked": 19632}
 # City objects plan step 5 (2026-11-14, tools/object_types.py): the share of fence metres whose type
 # is only the default (`tc: default`) may only go down. The pass run on this map without OSM context
 # (map evidence only, cloud 2026-11-14): 31.4 % of 188.2 km; walls 46.8 %, hedges 32.4 %; class km

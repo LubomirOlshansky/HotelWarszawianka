@@ -2699,8 +2699,8 @@ def seat_edges(out, dry=False):
 
     moved = 0
     for m in out["markings"]:
-        if m["k"] != "edge":
-            continue
+        if m["k"] != "edge" or m.get("lot"):
+            continue  # a car park's bay separators (tools/varso_lot.py) are not a road's edge line
         pts = pts_of(m["p"])
         changed = False
         for i in range(len(pts) - 1):
