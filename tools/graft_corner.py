@@ -35,8 +35,12 @@ RASTER_REACH = 120.0   # metres: water's shore distance runs 64 m, AO and light 
 INDEXED = {"graph", "decks", "tunnels", "trees3d", "trees3d_crown", "garages", "garage_doors"}
 
 
+EDGE_SLACK = 20.0  # metres past the map's own north and east edges (a tram halt drawn 4.5 m past the top)
+
+
 def zone_rects(outside, band):
     x0, z0, x1, z1 = outside
+    outside = [x0, z0 - EDGE_SLACK, x1 + EDGE_SLACK, z1]
     south = [x0 - band, z1, x1, z1 + band]       # z grows south: the old map lies at z > z1
     west = [x0 - band, z0, x0, z1 + band]         # the old map lies at x < x0
     return [list(outside)], [south, west]
@@ -106,7 +110,7 @@ def main(argv):
             # Per-index lists the bake recomputes over the whole graph (proved by check_map_data and the
             # drive checks), the edges' node numbers, and the deck group count the corner's decks raise.
             "rewrite": ["graph.scc", "graph.poles", "graph.portals", "trees3d_crown"],
-            "ignore_fields": {"graph.edges": ["a", "b", "lk"], "decks.pieces": ["g"], "decks.piers": ["g"]},
+            "ignore_fields": {"graph.edges": ["a", "b", "lk", "tn"], "decks.pieces": ["g"], "decks.piers": ["g"]},
             # Deck group numbers: one new deck in the corner renumbers the groups after it.
             "ignore_everywhere": ["dk"]}
     if old.get("decks", {}).get("groups") != new.get("decks", {}).get("groups"):
@@ -140,10 +144,10 @@ def main(argv):
             print(f"graft_corner: key {k} only in main's map, kept")
     p = graft_proof.Proof(spec)
     for k in [k for k in opts.get("fallback", "").split(",") if k]:
-        if k in INDEXED or not isinstance(old.get(k), list):
+        if k in INDEXED or not isinstance(old.get(k, []), list) or not isinstance(new.get(k), list):
             print(f"graft_corner: --fallback={k} refused (an indexed structure or not a list)")
             return 2
-        merged[k] = merge_fallback(old[k], new[k], k, p)
+        merged[k] = merge_fallback(old.get(k, []), new[k], k, p)
         print(f"graft_corner: {k}: main's elements away from the corner, the scratch bake's in it")
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "centrum.json"), "w", encoding="utf-8") as f:
