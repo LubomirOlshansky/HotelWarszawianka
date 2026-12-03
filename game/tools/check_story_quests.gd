@@ -195,6 +195,92 @@ func _initialize() -> void:
 	f = s.star_facts(intro, {}, true)
 	_expect("star: the TESŁO next has no start here, and busy passes: %s" % [f], f["story_next"] == "tesla" and f["story_at"] == Vector2.INF \
 			and bool(f["busy"]) and str(f["story_line"][1]).contains("will call"))
+	_owed()
 	if _problems == 0:
 		print("check_story_quests: OK")
 	quit(1 if _problems > 0 else 0)
+
+
+## A wallet with wallet.gd's `intro` and `jobs` (story_arc.gd's facts).
+class StoryWallet extends Node:
+	var intro := {}
+	var jobs := {}
+
+
+## F 2026-12-03 ("after the kebab quest Wiktor is calling, the calling should be with the next main
+## quests"): after a chapter's first finish the next chapter's friend phones first (the list's call),
+## OWED_CALL s of free ground time later, and until then `owes` holds every other caller; for every
+## chapter, at any hour; not at a session's start, not in the air, not while busy; a refused call
+## retries; it stops being owed once the chapter is no longer next, or after OWED_MAX s.
+func _owed() -> void:
+	var s := Story.new()
+	var hud := Fakes.Hud.new()
+	s.hud = hud
+	root.add_child(hud)
+	root.add_child(s)
+	var world := Node3D.new()
+	root.add_child(world)
+	s.setup(world)
+	s.set_process(false)
+	var free := [true]
+	s.free_now = func() -> bool: return free[0]
+	var w := StoryWallet.new()
+	root.add_child(w)
+	s.wallet = w
+	var rang: Array[String] = []
+	var ok := [true]
+	for id: String in ["padel", "tesla", "meet", "smola", "boat", "kino"]:
+		s.add({"id": id, "pl": id, "en": id, "who": ["X", "X"], "hello": ["", ""], "closed": ["", ""], "at": Vector2.INF,
+				"call": func() -> bool:
+					if ok[0]:
+						rang.append(id)
+					return ok[0]})
+	s.owed_tick(0.25, false, false)
+	_expect("owed: nothing owed at a session's start", not s.owes())
+	w.intro["tajny"] = 3  # chapter 1 just finished
+	s.owed_tick(0.25, false, false)
+	_expect("owed: after Tajny klient, chapter 2's friend phones first", s.owes() and s.owed == "padel")
+	s.owed_tick(Story.OWED_CALL - 1.0, false, false)
+	_expect("owed: not before OWED_CALL s", rang.is_empty() and s.owes())
+	s.owed_tick(5.0, true, false)
+	s.owed_tick(5.0, false, true)
+	free[0] = false
+	s.owed_tick(5.0, false, false)
+	free[0] = true
+	_expect("owed: busy, in the air or not free: the clock waits", rang.is_empty() and s.owes())
+	s.owed_tick(1.5, false, false)
+	_expect("owed: then Kuba's call rings and the others are free: %s" % [rang], rang == ["padel"] and not s.owes())
+	# Every later chapter the same way, at any hour; a refused call retries.
+	for pair: Array in [["padel", "tesla"], ["tesla", "meet"], ["meet", "smola"], ["smola", "boat"]]:
+		rang.clear()
+		w.intro["qdone_" + str(pair[0])] = 1
+		ok[0] = false
+		s.owed_tick(Story.OWED_CALL + 0.1, false, false)
+		_expect("owed: %s done, %s's call refused once: still owed" % pair, rang.is_empty() and s.owed == str(pair[1]))
+		ok[0] = true
+		s.owed_tick(Story.OWED_RETRY + 0.1, false, false)
+		_expect("owed: %s's friend phones first after %s: %s" % [pair[1], pair[0], rang], rang == [str(pair[1])] and not s.owes())
+	# A chapter played before its call (met in person) is no longer owed; the cap frees the others.
+	rang.clear()
+	w.intro["qdone_boat"] = 1
+	s.owed_tick(0.25, false, false)
+	_expect("owed: all six done, nobody owed", not s.owes())
+	w.intro.erase("qdone_boat")
+	w.intro.erase("qdone_smola")
+	s._seen = 3
+	s.owed_tick(0.25, false, false)
+	_expect("owed: smola next is owed", s.owed == "smola")
+	w.intro["qdone_smola"] = 1
+	s.owed_tick(0.25, false, false)
+	_expect("owed: smola played before its call: the next one is owed, nobody rang", s.owed == "boat" and rang.is_empty())
+	ok[0] = false
+	s.owed_tick(Story.OWED_MAX + 1.0, false, false)
+	_expect("owed: after OWED_MAX s the others ring again", not s.owes())
+	ok[0] = true
+	s._seen = -1
+	s.owed_tick(0.25, false, false)
+	_expect("owed: a replay (no new chapter done) owes nothing", not s.owes())
+	s.free()
+	hud.free()
+	world.free()
+	w.free()

@@ -3133,6 +3133,8 @@ func _build_stories(world: Node3D) -> void:
 	stories.why_blocked = func() -> String:
 		return _free_block(true, true)
 	stories.skip_to = _story_skip_to
+	stories.wallet = wallet  # the next chapter's friend phones first after a chapter (F 2026-12-03)
+	activities.story_owed = stories.owes
 	stories.ground = func(x: float, z: float) -> float: return map.ground_height(x, z)
 	stories.clock = func() -> Array:
 		var c: Dictionary = tod.local_clock()

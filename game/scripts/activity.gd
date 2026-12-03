@@ -469,14 +469,6 @@ func holds_opening() -> bool:
 	return false
 
 
-## This one's call invites to the story's next chapter and is the first call owed after the chapter
-## before it ended (F 2026-12-03: after Kebabulo's quest Wiktor's cinema call rang before Kuba's
-## padel, "the calling should be with the next main quests"): every other caller waits until it has
-## rung (the director's `my_turn`). Only the chapter's caller says yes, for a capped time.
-func story_first() -> bool:
-	return false
-
-
 ## An offer of this one's waits on the road outside its run: no other activity starts or phones
 ## meanwhile (the director's `may_start`). Only rivals.gd says yes, while Pani Halina rolls up for the
 ## first race or stands behind the car for the choice card (nightly first10-run, 2026-11-30: the

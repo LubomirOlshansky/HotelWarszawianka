@@ -64,6 +64,9 @@ var finished: Callable
 ## main.gd's: an activity's phone rang (`on_ring`), with the activity (the first hour's guide counts
 ## the new friends, first10.gd `friend_rang`).
 var rang: Callable
+## () -> bool, story_quests.gd `owes`: a story chapter just ended and its next chapter's friend has
+## not called yet, so no activity rings by its own clock (`my_turn`; F 2026-12-03).
+var story_owed: Callable
 var list: Array[Activity] = []
 ## The save (wallet.gd), for the chapters' run marks ("Dokończymy?"); null in checks without one.
 var wallet: Node
@@ -201,17 +204,14 @@ func _blocking_activity(a: Activity) -> Activity:
 ## PT-68 (Autopilot 2026-12-01): of two story chapters' calls that both wait, the earlier chapter's
 ## goes first (story_arc.json's order: after a long Tajny opening chapter 6's Szymek rang before
 ## chapter 2's Kuba). A call with no chapter keeps the variety rule only.
-## F 2026-12-03: after a chapter ends, the next chapter's call (`story_first`) goes before every other
-## call, even when its phone rang last (Kebabulo's DŻEMINI errand is the same trend job's).
+## F 2026-12-03: after a story chapter ends, nobody rings by their own clock until the next chapter's
+## friend has called (`story_owed`: story_quests.gd `owes`, whose call is the list's, asked for).
 func my_turn(a: Activity) -> bool:
 	for o in list:  # the opening first: nobody else rings before Kebabulo is answered once
 		if o != a and o.holds_opening():
 			return false
-	if a.story_first():  # the next story chapter's friend rings first after a chapter (F 2026-12-03)
-		return true
-	for o in list:
-		if o != a and o.story_first():
-			return false
+	if story_owed.is_valid() and bool(story_owed.call()):  # the next chapter's friend rings first (F 2026-12-03)
+		return false
 	for o in list:
 		if o != a and o.call_waits() and _chapter_before(o, a):
 			return false

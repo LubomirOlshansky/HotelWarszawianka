@@ -1215,6 +1215,14 @@ func _pacer_rules() -> void:
 	d._last = b
 	_expect(d.my_turn(b) and not d.my_turn(a), "chapters: the earlier chapter goes first even when its phone rang last")
 	d._last = last_was
+	# F 2026-12-03: a story chapter just ended and its next chapter's friend has not called yet
+	# (story_quests.gd `owes`): nobody rings by their own clock, chapter or not.
+	var owed := [true]
+	d.story_owed = func() -> bool: return owed[0]
+	_expect(not d.my_turn(a) and not d.my_turn(b), "owed: the next chapter's friend first, nobody else rings by their own clock")
+	owed[0] = false
+	_expect(d.my_turn(b), "owed: once that friend has called, the order is as before")
+	d.story_owed = Callable()
 	a.invites = {}
 	b.invites = {}
 	a._waited = -INF
