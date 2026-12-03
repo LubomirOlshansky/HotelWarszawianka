@@ -160,7 +160,11 @@ func _index_obstacles(data: Dictionary) -> void:
 	# stood across Centralna's empty bays): every 8 m cell that a lot touches, plus a 4 m margin
 	# (a board is ~10 m wide).
 	# The streamed city's index carries only the lots (tools/bake_sectors.py `lots`); a whole map
-	# has them among its surfaces.
+	# has them among its surfaces. An index without the key is stale (made before 2026-12-03):
+	# say so instead of letting props drift back onto car parks.
+	if data.has("sectors") and not data.has("lots"):
+		push_error("eggs: the city index has no 'lots' (stale split): re-run tools/bake_sectors.py")
+	var t_lots := Time.get_ticks_usec()
 	for a in data.get("lots", data.get("surfaces", [])):
 		if a["k"] != "parking":
 			continue
@@ -177,6 +181,7 @@ func _index_obstacles(data: Dictionary) -> void:
 					if Geometry2D.is_point_in_polygon(Vector2(cx * 8.0, cz * 8.0) + corner, ring):
 						_blocked[Vector2i(cx, cz)] = true
 						break
+	print("eggs: car parks kept clear in %d us" % (Time.get_ticks_usec() - t_lots))
 
 
 static func _cell(x: float, z: float) -> Vector2i:
@@ -1005,8 +1010,12 @@ func billboard_line(word: String, near: Vector2, paper: Color, ink: Color, at :=
 		var spot := at if at != Vector2.INF else _find_spot(near, 18.0, 90.0, 6.0, 7.0)
 		if spot == Vector2.INF:
 			return false
-		# Two boards for one place found the same spot and stood inside each other.
-		_blocked[_cell(spot.x, spot.y)] = true
+		# Two boards for one place found the same spot and stood inside each other (KLATKA in
+		# PĘDZIK, METRAŻ in FROGS, KREDYT in ŁUBER): a ~10 m board keeps its cell and the ring round it.
+		var bc := _cell(spot.x, spot.y)
+		for j in range(-1, 2):
+			for i in range(-1, 2):
+				_blocked[bc + Vector2i(i, j)] = true
 		_billboard(l, spot, paper, ink)
 		return true
 	return false
