@@ -33,6 +33,8 @@ const Neon := preload("res://scripts/neon_signs.gd")
 const BUDGET := {
 	"urzad_telekom": 2800,
 	"cst": 1800,
+	"min_nauki": 3000,
+	"kiersnowska": 2750,
 	"nik": 5000,
 	"scena_relax": 600,
 	"smolna38": 2700,

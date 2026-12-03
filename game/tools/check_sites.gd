@@ -28,6 +28,8 @@ const Fakes := preload("res://tools/fakes.gd")
 const BUDGET := {
 		"urzad_telekom": 2800,
 		"cst": 1800,
+		"min_nauki": 3000,
+		"kiersnowska": 2750,
 		"ethos": 3000,
 		"nautilus": 2500,
 		"nbp_centrala": 3000,
@@ -667,6 +669,27 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for site: Dictionary in marks.sites:
 		if site["key"] in ["pf_b12755", "blk_84866914", "pf_b1493", "pf_b12865", "pf_b392"]:
 			problems.append("%s: the replaced photo front or street block is still registered" % site["key"])
+	# Row 64 replaces one LoD2 run and one OSM shell for each building. The ministry's
+	# LoD2 centre is in its open U, so testing just the named polygon would miss it.
+	var row64_owned := {
+		Vector2(-256.921, 678.172): "min_nauki", Vector2(-260.70, 674.44): "min_nauki",
+		Vector2(-450.255, 240.437): "kiersnowska", Vector2(-442.11, 235.42): "kiersnowska",
+	}
+	for at: Vector2 in row64_owned:
+		var key: String = row64_owned[at]
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+			problems.append("%s: its mapped shell or LoD2 run at %s would stay" % [key, at])
+	for at: Vector2 in [Vector2(-308.028, 709.956), Vector2(-315.48, 653.86),
+			Vector2(-216.503, 717.958), Vector2(-419.41, 271.406), Vector2(-458.214, 202.701),
+			Vector2(-428.529, 208.217), Vector2(-486.16, 211.01)]:
+		if marks.replaces(at):
+			problems.append("Row 64: the neighbour at %s would be dropped" % at)
+	# These two OSM fragments across Bracka already belong to the neighbouring CEDET site.
+	for at: Vector2 in [Vector2(-497.06, 260.96), Vector2(-478.52, 270.48)]:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "cedet":
+			problems.append("kiersnowska: the neighbouring CEDET site lost its part at %s" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_1026418146", "pf_b12779"]):
+		problems.append("Row 64: the superseded ministry block or Bracka 18 front is still registered")
 	if dropped < 3 or kept < 3:
 		problems.append("the zone test found %d buildings to drop and %d to keep (map changed?)" % [dropped, kept])
 	print("check_sites: zones: %d buildings dropped under the sites, %d neighbours kept" % [dropped, kept])
@@ -872,7 +895,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_stratos(s)
 		"norway_house":
 			marks._build_norway_house(s)
-		"rpo", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski":
+		"rpo", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski", "min_nauki", "kiersnowska":
 			marks.build(rec, Rect2(), key)
 		"krakowiacy":
 			marks._build_krakowiacy(s)

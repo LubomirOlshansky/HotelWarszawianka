@@ -755,6 +755,12 @@ const INFO := {
 	"sanepid": ["Wojewódzka Stacja Sanitarno-Epidemiologiczna",
 			"Gmach przy Żelaznej z pasami okien i muralem na szczycie.",
 			"The Żelazna office has ribbon windows and a gable mural."],
+	"min_nauki": ["Ministerstwo Nauki i Szkolnictwa Wyższego",
+			"Gmach przy Wspólnej z wejściem od strony Hożej.",
+			"The science ministry on Wspólna, with its entrance on Hoża."],
+	"kiersnowska": ["Kamienica Zofii Kiersnowskiej",
+			"Kamienica przy Brackiej 18 z wykuszami i dziedzińcem.",
+			"Bracka 18, a tenement with oriels and an enclosed courtyard."],
 	"kai": ["Katolicka Agencja Informacyjna",
 			"Dawne biuro agencji w kamiennym gmachu przy skwerze.",
 			"The agency’s former office in a stone building on the square."],
@@ -2026,6 +2032,8 @@ func _find_sites() -> void:
 	# Row 44 has cards. Its site indices must still match the picking IDs.
 	_find_okrzei44()
 	_find_south_centre_offices()
+	_find_min_nauki()
+	_find_kiersnowska()
 	_find_nobu_and_sww()
 	_find_ibis_hotels()
 	var bagienski := _landmark("Kamienica Bagieńskiego")
@@ -2370,6 +2378,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_saski_park(s)
 			"grzybowska_park":
 				_build_grzybowska_park(s)
+			"min_nauki":
+				_build_min_nauki(s)
+			"kiersnowska":
+				_build_kiersnowska(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":

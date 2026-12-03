@@ -13013,3 +13013,367 @@ func _saski_park_crown(floor: PackedVector2Array, plant: PackedVector2Array) -> 
 		var y := _g + 34.02 - row * pixel
 		var ink := Color("#f68277") if x < 6 else Color("#a1d0a0")
 		_kquad(left + x * pixel, left + (x + 1) * pixel, y - pixel, y, 0.16, ink, M_LAMP))
+
+
+# --- Ministerstwo Nauki (docs/landmarks/specs/min_nauki.md) -----------------------------------
+
+const MIN_NAUKI_ORIGIN := Vector2(-306.0, 675.7)
+const MIN_NAUKI_AXIS := Vector2(0.9589, -0.2838)
+const MIN_NAUKI_LOD2 := Vector2(-256.921, 678.172)
+const MIN_NAUKI_WALL := Color("#c6baa5")
+const MIN_NAUKI_DECK := Color("#777577")
+const MIN_NAUKI_CHANNEL := Color("#50535b")
+const MIN_NAUKI_PLANT := Color("#b0adb0")
+const MIN_NAUKI_ACCENT := Color("#a18a6b")
+const MIN_NAUKI_FRAME := Color("#e9e7dc")
+const MIN_NAUKI_GLASS := Color("#65727b")
+
+
+func _find_min_nauki() -> void:
+	var outline := _landmark("Ministerstwo Nauki i Szkolnictwa Wyższego")
+	if outline.size() < 3:
+		return
+	# LoD2 tests the centre of the run's bounds, which falls in the open U.
+	_add_site("min_nauki", [outline, _square(MIN_NAUKI_LOD2, 0.5)])
+
+
+func _build_min_nauki(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(MIN_NAUKI_ORIGIN, MIN_NAUKI_ORIGIN + MIN_NAUKI_AXIS)
+	var shell := _lpoly([[0.0, 0.0], [16.4, 0.0], [16.4, -0.8], [75.7, -0.8],
+		[75.7, 0.0], [92.0, 0.0], [92.0, 32.5], [78.2, 32.5], [78.2, 12.8],
+		[56.0, 12.8], [56.0, 15.7], [35.9, 15.7], [35.9, 12.8], [14.2, 12.8],
+		[14.2, 32.5], [0.0, 32.5]])
+	var deck := _g + 25.7
+	_prism(shell, _g - 0.9, deck, MIN_NAUKI_WALL, MIN_NAUKI_DECK)
+	_collide(shell)
+	pocket_rings.append(shell)
+
+	# The sandstone and ochre roof of the entrance projects into the open forecourt.
+	_lbox(46.0, 17.1, 10.0, 1.5, _g + 4.15, _g + 4.6,
+			MIN_NAUKI_WALL, M_STONE, MIN_NAUKI_ACCENT)
+	# Pale continuous rims follow the dark channel around the two wing corners.
+	var channel := _lpoly([[5.65, 1.7], [86.55, 1.7], [86.55, 30.2], [83.45, 30.2],
+		[83.45, 6.8], [8.75, 6.8], [8.75, 30.2], [5.65, 30.2]])
+	var outer_rim := _lpoly([[5.65, 1.7], [86.55, 1.7], [86.55, 30.2], [86.03, 30.2],
+		[86.03, 2.22], [6.17, 2.22], [6.17, 30.2], [5.65, 30.2]])
+	var inner_rim := _lpoly([[8.23, 6.28], [83.97, 6.28], [83.97, 30.2], [83.45, 30.2],
+		[83.45, 6.8], [8.75, 6.8], [8.75, 30.2], [8.23, 30.2]])
+	_prism(channel, deck, deck + 1.2, MIN_NAUKI_PLANT, MIN_NAUKI_CHANNEL)
+	_prism(outer_rim, deck + 1.2, deck + 1.8, MIN_NAUKI_PLANT, MIN_NAUKI_PLANT)
+	_prism(inner_rim, deck + 1.2, deck + 1.65, MIN_NAUKI_PLANT, MIN_NAUKI_PLANT)
+	_lbox(13.3, 4.1, 3.5, 3.45, deck, _g + 30.0,
+			MIN_NAUKI_PLANT, M_STONE, MIN_NAUKI_DECK.lightened(0.18))
+	_lbox(77.2, 3.5, 2.3, 2.75, deck, _g + 28.7,
+			MIN_NAUKI_PLANT, M_STONE, MIN_NAUKI_DECK.lightened(0.18))
+
+	_min_nauki_facades(shell)
+
+
+## The Ministry's paired openings have a shorter band under the eave and a taller stone base.
+func _min_nauki_facades(shell: PackedVector2Array) -> void:
+	var rhythms := {
+		0: [-0.55, 1, 1, 1, 1, -0.38],
+		2: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+		4: [-0.38, 1, 1, 1, 1, -0.55],
+		5: [-0.70, 1, 1, 1, 1, 1, 1, 1, 1, 1, -0.65],
+		6: [-0.42, 1, 1, 1, 1, -0.45],
+		8: [1, 1, 1, 1, 1],
+		10: [1, 1, 1.2, 1, 1],
+		12: [1, 1, 1, 1, 1],
+		14: [-0.45, 1, 1, 1, 1, -0.42],
+		15: [-0.65, 1, 1, 1, 1, 1, 1, 1, 1, -0.70],
+	}
+	var floors := [_g + 5.25, _g + 9.34, _g + 13.44, _g + 17.54]
+	for edge: int in rhythms:
+		var a := shell[edge]
+		var b := shell[(edge + 1) % shell.size()]
+		var width := kit_front_out(a, b, _out(shell, a, b))
+		kit_night("public_dark", 25.7)
+		var cols := kit_rhythm(0.44, width - 0.44, rhythms[edge])
+		var bars := Bars.MULLION if edge in [0, 2, 4, 6, 8, 10, 12, 14] else Bars.NONE
+		var half := 0.91 if edge in [8, 10, 12] else 0.79
+		kit_casements(cols, floors, 2.37, half, MIN_NAUKI_FRAME, MIN_NAUKI_GLASS, bars, false)
+		kit_panes(cols, [_g + 22.43], half * 2.0, 1.46, MIN_NAUKI_GLASS, 0.085)
+		kit_shade(0.10, width - 0.10, _g + 25.49, 0.36, MIN_NAUKI_WALL)
+		kit_shade(0.12, width - 0.12, _g + 21.92, 0.19, MIN_NAUKI_WALL)
+		if edge == 10:
+			_min_nauki_portico(width, cols)
+			continue
+		var entry := -1
+		if edge in [0, 4]:
+			entry = 0 if edge == 0 else cols.size() - 1
+			kit_gateway(cols[entry], _g + 0.08, 3.42, 1.04, MIN_NAUKI_ACCENT, false)
+		if edge in [6, 8, 12, 14]:
+			kit_panes(cols, [_g + 0.89], half * 2.0, 2.32, MIN_NAUKI_GLASS, 0.075, false)
+		else:
+			var skip := [Vector2i(entry, 0)] if entry >= 0 else []
+			kit_casements(cols, [_g + 0.89], 2.32, half, MIN_NAUKI_FRAME, MIN_NAUKI_GLASS,
+					Bars.NONE, false, Color.TRANSPARENT, skip)
+		kit_shade(0.1, width - 0.1, _g + 4.28, 0.21, MIN_NAUKI_ACCENT)
+		if edge == 14:
+			# The small amber lamp faces Hoża at the west arm's driveway end.
+			kit_edge_line(Vector2(0.92, _g + 2.62), Vector2(1.35, _g + 2.62), Color("#ffc283"), 0.20)
+
+	for edge in [7, 13]:
+		var a := shell[edge]
+		var b := shell[edge + 1]
+		var width := kit_front_out(a, b, _out(shell, a, b))
+		kit_night("public_dark", 25.7)
+		kit_panes(_spread(0.75, width - 0.75, 6), [_g + 0.89, _g + 5.25, _g + 9.34,
+				_g + 13.44, _g + 17.54, _g + 22.43], 1.52, 1.62, MIN_NAUKI_GLASS, 0.075, false)
+		kit_shade(0.1, width - 0.1, _g + 25.49, 0.30, MIN_NAUKI_WALL)
+
+
+## Five openings behind the signed entrance slab, with a row of square sandstone supports.
+func _min_nauki_portico(width: float, cols: Array[float]) -> void:
+	var edge := 0.46
+	var step := (width - edge * 2.0 - 0.8) / 5.0
+	kit_arcade(edge, width - edge, _g + 0.08, _g + 4.13, 5, MIN_NAUKI_WALL,
+			MIN_NAUKI_WALL, MIN_NAUKI_GLASS, false, false)
+	kit_lobby(width * 0.5 - 1.33, width * 0.5 + 1.33, 3.42, Color("#d9b794"))
+	kit_face(2.67)
+	for i in 6:
+		var u := edge + 0.4 + step * i
+		kit_wall(u - 0.27, u + 0.27, _g - 0.07, _g + 4.16, MIN_NAUKI_WALL.lightened(0.08))
+	kit_face(0.0)
+	for i in cols.size() - 1:
+		var u := (cols[i] + cols[i + 1]) * 0.5
+		kit_lesenes(u - 0.12, u + 0.12, _g + 4.65, _g + 17.15, 1, MIN_NAUKI_ACCENT.lightened(0.18), 0.24)
+	kit_ledge(0.15, width - 0.15, _g + 8.88, 0.16, MIN_NAUKI_ACCENT.lightened(0.14), 0.13)
+	kit_ledge(0.15, width - 0.15, _g + 16.96, 0.17, MIN_NAUKI_ACCENT.lightened(0.14), 0.13)
+
+
+# --- Kamienica Zofii Kiersnowskiej (docs/landmarks/specs/kiersnowska.md) -----------------------
+
+const KIERSNOWSKA_WALL := Color("#dfddd6")
+const KIERSNOWSKA_COURT_WALL := Color("#c8c5bf")
+const KIERSNOWSKA_SLATE := Color("#5a565c")
+const KIERSNOWSKA_ZINC := Color("#6d737d")
+const KIERSNOWSKA_REAR_ROOF := Color("#66666a")
+const KIERSNOWSKA_ACCENT := Color("#9c9388")
+const KIERSNOWSKA_FRAME := Color("#f7f5ee")
+const KIERSNOWSKA_IRON := Color("#444449")
+const KIERSNOWSKA_GLASS := Color("#5f666e")
+
+
+func _find_kiersnowska() -> void:
+	var outline := _landmark("Kamienica Zofii Kiersnowskiej")
+	if outline.size() < 3:
+		return
+	_add_site("kiersnowska", [outline])
+	sites[-1]["replaces_photo_front"] = "b12779"
+
+
+func _build_kiersnowska(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var front_start := Vector2(-494.1, 238.0)
+	var front_end := Vector2(-446.8, 268.0)
+	kit_front(front_start, front_end)
+
+	# The open court and the outside each carry two section joints, where the lower L
+	# meets the taller street range and its returns. All four positions use the same edges
+	# in both levels so the walls meet at the eaves without a seam.
+	var west_step := Vector2(-459.0, 225.7)
+	var west_court_step := Vector2(-456.5, 232.6)
+	var south_step := Vector2(-413.8, 252.73)
+	var south_court_step := Vector2(-421.15, 248.55)
+	var high_court := _pts([-466.7, 236.0, -466.0, 238.0, -463.6, 239.5, -461.8, 239.1,
+		-460.8, 240.6, -460.7, 241.4, -454.6, 245.4, -451.7, 241.9, -446.1, 245.8,
+		-447.0, 250.3, -442.3, 253.3, -440.7, 252.6, -439.2, 253.1, -438.5, 254.5])
+	var north_court_corner := Vector2(-430.7, 222.1)
+	var high_outer := PackedVector2Array([south_step, front_end, front_start,
+		Vector2(-479.6, 232.8), Vector2(-475.0, 235.9), Vector2(-473.9, 234.2),
+		Vector2(-474.9, 231.2), west_step])
+	var low_outer := PackedVector2Array([west_step, Vector2(-419.8, 212.4),
+		Vector2(-413.7, 229.5), Vector2(-412.4, 229.1), Vector2(-411.0, 233.0),
+		Vector2(-412.3, 233.4), Vector2(-406.6, 249.4), south_step])
+	var outer := high_outer.slice(0, high_outer.size() - 1)
+	outer.append_array(low_outer.slice(0, low_outer.size() - 1))
+	var court := PackedVector2Array([west_court_step])
+	court.append_array(high_court)
+	court.append_array(PackedVector2Array([south_court_step, north_court_corner]))
+
+	var rear_eave := _g + 19.3
+	var front_eave := _g + 26.7
+	var high_inner := PackedVector2Array([west_court_step])
+	high_inner.append_array(high_court)
+	high_inner.append(south_court_step)
+	var low_inner := PackedVector2Array([south_court_step, north_court_corner, west_court_step])
+	# Run the high walls from grade to eave in one span. The shader shades each wall top.
+	for walls: Array in [[high_outer, front_eave, false], [low_outer, rear_eave, false],
+			[high_inner, front_eave, true], [low_inner, rear_eave, true]]:
+		var run: PackedVector2Array = walls[0]
+		var inner: bool = walls[2]
+		for i in run.size() - 1:
+			var a := run[i]
+			var b := run[i + 1]
+			var out := -_out(court, a, b) if inner else _out(outer, a, b)
+			_wall(a, b, _g - 0.9, walls[1], out, KIERSNOWSKA_COURT_WALL if inner else KIERSNOWSKA_WALL)
+	_collide(outer)
+	_collide(court)
+	pocket_rings.append(outer)
+
+	var high := high_outer.duplicate()
+	high.append_array(high_inner)
+	_wall(west_step, west_court_step, rear_eave, front_eave,
+			_out(high, west_step, west_court_step), KIERSNOWSKA_COURT_WALL)
+	_wall(south_court_step, south_step, rear_eave, front_eave,
+			_out(high, south_court_step, south_step), KIERSNOWSKA_COURT_WALL)
+	high = kit_ccw(high)
+	var low := low_outer.duplicate()
+	low.append_array(low_inner)
+	low = kit_ccw(low)
+	var rear_deck := _inset_ring(low, 0.85)
+	_slope(low, low, rear_eave, rear_deck, _g + 20.5, KIERSNOWSKA_REAR_ROOF)
+	_cap(rear_deck, _g + 20.5, KIERSNOWSKA_REAR_ROOF)
+
+	var front_deck := _inset_ring(high, 1.0)
+	var ridge := _g + 28.4
+	_slope(high, high, front_eave, front_deck, ridge, KIERSNOWSKA_SLATE)
+	var zinc_end := _lrect(Rect2(54.5, -35.0, 25.0, 35.0))
+	for patch in Geometry2D.intersect_polygons(front_deck, zinc_end):
+		_cap(patch, ridge, KIERSNOWSKA_ZINC)
+	_cap(front_deck, ridge, KIERSNOWSKA_SLATE)
+
+	# The raised volumes above the front range sit back along the courtyard side.
+	for roof: Vector4 in [Vector4(16.8, -4.5, 2.5, 1.0), Vector4(30.15, -11.0, 3.25, 1.2),
+			Vector4(44.4, -12.6, 3.1, 1.5), Vector4(56.5, -16.8, 2.1, 1.25)]:
+		_lbox(roof.x, roof.y, roof.z, roof.w, ridge, _g + 30.0, KIERSNOWSKA_COURT_WALL,
+				M_STONE, KIERSNOWSKA_ZINC)
+		_hip(roof.x, roof.y, roof.z, roof.w, _g + 30.0, 0.85, KIERSNOWSKA_ZINC)
+	# The southeast party wall holds a taller, single-slope roof above Bracka 16.
+	kit_front(front_end, Vector2(-406.6, 249.4))
+	var shed := _lrect(Rect2(8.2, -6.4, 19.3, 5.8))
+	var shed_top := _g + 32.25
+	var fall := Vector3(_b.x, 0.0, _b.y)
+	var along := Vector3(_a.x, 0.0, _a.y)
+	var a := Vector3(shed[0].x, ridge, shed[0].y)
+	var b := Vector3(shed[1].x, ridge, shed[1].y)
+	var c := Vector3(shed[2].x, shed_top, shed[2].y)
+	var d := Vector3(shed[3].x, shed_top, shed[3].y)
+	_wall(shed[2], shed[3], ridge, shed_top, _b, KIERSNOWSKA_WALL)
+	var low_uv := Vector2(0.0, ridge - _g)
+	var edge_uv := Vector2(5.8, ridge - _g)
+	var high_uv := Vector2(5.8, shed_top - _g)
+	_tri(a, d, Vector3(d.x, ridge, d.z), -along, KIERSNOWSKA_COURT_WALL,
+			low_uv, high_uv, edge_uv, shed_top - _g)
+	_tri(b, Vector3(c.x, ridge, c.z), c, along, KIERSNOWSKA_COURT_WALL,
+			low_uv, edge_uv, high_uv, shed_top - _g)
+	_quad(a, b, c, d, (Vector3.UP * 5.8 - fall * (shed_top - ridge)).normalized(), KIERSNOWSKA_ZINC)
+	# A small service enclosure on the low northern range marks the bend in the roof.
+	kit_front(Vector2(-419.8, 212.4), Vector2(-407.0, 249.1))
+	_lbox(5.1, 4.6, 2.2, 2.15, _g + 20.5, _g + 21.6,
+			KIERSNOWSKA_COURT_WALL, M_STONE, KIERSNOWSKA_REAR_ROOF.lightened(0.13))
+	_kiersnowska_bracka(front_start, front_end)
+	_kiersnowska_court(high_inner, low_inner, court)
+	_kiersnowska_rear(outer, low_outer)
+
+
+## The five upper rows on Bracka vary by floor. The two side oriels carry the middle rows.
+func _kiersnowska_bracka(a: Vector2, b: Vector2) -> void:
+	var width := kit_front(a, b)
+	kit_night("flats_warm", 26.7)
+	kit_flat(7.6)
+	var axes := kit_rhythm(0.93, width - 0.93,
+			[0.8, 1, 1, 1.5, 1, 0.85, 1, 1.35, 1, 0.9, 1.55, 1, 1, 0.8])
+	var trim := KIERSNOWSKA_ACCENT.lightened(0.29)
+	var sills := [_g + 6.04, _g + 10.19, _g + 14.39, _g + 18.59, _g + 22.92]
+	for i in axes.size():
+		var u := axes[i]
+		var oriel := i in [3, 10]
+		var broad := oriel or i == 7
+		if oriel:
+			kit_oriel(u, _g + 9.34, _g + 22.08, 1.28, KIERSNOWSKA_WALL,
+					KIERSNOWSKA_FRAME, KIERSNOWSKA_GLASS, 4.2, 0.46)
+		for row in sills.size():
+			if oriel and row in [1, 2, 3]:
+				continue
+			var head := [Head.HOOD, Head.GABLE, Head.LINTEL, Head.HOOD, Head.LINTEL][row] as int
+			if broad and row in [2, 4]:
+				head = Head.ARCH
+			kit_tenement_window(u, sills[row], 1.49 if row == 4 else 2.11,
+					0.89 if broad else 0.60, KIERSNOWSKA_FRAME, trim, head, KIERSNOWSKA_GLASS)
+		if broad:
+			kit_face(0.46 if oriel else 0.0)
+			for row in [1, 2, 3]:
+				var kind := Rail.SOLID if row == 1 else Rail.SCREEN
+				var rail := trim if kind == Rail.SOLID else KIERSNOWSKA_IRON
+				kit_balcony_run(u - 1.22, u + 1.22, sills[row] - 0.12, kind, rail, trim, 0.72)
+			kit_face(0.0)
+		elif i in [1, 5, 8, 12]:
+			kit_balcony_run(u - 0.82, u + 0.82, sills[2] - 0.1,
+					Rail.SCREEN, KIERSNOWSKA_IRON, trim, 0.62)
+		if broad:
+			kit_lesenes(u - 1.62, u + 1.62, _g + 9.47, _g + 21.15, 2, trim, 0.20)
+
+	var gate := axes[11]
+	kit_shade(0.14, gate - 1.39, _g + 0.39, 0.42, KIERSNOWSKA_ACCENT)
+	kit_shade(gate + 1.39, width - 0.14, _g + 0.39, 0.42, KIERSNOWSKA_ACCENT)
+	kit_ledge(0.15, width - 0.15, _g + 5.06, 0.38, trim, 0.18)
+	kit_ledge(0.15, width - 0.15, _g + 8.85, 0.18, trim, 0.15)
+	kit_ledge(0.15, width - 0.15, _g + 21.81, 0.16, trim, 0.13)
+	kit_cornice(0.55, width - 0.55, _g + 26.30, trim, 0.25, 0.42)
+	kit_shade(0.10, width - 0.10, _g + 25.87, 0.24, KIERSNOWSKA_WALL)
+	kit_shade(0.10, width - 0.10, _g + 5.04, 0.18, KIERSNOWSKA_WALL)
+	var pier_start := 0.14
+	for i in [0, 1, 3, 4, 5, 6, 8, 10, 11, 13]:
+		var half := 1.37 if i in [3, 10] else 1.13
+		var opening := 1.44 if i == 11 else half + 0.16
+		var pier_end := axes[i] - opening
+		if pier_end - pier_start > 0.2:
+			kit_joints(pier_start, pier_end, _g + 0.46, _g + 4.74, pier_end - pier_start, 0.64,
+					KIERSNOWSKA_WALL)
+		pier_start = axes[i] + opening
+		if i != 11:
+			kit_night("retail_podium" if i in [5, 13] else "public_dark")
+			kit_shopfront(axes[i], _g + 0.41, _g + 3.89, half,
+					KIERSNOWSKA_IRON, KIERSNOWSKA_GLASS, KIERSNOWSKA_ACCENT)
+	var pier_end := width - 0.14
+	if pier_end - pier_start > 0.2:
+		kit_joints(pier_start, pier_end, _g + 0.46, _g + 4.74, pier_end - pier_start, 0.64,
+				KIERSNOWSKA_WALL)
+	kit_gateway(gate, _g + 0.07, 3.15, 1.04, trim)
+	kit_crown_band(_g + 3.25, _g + 3.58, Color("#d7b58e"), gate - 0.60, gate + 0.60)
+
+
+func _kiersnowska_court(high: PackedVector2Array, low: PackedVector2Array, court: PackedVector2Array) -> void:
+	for run: PackedVector2Array in [high, low]:
+		var tall := run == high
+		var floors := [_g + 3.1, _g + 7.08, _g + 11.13, _g + 15.14]
+		if tall:
+			floors = [_g + 3.5, _g + 7.65, _g + 11.84, _g + 16.03, _g + 20.21, _g + 23.70]
+		for i in run.size() - 1:
+			var a := run[i]
+			var b := run[i + 1]
+			if a.distance_to(b) < 2.7:
+				continue
+			var width := kit_front_out(a, b, -_out(court, a, b))
+			kit_night("flats_warm")
+			kit_flat(6.6)
+			if tall and i == 7:
+				var cols := kit_rhythm(0.35, width - 0.35, [-1, 1])
+				kit_panes(cols, floors, 1.22, 1.68, KIERSNOWSKA_GLASS, 0.075)
+				var stair := width * 0.25
+				kit_lesenes(stair - 0.5, stair + 0.5, _g + 5.8, _g + 22.3, 1, KIERSNOWSKA_ACCENT, 1.0)
+				for landing in 5:
+					var y := _g + 6.4 + landing * 3.3
+					kit_crown_band(y, y + 1.70, Color("#d4aa76"), stair - 0.42, stair + 0.42)
+			else:
+				kit_panes(_spread(0.34, width - 0.34, maxi(1, floori(width / 3.20))),
+						floors, 1.20, 1.66, KIERSNOWSKA_GLASS, 0.075)
+
+
+## The few rear openings that face the east court are separate from the blind party walls.
+func _kiersnowska_rear(outer: PackedVector2Array, low_outer: PackedVector2Array) -> void:
+	for edge in [1, 5]:
+		var a := low_outer[edge]
+		var b := low_outer[edge + 1]
+		var width := kit_front_out(a, b, _out(outer, a, b))
+		kit_night("flats_warm")
+		kit_flat(6.6)
+		var rhythm := [1, 1, 1, -0.75] if edge == 1 else [1, 1, 1, 1]
+		kit_panes(kit_rhythm(0.6, width - 0.6, rhythm),
+				[_g + 3.1, _g + 7.08, _g + 11.13, _g + 15.14], 1.17, 1.60, KIERSNOWSKA_GLASS, 0.075)
