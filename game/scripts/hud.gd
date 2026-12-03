@@ -4833,7 +4833,7 @@ func _draw_target() -> void:
 
 
 ## The road arrow's turn hint (2026-12-03, Burnout Paradise's): under the metres, ~80 m before the
-## junction, a drawn chevron (or two: "← potem →"; a roundabout's "zjazd 2") and the next street's
+## junction, the next street's name (a second turn close behind adds "potem →"; a roundabout "zjazd 2");
 ## name (none for an unnamed road). Gone after the turn and while off the route (target_route.gd).
 func _draw_turn_hint(label: Rect2, inside: Rect2) -> void:
 	if not _road_arrow() or (_hint_side == 0 and _hint_exit == 0):
@@ -4848,14 +4848,14 @@ func _draw_turn_hint(label: Rect2, inside: Rect2) -> void:
 	var then_word := Lang.pick("potem", "then") if _hint_then != 0 else ""
 	var g := float(fs) * 0.8  # a chevron's size
 	var gap := 4.0 * pt
-	var w := g + gap + (font.get_string_size(then_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + gap + g + gap if then_word != "" else 0.0) \
+	# No first chevron: the edge arrow above already points into the turn (F 2026-12-03: "two arrows?").
+	var w := (font.get_string_size(then_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + gap + g + gap if then_word != "" else 0.0) \
 			+ font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var y := label.end.y + 4.0 * pt + fs
 	if y > inside.end.y:
 		y = label.position.y - 6.0 * pt
 	var x := clampf(label.get_center().x - w * 0.5, inside.position.x, maxf(inside.position.x, inside.end.x - w))
 	var mid := y - float(fs) * 0.35
-	x = _hint_chevron(Vector2(x, mid), g, _hint_side) + gap
 	if then_word != "":
 		o.draw_string_outline(font, Vector2(x, y), then_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, OUTLINE)
 		o.draw_string(font, Vector2(x, y), then_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK)
