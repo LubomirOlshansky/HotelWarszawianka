@@ -6,6 +6,31 @@
    "tram_railing",
    "marszalkowska-centrum"
   ],
+  "barrier:fence:-1394:502": [
+   "REPLACE",
+   "tram_railing",
+   "centralna-ring"
+  ],
+  "barrier:fence:-1398:522": [
+   "REPLACE",
+   "tram_railing",
+   "centralna-ring"
+  ],
+  "barrier:fence:-1400:514": [
+   "REPLACE",
+   "tram_railing",
+   "centralna-ring"
+  ],
+  "barrier:fence:-1456:542": [
+   "REPLACE",
+   "tram_railing",
+   "centralna-ring"
+  ],
+  "barrier:fence:-1458:534": [
+   "REPLACE",
+   "tram_railing",
+   "centralna-ring"
+  ],
   "barrier:fence:-856:424": [
    "RETEXTURE",
    "tram_railing",
