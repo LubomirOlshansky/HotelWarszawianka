@@ -8182,6 +8182,7 @@
     ["WCHODZĘ", "I'M IN", {"only": "btn_in"}],
     ["NIE TERAZ", "NOT NOW", {"only": "btn_not_now"}],
     ["Kebabulo: „Luz, dzwonię za minutę. Kebab nie ucieknie. Chyba.”", "Kebabulo: \"No stress, I'll ring in a minute. The kebab won't run off. Probably.\"", {"only": "retry"}],
+    ["Wracamy do roboty: Kebabulo dalej czeka na swojego tajnego klienta.", "Back to it: Kebabulo is still waiting for his secret customer.", {"only": "resumed"}],
     ["Kebabulo: „Dobra, innym razem. Kemal poczeka. Mięso też.”", "Kebabulo: \"Fine, another time. Kemal will wait. So will the meat.\"", {"only": "quit"}],
     ["Tajny klient jeździ autem. Helikopter rzuca się w oczy.", "A secret customer drives. A helicopter gets noticed.", {"only": "grounded"}],
     ["TAJNY KLIENT", "SECRET CUSTOMER", {"only": "banner"}],

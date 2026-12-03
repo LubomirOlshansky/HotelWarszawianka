@@ -31,9 +31,10 @@ const BUDGET := {
 		"nbp_centrala": 3000,
 		"min_aktywow": 3000,
 		"min_funduszy": 4400,
-		"cyfryzacja": 3000,
+		"cyfryzacja": 3000,  # Row 45, spec min_cyfryzacji: signed shell, facades and night kit.
 		"auditorium_maximum": 2750,
-		"radisson_coll": 2800, "atelier": 2950,
+		"radisson_coll": 2800,
+		"atelier": 2950,
 		"muzeum_niepodleglosci": 5000,
 		"muzeum_etnograficzne": 4400,
 		"crown_square": 4000, "crown_tower": 4000, "crown_point": 4000,
@@ -151,7 +152,8 @@ func _centre(flat: Array) -> Vector2:
 func _check_zones(marks, data: Dictionary) -> void:
 	for s: Dictionary in marks.sites:
 		if s["key"] in ["muzeum", "metropolitan", "dosir", "szpital_praski", "atrium2", "mlt_west", "pereca",
-				"cyfryzacja", "ethos", "nautilus", "architektura", "inz_srodowiska", "min_funduszy",
+				"cyfryzacja", "radisson_coll", "atelier", "ethos", "nautilus", "architektura",
+				"inz_srodowiska", "min_funduszy",
 				"min_aktywow", "mokotowska_square", "stratos", "norway_house", "ibis_styles", "ibis_budget"] and s.has("skin"):
 			problems.append("%s: still a skin site, not a model" % s["key"])
 	var dropped := 0
@@ -179,6 +181,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or name in ["Rezydencja Symfonia", "Symfonia", "Stacja Dializ"] \
 				or name in ["Pracownia Sztuk Plastycznych", "Urząd Stanu Cywilnego Warszawa Praga-Północ", "Desa Unicum"] \
 				or name in ["Vizja Park", "Intraco Prime", "Rezydencja Foksal", "Restaura Górskiego"] \
+				or name in ["Atelier Residence", "Radisson Collection Hotel"] \
+				or (name.is_empty() and c.distance_to(Vector2(-1215.11, -228.91)) < 1.0) \
 				or (name.is_empty() and (c.distance_to(Vector2(1378, -790.82)) < 0.25 \
 						or c.distance_to(Vector2(1955.45, -1874.95)) < 0.25)) \
 				or (name == "Kościół Świętej Trójcy" and Rect2(-880, -535, 50, 55).has_point(c))
@@ -301,10 +305,24 @@ func _check_zones(marks, data: Dictionary) -> void:
 		problems.append("min_aktywow: the east ministry lost its own LoD2 run")
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "aktywa"):
 		problems.append("min_aktywow: the old ministry model is still registered")
-	# LoD2 bounds centres for Ethos, the Nautilus prow and its inner tower.
-	for at: Vector2 in [Vector2(-65.35, 512.69), Vector2(-426.63, 477.65), Vector2(-408.36, 506.59)]:
-		if not marks.replaces(at):
-			problems.append("Ethos or Nautilus: the LoD2 run at %s would stay" % at)
+	# Row 47: the Ethos run and the separate Nautilus prow and tower runs.
+	var row47_runs := {Vector2(-65.35, 512.69): "ethos", Vector2(-426.63, 477.65): "nautilus",
+			Vector2(-408.36, 506.59): "nautilus"}
+	for at: Vector2 in row47_runs:
+		var key: String = row47_runs[at]
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != key:
+			problems.append("%s: does not replace its LoD2 run at %s" % [key, at])
+	# The palace and curved garden office stay separate. The church keeps its own model.
+	for at: Vector2 in [Vector2(-18.90, 473.94), Vector2(-4.86, 521.16)]:
+		if marks.replaces(at):
+			problems.append("ethos: the neighbouring LoD2 run at %s would be dropped" % at)
+	if _host_at(marks, Vector2(-111.0, 541.0), {}).get("key") != "aleksander":
+		problems.append("ethos: St Alexander's Church no longer owns its outline")
+	# The Krucza and Wspólna ranges, the Nowogrodzka tenement and the offices east of Nautilus.
+	for at: Vector2 in [Vector2(-443.87, 513.38), Vector2(-382.48, 532.15),
+			Vector2(-392.34, 462.08), Vector2(-375.27, 494.09)]:
+		if marks.replaces(at):
+			problems.append("nautilus: the neighbouring LoD2 run at %s would be dropped" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_b736", "pf_b441"]):
 		problems.append("Ethos or Nautilus: an old photo front is still registered")
 	# Wspólna 2/4 replaces its whole courtyard run and leaves the gap and the other frontages.
@@ -421,18 +439,34 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("torwar2: the neighbouring site %s is missing" % key)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_25844884"):
 		problems.append("torwar2: the replaced rink street block is still a site")
-	# The ministry replaces its LoD2 run and leaves the detached kindergarten's run.
-	if not marks.replaces(Vector2(-1029.83, -498.30)):
-		problems.append("cyfryzacja: the ministry LoD2 run would stay")
+	# Row 45: the ministry takes its run and leaves the detached kindergarten's run.
+	var ministry_run := Vector2(-1029.83, -498.30)
+	if not marks.replaces(ministry_run) or _host_at(marks, ministry_run, {}).get("key") != "cyfryzacja":
+		problems.append("cyfryzacja: does not replace its LoD2 run")
 	if marks.replaces(Vector2(-1028.66, -450.56)):
 		problems.append("cyfryzacja: the kindergarten LoD2 run would be dropped")
 	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_238772839"):
 		problems.append("cyfryzacja: the corner tower's street block is missing")
-	# LoD2 run centres from the two named plots and Atelier's attached east core.
-	for at: Vector2 in [Vector2(-1733.0, -288.72), Vector2(-1267.81, -223.2),
-			Vector2(-1287.51, -219.3), Vector2(-1217.76, -226.07)]:
-		if not marks.replaces(at):
-			problems.append("Grzybowska: the LoD2 run at %s would stay" % at)
+	for site: Dictionary in marks.sites:
+		if site["key"] != "cyfryzacja":
+			continue
+		# The south housing and courtyard ranges, and the taller east street wall, have their own sites.
+		for at: Vector2 in [Vector2(-1063, -420), Vector2(-977, -441),
+				Vector2(-950, -468), Vector2(-942, -555)]:
+			for zone: PackedVector2Array in site["zone"]:
+				if Geometry2D.is_point_in_polygon(at, zone):
+					problems.append("cyfryzacja: claims the neighbour at %s" % at)
+	# Row 43: the hotel, Atelier's residential ranges and the attached east core.
+	var grzybowska_runs := {Vector2(-1733.0, -288.72): "radisson_coll", Vector2(-1267.81, -223.2): "atelier",
+			Vector2(-1287.51, -219.3): "atelier", Vector2(-1217.76, -226.07): "atelier"}
+	for at: Vector2 in grzybowska_runs:
+		var key: String = grzybowska_runs[at]
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != key:
+			problems.append("%s: does not replace its LoD2 run at %s" % [key, at])
+	if _host_at(marks, Vector2(-1792.13, -289.43), {}).get("key") != "pzu":
+		problems.append("radisson_coll: PZU Tower no longer owns its outline")
+	if _host_at(marks, Vector2(-1205.85, -255.0), {}).get("key") != "pasta":
+		problems.append("atelier: PAST-a no longer owns its outline")
 	var grzybowska_sites: Array = marks.sites.filter(
 			func(s: Dictionary) -> bool: return s["key"] in ["radisson_coll", "atelier"])
 	for at: Vector2 in [Vector2(-1788.36, -275.10), Vector2(-1206, -255),
@@ -480,6 +514,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	var k := -1
 	for i in marks.sites.size():
 		if marks.sites[i]["key"] == key:
+			if k >= 0:
+				problems.append("%s: site registered more than once" % key)
 			k = i
 	if k < 0:
 		problems.append("%s: site not found" % key)

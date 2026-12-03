@@ -1,5 +1,5 @@
 """The model library: every model the game can draw, where its code is, how many the map places, and
-the models a street pass asked for that don't exist yet. The dev console's Models tab reads it.
+the models a street pass asked for that don't exist yet.
 
     python3 -I tools/model_library.py [--json=docs/models/library.json] [--md=docs/models/library.md] [--check]
 

@@ -42,9 +42,9 @@ TIERS = ["docs", "content", "code", "landmarks", "full"]
 DOC_SUFFIXES = (".md", ".txt", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg")
 TOP_DOCS = ["*.md", "LICENSE*", ".gitignore", ".gitattributes"]  # in the repo's root only
 DOCS = [
-    "site/*", "wiki/*", "console/*", ".claude/*",
+    "site/*", "wiki/*", ".claude/*",
     # The page builders: the site and wiki workflows run them.
-    "tools/site_build.py", "tools/wiki_build.py", "tools/console.py", "tools/console_page.html",
+    "tools/site_build.py", "tools/wiki_build.py",
     "tools/status_page.py", "tools/changelog.py", "tools/shot_sheet.py",
 ]
 # game/data files no city-building script reads (checked 2026-11-12 with grep over game/scripts).
@@ -134,7 +134,7 @@ STEP_SECONDS: dict[str, int] = {
     "chairs-run": 454, "drift-run": 426, "ram": 421, "teleport": 417, "plain": 417, "firstlife": 394,
     # smoke (split since #1257's run: 27 min on a slow runner) and the groups in one job
     "water": 668, "drape": 447, "ground": 520, "barrierpaths": 86, "colliders": 100, "drivelog": 78,
-    "panelstates": 104, "softthings": 112, "solids": 60, "water-prebuilt": 74,
+    "panelstates": 104, "softthings": 112, "solids": 160, "water-prebuilt": 74,
     "oldtowndrive": 40, "streamquit": 35,
 }
 

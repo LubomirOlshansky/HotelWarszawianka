@@ -105,7 +105,12 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## removing 187 LoD2, 24 landmark and 6 pocket faces. The landmark guard makes 12 soft fence
 ## faces hard. Row 41's ministry collider changes are in (-1, 1), outside these six sectors.
 ## Measured on both city paths: 47880 → 47675 solid faces and 6327 → 6315 soft faces.
-const TOTAL := 47675
+## 2026-12-03 (rows 45, 43 and 47): the revised landmark walls fall outside these six sectors.
+## Both city paths still measure 47675 solid faces and 6315 soft faces.
+## 2026-12-03 (PT-78, Rondo Dmowskiego's stairwells): +74 faces (47675 → 47749), the unseen car wall
+## across the twelve `rondo_w*` wells' open mouths (as the other stations' `mw_*` have), in the
+## landmark class; measured on a fresh cloud bake of the branch, both city paths equal.
+const TOTAL := 47749
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The
@@ -181,6 +186,8 @@ func _initialize() -> void:
 	var name := "TOTAL_TYPED" if Solidity.barrier_look() != &"classic" else "TOTAL"
 	if total != want:
 		problems.append("S1 the sectors' faces: %d, recorded %d (a re-bake or a collider change: record it in %s)" % [total, want, name])
+	# S5: every metro well's open mouth keeps the car out (PT-78).
+	var mouths := _mouths(runtime)
 	# S3: the map's own bodies.
 	_edges(runtime, "runtime")
 	if prebuilt != null:
@@ -207,8 +214,8 @@ func _initialize() -> void:
 	for cls in names:
 		per.append("%s %d" % [cls, classes_seen[cls]])
 	if problems.is_empty():
-		print("solids: OK (%d sectors, %d faces in %d classes, the same on both paths; %d soft faces (TD-26), the same on both paths; %d dressing bodies classed; %d ms)" % [
-				SECTORS.size(), total, names.size(), soft_total, dressing, Time.get_ticks_msec() - t0])
+		print("solids: OK (%d sectors, %d faces in %d classes, the same on both paths; %d soft faces (TD-26), the same on both paths; %d dressing bodies classed; %d metro well mouths closed to the car; %d ms)" % [
+				SECTORS.size(), total, names.size(), soft_total, dressing, mouths, Time.get_ticks_msec() - t0])
 		if verbose:
 			print("  " + ", ".join(per))
 		quit(0)
@@ -217,6 +224,63 @@ func _initialize() -> void:
 			print("  PROBLEM " + p)
 		print("solids: %d problems" % problems.size())
 		quit(1)
+
+
+## S5 (PT-78, Autopilot 2026-12-02: the car drove down Rondo Dmowskiego's open stairwell 1 and
+## stalled): every metro well's mouth (SUNKEN `rondo_w*` and `mw_*` with a stair: the stair's top,
+## level with the street) has a landmark collider face standing across it, within 0.5 m of the mouth's
+## middle (`a`) in plan and at least 1.2 m tall, on the runtime path. The well's side walls are 2 m and
+## more away. The prebuilt path is covered by S1: its faces per class must equal the runtime's in every
+## sector, so a mouth wall missing there fails S1. The number of mouths checked.
+func _mouths(runtime: Node3D) -> int:
+	var by_sector := {}
+	for e: Dictionary in MapBuilder.SUNKEN:
+		var key := str(e["key"])
+		if not (key.begins_with("rondo_w") or key.begins_with("mw_")):
+			continue
+		var a: Vector2 = e["a"]
+		if a.distance_to(e["b"]) < 0.1:
+			continue
+		var sec := MapBuilder.sector_of(a.x, a.y)
+		if not by_sector.has(sec):
+			by_sector[sec] = []
+		(by_sector[sec] as Array).append(e)
+	var n := 0
+	for sec: Vector2i in by_sector:
+		var built: Node3D = runtime.build_sector(sec)
+		var tris: Array[PackedVector3Array] = []
+		for body in built.find_children("*", "StaticBody3D", true, false):
+			if str(body.get_meta("solid", "")) != "landmark":
+				continue
+			for cs in body.find_children("*", "CollisionShape3D", true, false):
+				var shape := (cs as CollisionShape3D).shape
+				if not shape is ConcavePolygonShape3D:
+					continue
+				var xf := (cs as Node3D).global_transform if (cs as Node3D).is_inside_tree() else Transform3D.IDENTITY
+				var f := (shape as ConcavePolygonShape3D).get_faces()
+				for k in range(0, f.size() - 2, 3):
+					tris.append(PackedVector3Array([xf * f[k], xf * f[k + 1], xf * f[k + 2]]))
+		for e: Dictionary in by_sector[sec]:
+			n += 1
+			var a: Vector2 = e["a"]
+			var closed := false
+			for t in tris:
+				var lo := minf(t[0].y, minf(t[1].y, t[2].y))
+				var hi := maxf(t[0].y, maxf(t[1].y, t[2].y))
+				if hi - lo < 1.2:
+					continue
+				for k in 3:
+					var p := Vector2(t[k].x, t[k].z)
+					var q := Vector2(t[(k + 1) % 3].x, t[(k + 1) % 3].z)
+					if Geometry2D.get_closest_point_to_segment(a, p, q).distance_to(a) < 0.5:
+						closed = true
+						break
+				if closed:
+					break
+			if not closed:
+				problems.append("S5 %s: the well's mouth at %.1f, %.1f has no car wall (PT-78): the car can drive down the stair" % [e["key"], a.x, a.y])
+		built.free()
+	return n
 
 
 ## A sector root's collider faces by class ({class: faces}), its bodies checked (S2).

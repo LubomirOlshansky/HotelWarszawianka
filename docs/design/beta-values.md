@@ -5,7 +5,7 @@ beta values: **the delivery mechanic**, and **the racing mechanics with the stee
 objects and buildings have their own plan (`docs/design/road-objects.md`). This page is the review
 of the three, what was built straight away (the safe changes), and the A/B list for F's phone:
 the feel calls that only F can make. Every A/B item is also parked in docs/QUESTIONS.md "Waiting",
-so it shows on the dev console's Approvals tab (`tools/console.py`).
+so it is listed for F.
 
 ## 1. Deliveries (kebab, słoiki)
 

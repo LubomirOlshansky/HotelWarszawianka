@@ -1,5 +1,5 @@
 """Operation Unslop: the street pass. Measures one street's road surface, markings, trees and objects,
-writes its record (the score the dev console shows), and fails when a swept street gets worse.
+writes its record, and fails when a swept street gets worse.
 
     python3 -I tools/street_pass.py --street=SLUG [--write] [--evidence] [--map=game/map/centrum.json]
     python3 -I tools/street_pass.py --check          # every street with a record; exit 1 if any got worse
@@ -46,7 +46,10 @@ Wall sweeps (walls doc docs/design/walls-true-to-life.md 5, W10): a decision can
 type, `{id: ["TYPE", ty, why, photo, date]}` (photo: the evidence's URL or file, date YYYY-MM-DD when
 it was taken), in a street's `decisions` or in a place's (`places` in streets.json: slug, title,
 `at` [x, z], `r` metres, `decisions`; a review place swept for its walls, not scored as a street).
-A TYPE decision does not change the object's verdict. --apply writes every TYPE decision into
+A place's `decisions` may also be verdicts by id, `{id: [verdict, style, why, photo, date]}` with a
+verdict of VERDICT_KINDS (REMOVE, RETEXTURE / REPLACE with a placed style, HARD): --apply writes them
+into road_objects.json `items` like a street record's (an area pass, 2026-12-03: Centralna's south
+forecourt wall the car was trapped behind). A TYPE decision does not change the object's verdict. --apply writes every TYPE decision into
 road_objects.json `types` ({id: [ty, "street pass SLUG: why (photo, date)"]}) beside the hand-kept
 entries (W3's stadium lines), which it keeps; tools/object_types.py (a guarded pass, its VERSION
 raised by the sweep) then types the line in centrum.json. A ty must be one of object_types.TYPES
@@ -747,6 +750,43 @@ def type_decisions(doc):
     return out
 
 
+VERDICT_KINDS = ("REMOVE", "RETEXTURE", "REPLACE", "HARD")
+
+
+def place_verdicts(doc):
+    """Every verdict decision of the places (not TYPE): [(slug, id, verdict, style, why, photo, date)]."""
+    out = []
+    for sd in doc.get("places", []):
+        for bid, dec in sorted(sd.get("decisions", {}).items()):
+            if dec and dec[0] in VERDICT_KINDS:
+                out.append((sd["slug"], bid) + tuple((list(dec) + ["", "", "", "", ""])[:5]))
+    return out
+
+
+def verdict_problems(doc, d):
+    """What is wrong with the places' verdict decisions: a list of strings, empty when all apply."""
+    import object_types as OT
+    pal = json.load(open(os.path.join(ROOT, "game", "data", "object_palette.json"), encoding="utf-8"))
+    placed = {r["id"] for r in pal.get("types", []) if r.get("placed")}
+    ids = {OT.stable_id(l["k"], l["p"]) for l in d.get("lines", []) if l.get("k") in OT.KINDS}
+    bad = []
+    for slug, bid, verdict, style, why, photo, date in place_verdicts(doc):
+        where = f"{slug} {bid}"
+        if verdict in ("RETEXTURE", "REPLACE") and style not in placed:
+            bad.append(f"{where}: {verdict} needs a placed style of the palette, not {style!r}")
+        if bid not in ids:
+            bad.append(f"{where}: no wall, fence or hedge with this id in the map")
+        if len(str(why)) < 10:
+            bad.append(f"{where}: no reason")
+        if not photo:
+            bad.append(f"{where}: no photo")
+        try:
+            datetime.date.fromisoformat(str(date))
+        except ValueError:
+            bad.append(f"{where}: the photo's date {date!r} is not YYYY-MM-DD")
+    return bad
+
+
 def type_problems(doc, d):
     """What is wrong with the TYPE decisions against object_types.TYPES, the palette's looks and the
     map's lines (`d`): a list of strings, empty when every decision can be applied."""
@@ -805,6 +845,11 @@ def main():
     doc = json.load(open(DEFS, encoding="utf-8"))
     if "--apply" in opt:
         bad = type_problems(doc, d)
+        vbad = verdict_problems(doc, d)
+        if vbad:
+            print("\n".join("street_pass: verdict " + b for b in vbad))
+            print(f"street_pass: FAIL ({len(vbad)} place verdicts cannot be applied; nothing written)")
+            return 1
         if bad:
             print("\n".join("street_pass: TYPE " + b for b in bad))
             print(f"street_pass: FAIL ({len(bad)} TYPE decisions cannot be applied; nothing written)")
@@ -828,6 +873,9 @@ def main():
                     continue
                 if o["verdict"] in ("REMOVE", "HARD") or (o["verdict"] in ("RETEXTURE", "REPLACE") and o.get("style")):
                     items[o["id"]] = [o["verdict"], o.get("style", ""), sd["slug"]]
+        # An area pass's place verdicts (2026-12-03): hand calls from photos, like a street's decisions.
+        for slug, bid, verdict, style, why, photo, date in place_verdicts(doc):
+            items[bid] = [verdict, style, slug]
         out = os.path.join(ROOT, "game", "data", "road_objects.json")
         # Step 7: the hand-kept `hard_lines` (soft lines kept hard by id) are carried over as they are;
         # W3: and the hand-kept `types` (a line's type by id, tools/object_types.py fix_types).
@@ -873,6 +921,15 @@ def main():
                 tb.append(f"{k}: a sweep's type in road_objects.json with no decision (run --apply)")
         bad += ["TYPE " + b for b in tb]
         print(f"street_pass types: {len(dec)} TYPE decisions, {len(tb)} problems")
+        # An area pass's place verdicts: valid, and in road_objects.json `items` as decided.
+        vb = verdict_problems(doc, d)
+        items_have = json.load(open(ro, encoding="utf-8")).get("items", {}) if os.path.exists(ro) else {}
+        pv = place_verdicts(doc)
+        for slug, bid, verdict, style, *_ in pv:
+            if items_have.get(bid) != [verdict, style, slug]:
+                vb.append(f"{slug} {bid}: {verdict} {style} is not in road_objects.json items (run --apply)")
+        bad += ["verdict " + b for b in vb]
+        print(f"street_pass places: {len(pv)} verdict decisions, {len(vb)} problems")
         for sd in defs:
             path = os.path.join(OUT_DIR, sd["slug"] + ".json")
             if not os.path.exists(path):
