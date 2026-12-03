@@ -8,6 +8,8 @@ BASE (the committed game/map/centrum.json), every other key kept byte for byte, 
 lane graph (trees3d, parked, barrier gates...; check_map_data fails on them), so a change that
 only touches bake_osm.bake_graph lands as the graph alone. Prints the keys FRESH would also have
 changed (left out on purpose) and the graph's edge and node counts before and after.
+Then runs tools/lane_links.py's post-pass on the result (the graph's `lk`/`tl` lane links; a bake
+run without it leaves them out, and check_post_passes fails), so OUT is a fixed point of it.
 
 The Mac recipe (data/raw is only there):
     cp game/map/centrum.json build/centrum.base.json
@@ -17,7 +19,11 @@ The Mac recipe (data/raw is only there):
     python3 -I tools/check_map_data.py
 """
 import json
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lane_links  # noqa: E402  (the lane links post-pass, RT-2)
 
 
 def main(fresh_path, base_path, out_path):
@@ -26,6 +32,7 @@ def main(fresh_path, base_path, out_path):
     skipped = sorted(k for k in set(fresh) | set(base) if k != "graph" and fresh.get(k) != base.get(k))
     old, new = base.get("graph", {}), fresh["graph"]
     base["graph"] = new
+    print("graft_graph: lane_links " + lane_links.apply(base))
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(base, f, ensure_ascii=False, separators=(",", ":"))
     print(f"graft_graph: edges {len(old.get('edges', []))} -> {len(new['edges'])}, "
