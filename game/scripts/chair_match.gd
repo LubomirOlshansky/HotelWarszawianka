@@ -94,7 +94,7 @@ const MAX_TICKS := 4
 const LEAD := 1.0
 const MARGIN := 2.5
 ## Pass 2: the chair kept this far below the view's top edge (m into the room).
-const TOP_M := 6.5
+const TOP_M := 8.8
 const RUN_OFF := 8.0
 const SKY_M := 7.5
 const CAM_RATE := 6.0
@@ -602,9 +602,9 @@ static func cam(prev: Vector2, pos: Vector2, vel: Vector2, dt: float, plate: Rec
 	# The chair inside the margin wins over the plate.
 	for k in 2:
 		var m := minf(MARGIN, half[k] * 0.5)
-		# Pass 2: TOP_M m clear above the chair (its rider stands 4.6 m of floor tall on screen, and the
-		# HUD's band covers the view's top).
-		var top_m := minf(TOP_M, half[k] * 0.8) if k == 1 else m
+		# Pass 2: TOP_M m clear above the chair (its rider stands 4.6 m of floor tall on screen, the HUD's
+		# band covers the view's top, and on the window straight the wall's sign shows under the band).
+		var top_m := minf(TOP_M, half[k] * 1.1) if k == 1 else m
 		c[k] = clampf(c[k], pos[k] - half[k] + m, pos[k] + half[k] - top_m)
 	# Out of the thumbs' way: shift the view down until both points sit above a shadow they are over.
 	var push := 0.0
@@ -1529,11 +1529,14 @@ func _draw_tags() -> void:
 		p.stamp(_pass_text, r.position.x + 3, r.position.y + 1, Kit.LINE)
 
 
-## A box `r` (HUD px) placed against `_taken`: as asked, else one or two rows up, else (unless `must`)
-## Rect2() for "leave it out". The placed box joins `_taken`.
+## A box `r` (HUD px) placed against `_taken`: as asked, else one or two rows up, beside, or a row down,
+## else (unless `must`) Rect2() for "leave it out". The placed box joins `_taken`.
 func _place(r: Rect2, must: bool) -> Rect2:
-	for lift in [0.0, r.size.y + 2.0, (r.size.y + 2.0) * 2.0]:
-		var q := Rect2(r.position - Vector2(0, lift), r.size)
+	var dy := r.size.y + 2.0
+	var dx := r.size.x * 0.5 + 6.0
+	for off: Vector2 in [Vector2.ZERO, Vector2(0, -dy), Vector2(0, -dy * 2.0), Vector2(-dx, 0), Vector2(dx, 0),
+			Vector2(-dx, -dy), Vector2(dx, -dy), Vector2(0, dy)]:
+		var q := Rect2(r.position + off, r.size)
 		var hit := false
 		for o in _taken:
 			if o.intersects(q):
