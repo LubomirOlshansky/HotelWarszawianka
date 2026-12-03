@@ -3,8 +3,9 @@ extends RefCounted
 ## in full detail: while it loads, and where a far view would reach past the loaded ones.
 ## One mesh and one material each (vertex colours, no shadows, no colliders), from the global
 ## index only, so both city paths make the same ones (tools/bake_city.gd saves them in
-## map/proxies.scn): the ground as a 32 m grid coloured by what covers it (water, green,
-## plaza), the main roads as flat strips, the buildings and landmarks as a skyline of boxes
+## map/proxies.scn): the ground as a 40 m grid coloured by what covers it (water, grass,
+## plaza, lawn and asphalt), the main roads as flat strips, the buildings and landmarks as a skyline
+## of boxes
 ## from the helicopter's roof grid (8 m, merged into rectangles), and the trees as blobs per
 ## 24 m. The loading fix (2026-10-31): the boxes take each building's own roof and wall colours
 ## (map_builder.gd `roof_colour` / `wall_colour`, noted while the sectors were built: the same
@@ -15,7 +16,7 @@ extends RefCounted
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
-const CELL := 32.0
+const CELL := 40.0
 const SKY := 8.0
 const BLOB := 24.0
 const MAX_TRIANGLES := 15000
@@ -24,6 +25,7 @@ const MAIN_ROADS := ["motorway", "trunk", "primary", "secondary", "tertiary", "m
 const ROOF := Color("#857a70")
 const WALL := Color("#cfc4b2")
 const ROAD := Color("#4f535a")
+const PAVEMENT := Color(0.74, 0.73, 0.70)
 ## Landmarks' skyline colours by landmarks.gd site key.
 const LANDMARK := {"palace": Color("#d8c49c"), "tarasy": Color("#8fb4cb"), "rotunda": Color("#bcc2c6"),
 		"varso": Color("#5f7f9f"), "stadium": Color("#c9473b"), "centralna": Color("#a9adb0"),
@@ -120,7 +122,12 @@ static func _ground(st: SurfaceTool, map, rect: Rect2, ctx: Dictionary) -> int:
 		while x < rect.end.x - 0.01:
 			var x1 := minf(x + CELL, rect.end.x)
 			var mid := Vector2((x + x1) * 0.5, (z + z1) * 0.5)
-			var col: Color = MapBuilder.COL["ground"]
+			var col: Color = MapBuilder.COL.get("pavement", PAVEMENT)
+			var ground_mix: Vector2 = map.ground_mix_at(mid)
+			if ground_mix.x > 0.5:
+				col = col.lerp(MapBuilder.COL["grass"], ground_mix.x)
+			if ground_mix.y > 0.5:
+				col = col.lerp(MapBuilder.COL["road"], ground_mix.y)
 			for pass_kind in ["plaza", "green", "water"]:
 				for a: Array in near:
 					var k: String = a[0]

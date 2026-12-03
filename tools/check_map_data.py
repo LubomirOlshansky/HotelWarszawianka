@@ -134,7 +134,7 @@ SCC_SHARE = 0.95
 # sectors from besides the split (res:// paths: its CITY_INPUTS; the split itself is covered by
 # split.stamp's digest). Shaders are referenced by path, so they need no rebuild.
 SPLIT_INPUTS = ["centrum.json", "lod2.bin", "lod2.json"]
-CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/lights.bin", "map/water.bin",
+CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bin", "map/lights.bin", "map/water.bin",
                "scripts/map_builder.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd",
                "scripts/landmarks.gd", "scripts/sector_proxies.gd", "scripts/models.gd",
                "scripts/pixel_font.gd", "scripts/index_pack.gd", "scripts/city_maps.gd",
@@ -340,6 +340,8 @@ def split_state():
 
 def city_state(keys, split_digest):
     """("OK" | "MISSING" | "STALE", detail) for the prebuilt sectors, index.res, proxies.scn."""
+    if not os.path.isfile(os.path.join(MAP, "grounds.bin")):
+        return "MISSING", "missing: grounds.bin (run python3 -I tools/bake_ground_mix.py with raw OSM)"
     scenes = [os.path.join(MAP, "sectors", "s_%d_%d.scn" % k) for k in keys]
     scenes += [os.path.join(MAP, "index.res"), os.path.join(MAP, "proxies.scn"), os.path.join(MAP, "shared")]
     absent = [os.path.relpath(p, MAP) for p in scenes if not os.path.exists(p)]

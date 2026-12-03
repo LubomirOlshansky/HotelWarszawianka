@@ -169,6 +169,10 @@ var city_maps: CityMaps
 ## for the lamp heads' colours).
 var _ao_file := ""
 var _ao_size := Vector2i.ZERO
+## Green and asphalt bytes on the aligned 2 m grid, for slices and proxy colours.
+var _grounds := PackedByteArray()
+var _grounds_size := Vector2i.ZERO
+const GROUNDS_PX := 2.0
 var _water_file := ""
 var _water_size := Vector2i.ZERO
 ## Loop 10a: the surface map's shore distance (its R channel: a quarter metre per step inside
@@ -883,6 +887,7 @@ func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMateria
 	_roof.fill(NO_ROOF)
 	map_grids.clear()
 	_load_ao()
+	_load_grounds()
 	_load_water()
 	_load_lights()
 	_set_floodlit(building_material)
@@ -928,6 +933,40 @@ func _load_ao() -> void:
 	_ao_file = "res://map/ao.bin"
 	_ao_size = Vector2i(w, h)
 	map_grids["fine"] = Vector4(x0, z0, px, 0.0)
+
+
+## The baked bare-ground mix (tools/bake_ground_mix.py). Missing data leaves both channels zero.
+func _load_grounds() -> void:
+	_grounds = PackedByteArray()
+	_grounds_size = Vector2i.ZERO
+	if not map_grids.has("fine") or not FileAccess.file_exists("res://map/grounds.bin"):
+		return
+	var bytes := FileAccess.get_file_as_bytes("res://map/grounds.bin")
+	if bytes.size() < 20:
+		push_warning("map: grounds.bin has no grid header (re-run tools/bake_ground_mix.py)")
+		return
+	var size := Vector2i(bytes.decode_u32(0), bytes.decode_u32(4))
+	var fine: Vector4 = map_grids["fine"]
+	var expected := Vector2i(ceili(_ao_size.x * fine.z / GROUNDS_PX),
+			ceili(_ao_size.y * fine.z / GROUNDS_PX))
+	if size != expected or bytes.decode_float(8) != fine.x or bytes.decode_float(12) != fine.y \
+			or bytes.decode_float(16) != GROUNDS_PX or bytes.size() != 20 + size.x * size.y * 2:
+		push_warning("map: grounds.bin does not fit ao.bin's grid (re-run tools/bake_ground_mix.py)")
+		return
+	_grounds_size = size
+	_grounds = bytes.slice(20)
+
+
+## Green and asphalt at a world point for the far proxy, using the nearest coarse texel.
+func ground_mix_at(xz: Vector2) -> Vector2:
+	if _grounds.is_empty():
+		return Vector2.ZERO
+	var fine: Vector4 = map_grids["fine"]
+	var coarse := (xz - Vector2(fine.x, fine.y)) / GROUNDS_PX
+	var x := clampi(floori(coarse.x), 0, _grounds_size.x - 1)
+	var z := clampi(floori(coarse.y), 0, _grounds_size.y - 1)
+	var at := 2 * (z * _grounds_size.x + x)
+	return Vector2(_grounds[at], _grounds[at + 1]) / 255.0
 
 
 ## The surface map (tools/bake_water.py): RGBA per 2 m. Loop 3d-2b: kept as an image for the
@@ -987,7 +1026,39 @@ func map_slices(key: Vector2i) -> Array:
 	var water := _slice_from_file(_water_file, _water_size, 4, Image.FORMAT_RGBA8, map_grids["surface"], key)
 	if ao == null or water == null:
 		return []
-	return [ao, CityMaps.cut(_light_image, fine, key), water]
+	var start := Vector2i(CityMaps.slice_start(key.x * SECTOR, fine.x, fine.z),
+			CityMaps.slice_start(key.y * SECTOR, fine.y, fine.z))
+	return [_ao_with_ground(ao, start, fine.z), CityMaps.cut(_light_image, fine, key), water]
+
+
+## Copy RG occlusion and sample BA at the centres of the fine texels, including slice margins.
+## Image.convert would fill alpha with 255, making a missing ground map read as solid asphalt.
+func _ao_with_ground(ao: Image, start: Vector2i, px: float) -> Image:
+	var rg := ao.get_data()
+	var width := ao.get_width()
+	var height := ao.get_height()
+	var rgba := PackedByteArray()
+	rgba.resize(width * height * 4)
+	var has_grounds := not _grounds.is_empty()
+	var columns := PackedInt32Array()
+	if has_grounds:
+		columns.resize(width)
+		for x in width:
+			columns[x] = 2 * clampi(floori((start.x + x + 0.5) * px / GROUNDS_PX), 0, _grounds_size.x - 1)
+	for z in height:
+		var ground_row := 0
+		if has_grounds:
+			var coarse_z := clampi(floori((start.y + z + 0.5) * px / GROUNDS_PX), 0, _grounds_size.y - 1)
+			ground_row = 2 * coarse_z * _grounds_size.x
+		for x in width:
+			var at := (z * width + x) * 4
+			rgba[at] = rg[at >> 1]
+			rgba[at + 1] = rg[(at >> 1) + 1]
+			if has_grounds:
+				var coarse_at := ground_row + columns[x]
+				rgba[at + 2] = _grounds[coarse_at]
+				rgba[at + 3] = _grounds[coarse_at + 1]
+	return Image.create_from_data(width, height, false, Image.FORMAT_RGBA8, rgba)
 
 
 ## Loop 3d-2b: a sector's slice of a baked map file (20-byte header, then `bpp` bytes a texel, row

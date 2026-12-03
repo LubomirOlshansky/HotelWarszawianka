@@ -364,6 +364,27 @@ float plac_at(vec2 wp) {
 	return clamp(min(d.x, d.y), 0.0, 1.0);
 }
 
+// The map builder's road and grass colours, in sRGB.
+const vec3 ASPHALT_LOT = vec3(79.0, 83.0, 90.0) / 255.0;
+const vec3 LAWN = vec3(143.0, 189.0, 88.0) / 255.0;
+const vec3 EARTH = vec3(0.47, 0.40, 0.32);
+
+// Mapped grass and courtyard lawn share the same colour drift and fine grain.
+vec4 grass_look(vec3 base, vec2 wp, float broad) {
+	float g = broad * 0.6 + value_noise(wp * 1.7) * 0.4;
+	base *= mix(vec3(0.88, 0.94, 0.84), vec3(1.08, 1.05, 0.9), g);
+	base *= GRASS_TINT;
+	base = mix(vec3(dot(base, LUMA)), base, GRASS_CHROMA);
+	return vec4(base, 0.97 + 0.06 * hash12(floor(wp * 4.0)));
+}
+
+// The same grain and repairs on the streets and on the mapped asphalt lots.
+float asphalt_shade(vec2 wp, float n1) {
+	float grain = hash12(floor(wp * 6.0));
+	float patch = smoothstep(0.63, 0.7, value_noise(wp * 0.11 + 3.7));
+	return 0.95 + 0.07 * grain - 0.06 * patch + 0.04 * n1;
+}
+
 void fragment() {
 	vec3 base = srgb_to_linear(COLOR.rgb);
 	vec2 wp = world_pos.xz;
@@ -395,6 +416,9 @@ void fragment() {
 	vec3 emit = vec3(0.0);
 	float puddle = 0.0;
 	float sheen = 0.0;
+	vec4 aom = city_ao_at(wp);
+	float lawn = 0.0;
+	float asp = 0.0;
 	if (any(bvec2(id == 4, id == 2))) {
 		// Paving slabs: small along footpaths, large granite on plazas.
 		float size = id == 4 ? 1.2 : 2.4;
@@ -435,9 +459,7 @@ void fragment() {
 		// (A lane or edge line painted on the W-Z's slip roads takes the setts too: the real
 		// cobbles carry no paint.)
 		// Asphalt: fine grain, a little lighter wear, darker repair patches.
-		float grain = hash12(floor(wp * 6.0));
-		float patch = smoothstep(0.63, 0.7, value_noise(wp * 0.11 + 3.7));
-		shade = 0.95 + 0.07 * grain - 0.06 * patch + 0.04 * n1;
+		shade = asphalt_shade(wp, n1);
 		if (wz.z <= 0.0) {
 			wz = kr_frame(wp);  // Karowa's serpentine: the same setts (its paint stays: id 6 only)
 		}
@@ -480,11 +502,9 @@ void fragment() {
 	} else if (id == 1) {
 		// Grass: soft lighter and darker patches with a slight hue drift. The look loop:
 		// calmer, the lime read louder than the car: less yellow, and less chroma.
-		float g = value_noise(wp * 0.35) * 0.6 + value_noise(wp * 1.7) * 0.4;
-		base *= mix(vec3(0.88, 0.94, 0.84), vec3(1.08, 1.05, 0.9), g);
-		base *= GRASS_TINT;
-		base = mix(vec3(dot(base, LUMA)), base, GRASS_CHROMA);
-		shade = 0.97 + 0.06 * hash12(floor(wp * 4.0));
+		vec4 grass = grass_look(base, wp, value_noise(wp * 0.35));
+		base = grass.rgb;
+		shade = grass.a;
 	} else if (id == 5) {
 		// Cycle lanes and crossings: Warsaw brick red (the look loop; the mapped coral read
 		// louder than the player's red car).
@@ -523,6 +543,18 @@ void fragment() {
 		vec3 rubber[3] = vec3[3](vec3(0.78, 0.45, 0.35), vec3(0.45, 0.6, 0.75), vec3(0.55, 0.7, 0.45));
 		base = srgb_to_linear(rubber[int(hash12(tile) * 30.0) % 3]);
 	} else if (id <= 0) {
+		if (id < 0) {
+			asp = smoothstep(0.35, 0.65, aom.a + 0.15 * (n1 - 0.5));
+			base = mix(base, srgb_to_linear(ASPHALT_LOT), asp);
+			// The prior slab shade, including its joints, fades out where asphalt takes over.
+			shade = mix(shade, asphalt_shade(wp, n1), asp);
+			float broad = value_noise(wp * 0.35);
+			lawn = smoothstep(0.45, 0.6, aom.b - 0.35 * broad + 0.1 * n2);
+			vec4 grass = grass_look(srgb_to_linear(LAWN), wp, broad);
+			float rim = step(0.5, aom.b) * smoothstep(0.3, 0.4, lawn) * (1.0 - smoothstep(0.4, 0.5, lawn));
+			base = mix(mix(base, srgb_to_linear(EARTH), rim), grass.rgb, lawn);
+			shade = mix(shade, grass.a, lawn);
+		}
 		// Bare ground: in the start box it is pavement, grey concrete slabs (0.5 m, laid along
 		// Marszałkowska) like the footways.
 		vec3 f = start_frame(wp);
@@ -532,6 +564,8 @@ void fragment() {
 			float joint = step(0.43, max(e.x, e.y));
 			base = mix(base, srgb_to_linear(START_PAVING), f.z);
 			shade = mix(shade, 0.95 + 0.06 * hash12(floor(q)) - 0.07 * joint, f.z);
+			lawn *= 1.0 - f.z;
+			asp *= 1.0 - f.z;
 		}
 	} else if (id == 20) {
 		// First-scene item 5: a tactile pad at a crossing: rows of studs 0.1 m apart.
@@ -648,16 +682,18 @@ void fragment() {
 		}
 	}
 	// Rain: wet asphalt and paving darken, puddles lie darker still and mirror the sky.
-	if (all(bvec2(wetness > 0.001, (any(bvec2(any(bvec4(id == 6, id == 2, id == 4, id == 5)), any(bvec3(id == 7, id == 14, id == 19)))))))) {
-		base *= mix(1.0, id == 6 ? 0.62 : (id == 7 ? 0.82 : 0.74), wetness);
+	if (all(bvec2(wetness > 0.001, any(bvec2(any(bvec4(id == 6, id == 2, id == 4, id == 5)), any(bvec4(id == 7, id == 14, id == 19, id < 0))))))) {
+		float pavement_wetness = wetness * (1.0 - lawn);
+		float road_share = max(float(id == 6), asp);
+		base *= mix(1.0, mix(id == 7 ? 0.82 : 0.74, 0.62, road_share), pavement_wetness);
 		// Loop 3i: the markings (7) lie in the same puddles as the asphalt under them, so a
 		// painted line goes dark and mirrors the sky where it crosses one, not over it.
-		if (any(bvec4(id == 6, id == 2, id == 4, id == 7))) {
+		if (any(bvec2(any(bvec4(id == 6, id == 2, id == 4, id == 7)), id < 0))) {
 			float pm = value_noise(wp * 0.16 + 11.3) * 0.6 + value_noise(wp * 0.53 + 2.1) * 0.4;
-			puddle = smoothstep(0.64, 0.69, pm) * smoothstep(0.35, 0.9, wetness);
+			puddle = smoothstep(0.64, 0.69, pm) * smoothstep(0.35, 0.9, wetness) * (1.0 - lawn);
 		}
 		base *= 1.0 - 0.5 * puddle;
-		sheen = wetness * (id == 6 ? 0.14 : 0.09) + puddle * 0.32;
+		sheen = pavement_wetness * mix(0.09, 0.14, road_share) + puddle * 0.32;
 		if (all(bvec2(puddle > 0.0, rain > 0.0))) {
 			// Rings where the drops land: one per 0.9 m cell, growing and fading.
 			vec2 cell = floor(wp / 0.9);
@@ -667,13 +703,12 @@ void fragment() {
 			sheen += ring * (1.0 - ph) * puddle * rain * 0.6;
 		}
 	}
-	vec2 shade_map = city_ao_at(wp);
 	float ghost = ghost_fade(VERTEX.xy, wp);
-	float ao = mix(1.0, mix(shade_map.r, 1.0, ghost) * shade_map.g, ao_strength);
+	float ao = mix(1.0, mix(aom.r, 1.0, ghost) * aom.g, ao_strength);
 	ALBEDO = base * shade * ao * (1.0 - clouds * daylight * (1.0 - rain) * cloud_shadow(wp, TIME));
 	if (ghost > 0.0) {
 		// Inside a ghosted footprint (deep in the buildings' shade): its sunlight back.
-		float inside = smoothstep(0.5, 0.8, (1.0 - shade_map.r) / 0.72);
+		float inside = smoothstep(0.5, 0.8, (1.0 - aom.r) / 0.72);
 		vec3 n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 		emit += ALBEDO * ghost_sun * max(dot(n, ghost_sun_dir), 0.0) * inside * ghost;
 	}
@@ -696,7 +731,7 @@ void fragment() {
 			glow = lamp_columns(wp, away, 1.6) * 0.7 * (under_deck ? 0.3 : 1.0);
 		} else {
 			vec4 pool = lamp_pool(wp, FRAGCOORD.xy);
-			glow = pool_glow(base * shade * mix(1.0, ao, 0.6), pool, any(bvec3(id == 1, id == 5, id == 11))) * (under_deck ? 0.05 : 1.0);
+			glow = pool_glow(base * shade * mix(1.0, ao, 0.6), pool, any(bvec4(id == 1, lawn > 0.5, id == 5, id == 11))) * (under_deck ? 0.05 : 1.0);
 			if (sheen > 0.0) {
 				glow += lamp_reflection(wp, away, 1.4, 0.4) * min(sheen * 2.2, 1.0) * 0.8;
 			}

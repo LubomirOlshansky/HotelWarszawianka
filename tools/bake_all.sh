@@ -88,6 +88,11 @@ if step "AO, lights, water"; then
 	python3 -I tools/bake_water.py game/map | tee build/bake/water.log | tail -1
 	stamp "AO, lights, water"
 fi
+if step "Ground mix"; then
+	python3 -I tools/bake_ground_mix.py "$W" > build/bake/ground_mix.log
+	cat build/bake/ground_mix.log
+	stamp "Ground mix"
+fi
 if step "split and prebuilt sectors"; then
 	tools/setup_map.sh
 	stamp "split and prebuilt sectors"

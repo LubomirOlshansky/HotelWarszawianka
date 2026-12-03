@@ -98,6 +98,8 @@ governor             quick
 grades               quick
 ground               ground    slow
 grounded             quick
+groundmix            smoke
+groundmix-slice      quick
 handling             quick
 heights              quick
 heightthreads        smoke
