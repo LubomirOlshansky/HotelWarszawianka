@@ -21,6 +21,9 @@ extends SceneTree
 ##    point of WKD_BOX lower than the street by over a metre lies within WIDE m of a WKD track (the
 ##    floor ran on 23 m into the street at the crossover), and the street beside the slot stands at
 ##    STREET_MIN or more (the 10 m grid's dip sank it 2 m: map_builder.gd GRID_HOLD_BOXES).
+## 8. Nothing pokes out of the walls' faces: on a walled side, 0.8 m past the floor's edge (behind
+##    the face, under its top) the ground still lies at the floor, by the service bridges too (their
+##    approach fills stood out of the faces as tan shards).
 ##
 ## The slot's place comes from the map: the WKD samples are the baked rails inside WKD_BOX, so a
 ## re-bake that moves the tracks out of it fails step 1 (under 30 samples, or not on the floor).
@@ -66,6 +69,7 @@ func _initialize() -> void:
 	var samples := 0
 	var down := 0
 	var walled := 0
+	var shards := 0
 	for t: Dictionary in cut.tracks:
 		var pts: PackedVector2Array = t["p"]
 		var c: PackedByteArray = t["cut"]
@@ -85,6 +89,21 @@ func _initialize() -> void:
 						p.x, p.y, h, floor_h, street, c[k]])
 			if w[k].x > 0.5 or w[k].y > 0.5:
 				walled += 1
+			if k + 1 < pts.size():
+				var d := (pts[k + 1] - p).normalized()
+				var nm := Vector2(-d.y, d.x)
+				var fw := float(t.get("fw", RailCut.FLOOR_W))
+				for side in 2:
+					if (w[k].x if side == 0 else w[k].y) < 0.5:
+						continue
+					var q: Vector2 = p + nm * (1.0 if side == 0 else -1.0) * (fw + 0.8)
+					if map._over_tunnel(q.x, q.y):
+						continue
+					var hq: float = map.terrain_height(q.x, q.y)
+					if hq > floor_h + 0.3:
+						shards += 1
+						if shards <= 6:
+							fails.append("behind the wall's face at (%.0f, %.0f) the ground stands at %.2f m, %.1f over the floor: it pokes out of the wall" % [q.x, q.y, hq, hq - floor_h])
 	if samples < 30:
 		fails.append("only %d WKD track samples in the slot (rail_cut.gd WKD_BOX)" % samples)
 	if walled * 10 < samples * 8:

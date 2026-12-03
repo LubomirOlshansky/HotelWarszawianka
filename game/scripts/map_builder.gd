@@ -1138,14 +1138,16 @@ func _fill_height(x: float, z: float) -> float:
 	return c.x
 
 
-## The floor's height where (x, z) lies on the floor of a slot whose floor is known (rail_cut.gd
-## FLOORS), else NAN: there the cut wins over the decks' approaches (`_fill_height`).
+## The cut's height where (x, z) lies on the floor or behind the wall of a slot whose floor is known
+## (rail_cut.gd FLOORS), else NAN: there the cut wins over the decks' approaches (`_fill_height`).
 func _slot_floor(x: float, z: float) -> float:
 	var p := Vector2(x, z)
 	if not _cut.has(p) or not RailCut.has_known_floor(p) or _over_tunnel(x, z):
 		return NAN
 	var c: Vector3 = _cut.at(x, z, _grid_height(x, z))
-	return c.x if c.y >= 0.5 and c.z <= 0.0 else NAN
+	# The floor and the walls' foot (kind 2 behind a wall's face): the service bridges' approach
+	# fills poked out of the wall faces as tan shards (F's shot, 2026-12-03).
+	return c.x if c.y >= 0.5 and c.y < 2.5 else NAN
 
 
 ## Whether (x, z) lies in one of Trains.TUNNELS (the rails are cut there, `trim_rails`).
