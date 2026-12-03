@@ -1608,6 +1608,14 @@ GRAPH_SERVICE = [
     ("spit end, the boat spot", 1409.2, 741.4),
 ]
 GRAPH_SERVICE_REACH = 1.0
+# PT-63: lane links OSM draws only as a junction box. The port arm meets only Czerniakowska's
+# northbound carriageway (1428,1391), which no road inside the map leads to, so nobody could
+# drive in: this link crosses that carriageway to the southbound one (1409,1392.5), both ways,
+# as the signalled junction Czerniakowska / Łazienkowska / port lets cars turn. Points are graph
+# nodes (map metres); a point on no node of the graph's ways stops the bake.
+GRAPH_LINKS = [
+    ("port arm to Czerniakowska southbound", (1428.1, 1391.4), (1409.3, 1392.5)),
+]
 SERVICE_SPEED = 5.6  # m/s, as a living street: the access lanes are slow lanes
 
 
@@ -1831,6 +1839,20 @@ def bake_graph(els, nodes, ways, rect, signal_src, poles, bed=None, levels=None)
         ids = [i for i in w.get("nodes", []) if i in nodes]
         if len(ids) >= 2:
             picked.append((t, ids, w["id"]))
+
+    # GRAPH_LINKS: a two-way service piece between two nodes of the picked ways.
+    at = {}
+    for _, ids, _ in picked:
+        for i in ids:
+            at[i] = project(*nodes[i])
+    for k, (what, pa, pb) in enumerate(GRAPH_LINKS):
+        ends = []
+        for p in (pa, pb):
+            best = min(at, key=lambda i: math.dist(at[i], p), default=None)
+            if best is None or math.dist(at[best], p) > GRAPH_SERVICE_REACH:
+                raise SystemExit(f"bake_graph: GRAPH_LINKS {what}: no graph node at {p}")
+            ends.append(best)
+        picked.append(({"highway": "service", "oneway": "no"}, ends, -1 - k))
 
     use = {}
     for _, ids, _ in picked:
