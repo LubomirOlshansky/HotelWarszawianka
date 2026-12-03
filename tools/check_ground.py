@@ -11,6 +11,8 @@ that read as brown earth. This check keeps the fix from sliding back:
   G3  sector_proxies.gd colours the far ground with COL["pavement"], not COL["ground"].
   G4  the rain darkening and the puddles include `id < 0`.
   G5  the map edge's soil cliff (`_build_edges`) is layer 0, not -1, so it keeps its soil colours.
+  G6  COL["ground"] is read only by `_build_ground` (layer -1, repainted by the shader); anything
+      else drawn in it would stay the old beige next to the grey.
 
 Usage: python3 -I tools/check_ground.py [--selftest]
 Prints `check_ground: OK` and exits 0, or `check_ground: FAIL ...` and exits 1.
@@ -54,6 +56,11 @@ def check(shader, builder, proxies):
     edges = re.search(r"func _build_edges\(.*?\n(?=func |## )", builder, re.S)
     if not edges or "Vector2(-1, -1)" in edges.group(0) or "Vector2(-1, 0)" not in edges.group(0):
         bad.append("G5 _build_edges must draw its cliff as layer 0 (UV Vector2(-1, 0)), not the bare ground's -1")
+    for m in re.finditer(r'COL\["ground"\]', builder):
+        owner = builder.rfind("\nfunc ", 0, m.start())
+        name = builder[owner + 6:builder.find("(", owner)]
+        if name != "_build_ground":
+            bad.append(f'G6 {name} draws in COL["ground"] (the old beige); use COL["pavement"]')
     return bad
 
 
@@ -65,6 +72,8 @@ def selftest():
     assert check(shader, builder, proxies.replace('COL["pavement"]', 'COL["ground"]'))
     assert check(shader.replace("id == 19, id < 0", "id == 19, id == 20", 1), builder, proxies)
     assert check(shader, builder.replace("var none := Vector2(-1, 0)", "var none := Vector2(-1, -1)", 1), proxies)
+    lid = 'var col: Color = COL["pavement"]  # bare ground'
+    assert check(shader, builder.replace(lid, 'var col: Color = COL["ground"]  # bare ground', 1), proxies)
     print("check_ground selftest: OK")
 
 

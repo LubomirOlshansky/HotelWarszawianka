@@ -3086,7 +3086,7 @@ func _build_portal_lids(st) -> void:
 func _portal_lid(st, o: Vector2, u: Vector2, inner: float, left: float, right: float, top: float) -> void:
 	var n := Vector2(-u.y, u.x)
 	var mid := o + u * inner * 0.5
-	var col: Color = COL["ground"]
+	var col: Color = COL["pavement"]  # bare ground round it is the pavement grey (ground.gdshader PAVEMENT)
 	_layer = L_GROUND
 	for ar in data["areas"]:
 		var poly := _pts(ar["p"])
