@@ -17,7 +17,7 @@ const WORDS := ["KEBAB 24H", "BAR MLECZNY", "APTEKA", "KWIATY", "HOTEL", "KANTOR
 const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA", "CHILTON", "INTERKONTI", "N", "O", "W", "T", "E", "L", "BANK POLSKA", "PEPEO ŻUBR", "ŻUBR", "ERZATZ",
 		# BGK's roof (F, 2026-11-20): the energy group as the parody PEGE, its name in two words.
 		"PEGE", "POLSKA GRUPA", "ENERGICZNA",
-		"METROPOLKA", "HOTEL AHOJ", "PORT PRASKI", "STATKI WKRÓTCE", "ENELMEDIK", "ACORN", "HOTELS", "--",
+		"METROPOLKA", "MAJAMI", "HOTEL AHOJ", "PORT PRASKI", "STATKI WKRÓTCE", "ENELMEDIK", "ACORN", "HOTELS", "--",
 		# First scene item 3: the Eastern Wall's stores (parodies of their roof names).
 		"JUNIOREK", "SAWKA", "WARSIK", "WARSIK SAWKA", "ATOMIK 24H",
 		# Junior's hanging cube and the rooftop box beside it (F's photos, 2026-11-15).
