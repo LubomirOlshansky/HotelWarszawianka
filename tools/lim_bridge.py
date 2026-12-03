@@ -183,7 +183,7 @@ def _piece(line, g, half):
             "o": [3] * len(line), "lb": 1}
 
 
-def _columns(line, half, roads, terrain):
+def _columns(line, half, roads, terrain, prev):
     cum = _cum(line)
     cols = []
     s = 2.0
@@ -195,14 +195,20 @@ def _columns(line, half, roads, terrain):
             p = (c[0] + right[0] * off * side, c[1] + right[1] * off * side)
             if any(_line_dist(p, q) < w + COLUMN_CLEAR + COLUMN * 0.5 for q, w in roads):
                 continue
-            foot = (terrain(*p) if terrain else WALK - 5.5) - 0.5
+            key = (round(p[0], 2), round(p[1], 2))
+            if terrain:
+                foot = terrain(*p) - 0.5
+            elif key in prev:
+                foot = prev[key]  # no terrain.json: keep the foot an earlier run measured
+            else:
+                foot = WALK - 6.0
             cols.append({"c": [round(p[0], 2), round(p[1], 2)], "d": [round(d[0], 4), round(d[1], 4)],
                          "s": [COLUMN, COLUMN], "y": [round(foot, 2), round(WALK - SLAB, 2)], "k": "pier", "lb": 1})
         s += COLUMN_STEP
     return cols
 
 
-def _stair(terrain):
+def _stair(terrain, prev_n=0):
     """The one flight up to the gallery: from STAIR_FOOT along STAIR_DIR to GALLERY_HALF - 0.6 m in
     from the gallery's middle line (on the deck), its step count from the climb."""
     gl = _resample(GALLERY, 2.0)
@@ -214,8 +220,10 @@ def _stair(terrain):
             top = p
             break
         s += 0.1
-    ground = terrain(*STAIR_FOOT) if terrain else WALK - 5.0
-    n = max(3, int(round((WALK - ground) / STAIR_RISER)))
+    if terrain:
+        n = max(3, int(round((WALK - terrain(*STAIR_FOOT)) / STAIR_RISER)))
+    else:
+        n = prev_n or max(3, int(round(5.0 / STAIR_RISER)))  # no terrain.json: keep the earlier count
     return {"p": [round(STAIR_FOOT[0], 2), round(STAIR_FOOT[1], 2), round(top[0], 2), round(top[1], 2)],
             "n": n, "up": 1, "hr": 3, "sf": "stone", "w": 2.6, "br": 1, "lb": 1}
 
@@ -240,8 +248,12 @@ def apply(out, map_dir, dry=False):
     new_gallery = _piece(gallery, g, GALLERY_HALF)
     new_gallery["lb"] = 2
     roads = _roads_near(out)
-    cols = _columns(bridge, HALF, roads, terrain) + _columns(gallery, GALLERY_HALF, roads, terrain)
-    stair = _stair(terrain)
+    # Without terrain.json (CI's quick group has no map pack) the heights an earlier run measured
+    # are kept, so the pass stays a fixed point everywhere (check_post_passes).
+    prev = {(round(p["c"][0], 2), round(p["c"][1], 2)): p["y"][0] for p in decks.get("piers", []) if p.get("lb")}
+    prev_n = next((int(st["n"]) for st in out.get("steps", []) if st.get("lb")), 0)
+    cols = _columns(bridge, HALF, roads, terrain, prev) + _columns(gallery, GALLERY_HALF, roads, terrain, prev)
+    stair = _stair(terrain, prev_n)
     lots = [{"k": "parking", "p": _flat(l, 1), "lb": 1} for l in LOTS]
     if dry:
         return "would set group %d: the footbridge level at %.1f m, the gallery (%.0f m), %d columns, stairs of %d steps, %d car parks" % (
@@ -312,6 +324,14 @@ def check(out, map_dir=None):
     lots = [s for s in out.get("surfaces", []) if s.get("lb")]
     if len(lots) != len(LOTS) or any(s.get("k") != "parking" for s in lots):
         return False, "%d car parks surfaced, not %d" % (len(lots), len(LOTS))
+    # The regression (CI, 2026-12-03): without terrain.json a re-run moved the columns' feet and the
+    # stair count, so check_post_passes drifted in the quick group. A run with no terrain is a no-op.
+    import copy, tempfile
+    again = copy.deepcopy(out)
+    with tempfile.TemporaryDirectory() as empty:
+        apply(again, empty)
+    if again != out:
+        return False, "a re-run without terrain.json changes the map (heights not kept)"
     return True, "the LIM - Oxford Tower footbridge and gallery level at %.1f m, %d columns, stairs of %d steps, %d car parks%s" % (
         WALK, len(cols), stairs[0]["n"], len(lots),
         "" if terrain else " (the heights over the ground and Nowogrodzka skipped: no terrain.json, the map pack)")
