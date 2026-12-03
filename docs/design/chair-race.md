@@ -1300,7 +1300,12 @@ room read thin. Again a view change only: chair_sim.gd untouched, every DG diges
   nothing of the HUD lies on the room any more. The sign moved low on the north wall (0.2 to 1.9 m, one
   row), so on the window straight it sits under the band, readable. The camera keeps the chair `TOP_M`
   10.2 m below the view's top (a rider stands 4.6 m of floor tall, the band takes 2.7 m; on a short
-  view at most 1.2 x the half-height), which also keeps the sign under the band on the window straight. Over the chairs: your small orange tab,
+  view at most 1.2 x the half-height), which also keeps the sign under the band on the window straight. **The sign never sits under the band**:
+  while it is in view across, `cam` aims at the nearer of "the panel just under the band" and "the panel
+  over the view's top" that the chair's margins allow (`Art.sign_box`, the same numbers the bake draws
+  it with); C13 prints the share of ticks with the panel under the band (the tour 19 % before, about 3 %
+  now, the moments no margin allows; the oval about 47 %, its camera all but fixed, the panel behind the
+  clock, never the numeral). Over the chairs: your small orange tab,
   **each rival's place as a small badge** (2ND, 3RD .. in its colour), a rival's word over its badge, then
   the crowd's one bubble; every box is placed against the ones already drawn (`_place`: as asked, one or
   two rows up, else left out, your tab and the nearest rival's always), the band and the item card.
@@ -1331,8 +1336,8 @@ The bake takes about 14 ms on the Linux software renderer (9 before). If the pho
 first cut is the bake's run-off (16 of its 76 m are the city below, which could be drawn live as one tiled
 rect).
 
-**Left after pass 2:** the sign still scrolls under the band once the camera leaves the window straight
-(a floor decal of the name would be the alternative); the riders' legs are long for a chibi; the meeting
+**Left after pass 2:** on the oval the sign sits behind the band's clock about half the race (its camera
+is all but fixed; a shorter panel west of the middle would clear it); the riders' legs are long for a chibi; the meeting
 rooms' chairs are dark blobs; the lap-three fog, Reply All's envelope and the tow's cue as before.
 
 ## 14. Open questions of the first spec (2026-11-30; the current list is 13.5)

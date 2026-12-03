@@ -6,7 +6,9 @@
 - fixed: the player's chair was always drawn last, over riders in front of it (now drawn by foot depth)
 - fixed: chair race tags, rival words and crowd bubbles overlapped each other and the wall sign (placed against each other; the HUD in a top band)
 - fixed: pixel_kit.gd `sprite` drew a mirrored sprite one width to the right
-- found: chair race look after pass 2: the bank sign scrolls under the HUD band off the window straight; textures about 23 MiB (pass 1 11), the phone bench owed
+- fixed: the chair race camera kept the bank sign under the HUD band and the place numeral (tour 19 % of ticks, now about 3 %)
+- found: chair race look after pass 2: on the oval the bank sign sits behind the HUD clock about half the race; textures about 23 MiB (pass 1 11), the phone bench owed
+- found: test runs' `--time=` takes a look name (day, dusk, night), not a clock; `--time=22:30` silently gave day (use `--time=night` or `--clock=`)
 - found: chair race look, left from the critique: Reply All's travelling envelope and its sent / incoming / hit states, the tow's two-stage cue, fans turning to the apex, the lap-three fog as a dithered mask, the panorama and meeting room from a painted master (chair-race.md 13.10)
 
 ## Roadmap
