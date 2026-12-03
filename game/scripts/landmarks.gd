@@ -737,6 +737,12 @@ const INFO := {
 	"norway_house": ["Norway House",
 			"Kamienny biurowiec z zielonym przeszkleniem przy Lwowskiej.",
 			"A stone office building with green glazing on Lwowska."],
+	"ibis_styles": ["ibis Styles Warszawa Centrum",
+			"Hotel z zielonymi pasami i przeszklonym narożnikiem.",
+			"A hotel with green stripes and a glazed corner."],
+	"ibis_budget": ["ibis budget Warszawa Centrum",
+			"Długi hotel przy Zagórnej z małymi oknami nad podjazdem.",
+			"A long hotel on Zagórna with small windows above the drive."],
 	"atrium2": ["Atrium 2",
 			"Biała siatka biurowca nad cofniętym parterem przy Pereca.",
 			"A white office grid above a recessed lobby on Pereca."],
@@ -1952,6 +1958,7 @@ func _find_sites() -> void:
 	# Row 44 has cards. Its site indices must still match the picking IDs.
 	_find_okrzei44()
 	_find_south_centre_offices()
+	_find_ibis_hotels()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -1984,7 +1991,6 @@ func _find_sites() -> void:
 		sites[-1]["raw"] = _pts(TD_OUTLINE)
 		sites[-1]["ring"] = sites[-1]["raw"]
 		sites[-1]["quiet"] = true
-	_find_ibis_hotels()
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_find_photo_fronts()
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).

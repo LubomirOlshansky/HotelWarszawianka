@@ -152,7 +152,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for s: Dictionary in marks.sites:
 		if s["key"] in ["muzeum", "metropolitan", "dosir", "szpital_praski", "atrium2", "mlt_west", "pereca",
 				"cyfryzacja", "ethos", "nautilus", "architektura", "inz_srodowiska", "min_funduszy",
-				"mokotowska_square", "stratos", "norway_house"] and s.has("skin"):
+				"min_aktywow", "mokotowska_square", "stratos", "norway_house", "ibis_styles", "ibis_budget"] and s.has("skin"):
 			problems.append("%s: still a skin site, not a model" % s["key"])
 	var dropped := 0
 	var kept := 0
@@ -170,6 +170,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (str(bld.get("kind", "")) == "roof" and Rect2(-735, -670, 20, 15).has_point(c)) \
 				or name in ["Atrium 2", "Mennica Legacy Tower Budynek Zachodni", "Apartamenty Pereca"] \
 				or name in ["Mokotowska Square", "Stratos Office Center", "Norway House"] \
+				or name in ["Ibis Styles", "Ibis Budget Warszawa Centrum"] \
 				or name in ["Ministerstwo Aktywów Państwowych", "Ministerstwo Cyfryzacji", "Ethos", "Nautilus"] \
 				or name == "Ministerstwo Funduszy i Polityki Regionalnej" \
 				or name in ["Zachęta", "Pałac Prezydencki", "DOSIR \"Prawy Brzeg\"", "Budynek A", "Torwar II"] \
@@ -298,6 +299,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("min_aktywow: the Mercure part at %s would be dropped" % at)
 	if _host_at(marks, Vector2(-281.96, 570.99), {}).get("key") != "min_funduszy":
 		problems.append("min_aktywow: the east ministry lost its own LoD2 run")
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "aktywa"):
+		problems.append("min_aktywow: the old ministry model is still registered")
 	# LoD2 bounds centres for Ethos, the Nautilus prow and its inner tower.
 	for at: Vector2 in [Vector2(-65.35, 512.69), Vector2(-426.63, 477.65), Vector2(-408.36, 506.59)]:
 		if not marks.replaces(at):
@@ -359,6 +362,19 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if marks.sites.any(func(s: Dictionary) -> bool:
 			return s["key"] in ["blk_28895071", "blk_30258364", "pf_b748"]):
 		problems.append("South Centre #52: an old street block or photo front is still registered")
+	# Row 54: Styles is newer than the LoD2 survey. Its OSM centre is in the courtyard.
+	# Budget takes its LoD2 run. The adjoining Sawicki tenement and outbuilding keep theirs.
+	var ibis_runs := {"ibis_styles": Vector2(1198.42, 848.38), "ibis_budget": Vector2(1224.04, 817.71)}
+	for key: String in ibis_runs:
+		var at: Vector2 = ibis_runs[key]
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != key:
+			problems.append("%s: the mapped shell at %s is not replaced by its model" % [key, at])
+	for at: Vector2 in [Vector2(1178.50, 841.10), Vector2(1167.13, 848.80),
+			Vector2(1175.34, 837.78), Vector2(1166.70, 848.55)]:
+		if marks.replaces(at):
+			problems.append("Zagórna #54: the neighbouring building at %s would be dropped" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_b6853", "pf_b2068"]):
+		problems.append("Zagórna #54: a replaced photo front is still registered")
 	# Mokotowska's two centres are outside its bent outline. Myśliwiecka and Górnośląska share one run.
 	for at: Vector2 in [Vector2(-195.24, 956.99), Vector2(-196.48, 959.01), Vector2(431.71, 1089.91),
 			Vector2(481.21, 1128.10), Vector2(379.63, 1044.27)]:
@@ -716,8 +732,6 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		return  # The auction house stays off the landmark card list.
 	if k >= marks.info.size() or marks.info[k]["key"] != key:
 		problems.append("%s: its tap ID does not resolve to its info card" % key)
-	if s.get("quiet", false):
-		return
 	var card: Array = Landmarks.INFO.get(key, [])
 	if card.size() != 3 or str(card[0]) == "":
 		problems.append("%s: no info card" % key)

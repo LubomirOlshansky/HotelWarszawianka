@@ -6517,6 +6517,8 @@ func _desa_roof_surface(poly: PackedVector2Array, colour: Color, offset := 0.0) 
 	for i in range(0, tris.size(), 3):
 		_tri(_desa_roof_point(poly[tris[i]], offset), _desa_roof_point(poly[tris[i + 1]], offset),
 				_desa_roof_point(poly[tris[i + 2]], offset), Vector3.UP, colour, uv, uv, uv, -1.0)
+
+
 # --- The ibis hotels at Zagórna (docs/landmarks/specs/ibis_styles.md and ibis_budget.md) -------
 
 ## Pale render and graphite base from the finished hotel's Zagórna street views.
@@ -6550,16 +6552,12 @@ func _find_ibis_hotels() -> void:
 	var styles := _landmark("Ibis Styles")
 	if styles.size() >= 3:
 		var c := _centre(styles)
-		var shell_centre := PackedVector2Array([c + Vector2(-0.5, -0.5), c + Vector2(0.5, -0.5),
-				c + Vector2(0.5, 0.5), c + Vector2(-0.5, 0.5)])
-		_add_site("ibis_styles", [styles, shell_centre])
+		_add_site("ibis_styles", [styles, _square(c, 0.5)])
 		sites[-1]["replaces_photo_front"] = "b6853"
-		sites[-1]["quiet"] = true
 	var budget := _landmark("Ibis Budget Warszawa Centrum")
 	if budget.size() >= 3:
 		_add_site("ibis_budget", [budget])
 		sites[-1]["replaces_photo_front"] = "b2068"
-		sites[-1]["quiet"] = true
 
 
 ## The two arms share a roof. The narrow northwest end adjoins the Sawicki tenement.

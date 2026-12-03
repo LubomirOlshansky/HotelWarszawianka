@@ -11236,6 +11236,8 @@ func _restaura_court_entry(a: Vector2, b: Vector2, stair: float) -> void:
 			bays.remove_at(i)
 	kit_panes(bays, [_g + 4.71, _g + 7.65, _g + 10.59, _g + 13.53, _g + 16.47,
 			_g + 19.41], 1.31, 1.91, RESTAURA_GLASS)
+
+
 # --- South Centre offices (docs/landmarks/specs/) --------------------------------------------
 
 const MOKOTOWSKA_SQUARE_WALL := Color("#d8d2c5")
