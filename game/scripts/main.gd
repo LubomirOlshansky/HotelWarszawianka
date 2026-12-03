@@ -1840,6 +1840,7 @@ func _build_world() -> void:
 	await LoadYield.tick("ev_tow")
 	drift = venues.join("stadium", _join(DriftEvent.new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
 	venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
+	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka
 	_build_stories(world)
 	await LoadYield.tick("_build_stories")
 	# The night groups' calls and their crawls (bar_crawl.gd wires itself); none with --no-traffic or --crawl=0.
@@ -3202,7 +3203,8 @@ func _build_stories(world: Node3D) -> void:
 				"closed": ["„Za dnia tu tylko turyści. Wpadnij po 21.”", "\"By day it's all tourists here. Come after nine.\""],
 				"at": Vector2(g.x, g.z), "colour": StreetMeet.COLOUR, "hours": StreetMeet.NIGHT_HOURS, "days": [],
 				"call": meet.ring, "meet": meet.meet_in_person, "busy": meet.busy, "idle": meet.idle})
-	if drift != null: (drift as DriftEvent).story = stories.defs[stories.add((drift as DriftEvent).story_def())]  # Bokiem na Narodowym, drift_event.gd
+	for a: Activity in activities.list.filter(func(x: Activity) -> bool: return x.has_method("story_def")):  # Bokiem (drift_event.gd), Vipkac (vipkac_*.gd)
+		a.set("story", stories.defs[stories.add(a.story_def())])  # drift_event.gd keeps its def; the others have no `story`
 	if kino_tour != null:
 		stories.add({"id": "kino", "pl": str(kino_tour.title()[0]), "en": "Cinema tour", "who": ["Wiktor", "Wiktor"],
 				"hello": ["„Jesteś! Mam film, jedną kopię na 35 mm i cztery kina do objechania. Amondo, Atlantic, Kinoteka, Muranów. Wsiadam?”",
@@ -3226,7 +3228,7 @@ func _build_stories(world: Node3D) -> void:
 	# One line per questline for the full map's pin (a tap shows it): [pl, en]. A start in person
 	# first puts off a rescue call still ringing (its pill), which no longer stops the friend.
 	for d: Dictionary in stories.defs:
-		d["blurb"] = STORY_BLURBS.get(str(d["id"]), ["", ""])
+		d["blurb"] = STORY_BLURBS.get(str(d["id"]), d.get("blurb", ["", ""]))  # or the def's own (vipkac_*.gd)
 		var act := (d["idle"] as Callable).get_object() as Activity  # its call card names it (F 2026-11-17)
 		if act != null:
 			act.invites[str(d["id"])] = [str(d["pl"]), str(d["en"])]

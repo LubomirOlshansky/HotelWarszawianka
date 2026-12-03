@@ -199,6 +199,12 @@
 # and sway, Pani Gienia's late skill) and 300 seeded games, the tipsy fade and pull, the room's mesh,
 # the door's ring and WEJDŹ pill on the kit with stand-ins. `tapczan-run` (full set only) plays it
 # in the whole game: in, a pint, a self-playing game, out to the tipsy drive.
+# Vipkac (2026-12-03, the 2026-11-11 build ported onto the kit): `vipkac` runs game/tools/check_vipkac.gd:
+# the words (dialogue.json group vipkac, every tag the scripts ask for), the pay and result rules, both
+# questlines played through the kit and the director with stand-ins (the call clock and gate, Pani
+# Bożena's call, the swap card, late and fast runs, the ✕, the drop's committee and the queue held and let
+# go), a finished questline that never phones again but replays from QUESTS, and main.gd's wiring.
+# `vipkac-run` (full set only) plays the shopper in the whole game with the autopilot.
 # Open Space Grand Prix, the grey box (2026-11-30, critique of chair-race.md): `chairrace` runs
 # game/tools/check_chair_race.gd: the words and the bank's one name (C9), the two tracks (C2), the
 # sim's determinism (C1), the start (C8), the walls (C7), no input (C6), the scripts' laps (C3), races to
@@ -1746,6 +1752,8 @@ for s in $want; do
 		palmtasting) check palmtasting '^check_palm_tasting:' --script res://tools/check_palm_tasting.gd -- --nosave ;;
 		kemalwindow) check kemalwindow '^check_kemal_window:' --script res://tools/check_kemal_window.gd -- --nosave ;;
 		tapczan) check tapczan '^check_tapczan:' --script res://tools/check_tapczan.gd ;;
+		# Vipkac's two questlines on the kit: the words, the rules, both runs with stand-ins, the queue, the wiring.
+		vipkac) check vipkac '^check_vipkac:' --script res://tools/check_vipkac.gd ;;
 		chairrace) check chairrace '^chair_race:' --script res://tools/check_chair_race.gd ;;
 		drift) check drift '^check_drift:' --script res://tools/check_drift.gd ;;
 		drift-event) check drift-event '^check_drift_event:' --fixed-fps 60 --script res://tools/check_drift_event.gd ;;
@@ -1923,6 +1931,8 @@ for s in $want; do
 		# THE TAPCZAN in the whole game: straight in, a pint, a self-playing beer pong game, out to the tipsy drive.
 		tajny-run) game tajny-run 19000 '^tajny klient: beat done' --tajny --autopilot ;;
 		tapczan-run) game tapczan 12000 '^tapczan: out: won' --tapczan=pong --tapczan-log ;;
+		# Vipkac's personal shopper in the whole game with the autopilot: the door, Pani Bożena's call, the swap, the Szeraton.
+		vipkac-run) game vipkac 20000 '^vipkac_shop: shop done' --vipkac=shop --vipkac-log --autopilot ;;
 		chairs-run) game chairs 9000 '^chairs: race ' --chairs=gp:bot --chairs-log ;;
 		drift-run) game drift 4500 '^drift: run over' --drift=osemka:bot ;;
 		drift-quest) skip_prebuilt "run: drift-quest" || game drift-quest 30000 '^drift: quest over: won' --drift=quest:bot --prebuilt ;;
