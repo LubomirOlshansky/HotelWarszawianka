@@ -495,11 +495,33 @@ def reach(bounds, map_dir):
     return [x0, z0, x1, z1]
 
 
+def apply_lot_edits(data, lots):
+    """Apply the lot bake's source-row edits before filing point things or baking their AO."""
+    car_drops = {i for lot in lots for i in lot.get("c", [])}
+    tree_edits = {edit[0]: edit[1:] for lot in lots for edit in lot.get("t", [])}
+    if car_drops:
+        cars = data["parked"]
+        data["parked"] = [v for i in range(0, len(cars), 4) if i // 4 not in car_drops
+                          for v in cars[i:i + 4]]
+    if tree_edits:
+        trees = data["trees3d"]
+        kept = [i for i in range(len(trees) // 6) if tree_edits.get(i, True)]
+        data["trees3d"] = [v for i in kept for v in [*tree_edits.get(i, trees[i*6:i*6 + 2]),
+                                                     *trees[i*6 + 2:i*6 + 6]]]
+        for key in ("trees3d_crown", "trees3d_kind"):
+            values = data.get(key, [])
+            if values:
+                data[key] = [values[i] for i in kept if i < len(values)]
+
+
 def main(map_dir):
     with open(os.path.join(map_dir, "centrum.json"), encoding="utf-8") as fh:
         data = json.load(fh)
     with open(os.path.join(map_dir, "lots.json"), encoding="utf-8") as fh:
         data["lots"] = json.load(fh)
+    # centrum.json is the unchanged source. File the corrected trunks and cars in
+    # the sector at their final position, keeping each crown beside its trunk.
+    apply_lot_edits(data, data["lots"])
     shape = map_shape.of(data)
     grid = Grid(reach(data["bounds"], map_dir), shape.grow(GROUND_CELL) if shape.outside else None)
     keys = grid.keys()
@@ -554,15 +576,19 @@ def main(map_dir):
     # The scanned trees and their crown scales, one scale per tree, kept in step.
     real = data.get("trees3d", [])
     crowns = data.get("trees3d_crown", [])
+    kinds = data.get("trees3d_kind", [])
     for s in sectors.values():
         s["trees3d"] = []
         s["trees3d_crown"] = []
+        s["trees3d_kind"] = []
     for i in range(0, len(real) - 5, 6):
         x, z = real[i], real[i + 1]
         for k in grid.touching((x, z, x, z), POINT_MARGIN):
             sectors[k]["trees3d"].extend(real[i:i + 6])
             if i // 6 < len(crowns):
                 sectors[k]["trees3d_crown"].append(crowns[i // 6])
+            if i // 6 < len(kinds):
+                sectors[k]["trees3d_kind"].append(kinds[i // 6])
             counts[k] += 1
 
     # Structures: the deck piers, the tunnels' portal frames and roads (their heights stay global).

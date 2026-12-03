@@ -1,9 +1,13 @@
-"""Bake painted surface parking bays from the staged OSM and the existing parked cars.
+"""Bake surface parking, whole painted bays and local tree/car edits from staged OSM.
 
 Usage: python3 -I tools/bake_lots.py [osm_demo.json]
 Writes game/map/lots.json and the raw-derived tools/lot_candidates.json CI fixture.
 The latter includes protected and overlapping candidates so smoke can check coverage
-without a raw OSM download.
+without a raw OSM download. Each output lot stores its row frame, surface `s`, bay
+column/row pairs `b`, and any interior rings `h`, trunk beds `g`, or source-row
+edits `t` (trunks) and `c` (parked cars).
+The sector split applies those edits before filing the points. centrum.json stays
+the source for each run.
 """
 import argparse
 from collections import Counter, defaultdict
@@ -17,7 +21,7 @@ from bake_ground_mix import Grid, MAP, OSM, ROOT, paint, points
 from bake_osm import (CAR_COLOURS, PARKED_FILL, centroid, clip_polygon, inside, map_shape,
                       point_in_poly, project, ring_area, stitch)
 from bake_roads import offset_line
-from bake_sectors import BoxIndex
+from bake_sectors import BoxIndex, apply_lot_edits, grow
 from port_bridge import LOT as PORT_LOT
 
 OUTPUT = MAP / "lots.json"
@@ -27,6 +31,21 @@ PKIN = ROOT / "game/data/pkin_grounds.json"
 OVERLAP_RULES = ("pkin_grounds", "port_bridge", "areas", "roads")
 MAX_OVERLAP = 0.20
 ROUND_JOIN = [(math.cos(i * math.tau / 16), math.sin(i * math.tau / 16)) for i in range(16)]
+GRAVEL = {"gravel", "fine_gravel", "compacted", "dirt", "ground", "unpaved"}
+PAVERS = {"paving_stones", "sett"}
+GREEN = {"grass", "park", "pitch"}
+BAY_CLEARANCE = 0.5
+TREE_DEPTH = 2.0
+TREE_EDGE = 1.2
+TREE_SPACING = 3.0
+
+
+def lot_surface(tag):
+    if tag in GRAVEL:
+        return "gravel"
+    if tag in PAVERS:
+        return "pavers"
+    return "asphalt"  # Includes concrete, untagged lots and nonspecific `paved`.
 
 
 def read(path):
@@ -52,15 +71,21 @@ def osm_parking(path):
         tags = way.get("tags", {})
         ids = way.get("nodes", [])
         if tags.get("amenity") == "parking" and ids and ids[0] == ids[-1]:
-            yield f"way/{ident}", tags, [project(*nodes[i]) for i in ids[:-1] if i in nodes]
+            yield f"way/{ident}", tags, [project(*nodes[i]) for i in ids[:-1] if i in nodes], []
     for relation in elements:
         tags = relation.get("tags", {})
         if relation["type"] != "relation" or tags.get("amenity") != "parking":
             continue
-        outer = [ways[m["ref"]]["nodes"] for m in relation.get("members", [])
-                 if m["type"] == "way" and m.get("role") == "outer" and m["ref"] in ways]
+        rings = defaultdict(list)
+        for m in relation.get("members", []):
+            if m["type"] == "way" and m["ref"] in ways:
+                rings[m.get("role")].append(ways[m["ref"]]["nodes"])
+        outer = rings["outer"]
+        holes = [[project(*nodes[i]) for i in ring[:-1] if i in nodes] for ring in stitch(rings["inner"])]
         for index, ring in enumerate(stitch(outer)):
-            yield f"relation/{relation['id']}/{index}", tags, [project(*nodes[i]) for i in ring[:-1] if i in nodes]
+            poly = [project(*nodes[i]) for i in ring[:-1] if i in nodes]
+            yield f"relation/{relation['id']}/{index}", tags, poly, [
+                h for h in holes if len(h) >= 3 and point_in_poly(*h[0], poly)]
 
 
 def lot_frame(poly):
@@ -112,7 +137,7 @@ def from_osm(path, city):
                 neighbours[i, j].append(car)
     candidates = []
     counts = Counter()
-    for ident, tags, poly in osm_parking(path):
+    for ident, tags, poly, holes in osm_parking(path):
         if tags.get("parking", "surface") != "surface":
             counts["parking type"] += 1
         elif len(poly) < 3 or abs(ring_area(poly)) < 60.0:
@@ -125,9 +150,13 @@ def from_osm(path, city):
                 counts["no surviving car"] += 1
                 continue
             outline = clip_polygon(poly, rect)
-            candidates.append([ident, list(centroid(poly)),
-                               {"p": [round(c, 3) for point in outline for c in point],
-                                "o": [round(c, 6) for c in frame[2]], "u": [round(c, 9) for c in frame[1]]}])
+            lot = {"p": [round(c, 3) for point in outline for c in point],
+                   "o": [round(c, 6) for c in frame[2]], "u": [round(c, 9) for c in frame[1]],
+                   "s": lot_surface(tags.get("surface"))}
+            inner = [h for hole in holes if len(h := clip_polygon(hole, rect)) >= 3]
+            if inner:
+                lot["h"] = [[round(c, 3) for p in ring for c in p] for ring in inner]
+            candidates.append([ident, list(centroid(poly)), lot])
     return candidates, counts
 
 
@@ -149,6 +178,276 @@ def protected_box(centre, boxes):
 def bounds(poly):
     xs, zs = zip(*poly)
     return min(xs), min(zs), max(xs), max(zs)
+
+
+def edges(poly):
+    return list(zip(poly, poly[1:] + poly[:1]))
+
+
+def closest_point(p, a, b):
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    length_sq = dx * dx + dz * dz
+    if not length_sq:
+        return a
+    t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / length_sq))
+    return a[0] + t * dx, a[1] + t * dz
+
+
+def point_distance(p, segments):
+    return min(math.dist(p, closest_point(p, a, b)) for a, b in segments)
+
+
+def segment_distance(a, b, c, d):
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    if (side(a, b, c) * side(a, b, d) <= 0 and side(c, d, a) * side(c, d, b) <= 0
+            and all(max(a[k], b[k]) >= min(c[k], d[k]) and max(c[k], d[k]) >= min(a[k], b[k])
+                    for k in (0, 1))):
+        return 0.0
+    return min(math.dist(a, closest_point(a, c, d)), math.dist(b, closest_point(b, c, d)),
+               math.dist(c, closest_point(c, a, b)), math.dist(d, closest_point(d, a, b)))
+
+
+def meets_edges(a, b, clearance):
+    return any(segment_distance(p, q, r, s) <= clearance for p, q in a for r, s in b)
+
+
+def polygon_hits(poly, poly_edges, other, other_edges, clearance=0.0):
+    return (point_in_poly(*poly[0], other) or point_in_poly(*other[0], poly)
+            or meets_edges(poly_edges, other_edges, clearance))
+
+
+def footprint(centre, axis, half_width, half_length):
+    x, z = centre
+    ux, uz = axis
+    return [(x + ux * u - uz * v, z + uz * u + ux * v)
+            for u, v in [(-half_width, -half_length), (half_width, -half_length),
+                         (half_width, half_length), (-half_width, half_length)]]
+
+
+def bay_outline(lot, col, row):
+    u, v = col * 2.5 + 1.25, (row // 2) * 16 + (row % 2) * 5 + 2.5
+    x, z = lot["o"]
+    ux, uz = lot["u"]
+    return footprint((x + ux * u - uz * v, z + uz * u + ux * v), lot["u"], 1.25, 2.5)
+
+
+def bay_slots(lot, poly):
+    local_poly = [local(*p, lot["o"], lot["u"]) for p in poly]
+    _, _, right, bottom = bounds(local_poly)
+    lot_edges = edges(poly)
+    for row in range(math.ceil(bottom / 16) * 2):
+        for col in range(math.ceil(right / 2.5)):
+            bay = bay_outline(lot, col, row)
+            if polygon_hits(bay, edges(bay), poly, lot_edges):
+                yield col, row, bay
+
+
+def car_outline(car):
+    # The parked body's footprint (map_builder.gd PARKED_FOOT), with its baked yaw.
+    yaw = car[2]
+    return footprint(car[:2], (math.cos(yaw), -math.sin(yaw)), 0.9, 2.1)
+
+
+def trunk_radius(tree):
+    # The lower trunk in map_builder.gd. Using unscaled height is conservative.
+    return 0.3 * min(1.7, max(0.6, 0.55 + tree[2] / 28.0))
+
+
+def indexed(shapes):
+    return shapes, BoxIndex([bounds(shape) for shape in shapes])
+
+
+class LotShape:
+    def __init__(self, lot):
+        self.outline = points(lot["p"])
+        self.holes = [points(h) for h in lot.get("h", [])]
+        self.edges = [edge for ring in [self.outline, *self.holes] for edge in edges(ring)]
+
+    def contains(self, p):
+        return point_in_poly(*p, self.outline) and not any(point_in_poly(*p, h) for h in self.holes)
+
+    def depth(self, p):
+        return point_distance(p, self.edges)
+
+
+def lot_shapes(lots):
+    shapes = [LotShape(lot) for lot in lots]
+    return shapes, BoxIndex([bounds(shape.outline) for shape in shapes])
+
+
+def nearby(shapes_index, box):
+    shapes, index = shapes_index
+    return (shapes[i] for i in index.meeting(box))
+
+
+class LotObstacles:
+    def __init__(self, city, lod2_footprints, proof_beds):
+        lines = (points(line["p"]) for line in city.get("lines", [])
+                 if line["k"] in {"fence", "wall", "hedge"} and line.get("ty") != "removed")
+        self.barriers = indexed([segment for line in lines for segment in zip(line, line[1:])])
+        buildings = [points(b["p"]) for b in city.get("buildings", [])]
+        buildings.extend(points(fp) for fp in lod2_footprints)
+        self.buildings = indexed([poly for poly in buildings if len(poly) >= 3])
+        green = [points(a["p"]) for a in city.get("areas", []) if a["k"] in GREEN]
+        green.extend(points(a["p"]) for a in city.get("islands", []))
+        green.extend(points(a["p"]) for a in city.get("surfaces", []) if a["k"] in {"flowerbed", "garden"})
+        self.green = indexed([poly for poly in green + proof_beds if len(poly) >= 3])
+
+    def green_at(self, p):
+        return any(point_in_poly(*p, poly) for poly in nearby(self.green, bounds([p])))
+
+    def bay_conflict(self, bay, shape, trunks):
+        perimeter = edges(bay)
+        box = grow(bounds(bay), BAY_CLEARANCE)
+        if (not shape.contains(bay[0]) or meets_edges(perimeter, shape.edges, BAY_CLEARANCE)
+                or any(point_in_poly(*h[0], bay) for h in shape.holes)):
+            return "edge"
+        if any(point_in_poly(*a, bay) or meets_edges(perimeter, [(a, b)], BAY_CLEARANCE)
+               for a, b in nearby(self.barriers, box)):
+            return "barrier"
+        if any(polygon_hits(bay, perimeter, poly, edges(poly), BAY_CLEARANCE)
+               for poly in nearby(self.buildings, box)):
+            return "building"
+        if footprint_has_trunk(bay, perimeter, trunks, BAY_CLEARANCE):
+            return "trunk"
+        if any(polygon_hits(bay, perimeter, poly, edges(poly)) for poly in nearby(self.green, box)):
+            return "green"
+        return None
+
+
+def footprint_has_trunk(poly, perimeter, trunks, clearance=0.0):
+    box = grow(bounds(poly), clearance + 0.51)  # maximum radius of a rendered trunk
+    return any(point_in_poly(*p, poly) or point_distance(p, perimeter) <= clearance + radius
+               for p, radius in nearby_trunks(trunks, box))
+
+
+def trunk_index(city):
+    flat = city.get("trees3d", [])
+    trees = [tuple(flat[i:i + 6]) for i in range(0, len(flat), 6)]
+    return trees, BoxIndex([bounds([tree[:2]]) for tree in trees])
+
+
+def nearby_trunks(trunks, box):
+    trees, index = trunks
+    return ((trees[i][:2], trunk_radius(trees[i])) for i in index.meeting(box))
+
+
+def deep_lots(p, lots):
+    shapes, index = lots
+    return [i for i in sorted(index.meeting(bounds([p])))
+            if shapes[i].contains(p) and shapes[i].depth(p) > TREE_DEPTH]
+
+
+def tree_edge_target(p, shape):
+    # Distance to the boundary decreases exactly along the ray to the nearest edge.
+    # This gives the closest 1.2 m inset even at an inward corner of a concave lot.
+    q = min((closest_point(p, a, b) for a, b in shape.edges), key=lambda q: math.dist(p, q))
+    ratio = TREE_EDGE / math.dist(p, q)
+    return tuple(round(v + (u - v) * ratio, 6) for u, v in zip(p, q))
+
+
+def edit_trees(lots, lot_index, obstacles, trunks, car_index):
+    trees, index = trunks
+    moved = defaultdict(list)
+    counts = Counter()
+    for i, tree in enumerate(trees):
+        p = tree[:2]
+        inside = deep_lots(p, lot_index)
+        if not inside or obstacles.green_at(p):
+            continue
+        lot = min(inside, key=lambda j: lot_index[0][j].depth(p))
+        q = tree_edge_target(p, lot_index[0][lot])
+        box = bounds([q])
+        close = grow(box, TREE_SPACING)
+        cell_x, cell_z = math.floor(q[0] / TREE_SPACING), math.floor(q[1] / TREE_SPACING)
+        moved_near = (t for x in range(cell_x - 1, cell_x + 2) for z in range(cell_z - 1, cell_z + 2)
+                      for t in moved[x, z])
+        radius = trunk_radius(tree)
+        blocked = (any(j != i and math.dist(q, trees[j][:2]) <= TREE_SPACING for j in index.meeting(close))
+                   or any(math.dist(q, t) <= TREE_SPACING for t in moved_near)
+                   or any(point_in_poly(*q, car) or point_distance(q, edges(car)) <= radius
+                          for car in nearby(car_index, grow(box, radius)))
+                   or any(point_distance(q, [line]) <= radius
+                          for line in nearby(obstacles.barriers, grow(box, radius)))
+                   or any(point_in_poly(*q, poly) for poly in nearby(obstacles.buildings, box))
+                   or (deep_lots(q, lot_index) and not obstacles.green_at(q)))
+        if blocked:
+            lots[lot].setdefault("t", []).append([i])
+            counts["dropped"] += 1
+        else:
+            lots[lot].setdefault("t", []).append([i, *q])
+            moved[cell_x, cell_z].append(q)
+            counts["moved"] += 1
+    return counts
+
+
+def apply_rules(lots, city, obstacles):
+    lots = [dict(lot, b=[]) for lot in lots]
+    lot_index = lot_shapes(lots)
+    cars = parked_cars(city)
+    car_shapes = [car_outline(car) for car in cars]
+    tree_counts = edit_trees(lots, lot_index, obstacles, trunk_index(city), indexed(car_shapes))
+    corrected = dict(city)
+    apply_lot_edits(corrected, lots)
+    trunks = trunk_index(corrected)
+
+    bay_counts = Counter()
+    for lot, shape in zip(lots, lot_index[0]):
+        for col, row, bay in bay_slots(lot, shape.outline):
+            reason = (obstacles.bay_conflict(bay, shape, trunks) if lot["s"] == "asphalt"
+                      else "surface")
+            if reason:
+                bay_counts[reason] += 1
+            else:
+                lot["b"].extend((col, row))
+                bay_counts["kept"] += 1
+
+    # A car in one of these lots can stay without paint if its own body fits.
+    for i, (car, poly) in enumerate(zip(cars, car_shapes)):
+        p = car[:2]
+        perim = edges(poly)
+        for j in sorted(lot_index[1].meeting(bounds([p]))):
+            if not point_in_poly(*p, lot_index[0][j].outline):
+                continue
+            if (any(point_in_poly(*a, poly) or meets_edges(perim, [(a, b)], 0.0)
+                    for a, b in nearby(obstacles.barriers, bounds(poly)))
+                    or footprint_has_trunk(poly, perim, trunks)):
+                lots[j].setdefault("c", []).append(i)
+            break
+    add_tree_beds(lots, lot_index, trunks, obstacles, car_shapes)
+    return lots, bay_counts, tree_counts
+
+
+def add_tree_beds(lots, lot_index, trunks, obstacles, car_shapes):
+    """Fit a small soil bed around exposed asphalt-edge trunks that have room for one."""
+    removed = {i for lot in lots for i in lot.get("c", [])}
+    cars = indexed([shape for i, shape in enumerate(car_shapes) if i not in removed])
+    shapes, index = lot_index
+    for tree in trunks[0]:
+        p = tree[:2]
+        box = bounds([p])
+        for i in sorted(index.meeting(box)):
+            shape = shapes[i]
+            if lots[i]["s"] != "asphalt" or not shape.contains(p) or obstacles.green_at(p):
+                continue
+            room = min(0.7, shape.depth(p))
+            room = min([room, *(point_distance(p, edges(car))
+                                for car in nearby(cars, grow(box, room)))])
+            room = min([room, *(point_distance(p, [line])
+                                for line in nearby(obstacles.barriers, grow(box, room)))])
+            if room >= trunk_radius(tree) + 0.12:
+                lots[i].setdefault("g", []).append([*p, math.floor(room * 100) / 100])
+            break
+
+
+def read_obstacles(city):
+    lod2_path = MAP / "lod2.json"
+    lod2 = read(lod2_path) if lod2_path.exists() else {}
+    proof = ROOT / "game/data/ground_poc.json"
+    beds = [list(map(tuple, bed)) for bed in read(proof)["beds"]] if proof.exists() else []
+    return LotObstacles(city, lod2.get("footprints", []), beds)
 
 
 def road_shapes(city):
@@ -187,12 +486,12 @@ def exclusions(city):
     return [(group, BoxIndex([bounds(poly) for poly in group])) for group in groups]
 
 
-def overlap_shares(poly, box, nearby, px):
+def overlap_shares(rings, box, nearby, px):
     """Measure intersection with the union of the obstructing surfaces at texel centres."""
     left, top, right, bottom = box
     grid = Grid(math.ceil((right - left) / px), math.ceil((bottom - top) / px), left, top, px)
     lot = bytearray(grid.size)
-    paint(lot, grid.polygon([poly]), 1)
+    paint(lot, grid.polygon(rings), 1)
     total = lot.count(1)
     shares = []
     union = bytearray(grid.size)
@@ -211,13 +510,14 @@ def skip_rule(centre, lot, boxes, indexed):
     if protected:
         return "protected " + protected
     poly = points(lot["p"])
+    rings = [poly, *(points(h) for h in lot.get("h", []))]
     box = bounds(poly)
     nearby = [[group[i] for i in index.meeting(box)] for group, index in indexed]
     if not any(nearby):
         return None
-    shares = overlap_shares(poly, box, nearby, 0.25)
+    shares = overlap_shares(rings, box, nearby, 0.25)
     if any(abs(share - MAX_OVERLAP) < 0.025 for share in shares):
-        shares = overlap_shares(poly, box, nearby, 0.0625)
+        shares = overlap_shares(rings, box, nearby, 0.0625)
     for rule, share in zip((*OVERLAP_RULES, "combined overlap"), shares):
         if share > MAX_OVERLAP:
             return rule
@@ -254,10 +554,16 @@ def main():
     city = read(MAP / "centrum.json")
     candidates, counts = from_osm(args.osm, city)
     kept, skips = select(candidates, city)
-    write_records(OUTPUT, kept)
+    lots, bays, trees = apply_rules(kept, city, read_obstacles(city))
+    write_records(OUTPUT, lots)
     write_records(CANDIDATES, candidates)
     print("lots before overlap: " + describe(counts, ("parking type", "under 60 m²", "outside map", "no surviving car")))
     print(f"lots: {len(kept)} kept of {len(candidates)} with parked cars, skipped {describe_skips(skips)}")
+    print("surfaces: " + describe(Counter(lot["s"] for lot in lots), ("asphalt", "gravel", "pavers")))
+    print(f"bays: {bays['kept']} kept, {bays.total() - bays['kept']} dropped ("
+          + describe(bays, ("edge", "barrier", "building", "trunk", "green", "surface")) + ")")
+    print(f"trees: {trees['moved']} moved, {trees['dropped']} dropped, "
+          f"cars: {sum(len(lot.get('c', [])) for lot in lots)} dropped")
 
 
 if __name__ == "__main__":

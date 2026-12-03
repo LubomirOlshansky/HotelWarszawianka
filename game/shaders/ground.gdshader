@@ -556,18 +556,15 @@ void fragment() {
 		vec2 tile = floor(street / 2.0);
 		vec3 rubber[3] = vec3[3](vec3(0.78, 0.45, 0.35), vec3(0.45, 0.6, 0.75), vec3(0.55, 0.7, 0.45));
 		base = srgb_to_linear(rubber[int(hash12(tile) * 30.0) % 3]);
-	} else if (id == 22) {
-		// Two 5 m rows of 2.5 m bays back to back, then a 6 m aisle.
-		float v = mod(street.y, 16.0);
-		float across = abs(mod(street.x + 1.25, 2.5) - 1.25);
-		float along = min(min(v, 16.0 - v), min(abs(v - 5.0), abs(v - 10.0)));
-		vec2 d = vec2(across, along);
-		// Filter the 12 cm stripe over one pixel, and fade the pattern as the bays get small.
-		vec2 stripe = clamp((0.06 - d) / lot_aa + 0.5, 0.0, 1.0)
-				- clamp((-0.06 - d) / lot_aa + 0.5, 0.0, 1.0);
-		float fine = 1.0 - smoothstep(0.45, 1.25, max(lot_aa.x, lot_aa.y));
-		float paint = max(stripe.x * (1.0 - step(10.0, v)), stripe.y) * fine;
-		base = srgb_to_linear(mix(ASPHALT_LOT, vec3(0.91), paint));
+	} else if (any(bvec2(id == 22, id == 23))) {
+		if (id == 23) {
+			// Each accepted bay carries its own 2.5 x 5 m coordinates. Each touching
+			// bay contributes half of the shared 12 cm stripe, inside its footprint.
+			vec2 d = min(street, vec2(2.5, 5.0) - street);
+			vec2 stripe = clamp((0.06 - d) / lot_aa + 0.5, 0.0, 1.0);
+			float fine = 1.0 - smoothstep(0.45, 1.25, max(lot_aa.x, lot_aa.y));
+			base = srgb_to_linear(mix(ASPHALT_LOT, vec3(0.91), max(stripe.x, stripe.y) * fine));
+		}
 		shade = asphalt_shade(wp, n1);
 	} else if (id <= 0) {
 		if (id < 0) {
@@ -717,7 +714,7 @@ void fragment() {
 		}
 	}
 	// Rain: wet asphalt and paving darken, puddles lie darker still and mirror the sky.
-	bool asphalt = any(bvec2(id == 6, id == 22));
+	bool asphalt = any(bvec3(id == 6, id == 22, id == 23));
 	if (all(bvec2(wetness > 0.001, any(bvec2(any(bvec4(asphalt, id == 2, id == 4, id == 5)), any(bvec4(id == 7, id == 14, id == 19, id < 0))))))) {
 		float pavement_wetness = wetness * (1.0 - lawn);
 		float road_share = max(float(asphalt), asp);

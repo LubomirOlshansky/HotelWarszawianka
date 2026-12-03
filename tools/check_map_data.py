@@ -6,7 +6,7 @@
 
 Checks game/map/centrum.json against the counts the last full bake produced (a re-bake
 that changes them must say so and update EXPECTED below in the same change), that the
-lane graph and the Palm are present. Loop 3c: the same counts over the sectors
+lane graph and the Palm are present. Loop 3c: the counts over the sectors, after lot edits
 (tools/bake_sectors.py: index.json and sectors/<i>_<j>.json; a point thing near a border is in
 both sectors' files, so each sector counts the ones standing in its own square), every
 sector's file and prebuilt scene there.
@@ -37,9 +37,12 @@ import math
 import os
 import re
 import sys
+from collections import Counter
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MAP = os.path.join(ROOT, "game", "map")
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from bake_sectors import apply_lot_edits
 
 # The counts after the last full bake (loop 1, 2026-10-28): trees3d holds 6 values per
 # tree (12,554 trees), pois are hospitals, beaches, parks, kebab stands, addresses, etc.
@@ -150,7 +153,7 @@ CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bi
                "scripts/roof_dress.gd", "scripts/sector_streamer.gd", "scripts/small_buildings.gd", "scripts/spire_motion.gd",
                "scripts/station_lines.gd", "scripts/tamka.gd", "scripts/tarasy_screen.gd", "scripts/tenement_trim.gd",
                "scripts/trains.gd", "scripts/wall_marks.gd", "data/eastern_wall_shops.json", "data/photo_fronts.json",
-               "data/pkin_grounds.json", "data/road_objects.json", "data/wall_marks.json"]
+               "data/ground_poc.json", "data/pkin_grounds.json", "data/road_objects.json", "data/wall_marks.json"]
 # TD-10 (2026-11-15): and every file of landmarks.gd's base chain, by name (bake_city.gd city_inputs).
 CITY_INPUT_DIRS = ["scripts/landmarks"]
 SETUP = "run tools/setup_map.sh"
@@ -502,7 +505,10 @@ def sectors(data, expected, report):
         report("FAIL", "index.json", "no sector grid (run python3 -I tools/bake_sectors.py)")
         return
     size = float(index["sectors"].get("size", 512.0))
-    trees, crowns, parked = 0, 0, 0
+    adjusted = dict(data)
+    apply_lot_edits(adjusted, read_json(os.path.join(MAP, "lots.json")))
+    trees, parked = Counter(), Counter()
+    crowns = 0
     files, missing = 0, []
     for k in keys:
         s = read_json(os.path.join(MAP, "sectors", "%d_%d.json" % k))
@@ -514,21 +520,29 @@ def sectors(data, expected, report):
         crown = s.get("trees3d_crown", [])
         for i in range(0, len(real) - 5, 6):
             if (math.floor(real[i] / size), math.floor(real[i + 1] / size)) == k:
-                trees += 1
-                crowns += 1 if i // 6 < len(crown) else 0
+                has_crown = i // 6 < len(crown)
+                tree = (*real[i:i + 6], crown[i // 6] if has_crown else None)
+                trees[tree] += 1
+                crowns += has_crown
         cars = s.get("parked", [])
         for i in range(0, len(cars) - 3, 4):
             if (math.floor(cars[i] / size), math.floor(cars[i + 1] / size)) == k:
-                parked += 1
+                parked[tuple(cars[i:i + 4])] += 1
     if missing:
         report("WARN", "sectors", "missing: %d sector files (%s): %s" % (len(missing), ", ".join(missing[:4]), SETUP))
         return
-    report("OK" if trees * 6 == expected["trees3d"] else "FAIL", "sectors trees3d",
-           f"{trees * 6} values over {files} sectors (expected {expected['trees3d']})")
-    report("OK" if crowns == expected["trees3d_crown"] else "FAIL", "sectors trees3d_crown",
-           f"{crowns} over the sectors (expected {expected['trees3d_crown']})")
-    report("OK" if parked * 4 == expected["parked"] else "FAIL", "sectors parked",
-           f"{parked * 4} values over the sectors (expected {expected['parked']})")
+    real = adjusted.get("trees3d", [])
+    crown = adjusted.get("trees3d_crown", [])
+    cars = adjusted.get("parked", [])
+    want_trees = Counter((*real[i:i + 6], crown[i // 6] if i // 6 < len(crown) else None)
+                         for i in range(0, len(real) - 5, 6))
+    want_cars = Counter(tuple(cars[i:i + 4]) for i in range(0, len(cars) - 3, 4))
+    report("OK" if trees == want_trees else "FAIL", "sectors trees3d",
+           f"{trees.total() * 6} values over {files} sectors (expected {len(real)} after lot edits, including positions and crowns)")
+    report("OK" if crowns == len(crown) else "FAIL", "sectors trees3d_crown",
+           f"{crowns} over the sectors (expected {len(crown)} after lot edits)")
+    report("OK" if parked == want_cars else "FAIL", "sectors parked",
+           f"{parked.total() * 4} values over the sectors (expected {len(cars)} after lot edits, including positions)")
     pois = len(index.get("pois", []))
     report("OK" if pois == expected["pois"] else "FAIL", "index pois", f"{pois} (expected {expected['pois']})")
     report("OK" if index.get("graph", {}).get("edges") and index.get("palm") else "FAIL", "index graph, palm",

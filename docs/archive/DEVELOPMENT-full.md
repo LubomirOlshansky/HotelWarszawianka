@@ -5500,17 +5500,27 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
-**Painted surface parking (empty ground PR 3, 2026-12-03)**: `tools/bake_lots.py` reads the staged
-OSM and `centrum.json`'s parked cars. It recreates the original bay rows from each surface lot's
-longest edge and keeps the lots with surviving cars. Protected boxes live in
-`game/data/ground_skip.json`. The bake also checks for overlap with PKiN parking, the Port
-Czerniakowski parking surface, mapped areas and road ribbons. It writes the kept outlines and
-their row frames to `game/map/lots.json`. The monolithic builder reads this file and the sector
-split copies the same records to the streamed builder. `tools/bake_all.sh` refreshes the lots
-after the ground mix. `verify.sh --only=lots` checks the exclusions and confirms that at least
-90% of each lot's parked cars sit within the painted bays. `tools/check_lots.py --osm PATH`
-also checks the smoke fixture against the raw OSM. The first bake keeps 100 of 349 surface lots
-with surviving parked cars. All 1,997 cars within the kept outlines pass the alignment check.
+**Surface parking (empty ground PR 3, 2026-12-03).** `tools/bake_lots.py` reads staged OSM and
+the parked cars in `centrum.json`. It recreates each lot's frame from its longest edge and selects
+lots with surviving cars. It checks `game/data/ground_skip.json`, PKiN parking, the Port Czerniakowski
+parking surface, mapped areas and road ribbons for overlaps. `game/map/lots.json` holds the outlines,
+inner rings, row frames, and surface classes. Asphalt and concrete carry paint, as do lots with no
+surface tag. Gravel and pavers keep their car rows on unpainted surfaces. Each 2.5 × 5 m painted bay
+clears the lot boundaries, active barrier lines, OSM and LoD2 buildings, and scanned trunks by 0.5 m.
+
+The lot bake exempts trunks in mapped green areas, islands and the courtyard proof's beds. It moves
+other trunks deeper than 2 m to the nearest 1.2 m inset when the site is free, with 3 m spacing from
+other trunks. If the site is occupied the trunk goes. Cars with footprints that hit a barrier line
+or a final trunk also go. The lot bake records the source-row edits and fits small soil beds around
+exposed asphalt-edge trunks where they fit. `bake_sectors.py` applies the point edits before assigning
+each car, trunk and crown scale to its sector. The monolithic path and `bake_ao.py` use the same edits.
+`bake_all.sh` refreshes lots before AO so the moved trees and remaining cars cast their contact shadows
+in the right places. `centrum.json` stays the source. `check_map_data.py` checks the effective tree,
+crown and car records over the sectors. `verify.sh --only=lots` checks geometry, surfaces and parked-car
+row alignment, and `tools/check_lots.py --osm PATH` verifies the candidate fixture against raw OSM.
+The reviewed bake selects 100 lots (95 asphalt, 2 gravel, 3 pavers), keeps 2,771 bays and omits 8,379
+candidate slots. It moves 116 trunks, removes 37 trunks and removes 18 parked cars. The split
+contains 269,010 scanned-tree values, 44,835 crown scales and 19,212 parked-car values.
 
 **Parked rows thinned in the pinches (city objects plan item 4, step 8b, 2026-11-15)**: `tools/parked_thin.py`
 is a pass on main's centrum.json (TD-25: stamp `parked_thin: 1`, a second run changes nothing; the last

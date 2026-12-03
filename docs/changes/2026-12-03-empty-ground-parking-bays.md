@@ -1,8 +1,9 @@
-- Surface car parks have painted bays between the parked cars, with plain asphalt aisles and puddles in the rain.
+- Asphalt car parks have whole painted bays that stop short of fences and trees. Gravel and paving-stone lots keep their own surfaces and unpainted parking rows.
 
 ## Backlog
 
 - fixed: parked-car rows on eligible OpenStreetMap surface lots have matching bay markings
+- fixed: parking markings avoid lot edges, fences, buildings and trunks, and misplaced trees move to clear spots near the edges
 
 ## Roadmap
 

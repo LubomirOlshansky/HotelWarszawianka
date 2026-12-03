@@ -80,9 +80,13 @@ const L_TRAMBED := 19.0
 const L_TACTILE := 20.0
 ## Smooth roads loop 7 (F's ChatGPT target, 2026-11-05): a tram track's sleepers on its own bed.
 const L_SLEEPERS := 21.0
-## Surface parking with bay markings in the baked car rows' frame.
+## Asphalt lots and their accepted bays share the ground mesh and asphalt shading.
 const L_LOT := 22.0
+const L_LOT_BAY := 23.0
 const LOTS_FILE := "res://map/lots.json"
+const GROUND_POC_FILE := "res://data/ground_poc.json"
+const BED_HEIGHT := 0.10
+const BED_KERB_WIDTH := 0.12
 
 const Y_GROUND := 0.0
 const Y_AREA := 0.02
@@ -345,6 +349,7 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 		var lots: Variant = JSON.parse_string(FileAccess.get_file_as_string(LOTS_FILE))
 		if lots is Array:
 			data["lots"] = lots
+			_apply_lot_edits(lots)
 	_soft_cars = PackedFloat64Array()
 	_soft_guard = PackedFloat64Array()
 	# v0.8: the landmarks replace whatever LoD2 or OpenStreetMap lump stood in their place.
@@ -364,6 +369,49 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 	if not cars.is_empty():
 		set_meta(&"soft_cars", cars)
 	return data
+
+
+## The diagnostic monolithic build starts from centrum.json. Streamed builds
+## already have these source-row edits applied by tools/bake_sectors.py.
+func _apply_lot_edits(lots: Array) -> void:
+	var tree_edits := {}
+	var car_drops := {}
+	for lot: Dictionary in lots:
+		for edit: Array in lot.get("t", []):
+			tree_edits[int(edit[0])] = edit
+		for row: Variant in lot.get("c", []):
+			car_drops[int(row)] = true
+	if not car_drops.is_empty():
+		var cars: Array = data.get("parked", [])
+		var kept: Array = []
+		for i in range(0, cars.size(), 4):
+			if not car_drops.has(i / 4):
+				kept.append_array(cars.slice(i, i + 4))
+		data["parked"] = kept
+	if not tree_edits.is_empty():
+		var trees: Array = data.get("trees3d", [])
+		var crowns: Array = data.get("trees3d_crown", [])
+		var kinds: Array = data.get("trees3d_kind", [])
+		var kept_trees: Array = []
+		var kept_crowns: Array = []
+		var kept_kinds: Array = []
+		for i in range(0, trees.size(), 6):
+			var row := i / 6
+			var tree := trees.slice(i, i + 6)
+			if tree_edits.has(row):
+				var edit: Array = tree_edits[row]
+				if edit.size() == 1:
+					continue
+				tree[0] = edit[1]
+				tree[1] = edit[2]
+			kept_trees.append_array(tree)
+			if row < crowns.size():
+				kept_crowns.append(crowns[row])
+			if row < kinds.size():
+				kept_kinds.append(kinds[row])
+		data["trees3d"] = kept_trees
+		data["trees3d_crown"] = kept_crowns
+		data["trees3d_kind"] = kept_kinds
 
 
 ## Loop 3c: the streamed city's global part (both city paths): what `build` sets up first,
@@ -699,6 +747,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 		_build_paths(flat)
 		if _flat_cancelled():
 			return
+		_build_ground_details(flat)
 		_build_steps(flat)
 		# The cutting's floor under the tracks' gravel shoulders (0.18): it had their bias, the
 		# same layer at the same height, and the two greys z-fought (F's phone videos, 2026-11-07).
@@ -898,6 +947,7 @@ func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMateria
 	_roof.resize(_roof_nx * _roof_nz)
 	_roof.fill(NO_ROOF)
 	map_grids.clear()
+	_load_ground_details()
 	_load_ao()
 	_load_grounds()
 	_load_water()
@@ -978,7 +1028,7 @@ func ground_mix_at(xz: Vector2) -> Vector2:
 	var x := clampi(floori(coarse.x), 0, _grounds_size.x - 1)
 	var z := clampi(floori(coarse.y), 0, _grounds_size.y - 1)
 	var at := 2 * (z * _grounds_size.x + x)
-	return Vector2(_grounds[at], _grounds[at + 1]) / 255.0
+	return Vector2(0.0 if ground_detail_box.has_point(xz) else _grounds[at], _grounds[at + 1]) / 255.0
 
 
 ## The surface map (tools/bake_water.py): RGBA per 2 m. Loop 3d-2b: kept as an image for the
@@ -1057,8 +1107,18 @@ func _ao_with_ground(ao: Image, start: Vector2i, px: float) -> Image:
 		columns.resize(width)
 		for x in width:
 			columns[x] = 2 * clampi(floori((start.x + x + 0.5) * px / GROUNDS_PX), 0, _grounds_size.x - 1)
+	# Zero the green channel at the fine texel centres. The road mix and both AO
+	# channels keep their original values, including the margins shared by slices.
+	var green_cut := Rect2i()
+	if ground_detail_box.has_area():
+		var grid: Vector4 = map_grids["fine"]
+		var origin := Vector2(grid.x, grid.y) + (Vector2(start) + Vector2(0.5, 0.5)) * px
+		var lo := Vector2i(((ground_detail_box.position - origin) / px).ceil())
+		var hi := Vector2i(((ground_detail_box.end - origin) / px).ceil())
+		green_cut = Rect2i(lo, hi - lo).intersection(Rect2i(0, 0, width, height))
 	for z in height:
 		var ground_row := 0
+		var cut_row := z >= green_cut.position.y and z < green_cut.end.y
 		if has_grounds:
 			var coarse_z := clampi(floori((start.y + z + 0.5) * px / GROUNDS_PX), 0, _grounds_size.y - 1)
 			ground_row = 2 * coarse_z * _grounds_size.x
@@ -1068,7 +1128,8 @@ func _ao_with_ground(ao: Image, start: Vector2i, px: float) -> Image:
 			rgba[at + 1] = rg[(at >> 1) + 1]
 			if has_grounds:
 				var coarse_at := ground_row + columns[x]
-				rgba[at + 2] = _grounds[coarse_at]
+				if not cut_row or x < green_cut.position.x or x >= green_cut.end.x:
+					rgba[at + 2] = _grounds[coarse_at]
 				rgba[at + 3] = _grounds[coarse_at + 1]
 	return Image.create_from_data(width, height, false, Image.FORMAT_RGBA8, rgba)
 
@@ -1540,13 +1601,14 @@ func _drive_level(x: float, z: float, near_y: float) -> float:
 
 
 ## Loop 3b-2: kerbs you feel. The raised ground at street level: traffic islands and grass
-## medians (KERB_UP over the road), and the kerb lines (the bake's kerbs and the islands'
-## outlines), in RAISE_CELL cells; stored in the scene so the prebuilt city has them too.
-## drive_height lifts the car onto an island or a median; the car (car.gd kerb_feel) loses a
+## medians and traced lawn pads, and the kerb lines, in RAISE_CELL cells.
+## Stored in the scene so the prebuilt city has them too. drive_height lifts the car
+## onto a raised surface; the car (car.gd kerb_feel) loses a
 ## little speed with a bounce when it hops a kerb line and rolls slower on the raised ground.
 ## Traffic keeps to its lanes (lane_graph heights) and never feels them.
 const RAISE_CELL := 8.0
 @export_storage var _raise_polys: Array[PackedVector2Array] = []
+@export_storage var _raise_heights := PackedFloat32Array()
 @export_storage var _raise_cells := {}
 @export_storage var _kerb_segs := PackedVector2Array()
 @export_storage var _kerb_cells := {}
@@ -1554,6 +1616,7 @@ const RAISE_CELL := 8.0
 
 func _index_raised() -> void:
 	_raise_polys.clear()
+	_raise_heights.clear()
 	_raise_cells.clear()
 	_kerb_segs.clear()
 	_kerb_cells.clear()
@@ -1568,11 +1631,15 @@ func _index_raised() -> void:
 		for i in range(0, s4.size() - 7, 4):
 			raised.append(PackedVector2Array([Vector2(s4[i], s4[i + 1]), Vector2(s4[i + 2], s4[i + 3]),
 					Vector2(s4[i + 6], s4[i + 7]), Vector2(s4[i + 4], s4[i + 5])]))
-	for poly in raised:
+	var roadside_count := raised.size()
+	raised.append_array(_ground_beds)
+	for i in raised.size():
+		var poly := raised[i]
 		if poly.size() < 3:
 			continue
 		var id := _raise_polys.size()
 		_raise_polys.append(poly)
+		_raise_heights.append(KERB_UP if i < roadside_count else BED_HEIGHT)
 		var box := Rect2(poly[0], Vector2.ZERO)
 		for q in poly:
 			box = box.expand(q)
@@ -1587,7 +1654,8 @@ func _index_raised() -> void:
 		_add_kerb_line(ring)
 	for k in data.get("kerbs", []):
 		if int(k.get("dk", -1)) < 0:
-			_add_kerb_line(_pts(k["p"]))
+			for line in _road_kerb_runs(_pts(k["p"])):
+				_add_kerb_line(line)
 
 
 func _add_kerb_line(poly: PackedVector2Array) -> void:
@@ -1609,13 +1677,12 @@ func _add_kerb_line(poly: PackedVector2Array) -> void:
 				_kerb_cells[key] = list
 
 
-## Loop 3b-2: how far the ground at (x, z) stands over the road at street level: KERB_UP on an
-## island or a grass median, else 0.
+## The amount a raised surface stands above the road at (x, z).
 func raise_at(x: float, z: float) -> float:
 	var p := Vector2(x, z)
 	for id: int in _raise_cells.get(Vector2i(floori(x / RAISE_CELL), floori(z / RAISE_CELL)), PackedInt32Array()):
 		if Geometry2D.is_point_in_polygon(p, _raise_polys[id]):
-			return KERB_UP
+			return _raise_heights[id] if id < _raise_heights.size() else KERB_UP
 	return 0.0
 
 
@@ -7527,22 +7594,221 @@ func _build_areas(st) -> void:
 			var green_y: float = GREEN_Y.get(k, 0.005)
 			var y := Y_AREA + (green_y if group == "green" else 0.0) + (0.01 if group == "water" else 0.0)
 			_layer = L_GREEN if group == "green" else (L_WATER if group == "water" else L_PLAZA)
-			_fill_on_grid(st, _pts(a["p"]), y, COL[k])
+			var poly := _pts(a["p"])
+			if group == "green" and ground_detail_box.has_area():
+				for piece in _outside_ground_details(poly):
+					_fill_on_grid(st, piece, y, COL[k])
+			else:
+				_fill_on_grid(st, poly, y, COL[k])
 	_layer = L_GROUND
 
 
-## The lot bake checks each full outline against the city's mapped surfaces before the split.
-## Use its common row origin in every sector so a bay crossing the seam keeps its paint phase.
+## The lot bake supplies the whole bays that passed clearance checks. The fill
+## and bay polygons use the same ground triangles in either sector at a seam.
 func _build_lots(st) -> void:
-	_layer = L_LOT
 	for lot: Dictionary in data.get("lots", []):
 		if _cancelled():
 			break
 		_axis = Vector2(lot["u"][0], lot["u"][1])
-		_axis_origin = Vector2(lot["o"][0], lot["o"][1])
-		_fill_on_grid(st, _pts(lot["p"]), Y_AREA + 0.003, COL["road_minor"])
+		var origin := Vector2(lot["o"][0], lot["o"][1])
+		_axis_origin = origin
+		var surface: String = lot.get("s", "asphalt")
+		var colour := Color("#4f535a")
+		_layer = L_LOT
+		match surface:
+			"gravel":
+				_layer = L_GRAVEL
+				colour = Color("#b9b2a3")
+			"pavers":
+				_layer = L_FOOT
+				colour = Color("#99958f")
+		var outline := _pts(lot["p"])
+		var holes: Array = []
+		for ring: Array in lot.get("h", []):
+			var hole := _pts(ring)
+			holes.append([_ground_outline_bounds(hole), hole])
+		for piece in _cut_out(outline, holes):
+			_fill_on_grid(st, piece, Y_AREA + 0.003, colour)
+		if surface != "asphalt":
+			continue
+		var bays: Array = lot.get("b", [])
+		var across := Vector2(-_axis.y, _axis.x)
+		_layer = L_LOT_BAY
+		for i in range(0, bays.size() - 1, 2):
+			var row := int(bays[i + 1])
+			_axis_origin = origin + _axis * float(bays[i] * 2.5) + across * float((row / 2) * 16 + (row % 2) * 5)
+			var a := _axis_origin
+			var b := a + _axis * 2.5
+			var depth := across * 5.0
+			_fill_on_grid(st, PackedVector2Array([a, b, b + depth, a + depth]), Y_AREA + 0.004, colour)
+		_layer = L_DIRT
+		for bed: Array in lot.get("g", []):
+			var centre := Vector2(bed[0], bed[1])
+			var ring := PackedVector2Array()
+			for i in 8:
+				ring.append(centre + Vector2.from_angle(TAU * i / 8.0) * float(bed[2]))
+			_fill_on_grid(st, ring, Y_AREA + 0.005, Color("#797260"))
 	_axis = Vector2.ZERO
 	_axis_origin = Vector2.ZERO
+	_layer = L_GROUND
+
+
+## Hand-traced courtyard surfaces, shared by streaming builds and the city bake.
+var ground_detail_box := Rect2()
+var _ground_beds: Array[PackedVector2Array] = []
+var _ground_walks: Array[Dictionary] = []
+var _ground_entries: Array[PackedVector2Array] = []
+
+
+func _load_ground_details() -> void:
+	ground_detail_box = Rect2()
+	_ground_beds.clear()
+	_ground_walks.clear()
+	_ground_entries.clear()
+	if not FileAccess.file_exists(GROUND_POC_FILE):
+		return
+	var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(GROUND_POC_FILE))
+	if not doc is Dictionary or not doc.get("box") is Array or doc["box"].size() != 4:
+		push_warning("map: invalid ground_poc.json box")
+		return
+	var box: Array = doc["box"]
+	ground_detail_box = Rect2(box[0], box[1], box[2] - box[0], box[3] - box[1])
+	if not ground_detail_box.has_area():
+		push_warning("map: empty ground_poc.json box")
+		return
+	for bed: Array in doc.get("beds", []):
+		var poly := _ground_detail_points(bed)
+		if poly.size() >= 3:
+			_ground_beds.append(poly)
+	for walk: Dictionary in doc.get("walks", []):
+		var line := _ground_detail_points(walk["p"])
+		if line.size() >= 2 and float(walk["w"]) > 0.0:
+			_ground_walks.append({"p": line, "w": float(walk["w"])})
+	for entry: Dictionary in doc.get("entries", []):
+		var p := Vector2(entry["p"][0], entry["p"][1])
+		var dir := Vector2(entry["dir"][0], entry["dir"][1]).normalized()
+		var width := float(entry["w"])
+		if dir == Vector2.ZERO or width <= 0.0:
+			continue
+		var side := Vector2(-dir.y, dir.x) * width * 0.5
+		# The point is on the street edge and the heading points into the lot. Lap
+		# onto the road by 1.5 m and run past the footway to meet the lot's asphalt.
+		var a := p - dir * 1.5
+		var b := p + dir * (width * 1.5)
+		var apron := PackedVector2Array([a + side, b + side, b - side, a - side])
+		_ground_entries.append_array(Geometry2D.intersect_polygons(apron, _rect_polygon(ground_detail_box)))
+
+
+static func _ground_detail_points(pairs: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for pair: Array in pairs:
+		out.append(Vector2(pair[0], pair[1]))
+	return out
+
+
+static func _rect_polygon(rect: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y),
+			rect.end, Vector2(rect.position.x, rect.end.y)])
+
+
+static func _ground_outline_bounds(poly: PackedVector2Array) -> Rect2:
+	var box := Rect2(poly[0], Vector2.ZERO)
+	for p in poly:
+		box = box.expand(p)
+	return box
+
+
+## Clip mapped green to the four strips outside the box. A large park can
+## surround the box, so directly subtracting it could give a ring with a hole.
+func _outside_ground_details(poly: PackedVector2Array) -> Array[PackedVector2Array]:
+	if poly.size() < 3:
+		return []
+	var box := _ground_outline_bounds(poly)
+	var cut := box.intersection(ground_detail_box)
+	if not cut.has_area():
+		return [poly]
+	var out: Array[PackedVector2Array] = []
+	for strip: Rect2 in [
+		Rect2(box.position, Vector2(cut.position.x - box.position.x, box.size.y)),
+		Rect2(Vector2(cut.end.x, box.position.y), Vector2(box.end.x - cut.end.x, box.size.y)),
+		Rect2(Vector2(cut.position.x, box.position.y), Vector2(cut.size.x, cut.position.y - box.position.y)),
+		Rect2(Vector2(cut.position.x, cut.end.y), Vector2(cut.size.x, box.end.y - cut.end.y)),
+	]:
+		if strip.has_area():
+			out.append_array(Geometry2D.intersect_polygons(poly, _rect_polygon(strip)))
+	return out
+
+
+## A far proxy samples the same beds as the full-detail ground.
+func traced_bed_at(p: Vector2) -> bool:
+	for bed in _ground_beds:
+		if Geometry2D.is_point_in_polygon(p, bed):
+			return true
+	return false
+
+
+## The same gap trims the drawn kerb and the kerb-feel index.
+func _road_kerb_runs(line: PackedVector2Array) -> Array[PackedVector2Array]:
+	if line.size() < 2:
+		return []
+	var runs: Array[PackedVector2Array] = [line]
+	if _ground_entries.is_empty():
+		return runs
+	var box := _ground_outline_bounds(line).grow(0.01)
+	if not ground_detail_box.intersects(box):
+		return runs
+	for entry in _ground_entries:
+		if not _ground_outline_bounds(entry).intersects(box):
+			continue
+		var keep: Array[PackedVector2Array] = []
+		for run in runs:
+			keep.append_array(Geometry2D.clip_polyline_with_polygon(run, entry))
+		runs = keep
+	return runs
+
+
+func _build_ground_details(st) -> void:
+	if not ground_detail_box.has_area() or (_in_sector and not _sector_rect.intersects(ground_detail_box)):
+		return
+	var covered := _cover_on
+	var bias := _drape_bias
+	_cover_on = false
+	_drape_bias = 0.112
+	_layer = L_FOOT
+	for walk in _ground_walks:
+		_strip(st, walk["p"], walk["w"], Y_PATH + 0.006, Color("#e9e6dc"))
+	_drape_bias = 0.182
+	_layer = L_GREEN
+	for bed in _ground_beds:
+		_fill_on_grid(st, bed, BED_HEIGHT, COL["park"])
+	_drape_bias = 0.204
+	_layer = L_ISLAND
+	for bed in _ground_beds:
+		var ring := PackedVector2Array(bed)
+		ring.append(bed[0])
+		var inside := _inside_sign(bed)
+		_band(st, ring, inside, 0.0, BED_KERB_WIDTH, BED_KERB_TOP, BED_HEIGHT)
+		for i in ring.size() - 1:
+			var dir := (ring[i + 1] - ring[i]).normalized()
+			_draped_wall(st, ring[i], ring[i + 1], 0.0, BED_HEIGHT,
+					Vector2(dir.y, -dir.x) * inside, KERB_FACE, BAND_PIECE)
+	_drape_bias = 0.292
+	_layer = L_ROAD
+	for entry in _ground_entries:
+		var pieces: Array[PackedVector2Array] = [entry]
+		# Lap up to the lot boundary so the apron cannot cover the existing paint.
+		for lot: Dictionary in data.get("lots", []):
+			var outline := _pts(lot["p"])
+			if not _ground_outline_bounds(outline).intersects(_ground_outline_bounds(entry)):
+				continue
+			var keep: Array[PackedVector2Array] = []
+			for piece in pieces:
+				keep.append_array(Geometry2D.clip_polygons(piece, outline))
+			pieces = keep
+		for piece in pieces:
+			_fill_on_grid(st, piece, Y_ROAD - 0.003, COL["road"])
+	_cover_on = covered
+	_drape_bias = bias
 	_layer = L_GROUND
 
 
@@ -8505,6 +8771,7 @@ const KERB_UP := 0.14
 const KERB_W := 0.3
 const KERB_TOP := Color("#b9b6ae")
 const KERB_FACE := Color("#8d8a83")
+const BED_KERB_TOP := Color("#d0ccc1")
 
 
 ## Traffic islands, raised to kerb height (their kerb comes with the kerbs).
@@ -8571,7 +8838,9 @@ func _build_kerbs(st) -> void:
 	# Baked edges: the outside (pavement, median) is on the line's right.
 	for k in data.get("kerbs", []):
 		_dk = int(k.get("dk", -1))
-		_kerb(st, _pts(k["p"]), 1.0)
+		var line := _pts(k["p"])
+		for run in _road_kerb_runs(line) if _dk < 0 else [line]:
+			_kerb(st, run, 1.0)
 	# Islands: kerbed all round, the face looking out at the road.
 	for a in data.get("islands", []):
 		_dk = int(a.get("dk", -1))
@@ -8624,8 +8893,8 @@ func _kerb(st, poly: PackedVector2Array, side: float) -> void:
 
 ## A vertical face laid along the surface from a to b, between heights y0 and y1 above
 ## it, looking towards `facing` (so it shows from that side only).
-func _draped_wall(st, a: Vector2, b: Vector2, y0: float, y1: float, facing: Vector2, col: Color) -> void:
-	var n := maxi(1, ceili(a.distance_to(b) / 10.0))
+func _draped_wall(st, a: Vector2, b: Vector2, y0: float, y1: float, facing: Vector2, col: Color, span := 10.0) -> void:
+	var n := maxi(1, ceili(a.distance_to(b) / span))
 	var normal := Vector3(facing.x, 0.0, facing.y).normalized()
 	for k in n:
 		var p := a.lerp(b, float(k) / n)
