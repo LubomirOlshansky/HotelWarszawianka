@@ -935,6 +935,12 @@ const INFO := {
 	"szpital_praski": ["Szpital Praski – Budynek A",
 			"Łukowy gmach Szpitala Praskiego przy alei Solidarności.",
 			"The curved Praski Hospital building on Aleja Solidarności."],
+	"pracownia_sztuk": ["Pracownia Sztuk Plastycznych",
+			"Dawna pracownia przy Finlandzkiej 10, dziś biurowiec na Saskiej Kępie.",
+			"The former studio at Finlandzka 10, now offices in Saska Kępa."],
+	"usc_praga": ["Urząd Stanu Cywilnego Praga-Północ",
+			"Dawna Komora Wodna z zielonym dachem i Posejdonem nad wejściem.",
+			"The old Water Chamber with Poseidon above the entrance."],
 	"targowa33a": ["Pasaż Handlowy Targowa 33A",
 			"Dwukondygnacyjny pasaż handlowy w głębi kwartału przy Targowej.",
 			"A low two-storey trade podium tucked inside the Targowa block."],
@@ -1780,6 +1786,8 @@ func _find_sites() -> void:
 	_find_manufaktura_praska()
 	_find_na_okrzei()
 	_find_port_praski()
+	_add_site("pracownia_sztuk", [_landmark("Pracownia Sztuk Plastycznych")])
+	_add_site("usc_praga", [_landmark("Urząd Stanu Cywilnego Warszawa Praga-Północ")])
 	_find_kosciuszkowcy()
 	# Stacja Filtrów (F, 2026-11-06): the water tower and Starynkiewicz's bust.
 	_add_site("filtry", [_circle(FT_C, FT_R + 1.0, 28)])
@@ -2590,6 +2598,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_symfonia(s)
 			"stacja_dializ":
 				_build_stacja_dializ(s)
+			"pracownia_sztuk":
+				_build_pracownia_sztuk(s)
+			"usc_praga":
+				_build_usc_praga(s)
 			"targowa33a":
 				_build_targowa33a(s)
 			"rainbow_center":

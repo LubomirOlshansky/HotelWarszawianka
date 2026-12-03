@@ -47,6 +47,8 @@ const BUDGET := {
 		"rez_symfonia": 2900,
 		"symfonia": 1300,
 		"stacja_dializ": 1450,
+		"pracownia_sztuk": 740,
+		"usc_praga": 1290,
 		"architektura": 2800,
 		"inz_srodowiska": 2400,
 		"krakowiacy": 1450,
@@ -482,6 +484,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_symfonia(s)
 		"stacja_dializ":
 			marks._build_stacja_dializ(s)
+		"pracownia_sztuk":
+			marks._build_pracownia_sztuk(s)
+		"usc_praga":
+			marks._build_usc_praga(s)
 		"krakowiacy":
 			marks._build_krakowiacy(s)
 		"dom_oficerski":

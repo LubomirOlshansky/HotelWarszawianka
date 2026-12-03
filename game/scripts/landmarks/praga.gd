@@ -4156,3 +4156,259 @@ func _dializ_wing_fronts(outline: PackedVector2Array, ring: PackedVector2Array,
 				DIALIZ_GLASS, Bars.MULLION, true)
 		kit_panes(cols, [_g + 0.46], 0.91, 0.65, DIALIZ_GLASS, 0.05, false)
 		kit_shade(0.05, width - 0.05, _g + 6.64, 0.12, DIALIZ_WALL)
+# --- Pracownia Sztuk Plastycznych (docs/landmarks/specs/pracownia_sztuk.md) --------------------
+
+const PSP_ORIGIN := Vector2(1792.1, -346.0)
+const PSP_WALL := Color("#dfdfd8")
+const PSP_DECK := Color("#666e7b")
+const PSP_HIP := Color("#596474")
+const PSP_ACCENT := Color("#4b5055")
+const PSP_FRAME := Color("#23282e")
+const PSP_GLASS := Color("#536876")
+
+
+## The tall Finlandzka block and its lower garden wing share a footprint and roof datum.
+func _build_pracownia_sztuk(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(PSP_ORIGIN, PSP_ORIGIN + Vector2.RIGHT)
+	var office := _lpoly([[0, 0], [12.3, 0], [12.3, -3.9], [21.5, -3.9],
+		[21.5, 0], [28.6, 0], [28.6, 13.4], [0, 13.4]])
+	var footprint := _lpoly([[0, 0], [12.3, 0], [12.3, -3.9], [21.5, -3.9],
+		[21.5, 0], [28.6, 0], [28.6, -6.7], [31.8, -6.7], [39.0, -3.0],
+		[39.1, 19.3], [26.7, 19.3], [26.7, 13.4], [0, 13.4]])
+	var wing_deck := _lpoly([[28.6, -6.7], [31.8, -6.7], [39.0, -3.0],
+		[39.1, 19.3], [26.7, 19.3], [26.7, 13.4], [28.6, 13.4]])
+	var wing_y := _g + 6.8
+	var office_y := _g + 18.5
+	var foot := _g - 0.65
+	# Emit the full-height face first so the shared wall cutter leaves its surface continuous.
+	_prism(office, foot, office_y, PSP_WALL, PSP_DECK)
+	_prism(footprint, foot, wing_y, PSP_WALL, Color.TRANSPARENT)
+	_cap(wing_deck, wing_y, PSP_DECK)
+	_lbox(16.9, -1.05, 3.6, 2.25, office_y, _g + 20.55, PSP_WALL, M_STONE, PSP_DECK)
+	_prism(_rect(18.5, 6.8, 6.5, 5.3), office_y, _g + 21.4, PSP_HIP.darkened(0.12),
+			Color.TRANSPARENT)
+	_hip(18.5, 6.8, 6.5, 5.3, _g + 21.4, 1.0, PSP_HIP)
+	_lbox(8.9, 6.8, 3.0, 4.8, office_y, _g + 18.9, Color("#656366"))
+	for at: Vector2 in [Vector2(33.1, 0.1), Vector2(36.9, 2.1), Vector2(32.8, 6.1),
+			Vector2(36.6, 9.5), Vector2(32.7, 13.1)]:
+		_lbox(at.x, at.y, 0.72, 0.52, wing_y, wing_y + 0.28, PSP_WALL, M_STONE, Color("#b7c3c8"))
+	_psp_finlandzka(office)
+	_psp_office_faces(office)
+	_psp_garden_faces(wing_deck)
+	_collide(footprint)
+
+
+## Four office floors read as two pairs above the recessed street entrance.
+func _psp_finlandzka(office: PackedVector2Array) -> void:
+	var width := kit_front_out(office[0], office[7], Vector2.LEFT)
+	kit_night("office_rows", 18.5)
+	var fields := kit_rhythm(0.55, width - 0.55, [1.2, -0.4, 1.2])
+	for u: float in fields:
+		for pair: Vector2 in [Vector2(3.85, 10.8), Vector2(11.11, 18.12)]:
+			# A pair of lights is one office bay, with a dark mullion across its shared glass.
+			kit_curtain(u - 2.35, u + 2.35, _g + pair.x, _g + pair.y, 4.7, 3.5,
+					PSP_GLASS.darkened(0.12), PSP_ACCENT.darkened(0.17), PSP_FRAME)
+			kit_face(0.08)
+			kit_lesenes(u - 0.05, u + 0.05, _g + pair.x, _g + pair.y, 1, PSP_FRAME, 0.10)
+			kit_face(0.0)
+	kit_ledge(0.05, width - 0.05, _g + 10.84, 0.24, PSP_WALL, 0.13)
+	kit_lesenes(width * 0.5 - 0.24, width * 0.5 + 0.24, _g + 3.88, _g + 10.74, 1, PSP_ACCENT, 0.48)
+	kit_lesenes(width * 0.5 - 0.24, width * 0.5 + 0.24, _g + 11.15, _g + 18.07, 1, PSP_ACCENT, 0.48)
+	kit_ledge(0.12, width - 0.12, _g - 0.18, 0.37, PSP_ACCENT, 0.10)
+	var door := fields[1]
+	kit_shopfront(fields[0], _g + 0.20, _g + 2.94, 2.30, PSP_FRAME, PSP_GLASS, PSP_ACCENT)
+	kit_lobby(door - 1.22, door + 1.22, 2.90, Color("#96826d"))
+	kit_face(0.16)
+	kit_lesenes(door - 1.48, door + 1.48, _g + 0.10, _g + 2.98, 3, PSP_FRAME, 0.16)
+	kit_face(0.0)
+	kit_canopy(door, _g + 3.02, 1.88, 1.04, PSP_ACCENT, PSP_WALL)
+
+
+## Four punched bays on the driveway, a narrow corner slit and a sheltered return.
+func _psp_office_faces(office: PackedVector2Array) -> void:
+	var width := kit_front_out(office[7], office[6], Vector2.DOWN)
+	kit_night("office_rows", 18.5)
+	var bays := kit_rhythm(1.0, width - 0.8, [-0.7, 1, 1, 1, 1])
+	kit_casements(bays, [_g + 0.63, _g + 4.48, _g + 8.11, _g + 11.79, _g + 15.45],
+			2.38, 1.29, PSP_FRAME, PSP_GLASS, Bars.MULLION, true, Color.TRANSPARENT,
+			[Vector2i(3, 0)])
+	kit_casements([2.92], [_g + 0.48, _g + 4.48], 2.10, 0.48, PSP_FRAME, PSP_GLASS, Bars.NONE, false)
+	kit_shade(0.08, width - 0.08, _g + 10.96, 0.12, PSP_WALL)
+	kit_shade(0.08, width - 0.08, _g + 18.41, 0.20, PSP_WALL)
+
+	width = kit_front_out(office[1], office[0], Vector2.UP)
+	kit_night("office_rows", 18.5)
+	bays = kit_rhythm(0.56, width - 0.56, [-1.65, 1.0, -0.55])
+	kit_casements(bays, [_g + 4.48, _g + 8.11, _g + 11.79, _g + 15.45],
+			2.25, 0.96, PSP_FRAME, PSP_GLASS, Bars.MULLION, false)
+	kit_front_out(office[5], office[6], Vector2.RIGHT)
+	kit_lesenes(6.12, 6.36, _g + 6.82, _g + 12.72, 1, PSP_ACCENT, 0.17)
+	kit_lesenes(6.48, 6.72, _g + 12.72, _g + 18.45, 1, PSP_ACCENT, 0.17)
+
+
+## The wing is mostly opaque at its garden end, with two lights in the stack by the tall block.
+func _psp_garden_faces(deck: PackedVector2Array) -> void:
+	var width := kit_front_out(deck[4], deck[3], Vector2.DOWN)
+	kit_night("office_rows", 6.8)
+	var bays := kit_rhythm(0.35, width - 0.45, [1.0, -2.55])
+	kit_casements(bays, [_g + 0.88, _g + 3.84], 1.82, 0.79, PSP_FRAME, PSP_GLASS, Bars.MULLION, false)
+	kit_shade(0.10, width - 0.10, _g + 6.74, 0.20, PSP_WALL)
+	width = kit_front_out(deck[2], deck[3], Vector2.RIGHT)
+	kit_night("office_rows", 6.8)
+	kit_panes(kit_rhythm(0.4, width - 0.4, [-1, 1, 1, -2, 1, 1, -1]),
+			[_g + 1.0, _g + 3.94], 1.46, 1.56, PSP_GLASS)
+
+
+# --- Komora Wodna (docs/landmarks/specs/usc_praga.md) -----------------------------------------
+
+const USC_ORIGIN := Vector2(235.8, -1636.5)
+const USC_AXIS := Vector2(0.8255, -0.5645)
+const USC_WALL := Color("#ddd6c6")
+const USC_DECK := Color("#67686b")
+const USC_COPPER := Color("#78956d")
+const USC_BASE := Color("#908370")
+const USC_FRAME := Color("#514238")
+const USC_GLASS := Color("#4b5354")
+const USC_AMBER := Color("#d78b46")
+
+
+## The taller gabled hall projects beyond the two flat-roofed colonnades.
+func _build_usc_praga(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	kit_front(USC_ORIGIN, USC_ORIGIN + USC_AXIS)
+	var street_mid := _w(25.975, 9.8)
+	_g = map.terrain_height(street_mid.x, street_mid.y)
+	_mode = M_STONE
+	var backing := _lpoly([[0, 0], [16.4, 0], [16.4, -6.24], [35.55, -6.24],
+		[35.55, 0], [52.05, 0], [52.05, 6.5], [35.55, 6.5], [35.55, 9.8],
+		[16.4, 9.8], [16.4, 6.5], [0, 6.5]])
+	var roofline := _lpoly([[0, 0], [16.4, 0], [16.4, -6.24], [35.55, -6.24],
+		[35.55, 0], [52.05, 0], [52.05, 9.2], [35.55, 9.2], [35.55, 9.8],
+		[16.4, 9.8], [16.4, 8.9], [0, 8.9]])
+	var soffit_y := _g + 5.85
+	var deck_y := _g + 7.0
+	var eave_y := _g + 9.4
+	var foot := minf(_g, _ground_under(outline)) - 0.65
+	var hall := _lrect(Rect2(16.4, -6.24, 19.15, 16.04))
+	_prism(hall, foot, eave_y, USC_WALL, Color.TRANSPARENT)
+	_prism(backing, foot, soffit_y, USC_WALL, Color.TRANSPARENT)
+	_prism(roofline, soffit_y, deck_y, USC_WALL, Color.TRANSPARENT)
+	_soffit(_lrect(Rect2(0.0, 6.5, 16.4, 2.4)), soffit_y, USC_WALL)
+	_soffit(_lrect(Rect2(35.55, 6.5, 16.5, 2.7)), soffit_y, USC_WALL)
+
+	var west_deck := _lpoly([[16.4, 0], [0, 0], [0, 8.9], [16.4, 8.9]])
+	var east_deck := _lpoly([[35.55, 9.2], [52.05, 9.2], [52.05, 0], [35.55, 0]])
+	for deck: PackedVector2Array in [west_deck, east_deck]:
+		_cap(deck, deck_y, USC_DECK)
+		# Three free sides. The fourth meets the higher hall.
+		for i in range(3):
+			var a := deck[i]
+			var b := deck[i + 1]
+			_wall(a, b, deck_y, deck_y + 0.32, _out(deck, a, b), USC_WALL)
+	for start: float in [0.0, 35.55]:
+		for i in 5:
+			kit_chimney(start + 2.72 + 2.72 * i, 4.3, deck_y, 0.58, USC_DECK.lightened(0.12), 1.05)
+
+	var depth := kit_front(_w(25.975, -6.24), street_mid)
+	_gable(depth, 0.0, 0.0, 9.575, eave_y, 3.8, USC_WALL, USC_COPPER)
+	_usc_entrance_hall(hall)
+	_usc_wings(soffit_y)
+	_usc_courtyard(hall)
+	_collide(backing)
+
+
+## Three tall arches between masonry piers, with a shallow entrance stair.
+func _usc_entrance_hall(hall: PackedVector2Array) -> void:
+	var width := kit_front_out(hall[3], hall[2], (hall[3] - hall[0]).normalized())
+	kit_night("public_dark", 9.4)
+	var axes := kit_rhythm(0.24, width - 0.24, [-0.35, 1, 1, 1, -0.35])
+	var trim := USC_WALL.lightened(0.10)
+	_kbox(0.55, width - 0.55, -0.04, 0.92, _g - 0.34, _g + 0.20, USC_BASE)
+	_kbox(0.65, width - 0.65, -0.07, 0.53, _g + 0.20, _g + 0.37, USC_BASE.lightened(0.09))
+	for u: float in axes:
+		kit_gateway(u, _g + 0.38, 4.87, 1.81, trim)
+		_kquad(u - 1.11, u + 1.11, _g + 0.39, _g + 3.62, 0.13, USC_FRAME)
+		kit_panes([u], [_g + 0.47], 1.98, 3.05, USC_GLASS.darkened(0.32), 0.17, false)
+		kit_face(0.19)
+		kit_lesenes(u - 0.06, u + 0.06, _g + 0.40, _g + 3.61, 1, USC_FRAME, 0.12)
+		kit_face(0.0)
+		for side: float in [-1.0, 1.0]:
+			var c := u + side * 1.57
+			kit_face(0.10)
+			kit_lesenes(c - 0.21, c + 0.21, _g + 0.40, _g + 5.24, 1, trim, 0.42)
+			kit_ledge(c - 0.36, c + 0.36, _g + 5.16, 0.21, trim, 0.24)
+		kit_face(0.0)
+	kit_ledge(0.0, width, _g + 9.14, 0.24, trim, 0.23)
+	kit_shade(0.10, width - 0.10, _g + 9.14, 0.17, USC_WALL)
+	_usc_relief(width * 0.5)
+
+
+## Low-relief silhouette of the chariot, Poseidon and the paired sea horses.
+func _usc_relief(mid: float) -> void:
+	var y := _g + 10.05
+	var stone := USC_WALL.darkened(0.14)
+	var lit := USC_WALL.lightened(0.11)
+	_kquad(mid - 0.72, mid + 0.92, y, y + 0.38, 0.05, stone)
+	_kquad(mid - 0.24, mid + 0.22, y + 0.32, y + 1.30, 0.09, lit)
+	_kquad(mid + 0.30, mid + 0.38, y + 0.53, y + 1.66, 0.09, stone)
+	_kquad(mid + 0.13, mid + 0.55, y + 1.54, y + 1.62, 0.13, stone)
+	for side: float in [-1.0, 1.0]:
+		_ktri(mid + side * 0.85, y + 0.08, mid + side * 3.6, y + 0.19,
+				mid + side * 1.92, y + 0.69, 0.09, stone)
+		_ktri(mid + side * 1.55, y + 0.43, mid + side * 2.87, y + 0.85,
+				mid + side * 2.37, y + 1.07, 0.13, lit)
+		_ktri(mid + side * 2.34, y + 0.83, mid + side * 3.05, y + 1.04,
+				mid + side * 2.64, y + 1.36, 0.09, stone)
+		_ktri(mid + side * 2.80, y - 0.02, mid + side * 5.1, y + 0.04,
+				mid + side * 3.79, y + 0.35, 0.05, lit)
+
+
+## Independent open galleries and the amber fixtures inside their overhangs.
+func _usc_wings(soffit_y: float) -> void:
+	kit_front(USC_ORIGIN, USC_ORIGIN + USC_AXIS)
+	kit_night("public_dark", 7.0)
+	for i in 2:
+		var start := 0.0 if i == 0 else 35.55
+		var end := 16.4 if i == 0 else 52.05
+		var edge := 8.9 if i == 0 else 9.2
+		kit_face(edge)
+		kit_ledge(start + 0.03, end - 0.03, _g + 6.58, 0.24, USC_WALL.lightened(0.10), 0.16)
+		_kbox(start + 0.06, end - 0.06, 6.46, edge - 0.01, _g - 0.58, _g + 0.30, USC_BASE)
+		kit_colonnade(start + 0.82, end - 0.82, 6, edge - 0.72, _g + 0.30, soffit_y, USC_WALL, 0.36)
+		kit_face(6.5)
+		for u: float in kit_rhythm(start, end, [-0.28, 1, 1, 1, 1, 1, -0.28]):
+			kit_gateway(u, _g + 0.72, 2.43, 0.70, USC_WALL.darkened(0.06))
+			kit_panes([u], [_g + 0.81], 1.13, 2.24, USC_GLASS, 0.10, false)
+			# The light falls onto a small patch of the backing stone beneath the soffit.
+			_kquad(u - 0.44, u + 0.44, _g + 4.57, _g + 5.00, 6.54, USC_WALL, M_STONE + FLOOD_WARM)
+			kit_edge_line(Vector2(u - 0.23, _g + 4.98), Vector2(u + 0.23, _g + 4.98), USC_AMBER, 0.10)
+
+	var width := kit_front_out(USC_ORIGIN, USC_ORIGIN + Vector2(-USC_AXIS.y, USC_AXIS.x) * 6.5, -USC_AXIS)
+	var niche := kit_rhythm(0.16, width - 0.16, [-0.55, 1, -0.55])[0]
+	kit_gateway(niche, _g + 0.22, 2.80, 0.82, USC_WALL.darkened(0.10))
+	_kquad(niche - 0.43, niche + 0.43, _g + 3.88, _g + 4.28, 0.07, USC_WALL, M_STONE + FLOOD_WARM)
+	kit_edge_line(Vector2(niche - 0.26, _g + 4.21), Vector2(niche + 0.26, _g + 4.21), USC_AMBER, 0.12)
+
+
+## A quieter two-storey rear gable and simple river-side wing windows.
+func _usc_courtyard(hall: PackedVector2Array) -> void:
+	var width := kit_front_out(hall[0], hall[1], (hall[0] - hall[3]).normalized())
+	kit_night("public_dark", 9.4)
+	var bays := kit_rhythm(1.25, width - 1.25, [1, 1, 1, 1, 1])
+	kit_panes(bays, [_g + 0.98], 1.26, 2.13, USC_GLASS, 0.05, false)
+	for u: float in bays:
+		kit_tenement_window(u, _g + 5.18, 2.14, 0.67, USC_FRAME, USC_WALL.lightened(0.08),
+				Head.HOOD, USC_GLASS, Bars.TEE)
+	kit_ledge(0.07, width - 0.07, _g + 4.28, 0.20, USC_WALL.darkened(0.16), 0.14)
+	kit_ledge(0.01, width - 0.01, _g + 9.14, 0.20, USC_WALL, 0.16)
+
+	var rear_normal := Vector2(USC_AXIS.y, -USC_AXIS.x)
+	for start: float in [0.0, 35.55]:
+		var corner := USC_ORIGIN + USC_AXIS * start
+		width = kit_front_out(corner, corner + USC_AXIS * 16.4, rear_normal)
+		kit_night("public_dark", 7.0)
+		bays = kit_rhythm(0.72, width - 0.72, [1, 1, 1, 1, 1])
+		kit_panes(bays, [_g + 1.12, _g + 3.92], 1.10, 1.48, USC_GLASS, 0.05, false)
