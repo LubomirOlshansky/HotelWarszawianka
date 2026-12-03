@@ -25,7 +25,7 @@ should grow into. Design background: docs/design/quest-map.md and docs/design/ma
 | Situation | What the player sees | Where it is decided |
 | --- | --- | --- |
 | Free drive | everything above, the main star glowing | default |
-| Something runs (job, ride, race, rescue, tour, questline) | **quest focus**: street jobs, garage, "?" and questline badges hide; the main star stays without glow; only the active target is loud | main.gd `_quest_running()` → `stories.focus`, `hud.quest_focus` (`_story_tick`, every 0.25 s) |
+| Something runs (job, ride, race, rescue, tour, questline) | **quest focus**: street jobs, garage, "?" and questline badges hide; the main star stays without glow; only the active target is loud | the message director's `hud.quest_on` (main.gd: `_quest_running()`, any activity of the kit but the rescue line's cards, a Łuber ride, a trend job) → `stories.focus`, `hud.quest_focus` (`_story_tick`, every 0.25 s) |
 | Flying | car quests' markers hide, heli quests always show once taken; questline badges hide | `quest_lines.gd` `shows`, `StoryQuests.marks(defs, focus or flying)` |
 | Hours and days | a questline outside its hours is dimmed in WĄTKI and its friend says when to come | each def's `hours`, `days` in `story_quests.gd` |
 | Night | minimap night palette; night-only jobs (Leżak depots, courier race) appear | `hud.gd` `_night`, each job's own hours |
@@ -58,6 +58,9 @@ should grow into. Design background: docs/design/quest-map.md and docs/design/ma
    (step 2), the active target's pin on both maps (step 3) and its road route (step 4).
 2. **Quest focus has its own busy test.** `_quest_running()` checks six activities and the
    questlines' `busy`; `_free_block()` checks fifteen. They disagree: a Łuber ride or a plain trend delivery blocks new starts in `_free_block()` but does not count for `_quest_running()`.
+   Mended for quest focus (PT-79, 2026-12-03): the map's focus reads `hud.quest_on`, which adds
+   the kit's activities, Łuber and the trend job (the Tajny klient run left the questline badges and
+   beacons up); `_quest_running()` itself still serves the quit button and the friends' calls.
 3. **The active target is set by each activity.** 24 scripts touch the route line or beacon;
    forgetting one clear leaves a stale arrow (PR #637).
 4. **Visibility rules live in several places**: quest focus in main.gd, flying in quest_lines.gd,
