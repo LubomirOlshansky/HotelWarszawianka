@@ -1659,8 +1659,7 @@ static func add_stop_post(st: SurfaceTool, xf: Transform3D) -> void:
 
 ## A tram-stop bench (ławka): a 1.8 m slatted seat and back on two graphite feet, the back to
 ## +z (away from the street), like the stop kits. ~60 triangles.
-static func add_stop_bench(st: SurfaceTool, xf: Transform3D) -> void:
-	var wood := Color("#8a6a45")
+static func add_stop_bench(st: SurfaceTool, xf: Transform3D, wood := Color("#8a6a45")) -> void:
 	var graphite := Color("#33363b")
 	_xbox(st, xf, Vector3(0, 0.46, 0.0), Vector3(1.8, 0.06, 0.42), wood)
 	_xbox(st, xf, Vector3(0, 0.78, 0.22), Vector3(1.8, 0.34, 0.05), wood)
