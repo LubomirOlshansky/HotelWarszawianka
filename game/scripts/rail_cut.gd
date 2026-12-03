@@ -17,6 +17,22 @@ extends RefCounted
 ## Built from the whole map's rails (the index in streamed mode), so every sector agrees.
 
 const BOX := Rect2(-3140.0, 740.0, 1250.0, 460.0)
+## The WKD line's cutting beside Aleje Jerozolimskie, Warszawa Śródmieście WKD (F, 2026-12-03:
+## "near the Varso with railroads is so bad"): OSM maps it `cutting=yes, layer=-1` from the
+## terminus west of Rondo Czterdziestolatka to the tunnel under Plac Starynkiewicza, but it lay
+## outside BOX, so its tracks ran at the street's height between the carriageways. The slot is
+## only 7.5 m wide (OSM's fences), narrower than the 10 m grid can hold: the grid shows a soft
+## 1-7 m dip, so the floor is set (FLOORS) and the sides are walls (WALLED), not read from it.
+const WKD_BOX := Rect2(-1790.0, 685.0, 190.0, 85.0)
+## Every box the cutting is looked for in.
+const BOXES: Array[Rect2] = [BOX, WKD_BOX]
+## [box, floor height]: a cutting whose floor is known, not read from the grid (WKD: the street
+## stands at 14.2-14.5 m, the slot 6.5 m deep, room for the trains and their wire under it).
+const FLOORS: Array = [[WKD_BOX, 7.7]]
+## [box, half width]: a slot narrower than FLOOR_W either side (WKD: OSM's fences 7.5 m apart, the
+## tracks 4 m apart in it; its two service bridges span just the fences, so the floor ends
+## under their ends).
+const FLOOR_WS: Array = [[WKD_BOX, 1.5]]
 const STEP := 4.0
 const FLOOR_W := 3.6         ## flat floor this far either side of a track's centre line
 const BANK_MIN := 3.0
@@ -34,7 +50,8 @@ const WALL_FLAT := 1.6       ## behind a wall's face the floor runs on this far 
 const WALL_W := 3.0          ## ... then the ground climbs to the rim by here, all under the wall's top
 const SUB_WALL := 10         ## the drawn ground's sub-cells by a wall (1 m: the step stays behind its face)
 ## Walled whatever the bank's width: the approach to the cross-city tunnel's west mouth.
-const WALLED: Array[Vector2] = [Vector2(-1953.5, 806.0)]
+## And the WKD's slot by Varso all along (WKD_BOX: concrete walls with a parapet, OSM's fences).
+const WALLED: Array[Vector2] = [Vector2(-1953.5, 806.0), Vector2(-1695.0, 728.0)]
 const WALLED_R := 150.0
 const SUB := 5               ## the drawn ground's sub-cells a 10 m cell (2 m) over the cutting
 
@@ -74,13 +91,13 @@ func setup(rails: Array, grid: Callable) -> void:
 		for i in range(0, flat.size() - 1, 2):
 			var q := Vector2(flat[i], flat[i + 1])
 			poly.append(q)
-			inside = inside or BOX.has_point(q)
+			inside = inside or in_boxes(q)
 		if not inside or poly.size() < 2:
 			continue
 		var pts := _resample(poly)
 		if pts.size() < 2:
 			continue
-		tracks.append({"p": pts})
+		tracks.append({"p": pts, "fw": _floor_w(pts)})
 	if tracks.is_empty():
 		return
 	for t in tracks:
@@ -125,6 +142,45 @@ func _resample(poly: PackedVector2Array) -> PackedVector2Array:
 	return out
 
 
+## Whether p lies in one of BOXES (where a track may be in the cutting).
+static func in_boxes(p: Vector2) -> bool:
+	for b: Rect2 in BOXES:
+		if b.has_point(p):
+			return true
+	return false
+
+
+static func _near_boxes(p: Vector2, by: float) -> bool:
+	for b: Rect2 in BOXES:
+		if b.grow(by).has_point(p):
+			return true
+	return false
+
+
+## The half width of a track's floor: FLOOR_WS's where most of its samples lie in that box.
+static func _floor_w(pts: PackedVector2Array) -> float:
+	for f: Array in FLOOR_WS:
+		var n := 0
+		for q in pts:
+			n += int((f[0] as Rect2).has_point(q))
+		if n * 2 > pts.size():
+			return float(f[1])
+	return FLOOR_W
+
+
+## Whether FLOORS sets the floor at p (map_builder.gd: a deck's approach does not fill the slot).
+static func has_known_floor(p: Vector2) -> bool:
+	return not is_nan(_known_floor(p))
+
+
+## The floor FLOORS sets at p, or NAN where the grid gives it.
+static func _known_floor(p: Vector2) -> float:
+	for f: Array in FLOORS:
+		if (f[0] as Rect2).has_point(p):
+			return float(f[1])
+	return NAN
+
+
 static func _normal(pts: PackedVector2Array, k: int) -> Vector2:
 	var d := (pts[mini(k + 1, pts.size() - 1)] - pts[maxi(k - 1, 0)]).normalized()
 	return Vector2(-d.y, d.x)
@@ -135,9 +191,12 @@ func _floor(t: Dictionary) -> void:
 	var n := pts.size()
 	var raw := PackedFloat32Array()
 	raw.resize(n)
-	var grown := BOX.grow(40.0)
 	for k in n:
-		if not grown.has_point(pts[k]):
+		var known := _known_floor(pts[k])
+		if not is_nan(known):
+			raw[k] = known
+			continue
+		if not _near_boxes(pts[k], 40.0):
 			raw[k] = _grid.call(pts[k].x, pts[k].y)
 			continue
 		var nm := _normal(pts, k)
@@ -180,7 +239,7 @@ func _mark(t: Dictionary) -> void:
 	var raw := PackedByteArray()
 	raw.resize(n)
 	for k in n:
-		if not BOX.has_point(pts[k]):
+		if not in_boxes(pts[k]):
 			continue
 		var nm := _normal(pts, k)
 		var top := -INF
@@ -210,6 +269,7 @@ func _mark(t: Dictionary) -> void:
 ## side at about our floor (the floor runs on to it); else from the floor's edge up to where
 ## the grid reaches its rim, BANK_MIN..BANK_MAX wide, and short of any track up there.
 func _banks(t: Dictionary) -> void:
+	var fw := float(t.get("fw", FLOOR_W))
 	var pts: PackedVector2Array = t["p"]
 	var f: PackedFloat32Array = t["f"]
 	var cut: PackedByteArray = t["cut"]
@@ -227,7 +287,7 @@ func _banks(t: Dictionary) -> void:
 		for side in 2:
 			var sgn := 1.0 if side == 0 else -1.0
 			var rim := -INF
-			var o := FLOOR_W
+			var o := fw
 			while o <= SCAN:
 				var q: Vector2 = pts[k] + nm * sgn * o
 				rim = maxf(rim, _grid.call(q.x, q.y))
@@ -248,15 +308,15 @@ func _banks(t: Dictionary) -> void:
 			if inner:
 				b = -1.0
 			elif rim - f[k] > 1.0:
-				o = FLOOR_W
+				o = fw
 				while o <= SCAN:
 					var q: Vector2 = pts[k] + nm * sgn * o
 					if _grid.call(q.x, q.y) >= rim - 0.6:
 						break
 					o += 1.0
-				b = clampf(o - FLOOR_W, BANK_MIN, BANK_MAX)
+				b = clampf(o - fw, BANK_MIN, BANK_MAX)
 				if other < INF:
-					b = clampf(other - 3.0 - FLOOR_W, 0.5, b)
+					b = clampf(other - 3.0 - fw, 0.5, b)
 			if side == 0:
 				bl[k] = b
 				rl[k] = rim
@@ -322,7 +382,7 @@ func _index(cut_only: bool) -> void:
 				if cut[k] == 0 and cut[k + 1] == 0:
 					continue
 				var b: PackedVector2Array = t["b"]
-				reach = FLOOR_W + maxf(maxf(b[k].x, b[k].y), maxf(b[k + 1].x, b[k + 1].y)) + SHOULDER + 1.0
+				reach = float(t.get("fw", FLOOR_W)) + maxf(maxf(b[k].x, b[k].y), maxf(b[k + 1].x, b[k + 1].y)) + SHOULDER + 1.0
 			var lo := pts[k].min(pts[k + 1]) - Vector2.ONE * reach
 			var hi := pts[k].max(pts[k + 1]) + Vector2.ONE * reach
 			box = Rect2(lo, hi - lo) if not box.has_area() else box.merge(Rect2(lo, hi - lo))
@@ -415,7 +475,7 @@ func at(x: float, z: float, g: float) -> Vector3:
 	var w := lerpf(float(cut[bk]), float(cut[bk + 1]), bu)
 	if w <= 0.0:
 		return Vector3(g, 0.0, 0.0)
-	var past := best - FLOOR_W
+	var past := best - float(t.get("fw", FLOOR_W))
 	var h := floor_h
 	var kind := 1.0
 	if past > 0.0:
@@ -456,6 +516,7 @@ func at(x: float, z: float, g: float) -> Vector3:
 func edges() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for t in tracks:
+		var fw := float(t.get("fw", FLOOR_W))
 		var pts: PackedVector2Array = t["p"]
 		var f: PackedFloat32Array = t["f"]
 		var cut: PackedByteArray = t["cut"]
@@ -478,8 +539,8 @@ func edges() -> Array[Dictionary]:
 					ok = cut[k] == 1 and (b >= BANK_MIN - 0.01 or w) and rim - f[k] > 1.2
 					if ok:
 						var nm := _normal(pts, k) * (1.0 if side == 0 else -1.0)
-						toe.append(pts[k] + nm * FLOOR_W)
-						top.append(pts[k] + nm * (FLOOR_W + b))
+						toe.append(pts[k] + nm * fw)
+						top.append(pts[k] + nm * (fw + b))
 						fh.append(f[k])
 						rh.append(maxf(rim, f[k]))
 						outs.append(nm)
@@ -508,7 +569,7 @@ func cells(x0: float, z0: float, step: float) -> Dictionary:
 		for k in pts.size():
 			if cut[k] == 0 and (k == 0 or cut[k - 1] == 0) and (k == pts.size() - 1 or cut[k + 1] == 0):
 				continue
-			var reach := FLOOR_W + maxf(maxf(bs[k].x, bs[k].y), 0.0) + SHOULDER + 1.0
+			var reach := float(t.get("fw", FLOOR_W)) + maxf(maxf(bs[k].x, bs[k].y), 0.0) + SHOULDER + 1.0
 			var sub := SUB_WALL if ws[k].x > 0.5 or ws[k].y > 0.5 else SUB
 			for cz in range(floori((pts[k].y - reach - z0) / step), floori((pts[k].y + reach - z0) / step) + 1):
 				for cx in range(floori((pts[k].x - reach - x0) / step), floori((pts[k].x + reach - x0) / step) + 1):

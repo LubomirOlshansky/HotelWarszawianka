@@ -1,0 +1,149 @@
+extends SceneTree
+## F (2026-12-03, by Varso): the WKD line's slot beside Aleje Jerozolimskie ran at the street's
+## height (rail_cut.gd held only the cutting west of Żelazna), the tracks between the carriageways,
+## OSM's fences standing on them, and the car park round it lay on railway gravel. The map's data
+## alone (no meshes, no window), the runtime builder's heights:
+##
+## 1. The WKD slot (rail_cut.gd WKD_BOX): every track sample outside the tunnels lies in the
+##    cutting, the ground on it at the set floor (FLOORS), SLOT_DEEP m or more under the street
+##    beside it, the sides walls (no bank), and both ends end at a tunnel mouth (Trains.MOUTHS).
+## 2. Aleje Jerozolimskie's carriageway and the car park beside the slot keep the street's height
+##    (the cut never reaches them): STREET points within FLAT m of the grid.
+## 3. OSM's fences along the slot are down in the cutting (map_builder.gd `in_cutting`), so they
+##    are left out; the fences of the street round it are not.
+## 4. The cutting west of Żelazna is still there (CUT_MIN_KM of track in it).
+## 5. The car park (tools/varso_lot.py): its lots are asphalt, the railway land is not gravel.
+##
+## Prints `check_rail_cut: OK` or the failures and exit 1. ~15 s.
+##   godot --headless --path game --script res://tools/check_rail_cut.gd [-- --verbose]
+
+const MapBuilder := preload("res://scripts/map_builder.gd")
+const RailCut := preload("res://scripts/rail_cut.gd")
+const Trains := preload("res://scripts/trains.gd")
+const MAP_PATH := "res://map/centrum.json"
+const SLOT_DEEP := 5.5
+const FLAT := 0.6
+const CUT_MIN_KM := 3.0
+## [x, z, what]: the street's own height beside the slot.
+const STREET := [
+	[-1690.0, 703.0, "the car park north of the slot"],
+	[-1740.0, 705.0, "the car park's west part"],
+	[-1660.0, 745.0, "Aleje Jerozolimskie's north carriageway"],
+	[-1720.0, 768.0, "Aleje Jerozolimskie's north carriageway, west"],
+	[-1585.0, 692.0, "the street over the slot's covered east end"],
+	[-1800.0, 768.0, "the street over the WKD tunnel by Plac Starynkiewicza"],
+]
+
+
+func _initialize() -> void:
+	var verbose := "--verbose" in OS.get_cmdline_user_args()
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MAP_PATH))
+	var map: Node3D = MapBuilder.new()
+	root.add_child(map)
+	map._setup(data, ShaderMaterial.new(), ShaderMaterial.new())
+	var fails: Array[String] = []
+	var cut = map._cut
+	var floor_h := float((RailCut.FLOORS[0] as Array)[1])
+
+	# 1. The slot.
+	var samples := 0
+	var down := 0
+	var walled := 0
+	for t: Dictionary in cut.tracks:
+		var pts: PackedVector2Array = t["p"]
+		var c: PackedByteArray = t["cut"]
+		var w: PackedVector2Array = t["w"]
+		for k in pts.size():
+			var p := pts[k]
+			if not RailCut.WKD_BOX.has_point(p) or map._over_tunnel(p.x, p.y):
+				continue
+			samples += 1
+			var g: float = map._grid_height(p.x, p.y)
+			var h: float = map.terrain_height(p.x, p.y)
+			var street := maxf(g, 14.0)
+			if c[k] == 1 and absf(h - floor_h) < 0.3 and street - h >= SLOT_DEEP:
+				down += 1
+			elif verbose or fails.size() < 12:
+				fails.append("the WKD track at (%.0f, %.0f) lies at %.2f m (floor %.1f, street %.1f, in the cut %d)" % [
+						p.x, p.y, h, floor_h, street, c[k]])
+			if w[k].x > 0.5 or w[k].y > 0.5:
+				walled += 1
+	if samples < 30:
+		fails.append("only %d WKD track samples in the slot (rail_cut.gd WKD_BOX)" % samples)
+	if walled * 10 < samples * 8:
+		fails.append("the slot is walled at %d of %d samples (the sides are walls: WALLED)" % [walled, samples])
+	var mouths := 0
+	for q: Vector2 in Trains.MOUTHS:
+		if not RailCut.WKD_BOX.grow(20.0).has_point(q):
+			continue
+		for r in Trains.trim_rails(data.get("rails", [])):
+			var f: Array = r["p"]
+			var n := f.size()
+			if Vector2(f[0], f[1]).distance_to(q) < Trains.PORTAL_R or Vector2(f[n - 2], f[n - 1]).distance_to(q) < Trains.PORTAL_R:
+				mouths += 1
+				break
+	if mouths < 2:
+		fails.append("the slot's tracks end at %d tunnel mouths, not 2" % mouths)
+
+	# 2. The street round it.
+	for s: Array in STREET:
+		var x := float(s[0])
+		var z := float(s[1])
+		var g: float = map._grid_height(x, z)
+		var h: float = map.terrain_height(x, z)
+		if absf(h - g) > FLAT:
+			fails.append("%s (%.0f, %.0f) lies at %.2f m, the grid %.2f" % [s[2], x, z, h, g])
+
+	# 3. OSM's fences on the slot's edges.
+	var dropped := 0
+	var kept := 0
+	for l: Dictionary in data.get("lines", []):
+		if str(l.get("k", "")) != "fence":
+			continue
+		var pts: PackedVector2Array = map._pts(l["p"])
+		var inside := 0
+		for p in pts:
+			inside += int(RailCut.WKD_BOX.has_point(p))
+		if inside * 2 <= pts.size():
+			continue
+		if str(l.get("hz", "")) == "railway":
+			if map.in_cutting(l["p"]):
+				dropped += 1
+			else:
+				fails.append("the slot's fence at (%.0f, %.0f) is drawn: it stands on the cutting's edge, not in it" % [pts[0].x, pts[0].y])
+		elif map.in_cutting(l["p"]):
+			kept += 1
+	if dropped < 2:
+		fails.append("%d of the slot's fences found down in the cutting, not 2 or more" % dropped)
+
+	# 4. West of Żelazna.
+	var west := 0
+	for t: Dictionary in cut.tracks:
+		var pts: PackedVector2Array = t["p"]
+		var c: PackedByteArray = t["cut"]
+		for k in pts.size():
+			if RailCut.BOX.has_point(pts[k]):
+				west += c[k]
+	if west * RailCut.STEP < CUT_MIN_KM * 1000.0:
+		fails.append("the cutting west of Żelazna holds %.1f km of track, under %.1f" % [west * RailCut.STEP / 1000.0, CUT_MIN_KM])
+
+	# 5. The car park.
+	var lots := 0
+	for s: Dictionary in data.get("surfaces", []):
+		if s.has("lot") and str(s.get("k", "")) == "parking":
+			lots += 1
+		if str(s.get("k", "")) == "ballast" and Geometry2D.is_point_in_polygon(Vector2(-1700.0, 680.0), map._pts(s["p"])):
+			fails.append("the railway land by Varso is gravel (tools/varso_lot.py)")
+	if lots < 4:
+		fails.append("%d of Varso's lots are asphalt, not 4 (tools/varso_lot.py)" % lots)
+
+	print("check_rail_cut counts: WKD %d samples, %d down, %d walled, %d mouths; %d slot fences left out; west %.1f km; %d lots" % [
+			samples, down, walled, mouths, dropped, west * RailCut.STEP / 1000.0, lots])
+	if fails.is_empty():
+		print("check_rail_cut: OK")
+		quit(0)
+		return
+	for f in fails:
+		print("  FAIL " + f)
+	print("check_rail_cut: %d problems" % fails.size())
+	quit(1)

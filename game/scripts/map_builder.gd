@@ -1066,7 +1066,7 @@ func _set_floodlit(material: Material) -> void:
 
 func terrain_height(x: float, z: float) -> float:
 	var h := _fill_height(x, z)
-	if _apron_cells.is_empty():
+	if _apron_cells.is_empty() or not is_nan(_slot_floor(x, z)):
 		return h
 	# Loop 3b: an apron where a structure's end meets the ground: under its last APRON_IN metres
 	# the ground is held under the end's height, then it blends from that height (flat across,
@@ -1101,6 +1101,13 @@ func _fill_height(x: float, z: float) -> float:
 		return minf(h, yb)
 	# A bridge over the cut lands on its rims: no bank cut into the ground at a deck's end (the
 	# apron's corridor, from 3 m under the deck on), or the car drops off it (check_drive).
+	# On the floor of a slot whose floor is known (rail_cut.gd FLOORS: the WKD's by Varso) the cut
+	# wins over the approaches of the decks across it: its two service bridges are 8 m decks whose
+	# approaches the bake starts at their middle, so they filled the slot under them (F 2026-12-03).
+	# Behind the slot's walls the approaches keep the deck ends' ground as anywhere else.
+	var fl := _slot_floor(x, z)
+	if not is_nan(fl):
+		return fl
 	if _near_apron(x, z):
 		return h
 	# Over a tunnel (Trains.TUNNELS) the ground is solid: the cutting ends at the mouth, and a
@@ -1131,6 +1138,16 @@ func _fill_height(x: float, z: float) -> float:
 	return c.x
 
 
+## The floor's height where (x, z) lies on the floor of a slot whose floor is known (rail_cut.gd
+## FLOORS), else NAN: there the cut wins over the decks' approaches (`_fill_height`).
+func _slot_floor(x: float, z: float) -> float:
+	var p := Vector2(x, z)
+	if not _cut.box.has_point(p) or not RailCut.has_known_floor(p) or _over_tunnel(x, z):
+		return NAN
+	var c: Vector3 = _cut.at(x, z, _grid_height(x, z))
+	return c.x if c.y >= 0.5 and c.z <= 0.0 else NAN
+
+
 ## Whether (x, z) lies in one of Trains.TUNNELS (the rails are cut there, `trim_rails`).
 func _over_tunnel(x: float, z: float) -> bool:
 	var p := Vector2(x, z)
@@ -1150,6 +1167,31 @@ func _over_tunnel(x: float, z: float) -> bool:
 		if not near:
 			return true
 	return false
+
+
+## Whether a mapped fence or wall stands down in the railway cutting (rail_cut.gd): most of its
+## points and midpoints on the cutting's floor or walls, 2 m or more under the grid. OSM draws the
+## WKD slot's fences by Varso on its edges, 7.5 m apart, inside the floor the tracks need: they
+## stood on the floor between the trains (F 2026-12-03). The cutting draws its own walls, parapets
+## and fences (`_build_cutting`), so these are left out (city_barriers.gd build_barriers).
+func in_cutting(flat: Array) -> bool:
+	if _cut.tracks.is_empty() or flat.size() < 4:
+		return false
+	var pts := _pts(flat)
+	var probes := PackedVector2Array()
+	for i in pts.size():
+		probes.append(pts[i])
+		if i + 1 < pts.size():
+			probes.append((pts[i] + pts[i + 1]) * 0.5)
+	var down := 0
+	for q in probes:
+		if not _cut.box.has_point(q):
+			continue
+		var g := _grid_height(q.x, q.y)
+		var c: Vector3 = _cut.at(q.x, q.y, g)
+		if c.y >= 0.5 and c.y < 2.5 and c.x < g - 2.0:
+			down += 1
+	return down * 2 > probes.size()
 
 
 ## How far into a tunnel's polygon the cutting still shapes the ground (the mouth is 3.5 m deep,
@@ -3184,10 +3226,10 @@ func _build_cut_floor(st) -> void:
 				run.append(pts[k])
 			elif run.size() > 0:
 				if run.size() >= 2:
-					_strip(st, run, RailCut.FLOOR_W * 2.0, Y_PATH, CUT_FLOOR, false)
+					_strip(st, run, float(t.get("fw", RailCut.FLOOR_W)) * 2.0, Y_PATH, CUT_FLOOR, false)
 				run = PackedVector2Array()
 		if run.size() >= 2:
-			_strip(st, run, RailCut.FLOOR_W * 2.0, Y_PATH, CUT_FLOOR, false)
+			_strip(st, run, float(t.get("fw", RailCut.FLOOR_W)) * 2.0, Y_PATH, CUT_FLOOR, false)
 	_exact_strip = false
 	_layer = keep
 
@@ -3776,7 +3818,7 @@ const RAIL_MOUTH_DEEP := 8.0
 
 func _build_rail_portals(st) -> void:
 	_uv2 = Vector2(0.5, -1.0)
-	for q: Vector2 in Trains.PORTALS:
+	for q: Vector2 in Trains.MOUTHS:
 		if _in_sector and not _sector_rect.has_point(q):
 			continue  # a sector holds every rail it touches whole: one sector owns each mouth
 		var ends := PackedVector2Array()
@@ -4063,7 +4105,7 @@ func _find_signal_spots(rails: Array, platforms: Array) -> Array:
 				var u := (float(t[2]) + SIGNAL_PAST) if e > 0.0 else (float(t[1]) - SIGNAL_PAST)
 				wanted.append([c + axis * u + side * float(t[0]), axis * e, int(t[3])])
 	# The tunnel mouths: each track's end there, walked back SIGNAL_MOUTH m.
-	for q: Vector2 in Trains.PORTALS:
+	for q: Vector2 in Trains.MOUTHS:
 		for r in rails:
 			var poly := _pts(r["p"])
 			if poly.size() < 2:

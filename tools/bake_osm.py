@@ -582,6 +582,11 @@ def main(src, trees_src, dst, extras_src=None, more_src=None):
     # as they finally stand, as on main's map (tools/parked_thin.py; the same code runs on a baked map).
     import parked_thin
     print("parked_thin: " + parked_thin.apply(out, map_dir))
+    # The car park south of Varso (F, 2026-12-03): the railway land there paving, its lots and the
+    # nose-in strips by the WKD slot asphalt with the bake's bays painted (tools/varso_lot.py; the same
+    # code runs on a baked map).
+    import varso_lot
+    print("varso_lot: " + varso_lot.apply(out))
     # Walls look W8 (2026-11-20): gates and gaps. Where a path or a service drive crosses a fence, wall
     # or hedge, a gap (`g`) on the line; where the bake already cut one (clear_carriageways, object_fixes
     # L4), gate posts and a drive's open leaves at the line ends facing it (`ge`); last, on the lines'
