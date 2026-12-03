@@ -69,6 +69,11 @@
 # `lanedrive` runs game/tools/check_lane_drive.gd (PT-21, 2026-11-04): the real car steered along
 # lane-graph routes (the P14 narrow streets both ways, the three Trzy mosty legs), no traffic; a stall,
 # an unstick, leaving the route or sinking fails it. About 3.5 min (44 sectors built).
+# `arrowdrive` runs game/tools/check_arrow_drive.gd (2026-12-03, the baseline for the road arrow): the real
+# car with the gas held, steered only toward the HUD's target arrow (and a shortcut and a stubborn driver),
+# over the Tajny klient legs, Rondo ONZ to Kemal's, and the guidance edge cases (an island goal, a tunnel,
+# the far carriageway); per run the stalls, wall contacts, unsticks, arrow flips and missed turns, and a
+# table of the junctions missed. It measures and gates nothing (local, slow).
 # `drivelog` (the city objects plan, step 3, 2026-11-14): route set A driven by check_lane_drive's sloppy
 # driver on the prebuilt city with the contact log (--contacts=) and step 7's fences breakable (--soft: the
 # game's default since 2026-11-14 is hard), then tools/drive_report.py's table;
@@ -1786,6 +1791,10 @@ for s in $want; do
 		# script writes the tree's pause (no map; CI too).
 		pause) check pause '^check_pause:' --script res://tools/check_pause.gd ;;
 		activity) check activity '^check_activity:' --script res://tools/check_activity.gd ;;
+		# 2026-12-03: the arrow-follower baseline (check_arrow_drive.gd): the real car steered only by the
+		# HUD's target arrow (follower, shortcut, stubborn drivers) over the story's and the guidance
+		# edge cases' legs on the prebuilt city; a measurement (WARN lines do not fail it), PASS when it ran.
+		arrowdrive) skip_prebuilt arrowdrive || STEP_LIMIT=$(( STEP_LIMIT > 3600 ? STEP_LIMIT : 3600 )) check arrowdrive '^check_arrow_drive:' --fixed-fps 60 --script res://tools/check_arrow_drive.gd -- --nosave --prebuilt ;;
 		districts) check districts '^check_districts:' --script res://tools/check_districts.gd ;;
 		syrenki) check syrenki '^syrenki:' --script res://tools/check_syrenki.gd ;;
 		cassettes) check cassettes '^cassettes:' --script res://tools/check_cassettes.gd ;;
@@ -1820,6 +1829,8 @@ for s in $want; do
 		# The story Doba w Warszawie (story_arc.gd) and the napkin LISTA (napkin.gd), F 2026-11-26.
 		storyarc) check storyarc '^check_story_arc:' --script res://tools/check_story_arc.gd ;;
 		storypins) check storypins '^check_story_pins:' --script res://tools/check_story_pins.gd ;;
+		# 2026-12-03: the story's driving goals (Tajny klient's legs, the tours' stops) lie on a drivable lane, in play, routable.
+		storygoals) check storygoals '^check_story_goals:' --script res://tools/check_story_goals.gd -- --nosave ;;
 		napkin) check napkin '^check_napkin:' --script res://tools/check_napkin.gd ;;
 		# Promo Mode (promo_mode.gd, F 2026-11-20): the clock's -15 / +15, the car and free cameras, the
 		# saved shots and COPY's flags (no map; CI too).

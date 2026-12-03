@@ -1032,7 +1032,7 @@ func offer_mlask(force_here := false) -> bool:
 		if log_on:
 			print("trend job: Kebabulo found no new place open")
 		return false
-	var road := Vector2(vr.x, vr.z).distance_to(Vector2(place["ring"].x, place["ring"].z)) * 1.3
+	var road := _road_m(Vector2(vr.x, vr.z), Vector2(place["ring"].x, place["ring"].z))
 	order = {"kind": "mlask", "stage": "fetch", "slot": int(place["slot"]), "word": str(place["name"]), "day": 0,
 			"ring": place["ring"], "door_ring": vr, "road": road, "name": "Kebabulo", "customer": "Kebabulo",
 			"site": str(place["site"]), "place_ring": place["ring"], "warm": true}
@@ -1116,6 +1116,22 @@ func _is_dz() -> bool:
 	return str(order.get("kind", "")) == "dzemini"
 
 
+## Metres by road from `a` to `b` on the lane graph, as a player drives it (one-ways, no off-map
+## links; jobs.gd `_pick_address`'s way), for the pay (PT-77, Autopilot 2026-12-01: Dżemini's
+## straight × 1.3 said 1019 m where the road was 1650-2600 m). Straight × 1.3 when either end has
+## no lane within 30 m or no way joins them.
+func _road_m(a: Vector2, b: Vector2) -> float:
+	var straight := a.distance_to(b) * 1.3
+	if graph == null:
+		return straight
+	var ha := graph.snap(a, 30.0, Vector2.ZERO, true, true)
+	var hb := graph.snap(b, 30.0, Vector2.ZERO, true, true)
+	if ha.is_empty() or hb.is_empty() or int(ha[0]) >= graph.e_b.size() or int(hb[0]) >= graph.e_b.size():
+		return straight
+	var road := graph.trip(graph.distances_from(graph.e_b[ha[0]], false), ha[0], ha[2], hb[0], hb[2])
+	return road if road < INF else straight
+
+
 ## The "Dżemini" pay for `road_m` metres by road (the shop to the van): {zl, base, tip, respect}.
 static func dz_pay(road_m: float, warm: bool) -> Dictionary:
 	var base := DZ_BASE + roundi(DZ_PER_KM * road_m / 1000.0)
@@ -1154,7 +1170,7 @@ func offer_dzemini(force := false) -> bool:
 	if _van_node != null:
 		_van_node.visible = true
 	var vr: Vector3 = van["ring"]
-	var road := kerb.distance_to(Vector2(vr.x, vr.z)) * 1.3
+	var road := _road_m(kerb, Vector2(vr.x, vr.z))
 	order = {"kind": "dzemini", "stage": "fetch", "slot": -1, "word": "DŻEMINI", "day": 0,
 			"ring": Vector3(kerb.x, graph.surface(k["edge"], kerb), kerb.y), "door_ring": vr, "road": road,
 			"name": "Kebabulo", "customer": "Kebabulo", "site": DZ_SITE}

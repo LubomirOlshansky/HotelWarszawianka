@@ -33,7 +33,8 @@ extends SceneTree
 ##   refused; `job_on` is true while a side job (`is_job`) is on and only then; the M and K keys
 ##   go to the first activity that takes them, in the order they joined, and to nobody after it;
 ## - the pacer's rules (TD-3, F 2026-11-15): the one whose phone rang last lets another's waiting call
-##   go first (`my_turn`, `call_waits`), a call the player asks for does not wait, a stale wait holds
+##   go first (`my_turn`, `call_waits`), an earlier story chapter's waiting call before a later one's
+##   (PT-68), a call the player asks for does not wait, a stale wait holds
 ##   nobody; the rescue line's card holds every other activity as its run does; main.gd's own holds of
 ##   the rescue calls (`hold_calls`: HOLD stands, RESTART puts off at both ends, by name) and a RESTART
 ##   run's start and end put the calls off; a run's end, and not a call turned down, starts the quiet
@@ -1181,6 +1182,21 @@ func _pacer_rules() -> void:
 	_both(a, b, 1.0)
 	_expect(a.phase == Activity.Phase.RING, "variety: then the first rings again")
 	hud.press(1)
+	# PT-68: two story chapters' calls both wait: the earlier chapter rings first, whoever rang last.
+	a.invites = {"boat": ["Szprotka", "Szprotka"]}
+	b.invites = {"padel": ["Padel", "Padel"]}
+	a._waited = a._session
+	b._waited = b._session
+	_expect(a.call_waits() and b.call_waits(), "chapters: both calls wait")
+	_expect(not d.my_turn(a) and d.my_turn(b), "chapters: chapter 2 (padel) before chapter 6 (boat)")
+	var last_was: Activity = d._last
+	d._last = b
+	_expect(d.my_turn(b) and not d.my_turn(a), "chapters: the earlier chapter goes first even when its phone rang last")
+	d._last = last_was
+	a.invites = {}
+	b.invites = {}
+	a._waited = -INF
+	b._waited = -INF
 	# A call the player asks for (a list, a test flag) does not wait for another's turn.
 	b._next_call = b._session
 	hud.calls_ok = false
