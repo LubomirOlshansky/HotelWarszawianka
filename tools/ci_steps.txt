@@ -42,6 +42,7 @@ chairrace            quick
 chairs-run           runs      slow
 chatter              quick
 cityinputs           quick
+cityzfight           smoke     slow
 classic              local     slow
 coffee               local     slow
 coffeerun            quick
