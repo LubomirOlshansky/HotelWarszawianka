@@ -6,6 +6,9 @@ When you add a workaround, mark it in code with `# WORKAROUND(arch): ... see TD-
 row. When a fix lands, mark it done here and update extending.md. An id never changes; the order
 does.
 
+**The ranked order of what is open is [../TECH_BACKLOG.md](../TECH_BACKLOG.md)** (2026-12-03). The orders below are the
+history of how it was decided; the rows stay the detail of each item.
+
 ## The order (second review, 2026-11-12)
 
 1. **Safety net** (about three days together): ~~TD-8 safer saves~~ (done), ~~TD-14 error trap~~ (done, for

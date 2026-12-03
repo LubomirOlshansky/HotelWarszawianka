@@ -1,5 +1,8 @@
 # Around Warsaw: architecture
 
+**Start here:** [../TECHNICAL_DESIGN.md](../TECHNICAL_DESIGN.md) is the one-page technical design (the systems today, the
+architecture work so far) and [../TECH_BACKLOG.md](../TECH_BACKLOG.md) the one ranked list of technical work.
+
 How the game is put together, which systems exist, and which one a change must plug into. Written
 for agents and for F (an iOS developer who knows apps, not games). Read this page first, then only
 the file for the area you touch.
