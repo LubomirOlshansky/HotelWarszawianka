@@ -49,6 +49,7 @@ const BUDGET := {
 		"stacja_dializ": 1450,
 		"pracownia_sztuk": 740,
 		"usc_praga": 1290,
+		"desa_unicum": 600,
 		"architektura": 2800,
 		"inz_srodowiska": 2400,
 		"krakowiacy": 1450,
@@ -488,6 +489,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_pracownia_sztuk(s)
 		"usc_praga":
 			marks._build_usc_praga(s)
+		"desa_unicum":
+			marks._build_desa_unicum()
 		"krakowiacy":
 			marks._build_krakowiacy(s)
 		"dom_oficerski":
@@ -588,6 +591,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		problems.append("%s: no car walls" % key)
 	if cells < 4:
 		problems.append("%s: only %d tap cells" % [key, cells])
+	if s.has("quiet"):
+		return  # Quiet models use the city mesh and collision without a landmark card.
 	var card: Array = Landmarks.INFO.get(key, [])
 	# Row 44 commissions the models and their geometry checks. Card copy is tracked separately.
 	if card.is_empty() and key in ["rez_symfonia", "symfonia", "stacja_dializ"]:

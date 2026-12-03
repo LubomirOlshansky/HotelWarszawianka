@@ -6314,3 +6314,206 @@ func _torwar2_returns(ring: PackedVector2Array) -> void:
 	kit_door(door, g + 0.05, 3.0, 0.91, TORWAR2_HALL, Color("#456276"))
 	kit_casement(door, g + 4.83, 2.85, 0.92, TORWAR2_FRAME, TORWAR2_GLASS, Bars.MULLION, false)
 	kit_shade(0.10, width - 0.1, rim, 0.34, TORWAR2_WALL)
+
+
+# --- Desa Unicum (docs/landmarks/specs/desa_unicum.md) -----------------------------------------
+
+const DESA_ORIGIN := Vector2(135.1, 1118.5)
+const DESA_NORTH_END := Vector2(156.0, 1112.8)
+const DESA_WALL := Color("#586467")  # The recessed gallery reads blue-grey under the concrete rim.
+const DESA_COURT := Color("#4f5353")
+const DESA_RIM := Color("#deded5")
+const DESA_FRAME := Color("#979c9c")
+const DESA_GLASS := Color("#697b7c")
+const DESA_TURF := Color("#607850")
+const DESA_MARGIN := Color("#85835e")
+const DESA_PIEKNA_BAYS := [2, 2, 3, 2, 2]
+const DESA_LENNONA_BAYS := [2, 2, 2, 2, 2, 2, 2, -1, 2, 2, 1, 1]
+
+
+func _find_desa_unicum() -> void:
+	var outline := _landmark("Desa Unicum")
+	if outline.size() >= 3:
+		_add_site("desa_unicum", [outline])
+		sites[-1]["quiet"] = true
+
+
+## The roof starts behind the entrance moat. Its long, shallow plane reaches the high park ground.
+func _build_desa_unicum() -> void:
+	kit_front(DESA_ORIGIN, DESA_NORTH_END)
+	var entrance := _w(10.75, 0.0)
+	_g = map.terrain_height(entrance.x, entrance.y)
+	_mode = M_STONE
+	var roof := PackedVector2Array([
+		Vector2(-0.39, 5.60), Vector2(22.01, 5.60), Vector2(15.33, 54.76),
+		Vector2(14.06, 55.25), Vector2(7.73, 55.28), Vector2(6.43, 54.72)])
+	var gallery := _inset_ring(roof, 0.65)
+	var turf := PackedVector2Array([
+		Vector2(2.15, 11.30), Vector2(19.55, 11.30), Vector2(15.80, 39.40), Vector2(5.95, 39.40)])
+	var well := PackedVector2Array([
+		Vector2(14.20, 11.30), Vector2(19.35, 11.30), Vector2(19.35, 18.80),
+		Vector2(17.20, 18.80), Vector2(17.20, 17.10), Vector2(14.20, 17.10)])
+
+	var lower := PackedVector2Array()
+	var collision := PackedVector2Array()
+	for p in _inset_ring(gallery, 0.22):
+		lower.append(_wl(p))
+	for p in gallery:
+		collision.append(_wl(p))
+	_prism(lower, _g - 3.8, _g - 0.08, DESA_COURT, Color.TRANSPARENT)
+	_cap(collision, _g - 0.08, DESA_COURT)
+	for i in roof.size():
+		var j := (i + 1) % roof.size()
+		var o := _out(roof, roof[i], roof[j])
+		var normal := Vector3(_a.x * o.x + _b.x * o.y, 0.0, _a.y * o.x + _b.y * o.y)
+		var a := _desa_roof_point(gallery[i], -0.60)
+		var b := _desa_roof_point(gallery[j], -0.60)
+		_quad(Vector3(a.x, _g - 0.08, a.z), Vector3(b.x, _g - 0.08, b.z), b, a, normal, DESA_WALL)
+		var outer_a := _desa_roof_point(roof[i], -0.60)
+		var outer_b := _desa_roof_point(roof[j], -0.60)
+		_quad(outer_a, outer_b, _desa_roof_point(roof[j]), _desa_roof_point(roof[i]), normal, DESA_RIM)
+		_quad(outer_a, a, b, outer_b, Vector3.DOWN, DESA_RIM.darkened(0.3))
+	_desa_roof_deck(roof, turf, well)
+	_collide_span(collision, _g - 3.8, _g + 4.25)
+
+	# The moat floor is visible in isolation. The coarser city terrain fills the cut.
+	var north_court := _lpoly([[0.42, 0.25], [21.15, 0.25], [21.15, 6.42], [0.42, 6.42]])
+	_cap(north_court, _g - 3.0, DESA_COURT.darkened(0.12))
+	for i in [0, 1, 3]:
+		var a := north_court[i]
+		var b := north_court[(i + 1) % north_court.size()]
+		_wall(a, b, _g - 3.0, _g + 0.12, -_out(north_court, a, b), DESA_COURT)
+	_ubox(8.05, 13.45, 0.25, 6.44, _g + 0.10, _g + 0.73, DESA_RIM.darkened(0.28))
+	var bridge := _urect(8.10, 13.40, 0.40, 6.28)
+	_desa_fronts(collision, lower, bridge)
+
+
+func _desa_fronts(gallery: PackedVector2Array, lower: PackedVector2Array, bridge: PackedVector2Array) -> void:
+	var g := _g
+	var width := kit_front_out(gallery[0], gallery[1], _out(gallery, gallery[0], gallery[1]))
+	kit_night("public_dark", 4.8)
+	var bays := _desa_gallery_groups(width - 0.26, 0.26, DESA_PIEKNA_BAYS, g + 0.40, g + 3.66, [1, 3], 2)
+	kit_shade(0.12, width - 0.12, g + 4.13, 0.34, DESA_WALL)
+	kit_face(0.11)
+	for bay in [0, 1, 3, 4]:
+		kit_lesenes(bays[bay], bays[bay], g + 1.19, g + 3.40, 1, DESA_COURT.lightened(0.24), 0.87)
+	kit_face(0.0)
+	for offset in [-1.10, 1.10]:
+		var door: float = bays[2] + offset
+		kit_shopfront(door, g + 0.74, g + 3.02, 1.0, DESA_FRAME, DESA_GLASS, DESA_COURT)
+		_g = g + 0.76
+		kit_lobby(door + 0.45, door + 0.90, 2.16, Color("#7d7465"), true)
+		_g = g + 1.10
+		kit_lobby(door - 0.88, door + 0.34, 1.82, Color("#7d7465"), true)
+		_g = g
+
+	width = kit_front_out(gallery[1], gallery[2], _out(gallery, gallery[1], gallery[2]))
+	kit_night("public_dark", 4.8)
+	_desa_gallery_groups(width - 0.25, 0.25, DESA_LENNONA_BAYS, g + 0.36, g + 3.49, [1, 4])
+	kit_shade(0.12, width - 0.12, g + 3.83, 0.25, DESA_WALL)
+
+	width = kit_front_out(gallery[5], gallery[0], _out(gallery, gallery[5], gallery[0]))
+	kit_night("public_dark", 4.8)
+	_desa_gallery_groups(0.28, width * 0.80, [12], g + 0.36, g + 3.55, [])
+	kit_shade(0.16, width - 0.16, g + 3.83, 0.19, DESA_WALL)
+
+	width = kit_front_out(lower[0], lower[1], _out(lower, lower[0], lower[1]))
+	kit_night("public_dark", 4.8)
+	var court_bays := _spread(0.48, width - 0.48, 14)
+	for i in court_bays.size():
+		var u: float = court_bays[i]
+		kit_panes([u], [g - 2.58], 1.04, 1.97, DESA_GLASS.darkened(0.26), 0.055, false)
+		if i == 4 or i == 9:
+			_g = g - 2.38
+			kit_lobby(u - 0.45, u + 0.45, 1.67, Color("#655f55"), true)
+			_g = g
+	kit_shade(0.12, width - 0.12, g - 0.15, 0.35, DESA_COURT)
+
+	for i in [1, 3]:
+		var j: int = (i + 1) % 4
+		width = kit_front_out(bridge[i], bridge[j], _out(bridge, bridge[i], bridge[j]))
+		kit_lesenes(0.10, width - 0.10, g + 0.71, g + 1.70, 5, DESA_FRAME, 0.07)
+		kit_ledge(0.10, width - 0.10, g + 1.70, 0.06, DESA_FRAME, 0.055)
+
+
+## Frame each measured group of tall panes, with a wider joint at the blind Lennona pier.
+## A few display panes behind the entrance stay active around the closing lobby glass.
+func _desa_gallery_groups(u0: float, u1: float, rhythm: Array, y0: float, y1: float,
+		lit_groups: Array, door_group := -1) -> Array[float]:
+	var centres := kit_rhythm(u0, u1, rhythm)
+	var units := 0.0
+	for weight: int in rhythm:
+		units += absf(weight)
+	var unit := absf(u1 - u0) / units
+	var index := 0
+	for count: int in rhythm:
+		if count < 0:
+			continue
+		if index != door_group:
+			var centre := centres[index]
+			var span := unit * count - 0.18
+			var lo := centre - span * 0.5
+			var hi := centre + span * 0.5
+			var panes := _spread(lo, hi, count)
+			for pane in panes.size():
+				kit_panes([panes[pane]], [y0], span / count - 0.08, y1 - y0, DESA_GLASS,
+						0.055, pane == 0 and index in lit_groups)
+			kit_face(0.06)
+			kit_lesenes(lo - 0.045, hi + 0.045, y0, y1, count + 1, DESA_FRAME, 0.09)
+			kit_face(0.0)
+		index += 1
+	return centres
+
+
+## Convert a point on the planted plane, or a parallel face at a roof-relative offset.
+func _desa_roof_point(p: Vector2, offset := 0.0) -> Vector3:
+	var at := _wl(p)
+	var height := lerpf(4.8, 4.45, (p.y - 5.6) / 49.68)
+	return Vector3(at.x, _g + height + offset, at.y)
+
+
+func _desa_roof_deck(roof: PackedVector2Array, turf: PackedVector2Array, well: PackedVector2Array) -> void:
+	var lip := _inset_ring(roof, 0.55)
+	var opening := _inset_ring(well, 0.20)
+	for rim: Array in [[roof, lip], [well, opening]]:
+		var outer: PackedVector2Array = rim[0]
+		var inner: PackedVector2Array = rim[1]
+		for i in outer.size():
+			var j := (i + 1) % outer.size()
+			_quad(_desa_roof_point(outer[i]), _desa_roof_point(outer[j]),
+					_desa_roof_point(inner[j]), _desa_roof_point(inner[i]), Vector3.UP, DESA_RIM)
+
+	# Split through the roof well and at the two pale strips across the turf.
+	var cuts := PackedFloat32Array([4.0, 11.30, 11.53, 14.0, 39.17, 39.40, 57.0])
+	for i in cuts.size() - 1:
+		var strip := PackedVector2Array([
+			Vector2(-1.0, cuts[i]), Vector2(23.0, cuts[i]),
+			Vector2(23.0, cuts[i + 1]), Vector2(-1.0, cuts[i + 1])])
+		var grass := Geometry2D.intersect_polygons(turf, strip)
+		var colour := DESA_RIM.darkened(0.08) if i == 1 or i == 4 else DESA_TURF
+		for panel in Geometry2D.intersect_polygons(lip, strip):
+			var margins: Array[PackedVector2Array] = [panel]
+			for planted in grass:
+				margins = Geometry2D.clip_polygons(panel, planted)
+				for piece in Geometry2D.clip_polygons(planted, well):
+					_desa_roof_surface(piece, colour)
+			for margin in margins:
+				for piece in Geometry2D.clip_polygons(margin, well):
+					_desa_roof_surface(piece, DESA_MARGIN)
+
+	for i in opening.size():
+		var j := (i + 1) % opening.size()
+		var o := -_out(opening, opening[i], opening[j])
+		var normal := Vector3(_a.x * o.x + _b.x * o.y, 0.0, _a.y * o.x + _b.y * o.y)
+		_quad(_desa_roof_point(opening[i], -1.15), _desa_roof_point(opening[j], -1.15),
+				_desa_roof_point(opening[j]), _desa_roof_point(opening[i]), normal, DESA_COURT)
+	_desa_roof_surface(opening, DESA_COURT.darkened(0.23), -1.15)
+	_ubox(15.1, 18.5, 12.0, 15.2, _g + 3.51, _g + 4.38, Color("#867e71"))
+
+
+func _desa_roof_surface(poly: PackedVector2Array, colour: Color, offset := 0.0) -> void:
+	var tris := Geometry2D.triangulate_polygon(poly)
+	var uv := Vector2(-1.0, -1.0)
+	for i in range(0, tris.size(), 3):
+		_tri(_desa_roof_point(poly[tris[i]], offset), _desa_roof_point(poly[tris[i + 1]], offset),
+				_desa_roof_point(poly[tris[i + 2]], offset), Vector3.UP, colour, uv, uv, uv, -1.0)

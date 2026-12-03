@@ -1910,6 +1910,7 @@ func _find_sites() -> void:
 	_find_unique()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
+	_find_desa_unicum()
 	# The formal garden before Pałac Krasińskich (F's photos, 2026-11-06).
 	if _landmark("Pałac Krasińskich").size() >= 3:
 		_o = KRAS
@@ -2169,6 +2170,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_torwar(s)
 			"torwar2":
 				_build_torwar2(s)
+			"desa_unicum":
+				_build_desa_unicum()
 			"sad_okregowy":
 				_build_sad_okregowy(s)
 			"nbp":

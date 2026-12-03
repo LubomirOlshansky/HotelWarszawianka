@@ -265,6 +265,7 @@ const BUDGET := {
 	"stacja_dializ": 1450,
 	"pracownia_sztuk": 740,
 	"usc_praga": 1290,
+	"desa_unicum": 600,
 	"architektura": 2800,
 	"inz_srodowiska": 2400,
 	"krakowiacy": 1450,
