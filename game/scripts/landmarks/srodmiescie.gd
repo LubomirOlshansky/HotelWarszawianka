@@ -11750,3 +11750,279 @@ func _norway_house_fronts(body: PackedVector2Array, attic: PackedVector2Array) -
 		kit_night("office_rows", 25.8)
 		kit_ribbon(0.14, w - 0.14, _g + 22.88, 2.64, 1.42 if edge == 8 else 2.12,
 				NORWAY_HOUSE_FRAME, NORWAY_HOUSE_ACCENT.darkened(0.15))
+
+
+# --- Nobu Hotel Warsaw and Aleja Niepodległości 243 (row 56) ----------------------------------
+
+const NOBU_FRAME := Color("#20292b")
+const NOBU_GLASS := Color("#698489")
+const NOBU_KOSZYKOWA := [1.2, 1, 1, 1, 1, 1, 1, 1, 1,
+		0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, -0.6]
+const NOBU_WILCZA := [1.2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+		0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, -0.6, -0.8]
+const SWW_WALL := Color("#777771")
+const SWW_BASE := Color("#a19a8b")
+const SWW_FRAME := Color("#d2d5cc")
+const SWW_GLASS := Color("#637778")
+const SWW_AVENUE := [-0.65, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.15,
+		1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+		1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.3, -0.7]
+
+func _build_nobu_hotel(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var wall := Color("#404649")
+	var deck := Color("#656c70")
+	var foot := _g - 0.8
+	# Split the named outline at the terrace seam, retaining the rounded Wilcza–Koszykowa nose.
+	var wedge := kit_ccw(PackedVector2Array([
+		Vector2(-1097.4, 1227.6), Vector2(-1151.7, 1222.7), Vector2(-1152.6, 1222.3),
+		Vector2(-1153.2, 1221.4), Vector2(-1153.0, 1220.5), Vector2(-1152.1, 1219.8),
+		Vector2(-1107.9, 1204.1), Vector2(-1107.2, 1206.0), Vector2(-1099.5, 1203.4),
+		Vector2(-1094.1, 1219.7), Vector2(-1096.7, 1220.5),
+	]))
+	var levels := [4.1, 8.15, 11.34, 14.53, 17.72, 20.91, 24.1]
+	var offsets := [-0.65, 0.79, -0.50, 0.72, -0.57, 0.55, -0.70]
+	var base := _ring_out(wedge, offsets[0])
+	var below := base
+	var bottom := foot
+	for i in levels.size():
+		var top: float = _g + levels[i]
+		var ring := _ring_out(wedge, offsets[i])
+		if i > 0:
+			if offsets[i] > offsets[i - 1]:
+				_strip(below, ring, bottom, wall.darkened(0.18), true)
+			else:
+				_strip(ring, below, bottom, deck)
+		_prism(ring, bottom, top, wall, deck if i == levels.size() - 1 else Color.TRANSPARENT)
+		_nobu_extension_floor(ring, i, bottom, top, wall)
+		below = ring
+		bottom = top
+	_collide(base)
+
+	# Low volume at the junction. The open terrace above separates the two rooflines.
+	var link := kit_ccw(PackedVector2Array([
+		Vector2(-1100.0, 1205.3), Vector2(-1095.9, 1203.9),
+		Vector2(-1090.8, 1217.8), Vector2(-1095.4, 1219.1),
+	]))
+	_prism(link, foot, _g + 6.2, wall.darkened(0.10), deck)
+	_collide(link)
+
+	var rialto := kit_ccw(PackedVector2Array([
+		Vector2(-1097.6, 1200.4), Vector2(-1076.0, 1192.7), Vector2(-1073.2, 1194.0),
+		Vector2(-1067.7, 1210.0), Vector2(-1091.2, 1218.7),
+	]))
+	var eave := _g + 24.4
+	var zinc := Color("#535860")
+	var roof_centre := _centre(rialto)
+	var attic := PackedVector2Array()
+	var ridge := PackedVector2Array()
+	for corner in rialto:
+		attic.append(corner.lerp(roof_centre, 0.14))
+		ridge.append(corner.lerp(roof_centre, 0.51))
+	_prism(rialto, foot, eave, Color("#d6c8b3"), Color.TRANSPARENT)
+	_frustum(rialto, eave, attic, _g + 27.4, zinc)
+	_frustum(attic, _g + 27.4, ridge, _g + 28.7, zinc.lightened(0.08), zinc.lightened(0.08))
+	_collide(rialto)
+	_nobu_rialto_fronts(rialto)
+	var ridge_width := kit_front_out(ridge[0], ridge[1], _out(ridge, ridge[0], ridge[1]))
+	for u: float in _spread(0.5, ridge_width - 0.5, 4):
+		kit_chimney(u, -3.2, _g + 28.55, 0.85, zinc.lightened(0.20), 0.74)
+
+	kit_front(Vector2(-1151.7, 1222.7), Vector2(-1097.4, 1227.6))
+	var roof := _g + 24.1
+	var plant := Color("#8b8e8b")
+	_lbox(47.5, -14.1, 2.40, 2.40, roof, roof + 2.3, plant)
+	_lbox(43.3, -10.7, 1.05, 3.75, roof, roof + 1.4, plant.darkened(0.08))
+	_lbox(34.0, -6.9, 2.25, 1.85, roof, roof + 1.6, plant)
+
+
+## On the wedge the rooms follow two measured rhythms with a shared glazed nose.
+func _nobu_extension_floor(ring: PackedVector2Array, floor_index: int, bottom: float, top: float,
+		wall: Color) -> void:
+	for street: int in [0, 5]:
+		var a := ring[street]
+		var b := ring[street + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_flat(3.6)
+		kit_night("hotel_grid", 24.1)
+		if floor_index == 0:
+			var stores := kit_rhythm(0.55, width - 0.8, [1.2, 1, 1, 1, 1])
+			var lobby := stores[0]
+			var half := width * 0.083
+			for u: float in stores:
+				if u != lobby:
+					kit_shopfront(u, _g + 0.22, _g + 2.93, half, NOBU_FRAME, NOBU_GLASS, wall)
+			kit_lobby(lobby - half, lobby + half, 3.05, Color("#b89873"))
+			kit_shade(0.5, width - 0.5, _g + 4.02, 0.3, wall)
+			if street == 5:
+				_nobu_letters(lobby, _g + 3.14)
+			continue
+
+		var rhythm: Array = (NOBU_KOSZYKOWA if street == 0 else NOBU_WILCZA).duplicate()
+		if _a.x < 0.0:
+			rhythm.reverse()
+		var cols := kit_rhythm(0.22, width - 0.22, rhythm)
+		var nose := cols[0] if _a.x > 0.0 else cols[-1]
+		var units := 0.0
+		for bay: float in rhythm:
+			units += absf(bay)
+		var scale := (width - 0.44) / units
+		var at := 0.22
+		var start := 0
+		while start < rhythm.size():
+			var unit := float(rhythm[start])
+			var end := start + 1
+			while end < rhythm.size() and rhythm[end] == unit:
+				end += 1
+			var span := (end - start) * absf(unit) * scale
+			if unit > 0.0:
+				var setback := floor_index in [2, 4, 6]
+				if setback and unit == 1.2:
+					kit_loggia(nose, bottom + 0.25, top - bottom - 0.5, span * 0.46,
+							Rail.GLASS, NOBU_GLASS.darkened(0.18), wall, NOBU_GLASS)
+				elif floor_index == 1:
+					kit_curtain(at + 0.07, at + span - 0.07, bottom + 0.18, top - 0.2,
+							unit * scale, top - bottom, NOBU_GLASS, wall, NOBU_FRAME)
+				else:
+					var sill := bottom + (0.52 if setback else 0.42)
+					kit_ribbon(at + 0.08, at + span - 0.08, sill,
+							top - sill - (0.32 if setback else 0.21), unit * scale, NOBU_FRAME, NOBU_GLASS)
+			at += span
+			start = end
+		kit_shade(0.25, width - 0.25, top - 0.035, 0.07, wall)
+
+	for edge: int in range(1, 5):
+		var a := ring[edge]
+		var b := ring[edge + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("hotel_grid", 24.1)
+		if width < 0.52:
+			continue
+		if floor_index == 0:
+			kit_lobby(0.21, width - 0.21, 3.0, Color("#b89873"))
+		else:
+			var sill := bottom + 0.53
+			kit_casement(width * 0.5, sill, top - sill - 0.24, width * 0.5 - 0.21,
+					NOBU_FRAME, NOBU_GLASS, Bars.NONE, false)
+	if floor_index > 0:
+		# The short Wilcza return carries the last three bays before the terrace.
+		var width := kit_front_out(ring[7], ring[8], _out(ring, ring[7], ring[8]))
+		kit_night("hotel_grid", 24.1)
+		kit_ribbon(0.52, width - 0.52, bottom + 0.5, top - bottom - 0.82,
+				(width - 1.04) / 3.0, NOBU_FRAME, NOBU_GLASS)
+
+
+## Warm wall-mounted letters use the shared glyphs and the building's own lamp material.
+func _nobu_letters(centre: float, y: float) -> void:
+	const WORD := "NOBO"
+	const PITCH := 0.145
+	var u := centre - 11.5 * PITCH
+	for letter in WORD:
+		for pixel: Vector2i in _pow_glyph(letter):
+			var left := u + pixel.x * PITCH
+			var baseline := y + (6 - pixel.y + PixelFont.BODY) * PITCH
+			kit_edge_line(Vector2(left, baseline), Vector2(left + PITCH, baseline),
+					Color("#ffdfae"), PITCH * 0.9)
+		u += (_pow_glyph_w(letter) + 1) * PITCH
+
+
+func _nobu_rialto_fronts(ring: PackedVector2Array) -> void:
+	var wall := Color("#d6c8b3")
+	var accent := Color("#91785f")
+	var trim := Color("#ac8e72")
+	var frame := Color("#514943")
+	var glass := Color("#71878b")
+	var rows := [5.0, 8.85, 12.7, 16.55, 20.4]
+	var rhythms := [[1, 1, 1.15, 1, 1, 0.85], [0.85], [1, 1.1, 1, 0.9]]
+	for edge in rhythms.size():
+		var a := ring[edge]
+		var b := ring[edge + 1]
+		var w := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("hotel_grid", 24.4)
+		var cols := kit_rhythm(0.48, w - 0.48, rhythms[edge])
+		kit_shade(0.24, w - 0.24, _g + 24.3, 0.35, wall)
+		if edge == 1:
+			kit_gateway(cols[0], _g + 0.22, 3.0, 0.85, trim, false)
+			kit_canopy(cols[0], _g + 4.10, 1.08, 1.05, glass.darkened(0.24), wall)
+			for row: float in rows:
+				kit_french_balcony(cols[0], _g + row, 2.58, 0.65, frame, frame, glass, trim)
+			continue
+		kit_ledge(0.18, w - 0.18, _g + 0.04, 0.6, accent, 0.06)
+		for u: float in cols:
+			kit_shopfront(u, _g + 0.74, _g + 3.52, 0.79, frame, glass, accent)
+			for i in rows.size():
+				var y: float = _g + rows[i]
+				if i in [1, 2]:
+					kit_tenement_window(u, y, 2.12, 0.58, frame, trim,
+							Head.HOOD if i == 1 else Head.LINTEL, glass, Bars.CROSS)
+				else:
+					kit_casement(u, y, 2.34 if i == 0 else 1.87, 0.57,
+							frame, glass, Bars.CROSS, true)
+		kit_shade(0.24, w - 0.24, _g + 4.53, 0.21, wall)
+
+
+func _build_sww(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	# Four corners preserve the mapped run and avoid tiny bends along the roof edge.
+	var slab := kit_ccw(PackedVector2Array([outline[0], outline[5], outline[6], outline[8]]))
+	var eave := _g + 20.8
+	var roof := Color("#505257")
+	var edge := _ring_out(slab, 0.32)
+	_prism(slab, _g - 0.85, eave - 0.25, SWW_WALL, Color.TRANSPARENT)
+	_strip(slab, edge, eave - 0.25, roof.darkened(0.15), true)
+	_prism(edge, eave - 0.25, eave, roof, Color.TRANSPARENT)
+	_frustum(edge, eave, _ring_out(slab, -0.95), eave + 0.55, roof, roof)
+	_collide(slab)
+	_sww_avenue(slab)
+	var rear := kit_front_out(slab[2], slab[3], _out(slab, slab[2], slab[3]))
+	kit_night("office_rows", 20.8)
+	kit_panes(_spread(1.0, rear - 1.0, 10),
+			[_g + 5.2, _g + 8.8, _g + 12.4, _g + 16.0], 1.55, 1.48, SWW_GLASS)
+
+
+## Dark masonry piers separate the pairs in all four upper rows in one pass.
+func _sww_avenue(slab: PackedVector2Array) -> void:
+	var w := kit_front_out(slab[0], slab[1], _out(slab, slab[0], slab[1]))
+	kit_flat(2.5)
+	kit_night("office_rows", 20.8)
+	var rhythm := SWW_AVENUE.duplicate()
+	if _a.y < 0.0:
+		rhythm.reverse()
+	var cols := kit_rhythm(0.2, w - 0.2, rhythm)
+	var unit := (w - 0.4) / 45.8
+	var rows := [_g + 5.66, _g + 9.19, _g + 12.72, _g + 16.25]
+	var at := 0.2
+	var start := 0
+	while start < rhythm.size():
+		var bay := float(rhythm[start])
+		var end := start + 1
+		while end < rhythm.size() and rhythm[end] == bay:
+			end += 1
+		var span := (end - start) * absf(bay) * unit
+		if bay > 0.0:
+			for y: float in rows:
+				kit_ribbon(at + 0.08, at + span - 0.08, y, 1.78, bay * unit * 0.5, SWW_FRAME, SWW_GLASS)
+		at += span
+		start = end
+	kit_face(0.075)
+	for i in range(1, cols.size()):
+		var between := (cols[i - 1] + cols[i]) * 0.5
+		kit_lesenes(between, between, _g + 5.52, _g + 18.16, 1, SWW_WALL, 0.72)
+	kit_face(0.0)
+	kit_shade(0.35, w - 0.35, _g + 20.15, 0.33, SWW_WALL)
+	kit_lesenes(0.9, w - 0.9, _g + 18.75, _g + 19.68, 29, SWW_BASE, 0.32)
+	kit_ledge(0.22, w - 0.22, _g + 0.25, 0.72, SWW_BASE, 0.07)
+	var portals := [cols[10], cols[31]]
+	var left := 0.8
+	# The ground ribbon has a few lit bays in the photo, without a whole floor on.
+	kit_night("industrial", 20.8)
+	for door: float in portals:
+		kit_ribbon(left, door - 1.45, _g + 1.8, 2.1, unit, SWW_FRAME, SWW_GLASS.darkened(0.1))
+		kit_gateway(door, _g + 1.08, 3.42, 0.94, SWW_BASE.darkened(0.23), false)
+		kit_ledge(door - 1.14, door + 1.14, _g + 0.68, 0.4, SWW_BASE, 0.75)
+		kit_ledge(door - 1.14, door + 1.14, _g + 0.16, 0.52, SWW_BASE, 1.18)
+		left = door + 1.45
+	kit_ribbon(left, w - 0.8, _g + 1.8, 2.1, unit, SWW_FRAME, SWW_GLASS.darkened(0.1))

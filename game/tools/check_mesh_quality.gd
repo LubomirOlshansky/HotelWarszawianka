@@ -276,6 +276,8 @@ const BUDGET := {
 	"mokotowska_square": 3000,
 	"stratos": 1900,
 	"norway_house": 2200,
+	"nobu_hotel": 2550,
+	"sww": 1200,
 	"architektura": 2800,
 	"inz_srodowiska": 2400,
 	"krakowiacy": 1450,

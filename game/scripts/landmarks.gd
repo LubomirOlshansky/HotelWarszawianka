@@ -740,6 +740,12 @@ const INFO := {
 	"norway_house": ["Norway House",
 			"Kamienny biurowiec z zielonym przeszkleniem przy Lwowskiej.",
 			"A stone office building with green glazing on Lwowska."],
+	"nobu_hotel": ["Hotel NOBO",
+			"Szklane skrzydło łączy się z dawną kamienicą przy Wilczej.",
+			"A stepped glass wing joins the old tenement on Wilcza."],
+	"sww": ["Służba Wywiadu Wojskowego",
+			"Przedwojenny gmach przy alei Niepodległości 243.",
+			"A pre-war office building at Niepodległości 243."],
 	"ibis_styles": ["ibis Styles Warszawa Centrum",
 			"Hotel z zielonymi pasami i przeszklonym narożnikiem.",
 			"A hotel with green stripes and a glazed corner."],
@@ -1962,6 +1968,13 @@ func _find_sites() -> void:
 	# Row 44 has cards. Its site indices must still match the picking IDs.
 	_find_okrzei44()
 	_find_south_centre_offices()
+	var nobu := _landmark("Nobu Hotel Warsaw")
+	if nobu.size() >= 3:
+		_add_site("nobu_hotel", [nobu])
+	var sww := _landmark("Służba Wywiadu Wojskowego")
+	if sww.size() >= 3:
+		_add_site("sww", [sww])
+		sites[-1]["replaces_photo_front"] = "b7719"  # Aleja Niepodległości 243
 	_find_ibis_hotels()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
@@ -2286,6 +2299,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_stratos(s)
 			"norway_house":
 				_build_norway_house(s)
+			"nobu_hotel":
+				_build_nobu_hotel(s)
+			"sww":
+				_build_sww(s)
 			"atrium2":
 				_build_atrium2(s)
 			"mlt_west":

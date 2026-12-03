@@ -59,6 +59,8 @@ const BUDGET := {
 		"mokotowska_square": 3000,
 		"stratos": 1900,
 		"norway_house": 2200,
+		"nobu_hotel": 2550,
+		"sww": 1200,
 		"architektura": 2800,
 		"inz_srodowiska": 2400,
 		"krakowiacy": 1450,
@@ -156,6 +158,9 @@ func _check_zones(marks, data: Dictionary) -> void:
 				"cyfryzacja", "radisson_coll", "atelier", "ethos", "nautilus", "architektura",
 				"inz_srodowiska", "min_funduszy",
 				"min_aktywow", "mokotowska_square", "stratos", "norway_house", "ibis_styles", "ibis_budget"] and s.has("skin"):
+				"cyfryzacja", "ethos", "nautilus", "architektura", "inz_srodowiska", "min_funduszy",
+				"min_aktywow", "mokotowska_square", "stratos", "norway_house", "ibis_styles", "ibis_budget",
+				"nobu_hotel", "sww"] and s.has("skin"):
 			problems.append("%s: still a skin site, not a model" % s["key"])
 	var dropped := 0
 	var kept := 0
@@ -173,6 +178,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (str(bld.get("kind", "")) == "roof" and Rect2(-735, -670, 20, 15).has_point(c)) \
 				or name in ["Atrium 2", "Mennica Legacy Tower Budynek Zachodni", "Apartamenty Pereca"] \
 				or name in ["Mokotowska Square", "Stratos Office Center", "Norway House"] \
+				or name in ["Nobu Hotel Warsaw", "Służba Wywiadu Wojskowego"] \
 				or name in ["Ibis Styles", "Ibis Budget Warszawa Centrum"] \
 				or name in ["Ministerstwo Aktywów Państwowych", "Ministerstwo Cyfryzacji", "Ethos", "Nautilus"] \
 				or name == "Ministerstwo Funduszy i Polityki Regionalnej" \
@@ -391,6 +397,27 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if marks.sites.any(func(s: Dictionary) -> bool:
 			return s["key"] in ["blk_28895071", "blk_30258364", "pf_b748"]):
 		problems.append("South Centre #52: an old street block or photo front is still registered")
+	# Row 56: both hotel LoD2 runs go. SWW has an OSM shell and a photo front.
+	for at: Vector2 in [Vector2(-1123.01, 1215.27), Vector2(-1082.33, 1205.88)]:
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != "nobu_hotel":
+			problems.append("nobu_hotel: LoD2 run at %s is not fully replaced" % at)
+	if _host_at(marks, Vector2(-1334.21, 1366.93), {}).get("key") != "sww":
+		problems.append("sww: the named avenue shell is not replaced")
+	# Koszykowa 70's LoD2 run and shell, the buildings across Wilcza and Koszykowa,
+	# and the independent yard and south volumes at Aleja Niepodległości stay.
+	for at: Vector2 in [Vector2(-1075.97, 1220.51), Vector2(-1077.68, 1220.17),
+			Vector2(-1131.12, 1242.0),
+			Vector2(-1351.85, 1449.86), Vector2(-1382.51, 1366.7),
+			Vector2(-1357.59, 1327.2), Vector2(-1350.47, 1325.08), Vector2(-1366.1, 1294.75)]:
+		if marks.replaces(at):
+			problems.append("South Centre #56: the neighbouring volume at %s would be dropped" % at)
+	# Wilcza 72 already replaces its own LoD2 run with a street block.
+	if not _host_at(marks, Vector2(-1124.69, 1182.17), {}).is_empty() or not marks.sites.any(
+			func(s: Dictionary) -> bool: return s["key"] == "blk_118255653"):
+		problems.append("nobu_hotel: the neighbouring Wilcza 72 street block was taken over")
+	if marks.sites.any(func(s: Dictionary) -> bool:
+		return s["key"] in ["blk_118255654", "pf_b7719"]):
+		problems.append("South Centre #56: an old street block or photo front is still registered")
 	# Row 54: Styles is newer than the LoD2 survey. Its OSM centre is in the courtyard.
 	# Budget takes its LoD2 run. The adjoining Sawicki tenement and outbuilding keep theirs.
 	var ibis_runs := {"ibis_styles": Vector2(1198.42, 848.38), "ibis_budget": Vector2(1224.04, 817.71)}
@@ -673,6 +700,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_stratos(s)
 		"norway_house":
 			marks._build_norway_house(s)
+		"nobu_hotel", "sww":
+			marks.build(rec, Rect2(), key)
 		"krakowiacy":
 			marks._build_krakowiacy(s)
 		"dom_oficerski":
