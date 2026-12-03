@@ -734,6 +734,12 @@ const INFO := {
 	"kai": ["Katolicka Agencja Informacyjna",
 			"Dawne biuro agencji w kamiennym gmachu przy skwerze.",
 			"The agency’s former office in a stone building on the square."],
+	"pod_strzelcem": ["Kamienica „Pod Strzelcem”",
+			"Dom z tarasami i rzeźbą łucznika na rogu Żelaznej i Siennej.",
+			"A corner block with stepped terraces and a bronze archer."],
+	"instytut_pileckiego": ["Instytut Pileckiego",
+			"Siedziba instytutu badającego historię XX wieku przy Siennej 82.",
+			"The institute at Sienna 82 studies twentieth-century history."],
 	"mokotowska_square": ["Mokotowska Square",
 			"Jasny biurowiec dawnego Metalexportu przy Mokotowskiej.",
 			"The former Metalexport offices in pale stone on Mokotowska."],
@@ -1598,6 +1604,7 @@ func _find_sites() -> void:
 	_find_muzeum()
 	_find_mdm()
 	_find_skins()
+	_find_sienna_landmarks()
 	_find_vizja_park()
 	_find_architektura_garden()
 	# The Institute next to St Anne's (F, 2026-11-26): a model instead of a street block.
@@ -2310,6 +2317,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_sanepid(s)
 			"kai":
 				_build_kai(s)
+			"pod_strzelcem":
+				_build_pod_strzelcem(s)
+			"instytut_pileckiego":
+				_build_instytut_pileckiego(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":

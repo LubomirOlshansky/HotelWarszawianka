@@ -47,6 +47,8 @@ const BUDGET := {
 		"kai": 1375,
 		"dom_pod_krolami": 2200,
 		"palac_blanka": 2250,
+		"pod_strzelcem": 2980,
+		"instytut_pileckiego": 1300,
 		"rez_symfonia": 2900,
 		"symfonia": 1300,
 		"stacja_dializ": 1450,
@@ -196,6 +198,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (name == Landmarks.RPO_NAME and c.distance_to(Landmarks.RPO_AT) < 2.0) \
 				or name in ["Vizja Park", "Intraco Prime", "Rezydencja Foksal", "Restaura Górskiego"] \
 				or name in ["Atelier Residence", "Radisson Collection Hotel"] \
+				or name in ["Kamienica \"Pod Strzelcem\"", "Instytut Pileckiego"] \
+				or (str(bld["kind"]) == "garage" and c.distance_to(Vector2(-2120.31, 391.46)) < 0.25) \
 				or (name.is_empty() and c.distance_to(Vector2(-1215.11, -228.91)) < 1.0) \
 				or (name.is_empty() and (c.distance_to(Vector2(1378, -790.82)) < 0.25 \
 						or c.distance_to(Vector2(1955.45, -1874.95)) < 0.25)) \
@@ -227,6 +231,16 @@ func _check_zones(marks, data: Dictionary) -> void:
 		problems.append("metropolitan: a model centred in its courtyard (the LoD2 run) would stay")
 	if not marks.replaces(Vector2(-720.0, -638.0)):
 		problems.append("wiktoria: a model centred in the hotel's plot (the LoD2 run) would stay")
+	# Row 60: the corner house and the institute's garage have LoD2 runs.
+	if not marks.replaces(Vector2(-2109.62, 397.06)) or marks.keeps_lod2_roof(Vector2(-2109.62, 397.06)):
+		problems.append("pod_strzelcem: the corner house's LoD2 run would stay")
+	if not marks.replaces(Vector2(-2119.50, 391.01)) or marks.keeps_lod2_roof(Vector2(-2119.50, 391.01)):
+		problems.append("instytut_pileckiego: the workshop's LoD2 run would stay")
+	if marks.replaces(Vector2(-2132.61, 373.16)):
+		problems.append("pod_strzelcem: the northern housing run would be dropped")
+	for at: Vector2 in [Vector2(-2160.22, 388.33), Vector2(-2195.49, 414.79)]:
+		if marks.replaces(at):
+			problems.append("instytut_pileckiego: the neighbouring building at %s would be dropped" % at)
 	# The campus runs are L-shaped and their bounds centres are in their gardens.
 	for at: Vector2 in [Vector2(-744.11, 1322.06), Vector2(-1099.92, 1479.48)]:
 		if not marks.replaces(at):
@@ -731,6 +745,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_sanepid(s)
 		"kai":
 			marks._build_kai(s)
+		"pod_strzelcem":
+			marks._build_pod_strzelcem(s)
+		"instytut_pileckiego":
+			marks._build_instytut_pileckiego(s)
 		"rez_symfonia":
 			marks._build_rez_symfonia(s)
 		"symfonia":
