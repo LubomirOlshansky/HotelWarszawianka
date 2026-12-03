@@ -4,7 +4,7 @@
 plan. No game code changed. Builds on docs/design/road-objects.md (PR #429: the object census, the
 verdicts, collision v2, the `road-objects-sweep` skill and the `road-auditor` agent), the Tiny Warsaw
 area list (PR #433, docs/design/tinywarsaw-area-plan.md) and docs/CITY_INVENTORY.md. The plan's
-items are also in `docs/plan/city-plan.json`, which the dev console (tools/console.py, PR #431) reads.
+items are also in `docs/plan/city-plan.json`, (the dev console that read it was removed 2026-12-03).
 
 F (2026-11-04): "the first priority is make roads and objects better; with the objects analytics I
 think we can improve the roads, make it look smoother and natural, with Panoramax and Mapillary.
@@ -155,7 +155,7 @@ What it says, and how to use it:
    anything placed in the game because of it gets a line in the attribution list (`attribution`
    in centrum.json, shown in the credits).
 
-The JSON (`--json=build/street_features.json`) is a layer for the dev console's map: every
+The JSON (`--json=build/street_features.json`) is a map layer: every
 detection by class, green where the game has it, red where only one side does.
 
 ## 3a. Log everything, add only what earns its place (F, 2026-11-04)
@@ -170,7 +170,7 @@ objects, and we choose carefully what goes into the game for the gameplay balanc
 So the street-level data does two separate jobs:
 
 1. **The log** (`tools/street_objects.py` → `docs/inventory/street_objects.md`, generated, and
-   `build/street_objects.json` for the console): for every named street, every class the cameras
+   `build/street_objects.json`): for every named street, every class the cameras
    saw and every class the game draws, as objects per 100 m, real against game. Cones and barriers
    count only detections seen since 2025-05 (375 of the 1,138 on our streets; the rest may be long
    gone) and separately those inside pedestrian zones. It is the record F asked for, regenerated
@@ -216,7 +216,7 @@ F's limits reset on 2026-11-05. The cloud credits ($196 at the time of writing) 
 2026-11-05 08:59 CET, so the first block runs **tonight** in the cloud. One item per thread and
 PR, merge slots from the coordinator, model by the project's routing (Opus for geometry, feel and
 acceptance; Sonnet for content and kits; Haiku for counts). "Mac" items wait for F's yes in a
-thread. The same list, with status, is `docs/plan/city-plan.json` (dev console, "Plan" tab).
+thread. The same list, with status, is `docs/plan/city-plan.json` (the dev console was removed 2026-12-03).
 
 ### Day 0, tonight (cloud credits, nothing needs the Mac)
 
@@ -226,7 +226,7 @@ thread. The same list, with status, is `docs/plan/city-plan.json` (dev console, 
 | D0.2 | Collision v2 behind `--collide=v2` and Classic's wall follow (road-objects §7 #1) | Opus | #429 merged |
 | D0.3 | Census `--classify` (road-objects S2 rules B1-B15) into `game/data/road_objects.json`, cloud only | Opus | #429 merged |
 | D0.4 | RS2 + RS1 prototype on the three pilot junctions, cloud shots (lavapipe) before/after | Opus | the map pack |
-| D0.5 | Whole-map Mapillary census cached; console layer from `--json` | Sonnet | console #431 |
+| D0.5 | Whole-map Mapillary census cached; layer from `--json` | Sonnet | console #431 |
 
 ### Day 1, 2026-11-05: smooth roads and the first street sweep
 
@@ -282,7 +282,7 @@ objects, CITY_INVENTORY order for buildings, one street group per thread.
   Mapillary-only counts per class should shrink where the sweep added or removed objects.
 - **What only the phone shows**: the feel of collision v2 and soft fences, the asphalt detail at
   phone size, signs' readability, bench on iPhone 11.
-- F's checks live in QUESTIONS (A/B and look calls), the dev console's Plan and Approvals tabs,
+- F's checks live in QUESTIONS (A/B and look calls), the plan file,
   and each PR.
 
 ## 7. Sources
