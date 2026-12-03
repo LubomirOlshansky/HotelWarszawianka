@@ -201,9 +201,10 @@ def _columns(line, half, roads, terrain, prev):
             elif key in prev:
                 foot = prev[key]  # no terrain.json: keep the foot an earlier run measured
             else:
-                foot = WALK - 6.0
+                foot = None  # no terrain and nothing measured: apply() skips, never guesses
             cols.append({"c": [round(p[0], 2), round(p[1], 2)], "d": [round(d[0], 4), round(d[1], 4)],
-                         "s": [COLUMN, COLUMN], "y": [round(foot, 2), round(WALK - SLAB, 2)], "k": "pier", "lb": 1})
+                         "s": [COLUMN, COLUMN], "y": [None if foot is None else round(foot, 2), round(WALK - SLAB, 2)],
+                         "k": "pier", "lb": 1})
         s += COLUMN_STEP
     return cols
 
@@ -223,7 +224,7 @@ def _stair(terrain, prev_n=0):
     if terrain:
         n = max(3, int(round((WALK - terrain(*STAIR_FOOT)) / STAIR_RISER)))
     else:
-        n = prev_n or max(3, int(round(5.0 / STAIR_RISER)))  # no terrain.json: keep the earlier count
+        n = prev_n  # no terrain.json: keep the earlier count (0: nothing measured, apply() skips)
     return {"p": [round(STAIR_FOOT[0], 2), round(STAIR_FOOT[1], 2), round(top[0], 2), round(top[1], 2)],
             "n": n, "up": 1, "hr": 3, "sf": "stone", "w": 2.6, "br": 1, "lb": 1}
 
@@ -255,6 +256,10 @@ def apply(out, map_dir, dry=False):
     cols = _columns(bridge, HALF, roads, terrain, prev) + _columns(gallery, GALLERY_HALF, roads, terrain, prev)
     stair = _stair(terrain, prev_n)
     lots = [{"k": "parking", "p": _flat(l, 1), "lb": 1} for l in LOTS]
+    if not terrain and (stair["n"] == 0 or any(c["y"][0] is None for c in cols)):
+        # A first run with no terrain.json has no measured heights to keep: skip loudly rather
+        # than write made-up column feet and a made-up stair count (audit, 2026-12-03).
+        return "SKIPPED: no terrain.json and no heights measured by an earlier run (run tools/setup_map.sh, then bake again)"
     if dry:
         return "would set group %d: the footbridge level at %.1f m, the gallery (%.0f m), %d columns, stairs of %d steps, %d car parks" % (
             g, WALK, _cum(gallery)[-1], len(cols), stair["n"], len(lots))
@@ -349,7 +354,7 @@ def main(argv):
         return 0 if ok else 1
     msg = apply(out, map_dir, dry="--dry" in argv)
     print("%s: %s" % (KEY, msg))
-    if "--dry" not in argv and not msg.startswith("no footbridge"):
+    if "--dry" not in argv and not msg.startswith(("no footbridge", "SKIPPED")):
         with open(path, "w", encoding="utf-8") as f:
             json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     return 0
