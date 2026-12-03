@@ -23,6 +23,7 @@ OUT_DIR/graft_spec.json and the report to OUT_DIR/graft_report.txt. Exit 0 when 
 """
 import json
 import os
+import re
 import shutil
 import sys
 
@@ -39,6 +40,14 @@ def zone_rects(outside, band):
     south = [x0 - band, z1, x1, z1 + band]       # z grows south: the old map lies at z > z1
     west = [x0 - band, z0, x0, z1 + band]         # the old map lies at x < x0
     return [list(outside)], [south, west]
+
+
+def _has(d, path):
+    for k in path.split("."):
+        if not isinstance(d, dict) or k not in d:
+            return False
+        d = d[k]
+    return True
 
 
 def grow(rects, m):
@@ -97,11 +106,24 @@ def main(argv):
             # Per-index lists the bake recomputes over the whole graph (proved by check_map_data and the
             # drive checks), the edges' node numbers, and the deck group count the corner's decks raise.
             "rewrite": ["graph.scc", "graph.poles", "graph.portals", "trees3d_crown"],
-            "ignore_fields": {"graph.edges": ["a", "b"], "decks.pieces": ["g"], "decks.piers": ["g"]},
+            "ignore_fields": {"graph.edges": ["a", "b", "lk"], "decks.pieces": ["g"], "decks.piers": ["g"]},
             # Deck group numbers: one new deck in the corner renumbers the groups after it.
             "ignore_everywhere": ["dk"]}
     if old.get("decks", {}).get("groups") != new.get("decks", {}).get("groups"):
         spec["changed"].append("decks.groups")
+    # Pass records that count or name what a pass did map-wide (they grow with the corner), and the
+    # footbridge's deck group number (renumbered like every group).
+    spec["changed"] += [k for k in ("road_fix_sites", "road_split_fixes", "object_types.osm", "object_types.ctx",
+                                    "barrier_gates", "kladka.g") if _has(old, k) and _has(new, k)]
+    # road_profiles spots are named by their place ("..._m646_m2038" = x -646, z -2038): one in the
+    # corner or the band may change.
+    zone = region + band_rects
+    for name in new.get("road_profiles", {}).get("spots", {}):
+        m = re.search(r"_(m?\d+)_(m?\d+)$", name)
+        if m:
+            x, z = (-float(v[1:]) if v.startswith("m") else float(v) for v in m.groups())
+            if graft_proof.inside((x, z), [graft_proof.norm_rect(r) for r in zone]):
+                spec["changed"].append("road_profiles.spots." + name)
     merged = dict(new)
     # The scratch bake's OSM ids ("oid") serve the seam tools only; the game map keeps none.
     for k, v in merged.items():

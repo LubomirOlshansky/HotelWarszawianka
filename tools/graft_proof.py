@@ -57,7 +57,7 @@ import sys
 
 # Flat number lists: numbers per record, and whether the first two are x, z (map metres).
 STRIDES = {
-    "trees3d": (6, True), "trees3d_crown": (1, False), "benches": (3, True), "bins": (3, True),
+    "trees": (4, True), "trees3d": (6, True), "trees3d_crown": (1, False), "benches": (3, True), "bins": (3, True),
     "lamps": (2, True), "signals": (3, True), "parked": (4, True), "columns": (3, True),
     "shelters": (3, True), "bikes": (3, True), "palm": (2, True), "tram_halts": (2, True),
     "graph.nodes": (2, True), "graph.scc": (1, False), "graph.poles": (1, False),
