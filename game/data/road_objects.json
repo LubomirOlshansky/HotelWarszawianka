@@ -16,6 +16,11 @@
    "tram_railing",
    "marszalkowska-centrum"
   ],
+  "barrier:wall:-1410:628": [
+   "REPLACE",
+   "island_edge",
+   "centralna-ring"
+  ],
   "barrier:wall:-814:414": [
    "REPLACE",
    "balustrade_rail",

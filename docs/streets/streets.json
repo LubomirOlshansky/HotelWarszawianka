@@ -837,6 +837,25 @@
      "2026-11-25"
     ]
    }
+  },
+  {
+   "slug": "centralna-ring",
+   "title": "Warszawa Centralna, round the station (area pass pilot)",
+   "at": [
+    -1410,
+    580
+   ],
+   "r": 160,
+   "sweep": "area pass pilot, 2026-12-03 (proposal https://claude.ai/artifact/51ZgeLaak4hSjF86XNzxWP)",
+   "decisions": {
+    "barrier:wall:-1410:628": [
+     "REPLACE",
+     "island_edge",
+     "the south forecourt's edge over Aleje Jerozolimskie: a car park at street level with planter boxes and bollards at its edge, no 2 m wall; the one 154 m hard line trapped the car behind it (F's screenshot, 2026-12-03); drawn as a low granite edge the car rolls over, the underpass stair wells keep their balustrades (434, 499)",
+     "Google Street View pano ynWAya2WtbUFo_4LVoSedw (refs/centralna_ring, local)",
+     "2020-09-01"
+    ]
+   }
   }
  ]
 }
