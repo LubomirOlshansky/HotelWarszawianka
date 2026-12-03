@@ -1,0 +1,2 @@
+## Backlog
+- found: regression guards for the 3 Dec fixes, each proven to fail on the old code: check_solids S5 needs a car wall at all 49 metro stairwell mouths (PT-78), check_activity needs quest focus to count every activity and main.gd's quest_on and _story_tick to read it (PT-79), check_story_pins needs errand pay to follow the road (PT-77, Palm to Plac Trzech Krzyży 1099 m vs 358 m straight); PT-80, 81 and 68 were already guarded by check_first10, check_settings and check_activity

@@ -212,6 +212,7 @@ func _go() -> void:
 	_job_cards()
 	_ride_cards()
 	_director()
+	_focus_wiring()
 	_napkin_lines()
 	_pacer_rules()
 	_real_hud()
@@ -257,6 +258,19 @@ func _run(a: Node, seconds: float) -> void:
 	while t < seconds:
 		a._process(STEP)
 		t += STEP
+
+
+## PT-79's wiring: main.gd's quest focus is the director's (`hud.quest_on` calls `activities.focus`)
+## and the map's focus reads it (`_story_tick`), so a mission the old `_quest_running` alone missed
+## (Tajny klient, Łuber, the trend jobs) can't leave the other quests' marks up again.
+func _focus_wiring() -> void:
+	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	_expect(src.contains("hud.quest_on = func() -> bool: return activities.focus(_quest_running(), missions)"),
+			"main.gd: hud.quest_on is the director's focus (PT-79)")
+	var at := src.find("func _story_tick()")
+	var body := src.substr(at, 600) if at >= 0 else ""
+	_expect(body.contains("var focus: bool = hud.quest_on.is_valid() and bool(hud.quest_on.call())"),
+			"main.gd: _story_tick's focus reads hud.quest_on, not _quest_running alone (PT-79)")
 
 
 # --- the base class --------------------------------------------------------------------------------
@@ -975,7 +989,12 @@ func _director() -> void:
 	a.ring()
 	hud.press(0)
 	_expect(d.current() == a and not d.may_start(c), "another activity of the kit is on: it may not start, whatever its own test says")
+	# PT-79: quest focus counts any activity of the kit that is on (the map shows only its target),
+	# but not the one whose cards alone are no quest (the rescue line), and main's own `running`.
+	_expect(d.focus(false) and d.focus(false, b), "focus: an activity of the kit on is a quest (PT-79)")
+	_expect(not d.focus(false, a), "focus: not the cards-only one (the rescue line's cards)")
 	a.finish()
+	_expect(not d.focus(false) and d.focus(true), "focus: nothing on is no quest; main's running still counts")
 	_expect(d.may_start(c) and not c.flown, "free again; an activity is not flown unless it says so")
 	# A job whose request card leaves the player free (`offer_busy` off): the director counts it
 	# as on only once it runs, so its card holds nobody by itself.
