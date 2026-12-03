@@ -376,16 +376,25 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 func _apply_lot_edits(lots: Array) -> void:
 	var tree_edits := {}
 	var car_drops := {}
+	var car_moves := {}
 	for lot: Dictionary in lots:
 		for edit: Array in lot.get("t", []):
 			tree_edits[int(edit[0])] = edit
 		for row: Variant in lot.get("c", []):
 			car_drops[int(row)] = true
-	if not car_drops.is_empty():
+		for edit: Array in lot.get("cm", []):
+			car_moves[int(edit[0])] = edit
+	if not car_drops.is_empty() or not car_moves.is_empty():
 		var cars: Array = data.get("parked", [])
 		var kept: Array = []
 		for i in range(0, cars.size(), 4):
-			if not car_drops.has(i / 4):
+			var row := i / 4
+			if car_drops.has(row):
+				continue
+			if car_moves.has(row):
+				var edit: Array = car_moves[row]
+				kept.append_array([edit[1], edit[2], edit[3], cars[i + 3]])
+			else:
 				kept.append_array(cars.slice(i, i + 4))
 		data["parked"] = kept
 	if not tree_edits.is_empty():
@@ -1028,7 +1037,9 @@ func ground_mix_at(xz: Vector2) -> Vector2:
 	var x := clampi(floori(coarse.x), 0, _grounds_size.x - 1)
 	var z := clampi(floori(coarse.y), 0, _grounds_size.y - 1)
 	var at := 2 * (z * _grounds_size.x + x)
-	return Vector2(0.0 if ground_detail_box.has_point(xz) else _grounds[at], _grounds[at + 1]) / 255.0
+	# tools/bake_ground_mix.py uses 1 for parking shade supplied by a polygon.
+	var asphalt := 255 if _grounds[at + 1] == 1 else _grounds[at + 1]
+	return Vector2(0.0 if ground_detail_box.has_point(xz) else _grounds[at], asphalt) / 255.0
 
 
 ## The surface map (tools/bake_water.py): RGBA per 2 m. Loop 3d-2b: kept as an image for the
@@ -7603,14 +7614,16 @@ func _build_areas(st) -> void:
 	_layer = L_GROUND
 
 
-## The lot bake supplies the whole bays that passed clearance checks. The fill
-## and bay polygons use the same ground triangles in either sector at a seam.
+## The lot bake supplies the complete paint segments, including a single shared
+## centre line. The fill and paint follow the same terrain triangles at seams.
 func _build_lots(st) -> void:
 	for lot: Dictionary in data.get("lots", []):
 		if _cancelled():
 			break
-		_axis = Vector2(lot["u"][0], lot["u"][1])
+		var along := Vector2(lot["u"][0], lot["u"][1])
+		var across := Vector2(-along.y, along.x)
 		var origin := Vector2(lot["o"][0], lot["o"][1])
+		_axis = along
 		_axis_origin = origin
 		var surface: String = lot.get("s", "asphalt")
 		var colour := Color("#4f535a")
@@ -7631,16 +7644,22 @@ func _build_lots(st) -> void:
 			_fill_on_grid(st, piece, Y_AREA + 0.003, colour)
 		if surface != "asphalt":
 			continue
-		var bays: Array = lot.get("b", [])
-		var across := Vector2(-_axis.y, _axis.x)
 		_layer = L_LOT_BAY
-		for i in range(0, bays.size() - 1, 2):
-			var row := int(bays[i + 1])
-			_axis_origin = origin + _axis * float(bays[i] * 2.5) + across * float((row / 2) * 16 + (row % 2) * 5)
-			var a := _axis_origin
-			var b := a + _axis * 2.5
-			var depth := across * 5.0
-			_fill_on_grid(st, PackedVector2Array([a, b, b + depth, a + depth]), Y_AREA + 0.004, colour)
+		for line: Array in lot.get("m", []):
+			var a := origin + along * float(line[0] * 2.5) + across * float(line[1])
+			var b := origin + along * float(line[2] * 2.5) + across * float(line[3])
+			var rim: bool = line[1] == line[3]
+			_axis = along if rim else across
+			_axis_origin = a
+			var side := Vector2(-_axis.y, _axis.x) * 0.18
+			# The rim covers the divider caps. Keep the shader's AA padding inside
+			# the stripe ends so that it cannot leave a visible line past a run.
+			if rim:
+				a -= _axis * 0.065
+				b += _axis * 0.065
+			var paint := Color(colour, 1.0 if rim else 0.0)
+			_fill_on_grid(st, PackedVector2Array([a + side, b + side, b - side, a - side]),
+					Y_AREA + (0.005 if rim else 0.004), paint)
 		_layer = L_DIRT
 		for bed: Array in lot.get("g", []):
 			var centre := Vector2(bed[0], bed[1])

@@ -498,11 +498,12 @@ def reach(bounds, map_dir):
 def apply_lot_edits(data, lots):
     """Apply the lot bake's source-row edits before filing point things or baking their AO."""
     car_drops = {i for lot in lots for i in lot.get("c", [])}
+    car_moves = {i: [x, z, yaw] for lot in lots for i, x, z, yaw in lot.get("cm", [])}
     tree_edits = {edit[0]: edit[1:] for lot in lots for edit in lot.get("t", [])}
-    if car_drops:
+    if car_drops or car_moves:
         cars = data["parked"]
         data["parked"] = [v for i in range(0, len(cars), 4) if i // 4 not in car_drops
-                          for v in cars[i:i + 4]]
+                          for v in [*car_moves.get(i // 4, cars[i:i + 3]), cars[i + 3]]]
     if tree_edits:
         trees = data["trees3d"]
         kept = [i for i in range(len(trees) // 6) if tree_edits.get(i, True)]

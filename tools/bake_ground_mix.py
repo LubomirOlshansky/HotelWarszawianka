@@ -2,7 +2,7 @@
 
 Usage: python3 -I tools/bake_ground_mix.py [osm_demo.json]
 The raw Overpass file defaults to data/work/demo/osm_demo.json. Read the grid from
-ao.bin and the drawn surfaces from centrum.json. Write grounds.bin with an
+ao.bin and the drawn surfaces from centrum.json and lots.json. Write grounds.bin with an
 <IIfff header (width, height, x0, z0, metres per texel), then green/asphalt bytes
 in row order. Also refresh tools/ground_mix_parking.json for CI without raw OSM.
 """
@@ -15,7 +15,7 @@ import struct
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from bake_osm import project, ring_area, stitch
+from bake_osm import point_in_poly, project, ring_area, stitch
 
 ROOT = Path(__file__).resolve().parents[1]
 OSM = ROOT / "data/work/demo/osm_demo.json"
@@ -23,6 +23,9 @@ MAP = ROOT / "game/map"
 PARKING = ROOT / "tools/ground_mix_parking.json"
 HEADER = struct.Struct("<IIfff")
 PX = 2.0
+# The far proxy still gets an asphalt colour here. The near ground shader sees
+# this value below its asphalt threshold because the lot has its own polygon.
+POLYGON_PARKING = 1
 # Residential, commercial, institutions, unmapped green, industrial/fuel, parking.
 CLASSES = ((217, 0), (64, 0), (204, 0), (255, 0), (0, 255), (0, 255))
 INSTITUTIONS = {"school", "kindergarten", "university", "college", "hospital", "place_of_worship"}
@@ -124,6 +127,11 @@ def classify(tags):
 
 
 def osm_polygons(path):
+    for priority, ident, rings, area, _ in osm_surfaces(path):
+        yield priority, ident, rings, area
+
+
+def osm_surfaces(path):
     """Read closed ways and stitch multipolygons with bake_osm's projection and ring join."""
     elements = json.loads(path.read_bytes())["elements"]
     nodes = {e["id"]: (e["lat"], e["lon"]) for e in elements if e["type"] == "node"}
@@ -145,14 +153,29 @@ def osm_polygons(path):
         if kind == "way":
             ring = coordinates(ways.get(ident, []))
             if ring:
-                yield priority, f"way/{ident}", [ring], abs(ring_area(ring))
+                key = f"way/{ident}"
+                yield priority, key, [ring], abs(ring_area(ring)), [(key, [ring])]
         elif kind == "relation":
             members = [m for m in element.get("members", []) if m["type"] == "way" and m["ref"] in ways]
-            outer = [coordinates(r) for r in stitch([ways[m["ref"]] for m in members if m.get("role", "") in {"", "outer"}])]
-            inner = [coordinates(r) for r in stitch([ways[m["ref"]] for m in members if m.get("role") == "inner"])]
+            outer_ids = list(stitch([ways[m["ref"]] for m in members if m.get("role", "") in {"", "outer"}]))
+            outer = [coordinates(r) for r in outer_ids]
+            inner = [r for ids in stitch([ways[m["ref"]] for m in members if m.get("role") == "inner"])
+                     if (r := coordinates(ids))]
             if any(outer):
                 area = sum(abs(ring_area(r)) for r in outer) - sum(abs(ring_area(r)) for r in inner)
-                yield priority, f"relation/{ident}", [r for r in outer + inner if r], area
+                key = f"relation/{ident}"
+                rings = [r for r in outer + inner if r]
+                parts = []
+                if priority == 5:
+                    # Keep the lot bake's indices, even if the fallback also has
+                    # outer rings without an explicit OSM role.
+                    explicit = {frozenset(ids): i for i, ids in enumerate(stitch(
+                        [ways[m["ref"]] for m in members if m.get("role") == "outer"]))}
+                    for ids, ring in zip(outer_ids, outer):
+                        if ring:
+                            part = f"{key}/{explicit.get(frozenset(ids), '')}"
+                            parts.append((part, [ring, *(h for h in inner if point_in_poly(*h[0], ring))]))
+                yield priority, key, rings, area, parts
 
 
 def points(flat):
@@ -220,8 +243,8 @@ def coverage(bare, green, asphalt):
     for is_bare, g, a in zip(bare, green, asphalt):
         if is_bare:
             green_count += g > 127
-            asphalt_count += a > 127
-            union += g > 127 or a > 127
+            asphalt_count += a > 127 or a == POLYGON_PARKING
+            union += g > 127 or a > 127 or a == POLYGON_PARKING
     return total, green_count, asphalt_count, union
 
 
@@ -233,12 +256,17 @@ def main():
     ao = Grid.from_header(MAP / "ao.bin")
     grid = Grid(math.ceil(ao.width * ao.px / PX), math.ceil(ao.height * ao.px / PX), ao.x0, ao.z0, PX)
     green, asphalt = bytearray(grid.size), bytearray(grid.size)
+    geometry = MAP / "lots.json"
+    drawn_lots = {lot.get("id") for lot in json.loads(geometry.read_bytes())} if geometry.exists() else set()
     lots = []
-    for priority, ident, rings, area in sorted(osm_polygons(args.osm), key=lambda polygon: polygon[0]):
+    for priority, ident, rings, area, parts in sorted(osm_surfaces(args.osm), key=lambda polygon: polygon[0]):
         g, a = CLASSES[priority]
-        for first, end in grid.polygon(rings):
-            green[first:end] = bytes([g]) * (end - first)
-            asphalt[first:end] = bytes([a]) * (end - first)
+        drawn_parts = [part for key, part in parts if key in drawn_lots] if priority == 5 else []
+        spans = list(grid.polygon(rings))
+        paint(green, spans, g)
+        paint(asphalt, spans, a)
+        for part in drawn_parts:
+            paint(asphalt, grid.polygon(part), POLYGON_PARKING)
         if priority == 5 and area > 300:
             lots.append([ident, rings])
     pave_margins(green, city, grid)

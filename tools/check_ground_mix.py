@@ -12,7 +12,8 @@ import struct
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from bake_ground_mix import Grid, HEADER, MAP, PARKING, PX, bare_mask, coverage, osm_polygons, playable_mask
+from bake_ground_mix import (Grid, HEADER, MAP, PARKING, POLYGON_PARKING, PX,
+                             bare_mask, coverage, osm_polygons, playable_mask)
 
 # G7: share of bare ground the OSM mix colours (green or asphalt).
 MIN_COVERAGE = 0.30  # ratchet: measured 30.61 % on 2026-12-03 (OSM margins: 3 m by roads, 2 m by walls); raise, never lower
@@ -53,7 +54,7 @@ def check(raw):
         for first, end in grid.polygon(rings):
             for inside, value in zip(playable[first:end], asphalt[first:end]):
                 size += inside
-                painted += inside and value > 127
+                painted += inside and (value > 127 or value == POLYGON_PARKING)
         if size:
             share = painted / size
             shares.append(share)

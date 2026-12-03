@@ -67,13 +67,16 @@ const vec3 DAY_WATER = vec3(0.41, 0.6, 0.6);
 const float DECK_GHOST_OVER = 2.5;
 const float DECK_GHOST_KEEP = 0.19;
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+// Lot paint drapes onto the terrain with the fill. Its depth bias clears both
+// MINOR_ROAD_BIAS and the higher, more coarsely draped road surface inside a lot.
+const float LOT_PAINT_BIAS = 0.46;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	street = UV2;
 	layer = UV.y;
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-	view.z += max(UV.x, 0.0);
+	view.z += max(UV.x, layer == 23.0 ? LOT_PAINT_BIAS : 0.0);
 	POSITION = PROJECTION_MATRIX * view;
 }
 
@@ -558,12 +561,13 @@ void fragment() {
 		base = srgb_to_linear(rubber[int(hash12(tile) * 30.0) % 3]);
 	} else if (any(bvec2(id == 22, id == 23))) {
 		if (id == 23) {
-			// Each accepted bay carries its own 2.5 x 5 m coordinates. Each touching
-			// bay contributes half of the shared 12 cm stripe, inside its footprint.
-			vec2 d = min(street, vec2(2.5, 5.0) - street);
-			vec2 stripe = clamp((0.06 - d) / lot_aa + 0.5, 0.0, 1.0);
+			// Paint is centred on each baked segment. Rims also cover the divider
+			// tips at their intersections without doubling the centre stripe.
+			float divider = abs(fract(street.x / 2.5 + 0.5) - 0.5) * 2.5;
+			vec2 d = vec2(divider, abs(street.y));
+			vec2 stripe = clamp((0.065 - d) / lot_aa + 0.5, 0.0, 1.0);
 			float fine = 1.0 - smoothstep(0.45, 1.25, max(lot_aa.x, lot_aa.y));
-			base = srgb_to_linear(mix(ASPHALT_LOT, vec3(0.91), max(stripe.x, stripe.y) * fine));
+			base = srgb_to_linear(mix(ASPHALT_LOT, vec3(0.91), max(stripe.x * COLOR.a, stripe.y) * fine));
 		}
 		shade = asphalt_shade(wp, n1);
 	} else if (id <= 0) {

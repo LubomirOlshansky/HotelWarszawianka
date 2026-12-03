@@ -5508,6 +5508,13 @@ inner rings, row frames, and surface classes. Asphalt and concrete carry paint, 
 surface tag. Gravel and pavers keep their car rows on unpainted surfaces. Each 2.5 × 5 m painted bay
 clears the lot boundaries, active barrier lines, OSM and LoD2 buildings, and scanned trunks by 0.5 m.
 
+The bake keeps continuous runs of at least four bays by default (`--min-run`). It emits the two
+rims and all dividers for each run, merging shared paint in double rows. Within 1 m, lots whose axes
+differ by more than 5° reserve their overlap for the larger lot and leave 3 m between the grids.
+The smaller lot borrows the larger axis if its cars can move to valid bays. Paths interrupt runs,
+and the paint draws over minor asphalt ribbons. Near-field parking fills follow the polygon edges.
+The coarse ground mix still colours the far proxies for those lots.
+
 The lot bake exempts trunks in mapped green areas, islands and the courtyard proof's beds. It moves
 other trunks deeper than 2 m to the nearest 1.2 m inset when the site is free, with 3 m spacing from
 other trunks. If the site is occupied the trunk goes. Cars with footprints that hit a barrier line
@@ -5518,9 +5525,10 @@ each car, trunk and crown scale to its sector. The monolithic path and `bake_ao.
 in the right places. `centrum.json` stays the source. `check_map_data.py` checks the effective tree,
 crown and car records over the sectors. `verify.sh --only=lots` checks geometry, surfaces and parked-car
 row alignment, and `tools/check_lots.py --osm PATH` verifies the candidate fixture against raw OSM.
-The reviewed bake selects 100 lots (95 asphalt, 2 gravel, 3 pavers), keeps 2,771 bays and omits 8,379
-candidate slots. It moves 116 trunks, removes 37 trunks and removes 18 parked cars. The split
-contains 269,010 scanned-tree values, 44,835 crown scales and 19,212 parked-car values.
+The reviewed bake selects 100 lots (95 asphalt, 2 gravel, 3 pavers) and keeps 2,719 bays in 158 runs.
+It omits 24 short runs containing 49 bays, realigns two lots and moves 26 parked cars. It moves 116
+trunks, removes 37 trunks and removes 18 parked cars. The split contains 269,010 scanned-tree values,
+44,835 crown scales and 19,212 parked-car values.
 
 **Parked rows thinned in the pinches (city objects plan item 4, step 8b, 2026-11-15)**: `tools/parked_thin.py`
 is a pass on main's centrum.json (TD-25: stamp `parked_thin: 1`, a second run changes nothing; the last

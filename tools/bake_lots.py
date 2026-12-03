@@ -1,16 +1,18 @@
 """Bake surface parking, whole painted bays and local tree/car edits from staged OSM.
 
-Usage: python3 -I tools/bake_lots.py [osm_demo.json]
+Usage: python3 -I tools/bake_lots.py [--min-run N] [osm_demo.json]
 Writes game/map/lots.json and the raw-derived tools/lot_candidates.json CI fixture.
 The latter includes protected and overlapping candidates so smoke can check coverage
-without a raw OSM download. Each output lot stores its row frame, surface `s`, bay
-column/row pairs `b`, and any interior rings `h`, trunk beds `g`, or source-row
-edits `t` (trunks) and `c` (parked cars).
+without a raw OSM download. Each output lot stores its row frame, surface `s`, runs
+`r` (row, first column, end column exclusive), and paint segments `m` (two endpoints
+in bay columns and row-depth metres). Optional source-row edits are `t` for trunks,
+`c` for dropped cars and `cm` (index, x, z, yaw) for realigned cars.
 The sector split applies those edits before filing the points. centrum.json stays
 the source for each run.
 """
 import argparse
 from collections import Counter, defaultdict
+from itertools import groupby
 import json
 import math
 from pathlib import Path
@@ -35,6 +37,14 @@ GRAVEL = {"gravel", "fine_gravel", "compacted", "dirt", "ground", "unpaved"}
 PAVERS = {"paving_stones", "sett"}
 GREEN = {"grass", "park", "pitch"}
 BAY_CLEARANCE = 0.5
+BAY_WIDTH = 2.5
+BAY_DEPTH = 5
+ROW_PITCH = 16
+MIN_RUN = 4
+LOT_JOIN = 1.0
+GRID_CLEARANCE = 3.0
+GRID_ALIGNMENT_COS = math.cos(math.radians(5))
+CAR_MOVE_LIMIT = 8.0
 TREE_DEPTH = 2.0
 TREE_EDGE = 1.2
 TREE_SPACING = 3.0
@@ -226,22 +236,64 @@ def footprint(centre, axis, half_width, half_length):
                          (half_width, half_length), (-half_width, half_length)]]
 
 
-def bay_outline(lot, col, row):
-    u, v = col * 2.5 + 1.25, (row // 2) * 16 + (row % 2) * 5 + 2.5
+def row_start(row):
+    return row // 2 * ROW_PITCH + row % 2 * BAY_DEPTH
+
+
+def world(lot, u, v):
     x, z = lot["o"]
     ux, uz = lot["u"]
-    return footprint((x + ux * u - uz * v, z + uz * u + ux * v), lot["u"], 1.25, 2.5)
+    return x + ux * u - uz * v, z + uz * u + ux * v
+
+
+def bay_outline(lot, col, row):
+    u, v = (col + 0.5) * BAY_WIDTH, row_start(row) + BAY_DEPTH / 2
+    return footprint(world(lot, u, v), lot["u"], BAY_WIDTH / 2, BAY_DEPTH / 2)
 
 
 def bay_slots(lot, poly):
     local_poly = [local(*p, lot["o"], lot["u"]) for p in poly]
     _, _, right, bottom = bounds(local_poly)
     lot_edges = edges(poly)
-    for row in range(math.ceil(bottom / 16) * 2):
-        for col in range(math.ceil(right / 2.5)):
+    for row in range(math.ceil(bottom / ROW_PITCH) * 2):
+        for col in range(math.ceil(right / BAY_WIDTH)):
             bay = bay_outline(lot, col, row)
             if polygon_hits(bay, edges(bay), poly, lot_edges):
                 yield col, row, bay
+
+
+def bay_runs(slots):
+    """Group sorted (column, row) slots, with a missing column ending a run."""
+    for row, row_slots in groupby(slots, key=lambda slot: slot[1]):
+        columns = (col for col, _ in row_slots)
+        first = last = next(columns)
+        for col in columns:
+            if col != last + 1:
+                yield [row, first, last + 1]
+                first = col
+            last = col
+        yield [row, first, last + 1]
+
+
+def row_paint(runs):
+    """Each row has two rims and all its dividers. Merge the shared paint once."""
+    horizontal = defaultdict(list)
+    vertical = defaultdict(list)
+    for row, first, end in runs:
+        front, back = row_start(row), row_start(row) + BAY_DEPTH
+        horizontal[front].append((first, end))
+        horizontal[back].append((first, end))
+        for col in range(first, end + 1):
+            vertical[col].append((front, back))
+    for lines, along in ((vertical, False), (horizontal, True)):
+        for fixed, intervals in sorted(lines.items()):
+            start, end = min(intervals)
+            for a, b in sorted(intervals)[1:]:
+                if a > end:
+                    yield [start, fixed, end, fixed] if along else [fixed, start, fixed, end]
+                    start = a
+                end = max(end, b)
+            yield [start, fixed, end, fixed] if along else [fixed, start, fixed, end]
 
 
 def car_outline(car):
@@ -271,10 +323,45 @@ class LotShape:
     def depth(self, p):
         return point_distance(p, self.edges)
 
+    def meets(self, other, clearance):
+        return (self.contains(other.outline[0]) or other.contains(self.outline[0])
+                or meets_edges(self.edges, other.edges, clearance))
+
+    def hits_bay(self, bay, perimeter):
+        return (self.contains(bay[0]) or point_in_poly(*self.outline[0], bay)
+                or meets_edges(perimeter, self.edges, 0.0))
+
+    def area(self):
+        return abs(ring_area(self.outline)) - sum(abs(ring_area(hole)) for hole in self.holes)
+
 
 def lot_shapes(lots):
     shapes = [LotShape(lot) for lot in lots]
     return shapes, BoxIndex([bounds(shape.outline) for shape in shapes])
+
+
+def lot_neighbours(lot_index):
+    """Visit nearby lots by decreasing paved area, with source order breaking ties."""
+    shapes, index = lot_index
+    areas = [shape.area() for shape in shapes]
+    order = sorted(range(len(shapes)), key=lambda i: (-areas[i], i))
+    priority = {i: rank for rank, i in enumerate(order)}
+    for i in order:
+        shape = shapes[i]
+        neighbours = sorted(index.meeting(grow(bounds(shape.outline), LOT_JOIN)), key=priority.get)
+        yield i, [j for j in neighbours if priority[j] < priority[i] and shape.meets(shapes[j], LOT_JOIN)]
+
+
+def axes_differ(a, b):
+    return abs(a[0] * b[0] + a[1] * b[1]) < GRID_ALIGNMENT_COS
+
+
+def aligned_frames(shape, anchor):
+    # Translate by full grid periods so aligned lots also share the grid's phase.
+    left, top, _, _ = bounds([local(*p, anchor["o"], anchor["u"]) for p in shape.outline])
+    for u, v in ((math.floor(left / BAY_WIDTH) * BAY_WIDTH, math.floor(top / ROW_PITCH) * ROW_PITCH),
+                 (left, top)):
+        yield {"o": [round(c, 6) for c in world(anchor, u, v)], "u": anchor["u"]}
 
 
 def nearby(shapes_index, box):
@@ -294,6 +381,20 @@ class LotObstacles:
         green.extend(points(a["p"]) for a in city.get("islands", []))
         green.extend(points(a["p"]) for a in city.get("surfaces", []) if a["k"] in {"flowerbed", "garden"})
         self.green = indexed([poly for poly in green + proof_beds if len(poly) >= 3])
+        paths = (path for path in city.get("paths", []) if path["k"] not in {"cyclecross", "zebra"}
+                 and path.get("dk", -1) < 0 and not path.get("bridge"))
+        strips = []
+        for path in paths:
+            poly = points(path["p"])
+            radius = path["w"] / 2
+            for (ax, az), (bx, bz) in zip(poly, poly[1:]):
+                length = math.hypot(bx - ax, bz - az)
+                if length >= 0.01:
+                    # Ground paths are drawn as square-capped strips.
+                    strips.append(footprint(((ax + bx) / 2, (az + bz) / 2),
+                                            ((bx - ax) / length, (bz - az) / length),
+                                            length / 2 + radius, radius))
+        self.paths = indexed(strips)
 
     def green_at(self, p):
         return any(point_in_poly(*p, poly) for poly in nearby(self.green, bounds([p])))
@@ -314,6 +415,8 @@ class LotObstacles:
             return "trunk"
         if any(polygon_hits(bay, perimeter, poly, edges(poly)) for poly in nearby(self.green, box)):
             return "green"
+        if any(polygon_hits(bay, perimeter, poly, edges(poly)) for poly in nearby(self.paths, box)):
+            return "path"
         return None
 
 
@@ -383,8 +486,81 @@ def edit_trees(lots, lot_index, obstacles, trunks, car_index):
     return counts
 
 
-def apply_rules(lots, city, obstacles):
-    lots = [dict(lot, b=[]) for lot in lots]
+def fit_parking_grid(lot, shape, neighbours, obstacles, trunks, min_run):
+    counts = Counter()
+    slots = {}
+    for col, row, bay in bay_slots(lot, shape.outline):
+        reason = (obstacles.bay_conflict(bay, shape, trunks) if lot["s"] == "asphalt"
+                  else "surface")
+        perimeter = edges(bay)
+        for other_shape, other_axis, painted, originally_different in neighbours:
+            separated = originally_different or axes_differ(lot["u"], other_axis)
+            clearance = GRID_CLEARANCE if separated else 0.0
+            if reason:
+                break
+            if ((separated and other_shape.hits_bay(bay, perimeter))
+                    or any(polygon_hits(bay, perimeter, other, edges(other), clearance)
+                           for other in nearby(painted, grow(bounds(bay), clearance)))):
+                reason = "grid"
+        if reason:
+            counts[reason] += 1
+        else:
+            slots[col, row] = bay
+    runs = []
+    kept = {}
+    for row, first, end in bay_runs(slots):
+        if end - first < min_run:
+            counts["short runs"] += 1
+            counts["short bays"] += end - first
+        else:
+            runs.append([row, first, end])
+            kept.update(((col, row), slots[col, row]) for col in range(first, end))
+    counts["runs"] = len(runs)
+    counts["kept"] = len(kept)
+    return runs, kept, counts
+
+
+def realign_cars(lot, bays, owned, cars, car_shapes, dropped):
+    """Fit all surviving cars to distinct nearby bays, or keep their original grid."""
+    options = {}
+    owned = set(owned)
+    static = indexed([poly for i, poly in enumerate(car_shapes) if i not in owned and i not in dropped])
+    ux, uz = lot["u"]
+    yaw = math.atan2(uz, -ux)
+    for i in sorted(owned):
+        available = []
+        for col, row in bays:
+            centre = world(lot, (col + 0.5) * BAY_WIDTH, row_start(row) + BAY_DEPTH / 2)
+            distance = math.dist(centre, cars[i][:2])
+            if distance > CAR_MOVE_LIMIT:
+                continue
+            angle = yaw + (math.pi if row % 2 else 0)
+            target = (*[round(c, 6) for c in centre], round(angle, 6))
+            body = car_outline(target)
+            if not any(polygon_hits(body, edges(body), other, edges(other))
+                       for other in nearby(static, bounds(body))):
+                available.append((distance, (col, row), target))
+        options[i] = sorted(available)
+
+    matches = {}
+
+    def assign(i, seen):
+        for _, bay, target in options[i]:
+            if bay in seen:
+                continue
+            seen.add(bay)
+            if bay not in matches or assign(matches[bay][0], seen):
+                matches[bay] = [i, *target]
+                return True
+        return False
+
+    if all(assign(i, set()) for i in sorted(owned, key=lambda i: (len(options[i]), i))):
+        return sorted(matches.values())
+    return None
+
+
+def apply_rules(lots, city, obstacles, min_run=MIN_RUN):
+    lots = [dict(lot) for lot in lots]
     lot_index = lot_shapes(lots)
     cars = parked_cars(city)
     car_shapes = [car_outline(car) for car in cars]
@@ -393,29 +569,61 @@ def apply_rules(lots, city, obstacles):
     apply_lot_edits(corrected, lots)
     trunks = trunk_index(corrected)
 
-    bay_counts = Counter()
-    for lot, shape in zip(lots, lot_index[0]):
-        for col, row, bay in bay_slots(lot, shape.outline):
-            reason = (obstacles.bay_conflict(bay, shape, trunks) if lot["s"] == "asphalt"
-                      else "surface")
-            if reason:
-                bay_counts[reason] += 1
-            else:
-                lot["b"].extend((col, row))
-                bay_counts["kept"] += 1
-
-    # A car in one of these lots can stay without paint if its own body fits.
+    neighbours = list(lot_neighbours(lot_index))
+    priority = {i: rank for rank, (i, _) in enumerate(neighbours)}
+    owned = defaultdict(list)
+    dropped = set()
+    # Unpainted cars can stay if their own body fits. In overlaps the larger lot
+    # owns the car, so realigning the smaller grid doesn't move it.
     for i, (car, poly) in enumerate(zip(cars, car_shapes)):
         p = car[:2]
         perim = edges(poly)
-        for j in sorted(lot_index[1].meeting(bounds([p]))):
+        for j in sorted(lot_index[1].meeting(bounds([p])), key=priority.get):
             if not point_in_poly(*p, lot_index[0][j].outline):
                 continue
             if (any(point_in_poly(*a, poly) or meets_edges(perim, [(a, b)], 0.0)
                     for a, b in nearby(obstacles.barriers, bounds(poly)))
                     or footprint_has_trunk(poly, perim, trunks)):
                 lots[j].setdefault("c", []).append(i)
+                dropped.add(i)
+            else:
+                owned[j].append(i)
             break
+
+    bay_counts = Counter()
+    painted = {}
+    shapes = lot_index[0]
+    original_axes = [lot["u"] for lot in lots]
+    for i, near in neighbours:
+        lot = lots[i]
+        larger = [(j, axes_differ(original_axes[i], original_axes[j]))
+                  for j in near if lots[j]["s"] == "asphalt"]
+        constraints = [(shapes[j], lots[j]["u"], painted[j], different)
+                       for j, different in larger]
+        runs, bays, counts = fit_parking_grid(lot, shapes[i], constraints, obstacles, trunks, min_run)
+        if lot["s"] == "asphalt":
+            anchor = next((lots[j] for j, different in larger
+                           if different or axes_differ(lot["u"], lots[j]["u"])), None)
+            for frame in aligned_frames(shapes[i], anchor) if anchor else ():
+                aligned = dict(lot, **frame)
+                trial_runs, trial_bays, trial_counts = fit_parking_grid(
+                    aligned, shapes[i], constraints, obstacles, trunks, min_run)
+                if trial_runs:
+                    moves = realign_cars(aligned, trial_bays, owned[i], cars, car_shapes, dropped)
+                    if moves is not None:
+                        lot.update(aligned)
+                        runs, bays, counts = trial_runs, trial_bays, trial_counts
+                        counts["aligned lots"] += 1
+                        if moves:
+                            lot["cm"] = moves
+                        for index, x, z, angle in moves:
+                            car_shapes[index] = car_outline((x, z, angle))
+                        break
+        lot["r"] = runs
+        lot["m"] = list(row_paint(runs))
+        painted[i] = indexed(list(bays.values()))
+        bay_counts.update(counts)
+
     add_tree_beds(lots, lot_index, trunks, obstacles, car_shapes)
     return lots, bay_counts, tree_counts
 
@@ -529,12 +737,12 @@ def select(candidates, city):
     indexed = exclusions(city)
     kept = []
     skips = Counter()
-    for _, centre, lot in candidates:
+    for ident, centre, lot in candidates:
         rule = skip_rule(centre, lot, boxes, indexed)
         if rule:
             skips[rule] += 1
         else:
-            kept.append(lot)
+            kept.append(dict(lot, id=ident))
     return kept, skips
 
 
@@ -550,20 +758,25 @@ def describe_skips(skips):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("osm", type=Path, default=OSM, nargs="?")
+    parser.add_argument("--min-run", type=int, default=MIN_RUN)
     args = parser.parse_args()
+    if args.min_run < 1:
+        parser.error("--min-run must be positive")
     city = read(MAP / "centrum.json")
     candidates, counts = from_osm(args.osm, city)
     kept, skips = select(candidates, city)
-    lots, bays, trees = apply_rules(kept, city, read_obstacles(city))
+    lots, bays, trees = apply_rules(kept, city, read_obstacles(city), args.min_run)
     write_records(OUTPUT, lots)
     write_records(CANDIDATES, candidates)
     print("lots before overlap: " + describe(counts, ("parking type", "under 60 m²", "outside map", "no surviving car")))
     print(f"lots: {len(kept)} kept of {len(candidates)} with parked cars, skipped {describe_skips(skips)}")
     print("surfaces: " + describe(Counter(lot["s"] for lot in lots), ("asphalt", "gravel", "pavers")))
-    print(f"bays: {bays['kept']} kept, {bays.total() - bays['kept']} dropped ("
-          + describe(bays, ("edge", "barrier", "building", "trunk", "green", "surface")) + ")")
+    print(f"rows: {bays['runs']} runs, {bays['kept']} bays kept, "
+          f"{bays['short runs']} short runs dropped ({bays['short bays']} bays, minimum {args.min_run})")
+    print("other bays dropped: " + describe(bays, ("edge", "barrier", "building", "trunk", "green", "path", "surface", "grid")))
     print(f"trees: {trees['moved']} moved, {trees['dropped']} dropped, "
-          f"cars: {sum(len(lot.get('c', [])) for lot in lots)} dropped")
+          f"cars: {sum(len(lot.get('c', [])) for lot in lots)} dropped, "
+          f"{sum(len(lot.get('cm', [])) for lot in lots)} moved across {bays['aligned lots']} realigned lots")
 
 
 if __name__ == "__main__":
