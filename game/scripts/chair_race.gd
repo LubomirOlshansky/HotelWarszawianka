@@ -15,7 +15,8 @@ extends "res://scripts/activity.gd"
 ## Flags (dev_flags.gd `chairs_flag`, read here): --chairs=0 (none), --chairs=gp (straight to the grid a
 ## moment after the join, the thumbs drive) with any of `:bot` (the decent script drives chair 0: shots,
 ## the run step), `:seed:N`, `:feel:kick|roll`, `:steer:slide|point`, `:track:tour|oval`, `:zoom:N` (12 to
-## 20 px a metre), `:league:gentle|staz|etat|zarzad`; --chairs-log (`chairs:` lines: the join, the start,
+## 20 px a metre), `:league:gentle|staz|etat|zarzad`, `:items:0` and `:hazards:0` (PR 2b: either off; both on
+## by default, the kick feel on the tour); --chairs-log (`chairs:` lines: the join, the start,
 ## each lap with its time and place, the finish, one `race` line a race for F's phone session).
 ##
 ## Cost idle: nothing (no ring, no mark in PR 1).
@@ -69,7 +70,8 @@ func install(ctx: GameCtx) -> bool:
 	return true
 
 
-## The flag's options: {"go": true for `gp`, "bot", "seed", "feel", "steer", "track", "zoom", "league"}.
+## The flag's options: {"go": true for `gp`, "bot", "seed", "feel", "steer", "track", "zoom", "league", "items",
+## "hazards"}.
 static func parse(flag: String) -> Dictionary:
 	var out := {}
 	var parts := flag.split(":")
@@ -101,6 +103,8 @@ static func parse(flag: String) -> Dictionary:
 			"league":
 				if v in Sim.LEAGUES:
 					out["league"] = v
+			"items", "hazards":
+				out[k] = v != "0"
 			_:
 				push_warning("chair_race.gd: unknown --chairs part '%s'" % k)
 				i += 1
@@ -211,6 +215,8 @@ func _begin() -> void:
 	race_view.track = str(_opts.get("track", "tour"))
 	race_view.zoom = float(_opts.get("zoom", Match.ZOOM_DEFAULT))
 	race_view.league = str(_opts.get("league", _league))
+	race_view.items = bool(_opts.get("items", true))
+	race_view.hazards = bool(_opts.get("hazards", true))
 	race_view.start(int(_opts.get("seed", 0)))
 	_log("in: league %s" % race_view.league)
 
