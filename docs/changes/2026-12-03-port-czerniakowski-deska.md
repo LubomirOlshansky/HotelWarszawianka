@@ -6,3 +6,6 @@
 - fixed: DESKA was built on Przystań Warszawa's beach courts, north of the bridge (the real WTS DeSki is at Zaruskiego 8)
 - found: the padel gate (1628, 1328) is off the lane graph until Zaruskiego's south-east run joins it (road-access thread)
 - found: night lighting of the boat yard's working sheds uses the family default (no night photo)
+
+## Roadmap
+- added: "Street by street: Port Czerniakowski and the Zaruskiego spit (DESKA at its real place, beach club, halls, boat yard, basin)"
