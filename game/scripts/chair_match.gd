@@ -94,7 +94,7 @@ const MAX_TICKS := 4
 const LEAD := 1.0
 const MARGIN := 2.5
 ## Pass 2: the chair kept this far below the view's top edge (m into the room).
-const TOP_M := 10.2
+const TOP_M := 8.0
 const RUN_OFF := 8.0
 const SKY_M := 7.5
 const CAM_RATE := 6.0
@@ -112,10 +112,10 @@ const POINT_LEASH := 60.0
 const POINT_FULL := 30.0
 const HINT_S := 4.0
 const RESULT_AFTER := 0.6
-const ZOOM_DEFAULT := 30.0
+const ZOOM_DEFAULT := 20.0
 ## The zoom flag's range (world canvas px a metre across).
-const ZOOM_MIN := 20.0
-const ZOOM_MAX := 40.0
+const ZOOM_MIN := 14.0
+const ZOOM_MAX := 28.0
 ## The player's chair, the static layer's colours.
 const ME := Kit.US
 ## Lap 3's fog (alpha from the track's data).
@@ -1824,8 +1824,9 @@ func _draw_item_disc() -> void:
 	if it == "":
 		# Pass 3: the empty card stays readable (F's target always shows it): a dim card, an empty
 		# in-tray, INBOX: 0 over it. A press there still kicks.
-		p.card(x, y, cw, ch, Color(Kit.INK, 0.55), Color(Kit.CHALK_D, 0.6))
-		p.sprite(Art.PROPS, (_art.prop("tray_empty") as Array)[0], c.x - 13, y + 13, 1.0, Color(1, 1, 1, 0.7))
+		p.card(x, y, cw, ch, Color(Kit.INK, 0.3), Color(Kit.CHALK_D, 0.5))
+		var tr: Rect2 = (_art.prop("tray_empty") as Array)[0]
+		p.sprite(Art.PROPS, tr, c.x - tr.size.x * 0.5, y + ch * 0.5 - tr.size.y * 0.5, 1.0, Color(1, 1, 1, 0.6))
 		var nm0 := _w("item_empty")
 		p.rect(c.x - Kit.text_w(nm0) * 0.5 - 3, y - 10, Kit.text_w(nm0) + 6, 10, Color(Kit.INK, 0.6))
 		p.stamp(nm0, c.x, y - 9.0, Kit.CHALK_D, 1, true)

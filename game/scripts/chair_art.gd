@@ -54,7 +54,7 @@ const HEIGHT := 0.8268
 const SIGN_LOW_M := 0.2
 const SIGN_H_M := 1.7
 ## The zoom the sheets were drawn at (px a metre across; pass 2: 30, the race's default).
-const BASE_Z := 30.0
+const BASE_Z := 20.0
 ## Pass 1's zoom: the room's hand-placed px sizes are in its px, times `u()` now.
 const OLD_Z := 20.0
 ## Metres of the bake past the plate: east and west (the camera's run-off), north (the window wall and
@@ -66,17 +66,17 @@ const SOUTH_M := 2.0
 const WALL_M := 6.0
 const CORE_M := 3.0
 ## A rider's cell and pivot (the wheel hub) and a coworker's (the waist), in sheet px.
-const RW := 106
-const RH := 134
-const R_PIVOT := Vector2(53, 101)
+const RW := 56
+const RH := 68
+const R_PIVOT := Vector2(28, 52)
 const HEADINGS := 8
 ## The headings drawn in riders.png (E, SE, S, N, NE); W, SW and NW are those mirrored.
 const DRAWN := [0, 1, 2, 6, 7]
 const MIRROR := {4: 0, 3: 1, 5: 7}
 const POSES := 4
-const FW := 64
-const FH := 100
-const F_PIVOT := Vector2(32, 92)
+const FW := 44
+const FH := 66
+const F_PIVOT := Vector2(22, 61)
 const F_POSES := ["idle", "cheer", "clap", "point", "slump"]
 ## The riders' rows in riders.png by id.
 const LOOKS := ["you", "olek", "bozena", "brajan", "aga", "marek"]
@@ -153,7 +153,9 @@ static func footprint(d: Array) -> Rect2:
 			return Rect2(u0 - 0.3, v0 - 0.3, float(d[3]) + 0.6, 0.6)
 		"chairs":
 			return Rect2(u0 - 0.45, v0 - 0.4, float(d[3]) * 0.9, 0.8)
-		"board", "stand":
+		"board":
+			return Rect2(u0 - 1.45, v0 - 0.25, 2.9, 0.5)
+		"stand":
 			return Rect2(u0 - 0.8, v0 - 0.25, 1.6, 0.5)
 		"pizza", "cart":
 			return Rect2(u0 - 0.45, v0 - 0.35, 0.9, 0.7)
@@ -695,13 +697,6 @@ func _core(r: Rect2, words: Callable, night: bool, n0: int) -> void:
 	_rim(Vector2(r.end.x, r.position.y), r.end)
 	_rim(Vector2(r.position.x, r.end.y), Vector2(t.position.x, r.end.y))
 	_rim(Vector2(t.end.x, r.end.y), r.end)
-	# Pass 3: two notes taped to the partition over the glass straight (the yoghurt, the cake fund).
-	for side: Array in [[r.position.x, t.position.x, "sign_yoghurt"], [t.end.x, r.end.x, "sign_cake_fund"]]:
-		var txt := str(words.call(str(side[2])))
-		var pw := _poster_w(txt)
-		var mid := _m(Vector2((float(side[0]) + float(side[1])) * 0.5, r.end.y))
-		if pw < _m(Vector2(float(side[1]), 0)).x - _m(Vector2(float(side[0]), 0)).x - 4.0:
-			_poster(mid.x - pw * 0.5, mid.y - _h(1.1) - 2.0, txt, true)
 	_tower(t, words, night)
 
 
@@ -819,12 +814,10 @@ func _tower(r: Rect2, words: Callable, night: bool) -> void:
 	var t2 := str(words.call("poster_2"))
 	var x1 := maxf(a.x + u(10), dx - u(16) - _poster_w(t1))
 	_poster(x1, fy + u(12), t1)
-	# Pass 3: the second poster goes right of the plate where it fits, else under the first (it covered
-	# the plate on the 12 m core).
+	# Pass 3: the second poster goes right of the plate where it fits, else nowhere (it covered the plate
+	# on the 12 m core at 20 px a metre; the race has a dozen posters on banners and walls now).
 	if px_ + pw + u(10) + _poster_w(t2) <= b.x - u(4):
 		_poster(px_ + pw + u(10), fy + u(12), t2, true)
-	else:
-		_poster(maxf(a.x + u(10), dx - u(16) - _poster_w(t2)), fy + u(12) + (t1.split("\n").size() * 9.0 + 7.0), t2, true)
 
 
 static func _poster_w(text: String) -> float:
@@ -964,9 +957,10 @@ func _room(m: Vector2, size: Vector2, sign: String, people: int, poster := "") -
 		_pen.rect(wx + u(32), a.y - back + u(12), u(7), 1, Kit.ALERT)
 		_stamp(PROPS, prop("plant"), Vector2(b.x - u(12), a.y + u(6)))
 		if poster != "":
-			# Pass 3: a poster on the back wall, right of the whiteboard (its words from chair_race.json).
+			# Pass 3: a poster on the back wall's top, right of the whiteboard (its words from chair_race.json),
+			# its lower edge over the seated heads so the words stay whole at 20 px a metre.
 			var pw := _poster_w(poster)
-			_poster(minf(a.x + (b.x - a.x) * 0.62 - pw * 0.5, b.x - u(26) - pw), a.y - back + u(3), poster)
+			_poster(minf(a.x + (b.x - a.x) * 0.62 - pw * 0.5, b.x - u(26) - pw), a.y - back - u(19), poster)
 		for k in 3:
 			_stamp(PROPS, prop("mchair1"), _m(mid + Vector2(-2.2 + k * 2.2, -1.25)))
 	var seats: Array = []
@@ -1058,20 +1052,27 @@ func _cable(m: Vector2, size: Vector2) -> void:
 ## A whiteboard on its stand (pass 3): the title and a zig-zag arrow going up, the last stroke in red
 ## through the frame (the Q4 TARGET of corpo-memes.md).
 func _board(m: Vector2, title: String) -> void:
-	_stamp(PROPS, prop("board"), _m(m))
+	var spr := prop("board")
+	_stamp(PROPS, spr, _m(m))
 	if _ci == null:
 		return
-	var at := _m(m)
+	# The face from the sprite's own size (the model's board is 2.8 m wide and 1 m tall on 2 m legs).
 	var k := zoom / BASE_Z
-	var x0 := at.x - 22.0 * k
-	var top := at.y - 64.0 * k
-	_pen.text(title, at.x, top + 2.0, Kit.COBALT_D, 1, true)
-	var pts := PackedVector2Array([Vector2(x0 + 2, top + 30 * k), Vector2(x0 + 12 * k, top + 24 * k), Vector2(x0 + 20 * k, top + 27 * k),
-			Vector2(x0 + 30 * k, top + 17 * k), Vector2(x0 + 36 * k, top + 20 * k)])
+	var sz: Vector2 = (spr[0] as Rect2).size * k
+	var at := _m(m)
+	var x0 := at.x - (spr[1] as Vector2).x * k + 3.0
+	var w := sz.x - 6.0
+	var top := at.y - (spr[1] as Vector2).y * k + 2.0
+	var hh := sz.y * 0.42
+	_pen.text(title, at.x, top + 1.0, Kit.COBALT_D, 1, true)
+	var y0 := top + hh
+	var pts := PackedVector2Array([Vector2(x0 + 2, y0), Vector2(x0 + w * 0.25, y0 - hh * 0.25), Vector2(x0 + w * 0.42, y0 - hh * 0.12),
+			Vector2(x0 + w * 0.62, y0 - hh * 0.45), Vector2(x0 + w * 0.72, y0 - hh * 0.35)])
 	_ci.draw_polyline(pts, Kit.COBALT, 1.0)
-	_ci.draw_line(pts[pts.size() - 1], Vector2(x0 + 50 * k, top + 6 * k), Kit.ALERT, 2.0)
-	_ci.draw_line(Vector2(x0 + 50 * k, top + 6 * k), Vector2(x0 + 45 * k, top + 7 * k), Kit.ALERT, 2.0)
-	_ci.draw_line(Vector2(x0 + 50 * k, top + 6 * k), Vector2(x0 + 48 * k, top + 11 * k), Kit.ALERT, 2.0)
+	var tip := Vector2(x0 + w + 3.0, top - 3.0)
+	_ci.draw_line(pts[pts.size() - 1], tip, Kit.ALERT, 2.0)
+	_ci.draw_line(tip, tip + Vector2(-5, 1), Kit.ALERT, 2.0)
+	_ci.draw_line(tip, tip + Vector2(-1, 5), Kit.ALERT, 2.0)
 
 
 ## A roll-up banner (pass 3): its base and pole, the banner 2 m up with the words of ui `key` (a poster),

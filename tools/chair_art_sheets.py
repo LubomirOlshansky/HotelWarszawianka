@@ -327,15 +327,17 @@ def render(prims, w, h, pivot, heading=0.0, outline=True, flat=False, inner=True
 
 # --- riders --------------------------------------------------------------------------------------
 
-# Pass 2 (2026-12-03, "upscale 2"): the sheets are drawn at S x the old 20 px a metre (BASE_Z 30 in
-# chair_art.gd), and the riders and the coworkers another RS bigger than life, so a rider reads on the phone
-# like F's target (about 2x pass 1 on screen: faces, hair, the shirt and tie, the arms, the chair's seat,
-# back and five-star base).
-S = 1.5
-RS = 1.25
+# Pass 2 (2026-12-03, "upscale 2") drew the sheets at 1.5x the old 20 px a metre and the riders another 1.25x;
+# pass 3 (2026-12-03, F: "the previous pixel art look was better") is back at pass 1's density: S 1 (20 px
+# a metre, BASE_Z 20 in chair_art.gd), the riders in pass 1's 56 x 68 cells at life size, so every sprite
+# is chunky, crisp pixel art again. Pass 2's models stay (the chibi head with its face hint, the white
+# shirt and tie, the arms, the seat, back and five-star base): they read at this size by their silhouette,
+# their colour and the face's two eyes and grin.
+S = 1.0
+RS = 0.93
 R_SCALE = 1.05 * S * RS
-RW, RH = 106, 134
-R_PIVOT = (53, 101)
+RW, RH = 56, 68
+R_PIVOT = (28, 52)
 HEADINGS = 8
 # Only five headings are drawn (E, SE, S, N, NE); W, SW and NW are those mirrored (chair_art.gd `rider`).
 DRAWN = [0, 1, 2, 6, 7]
@@ -485,8 +487,8 @@ def riders(out, meta):
 # --- coworkers -----------------------------------------------------------------------------------
 
 F_SCALE = S * 1.3
-FW, FH = 64, 100
-F_PIVOT = (32, 92)
+FW, FH = 44, 66
+F_PIVOT = (22, 61)
 F_POSES = ["idle", "cheer", "clap", "point", "slump"]
 
 
@@ -769,14 +771,15 @@ def yoghurt_model():
 
 
 def board_model():
-    """A whiteboard on a stand, 1.6 m wide (the Q4 TARGET's arrow and title are drawn by chair_art.gd)."""
+    """A whiteboard on a stand, 2.8 m wide (pass 3: wide enough for its Q4 TARGET title at 20 px a metre; the
+    arrow and the title are drawn by chair_art.gd)."""
     p = []
-    for sx in (-0.75, 0.75):
+    for sx in (-1.3, 1.3):
         p.append(bx(sx - 0.03, -0.25, 0.0, sx + 0.03, 0.25, 0.04, ramp(K["STEEL_D"]), 1))
         p.append(bx(sx - 0.02, -0.02, 0.0, sx + 0.02, 0.02, 1.95, ramp(K["STEEL"]), 1))
-    p.append(bx(-0.82, -0.04, 0.85, 0.82, 0.0, 1.9, ramp(K["CHROME"]), 2))
-    p.append(bx(-0.78, 0.0, 0.89, 0.78, 0.02, 1.86, ((236, 240, 244, 255), (244, 247, 250, 255), (250, 252, 253, 255), (255, 255, 255, 255)), 3))
-    p.append(bx(-0.6, 0.02, 0.86, 0.6, 0.08, 0.88, ramp(K["STEEL_D"]), 4))
+    p.append(bx(-1.4, -0.04, 0.85, 1.4, 0.0, 1.9, ramp(K["CHROME"]), 2))
+    p.append(bx(-1.36, 0.0, 0.89, 1.36, 0.02, 1.86, ((236, 240, 244, 255), (244, 247, 250, 255), (250, 252, 253, 255), (255, 255, 255, 255)), 3))
+    p.append(bx(-1.0, 0.02, 0.86, 1.0, 0.08, 0.88, ramp(K["STEEL_D"]), 4))
     return p
 
 
@@ -865,7 +868,7 @@ def props(out, meta):
     # Pass 3: corpo life.
     items.append(("fruit", 22, 14, (11, 9), fruit_model(), 0.0))
     items.append(("yoghurt", 10, 12, (5, 9), yoghurt_model(), 0.0))
-    items.append(("board", 40, 52, (20, 46), board_model(), 0.0))
+    items.append(("board", 64, 52, (32, 46), board_model(), 0.0))
     items.append(("pizza", 26, 34, (13, 28), pizza_model(), 0.0))
     for k, col in enumerate((K["COBALT_L"], K["CUP"], K["GOLD"], K["LINE"])):
         items.append(("mug%d" % k, 8, 10, (4, 7), mug_up_model(col), 0.6))
@@ -903,8 +906,9 @@ def props(out, meta):
         x += w + 2
         row_h = max(row_h, h)
     row_h = 0
-    put("spill", 72, 40, lambda a, b: _spill(sh, a, b, False))
-    put("spill_dull", 72, 40, lambda a, b: _spill(sh, a, b, True))
+    sk = 2.0 * S / 1.5
+    put("spill", int(36 * sk), int(20 * sk), lambda a, b: _spill(sh, a, b, False, sk))
+    put("spill_dull", int(36 * sk), int(20 * sk), lambda a, b: _spill(sh, a, b, True, sk))
     put("ficus_down", 39, 21, lambda a, b: _ficus_down(sh, a, b))
     put("notes", 24, 20, lambda a, b: _notes(sh, a, b))
     put("env", 13, 10, lambda a, b: _env(sh, a, b))
@@ -1082,56 +1086,56 @@ def _chev(sh, x0, y0, ph):
 # --- effects -------------------------------------------------------------------------------------
 
 def fx(out, meta):
-    """Pass 2: twice pass 1's sizes, for the bigger riders: the soft shadow, the caster spray (a white
-    crescent of carpet fluff and specks, F's target's drift spray), the boost streaks, the tow's wake."""
-    sh = Sheet(256, 64)
+    """Pass 3, at pass 1's density (2/3 of pass 2's sizes): the soft shadow, the caster spray (a white
+    crescent of carpet fluff and specks, F's target's drift spray), the boost streaks, the tow's wake and the
+    pack's ring under each base (tinted by the chair's colour when stamped)."""
+    sh = Sheet(160, 48)
     rects = {}
     rnd = random.Random(5)
-    # The chair's soft shadow, 48 x 18 (three alphas, dithered at the rim).
-    for y in range(18):
-        for x in range(48):
-            d = ((x - 23.5) / 23.5) ** 2 + ((y - 8.5) / 8.6) ** 2
+    sw, shh = 32, 12
+    for y in range(shh):
+        for x in range(sw):
+            d = ((x - (sw - 1) / 2) / ((sw - 1) / 2)) ** 2 + ((y - (shh - 1) / 2) / (shh / 2)) ** 2
             if d <= 1:
                 a = 120 if d < 0.45 else (85 if d < 0.8 else (55 if (x + y) % 2 == 0 else 0))
                 if a:
                     sh.put(x, y, (10, 14, 32, a))
-    rects["shadow"] = [0, 0, 48, 18, 24, 9]
-    # The spray: four crescents 24 x 16, from dense to gone, each a curl of white with specks flung out.
+    rects["shadow"] = [0, 0, sw, shh, sw // 2, shh // 2]
+    # The spray: four crescents 16 x 11, from dense to gone.
     for k in range(4):
-        x0 = 50 + k * 26
-        for y in range(16):
-            for x in range(24):
-                d = math.hypot((x - 11.5) / (11.5 - k * 1.2), (y - 9) / (7.0 - k * 0.8))
-                inner = math.hypot((x - 14.0) / 8.0, (y - 11.5) / 5.0)
+        x0 = 34 + k * 18
+        for y in range(11):
+            for x in range(16):
+                d = math.hypot((x - 7.5) / (7.5 - k * 0.8), (y - 6) / (4.8 - k * 0.55))
+                inner = math.hypot((x - 9.5) / 5.3, (y - 8.0) / 3.4)
                 if d <= 1 and inner > 1.0 and (k < 2 or (x + y + k) % 2 == 0):
                     a = int((235 - k * 45) * (1.0 - d * 0.35))
                     c = (246, 250, 252) if d < 0.75 else (200, 214, 232)
                     sh.put(x0 + x, y, c + (max(0, a),))
-        for j in range(5 + k * 2):
-            sh.put(x0 + rnd.randint(0, 23), rnd.randint(0, 15), (236, 244, 250, 220 - k * 40))
-        rects["dust%d" % k] = [x0, 0, 24, 16, 12, 9]
-    # Boost streaks: a long gold stroke fading back, 3 widths, 48 long.
+        for j in range(3 + k * 2):
+            sh.put(x0 + rnd.randint(0, 15), rnd.randint(0, 10), (236, 244, 250, 220 - k * 40))
+        rects["dust%d" % k] = [x0, 0, 16, 11, 8, 6]
+    # Boost streaks: a gold stroke fading back, 3 widths, 32 long.
     for k in range(3):
-        for x in range(48):
-            for y in range(4 - (1 if k == 2 else 0)):
-                a = int(255 * (1 - x / 48.0))
-                c = K["PEARL"] if x < 8 else (K["GOLD"] if x < 28 else K["AMBER"])
-                sh.put(x, 24 + k * 6 + y, c[:3] + (a,))
-        rects["streak%d" % k] = [0, 24 + k * 6, 48, 4, 0, 2]
-    # The tow's wake: two faint strokes.
-    for x in range(32):
-        for y in (0, 8):
-            sh.put(60 + x, 26 + y, (207, 238, 242, int(150 * (1 - x / 32.0))))
-            sh.put(60 + x, 27 + y, (207, 238, 242, int(100 * (1 - x / 32.0))))
-    rects["wake"] = [60, 24, 32, 12, 0, 6]
-    # Pass 3, the pack: a ring on the floor under each base (white, tinted by the chair's colour when
-    # stamped), a 2 px rim with a dark edge outside, so two bases that overlap still read as two.
-    for y in range(20):
-        for x in range(52):
-            d = ((x - 25.5) / 25.5) ** 2 + ((y - 9.5) / 9.6) ** 2
-            if 0.62 <= d <= 1.0:
-                sh.put(100 + x, 24 + y, (255, 255, 255, 235) if d < 0.86 else (20, 24, 40, 200))
-    rects["ring"] = [100, 24, 52, 20, 26, 10]
+        for x in range(32):
+            for y in range(3 - (1 if k == 2 else 0)):
+                a = int(255 * (1 - x / 32.0))
+                c = K["PEARL"] if x < 6 else (K["GOLD"] if x < 19 else K["AMBER"])
+                sh.put(x, 14 + k * 5 + y, c[:3] + (a,))
+        rects["streak%d" % k] = [0, 14 + k * 5, 32, 3, 0, 1]
+    for x in range(22):
+        for y in (0, 6):
+            sh.put(40 + x, 16 + y, (207, 238, 242, int(150 * (1 - x / 22.0))))
+            sh.put(40 + x, 17 + y, (207, 238, 242, int(100 * (1 - x / 22.0))))
+    rects["wake"] = [40, 14, 22, 9, 0, 4]
+    # The pack's ring (pass 3): a 2 px rim, white inside a dark edge, 36 x 14.
+    rw, rh = 36, 14
+    for y in range(rh):
+        for x in range(rw):
+            d = ((x - (rw - 1) / 2) / ((rw - 1) / 2)) ** 2 + ((y - (rh - 1) / 2) / ((rh - 1) / 2)) ** 2
+            if 0.55 <= d <= 1.0:
+                sh.put(70 + x, 14 + y, (255, 255, 255, 235) if d < 0.82 else (20, 24, 40, 210))
+    rects["ring"] = [70, 14, rw, rh, rw // 2, rh // 2]
     sh.save(os.path.join(out, "fx.png"))
     meta["fx"] = rects
 
@@ -1295,8 +1299,19 @@ def sky(out, meta):
             a = int(90 * (y - horizon - 30) / float(SKY_H - horizon - 30))
             for x in range(SKY_W):
                 sh.put(x, y, bot[:3] + (a,))
+        if S != 1.5:
+            # Pass 3: the skyline is drawn at pass 2's 1.5x and taken back to S by nearest sampling, so it
+            # keeps pass 2's Warsaw (the Palace, Varso, the Spire) at the room's pixel density.
+            f = 1.5 / S
+            w2, h2 = int(SKY_W / f), int(SKY_H / f)
+            small = Sheet(w2, h2)
+            for y in range(h2):
+                row = sh.px[min(SKY_H - 1, int(y * f + 0.5))]
+                small.px[y] = [row[min(SKY_W - 1, int(x * f + 0.5))] for x in range(w2)]
+            sh = small
         sh.save(os.path.join(out, "sky_%s.png" % kind))
-    meta["sky"] = {"size": [SKY_W, SKY_H], "horizon": HORIZON, "palace_x": PALACE_X}
+    f = S / 1.5
+    meta["sky"] = {"size": [int(SKY_W * f), int(SKY_H * f)], "horizon": int(HORIZON * f), "palace_x": int(PALACE_X * f)}
     # The city below: a 256 x 256 tile of 3/4 blocks (roofs and their south faces), seen from 180 m.
     for kind in ("day", "night"):
         rnd = random.Random(180)
