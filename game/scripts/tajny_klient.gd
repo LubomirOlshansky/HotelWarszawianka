@@ -1,7 +1,7 @@
 extends "res://scripts/activity.gd"
 ## **"Tajny klient"** (F 2026-11-26; plan doc "First 10 minutes: Tajny klient"): the opening
-## mission that replaces the first-ten-minutes guide on a fresh save, behind a flag (DEV →
-## "Tajny klient", or --tajny) until its 2D stand and river diorama are real.
+## mission that replaces the first-ten-minutes guide on a fresh save; on for everyone since story PR 2
+## (settings.gd `tajny`; DEV → "Tajny klient" turns it off, --tajny forces it in a `--nosave` run).
 ##
 ## Phase 1, the playable slice in 3D and cards:
 ##   1. BUY. 25-35 s into the first drive Kebabulo (once Mrozulo; F renamed him, the ids

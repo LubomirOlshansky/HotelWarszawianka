@@ -290,8 +290,8 @@ const STALL_RADIUS := 10.0
 const CAR_KEEP := 0.5
 ## The city objects plan, step 6 (drivable-city-build.md item 2): the collision answer's preset
 ## (collide_rules.gd: &"v1" today's answer, the block in `_step` as it was; &"soft", &"mid",
-## &"firm" the v2 answer, `_wall_answer`). main.gd sets it from `--collide=`; the default stays v1
-## until F's phone A/B, then a setting.
+## &"firm" the v2 answer, `_wall_answer`). main.gd sets it from `--collide=`, else Settings →
+## Zderzenia (mid for players since F 2026-11-16; a `--nosave` run keeps v1, the measured baseline).
 var collide := CollideRules.V1
 ## v2: this contact episode's head-on kick and corner pivot are spent, the hardest angle it took
 ## (deg), the speed the answer gave it (m/s: kept, less a light scrape, while the nose turns off
