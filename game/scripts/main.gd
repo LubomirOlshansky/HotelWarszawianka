@@ -3203,8 +3203,7 @@ func _build_stories(world: Node3D) -> void:
 				"closed": ["„Za dnia tu tylko turyści. Wpadnij po 21.”", "\"By day it's all tourists here. Come after nine.\""],
 				"at": Vector2(g.x, g.z), "colour": StreetMeet.COLOUR, "hours": StreetMeet.NIGHT_HOURS, "days": [],
 				"call": meet.ring, "meet": meet.meet_in_person, "busy": meet.busy, "idle": meet.idle})
-	for a: Activity in activities.list.filter(func(x: Activity) -> bool: return x.has_method("story_def")):  # Bokiem (drift_event.gd), Vipkac (vipkac_*.gd)
-		a.set("story", stories.defs[stories.add(a.story_def())])  # drift_event.gd keeps its def; the others have no `story`
+	stories.add_own(activities.list)  # the questlines activities describe themselves: Bokiem (drift_event.gd), Vipkac (vipkac_*.gd)
 	if kino_tour != null:
 		stories.add({"id": "kino", "pl": str(kino_tour.title()[0]), "en": "Cinema tour", "who": ["Wiktor", "Wiktor"],
 				"hello": ["„Jesteś! Mam film, jedną kopię na 35 mm i cztery kina do objechania. Amondo, Atlantic, Kinoteka, Muranów. Wsiadam?”",

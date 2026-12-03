@@ -46,6 +46,22 @@ class FakeCrowds extends Node:
 			held.erase(id)
 
 
+## An activity that holds the opening (tajny_klient.gd's `holds_opening`) while `hold` is on.
+class Opening extends "res://scripts/activity.gd":
+	var hold := true
+	func _process(_dt: float) -> void:
+		pass
+	func holds_opening() -> bool:
+		return hold
+
+
+## An activity with its own `story` field, as drift_event.gd keeps its def.
+class Keeper extends Node:
+	var story := {}
+	func story_def() -> Dictionary:
+		return {"id": "keeper"}
+
+
 var _fails: Array[String] = []
 var _pos := Vector3.ZERO
 var _kmh := 0.0
@@ -77,6 +93,7 @@ func _go() -> void:
 	_shop_late()
 	_shop_fast_and_quit()
 	_replay()
+	_opening_first()
 	_drop_run()
 	_drop_clock_and_quit()
 	_wiring()
@@ -413,6 +430,24 @@ func _drop_clock_and_quit() -> void:
 	_expect(d.phase == Activity.Phase.IDLE and not _crowds.held.has(Vipkac.QUEUE_ID), "drop: the ✕ lets the queue go too")
 
 
+## Kebabulo's opening goes first (the director's `my_turn`): while it holds, neither friend phones by
+## the clock, however long it is due; once it lets go the due call rings.
+func _opening_first() -> void:
+	var s := _shop
+	var o := Opening.new()
+	_world.add_child(o)
+	_director.add(o)
+	_hour = 12.0
+	_run(s, Vipkac.SHOP_COOL + 60.0)
+	_expect(s.phase == Activity.Phase.IDLE and s.call_waits(), "shop: no call while the opening holds (it waits)")
+	o.hold = false
+	_run(s, 1.0)
+	_expect(s.phase == Activity.Phase.RING, "shop: the opening let go, Klaudia rings")
+	_hud.press(1)
+	_director.list.erase(o)
+	o.free()
+
+
 ## main.gd joins both before `_build_stories`, which adds every activity's `story_def` (and the defs are
 ## whole: the QUESTS list, the start pins and the phone read them).
 func _wiring() -> void:
@@ -420,7 +455,7 @@ func _wiring() -> void:
 	var join_at := main.find("vipkac_shop.gd")
 	var stories_at := main.find("\t_build_stories(world)")
 	_expect(join_at > 0 and main.contains("vipkac_drop.gd") and join_at < stories_at, "main.gd joins both before _build_stories")
-	_expect(main.contains("has_method(\"story_def\")"), "main.gd's _build_stories adds every activity's story_def")
+	_expect(main.contains("stories.add_own(activities.list)"), "main.gd's _build_stories adds every activity's story_def")
 	var q := StoryQuests.new()
 	for a: Activity in [_shop, _drop]:
 		var def: Dictionary = a.call("story_def")
@@ -430,3 +465,17 @@ func _wiring() -> void:
 		q.add(def)
 	_expect(q.find(Vipkac.SHOP_ID) >= 0 and q.find(Vipkac.DROP_ID) >= 0, "both questlines join story_quests")
 	q.free()
+	# story_quests.gd `add_own`: after the defs already there, in join order; a keeper gets its def back,
+	# an activity without the field gets nothing set (asked with `in`).
+	var q2 := StoryQuests.new()
+	q2.add({"id": "first"})
+	var keep := Keeper.new()
+	var plain := Node3D.new()
+	q2.add_own([_shop, keep, plain, _drop])
+	var ids: Array = q2.defs.map(func(d: Dictionary) -> String: return str(d["id"]))
+	_expect(ids == ["first", Vipkac.SHOP_ID, "keeper", Vipkac.DROP_ID], "add_own keeps the order (%s)" % [ids])
+	_expect(str(keep.story.get("id", "")) == "keeper", "add_own hands a keeper its def")
+	_expect(not "story" in _shop, "the Vipkac activities keep no def of their own")
+	keep.free()
+	plain.free()
+	q2.free()

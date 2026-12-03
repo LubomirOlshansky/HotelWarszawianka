@@ -118,6 +118,18 @@ func add(def: Dictionary) -> int:
 	return defs.size() - 1
 
 
+## Joins the questline of every activity in `acts` that describes its own (`story_def`: drift_event.gd,
+## vipkac_shop.gd, vipkac_drop.gd), in their join order, after the defs added so far. One that keeps its
+## def (drift_event.gd's `story`) gets it back; asked with `in`, so a missing field is never set blind.
+func add_own(acts: Array) -> void:
+	for a: Object in acts:
+		if not a.has_method("story_def"):
+			continue
+		var i := add(a.call("story_def"))
+		if "story" in a:
+			a.set("story", defs[i])
+
+
 func find(id: String) -> int:
 	for i in defs.size():
 		if str(defs[i]["id"]) == id:
