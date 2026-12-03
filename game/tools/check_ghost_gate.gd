@@ -9,16 +9,17 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_ghost_gate.gd
 
 const FollowCamera := preload("res://scripts/follow_camera.gd")
+const Fakes := preload("res://tools/fakes.gd")
 
 
 ## A roof grid: blocks as [Rect2 on x, z, roof height]; NO_ROOF (-1000) elsewhere.
-class Roofs:
+class Roofs extends Fakes.FlatMap:
 	var blocks: Array = []
 
 	func roof_height(x: float, z: float) -> float:
 		var i := floori(x / 4.0)
 		var j := floori(z / 4.0)
-		var top := -1000.0
+		var top := roof_level
 		for b: Array in blocks:
 			var r: Rect2 = b[0]
 			# a cell counts when the block touches it (the grid keeps each cell's highest roof)
@@ -111,7 +112,10 @@ func _init() -> void:
 	for i in 60:
 		shown = fc.ghost_gate(roofs, basis, car, false, false, dt)
 	_expect(shown == 1.0, "ghost_gate: open behind a block (%.2f)" % shown)
-	_expect(fc.ghost_gate(Roofs.new(), basis, car, false, true, dt) == 1.0, "--ghost-debug keeps it open")
+	var none := Roofs.new()
+	_expect(fc.ghost_gate(none, basis, car, false, true, dt) == 1.0, "--ghost-debug keeps it open")
+	none.free()
+	roofs.free()
 
 	print("check_ghost_gate: %s" % ("OK" if _problems == 0 else "FAIL (%d)" % _problems))
 	quit(0 if _problems == 0 else 1)
