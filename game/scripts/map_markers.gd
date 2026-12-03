@@ -14,7 +14,7 @@ extends RefCounted
 ## badges, `extra` ({"name", "blurb", "small"}: the label, the tap's line, a smaller "!").
 ##
 ## The rule table (RULES) says which layer each map shows in each context: FREE (driving round the
-## city), QUEST (quest focus: something runs, main.gd `_quest_running`, hud.gd `quest_focus`) and
+## city), QUEST (quest focus: something runs, main.gd `hud.quest_on`, hud.gd `quest_focus`) and
 ## AIR (flying, nothing running; quest focus wins over AIR). It holds today's behaviour; a new
 ## situation (a chase, an event day) is a column here, not edits in five scripts. Reach (how far from the car a layer's marks show on the
 ## minimap) and the full map's zoom rule stay with the drawing.
