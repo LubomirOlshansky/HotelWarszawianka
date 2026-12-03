@@ -24,6 +24,10 @@ extends SceneTree
 ## 8. Nothing pokes out of the walls' faces: on a walled side, 0.8 m past the floor's edge (behind
 ##    the face, under its top) the ground still lies at the floor, by the service bridges too (their
 ##    approach fills stood out of the faces as tan shards).
+## 9. No road or footway drops into the slot (F's photo of the car park's entrance, 2026-12-03): every
+##    road and path point inside WKD_BOX, every 0.5 m, drives at STREET_MIN - 1 m or more unless it is over a
+##    tunnel. The two service bridges were OSM's 8 m decks over a slot 12 m from rim to rim, so their
+##    south ends stood over the floor: the car dropped 7 m (tools/varso_lot.py SLOT_BRIDGES).
 ##
 ## The slot's place comes from the map: the WKD samples are the baked rails inside WKD_BOX, so a
 ## re-bake that moves the tracks out of it fails step 1 (under 30 samples, or not on the floor).
@@ -203,6 +207,31 @@ func _initialize() -> void:
 			bz += 1.0
 		bx += 1.0
 
+	# 9. No road drops into the slot.
+	var drops := 0
+	var driven := 0
+	for r: Dictionary in data.get("roads", []) + data.get("paths", []):
+		var flat: Array = r["p"]
+		for i in range(0, flat.size() - 3, 2):
+			var a := Vector2(flat[i], flat[i + 1])
+			var b := Vector2(flat[i + 2], flat[i + 3])
+			if not RailCut.WKD_BOX.intersects(Rect2(a, Vector2.ZERO).expand(b)):
+				continue
+			var n := maxi(1, ceili(a.distance_to(b) / 0.5))
+			for k in n + 1:
+				var q := a.lerp(b, float(k) / n)
+				if not RailCut.WKD_BOX.has_point(q) or map._over_tunnel(q.x, q.y):
+					continue
+				driven += 1
+				var y: float = map.drive_height(q.x, q.y, STREET_MIN + 2.0)
+				if y < STREET_MIN - 1.0:
+					drops += 1
+					if drops <= 6:
+						fails.append("%s at (%.1f, %.1f) drives at %.2f m: it drops into the slot (a bridge short of the rim?)" % [
+								String(r.get("k", "road")), q.x, q.y, y])
+	if driven < 100:
+		fails.append("only %d road samples in the slot's box" % driven)
+
 	# 6. Per-region bounds.
 	if cut.boxes.size() != RailCut.BOXES.size():
 		fails.append("the cut has %d region boxes, not %d (rail_cut.gd boxes)" % [cut.boxes.size(), RailCut.BOXES.size()])
@@ -210,8 +239,8 @@ func _initialize() -> void:
 		if cut.has(q) or cut.touches(Rect2(q, Vector2.ONE)):
 			fails.append("(%.0f, %.0f), between the WKD slot and the west cutting, counts as near the cut" % [q.x, q.y])
 
-	print("check_rail_cut counts: WKD %d samples, %d down, %d walled, %d mouths; %d slot fences left out; west %.1f km; %d lots" % [
-			samples, down, walled, mouths, dropped, west * RailCut.STEP / 1000.0, lots])
+	print("check_rail_cut counts: WKD %d samples, %d down, %d walled, %d mouths; %d slot fences left out; west %.1f km; %d lots; %d road samples, %d drop" % [
+			samples, down, walled, mouths, dropped, west * RailCut.STEP / 1000.0, lots, driven, drops])
 	if fails.is_empty():
 		print("check_rail_cut: OK")
 		quit(0)

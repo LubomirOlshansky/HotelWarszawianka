@@ -32,6 +32,14 @@ command line tool for a baked map):
   every yard with tracks holds 1 m per 3-15 m2; the trackless ones were by Varso and south of
   Złote Tarasy (way 575701389, 24,094 m2, three car parks on it, 0 m of track).
 
+- the car park's entrance (F's photo, 2026-12-03): OSM draws its two service bridges over the WKD
+  slot as 8 m decks, but the slot is ~12 m from rim to rim (rail_cut.gd: the floor and the walls'
+  2.5 m feet), so each bridge's south end stood over the floor and the car dropped 7 m into it.
+  SLOT_BRIDGES: each deck piece and its bridge way run from rim to rim (and RIM_MARGIN on), the ways
+  that met the old ends are trimmed to the new ones, the approach fill trimmed, and the bake's
+  retaining walls for the old approach (down in the slot now) taken out, and the footway along the
+  south rim moved out of the walls' feet (check_rail_cut step 9, check_roads C3).
+
 Re-running is safe: what it added before (tagged `lot`) is taken out first. ODbL: the outlines are
 OpenStreetMap's (ways in LOTS).
 """
@@ -39,7 +47,7 @@ import json
 import math
 import sys
 
-VERSION = 3
+VERSION = 4
 # A point inside the railway land's outline (OSM way 1064841724) and inside no other ballast.
 RAIL_LAND = (-1700.0, 680.0)
 # OSM ways (amenity=parking), projected as bake_osm.py does; the order of the outline kept.
@@ -62,6 +70,153 @@ TRACKLESS_AREA = 1500.0  # m2: smaller ballast pieces (a siding's bed) are left 
 TRACKLESS_RATIO = 30.0   # m2 of ballast per metre of track: over this, the area is not a track bed
 LINE = 0.2       # m: a bay line's paint (MARK_STYLE edge)
 MIN_AREA = 60.0  # bake_osm.py: smaller lots get no rows
+
+
+# The two service bridges into the car park over the WKD slot: the deck piece's middle point (kept),
+# and its new south and north ends, on the piece's own line, RIM_MARGIN past the slot's rims (the
+# first point at the street's height beside the slot, the runtime builder's heights, 2026-12-03).
+RIM_MARGIN = 1.0
+SLOT_BRIDGES = [
+    # The east one, into the car park (OSM bridge 8.07 m, rims at 7.86 m south and 5.84 m north of its middle).
+    {"mid": (-1714.65, 733.2), "south": (-1711.67, 741.59), "north": (-1716.94, 726.75)},
+    # The west one, out of the car park (8.10 m; rims 7.40 m south, 6.24 m north).
+    {"mid": (-1722.0, 735.7), "south": (-1719.10, 743.58), "north": (-1724.50, 728.91)},
+]
+# A service way of the west lot that OSM runs on into the slot's north rim (a dead end, in no lane
+# graph): its end, and how far back it now stops, on the street's side of the rim.
+SLOT_DEAD_ENDS = [((-1757.7, 743.1), 3.0)]
+# The footway along the slot's south rim: OSM runs it through the old bridges' ends, so three of its
+# points (and one by the west mouth) lay in the walls' 3 m feet (11.6-12.0 m, 1.4 m under the new decks' ends: check_roads C3).
+# Moved 3 m off the slot (its normal, towards the street), onto the rim past the decks' ends.
+SLOT_PATH_POINTS = {
+    (-1712.4, 739.5): (-1711.43, 742.34),
+    (-1716.3, 740.8): (-1715.33, 743.64),
+    (-1719.8, 742.1): (-1718.83, 744.94),
+    # By the west tunnel mouth its 60 m run to here closed in on the slot (2.4 m past the floor's
+    # edge, in the wall's foot, 2.4 m low): 2 m off the slot it keeps 4 m or more.
+    (-1780.3, 762.9): (-1779.65, 764.79),
+}
+# The bake's retaining walls along the west bridge's old approach, down in the slot now.
+SLOT_WALL_ZONE = ((-1724.0, 737.0), (-1716.0, 750.0))
+
+
+def _near(a, b, r=0.6):
+    return math.hypot(a[0] - b[0], a[1] - b[1]) < r
+
+
+def _trim_to(flat, end, at_start):
+    """The polyline `flat` cut so it starts (at_start) or ends at `end`: the points on the far side of
+    `end`'s projection dropped, `end` put in their place. Returns (new flat, metres removed)."""
+    pts = list(zip(flat[0::2], flat[1::2]))
+    if not at_start:
+        pts = pts[::-1]
+    best = None
+    run = 0.0
+    for i in range(len(pts) - 1):
+        a, b = pts[i], pts[i + 1]
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        l2 = dx * dx + dz * dz
+        seg = math.sqrt(l2)
+        if l2 > 1e-9:
+            u = max(0.0, min(1.0, ((end[0] - a[0]) * dx + (end[1] - a[1]) * dz) / l2))
+            q = (a[0] + dx * u, a[1] + dz * u)
+            dist = math.hypot(q[0] - end[0], q[1] - end[1])
+            if best is None or dist < best[0]:
+                best = (dist, i, run + seg * u)
+        run += seg
+    _d, i, removed = best
+    pts = [end] + pts[i + 1:]
+    if not at_start:
+        pts = pts[::-1]
+    return [round(c, 2) for q in pts for c in q], removed
+
+
+def span_slot(out):
+    """The service bridges over the WKD slot from rim to rim (SLOT_BRIDGES). Idempotent: the ends
+    are absolute and a way already ending there is left as it is. Returns the bridges spanned."""
+    pieces = out.get("decks", {}).get("pieces", [])
+    roads = out.get("roads", [])
+    done = 0
+    for br in SLOT_BRIDGES:
+        piece = next((pc for pc in pieces if len(pc["p"]) >= 6 and _near(pc["p"][2:4], br["mid"])), None)
+        if piece is None:
+            continue
+        p = piece["p"]
+        # The piece runs one way or the other: its first point is the end nearer the south one.
+        first_south = math.hypot(p[0] - br["south"][0], p[1] - br["south"][1]) < math.hypot(p[-2] - br["south"][0], p[-1] - br["south"][1])
+        a_end, b_end = (br["south"], br["north"]) if first_south else (br["north"], br["south"])
+        old_a, old_b = (p[0], p[1]), (p[-2], p[-1])
+        p[0], p[1] = a_end
+        p[-2], p[-1] = b_end
+        g = piece.get("g")
+        for r in roads:
+            rp = r["p"]
+            ends = [(rp[0], rp[1]), (rp[-2], rp[-1])]
+            if r.get("dk") == g and r.get("bridge"):
+                # The bridge way itself (it holds the piece's two ends, either way round).
+                if any(_near(e, old_a) or _near(e, a_end) for e in ends) and any(_near(e, old_b) or _near(e, b_end) for e in ends):
+                    a0 = _near(ends[0], old_a) or _near(ends[0], a_end)
+                    r["p"] = [*(a_end if a0 else b_end), *(b_end if a0 else a_end)]
+                continue
+            for old, new in ((old_a, a_end), (old_b, b_end)):
+                if _near(ends[0], old, 0.3) and not _near(ends[0], new, 0.05):
+                    r["p"], removed = _trim_to(rp, new, True)
+                    if r.get("hide"):
+                        r["hide"] = [[max(0.0, round(h0 - removed, 2)), round(h1 - removed, 2)] for h0, h1 in r["hide"] if h1 - removed > 0.0]
+                elif _near(ends[1], old, 0.3) and not _near(ends[1], new, 0.05):
+                    r["p"], _removed = _trim_to(rp, new, False)
+                    if r.get("hide"):
+                        total = sum(math.hypot(r["p"][i + 2] - r["p"][i], r["p"][i + 3] - r["p"][i + 1]) for i in range(0, len(r["p"]) - 3, 2))
+                        r["hide"] = [[round(min(h0, total), 2), round(min(h1, total), 2)] for h0, h1 in r["hide"] if h0 < total]
+                rp = r["p"]
+                ends = [(rp[0], rp[1]), (rp[-2], rp[-1])]
+        # The approach fill that started at the old end: from the new one.
+        for f in out.get("fills", []):
+            fp = f["p"]
+            for old, new, at_start in ((old_a, a_end, True), (old_b, b_end, True), (old_a, a_end, False), (old_b, b_end, False)):
+                e = (fp[0], fp[1]) if at_start else (fp[-2], fp[-1])
+                if _near(e, old, 0.3) and not _near(e, new, 0.05):
+                    pts = list(zip(fp[0::2], fp[1::2]))
+                    hs = f["h"]
+                    if not at_start:
+                        pts, hs = pts[::-1], hs[::-1]
+                    # Drop the points the new end passed (nearer the bridge's middle than it is).
+                    keep = [(q, h) for q, h in zip(pts, hs)
+                            if math.hypot(q[0] - br["mid"][0], q[1] - br["mid"][1]) > math.hypot(new[0] - br["mid"][0], new[1] - br["mid"][1])]
+                    pts = [new] + [q for q, _h in keep]
+                    hs = [keep[0][1] if keep else hs[-1]] + [h for _q, h in keep]
+                    if not at_start:
+                        pts, hs = pts[::-1], hs[::-1]
+                    f["p"] = [round(c, 2) for q in pts for c in q]
+                    f["h"] = hs
+                    fp = f["p"]
+        done += 1
+    for end, back in SLOT_DEAD_ENDS:
+        for r in roads:
+            rp = r["p"]
+            for at_start in (True, False):
+                e = (rp[0], rp[1]) if at_start else (rp[-2], rp[-1])
+                o = (rp[2], rp[3]) if at_start else (rp[-4], rp[-3])
+                if not _near(e, end, 0.05):
+                    continue
+                seg = math.hypot(e[0] - o[0], e[1] - o[1])
+                if seg <= back + 1.0:
+                    continue
+                q = [round(e[0] + (o[0] - e[0]) * back / seg, 2), round(e[1] + (o[1] - e[1]) * back / seg, 2)]
+                if at_start:
+                    rp[0], rp[1] = q
+                else:
+                    rp[-2], rp[-1] = q
+    for path in out.get("paths", []):
+        pp = path["p"]
+        for i in range(0, len(pp) - 1, 2):
+            for old, new in SLOT_PATH_POINTS.items():
+                if _near((pp[i], pp[i + 1]), old, 0.05):
+                    pp[i], pp[i + 1] = new
+    (x0, z0), (x1, z1) = SLOT_WALL_ZONE
+    out["walls"] = [w for w in out.get("walls", [])
+                    if not all(x0 <= x <= x1 and z0 <= z <= z1 for x, z in zip(w["p"][0::2], w["p"][1::2]))]
+    return done
 
 
 def ring_area(poly):
@@ -226,8 +381,12 @@ def apply(out):
             lines += 1
     out["surfaces"] = surfaces
     out["markings"] = markings
-    out["varso_lot"] = {"v": VERSION, "lots": len(LOTS), "lines": lines, "paved": paved, "cars": cars}
-    return f"{len(LOTS)} lots as asphalt, {lines} bay lines, {cars} cars in their bays, {paved} railway land outline as paving (v{VERSION})"
+    spanned = span_slot(out)
+    # (No `paved` count in the stamp: a re-run finds nothing left to pave, and the stamp stays a fixed
+    # point, tools/check_post_passes.py.)
+    out["varso_lot"] = {"v": VERSION, "lots": len(LOTS), "lines": lines, "cars": cars, "bridges": spanned}
+    return (f"{len(LOTS)} lots as asphalt, {lines} bay lines, {cars} cars in their bays, {paved} railway land outline as paving, "
+            f"{spanned} slot bridges rim to rim (v{VERSION})")
 
 
 def check(out):
@@ -254,6 +413,22 @@ def check(out):
             fx, fz = math.sin(yaw), math.cos(yaw)
             if abs(fx * vx + fz * vz) < 0.98:
                 problems.append(f"a parked car at ({x:.0f}, {z:.0f}) stands across the bays (yaw {yaw:.2f})")
+    pieces = out.get("decks", {}).get("pieces", [])
+    for br in SLOT_BRIDGES:
+        piece = next((pc for pc in pieces if len(pc["p"]) >= 6 and _near(pc["p"][2:4], br["mid"])), None)
+        if piece is None:
+            problems.append(f"no deck over the WKD slot by ({br['mid'][0]:.0f}, {br['mid'][1]:.0f})")
+            continue
+        ends = [(piece["p"][0], piece["p"][1]), (piece["p"][-2], piece["p"][-1])]
+        if not all(any(_near(e, want, 0.05) for e in ends) for want in (br["south"], br["north"])):
+            problems.append(f"the bridge over the WKD slot by ({br['mid'][0]:.0f}, {br['mid'][1]:.0f}) stops short of the rims")
+    for path in out.get("paths", []):
+        pp = path["p"]
+        if any(_near((pp[i], pp[i + 1]), old, 0.05) for i in range(0, len(pp) - 1, 2) for old in SLOT_PATH_POINTS):
+            problems.append("the footway along the slot still dips into its walls' feet (SLOT_PATH_POINTS)")
+    for end, _back in SLOT_DEAD_ENDS:
+        if any(_near((r["p"][0], r["p"][1]), end, 0.05) or _near((r["p"][-2], r["p"][-1]), end, 0.05) for r in out.get("roads", [])):
+            problems.append(f"a service way still ends in the WKD slot at ({end[0]:.0f}, {end[1]:.0f})")
     lines = sum(1 for m in out.get("markings", []) if m.get("lot"))
     if lines < 100:
         problems.append(f"only {lines} bay lines")
