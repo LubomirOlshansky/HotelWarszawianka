@@ -91,6 +91,9 @@ against the colliders, the autopilot over 20 routes across bridges and tunnels; 
 `check_lane_drive.gd --set=A --driver=sloppy --contacts=` with `tools/drive_report.py` (the city objects
 plan step 3: `drivelog`, route set A, ~99 km on the prebuilt city, the contact log and the per-street table;
 gates nothing yet, PASS when every contact has a class; ~3 min),
+`check_arrow_drive.gd --prebuilt` (2026-12-03: `arrowdrive`, local, the car steered only by the HUD's
+target arrow, three drivers over the story and guidance edge-case legs, missed turns by junction; a
+measurement, PASS when it ran; ~75 s),
 `check_solids.gd` (the city objects plan step 1: `solids`, the collider faces per solid class the same
 in six runtime and prebuilt sectors, their recorded total, every city collider body classed),
 `check_steering.gd`, `check_settings.gd`, `check_tiers.gd` and `check_governor.gd` (loop G1:

@@ -23,6 +23,7 @@
 
 activity             quick
 architecture         quick
+arrowdrive           local     slow
 aviation             landmarks
 barriergates         quick
 barrierlook          quick
