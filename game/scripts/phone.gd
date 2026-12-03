@@ -3,7 +3,9 @@ extends RefCounted
 ## button opens phone_hub.gd with phone_rules.gd's `model` of the game's facts. QUESTS opens the big
 ## QUESTS screen (`full_map.open_screen`); ŁUBER and GŁODNO search inside the phone, then offer:
 ## ŁUBER the next passenger (`rides.peek`, TAKE = `rides.take_peeked`), GŁODNO the nearest kebab
-## place from the side jobs (main.gd `_quest_entries`; TAKE pins it, the map arrow). The game pauses
+## place from the side jobs (main.gd `_quest_entries`; TAKE pins it, the map arrow). ŁUBER is the one
+## way to ask for a ride (F 2026-12-03): the ZADANIA row opens it (`open_app`), the top row has no
+## ŁUBER button. The game pauses
 ## under the card (PauseReasons.PHONE). It reads the game through `m` (main.gd) when it is used, so it
 ## can be built before the systems it asks.
 ## Add-ons: Beehave and Dialogue Manager not used (a menu, no behaviour and no conversation).
@@ -67,6 +69,19 @@ func open() -> void:
 	m.call("_blip_sound")
 	(m.get("_pause") as PauseReasons).hold(PauseReasons.PHONE)
 	hud.open_phone(Rules.model(facts()))
+
+
+## The phone opened straight on one app (F 2026-12-03: the ZADANIA row "ask for a ride" opens ŁUBER
+## here, the one way to ask for a ride). An app that is off now (no ride possible) leaves the home
+## up, where its tile says why.
+func open_app(key: String) -> void:
+	open()
+	if not hud.phone_open():
+		return
+	for a: Dictionary in Rules.model(facts())["apps"]:
+		if str(a["key"]) == key and bool(a["enabled"]):
+			_app(key)
+			return
 
 
 ## Esc closes the phone when it is up (true), else nothing (false).
