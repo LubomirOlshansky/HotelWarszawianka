@@ -606,6 +606,16 @@ const GROB_FLAME := Color("#ffb04a")
 ## city path. Prebuilt sectors are baked at 2026 and ignore it. Off for players.
 static var era := 2026
 
+## The sites the reel's 1930 leaves unbuilt: monuments and masts of today's square (Smolensk
+## 2018, Piłsudski 1995, Kaczyński 2021, the flag masts). Their sites stay found, so the mapped
+## lumps under them stay hidden; only the build skips them (landmarks.gd `build`).
+const ERA_1930_HIDDEN := ["smolensk", "pilsudski", "kaczynski", "plac_maszty"]
+
+
+## Whether the current era leaves site `key` unbuilt.
+static func era_hides(key: String) -> bool:
+	return era == 1930 and ERA_1930_HIDDEN.has(key)
+
 
 func _find_plac() -> void:
 	var euro := _landmark("Hotel Europejski")

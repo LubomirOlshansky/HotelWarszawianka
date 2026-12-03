@@ -2034,6 +2034,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 		var key: String = s["key"]
 		if only != "" and key != only:
 			continue
+		if era_hides(key):
+			continue  # the reel's 1930: today's monuments keep their zones (no lumps) but stand unbuilt
 		_id = k + 1
 		_r2 = {"site": key}
 		_walls.clear()
