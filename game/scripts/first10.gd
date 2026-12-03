@@ -539,10 +539,12 @@ func _ready() -> void:
 
 
 ## Hooks up the cards, the tape and the First steps' signals, and holds what the guide holds (on a
-## fresh save). Called once the city is built (before the title is dismissed).
-func setup(want_guide: bool) -> void:
+## fresh save). Called once the city is built (before the title is dismissed). `want_opening`: the
+## opening flyover on a first launch even when the guide is not run (PT-80, F 2026-12-03: Tajny
+## klient takes the guide's place on a fresh save, and the flyover had gone with it).
+func setup(want_guide: bool, want_opening := false) -> void:
 	guide = want_guide and guide_due(wallet)
-	opening = guide and first_launch(wallet)
+	opening = (guide or want_opening) and first_launch(wallet)
 	if guide:
 		fired = restored(wallet.intro)
 		for id: String in fired:

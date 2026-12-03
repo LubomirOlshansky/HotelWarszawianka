@@ -128,10 +128,12 @@ var handling := 0
 const CHARACTER_DEFAULT := 0.65
 var character := CHARACTER_DEFAULT
 ## Beta values (2026-11-04): the lane assist (lane_assist.gd), Classic only. Settings → Jazda, key
-## "lane_assist". On by default since 2026-11-13 (F: "A + lane assist", with the fixed arrows: an
-## arrow is all or nothing, so between taps the lane holds the car straight); a save from before
-## (no `lane_assist_default` key) starts on once, then keeps the player's choice.
-var lane_assist := true
+## "lane_assist". On by default from 2026-11-13 (F: "A + lane assist", with the fixed arrows) to
+## 2026-12-03; off by default since (PT-81, F: "remove the default lane assist"): a save from before
+## (`lane_assist_default` under 2) starts off once, then keeps the player's choice.
+var lane_assist := false
+## The `lane_assist_default` the save writes: 1 the on default (2026-11-13), 2 the off one (PT-81).
+const LANE_ASSIST_DEFAULT := 2
 ## Phase 0.2 (docs/GAMEPLAY_PLAN.md): the city's chattiness, chatter.gd GAPS: 0 Mało, 1 Średnio (the
 ## default), 2 Dużo. Settings → ŚWIAT, key "chatter".
 var chatter := 1
@@ -244,8 +246,8 @@ func load_file() -> void:
 				float(cfg.get_value("game", "sensitivity", 0.5)))
 		handling = 1 if int(cfg.get_value("game", "handling", 0)) == 2 else 0
 	lane_assist = bool(cfg.get_value("game", "lane_assist", lane_assist))
-	if not cfg.has_section_key("game", "lane_assist_default"):
-		lane_assist = true
+	if int(cfg.get_value("game", "lane_assist_default", 0)) < LANE_ASSIST_DEFAULT:
+		lane_assist = false
 	chatter = clampi(int(cfg.get_value("world", "chatter", chatter)), 0, 2)
 	collide = clampi(int(cfg.get_value("game", "collide", collide)), 0, COLLIDE_PRESETS - 1)
 	soft_fences = bool(cfg.get_value("game", "soft_fences", soft_fences))
@@ -306,7 +308,7 @@ func save() -> void:
 	cfg.set_value("game", "handling", handling)
 	cfg.set_value("game", "character", snappedf(character, 0.05))
 	cfg.set_value("game", "lane_assist", lane_assist)
-	cfg.set_value("game", "lane_assist_default", 1)
+	cfg.set_value("game", "lane_assist_default", LANE_ASSIST_DEFAULT)
 	cfg.set_value("game", "collide_default", 1)
 	cfg.set_value("world", "chatter", chatter)
 	cfg.set_value("game", "collide", collide)

@@ -2949,7 +2949,7 @@ func _build_first10() -> void:
 	first10.scripted = flags.first10_flag and flags.autopilot
 	add_child(first10)
 	# The Tajny klient opening takes the guide's place on its save (tajny_klient.gd).
-	first10.setup((flags.first10_flag or flags.show_title) and not (tajny != null and tajny.active))
+	first10.setup((flags.first10_flag or flags.show_title) and not (tajny != null and tajny.active), flags.show_title)
 	if tajny != null:
 		tajny.open_quests = first10.open_quests
 	if flags.end_card_flag:
@@ -3288,14 +3288,14 @@ func _quest_running() -> bool:
 	return false
 
 
-## A few times a second: quest focus and the starts on the minimap and the full map (sent only when
-## they change).
+## A few times a second: quest focus (the message director's `quest_on`: any activity, PT-79) and
+## the starts on the minimap and the full map (sent only when they change).
 func _story_tick() -> void:
 	if stories == null or hud == null:
 		return
 	if tracking.pending != "":
 		_restore_track()
-	var focus := _quest_running()
+	var focus: bool = hud.quest_on.is_valid() and bool(hud.quest_on.call())
 	stories.focus = focus
 	if tod != null:  # real time inside a questline (game_time.gd `held_for`), never under Promo mode's speeds
 		tod.held = GameTime.held_for(stories.defs, tajny != null and tajny.busy()) and not (promo != null and promo.on)
