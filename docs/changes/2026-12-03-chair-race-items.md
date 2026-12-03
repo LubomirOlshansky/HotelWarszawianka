@@ -6,3 +6,6 @@
 - found: the office-chair race's bots never touch the cake (it is on the omega's inner wall and they plan off it); only a player cutting the hairpin finds it
 - found: Brajan's blocking and Marek's phone call (chair-race.md 13.2 D, the bots' own rules) are not built; they wait for F's session on 2b
 
+
+## Roadmap
+- ticked: "Open Space Grand Prix: 2b items and hazards"; 2c the floor-45 look, 3a the staff door, 3b after hours stay open

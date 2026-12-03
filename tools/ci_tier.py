@@ -123,7 +123,7 @@ QUICK_PARTS = 3
 DEFAULT_STEP_SECONDS = 5
 STEP_SECONDS: dict[str, int] = {
     # quick (15 s and over)
-    "architecture": 24, "barrierlook": 51, "boatrace": 30, "callcards": 49, "chairrace": 90, "devflags": 25,
+    "architecture": 24, "barrierlook": 51, "boatrace": 30, "callcards": 49, "chairrace": 150, "devflags": 25,
     "drift": 77, "drift-event": 22, "edge": 16, "fans": 15, "hud": 27, "jobplay": 54, "meshq": 471,
     "packs": 17, "padel": 83, "placescripts": 108, "postpasses": 19, "racebench": 88, "raceline": 24,
     "raceplanner": 18, "rivals": 25, "sites": 39, "tapczan": 15, "turntable": 15,
