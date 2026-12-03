@@ -61,6 +61,8 @@ const BACK_DEG := 100.0
 const HINT_M := 80.0
 ## On the route: within this (m) of it and heading along it (the quiet look).
 const ON_ROUTE_M := 12.0
+## A car this far (m) from the line and moving across its way has missed the turn: off the route.
+const MISSED_M := 6.0
 ## A re-plan: the car this far (m) off the route on show for OFF_S...
 const OFF_M := 30.0
 const OFF_S := 1.5
@@ -425,11 +427,15 @@ func _guide_tick(dt: float, at: Vector2) -> void:
 		_main.project(car)
 		_off_d = _main.off_d
 		var track := _main
-		if ours and _off_d > ON_ROUTE_M and _line.active():
+		# Off the route: too far from it, or past a turn the car did not take (still near the line,
+		# but going across the route's way: the arrow would point back at the junction just passed).
+		var leaving := _off_d > MISSED_M and _speed > 3.0 and _heading().dot(_main.way()) < 0.3
+		if ours and (_off_d > ON_ROUTE_M or leaving) and _line.active():
 			if _fresh.size() >= 2:
 				_alt.set_route(_fresh, _fresh_ids)
 				_alt.project(car)
-			if (_fresh.size() < 2 or _alt.off_d > ON_ROUTE_M) and _clock - _fresh_at >= FRESH_S:
+			var stale := _fresh.size() < 2 or _alt.off_d > ON_ROUTE_M or (_alt.off_d > MISSED_M and _heading().dot(_alt.way()) < 0.3)
+			if stale and _clock - _fresh_at >= FRESH_S:
 				# The last walk is from before the car left: walk again from where it is now.
 				_fresh = _candidate(car)
 				_fresh_ids = _line.ids
@@ -439,7 +445,7 @@ func _guide_tick(dt: float, at: Vector2) -> void:
 			if _fresh.size() >= 2 and _fresh != route:
 				track = _alt
 		road_m = maxf(0.0, track.total() - track.along)
-		on_route = track == _main and _off_d <= ON_ROUTE_M and _heading().dot(track.way()) > 0.5
+		on_route = track == _main and _off_d <= ON_ROUTE_M and not leaving and _heading().dot(track.way()) > 0.5
 		if car.distance_to(at) <= FINAL_M and _clear_to(dt, car, at):
 			guide = at
 			straight = true
