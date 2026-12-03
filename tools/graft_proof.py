@@ -107,6 +107,9 @@ class Proof:
         self.why = spec.get("why", {})
         self.band = [norm_rect(r) for r in spec.get("band", [])]
         self.ignore = {k: set(v) for k, v in spec.get("ignore_fields", {}).items()}
+        # Fields left out of every element (graft_corner: the deck group numbers "dk", which a new
+        # deck in the corner renumbers; the bake proves they agree with decks.groups).
+        self.ignore_all = set(spec.get("ignore_everywhere", []))
         # "unordered": the merged map is the scratch bake itself (one bake, so its own indexes
         # agree); away from the region and band every list must hold the same elements as the old
         # map, compared as multisets (an index shift alone is no change).
@@ -210,7 +213,7 @@ class Proof:
     def key(self, el, path):
         """The element as compared: fields a rebuilt index list renumbers (graph edges' node
         indexes "a", "b") are left out when the spec says so."""
-        drop = self.ignore.get(path)
+        drop = self.ignore.get(path, set()) | self.ignore_all
         if drop and isinstance(el, dict):
             el = {k: v for k, v in el.items() if k not in drop}
         return canon(el)

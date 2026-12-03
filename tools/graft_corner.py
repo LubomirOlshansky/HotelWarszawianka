@@ -4,7 +4,9 @@ Usage (Mac; derived map files never leave data/build folders and are never commi
     python3 -I tools/graft_corner.py MAIN_DIR SCRATCH_DIR OUT_DIR [--band=60] [--fallback=key,key]
                                      [--examples=3]
 
-MAIN_DIR: main's game/map (centrum.json, ao.bin, lights.bin, water.bin, terrain.json, lod2.*).
+MAIN_DIR: main's game/map (centrum.json, ao.bin, lights.bin, water.bin, terrain.json, lod2.*), best
+a control bake: the same worktree and chain without AW_SCRATCH_RECT, so the proof sees only what the
+corner changed and not what newer bake code changes map-wide.
 SCRATCH_DIR: the same files from the scratch bake of the whole rectangle (bake_osm.py with
 AW_SCRATCH_RECT=1, docs/design/ne-corner.md). OUT_DIR: where the merged map is written.
 
@@ -95,10 +97,16 @@ def main(argv):
             # Per-index lists the bake recomputes over the whole graph (proved by check_map_data and the
             # drive checks), the edges' node numbers, and the deck group count the corner's decks raise.
             "rewrite": ["graph.scc", "graph.poles", "graph.portals", "trees3d_crown"],
-            "ignore_fields": {"graph.edges": ["a", "b"]}}
+            "ignore_fields": {"graph.edges": ["a", "b"], "decks.pieces": ["g"], "decks.piers": ["g"]},
+            # Deck group numbers: one new deck in the corner renumbers the groups after it.
+            "ignore_everywhere": ["dk"]}
     if old.get("decks", {}).get("groups") != new.get("decks", {}).get("groups"):
         spec["changed"].append("decks.groups")
     merged = dict(new)
+    # The scratch bake's OSM ids ("oid") serve the seam tools only; the game map keeps none.
+    for k, v in merged.items():
+        if isinstance(v, list) and v and isinstance(v[0], dict) and any("oid" in el for el in v if isinstance(el, dict)):
+            merged[k] = [{f: x for f, x in el.items() if f != "oid"} if isinstance(el, dict) else el for el in v]
     merged["outside"] = []
     # The 4 m roof grid's anchor as the old outline gave it (map_builder.gd load_data), pinned so the
     # old map's roof cells, helicopter heights and landmark tap cells don't move by 1.8 m.
