@@ -89,6 +89,7 @@ const Messages := preload("res://scripts/messages.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Art := preload("res://scripts/chair_art.gd")
+const Kit := preload("res://scripts/pixel_kit.gd")
 
 ## The held races (seed|league, the decent script on chair 0, run to the end): the md5 of digest(). OFF with
 ## items and hazards off, ON with them on. Re-recorded on purpose for track rev 2 (pass 3, 2026-12-03: the
@@ -146,6 +147,8 @@ const B3_ACE := 0.3
 var seeds := SEEDS_QUICK
 var full := false
 var only := PackedStringArray()
+## `-- --leagues=a,b`: B4 runs only these leagues (a tuning aid; the gate runs all four).
+var b4_leagues := PackedStringArray()
 var _problems := 0
 ## The first problem, repeated on the last line: CI keeps only verify.sh's row, which shows that line.
 var _first_problem := ""
@@ -179,6 +182,8 @@ func _go() -> void:
 			seeds = SEEDS_FULL
 		elif a.begins_with("--only="):
 			only = a.get_slice("=", 1).split(",")
+		elif a.begins_with("--leagues="):
+			b4_leagues = a.get_slice("=", 1).split(",")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seeds="):
 			seeds = maxi(10, int(a.get_slice("=", 1)))
@@ -347,6 +352,42 @@ func _c9() -> void:
 ## STRIP_ROW characters at most; the crowd's and the passes' one row of 20; every character has a glyph in
 ## the 5x7 font (the result card's lines, wrapped, too); no token left unfilled (2c fills none); no
 ## brand_denylist.json entry. The tags the view asks for are there.
+## C9's pixel widths (pass 3): the strip's row, a bubble, the card's text column (chair_match.gd `_draw_card`
+## 270 px less its margins), a poster on a wall or a banner, a note on the core's 4 m partition, a corner name.
+const STRIP_PX := 160
+const BUBBLE_PX := 124
+const CARD_TEXT_PX := 254.0
+const POSTER_PX := 132
+const NOTE_PX := 110
+
+
+## Pass 3: the walls' words (chair_race.json ui `poster_*`, `sign_*`, `eotm`, `board_q4`, the corner names),
+## measured in the 5x7 font in both languages: a poster's row at most POSTER_PX (4.4 m at the race's zoom),
+## the two partition notes NOTE_PX (the 4 m partition beside the lift core, less its posts), a corner name
+## one strip row; every key the dress names exists.
+func _c9_signs() -> void:
+	var ui: Dictionary = Sim.table().get("ui", {})
+	var n := 0
+	for key: String in ui:
+		if not (key.begins_with("poster_") or key.begins_with("sign_") or key.begins_with("corner_") or key in ["eotm", "board_q4", "item_empty"]):
+			continue
+		for k in 2:
+			for r in str((ui[key] as Array)[k]).split("\n"):
+				n += 1
+				var px := Kit.text_w(r)
+				var most := NOTE_PX if key in ["sign_yoghurt", "sign_cake_fund"] else (STRIP_PX if key.begins_with("corner_") else POSTER_PX)
+				if px + 6 > most:
+					_fail("C9: ui `%s` row '%s' is %d px wide in the 5x7 font, %d at most" % [key, r, px + 6, most])
+	for d: Array in (Sim.table()["tracks"]["tour"] as Dictionary).get("dress", []):
+		for v in d:
+			if v is String and (str(v).begins_with("poster_") or str(v).begins_with("sign_") or str(v) in ["eotm", "board_q4"] or str(v).begins_with("sala_")) and not ui.has(v):
+				_fail("C9: the dress names ui `%s`, which is not there" % v)
+	for c: Array in (Sim.table()["tracks"]["tour"] as Dictionary).get("corners", []):
+		if not ui.has(str(c[1])):
+			_fail("C9: the corner name `%s` is not in ui" % c[1])
+	print("chair_race: C9 %d rows of wall words measured in the 5x7 font (posters %d px, notes %d, corner names %d)" % [n, POSTER_PX, NOTE_PX, STRIP_PX])
+
+
 func _c9_lines() -> void:
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
 	if not d is Dictionary:
@@ -354,7 +395,7 @@ func _c9_lines() -> void:
 		return
 	var deny := _denylist()
 	var limits := {"chair_race": [2, Match.STRIP_ROW], "chair_grid": [2, Match.STRIP_ROW], "chair_crowd": [1, 20],
-			"chair_pass": [1, 20], "chair_result": [9, 999], "chair_guard": [9, 999]}
+			"chair_pass": [1, 20], "chair_result": [9, 999], "chair_guard": [9, 999], "chair_pa": [2, Match.STRIP_ROW]}
 	var n := 0
 	for g: String in limits:
 		var lines: Array = (d as Dictionary).get(g, [])
@@ -375,6 +416,16 @@ func _c9_lines() -> void:
 				for r in rows:
 					if r.length() > int(lim[1]):
 						_fail("C9: `%s` row '%s' is %d characters, %d at most" % [g, r, r.length(), int(lim[1])])
+				# Pass 3, measured in the 5x7 font, not guessed: a bubble and a rival's word in BUBBLE_PX, a
+				# strip row in STRIP_PX, a result quip in three rows of the card.
+				for r in rows:
+					var px := Kit.text_w(r)
+					if lim[1] == 20 and px > BUBBLE_PX:
+						_fail("C9: `%s` '%s' is %d px wide, %d at most" % [g, r, px, BUBBLE_PX])
+					if int(lim[1]) == Match.STRIP_ROW and px > STRIP_PX:
+						_fail("C9: `%s` row '%s' is %d px wide, %d at most" % [g, r, px, STRIP_PX])
+				if g == "chair_result" and Kit.wrap(w, int(CARD_TEXT_PX)).size() > 3:
+					_fail("C9: the result quip '%s' wraps to %d rows on the card, 3 at most" % [w, Kit.wrap(w, int(CARD_TEXT_PX)).size()])
 				if w.contains("{") or w.contains("}"):
 					_fail("C9: `%s` '%s' has an unfilled token" % [g, w])
 				for ch in w.to_upper().replace("\"", "”").replace("\n", " "):
@@ -389,6 +440,7 @@ func _c9_lines() -> void:
 			"chair_grid": ["olek", "bozena", "brajan", "aga", "marek", "false_start"], "chair_pass": ["olek", "bozena", "brajan", "aga", "marek"],
 			"chair_result": ["p1", "p23", "p46", "dnf"],
 			"chair_guard": ["hello", "door", "first", "broke", "spent", "league", "bye_won", "bye_lost"]}
+	_c9_signs()
 	for g: String in tags:
 		var have := PackedStringArray()
 		for l: Array in (d as Dictionary).get(g, []):
@@ -943,7 +995,7 @@ var _b8_shift := INF
 
 
 func _b4() -> void:
-	var leagues: Array = Sim.LEAGUES if full else ["gentle", "etat"]
+	var leagues: Array = (Sim.LEAGUES if b4_leagues.is_empty() else Array(b4_leagues)) if full else ["gentle", "etat"]
 	var slack := 0.0 if full else QUICK_SLACK
 	print("chair_race: B4 the table, %d seeds a cell, the tour, the kick feel, items and hazards on%s" % [seeds,
 			"" if full else " (quick: two cells fail %d points outside their band)" % int(QUICK_SLACK)])

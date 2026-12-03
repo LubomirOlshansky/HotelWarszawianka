@@ -136,6 +136,14 @@ const PASS_S := 1.6
 const PASS_GAP := 3.0
 ## The callout strip: two rows of STRIP_ROW characters at most (C9 checks the words).
 const STRIP_ROW := 26
+## Pass 3: the pack's view-only spread (a share of a rider's cell width) and its easing a second.
+const SPREAD_MAX := 0.16
+const SPREAD_EASE := 10.0
+## Pass 3: a corner's name shows CORNER_S s on lap 1; the floor's PA speaks every PA_EVERY s from PA_FIRST
+## when the strip is free.
+const CORNER_S := 1.4
+const PA_FIRST := 14.0
+const PA_EVERY := 21.0
 ## Pass 2: the HUD's top band (HUD rows): the place, the lap, the clock and the minimap live in it, so
 ## none of them sits on the room (the sign on the north wall is drawn below it on the window straight).
 const BAND := 34.0
@@ -254,6 +262,12 @@ var _taken: Array[Rect2] = []
 var _pass_t := 0.0
 var _pass_next := 0.0
 var _was_place := 0
+## Pass 3, the pack: each chair's view-only nudge (world canvas px) so riders that stand on one another
+## on screen part a little; eased, never more than SPREAD_MAX x a rider's width.
+var _spread := PackedVector2Array()
+## Pass 3: the next corner name to call on lap 1 (an index of the tour's `corners`), the next PA line's time.
+var _corner_i := 0
+var _pa_next := 0.0
 ## The callout strip: its words (rows split by a newline), colour, seconds left.
 var _strip := ""
 var _strip_c := Kit.LINE
@@ -312,6 +326,10 @@ func start(seed_value := 0, again := false) -> void:
 	_pass_next = 0.0
 	_was_place = 0
 	_strip_t = 0.0
+	_spread = PackedVector2Array()
+	_spread.resize(sim.n)
+	_corner_i = 0
+	_pa_next = PA_FIRST
 	_tap_t = INF
 	_card_t = 0.0
 	_armed = false
@@ -748,9 +766,11 @@ func _process(dt: float) -> void:
 	cam_at = cam(cam_at, sim.pos[0], sim.vel[0], dt, _plate_box(), _view_m(), _shadows_m(), sign_m(track))
 	_view()
 	_people(dt)
+	_part(dt)
 	_call_t -= dt
 	_flash_t -= dt
 	_strip_t -= dt
+	_floor_talk()
 	_canvas.queue_redraw()
 	_hud.queue_redraw()
 	_pad.queue_redraw()
@@ -910,6 +930,69 @@ func _people(dt: float) -> void:
 						_pass_next = _t + PASS_GAP
 					break
 	_was_place = me
+
+
+## A chair's spot on the world canvas with the pack's nudge (view only).
+func _cpx(i: int) -> Vector2:
+	return _px(sim.pos[i]) + (_spread[i] if i < _spread.size() else Vector2.ZERO)
+
+
+## Pass 3, the pack's readability (view only, the sim never sees it): two riders whose cells overlap on
+## screen by more than half are eased apart along the screen's x, each by half the overlap, at most
+## SPREAD_MAX of a cell; the nearer one (lower on screen) moves least, so the order still reads.
+func _part(dt: float) -> void:
+	if _spread.size() != sim.n:
+		_spread.resize(sim.n)
+	var k := _k()
+	var cw := Art.RW * 0.5 * k
+	var chh := Art.RH * 0.35 * k
+	var cap := Art.RW * SPREAD_MAX * k
+	var want := PackedVector2Array()
+	want.resize(sim.n)
+	for a in sim.n:
+		for b in range(a + 1, sim.n):
+			if (a == 0 or b == 0) and sim.parked:
+				continue
+			var pa := _px(sim.pos[a])
+			var pb := _px(sim.pos[b])
+			var dx := pb.x - pa.x
+			if absf(pb.y - pa.y) > chh or absf(dx) >= cw:
+				continue
+			var push := (cw - absf(dx)) * 0.5
+			var sg := signf(dx) if absf(dx) > 0.5 else (1.0 if b > a else -1.0)
+			# The one further up the screen (behind) gives more room.
+			var back_a := pa.y < pb.y
+			want[a] = want[a] - Vector2(sg * push * (0.65 if back_a else 0.35), 0.0)
+			want[b] = want[b] + Vector2(sg * push * (0.35 if back_a else 0.65), 0.0)
+	var e := clampf(dt * SPREAD_EASE, 0.0, 1.0)
+	for i in sim.n:
+		var w := Vector2(clampf(want[i].x, -cap, cap), 0.0)
+		_spread[i] = _spread[i].lerp(w, e)
+
+
+## Pass 3: the floor's words on the callout strip when it is free: on lap 1 each corner's name as you
+## reach it (the tour's `corners`, ui keys), and the PA's lines (dialogue.json `chair_pa`) every PA_EVERY s.
+func _floor_talk() -> void:
+	if sim.phase != Sim.RACE or _quiet or sim.parked or sim.finish_t[0] >= 0.0:
+		return
+	var corners: Array = (Sim.table()["tracks"][track] as Dictionary).get("corners", [])
+	if sim.laps_done[0] == 0 and _corner_i < corners.size():
+		var c: Array = corners[_corner_i]
+		var u := sim.dist[0]
+		if u >= float(c[0]):
+			_corner_i += 1
+			if _strip_t <= 0.2 and u < float(c[0]) + 6.0:
+				_strip = _w(str(c[1]))
+				_strip_c = Kit.GOLD
+				_strip_t = CORNER_S
+	if sim.race_t >= _pa_next and _strip_t <= 0.0:
+		_pa_next = sim.race_t + PA_EVERY
+		var w := _line("chair_pa", "")
+		if w != "":
+			_strip = w
+			_strip_c = Kit.CHALK_D
+			_strip_t = 3.2
+			_snd("lift_ding", -16.0, 1.4)
 
 
 ## A coworker's spot (m).
@@ -1389,7 +1472,7 @@ func _draw_chairs() -> void:
 	# The rhythm ring round your chair while you tap (critique-2 item 12 (d)): it closes as the leg comes
 	# back and turns gold in the window.
 	if sim.feel == "kick" and sim.phase == Sim.RACE and _tap_t < TAP_SHOW and sim.finish_t[0] < 0.0 and not sim.parked:
-		var c0 := _px(sim.pos[0])
+		var c0 := _cpx(0)
 		var st := sim.stride_t[0]
 		var f := clampf(st / sim.stride, 0.0, 1.0)
 		var now := absf(st - sim.stride) <= sim.rhythm_window
@@ -1407,16 +1490,19 @@ func _draw_chairs() -> void:
 		order.append(i)
 	order.sort_custom(func(a: int, b: int) -> bool: return sim.pos[a].y < sim.pos[b].y)
 	var shadow := _art.fx("shadow")
+	var ring := _art.fx("ring")
 	# Two passes so each sheet is one run of draws (Godot batches a texture's draws in a row): what lies on
 	# the floor (shadows, dust, streaks) for every chair, then the riders.
 	for i in order:
-		var c := _px(sim.pos[i])
+		var c := _cpx(i)
 		if not _on_view(c, Art.RH * k):
 			continue
 		var v := sim.vel[i]
 		var nose := Vector2.from_angle(sim.head[i])
 		var sp := v.length()
 		_spr(Art.FX, shadow, c + Vector2(2, 2) * q1)
+		# Pass 3: the chair's colour ring under its base (whose base is whose in a pack).
+		_spr(Art.FX, ring, c + Vector2(0, 1) * q1, 0.0, Color(_cols[i], 0.9))
 		if sp > 0.5 and sim.phase == Sim.RACE:
 			var back := Vector2(-v.x, -v.y * DEPTH).normalized()
 			if sim.boost_v[i] > 0.3:
@@ -1448,7 +1534,7 @@ func _draw_chairs() -> void:
 	var me_h := 0
 	var me_hidden := false
 	for i in order:
-		var c := _px(sim.pos[i])
+		var c := _cpx(i)
 		if not _on_view(c, Art.RH * k):
 			continue
 		var h := Art.heading_of(sim.head[i])
@@ -1515,7 +1601,7 @@ func _draw_tags() -> void:
 	for i in order:
 		if i == 0 and sim.parked:
 			continue
-		var c := _px(sim.pos[i])
+		var c := _cpx(i)
 		if not _on_view(c, 0.0):
 			continue
 		var top := _hud_at(c - Vector2(0, (Art.R_PIVOT.y - 8) * _k()))
@@ -1700,7 +1786,7 @@ func _draw_chair_marks() -> void:
 	for i in sim.n:
 		if i == 0 and sim.parked:
 			continue
-		var c := _px(sim.pos[i])
+		var c := _cpx(i)
 		if not _on_view(c, 30.0):
 			continue
 		var top := c.y - (Art.R_PIVOT.y - 6) * k
@@ -1736,7 +1822,13 @@ func _draw_item_disc() -> void:
 	var x := roundf(c.x - cw * 0.5)
 	var y := roundf(c.y - ch * 0.5)
 	if it == "":
-		p.frame(x, y, cw, ch, Color(Kit.CHALK_D, 0.35))
+		# Pass 3: the empty card stays readable (F's target always shows it): a dim card, an empty
+		# in-tray, INBOX: 0 over it. A press there still kicks.
+		p.card(x, y, cw, ch, Color(Kit.INK, 0.55), Color(Kit.CHALK_D, 0.6))
+		p.sprite(Art.PROPS, (_art.prop("tray_empty") as Array)[0], c.x - 13, y + 13, 1.0, Color(1, 1, 1, 0.7))
+		var nm0 := _w("item_empty")
+		p.rect(c.x - Kit.text_w(nm0) * 0.5 - 3, y - 10, Kit.text_w(nm0) + 6, 10, Color(Kit.INK, 0.6))
+		p.stamp(nm0, c.x, y - 9.0, Kit.CHALK_D, 1, true)
 		return
 	p.card(x, y, cw, ch, Color(Kit.INK, 0.88), Kit.GOLD)
 	p.rect(x + 2, y + 2, cw - 4, 1, Color(Kit.GOLD, 0.4))

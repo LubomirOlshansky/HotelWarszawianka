@@ -750,6 +750,90 @@ def person_model():
     return p
 
 
+# --- pass 3: corpo life (the desk props and the run-off's office) --------------------------------
+
+def fruit_model():
+    """Fruit Thursday: a white bowl with one apple, a banana peel beside it (drawn 1.5x life to read)."""
+    p = [Ell((0, 0, 1.2), (5.2, 5.2, 1.8), ramp(K["PEARL"]), 1), Ell((0, 0, 2.6), (4.2, 4.2, 0.5), ramp(K["CHALK_D"]), 1)]
+    p.append(Ell((0.6, -0.4, 4.2), (2.0, 2.0, 1.9), ramp(K["TOMATO"]), 2))
+    p.append(Cap((0.6, -0.4, 6.0), (0.9, -0.2, 7.0), 0.3, ramp(K["WOOD_D"]), 3))
+    for a, b in (((-6, 3, 0.4), (-9, 5, 0.4)), ((-6, 3, 0.4), (-9, 1.5, 0.4)), ((-6, 3, 0.4), (-8, 6.5, 0.4))):
+        p.append(Cap(a, b, 0.7, ramp(K["FRIES"]), 4))
+    return p
+
+
+def yoghurt_model():
+    """Kasia's yoghurt: a cup, a red foil lid, a taped paper tag (drawn 2x life)."""
+    return [Cap((0, 0, 0), (0, 0, 4.2), 1.9, ramp(K["LINE"]), 1), Ell((0, 0, 4.3), (2.0, 2.0, 0.35), ramp(K["TOMATO"]), 2),
+            Box((1.95, -1.2, 1.0), (2.15, 1.2, 3.2), ramp(K["FRIES"]), 3)]
+
+
+def board_model():
+    """A whiteboard on a stand, 1.6 m wide (the Q4 TARGET's arrow and title are drawn by chair_art.gd)."""
+    p = []
+    for sx in (-0.75, 0.75):
+        p.append(bx(sx - 0.03, -0.25, 0.0, sx + 0.03, 0.25, 0.04, ramp(K["STEEL_D"]), 1))
+        p.append(bx(sx - 0.02, -0.02, 0.0, sx + 0.02, 0.02, 1.95, ramp(K["STEEL"]), 1))
+    p.append(bx(-0.82, -0.04, 0.85, 0.82, 0.0, 1.9, ramp(K["CHROME"]), 2))
+    p.append(bx(-0.78, 0.0, 0.89, 0.78, 0.02, 1.86, ((236, 240, 244, 255), (244, 247, 250, 255), (250, 252, 253, 255), (255, 255, 255, 255)), 3))
+    p.append(bx(-0.6, 0.02, 0.86, 0.6, 0.08, 0.88, ramp(K["STEEL_D"]), 4))
+    return p
+
+
+def pizza_model():
+    """Three pizza boxes on a side table, the top one ajar, a paper flag on a toothpick."""
+    p = [Cap((0, 0, 0), (0, 0, 9), 0.8, ramp(K["STEEL_D"]), 1), Ell((0, 0, 0.4), (4, 4, 0.5), ramp(K["STEEL_D"]), 1),
+         Ell((0, 0, 9.2), (8.5, 7.5, 0.8), ramp(K["WOOD_L"]), 2)]
+    for k in range(3):
+        o = (k - 1) * 0.6
+        p.append(Box((-6 + o, -6 + o * 0.5, 10 + k * 1.3), (6 + o, 6 + o * 0.5, 11.2 + k * 1.3), ramp(K["KRAFT"]), 3 + k))
+    p.append(Box((-6.4, -6.2, 14.3), (5.6, -5.6, 19), ramp(K["KRAFT"]), 6))
+    p.append(Ell((0, 0, 14.0), (4.5, 4.5, 0.4), ramp(K["TOMATO"]), 7))
+    p.append(Cap((3, 2, 14.2), (3, 2, 20), 0.25, ramp(K["WOOD"]), 8))
+    p.append(Box((3, 2, 18), (3.2, 7, 20.5), ramp(K["LINE"]), 8))
+    return p
+
+
+def mug_up_model(col):
+    return [Cap((0, 0, 0), (0, 0, 4.5), 2.0, ramp(col), 1), Ell((0, 0, 4.6), (1.6, 1.6, 0.4), ramp(hexc("#4a2a18")), 2),
+            Cap((0, 2.2, 1.2), (0, 2.6, 3.2), 0.6, ramp(col), 3)]
+
+
+def papers_model():
+    p = []
+    for k in range(5):
+        p.append(bx(-0.16 + k * 0.012, -0.11 - k * 0.008, k * 0.018, 0.16 + k * 0.012, 0.11 - k * 0.008, k * 0.018 + 0.016,
+                    ramp(K["LINE"] if k % 2 == 0 else K["PEARL"]), 1 + k))
+    p.append(bx(-0.05, -0.12, 0.09, 0.05, -0.1, 0.11, ramp(K["FRIES"]), 7))
+    return p
+
+
+def bin_model():
+    return [Cap((0, 0, 0), (0, 0, 7), 3.4, ramp(K["STEEL_D"]), 1), Ell((0, 0, 7), (3.4, 3.4, 0.5), ramp(K["STEEL"]), 1),
+            Ell((0.6, 0.4, 7.4), (1.6, 1.5, 1.2), ramp(K["LINE"]), 2), Ell((-1.2, -0.6, 7.3), (1.2, 1.1, 0.9), ramp(K["PEARL"]), 2)]
+
+
+def stand_model():
+    """A roll-up banner's base and pole (the banner's words are drawn by chair_art.gd)."""
+    return [bx(-0.45, -0.12, 0.0, 0.45, 0.12, 0.08, ramp(K["STEEL"]), 1), bx(-0.44, -0.11, 0.08, 0.44, 0.11, 0.09, ramp(K["CHROME"]), 1),
+            bx(-0.015, -0.015, 0.09, 0.015, 0.015, 2.1, ramp(K["STEEL_D"]), 2)]
+
+
+def cart_model():
+    """The mail cart: a steel trolley with two trays of envelopes and a parcel."""
+    p = []
+    for sx in (-0.35, 0.35):
+        for sy in (-0.22, 0.22):
+            p.append(Cap((sx * M, sy * M, 0.6), (sx * M, sy * M, 18), 0.5, ramp(K["STEEL"]), 1))
+            p.append(Ell((sx * M, sy * M, 0.8), (0.9, 0.9, 0.9), ramp(INK), 1))
+    for z in (0.25, 0.8):
+        p.append(bx(-0.38, -0.25, z, 0.38, 0.25, z + 0.03, ramp(K["STEEL_D"]), 2))
+        for k in range(4):
+            p.append(bx(-0.3 + k * 0.15, -0.18, z + 0.03, -0.2 + k * 0.15, 0.18, z + 0.2, ramp(K["LINE"] if k % 2 else K["PEARL"]), 3))
+    p.append(bx(0.0, -0.2, 0.83, 0.3, 0.15, 1.05, ramp(K["KRAFT"]), 4))
+    return p
+
+
 def props(out, meta):
     items = []  # (name, w, h, pivot, prims, heading)
     for face in ("s", "n"):
@@ -778,6 +862,17 @@ def props(out, meta):
     items.append(("wet_down", 16, 10, (8, 6), wet_model(True), 0.0))
     items.append(("ficus_standing", 24, 34, (12, 31), ficus_model(0.85, 0), 0.0))
     items.append(("person", 24, 44, (12, 40), person_model(), math.pi / 2))
+    # Pass 3: corpo life.
+    items.append(("fruit", 22, 14, (11, 9), fruit_model(), 0.0))
+    items.append(("yoghurt", 10, 12, (5, 9), yoghurt_model(), 0.0))
+    items.append(("board", 40, 52, (20, 46), board_model(), 0.0))
+    items.append(("pizza", 26, 34, (13, 28), pizza_model(), 0.0))
+    for k, col in enumerate((K["COBALT_L"], K["CUP"], K["GOLD"], K["LINE"])):
+        items.append(("mug%d" % k, 8, 10, (4, 7), mug_up_model(col), 0.6))
+    items.append(("papers", 14, 9, (7, 6), papers_model(), 0.0))
+    items.append(("bin", 12, 14, (6, 11), bin_model(), 0.0))
+    items.append(("stand", 22, 52, (11, 48), stand_model(), 0.0))
+    items.append(("cart", 26, 34, (13, 28), cart_model(), 0.0))
     sh = Sheet(768, 512)
     x = y = 0
     row_h = 0
@@ -819,10 +914,27 @@ def props(out, meta):
         put("i_" + it, 32, 32, lambda a, b, it=it: _icon(sh, a, b, it))
     for ph in range(3):
         put("chev%d" % ph, 16, 16, lambda a, b, ph=ph: _chev(sh, a, b, ph))
+    put("eotm", 22, 26, lambda a, b: _eotm(sh, a, b))
     sh.h = y + row_h + 2
     sh.px = sh.px[:sh.h]
     sh.save(os.path.join(out, "props.png"))
     meta["props"] = rects
+
+
+def _eotm(sh, x0, y0):
+    """Pass 3: the employee-of-the-month frame: a gold frame, a blue backdrop, the winning swivel chair."""
+    gold = ramp(K["GOLD"])
+    sh.rect(x0, y0, 22, 26, gold[1])
+    sh.rect(x0 + 1, y0 + 1, 20, 24, gold[2])
+    sh.rect(x0 + 1, y0 + 1, 20, 1, gold[3])
+    sh.rect(x0 + 3, y0 + 3, 16, 20, K["COBALT_D"])
+    sh.rect(x0 + 3, y0 + 15, 16, 8, K["COBALT"])
+    cell = render(chair_model(K["ALERT"]), 14, 17, (7, 13), 0.4)
+    for y, row in enumerate(cell):
+        for x, c in enumerate(row):
+            if c[3] > 0:
+                sh.put(x0 + 4 + x, y0 + 5 + y, c)
+    sh.rect(x0 + 8, y0 + 22, 6, 2, K["LINE"])
 
 
 def _spill(sh, x0, y0, dull, k=2.0):
@@ -1012,6 +1124,14 @@ def fx(out, meta):
             sh.put(60 + x, 26 + y, (207, 238, 242, int(150 * (1 - x / 32.0))))
             sh.put(60 + x, 27 + y, (207, 238, 242, int(100 * (1 - x / 32.0))))
     rects["wake"] = [60, 24, 32, 12, 0, 6]
+    # Pass 3, the pack: a ring on the floor under each base (white, tinted by the chair's colour when
+    # stamped), a 2 px rim with a dark edge outside, so two bases that overlap still read as two.
+    for y in range(20):
+        for x in range(52):
+            d = ((x - 25.5) / 25.5) ** 2 + ((y - 9.5) / 9.6) ** 2
+            if 0.62 <= d <= 1.0:
+                sh.put(100 + x, 24 + y, (255, 255, 255, 235) if d < 0.86 else (20, 24, 40, 200))
+    rects["ring"] = [100, 24, 52, 20, 26, 10]
     sh.save(os.path.join(out, "fx.png"))
     meta["fx"] = rects
 

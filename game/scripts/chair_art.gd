@@ -148,6 +148,8 @@ static func footprint(d: Array) -> Rect2:
 		"room", "floor", "rug", "cable":
 			return Rect2(u0, v0, float(d[3]), float(d[4]))
 		"plants":
+			if d.size() > 4 and str(d[4]) == "v":
+				return Rect2(u0 - 0.3, v0 - 0.3, 0.6, float(d[3]) + 0.6)
 			return Rect2(u0 - 0.3, v0 - 0.3, float(d[3]) + 0.6, 0.6)
 		"chairs":
 			return Rect2(u0 - 0.45, v0 - 0.4, float(d[3]) * 0.9, 0.8)
@@ -278,7 +280,7 @@ func bake(ci: CanvasItem, track_id: String, hour: float, words: Callable, ids: P
 
 func _foot(d: Array, core: Rect2) -> float:
 	match str(d[0]):
-		"floor":
+		"floor", "rug", "cable":
 			return -1000.0
 		"room":
 			return float(d[2]) + float(d[4])
@@ -581,7 +583,30 @@ func _prop(d: Array, tr: Dictionary, words: Callable, n: int, night: bool) -> vo
 			if face == "n":
 				_stamp(PROPS, prop("mchair3"), _m(m + Vector2(0, 0.75)))
 			_stamp(PROPS, prop("desk_%s%d" % [face, n % 4]), at)
+			_desk_life(m, face, n, night)
 			_sit(m + Vector2(0, -0.8 if face == "s" else 0.7), 0.8, face, "desks")
+		"rug":
+			_rug(m, Vector2(float(d[3]), float(d[4])), int(d[5]) if d.size() > 5 else 0)
+		"cable":
+			_cable(m, Vector2(float(d[3]), float(d[4])))
+		"plants":
+			var vert := d.size() > 4 and str(d[4]) == "v"
+			var step := 1.3
+			var k := 0.0
+			while k <= float(d[3]) + 0.01:
+				_stamp(PROPS, prop("plant" if int(k / step) % 3 != 1 else "ficus"), _m(m + (Vector2(0, k) if vert else Vector2(k, 0))))
+				k += step
+		"chairs":
+			for k in int(d[3]):
+				_stamp(PROPS, prop("mchair_b1"), _m(m + Vector2(k * 0.9, 0)))
+		"pizza", "bin", "cart":
+			_stamp(PROPS, prop(str(d[0])), at)
+			if str(d[0]) == "pizza":
+				_stamp(PROPS, prop("mug2"), _m(m + Vector2(0.75, 0.2)))
+		"board":
+			_board(m, str(words.call(str(d[3]))) if d.size() > 3 else "")
+		"stand":
+			_stand(m, str(d[3]) if d.size() > 3 else "", words)
 		"core":
 			_core(tr["core"], words, night, n)
 		"lifts":
@@ -596,7 +621,8 @@ func _prop(d: Array, tr: Dictionary, words: Callable, n: int, night: bool) -> vo
 		"table":
 			_stamp(PROPS, prop("table_round"), at)
 		"room":
-			_room(m, Vector2(float(d[3]), float(d[4])), str(words.call(str(d[5]))) if d.size() > 5 else "", int(d[6]) if d.size() > 6 else 2)
+			_room(m, Vector2(float(d[3]), float(d[4])), str(words.call(str(d[5]))) if d.size() > 5 else "", int(d[6]) if d.size() > 6 else 2,
+					str(words.call(str(d[7]))) if d.size() > 7 else "")
 		"floor":
 			var a := _m(m)
 			var b := _m(m + Vector2(float(d[3]), float(d[4])))
@@ -669,6 +695,13 @@ func _core(r: Rect2, words: Callable, night: bool, n0: int) -> void:
 	_rim(Vector2(r.end.x, r.position.y), r.end)
 	_rim(Vector2(r.position.x, r.end.y), Vector2(t.position.x, r.end.y))
 	_rim(Vector2(t.end.x, r.end.y), r.end)
+	# Pass 3: two notes taped to the partition over the glass straight (the yoghurt, the cake fund).
+	for side: Array in [[r.position.x, t.position.x, "sign_yoghurt"], [t.end.x, r.end.x, "sign_cake_fund"]]:
+		var txt := str(words.call(str(side[2])))
+		var pw := _poster_w(txt)
+		var mid := _m(Vector2((float(side[0]) + float(side[1])) * 0.5, r.end.y))
+		if pw < _m(Vector2(float(side[1]), 0)).x - _m(Vector2(float(side[0]), 0)).x - 4.0:
+			_poster(mid.x - pw * 0.5, mid.y - _h(1.1) - 2.0, txt, true)
 	_tower(t, words, night)
 
 
@@ -784,8 +817,14 @@ func _tower(r: Rect2, words: Callable, night: bool) -> void:
 	# The posters further out: one left of the doors, one right of the plate.
 	var t1 := str(words.call("poster_1"))
 	var t2 := str(words.call("poster_2"))
-	_poster(maxf(a.x + u(10), dx - u(16) - _poster_w(t1)), fy + u(12), t1)
-	_poster(minf(b.x - u(6) - _poster_w(t2), px_ + pw + u(12)), fy + u(12), t2, true)
+	var x1 := maxf(a.x + u(10), dx - u(16) - _poster_w(t1))
+	_poster(x1, fy + u(12), t1)
+	# Pass 3: the second poster goes right of the plate where it fits, else under the first (it covered
+	# the plate on the 12 m core).
+	if px_ + pw + u(10) + _poster_w(t2) <= b.x - u(4):
+		_poster(px_ + pw + u(10), fy + u(12), t2, true)
+	else:
+		_poster(maxf(a.x + u(10), dx - u(16) - _poster_w(t2)), fy + u(12) + (t1.split("\n").size() * 9.0 + 7.0), t2, true)
 
 
 static func _poster_w(text: String) -> float:
@@ -891,17 +930,19 @@ func _kitchen(m: Vector2, words: Callable, night: bool) -> void:
 	_stamp(PROPS, prop("espresso"), _m(m + Vector2(2.4, -0.4)), ctop)
 	for k in 3:
 		p.rect(front.x + u(70) + k * u(6), back.y - ctop + u(2), u(4), u(4), Kit.LINE)
-	p.rect(front.x + u(100), back.y - ctop + u(3), u(14), u(4), Kit.WOOD)
-	p.rect(front.x + u(103), back.y - ctop + u(1), u(3), u(3), Kit.TOMATO)
-	p.rect(front.x + u(107), back.y - ctop + u(1), u(3), u(3), Kit.LETTUCE)
-	p.rect(front.x + u(110), back.y - ctop + u(1), u(3), u(3), Kit.FRIES)
+	# Pass 3: Fruit Thursday's bowl (one apple, a peel), Kasia's yoghurt by the fridge, a mug that is not
+	# yours, the employee of the month framed on the tiles.
+	_stamp(PROPS, prop("fruit"), _m(m + Vector2(5.4, -0.35)), ctop)
+	_stamp(PROPS, prop("yoghurt"), _m(m + Vector2(6.7, -0.3)), ctop)
+	_stamp(PROPS, prop("mug3"), _m(m + Vector2(4.4, -0.25)), ctop)
 	_stamp(PROPS, prop("fridge"), _m(m + Vector2(7.4, -0.35)))
+	_stamp(PROPS, prop("eotm"), Vector2(back.x + u(18), by + u(20)))
 
 
 ## A glass meeting room `size` m from `m` (its top-left): its oak floor, the back wall's whiteboard (a
 ## chart and scribbles), a plant, the oval table and chairs, `people` coworkers at it (the crowd), the glass
 ## with its mullions, a door with its handle, a sheen, the sign.
-func _room(m: Vector2, size: Vector2, sign: String, people: int) -> void:
+func _room(m: Vector2, size: Vector2, sign: String, people: int, poster := "") -> void:
 	var a := _m(m)
 	var b := _m(m + size)
 	var back := _h(1.2)
@@ -922,6 +963,10 @@ func _room(m: Vector2, size: Vector2, sign: String, people: int) -> void:
 		_pen.rect(wx + u(32), a.y - back + u(9), u(6), 1, Kit.COBALT)
 		_pen.rect(wx + u(32), a.y - back + u(12), u(7), 1, Kit.ALERT)
 		_stamp(PROPS, prop("plant"), Vector2(b.x - u(12), a.y + u(6)))
+		if poster != "":
+			# Pass 3: a poster on the back wall, right of the whiteboard (its words from chair_race.json).
+			var pw := _poster_w(poster)
+			_poster(minf(a.x + (b.x - a.x) * 0.62 - pw * 0.5, b.x - u(26) - pw), a.y - back + u(3), poster)
 		for k in 3:
 			_stamp(PROPS, prop("mchair1"), _m(mid + Vector2(-2.2 + k * 2.2, -1.25)))
 	var seats: Array = []
@@ -953,6 +998,104 @@ func _room(m: Vector2, size: Vector2, sign: String, people: int) -> void:
 			var sw := Kit.text_w(sign) + 8.0
 			_pen.rect(door - sw - u(6), b.y - glass + u(5), sw, 11, Kit.INK)
 			_pen.text(sign, door - sw - u(6) + 4, b.y - glass + u(5) + 2, Kit.LINE)
+
+
+## Pass 3, a desk's life: the monitors' glow (a cool pool on the desk and the floor in front of the lit
+## screens, brighter after dark) and, by the desk's number, a stack of papers, a second mug or both.
+func _desk_life(m: Vector2, face: String, n: int, night: bool) -> void:
+	if _ci == null:
+		return
+	var glow := Color(0.55, 0.85, 1.0, 0.16 if not night else 0.3) if n % 2 == 0 else Color(0.6, 1.0, 0.75, 0.14 if not night else 0.26)
+	if face == "n":
+		var g := _m(m + Vector2(-0.05, 0.4))
+		_ellipse(g + Vector2(0, -_h(0.4)), u(26), u(9), Color(glow, glow.a * 0.6))
+		_ellipse(g + Vector2(0, -_h(0.95)), u(24), u(7), glow)
+	else:
+		_ellipse(_m(m + Vector2(-0.05, -0.6)) - Vector2(0, _h(1.0)), u(22), u(6), Color(glow, glow.a * 0.7))
+	var top := _h(0.76)
+	match n % 3:
+		0:
+			_stamp(PROPS, prop("papers"), _m(m + Vector2(-0.75, 0.12)), top)
+		1:
+			_stamp(PROPS, prop("mug%d" % (n % 4)), _m(m + Vector2(0.55, 0.1)), top)
+		_:
+			_stamp(PROPS, prop("papers"), _m(m + Vector2(0.75, 0.15)), top)
+			_stamp(PROPS, prop("mug%d" % ((n + 1) % 4)), _m(m + Vector2(-0.3, 0.12)), top)
+
+
+## A rug (pass 3): a wool rectangle in one of three colours, a lighter border and a fringe at the ends.
+func _rug(m: Vector2, size: Vector2, look: int) -> void:
+	if _ci == null:
+		return
+	var cols: Array[Color] = [Color("#7a3e48"), Color("#2f6f6a"), Color("#8a6a3a")]
+	var c := cols[posmod(look, cols.size())]
+	var a := _m(m)
+	var b := _m(m + size)
+	_pen.rect(a.x, a.y, b.x - a.x, b.y - a.y, c.darkened(0.25))
+	_pen.rect(a.x + u(3), a.y + u(3), b.x - a.x - u(6), b.y - a.y - u(6), c.lightened(0.25))
+	_pen.rect(a.x + u(5), a.y + u(5), b.x - a.x - u(10), b.y - a.y - u(10), c)
+	var cx := (a.x + b.x) * 0.5
+	var cy := (a.y + b.y) * 0.5
+	_ellipse(Vector2(cx, cy), (b.x - a.x) * 0.22, (b.y - a.y) * 0.22, c.lightened(0.15))
+	_ellipse(Vector2(cx, cy), (b.x - a.x) * 0.1, (b.y - a.y) * 0.1, c.darkened(0.15))
+	for k in range(int(a.x) + 2, int(b.x) - 1, 3):
+		_pen.rect(k, a.y - u(2), 1, u(2), Kit.PEARL)
+		_pen.rect(k, b.y, 1, u(2), Kit.PEARL)
+
+
+## A cable cover (pass 3): a flat yellow ramp with black chevrons over the cables between desks.
+func _cable(m: Vector2, size: Vector2) -> void:
+	if _ci == null:
+		return
+	var a := _m(m)
+	var b := _m(m + size)
+	_pen.rect(a.x, a.y, b.x - a.x, b.y - a.y, Kit.INK)
+	_pen.rect(a.x, a.y + 1, b.x - a.x, maxf(1.0, b.y - a.y - 2), Kit.FRIES)
+	for k in range(int(a.x) + 2, int(b.x) - 2, 7):
+		_pen.rect(k, a.y + 1, 3, maxf(1.0, b.y - a.y - 2), Kit.INK)
+
+
+## A whiteboard on its stand (pass 3): the title and a zig-zag arrow going up, the last stroke in red
+## through the frame (the Q4 TARGET of corpo-memes.md).
+func _board(m: Vector2, title: String) -> void:
+	_stamp(PROPS, prop("board"), _m(m))
+	if _ci == null:
+		return
+	var at := _m(m)
+	var k := zoom / BASE_Z
+	var x0 := at.x - 22.0 * k
+	var top := at.y - 64.0 * k
+	_pen.text(title, at.x, top + 2.0, Kit.COBALT_D, 1, true)
+	var pts := PackedVector2Array([Vector2(x0 + 2, top + 30 * k), Vector2(x0 + 12 * k, top + 24 * k), Vector2(x0 + 20 * k, top + 27 * k),
+			Vector2(x0 + 30 * k, top + 17 * k), Vector2(x0 + 36 * k, top + 20 * k)])
+	_ci.draw_polyline(pts, Kit.COBALT, 1.0)
+	_ci.draw_line(pts[pts.size() - 1], Vector2(x0 + 50 * k, top + 6 * k), Kit.ALERT, 2.0)
+	_ci.draw_line(Vector2(x0 + 50 * k, top + 6 * k), Vector2(x0 + 45 * k, top + 7 * k), Kit.ALERT, 2.0)
+	_ci.draw_line(Vector2(x0 + 50 * k, top + 6 * k), Vector2(x0 + 48 * k, top + 11 * k), Kit.ALERT, 2.0)
+
+
+## A roll-up banner (pass 3): its base and pole, the banner 2 m up with the words of ui `key` (a poster),
+## or the employee of the month's frame and title.
+func _stand(m: Vector2, key: String, words: Callable) -> void:
+	_stamp(PROPS, prop("stand"), _m(m))
+	if _ci == null or key == "":
+		return
+	var at := _m(m)
+	var text := str(words.call(key))
+	var w := _poster_w(text)
+	var lines := text.split("\n").size()
+	var h := lines * 9.0 + 4.0
+	if key == "eotm":
+		var y := at.y - _h(2.0)
+		_pen.rect(at.x - w * 0.5 - 1, y - 1, w + 2, h + 34, Kit.WOOD_D)
+		_pen.rect(at.x - w * 0.5, y, w, h + 32, Kit.PEARL)
+		var fr := prop("eotm")
+		_stamp(PROPS, fr, Vector2(at.x, y + 15), 0.0)
+		for i in lines:
+			_pen.text(text.split("\n")[i], at.x, y + 30 + i * 9.0, Kit.WOOD_D, 1, true)
+		return
+	_pen.rect(at.x - 1, at.y - _h(2.05) + h, 2, _h(2.05) - h - u(2), Kit.STEEL_D)
+	_poster(at.x - w * 0.5, at.y - _h(2.05), text, key.ends_with("5") or key.begins_with("sign"))
 
 
 ## The room's light: cool daylight from the north glass; pools of light from the ceiling's lamps on a
