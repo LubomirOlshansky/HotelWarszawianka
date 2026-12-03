@@ -184,7 +184,7 @@ func _resume() -> void:
 	var src := FileAccess.get_file_as_string("res://scripts/tajny_klient.gd")
 	var re := RegEx.new()
 	re.compile("var first := pays_advance\\(saved\\)[\\s\\S]*?if first and wallet != null:\\s*wallet\\.pay\\(ADVANCE, 0\\)")
-	_expect(re.search(src) != null, "_begin pays the advance only at the first yes (pays_advance)")
+	_expect(re.search(src) != null, "_begin pays the advance only at the first yes: keep `var first := pays_advance(saved)` before `_save` and `if first and wallet != null: wallet.pay(ADVANCE, 0)` in tajny_klient.gd `_begin`, or move this guard with them")
 	_expect(src.count("wallet.pay(ADVANCE") == 1, "the advance is paid in one place only")
 	t.free()
 	w.free()
