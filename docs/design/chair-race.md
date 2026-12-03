@@ -899,6 +899,94 @@ Not built in 2a (critique-2's 2a row): the card's measured gap and the cost line
 AGAIN guard (item 13) wait for the card's PR; the label-swap test and a replay of F's own inputs (items
 10 and 22) are not written. The oval and the roll feel run C1 to C8 and are printed, not tuned.
 
+### 13.7 What 2b built (2026-12-03, "items and hazards"; PHONE-CHECK 15zzchairs2b)
+
+PR 2b of critique-2's split: the items, the hazards and the bots' rules for them, drawn as plain markers
+in the grey look (the dress is 2c); no words in `dialogue.json` yet (2c), the labels in `chair_race.json`
+`ui`. Both run in the kick feel on the tour only (the roll feel is frozen, the oval stays grey). Every
+number below is `check_chair_race.gd -- --full` (100 seeds a cell); the quick run in `verify.sh` is 40
+seeds, about 115 s.
+
+**The streams.** Items draw on `rng_items`, the lift lobby's timetable on `rng_hazards`, each brain on its
+own: items off runs the same brains' rolls, so B8 is a paired difference. With items and hazards off a
+race is 2a's to the bit (DG holds 2a's ETAT digest); three digests with them on are held for 2c, which must
+not move them (critique-2 item 11).
+
+**Items** (`chair_race.json` `items`, the tour's `trays`; critique-2 item 8 (a) over 13.2 C). Three
+in-trays across the glass row at s 127 (just after the kitchen, before the pad at s 130: lap 3's fog is at
+s 0 to 8, so it never lies over them), each catching 0.8 m either side; a chair with an empty slot takes
+one a lap from second 12; a tray is back 1.5 s after it is taken (critique-2 said 3 s: at 3 s the pack's
+back half found three empty trays, 9 pickups a race; at 1.5 s, 14). The draw by place as 13.2 C; a row the
+league has emptied (P1 in gentle and STAŻ, where only espresso is open) draws espresso, so the front draws
+as everyone does and an empty row is no catch-up. Effects as 13.2 C: espresso +3.0 m/s fading over 1.6 s;
+sticky notes a 0.6 m-radius patch 1.2 m behind, `top` and kicks x0.5 for 1.0 s on the first other chair
+over it (not the owner for 2 s), 20 s, six at most; Out of Office 4 s (Reply All, notes, paper, the
+cake's cream and a shove's cost do nothing; walls, soft props and the person still do); Reply All a 0.7 s
+tell (an envelope over each target), then the two nearest chairs ahead within 20 m, none in Out of
+Office, `top` and kicks x0.6 for 1.2 s, twice a race a chair at most. Any item hit: 3 s with no other.
+**Bots** (`items` in a bot's row): Olek `now`; Aga `last_lap` (her Reply All and notes wait for the last
+lap, her espresso does not: holding it cost her two pickups a race); Marek `window` (s 56 to 84); Bożena
+`ping` (keeps Out of Office for a Reply All); Brajan `no_reply` (draws notes for it). The rest, and the
+scripts, `smart`: espresso off a braking zone, Reply All with a chair in reach, notes with a chair 1.5 to
+8 m behind, Out of Office on a hazard ahead; any held item goes after 10 s. Every brain answers a ping
+with Out of Office once its `react` has passed.
+
+**Hazards** (the tour's `hazards`; critique-2 item 7 over 13.2 D). The phase is the leader's lap (the
+first chair's, whoever it is). Soft props, knocked once each leader's lap and standing again at the next:
+the wet-floor sign (s 85, lat -1.2, the kitchen's entry line), two ficuses (s 12 and s 130, lat +1.3,
+opposite the pad): speed x0.8 (13.2 said 0.7; at 0.7 the bots with a wide `line` lost the most and
+ETAT decent's podium rose to 95). The cake: a hit over `hit_v` on the hairpin's (bend 4) inner wall within
+2 m of its apex; three tiers, one a chair; cream `top` x0.6 for 1.5 s. From the leader's lap 2, the lift
+lobby (s 33.5 to 40) gets one paper drop and one person out of the lift a lap, in a seeded order, each 1
+to 5 s after the last ends (2 to 5 between the two), never two at once: the paper (tell 1.5 s, the
+sheets flying in from the printer on the inner side; on the outer half 3 s; grip and lateral grip x0.5
+for 0.8 s) and the person (tell 1.5 s, the ding and a gold arrow at the view's edge; stands at lat 0.2 to
+1.2 for 2 s; a chair that meets them keeps 0.3 of its speed, kicks locked 0.5 s, and they hop back).
+Lap 3: the fog over the glass row, u 26 to 34, alpha 0.3, drawn under everything. A brain dodges a prop,
+a patch, the person and the paper as it passes a chair, 8 m plus 0.3 s of its speed ahead, 0.15 m clear,
+plus its own wander, so a wide `line` still clips one (the ace never does).
+
+**The view.** The item box (`zones()` "item", 56 pt) is carved out of KICK, its centre 87 pt from the
+KICK thumb's rest (the right thumb shadow's centre), above the shadow (critique-2 item 9): a press there
+with an item held uses it, without one it kicks; key E. The item's name sits over the box. At most 46
+rects a frame on the tour (C11, budget 300). Sounds from existing shots only (`pong_cup`, `nitro_whoosh`,
+`scribble`, `watch_beep`, `stamp`, `pong_bounce`, `thump_hard`, `lift_ding`, `door_swish`; the `ping`
+cue); 2c may replace them. The log's `chairs: race` line gains `items=used/hit hazards=`.
+
+**The league rows moved** (the bands are the contract; with items on, the espresso is a passing aid for
+the faster hand stuck behind: gentle decent rose 77 to 92 and STAŻ 54 to 85 before these): gentle rhythm
+-0.05 to -0.03 and Olek +0.025 corner; STAŻ corner -0.06 to -0.035 and Olek -0.04 to -0.02; ZARZĄD corner
++0.36 to +0.34. ETAT is untouched.
+
+**The table (B4; win %, podium %, fifth or sixth %, median race s; then win % and podium % with the
+items off, the same seeds):**
+
+| League | hold | clumsy | decent | ace |
+| --- | --- | --- | --- | --- |
+| gentle | 0, 28, 46, 71.5 (0, 23) | 23, 81, 1, 66.8 (22, 86) | 85, 99, 0, 62.8 (70, 99) | 100, 100, 0, 57.2 (100, 100) |
+| STAŻ | 1, 12, 55, 70.2 (1, 11) | 5, 63, 3, 66.5 (3, 63) | 62, 98, 0, 63.2 (60, 99) | 100, 100, 0, 57.4 (100, 100) |
+| ETAT | 0, 1, 90, 69.8 (0, 0) | 2, 22, 48, 67.5 (0, 21) | 32, 89, 3, 64.6 (28, 90) | 100, 100, 0, 58.3 (100, 100) |
+| ZARZĄD | 0, 0, 99, 68.9 (0, 0) | 0, 1, 82, 67.1 (0, 1) | 0, 21, 19, 63.8 (0, 20) | 44, 97, 0, 58.4 (43, 98) |
+
+**B8:** decent's ETAT win share with items on minus off +4 points (10 at most); the leader at the end of
+lap 2 wins 92 % of the bots' ETAT races (55+); three item hits a chair a race at most in 100.0 % of 2,400
+chair-races (one had four); 14 pickups in the median ETAT race (10 to 16); a Reply All costs 0.12 s on the
+mean of ten moments of lap 2 (0.8 at most; under 0.6 x `top` it costs nothing, in the kitchen it can even
+save a wall). Item / hazard hits a bots' ETAT race: Olek 0.49 / 1.38, Bożena 0.25 / 0.14, Brajan 0.53 /
+0.40, Aga 0.59 / 0.40, Marek 0.74 / 0.87 (they follow the `line`, not the chair index). **B9:** both tells
+1.5 s (1.2+), and no chair met the paper or the person under 1.50 s after its tell; the hazards cost the
+ace -0.10 s a race (0.5 at most; 0.06 hits) and clumsy +0.20 s (2.5 at most; 0.91 hits), paired, items
+off. **Every 2a band again with both on:** B1 hold 22.52, clumsy 21.58, decent 20.56, ace 18.70; B2
+rhythm +0.97, centre +1.44, pads +0.69 s a lap, start +0.45 s a race, kick-turning +0.45 s a lap; B3 the
+naive never-lift 1.0 contacts a lap, 1.21 s behind the ace; the wall-rider sixth in 100 of 100; B5 spreads
+7.3, 6.7, 5.3, 8.2 s, nobody over 47 %, Bożena never spun (podium 0 to 5 %: items and hazards did not
+carry her, 13.2's 20 % stays moved); B6 87 of 100; B7 gentle margin 3.03 s; B10 64.6 s; KQ +0.12 s; RB
+(tow and items off, hazards on) every bot within 0.3 %.
+
+**Not built in 2b:** Brajan's cover and Marek's phone call (13.2 D, the bots' own rules: they change
+the race's balance and wait for F's session on items); the label-swap test and F's replayed inputs
+(critique-2 items 10 and 22); words in `dialogue.json` and the dressed markers (2c).
+
 ## 14. Open questions of the first spec (2026-11-30; the current list is 13.5)
 
 1. **Where the car stops at the Spire** is not measured (section 2). Default: the ring 25 m north of

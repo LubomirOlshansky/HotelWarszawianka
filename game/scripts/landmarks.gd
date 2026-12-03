@@ -2738,7 +2738,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"kaskada":
 				_build_kaskada(s)
 			"mdm":
-				_mark_zone(s)  # the blocks stay LoD2's, in their skin; the arcades, towers and reliefs are ours
 				_build_mdm(s)
 			"vitkac":
 				_build_vitkac(s)

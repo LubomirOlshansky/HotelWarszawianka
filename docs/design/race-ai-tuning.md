@@ -41,7 +41,7 @@ profiles and never makes a rival wait.
 
 ## 3. The knobs
 
-### 3.1 A rival's profile (`ladder.gd` `RUNGS`, `FIRST_RACER`, `FINAL_RACER`, `DEFAULT_RACER`)
+### 3.1 A rival's profile (`ladder.gd` `RUNGS`, `FIRST_RACER`, `FINAL_RACER`, `DEFAULT_RACER`, `KEBABULO_RACER`)
 
 This is where difficulty and character are tuned. One row per rival; every key must be in
 **every** profile (a `Ladder.racer()` copy carries only `DEFAULT_RACER`'s keys).
@@ -65,6 +65,7 @@ This is where difficulty and character are tuned. One row per rival; every key m
 | `dare` | nerve in a pass over the centre line: spare metres × `dare`; over 1 the oncoming car's metres count that many times | 0.5 to 2.5 | it passes too boldly or too timidly. Under 1 only trims the spare metres |
 | `indicate` | seconds before a turn its indicator comes on; 0 never | 0 to 3 | character only |
 | `flash` | seconds behind a slower car before it flashes; 0 never | 0 to 3 | character only |
+| `knot`, `cross_wait` (optional) | nerve in a queue: the seconds it stands before it slips through (traffic.gd `race_knot`, the knot rule) and waits for a car standing across its way (`race_cross_wait`) | 30 and 6 (the defaults, everyone); Kebabulo 3 and 1.5 | only for a driver who should not queue. Not in `DEFAULT_RACER`: a profile without them keeps the town's numbers |
 
 Also here: `EASE_STEP` 0.05 and `EASE_MAX` 0.15 (a rival is 5 % slower for each race lost to it
 in a row, 15 % at most; between races, never during one), and Halina's gentle day
