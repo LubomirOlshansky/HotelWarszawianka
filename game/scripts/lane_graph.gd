@@ -399,7 +399,9 @@ static func _class_of(kind: String) -> int:
 		return 0
 	if kind in ["residential", "unclassified"]:
 		return 2
-	if kind == "living_street":
+	# PT-63: the few service ways baked into the graph (bake_osm GRAPH_SERVICE, the stadium
+	# gate and the port spit) are access lanes: as quiet as a living street.
+	if kind == "living_street" or kind == "service":
 		return 3
 	return 1
 
