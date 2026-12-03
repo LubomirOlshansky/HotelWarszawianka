@@ -186,6 +186,15 @@ const vec4 START_BOX = vec4(-265.0, 365.0, -80.0, 95.0);
 const float START_FADE = 12.0;
 const vec3 START_PLAZA = vec3(0.8, 0.8, 0.785);
 const vec3 START_PAVING = vec3(0.835, 0.835, 0.82);
+// Empty ground (F, 2026-12-03): a quarter of the map is bare ground (layer -1: what no road, path,
+// area or surface covers: pavements by the streets, courtyards, lots). It was one flat beige that
+// read as brown earth in warm light. It is now weathered grey concrete pavement slabs (0.5 m,
+// laid north-south) with large darker weathering patches; the joints fade out where a slab is
+// under ~2 pixels so the helicopter view does not shimmer. The colour lives here, not in the
+// vertex colour, so the runtime build, the prebuilt sectors and the far proxies
+// (MapBuilder.COL["pavement"], tools/check_ground.py) agree without a re-bake.
+const vec3 PAVEMENT = vec3(0.64, 0.64, 0.62);
+const vec3 PAVEMENT_WORN = vec3(0.56, 0.56, 0.54);
 
 // The start's frame at wp: x = s, y = t, z = how much of its grey applies (0 outside the box,
 // 1 inside its faded edge).
@@ -393,6 +402,10 @@ void fragment() {
 	float shade = 0.95 + 0.1 * (n1 * 0.6 + n2 * 0.4);
 	float ripple = 0.0;
 	int id = int(round(layer));
+	// The empty ground's 0.5 m slabs (id < 0 below): their derivatives taken here, in uniform
+	// control flow (some Mali and Adreno drivers leave fwidth undefined inside a branch).
+	vec2 pave_q = wp / 0.5;
+	float pave_aa = max(max(fwidth(pave_q.x), fwidth(pave_q.y)), 0.002);
 	vec3 wz = wz_frame(wp);  // Trasa W-Z's cobbled slip roads (a box test elsewhere)
 	vec4 surf = city_surface_at(wp);  // loop 3d-2b: per sector (city_maps.gdshaderinc)
 	// A bridge deck over this point, and whether this fragment lies under it.
@@ -544,6 +557,14 @@ void fragment() {
 		base = srgb_to_linear(rubber[int(hash12(tile) * 30.0) % 3]);
 	} else if (id <= 0) {
 		if (id < 0) {
+			// Empty ground (layer -1): grey concrete pavement everywhere (PAVEMENT above). The joint
+			// is a soft edge one pixel wide (no crawl) and fades out with the slab under ~2 pixels.
+			vec2 e = abs(fract(pave_q) - 0.5);
+			float fine = 1.0 - smoothstep(0.35, 0.8, pave_aa);
+			float joint = smoothstep(0.43 - pave_aa, 0.43 + pave_aa, max(e.x, e.y));
+			float worn = smoothstep(0.55, 0.85, value_noise(wp * 0.07 + 5.1));
+			base = srgb_to_linear(mix(PAVEMENT, PAVEMENT_WORN, worn));
+			shade = 0.95 + 0.06 * mix(0.5, hash12(floor(pave_q)), fine) + 0.05 * (n1 - 0.5) - 0.07 * joint * fine;
 			asp = smoothstep(0.35, 0.65, aom.a + 0.15 * (n1 - 0.5));
 			base = mix(base, srgb_to_linear(ASPHALT_LOT), asp);
 			// The prior slab shade, including its joints, fades out where asphalt takes over.

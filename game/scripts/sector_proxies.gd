@@ -25,7 +25,6 @@ const MAIN_ROADS := ["motorway", "trunk", "primary", "secondary", "tertiary", "m
 const ROOF := Color("#857a70")
 const WALL := Color("#cfc4b2")
 const ROAD := Color("#4f535a")
-const PAVEMENT := Color(0.74, 0.73, 0.70)
 ## Landmarks' skyline colours by landmarks.gd site key.
 const LANDMARK := {"palace": Color("#d8c49c"), "tarasy": Color("#8fb4cb"), "rotunda": Color("#bcc2c6"),
 		"varso": Color("#5f7f9f"), "stadium": Color("#c9473b"), "centralna": Color("#a9adb0"),
@@ -122,7 +121,7 @@ static func _ground(st: SurfaceTool, map, rect: Rect2, ctx: Dictionary) -> int:
 		while x < rect.end.x - 0.01:
 			var x1 := minf(x + CELL, rect.end.x)
 			var mid := Vector2((x + x1) * 0.5, (z + z1) * 0.5)
-			var col: Color = MapBuilder.COL.get("pavement", PAVEMENT)
+			var col: Color = MapBuilder.COL["pavement"]  # the near ground's grey (ground.gdshader PAVEMENT)
 			var ground_mix: Vector2 = map.ground_mix_at(mid)
 			if ground_mix.x > 0.5:
 				col = col.lerp(MapBuilder.COL["grass"], ground_mix.x)
