@@ -204,6 +204,9 @@ const INFO := {
 	"intraco": ["Intraco",
 			"Wieżowiec biurowy z 1975 roku przy Stawki 2, w ciemnozielonym szkle.",
 			"A 1975 office tower at Stawki 2, wrapped in dark teal mirror glass."],
+	"intraco_prime": ["Intraco Prime",
+			"Niebieski biurowiec przy ul. Stawki 2B z narożnym podcieniem.",
+			"A blue-glass office block at Stawki 2B with a corner arcade."],
 	"palace": ["Pałac Kultury i Nauki",
 			"237 m razem z iglicą. Otwarty w 1955 roku.",
 			"237 m with its spire. Opened in 1955."],
@@ -707,6 +710,9 @@ const INFO := {
 	"klif": ["Dom Mody Klif i wieża biurowa",
 			"Galeria przy Okopowej z parkingiem na dachu i szklaną wieżą.",
 			"An Okopowa shopping centre with roof parking and a glass tower."],
+	"vizja_park": ["Vizja Park",
+			"Kampus przy Okopowej 59 z jasnymi pasami i szklanym narożnikiem.",
+			"A campus at Okopowa 59 with pale bands and a glazed corner."],
 	"feniks": ["Biurowiec Feniks",
 			"Szklana fasada przy Żelaznej skręca w kamienny front Siennej.",
 			"A glass front on Żelazna turns into stone along Sienna."],
@@ -1061,6 +1067,12 @@ const INFO := {
 	"foksal": ["Kamienice Foksal 13 i 15",
 			"Dwie odnowione przedwojenne kamienice: cegła, biały kamień, żeliwne balkony.",
 			"Two restored pre-war tenements: brick, white stone, iron balconies."],
+	"rez_foksal": ["Rezydencja Foksal",
+			"Jasny piaskowiec i ciemne loggie przy Kopernika.",
+			"Pale sandstone and dark loggias on Kopernika."],
+	"restaura_gorskiego": ["Restaura Górskiego",
+			"Dwa skrzydła z piaskowca otwierają dziedziniec na Górskiego.",
+			"Two sandstone wings frame a courtyard open to Górskiego."],
 	"bgk": ["Gmach Banku Gospodarstwa Krajowego",
 			"Al. Jerozolimskie 7, 1928–31: kamienny gmach Rudolfa Świerczyńskiego.",
 			"Al. Jerozolimskie 7, 1928–31: Rudolf Świerczyński's granite bank."],
@@ -1547,6 +1559,7 @@ func _find_sites() -> void:
 	_find_muzeum()
 	_find_mdm()
 	_find_skins()
+	_find_vizja_park()
 	_find_architektura_garden()
 	# The Institute next to St Anne's (F, 2026-11-26): a model instead of a street block.
 	_find_nikidw()
@@ -1640,6 +1653,7 @@ func _find_sites() -> void:
 	# Kino Muranów (F's photos, 2026-11-07): the cinema pavilion, its terrace, the arch, the fountain.
 	_find_kino_muranow()
 	_find_intraco()
+	_find_intraco_prime()
 	# R5 of docs/design/start-area-real.md: the Cepelia pavilion and Zodiak.
 	_find_modern_pavilions()
 	# F's photos (2026-11-08): the cherry-liqueur kiosk in the park by Emilii Plater, as a parody.
@@ -1726,6 +1740,15 @@ func _find_sites() -> void:
 	_find_ufficio_primo()
 	# Foksal 13 and 15 (F's photos, 2026-11-05): the two restored tenements' street fronts.
 	_find_foksal()
+	var rez_foksal := _landmark("Rezydencja Foksal")
+	if rez_foksal.size() >= 3:
+		_add_site("rez_foksal", [rez_foksal])
+	var restaura := _landmark("Restaura Górskiego")
+	if restaura.size() >= 3:
+		# The LoD2 run centre and the OSM outline's vertex mean both fall in the open court.
+		var old_centres := PackedVector2Array([Vector2(-552.0, -20.5), Vector2(-548.8, -20.5),
+				Vector2(-548.8, -14.7), Vector2(-552.0, -14.7)])
+		_add_site("restaura_gorskiego", [restaura, old_centres])
 	# Warsaw modernism (F, 2026-11-03), from the Mac photo gathers.
 	_find_mlotek()
 	_find_kozia9()
@@ -2228,6 +2251,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_sanepid(s)
 			"kai":
 				_build_kai(s)
+			"vizja_park":
+				_build_vizja_park(s)
 			"atrium2":
 				_build_atrium2(s)
 			"mlt_west":
@@ -2469,6 +2494,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_kino_muranow(s)
 			"intraco":
 				_build_intraco(s)
+			"intraco_prime":
+				_build_intraco_prime(s)
 			"pawilony":
 				_build_pawilony(s)
 			"cepelia":
@@ -2655,6 +2682,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"foksal":
 				_mark_zone(s)  # the masses and the mansards stay LoD2's, in their skin; the fronts are ours
 				_build_foksal(s)
+			"rez_foksal":
+				_build_rez_foksal(s)
+			"restaura_gorskiego":
+				_build_restaura_gorskiego(s)
 			"mlotek":
 				_build_mlotek(s)
 			"kozia9":

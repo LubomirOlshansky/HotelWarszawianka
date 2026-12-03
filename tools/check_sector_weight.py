@@ -17,6 +17,10 @@ pieces (meshes, multimeshes, collider shapes in map/sectors/s_<i>_<j>/), and its
 
 SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, pieces 2, 64 KiB).
 
+2026-12-03: recorded s_-7_-4 at 27 nodes, 18 pieces and 163400 bytes (up from 23, 16
+and 149594). Vizja Park's perimeter adds a landmark body and shape, and its INFO card
+activates the landmark guard for the nearby fence, adding a hard fence body and shape.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record

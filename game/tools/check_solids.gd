@@ -98,7 +98,10 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-03 (Finlandzka 10, sector 3,-1): +39 faces (47848 → 47887). Pracownia Sztuk replaces
 ## 63 LoD2 faces with 26 landmark faces and drops four pocket faces. The landmark guard keeps
 ## 80 nearby fence faces hard. Recorded with the same faces per class on both city paths.
-const TOTAL := 47887
+## 2026-12-03 (Restaura Górskiego, sector -2,0): -7 faces (47887 → 47880). The recessed ground-floor
+## outline replaces the old shell and street block, with two fewer LoD2, two fewer pocket and
+## three fewer landmark faces. The measured classes agree on both city paths.
+const TOTAL := 47880
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The

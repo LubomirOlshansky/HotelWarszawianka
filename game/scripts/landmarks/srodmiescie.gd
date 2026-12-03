@@ -10823,3 +10823,384 @@ func _krakowiacy_oficyny(outline: PackedVector2Array, eave: float) -> void:
 		if i == 27:
 			kit_stair_strip(width * 0.5, _g + 2.7, _g + 14.09, 0.43, KRAKOWIACY_FRAME,
 					Color("#93806b"), 2.85)
+
+
+# --- Rezydencja Foksal (docs/landmarks/specs/rez_foksal.md) -------------------------------------
+
+const REZ_FOKSAL_WALL := Color("#c9c3b4")  # the warm sandstone in the Kopernika corner photo
+const REZ_FOKSAL_DECK := Color("#777570")
+const REZ_FOKSAL_ACCENT := Color("#886c5b")
+const REZ_FOKSAL_FRAME := Color("#393b40")
+const REZ_FOKSAL_GLASS := Color("#576875")
+const REZ_FOKSAL_ROWS := [7.87, 10.88, 13.89, 16.90]
+
+
+func _build_rez_foksal(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var origin := Vector2(-265.6, -35.1)
+	kit_front(origin, origin + Vector2(0.9542, -0.2991))
+	# Local depth runs negative into the block from Przybosia.
+	var kopernika := [[0.0, 0.0], [52.7, -0.05], [52.7, -4.4], [55.0, -4.8],
+		[54.9, -27.8], [52.9, -27.8], [52.9, -33.5], [40.5, -33.1]]
+	var base := kit_ccw(_lpoly(kopernika + [[12.6, -33.1], [12.6, -43.6], [-0.25, -43.6], [-0.25, -33.1]]))
+	var body := kit_ccw(_lpoly(kopernika + [[40.5, -18.6], [12.6, -18.6],
+		[12.6, -33.1], [-0.25, -33.1]]))
+	var court := kit_ccw(_lpoly([[12.6, -18.6], [40.5, -18.6], [40.5, -33.1], [12.6, -33.1]]))
+	var planting := _ring_out(court, -0.65)
+	var annex := kit_ccw(_lpoly([[-0.25, -33.1], [12.6, -33.1], [12.6, -43.6], [-0.25, -43.6]]))
+	var podium := _g + 7.5
+	var cornice := _g + 19.9
+	var attic := _g + 22.4
+	_prism(base, _g - 1.0, podium, REZ_FOKSAL_WALL.darkened(0.08), Color.TRANSPARENT)
+	_cap(planting, podium, Color("#4f5546"))
+	_strip(planting, court, podium, Color("#8d8a7f"))
+	_prism(body, podium, cornice, REZ_FOKSAL_WALL, REZ_FOKSAL_DECK)
+	_prism(annex, podium, _g + 17.2, REZ_FOKSAL_WALL, Color.TRANSPARENT)
+	_gable(-0.25, 12.6, -38.35, 5.25, _g + 17.2, 1.8, REZ_FOKSAL_WALL, Color("#7b878e"))
+	var upper := kit_ccw(_lpoly([[1.25, -2.9], [51.3, -2.9], [51.3, -5.4], [54.0, -5.7],
+		[53.85, -25.0], [41.5, -25.0], [41.5, -18.8], [11.75, -18.8],
+		[11.75, -31.5], [1.25, -31.5]]))
+	_prism(upper, cornice, attic, REZ_FOKSAL_WALL, REZ_FOKSAL_DECK.darkened(0.1))
+	_lbox(6.55, -16.0, 4.95, 11.9, attic, _g + 26.2, Color("#53575b"), M_STONE,
+			Color("#a29b8c"))
+	_lbox(48.3, -14.8, 3.65, 8.35, attic, _g + 26.6, Color("#4d5155"), M_STONE,
+			Color("#555956"))
+	for depth: float in [-10.25, -19.3]:
+		_lbox(48.5, depth, 1.45, 3.0, _g + 26.6, _g + 26.95, Color("#9fa6a5"))
+	_lbox(27.0, -10.25, 10.1, 1.2, attic, attic + 0.8, Color("#939a9c"))
+	_lbox(18.1, -13.0, 1.2, 1.55, attic, attic + 0.8, Color("#939a9c"))
+	_lbox(39.4, -12.6, 1.65, 2.15, attic, attic + 1.25, Color("#a2a39d"))
+	_lbox(7.0, -17.05, 2.25, 3.4, _g + 26.2, _g + 27.1, Color("#8b8d89"))
+	_collide(base)
+	_rez_foksal_facades()
+
+
+func _rez_foksal_facades() -> void:
+	var street := _lpoly([[0.0, 0.0], [52.7, -0.05], [52.7, -4.4], [55.0, -4.8],
+		[54.9, -27.8], [52.9, -27.8], [52.9, -33.5], [40.5, -33.1],
+		[12.6, -33.1], [-0.25, -33.1], [-0.25, -43.6], [12.6, -43.6]])
+	var court := _lpoly([[12.6, -18.6], [40.5, -18.6]])
+	var upper := _lpoly([[1.25, -31.5], [1.25, -2.9], [51.3, -2.9],
+		[54.0, -5.7], [53.85, -25.0]])
+
+	var width := kit_front(street[0], street[1])
+	_rez_foksal_street(width, [1, 0.8, 1.2, -0.35, 1, 0.8, 1.2, -0.35,
+		1, 0.8, 1.2, -0.35, 1, 0.8, 1.2],
+		[Vector2i(0, 2), Vector2i(3, 5), Vector2i(6, 8), Vector2i(9, 11)],
+		[1, 4, 7, 10], [2, 5, 8])
+	for u: float in kit_rhythm(1.5, width - 1.5, [1.1, 0.8, 1, 1, 0.85, 1.2]):
+		kit_shopfront(u, _g + 0.15, _g + 3.06, 2.65, REZ_FOKSAL_FRAME,
+				REZ_FOKSAL_GLASS, REZ_FOKSAL_ACCENT.darkened(0.15))
+
+	width = kit_front(street[9], street[0])
+	# This frame faces Gałczyńskiego from the annex toward Przybosia.
+	_rez_foksal_street(width, [1, 1, 1, 1, 1, 1, -0.4, 0.8],
+			[Vector2i(0, 5), Vector2i(6, 6)], [], [])
+	for u: float in kit_rhythm(0.9, width - 0.8, [1, -0.8, 1, 1.25]):
+		kit_shopfront(u, _g + 0.15, _g + 3.06, 2.10, REZ_FOKSAL_FRAME,
+				REZ_FOKSAL_GLASS, REZ_FOKSAL_ACCENT.darkened(0.15))
+
+	width = kit_front(street[3], street[4])
+	var kopernika := [-0.55, 1.05, 0.75, 0.75, 0.75, 0.75, 1.05, -0.55]
+	_rez_foksal_street(width, kopernika, [Vector2i(0, 5)], [2, 3], [])
+	var columns := kit_rhythm(0.85, width - 0.85, kopernika)
+	kit_face(0.16)
+	for i in columns.size() - 1:
+		var u := (columns[i] + columns[i + 1]) * 0.5
+		var pier := 0.40 if i in [0, 4] else 0.26
+		kit_lesenes(u - pier * 0.5, u + pier * 0.5, _g + 7.58, _g + 19.52, 1, REZ_FOKSAL_WALL, pier)
+	kit_face(0.0)
+	var door := width * 0.5
+	kit_lobby(door - 2.25, door + 2.25, 3.42, Color("#b9a38b"))
+	kit_face(0.15)
+	kit_lesenes(door - 2.33, door + 2.33, _g + 0.10, _g + 3.45, 4, REZ_FOKSAL_FRAME, 0.12)
+	kit_face(0.0)
+	for u: float in [width * 0.20, width * 0.80]:
+		kit_shopfront(u, _g + 0.15, _g + 3.06, 1.59, REZ_FOKSAL_FRAME,
+				REZ_FOKSAL_GLASS, REZ_FOKSAL_ACCENT)
+
+	for edge: Vector2i in [Vector2i(1, 2), Vector2i(5, 6), Vector2i(10, 9)]:
+		width = kit_front(street[edge.x], street[edge.y])
+		kit_flat(6.0)
+		kit_night("flats_warm")
+		var annex := edge.x == 10
+		var bays := kit_rhythm(0.35, width - 0.35, [0.85, 0.85] if annex else [0.8])
+		var rows := [_g + 4.4, _g + 7.87, _g + 10.88, _g + 13.89]
+		if not annex:
+			rows.append(_g + 16.9)
+		kit_casements(bays, rows, 2.19, 0.91, REZ_FOKSAL_FRAME, REZ_FOKSAL_GLASS,
+				Bars.MULLION, false)
+
+	for edge: Vector2i in [Vector2i(0, 1), Vector2i(1, 2), Vector2i(3, 4)]:
+		width = kit_front(upper[edge.x], upper[edge.y])
+		kit_flat(6.0)
+		kit_night("flats_warm")
+		var bays := kit_rhythm(1.6, width - 1.6, [1.1, 1, 1, 1, -0.9, 1, 1, 1, 1.1]
+				if edge.x == 1 else [0.9, 1, 1, -0.7, 1, 1, 0.9])
+		kit_casements(bays, [_g + 20.35], 1.55, 0.74, REZ_FOKSAL_FRAME,
+				REZ_FOKSAL_GLASS, Bars.NONE, false)
+
+	# The quieter courtyard elevations have punched glass and a narrow lit stair stack.
+	var inner := [PackedVector2Array([court[1], court[0]]), PackedVector2Array([court[0], street[8]]),
+		PackedVector2Array([street[7], court[1]]), PackedVector2Array([street[6], street[7]])]
+	for i in inner.size():
+		width = kit_front(inner[i][0], inner[i][1])
+		kit_night("flats_warm")
+		var bays := _spread(0.8, width - 0.8, [7, 4, 4, 3][i])
+		if i == 3:
+			var stair: float = bays.pop_back()
+			kit_lesenes(stair - 0.59, stair + 0.59, _g + 3.60, _g + 19.15, 1,
+					REZ_FOKSAL_FRAME, 1.18)
+			for landing in 6:
+				var y := _g + 3.68 + landing * 2.59
+				kit_crown_band(y, y + 2.43, Color("#938677"), stair - 0.51, stair + 0.51)
+		kit_panes(bays, [_g + 8.0, _g + 11.05, _g + 14.10, _g + 17.15],
+				1.25, 1.98, REZ_FOKSAL_GLASS)
+	width = kit_front(street[7], street[8])
+	kit_night("flats_warm")
+	kit_panes(_spread(0.65, width - 0.65, 9), [_g + 1.45, _g + 4.46],
+			1.36, 2.1, REZ_FOKSAL_GLASS)
+	width = kit_front(street[11], street[10])
+	kit_night("flats_warm")
+	kit_panes(_spread(0.8, width - 0.8, 3), [_g + 4.4, _g + 7.9, _g + 10.9, _g + 13.9],
+			1.15, 1.92, REZ_FOKSAL_GLASS)
+
+
+func _rez_foksal_street(width: float, rhythm: Array, groups: Array, loggias: Array,
+		balconies: Array) -> void:
+	kit_flat(6.0)
+	kit_night("flats_warm")
+	var bays := kit_rhythm(0.85, width - 0.85, rhythm)
+	var total := 0.0
+	for weight: float in rhythm:
+		total += absf(weight)
+	var unit := (width - 1.7) / total
+	var half_widths: Array[float] = []
+	for weight: float in rhythm:
+		if weight > 0.0:
+			half_widths.append(unit * weight * 0.36)
+	for group: Vector2i in groups:
+		var left := bays[group.x] - half_widths[group.x] - 0.19
+		var right := bays[group.y] + half_widths[group.y] + 0.19
+		kit_lesenes(left, right, _g + 7.60, _g + 19.48, 1,
+				REZ_FOKSAL_FRAME.lerp(REZ_FOKSAL_ACCENT, 0.28), right - left)
+	for i in bays.size():
+		var u := bays[i]
+		var hw := half_widths[i]
+		for sill: float in REZ_FOKSAL_ROWS:
+			var y := _g + sill
+			if i in loggias:
+				kit_face(0.03)
+				kit_loggia(u, y, 2.37, hw * 1.17, Rail.SCREEN, REZ_FOKSAL_FRAME,
+						REZ_FOKSAL_FRAME.lightened(0.14), REZ_FOKSAL_GLASS)
+				kit_face(0.0)
+			else:
+				kit_casement(u, y, 2.29, hw, REZ_FOKSAL_FRAME, REZ_FOKSAL_GLASS, Bars.MULLION, true)
+			if i in balconies:
+				kit_balcony_run(u - hw - 0.07, u + hw + 0.07, y - 0.13, Rail.SCREEN,
+						REZ_FOKSAL_FRAME, REZ_FOKSAL_ACCENT, 0.56)
+				kit_face(0.08)
+				kit_shade(u - hw - 0.07, u + hw + 0.07, y - 0.31, 0.21, REZ_FOKSAL_WALL)
+				kit_face(0.0)
+		kit_casement(u, _g + 4.28, 2.27, hw * 0.65, REZ_FOKSAL_FRAME,
+				REZ_FOKSAL_GLASS, Bars.NONE, false)
+	kit_shade(0.30, width - 0.30, _g + 19.82, 0.19, REZ_FOKSAL_WALL)
+	kit_shade(0.30, width - 0.30, _g + 7.49, 0.23, REZ_FOKSAL_WALL)
+
+
+# --- Restaura Górskiego (docs/landmarks/specs/restaura_gorskiego.md) ---------------------------
+
+const RESTAURA_WALL := Color("#d8d1c3")  # pale sandstone along the courtyard and Baczyńskiego
+const RESTAURA_ROOF := Color("#676254")
+const RESTAURA_ACCENT := Color("#8a6354")
+const RESTAURA_FRAME := Color("#4f4540")
+const RESTAURA_GLASS := Color("#657582")
+const RESTAURA_ROWS := [4.58, 7.53, 10.48, 13.43, 16.38, 19.33]
+
+
+func _build_restaura_gorskiego(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var origin := Vector2(-566.4, 11.1)
+	kit_front(origin, origin + Vector2(0.9435, -0.3313))
+	# The two wings narrow the court at Górskiego. The shops sit under the projecting street ends.
+	var court_sides := [[19.0, -14.2], [15.7, -14.2], [15.7, -29.5],
+		[33.7, -29.5], [33.7, -14.2], [30.5, -14.2]]
+	var street_ends := [[0.0, 0.0], [19.0, 0.0]] + court_sides + [[30.5, 0.0], [49.5, 0.0]]
+	var north_east := [50.8, -43.3]
+	var base := kit_ccw(_lpoly([[0.0, -2.9], [19.0, -2.9]] + court_sides
+			+ [[30.5, -2.9], [49.59, -2.9], north_east, [0.0, -43.4]]))
+	var arcade := _g + 3.9
+	_prism(base, _g - 0.85, arcade, RESTAURA_WALL.darkened(0.12), Color.TRANSPARENT)
+	_soffit(kit_ccw(_lpoly(street_ends + [north_east, [0.0, -43.4]])), arcade,
+			RESTAURA_WALL.darkened(0.15))
+	# The northwest terraces step in along the rear lane below the set-back top floor.
+	var y := arcade
+	for tier: Vector3 in [Vector3(0.0, 43.4, 13.3), Vector3(2.4, 40.8, 16.5),
+			Vector3(4.6, 37.8, 19.7), Vector3(6.8, 34.7, 22.7)]:
+		var corner: Array = [[0.0, -tier.y]]
+		if tier.x > 0.0:
+			corner = [[tier.x, -43.4], [tier.x, -tier.y], [0.0, -tier.y]]
+		var tier_top := _g + tier.z
+		_prism(kit_ccw(_lpoly(street_ends + [north_east] + corner)), y, tier_top,
+				RESTAURA_WALL, RESTAURA_ROOF.darkened(0.12))
+		y = tier_top
+	var attic := kit_ccw(_lpoly([[1.6, -2.8], [18.5, -2.8], [18.5, -14.4], [16.0, -14.4],
+		[16.0, -30.0], [33.4, -30.0], [33.4, -14.4], [31.0, -14.4], [31.0, -2.8],
+		[47.9, -2.8], [49.0, -41.5], [8.5, -41.6], [8.5, -34.0], [1.6, -34.0]]))
+	var roof := _g + 26.1
+	var deck := _ring_out(attic, -0.42)
+	_prism(attic, y, roof, RESTAURA_WALL, Color.TRANSPARENT)
+	_cap(deck, roof, RESTAURA_ROOF)
+	_strip(deck, attic, roof, RESTAURA_WALL)
+	var plant := Color("#a2a39d")
+	for run: Vector4 in [Vector4(10.0, -22.0, 1.9, 7.0), Vector4(8.5, -31.8, 1.25, 1.6),
+			Vector4(41.4, -23.0, 1.65, 9.0), Vector4(41.4, -10.0, 1.7, 2.2),
+			Vector4(23.2, -37.0, 8.4, 1.55), Vector4(37.0, -36.7, 2.3, 1.7)]:
+		_lbox(run.x, run.y, run.z, run.w, roof, roof + 0.65, plant)
+	for head: Vector2 in [Vector2(10.0, -18.3), Vector2(41.4, -16.1),
+			Vector2(27.0, -37.0), Vector2(18.2, -37.0)]:
+		_lbox(head.x, head.y, 1.25, 1.1, roof + 0.65, roof + 1.7, plant)
+	_lbox(34.0, -34.0, 1.05, 1.45, roof, roof + 1.7, plant)
+	var court_y: float = map.terrain_height(-550.0, -16.0)
+	var bed_wall := Color("#80796b")
+	var bed_top := Color("#666a49")
+	_lbox(24.75, -21.6, 6.1, 5.3, _g - 0.35, court_y + 0.58, bed_wall, M_STONE, bed_top)
+	for step: Vector2 in [Vector2(-8.6, 0.2), Vector2(-12.7, 0.36)]:
+		_lbox(24.75, step.x, 3.15, 1.55, _g - 0.35, court_y + step.y, bed_wall, M_STONE, bed_top)
+	_collide(base)
+	_restaura_facades()
+
+
+func _restaura_facades() -> void:
+	var front := _lpoly([[0.0, 0.0], [19.0, 0.0], [30.5, 0.0], [49.5, 0.0],
+		[50.8, -43.3], [7.3, -43.4], [0.0, -43.4], [19.0, -14.2], [30.5, -14.2]])
+	var shops := _lpoly([[0.0, -2.9], [19.0, -2.9], [30.5, -2.9], [49.59, -2.9]])
+	var upper := _lpoly([[1.6, -34.0], [1.6, -2.8], [18.5, -2.8], [31.0, -2.8],
+		[47.9, -2.8], [49.0, -41.5], [8.5, -41.6]])
+	var courtyard := _lpoly([[15.7, -14.2], [15.7, -29.5], [33.7, -29.5], [33.7, -14.2]])
+	var upper_court := _lpoly([[16.0, -14.4], [16.0, -30.0], [33.4, -30.0], [33.4, -14.4]])
+	for side in 2:
+		var i := side * 2
+		var width := kit_front(front[i], front[i + 1])
+		_restaura_street(width, [-1.35, 1, 1, 1, 1] if side == 0 else [1, 1, 1, 1, -1.35],
+				true, false, [], [])
+		kit_ledge(0.27, width - 0.27, _g + 22.38, 0.29,
+				RESTAURA_ACCENT if side == 0 else RESTAURA_ACCENT.darkened(0.13), 0.13)
+		# The pavement piers meet the overhang. The shop glass stays on the recessed wall.
+		kit_face(-0.71)
+		for pier in 5:
+			var u := lerpf(0.9, width - 0.9, float(pier) / 4.0)
+			kit_ledge(u - 0.29, u + 0.29, _g + 0.05, 3.85, RESTAURA_WALL, 0.66)
+		_restaura_arcade(kit_front(shops[i], shops[i + 1]))
+
+	# Baczyńskiego runs from the Górskiego corner north. The west frame runs the other way.
+	var east := kit_front(front[3], front[4])
+	_restaura_street(east, [1.65, 0.8, 1, 0.8, 1, 0.85, 1, 0.85, 1, 0.85, 1, 0.85, 1, 0.85],
+			false, false, [[2, 8], [5, 11], [2, 8], [], [], []],
+			[[5, 11], [2, 8], [5, 11], [2, 8], [2, 8], []])
+	var west := kit_front(front[6], front[0])
+	_restaura_street(west, [-0.65, 0.8, 1, 0.8, 1, 0.8, 1, 0.8, 1, 0.8, 1, 0.8, 1.45],
+			false, true, [[], [5, 9], [], [], [], []], [])
+
+	for edge: Vector2i in [Vector2i(0, 1), Vector2i(1, 2), Vector2i(3, 4), Vector2i(4, 5)]:
+		var width := kit_front(upper[edge.x], upper[edge.y])
+		kit_flat(6.0)
+		kit_night("flats_warm")
+		var terrace_end := edge.x in [1, 3]
+		var bays := kit_rhythm(0.8, width - 0.8, [1.15, 1, 0.9, 1, 1.15] if terrace_end else
+				[1, 0.85, 1, 0.85, 1, -0.7, 1, 0.85, 1, 0.85, 1])
+		kit_casements(bays, [_g + 23.33], 1.93, 0.76, RESTAURA_FRAME,
+				RESTAURA_GLASS, Bars.NONE, false)
+	var rear_attic := kit_front(upper[5], upper[6])
+	kit_night("flats_warm")
+	kit_panes(_spread(0.85, rear_attic - 0.85, 10), [_g + 23.33], 1.30, 1.93, RESTAURA_GLASS)
+	var rear := kit_front(front[4], front[5])
+	kit_night("flats_warm")
+	kit_panes(_spread(0.85, rear - 0.85, 9), [_g + 4.72, _g + 7.63,
+		_g + 10.60, _g + 13.54, _g + 16.49, _g + 19.43], 1.34, 1.98, RESTAURA_GLASS)
+
+	_restaura_court_entry(front[1], front[7], 4.8)
+	_restaura_court_entry(front[8], front[2], front[8].distance_to(front[2]) - 4.8)
+	for edge: Vector2i in [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)]:
+		var width := kit_front(courtyard[edge.x], courtyard[edge.y])
+		kit_night("flats_warm")
+		var count := 5 if edge.x == 1 else 4
+		kit_panes(_spread(0.62, width - 0.62, count),
+				[_g + 1.03, _g + 4.71, _g + 7.65, _g + 10.59, _g + 13.53, _g + 16.47,
+				_g + 19.41], 1.25, 1.88, RESTAURA_GLASS)
+		width = kit_front(upper_court[edge.x], upper_court[edge.y])
+		kit_night("flats_warm")
+		kit_panes(_spread(0.62, width - 0.62, count), [_g + 23.39], 1.25, 1.88, RESTAURA_GLASS)
+
+
+func _restaura_street(width: float, rhythm: Array, street_end: bool, stepped: bool,
+		balconies: Array, iron_rails: Array) -> void:
+	kit_flat(6.0)
+	kit_night("flats_warm")
+	var bays := kit_rhythm(0.55, width - 0.55, rhythm)
+	var total := 0.0
+	for weight: float in rhythm:
+		total += absf(weight)
+	var unit := (width - 1.1) / total
+	var half_widths: Array[float] = []
+	for weight: float in rhythm:
+		if weight > 0.0:
+			half_widths.append(unit * weight * (0.31 if street_end or weight > 1.1 else 0.265))
+	for row in RESTAURA_ROWS.size():
+		var y: float = _g + RESTAURA_ROWS[row]
+		for i in bays.size():
+			var u := bays[i]
+			var hw := half_widths[i]
+			# Above these terrace breaks the northwest bay has moved back.
+			if stepped and u - hw < [0.0, 0.0, 2.6, 5.6, 5.6, 8.7][row]:
+				continue
+			if not iron_rails.is_empty() and i in iron_rails[row]:
+				kit_french_balcony(u, y, 2.23, hw, RESTAURA_FRAME, RESTAURA_ACCENT, RESTAURA_GLASS)
+			else:
+				kit_casement(u, y, 2.20, hw, RESTAURA_FRAME, RESTAURA_GLASS,
+						Bars.MULLION if street_end else Bars.NONE, false)
+			if not balconies.is_empty() and i in balconies[row]:
+				kit_balcony_run(u - hw - 0.12, u + hw + 0.12, y - 0.11, Rail.SCREEN,
+						RESTAURA_ACCENT, RESTAURA_WALL, 0.60, RESTAURA_WALL)
+	if not street_end:
+		kit_flat(0.0)
+		for i in bays.size():
+			var u := bays[i]
+			if u > (12.0 if stepped else 4.0) and u < width - (4.0 if stepped else 0.4):
+				kit_casement(u, _g + 0.78, 2.22, half_widths[i], RESTAURA_FRAME,
+						RESTAURA_GLASS, Bars.NONE, false)
+	kit_shade(9.05 if stepped else 0.27, width - 0.27, _g + 22.40, 0.18, RESTAURA_WALL)
+
+
+func _restaura_arcade(width: float) -> void:
+	var left := 0.5
+	var right := width - 0.5
+	var bay := (right - left - 0.8) / 4.0
+	kit_arcade(left, right, _g + 0.11, _g + 3.86, 4, RESTAURA_WALL, RESTAURA_WALL,
+			RESTAURA_GLASS, false, false)
+	kit_night("flats_warm")
+	kit_face(0.09)
+	for u: float in kit_rhythm(left + 0.4, right - 0.4, [1, 1, 1, 1]):
+		kit_shopfront(u, _g + 0.19, _g + 2.52, (bay - 1.0) * 0.42, RESTAURA_FRAME,
+				RESTAURA_GLASS, RESTAURA_ACCENT)
+
+
+func _restaura_court_entry(a: Vector2, b: Vector2, stair: float) -> void:
+	var width := kit_front(a, b)
+	kit_lobby(stair - 1.38, stair + 1.38, 3.45, Color("#b1a08c"))
+	kit_face(0.15)
+	kit_lesenes(stair - 1.42, stair + 1.42, _g + 0.10, _g + 3.49, 3, RESTAURA_FRAME, 0.11)
+	kit_face(0.0)
+	kit_lesenes(stair - 0.55, stair + 0.55, _g + 4.19, _g + 21.95, 1, RESTAURA_FRAME, 1.10)
+	for landing in 6:
+		var y := _g + 4.27 + landing * 2.96
+		kit_crown_band(y, y + 2.80, Color("#8f8478"), stair - 0.47, stair + 0.47)
+	kit_night("flats_warm")
+	var bays := _spread(0.7, width - 0.7, 5)
+	for i in range(bays.size() - 1, -1, -1):
+		if absf(float(bays[i]) - stair) < 1.5:
+			bays.remove_at(i)
+	kit_panes(bays, [_g + 4.71, _g + 7.65, _g + 10.59, _g + 13.53, _g + 16.47,
+			_g + 19.41], 1.31, 1.91, RESTAURA_GLASS)

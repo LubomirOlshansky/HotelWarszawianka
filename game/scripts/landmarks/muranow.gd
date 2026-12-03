@@ -3234,3 +3234,164 @@ func _int_build_podium_roof(frame: Dictionary, g: float) -> void:
 	_b = frame["b"]
 	_lbox(10.5, 39.0, 3.2, 2.2, y0, y0 + 1.5, INT_ROOF.darkened(0.16), M_STONE, INT_ROOF.darkened(0.08))
 	_lbox(w - 11.5, 38.5, 3.6, 2.4, y0, y0 + 1.6, INT_ROOF.darkened(0.16), M_STONE, INT_ROOF.darkened(0.08))
+
+
+# --- Intraco Prime, Stawki 2B (docs/landmarks/specs/intraco_prime.md) --------------------------
+
+const INTRACO_PRIME_PORTICO := 7.4
+const INTRACO_PRIME_DECK := 29.6
+const INTRACO_PRIME_PLANT := 33.2
+const INTRACO_PRIME_BODY := Color("#4a6178")
+const INTRACO_PRIME_BASE := Color("#3a4857")
+const INTRACO_PRIME_ROOF := Color("#656b73")
+const INTRACO_PRIME_SCREEN := Color("#222b35")
+const INTRACO_PRIME_LID := Color("#3e444a")
+# The T43 street photos show beige fibre cement against blue vision glass and dark mullions.
+const INTRACO_PRIME_ACCENT := Color("#b7ac9d")
+const INTRACO_PRIME_FRAME := Color("#222b35")
+const INTRACO_PRIME_GLASS := Color("#4b7099")
+const INTRACO_PRIME_STAWKI_WEST := [0.35, 1, 1, 1, 1, 1]
+const INTRACO_PRIME_STAWKI_EAST := [1, 1, 1, 1, 1, 1, 1, 1, 0.4]
+const INTRACO_PRIME_ANDERSA := [0.6, 1, 1, 1, 1, 1, 1, 1, 0.65]
+
+
+## Registers Prime south of the original Intraco's separate podium and tower.
+func _find_intraco_prime() -> void:
+	var ring := _landmark("Intraco Prime")
+	if ring.size() == 20:
+		_add_site("intraco_prime", [ring])
+
+
+## Spans the double-height corner recess with the office block and adds two inset roof screens.
+func _build_intraco_prime(site: Dictionary) -> void:
+	var ring: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(ring)
+	_mode = M_STONE
+	var corner := ring[13]
+	var north := (ring[12] - corner).normalized()
+	var west := (ring[14] - corner).normalized()
+	var east_end := corner + north * 7.0
+	var south_end := ring[14]
+	var portico := PackedVector2Array([
+		east_end, east_end + west * 2.0, corner + north * 2.4 + west * 2.0,
+		south_end + north * 2.4, south_end,
+	])
+	var base := ring.slice(0, 13)
+	base.append_array(portico)
+	base.append_array(ring.slice(15))
+	var body := ring.slice(12)
+	var portico_y := _g + INTRACO_PRIME_PORTICO
+	var deck_y := _g + INTRACO_PRIME_DECK
+	_prism(base, _g - 0.9, portico_y, INTRACO_PRIME_BASE, Color.TRANSPARENT)
+	_prism(body, portico_y, deck_y, INTRACO_PRIME_BODY, INTRACO_PRIME_ROOF)
+	_collide(base)
+	_intraco_prime_facades(body)
+	_intraco_prime_ground(ring, base, portico)
+	portico.append(corner)
+	_soffit(portico, portico_y, INTRACO_PRIME_BASE)
+	_soffit(ring.slice(0, 12), portico_y, INTRACO_PRIME_BASE)
+
+	kit_front(ring[19], ring[12])
+	_lbox(26.0, 20.6, 20.5, 4.0, deck_y, _g + INTRACO_PRIME_PLANT,
+			INTRACO_PRIME_SCREEN, M_STONE, INTRACO_PRIME_LID)
+	_lbox(27.0, 7.5, 16.5, 3.5, deck_y, _g + INTRACO_PRIME_PLANT,
+			INTRACO_PRIME_SCREEN, M_STONE, INTRACO_PRIME_LID)
+
+
+## Offsets the pale vertical panels on alternating floors above the real street groups.
+func _intraco_prime_facades(body: PackedVector2Array) -> void:
+	var street := {
+		0: INTRACO_PRIME_ANDERSA, 1: INTRACO_PRIME_STAWKI_EAST,
+		3: INTRACO_PRIME_STAWKI_WEST,
+	}
+	var rear := {4: 7, 6: 3, 7: 14}
+	for i in body.size():
+		if i in [2, 5]:
+			continue  # the thin setback returns read as opaque joints from the street
+		var a := body[i]
+		var b := body[(i + 1) % body.size()]
+		var width := kit_front_out(a, b, _out(body, a, b))
+		kit_night("office_rows", INTRACO_PRIME_DECK)
+		var first := _g + INTRACO_PRIME_PORTICO + 0.14
+		var top := _g + INTRACO_PRIME_DECK - 0.20
+		var rhythm: Array = street.get(i, [])
+		if rhythm.is_empty():
+			var bays: int = rear[i]
+			var rows := []
+			for row in 6:
+				rows.append(first + 0.56 + 3.65 * row)
+			kit_panes(_spread(0.17, width - 0.17, bays), rows,
+					(width - 0.34) / bays - 0.21, 2.98, INTRACO_PRIME_GLASS.darkened(0.13))
+			continue
+		kit_curtain(0.13, width - 0.13, first, top, (width - 0.26) / (rhythm.size() * 2),
+				3.7, INTRACO_PRIME_GLASS, INTRACO_PRIME_BODY.darkened(0.26), INTRACO_PRIME_FRAME)
+		var centres := kit_rhythm(0.18, width - 0.18, rhythm)
+		var shift := width / centres.size() * 0.26
+		var storey := (top - first) / 6.0
+		kit_face(0.10)
+		for row in 6:
+			var sill := first + storey * row
+			var offset := shift if row % 2 == 0 else -shift
+			for centre: float in centres:
+				var u := centre + offset
+				if u > 0.30 and u < width - 0.30:
+					kit_lesenes(u, u, sill + 0.38, sill + storey - 0.10,
+							1, INTRACO_PRIME_ACCENT, 0.31)
+			kit_shade(0.16, width - 0.16, sill + 0.12, 0.085,
+					INTRACO_PRIME_ACCENT.lightened(0.32))
+
+
+## Places shop bays behind the pale portico piers and carries the two low rows round to the rear.
+func _intraco_prime_ground(ring: PackedVector2Array, base: PackedVector2Array,
+		portico: PackedVector2Array) -> void:
+	for run: Array in [[ring[12], portico[0], 11], [ring[15], ring[16], 12]]:
+		var a: Vector2 = run[0]
+		var b: Vector2 = run[1]
+		var width := kit_front_out(a, b, _out(base, a, b))
+		kit_night("office_rows", INTRACO_PRIME_PORTICO)
+		kit_curtain(0.15, width - 0.15, _g + 0.10, _g + 7.22,
+				(width - 0.30) / int(run[2]), 3.7, INTRACO_PRIME_GLASS.darkened(0.12),
+				INTRACO_PRIME_FRAME, INTRACO_PRIME_FRAME)
+	for run: Array in [[ring[16], ring[17], 5], [ring[18], ring[19], 3],
+			[ring[19], ring[0], 4], [ring[11], ring[12], 4]]:
+		var a: Vector2 = run[0]
+		var b: Vector2 = run[1]
+		var width := kit_front_out(a, b, _out(base, a, b))
+		var bays: int = run[2]
+		kit_night("office_rows", INTRACO_PRIME_PORTICO)
+		kit_panes(_spread(0.17, width - 0.17, bays), [_g + 0.62, _g + 4.27],
+				(width - 0.34) / bays - 0.21, 2.96, INTRACO_PRIME_GLASS.darkened(0.19))
+
+	var a := portico[2]
+	var b := portico[3]
+	var width := kit_front_out(a, b, _out(base, a, b))
+	kit_night("office_rows", INTRACO_PRIME_PORTICO)
+	var piers := kit_rhythm(-0.70, width + 0.5, [0.4, 1, 1, 1, 1, 1, 0.4])
+	for i in range(piers.size() - 1):
+		var left := maxf(piers[i] + 0.56, 0.15)
+		var right := minf(piers[i + 1] - 0.56, width - 0.15)
+		if i == 4:
+			kit_lobby(left, right, 6.40, Color("#988673"))
+			kit_face(0.13)
+			kit_lesenes(left, right, _g + 0.16, _g + 6.34, 3, INTRACO_PRIME_FRAME, 0.10)
+			kit_face(0.0)
+		else:
+			kit_shopfront((left + right) * 0.5, _g + 0.16, _g + 6.36, (right - left) * 0.5,
+					INTRACO_PRIME_FRAME, INTRACO_PRIME_GLASS.darkened(0.22), INTRACO_PRIME_FRAME)
+	kit_shade(0.14, width - 0.14, _g + INTRACO_PRIME_PORTICO - 0.07, 0.20, INTRACO_PRIME_BASE)
+	kit_face(1.94)
+	for u: float in piers:
+		var x := clampf(u, 0.22, width - 0.22)
+		kit_wall(x - 0.42, x + 0.42, _g - 0.63, _g + INTRACO_PRIME_PORTICO,
+				INTRACO_PRIME_ACCENT)
+		_collide(_urect(x - 0.42, x + 0.42, 1.54, 1.94))
+
+	a = portico[1]
+	b = portico[2]
+	width = kit_front_out(a, b, _out(base, a, b))
+	kit_night("office_rows", INTRACO_PRIME_PORTICO)
+	kit_shopfront(width * 0.52, _g + 0.16, _g + 6.28, width * 0.37,
+			INTRACO_PRIME_FRAME, INTRACO_PRIME_GLASS.darkened(0.22), INTRACO_PRIME_FRAME)
+	kit_face(1.55)
+	kit_wall(0.71, 1.57, _g - 0.63, _g + INTRACO_PRIME_PORTICO, INTRACO_PRIME_ACCENT)
+	_collide(_urect(0.71, 1.57, 1.15, 1.55))

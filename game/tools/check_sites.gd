@@ -50,6 +50,10 @@ const BUDGET := {
 		"pracownia_sztuk": 740,
 		"usc_praga": 1290,
 		"desa_unicum": 600,
+		"vizja_park": 1900,
+		"intraco_prime": 1750,
+		"rez_foksal": 2700,
+		"restaura_gorskiego": 3000,
 		"architektura": 2800,
 		"inz_srodowiska": 2400,
 		"krakowiacy": 1450,
@@ -166,6 +170,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or name in ["Narodowe Centrum Sportu", "Warszawa Wschodnia (podmiejski)"] \
 				or name in ["Rezydencja Symfonia", "Symfonia", "Stacja Dializ"] \
 				or name in ["Pracownia Sztuk Plastycznych", "Urząd Stanu Cywilnego Warszawa Praga-Północ", "Desa Unicum"] \
+				or name in ["Vizja Park", "Intraco Prime", "Rezydencja Foksal", "Restaura Górskiego"] \
 				or (name.is_empty() and (c.distance_to(Vector2(1378, -790.82)) < 0.25 \
 						or c.distance_to(Vector2(1955.45, -1874.95)) < 0.25)) \
 				or (name == "Kościół Świętej Trójcy" and Rect2(-880, -535, 50, 55).has_point(c))
@@ -173,6 +178,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or name in ["Pałac Potockich", "Teatr Narodowy", "Szpitalny Oddział Ratunkowy", "Przychodnia przyszpitalna"] \
 				or name in ["Gmach Mechaniki", "Budynek Starej Kotłowni"] \
 				or name == "Ambasada Kanady Wydział Wizowy i Imigracji" \
+				or name in ["Izba Wytrzeźwień", "Rezydencja Warecka"] \
+				or c.distance_to(Vector2(-3043.17, -1819.11)) < 0.25 \
 				or (bld.get("u") == "metro_vent" and c.distance_to(Vector2(-1097.28, 1483.81)) < 1.0) \
 				or name in ["Koleje Mazowieckie", "Stacja elektroenergetyczna 110/15 kV „RPZ Warszawa Stadion”"] \
 				or (str(bld.get("kind", "")) == "outbuilding" and Rect2(-735, -610, 25, 15).has_point(c))
@@ -240,6 +247,32 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(160.32, 1082), Vector2(210.61, 1106.51), Vector2(163.41, 1177.96)]:
 		if marks.replaces(at):
 			problems.append("desa_unicum: the neighbour at %s would be dropped" % at)
+	# Row 51 replaces OSM shells above. Vizja Park keeps the LoD2 range and service yard to its north.
+	for at: Vector2 in [Vector2(-3050.14, -1892.02), Vector2(-3082.02, -1916.31)]:
+		if marks.replaces(at):
+			problems.append("vizja_park: the neighbouring LoD2 run at %s would be dropped" % at)
+	# Intraco Prime keeps the western housing and service building. The older Intraco
+	# tower and podium are already modelled, so their LoD2 run centres must still belong to Intraco.
+	for at: Vector2 in [Vector2(-1930.54, -2249.26), Vector2(-1912.99, -2273.93)]:
+		if marks.replaces(at):
+			problems.append("intraco_prime: the neighbouring LoD2 run at %s would be dropped" % at)
+	for at: Vector2 in [Vector2(-1864.41, -2278.80), Vector2(-1863.42, -2267.55)]:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "intraco":
+			problems.append("intraco_prime: the existing Intraco no longer owns the LoD2 run at %s" % at)
+	# Row 53 replaces both LoD2 runs, including Restaura's run centred in the open court.
+	if not marks.replaces(Vector2(-245.35, -59.03)):
+		problems.append("rez_foksal: the LoD2 run would stay")
+	for at: Vector2 in [Vector2(-276.45, -83.54), Vector2(-284.62, -95.20), Vector2(-239.46, -105.26)]:
+		if marks.replaces(at):
+			problems.append("rez_foksal: the neighbouring LoD2 run at %s would be dropped" % at)
+	if not marks.replaces(Vector2(-550.39, -19.08)):
+		problems.append("restaura_gorskiego: the LoD2 run would stay")
+	for at: Vector2 in [Vector2(-574.26, -47.42), Vector2(-560.10, -59.90), Vector2(-530.69, 37.94)]:
+		if marks.replaces(at):
+			problems.append("restaura_gorskiego: the neighbouring building at %s would be dropped" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool:
+			return s["key"] in ["pf_b7050", "blk_1076972425", "blk_14557466", "blk_154718759"]):
+		problems.append("Landmark rows 51 and 53: a replaced photo front or street block is still a site")
 	# LoD2 has separate bounds centres for the mall, parking run and office shaft.
 	for at: Vector2 in [Vector2(-3027.55, -1415.18), Vector2(-2992.78, -1497.99), Vector2(-3030.48, -1514.65)]:
 		if not marks.replaces(at):
@@ -527,6 +560,14 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_usc_praga(s)
 		"desa_unicum":
 			marks._build_desa_unicum()
+		"vizja_park":
+			marks._build_vizja_park(s)
+		"intraco_prime":
+			marks._build_intraco_prime(s)
+		"rez_foksal":
+			marks._build_rez_foksal(s)
+		"restaura_gorskiego":
+			marks._build_restaura_gorskiego(s)
 		"krakowiacy":
 			marks._build_krakowiacy(s)
 		"dom_oficerski":
