@@ -722,24 +722,12 @@ const INFO := {
 	"zegar": ["Kamienica pod Zegarem",
 			"Secesyjna kamienica z zegarem przy Chłodnej 20.",
 			"An Art Nouveau tenement with a clock at Chłodna 20."],
-	"teppera_duckerta": ["Pałac Teppera-Dückerta",
-			"Pałac Pod Czterema Wiatrami z dziedzińcem od Długiej.",
-			"The Palace of the Four Winds encloses a court off Długa."],
-	"villa_bogoria": ["Villa Bogoria",
-			"Wapienna fasada i tarasy na rogu Długiej i Starych Nalewek.",
-			"Limestone curves below terraces at Długa and Stare Nalewki."],
 	"sanepid": ["Wojewódzka Stacja Sanitarno-Epidemiologiczna",
 			"Gmach przy Żelaznej z pasami okien i muralem na szczycie.",
 			"The Żelazna office has ribbon windows and a gable mural."],
 	"kai": ["Katolicka Agencja Informacyjna",
 			"Dawne biuro agencji w kamiennym gmachu przy skwerze.",
 			"The agency’s former office in a stone building on the square."],
-	"rpo": ["Biuro Rzecznika Praw Obywatelskich",
-			"Zabytkowe kamienice z otwartym dziedzińcem przy Długiej.",
-			"Historic houses around an open courtyard on Długa."],
-	"bagienski": ["Kamienica Karola Bagieńskiego",
-			"Kamienica przy Chmielnej 122 z żelaznymi balkonami i dwoma podwórzami.",
-			"A tenement at Chmielna 122 with iron balconies and two courtyards."],
 	"mokotowska_square": ["Mokotowska Square",
 			"Jasny biurowiec dawnego Metalexportu przy Mokotowskiej.",
 			"The former Metalexport offices in pale stone on Mokotowska."],
@@ -749,18 +737,30 @@ const INFO := {
 	"norway_house": ["Norway House",
 			"Kamienny biurowiec z zielonym przeszkleniem przy Lwowskiej.",
 			"A stone office building with green glazing on Lwowska."],
-	"nobu_hotel": ["Hotel NOBO",
-			"Szklane skrzydło łączy się z dawną kamienicą przy Wilczej.",
-			"A stepped glass wing joins the old tenement on Wilcza."],
-	"sww": ["Służba Wywiadu Wojskowego",
-			"Przedwojenny gmach przy alei Niepodległości 243.",
-			"A pre-war office building at Niepodległości 243."],
 	"ibis_styles": ["ibis Styles Warszawa Centrum",
 			"Hotel z zielonymi pasami i przeszklonym narożnikiem.",
 			"A hotel with green stripes and a glazed corner."],
 	"ibis_budget": ["ibis budget Warszawa Centrum",
 			"Długi hotel przy Zagórnej z małymi oknami nad podjazdem.",
 			"A long hotel on Zagórna with small windows above the drive."],
+	"rpo": ["Biuro Rzecznika Praw Obywatelskich",
+			"Zabytkowe kamienice z otwartym dziedzińcem przy Długiej.",
+			"Historic houses around an open courtyard on Długa."],
+	"nobu_hotel": ["Hotel NOBO",
+			"Szklane skrzydło łączy się z dawną kamienicą przy Wilczej.",
+			"A stepped glass wing joins the old tenement on Wilcza."],
+	"sww": ["Służba Wywiadu Wojskowego",
+			"Przedwojenny gmach przy alei Niepodległości 243.",
+			"A pre-war office building at Niepodległości 243."],
+	"teppera_duckerta": ["Pałac Teppera-Dückerta",
+			"Pałac Pod Czterema Wiatrami z dziedzińcem od Długiej.",
+			"The Palace of the Four Winds encloses a court off Długa."],
+	"villa_bogoria": ["Villa Bogoria",
+			"Wapienna fasada i tarasy na rogu Długiej i Starych Nalewek.",
+			"Limestone curves below terraces at Długa and Stare Nalewki."],
+	"bagienski": ["Kamienica Karola Bagieńskiego",
+			"Kamienica przy Chmielnej 122 z żelaznymi balkonami i dwoma podwórzami.",
+			"A tenement at Chmielna 122 with iron balconies and two courtyards."],
 	"atrium2": ["Atrium 2",
 			"Biała siatka biurowca nad cofniętym parterem przy Pereca.",
 			"A white office grid above a recessed lobby on Pereca."],
@@ -1765,7 +1765,9 @@ func _find_sites() -> void:
 	_find_sad_najwyzszy()
 	_find_pomnik_powstania()
 	_find_krasinski()
+	# The Długa whole-building models keep their courts open.
 	_find_rpo()
+	_find_dluga_palaces()
 	# Bracka and Plac Trzech Krzyży (CITY_INVENTORY 80-82, 2026-11-03): Vitkac, Jabłkowski's, the Sheraton.
 	_find_bracka()
 	# The BGK building next to Vitkac (F, 2026-11-03), from the Mac photo gather.
@@ -1977,19 +1979,12 @@ func _find_sites() -> void:
 	# Row 44 has cards. Its site indices must still match the picking IDs.
 	_find_okrzei44()
 	_find_south_centre_offices()
-	var nobu := _landmark("Nobu Hotel Warsaw")
-	if nobu.size() >= 3:
-		_add_site("nobu_hotel", [nobu])
-	var sww := _landmark("Służba Wywiadu Wojskowego")
-	if sww.size() >= 3:
-		_add_site("sww", [sww])
-		sites[-1]["replaces_photo_front"] = "b7719"  # Aleja Niepodległości 243
+	_find_nobu_and_sww()
 	_find_ibis_hotels()
 	var bagienski := _landmark("Kamienica Bagieńskiego")
 	if bagienski.size() >= 3:
 		_add_site("bagienski", [bagienski])
 		sites[-1]["replaces_photo_front"] = "b12654"
-	_find_dluga_palaces()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2303,14 +2298,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_sanepid(s)
 			"kai":
 				_build_kai(s)
-			"rpo":
-				_build_rpo(s)
-			"bagienski":
-				_build_bagienski(s)
-			"teppera_duckerta":
-				_build_teppera_duckerta(s)
-			"villa_bogoria":
-				_build_villa_bogoria(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":
@@ -2319,10 +2306,18 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_stratos(s)
 			"norway_house":
 				_build_norway_house(s)
+			"rpo":
+				_build_rpo(s)
 			"nobu_hotel":
 				_build_nobu_hotel(s)
 			"sww":
 				_build_sww(s)
+			"teppera_duckerta":
+				_build_teppera_duckerta(s)
+			"villa_bogoria":
+				_build_villa_bogoria(s)
+			"bagienski":
+				_build_bagienski(s)
 			"atrium2":
 				_build_atrium2(s)
 			"mlt_west":

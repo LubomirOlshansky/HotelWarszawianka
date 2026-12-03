@@ -11768,6 +11768,17 @@ const SWW_AVENUE := [-0.65, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.15,
 		1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
 		1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.3, -0.7]
 
+
+func _find_nobu_and_sww() -> void:
+	var nobu := _landmark("Nobu Hotel Warsaw")
+	if nobu.size() >= 3:
+		_add_site("nobu_hotel", [nobu])
+	var sww := _landmark("Służba Wywiadu Wojskowego")
+	if sww.size() >= 3:
+		_add_site("sww", [sww])
+		sites[-1]["replaces_photo_front"] = "b7719"  # Aleja Niepodległości 243
+
+
 func _build_nobu_hotel(site: Dictionary) -> void:
 	_g = _ground_under(site["zone"][0])
 	_mode = M_STONE

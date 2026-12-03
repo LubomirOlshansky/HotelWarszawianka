@@ -8190,15 +8190,16 @@ const BOGORIA_ORIGIN := Vector2(-1515.2, -1352.2)
 const BOGORIA_AXIS := Vector2(0.459, 0.888)
 
 
-## Both named outlines are in the streamed index. The palace LoD2 run is centred
-## inside the court. Claim only that point in addition to the mapped U.
+## The palace's LoD2 bounds centre and OSM shell's vertex mean both fall in
+## the open court. Claim those two points in addition to the mapped U.
 func _find_dluga_palaces() -> void:
 	var teppera := _landmark("Pałac Teppera-Dückerta")
 	if teppera.size() >= 3:
-		var centre := Vector2(-1347.71, -1443.51)
-		var run := PackedVector2Array([centre + Vector2(-1, -1), centre + Vector2(1, -1),
-				centre + Vector2(1, 1), centre + Vector2(-1, 1)])
-		_add_site("teppera_duckerta", [teppera, run])
+		var zones: Array[PackedVector2Array] = [teppera]
+		for centre: Vector2 in [Vector2(-1347.71, -1443.51), _centre(teppera)]:
+			zones.append(PackedVector2Array([centre + Vector2(-1, -1), centre + Vector2(1, -1),
+					centre + Vector2(1, 1), centre + Vector2(-1, 1)]))
+		_add_site("teppera_duckerta", zones)
 	var bogoria := _landmark("Villa Bogoria")
 	if bogoria.size() >= 3:
 		_add_site("villa_bogoria", [bogoria])
