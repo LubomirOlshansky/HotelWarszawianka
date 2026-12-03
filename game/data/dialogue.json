@@ -7588,6 +7588,17 @@
     ["No i kto to teraz zgłosi do administracji?", "So who's reporting this to the building office now?"],
     ["Skrót przez trawnik? Odważnie, kierowniku.", "A shortcut across the lawn? Bold, boss."]
   ],
+  "taxi_rank": [
+    ["Taxi? Taxi? Do centrum?", "Taxi? Taxi? Into the centre?"],
+    ["Pięćdziesiąt złotych i jedziemy. Walizka w cenie.", "Fifty złoty and we're off. Suitcase included."],
+    ["Korporacja ma dyspozytorkę, ŁUBER ma apkę. Obie mówią: już jadę.", "We have dispatch. ŁUBER has an app. Both say: on my way."],
+    ["Aplikacja liczy minuty, ja liczę czerwone. Dziś wygrywam.", "The app counts minutes. I count red lights. I'm winning today."],
+    ["Duża walizka? Spokojnie, bagażnik też jest z Warszawy. Da radę.", "Big suitcase? The boot's from Warsaw too. It'll manage."],
+    ["Niedziela, słoiki jadą do domu. Kompot proszę trzymać pionowo.", "Sunday, the słoiki are heading home. Keep that jar upright."],
+    ["Słoiki na kolana. Pasy mamy na ludzi, na ogórki jeszcze nie.", "Jars on your lap. Seat belts for people, none for pickles yet."],
+    ["Na Centralnym zawsze się znajdziemy. Proszę iść za walizkami.", "We'll find each other at Centralna. Just follow the suitcases."],
+    ["Pociąg nadrobił dwie minuty? Proszę wsiadać, oddamy je w korku.", "Train made up two minutes? Hop in. We'll give them back in traffic."]
+  ],
   "parked_push": [
     ["Pół godziny szukałem tego miejsca!", "I spent half an hour finding that spot!"],
     ["Strefa płatnego parkowania, nie płatnego pchania!", "It's a paid parking zone, not a paid shoving zone!"],
