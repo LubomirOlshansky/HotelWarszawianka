@@ -255,7 +255,7 @@ const BUDGET := {
 	"sienna_center": 3000,
 	"min_aktywow": 3000,
 	"min_funduszy": 4400,
-	"cyfryzacja": 3000,
+	"cyfryzacja": 3000,  # Row 45 L2 cap in docs/landmarks/specs/min_cyfryzacji.md.
 	"klif": 2900,
 	"feniks": 2250,
 	"prosta_office": 3000,

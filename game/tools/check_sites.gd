@@ -31,7 +31,7 @@ const BUDGET := {
 		"nbp_centrala": 3000,
 		"min_aktywow": 3000,
 		"min_funduszy": 4400,
-		"cyfryzacja": 3000,
+		"cyfryzacja": 3000,  # Row 45, spec min_cyfryzacji: signed shell, facades and night kit.
 		"auditorium_maximum": 2750,
 		"radisson_coll": 2800, "atelier": 2950,
 		"muzeum_niepodleglosci": 5000,
@@ -428,6 +428,15 @@ func _check_zones(marks, data: Dictionary) -> void:
 		problems.append("cyfryzacja: the kindergarten LoD2 run would be dropped")
 	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_238772839"):
 		problems.append("cyfryzacja: the corner tower's street block is missing")
+	for site: Dictionary in marks.sites:
+		if site["key"] != "cyfryzacja":
+			continue
+		# The south housing and courtyard ranges, and the taller east street wall, have their own sites.
+		for at: Vector2 in [Vector2(-1063, -420), Vector2(-977, -441),
+				Vector2(-950, -468), Vector2(-942, -555)]:
+			for zone: PackedVector2Array in site["zone"]:
+				if Geometry2D.is_point_in_polygon(at, zone):
+					problems.append("cyfryzacja: claims the neighbour at %s" % at)
 	# LoD2 run centres from the two named plots and Atelier's attached east core.
 	for at: Vector2 in [Vector2(-1733.0, -288.72), Vector2(-1267.81, -223.2),
 			Vector2(-1287.51, -219.3), Vector2(-1217.76, -226.07)]:
