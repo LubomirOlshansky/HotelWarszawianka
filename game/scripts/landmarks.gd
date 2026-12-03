@@ -1933,6 +1933,7 @@ func _find_sites() -> void:
 		sites[-1]["quiet"] = true
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_find_photo_fronts()
+	_find_okrzei44()
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
 	_find_blocks()
 
@@ -2583,6 +2584,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_dosir(s)
 			"szpital_praski":
 				_build_szpital_praski(s)
+			"rez_symfonia":
+				_build_rez_symfonia(s)
+			"symfonia":
+				_build_symfonia(s)
+			"stacja_dializ":
+				_build_stacja_dializ(s)
 			"targowa33a":
 				_build_targowa33a(s)
 			"rainbow_center":
