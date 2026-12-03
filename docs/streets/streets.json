@@ -856,36 +856,36 @@
      "2020-09-01"
     ],
     "barrier:fence:-1458:534": [
-     "REPLACE",
-     "tram_railing",
-     "bus island 132's south edge railing at the ZTM terminus north of the hall; OSM untagged fence drawn as 1.5 m chain link",
+     "TYPE",
+     "rail_street",
+     "bus island 132's south edge railing at the ZTM terminus north of the hall; OSM untagged fence drawn as 1.5 m chain link; typed as the grey street railing (a soft panel line)",
      "Google Street View pano mgNh8MlxPRUkekmgVNS8Jg (refs/centralna_north, local)",
      "2024-08-01"
     ],
     "barrier:fence:-1400:514": [
-     "REPLACE",
-     "tram_railing",
-     "bus island 132's south edge railing (east half); OSM untagged fence drawn as 1.5 m chain link",
+     "TYPE",
+     "rail_street",
+     "bus island 132's south edge railing (east half); OSM untagged fence drawn as 1.5 m chain link; typed as the grey street railing (a soft panel line)",
      "Google Street View pano mgNh8MlxPRUkekmgVNS8Jg (refs/centralna_north, local)",
      "2024-08-01"
     ],
     "barrier:fence:-1398:522": [
-     "REPLACE",
-     "tram_railing",
-     "bus island 133's north edge railing (east half); OSM untagged fence drawn as 1.5 m chain link",
+     "TYPE",
+     "rail_street",
+     "bus island 133's north edge railing (east half); OSM untagged fence drawn as 1.5 m chain link; typed as the grey street railing (a soft panel line)",
      "Google Street View pano mgNh8MlxPRUkekmgVNS8Jg (refs/centralna_north, local)",
      "2024-08-01"
     ],
     "barrier:fence:-1456:542": [
-     "REPLACE",
-     "tram_railing",
-     "bus island 133's north edge railing (west half); OSM untagged fence drawn as 1.5 m chain link",
+     "TYPE",
+     "rail_street",
+     "bus island 133's north edge railing (west half); OSM untagged fence drawn as 1.5 m chain link; typed as the grey street railing (a soft panel line)",
      "Google Street View pano mgNh8MlxPRUkekmgVNS8Jg (refs/centralna_north, local)",
      "2024-08-01"
     ],
     "barrier:fence:-1394:502": [
-     "REPLACE",
-     "tram_railing",
+     "TYPE",
+     "rail_street",
      "the low guard railing on the north kerb of the terminus road, Zlote Tarasy side (type a guess from the 2024 panorama: low steel railing and bollards)",
      "Google Street View pano mgNh8MlxPRUkekmgVNS8Jg (refs/centralna_north, local)",
      "2024-08-01"
