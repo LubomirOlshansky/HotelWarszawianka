@@ -148,7 +148,7 @@ python3 -I tools/massing_parts.py -680,1130,-380,1600 --min-h=10 --heights
 
 ## 3. Facade, base to top
 
-The street elevation schedules in `MDM_STREETS` record 65 exposed runs from the local street photographs and orbits. Each `kit_rhythm` list is read from left to right while facing the elevation. Paired sash groups on the long square and Marszałkowska fronts count as a single architectural bay, with two panes per row. Negative values reserve blank wall slots. Courtyard elevations use an even grid.
+The street elevation schedules in `MDM_STREETS` record 65 exposed runs from the local street photographs and orbits. Each `kit_rhythm` list is read from left to right while facing the elevation. Paired sash groups on the long square and Marszałkowska fronts count as a single architectural bay, with two panes per row. Negative values reserve blank wall slots. The rear and courtyard walls use the same cream plaster with one tall window in each 3.2 m bay and each 3.2 m storey. The shared stone shader draws these windows on the wall faces.
 
 The sand-coloured base has horizontal rustication, broad masonry between shop windows, a small mezzanine row and a string course. Tall cream upper walls have thin sill bands and darker recessed panels. Window frames are dark bronze-grey. The most prominent fronts use dressed casements among the repeated rows. Some secondary stacks use the shared stone shader with one framed stack per measured bay to preserve the count within budget. Low projecting iron balconies belong to the individual bays documented in the facade schedule.
 
@@ -184,7 +184,7 @@ L3 triangle budget 8000. The signed Phase 1 shell measures 1,354 triangles befor
 python3 -I tools/facade_budget.py casement:166 panes:945 shade:285 lesenes:1:90 balcony_run:22 shop_band:40:5 gateway:6 --base=3370 --budget=8000
 ```
 
-The Phase 2 mesh check measures 7,920 triangles.
+The Phase 2 mesh measured 7,920 triangles. The courtyard shader replaces the 358 original pane quads, bringing the mesh to 7,204 triangles.
 
 ## 8. Night and hours
 
@@ -196,7 +196,7 @@ Family: residential grid / neon and letters
 
 Profile: flats_warm for housing, hotel_grid for the hotel
 
-Residential and hotel glazing thins in the small hours. Kit panes use the named profiles, and the repeated upper stone panels use the shared shader's sparse warm rooms.
+Residential and hotel glazing thins in the small hours. Street kit panes use the named profiles, and the repeated upper street panels use the shared shader's sparse warm rooms. The courtyard grid uses the `flats_warm` schedule and groups two adjacent bays per flat.
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |

@@ -109,6 +109,9 @@ const MDM_WARM_GLASS := Color("#a98d72")
 const MDM_SPANDREL := Color("#c5b49a")
 const MDM_RAIL := Color("#323637")
 const MDM_ARCADE_LIGHT := Color("#d3985e")
+## Existing stone material, with the MDM courtyard grid selected by the UV2.x fraction.
+const MDM_COURT_GRID := M_STONE + 0.125
+const MDM_COURT_BAY := 3.2
 
 enum MdmBase { STOREFRONT, ARCHES, PORTICO, LOBBY }
 enum MdmWindows { STONE_BAYS, PAIRED, CASEMENTS }
@@ -247,15 +250,14 @@ const MDM_SIGNS := [
 
 func _build_mdm(site: Dictionary) -> void:
 	var blocks: Dictionary = site["blocks"]
-	var footprints := blocks.values()
 	for at: Vector2 in MDM_BLOCKS:
 		if not blocks.has(at):
 			continue
 		var row: Array = MDM_BLOCKS[at]
 		var ring: PackedVector2Array = blocks[at]
-		_mdm_block(row[0], ring, float(row[1]), row[2], footprints)
+		_mdm_block(row[0], ring, float(row[1]), row[2])
 	if blocks.has(Vector2(-515.9, 1169.6)):
-		_mdm_block("piekna_north", PackedVector2Array(MDM_PIEKNA_NORTH), 29.4, MDM_SLATE, footprints)
+		_mdm_block("piekna_north", PackedVector2Array(MDM_PIEKNA_NORTH), 29.4, MDM_SLATE)
 	for s: Array in MDM_SIGNS:
 		var at: Vector2 = s[1]
 		var d: Vector2 = s[2]
@@ -263,7 +265,7 @@ func _build_mdm(site: Dictionary) -> void:
 		signs.append([s[0], Vector3(at.x, map.terrain_height(at.x, at.y) + float(s[3]), at.y), Vector3(d.x, 0.0, d.y), k, s[5]])
 
 
-func _mdm_block(block: String, ring: PackedVector2Array, h: float, roof: Color, blocks: Array) -> void:
+func _mdm_block(block: String, ring: PackedVector2Array, h: float, roof: Color) -> void:
 	_g = _ground_under(ring)
 	var g := _g
 	var arcade := -1
@@ -288,14 +290,37 @@ func _mdm_block(block: String, ring: PackedVector2Array, h: float, roof: Color, 
 			_mode = M_STONE
 			_soffit(PackedVector2Array([ring[arcade], ring[next], ground[next], ground[arcade]]), g + 5.8, MDM_SAND)
 	_mode = M_STONE
+	var streets: Dictionary = MDM_STREETS.get(block, {})
 	var wall := MDM_PIER if block == "west_gallery" else MDM_STONE
 	if arcade >= 0:
-		_prism(ground, g - 0.8, g + 5.8, MDM_SAND, Color.TRANSPARENT, M_STONE)
-	_prism(ring, g + (5.8 if arcade >= 0 else -0.8), g + h, wall, roof, M_STONE)
+		_mdm_shell(ground, g - 0.8, g + 5.8, streets, MDM_SAND)
+	_mdm_shell(ring, g + (5.8 if arcade >= 0 else -0.8), g + h, streets, wall)
+	_cap(ring, g + h, roof)
 	_collide(ground)
 	_mdm_roofs(block, ring, h, roof)
 	_g = g
-	_mdm_elevations(block, ring, blocks, h, arcade, depth)
+	_mdm_elevations(block, ring, streets, h, arcade, depth)
+
+
+## Emit the original walls with a centred window grid UV on the courtyard runs.
+func _mdm_shell(ring: PackedVector2Array, bottom: float, top: float, streets: Dictionary, street_wall: Color) -> void:
+	var run := 0.0
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := a.distance_to(b)
+		var street: bool = streets.has(i)
+		var uv_origin := run
+		_mode = M_STONE
+		if not street and width >= 2.4:
+			var bays := maxi(1, roundi(width / MDM_COURT_BAY))
+			# An even bay index at each end keeps the two-window flat grouping local to the wall.
+			var first_bay := 2 * (1 + posmod(hash(a), 251))
+			uv_origin = first_bay * MDM_COURT_BAY + (bays * MDM_COURT_BAY - width) * 0.5
+			_mode = MDM_COURT_GRID
+		_wall(a, b, bottom, top, _out(ring, a, b), street_wall if street else MDM_STONE, uv_origin)
+		run += width
+	_mode = M_STONE
 
 
 ## The upper rings are clipped to their own footprints. The narrow pavilions and the raised
@@ -366,7 +391,8 @@ func _mdm_setback(ring: PackedVector2Array, bottom: float, inset: float, height:
 
 func _mdm_attached_mass(points: Array[Vector2], height: float, roof: Color) -> void:
 	var ring := PackedVector2Array(points)
-	_prism(ring, _g - 0.65, _g + height, MDM_PIER, roof, M_STONE, M_STONE)
+	_mdm_shell(ring, _g - 0.65, _g + height, {}, MDM_STONE)
+	_cap(ring, _g + height, roof)
 	_collide(ring)
 
 
@@ -375,7 +401,7 @@ func _mdm_hotel_court() -> void:
 	_a = MDM_A
 	_b = Vector2(-MDM_A.y, MDM_A.x)
 	var body := _rect(0.0, 0.0, 9.5, 8.5)
-	_prism(body, _g - 0.75, _g + 11.8, MDM_SAND, Color.TRANSPARENT)
+	_mdm_shell(body, _g - 0.75, _g + 11.8, {}, MDM_STONE)
 	_frustum(body, _g + 11.8, _rect(0.0, 0.0, 3.6, 0.6), _g + 14.1, MDM_SILVER_ROOF, MDM_SILVER_ROOF)
 	_collide(body)
 	_o = Vector2(-542.7, 1404.5)
@@ -384,40 +410,20 @@ func _mdm_hotel_court() -> void:
 	_lbox(0.0, 0.0, 10.5, 2.0, _g - 0.4, _g + 1.1, MDM_PIER)
 
 
-## Apply the measured street elevation to each visible run of the Phase 1 outline.
-## Behind the street, the lighter kit panes use a regular grid by floor.
-func _mdm_elevations(block: String, ring: PackedVector2Array, blocks: Array, h: float, arcade: int, depth: float) -> void:
-	var streets: Dictionary = MDM_STREETS.get(block, {})
+## Dress the surveyed street elevations with the measured bays and shopfronts.
+func _mdm_elevations(block: String, ring: PackedVector2Array, streets: Dictionary, h: float, arcade: int, depth: float) -> void:
 	var profile := "hotel_grid" if block == "hotel" else "flats_warm"
 	for i in ring.size():
+		if not streets.has(i):
+			continue
 		var p0 := ring[i]
 		var p1 := ring[(i + 1) % ring.size()]
 		if p0.distance_to(p1) < 5.0:
 			continue
-		var out := _out(ring, p0, p1)
-		var mid := (p0 + p1) * 0.5
-		var blocked := false
-		for q: PackedVector2Array in blocks:
-			if q != ring and Geometry2D.is_point_in_polygon(mid + out * 2.0, q):
-				blocked = true
-				break
-		if blocked and not streets.has(i):
-			continue
-		var w := kit_front_out(p0, p1, out)
+		kit_front_out(p0, p1, _out(ring, p0, p1))
 		kit_night(profile, h)
 		kit_flat(5.4)  # Profile: flats_warm for housing, hotel_grid for the hotel.
-		if streets.has(i):
-			_mdm_street(streets[i], h, depth if i == arcade else 0.0, MDM_BALCONIES.get(block, {}).get(i, []))
-		elif w >= 9.0:
-			var has_gallery := block in ["east_square", "west_square", "east_marszalkowska", "west_marszalkowska"] and w > 30.0
-			var bottom := 15.3 if has_gallery else (5.9 if h < 15.0 else 8.9)
-			var top := h - 4.2
-			var rows := [_g + bottom]
-			if top - bottom > 7.0:
-				rows.append(_g + top)
-				if w >= 18.0:
-					rows.insert(1, _g + (bottom + top) * 0.5)
-			kit_panes(_spread(1.0, w - 1.0, maxi(2, roundi(w / 9.4))), rows, 1.12, 1.46, MDM_GLASS)
+		_mdm_street(streets[i], h, depth if i == arcade else 0.0, MDM_BALCONIES.get(block, {}).get(i, []))
 		kit_face(0.0)
 
 
