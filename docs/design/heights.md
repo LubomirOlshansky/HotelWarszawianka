@@ -177,8 +177,8 @@ A second critique (Codex Astra) and PR 1's first run changed these details:
 - **Where:** in Godot, not in `bake_structures.py`: `_make_seams` runs last in `_freeze_heights`, on
   the final pieces (after every Python pass and the footbridge lifts), and its quads are saved in
   `index.res` like every other store (`_seams`, `_seam_cells`; `bake_city` compares them). One
-  WorkerThreadPool task a piece, joined in piece order: the same seams on any core count, ~5.6 s
-  for 31,186 quads on 4 cores (runtime path only; the phone loads them).
+  WorkerThreadPool task a piece, joined in piece order: the same seams on any core count, ~6.4 s
+  for 34,431 quads on 4 cores (runtime path only; the phone loads them).
 - **Rule:** a side sample looks out only where another piece's corridor at about its level lies
   within 4.5 m ahead, and needs the ground right past the edge more than 0.5 m under it (the walk's
   FALL is 1 m; Poniatowski's approaches leave slits over 1.1 and 1.75 m drops that `FILL_SEAM` held);
@@ -196,7 +196,7 @@ A second critique (Codex Astra) and PR 1's first run changed these details:
   keeps it: `bake_structures`' walls read that ground, and dropping it would move a wall on the next
   bake), `DECK_JOINT_SLACK` (a joint end is now an end; the joints still mark ramp feet).
 - **Walk (runtime, then both paths):** FALL 2 to 0, CROSS 4 to 0, HIDDEN 1,390 to 0 (now always 0:
-  `drive_height` is the raw level; the proof is FALL, CROSS and the probes), LEVEL 60 to 24 (2 cells),
+  `drive_height` is the raw level; the proof is FALL, CROSS and the probes), LEVEL 60 to 48 (4 cells to 2),
   PROBE 42 to 1 (the W-Z tunnel portal, PR 4's), PATHS 0, no new or worse key of any kind. A new probe
   holds Astra's slit (927.6, -132.7). `drive_height` over a gap: 16-46 us a read against 340-950 us
   with the old search.
