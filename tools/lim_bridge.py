@@ -3,7 +3,8 @@
 
     python3 -I tools/lim_bridge.py [MAP_DIR]          lays it out on game/map/centrum.json (idempotent)
     python3 -I tools/lim_bridge.py --dry [MAP_DIR]    prints what it would do, changes nothing
-    python3 -I tools/lim_bridge.py --check [MAP_DIR]  exit 1 unless the map has it (verify.sh step `limbridge`)
+    python3 -I tools/lim_bridge.py --check [MAP_DIR]  exit 1 unless the map has it (verify.sh step `limbridge`;
+                                                       without terrain.json the height checks skip and say so)
 
 F (2026-12-03): "rework the area between Oxford Tower and the Presidential [Centrum LIM's hotel], there
 is the bridge and the parking, now it's messed up". The real place (Google Street View, Nowogrodzka,
@@ -311,8 +312,9 @@ def check(out, map_dir=None):
     lots = [s for s in out.get("surfaces", []) if s.get("lb")]
     if len(lots) != len(LOTS) or any(s.get("k") != "parking" for s in lots):
         return False, "%d car parks surfaced, not %d" % (len(lots), len(LOTS))
-    return True, "the LIM - Oxford Tower footbridge and gallery level at %.1f m, %d columns, stairs of %d steps, %d car parks" % (
-        WALK, len(cols), stairs[0]["n"], len(lots))
+    return True, "the LIM - Oxford Tower footbridge and gallery level at %.1f m, %d columns, stairs of %d steps, %d car parks%s" % (
+        WALK, len(cols), stairs[0]["n"], len(lots),
+        "" if terrain else " (the heights over the ground and Nowogrodzka skipped: no terrain.json, the map pack)")
 
 
 def main(argv):

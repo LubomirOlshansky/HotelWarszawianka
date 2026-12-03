@@ -118,13 +118,13 @@ kukuryznik           quick
 ladder               quick
 landmarks            landmarks
 laneassist           quick
-limbridge            quick
 lanechanges          quick
 lanedrive            smokelong slow
 lanedrive-grounded   local     slow
 language             smoke
 life                 quick
 life-soak            local     slow
+limbridge            smoke
 lod2                 roads     slow
 loud                 quick
 mainline             quick
