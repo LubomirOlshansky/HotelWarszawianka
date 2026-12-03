@@ -35,6 +35,9 @@ const PED_CYCLE := 40.0
 
 var node_pos := PackedVector2Array()
 var node_scc := PackedByteArray()
+## PT-63: 1 for a node whose every edge is an access lane (e_access): nearest_node passes it by, so
+## a racer's, policeman's or bus's goal near the stadium gate or the port stays on the town's roads.
+var node_access := PackedByteArray()
 var node_out: Array[PackedInt32Array] = []
 var node_in: Array[PackedInt32Array] = []
 
@@ -190,6 +193,14 @@ func _init(graph: Dictionary, map: Node3D) -> void:
 		if e.has("tl"):
 			_turn_codes[i] = PackedStringArray(e["tl"])
 	lane_count = lane_id
+	node_access.resize(node_pos.size())
+	for n in node_pos.size():
+		var only := node_in[n].size() + node_out[n].size() > 0
+		for e in node_in[n] + node_out[n]:
+			if e_access[e] == 0:
+				only = false
+				break
+		node_access[n] = 1 if only else 0
 	e_reverse.resize(e_a.size())
 	for i in e_a.size():
 		e_reverse[i] = by_ends.get(Vector2i(e_b[i], e_a[i]), -1)
@@ -568,8 +579,10 @@ func surface(e: int, p: Vector2) -> float:
 ## agrees with `heading` (any direction if heading is zero): [edge, lane, s] or [].
 ## `ground_only` leaves out bridges; `no_tunnel` leaves out tunnel edges (GAMEPLAY_PLAN 0.1: a
 ## teleport or tow asked for on the street must not land on the tunnel's floor under it).
+## `no_access` (PT-63) leaves out the access lanes (e_access): a meet's or a rave's door stays on
+## the town's roads.
 func snap(p: Vector2, reach: float, heading := Vector2.ZERO, scc_only := false, ground_only := false,
-		no_tunnel := false) -> Array:
+		no_tunnel := false, no_access := false) -> Array:
 	var best: Array = []
 	var best_d := reach
 	var seen := {}
@@ -585,6 +598,8 @@ func snap(p: Vector2, reach: float, heading := Vector2.ZERO, scc_only := false, 
 				if ground_only and e_bridge[e] == 1:
 					continue
 				if no_tunnel and e_tn[e] >= 0:
+					continue
+				if no_access and e_access[e] == 1:
 					continue
 				var i0 := e_first[e]
 				for k in e_count[e] - 1:
@@ -848,12 +863,15 @@ func remaining(dist: PackedFloat32Array, e: int, s: float) -> float:
 	return (e_len[e] - s) + dist[e_b[e]]
 
 
-## The connected graph node nearest to p.
-func nearest_node(p: Vector2, scc_only := true) -> int:
+## The connected graph node nearest to p. PT-63: never a node inside the access lanes
+## (node_access) unless `access_ok`: the town's drivers aim for the town's roads.
+func nearest_node(p: Vector2, scc_only := true, access_ok := false) -> int:
 	var best := -1
 	var best_d := INF
 	for n in node_pos.size():
 		if scc_only and node_scc[n] == 0:
+			continue
+		if not access_ok and node_access[n] == 1:
 			continue
 		var d := node_pos[n].distance_squared_to(p)
 		if d < best_d:
