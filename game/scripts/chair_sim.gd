@@ -1,8 +1,8 @@
 extends RefCounted
 ## Open Space Grand Prix, the office-chair race on floor 45 of the Spire (docs/design/chair-race.md as
-## changed by the critique of 2026-11-30; PR 1, the grey box): the pure rules. A deterministic 60 Hz
-## sim, seeded, no nodes, no engine time; chair_match.gd draws it and feeds the thumbs in (the sim/view
-## split of pong_sim.gd and decks_sim.gd).
+## changed by the critiques of 2026-11-30 and 2026-12-03; PR 1, the grey box, and PR 2a, the race): the
+## pure rules. A deterministic 60 Hz sim, seeded, no nodes, no engine time; chair_match.gd draws it and
+## feeds the thumbs in (the sim/view split of pong_sim.gd and decks_sim.gd).
 ##
 ## Units: metres and seconds on the track's floor plate (u drawn left to right, v top to bottom). A
 ## track of chair_race.json "tracks" is a path of straights and arcs, sampled every ~0.25 m (`cx`, the
@@ -11,11 +11,23 @@ extends RefCounted
 ## each side, the whole collision set: a chair's circle is held inside them (`_walls`).
 ##
 ## Two feels (critique item 3), the same input: `kick` (the default: the seat swivels freely, the travel
-## follows the nose with a lag, a slide scrubs speed, a kick pushes along the nose, a tap as the stride
-## ends is IN TIME and stronger, a held thumb kicks by itself a bit weaker) and `roll` (the spec's own:
-## a turning circle that widens with speed, KICK held on the COFFEE bar). Every chair shares every number;
-## a bot is five skill numbers (`corner`, `line`, `rhythm`, `react`, `mistake`), the league moves them,
-## never a speed. Nothing reads the gap to the player (decisions.md: no rubber band).
+## follows the nose with a lag and turns at most `bend_acc / speed` rad/s (PR 2a, A1: the grip limit is
+## real, over it the chair runs wide), a slide scrubs speed (the only brake), a kick pushes along the nose
+## (so a kick with the seat turned into a bend turns the travel too: kick-turning, kept as the advanced
+## technique, critique-2 item 2), a tap as the stride ends is IN TIME and stronger, a held thumb kicks by
+## itself, weaker, slower and never over `hold_slip` of slip (A2: the slow, safe gear)) and `roll` (the
+## spec's own: a turning circle that widens with speed, KICK held on the COFFEE bar). Every chair shares
+## every number; a bot is six skill numbers (`corner`, `line`, `rhythm`, `react`, `lag`, `mistake`) and a
+## gear (taps or holds); the league moves them, never a speed. Nothing reads the gap to the player
+## (decisions.md: no rubber band). The slipstream (A6) is the same for every chair: in another's wake a
+## kick is `tow_kick` stronger and the top `tow_top` higher, never in a braking zone, drag untouched.
+##
+## The brains' line (PR 2a, critique-2 item 1): `track()` builds a bend table (entry, exit, sign, angle,
+## least radius and width) and `plan()` a lateral aim per `use` of the room: the least-curvature band
+## inside the room (out-in-out where a bend has straights, a weave through the kitchen's S), with the
+## limit speed taken from the curvature of that very path and a cap that coasts (drag plus `plan_brake`
+## of slide) down to every bend ahead. A brain follows that path with its travel (the grip limit is real)
+## plus its wander, and kicks while under `corner` of the cap: it plans the path it drives.
 ##
 ## Chairs 0..n-1; chair 0 is the player's (the last grid slot), the bots in a seeded grid order. A chair
 ## with a brain (a bot's row, a script of "scripts" on chair 0 for shots, runs and checks) drives itself
@@ -23,11 +35,15 @@ extends RefCounted
 ## and `in_kick[0]` (held), set by the view before each `tick()`. With the player's chair driven, the
 ## race ends at its finish and the rest are placed by distance (critique item 10).
 ##
+## Random streams (critique-2 item 10): `rng` the race (the grid order), one brain stream per chair (so a
+## script on chair 0 never shifts a bot's rolls: paired runs), `rng_items` and `rng_hazards` for PR 2b.
+##
 ## Output: `events` (Array of {"name": ..., more}), drained by the view: count, go, start (grade),
 ## kick, rhythm, pad, lap, last_lap, finish, wall, spin, shove, over. `stats` counts them by name.
 ##
 ## Cost: six chairs a tick, each located on the line by a hill-climb of a sample or two, held to its two
-## walls there and tested against the other five; nothing allocated in a tick but the events.
+## walls there and tested against the other five (shoves and the wake); nothing allocated in a tick but
+## the events. The plans are built once a session per track, use and corner (a few ms).
 
 const HZ := 60
 const DT := 1.0 / 60.0
@@ -38,12 +54,46 @@ const STEP := 0.25
 const AHEAD_M := 12.0
 const BEND_M := 5.0
 const BEND_R := 6.0
+## The bend table: a sample with a radius under BEND_TABLE_R is in a bend.
+const BEND_TABLE_R := 15.0
+## The brains' line: a band node every BAND_M m, BAND_SWEEPS relaxation sweeps at BAND_SOR.
+const BAND_M := 1.0
+const BAND_SWEEPS := 150
+const BAND_ROUNDS := 3
+const BAND_SOR := 1.7
+## The path's curvature is measured over a chord of 2 x this (m).
+const PLAN_CHORD_M := 0.75
+## A brain's planned line keeps this far off the wall beyond its circle (m).
+const PLAN_MARGIN := 0.1
 const FEELS := ["kick", "roll"]
 const TRACKS := ["tour", "oval"]
 const LEAGUES := ["gentle", "staz", "etat", "zarzad"]
 const START_NONE := "none"
+## The brains' steering delay line (ticks): the longest `lag` is (LAG_N - 1) / 60 s.
+const LAG_N := 24
 ## A brain's steer per radian off its aim (the kick feel; the roll feel 3).
 static var STEER_GAIN := 1.5
+## A brain aims AIM_M + AIM_S x its speed (m) ahead, and reads its cap CAP_LOOK_S of its speed ahead.
+const AIM_M := 3.0
+const AIM_S := 0.3
+const CAP_LOOK_S := 0.25
+## A brain's nose: at most MAX_SLIP rad ahead of its travel, steered NOSE_GAIN of lock per radian off.
+const MAX_SLIP := 1.0
+const NOSE_GAIN := 2.0
+## The path follower: the plan's curvature read FF_S of the speed ahead; the heading gain (1/s).
+const FF_S := 0.15
+const HEAD_K := 4.0
+const LAG_USE := 2.5
+const USE_FLOOR := 0.4
+## A planned coast ends at least this far over `roll` (m/s): the drag's pull towards roll fades as it nears it.
+const COAST_FLOOR := 0.4
+## A brain's mistake in a bend: this much over its corner, aimed this far (m) past the bend's outer wall.
+const MISTAKE_CORNER := 0.4
+const MISTAKE_WIDE := 0.3
+## A chair ahead closer than PASS_M m and within PASS_W m of a brain's aim: it aims past it on the
+## side with more room.
+const PASS_M := 3.5
+const PASS_W := 0.9
 
 const GRID := 0
 const RACE := 1
@@ -55,12 +105,16 @@ const TUNABLES := ["radius", "wall_keep", "wall_bounce", "hit_v", "hit_lock", "s
 		"perfect_boost", "good_window", "good_boost", "boost_fade", "early_spin", "pad_boost", "pad_s",
 		"finish_grace", "race_cap",
 		"swivel", "grip", "scrub", "kick_dv", "stride", "rhythm_window", "rhythm_gain", "hold_every", "hold_gain",
-		"roll", "top", "drag", "bend_acc",
+		"roll", "top", "drag", "bend_acc", "hold_slip", "kick_turn", "line_use", "plan_brake",
+		"tow_near", "tow_far", "tow_lat", "tow_after", "tow_kick", "tow_top",
 		"accel_roll", "accel_kick", "coast", "turn", "coffee_drain", "coffee_refill", "coffee_lock"]
 
-## chair_race.json and the built tracks, once a run.
+## chair_race.json and the built tracks, once a run; the brains' plans by track, use and corner.
 static var _table: Dictionary = {}
 static var _tracks: Dictionary = {}
+static var _plans: Dictionary = {}
+## The check runs races on worker threads: the caches fill under this lock.
+static var _lock := Mutex.new()
 
 # --- the track (shared arrays of `_tracks[id]`) ---
 var track_id := "tour"
@@ -70,6 +124,10 @@ var hwx := PackedFloat64Array()
 var kx := PackedFloat64Array()
 var rmin_ahead := PackedFloat64Array()
 var bend_ahead := PackedByteArray()
+## The bend table (dictionaries of `track()`), and for each sample the index of the bend it is in or
+## the next one ahead.
+var bends: Array = []
+var bend_of := PackedInt32Array()
 var count := 0
 var ds := STEP
 var length := 0.0
@@ -116,7 +174,18 @@ var hold_gain := 0.8
 var roll := 4.5
 var top := 9.0
 var drag := 1.3
-var bend_acc := 16.0
+var bend_acc := 7.0
+var hold_slip := 20.0
+var kick_turn := 1.0
+var line_use := 0.5
+## The slide's braking a brain plans its lift with, over the drag (m/s²).
+var plan_brake := 0.0
+var tow_near := 1.5
+var tow_far := 6.0
+var tow_lat := 1.0
+var tow_after := 0.5
+var tow_kick := 1.08
+var tow_top := 0.3
 var accel_roll := 5.0
 var accel_kick := 9.0
 var coast := 3.0
@@ -131,7 +200,12 @@ var in_kick: Array[bool] = []
 var in_item: Array[bool] = []
 
 # --- state ---
+## The race's stream (the grid order); each chair's brain has its own (`_brng`); items and hazards
+## (PR 2b) theirs, all from the one seed.
 var rng := RandomNumberGenerator.new()
+var rng_items := RandomNumberGenerator.new()
+var rng_hazards := RandomNumberGenerator.new()
+var _brng: Array[RandomNumberGenerator] = []
 var seed_used := 0
 var n := 6
 var phase := GRID
@@ -177,6 +251,15 @@ var touches := PackedInt32Array()
 var _touching: Array[bool] = []
 var kicks := PackedInt32Array()
 var in_rhythm := PackedInt32Array()
+## Seconds in another chair's wake (the tow acts from tow_after), and the seconds it acted.
+var tow_t := PackedFloat64Array()
+var tow_s := PackedFloat64Array()
+## Each chair's planned lateral aim and kick cap (the brain's `plan()`), shared arrays.
+var _aim: Array[PackedFloat64Array] = []
+var _cap: Array[PackedFloat64Array] = []
+var _kp: Array[PackedFloat64Array] = []
+## The braking zones: the plan at the base use says the chair must lift (no tow there).
+var _brake := PackedByteArray()
 var start_grade: PackedStringArray = []
 ## Each chair's brain (a bot's row with its league, a script, or {} for the thumb) and its id.
 var brain: Array[Dictionary] = []
@@ -195,7 +278,7 @@ var _lag_i := 0
 var _off := PackedFloat64Array()
 var _off_to := PackedFloat64Array()
 var _off_t := PackedFloat64Array()
-var _in_bend: Array[bool] = []
+var _bend_at := PackedInt32Array()
 var _err_bend := PackedFloat64Array()
 var _tap_at := PackedFloat64Array()
 var _react := PackedFloat64Array()
@@ -354,6 +437,19 @@ static func track(id: String) -> Dictionary:
 				b = 1
 		rmin.append(r)
 		bend.append(b)
+	var bt := _bend_table(kk, hwx2, step, cnt)
+	var bof := PackedInt32Array()
+	bof.resize(cnt)
+	if not bt.is_empty():
+		var first := int((bt[0] as Dictionary)["s0"])
+		for i in cnt:
+			var u := i if i >= first else i + cnt
+			var at_b := 0
+			for b in bt.size():
+				if int((bt[b] as Dictionary)["s1"]) >= u:
+					at_b = b
+					break
+			bof[i] = at_b
 	var pd: Array = []
 	for q: Dictionary in t.get("pads", []):
 		var s0 := float(q.get("s", 0.0))
@@ -368,9 +464,237 @@ static func track(id: String) -> Dictionary:
 		core_r = Rect2(float(core[0]), float(core[1]), float(core[2]) - float(core[0]), float(core[3]) - float(core[1]))
 	var out := {"id": id, "count": cnt, "ds": step, "length": length_m, "laps": int(t.get("laps", 3)),
 			"end_gap": end_gap, "arcs": arcs, "cx": ccx, "nx": nn, "hwx": hwx2, "kx": kk, "rmin": rmin,
-			"bend": bend, "pads": pd, "plate": plate, "core": core_r}
-	_tracks[id] = out
+			"bend": bend, "pads": pd, "plate": plate, "core": core_r, "bends": bt, "bend_of": bof}
+	_lock.lock()
+	if _tracks.has(id):
+		out = _tracks[id]
+	else:
+		_tracks[id] = out
+	_lock.unlock()
 	return out
+
+
+## The bend table (critique-2 item 1) of a sampled loop: runs of samples tighter than BEND_TABLE_R, touching
+## runs of one sign joined, each {s0, s1 (samples, unwrapped from the first straight sample, s1 may pass
+## count), sign (+1 towards the inside normal), deg, r (least radius), hw (least half-width)}. Empty for a
+## loop with no straight. The brains roll their mistakes once a bend of it; the check prints it.
+static func _bend_table(kk: PackedFloat64Array, hw: PackedFloat64Array, step: float, cnt: int) -> Array:
+	var kmin := 1.0 / BEND_TABLE_R
+	var start := -1
+	for i in cnt:
+		if absf(kk[i]) < kmin:
+			start = i
+			break
+	if start < 0:
+		return []
+	var out: Array = []
+	var j := 0
+	while j < cnt:
+		var i := (start + j) % cnt
+		if absf(kk[i]) < kmin:
+			j += 1
+			continue
+		var sg := signf(kk[i])
+		var b := {"s0": start + j, "s1": start + j, "sign": sg, "deg": 0.0, "r": INF, "hw": INF}
+		while j < cnt:
+			var q := (start + j) % cnt
+			if absf(kk[q]) < kmin or signf(kk[q]) != sg:
+				break
+			b["s1"] = start + j
+			b["deg"] = float(b["deg"]) + rad_to_deg(absf(kk[q]) * step)
+			b["r"] = minf(float(b["r"]), 1.0 / absf(kk[q]))
+			b["hw"] = minf(float(b["hw"]), hw[q])
+			j += 1
+		# A one-sample dip between two runs of one sign is one bend.
+		if not out.is_empty():
+			var pb: Dictionary = out[out.size() - 1]
+			if float(pb["sign"]) == sg and int(b["s0"]) - int(pb["s1"]) <= 2:
+				pb["s1"] = b["s1"]
+				pb["deg"] = float(pb["deg"]) + float(b["deg"])
+				pb["r"] = minf(float(pb["r"]), float(b["r"]))
+				pb["hw"] = minf(float(pb["hw"]), float(b["hw"]))
+				continue
+		out.append(b)
+	return out
+
+
+## A brain's line on track `id` at `use` of the room (critique-2 item 1), for the feel's numbers in `k`
+## (bend_acc, drag, roll, top, radius): {aim (the lateral aim a sample, m to the inside normal), lim (the
+## limit speed of that path a sample), rpath (its radius), kpath (its signed curvature), path (its
+## points), bends ([centre radius, the path's least radius in the bend, the planned limit there] each, in
+## the bend table's order), lap (the plan's own lap at the cap, s)}. The line is the least-curvature band
+## inside `use` of each side's room (out-in-out where a bend has a straight each side, a weave through
+## the kitchen's S), relaxed on a 1 m grid; the limit comes from the curvature of that very path, so a
+## brain plans what it steers. Built once a session per key (a few ms).
+static func plan(id: String, use: float, k: Dictionary) -> Dictionary:
+	var key := "%s|%.3f|%.3f|%.3f|%.3f" % [id, use, float(k["bend_acc"]), float(k["radius"]), float(k["top"])]
+	_lock.lock()
+	var got: Dictionary = _plans.get(key, {})
+	_lock.unlock()
+	if not got.is_empty():
+		return got
+	var tr := track(id)
+	var cnt := int(tr["count"])
+	var step := float(tr["ds"])
+	var c: PackedVector2Array = tr["cx"]
+	var nn: PackedVector2Array = tr["nx"]
+	var hw: PackedFloat64Array = tr["hwx"]
+	var rad := float(k["radius"])
+	# The band: one node every BAND_M, its lateral L clamped to the room; Gauss-Seidel with over-
+	# relaxation on the sum of squared second differences (the least-curvature line).
+	var every := maxi(1, roundi(BAND_M / step))
+	var m := cnt / every
+	var bc := PackedVector2Array()
+	var bn := PackedVector2Array()
+	var room := PackedFloat64Array()
+	var lat_b := PackedFloat64Array()
+	for j in m:
+		var q := j * every
+		bc.append(c[q])
+		bn.append(nn[q])
+		room.append(use * maxf(0.0, hw[q] - rad - PLAN_MARGIN))
+		lat_b.append(0.0)
+	# Then re-weighted towards its tightest spots (each node's weight its last curvature squared), so the
+	# slowest bend opens at the cost of the faster ones: towards the least largest curvature.
+	var wt := PackedFloat64Array()
+	wt.resize(m)
+	wt.fill(1.0)
+	for round_n in BAND_ROUNDS + 1:
+		for _sweep in BAND_SWEEPS:
+			for j in m:
+				var p2 := bc[(j - 2 + m) % m] + bn[(j - 2 + m) % m] * lat_b[(j - 2 + m) % m]
+				var p1 := bc[(j - 1 + m) % m] + bn[(j - 1 + m) % m] * lat_b[(j - 1 + m) % m]
+				var q1 := bc[(j + 1) % m] + bn[(j + 1) % m] * lat_b[(j + 1) % m]
+				var q2 := bc[(j + 2) % m] + bn[(j + 2) % m] * lat_b[(j + 2) % m]
+				var p0 := bc[j]
+				# The node's three second differences with L = 0: A (at j-1), B (at j), C (at j+1).
+				var ca := p2 - 2.0 * p1 + p0
+				var cb := p1 - 2.0 * p0 + q1
+				var cc := p0 - 2.0 * q1 + q2
+				var nj := bn[j]
+				var wa := wt[(j - 1 + m) % m]
+				var wb := wt[j]
+				var wc := wt[(j + 1) % m]
+				var best := (2.0 * wb * nj.dot(cb) - wa * nj.dot(ca) - wc * nj.dot(cc)) / (wa + 4.0 * wb + wc)
+				var l := lerpf(lat_b[j], best, BAND_SOR)
+				lat_b[j] = clampf(l, -room[j], room[j])
+		if round_n == BAND_ROUNDS:
+			break
+		var mean := 0.0
+		var d2 := PackedFloat64Array()
+		d2.resize(m)
+		for j in m:
+			var a := bc[(j - 1 + m) % m] + bn[(j - 1 + m) % m] * lat_b[(j - 1 + m) % m]
+			var b := bc[j] + bn[j] * lat_b[j]
+			var d := bc[(j + 1) % m] + bn[(j + 1) % m] * lat_b[(j + 1) % m]
+			d2[j] = (a - 2.0 * b + d).length()
+			mean += d2[j] / m
+		for j in m:
+			var x := d2[j] / maxf(mean, 1e-6)
+			wt[j] = wt[j] * (0.2 + x * x)
+	var aim := PackedFloat64Array()
+	aim.resize(cnt)
+	for q in cnt:
+		var j := q / every
+		var f := float(q - j * every) / every
+		var j2 := (j + 1) % m
+		if j >= m:
+			j = m - 1
+			j2 = 0
+			f = float(q - (m - 1) * every) / float(cnt - (m - 1) * every)
+		aim[q] = clampf(lerpf(lat_b[j], lat_b[j2], f), -use * maxf(0.0, hw[q] - rad - PLAN_MARGIN),
+				use * maxf(0.0, hw[q] - rad - PLAN_MARGIN))
+	var ev := _plan_curv(tr, aim, k)
+	var rp: PackedFloat64Array = ev["rpath"]
+	var stats: Array = []
+	for bb: Dictionary in tr["bends"]:
+		var r_least := INF
+		for q in range(int(bb["s0"]), int(bb["s1"]) + 1):
+			r_least = minf(r_least, rp[posmod(q, cnt)])
+		stats.append([float(bb["r"]), r_least, sqrt(float(k["bend_acc"]) * r_least)])
+	ev["bends"] = stats
+	var cap := cap_of(ev, 1.0, k, step)
+	var pp: PackedVector2Array = ev["path"]
+	var lap := 0.0
+	for q in cnt:
+		lap += pp[q].distance_to(pp[(q + 1) % cnt]) / maxf(cap[q], 0.5)
+	ev["lap"] = lap
+	_lock.lock()
+	if _plans.has(key):
+		ev = _plans[key]
+	else:
+		_plans[key] = ev
+	_lock.unlock()
+	return ev
+
+
+## The radius and limit speed of the path `cx + nx * aim`, a sample (curvature by the circle through
+## three points a chord apart).
+static func _plan_curv(tr: Dictionary, aim: PackedFloat64Array, k: Dictionary) -> Dictionary:
+	var cnt := int(tr["count"])
+	var step := float(tr["ds"])
+	var c: PackedVector2Array = tr["cx"]
+	var nn: PackedVector2Array = tr["nx"]
+	var m := maxi(1, roundi(PLAN_CHORD_M / step))
+	var pp := PackedVector2Array()
+	pp.resize(cnt)
+	for q in cnt:
+		pp[q] = c[q] + nn[q] * aim[q]
+	var rp := PackedFloat64Array()
+	var lim := PackedFloat64Array()
+	var kp := PackedFloat64Array()
+	rp.resize(cnt)
+	lim.resize(cnt)
+	kp.resize(cnt)
+	var acc := float(k["bend_acc"])
+	var cap := float(k["top"]) + 2.0
+	for q in cnt:
+		var a := pp[posmod(q - m, cnt)]
+		var b := pp[q]
+		var d := pp[(q + m) % cnt]
+		var cr := (b - a).cross(d - a)
+		var den := a.distance_to(b) * b.distance_to(d) * a.distance_to(d)
+		var kq := 2.0 * cr / maxf(den, 1e-9)
+		kp[q] = kq
+		var r := 1.0 / maxf(absf(kq), 1e-4)
+		rp[q] = r
+		lim[q] = minf(cap, sqrt(acc * r))
+	return {"aim": aim, "lim": lim, "rpath": rp, "path": pp, "kpath": kp}
+
+
+## A brain's kick cap on a plan: `corner` of the limit, and a coast (drag towards `roll`, plus `br` m/s²
+## for a brain that brakes by sliding) down to every bend ahead (lift in time: the only brakes are the
+## drag and the slide). Cached with the plan.
+static func cap_of(pl: Dictionary, corner: float, k: Dictionary, step: float, br := 0.0) -> PackedFloat64Array:
+	var key := "cap%.3f|%.3f|%.3f|%.2f" % [corner, float(k["drag"]), float(k["roll"]), br]
+	_lock.lock()
+	var got: Variant = pl.get(key, null)
+	_lock.unlock()
+	if got != null:
+		return got
+	var lim: PackedFloat64Array = pl["lim"]
+	var cnt := lim.size()
+	var dr := float(k["drag"])
+	var rl := float(k["roll"])
+	var tp := float(k["top"])
+	var v := PackedFloat64Array()
+	v.resize(cnt)
+	for q in cnt:
+		v[q] = minf(tp, corner * lim[q])
+	for _lap in 2:
+		for j in range(cnt - 1, -1, -1):
+			# Near `roll` the drag barely pulls (and under it pulls up): a coast is planned to end
+			# COAST_FLOOR over roll at the least, the slide does the rest.
+			var nxt := maxf(v[(j + 1) % cnt], rl + COAST_FLOOR)
+			var back := nxt + (dr * (nxt - rl) + br) / nxt * step
+			v[j] = minf(v[j], back)
+	_lock.lock()
+	if pl.has(key):
+		v = pl[key]
+	else:
+		pl[key] = v
+	_lock.unlock()
+	return v
 
 
 ## The track's tangent at sample i.
@@ -400,6 +724,8 @@ func limit_speed(r: float) -> float:
 func _init(seed_value: int, opts: Dictionary = {}) -> void:
 	seed_used = seed_value
 	rng.seed = seed_value
+	rng_items.seed = hash([seed_value, "items"])
+	rng_hazards.seed = hash([seed_value, "hazards"])
 	track_id = str(opts.get("track", "tour"))
 	if not track_id in TRACKS:
 		track_id = "tour"
@@ -419,6 +745,8 @@ func _init(seed_value: int, opts: Dictionary = {}) -> void:
 	length = float(tr["length"])
 	laps = int(tr["laps"])
 	pads = tr["pads"]
+	bends = tr["bends"]
+	bend_of = tr["bend_of"]
 	var tune: Dictionary = opts.get("tune", {})
 	var tab: Dictionary = (table().get("tune", {}) as Dictionary).duplicate()
 	tab.merge((table().get("feels", {}) as Dictionary).get(feel, {}), true)
@@ -453,9 +781,22 @@ func _init(seed_value: int, opts: Dictionary = {}) -> void:
 	var lg: Dictionary = (table().get("leagues", {}) as Dictionary).get(league, {})
 	var player: Dictionary = opts.get("player", {})
 	_lag_buf.resize(n)
+	var feel_k := {"bend_acc": bend_acc, "radius": radius, "top": top, "drag": drag, "roll": roll}
+	var base_plan := plan(track_id, line_use, feel_k)
+	var base_cap := cap_of(base_plan, 1.0, feel_k, ds)
+	_brake.resize(count)
+	for q in count:
+		_brake[q] = 1 if base_cap[q] < top - 0.5 else 0
 	for i in n:
 		var b: Dictionary = player if i == 0 else _with_league(bots[i - 1] as Dictionary, lg)
 		brain.append(b)
+		var br := RandomNumberGenerator.new()
+		br.seed = hash([seed_value, "brain", i])
+		_brng.append(br)
+		var pl := plan(track_id, use_of(b, line_use), feel_k)
+		_aim.append(pl["aim"])
+		_kp.append(pl["kpath"])
+		_cap.append(cap_of(pl, float(b.get("corner", 1.0)), feel_k, ds, plan_brake + float(b.get("brake", 0.0))))
 		ids.append("you" if i == 0 else str(b.get("id", "bot")))
 		# Grid slots from pole: the player last, the bots in the seeded (or given) order.
 		var slot := n - 1 if i == 0 else order[i - 1]
@@ -489,6 +830,8 @@ func _init(seed_value: int, opts: Dictionary = {}) -> void:
 		_touching.append(false)
 		kicks.append(0)
 		in_rhythm.append(0)
+		tow_t.append(0.0)
+		tow_s.append(0.0)
 		start_grade.append(START_NONE)
 		in_steer.append(0.0)
 		in_kick.append(false)
@@ -498,41 +841,58 @@ func _init(seed_value: int, opts: Dictionary = {}) -> void:
 		_graded.append(false)
 		_pad_bits.append(0)
 		var buf := PackedFloat64Array()
-		buf.resize(16)
+		buf.resize(LAG_N)
 		buf.fill(0.0)
 		_lag_buf[i] = buf
 		_off.append(side)
 		_off_to.append(0.0)
 		_off_t.append(0.0)
-		_in_bend.append(false)
+		_bend_at.append(-1)
 		_err_bend.append(0.0)
 		_tap_at.append(0.0)
 		_tap_down.append(0)
-		_react.append(_start_plan(b))
+		_react.append(_start_plan(i, b))
 	race_t = -3.0 * count_step
 
 
-## A bot's row with its league's skill moves (never a speed).
+## The share of the room a brain's line uses: its own `use` (or the base), less for a slower hand (a
+## late steer overshoots a weave; LAG_USE of the share per second of lag, down to USE_FLOOR of it).
+static func use_of(b: Dictionary, base: float) -> float:
+	var u := float(b.get("use", base))
+	return snappedf(u * clampf(1.0 - LAG_USE * float(b.get("lag", 0.0)), USE_FLOOR, 1.0), 0.05)
+
+
+## A bot's row with its league's skill moves (never a speed): `corner`, `rhythm`, `react`, `lag` added
+## (and a bot's own moves under the league's `bots`), `mistake` times `mistake_x`, and the ids in `hold`
+## drive on the held gear (A5; critique-2 item 4).
 static func _with_league(b: Dictionary, lg: Dictionary) -> Dictionary:
 	var d := b.duplicate()
-	for k: String in ["corner", "rhythm", "react"]:
+	var own: Dictionary = (lg.get("bots", {}) as Dictionary).get(str(d.get("id", "")), {})
+	for k: String in ["corner", "rhythm", "react", "lag"]:
 		if lg.has(k):
 			d[k] = float(d.get(k, 0.0)) + float(lg[k])
+		if own.has(k):
+			d[k] = float(d.get(k, 0.0)) + float(own[k])
 	if lg.has("mistake_x"):
 		d["mistake"] = float(d.get("mistake", 0.0)) * float(lg["mistake_x"])
+	if str(d.get("id", "")) in (lg.get("hold", []) as Array):
+		d["gear"] = "hold"
 	d["rhythm"] = clampf(float(d.get("rhythm", 0.0)), 0.0, 1.0)
+	d["lag"] = clampf(float(d.get("lag", 0.0)), 0.0, (LAG_N - 1.0) / HZ)
 	return d
 
 
-## When a brain presses at the start (s after GO; negative: on the grid). Olek jumps one race in four.
-func _start_plan(b: Dictionary) -> float:
+## When chair i's brain presses at the start (s after GO; negative: on the grid). Olek jumps one race
+## in four.
+func _start_plan(i: int, b: Dictionary) -> float:
 	if b.is_empty():
 		return INF
+	var r := _brng[i]
 	if b.has("react_ok"):
-		return float(b["react"]) if rng.randf() < float(b["react_ok"]) else float(b.get("react_bad", 0.35))
-	if rng.randf() < float(b.get("early", 0.0)):
+		return float(b["react"]) if r.randf() < float(b["react_ok"]) else float(b.get("react_bad", 0.35))
+	if r.randf() < float(b.get("early", 0.0)):
 		return -0.4
-	return float(b.get("react", 0.2)) + (rng.randf_range(-0.04, 0.04) if b.has("tag") else 0.0)
+	return float(b.get("react", 0.2)) + (r.randf_range(-0.04, 0.04) if b.has("tag") else 0.0)
 
 
 func _ev(name: String, more: Dictionary = {}) -> void:
@@ -550,7 +910,7 @@ func tick() -> void:
 	if phase == DONE:
 		return
 	ticks += 1
-	_lag_i = (_lag_i + 1) % 16
+	_lag_i = (_lag_i + 1) % LAG_N
 	var was_t := race_t
 	race_t += DT
 	if phase == GRID:
@@ -572,6 +932,7 @@ func tick() -> void:
 			for i in n:
 				_go(i)
 		return
+	_wake()
 	for i in n:
 		if i == 0 and parked:
 			continue
@@ -670,14 +1031,20 @@ func _drive(i: int) -> void:
 	pos[i] += vel[i] * DT
 
 
-## The `kick` feel: the seat swivels at `swivel`, a kick pushes along the nose; the travel follows the
-## nose at `grip`, a slide scrubs speed, drag eases it towards `roll` (plus a boost).
+## The `kick` feel: the seat swivels at `swivel`, a kick pushes along the nose (in a wake `tow_kick`
+## stronger); the travel follows the nose at `grip` but turns at most `bend_acc / speed` rad/s (A1), a
+## slide scrubs speed, drag eases it towards `roll` (plus a boost). A held thumb kicks every `hold_every`
+## at `hold_gain`, never over `hold_slip` of slip (A2). With `kick_turn` 0 a kick over 20° of slip only
+## counts along the travel (the B2 probe of what kick-turning is worth).
 func _kick_step(i: int, steer: float, held: bool, press: bool) -> void:
 	var h := wrapf(head[i] + steer * deg_to_rad(swivel) * DT, -PI, PI)
 	head[i] = h
 	var nose := Vector2.from_angle(h)
 	stride_t[i] += DT
 	var v := vel[i]
+	var moving := v.length_squared() > 1.0
+	var slip := absf(v.angle_to(nose)) if moving else 0.0
+	var towed := tow_t[i] >= tow_after
 	if lock_t[i] <= 0.0:
 		var dv := 0.0
 		if press:
@@ -687,10 +1054,15 @@ func _kick_step(i: int, steer: float, held: bool, press: bool) -> void:
 				dv *= rhythm_gain
 				in_rhythm[i] += 1
 				_ev("rhythm", {"chair": i})
-		elif held and stride_t[i] >= hold_every - 1e-9:
+		elif held and stride_t[i] >= hold_every - 1e-9 and slip <= deg_to_rad(hold_slip):
 			dv = kick_dv * hold_gain
 		if dv > 0.0:
-			v += nose * dv
+			if towed:
+				dv *= tow_kick
+			if kick_turn < 0.5 and slip > deg_to_rad(20.0):
+				v += v.normalized() * dv * cos(slip)
+			else:
+				v += nose * dv
 			stride_t[i] = 0.0
 			kicks[i] += 1
 			_ev("kick", {"chair": i, "dv": dv})
@@ -698,11 +1070,37 @@ func _kick_step(i: int, steer: float, held: bool, press: bool) -> void:
 	s += (roll + boost_v[i] - s) * (1.0 - exp(-drag * DT))
 	if v.length_squared() > 1e-6:
 		s = maxf(0.0, s - scrub * absf(sin(v.angle_to(nose))) * DT)
-	s = minf(s, top + boost_v[i])
+	s = minf(s, top + boost_v[i] + (tow_top if towed else 0.0))
 	var dir := v.normalized() if v.length_squared() > 1e-6 else nose
-	v = (dir * s).lerp(nose * s, _grip_k)
+	var turn := dir.angle_to(nose) * _grip_k
+	var most := bend_acc / maxf(s, 0.5) * DT
+	v = dir.rotated(clampf(turn, -most, most)) * s
 	vel[i] = v
-	spd[i] = v.length()
+	spd[i] = s
+
+
+## The slipstream (A6, critique-2 item 5), the same for every chair: tow_near to tow_far m behind
+## another chair and within tow_lat m of its line, for tow_after s, acts on the kicks (see _kick_step);
+## never in a braking zone, never while spinning. `tow_s` counts the seconds it acted.
+func _wake() -> void:
+	if feel != "kick" or tow_kick <= 1.0 and tow_top <= 0.0:
+		return
+	for i in n:
+		if (i == 0 and parked) or finish_t[i] >= 0.0:
+			tow_t[i] = 0.0
+			continue
+		var in_wake := false
+		if spin_t[i] <= 0.0 and _brake[idx[i]] == 0:
+			for j in n:
+				if j == i or (j == 0 and parked):
+					continue
+				var gap := dist[j] - dist[i]
+				if gap >= tow_near and gap <= tow_far and absf(lat[j] - lat[i]) <= tow_lat:
+					in_wake = true
+					break
+		tow_t[i] = tow_t[i] + DT if in_wake else 0.0
+		if tow_t[i] >= tow_after:
+			tow_s[i] += DT
 
 
 ## The `roll` feel (the spec's): a turning circle that widens over `roll`, KICK held on the COFFEE bar.
@@ -752,15 +1150,21 @@ func _spin_step(i: int) -> void:
 
 # ---- the brains ----
 
-## A brain's (steer, kick held): aim at the line ahead (its error, the racing line for a script that
-## has it), take each bend at `corner` of its limit speed, kick in rhythm by `rhythm`, start by `react`.
+## A brain's (steer, kick held): aim at its planned line ahead (`plan()` at its `use` of the room, plus a
+## wander of `line` m), kick while under `corner` of the plan's cap (one roll of `mistake` a bend of the
+## table: in 0.2 too fast), in rhythm by `rhythm`, start by `react`, all through a hand `lag` s late.
+## A bot on the held gear holds KICK where it would tap; a script with `hold` never lets go; a script with
+## `kick_turn` also taps through a bend at 20° to 45° of slip (the advanced technique, critique-2 item 2);
+## a `naive` script points its nose at the aim ahead (PR 1's steering, no hold on the slip: B3's probe of
+## a hand that neither lifts nor slides).
 func _bot(i: int) -> Vector2:
 	var b := brain[i]
 	if b.has("steer"):
 		return Vector2(float(b["steer"]), 1.0)
+	var r := _brng[i]
 	var s := spd[i]
 	var at := idx[i]
-	var ahead := posmod(at + roundi((3.0 + 0.3 * s) / ds), count)
+	var ahead := posmod(at + roundi((AIM_M + AIM_S * s) / ds), count)
 	var hw := hwx[ahead]
 	var room := hw - radius - 0.1
 	# The line: a wander of +-`line` m that moves at 1 m/s, a new aim each second.
@@ -768,27 +1172,65 @@ func _bot(i: int) -> Vector2:
 	_off_t[i] -= DT
 	if _off_t[i] <= 0.0:
 		_off_t[i] = 1.0
-		_off_to[i] = rng.randf_range(-line, line) if line > 0.0 else 0.0
+		_off_to[i] = r.randf_range(-line, line) if line > 0.0 else 0.0
 	_off[i] = move_toward(_off[i], _off_to[i], 1.0 * DT)
-	var off := _off[i]
-	if bool(b.get("racing", false)):
-		off += _turn_sign(ahead) * 0.5 * hw
+	var off := _aim[i][ahead] + _off[i]
+	# The bend ahead (of the table): one roll a bend (critique-2 item 15); a mistake is a missed line,
+	# in MISTAKE_CORNER too fast and aimed past the bend's outer wall, so it costs a contact.
+	var bn := bend_of[at] if not bends.is_empty() else -1
+	if bn != _bend_at[i]:
+		_bend_at[i] = bn
+		_err_bend[i] = 1.0 if phase == RACE and r.randf() < float(b.get("mistake", 0.0)) else 0.0
+	if _err_bend[i] > 0.0 and bn >= 0:
+		off = -float((bends[bn] as Dictionary)["sign"]) * (hw - radius + MISTAKE_WIDE)
 	# A chair just ahead on that line: pass it on the side with more room.
 	for j in n:
 		if j == i or (j == 0 and parked):
 			continue
 		var gap := dist[j] - dist[i]
-		if gap > 0.0 and gap < 2.5 and absf(lat[j] - off) < 0.85:
-			off = lat[j] + (0.9 if lat[j] < 0.0 else -0.9)
+		if gap > 0.0 and gap < PASS_M and absf(lat[j] - off) < PASS_W:
+			off = lat[j] + (PASS_W + 0.1 if lat[j] < 0.0 else -PASS_W - 0.1)
 	off = clampf(off, -room, room)
 	var target := cx[ahead] + nx[ahead] * off
-	var err := wrapf((target - pos[i]).angle() - head[i], -PI, PI)
-	var steer := clampf(err * (STEER_GAIN if feel == "kick" else 3.0), -1.0, 1.0)
+	var steer := 0.0
+	if feel == "kick" and s > 1.0 and not bool(b.get("naive", false)):
+		# Follow the planned path with the travel, not the nose (the grip limit is real): its own
+		# curvature a moment ahead, plus the heading and lateral errors (critically damped), as a turn
+		# rate; the slip the grip needs for that rate (the travel turns at grip x slip); the nose put
+		# that far ahead of the travel. A late hand plans from where the chair will be when its steer
+		# lands (the travel, the nose and the side offset carried `lag` s on, the nose by the steers
+		# already on their way): late, not unstable.
+		var lag_s := float(b.get("lag", 0.0))
+		var back_n := clampi(roundi(lag_s * HZ), 0, LAG_N - 1)
+		var tv := vel[i].angle()
+		var nose_now := head[i]
+		var slip_now := wrapf(nose_now - tv, -PI, PI)
+		var turn_now := signf(slip_now) * minf(grip * absf(slip_now), bend_acc / s)
+		var th0 := tangent(at).angle()
+		var lat_p := lat[i] + s * sin(tv - th0) * lag_s
+		var tv_p := tv + turn_now * lag_s
+		var head_p := nose_now
+		for j in range(1, back_n + 1):
+			head_p += _lag_buf[i][(_lag_i - back_n + j + LAG_N) % LAG_N] * deg_to_rad(swivel) * DT
+		var at_p := posmod(at + roundi(s * lag_s / ds), count)
+		var near := posmod(at_p + roundi(FF_S * s / ds), count)
+		var ref := off + _aim[i][near] - _aim[i][ahead]
+		var slope := (_aim[i][(at_p + 4) % count] - _aim[i][posmod(at_p - 4, count)]) / (8.0 * ds)
+		var th := tangent(at_p).angle() + atan(slope)
+		var e_h := wrapf(th - tv_p, -PI, PI)
+		var e_l := lat_p - ref
+		var kh := HEAD_K
+		var w := s * _kp[i][near] + kh * e_h - kh * kh / (4.0 * s) * e_l
+		var want_head := tv_p + clampf(w / grip, -MAX_SLIP, MAX_SLIP)
+		steer = clampf(wrapf(want_head - head_p, -PI, PI) * NOSE_GAIN, -1.0, 1.0)
+	else:
+		var err := wrapf((target - pos[i]).angle() - head[i], -PI, PI)
+		steer = clampf(err * (STEER_GAIN if feel == "kick" else 3.0), -1.0, 1.0)
 	# The hand's delay: the steer of `lag` s ago.
 	var buf := _lag_buf[i]
 	buf[_lag_i] = steer
-	var back := clampi(roundi(float(b.get("lag", 0.0)) * HZ), 0, 15)
-	steer = buf[(_lag_i - back + 16) % 16]
+	var back := clampi(roundi(float(b.get("lag", 0.0)) * HZ), 0, LAG_N - 1)
+	steer = buf[(_lag_i - back + LAG_N) % LAG_N]
 	if phase == GRID:
 		steer = 0.0
 	if finish_t[i] >= 0.0:
@@ -799,33 +1241,30 @@ func _bot(i: int) -> Vector2:
 	if phase == GRID or race_t < 0.25:
 		var down := race_t >= _react[i] and race_t < _react[i] + 3.0 * DT
 		return Vector2(steer, 1.0 if down else 0.0)
-	# The bend ahead: its limit times `corner`, once a bend a mistake (in too fast).
-	var bend := bend_ahead[at] == 1
-	if bend and not _in_bend[i]:
-		_err_bend[i] = 0.2 if rng.randf() < float(b.get("mistake", 0.0)) else 0.0
-	_in_bend[i] = bend
-	var corner := float(b.get("corner", 1.0)) + (_err_bend[i] if bend else 0.0)
-	var want := s < minf(top, corner * limit_speed(rmin_ahead[at])) - 0.15
+	var look := posmod(at + roundi(CAP_LOOK_S * s / ds), count)
+	var cap := _cap[i][look]
+	if _err_bend[i] > 0.0:
+		cap *= (float(b.get("corner", 1.0)) + MISTAKE_CORNER) / maxf(float(b.get("corner", 1.0)), 0.1)
+	# On a straight the cap is the top (a boost and the wake raise it: a pad never costs kicks).
+	var high := top + boost_v[i] + (tow_top if tow_t[i] >= tow_after else 0.0)
+	var want := s + kick_dv * 0.5 < (cap if cap < top - 0.01 else high)
 	if feel == "roll":
+		return Vector2(steer, 1.0 if s < minf(top, cap) - 0.15 else 0.0)
+	if str(b.get("gear", "")) == "hold":
 		return Vector2(steer, 1.0 if want else 0.0)
 	# The kick feel: a tap when the stride is back (in time by `rhythm`, else late), let go at once.
 	if _tap_down[i] > 0:
 		_tap_down[i] -= 1
 		return Vector2(steer, 1.0)
+	if not want and bool(b.get("kick_turn", false)) and _brake[at] == 1 and s > 1.0 and s < cap:
+		var slip := absf(vel[i].angle_to(Vector2.from_angle(head[i])))
+		want = slip >= deg_to_rad(20.0) and slip <= deg_to_rad(45.0)
 	if want and stride_t[i] >= _tap_at[i]:
 		_tap_down[i] = 1
-		var in_time := rng.randf() < float(b.get("rhythm", 0.5))
-		_tap_at[i] = stride + (0.0 if in_time else rng.randf_range(0.1, 0.25))
+		var in_time := r.randf() < float(b.get("rhythm", 0.5))
+		_tap_at[i] = stride + (0.0 if in_time else r.randf_range(0.1, 0.25))
 		return Vector2(steer, 1.0)
 	return Vector2(steer, 0.0)
-
-
-## +1 when the track ahead of sample i turns towards the inside, -1 the other way, 0 straight.
-func _turn_sign(i: int) -> float:
-	var k := 0.0
-	for j in range(0, 24, 4):
-		k += kx[(i + j) % count]
-	return 1.0 if k > 0.05 else (-1.0 if k < -0.05 else 0.0)
 
 
 # ---- contacts ----
@@ -1058,7 +1497,8 @@ func result() -> Dictionary:
 			"laps": lap_times.duplicate(), "places": place.duplicate(), "finish": finish_t.duplicate(),
 			"best": best_lap.duplicate(), "ids": ids, "spins": spins.duplicate(), "walls": walls.duplicate(),
 			"touches": touches.duplicate(), "kicks": kicks[0], "in_rhythm": in_rhythm[0], "start": start_grade[0], "race_t": race_t, "gap": gap(),
-			"track": track_id, "feel": feel, "seed": seed_used}
+			"track": track_id, "feel": feel, "seed": seed_used, "league": league, "tow_s": tow_s[0],
+			"lap_best": best_lap[0]}
 
 
 ## A digest of the whole state (C1).

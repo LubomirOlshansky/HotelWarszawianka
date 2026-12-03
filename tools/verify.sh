@@ -194,13 +194,16 @@
 # and sway, Pani Gienia's late skill) and 300 seeded games, the tipsy fade and pull, the room's mesh,
 # the door's ring and WEJDŹ pill on the kit with stand-ins. `tapczan-run` (full set only) plays it
 # in the whole game: in, a pint, a self-playing game, out to the tipsy drive.
-# Open Space Grand Prix, the grey box (2026-11-30, critique of chair-race.md): `chairrace` runs
-# game/tools/check_chair_race.gd: the words and the bank's one name (C9), the two tracks (C2), the
-# sim's determinism (C1), the start (C8), the walls (C7), no input (C6), the scripts' laps (C3), races to
-# the end (C4), the four scripted players' win/podium table on 40 seeds (`-- --seeds=100` for the full
-# one), the view's zones and rects (C11), the camera (C13) and the activity on the kit (K), ~80 s; its
-# tuning targets print WARN. `chairs-run` (full set only) plays one race in the whole game with the
-# decent script, its `chairs: race` line.
+# Open Space Grand Prix (2026-11-30 grey box; 2026-12-03 PR 2a "the race", critique-2 of chair-race.md):
+# `chairrace` runs game/tools/check_chair_race.gd's quick run: the words and the bank's one name (C9), the
+# two tracks (C2), the bend table and each brain alone (BT), determinism (C1), the start (C8), the walls
+# (C7), no input (C6), the bands B1 (laps alone), B2 (the ace's skill budget), B3 (never-lift, the
+# wall-rider), B10, two cells of B4 (gentle and ETAT decent, failing 10 points outside), no rubber band
+# (RB), races to the end (C4), the view (C11), the camera (C13) and the activity on the kit with the
+# league ladder (K); races on the worker threads, ~55 s on four cores. The gate for a change to
+# chair_sim.gd or chair_race.json is `-- --full` (four leagues at 100 seeds, every 2a band, ~6 min).
+# `chairs-run` (full set only) plays one race in the whole game with the decent script, its
+# `chairs: race` line.
 # Bokiem na Narodowym, the grey box (2026-11-27, critique-drift.md 4): `drift` runs
 # game/tools/check_drift.gd: the drift model (M), the one-thumb input (I), the score (S) and the bots on
 # Ósemka (B: Q_LINE from the follower bot, the fixed-pulse sweep, hold-only, bank-at-crossovers), no
