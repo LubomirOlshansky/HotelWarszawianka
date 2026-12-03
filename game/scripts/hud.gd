@@ -4834,7 +4834,7 @@ func _draw_target() -> void:
 
 ## The road arrow's turn hint (2026-12-03, Burnout Paradise's): under the metres, ~80 m before the
 ## junction, the next street's name (a second turn close behind adds "potem →"; a roundabout "zjazd 2");
-## name (none for an unnamed road). Gone after the turn and while off the route (target_route.gd).
+## none for an unnamed road. Gone after the turn and while off the route (target_route.gd).
 func _draw_turn_hint(label: Rect2, inside: Rect2) -> void:
 	if not _road_arrow() or (_hint_side == 0 and _hint_exit == 0):
 		return
