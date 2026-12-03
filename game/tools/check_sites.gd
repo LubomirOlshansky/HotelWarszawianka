@@ -49,6 +49,9 @@ const BUDGET := {
 		"palac_blanka": 2250,
 		"pod_strzelcem": 2980,
 		"instytut_pileckiego": 1300,
+		"petyskus": 2350,
+		"reduta_bp": 1450,
+		"puro_hotel": 2200,
 		"rez_symfonia": 2900,
 		"symfonia": 1300,
 		"stacja_dializ": 1450,
@@ -197,6 +200,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or name in ["Pracownia Sztuk Plastycznych", "Urząd Stanu Cywilnego Warszawa Praga-Północ", "Desa Unicum"] \
 				or (name == Landmarks.RPO_NAME and c.distance_to(Landmarks.RPO_AT) < 2.0) \
 				or name in ["Vizja Park", "Intraco Prime", "Rezydencja Foksal", "Restaura Górskiego"] \
+			or name in ["Kamienica Petyskusa", "Reduta Bank Polski", "PURO Warszawa Stare Miasto"] \
 				or name in ["Atelier Residence", "Radisson Collection Hotel"] \
 				or name in ["Kamienica \"Pod Strzelcem\"", "Instytut Pileckiego"] \
 				or (str(bld["kind"]) == "garage" and c.distance_to(Vector2(-2120.31, 391.46)) < 0.25) \
@@ -302,6 +306,20 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(160.32, 1082), Vector2(210.61, 1106.51), Vector2(163.41, 1177.96)]:
 		if marks.replaces(at):
 			problems.append("desa_unicum: the neighbour at %s would be dropped" % at)
+	# Row 61 replaces four LoD2 runs. The Petyskusa run's centre is in its courtyard.
+	for pair: Array in [["petyskus", Vector2(-1109.41, -1048.92)],
+			["reduta_bp", Vector2(-1209.49, -1186.81)], ["puro_hotel", Vector2(-1088.46, -1003.90)],
+			["puro_hotel", Vector2(-1098.59, -1016.68)]]:
+		var at: Vector2 = pair[1]
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at):
+			problems.append("%s: former LoD2 geometry would stay at %s" % [pair[0], at])
+	# Wierzbowa 9, Canaletta 2, the low service part and both Senator runs have their own plots.
+	for pair: Array in [["petyskus", Vector2(-1045.68, -1028.35)], ["puro_hotel", Vector2(-1065.40, -1001.54)],
+			["reduta_bp", Vector2(-1188.90, -1193.53)], ["reduta_bp", Vector2(-1221.39, -1205.97)],
+			["reduta_bp", Vector2(-1259.81, -1234.32)], ["reduta_bp", Vector2(-1177.12, -1216.02)]]:
+		var at: Vector2 = pair[1]
+		if marks.replaces(at):
+			problems.append("%s: a neighbour would be dropped at %s" % [pair[0], at])
 	# Row 51 replaces OSM shells above. Vizja Park keeps the LoD2 range and service yard to its north.
 	for at: Vector2 in [Vector2(-3050.14, -1892.02), Vector2(-3082.02, -1916.31)]:
 		if marks.replaces(at):
@@ -749,6 +767,12 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_pod_strzelcem(s)
 		"instytut_pileckiego":
 			marks._build_instytut_pileckiego(s)
+		"petyskus":
+			marks._build_petyskus(s)
+		"reduta_bp":
+			marks._build_reduta_bp(s)
+		"puro_hotel":
+			marks._build_puro_hotel(s)
 		"rez_symfonia":
 			marks._build_rez_symfonia(s)
 		"symfonia":

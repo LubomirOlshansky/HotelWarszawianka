@@ -198,6 +198,12 @@ const TOWERS := [
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
 const INFO := {
+	"petyskus": ["Kamienica Petyskusa", "Klasycystyczna kamienica z arkadami i zielonym dachem.",
+			"A classicist tenement with a green roof and street arcades."],
+	"reduta_bp": ["Reduta Bank Polski", "Ocalałe skrzydło dawnego banku przy Bielańskiej.",
+			"The surviving wing of the former bank on Bielańska."],
+	"puro_hotel": ["Hotel Piure Stare Miasto", "Hotel z tarasem na dachu przy Canaletta 4.",
+			"A hotel with a roof terrace at Canaletta 4."],
 	"kino_muranow": ["Kino Muranów",
 			"Kino studyjne z 1951 roku. Przed nim fontanna z puttami.",
 			"An arthouse cinema since 1951. A fountain with putti in front."],
@@ -2000,6 +2006,7 @@ func _find_sites() -> void:
 	if bagienski.size() >= 3:
 		_add_site("bagienski", [bagienski])
 		sites[-1]["replaces_photo_front"] = "b12654"
+	_find_plac_teatralny()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2139,6 +2146,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_dom_pod_krolami(s)
 			"palac_blanka":
 				_build_palac_blanka(s)
+			"petyskus":
+				_build_petyskus(s)
+			"reduta_bp":
+				_build_reduta_bp(s)
+			"puro_hotel":
+				_build_puro_hotel(s)
 			"biskupow_krakowskich":
 				_build_biskupow_krakowskich(s)
 			"archiwum_agad":
