@@ -5500,6 +5500,12 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**Warszawa Centralna ground (2026-12-03)**. `tools/centralna_ground.py` runs after the final
+barrier and parked-row passes. It lays asphalt in both car parks and granite along the
+station fronts and at the south stair wells. Map counts rose from 1,520 to 1,526 surfaces,
+11,262 to 11,347 markings, 3,355 to 3,357 symbols and 5,358 to 5,372 lamps (10,716 to
+10,744 coordinate values). `tools/check_map_data.py` records these counts.
+
 **Parked rows thinned in the pinches (city objects plan item 4, step 8b, 2026-11-15)**: `tools/parked_thin.py`
 is a pass on main's centrum.json (TD-25: stamp `parked_thin: 1`, a second run changes nothing; the last
 pass of bake_osm, after object_types; listed in `tools/check_post_passes.py`). On the lane graph's

@@ -7934,14 +7934,14 @@ func is_dry_fountain(p: Array) -> bool:
 	return false
 
 
-## Each surface kind's height over Y_AREA + 0.01, 2 mm apart (Plac Defilad, F 2026-11-09: the
+## Each surface kind's height over Y_AREA + 0.01, in millimetre steps (Plac Defilad, F 2026-11-09: the
 ## flowerbeds' speckled patches flickered behind the museum). All kinds were laid at exactly the
 ## same height, so where a flowerbed, playground or fountain lies inside OSM paving the two were
 ## coplanar and the depth test picked a winner per pixel, a different one every frame. Now a fixed
-## order: paving, then ballast and car park, concrete, granite, building site and playground,
+## order: paving, ballast, concrete, car parks, granite, building sites and playgrounds,
 ## beds and gardens, fountains, the wet film. Stays under the paths (Y_PATH 0.04).
 const SURFACE_LIFT := {
-	"paving": 0.0, "ballast": 0.002, "parking": 0.002, "concrete": 0.004, "granite": 0.006,
+	"paving": 0.0, "ballast": 0.002, "parking": 0.005, "concrete": 0.004, "granite": 0.006,
 	"construction": 0.008, "playground": 0.008, "flowerbed": 0.010, "garden": 0.010,
 	"fountain": 0.012, "wet": 0.014,
 }
@@ -9645,6 +9645,7 @@ func _lowered_kerb(st, hit: Vector2, out: Vector2, wide: float = TACTILE_WIDE) -
 const MARK_STYLE := {
 	"edge": [0.0, 0.2], "lane": [3.0, 0.22], "centre": [0.0, 0.2], "stop": [0.0, 0.5],
 	"bus": [0.0, 0.3], "cycle": [0.0, 0.18], "stripe": [0.0, 0.45],
+	"parking_bay": [0.0, 0.12],
 }
 ## The bus stops' paint (tools/bus_stops.py, 2026-11-07, from street photos at our stops): the
 ## white stop zigzag (P-17) in the kerb lane, a 0.22 m line (the real one is 0.12 m: too thin to read
@@ -9787,6 +9788,13 @@ const CHEVRONS := [
 const BUS_TEXT := [
 	"###..#..#..###", "#..#.#..#.#...", "###..#..#..##.", "#..#.#..#....#", "###...##..###.",
 ]
+const TAXI_TEXT := [
+	"#####..###..#...#.###",
+	"..#...#...#..#.#...#.",
+	"..#...#####...#....#.",
+	"..#...#...#..#.#...#.",
+	"..#...#...#.#...#.###",
+]
 
 
 func _build_symbols(st) -> void:
@@ -9833,6 +9841,8 @@ func _build_symbols(st) -> void:
 						_pixel_shape(st, CHEVRONS, at + fwd * 1.4, fwd, 0.2, 0.2, false)
 			"bus":
 				_pixel_shape(st, BUS_TEXT, at, fwd, 0.19, 0.5, false)
+			"taxi":
+				_pixel_shape(st, TAXI_TEXT, at, fwd, 0.1, 0.22, false)
 	_dk = -1
 	_layer = L_GROUND
 
