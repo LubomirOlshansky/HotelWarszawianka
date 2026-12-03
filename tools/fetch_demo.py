@@ -1,7 +1,7 @@
 """Fetch the raw map data for the Around Warsaw demo area (a data fetch only: nothing is baked).
 
 Usage (from the repository root):
-    python3 -I tools/fetch_demo.py <command> [--out data/raw/demo] [--box S W N E]
+    python3 -I tools/fetch_demo.py <command> [--out data/raw/demo] [--box S W N E] [--dry-run]
 
 Commands, in the order they are meant to be run (small downloads first, the big tree stream last):
     plan        read the OSM export and write corridors.json: the bridge, viaduct and tunnel-portal
@@ -13,7 +13,10 @@ Commands, in the order they are meant to be run (small downloads first, the big 
     nmt10       D3: GUGiK 10 m elevation grid (GetHByPointList), terrain_10m.json
     nmt1box     loop 3d-1: the 1 m bare earth (NMT) of the whole bake box, gugik/nmt1_box/
     nmt1north   map north: the same for the box's north extension (bake_osm.BBOX_NORTH), gugik/nmt1_north/
+    nmt1corner  the 1 m bare-earth model for the north-east corner, gugik/nmt1_corner/
     nmptsites   map north: the 0.5 m surface model over Arkadia, Forest and Rondo Radosława, gugik/nmpt05_sites/
+    nmptcorner  the 0.5 m surface model over three north-east sites, gugik/nmpt05_corner/
+    ring        the north backdrop test strip: OSM, LoD2, trees, 1 m NMT and ortho under ring/
     sheets      LoD2: unpack the extra 1:5000 sheets the box needs from the Warsaw package on disk
     trees       D6: stream the GUGiK 3D-tree package, keep only the 1:2500 sheets the box needs
     check       re-run the checks of every finished stage and write meta/*.json
@@ -31,7 +34,9 @@ tools/bake_osm.py. This script does not import bake_osm and does not change its 
 import argparse
 import array
 import collections
+import contextlib
 import datetime
+import glob
 import json
 import math
 import os
@@ -40,6 +45,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -55,6 +61,7 @@ from pl1992 import from_pl1992, to_pl1992  # noqa: E402
 # The demo box (south, west, north, east), WGS84 degrees: docs/DEMO.md 2.1 with the south edge at
 # 52.2065 (the user's choice of 2026-10-28).
 DEMO_BOX = (52.2065, 20.9780, 52.2595, 21.0560)
+RING_NORTH_TEST = (52.2591, 20.9780, 52.2609, 21.0200)   # ~200 m past the north edge, from the map's west edge to past the test piece's east seam (x -450 = lon 21.0174)
 LAT0, LON0 = 52.2340, 21.0240
 M_PER_DEG_LAT = 110574.0
 M_PER_DEG_LON = 111320.0 * math.cos(math.radians(LAT0))
@@ -70,6 +77,7 @@ NMT_WCS = "https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WCS/Digital
 NMPT_COVERAGE = "DSM_PL-EVRF2007-NH"
 NMT_COVERAGE = "DTM_PL-EVRF2007-NH"
 TREES_ZIP = "https://opendata.geoportal.gov.pl/InneDane/Drzewa3D/LOD1/2023/14/1465.zip"
+LOD2_ZIP = "integracja.gugik.gov.pl/Budynki3D/pobierz.php?plik=powiaty/1465_gml.zip"
 # Both WCS grids share these cell edges (from DescribeCoverage): upper-left corner in EPSG:2180.
 WCS_EDGE_E = 160828.34326572
 WCS_EDGE_N = 796521.669409553
@@ -120,6 +128,10 @@ def human(n):
         n /= 1024.0
 
 
+def planned_size(path):
+    return f"{human(os.path.getsize(path))} on disk" if os.path.exists(path) else "bytes unknown until fetched"
+
+
 def meta_update(out, stage, **fields):
     path = os.path.join(out, "meta", stage + ".json")
     meta = read_json(path, {})
@@ -127,6 +139,11 @@ def meta_update(out, stage, **fields):
     meta["updated"] = today()
     write_json(path, meta, indent=1)
     return meta
+
+
+def append_manifest(out, lines):
+    with open(os.path.join(out, "MANIFEST.md"), "a", encoding="utf-8") as fh:
+        fh.write("\n".join(lines))
 
 
 # ---------------------------------------------------------------- HTTP
@@ -248,10 +265,29 @@ def osm_check_body(body):
 
 
 def cmd_osm(a):
+    return fetch_osm(a)
+
+
+def fetch_osm(a, filename="osm_demo.json", *, ring=False):
     out = a.out
     osm_dir = os.path.join(out, "osm")
-    os.makedirs(osm_dir, exist_ok=True)
     tiles = split_box(a.box, 3, 3)
+    if ring and a.dry_run:
+        log(f"OSM: {len(tiles)} tiles over {box_area_km2(a.box):.3f} km2 -> {os.path.join(osm_dir, filename)}")
+        for name, s, w, n, e in tiles:
+            path = os.path.join(osm_dir, f"tile_{name}.json")
+            log(f"  {name}: {box_area_km2((s, w, n, e)):.3f} km2, {planned_size(path)};"
+                f" POST {OVERPASS} data={osm_query(s, w, n, e)}")
+        return 0
+    os.makedirs(osm_dir, exist_ok=True)
+    merged = os.path.join(osm_dir, filename)
+    if ring and os.path.exists(merged):
+        log(f"OSM: {merged} on disk ({human(os.path.getsize(merged))})")
+        meta = read_json(os.path.join(out, "meta", "osm.json"), {})
+        if meta.get("box") != list(a.box):
+            osm_checks(out, a.box, filename=filename)
+            meta_update(out, "osm", merged=os.path.relpath(merged, out), size=os.path.getsize(merged))
+        return 0
     tries_path = os.path.join(osm_dir, "tries.json")
     tries = read_json(tries_path, {})
     log(f"OSM: {len(tiles)} tiles of the box {a.box}")
@@ -263,7 +299,9 @@ def cmd_osm(a):
         if os.path.exists(path):
             log(f"tile {name}: done already ({human(os.path.getsize(path))})")
             continue
-        query = f"[out:json][timeout:300];nwr({s:.6f},{w:.6f},{n:.6f},{e:.6f});(._;>;);out body;"
+        if ring and tries.get(name, 0) >= MAX_OSM_TRIES:
+            tries[name] = 0
+        query = osm_query(s, w, n, e)
         while tries.get(name, 0) < MAX_OSM_TRIES:
             if time.time() - started > a.max_wait_min * 60:
                 log("OSM: the wait budget is used up; stopping (re-run to continue)")
@@ -296,12 +334,16 @@ def cmd_osm(a):
         log("OSM: missing tiles:", ", ".join(missing))
         meta_update(out, "osm", missing_tiles=missing, tries=tries)
         return 1
-    merge_osm(out, a.box, tiles)
+    merge_osm(out, a.box, tiles, filename)
     return 0
 
 
-def merge_osm(out, box, tiles):
-    """Merge the tile exports by element type + id into osm_demo.json (the shape of osm_wide.json)."""
+def osm_query(s, w, n, e):
+    return f"[out:json][timeout:300];nwr({s:.6f},{w:.6f},{n:.6f},{e:.6f});(._;>;);out body;"
+
+
+def merge_osm(out, box, tiles, filename="osm_demo.json"):
+    """Merge the tile exports by element type + id (the shape of osm_wide.json)."""
     osm_dir = os.path.join(out, "osm")
     by_type = {"node": {}, "way": {}, "relation": {}}
     raw_total = 0
@@ -324,7 +366,7 @@ def merge_osm(out, box, tiles):
             elif old != el:
                 conflicts += 1
         del doc
-    merged_path = os.path.join(osm_dir, "osm_demo.json")
+    merged_path = os.path.join(osm_dir, filename)
     tmp = merged_path + ".part"
     with open(tmp, "w", encoding="utf-8") as f:
         head = {
@@ -372,9 +414,9 @@ SPOTS = [
 ]
 
 
-def osm_checks(out, box, by_type=None):
+def osm_checks(out, box, by_type=None, *, filename="osm_demo.json"):
     if by_type is None:
-        path = os.path.join(out, "osm", "osm_demo.json")
+        path = os.path.join(out, "osm", filename)
         with open(path, encoding="utf-8") as f:
             doc = json.load(f)
         by_type = {"node": {}, "way": {}, "relation": {}}
@@ -605,9 +647,14 @@ def ortho_grid(box):
 
 
 def cmd_ortho(a):
+    return fetch_ortho(a)
+
+
+def fetch_ortho(a, sub="ortho", *, ring=False):
     out = a.out
-    ortho_dir = os.path.join(out, "gugik", "ortho")
-    os.makedirs(ortho_dir, exist_ok=True)
+    ortho_dir = os.path.join(out, "gugik", sub)
+    if not (ring and a.dry_run):
+        os.makedirs(ortho_dir, exist_ok=True)
     width, height = ortho_grid(a.box)
     tiles = split_box(a.box, 2, 2)
     log(f"ortho: 4 tiles of {width} x {height} px at {ORTHO_M_PER_PX} m/px")
@@ -616,6 +663,9 @@ def cmd_ortho(a):
         path = os.path.join(ortho_dir, f"ortho_{name}.png")
         url = (f"{ORTHO_WMS}?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=Raster&STYLES="
                f"&SRS=EPSG:4326&BBOX={w},{s},{e},{n}&WIDTH={width}&HEIGHT={height}&FORMAT=image/png")
+        if ring and a.dry_run:
+            log(f"  {path}: {width} x {height} px, {planned_size(path)}; {url}")
+            continue
         if not os.path.exists(path):
             t0 = time.time()
 
@@ -635,16 +685,18 @@ def cmd_ortho(a):
             log(f"ortho {name}: done already")
         index.append({"tile": name, "file": f"ortho_{name}.png", "bbox": [s, w, n, e], "width": width,
                       "height": height, "size": os.path.getsize(path)})
+    if ring and a.dry_run:
+        return 0
     write_json(os.path.join(ortho_dir, "ortho_tiles.json"),
                {"box": list(a.box), "m_per_px": ORTHO_M_PER_PX, "srs": "EPSG:4326", "tiles": index})
     meta_update(out, "ortho", source=ORTHO_WMS, layer="Raster", format="image/png", tiles=index,
                 m_per_px=ORTHO_M_PER_PX, box=list(a.box))
-    ortho_checks(out, a.box)
+    ortho_checks(out, a.box, sub)
     return 0
 
 
-def ortho_checks(out, box):
-    ortho_dir = os.path.join(out, "gugik", "ortho")
+def ortho_checks(out, box, sub="ortho"):
+    ortho_dir = os.path.join(out, "gugik", sub)
     index = read_json(os.path.join(ortho_dir, "ortho_tiles.json"))
     if not index:
         return
@@ -668,12 +720,16 @@ def ortho_checks(out, box):
     seams = {}
     south, north = tiles["r0c0"][3], tiles["r1c0"][3]
     seams["horizontal_seam_west"] = round(line_diff(north[-1], south[0]), 2)
-    seams["inside_line_to_line"] = round(line_diff(south[100], south[101]), 2)
+    row = min(100, len(south) - 2)
+    if row >= 0:
+        seams["inside_line_to_line"] = round(line_diff(south[row], south[row + 1]), 2)
     west, east = tiles["r0c0"][3], tiles["r0c1"][3]
     col_w = bytes(r[-1] for r in west)
     col_e = bytes(r[0] for r in east)
     seams["vertical_seam_south"] = round(line_diff(col_w, col_e), 2)
-    seams["inside_col_to_col"] = round(line_diff(bytes(r[100] for r in west), bytes(r[101] for r in west)), 2)
+    col = min(100, len(west[0]) - 2)
+    if col >= 0:
+        seams["inside_col_to_col"] = round(line_diff(bytes(r[col] for r in west), bytes(r[col + 1] for r in west)), 2)
     alignment = ortho_alignment(tiles)
     log("  ortho seams", seams, "alignment vs today's photo", alignment)
     meta_update(out, "ortho", tile_stats=results, seams=seams, alignment=alignment)
@@ -956,11 +1012,12 @@ def parse_to_end(path, local_tag):
 
 
 def cmd_sheets(a):
-    out = a.out
-    dest = os.path.join(out, "gugik", "sheets")
-    os.makedirs(dest, exist_ok=True)
-    s, w, n, e = a.box
-    res = subprocess.run([sys.executable, "-I", os.path.join(TOOLS, "find_sheets.py"), a.zip, TOOLS,
+    return fetch_sheets(a)
+
+
+def lod2_members(archive, box):
+    s, w, n, e = box
+    res = subprocess.run([sys.executable, "-I", "-B", os.path.join(TOOLS, "find_sheets.py"), archive, TOOLS,
                           str(s), str(w), str(n), str(e)], capture_output=True, text=True)
     if res.returncode != 0:
         raise SystemExit("find_sheets.py failed: " + res.stderr[-400:])
@@ -969,33 +1026,87 @@ def cmd_sheets(a):
         m = re.match(r"(\S*?(1465_(N-34-[\w-]+))\.gml)\s+(\d+)", line)
         if m:
             listed[m.group(3)] = (m.group(1), int(m.group(4)))
+    return listed
+
+
+def existing_sheet(fname, folders):
+    return next((path for folder in folders if os.path.isfile(path := os.path.join(folder, fname))), None)
+
+
+def link_sheet(source, target):
+    try:
+        os.symlink(os.path.abspath(source), target)
+    except FileExistsError:
+        pass
+
+
+def fetch_sheets(a, *, reuse=None):
+    out = a.out
+    dest = os.path.join(out, "gugik", "sheets")
+    ring = reuse is not None
+    if not (ring and a.dry_run):
+        os.makedirs(dest, exist_ok=True)
     graticule = set(sheets_for_box(a.box, 5000))
-    log(f"sheets: find_sheets.py lists {len(listed)}; the graticule says {len(graticule)}")
-    log("  only in find_sheets:", sorted(set(listed) - graticule), " only in graticule:", sorted(graticule - set(listed)))
+    archive_available = not ring or os.path.isfile(a.zip)
+    if archive_available:
+        listed = lod2_members(a.zip, a.box)
+        log(f"sheets: find_sheets.py lists {len(listed)}; the graticule says {len(graticule)}")
+        log("  only in find_sheets:", sorted(set(listed) - graticule), " only in graticule:", sorted(graticule - set(listed)))
+    else:
+        previous = read_json(os.path.join(out, "meta", "sheets.json"), {})
+        names = [row["sheet"] for row in previous.get("sheets", [])] if previous.get("box") == list(a.box) else graticule
+        listed = {name: (None, None) for name in names}
+    if ring and a.dry_run:
+        log(f"LoD2: {len(listed)} sheets at 1:5000 -> {dest}; local ZIP {a.zip} (https://{LOD2_ZIP})")
+        if not archive_available:
+            log("  ZIP absent; planning from the graticule or an earlier sheet inventory")
+        for name, (_, size) in sorted(listed.items()):
+            fname = f"1465_{name}.gml"
+            path = existing_sheet(fname, (dest, *reuse))
+            size_note = planned_size(path) if path else human(size) if size is not None else "bytes unknown without ZIP"
+            log(f"  {fname}: {size_note}")
+        return 0
     existing = {f for f in os.listdir(a.existing_sheets)} if os.path.isdir(a.existing_sheets) else set()
-    z = zipfile.ZipFile(a.zip)
     rows = []
-    for name in sorted(listed):
-        member, size = listed[name]
-        fname = f"1465_{name}.gml"
-        where = "today's sheets (data/raw/gugik/sheets)" if fname in existing else "demo/gugik/sheets"
-        target = os.path.join(dest, fname)
-        if fname not in existing and not os.path.exists(target):
-            with z.open(member) as src, open(target + ".part", "wb") as dst:
-                shutil.copyfileobj(src, dst, 1 << 20)  # zipfile checks the CRC at the end
-            os.replace(target + ".part", target)
-            log(f"sheets: unpacked {fname} ({human(size)})")
-        path = target if fname not in existing else os.path.join(a.existing_sheets, fname)
-        head = open(path, encoding="utf-8").read(6000)
-        lo = re.search(r"<gml:lowerCorner[^>]*>([^<]+)<", head)
-        hi = re.search(r"<gml:upperCorner[^>]*>([^<]+)<", head)
-        rows.append({"sheet": name, "file": fname, "where": where, "size": os.path.getsize(path),
-                     "in_graticule": name in graticule,
-                     "envelope_e_n": [lo.group(1).split()[:2], hi.group(1).split()[:2]] if lo and hi else None,
-                     "buildings": count_in_file(path, b"<bldg:Building "), "closed": gml_tail_ok(path)})
-        log("  ", rows[-1])
-    meta_update(out, "sheets", source="integracja.gugik.gov.pl/Budynki3D/pobierz.php?plik=powiaty/1465_gml.zip "
-                "(on disk: data/raw/gugik/1465_gml.zip)", sheets=rows, box=list(a.box),
+    with zipfile.ZipFile(a.zip) if archive_available else contextlib.nullcontext() as z:
+        for name, (member, size) in sorted(listed.items()):
+            fname = f"1465_{name}.gml"
+            target = os.path.join(dest, fname)
+            if ring:
+                where, path = "ring/gugik/sheets", target
+                source = existing_sheet(fname, reuse)
+                if source and not os.path.exists(target):
+                    link_sheet(source, target)
+            elif fname in existing:
+                where, path = "today's sheets (data/raw/gugik/sheets)", os.path.join(a.existing_sheets, fname)
+            else:
+                where, path = "demo/gugik/sheets", target
+            if path == target and not os.path.exists(path):
+                if z is None:
+                    raise SystemExit(f"sheets: {fname} is missing; supply the Warsaw LoD2 archive with --zip")
+                if ring:
+                    with z.open(member) as src, tempfile.NamedTemporaryFile(dir=dest) as dst:
+                        shutil.copyfileobj(src, dst, 1 << 20)
+                        dst.flush()
+                        try:
+                            os.link(dst.name, target)
+                        except FileExistsError:
+                            pass
+                else:
+                    with z.open(member) as src, open(target + ".part", "wb") as dst:
+                        shutil.copyfileobj(src, dst, 1 << 20)  # zipfile checks the CRC at the end
+                    os.replace(target + ".part", target)
+                log(f"sheets: unpacked {fname} ({human(size)})")
+            head = open(path, encoding="utf-8").read(6000)
+            lo = re.search(r"<gml:lowerCorner[^>]*>([^<]+)<", head)
+            hi = re.search(r"<gml:upperCorner[^>]*>([^<]+)<", head)
+            rows.append({"sheet": name, "file": fname, "where": where, "size": os.path.getsize(path),
+                         "in_graticule": name in graticule,
+                         "envelope_e_n": [lo.group(1).split()[:2], hi.group(1).split()[:2]] if lo and hi else None,
+                         "buildings": count_in_file(path, b"<bldg:Building "), "closed": gml_tail_ok(path)})
+            log("  ", rows[-1])
+    local_zip = a.zip if ring else "data/raw/gugik/1465_gml.zip"
+    meta_update(out, "sheets", source=f"{LOD2_ZIP} (on disk: {local_zip})", sheets=rows, box=list(a.box),
                 find_sheets_only=sorted(set(listed) - graticule),
                 graticule_only=sorted(graticule - set(listed)))
     return 0
@@ -1046,9 +1157,25 @@ def stream_trees(stage, members, tar_log):
 
 
 def cmd_trees(a):
+    return fetch_trees(a)
+
+
+def fetch_trees(a, *, reuse=None):
     out = a.out
     trees_dir = a.trees_dir
+    ring = reuse is not None
     needed = [f"1465_{n}.gml" for n in sheets_for_box(a.box, 2500)]
+    if ring:
+        sources = {f: existing_sheet(f, (trees_dir, *reuse)) for f in needed}
+        if a.dry_run:
+            log(f"trees: {len(needed)} sheets at 1:2500 -> {trees_dir}; stream from 8.6 GB ZIP {TREES_ZIP}")
+            for f, path in sources.items():
+                log(f"  {f}: {planned_size(path) if path else 'sheet and stream bytes unknown until fetched'}")
+            return 0
+        os.makedirs(trees_dir, exist_ok=True)
+        for f, path in sources.items():
+            if path and not os.path.exists(os.path.join(trees_dir, f)):
+                link_sheet(path, os.path.join(trees_dir, f))
     have = {f for f in os.listdir(trees_dir) if f.endswith(".gml")} if os.path.isdir(trees_dir) else set()
     todo = [f for f in needed if f not in have]
     log(f"trees: the box needs {len(needed)} sheets at 1:2500; {len(have & set(needed))} are on disk, "
@@ -1077,28 +1204,45 @@ def cmd_trees(a):
     log("trees: HEAD:", " | ".join(l.strip() for l in status.stdout.splitlines()
                                    if l.lower().startswith(("http", "content-length", "accept-ranges", "last-modified"))))
     stage = os.path.join(out, "gugik", "trees_stage")
-    while todo and len(attempts["attempts"]) < a.max_attempts:
+    attempt_limit = a.max_attempts + (len(attempts["attempts"]) if ring else 0)
+    while todo and len(attempts["attempts"]) < attempt_limit:
         n_try = len(attempts["attempts"]) + 1
-        log(f"trees: attempt {n_try} of {a.max_attempts} for {len(todo)} sheets")
-        shutil.rmtree(stage, ignore_errors=True)
+        log(f"trees: attempt {n_try} of {attempt_limit} for {len(todo)} sheets")
         t0 = time.time()
-        total, ok = stream_trees(stage, [f"1465/{f}" for f in todo], os.path.join(out, "gugik", "trees_stream.log"))
         moved, bad = [], []
-        for dp, _, fs in os.walk(stage):
-            for f in sorted(fs):
-                src = os.path.join(dp, f)
-                if f in todo and gml_tail_ok(src) and not os.path.exists(os.path.join(trees_dir, f)):
-                    os.rename(src, os.path.join(trees_dir, f))  # only ever added, never replacing
+        staging = (tempfile.TemporaryDirectory(prefix="trees_stage_", dir=os.path.dirname(stage))
+                   if ring else contextlib.nullcontext(stage))
+        with staging as directory:
+            if not ring:
+                shutil.rmtree(directory, ignore_errors=True)
+            total, ok = stream_trees(directory, [f"1465/{f}" for f in todo],
+                                     os.path.join(out, "gugik", "trees_stream.log"))
+            for dp, _, fs in os.walk(directory):
+                for f in sorted(fs):
+                    src = os.path.join(dp, f)
+                    target = os.path.join(trees_dir, f)
+                    if f not in todo or not gml_tail_ok(src) or os.path.exists(target):
+                        bad.append(f)
+                        continue
+                    if ring:
+                        try:
+                            os.link(src, target)
+                        except FileExistsError:
+                            continue
+                    else:
+                        os.rename(src, target)  # only ever added, never replacing
                     moved.append(f)
-                else:
-                    bad.append(f)
-        shutil.rmtree(stage, ignore_errors=True)
-        todo = [f for f in todo if f not in moved]
+            if not ring:
+                shutil.rmtree(directory, ignore_errors=True)
+        if ring:
+            todo = [f for f in todo if not os.path.exists(os.path.join(trees_dir, f))]
+        else:
+            todo = [f for f in todo if f not in moved]
         attempts["attempts"].append({"date": today(), "seconds": round(time.time() - t0), "bytes_streamed": total,
                                      "bsdtar_ok": ok, "sheets_added": moved, "discarded_partial": bad})
         write_json(attempts_path, attempts, indent=1)
         log(f"trees: attempt {n_try}: {len(moved)} sheets added, {len(todo)} still missing")
-        if todo and len(attempts["attempts"]) < a.max_attempts:
+        if todo and len(attempts["attempts"]) < attempt_limit:
             time.sleep(60)
     trees_checks(out, a)
     if todo:
@@ -1460,11 +1604,22 @@ def read_geotiff_f32(path):
     return ncols, nrows, tie[3], tie[4], cell, vals
 
 
-def wcs_window(base, coverage, win, cell, label):
+def wcs_url(base, coverage, win):
     e0, n0, e1, n1 = win
     query = urllib.parse.urlencode([("SERVICE", "WCS"), ("VERSION", "2.0.1"), ("REQUEST", "GetCoverage"),
                                     ("COVERAGEID", coverage), ("FORMAT", "image/x-aaigrid"),
                                     ("SUBSET", f"x({e0},{e1})"), ("SUBSET", f"y({n0},{n1})")])
+    return f"{base}?{query}"
+
+
+def log_wcs_plan(path, base, coverage, win, cell):
+    e0, n0, e1, n1 = win
+    cols, rows = round((e1 - e0) / cell), round((n1 - n0) / cell)
+    log(f"  {path}: {cols} x {rows} px, ~{human(cols * rows * 4)} float32; {wcs_url(base, coverage, win)}")
+
+
+def wcs_window(base, coverage, win, cell, label):
+    e0, n0, e1, n1 = win
     want = (round((e1 - e0) / cell), round((n1 - n0) / cell))
 
     def valid(body, headers):
@@ -1472,7 +1627,7 @@ def wcs_window(base, coverage, win, cell, label):
             return "no grid: " + body[:200].decode("utf-8", "replace")
         return None
 
-    body = get_retry(f"{base}?{query}", label, timeout=600, validate=valid, waits=(10, 30, 90))
+    body = get_retry(wcs_url(base, coverage, win), label, timeout=600, validate=valid, waits=(10, 30, 90))
     ncols, nrows, xll, yll, csz, vals = parse_aaigrid(body)
     if (ncols, nrows) != want or abs(csz - cell) > 1e-9 or abs(xll - e0) > 1e-3 or abs(yll - n0) > 1e-3:
         raise FetchError(f"{label}: got {ncols} x {nrows} at {xll},{yll} cell {csz}; wanted {want} at {e0},{n0}")
@@ -1524,6 +1679,7 @@ NMT1_MAX_MB = 250.0
 # extension (bake_osm.BBOX_NORTH: Rondo Radosława, Arkadia, Forest, Andersa to Dworzec Gdański),
 # into gugik/nmt1_north/; tools/prepare_demo.py reads both folders as one mosaic.
 NMT1_NORTH = (52.2525, 20.9780, 52.2591, 20.99897)
+NMT1_CORNER = (52.2525, 20.99897, 52.2591, 21.0560)
 
 
 def cmd_nmt1box(a):
@@ -1536,6 +1692,11 @@ def cmd_nmt1north(a):
                       "(free download, pre-approved; map north)")
 
 
+def cmd_nmt1corner(a):
+    return nmt1_tiles(a, NMT1_CORNER, "nmt1_corner", "nmt1corner", "1 m bare earth for the north-east corner (",
+                      "(GUGiK open data)")
+
+
 # Map north (2026-10-31, free download, pre-approved): the 0.5 m surface model (NMPT) over the
 # extension's landmark sites, for their heights (the landmarks lane's hand-over, docs/DEMO.md 2.2):
 # (name, x0, z0, x1, z1 in map metres), into gugik/nmpt05_sites/<name>.tif.
@@ -1545,40 +1706,88 @@ NMPT_SITES = [
     ("rondo_radoslawa", -2900.0, -2360.0, -2765.0, -2225.0),
 ]
 
+# The same map-metre coordinates as NMPT_SITES, from the WGS84 north-east site boxes.
+NMPT_CORNER_SITES = [
+    (name, *project(n, w), *project(s, e))
+    for name, s, w, n, e in (
+        ("escarpment_fontann", 52.2525, 21.0060, 52.2575, 21.0170),
+        ("wislostrada_north", 52.2525, 21.0100, 52.2591, 21.0200),
+        ("wilenski_embankment", 52.2525, 21.0300, 52.2580, 21.0470),
+    )
+]
+
 
 def cmd_nmptsites(a):
-    folder = os.path.join(a.out, "gugik", "nmpt05_sites")
-    os.makedirs(folder, exist_ok=True)
+    return nmpt_sites(a, NMPT_SITES, "nmpt05_sites", "nmptsites",
+                      "0.5 m surface model over the north extension's landmark sites (map north, ",
+                      ": the heights in docs/DEMO.md 2.2's hand-over for the landmarks lane.")
+
+
+def cmd_nmptcorner(a):
+    return nmpt_sites(a, NMPT_CORNER_SITES, "nmpt05_corner", "nmptcorner",
+                      "0.5 m surface model over the north-east corner sites (", ".")
+
+
+def grid_windows(bounds, nx, ny):
+    e0, n0, e1, n1 = bounds
+    for j in range(ny):
+        for i in range(nx):
+            yield j, i, snap_window(e0 + i * (e1 - e0) / nx, n0 + j * (n1 - n0) / ny,
+                                    e0 + (i + 1) * (e1 - e0) / nx, n0 + (j + 1) * (n1 - n0) / ny)
+
+
+def split_nmpt_window(win):
+    """Split a snapped window on its existing cell grid, under the WCS size cap."""
+    e0, n0, e1, n1 = win
+    width, height = round(e1 - e0), round(n1 - n0)
+    nx, ny = math.ceil(width / MAX_WINDOW_M), math.ceil(height / MAX_WINDOW_M)
+    east = [round(e0 + round(width * i / nx), 4) for i in range(nx + 1)]
+    north = [round(n0 + round(height * j / ny), 4) for j in range(ny + 1)]
+    return [[w, s, e, n] for s, n in zip(north, north[1:]) for w, e in zip(east, east[1:])]
+
+
+def nmpt_sites(a, sites, sub, stage, title, purpose):
+    folder = os.path.join(a.out, "gugik", sub)
+    if not a.dry_run or stage == "nmptsites":
+        os.makedirs(folder, exist_ok=True)
     done, t_all = [], time.time()
-    for name, x0, z0, x1, z1 in NMPT_SITES:
+    jobs = []
+    for name, x0, z0, x1, z1 in sites:
         corners = [to_en(*unproject(x, z)) for x in (x0, x1) for z in (z0, z1)]
         win = snap_window(min(c[0] for c in corners), min(c[1] for c in corners),
                           max(c[0] for c in corners), max(c[1] for c in corners))
+        tiles = split_nmpt_window(win)
+        jobs.extend((name if len(tiles) == 1 else f"{name}_{i:02d}", tile) for i, tile in enumerate(tiles, 1))
+    if a.dry_run and stage == "nmptcorner":
+        log(f"{stage}: {len(jobs)} windows at 0.5 m over {len(sites)} sites")
+    for name, win in jobs:
         path = os.path.join(folder, name + ".tif")
         if a.dry_run:
-            log(f"nmptsites {name}: window {win}")
+            if stage == "nmptsites":
+                log(f"{stage} {name}: window {win}")
+            else:
+                log_wcs_plan(path, NMPT_WCS, NMPT_COVERAGE, win, 0.5)
             continue
         if not os.path.exists(path):
             t0 = time.time()
-            ncols, nrows, e_ul, n_ul, csz, vals = wcs_window(NMPT_WCS, NMPT_COVERAGE, win, 0.5, f"nmptsites {name}")
+            ncols, nrows, e_ul, n_ul, csz, vals = wcs_window(NMPT_WCS, NMPT_COVERAGE, win, 0.5, f"{stage} {name}")
             write_geotiff_f32(path, ncols, nrows, e_ul, n_ul, csz, vals)
-            log(f"nmptsites {name}: {ncols}x{nrows} {human(os.path.getsize(path))} in {time.time() - t0:.0f} s")
+            log(f"{stage} {name}: {ncols}x{nrows} {human(os.path.getsize(path))} in {time.time() - t0:.0f} s")
             time.sleep(1)
-        done.append({"file": f"gugik/nmpt05_sites/{name}.tif", "window_en": win, "size": os.path.getsize(path)})
+        done.append({"file": f"gugik/{sub}/{name}.tif", "window_en": win, "size": os.path.getsize(path)})
     if a.dry_run:
         return 0
     total = sum(d["size"] for d in done)
-    meta_update(a.out, "nmptsites", tiles=done, bytes=total,
+    meta_update(a.out, stage, tiles=done, bytes=total,
                 source=NMPT_WCS + "?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=" + NMPT_COVERAGE,
                 format="Arc/Info ASCII Grid from the WCS (image/x-aaigrid), stored as float32 GeoTIFF, EPSG:2180, EVRF2007")
-    lines = ["", "## 0.5 m surface model over the north extension's landmark sites (map north, " + today() + ")", "",
-             f"`gugik/nmpt05_sites/<site>.tif`: {len(done)} windows ({', '.join(n for n, *_ in NMPT_SITES)}), {human(total)}, "
+    lines = ["", "## " + title + today() + ")", "",
+             f"`gugik/{sub}/<site>.tif`: {len(done)} windows ({', '.join(n for n, *_ in sites)}), {human(total)}, "
              f"GUGiK NMPT WCS `{NMPT_COVERAGE}` (EVRF2007), 0.5 m cells, float32 GeoTIFF EPSG:2180; licence as D2-D5 "
-             f"(GUGiK open data, free use). Fetched by `tools/fetch_demo.py nmptsites` (free download, pre-approved) in "
-             f"{time.time() - t_all:.0f} s: the heights in docs/DEMO.md 2.2's hand-over for the landmarks lane.", ""]
-    with open(os.path.join(a.out, "MANIFEST.md"), "a", encoding="utf-8") as fh:
-        fh.write("\n".join(lines))
-    log(f"nmptsites: {len(done)} windows, {human(total)}")
+             f"(GUGiK open data, free use). Fetched by `tools/fetch_demo.py {stage}` (free download, pre-approved) in "
+             f"{time.time() - t_all:.0f} s{purpose}", ""]
+    append_manifest(a.out, lines)
+    log(f"{stage}: {len(done)} windows, {human(total)}")
     return 0
 
 
@@ -1589,38 +1798,92 @@ def nmt1_tiles(a, box, sub, stage, title, why):
     n0, n1 = min(c[1] for c in corners) - 20, max(c[1] for c in corners) + 20
     nx, ny = math.ceil((e1 - e0) / NMT1_TILE), math.ceil((n1 - n0) / NMT1_TILE)
     folder = os.path.join(out, "gugik", sub)
-    os.makedirs(folder, exist_ok=True)
+    legacy = stage in ("nmt1box", "nmt1north")
+    if not a.dry_run or legacy:
+        os.makedirs(folder, exist_ok=True)
     est = (e1 - e0) * (n1 - n0) * 4 / 1e6
     log(f"{stage}: {nx} x {ny} tiles over {(e1 - e0) / 1000:.2f} x {(n1 - n0) / 1000:.2f} km, ~{est:.0f} MB as float32")
     if est > NMT1_MAX_MB:
         raise SystemExit(f"{stage}: {est:.0f} MB is over {NMT1_MAX_MB:.0f} MB: stopped")
     if a.dry_run:
+        if not legacy:
+            for j, i, win in grid_windows((e0, n0, e1, n1), nx, ny):
+                log_wcs_plan(os.path.join(folder, f"r{j}c{i}.tif"), NMT_WCS, NMT_COVERAGE, win, 1.0)
         return 0
     t_all, done = time.time(), []
-    for j in range(ny):
-        for i in range(nx):
-            path = os.path.join(folder, f"r{j}c{i}.tif")
-            win = snap_window(e0 + i * (e1 - e0) / nx, n0 + j * (n1 - n0) / ny,
-                              e0 + (i + 1) * (e1 - e0) / nx, n0 + (j + 1) * (n1 - n0) / ny)
-            if not os.path.exists(path):
-                t0 = time.time()
-                ncols, nrows, e_ul, n_ul, csz, vals = wcs_window(NMT_WCS, NMT_COVERAGE, win, 1.0, f"{stage} r{j}c{i}")
-                write_geotiff_f32(path, ncols, nrows, e_ul, n_ul, csz, vals)
-                log(f"{stage} r{j}c{i}: {ncols}x{nrows} {human(os.path.getsize(path))} in {time.time() - t0:.0f} s")
-                time.sleep(1)
-            done.append({"file": f"gugik/{sub}/r{j}c{i}.tif", "window_en": win, "size": os.path.getsize(path)})
+    for j, i, win in grid_windows((e0, n0, e1, n1), nx, ny):
+        path = os.path.join(folder, f"r{j}c{i}.tif")
+        if not os.path.exists(path):
+            t0 = time.time()
+            ncols, nrows, e_ul, n_ul, csz, vals = wcs_window(NMT_WCS, NMT_COVERAGE, win, 1.0, f"{stage} r{j}c{i}")
+            write_geotiff_f32(path, ncols, nrows, e_ul, n_ul, csz, vals)
+            log(f"{stage} r{j}c{i}: {ncols}x{nrows} {human(os.path.getsize(path))} in {time.time() - t0:.0f} s")
+            time.sleep(1)
+        done.append({"file": f"gugik/{sub}/r{j}c{i}.tif", "window_en": win, "size": os.path.getsize(path)})
     total = sum(d["size"] for d in done)
     meta_update(out, stage, box=list(box), tiles=done, bytes=total,
                 source=NMT_WCS + "?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=" + NMT_COVERAGE,
                 format="Arc/Info ASCII Grid from the WCS (image/x-aaigrid), stored as float32 GeoTIFF, EPSG:2180, EVRF2007")
+    # Keep the legacy manifest text for existing consumers.
+    command = "{stage}" if legacy else "ring" if stage == "nmt1_ring_north" else stage
+    purpose = (" `tools/prepare_demo.py` builds the bake's terrain from it." if stage != "nmt1_ring_north" else "")
     lines = ["", "## " + title + today() + ")", "",
              f"`gugik/{sub}/r<row>c<col>.tif`: {len(done)} tiles, {human(total)}, the box S {box[0]} W {box[1]} N {box[2]} "
              f"E {box[3]} (+20 m), GUGiK NMT WCS `{NMT_COVERAGE}` (EVRF2007), 1 m cells on the official cell edges, float32 "
-             "GeoTIFF EPSG:2180; licence as D2-D5 (GUGiK open data, free use). Fetched by `tools/fetch_demo.py {stage}` "
-             f"{why} in {time.time() - t_all:.0f} s. `tools/prepare_demo.py` builds the bake's terrain from it.", ""]
-    with open(os.path.join(out, "MANIFEST.md"), "a", encoding="utf-8") as fh:
-        fh.write("\n".join(lines))
+             f"GeoTIFF EPSG:2180; licence as D2-D5 (GUGiK open data, free use). Fetched by `tools/fetch_demo.py {command}` "
+             f"{why} in {time.time() - t_all:.0f} s.{purpose}", ""]
+    append_manifest(out, lines)
     log(f"{stage}: {len(done)} tiles, {human(total)}")
+    return 0
+
+
+def cmd_ring(a):
+    out = a.out
+    ring = argparse.Namespace(**vars(a))
+    ring.out = os.path.join(out, "ring")
+    ring.trees_dir = os.path.join(ring.out, "gugik", "trees", "1465")
+    osm_file = "osm_ring_north.json"
+    nmt_sub, ortho_sub = "nmt1_ring_north", "ortho_ring_north"
+    log(f"ring: north backdrop strip {ring.box} -> {ring.out}")
+    previous = read_json(os.path.join(out, "meta", "ring.json"), {})
+    if previous and previous["box"] != list(ring.box):
+        raise SystemExit("ring: this output already uses a different box; use a separate --out")
+    if not a.dry_run:
+        meta_update(out, "ring", box=list(ring.box), complete=False)
+    steps = (
+        lambda: fetch_sheets(ring, reuse=(a.existing_sheets, os.path.join(out, "gugik", "sheets"))),
+        lambda: fetch_osm(ring, osm_file, ring=True),
+        lambda: nmt1_tiles(ring, ring.box, nmt_sub, nmt_sub, "1 m bare earth for the north backdrop strip (",
+                           "(GUGiK open data)"),
+        lambda: fetch_ortho(ring, ortho_sub, ring=True),
+        lambda: fetch_trees(ring, reuse=(a.trees_dir,)),
+    )
+    for step in steps:
+        result = step()
+        if result:
+            return result
+    if a.dry_run:
+        return 0
+    record = {}
+    lines = ["", "## North backdrop test strip (" + today() + ")", "",
+             "WGS84: S %s W %s N %s E %s. Fetched by `tools/fetch_demo.py ring`." % ring.box, ""]
+    for label, folder, pattern, source, licence in (
+        ("OSM, including relations", "osm", osm_file, OVERPASS, "osm"),
+        ("LoD2 sheets", "gugik/sheets", "*.gml", LOD2_ZIP, "gugik"),
+        ("1 m bare-earth tiles", f"gugik/{nmt_sub}", "*.tif", NMT_WCS, "gugik"),
+        ("Aerial photo tiles", f"gugik/{ortho_sub}", "*.png", ORTHO_WMS, "gugik"),
+        ("3D-tree sheets", "gugik/trees/1465", "*.gml", TREES_ZIP, "trees"),
+    ):
+        relative = f"ring/{folder}/{pattern}"
+        files = sorted(glob.glob(os.path.join(out, relative)))
+        size = sum(os.path.getsize(path) for path in files)
+        record[folder] = {"files": [os.path.relpath(path, out) for path in files], "bytes": size,
+                          "source": source, "licence": LICENCES[licence]}
+        lines.append(f"- {label}: `{relative}`, {len(files)} files, {human(size)}. "
+                     f"Source: `{source}`. {LICENCES[licence]}.")
+    lines += ["", "Per-stage metadata is in `ring/meta/`.", ""]
+    append_manifest(out, lines)
+    meta_update(out, "ring", datasets=record, complete=True)
     return 0
 
 
@@ -1928,8 +2191,8 @@ def main():
     ap.add_argument("command", choices=sorted(commands))
     ap.add_argument("--out", default=os.path.join(ROOT, "data", "raw", "demo"),
                     help="output folder (default data/raw/demo)")
-    ap.add_argument("--box", nargs=4, type=float, metavar=("S", "W", "N", "E"), default=list(DEMO_BOX),
-                    help="south west north east in degrees (default: the demo box)")
+    ap.add_argument("--box", nargs=4, type=float, metavar=("S", "W", "N", "E"),
+                    help="south west north east in degrees (default: the demo box, or the north test strip for ring)")
     ap.add_argument("--max-wait-min", type=float, default=240, help="osm: stop waiting after this long")
     ap.add_argument("--zip", default=os.path.join(ROOT, "data", "raw", "gugik", "1465_gml.zip"),
                     help="sheets: the Warsaw LoD2 package on disk")
@@ -1940,11 +2203,13 @@ def main():
     ap.add_argument("--min-free-gb", type=float, default=15, help="trees: free disk space needed")
     ap.add_argument("--max-attempts", type=int, default=2, help="trees: attempts at the 8.6 GB stream")
     ap.add_argument("--osm", default=None, help="plan: the OSM JSON to read (default: out/osm/osm_demo.json)")
-    ap.add_argument("--dry-run", action="store_true", help="trees/corridors: print the plan, download nothing")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="trees, corridors, nmt1 stages, nmpt stages, ring: print the plan, download nothing")
     a = ap.parse_args()
-    a.box = tuple(a.box)
+    a.box = tuple(a.box) if a.box is not None else RING_NORTH_TEST if a.command == "ring" else DEMO_BOX
     a.out = os.path.abspath(a.out)
-    os.makedirs(a.out, exist_ok=True)
+    if not a.dry_run or a.command not in ("nmt1corner", "nmptcorner", "ring"):
+        os.makedirs(a.out, exist_ok=True)
     sys.exit(globals()["cmd_" + a.command](a) or 0)
 
 

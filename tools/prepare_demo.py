@@ -1,9 +1,12 @@
 """Loop 3d-1: prepare the demo box's bake inputs from the raw downloads (data/raw stays read-only).
 
-    python3 tools/prepare_demo.py [all|osm|ortho|terrain|sheets|trees]   (default: all; ~1-2 min)
+    python3 -I tools/prepare_demo.py [--corner] [osm|terrain|sheets|trees ...]
+    python3 tools/prepare_demo.py [--corner] [all|osm|ortho|terrain|sheets|trees ...]
+    python3 -I tools/prepare_demo.py --help
 
-(Not `-I`-only: the aerial photo step needs Pillow, like tools/overlay_ortho.py; every other
-step is standard library.) Reads data/raw/demo (tools/fetch_demo.py's downloads, MANIFEST.md),
+With no steps, runs all (~1-2 min). The aerial photo step needs the existing Pillow installation,
+like tools/overlay_ortho.py. Every other step is standard library. Reads data/raw/demo
+(tools/fetch_demo.py's downloads, MANIFEST.md),
 data/raw/gugik/sheets and data/raw/gugik/trees/1465, and writes data/work/demo/ (gitignored),
 the folder the bake chain reads for the box bake_osm.BBOX (docs/DEVELOPMENT.md "Map data"):
 
@@ -20,7 +23,10 @@ the folder the bake chain reads for the box bake_osm.BBOX (docs/DEVELOPMENT.md "
 
 Coordinates and the box come from tools/bake_osm.py (ORIGIN, BBOX; map north: BBOX_NORTH too, the
 map's boxes are bake_osm.BOXES and their bounding box bake_osm.HULL).
+With --corner, include the north-east corner and its turn restrictions, and write to
+data/work/demo_corner/. The corner's 1 m terrain tiles are used when present.
 """
+import argparse
 import glob
 import json
 import math
@@ -35,31 +41,35 @@ from pl1992 import from_pl1992  # noqa: E402
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 RAW = os.path.join(ROOT, "data", "raw")
 WORK = os.path.join(ROOT, "data", "work", "demo")
+BBOX_CORNER = (52.2525, 20.99897, 52.2591, 21.0560)
 PAD = 0.003   # degrees (~330 m north-south, ~200 m east-west) of nodes kept round the box
 KEEP_RELATIONS = {"multipolygon"}
 
 
-def box_meets(s, w, n, e, pad=0.0):
-    """Whether the lat/lon box meets one of the map's boxes (map north: BBOX or BBOX_NORTH)."""
-    return any(s <= bn + pad and n >= bs - pad and w <= be + pad and e >= bw - pad for bs, bw, bn, be in bake_osm.BOXES)
+def box_meets(s, w, n, e, pad=0.0, *, corner=False):
+    """Whether the lat/lon box meets any of the selected map boxes."""
+    boxes = [*bake_osm.BOXES, BBOX_CORNER] if corner else bake_osm.BOXES
+    return any(s <= bn + pad and n >= bs - pad and w <= be + pad and e >= bw - pad for bs, bw, bn, be in boxes)
 
 
-def osm():
+def osm(work=WORK, corner=False):
     src = os.path.join(RAW, "demo", "osm", "osm_demo.json")
     data = json.load(open(src, encoding="utf-8"))
     els = data["elements"]
+    keep_relations = KEEP_RELATIONS | {"restriction"} if corner else KEEP_RELATIONS
     near = set()
     nodes = {}
     for el in els:
         if el["type"] == "node":
             nodes[el["id"]] = el
-            if bake_osm.in_bbox(el["lat"], el["lon"], PAD):
+            lat, lon = el["lat"], el["lon"]
+            if box_meets(lat, lon, lat, lon, PAD, corner=corner):
                 near.add(el["id"])
     ways = {el["id"]: el for el in els if el["type"] == "way"}
     keep_ways = {i for i, way in ways.items() if any(k in near for k in way.get("nodes", []))}
     rels = []
     for el in els:
-        if el["type"] != "relation" or el.get("tags", {}).get("type") not in KEEP_RELATIONS:
+        if el["type"] != "relation" or el.get("tags", {}).get("type") not in keep_relations:
             continue
         members = el.get("members", [])
         if any(m["type"] == "way" and m["ref"] in keep_ways for m in members) or \
@@ -72,15 +82,16 @@ def osm():
     out = [nodes[i] for i in sorted(keep_nodes) if i in nodes]
     out += [ways[i] for i in sorted(keep_ways)]
     out += sorted(rels, key=lambda r: r["id"])
-    dst = os.path.join(WORK, "osm_demo.json")
+    dst = os.path.join(work, "osm_demo.json")
     with open(dst, "w", encoding="utf-8") as fh:
         json.dump({"version": data.get("version"), "generator": data.get("generator"),
                    "osm3s": data.get("osm3s"), "elements": out}, fh, separators=(",", ":"), ensure_ascii=False)
-    print("osm: %d nodes, %d ways, %d multipolygons of %d elements -> %s (%.1f MB)" % (
-        len(keep_nodes), len(keep_ways), len(rels), len(els), os.path.relpath(dst, ROOT), os.path.getsize(dst) / 1e6))
+    print("osm: %d nodes, %d ways, %d %s of %d elements -> %s (%.1f MB)" % (
+        len(keep_nodes), len(keep_ways), len(rels), "relations" if corner else "multipolygons", len(els),
+        os.path.relpath(dst, ROOT), os.path.getsize(dst) / 1e6))
 
 
-def ortho():
+def ortho(work=WORK, _corner=False):
     from PIL import Image
     meta = json.load(open(os.path.join(RAW, "demo", "gugik", "ortho", "ortho_tiles.json")))
     bs, bw, bn, be = meta["box"]
@@ -92,7 +103,7 @@ def ortho():
     for t in tiles:
         im = Image.open(os.path.join(RAW, "demo", "gugik", "ortho", t["file"])).convert("RGB")
         full.paste(im, (xs.index(t["bbox"][1]) * tw, ys.index(t["bbox"][2]) * th))
-    s, w, n, e = bake_osm.HULL   # map north: the whole bounding box (the part left outside unused)
+    s, w, n, e = bake_osm.HULL   # the whole bounding box, including the north-east corner
     W, H = full.size
     x0 = round((w - bw) / (be - bw) * W)
     x1 = round((e - bw) / (be - bw) * W)
@@ -104,15 +115,15 @@ def ortho():
     ce = bw + x1 / W * (be - bw)
     cn = bn - y0 / H * (bn - bs)
     cs = bn - y1 / H * (bn - bs)
-    crop.save(os.path.join(WORK, "ortho.bmp"))
-    with open(os.path.join(WORK, "ortho.json"), "w") as fh:
+    crop.save(os.path.join(work, "ortho.bmp"))
+    with open(os.path.join(work, "ortho.json"), "w") as fh:
         json.dump({"bbox": [round(cs, 7), round(cw, 7), round(cn, 7), round(ce, 7)],
                    "width": crop.size[0], "height": crop.size[1],
                    "source": "data/raw/demo/gugik/ortho (4 tiles, 0.87 m/px), cut by tools/prepare_demo.py"}, fh)
-    print("ortho: %d x %d px -> data/work/demo/ortho.bmp" % crop.size)
+    print("ortho: %d x %d px -> %s" % (*crop.size, os.path.relpath(os.path.join(work, "ortho.bmp"), ROOT)))
 
 
-def terrain():
+def terrain(work=WORK, corner=False):
     d = json.load(open(os.path.join(RAW, "demo", "gugik", "nmt10", "terrain_10m.json")))
     o = d.get("origin")
     if o and (abs(o[0] - bake_osm.LAT0) > 1e-9 or abs(o[1] - bake_osm.LON0) > 1e-9):
@@ -131,8 +142,12 @@ def terrain():
     i1 = math.ceil((ne[0] - x0) / step - 1e-6)
     j1 = math.ceil((sw[1] - z0) / step - 1e-6)
     h = d["h"]
-    nmt1 = Mosaic(os.path.join(RAW, "demo", "gugik", "nmt1_box"), os.path.join(RAW, "demo", "gugik", "nmt1_north"))
-    roads = RoadCells(os.path.join(WORK, "osm_demo.json")) if nmt1.ok else None
+    gugik = os.path.join(RAW, "demo", "gugik")
+    folders = [os.path.join(gugik, "nmt1_box"), os.path.join(gugik, "nmt1_north")]
+    if corner:
+        folders.append(os.path.join(gugik, "nmt1_corner"))
+    nmt1 = Mosaic(*folders, allow_missing_base=corner)
+    roads = RoadCells(os.path.join(work, "osm_demo.json")) if nmt1.ok else None
     cut, stats = [], {"10 m grid": 0, "1 m ground": 0, "1 m road": 0}
     for j in range(j0, j1 + 1):
         jac = None
@@ -149,7 +164,7 @@ def terrain():
     out = {"x0": round(x0 + i0 * step, 2), "z0": round(z0 + j0 * step, 2), "step": step,
            "nx": i1 - i0 + 1, "nz": j1 - j0 + 1, "h": cut, "origin": [bake_osm.LAT0, bake_osm.LON0],
            "heights": "EVRF2007; loop 3d-1: from the 1 m NMT (" + NODE_RULE + ")" if nmt1.ok else d.get("heights", "EVRF2007")}
-    with open(os.path.join(WORK, "terrain_10m.json"), "w") as fh:
+    with open(os.path.join(work, "terrain_10m.json"), "w") as fh:
         json.dump(out, fh, separators=(",", ":"))
     print("terrain: %d x %d points, x0 %.2f z0 %.2f; %s" % (out["nx"], out["nz"], out["x0"], out["z0"],
           ", ".join("%s %d" % kv for kv in stats.items())))
@@ -173,14 +188,14 @@ class Mosaic:
     and those of gugik/nmt1_north/ (the extension's), laid first so the box's own tiles win
     where they overlap (the same cells from the same service)."""
 
-    def __init__(self, folder, *more):
+    def __init__(self, folder, *more, allow_missing_base=False):
         import array
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import geotiff
         from pl1992 import to_pl1992
         self._to = to_pl1992
         paths = sorted(glob.glob(os.path.join(folder, "*.tif")))
-        if paths:
+        if paths or allow_missing_base:
             for d in more:
                 paths = sorted(glob.glob(os.path.join(d, "*.tif"))) + paths
         self.ok = bool(paths)
@@ -291,41 +306,48 @@ def envelope_latlon(path):
             max(c[0] for c in corners), max(c[1] for c in corners))
 
 
-def link_sheets(kind, pattern_dirs, out_name):
-    out = os.path.join(WORK, out_name)
+def link_sheets(kind, pattern_dirs, out_name, work=WORK, corner=False):
+    out = os.path.join(work, out_name)
     os.makedirs(out, exist_ok=True)
     for old in os.listdir(out):
         os.remove(os.path.join(out, old))
     kept, skipped = [], 0
     for d in pattern_dirs:
         for path in sorted(glob.glob(os.path.join(d, "*.gml"))):
-            if box_meets(*envelope_latlon(path)):
+            if box_meets(*envelope_latlon(path), corner=corner):
                 os.symlink(path, os.path.join(out, os.path.basename(path)))
                 kept.append(os.path.basename(path))
             else:
                 skipped += 1
-    print("%s: %d sheets meet the box (%d left out) -> data/work/demo/%s/" % (kind, len(kept), skipped, out_name))
+    print("%s: %d sheets meet the box (%d left out) -> %s/" % (kind, len(kept), skipped, os.path.relpath(out, ROOT)))
 
 
-def sheets():
-    link_sheets("LoD2", [os.path.join(RAW, "gugik", "sheets"), os.path.join(RAW, "demo", "gugik", "sheets")], "sheets")
+def sheets(work=WORK, corner=False):
+    link_sheets("LoD2", [os.path.join(RAW, "gugik", "sheets"), os.path.join(RAW, "demo", "gugik", "sheets")],
+                "sheets", work, corner)
 
 
-def trees():
-    link_sheets("trees", [os.path.join(RAW, "gugik", "trees", "1465")], "trees")
+def trees(work=WORK, corner=False):
+    link_sheets("trees", [os.path.join(RAW, "gugik", "trees", "1465")], "trees", work, corner)
 
 
 STEPS = {"osm": osm, "ortho": ortho, "terrain": terrain, "sheets": sheets, "trees": trees}
 
 
 def main(argv):
-    os.makedirs(WORK, exist_ok=True)
-    want = argv or ["all"]
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--corner", action="store_true",
+                        help="include the north-east corner and turn restrictions, writing to data/work/demo_corner")
+    parser.add_argument("steps", nargs="*", metavar="STEP", help="all (default), " + ", ".join(STEPS))
+    args = parser.parse_intermixed_args(argv)
+    work = WORK + "_corner" if args.corner else WORK
+    os.makedirs(work, exist_ok=True)
+    want = args.steps or ["all"]
     for step in (list(STEPS) if want == ["all"] else want):
         if step not in STEPS:
             print("unknown step %r (all, %s)" % (step, ", ".join(STEPS)))
             return 2
-        STEPS[step]()
+        STEPS[step](work, args.corner)
     return 0
 
 

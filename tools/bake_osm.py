@@ -482,6 +482,11 @@ def main(src, trees_src, dst, extras_src=None, more_src=None):
     # the same code runs on a baked map; landmarks/kladka.gd draws it).
     import kladka
     print("kladka: " + kladka.apply(out, map_dir))
+    # The footbridge from Centrum LIM to Oxford Tower over Nowogrodzka (F, 2026-12-03): level at the
+    # gallery's height on its columns, the raised gallery along the tower, one flight up to it and the
+    # car parks' asphalt (tools/lim_bridge.py; the same code runs on a baked map).
+    import lim_bridge
+    print("lim_bridge: " + lim_bridge.apply(out, map_dir))
     # G8/G9 (2026-11-01): shelters onto the kerb of their bus road, turned roof along it; benches
     # turned to face the walk (tools/snap_props.py; the same code runs on a baked map).
     import snap_props

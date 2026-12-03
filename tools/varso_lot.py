@@ -348,8 +348,17 @@ def lot_cars(poly):
 
 
 def apply(out):
-    surfaces = [s for s in out.get("surfaces", []) if not s.get("lot")]
-    markings = [m for m in out.get("markings", []) if not m.get("lot")]
+    # What a run before added (tagged `lot`) comes out, and the new comes back in its place, not at the
+    # end: another pass that appends its own surfaces (tools/lim_bridge.py) keeps its place in the list,
+    # so both stay fixed points (tools/check_post_passes.py).
+    old_s = out.get("surfaces", [])
+    old_m = out.get("markings", [])
+    at_s = next((i for i, s in enumerate(old_s) if s.get("lot")), None)
+    at_m = next((i for i, m in enumerate(old_m) if m.get("lot")), None)
+    surfaces = [s for s in old_s if not s.get("lot")]
+    markings = [m for m in old_m if not m.get("lot")]
+    new_s = []
+    new_m = []
     paved = 0
     for s in surfaces:
         if s.get("k") == "ballast" and s.get("dk", -1) < 0 \
@@ -375,12 +384,14 @@ def apply(out):
     out["parked"] = keep
     lines = 0
     for wid, poly in LOTS.items():
-        surfaces.append({"k": "parking", "p": [round(c, 2) for q in poly for c in q], "lot": wid})
+        new_s.append({"k": "parking", "p": [round(c, 2) for q in poly for c in q], "lot": wid})
         for x0, z0, x1, z1 in bay_lines(poly):
-            markings.append({"k": "edge", "p": [round(x0, 2), round(z0, 2), round(x1, 2), round(z1, 2)], "lot": wid})
+            new_m.append({"k": "edge", "p": [round(x0, 2), round(z0, 2), round(x1, 2), round(z1, 2)], "lot": wid})
             lines += 1
-    out["surfaces"] = surfaces
-    out["markings"] = markings
+    at_s = len(surfaces) if at_s is None else min(at_s, len(surfaces))
+    at_m = len(markings) if at_m is None else min(at_m, len(markings))
+    out["surfaces"] = surfaces[:at_s] + new_s + surfaces[at_s:]
+    out["markings"] = markings[:at_m] + new_m + markings[at_m:]
     spanned = span_slot(out)
     # (No `paved` count in the stamp: a re-run finds nothing left to pave, and the stamp stays a fixed
     # point, tools/check_post_passes.py.)
