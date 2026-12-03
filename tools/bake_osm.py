@@ -1602,6 +1602,9 @@ GRAPH_SERVICE = [
     ("port mouth bridge", 1494.1, 1200.2),
     ("over the bridge to Zaruskiego", 1541.2, 1174.1),
     ("Zaruskiego, south", 1541.3, 1161.0),
+    # WTS DeSki, Zaruskiego 8 (the real club south of the bridge, ~1620-1700, 1180-1300): Zaruskiego on
+    # south-east past its halls.
+    ("Zaruskiego past DeSki", 1671.2, 1402.9),
     ("Zaruskiego under Most Łazienkowski", 1466.0, 973.5),
     ("spit road", 1465.8, 917.6),
     ("spit road to the end", 1467.4, 836.5),
