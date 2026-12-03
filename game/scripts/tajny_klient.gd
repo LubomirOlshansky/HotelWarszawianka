@@ -93,6 +93,8 @@ const PALM_DIRS := [Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1)
 const PALM_REACH := [40.0, 55.0, 70.0]
 ## The roundabout itself: a kerb nearer the Palm than this is on its ring road.
 const PALM_CLEAR := 25.0
+## The Palm's own area: stopping within this of it (on its island) arrives as well as the kerb ring.
+const PALM_AREA_R := ARRIVE_R
 const PORSZA_SIZE := Vector3(1.85, 1.3, 4.4)
 ## The race back's start (F 2026-11-26): both cars side by side on the Palm's kerb, 3, 2, 1, START!
 ## (COUNT_S s; the Porsza held still, the player's car held on the brake until the start).
@@ -111,6 +113,9 @@ const RACE_CHAT_AT := 10.0
 const AHEAD_AT := 8.0
 const NEAR_M := 250.0
 const BUMP_NEAR := 6.0
+## Arriving: within this many metres of the kerb ring (`_arrived`) and slow; the beacon's ring is drawn
+## this big (PT: the ring was StopAssist.RING - 0.5, bigger than the zone that counts). The kerb ring
+## itself (`_kerb_near`) already stands on the pavement side of the lane, not in the building.
 const ARRIVE_R := 9.0
 const STOP_KMH := 12.0
 const HOLD := 0.8
@@ -451,7 +456,7 @@ func _to_shop() -> void:
 	stage = Stage.TO_SHOP
 	_hold_t = 0.0
 	var r: Vector3 = _shop_kerb["ring"]
-	set_target(Vector2(r.x, r.z))
+	set_target(Vector2(r.x, r.z), false, Vector3.INF, ARRIVE_R)  # the ring is the zone `_arrived` tests
 	_log("to KEBAB U KEMALA: %.0f m" % Vector2(car.global_position.x, car.global_position.z).distance_to(Vector2(r.x, r.z)))
 
 
@@ -492,7 +497,7 @@ func _run_tick(dt: float) -> void:
 			_status("st_palm", r, at, clampf(1.0 - _bag_t / WARM, 0.0, 1.0))
 			if bribe == 0 and _bag_t >= BRIBE_AT:
 				_bribe()
-			elif _arrived(dt, at, kmh, r):
+			elif _arrived(dt, at, kmh, r, PALM):
 				_taste()
 		Stage.RACE:
 			_race_tick(dt, at)
@@ -516,8 +521,14 @@ func quest_objective() -> Array:
 	return []
 
 
-func _arrived(dt: float, at: Vector3, kmh: float, to: Vector3) -> bool:
-	if Vector2(at.x, at.z).distance_to(Vector2(to.x, to.z)) <= ARRIVE_R and kmh < STOP_KMH:
+## `landmark`: the goal's own place when it stands on an island across the carriageways (the Palm on
+## Rondo de Gaulle'a); stopping within PALM_AREA_R of it counts as well as the kerb ring, so a player
+## who drives straight onto the island is not punished. The ring still shows the kerb point.
+func _arrived(dt: float, at: Vector3, kmh: float, to: Vector3, landmark := Vector2.INF) -> bool:
+	var here := Vector2(at.x, at.z)
+	var in_zone := here.distance_to(Vector2(to.x, to.z)) <= ARRIVE_R \
+			or (landmark.is_finite() and here.distance_to(landmark) <= PALM_AREA_R)
+	if in_zone and kmh < STOP_KMH:
 		_hold_t += dt
 	else:
 		_hold_t = 0.0
@@ -643,7 +654,7 @@ func _to_palm(resumed: bool) -> void:
 	_hold_t = 0.0
 	var r: Vector3 = _palm_kerb["ring"]
 	_park_porsza(_palm_kerb)
-	set_target(Vector2(r.x, r.z), true)
+	set_target(Vector2(r.x, r.z), true, Vector3.INF, ARRIVE_R)
 	var l := w("to_palm")
 	hud.toast(l[0], l[1], Messages.QUEST_LINE)
 	_beat("bought", "resume" if resumed else "")
@@ -913,7 +924,7 @@ func _start_race() -> void:
 	if bubbles != null:
 		bubbles.clear()  # the grid: no passer-by or talking palm over the countdown
 		bubbles.tag(_porsza, w("kebabulo")[0], COLOUR, PORSZA_SIZE.y + 0.9)
-	set_target(Vector2(goal.x, goal.z))
+	set_target(Vector2(goal.x, goal.z), false, Vector3.INF, RaceSession.FINISH_RADIUS)  # the finish's own radius
 	_beat("grid")
 	_log("the grid at the Palm, race to Kemal: %.0f m by road" % _player_left())
 
