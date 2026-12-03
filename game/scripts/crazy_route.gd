@@ -112,8 +112,7 @@ func setup(lane_graph: LaneGraph, traffic_node, race_planner: RacePlanner, race_
 	_rng.seed = FARE_SEED
 	_fares = PackedInt32Array()
 	for n in graph.node_pos.size():
-		# PT-63: never at a node of the access lanes only (stadium gate, port spit): fares are in town.
-		if graph.node_scc[n] != 0 and graph.node_access[n] == 0 and not graph.in_works_band(graph.node_pos[n]):
+		if graph.node_scc[n] != 0 and not graph.in_works_band(graph.node_pos[n]):
 			_fares.append(n)
 	for k in range(1, Ladder.CRAZY.size() + 1):
 		var p: Dictionary = Ladder.CRAZY[k - 1]
@@ -315,6 +314,10 @@ func _pick(d, from: Vector2) -> int:
 	var fwd := Vector2(-sin(d.yaw), -cos(d.yaw))
 	for t in TRIES:
 		var n: int = _fares[_rng.randi() % _fares.size()]
+		# PT-63: no fare on the access lanes only (stadium gate, port spit). Turned down here, not left
+		# out of _fares, so the draws elsewhere stay as they were.
+		if graph.node_access[n] == 1:
+			continue
 		var to: Vector2 = graph.node_pos[n] - from
 		var far := to.length()
 		if far < FARE_NEAR or far > FARE_FAR:
