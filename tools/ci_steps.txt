@@ -112,6 +112,7 @@ jobs2                quick
 juice                quick
 kebab                local     slow
 kebabstand           quick
+kebabulorace         quick
 kemalwindow          quick
 kinotour             quick
 kladka               quick
