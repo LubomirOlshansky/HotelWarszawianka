@@ -10,7 +10,7 @@ eight metres high at the retail base. [Chapman Taylor project](https://www.chapm
 
 ## 2. Massing
 
-3D check: refs/ethos/3dtiles/ethos_top.png 2026-11-30
+3D check: refs/ethos/3dtiles/ethos_top.png 2026-12-01
 
 Map survey with `python3 -I tools/massing_parts.py -150,420,10,600 --heights`.
 Use the same named ring in `centrum.json` landmarks and buildings. The
@@ -20,20 +20,49 @@ Heights are relative to the lowest grade at the mapped outline.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| Ethos outline | OSM 20.8 m, 63 corners, rotated 99 × 51 m envelope, 3,583 m² | Rounded Książęca end, long diagonal stone range, enclosed atrium and a lower garden-side wing | fixed: simplify the mapped notches while retaining the diagonal, rounded north end and stepped east boundary |
-| Square stone range | No separate polygon. High survey patches around −79, 485 and −63, 502 at about 27 m | Three rows of punched windows above a double-height glazed base. A recessed metal light rises above the parapet | fixed: main deck at 25.3 m and slanted roof light to 28.4 m |
-| Książęca head and south return | Included in Ethos, high survey group around −79, 485 | Five punched rows and tall glazing on the straighter north face, rounded nose on the square and a shallow split between wings. Short stone-and-glass south return | fixed: curve the north plan and continue the high deck around the ends |
-| Atrium | Interior survey patch around −51, 507, roughly 365 m² at 13 m | Deep sheltered court with a dark blue glass bottom and glazed inner elevations | match: place the independent glazed roof at 13.2 m within the court |
-| Garden wing | Survey level around −45, 540 at about 24 m, 338 m² in that group | Lower glazed range with broad green, dark grey and russet flat roof fields | fixed: step down to a 22.5 m garden deck with its own visible roof fields |
-| North parts at −108, 437 and −83, 434 | 24.1 m LoD2 parts, 418 and 572 m², roof returns near 26–31 m | Tenements and modern glazed offices across Książęca | not ours: other side of Książęca |
-| East parts at −19, 473 and −33, 481 | 17.5 m LoD2 and 4.3 m OSM part at the east boundary | Low pink palace and associated small structure against the garden-side return | not ours: adjacent palace fabric |
-| Curved building to the east and part at −3, 524 | 27.4 m LoD2 part, 540 m² around the eastern cluster | Separate rounded and faceted office volumes across a landscaped gap | not ours: separate garden buildings |
-| St Alexander's at −111, 541 and parts around −121…−101, 523…559 | 17.5 m and 10.9 m LoD2 parts, 10.9 m returns and 7.6 m columns/portico parts | Round church with green dome and two porticoes on the square | not ours: church and its portico parts |
-| South parts at −10, 589, −19, 568, −43, 566, −31, 566 and −39, 572 | Separate 7.6–14.2 m LoD2 parts with survey roofs at 9–22 m | Red pitched roofs and low houses beyond the south end | not ours: independent houses and yards |
+| Ethos at −68, 487 | OSM 20.8 m, 63 corners, 99 × 51 m envelope, 3,583 m². Survey levels 13, 24 and 27 m | Rounded head, long diagonal stone range, covered atrium and lower garden wing | fixed: split the mapped envelope into its visible heights and roof shapes |
+| Square stone range and south return | High survey patch around −63, 502, about 27 m | Three office rows at about 3.7 m each above roughly 8 m of retail, with a sloping zinc top. Four rows show on the shorter south return | fixed: keep the stone deck at 25.3 m over the lowest corner and the zinc ridge at 28.4 m |
+| Rounded Książęca head | High survey patch around −79, 485, about 27 m | Five office rows at about 3.7 m each above a shop level. The flat beige roof follows the curve and ends at a deep seam by the square range | fixed: retain the curved north nose, flat 25.3 m deck, recess and two banks of plant |
+| Short north roof wedge | No separate OSM part | Broad triangular zinc rise joins the low end of the long square roof to the inside of the head | fixed: model the wedge as a sloping feature within the ring |
+| Recessed atrium | Interior survey patch near −51, 507, roughly 365 m² at 13 m | A deep court with a blue glass roof well below its surrounding walls. The northwest wall steps outward above it | match: recess the dark blue roof at 13.2 m and step the angled court wall down one level |
+| Garden wing | Survey level around −45, 540 at about 24 m | Five glazed office bands at roughly 3.7 m and an exposed base on the falling garden side. A lower flat roof has olive, russet and charcoal fields | fixed: set the long deck at 22.5 m and place the three fields south to north |
+| Recessed garden turn | Inside the step of the named outline near −44, 490 | Rose-grey return between the pale head and the dark garden wing. The palace roof sits in front of it | fixed: keep the return recessed under the garden roof line and give the shell its own rose-grey colour |
+| Square roof plant | Included in the 27 m group | Two big equipment groups, at the ends of the court edge, with silver ducts farther along | fixed: use a few connected grey enclosures and duct blocks |
+| part at −3, 524 | h 27.4 m (LoD2), 28 corners, 38 x 20 m, 540 m2 | Separate curved office with a pale flat roof | not ours: landscaped gap east of the garden wing |
+| part at −108, 437 | h 24.1 m (LoD2), 25 corners, 32 x 25 m, 418 m2 | Older corner range across Książęca | not ours: north of the street |
+| part at −83, 434 | h 24.1 m (LoD2), 37 corners, 32 x 30 m, 572 m2 | Modern dark glazed offices across Książęca | not ours: north of the street |
+| part at −111, 541 (dome) | h 17.5 m (LoD2), 25 corners, 19 x 19 m, 270 m2 | Church dome over the rotunda | not ours: St Alexander’s Church |
+| part at −19, 473 | h 17.5 m (LoD2), 25 corners, 35 x 16 m, 420 m2 | Pink palace with articulated roof | not ours: separate palace on Książęca |
+| part at −10, 589 | h 14.2 m (LoD2), 15 corners, 14 x 29 m, 386 m2 | Pitched roof beyond the south end | not ours: independent house |
+| part at −108, 554 | h 10.9 m (OSM tag only), 13 corners, 13 x 9 m, 93 m2 | South portico mass | not ours: St Alexander’s Church |
+| part at −111, 541 (drum) | h 10.9 m (LoD2), 39 corners, 22 x 22 m, 391 m2 | Round church drum below the green dome | not ours: St Alexander’s Church |
+| part at −114, 528 | h 10.9 m (OSM tag only), 20 corners, 13 x 9 m, 92 m2 | North portico mass | not ours: St Alexander’s Church |
+| part at −19, 568 | h 10.9 m (LoD2), 7 corners, 13 x 11 m, 125 m2 | Low pitched side roof | not ours: southern yard |
+| part at −43, 566 | h 10.9 m (LoD2), 10 corners, 29 x 13 m, 200 m2 | Pale pitched roof by the south return | not ours: separate low house |
+| part at −101, 557 | h 7.6 m (OSM tag only), 22 corners, 1 x 1 m, 1 m2 | One portico column | not ours: St Alexander’s Church |
+| part at −102, 554 | h 7.6 m (OSM tag only), 22 corners, 1 x 1 m, 1 m2 | One portico column | not ours: St Alexander’s Church |
+| part at −103, 557 | h 7.6 m (OSM tag only), 22 corners, 1 x 1 m, 1 m2 | One portico column | not ours: St Alexander’s Church |
+| part at −106, 558 | h 7.6 m (OSM tag only), 22 corners, 1 x 1 m, 1 m2 | One portico column | not ours: St Alexander’s Church |
+| part at −108, 552 | h 7.6 m (LoD2), 13 corners, 13 x 4 m, 15 m2 | South portico roof | not ours: St Alexander’s Church |
+| part at −108, 558 | h 7.6 m (OSM tag only), 22 corners, 1 x 1 m, 1 m2 | One portico column | not ours: St Alexander’s Church |
+| part at −109, 523 | h 7.6 m (OSM tag only), 22 corners, 1 x 1 m, 1 m2 | One portico column | not ours: St Alexander’s Church |
+| part at −110, 559 | h 7.6 m (OSM tag only), 22 corners, 1 x 1 m, 1 m2 | One portico column | not ours: St Alexander’s Church |
+| part at −111, 524 | h 7.6 m (OSM tag only), 22 corners, 1 x 1 m, 1 m2 | One portico column | not ours: St Alexander’s Church |
+| part at −113, 557 | h 7.6 m (OSM tag only), 22 corners, 1 x 1 m, 1 m2 | One portico column | not ours: St Alexander’s Church |
+| part at −113, 559 | h 7.6 m (OSM tag only), 22 corners, 1 x 1 m, 1 m2 | One portico column | not ours: St Alexander’s Church |
+| part at −114, 525 | h 7.6 m (OSM tag only), 22 corners, 1 x 1 m, 1 m2 | One portico column | not ours: St Alexander’s Church |
+| part at −114, 529 | h 7.6 m (OSM tag only), 18 corners, 13 x 6 m, 55 m2 | North portico roof | not ours: St Alexander’s Church |
+| part at −116, 525 | h 7.6 m (OSM tag only), 22 corners, 1 x 1 m, 1 m2 | One portico column | not ours: St Alexander’s Church |
+| part at −118, 526 | h 7.6 m (OSM tag only), 22 corners, 1 x 1 m, 1 m2 | One portico column | not ours: St Alexander’s Church |
+| part at −121, 526 | h 7.6 m (OSM tag only), 22 corners, 1 x 1 m, 1 m2 | One portico column | not ours: St Alexander’s Church |
+| part at −31, 566 | h 7.6 m (LoD2), 10 corners, 22 x 4 m, 77 m2 | Narrow service roof | not ours: southern yard |
+| part at −39, 572 | h 7.6 m (LoD2), 7 corners, 28 x 11 m, 209 m2 | Low red-brown pitched range | not ours: independent south range |
+| part at −33, 481 | h 4.3 m (OSM tag only), 13 corners, 12 x 5 m, 55 m2 | Low attached palace-side roof | not ours: palace service fabric |
 
 ## 3. Facade
 
-Day street photos are listed in `refs/ethos/photos/SOURCES.md`. From the
+Street photos include Hamilton's views of the Książęca head and the square
+and a Mapillary sunset panorama. See `refs/ethos/photos/SOURCES.md`. From the
 square, read three straight office rows above the tall glass base. Put the
 cross-corner seam between the square range and the rounded Książęca head.
 From the north, the base resolves into stone piers and tall glass panels.
@@ -41,9 +70,9 @@ The garden elevation uses charcoal ribbons with deeper grey floor bands.
 
 | Face | Rhythm and vertical order |
 | --- | --- |
-| Square diagonal | One 29-bay regular run, with blind end margins. Three office rows between 9 and 23 m. Tall shop panes in 18 units over the double-height glass base |
-| Książęca | Rounded head in four groups of two narrow bays and a single end bay. The straight return has 11 regular bays. Five punched rows on the north and four bays on the short east shoulder, with tall glass panels and piers at street level |
-| South end | One six-bay stone group across four rows. The adjoining lower garden wing has five dark glass bays |
+| Square diagonal | Three office rows in a `kit_rhythm` of `[-0.65, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -0.65]`. The 18 tall shop modules below include a retail mezzanine. The upper glass rises to 10.7 m above the model datum as the square stands above the garden grade |
+| Książęca | Rounded head in `[-0.62, 1]` then four runs of `[1, 1]`. Straight return `[1, 1, 1, 1, 1, -0.26, 1, 1, 1, 1, 1, 1]`. Five punched rows above tall glass panels and piers. Short east shoulder `[1, 1, -1.7, 1, 1]` |
+| South end | Four rows of `[1, 1, 1, -0.35, 1, 1, 1]`. The adjoining lower garden wing reads as five dark glass bays |
 | East and atrium | Five glazed garden bands in 17 modules, with a shorter return and glass bays on the inner south, north and west walls |
 
 ## 4. Roof
@@ -57,7 +86,7 @@ green field and smaller russet and charcoal pads.
 
 ## 5. Colour and material
 
-Pale warm limestone `#d6c6a9` (M_STONE), dark taupe graphite at the base
+Pale warm limestone wall `#d6c6a9` (M_STONE), graphite accent at the base
 `#41474a`, blue-black aluminium frames `#242e38`, with cooler blue-grey
 office glass. Zinc is silver-grey `#9ba9b0`. The atrium glass is deep blue,
 and the garden mat is muted olive `#626949`. Use the shared material.
@@ -71,41 +100,41 @@ need no collision boxes.
 
 ## 7. Night and hours
 
-Night check: refs/ethos/night/ethos_night_1.jpg 2026-11-30
+Night check: no night photo (the architect’s twilight image host blocked the download and the street panorama shows sunset), family default
 
-Family: office tower, edge and crown
+Family: office tower, screens and shop glass
 
 Profile: `public_dark`
 
-The night panorama shows a mostly dark office grid, with shop lighting
-and a warm contour on the square elevation. The ground-floor curtain wall
-uses grouped shop pockets beneath the dark upper grid.
+At dusk, the square elevation reads as a tall retail floor with blue sky
+in the upper windows. The shop and lowest garden panes switch in groups
+through the evening. The upper office rows stay dark under `public_dark`
+and the warm lobby pockets remain on all night.
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
-| crown | Thin line on the square range parapet and around the rounded north head | Warm cream | all night | kit_edge_line |
 | lobby | Glazed square-front entrance, its warm shop pocket and the Książęca entry | Warm white | all night | kit_lobby |
 
 By day and in rain: evening light warms the square stone and the base takes on the sky's cool tint. Warm shop glass catches on wet paving along the square.
 
 ## 8. Detail level and budget
 
-L2 triangle budget 3000. Pre-build estimate 2777. One site mesh using
-shared material codes. The estimate includes eight triangles per dressed
-mullion window, with the long rear office band and court kept lean.
+L2 triangle budget 3000. Phase 2 pre-build estimate 2950. Use one site mesh with
+shared material codes. Use six-triangle casements (Bars.NONE, no sill)
+and keep the long rear office band and court lean. The base allowance
+covers the shell, roof forms, plant and lobby pockets.
 
 ```sh
-python3 -I tools/facade_budget.py casement:206 panes:206 ribbon:5:17 curtain:3:26 shade:24 lesenes:1:18 canopy:2 --base=665 --budget=3000
+python3 -I tools/facade_budget.py casement:227 ribbon:5:17 ribbon:5:5 curtain:3:55 curtain:8:19 shade:10 lesenes:1:7 canopy:2 --base=610 --budget=3000
 ```
 
 ## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| podium | Stepped prism with straight and curved edges | To 13.2 m | Named outline | M_STONE, graphite and limestone | Tall glazed retail base |
+| podium | Stepped prism with straight and curved edges | To 13.2 m, with a continuous 8.4 m square base at the seam | Named outline | M_STONE, graphite and limestone | Tall glazed retail base |
 | head and west range | U-shaped prism | To 25.3 m | Square and Książęca side, around the atrium | M_STONE, limestone | Long diagonal range and curved head |
 | garden | Lower prism and inset coloured decks | To 22.5 m | East edge | M_STONE and M_PANE | Green roof and dark glass wing |
 | skylights | Sloped zinc light and atrium glass | 67 × 6 m west light, recessed central glass | West parapet and courtyard | M_STONE zinc and deep blue glass | Roof silhouette |
 | elevations | kit_rhythm, kit_casements, kit_ribbon, kit_curtain, kit_lesenes, kit_shade | Three to five rows of glazing | Street fronts and atrium | M_PANE and dark frames | Stone grid and reflective base |
 | entries | kit_canopy and kit_lobby | Tall street glazing | Square frontage | M_STONE and M_PAVILION | Lit entry |
-| crown | kit_edge_line | Slim horizontal runs | Square parapet and north head | M_LAMP | Warm outline at night |

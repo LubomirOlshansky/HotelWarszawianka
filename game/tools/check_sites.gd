@@ -308,6 +308,17 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for at: Vector2 in [Vector2(-65.35, 512.69), Vector2(-426.63, 477.65), Vector2(-408.36, 506.59)]:
 		if not marks.replaces(at):
 			problems.append("Ethos or Nautilus: the LoD2 run at %s would stay" % at)
+	# The palace and curved garden office stay separate. The church keeps its own model.
+	for at: Vector2 in [Vector2(-18.90, 473.94), Vector2(-4.86, 521.16)]:
+		if marks.replaces(at):
+			problems.append("ethos: the neighbouring LoD2 run at %s would be dropped" % at)
+	if _host_at(marks, Vector2(-111.0, 541.0), {}).get("key") != "aleksander":
+		problems.append("ethos: St Alexander's Church no longer owns its outline")
+	# The Krucza and Wspólna ranges, the Nowogrodzka tenement and the offices east of Nautilus.
+	for at: Vector2 in [Vector2(-443.87, 513.38), Vector2(-382.48, 532.15),
+			Vector2(-392.34, 462.08), Vector2(-375.27, 494.09)]:
+		if marks.replaces(at):
+			problems.append("nautilus: the neighbouring LoD2 run at %s would be dropped" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_b736", "pf_b441"]):
 		problems.append("Ethos or Nautilus: an old photo front is still registered")
 	# Wspólna 2/4 replaces its whole courtyard run and leaves the gap and the other frontages.
