@@ -523,14 +523,20 @@ static func mermaid() -> ArrayMesh:
 # --- people and things ---------------------------------------------------------------------
 
 ## A person standing, 1.75 m tall, in their own colours (no instance paint), so it
-## can be a plain MeshInstance3D. `bags` gives them two shopping bags of jars.
-static func person(shirt: Color, trousers: Color, bags := false) -> ArrayMesh:
+## can be a plain MeshInstance3D. `bags` adds two bags of jars and `smoking` raises one arm.
+static func person(shirt: Color, trousers: Color, bags := false, smoking := false) -> ArrayMesh:
 	var st := _begin()
 	for side in [-1.0, 1.0]:
 		box(st, Vector3(0.11 * side, 0.43, 0), Vector3(0.17, 0.86, 0.22), trousers)
 	box(st, Vector3(0, 1.15, 0), Vector3(0.46, 0.62, 0.28), shirt)
 	for side in [-1.0, 1.0]:
-		box(st, Vector3(0.29 * side, 1.12, 0), Vector3(0.12, 0.56, 0.16), shirt)
+		if smoking and side > 0.0:
+			beam(st, Vector3(0.29, 1.39, 0), Vector3(0.33, 1.17, -0.08), 0.12, 0.14, shirt)
+			beam(st, Vector3(0.33, 1.17, -0.08), Vector3(0.17, 1.48, -0.18), 0.1, 0.11, shirt)
+			box(st, Vector3(0.15, 1.51, -0.19), Vector3(0.075, 0.08, 0.07), Color("#e2b48c"))
+			box(st, Vector3(0.108, 1.54, -0.215), Vector3(0.085, 0.018, 0.018), Color("#e6e0d0"))
+		else:
+			box(st, Vector3(0.29 * side, 1.12, 0), Vector3(0.12, 0.56, 0.16), shirt)
 	box(st, Vector3(0, 1.58, 0), Vector3(0.26, 0.26, 0.26), Color("#e2b48c"))
 	box(st, Vector3(0, 1.72, 0.02), Vector3(0.28, 0.08, 0.3), Color("#4a3426"))
 	if bags:

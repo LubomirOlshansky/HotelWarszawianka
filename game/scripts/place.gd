@@ -18,8 +18,8 @@ const _Models := preload("res://scripts/models.gd")
 ## The city (ground heights, the sunk rings), as main.gd always gave it.
 var map: Node3D
 ## What main.gd hands every place (places.gd sets it before `build`): "data" (the map's data),
-## "dialogue", "clock" (TimeOfDay.local_clock), "focus", "vehicle" (callables) and "logs"
-## ({"tamka": bool}, the `--tamka-log` flag).
+## "dialogue", "clock" (TimeOfDay.local_clock), "focus", "vehicle", "parked" (SoftThings.add_parked)
+## and "logs" ({"tamka": bool}, the `--tamka-log` flag).
 var ctx := {}
 ## Pieces placed, for the log line (a place that counts keeps it).
 var count := 0
