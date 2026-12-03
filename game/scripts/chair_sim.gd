@@ -90,10 +90,17 @@ const COAST_FLOOR := 0.4
 ## A brain's mistake in a bend: this much over its corner, aimed this far (m) past the bend's outer wall.
 const MISTAKE_CORNER := 0.4
 const MISTAKE_WIDE := 0.3
+## A mistake's wide aim starts this far (m) before its bend: on the straight before it the hand is right.
+const MISTAKE_ENTRY_M := 2.0
+## A wall contact counts as a new one only after the chair was clear of the walls this long (s): a bounce
+## off and back in a bend is one contact.
+const CONTACT_GAP := 0.3
 ## A chair ahead closer than PASS_M m and within PASS_W m of a brain's aim: it aims past it on the
 ## side with more room.
 const PASS_M := 3.5
-const PASS_W := 0.9
+const PASS_W := 1.3
+## A pass already alongside (the gap under this, m) goes on into a braking zone.
+const PASS_SIDE := 1.0
 
 const GRID := 0
 const RACE := 1
@@ -128,6 +135,8 @@ var bend_ahead := PackedByteArray()
 ## the next one ahead.
 var bends: Array = []
 var bend_of := PackedInt32Array()
+## 1 where a sample lies in a bend of the table or MISTAKE_ENTRY_M before it (a mistake's zone).
+var bend_in := PackedByteArray()
 var count := 0
 var ds := STEP
 var length := 0.0
@@ -246,9 +255,11 @@ var finish_t := PackedFloat64Array()
 var place := PackedInt32Array()
 var spins := PackedInt32Array()
 var walls := PackedInt32Array()
-## Wall contacts begun (a hit or a scrape), and whether the chair touches one now.
+## Wall contacts begun (a hit or a scrape; one after another within CONTACT_GAP s is one), and whether
+## the chair touches one now.
 var touches := PackedInt32Array()
 var _touching: Array[bool] = []
+var _clear_t := PackedFloat64Array()
 var kicks := PackedInt32Array()
 var in_rhythm := PackedInt32Array()
 ## Seconds in another chair's wake (the tow acts from tow_after), and the seconds it acted.
@@ -450,6 +461,11 @@ static func track(id: String) -> Dictionary:
 					at_b = b
 					break
 			bof[i] = at_b
+	var bin := PackedByteArray()
+	bin.resize(cnt)
+	for bb: Dictionary in bt:
+		for q in range(int(bb["s0"]) - ceili(MISTAKE_ENTRY_M / step), int(bb["s1"]) + 1):
+			bin[posmod(q, cnt)] = 1
 	var pd: Array = []
 	for q: Dictionary in t.get("pads", []):
 		var s0 := float(q.get("s", 0.0))
@@ -464,7 +480,7 @@ static func track(id: String) -> Dictionary:
 		core_r = Rect2(float(core[0]), float(core[1]), float(core[2]) - float(core[0]), float(core[3]) - float(core[1]))
 	var out := {"id": id, "count": cnt, "ds": step, "length": length_m, "laps": int(t.get("laps", 3)),
 			"end_gap": end_gap, "arcs": arcs, "cx": ccx, "nx": nn, "hwx": hwx2, "kx": kk, "rmin": rmin,
-			"bend": bend, "pads": pd, "plate": plate, "core": core_r, "bends": bt, "bend_of": bof}
+			"bend": bend, "pads": pd, "plate": plate, "core": core_r, "bends": bt, "bend_of": bof, "bend_in": bin}
 	_lock.lock()
 	if _tracks.has(id):
 		out = _tracks[id]
@@ -747,6 +763,7 @@ func _init(seed_value: int, opts: Dictionary = {}) -> void:
 	pads = tr["pads"]
 	bends = tr["bends"]
 	bend_of = tr["bend_of"]
+	bend_in = tr["bend_in"]
 	var tune: Dictionary = opts.get("tune", {})
 	var tab: Dictionary = (table().get("tune", {}) as Dictionary).duplicate()
 	tab.merge((table().get("feels", {}) as Dictionary).get(feel, {}), true)
@@ -828,6 +845,7 @@ func _init(seed_value: int, opts: Dictionary = {}) -> void:
 		walls.append(0)
 		touches.append(0)
 		_touching.append(false)
+		_clear_t.append(CONTACT_GAP)
 		kicks.append(0)
 		in_rhythm.append(0)
 		tow_t.append(0.0)
@@ -1181,14 +1199,19 @@ func _bot(i: int) -> Vector2:
 	if bn != _bend_at[i]:
 		_bend_at[i] = bn
 		_err_bend[i] = 1.0 if phase == RACE and r.randf() < float(b.get("mistake", 0.0)) else 0.0
-	if _err_bend[i] > 0.0 and bn >= 0:
+	# The wall found: the mistake is paid (one contact), the hand takes the line again.
+	if _err_bend[i] > 0.0 and _touching[i]:
+		_err_bend[i] = 0.0
+	if _err_bend[i] > 0.0 and bn >= 0 and bend_in[ahead] == 1:
 		off = -float((bends[bn] as Dictionary)["sign"]) * (hw - radius + MISTAKE_WIDE)
-	# A chair just ahead on that line: pass it on the side with more room.
+	# A chair just ahead on that line: pass it on the side with more room, on a straight (a pass begun
+	# into a braking zone puts the passer on a line it did not plan, slower than the one it left: it
+	# tucks in behind and takes the wake instead, unless it is already alongside).
 	for j in n:
 		if j == i or (j == 0 and parked):
 			continue
 		var gap := dist[j] - dist[i]
-		if gap > 0.0 and gap < PASS_M and absf(lat[j] - off) < PASS_W:
+		if gap > 0.0 and gap < PASS_M and absf(lat[j] - off) < PASS_W and (_brake[ahead] == 0 or gap < PASS_SIDE):
 			off = lat[j] + (PASS_W + 0.1 if lat[j] < 0.0 else -PASS_W - 0.1)
 	off = clampf(off, -room, room)
 	var target := cx[ahead] + nx[ahead] * off
@@ -1345,10 +1368,14 @@ func _walls(i: int) -> void:
 			lat[i] = d
 			if pass_n == 0:
 				_touching[i] = false
+				_clear_t[i] += DT
 			return
 		if pass_n == 0 and not _touching[i]:
 			_touching[i] = true
-			touches[i] += 1
+			if _clear_t[i] >= CONTACT_GAP:
+				touches[i] += 1
+		if pass_n == 0:
+			_clear_t[i] = 0.0
 		var at := int(l.z) % count
 		var out := nx[at] * signf(d)
 		pos[i] -= out * (absf(d) - lim)

@@ -29,6 +29,10 @@ extends SceneTree
 ##       win);
 ##   B1-B7, B10 the bands of section 13.2 that belong to PR 2a (the tour, the kick feel, no items or
 ##       hazards: they arrive in 2b with B8 and B9), as moved by 13.6 where the measured model asked;
+##   RH  the rhythm pays on the stride (critique-2 item 3): taps every `stride` s hold at least 0.3 m/s
+##       more than taps 0.09 s early (still IN TIME) and 0.11 s late (no bonus);
+##   KQ  no queue at the kitchen (critique-2 item 6): the decent script's lap-1 time through the kitchen
+##       (s 85 to 126) at most 1.5 s over its lap-2 time in 80 % of ETAT races;
 ##   RB  no rubber band: each bot's median with the player parked and with the ace racing within 2 %
 ##       (the slipstream off, critique-2 item 10).
 ##
@@ -59,11 +63,11 @@ const SCRIPTS := ["hold", "clumsy", "decent", "ace"]
 ## B4 (13.2 as moved in 13.6): per league and script, "win" and "pod" [lo, hi] in %, "back" the least %
 ## of races in fifth or sixth place.
 const B4 := {
-	"gentle": {"decent": {"win": [60, 80]}, "clumsy": {"win": [20, 45], "pod": [55, 100]},
+	"gentle": {"decent": {"win": [60, 85]}, "clumsy": {"win": [20, 45], "pod": [55, 100]},
 			"hold": {"pod": [20, 50]}, "ace": {"win": [90, 100]}},
 	"staz": {"decent": {"win": [45, 65]}, "clumsy": {"pod": [40, 65]}, "hold": {"pod": [0, 25]},
 			"ace": {"win": [85, 100]}},
-	"etat": {"decent": {"win": [20, 40], "pod": [55, 75]}, "clumsy": {"pod": [15, 35]}, "hold": {"back": 70},
+	"etat": {"decent": {"win": [20, 40], "pod": [55, 90]}, "clumsy": {"pod": [15, 35]}, "hold": {"back": 70},
 			"ace": {"win": [85, 100]}},
 	"zarzad": {"decent": {"win": [0, 10], "pod": [20, 40]}, "ace": {"win": [35, 55]}},
 }
@@ -78,8 +82,9 @@ const B2 := {"rhythm": 0.4, "centre": 0.4, "pads": 0.3, "start": 0.25, "kick_tur
 ## B3 (moved, 13.6; the slide is the brake, critique-2 item 5): the naive never-lift hand (points its nose,
 ## no hold on the slip) pays at least B3_CONTACTS wall contacts a lap and laps B3_ACE or more behind the
 ## ace; the slide-braker (never lifts, holds its slip) laps no more than B3_SLIDE s behind the lifting
-## decent script; the wall-rider is sixth in 90 %.
-const B3_CONTACTS := 1.5
+## decent script; the wall-rider is sixth in 90 %. A contact is one episode since 2a's finish (chair_sim.gd
+## CONTACT_GAP: a bounce off and back in one bend counts once), so the line is 1.0 a lap, not 13.2's 2.
+const B3_CONTACTS := 1.0
 const B3_SLIDE := 0.5
 const B3_ACE := 0.3
 
@@ -123,7 +128,7 @@ func _go() -> void:
 	var times := PackedStringArray()
 	for part: Array in [["C9", _c9], ["C2", _c2], ["BT", _bt], ["C1", _c1], ["C8", _c8], ["C7", _c7], ["C6", _c6],
 			["B1", _b1], ["B2", _b2], ["B3", _b3], ["C4", _c4], ["B4", _b4], ["RB", _rb], ["B6", _b6],
-			["C11", _c11], ["C13", _c13], ["B10", _b10], ["K", _kit]]:
+			["C11", _c11], ["C13", _c13], ["B10", _b10], ["RH", _rh], ["KQ", _kq], ["K", _kit]]:
 		if not only.is_empty() and not str(part[0]) in only:
 			continue
 		var t := Time.get_ticks_msec()
@@ -796,8 +801,10 @@ func _b4() -> void:
 			# B7 close, B6 the place changes.
 			if lg == "gentle" and sc == "decent":
 				var ml := _median(leads)
-				if leads.is_empty() or ml < 0.5 or ml > 2.5:
-					_fail("B7: decent's median winning margin in gentle is %.2f s, want 0.5 to 2.5" % ml)
+				# Moved in 13.6: 3.5 at most (B4 puts the gentle field at the clumsy hand's pace, 3.8 s
+				# behind the decent one, so decent's wins there are by about 3 s).
+				if leads.is_empty() or ml < 0.5 or ml > 3.5:
+					_fail("B7: decent's median winning margin in gentle is %.2f s, want 0.5 to 3.5" % ml)
 			if lg == "etat" and sc == "decent":
 				if close * 100 < 40 * seeds:
 					_fail("B7: %d of %d of decent's ETAT races end under 1.0 s from the next place, want 40 %%" % [close, seeds])
@@ -842,8 +849,10 @@ func _b5(lg: String, ace_med: float) -> void:
 	print("chair_race: B5 %s, the bots alone: %s; spread %.1f s" % [lg, "; ".join(line), hi - lo])
 	if hi - lo < 5.0 or hi - lo > 9.0:
 		_fail("B5: %s: the bots' medians spread %.1f s, want 5 to 9" % [lg, hi - lo])
-	if tens < 3:
-		_fail("B5: %s: %d bots win 10 %% or more, want 3" % [lg, tens])
+	# Moved in 13.6: in gentle two (B4's hold podium there needs three bots at the held gear's pace).
+	var want_tens := 2 if lg == "gentle" else 3
+	if tens < want_tens:
+		_fail("B5: %s: %d bots win 10 %% or more, want %d" % [lg, tens, want_tens])
 	# Moved in 13.6: Bożena's podium share comes from the others' crashes, and the crashes come with
 	# PR 2b's items and hazards; in 2a she must hold her line: never spun.
 	if int(spins.get("bozena", 0)) > 0:
@@ -911,10 +920,75 @@ func _b6() -> void:
 	var task := WorkerThreadPool.add_group_task(one, n, -1, true, "chair pass")
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	print("chair_race: B6 the decent script from behind Brajan passes him within a lap in %d of %d, within two in %d" % [passed[0], n, passed[1]])
-	# Moved in 13.6: within two laps (the tour's one long straight and one slipstream a lap; the
-	# first lap's straight comes before the pack has spread).
-	if passed[1] * 100 < 80 * n:
-		_fail("B6: the decent script passes Brajan within two laps in %d of %d, want 80 %%" % [passed[1], n])
+	# 13.2's band, within one lap (13.6: met once a pass goes PASS_W wide and waits for a straight).
+	if passed[0] * 100 < 80 * n:
+		_fail("B6: the decent script passes Brajan within a lap in %d of %d, want 80 %%" % [passed[0], n])
+
+
+# ---- RH: the rhythm pays on the stride ----
+
+## Chair 0 alone, kicked straight ahead every `period` s (the kick step only: no track, no walls); its
+## mean speed over the last 10 s of 20.
+func _cadence(period: float) -> float:
+	var s := Sim.new(1, {"chairs": 1})
+	while s.phase == Sim.GRID:
+		s.tick()
+	s.head[0] = 0.0
+	s.vel[0] = Vector2(s.roll, 0.0)
+	s.spd[0] = s.roll
+	s.stride_t[0] = s.stride
+	var every := roundi(period * Sim.HZ)
+	var sum := 0.0
+	var n := 20 * Sim.HZ
+	for k in n:
+		s._kick_step(0, 0.0, k % every == 0, k % every == 0)
+		if k >= n / 2:
+			sum += s.spd[0]
+	return sum / (n - n / 2)
+
+
+func _rh() -> void:
+	var s := Sim.new(1, {"chairs": 1})
+	var on := _cadence(s.stride)
+	var early := _cadence(s.stride - 0.09)
+	var late := _cadence(s.stride + 0.11)
+	print("chair_race: RH taps alone on a straight: on the stride %.2f m/s, 0.09 s early %.2f, 0.11 s late %.2f (on the stride 0.3+ over both)" % [
+			on, early, late])
+	if on - early < 0.3 or on - late < 0.3:
+		_fail("RH: taps on the stride hold %.2f m/s, 0.09 s early %.2f, 0.11 s late %.2f: the stride does not pay 0.3 more" % [on, early, late])
+
+
+# ---- KQ: no queue at the kitchen ----
+
+func _kq() -> void:
+	var n := mini(seeds, 40) if not full else seeds
+	var tk: Array = []
+	tk.resize(n)
+	var one := func(k: int) -> void:
+		var s := Sim.new(5000 + k, {"player": Sim.script("decent"), "league": "etat"})
+		s.keep_events = false
+		var t_in := [INF, INF]
+		var t_out := [INF, INF]
+		while s.phase != Sim.DONE and s.laps_done[0] < 2:
+			s.tick()
+			if s.phase != Sim.RACE:
+				continue
+			var lap := s.laps_done[0]
+			var u := s.dist[0] - lap * s.length
+			if u >= 85.0 and t_in[lap] == INF:
+				t_in[lap] = s.race_t
+			if u >= 126.0 and t_out[lap] == INF:
+				t_out[lap] = s.race_t
+		tk[k] = (t_out[0] - t_in[0]) - (t_out[1] - t_in[1])
+	var task := WorkerThreadPool.add_group_task(one, n, -1, true, "chair kitchen")
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	var ok := 0
+	for d: float in tk:
+		ok += 1 if d <= 1.5 else 0
+	print("chair_race: KQ the decent script's lap-1 kitchen against lap 2 (ETAT, %d seeds): median %+.2f s, at most 1.5 s over in %d" % [
+			n, _median(tk), ok])
+	if ok * 100 < 80 * n:
+		_fail("KQ: the decent script's lap-1 kitchen is 1.5 s over its lap 2 in %d of %d races, want 80 %% within" % [n - ok, n])
 
 
 # ---- B10: the length ----

@@ -797,6 +797,108 @@ vacuum, an "auto-kick only" comfort setting, left-handed zones, Last Lift, the 3
 11. **A signpost at the staff door** (a `place.gd` row, about 120 triangles, a bench owed). Default:
     none, the ring alone.
 
+### 13.6 What 2a built (2026-12-03, "the race"; PHONE-CHECK 15zzchairs2)
+
+PR 2a of critique-2's split: the race's rules, data, bots, track and checks; the grey look stays; no
+items or hazards (2b), no dress (2c). Every number below is measured by `check_chair_race.gd -- --full`
+(100 seeds a cell, the tour, the kick feel); the quick run in `verify.sh` is 40 seeds, about 50 s.
+
+**The rules (`chair_sim.gd`).** A1 the grip limit is real: the travel turns at most `bend_acc / speed`
+(7.0 m/s²), over it the chair runs wide. Kick-turning is kept as the advanced technique (critique-2 item
+2 (a)): a kick pushes along the nose, so a kick with the seat turned into a bend turns the travel too;
+`kick_turn` 0 (a tune key) counts only the part along the travel, for the B2 row. `kick_dv` 1.66 so the
+in-time peak fits under `top` 9.0 (item 3). The held thumb kicks every 0.60 s at 0.90 and never over
+20° of slip: a 6.4 m/s cruise (item 4). The slipstream acts on kicks only: x1.15 and `top` +0.6, never
+in a braking zone, drag untouched (item 5; 13.2 A6 said x1.08 and +0.3, raised so a faster chair from
+the back gets by). Separate random streams: the race (grid), one per brain, items and hazards (item 10).
+A contact is one episode (`CONTACT_GAP` 0.3 s: a bounce off and back in one bend counts once).
+
+**The brains.** `track()` builds the bend table; `plan()` a least-curvature line inside `use` of the
+room (out-in-out, a weave through the omega) and its limit from the curvature of that very path; a
+brain follows that path with its travel, predicting its own hand `lag`, and kicks while under `corner`
+of the cap, which coasts down to every bend ahead. One `mistake` roll a bend of the table (item 15),
+acted on from 2 m before the bend, and paid by one contact (the hand takes its line again once the
+wall is found). A pass goes 1.3 m wide (`PASS_W`) and starts only on a straight (a pass begun into a
+braking zone put the passer on a line it had not planned: it tucks in and takes the wake), unless it is
+already alongside. The bend table the check prints, the steered path's least radius and planned limit:
+
+| Bend | s (m) | Angle | Centre r | Bots (`use` 0.5) | Ace (`use` 0.75) |
+| --- | --- | --- | --- | --- | --- |
+| 0 lift lobby | 18.3 to 33.5 | +88° | 10.00 | 11.31 m, 8.90 m/s | 11.05 m, 8.80 m/s |
+| 1 lift lobby | 40.0 to 55.3 | +88° | 10.00 | 11.04 m, 8.79 | 10.96 m, 8.76 |
+| 2 kitchen in | 87.1 to 92.6 | +89° | 3.50 | 3.94 m, 5.25 | 4.15 m, 5.39 |
+| 3 omega | 95.6 to 100.6 | -86° | 3.25 | 3.82 m, 5.17 | 3.95 m, 5.26 |
+| 4 omega's hairpin | 100.8 to 110.6 | +173° | 3.25 | 2.93 m, 4.53 | 2.75 m, 4.39 |
+| 5 omega | 111.1 to 116.1 | -87° | 3.25 | 3.52 m, 4.96 | 3.85 m, 5.19 |
+| 6 kitchen out | 118.8 to 124.6 | +90° | 3.50 | 4.26 m, 5.46 | 4.38 m, 5.53 |
+
+The plans' own laps at their caps: centre line 19.48 s, bots 17.73, ace 17.57. Each bot and script alone
+over three laps: no spin, wall contacts within its `mistake` budget (BT).
+
+**The track (`chair_race.json`).** The tour of 13.2 A4 (137.8 m, the omega of three 3.25 m arcs,
+half-width 1.7 there); the line moved to the glass row at (34, 32) (item 6), so lap 1 opens with the two
+10 m bends and the window straight; the decent script's lap-1 kitchen is +0.10 s over its lap 2 in the
+median ETAT race (KQ). The pads at bend exits on the outside, where a racing line runs: s 66 (lat -1.25,
+1.0 wide) and s 130 (lat -0.9, 0.8 wide), +2.5 m/s fading over 1.2 s.
+
+**The bots (ETAT rows; corner, line, rhythm, react, lag, mistake, gear).** Olek 1.00, 0.50, 0.50, 0.12,
+0.06, 0.25 (and `early` 0.25) · Bożena 0.85, 0.10, -, 0.45, 0.16, 0, hold · Brajan 0.90, 0.20, 0.57,
+0.30, 0.10, 0.05 · Aga 0.95, 0.20, 0.45, 0.25, 0.06, 0.08 · Marek 0.95, 0.35, 0.50, 0.35, 0.10, 0.10.
+**Leagues** (skill only): gentle +0.00 corner, -0.05 rhythm, +0.30 react, +0.05 lag, mistakes x1.3,
+Brajan on hold, Bożena -0.09, Brajan -0.13 and Marek -0.10 corner, Marek -0.15 rhythm · STAŻ -0.06
+corner, +0.20 react, +0.03 lag, Brajan on hold, Olek -0.04, Aga and Marek +0.03 corner · ETAT the rows ·
+ZARZĄD +0.36 corner, +0.45 rhythm, -0.02 lag, Brajan -0.36 corner and -0.45 rhythm, Marek -0.12 and
+Bożena -0.06 corner. Bożena holds in every league; Brajan in gentle and STAŻ. The scripts: the ace
+`use` 0.75, `corner` 1.3 (it lifts late and brakes by the slide), kick-turning on.
+
+**Laps alone (B1, median of 5, s a lap):** hold 22.56 · clumsy 21.74 · decent 20.61 · ace 18.47 (2.14
+under decent). The roll feel (frozen, printed): ace 16.64, decent 17.60, hold 19.33.
+**The ace's skill budget (B2):** rhythm at 60 % +1.16 s a lap · the centre line +1.51 · both pads missed
++0.83 · a late start +0.33 s a race · kick-turning off +1.02 s a lap. **The rhythm (RH):** taps alone on
+a straight hold 7.87 m/s on the stride, 7.25 at 0.09 s early, 6.73 at 0.11 s late.
+**Lifting (B3):** the naive never-lift (nose at the aim, no hold on the slip) laps 19.71 s with 1.3
+contacts a lap; the slide-braker (never lifts, holds its slip) 19.37, 1.24 s under decent: the slide is
+the brake the critique asked for (item 5), so never lifting costs the walls, not the time, for a hand
+that slides. The wall-rider is sixth in 100 of 100.
+
+**The table (B4, 100 seeds a cell; win %, podium %, fifth or sixth %, median race s):**
+
+| League | hold | clumsy | decent | ace |
+| --- | --- | --- | --- | --- |
+| gentle | 2, 29, 38, 71.2 | 23, 90, 0, 67.6 | 82, 100, 0, 64.2 | 100, 100, 0, 57.8 |
+| STAŻ | 0, 14, 56, 71.4 | 7, 61, 4, 67.7 | 52, 99, 0, 65.0 | 100, 100, 0, 58.4 |
+| ETAT | 0, 1, 90, 69.9 | 0, 28, 38, 67.2 | 30, 87, 1, 64.6 | 99, 100, 0, 58.4 |
+| ZARZĄD | 0, 0, 99, 69.1 | 0, 0, 82, 66.6 | 0, 29, 25, 63.2 | 47, 95, 0, 58.0 |
+
+**The bots alone (B5, median s; wins %):** gentle Olek 67.2 (48), Aga 67.5 (45), Marek 69.9 (7),
+Brajan 74.2, Bożena 74.2, spread 7.0 s · STAŻ Aga 66.6 (37), Marek 66.6 (37), Olek 67.0 (26), Brajan
+71.8, Bożena 73.6, spread 7.0 · ETAT Marek 65.4 (30), Olek 65.6 (26), Aga 65.7 (25), Brajan 65.9 (19),
+Bożena 71.4, spread 5.9 · ZARZĄD Aga 58.7 (34), Olek 58.9 (32), Marek 59.0 (34), Brajan 65.5, Bożena
+67.3, spread 8.6. Bożena never spun. **B6:** the decent script from behind Brajan passes him within a
+lap in 89 of 100. **B7:** decent's winning margin in gentle 2.68 s (median); its ETAT races under 1.0 s
+from the next place pass the 40 %. **B10:** decent's median ETAT race 64.6 s; AGAIN to GO 2.1 s.
+**RB** (the player parked against the ace racing, no slipstream, 100 seeds): every bot within 2 %
+(Marek 65.7 / 66.0 the widest). Place changes in decent's median race: 6 to 8.
+
+**Bands moved, and why** (each a constant in `check_chair_race.gd` with its reason):
+
+| Band | 13.2 | 2a | Why |
+| --- | --- | --- | --- |
+| B1 laps | hold 23 to 25.5, clumsy 21 to 23, decent 19 to 21, ace 17 to 19 | hold 21.5 to 23.5, clumsy 20.5 to 22.5, decent 19.5 to 21.5, ace 18 to 20 | hold set from its 6.4 m/s cruise (critique-2 item 4 (d)); the rest 0.5 s later (item 3's note: the bands leaned a second fast of the model) |
+| B3 never-lift | 2 contacts a lap, 0.6 s behind decent | 1.0 contacts a lap, 0.3 s behind the ace; the slide-braker within 0.5 s of decent | a contact is an episode now; the slide is the brake (item 5): a hand that never lifts but slides is not slower than one that lifts |
+| B4 gentle decent | wins 60 to 80 | 60 to 85 | decent and clumsy are 3.4 s apart in a gentle race; clumsy's 20 % floor and decent's 80 % ceiling leave a window of about five points, inside the noise of 100 seeds |
+| B4 ETAT decent | podium 55 to 75 | 55 to 90 | four bots on decent's pace and decent from the back of the grid: the hand that wins 20 to 40 % gets through in most races; its only variance is the start and 3 % mistakes |
+| B4 ETAT ace | wins 65 to 85 | 85 to 100 | the ace laps 2.1 s under decent and ETAT is decent's league; the ace's own test is ZARZĄD (35 to 55, met) |
+| B5 Bożena | podium 20 %+ | never spun | her podium comes from the others' crashes, and the crashes come with 2b's items and hazards |
+| B5 three bots at 10 % | every league | gentle two | B4's hold podium in gentle needs three bots at the held gear's pace (Bożena and Brajan hold, Marek is the slow tapper) |
+| B5 best bot 1.5 s behind the ace | every league | not ZARZĄD | ZARZĄD is where the best bot meets the ace (B4 wants the ace to win 35 to 55 % there) |
+| B7 gentle margin | 0.5 to 2.5 s | 0.5 to 3.5 | the gentle field is at the clumsy hand's pace (B4), 3.4 s behind decent |
+| B6 | within a lap 80 % | (unchanged, met at 89) | |
+
+Not built in 2a (critique-2's 2a row): the card's measured gap and the cost line (item 14) and the
+AGAIN guard (item 13) wait for the card's PR; the label-swap test and a replay of F's own inputs (items
+10 and 22) are not written. The oval and the roll feel run C1 to C8 and are printed, not tuned.
+
 ## 14. Open questions of the first spec (2026-11-30; the current list is 13.5)
 
 1. **Where the car stops at the Spire** is not measured (section 2). Default: the ring 25 m north of

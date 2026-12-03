@@ -199,7 +199,7 @@
 # two tracks (C2), the bend table and each brain alone (BT), determinism (C1), the start (C8), the walls
 # (C7), no input (C6), the bands B1 (laps alone), B2 (the ace's skill budget), B3 (never-lift, the
 # wall-rider), B10, two cells of B4 (gentle and ETAT decent, failing 10 points outside), no rubber band
-# (RB), races to the end (C4), the view (C11), the camera (C13) and the activity on the kit with the
+# (RB), the rhythm paying on the stride (RH), no lap-1 queue at the kitchen (KQ), races to the end (C4), the view (C11), the camera (C13) and the activity on the kit with the
 # league ladder (K); races on the worker threads, ~55 s on four cores. The gate for a change to
 # chair_sim.gd or chair_race.json is `-- --full` (four leagues at 100 seeds, every 2a band, ~6 min).
 # `chairs-run` (full set only) plays one race in the whole game with the decent script, its
