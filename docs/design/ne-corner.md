@@ -40,7 +40,8 @@ and the map's edge. Buildings and landmarks come after F accepts the streets.
 4. **Proof:** `tools/graft_proof.py` (this PR) compares base and merged map index by index: every old element outside
    the stub list identical, appends only in listed lists and only inside the piece plus collar, raster pixels identical
    outside named re-bake windows, nothing removed. `tools/diff_map.py` cannot prove this: it compares lists as
-   multisets, so an edge swap or a stray append passes it.
+   multisets, so an edge swap or a stray append passes it. The graft PR runs it on the real map with every stub
+   listed with its reason, then the full re-bake chain (bake_sectors, bake_city) and check_map_data with the new counts.
 5. **Two publishes only:** the test piece, then the rest (the map Shape allows one notch in `outside`).
 
 Why not a lone bake of the corner: it treats the seam as the map's edge on both sides (road ends, kerb caps, cut walls,
