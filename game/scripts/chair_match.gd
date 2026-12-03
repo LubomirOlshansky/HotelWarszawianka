@@ -1367,15 +1367,14 @@ func _draw_chairs() -> void:
 		order.append(i)
 	order.sort_custom(func(a: int, b: int) -> bool: return sim.pos[a].y < sim.pos[b].y)
 	var shadow := _art.fx("shadow")
+	# Two passes so each sheet is one run of draws (Godot batches a texture's draws in a row): what lies on
+	# the floor (shadows, dust, streaks) for every chair, then the riders.
 	for i in order:
 		var c := _px(sim.pos[i])
 		if not _on_view(c, Art.RH * k):
 			continue
 		var v := sim.vel[i]
 		var nose := Vector2.from_angle(sim.head[i])
-		var h := Art.heading_of(sim.head[i])
-		if sim.spin_t[i] > 0.0:
-			h = posmod(h + int(_t * 16.0), Art.HEADINGS)
 		var sp := v.length()
 		_spr(Art.FX, shadow, c + Vector2(2, 2) * k)
 		if sp > 0.5 and sim.phase == Sim.RACE:
@@ -1401,6 +1400,13 @@ func _draw_chairs() -> void:
 						var ph := fposmod(_t * 7.0 + j * 0.37 + i * 0.13, 1.0)
 						var q := c + (back * (6.0 + (j + ph) * 7.0) + outer * (6.0 + j * 2.0)) * k
 						_spr(Art.FX, _art.fx("dust%d" % clampi(j + int(ph * 2.0), 0, 3)), q)
+	for i in order:
+		var c := _px(sim.pos[i])
+		if not _on_view(c, Art.RH * k):
+			continue
+		var h := Art.heading_of(sim.head[i])
+		if sim.spin_t[i] > 0.0:
+			h = posmod(h + int(_t * 16.0), Art.HEADINGS)
 		_spr(Art.RIDERS, [_art.rider(i, h, _pose(i)), Art.R_PIVOT], c)
 
 
