@@ -1223,6 +1223,17 @@
    "source": "OpenStreetMap (data/raw/demo/osm, 2026-10-28); tools/check_roads.py on the loop 3d-1 bake"
   },
   {
+   "rule": "C6",
+   "at": [
+    -1358,
+    750
+   ],
+   "r": 3,
+   "name": "path",
+   "reason": "the LIM - Oxford Tower footbridge (tools/lim_bridge.py, F 2026-12-03): its north end goes into Centrum LIM's upper gallery floor (the podium's outer floors from 4.6 m), level at the gallery's height, as on Street View; not a ramp to the ground",
+   "source": "Google Street View, Nowogrodzka 2024-08; OpenStreetMap ways 747906795, 226317106"
+  },
+  {
    "rule": "C8",
    "at": [
     1334,
