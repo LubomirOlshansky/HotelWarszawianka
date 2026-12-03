@@ -1,5 +1,5 @@
 """Operation Unslop: the street pass. Measures one street's road surface, markings, trees and objects,
-writes its record (the score the dev console shows), and fails when a swept street gets worse.
+writes its record, and fails when a swept street gets worse.
 
     python3 -I tools/street_pass.py --street=SLUG [--write] [--evidence] [--map=game/map/centrum.json]
     python3 -I tools/street_pass.py --check          # every street with a record; exit 1 if any got worse

@@ -42,9 +42,9 @@ TIERS = ["docs", "content", "code", "landmarks", "full"]
 DOC_SUFFIXES = (".md", ".txt", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg")
 TOP_DOCS = ["*.md", "LICENSE*", ".gitignore", ".gitattributes"]  # in the repo's root only
 DOCS = [
-    "site/*", "wiki/*", "console/*", ".claude/*",
+    "site/*", "wiki/*", ".claude/*",
     # The page builders: the site and wiki workflows run them.
-    "tools/site_build.py", "tools/wiki_build.py", "tools/console.py", "tools/console_page.html",
+    "tools/site_build.py", "tools/wiki_build.py",
     "tools/status_page.py", "tools/changelog.py", "tools/shot_sheet.py",
 ]
 # game/data files no city-building script reads (checked 2026-11-12 with grep over game/scripts).

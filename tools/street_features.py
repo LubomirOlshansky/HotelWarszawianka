@@ -15,7 +15,7 @@ the cameras saw), so the numbers are evidence for the road-objects sweep (docs/d
 objects-plan.md, docs/design/road-objects.md 3.2 S5), not a ground truth to copy.
 
 Box and street are game metres (+x east, +z south). `--json` writes every point with its class and
-match, for the dev console's map. Responses are cached in build/street_features/ (gitignored);
+match. Responses are cached in build/street_features/ (gitignored);
 `--offline` uses only the cache. Needs MAPILLARY_TOKEN in the environment (never in a file) and
 game/map/centrum.json. Licence: Mapillary data is CC BY-SA 4.0: evidence for decisions; anything
 placed in the game from it is credited in the attribution list. Standard library only.

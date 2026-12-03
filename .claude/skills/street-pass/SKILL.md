@@ -1,6 +1,6 @@
 ---
 name: street-pass
-description: Runs Operation Unslop on one street block of Around Warsaw (docs/design/operation-unslop.md): score the road surface, markings, lane splits, trees, props and barriers with tools/street_pass.py, classify every object and match it to a library model (tools/model_library.py), gather fresh evidence (Mapillary/Panoramax in the cloud, orthophoto on the Mac), fix, verify with before/after shots, and keep the street's record so the dev console shows progress. Use when asked to unslop, clean up, prettify or fix a street, its markings, lanes, trees, barriers or the buildings along it.
+description: Runs Operation Unslop on one street block of Around Warsaw (docs/design/operation-unslop.md): score the road surface, markings, lane splits, trees, props and barriers with tools/street_pass.py, classify every object and match it to a library model (tools/model_library.py), gather fresh evidence (Mapillary/Panoramax in the cloud, orthophoto on the Mac), fix, verify with before/after shots, and keep the street's record so. Use when asked to unslop, clean up, prettify or fix a street, its markings, lanes, trees, barriers or the buildings along it.
 ---
 
 # Street pass: one street block at a time
@@ -225,6 +225,4 @@ The gates (none is skipped to save time):
 `--write` again (stage: `baseline` → `evidence` → `fixed` → `accepted` when F says so; set
 `stage` in streets.json). The PR shows the score before and after per block, the verdict counts,
 the wanted models, the CHECK and A/B list for F, the no-fresh-photo spots, and the shot sheet.
-Tick the street's line in ROADMAP and the Unslop item in docs/plan/city-plan.json. The dev console
-shows all of it: Streets and Models tabs, and the City map's "Unslop only" view with each block
-coloured by its score.
+Tick the street's line in ROADMAP and the Unslop item in docs/plan/city-plan.json. (The dev console that showed these records was removed 2026-12-03; the records stay in docs/streets.)
