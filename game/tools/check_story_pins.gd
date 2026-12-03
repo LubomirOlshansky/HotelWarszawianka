@@ -115,8 +115,20 @@ func _run() -> void:
 		var edge := int(nearest[0])
 		print("%s | %s | %s | %.1f m to nearest reachable SCC lane | %s" % [
 			status, key, problem, float(nearest[1]), graph.e_name[edge] if edge >= 0 else ""])
-	print("check_story_pins: %s (%d pins, %d known off-graph, %d warnings, %d failures)" % [
-		"OK" if failures == 0 else "FAIL", _pins.size(), exceptions, warnings, failures])
+	# PT-77 (Autopilot 2026-12-01): Kebabulo's errands pay by the lane graph's road, not straight
+	# × 1.3. Kebabulo's van by the Palm → his Plac Trzech Krzyży spot (trend_job.gd ML_SPOTS) is
+	# 358 m straight and ~1.1 km by road (the one-way grid): the errand's road must say the long way.
+	var tj := TrendJob.new()
+	tj.graph = graph
+	var ra := Vector2(-233.0, 202.0)
+	var rb := Vector2(-135.5, 546.1)
+	var road: float = tj._road_m(ra, rb)
+	tj.free()
+	if road < ra.distance_to(rb) * 2.0:
+		print("FAIL | trend job road | the Palm → Plac Trzech Krzyży: %.0f m, straight %.0f m: not the lane graph's road (PT-77)" % [road, ra.distance_to(rb)])
+		failures += 1
+	print("check_story_pins: %s (%d pins, %d known off-graph, %d warnings, %d failures; trend job road %.0f m)" % [
+		"OK" if failures == 0 else "FAIL", _pins.size(), exceptions, warnings, failures, road])
 	quit(int(failures != 0))
 
 
