@@ -263,14 +263,17 @@ func _run(a: Node, seconds: float) -> void:
 ## PT-79's wiring: main.gd's quest focus is the director's (`hud.quest_on` calls `activities.focus`)
 ## and the map's focus reads it (`_story_tick`), so a mission the old `_quest_running` alone missed
 ## (Tajny klient, Łuber, the trend jobs) can't leave the other quests' marks up again.
+## A source check, so it names lines. If the wiring moves on purpose, update the two expected
+## lines below to the new code, keeping both reads on the director's focus().
 func _focus_wiring() -> void:
+	const MOVED := " (moved on purpose? update the expected line in check_activity.gd _focus_wiring)"
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	_expect(src.contains("hud.quest_on = func() -> bool: return activities.focus(_quest_running(), missions)"),
-			"main.gd: hud.quest_on is the director's focus (PT-79)")
+			"main.gd: hud.quest_on is the director's focus (PT-79)" + MOVED)
 	var at := src.find("func _story_tick()")
 	var body := src.substr(at, 600) if at >= 0 else ""
 	_expect(body.contains("var focus: bool = hud.quest_on.is_valid() and bool(hud.quest_on.call())"),
-			"main.gd: _story_tick's focus reads hud.quest_on, not _quest_running alone (PT-79)")
+			"main.gd: _story_tick's focus reads hud.quest_on, not _quest_running alone (PT-79)" + MOVED)
 
 
 # --- the base class --------------------------------------------------------------------------------

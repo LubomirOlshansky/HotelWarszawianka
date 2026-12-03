@@ -230,7 +230,8 @@ func _initialize() -> void:
 ## stalled): every metro well's mouth (SUNKEN `rondo_w*` and `mw_*` with a stair: the stair's top,
 ## level with the street) has a landmark collider face standing across it, within 0.5 m of the mouth's
 ## middle (`a`) in plan and at least 1.2 m tall, on the runtime path. The well's side walls are 2 m and
-## more away. The number of mouths checked.
+## more away. The prebuilt path is covered by S1: its faces per class must equal the runtime's in every
+## sector, so a mouth wall missing there fails S1. The number of mouths checked.
 func _mouths(runtime: Node3D) -> int:
 	var by_sector := {}
 	for e: Dictionary in MapBuilder.SUNKEN:
