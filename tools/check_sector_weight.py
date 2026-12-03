@@ -21,6 +21,14 @@ SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, piece
 and 149594). Vizja Park's perimeter adds a landmark body and shape, and its INFO card
 activates the landmark guard for the nearby fence, adding a hard fence body and shape.
 
+2026-12-04: the north-east area (PR #1319, docs/design/ne-corner.md) recorded: row -6 is new
+(s_-3_-6 .. s_4_-6, 14-44 nodes, 0.15-0.78 MB) and row -5 goes from the empty cut corner (1-10
+nodes) to full city (28-57 nodes, 0.37-2.0 MB); s_-4_-5 (+48 % bytes) and s_-4_-6 (+34 %) gain
+the corner's part of their cells. A new sector has the same 14-15 MultiMeshInstance3D and 8
+MeshInstance3D as the old row south of the seam (the GUGiK trees add instances to the per-sector
+tree MultiMeshes, not nodes), so no sector draws more than an old one. Old sectors' bytes move by
+a few KB (within the ratchet; not re-recorded).
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record
