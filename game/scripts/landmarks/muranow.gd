@@ -3600,3 +3600,275 @@ func _build_nowolipie17b(site: Dictionary) -> void:
 			kit_panes(kit_rhythm(0.7, width - 0.7, [1, 1]), rows, 1.90, 1.37, PAL_GLASS_DARK)
 		elif side > -0.35 and side < 0.35 and width > 5.25:
 			kit_casements([width * 0.52], rows, 1.36, 0.60, NOWOLIPIE17B_FRAME, PAL_GLASS_DARK, Bars.MULLION)
+
+# --- Biuro Rzecznika Praw Obywatelskich (docs/landmarks/specs/rpo.md) --------------------------
+
+const RPO_NAME := "Biuro Rzecznika Praw Obywatelskich"
+const RPO_AT := Vector2(-1269.5, -1481.6)
+const RPO_WALL := Color("#ded3bf")
+const RPO_OCHRE := Color("#d8b67b")
+const RPO_ACCENT := Color("#8d806f")
+const RPO_FRAME := Color("#f6f2e6")
+const RPO_GLASS := Color("#626d76")
+const RPO_IRON := Color("#39302b")
+const RPO_LOBBY := Color("#d8bc91")
+const RPO_TILE := Color("#ad5e49")
+const RPO_METAL := Color("#85898b")
+const RPO_BRICK := Color("#a5745f")
+const RPO_STACK_CAP := Color("#b7aaa1")
+## Eave heights follow the mapped ring in order, starting at the east end of the garden range.
+const RPO_EAVES := [
+	14.2, 14.2, 14.2, 14.2, 14.2, 14.2, 14.2, 14.2, 14.2, 14.2, 14.2, 14.2,
+	13.1, 13.1, 11.8, 11.8, 11.8, 11.8, 11.8, 11.8, 11.8, 13.1, 14.2,
+]
+## Ridge and valley points in game metres (x, height above the foot, z).
+const RPO_RIDGES := [
+	Vector3(-1265.9, 17.6, -1519.5), Vector3(-1273.5, 17.6, -1504.8),  # 23–24, street
+	Vector3(-1277.0, 15.5, -1499.5), Vector3(-1280.0, 15.5, -1495.0),  # 25–26, ochre pavilion
+	Vector3(-1268.1, 18.0, -1501.3), Vector3(-1252.4, 18.8, -1479.8),  # 27–28, long range
+	Vector3(-1277.1, 22.0, -1461.6), Vector3(-1258.5, 22.0, -1470.8),  # 29–30, garden range
+	Vector3(-1273.5, 15.7, -1504.8),  # 31, lower side of the pavilion roof step
+]
+## Roof faces share edges at the hips and valleys, including the junction behind Długa.
+const RPO_TILE_FACES := [
+	[18, 19, 23, 24], [19, 20, 23], [20, 21, 24, 23],
+	[16, 17, 18, 31, 25, 26], [14, 15, 16, 26], [13, 14, 26, 25], [13, 25, 31],
+	[13, 24, 27, 12], [21, 27, 24], [21, 22, 28, 27], [12, 27, 28, 11], [22, 0, 28], [0, 11, 28],
+	[11, 10, 9, 8, 29, 30], [8, 7, 6, 29], [6, 5, 2, 1, 30, 29], [1, 0, 11, 30],
+]
+
+
+func _find_rpo() -> void:
+	var ring := _landmark_near(RPO_NAME, RPO_AT, 15.0)
+	if ring.size() != RPO_EAVES.size():
+		return
+	# The run centre is inside the ring. The OSM vertex mean falls in the open court.
+	# A small replacement zone catches that fallback shell and leaves Długa 27's two runs in place.
+	var c := _centre(ring)
+	var shell_centre := PackedVector2Array([c + Vector2(-1, -1), c + Vector2(1, -1),
+		c + Vector2(1, 1), c + Vector2(-1, 1)])
+	_add_site("rpo", [ring, shell_centre])
+
+
+func _build_rpo(site: Dictionary) -> void:
+	var ring: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(ring)
+	_mode = M_STONE
+	var roof := PackedVector3Array()
+	for i in ring.size():
+		roof.append(Vector3(ring[i].x, _g + RPO_EAVES[i], ring[i].y))
+	for p: Vector3 in RPO_RIDGES:
+		roof.append(p + Vector3.UP * _g)
+
+	for i in ring.size():
+		var j := (i + 1) % ring.size()
+		var a := ring[i]
+		var b := ring[j]
+		var out := _out(ring, a, b)
+		var colour := RPO_OCHRE if i >= 14 and i <= 17 else RPO_WALL
+		var width := a.distance_to(b)
+		var top := maxf(RPO_EAVES[i], RPO_EAVES[j])
+		var base := _g - 0.6
+		if colour == RPO_OCHRE:
+			_wall(a, b, base, _g + 3.5, out, RPO_WALL)
+			base = _g + 3.5
+		_quad(Vector3(a.x, base, a.y), Vector3(b.x, base, b.y),
+				roof[j], roof[i], Vector3(out.x, 0, out.y), colour,
+				Vector2(0, base - _g), Vector2(width, base - _g),
+				Vector2(width, RPO_EAVES[j]), Vector2(0, RPO_EAVES[i]), top)
+	for face: Array in RPO_TILE_FACES:
+		var lights: Array[float] = []
+		if face[0] == 18:
+			lights.assign([0.20, 0.50, 0.78])
+		elif face[0] == 12:
+			lights.assign([0.14, 0.32, 0.50, 0.68, 0.85])
+		_rpo_roof_face(roof, face, RPO_TILE, lights)
+	_rpo_roof_face(roof, [2, 3, 4, 5], RPO_METAL)
+	# Two vertical roof faces mark the drop to the pavilion at the street and court slopes.
+	var upper := roof[24]
+	var lower := roof[31]
+	for step: Array in [[roof[18], lower, upper], [roof[13], upper, lower]]:
+		var a: Vector3 = step[0]
+		var b: Vector3 = step[1]
+		var c: Vector3 = step[2]
+		var normal := (b - a).cross(c - a).normalized()
+		_tri(a, b, c, normal, RPO_TILE.darkened(0.28),
+				Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0, false)
+	_rpo_stacks(roof)
+	_rpo_street(ring)
+	_rpo_court(ring)
+	_rpo_garden(ring)
+	_rpo_gate(ring)
+	_collide(ring)
+
+
+## Triangulate each roof facet in plan and give its pitch the corresponding upward normal.
+func _rpo_roof_face(roof: PackedVector3Array, corners: Array, colour: Color, lights: Array[float] = []) -> void:
+	var plan := PackedVector2Array()
+	for i: int in corners:
+		plan.append(Vector2(roof[i].x, roof[i].z))
+	var triangles := Geometry2D.triangulate_polygon(plan)
+	var a0 := plan[0]
+	var a1 := plan[1] if not lights.is_empty() and corners[0] == 18 else plan[-1]
+	var along := (a1 - a0).normalized()
+	var downslope := (Geometry2D.get_closest_point_to_segment(_centre(plan), a0, a1) - _centre(plan)).normalized()
+	for i in range(0, triangles.size(), 3):
+		var a := roof[corners[triangles[i]]]
+		var b := roof[corners[triangles[i + 1]]]
+		var c := roof[corners[triangles[i + 2]]]
+		var normal := (b - a).cross(c - a).normalized()
+		if normal.y < 0.0:
+			normal = -normal
+		_tri(a, b, c, normal, colour, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+		if lights.is_empty():
+			continue
+		var patch := PackedVector2Array([plan[triangles[i]], plan[triangles[i + 1]], plan[triangles[i + 2]]])
+		for t: float in lights:
+			var centre := a0.lerp(a1, t) - downslope * 2.1
+			if not Geometry2D.is_point_in_polygon(centre, patch):
+				continue
+			var plane := Plane(normal, a)
+			var glazing := PackedVector3Array()
+			for p: Vector2 in [centre - along * 0.34 - downslope * 0.26, centre + along * 0.34 - downslope * 0.26,
+					centre + along * 0.34 + downslope * 0.26, centre - along * 0.34 + downslope * 0.26]:
+				var hit: Vector3 = plane.intersects_ray(Vector3(p.x, _g + 30.0, p.y), Vector3.DOWN)
+				glazing.append(hit + normal * 0.045)
+			_quad(glazing[0], glazing[1], glazing[2], glazing[3], normal, RPO_GLASS)
+
+
+func _rpo_street(ring: PackedVector2Array) -> void:
+	for front: Array in [
+		[18, 19, [-0.25, 0.91, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.92, -0.2], RPO_WALL],
+		[16, 18, [-0.18, 1.0, 1.31, 1.0, -0.18], RPO_OCHRE],
+	]:
+		var a := ring[front[0]]
+		var b := ring[front[1]]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark")
+		var bays := kit_rhythm(0.0, width, front[2])
+		var colour: Color = front[3]
+		kit_casements(bays, [_g + 1.05], 1.83, 0.52, RPO_FRAME, RPO_GLASS, Bars.MULLION, false)
+		for row: Vector3 in [Vector3(4.6, 2.28, 0.63), Vector3(8.5, 1.54, 0.56)]:
+			kit_casements(bays, [_g + row.x], row.y, row.z, RPO_FRAME, RPO_GLASS)
+		kit_ledge(0.04, width - 0.04, _g + 0.02, 0.48, RPO_ACCENT, 0.10)
+		kit_ledge(0.04, width - 0.04, _g + 3.48, 0.17, RPO_WALL.lightened(0.13), 0.10)
+		for y: float in [0.89, 1.47, 2.06, 2.66, 3.25]:
+			kit_shade(0.03, width - 0.03, _g + y, 0.075, RPO_WALL)
+		kit_shade(0.03, width - 0.03, _g + 7.84, 0.16, colour)
+		kit_shade(0.03, width - 0.03, _g + 11.62, 0.30, colour)
+		if colour == RPO_OCHRE:
+			var middle := bays[1]
+			kit_face(0.035)
+			kit_lesenes(0.10, width - 0.10, _g + 3.66, _g + 11.30, 2, RPO_FRAME, 0.57)
+			kit_lesenes(middle - 1.68, middle + 1.68, _g + 3.66, _g + 11.30, 2, RPO_FRAME, 0.42)
+			kit_face(0.0)
+			kit_balcony_run(middle - 1.35, middle + 1.35, _g + 4.44, Rail.SCREEN, RPO_IRON, RPO_WALL, 0.82, RPO_WALL)
+
+	var width := kit_front_out(ring[14], ring[16], _out(ring, ring[14], ring[16]))
+	kit_night("public_dark")
+	var bays := kit_rhythm(0.0, width, [-0.20, 1.0, 1.0, -0.25])
+	kit_casements(bays, [_g + 1.05, _g + 4.6, _g + 8.5], 1.53, 0.47, RPO_FRAME, RPO_GLASS, Bars.NONE, false)
+	kit_lesenes(0.10, width - 0.10, _g + 3.72, _g + 10.98, 2, RPO_FRAME, 0.43)
+	kit_shade(0.06, width - 0.06, _g + 3.51, 0.16, RPO_WALL)
+	kit_shade(0.06, width - 0.06, _g + 11.56, 0.25, RPO_OCHRE)
+
+
+func _rpo_court(ring: PackedVector2Array) -> void:
+	for run: Array in [[11, 12, 6], [12, 13, 2], [13, 14, 2], [21, 22, 12], [22, 0, 3]]:
+		var a := ring[run[0]]
+		var b := ring[run[1]]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark")
+		var bays := _spread(0.25, width - 0.25, run[2])
+		kit_panes(bays, [_g + 4.8, _g + 8.34], 1.02, 1.82, RPO_GLASS)
+		for i in bays.size():
+			var occupied := int(run[0]) == 11 and i in [1, 4]
+			kit_panes([bays[i]], [_g + 1.25], 1.02, 1.82, RPO_GLASS, 0.05, occupied)
+		if int(run[0]) in [21, 22]:
+			kit_panes(bays, [_g + 11.39], 0.93, 1.18, RPO_GLASS)
+		kit_shade(0.05, width - 0.05, _g + minf(RPO_EAVES[run[0]], RPO_EAVES[run[1]]) - 0.18, 0.23, RPO_WALL)
+
+	var width := kit_front_out(ring[9], ring[11], _out(ring, ring[9], ring[11]))
+	kit_face(0.065)
+	kit_night("public_dark")
+	var bays := _spread(0.65, width - 0.65, 7)
+	kit_panes(bays, [_g + 4.60, _g + 7.85], 1.23, 2.14, RPO_GLASS)
+	kit_panes(bays, [_g + 11.24], 1.20, 1.40, RPO_GLASS)
+	for i in bays.size():
+		if i != 3:
+			kit_tenement_window(bays[i], _g + 0.88, 1.57, 0.54, RPO_FRAME,
+					RPO_WALL.lightened(0.15), Head.ARCH, RPO_GLASS, Bars.MULLION)
+	var entry: float = bays[3]
+	# The stone surround catches the wash. The wall beyond it stays in ambient light.
+	kit_flood(FLOOD_CREAM)
+	kit_gateway(entry, _g + 0.09, 2.12, 1.12, RPO_WALL)
+	_flood = false
+	kit_lobby(entry - 0.77, entry + 0.77, 2.15, RPO_LOBBY)
+	kit_face(0.103)
+	kit_canopy(entry, _g + 4.17, 1.40, 0.92, RPO_METAL, RPO_WALL)
+	kit_face(0.065)
+	kit_shade(0.08, width - 0.08, _g + 3.98, 0.18, RPO_WALL)
+	kit_shade(0.08, width - 0.08, _g + 13.92, 0.29, RPO_WALL)
+
+
+func _rpo_garden(ring: PackedVector2Array) -> void:
+	var width := kit_front_out(ring[3], ring[4], _out(ring, ring[3], ring[4]))
+	kit_night("public_dark")
+	var bays := _spread(0.55, width - 0.55, 6)
+	kit_panes(bays, [_g + 4.58, _g + 7.65], 1.13, 1.95, RPO_GLASS)
+	kit_panes(bays, [_g + 11.49], 1.04, 1.27, RPO_GLASS)
+	for i in bays.size():
+		var u: float = bays[i]
+		kit_gateway(u, _g + 0.63, 1.86, 0.68, RPO_WALL.lightened(0.13))
+		kit_panes([u], [_g + 0.86], 1.06, 1.54, RPO_GLASS, 0.083, i in [1, 4])
+	kit_face(0.035)
+	kit_lesenes(0.42, width - 0.42, _g + 4.04, _g + 10.07, 7, RPO_FRAME, 0.57)
+	kit_face(0.0)
+	kit_ledge(0.05, width - 0.05, _g + 10.06, 0.30, RPO_WALL, 0.32)
+	kit_shade(0.04, width - 0.04, _g + 10.07, 0.28, RPO_WALL)
+	kit_shade(0.04, width - 0.04, _g + 13.97, 0.28, RPO_WALL)
+	for edge: int in [0, 1, 5, 6]:
+		var a := ring[edge]
+		var b := ring[edge + 1]
+		width = kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark")
+		var ends := _spread(0.35, width - 0.35, 2 if edge in [1, 5] else 1)
+		kit_panes(ends, [_g + 4.6, _g + 7.68, _g + 11.37], 1.02, 1.44, RPO_GLASS)
+		kit_panes(ends, [_g + 1.15], 1.02, 1.44, RPO_GLASS, 0.05, false)
+		kit_shade(0.04, width - 0.04, _g + 13.95, 0.25, RPO_WALL)
+
+
+func _rpo_gate(ring: PackedVector2Array) -> void:
+	var along := (ring[16] - ring[18]).normalized()
+	var into_court := Vector2(along.y, -along.x)
+	var start := ring[16] + along * 2.1 + into_court * 0.30
+	kit_front(start, start + along * 5.6)
+	for u: float in [0.0, 5.6]:
+		_lbox(u, 0.0, 0.42, 0.42, _g - 0.65, _g + 3.04, RPO_ACCENT)
+		_lbox(u, 0.0, 0.53, 0.53, _g + 3.04, _g + 3.31, RPO_WALL)
+	# Draw the open iron leaves as bars so the entry is visible through the gate.
+	for end: float in [0.0, 5.6]:
+		var hinge := start + along * end
+		var leaf := into_court * 2.34 + along * (0.95 if end == 0.0 else -0.95)
+		var width := kit_front(hinge, hinge + leaf)
+		kit_lesenes(0.10, width - 0.07, _g + 0.25, _g + 2.67, 9, RPO_IRON, 0.075)
+		kit_face(0.04)
+		kit_shade(0.14, width - 0.04, _g + 0.45, 0.10, RPO_IRON)
+		kit_shade(0.14, width - 0.04, _g + 2.53, 0.10, RPO_IRON)
+
+
+func _rpo_stacks(roof: PackedVector3Array) -> void:
+	for ridge: Array in [
+		[23, 24, [0.35, 0.95], 0.9],
+		[27, 28, [0.12, 0.31, 0.50, 0.69, 0.88], 1.25],
+		[29, 30, [0.04, 0.33, 0.69, 0.96], 1.65],
+	]:
+		var a := roof[ridge[0]]
+		var b := roof[ridge[1]]
+		var axis := Vector2(b.x - a.x, b.z - a.z).normalized()
+		for t: float in ridge[2]:
+			var p := a.lerp(b, t)
+			var at := Vector2(p.x, p.z)
+			kit_front(at, at + axis)
+			_lbox(0.0, 0.0, 0.42, 0.55, p.y - 0.75, p.y + float(ridge[3]),
+					RPO_BRICK, M_STONE, RPO_STACK_CAP)
