@@ -34,7 +34,9 @@ extends "res://scripts/activity.gd"
 ## pass: no bad endings).
 ##
 ## Chapter saves in the save's [intro] (STAGE_KEY: 1 taken, 2 bought, 3 done; the order's picks
-## beside it): a session that ends mid-chapter is called again and resumes at its chapter. The
+## beside it): a session that ends mid-chapter (the app closed) resumes at its chapter by itself at
+## the next launch's first free moment, no call and nobody else's call first (`resume_due`,
+## F 2026-12-03); a run dropped with the ✕ is called again RETRY s later. The
 ## HELI chip stays hidden until the payoff (F: the phone and the helicopter come after the first
 ## quest). Every beat reaches the stats as a `guide_beat` ("tk_*", `beat`).
 ##
@@ -79,6 +81,9 @@ const NO_KEY := "tajny_no"
 const NO_FREE := 2
 ## The longest the other callers wait for Kebabulo in one session (s of play).
 const HOLD_MAX := 600.0
+## A chapter left mid-way last session resumes this many s into the first free moment (the city
+## settled, the title gone; `_idle_tick`).
+const RESUME_SETTLE := 2.0
 
 const WORDS := "tajny_klient"
 const COLOUR := Color("#ff7a2a")
@@ -170,6 +175,12 @@ var grade := 0.0
 var bumps := 0
 var won := false
 var declines := 0
+## A chapter taken in an earlier session and not finished (`resumes`): it starts again by itself
+## at the first free moment of this one, no call (F 2026-12-03: the app closed mid-mission, the next
+## launch showed no mission and no phone, and Wiktor's cinema call rang first). Until then every
+## other caller waits (`holds_opening`).
+var resume_due := false
+var _free_t := 0.0
 
 var _world: Node3D
 var _rng := RandomNumberGenerator.new()
@@ -248,6 +259,7 @@ func setup(world: Node3D) -> void:
 	_rng.randomize()
 	saved = _saved()
 	active = on and is_due(wallet)
+	resume_due = active and resumes(saved)
 	if wallet != null and bool(wallet.keep.get(KEEP, false)) and crowds != null:
 		crowds.kemal_mlask()
 	if active:
@@ -296,7 +308,7 @@ static func answered_once(w: Node) -> bool:
 ## at most HOLD_MAX s of play in a session, so a player who never gives him a moment to ring (always
 ## in the air, racing, inside) still gets the other friends' calls.
 func holds_opening() -> bool:
-	return active and holding(answered_once(wallet), _played)
+	return active and holding(answered_once(wallet) and not resume_due, _played)
 
 
 ## The hold's rule (pure, for the check): not answered and under HOLD_MAX s of play.
@@ -315,6 +327,17 @@ static func is_due(w: Node) -> bool:
 	if st > Saved.NONE:
 		return true
 	return not w.intro.has("done") and w.jobs_done() == 0 and int(w.zl) == 0 and w.ladder.is_empty()
+
+
+## The save stands mid-mission (taken or bought, not done): the next launch picks it up by itself.
+static func resumes(st: int) -> bool:
+	return st > Saved.NONE and st < Saved.DONE
+
+
+## The 50 zł advance is paid once per save, at the first yes (a resume or a yes after the ✕ is not
+## paid again).
+static func pays_advance(st_before: int) -> bool:
+	return st_before == Saved.NONE
 
 
 func _saved() -> Saved:
@@ -376,6 +399,10 @@ func _idle_tick(dt: float) -> void:
 	if bool(v[2]):
 		return  # not in the air: the secret customer drives
 	if not free_now.call():
+		_free_t = 0.0
+		return
+	if resume_due:
+		_resume_tick()
 		return
 	if float(v[1]) > MOVING_KMH or log_on:
 		_drove += 0.5
@@ -385,6 +412,21 @@ func _idle_tick(dt: float) -> void:
 		_due = INF
 		ring()
 		_beat("call", "resume" if saved > Saved.NONE else "")
+
+
+## The chapter left mid-way resumes once the player has been free RESUME_SETTLE s (twice a second
+## from `_idle_tick`): its toast, then the run from its saved chapter (`_begin`), no call, no money.
+func _resume_tick() -> void:
+	_free_t += 0.5
+	if _free_t < RESUME_SETTLE or phase != Phase.IDLE:
+		return
+	resume_due = false
+	_due = INF
+	_beat("resumed", str(int(saved)))
+	if hud != null:
+		var l := w("resumed")
+		hud.toast(l[0], l[1], Messages.INFO)
+	start()
 
 
 func _call_card() -> Dictionary:
@@ -431,6 +473,7 @@ func grounded() -> Array:
 
 func _begin() -> void:
 	_beat("accepted", str(declines))
+	var first := pays_advance(saved)
 	if saved == Saved.NONE:
 		_save(Saved.TAKEN)
 	hud.show_banner(_pick("banner"), COLOUR)
@@ -440,10 +483,10 @@ func _begin() -> void:
 	if saved >= Saved.BOUGHT:
 		_to_palm(true)
 		return
-	if wallet != null:
+	if first and wallet != null:
 		wallet.pay(ADVANCE, 0)
-	var a := w("advance")
-	hud.toast(a[0], a[1], Messages.INFO)
+		var a := w("advance")
+		hud.toast(a[0], a[1], Messages.INFO)
 	_to_shop()
 
 
