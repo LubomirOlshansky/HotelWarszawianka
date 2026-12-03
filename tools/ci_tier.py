@@ -135,7 +135,7 @@ STEP_SECONDS: dict[str, int] = {
     # smoke (split since #1257's run: 27 min on a slow runner) and the groups in one job
     "water": 668, "drape": 447, "ground": 520, "barrierpaths": 86, "colliders": 100, "drivelog": 78,
     "panelstates": 104, "softthings": 112, "solids": 160, "water-prebuilt": 74,
-    "oldtowndrive": 40, "streamquit": 35,
+    "oldtowndrive": 40, "streamquit": 35, "walk": 200,
 }
 
 

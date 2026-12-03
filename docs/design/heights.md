@@ -113,6 +113,10 @@ drops. Footways, stairs and sunken edges are not walked per PR (their drops are 
 in the nightly with a stair join, report only. Lanes and corridors run per PR from the index, as
 `check_height_threads` does; if they pass 5 minutes in CI they move to their own shard.
 
+**Baseline policy** (audit, 2026-12-03): the baseline is re-recorded on the actual main right before a
+merge (`-- --record` on the merged tree, its sha in the PR). Any map PR that moves a baseline cell
+re-records it and says why in its PR; a new cell or a worse one fails `walk` otherwise.
+
 ### 4.2 Save every height store, freeze the reads (kinds D and E)
 
 - `_sunk`, `_sunk_box`, the cut's deck cells and landings, `_deck_cells`, `_deck_feet`, `_deck_joints`,
