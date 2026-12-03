@@ -57,8 +57,14 @@ const EGGS := {"palma": "The Palm on Rondo de Gaulle'a", "pigeons": "Pigeons on 
 		"barriers": "The wandering roadworks", "patelnia": "Patelnia by Metro Centrum",
 		"syrenka": "The Mermaid on the boulevard"}
 ## Loop 3h slice 4: the job kinds that are not jobs for the end card's count (`jobs_done`): a race
-## is a race, and the courier's bonus rides on a kebab delivery that counts already.
-const NOT_JOBS := ["race", "courier"]
+## is a race, and the courier's bonus rides on a kebab delivery that counts already. Chair race PR 3a
+## (chair-race.md 13.9, critique-2 item 18): a one-minute office-chair race ("chair_gp") is not a
+## finished job either.
+const NOT_JOBS := ["race", "courier", "chair_gp"]
+## Chair race PR 3a (critique-2 item 18): the paid kinds that do not count as a job done in the
+## district the vehicle is in (`district_jobs`): the chair race is played on floor 45, not on Wola's
+## streets, and three paid races a day must not grow the district's count.
+const NOT_DISTRICT := ["chair_gp"]
 
 var zl := 0
 var respect := 0
@@ -602,7 +608,7 @@ func pay(amount: int, gain := 0, kind := "") -> void:
 	respect += gain
 	if kind != "":
 		jobs[kind] = int(jobs.get(kind, 0)) + 1
-		if district != "":
+		if district != "" and not kind in NOT_DISTRICT:
 			district_jobs[district] = int(district_jobs.get(district, 0)) + 1
 	save()
 	changed.emit(zl, respect, amount)
@@ -675,11 +681,14 @@ func add_escape() -> void:
 	save()
 
 
-## Records a time under `key`; true if it beats the best (or is the first).
-func record(key: String, seconds: float) -> bool:
-	if best.has(key) and float(best[key]) <= seconds:
+## Records a time under `key`, snapped to `step` s (0.1 by default; the chair race keeps 0.01 for its
+## "REKORD −0,12 S"); true if it beats the best (or is the first). Chair race PR 3a (critique-2 item 17):
+## the time is snapped first and then compared, so 17.836 against a kept 17.84 is no record.
+func record(key: String, seconds: float, step := 0.1) -> bool:
+	var t := snappedf(seconds, step)
+	if best.has(key) and float(best[key]) <= t:
 		return false
-	best[key] = snappedf(seconds, 0.1)
+	best[key] = t
 	save()
 	return true
 
