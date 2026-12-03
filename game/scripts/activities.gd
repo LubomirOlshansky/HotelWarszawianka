@@ -183,16 +183,29 @@ func _blocking_activity(a: Activity) -> Activity:
 ## the opening (`holds_opening`: Tajny klient due and not answered yet); and not its phone rang last and
 ## another activity's call is due and waits (`call_waits`: held by the call gate or by this rule), which
 ## then goes first. A call the player asks for does not ask.
+## PT-68 (Autopilot 2026-12-01): of two story chapters' calls that both wait, the earlier chapter's
+## goes first (story_arc.json's order: after a long Tajny opening chapter 6's Szymek rang before
+## chapter 2's Kuba). A call with no chapter keeps the variety rule only.
 func my_turn(a: Activity) -> bool:
 	for o in list:  # the opening first: nobody else rings before Kebabulo is answered once
 		if o != a and o.holds_opening():
 			return false
+	for o in list:
+		if o != a and o.call_waits() and _chapter_before(o, a):
+			return false
 	if a != _last:
 		return true
 	for o in list:
-		if o != a and o.call_waits():
+		if o != a and o.call_waits() and not _chapter_before(a, o):
 			return false
 	return true
+
+
+## `a`'s call invites to a story chapter that comes before `b`'s (both chapters; StoryArc's order).
+static func _chapter_before(a: Activity, b: Activity) -> bool:
+	var na := StoryArc.number(a.invite_id())
+	var nb := StoryArc.number(b.invite_id())
+	return na > 0 and nb > 0 and na < nb
 
 
 ## The activity that sends the player somewhere now, or null. `flying`: only one whose target shows
