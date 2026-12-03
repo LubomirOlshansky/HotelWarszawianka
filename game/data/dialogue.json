@@ -4476,15 +4476,15 @@
   ],
   "zaglebie": [
     [
-      "Zagłębie Kebabowe: pięć budek, jedna aleja, wojna o sos.",
-      "Kebab Basin: five shops, one avenue, a sauce war.",
+      "Zagłębie Kebabowe: osiem pawilonów, jedna aleja, wojna o sos.",
+      "Kebab Basin: eight pavilions, one avenue, a sauce war.",
       {
         "only": "welcome"
       }
     ],
     [
-      "Pod Feminą pięć kebabów, każdy ma „najlepszy sos”.",
-      "Five kebabs by Femina, each with \"the best sauce\".",
+      "Na Jana Pawła rząd kebabów, każdy ma „najlepszy sos”.",
+      "A row of kebabs on Jana Pawła, each with \"the best sauce\".",
       {
         "only": "welcome"
       }

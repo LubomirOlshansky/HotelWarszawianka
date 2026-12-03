@@ -214,7 +214,8 @@ const VENUES := {
 	"pow_piekarnia": [["PIEKARNIA", "NA POWIŚLU"], CAFE_TUBE, 2.8],
 	"pow_altana": [["ALTANA"], POWISLE_TUBE_B, 2.8],
 	"pow_przy_solcu": [["PRZY SOLCU"], POWISLE_TUBE_C, 2.8],
-	# Zagłębie Kebabowe on Al. Solidarności (zaglebie.gd): Kino Femina's fascia and the five shops'.
+	# Zagłębie Kebabowe, the pavilion row on Al. Jana Pawła II (zaglebie.gd): Kino Femina's fascia, the
+	# five quest shops' and the row's three sign-only parodies (Zaglebie.SIGNS).
 	# Nowy Świat's shopfronts (street-by-street pass, 2026-11-02): original names, no chains.
 	# Nowogrodzka's bars (street-by-street, 2026-11-03): parodies of the real bars' names or trades,
 	# never the names themselves.
@@ -300,6 +301,9 @@ const VENUES := {
 	"zag_pasza": [["DONER", "PASZA"], Color(1.0, 0.1, 0.4), 2.8],
 	"zag_erdal": [["U WUJKA", "ERDALA"], Color(0.2, 1.0, 0.45), 2.8],
 	"zag_rozen": [["ZAKWAS", "I ROŻEN", "CRAFT KEBAB"], Color(1.0, 0.85, 0.35), 2.8],
+	"zag_lapko": [["ŁAPKO", "KEBAB"], Color(1.0, 0.45, 0.1), 2.8],
+	"zag_tandem": [["TANDEM", "KEBAB"], Color(0.55, 0.4, 1.0), 2.8],
+	"zag_pitapan": [["PITA PAN"], Color(0.3, 0.85, 1.0), 2.8],
 }
 ## COFFEECHAIR (BACKLOG, the user 2026-10-31): a parody of a real coffee-shop chain, our own name
 ## and a warm cream tube (no logo, no chair icon of anyone's). Small cafés that are not notebook
@@ -401,10 +405,22 @@ const POWISLE := {
 	"pow_altana": [52.24161, 21.02179],
 	"pow_przy_solcu": [52.23463, 21.03380],
 }
-## Zagłębie Kebabowe's venue anchors: id -> [lat, lon] (Femina and the five shops' doors).
+## A venue table's entry as a place for venue_list: its point, and for the Zagłębie row's pavilions
+## their own sign ray (`road`, `bld`: no address, or Nowolipie 17B behind would take six of them).
+static func venue_place(origin: Array, id: String, ll: Array) -> Dictionary:
+	var place := {"id": id, "at": Notebook.project(origin, float(ll[0]), float(ll[1]))}
+	var ray := Zaglebie.sign_ray(origin, id)
+	if not ray.is_empty():
+		place["road"] = ray[0]
+		place["bld"] = ray[1]
+	return place
+
+
+## Zagłębie Kebabowe's venue anchors: id -> [lat, lon] (Femina, the five shops' doors and the
+## row's sign-only pavilions).
 static func zaglebie_table() -> Dictionary:
 	var t := {Zaglebie.FEMINA_ID: Zaglebie.FEMINA}
-	for sh: Dictionary in Zaglebie.SHOPS:
+	for sh: Dictionary in Zaglebie.SHOPS + Zaglebie.SIGNS:
 		t[sh["id"]] = sh["ll"]
 	return t
 
@@ -637,7 +653,7 @@ func setup(data: Dictionary, places: Array) -> void:
 	for table: Dictionary in [CAFES, LOUNGES, TRENDY, HYPE, CINEMAS, NOWY_SWIAT, POWISLE, MARSZALKOWSKA, KRAKOWSKIE, ZBAWICIELA, NOWOGRODZKA, MAZOWIECKA, WILCZA, PRAGA, zaglebie_table()]:
 		for id: String in table:
 			var ll: Array = table[id]
-			with_cafes.append({"id": id, "at": Notebook.project(data.get("origin", [52.234, 21.024]), float(ll[0]), float(ll[1]))})
+			with_cafes.append(venue_place(data.get("origin", [52.234, 21.024]), id, ll))
 	for id: String in VIADUKT:
 		with_cafes.append({"id": id, "at": VIADUKT[id][1], "road": VIADUKT[id][0], "bld": VIADUKT[id][1]})
 	# The coffee run's cafés at their doors (map x, z; Glon is a notebook place, already in).
