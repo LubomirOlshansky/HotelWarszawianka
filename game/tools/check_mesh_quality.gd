@@ -577,6 +577,31 @@ func _initialize() -> void:
 		var kit_found := _probe.examine("kit_sampler", kit_rec)
 		measured["kit_sampler"] = kit_found
 		_judge("kit_sampler", kit_found)
+	# The reel's era sites (plac.gd `era`: 1930 and 2030 only, never in the game) come from a
+	# second city found in 1930, so the full run checks their budgets and defects too (their
+	# budgets alone failed "builds nothing" on the 2026 city, 2026-12-03).
+	var lm_script := preload("res://scripts/landmarks.gd")
+	if lm_script.era == 2026:
+		lm_script.era = 1930
+		var era_map := Fakes.BuilderMap.new()
+		era_map._roof_x0 = map._roof_x0
+		era_map._roof_z0 = map._roof_z0
+		era_map._roof_nx = map._roof_nx
+		era_map._roof_nz = map._roof_nz
+		var era_marks = Landmarks.new(era_map, data)
+		for s: Dictionary in era_marks.sites:
+			var key: String = s["key"]
+			if measured.has(key) or keys.has(key) or s.has("block") or s.has("fronts"):
+				continue
+			var rec := MeshProbe.Recorder.new()
+			era_marks.build(rec, Rect2(), key)
+			if rec.pos.size() == 0:
+				continue
+			var found := _probe.examine(key, rec)
+			measured[key] = found
+			_judge(key, found)
+		lm_script.era = 2026
+		era_map.free()
 	# Every landmark sign's word must be a row of the neon atlas (neon_signs.gd LANDMARK_WORDS):
 	# a missing word draws nothing (Legia's LEGUMINA, 2026-11-01 to 2026-11-15), and a word wider
 	# than the atlas is cut off (HOTEL EUROPEJSKI).

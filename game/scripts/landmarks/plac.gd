@@ -2709,12 +2709,23 @@ func _find_bruhl_dig() -> void:
 	var ring := PackedVector2Array(DIG_RIM)
 	_add_site("bruhl_dig", [ring])
 	tree_free.append([ring, 0, _box_of([ring])])
-	if not map.has_method("_load_sunken") or map._t_h.is_empty():
+	install_dig_cut(map)
+
+
+## The dig's terrain cut as one more entry on `map`'s sunken list (map_builder.gd SUNKEN's
+## form). Both city paths call it: the runtime city while it finds landmarks, the prebuilt one
+## from map_builder.restore_heights, so the two lower the same ground (bake_city's height
+## parity check failed by 3.4 m at the dig when only the runtime path cut it, 2026-12-03).
+## Only in 2026: the reel's other eras keep the lawn.
+static func install_dig_cut(map: Node) -> void:
+	if era != 2026 or not map.has_method("_load_sunken") or map._t_h.is_empty():
 		return
 	for existing: Dictionary in map._sunk:
 		if existing["key"] == "bruhl_dig":
 			return
-	var cut := _ring_out(ring, -4.6)
+	var ring := PackedVector2Array(DIG_RIM)
+	var inset := Geometry2D.offset_polygon(ring, -4.6, Geometry2D.JOIN_MITER)
+	var cut: PackedVector2Array = inset[0] if not inset.is_empty() else ring
 	var spec := {"key": "bruhl_dig", "ring": cut, "sub": 10, "a": DIG_DATUM, "b": DIG_DATUM,
 			"hb": NAN, "drop": DIG_DEPTH + 0.28, "bare": true}
 	var sunk: Dictionary = map.get_script().sunk_entry(spec,

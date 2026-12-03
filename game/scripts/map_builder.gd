@@ -393,6 +393,7 @@ func setup_streamed(index: Dictionary, building_mat: ShaderMaterial, flat_mat: S
 ## SectorStreamer makes them again on the prebuilt map once it has its data.
 func restore_heights() -> void:
 	_load_sunken()
+	Landmarks.install_dig_cut(self)  # the Brühl dig's cut, made on the runtime path while finding sites
 	if _rail_state.is_empty():
 		_load_cut()  # an index baked before _rail_state was saved
 	else:
