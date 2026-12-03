@@ -605,6 +605,8 @@ static func arm_racer(d, stats: Dictionary, pace: Vector2, top: float, cuts: Dic
 	d.race_wrong = int(stats.get("wrong", 0))
 	d.race_block = float(stats.get("block", 0.0))
 	d.race_dare = float(stats.get("dare", 1.0))
+	d.race_knot = float(stats.get("knot", Traffic.RACE_KNOT_LAST))
+	d.race_cross_wait = float(stats.get("cross_wait", Traffic.RACE_CROSS_WAIT))
 	d.race_rng = RandomNumberGenerator.new()
 	d.race_rng.seed = dice
 	d.cuts_taken = 0
