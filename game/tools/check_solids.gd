@@ -112,7 +112,12 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## landmark class; measured on a fresh cloud bake of the branch, both city paths equal.
 ## 2026-12-03 (rows 55–58): the six replacement models and their building walls fall outside
 ## these sectors; the count stays at the value recorded after PT-78.
-const TOTAL := 47749
+## 2026-12-03 (fence check, #1312): -8 faces (47749 → 47741), wall class in (0, 0). The 3.4 m stray
+## wall fragment at (181.6, 34.2) that the bake typed `removed` (class G) was still built under the
+## classic look; build_barriers now skips removed lines in every look. The fences whose class moved
+## (S↔H) and the six removed at the Konopnickiej car park are outside these sectors. Measured on a
+## fresh cloud bake of the branch, both city paths equal.
+const TOTAL := 47741
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The
