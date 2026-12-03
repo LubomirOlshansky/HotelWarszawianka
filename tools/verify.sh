@@ -1156,6 +1156,21 @@ for s in $want; do
 					fi ;;
 				*) row FAIL "architecture" $secs "$(grep -E '^check_architecture( selftest)?:' $logs/architecture.log | head -1) · $counts ($logs/architecture.log)" ;;
 			esac ;;
+		# Per-PR rows for the phone check and the questions (2026-12-03): docs/phone-check/ and docs/questions/
+		# are well formed, phone-check ids unique (also against docs/PHONE-CHECK.md), the fold works (no map; CI too).
+		prlists)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/pr_lists.py --check > $logs/prlists.log 2>&1
+			code=$?
+			if (( code == 0 )); then
+				python3 -I $ROOT/tools/pr_lists.py --selftest >> $logs/prlists.log 2>&1
+				code=$?
+			fi
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "prlists" $secs "pr_lists: OK" ;;
+				*) row FAIL "prlists" $secs "$(grep -m1 -E '^pr_lists( selftest)?:' $logs/prlists.log) ($logs/prlists.log)" ;;
+			esac ;;
 		# Block eaves (2026-11-19): street_blocks/index.json's `eaves`, the walls' tops a kept LoD2
 		# roof is lifted to (map_builder _lift_block_roof), match the block models (no map).
 		blockeaves)

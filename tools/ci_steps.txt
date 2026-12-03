@@ -179,6 +179,7 @@ police-soak          local     slow
 portbridge           roads
 postpasses           quick
 prebuilt             smoke
+prlists              quick
 promo                quick
 questbook            quick
 questlines           smoke

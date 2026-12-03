@@ -6,9 +6,11 @@ It replaces the phone lines scattered over `QUESTIONS.md`, the plans and the thr
 
 **Rules.**
 
-- A pull request whose change note says "only the phone can show" adds **one line here**, in the
-  part it belongs to, with what to do and what to look for. A question with a default still goes
-  to `QUESTIONS.md`; a look goes here.
+- A pull request whose change note says "only the phone can show" adds **one file**
+  `docs/phone-check/<id>.md` (format in `docs/phone-check/README.md`), not a line here: the weekly
+  fold (`tools/changelog.py --fold`) moves it into the part it names, and keeps ids unique (since
+  2026-12-03; before it every PR appended here and conflicted). A question with a default still goes
+  to `docs/questions/`; a look goes there.
 - F answers each line "fine", "wrong: ..." or "skip". An answered line leaves the page in the
   next bookkeeping pull request; a "wrong" becomes a backlog item for the line's thread.
 - A build is cut when this page reaches 15 open lines or three days pass (`docs/WORKFLOW.md`
