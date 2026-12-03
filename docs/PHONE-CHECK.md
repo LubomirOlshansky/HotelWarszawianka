@@ -147,7 +147,7 @@ row is named.
 
 | # | Do | Look for | From |
 | --- | --- | --- | --- |
-| 15zzfence1 | Drive past the schools and estate yards in Powiśle (Tamka down to Solec) and on Muranów, by day and at night, at the default and closest zoom | the fences round school grounds and yards read as dark steel bars, not grey mesh; site hoardings and street railings where the street has them; no flicker on the bars; the frame holds (Settings → BENCH) | Fence check |
+| 15zzfence1 | Drive into the estate car park by Marii Konopnickiej (south of Plac Trzech Krzyży) and from it into the yards, by day | no fence round the lot any more; the car goes straight into the yards; nothing invisible stops it where a fence used to be | Fence check |
 | 11 | Park Świętokrzyski at night, drive along the light garden | the projection strip answers the car; the arches read at the phone's zoom; the night fill | #786, #788 |
 | 12 | Warsaw Spire at night | the LED band's bloom; the frame with the Spire on screen | #784 |
 | 12a | Warsaw Spire at night, then Tamka and Pasaż Wiecha (behind the Eastern Wall's stores) by day | the Spire's LED band and its night lines of light are on the glass (they were missing on the phone's city); Tamka has its red-and-white bollards on both kerbs and blue name plates at the Powiśle corners; white Y lamp masts stand all along the pasaż; the frame on Tamka (about 110k more triangles than before on the phone) | phone map data |

@@ -577,6 +577,30 @@
   "barrier:fence:-1568:-476": [
    "mesh_panel",
    "fence check 2026-12-03: low green welded mesh round the playground (kept: the bake had it right); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2021-08, refs/fences, local)"
+  ],
+  "barrier:fence:160:548": [
+   "removed",
+   "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
+  ],
+  "barrier:fence:144:578": [
+   "removed",
+   "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
+  ],
+  "barrier:fence:82:622": [
+   "removed",
+   "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
+  ],
+  "barrier:fence:134:586": [
+   "removed",
+   "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
+  ],
+  "barrier:fence:100:548": [
+   "removed",
+   "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
+  ],
+  "barrier:fence:8:556": [
+   "removed",
+   "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
   ]
  }
 }
