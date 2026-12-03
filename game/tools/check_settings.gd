@@ -175,6 +175,26 @@ func _initialize() -> void:
 	var angle_ok := sp.pitch == 30.0 and sp.view == 40.0
 	print("camera angle and zoom from a hand-edited file: %s (%.0f°, %.0f m)" % ["OK" if angle_ok else "WRONG", sp.pitch, sp.view])
 	ok = ok and angle_ok
+	# F 2026-12-03: DEV's test angle (TEST_PITCHES) and see-through window (GHOST_SCALES) round-trip;
+	# a window size that isn't a step loads as 1.
+	var t := Settings.new()
+	t.path = SCRATCH_OLD
+	t.pitch = 15.0
+	t.ghost_scale = 1.5
+	t.save()
+	var tl := Settings.new()
+	tl.path = SCRATCH_OLD
+	tl.load_file()
+	var cfg_g := ConfigFile.new()
+	cfg_g.set_value("display", "ghost_scale", 3.3)
+	cfg_g.save(SCRATCH_OLD)
+	var tg := Settings.new()
+	tg.path = SCRATCH_OLD
+	tg.load_file()
+	var test_ok := tl.pitch == 15.0 and tl.ghost_scale == 1.5 and tg.ghost_scale == 1.0
+	print("DEV test angle and see-through window: %s (%.0f°, ×%.2f; hand-edited ×%.2f)" % ["OK" if test_ok else "WRONG",
+			tl.pitch, tl.ghost_scale, tg.ghost_scale])
+	ok = ok and test_ok
 	# Settings rows (2026-11-14): a hand-edited collision preset out of range is clamped.
 	var cfg_c := ConfigFile.new()
 	cfg_c.set_value("game", "collide", 9)
