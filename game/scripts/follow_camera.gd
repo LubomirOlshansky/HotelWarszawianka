@@ -56,14 +56,17 @@ const GHOST_SCALES: Array[float] = [0.6, 0.8, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5]
 ## had one near it, so a seen car drove in a round screen-door of half-drawn roofs.
 ## The walk from the vehicle back to the camera stops above the tallest roof (the Palace's spire).
 const GATE_TOP := 240.0
-## Its step along the view ray, m (half a roof-grid cell, map_builder.gd ROOF_CELL 4 m).
-const GATE_STEP := 2.0
+## Its step along the view ray, m (2.6 m over the ground: under a roof-grid cell, map_builder.gd
+## ROOF_CELL 4 m, so no cell on the line is stepped over).
+const GATE_STEP := 3.0
 ## It starts this far along the ray (about 5 m out over the ground): the 4 m cells beside the
 ## vehicle may hold the wall it drives along, which doesn't hide it (a car in plain sight beside
 ## a 33 m block opened the window with 2.5 m); a block standing in front still holds the ray here.
 const GATE_NEAR := 6.0
-## How often the walk runs, s (a few hundred roof-grid reads each time).
-const GATE_EVERY := 0.1
+## How often the walk runs, s: one of the three points each GATE_EVERY / 3 s, so a frame pays for
+## one point's walk at most (the cloud's CPU, a car in an open street, the longest walk: with all
+## three points every 0.1 s it was 0.04 ms a frame on average and 0.46 ms on the walk's frame).
+const GATE_EVERY := 0.15
 ## The window opens over GATE_OPEN s, stays open GATE_HOLD s after the vehicle shows again (a gap
 ## between two houses doesn't flicker it) and then closes over GATE_CLOSE s.
 const GATE_OPEN := 0.2
@@ -347,6 +350,8 @@ var gate_open := 0.0
 var gate_since := GATE_HOLD + 1.0
 var gate_clock := 0.0
 var gate_covered := false
+var gate_hits: Array[bool] = [false, false, false]
+var gate_next := 0
 
 
 ## The see-through gate for this frame: walks the roof grid every GATE_EVERY s from the vehicle's
@@ -359,11 +364,13 @@ func ghost_gate(roofs: Object, basis: Basis, pos: Vector3, flying: bool, always:
 		return 1.0
 	gate_clock -= dt
 	if gate_clock <= 0.0:
-		gate_clock = GATE_EVERY
+		gate_clock = GATE_EVERY / 3.0
 		var right := Vector3(basis.x.x, 0.0, basis.x.z).normalized() * (1.2 if flying else 1.8)
 		var low := pos + Vector3(0.0, 3.0 if flying else 0.6, 0.0)
-		var points: Array[Vector3] = [pos + Vector3(0.0, 3.5 if flying else 1.0, 0.0), low + right, low - right]
-		gate_covered = covered(roofs, points, basis.z)
+		var point: Vector3 = [pos + Vector3(0.0, 3.5 if flying else 1.0, 0.0), low + right, low - right][gate_next]
+		gate_hits[gate_next] = covered(roofs, [point] as Array[Vector3], basis.z)
+		gate_next = (gate_next + 1) % 3
+		gate_covered = gate_hits.has(true)
 	var step := gate_step(gate_open, gate_since, gate_covered, dt)
 	gate_open = step[0]
 	gate_since = step[1]

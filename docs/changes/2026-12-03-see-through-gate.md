@@ -6,3 +6,6 @@
 - fixed: an untagged OSM building=construction outline (the square by Zgoda 13) stood up as a 14 m round block
 - found: four more untagged building=construction outlines stand as guessed blocks (x 589 z -1727, 615 -1769, 605 -1748, 1209 -1652); check each against 3D Tiles
 - found: Sienkiewicza's leg west of Filharmonia is mapped as construction in OSM, so the game has no road there (a street with parking in 3D Tiles and Street View 2024)
+
+## Roadmap
+- none
