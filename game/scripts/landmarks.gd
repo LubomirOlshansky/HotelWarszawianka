@@ -428,6 +428,12 @@ const INFO := {
 	"jablonowskich": ["Pałac Jabłonowskich",
 			"Neobarokowy pałac z wieżą zegarową przy placu Teatralnym.",
 			"A neo-baroque palace with a clock tower on Plac Teatralny."],
+	"dom_pod_krolami": ["Dom Pod Królami",
+			"Dawna Biblioteka Załuskich z popiersiami królów przy Hipotecznej.",
+			"The former Załuski Library, with royal busts on Hipoteczna."],
+	"palac_blanka": ["Pałac Blanka",
+			"Pałac przy Senatorskiej z dziedzińcem między dwiema oficynami.",
+			"A palace on Senatorska with a courtyard between its two wings."],
 	"biskupow_krakowskich": ["Pałac Biskupów Krakowskich",
 			"Barokowy pałac na rogu Miodowej i Senatorskiej pod zieloną miedzią.",
 			"A baroque palace at Miodowa and Senatorska under green copper."],
@@ -1602,6 +1608,8 @@ func _find_sites() -> void:
 	_find_zamkowy()
 	_find_prymasowski()
 	_find_jablonowskich()
+	_find_dom_pod_krolami()
+	_find_palac_blanka()
 	_find_biskupow_krakowskich()
 	_find_archiwum_agad()
 	_find_gmach_chemii()
@@ -2120,6 +2128,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_prymasowski(s)
 			"jablonowskich":
 				_build_jablonowskich(s)
+			"dom_pod_krolami":
+				_build_dom_pod_krolami(s)
+			"palac_blanka":
+				_build_palac_blanka(s)
 			"biskupow_krakowskich":
 				_build_biskupow_krakowskich(s)
 			"archiwum_agad":

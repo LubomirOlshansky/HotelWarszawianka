@@ -45,6 +45,8 @@ const BUDGET := {
 		"zegar": 1650,
 		"sanepid": 1550,
 		"kai": 1375,
+		"dom_pod_krolami": 2200,
+		"palac_blanka": 2250,
 		"rez_symfonia": 2900,
 		"symfonia": 1300,
 		"stacja_dializ": 1450,
@@ -189,6 +191,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or name in ["Gmach Architektury", "Gmach Inżynierii Środowiska"] or architecture_garden \
 				or name in ["Narodowe Centrum Sportu", "Warszawa Wschodnia (podmiejski)"] \
 				or name in ["Rezydencja Symfonia", "Symfonia", "Stacja Dializ"] \
+				or name in ["Dom Pod Królami", "Pałac Blanka"] \
 				or name in ["Pracownia Sztuk Plastycznych", "Urząd Stanu Cywilnego Warszawa Praga-Północ", "Desa Unicum"] \
 				or (name == Landmarks.RPO_NAME and c.distance_to(Landmarks.RPO_AT) < 2.0) \
 				or name in ["Vizja Park", "Intraco Prime", "Rezydencja Foksal", "Restaura Górskiego"] \
@@ -251,6 +254,19 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(417.97, -1918.65)]:
 		if marks.replaces(at):
 			problems.append("Praga row 44: the neighbouring LoD2 run at %s would be dropped" % at)
+	# Row 59: Blanka's run centres in its court. Jabłonowskich still owns its adjacent run.
+	var row59 := {"dom_pod_krolami": Vector2(-1113.29, -1268.22),
+			"palac_blanka": Vector2(-937.53, -1209.75),
+			"jablonowskich": Vector2(-985.58, -1185.83)}
+	for key: String in row59:
+		var at: Vector2 = row59[key]
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != key:
+			problems.append("%s: no longer owns the LoD2 run at %s" % [key, at])
+	# The Hipoteczna housing and the palace across Nowy Przejazd stay on their city path.
+	for at: Vector2 in [Vector2(-1169.50, -1278.48), Vector2(-1090.95, -1203.32),
+			Vector2(-906.63, -1252.88)]:
+		if marks.replaces(at):
+			problems.append("Row 59: the neighbouring LoD2 run at %s would be dropped" % at)
 	# Finlandzka 10 takes the office, the low wings and stair run. Finlandzka 12 and the flats stay.
 	for at: Vector2 in [Vector2(1808.64, -339.23), Vector2(1822.21, -339.81),
 			Vector2(1794.69, -338.57), Vector2(1808.62, -347.01)]:
@@ -635,6 +651,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_prymasowski(s)
 		"jablonowskich":
 			marks._build_jablonowskich(s)
+		"dom_pod_krolami":
+			marks._build_dom_pod_krolami(s)
+		"palac_blanka":
+			marks._build_palac_blanka(s)
 		"biskupow_krakowskich":
 			marks._build_biskupow_krakowskich(s)
 		"archiwum_agad":
