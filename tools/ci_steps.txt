@@ -102,6 +102,7 @@ handling             quick
 heights              quick
 heightthreads        smoke
 heli                 local     slow
+heliswitch           quick
 heliview             quick
 hints                quick
 housetypes           quick
