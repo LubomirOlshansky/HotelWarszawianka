@@ -3743,8 +3743,11 @@ func _sunk_edges(sk: Dictionary) -> void:
 			var u1 := maxf(_sunk_upper(p1, out), float(sk.get("rim", -INF)))
 			if u0 - f0 < 0.35 and u1 - f1 < 0.35:
 				# A stair's top: level with the street, open to walkers; a metro well's mouth keeps
-				# the car out (an unseen 1.2 m wall on it: no car fits down a station's stair).
-				if str(sk["key"]).begins_with("mw_"):
+				# the car out (an unseen 1.2 m wall on it: no car fits down a station's stair). Rondo
+				# Dmowskiego's twelve wells too (PT-78, Autopilot 2026-12-02: the car drove down well
+				# 1's open mouth and stalled on the stair).
+				var key := str(sk["key"])
+				if key.begins_with("mw_") or key.begins_with("rondo_w"):
 					map._solid(&"landmark", [Vector3(p0.x, u0 - 0.5, p0.y), Vector3(p1.x, u1 - 0.5, p1.y), Vector3(p1.x, u1 + 1.2, p1.y),
 							Vector3(p0.x, u0 - 0.5, p0.y), Vector3(p1.x, u1 + 1.2, p1.y), Vector3(p0.x, u0 + 1.2, p0.y)], _r2)
 				continue

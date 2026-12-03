@@ -41,6 +41,14 @@ const VIEWS: Array[float] = [40.0, 50.0, 65.0, 80.0, 100.0, 125.0]
 ## less of the street ahead (ground depth = view height / sin angle) and more of the roofs.
 const PITCHES: Array[float] = [30.0, 40.0, 50.0]
 const DEFAULT_PITCH := 30.0
+## DEV → "Kąt kamery (test)" (F 2026-12-03: "a slider from almost 0 degrees to the top view, to try
+## the options"): the angles the DEV slider offers; one more step past the last is the top-down
+## view. Saved in settings.gd `pitch` like Obraz's three (an angle Obraz lacks lights none there).
+## A low angle shows far more ground (main.gd `_camera_far`), so it draws more: a test, not a choice.
+const TEST_PITCHES: Array[float] = [10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0, 80.0, 85.0]
+## DEV → "Okno przez budynki (test)" (F 2026-12-03, the car hidden behind a wall): the size of the
+## see-through window round the car (main.gd `_update_ghost`) as a share of the game's; 1 the default.
+const GHOST_SCALES: Array[float] = [0.6, 0.8, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5]
 ## A pinch takes a step each time the fingers' span changes by this ratio.
 const PINCH_STEP := 1.2
 ## The view widens by this share at top speed.
@@ -194,6 +202,24 @@ func focus_step(focus: Vector3, target: Vector3, basis: Basis, size: float, rate
 	# Along the view (into the screen) nothing shows: no dead zone.
 	_window += basis.z * off.dot(basis.z)
 	return focus.lerp(_window, 1.0 - exp(-rate * dt))
+
+
+## F 2026-12-03: the DEV test slider's step for a camera angle (degrees over the ground): the
+## nearest of TEST_PITCHES.
+static func test_pitch_step(angle: float) -> int:
+	var best := 0
+	for i in TEST_PITCHES.size():
+		if absf(TEST_PITCHES[i] - angle) < absf(TEST_PITCHES[best] - angle):
+			best = i
+	return best
+	return best
+
+
+## Settings → Obraz's angle choice (`test` false: PITCHES) or DEV's test slider's (`test`: TEST_PITCHES)
+## as degrees over the ground; -1 for the step past the last, the top-down view.
+static func angle_of(test: bool, step: int) -> float:
+	var angles: Array[float] = TEST_PITCHES if test else PITCHES
+	return -1.0 if step >= angles.size() else angles[clampi(step, 0, angles.size() - 1)]
 
 
 ## The view's next height: `size` towards `base` (the zoom: at ZOOM_OUT_RATE both ways) plus

@@ -4,7 +4,7 @@ extends RefCounted
 ## it (`_wall_answer`) and `traffic.gd` asks it how hard a hit car is shoved; nothing here knows the
 ## map, an object or a node.
 ##
-## Four presets (`--collide=`, main.gd; the default stays V1 until F's phone A/B):
+## Four presets (`--collide=`, main.gd; mid for players since F 2026-11-16, V1 for `--nosave` runs):
 ##   v1    today's answer, written down: the car keeps what slides along the wall (the projection),
 ##         less the scrape; a glancing nose turns along it at Car.WALL_TURN; the first frame pushes
 ##         back WALL_PUSH of the speed lost (at most 1.2 m/s); traffic keeps Car.CAR_KEEP of what
