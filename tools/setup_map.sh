@@ -16,7 +16,7 @@
 # sheets, ortho), tools/bake_terrain.py, tools/bake_gugik.py.
 #
 # The committed map is the bake chain's output (game/map/centrum.json, lod2.*, terrain.json,
-# ao.bin, grounds.bin, lights.bin, water.bin: the ODbL database). From it this makes:
+# ao.bin, grounds.bin, lots.json, lights.bin, water.bin: the ODbL database). From it this makes:
 #   1. python3 -I tools/bake_sectors.py → game/map/index.json, sectors/<i>_<j>.json, sectors/split.stamp
 #   2. godot --path game --resolution 320x180 --script res://tools/bake_city.gd (WITH a renderer:
 #      --headless drops MultiMesh and texture data) → sectors/s_<i>_<j>.scn, proxies.scn,
@@ -30,6 +30,10 @@ ROOT=${0:A:h:h}
 GODOT=${GODOT:-godot}
 if [[ ! -f $ROOT/game/map/grounds.bin ]]; then
 	print -r -- "setup_map: missing game/map/grounds.bin (run python3 -I tools/bake_ground_mix.py with raw OSM)"
+	exit 1
+fi
+if [[ ! -f $ROOT/game/map/lots.json ]]; then
+	print -r -- "setup_map: missing game/map/lots.json (run python3 -I tools/bake_lots.py with raw OSM)"
 	exit 1
 fi
 full=0

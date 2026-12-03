@@ -33,7 +33,7 @@ const BUILDER_ONLY := ["site_parts", "kerbs", "medians", "islands", "shore", "fi
 ## sector files, covered by split.stamp's digest): the baked maps and the scripts the builder
 ## runs (shaders are referenced by path and need no rebuild). tools/check_map_data.py
 ## CITY_INPUTS is the same list, in the same order (check_map_data.py --inputs checks both).
-const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bin", "map/lights.bin", "map/water.bin",
+const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bin", "map/lots.json", "map/lights.bin", "map/water.bin",
 		"scripts/map_builder.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd", "scripts/landmarks.gd",
 		"scripts/sector_proxies.gd", "scripts/models.gd", "scripts/pixel_font.gd", "scripts/index_pack.gd",
 		"scripts/city_maps.gd", "tools/bake_city.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",

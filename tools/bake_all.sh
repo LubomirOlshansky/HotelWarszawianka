@@ -93,6 +93,11 @@ if step "Ground mix"; then
 	cat build/bake/ground_mix.log
 	stamp "Ground mix"
 fi
+if step "Painted parking lots"; then
+	python3 -I tools/bake_lots.py "$W" > build/bake/lots.log
+	cat build/bake/lots.log
+	stamp "Painted parking lots"
+fi
 if step "split and prebuilt sectors"; then
 	tools/setup_map.sh
 	stamp "split and prebuilt sectors"

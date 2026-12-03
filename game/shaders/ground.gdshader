@@ -406,6 +406,7 @@ void fragment() {
 	// control flow (some Mali and Adreno drivers leave fwidth undefined inside a branch).
 	vec2 pave_q = wp / 0.5;
 	float pave_aa = max(max(fwidth(pave_q.x), fwidth(pave_q.y)), 0.002);
+	vec2 lot_aa = max(fwidth(street), vec2(0.002));
 	vec3 wz = wz_frame(wp);  // Trasa W-Z's cobbled slip roads (a box test elsewhere)
 	vec4 surf = city_surface_at(wp);  // loop 3d-2b: per sector (city_maps.gdshaderinc)
 	// A bridge deck over this point, and whether this fragment lies under it.
@@ -555,6 +556,19 @@ void fragment() {
 		vec2 tile = floor(street / 2.0);
 		vec3 rubber[3] = vec3[3](vec3(0.78, 0.45, 0.35), vec3(0.45, 0.6, 0.75), vec3(0.55, 0.7, 0.45));
 		base = srgb_to_linear(rubber[int(hash12(tile) * 30.0) % 3]);
+	} else if (id == 22) {
+		// Two 5 m rows of 2.5 m bays back to back, then a 6 m aisle.
+		float v = mod(street.y, 16.0);
+		float across = abs(mod(street.x + 1.25, 2.5) - 1.25);
+		float along = min(min(v, 16.0 - v), min(abs(v - 5.0), abs(v - 10.0)));
+		vec2 d = vec2(across, along);
+		// Filter the 12 cm stripe over one pixel, and fade the pattern as the bays get small.
+		vec2 stripe = clamp((0.06 - d) / lot_aa + 0.5, 0.0, 1.0)
+				- clamp((-0.06 - d) / lot_aa + 0.5, 0.0, 1.0);
+		float fine = 1.0 - smoothstep(0.45, 1.25, max(lot_aa.x, lot_aa.y));
+		float paint = max(stripe.x * (1.0 - step(10.0, v)), stripe.y) * fine;
+		base = srgb_to_linear(mix(ASPHALT_LOT, vec3(0.91), paint));
+		shade = asphalt_shade(wp, n1);
 	} else if (id <= 0) {
 		if (id < 0) {
 			// Empty ground (layer -1): grey concrete pavement everywhere (PAVEMENT above). The joint
@@ -703,13 +717,14 @@ void fragment() {
 		}
 	}
 	// Rain: wet asphalt and paving darken, puddles lie darker still and mirror the sky.
-	if (all(bvec2(wetness > 0.001, any(bvec2(any(bvec4(id == 6, id == 2, id == 4, id == 5)), any(bvec4(id == 7, id == 14, id == 19, id < 0))))))) {
+	bool asphalt = any(bvec2(id == 6, id == 22));
+	if (all(bvec2(wetness > 0.001, any(bvec2(any(bvec4(asphalt, id == 2, id == 4, id == 5)), any(bvec4(id == 7, id == 14, id == 19, id < 0))))))) {
 		float pavement_wetness = wetness * (1.0 - lawn);
-		float road_share = max(float(id == 6), asp);
+		float road_share = max(float(asphalt), asp);
 		base *= mix(1.0, mix(id == 7 ? 0.82 : 0.74, 0.62, road_share), pavement_wetness);
 		// Loop 3i: the markings (7) lie in the same puddles as the asphalt under them, so a
 		// painted line goes dark and mirrors the sky where it crosses one, not over it.
-		if (any(bvec2(any(bvec4(id == 6, id == 2, id == 4, id == 7)), id < 0))) {
+		if (any(bvec2(any(bvec4(asphalt, id == 2, id == 4, id == 7)), id < 0))) {
 			float pm = value_noise(wp * 0.16 + 11.3) * 0.6 + value_noise(wp * 0.53 + 2.1) * 0.4;
 			puddle = smoothstep(0.64, 0.69, pm) * smoothstep(0.35, 0.9, wetness) * (1.0 - lawn);
 		}

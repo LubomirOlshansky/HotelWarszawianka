@@ -5500,6 +5500,18 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**Painted surface parking (empty ground PR 3, 2026-12-03)**: `tools/bake_lots.py` reads the staged
+OSM and `centrum.json`'s parked cars. It recreates the original bay rows from each surface lot's
+longest edge and keeps the lots with surviving cars. Protected boxes live in
+`game/data/ground_skip.json`. The bake also checks for overlap with PKiN parking, the Port
+Czerniakowski parking surface, mapped areas and road ribbons. It writes the kept outlines and
+their row frames to `game/map/lots.json`. The monolithic builder reads this file and the sector
+split copies the same records to the streamed builder. `tools/bake_all.sh` refreshes the lots
+after the ground mix. `verify.sh --only=lots` checks the exclusions and confirms that at least
+90% of each lot's parked cars sit within the painted bays. `tools/check_lots.py --osm PATH`
+also checks the smoke fixture against the raw OSM. The first bake keeps 100 of 349 surface lots
+with surviving parked cars. All 1,997 cars within the kept outlines pass the alignment check.
+
 **Parked rows thinned in the pinches (city objects plan item 4, step 8b, 2026-11-15)**: `tools/parked_thin.py`
 is a pass on main's centrum.json (TD-25: stamp `parked_thin: 1`, a second run changes nothing; the last
 pass of bake_osm, after object_types; listed in `tools/check_post_passes.py`). On the lane graph's

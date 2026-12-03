@@ -80,12 +80,15 @@ const L_TRAMBED := 19.0
 const L_TACTILE := 20.0
 ## Smooth roads loop 7 (F's ChatGPT target, 2026-11-05): a tram track's sleepers on its own bed.
 const L_SLEEPERS := 21.0
+## Surface parking with bay markings in the baked car rows' frame.
+const L_LOT := 22.0
+const LOTS_FILE := "res://map/lots.json"
 
 const Y_GROUND := 0.0
 const Y_AREA := 0.02
 ## Each green kind's height over Y_AREA (merging loop 3c): a fixed order where they overlap,
 ## park under grass under pitch, all under the sand (0.006 and up) and over the plazas (0).
-const GREEN_Y := {"park": 0.003, "grass": 0.004, "pitch": 0.005}
+const GREEN_Y := {"park": 0.0035, "grass": 0.004, "pitch": 0.005}
 ## The stadium's grass embankment (_build_areas) under the plazas (Y_AREA) and over the ground.
 const BANK_Y := -0.008
 const Y_PATH := 0.04
@@ -222,6 +225,7 @@ var _drape_bias := -1.0
 ## building style seed and wall top for facades.
 var _layer := 0.0
 var _axis := Vector2.ZERO
+var _axis_origin := Vector2.ZERO
 var _uv2 := Vector2.ZERO
 ## Bridge decks (tools/bake_roads.py): pieces with a height every few metres, one per
 ## bridge road, footway, tram track or railway, in groups (one structure each). Each
@@ -336,6 +340,11 @@ var _shared := {}
 func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial) -> Dictionary:
 	_out = self
 	_setup(JSON.parse_string(FileAccess.get_file_as_string(path)), building_mat, flat_mat)
+	# Streamed builds get the same filtered lots through their sector JSON.
+	if FileAccess.file_exists(LOTS_FILE):
+		var lots: Variant = JSON.parse_string(FileAccess.get_file_as_string(LOTS_FILE))
+		if lots is Array:
+			data["lots"] = lots
 	_soft_cars = PackedFloat64Array()
 	_soft_guard = PackedFloat64Array()
 	# v0.8: the landmarks replace whatever LoD2 or OpenStreetMap lump stood in their place.
@@ -669,6 +678,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 		_drape_bias = 0.01
 		_cover_on = true
 		_build_areas(flat)
+		_build_lots(flat)
 		if _flat_cancelled():
 			return
 		_build_portal_lids(flat)
@@ -6464,7 +6474,8 @@ func _emit_draped(st, a: Vector3, b: Vector3, c: Vector3, col: Color) -> bool:
 		st.set_color(col)
 		st.set_normal(Vector3.UP)
 		st.set_uv(Vector2(_drape_bias, _layer))
-		st.set_uv2(Vector2(v.x * axis.x + v.z * axis.y, -v.x * axis.y + v.z * axis.x))
+		var local := Vector2(v.x, v.z) - _axis_origin
+		st.set_uv2(Vector2(local.dot(axis), axis.cross(local)))
 		st.add_vertex(v)
 	return noted
 
@@ -7517,6 +7528,21 @@ func _build_areas(st) -> void:
 			var y := Y_AREA + (green_y if group == "green" else 0.0) + (0.01 if group == "water" else 0.0)
 			_layer = L_GREEN if group == "green" else (L_WATER if group == "water" else L_PLAZA)
 			_fill_on_grid(st, _pts(a["p"]), y, COL[k])
+	_layer = L_GROUND
+
+
+## The lot bake checks each full outline against the city's mapped surfaces before the split.
+## Use its common row origin in every sector so a bay crossing the seam keeps its paint phase.
+func _build_lots(st) -> void:
+	_layer = L_LOT
+	for lot: Dictionary in data.get("lots", []):
+		if _cancelled():
+			break
+		_axis = Vector2(lot["u"][0], lot["u"][1])
+		_axis_origin = Vector2(lot["o"][0], lot["o"][1])
+		_fill_on_grid(st, _pts(lot["p"]), Y_AREA + 0.003, COL["road_minor"])
+	_axis = Vector2.ZERO
+	_axis_origin = Vector2.ZERO
 	_layer = L_GROUND
 
 

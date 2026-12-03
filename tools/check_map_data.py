@@ -133,8 +133,8 @@ SCC_SHARE = 0.95
 # itself; the same names as its SPLIT_INPUTS), and what tools/bake_city.gd builds the prebuilt
 # sectors from besides the split (res:// paths: its CITY_INPUTS; the split itself is covered by
 # split.stamp's digest). Shaders are referenced by path, so they need no rebuild.
-SPLIT_INPUTS = ["centrum.json", "lod2.bin", "lod2.json"]
-CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bin", "map/lights.bin", "map/water.bin",
+SPLIT_INPUTS = ["centrum.json", "lots.json", "lod2.bin", "lod2.json"]
+CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bin", "map/lots.json", "map/lights.bin", "map/water.bin",
                "scripts/map_builder.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd",
                "scripts/landmarks.gd", "scripts/sector_proxies.gd", "scripts/models.gd",
                "scripts/pixel_font.gd", "scripts/index_pack.gd", "scripts/city_maps.gd",
@@ -324,6 +324,8 @@ def read_json(path):
 
 def split_state():
     """("OK" | "MISSING" | "STALE", detail, split digest) for index.json and sectors/*.json."""
+    if not os.path.isfile(os.path.join(MAP, "lots.json")):
+        return "MISSING", "missing: lots.json (run python3 -I tools/bake_lots.py with raw OSM)", ""
     index_path = os.path.join(MAP, "index.json")
     if not os.path.exists(index_path):
         return "MISSING", "missing: no game/map/index.json (the sector split): " + SETUP, ""
