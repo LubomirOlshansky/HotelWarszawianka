@@ -94,6 +94,7 @@ freecam              quick
 gamepad              quick
 gametime             quick
 garage               quick
+ghostgate            quick
 governor             quick
 grades               quick
 ground               ground    slow
