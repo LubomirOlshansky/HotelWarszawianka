@@ -49,6 +49,28 @@ func _run() -> void:
 		bad.append("touched down at %.1f m/s" % -last_vy)
 	print("check_heli_switch: landing %.2f s, touch %.1f m/s" % [t, -last_vy])
 	h.free()
+	# A landing on a roof (the surface 8 m over the ground, as the cruise-height take-off spot's
+	# neighbour might be) and with a car on the sling ends as softly.
+	for sling in [0.0, 1.0]:
+		var r := Heli.new()
+		root.add_child(r)
+		await process_frame
+		r.top_height = func(_x: float, _z: float, _r: float) -> float: return 8.0
+		r.place(Vector3(0, Heli.CRUISE, 0), 0.0, Heli.CRUISE)
+		r.sling = sling
+		r.vel = Vector3(10.0, 0, 0)
+		r.landing = true
+		t = 0.0
+		var vy_before := 0.0
+		while r.landing and t < 20.0:
+			vy_before = r.vy
+			r._physics_process(DT)
+			t += DT
+		if r.landing:
+			bad.append("roof landing (sling %.0f) never finished" % sling)
+		elif vy_before < -4.0 or absf(r.global_position.y - 8.0) > 0.1:
+			bad.append("roof landing (sling %.0f): touch %.1f m/s, rest at y %.2f" % [sling, -vy_before, r.global_position.y])
+		r.free()
 	if bad.is_empty():
 		print("check_heli_switch: OK")
 		quit(0)
