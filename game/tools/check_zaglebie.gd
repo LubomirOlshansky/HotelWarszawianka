@@ -201,6 +201,8 @@ func _check_places(data: Dictionary, g: LaneGraph, digest: PackedStringArray) ->
 		_expect(front <= 4.0, "%s: %.1f m from the row's pavilions (want 4 or less, in front of the glass)" % [id, front])
 		if not bool(spots[i][2]):
 			continue
+		# The stand is on the pavement, never in a lane (it has no kiosk body: a car must not meet it).
+		_expect(g.snap(p, 3.0).is_empty(), "shop %s: its door is within 3 m of a lane" % id)
 		var hit: Array = g.snap(p, 25.0)
 		_expect(not hit.is_empty(), "shop %s: no lane within 25 m of its door (%.0f, %.0f)" % [id, p.x, p.y])
 		for j in range(i + 1, spots.size()):
