@@ -884,6 +884,13 @@ func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMateria
 			_roof_z0 = o.end.y - ceilf((o.end.y - bounds.position.y) / ROOF_CELL - 1e-4) * ROOF_CELL
 		if o.position.x <= bounds.position.x + 0.05 and o.end.x < bounds.end.x:
 			_roof_x0 = o.end.x - ceilf((o.end.x - bounds.position.x) / ROOF_CELL - 1e-4) * ROOF_CELL
+	# North-east corner (2026-12-03): once the corner is grafted and `outside` is empty, the map keeps
+	# the anchor the outline gave it (centrum.json "roof_anchor", written by tools/graft_corner.py), so
+	# every roof cell of the old map stays where it was.
+	var anchor: Array = data.get("roof_anchor", [])
+	if anchor.size() == 2:
+		_roof_x0 = float(anchor[0])
+		_roof_z0 = float(anchor[1])
 	_roof_nx = ceili((bounds.end.x - _roof_x0) / ROOF_CELL)
 	_roof_nz = ceili((bounds.end.y - _roof_z0) / ROOF_CELL)
 	_roof.resize(_roof_nx * _roof_nz)

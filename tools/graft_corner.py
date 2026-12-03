@@ -43,6 +43,19 @@ def grow(rects, m):
     return [[r[0] - m, r[1] - m, r[2] + m, r[3] + m] for r in rects]
 
 
+def roof_anchor(bounds, outside, cell=4.0):
+    """map_builder.gd's roof grid anchor (x0, z0) for a map with these outside parts."""
+    import math
+    x0, z0 = bounds[0], bounds[1]
+    for o in outside:
+        ox0, oz0, ox1, oz1 = o
+        if oz0 <= bounds[1] + 0.05 and oz1 < bounds[3]:
+            z0 = oz1 - math.ceil((oz1 - bounds[1]) / cell - 1e-4) * cell
+        if ox0 <= bounds[0] + 0.05 and ox1 < bounds[2]:
+            x0 = ox1 - math.ceil((ox1 - bounds[0]) / cell - 1e-4) * cell
+    return round(x0, 3), round(z0, 3)
+
+
 def merge_fallback(main_list, scratch_list, path, p):
     """Main's elements away from the zone, then the scratch bake's in it."""
     stride, has_xz = graft_proof.STRIDES.get(path, (0, False))
@@ -87,6 +100,10 @@ def main(argv):
         spec["changed"].append("decks.groups")
     merged = dict(new)
     merged["outside"] = []
+    # The 4 m roof grid's anchor as the old outline gave it (map_builder.gd load_data), pinned so the
+    # old map's roof cells, helicopter heights and landmark tap cells don't move by 1.8 m.
+    merged["roof_anchor"] = list(roof_anchor(old["bounds"], old["outside"]))
+    spec["new_keys"] = sorted(set(spec["new_keys"]) | {"roof_anchor"})
     for k in old:
         if k not in merged:
             merged[k] = old[k]
