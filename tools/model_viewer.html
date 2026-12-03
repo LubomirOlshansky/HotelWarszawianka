@@ -200,7 +200,7 @@ let R=null,scene,cam,ctl,mat,group,ground,spin=false,tod='day';
 const SKY={day:0xcfe0ee,dusk:0xe9a77a,night:0x0b1020};
 function init3d(){R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(2,devicePixelRatio||1));$('view').prepend(R.domElement);
  scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(35,1,1,8000);ctl=new THREE.OrbitControls(cam,R.domElement);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*.49;
- mat=new THREE.ShaderMaterial({uniforms:{sunDir:{value:new THREE.Vector3()},sunCol:{value:new THREE.Color()},amb:{value:new THREE.Color()},night:{value:0}},
+ mat=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{sunDir:{value:new THREE.Vector3()},sunCol:{value:new THREE.Color()},amb:{value:new THREE.Color()},night:{value:0}},
   vertexShader:'attribute vec4 color;varying vec4 vC;varying vec3 vW;varying float vCode;void main(){vC=color;vCode=uv.x/256.0;vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
   fragmentShader:`uniform vec3 sunDir,sunCol,amb;uniform float night;varying vec4 vC;varying vec3 vW;varying float vCode;
 float h(float x){return fract(sin(x*127.1)*43758.5453);}
