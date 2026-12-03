@@ -26,6 +26,10 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		"deski": 2900, "plaza_przystan": 1850,
+		"port_majami": 4200,
+		"port_wtw": 1400,
+		"port_boatyard": 1800,
 		"ethos": 3000,
 		"nautilus": 2500,
 		"nbp_centrala": 3000,
@@ -165,7 +169,10 @@ func _check_zones(marks, data: Dictionary) -> void:
 				c.distance_to(Vector2(-720.63, 1322.87)) < 1.0 or c.distance_to(Vector2(-720.98, 1350.86)) < 1.0
 				or c.distance_to(Vector2(-744.62, 1360.23)) < 1.0)
 		# The museum (its outline round the courtyards), Hotel Europejski, the Tomb's parts.
-		var want_drop := (Rect2(-60, 170, 215, 135).has_point(c) and (bld["p"] as Array).size() > 40) \
+		var port_outline := c.round() in [Vector2(1404, 687), Vector2(1395, 755), Vector2(1420, 794),
+				Vector2(1420, 805), Vector2(1425, 835), Vector2(1429, 825), Vector2(1450, 864),
+				Vector2(1456, 890), Vector2(1468, 883)]
+		var want_drop := port_outline or (Rect2(-60, 170, 215, 135).has_point(c) and (bld["p"] as Array).size() > 40) \
 				or name == "Hotel Europejski" \
 				or (Rect2(-871.0, -776.0, 11.0, 15.0).has_point(c) and float(bld["h"]) < 7.0) \
 				or (str(bld["c"]) in ["#9cafb3", "#a9adb2"] and Rect2(-870, -1000, 130, 120).has_point(c)) \
@@ -341,6 +348,21 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for key: String in ["min_aktywow", "blk_1503421"]:
 		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == key):
 			problems.append("min_funduszy: the neighbouring site %s is missing" % key)
+	# The padel site moved south. Only the two beach pavilions replace shells north of the bridge.
+	for fixture: Array in [["deski", [7068, 5447, 1801, 7067]], ["plaza_przystan", [6636, 6637]]]:
+		for index: int in fixture[1]:
+			var at := _centre(data["buildings"][index]["p"])
+			if _host_at(marks, at, {}).get("key") != fixture[0]:
+				problems.append("%s: should replace mapped outline %d at %s" % [fixture[0], index, at])
+	for at: Vector2 in [Vector2(1610.54, 1255.66), Vector2(1617.98, 1286.12), Vector2(1681.38, 1294.51)]:
+		if _host_at(marks, at, {}).get("key") != "deski":
+			problems.append("deski: the old LoD2 run at %s would stay" % at)
+	for index: int in [5444, 5446, 7066, 7074, 7075]:
+		var at := _centre(data["buildings"][index]["p"])
+		if _host_at(marks, at, {}).get("key") in ["deski", "plaza_przystan"]:
+			problems.append("port clubs: outline %d at %s belongs to a neighbour" % [index, at])
+	if _host_at(marks, Vector2(1475.0, 985.0), {}).get("key") == "deski":
+		problems.append("deski: the old north-bank site still claims part of the beach")
 	# Queue #49 (Wola): the three named runs go, their neighbours and street blocks as checked.
 	for at: Vector2 in [Vector2(-2301.0, -448.0), Vector2(-2446.0, -388.0), Vector2(-2847.0, -677.0)]:
 		if not marks.replaces(at):
@@ -528,6 +550,12 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks._id = k + 1
 	var walls0 := map._wall_faces.size()
 	match key:
+		"port_majami":
+			marks._build_port_majami(s)
+		"port_wtw":
+			marks._build_port_wtw(s)
+		"port_boatyard":
+			marks._build_port_boatyard(s)
 		"nik":
 			marks._build_nik(s)
 		"muzeum":
@@ -628,6 +656,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_feniks(s)
 		"prosta_office":
 			marks._build_prosta_office(s)
+		"deski":
+			marks._build_deski(s)
+		"plaza_przystan":
+			marks._build_plaza_przystan(s)
 		"zegar":
 			marks._build_zegar(s)
 		"sanepid":

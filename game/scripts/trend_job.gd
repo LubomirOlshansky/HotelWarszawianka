@@ -96,7 +96,7 @@ const CZ_COLOUR := Color("#2fd0e0")
 ## call rang in the middle of the guide and the replay's three-point match pushed the rescue, the
 ## cassette and the garage 4-5 minutes late), 8:00-22:00, then every DESKI_COOL s of play. No
 ## pickup: the beacon is the club's gate; a helicopter within DESKI_FLY_R m of it counts.
-const DESKI_GATE := Vector2(1475.0, 985.0)
+const DESKI_GATE := Vector2(1628.0, 1328.0)
 static var DESKI_HOURS: Array = Pacer.pair("trend", "deski_hours")
 static var DESKI_FIRST: float = Pacer.num("trend", "deski_first")
 static var DESKI_COOL: float = Pacer.num("trend", "deski_cool")

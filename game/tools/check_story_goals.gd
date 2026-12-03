@@ -30,7 +30,7 @@ const START_SNAP := 60.0
 ## and the tour arrives within StopAssist.RING (13 m) of the point, so the car cannot arrive there today.
 ## Moving a stop is game-designer's call (the data's words and shots); filed in the change note.
 const KNOWN := {
-	"Padel / Klub DESKA gate": "39 m from the nearest connected lane, Most Lazienkowski; no ground street lane within 120 m (a service road lane is another thread's, map-engineer)",
+	"Padel / Klub DESKA gate": "the new gate at (1628, 1328) needs the Zaruskiego service road in the lane graph (map lane)",
 	"dekalog tour / Uniwersytet": "45 m from the nearest connected lane (Traugutta)",
 	"dekalog tour / Postój przy Europejskim": "28 m from the nearest connected lane (Karowa)",
 	"dekalog tour / Krakowskie Przedmieście 27": "31 m from the nearest connected lane (Kozia)",

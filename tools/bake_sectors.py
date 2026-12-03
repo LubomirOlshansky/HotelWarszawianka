@@ -136,6 +136,11 @@ SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")
 SITE_AREAS = [
+    (1590.0, 1192.0, 1689.0, 1305.0),       # WTS DESKA hall, squash club, annexe and parking shed
+    (1458.0, 906.0, 1506.0, 945.0),         # Przystań Warszafka's two beach-club pavilions
+    (1389, 663, 1419, 701),      # port_majami
+    (1383, 738, 1480, 902),      # port_halls and port_wtw
+    (1302, 743, 1326, 783),      # port_boatyard
     (-930.0, 30.0, -870.0, 90.0),         # the Eastern Wall's middle tower and its parts (centre.gd TOWER_WHITE_AT)
     (-1015.0, -165.0, -950.0, -95.0),     # the Eastern Wall's north tower and its parts
     (-850.0, 225.0, -790.0, 285.0),       # Chmielna 35 and its parts (tower75)
