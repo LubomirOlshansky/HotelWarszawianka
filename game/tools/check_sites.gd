@@ -47,6 +47,8 @@ const BUDGET := {
 		"kai": 1375,
 		"rpo": 1400,
 		"bagienski": 2075,
+		"teppera_duckerta": 2175,
+		"villa_bogoria": 2300,
 		"rez_symfonia": 2900,
 		"symfonia": 1300,
 		"stacja_dializ": 1450,
@@ -388,6 +390,25 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("Wola #49: the neighbouring site %s is missing" % key)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_6831881", "blk_947208936"]):
 		problems.append("Wola #49: a replaced street block is still a site")
+	# Row 57: the palace's LoD2 run is centred in its open court. Villa Bogoria
+	# postdates the survey and replaces its mapped shell and photo front.
+	var dluga_sources := {
+		"teppera_duckerta": Vector2(-1347.71, -1443.51),
+		"villa_bogoria": Vector2(-1488.26, -1329.94),
+	}
+	for key: String in dluga_sources:
+		var at: Vector2 = dluga_sources[key]
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != key:
+			problems.append("%s: the run or shell at %s is not replaced by its model" % [key, at])
+	# Długa 36 and 42, the southwest service pavilion, Stare Nalewki 4 and
+	# the Pasaż Simonsa frontage retain their own shells or LoD2 runs.
+	for at: Vector2 in [Vector2(-1311.83, -1467.22), Vector2(-1358.96, -1409.10),
+			Vector2(-1405.65, -1408.33), Vector2(-1508.7, -1363.3),
+			Vector2(-1458.66, -1362.16)]:
+		if marks.replaces(at):
+			problems.append("Długa #57: the neighbour at %s would be dropped" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b12871"):
+		problems.append("villa_bogoria: the old photo front is still registered")
 	# Row 52: bounds centres of both Mokotowska Square runs, Stratos under its
 	# open court, and Norway House, with their separate neighbouring shells.
 	var south_centre_runs := {
@@ -690,6 +711,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_rpo(s)
 		"bagienski":
 			marks._build_bagienski(s)
+		"teppera_duckerta":
+			marks._build_teppera_duckerta(s)
+		"villa_bogoria":
+			marks._build_villa_bogoria(s)
 		"rez_symfonia":
 			marks._build_rez_symfonia(s)
 		"symfonia":

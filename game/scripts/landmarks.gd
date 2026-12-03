@@ -722,6 +722,12 @@ const INFO := {
 	"zegar": ["Kamienica pod Zegarem",
 			"Secesyjna kamienica z zegarem przy Chłodnej 20.",
 			"An Art Nouveau tenement with a clock at Chłodna 20."],
+	"teppera_duckerta": ["Pałac Teppera-Dückerta",
+			"Pałac Pod Czterema Wiatrami z dziedzińcem od Długiej.",
+			"The Palace of the Four Winds encloses a court off Długa."],
+	"villa_bogoria": ["Villa Bogoria",
+			"Wapienna fasada i tarasy na rogu Długiej i Starych Nalewek.",
+			"Limestone curves below terraces at Długa and Stare Nalewki."],
 	"sanepid": ["Wojewódzka Stacja Sanitarno-Epidemiologiczna",
 			"Gmach przy Żelaznej z pasami okien i muralem na szczycie.",
 			"The Żelazna office has ribbon windows and a gable mural."],
@@ -1983,6 +1989,7 @@ func _find_sites() -> void:
 	if bagienski.size() >= 3:
 		_add_site("bagienski", [bagienski])
 		sites[-1]["replaces_photo_front"] = "b12654"
+	_find_dluga_palaces()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2300,6 +2307,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_rpo(s)
 			"bagienski":
 				_build_bagienski(s)
+			"teppera_duckerta":
+				_build_teppera_duckerta(s)
+			"villa_bogoria":
+				_build_villa_bogoria(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":

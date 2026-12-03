@@ -264,6 +264,8 @@ const BUDGET := {
 	"kai": 1375,
 	"rpo": 1400,
 	"bagienski": 2075,
+	"teppera_duckerta": 2175,
+	"villa_bogoria": 2300,
 	"rez_symfonia": 2900,
 	"symfonia": 1300,
 	"stacja_dializ": 1450,
