@@ -15,7 +15,7 @@ management, physics and AI as the game needs them).
 
 | Document | Answers | Where |
 | --- | --- | --- |
-| Game design document | **what** the game is for the player: the fantasy, the loop, the activities, the story, the economy | being written in its own thread; this page links to it and does not repeat it |
+| Game design document | **what** the game is for the player: the fantasy, the loop, the activities, the story, the economy | [`docs/GDD.md`](GDD.md); this page links to it and does not repeat it |
 | This document | **how** it is built | `docs/TECHNICAL_DESIGN.md` |
 | Technical backlog | what technical work is open, in order | [TECH_BACKLOG.md](TECH_BACKLOG.md) |
 | Area references | the detail per area, every script and every rule | `docs/architecture/` (`systems.md`, `city-ai.md`, `pipelines.md`, `graphics.md`, `night.md`, `map-markers.md`, `extending.md`, `decisions.md`, `tech-debt.md`) |
