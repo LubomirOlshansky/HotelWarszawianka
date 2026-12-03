@@ -14,8 +14,13 @@
 		"too_early": ["ZA WCZEŚNIE", "TOO EARLY"],
 		"in_time": ["W RYTM!", "IN TIME!"],
 		"hint_steer": ["SKRĘT", "STEER"],
-		"hint_kick": ["TRZYMAJ LUB STUKAJ W RYTM", "HOLD, OR TAP IN TIME"],
+		"hint_kick": ["STUKAJ W RYTM (ALBO TRZYMAJ)", "TAP IN TIME (OR JUST HOLD)"],
 		"hint_coffee": ["TRZYMAJ: KOPNIAK NA KAWIE", "HOLD: KICK ON COFFEE"],
+		"hint_slide": ["OBRÓĆ SIĘ BOKIEM: HAMUJESZ", "TURN SIDEWAYS TO BRAKE"],
+		"league_gentle": ["STAŻ · PIERWSZY DZIEŃ", "INTERNSHIP · DAY ONE"],
+		"league_staz": ["STAŻ", "INTERNSHIP"],
+		"league_etat": ["ETAT", "FULL-TIME"],
+		"league_zarzad": ["ZARZĄD", "THE BOARD"],
 		"gap_behind": ["%d. MIEJSCE · %s S ZA: %s", "P%d · %s S BEHIND %s"],
 		"gap_ahead": ["1. MIEJSCE · %s S PRZED: %s", "1ST · %s S AHEAD OF %s"],
 		"no_finish": ["BRAK METY", "NO FINISH"],
@@ -30,15 +35,15 @@
 			"plate": [[10, 0], [50, 0], [60, 10], [60, 34], [50, 44], [10, 44], [0, 34], [0, 10]],
 			"core": [20, 14, 40, 30],
 			"start": [16, 6, 0],
-			"line": [22, 6],
+			"line": [34, 32],
 			"laps": 3,
 			"path": [
-				["s", 31.5, 2.5], ["a", 3.5, 90, 2.0], ["s", 2.0, 2.0],
-				["a", 3.5, -45, 2.0], ["a", 3.5, 45, 2.0], ["s", 3.0, 2.0], ["a", 3.5, 45, 2.0], ["a", 3.5, -45, 2.0],
-				["s", 4.1, 2.0], ["a", 3.5, 90, 2.0], ["s", 31.5, 2.0],
+				["s", 31.5, 2.5], ["a", 3.5, 90, 2.0], ["s", 3.0, 1.7],
+				["a", 3.25, -90, 1.7], ["a", 3.25, 180, 1.7], ["a", 3.25, -90, 1.7],
+				["s", 3.0, 1.7], ["a", 3.5, 90, 2.0], ["s", 31.5, 2.0],
 				["a", 10.0, 90, 2.25], ["s", 6.0, 2.25], ["a", 10.0, 90, 2.25]
 			],
-			"pads": [{"s": 12.0, "lat": 0.0, "len": 1.6, "w": 1.0}, {"s": 96.0, "lat": -1.3, "len": 1.6, "w": 0.6}]
+			"pads": [{"s": 66.0, "lat": -1.25, "len": 1.6, "w": 1.0}, {"s": 130.0, "lat": -0.9, "len": 1.6, "w": 0.8}]
 		},
 		"oval": {
 			"plate": [[0, 0], [29, 0], [29, 13.5], [0, 13.5]],
@@ -73,7 +78,7 @@
 		"boost_fade": 1.2,
 		"early_spin": 0.3,
 		"pad_boost": 2.5,
-		"pad_s": 0.8,
+		"pad_s": 1.2,
 		"finish_grace": 15.0,
 		"race_cap": 120.0
 	},
@@ -82,16 +87,26 @@
 			"swivel": 270.0,
 			"grip": 3.0,
 			"scrub": 4.0,
-			"kick_dv": 2.2,
+			"kick_dv": 1.66,
 			"stride": 0.45,
-			"rhythm_window": 0.08,
+			"rhythm_window": 0.10,
 			"rhythm_gain": 1.2,
-			"hold_every": 0.52,
-			"hold_gain": 0.8,
+			"hold_every": 0.60,
+			"hold_gain": 0.90,
+			"hold_slip": 20.0,
+			"kick_turn": 1,
 			"roll": 4.5,
 			"top": 9.0,
 			"drag": 1.3,
-			"bend_acc": 16.0
+			"bend_acc": 7.0,
+			"line_use": 0.5,
+			"plan_brake": 2.0,
+			"tow_near": 1.5,
+			"tow_far": 6.0,
+			"tow_lat": 1.0,
+			"tow_after": 0.5,
+			"tow_kick": 1.15,
+			"tow_top": 0.6
 		},
 		"roll": {
 			"roll": 6.0,
@@ -107,24 +122,25 @@
 		}
 	},
 	"bots": [
-		{"id": "olek", "name": ["Stażysta Olek", "Olek the intern"], "short": ["Olek", "Olek"], "tag": "OL", "corner": 1.05, "line": 0.5, "rhythm": 0.9, "react": 0.12, "early": 0.25, "mistake": 0.3, "colour": "#ffd23a"},
-		{"id": "bozena", "name": ["Pani Bożena z Płac", "Pani Bożena, Payroll"], "short": ["Bożena", "Bożena"], "tag": "BO", "corner": 0.8, "line": 0.15, "rhythm": 0.5, "react": 0.45, "mistake": 0.0, "colour": "#c88ad8"},
-		{"id": "brajan", "name": ["Brajan z Compliance", "Brajan, Compliance"], "short": ["Brajan", "Brajan"], "tag": "BR", "corner": 0.88, "line": 0.2, "rhythm": 0.7, "react": 0.3, "mistake": 0.05, "colour": "#5fd38a"},
-		{"id": "aga", "name": ["Aga z IT", "Aga, IT"], "short": ["Aga", "Aga"], "tag": "AG", "corner": 0.95, "line": 0.2, "rhythm": 0.8, "react": 0.25, "mistake": 0.1, "colour": "#27c4dc"},
-		{"id": "marek", "name": ["Dyrektor Marek", "Marek, the director"], "short": ["Marek", "Marek"], "tag": "MA", "corner": 0.85, "line": 0.35, "rhythm": 1.0, "react": 0.35, "mistake": 0.1, "colour": "#e2e6ea"}
+		{"id": "olek", "name": ["Stażysta Olek", "Olek the intern"], "short": ["Olek", "Olek"], "tag": "OL", "corner": 1.0, "line": 0.5, "rhythm": 0.5, "react": 0.12, "lag": 0.06, "early": 0.25, "mistake": 0.25, "colour": "#ffd23a"},
+		{"id": "bozena", "name": ["Pani Bożena z Płac", "Pani Bożena, Payroll"], "short": ["Bożena", "Bożena"], "tag": "BO", "corner": 0.85, "line": 0.1, "rhythm": 0.5, "react": 0.45, "lag": 0.16, "mistake": 0.0, "gear": "hold", "colour": "#c88ad8"},
+		{"id": "brajan", "name": ["Brajan z Compliance", "Brajan, Compliance"], "short": ["Brajan", "Brajan"], "tag": "BR", "corner": 0.9, "line": 0.2, "rhythm": 0.57, "react": 0.3, "lag": 0.1, "mistake": 0.05, "colour": "#5fd38a"},
+		{"id": "aga", "name": ["Aga z IT", "Aga, IT"], "short": ["Aga", "Aga"], "tag": "AG", "corner": 0.95, "line": 0.2, "rhythm": 0.45, "react": 0.25, "lag": 0.06, "mistake": 0.08, "colour": "#27c4dc"},
+		{"id": "marek", "name": ["Dyrektor Marek", "Marek, the director"], "short": ["Marek", "Marek"], "tag": "MA", "corner": 0.95, "line": 0.35, "rhythm": 0.5, "react": 0.35, "lag": 0.1, "mistake": 0.1, "colour": "#e2e6ea"}
 	],
 	"leagues": {
-		"gentle": {"corner": -0.12, "rhythm": -0.2, "react": 0.35},
-		"staz": {"corner": -0.08, "rhythm": -0.2, "react": 0.2},
+		"gentle": {"corner": 0.0, "rhythm": -0.05, "react": 0.3, "lag": 0.05, "mistake_x": 1.3, "hold": ["brajan"], "bots": {"bozena": {"corner": -0.09}, "brajan": {"corner": -0.13}, "marek": {"corner": -0.1, "rhythm": -0.15}}},
+		"staz": {"corner": -0.06, "rhythm": 0.0, "react": 0.2, "lag": 0.03, "hold": ["brajan"], "bots": {"olek": {"corner": -0.04}, "aga": {"corner": 0.03}, "marek": {"corner": 0.03}}},
 		"etat": {},
-		"zarzad": {"corner": 0.04, "rhythm": 0.15, "mistake_x": 0.5}
+		"zarzad": {"corner": 0.36, "rhythm": 0.45, "mistake_x": 1.0, "lag": -0.02, "bots": {"brajan": {"corner": -0.36, "rhythm": -0.45}, "marek": {"corner": -0.12}, "bozena": {"corner": -0.06}}}
 	},
 	"scripts": {
 		"hold": {"lag": 0.15, "line": 0.0, "hold": true, "corner": 1.0},
 		"clumsy": {"lag": 0.15, "line": 0.6, "rhythm": 0.4, "react": 0.3, "corner": 1.1, "mistake": 0.15},
 		"decent": {"lag": 0.08, "line": 0.3, "rhythm": 0.75, "react": 0.12, "react_bad": 0.35, "react_ok": 0.5, "corner": 1.0, "mistake": 0.03},
-		"ace": {"lag": 0.0, "line": 0.0, "racing": true, "rhythm": 0.95, "react": -0.03, "corner": 1.02, "mistake": 0.0},
-		"nolift": {"lag": 0.08, "line": 0.0, "rhythm": 0.75, "react": 0.12, "corner": 3.0, "mistake": 0.0},
+		"ace": {"lag": 0.0, "line": 0.0, "use": 0.75, "kick_turn": true, "rhythm": 1.0, "react": -0.03, "corner": 1.3, "mistake": 0.0},
+		"nolift": {"lag": 0.08, "line": 0.0, "rhythm": 0.75, "react": 0.12, "corner": 3.0, "mistake": 0.0, "naive": true},
+		"slider": {"lag": 0.08, "line": 0.0, "rhythm": 0.75, "react": 0.12, "corner": 3.0, "mistake": 0.0},
 		"wallrider": {"steer": 1.0, "hold": true}
 	},
 	"pay": {"buy_in": 20, "zl": [80, 40, 20, 0, 0, 0], "respect": [10, 5, 0, 0, 0, 0], "first_win_respect": 40, "friday": 2}

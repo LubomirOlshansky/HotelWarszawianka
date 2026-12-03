@@ -123,6 +123,8 @@ var _call := ""
 var _call_t := 0.0
 var _call_c := Kit.GOLD
 var _flash_t := 0.0
+## PR 2a (critique-2 item 5): the second hint, once a session, after the player's first wall.
+var _hinted_slide := false
 var _result: Dictionary = {}
 var _cols: Array[Color] = []
 var _tags: PackedStringArray = []
@@ -557,6 +559,9 @@ func _on_event(n: String, e: Dictionary) -> void:
 			if me:
 				_snd("pong_rim", -4.0, 0.8)
 				Access.buzz(35, 0.6)
+				if not _hinted_slide and auto == "":
+					_hinted_slide = true
+					_say(_w("hint_slide"), Kit.LINE, 2.0)
 		"spin":
 			if me:
 				Access.buzz(60, 0.8)
@@ -601,12 +606,13 @@ func _log_race(how: String) -> void:
 	if not log_on or _result.is_empty():
 		return
 	var again := "%.1f" % _done_t if how == "again" else "-"
-	print("chairs: race track=%s feel=%s steer=%s seed=%d place=%d time=%s best=%s walls=%d spins=%d kicks=%d in_rhythm=%d start=%s again_after=%s" % [
-			track, feel, steer_mode, int(_result.get("seed", 0)), int(_result.get("place", 0)),
+	print("chairs: race track=%s feel=%s steer=%s league=%s seed=%d place=%d time=%s best=%s walls=%d spins=%d kicks=%d in_rhythm=%d tow_s=%.1f start=%s again_after=%s" % [
+			track, feel, steer_mode, str(_result.get("league", league)), int(_result.get("seed", 0)), int(_result.get("place", 0)),
 			"%.2f" % float(_result["time"]) if bool(_result.get("finished", false)) else "-",
 			"%.2f" % float(_result["best_lap"]) if float(_result.get("best_lap", INF)) < INF else "-",
 			int((_result["walls"] as PackedInt32Array)[0]), int((_result["spins"] as PackedInt32Array)[0]),
-			int(_result.get("kicks", 0)), int(_result.get("in_rhythm", 0)), str(_result.get("start", "")), again])
+			int(_result.get("kicks", 0)), int(_result.get("in_rhythm", 0)), float(_result.get("tow_s", 0.0)),
+			str(_result.get("start", "")), again])
 
 
 func _again() -> void:
@@ -785,6 +791,8 @@ func _draw_hud() -> void:
 		var lit := sim.leds()
 		for k in 3:
 			p.rect(W * 0.5 - 16 + k * 12, 16, 8, 5, Kit.ALERT if k < lit else Kit.SLATE_L)
+		# The league on the grid (the DEV page's ladder, PR 2a).
+		p.stamp(_w("league_" + sim.league), W * 0.5, 24, Kit.CHALK_D, 1, true)
 	if _flash_t > 0.0:
 		p.stamp(_w("in_time"), W - safe.y - 4, H - 46, Kit.GOLD, 1, true)
 	if _call_t > 0.0 and _call != "":
