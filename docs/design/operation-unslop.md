@@ -13,7 +13,7 @@ F, 2026-11-05: "unslop the roads and the objects on them, street by street, with
 | Street records | docs/streets/SLUG.json and .md | the score, blocks, findings, objects, evidence, history, baseline |
 | Model library | tools/model_library.py → docs/models/library.json and .md | every model the game draws (landmark sites, instanced furniture, barrier styles, props, details, metro forms, vehicles), its code and its count; the **wanted** models street passes ask for and the game lacks; `--check` in verify.sh and CI (`models`) |
 | Match step | `MODEL_FOR` in tools/street_pass.py | each verdict's model: reuse a library model, else a wanted id; the library counts how many objects on which streets want each one, so the most-wanted is built first |
-| Console | tools/console.py, Streets and Models tabs, Unslop map layers | F's progress view ("CRM") |
+| Console (removed 2026-12-03) | was tools/console.py | F's progress view ("CRM"), no longer used |
 | Skill and agent | .claude/skills/street-pass, .claude/agents/street-unslopper.md | the steps, and the auditor that compares a street to today's photos and names the cause of each difference |
 
 Outdated data (F, 2026-11-05): OSM, the 2023 GUGiK scan and the orthophoto can be older than the street (the Złota skwer opened 2026-08; Plac Centralny is being rebuilt). So every street lists its `changed` zones with dates, the evidence step records each photo's date, and only photos since `fresh_since` decide; findings in a changed zone wait for fresh evidence. Plac Centralny itself belongs to its own thread (owned box s -45..92, t -245..-25).
@@ -44,7 +44,7 @@ I measured one thing: of 45,192 scanned trees, only 559 have a trunk inside a la
 | Road geometry plan | roads-and-objects-plan.md RS1-RS9 | bake | junction shapes, kink fillets, tapering widths, surfaces | prototype not started |
 | Street passes | tier C passes (Nowogrodzka, Mazowiecka) | cloud, Sonnet | signs, crowds at OSM points | content only, no geometry or facade work |
 | Verification | verify.sh, check_roads C1-C11, check_map_data, CI map jobs, shots.sh, shot_sheet.py | both | invariants and before/after sheets | nothing for markings, trees on surface, facades |
-| Progress and approval | console.py, status_page.py, city-plan.json, QUESTIONS | local | a map and a plan | no per-street score |
+| Progress and approval | status_page.py, city-plan.json, QUESTIONS | local | a map and a plan | no per-street score |
 
 **Diagnosis:** the pieces are good but they run as separate threads with separate outputs. Nothing says "this street is done", and nothing is re-run when the map is re-baked. The merge is a single per-street driver plus a single per-street record.
 
@@ -64,7 +64,7 @@ One street group (about 500 m between two junctions, or a named street in blocks
 | 7 Verify | all checks of section 4, after shots, before/after sheet | verify.sh, shot_sheet.py | both |
 | 8 Record | street record written, baseline updated, ROADMAP and BACKLOG ticked | NEW `docs/streets/<slug>.md` and `game/data/street_pass/<slug>.json` | cloud |
 
-The **street record** is the one new artifact: scorecard before and after, verdict counts, CHECK and A/B list for F, links to shots and photo sheets, and the list of overrides. The console reads it, so "which streets are done" is one table.
+The **street record** is the one new artifact: scorecard before and after, verdict counts, CHECK and A/B list for F, links to shots and photo sheets, and the list of overrides. The street records are the progress table, so "which streets are done" is one table.
 
 ### Rules that keep it honest
 
@@ -106,7 +106,7 @@ To make rung B repeatable, NEW `tools/facade_read.py` would turn photos into a s
 | 7 | bench: no more draw calls | phone | existing gate |
 | 8 | street record exists and the scorecard did not get worse | script in verify.sh | to build |
 
-What only a person can judge: the phone look, the feel of A/B calls, rung A acceptance. Those go to QUESTIONS and the console Approvals tab, one list per street.
+What only a person can judge: the phone look, the feel of A/B calls, rung A acceptance. Those go to QUESTIONS, one list per street.
 
 ## 5. How it scales to the whole map and to other object types
 
@@ -115,7 +115,7 @@ What only a person can judge: the phone look, the feel of A/B calls, rung A acce
 3. **Automatic first, people last.** Rules decide when confident. Evidence tools decide next. Only CHECK and A/B reach F, batched per street in one list. Mac work is batched too: one evidence request per street group (ortho crops, photo gather), so the Mac is asked once, not per object.
 4. **Overrides and baselines survive re-bakes.** Stable ids (class, kind, 2 m cell) mean a new bake keeps decisions, and CI fails if a swept street gets a new solid within 1 m of a lane or loses its record.
 5. **Geometry fixes are city-wide, street passes are local.** RS1/RS2 (junctions, bends) and the C12-C14 checks run once for the whole map; a street pass then handles what rules cannot (objects, buildings, markings against ortho). So most of the map gets the geometry win at once and the manual work is only the leftover.
-6. **Progress is one table.** The console reads the street records: score before/after, rung mix, open CHECKs, so "how unslopped is the map" is a number per street and per district.
+6. **Progress is one table.** The street records give score before/after, rung mix, open CHECKs, so "how unslopped is the map" is a number per street and per district.
 7. **Throughput:** one Opus thread per street group, Sonnet for rung B models, Haiku for counts; two or three threads in parallel across different districts, merge slots as today.
 
 ## 6. Recommended order

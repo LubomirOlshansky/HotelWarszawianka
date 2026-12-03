@@ -5,7 +5,7 @@ measures; it changes nothing. The paint and kerbs at way joins are road_smooth's
     python3 -I tools/road_truth.py [MAP.json] [--list[=R3,R5]] [--json=OUT.json] [--streets]
         measures the map (game/map/centrum.json) and prints one count per rule; --list prints
         every finding with its `--at=`; --streets ranks the named streets by findings per km;
-        --json writes the findings for the dev console and for plots.
+        --json writes the findings for plots.
     python3 -I tools/road_truth.py --check [MAP.json]
         exit 1 when a rule's count is over its CHECK ratchet (verify.sh step `roadtruth`;
         lower a ratchet when a change leaves fewer findings, never raise one).

@@ -191,7 +191,7 @@ changes and picks the highest tier any of them asks for; a path no rule knows is
 
 | Tier | Paths | CI runs | About |
 | --- | --- | --- | --- |
-| docs | `docs/` text, `site/`, `wiki/`, `console/`, `.claude/`, root `*.md` | the Python checks in the `tier` job (architecture map, landmark specs, change notes) | 1 min |
+| docs | `docs/` text, `site/`, `wiki/`, `.claude/`, root `*.md` | the Python checks in the `tier` job (architecture map, landmark specs, change notes) | 1 min |
 | content | dialogue, audio, art and the `game/data` files the city build doesn't read | `quick` (three jobs) | about 13 min |
 | code | gameplay and check scripts | `quick` + the prebuilt city (`smoke` and `smoke long`, two parts each) | about 20 min on a city cache hit |
 | landmarks | landmark, model, sign and prop code and their data | code + `landmarks` (two parts) | about 20 min on a city cache hit |
@@ -268,9 +268,6 @@ Every plan ends a stage with "F looks on the phone", so the build has a beat of 
 Further reading: code.claude.com/docs (subagents, skills, memory, best practices);
 docs.godotengine.org (performance, GDScript style guide, static typing).
 
-## Developer console (F, 2026-11-04)
+## Developer console (removed 2026-12-03)
 
-`python3 -I tools/console.py [--watch] [--renders DIR]` writes `build/console/index.html`: the status page's map grown into a
-console (overview, city map with layers, area picker and counts, content tables, approvals queue, renders). Details:
-`console/README.md`. It reads the same sources as the status page and the wiki, so a PR that changes CITY_INVENTORY,
-QUESTIONS, ROADMAP or `game/data` needs nothing extra for the console to follow.
+The progress console (`tools/console.py`, `console/`) is gone (F, 2026-12-03). Progress lives in the docs, the wiki and the /progress/ page.
