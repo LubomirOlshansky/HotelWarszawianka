@@ -355,6 +355,10 @@
 # the only lane, out of the town's cars in Busy traffic (the delay owed is paid, with no step in the
 # speed), behind the slow test player on two lanes (a lane held: she moves over and is past), and the
 # first race to the Palace home at its circle; about 8 s (CI too, skipped without centrum.json).
+# Kebabulo's race back (F's playtest 2026-12-03): `kebabulorace` runs game/tools/check_kebabulo_race.gd:
+# the Palm to Kemal's with Kebabulo added as tajny_klient.gd adds him, on clear roads, Low and Busy
+# traffic: home from either carriageway of Aleje Jerozolimskie, a racer's profile, no U-turn at
+# Żelazna, no long stand in a queue, under the race's time limits; about 25 s.
 # Step 4a of the rebuild: `raceline` runs game/tools/check_race_line.gd: the racing line
 # (race_line.gd) over the whole committed lane graph without a race: its constants repeat
 # traffic.gd's, every stretch between two long streets in every lane stays in its lane and in its
@@ -1811,6 +1815,8 @@ for s in $want; do
 		racelinks-drive) skip_prebuilt racelinks-drive || check racelinks-drive '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd -- --links --prebuilt ;;
 		raceline) check raceline '^race_line:' --script res://tools/check_race_line.gd ;;
 		racebench) check racebench '^check_race_bench:' --script res://tools/check_race_bench.gd ;;
+		# Kebabulo's race back to Kemal's (F 2026-12-03): a racer's profile, home from either carriageway, no U-turn, no long stand.
+		kebabulorace) check kebabulorace '^check_kebabulo_race:' --script res://tools/check_kebabulo_race.gd ;;
 		raceplanner) check raceplanner '^check_race_planner:' --script res://tools/check_race_planner.gd ;;
 		# The street races on the activity kit (2026-11-14): the real rivals.gd played headless on the real lane graph.
 		rivals) check rivals '^check_rivals:' --script res://tools/check_rivals.gd ;;
