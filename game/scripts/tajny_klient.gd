@@ -946,7 +946,8 @@ func _start_race() -> void:
 ## of Aleje Jerozolimskie, so Kebabulo, coming west on the north one, drove 280 m past the shop to
 ## turn round at Żelazna and back: "goes to turn properly" while the arrow points straight at the
 ## shop). Where a separate carriageway the other way runs within FINISH_ACROSS m of the ring (a
-## dual road, not the street's own other half), the circle sits between the two, so arriving level
+## dual road, not the street's own other half), the circle's middle is the shop carriageway's lane
+## nearest the other one and the circle reaches over both, so arriving level
 ## with the shop on either side is home, for him and for the player (`RaceSession.home_at` with the
 ## race's `ends`); elsewhere it is the ring itself.
 static func race_finish(g: LaneGraph, ring: Vector2, edge: int, s: float) -> Vector2:
@@ -960,7 +961,15 @@ static func race_finish(g: LaneGraph, ring: Vector2, edge: int, s: float) -> Vec
 	var p := g.point_at(f, float(hit[2]), 0.0)
 	if p.distance_to(ring) > FINISH_ACROSS:
 		return ring
-	return (ring + p) * 0.5
+	# On the shop's carriageway, in its lane nearest the other one (the ring is drawn on the road,
+	# check_story_goals.gd; the median between can be tram tracks): the kerb ring and the far
+	# carriageway's lanes are both inside the circle.
+	var best := ring
+	for lane in g.e_lanes[edge]:
+		var q := g.point_at(edge, s, g.lane_offset(edge, lane))
+		if q.distance_to(p) < best.distance_to(p):
+			best = q
+	return best
 
 
 ## Kebabulo on race session `race` (its course set) in traffic driver `d`: his racer profile
