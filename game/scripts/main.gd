@@ -1649,10 +1649,7 @@ func _build_world() -> void:
 	# M1: the rescue line counts through `_quest_running` (its target), not its two cards, as before it
 	# joined the director (the pacer, TD-3, is to settle whether its cards are a quest too).
 	hud.local_clock = func() -> Dictionary: return tod.local_clock()
-	hud.quest_on = func() -> bool:
-		return _quest_running() \
-				or (activities.busy() and activities.current() != missions) \
-				or (rides != null and rides.busy()) or (trend_job != null and trend_job.busy())
+	hud.quest_on = func() -> bool: return activities.focus(_quest_running(), missions)
 	bubbles.project = func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink)
 	hud.add_speech(bubbles)  # above the target pointer, below the panels (PT-10)
 	bubbles.process_mode = Node.PROCESS_MODE_PAUSABLE
