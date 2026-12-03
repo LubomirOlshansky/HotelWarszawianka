@@ -212,7 +212,6 @@ static func test_pitch_step(angle: float) -> int:
 		if absf(TEST_PITCHES[i] - angle) < absf(TEST_PITCHES[best] - angle):
 			best = i
 	return best
-	return best
 
 
 ## Settings → Obraz's angle choice (`test` false: PITCHES) or DEV's test slider's (`test`: TEST_PITCHES)
