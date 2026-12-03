@@ -935,6 +935,15 @@ const INFO := {
 	"szpital_praski": ["Szpital Praski – Budynek A",
 			"Łukowy gmach Szpitala Praskiego przy alei Solidarności.",
 			"The curved Praski Hospital building on Aleja Solidarności."],
+	"rez_symfonia": ["Rezydencja Symfonia",
+			"Jasne balkony nad ceglanym murem dawnego młyna przy Okrzei.",
+			"Pale balconies above the old mill's brick wall on Okrzei."],
+	"symfonia": ["Symfonia",
+			"Biurowe skrzydło przy Kłopotowskiego dzieli dziedziniec z rezydencją.",
+			"The Kłopotowskiego office wing shares a courtyard with the flats."],
+	"stacja_dializ": ["Stacja Dializ",
+			"Pawilon F Szpitala Praskiego z czerwonymi dachami i narożnym wejściem.",
+			"Praski Hospital's Pavilion F has red roofs and a corner entrance."],
 	"pracownia_sztuk": ["Pracownia Sztuk Plastycznych",
 			"Dawna pracownia przy Finlandzkiej 10, dziś biurowiec na Saskiej Kępie.",
 			"The former studio at Finlandzka 10, now offices in Saska Kępa."],
@@ -1908,6 +1917,8 @@ func _find_sites() -> void:
 	# Rezydencja Opera, Niecała 7 (F, 2026-11-26): a whole model over the mapped outline, with a card.
 	_find_niecala7()
 	_find_unique()
+	# Row 44 has cards. Its site indices must still match the picking IDs.
+	_find_okrzei44()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -1942,7 +1953,6 @@ func _find_sites() -> void:
 		sites[-1]["quiet"] = true
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_find_photo_fronts()
-	_find_okrzei44()
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
 	_find_blocks()
 
