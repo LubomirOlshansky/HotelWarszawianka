@@ -148,9 +148,13 @@ python3 -I tools/massing_parts.py -680,1130,-380,1600 --min-h=10 --heights
 
 ## 3. Facade, base to top
 
-Retain the current projecting stone band, pier widths, glazed shop bays and signs during the massing pass. The west and east square fronts have a close residential rhythm above the tall commercial base. The two southern Marszałkowska faces have a deep single-storey recess under a straight beam, with paired square stone piers. The two square-facing end elevations keep their separate stone shopfront rhythm. The west long block has a shallow straight-headed portico facing the square. [Plac Konstytucji 5 portico photograph](https://commons.wikimedia.org/wiki/File:2026_Warszawa_plac_Konstytucji_5,_podcienia,_1.jpg) Street View headings 035, 095, 215 and 275 from the south approach and Mapillary 1063616151818935 show the continuous square-headed openings; small round-topped doors on the north gateway sit within solid walls.
+The street elevation schedules in `MDM_STREETS` record 65 exposed runs from the local street photographs and orbits. Each `kit_rhythm` list is read from left to right while facing the elevation. Paired sash groups on the long square and Marszałkowska fronts count as a single architectural bay, with two panes per row. Negative values reserve blank wall slots. Courtyard elevations use an even grid.
 
-For the facade pass, count each elevation from the street photos and use its `kit_rhythm`, with wider end fields and blind returns. Use the lean residential window and balcony kits. Group flats using the night profile below.
+The sand-coloured base has horizontal rustication, broad masonry between shop windows, a small mezzanine row and a string course. Tall cream upper walls have thin sill bands and darker recessed panels. Window frames are dark bronze-grey. The most prominent fronts use dressed casements among the repeated rows. Some secondary stacks use the shared stone shader with one framed stack per measured bay to preserve the count within budget. Low projecting iron balconies belong to the individual bays documented in the facade schedule.
+
+The square-facing north gateways carry round-headed shop openings, three per front. The long west square frontage has a square-headed portico. The two southern Marszałkowska colonnades have paired narrow pilasters at the piers, deep recesses, straight entablatures and pale stone steps. The hotel and SE gate elevations on the square have shop windows under a string course. Street View headings 335 at the north gate, 252 at the west square and 065/250 along the south wings show the difference.
+
+Use a deep stone cornice and a shallow parapet on the main elevations. Small punched windows and low finials articulate the existing attic pavilions. Keep their roof levels and footprints from Phase 1.
 
 ## 4. Roof
 
@@ -160,9 +164,9 @@ The NE roof is dark red sheet (`#7d3b36`) with short capped end pavilions. The l
 
 | Part | Colour | Material code |
 | --- | --- | --- |
-| Upper wall | warm limestone `#e6dfcc` | M_MONUMENT |
-| Stone base accent | sandstone `#cdb98d` | M_MONUMENT |
-| Window frames | shaded dark bronze `#554c42` | M_PANE with frame in facade pass |
+| Upper wall | cream plaster `#e6dfcc` | M_STONE, M_MONUMENT on measured window panels |
+| Stone base accent | sandstone `#cdb98d` | M_STONE |
+| Window frames | shaded dark bronze `#554c42` | M_STONE frame and M_PANE glass |
 | Piers and trim | pale stone `#d3c39a`, `#ece4d0` | M_STONE |
 | Shop glass | ash grey `#34383b` | M_GLASS |
 | Roofs | red sheet, graphite membrane, silver-grey and copper green | M_STONE |
@@ -174,11 +178,13 @@ The three plinth centres in game metres are west (−542.10, 1357.49), centre (�
 
 ## 7. Detail level and budget
 
-L3 triangle budget 8000. Pre-build estimate 7480 for the whole zone, including the later facade pass. The 2500-triangle shell allowance covers the drawn roof steps, courtyard ranges and retained stone work. The shared candelabra mesh has a separate 600-triangle limit per mesh.
+L3 triangle budget 8000. The signed Phase 1 shell measures 1,354 triangles before its original facade. The Phase 2 estimate below includes new structural trim, the normalized stone panels on secondary fronts, pier bodies, parapets and finials in the base allowance. The shared candelabra mesh retains its separate 600-triangle limit.
 
 ```sh
-python3 -I tools/facade_budget.py panes:1650 balcony_run:40 shop_band:20:8 arcade:4:15 shade:72 --base=2500 --budget=8000
+python3 -I tools/facade_budget.py casement:166 panes:945 shade:285 lesenes:1:90 balcony_run:22 shop_band:40:5 gateway:6 --base=3370 --budget=8000
 ```
+
+The Phase 2 mesh check measures 7,920 triangles.
 
 ## 8. Night and hours
 
@@ -190,11 +196,15 @@ Family: residential grid / neon and letters
 
 Profile: flats_warm for housing, hotel_grid for the hotel
 
+Residential and hotel glazing thins in the small hours. Kit panes use the named profiles, and the repeated upper stone panels use the shared shader's sparse warm rooms.
+
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
 | crown | candelabra lanterns on the south islands | cool green-white | dusk to dawn | existing fixture mesh with `_mark_head` and shared lamp halo |
 | letters | MDM roof and hotel entry; BYDŁO and XIAOMY roof signs | red-orange MDM, silver BYDŁO and orange XIAOMY | dusk to dawn in game | existing Neon.place |
-| lobby | Hotel MDM and restaurant/retail bays under the south blocks | warm white and amber | dusk to late evening, hotel lobby all night | existing M_GLASS shop bays; `kit_lobby` in the facade pass |
+| lobby | Hotel MDM entrance on the north elevation | warm white | dusk to dawn | `kit_lobby` |
+| lobby | Retail and restaurant bays on the square, in the north gateways and along the south colonnades | warm white and amber | dusk and evening, with a few late openings | `kit_panes` with `retail_podium` and `public_dark`, closing `kit_lobby` in recessed bays |
+| edges | Under the entablatures of the southern colonnades and the west portico | soft amber | dusk to dawn | short recessed `kit_edge_line` fittings |
 
 By day and in rain: Low western sun warms the east square fronts and picks out the limestone cornices. Wet paving catches cool lamp points, red-orange rooftop letters and small amber pools under the shopfronts.
 
@@ -202,10 +212,10 @@ By day and in rain: Low western sun warms the east square fronts and picks out t
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| shell | polygon walls with local setbacks | 22–32 m | survey footprints | M_MONUMENT | limestone apartment ranges |
+| shell | polygon walls with local setbacks | 22–32 m | survey footprints | M_STONE | cream-plaster apartment ranges |
 | roofs | decks, terminal pavilions, narrow copper edges | 0.5–2.4 m steps | outer corners and court wings | M_STONE | stepped skyline and red east roof |
 | arcade | inset straight-headed colonnades | ~2.9 m deep and 6 m tall | Marszałkowska faces south of the square | M_STONE | open shaded ground floor |
-| stone base | ledges, piers and storefronts | about 9.5 m to the main course | plaza and facing street edges | M_MONUMENT, M_STONE, M_GLASS | existing street-level stone |
+| stone base | kit joints, ledges, masonry piers and shopfronts | about 9.5 m to the main course | plaza and facing streets | M_STONE and M_PANE | sand-coloured street-level stone |
 | courtyard gallery | separate low grey ranges | 8.9–12.5 m | behind the long runs | M_STONE | lower roof terraces |
 | candelabras | stepped plinth, pedestal, tapering fluted shaft and eight-arm iron crown with needle | about 19 m in the model | three south pavement islands | shared fixture mesh | mapped monuments and individually lit heads |
 | signs | existing neon words | widths 5–12 m | hotel and east gate | shared neon quad | night identity |
