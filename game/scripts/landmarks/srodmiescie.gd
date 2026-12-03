@@ -12487,3 +12487,377 @@ func _sww_avenue(slab: PackedVector2Array) -> void:
 		kit_ledge(door - 1.14, door + 1.14, _g + 0.16, 0.52, SWW_BASE, 1.18)
 		left = door + 1.45
 	kit_ribbon(left, w - 0.8, _g + 1.8, 2.1, unit, SWW_FRAME, SWW_GLASS.darkened(0.1))
+# --- Nowogrodzka 45 and 47 (specs urzad_telekom.md and cst.md) ---------------------------------
+
+## Shared Nowogrodzka frontage axis. Positive v runs into the yards.
+const TELEKOM_ORIGIN := Vector2(-1003.0, 664.4)
+const TELEKOM_ALONG := Vector2(0.9468, -0.3218)
+const TELEKOM_IN := Vector2(0.3218, 0.9468)
+const TELEKOM_WALL := Color("#c8c0b7")
+const TELEKOM_SANDSTONE := Color("#8d6155")
+const TELEKOM_FRAME := Color("#383b40")
+const TELEKOM_GLASS := Color("#4d6779")
+const TELEKOM_LETTERS := Color("#c4a88b")
+const TELEKOM_ROOF := Color("#575960")
+const TELEKOM_UPPER_ROOF := Color("#696b70")
+const TELEKOM_FOOT := [
+	0.0, 0.0, 45.6, 0.0, 45.6, -1.7, 53.0, -1.7, 53.0, -0.3, 63.4, -0.3,
+	63.4, 96.0, 47.6, 96.0, 47.6, 15.7, 27.1, 15.7, 27.1, 41.1, 11.5, 41.1,
+	11.5, 20.6, 9.7, 20.6, 9.7, 15.7, 0.0, 15.7,
+]
+const TELEKOM_SOUTH := [47.5, 47.8, 63.4, 47.8, 63.4, 96.1, 47.5, 96.1]
+const TELEKOM_SERVICE := [42.6, 50.0, 47.6, 50.0, 47.6, 86.4, 40.8, 86.4,
+		40.8, 71.2, 42.6, 71.2]
+
+const CST_NAME := "Centrum Systemów Telekomunikacyjnych"
+const CST_WALL := Color("#c5c4bd")
+const CST_PIER := Color("#925d4f")
+const CST_FRAME := Color("#e0e3e5")
+const CST_GLASS := Color("#54728b")
+const CST_DECK := Color("#565a63")
+const CST_UPPER_DECK := Color("#97938a")
+const CST_SHAFT := Color("#816962")
+const CST_SERVICE_FACE := Color("#83848a")
+const CST_LINK := [-46.3, 15.55, -43.0, 15.55, -43.0, 34.6, -46.3, 34.6]
+
+
+func _telekom_point(u: float, v: float) -> Vector2:
+	return TELEKOM_ORIGIN + TELEKOM_ALONG * u + TELEKOM_IN * v
+
+
+func _telekom_plan(flat: Array) -> PackedVector2Array:
+	var world := PackedVector2Array()
+	for point: Vector2 in _pts(flat):
+		world.append(_telekom_point(point.x, point.y))
+	return world
+
+
+func _find_telekom_sites() -> void:
+	var office := _landmark("Gmach Urzędu Telekomunikacyjnego i Telegraficznego")
+	if office.size() >= 3:
+		# LoD2's northern run centres on the open yard. Its southern run and the OSM
+		# extension centre in the east range. The house across the south seam stays separate.
+		_add_site("urzad_telekom", [office, _telekom_plan(TELEKOM_SOUTH),
+				_telekom_plan(TELEKOM_SERVICE), _circle(Vector2(-964.05, 671.20), 1.0, 4)])
+		sites[-1]["replaces_photo_front"] = "lod5633"
+	var slab := _landmark_near(CST_NAME, Vector2(-1024, 681), 15.0)
+	var tower := _landmark_near(CST_NAME, Vector2(-1021, 727), 15.0)
+	if slab.size() >= 3 and tower.size() >= 3:
+		_add_site("cst", [slab, tower, _telekom_plan(CST_LINK)])
+
+
+func _build_urzad_telekom(site: Dictionary) -> void:
+	var foot := _telekom_plan(TELEKOM_FOOT)
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	_collide(foot)
+	var local := _pts(TELEKOM_FOOT)
+	for i in foot.size():
+		var j := (i + 1) % foot.size()
+		var a := foot[i]
+		var b := foot[j]
+		var street := maxf(local[i].y, local[j].y) <= 0.1 or minf(local[i].x, local[j].x) >= 63.3
+		_wall(a, b, _g - 1.2, _g + 9.2, _out(foot, a, b),
+				TELEKOM_SANDSTONE if street else TELEKOM_WALL)
+	# The little roof east of the stair shaft is lower than either of the street bars.
+	var notch := _telekom_plan([53.0, -0.3, 63.4, -0.3, 63.4, 5.5, 53.0, 5.5])
+	_prism(notch, _g + 9.2, _g + 12.2, TELEKOM_SANDSTONE.darkened(0.10), Color("#494c54"))
+	var north := _telekom_plan([0.0, 0.0, 45.6, 0.0, 45.6, 15.7, 27.1, 15.7, 27.1, 41.1,
+			11.5, 41.1, 11.5, 20.6, 9.7, 20.6, 9.7, 15.7, 0.0, 15.7])
+	_prism(north, _g + 9.2, _g + 27.4, TELEKOM_WALL, Color("#494c54"))
+	var setback := _telekom_plan([0.0, 7.4, 45.6, 7.4, 45.6, 15.7, 27.1, 15.7, 27.1, 41.1,
+			11.5, 41.1, 11.5, 20.6, 9.7, 20.6, 9.7, 15.7, 0.0, 15.7])
+	_prism(setback, _g + 27.4, _g + 33.5, TELEKOM_WALL, Color.TRANSPARENT)
+	# The west end continues the lighter roof band at the seam with No. 47.
+	_cap(_telekom_plan([0.0, 7.4, 9.7, 7.4, 9.7, 15.7, 0.0, 15.7]),
+			_g + 33.5, Color("#8b8982"))
+	_cap(setback, _g + 33.5, TELEKOM_UPPER_ROOF)
+	var entry := _telekom_plan([45.6, -1.7, 53.0, -1.7, 53.0, 15.7, 45.6, 15.7])
+	for i in entry.size():
+		var a := entry[i]
+		var b := entry[(i + 1) % entry.size()]
+		_wall(a, b, _g + 9.2, _g + 33.5, _out(entry, a, b),
+				TELEKOM_WALL if i == 2 else TELEKOM_SANDSTONE)
+	_cap(entry, _g + 33.5, TELEKOM_ROOF)
+	var east := _telekom_plan([53.0, 5.5, 63.4, 5.5, 63.4, 96.0, 47.6, 96.0,
+			47.6, 15.7, 53.0, 15.7])
+	_prism(east, _g + 9.2, _g + 27.4, TELEKOM_WALL, TELEKOM_ROOF)
+	var old_tower := _telekom_plan([47.6, 71.0, 63.4, 71.0, 63.4, 96.0, 47.6, 96.0])
+	_prism(old_tower, _g + 27.4, _g + 44.5, TELEKOM_WALL, TELEKOM_ROOF)
+
+	var annex := _telekom_plan(TELEKOM_SERVICE)
+	_collide_span(annex, _g - 1.2, _g + 4.4)
+	_prism(annex, _g - 1.2, _g + 4.4, TELEKOM_WALL.darkened(0.16), TELEKOM_ROOF)
+
+	# Large roof and yard equipment only. Heights are measured from the supporting deck.
+	for part: Array in [
+		[[12.1, 16.1, 26.9, 16.1, 26.9, 22.6, 12.1, 22.6], 33.5, 36.4],
+		[[22.4, 26.9, 25.7, 26.9, 25.7, 31.5, 22.4, 31.5], 33.5, 35.0],
+		[[47.8, 11.0, 52.7, 11.0, 52.7, 15.2, 47.8, 15.2], 33.5, 36.0],
+		[[49.0, 40.5, 55.3, 40.5, 55.3, 47.8, 49.0, 47.8], 27.4, 29.6],
+		[[55.5, 8.0, 58.7, 8.0, 58.7, 15.0, 55.5, 15.0], 27.4, 28.5],
+		[[48.5, 75.0, 53.1, 75.0, 53.1, 81.5, 48.5, 81.5], 44.5, 46.5],
+		[[48.2, 87.0, 61.9, 87.0, 61.9, 91.0, 48.2, 91.0], 44.5, 47.0],
+	]:
+		_prism(_telekom_plan(part[0]), _g + float(part[1]), _g + float(part[2]),
+				TELEKOM_WALL.darkened(0.24), TELEKOM_UPPER_ROOF)
+
+	# The yard machinery is a compact group of pale units near the inner east wall.
+	var yard_bed := _telekom_plan([32.5, 18.7, 44.5, 18.7, 44.5, 34.4, 32.5, 34.4])
+	_prism(yard_bed, _g - 0.5, _g + 0.35, TELEKOM_ROOF, TELEKOM_ROOF)
+	for group: Array in [
+		[36.5, 19.4, 43.8, 19.4, 43.8, 25.8, 36.5, 25.8],
+		[34.4, 26.8, 42.7, 26.8, 42.7, 32.9, 34.4, 32.9],
+	]:
+		_prism(_telekom_plan(group), _g + 0.35, _g + 2.1, TELEKOM_ROOF, TELEKOM_WALL)
+
+	_telekom_streets()
+	_telekom_court()
+
+
+func _build_cst(site: Dictionary) -> void:
+	var slab: PackedVector2Array = kit_ccw(site["zone"][0])
+	var tower: PackedVector2Array = _telekom_plan([-53.0, 34.2, -22.1, 34.2, -22.3, 71.0, -53.0, 71.0])
+	var link := _telekom_plan(CST_LINK)
+	_g = _ground_under(slab)
+	_mode = M_STONE
+	_collide(slab)
+	_collide(tower)
+	var bar := _telekom_plan([-46.8, 0.1, -7.1, 0.1, -7.1, 7.4, 0.0, 7.4, 0.0, 15.75, -46.8, 15.75])
+	_prism(bar, _g - 1.2, _g + 25.0, CST_WALL, CST_DECK)
+	var pier := _telekom_plan([-7.1, -1.5, 0.0, -1.5, 0.0, 7.4, -7.1, 7.4])
+	_prism(pier, _g - 1.2, _g + 26.0, CST_PIER, Color("#665e60"))
+	var attic := _telekom_plan([-46.65, 7.4, -0.12, 7.4, -0.12, 15.7, -46.65, 15.7])
+	_prism(attic, _g + 25.0, _g + 30.4, CST_WALL, CST_UPPER_DECK)
+	for bank: Array in [
+		[-43.5, 2.6, -40.8, 2.6, -40.8, 5.7, -43.5, 5.7],
+		[-14.1, 2.1, -8.8, 2.1, -8.8, 5.3, -14.1, 5.3],
+		[-25.4, 4.0, -21.6, 4.0, -21.6, 6.7, -25.4, 6.7],
+	]:
+		_prism(_telekom_plan(bank), _g + 25.0, _g + 25.65, CST_SERVICE_FACE, CST_WALL.darkened(0.10))
+	_prism(_telekom_plan([-15.7, 10.3, -12.8, 10.3, -12.8, 13.0, -15.7, 13.0]),
+			_g + 30.4, _g + 32.2, CST_SERVICE_FACE, CST_DECK)
+
+	_prism(link, _g + 2.8, _g + 6.0, CST_SERVICE_FACE, CST_DECK)
+	_soffit(link, _g + 2.8, CST_SERVICE_FACE.darkened(0.15))
+	_collide_span(link, _g + 2.8, _g + 6.0)
+
+	_g = _ground_under(tower)
+	for i in tower.size():
+		var a := tower[i]
+		var b := tower[(i + 1) % tower.size()]
+		var wall := CST_SHAFT if i == 0 or i == 1 else CST_SERVICE_FACE
+		_wall(a, b, _g - 1.2, _g + 73.0, _out(tower, a, b), wall)
+	_cap(tower, _g + 73.0, CST_DECK)
+	var service_roof := _telekom_plan([-46.8, 39.2, -26.1, 39.2, -26.1, 65.6, -46.8, 65.6])
+	_prism(service_roof, _g + 73.0, _g + 78.0, CST_SERVICE_FACE, CST_DECK)
+	var points: Array[Vector3] = []
+	for at: Vector2 in [_telekom_point(-46.0, 40.0), _telekom_point(-26.9, 64.8)]:
+		points.append(Vector3(at.x, _g + 78.27, at.y))
+	aviation.append_array(points)
+	kit_aviation(points, 0.56)
+	_cst_tower_fronts(tower)
+	_g = _ground_under(slab)
+	_cst_slab_fronts()
+
+
+## The three planes on Nowogrodzka separate the eleven-bay run, stair shaft, and corner pair.
+func _telekom_streets() -> void:
+	var w := kit_front_out(_telekom_point(0, 0), _telekom_point(45.6, 0), -TELEKOM_IN)
+	kit_night("public_dark")
+	var cols := kit_rhythm(0.55, w - 0.55, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+	kit_casements(cols, [_g + 10.35, _g + 16.02, _g + 21.65], 3.54, 1.24,
+			TELEKOM_FRAME, TELEKOM_GLASS, Bars.GRID, false)
+	kit_casements(cols, [_g + 2.1, _g + 5.63], 2.15, 1.02,
+			TELEKOM_FRAME, TELEKOM_GLASS.darkened(0.21), Bars.NONE, false)
+	kit_shade(0.12, w - 0.12, _g + 9.21, 0.24, TELEKOM_SANDSTONE)
+	kit_shade(0.12, w - 0.12, _g + 27.36, 0.31, TELEKOM_WALL)
+	kit_shade(0.12, w - 0.12, _g + 1.29, 0.23, TELEKOM_SANDSTONE)
+	kit_shade(0.12, w - 0.12, _g + 15.34, 0.21, TELEKOM_WALL)
+	kit_shade(0.12, w - 0.12, _g + 21.02, 0.21, TELEKOM_WALL)
+
+	w = kit_front_out(_telekom_point(0, 7.4), _telekom_point(45.6, 7.4), -TELEKOM_IN)
+	kit_night("public_dark")
+	kit_casements(kit_rhythm(0.55, w - 0.55, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]),
+			[_g + 28.3], 3.42, 1.14, TELEKOM_FRAME, TELEKOM_GLASS, Bars.NONE, false)
+	kit_shade(0.12, w - 0.12, _g + 33.46, 0.27, TELEKOM_WALL)
+
+	w = kit_front_out(_telekom_point(45.6, -1.7), _telekom_point(53.0, -1.7), -TELEKOM_IN)
+	kit_night("public_dark")
+	kit_curtain(1.06, w - 1.03, _g + 8.55, _g + 32.72, 0.89, 2.46,
+			TELEKOM_GLASS.darkened(0.25), TELEKOM_SANDSTONE.darkened(0.25), TELEKOM_FRAME)
+	kit_face(0.09)
+	kit_lesenes(0.85, w - 0.82, _g + 8.35, _g + 32.9, 7, TELEKOM_SANDSTONE.lightened(0.19), 0.24)
+	kit_face(0.0)
+	_telekom_eagle(w * 0.5)
+
+	w = kit_front_out(_telekom_point(53.0, 5.5), _telekom_point(63.4, 5.5), -TELEKOM_IN)
+	kit_night("public_dark")
+	kit_casements(kit_rhythm(0.38, w - 0.38, [1.1, 1.1]),
+			[_g + 12.66, _g + 17.15, _g + 21.65], 3.4, 1.24, TELEKOM_FRAME, TELEKOM_GLASS, Bars.TEE, false)
+
+	w = kit_front_out(_telekom_point(53.0, -0.3), _telekom_point(63.4, -0.3), -TELEKOM_IN)
+	kit_night("public_dark")
+	kit_gateway(w * 0.64, _g + 0.13, 4.18, 1.5, TELEKOM_SANDSTONE.darkened(0.23), false)
+	kit_face(0.09)
+	kit_casement(w * 0.64, _g + 0.25, 3.76, 1.23, TELEKOM_FRAME, TELEKOM_GLASS.darkened(0.42), Bars.TEE, false)
+	kit_face(0.0)
+	kit_casements([w * 0.23], [_g + 1.32, _g + 2.85], 1.02, 1.32,
+			TELEKOM_FRAME, TELEKOM_GLASS.darkened(0.18), Bars.NONE, false)
+	kit_shade(0.12, w - 0.12, _g + 8.51, 0.22, TELEKOM_SANDSTONE)
+	kit_shade(0.12, w - 0.12, _g + 6.71, 0.16, TELEKOM_SANDSTONE)
+	kit_shade(0.12, w - 0.12, _g + 5.02, 0.16, TELEKOM_SANDSTONE)
+	_telekom_inscription("TELEFON MIĘDZYMIASTOWY", w, _g + 7.99)
+	_telekom_inscription("TELEGRAF RADJOTELEGRAF", w, _g + 6.28)
+
+	w = kit_front_out(_telekom_point(63.4, 5.5), _telekom_point(63.4, 71.0), TELEKOM_ALONG)
+	kit_night("public_dark")
+	var rhythm := [1.15, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.15]
+	cols = kit_rhythm(0.22, w - 0.22, rhythm)
+	kit_casements(cols, [_g + 10.35, _g + 16.02, _g + 21.65], 3.59, 1.28,
+			TELEKOM_FRAME, TELEKOM_GLASS, Bars.TEE, false)
+	kit_casements(cols, [_g + 1.96, _g + 5.25], 1.68, 1.32,
+			TELEKOM_FRAME, TELEKOM_GLASS.darkened(0.25), Bars.NONE, false, Color.TRANSPARENT, [Vector2i(10, 0)])
+	kit_gateway(cols[10], _g + 0.12, 3.71, 0.92, TELEKOM_SANDSTONE.darkened(0.19), false)
+	kit_shade(0.08, w - 0.08, _g + 9.2, 0.28, TELEKOM_SANDSTONE)
+	kit_shade(0.08, w - 0.08, _g + 27.38, 0.28, TELEKOM_WALL)
+	kit_shade(0.08, w - 0.08, _g + 4.43, 0.24, TELEKOM_SANDSTONE)
+	kit_shade(0.08, cols[10] - 1.25, _g + 1.33, 0.17, TELEKOM_SANDSTONE)
+	kit_shade(cols[10] + 1.25, w - 0.08, _g + 1.33, 0.17, TELEKOM_SANDSTONE)
+	kit_shade(0.08, w - 0.08, _g + 15.32, 0.19, TELEKOM_WALL)
+	kit_shade(0.08, w - 0.08, _g + 20.98, 0.19, TELEKOM_WALL)
+
+	w = kit_front_out(_telekom_point(63.4, 71.0), _telekom_point(63.4, 96.0), TELEKOM_ALONG)
+	kit_night("public_dark")
+	cols = kit_rhythm(0.4, w - 0.4, [1, 1.15, 1.15, 1])
+	kit_casements(cols, [_g + 1.96, _g + 5.25], 1.68, 1.32,
+			TELEKOM_FRAME, TELEKOM_GLASS.darkened(0.24), Bars.NONE, false)
+	kit_casements(cols, [_g + 10.35, _g + 16.02, _g + 21.65, _g + 27.8, _g + 33.05, _g + 38.3],
+			3.58, 1.52, TELEKOM_FRAME, TELEKOM_GLASS, Bars.NONE, false)
+	kit_shade(0.05, w - 0.05, _g + 44.4, 0.29, TELEKOM_WALL)
+
+	w = kit_front_out(_telekom_point(47.6, 96.0), _telekom_point(63.4, 96.0), TELEKOM_IN)
+	kit_night("public_dark")
+	cols = kit_rhythm(0.48, w - 0.48, [1.05, 1, 1, 1.05])
+	kit_casements(cols, [_g + 27.8, _g + 33.05, _g + 38.3], 3.58, 1.25,
+			TELEKOM_FRAME, TELEKOM_GLASS, Bars.NONE, false)
+	kit_shade(0.06, w - 0.06, _g + 44.4, 0.29, TELEKOM_WALL)
+
+
+## Unlit metal letters on the sandstone lintel. Rectangles combine contiguous font pixels.
+func _telekom_inscription(line: String, w: float, top: float) -> void:
+	var dx := (w - 1.04) / float(PixelFont.width(line))
+	var dy := 0.105
+	var u := 0.52
+	for letter in line:
+		var pixels := PixelFont.pixels(letter)
+		while not pixels.is_empty():
+			var p := pixels[0]
+			var right := p.x + 1
+			var bottom := p.y + 1
+			while pixels.has(Vector2i(right, p.y)):
+				right += 1
+			while range(p.x, right).all(func(x: int) -> bool: return pixels.has(Vector2i(x, bottom))):
+				bottom += 1
+			_kquad(u + dx * p.x, u + dx * right, top - dy * bottom, top - dy * p.y,
+					0.10, TELEKOM_LETTERS)
+			for y in range(p.y, bottom):
+				for x in range(p.x, right):
+					pixels.erase(Vector2i(x, y))
+		u += dx * (PixelFont.char_width(letter) + PixelFont.GAP)
+
+
+func _telekom_eagle(u: float) -> void:
+	var base := _g + 4.75
+	_kquad(u - 1.26, u + 1.26, base - 0.16, base + 2.13, 0.05, TELEKOM_SANDSTONE.lightened(0.20))
+	_kquad(u - 1.16, u + 1.16, base - 0.06, base + 2.03, 0.08, TELEKOM_SANDSTONE.darkened(0.18))
+	var bronze := TELEKOM_LETTERS.darkened(0.08)
+	for side: float in [-1.0, 1.0]:
+		_ktri(u, base + 1.01, u + side * 0.93, base + 1.66, u + side * 0.78, base + 0.96, 0.12, bronze)
+		_ktri(u, base + 1.01, u + side * 0.78, base + 0.96, u + side * 0.51, base + 0.67, 0.12, bronze)
+		_ktri(u, base + 0.76, u + side * 0.33, base + 0.28, u, base + 0.38, 0.12, bronze)
+	_kquad(u - 0.18, u + 0.18, base + 0.8, base + 1.47, 0.15, bronze)
+	_ktri(u - 0.16, base + 1.38, u - 0.08, base + 1.75, u + 0.19, base + 1.53, 0.15, bronze)
+
+
+func _telekom_court() -> void:
+	for face: Array in [
+		[Vector2(11.5, 41.1), Vector2(27.1, 41.1), TELEKOM_IN, 2, 33.5],
+		[Vector2(27.1, 41.1), Vector2(27.1, 15.7), TELEKOM_ALONG, 5, 33.5],
+		[Vector2(11.5, 20.6), Vector2(11.5, 41.1), -TELEKOM_ALONG, 4, 33.5],
+		[Vector2(27.1, 15.7), Vector2(47.6, 15.7), TELEKOM_IN, 5, 33.5],
+		[Vector2(47.6, 15.7), Vector2(47.6, 71.0), -TELEKOM_ALONG, 12, 27.4],
+	]:
+		var a: Vector2 = face[0]
+		var b: Vector2 = face[1]
+		var w := kit_front_out(_telekom_point(a.x, a.y), _telekom_point(b.x, b.y), face[2])
+		kit_night("public_dark")
+		var rows := [_g + 1.55, _g + 5.72, _g + 10.5, _g + 16.13, _g + 21.88]
+		if float(face[4]) > 30.0:
+			rows.append(_g + 28.24)
+		kit_panes(_spread(0.5, w - 0.5, face[3]), rows, 2.12, 2.64, TELEKOM_GLASS)
+	var w := kit_front_out(_telekom_point(47.6, 71), _telekom_point(47.6, 96), -TELEKOM_ALONG)
+	kit_night("public_dark")
+	kit_panes(_spread(0.42, w - 0.42, 4), [_g + 10.5, _g + 16.13, _g + 21.88,
+			_g + 28.05, _g + 33.15, _g + 38.35], 2.52, 3.37, TELEKOM_GLASS)
+
+
+func _cst_slab_fronts() -> void:
+	var w := kit_front_out(_telekom_point(-46.8, 0.1), _telekom_point(-7.1, 0.1), -TELEKOM_IN)
+	kit_night("office_rows")
+	# The eastern blank group is built as the separate red pier, with its own setback.
+	var glazed := []
+	glazed.resize(38)
+	glazed.fill(1.0)
+	glazed[37] = -0.5
+	var cols := kit_rhythm(0.25, w - 0.25, glazed)
+	var step := cols[1] - cols[0]
+	kit_curtain(cols[0] - step * 0.5, cols[-1] + step * 0.5, _g + 1.05, _g + 24.55,
+			step, 23.5 / 7.0, CST_GLASS, Color("#9ba9b3"), CST_FRAME.darkened(0.08))
+	kit_shade(0.14, w - 0.14, _g + 24.95, 0.28, CST_WALL)
+	kit_shade(0.14, w - 0.14, _g + 0.99, 0.19, CST_WALL)
+
+	w = kit_front_out(_telekom_point(-46.65, 7.4), _telekom_point(-0.12, 7.4), -TELEKOM_IN)
+	kit_night("office_rows")
+	for band: Vector2 in [Vector2(1.0, 6.9), Vector2(8.75, 20.5), Vector2(22.2, 37.0), Vector2(38.55, 44.65)]:
+		kit_ribbon(band.x, band.y, _g + 26.08, 2.54, 1.02, CST_FRAME, CST_GLASS.darkened(0.13))
+
+	w = kit_front_out(_telekom_point(-46.8, 15.75), _telekom_point(0, 15.75), TELEKOM_IN)
+	kit_night("office_rows")
+	kit_curtain(0.62, w - 0.64, _g + 1.03, _g + 24.8, 60.0, 3.4,
+			CST_GLASS.darkened(0.26), Color("#697582"), CST_FRAME.darkened(0.27))
+	kit_face(0.09)
+	kit_lesenes(0.78, w - 0.81, _g + 0.62, _g + 29.98, 37, CST_FRAME, 0.23)
+	kit_face(0.0)
+	w = kit_front_out(_telekom_point(-46.65, 15.7), _telekom_point(-0.12, 15.7), TELEKOM_IN)
+	kit_night("office_rows")
+	kit_curtain(0.65, w - 0.65, _g + 25.65, _g + 29.92, 62.0, 4.2,
+			CST_GLASS.darkened(0.24), Color("#697582"), CST_FRAME.darkened(0.27))
+
+
+## Profiled panes on the tall panel shaft, one quad per upper opening.
+func _cst_tower_fronts(tower: PackedVector2Array) -> void:
+	var rows := []
+	for floor in range(2, 21):
+		rows.append(_g + floor * 3.42 + 0.53)
+	for i in tower.size():
+		var a := tower[i]
+		var b := tower[(i + 1) % tower.size()]
+		var w := kit_front_out(a, b, _out(tower, a, b))
+		kit_night("office_rows")
+		if i < 2:
+			var cols := kit_rhythm(0.28, w - 0.28, [-0.8, 1, 1, 1, 1, 1, 1, 1, 1, -0.55])
+			kit_panes(cols, rows, 2.38, 1.98, CST_GLASS.darkened(0.2))
+			var base := kit_rhythm(0.28, w - 0.28, [-1, 1, 1, 1, 1, -1])
+			kit_casements(base, [_g + 4.25], 1.81, 1.42, CST_FRAME.darkened(0.34),
+					CST_GLASS.darkened(0.17), Bars.NONE, false)
+			if i == 0:
+				kit_gateway(w * 0.63, _g + 0.12, 3.38, 2.04, CST_SHAFT.darkened(0.26), false)
+				kit_lobby(w * 0.63 - 1.75, w * 0.63 + 1.75, 3.24, Color("#bba284"))
+			else:
+				kit_casements(base, [_g + 0.96], 2.02, 1.4, CST_FRAME.darkened(0.34),
+						CST_GLASS.darkened(0.19), Bars.NONE, false)
+			kit_shade(0.12, w - 0.12, _g + 7.06, 0.23, CST_SHAFT)
+		else:
+			var strip := kit_rhythm(0.22, w - 0.22, [-0.55, 1, 1, -4.8] if i == 2 else [-4.8, 1, 1, -0.55])
+			kit_panes(strip, rows, 1.62, 2.08, CST_GLASS.darkened(0.31))

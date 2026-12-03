@@ -113,6 +113,10 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-03 (rows 55–58): the six replacement models and their building walls fall outside
 ## these sectors; the count stays at the value recorded after PT-78.
 const TOTAL := 47749
+## 2026-12-03 (row 62): 47749 → 47428. In (-2, 1), the Nowogrodzka exchanges replace their
+## LoD2 shells and the old Telegraph Office street block with landmark walls. The landmark
+## guard also makes nearby fence segments hard. The facade detail adds no collider faces.
+const TOTAL := 47428
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The

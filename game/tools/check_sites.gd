@@ -26,6 +26,8 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		"urzad_telekom": 2800,
+		"cst": 1800,
 		"ethos": 3000,
 		"nautilus": 2500,
 		"nbp_centrala": 3000,
@@ -334,6 +336,33 @@ func _check_zones(marks, data: Dictionary) -> void:
 		var key: String = row47_runs[at]
 		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != key:
 			problems.append("%s: does not replace its LoD2 run at %s" % [key, at])
+	# Row 62 owns the two CST runs, the bridge, and the Telegraph Office's
+	# courtyard-centred main run, south range and low service wing.
+	var row62_parts := {
+		"urzad_telekom": [Vector2(-973.11, 670.55), Vector2(-964.08, 671.24),
+			Vector2(-926.05, 717.43), Vector2(-926.4, 721.6), Vector2(-937.45, 716.28), Vector2(-938.8, 718.2)],
+		"cst": [Vector2(-1023.7, 681.5), Vector2(-1022.18, 678.93),
+			Vector2(-1021.40, 726.70), Vector2(-1020.6, 725.7), Vector2(-1038.0, 699.6)],
+	}
+	for key: String in row62_parts:
+		for at: Vector2 in row62_parts[key]:
+			if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: does not replace its run or outline at %s" % [key, at])
+	for at: Vector2 in [Vector2(-1058.91, 641.70),
+			Vector2(-936.54, 743.81), Vector2(-959.29, 746.00), Vector2(-972, 726), Vector2(-978.09, 726.97),
+			Vector2(-1006.23, 744.79), Vector2(-991, 727)]:
+		if marks.replaces(at):
+			problems.append("Nowogrodzka 45/47: the neighbour at %s would be dropped" % at)
+	# The west neighbour has its own street-block model. Its displaced LoD2 centre stays its own.
+	var west_at := Vector2(-1066.65, 720.36)
+	if not marks.sites.any(func(s: Dictionary) -> bool:
+			return s["key"] == "blk_32132419" and (s["zone"] as Array).any(
+					func(z: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(west_at, z))):
+		problems.append("cst: the west neighbour lost its street block")
+	if not _host_at(marks, west_at, {}).is_empty():
+		problems.append("cst: a landmark claims the west neighbour's LoD2 centre")
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_lod5633", "blk_32131003"]):
+		problems.append("urzad_telekom: the old photo front or street block is still registered")
 	# The palace and curved garden office stay separate. The church keeps its own model.
 	for at: Vector2 in [Vector2(-18.90, 473.94), Vector2(-4.86, 521.16)]:
 		if marks.replaces(at):
@@ -763,6 +792,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_feniks(s)
 		"prosta_office":
 			marks._build_prosta_office(s)
+		"urzad_telekom":
+			marks._build_urzad_telekom(s)
+		"cst":
+			marks._build_cst(s)
 		"zegar":
 			marks._build_zegar(s)
 		"sanepid":

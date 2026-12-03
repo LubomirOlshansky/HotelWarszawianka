@@ -31,6 +31,8 @@ const Fakes := preload("res://tools/fakes.gd")
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
+	"urzad_telekom": 2800,
+	"cst": 1800,
 	"nik": 5000,
 	"scena_relax": 600,
 	"smolna38": 2700,
