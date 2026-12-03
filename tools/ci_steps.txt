@@ -233,6 +233,7 @@ stopassist           smoke
 stops                quick
 stories              quick
 storyarc             quick
+storygoals           quick
 storypins            quick
 streaming            local     slow
 streamquit           smoke
