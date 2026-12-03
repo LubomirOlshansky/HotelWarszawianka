@@ -1156,6 +1156,17 @@ for s in $want; do
 					fi ;;
 				*) row FAIL "architecture" $secs "$(grep -E '^check_architecture( selftest)?:' $logs/architecture.log | head -1) · $counts ($logs/architecture.log)" ;;
 			esac ;;
+		# The model tracker (F, 2026-12-03): docs/models/TRACKER.md is what tools/model_tracker.py
+		# writes, and every site, queue row, next-100 row and spec has a row in it (no map).
+		tracker)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/model_tracker.py --check > $logs/tracker.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "tracker" $secs "$(grep -m1 '^tracker:' $logs/tracker.log)" ;;
+				*) row FAIL "tracker" $secs "$(grep -m1 -A1 '^tracker:' $logs/tracker.log | tr '\n' ' ') ($logs/tracker.log)" ;;
+			esac ;;
 		# Block eaves (2026-11-19): street_blocks/index.json's `eaves`, the walls' tops a kept LoD2
 		# roof is lifted to (map_builder _lift_block_roof), match the block models (no map).
 		blockeaves)
@@ -1886,6 +1897,8 @@ for s in $want; do
 		# The museum and Plac loop: Muzeum Narodowe, Hotel Europejski and the Tomb from centrum.json
 		# alone (found, what they replace, triangles, one material, cards; no terrain or sectors).
 		sites) check sites '^check_sites:' --script res://tools/check_sites.gd ;;
+		# The model tracker's site list (docs/models/sites.json) matches the sites landmarks.gd finds (map data only).
+		sitelist) check sitelist '^check_site_list:' --script res://tools/check_site_list.gd ;;
 		# Hotel Metropol's METROPOLKA (srodmiescie.gd): on the real outline's street face, a lit light box
 		# behind the letters, the letters inside its face (F, 2026-11-19: "fixed so many times").
 		metropol) check metropol '^check_metropol:' --script res://tools/check_metropol.gd ;;
