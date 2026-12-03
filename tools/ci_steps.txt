@@ -112,6 +112,7 @@ jobs2                quick
 juice                quick
 kebab                local     slow
 kebabstand           quick
+kebabulorace         quick
 kemalwindow          quick
 kinotour             quick
 kladka               quick
@@ -271,6 +272,7 @@ trzy-mosty           local     slow
 tunnelcut            smoke
 turntable           quick
 uikit                quick
+walk                 smoke     slow
 water                water     slow
 water-prebuilt       smoke     slow
 wellness             quick

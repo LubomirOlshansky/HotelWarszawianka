@@ -92,6 +92,8 @@ class Driver extends RefCounted:
 	var race_wrong := 0
 	var race_block := 0.0
 	var race_dare := 1.0
+	var race_knot := 30.0
+	var race_cross_wait := 6.0
 	var race_rng: RandomNumberGenerator
 	var cuts_taken := 0
 	var links_taken := 0

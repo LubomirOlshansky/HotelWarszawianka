@@ -153,7 +153,7 @@ const BUDGET := {
 	"hotel_starowka": 330,
 	"karmelici": 1300,
 	"kordegarda": 1750,  # 2026-11-27 v2 whole gallery (Codex): 1,350 measured, ~1.3x room
-	"mdm": 4100,
+	"mdm": 8000,  # Whole-zone massing and facade plan, docs/landmarks/specs/mdm.md.
 	"mickiewicz": 1150,
 	"potocki": 6500,
 	"prus": 250,
