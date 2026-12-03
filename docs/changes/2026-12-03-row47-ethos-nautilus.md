@@ -2,4 +2,5 @@
 
 ## Backlog
 - fixed: Ethos and Nautilus now have their own street fronts and lobby lighting on the approved building shapes
-- found: both buildings still need the row 47 day and night phone check
+- fixed: Both buildings use the existing terrain. No terrain cut changes collision. The car walls follow Ethos's joined retail base and Nautilus's ground-floor footprint and round shaft.
+- found: Phone check `15zzethnau` covers the two facades, lighting by the hour and tap cards with BENCH open.
