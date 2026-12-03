@@ -49,6 +49,9 @@ const BUDGET := {
 		"kai": 1375,
 		"pod_strzelcem": 2980,
 		"instytut_pileckiego": 1300,
+		"pasaz_saski": 2650,
+		"saski_park": 2700,
+		"grzybowska_park": 2800,
 		"rez_symfonia": 2900,
 		"symfonia": 1300,
 		"stacja_dializ": 1450,
@@ -507,6 +510,37 @@ func _check_zones(marks, data: Dictionary) -> void:
 			for zone: PackedVector2Array in site["zone"]:
 				if Geometry2D.is_point_in_polygon(at, zone):
 					problems.append("cyfryzacja: claims the neighbour at %s" % at)
+	# Row 63: the two Grzybowska runs go. Saski Park takes its shell and cuts only its
+	# own triangle centres out of the shared GUGiK run with Saski Point.
+	var row63_owners := {
+		Vector2(-1642.80, -359.03): "pasaz_saski", Vector2(-1639.60, -352.95): "pasaz_saski",
+		Vector2(-1598.55, -305.23): "grzybowska_park", Vector2(-1593.60, -307.82): "grzybowska_park",
+		Vector2(-1281.63, -475.15): "saski_park", Vector2(-1271.0, -503.0): "saski_park",
+	}
+	for at: Vector2 in row63_owners:
+		var owner: String = row63_owners[at]
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != owner:
+			problems.append("%s: does not replace its shell or LoD2 at %s" % [owner, at])
+	for at: Vector2 in [Vector2(-1690.87, -351.81), Vector2(-1598, -366), Vector2(-1629.34, -259.82),
+			Vector2(-1291.84, -501.75), Vector2(-1306, -534)]:
+		if marks.replaces(at):
+			problems.append("row 63: claims the neighbour or shared run at %s" % at)
+	if _host_at(marks, Vector2(-1528.24, -293.25), {}).get("key") == "grzybowska_park":
+		problems.append("grzybowska_park: claims the east housing slab")
+	var saski_cut := PackedVector2Array()
+	for cut: Array in marks.lod2_tops:
+		if cut[2] == Vector2(-1280, -480) and float(cut[1]) <= 0.0:
+			saski_cut = cut[0]
+	if not Geometry2D.is_point_in_polygon(Vector2(-1278, -469), saski_cut) or not Geometry2D.is_point_in_polygon(Vector2(-1271, -503), saski_cut):
+		problems.append("saski_park: the curve or the north head is missing from the LoD2 cut")
+	for at: Vector2 in [Vector2(-1306, -534), Vector2(-1327.05, -463.60)]:
+		if Geometry2D.is_point_in_polygon(at, saski_cut):
+			problems.append("saski_park: LoD2 cut reaches a neighbouring office at %s" % at)
+	if marks.skin_of("saski").is_empty():
+		problems.append("saski_park: the separate Saski Crescent skin is missing")
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_320248206", "pf_b2778"]):
+		problems.append("row 63: a replaced street block or photo front is still a site")
+	print("check_sites: row 63 zones: two runs and three shells replaced, shared Saski run cut locally")
 	# Row 43: the hotel, Atelier's residential ranges and the attached east core.
 	var grzybowska_runs := {Vector2(-1733.0, -288.72): "radisson_coll", Vector2(-1267.81, -223.2): "atelier",
 			Vector2(-1287.51, -219.3): "atelier", Vector2(-1217.76, -226.07): "atelier"}
@@ -806,6 +840,12 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_pod_strzelcem(s)
 		"instytut_pileckiego":
 			marks._build_instytut_pileckiego(s)
+		"pasaz_saski":
+			marks._build_pasaz_saski(s)
+		"saski_park":
+			marks._build_saski_park(s)
+		"grzybowska_park":
+			marks._build_grzybowska_park(s)
 		"rez_symfonia":
 			marks._build_rez_symfonia(s)
 		"symfonia":

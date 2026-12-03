@@ -12861,3 +12861,155 @@ func _cst_tower_fronts(tower: PackedVector2Array) -> void:
 		else:
 			var strip := kit_rhythm(0.22, w - 0.22, [-0.55, 1, 1, -4.8] if i == 2 else [-4.8, 1, 1, -0.55])
 			kit_panes(strip, rows, 1.62, 2.08, CST_GLASS.darkened(0.31))
+# --- Saski Park, Królewska 14 ----------------------------------------------------------------
+
+const SASKI_PARK_STONE := Color("#c7cac6")
+const SASKI_PARK_GLASS := Color("#77928e")
+const SASKI_PARK_FRAME := Color("#454f54")
+const SASKI_PARK_VISION := Color("#789892")
+const SASKI_PARK_ROOF := Color("#a29a91")
+const SASKI_PARK_PLANT := Color("#777e7e")
+
+
+## GUGiK joins Saski Park to its northwest neighbour, Saski Point. Cut only the Park
+## triangles at the foundation so the common run still draws Point beyond the diagonal seam.
+func _find_saski_park() -> void:
+	var outline := _landmark("Saski Park")
+	if outline.size() < 3:
+		return
+	_add_site("saski_park", [outline])
+	sites[-1]["replaces_photo_front"] = "b2778"
+	var cut := _largest(Geometry2D.offset_polygon(outline, 0.65, Geometry2D.JOIN_MITER))
+	lod2_tops.append([cut, -5.0, Vector2(-1280.0, -480.0)])
+
+
+## The curve and the stone head share a main roof level. The head's upper floor is recessed.
+func _build_saski_park(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var body := PackedVector2Array([
+		outline[0], outline[1], outline[2], outline[3], outline[5], outline[7],
+		outline[9], outline[11], outline[13], outline[15], outline[18], outline[22],
+		outline[26], outline[30], outline[33], outline[36], outline[39], outline[42],
+		outline[46], outline[49], outline[52], outline[54]])
+	var base := kit_ccw(_largest(Geometry2D.offset_polygon(body, -0.85, Geometry2D.JOIN_MITER)))
+	_prism(base, _g - 2.0, _g + 6.4, SASKI_PARK_GLASS.darkened(0.22), SASKI_PARK_ROOF)
+	# The convex west wall steps back above the low service roof and rejoins the end blocks.
+	for i in range(11, 19):
+		var z := body[i].y
+		var setback := smoothstep(-499.0, -481.0, z) * (1.0 - smoothstep(-458.0, -442.0, z))
+		body[i].x += 4.4 * setback
+	_soffit(kit_ccw(body), _g + 6.4, SASKI_PARK_GLASS.darkened(0.22))
+	for i in body.size():
+		var a := body[i]
+		var b := body[(i + 1) % body.size()]
+		var street_glass := i >= 3 and i <= 9
+		_wall(a, b, _g + 6.4, _g + 27.6, _out(body, a, b),
+				SASKI_PARK_GLASS if street_glass else SASKI_PARK_STONE)
+	_cap(kit_ccw(body), _g + 27.6, SASKI_PARK_ROOF)
+	kit_front(outline[54], outline[0])
+	var setback_floor := _rect(8.5, 15.8, 6.7, 13.3)
+	var head_plant := _rect(5.9, 16.2, 3.3, 8.0)
+	_lbox(8.5, 15.8, 6.7, 13.3, _g + 27.6, _g + 31.6, SASKI_PARK_GLASS, M_STONE, SASKI_PARK_PLANT)
+	_lbox(5.9, 16.2, 3.3, 8.0, _g + 31.6, _g + 34.2, SASKI_PARK_STONE, M_STONE, SASKI_PARK_PLANT)
+	kit_front(outline[18], outline[15])
+	_lbox(4.0, -5.3, 1.8, 4.2, _g + 27.6, _g + 29.5, SASKI_PARK_STONE, M_STONE, SASKI_PARK_PLANT)
+	_lbox(25.8, -46.7, 2.4, 3.0, _g + 27.6, _g + 29.7, SASKI_PARK_STONE, M_STONE, SASKI_PARK_PLANT)
+	_saski_park_floors(body)
+	_saski_park_entries(base)
+	_saski_park_crown(setback_floor, head_plant)
+	_collide(base)
+
+
+## Tall plaza glazing meets the head's five limestone-separated ribbons.
+func _saski_park_floors(body: PackedVector2Array) -> void:
+	# The corner's opaque advertisement occupies the southern end of the longest arc chord.
+	var arc_bays := [[5], [5], [3], [5], [4], [6, -2], [3, 5]]
+	var head_bays := {0: [5, -0.7, 6], 1: [5, -0.7, 2], 19: [2], 20: [4]}
+	for i in body.size():
+		var a := body[i]
+		var b := body[(i + 1) % body.size()]
+		var w := kit_front_out(a, b, _out(body, a, b))
+		kit_night("office_rows", 27.6)
+		if i >= 3 and i <= 9:
+			var groups: Array = arc_bays[i - 3]
+			var n := 0.0
+			for group: float in groups:
+				n += absf(group)
+			var module := (w - 0.14) / n
+			var centres := kit_rhythm(0.07, w - 0.07, groups)
+			var slot := 0
+			for group: float in groups:
+				if group < 0:
+					continue
+				var u := centres[slot]
+				slot += 1
+				var half := group * module * 0.5 - 0.03
+				kit_curtain(u - half, u + half, _g + 6.52, _g + 27.39, module, 3.48,
+						SASKI_PARK_VISION, SASKI_PARK_GLASS, SASKI_PARK_STONE.darkened(0.20))
+			kit_face(0.10)
+			var shade_end := w - 0.06
+			if i == 8:
+				shade_end -= 2.0 * module
+				kit_lesenes(shade_end + 0.13, w - 0.13, _g + 16.0, _g + 26.7,
+						1, SASKI_PARK_STONE, w - shade_end - 0.26)
+			for row in range(1, 6):
+				kit_shade(0.06, shade_end, _g + 6.52 + 3.478 * row + 0.28, 0.27,
+						SASKI_PARK_STONE.lightened(0.25))
+		elif head_bays.has(i):
+			var groups: Array = head_bays[i]
+			var n := 0.0
+			for group: float in groups:
+				n += absf(group)
+			var module := (w - 0.8) / n
+			var centres := kit_rhythm(0.4, w - 0.4, groups)
+			var slot := 0
+			for group: float in groups:
+				if group < 0:
+					continue
+				var u := centres[slot]
+				slot += 1
+				var half := group * module * 0.5 - 0.08
+				for row in 5:
+					kit_ribbon(u - half, u + half, _g + 7.65 + row * 3.76, 1.80, module,
+							SASKI_PARK_FRAME, SASKI_PARK_VISION)
+		elif i >= 10 and i <= 17:
+			for row in 5:
+				kit_ribbon(0.22, w - 0.22, _g + 7.50 + row * 3.77, 1.42, 1.64,
+						SASKI_PARK_FRAME, SASKI_PARK_VISION.darkened(0.10))
+
+
+func _saski_park_entries(base: PackedVector2Array) -> void:
+	# Offices continue down to the forecourt behind a taller glass ground level.
+	for i: int in [0, 2, 3, 4, 5, 6, 7, 8, 21]:
+		var a := base[i]
+		var b := base[(i + 1) % base.size()]
+		var w := kit_front_out(a, b, _out(base, a, b))
+		kit_night("office_rows", 27.6)
+		var n := 5 if i in [0, 8, 21] else 3
+		kit_curtain(0.12, w - 0.12, _g + 0.18, _g + 6.23, (w - 0.24) / n, 3.03,
+				SASKI_PARK_VISION, SASKI_PARK_FRAME, SASKI_PARK_GLASS)
+		if i in [0, 5]:
+			kit_lobby(w * 0.35, w * 0.65, 3.72, Color("#b9a889"))
+			kit_face(0.12)
+			kit_canopy(w * 0.5, _g + 3.87, w * 0.38, 0.8, SASKI_PARK_STONE, SASKI_PARK_GLASS)
+
+
+func _saski_park_crown(floor: PackedVector2Array, plant: PackedVector2Array) -> void:
+	for i: int in [1, 2, 3]:
+		var a := floor[i]
+		var b := floor[(i + 1) % floor.size()]
+		var w := kit_front_out(a, b, _out(floor, a, b))
+		kit_night("office_rows", 31.6)
+		kit_ribbon(0.35, w - 0.35, _g + 28.23, 2.53, 1.55, SASKI_PARK_FRAME, SASKI_PARK_VISION)
+	var a := plant[2]
+	var b := plant[3]
+	var w := kit_front_out(a, b, _out(plant, a, b))
+	var word := "S BANK"
+	var pixel := 0.22
+	var left := (w - PixelFont.width(word) * pixel) * 0.5
+	PixelFont.each_pixel(word, 0, func(x: int, row: int) -> void:
+		var y := _g + 34.02 - row * pixel
+		var ink := Color("#f68277") if x < 6 else Color("#a1d0a0")
+		_kquad(left + x * pixel, left + (x + 1) * pixel, y - pixel, y, 0.16, ink, M_LAMP))

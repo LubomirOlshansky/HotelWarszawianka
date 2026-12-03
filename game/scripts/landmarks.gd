@@ -198,6 +198,15 @@ const TOWERS := [
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
 const INFO := {
+	"pasaz_saski": ["Pasaż Saski",
+			"Tarasy i zielone ramy okien nad pasażem przy Grzybowskiej.",
+			"Stepped terraces and green window frames above Grzybowska."],
+	"saski_park": ["Saski Park",
+			"Łuk szklanych biur przy Królewskiej, naprzeciw Ogrodu Saskiego.",
+			"A curved glass office on Królewska, by the Saxon Garden."],
+	"grzybowska_park": ["Grzybowska Park",
+			"Szklany łuk i kamienne skrzydło przy Grzybowskiej 5A.",
+			"A sweep of glass and a stone wing at Grzybowska 5A."],
 	"kino_muranow": ["Kino Muranów",
 			"Kino studyjne z 1951 roku. Przed nim fontanna z puttami.",
 			"An arthouse cinema since 1951. A fountain with putti in front."],
@@ -1619,6 +1628,13 @@ func _find_sites() -> void:
 	_find_muzeum()
 	_find_mdm()
 	_find_skins()
+	var pasaz_saski := _landmark("Pasaż Saski")
+	if pasaz_saski.size() >= 3:
+		_add_site("pasaz_saski", [pasaz_saski])
+	_find_saski_park()
+	var grzybowska_park := _landmark("Grzybowska Park")
+	if grzybowska_park.size() >= 3:
+		_add_site("grzybowska_park", [grzybowska_park])
 	_find_vizja_park()
 	_find_architektura_garden()
 	# The Institute next to St Anne's (F, 2026-11-26): a model instead of a street block.
@@ -2348,6 +2364,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_pod_strzelcem(s)
 			"instytut_pileckiego":
 				_build_instytut_pileckiego(s)
+			"pasaz_saski":
+				_build_pasaz_saski(s)
+			"saski_park":
+				_build_saski_park(s)
+			"grzybowska_park":
+				_build_grzybowska_park(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":
