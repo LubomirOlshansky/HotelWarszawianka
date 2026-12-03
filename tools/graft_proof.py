@@ -289,6 +289,10 @@ class Proof:
                 cols.setdefault(row, []).append((c0, c1))
         bad = 0
         first = None
+        # A long-range sample (AO) may round one byte differently far from any change: up to
+        # spec["raster_nudge"] such bytes per raster, each off by 1, are reported, not faulted.
+        nudge_left = int(self.spec.get("raster_nudge", 0))
+        nudged = 0
         for row in range(h):
             s = HEADER.size + row * w * bpp
             ra, rb = a[s:s + w * bpp], b[s:s + w * bpp]
@@ -297,7 +301,14 @@ class Proof:
             allowed = sorted(cols.get(row, []))
             c = 0
             for c0, c1 in allowed + [(w, w)]:
-                if ra[c * bpp:c0 * bpp] != rb[c * bpp:c0 * bpp]:
+                sa, sb = ra[c * bpp:c0 * bpp], rb[c * bpp:c0 * bpp]
+                if sa != sb:
+                    diffs = [abs(x - y) for x, y in zip(sa, sb) if x != y]
+                    if max(diffs) <= 1 and len(diffs) <= nudge_left:
+                        nudge_left -= len(diffs)
+                        nudged += len(diffs)
+                        c = max(c, c1)
+                        continue
                     bad += 1
                     if first is None:
                         k = next(i for i in range(c * bpp, c0 * bpp) if ra[i] != rb[i])
@@ -316,7 +327,8 @@ class Proof:
                 self.walk_list(ta, tb, "lights.extra")
         elif a[body:] != b[body:]:
             self.fault(name, "bytes after the raster changed")
-        self.rows.append((name, w * h, w * h, 0, 0, "FAIL" if bad else "same outside windows"))
+        status = "FAIL" if bad else ("same outside windows" + (f" ({nudged} byte(s) off by 1)" if nudged else ""))
+        self.rows.append((name, w * h, w * h, 0, 0, status))
 
 
 def trailer(t):

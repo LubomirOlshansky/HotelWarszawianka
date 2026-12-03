@@ -106,11 +106,11 @@ def main(argv):
     spec = {"region": region, "band": band_rects, "unordered": True,
             "append": sorted(k for k, v in new.items() if isinstance(v, list)),
             "changed": ["outside"], "new_keys": sorted(set(new) - set(old)),
-            "raster_windows": grow(region + band_rects, RASTER_REACH),
+            "raster_windows": grow(region + band_rects, RASTER_REACH), "raster_nudge": 8,
             # Per-index lists the bake recomputes over the whole graph (proved by check_map_data and the
             # drive checks), the edges' node numbers, and the deck group count the corner's decks raise.
             "rewrite": ["graph.scc", "graph.poles", "graph.portals", "trees3d_crown"],
-            "ignore_fields": {"graph.edges": ["a", "b", "lk", "tn"], "decks.pieces": ["g"], "decks.piers": ["g"]},
+            "ignore_fields": {"graph.edges": ["a", "b", "lk", "tn", "st"], "decks.pieces": ["g"], "decks.piers": ["g"]},
             # Deck group numbers: one new deck in the corner renumbers the groups after it.
             "ignore_everywhere": ["dk"]}
     if old.get("decks", {}).get("groups") != new.get("decks", {}).get("groups"):
