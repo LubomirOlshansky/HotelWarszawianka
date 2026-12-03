@@ -62,7 +62,9 @@ extends SceneTree
 ##   RH  the rhythm pays on the stride (critique-2 item 3): taps every `stride` s hold at least 0.3 m/s
 ##       more than taps 0.09 s early (still IN TIME) and 0.11 s late (no bonus);
 ##   KQ  no queue at the kitchen (critique-2 item 6): the decent script's lap-1 time through the kitchen
-##       (s 85 to 126) at most 1.5 s over its lap-2 time in 80 % of ETAT races;
+##       (the tour's `sectors` kitchen, s 86.5 to 128 since pass 3) at most 1.5 s over its lap-2 time in 80 %
+##       of ETAT races; pass 3: the desk chicane (s 56.5 to 76.5) timed on its own, lap 1 at most 1.0 s over
+##       lap 2 in 80 %, and alone the ace under decent under hold there, the held thumb with no wall;
 ##   RB  no rubber band: each bot's median with the player parked and with the ace racing within 2 %
 ##       (the slipstream and the items off, the hazards ON: they follow the leader's lap, critique-2 items 7
 ##       and 10).
@@ -86,15 +88,17 @@ const Main := preload("res://scripts/main.gd")
 const Messages := preload("res://scripts/messages.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
+const Art := preload("res://scripts/chair_art.gd")
 
-## 2a's race with items and hazards off (seed, league, the decent script on chair 0, run to the end): the
-## md5 of digest(), measured on 2a's code. It never moves: 2b's items and hazards are off the 2a path. ETAT
-## only: 2b moved gentle's and ZARZĄD's league rows (chair-race.md 13.7), so their 2a races are gone.
-const DIGEST_2A := {"7|etat": "fe2a0c5aec5471781fb7e2d11da5122f"}
-## The same three with items and hazards on (PR 2b's balance): PR 2c (the look) must not move them
-## (critique-2 item 11). Change them only with a change to the sim or its data, and say why.
-const DIGEST_2B := {"7|etat": "2f6f3d41387bb6ebf826265c843fc32c", "21|gentle": "00446b48266d6cddaa2721f390280344",
-		"404|zarzad": "f966791d59c4cb0555b751607e7a38cf"}
+## The held races (seed|league, the decent script on chair 0, run to the end): the md5 of digest(). OFF with
+## items and hazards off, ON with them on. Re-recorded on purpose for track rev 2 (pass 3, 2026-12-03: the
+## tour became Layout A, the desk chicane of Astra's track critique; every race on the tour moved with
+## its path, pads, trays, hazards and bot lines). History: rev 1's were 2a's ETAT race off
+## fe2a0c5aec5471781fb7e2d11da5122f and 2b's on 2f6f3d41387bb6ebf826265c843fc32c (7|etat),
+## 00446b48266d6cddaa2721f390280344 (21|gentle), f966791d59c4cb0555b751607e7a38cf (404|zarzad). A view
+## change must not move them; change them only with a change to the sim or its data, and say why here.
+const DIGEST_2A := {"7|etat": ""}
+const DIGEST_2B := {"7|etat": "", "21|gentle": "", "404|zarzad": ""}
 ## B8 and B9 (13.2, as changed by critique-2 item 8 (a): 10 to 16 pickups, every chair a draw).
 const B8_SHIFT := 10.0
 const B8_LEAD2 := 55.0
@@ -499,11 +503,75 @@ func _c2() -> void:
 			radii.append("%.2f" % r)
 		print("chair_race: C2 %s: %.1f m, %d samples, half-width from %.2f m, least radius %.2f m (a bot's limit there %.2f of top); bends (least radius, m): %s; longest stretch with no bend %.0f m" % [
 				id, s.length, s.count, hwmin, rmin, s.limit_speed(rmin) / s.top, ", ".join(radii), minf(best_run, s.length)])
+		# Pass 3: the straight share (the path's straight legs over its length) and the wall envelope.
+		var straight := 0.0
+		for e: Array in (Sim.table()["tracks"][id] as Dictionary).get("path", []):
+			if str(e[0]) == "s":
+				straight += float(e[1])
+		print("chair_race: C2 %s: straights %.2f m of %.2f (%.1f %%)" % [id, straight, s.length, straight * 100.0 / s.length])
+		_envelope(id, s)
 		if id == "tour":
 			if tight < 3:
 				_fail("C2: the tour has %d bends under 0.9 of top speed, want 3+" % tight)
 			if best_run < 25.0:
 				_fail("C2: the tour's longest stretch with no bend is %.0f m, want 25+" % best_run)
+
+
+## C2's wall envelope (pass 3, Astra's track critique section 4): both walls of `id`, sampled every
+## sample, stay inside the plate by ENV_PLATE m, never ENV_CORE m into the core (the core's partition may be
+## the wall itself: the glass straight runs flush along it) and out of every dressed
+## thing's footprint (chair_art.gd `footprint`: desks with their coworker's chair, plants, rugs, rooms,
+## the kitchen) by ENV_DRESS m: the drawn room never stands in the lane a chair can ride.
+const ENV_PLATE := 0.3
+const ENV_CORE := 0.05
+const ENV_DRESS := 0.1
+
+
+func _envelope(id: String, s: Sim) -> void:
+	var tr := Sim.track(id)
+	var plate: PackedVector2Array = tr["plate"]
+	var core: Rect2 = tr["core"]
+	var dress: Array = (Sim.table()["tracks"][id] as Dictionary).get("dress", [])
+	var feet: Array[Rect2] = []
+	var names := PackedStringArray()
+	for d: Array in dress:
+		var f := Art.footprint(d)
+		if f.size.x > 0.0:
+			feet.append(f)
+			names.append("%s at (%.1f, %.1f)" % [d[0], float(d[1]), float(d[2])])
+	var bad := 0
+	var least := INF
+	for i in s.count:
+		for side: float in [-1.0, 1.0]:
+			var w := s.cx[i] + s.nx[i] * side * s.hwx[i]
+			var inside := Geometry2D.is_point_in_polygon(w, plate)
+			var to_edge := INF
+			for k in plate.size():
+				var q := Geometry2D.get_closest_point_to_segment(w, plate[k], plate[(k + 1) % plate.size()])
+				to_edge = minf(to_edge, w.distance_to(q))
+			if not inside or to_edge < ENV_PLATE:
+				bad += 1
+				if bad <= 3:
+					_fail("C2: %s's wall at %s is %.2f m from the plate's edge (want %.1f inside)" % [id, w, to_edge if inside else -to_edge, ENV_PLATE])
+			if core.size != Vector2.ZERO and core.grow(-ENV_CORE).has_point(w):
+				bad += 1
+				if bad <= 3:
+					_fail("C2: %s's wall at %s runs into the core" % [id, w])
+			for k in feet.size():
+				var g := feet[k].grow(ENV_DRESS)
+				if g.has_point(w):
+					bad += 1
+					if bad <= 6:
+						_fail("C2: %s's wall at %s runs through the %s" % [id, w, names[k]])
+				least = minf(least, _rect_dist(feet[k], w))
+	print("chair_race: C2 %s: the wall envelope against the plate, the core and %d dressed things: %d samples out, the nearest thing %.2f m from a wall" % [
+			id, feet.size(), bad, least])
+
+
+static func _rect_dist(r: Rect2, p: Vector2) -> float:
+	var dx := maxf(maxf(r.position.x - p.x, 0.0), p.x - r.end.x)
+	var dy := maxf(maxf(r.position.y - p.y, 0.0), p.y - r.end.y)
+	return sqrt(dx * dx + dy * dy)
 
 
 # ---- C1: determinism ----
@@ -1281,6 +1349,20 @@ func _c10() -> void:
 		h._cake(0, h._cake_at, float(bb["sign"]))
 		if h.cake_left != 0 or h.hz_hits[4] != 0:
 			_fail("C10: the cake: %d tiers left after five chairs, the fifth chair hit %d" % [h.cake_left, h.hz_hits[4]])
+		# Pass 3: the cake's bend is the hairpin (150°+) and its apex's inner wall lies beside the cake
+		# table of the dress (within the cake's reach), whatever its index in the bend table.
+		var apex := (h.cx[h._cake_at] + h.nx[h._cake_at] * float(bb["sign"]) * h.hwx[h._cake_at]) as Vector2
+		var table := Vector2.INF
+		for d: Array in (Sim.table()["tracks"]["tour"] as Dictionary).get("dress", []):
+			if str(d[0]) == "table":
+				table = Vector2(float(d[1]), float(d[2]))
+		var gap_m := apex.distance_to(table) - Art.footprint(["table", 0, 0]).size.x * 0.5
+		print("chair_race: C10 the cake: bend %d (%+.0f°), its apex's inner wall %s, %.2f m from the table's edge" % [
+				int((hz_of()["cake"] as Dictionary)["bend"]), float(bb["deg"]) * float(bb["sign"]), apex, gap_m])
+		if float(bb["deg"]) < 150.0:
+			_fail("C10: the cake's bend %d turns %.0f°, not the hairpin" % [int((hz_of()["cake"] as Dictionary)["bend"]), float(bb["deg"])])
+		if gap_m > float((hz_of()["cake"] as Dictionary).get("reach", 2.0)):
+			_fail("C10: the cake's apex is %.2f m from the cake table, over its reach" % gap_m)
 	# The fog is never over the trays (critique-2 item 8).
 	var fr: Array = (hz_of().get("fog", {}) as Dictionary).get("rect", [])
 	var tr := Sim.track("tour")
@@ -1313,13 +1395,15 @@ func _dg() -> void:
 			while s.phase != Sim.DONE:
 				s.tick()
 			var d := s.digest().md5_text()
-			if not on and DIGEST_2A.has(key) and d != str(DIGEST_2A[key]):
-				_dg_miss("DG: %s with items and hazards off is not 2a's race (%s)" % [key, d])
+			if not on and DIGEST_2A.has(key):
+				line.append("%s off %s" % [key, d])
+				if str(DIGEST_2A[key]) != "" and d != str(DIGEST_2A[key]):
+					_dg_miss("DG: %s with items and hazards off moved (%s, held %s)" % [key, d, DIGEST_2A[key]])
 			if on:
 				line.append("%s %s" % [key, d])
 				if str(DIGEST_2B[key]) != "" and d != str(DIGEST_2B[key]):
 					_dg_miss("DG: %s with items and hazards on moved (%s, held %s): the sim or its data changed" % [key, d, DIGEST_2B[key]])
-	print("chair_race: DG items and hazards off: 2a's ETAT race to the bit; on (held for 2c): %s" % ", ".join(line))
+	print("chair_race: DG the held races (track rev %d): %s" % [int(Sim.table().get("rev", 0)), ", ".join(line)])
 
 
 ## A digest is the race to the last bit of a float, so it holds only on the machine that took it: the
@@ -1428,37 +1512,96 @@ func _rh() -> void:
 		_fail("RH: taps on the stride hold %.2f m/s, 0.09 s early %.2f, 0.11 s late %.2f: the stride does not pay 0.3 more" % [on, early, late])
 
 
-# ---- KQ: no queue at the kitchen ----
+# ---- KQ: no queue at the kitchen (and, pass 3, none at the desks) ----
+
+## KQ's sectors (pass 3, Astra's track critique section 4): the tour's `sectors` (s from the line, m): the
+## kitchen from the approach to the exit, the desk chicane timed on its own.
+static func _sector(id: String) -> Vector2:
+	var sc: Array = ((Sim.table()["tracks"]["tour"] as Dictionary).get("sectors", {}) as Dictionary).get(id, [0.0, 0.0])
+	return Vector2(float(sc[0]), float(sc[1]))
+
+
+## One chair's time through sector `sec` on laps 1 and 2 (s; INF where it never got through).
+static func _sector_times(s: Sim, sec: Vector2, t_in: Array, t_out: Array) -> void:
+	var lap := s.laps_done[0]
+	if lap > 1:
+		return
+	var u := s.dist[0] - lap * s.length
+	if u >= sec.x and t_in[lap] == INF:
+		t_in[lap] = s.race_t
+	if u >= sec.y and t_out[lap] == INF:
+		t_out[lap] = s.race_t
+
 
 func _kq() -> void:
 	var n := mini(seeds, 40) if not full else seeds
+	var kit := _sector("kitchen")
+	var desks := _sector("desks")
 	var tk: Array = []
 	tk.resize(n)
+	var td: Array = []
+	td.resize(n)
 	var one := func(k: int) -> void:
 		var s := Sim.new(5000 + k, {"player": Sim.script("decent"), "league": "etat"})
 		s.keep_events = false
-		var t_in := [INF, INF]
-		var t_out := [INF, INF]
+		var ki := [INF, INF]
+		var ko := [INF, INF]
+		var di := [INF, INF]
+		var do_ := [INF, INF]
 		while s.phase != Sim.DONE and s.laps_done[0] < 2:
 			s.tick()
 			if s.phase != Sim.RACE:
 				continue
-			var lap := s.laps_done[0]
-			var u := s.dist[0] - lap * s.length
-			if u >= 85.0 and t_in[lap] == INF:
-				t_in[lap] = s.race_t
-			if u >= 126.0 and t_out[lap] == INF:
-				t_out[lap] = s.race_t
-		tk[k] = (t_out[0] - t_in[0]) - (t_out[1] - t_in[1])
+			_sector_times(s, kit, ki, ko)
+			_sector_times(s, desks, di, do_)
+		tk[k] = (ko[0] - ki[0]) - (ko[1] - ki[1])
+		td[k] = (do_[0] - di[0]) - (do_[1] - di[1])
 	var task := WorkerThreadPool.add_group_task(one, n, -1, true, "chair kitchen")
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	var ok := 0
-	for d: float in tk:
-		ok += 1 if d <= 1.5 else 0
-	print("chair_race: KQ the decent script's lap-1 kitchen against lap 2 (ETAT, %d seeds): median %+.2f s, at most 1.5 s over in %d" % [
-			n, _median(tk), ok])
+	var ok_d := 0
+	for k in n:
+		ok += 1 if float(tk[k]) <= 1.5 else 0
+		ok_d += 1 if float(td[k]) <= 1.0 else 0
+	print("chair_race: KQ the decent script's lap-1 kitchen (s %.1f to %.1f) against lap 2 (ETAT, %d seeds): median %+.2f s, at most 1.5 s over in %d" % [
+			kit.x, kit.y, n, _median(tk), ok])
+	print("chair_race: KQ the desk chicane (s %.1f to %.1f), lap 1 against lap 2: median %+.2f s, at most 1.0 s over in %d" % [desks.x, desks.y, _median(td), ok_d])
 	if ok * 100 < 80 * n:
 		_fail("KQ: the decent script's lap-1 kitchen is 1.5 s over its lap 2 in %d of %d races, want 80 %% within" % [n - ok, n])
+	if ok_d * 100 < 80 * n:
+		_fail("KQ: the decent script's lap-1 desk chicane is 1.0 s over its lap 2 in %d of %d races, want 80 %% within" % [n - ok_d, n])
+	# The desk sector alone, each script (lap 2, median of 5 solo races): the chicane rewards the hand
+	# (ace under decent under hold), and the held thumb gets through it without a wall.
+	var line := PackedStringArray()
+	var at := {}
+	for sc in SCRIPTS:
+		var ts: Array = []
+		var walls := 0
+		for sd in 5:
+			var s := Sim.new(1 + sd, {"player": Sim.script(sc), "chairs": 1})
+			s.keep_events = false
+			var di := [INF, INF]
+			var do_ := [INF, INF]
+			var w0 := 0
+			while s.phase != Sim.DONE and s.laps_done[0] < 2:
+				s.tick()
+				if s.phase != Sim.RACE:
+					continue
+				var u := s.dist[0] - s.laps_done[0] * s.length
+				if s.laps_done[0] == 1 and u >= desks.x and di[1] == INF:
+					w0 = s.walls[0]
+				_sector_times(s, desks, di, do_)
+				if s.laps_done[0] == 1 and u >= desks.y and do_[1] != INF and w0 >= 0:
+					walls += s.walls[0] - w0
+					w0 = -1
+			ts.append(float(do_[1]) - float(di[1]))
+		at[sc] = _median(ts)
+		line.append("%s %.2f s (%d walls)" % [sc, float(at[sc]), walls])
+		if sc == "hold" and walls > 0:
+			_fail("KQ: the held thumb hit a wall %d times in the desk chicane (5 solo laps)" % walls)
+	print("chair_race: KQ the desk chicane alone, lap 2 (median of 5): " + ", ".join(line))
+	if not (float(at["ace"]) < float(at["decent"]) and float(at["decent"]) < float(at["hold"])):
+		_fail("KQ: the desk chicane does not reward the hand (ace %.2f, decent %.2f, hold %.2f s)" % [at["ace"], at["decent"], at["hold"]])
 
 
 # ---- B10: the length ----

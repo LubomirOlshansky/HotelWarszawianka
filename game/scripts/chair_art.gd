@@ -120,6 +120,44 @@ static func meta() -> Dictionary:
 	return _meta
 
 
+## The floor a `dress` entry stands on (m, u right, v down), for check_chair_race.gd's wall envelope (pass 3:
+## no wall of the track may run through a desk, a plant, a rug or a room). Wall signs and posters stand on
+## nothing (an empty rect).
+static func footprint(d: Array) -> Rect2:
+	var u0 := float(d[1])
+	var v0 := float(d[2])
+	match str(d[0]):
+		"desk":
+			return Rect2(u0 - 1.25, v0 - (0.55 if str(d[3]) == "n" else 1.25), 2.5, 1.65)
+		"printer":
+			return Rect2(u0 - 0.45, v0 - 0.3, 0.9, 0.6)
+		"cooler", "stool", "bin":
+			return Rect2(u0 - 0.25, v0 - 0.25, 0.5, 0.5)
+		"ficus", "plant":
+			return Rect2(u0 - 0.3, v0 - 0.3, 0.6, 0.6)
+		"sofa":
+			return Rect2(u0 - 1.0, v0 - 0.45, 2.0, 0.85)
+		"table":
+			return Rect2(u0 - 0.8, v0 - 0.65, 1.6, 1.3)
+		"bar":
+			return Rect2(u0 - 0.65, v0 - 0.35, 1.3, 0.7)
+		"lifts":
+			return Rect2(u0, v0 - 1.6, 4.0, 1.6)
+		"kitchen":
+			return Rect2(u0, v0 - 0.8, 8.0, 0.8)
+		"room", "floor", "rug", "cable":
+			return Rect2(u0, v0, float(d[3]), float(d[4]))
+		"plants":
+			return Rect2(u0 - 0.3, v0 - 0.3, float(d[3]) + 0.6, 0.6)
+		"chairs":
+			return Rect2(u0 - 0.45, v0 - 0.4, float(d[3]) * 0.9, 0.8)
+		"board", "stand":
+			return Rect2(u0 - 0.8, v0 - 0.25, 1.6, 0.5)
+		"pizza", "cart":
+			return Rect2(u0 - 0.45, v0 - 0.35, 0.9, 0.7)
+	return Rect2()
+
+
 ## The box (m) a track's bake covers.
 static func box_of(track_id: String) -> Rect2:
 	var plate: PackedVector2Array = Sim.track(track_id)["plate"]
