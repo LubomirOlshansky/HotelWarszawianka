@@ -1155,6 +1155,7 @@ func _p_scrub() -> void:
 		b.vel.x = -0.1
 		b._hit(n)
 	_ok(b.vel.length() > 20.0 * 0.45, "half a second along a bank keeps over 45 %% of the speed (%.1f of 20)" % b.vel.length())
+	b.free()  # never in the tree: freed here, or the hull and its mesh leak at exit (verify fails on it)
 
 
 # The arcade pass (Fable's plan, 2026-11-26): the nitro fills and burns, the start's timing, the
