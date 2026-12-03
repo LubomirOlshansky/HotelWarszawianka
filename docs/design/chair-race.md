@@ -1281,7 +1281,7 @@ riders were still a third of the target's size, tags and bubbles sat on each oth
 room read thin. Again a view change only: chair_sim.gd untouched, every DG digest and B table the same.
 
 - **The zoom.** The race view is **30 px a metre** across (`ZOOM_DEFAULT`, was 20; `:zoom:` 20 to 40), so
-  it sees about **28 x 17 m** (C13: the tour's look-ahead 1.3 s+ on 100 % of ticks at both screens, the
+  it sees about **28 x 17 m** (C13: the tour's look-ahead 1.3 s+ on 97 % of ticks at both screens, the
   oval's 91 %, printed only). The sheets are drawn at that zoom (`BASE_Z` 30), so a sprite is 1:1 on the
   canvas, still 3 screen px a canvas px. The room's hand-placed px are pass 1's times `u()` (`OLD_Z` 20).
 - **The riders** are drawn 1.25x life on top (riders.png **106 x 134** cells, pivot (53, 101); about
@@ -1299,7 +1299,8 @@ room read thin. Again a view change only: chair_sim.gd untouched, every DG diges
   place (numeral and suffix), the lap, the clock, the grid's lights and league and the minimap (52 x 30);
   nothing of the HUD lies on the room any more. The sign moved low on the north wall (0.2 to 1.9 m, one
   row), so on the window straight it sits under the band, readable. The camera keeps the chair `TOP_M`
-  6.5 m below the view's top (a rider stands 4.6 m of floor tall). Over the chairs: your small orange tab,
+  10.2 m below the view's top (a rider stands 4.6 m of floor tall, the band takes 2.7 m; on a short
+  view at most 1.2 x the half-height), which also keeps the sign under the band on the window straight. Over the chairs: your small orange tab,
   **each rival's place as a small badge** (2ND, 3RD .. in its colour), a rival's word over its badge, then
   the crowd's one bubble; every box is placed against the ones already drawn (`_place`: as asked, one or
   two rows up, else left out, your tab and the nearest rival's always), the band and the item card.
@@ -1323,7 +1324,7 @@ room read thin. Again a view change only: chair_sim.gd untouched, every DG diges
   tipped mug: the same wet-floor hazard, the same numbers.
 
 **Cost of pass 2** (the phone bench is still owed, PHONE-CHECK 15zzchairsup): pen operations a frame at most
-**136** on the tour and 140 on the oval (C11; pass 1 143 and 131; budget 300); the card 1,441 once. Textures:
+**141** on the tour and 140 on the oval (C11; pass 1 143 and 131; budget 300); the card 1,441 once. Textures:
 the bake **2280 x 1238** (10.8 MiB, was 5.0), the sheets about **10.7 MiB** (riders 6.5, the hour's sky 2.2,
 fans 1.0, props 0.8), the canvases 1.6 MiB: about **23 MiB** in all (pass 1 about 11; Astra's ceiling 24).
 The bake takes about 14 ms on the Linux software renderer (9 before). If the phone wants memory back, the

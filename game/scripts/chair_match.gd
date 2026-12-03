@@ -94,7 +94,7 @@ const MAX_TICKS := 4
 const LEAD := 1.0
 const MARGIN := 2.5
 ## Pass 2: the chair kept this far below the view's top edge (m into the room).
-const TOP_M := 8.8
+const TOP_M := 10.2
 const RUN_OFF := 8.0
 const SKY_M := 7.5
 const CAM_RATE := 6.0
@@ -604,7 +604,7 @@ static func cam(prev: Vector2, pos: Vector2, vel: Vector2, dt: float, plate: Rec
 		var m := minf(MARGIN, half[k] * 0.5)
 		# Pass 2: TOP_M m clear above the chair (its rider stands 4.6 m of floor tall on screen, the HUD's
 		# band covers the view's top, and on the window straight the wall's sign shows under the band).
-		var top_m := minf(TOP_M, half[k] * 1.1) if k == 1 else m
+		var top_m := minf(TOP_M, half[k] * 1.2) if k == 1 else m
 		c[k] = clampf(c[k], pos[k] - half[k] + m, pos[k] + half[k] - top_m)
 	# Out of the thumbs' way: shift the view down until both points sit above a shadow they are over.
 	var push := 0.0
