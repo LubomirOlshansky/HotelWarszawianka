@@ -97,6 +97,7 @@ gametime             quick
 garage               quick
 governor             quick
 grades               quick
+graftproof           quick
 ground               ground    slow
 grounded             quick
 handling             quick
