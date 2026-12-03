@@ -50,3 +50,4 @@ lane: move it. A lane's thread takes from here: fix it (its change note says `fi
 - 2026-11-30 (#1228): owed before a store build: re-bake with --prebuilt looks and the phone check 15zzonz37
 - 2026-11-30 (#1236): owed before a store build: re-bake with --prebuilt looks and the phone check 15zzcyfr
 - 2026-11-30 (#1230): owed before a store build: re-bake with --prebuilt looks and the phone check 15zzklif
+- 2026-12-03 (#1276 and the Centralna canopies/taxis PR): owed before a store build: re-bake chain (bake_sectors, bake_city with a renderer, check_map_data) for the retyped centrum.json (object_types v5), --prebuilt looks round Centralna, and the phone check 15zzcentralna1

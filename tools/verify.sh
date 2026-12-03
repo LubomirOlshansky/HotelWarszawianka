@@ -52,6 +52,8 @@
 # least 0.3 m tall within 0.5 m in plan), the sites' own drawn heights, and the pocket-wall audit (both
 # ends at a drawn face; slits, notches, fairings); the allowed findings are by rule, each with its
 # reason (~2 min; `-- --all` the whole map, ~10 min).
+# `centralnataxis` runs game/tools/check_centralna_taxis.gd (the Centralna taxi rank, 2026-12-03): bays clear of
+# lanes, parked cars and the story drop, both heads push, the settings switch, the PL/EN stop line.
 # `softthings` runs game/tools/check_soft_things.gd (the city objects plan, step 7, 2026-11-14): the
 # fences and hedges the car smashes through (soft_things.gd) on pure cases (the swept box, the cost per
 # panel and its cap, grinding, rule B's repair, the contact log's soft line), then the soft lists of four
@@ -199,13 +201,16 @@
 # and sway, Pani Gienia's late skill) and 300 seeded games, the tipsy fade and pull, the room's mesh,
 # the door's ring and WEJDŹ pill on the kit with stand-ins. `tapczan-run` (full set only) plays it
 # in the whole game: in, a pint, a self-playing game, out to the tipsy drive.
-# Open Space Grand Prix, the grey box (2026-11-30, critique of chair-race.md): `chairrace` runs
-# game/tools/check_chair_race.gd: the words and the bank's one name (C9), the two tracks (C2), the
-# sim's determinism (C1), the start (C8), the walls (C7), no input (C6), the scripts' laps (C3), races to
-# the end (C4), the four scripted players' win/podium table on 40 seeds (`-- --seeds=100` for the full
-# one), the view's zones and rects (C11), the camera (C13) and the activity on the kit (K), ~80 s; its
-# tuning targets print WARN. `chairs-run` (full set only) plays one race in the whole game with the
-# decent script, its `chairs: race` line.
+# Open Space Grand Prix (2026-11-30 grey box; 2026-12-03 PR 2a "the race", critique-2 of chair-race.md):
+# `chairrace` runs game/tools/check_chair_race.gd's quick run: the words and the bank's one name (C9), the
+# two tracks (C2), the bend table and each brain alone (BT), determinism (C1), the start (C8), the walls
+# (C7), no input (C6), the bands B1 (laps alone), B2 (the ace's skill budget), B3 (never-lift, the
+# wall-rider), B10, two cells of B4 (gentle and ETAT decent, failing 10 points outside), no rubber band
+# (RB), the rhythm paying on the stride (RH), no lap-1 queue at the kitchen (KQ), races to the end (C4), the view (C11), the camera (C13) and the activity on the kit with the
+# league ladder (K); races on the worker threads, ~55 s on four cores. The gate for a change to
+# chair_sim.gd or chair_race.json is `-- --full` (four leagues at 100 seeds, every 2a band, ~6 min).
+# `chairs-run` (full set only) plays one race in the whole game with the decent script, its
+# `chairs: race` line.
 # Bokiem na Narodowym, the grey box (2026-11-27, critique-drift.md 4): `drift` runs
 # game/tools/check_drift.gd: the drift model (M), the one-thumb input (I), the score (S) and the bots on
 # Ósemka (B: Q_LINE from the follower bot, the fixed-pulse sweep, hold-only, bank-at-crossovers), no
@@ -543,7 +548,7 @@ fi
 # Operation Unslop review (2026-11-05): the road loop ran the whole --quick (~100 steps, most start
 # the game) after every tweak. --roads keeps only the steps a road rule can break; steps not in
 # STEPS_ALL on this branch (e.g. `smooth` before the smooth-roads PR) are skipped.
-STEPS_ROADS=(map roads streets streetdetails streetpass design models overrides smooth fixes centralnyramp zamekramps photofronts objecttypes cyclehang portbridge objects tramstops drive stuckspots)
+STEPS_ROADS=(map roads streets streetdetails streetpass design models overrides smooth fixes centralnyramp centralnataxis zamekramps photofronts objecttypes cyclehang portbridge objects tramstops drive stuckspots)
 # Loop 3g-1: minutes of play in the police soak (P13; the full one is 10).
 SOAK_MINUTES=${NW_SOAK_MINUTES:-3}
 # Longest a single step may take, in seconds, before it is stopped (macOS has no `timeout`).
@@ -1620,6 +1625,7 @@ for s in $want; do
 		# faces per class in the runtime and prebuilt sectors, every city body classed.
 		solids) skip_prebuilt solids || check solids '^solids:' --script res://tools/check_solids.gd ;;
 		colliders) check colliders '^check_colliders:' --script res://tools/check_colliders.gd ;;
+		centralnataxis) skip_prebuilt centralnataxis || check centralnataxis '^check_centralna_taxis:' --script res://tools/check_centralna_taxis.gd ;;
 		softthings) skip_prebuilt softthings || check softthings '^check_soft_things:' --script res://tools/check_soft_things.gd ;;
 		panelstates) check panelstates '^check_panel_states:' --script res://tools/check_panel_states.gd ;;
 		deckxray) check deckxray '^check_deck_xray:' --script res://tools/check_deck_xray.gd ;;

@@ -82,9 +82,6 @@ const NO_KEY := "tajny_no"
 const NO_FREE := 2
 ## The longest the other callers wait for Kebabulo in one session (s of play).
 const HOLD_MAX := 600.0
-## A chapter left mid-way last session resumes this many s into the first free moment (the city
-## settled, the title gone; `_idle_tick`).
-const RESUME_SETTLE := 2.0
 
 const WORDS := "tajny_klient"
 const COLOUR := Color("#ff7a2a")
@@ -183,8 +180,7 @@ var declines := 0
 ## A chapter taken in an earlier session and not finished (`resumes`): it starts again by itself
 ## at the first free moment of this one, no call (F 2026-12-03: the app closed mid-mission, the next
 ## launch showed no mission and no phone, and Wiktor's cinema call rang first). Until then every
-## other caller waits (`holds_opening`).
-var resume_due := false
+## other caller waits (`holds_opening`). `resume_due` is activity.gd's (the chapters' own resume).
 var _free_t := 0.0
 
 var _world: Node3D
@@ -410,7 +406,7 @@ func _idle_tick(dt: float) -> void:
 		_free_t = 0.0
 		return
 	if resume_due:
-		_resume_tick()
+		_opening_resume()
 		return
 	if float(v[1]) > MOVING_KMH or log_on:
 		_drove += 0.5
@@ -424,7 +420,7 @@ func _idle_tick(dt: float) -> void:
 
 ## The chapter left mid-way resumes once the player has been free RESUME_SETTLE s (twice a second
 ## from `_idle_tick`): its toast, then the run from its saved chapter (`_begin`), no call, no money.
-func _resume_tick() -> void:
+func _opening_resume() -> void:
 	_free_t += 0.5
 	if _free_t < RESUME_SETTLE or phase != Phase.IDLE:
 		return
@@ -847,7 +843,6 @@ func tasting_spec() -> Dictionary:
 		"badge": b[0] if not b.is_empty() else [],
 		"dish": KebabStand.dish_id(STAND, dish),
 		"caption": w("mlask_caption"),
-		"seed": int(grade * 10.0) + dish * 7 + bumps,
 		"light": PalmTastingUi.light_of(clock_node),
 	}
 

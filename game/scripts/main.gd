@@ -2033,7 +2033,7 @@ func _build_places(data: Dictionary, world: Node3D) -> void:
 		"dialogue": dialogue,
 		"clock": tod.local_clock,
 		"focus": func() -> Vector3: return cam_focus,
-		"vehicle": vehicle_now,
+		"vehicle": vehicle_now, "parked": soft_things.add_parked,
 		"logs": {"tamka": flags.tamka_log},
 	}
 	await places.build(map, ctx, flags.solo_site)
@@ -5010,8 +5010,10 @@ func _quit_quest() -> void:
 func _on_quest_picked(e: Dictionary) -> void:
 	match str(e.get("action", "")):
 		"ride":
-			rides.request()
+			# F 2026-12-03: one way to ask for a ride, the phone's ŁUBER app (look, TAKE or SKIP);
+			# opened once the map has closed (full_map.gd emits before it closes).
 			quest_pin = {}
+			(func() -> void: phone.open_app("luber")).call_deferred()
 		"call":
 			missions.request_call(true)
 			quest_pin = {}
