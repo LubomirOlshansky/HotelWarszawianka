@@ -301,7 +301,7 @@ var _marks: Array[String] = []
 var first_at := {}
 ## Frames the play has run (an independent clock: the job's own seconds are checked against it).
 var _frames := 0
-const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "O1", "O2", "O3", "O4", "O5", "O6", "O7", "O8", "N1", "N2", "N3", "N4", "N5", "N6", "N7", "N8", "N9"]
+const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "O1", "O2", "O3", "O4", "O5", "O6", "O7", "O8", "N1", "N2", "N3", "N4", "N5", "N6", "N7", "N8", "N9", "P"]
 
 
 func _initialize() -> void:
@@ -340,11 +340,13 @@ func _run() -> void:
 	_o_gaps()
 	_sec("N. the breaks")
 	_n_gaps()
+	_sec("P. the story's next call first")
+	_p_story_first()
 	for part: String in PARTS:
 		if not _marks.has(part):
 			problems.append("part %s did not run to its end (a script error?)" % part)
 	if problems.is_empty():
-		print("check_trend_job: OK (%d checks; A-O, %.1f s)" % [_n, (Time.get_ticks_msec() - t0) / 1000.0])
+		print("check_trend_job: OK (%d checks; A-P, %.1f s)" % [_n, (Time.get_ticks_msec() - t0) / 1000.0])
 		quit(0)
 	else:
 		print("check_trend_job: PROBLEMS")
@@ -3162,3 +3164,83 @@ func _o_beat() -> void:
 	_ok(n >= 29 and n <= 32, "the sticker goes up half a second after the sticker's leg began (frame %d)" % n)
 	_abort()
 	_mark("O8")
+
+
+# --- P. the story's next call first ---------------------------------------------------------------
+
+## A wallet with wallet.gd's `intro` and `jobs`: the story's facts (story_arc.gd reads them).
+class StoryWallet extends Fakes.Wallet:
+	var intro := {}
+	var jobs := {}
+
+
+## F 2026-12-03 ("after the kebab quest Wiktor is calling, the calling should be with the next main
+## quests"): once the chapter before padel ends (Tajny klient's stage 3), Kuba's call goes before every
+## other caller's (`story_first`, the director's `my_turn`), even when the trend job rang last (the
+## opening's DŻEMINI errand) and the other's call already waits; only inside the deck's hours, for
+## STORY_HOLD s on the ground, until Kuba rings. A refusal by the deck retries in DESKI_RETRY s, not
+## the 20-minute DESKI_COOL.
+func _p_story_first() -> void:
+	_rig()
+	var sw := StoryWallet.new()
+	world.add_child(sw)
+	tj.wallet = sw
+	other.wallet = sw
+	tj.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, flying]
+	_hour(12.0, 1)
+	_at(HOME)
+	_rested()
+	tj._story_seen = tj._chapters_done()
+	tj.other_ended(other)
+	_ok(not tj.story_first(), "no hold while the opening is not done (no chapter finished)")
+	sw.intro["tajny"] = 3  # tajny_klient.gd Saved.DONE: chapter 1 just finished
+	tj.other_ended(other)
+	_ok(tj.story_first(), "the opening done, padel next: Kuba's call is owed first")
+	_ok(tj._deski_at <= tj._played + Trend.NEXT_AT.y + 0.01, "and comes within NEXT_AT")
+	# Wiktor's (any other caller's) call already waits, and the trend job's phone rang last.
+	other._waited = other._session
+	director._last = tj
+	_ok(other.call_waits(), "the other caller's call waits")
+	_ok(not director.my_turn(other), "the other caller does not ring before Kuba")
+	_ok(director.my_turn(tj), "Kuba's turn, though the trend job rang last")
+	# Wiralek's own side calls wait too: the first call that rings is Kuba's.
+	tj._dz_at = tj._played
+	tj._kawa_at = tj._played
+	_ok(_until_phase(Activity.Phase.RING, Trend.NEXT_AT.y + 2.0), "a call rings within NEXT_AT")
+	_ok(_caller() == "Kuba", "and it is Kuba's (got %s)" % _caller())
+	_ok(not tj.story_first(), "once Kuba rang, nobody is held")
+	_ok(director.my_turn(other), "the other caller's turn comes after Kuba's call")
+	_press(1)
+	_until_idle(2.0)
+	# A run that is not a chapter's end pulls no hold.
+	tj._story_left = 0.0
+	tj.other_ended(other)
+	_ok(not tj.story_first(), "a run's end that finished no chapter holds nobody")
+	# Outside the deck's hours nobody is held (the others ring as before).
+	tj._story_left = Trend.STORY_HOLD
+	_hour(22.5, 1)
+	_ok(not tj.story_first(), "no hold at 22:30 (padel rings 8-22)")
+	_hour(12.0, 1)
+	_ok(tj.story_first(), "the hold is back inside the hours")
+	# The cap counts on the ground only.
+	_calls_off()
+	flying = true
+	_secs(10.0)
+	_ok(is_equal_approx(tj._story_left, Trend.STORY_HOLD), "in the air the cap does not run down")
+	flying = false
+	hud.calls_ok = false
+	_secs(Trend.STORY_HOLD + 1.0)
+	hud.calls_ok = true
+	_ok(not tj.story_first(), "after STORY_HOLD s on the ground nobody is held")
+	# A refusal by the deck while Kuba is owed first: the retry is DESKI_RETRY s, not DESKI_COOL.
+	tj._story_left = Trend.STORY_HOLD
+	_rested()
+	_at(GATE + Vector2(0.0, 100.0))
+	tj._deski_at = tj._played
+	_secs(0.6)
+	_ok(tj.idle() and tj._deski_at <= tj._played + Trend.DESKI_RETRY + 0.01,
+			"by the deck the owed call retries in %.0f s (was %.0f s later)" % [Trend.DESKI_RETRY, tj._deski_at - tj._played])
+	_at(HOME)
+	_ok(_until_phase(Activity.Phase.RING, Trend.DESKI_RETRY + 1.0) and _caller() == "Kuba", "and rings once away from the deck")
+	_press(1)
+	_mark("P")

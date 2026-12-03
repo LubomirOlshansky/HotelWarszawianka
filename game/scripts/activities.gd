@@ -201,9 +201,16 @@ func _blocking_activity(a: Activity) -> Activity:
 ## PT-68 (Autopilot 2026-12-01): of two story chapters' calls that both wait, the earlier chapter's
 ## goes first (story_arc.json's order: after a long Tajny opening chapter 6's Szymek rang before
 ## chapter 2's Kuba). A call with no chapter keeps the variety rule only.
+## F 2026-12-03: after a chapter ends, the next chapter's call (`story_first`) goes before every other
+## call, even when its phone rang last (Kebabulo's DŻEMINI errand is the same trend job's).
 func my_turn(a: Activity) -> bool:
 	for o in list:  # the opening first: nobody else rings before Kebabulo is answered once
 		if o != a and o.holds_opening():
+			return false
+	if a.story_first():  # the next story chapter's friend rings first after a chapter (F 2026-12-03)
+		return true
+	for o in list:
+		if o != a and o.story_first():
 			return false
 	for o in list:
 		if o != a and o.call_waits() and _chapter_before(o, a):

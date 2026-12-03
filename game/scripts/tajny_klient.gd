@@ -52,6 +52,7 @@ const RaceSession := preload("res://scripts/race_session.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
 const Ladder := preload("res://scripts/ladder.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 const Messages := preload("res://scripts/messages.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Models := preload("res://scripts/models.gd")
@@ -1169,7 +1170,24 @@ func _window_done(r: Dictionary) -> void:
 		_beat("szyba_skip")
 	_beat("paragon")
 	step = "next"
-	show_card(w("next_title"), w("next_body"), PackedStringArray([_b("btn_quests"), _b("btn_drive")]), 0.0, true)
+	show_card(w("next_title"), next_body(w("next_body"), w("next_free"), wallet.intro if wallet != null and "intro" in wallet else {},
+			wallet.jobs if wallet != null and "jobs" in wallet else {}), PackedStringArray([_b("btn_quests"), _b("btn_drive")]), 0.0, true)
+
+
+## CO DALEJ's words name the story's next chapter and its friend, who calls next (F 2026-12-03: the
+## card listed three side quests while chapter 2 is Kuba's padel, and Wiktor rang first). `body`
+## [pl, en] takes the chapter's number, the count, its title and its friend (%d/%d %s %s); `free` is
+## the words when no chapter is left (an old save).
+static func next_body(body: Array, free: Array, intro: Dictionary, jobs: Dictionary) -> Array:
+	var id := StoryArc.next_id(intro, jobs)
+	if id == "" or id == STAGE_KEY:
+		return free
+	var c := StoryArc.chapter(id)
+	var t: Array = c.get("title", ["", ""])
+	var f: Array = c.get("friend", ["", ""])
+	var n := StoryArc.number(id)
+	var of := StoryArc.ids().size()
+	return [str(body[0]) % [n, of, t[0], f[0]], str(body[1]) % [n, of, t[1], f[1]]]
 
 
 ## The badges of this run, [Polish, English] names.

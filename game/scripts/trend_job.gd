@@ -50,6 +50,13 @@ const StoryArc := preload("res://scripts/story_arc.gd")
 ## chapter, Kuba's call comes this many seconds of play into a session, or after the run that
 ## finished the chapter before it (the opening), instead of DESKI_FIRST.
 const NEXT_AT := Vector2(25.0, 40.0)
+## F 2026-12-03 ("after the kebab quest Wiktor is calling, the calling should be with the next main
+## quests"): once the chapter before padel ends, Kuba's call goes before every other call
+## (`story_first`) for at most this many seconds of play on the ground.
+const STORY_HOLD := 240.0
+## Kuba's call refused for now (the player by the deck, not free) tries again this soon while it is
+## owed first; before, the refusal burned the whole DESKI_COOL (20 minutes without Kuba).
+const DESKI_RETRY := 20.0
 
 ## Wiralek's pink (not the kebab's orange, not the passengers' teal).
 const COLOUR := Color("#ff7ac8")
@@ -277,6 +284,11 @@ var _world: Node3D
 var player_pos := Vector3.ZERO
 ## When the DESKA call may ring next (_played seconds).
 var _deski_at := DESKI_FIRST
+## Seconds of play on the ground Kuba's call still goes first (`story_first`), 0: not owed.
+var _story_left := 0.0
+## Story chapters done when last looked (`other_ended` tells a chapter just finished from any run's
+## end); -1 before the join.
+var _story_seen := -1
 ## The coffee run (coffee_run.gd, order kind "kawa"): when Zuzia calls next (s of play), the car
 ## left at the ROWERILO dock while the player rides, the world it stands in, the joke's clock.
 var _kawa_at := CoffeeRun.FIRST
@@ -376,18 +388,45 @@ func install(ctx: GameCtx) -> bool:
 ## two never run at once (jobs.gd `trend`).
 func joined(ctx: GameCtx) -> void:
 	ctx.jobs.trend = self
+	_story_seen = _chapters_done()
 	_padel_soon()
 
 
 ## Another activity's run ended: when it finished the chapter before padel, Kuba rings soon.
 func other_ended(_a: Node) -> void:
+	var n := _chapters_done()
+	if _story_seen >= 0 and n > _story_seen and not padel_held and _padel_next():
+		_story_left = STORY_HOLD
+		_log("the chapter before padel is done: Kuba's call goes first")
+	_story_seen = n
 	_padel_soon()
+
+
+## Kuba's call is the first call owed after the chapter before padel (the director's `my_turn`): idle,
+## padel still the story's next chapter, inside the deck's hours (outside them nobody is held), and
+## not after STORY_HOLD s on the ground or once Kuba has rung.
+func story_first() -> bool:
+	if _story_left <= 0.0 or phase != Phase.IDLE or padel_held or not _padel_next():
+		return false
+	if life == null:
+		return true
+	var h: float = life.hour_now()
+	return h >= DESKI_HOURS[0] and h < DESKI_HOURS[1]
+
+
+## Padel is the story's next chapter on this save.
+func _padel_next() -> bool:
+	return wallet != null and "intro" in wallet and StoryArc.next_id(wallet.intro, wallet.jobs) == "padel"
+
+
+func _chapters_done() -> int:
+	return StoryArc.done_count(wallet.intro, wallet.jobs) if wallet != null and "intro" in wallet else 0
 
 
 ## Padel is the story's next chapter (story_arc.gd `next_id`): its call comes NEXT_AT s from now,
 ## unless it is already sooner.
 func _padel_soon() -> void:
-	if padel_held or wallet == null or not ("intro" in wallet) or StoryArc.next_id(wallet.intro, wallet.jobs) != "padel":
+	if padel_held or not _padel_next():
 		return
 	_deski_at = minf(_deski_at, _played + randf_range(NEXT_AT.x, NEXT_AT.y))
 
@@ -524,6 +563,8 @@ func _idle_tick(dt: float) -> void:
 	if _withdrawn:
 		_withdrawn = false
 		return
+	if _story_left > 0.0 and not (vehicle.is_valid() and bool(vehicle.call()[2])):
+		_story_left -= dt  # the cap counts on the ground: in the air nobody rings anyway
 	if int(_played * 2.0) != int((_played - dt) * 2.0):
 		_look()
 
@@ -551,7 +592,9 @@ func _look() -> void:
 	# The message director's call spacing and quiet time, and TD-3's variety (the director's `my_turn`).
 	var calls_ok: bool = not hold_calls(mission_on, _played, _call_rest, bool(call_waiting.call())) \
 			and _call_gate() and bool(my_turn.call())
-	if calls_ok and not dz_done and not dz_off and van_out(hour) and _played >= _dz_at:
+	# Kuba's chapter call is owed first: Wiralek's own side calls (DŻEMINI, the coffee run) wait too.
+	var kuba_first := story_first()
+	if calls_ok and not kuba_first and not dz_done and not dz_off and van_out(hour) and _played >= _dz_at:
 		_dz_at = _played + DZ_COOL
 		if offer_dzemini():
 			return
@@ -561,13 +604,13 @@ func _look() -> void:
 			_cool[-1] = _played + SLOT_COOL
 			if offer_drop():
 				return
-	if calls_ok and not story_closed_now("kawa") and hour >= CoffeeRun.HOURS[0] and hour < CoffeeRun.HOURS[1] and _played >= _kawa_at \
+	if calls_ok and not kuba_first and not story_closed_now("kawa") and hour >= CoffeeRun.HOURS[0] and hour < CoffeeRun.HOURS[1] and _played >= _kawa_at \
 			and p.distance_to(CoffeeRun.DOCK) <= KAWA_CALL_R:
 		_kawa_at = _played + CoffeeRun.COOL
 		if offer_kawa_call():
 			return
 	if calls_ok and not padel_held and not story_closed_now("padel") and hour >= DESKI_HOURS[0] and hour < DESKI_HOURS[1] and _played >= _deski_at:
-		_deski_at = _played + DESKI_COOL
+		_deski_at = _played + (DESKI_RETRY if kuba_first else DESKI_COOL)  # a call that rings sets DESKI_COOL itself
 		if offer_deski_call():
 			return
 	if crowds != null and crowds.by_id.has(Crowds.PADEL_ID) and int(Crowds.padel_queue(hour, life.weekday_now())[0]) >= CZ_MIN_QUEUE:
@@ -756,6 +799,7 @@ func offer_deski_call(force := false) -> bool:
 		# from idle only).
 		_end(0.0)
 	ring()
+	_story_left = 0.0  # Kuba has rung: the others may follow
 	if log_on:
 		print("trend job: DESKA call ringing from %s, %.0f m away" % [who, dist])
 	return true
