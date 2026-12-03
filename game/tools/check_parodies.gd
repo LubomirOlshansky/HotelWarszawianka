@@ -39,7 +39,7 @@ const OLD_LONG := ["Zamówienie dla pana Krzysztofa z Powiśla. W uwagach: „du
 		"Powiśle, kamienica bez windy. Klientka prosi: „tylko nie trąbić, sąsiedzi”."]
 ## The dialogue groups the parodies speak or show.
 const GROUPS := ["rechotka", "easter_rechotka", "pedzik", "lezak", "easter_lezak", "kebab_vendor", "kebab_order", "signs",
-		"column_posters", "mrozulo_review", "mrozulo_owner", "office"]
+		"column_posters", "mrozulo_review", "mrozulo_owner", "office", "taxi_rank"]
 
 
 ## Flat ground; a roof over the synthetic facade's box (z < -5 round x 0) for the wall test.

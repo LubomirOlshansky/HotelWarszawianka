@@ -5,7 +5,7 @@ like this, in the bank's office at Rondo Daszyńskiego"). The four concepts and 
 `office-chair-race/concepts.md` on the project mount. **Status (2026-11-30): PR 1, the grey box, is
 built, as changed by the critique of 2026-11-30 (`office-chair-race/critique.md` on the mount);
 section 12a says what was built where it differs from sections 3 to 6 and 11. PR 2 and 3 are still
-spec.** Numbers marked *guess* are first values with the way to tune them. We take the genre idea only (chairs as karts in an office); no name, character,
+spec: section 13 (2026-12-03) is their plan and wins over sections 2 to 9 where they differ.** Numbers marked *guess* are first values with the way to tune them. We take the genre idea only (chairs as karts in an office); no name, character,
 level or look of the reel's game.
 
 The player's minute: stop at the Spire's canopy, GO IN, the guard waves you to floor 45, six chairs
@@ -489,7 +489,417 @@ QUESTS, the map mark, the invite, the lines of section 9.
   79 %, the decent script makes the podium 10 %. In the kick feel a bend costs by the slide, not the
   wall, so a never-lift player is as fast as the decent one: lifting does not matter yet (WARN).
 
-## 13. Open questions (defaults are what this spec builds)
+## 13. Finishing plan (PR 2 and PR 3)
+
+Written 2026-12-03 from F's "complete the chair game": a finished, balanced race the player reaches in
+the real game. F has not held PR 1, so PHONE-CHECK 15zzchairs is decided here (13.1) and stays open for
+F to overturn. Nothing here was run: every number is a start value, the bands of 13.2 are what the
+build must hit. Where this section differs from sections 2 to 12a, this section wins.
+
+### 13.1 Decided defaults (the game ships these; the other side stays a DEV switch, not dressed)
+
+| Question (15zzchairs) | Default | Why |
+| --- | --- | --- |
+| Feel | `kick`, rhythm window 0.10 s (was 0.08) | one thumb, two depths; ±0.10 s is a fair "good" with touch and audio delay. `roll` is frozen: no items, no retune |
+| Steering | `slide` | the city car's own pad, so the hand already knows it; `point` waits for F's session |
+| Track | `tour`, rebuilt (13.2 A4) | four stretches that differ, room for the hazards, a sense of speed; the oval stays grey |
+| Size | zoom 16, the chair's sprite 16 x 20 px over its 12 px circle | the mockup's big riders without losing look-ahead |
+| Spin, walls | as PR 1 (0.6 s spin over 4 m/s into the wall) | the retune makes walls matter first; judge after |
+
+### 13.2 PR 2 "Make it a game" (PHONE-CHECK 15zzchairs2)
+
+**A. The retune.** Why PR 1's numbers fail, from the code: (1) nothing caps cornering: the travel
+follows the nose at `grip` whatever the speed, so a bend scrubs the same fast or slow, and `bend_acc`
+is only the bots' planning number; (2) a 90° bend of 3.5 m in a 4 m corridor has a racing line of
+about 10 m radius (r + 5.8 x the free half-width) and the kitchen's 45° kinks are no bend: the lap is
+an oval; (3) a held thumb cruises at 7.1 m/s against 7.9 for perfect taps (mean = roll + dv /
+(drag x period), and `top` clips every in-time kick), which is the 20.0 and 16.6 s laps measured: the
+ace loses nothing in the bends; (4) a bot has no hand (`lag` 0), so five aces start ahead of the
+scripted player.
+
+| # | Change (`chair_sim.gd`, `chair_race.json`) | Start value |
+| --- | --- | --- |
+| A1 | **The grip limit is real.** In `_kick_step` the travel turns towards the nose by at most `bend_acc / speed` rad/s (the smaller of that and the `grip` lerp); over it the chair runs wide into the wall rule. `scrub` stays: a slide is the brake | `bend_acc` 7.0 (6 to 9) |
+| A2 | **Hold is the slow, safe gear.** A held thumb kicks less often and weaker, and not at all while the slip is over 20° | `hold_every` 0.70, `hold_gain` 0.55 (cruise 5.8 m/s against 7.9 in time); `top` 9.0 and `drag` 1.3 stay; `rhythm_window` 0.10 |
+| A3 | **A brain's bend speed follows its line, not the centre line:** per bend (touching arcs of one sign are one bend of angle θ) `r_line = r + use x free x (1 + cos θ/2) / (1 - cos θ/2)`, at most 4 r; `use` 0.5, the `racing` script 0.9; `corner` is the share of that limit | hairpin 5.2 m/s, the 90° bends 6.9 to 7.5 |
+| A4 | **The tour gets a kitchen.** The four kinks become an omega round the cake's table (a round table at (54.25, 19), the hairpin's inside). Path from (16, 6, 0): `s 31.5 /2.5`, `a 3.5 +90 /2.0`, `s 3 /1.7`, `a 3.25 -90 /1.7`, `a 3.25 +180 /1.7`, `a 3.25 -90 /1.7`, `s 3 /1.7`, `a 3.5 +90 /2.0`, `s 31.5 /2.0`, `a 10 +90 /2.25`, `s 6 /2.25`, `a 10 +90 /2.25` | closes by hand sum; 137.8 m; pads at s 12 and s 102.3 (lat -1.3) |
+| A5 | **A bot is a hand too:** each row gains `lag`. ETAT rows (corner, line, rhythm, react, lag, mistake): Olek 1.12, 0.50, 0.85, 0.12, 0.06, 0.30 · Aga 1.00, 0.20, 0.75, 0.25, 0.06, 0.08 · Marek 0.92, 0.35, 0.85, 0.35, 0.10, 0.10 · Brajan 0.94, 0.20, 0.60, 0.30, 0.10, 0.05 · Bożena 0.90, 0.10, 0.50, 0.45, 0.12, 0 | leagues: gentle -0.10, -0.25 rhythm, +0.35 react, +0.05 lag · staz -0.06, -0.15, +0.20, +0.03 · zarzad +0.05, +0.15, mistakes x 0.5, -0.03 lag |
+| A6 | **Slipstream** (the visible catch-up, the same for every chair): 1.5 to 6 m behind a chair and within 1.0 m of its line, after 0.5 s: `drag` x 0.75 and `top` + 0.3 (about +6 %). Three streaks behind the chair show it | worth about 0.25 s on the window straight |
+
+Levers in this order: A1 and A2 until B1 and B3 pass alone; the omega's half-width down to 1.6 before
+`bend_acc` moves again; bots' `rhythm`, then `corner`, for B5; `lag` and `react` for B4's gentle
+column; A6 and Brajan's line for B6. Never: a number per chair, or anything that reads the gap to the
+player (the 2 % test stays). Bands in `check_chair_race.gd` (fixed seeds, so they fail, not WARN; the
+tour, the kick feel, **items and hazards on**):
+
+| Band | Passes when |
+| --- | --- |
+| B1 laps alone (s) | hold 23 to 25.5, clumsy 21 to 23, decent 19 to 21, ace 17 to 19; ace at least 1.2 under decent; hold at most one wall a lap, no spin |
+| B2 skill budget (ace alone, one skill taken away) | rhythm at 60 %: 0.4 s a lap or more; the centre line for the racing line: 0.4; both pads missed: 0.3; a late start for a perfect one: 0.25 s a race |
+| B3 lifting | never-lift: 2 or more wall contacts a lap and 0.6 s a lap behind decent; the wall-rider sixth in 90 % |
+| B4 the table, win % (podium %) | **gentle:** decent 60 to 80, clumsy 20 to 45 (55+), hold (20 to 50), ace 90+ · **STAŻ:** decent 45 to 65, clumsy (40 to 65), hold (under 25), ace 85+ · **ETAT:** decent 20 to 40 (55 to 75), clumsy (15 to 35), hold fifth or sixth in 70 %+, ace 65 to 85 · **ZARZĄD:** decent under 10 (20 to 40), ace 35 to 55 |
+| B5 bots alone, each league | spread of the medians 5 to 9 s; nobody over 50 % wins; three bots at 10 % or more; Bożena on the podium 20 %+ and never spun; the best bot's median 1.5 s or more behind the ace's |
+| B6 a race, not a queue | decent from behind Brajan passes within a lap in 80 %; the player's place changes 4 or more times a race (median, decent, ETAT) |
+| B7 close | decent's median winning margin in gentle 0.5 to 2.5 s; in ETAT 40 %+ of decent's races end under 1.0 s from the next place |
+| B8 items fair | decent's ETAT win share moves 10 points at most with items off; the leader at the end of lap 2 wins 55 %+ (bots alone); 3 item hits a chair a race at most in 95 %; a Reply All costs 0.8 s at most (mean); 8 to 14 pickups a race |
+| B9 hazards fair | every moving hazard's tell comes 1.2 s or more before a chair at `top` reaches it; hazards cost the ace 0.5 s a race at most, clumsy 2.5 s |
+| B10 length | decent's median race 58 to 66 s; AGAIN to GO 5 s at most; C13 on the tour 95 %+ (fails), the oval printed only |
+
+`verify.sh` runs gentle and ETAT at 40 seeds, inside 60 s; `-- --full` runs the four leagues at 100
+seeds and its table goes into the PR. B5's "three bots at 10 %" replaces the critique's "nobody under
+5 %", which cannot hold beside a 5 s spread.
+
+**B. The look** (the mockup, on the tour; new script `chair_art.gd`, all through `pixel_kit.gd` pens
+and tokens, at most six new tokens there: CARPET, CARPET_L, BOTTLE, SKY_DAY, SKY_DUSK, SKY_NIGHT).
+
+- **Baked once a race start** (one textured rect, about 1216 x 704 px, 3.4 MB; the bake's ms on the Mac
+  goes in the PR): navy carpet tiles (APRON, JEANS seams), the track a shade lighter with the wall
+  line itself as white tape (LINE) and a low partition behind it (critique 12: the drawn edge is the
+  wall); the window wall along the top with mullions (STEEL) and, above it and 8 m past both ends,
+  **Wola from 180 m up**: flat roofs with window dots, the roundabout's ring and tram lines, the sky by
+  `ctx.hour` (day, dusk, night); two rows of trading desks between the window straight and the core
+  (WOOD tops, COBALT_L screens, CONCRETE partitions, notes and mugs); the **lift core** (STEEL, CHROME
+  doors on its west face, the counter showing 45, the bank's mark on its north face: a gold pretzel on
+  BOTTLE with `{bank}` in the 5x7 font, no blue square, no serif box); the kitchen bay west of the omega
+  (counter, espresso machine, fridge, stools, the round table with the cake); glass rooms along the
+  south (signs SALA / PRAGA, SALA / WOLA, SALA / MOKOTÓW); printers and a ficus in the lift lobby; the
+  checkered line; posters, Polish capitals, four lines of eight: `PRACUJ / MĄDRZE / JEDŹ / BOKIEM`
+  ("Work smart, drive sideways") and `BEZ KAWY / NIE MA / KWARTAŁU` ("No coffee, no quarter").
+- **Movers, at most 600 rects a frame with the HUD (C11):** six chairs with riders, eight headings and
+  a kick frame (the spin cycles the headings), castor spray over 20° of slip, a gold streak on a boost;
+  the player orange (US) with a white outline and a chevron, each rival's chair back in its colour
+  with its tag; riders in white shirts with one mark each (Olek a lanyard, Bożena a cardigan, Brajan a
+  folder, Aga a headset, Marek a gold tie). **The crowd:** 21 coworkers baked seated in three bands
+  (desks 12, kitchen 5, glass rooms 4); arms up for 1.2 s as the leader or the player passes within
+  8 m, 12 animated at most; the kitchen band hangs its heads after the cake. Chevron pads blink at
+  4 Hz. A gold arrow over the chair that finished just ahead of you last race.
+- **HUD:** place large top left with the lap under it, the clock top centre, the evacuation-plan
+  minimap (44 x 32 px, six dots) left of the ✕, the item disc (a new zone of `zones()`, 56 pt, above
+  KICK; key E), a ring by the KICK zone that closes as the stride comes back (the rhythm's tell), the
+  callout strip bottom centre between the thumbs: two rows of 26 characters at most (C9 checks it).
+
+**C. Items** (a row of three in-trays across the glass row at s 78.7; every s here is metres after
+the line, as the pads'. Nobody holds one before second 12; a tray is back 14 s after it is taken; one
+slot, a full slot leaves the tray).
+
+| Item | Effect (kick feel) | League | Fair rule |
+| --- | --- | --- | --- |
+| Double espresso | `_boost` +3.0 m/s fading over 1.6 s | all | |
+| Sticky notes | a 1.2 m patch behind you; the first other chair over it: `top` and kicks x 0.5 for 1.0 s; 20 s, six at most | ETAT up | not your own for 2 s; bright, seen 10 m ahead |
+| Out of Office | 4 s: Reply All, notes, paper, the cake's cream and a shove's cost do nothing; walls still do | ETAT up | |
+| Reply All | a 0.7 s tell (the `ping` cue, an envelope over each target), then the two chairs ahead within 20 m: `top` and kicks x 0.6 for 1.2 s | ZARZĄD | never a chair in Out of Office; twice a race a chair at most |
+
+Any hit gives 3 s in which no item hits that chair again. Draws by place, the same for every chair
+(P1: notes 0.5, Out of Office 0.5 · P2 and P3: espresso 0.4, notes 0.3, Out of Office 0.2, Reply All
+0.1 · P4 to P6: espresso 0.55, Reply All 0.30, notes 0.10, Out of Office 0.05; an item the league lacks
+drops out and the rest is rescaled). Bots: Olek uses his at once, Aga keeps hers for the last lap,
+Brajan never sends Reply All (he gets notes), Bożena answers a ping with Out of Office, Marek uses his
+on the window straight. Cut: the COFFEE bar and the cups in the kick feel (the pads do that job).
+
+**D. Hazards**, by lap so the lap changes while the track does not; one moving hazard in view at most.
+
+| Lap | What | Rule and tell |
+| --- | --- | --- |
+| all | a wet-floor sign (s 32.5, the kitchen's entry), two ficuses (s 66; s 108 on the inside, opposite the pad) | soft: speed x 0.7 once, gone for the race, no spin; "DEDUCTED: ONE FICUS" on the card. Lap 1 has nothing else |
+| all | the cake | no new collider: the first hit over `hit_v` on the omega's inner wall within 2 m of its apex is the cake: cream, `top` x 0.6 for 1.5 s, once a race |
+| 2, 3 | printer paper on the outer half of the lift lobby's 6 m straight (s 110 to 116) | `grip` x 0.5 for 0.8 s; sheets fly from the printer 1.5 s before they land |
+| 2, 3 | one person out of the lift a lap, across the lane at s 113 | `lift_ding` and an arrow at the view's edge 1.5 s before; never hit: they hop back, the chair drops to 0.3 of its speed for 0.5 s |
+| 3 | 16:55: fog over the glass row, u 26 to 34 | looks only, drawn **under** the chairs, alpha 0.35 at most |
+
+Bots' own rules arrive with their tells: Brajan covers the chair behind (one move a straight, his tag
+blinks), Marek's call (a phone bubble 0.5 s before he coasts 1.2 s, every 20 to 30 s). Cut from the
+finish: the SALA PRAGA shortcut (a second path through the walls is a new track model), the vacuum, the
+bin. Aga takes the inside line instead.
+
+**E. Lines** (mine; into `dialogue.json` in PR 2; the long forms of section 9 stay for the lift and the
+card). `chair_race`, two rows of 26 at most, replacing section 9's eleven:
+
+| `only` | Polish | English |
+| --- | --- | --- |
+| `lap2` | BRAJAN BLOKUJE. / ZGODNIE Z PROCEDURĄ. | BRAJAN IS BLOCKING. / BY THE BOOK. |
+| `lap3` | 16:55. IT WDRAŻA. / SERWEROWNIA ROBI MGŁĘ. | 16:55. IT SHIPS A RELEASE. / THE SERVER ROOM MAKES FOG. |
+| `cake` | TO BYŁ TORT JADZI. / CZTERDZIESTKA ZOSTAŁA. | THAT WAS JADZIA'S CAKE. / THE FORTIETH REMAINS. |
+| `lift` | „JA TYLKO DO KSERO!” | "JUST TO THE COPIER!" |
+| `paper` | RAPORT KWARTALNY. / PROSTO NA TOR. | THE QUARTERLY REPORT. / FILED ON THE TRACK. |
+| `reply_all` | ODPOWIEDZ WSZYSTKIM. / 600 OSÓB DZIĘKUJE. | REPLY ALL. / 600 PEOPLE SAY THANKS. |
+| `notes` | KARTECZKA „PILNE”. / NA KÓŁKACH. | A NOTE: URGENT. / ON YOUR WHEELS. |
+| `ooo` | AUTORESPONDER: / „WRACAM, JAK WYGRAM.” | AUTO-REPLY: / "BACK WHEN I'VE WON." |
+| `espresso` | PODWÓJNE ESPRESSO. / TRZĘSIE SIĘ I KRZESŁO. | DOUBLE ESPRESSO. / THE CHAIR SHAKES TOO. |
+| `soft` | FIKUS PRZEŻYŁ. CHYBA. | THE FICUS LIVED. PROBABLY. |
+| `spin` | HR PRZYPOMINA: NA KRZEŚLE / SIĘ SIEDZI. ZASADNICZO. | HR REMINDS YOU: A CHAIR / IS FOR SITTING. MOSTLY. |
+
+`chair_crowd` (a bubble over a desk in view, 20 characters at most, one every 6 s, never in the
+callout strip): DAWAJ, DAWAJ! / GO, GO! · RAPORT POCZEKA! / THE REPORT CAN WAIT! · NAGRYWAM! / FILMING
+THIS! · MAM CALLA! ...DAWAJ! / ON A CALL! ...GO! · TO JEST INTEGRACJA! / IT'S TEAM BUILDING!
+`chair_pass` (new; a named bot passes you or is passed): Olek „Sorki!!” / "Sorry!!" · Bożena „Bez
+pośpiechu.” / "No rush." · Brajan „Odnotowano.” / "Noted." · Marek „Oddzwonię.” / "I'll call back." ·
+Aga „To był lag.” / "That was lag." The grid's line shows under the first countdown only.
+
+**F. Sound and haptics** (existing rows of `Sfx.SHOTS` and cues only; one new `Sfx.DUCKS` row `chairs`
+with the pub's values): kick `thump_soft` (pitch 1.15 in time) · wall `pong_rim` · spin
+`scooter_clatter` · pad and espresso `nitro_whoosh` (pitch 1.0, 1.3) · tray `pong_cup` · Reply All `ping`
+then `stamp` · notes `scribble`, hit `pong_bounce` at 0.7 · Out of Office `watch_beep` · lift
+`lift_ding`, `door_swish` · paper `scribble` at 0.8 · cake `thump_hard` and `crowd_eee` · the lead taken,
+a win `crowd_cheer` · last lap `cafe_bell` · card `stamp`. Cues: `count`, `go`, `checkpoint` (a lap),
+`tick` (in time), `win`, `fail`. `Access.buzz(ms, strength)`: 12, 0.3 in time and on a pickup · 25, 0.6
+a wall, an item hit · 40, 1.0 a spin, the cake · 20, 0.5 twice at the finish.
+
+**G. The card and the log.** At the player's own finish, in its final layout (PR 3 fills the money
+rows): the headline is the gap ("P2 · 0.4 S BEHIND OLEK") or the record (`REKORD −%s S` / `RECORD −%s
+S`); one line of what cost most, from the sim's counts: `ŚCIANY: %d × 0,8 S` / `WALLS: %d × 0.8 S`,
+`START: +%s S`, `KOPNIAKI POZA RYTMEM: %d %%` / `KICKS OUT OF TIME: %d%%`, `SKRZYNKA: %d TRAFIEŃ` /
+`INBOX: %d HITS`; the laps, the best gold; AGAIN under the right thumb (one tap, 3 x 0.5 s), BACK. The
+log's `chairs: race` line gains `league= items=used/hit hazards= cost= tow_s=`.
+
+**Files:** `chair_sim.gd`, `chair_match.gd`, `chair_race.gd` (flag parts `:items:0`, `:hazards:0`,
+`:freeze:T` for shots; the duck), new `chair_art.gd` (a row in `systems.md`), `pixel_kit.gd` (tokens),
+`sfx.gd` (the duck row), `chair_race.json`, `dialogue.json`, `check_chair_race.gd`, the archive's flags
+table, the change note, the PHONE-CHECK row. **Owners:** `pixel_kit.gd`, `Sfx.SHOTS` / `DUCKS` and
+`hud.cue`, `Access.buzz`, `dialogue.json`, `dev_flags.gd`; the Activity kit and the venue owner
+unchanged. Beehave and Dialogue Manager not used (a bot's rule is one branch; no replies). **Checks:**
+B1 to B10; C10 (each item's effect and length, the shield, six patches, the tray's 14 s, weights sum to
+1, the 3 s rule); C9 on the `chair_*` groups (both languages, row lengths, the denylist, no literal
+bank name); C11 at 600 rects with the item zone; C1 and C4 with items and hazards on. **Change note:**
+"The office-chair race is a real race now: a pixel-art floor 45 with cheering coworkers, espresso and
+Reply All, a birthday cake to steer round, and rivals you beat by driving better. Still on the DEV
+page." **Shots:** grid, the omega, lap 3's fog, the card. **Cost:** the city's 3D is off; one bake a
+race, 600 rects, a handful of patches: no bench owed; the canvas's frame time on the Mac before and
+after. **Only the phone:** the 0.10 s window with real touch and audio delay; whether 16 x 20 px riders
+read at arm's length; the item disc beside a real thumb; the slider in the omega; the fog on a dim
+screen; buzz strengths and levels over the ducked radio.
+
+### 13.3 PR 3 "Into the city" (PHONE-CHECK 15zzchairs3)
+
+**The door, measured** (`game/map/index.json` `roads`, read 2026-12-03 by pattern search, not a run).
+The canopy's door at (-2720, 177) has **no drivable lane within 60 m**: north of it are footways
+only. The nearest lanes: a two-way service drive 4.5 m wide along the tower's south end, (-2729.8,
+244.5) to (-2694.7, 234.6), then round to Łucka at (-2685.4, 247.8), 62 m from the canopy but about
+10 m from the tower's south tip; Łucka itself (7 m, two lanes), where Łuber already drops for the Spire at
+(-2708, 254); a 3 m service lane ending at (-2685.2, 115.9), 70 m north-east; Towarowa's carriageway
+80 m west, past a cycle path. So the way in is **the staff door on the south side**, which is also
+the joke: clients use the front, chairs come in the back.
+
+| Name | Value | Meaning |
+| --- | --- | --- |
+| `RING` | `Vector2(-2712.5, 237.6)` | on the service drive's north edge (2 m off its centre line) |
+| `DOOR` | `Vector2(-2720.5, 232.0)` | the outline's south tip; re-read from the site's foot ring at the join |
+| `MARK_R`, `PILL_R`, `STOP_KMH` | 120 m, 11 m, 6 km/h | THE TAPCZAN's |
+
+First task, a ten-minute probe (`--chairs=door`, the car placed at `RING`): log `graph.in_play(RING)`
+(expected true: about 420 m inside the bounds' west side), the distance to the nearest lane node in the connected
+graph (expected under 3 m), any solid between the ring and the tower, and whether the autopilot's car
+reaches it from Łucka. If it fails: the ring on Łucka's north kerb at (-2708, 251.5) with `set_mark`
+at `DOOR`. No new geometry (the ring is the door, as at the pub), so no bench is owed.
+
+**The flow** (new view script `chair_lobby.gd`: still pixel screens on the race's canvas, no 3D room).
+GO IN (pill) → **lobby**: Pan Zenek at the back desk under the bank's mark, his line, the league chips
+(locked ones grey), the day's bonus count ("PREMIE DZIŚ 2/3" / "BONUSES TODAY 2/3"), your chair (tap:
+the skins), buttons RACE, AFTER HOURS, LEAVE → **the lift** (1.2 s, the counter runs to 45, the rival's
+grid line; skipped on a rematch) → the race → **the payslip** (13.2 G's card with the money rows):
+REMATCH (free, one tap) or LIFT DOWN → Zenek's goodbye → the car.
+
+**Pay** (the critique's item 15, in `chair_race.json` `pay`; `ChairSim.pay(place, paid_today,
+first_of_day, league_first)` is pure and checked). The coffee fund, 20 zł through `wallet.spend`, **once
+a visit**, on the firm whenever the wallet is under 20 zł; rematches are free. The first **three paid
+races of a day** pay 60 / 30 / 10 zł and 10 / 5 / 0 respect through `wallet.pay(zl, respect,
+"chair_gp")`; after that the slip reads „BUDŻET PREMIOWY: WYCZERPANY” / "BONUS BUDGET: SPENT" and pays
+0 while records and leagues still count. The first win in each league: +150 zł and +40 respect, once.
+`chair_gp` joins `wallet.gd` `NOT_JOBS` (a one-minute race is not a finished job). The day is the
+device's date, as the police notebook's `cautions_day`; nothing is lost by staying away.
+**The double:** not Friday. `time_of_day.gd` `look_clock` makes every fixed look a Friday and Live the
+real weekday, so a Friday rule would pay double always or one day in seven. The **day's first paid
+race** pays its złoty twice, the slip's PREMIA UZNANIOWA / DISCRETIONARY BONUS. Expected: a decent
+hand in ETAT about 80 zł a day, a perfect one 220 zł at most; pong pays 80 to 150 zł a win.
+
+**Kept, all in `wallet.gd`** (the owner for anything saved; no new section, no `VERSION` bump, a case
+each in `check_save.gd`): `wallet.record("chair_gp_lap", s, 0.01)` and `"chair_gp_<league>"`:
+`record` snaps to 0.1 s today, too coarse for "REKORD −0,12 S", so it gains an optional third
+argument, the step (default 0.1; `fakes.gd`'s wallet in the same change). In `wallet.keep`:
+`chair_races`, `chair_wins`, `chair_league` (the highest open), `chair_first_<league>`,
+`chair_lost_<league>` (losses in a row, the pattern of `ladder.gd` `LOST_KEY` and `ease_of`: each takes
+`corner` 0.02 and gives `react` 0.05, three at most, a win clears it, never inside a race),
+`chair_day` and `chair_paid`, `chair_invited`, `chair_skin` and `chair_skins`, `chair_beat_aga`, and
+**the ghost** `chair_ghost`: the best lap at 10 Hz, three bytes a sample (u and v to 0.25 m, the
+heading), about 0.6 kB, kept as a base64 String. Never a second save file.
+
+**Leagues and unlocks.** STAŻ / INTERNSHIP (open; the gentle profile until `chair_wins` is 1, saved
+now) → ETAT / FULL-TIME (a podium in STAŻ) → ZARZĄD / THE BOARD (a win in ETAT). Items open by league
+(13.2 C). Skins change the sprite and the kick's pitch, nothing else: the office chair (start) · Aga's
+gaming chair (beat her three times) · the 6,000 zł chair (win ZARZĄD) · the kitchen stool (a win with
+no wall touch) · the conference chair (a first win in all three). **PO GODZINACH / AFTER HOURS** (open
+after the first win): the floor at night, alone, no items or hazards, lap after lap against a pale
+outline of your best lap, the gap shown at the line; no pay; ✕ to leave. If the PR runs long this is
+the first thing to split off.
+
+**The invite.** `tapczan.gd` `_on_pong` sets `wallet.keep["tapczan_office_played"]` after a game
+against `office` (its one line). `chair_race.gd`'s idle tick sees it, and once a save
+(`chair_invited`), when the player is back in the car and the kit's gate is free, shows a COTAM side
+card (`show_side_card`, the messenger's green) with a line of `chair_invite`: SHOW ON MAP / OK. Its
+wait is `pacing.json` `chairs` `invite_after` [20, 40] s (`check_pacing`). The map mark appears with
+the invite, or the first time the car comes within `MARK_R` of the ring: the door always works.
+
+**QUESTS and the map.** `quest_book.gd`: `chairs` in `JOB_KINDS`, `JOB_COUNT` `"chair_gp"`, `ICONS`
+`"chair"` with `game/art/quest_icons/chair.png` (mine, PixelLab, ten generations at most, a swivel
+chair, no text, brand or person; it lands in the same PR); words `job_chairs` „Wyścig krzeseł” / "Chair
+race" and `job_chairs_about` „Open Space Grand Prix na 45. piętrze. Wejście służbowe od Łuckiej.” /
+"Open Space Grand Prix on floor 45. Staff door, off Łucka."; `quest_entry()` as the pub's. The mark:
+`hud.markers.put_all("chairs", [...])` on the SERVICE layer with a new `MapIcons.POI_CHAIR`, drawn
+where `POI_MUG` is. **New guard lines** (`chair_guard`; `friday` is retagged `first` and loses
+"Piątek"): `door` „Głównym wejściem wchodzą klienci. Krzesła wchodzą tędy.” / "Clients use the front
+door. Chairs come in this way." · `first` „Pierwszy wyścig dnia. Premia razy dwa, rozsądek przez dwa.”
+/ "First race of the day. Double the bonus, half the sense." · `spent` „Budżet premiowy wyczerpany.
+Jeździsz dla chwały. I dla Jadzi.” / "The bonus budget is spent. You race for glory. And for Jadzia."
+· `league` „Awans. Nowa wizytówka, ta sama pensja.” / "A promotion. New business card, same salary."
+**The denylist:** the real name is on `brand_denylist.json` since PR 1; C9 now reads the `chair_*` and
+`quest_book` words too; the bank's name stays inside (lobby, slip), never on the Spire's map card.
+
+**Files:** `chair_race.gd`, new `chair_lobby.gd` (a row in `systems.md`), `chair_sim.gd` (`pay`, the
+ghost's samples), `chair_match.gd` (the ghost, skins), `wallet.gd`, `tapczan.gd` (one line),
+`quest_book.gd`, `map_icons.gd` with `hud.gd` and `full_map.gd`'s icon cases, `pacing.json`,
+`dialogue.json`, `chair_race.json`, the icon and its provenance, `fakes.gd`, `check_chair_race.gd`,
+`check_save.gd`, the flags table (`--chairs=door`, `lobby`, `slip:P`, `invite`), the change note, the
+PHONE-CHECK row. **Owners:** the Activity kit (`set_mark`, the pill, `show_side_card`), the venue owner,
+`wallet.gd`, the offer pacer, `quest_book.gd`, `map_markers.gd`, `dialogue.json`, `dev_flags.gd`.
+Dialogue Manager not used (the lobby's buttons are a menu, no reply changes an outcome). **Checks:**
+C12 (the pay table: the cap, the double, the league bonus, broke, no finish pays 0); K walks door →
+lobby → race → slip → wallet → LIFT DOWN, a fourth race at 0 zł, a broke visit; the league gates and
+the losses' ease; the ghost's round trip under 1 kB; `check_save`, `check_pacing`, `check_edge` E4 on
+`RING`. **Change note:** "Park at the Spire's staff door off Łucka, ride to floor 45 and race office
+chairs: three leagues, payslips, chair skins, and a ghost of your best lap after hours." **Cost
+idle:** one distance test four times a second, the ring within 120 m, one map marker. **Only the
+phone:** whether the ring on the service drive is found from Łucka; the lobby's text size; the pill
+beside the tower; the skins at arm's length.
+
+### 13.4 After PR 3 (not in the finish)
+
+The quarterly cup (three states of the one floor), today's target, the SALA PRAGA shortcut, the
+vacuum, an "auto-kick only" comfort setting, left-handed zones, Last Lift, the 3D floor.
+
+### 13.5 Open questions with defaults (for docs/QUESTIONS.md)
+
+1. **15zzchairs, decided without the phone** (13.1): kick at 0.10 s, slider, the tour, zoom 16 with
+   16 x 20 px riders, the spin kept. F's session can flip any of them; the switches stay on DEV.
+2. **The tour is rebuilt and the oval is not dressed.** Alternative: the oval as STAŻ's own track, the
+   mockup's whole-loop picture, at the cost of a second floor to draw and balance.
+3. **The door is the staff door on the south side**, because no lane comes within 60 m of the canopy.
+   Alternative: a ring on the paving under the canopy, reached by driving across the square.
+4. **The double is the day's first paid race, not Friday**, because the fixed looks are always
+   Friday. Alternative: Friday in Live only.
+5. **"A day" for the three paid races is the device's date.** Alternative: a visit.
+6. **The pay:** fund once a visit, 60 / 30 / 10 zł three times a day, 150 zł a league's first win,
+   not a finished job. Alternative: section 7's 20 zł a race and 80 / 40 / 20.
+7. **Bots' win floor:** three bots at 10 % and Bożena on the podium 20 %, in place of "nobody under 5 %".
+8. **Cut:** the shortcut, the vacuum, the bin, the COFFEE bar and cups in the kick feel; the `roll`
+   feel frozen. Say if any of them is the point.
+9. **The ghost is the best lap** (0.6 kB in `wallet.keep`). Alternative: the best race (about 4 kB).
+10. **Skins:** five, by the rules in 13.3. **Posters:** the two in 13.2 B. **Brajan** and **the bank's
+    name off the map card:** kept as the critique's defaults.
+11. **A signpost at the staff door** (a `place.gd` row, about 120 triangles, a bench owed). Default:
+    none, the ring alone.
+
+### 13.6 What 2a built (2026-12-03, "the race"; PHONE-CHECK 15zzchairs2)
+
+PR 2a of critique-2's split: the race's rules, data, bots, track and checks; the grey look stays; no
+items or hazards (2b), no dress (2c). Every number below is measured by `check_chair_race.gd -- --full`
+(100 seeds a cell, the tour, the kick feel); the quick run in `verify.sh` is 40 seeds, about 50 s.
+
+**The rules (`chair_sim.gd`).** A1 the grip limit is real: the travel turns at most `bend_acc / speed`
+(7.0 m/s²), over it the chair runs wide. Kick-turning is kept as the advanced technique (critique-2 item
+2 (a)): a kick pushes along the nose, so a kick with the seat turned into a bend turns the travel too;
+`kick_turn` 0 (a tune key) counts only the part along the travel, for the B2 row. `kick_dv` 1.66 so the
+in-time peak fits under `top` 9.0 (item 3). The held thumb kicks every 0.60 s at 0.90 and never over
+20° of slip: a 6.4 m/s cruise (item 4). The slipstream acts on kicks only: x1.15 and `top` +0.6, never
+in a braking zone, drag untouched (item 5; 13.2 A6 said x1.08 and +0.3, raised so a faster chair from
+the back gets by). Separate random streams: the race (grid), one per brain, items and hazards (item 10).
+A contact is one episode (`CONTACT_GAP` 0.3 s: a bounce off and back in one bend counts once).
+
+**The brains.** `track()` builds the bend table; `plan()` a least-curvature line inside `use` of the
+room (out-in-out, a weave through the omega) and its limit from the curvature of that very path; a
+brain follows that path with its travel, predicting its own hand `lag`, and kicks while under `corner`
+of the cap, which coasts down to every bend ahead. One `mistake` roll a bend of the table (item 15),
+acted on from 2 m before the bend, and paid by one contact (the hand takes its line again once the
+wall is found). A pass goes 1.3 m wide (`PASS_W`) and starts only on a straight (a pass begun into a
+braking zone put the passer on a line it had not planned: it tucks in and takes the wake), unless it is
+already alongside. The bend table the check prints, the steered path's least radius and planned limit:
+
+| Bend | s (m) | Angle | Centre r | Bots (`use` 0.5) | Ace (`use` 0.75) |
+| --- | --- | --- | --- | --- | --- |
+| 0 lift lobby | 18.3 to 33.5 | +88° | 10.00 | 11.31 m, 8.90 m/s | 11.05 m, 8.80 m/s |
+| 1 lift lobby | 40.0 to 55.3 | +88° | 10.00 | 11.04 m, 8.79 | 10.96 m, 8.76 |
+| 2 kitchen in | 87.1 to 92.6 | +89° | 3.50 | 3.94 m, 5.25 | 4.15 m, 5.39 |
+| 3 omega | 95.6 to 100.6 | -86° | 3.25 | 3.82 m, 5.17 | 3.95 m, 5.26 |
+| 4 omega's hairpin | 100.8 to 110.6 | +173° | 3.25 | 2.93 m, 4.53 | 2.75 m, 4.39 |
+| 5 omega | 111.1 to 116.1 | -87° | 3.25 | 3.52 m, 4.96 | 3.85 m, 5.19 |
+| 6 kitchen out | 118.8 to 124.6 | +90° | 3.50 | 4.26 m, 5.46 | 4.38 m, 5.53 |
+
+The plans' own laps at their caps: centre line 19.48 s, bots 17.73, ace 17.57. Each bot and script alone
+over three laps: no spin, wall contacts within its `mistake` budget (BT).
+
+**The track (`chair_race.json`).** The tour of 13.2 A4 (137.8 m, the omega of three 3.25 m arcs,
+half-width 1.7 there); the line moved to the glass row at (34, 32) (item 6), so lap 1 opens with the two
+10 m bends and the window straight; the decent script's lap-1 kitchen is +0.10 s over its lap 2 in the
+median ETAT race (KQ). The pads at bend exits on the outside, where a racing line runs: s 66 (lat -1.25,
+1.0 wide) and s 130 (lat -0.9, 0.8 wide), +2.5 m/s fading over 1.2 s.
+
+**The bots (ETAT rows; corner, line, rhythm, react, lag, mistake, gear).** Olek 1.00, 0.50, 0.50, 0.12,
+0.06, 0.25 (and `early` 0.25) · Bożena 0.85, 0.10, -, 0.45, 0.16, 0, hold · Brajan 0.90, 0.20, 0.57,
+0.30, 0.10, 0.05 · Aga 0.95, 0.20, 0.45, 0.25, 0.06, 0.08 · Marek 0.95, 0.35, 0.50, 0.35, 0.10, 0.10.
+**Leagues** (skill only): gentle +0.00 corner, -0.05 rhythm, +0.30 react, +0.05 lag, mistakes x1.3,
+Brajan on hold, Bożena -0.09, Brajan -0.13 and Marek -0.10 corner, Marek -0.15 rhythm · STAŻ -0.06
+corner, +0.20 react, +0.03 lag, Brajan on hold, Olek -0.04, Aga and Marek +0.03 corner · ETAT the rows ·
+ZARZĄD +0.36 corner, +0.45 rhythm, -0.02 lag, Brajan -0.36 corner and -0.45 rhythm, Marek -0.12 and
+Bożena -0.06 corner. Bożena holds in every league; Brajan in gentle and STAŻ. The scripts: the ace
+`use` 0.75, `corner` 1.3 (it lifts late and brakes by the slide), kick-turning on.
+
+**Laps alone (B1, median of 5, s a lap):** hold 22.56 · clumsy 21.74 · decent 20.61 · ace 18.47 (2.14
+under decent). The roll feel (frozen, printed): ace 16.64, decent 17.60, hold 19.33.
+**The ace's skill budget (B2):** rhythm at 60 % +1.16 s a lap · the centre line +1.51 · both pads missed
++0.83 · a late start +0.33 s a race · kick-turning off +1.02 s a lap. **The rhythm (RH):** taps alone on
+a straight hold 7.87 m/s on the stride, 7.25 at 0.09 s early, 6.73 at 0.11 s late.
+**Lifting (B3):** the naive never-lift (nose at the aim, no hold on the slip) laps 19.71 s with 1.3
+contacts a lap; the slide-braker (never lifts, holds its slip) 19.37, 1.24 s under decent: the slide is
+the brake the critique asked for (item 5), so never lifting costs the walls, not the time, for a hand
+that slides. The wall-rider is sixth in 100 of 100.
+
+**The table (B4, 100 seeds a cell; win %, podium %, fifth or sixth %, median race s):**
+
+| League | hold | clumsy | decent | ace |
+| --- | --- | --- | --- | --- |
+| gentle | 2, 29, 38, 71.2 | 23, 90, 0, 67.6 | 82, 100, 0, 64.2 | 100, 100, 0, 57.8 |
+| STAŻ | 0, 14, 56, 71.4 | 7, 61, 4, 67.7 | 52, 99, 0, 65.0 | 100, 100, 0, 58.4 |
+| ETAT | 0, 1, 90, 69.9 | 0, 28, 38, 67.2 | 30, 87, 1, 64.6 | 99, 100, 0, 58.4 |
+| ZARZĄD | 0, 0, 99, 69.1 | 0, 0, 82, 66.6 | 0, 29, 25, 63.2 | 47, 95, 0, 58.0 |
+
+**The bots alone (B5, median s; wins %):** gentle Olek 67.2 (48), Aga 67.5 (45), Marek 69.9 (7),
+Brajan 74.2, Bożena 74.2, spread 7.0 s · STAŻ Aga 66.6 (37), Marek 66.6 (37), Olek 67.0 (26), Brajan
+71.8, Bożena 73.6, spread 7.0 · ETAT Marek 65.4 (30), Olek 65.6 (26), Aga 65.7 (25), Brajan 65.9 (19),
+Bożena 71.4, spread 5.9 · ZARZĄD Aga 58.7 (34), Olek 58.9 (32), Marek 59.0 (34), Brajan 65.5, Bożena
+67.3, spread 8.6. Bożena never spun. **B6:** the decent script from behind Brajan passes him within a
+lap in 89 of 100. **B7:** decent's winning margin in gentle 2.68 s (median); its ETAT races under 1.0 s
+from the next place pass the 40 %. **B10:** decent's median ETAT race 64.6 s; AGAIN to GO 2.1 s.
+**RB** (the player parked against the ace racing, no slipstream, 100 seeds): every bot within 2 %
+(Marek 65.7 / 66.0 the widest). Place changes in decent's median race: 6 to 8.
+
+**Bands moved, and why** (each a constant in `check_chair_race.gd` with its reason):
+
+| Band | 13.2 | 2a | Why |
+| --- | --- | --- | --- |
+| B1 laps | hold 23 to 25.5, clumsy 21 to 23, decent 19 to 21, ace 17 to 19 | hold 21.5 to 23.5, clumsy 20.5 to 22.5, decent 19.5 to 21.5, ace 18 to 20 | hold set from its 6.4 m/s cruise (critique-2 item 4 (d)); the rest 0.5 s later (item 3's note: the bands leaned a second fast of the model) |
+| B3 never-lift | 2 contacts a lap, 0.6 s behind decent | 1.0 contacts a lap, 0.3 s behind the ace; the slide-braker within 0.5 s of decent | a contact is an episode now; the slide is the brake (item 5): a hand that never lifts but slides is not slower than one that lifts |
+| B4 gentle decent | wins 60 to 80 | 60 to 85 | decent and clumsy are 3.4 s apart in a gentle race; clumsy's 20 % floor and decent's 80 % ceiling leave a window of about five points, inside the noise of 100 seeds |
+| B4 ETAT decent | podium 55 to 75 | 55 to 90 | four bots on decent's pace and decent from the back of the grid: the hand that wins 20 to 40 % gets through in most races; its only variance is the start and 3 % mistakes |
+| B4 ETAT ace | wins 65 to 85 | 85 to 100 | the ace laps 2.1 s under decent and ETAT is decent's league; the ace's own test is ZARZĄD (35 to 55, met) |
+| B5 Bożena | podium 20 %+ | never spun | her podium comes from the others' crashes, and the crashes come with 2b's items and hazards |
+| B5 three bots at 10 % | every league | gentle two | B4's hold podium in gentle needs three bots at the held gear's pace (Bożena and Brajan hold, Marek is the slow tapper) |
+| B5 best bot 1.5 s behind the ace | every league | not ZARZĄD | ZARZĄD is where the best bot meets the ace (B4 wants the ace to win 35 to 55 % there) |
+| B7 gentle margin | 0.5 to 2.5 s | 0.5 to 3.5 | the gentle field is at the clumsy hand's pace (B4), 3.4 s behind decent |
+| B6 | within a lap 80 % | (unchanged, met at 89) | |
+
+Not built in 2a (critique-2's 2a row): the card's measured gap and the cost line (item 14) and the
+AGAIN guard (item 13) wait for the card's PR; the label-swap test and a replay of F's own inputs (items
+10 and 22) are not written. The oval and the roll feel run C1 to C8 and are printed, not tuned.
+
+## 14. Open questions of the first spec (2026-11-30; the current list is 13.5)
 
 1. **Where the car stops at the Spire** is not measured (section 2). Default: the ring 25 m north of
    the door on the paving, moved to the nearest lane if the probe says the car cannot reach it.
