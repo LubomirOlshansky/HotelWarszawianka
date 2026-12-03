@@ -1122,12 +1122,16 @@ def floors(out, meta):
     for y in range(32):
         for x in range(32):
             g = x % 16 == 0 or y % 16 == 0
-            sh.px[y][x] = K["GROUT"] if g else (K["TILE"] if ((x // 16) + (y // 16)) % 2 == 0 else mix(K["TILE"], K["GROUT"], 0.3))
+            t = mix(K["TILE"], hexc("#8a8478"), 0.35)
+            sh.px[y][x] = mix(t, INK, 0.25) if g else (t if ((x // 16) + (y // 16)) % 2 == 0 else mix(t, INK, 0.08))
     sh.save(os.path.join(out, "tiles.png"))
     sh = Sheet(32, 32)
     for y in range(32):
         for x in range(32):
-            sh.px[y][x] = mix(hexc("#5a6470"), INK, 0.1) if (x % 32 == 0 or y % 16 == 0) else hexc("#5a6470")
+            # Pale oak boards, a seam every 8 rows, the joints staggered.
+            base = hexc("#a88a64") if (y // 8) % 2 == 0 else hexc("#a2845e")
+            seam = y % 8 == 0 or (x + (y // 8) * 11) % 32 == 0
+            sh.px[y][x] = mix(base, INK, 0.25) if seam else base
     sh.save(os.path.join(out, "room.png"))
 
 

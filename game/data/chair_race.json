@@ -45,7 +45,7 @@
 		"poster_2": ["BEZ KAWY\nNIE MA KWARTAŁU", "NO COFFEE,\nNO QUARTER"],
 		"plate_1": ["PRACUJ CIĘŻKO", "WORK HARD"],
 		"plate_2": ["DRIFTUJ CIĘŻEJ", "DRIFT HARDER"],
-		"ord": [".|.|.|.|.|.", "ST|ND|RD|TH|TH|TH"],
+		"ord": [". . . . . .", "ST ND RD TH TH TH"],
 		"sala_praga": ["SALA PRAGA", "PRAGA ROOM"],
 		"sala_wola": ["SALA WOLA", "WOLA ROOM"],
 		"sala_mokotow": ["SALA MOKOTÓW", "MOKOTÓW ROOM"],
@@ -123,13 +123,12 @@
 			},
 			"dress": [
 				["desk", 20.0, 10.4, "s"], ["desk", 23.4, 10.4, "s"], ["desk", 26.8, 10.4, "s"], ["desk", 30.2, 10.4, "s"], ["desk", 33.6, 10.4, "s"], ["desk", 37.0, 10.4, "s"],
-				["desk", 20.0, 12.0, "n"], ["desk", 23.4, 12.0, "n"], ["desk", 26.8, 12.0, "n"], ["desk", 30.2, 12.0, "n"], ["desk", 33.6, 12.0, "n"], ["desk", 37.0, 12.0, "n"],
 				["lifts", 9.0, 19.0], ["printer", 10.6, 21.6], ["printer", 13.0, 21.6], ["cooler", 17.5, 21.5], ["ficus", 16.0, 27.5], ["plant", 9.2, 23.2],
 				["floor", 40.3, 9.6, 8.6, 14.6], ["kitchen", 40.5, 13.0], ["bar", 43.9, 21.4], ["stool", 42.2, 15.8], ["stool", 44.2, 15.8], ["stool", 46.2, 15.8], ["stool", 42.6, 21.0], ["stool", 45.2, 21.0], ["sofa", 44.5, 27.2], ["plant", 47.8, 24.0],
 				["table", 54.25, 19.0],
 				["room", 13.0, 35.4, 10.0, 7.4, "sala_praga", 1], ["room", 24.0, 35.4, 10.0, 7.4, "sala_wola", 2], ["room", 35.0, 35.4, 10.0, 7.4, "sala_mokotow", 1],
 				["plant", 11.0, 39.0], ["plant", 47.0, 39.0], ["ficus", 51.0, 37.5],
-				["plant", 13.0, 2.6], ["plant", 25.0, 2.6], ["plant", 37.0, 2.6], ["plant", 2.2, 22.0]
+				["plant", 13.0, 2.6], ["plant", 25.0, 2.6], ["plant", 37.0, 2.6], ["plant", 2.2, 22.0], ["desk", 16.0, 2.4, "s"], ["desk", 21.0, 2.4, "s"], ["desk", 39.0, 2.4, "s"], ["desk", 44.0, 2.4, "s"], ["desk", 13.2, 26.0, "s"], ["desk", 13.2, 27.6, "n"], ["desk", 8.2, 38.4, "s"], ["desk", 52.0, 38.4, "s"], ["desk", 54.2, 36.6, "n"], ["printer", 5.6, 37.2], ["cooler", 49.4, 37.6]
 			]
 		},
 		"oval": {

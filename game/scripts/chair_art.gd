@@ -59,7 +59,7 @@ const SKY_M := 7.5
 const SOUTH_M := 2.0
 ## The window wall's height (m of height) and the lift core's.
 const WALL_M := 6.0
-const CORE_M := 3.6
+const CORE_M := 3.0
 ## A rider's cell and pivot (the wheel hub) and a coworker's (the waist), in sheet px.
 const RW := 56
 const RH := 68
@@ -516,11 +516,13 @@ func _core(r: Rect2, words: Callable, night: bool) -> void:
 	# machine room.
 	var rw := b.x - a.x
 	var rh := b.y - a.y
-	p.rect(a.x, a.y - ch, rw, rh, Kit.CONCRETE_D)
+	p.rect(a.x, a.y - ch, rw, rh, Kit.SLATE_L)
 	for gx in range(int(a.x) + 40, int(b.x) - 4, 40):
-		p.rect(gx, a.y - ch + 4, 1, rh - 8, Kit.CONCRETE_D.darkened(0.12))
+		p.rect(gx, a.y - ch + 4, 1, rh - 8, Kit.SLATE_D)
 	for gy in range(int(a.y - ch) + 30, int(b.y - ch) - 4, 30):
-		p.rect(a.x + 4, gy, rw - 8, 1, Kit.CONCRETE_D.darkened(0.12))
+		p.rect(a.x + 4, gy, rw - 8, 1, Kit.SLATE_D)
+	# A cable tray and two rooftop units catch the window light.
+	p.rect(a.x + 12, a.y - ch + rh - 26, rw - 24, 3, Kit.STEEL_D)
 	p.rect(a.x, a.y - ch, rw, 3, Kit.CONCRETE)
 	p.rect(a.x, a.y - ch, 3, rh, Kit.CONCRETE)
 	p.rect(a.x, a.y - ch, rw, 1, Kit.CHROME)

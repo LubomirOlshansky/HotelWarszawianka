@@ -1469,11 +1469,15 @@ func _draw_tags() -> void:
 			var tw := Kit.text_w(t) + 5.0
 			var r := Rect2(roundf(top.x - tw * 0.5), roundf(top.y - 10), tw, 9)
 			var hit := false
-			if i != near:
-				for o in taken:
-					if o.intersects(r):
-						hit = true
-						break
+			for o in taken:
+				if o.intersects(r):
+					hit = true
+					break
+			if hit and i == near:
+				# The nearest rival's tag always shows: lifted over what it would cover.
+				r.position.y -= 11.0
+				top.y -= 11.0
+				hit = false
 			if hit:
 				continue
 			p.rect(r.position.x, r.position.y, r.size.x, r.size.y, Color(Kit.INK, 0.85))
@@ -1657,7 +1661,7 @@ func _draw_hud() -> void:
 	var safe := _safe_canvas()
 	var x := safe.x + 6.0
 	var place := sim.place_of(0)
-	var ords := _w("ord").split("|")
+	var ords := _w("ord").split(" ")
 	var num := str(place)
 	var suf := ords[clampi(place - 1, 0, ords.size() - 1)] if ords.size() > 0 else ""
 	var col := Kit.GOLD if place == 1 else Kit.LINE
