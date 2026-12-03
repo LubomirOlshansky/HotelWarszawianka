@@ -11,83 +11,253 @@ extends "res://scripts/landmarks/churches.gd"
 
 # --- MDM (the landmarks loop, street furniture) --------------------------------------------------
 
-## Marszałkowska Dzielnica Mieszkaniowa: the tall blocks round Plac Konstytucji (MDM_SQUARE,
-## within MDM_SQUARE_R) and along Marszałkowska to Plac Zbawiciela (within MDM_REACH of the
-## axis), kept as LoD2 draws them but in their pale sandstone with tall windows between piers
-## and grey sheet roofs; one card for the lot. The square's candelabras are map_builder's.
+## The square, its connected returns and the paired Marszałkowska wings. The keys are the
+## first OSM vertex of each surveyed outline. The values give the block, eave and roof colour.
 const MDM_SQUARE := Vector2(-533.8, 1282.4)
 const MDM_SOUTH := Vector2(-413.9, 1565.2)
-const MDM_SQUARE_R := 95.0
-const MDM_REACH := 60.0
+const MDM_A := Vector2(0.349, 0.937)
+const MDM_CANDELABRAS := [Vector2(-542.10, 1357.49), Vector2(-511.55, 1346.17), Vector2(-480.42, 1334.89)]
 const MDM_STONE := Color("#e6dfcc")
 const MDM_ROOF := Color("#7f7b74")
+const MDM_SLATE := Color("#63646a")
+const MDM_SILVER_ROOF := Color("#969797")
+const MDM_RED_ROOF := Color("#7d3b36")
+const MDM_COPPER := Color("#5f8f7d")
+const MDM_BLOCKS := {
+	Vector2(-617.9, 1175.1): ["north_approach", 29.6, MDM_SLATE],
+	Vector2(-515.9, 1169.6): ["northeast_gate", 29.9, MDM_SLATE],
+	Vector2(-601.8, 1182.7): ["northwest_gate", 30.2, MDM_SLATE],
+	Vector2(-631.1, 1210.1): ["piękna_wing", 24.2, MDM_ROOF],
+	Vector2(-467.3, 1295.8): ["east_square", 30.4, MDM_RED_ROOF],
+	Vector2(-711.5, 1285.1): ["koszykowa_wing", 24.6, MDM_ROOF],
+	Vector2(-598.6, 1337.6): ["west_square", 29.5, MDM_SLATE],
+	Vector2(-438.6, 1315.5): ["east_return", 28.2, MDM_SILVER_ROOF],
+	Vector2(-457.5, 1381.1): ["southeast_gate", 26.7, MDM_SLATE],
+	Vector2(-587.8, 1379.4): ["west_return", 25.7, MDM_SLATE],
+	Vector2(-498.5, 1396.5): ["hotel", 27.9, MDM_SLATE],
+	Vector2(-582.9, 1402.9): ["west_elbow", 26.3, MDM_ROOF],
+	Vector2(-431.6, 1473.6): ["east_marszalkowska", 27.2, MDM_SLATE],
+	Vector2(-499.7, 1429.6): ["west_marszalkowska", 27.7, MDM_SLATE],
+	Vector2(-510.7, 1400.0): ["west_gallery", 12.5, MDM_ROOF],
+	Vector2(-542.8, 1426.8): ["warynskiego", 28.4, MDM_ROOF],
+	Vector2(-549.3, 1516.3): ["warynskiego_return", 22.6, MDM_ROOF],
+	Vector2(-542.2, 1534.0): ["nowowiejska", 22.5, MDM_ROOF],
+	Vector2(-517.8, 1568.4): ["zbawiciela_west", 23.7, MDM_ROOF],
+	Vector2(-367.0, 1574.0): ["zbawiciela_east", 25.4, MDM_ROOF],
+}
+## Piękna 28/34 meets the NE gateway. This range is visible in the 3D survey but is
+## absent from both map inputs. Its street line continues from the mapped pavilion.
+const MDM_PIEKNA_NORTH := [
+	Vector2(-513.4, 1168.7), Vector2(-437.8, 1140.7), Vector2(-442.0, 1128.7),
+	Vector2(-469.6, 1138.8), Vector2(-470.6, 1137.6), Vector2(-483.0, 1142.2),
+	Vector2(-482.6, 1144.0), Vector2(-517.7, 1156.5),
+]
+## LoD2 replaces complete runs by bounding-box centre. The L-shaped runs, courtyard roofs
+## and overlapping OSM rings have some centres just off their street footprints.
+const MDM_RUN_CENTRES := [
+	Vector2(-464.2, 1250.5), Vector2(-608.7, 1289.1), Vector2(-612.6, 1288.6),
+	Vector2(-610.6, 1404.3), Vector2(-520.9, 1404.2), Vector2(-518.5, 1414.3),
+	Vector2(-541.2, 1400.3), Vector2(-424.8, 1429.1), Vector2(-502.6, 1585.8),
+]
+
+
 func _find_mdm() -> void:
 	var zone: Array = []
-	for bld in data["buildings"]:
-		if float(bld["h"]) < 15.0 or str(bld.get("name", "")) != "":
+	var blocks: Dictionary = {}
+	for bld: Dictionary in data["buildings"]:
+		var p: Array = bld["p"]
+		if p.size() < 6:
 			continue
-		var q := _pts(bld["p"])
-		if q.size() < 4:
+		var at := Vector2(p[0], p[1])
+		if at != Vector2(-499.2, 1190.0) and at != Vector2(-502.2, 1193.9) and not MDM_BLOCKS.has(at):
 			continue
-		var c := _box_of([q]).get_center()
-		var axis := Geometry2D.get_closest_point_to_segment(c, MDM_SQUARE, MDM_SOUTH)
-		if c.distance_to(MDM_SQUARE) < MDM_SQUARE_R or c.distance_to(axis) < MDM_REACH:
-			zone.append(q)
-	if zone.is_empty():
+		var ring := _pts(p)
+		zone.append(ring)
+		var centre := _centre(ring)
+		if not Geometry2D.is_point_in_polygon(centre, ring):
+			zone.append(_mdm_centre_box(centre, 0.7))
+		# A low part shares the NE block's first node; it is covered by the replacement too.
+		if MDM_BLOCKS.has(at) and float(bld["h"]) >= 10.0:
+			blocks[at] = _simplify(ring, 0.55)
+	if blocks.is_empty():
 		return
+	if blocks.has(Vector2(-515.9, 1169.6)):
+		zone.append(PackedVector2Array(MDM_PIEKNA_NORTH))
+	for at: Vector2 in MDM_RUN_CENTRES:
+		zone.append(_mdm_centre_box(at, 1.1))
+	for at: Vector2 in MDM_CANDELABRAS:
+		zone.append(_mdm_centre_box(at, 3.3))
 	_add_site("mdm", zone)
-	if not sites.is_empty() and sites[-1]["key"] == "mdm":
-		sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": MDM_STONE, "roof": MDM_ROOF}
+	sites[-1]["blocks"] = blocks
+	if blocks.has(Vector2(-601.8, 1182.7)):
+		sites[-1]["replaces_photo_front"] = "b271"  # Marszałkowska 53, the NW gateway
 
 
-## MDM as it stands (spec docs/landmarks/specs/mdm.md, LANDMARKS 2.8; F's Street View shots,
-## 2026-11-05): cream plaster above, a sand-coloured stone-clad base three storeys high with big
-## shopfronts between stone piers, a cornice on every street face; deep arcades only on the
-## square's own ring; at the four corners a stepped attic pavilion with finials; on the roofs
-## the red MDM neon, the parody Xiaomi (XIAOMY) and BYD (BYDŁO), and the hotel's own sign.
-## The blocks stay LoD2's in their skin. The frame is the street's grid: u along Marszałkowska
-## (SSE), v across (WSW).
-const MDM_A := Vector2(0.349, 0.937)
+func _mdm_centre_box(at: Vector2, half: float) -> PackedVector2Array:
+	return PackedVector2Array([
+		at + Vector2(-half, -half), at + Vector2(half, -half),
+		at + Vector2(half, half), at + Vector2(-half, half),
+	])
+
+
 const MDM_TRIM := Color("#ece4d0")
 const MDM_PIER := Color("#d3c39a")
 const MDM_SAND := Color("#cdb98d")
-const MDM_DARK := Color("#34383b")
+const MDM_FRAME := Color("#554c42")
+const MDM_GLASS := Color("#7894aa")
+const MDM_WARM_GLASS := Color("#a98d72")
+const MDM_SPANDREL := Color("#c5b49a")
+const MDM_RAIL := Color("#323637")
+const MDM_ARCADE_LIGHT := Color("#d3985e")
+## Existing stone material, with the MDM courtyard grid selected by the UV2.x fraction.
+const MDM_COURT_GRID := M_STONE + 0.125
+const MDM_COURT_BAY := 3.2
+
+enum MdmBase { STOREFRONT, ARCHES, PORTICO, LOBBY }
+enum MdmWindows { STONE_BAYS, PAIRED, CASEMENTS }
+
+## Edges of each simplified ring, in kit_front_out order. Each face gives the upper-storey
+## bay rhythm, tall rows, shop openings, and the base and window treatments.
+const MDM_STREETS := {
+	"north_approach": {
+		2: [[1.2, 1, 1, 1, 1, 1, 1, 1.2], 6, 4, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Marszałkowska north section
+		3: [[1.25, 1, 1, 1.14, 1, 1, 1.14, 1, 1, 1.14, 1, 1, 1.14, 1, 1, 1.14, 1, 1, -0.5, 1.25], 6, 12, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Marszałkowska long section
+		5: [[1.2, 1, 1, 1.2], 6, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Marszałkowska by Piękna
+	},
+	"northwest_gate": {
+		0: [[1.0, 1.35, 1.35, 1.0], 6, 3, MdmBase.STOREFRONT, MdmWindows.CASEMENTS],  # Marszałkowska entrance side
+		3: [[0.9, 1.35, 1.35, 1.35, 0.9], 6, 3, MdmBase.ARCHES, MdmWindows.CASEMENTS],  # northwest gateway square front
+		7: [[1, 1, -0.45, 1, 1.23, 1.23, 1, -0.5, 1, 1], 6, 4, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Piękna north-facing elevation
+	},
+	"northeast_gate": {
+		2: [[0.85, 1.35, 1.35, 1.35, 0.85], 6, 3, MdmBase.ARCHES, MdmWindows.CASEMENTS],  # northeast gateway square front
+		6: [[0.85, 1.25, 1.25, 0.85], 6, 3, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Marszałkowska west face
+	},
+	"piekna_north": {
+		0: [[1.2, 1, 1, 1, 1.2, 1, 1, 1.2, 1, 1, 1.2, 1, 1, 1.2, 1, 1, 1.2, 1, 1, 1.2, 1, 1.2], 6, 10, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Piękna 28/34
+		1: [[1, 1.1, 1], 6, 0, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Piękna 28/34 east end
+	},
+	"piękna_wing": {
+		1: [[1.2, 1, 1, 1.18, 1, 1, 1.18, 1, 1, 1.18, 1, 1, 1.18, 1, 1, 1.18, 1, 1, 1.18, 1, 1.2], 5, 9, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Koszykowa north frontage
+		2: [[1.25, 1, 1, 1.25], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Piękna–Koszykowa west end
+		3: [[1.25, 1, 1, 1, 1.2, 1, 1, 1.2, 1, 1, 1.2, 1, 1, 1.2, 1, 1, 1.2, 1, 1, 1.2, 1, 1.25], 5, 8, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Piękna south frontage
+	},
+	"koszykowa_wing": {
+		0: [[1, 1.2, 1.2, 1], 5, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Koszykowa 53 end return
+		1: [[1.2, 1, 1, 1, 1.2], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Koszykowa 53 west section
+		3: [[1.2, 1, 1, 1, 1.15, 1, 1, 1.15, 1, 1, 1.15, 1, 1, 1.15, 1, 1.2], 5, 6, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Koszykowa 53 main frontage
+		4: [[1, 1.1, 1], 5, 0, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Koszykowa 53 short return
+	},
+	"east_square": {
+		2: [[1.1, 1, 1, 0.95, 1, 1.08, 1, 1.03, 1, 1.03, 1, 1.08, 1, 1, 1.1], 5, 14, MdmBase.STOREFRONT, MdmWindows.PAIRED],  # Plac Konstytucji east long face
+		4: [[1.15, 1.3, 1.15], 5, 2, MdmBase.STOREFRONT, MdmWindows.CASEMENTS],  # east long block north pavilion front
+		0: [[1.1, 1.3], 5, 1, MdmBase.STOREFRONT, MdmWindows.CASEMENTS],  # east long block south pavilion front
+		5: [[1, 1.2, 1.15, 1.2, 1], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # east long block Piękna return
+		11: [[1, 1.15, 1.15, 1.15, 1], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # east long block south return
+	},
+	"west_square": {
+		8: [[1.02, 1, 1, 1.1, 1, 1, 1.05], 5, 6, MdmBase.PORTICO, MdmWindows.PAIRED],  # Plac Konstytucji west long face, north run
+		9: [[1.05, 1, 1, 1.1, 1, 1.03, 1, 1, 1.05], 5, 9, MdmBase.PORTICO, MdmWindows.PAIRED],  # Plac Konstytucji west long face, south portico
+		6: [[1.1, 1.3, 1.1], 5, 2, MdmBase.STOREFRONT, MdmWindows.CASEMENTS],  # west long block north pavilion front
+		11: [[1.15, 1.25, 1.15], 5, 2, MdmBase.STOREFRONT, MdmWindows.CASEMENTS],  # west long block south pavilion front
+		5: [[1, 1.13, 1.2, 1.13, 1], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # west long block Koszykowa return
+		12: [[1, 1.15, 1.2, 1.15, 1], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # west long block Śniadeckich return
+	},
+	"east_return": {
+		0: [[1.15, 1, 1, 1.1, 1, 1.15], 5, 4, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # east return north of Koszykowa
+		21: [[1.2, 1, 1, 1, 1.08, 1, 1, 1.2], 5, 5, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # east return south of Koszykowa
+		8: [[1.1, 1, 1.1], 5, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # east return along Koszykowa
+	},
+	"west_return": {
+		0: [[1.2, 1, 1, 1.15, 1, 1.2], 5, 3, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # west return Waryńskiego end
+		13: [[1.25, 1, 1, 1.05, 1, 1, 1.25], 5, 4, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # west return square frontage
+		9: [[1, 1.25, 1.25, 1], 5, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # west return short Śniadeckich face
+	},
+	"west_elbow": {
+		1: [[1.2, 1, 1, 1, 1.2], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # west elbow Waryńskiego street return
+		5: [[1, 1.17, 1, 1.17, 1], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # west elbow diagonal on Śniadeckich
+		6: [[1.2, 1, 1, 1, 1.05, 1, 1, 1.2], 5, 3, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # west elbow toward square
+	},
+	"hotel": {
+		9: [[0.85, 1.35, 1.35, 1.35, 1.35, 1.35, 1.35, 0.85], 5, 7, MdmBase.LOBBY, MdmWindows.CASEMENTS],  # Hotel MDM square front
+		10: [[1.1, 1.45, 1.45, 1.1], 5, 3, MdmBase.STOREFRONT, MdmWindows.CASEMENTS],  # Hotel MDM Marszałkowska return
+		6: [[1.1, 1.25], 5, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Hotel MDM Waryńskiego corner
+		4: [[1, 1], 5, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Hotel MDM Waryńskiego seam
+		3: [[1.18, 1, 1, 1.18], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Hotel MDM Waryńskiego return
+	},
+	"southeast_gate": {
+		2: [[0.92, 1.36, 1.36, 1.36, 1.36, 1.36, 0.92], 5, 6, MdmBase.STOREFRONT, MdmWindows.CASEMENTS],  # SE gate square front
+		1: [[1, 1.35, 1.35, 1], 5, 3, MdmBase.STOREFRONT, MdmWindows.CASEMENTS],  # SE gate Marszałkowska return
+		3: [[1, 1.25, 1.25, 1], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # SE gate east end
+	},
+	"west_marszalkowska": {
+		2: [[1.12, 1, 1, 1, 1.05, 1, 1, 1, 1, 1, 1.08, 1, 1, 1.12], 4, 14, MdmBase.PORTICO, MdmWindows.PAIRED],  # Marszałkowska west colonnade
+		5: [[1.12, 1.38, 1.12], 5, 2, MdmBase.STOREFRONT, MdmWindows.CASEMENTS],  # Marszałkowska west south pavilion
+		6: [[1.15, 1.35, 1.35, 1.15], 5, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Marszałkowska west end toward Zbawiciela
+	},
+	"east_marszalkowska": {
+		5: [[1.12, 1, 1, 1, 1.05, 1, 1, 1, 1, 1, 1.07, 1, 1, 1.12], 4, 14, MdmBase.PORTICO, MdmWindows.PAIRED],  # Marszałkowska east colonnade
+		0: [[1.12, 1.36, 1.12], 5, 2, MdmBase.STOREFRONT, MdmWindows.CASEMENTS],  # Marszałkowska east south pavilion
+		8: [[1.15, 1.35, 1.35, 1.15], 5, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Marszałkowska east end toward Zbawiciela
+	},
+	"warynskiego": {
+		5: [[1.25, 1, 1, 1, 1.15, 1, 1, 1, 1.22, 1, 1, 1, 1.18, 1, 1, 1, 1.25], 6, 8, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Waryńskiego west face
+		7: [[1, 1.2], 6, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Waryńskiego street end
+	},
+	"warynskiego_return": {
+		5: [[1.18, 1, 1, 1, 1, 1.18], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Waryńskiego return
+		7: [[1, 1.2], 5, 0, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Waryńskiego small return
+		4: [[1, 1.2, 1], 5, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Nowowiejska at Waryńskiego
+	},
+	"nowowiejska": {
+		10: [[1.15, 1, 1, 1.15, 1.15, 1, 1, 1.15], 5, 3, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Nowowiejska north frontage
+	},
+	"zbawiciela_west": {
+		0: [[1.17, 1, 1, 1, 1.2, 1, 1, 1, 1.17], 5, 3, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Nowowiejska south frontage
+		1: [[1.13, 1, 1.13], 5, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Zbawiciela west inner end
+		9: [[1.15, 1, 1.15], 5, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Nowowiejska west end
+	},
+	"zbawiciela_east": {
+		0: [[1.15, 1, 1, 1.15], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Wyzwolenia east rim north face
+		7: [[1.12, 1, 1, 1.12], 5, 0, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Zbawiciela east rim south sweep
+		11: [[1.15, 1, 1.15], 5, 0, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Zbawiciela east rim middle sweep
+		12: [[1, 1.17, 1], 5, 0, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Zbawiciela east rim north sweep
+		13: [[1, 1.2], 5, 0, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Zbawiciela east rim short sweep
+	},
+}
+
+## Actual balcony positions as (bay, tall row), numbered from zero in the street view.
+const MDM_BALCONIES := {
+	"east_square": {2: [Vector2i(1, 3), Vector2i(4, 2), Vector2i(7, 3), Vector2i(10, 2), Vector2i(13, 3)]},
+	"west_square": {8: [Vector2i(1, 3), Vector2i(4, 2), Vector2i(6, 3)],
+		9: [Vector2i(0, 2), Vector2i(2, 3), Vector2i(4, 2), Vector2i(6, 3), Vector2i(8, 2)]},
+	"west_marszalkowska": {5: [Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 2), Vector2i(2, 1)]},
+	"east_marszalkowska": {0: [Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 2), Vector2i(2, 1)]},
+}
 const MDM_RED := Color(1.0, 0.16, 0.12)
 const MDM_ORANGE := Color(1.0, 0.45, 0.05)
 const MDM_SILVER := Color(0.88, 0.92, 0.97)
 const MDM_ARCADE_DEPTH := 2.9
-const MDM_BAY := 5.4
-const MDM_BAND := 11.0
-const MDM_RING := 80.0
-## Corner pavilions: [centre, block height, half size along the street, half size across].
-const MDM_CROWNS := [
-	[Vector2(-458.6, 1286.5), 30.7, 5.8, 7.5],   # east block's south end
-	[Vector2(-588.8, 1334.4), 30.7, 5.8, 8.5],   # west block's south end
-	[Vector2(-499.5, 1388.5), 27.4, 7.5, 5.8],   # the south gate, west
-	[Vector2(-462.0, 1374.3), 27.4, 7.5, 5.8],   # the south gate, east
-]
-## Roof and hotel signs, all on the Hotel MDM (Plac Konstytucji 1, the south-west block, 27.4 m; the
-## real MDM and BYD neons share its roof, read from the square): [word, spot, outward direction, roof height above ground, width m, colour].
-## The direction is the sign's front, as Neon.place wants it: the quad is cull_disabled, so a sign
-## whose direction points away from the viewer reads mirrored (the HOTEL MDM bug, 2026-11-26).
-## From the square a sign on the hotel's roof looks along -MDM_A; XIAOMY is on the east block.
+const MDM_BAND := 9.5
+## Word, anchor, outward direction, height above ground, width and colour.
 const MDM_SIGNS := [
-	["MDM", Vector2(-512.0, 1388.5), Vector2(-0.349, -0.937), 32.2, 8.0, MDM_RED],
-	["BYDŁO", Vector2(-527.0, 1394.5), Vector2(-0.349, -0.937), 31.0, 12.0, MDM_SILVER],
-	["XIAOMY", Vector2(-447.0, 1366.0), Vector2(-0.349, -0.937), 27.8, 11.0, MDM_ORANGE],
-	["HOTEL MDM", Vector2(-509.8, 1382.2), Vector2(-0.349, -0.937), 5.9, 5.2, MDM_RED],
+	["MDM", Vector2(-512.0, 1388.5), -MDM_A, 30.7, 8.0, MDM_RED],
+	["BYDŁO", Vector2(-527.0, 1394.5), -MDM_A, 30.6, 12.0, MDM_SILVER],
+	["XIAOMY", Vector2(-447.0, 1366.0), -MDM_A, 28.9, 11.0, MDM_ORANGE],
+	["HOTEL MDM", Vector2(-509.8, 1382.2), -MDM_A, 5.9, 5.2, MDM_RED],
 ]
 
 
 func _build_mdm(site: Dictionary) -> void:
-	_a = MDM_A
-	_b = Vector2(-MDM_A.y, MDM_A.x)
-	_mode = M_STONE
-	var zone: Array = site["zone"]
-	for poly: PackedVector2Array in zone:
-		_mdm_facades(_simplify(poly, 0.8), zone)
-	for t: Array in MDM_CROWNS:
-		_mdm_crown(t[0], float(t[1]), float(t[2]), float(t[3]))
+	var blocks: Dictionary = site["blocks"]
+	for at: Vector2 in MDM_BLOCKS:
+		if not blocks.has(at):
+			continue
+		var row: Array = MDM_BLOCKS[at]
+		var ring: PackedVector2Array = blocks[at]
+		_mdm_block(row[0], ring, float(row[1]), row[2])
+	if blocks.has(Vector2(-515.9, 1169.6)):
+		_mdm_block("piekna_north", PackedVector2Array(MDM_PIEKNA_NORTH), 29.4, MDM_SLATE)
 	for s: Array in MDM_SIGNS:
 		var at: Vector2 = s[1]
 		var d: Vector2 = s[2]
@@ -95,91 +265,371 @@ func _build_mdm(site: Dictionary) -> void:
 		signs.append([s[0], Vector3(at.x, map.terrain_height(at.x, at.y) + float(s[3]), at.y), Vector3(d.x, 0.0, d.y), k, s[5]])
 
 
-## The street faces of one block: those that look at the square or the axis get the stone base;
-## the ones on the square's ring get a deep arcade as well.
-func _mdm_facades(poly: PackedVector2Array, zone: Array) -> void:
-	var n := poly.size()
-	for i in n:
-		var p0 := poly[i]
-		var p1 := poly[(i + 1) % n]
-		var length := p0.distance_to(p1)
-		if length < 14.0:
-			continue
-		var out := _out(poly, p0, p1)
-		var mid := (p0 + p1) * 0.5
-		var target := Geometry2D.get_closest_point_to_segment(mid, MDM_SQUARE, MDM_SOUTH)
-		if mid.distance_to(target) > 100.0 or out.dot((target - mid).normalized()) < 0.55:
-			continue
-		var blocked := false
-		for z: PackedVector2Array in zone:
-			if Geometry2D.is_point_in_polygon(mid + out * 3.0, z):
-				blocked = true
-				break
-		if blocked:
-			continue
-		_mdm_facade(p0, p1, out, mid.distance_to(MDM_SQUARE) < MDM_RING)
-
-
-## One facade p0 → p1 reaching `out`. Frame: u along it, v out. The base stands 0.6 m proud of
-## the wall (LoD2's wall may stand a little off the OpenStreetMap outline).
-func _mdm_facade(p0: Vector2, p1: Vector2, out: Vector2, arcade: bool) -> void:
-	var length := p0.distance_to(p1)
-	_o = p0
-	_a = (p1 - p0) / length
-	_b = out
-	_g = minf(map.terrain_height(p0.x, p0.y), map.terrain_height(p1.x, p1.y))
+func _mdm_block(block: String, ring: PackedVector2Array, h: float, roof: Color) -> void:
+	_g = _ground_under(ring)
 	var g := _g
-	var bays := maxi(int(round(length / MDM_BAY)), 2)
-	var step := length / bays
-	var base := 0.6
-	_mode = M_MONUMENT
-	_wall(_w(0.2, base), _w(length - 0.2, base), g - 0.3, g + MDM_BAND, _b, MDM_SAND)
+	var arcade := -1
+	var ground := ring
+	var depth := 1.8 if block == "west_square" else MDM_ARCADE_DEPTH
+	if block in ["east_marszalkowska", "west_marszalkowska", "west_square"]:
+		var facing_east := Vector2(MDM_A.y, -MDM_A.x)
+		var front := -facing_east if block == "east_marszalkowska" else facing_east
+		var longest := 0.0
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			if _out(ring, a, b).dot(front) > 0.92 and a.distance_to(b) > longest:
+				arcade = i
+				longest = a.distance_to(b)
+		if arcade >= 0:
+			var next := (arcade + 1) % ring.size()
+			var inward := -_out(ring, ring[arcade], ring[next]) * depth
+			ground = ring.duplicate()
+			ground[arcade] += inward
+			ground[next] += inward
+			_mode = M_STONE
+			_soffit(PackedVector2Array([ring[arcade], ring[next], ground[next], ground[arcade]]), g + 5.8, MDM_SAND)
 	_mode = M_STONE
-	# the ledge over the base
-	_lbox(length * 0.5, base + 0.5, length * 0.5 - 0.1, 0.5, g + MDM_BAND, g + MDM_BAND + 0.7, MDM_TRIM, M_STONE, MDM_TRIM)
-	# stone piers between the shopfronts, a cornice over the ground floor
-	for k in range(0, bays + 1):
-		var u := clampf(k * step, 0.7, length - 0.7)
-		_lbox(u, base + 0.2, 0.5, 0.2, g - 0.3, g + 5.8, MDM_PIER, M_STONE, MDM_TRIM)
-	_lbox(length * 0.5, base + 0.3, length * 0.5 - 0.1, 0.3, g + 5.6, g + 6.2, MDM_TRIM, M_STONE, MDM_TRIM)
-	# shopfronts: dark glass in each bay
-	_mode = M_GLASS
-	for k in bays:
-		_wall(_w(k * step + 0.9, base + 0.45), _w((k + 1) * step - 0.9, base + 0.45), g + 0.3, g + 5.2, _b, MDM_DARK)
-	_mode = M_STONE
-	if arcade:
-		# a deep arcade over the pavement: square piers under a flat entablature
-		for k in range(1, bays):
-			_lbox(k * step, MDM_ARCADE_DEPTH - 0.4, 0.7, 0.7, g - 0.5, g + 5.8, MDM_PIER, M_STONE, MDM_TRIM)
-		_lbox(length * 0.5, MDM_ARCADE_DEPTH * 0.5 + 0.3, length * 0.5 - 0.3, MDM_ARCADE_DEPTH * 0.5 - 0.1, g + 5.8, g + 6.4, MDM_TRIM, M_STONE, MDM_TRIM)
-		_lbox(length * 0.5, MDM_ARCADE_DEPTH + 0.1, length * 0.5 - 0.3, 0.2, g + 6.4, g + 6.9, MDM_TRIM, M_STONE, MDM_TRIM)
-	_collide(PackedVector2Array([_w(0.4, 0.0), _w(length - 0.4, 0.0), _w(length - 0.4, MDM_ARCADE_DEPTH if arcade else base + 1.0), _w(0.4, MDM_ARCADE_DEPTH if arcade else base + 1.0)]))
+	var streets: Dictionary = MDM_STREETS.get(block, {})
+	var wall := MDM_PIER if block == "west_gallery" else MDM_STONE
+	if arcade >= 0:
+		_mdm_shell(ground, g - 0.8, g + 5.8, streets, MDM_SAND)
+	_mdm_shell(ring, g + (5.8 if arcade >= 0 else -0.8), g + h, streets, wall)
+	_cap(ring, g + h, roof)
+	_collide(ground)
+	_mdm_roofs(block, ring, h, roof)
+	_g = g
+	_mdm_elevations(block, ring, streets, h, arcade, depth)
 
 
-## A corner pavilion on a block's end (base sunk 1.5 m into the roof): a cornice, a recessed
-## windowed attic one storey high, a cornice with a finial on every corner and along the parapet.
-func _mdm_crown(c: Vector2, block_h: float, ha: float, hb: float) -> void:
-	_o = c
+## Emit the original walls with a centred window grid UV on the courtyard runs.
+func _mdm_shell(ring: PackedVector2Array, bottom: float, top: float, streets: Dictionary, street_wall: Color) -> void:
+	var run := 0.0
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := a.distance_to(b)
+		var street: bool = streets.has(i)
+		var uv_origin := run
+		_mode = M_STONE
+		if not street and width >= 2.4:
+			var bays := maxi(1, roundi(width / MDM_COURT_BAY))
+			# An even bay index at each end keeps the two-window flat grouping local to the wall.
+			var first_bay := 2 * (1 + posmod(hash(a), 251))
+			uv_origin = first_bay * MDM_COURT_BAY + (bays * MDM_COURT_BAY - width) * 0.5
+			_mode = MDM_COURT_GRID
+		_wall(a, b, bottom, top, _out(ring, a, b), street_wall if street else MDM_STONE, uv_origin)
+		run += width
+	_mode = M_STONE
+
+
+## The upper rings are clipped to their own footprints. The narrow pavilions and the raised
+## end bays cap the block's own walls; the central decks and the open courts stay visible.
+func _mdm_roofs(block: String, ring: PackedVector2Array, h: float, roof: Color) -> void:
+	var top := _g + h
+	var raised := roof.lightened(0.06)
+	match block:
+		"east_square":
+			_mdm_roof_step(ring, Vector2(-494.2, 1194.2), Vector2(7.5, 12.0), top, 1.65, raised)
+			_mdm_roof_step(ring, Vector2(-459.9, 1287.2), Vector2(7.5, 12.0), top, 2.0, raised)
+			_mdm_attached_mass([Vector2(-487.8, 1203.4), Vector2(-481.0, 1200.8),
+				Vector2(-451.6, 1282.4), Vector2(-458.4, 1285.0)], 11.8, MDM_ROOF)
+		"west_square":
+			_mdm_roof_step(ring, Vector2(-623.4, 1241.8), Vector2(7.7, 13.0), top, 1.65, raised)
+			_mdm_roof_step(ring, Vector2(-586.7, 1334.0), Vector2(7.6, 13.0), top, 1.9, raised)
+			_mdm_attached_mass([Vector2(-629.4, 1251.2), Vector2(-623.1, 1248.8),
+				Vector2(-595.3, 1325.2), Vector2(-603.5, 1328.3)], 11.5, MDM_ROOF)
+		"northeast_gate", "northwest_gate":
+			_mdm_setback(ring, top, 1.7, 2.1, raised)
+			var c := _centre(ring) - MDM_A * 4.2
+			_mdm_roof_step(ring, c, Vector2(2.0, 12.0), top + 1.55, 0.7, MDM_COPPER, 1.8)
+		"north_approach", "piękna_wing", "koszykowa_wing", "piekna_north":
+			_mdm_setback(ring, top, 1.35, 0.85, raised)
+		"east_return":
+			_mdm_roof_step(ring, Vector2(-432.7, 1314.3), Vector2(7.5, 13.0), top, 1.2, raised)
+		"hotel":
+			_mdm_setback(ring, top, 1.05, 1.25, MDM_SLATE.darkened(0.16))
+			_mdm_roof_step(ring, Vector2(-502.8, 1389.6), Vector2(9.7, 6.5), top + 1.25, 1.15, MDM_COPPER)
+			_mdm_roof_step(ring, Vector2(-536.1, 1401.0), Vector2(6.2, 7.6), top + 1.25, 0.85, raised)
+			_mdm_hotel_court()
+		"southeast_gate":
+			_mdm_setback(ring, top, 1.25, 1.2, raised)
+			_mdm_roof_step(ring, Vector2(-459.1, 1373.1), Vector2(7.0, 5.5), top + 1.2, 0.7, raised)
+		"east_marszalkowska":
+			_mdm_roof_step(ring, Vector2(-449.0, 1389.5), Vector2(7.0, 7.1), top, 1.4, raised)
+			_mdm_roof_step(ring, Vector2(-423.2, 1461.8), Vector2(7.0, 9.0), top, 1.1, raised)
+			_mdm_attached_mass([Vector2(-439.8, 1393.2), Vector2(-437.0, 1392.2),
+				Vector2(-409.8, 1465.0), Vector2(-412.6, 1466.0)], 8.9, MDM_ROOF)
+		"west_marszalkowska":
+			_mdm_roof_step(ring, Vector2(-502.0, 1408.9), Vector2(8.0, 8.0), top, 1.35, raised)
+			_mdm_roof_step(ring, Vector2(-470.6, 1479.9), Vector2(8.0, 10.0), top, 1.6, raised)
+		"west_return":
+			_mdm_roof_step(ring, Vector2(-602.2, 1352.0), Vector2(9.0, 10.0), top, 2.3, raised)
+		"west_elbow", "warynskiego", "nowowiejska", "zbawiciela_west", "zbawiciela_east":
+			_mdm_setback(ring, top, 1.1, 1.35, raised)
+
+
+func _mdm_roof_step(ring: PackedVector2Array, at: Vector2, half: Vector2, bottom: float,
+		height: float, roof: Color, inset := 0.45) -> void:
+	_o = at
 	_a = MDM_A
 	_b = Vector2(-MDM_A.y, MDM_A.x)
-	_g = map.terrain_height(c.x, c.y)
+	var clip := _rect(0.0, 0.0, half.x, half.y)
+	var inside := _largest(Geometry2D.offset_polygon(ring, -inset, Geometry2D.JOIN_MITER))
+	for piece: PackedVector2Array in Geometry2D.intersect_polygons(inside, clip):
+		if absf(_area(piece)) > 3.0:
+			_prism(piece, bottom, bottom + height, MDM_TRIM, roof, M_STONE)
+			if height >= 1.55:
+				_mdm_attic_level(piece, bottom, height)
+
+
+func _mdm_setback(ring: PackedVector2Array, bottom: float, inset: float, height: float, roof: Color) -> void:
+	for piece: PackedVector2Array in Geometry2D.offset_polygon(ring, -inset, Geometry2D.JOIN_MITER):
+		if absf(_area(piece)) > 8.0:
+			_prism(piece, bottom, bottom + height, MDM_TRIM, roof, M_STONE)
+
+
+func _mdm_attached_mass(points: Array[Vector2], height: float, roof: Color) -> void:
+	var ring := PackedVector2Array(points)
+	_mdm_shell(ring, _g - 0.65, _g + height, {}, MDM_STONE)
+	_cap(ring, _g + height, roof)
+	_collide(ring)
+
+
+func _mdm_hotel_court() -> void:
+	_o = Vector2(-518.7, 1414.2)
+	_a = MDM_A
+	_b = Vector2(-MDM_A.y, MDM_A.x)
+	var body := _rect(0.0, 0.0, 9.5, 8.5)
+	_mdm_shell(body, _g - 0.75, _g + 11.8, {}, MDM_STONE)
+	_frustum(body, _g + 11.8, _rect(0.0, 0.0, 3.6, 0.6), _g + 14.1, MDM_SILVER_ROOF, MDM_SILVER_ROOF)
+	_collide(body)
+	_o = Vector2(-542.7, 1404.5)
+	_a = Vector2(-0.082, 0.997)
+	_b = Vector2(-_a.y, _a.x)
+	_lbox(0.0, 0.0, 10.5, 2.0, _g - 0.4, _g + 1.1, MDM_PIER)
+
+
+## Dress the surveyed street elevations with the measured bays and shopfronts.
+func _mdm_elevations(block: String, ring: PackedVector2Array, streets: Dictionary, h: float, arcade: int, depth: float) -> void:
+	var profile := "hotel_grid" if block == "hotel" else "flats_warm"
+	for i in ring.size():
+		if not streets.has(i):
+			continue
+		var p0 := ring[i]
+		var p1 := ring[(i + 1) % ring.size()]
+		if p0.distance_to(p1) < 5.0:
+			continue
+		kit_front_out(p0, p1, _out(ring, p0, p1))
+		kit_night(profile, h)
+		kit_flat(5.4)  # Profile: flats_warm for housing, hotel_grid for the hotel.
+		_mdm_street(streets[i], h, depth if i == arcade else 0.0, MDM_BALCONIES.get(block, {}).get(i, []))
+		kit_face(0.0)
+
+
+func _mdm_street(plan: Array, h: float, depth: float, balconies: Array) -> void:
+	var w := _front_w
+	var rhythm: Array = plan[0]
+	var rows := int(plan[1])
+	var shops := int(plan[2])
+	var base := int(plan[3])
+	var look := int(plan[4])
+	var wing := base == MdmBase.PORTICO and depth > 2.0
+	var course := 6.2 if wing else MDM_BAND
+	var ground := _g
+	var roof := ground + h
+	var start := ground + (7.8 if wing else 10.4)
+	var pane_h := minf(1.88, (roof - start - 3.0) / (rows * 1.55))
+	var floor := (roof - start - 3.3) / rows
+	var attic_y := roof - 2.05
+	var cols := kit_rhythm(0.70, w - 0.70, rhythm)
+	var total := 0.0
+	for n in rhythm:
+		total += absf(float(n))
+	var unit := (w - 1.4) / total
+	var hw := clampf(unit * 0.30, 0.40, 1.10)
+	var main := look == MdmWindows.PAIRED or base != MdmBase.STOREFRONT
+	_mdm_shop_level(base, shops, course, depth, main)
+	kit_face(0.0)
+
+	match look:
+		MdmWindows.CASEMENTS:
+			if base in [MdmBase.LOBBY, MdmBase.ARCHES]:
+				kit_face(0.054)
+				var u := 0.70
+				for width: float in rhythm:
+					kit_lesenes(u - 0.19, u + 0.19, ground + course + 0.1, roof - 0.91, 1, MDM_PIER, 0.37)
+					u += absf(width) * unit
+				kit_lesenes(u - 0.19, u + 0.19, ground + course + 0.1, roof - 0.91, 1, MDM_PIER, 0.37)
+				kit_face(0.0)
+			if base == MdmBase.LOBBY:
+				hw *= 0.79
+				pane_h = minf(floor * 0.79, 2.21)
+			for j in rows:
+				var y := start + j * floor
+				if j == 0:
+					var bars := Bars.TEE if base == MdmBase.LOBBY else Bars.NONE
+					kit_casements(cols, [y], pane_h, hw, MDM_FRAME, MDM_GLASS, bars, false)
+				else:
+					kit_panes(cols, [y], hw * 1.64, pane_h, MDM_GLASS)
+				kit_shade(0.65, w - 0.65, y - 0.14, 0.13, MDM_STONE)
+			kit_panes(cols, [attic_y], hw * 1.39, 0.85, MDM_GLASS)
+		MdmWindows.PAIRED, MdmWindows.STONE_BAYS:
+			# Map the existing monument window cells onto the measured wall bays. Each
+			# panel uses two triangles for the repeated upper rows, with real kit glazing
+			# on the paired fronts' first and attic rows and at selected secondary axes.
+			var paired := look == MdmWindows.PAIRED
+			var half := clampf(unit * 0.27, 0.57, 1.17)
+			var first := start + (floor if paired else 0.0)
+			var bottom := first - floor * 0.22
+			var fields := rows - 1 if paired else rows + 1
+			var top := minf(bottom + float(fields) * floor, roof - 0.8)
+			var ty := (top - bottom) * 3.6 / floor
+			var u := 0.70
+			var col := 0
+			for n in rhythm:
+				var span := absf(float(n)) * unit
+				if float(n) > 0.0:
+					var middle := u + span * 0.5
+					var panel_w := minf(half * 2.0 + 0.34, span - 0.13) if paired else span - 0.13
+					var shade := MDM_SPANDREL if paired else MDM_STONE
+					var a := _w(middle - panel_w * 0.5, 0.061)
+					var b := _w(middle + panel_w * 0.5, 0.061)
+					var tx := float(1 + col % (2 if paired else 3)) * 2.3
+					var sx := 4.598 if paired else 2.299
+					_mode = M_MONUMENT
+					_quad(Vector3(a.x, bottom, a.y), Vector3(b.x, bottom, b.y),
+						Vector3(b.x, top, b.y), Vector3(a.x, top, a.y), Vector3(_b.x, 0.0, _b.y), shade,
+						Vector2(tx, 0.0), Vector2(tx + sx, 0.0), Vector2(tx + sx, ty), Vector2(tx, ty))
+					_mode = M_STONE
+					if paired:
+						var pair := [middle - half * 0.49, middle + half * 0.49]
+						kit_panes(pair, [start], half * 0.76, pane_h, MDM_GLASS, 0.097)
+						kit_panes(pair, [attic_y], half * 0.67, 0.86, MDM_GLASS, 0.097)
+					elif col % 7 == 2:
+						kit_panes([middle], [start + 0.05], panel_w * 0.40, floor * 0.59, MDM_GLASS, 0.096)
+					col += 1
+				u += span
+			kit_face(0.09 if paired else 0.06)
+			kit_shade(0.65, w - 0.65, start - 0.13, 0.13, MDM_STONE)
+			kit_face(0.0)
+	for pair: Vector2i in balconies:
+		if pair.x < cols.size() and pair.y < rows:
+			var u := float(cols[pair.x])
+			var y := start + pair.y * floor - 0.15
+			var span := minf(unit * 0.46, 1.31)
+			kit_balcony_run(u - span, u + span, y, Rail.SCREEN, MDM_RAIL, MDM_TRIM, 0.65)
+	if main and (w > 36.0 or base == MdmBase.ARCHES):
+		kit_cornice(0.70, w - 0.70, roof - 0.48, MDM_TRIM, 0.44, 0.64)
+		if base == MdmBase.ARCHES or base == MdmBase.LOBBY:
+			kit_attic(0.78, w - 0.78, roof - 0.08, MDM_PIER, 0.54, Attic.WALL)
+		else:
+			kit_ledge(0.78, w - 0.78, roof - 0.08, 0.54, MDM_PIER, 0.16)
+	elif w > 18.0:
+		kit_ledge(0.70, w - 0.70, roof - 0.48, 0.44, MDM_TRIM, 0.59)
+	else:
+		kit_shade(0.80, w - 0.80, roof - 0.28, 0.55, MDM_STONE)
+
+
+func _mdm_shop_level(base: int, shops: int, course: float, depth: float, main: bool) -> void:
+	var w := _front_w
 	var g := _g
-	var none := Color(0, 0, 0, 0)
-	var y0 := g + block_h - 1.5
+	# This backing is part of the exterior stone wall. Large recesses keep their door wall at the signed inset.
 	_mode = M_STONE
-	# a hidden core inside the block ties the pavilion to the ground (the mesh check's floating-parts rule)
-	_lbox(0.0, 0.0, ha - 0.8, hb - 0.8, g - 0.5, y0 + 2.0, MDM_SAND, M_STONE, MDM_SAND)
-	_lbox(0.0, 0.0, ha + 0.4, hb + 0.4, y0 + 1.5, y0 + 2.5, MDM_TRIM, M_STONE, MDM_TRIM)
-	_prism(_rect(0.0, 0.0, ha - 0.9, hb - 0.9), y0 + 2.5, y0 + 7.0, MDM_STONE, none, M_MONUMENT)
-	_lbox(0.0, 0.0, ha - 0.3, hb - 0.3, y0 + 7.0, y0 + 8.0, MDM_TRIM, M_STONE, MDM_TRIM)
-	_lbox(0.0, 0.0, ha - 1.3, hb - 1.3, y0 + 8.0, y0 + 8.4, MDM_ROOF, M_STONE, MDM_ROOF)
-	for su: float in [-1.0, 1.0]:
-		for sv: float in [-1.0, 1.0]:
-			_pinnacle(su * (ha - 0.5), sv * (hb - 0.5), 0.7, y0 + 8.0, 2.4, MDM_TRIM)
-	for sv: float in [-1.0, 1.0]:
-		for su: float in [-0.5, 0.5]:
-			_pinnacle(su * (ha - 0.5), sv * (hb - 0.5), 0.5, y0 + 8.0, 1.6, MDM_TRIM)
-	_mode = M_STONE
+	var surface := 0.10 if depth <= 0.0 else 0.04
+	_wall(_w(0.31, surface), _w(w - 0.31, surface), g - 0.35 if depth <= 0.0 else g + 5.8, g + course, _b, MDM_SAND)
+	kit_face(surface + 0.025)
+	var groove_bottom := g + (6.05 if depth > 0.0 else 0.35)
+	var spacing := 1.08 if main else 2.65
+	var groove_top := g + course - 0.39
+	if groove_top > groove_bottom + 0.5:
+		kit_joints(0.38, w - 0.38, groove_bottom, groove_top, w * 2.0, spacing, MDM_SAND)
+	if main:
+		kit_ledge(0.48, w - 0.48, g + course - 0.27, 0.28, MDM_TRIM, 0.30)
+	else:
+		kit_face(surface + 0.065)
+		kit_shade(0.45, w - 0.45, g + course - 0.08, 0.21, MDM_PIER)
+	if shops <= 0:
+		return
+	var profile := _night
+	kit_night("retail_podium")
+	var span := (w - 1.20) / shops
+	var shop_cols := _spread(0.60, w - 0.60, shops)
+	var shop_h := 3.75 if depth > 0.0 else 4.62
+	kit_face(0.15 - depth)
+	if base == MdmBase.ARCHES:
+		for u: float in shop_cols:
+			var arch := minf(span * 0.31, 1.48)
+			kit_gateway(u, g + 0.19, 3.75, arch, MDM_PIER)
+			kit_face(0.225)
+			kit_lobby(u - arch * 0.86, u + arch * 0.86, 3.57, MDM_WARM_GLASS, true)
+			kit_face(0.15)
+	elif base == MdmBase.PORTICO and depth <= 0.0:
+		kit_arcade(0.6, w - 0.6, g + 0.13, g + 5.77, shops, MDM_PIER, MDM_STONE, MDM_WARM_GLASS)
+	else:
+		var late: Array = []
+		var closing: Array = []
+		for j in shops:
+			var u := float(shop_cols[j])
+			var half := span * (0.36 if depth > 0.0 else 0.35)
+			if base == MdmBase.LOBBY and j == 2:
+				kit_lobby(u - half, u + half, 4.85, MDM_WARM_GLASS.lightened(0.20))
+			elif depth > 0.0 and j % 4 == 1:
+				kit_lobby(u - half, u + half, shop_h, MDM_WARM_GLASS, true)
+			else:
+				var panes := late if j % 4 == 0 else closing
+				if main:
+					panes.append(u - span * 0.18)
+					panes.append(u + span * 0.18)
+				else:
+					panes.append(u)
+		var glass_w := span * (0.33 if main else 0.70)
+		kit_panes(late, [g + 0.27], glass_w, shop_h - 0.27, MDM_WARM_GLASS, 0.075)
+		kit_night("public_dark")
+		kit_panes(closing, [g + 0.27], glass_w, shop_h - 0.27, MDM_WARM_GLASS, 0.075)
+		kit_shade(0.45, w - 0.45, g + shop_h + 0.17, 0.15, MDM_SAND)
+	var mezzanine := g + (4.42 if depth > 2.0 else 7.0)
+	kit_face(0.19 - depth if depth > 2.0 else 0.17)
+	if main or w > 18.0:
+		var mezzanine_cols := shop_cols if main else shop_cols.slice(0, shops, 2)
+		kit_panes(mezzanine_cols, [mezzanine], minf(span * 0.45, 1.7), 1.02, MDM_GLASS)
+	if depth > 0.0:
+		for j in range(1, shops):
+			var u := 0.60 + span * j
+			var half := 0.50 if depth > 2.0 else 0.38
+			kit_face(0.025)
+			kit_wall(u - half, u + half, g - 0.5, g + 5.8, MDM_PIER)
+			_collide(_rect(u, -0.37, half, 0.40))
+			if depth > 2.0:
+				kit_lesenes(u - half, u + half, g + 0.23, g + 5.6, 2, MDM_TRIM, 0.31)
+			if j % 3 == 1:
+				kit_face(-depth + 0.16)
+				kit_edge_line(Vector2(u + 0.45, g + 5.19), Vector2(u + 1.04, g + 5.19), MDM_ARCADE_LIGHT, 0.14)
+		kit_face(0.16)
+		kit_ledge(0.49, w - 0.49, g + 5.77, 0.36, MDM_TRIM, 0.29)
+	kit_night(profile)
+
+
+func _mdm_attic_level(ring: PackedVector2Array, bottom: float, height: float) -> void:
+	var edge := 0
+	var most := 0.0
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		if a.distance_to(b) >= 6.5:
+			var w := kit_front_out(a, b, _out(ring, a, b))
+			kit_night("flats_warm")
+			var cols := _spread(0.6, w - 0.6, clampi(roundi(w / 4.8), 2, 4))
+			kit_panes(cols, [bottom + 0.23], 0.75, minf(height - 0.54, 0.92), MDM_GLASS)
+			if w > most:
+				edge = i
+				most = w
+	if most > 7.0:
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		kit_front_out(a, b, _out(ring, a, b))
+		for u: float in [0.67, most - 0.67]:
+			_pinnacle(u, -0.43, 0.31, bottom + height, 0.57, MDM_TRIM)
 
 
 # --- The de Gaulle statue by Rondo de Gaulle'a (F's photo, 2026-11-01) ---------------------------
@@ -2196,7 +2646,7 @@ func _l26_deckchair(p: Vector2, face: Vector2, y: float) -> void:
 ## map drew as a solid block. Built instead: cream Tuscan columns about every 3 m along the side that
 ## faces the street (the side whose nearest road lies ahead of it), the roof slab over them and the
 ## green balustrade of the terrace on top; lanterns under the slab at night. The frontage round the
-## square is MDM's already (`_find_mdm`'s skin).
+## square also meets the surveyed MDM blocks (`_find_mdm`).
 const ZBP_CENTRE := Vector2(-411.2, 1566.0)  ## the roundabout's middle
 const ZBP_REACH := 75.0                     ## colonnade parts within this of the middle
 const ZBP_COLUMN := Color("#ece4d0")

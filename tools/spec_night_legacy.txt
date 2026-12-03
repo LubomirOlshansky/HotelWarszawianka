@@ -120,7 +120,6 @@ lucka.md
 mansjonaria.md
 marcin.md
 mariensztat.md
-mdm.md
 meridian.md
 metro-wells.md
 mf.md
