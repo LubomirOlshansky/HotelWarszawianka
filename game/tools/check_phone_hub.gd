@@ -8,7 +8,11 @@ extends SceneTree
 ##   (offer, screen, form, soon);
 ## - the food offer is the nearest kebab place of the entries (others ignored, none: {});
 ## - the card draws: the home's four tiles, the search screen, an offer (TAKE / SKIP), nothing on
-##   offer, every control at least 44 pt, and each press hands its key back; the search ends by itself.
+##   offer, every control at least 44 pt, and each press hands its key back; the search ends by itself;
+## - one way to ask for a ride (F 2026-12-03, "why a phone with ŁUBER and a ŁUBER on the top"): the phone's
+##   ŁUBER app. No script puts up an idle ŁUBER context button (show_pill owner "ride"), hud.gd's
+##   PILL_RANK has no "ride", rides.gd has no request() nor its "Szukam kursu…" wait, and the ZADANIA
+##   row "ask for a ride" opens the phone on ŁUBER (main.gd -> phone.gd `open_app`).
 ##   godot --headless --path game --script res://tools/check_phone_hub.gd
 
 const Rules := preload("res://scripts/phone_rules.gd")
@@ -49,6 +53,7 @@ func _initialize() -> void:
 	var food := Rules.food_offer(entries, Vector2.ZERO, ["80 m E", "80 m E"])
 	_expect(not food.is_empty() and food["entry"]["id"] == "b", "the nearest kebab place is offered, got %s" % [food.get("entry", {}).get("id", "none")])
 	_expect(Rules.food_offer([entries[2]], Vector2.ZERO, ["", ""]).is_empty(), "no kebab place: no food offer")
+	_one_ride_door()
 	await process_frame  # the root takes the card into the tree on the first frame
 	await _view(m)
 	if _problems == 0:
@@ -60,6 +65,35 @@ func _initialize() -> void:
 
 
 ## The card: its screens, buttons, sizes and presses.
+## The old ride-calling way (the top row's ŁUBER button, a tap, "Szukam kursu…", a card) must not
+## come back beside the phone's ŁUBER app: the sources are read, nothing is run.
+func _one_ride_door() -> void:
+	var pill_ride := RegEx.create_from_string("show_pill\\([^\\n]*\"ride\"\\s*\\)")
+	var dir := DirAccess.open("res://scripts")
+	_expect(dir != null, "res://scripts can't be read")
+	if dir == null:
+		return
+	for f: String in dir.get_files():
+		if not f.ends_with(".gd"):
+			continue
+		var src := FileAccess.get_file_as_string("res://scripts/" + f)
+		_expect(pill_ride.search(src) == null, "%s puts up a ŁUBER context button (owner \"ride\"): a ride is asked for in the phone" % f)
+		_expect(not src.contains("Szukam kursu"), "%s has the old \"Szukam kursu…\" wait" % f)
+	var hud_src := FileAccess.get_file_as_string("res://scripts/hud.gd")
+	var rank_line := ""
+	for l: String in hud_src.split("\n"):
+		if l.begins_with("const PILL_RANK"):
+			rank_line = l
+	_expect(rank_line != "" and not rank_line.contains("\"ride\":"), "hud.gd PILL_RANK ranks an idle \"ride\" button: %s" % rank_line)
+	var rides_src := FileAccess.get_file_as_string("res://scripts/rides.gd")
+	_expect(RegEx.create_from_string("(?m)^func request\\(").search(rides_src) == null, "rides.gd has request() again (the old button's way)")
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	_expect(main_src.contains("phone.open_app(\"luber\")") and not main_src.contains("rides.request("),
+			"ZADANIA's \"ask for a ride\" does not open the phone's ŁUBER app")
+	var phone_src := FileAccess.get_file_as_string("res://scripts/phone.gd")
+	_expect(phone_src.contains("func open_app(key: String)"), "phone.gd has no open_app")
+
+
 func _view(m: Dictionary) -> void:
 	var hub := PhoneHub.new()
 	hub.pt = 3.0
