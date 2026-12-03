@@ -112,7 +112,8 @@ func setup(lane_graph: LaneGraph, traffic_node, race_planner: RacePlanner, race_
 	_rng.seed = FARE_SEED
 	_fares = PackedInt32Array()
 	for n in graph.node_pos.size():
-		if graph.node_scc[n] != 0 and not graph.in_works_band(graph.node_pos[n]):
+		# PT-63: never at a node of the access lanes only (stadium gate, port spit): fares are in town.
+		if graph.node_scc[n] != 0 and graph.node_access[n] == 0 and not graph.in_works_band(graph.node_pos[n]):
 			_fares.append(n)
 	for k in range(1, Ladder.CRAZY.size() + 1):
 		var p: Dictionary = Ladder.CRAZY[k - 1]
