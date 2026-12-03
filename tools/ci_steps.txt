@@ -222,6 +222,7 @@ shisha-run           local     slow
 sites                quick
 smooth               quick
 softthings           smoke
+centralnataxis       smoke
 solids               smoke
 sounds               quick
 spec                 quick

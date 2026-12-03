@@ -130,7 +130,7 @@ STEP_SECONDS: dict[str, int] = {
     # the map groups split in parts
     "finite": 929, "lanedrive": 528, "drift-quest": 436,
     "landmarks": 940, "aviation": 514,
-    "drive": 750, "stuckspots": 467, "courts": 56, "lod2": 40, "roads": 19,
+    "drive": 750, "stuckspots": 467, "courts": 56, "lod2": 40, "roads": 19, "centralnataxis": 20,
     "chairs-run": 454, "drift-run": 426, "ram": 421, "teleport": 417, "plain": 417, "firstlife": 394,
     # smoke (split since #1257's run: 27 min on a slow runner) and the groups in one job
     "water": 668, "drape": 447, "ground": 520, "barrierpaths": 86, "colliders": 100, "drivelog": 78,
