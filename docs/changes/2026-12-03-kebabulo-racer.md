@@ -1,4 +1,4 @@
-- Kebabulo now races you back to Kemal's like a real racer: faster, with shortcuts, no more waiting in queues at the lights, and arriving level with the shop on either side of Aleje Jerozolimskie counts.
+- Kebabulo races you straight back to the kebab now: faster, with shortcuts, and no more waiting in queues at the lights.
 
 ## Backlog
 
