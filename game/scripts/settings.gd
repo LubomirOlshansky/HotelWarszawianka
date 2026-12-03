@@ -92,6 +92,9 @@ var view := 65.0
 ## F, 2026-11-07: the camera's angle over the ground in degrees (follow_camera.gd PITCHES; 30, the
 ## game's look, is the default). Settings → Obraz, key "angle".
 var pitch := FollowCamera.DEFAULT_PITCH
+## F 2026-12-03: DEV → "Okno przez budynki (test)", the see-through window's size as a share of the
+## game's (follow_camera.gd GHOST_SCALES; 1 the default). Key "ghost_scale".
+var ghost_scale := 1.0
 ## F, 2026-11-17: the camera view (follow_camera.gd VIEW_*): 0 the game's (the default), 1 top-down
 ## (main.gd `top_down`: straight down, north up), 2 aerial (the website's high view). DEV →
 ## "Widok kamery · Camera view", key "camera_view".
@@ -234,8 +237,11 @@ func load_file() -> void:
 	grade = clampi(int(cfg.get_value("display", "grade", grade)), 0, Grades.SETTING.size() - 1)
 	view = clampf(float(cfg.get_value("display", "view", view)), FollowCamera.VIEWS[0], FollowCamera.VIEWS[-1])
 	pitch = float(cfg.get_value("display", "pitch", pitch))
-	if not pitch in FollowCamera.PITCHES:
+	if not pitch in FollowCamera.PITCHES and not pitch in FollowCamera.TEST_PITCHES:
 		pitch = FollowCamera.DEFAULT_PITCH
+	ghost_scale = float(cfg.get_value("display", "ghost_scale", ghost_scale))
+	if not ghost_scale in FollowCamera.GHOST_SCALES:
+		ghost_scale = 1.0
 	camera_view = clampi(int(cfg.get_value("display", "camera_view", camera_view)), 0, FollowCamera.VIEW_AERIAL)
 	promo = bool(cfg.get_value("debug", "promo", promo))
 	test_device = bool(cfg.get_value("debug", "test_device", test_device))
@@ -304,6 +310,7 @@ func save() -> void:
 	cfg.set_value("display", "grade", grade)
 	cfg.set_value("display", "view", view)
 	cfg.set_value("display", "pitch", pitch)
+	cfg.set_value("display", "ghost_scale", ghost_scale)
 	cfg.set_value("display", "camera_view", camera_view)
 	cfg.set_value("debug", "promo", promo)
 	cfg.set_value("debug", "test_device", test_device)

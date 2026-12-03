@@ -9,8 +9,8 @@ extends SceneTree
 ## words are literals here, the roads, doors and names come from the rig's own data and from the
 ## ride as the request gave it (`q._ride`, read once), never read back at the moment of the check.
 ## It states, per fact, what the old script did and the kit's job must still do:
-##   A. the settings and what `setup` builds;  B. idle: the button, the first two minutes, what
-##   holds a request back, the tap, the quiet walk, the guide's hold, the clock that stands away;
+##   A. the settings and what `setup` builds;  B. idle: no ŁUBER button (the phone's app is the way
+##   in), the first two minutes, what holds a request back, the phone's look, the quiet walk, the guide's hold, the clock that stands away;
 ##   C. the request card, its surge, its 10 s, SKIP, the keys, taken back and taken away, a foreign
 ##   card over it;  D. the way to the passenger: the pin and the passenger, the status line, their
 ##   line, START KURS, boarding by stopping, giving up, the ✕ and the cancelled card;  E. the ride:
@@ -966,30 +966,33 @@ func _b_idle() -> void:
 	_secs(1.0)
 	_ok(hud.pill == "", "no button in the first two minutes")
 	_ok(not q.can_request(), "no request can be asked for in the first two minutes")
-	q.request()
-	_secs(0.3)
-	_ok(_toast_n() == 0 and _is_idle(), "request() did nothing in the first two minutes")
+	_ok(q.peek().is_empty(), "the phone found a passenger in the first two minutes")
 	q._played = 119.9
 	_secs(2.0 / 60.0)
-	_ok(hud.pill == "", "the button came before 120 s")
+	_ok(not q.can_request(), "a request could be asked for before 120 s")
 	_secs(8.0 / 60.0)
-	_ok(hud.pill == "ride" and hud.pill_word == "ŁUBER" and q.can_request(), "the ŁUBER button after 120 s")
+	_ok(q.can_request(), "the phone's ŁUBER app is not on after 120 s")
+	# F 2026-12-03: one way to ask for a ride, the phone's ŁUBER app. The old idle ŁUBER button
+	# (and its "Szukam kursu…" wait) must not come back: no button, no request(), a "ride" tap is nothing.
+	_ok(hud.pill == "", "the old ŁUBER button came back: %s" % hud.pill)
+	_ok(not q.has_method("request"), "rides.gd has request() again (the old ŁUBER button's way)")
+	var tap_toasts := _toast_n()
+	_tap("ride")
+	_secs(1.5)
+	_ok(_toast_n() == tap_toasts and _is_idle(), "a \"ride\" press of the context button still asks for a ride")
 	for gate: String in GATES:
 		_gate(gate, true)
 		_secs(2.0 / 60.0)
-		_ok(hud.pill == "", "the button stayed up in spite of %s" % gate)
 		_ok(not q.can_request(), "a request could be asked for in spite of %s" % gate)
+		_ok(q.peek().is_empty(), "the phone found a passenger in spite of %s" % gate)
 		q._offer_in = 0.2
 		_secs(0.5)
 		_ok(_is_idle(), "a request by the clock in spite of %s" % gate)
-		var t0 := _toast_n()
-		q.request()
-		_secs(0.3)
-		_ok(_toast_n() == t0 and _is_idle(), "request() did something in spite of %s" % gate)
 		_gate(gate, false)
 		q._offer_in = 60.0
 		_secs(2.0 / 60.0)
-		_ok(hud.pill == "ride", "the button did not come back after %s" % gate)
+		_ok(q.can_request(), "the phone's ŁUBER app did not come back after %s" % gate)
+	q.peeked = {}
 	# A rescue call ringing: the button is the call's, a request still comes.
 	missions.put(Activity.Phase.RING)
 	_secs(2.0 / 60.0)
@@ -1001,67 +1004,41 @@ func _b_idle() -> void:
 	hud.press(1)
 	_ok(_is_idle(), "SKIP closed the request")
 	_secs(2.0 / 60.0)
-	# Somebody else holds the button.
+	# Somebody else holds the button: rides.gd never touches it while idle.
 	hud.pill = "tape"
 	hud.pill_free = false
 	_secs(3.0 / 60.0)
-	_ok(hud.pill == "tape", "ŁUBER took a button that outranks it")
+	_ok(hud.pill == "tape", "rides.gd took a button that is not its own")
 	hud.pill = ""
 	hud.pill_free = true
 	_secs(2.0 / 60.0)
-	_ok(hud.pill == "ride", "the button did not come back once it was free")
-	# A tap on the button.
-	q._offer_in = 60.0
-	var toasts0 := _toast_n()
-	_tap("ride")
-	_ok(q._pill_at >= 0.0 and _toast_n() == toasts0 + 1, "the tap was taken, one toast")
-	_ok(_last_toast() == "Szukam kursu…" and _last_toast_en() == "Finding you a ride…", "the toast reads: %s / %s" % [_last_toast(), _last_toast_en()])
-	var at0: float = q._pill_at
-	_tap("ride")
-	_ok(q._pill_at == at0 and _toast_n() == toasts0 + 1, "a second tap started the wait again or toasted again")
-	_secs(1.1)
-	_ok(_is_idle(), "the request came before the button's 1.2 s")
-	_secs(0.2)
-	_ok(_on_offer(), "no request by 1.3 s after the tap")
-	_ok(hud.pill == "", "the button stayed up beside the request")
-	_ok(q.secondary() and _is_idle(), "K skipped the request")
+	_ok(hud.pill == "", "a ŁUBER button came up once the button was free")
 	_ok(not q.secondary() and not q.primary(), "the keys do nothing while idle")
-	_secs(2.0 / 60.0)
-	# request() while free is a tap.
-	var t1 := _toast_n()
-	q.request()
-	_ok(_toast_n() == t1 + 1, "request() while free toasts like a tap")
-	_ok(_until(_on_offer, 1.5) >= 0, "request() brought a request")
-	hud.press(1)
-	_secs(2.0 / 60.0)
-	# A tap, then a race on for 2 frames.
-	_tap("ride")
-	_secs(0.5)
-	_gate("a race", true)
-	_secs(2.0 / 60.0)
-	_gate("a race", false)
-	_secs(1.5)
-	_ok(_is_idle(), "the tap outlived the race")
-	# Spacer: a quiet walk.
+	# The phone's ŁUBER app: a look shows a passenger (the card's words), nothing starts until TAKE.
+	q._offer_in = 60.0
+	var look: Dictionary = q.peek()
+	_ok(not look.is_empty() and str(look["who"]) != "" and (look["title"] as Array).size() == 2
+			and (look["body"] as Array).size() == 2, "the phone's look: %s" % [look])
+	_ok(_is_idle() and hud.card == "", "a look in the phone put up a card or started a ride")
+	# Spacer: a quiet walk; the phone still finds a passenger.
 	q.quiet = true
 	q._offer_in = 0.2
 	_secs(1.0)
 	_ok(_is_idle(), "a request by itself on a quiet walk")
-	_tap("ride")
-	_ok(_until(_on_offer, 1.5) >= 0, "a tap brings a request on a quiet walk")
-	hud.press(1)
+	_ok(not q.peek().is_empty(), "the phone found no passenger on a quiet walk")
+	q._offer_in = 60.0
 	q.quiet = false
 	_secs(2.0 / 60.0)
-	# The guide's hold.
+	# The guide's hold; the phone still finds a passenger.
 	q.guide_hold = true
 	q._offer_in = 0.2
 	_secs(1.0)
 	_ok(_is_idle(), "a request while the guide holds them")
 	_ok(q._offer_in == 30.0, "the guide's hold puts the request 30 s off: %s" % q._offer_in)
-	_tap("ride")
-	_ok(_until(_on_offer, 1.5) >= 0, "a tap brings a request in the guide's hold")
-	hud.press(1)
+	_ok(not q.peek().is_empty(), "the phone found no passenger in the guide's hold")
+	q._offer_in = 60.0
 	q.guide_hold = false
+	q.peeked = {}
 	_secs(2.0 / 60.0)
 	# No road near; a road only against the car's way.
 	var offers: int = q._offers
@@ -4515,13 +4492,13 @@ func _t_misc() -> void:
 	q.force_story = "none"
 	_at(HOME)
 	_secs(0.2)
-	_ok(hud.pill == "ride" and hud.pill_word == "ŁUBER" and hud.pill_en == "ŁUBER", "the idle button: %s / %s" % [hud.pill_word, hud.pill_en])
+	_ok(hud.pill == "", "an idle button (F 2026-12-03: a ride is asked for in the phone): %s / %s" % [hud.pill_word, hud.pill_en])
 	hud.pill = "tape"
 	hud.pill_free = false
 	_fly = true
 	_secs(0.2)
 	_fly = false
-	_ok(hud.pill == "tape", "ŁUBER took down a button that is not its own: %s" % hud.pill)
+	_ok(hud.pill == "tape", "rides.gd took down a button that is not its own: %s" % hud.pill)
 	hud.pill = ""
 	hud.pill_free = true
 	var toasts := _toast_n()

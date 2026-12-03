@@ -393,11 +393,14 @@ func _left() -> float:
 
 ## The point that tells the HUD where to point: the route's guide point, or none (INF) when there is
 ## no road route that ends at the target (the air, no road near the goal).
+## It lies along the arrow as drawn (`arrow_way`, slewed), as far out as the guide point.
 func guide_point() -> Vector3:
 	if guide == Vector2.INF:
 		return Vector3.INF
 	var y := _car_y()
-	return Vector3(guide.x, 0.0 if is_nan(y) else y, guide.y)
+	var car: Vector2 = hud.minimap_car()
+	var p := guide if arrow_way == Vector2.ZERO else car + arrow_way * maxf(1.0, car.distance_to(guide))
+	return Vector3(p.x, 0.0 if is_nan(y) else y, p.y)
 
 
 ## The guide (every frame, no search): the car's spot on the slot's route, the guide point ahead,

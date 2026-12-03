@@ -136,6 +136,21 @@ func busy() -> bool:
 	return current() != null
 
 
+## Quest focus (PT-79, F 2026-12-03): something the player took is on, so the map shows only its
+## target (main.gd's `hud.quest_on`, read by `_story_tick` and the message director): `running`
+## (main.gd `_quest_running`: the rescue line by its target, the questlines' own busy), or any
+## activity of the kit (Tajny klient, Łuber, the trend jobs, the races...) but `cards_only` (the
+## rescue line, whose call cards alone are not a quest). Before, the map's focus read `running`
+## only and missed the kit's activities.
+func focus(running: bool, cards_only: Activity = null) -> bool:
+	if running:
+		return true
+	for a in list:
+		if a != cards_only and a.busy():
+			return true
+	return false
+
+
 ## The log name of the one that is on ("" when none): main.gd's `_free_block` reason.
 func busy_tag() -> String:
 	var a := current()
@@ -183,16 +198,38 @@ func _blocking_activity(a: Activity) -> Activity:
 ## the opening (`holds_opening`: Tajny klient due and not answered yet); and not its phone rang last and
 ## another activity's call is due and waits (`call_waits`: held by the call gate or by this rule), which
 ## then goes first. A call the player asks for does not ask.
+## PT-68 (Autopilot 2026-12-01): of two story chapters' calls that both wait, the earlier chapter's
+## goes first (story_arc.json's order: after a long Tajny opening chapter 6's Szymek rang before
+## chapter 2's Kuba). A call with no chapter keeps the variety rule only.
+## F 2026-12-03 (the app closed mid-mission, the next launch rang Wiktor's cinema call first): a
+## waiting "Dokończymy?" call (`cut_short`: its chapter was cut off by a closed app) goes before
+## every call that is not one.
 func my_turn(a: Activity) -> bool:
 	for o in list:  # the opening first: nobody else rings before Kebabulo is answered once
 		if o != a and o.holds_opening():
 			return false
+	var mine_cut := a.cut_short()
+	for o in list:
+		if o == a or not o.call_waits():
+			continue
+		var o_cut := o.cut_short()
+		if o_cut and not mine_cut:
+			return false
+		if o_cut == mine_cut and _chapter_before(o, a):
+			return false
 	if a != _last:
 		return true
 	for o in list:
-		if o != a and o.call_waits():
+		if o != a and o.call_waits() and (o.cut_short() or not mine_cut) and not _chapter_before(a, o):
 			return false
 	return true
+
+
+## `a`'s call invites to a story chapter that comes before `b`'s (both chapters; StoryArc's order).
+static func _chapter_before(a: Activity, b: Activity) -> bool:
+	var na := StoryArc.number(a.invite_id())
+	var nb := StoryArc.number(b.invite_id())
+	return na > 0 and nb > 0 and na < nb
 
 
 ## The activity that sends the player somewhere now, or null. `flying`: only one whose target shows

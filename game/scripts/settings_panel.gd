@@ -36,6 +36,7 @@ signal closed
 const UiKit := preload("res://scripts/ui_kit.gd")  # the one look (docs/design/ui-kit.md)
 const Lang := preload("res://scripts/lang.gd")  # one language at a time
 const KebabStand := preload("res://scripts/kebab_stand.gd")  # the auto-pour heading's words
+const FollowCamera := preload("res://scripts/follow_camera.gd")  # DEV's test sliders' steps
 const ACCENT := UiKit.GOLD
 const INK := UiKit.INK
 const SUB := UiKit.SUB
@@ -650,7 +651,7 @@ func _dev_page(body: Control) -> Control:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true  # the pad's focus brings the rows below into view
 	body.add_child(scroll)
-	var dev := _rows(scroll, [2, 2, 2, 2, 2, 2])
+	var dev := _rows(scroll, [2, 2, 2, 2, 2, 2, 2])
 	_pages[_pages.size() - 1] = scroll
 	_heading(dev[0], "Kamera za autem", "Camera follows the car")
 	_segments(dev[0], "camera", CAMERA)
@@ -709,6 +710,20 @@ func _dev_page(body: Control) -> Control:
 	# F 2026-11-26: the new opening (tajny_klient.gd) instead of the guide, on a fresh save from the next launch.
 	_heading(dev[11], "Tajny klient (nowy start)", "Secret customer (new start)")
 	_segments(dev[11], "tajny", ON_OFF)
+	# F 2026-12-03 ("a slider from almost 0 degrees to the top view, to try the options"): the camera's
+	# angle in 5° steps (follow_camera.gd TEST_PITCHES, then top-down) and the see-through window's
+	# size round the car (GHOST_SCALES), to find the view where a car behind a wall stays readable.
+	var angles: Array = []
+	for a: float in FollowCamera.TEST_PITCHES:
+		angles.append(["%d°" % roundi(a), "%d°" % roundi(a)])
+	angles.append(["Z góry", "Top"])
+	_heading(dev[12], "Kąt kamery (test)", "Camera angle (test)")
+	_steps(dev[12], "dev_pitch", angles, 200.0)  # 200 pt fits a cell on a 375 pt phone (as traffic)
+	var windows: Array = []
+	for s: float in FollowCamera.GHOST_SCALES:
+		windows.append(["×%s" % str(s), "×%s" % str(s)])
+	_heading(dev[13], "Okno przez budynki (test)", "See-through window (test)")
+	_steps(dev[13], "ghost", windows, 200.0)
 	for key: String in ["camera", "zones", "soft_fences", "perf", "promo", "test_device", "tajny"]:
 		for b: Button in _groups[key]:
 			b.custom_minimum_size.x = touch * 1.05
