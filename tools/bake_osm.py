@@ -1,12 +1,14 @@
 """Bake an Overpass JSON export into the compact map file the game loads.
 
 Usage: python3 -I tools/bake_osm.py data/raw/osm_centrum.json data/raw/osm_trees.json game/map/centrum.json [data/raw/osm_extras.json]
+Add --corner-rules=X0,Z0,X1,Z1 to read the corner tags in a scratch bake, in map metres.
 
 Everything is clipped to the bounding box, so the map ends in a clean edge.
 
 Coordinates are metres on a local flat projection: +x east, +z south
 (Godot's -Z is north), origin at ORIGIN (52.2340 N 21.0240 E; loop 3d-1: no longer the box's centre).
 """
+import argparse
 import json
 import math
 import os
@@ -47,7 +49,7 @@ BBOX_NORTH = (BBOX[2], BBOX[1], 52.2591, LON0 - 1706.12 / M_PER_DEG_LON)
 # Loop 3d-1: the demo box's inputs, prepared from data/raw (read-only) by tools/prepare_demo.py:
 # the OSM export cut to the box, the aerial photo joined and cut, the 10 m grid cut, links to the
 # LoD2 and tree sheets that meet the box, and bake_trees_gugik.py's output.
-WORK = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "work", "demo"))
+WORK = os.environ.get("AW_WORK") or os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "work", "demo"))
 OSM_SRC = os.path.join(WORK, "osm_demo.json")
 ORTHO = os.path.join(WORK, "ortho.bmp")
 # Real trees from the GUGiK 2023 laser scan (tools/bake_trees_gugik.py), used where present.
@@ -64,6 +66,16 @@ def ortho_box():
 # map in metres: a Shape (tools/map_shape.py), the bounding rectangle (x0, z0, x1, z1) with the
 # corner that is not map in `outside`.
 BOXES = [BBOX, BBOX_NORTH]
+# North-east corner (docs/design/ne-corner.md): the part of the bounding rectangle that is `outside`
+# today. A scratch bake (AW_SCRATCH_RECT=1, with AW_WORK=data/work/demo_corner from
+# `prepare_demo.py --corner`) bakes the whole rectangle with the unchanged chain, keeps each element's
+# OSM way id as "oid" for the seam matching, and is never committed: the graft pass copies only the
+# corner and its seam band from it (tools/graft_proof.py proves the rest). Off (the default), the
+# bake is exactly today's.
+BBOX_CORNER = (BBOX[2], BBOX_NORTH[3], BBOX_NORTH[2], BBOX[3])
+SCRATCH_RECT = os.environ.get("AW_SCRATCH_RECT") == "1"
+if SCRATCH_RECT:
+    BOXES = BOXES + [BBOX_CORNER]
 HULL = (min(b[0] for b in BOXES), min(b[1] for b in BOXES), max(b[2] for b in BOXES), max(b[3] for b in BOXES))
 
 
@@ -72,6 +84,8 @@ def map_shape():
     hull = (sw[0], ne[1], ne[0], sw[1])
     nsw, nne = project(BBOX_NORTH[0], BBOX_NORTH[1]), project(BBOX_NORTH[2], BBOX_NORTH[3])
     msw, mne = project(BBOX[0], BBOX[1]), project(BBOX[2], BBOX[3])
+    if SCRATCH_RECT:
+        return Shape(hull, [])   # the whole rectangle (scratch bake of the north-east corner)
     # The strip north of BBOX east of BBOX_NORTH (the extension shares BBOX's west edge).
     return Shape(hull, [(nne[0], hull[1], hull[2], mne[1])] if nne[0] < hull[2] else [])
 
@@ -106,6 +120,12 @@ DRIVABLE = {
     "secondary_link": 5.0, "tertiary_link": 5.0,
 }
 PATHS = {"footway": 2.2, "pedestrian": 5.0, "path": 2.0, "cycleway": 2.0}
+SURFACES = {
+    "asphalt": "asphalt", "sett": "sett", "unhewn_cobblestone": "sett", "cobblestone": "sett",
+    "paving_stones": "paving", "paved": "paving",
+    "compacted": "gravel", "fine_gravel": "gravel", "gravel": "gravel",
+    "dirt": "unpaved", "ground": "unpaved", "grass": "unpaved", "earth": "unpaved", "unpaved": "unpaved",
+}
 GREEN = {
     ("leisure", "park"): "park", ("leisure", "garden"): "park",
     ("landuse", "grass"): "grass", ("landuse", "recreation_ground"): "grass",
@@ -195,7 +215,7 @@ def flat(pts):
     return out
 
 
-def main(src, trees_src, dst, extras_src=None, more_src=None):
+def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None):
     els = json.load(open(src, encoding="utf-8"))["elements"]
     nodes = {e["id"]: (e["lat"], e["lon"]) for e in els if e["type"] == "node"}
     ways = {e["id"]: e for e in els if e["type"] == "way"}
@@ -252,16 +272,26 @@ def main(src, trees_src, dst, extras_src=None, more_src=None):
                     kind = "cyclecross"
                 paths.append({"p": flat(coords(ids)), "w": round(min(width, 8.0), 1), "k": kind,
                               "_br": bridge and kind in ("foot", "cycle"), "_ly": layer})
+                if corner_rules is not None:
+                    paths[-1]["_sf"] = surface_code(t)
+                if SCRATCH_RECT:
+                    paths[-1]["_id"] = w["id"]
         elif t.get("railway") == "tram" and not underground:
             trams.append({"p": flat(coords(ids)), "_br": bridge, "_ly": layer})
+            if SCRATCH_RECT:
+                trams[-1]["_id"] = w["id"]
 
         if closed:
             for (key, val), kind in GREEN.items():
                 if t.get(key) == val:
                     areas.append({"p": flat(coords(ids[:-1])), "k": kind})
+                    if SCRATCH_RECT:
+                        areas[-1]["_id"] = w["id"]
                     break
             if ("building" in t or "building:part" in t) and t.get("building") != "roof" and not underground:
                 buildings.append(make_building(t, coords(ids[:-1]), "building:part" in t))
+                if SCRATCH_RECT:
+                    buildings[-1]["_id"] = w["id"]
 
     for r in (e for e in els if e["type"] == "relation"):
         t = r.get("tags", {})
@@ -319,6 +349,16 @@ def main(src, trees_src, dst, extras_src=None, more_src=None):
     tunnel_roads = clip_lines(tunnel_roads, rect)
     roads, garages = garage_ramps(roads, os.path.join(os.path.dirname(os.path.abspath(dst)), "terrain.json"))
     paths = clip_lines(paths, rect)
+    if corner_rules is not None:
+        # A surface describes the whole strip. Leave seam-spanning strips for the graft.
+        for r in roads + tunnel_roads:
+            sf = surface_code(r["_t"])
+            if sf and line_inside(r, corner_rules):
+                r["sf"] = sf
+        for p in paths:
+            sf = p.pop("_sf", None)
+            if sf and line_inside(p, corner_rules):
+                p["sf"] = sf
     paths, cyc = cycleways.tidy(paths)   # gaps closed, split ways joined, spikes and sharp corners smoothed
     print(f"cycle paths tidied: {cyc}")
     trams = clip_lines(trams, rect)
@@ -355,6 +395,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None):
     # (hatched) instead, are an edge line and no kerb to bake_edges.
     bed.bake_medians()
     bed.bake_edges()
+    if corner_rules is not None:
+        zebras, kerb_drops, corner_stops = bake_corner_crossings(els, ways, bed, corner_rules, rect)
+        paths.extend(zebras)
+        parking = bake_street_parking(roads, corner_rules, rect)
     bed.bake_lane_lines()
     bed.bake_hatching()
     bed.clip_crossings()   # map review B (2026-10-29): zebras only on the asphalt
@@ -399,6 +443,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None):
     # Map north (tools/check_outline.py O1): lines offset from a road clipped at the map's edge
     # (the lane and edge lines, the cycle lanes) ran up to 1.5 m past it, over nothing.
     markings = clip_lines(markings, rect)
+    if corner_rules is not None:
+        markings.extend(m for m in clip_corner_lines(clip_lines(corner_stops, rect), corner_rules)
+                        if bake_roads.polyline_length(bake_roads.pairs(m["p"])) > 0)
     print("markings: " + ", ".join(f"{k} {sum(1 for m in markings if m['k'] == k)}" for k in sorted({m["k"] for m in markings})))
     for item in roads + paths + trams + details.get("rails", []) + details.get("islands", []) + details.get("surfaces", []):
         if item.get("dk", -1) < 0:
@@ -442,11 +489,13 @@ def main(src, trees_src, dst, extras_src=None, more_src=None):
     }
     if palm is not None:
         out["palm"] = palm
+    if corner_rules is not None:
+        out.update(kerb_drops=kerb_drops, street_parking=parking)
     out.update(extras)
     out.update(details)
     for key in ("markings",):
         out[key] = [_lv({k: v for k, v in m.items() if k != "dk"}, m.get("dk", -1)) for m in out[key]]
-    _strip_private(out)
+    _strip_private(out, keep=("_corner_zebra",) if corner_rules is not None else ())
     final_poles(out)
     # Bridge cycle paths (F, 2026-11-07, photos LZ-1/LZ-1b/LZ-3c): Most Łazienkowski's cycle bridges
     # hang 4 m under the road deck, not at the river's clearance; before the structures see the decks
@@ -588,6 +637,19 @@ def main(src, trees_src, dst, extras_src=None, more_src=None):
     # final classes, as on main's map (tools/barrier_gates.py; drawn only under typed and panels).
     import barrier_gates
     print("barrier_gates: " + barrier_gates.apply(out, map_dir))
+    if corner_rules is not None:
+        # The ordinary road fixes can extend zebras to the kerbs or copy them across a median.
+        paths = []
+        for p in out["paths"]:
+            if p.pop("_corner_zebra", False) and not line_inside(p, corner_rules):
+                paths.extend(q for q in clip_corner_lines([p], corner_rules)
+                             if bake_roads.polyline_length(bake_roads.pairs(q["p"])) >= bake_roads.CROSS_MIN)
+            else:
+                paths.append(p)
+        out["paths"] = paths
+        for item in out["roads"] + paths + out["tunnels"]["roads"]:
+            if "sf" in item and not line_inside(item, corner_rules):
+                del item["sf"]
     with open(dst, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print(f"tunnels: {len(tunnel_roads)} tunnel roads, {len(out['tunnels']['pieces'])} pieces, "
@@ -847,17 +909,19 @@ def _lv(item, level):
     return item
 
 
-def _strip_private(obj):
+def _strip_private(obj, keep=()):
     """Drop the bake's own working keys ("_id", "_t", ...) before writing."""
     if isinstance(obj, dict):
-        for k in [k for k in obj if isinstance(k, str) and k.startswith("_")]:
+        if SCRATCH_RECT and isinstance(obj.get("_id"), int):
+            obj["oid"] = obj["_id"]   # the scratch bake keeps the OSM way id for the seam matching
+        for k in [k for k in obj if isinstance(k, str) and k.startswith("_") and k not in keep]:
             del obj[k]
         for v in obj.values():
-            _strip_private(v)
+            _strip_private(v, keep)
     elif isinstance(obj, list):
         for v in obj:
             if isinstance(v, (dict, list)):
-                _strip_private(v)
+                _strip_private(v, keep)
 
 
 def make_building(t, pts, is_part):
@@ -1053,6 +1117,137 @@ def clip_lines(items, rect):
         if len(piece) >= 2:
             out.append(dict(item, p=flat(piece)))
     return out
+
+
+def surface_code(tags):
+    value = tags.get("surface") or ""
+    return "concrete" if value.startswith("concrete") else SURFACES.get(value)
+
+
+def line_inside(item, rect):
+    return all(inside(rect, *p) for p in bake_roads.pairs(item["p"]))
+
+
+def clip_corner_lines(items, region):
+    # clip_lines rounds to 0.1 m. Keep fractional seam coordinates if that rounding crosses one.
+    x0, z0, x1, z1 = region
+    out = clip_lines(items, region)
+    for item in out:
+        item["p"] = [v for x, z in bake_roads.pairs(item["p"])
+                     for v in (max(x0, min(x, x1)), max(z0, min(z, z1)))]
+    return out
+
+
+def bake_corner_crossings(els, ways, bed, region, rect):
+    """Paint node-only crossings and keep surveyed kerbs ahead of inferred road edges."""
+    kerb_kinds = ("lowered", "flush", "raised")
+    crossings, surveyed = {}, {}
+    for e in els:
+        if e["type"] != "node":
+            continue
+        tags = e.get("tags", {})
+        crossing, kerb = tags.get("crossing"), tags.get("kerb")
+        is_crossing = (tags.get("highway") == "crossing" or crossing is not None) and crossing != "no"
+        if not is_crossing and kerb not in kerb_kinds:
+            continue
+        pt = project(e["lat"], e["lon"])
+        if not (inside(region, *pt) and inside(rect, *pt)):
+            continue
+        if is_crossing:
+            marks = tags.get("crossing:markings")
+            signal = crossing == "traffic_signals"
+            paint = crossing != "unmarked" and marks != "no" and (
+                signal or crossing in ("zebra", "uncontrolled", "marked") or marks in ("yes", "zebra"))
+            crossings[e["id"]] = (pt, paint, signal, kerb if kerb in kerb_kinds else "lowered")
+        if kerb in kerb_kinds:
+            surveyed[e["id"]] = (pt, kerb)
+
+    mapped = {}
+    for p in bed.paths:
+        if p["k"] == "zebra":
+            caps = mapped.setdefault(p.get("dk", -1), bake_roads.Capsules())
+            pts = bake_roads.pairs(p["p"])
+            for a, b in zip(pts, pts[1:]):
+                caps.add(a, b, 0.25, True)
+
+    sections = {}
+    for r in bed.roads:
+        lv = r.get("dk", -1)
+        candidates = []
+        for nid in dict.fromkeys(ways[r["_id"]]["nodes"]):
+            if nid not in crossings:
+                continue
+            pt, paint, signal, _ = crossings[nid]
+            candidates.append((nid, pt, paint and signal))
+        if not candidates:
+            continue
+        for nid, ends, approach_marks in bake_roads.node_crossing_geometry(r, candidates):
+            sections.setdefault((nid, lv), []).append((ends, approach_marks))
+
+    zebras, stops, inferred = [], {}, []
+    for (nid, lv), pieces in sections.items():
+        pt, paint, _, kind = crossings[nid]
+        # At a way join, one crossing spans the wider piece but both pieces can have stop lines.
+        ends, _ = max(pieces, key=lambda part: math.dist(*part[0]))
+        surveyed.pop(nid, None)  # a kerb tagged on the road centre describes its crossing ends
+        inferred.extend((p, kind) for p in ends if inside(region, *p) and inside(rect, *p))
+        if paint and not (lv in mapped and mapped[lv].hit(*pt)):
+            zebra = {"p": flat(ends), "w": PATHS["footway"], "k": "zebra", "_corner_zebra": True}
+            zebras.append(_lv(zebra, lv))
+            for _, approach_marks in pieces:
+                for mark in approach_marks:
+                    key = (lv, tuple(sorted(bake_roads.pairs(mark["p"]))))
+                    stops[key] = mark
+
+    # A surveyed point close to the estimated road edge is the crossing's kerb on that side.
+    known = bake_roads.Capsules()
+    drops = {}
+    for pt, kind in surveyed.values():
+        known.add(pt, pt, 1.0, True)
+        drops[tuple(flat([pt]))] = kind
+    for pt, kind in inferred:
+        if not known.hit(*pt):
+            drops.setdefault(tuple(flat([pt])), kind)
+    kerbs = [{"x": x, "z": z, "k": k} for (x, z), k in drops.items() if inside(region, x, z)]
+    return clip_corner_lines(zebras, region), kerbs, list(stops.values())
+
+
+PARKING_KINDS = {
+    "lane": "lane", "street_side": "lane", "on_street": "lane",
+    "half_on_kerb": "half_on_kerb", "on_kerb": "on_kerb",
+}
+PARKING_WIDTH = 2.0  # an unmeasured parallel parking strip
+
+
+def parking_kind(tags, side):
+    # A side tag overrides a two-sided default within each scheme. Modern tags win.
+    for key in (f"parking:{side}", "parking:both", f"parking:lane:{side}", "parking:lane:both"):
+        if key in tags:
+            value = tags[key]
+            if key.startswith("parking:lane:") and value in ("parallel", "diagonal", "perpendicular"):
+                value = tags.get(f"{key}:{value}", "lane")
+            return PARKING_KINDS.get(value)
+    return None
+
+
+def bake_street_parking(roads, region, rect):
+    """Put the parking reference line on the baked kerb, in OSM way direction."""
+    out = []
+    for r in roads:
+        tags = r["_t"]
+        left, right, *_ = r["_ext"]
+        for side, off in (("left", -left), ("right", right)):
+            kind = parking_kind(tags, side)
+            if kind is None:
+                continue
+            width = num(tags.get(f"parking:{side}:width", tags.get("parking:both:width")))
+            if width is None or not math.isfinite(width) or width <= 0:
+                width = PARKING_WIDTH
+            for piece in clip_corner_lines([r], region):
+                edge = bake_roads.offset_line(bake_roads.pairs(piece["p"]), off)
+                out.append({"p": flat(edge), "side": side, "k": kind, "w": width})
+    return [p for p in clip_corner_lines(clip_lines(out, rect), region)
+            if bake_roads.polyline_length(bake_roads.pairs(p["p"])) > 0]
 
 
 def clip_polygon(poly, rect):
@@ -2281,6 +2476,36 @@ def bake_extras(src, roads, rect):
     return {"lamps": lamps, "signals": signals, "parked": cars}
 
 
+def corner_rectangle(value):
+    try:
+        x0, z0, x1, z1 = rect = tuple(float(v) for v in value.split(","))
+    except ValueError:
+        raise argparse.ArgumentTypeError("expected X0,Z0,X1,Z1") from None
+    if not (all(math.isfinite(v) for v in rect) and x0 < x1 and z0 < z1):
+        raise argparse.ArgumentTypeError("expected finite coordinates with X0 < X1 and Z0 < Z1")
+    return rect
+
+
+def cli(argv):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("src")
+    parser.add_argument("trees_src")
+    parser.add_argument("dst")
+    parser.add_argument("extras_src", nargs="?")
+    parser.add_argument("more_src", nargs="?")
+    parser.add_argument("--corner-rules", type=corner_rectangle, metavar="X0,Z0,X1,Z1")
+    # argparse otherwise reads a comma-separated value starting with a minus as a flag.
+    if "--corner-rules" in argv:
+        i = argv.index("--corner-rules")
+        if i + 1 < len(argv) and not argv[i + 1].startswith("--"):
+            argv = argv[:i] + ["--corner-rules=" + argv[i + 1]] + argv[i + 2:]
+    args = vars(parser.parse_args(argv))
+    if SCRATCH_RECT and args.get("corner_rules") is None:
+        # The scratch bake reads the corner tags in the corner and its seam band (60 m into the old
+        # map, which the graft rebuilds; F, 3 Dec 2026).
+        args["corner_rules"] = (-1706.12 - 60.0, -2775.4, 2181.7, -2045.62 + 60.0)
+    main(**args)
+
+
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else None,
-         sys.argv[5] if len(sys.argv) > 5 else None)
+    cli(sys.argv[1:])

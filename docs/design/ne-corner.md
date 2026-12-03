@@ -50,6 +50,11 @@ re-stamp (TD-25).
 
 ## The join (seam contract)
 
+**F, 3 Dec 2026: the old map may be adjusted in the connecting areas.** A seam band (about 60 m deep on the old side,
+more at a junction) is rebuilt from the scratch bake whole: old elements touching it may change or go, so there is no
+per-element stub list. Everything outside the band stays unchanged (graft_proof's `band` rule). The rules below still
+hold for the band's outer edge and for the rest of the map.
+
 - **Seam report** first (read-only): every element touching a seam, matched to the scratch bake; Opus gives each a
   rule; the list is the seam spec's appendix and the graft-proof spec's `stubs` and `why`.
 - **Roads:** seam join nodes; collar two-sided only where a junction lies within 40 m past the seam; new edges appended;
