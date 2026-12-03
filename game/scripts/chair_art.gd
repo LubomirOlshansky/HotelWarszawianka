@@ -455,16 +455,16 @@ static func _inward(plate: PackedVector2Array, i: int) -> Vector2:
 	return inward
 
 
-## The bank's sign (pass 2: low on the north wall, 0.4 to 2.7 m up, so the HUD's top band never sits on
-## it when the window straight is in view): a dark wood panel 9 m wide, two warm spots, the snack-bag mark
-## and the gold name in two rows.
+## The bank's sign (pass 2: low on the north wall, 0.2 to 1.9 m up, so the HUD's top band clears it while
+## the window straight is in view): a dark wood panel 9 m wide, two warm spots, the snack-bag mark and the
+## gold name in one row.
 func _bank_sign(a: Vector2, b: Vector2, words: Callable, night: bool) -> void:
 	var mid := (a + b) * 0.5
 	var half := minf(4.5, a.distance_to(b) * 0.2)
 	var pa := _m(mid - Vector2(half, 0))
 	var pb := _m(mid + Vector2(half, 0))
-	var y0 := pa.y - _h(0.4)
-	var ph := _h(2.3)
+	var y0 := pa.y - _h(0.2)
+	var ph := _h(1.7)
 	var top := y0 - ph
 	var w := pb.x - pa.x
 	_pen.rect(pa.x, top, w, ph, Kit.WOOD_D)
@@ -482,7 +482,7 @@ func _bank_sign(a: Vector2, b: Vector2, words: Callable, night: bool) -> void:
 		_pen.rect(sx - u(5), top - u(8), u(10), u(4), Kit.INK)
 		_pen.rect(sx - u(3), top - u(4), u(6), u(1), Kit.AMBER_L)
 	# The mark: a gold crisps bag with a pretzel (an original mark, nothing of the real firm's).
-	var s2 := u(2)
+	var s2 := u(1.5)
 	var bw := s2 * 14
 	var bh := s2 * 15
 	var bx := pa.x + w * 0.08
@@ -499,14 +499,14 @@ func _bank_sign(a: Vector2, b: Vector2, words: Callable, night: bool) -> void:
 			if row[rx] == "#":
 				_pen.rect(bx + s2 * 2 + rx * s2, by + s2 * 4 + ry * s2, s2, s2, Kit.WOOD_D)
 	var bank: Array = Sim.table().get("bank", ["", ""])
-	var parts := str(bank[1]).to_upper().split(" ")
+	var name := str(bank[1]).to_upper()
 	var sc := maxi(1, roundi(2.0 * zoom / OLD_Z))
-	var lh := 8 * sc
+	if Kit.text_w(name, sc) > (pb.x - bx - bw) - u(8):
+		sc = maxi(1, sc - 1)
 	var tx := (bx + bw + pb.x) * 0.5
-	var ty := top + (ph - parts.size() * lh) * 0.5 + sc
-	for k in parts.size():
-		_pen.text(parts[k], tx + sc * 0.5, ty + k * lh + sc * 0.5, Kit.WOOD_D.darkened(0.5), sc, true)
-		_pen.text(parts[k], tx, ty + k * lh, Kit.GOLD, sc, true)
+	var ty := top + (ph - 7 * sc) * 0.5
+	_pen.text(name, tx + 1, ty + 1, Kit.WOOD_D.darkened(0.5), sc, true)
+	_pen.text(name, tx, ty, Kit.GOLD, sc, true)
 
 
 # --- props ----------------------------------------------------------------------------------------
@@ -576,26 +576,23 @@ func _rim(a: Vector2, b: Vector2) -> void:
 func _core(r: Rect2, words: Callable, night: bool, n0: int) -> void:
 	var cx := r.get_center().x
 	var tw := minf(12.0, r.size.x * 0.6)
-	var td := minf(7.0, r.size.y * 0.45)
+	var td := minf(5.5, r.size.y * 0.35)
 	var t := Rect2(cx - tw * 0.5, r.end.y - td, tw, td)
 	if _ci != null:
 		_poly(PackedVector2Array([_m(r.position), _m(Vector2(r.end.x, r.position.y)), _m(r.end), _m(Vector2(r.position.x, r.end.y))]),
 				Color(Kit.INK, 0.14))
 		_rim(r.position, Vector2(r.end.x, r.position.y))
-	# The cubicles: rows back to back, every 3 m, between the north rim and the core.
-	var rows := floori((t.position.y - r.position.y - 1.6) / 3.2)
+	# The cubicles: a pair of rows back to back and one more row facing us, every 3 m, only where a
+	# coworker's head stays clear of the core's roof (they are drawn live, over the bake).
+	var clear := t.position.y - 3.9
 	var k := 0
-	for row in maxi(1, rows):
-		var ys := r.position.y + 2.4 + row * 3.2
+	for d: Array in [[2.0, "s", -0.8], [3.45, "n", 0.7], [6.0, "s", -0.8]]:
+		var ys := r.position.y + float(d[0])
+		if ys + float(d[2]) >= clear:
+			continue
 		var x := r.position.x + 2.0
 		while x <= r.end.x - 1.9:
-			_prop(["desk", x, ys, "s"], {}, words, n0 + k, night)
-			k += 1
-			x += 3.0
-		x = r.position.x + 2.0
-		while x <= r.end.x - 1.9:
-			if ys + 1.45 < t.position.y - 0.6:
-				_prop(["desk", x, ys + 1.45, "n"], {}, words, n0 + k, night)
+			_prop(["desk", x, ys, str(d[1])], {}, words, n0 + k, night)
 			k += 1
 			x += 3.0
 	if _ci == null:
@@ -634,6 +631,18 @@ func _tower(r: Rect2, words: Callable, night: bool) -> void:
 	p.rect(b.x - u(3), ry + u(3), u(3), rh - u(3), Kit.STEEL_D)
 	var mx := (a.x + b.x) * 0.5
 	p.rect(a.x + u(14), ry + rh - u(20), rw - u(28), u(3), Kit.STEEL_D)
+	# Ducts and two condenser units with their fans.
+	p.rect(a.x + u(10), ry + u(36), u(5), rh - u(60), Kit.STEEL)
+	p.rect(a.x + u(10), ry + u(36), u(1), rh - u(60), Kit.CHROME)
+	for k in 2:
+		var ux := a.x + u(26) + k * u(34)
+		var uy := ry + rh - u(52)
+		p.rect(ux, uy, u(28), u(24), Kit.STEEL_D)
+		p.rect(ux + u(1), uy + u(1), u(26), u(2), Kit.CHROME)
+		_ellipse(Vector2(ux + u(14), uy + u(13)), u(9), u(7), Kit.VOID)
+		_ellipse(Vector2(ux + u(14), uy + u(13)), u(7), u(5), Kit.SLATE_D)
+		p.rect(ux + u(13), uy + u(8), u(2), u(10), Kit.STEEL)
+		p.rect(ux + u(8), uy + u(12), u(12), u(2), Kit.STEEL)
 	for k in 3:
 		var vx := a.x + u(18) + k * u(30)
 		p.rect(vx, ry + u(12), u(22), u(14), Kit.STEEL_D)
@@ -711,11 +720,11 @@ func _tower(r: Rect2, words: Callable, night: bool) -> void:
 	p.frame(px_, py, pw, phh, Kit.STEEL_D)
 	for k in lines.size():
 		p.text(lines[k], px_ + pw * 0.5, py + 3 + k * lh, Kit.INK if k < lines.size() / 2 else Kit.CUP_D, 1, true)
-	# The posters further out.
+	# The posters further out: one left of the doors, one right of the plate.
 	var t1 := str(words.call("poster_1"))
 	var t2 := str(words.call("poster_2"))
-	_poster(a.x + u(16), fy + u(12), t1)
-	_poster(b.x - u(16) - _poster_w(t2), fy + u(12), t2, true)
+	_poster(maxf(a.x + u(10), dx - u(16) - _poster_w(t1)), fy + u(12), t1)
+	_poster(minf(b.x - u(6) - _poster_w(t2), px_ + pw + u(12)), fy + u(12), t2, true)
 
 
 static func _poster_w(text: String) -> float:
@@ -901,15 +910,15 @@ func _light(tr: Dictionary, night: bool, dusk: bool) -> void:
 		_pen.rect(a.x, a.y + k * u(30), b.x - a.x, u(30), Color(cool, cool.a * (1.0 - k * 0.3)))
 	if night:
 		_pen.rect(a.x, a.y, b.x - a.x, b.y - a.y, Color(Kit.NIGHT1, 0.18))
-	var warm := Color(Kit.AMBER_L, 0.05) if night else Color(Kit.LINE, 0.035)
+	var warm := Color(Kit.AMBER_L, 0.04) if night else Color(Kit.LINE, 0.022)
 	var y := r.position.y + 4.0
 	while y < r.end.y - 1.0:
 		var x := r.position.x + 4.0
 		while x < r.end.x - 1.0:
 			if Geometry2D.is_point_in_polygon(Vector2(x, y), plate):
 				var c := _m(Vector2(x, y))
-				for k in 3:
-					var rr := (2.6 - k * 0.8) * zoom
+				for k in 2:
+					var rr := (2.4 - k * 0.9) * zoom
 					_ellipse(c, rr, rr * DEPTH, warm)
 			x += 7.5
 		y += 7.5

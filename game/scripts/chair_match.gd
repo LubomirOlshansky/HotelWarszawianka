@@ -1423,6 +1423,9 @@ func _draw_chairs() -> void:
 					if dens > 0.6:
 						var ph2 := fposmod(_t * 6.0 + i * 0.31, 1.0)
 						_spr(Art.FX, _art.fx("dust%d" % clampi(1 + int(ph2 * 3.0), 1, 3)), c + (back * (4.0 + ph2 * 6.0) - outer * 7.0) * q1)
+	var me_at := Vector2(-1e9, 0)
+	var me_h := 0
+	var me_hidden := false
 	for i in order:
 		var c := _px(sim.pos[i])
 		if not _on_view(c, Art.RH * k):
@@ -1431,6 +1434,14 @@ func _draw_chairs() -> void:
 		if sim.spin_t[i] > 0.0:
 			h = posmod(h + int(_t * 16.0), Art.HEADINGS)
 		_spr(Art.RIDERS, [_art.rider(i, h, _pose(i)), Art.R_PIVOT], c, 0.0, Color.WHITE, Art.rider_flip(h))
+		if i == 0:
+			me_at = c
+			me_h = h
+		elif me_at.x > -1e8 and absf(c.x - me_at.x) < Art.RW * 0.55 * k and c.y > me_at.y and c.y - me_at.y < Art.RH * 0.7 * k:
+			me_hidden = true
+	# Pass 2: your rider shows through one in front of it (a ghost at 45 %), never lost behind a rival.
+	if me_hidden:
+		_spr(Art.RIDERS, [_art.rider(0, me_h, _pose(0)), Art.R_PIVOT], me_at, 0.0, Color(1, 1, 1, 0.45), Art.rider_flip(me_h))
 
 
 ## The coworkers, live from fans.png at their seats (13.10): idle, or cheering (CHEER_S s as a chair passes,
@@ -1496,7 +1507,7 @@ func _draw_tags() -> void:
 			p.stamp(w, r.get_center().x, r.position.y + 1, Kit.LINE, 1, true)
 		elif _t > HINT_S or sim.phase == Sim.DONE:
 			var pl := sim.place_of(i)
-			var t := ords[clampi(pl - 1, 0, ords.size() - 1)] if ords.size() > 0 else str(pl)
+			var t := str(pl) + (ords[clampi(pl - 1, 0, ords.size() - 1)] if ords.size() > 0 else "")
 			var tw := Kit.text_w(t) + 4.0
 			var r := _place(Rect2(roundf(top.x - tw * 0.5), roundf(top.y - 9), tw, 8), i == near)
 			if r.size == Vector2.ZERO:
@@ -1765,11 +1776,11 @@ func _draw_hud() -> void:
 			p.rect(mx + d.x - 1, my + d.y - 1, 2, 2, _cols[i])
 	if sim.phase == Sim.GRID:
 		var lit := sim.leds()
-		p.rect(W * 0.5 - 20, 17, 40, 9, Color(Kit.INK, 0.8))
+		p.rect(W * 0.5 - 20, 15, 40, 8, Color(Kit.INK, 0.8))
 		for kk in 3:
-			p.rect(W * 0.5 - 16 + kk * 12, 19, 8, 5, Kit.ALERT if kk < lit else Kit.SLATE_L)
-		# The league on the grid (the DEV page's ladder, PR 2a).
-		p.stamp(_w("league_" + sim.league), W * 0.5, BAND + 4, Kit.CHALK_D, 1, true)
+			p.rect(W * 0.5 - 16 + kk * 12, 16, 8, 5, Kit.ALERT if kk < lit else Kit.SLATE_L)
+		# The league on the grid (the DEV page's ladder, PR 2a), in the band.
+		p.stamp(_w("league_" + sim.league), W * 0.5, 24, Kit.CHALK_D, 1, true)
 	_draw_item_disc()
 	if _flash_t > 0.0:
 		p.stamp(_w("in_time"), W - safe.y - 4, H - 46, Kit.GOLD, 1, true)

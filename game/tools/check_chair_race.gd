@@ -1692,7 +1692,7 @@ func _c13() -> void:
 
 ## Play and close a race through the kit, including the real world gate and HUD cooldowns.
 func _kit() -> void:
-	var o := ChairRace.parse("gp:bot:seed:7:feel:roll:steer:point:track:oval:zoom:30:league:staz:items:0:hazards:0")
+	var o := ChairRace.parse("gp:bot:seed:7:feel:roll:steer:point:track:oval:zoom:50:league:staz:items:0:hazards:0")
 	if not (bool(o.get("go")) and bool(o.get("bot")) and int(o.get("seed")) == 7 and o.get("feel") == "roll"
 			and o.get("steer") == "point" and o.get("track") == "oval" and float(o.get("zoom")) == Match.ZOOM_MAX and o.get("league") == "staz"
 			and o.get("items") == false and o.get("hazards") == false):

@@ -529,7 +529,7 @@ def fan_model(look, pose, back):
     if pose in ("cheer", "clap", "point"):
         # Pass 2: up on their feet to cheer, so the arms and the shirt clear the partition (F's target).
         up = 7.0
-        q = [Ell((-0.5, 0, 1.0), (4.0, 6.4, 6.0), shirt, 1)]
+        q = [Ell((-0.5, 0, 6.5), (4.3, 6.8, 7.5), shirt, 1)]
         for pr in p:
             if isinstance(pr, Ell):
                 q.append(Ell((pr.c[0], pr.c[1], pr.c[2] + up), pr.r, pr.mat, pr.group))
@@ -569,7 +569,7 @@ def desk_model(face, variant):
     wood_d = ramp(K["WOOD"])
     part = ramp([hexc("#8d96a0"), hexc("#7f8a7a"), hexc("#8a8296"), hexc("#7a8ea0")][variant % 4])
     cap = ramp(K["CHROME"])
-    scr = ramp(K["SLATE_D"])
+    scr = ramp(K["SLATE_L"] if face == "s" else K["SLATE_D"])
     glow = (120, 200, 240, 255) if variant % 2 == 0 else (150, 230, 170, 255)
     p = []
     w = 1.2
