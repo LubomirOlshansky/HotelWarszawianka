@@ -154,6 +154,16 @@ var default_result := Result.SILVER
 var story_mark: Callable
 var story_cut: Callable
 const RESUME_AT := Vector2(25, 40)
+## F 2026-12-03 (decision card: "Story chapters auto-resume"): a chapter cut short by a closed app
+## starts again by itself, no call, RESUME_SETTLE s into the session's first free moment on the
+## ground, when it is its turn (`my_turn`: the opening, an earlier chapter's resume first). Until then
+## its pending resume counts as a waiting call (`call_waits`), so no other caller rings before it.
+## Not resumed by RESUME_GIVE_UP s of the session (always flying, never free), it falls back to the
+## "Dokończymy?" call back. Side jobs and tours never mark, so they keep their own clocks.
+const RESUME_SETTLE := 2.0
+const RESUME_GIVE_UP := 120.0
+var resume_due := false
+var _resume_free := 0.0
 var _marked := ""
 var _resume_seen := false
 ## The last run's questline and result, kept after `finish` clears `run_story` (play_stats.gd's
@@ -419,8 +429,11 @@ func _idle_tick(dt: float) -> void:
 	if not _resume_seen:
 		_resume_seen = true
 		if cut_short():
-			_next_call = minf(_next_call, _session + randf_range(RESUME_AT.x, RESUME_AT.y))
-			_log("a chapter cut short last time: the call back comes early")
+			resume_due = true
+			_log("a chapter cut short last time: it resumes by itself")
+	if resume_due:
+		_resume_tick(dt)
+		return
 	if _session < _next_call or int(_session * 2.0) == int((_session - dt) * 2.0):
 		return
 	if vehicle.is_valid() and bool(vehicle.call()[2]):
@@ -434,6 +447,35 @@ func _idle_tick(dt: float) -> void:
 		return
 	if _ring_turn():
 		ring()
+
+
+## A pending resume (`resume_due`): free on the ground RESUME_SETTLE s and its turn, the run starts
+## as if its call were taken (no call, no card); past RESUME_GIVE_UP s, the early call back instead.
+func _resume_tick(dt: float) -> void:
+	if not cut_short():  # finished or cleared meanwhile
+		resume_due = false
+		return
+	if _session > RESUME_GIVE_UP:
+		resume_due = false
+		_next_call = minf(_next_call, _session)
+		_log("the resume never found a free moment: the call back comes early")
+		return
+	var flying := vehicle.is_valid() and bool(vehicle.call()[2])
+	if flying or not free_now.call() or not bool(my_turn.call()):
+		_resume_free = 0.0
+		return
+	_resume_free += dt
+	if _resume_free < RESUME_SETTLE:
+		return
+	resume_due = false
+	if _offer_card().is_empty():  # nowhere to meet now: the call back as before
+		_next_call = minf(_next_call, _session + RESUME_AT.x)
+		return
+	_log("resumed by itself")
+	start()
+	if phase == Phase.RUN and hud != null:
+		var back := QuestBook.words("resumed")
+		hud.toast(str(back[0]), str(back[1]))
 
 
 ## The call's own clock says ring now: false while another caller's call goes first (TD-3's variety:
@@ -481,7 +523,7 @@ func holds_road() -> bool:
 ## This one's call is due and waits: held by the call gate or by another's turn, within the last
 ## WAIT_FRESH s (the director asks: whoever rang last lets it go first).
 func call_waits() -> bool:
-	return phase == Phase.IDLE and _session - _waited < WAIT_FRESH
+	return phase == Phase.IDLE and (resume_due or _session - _waited < WAIT_FRESH)
 
 
 ## The message director's call gate is open (hud.gd `call_ok`: free roam, settled, spaced from the last
