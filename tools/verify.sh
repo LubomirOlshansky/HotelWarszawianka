@@ -91,6 +91,9 @@
 # `heightthreads` runs game/tools/check_height_threads.gd (the NaN car, 2026-11-16): the map's
 # heights read on the main thread give the same number while another thread reads heights and
 # builds sectors, as the runtime city's streamer does (~40 s, map index).
+# `walk` runs the TD-31 height ratchet from both map indexes. Its runtime-only planted-gap
+# selftest runs in a separate Godot process so the baseline walk starts with an intact index.
+# The intact walk uses the runtime index alone when the prebuilt city is missing.
 # `workerbuild` runs game/tools/check_worker_build.gd (the runtime city's hang, 2026-11-28): the
 # Palace's sector builds on a second thread while the main thread only waits, as the streamer's
 # `_join_worker` does; a build reading a file there (the Palace's glb) used to wait for ever (~40 s).
@@ -1627,6 +1630,13 @@ for s in $want; do
 		oldtowndrive) check oldtowndrive '^check_old_town_drive:' --fixed-fps 60 --script res://tools/check_old_town_drive.gd ;;
 		finite) check finite '^check_finite:' --fixed-fps 60 --script res://tools/check_finite.gd ;;
 		heightthreads) check heightthreads '^check_height_threads:' --script res://tools/check_height_threads.gd ;;
+		walk)
+			check walk-selftest '^check_walk:' --script res://tools/check_walk.gd -- --path=runtime --plant-gap
+			if (( no_prebuilt )) || [[ ! -f $GAME/map/index.res ]]; then
+				check walk '^check_walk:' --script res://tools/check_walk.gd -- --path=runtime
+			else
+				check walk '^check_walk:' --script res://tools/check_walk.gd
+			fi ;;
 		workerbuild) check workerbuild '^check_worker_build:' --script res://tools/check_worker_build.gd ;;
 		steering) check steering 'check_steering:' --fixed-fps 60 --script res://tools/check_steering.gd ;;
 		colliderules) check colliderules '^check_collide_rules:' --fixed-fps 60 --script res://tools/check_collide_rules.gd ;;
