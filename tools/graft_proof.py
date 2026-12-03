@@ -107,6 +107,10 @@ class Proof:
         self.why = spec.get("why", {})
         self.band = [norm_rect(r) for r in spec.get("band", [])]
         self.ignore = {k: set(v) for k, v in spec.get("ignore_fields", {}).items()}
+        # "unordered": the merged map is the scratch bake itself (one bake, so its own indexes
+        # agree); away from the region and band every list must hold the same elements as the old
+        # map, compared as multisets (an index shift alone is no change).
+        self.unordered = bool(spec.get("unordered"))
         self.faults = []        # (path, text)
         self.rows = []          # (path, base n, merged n, stubs used, appended, status)
 
@@ -156,6 +160,9 @@ class Proof:
             rb = [b[i:i + stride] for i in range(0, len(b), stride)]
         else:
             ra, rb = a, b
+        if self.unordered and (self.band or self.region):
+            self.walk_unordered(ra, rb, path, stride, has_xz)
+            return
         if self.band:
             free = [i for i, el in enumerate(ra) if self.touches_band(el, stride, has_xz)]
             if free:
@@ -238,6 +245,23 @@ class Proof:
             self.fault(path, f"{len(new)} new element(s) but the path is not in spec 'append'")
         status = "FAIL" if any(p == path for p, _ in self.faults) else "seam band"
         self.rows.append((path, len(ra), len(rb), len(free), len(new), status))
+
+    def walk_unordered(self, ra, rb, path, stride, has_xz):
+        import collections
+        zone = self.region + self.band
+
+        def away(el):
+            pts = self.el_points(el, stride, has_xz)
+            return not pts or not any(inside(q, zone) for q in pts)
+
+        ka = collections.Counter(self.key(el, path) for el in ra if away(el))
+        kb = collections.Counter(self.key(el, path) for el in rb if away(el))
+        gone, extra = ka - kb, kb - ka
+        if gone or extra:
+            self.fault(path, f"away from the corner and band: {sum(gone.values())} old element(s) changed or went, "
+                             f"{sum(extra.values())} new; e.g. old {next(iter(gone), '')[:110]} new {next(iter(extra), '')[:110]}")
+        status = "FAIL" if gone or extra else ("same" if canon(ra) == canon(rb) else "same away")
+        self.rows.append((path, len(ra), len(rb), sum(1 for el in ra if not away(el)), sum(1 for el in rb if not away(el)), status))
 
     def raster(self, name, pa, pb):
         with open(pa, "rb") as f:
