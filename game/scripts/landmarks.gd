@@ -674,7 +674,7 @@ const INFO := {
 	"nautilus": ["Biurowiec Nautilus",
 			"Srebrny dziób przy Nowogrodzkiej kryje ciemną wieżę w głębi.",
 			"A silver prow on Nowogrodzka fronts a dark tower in the yard."],
-	"aktywa": ["Ministerstwo Aktywów Państwowych",
+	"min_aktywow": ["Ministerstwo Aktywów Państwowych",
 			"Gmach przy Kruczej 36 otacza długi dziedziniec.",
 			"The ministry at Krucza 36 wraps around a long courtyard."],
 	"min_funduszy": ["Ministerstwo Funduszy i Polityki Regionalnej",
@@ -728,6 +728,21 @@ const INFO := {
 	"kai": ["Katolicka Agencja Informacyjna",
 			"Dawne biuro agencji w kamiennym gmachu przy skwerze.",
 			"The agency’s former office in a stone building on the square."],
+	"mokotowska_square": ["Mokotowska Square",
+			"Jasny biurowiec dawnego Metalexportu przy Mokotowskiej.",
+			"The former Metalexport offices in pale stone on Mokotowska."],
+	"stratos": ["Stratos Office Center",
+			"Biurowiec z zaokrąglonym narożnikiem przy ulicy Skorupki.",
+			"An office building with a rounded corner on Skorupki."],
+	"norway_house": ["Norway House",
+			"Kamienny biurowiec z zielonym przeszkleniem przy Lwowskiej.",
+			"A stone office building with green glazing on Lwowska."],
+	"ibis_styles": ["ibis Styles Warszawa Centrum",
+			"Hotel z zielonymi pasami i przeszklonym narożnikiem.",
+			"A hotel with green stripes and a glazed corner."],
+	"ibis_budget": ["ibis budget Warszawa Centrum",
+			"Długi hotel przy Zagórnej z małymi oknami nad podjazdem.",
+			"A long hotel on Zagórna with small windows above the drive."],
 	"atrium2": ["Atrium 2",
 			"Biała siatka biurowca nad cofniętym parterem przy Pereca.",
 			"A white office grid above a recessed lobby on Pereca."],
@@ -1942,6 +1957,8 @@ func _find_sites() -> void:
 	_find_unique()
 	# Row 44 has cards. Its site indices must still match the picking IDs.
 	_find_okrzei44()
+	_find_south_centre_offices()
+	_find_ibis_hotels()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2205,6 +2222,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_torwar2(s)
 			"desa_unicum":
 				_build_desa_unicum()
+			"ibis_styles":
+				_build_ibis_styles(s)
+			"ibis_budget":
+				_build_ibis_budget(s)
 			"sad_okregowy":
 				_build_sad_okregowy(s)
 			"nbp":
@@ -2215,8 +2236,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_ethos(s)
 			"nautilus":
 				_build_nautilus(s)
-			"aktywa":
-				_build_aktywa(s)
+			"min_aktywow":
+				_build_min_aktywow(s)
 			"min_funduszy":
 				_build_min_funduszy(s)
 			"cyfryzacja":
@@ -2253,6 +2274,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_kai(s)
 			"vizja_park":
 				_build_vizja_park(s)
+			"mokotowska_square":
+				_build_mokotowska_square(s)
+			"stratos":
+				_build_stratos(s)
+			"norway_house":
+				_build_norway_house(s)
 			"atrium2":
 				_build_atrium2(s)
 			"mlt_west":

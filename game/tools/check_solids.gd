@@ -101,7 +101,11 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-03 (Restaura Górskiego, sector -2,0): -7 faces (47887 → 47880). The recessed ground-floor
 ## outline replaces the old shell and street block, with two fewer LoD2, two fewer pocket and
 ## three fewer landmark faces. The measured classes agree on both city paths.
-const TOTAL := 47880
+## 2026-12-03 (rows 52 and 41): Stratos replaces its LoD2 run and street block in (-2, 1),
+## removing 187 LoD2, 24 landmark and 6 pocket faces. The landmark guard makes 12 soft fence
+## faces hard. Row 41's ministry collider changes are in (-1, 1), outside these six sectors.
+## Measured on both city paths: 47880 → 47675 solid faces and 6327 → 6315 soft faces.
+const TOTAL := 47675
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The

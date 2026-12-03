@@ -45,7 +45,7 @@ lane: move it. A lane's thread takes from here: fix it (its change note says `fi
 - 2026-11-29 (#1202): owed before any store build: re-bake with --prebuilt looks, and a phone check on Wiejska (15zzpak)
 - 2026-11-29 (#1218): owed before a store build: re-bake with --prebuilt looks and the phone check 15zzprosta
 - 2026-11-29 (#1217): owed before a store build: re-bake with --prebuilt looks and the phone check 15zzsienna
-- 2026-11-30 (#1232): owed before a store build: re-bake with --prebuilt looks and the phone check 15zzaktywa
+- 2026-11-30 (#1232): owed before a store build: re-bake with --prebuilt looks and the phone check 15zzrow41
 - 2026-11-30 (#1234): owed before a store build: re-bake with --prebuilt looks and the phone check 15zzgrzyb43
 - 2026-11-30 (#1228): owed before a store build: re-bake with --prebuilt looks and the phone check 15zzonz37
 - 2026-11-30 (#1236): owed before a store build: re-bake with --prebuilt looks and the phone check 15zzcyfr

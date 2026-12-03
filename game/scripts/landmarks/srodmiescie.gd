@@ -9299,7 +9299,7 @@ func _nbp_centrala_courts() -> void:
 	kit_panes(_spread(1.25, width - 1.25, 5), [_g + 3.35], 1.8, 2.66, NBP_CENTRALA_GLASS)
 
 
-# --- Ministerstwo Aktywów Państwowych (docs/landmarks/specs/aktywa.md) --------------------------
+# --- Ministerstwo Aktywów Państwowych (docs/landmarks/specs/min_aktywow.md) ---------------------
 
 const AKTYWA_ORIGIN := Vector2(-418.8, 582.2)
 const AKTYWA_AXIS := Vector2(0.9550, -0.2966)
@@ -9308,12 +9308,12 @@ const AKTYWA_PLAN := [
 	[0.0, 0.0], [13.8, 0.0], [13.8, 1.6], [41.7, 1.6], [41.7, 0.0], [55.5, 0.0],
 	[55.5, 79.6], [41.7, 79.6], [41.7, 75.0], [14.3, 75.0], [14.3, 79.6], [0.0, 79.6],
 ]
-const AKTYWA_COURT := Rect2(14.7, 15.4, 27.1, 49.3)
-const AKTYWA_ATTIC := Rect2(3.2, 4.6, 49.0, 67.3)
+const AKTYWA_COURT := Rect2(14.4, 16.4, 27.6, 47.0)
+const AKTYWA_ATTIC := Rect2(4.9, 4.6, 45.7, 67.3)
 const AKTYWA_WALL := Color("#c5bfb1")
 const AKTYWA_BASE := Color("#82796f")
-const AKTYWA_ROOF := Color("#484950")
-const AKTYWA_COPING := Color("#c8807b")
+const AKTYWA_ROOF := Color("#535760")
+const AKTYWA_COPING := Color("#d18f86")
 const AKTYWA_FRAME := Color("#e5e4da")
 const AKTYWA_GLASS := Color("#5d6d77")
 const AKTYWA_EAVE := 26.5
@@ -9326,7 +9326,7 @@ const AKTYWA_END_BAYS := [1, 1, 1, 1]
 const AKTYWA_CENTRE_BAYS := [1, 1, 1, 1, 1, 1, 1, 1]
 
 
-func _build_aktywa(site: Dictionary) -> void:
+func _build_min_aktywow(site: Dictionary) -> void:
 	kit_front(AKTYWA_ORIGIN, AKTYWA_ORIGIN + AKTYWA_AXIS)
 	_mode = M_STONE
 	var grade := _w(0.0, 39.8)
@@ -9338,10 +9338,20 @@ func _build_aktywa(site: Dictionary) -> void:
 	var eave := _g + AKTYWA_EAVE
 	var top := _g + AKTYWA_TOP
 
-	_prism(ring, foot, _g + AKTYWA_PLINTH, AKTYWA_BASE, Color.TRANSPARENT)
-	_prism(ring, _g + AKTYWA_PLINTH, eave - 0.24, AKTYWA_WALL, Color.TRANSPARENT)
-	_prism(ring, eave - 0.24, eave, AKTYWA_COPING, Color.TRANSPARENT)
-	_prism(attic, eave, top, AKTYWA_WALL.darkened(0.16), Color.TRANSPARENT)
+	var prior_flood := _flood
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		_flood = false
+		if i == 8:
+			kit_flood(FLOOD_CREAM)  # The recessed Wspólna public front.
+		_wall(a, b, foot, _g + AKTYWA_PLINTH, out, AKTYWA_BASE)
+		_wall(a, b, _g + AKTYWA_PLINTH, eave - 0.24, out, AKTYWA_WALL)
+		_flood = false
+		_wall(a, b, eave - 0.24, eave, out, AKTYWA_COPING)
+	_flood = prior_flood
+	_prism(attic, eave, top, AKTYWA_WALL.darkened(0.10), Color.TRANSPARENT)
 	for i in court.size():
 		var a := court[i]
 		var b := court[(i + 1) % court.size()]
@@ -9362,30 +9372,37 @@ func _build_aktywa(site: Dictionary) -> void:
 		Rect2(0.0, 75.0, 14.3, 4.6), Rect2(41.7, 75.0, 13.8, 4.6),
 	]:
 		_collide_span(_lrect(plan), foot, eave)
-
 	_aktywa_elevations(ring, court, attic)
 
 
 func _aktywa_roof(ring: PackedVector2Array, court: PackedVector2Array, attic: PackedVector2Array) -> void:
 	var eave := _g + AKTYWA_EAVE
 	var top := _g + AKTYWA_TOP
-	var outer_flashing := _ring_out(ring, -0.42)
-	var inner_flashing := _ring_out(court, 0.42)
+	var outer_flashing := _ring_out(ring, -0.82)
+	var inner_flashing := _ring_out(court, 0.62)
 	_cap_holes(outer_flashing, [attic], eave, AKTYWA_ROOF)
 	_strip(outer_flashing, ring, eave, AKTYWA_COPING)
 	_cap_holes(attic, [inner_flashing], top, AKTYWA_ROOF.lightened(0.05))
 	_strip(court, inner_flashing, top, AKTYWA_COPING)
-	_lbox(45.2, 10.4, 3.8, 2.4, top, top + 1.72, AKTYWA_WALL.darkened(0.12))
-	for u: float in [15.7, 22.5, 29.2, 36.0]:
-		_lbox(u, 9.4, 1.45, 0.49, top, top + 0.36, AKTYWA_ROOF.lightened(0.34))
+	# The upper roof's low seam wraps three sides and stops at the north plant bar.
+	var seam := _lpoly([[8.0, 13.0], [8.0, 68.8], [47.8, 68.8], [47.8, 13.0],
+		[47.4, 13.0], [47.4, 68.4], [8.4, 68.4], [8.4, 13.0]])
+	_prism(seam, top, top + 0.12, AKTYWA_ROOF, AKTYWA_COPING.darkened(0.08))
+	_lbox(44.7, 10.5, 4.2, 2.65, top, top + 3.2,
+			AKTYWA_WALL.darkened(0.10), M_STONE, AKTYWA_ROOF.lightened(0.17))
+	_lbox(46.2, 14.5, 0.55, 0.67, top, top + 1.8, AKTYWA_WALL.darkened(0.17))
+	var vent := AKTYWA_ROOF.lightened(0.34)
+	for u: float in [15.7, 20.8, 25.9, 31.0, 36.1]:
+		_lbox(u, 8.0, 0.67, 0.40, top, top + 0.36, vent)
+		_lbox(u + 0.46, 10.6, 0.61, 0.40, top, top + 0.36, vent)
 	var yard := _wl(AKTYWA_COURT.get_center())
-	_cap(court, map.terrain_height(yard.x, yard.y) + 0.16, Color("#777570"))
+	_cap(court, map.terrain_height(yard.x, yard.y) + 0.16, Color("#62656b"))
 
 
 ## The red service deck sits over a low retaining wall, stepped in beside the grey lane.
 func _aktywa_service() -> void:
 	var deck := _lpoly([
-		[55.5, 5.0], [61.2, 5.0], [61.2, 53.0], [59.3, 53.0],
+		[55.5, 12.0], [61.2, 12.0], [61.2, 53.0], [59.3, 53.0],
 		[59.3, 66.0], [61.2, 66.0], [61.2, 75.0], [55.5, 75.0],
 	])
 	var low := _ground_under(deck) - 0.5
@@ -9393,91 +9410,106 @@ func _aktywa_service() -> void:
 	var high: float = map.terrain_height(centre.x, centre.y) + 0.8
 	_prism(deck, low, high, AKTYWA_BASE, Color("#9c6663"))
 	for plan: Rect2 in [
-		Rect2(55.5, 5.0, 5.7, 48.0), Rect2(55.5, 53.0, 3.8, 13.0), Rect2(55.5, 66.0, 5.7, 9.0),
+		Rect2(55.5, 12.0, 5.7, 41.0), Rect2(55.5, 53.0, 3.8, 13.0), Rect2(55.5, 66.0, 5.7, 9.0),
 	]:
 		_collide_span(_lrect(plan), low, high)
 
+
+## The public fronts keep all of their bays. Plain panes carry the sheltered elevations.
 func _aktywa_elevations(ring: PackedVector2Array, court: PackedVector2Array, attic: PackedVector2Array) -> void:
-	var office := [_g + 4.67, _g + 8.22, _g + 11.77, _g + 15.32, _g + 18.87, _g + 22.42]
-	for i in ring.size():
+	var office := [_g + 4.65, _g + 8.20, _g + 11.75, _g + 15.30, _g + 18.85, _g + 22.40]
+	for i: int in [0, 2, 4, 6, 8, 10, 11]:
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
 		var w := kit_front_out(a, b, _out(ring, a, b))
-		if w < 6.0:
-			continue  # the short returns are blind
-		kit_night("office_rows", AKTYWA_EAVE)
-		var rhythm := AKTYWA_END_BAYS
-		if i in [5, 11]:
-			rhythm = AKTYWA_LONG_BAYS
-		elif i in [2, 8]:
-			rhythm = AKTYWA_CENTRE_BAYS
-		var cols := kit_rhythm(0.47, w - 0.47, rhythm)
-		var street := i in [6, 8, 10, 11]
-		var pane_width := 1.38 if i in [6, 8, 10] else 1.86
-		if street:
-			kit_casements(cols, [office[0]], 2.13, pane_width * 0.5, AKTYWA_FRAME, AKTYWA_GLASS, Bars.MULLION, false)
-			var end_pavilion := i in [6, 10]
-			kit_casements(cols, office.slice(1, 5 if end_pavilion else 6), 2.13, pane_width * 0.5,
-					AKTYWA_FRAME, AKTYWA_GLASS, Bars.NONE, false)
-			if end_pavilion:
-				kit_panes(cols, [office[5]], pane_width, 2.13, AKTYWA_GLASS)
-			kit_lesenes(0.22, w - 0.22, _g + 4.12, _g + 25.9, cols.size() + 1, AKTYWA_WALL.lightened(0.25), 0.24)
-		else:
-			kit_panes(cols, office, pane_width, 2.13, AKTYWA_GLASS)
-			if i == 5:
-				kit_lesenes(0.22, w - 0.22, _g + 4.12, _g + 25.9, 4, AKTYWA_WALL.lightened(0.25), 0.36)
-		kit_face(0.032)
-		for y: float in [office[0] - 0.38, office[2] - 0.38, _g + 26.18]:
-			kit_shade(0.12, w - 0.12, y, 0.14, AKTYWA_WALL)
-		kit_face(0.0)
+		_aktywa_street(i, w, office)
 
-		var door := w * (0.44 if i == 8 else 0.53)
-		var base_cols: Array[float] = []
-		for u: float in cols:
-			if i not in [8, 11] or absf(door - u) > (2.85 if i == 8 else 2.25):
-				base_cols.append(u)
-		kit_panes(base_cols, [_g + 0.91], pane_width * 0.76, 2.25, AKTYWA_GLASS)
-		if i in [8, 11]:
-			_aktywa_entrance(door, i == 8)
+	var east_out := _out(ring, ring[5], ring[6])
+	var east_w := kit_front_out(ring[5], ring[6], east_out)
+	kit_night("public_dark", AKTYWA_EAVE)
+	var east_bays := kit_rhythm(0.47, east_w - 0.47, AKTYWA_LONG_BAYS)
+	var service_cols: Array[float] = []
+	for i in range(0, east_bays.size(), 2):
+		service_cols.append(east_bays[i])
+	kit_panes(service_cols, office, 2.02, 2.16, AKTYWA_GLASS)
 
+	var court_counts := [2, 4, 2, 4]
 	for i in court.size():
 		var a := court[i]
 		var b := court[(i + 1) % court.size()]
 		var w := kit_front_out(a, b, -_out(court, a, b))
-		kit_night("office_rows", AKTYWA_TOP)
-		var cols := _spread(0.55, w - 0.55, 11 if w > 35.0 else 7)
-		kit_panes(cols, office, 1.5, 2.13, AKTYWA_GLASS)
-		kit_panes(cols, [_g + 27.1], 1.48, 1.04, AKTYWA_GLASS)
+		kit_night("public_dark", AKTYWA_TOP)
+		kit_panes(_spread(1.0, w - 1.0, court_counts[i]), [office[3], office[5]],
+				1.55, 2.13, AKTYWA_GLASS)
 
 	for i in attic.size():
 		var a := attic[i]
 		var b := attic[(i + 1) % attic.size()]
 		var w := kit_front_out(a, b, _out(attic, a, b))
-		kit_night("office_rows", AKTYWA_TOP)
-		var cols := _spread(1.35, w - 1.35, 7 if w > 55.0 else 3)
-		kit_panes(cols, [_g + 27.1], 1.14, 1.03, AKTYWA_GLASS)
+		kit_night("public_dark", AKTYWA_TOP)
+		var rhythm := [1, 0.8, 1] if i % 2 == 0 else [1, 0.85, 1, -0.55, 1, 1, 0.85, 1]
+		var cols := kit_rhythm(1.25, w - 1.25, rhythm)
+		kit_casements(cols, [_g + 27.08], 1.18, 0.59, AKTYWA_FRAME, AKTYWA_GLASS, Bars.NONE, false)
 
 
-func _aktywa_entrance(u: float, public_entry: bool) -> void:
-	var half := 1.48 if public_entry else 1.18
-	var opening_top := _g + 3.16
-	kit_lobby(u - half, u + half, 3.16, Color("#a49b8c"))
-	kit_face(0.125)
-	kit_lesenes(u - half - 0.12, u + half + 0.12, _g + 0.12, opening_top, 3, AKTYWA_FRAME.darkened(0.24), 0.12)
-	kit_face(0.0)
-	kit_canopy(u, opening_top + 0.55, 4.8 if public_entry else 1.85, 1.15 if public_entry else 0.65,
-			AKTYWA_BASE, AKTYWA_BASE)
-	_lbox(u, 0.32, half + 0.52, 0.64, _g - 0.18, _g + 0.18, AKTYWA_BASE)
+func _aktywa_street(edge: int, w: float, office: Array) -> void:
+	kit_night("public_dark", AKTYWA_EAVE)
+	var centre := edge in [2, 8]
+	var krucza := edge == 11
+	var rhythm := AKTYWA_LONG_BAYS if krucza else (AKTYWA_CENTRE_BAYS if centre else AKTYWA_END_BAYS)
+	var cols := kit_rhythm(0.47, w - 0.47, rhythm)
+	var half := 1.12 if krucza else 0.92
+	kit_casements(cols, office.slice(1), 2.36, half, AKTYWA_FRAME, AKTYWA_GLASS, Bars.NONE, false)
+	for i in cols.size():
+		var dressed := (krucza and i >= 7 and i <= 13) or (edge == 8 and i >= 1 and i <= 5)
+		kit_casement(cols[i], office[0], 2.36, half, AKTYWA_FRAME, AKTYWA_GLASS,
+				Bars.MULLION if dressed else Bars.NONE, dressed)
+	var door := w * 0.5
+	var ground_cols: Array[float] = []
+	for u: float in cols:
+		if not centre or absf(u - door) > 2.45:
+			ground_cols.append(u)
+	kit_casements(ground_cols, [_g + 0.77], 1.95, half * 0.80, AKTYWA_FRAME, AKTYWA_GLASS,
+			Bars.NONE, false)
+	var pier := AKTYWA_BASE.lightened(0.26)
+	kit_lesenes(0.12, w - 0.12, _g + 4.02, _g + 26.00, 2, pier, 0.25)
+	if krucza:
+		for before: int in [6, 13]:
+			var u := (cols[before] + cols[before + 1]) * 0.5
+			kit_lesenes(u - 0.24, u + 0.24, _g + 4.02, _g + 26.00, 1, pier, 0.47)
+	kit_shade(0.05, w - 0.05, _g + 3.77, 0.19, AKTYWA_BASE)
+	kit_shade(0.05, w - 0.05, _g + 26.18, 0.17, AKTYWA_WALL)
+	if krucza or edge == 8:
+		kit_face(0.026)
+		for row: float in office.slice(1):
+			kit_shade(0.08, w - 0.08, row - 0.23, 0.17, AKTYWA_WALL.lightened(0.19))
+		kit_face(0.0)
+	if centre:
+		_aktywa_entry(door, edge == 8)
+
+
+## The south vestibule glows through the night. Żurawia has a smaller employee portal.
+func _aktywa_entry(u: float, public_entry: bool) -> void:
+	var half := 1.48 if public_entry else 1.07
+	kit_face(0.035)
+	kit_gateway(u, _g + 0.10, 2.83, half, AKTYWA_BASE.lightened(0.23), false)
 	if public_entry:
-		var plaque := u + 2.15
-		for y: float in [_g + 2.22, _g + 2.55, _g + 2.88]:
-			_kquad(plaque - 0.23, plaque + 0.23, y, y + 0.23, 0.065, Color("#a1383b"))
-		var bracket := _w(u + 2.85, 0.01)
-		var hoist := _w(u + 2.85, 0.66)
-		var top := Vector3(hoist.x, _g + 3.68, hoist.y)
-		_beam(Vector3(bracket.x, _g + 3.26, bracket.y), top, 0.05, AKTYWA_FRAME, false)
-		var fly := (_a * 0.8 + _b * 0.6).normalized()
-		_ns4a_flag(top, Vector3(fly.x, 0.0, fly.y), 0.93, 0.60)
+		kit_lobby(u - half + 0.12, u + half - 0.12, 2.88, Color("#b49a7d"))
+	kit_face(0.0)
+	if not public_entry:
+		return
+	kit_canopy(u, _g + 3.31, 2.60, 1.14, AKTYWA_BASE, AKTYWA_BASE)
+	for y: float in [_g + 2.11, _g + 2.43, _g + 2.75]:
+		_kquad(u + 3.22, u + 3.80, y, y + 0.23, 0.062, Color("#a1383b"))
+	var bracket := _w(u + 3.50, 0.0)
+	var hoist := _w(u + 3.50, 0.73)
+	var fly := _w(u + 4.47, 1.08)
+	var y := _g + 4.08
+	_beam(Vector3(bracket.x, y - 0.35, bracket.y), Vector3(hoist.x, y, hoist.y), 0.048, AKTYWA_FRAME, false)
+	var normal := (fly - hoist).orthogonal().normalized()
+	for out: Vector2 in [normal, -normal]:
+		_wall(hoist, fly, y - 0.30, y, out, AKTYWA_FRAME)
+		_wall(hoist, fly, y - 0.60, y - 0.30, out, Color("#b5293e"))
 
 
 # --- Ethos, Plac Trzech Krzyży (docs/landmarks/specs/ethos.md) ---
@@ -11204,3 +11236,396 @@ func _restaura_court_entry(a: Vector2, b: Vector2, stair: float) -> void:
 			bays.remove_at(i)
 	kit_panes(bays, [_g + 4.71, _g + 7.65, _g + 10.59, _g + 13.53, _g + 16.47,
 			_g + 19.41], 1.31, 1.91, RESTAURA_GLASS)
+
+
+# --- South Centre offices (docs/landmarks/specs/) --------------------------------------------
+
+const MOKOTOWSKA_SQUARE_WALL := Color("#d8d2c5")
+const MOKOTOWSKA_SQUARE_ACCENT := Color("#687b88")
+const MOKOTOWSKA_SQUARE_FRAME := Color("#354b4a")
+const MOKOTOWSKA_SQUARE_GLASS := Color("#566d6d")
+const STRATOS_WALL := Color("#c5a376")
+const STRATOS_ACCENT := Color("#344d5a")
+const STRATOS_FRAME := Color("#b7c3c4")
+const STRATOS_GLASS := Color("#506b7c")
+const NORWAY_HOUSE_WALL := Color("#c2aa88")
+const NORWAY_HOUSE_ACCENT := Color("#526b61")
+const NORWAY_HOUSE_FRAME := Color("#aabbbb")
+const NORWAY_HOUSE_GLASS := Color("#527777")
+
+
+## Both city builders carry the named outlines. These polygons claim the OSM shells and the
+## centres of their LoD2 runs, leaving the neighbouring tenements and court wings in place.
+func _find_south_centre_offices() -> void:
+	for office: Array in [
+		["mokotowska_square", "Mokotowska Square"],
+		["stratos", "Stratos Office Center"],
+		["norway_house", "Norway House"],
+	]:
+		var outline := _landmark(office[1])
+		if outline.size() >= 3:
+			var zone := [outline]
+			if office[0] == "stratos":
+				# The LoD2 run's bounding-box centre lies in its open court.
+				zone.append(_square(Vector2(-560.2, 884.2), 1.0))
+			_add_site(office[0], zone)
+			if office[0] == "norway_house":
+				sites[-1]["replaces_photo_front"] = "b748"  # Lwowska 19
+
+
+func _build_mokotowska_square(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var wall := MOKOTOWSKA_SQUARE_WALL
+	var gravel := Color("#756a62")
+	var membrane := Color("#5e6264")
+	var foot := _g - 0.85
+	kit_front(Vector2(-278.7, 1086.4), Vector2(-224.3, 1084.1))
+	var slab := kit_ccw(_lpoly([[0.0, 0.0], [54.5, 0.0], [62.1, -19.9], [-5.4, -19.3]]))
+	var krucza := kit_ccw(_lpoly([[-5.15, -19.0], [9.55, -19.05], [5.4, -37.5], [-8.8, -34.3]]))
+	var infill := kit_ccw(_lpoly([[53.75, -19.75], [62.02, -19.65], [65.1, -23.4], [57.6, -26.8]]))
+	var court := _rect(28.55, -20.55, 21.3, 1.6)
+	_prism(slab, foot, _g + 27.65, wall, gravel)
+	_parapet(slab, _g + 27.65, 0.45, wall.lightened(0.08))
+	_strip(_ring_out(slab, -0.38), slab, _g + 28.1, wall.lightened(0.08))
+	_prism(krucza, foot, _g + 12.0, wall.darkened(0.06), membrane)
+	_prism(infill, foot, _g + 22.0, wall.darkened(0.08), membrane)
+	_prism(court, foot, _g + 26.1, MOKOTOWSKA_SQUARE_ACCENT, Color("#879399"))
+	for ring: PackedVector2Array in [slab, krucza, infill, court]:
+		_collide(ring)
+	_mokotowska_square_plant(_g + 27.65)
+	_mokotowska_square_fronts(slab, krucza, infill, court)
+
+
+## The setback screen leaves the plant open to the sky.
+func _mokotowska_square_plant(deck: float) -> void:
+	var screen := Color("#b3b9b9")
+	var outer := kit_ccw(_lpoly([[4.8, -1.8], [50.0, -1.8], [50.0, -13.5],
+		[40.2, -13.5], [40.2, -12.2], [35.6, -12.2], [35.6, -15.1], [4.8, -15.1]]))
+	var inner := _ring_out(outer, -0.48)
+	var top := _g + 31.2
+	_prism(outer, deck, top, screen, Color.TRANSPARENT)
+	for i in inner.size():
+		var a := inner[i]
+		var b := inner[(i + 1) % inner.size()]
+		_wall(a, b, deck, top, -_out(inner, a, b), screen.darkened(0.13))
+	_strip(inner, outer, top, screen.lightened(0.1))
+	_cap(inner, deck + 0.06, Color("#58636a"))
+	for equipment: Vector4 in [Vector4(11.3, -8.7, 3.8, 4.6), Vector4(24.8, -9.2, 8.1, 3.1),
+		Vector4(44.3, -8.1, 4.1, 3.7)]:
+		_lbox(equipment.x, equipment.y, equipment.z, equipment.w, deck, deck + 1.85,
+				screen.darkened(0.21), M_STONE, Color("#899496"))
+	_lbox(25.6, -4.0, 12.9, 0.85, deck, deck + 0.95, screen)
+	_lbox(44.3, -3.8, 4.4, 0.85, deck, deck + 1.1, screen)
+
+
+func _mokotowska_square_fronts(slab: PackedVector2Array, wing: PackedVector2Array,
+		infill: PackedVector2Array, court: PackedVector2Array) -> void:
+	# The counter-clockwise slab starts at the northwest corner. Its three street
+	# fronts have a tall shop floor below the six tripartite office rows.
+	var rows := [_g + 5.85, _g + 9.48, _g + 13.10, _g + 16.72, _g + 20.34, _g + 23.96]
+	for edge: int in [1, 2, 3]:
+		var a := slab[edge]
+		var b := slab[(edge + 1) % slab.size()]
+		var w := kit_front_out(a, b, _out(slab, a, b))
+		var passage := edge == 2
+		var rhythm := [-0.30, 1, 1, 1, 1, 1, 1, 1.1, 1.1, 1, 1, 1, 1, 1, 1, -0.30] \
+				if passage else [1, 1.08, 1]
+		var columns := kit_rhythm(0.72, w - 0.72, rhythm)
+		var module := (w - 1.44) / (15.0 if passage else 3.08)
+		kit_night("office_rows", 27.65)
+		for i in columns.size():
+			var bipartite_entry := passage and i in [6, 7]
+			var half := module * (0.46 if bipartite_entry else 0.42)
+			kit_casements([columns[i]], rows.slice(1) if bipartite_entry else rows, 2.78,
+					half, MOKOTOWSKA_SQUARE_FRAME, MOKOTOWSKA_SQUARE_GLASS, Bars.THIRDS, true,
+					MOKOTOWSKA_SQUARE_WALL.darkened(0.15))
+			if not bipartite_entry:
+				kit_shopfront(columns[i], _g + 0.24, _g + 4.16, half, MOKOTOWSKA_SQUARE_FRAME,
+						MOKOTOWSKA_SQUARE_GLASS, MOKOTOWSKA_SQUARE_ACCENT)
+		kit_shade(0.3, w - 0.3, _g + 27.36, 0.32, MOKOTOWSKA_SQUARE_WALL)
+		if passage:
+			var door := (columns[6] + columns[7]) * 0.5
+			kit_lobby(door - 3.38, door + 3.38, 6.95, Color("#c0ab8c"))
+			kit_face(0.13)
+			kit_lesenes(door - 3.42, door + 3.42, _g + 0.2, _g + 6.95, 5,
+					MOKOTOWSKA_SQUARE_FRAME, 0.09)
+			kit_face(0.17)
+			kit_shade(door - 3.38, door + 3.38, _g + 5.0, 0.11, MOKOTOWSKA_SQUARE_FRAME)
+			kit_face(0.0)
+			for side: float in [-3.60, 3.60]:
+				var u := door + side
+				kit_edge_line(Vector2(u, _g + 0.65), Vector2(u, _g + 6.83), Color("#ffe4b5"), 0.16)
+			kit_canopy(door, _g + 3.55, 3.52, 1.6, Color("#70878a"), MOKOTOWSKA_SQUARE_WALL)
+	var w := kit_front_out(wing[3], wing[0], _out(wing, wing[3], wing[0]))
+	kit_night("office_rows", 12.0)
+	kit_casements(kit_rhythm(0.6, w - 0.6, [-0.22, 1, 1, 1, -0.22]), [_g + 6.6], 2.95,
+			w * 0.115, MOKOTOWSKA_SQUARE_FRAME, MOKOTOWSKA_SQUARE_GLASS, Bars.THIRDS)
+	kit_shopfront(w * 0.5, _g + 0.24, _g + 4.75, w * 0.39, MOKOTOWSKA_SQUARE_FRAME,
+			MOKOTOWSKA_SQUARE_GLASS, MOKOTOWSKA_SQUARE_ACCENT)
+	kit_shade(0.3, w - 0.3, _g + 11.66, 0.30, MOKOTOWSKA_SQUARE_WALL)
+	w = kit_front_out(infill[1], infill[2], _out(infill, infill[1], infill[2]))
+	kit_night("office_rows", 22.0)
+	var link := kit_rhythm(0.4, w - 0.4, [1])
+	kit_casements(link, rows.slice(0, 4), 2.78, w * 0.36, MOKOTOWSKA_SQUARE_FRAME,
+			MOKOTOWSKA_SQUARE_GLASS, Bars.THIRDS)
+	kit_shopfront(link[0], _g + 0.24, _g + 4.15, w * 0.38, MOKOTOWSKA_SQUARE_FRAME,
+			MOKOTOWSKA_SQUARE_GLASS, MOKOTOWSKA_SQUARE_ACCENT)
+	w = kit_front_out(court[0], court[1], _out(court, court[0], court[1]))
+	kit_night("office_rows", 26.1)
+	kit_curtain(0.32, w - 0.32, _g + 1.05, _g + 25.55, (w - 0.64) / 20.0, 3.49,
+			Color("#526d80"), MOKOTOWSKA_SQUARE_ACCENT.darkened(0.25), Color("#8a9ba4"))
+	for edge: int in [1, 3]:
+		var a := court[edge]
+		var b := court[(edge + 1) % court.size()]
+		w = kit_front_out(a, b, _out(court, a, b))
+		kit_night("office_rows", 26.1)
+		kit_panes([w * 0.55], rows.slice(0, 5), 1.05, 2.3, MOKOTOWSKA_SQUARE_GLASS)
+
+
+func _build_stratos(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var wall := STRATOS_WALL
+	var cement := Color("#cbc9c2")
+	var terrace := Color("#8e8578")
+	var cornice := _g + 23.6
+	var deck := _g + 30.9
+	kit_front(Vector2(-583.9, 910.0), Vector2(-522.0, 889.9))
+	var body := _lpoly([[0.1, -0.15], [9.2, -2.4], [22.9, -2.8], [23.0, -3.7],
+		[27.9, -3.9], [27.8, -2.5], [53.9, -1.7], [57.1, -2.26], [60.8, -5.0],
+		[63.3, -9.2], [63.9, -11.7], [63.35, -15.3], [61.7, -18.8], [59.7, -21.2],
+		[59.2, -35.6], [36.3, -34.9], [36.9, -15.6], [13.3, -14.8], [12.9, -30.9],
+		[-1.5, -30.4]])
+	var upper := _lpoly([[0.8, -2.0], [9.5, -3.85], [27.9, -4.25], [53.8, -3.15],
+		[57.0, -3.85], [59.65, -6.0], [61.85, -9.6], [62.45, -11.9], [61.95, -15.1],
+		[60.5, -18.1], [58.35, -20.6], [57.9, -34.5], [50.0, -34.25], [50.2, -27.4],
+		[43.8, -27.2], [43.55, -34.05], [36.75, -33.9], [37.35, -15.25],
+		[12.85, -14.45], [12.5, -22.7], [-0.5, -22.25]])
+	_stratos_shell(body, 14, _g - 0.85, cornice, wall, cement, terrace)
+	_stratos_shell(upper, 11, cornice, deck, Color("#687883"), cement, terrace.lightened(0.07))
+	_cap(_rect(5.65, -26.55, 6.4, 3.8), cornice + 0.06, Color("#5e6264"))
+	_cap(_rect(46.95, -30.9, 2.85, 3.25), cornice + 0.06, Color("#5e6264"))
+	_lbox(6.9, -11.5, 5.35, 6.25, deck, _g + 34.7, cement, M_STONE, terrace)
+	_lbox(48.8, -14.1, 9.25, 8.05, deck, _g + 34.9, cement, M_STONE, terrace.lightened(0.03))
+	for bank: Vector4 in [Vector4(18.0, -5.65, 3.25, 0.78), Vector4(32.1, -5.65, 3.15, 0.78),
+		Vector4(40.4, -25.2, 1.38, 0.75), Vector4(40.5, -30.85, 1.55, 0.8)]:
+		_lbox(bank.x, bank.y, bank.z, bank.w, deck, deck + 0.72, cement)
+	_collide(body)
+	_stratos_fronts(body, upper)
+
+
+## The street walls turn the rounded corner in one run. Plain cement faces the court.
+func _stratos_shell(ring: PackedVector2Array, street_edges: int, y0: float, y1: float,
+		street: Color, cement: Color, roof: Color) -> void:
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		if i < street_edges:
+			_wall(a, b, y0, y1 - 0.24, out, street)
+			_wall(a, b, y1 - 0.24, y1, out, cement)
+		else:
+			_wall(a, b, y0, y1, out, cement)
+	var outer := kit_ccw(ring)
+	var inner := _ring_out(outer, -0.3)
+	_cap(inner, y1, roof)
+	_strip(inner, outer, y1, cement)
+
+
+func _stratos_fronts(body: PackedVector2Array, upper: PackedVector2Array) -> void:
+	# Skorupki's dark centre crosses the short recess in the signed wall. Keep
+	# its ten columns on the three parallel planes, between the honey flanks.
+	for run: Array in [
+		[0, 0.24, 0.0, [0.72, 0.72, 0.72, 0.8], false],
+		[1, 0.18, 0.0, [1.2, 1, 1, 1, 1], true],
+		[3, 0.12, 0.0, [1, 1], true],
+		[5, 0.15, 6.72, [1, 1, 1.2], true],
+		[5, 7.0, 0.0, [0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.8, 0.8, 0.8], false],
+	]:
+		var edge: int = run[0]
+		var a := body[edge]
+		var b := body[edge + 1]
+		var w := kit_front_out(a, b, _out(body, a, b))
+		var start: float = run[1]
+		var end: float = run[2] if run[2] > 0.0 else w - 0.18
+		var centres := kit_rhythm(start, end, run[3])
+		var step := (end - start) / centres.size()
+		kit_night("office_rows", 23.6)
+		if run[4]:
+			kit_curtain(start, end, _g + 4.55, _g + 23.10, step, 3.71,
+					Color("#405c70"), STRATOS_ACCENT, STRATOS_FRAME.darkened(0.18))
+			kit_face(0.09)
+			for floor_index in 5:
+				kit_shade(start, end, _g + 5.66 + 3.71 * floor_index, 0.09, STRATOS_FRAME)
+			kit_face(0.0)
+		else:
+			_stratos_ribbon_bank(start, end, step)
+		if edge == 3:
+			kit_lobby(start + 0.12, end - 0.12, 4.16, Color("#b4a992"))
+			kit_face(0.14)
+			kit_lesenes(start + 0.14, end - 0.14, _g + 0.25, _g + 4.16, 3, STRATOS_FRAME, 0.09)
+			kit_face(0.0)
+		else:
+			kit_shop_band(start, end, _g + 0.26, _g + 3.94, step * 1.37, Color("#425966"))
+	for edge: int in [2, 4]:
+		var a := body[edge]
+		var b := body[edge + 1]
+		var w := kit_front_out(a, b, _out(body, a, b))
+		kit_lesenes(0.015, w - 0.015, _g + 4.55, _g + 23.10, 1, STRATOS_ACCENT, w - 0.03)
+	# Thirteen modules follow the east return. The final narrow blind margin
+	# meets the tenement, and the little panes stay aligned through the curve.
+	var return_rhythm := [[0.7], [0.7], [0.7], [0.8], [0.9], [1], [1], [1, 1, 1, 1, 1, 0.8, -0.32]]
+	for i in return_rhythm.size():
+		var edge := i + 6
+		var a := body[edge]
+		var b := body[edge + 1]
+		var w := kit_front_out(a, b, _out(body, a, b))
+		var full_end := w - 0.15
+		var rhythm: Array = return_rhythm[i]
+		var centres := kit_rhythm(0.14, full_end, rhythm)
+		var end := full_end - (w * (0.32 / 6.12) if rhythm.size() > 1 else 0.0)
+		var step := (end - 0.14) / centres.size()
+		kit_night("office_rows", 23.6)
+		_stratos_ribbon_bank(0.14, end, step)
+		if edge == 13:
+			var sign_centre := centres[1]
+			kit_shopfront(sign_centre, _g + 0.24, _g + 3.34, step * 0.48,
+					STRATOS_FRAME, STRATOS_GLASS, STRATOS_ACCENT)
+			kit_shop_band(centres[2] - step * 0.45, end, _g + 0.26, _g + 3.94, step, STRATOS_GLASS)
+			kit_shop_band(0.14, centres[0] + step * 0.4, _g + 0.26, _g + 3.94, step, STRATOS_GLASS)
+			# A Polish shop word stands in for the tenant's logo on the cool fascia.
+			var word := "MODA"
+			var cap_height := 0.49
+			var ink := _w(sign_centre - 0.5 * _serif_width(word) * cap_height, 0.15)
+			_serif_word(word, Vector3(ink.x, _g + 3.46, ink.y), Vector3(_a.x, 0.0, _a.y),
+					cap_height, Color("#d4eaff"))
+		else:
+			kit_shop_band(0.14, end, _g + 0.26, _g + 3.94, step, STRATOS_GLASS)
+	var upper_modules := [4, 8, 11, 1, 2, 2, 1, 2, 1, 1, 6]
+	for edge in upper_modules.size():
+		var a := upper[edge]
+		var b := upper[edge + 1]
+		var w := kit_front_out(a, b, _out(upper, a, b))
+		kit_night("office_rows", 30.9)
+		for sill: float in [24.15, 27.53]:
+			kit_ribbon(0.14, w - 0.14, _g + sill, 2.77,
+					(w - 0.28) / upper_modules[edge], STRATOS_FRAME, STRATOS_GLASS.lightened(0.13))
+	for edge: int in [15, 16, 17]:
+		var a := body[edge]
+		var b := body[edge + 1]
+		var w := kit_front_out(a, b, _out(body, a, b))
+		kit_night("office_rows", 23.6)
+		kit_panes(_spread(0.7, w - 0.7, 5 if edge == 16 else 4),
+				[_g + 5.40, _g + 9.00, _g + 12.60, _g + 16.20, _g + 19.80],
+				2.02, 2.3, STRATOS_GLASS)
+	var w := kit_front_out(upper[17], upper[18], _out(upper, upper[17], upper[18]))
+	kit_night("office_rows", 30.9)
+	kit_panes(_spread(0.7, w - 0.7, 6), [_g + 24.15, _g + 27.53], 2.12, 2.55, STRATOS_GLASS)
+
+
+func _stratos_ribbon_bank(start: float, end: float, step: float) -> void:
+	for sill: float in [5.40, 9.00, 12.60, 16.20, 19.80]:
+		kit_ribbon(start, end, _g + sill, 2.46, step,
+				STRATOS_FRAME.darkened(0.18), STRATOS_GLASS)
+
+
+func _build_norway_house(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var wall := NORWAY_HOUSE_WALL
+	var top_wall := NORWAY_HOUSE_ACCENT
+	var zinc := Color("#747d82")
+	var silver := Color("#bbc2c4")
+	var cornice := _g + 22.6
+	var deck := _g + 25.8
+	kit_front(Vector2(-781.3, 1256.6), Vector2(-778.5, 1219.3))
+	var body := _lpoly([[0.2, -1.2], [1.65, -0.1], [16.65, 0.0], [17.1, 0.6],
+		[20.45, 0.6], [20.9, 0.0], [35.8, 0.18], [37.4, -1.0], [37.4, -1.9],
+		[33.8, -20.3], [32.9, -24.1], [23.1, -22.2], [24.0, -17.0],
+		[10.9, -17.1], [11.1, -22.0], [1.2, -21.8], [1.05, -18.4], [0.4, -18.5]])
+	var attic := kit_ccw(_lpoly([[1.8, -2.7], [16.8, -2.7], [17.25, 0.6], [19.95, 0.6],
+		[20.45, -2.7], [35.55, -2.5], [32.7, -18.35], [26.65, -19.8], [25.55, -15.85],
+		[9.1, -15.75], [9.25, -19.85], [2.3, -19.7]]))
+	for i in body.size():
+		var a := body[i]
+		var b := body[(i + 1) % body.size()]
+		var shaft := i >= 2 and i <= 4
+		_wall(a, b, _g - 0.85, cornice, _out(body, a, b), top_wall if shaft else wall)
+	_cap(kit_ccw(body), cornice, zinc)
+	_prism(attic, cornice, deck, top_wall, zinc.darkened(0.11))
+	_frustum(_rect(8.05, -7.85, 5.7, 4.25), deck, _rect(8.05, -8.85, 5.35, 3.05),
+			_g + 28.6, silver, zinc.lightened(0.06))
+	_frustum(_rect(29.0, -8.05, 5.15, 4.5), deck, _rect(29.0, -9.05, 4.95, 3.25),
+			_g + 28.6, silver, zinc.lightened(0.06))
+	_lbox(18.55, -10.0, 4.35, 2.35, deck, _g + 27.15, silver.darkened(0.1), M_STONE, Color("#536168"))
+	_lbox(29.7, -15.05, 3.45, 1.65, deck, _g + 27.75, silver.darkened(0.12), M_STONE, zinc)
+	_lbox(29.7, -15.05, 2.65, 0.93, _g + 27.75, _g + 28.15, silver)
+	_collide(body)
+	_norway_house_fronts(body, attic)
+
+
+func _norway_house_fronts(body: PackedVector2Array, attic: PackedVector2Array) -> void:
+	var rows := [_g + 5.20, _g + 8.16, _g + 12.23, _g + 15.30, _g + 18.37]
+	# Lwowska's two stone banks flank the shaft. Each has three fields; the
+	# wider middle fields have balconies and the outside corners wrap in glass.
+	for frontage: Array in [
+		[1, [0.56, 1, 1.33, 1], 0],
+		[5, [1, 1.33, 1, 0.56], 3],
+		[8, [0.57, 0.86, 1, 1, 0.86, -0.35], 0],
+		[17, [-0.45, 1, 1.25, 1, 0.57], 3],
+	]:
+		var edge: int = frontage[0]
+		var a := body[edge]
+		var b := body[(edge + 1) % body.size()]
+		var w := kit_front_out(a, b, _out(body, a, b))
+		var rhythm: Array = frontage[1]
+		var columns := kit_rhythm(0.28, w - 0.28, rhythm)
+		var weights: Array[float] = []
+		var total := 0.0
+		for span: float in rhythm:
+			total += absf(span)
+			if span > 0.0:
+				weights.append(span)
+		var unit := (w - 0.56) / total
+		var corner: int = frontage[2]
+		kit_night("office_rows", 22.6)
+		for i in columns.size():
+			var u := columns[i]
+			if i == corner:
+				var half := unit * weights[i] * 0.41
+				kit_curtain(u - half, u + half, _g + 0.6, _g + 21.75, 1.9, 3.02,
+						NORWAY_HOUSE_GLASS, NORWAY_HOUSE_ACCENT.darkened(0.25), NORWAY_HOUSE_FRAME)
+				continue
+			var middle := (edge == 1 and i == 2) or (edge == 5 and i == 1)
+			var half := unit * weights[i] * 0.395
+			kit_casements([u], rows, 2.66, half, NORWAY_HOUSE_FRAME, NORWAY_HOUSE_GLASS,
+					Bars.TEE, false)
+			kit_shopfront(u, _g + 0.24, _g + 3.94, half, NORWAY_HOUSE_FRAME,
+					NORWAY_HOUSE_GLASS, NORWAY_HOUSE_ACCENT)
+			if middle:
+				for row: int in [0, 2, 3]:
+					kit_balcony_run(u - half * 0.87, u + half * 0.87, rows[row] + 0.06, Rail.GLASS,
+							NORWAY_HOUSE_ACCENT.lightened(0.12), NORWAY_HOUSE_WALL.darkened(0.14), 0.51)
+		kit_shade(0.25, w - 0.25, _g + 22.45, 0.35, NORWAY_HOUSE_WALL)
+	var w := kit_front_out(body[3], body[4], _out(body, body[3], body[4]))
+	kit_night("office_rows", 22.6)
+	kit_curtain(0.12, w - 0.12, _g + 3.92, _g + 22.43, 1.55, 3.085,
+			NORWAY_HOUSE_GLASS.lightened(0.13), NORWAY_HOUSE_ACCENT.darkened(0.27), NORWAY_HOUSE_FRAME)
+	kit_lobby(0.12, w - 0.12, 3.74, Color("#ada596"))
+	kit_face(0.14)
+	kit_lesenes(0.13, w - 0.13, _g + 0.23, _g + 3.74, 3, NORWAY_HOUSE_FRAME, 0.09)
+	for edge: int in [11, 12, 13]:
+		var a := body[edge]
+		var b := body[(edge + 1) % body.size()]
+		w = kit_front_out(a, b, _out(body, a, b))
+		kit_night("office_rows", 22.6)
+		kit_panes(_spread(0.4, w - 0.4, 4 if edge == 12 else 2), rows, minf(1.15, w * 0.29),
+				2.28, NORWAY_HOUSE_GLASS)
+	for edge: int in [5, 6, 8, 10, 11]:
+		var a := attic[edge]
+		var b := attic[(edge + 1) % attic.size()]
+		w = kit_front_out(a, b, _out(attic, a, b))
+		kit_night("office_rows", 25.8)
+		kit_ribbon(0.14, w - 0.14, _g + 22.88, 2.64, 1.42 if edge == 8 else 2.12,
+				NORWAY_HOUSE_FRAME, NORWAY_HOUSE_ACCENT.darkened(0.15))

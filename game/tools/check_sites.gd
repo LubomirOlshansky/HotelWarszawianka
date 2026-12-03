@@ -29,7 +29,7 @@ const BUDGET := {
 		"ethos": 3000,
 		"nautilus": 2500,
 		"nbp_centrala": 3000,
-		"aktywa": 3000,
+		"min_aktywow": 3000,
 		"min_funduszy": 4400,
 		"cyfryzacja": 3000,
 		"auditorium_maximum": 2750,
@@ -54,6 +54,9 @@ const BUDGET := {
 		"intraco_prime": 1750,
 		"rez_foksal": 2700,
 		"restaura_gorskiego": 3000,
+		"mokotowska_square": 3000,
+		"stratos": 1900,
+		"norway_house": 2200,
 		"architektura": 2800,
 		"inz_srodowiska": 2400,
 		"krakowiacy": 1450,
@@ -61,6 +64,8 @@ const BUDGET := {
 		"breslauer": 1400,
 		"ncs": 800, "wschodnia_podm": 780,
 		"torwar2": 1150,
+		"ibis_styles": 1900,
+		"ibis_budget": 2200,
 		"atrium2": 2800, "mlt_west": 2400, "pereca": 3000,
 		"dosir": 1200, "szpital_praski": 3000,
 		"nik": 5000, "hotel_saski": 5000, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
@@ -146,7 +151,8 @@ func _centre(flat: Array) -> Vector2:
 func _check_zones(marks, data: Dictionary) -> void:
 	for s: Dictionary in marks.sites:
 		if s["key"] in ["muzeum", "metropolitan", "dosir", "szpital_praski", "atrium2", "mlt_west", "pereca",
-				"cyfryzacja", "ethos", "nautilus", "architektura", "inz_srodowiska", "min_funduszy"] and s.has("skin"):
+				"cyfryzacja", "ethos", "nautilus", "architektura", "inz_srodowiska", "min_funduszy",
+				"min_aktywow", "mokotowska_square", "stratos", "norway_house", "ibis_styles", "ibis_budget"] and s.has("skin"):
 			problems.append("%s: still a skin site, not a model" % s["key"])
 	var dropped := 0
 	var kept := 0
@@ -163,6 +169,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (str(bld["c"]) in ["#9cafb3", "#a9adb2"] and Rect2(-870, -1000, 130, 120).has_point(c)) \
 				or (str(bld.get("kind", "")) == "roof" and Rect2(-735, -670, 20, 15).has_point(c)) \
 				or name in ["Atrium 2", "Mennica Legacy Tower Budynek Zachodni", "Apartamenty Pereca"] \
+				or name in ["Mokotowska Square", "Stratos Office Center", "Norway House"] \
+				or name in ["Ibis Styles", "Ibis Budget Warszawa Centrum"] \
 				or name in ["Ministerstwo Aktywów Państwowych", "Ministerstwo Cyfryzacji", "Ethos", "Nautilus"] \
 				or name == "Ministerstwo Funduszy i Polityki Regionalnej" \
 				or name in ["Zachęta", "Pałac Prezydencki", "DOSIR \"Prawy Brzeg\"", "Budynek A", "Torwar II"] \
@@ -282,11 +290,17 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("klif: the neighbour at %s would be dropped" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b1095"):
 		problems.append("klif: the old photo front is still registered")
-	if not marks.replaces(Vector2(-379.96, 612.25)):
-		problems.append("aktywa: the ministry LoD2 run would stay")
+	# Row 41 takes its named outline and the courtyard-centred LoD2 run.
+	for at: Vector2 in [Vector2(-379.96, 612.25), Vector2(-379.95, 614.18)]:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "min_aktywow":
+			problems.append("min_aktywow: the ministry run or outline at %s would stay" % at)
 	for at: Vector2 in [Vector2(-373.13, 679.1), Vector2(-353.07, 699.29)]:
 		if marks.replaces(at):
-			problems.append("aktywa: the Mercure part at %s would be dropped" % at)
+			problems.append("min_aktywow: the Mercure part at %s would be dropped" % at)
+	if _host_at(marks, Vector2(-281.96, 570.99), {}).get("key") != "min_funduszy":
+		problems.append("min_aktywow: the east ministry lost its own LoD2 run")
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "aktywa"):
+		problems.append("min_aktywow: the old ministry model is still registered")
 	# LoD2 bounds centres for Ethos, the Nautilus prow and its inner tower.
 	for at: Vector2 in [Vector2(-65.35, 512.69), Vector2(-426.63, 477.65), Vector2(-408.36, 506.59)]:
 		if not marks.replaces(at):
@@ -306,7 +320,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("min_funduszy: the east street block no longer owns the part at %s" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_13743479"):
 		problems.append("min_funduszy: the replaced street block is still a site")
-	for key: String in ["aktywa", "blk_1503421"]:
+	for key: String in ["min_aktywow", "blk_1503421"]:
 		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == key):
 			problems.append("min_funduszy: the neighbouring site %s is missing" % key)
 	# Queue #49 (Wola): the three named runs go, their neighbours and street blocks as checked.
@@ -325,6 +339,42 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("Wola #49: the neighbouring site %s is missing" % key)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_6831881", "blk_947208936"]):
 		problems.append("Wola #49: a replaced street block is still a site")
+	# Row 52: bounds centres of both Mokotowska Square runs, Stratos under its
+	# open court, and Norway House, with their separate neighbouring shells.
+	var south_centre_runs := {
+		"mokotowska_square": [Vector2(-249.4, 1072.0), Vector2(-279.0, 1058.1)],
+		"stratos": [Vector2(-560.2, 884.2)],
+		"norway_house": [Vector2(-791.4, 1238.0)],
+	}
+	var south_centre_neighbours := {
+		"mokotowska_square": [Vector2(-216.9, 1053.6), Vector2(-285.8, 1036.6)],
+		"stratos": [Vector2(-586.3, 857.0), Vector2(-570.6, 859.6), Vector2(-601.0, 900.4),
+				Vector2(-576.9, 882.0)],
+		"norway_house": [Vector2(-813.0, 1238.5)],
+	}
+	for key: String in south_centre_runs:
+		for at: Vector2 in south_centre_runs[key]:
+			if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: the LoD2 run at %s is not replaced by its model" % [key, at])
+		for at: Vector2 in south_centre_neighbours[key]:
+			if marks.replaces(at):
+				problems.append("%s: the neighbouring building at %s would be dropped" % [key, at])
+	if marks.sites.any(func(s: Dictionary) -> bool:
+			return s["key"] in ["blk_28895071", "blk_30258364", "pf_b748"]):
+		problems.append("South Centre #52: an old street block or photo front is still registered")
+	# Row 54: Styles is newer than the LoD2 survey. Its OSM centre is in the courtyard.
+	# Budget takes its LoD2 run. The adjoining Sawicki tenement and outbuilding keep theirs.
+	var ibis_runs := {"ibis_styles": Vector2(1198.42, 848.38), "ibis_budget": Vector2(1224.04, 817.71)}
+	for key: String in ibis_runs:
+		var at: Vector2 = ibis_runs[key]
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != key:
+			problems.append("%s: the mapped shell at %s is not replaced by its model" % [key, at])
+	for at: Vector2 in [Vector2(1178.50, 841.10), Vector2(1167.13, 848.80),
+			Vector2(1175.34, 837.78), Vector2(1166.70, 848.55)]:
+		if marks.replaces(at):
+			problems.append("Zagórna #54: the neighbouring building at %s would be dropped" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_b6853", "pf_b2068"]):
+		problems.append("Zagórna #54: a replaced photo front is still registered")
 	# Mokotowska's two centres are outside its bent outline. Myśliwiecka and Górnośląska share one run.
 	for at: Vector2 in [Vector2(-195.24, 956.99), Vector2(-196.48, 959.01), Vector2(431.71, 1089.91),
 			Vector2(481.21, 1128.10), Vector2(379.63, 1044.27)]:
@@ -526,8 +576,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_crown_point(s)
 		"wola_center":
 			marks._build_wola_center(s)
-		"aktywa":
-			marks._build_aktywa(s)
+		"min_aktywow":
+			marks._build_min_aktywow(s)
 		"min_funduszy":
 			marks._build_min_funduszy(s)
 		"ethos":
@@ -568,6 +618,12 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_rez_foksal(s)
 		"restaura_gorskiego":
 			marks._build_restaura_gorskiego(s)
+		"mokotowska_square":
+			marks._build_mokotowska_square(s)
+		"stratos":
+			marks._build_stratos(s)
+		"norway_house":
+			marks._build_norway_house(s)
 		"krakowiacy":
 			marks._build_krakowiacy(s)
 		"dom_oficerski":
@@ -580,6 +636,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_wschodnia_podm(s)
 		"torwar2":
 			marks._build_torwar2(s)
+		"ibis_styles":
+			marks._build_ibis_styles(s)
+		"ibis_budget":
+			marks._build_ibis_budget(s)
 		"cyfryzacja":
 			marks._build_cyfryzacja(s)
 		"atrium2":

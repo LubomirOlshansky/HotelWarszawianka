@@ -6517,3 +6517,236 @@ func _desa_roof_surface(poly: PackedVector2Array, colour: Color, offset := 0.0) 
 	for i in range(0, tris.size(), 3):
 		_tri(_desa_roof_point(poly[tris[i]], offset), _desa_roof_point(poly[tris[i + 1]], offset),
 				_desa_roof_point(poly[tris[i + 2]], offset), Vector3.UP, colour, uv, uv, uv, -1.0)
+
+
+# --- The ibis hotels at Zagórna (docs/landmarks/specs/ibis_styles.md and ibis_budget.md) -------
+
+## Pale render and graphite base from the finished hotel's Zagórna street views.
+const IBIS_STYLES_WALL := Color("#dddcd5")
+const IBIS_STYLES_BASE := Color("#45484d")
+const IBIS_STYLES_FRAME := Color("#1d242b")
+const IBIS_STYLES_GLASS := Color("#667b88")
+const IBIS_STYLES_ROOF := Color("#696b6c")
+const IBIS_STYLES_DECK := 19.6
+const IBIS_STYLES_GREEN := Color("#69f451")
+const IBIS_STYLES_RHYTHMS := [
+	[-0.7, 1, 1, 1, 1, 1, 1, 1, -0.8, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -0.5],
+	[-0.5, 1, 1, 1, 1, 1.2, 1, 1, 1, 1, 1, -0.5],
+	[-0.4, 1, 1, 1, 1, -0.4],
+]
+
+## Cool plaster and flat roof from the Budget hotel's 3D top and orbit views.
+const IBIS_BUDGET_WALL := Color("#d7d6d0")
+const IBIS_BUDGET_BASE := Color("#818991")
+const IBIS_BUDGET_FRAME := Color("#444b52")
+const IBIS_BUDGET_GLASS := Color("#637682")
+const IBIS_BUDGET_ROOF := Color("#545557")
+const IBIS_BUDGET_DECK := 19.0
+const IBIS_BUDGET_CYAN := Color("#54bbfa")
+const IBIS_BUDGET_COURT := [-0.6, 1, 1, 1, 1, 1, 1, 1, 1, 1, -0.55, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -0.7]
+const IBIS_BUDGET_RIVER := [-0.6, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -1.3, 1, 1, -0.6, 1, 1, -0.5]
+
+
+## The concave Styles footprint's vertex average is in its courtyard.
+func _find_ibis_hotels() -> void:
+	var styles := _landmark("Ibis Styles")
+	if styles.size() >= 3:
+		var c := _centre(styles)
+		_add_site("ibis_styles", [styles, _square(c, 0.5)])
+		sites[-1]["replaces_photo_front"] = "b6853"
+	var budget := _landmark("Ibis Budget Warszawa Centrum")
+	if budget.size() >= 3:
+		_add_site("ibis_budget", [budget])
+		sites[-1]["replaces_photo_front"] = "b2068"
+
+
+## The two arms share a roof. The narrow northwest end adjoins the Sawicki tenement.
+func _build_ibis_styles(site: Dictionary) -> void:
+	var ring: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(ring)
+	_mode = M_STONE
+	var base := ring.duplicate()
+	var recess := (ring[0] - ring[1]).normalized() * 0.45
+	base[1] += recess
+	base[2] += recess
+	var first_floor := _g + 3.6
+	var deck := _g + IBIS_STYLES_DECK
+	_prism(base, _g - 0.85, first_floor, IBIS_STYLES_BASE, Color.TRANSPARENT)
+	_prism(ring, first_floor, deck, IBIS_STYLES_WALL, IBIS_STYLES_ROOF)
+	_soffit(PackedVector2Array([ring[1], ring[2], base[2], base[1]]), first_floor,
+			IBIS_STYLES_BASE)
+	_parapet(ring, deck, 0.35, IBIS_STYLES_WALL)
+	_strip(_ring_out(ring, -0.24), ring, deck + 0.35, IBIS_STYLES_WALL)
+	_collide(base)
+	_ibis_styles_fronts(ring, base)
+
+
+## Stagger the joins in the graphite fields while keeping the five guest floors level.
+func _ibis_styles_fronts(ring: PackedVector2Array, base: PackedVector2Array) -> void:
+	var rows := [_g + 4.25, _g + 7.45, _g + 10.65, _g + 13.85, _g + 17.05]
+	for side in IBIS_STYLES_RHYTHMS.size():
+		var a := ring[side]
+		var b := ring[side + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("hotel_grid", IBIS_STYLES_DECK)
+		var bays := kit_rhythm(0.45, width - 0.5, IBIS_STYLES_RHYTHMS[side])
+		for i in bays.size():
+			var u := bays[i]
+			for row in range(-(i % 2), rows.size(), 2):
+				var low := _g + maxf(3.91, 3.91 + row * 3.2)
+				var high := _g + minf(19.15, 3.49 + (row + 2) * 3.2)
+				kit_lesenes(u, u, low, high, 1, IBIS_STYLES_BASE, 1.75)
+				if (side == 0 and i < 4) or (side == 1 and i >= bays.size() - 2):
+					var at := u - 0.70
+					kit_edge_line(Vector2(at, low + 0.11), Vector2(at, high - 0.11),
+							IBIS_STYLES_GREEN, 0.21)
+		kit_casements(bays, rows, 1.63, 0.675, IBIS_STYLES_FRAME, IBIS_STYLES_GLASS, Bars.NONE, false)
+		if side == 1:
+			_ibis_letters(width - 3.65, _g + 18.72, 0.119, IBIS_STYLES_GREEN.lightened(0.25))
+	# The wide returns line the stepped court. The short step and party wall are blind.
+	for face: Vector2i in [Vector2i(3, 6), Vector2i(4, 4), Vector2i(6, 4)]:
+		var a := ring[face.x]
+		var b := ring[face.x + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("hotel_grid", IBIS_STYLES_DECK)
+		kit_panes(_spread(0.85, width - 0.85, face.y), rows, 1.36, 1.55, IBIS_STYLES_GLASS)
+	_ibis_styles_entrance(base)
+
+
+## The restaurant wraps the corner. Warm vestibule panes sit below its short graphite canopy.
+func _ibis_styles_entrance(base: PackedVector2Array) -> void:
+	kit_front_out(base[0], base[1], _out(base, base[0], base[1]))
+	_ibis_ground_glass(0.55, 15.0, 5, 2.96, IBIS_STYLES_GLASS)
+	kit_shade(0.35, 15.2, _g + 3.51, 0.22, IBIS_STYLES_BASE)
+	var width := kit_front_out(base[1], base[2], _out(base, base[1], base[2]))
+	var entry := width * 0.71
+	_ibis_ground_glass(1.1, entry - 2.1, 8, 2.96, IBIS_STYLES_GLASS)
+	_ibis_ground_glass(entry + 2.1, width - 0.62, 3, 2.96, IBIS_STYLES_GLASS)
+	for shift: float in [-1.24, 0.0, 1.24]:
+		kit_lobby(entry + shift - 0.55, entry + shift + 0.55, 2.78, Color("#9e8d78"))
+	kit_canopy(entry, _g + 3.19, 1.77, 1.18, IBIS_STYLES_FRAME, IBIS_STYLES_BASE)
+	kit_shade(0.85, width - 0.45, _g + 3.54, 0.22, IBIS_STYLES_BASE)
+
+
+## The tall slab tapers at both ends. Its southeast core and ground floor break that outline.
+func _build_ibis_budget(site: Dictionary) -> void:
+	var ring: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(ring)
+	_mode = M_STONE
+	kit_front(ring[7], ring[3])
+	# The court is on the positive-v side of the long southwest wall.
+	var slab := kit_ccw(PackedVector2Array([ring[7], ring[3], ring[0], ring[9]]))
+	var base := _lpoly([[0.08, 1.0], [29.9, 1.0], [29.9, -1.6], [63.1, -1.6],
+			[55.25, -11.65], [27.3, -12.0], [27.3, -14.24], [-1.9, -14.57]])
+	var core := _lrect(Rect2(58.65, -7.55, 6.1, 7.0))
+	var shoulder := _lpoly([[-1.9, -14.57], [27.3, -14.24], [27.3, -12.0], [-1.58, -12.0]])
+	var first_floor := _g + 3.2
+	var deck := _g + IBIS_BUDGET_DECK
+	_prism(base, _g - 1.0, first_floor, IBIS_BUDGET_BASE.darkened(0.12), Color.TRANSPARENT)
+	_cap(_lrect(Rect2(0.08, 0.0, 29.82, 1.0)), first_floor, IBIS_BUDGET_ROOF)
+	_prism(slab, first_floor, deck, IBIS_BUDGET_WALL, IBIS_BUDGET_ROOF)
+	_soffit(slab, first_floor, IBIS_BUDGET_BASE.darkened(0.24))
+	_prism(shoulder, first_floor, _g + 6.35, IBIS_BUDGET_BASE, IBIS_BUDGET_ROOF.lightened(0.16))
+	_prism(core, _g - 1.0, _g + 18.0, IBIS_BUDGET_WALL.darkened(0.19),
+			IBIS_BUDGET_ROOF.lightened(0.18))
+	_parapet(slab, deck, 0.55, IBIS_BUDGET_WALL)
+	_strip(_ring_out(slab, -0.32), slab, deck + 0.55, IBIS_BUDGET_WALL)
+	_ibis_budget_roof(deck)
+	_collide(base)
+	_collide(core)
+	_ibis_budget_fronts(ring, shoulder, core)
+	_ibis_budget_entrance(base)
+
+
+## The same river-facing axes continue down onto the projecting grey shoulder.
+func _ibis_budget_fronts(ring: PackedVector2Array, shoulder: PackedVector2Array,
+		core: PackedVector2Array) -> void:
+	var low := _g + 4.18
+	var rows := [_g + 7.32, _g + 10.46, _g + 13.60, _g + 16.74]
+	var width := kit_front(ring[7], ring[3])
+	kit_night("hotel_grid", IBIS_BUDGET_DECK)
+	var bays := kit_rhythm(0.50, width - 0.58, IBIS_BUDGET_COURT)
+	kit_casements(bays, [low] + rows, 1.23, 0.54, IBIS_BUDGET_FRAME, IBIS_BUDGET_GLASS, Bars.NONE, false)
+	kit_shade(0.18, width - 0.18, _g + 3.39, 0.18, IBIS_BUDGET_WALL)
+
+	width = kit_front(ring[0], ring[9])
+	kit_night("hotel_grid", IBIS_BUDGET_DECK)
+	bays = kit_rhythm(0.52, width - 0.54, IBIS_BUDGET_RIVER)
+	var shoulder_start := _local(shoulder[1]).x
+	var north: Array[Vector2] = []
+	var south: Array[float] = []
+	for u: float in bays:
+		if u > shoulder_start + 0.6:
+			north.append(_w(u, 0.0))
+		elif u < shoulder_start - 0.6:
+			south.append(u)
+	kit_casements(bays, rows, 1.23, 0.54, IBIS_BUDGET_FRAME, IBIS_BUDGET_GLASS, Bars.NONE, false)
+	kit_casements(south, [low], 1.23, 0.54, IBIS_BUDGET_FRAME, IBIS_BUDGET_GLASS, Bars.NONE, false)
+	_ibis_letters(5.4, _g + 18.63, 0.12, IBIS_BUDGET_CYAN)
+	kit_front(shoulder[1], shoulder[0])
+	kit_night("hotel_grid", 6.35)
+	var columns: Array[float] = []
+	for at in north:
+		columns.append(_local(at).x)
+	kit_casements(columns, [low], 1.16, 0.47, IBIS_BUDGET_FRAME, IBIS_BUDGET_GLASS, Bars.NONE, false)
+
+	width = kit_front(ring[9], ring[7])
+	kit_night("hotel_grid", IBIS_BUDGET_DECK)
+	kit_casements(kit_rhythm(0.6, width - 0.6, [-1.2, 1, 1, -1.2]),
+			[low] + rows, 1.23, 0.54, IBIS_BUDGET_FRAME, IBIS_BUDGET_GLASS, Bars.NONE, false)
+	width = kit_front(ring[3], ring[0])
+	kit_night("hotel_grid", IBIS_BUDGET_DECK)
+	kit_casements(kit_rhythm(0.75, width - 0.65, [-2.4, 1, -0.6]),
+			[low] + rows, 1.23, 0.54, IBIS_BUDGET_FRAME, IBIS_BUDGET_GLASS, Bars.NONE, false)
+	width = kit_front_out(core[1], core[2], _out(core, core[1], core[2]))
+	kit_lesenes(width * 0.5, width * 0.5, _g + 14.75, _g + 17.16, 1, Color("#405363"), 3.65)
+	_ibis_letters(width * 0.5, _g + 15.34, 0.155, IBIS_BUDGET_CYAN)
+
+
+## The glazed arrival hall takes the north end of the court facade.
+func _ibis_budget_entrance(base: PackedVector2Array) -> void:
+	var width := kit_front_out(base[0], base[1], _out(base, base[0], base[1]))
+	var entry := width * 0.72
+	_ibis_ground_glass(0.53, entry - 2.7, 8, 2.63, IBIS_BUDGET_GLASS)
+	_ibis_ground_glass(entry + 2.7, width - 0.56, 2, 2.63, IBIS_BUDGET_GLASS)
+	for shift: float in [-1.68, 0.0, 1.68]:
+		kit_lobby(entry + shift - 0.76, entry + shift + 0.76, 2.73, Color("#a69076"))
+	kit_shade(0.32, width - 0.32, _g + 3.17, 0.25, IBIS_BUDGET_BASE)
+	for edge: Vector2i in [Vector2i(2, 6), Vector2i(4, 5)]:
+		var a := base[edge.x]
+		var b := base[edge.x + 1]
+		width = kit_front_out(a, b, _out(base, a, b))
+		kit_arcade(0.32, width - 0.35, _g + 0.04, _g + 3.14, edge.y, IBIS_BUDGET_BASE,
+				IBIS_BUDGET_BASE, IBIS_BUDGET_GLASS.darkened(0.36), false, false)
+
+
+## Slim wall-coloured mullions separate the dark storefront glass from the lit entrance.
+func _ibis_ground_glass(u0: float, u1: float, bays: int, height: float, glass: Color) -> void:
+	var pane_width := (u1 - u0) / float(bays) - 0.14
+	kit_panes(_spread(u0, u1, bays), [_g + 0.19], pane_width, height, glass, 0.07, false)
+
+
+## Plain lit name letters are part of the shared building mesh.
+func _ibis_letters(centre: float, y: float, pitch: float, colour: Color) -> void:
+	const WORD := "IBIS"
+	var u := centre - PixelFont.width(WORD) * pitch * 0.5
+	for letter in WORD:
+		for pixel: Vector2i in PixelFont.pixels(letter):
+			var x := u + pixel.x * pitch
+			var bottom := y + (PixelFont.BODY + 6 - pixel.y) * pitch
+			_kquad(x, x + pitch, bottom, bottom + pitch, 0.16, colour, M_LAMP)
+		u += (PixelFont.char_width(letter) + PixelFont.GAP) * pitch
+
+
+## The long silver duct and dark equipment read as a single line down the membrane.
+func _ibis_budget_roof(deck: float) -> void:
+	var duct := Color("#aeb2b4")
+	var plant := Color("#696c70")
+	_cap(_lrect(Rect2(2.5, -3.15, 55.0, 1.4)), deck + 0.04, Color("#805d5d"))
+	_prism(_lpoly([[6.4, -9.8], [7.1, -9.8], [7.1, -5.85], [53.5, -5.85],
+			[58.1, -4.4], [60.0, -4.4], [60.0, -5.1], [58.2, -5.1],
+			[53.6, -6.55], [6.4, -6.55]]), deck, deck + 0.55, duct.darkened(0.24), duct)
+	for u: float in [11.8, 17.9, 24.3, 30.7, 37.0, 43.4, 49.7]:
+		_lbox(u, -8.2, 1.25, 1.12, deck, deck + 0.68, plant)
+	_lbox(3.6, -6.2, 1.5, 1.4, deck, deck + 1.12, plant)
+	_lbox(54.3, -4.1, 1.2, 0.65, deck, deck + 0.92, duct)
