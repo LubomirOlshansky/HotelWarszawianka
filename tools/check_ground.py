@@ -67,7 +67,7 @@ def check(shader, builder, proxies):
 def selftest():
     shader, builder, proxies = read(SHADER), read(BUILDER), read(PROXIES)
     assert check(shader, builder, proxies) == [], "the real files must pass"
-    assert check(shader.replace("vec3(0.64, 0.64, 0.62)", "vec3(0.74, 0.71, 0.64)", 1), builder, proxies)
+    assert check(shader.replace("vec3(0.61, 0.63, 0.67)", "vec3(0.74, 0.71, 0.64)", 1), builder, proxies)
     assert check(shader.replace("if (id < 0) {", "if (id <= 0) {", 1), builder, proxies)
     assert check(shader, builder, proxies.replace('COL["pavement"]', 'COL["ground"]'))
     assert check(shader.replace("id == 19, id < 0", "id == 19, id == 20", 1), builder, proxies)

@@ -96,7 +96,7 @@ const FLOOR_HEIGHT := 3.3
 const COL := {
 	"ground": Color("#bdb6a3"),
 	# The empty ground's pavement grey (ground.gdshader PAVEMENT; the far proxies draw it).
-	"pavement": Color(0.64, 0.64, 0.62),
+	"pavement": Color(0.61, 0.63, 0.67),
 	"plaza": Color("#d9d1bf"),
 	"park": Color("#7fb04f"),
 	"grass": Color("#8fbd58"),

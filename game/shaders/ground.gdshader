@@ -193,8 +193,8 @@ const vec3 START_PAVING = vec3(0.835, 0.835, 0.82);
 // under ~2 pixels so the helicopter view does not shimmer. The colour lives here, not in the
 // vertex colour, so the runtime build, the prebuilt sectors and the far proxies
 // (MapBuilder.COL["pavement"], tools/check_ground.py) agree without a re-bake.
-const vec3 PAVEMENT = vec3(0.64, 0.64, 0.62);
-const vec3 PAVEMENT_WORN = vec3(0.56, 0.56, 0.54);
+const vec3 PAVEMENT = vec3(0.61, 0.63, 0.67);
+const vec3 PAVEMENT_WORN = vec3(0.53, 0.55, 0.58);
 
 // The start's frame at wp: x = s, y = t, z = how much of its grey applies (0 outside the box,
 // 1 inside its faded edge).
