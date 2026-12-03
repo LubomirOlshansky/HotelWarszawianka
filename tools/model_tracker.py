@@ -508,7 +508,65 @@ def coverage(t):
 
 # --- the viewer -------------------------------------------------------------------------------
 
-def glb_from_bin(path, cx, cz):
+def ear_clip(pts):
+    """Triangles (index triples) of a simple polygon [(x, z)...], either winding."""
+    n = len(pts)
+    if n < 3:
+        return []
+    area = sum(pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1] for i in range(n))
+    idx = list(range(n)) if area > 0 else list(range(n))[::-1]
+    out, guard = [], 0
+    def inside(p, a, b, c):
+        d1 = (p[0] - b[0]) * (a[1] - b[1]) - (a[0] - b[0]) * (p[1] - b[1])
+        d2 = (p[0] - c[0]) * (b[1] - c[1]) - (b[0] - c[0]) * (p[1] - c[1])
+        d3 = (p[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (p[1] - a[1])
+        return not ((d1 < 0 or d2 < 0 or d3 < 0) and (d1 > 0 or d2 > 0 or d3 > 0))
+    while len(idx) > 3 and guard < 10000:
+        guard += 1
+        for k in range(len(idx)):
+            i0, i1, i2 = idx[k - 1], idx[k], idx[(k + 1) % len(idx)]
+            a, b, c = pts[i0], pts[i1], pts[i2]
+            if (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) <= 0:
+                continue
+            if any(inside(pts[j], a, b, c) for j in idx if j not in (i0, i1, i2)):
+                continue
+            out.append((i0, i1, i2))
+            idx.pop(k)
+            break
+        else:
+            break
+    if len(idx) == 3:
+        out.append(tuple(idx))
+    return out
+
+
+def mass_tris(outline, y0, y1, wall, roof):
+    """A plain block over a flat outline [x0, z0, x1, z1, ...] from y0 to y1: walls and a roof, as
+    (positions, colour bytes, codes) per vertex. The viewer's stand-in for the LoD2 building a photo
+    front stands on (the game draws the measured LoD2 mass, which this container has no copy of)."""
+    pts = [(outline[i], outline[i + 1]) for i in range(0, len(outline) - 1, 2)]
+    if len(pts) > 2 and pts[0] == pts[-1]:
+        pts.pop()
+    hexc = lambda h: bytes(int(h.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4)) + b'\xff'
+    cw, cr = hexc(wall), hexc(roof)
+    pos, cols, codes = [], b'', []
+    def v(x, y, z, c, code):
+        nonlocal cols
+        pos.extend((x, y, z))
+        cols += c
+        codes.append(code)
+    n = len(pts)
+    for i in range(n):
+        a, b = pts[i], pts[(i + 1) % n]
+        for (x, y, z) in ((a[0], y0, a[1]), (b[0], y0, b[1]), (b[0], y1, b[1]), (a[0], y0, a[1]), (b[0], y1, b[1]), (a[0], y1, a[1])):
+            v(x, y, z, cw, 0.5)  # a style seed under 2: plain wall, a share of lit windows at night
+    for t in ear_clip(pts):
+        for j in t:
+            v(pts[j][0], y1, pts[j][1], cr, 3.0)
+    return pos, cols, codes
+
+
+def glb_from_bin(path, cx, cz, extra=None):
     """export_sites.gd's dump -> GLB bytes: welded, int16 positions (KHR_mesh_quantization),
     uint8 colours, the material code * 256 as uint16 TEXCOORD_0. Returns (bytes, tris, offset, scale)."""
     raw = open(path, 'rb').read()
@@ -516,6 +574,9 @@ def glb_from_bin(path, cx, cz):
     pos = struct.unpack_from('<%df' % (n * 3), raw, 4)
     cols = raw[4 + n * 12: 4 + n * 16]
     codes = struct.unpack_from('<%df' % n, raw, 4 + n * 16)
+    if extra:
+        ep, ec, eo = extra(min(pos[1::3]), max(pos[1::3]))
+        pos, cols, codes, n = tuple(pos) + tuple(ep), cols + ec, tuple(codes) + tuple(eo), n + len(eo)
     ys = pos[1::3]
     y0 = min(ys)
     xs = [p - cx for p in pos[0::3]]
@@ -605,6 +666,7 @@ def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False):
     sites = {s['key']: s for s in t['sites']}
     want = set(only.split(',')) if only else None
     models, packs = {}, []
+    fronts = {'pf_' + str(d['id']): d for d in json.loads(read('game/data/photo_fronts.json'))}
     for old in glob.glob(os.path.join(out_dir, 'glb', '*')):
         os.remove(old)
     for s in t['sites']:
@@ -615,7 +677,13 @@ def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False):
         p = os.path.join(bins, s['key'] + '.bin')
         if not os.path.exists(p):
             continue
-        glb, tris, y0 = glb_from_bin(p, s['x'], s['z'])
+        extra = None
+        if s['key'] in fronts:
+            d = fronts[s['key']]
+            top_h = max((float(f.get('h', 0)) for f in d.get('fronts', [])), default=0.0)
+            extra = lambda lo, hi, d=d, top_h=top_h: mass_tris(d['outline'], lo, max(hi - 0.6, lo + top_h - 0.6),
+                                                             d.get('wall', '#cfc8bb'), d.get('roof', '#6c6a66'))
+        glb, tris, y0 = glb_from_bin(p, s['x'], s['z'], extra)
         # Packs of about 1 MB (an artifact holds at most 511 files): glb/pN.bin, sliced by offset.
         if not packs or len(packs[-1]) + len(glb) > PACK_BYTES:
             packs.append(bytearray())
