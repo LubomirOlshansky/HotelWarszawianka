@@ -180,6 +180,12 @@ func _resume() -> void:
 		t._idle_tick(0.5)
 	_expect(t.started == 1 and not t.resume_due and t.phase == Tajny.Phase.RUN, "then it resumes by itself, parked, with no call (started %d)" % t.started)
 	_expect(not t.holds_opening(), "resumed: the hold lets go")
+	# F's second case: no second advance. `_begin` pays only behind `pays_advance` of the stage before.
+	var src := FileAccess.get_file_as_string("res://scripts/tajny_klient.gd")
+	var re := RegEx.new()
+	re.compile("var first := pays_advance\\(saved\\)[\\s\\S]*?if first and wallet != null:\\s*wallet\\.pay\\(ADVANCE, 0\\)")
+	_expect(re.search(src) != null, "_begin pays the advance only at the first yes (pays_advance)")
+	_expect(src.count("wallet.pay(ADVANCE") == 1, "the advance is paid in one place only")
 	t.free()
 	w.free()
 

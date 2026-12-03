@@ -423,10 +423,10 @@ func _resume_tick() -> void:
 	resume_due = false
 	_due = INF
 	_beat("resumed", str(int(saved)))
-	if hud != null:
+	start()
+	if hud != null and phase == Phase.RUN:  # "Back to it" only when the run really started
 		var l := w("resumed")
 		hud.toast(l[0], l[1], Messages.INFO)
-	start()
 
 
 func _call_card() -> Dictionary:
