@@ -326,11 +326,11 @@ func open(world: Node3D, use_prebuilt: bool, building_mat: ShaderMaterial, flat_
 ## index on both paths: the runtime map has it as `data` from setup_streamed, the prebuilt one only as
 ## `index_data` (`data` is not saved); without it a reader of `map.data` (the place scripts: the
 ## Spire's lights, Tamka's bollards and plates; the people on the University Library's roof garden)
-## found nothing on the phone (2026-11-15). Then the heights the scene does not keep
-## (map_builder.gd restore_heights) and the edge's roadworks.
+## found nothing on the phone (2026-11-15). Then the railway cutting's objects from their saved state
+## (map_builder.gd hydrate_heights: every height store is saved, TD-31) and the edge's roadworks.
 static func ready_prebuilt(map: Node3D) -> void:
 	map.data = map.index_data
-	map.restore_heights()
+	map.hydrate_heights()
 	EdgeRoadworks.rebuild(map)
 
 
