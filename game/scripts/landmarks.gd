@@ -428,6 +428,21 @@ const INFO := {
 	"jablonowskich": ["Pałac Jabłonowskich",
 			"Neobarokowy pałac z wieżą zegarową przy placu Teatralnym.",
 			"A neo-baroque palace with a clock tower on Plac Teatralny."],
+	"dom_pod_krolami": ["Dom Pod Królami",
+			"Dawna Biblioteka Załuskich z popiersiami królów przy Hipotecznej.",
+			"The former Załuski Library, with royal busts on Hipoteczna."],
+	"palac_blanka": ["Pałac Blanka",
+			"Pałac przy Senatorskiej z dziedzińcem między dwiema oficynami.",
+			"A palace on Senatorska with a courtyard between its two wings."],
+	"petyskus": ["Kamienica Petyskusa",
+			"Klasycystyczna kamienica z arkadami i zielonym dachem.",
+			"A classicist tenement with a green roof and street arcades."],
+	"reduta_bp": ["Reduta Bank Polski",
+			"Ocalałe skrzydło dawnego banku przy Bielańskiej.",
+			"The surviving wing of the former bank on Bielańska."],
+	"puro_hotel": ["Hotel Piure Stare Miasto",
+			"Hotel z tarasem na dachu przy Canaletta 4.",
+			"A hotel with a roof terrace at Canaletta 4."],
 	"biskupow_krakowskich": ["Pałac Biskupów Krakowskich",
 			"Barokowy pałac na rogu Miodowej i Senatorskiej pod zieloną miedzią.",
 			"A baroque palace at Miodowa and Senatorska under green copper."],
@@ -728,6 +743,12 @@ const INFO := {
 	"kai": ["Katolicka Agencja Informacyjna",
 			"Dawne biuro agencji w kamiennym gmachu przy skwerze.",
 			"The agency’s former office in a stone building on the square."],
+	"pod_strzelcem": ["Kamienica „Pod Strzelcem”",
+			"Dom z tarasami i rzeźbą łucznika na rogu Żelaznej i Siennej.",
+			"A corner block with stepped terraces and a bronze archer."],
+	"instytut_pileckiego": ["Instytut Pileckiego",
+			"Siedziba instytutu badającego historię XX wieku przy Siennej 82.",
+			"The institute at Sienna 82 studies twentieth-century history."],
 	"mokotowska_square": ["Mokotowska Square",
 			"Jasny biurowiec dawnego Metalexportu przy Mokotowskiej.",
 			"The former Metalexport offices in pale stone on Mokotowska."],
@@ -1602,6 +1623,9 @@ func _find_sites() -> void:
 	_find_zamkowy()
 	_find_prymasowski()
 	_find_jablonowskich()
+	_find_dom_pod_krolami()
+	_find_palac_blanka()
+	_find_plac_teatralny()
 	_find_biskupow_krakowskich()
 	_find_archiwum_agad()
 	_find_gmach_chemii()
@@ -1622,6 +1646,7 @@ func _find_sites() -> void:
 	_find_prosta28()
 	_find_lucka()
 	_find_towarowa22()
+	_find_sienna_landmarks()
 	# F's photos (2026-11-07): the Kolejowa estate, Asbud's towers, the drug works' building site.
 	_find_dzielnica19()
 	_find_stacja_muzeum()
@@ -2120,6 +2145,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_prymasowski(s)
 			"jablonowskich":
 				_build_jablonowskich(s)
+			"dom_pod_krolami":
+				_build_dom_pod_krolami(s)
+			"palac_blanka":
+				_build_palac_blanka(s)
+			"petyskus":
+				_build_petyskus(s)
+			"reduta_bp":
+				_build_reduta_bp(s)
+			"puro_hotel":
+				_build_puro_hotel(s)
 			"biskupow_krakowskich":
 				_build_biskupow_krakowskich(s)
 			"archiwum_agad":
@@ -2298,6 +2333,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_sanepid(s)
 			"kai":
 				_build_kai(s)
+			"pod_strzelcem":
+				_build_pod_strzelcem(s)
+			"instytut_pileckiego":
+				_build_instytut_pileckiego(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":
@@ -2732,7 +2771,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"kaskada":
 				_build_kaskada(s)
 			"mdm":
-				_mark_zone(s)  # the blocks stay LoD2's, in their skin; the arcades, towers and reliefs are ours
 				_build_mdm(s)
 			"vitkac":
 				_build_vitkac(s)

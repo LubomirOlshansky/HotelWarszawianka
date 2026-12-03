@@ -97,6 +97,7 @@ gametime             quick
 garage               quick
 governor             quick
 grades               quick
+graftproof           quick
 ground               ground    slow
 grounded             quick
 handling             quick
@@ -126,6 +127,7 @@ lanedrive-grounded   local     slow
 language             smoke
 life                 quick
 life-soak            local     slow
+limbridge            smoke
 lod2                 roads     slow
 loud                 quick
 mainline             quick
@@ -273,6 +275,7 @@ trzy-mosty           local     slow
 tunnelcut            smoke
 turntable           quick
 uikit                quick
+walk                 smoke     slow
 water                water     slow
 water-prebuilt       smoke     slow
 wellness             quick

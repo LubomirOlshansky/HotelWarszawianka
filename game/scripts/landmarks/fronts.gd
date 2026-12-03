@@ -335,6 +335,8 @@ const LM_BLOCKS := [
 	"2070907",  # Kamienica Jakuba Lindelfelda: rebuilt whole in ujazdow.gd (`lindelfelda`)
 	"630544014", "194448938", "12966425",  # Mokotowska 57, Myśliwiecka 11 and Górnośląska 22
 	"235884187", "235884189",  # Eastern Wall: the white tower is built whole (`tower_white`)
+	"84866914",  # Pałac Blanka is built whole in old_town.gd.
+	"45169196", "127717716", "156960831", "27469112",  # the returns and north approach rebuilt by MDM
 ]
 
 
