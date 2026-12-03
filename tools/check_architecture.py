@@ -77,7 +77,7 @@ HEIGHT_READERS = {
     "tunnel_floor_under", "in_tunnel", "_decks_at", "deck_height", "_deck_centre", "_deck_hit", "sunk_floor",
     "_in_sunk_grown", "sunk_level", "footway_lift", "tunnel_height", "top_height", "roof_height",
     "_drawn_height", "_drawn_corner", "_drawn_corner_raw", "_near_apron", "_by_cut_deck", "_landing_blend",
-    "_over_tunnel", "_surface_height",
+    "_over_tunnel", "_surface_height", "platform_top",
 }
 HEIGHT_FALLBACKS = {
     # (reader, the name it writes or calls): why it may.
@@ -86,10 +86,11 @@ HEIGHT_FALLBACKS = {
     ("_deck_centre", "_index_decks"): "a stub map that never ran _freeze_heights; empty-guarded",
     ("deck_height", "_index_decks"): "a stub map that never ran _freeze_heights; empty-guarded",
     ("_drawn_height", "_fine_index"): "ready-flag guarded, the flag set only after the tables are full",
+    ("platform_top", "_index_platforms"): "ready-flag guarded, the flag set only after the index is full",
     ("footway_lift", "_library_lookup"): "a stub map that never ran _freeze_heights; flag-guarded",
     ("_drawn_corner", "_corner_cache"): "a cache of a pure function that only the sector builder reads, on one thread at a time",
 }
-HEIGHT_BUILDERS = {"_index_decks", "_index_deck_feet", "_fine_index", "_library_lookup", "_load_sunken",
+HEIGHT_BUILDERS = {"_freeze_heights", "_index_platforms", "_hydrate_rail", "hydrate_heights", "_index_decks", "_index_deck_feet", "_fine_index", "_library_lookup", "_load_sunken",
     "_load_cut", "_index_cut_decks", "_index_raised", "_load_decks", "_load_fills", "_load_aprons", "_load_tunnels"}
 MEMBER_WRITE = (r"(?<![\w.])(?:self\.)?({names})(?:\s*\[[^\]\n]*\])*\s*(?:(?:[-+*/%|&^]|<<|>>)?=(?!=)|\.(?:"
         r"erase|clear|merge|append|append_array|push_back|push_front|pop_back|pop_front|pop_at|insert|remove_at|"
@@ -99,9 +100,9 @@ MEMBER_WRITE = (r"(?<![\w.])(?:self\.)?({names})(?:\s*\[[^\]\n]*\])*\s*(?:(?:[-+
 def height_reader_writes(code: str) -> list[str]:
     """map_builder.gd's height readers' writes to members and calls to the height builders (TD-31),
     less HEIGHT_FALLBACKS: "reader(): name, line N" each."""
-    members = sorted(set(re.findall(r"^(?:@\w+\s+)*var\s+([A-Za-z_]\w*)", code, re.M)), key=len, reverse=True)
+    members = sorted(set(re.findall(r"^(?:@\w+\s+)*(?:static\s+)?var\s+([A-Za-z_]\w*)", code, re.M)), key=len, reverse=True)
     write = re.compile(MEMBER_WRITE.format(names="|".join(map(re.escape, members)))) if members else None
-    call = re.compile(r"(?<![\w.])(" + "|".join(sorted(HEIGHT_BUILDERS)) + r")\s*\(")
+    call = re.compile(r"(?<![\w.])(?:self\.)?(" + "|".join(sorted(HEIGHT_BUILDERS)) + r")\s*\(")
     found = []
     funcs = functions_at(code) + [(len(code), "")]
     for (start, name), (end, _) in zip(funcs, funcs[1:]):

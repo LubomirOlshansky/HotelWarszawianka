@@ -397,14 +397,37 @@ func _freeze_heights() -> void:
 		_index_deck_feet()
 	_fine_index()
 	_library_lookup()
+	if not _plat_ready:
+		_index_platforms()
+	heights_version = HEIGHTS_VERSION
+
+
+## TD-31: the version of the saved height stores. A prebuilt index made before them (or with another
+## set) is stale: hydrate_heights says so and makes them again, so a stale index on a dev machine
+## still drives; the bake and check_map_data's stamps keep the shipped one current.
+const HEIGHTS_VERSION := 1
+@export_storage var heights_version := 0
 
 
 ## The prebuilt city: the cut's and the yard's objects from their saved state (RailCut and RailYard
 ## are not resources; `_rail_state` holds all they know). Nothing is sampled or made again here.
 func hydrate_heights() -> void:
-	if _rail_state.is_empty():
-		push_error("map: the prebuilt index has no railway cutting state (baked before TD-31): run tools/setup_map.sh")
+	if heights_version != HEIGHTS_VERSION or _rail_state.is_empty():
+		# WORKAROUND(arch): a stale index (baked before TD-31's saved stores) is made again, loudly; see TD-31.
+		push_error("map: the prebuilt index's heights are version %d, not %d (baked before TD-31 PR 2): run tools/setup_map.sh" % [
+				heights_version, HEIGHTS_VERSION])
+		_load_sunken()
+		if _rail_state.is_empty():
+			_load_cut()
+		else:
+			_hydrate_rail()
+		_index_cut_decks()
+		_freeze_heights()
 		return
+	_hydrate_rail()
+
+
+func _hydrate_rail() -> void:
 	_cut = RailCut.new()
 	_cut.restore(_rail_state.get("cut", {}))
 	_yard = RailYard.new()
@@ -9461,10 +9484,10 @@ func _inset_run(run: PackedVector2Array, poly: PackedVector2Array, d: float) -> 
 ## its 0.1 m top, as _build_platforms draws it), NAN off the platforms. The props on a platform
 ## (the mapped shelters, benches and bins: they stood sunk into the slab) and the stop kits
 ## (street_details.gd, first_scene.gd) stand on it.
-var _plat_index := {}
-var _plat_polys: Array[PackedVector2Array] = []
-var _plat_tops := PackedFloat32Array()
-var _plat_ready := false
+@export_storage var _plat_index := {}
+@export_storage var _plat_polys: Array[PackedVector2Array] = []
+@export_storage var _plat_tops := PackedFloat32Array()
+@export_storage var _plat_ready := false
 
 
 func platform_top(x: float, z: float) -> float:
@@ -9479,7 +9502,6 @@ func platform_top(x: float, z: float) -> float:
 
 
 func _index_platforms() -> void:
-	_plat_ready = true
 	_plat_index.clear()
 	_plat_polys.clear()
 	_plat_tops.clear()
@@ -9504,6 +9526,8 @@ func _index_platforms() -> void:
 				var list: PackedInt32Array = _plat_index.get(key, PackedInt32Array())
 				list.append(k)
 				_plat_index[key] = list
+	# Ready only once the index is full (TD-31: a reader on another thread never sees half of it).
+	_plat_ready = true
 
 
 ## A cycle crossing's edge squares (P-11): their side in metres, a gap as long between them.

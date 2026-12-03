@@ -298,6 +298,18 @@ func _same_heights(map: Node3D) -> bool:
 	var b: Rect2 = map.get("bounds")
 	var n := 0
 	var off := 0
+	# TD-31: the stores themselves, whole, before any read (a lazy fallback could otherwise make one again
+	# and pass): what a 10 m grid can step over (a platform's lift, a joint).
+	for v: StringName in [&"_sunk", &"_sunk_box", &"_deck_cells", &"_deck_any", &"_deck_joints", &"_deck_feet",
+			&"_cut_deck_cells", &"_cut_landings", &"_fine_cells", &"_fine_ready", &"_library_ring", &"_buw_looked",
+			&"_plat_index", &"_plat_polys", &"_plat_tops", &"_plat_ready", &"heights_version", &"_rail_state"]:
+		# JSON text, not var_to_str: a saved typed Array comes back untyped (the same values).
+		if JSON.stringify(map.get(v), "", true, true) != JSON.stringify(pre.get(v), "", true, true):
+			push_error("bake_city: the prebuilt index's %s is not the map's (TD-31: saved with @export_storage, made in _freeze_heights)" % v)
+			off += 1
+	if JSON.stringify((map.get("_yard") as Object).get("lifts"), "", true, true) != JSON.stringify((pre.get("_yard") as Object).get("lifts"), "", true, true):
+		push_error("bake_city: the prebuilt index's island platform lifts are not the map's (map_builder.gd hydrate_heights)")
+		off += 1
 	var worst := 0.0
 	var at := Vector2.ZERO
 	var z := b.position.y
@@ -312,7 +324,7 @@ func _same_heights(map: Node3D) -> bool:
 					d = absf(float(map.call(f, x, z, g)) - float(pre.call(f, x, z, g)))
 				else:
 					d = absf(float(map.call(f, x, z)) - float(pre.call(f, x, z)))
-				if d > 0.01:
+				if d > 0.01 or is_nan(d):
 					off += 1
 					if d > worst:
 						worst = d
@@ -320,16 +332,6 @@ func _same_heights(map: Node3D) -> bool:
 			n += 1
 			x += HEIGHT_STEP
 		z += HEIGHT_STEP
-	# TD-31: the stores themselves, whole: what a 10 m grid can step over (a platform's lift, a joint).
-	for v: StringName in [&"_sunk", &"_sunk_box", &"_deck_cells", &"_deck_any", &"_deck_joints", &"_deck_feet",
-			&"_cut_deck_cells", &"_cut_landings", &"_fine_cells", &"_library_ring", &"_rail_state"]:
-		# JSON text, not var_to_str: a saved typed Array comes back untyped (the same values).
-		if JSON.stringify(map.get(v), "", true, true) != JSON.stringify(pre.get(v), "", true, true):
-			push_error("bake_city: the prebuilt index's %s is not the map's (TD-31: saved with @export_storage, made in _freeze_heights)" % v)
-			off += 1
-	if JSON.stringify((map.get("_yard") as Object).get("lifts"), "", true, true) != JSON.stringify((pre.get("_yard") as Object).get("lifts"), "", true, true):
-		push_error("bake_city: the prebuilt index's island platform lifts are not the map's (map_builder.gd hydrate_heights)")
-		off += 1
 	pre.free()
 	if off > 0:
 		push_error("bake_city: the prebuilt index's heights differ from the map's at %d of %d samples (up to %.2f m at %.0f, %.0f): a height store map_builder makes at setup is not @export_storage (TD-31: _freeze_heights)" % [
