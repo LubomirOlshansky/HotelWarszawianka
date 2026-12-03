@@ -6975,3 +6975,162 @@ func _vizja_park_sign_wall() -> void:
 			_kquad(left + pixel.x * pixel_size, left + end * pixel_size, y,
 					y + pixel_size, 0.255, VIZJA_PARK_SIGN, M_LAMP)
 		left += (_pow_glyph_w(letter) + 1) * pixel_size
+
+
+# --- Kamienica Karola Bagieńskiego (docs/landmarks/specs/bagienski.md) -------------------------
+
+const BAGIENSKI_ORIGIN := Vector2(-1947.3, 646.3)
+const BAGIENSKI_FRONT_END := Vector2(-1925.4, 638.1)
+const BAGIENSKI_EAVE := 22.4
+const BAGIENSKI_WALL := Color("#bfbdaf")
+const BAGIENSKI_COURT := Color("#a99e8b")
+const BAGIENSKI_ROOF := Color("#656565")
+const BAGIENSKI_ACCENT := Color("#5d554c")
+const BAGIENSKI_FRAME := Color("#eeeae0")
+const BAGIENSKI_GLASS := Color("#606b70")
+
+
+func _build_bagienski(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(BAGIENSKI_ORIGIN, BAGIENSKI_FRONT_END)
+
+	# u follows Chmielna and negative v runs into the two courts.
+	var outer := _lpoly([
+		[0.0, 0.0], [23.38, 0.0], [24.05, -12.6], [24.72, -25.2], [25.35, -36.6],
+		[25.80, -46.0], [26.02, -49.52], [17.39, -49.87], [17.36, -47.21],
+		[19.56, -45.75], [18.86, -40.60], [20.77, -36.6], [6.02, -36.6],
+		[7.62, -40.60], [8.61, -46.10], [11.04, -47.44], [11.07, -50.10],
+		[1.62, -50.54], [1.46, -46.10], [1.18, -36.6], [0.89, -25.2], [0.42, -12.6],
+	])
+	var court := _lpoly([[5.10, -12.6], [18.40, -12.6], [20.45, -25.2], [4.30, -25.2]])
+	var eave := _g + BAGIENSKI_EAVE
+	for i in outer.size():
+		var a := outer[i]
+		var b := outer[(i + 1) % outer.size()]
+		_wall(a, b, _g - 0.9, eave, _out(outer, a, b), BAGIENSKI_WALL if i == 0 else BAGIENSKI_COURT)
+	for i in court.size():
+		var a := court[i]
+		var b := court[(i + 1) % court.size()]
+		_wall(a, b, _g - 0.9, eave, -_out(court, a, b), BAGIENSKI_COURT)
+	_collide(outer)
+	_collide(court)
+
+	# Eaves share the wall vertices. The long ridges follow the front and the crosswing.
+	# The two end returns widen independently, preserving the opening of the rear court.
+	var roofs := [
+		[[[0.0, 0.0], [23.38, 0.0], [24.05, -12.6], [0.42, -12.6]],
+			[[2.5, -6.1], [21.0, -6.1], [21.0, -6.4], [2.5, -6.4]], 25.0, BAGIENSKI_ROOF],
+		[[[0.42, -12.6], [5.10, -12.6], [4.30, -25.2], [0.89, -25.2]],
+			[[1.65, -13.9], [1.95, -13.9], [1.95, -24.0], [1.65, -24.0]], 24.7, BAGIENSKI_ROOF.lightened(0.05)],
+		[[[18.40, -12.6], [24.05, -12.6], [24.72, -25.2], [20.45, -25.2]],
+			[[22.75, -14.2], [23.05, -14.2], [23.05, -23.7], [22.75, -23.7]], 24.7, BAGIENSKI_ROOF],
+		[[[0.89, -25.2], [24.72, -25.2], [25.35, -36.6], [1.18, -36.6]],
+			[[1.35, -30.8], [24.6, -30.8], [24.6, -31.1], [1.35, -31.1]], 25.2, BAGIENSKI_ROOF.darkened(0.05)],
+		[[[1.18, -36.6], [6.02, -36.6], [7.62, -40.60], [8.61, -46.10], [1.46, -46.10]],
+			[[3.4, -37.5], [3.7, -37.5], [3.95, -40.60], [4.2, -45.0], [3.9, -45.0]], 25.0, BAGIENSKI_ROOF],
+		[[[20.77, -36.6], [25.35, -36.6], [25.80, -46.0], [19.56, -45.75], [18.86, -40.60]],
+			[[22.35, -37.5], [22.65, -37.5], [23.0, -44.7], [22.7, -44.7], [22.45, -40.60]], 24.7, BAGIENSKI_ROOF.lightened(0.04)],
+		[[[1.46, -46.10], [8.61, -46.10], [11.04, -47.44], [11.07, -50.10], [1.62, -50.54]],
+			[[3.0, -47.9], [7.5, -47.9], [9.1, -48.1], [9.1, -48.5], [3.0, -48.5]], 24.5, BAGIENSKI_ROOF],
+		[[[19.56, -45.75], [25.80, -46.0], [26.02, -49.52], [17.39, -49.87], [17.36, -47.21]],
+			[[20.4, -47.5], [24.05, -47.5], [24.05, -47.9], [19.4, -48.1], [19.6, -47.7]], 24.6, BAGIENSKI_ROOF.lightened(0.04)],
+	]
+	for roof: Array in roofs:
+		_frustum(_lpoly(roof[0]), eave, _lpoly(roof[1]), _g + float(roof[2]), roof[3], roof[3])
+	_bagienski_chmielna(outer[0], outer[1])
+	_bagienski_yards(outer, court)
+
+
+## The shallow portal, rusticated outer bays and three iron balcony stacks on Chmielna.
+func _bagienski_chmielna(a: Vector2, b: Vector2) -> void:
+	var width := kit_front(a, b)
+	var g := _g
+	var cols := kit_rhythm(0.55, width - 0.55, [0.90, 0.95, 1.10, 1.24, 1.10, 0.99, 0.97])
+	var rows := [g + 5.10, g + 8.45, g + 11.80, g + 15.15]
+	var base := BAGIENSKI_ACCENT.lightened(0.24)
+	kit_face(0.04)
+	kit_wall(0.03, width - 0.03, g - 0.55, g + 3.85, base)
+	kit_shade(0.06, width - 0.06, g + 3.84, 0.20, BAGIENSKI_WALL)
+	kit_face(0.0)
+	kit_ledge(0.05, width - 0.05, g + 3.86, 0.17, base, 0.10)
+	kit_cornice(0.53, width - 0.53, g + 18.35, BAGIENSKI_WALL.darkened(0.18), 0.24, 0.35)
+	kit_shade(0.06, width - 0.06, g + 17.95, 0.24, BAGIENSKI_WALL)
+	kit_ledge(0.05, width - 0.05, g + BAGIENSKI_EAVE - 0.21, 0.21, BAGIENSKI_WALL.darkened(0.13), 0.20)
+	kit_shade(0.06, width - 0.06, g + BAGIENSKI_EAVE - 0.22, 0.24, BAGIENSKI_WALL)
+	var groove := BAGIENSKI_WALL.lightened(0.14)
+	for i in range(1, 24):
+		var y := g + 4.04 + 0.55 * i
+		kit_shade(0.1, (cols[1] + cols[2]) * 0.5, y, 0.09, groove)
+		kit_shade((cols[4] + cols[5]) * 0.5, width - 0.1, y, 0.09, groove)
+
+	kit_face(0.04)
+	kit_night("flats_warm", BAGIENSKI_EAVE)
+	kit_flat(6.0)
+	var stone := BAGIENSKI_WALL.darkened(0.16)
+	for i in cols.size():
+		var u := cols[i]
+		var balcony := i in [2, 3, 4]
+		if balcony:
+			kit_casement(u, rows[0], 2.30, 0.67, BAGIENSKI_FRAME, BAGIENSKI_GLASS, Bars.TEE)
+		else:
+			kit_tenement_window(u, rows[0], 2.20, 0.51, BAGIENSKI_FRAME, stone,
+					Head.LINTEL, BAGIENSKI_GLASS, Bars.TEE)
+		for y: float in rows.slice(1):
+			kit_casement(u, y, 2.28 if balcony else 2.10, 0.62 if balcony else 0.49,
+					BAGIENSKI_FRAME, BAGIENSKI_GLASS, Bars.TEE)
+			if balcony:
+				kit_balcony_run(u - 0.91, u + 0.91, y - 0.08, Rail.SCREEN, BAGIENSKI_ACCENT,
+						stone, 0.76, BAGIENSKI_WALL)
+		kit_casement(u, g + 19.27, 1.53, 0.48, BAGIENSKI_FRAME, BAGIENSKI_GLASS, Bars.MULLION)
+
+	kit_night("public_dark")
+	kit_flat(0.0)
+	kit_face(0.09)
+	for i: int in [0, 1, 5]:
+		kit_shopfront(cols[i], g + 0.16, g + 2.80, 0.86, BAGIENSKI_ACCENT,
+				BAGIENSKI_GLASS.darkened(0.21), base)
+	kit_casements([cols[2], cols[4], cols[6]], [g + 0.72], 2.25, 0.50,
+			BAGIENSKI_ACCENT, BAGIENSKI_GLASS.darkened(0.22), Bars.MULLION)
+	var gate := cols[3]
+	kit_gateway(gate, g + 0.04, 3.37, 1.30, base, false)
+	# A strip of glass visible at the inside edge of the dark entrance.
+	kit_face(0.075)
+	kit_lobby(gate + 0.48, gate + 0.94, 2.66, Color("#937654"))
+
+
+## The exposed west return, the closed court, and the rooms in the rear wings.
+func _bagienski_yards(outer: PackedVector2Array, court: PackedVector2Array) -> void:
+	var a := outer[20]
+	var b := outer[0]
+	var width := kit_front_out(a, b, _out(outer, a, b))
+	kit_face(0.05)
+	kit_night("flats_warm", BAGIENSKI_EAVE)
+	kit_flat(5.5)
+	var west := kit_rhythm(0.42, width - 0.42, [-0.35, 1, 1.12, 1, 0.86, 1, 1.12, 1, -0.35])
+	kit_casements(west, [_g + 8.50, _g + 11.85, _g + 15.20], 1.90, 0.50,
+			BAGIENSKI_FRAME, BAGIENSKI_GLASS, Bars.MULLION)
+	kit_casements(west, [_g + 19.25], 1.48, 0.44, BAGIENSKI_FRAME, BAGIENSKI_GLASS, Bars.MULLION)
+
+	var rows := [_g + 5.38, _g + 8.64, _g + 11.92, _g + 15.20, _g + 18.63]
+	for i in court.size():
+		a = court[i]
+		b = court[(i + 1) % court.size()]
+		width = kit_front_out(a, b, -_out(court, a, b))
+		kit_night("flats_warm", BAGIENSKI_EAVE)
+		kit_flat(5.0)
+		var stairs := i in [1, 3]
+		kit_panes(_spread(0.8, width - (3.4 if stairs else 0.8), 4 if stairs else 5),
+				rows, 1.08, 1.63, BAGIENSKI_GLASS)
+		if stairs:
+			kit_night("glass_lantern")
+			kit_stair_strip(width - 1.45, _g + 4.92, _g + 20.86, 0.32,
+					BAGIENSKI_FRAME, Color("#988366"), 3.20)
+	for edge: int in [9, 10, 11, 12, 13, 14]:
+		a = outer[edge]
+		b = outer[edge + 1]
+		width = kit_front_out(a, b, _out(outer, a, b))
+		kit_night("flats_warm", BAGIENSKI_EAVE)
+		kit_flat(5.0)
+		kit_panes(_spread(0.55, width - 0.55, maxi(1, roundi(width / 3.25))),
+				rows, 0.98, 1.62, BAGIENSKI_GLASS)
