@@ -10,7 +10,7 @@
 - moved: the race's new HUD toasts (and the duck and clip toasts) to dialogue.json group boat_race (TD-19 ratchet)
 - found: the crates sit 7 m off the bank, up to 130 m from the course's centre line: a real detour; tune on the phone
 - found: with the rocket start and the nitro the autopilot now wins every seed by 3-9 s
-- phone to check: the 5 m buoy band at iso scale, shake with the pixel-snapped camera, bench with ducks and shake; the arcade pass: streak alpha, the rank tag's place, the flame and the crates at iso scale, the nitro roar's level, bench with spray and crates (+2 draw calls, +1 with the flame)
+- phone to check: the 5 m buoy band at iso scale, shake with the pixel-snapped camera, bench with ducks and shake; the arcade pass: streak alpha, the rank tag's place, the flame and the crates at iso scale, the nitro roar's level, bench with spray and crates (headless count 2026-12-03: up to +5 visible meshes at the peak, against main: crates, spray, flame and ducks)
 - landed 2026-12-03: the pass was built on 27 Nov (branch claude/project-thread-8fh3v1) and never got a pull request; it is cherry-picked onto today's main, the boat camera's helpers moved from main.gd into boat_race.gd (`view_share`, `shake_cam`, ZOOM / ZOOM_FAST / AUTO_GAS / FREE_VIEW) to keep the main.gd ratchet, and Fable's boat critique (docs/design/critique-boat-race.md, the two sims, critique-summary.md) comes along as its design basis
 - phone to check: PHONE-CHECK row 15zzszprotka1
 
