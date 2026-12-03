@@ -128,6 +128,9 @@ const CHATTER := [["Mało", "Quiet"], ["Średnio", "Some"], ["Dużo", "Lots"]]
 ## Settings rows (F 2026-11-14): the car's collision answer (settings.gd `collide`, collide_rules.gd
 ## PRESETS: v1, soft, mid, firm), short words like the handling's.
 const COLLIDE := [["Klasyka", "Classic"], ["Miękko", "Soft"], ["Średnio", "Medium"], ["Twardo", "Firm"]]
+## The mission arrow (F 2026-12-03, settings.gd `arrow`, access.gd ARROW_*): the road route, straight
+## at the target, none.
+const ARROW := [["Trasa", "Route"], ["Prosto", "Straight"], ["Wył.", "Off"]]
 const LEVELS := [["master", "Głośność", "Volume"], ["music", "Radio", "Radio"], ["effects", "Efekty", "Effects"]]
 
 ## Loop 2e: pixels per point and the safe area in pixels (from the HUD, screen_points.gd).
@@ -377,6 +380,10 @@ func _build() -> void:
 	var auto_pour: Array = KebabStand.say("setting_auto_pour")
 	_heading(access[2], str(auto_pour[0]), str(auto_pour[1]))
 	_segments(access[2], "auto_pour", ON_OFF)
+	_heading(access[2], "Strzałka", "Mission arrow")
+	_segments(access[2], "arrow", ARROW)
+	for b: Button in _groups["arrow"]:
+		b.custom_minimum_size.x = touch * 1.25  # three in the narrow third column
 
 	# OGÓLNE · General (step 3): the language, the stats, the credits and the tips (were on DŹWIĘK).
 	var general := _page(body, 2)

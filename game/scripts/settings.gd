@@ -163,6 +163,10 @@ var stop_assist := true
 var left_handed := false
 ## Accessibility (2026-11-26, the kebab stand): the sauce pours itself (access.gd auto_pour).
 var auto_pour := false
+## The mission arrow (F 2026-12-03, access.gd `arrow`): 0 Trasa (the road route, the default),
+## 1 Prosto (straight at the target, the arrow before), 2 Wył. (no edge arrow). Settings → DOSTĘP,
+## key "arrow".
+var arrow := 0
 ## The language (lang.gd): "" until the player picks one (then the phone decides), "pl" or "en".
 var lang := ""
 ## Loop G1b: Auto's sharp-image state (tiers.gd sharp_state: fallback, calm, wait, trial, why).
@@ -185,7 +189,7 @@ func player_defaults() -> Dictionary:
 			"angle": maxi(0, FollowCamera.PITCHES.find(pitch)), "grade": grade, "quality": quality + 1,
 			"fps": maxi(0, FPS.find(fps)), "image": int(image_full), "master": master, "music": music, "effects": effects,
 			"text_large": int(text_large), "calm": int(calm), "color_safe": int(color_safe), "vibration": int(vibration),
-			"stop_assist": int(stop_assist), "left_handed": int(left_handed), "auto_pour": int(auto_pour)}
+			"stop_assist": int(stop_assist), "left_handed": int(left_handed), "auto_pour": int(auto_pour), "arrow": arrow}
 
 
 func load_file() -> void:
@@ -264,6 +268,7 @@ func load_file() -> void:
 	stop_assist = bool(cfg.get_value("access", "stop_assist", stop_assist))
 	left_handed = bool(cfg.get_value("access", "left_handed", left_handed))
 	auto_pour = bool(cfg.get_value("access", "auto_pour", auto_pour))
+	arrow = clampi(int(cfg.get_value("access", "arrow", arrow)), 0, 2)
 	lang = str(cfg.get_value("game", "lang", lang))
 	if lang != "" and not lang in ["pl", "en"]:
 		lang = ""
@@ -321,6 +326,7 @@ func save() -> void:
 	cfg.set_value("access", "stop_assist", stop_assist)
 	cfg.set_value("access", "left_handed", left_handed)
 	cfg.set_value("access", "auto_pour", auto_pour)
+	cfg.set_value("access", "arrow", arrow)
 	if lang != "":
 		cfg.set_value("game", "lang", lang)
 	for key in auto_image:
@@ -329,9 +335,9 @@ func save() -> void:
 
 
 func summary() -> String:
-	return "controls %d pads %d, classic camera %s, traffic %s, quality %s, volume %.0f/%.0f/%.0f %%, perf %s, %d fps, style %d, camera view %d, zone cap %s, handling %d character %.2f lane %s chatter %d, collide %d soft fences %s stats %s, access large %s calm %s colour-safe %s vibration %s assist %s left-handed %s, auto image %s" % [
+	return "controls %d pads %d, classic camera %s, traffic %s, quality %s, volume %.0f/%.0f/%.0f %%, perf %s, %d fps, style %d, camera view %d, zone cap %s, handling %d character %.2f lane %s chatter %d, collide %d soft fences %s stats %s, access large %s calm %s colour-safe %s vibration %s assist %s left-handed %s arrow %d, auto image %s" % [
 			controls, pads, "follow" if classic_follow else "fixed", TRAFFIC_NAMES[traffic], "auto" if quality == AUTO else str(quality),
-			master * 100.0, music * 100.0, effects * 100.0, perf, fps, style, camera_view, zone_cap, handling, character, lane_assist, chatter, collide, soft_fences, stats, text_large, calm, color_safe, vibration, stop_assist, left_handed, image_summary()]
+			master * 100.0, music * 100.0, effects * 100.0, perf, fps, style, camera_view, zone_cap, handling, character, lane_assist, chatter, collide, soft_fences, stats, text_large, calm, color_safe, vibration, stop_assist, left_handed, arrow, image_summary()]
 
 
 ## Loop G1b: "sharp", "sharp, on trial 1/4" or "fallback, calm 1/2 (GPU extras down 74 s)".
