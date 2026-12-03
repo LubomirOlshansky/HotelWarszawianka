@@ -110,6 +110,8 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-03 (PT-78, Rondo Dmowskiego's stairwells): +74 faces (47675 → 47749), the unseen car wall
 ## across the twelve `rondo_w*` wells' open mouths (as the other stations' `mw_*` have), in the
 ## landmark class; measured on a fresh cloud bake of the branch, both city paths equal.
+## 2026-12-03 (rows 55–58): the six replacement models and their building walls fall outside
+## these sectors; the count stays at the value recorded after PT-78.
 const TOTAL := 47749
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face

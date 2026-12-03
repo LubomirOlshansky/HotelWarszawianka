@@ -839,7 +839,6 @@ func tasting_spec() -> Dictionary:
 		"badge": b[0] if not b.is_empty() else [],
 		"dish": KebabStand.dish_id(STAND, dish),
 		"caption": w("mlask_caption"),
-		"seed": int(grade * 10.0) + dish * 7 + bumps,
 		"light": PalmTastingUi.light_of(clock_node),
 	}
 
