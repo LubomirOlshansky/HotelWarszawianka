@@ -1,139 +1,211 @@
-# MDM: Plac Konstytucji's blocks, arcades and candelabras (spec, rebuild 2026-11-26)
+# MDM: Plac Konstytucji and Marszałkowska to Plac Zbawiciela
 
-Site key `mdm` in `game/scripts/landmarks.gd` (`_find_mdm` keeps LoD2's skin for the blocks,
-`_build_mdm` in `landmarks/srodmiescie.gd` adds the model). First written 2026-11-01, reworked
-2026-11-05 from F's Street View shots. This rebuild (F, 2026-11-26, before the dance reel's MDM
-shot) is written from fresh references: Google Street View Static images from the square's
-middle and its north and south approaches (`refs/mdm/streetview/`, panoramas of 2017-06,
-2022-06 and 2024-08) and one Google 3D Tiles `--area=120` run of the square (`refs/mdm/3dtiles/`,
-eight orbits at pitch -35 and the top). Reference only, never shipped or committed. The first
-spec's known errors: the candelabras were a 7 m iron pole (real ones are about 19 m of stone),
-the arcades were on every ring face, and the roofs were one grey.
-
-Marszałkowska Dzielnica Mieszkaniowa (1950-52, Józef Sigalin and others, socialist realism).
-The ring round the square is eight tall blocks in one language; the game keeps LoD2's mass
-(skin `#e6dfcc`) and builds the stone work on it.
+Site `mdm` in `landmarks/srodmiescie.gd`. Surveyed on 3 December 2026 using both local 3D Tiles sets, 36 Street View frames and 21 Mapillary photos. The [national heritage register](https://nid.pl/wp-content/uploads/2026/02/MAZ-War-rej_12.02.2026.pdf#page=31) identifies the historic MDM I blocks and nearby tenements by address.
 
 ## 1. Identity
 
-Judged in this order:
-
-1. **The four stone candelabras** at the square's two ends (two flanking each end block): a
-   stepped stone plinth, a long tapering stone shaft, an iron crown of five lanterns on curved
-   arms and a taller lantern on top, about 19 m, roughly two thirds of the block height
-   (Street View centre pano 2017, all four headings; the south gate pano 2022).
-2. **The heavy stone base**: two storeys (ground and mezzanine, about 9.5 m) in sand-coloured
-   rusticated stone, shop windows between broad piers, a strong string course above; on the
-   square's south gate blocks the base is a **round-arched arcade** (centre pano h155, h245).
-3. **Cream upper storeys**: a regular grid of tall windows, 6 storeys above the base on the
-   30.7 m blocks, a thin sill band on every storey and iron balconettes on a few bays
-   (Marszałkowska east face, 2024 pano h200: balconettes in pairs on the 3rd and 5th storeys).
-4. **The deep cornice and a stepped attic** at every block end and corner, on the square a
-   pale tower-like end pavilion with a small cupola-free flat cap (h065, h155).
-5. **Roof colours from above**: grey flat roofs on most blocks, **dark red sheet** on the long
-   east block of Marszałkowska (3D top view, 57 x 111 m block at about (-484, 1238)), a green
-   copper patch on the south-west gate block.
-6. The roof neons: red MDM and BYDŁO (silver) on the Hotel MDM gate block, XIAOMY (orange)
-   on the south-east gate block, the hotel's own sign (kept from the earlier build, signs fixed in #1104).
+1. Three sandstone candelabras stand across the south end, on the pavement islands. The [Warsaw State Archives](https://warszawa.ap.gov.pl/wp-content/uploads/2021/07/Kronika136.pdf#page=60) describe a fluted stone shaft, eight lanterns and a central spire. Street View and the 3D top view show three stepped plinths in that line.
+2. A heavy stone shop base, tall glazed openings, a mezzanine and a continuous horizontal course. The two long south gate wings have deep square-headed colonnades facing each other along narrow Marszałkowska. Plac Konstytucji 5 has a shallower portico on the square.
+3. Above the base, closely spaced cream-stone window rows and occasional shallow iron balconettes. Pale end pavilions and projecting cornices give the ends more weight.
+4. Flat grey roofs frame the square, with a dark red roof across the NE long block. Most height changes are shallow setbacks. The south hotel carries the red MDM neon.
 
 ## 2. Massing
 
-LoD2 blocks stay (heights 27.4 and 30.7 m, three of 24.1 and 20.8 m). Added parts only. Block
-list near the square (centre x z, height, bbox m), read from `centrum.json`:
+3D check: refs/mdm/3dtiles/mdm_top.png 2026-12-03
 
-| Block | Centre | Height | Size | Role |
-| --- | --- | --- | --- | --- |
-| NE long block | (-484, 1238) | 30.7 | 57 x 111 | Marszałkowska east, red roof |
-| NW long block | (-602, 1288) | 30.7 | 58 x 111 | the west face, Samsung sign |
-| SW gate block (Hotel MDM) | (-529, 1400) | 27.4 | 53 x 48 | MDM neons, arcade to the square |
-| SE gate block | (-443, 1363) | 27.4 | 50 x 30 | XIAOMY, arcade |
-| N end blocks | (-528, 1171), (-616, 1198) | 30.7, 27.4 | 35 x 23, 35 x 27 | corner towers |
-| W end block | (-593, 1368) | 24.1 | 32 x 67 | west flank |
-| E end block | (-433, 1319) | 24.1 | 32 x 80 | east flank |
+Read both north-up tops first (south approach in `refs/mdm_south/3dtiles/mdm_south_top.png`), then all eight orbits in each set. Plan comes from OSM and the independent GUGiK runs. The old selector used 95 m around the square and 60 m along the axis to Plac Zbawiciela. The table also covers the wider survey box and connected MDM returns missed by that selector. Approximate heights use ~3.2 m per flat floor and taller 5–7 m shop and colonnade levels. Roof decks are above local grade.
 
-Ground at the square is flat (about 0). Frame: the street grid `MDM_A` (0.349, 0.937).
+```sh
+python3 -I tools/massing_parts.py -680,1130,-380,1600 --min-h=10 --heights
+```
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| Waryńskiego slab (-601, 1480) | h 34.0 m (LoD2), 9 corners, 68 x 15 m, 1018 m2 | Tall detached grey slab west of Waryńskiego | not ours: across Waryńskiego, behind the ring |
+| NE long block, upper ring (-484, 1238) | h 30.7 m (OSM tag only), 55 corners, 110 x 21 m, 1433 m2 | Eight levels including the tall base, a dark red flat sheet roof with higher ends | fixed: one 30.4 m range with 32.4 m ends |
+| NE north gate (-528, 1171) | h 30.7 m (LoD2), 25 corners, 32 x 19 m, 489 m2 | Tall pavilion with open tall base, six upper rows and light coping over a flat grey and green cap | fixed: 29.9 m body and inset 32.3 m roof |
+| NW long block (-602, 1288) | h 30.7 m (LoD2), 67 corners, 111 x 22 m, 1462 m2 | Tall base and six rows, short projecting ends and dark grey membrane over a recessed back | fixed: 29.5 m range, 31.4 m pavilion caps, 1.8 m portico recess and low back wing |
+| Wspólna library-side neighbour (-393, 1253) | h 27.4 m (LoD2), 5 corners, 42 x 14 m, 564 m2 | Separate two-tone grey flat-roof building in the east interior | not ours: separate from MDM street front |
+| Piękna north office (-403, 1146) | h 27.4 m (LoD2), 30 corners, 23 x 49 m, 696 m2 | Stepped office volumes under grey roofs | not ours: offices east of the gateway |
+| SE gate (-443, 1363) | h 27.4 m (LoD2), 38 corners, 48 x 16 m, 728 m2 | Short square-facing head block with tall upper attic band and flat grey roof | fixed: 26.7 m eave and 28.6 m stepped deck |
+| NE long block, ground ring (-482, 1238) | h 27.4 m (OSM tag only), 47 corners, 110 x 19 m, 1307 m2 | Same red-roof building as the upper ring | fixed: merged into the NE range |
+| NE long block, front strip (-485, 1243) | h 27.4 m (OSM tag only), 77 corners, 110 x 3 m, 126 m2 | Continuous square-side pilaster line of the same range | fixed: absorbed into the NE range |
+| SW gate / Hotel MDM (-529, 1400) | h 27.4 m (LoD2), 59 corners, 52 x 50 m, 1014 m2 | Seven principal levels, stepped grey roof and a narrow patinated coping patch on the Marszałkowska side | fixed: 27.9 m body, 30.3 m coping and inset crown |
+| NW north gate (-616, 1198) | h 27.4 m (LoD2), 21 corners, 32 x 19 m, 588 m2 | Near-square seven-level pier of the gateway, light cap and grey roof with a green edge | fixed: 30.2 m body and 32.5 m inset cap |
+| East Marszałkowska wing (-432, 1449) | h 24.1 m (LoD2), 17 corners, 96 x 20 m, 1296 m2 | Seven principal levels including tall open base, raised end bays above a long grey roof | fixed: 27.2 m body, 28.6 m ends, recessed colonnade |
+| East south flank (-433, 1319) | h 24.1 m (LoD2), 66 corners, 22 x 79 m, 853 m2 | Narrow grey/silver flat-roof return past the red terminal block, with a bend and wings off Koszykowa | fixed: 28.2 m body and 29.4 m setback terminal |
+| West Marszałkowska wing (-484, 1438) | h 24.1 m (OSM tag only), 74 corners, 96 x 20 m, 1286 m2 | Seven principal levels including deep open base, grey roof, higher terminal bays | fixed: 27.7 m body, 29.3 m ends, recessed colonnade |
+| Domańskich block west-yard ranges (-494, 1527) | h 24.1 m (LoD2), 34 corners, 24 x 51 m, 776 m2 | Earlier court ranges with variable grey roof levels beside the historic house | not ours: preserve the older ranges |
+| Upper Piękna courtyard block (-540, 1135) | h 24.1 m (LoD2), 33 corners, 22 x 24 m, 421 m2 | Separate grey residential court north of the gateway | not ours: separate courtyard group past the gateway |
+| Waryńskiego side of hotel court (-540, 1466) | h 24.1 m (LoD2), 10 corners, 90 x 14 m, 1189 m2 | Seven- to eight-level detached-looking long range behind the hotel, grey flat lid and narrow ends | fixed: 28.4 m body and 29.7 m end setbacks |
+| Waryńskiego low return (-546, 1530) | h 24.1 m (LoD2), 17 corners, 32 x 11 m, 303 m2 | Narrow grey end leg, six levels below taller Waryńskiego wing | fixed: lower 22.6 m linking volume |
+| West south flank (-593, 1368) | h 24.1 m (LoD2), 49 corners, 62 x 37 m, 740 m2 | Long bent/slanted return, blue-grey flat roof and a projecting end | fixed: 25.7 m body and 28.0 m terminal |
+| West flank rear return (-595, 1417) | h 24.1 m (LoD2), 38 corners, 56 x 30 m, 781 m2 | Folded courtyard-side building around the bend, grey flat roofs | fixed: 26.3 m body and one set-back roof over the elbow |
+| Śniadeckich interior tagged high (-655, 1440) | h 24.1 m (LoD2), 4 corners, 51 x 13 m, 675 m2 | Low ground/courtyard area behind the street line | not ours: tag does not describe a tall MDM block |
+| Piękna north court (-666, 1174) | h 24.1 m (LoD2), 58 corners, 30 x 26 m, 541 m2 | Older-looking separate court house, shallow grey roof | not ours: across Piękna behind the west gateway |
+| West gateway wing between Piękna and Koszykowa (-670, 1215) | h 24.1 m (LoD2), 31 corners, 97 x 13 m, 1247 m2 | Long six- to seven-level grey range with low hips or fall, joins the pale north gate | fixed: 24.2 m eave with a shallow raised deck |
+| Institute of Mathematics, PAN (-627, 1377) | h 20.8 m (LoD2), 14 corners, 48 x 22 m, 948 m2 | Separate office façade and pale/blue-grey roof, about seven levels | not ours: Śniadeckich 8 has its own roof and street wall |
+| Kamienica Domańskich (-457, 1527) | h 20.8 m (LoD2), 20 corners, 27 x 29 m, 497 m2 | Pre-war Marszałkowska 41, articulated court and shallow grey roofs | not ours: protected nineteenth-century tenement |
+| Mokotowska 12 (-405, 1492) | h 20.8 m (LoD2), 13 corners, 42 x 36 m, 1047 m2 | Historic pointed block with a newer glazed cap at the Zbawiciela end | not ours: Jasieńczyka-Jabłońskiego tenement |
+| East Koszykowa court frontage (-411, 1324) | h 20.8 m (LoD2), 35 corners, 30 x 18 m, 359 m2 | Independent stepped grey court range behind the south flank | not ours: separate courtyard building |
+| Zbawiciela west frontage return (-496, 1577) | h 20.8 m (LoD2), 17 corners, 38 x 14 m, 491 m2 | Six to seven levels behind the colonnade, grey roof and lower court annex | fixed: 23.7 m main range and shallow 25.1 m cap |
+| Nowowiejska west courtyard closure (-526, 1536) | h 20.8 m (LoD2), 20 corners, 33 x 16 m, 495 m2 | Six levels, grey roof across the south edge of the Waryńskiego yard | fixed: 22.5 m eave and 24.4 m raised deck |
+| Nowowiejska west of Waryńskiego, north row (-647, 1529) | h 20.8 m (LoD2), 38 corners, 116 x 21 m, 1639 m2 | Long mixed-height flat-roof row across a separate road | not ours: outside the Waryńskiego edge of the site |
+| Śniadeckich attached street row (-656, 1390) | h 20.8 m (LoD2), 43 corners, 26 x 25 m, 494 m2 | Grey-roof street range rising southwest from the open corner | not ours: beyond the modeled west return |
+| Nowowiejska west of Waryńskiego, south row (-659, 1579) | h 20.8 m (LoD2), 24 corners, 114 x 21 m, 1599 m2 | Long pale housing row across the junction | not ours: outside the Waryńskiego edge of the site |
+| West court behind Śniadeckich (-679, 1376) | h 20.8 m (LoD2), 19 corners, 28 x 8 m, 188 m2 | Tall slender party-wall range, grey roof | not ours: behind the Institute |
+| Mokotowska upper row (-385, 1448) | h 17.5 m (LoD2), 7 corners, 22 x 14 m, 286 m2 | Older street house continuing the narrow street | not ours: beyond the square and Marszałkowska fronts |
+| Koszykowa courtyard party part (-387, 1321) | h 17.5 m (OSM tag only), 14 corners, 23 x 13 m, 288 m2 | Separate eastern courtyard/party-wall range | not ours: beyond the plaza frontage |
+| Piękna office (-413, 1194) | h 17.5 m (LoD2), 10 corners, 25 x 25 m, 609 m2 | Square, tall office behind NE block, mostly grey roof | not ours: separate office building |
+| East court south end (-413, 1356) | h 17.5 m (LoD2), 32 corners, 34 x 17 m, 368 m2 | Lower stepped yard ranges with grey roofs | not ours: farther east beyond the plaza frontage |
+| Koszykowa later courtyard overlap (-633, 1316) | h 17.5 m (OSM tag only), 38 corners, 54 x 20 m, 709 m2 | Part of the independent multi-wing courtyard west of the NW façade | not ours: belongs to the later courtyard building |
+| Koszykowa later courtyard block (-655, 1311) | h 17.5 m (LoD2), 61 corners, 54 x 24 m, 865 m2 | Separate sculpted pale complex round an open court | not ours: freestanding in the west court |
+| Waryńskiego hospital-side volume (-658, 1506) | h 17.5 m (LoD2), 24 corners, 19 x 39 m, 572 m2 | Short grey-roof institutional range behind the western slab | not ours: separate hospital volume |
+| East candelabra part 01 (-480, 1335) | h 14.3 m (OSM tag only), 8 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| Centre candelabra part 01 (-512, 1346) | h 14.3 m (OSM tag only), 8 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| West candelabra part 01 (-542, 1357) | h 14.3 m (OSM tag only), 8 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| Instytut Adama Mickiewicza (-404, 1426) | h 14.2 m (LoD2), 13 corners, 22 x 14 m, 265 m2 | Small detached grey-and-red pitched villa in the east court | not ours: the historic villa |
+| Mokotowska next to the point block (-393, 1474) | h 14.2 m (LoD2), 13 corners, 14 x 23 m, 313 m2 | Short historical grey-roof frontage | not ours: separate frontage on Mokotowska |
+| Mokotowska court appendage (-394, 1378) | h 14.2 m (LoD2), 19 corners, 8 x 20 m, 141 m2 | Short low yard building | not ours: behind the eastern range |
+| East Koszykowa frontage (-399, 1284) | h 14.2 m (LoD2), 12 corners, 28 x 16 m, 405 m2 | Short grey-roof tenement down Koszykowa | not ours: beyond the flank |
+| East court inner wing (-400, 1350) | h 14.2 m (LoD2), 26 corners, 39 x 8 m, 252 m2 | Low grey transverse yard wing | not ours: separate courtyard group |
+| East inner court façade (-424, 1277) | h 14.2 m (LoD2), 27 corners, 26 x 29 m, 447 m2 | Lower grey street/yard segment beyond the red-roof block | not ours: separate eastern frontage |
+| Piękna two linked ranges, east (-440, 1188) | h 14.2 m (LoD2), 11 corners, 30 x 16 m, 451 m2 | Lower grey building facing Piękna | not ours: lower row outside the gateway |
+| Piękna two linked ranges, west (-463, 1190) | h 14.2 m (LoD2), 9 corners, 17 x 17 m, 276 m2 | Small lower run on Piękna behind the red-roof block | not ours: lower row outside the gateway |
+| Marszałkowska 41–43 court (-473, 1505) | h 14.2 m (LoD2), 9 corners, 39 x 22 m, 807 m2 | Older ranges and light well on the Zbawiciela approach | not ours: separate pre-war tenements |
+| East candelabra part 02 (-480, 1334) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| East candelabra part 03 (-480, 1335) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| East candelabra part 04 (-480, 1335) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| East candelabra part 05 (-480, 1336) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| East candelabra part 06 (-481, 1334) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| East candelabra part 07 (-481, 1335) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| East candelabra part 08 (-481, 1335) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| East candelabra part 09 (-481, 1336) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| Centre candelabra part 02 (-511, 1345) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| Centre candelabra part 03 (-511, 1346) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| Centre candelabra part 04 (-511, 1347) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| Centre candelabra part 05 (-511, 1347) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| Centre candelabra part 06 (-512, 1345) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| Centre candelabra part 07 (-512, 1346) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| Centre candelabra part 08 (-512, 1346) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| Centre candelabra part 09 (-512, 1347) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| West candelabra part 02 (-541, 1357) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| West candelabra part 03 (-541, 1358) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| West candelabra part 04 (-542, 1357) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| West candelabra part 05 (-542, 1357) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| West candelabra part 06 (-542, 1358) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| West candelabra part 07 (-542, 1358) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| West candelabra part 08 (-543, 1357) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| West candelabra part 09 (-543, 1358) | h 11.0 m (OSM tag only), 25 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| NE inside office (-427, 1227) | h 10.9 m (LoD2), 24 corners, 56 x 17 m, 685 m2 | Longer low grey flat roof behind the NE block | not ours: its own office structure |
+| West Marszałkowska rear gallery (-493, 1453) | h 10.9 m (LoD2), 11 corners, 96 x 4 m, 299 m2 | Continuous grey low gallery roof on the courtyard side | fixed: 12.5 m terrace behind the tall wing |
+| East candelabra part 10 (-480, 1335) | h 10.8 m (OSM tag only), 24 corners, 1 x 1 m, 1 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| Centre candelabra part 10 (-512, 1346) | h 10.8 m (OSM tag only), 24 corners, 1 x 1 m, 1 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| West candelabra part 10 (-542, 1357) | h 10.8 m (OSM tag only), 24 corners, 1 x 1 m, 1 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| East candelabra part 11 (-480, 1334) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| East candelabra part 12 (-480, 1335) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| East candelabra part 13 (-480, 1335) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| East candelabra part 14 (-480, 1335) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| East candelabra part 15 (-481, 1334) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| East candelabra part 16 (-481, 1335) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| East candelabra part 17 (-481, 1335) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| East candelabra part 18 (-481, 1336) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| Centre candelabra part 11 (-511, 1346) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| Centre candelabra part 12 (-511, 1346) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| Centre candelabra part 13 (-511, 1346) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| Centre candelabra part 14 (-511, 1347) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| Centre candelabra part 15 (-512, 1346) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| Centre candelabra part 16 (-512, 1346) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| Centre candelabra part 17 (-512, 1346) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| Centre candelabra part 18 (-512, 1347) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| West candelabra part 11 (-541, 1358) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| West candelabra part 12 (-542, 1357) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| West candelabra part 13 (-542, 1357) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| West candelabra part 14 (-542, 1357) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| West candelabra part 15 (-542, 1358) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| West candelabra part 16 (-542, 1358) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| West candelabra part 17 (-543, 1357) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| West candelabra part 18 (-543, 1358) | h 10.2 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| East candelabra part 19 (-480, 1335) | h 10.0 m (OSM tag only), 8 corners, 1 x 1 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| Centre candelabra part 19 (-512, 1346) | h 10.0 m (OSM tag only), 8 corners, 1 x 1 m, 1 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| West candelabra part 19 (-542, 1358) | h 10.0 m (OSM tag only), 8 corners, 1 x 1 m, 0 m2 | One component of the shaft, crown or needle on this plinth | fixed: represented in the single shared candelabra mesh |
+| Marszałkowska 55/73 north approach | OSM bbox centred −628.3, 1130.5, 27.4 m; LoD2 ridge 30.6 m | Tall side range running north away from the west gate; green edging and flat grey roof | fixed: 29.6 m wall and set-back grey strip |
+| Piękna 28/34 north range | Neither input has the long range east of the NE gate | Nine levels grouped over a taller shop base, flat grey upper deck with a shallow step and a rear jog | fixed: 29.4 m body and shallow upper deck aligned to the gateway |
+| Koszykowa 53 west wing | OSM bbox centred −676.6, 1267.2, 20.8 m; LoD2 roof up to 25 m | Six to seven levels with low L-shaped grey roof back from the ring | fixed: 24.6 m main block and roof step |
+| NE central deck, two pavilions and south rear return | One connected LoD2 run at −464.2, 1250.5 spans the red block and the first east return | Flat red central deck with short higher bookends; grey roof on lower linked east return | fixed: separate height and roof at the return; replace the shared LoD2 run |
+| NE low rear gallery | Low part shares the tall outline’s south vertex; the eastern LoD2 run includes its roof | Narrow parallel grey canopy behind the red slab between the end pavilions | fixed: 11.8 m lower roof and one red-roof shell |
+| NW two end pavilions and rear wing | LoD2 run centre −608.7, 1289.1 lies beyond the mapped front strip; low secondary run at −612.6, 1288.6 | Two stepped end roofs about one level above the grey slab; narrow low roof in the rear | fixed: replace both runs and model the low rear wing separately |
+| Hotel inner court and low restaurant | GUGiK lower run at −518.5, 1414.3 | Lower inset roof with a pale shallow hip in the open yard, below the hotel and two side ranges | fixed: retain the void around a 12 m restaurant with shallow hip |
+| Hotel west base apron | Low GUGiK run at −541.2, 1400.3 | Low canopy/steps wrapping the hotel corner | fixed: low apron against the hotel base |
+| East Marszałkowska rear gallery | GUGiK low run centred −424.8, 1429.1 | Long low grey rear terrace, mirroring the lower west gallery | fixed: 8.9 m east rear gallery |
+| Marszałkowska south-wing arcade roofs | Main outlines follow the upper street walls | Long flat entablatures over recessed colonnades on both faces of narrow Marszałkowska | fixed: both recessed ground-level volumes |
+| West return and PAN junction | OSM splits the west flank and the folded return across two rings; shared LoD2 run has centre −610.6, 1404.3 | Both rise around the bend west of the square; PAN to the northwest has its own roof | fixed: replace the shared return run; leave PAN outside |
+| Zbawiciela east rim | Original MDM zone included OSM bbox at −368.6, 1596.8, h 24.1 m | Curved east-side MDM block with a grey terrace/cap, behind the plaza-side colonnade | fixed: 25.4 m body with raised 26.8 m roof band |
+| Zbawiciela northeast neighbour | Original MDM zone included the 30.7 m tag at −370.2, 1518.6 | Separate older frontage east of Mokotowska, with a raised corner | not ours: independent of the paired Marszałkowska wings |
+| Church west spire | Original MDM zone included the 76 m tag at −426.8, 1621.6 | Green western spire of the Church of the Holiest Saviour | not ours: church landmark |
+| Church east spire | Original MDM zone included the 76 m tag at −408.9, 1621.8 | Green eastern spire of the Church of the Holiest Saviour | not ours: church landmark |
+| Zbawiciela colonnade roofs | Separate 7.6 m OSM roof parts around the roundabout | Low curved roofs on Tuscan columns in front of the blocks | match: handled by the existing Zbawiciela colonnade site |
 
 ## 3. Facade, base to top
 
-For every long face that looks at the square or at Marszałkowska (dot 0.55, within 100 m):
+Retain the current projecting stone band, pier widths, glazed shop bays and signs during the massing pass. The west and east square fronts have a close residential rhythm above the tall commercial base. The two southern Marszałkowska faces have a deep single-storey recess under a straight beam, with paired square stone piers. The two square-facing end elevations keep their separate stone shopfront rhythm. The west long block has a shallow straight-headed portico facing the square. [Plac Konstytucji 5 portico photograph](https://commons.wikimedia.org/wiki/File:2026_Warszawa_plac_Konstytucji_5,_podcienia,_1.jpg) Street View headings 035, 095, 215 and 275 from the south approach and Mapillary 1063616151818935 show the continuous square-headed openings; small round-topped doors on the north gateway sit within solid walls.
 
-- **Base** (0 to 9.5 m): wall 0.6 m proud, colour `#cdb98d`, rusticated: horizontal grooves
-  every 0.9 m (a 0.04 m inset line, no extra triangles beyond the strip boxes).
-  Ground floor to 5.2 m: broad piers 1.1 m wide every 5.4 m, dark shop glass between
-  (`M_GLASS`, 4.4 m tall), a string course at 5.4-5.9 m. Mezzanine 5.9 to 9.0 m: a window per
-  bay 1.4 x 2.2 m, a stone surround 0.12 m proud. Cornice 9.0-9.8 m, 0.5 m out.
-- **Arcade on the gate blocks** (SW and SE only, the faces on the square): five arches per
-  face, each 4.4 m wide and 5.8 m to the crown (a half-round of 8 segments), piers 1.5 m,
-  2.9 m deep, an entablature at 6.4-7.0 m. The other ring faces get the base without arcade
-  (the first build's arcade on every ring face was wrong).
-- **Upper storeys** (9.8 m to the cornice): the skin stays; added: a sill band 0.15 m tall and
-  0.08 m proud under every storey row, a thin vertical pilaster strip every 3rd bay on the
-  Marszałkowska faces, and iron balconettes (a 1.4 x 0.9 m box with railing, `M_IRON`) on bays
-  2, 3 and 6, 7 of every 10 on storeys 3 and 5 (read from the h200 pano).
-- **Top**: a deep cornice, 0.9 m tall and 1.0 m out, a dentil row, then a parapet 0.7 m.
+For the facade pass, count each elevation from the street photos and use its `kit_rhythm`, with wider end fields and blind returns. Use the lean residential window and balcony kits. Group flats using the night profile below.
 
 ## 4. Roof
 
-Source: `refs/mdm/3dtiles/mdm_top.png` and the orbit views.
-
-- Roof colours: the NE long block `#7d3b36` (dark red sheet); the SW gate block's copper patch
-  `#5f8f7d` on its west half; everything else grey `#7f7b74` (as the skin).
-- End pavilions: at the four block ends the first build's stepped attic stays (cornice, attic
-  4.5 m, cornice, flat cap, finials 1.6-2.4 m) but the cap is flat pale stone, no spire.
-- Roof signs as built (Samsung and Orange signs are brands: keep parody names only, none added).
+The NE roof is dark red sheet (`#7d3b36`) with short capped end pavilions. The long NW range is dark slate grey, the two northern gateway decks are dark grey behind pale stone cornices with green coping, and the pale eastern flank has a silver-grey cover. The Hotel MDM roof is charcoal with green copper edging near its Marszałkowska corner. The southern wings and the west returns are grey. Each side of the hotel court runs at a different height, with a low hipped restaurant. The 3D top views show open courts, roof steps and scattered small roof service structures.
 
 ## 5. Colour and material
 
 | Part | Colour | Material code |
 | --- | --- | --- |
-| Plaster (skin) | #e6dfcc | M_MONUMENT |
-| Stone base | #cdb98d | M_MONUMENT |
-| Piers, arcade, trim | #d3c39a, #ece4d0 | M_STONE |
-| Shopfronts | #34383b | M_GLASS |
-| Balconettes, candelabra crown | #2b2d2e | M_IRON |
-| Candelabra stone | #a59b88 | M_STONE |
-| Candelabra lanterns | warm white, lit at night | LAMP_HEAD |
-| Roofs | #7d3b36, #5f8f7d, #7f7b74 | roof colours of the skin |
+| Upper wall | warm limestone `#e6dfcc` | M_MONUMENT |
+| Stone base accent | sandstone `#cdb98d` | M_MONUMENT |
+| Window frames | shaded dark bronze `#554c42` | M_PANE with frame in facade pass |
+| Piers and trim | pale stone `#d3c39a`, `#ece4d0` | M_STONE |
+| Shop glass | ash grey `#34383b` | M_GLASS |
+| Roofs | red sheet, graphite membrane, silver-grey and copper green | M_STONE |
+| Candelabra | sand-grey stone `#a59b88`, aged green iron `#34483f`, cool white glass | shared fixture material, `_mark_head` |
 
-No new material or draw call: everything joins the building material; the candelabra stays the
-shared `candelabra` mesh (MultiMesh), only larger.
+## 6. Ground
 
-## 6. Ground and night
-
-Four candelabras on the square's pavement, each on a stepped plinth with a low kerb round it.
-At night the six lanterns of each crown glow (the existing `candelabra` lamp heads, `_mark_head`).
-Shop glass keeps the storefront night lighting. Car collision stays on each facade's front and
-gains the four plinths (a 3 m square each).
+The three plinth centres in game metres are west (−542.10, 1357.49), centre (−511.55, 1346.17) and east (−480.42, 1334.89). Those are the centres of the mapped crown parts; the north-up view confirms all three occupy the south cross-axis. Each stepped octagonal plinth blocks the car. The beam and stone supports define the two arcade recesses. Regular square lamp points keep street fixtures.
 
 ## 7. Detail level and budget
 
-L3. Current model: 3,403 triangles (budget 4,100 in `check_mesh_quality.gd`). Rebuild budget
-**6,500** triangles for `mdm` (L3 range, within 8,000); the shared candelabra mesh at most 600
-triangles (it is one mesh instanced four times and elsewhere). No zfight, degenerate, bad-normal
-or floating parts. Shots: the turntable (the site is 340 m long: also `--cams` free shots from
-the square's middle at each end, day and dusk), the Marszałkowska face at street level and the
-square from the helicopter.
+L3 triangle budget 8000. Pre-build estimate 7480 for the whole zone, including the later facade pass. The 2500-triangle shell allowance covers the drawn roof steps, courtyard ranges and retained stone work. The shared candelabra mesh has a separate 600-triangle limit per mesh.
 
-## 8. Parts table
+```sh
+python3 -I tools/facade_budget.py panes:1650 balcony_run:40 shop_band:20:8 arcade:4:15 shade:72 --base=2500 --budget=8000
+```
+
+## 8. Night and hours
+
+Night check: refs/mdm/night/mdm_night_1.jpg 2026-12-03
+
+Mapillary looking south from the square at 16:57 on 28 November 2026. The second photo shows cool green-white candelabras and wet pavement at night from the south gate in January 2020. The newer photo shows isolated lit rooms, bright storefronts and the signs above a fairly dark roof and façade.
+
+Family: residential grid / neon and letters
+
+Profile: flats_warm for housing, hotel_grid for the hotel
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| crown | candelabra lanterns on the south islands | cool green-white | dusk to dawn | existing fixture mesh with `_mark_head` and shared lamp halo |
+| letters | MDM roof and hotel entry; BYDŁO and XIAOMY roof signs | red-orange MDM, silver BYDŁO and orange XIAOMY | dusk to dawn in game | existing Neon.place |
+| lobby | Hotel MDM and restaurant/retail bays under the south blocks | warm white and amber | dusk to late evening, hotel lobby all night | existing M_GLASS shop bays; `kit_lobby` in the facade pass |
+
+By day and in rain: Low western sun warms the east square fronts and picks out the limestone cornices. Wet paving catches cool lamp points, red-orange rooftop letters and small amber pools under the shopfronts.
+
+## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| base_wall | wall plus ledge | 9.5 m high, 0.6 m proud | each ring and Marszałkowska face | M_MONUMENT, M_STONE | 2 base |
-| base_rust | groove strips | 0.04 m inset every 0.9 m | on base_wall | M_STONE | 2 base |
-| piers | boxes | 1.1 m wide, 5.2 m high | every 5.4 m | M_STONE | 2 ground floor |
-| shopfronts | dark wall pieces | 4.4 m high | between piers | M_GLASS | 2 ground floor |
-| mezzanine_windows | kit_window SILL_HEAD | 1.4 x 2.2 m | one per bay, 5.9-9.0 m | M_STONE | 2 base |
-| arcade | round arches, piers, entablature | 5 arches of 4.4 m, 2.9 m deep | SW and SE gate faces on the square | M_STONE | 2 arcade |
-| sill_bands | thin boxes | 0.15 m tall, 0.08 proud | every storey row, upper storeys | M_STONE | 3 upper storeys |
-| pilasters | strips | 0.5 m wide, 0.1 m proud | every 3rd bay, Marszałkowska faces | M_STONE | 3 upper storeys |
-| balconettes | kit_balcony IRON | 1.4 x 0.9 m | bays 2, 3, 6, 7 of 10, storeys 3 and 5 | M_IRON | 3 upper storeys |
-| cornice | deep cornice and dentils | 0.9 m tall, 1.0 m out | top of every block face | M_STONE | 4 attic |
-| attic_pavilion | windowed box, cornices, flat cap | 4.5 m attic | four block ends | M_MONUMENT, M_STONE | 4 attic |
-| finials | pinnacles | 0.5-0.7 m wide, 1.6-2.4 m high | pavilion corners | M_STONE | 4 attic |
-| roof_colours | roof tint per block | red, copper green, grey | NE long block, SW gate patch, rest | roof colours | 5 roofs |
-| candelabra_plinth | three steps and a pedestal | 4.2, 3.4 and 2.6 m square, 0.4 m each, pedestal 1.8 m square 2.2 m high | four spots on the square | M_STONE | 1 candelabras |
-| candelabra_shaft | tapering octagonal shaft | 1.1 m to 0.7 m across, 12 m high | on the pedestal | M_STONE | 1 candelabras |
-| candelabra_crown | capital, five curved iron arms, central stem | arms reach 1.8 m out, crown to 19 m | top of the shaft | M_IRON | 1 candelabras |
-| candelabra_lanterns | six hexagonal lanterns with finials | 0.5 m wide, 0.9 m high | one per arm and one on top | LAMP_HEAD | 1 candelabras |
-| roof_signs | neon words | 8, 12 and 11 m wide | Hotel MDM roof, SE gate block | neon quad | 6 signs |
-| hotel_sign | neon word | 5.2 m wide | Hotel MDM, 5.9 m up | neon quad | 6 signs |
+| shell | polygon walls with local setbacks | 22–32 m | survey footprints | M_MONUMENT | limestone apartment ranges |
+| roofs | decks, terminal pavilions, narrow copper edges | 0.5–2.4 m steps | outer corners and court wings | M_STONE | stepped skyline and red east roof |
+| arcade | inset straight-headed colonnades | ~2.9 m deep and 6 m tall | Marszałkowska faces south of the square | M_STONE | open shaded ground floor |
+| stone base | ledges, piers and storefronts | about 9.5 m to the main course | plaza and facing street edges | M_MONUMENT, M_STONE, M_GLASS | existing street-level stone |
+| courtyard gallery | separate low grey ranges | 8.9–12.5 m | behind the long runs | M_STONE | lower roof terraces |
+| candelabras | stepped plinth, pedestal, tapering fluted shaft and eight-arm iron crown with needle | about 19 m in the model | three south pavement islands | shared fixture mesh | mapped monuments and individually lit heads |
+| signs | existing neon words | widths 5–12 m | hotel and east gate | shared neon quad | night identity |

@@ -11,43 +11,95 @@ extends "res://scripts/landmarks/churches.gd"
 
 # --- MDM (the landmarks loop, street furniture) --------------------------------------------------
 
-## Marszałkowska Dzielnica Mieszkaniowa: the tall blocks round Plac Konstytucji (MDM_SQUARE,
-## within MDM_SQUARE_R) and along Marszałkowska to Plac Zbawiciela (within MDM_REACH of the
-## axis), kept as LoD2 draws them but in their pale sandstone with tall windows between piers
-## and grey sheet roofs; one card for the lot. The square's candelabras are map_builder's.
+## The square, its connected returns and the paired Marszałkowska wings. The keys are the
+## first OSM vertex of each surveyed outline. The values give the block, eave and roof colour.
 const MDM_SQUARE := Vector2(-533.8, 1282.4)
 const MDM_SOUTH := Vector2(-413.9, 1565.2)
-const MDM_SQUARE_R := 95.0
-const MDM_REACH := 60.0
+const MDM_A := Vector2(0.349, 0.937)
+const MDM_CANDELABRAS := [Vector2(-542.10, 1357.49), Vector2(-511.55, 1346.17), Vector2(-480.42, 1334.89)]
 const MDM_STONE := Color("#e6dfcc")
 const MDM_ROOF := Color("#7f7b74")
+const MDM_SLATE := Color("#63646a")
+const MDM_SILVER_ROOF := Color("#969797")
+const MDM_RED_ROOF := Color("#7d3b36")
+const MDM_COPPER := Color("#5f8f7d")
+const MDM_BLOCKS := {
+	Vector2(-617.9, 1175.1): ["north_approach", 29.6, MDM_SLATE],
+	Vector2(-515.9, 1169.6): ["northeast_gate", 29.9, MDM_SLATE],
+	Vector2(-601.8, 1182.7): ["northwest_gate", 30.2, MDM_SLATE],
+	Vector2(-631.1, 1210.1): ["piękna_wing", 24.2, MDM_ROOF],
+	Vector2(-467.3, 1295.8): ["east_square", 30.4, MDM_RED_ROOF],
+	Vector2(-711.5, 1285.1): ["koszykowa_wing", 24.6, MDM_ROOF],
+	Vector2(-598.6, 1337.6): ["west_square", 29.5, MDM_SLATE],
+	Vector2(-438.6, 1315.5): ["east_return", 28.2, MDM_SILVER_ROOF],
+	Vector2(-457.5, 1381.1): ["southeast_gate", 26.7, MDM_SLATE],
+	Vector2(-587.8, 1379.4): ["west_return", 25.7, MDM_SLATE],
+	Vector2(-498.5, 1396.5): ["hotel", 27.9, MDM_SLATE],
+	Vector2(-582.9, 1402.9): ["west_elbow", 26.3, MDM_ROOF],
+	Vector2(-431.6, 1473.6): ["east_marszalkowska", 27.2, MDM_SLATE],
+	Vector2(-499.7, 1429.6): ["west_marszalkowska", 27.7, MDM_SLATE],
+	Vector2(-510.7, 1400.0): ["west_gallery", 12.5, MDM_ROOF],
+	Vector2(-542.8, 1426.8): ["warynskiego", 28.4, MDM_ROOF],
+	Vector2(-549.3, 1516.3): ["warynskiego_return", 22.6, MDM_ROOF],
+	Vector2(-542.2, 1534.0): ["nowowiejska", 22.5, MDM_ROOF],
+	Vector2(-517.8, 1568.4): ["zbawiciela_west", 23.7, MDM_ROOF],
+	Vector2(-367.0, 1574.0): ["zbawiciela_east", 25.4, MDM_ROOF],
+}
+## Piękna 28/34 meets the NE gateway. This range is visible in the 3D survey but is
+## absent from both map inputs. Its street line continues from the mapped pavilion.
+const MDM_PIEKNA_NORTH := [
+	Vector2(-513.4, 1168.7), Vector2(-437.8, 1140.7), Vector2(-442.0, 1128.7),
+	Vector2(-469.6, 1138.8), Vector2(-470.6, 1137.6), Vector2(-483.0, 1142.2),
+	Vector2(-482.6, 1144.0), Vector2(-517.7, 1156.5),
+]
+## LoD2 replaces complete runs by bounding-box centre. The L-shaped runs, courtyard roofs
+## and overlapping OSM rings have some centres just off their street footprints.
+const MDM_RUN_CENTRES := [
+	Vector2(-464.2, 1250.5), Vector2(-608.7, 1289.1), Vector2(-612.6, 1288.6),
+	Vector2(-610.6, 1404.3), Vector2(-520.9, 1404.2), Vector2(-518.5, 1414.3),
+	Vector2(-541.2, 1400.3), Vector2(-424.8, 1429.1), Vector2(-502.6, 1585.8),
+]
+
+
 func _find_mdm() -> void:
 	var zone: Array = []
-	for bld in data["buildings"]:
-		if float(bld["h"]) < 15.0 or str(bld.get("name", "")) != "":
+	var blocks: Dictionary = {}
+	for bld: Dictionary in data["buildings"]:
+		var p: Array = bld["p"]
+		if p.size() < 6:
 			continue
-		var q := _pts(bld["p"])
-		if q.size() < 4:
+		var at := Vector2(p[0], p[1])
+		if at != Vector2(-499.2, 1190.0) and at != Vector2(-502.2, 1193.9) and not MDM_BLOCKS.has(at):
 			continue
-		var c := _box_of([q]).get_center()
-		var axis := Geometry2D.get_closest_point_to_segment(c, MDM_SQUARE, MDM_SOUTH)
-		if c.distance_to(MDM_SQUARE) < MDM_SQUARE_R or c.distance_to(axis) < MDM_REACH:
-			zone.append(q)
-	if zone.is_empty():
+		var ring := _pts(p)
+		zone.append(ring)
+		var centre := _centre(ring)
+		if not Geometry2D.is_point_in_polygon(centre, ring):
+			zone.append(_mdm_centre_box(centre, 0.7))
+		# A low part shares the NE block's first node; it is covered by the replacement too.
+		if MDM_BLOCKS.has(at) and float(bld["h"]) >= 10.0:
+			blocks[at] = _simplify(ring, 0.55)
+	if blocks.is_empty():
 		return
+	if blocks.has(Vector2(-515.9, 1169.6)):
+		zone.append(PackedVector2Array(MDM_PIEKNA_NORTH))
+	for at: Vector2 in MDM_RUN_CENTRES:
+		zone.append(_mdm_centre_box(at, 1.1))
+	for at: Vector2 in MDM_CANDELABRAS:
+		zone.append(_mdm_centre_box(at, 3.3))
 	_add_site("mdm", zone)
-	if not sites.is_empty() and sites[-1]["key"] == "mdm":
-		sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": MDM_STONE, "roof": MDM_ROOF}
+	sites[-1]["blocks"] = blocks
+	if blocks.has(Vector2(-601.8, 1182.7)):
+		sites[-1]["replaces_photo_front"] = "b271"  # Marszałkowska 53, the NW gateway
 
 
-## MDM as it stands (spec docs/landmarks/specs/mdm.md, LANDMARKS 2.8; F's Street View shots,
-## 2026-11-05): cream plaster above, a sand-coloured stone-clad base three storeys high with big
-## shopfronts between stone piers, a cornice on every street face; deep arcades only on the
-## square's own ring; at the four corners a stepped attic pavilion with finials; on the roofs
-## the red MDM neon, the parody Xiaomi (XIAOMY) and BYD (BYDŁO), and the hotel's own sign.
-## The blocks stay LoD2's in their skin. The frame is the street's grid: u along Marszałkowska
-## (SSE), v across (WSW).
-const MDM_A := Vector2(0.349, 0.937)
+func _mdm_centre_box(at: Vector2, half: float) -> PackedVector2Array:
+	return PackedVector2Array([
+		at + Vector2(-half, -half), at + Vector2(half, -half),
+		at + Vector2(half, half), at + Vector2(-half, half),
+	])
+
+
 const MDM_TRIM := Color("#ece4d0")
 const MDM_PIER := Color("#d3c39a")
 const MDM_SAND := Color("#cdb98d")
@@ -57,37 +109,27 @@ const MDM_ORANGE := Color(1.0, 0.45, 0.05)
 const MDM_SILVER := Color(0.88, 0.92, 0.97)
 const MDM_ARCADE_DEPTH := 2.9
 const MDM_BAY := 5.4
-const MDM_BAND := 11.0
-const MDM_RING := 80.0
-## Corner pavilions: [centre, block height, half size along the street, half size across].
-const MDM_CROWNS := [
-	[Vector2(-458.6, 1286.5), 30.7, 5.8, 7.5],   # east block's south end
-	[Vector2(-588.8, 1334.4), 30.7, 5.8, 8.5],   # west block's south end
-	[Vector2(-499.5, 1388.5), 27.4, 7.5, 5.8],   # the south gate, west
-	[Vector2(-462.0, 1374.3), 27.4, 7.5, 5.8],   # the south gate, east
-]
-## Roof and hotel signs, all on the Hotel MDM (Plac Konstytucji 1, the south-west block, 27.4 m; the
-## real MDM and BYD neons share its roof, read from the square): [word, spot, outward direction, roof height above ground, width m, colour].
-## The direction is the sign's front, as Neon.place wants it: the quad is cull_disabled, so a sign
-## whose direction points away from the viewer reads mirrored (the HOTEL MDM bug, 2026-11-26).
-## From the square a sign on the hotel's roof looks along -MDM_A; XIAOMY is on the east block.
+const MDM_BAND := 9.5
+## Word, anchor, outward direction, height above ground, width and colour.
 const MDM_SIGNS := [
-	["MDM", Vector2(-512.0, 1388.5), Vector2(-0.349, -0.937), 32.2, 8.0, MDM_RED],
-	["BYDŁO", Vector2(-527.0, 1394.5), Vector2(-0.349, -0.937), 31.0, 12.0, MDM_SILVER],
-	["XIAOMY", Vector2(-447.0, 1366.0), Vector2(-0.349, -0.937), 27.8, 11.0, MDM_ORANGE],
-	["HOTEL MDM", Vector2(-509.8, 1382.2), Vector2(-0.349, -0.937), 5.9, 5.2, MDM_RED],
+	["MDM", Vector2(-512.0, 1388.5), -MDM_A, 30.7, 8.0, MDM_RED],
+	["BYDŁO", Vector2(-527.0, 1394.5), -MDM_A, 30.6, 12.0, MDM_SILVER],
+	["XIAOMY", Vector2(-447.0, 1366.0), -MDM_A, 28.9, 11.0, MDM_ORANGE],
+	["HOTEL MDM", Vector2(-509.8, 1382.2), -MDM_A, 5.9, 5.2, MDM_RED],
 ]
 
 
 func _build_mdm(site: Dictionary) -> void:
-	_a = MDM_A
-	_b = Vector2(-MDM_A.y, MDM_A.x)
-	_mode = M_STONE
-	var zone: Array = site["zone"]
-	for poly: PackedVector2Array in zone:
-		_mdm_facades(_simplify(poly, 0.8), zone)
-	for t: Array in MDM_CROWNS:
-		_mdm_crown(t[0], float(t[1]), float(t[2]), float(t[3]))
+	var blocks: Dictionary = site["blocks"]
+	var footprints := blocks.values()
+	for at: Vector2 in MDM_BLOCKS:
+		if not blocks.has(at):
+			continue
+		var row: Array = MDM_BLOCKS[at]
+		var ring: PackedVector2Array = blocks[at]
+		_mdm_block(row[0], ring, float(row[1]), row[2], footprints)
+	if blocks.has(Vector2(-515.9, 1169.6)):
+		_mdm_block("piekna_north", PackedVector2Array(MDM_PIEKNA_NORTH), 29.4, MDM_SLATE, footprints)
 	for s: Array in MDM_SIGNS:
 		var at: Vector2 = s[1]
 		var d: Vector2 = s[2]
@@ -95,34 +137,153 @@ func _build_mdm(site: Dictionary) -> void:
 		signs.append([s[0], Vector3(at.x, map.terrain_height(at.x, at.y) + float(s[3]), at.y), Vector3(d.x, 0.0, d.y), k, s[5]])
 
 
-## The street faces of one block: those that look at the square or the axis get the stone base;
-## the ones on the square's ring get a deep arcade as well.
-func _mdm_facades(poly: PackedVector2Array, zone: Array) -> void:
-	var n := poly.size()
-	for i in n:
+func _mdm_block(block: String, ring: PackedVector2Array, h: float, roof: Color, blocks: Array) -> void:
+	_g = _ground_under(ring)
+	var g := _g
+	var arcade := -1
+	var ground := ring
+	var depth := 1.8 if block == "west_square" else MDM_ARCADE_DEPTH
+	if block in ["east_marszalkowska", "west_marszalkowska", "west_square"]:
+		var facing_east := Vector2(MDM_A.y, -MDM_A.x)
+		var front := -facing_east if block == "east_marszalkowska" else facing_east
+		var longest := 0.0
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			if _out(ring, a, b).dot(front) > 0.92 and a.distance_to(b) > longest:
+				arcade = i
+				longest = a.distance_to(b)
+		if arcade >= 0:
+			var next := (arcade + 1) % ring.size()
+			var inward := -_out(ring, ring[arcade], ring[next]) * depth
+			ground = ring.duplicate()
+			ground[arcade] += inward
+			ground[next] += inward
+			_mode = M_STONE
+			_soffit(PackedVector2Array([ring[arcade], ring[next], ground[next], ground[arcade]]), g + 5.8, MDM_SAND)
+	_mode = M_STONE
+	var street := not block in ["west_gallery", "warynskiego_return", "nowowiejska", "zbawiciela_west", "zbawiciela_east"]
+	var wall := MDM_STONE if street else MDM_STONE.darkened(0.11)
+	if arcade >= 0:
+		_prism(ground, g - 0.8, g + 5.8, MDM_SAND, Color.TRANSPARENT, M_STONE)
+	_prism(ring, g + (5.8 if arcade >= 0 else -0.8), g + h, wall, roof, M_MONUMENT if street else M_STONE)
+	_collide(ground)
+	_mdm_roofs(block, ring, h, roof)
+	_g = g
+	if street:
+		_mdm_facades(ring, blocks, arcade, depth)
+
+
+## The upper rings are clipped to their own footprints. The narrow pavilions and the raised
+## end bays cap the block's own walls; the central decks and the open courts stay visible.
+func _mdm_roofs(block: String, ring: PackedVector2Array, h: float, roof: Color) -> void:
+	var top := _g + h
+	var raised := roof.lightened(0.06)
+	match block:
+		"east_square":
+			_mdm_roof_step(ring, Vector2(-494.2, 1194.2), Vector2(7.5, 12.0), top, 1.65, raised)
+			_mdm_roof_step(ring, Vector2(-459.9, 1287.2), Vector2(7.5, 12.0), top, 2.0, raised)
+			_mdm_attached_mass([Vector2(-487.8, 1203.4), Vector2(-481.0, 1200.8),
+				Vector2(-451.6, 1282.4), Vector2(-458.4, 1285.0)], 11.8, MDM_ROOF)
+		"west_square":
+			_mdm_roof_step(ring, Vector2(-623.4, 1241.8), Vector2(7.7, 13.0), top, 1.65, raised)
+			_mdm_roof_step(ring, Vector2(-586.7, 1334.0), Vector2(7.6, 13.0), top, 1.9, raised)
+			_mdm_attached_mass([Vector2(-629.4, 1251.2), Vector2(-623.1, 1248.8),
+				Vector2(-595.3, 1325.2), Vector2(-603.5, 1328.3)], 11.5, MDM_ROOF)
+		"northeast_gate", "northwest_gate":
+			_mdm_setback(ring, top, 1.7, 2.1, raised)
+			var c := _centre(ring) - MDM_A * 4.2
+			_mdm_roof_step(ring, c, Vector2(2.0, 12.0), top + 1.55, 0.7, MDM_COPPER, 1.8)
+		"north_approach", "piękna_wing", "koszykowa_wing", "piekna_north":
+			_mdm_setback(ring, top, 1.35, 0.85, raised)
+		"east_return":
+			_mdm_roof_step(ring, Vector2(-432.7, 1314.3), Vector2(7.5, 13.0), top, 1.2, raised)
+		"hotel":
+			_mdm_setback(ring, top, 1.05, 1.25, MDM_SLATE.darkened(0.16))
+			_mdm_roof_step(ring, Vector2(-502.8, 1389.6), Vector2(9.7, 6.5), top + 1.25, 1.15, MDM_COPPER)
+			_mdm_roof_step(ring, Vector2(-536.1, 1401.0), Vector2(6.2, 7.6), top + 1.25, 0.85, raised)
+			_mdm_hotel_court()
+		"southeast_gate":
+			_mdm_setback(ring, top, 1.25, 1.2, raised)
+			_mdm_roof_step(ring, Vector2(-459.1, 1373.1), Vector2(7.0, 5.5), top + 1.2, 0.7, raised)
+		"east_marszalkowska":
+			_mdm_roof_step(ring, Vector2(-449.0, 1389.5), Vector2(7.0, 7.1), top, 1.4, raised)
+			_mdm_roof_step(ring, Vector2(-423.2, 1461.8), Vector2(7.0, 9.0), top, 1.1, raised)
+			_mdm_attached_mass([Vector2(-439.8, 1393.2), Vector2(-437.0, 1392.2),
+				Vector2(-409.8, 1465.0), Vector2(-412.6, 1466.0)], 8.9, MDM_ROOF)
+		"west_marszalkowska":
+			_mdm_roof_step(ring, Vector2(-502.0, 1408.9), Vector2(8.0, 8.0), top, 1.35, raised)
+			_mdm_roof_step(ring, Vector2(-470.6, 1479.9), Vector2(8.0, 10.0), top, 1.6, raised)
+		"west_return":
+			_mdm_roof_step(ring, Vector2(-602.2, 1352.0), Vector2(9.0, 10.0), top, 2.3, raised)
+		"west_elbow", "warynskiego", "nowowiejska", "zbawiciela_west", "zbawiciela_east":
+			_mdm_setback(ring, top, 1.1, 1.35, raised)
+
+
+func _mdm_roof_step(ring: PackedVector2Array, at: Vector2, half: Vector2, bottom: float,
+		height: float, roof: Color, inset := 0.45) -> void:
+	_o = at
+	_a = MDM_A
+	_b = Vector2(-MDM_A.y, MDM_A.x)
+	var clip := _rect(0.0, 0.0, half.x, half.y)
+	var inside := _largest(Geometry2D.offset_polygon(ring, -inset, Geometry2D.JOIN_MITER))
+	for piece: PackedVector2Array in Geometry2D.intersect_polygons(inside, clip):
+		if absf(_area(piece)) > 3.0:
+			_prism(piece, bottom, bottom + height, MDM_TRIM, roof, M_STONE)
+
+
+func _mdm_setback(ring: PackedVector2Array, bottom: float, inset: float, height: float, roof: Color) -> void:
+	for piece: PackedVector2Array in Geometry2D.offset_polygon(ring, -inset, Geometry2D.JOIN_MITER):
+		if absf(_area(piece)) > 8.0:
+			_prism(piece, bottom, bottom + height, MDM_TRIM, roof, M_STONE)
+
+
+func _mdm_attached_mass(points: Array[Vector2], height: float, roof: Color) -> void:
+	var ring := PackedVector2Array(points)
+	_prism(ring, _g - 0.65, _g + height, MDM_PIER, roof, M_STONE, M_STONE)
+	_collide(ring)
+
+
+func _mdm_hotel_court() -> void:
+	_o = Vector2(-518.7, 1414.2)
+	_a = MDM_A
+	_b = Vector2(-MDM_A.y, MDM_A.x)
+	var body := _rect(0.0, 0.0, 9.5, 8.5)
+	_prism(body, _g - 0.75, _g + 11.8, MDM_SAND, Color.TRANSPARENT)
+	_frustum(body, _g + 11.8, _rect(0.0, 0.0, 3.6, 0.6), _g + 14.1, MDM_SILVER_ROOF, MDM_SILVER_ROOF)
+	_collide(body)
+	_o = Vector2(-542.7, 1404.5)
+	_a = Vector2(-0.082, 0.997)
+	_b = Vector2(-_a.y, _a.x)
+	_lbox(0.0, 0.0, 10.5, 2.0, _g - 0.4, _g + 1.1, MDM_PIER)
+
+
+## The existing stone base on exposed street edges. Shop glazing sits behind the piers
+## along the paired southern colonnades and the shallower west-square portico.
+func _mdm_facades(poly: PackedVector2Array, blocks: Array, arcade: int, depth: float) -> void:
+	for i in poly.size():
 		var p0 := poly[i]
-		var p1 := poly[(i + 1) % n]
-		var length := p0.distance_to(p1)
-		if length < 14.0:
+		var p1 := poly[(i + 1) % poly.size()]
+		if p0.distance_to(p1) < 14.0:
 			continue
 		var out := _out(poly, p0, p1)
 		var mid := (p0 + p1) * 0.5
 		var target := Geometry2D.get_closest_point_to_segment(mid, MDM_SQUARE, MDM_SOUTH)
-		if mid.distance_to(target) > 100.0 or out.dot((target - mid).normalized()) < 0.55:
+		if i != arcade and (mid.distance_to(target) > 100.0 or out.dot((target - mid).normalized()) < 0.55):
 			continue
 		var blocked := false
-		for z: PackedVector2Array in zone:
-			if Geometry2D.is_point_in_polygon(mid + out * 3.0, z):
+		for q: PackedVector2Array in blocks:
+			if Geometry2D.is_point_in_polygon(mid + out * 3.0, q):
 				blocked = true
 				break
-		if blocked:
-			continue
-		_mdm_facade(p0, p1, out, mid.distance_to(MDM_SQUARE) < MDM_RING)
+		if not blocked:
+			_mdm_facade(p0, p1, out, depth if i == arcade else 0.0)
 
 
 ## One facade p0 → p1 reaching `out`. Frame: u along it, v out. The base stands 0.6 m proud of
-## the wall (LoD2's wall may stand a little off the OpenStreetMap outline).
-func _mdm_facade(p0: Vector2, p1: Vector2, out: Vector2, arcade: bool) -> void:
+## the wall, or comes forward from the recessed shop wall behind an arcade.
+func _mdm_facade(p0: Vector2, p1: Vector2, out: Vector2, depth: float) -> void:
+	var arcade := depth > 0.0
 	var length := p0.distance_to(p1)
 	_o = p0
 	_a = (p1 - p0) / length
@@ -131,12 +292,14 @@ func _mdm_facade(p0: Vector2, p1: Vector2, out: Vector2, arcade: bool) -> void:
 	var g := _g
 	var bays := maxi(int(round(length / MDM_BAY)), 2)
 	var step := length / bays
-	var base := 0.6
+	var base := 0.6 - depth
 	_mode = M_MONUMENT
-	_wall(_w(0.2, base), _w(length - 0.2, base), g - 0.3, g + MDM_BAND, _b, MDM_SAND)
+	_wall(_w(0.2, base), _w(length - 0.2, base), g - 0.3, g + (5.8 if arcade else MDM_BAND), _b, MDM_SAND)
+	if arcade:
+		_wall(_w(0.2, 0.08), _w(length - 0.2, 0.08), g + 5.8, g + MDM_BAND, _b, MDM_SAND)
 	_mode = M_STONE
 	# the ledge over the base
-	_lbox(length * 0.5, base + 0.5, length * 0.5 - 0.1, 0.5, g + MDM_BAND, g + MDM_BAND + 0.7, MDM_TRIM, M_STONE, MDM_TRIM)
+	_lbox(length * 0.5, 1.1, length * 0.5 - 0.1, 0.5, g + MDM_BAND, g + MDM_BAND + 0.7, MDM_TRIM, M_STONE, MDM_TRIM)
 	# stone piers between the shopfronts, a cornice over the ground floor
 	for k in range(0, bays + 1):
 		var u := clampf(k * step, 0.7, length - 0.7)
@@ -148,38 +311,15 @@ func _mdm_facade(p0: Vector2, p1: Vector2, out: Vector2, arcade: bool) -> void:
 		_wall(_w(k * step + 0.9, base + 0.45), _w((k + 1) * step - 0.9, base + 0.45), g + 0.3, g + 5.2, _b, MDM_DARK)
 	_mode = M_STONE
 	if arcade:
-		# a deep arcade over the pavement: square piers under a flat entablature
 		for k in range(1, bays):
-			_lbox(k * step, MDM_ARCADE_DEPTH - 0.4, 0.7, 0.7, g - 0.5, g + 5.8, MDM_PIER, M_STONE, MDM_TRIM)
-		_lbox(length * 0.5, MDM_ARCADE_DEPTH * 0.5 + 0.3, length * 0.5 - 0.3, MDM_ARCADE_DEPTH * 0.5 - 0.1, g + 5.8, g + 6.4, MDM_TRIM, M_STONE, MDM_TRIM)
-		_lbox(length * 0.5, MDM_ARCADE_DEPTH + 0.1, length * 0.5 - 0.3, 0.2, g + 6.4, g + 6.9, MDM_TRIM, M_STONE, MDM_TRIM)
-	_collide(PackedVector2Array([_w(0.4, 0.0), _w(length - 0.4, 0.0), _w(length - 0.4, MDM_ARCADE_DEPTH if arcade else base + 1.0), _w(0.4, MDM_ARCADE_DEPTH if arcade else base + 1.0)]))
+			var u := k * step
+			_lbox(u, -0.36, 0.65, 0.56, g - 0.5, g + 5.8, MDM_PIER, M_STONE, MDM_TRIM)
+			_collide(_rect(u, -0.36, 0.65, 0.56))
+		_lbox(length * 0.5, -0.2, length * 0.5 - 0.3, 0.37, g + 5.65, g + 6.35, MDM_TRIM)
+	else:
+		_collide(PackedVector2Array([_w(0.4, 0.0), _w(length - 0.4, 0.0),
+			_w(length - 0.4, 1.0), _w(0.4, 1.0)]))
 
-
-## A corner pavilion on a block's end (base sunk 1.5 m into the roof): a cornice, a recessed
-## windowed attic one storey high, a cornice with a finial on every corner and along the parapet.
-func _mdm_crown(c: Vector2, block_h: float, ha: float, hb: float) -> void:
-	_o = c
-	_a = MDM_A
-	_b = Vector2(-MDM_A.y, MDM_A.x)
-	_g = map.terrain_height(c.x, c.y)
-	var g := _g
-	var none := Color(0, 0, 0, 0)
-	var y0 := g + block_h - 1.5
-	_mode = M_STONE
-	# a hidden core inside the block ties the pavilion to the ground (the mesh check's floating-parts rule)
-	_lbox(0.0, 0.0, ha - 0.8, hb - 0.8, g - 0.5, y0 + 2.0, MDM_SAND, M_STONE, MDM_SAND)
-	_lbox(0.0, 0.0, ha + 0.4, hb + 0.4, y0 + 1.5, y0 + 2.5, MDM_TRIM, M_STONE, MDM_TRIM)
-	_prism(_rect(0.0, 0.0, ha - 0.9, hb - 0.9), y0 + 2.5, y0 + 7.0, MDM_STONE, none, M_MONUMENT)
-	_lbox(0.0, 0.0, ha - 0.3, hb - 0.3, y0 + 7.0, y0 + 8.0, MDM_TRIM, M_STONE, MDM_TRIM)
-	_lbox(0.0, 0.0, ha - 1.3, hb - 1.3, y0 + 8.0, y0 + 8.4, MDM_ROOF, M_STONE, MDM_ROOF)
-	for su: float in [-1.0, 1.0]:
-		for sv: float in [-1.0, 1.0]:
-			_pinnacle(su * (ha - 0.5), sv * (hb - 0.5), 0.7, y0 + 8.0, 2.4, MDM_TRIM)
-	for sv: float in [-1.0, 1.0]:
-		for su: float in [-0.5, 0.5]:
-			_pinnacle(su * (ha - 0.5), sv * (hb - 0.5), 0.5, y0 + 8.0, 1.6, MDM_TRIM)
-	_mode = M_STONE
 
 
 # --- The de Gaulle statue by Rondo de Gaulle'a (F's photo, 2026-11-01) ---------------------------
@@ -2196,7 +2336,7 @@ func _l26_deckchair(p: Vector2, face: Vector2, y: float) -> void:
 ## map drew as a solid block. Built instead: cream Tuscan columns about every 3 m along the side that
 ## faces the street (the side whose nearest road lies ahead of it), the roof slab over them and the
 ## green balustrade of the terrace on top; lanterns under the slab at night. The frontage round the
-## square is MDM's already (`_find_mdm`'s skin).
+## square also meets the surveyed MDM blocks (`_find_mdm`).
 const ZBP_CENTRE := Vector2(-411.2, 1566.0)  ## the roundabout's middle
 const ZBP_REACH := 75.0                     ## colonnade parts within this of the middle
 const ZBP_COLUMN := Color("#ece4d0")

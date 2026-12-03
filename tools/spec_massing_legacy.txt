@@ -104,7 +104,6 @@ lucka.md
 mansjonaria.md
 marcin.md
 mariensztat.md
-mdm.md
 metro-wells.md
 mf.md
 mickiewicz.md
