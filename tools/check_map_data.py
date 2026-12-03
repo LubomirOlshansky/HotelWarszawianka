@@ -123,9 +123,10 @@ ALL_DEFAULT_MAX = 11.3
 # `g` and `ge` (recorded on purpose; a change to the rules or the lines changes them): 761 lines;
 # 326 gaps (834 m) where a footway crosses a fence, wall or hedge at OSM's gate node (object_fixes L4's
 # strict test never saw them; 0 by a service road: clear_carriageways already cut every line out of a
-# drive); 556 gate ends at the openings the bake cut, 244 by paths and 312 by service roads, all
+# drive); 554 gate ends at the openings the bake cut, 244 by paths and 310 by service roads, all
 # posts: 0 leaves (the photo check put 6 of 20 service openings as gates, under 16; LEAVES is off).
-GATES_EXPECTED = {"lines": 761, "gaps": 326, "gap_m": 834.4, "ends": 556, "leaves": 0}
+# Fence check 2026-12-03: 761 -> 759 lines, 556 -> 554 ends; the removed Konopnickiej fences carry no gates.
+GATES_EXPECTED = {"lines": 759, "gaps": 326, "gap_m": 834.4, "ends": 554, "leaves": 0}
 # docs/DEMO.md 7 row 7: the lane graph's strongly connected share at least this.
 SCC_SHARE = 0.95
 
