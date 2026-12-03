@@ -102,7 +102,7 @@ var request_up: Callable = func() -> bool: return false
 ## sets this too; the rescue line's countdown stands still while it is true (missions.gd).
 var calls_held: Callable = func() -> bool: return false
 ## Another activity's call waits on the context button now (`pill_call`: the rescue line's WEZWANIE):
-## the director sets this too; the ride app keeps off the button, the trend job's calls wait.
+## the director sets this too; the trend job's calls wait.
 var call_waiting: Callable = func() -> bool: return false
 ## The rescue line (another activity with `pill_call`) has its card or run up: the director sets this
 ## too. The ride app, the deliveries and the trend job ask it where they asked missions.gd by name
@@ -209,8 +209,8 @@ enum RescueCalls { GO_ON, HOLD, RESTART }
 var rescue_calls := RescueCalls.GO_ON
 ## The call rings on the HUD's context button and waits there until it is pressed, not as the
 ## phone's call card (`_show_ring`; with `card_life` INF it has no time limit): the rescue line's
-## WEZWANIE. While it rings nothing else of the kit phones (main.gd `_free_block`), the ride app
-## keeps off the button and the trend job's calls wait (`call_waiting`).
+## WEZWANIE. While it rings nothing else of the kit phones (main.gd `_free_block`) and the trend
+## job's calls wait (`call_waiting`).
 var pill_call := false
 
 var phase := Phase.IDLE
