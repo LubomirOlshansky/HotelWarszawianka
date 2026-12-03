@@ -245,6 +245,7 @@
 # (every ring in open water, in order, the finish last), the boat's pull, turn and banks, a whole race
 # with the four boats driven by the rivals' driver (all finish or drop out, the careful one with no
 # miss, times spread), three misses -> ODPADASZ -> JESZCZE RAZ / WYJDŹ, the rivals' lines; water.bin only (CI too).
+# Car <-> helicopter switch (2026-12-03): `heliswitch` runs game/tools/check_heli_switch.gd: take-off and landing times, soft touch.
 # Dead electric cars (2026-11-06): `evtow` runs game/tools/check_ev_tow.gd: the TESŁO's meshes, Bartek's
 # and the stranded drivers' lines (no brand), the sling's pendulum, hook and pay rules, the chargers and
 # car spots on the real lane graph; centrum.json only (CI too).
@@ -1753,6 +1754,8 @@ for s in $want; do
 		decks) check decks '^check_decks:' --script res://tools/check_decks.gd ;;
 		# Dead electric cars: the TESŁO, the lines, the sling, the chargers on the real graph.
 		evtow) check evtow '^check_ev_tow:' --script res://tools/check_ev_tow.gd ;;
+		# The car <-> helicopter switch stays quick (take-off, landing times, soft touch).
+		heliswitch) check heliswitch '^check_heli_switch:' --script res://tools/check_heli_switch.gd ;;
 		# City-life satire #1: the loud cars and the Browary meet.
 		loud) check loud '^check_loud_cars:' --script res://tools/check_loud_cars.gd ;;
 		# Crazy drivers: Szkoda taxis, Szprynter couriers, the Pasatini.
