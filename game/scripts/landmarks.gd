@@ -1061,6 +1061,12 @@ const INFO := {
 	"foksal": ["Kamienice Foksal 13 i 15",
 			"Dwie odnowione przedwojenne kamienice: cegła, biały kamień, żeliwne balkony.",
 			"Two restored pre-war tenements: brick, white stone, iron balconies."],
+	"rez_foksal": ["Rezydencja Foksal",
+			"Jasny piaskowiec i ciemne loggie przy Kopernika.",
+			"Pale sandstone and dark loggias on Kopernika."],
+	"restaura_gorskiego": ["Restaura Górskiego",
+			"Dwa skrzydła z piaskowca otwierają dziedziniec na Górskiego.",
+			"Two sandstone wings frame a courtyard open to Górskiego."],
 	"bgk": ["Gmach Banku Gospodarstwa Krajowego",
 			"Al. Jerozolimskie 7, 1928–31: kamienny gmach Rudolfa Świerczyńskiego.",
 			"Al. Jerozolimskie 7, 1928–31: Rudolf Świerczyński's granite bank."],
@@ -1728,6 +1734,15 @@ func _find_sites() -> void:
 	_find_ufficio_primo()
 	# Foksal 13 and 15 (F's photos, 2026-11-05): the two restored tenements' street fronts.
 	_find_foksal()
+	var rez_foksal := _landmark("Rezydencja Foksal")
+	if rez_foksal.size() >= 3:
+		_add_site("rez_foksal", [rez_foksal])
+	var restaura := _landmark("Restaura Górskiego")
+	if restaura.size() >= 3:
+		# The LoD2 run centre and the OSM outline's vertex mean both fall in the open court.
+		var old_centres := PackedVector2Array([Vector2(-552.0, -20.5), Vector2(-548.8, -20.5),
+				Vector2(-548.8, -14.7), Vector2(-552.0, -14.7)])
+		_add_site("restaura_gorskiego", [restaura, old_centres])
 	# Warsaw modernism (F, 2026-11-03), from the Mac photo gathers.
 	_find_mlotek()
 	_find_kozia9()
@@ -2661,6 +2676,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"foksal":
 				_mark_zone(s)  # the masses and the mansards stay LoD2's, in their skin; the fronts are ours
 				_build_foksal(s)
+			"rez_foksal":
+				_build_rez_foksal(s)
+			"restaura_gorskiego":
+				_build_restaura_gorskiego(s)
 			"mlotek":
 				_build_mlotek(s)
 			"kozia9":

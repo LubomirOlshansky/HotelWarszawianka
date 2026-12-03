@@ -268,6 +268,8 @@ const BUDGET := {
 	"desa_unicum": 600,
 	"vizja_park": 1900,
 	"intraco_prime": 1750,
+	"rez_foksal": 2700,
+	"restaura_gorskiego": 3000,
 	"architektura": 2800,
 	"inz_srodowiska": 2400,
 	"krakowiacy": 1450,
