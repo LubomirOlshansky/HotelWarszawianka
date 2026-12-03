@@ -157,7 +157,7 @@ class PlayGraph extends LaneGraph:
 	var off := Vector2(10.0, 0.0)
 	func _init() -> void:
 		super({"nodes": [], "scc": [], "edges": [], "ctrl": []}, null)
-	func snap(p: Vector2, reach: float, _heading := Vector2.ZERO, _scc_only := false, _ground_only := false, _no_tunnel := false) -> Array:
+	func snap(p: Vector2, reach: float, _heading := Vector2.ZERO, _scc_only := false, _ground_only := false, _no_tunnel := false, _no_access := false) -> Array:
 		for q: Vector2 in no_road:
 			if q.distance_to(p) < 60.0:
 				return []
