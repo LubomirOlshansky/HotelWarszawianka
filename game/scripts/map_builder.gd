@@ -9654,6 +9654,10 @@ const MARK_STYLE := {
 const STOPZZ_W := 0.22
 const STOPKERB_W := 0.22
 const STOPKERB_COL := Color("#e8c22e")
+## A car park's kerb seen from above (tools/centralna_ground.py, F 2026-12-03: the lots looked
+## stuck on): a pale concrete line round the asphalt, open at the driveways.
+const LOTKERB_W := 0.15
+const LOTKERB_COL := Color("#cfcac0")
 
 
 ## Most Śląsko-Dąbrowski (bridges audit, 2026-11-07): its trams run in the middle of the one
@@ -9732,6 +9736,9 @@ func _build_markings(st) -> void:
 			continue
 		if kind == "stopkerb":
 			_strip(st, poly, STOPKERB_W, KERB_UP + 0.012, STOPKERB_COL, false)
+			continue
+		if kind == "lotkerb":
+			_strip(st, poly, LOTKERB_W, Y_MARK, LOTKERB_COL, true)
 			continue
 		var style: Array = MARK_STYLE.get(kind, [0.0, 0.2])
 		if float(style[0]) > 0.0:

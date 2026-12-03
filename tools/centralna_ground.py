@@ -23,7 +23,12 @@ from bake_roads import POLE_CLEAR
 from check_streets import pole_tests
 
 STAMP = "centralna_ground"
+VERSION = 2
 STRIP = 6.0
+KERB_STEP = 0.5
+# A point under the hall: the trackless railway land round the station (OSM landuse=railway
+# over the tunnel) is gravel there; the real ground is paving (F, 2026-12-03, "not integrated").
+HALL_LAND = (-1440.0, 580.0)
 BAY_WIDTH = 2.5
 BAY_DEPTH = 4.5
 
@@ -242,13 +247,66 @@ def plan(data):
             if clear(p):
                 masts.append(p)
 
+    kerbs = [line for lot in (south_lot, east_lot) for line in kerb_lines(lot, on_road)]
     return (
         [(name, {"k": kind, "p": frame.flat(poly)}) for name, kind, poly in surfaces],
-        [{"k": "parking_bay", "p": frame.flat(line)} for line in paint],
+        [{"k": "parking_bay", "p": frame.flat(line)} for line in paint]
+        + [{"k": "lotkerb", "p": frame.flat(line)} for line in kerbs],
         symbols,
         [frame.world(p) for p in masts],
         ([v for p in paving for v in p], [v for p in trimmed for v in p]),
     )
+
+
+def station_land(data):
+    """Indices of the trackless ballast under the hall, to be paved (Varso's rule agrees)."""
+    found = []
+    for i, surface in enumerate(data["surfaces"]):
+        if surface["k"] != "ballast":
+            continue
+        ring = pairs(surface["p"])
+        if not point_in_poly(*HALL_LAND, ring):
+            continue
+        for key in ("rails", "trams"):
+            for line in data[key]:
+                points = pairs(line["p"])
+                if any(point_in_poly((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ring)
+                       for a, b in zip(points, points[1:])):
+                    raise ValueError(f"the ballast under the hall holds {key}; keep it")
+        found.append(i)
+    return found
+
+
+def kerb_lines(lot, on_road):
+    """Concrete kerb lines round a car park, open where a driveway's asphalt crosses the edge."""
+    runs, run = [], []
+    for a, b in zip(lot, lot[1:] + lot[:1]):
+        steps = max(1, round(math.dist(a, b) / KERB_STEP))
+        for i in range(steps + 1):
+            p = (a[0] + (b[0] - a[0]) * i / steps, a[1] + (b[1] - a[1]) * i / steps)
+            if on_road(p):
+                if len(run) > 1:
+                    runs.append(run)
+                run = []
+            elif not run or math.dist(run[-1], p) > 1e-6:
+                run.append(p)
+    if len(run) > 1:
+        runs.append(run)
+    if len(runs) > 1 and runs[0][0] == lot[0] and runs[-1][-1] == lot[0]:
+        runs[0] = runs.pop() + runs[0][1:]
+    # Keep the corners only: points on a straight run add nothing to the strip.
+    out = []
+    for run in runs:
+        if sum(math.dist(a, b) for a, b in zip(run, run[1:])) < 1.0:
+            continue
+        keep = [run[0]]
+        for prev, p, nxt in zip(run, run[1:], run[2:]):
+            cross = (p[0] - prev[0]) * (nxt[1] - p[1]) - (p[1] - prev[1]) * (nxt[0] - p[0])
+            if abs(cross) > 1e-4:
+                keep.append(p)
+        keep.append(run[-1])
+        out.append(keep)
+    return out
 
 
 def area_centre(surface):
@@ -265,13 +323,19 @@ def describe(surfaces, markings, symbols, lamps):
     for name, surface in surfaces:
         area, x, z = area_centre(surface)
         print(f"  {name}: {surface['k']}, {area:.1f} m², centre ({x:.1f}, {z:.1f})")
-    print(f"  {len(markings)} paint lines, {len(symbols)} TAXI symbols, {len(lamps)} lamps")
+    kerbs = [m for m in markings if m["k"] == "lotkerb"]
+    print(f"  {len(kerbs)} kerb lines, {sum(len(m['p']) // 2 - 1 for m in kerbs)} kerb segments")
+    print(f"  {len(markings) - len(kerbs)} paint lines, {len(symbols)} TAXI symbols, {len(lamps)} lamps")
 
 
 def apply(data):
-    if data.get(STAMP) == 1:
+    if data.get(STAMP) == VERSION:
         print("centralna_ground: already applied")
         return False
+    if STAMP in data:
+        raise ValueError("an older pass is applied: re-bake centrum.json (bake_osm.py) first")
+    for i in station_land(data):
+        data["surfaces"][i]["k"] = "paving"
     surfaces, markings, symbols, lamps, (paving, trimmed) = plan(data)
     existing = pairs(data["lamps"])
     if any(math.dist(new, old) < 2.0 for new in lamps for old in existing):
@@ -282,15 +346,17 @@ def apply(data):
     data["markings"].extend(markings)
     data["symbols"].extend(symbols)
     data["lamps"].extend(v for point in lamps for v in point)
-    data[STAMP] = 1
+    data[STAMP] = VERSION
     print("centralna_ground: applied")
     describe(surfaces, markings, symbols, lamps)
     return True
 
 
 def check(data):
-    if data.get(STAMP) != 1:
-        raise ValueError("centrum.json is missing the pass stamp")
+    if data.get(STAMP) != VERSION:
+        raise ValueError(f"centrum.json is missing the pass stamp {VERSION}")
+    if station_land(data):
+        raise ValueError("the hall still stands on ballast")
     surfaces, markings, symbols, lamps, (paving, trimmed) = plan(data)
     if paving != trimmed:
         raise ValueError("east taxi bay still overlaps the nose of the old pavement")
