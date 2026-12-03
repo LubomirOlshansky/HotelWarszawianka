@@ -51,6 +51,9 @@ var e_lw := PackedFloat32Array()
 var e_speed := PackedFloat32Array()
 ## 0 primary/secondary, 1 tertiary and links, 2 residential, 3 living street.
 var e_class := PackedInt32Array()
+## PT-63: 1 on a service way baked into the graph (bake_osm GRAPH_SERVICE: the stadium gate,
+## the port spit, Zaruskiego). The route, the arrow and the player use them; town traffic doesn't.
+var e_access := PackedByteArray()
 var e_bridge := PackedByteArray()
 ## Loop 3a (R8): the deck group (tools/bake_roads.py) or the tunnel each edge lies on, -1 for
 ## the ground; its lanes take their heights from that piece only (never "the highest deck
@@ -166,6 +169,7 @@ func _init(graph: Dictionary, map: Node3D) -> void:
 		e_lw.append(float(e["lw"]))
 		e_speed.append(float(e["v"]))
 		e_class.append(_class_of(String(e["k"])))
+		e_access.append(1 if String(e["k"]) == "service" else 0)
 		e_bridge.append(int(e.get("br", 0)))
 		e_name.append(String(e.get("name", "")))
 		e_lane0.append(lane_id)

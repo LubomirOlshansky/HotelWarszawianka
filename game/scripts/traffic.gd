@@ -1393,6 +1393,9 @@ func _count_target() -> int:
 				if seen.has(e):
 					continue
 				seen[e] = true
+				# PT-63: no town car starts on the stadium or port access lanes.
+				if graph.e_access[e]:
+					continue
 				var w: float = graph.e_lanes[e] * DENSITY[graph.e_class[e]] * SLOT
 				var at := graph.e_s0[e] + 4.0
 				while at < graph.e_s1[e] - 6.0:
@@ -2529,6 +2532,9 @@ func _choose_way(d: Driver) -> void:
 			var w := 0.0
 			if f != rev and not (d.core_only and graph.node_scc[graph.e_b[f]] == 0):
 				w = [3.0, 2.0, 1.0, 0.35][graph.e_class[f]]
+				# PT-63: a wandering town car keeps off the access lanes unless nothing else is open.
+				if graph.e_access[f]:
+					w *= 0.001
 				# The edge roadworks: a road closed at the map's edge only when nothing else is open.
 				if graph.e_shut[f] < INF:
 					w *= 0.02
