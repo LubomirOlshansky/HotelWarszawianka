@@ -5500,6 +5500,15 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**North-east area, first version (4 Dec 2026, scratch bake grafted, docs/design/ne-corner.md)**: the whole
+rectangle up to Arkadia's line (x -1706 to 2182, z -2775 to -2046) is baked with `AW_SCRATCH_RECT=1` and
+grafted into main's map with `tools/graft_corner.py` (proof: the old map is unchanged outside the 100 m
+seam band, but for two trees' leaf type and one lamp pool). New counts, on purpose, in
+`tools/check_map_data.py`: trees3d 308976 (before 269232), pois 5053 (4572), trees3d_crown 51496 (44872),
+parked 21144 (19284); barrier gates 858 lines, 372 gaps (951.3 m), 615 ends (761, 326, 834.4 m, 556);
+the fence default share ceiling 10.2 % and the all-kinds ceiling 12.0 % (9.1 and 11.3; measured 10.11 and
+11.95 %), to ratchet back down at the area's fence census.
+
 **The walk check's baseline (TD-31 phase 1 PR 1, 2026-12-03)**: `game/tools/check_walk.gd` (verify step `walk`, smoke) walks every lane of the lane graph at 0.5 m (1,082,226 samples a path) and across every deck and approach piece every 5 m, on the runtime and the prebuilt index, plus six named regression probes (PT-41's slit, Poniatowski's west strips, Świętokrzyski's pylon joint, the W-Z tunnel hole). Findings are kept per 20 m cell and kind in `tools/check_walk_baseline.json`; a new cell or a worse one fails, `-- --record` re-records. Main 0e655515 (findings / cells): FALL 2 / 1 (Most Poniatowskiego, 926.8, -130.2, 1.29 m), HIDDEN 1,390 / 333 (falls only the per-frame `STRIP` search catches; deck 29, Most Łazienkowski, up to 18.1 m), GRADE 105 / 105, HOLE 20,190 / 438 (drawn ground off the asked ground by over 0.10 m outside tunnels), LEVEL 60 / 4 (Andersa by the map's north edge 6.5 m; 919.9, 15.6 0.57 m), SAG 31,136 / 1,384 (traffic's 8 m centreline samples off its lane's surface by over 0.10 m), CROSS 4 / 2 (deck 14 at -2429.8, 940.7; deck 4 at 496.0, -1451.5), PROBE 42 / 5, PATHS 0, NAN 0. About 85 s for both paths on one core; the runtime planted-gap selftest (a 2 m cut in deck group 8 must fail) about 50 s more. Phase 1's later PRs bring FALL, HIDDEN, CROSS, LEVEL and PATHS to 0 (docs/design/heights.md).
 
 **Parked rows thinned in the pinches (city objects plan item 4, step 8b, 2026-11-15)**: `tools/parked_thin.py`

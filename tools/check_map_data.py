@@ -101,7 +101,10 @@ MAP = os.path.join(ROOT, "game", "map")
 # (every other car where the lane's free width is under 3.6 m) and 23 by a junction's mouth (within
 # 15 m of a junction node, the box within 1 m of a lane's edge); 25 bays that reached into a lane
 # moved 0.2-0.3 m out of it. Before: 19572.
-EXPECTED = {"trees3d": 269232, "pois": 4572, "trees3d_crown": 44872, "parked": 19284}
+# North-east area first version (4 Dec 2026, scratch bake grafted, docs/design/ne-corner.md): the whole
+# rectangle up to Arkadia's line is in the map, so trees3d 308976 (OSM and GUGiK crowns, 6 values each),
+# pois 5053, trees3d_crown 51496 and parked 21144 (4 values a car). Before: 269232 / 4572 / 44872 / 19284.
+EXPECTED = {"trees3d": 308976, "pois": 5053, "trees3d_crown": 51496, "parked": 21144}
 # City objects plan step 5 (2026-11-14, tools/object_types.py): the share of fence metres whose type
 # is only the default (`tc: default`) may only go down. The pass run on this map without OSM context
 # (map evidence only, cloud 2026-11-14): 31.4 % of 188.2 km; walls 46.8 %, hedges 32.4 %; class km
@@ -117,15 +120,21 @@ EXPECTED = {"trees3d": 269232, "pois": 4572, "trees3d_crown": 44872, "parked": 1
 # 11.47 -> 11.29 % of 278.3 km (31.92 -> 31.41 km: Plac Grzybowski's five default plastered "walls"
 # that are planter edges 0.44 km, the bar fence on a low wall by the square 0.08 km; the other eight
 # typed lines were context, not default). Lowered on purpose to the new numbers.
-FENCE_DEFAULT_MAX = 9.1
-ALL_DEFAULT_MAX = 11.3
+# North-east area first version (4 Dec 2026, scratch bake grafted, docs/design/ne-corner.md): the new
+# area's fences are untyped until its fence census (ne-corner plan); ratchet back down then. Measured:
+# fence default 10.11 % of 219.1 km, all three kinds 11.95 % of 317.0 km. Before: 9.1 and 11.3.
+FENCE_DEFAULT_MAX = 10.2
+ALL_DEFAULT_MAX = 12.0
 # W8 of the walls look (2026-11-20, tools/barrier_gates.py): the gates, counted from the lines' own
 # `g` and `ge` (recorded on purpose; a change to the rules or the lines changes them): 761 lines;
 # 326 gaps (834 m) where a footway crosses a fence, wall or hedge at OSM's gate node (object_fixes L4's
 # strict test never saw them; 0 by a service road: clear_carriageways already cut every line out of a
 # drive); 556 gate ends at the openings the bake cut, 244 by paths and 312 by service roads, all
 # posts: 0 leaves (the photo check put 6 of 20 service openings as gates, under 16; LEAVES is off).
-GATES_EXPECTED = {"lines": 761, "gaps": 326, "gap_m": 834.4, "ends": 556, "leaves": 0}
+# North-east area first version (4 Dec 2026, scratch bake grafted, docs/design/ne-corner.md): 858 lines,
+# 372 gaps (951.3 m), 615 gate ends (256 by paths, 359 by service roads), 0 leaves. Before: 761 lines,
+# 326 gaps (834.4 m), 556 gate ends, 0 leaves.
+GATES_EXPECTED = {"lines": 858, "gaps": 372, "gap_m": 951.3, "ends": 615, "leaves": 0}
 # docs/DEMO.md 7 row 7: the lane graph's strongly connected share at least this.
 SCC_SHARE = 0.95
 
