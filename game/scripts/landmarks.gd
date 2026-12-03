@@ -1547,6 +1547,7 @@ func _find_sites() -> void:
 	_find_muzeum()
 	_find_mdm()
 	_find_skins()
+	_find_vizja_park()
 	_find_architektura_garden()
 	# The Institute next to St Anne's (F, 2026-11-26): a model instead of a street block.
 	_find_nikidw()
@@ -1640,6 +1641,7 @@ func _find_sites() -> void:
 	# Kino Muranów (F's photos, 2026-11-07): the cinema pavilion, its terrace, the arch, the fountain.
 	_find_kino_muranow()
 	_find_intraco()
+	_find_intraco_prime()
 	# R5 of docs/design/start-area-real.md: the Cepelia pavilion and Zodiak.
 	_find_modern_pavilions()
 	# F's photos (2026-11-08): the cherry-liqueur kiosk in the park by Emilii Plater, as a parody.
@@ -2228,6 +2230,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_sanepid(s)
 			"kai":
 				_build_kai(s)
+			"vizja_park":
+				_build_vizja_park(s)
 			"atrium2":
 				_build_atrium2(s)
 			"mlt_west":
@@ -2469,6 +2473,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_kino_muranow(s)
 			"intraco":
 				_build_intraco(s)
+			"intraco_prime":
+				_build_intraco_prime(s)
 			"pawilony":
 				_build_pawilony(s)
 			"cepelia":

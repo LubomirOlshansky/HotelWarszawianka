@@ -327,6 +327,7 @@ const LM_BLOCKS := [
 	"996681677",  # Kamienica Szelechowa: rebuilt whole in ujazdow.gd (`szelechowa`)
 	"138607835",  # Apartamenty Murano: the whole estate is built in muranow.gd (`pokorna2`)
 	"238560043",  # Intraco: whole tower and podium rebuilt in muranow.gd (`intraco`)
+	"1076972425",  # Intraco Prime: the separate Stawki 2B block is built whole
 	"2070907",  # Kamienica Jakuba Lindelfelda: rebuilt whole in ujazdow.gd (`lindelfelda`)
 	"630544014", "194448938", "12966425",  # Mokotowska 57, Myśliwiecka 11 and Górnośląska 22
 	"235884187", "235884189",  # Eastern Wall: the white tower is built whole (`tower_white`)

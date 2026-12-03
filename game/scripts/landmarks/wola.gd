@@ -6789,3 +6789,179 @@ func _kai_entrance(base: PackedVector2Array) -> void:
 	_beam(Vector3(bracket.x, _g + 3.97, bracket.y), Vector3(tip.x, _g + 5.16, tip.y),
 			0.048, KAI_FRAME, false)
 	_mpw_flag(tip, _g + 5.16, 0.94)
+
+
+# --- Vizja Park, Okopowa 59 (docs/landmarks/specs/vizja_park.md) -------------------------------
+
+const VIZJA_PARK_HEIGHT := 25.9
+const VIZJA_PARK_WALL := Color("#b6aea0")
+const VIZJA_PARK_DARK := Color("#505861")
+const VIZJA_PARK_GLASS_MASS := Color("#627480")
+const VIZJA_PARK_ROOF := Color("#62676b")
+# Okopowa photos: near-black frames, neutral blue glass and cold-white ground letters.
+const VIZJA_PARK_FRAME := Color("#232a31")
+const VIZJA_PARK_GLASS := Color("#728894")
+const VIZJA_PARK_SIGN := Color("#e2f3ff")
+const VIZJA_PARK_RIBBONS := [-1.25, 1, 1, 1, 1, 1, 1, 1, 1, -0.7]
+const VIZJA_PARK_EAST_GLASS := {
+	6: [-0.7, 1, 1, 1],
+	5: [1, 2, 1, 1],
+	4: [1, 1, 2, 1, 1, 1, 1],
+}
+const VIZJA_PARK_NORTH := {
+	22: [1, 1, 1, 1, 1, -1],
+	24: [2, 1, 1, 2],
+}
+
+
+## Registers the school outline and removes its former photo frontage.
+func _find_vizja_park() -> void:
+	var ring := _landmark("Vizja Park")
+	if ring.size() < 3:
+		return
+	_add_site("vizja_park", [ring])
+	sites[-1]["replaces_photo_front"] = "b7050"
+
+
+## Builds the continuous L-shaped school and its raised flat roof volumes.
+func _build_vizja_park(site: Dictionary) -> void:
+	var ring: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(ring)
+	_mode = M_STONE
+	var roof_y := _g + VIZJA_PARK_HEIGHT
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var wall := VIZJA_PARK_WALL
+		if i in [0, 1, 2, 7, 8, 9, 10, 11, 12, 13, 25, 26]:
+			wall = VIZJA_PARK_DARK
+		elif i in [4, 5, 6, 23, 24]:
+			wall = VIZJA_PARK_GLASS_MASS
+		_wall(a, b, _g - 0.9, roof_y, _out(ring, a, b), wall)
+	_cap(kit_ccw(ring), roof_y, VIZJA_PARK_ROOF)
+	_collide(ring)
+
+	var origin := Vector2(-3105.7, -1856.2)
+	kit_front(origin, origin + Vector2(0.968, 0.251))
+	_lbox(24.0, 50.0, 3.2, 20.0, roof_y, _g + 27.5,
+			VIZJA_PARK_DARK, M_STONE, Color("#707679"))
+	_lbox(17.0, 88.0, 2.3, 2.6, roof_y, _g + 28.0,
+			VIZJA_PARK_DARK, M_STONE, VIZJA_PARK_ROOF)
+	_vizja_park_fronts(ring)
+	_vizja_park_sign_wall()
+
+
+## Dresses the surveyed street runs and the shorter return faces of the school.
+func _vizja_park_fronts(ring: PackedVector2Array) -> void:
+	var upper := [_g + 4.64, _g + 8.13, _g + 11.65, _g + 15.17, _g + 18.70, _g + 23.30]
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark", VIZJA_PARK_HEIGHT)
+		if i == 7:
+			_vizja_park_banded_field(width, upper)
+		elif VIZJA_PARK_EAST_GLASS.has(i):
+			var rhythm: Array = VIZJA_PARK_EAST_GLASS[i]
+			var centres := kit_rhythm(0.22, width - 0.22, rhythm)
+			var step := (width - 0.44) / (rhythm.size() + 1.0)
+			var left := 0.22 if i != 6 else centres[0] - step * 0.5
+			kit_curtain(left, width - 0.22, _g + 4.54, _g + 22.50,
+					(width - 0.22 - left) / (centres.size() + 1.0), 3.7,
+					VIZJA_PARK_GLASS, VIZJA_PARK_GLASS_MASS.darkened(0.10), VIZJA_PARK_FRAME)
+			kit_face(0.10)
+			for u: float in centres:
+				kit_lesenes(u, u, _g + 4.10, _g + 22.46, 1, VIZJA_PARK_FRAME, 0.115)
+			kit_face(0.0)
+			kit_casements(centres, [upper[5]], 1.02, 0.53,
+					VIZJA_PARK_FRAME, VIZJA_PARK_GLASS.darkened(0.14), Bars.NONE, false)
+			if i == 4:
+				var door := width * 0.62
+				kit_lobby(door - 2.05, door + 2.05, 3.20, Color("#8c7c69"), true)
+				kit_canopy(door, _g + 3.77, 2.78, 1.85, VIZJA_PARK_DARK, VIZJA_PARK_GLASS_MASS)
+				kit_face(0.14)
+				kit_lesenes(door - 2.10, door + 2.10, _g + 0.14, _g + 3.18,
+						4, VIZJA_PARK_FRAME, 0.09)
+			else:
+				_vizja_park_closed_glass(centres, step * 0.86, 3.30)
+		elif VIZJA_PARK_NORTH.has(i):
+			var rhythm: Array = VIZJA_PARK_NORTH[i]
+			var centres := kit_rhythm(0.28, width - 0.28, rhythm)
+			for c in centres.size():
+				var half := 0.66 if rhythm[c] == 1 else 1.02
+				kit_casements([centres[c]], upper, 1.76, half, VIZJA_PARK_FRAME,
+						VIZJA_PARK_GLASS.darkened(0.18), Bars.NONE, false)
+			kit_shade(0.28, width - 0.28, _g + 25.3, 0.24, VIZJA_PARK_WALL)
+			if i == 22:
+				kit_shopfront(centres[1], _g + 0.20, _g + 3.12, 0.98,
+						VIZJA_PARK_FRAME, VIZJA_PARK_GLASS.darkened(0.25), VIZJA_PARK_DARK)
+		elif i in [20, 21, 23, 25, 26]:
+			var return_bays: Array = {20: [-0.55, 1, 1], 21: [1, 2, 1], 23: [2, 1, 1],
+					25: [1, 2, -0.45], 26: [1, 1, 2, 1, 1]}[i]
+			var centres := kit_rhythm(0.36, width - 0.36, return_bays)
+			kit_curtain(0.50, width - 0.50, _g + 4.54, _g + 24.38,
+					width / centres.size(), 3.7, VIZJA_PARK_GLASS.darkened(0.18),
+					VIZJA_PARK_DARK, VIZJA_PARK_FRAME)
+			kit_face(0.10)
+			for u: float in centres:
+				kit_lesenes(u, u, _g + 4.05, _g + 24.34, 1, VIZJA_PARK_FRAME, 0.12)
+		elif i in [3, 14, 15, 17, 19]:
+			var bays := maxi(2, roundi(width / 3.4))
+			kit_panes(_spread(0.40, width - 0.40, bays), upper,
+					minf(1.67, width / bays - 0.25), 1.58, VIZJA_PARK_GLASS.darkened(0.24))
+
+
+## The five pale ribbon rows and the smaller sixth row punched into the charcoal head.
+func _vizja_park_banded_field(width: float, upper: Array) -> void:
+	var centres := kit_rhythm(0.26, width - 0.26, VIZJA_PARK_RIBBONS)
+	var step := centres[1] - centres[0]
+	var left := centres[0] - step * 0.50
+	var right := centres[-1] + step * 0.50
+	kit_face(0.06)
+	kit_wall(left - 0.38, right + 0.38, _g + 3.72, _g + 22.13, VIZJA_PARK_WALL)
+	for y: float in upper.slice(0, 5):
+		kit_ribbon(left, right, y, 1.99, step, VIZJA_PARK_FRAME, VIZJA_PARK_GLASS)
+	kit_shade(left, right, _g + 22.06, 0.18, VIZJA_PARK_WALL)
+	kit_face(0.0)
+	kit_casements(centres, [upper[5]], 1.03, 0.60,
+			VIZJA_PARK_FRAME, VIZJA_PARK_GLASS.darkened(0.14), Bars.NONE, false)
+	_vizja_park_closed_glass(centres, step, 2.92)
+
+
+## The classroom and concourse panes at street level stay dark beside the separate lit lobby.
+func _vizja_park_closed_glass(centres: Array[float], width: float, height: float) -> void:
+	for u: float in centres:
+		kit_lesenes(u, u, _g + 0.23, _g + height + 0.30, 1, VIZJA_PARK_FRAME, width)
+	kit_panes(centres, [_g + 0.34], width - 0.14, height - 0.13,
+			VIZJA_PARK_GLASS.darkened(0.26), 0.062, false)
+
+
+## The low Okopowa sign uses the shared glyphs, with each horizontal stroke merged into the mesh.
+func _vizja_park_sign_wall() -> void:
+	var at := Vector2(-3043.5, -1788.0)
+	var along := Vector2(0.28, -0.96)
+	kit_front(at - along * 5.0, at + along * 5.0)
+	var foot: float = map.terrain_height(at.x, at.y)
+	_lbox(5.0, 0.0, 5.0, 0.23, foot - 0.8, foot + 2.2,
+			VIZJA_PARK_FRAME, M_STONE, VIZJA_PARK_DARK)
+	_collide(_urect(0, 10, -0.23, 0.23))
+	var word := "VIZJAPARK"
+	var pixel_size := 0.165
+	var pixels := -1
+	for letter in word:
+		pixels += _pow_glyph_w(letter) + 1
+	var left := 5.0 - float(pixels) * pixel_size * 0.5
+	for letter in word:
+		var lit := {}
+		for pixel: Vector2i in _pow_glyph(letter):
+			lit[pixel] = true
+		for pixel: Vector2i in lit:
+			if lit.has(pixel - Vector2i(1, 0)):
+				continue
+			var end := pixel.x + 1
+			while lit.has(Vector2i(end, pixel.y)):
+				end += 1
+			var y := foot + 0.54 + (PixelFont.BODY + 6 - pixel.y) * pixel_size
+			_kquad(left + pixel.x * pixel_size, left + end * pixel_size, y,
+					y + pixel_size, 0.255, VIZJA_PARK_SIGN, M_LAMP)
+		left += (_pow_glyph_w(letter) + 1) * pixel_size
