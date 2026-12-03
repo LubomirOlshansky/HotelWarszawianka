@@ -846,7 +846,7 @@
     580
    ],
    "r": 160,
-   "sweep": "area pass pilot, 2026-12-03 (proposal https://claude.ai/artifact/51ZgeLaak4hSjF86XNzxWP)",
+   "sweep": "area pass pilot, 2026-12-03",
    "decisions": {
     "barrier:wall:-1410:628": [
      "REPLACE",
