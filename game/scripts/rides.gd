@@ -128,10 +128,10 @@ var map_data := {}
 ## (no offers, and the first 2 minutes wait).
 var flying := false
 var away := false
-## Loop MW-6: Spacer (spacer.gd): a request comes only when the ŁUBER button is tapped.
+## Loop MW-6: a quiet walk: no request comes by itself; the phone's ŁUBER app still finds one.
 var quiet := false
 ## The first-10 guide (first10.gd `_hold_offers`): a beat is due, so no request comes by itself
-## until it has fired; the ŁUBER button still asks for one.
+## until it has fired; the phone's ŁUBER app still finds one.
 var guide_hold := false
 ## Testing: --autopilot drives the app's route (--ignore-app: the shortest one); --parody-log
 ## prints `ride:` lines; --ride-quirk, --passenger and --stars force the quirk, the passenger
