@@ -648,6 +648,9 @@ func _build_parts(marks, roofs_only: bool) -> void:
 		_solo_skin = {}
 		if not roofs_only:
 			_add_mesh(solo_walls, building_material, true)
+			# The lit turntable and facade sheets need the same sign batch as the city view.
+			if building_material.get_shader_parameter("look") == null:
+				_build_landmark_signs(marks)
 		return
 	if not roofs_only:
 		var flat := _new_surface()

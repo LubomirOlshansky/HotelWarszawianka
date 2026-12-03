@@ -22,6 +22,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_sites.gd
 
 const Landmarks := preload("res://scripts/landmarks.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
@@ -59,6 +60,7 @@ const BUDGET := {
 		"stratos": 1900,
 		"norway_house": 2200,
 		"architektura": 2800,
+		"srodmiescie": 780, "lussi": 135,
 		"inz_srodowiska": 2400,
 		"krakowiacy": 1450,
 		"dom_oficerski": 1800,
@@ -419,6 +421,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_238605131"):
 		problems.append("wschodnia_podm: the replaced hall's street block is still a site")
 	_check_suburban_hall(marks, data)
+	_check_railway_plaza(marks)
 	# The rink replaces its LoD2 run. The arena and its annexes belong to the older site.
 	if not marks.replaces(Vector2(1133.2, 1292.2)):
 		problems.append("torwar2: the rink's LoD2 run would stay")
@@ -484,6 +487,35 @@ func _check_zones(marks, data: Dictionary) -> void:
 	print("check_sites: zones: %d buildings dropped under the sites, %d neighbours kept" % [dropped, kept])
 
 
+func _check_railway_plaza(marks) -> void:
+	var pavilion_key := "srodmiescie"
+	var kiosk_key := "lussi"
+	for at: Vector2 in [Vector2(-1152.0, 520.0), Vector2(-1086.0, 495.0)]:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != pavilion_key:
+			problems.append("srodmiescie: pavilion at %s has lost its own zone" % at)
+	var kiosk := Vector2(-1108.5, 525.1)
+	if not marks.replaces(kiosk) or _host_at(marks, kiosk, {}).get("key") != kiosk_key:
+		problems.append("lussi: the mapped kiosk must be replaced by its own site")
+	var railway: Array = marks.sites.filter(func(s: Dictionary) -> bool: return s["key"] in [pavilion_key, kiosk_key])
+	var pavilion_rings: Array = []
+	var kiosk_rings: Array = []
+	for site: Dictionary in railway:
+		var target := pavilion_rings if site["key"] == pavilion_key else kiosk_rings
+		target.append_array(site["zone"])
+	for pavilion: PackedVector2Array in pavilion_rings:
+		for ring: PackedVector2Array in kiosk_rings:
+			if not Geometry2D.intersect_polygons(pavilion, ring).is_empty():
+				problems.append("lussi: its zone overlaps a Śródmieście pavilion")
+	for well: Dictionary in MapBuilder.SUNKEN:
+		if not String(well["key"]).begins_with("mw_cen_"):
+			continue
+		var well_ring := PackedVector2Array(well["ring"])
+		for site: Dictionary in railway:
+			for ring: PackedVector2Array in site["zone"]:
+				if not Geometry2D.intersect_polygons(ring, well_ring).is_empty():
+					problems.append("%s: zone overlaps metro well %s" % [site["key"], well["key"]])
+
+
 func _check_suburban_hall(marks, data: Dictionary) -> void:
 	var suburban: Dictionary = {}
 	var main: Dictionary = {}
@@ -530,6 +562,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	match key:
 		"nik":
 			marks._build_nik(s)
+		"srodmiescie":
+			marks._build_srodmiescie(s)
+		"lussi":
+			marks._build_lussi(s)
 		"muzeum":
 			marks._build_muzeum(s)
 		"europejski":
