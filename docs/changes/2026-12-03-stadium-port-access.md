@@ -1,4 +1,6 @@
-- The map now routes you all the way to the stadium gate parking and to the boats on the Port Czerniakowski spit, along their real access roads.
+- The map now routes you all the way to the stadium gate parking, the boats on the Port Czerniakowski spit and the DeSki club on Zaruskiego, along their real access roads.
 
 ## Backlog
-- fixed: PT-63 (rest), no route to the Narodowy gate, the chapter 4 / meet2 finish and the boat CAR_SPOT: the service roads that reach them (Ryszarda Siwca and the gate stub; Solec over the port mouth bridge and Zaruskiego to the spit) join the lane graph
+- fixed: PT-63 (rest), no route to the Narodowy gate, the chapter 4 / meet2 finish and the boat CAR_SPOT: the service roads that reach them (Ryszarda Siwca and the gate stub; the port road, Zaruskiego and the spit road) join the lane graph as quiet access lanes
+- found: the port arm meets only Czerniakowska's northbound carriageway, which no in-map road leads to; a game-only left turn in from the southbound side (F, 2026-12-03) makes it reachable
+- found: game/data/police_traps.json `graph_edge` values were already stale against main's graph
