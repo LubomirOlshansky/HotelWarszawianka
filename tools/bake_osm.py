@@ -1610,11 +1610,12 @@ GRAPH_SERVICE = [
 GRAPH_SERVICE_REACH = 1.0
 # PT-63: lane links OSM draws only as a junction box. The port arm meets only Czerniakowska's
 # northbound carriageway (1428,1391), which no road inside the map leads to, so nobody could
-# drive in: this link crosses that carriageway to the southbound one (1409,1392.5), both ways,
-# as the signalled junction Czerniakowska / Łazienkowska / port lets cars turn. Points are graph
-# nodes (map metres); a point on no node of the graph's ways stops the bake.
+# drive in. This one-way link turns in from the southbound carriageway (1409,1392.5) across the
+# northbound one: a game-only turn (Street View 2026-04 shows no such left turn; leaving the arm
+# is right turn only, which stays as OSM has it). Points are graph nodes (map metres), from -> to;
+# a point on no node of the graph's ways stops the bake.
 GRAPH_LINKS = [
-    ("port arm to Czerniakowska southbound", (1428.1, 1391.4), (1409.3, 1392.5)),
+    ("Czerniakowska southbound into the port arm (game-only left turn)", (1409.3, 1392.5), (1428.1, 1391.4)),
 ]
 SERVICE_SPEED = 5.6  # m/s, as a living street: the access lanes are slow lanes
 
@@ -1840,7 +1841,7 @@ def bake_graph(els, nodes, ways, rect, signal_src, poles, bed=None, levels=None)
         if len(ids) >= 2:
             picked.append((t, ids, w["id"]))
 
-    # GRAPH_LINKS: a two-way service piece between two nodes of the picked ways.
+    # GRAPH_LINKS: a one-way service piece from one node of the picked ways to another.
     at = {}
     for _, ids, _ in picked:
         for i in ids:
@@ -1852,7 +1853,7 @@ def bake_graph(els, nodes, ways, rect, signal_src, poles, bed=None, levels=None)
             if best is None or math.dist(at[best], p) > GRAPH_SERVICE_REACH:
                 raise SystemExit(f"bake_graph: GRAPH_LINKS {what}: no graph node at {p}")
             ends.append(best)
-        picked.append(({"highway": "service", "oneway": "no"}, ends, -1 - k))
+        picked.append(({"highway": "service", "oneway": "yes"}, ends, -1 - k))
 
     use = {}
     for _, ids, _ in picked:
