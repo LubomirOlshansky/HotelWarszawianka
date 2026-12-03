@@ -439,6 +439,10 @@
 # street front in game/data/photo_fronts.json faces straight into a neighbour 8 m or taller: a front
 # on a shared wall stood over the roofs of Krakowskie Przedmieście as a free slab; no map beyond
 # centrum.json, CI too).
+# The LIM - Oxford Tower footbridge (F, 2026-12-03): `limbridge` runs tools/lim_bridge.py --check (the
+# footbridge over Nowogrodzka and the gallery along Oxford Tower level at the gallery's height, not pinned
+# to the ground at its ends, on columns clear of the lanes, one flight up, the three car parks surfaced;
+# the deck's height over the ground and the road needs terrain.json from the map pack).
 # The obelisk's semicircle north of the Palace (F, 2026-11-17): `defiladobelisk` runs
 # tools/defilad_obelisk.py --check (no mapped wall loop, service ramp, zebra or garage door left on it;
 # no map beyond centrum.json, CI too).
@@ -1297,6 +1301,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "kladka" $secs "$(grep '^kladka: ' $logs/kladka.log | tail -1)" ;;
 				*) row FAIL "kladka" $secs "$(grep '^kladka: ' $logs/kladka.log | tail -1) ($logs/kladka.log)" ;;
+			esac ;;
+		limbridge)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/lim_bridge.py --check > $logs/limbridge.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "limbridge" $secs "$(grep '^lim_bridge: ' $logs/limbridge.log | tail -1)" ;;
+				*) row FAIL "limbridge" $secs "$(grep '^lim_bridge: ' $logs/limbridge.log | tail -1) ($logs/limbridge.log)" ;;
 			esac ;;
 		defiladobelisk)
 			t0=$EPOCHREALTIME
