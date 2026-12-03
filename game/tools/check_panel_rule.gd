@@ -33,14 +33,14 @@ const SHADER := "res://shaders/panel.gdshader"
 ## The gate's pixel sizes (m): the closest zoom's finest, the default's two ends, the widest's.
 const PIXELS: Array[float] = [0.05, 0.10, 0.17, 0.26]
 ## The walls doc's W4 rows (section 10): 173 km of light fences and low hedges; W5's, the rest of the
-## light rows (rail_tram stays the tram's railing, `draw: keep`).
+## light rows, and rail_tram since 2026-12-03 (its low lines break: object_types v6).
 ## The gate (walls doc 10), not panel_rule.gd's own numbers: bars at least this many pixels apart
 ## and this many wide.
 const GATE_GAP := 2.5
 const GATE_WIDTH := 1.0
 const W4_ROWS: Array[StringName] = [&"fence_plain", &"bars_black", &"mesh_panel", &"chain_link", &"rail_street", &"hedge_low"]
 const W5_ROWS: Array[StringName] = [&"green_fence", &"low_lawn", &"ball_net", &"wood", &"hoarding", &"hedge_tall",
-		&"chain_posts", &"post_row", &"stadium_fence", &"bars_pier"]
+		&"chain_posts", &"post_row", &"stadium_fence", &"bars_pier", &"rail_tram"]
 
 var problems: Array[String] = []
 
@@ -185,7 +185,7 @@ func _texture(rows: Array[StringName]) -> void:
 		problems.append("4 the palette's panel rows are %s, the walls doc's W4 and W5 rows %s" % [rows, want])
 	for id in Solidity.looks():
 		var row := Solidity.look_row(id)
-		if str(row.get("family", "")) == "light" and not PanelRule.is_panel(id) and id != &"rail_tram":
+		if str(row.get("family", "")) == "light" and not PanelRule.is_panel(id):
 			problems.append("4 light row %s is not a panel row" % id)
 
 

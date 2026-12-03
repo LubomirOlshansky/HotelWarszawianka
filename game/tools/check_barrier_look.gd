@@ -75,8 +75,10 @@ const PANEL_RHYTHMS := [2.0, 4.0]
 ## 9 (W8): how far a piece's own end shape (rail_lite's last post, a wall's end) may reach into a gap.
 const END_IN := 0.1
 ## 7 (W5): the light types whose lines may still be drawn in the city mesh under panels: the tram's
-## railing (`draw: keep`: the placed tram_railing, a hard rail by the tracks). Every other light line
-## is panels (bars_pier's posts stand in the mesh as part of its panel line, W7's piers).
+## railing (until 2026-12-03 `draw: keep`: the placed tram_railing, a hard rail by the tracks; since
+## object_types v6 its row is a panel row and only the lines a street pass or a site placed keep the
+## mesh look). Every other light line is panels (bars_pier's posts stand in the mesh as part of its
+## panel line, W7's piers).
 const MESH_LIGHT := ["rail_tram"]
 ## 8: check_colliders.gd's ten sectors (the stadium's grounds, Marszałkowska and the spawn,
 ## Poniatowski's viaduct and the river, the Old Town, Powiśle, Centralna's cutting, Praga).
@@ -257,7 +259,7 @@ func _kinds(map: Node3D) -> void:
 	if int(got[0]) != 0 or not (got[1] as Dictionary).is_empty():
 		problems.append("3 none: %d triangles, faces %s" % [got[0], got[2]])
 	# keep, an unknown type and a placed `st`: what classic makes.
-	for extra: Dictionary in [{"ty": "rail_tram"}, {"ty": "no_such_type"}, {"ty": "fence_plain", "st": "tram_railing"}]:
+	for extra: Dictionary in [{"ty": "balustrade_rail"}, {"ty": "no_such_type"}, {"ty": "fence_plain", "st": "tram_railing"}]:
 		var typed := _build(map, [_line("fence", p, extra)], &"typed")
 		var classic := _build(map, [_line("fence", p, extra)], &"classic")
 		if typed[0] != classic[0] or typed[1] != classic[1]:

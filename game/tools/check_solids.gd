@@ -112,7 +112,12 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## landmark class; measured on a fresh cloud bake of the branch, both city paths equal.
 ## 2026-12-03 (rows 55–58): the six replacement models and their building walls fall outside
 ## these sectors; the count stays at the value recorded after PT-78.
-const TOTAL := 47749
+## 2026-12-03 (the low walls, tools/object_types.py v6): -416 faces (47749 → 47333): the tram railings,
+## 1.2 m yard walls and stairs' balustrades the bake now classes S, and the walls that were S already,
+## break (city_barriers.gd SOFT_CLASSES) and file no faces. Both measured with their own `--record` on
+## the cloud: before on main's map and scripts (47675 before PT-78, TOTAL_TYPED 47430), after on a fresh
+## bake of the branch merged with main (PT-78's +74 in both).
+const TOTAL := 47333
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The
@@ -130,7 +135,9 @@ const TOTAL := 47749
 ## each side are shorter but as many; the gate posts file none). TOTAL (classic) ignores the gates.
 ## 2026-11-26 (double models): 47717 with the same block gone (-46), measured with its own
 ## `--record --barriers=typed` on a fresh bake after merging main (Rondo #1099, Ufficio #1096).
-const TOTAL_TYPED := 47717
+## 2026-12-03 (the low walls): 47430 measured on main before the change (the landmark rows since 11-26
+## had not recorded it), 47004 after (-426, the same lines breaking; rail_tram is a panel row now); 47078 with PT-78's +74.
+const TOTAL_TYPED := 47078
 
 var problems: Array[String] = []
 var verbose := false
