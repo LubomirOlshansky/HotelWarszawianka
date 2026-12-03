@@ -215,6 +215,9 @@ var _sectors := {}
 ## Sector key -> its root, every loaded sector with a soft list (swept or hardened), so `set_soft`
 ## can turn the ones already loaded over.
 var _roots := {}
+## Permanent parked batches from Places share the sweep with the streamed map's parked cars.
+var _placed_parked_keys: Array[Vector2i] = []
+var _next_parked_group := 0
 ## Line id -> its debris ("metal", "wood", "sheet", "leaf": W6, the looks row's), for the sound and
 ## the burst.
 var _mat_of := {}
@@ -266,6 +269,40 @@ func add_sector(root: Node3D) -> void:
 		_harden_root(key, root)
 	else:
 		_watch(key, root)
+
+
+## Install a place's parked cars after either city path opens. The same parked faces, metadata
+## and MultiMesh slots drive the settings toggle, pushes and returns as for the map's parked rows.
+func add_parked(spots: Array[Transform3D], mesh: Mesh, material: Material) -> void:
+	if spots.is_empty():
+		return
+	var key := Vector2i(WHOLE.x + 1, _next_parked_group)
+	_next_parked_group += 1
+	_placed_parked_keys.append(key)
+	var root := Node3D.new()
+	root.name = "PlacedParked"
+	root.set_meta(&"placed_parked_key", key)
+	var mmi := MultiMeshInstance3D.new()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = spots.size()
+	var rows := PackedFloat64Array()
+	for i in spots.size():
+		var at := spots[i]
+		mm.set_instance_transform(i, at)
+		rows.append_array([at.origin.x, at.origin.z, at.basis.get_euler().y, at.origin.y,
+				1.0, float(key.x), float(key.y), float(i)])
+	mmi.multimesh = mm
+	mmi.material_override = material
+	mmi.set_meta(MapBuilder.PARKED_TILE, key)
+	mmi.add_to_group(MapBuilder.SMALL_CASTERS)
+	root.add_child(mmi)
+	var data := {"cars": rows}
+	root.set_meta(&"soft_cars", data)
+	_parked_body(root, "Solid_parked", car_faces(data, Rect2()))
+	add_child(root, true)
+	add_sector(root)
 
 
 ## Step 7's settings row (F 2026-11-14): the fences and hedges break (`on`) or are hard, on every
@@ -343,9 +380,12 @@ func _on_root_gone(root: Node3D) -> void:
 		_unwatch_cars(key)
 	if _roots.has(key) and is_same(_roots[key], root):
 		_roots.erase(key)
+	_placed_parked_keys.erase(key)
 
 
 static func _key_of(root: Node) -> Vector2i:
+	if root.has_meta(&"placed_parked_key"):
+		return root.get_meta(&"placed_parked_key")
 	var parts := String(root.name).split("_")
 	if parts.size() == 3 and parts[0] == "s":
 		return Vector2i(int(parts[1]), int(parts[2]))
@@ -422,8 +462,12 @@ static func cars_hard(root: Node3D, hard: bool, rect: Rect2) -> void:
 	var faces := car_faces(root.get_meta(&"soft_cars", {}), rect, "guard")
 	if faces.is_empty():
 		return
+	_parked_body(root, "SoftHard_parked", faces)
+
+
+static func _parked_body(root: Node3D, label: String, faces: PackedVector3Array) -> void:
 	var g := StaticBody3D.new()
-	g.name = "SoftHard_parked"
+	g.name = label
 	g.set_meta(&"solid", &"parked")
 	var shape := CollisionShape3D.new()
 	var concave := ConcavePolygonShape3D.new()
@@ -987,6 +1031,7 @@ func _bays_near(lo: Vector2, hi: Vector2) -> Array:
 	var c1 := Vector2i(floori((hi.x + CAR_HALF.y) / CELL), floori((hi.y + CAR_HALF.y) / CELL))
 	# The sectors the box reaches (a car is filed under its bay's sector), and the whole city's (--monolithic).
 	var keys: Array[Vector2i] = [WHOLE]
+	keys.append_array(_placed_parked_keys)
 	for sz in range(floori((lo.y - CAR_HALF.y) / SECTOR), floori((hi.y + CAR_HALF.y) / SECTOR) + 1):
 		for sx in range(floori((lo.x - CAR_HALF.y) / SECTOR), floori((hi.x + CAR_HALF.y) / SECTOR) + 1):
 			keys.append(Vector2i(sx, sz))

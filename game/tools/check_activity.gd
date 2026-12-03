@@ -33,7 +33,7 @@ extends SceneTree
 ##   refused; `job_on` is true while a side job (`is_job`) is on and only then; the M and K keys
 ##   go to the first activity that takes them, in the order they joined, and to nobody after it;
 ## - the pacer's rules (TD-3, F 2026-11-15): the one whose phone rang last lets another's waiting call
-##   go first (`my_turn`, `call_waits`), an earlier story chapter's waiting call before a later one's
+##   go first (`my_turn`, `call_waits`), a cut-off chapter's call back before any other, an earlier story chapter's waiting call before a later one's
 ##   (PT-68), a call the player asks for does not wait, a stale wait holds
 ##   nobody; the rescue line's card holds every other activity as its run does; main.gd's own holds of
 ##   the rescue calls (`hold_calls`: HOLD stands, RESTART puts off at both ends, by name) and a RESTART
@@ -212,6 +212,7 @@ func _go() -> void:
 	_job_cards()
 	_ride_cards()
 	_director()
+	_focus_wiring()
 	_napkin_lines()
 	_pacer_rules()
 	_real_hud()
@@ -257,6 +258,22 @@ func _run(a: Node, seconds: float) -> void:
 	while t < seconds:
 		a._process(STEP)
 		t += STEP
+
+
+## PT-79's wiring: main.gd's quest focus is the director's (`hud.quest_on` calls `activities.focus`)
+## and the map's focus reads it (`_story_tick`), so a mission the old `_quest_running` alone missed
+## (Tajny klient, Łuber, the trend jobs) can't leave the other quests' marks up again.
+## A source check, so it names lines. If the wiring moves on purpose, update the two expected
+## lines below to the new code, keeping both reads on the director's focus().
+func _focus_wiring() -> void:
+	const MOVED := " (moved on purpose? update the expected line in check_activity.gd _focus_wiring)"
+	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	_expect(src.contains("hud.quest_on = func() -> bool: return activities.focus(_quest_running(), missions)"),
+			"main.gd: hud.quest_on is the director's focus (PT-79)" + MOVED)
+	var at := src.find("func _story_tick()")
+	var body := src.substr(at, 600) if at >= 0 else ""
+	_expect(body.contains("var focus: bool = hud.quest_on.is_valid() and bool(hud.quest_on.call())"),
+			"main.gd: _story_tick's focus reads hud.quest_on, not _quest_running alone (PT-79)" + MOVED)
 
 
 # --- the base class --------------------------------------------------------------------------------
@@ -389,7 +406,9 @@ func _resume() -> void:
 	a.drop(true)
 	_expect(intro.is_empty(), "a dropped run clears its mark too: %s" % [intro])
 	_expect(not QuestBook.mark_run(intro, "tajny", true) and intro.is_empty(), "the opening never marks")
-	# The app closed mid-run: the mark stays, and a new session's friend calls back early.
+	# The app closed mid-run: the mark stays, and the next session's chapter starts again by itself
+	# (F 2026-12-03, decision card "Story chapters auto-resume"): no call, RESUME_SETTLE s into the
+	# first free moment on the ground, parked or not.
 	QuestBook.mark_run(intro, "padel", true)
 	_hour = 12.0
 	_fly = false
@@ -398,29 +417,54 @@ func _resume() -> void:
 	b.invites["padel"] = ["Padel", "Padel"]
 	b.story_mark = a.story_mark
 	b.story_cut = a.story_cut
+	var free := [false]
+	b.free_now = func() -> bool: return free[0]
+	_run(b, 5.0)
+	_expect(b.idle() and b.resume_due and b.call_waits(), "not free yet: the resume waits, and counts as a waiting call")
+	var other := _probe(hud, "other")
+	var d := Activities.new()
+	d.add(b)
+	d.add(other)
+	b.story_cut = a.story_cut  # the director wires its own (from the wallet); the made-up save's here
+	b.story_mark = a.story_mark
+	b.free_now = func() -> bool: return free[0]
+	var said: Array = []
+	b.on_call = func(choice: String) -> void: said.append(choice)
+	_expect(not d.my_turn(other), "while a chapter waits to resume, no other caller rings (Wiktor's cinema call)")
+	free[0] = true
 	var t := 0.0
-	while b.phase != Activity.Phase.RING and t < Activity.RESUME_AT.y + 2.0:
+	while b.phase != Activity.Phase.RUN and t < Activity.RESUME_SETTLE + 1.0:
 		b._process(STEP)
 		t += STEP
-	_expect(b.phase == Activity.Phase.RING, "a chapter cut short rings back by %.0f s (rang at %.1f s)" % [Activity.RESUME_AT.y + 2.0, t])
-	_expect(t >= Activity.RESUME_AT.x - 1.0, "the call back waits about %.0f s first (rang at %.1f s)" % [Activity.RESUME_AT.x, t])
-	_expect(hud.body.begins_with(str(QuestBook.words("resume_call")[0])), "the call back says Dokończymy?: '%s'" % hud.body)
-	hud.press(1)
-	_expect(not QuestBook.cut_short(intro, "padel"), "a declined call back clears the mark: it rings once (%s)" % [intro])
-	QuestBook.mark_run(intro, "padel", true)
-	var m := _probe(hud, "missed")
-	m._next_call = 600.0
-	m.invites["padel"] = ["Padel", "Padel"]
-	m.story_mark = a.story_mark
-	m.story_cut = a.story_cut
-	_run(m, Activity.RESUME_AT.y + 2.0 + m.card_life + 0.5)
-	_expect(not QuestBook.cut_short(intro, "padel"), "a call back nobody answered clears the mark too (%s)" % [intro])
+	_expect(b.phase == Activity.Phase.RUN and b.begun > 0, "a chapter cut short starts again by itself (%.1f s after free)" % t)
+	_expect(t >= Activity.RESUME_SETTLE - 0.1, "after the settle (%.1f s)" % t)
+	_expect(not hud.card_showing(), "no call card left up by the resume ('%s')" % hud.card)
+	_expect(said == ["taken"], "the resume took the real accept path: the call taken, then the offer (%s)" % [said])
+	_expect(not b.resume_due, "resumed: nothing pending")
+	b.drop(true)
+	_expect(not QuestBook.cut_short(intro, "padel"), "the resumed run dropped with the ✕ clears the mark: no resume next time (%s)" % [intro])
 	var n := _probe(hud, "next")
 	n._next_call = 600.0
 	n.invites["padel"] = ["Padel", "Padel"]
 	n.story_cut = a.story_cut
 	_run(n, Activity.RESUME_AT.y + 2.0)
-	_expect(n.idle(), "the next session after a no: no call back, the friend's own clock")
+	_expect(n.idle() and not n.resume_due, "the next session after the ✕: nothing resumes, the friend's own clock")
+	# Never on the ground and free (always flying): past RESUME_GIVE_UP the old "Dokończymy?" call back.
+	QuestBook.mark_run(intro, "padel", true)
+	_fly = true
+	var f := _probe(hud, "flyer")
+	f._next_call = 600.0
+	f.invites["padel"] = ["Padel", "Padel"]
+	f.story_mark = a.story_mark
+	f.story_cut = a.story_cut
+	_run(f, Activity.RESUME_GIVE_UP + 1.0)
+	_expect(f.idle() and not f.resume_due, "in the air the whole time: no resume, it gives up after %.0f s" % Activity.RESUME_GIVE_UP)
+	_fly = false
+	_run(f, 2.0)
+	_expect(f.phase == Activity.Phase.RING, "then the call back rings")
+	_expect(hud.body.begins_with(str(QuestBook.words("resume_call")[0])), "the call back says Dokończymy?: '%s'" % hud.body)
+	hud.press(1)
+	_expect(not QuestBook.cut_short(intro, "padel"), "a declined call back clears the mark: it rings once (%s)" % [intro])
 	intro[QuestBook.DONE_KEY + "padel"] = 1
 	_expect(not QuestBook.cut_short(intro, "padel"), "a chapter done is never cut short")
 	var c := _probe(hud, "fresh")
@@ -975,7 +1019,12 @@ func _director() -> void:
 	a.ring()
 	hud.press(0)
 	_expect(d.current() == a and not d.may_start(c), "another activity of the kit is on: it may not start, whatever its own test says")
+	# PT-79: quest focus counts any activity of the kit that is on (the map shows only its target),
+	# but not the one whose cards alone are no quest (the rescue line), and main's own `running`.
+	_expect(d.focus(false) and d.focus(false, b), "focus: an activity of the kit on is a quest (PT-79)")
+	_expect(not d.focus(false, a), "focus: not the cards-only one (the rescue line's cards)")
 	a.finish()
+	_expect(not d.focus(false) and d.focus(true), "focus: nothing on is no quest; main's running still counts")
 	_expect(d.may_start(c) and not c.flown, "free again; an activity is not flown unless it says so")
 	# A job whose request card leaves the player free (`offer_busy` off): the director counts it
 	# as on only once it runs, so its card holds nobody by itself.
@@ -1193,6 +1242,15 @@ func _pacer_rules() -> void:
 	d._last = b
 	_expect(d.my_turn(b) and not d.my_turn(a), "chapters: the earlier chapter goes first even when its phone rang last")
 	d._last = last_was
+	# F 2026-12-03: a chapter cut short by a closed app ("Dokończymy?") rings before a call that is not
+	# one, even a call of an earlier chapter, and even when its phone rang last.
+	a.story_cut = func(id: String) -> bool: return id == "boat"
+	_expect(a.cut_short() and not b.cut_short(), "cut short: only the boat chapter's run was cut off")
+	_expect(d.my_turn(a) and not d.my_turn(b), "cut short: the call back to a cut-off chapter goes before the others")
+	d._last = a
+	_expect(d.my_turn(a) and not d.my_turn(b), "cut short: first even when its phone rang last")
+	d._last = last_was
+	a.story_cut = Callable()
 	a.invites = {}
 	b.invites = {}
 	a._waited = -INF

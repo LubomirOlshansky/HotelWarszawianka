@@ -225,7 +225,7 @@ var _uv2 := Vector2.ZERO
 @export_storage var _decks: Array[Dictionary] = []
 ## Loop 3d-1: per deck piece, 1 if its start meets another piece's end of the same deck, 2 its
 ## end (a joint: _decks_at lets a point DECK_JOINT_SLACK past it count); made with the cells.
-var _deck_joints := PackedByteArray()
+@export_storage var _deck_joints := PackedByteArray()
 const DECK_JOINT_SLACK := 1.5
 ## Loop 3a (R1): the approaches of the bridges (tools/bake_roads.py `fills`: abutments,
 ## embankments, the ways onto a bridge where the 10 m terrain grid blurs the abutment into a
@@ -330,6 +330,7 @@ var _shared := {}
 func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial) -> Dictionary:
 	_out = self
 	_setup(JSON.parse_string(FileAccess.get_file_as_string(path)), building_mat, flat_mat)
+	_freeze_heights()
 	_soft_cars = PackedFloat64Array()
 	_soft_guard = PackedFloat64Array()
 	# v0.8: the landmarks replace whatever LoD2 or OpenStreetMap lump stood in their place.
@@ -370,6 +371,7 @@ func setup_streamed(index: Dictionary, building_mat: ShaderMaterial, flat_mat: S
 	_pick.resize(_roof_nx * _roof_nz * 2)
 	_pick.fill(0)
 	_index_decks()
+	_freeze_heights()
 	_ground_normals()
 	_global_shore = _find_shore_lines()
 	_index_raised()
@@ -384,24 +386,52 @@ func setup_streamed(index: Dictionary, building_mat: ShaderMaterial, flat_mat: S
 		add_child(works)
 
 
-## The prebuilt city (map/index.res) keeps the height grid, the decks, fills, aprons and tunnels
-## (@export_storage), but not what `_setup` makes from the index for `terrain_height` beside them:
-## the sunken places' floors (Patelnia, the Rotunda stair, the underpasses, Złote Tarasy's plaza),
-## the railway cutting west of Centralna, the rail yard (its island platforms' bases and the
-## people's lifts on them, `footway_lift`) and the decks over the cut. Without them the phone's
-## ground stood up to 7 m off the drawn one in 685 of 240,464 samples every 10 m (2026-11-15).
-## SectorStreamer makes them again on the prebuilt map once it has its data.
-func restore_heights() -> void:
-	_load_sunken()
-	Landmarks.install_dig_cut(self)  # the Brühl dig's cut, made on the runtime path while finding sites
-	if _rail_state.is_empty():
-		_load_cut()  # an index baked before _rail_state was saved
-	else:
-		_cut = RailCut.new()
-		_cut.restore(_rail_state.get("cut", {}))
-		_yard = RailYard.new()
-		_yard.restore(_rail_state.get("yard", {}))
-	_index_cut_decks()
+## TD-31 (docs/design/heights.md 4.2): every height store is made here, at setup, never on first use
+## by a reader, and saved in the prebuilt index (@export_storage): the deck cells, joints and feet,
+## the sunken floors, the decks over the railway cutting, the drawn ground's fine cells and the
+## University Library's garden ring. A reader then only reads, on any thread (the NaN car, #880),
+## and the phone loads exactly what the bake made (#824: 685 samples differed when four of these
+## were made again on the phone). check_walk's PATHS and bake_city's _same_heights hold it.
+func _freeze_heights() -> void:
+	if _deck_feet.size() != _decks.size():
+		_index_deck_feet()
+	_fine_index()
+	_library_lookup()
+	if not _plat_ready:
+		_index_platforms()
+	heights_version = HEIGHTS_VERSION
+
+
+## TD-31: the version of the saved height stores. A prebuilt index made before them (or with another
+## set) is stale: hydrate_heights says so and makes them again, so a stale index on a dev machine
+## still drives; the bake and check_map_data's stamps keep the shipped one current.
+const HEIGHTS_VERSION := 1
+@export_storage var heights_version := 0
+
+
+## The prebuilt city: the cut's and the yard's objects from their saved state (RailCut and RailYard
+## are not resources; `_rail_state` holds all they know). Nothing is sampled or made again here.
+func hydrate_heights() -> void:
+	if heights_version != HEIGHTS_VERSION or _rail_state.is_empty():
+		# WORKAROUND(arch): a stale index (baked before TD-31's saved stores) is made again, loudly; see TD-31.
+		push_error("map: the prebuilt index's heights are version %d, not %d (baked before TD-31 PR 2): run tools/setup_map.sh" % [
+				heights_version, HEIGHTS_VERSION])
+		_load_sunken()
+		if _rail_state.is_empty():
+			_load_cut()
+		else:
+			_hydrate_rail()
+		_index_cut_decks()
+		_freeze_heights()
+		return
+	_hydrate_rail()
+
+
+func _hydrate_rail() -> void:
+	_cut = RailCut.new()
+	_cut.restore(_rail_state.get("cut", {}))
+	_yard = RailYard.new()
+	_yard.restore(_rail_state.get("yard", {}))
 
 
 ## Loop 3c: each sector's lowest ground (- 20 m: tunnels, the river bed) and its highest roof
@@ -649,6 +679,13 @@ func _build_parts(marks, roofs_only: bool) -> void:
 		_solo_skin = {}
 		if not roofs_only:
 			_add_mesh(solo_walls, building_material, true)
+			if solo_site == "mdm":
+				_make_shared()
+				var heads: Array[Transform3D] = []
+				var glows: Array[Color] = []
+				_place_mdm_candelabras(heads, glows)
+				_build_lamp_halos(heads, glows)
+				_build_landmark_signs(marks)
 		return
 	if not roofs_only:
 		var flat := _new_surface()
@@ -1176,7 +1213,7 @@ static func _make_tunnel_polys() -> Array:
 
 
 ## Deck segments over the cut box by 16 m cell (_index_cut_decks, after the decks load).
-var _cut_deck_cells := {}
+@export_storage var _cut_deck_cells := {}
 const CUT_DECK_REACH := 7.0
 
 
@@ -1207,7 +1244,7 @@ func _index_cut_decks() -> void:
 
 ## Where a deck over the cut box lands on the ground (an end within 2 m of the grid): the ground
 ## round it keeps its height, cut or not (the car rolls off the deck there).
-var _cut_landings := PackedVector3Array()
+@export_storage var _cut_landings := PackedVector3Array()
 
 
 ## 0 within a landing's ring, rising to 1 over LANDING_BLEND past it.
@@ -1918,8 +1955,8 @@ const UNDER_DECK_SLAB := 1.6
 const DECK_CELL := 16.0
 ## (cell x, cell z, group) -> segment codes (piece << 12 | segment), built on first use;
 ## and per cell, every segment whose corridor reaches into it.
-var _deck_cells := {}
-var _deck_any := {}
+@export_storage var _deck_cells := {}
+@export_storage var _deck_any := {}
 ## G6 (F: "when I was entering the bridge I went down under it"): a road deck piece's end that is
 ## no joint and stands within DECK_FOOT_STEP of the ground under its middle is a ramp's foot
 ## (bit 1 the first end, 2 the last). The ground beside the approach's fill can lie 1.5-2.4 m
@@ -1927,7 +1964,7 @@ var _deck_any := {}
 ## a car coming in at an angle there was more than 1.2 m under the slab and drove on under it.
 ## On the first DECK_FOOT metres of a foot, a car up to DECK_FOOT_UP under the slab climbs on.
 ## check_drive's entries pass drives onto every foot across the deck's width.
-var _deck_feet := PackedByteArray()
+@export_storage var _deck_feet := PackedByteArray()
 const DECK_FOOT := 10.0
 const DECK_FOOT_UP := 3.0
 const DECK_FOOT_STEP := 1.2
@@ -2544,8 +2581,8 @@ const SINK_MARGIN := 0.5
 ## A wall line's segment with both ends this close to a sunken ring's edge is the site's.
 const SINK_WALL_REACH := 0.6
 ## The rings as built: {"key", "ring", "grown", "box", "a", "b", "ha", "hb", "sub", "site", "style", "walk"}.
-var _sunk: Array[Dictionary] = []
-var _sunk_box := Rect2()
+@export_storage var _sunk: Array[Dictionary] = []
+@export_storage var _sunk_box := Rect2()
 
 
 func _load_sunken() -> void:
@@ -2664,21 +2701,27 @@ func footway_lift(line: PackedVector2Array) -> float:
 		return lift
 	# F (2026-11-13): people on the University Library's roof garden (landmarks.gd garden_lift)
 	if not _buw_looked:
-		_buw_looked = true
-		for l: Dictionary in data.get("landmarks", []):
-			if l.get("name", "") == "Biblioteka Uniwersytecka":
-				_library_ring = _pts(l["p"])
+		_library_lookup()
 	return Landmarks.garden_lift(line, _library_ring) if _library_ring.size() >= 3 else 0.0
 
 
+## The University Library's outline for footway_lift (`_freeze_heights`; a stub map that never ran
+## it looks it up on the first ask).
+func _library_lookup() -> void:
+	for l: Dictionary in data.get("landmarks", []):
+		if l.get("name", "") == "Biblioteka Uniwersytecka":
+			_library_ring = _pts(l["p"])
+	_buw_looked = true
+
+
 ## The University Library's outline for footway_lift, looked up once.
-var _library_ring := PackedVector2Array()
-var _buw_looked := false
+@export_storage var _library_ring := PackedVector2Array()
+@export_storage var _buw_looked := false
 
 
 ## The cut's and the yard's state (RailCut / RailYard `state`), saved with the prebuilt index so the
 ## phone's city has the cutting's and the platforms' heights without sampling the grid again
-## (`restore_heights`; making them takes ~0.6 s in the cloud).
+## (`hydrate_heights`; making them takes ~0.6 s in the cloud).
 @export_storage var _rail_state := {}
 
 
@@ -6757,17 +6800,17 @@ const SET_SUB := 10
 ## Grid cells (Vector2i(i, j)) an apron's corridor reaches, from `_aprons` (built on first use,
 ## the same for the whole city and each sector); loop 3e: and a lowering ground profile's, each
 ## with its sub-cells a side (GROUND_SUB, SET_SUB).
-var _fine_cells := {}
-var _fine_ready := false
+@export_storage var _fine_cells := {}
+@export_storage var _fine_ready := false
 
 
 func _fine_index() -> void:
 	if _fine_ready:
 		return
-	_fine_ready = true
 	_fine_cells.clear()
 	_corner_cache.clear()
 	if _t_h.is_empty():
+		_fine_ready = true
 		return
 	var step := float(_terrain["step"])
 	var gx := float(_terrain["x0"])
@@ -6851,6 +6894,8 @@ func _fine_index() -> void:
 				continue
 			_fine_cells[nb] = sc
 			todo.append(nb)
+	# Ready only once the tables are full: a reader on another thread never sees half of them.
+	_fine_ready = true
 
 
 ## Whether point p lies where _fine_index closes the edges between fine and coarse cells: by the
@@ -9446,10 +9491,10 @@ func _inset_run(run: PackedVector2Array, poly: PackedVector2Array, d: float) -> 
 ## its 0.1 m top, as _build_platforms draws it), NAN off the platforms. The props on a platform
 ## (the mapped shelters, benches and bins: they stood sunk into the slab) and the stop kits
 ## (street_details.gd, first_scene.gd) stand on it.
-var _plat_index := {}
-var _plat_polys: Array[PackedVector2Array] = []
-var _plat_tops := PackedFloat32Array()
-var _plat_ready := false
+@export_storage var _plat_index := {}
+@export_storage var _plat_polys: Array[PackedVector2Array] = []
+@export_storage var _plat_tops := PackedFloat32Array()
+@export_storage var _plat_ready := false
 
 
 func platform_top(x: float, z: float) -> float:
@@ -9464,7 +9509,6 @@ func platform_top(x: float, z: float) -> float:
 
 
 func _index_platforms() -> void:
-	_plat_ready = true
 	_plat_index.clear()
 	_plat_polys.clear()
 	_plat_tops.clear()
@@ -9489,6 +9533,8 @@ func _index_platforms() -> void:
 				var list: PackedInt32Array = _plat_index.get(key, PackedInt32Array())
 				list.append(k)
 				_plat_index[key] = list
+	# Ready only once the index is full (TD-31: a reader on another thread never sees half of it).
+	_plat_ready = true
 
 
 ## A cycle crossing's edge squares (P-11): their side in metres, a gap as long between them.
@@ -10212,7 +10258,7 @@ func _district_roof(at: Vector2, hsh: int, kind: String, royal: Array) -> Color:
 	var col: Color
 	if _on_royal_route(at.x, at.y, royal):
 		col = Color(PATINA) if pick < 0.55 else Color(RED_SHEET)
-	elif at.distance_to(Vector2(CANDELABRAS.x, CANDELABRAS.y)) < MDM_REACH:
+	elif at.distance_to(Landmarks.MDM_SQUARE) < MDM_REACH:
 		col = Color(RED_SHEET).darkened(0.1)
 	elif kind == "house" or kind == "detached" or kind == "semidetached_house" or kind == "terrace":
 		col = Color(TILE_RED)
@@ -11219,22 +11265,7 @@ func _make_shared() -> void:
 	_box(lantern, LANTERN_HEAD + Vector3(0, 0.45, 0), Vector3(0.34, 0.14, 0.34), iron)
 	_box(lantern, LANTERN_HEAD + Vector3(0, 0.62, 0), Vector3(0.06, 0.22, 0.06), iron)
 	_shared["lantern"] = _mark_head(lantern.commit())
-	# Plac Konstytucji's candelabras (MDM, 1952): a stone plinth, a tall iron column and three
-	# lanterns, two on a crossarm and one on top. The pole stands on the spot.
-	var candelabra := SurfaceTool.new()
-	candelabra.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_box(candelabra, Vector3(0, 0.5, 0), Vector3(1.0, 1.0, 1.0), Color("#a59b88"))
-	_box(candelabra, Vector3(0, 1.1, 0), Vector3(0.6, 0.2, 0.6), iron)
-	_box(candelabra, Vector3(0, 4.2, 0), Vector3(0.24, 6.0, 0.24), iron)
-	_box(candelabra, Vector3(0, 7.2, 0), Vector3(2.1, 0.14, 0.16), iron)
-	for x in [-1.0, 1.0]:
-		_box(candelabra, Vector3(x, 7.4, 0), Vector3(0.08, 0.3, 0.08), iron)
-	_box(candelabra, Vector3(0, 7.7, 0), Vector3(0.1, 0.9, 0.1), iron)
-	for c: Vector3 in [Vector3(-1.0, 7.9, 0), Vector3(1.0, 7.9, 0), CANDELABRA_HEAD]:
-		_box(candelabra, c, Vector3(0.5, 0.7, 0.5), LAMP_HEAD)
-		_box(candelabra, c + Vector3(0, 0.4, 0), Vector3(0.62, 0.1, 0.62), iron)
-		_box(candelabra, c + Vector3(0, 0.55, 0), Vector3(0.08, 0.22, 0.08), iron)
-	_shared["candelabra"] = _mark_head(candelabra.commit())
+	_shared["candelabra"] = _mdm_candelabra_mesh()
 	_shared["kp_lamp"] = _mark_glow(_kp_lamp_mesh(), [LAMP_HEAD], [KP_GLASS, KP_GOLD])
 	var fixture := ShaderMaterial.new()
 	fixture.shader = load("res://shaders/fixture.gdshader")
@@ -11750,6 +11781,89 @@ func _box(st, centre: Vector3, size: Vector3, col: Color) -> void:
 			_quad(st, c - u - v, c + u - v, c + u + v, c - u + v, n, col)
 
 
+## Place the same eight-arm fixture in a whole-city run or in the owning baked sector.
+func _place_mdm_candelabras(heads: Array[Transform3D], glows: Array[Color]) -> void:
+	var spots: Array[Transform3D] = []
+	var colours: Array[Color] = []
+	var empty: Array[Color] = []
+	for at: Vector2 in Landmarks.MDM_CANDELABRAS:
+		if not _owns(at):
+			continue
+		var basis := Basis(Vector3.UP, -0.35)
+		var t := Transform3D(basis, Vector3(at.x, terrain_height(at.x, at.y), at.y))
+		spots.append(t)
+		colours.append(CANDELABRA_GLOW)
+		for arm in CANDELABRA_ARMS:
+			var c := t * _mdm_lantern_centre(arm)
+			heads.append(Transform3D(Basis().scaled(Vector3.ONE * 0.6), c))
+			glows.append(CANDELABRA_GLOW)
+		var up := Vector3(0.0, 0.9, 0.0)
+		var faces := PackedVector3Array()
+		for i in 8:
+			var a := t * _mdm_fixture_rim(i, 8, CANDELABRA_PLINTH, -0.16)
+			var b := t * _mdm_fixture_rim(i + 1, 8, CANDELABRA_PLINTH, -0.16)
+			faces.append_array([a, b, b + up, a, b + up, a + up])
+		_solid(&"landmark", faces)
+	for mmi in _tree_multimesh(_shared["candelabra"], _shared["fixture"], spots, empty, colours):
+		mmi.add_to_group(SMALL_CASTERS, true)
+
+
+func _mdm_candelabra_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stone := Color("#a59b88")
+	var iron := Color("#34483f")
+	var o := Vector3.ZERO
+	_mdm_fixture_course(st, o, -0.16, 0.18, CANDELABRA_PLINTH, CANDELABRA_PLINTH, 8, stone, true)
+	_mdm_fixture_course(st, o, 0.18, 0.38, 2.31, 2.31, 8, stone, true)
+	_mdm_fixture_course(st, o, 0.38, 0.64, 1.98, 1.98, 8, stone, true)
+	_mdm_fixture_course(st, o, 0.64, 1.16, 1.67, 1.49, 8, stone, true)
+	_mdm_fixture_course(st, o, 1.16, 3.2, 1.28, 0.96, 8, stone, true)
+	_mdm_fixture_course(st, o, 3.2, 3.63, 0.83, 0.70, 8, stone, true)
+	_mdm_fixture_course(st, o, 3.63, 14.55, 0.61, 0.42, 8, stone)
+	_mdm_fixture_course(st, o, 14.55, 15.05, 0.42, 0.61, 8, stone)
+	_mdm_fixture_course(st, o, 15.05, 15.33, 0.61, 0.33, 8, iron)
+	_mdm_fixture_course(st, o, 15.33, 18.9, 0.20, 0.025, 6, iron)
+	for arm in CANDELABRA_ARMS:
+		var head := _mdm_lantern_centre(arm)
+		var radial := Vector3(head.x, 0.0, head.z).normalized()
+		var side := radial.cross(Vector3.UP)
+		var points := [radial * 0.31 + Vector3.UP * 15.1,
+			radial * 0.91 + Vector3.UP * 15.19, radial * 1.49 + Vector3.UP * 15.44,
+			head - Vector3.UP * 0.53]
+		for i in points.size() - 1:
+			var a: Vector3 = points[i]
+			var b: Vector3 = points[i + 1]
+			var up := side.cross(b - a).normalized() * 0.065
+			_quad(st, a - up, b - up, b + up, a + up, side, iron)
+			_quad(st, a - up, b - up, b + up, a + up, -side, iron)
+		_mdm_fixture_course(st, head, -0.50, -0.35, 0.10, 0.22, 6, iron)
+		_mdm_fixture_course(st, head, -0.35, 0.34, 0.22, 0.27, 6, LAMP_HEAD)
+		_mdm_fixture_course(st, head, 0.34, 0.58, 0.30, 0.045, 6, iron)
+	return _mark_head(st.commit())
+
+
+func _mdm_lantern_centre(arm: int) -> Vector3:
+	return _mdm_fixture_rim(arm, CANDELABRA_ARMS, 1.82, 16.45)
+
+
+func _mdm_fixture_rim(i: int, sides: int, radius: float, y: float) -> Vector3:
+	var angle := (float(i) + 0.5) * TAU / sides
+	return Vector3(cos(angle) * radius, y, sin(angle) * radius)
+
+
+func _mdm_fixture_course(st: SurfaceTool, at: Vector3, y0: float, y1: float,
+		r0: float, r1: float, sides: int, col: Color, cap := false) -> void:
+	for i in sides:
+		var a := at + _mdm_fixture_rim(i, sides, r0, y0)
+		var b := at + _mdm_fixture_rim(i + 1, sides, r0, y0)
+		var c := at + _mdm_fixture_rim(i + 1, sides, r1, y1)
+		var d := at + _mdm_fixture_rim(i, sides, r1, y1)
+		_quad(st, a, b, c, d, (d - a).cross(b - a).normalized(), col)
+		if cap and i > 0 and i < sides - 1:
+			_tri(st, at + _mdm_fixture_rim(0, sides, r1, y1), c, d, Vector3.UP, col)
+
+
 func _build_street_furniture() -> void:
 	_make_shared()
 	var metal: Material = _shared["metal"]
@@ -11758,8 +11872,6 @@ func _build_street_furniture() -> void:
 	var lanterns: Array[Transform3D] = []
 	var lantern_glows: Array[Color] = []
 	var royal := _royal_segments()
-	var candelabras: Array[Transform3D] = []
-	var candelabra_glows: Array[Color] = []
 	var kp: Array[Transform3D] = []
 	var kp_glows: Array[Color] = []
 	var kp_segs := _street_segments(KP_STREET)
@@ -11774,10 +11886,6 @@ func _build_street_furniture() -> void:
 		if Landmarks.jarmark_lift(Vector2(x, z)) > 0.0:
 			continue  # Jarmark Warszawski's car park: the market is lit by its strings and counters
 		var t := Transform3D(Basis(Vector3.UP, fposmod(x * 0.37 + z * 0.11, TAU)), Vector3(x, terrain_height(x, z), z))
-		if Vector2(x, z).distance_to(Vector2(CANDELABRAS.x, CANDELABRAS.y)) < CANDELABRAS.z:
-			candelabras.append(t)
-			candelabra_glows.append(WARM_GLOW)
-			continue
 		var kp_dir := _kp_facing(Vector2(x, z), kp_segs)
 		if kp_dir != Vector2.ZERO:
 			# Krakowskie Przedmieście: the crozier over the carriageway.
@@ -11834,8 +11942,6 @@ func _build_street_furniture() -> void:
 		mmi.add_to_group(SMALL_CASTERS, true)
 	for mmi in _tree_multimesh(_shared["lantern"], _shared["fixture"], lanterns, none, lantern_glows):
 		mmi.add_to_group(SMALL_CASTERS, true)
-	for mmi in _tree_multimesh(_shared["candelabra"], _shared["fixture"], candelabras, none, candelabra_glows):
-		mmi.add_to_group(SMALL_CASTERS, true)
 	for mmi in _tree_multimesh(_shared["kp_lamp"], _shared["fixture"], kp, none, kp_glows):
 		mmi.add_to_group(SMALL_CASTERS, true)
 	var heads: Array[Transform3D] = []
@@ -11843,13 +11949,11 @@ func _build_street_furniture() -> void:
 		heads.append(Transform3D(Basis(), t * Vector3(1.2, 6.78, 0.0)))
 	for t in lanterns:
 		heads.append(Transform3D(Basis(), t * LANTERN_HEAD))
-	for t in candelabras:
-		heads.append(Transform3D(Basis(), t * Vector3(0, 7.9, 0)))
 	for t in kp:
 		heads.append(Transform3D(Basis(), t * KP_HEAD))
 	glows.append_array(lantern_glows)
-	glows.append_array(candelabra_glows)
 	glows.append_array(kp_glows)
+	_place_mdm_candelabras(heads, glows)
 	# Night plan C1: the towers' red aviation lamps ride in the same halos (no draw call of their own).
 	heads.append_array(_av_heads)
 	for t in _av_heads:
@@ -11951,9 +12055,10 @@ const ROYAL_STREETS := ["Krakowskie Przedmieście", "Nowy Świat", "Senatorska",
 		"Kozia", "Brzozowa"]
 const ROYAL_REACH := 8.0
 const OLD_TOWN := Vector3(-760.0, -1680.0, 190.0)
-## Plac Konstytucji (x, z, radius): its lamps are MDM's candelabras, three lanterns each.
-const CANDELABRAS := Vector3(-533.8, 1282.4, 75.0)
-const CANDELABRA_HEAD := Vector3(0, 8.5, 0)
+## Plac Konstytucji: the Radków sandstone plinth and the cool-white iron crown.
+const CANDELABRA_PLINTH := 2.64
+const CANDELABRA_ARMS := 8
+const CANDELABRA_GLOW := Color(0.67, 0.94, 0.92)
 
 ## The landmarks loop (Old Town): the historic districts (x, z, radius), the Old Town and the
 ## New Town, where GUGiK models a whole block of tenements as one building (Rynek's sides are

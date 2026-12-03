@@ -428,6 +428,21 @@ const INFO := {
 	"jablonowskich": ["Pałac Jabłonowskich",
 			"Neobarokowy pałac z wieżą zegarową przy placu Teatralnym.",
 			"A neo-baroque palace with a clock tower on Plac Teatralny."],
+	"dom_pod_krolami": ["Dom Pod Królami",
+			"Dawna Biblioteka Załuskich z popiersiami królów przy Hipotecznej.",
+			"The former Załuski Library, with royal busts on Hipoteczna."],
+	"palac_blanka": ["Pałac Blanka",
+			"Pałac przy Senatorskiej z dziedzińcem między dwiema oficynami.",
+			"A palace on Senatorska with a courtyard between its two wings."],
+	"petyskus": ["Kamienica Petyskusa",
+			"Klasycystyczna kamienica z arkadami i zielonym dachem.",
+			"A classicist tenement with a green roof and street arcades."],
+	"reduta_bp": ["Reduta Bank Polski",
+			"Ocalałe skrzydło dawnego banku przy Bielańskiej.",
+			"The surviving wing of the former bank on Bielańska."],
+	"puro_hotel": ["Hotel Piure Stare Miasto",
+			"Hotel z tarasem na dachu przy Canaletta 4.",
+			"A hotel with a roof terrace at Canaletta 4."],
 	"biskupow_krakowskich": ["Pałac Biskupów Krakowskich",
 			"Barokowy pałac na rogu Miodowej i Senatorskiej pod zieloną miedzią.",
 			"A baroque palace at Miodowa and Senatorska under green copper."],
@@ -728,6 +743,12 @@ const INFO := {
 	"kai": ["Katolicka Agencja Informacyjna",
 			"Dawne biuro agencji w kamiennym gmachu przy skwerze.",
 			"The agency’s former office in a stone building on the square."],
+	"pod_strzelcem": ["Kamienica „Pod Strzelcem”",
+			"Dom z tarasami i rzeźbą łucznika na rogu Żelaznej i Siennej.",
+			"A corner block with stepped terraces and a bronze archer."],
+	"instytut_pileckiego": ["Instytut Pileckiego",
+			"Siedziba instytutu badającego historię XX wieku przy Siennej 82.",
+			"The institute at Sienna 82 studies twentieth-century history."],
 	"mokotowska_square": ["Mokotowska Square",
 			"Jasny biurowiec dawnego Metalexportu przy Mokotowskiej.",
 			"The former Metalexport offices in pale stone on Mokotowska."],
@@ -743,6 +764,24 @@ const INFO := {
 	"ibis_budget": ["ibis budget Warszawa Centrum",
 			"Długi hotel przy Zagórnej z małymi oknami nad podjazdem.",
 			"A long hotel on Zagórna with small windows above the drive."],
+	"rpo": ["Biuro Rzecznika Praw Obywatelskich",
+			"Zabytkowe kamienice z otwartym dziedzińcem przy Długiej.",
+			"Historic houses around an open courtyard on Długa."],
+	"nobu_hotel": ["Hotel NOBO",
+			"Szklane skrzydło łączy się z dawną kamienicą przy Wilczej.",
+			"A stepped glass wing joins the old tenement on Wilcza."],
+	"sww": ["Służba Wywiadu Wojskowego",
+			"Przedwojenny gmach przy alei Niepodległości 243.",
+			"A pre-war office building at Niepodległości 243."],
+	"teppera_duckerta": ["Pałac Teppera-Dückerta",
+			"Pałac Pod Czterema Wiatrami z dziedzińcem od Długiej.",
+			"The Palace of the Four Winds encloses a court off Długa."],
+	"villa_bogoria": ["Villa Bogoria",
+			"Wapienna fasada i tarasy na rogu Długiej i Starych Nalewek.",
+			"Limestone curves below terraces at Długa and Stare Nalewki."],
+	"bagienski": ["Kamienica Karola Bagieńskiego",
+			"Kamienica przy Chmielnej 122 z żelaznymi balkonami i dwoma podwórzami.",
+			"A tenement at Chmielna 122 with iron balconies and two courtyards."],
 	"atrium2": ["Atrium 2",
 			"Biała siatka biurowca nad cofniętym parterem przy Pereca.",
 			"A white office grid above a recessed lobby on Pereca."],
@@ -1584,6 +1623,9 @@ func _find_sites() -> void:
 	_find_zamkowy()
 	_find_prymasowski()
 	_find_jablonowskich()
+	_find_dom_pod_krolami()
+	_find_palac_blanka()
+	_find_plac_teatralny()
 	_find_biskupow_krakowskich()
 	_find_archiwum_agad()
 	_find_gmach_chemii()
@@ -1604,6 +1646,7 @@ func _find_sites() -> void:
 	_find_prosta28()
 	_find_lucka()
 	_find_towarowa22()
+	_find_sienna_landmarks()
 	# F's photos (2026-11-07): the Kolejowa estate, Asbud's towers, the drug works' building site.
 	_find_dzielnica19()
 	_find_stacja_muzeum()
@@ -1747,6 +1790,9 @@ func _find_sites() -> void:
 	_find_sad_najwyzszy()
 	_find_pomnik_powstania()
 	_find_krasinski()
+	# The Długa whole-building models keep their courts open.
+	_find_rpo()
+	_find_dluga_palaces()
 	# Bracka and Plac Trzech Krzyży (CITY_INVENTORY 80-82, 2026-11-03): Vitkac, Jabłkowski's, the Sheraton.
 	_find_bracka()
 	# The BGK building next to Vitkac (F, 2026-11-03), from the Mac photo gather.
@@ -1958,7 +2004,12 @@ func _find_sites() -> void:
 	# Row 44 has cards. Its site indices must still match the picking IDs.
 	_find_okrzei44()
 	_find_south_centre_offices()
+	_find_nobu_and_sww()
 	_find_ibis_hotels()
+	var bagienski := _landmark("Kamienica Bagieńskiego")
+	if bagienski.size() >= 3:
+		_add_site("bagienski", [bagienski])
+		sites[-1]["replaces_photo_front"] = "b12654"
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2096,6 +2147,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_prymasowski(s)
 			"jablonowskich":
 				_build_jablonowskich(s)
+			"dom_pod_krolami":
+				_build_dom_pod_krolami(s)
+			"palac_blanka":
+				_build_palac_blanka(s)
+			"petyskus":
+				_build_petyskus(s)
+			"reduta_bp":
+				_build_reduta_bp(s)
+			"puro_hotel":
+				_build_puro_hotel(s)
 			"biskupow_krakowskich":
 				_build_biskupow_krakowskich(s)
 			"archiwum_agad":
@@ -2284,6 +2345,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_sanepid(s)
 			"kai":
 				_build_kai(s)
+			"pod_strzelcem":
+				_build_pod_strzelcem(s)
+			"instytut_pileckiego":
+				_build_instytut_pileckiego(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":
@@ -2292,6 +2357,18 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_stratos(s)
 			"norway_house":
 				_build_norway_house(s)
+			"rpo":
+				_build_rpo(s)
+			"nobu_hotel":
+				_build_nobu_hotel(s)
+			"sww":
+				_build_sww(s)
+			"teppera_duckerta":
+				_build_teppera_duckerta(s)
+			"villa_bogoria":
+				_build_villa_bogoria(s)
+			"bagienski":
+				_build_bagienski(s)
 			"atrium2":
 				_build_atrium2(s)
 			"mlt_west":
@@ -2706,7 +2783,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"kaskada":
 				_build_kaskada(s)
 			"mdm":
-				_mark_zone(s)  # the blocks stay LoD2's, in their skin; the arcades, towers and reliefs are ours
 				_build_mdm(s)
 			"vitkac":
 				_build_vitkac(s)

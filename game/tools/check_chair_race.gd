@@ -1,35 +1,65 @@
 extends SceneTree
-## Open Space Grand Prix's grey box (docs/design/chair-race.md section 11, as changed by the critique of
-## 2026-11-30): chair_sim.gd's rules, chair_race.json, chair_match.gd's view budget, zones and camera,
-## and chair_race.gd on the activity kit with fakes.gd's stand-ins. Prints `chair_race: OK` and exits 0,
-## or each problem and its count and exits 1. A balance number outside its band is a
-## `chairrace: WARN ...` line (the bands are the first run's, frozen here; F's phone session moves them).
+## Open Space Grand Prix (docs/design/chair-race.md section 11, as changed by the critique of 2026-11-30;
+## PR 2a "the race", section 13 with critique-2 of 2026-12-03; PR 2b "items and hazards"): chair_sim.gd's rules, chair_race.json,
+## chair_match.gd's view budget, zones and camera, and chair_race.gd on the activity kit with fakes.gd's
+## stand-ins. Prints `chair_race: OK` and exits 0, or each problem and its count and exits 1.
 ##
 ##   C1  the same seed and inputs give the same state after every tick (3 seeds, both feels);
 ##   C2  both tracks: closed, their length, no radius under 3.0 m, half-width 1.5 m or more, the walls
-##       never cross, the grid on the track; the tour: three bends or more under 0.8 of top speed, a
-##       stretch of 25 m or more with none; prints each bend's radius;
-##   C3  the scripted players' lap times alone (hold, clumsy, decent, ace) in that order, ace fastest;
-##   C4  40 races of six run to the end with the decent script: everyone in inside 110 s, nobody's
+##       never cross, the grid on the track; the tour: three bends or more under 0.9 of top speed, a
+##       stretch of 25 m or more with none;
+##   BT  the bend table (critique-2 item 1): per bend the centre line's radius, the steered path's least
+##       radius and the planned limit at the base `use` and the ace's, the planned limit within 5 % of
+##       sqrt(bend_acc x that radius); each script and each bot (every league) alone over three laps: no
+##       spin, wall contacts within its budget (ceil(mistake x bends x laps); hold one a lap);
+##   C4  races of six run to the end with the decent script: everyone in inside 110 s, nobody's
 ##       distance stands still 4 s, nobody outside the walls (0.05 m), no NaN;
-##   T   the table (critique 3.4): win, podium and median time per script over 100 seeds (ETAT, the tour,
-##       the kick feel), each against its band; the bots alone (each win share, the spread of medians);
-##       no rubber band (each bot's median with the player parked and with the ace racing within 2 %);
 ##   C6  no input at all: never outside the walls, the race ends at the cap;
 ##   C7  10,000 chairs thrown at the walls at up to 12 m/s: none outside after a tick, a spin exactly
 ##       when the speed into the wall is over spin_normal, the nose within 15° of the track after it;
-##       the wall-rider (full lock, KICK held) slower than hold-only and sixth in 90 % (WARN);
 ##   C8  the start: perfect, good, late, too early (a wheel-spin), a thumb held through the lights;
 ##   C9  the data: every ui pair in both languages, no brand_denylist.json entry, `bank` set and its
 ##       value nowhere else in game/data;
-##   C11 the view: at most 300 rects a frame at the grid and mid-race, the card drawn once and then held; the zones 44 pt or more, apart,
-##       inside the safe area on a 19.5:9 and a 4:3 screen;
-##   C13 the camera: over a lap of the decent script the look-ahead is 1.3 s or more on 95 % of ticks
-##       (WARN under), and the chair and its point 1 s ahead never in a thumb shadow, on both screens;
+##   C10 the items and hazards on synthetic states (PR 2b): each item's effect and length, the shield, six
+##       patches at most, the owner's 2 s, the tray's respawn and one a lap, the draws' weights summing to
+##       1 and the league's items only, Brajan's swap, the 3 s rule, Reply All's two targets and its two hits
+##       a race; the hazards' phase by the leader's lap, the soft props standing again, the cake's three
+##       tiers, the lift lobby one event at a time, the fog not over the trays;
+##   DG  the digests: with items and hazards off a race is 2a's to the bit (2a's digests, held here), and
+##       with them on the three races 2c must not move (critique-2 item 11);
+##   C11 the view: at most 300 rects a frame at the grid and mid-race (items and hazards drawn), the card
+##       drawn once and then held; the zones 44 pt or more, apart (the item disc is carved out of KICK),
+##       inside the safe area on a 19.5:9 and a 4:3 screen; the item disc's centre within 100 pt of the
+##       KICK thumb's rest point and clear of its shadow (critique-2 item 9);
+##   C13 the camera: the chair and its point 1 s ahead never in a thumb shadow (both screens);
 ##   K   chair_race.gd on the kit: the HUD aside, the car's process off, the city's 3D off, a race played
-##       by the decent script to its card, then all of it back; `parse` of the flag and PT-72's DEV start;
-##   W   the never-lift script and the pass behind Brajan (critique items 2 and 11): printed, WARN.
-## The run time is printed (critique item 9).
+##       by the decent script to its card, then all of it back; `parse` of the flag, PT-72's DEV start and
+##       the DEV page's league ladder (gentle until a win, then STAŻ, ETAT after a podium, ZARZĄD after a
+##       win);
+##   B1-B7, B10 the bands of section 13.2, as moved by 13.6 where the measured model asked, with items and
+##       hazards ON (PR 2b: every 2a band again);
+##   B8  items fair (13.2 C as changed by critique-2 item 8 (a)): decent's ETAT win share moves 10 points at
+##       most with items off (paired: the same seeds, the same brain streams); the leader at the end of lap 2
+##       wins 55 %+ (bots alone); three item hits a chair a race at most in 95 % of chair-races; a Reply All
+##       costs 0.8 s at most (mean); 10 to 16 pickups a race (median, ETAT);
+##   B9  hazards fair (critique-2 item 7): every moving hazard's tell 1.2 s or more before it is on the
+##       floor and before any chair meets it; hazards cost the ace 0.5 s a race at most and clumsy 2.5 s
+##       (mean of the paired difference, items off); each bot's hazard hits printed (they follow the place,
+##       not the chair);
+##   RH  the rhythm pays on the stride (critique-2 item 3): taps every `stride` s hold at least 0.3 m/s
+##       more than taps 0.09 s early (still IN TIME) and 0.11 s late (no bonus);
+##   KQ  no queue at the kitchen (critique-2 item 6): the decent script's lap-1 time through the kitchen
+##       (s 85 to 126) at most 1.5 s over its lap-2 time in 80 % of ETAT races;
+##   RB  no rubber band: each bot's median with the player parked and with the ace racing within 2 %
+##       (the slipstream and the items off, the hazards ON: they follow the leader's lap, critique-2 items 7
+##       and 10).
+##
+## Two runs (critique-2 item 10). The quick one (tools/verify.sh, the default): B1, B2, B3, B10, BT, RB,
+## C10, DG, B8 and B9 and two cells of B4 (gentle decent, ETAT decent) at 40 seeds, a cell failing only 10
+## points outside its band. The gate, `-- --full`: the four leagues at 100 seeds, every band of 2a failing on its edge, its
+## table printed for the PR; run it whenever chair_sim.gd or chair_race.json changes. `-- --seeds=N`
+## sets the seeds of either. Races run on the worker threads (each its own sim and brain streams, so the
+## same seed gives the same race on any thread). The run time is printed.
 
 const Sim := preload("res://scripts/chair_sim.gd")
 const Match := preload("res://scripts/chair_match.gd")
@@ -42,25 +72,73 @@ const Lang := preload("res://scripts/lang.gd")
 const Main := preload("res://scripts/main.gd")
 const Messages := preload("res://scripts/messages.gd")
 
-## The table's seeds a script: 40 in tools/verify.sh (about 35 s); `-- --seeds=100` for the full table.
-const SEEDS_DEFAULT := 40
+## 2a's race with items and hazards off (seed, league, the decent script on chair 0, run to the end): the
+## md5 of digest(), measured on 2a's code. It never moves: 2b's items and hazards are off the 2a path. ETAT
+## only: 2b moved gentle's and ZARZĄD's league rows (chair-race.md 13.7), so their 2a races are gone.
+const DIGEST_2A := {"7|etat": "fe2a0c5aec5471781fb7e2d11da5122f"}
+## The same three with items and hazards on (PR 2b's balance): PR 2c (the look) must not move them
+## (critique-2 item 11). Change them only with a change to the sim or its data, and say why.
+const DIGEST_2B := {"7|etat": "2f6f3d41387bb6ebf826265c843fc32c", "21|gentle": "00446b48266d6cddaa2721f390280344",
+		"404|zarzad": "f966791d59c4cb0555b751607e7a38cf"}
+## B8 and B9 (13.2, as changed by critique-2 item 8 (a): 10 to 16 pickups, every chair a draw).
+const B8_SHIFT := 10.0
+const B8_LEAD2 := 55.0
+const B8_HITS := 3
+const B8_HITS_SHARE := 95.0
+const B8_REPLY_COST := 0.8
+const B8_PICKUPS := [10.0, 16.0]
+const B9_TELL := 1.2
+const B9_ACE := 0.5
+const B9_CLUMSY := 2.5
+const SEEDS_QUICK := 40
+const SEEDS_FULL := 100
 const RECT_BUDGET := 300
-## The table's bands, set from the first run (2026-11-30) and frozen: [win lo, win hi, podium lo,
-## podium hi] in %, each at least 20 points wide (critique 3.4).
-const BANDS := {
-	"hold": [0, 20, 0, 20],
-	"clumsy": [0, 20, 0, 20],
-	"decent": [0, 20, 0, 30],
-	"ace": [65, 100, 85, 100],
+## The quick run fails a B4 cell only this many points outside its band (critique-2 item 10).
+const QUICK_SLACK := 10.0
+const SCRIPTS := ["hold", "clumsy", "decent", "ace"]
+## B4 (13.2 as moved in 13.6): per league and script, "win" and "pod" [lo, hi] in %, "back" the least %
+## of races in fifth or sixth place.
+const B4 := {
+	"gentle": {"decent": {"win": [60, 85]}, "clumsy": {"win": [20, 45], "pod": [55, 100]},
+			"hold": {"pod": [20, 50]}, "ace": {"win": [90, 100]}},
+	"staz": {"decent": {"win": [45, 65]}, "clumsy": {"pod": [40, 65]}, "hold": {"pod": [0, 25]},
+			"ace": {"win": [85, 100]}},
+	"etat": {"decent": {"win": [20, 40], "pod": [55, 90]}, "clumsy": {"pod": [15, 35]}, "hold": {"back": 70},
+			"ace": {"win": [85, 100]}},
+	"zarzad": {"decent": {"win": [0, 10], "pod": [20, 40]}, "ace": {"win": [35, 55]}},
 }
+## B1 laps alone (s a lap, the 3-lap race over 3, median of B1_SEEDS) and the ace's lead over decent.
+## Moved in 13.6: hold set again from its 6.4 m/s cruise (critique-2 item 4d), the rest 0.5 s later
+## (critique-2 item 3's note: the bands leaned a second fast of the model).
+const B1 := {"hold": [21.5, 23.5], "clumsy": [20.5, 22.5], "decent": [19.5, 21.5], "ace": [18.0, 20.0]}
+const B1_ACE_LEAD := 1.2
+const B1_SEEDS := 5
+## B2: the ace alone with one skill taken away loses at least this (s a lap; the start: s a race).
+const B2 := {"rhythm": 0.4, "centre": 0.4, "pads": 0.3, "start": 0.25, "kick_turn": 0.4}
+## B3 (moved, 13.6; the slide is the brake, critique-2 item 5): the naive never-lift hand (points its nose,
+## no hold on the slip) pays at least B3_CONTACTS wall contacts a lap and laps B3_ACE or more behind the
+## ace; the slide-braker (never lifts, holds its slip) laps no more than B3_SLIDE s behind the lifting
+## decent script; the wall-rider is sixth in 90 %. A contact is one episode since 2a's finish (chair_sim.gd
+## CONTACT_GAP: a bounce off and back in one bend counts once), so the line is 1.0 a lap, not 13.2's 2.
+const B3_CONTACTS := 1.0
+const B3_SLIDE := 0.5
+const B3_ACE := 0.3
 
-var seeds := SEEDS_DEFAULT
+var seeds := SEEDS_QUICK
+var full := false
+var only := PackedStringArray()
 var _problems := 0
+## The first problem, repeated on the last line: CI keeps only verify.sh's row, which shows that line.
+var _first_problem := ""
 var _warns: PackedStringArray = []
+## Lap alone of each script (B1), and the table's rows for the doc.
+var _solo := {}
 
 
 func _fail(msg: String) -> void:
 	_problems += 1
+	if _first_problem.is_empty():
+		_first_problem = msg
 	print("chair_race: PROBLEM " + msg)
 
 
@@ -77,23 +155,126 @@ func _go() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seeds="):
 			seeds = maxi(10, int(a.get_slice("=", 1)))
+		elif a == "--full":
+			full = true
+			seeds = SEEDS_FULL
+		elif a.begins_with("--only="):
+			only = a.get_slice("=", 1).split(",")
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--seeds="):
+			seeds = maxi(10, int(a.get_slice("=", 1)))
 	var t0 := Time.get_ticks_msec()
+	_warm()
 	var times := PackedStringArray()
-	for part: Array in [["C9", _c9], ["C2", _c2], ["C1", _c1], ["C8", _c8], ["C7", _c7], ["C6", _c6], ["C3", _c3],
-			["C4", _c4], ["table", _table], ["W", _extra], ["C11", _c11], ["C13", _c13], ["K", _kit]]:
+	for part: Array in [["C9", _c9], ["C2", _c2], ["BT", _bt], ["C1", _c1], ["C8", _c8], ["C7", _c7], ["C6", _c6],
+			["C10", _c10], ["DG", _dg], ["B1", _b1], ["B2", _b2], ["B3", _b3], ["C4", _c4], ["B4", _b4], ["B8", _b8],
+			["B9", _b9], ["RB", _rb], ["B6", _b6], ["C11", _c11], ["C13", _c13], ["B10", _b10], ["RH", _rh], ["KQ", _kq],
+			["K", _kit]]:
+		if not only.is_empty() and not str(part[0]) in only:
+			continue
 		var t := Time.get_ticks_msec()
 		(part[1] as Callable).call()
 		times.append("%s %.1f" % [part[0], (Time.get_ticks_msec() - t) / 1000.0])
 	print("chair_race: section times (s): " + ", ".join(times))
-	print("chair_race: run time %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
+	print("chair_race: run time %.1f s (%s, %d seeds, %d worker threads)" % [(Time.get_ticks_msec() - t0) / 1000.0,
+			"full" if full else "quick", seeds, OS.get_processor_count()])
 	for w in _warns:
 		print("chairrace: WARN " + w)
 	if _problems == 0:
 		print("chair_race: OK")
 		quit(0)
 	else:
-		print("chair_race: %d problem(s)" % _problems)
+		print("chair_race: %d problem(s), the first: %s" % [_problems, _first_problem])
 		quit(1)
+
+
+## The shared caches (the data, the tracks, every plan and cap a race here will ask for) built on the
+## main thread before any worker reads them.
+func _warm() -> void:
+	Sim.table()
+	for id in Sim.TRACKS:
+		Sim.track(id)
+	for lg in Sim.LEAGUES:
+		for sc in ["hold", "clumsy", "decent", "ace", "nolift", "slider"]:
+			Sim.new(1, {"league": lg, "player": Sim.script(sc)})
+	Sim.new(1, {"player": _with(Sim.script("ace"), {"use": 0.0}), "chairs": 1})
+
+
+static func _with(b: Dictionary, more: Dictionary) -> Dictionary:
+	var d := b.duplicate()
+	d.merge(more, true)
+	return d
+
+
+# ---- the runner: races on the worker threads ----
+
+## One race to the end (everyone in or the grace), with the player's place changes counted (B6).
+static func _race(seed_value: int, opts: Dictionary) -> Dictionary:
+	var o := opts.duplicate()
+	o["to_end"] = true
+	var s := Sim.new(seed_value, o)
+	s.keep_events = false
+	var changes := 0
+	var last := -1
+	var lead2 := -1
+	var guard := int((s.race_cap + 20.0) * Sim.HZ)
+	while s.phase != Sim.DONE and guard > 0:
+		s.tick()
+		guard -= 1
+		if lead2 < 0:
+			for i in s.n:
+				if s.laps_done[i] >= 2 and not (i == 0 and s.parked):
+					lead2 = i
+					break
+		if s.phase == Sim.RACE and not s.parked and s.finish_t[0] < 0.0 and s.ticks % 6 == 0:
+			var p := s.place_of(0)
+			if last > 0 and p != last:
+				changes += 1
+			last = p
+	var r := s.result()
+	r["changes"] = changes
+	r["lead2"] = lead2
+	r["tell_least"] = s.stats.get("tell_least", INF)
+	return r
+
+
+## Races of `jobs` ([seed, opts] each) on the worker threads, results in order.
+func _many(jobs: Array) -> Array:
+	var out: Array = []
+	out.resize(jobs.size())
+	var lock := Mutex.new()
+	var one := func(k: int) -> void:
+		var r := _race(int((jobs[k] as Array)[0]), (jobs[k] as Array)[1] as Dictionary)
+		lock.lock()
+		out[k] = r
+		lock.unlock()
+	var task := WorkerThreadPool.add_group_task(one, jobs.size(), -1, true, "chair races")
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	return out
+
+
+## The player's finish margin to the nearest place either side (s), and the winner's lead.
+static func _margins(r: Dictionary) -> Vector2:
+	var fin: PackedFloat64Array = r["finish"]
+	var me := fin[0]
+	if me < 0.0:
+		return Vector2(INF, INF)
+	var near := INF
+	var lead := INF
+	for j in range(1, fin.size()):
+		var t := fin[j] if fin[j] >= 0.0 else INF
+		near = minf(near, absf(t - me))
+		if t > me:
+			lead = minf(lead, t - me)
+	return Vector2(near, lead if int(r["place"]) == 1 else 0.0)
+
+
+static func _median(x: Array) -> float:
+	if x.is_empty():
+		return INF
+	var y := x.duplicate()
+	y.sort()
+	return float(y[y.size() / 2])
 
 
 # ---- C9: the data ----
@@ -107,7 +288,8 @@ func _c9() -> void:
 		var p: Array = tab["ui"][k]
 		if p.size() != 2 or str(p[0]).strip_edges() == "" or str(p[1]).strip_edges() == "":
 			_fail("C9: ui '%s' is not a pair in both languages" % k)
-	for k in ["title", "place", "lap", "coffee", "go", "last_lap", "finish", "dev_button", "start_queued"]:
+	for k in ["title", "place", "lap", "coffee", "go", "last_lap", "finish", "dev_button", "start_queued", "hint_kick",
+			"hint_slide", "league_gentle", "league_staz", "league_etat", "league_zarzad"]:
 		if not (tab.get("ui", {}) as Dictionary).has(k):
 			_fail("C9: ui '%s' missing" % k)
 	var bank: Array = tab.get("bank", [])
@@ -352,26 +534,6 @@ func _c7() -> void:
 	if spun == 0 or hits == spun:
 		_fail("C7: %d hits, %d spins: the rule is not exercised" % [hits, spun])
 	print("chair_race: C7 10,000 chairs at the walls: %d hits, %d spins, %d outside" % [hits, spun, bad])
-	var hold: Array = []
-	var rider: Array = []
-	var sixth := 0
-	var n := 40
-	for k in n:
-		hold.append(Sim.play(600 + k, {"player": Sim.script("hold")})["race_t"])
-		var r := Sim.play(600 + k, {"player": Sim.script("wallrider")})
-		rider.append(float(r["race_t"]))
-		if int(r["place"]) == 6:
-			sixth += 1
-	var solo_hold := Sim.play(1, {"player": Sim.script("hold"), "chairs": 1})
-	var solo_rider := Sim.play(1, {"player": Sim.script("wallrider"), "chairs": 1})
-	var ok := not bool(solo_rider["finished"]) or float(solo_rider["time"]) > float(solo_hold["time"])
-	if not ok:
-		_fail("C7: the wall-rider (%.1f s) is not slower than hold-only (%.1f s)" % [float(solo_rider["time"]), float(solo_hold["time"])])
-	print("chair_race: C7 wall-rider alone %s, hold-only alone %.1f s; the rider sixth in %d of %d races" % [
-			"%.1f s" % float(solo_rider["time"]) if bool(solo_rider["finished"]) else "no finish in the cap",
-			float(solo_hold["time"]), sixth, n])
-	if sixth * 100 < 90 * n:
-		_warn("C7: the wall-rider is sixth in %d of %d, want 90 %%" % [sixth, n])
 
 
 # ---- C6: no input ----
@@ -388,31 +550,6 @@ func _c6() -> void:
 		_fail("C6: a chair with no input left the walls")
 	if s.race_t < s.race_cap - 0.01:
 		_fail("C6: with no input the race ended at %.1f s, not the cap" % s.race_t)
-
-
-# ---- C3: the scripts' laps ----
-
-var _solo := {}
-
-
-func _c3() -> void:
-	var line := PackedStringArray()
-	for feel in Sim.FEELS:
-		var prev := 0.0
-		for sc in ["ace", "decent", "clumsy", "hold"]:
-			var r := Sim.play(1, {"player": Sim.script(sc), "chairs": 1, "feel": feel})
-			var laps: PackedFloat64Array = r["laps"]
-			if not bool(r["finished"]) or laps.size() != 3:
-				_fail("C3: %s alone did not finish (%s)" % [sc, feel])
-				continue
-			var per := float(r["time"]) / 3.0
-			if feel == "kick":
-				_solo[sc] = per
-				if per < prev - 0.05:
-					_fail("C3: %s laps faster (%.2f s) than a better hand (%.2f s)" % [sc, per, prev])
-				prev = per
-			line.append("%s %s %.2f s/lap (walls %d)" % [feel, sc, per, int((r["walls"] as PackedInt32Array)[0])])
-	print("chair_race: C3 alone: " + "; ".join(line))
 
 
 # ---- C4: races of six to the end ----
@@ -462,94 +599,797 @@ func _c4() -> void:
 		_fail("C4: NaN positions")
 
 
-# ---- the table (critique 3.4) ----
+# ---- BT: the bend table, and each brain alone ----
 
-func _table() -> void:
-	print("chair_race: the table, %d seeds a script, ETAT, the tour, the kick feel" % seeds)
-	print("chair_race:   script   win %   podium %   median s   lap alone s")
-	for sc in ["hold", "clumsy", "decent", "ace"]:
-		var wins := 0
-		var pod := 0
-		var times: Array = []
-		for k in seeds:
-			var r := Sim.play(1000 + k, {"player": Sim.script(sc)})
-			if int(r["place"]) == 1:
-				wins += 1
-			if int(r["place"]) <= 3:
-				pod += 1
-			if bool(r["finished"]):
-				times.append(float(r["time"]))
-		times.sort()
-		var med := "%.1f" % float(times[times.size() / 2]) if not times.is_empty() else "-"
-		print("chair_race:   %-8s %5d %10d %10s %13.2f" % [sc, wins * 100 / seeds, pod * 100 / seeds, med, float(_solo.get(sc, 0.0))])
-		var b: Array = BANDS[sc]
-		var w := wins * 100.0 / seeds
-		var p := pod * 100.0 / seeds
-		if w < float(b[0]) or w > float(b[1]) or p < float(b[2]) or p > float(b[3]):
-			_warn("table: %s wins %.0f %% (band %d-%d), podium %.0f %% (band %d-%d)" % [sc, w, b[0], b[1], p, b[2], b[3]])
-	# The bots alone, and with the ace racing: no rubber band.
+func _bt() -> void:
+	var s0 := Sim.new(1, {})
+	var k := {"bend_acc": s0.bend_acc, "radius": s0.radius, "top": s0.top, "drag": s0.drag, "roll": s0.roll}
+	var tr := Sim.track("tour")
+	var bt: Array = tr["bends"]
+	var ace_use := float(Sim.script("ace").get("use", s0.line_use))
+	var plans: Array = [Sim.plan("tour", 0.0, k), Sim.plan("tour", s0.line_use, k), Sim.plan("tour", ace_use, k)]
+	print("chair_race: BT the tour's %d bends (s from the line; the steered path's least radius and the planned limit: the centre line, use %.2f (the bots), use %.2f (the ace)):" % [
+			bt.size(), s0.line_use, ace_use])
+	for b in bt.size():
+		var bb: Dictionary = bt[b]
+		var row := PackedStringArray()
+		for pl: Dictionary in plans:
+			var st: Array = (pl["bends"] as Array)[b]
+			var want := sqrt(s0.bend_acc * float(st[1]))
+			if absf(float(st[2]) - want) > 0.05 * want:
+				_fail("BT: bend %d's planned limit %.2f m/s is not sqrt(bend_acc x %.2f m) = %.2f" % [b, float(st[2]), float(st[1]), want])
+			row.append("%.2f m %.2f m/s" % [float(st[1]), float(st[2])])
+		print("chair_race:   %d  s %5.1f to %5.1f  %s%3.0f°  centre r %.2f  |  %s" % [b, fposmod(int(bb["s0"]) * s0.ds, s0.length),
+				fposmod(int(bb["s1"]) * s0.ds, s0.length), "+" if float(bb["sign"]) > 0.0 else "-", float(bb["deg"]),
+				float(bb["r"]), "  |  ".join(row)])
+	print("chair_race: BT the plans' own laps at their caps: %.2f, %.2f, %.2f s" % [float(plans[0]["lap"]), float(plans[1]["lap"]),
+			float(plans[2]["lap"])])
+	# Each brain alone, three laps: no spin, the wall contacts within its mistakes.
+	var rows: Array = []
+	for sc in SCRIPTS:
+		rows.append([sc, Sim.script(sc), "etat"])
+	for lg in Sim.LEAGUES:
+		for bb: Dictionary in Sim.table().get("bots", []):
+			rows.append(["%s/%s" % [lg, bb["id"]], Sim._with_league(bb, (Sim.table()["leagues"] as Dictionary)[lg]), lg])
+	var jobs: Array = []
+	for row: Array in rows:
+		for sd in 3:
+			jobs.append([11 + sd, {"player": row[1], "chairs": 1, "league": row[2]}])
+	var res := _many(jobs)
+	var line := PackedStringArray()
+	for ri in rows.size():
+		var row: Array = rows[ri]
+		var b: Dictionary = row[1]
+		var budget := ceili(float(b.get("mistake", 0.0)) * bt.size() * 3) if not bool(b.get("hold", false)) else 3
+		var contacts: Array = []
+		var spins := 0
+		for sd in 3:
+			var r: Dictionary = res[ri * 3 + sd]
+			contacts.append(int((r["touches"] as PackedInt32Array)[0]))
+			spins += int((r["spins"] as PackedInt32Array)[0])
+			if not bool(r["finished"]):
+				_fail("BT: %s alone did not finish" % row[0])
+		var med := int(_median(contacts))
+		line.append("%s %d (%d)" % [row[0], med, budget])
+		if spins > 0:
+			_fail("BT: %s alone spun %d time(s) in 3 races" % [row[0], spins])
+		if med > budget:
+			_fail("BT: %s alone touches the walls %d times in 3 laps (median), its mistakes allow %d" % [row[0], med, budget])
+	print("chair_race: BT alone, wall contacts in 3 laps (median of 3; budget): " + ", ".join(line))
+
+
+# ---- B1: the laps alone ----
+
+func _b1() -> void:
+	var jobs: Array = []
+	for sc in SCRIPTS:
+		for sd in B1_SEEDS:
+			jobs.append([1 + sd, {"player": Sim.script(sc), "chairs": 1}])
+	for sc in ["ace", "decent", "hold"]:
+		jobs.append([1, {"player": Sim.script(sc), "chairs": 1, "feel": "roll"}])
+	var res := _many(jobs)
+	var line := PackedStringArray()
+	for si in SCRIPTS.size():
+		var sc: String = SCRIPTS[si]
+		var laps: Array = []
+		var worst_walls := 0
+		var spins := 0
+		for sd in B1_SEEDS:
+			var r: Dictionary = res[si * B1_SEEDS + sd]
+			laps.append(float(r["time"]) / 3.0 if bool(r["finished"]) else INF)
+			worst_walls = maxi(worst_walls, int((r["walls"] as PackedInt32Array)[0]))
+			spins += int((r["spins"] as PackedInt32Array)[0])
+		var per := _median(laps)
+		_solo[sc] = per
+		var band: Array = B1[sc]
+		line.append("%s %.2f (%.1f to %.1f)" % [sc, per, float(band[0]), float(band[1])])
+		if per < float(band[0]) or per > float(band[1]):
+			_fail("B1: %s laps alone in %.2f s, band %.1f to %.1f" % [sc, per, float(band[0]), float(band[1])])
+		if sc == "hold" and (worst_walls > 3 or spins > 0):
+			_fail("B1: hold-only hits a wall %d times in 3 laps (one a lap at most) and spins %d" % [worst_walls, spins])
+	print("chair_race: B1 laps alone, s (median of %d, the 3-lap race over 3): %s" % [B1_SEEDS, "; ".join(line)])
+	var lead := float(_solo["decent"]) - float(_solo["ace"])
+	if lead < B1_ACE_LEAD:
+		_fail("B1: the ace laps only %.2f s under decent, want %.1f" % [lead, B1_ACE_LEAD])
+	var roll := PackedStringArray()
+	for k in 3:
+		var r: Dictionary = res[SCRIPTS.size() * B1_SEEDS + k]
+		roll.append("%s %s" % [["ace", "decent", "hold"][k], "%.2f" % (float(r["time"]) / 3.0) if bool(r["finished"]) else "no finish"])
+	print("chair_race: B1 the roll feel (frozen, printed only): " + ", ".join(roll))
+
+
+# ---- B2: the ace's skill budget ----
+
+func _b2() -> void:
+	var ace := Sim.script("ace")
+	var cases := {
+		"base": [ace, {}],
+		"rhythm": [_with(ace, {"rhythm": 0.6}), {}],
+		"centre": [_with(ace, {"use": 0.0}), {}],
+		"pads": [ace, {"pad_boost": 0.0}],
+		"start": [_with(ace, {"react": 0.3}), {}],
+		"kick_turn": [_with(ace, {"kick_turn": false}), {"kick_turn": 0.0}],
+	}
+	var jobs: Array = []
+	for key: String in cases:
+		for sd in B1_SEEDS:
+			jobs.append([1 + sd, {"player": (cases[key] as Array)[0], "chairs": 1, "tune": (cases[key] as Array)[1]}])
+	var res := _many(jobs)
+	var med := {}
+	var ci := 0
+	for key: String in cases:
+		var t: Array = []
+		for sd in B1_SEEDS:
+			var r: Dictionary = res[ci * B1_SEEDS + sd]
+			t.append(float(r["time"]) if bool(r["finished"]) else INF)
+		med[key] = _median(t)
+		ci += 1
+	var line := PackedStringArray()
+	for key: String in B2:
+		var d := float(med[key]) - float(med["base"])
+		if key != "start":
+			d /= 3.0
+		var unit := "s a race" if key == "start" else "s a lap"
+		line.append("%s %+.2f %s (want %.2f+)" % [key, d, unit, float(B2[key])])
+		if d < float(B2[key]):
+			_fail("B2: the ace without '%s' loses only %.2f %s, want %.2f or more" % [key, d, unit, float(B2[key])])
+	print("chair_race: B2 the ace alone, one skill taken away: " + "; ".join(line))
+
+
+# ---- B3: never lifting, riding the wall ----
+
+func _b3() -> void:
+	var jobs: Array = []
+	for sd in B1_SEEDS:
+		jobs.append([1 + sd, {"player": Sim.script("nolift"), "chairs": 1}])
+	for sd in B1_SEEDS:
+		jobs.append([1 + sd, {"player": Sim.script("slider"), "chairs": 1}])
+	jobs.append([1, {"player": Sim.script("wallrider"), "chairs": 1}])
+	var n_r := mini(seeds, 40) if not full else seeds
+	for k in n_r:
+		jobs.append([600 + k, {"player": Sim.script("wallrider")}])
+	var res := _many(jobs)
+	var laps: Array = []
+	var contacts: Array = []
+	var slide: Array = []
+	for sd in B1_SEEDS:
+		var r: Dictionary = res[sd]
+		laps.append(float(r["time"]) / 3.0 if bool(r["finished"]) else INF)
+		contacts.append(int((r["touches"] as PackedInt32Array)[0]) / 3.0)
+		var q: Dictionary = res[B1_SEEDS + sd]
+		slide.append(float(q["time"]) / 3.0 if bool(q["finished"]) else INF)
+	var nl := _median(laps)
+	var nc := _median(contacts)
+	var sl := _median(slide)
+	var dec := float(_solo.get("decent", INF))
+	var ace := float(_solo.get("ace", INF))
+	print("chair_race: B3 never-lift, naive: %.2f s a lap, %.1f wall contacts a lap; the slide-braker %.2f; decent (lifts) %.2f, ace %.2f" % [
+			nl, nc, sl, dec, ace])
+	if nc < B3_CONTACTS:
+		_fail("B3: the naive never-lift touches the walls %.1f times a lap, want %.1f or more" % [nc, B3_CONTACTS])
+	if nl - ace < B3_ACE:
+		_fail("B3: the naive never-lift is only %.2f s a lap slower than the ace, want %.1f or more" % [nl - ace, B3_ACE])
+	if sl - dec > B3_SLIDE:
+		_fail("B3: the slide-braker laps %.2f s behind the lifting decent script, want %.1f at most (critique-2 item 5)" % [sl - dec, B3_SLIDE])
+	var at := 2 * B1_SEEDS
+	var solo: Dictionary = res[at]
+	var sixth := 0
+	for k in n_r:
+		if int((res[at + 1 + k] as Dictionary)["place"]) == 6:
+			sixth += 1
+	var hold_lap := float(_solo.get("hold", 0.0))
+	print("chair_race: B3 the wall-rider alone %s, hold-only %.2f s a lap; sixth in %d of %d races" % [
+			"%.2f s a lap" % (float(solo["time"]) / 3.0) if bool(solo["finished"]) else "no finish in the cap", hold_lap, sixth, n_r])
+	if bool(solo["finished"]) and float(solo["time"]) / 3.0 <= hold_lap:
+		_fail("B3: the wall-rider is not slower than hold-only")
+	if sixth * 100 < 90 * n_r:
+		_fail("B3: the wall-rider is sixth in %d of %d, want 90 %%" % [sixth, n_r])
+
+
+# ---- B4 the table, B5 the bots alone, B7 close (and B6's place changes, B10's race length) ----
+
+var _decent_etat := INF
+## PR 2b: the ETAT races of B4 (items and hazards on) for B8, and decent's ETAT win share on minus off.
+var _etat_races: Array = []
+var _b8_shift := INF
+
+
+func _b4() -> void:
+	var leagues: Array = Sim.LEAGUES if full else ["gentle", "etat"]
+	var slack := 0.0 if full else QUICK_SLACK
+	print("chair_race: B4 the table, %d seeds a cell, the tour, the kick feel, items and hazards on%s" % [seeds,
+			"" if full else " (quick: two cells fail %d points outside their band)" % int(QUICK_SLACK)])
+	print("chair_race:   (win % off: the same seeds with the items off, the hazards on; paired, B8)")
+	print("chair_race:   league  script    win %   podium %   5th-6th %   median s   place changes   margin s   win % off   podium % off")
+	for lg: String in leagues:
+		var scripts: Array = SCRIPTS if full else ["decent"]
+		var jobs: Array = []
+		for sc: String in scripts:
+			for k in seeds:
+				jobs.append([1000 + k, {"player": Sim.script(sc), "league": lg}])
+		# The paired items-off runs: every cell in the full run, decent in ETAT in the quick one (B8).
+		var off_scripts: Array = scripts if full else (["decent"] if lg == "etat" else [])
+		for sc: String in off_scripts:
+			for k in seeds:
+				jobs.append([1000 + k, {"player": Sim.script(sc), "league": lg, "items": false}])
+		var res := _many(jobs)
+		var ace_med := INF
+		for si in scripts.size():
+			var sc: String = scripts[si]
+			var wins := 0
+			var pod := 0
+			var back := 0
+			var times: Array = []
+			var changes: Array = []
+			var leads: Array = []
+			var close := 0
+			for k in seeds:
+				var r: Dictionary = res[si * seeds + k]
+				var p := int(r["place"])
+				wins += 1 if p == 1 else 0
+				pod += 1 if p <= 3 else 0
+				back += 1 if p >= 5 else 0
+				if bool(r["finished"]):
+					times.append(float(r["time"]))
+				changes.append(int(r["changes"]))
+				var mg := _margins(r)
+				if p == 1 and mg.y < INF:
+					leads.append(mg.y)
+				if mg.x < 1.0:
+					close += 1
+				if lg == "etat":
+					_etat_races.append(r)
+			var w := wins * 100.0 / seeds
+			var pd := pod * 100.0 / seeds
+			var bk := back * 100.0 / seeds
+			var med := _median(times)
+			var off_w := "-"
+			var off_p := "-"
+			var oi := off_scripts.find(sc)
+			if oi >= 0:
+				var ow := 0
+				var op := 0
+				for k in seeds:
+					var r: Dictionary = res[scripts.size() * seeds + oi * seeds + k]
+					ow += 1 if int(r["place"]) == 1 else 0
+					op += 1 if int(r["place"]) <= 3 else 0
+				off_w = "%.0f" % (ow * 100.0 / seeds)
+				off_p = "%.0f" % (op * 100.0 / seeds)
+				if sc == "decent" and lg == "etat":
+					_b8_shift = w - ow * 100.0 / seeds
+			if sc == "ace":
+				ace_med = med
+			if sc == "decent" and lg == "etat":
+				_decent_etat = med
+			print("chair_race:   %-7s %-8s %5.0f %10.0f %11.0f %10.1f %15d %10s %11s %14s" % [lg, sc, w, pd, bk, med, int(_median(changes)),
+					"%.2f" % _median(leads) if not leads.is_empty() else "-", off_w, off_p])
+			var band: Dictionary = (B4.get(lg, {}) as Dictionary).get(sc, {})
+			if band.has("win") and (w < float(band["win"][0]) - slack or w > float(band["win"][1]) + slack):
+				_fail("B4: %s %s wins %.0f %%, band %d to %d" % [lg, sc, w, band["win"][0], band["win"][1]])
+			if band.has("pod") and (pd < float(band["pod"][0]) - slack or pd > float(band["pod"][1]) + slack):
+				_fail("B4: %s %s is on the podium %.0f %%, band %d to %d" % [lg, sc, pd, band["pod"][0], band["pod"][1]])
+			if band.has("back") and bk < float(band["back"]) - slack:
+				_fail("B4: %s %s is fifth or sixth %.0f %%, want %d+" % [lg, sc, bk, band["back"]])
+			if not full:
+				continue
+			# B7 close, B6 the place changes.
+			if lg == "gentle" and sc == "decent":
+				var ml := _median(leads)
+				# Moved in 13.6: 3.5 at most (B4 puts the gentle field at the clumsy hand's pace, 3.8 s
+				# behind the decent one, so decent's wins there are by about 3 s).
+				if leads.is_empty() or ml < 0.5 or ml > 3.5:
+					_fail("B7: decent's median winning margin in gentle is %.2f s, want 0.5 to 3.5" % ml)
+			if lg == "etat" and sc == "decent":
+				if close * 100 < 40 * seeds:
+					_fail("B7: %d of %d of decent's ETAT races end under 1.0 s from the next place, want 40 %%" % [close, seeds])
+				if _median(changes) < 4:
+					_fail("B6: decent's place changes %d times in the median ETAT race, want 4+" % int(_median(changes)))
+		if full:
+			_b5(lg, ace_med)
+
+
+## B5: the bots alone in a league.
+func _b5(lg: String, ace_med: float) -> void:
+	var jobs: Array = []
+	for k in seeds:
+		jobs.append([3000 + k, {"parked": true, "league": lg}])
+	var res := _many(jobs)
+	var fin := {}
+	var wins := {}
+	var pods := {}
+	var spins := {}
+	for r: Dictionary in res:
+		for i in range(1, 6):
+			var id: String = r["ids"][i]
+			if not fin.has(id):
+				fin[id] = []
+			(fin[id] as Array).append(float(r["finish"][i]) if float(r["finish"][i]) >= 0.0 else 999.0)
+			wins[id] = int(wins.get(id, 0)) + (1 if int(r["places"][i]) == 1 else 0)
+			pods[id] = int(pods.get(id, 0)) + (1 if int(r["places"][i]) <= 3 else 0)
+			spins[id] = int(spins.get(id, 0)) + int((r["spins"] as PackedInt32Array)[i])
+	var lo := INF
+	var hi := -INF
+	var tens := 0
+	var line := PackedStringArray()
+	for id: String in fin:
+		var m := _median(fin[id])
+		lo = minf(lo, m)
+		hi = maxf(hi, m)
+		var share := int(wins[id]) * 100.0 / seeds
+		tens += 1 if share >= 10.0 else 0
+		line.append("%s %.1f s, wins %.0f %%, podium %.0f %%" % [id, m, share, int(pods[id]) * 100.0 / seeds])
+		if share > 50.0:
+			_fail("B5: %s: %s wins %.0f %% of the bots' races, want 50 at most" % [lg, id, share])
+	print("chair_race: B5 %s, the bots alone: %s; spread %.1f s" % [lg, "; ".join(line), hi - lo])
+	if hi - lo < 5.0 or hi - lo > 9.0:
+		_fail("B5: %s: the bots' medians spread %.1f s, want 5 to 9" % [lg, hi - lo])
+	# Moved in 13.6: in gentle two (B4's hold podium there needs three bots at the held gear's pace).
+	var want_tens := 2 if lg == "gentle" else 3
+	if tens < want_tens:
+		_fail("B5: %s: %d bots win 10 %% or more, want %d" % [lg, tens, want_tens])
+	# Moved in 13.6: Bożena's podium share comes from the others' crashes, and the crashes come with
+	# PR 2b's items and hazards; in 2a she must hold her line: never spun.
+	if int(spins.get("bozena", 0)) > 0:
+		_fail("B5: %s: Bożena spun %d time(s), want none" % [lg, int(spins.get("bozena", 0))])
+	# Moved in 13.6: ZARZĄD is where the best bot meets the ace (B4 there wants the ace to win 35 to
+	# 55 %), so the 1.5 s gap holds below it only.
+	if lg != "zarzad" and lo - ace_med < 1.5:
+		_fail("B5: %s: the best bot's median %.1f s is %.1f s behind the ace's %.1f, want 1.5+" % [lg, lo, lo - ace_med, ace_med])
+
+
+# ---- B8: items fair ----
+
+func _b8() -> void:
+	# Bots alone in ETAT: the leader at the end of lap 2 wins; each bot's item and hazard hits.
+	var jobs: Array = []
+	for k in seeds:
+		jobs.append([3000 + k, {"parked": true, "league": "etat"}])
+	var res := _many(jobs)
+	var held := 0
+	var hz := {}
+	var it := {}
+	for r: Dictionary in res:
+		var l2 := int(r["lead2"])
+		if l2 > 0 and int((r["places"] as PackedInt32Array)[l2]) == 1:
+			held += 1
+		for i in range(1, 6):
+			var id: String = r["ids"][i]
+			hz[id] = int(hz.get(id, 0)) + int((r["hz_hits"] as PackedInt32Array)[i])
+			it[id] = int(it.get(id, 0)) + int((r["item_hits"] as PackedInt32Array)[i])
+	var lead2 := held * 100.0 / seeds
+	var per := PackedStringArray()
+	for id: String in hz:
+		per.append("%s %.2f / %.2f" % [id, int(it[id]) / float(seeds), int(hz[id]) / float(seeds)])
+	print("chair_race: B8 bots alone in ETAT (%d seeds): the leader at the end of lap 2 wins %.0f %% (want %.0f+); item hits / hazard hits a race: %s" % [
+			seeds, lead2, B8_LEAD2, ", ".join(per)])
+	if lead2 < B8_LEAD2:
+		_fail("B8: the leader at the end of lap 2 wins %.0f %% of the bots' ETAT races, want %.0f+" % [lead2, B8_LEAD2])
+	# B4's ETAT races: item hits a chair a race, pickups a race.
+	var chair_races := 0
+	var over := 0
+	var pk: Array = []
+	var most := 0
+	for r: Dictionary in _etat_races:
+		pk.append(int(r["pickups"]))
+		for i in 6:
+			var h := int((r["item_hits"] as PackedInt32Array)[i])
+			chair_races += 1
+			most = maxi(most, h)
+			if h > B8_HITS:
+				over += 1
+	var within := 100.0 - over * 100.0 / maxf(chair_races, 1)
+	var pmed := _median(pk)
+	print("chair_race: B8 ETAT (%d races, items and hazards on): %d item hits a chair a race at most in %.1f %% of chair-races (want %.0f+, the most %d); pickups a race median %.0f (want %.0f to %.0f); decent's win share items on minus off %+.0f points (want within %.0f)" % [
+			_etat_races.size(), B8_HITS, within, B8_HITS_SHARE, most, pmed, float(B8_PICKUPS[0]), float(B8_PICKUPS[1]), _b8_shift, B8_SHIFT])
+	if within < B8_HITS_SHARE:
+		_fail("B8: %d item hits a chair a race at most in only %.1f %% of chair-races, want %.0f" % [B8_HITS, within, B8_HITS_SHARE])
+	if pmed < float(B8_PICKUPS[0]) or pmed > float(B8_PICKUPS[1]):
+		_fail("B8: %.0f pickups in the median ETAT race, want %.0f to %.0f" % [pmed, float(B8_PICKUPS[0]), float(B8_PICKUPS[1])])
+	# The quick run (40 seeds, a sigma of about 7 points on a paired share) fails only QUICK_SLACK further out.
+	if _b8_shift == INF or absf(_b8_shift) > B8_SHIFT + (0.0 if full else QUICK_SLACK):
+		_fail("B8: decent's ETAT win share moves %.0f points with the items off, want %.0f at most" % [_b8_shift, B8_SHIFT])
+	# A Reply All's cost: the decent script alone, hit at ten moments of lap 2, against its race unhit.
+	var base_t := _alone_with_hit(-1.0)
+	var sum := 0.0
+	var costs := PackedStringArray()
+	for k in 10:
+		var c := _alone_with_hit(24.0 + k * 1.3) - base_t
+		sum += c
+		costs.append("%.2f" % c)
+	var mean := sum / 10.0
+	print("chair_race: B8 a Reply All's cost (decent alone, ten moments of lap 2): mean %.2f s (want %.1f at most): %s" % [mean, B8_REPLY_COST, ", ".join(costs)])
+	if mean > B8_REPLY_COST:
+		_fail("B8: a Reply All costs %.2f s on the mean, want %.1f at most" % [mean, B8_REPLY_COST])
+
+
+## The decent script alone (items and hazards off), a Reply All landing on it at `at` s (never when < 0):
+## its finish time.
+func _alone_with_hit(at: float) -> float:
+	var s := Sim.new(1, {"player": Sim.script("decent"), "chairs": 1, "items": false, "hazards": false})
+	s.keep_events = false
+	var ra: Dictionary = (Sim.table()["items"] as Dictionary)["reply_all"]
+	var done := false
+	while s.phase != Sim.DONE:
+		s.tick()
+		if not done and at >= 0.0 and s.race_t >= at:
+			done = true
+			s._slow(0, float(ra["slow"]), float(ra["slow_s"]))
+	return s.finish_t[0]
+
+
+# ---- B9: hazards fair ----
+
+func _b9() -> void:
+	# The tells in the data: each moving hazard told at least B9_TELL s before it is on the floor.
+	var hz: Dictionary = (Sim.table()["tracks"]["tour"] as Dictionary).get("hazards", {})
+	for kind in ["paper", "lift"]:
+		var tell := float((hz.get(kind, {}) as Dictionary).get("tell", 0.0))
+		if tell < B9_TELL:
+			_fail("B9: the %s's tell is %.1f s, want %.1f+" % [kind, tell, B9_TELL])
+	# The hazards' cost, paired (items off both ways): the ace and clumsy in ETAT; and the least tell
+	# before any chair met a moving hazard.
+	var n := mini(seeds, 40) if not full else seeds
+	var jobs: Array = []
+	for sc in ["ace", "clumsy"]:
+		for k in n:
+			jobs.append([1000 + k, {"player": Sim.script(sc), "league": "etat", "items": false}])
+			jobs.append([1000 + k, {"player": Sim.script(sc), "league": "etat", "items": false, "hazards": false}])
+	var res := _many(jobs)
+	var least := INF
+	var line := PackedStringArray()
+	for si in 2:
+		var sc: String = ["ace", "clumsy"][si]
+		var sum := 0.0
+		var got := 0
+		var hits := 0
+		for k in n:
+			var on: Dictionary = res[(si * n + k) * 2]
+			var off: Dictionary = res[(si * n + k) * 2 + 1]
+			least = minf(least, float(on["tell_least"]))
+			hits += int((on["hz_hits"] as PackedInt32Array)[0])
+			if bool(on["finished"]) and bool(off["finished"]):
+				sum += float(on["time"]) - float(off["time"])
+				got += 1
+		var cost := sum / maxf(got, 1)
+		var cap := B9_ACE if sc == "ace" else B9_CLUMSY
+		line.append("%s %+.2f s a race (want %.1f at most), %.2f hazard hits a race" % [sc, cost, cap, hits / float(n)])
+		if cost > cap:
+			_fail("B9: the hazards cost %s %.2f s a race on the mean, want %.1f at most" % [sc, cost, cap])
+	print("chair_race: B9 the hazards' cost, paired, ETAT (%d seeds, items off): %s; the least tell before a chair met paper or the lift %s s (want %.1f+)" % [
+			n, "; ".join(line), "%.2f" % least if least < INF else "-", B9_TELL])
+	if least < B9_TELL:
+		_fail("B9: a chair met a moving hazard %.2f s after its tell, want %.1f+" % [least, B9_TELL])
+
+
+# ---- C10: items and hazards on synthetic states ----
+
+## A race of `n_chairs` at `league` put on the track at GO, every chair on a straight before the trays.
+func _set_at_go(league: String, n_chairs := 6) -> Sim:
+	var s := Sim.new(1, {"league": league, "chairs": n_chairs, "player": Sim.script("decent")})
+	s.keep_events = true
+	while s.phase == Sim.GRID:
+		s.tick()
+	return s
+
+
+func _c10() -> void:
+	var tab := Sim.table()
+	var it: Dictionary = tab.get("items", {})
+	# The draws: each row's weights sum to 1; the league's items only.
+	for row: Dictionary in it.get("draws", []):
+		var sum := 0.0
+		for k: String in (row["w"] as Dictionary):
+			sum += float(row["w"][k])
+			if not k in Sim.ITEMS:
+				_fail("C10: a draw names '%s', not an item" % k)
+		if absf(sum - 1.0) > 1e-6:
+			_fail("C10: the draw for places %s sums to %.3f" % [row["places"], sum])
+	for lg in Sim.LEAGUES:
+		var s := _set_at_go(lg)
+		var seen := {}
+		for k in 400:
+			for i in range(1, 6):
+				var got := s.draw_item(i)
+				seen[got] = true
+				if got != "" and not s.item_open(got):
+					_fail("C10: %s drew %s, not open in %s" % [s.ids[i], got, lg])
+				if got == "reply_all" and s.ids[i] == "brajan":
+					_fail("C10: Brajan drew Reply All")
+		if lg in ["gentle", "staz"] and (seen.has("notes") or seen.has("ooo") or seen.has("reply_all")):
+			_fail("C10: %s drew more than espresso" % lg)
+		if lg == "zarzad" and not seen.has("reply_all"):
+			_fail("C10: ZARZĄD never drew Reply All")
+	# The player in front in STAŻ: its row has nothing open, so it draws the league's espresso.
+	var g := _set_at_go("staz")
+	g.dist[0] = 100.0
+	if g.draw_item(0) != "espresso":
+		_fail("C10: P1 in STAŻ drew '%s', want espresso (its row is empty there)" % g.draw_item(0))
+	# Espresso: +boost at once, fading over `fade`.
+	var e := _set_at_go("etat", 1)
+	var row: Dictionary = it["espresso"]
+	e.vel[0] = Vector2(6.0, 0.0)
+	e.head[0] = 0.0
+	e.item[0] = "espresso"
+	e.use_item(0)
+	if absf(e.boost_v[0] - float(row["boost"])) > 1e-6 or absf(e.boost_fall[0] - float(row["boost"]) / float(row["fade"])) > 1e-6:
+		_fail("C10: the espresso gave %.2f m/s fading %.2f a second" % [e.boost_v[0], e.boost_fall[0]])
+	# Out of Office: 4 s; a Reply All and a note do nothing in it; a shove costs nothing.
+	var o := _set_at_go("zarzad", 3)
+	o.item[1] = "ooo"
+	o.use_item(1)
+	if absf(o.shield_t[1] - float((it["ooo"] as Dictionary)["shield_s"])) > 1e-6:
+		_fail("C10: Out of Office lasts %.2f s" % o.shield_t[1])
+	if o._item_hit(1, "notes", 0.5, 1.0) or o.slow_t[1] > 0.0:
+		_fail("C10: a note hit a chair in Out of Office")
+	# The 3 s rule: a second item hit within `immune` s does nothing.
+	if not o._item_hit(2, "notes", 0.5, 1.0) or o._item_hit(2, "reply_all", 0.6, 1.2):
+		_fail("C10: the 3 s rule: a second hit landed (or the first did not)")
+	if absf(o.slow_k[2] - 0.5) > 1e-6 or absf(o.slow_t[2] - 1.0) > 1e-6 or absf(o.item_immune[2] - float(it["immune"])) > 1e-6:
+		_fail("C10: a note's slow is x%.2f for %.2f s, immune %.2f s" % [o.slow_k[2], o.slow_t[2], o.item_immune[2]])
+	# Reply All: the two nearest ahead within reach, none in Out of Office, none hit twice; after the tell.
+	var r := _set_at_go("zarzad")
+	for i in 6:
+		r.dist[i] = 10.0 + i * 3.0
+		r.shield_t[i] = 0.0
+	r.dist[0] = 0.0
+	r.shield_t[2] = 4.0
+	r.reply_hits[4] = 2
+	var tg := r.reply_targets(0)
+	if tg.size() != 2 or tg[0] != 1 or tg[1] != 3:
+		_fail("C10: Reply All from the back picked %s, want [1, 3] (2 shielded, 4 hit twice, by distance)" % [tg])
+	r.dist[1] = 25.0
+	if r.reply_targets(0).has(1):
+		_fail("C10: Reply All reached a chair 25 m ahead")
+	# The patches: six at most, the owner's own for 2 s, the first other chair over one is slowed.
+	var p := _set_at_go("etat", 2)
+	for k in 8:
+		p.item[0] = "notes"
+		p.use_item(0)
+	if p.patches.size() != int((it["notes"] as Dictionary)["max"]):
+		_fail("C10: %d patches lie on the floor, want %d" % [p.patches.size(), int((it["notes"] as Dictionary)["max"])])
+	p.patches.clear()
+	p.patches.append({"pos": p.pos[0], "s": 0.0, "lat": 0.0, "owner": 0, "t": p.race_t})
+	p._items_tick()
+	if p.patches.size() != 1 or p.item_hits[0] != 0:
+		_fail("C10: the owner's own patch hit it within 2 s")
+	p.patches.clear()
+	p.patches.append({"pos": p.pos[1], "s": 0.0, "lat": 0.0, "owner": 0, "t": p.race_t})
+	p._items_tick()
+	if not p.patches.is_empty() or p.item_hits[1] != 1:
+		_fail("C10: a chair over another's patch was not slowed (or the patch stayed)")
+	# The trays: one a lap, back after `respawn`.
+	var t := _set_at_go("gentle", 2)
+	t.race_t = 20.0
+	t.dist[1] = 200.0
+	t.dist[0] = t.tray_s
+	t.lat[0] = 0.0
+	t.laps_done[0] = 0
+	t._items_tick()
+	if t.item[0] != "espresso" or t.pickups != 1:
+		_fail("C10: the chair over the trays took '%s' (P2 in gentle: espresso)" % t.item[0])
+	var back := float((t.trays[1] as Array)[1])
+	if absf(back - 20.0 - float(it["respawn"])) > 1e-6:
+		_fail("C10: the tray is back at %.2f s, want %.2f" % [back, 20.0 + float(it["respawn"])])
+	t.item[0] = ""
+	t.race_t = 30.0
+	t._items_tick()
+	if t.item[0] != "":
+		_fail("C10: a second tray in the same lap")
+	# The hazards: the phase is the leader's lap; soft props stand again; the lobby one event at a time.
+	var h := _set_at_go("etat")
+	if not h.hazards_on or h.soft.is_empty() or h.cake_left != 3:
+		_fail("C10: the tour's hazards did not load (soft %d, cake %d)" % [h.soft.size(), h.cake_left])
+	else:
+		(h.soft[0] as Dictionary)["down"] = true
+		h.laps_done[3] = 1
+		h._hazards_tick()
+		if h.hz_lap != 2 or bool((h.soft[0] as Dictionary)["down"]) or h.lobby_q.size() + (0 if h.lobby_now.is_empty() else 1) != 2:
+			_fail("C10: the leader's lap 2 (phase %d, the prop down %s, %d lobby events)" % [h.hz_lap, (h.soft[0] as Dictionary)["down"], h.lobby_q.size()])
+		var last_off := -INF
+		for q: Dictionary in h.lobby_q:
+			if float(q["tell"]) < last_off:
+				_fail("C10: two lift lobby events at once")
+			last_off = float(q["off"])
+		h.laps_done[3] = 2
+		h._hazards_tick()
+		if not h.fog:
+			_fail("C10: no fog on the leader's lap 3")
+		# The cake: three tiers, once a chair.
+		var bb: Dictionary = h.bends[int((hz_of()["cake"] as Dictionary)["bend"])]
+		for i in 5:
+			h._cake(i, h._cake_at, float(bb["sign"]))
+		h._cake(0, h._cake_at, float(bb["sign"]))
+		if h.cake_left != 0 or h.hz_hits[4] != 0:
+			_fail("C10: the cake: %d tiers left after five chairs, the fifth chair hit %d" % [h.cake_left, h.hz_hits[4]])
+	# The fog is never over the trays (critique-2 item 8).
+	var fr: Array = (hz_of().get("fog", {}) as Dictionary).get("rect", [])
+	var tr := Sim.track("tour")
+	var k0 := posmod(roundi(float((Sim.table()["tracks"]["tour"]["trays"] as Dictionary)["s"]) / float(tr["ds"])), int(tr["count"]))
+	var tray_at: Vector2 = (tr["cx"] as PackedVector2Array)[k0]
+	if fr.size() == 4 and Rect2(float(fr[0]), float(fr[1]), float(fr[2]) - float(fr[0]), float(fr[3]) - float(fr[1])).grow(2.0).has_point(tray_at):
+		_fail("C10: the fog lies over the tray row at %s" % tray_at)
+	# The oval and the roll feel: no items, no hazards.
+	var ov := Sim.new(1, {"track": "oval"})
+	var rl := Sim.new(1, {"feel": "roll"})
+	if ov.items_on or ov.hazards_on or rl.items_on or rl.hazards_on:
+		_fail("C10: items or hazards on the oval or in the roll feel")
+	print("chair_race: C10 items and hazards on synthetic states checked")
+
+
+static func hz_of() -> Dictionary:
+	return (Sim.table()["tracks"]["tour"] as Dictionary).get("hazards", {})
+
+
+# ---- DG: the digests ----
+
+func _dg() -> void:
+	var line := PackedStringArray()
+	for key: String in DIGEST_2B:
+		var sd := int(key.get_slice("|", 0))
+		var lg := key.get_slice("|", 1)
+		for on in [false, true]:
+			var s := Sim.new(sd, {"player": Sim.script("decent"), "league": lg, "to_end": true, "items": on, "hazards": on})
+			s.keep_events = false
+			while s.phase != Sim.DONE:
+				s.tick()
+			var d := s.digest().md5_text()
+			if not on and DIGEST_2A.has(key) and d != str(DIGEST_2A[key]):
+				_dg_miss("DG: %s with items and hazards off is not 2a's race (%s)" % [key, d])
+			if on:
+				line.append("%s %s" % [key, d])
+				if str(DIGEST_2B[key]) != "" and d != str(DIGEST_2B[key]):
+					_dg_miss("DG: %s with items and hazards on moved (%s, held %s): the sim or its data changed" % [key, d, DIGEST_2B[key]])
+	print("chair_race: DG items and hazards off: 2a's ETAT race to the bit; on (held for 2c): %s" % ", ".join(line))
+
+
+## A digest is the race to the last bit of a float, so it holds only on the machine that took it: the
+## CI runner's libm rounds sin and cos differently from the cloud box's (2026-12-03, #1306: all four
+## digests moved on CI, every band passed). The gate (`--full`, run where the digests were taken)
+## fails on a miss; the quick run in CI only warns.
+func _dg_miss(msg: String) -> void:
+	if full:
+		_fail(msg)
+	else:
+		_warn(msg + " (a digest is per machine; the --full gate holds it)")
+
+
+# ---- RB: no rubber band ----
+
+func _rb() -> void:
+	var n := mini(seeds, 40) if not full else seeds
+	var off := {"tow_kick": 1.0, "tow_top": 0.0}
+	var jobs: Array = []
+	for k in n:
+		jobs.append([3000 + k, {"parked": true, "tune": off, "items": false}])
+		jobs.append([3000 + k, {"player": Sim.script("ace"), "tune": off, "items": false}])
+	var res := _many(jobs)
 	var alone := {}
 	var with_ace := {}
-	var wins_b := {}
-	var n := 40
 	for k in n:
-		var a := Sim.play(3000 + k, {"parked": true})
-		var c := Sim.play(3000 + k, {"player": Sim.script("ace"), "to_end": true})
+		var a: Dictionary = res[2 * k]
+		var c: Dictionary = res[2 * k + 1]
 		for i in range(1, 6):
 			var id: String = a["ids"][i]
 			if not alone.has(id):
 				alone[id] = []
 				with_ace[id] = []
-			alone[id].append(float(a["finish"][i]))
-			with_ace[id].append(float(c["finish"][i]))
-			if int(a["places"][i]) == 1:
-				wins_b[id] = int(wins_b.get(id, 0)) + 1
-	var meds := PackedStringArray()
-	var lo := INF
-	var hi := -INF
+			(alone[id] as Array).append(float(a["finish"][i]))
+			(with_ace[id] as Array).append(float(c["finish"][i]))
+	var line := PackedStringArray()
 	for id: String in alone:
-		var x: Array = alone[id]
-		var y: Array = with_ace[id]
-		x.sort()
-		y.sort()
-		var ma := float(x[n / 2])
-		var mc := float(y[n / 2])
-		lo = minf(lo, ma)
-		hi = maxf(hi, ma)
-		var share := int(wins_b.get(id, 0)) * 100 / n
-		meds.append("%s %.1f s, wins %d %%" % [id, ma, share])
+		var ma := _median(alone[id])
+		var mc := _median(with_ace[id])
+		line.append("%s %.1f / %.1f" % [id, ma, mc])
 		if ma > 0.0 and mc > 0.0 and absf(mc - ma) / ma > 0.02:
-			_fail("T: %s's median is %.1f s alone and %.1f s with the ace racing (over 2 %%: a speed tied to the player?)" % [id, ma, mc])
-		if share > 50 or share < 5:
-			_warn("bots alone: %s wins %d %% (want 5 to 50)" % [id, share])
-	print("chair_race: bots alone (%d seeds): %s; spread of medians %.1f s" % [n, "; ".join(meds), hi - lo])
-	if hi - lo < 5.0 or hi - lo > 9.0:
-		_warn("bots alone: the spread of the medians is %.1f s (want 5 to 9)" % (hi - lo))
+			_fail("RB: %s's median is %.1f s alone and %.1f s with the ace racing (over 2 %%: a speed tied to the player?)" % [id, ma, mc])
+	print("chair_race: RB each bot's median, the player parked / the ace racing (%d seeds, ETAT, no slipstream, no items, the hazards on): %s" % [n, ", ".join(line)])
 
 
-# ---- W: the never-lift script, the pass behind Brajan ----
+# ---- B6: a race, not a queue ----
 
-func _extra() -> void:
-	var nl := Sim.play(1, {"player": Sim.script("nolift"), "chairs": 1})
-	var dc := Sim.play(1, {"player": Sim.script("decent"), "chairs": 1})
-	var nl_walls := int((nl["touches"] as PackedInt32Array)[0])
-	var margin := (float(nl["time"]) - float(dc["time"])) / 3.0
-	print("chair_race: W never-lift: %d wall contacts in 3 laps, %.2f s a lap behind the decent script" % [nl_walls, margin])
-	if nl_walls < 6 or margin < 0.5:
-		_warn("never-lift touches the walls %d times in 3 laps (want 6+) and loses %.2f s a lap (want 0.5+): in the kick feel a bend costs by the slide, not the wall" % [nl_walls, margin])
-	var passed := 0
-	var n := 100
-	for k in n:
+func _b6() -> void:
+	if not full:
+		return
+	var passed := [0, 0]
+	var n := seeds
+	var lock := Mutex.new()
+	var one := func(k: int) -> void:
 		var s := Sim.new(4000 + k, {"player": Sim.script("decent"), "grid": ["olek", "bozena", "aga", "brajan", "marek"]})
 		s.keep_events = false
 		var b := s.ids.find("brajan")
-		while s.phase != Sim.DONE and s.laps_done[0] < 1:
+		var got := [false, false]
+		while s.phase != Sim.DONE and s.laps_done[0] < 2:
 			s.tick()
-		if s.dist[0] > s.dist[b]:
-			passed += 1
-	print("chair_race: W the decent script from behind Brajan passes him within a lap in %d of %d" % [passed, n])
-	if passed * 100 < 80 * n:
-		_warn("the decent script passes Brajan within a lap in %d of %d (want 80)" % [passed, n])
+			for lap in 2:
+				if not got[lap] and s.laps_done[0] <= lap and s.dist[0] > s.dist[b]:
+					got[lap] = true
+		lock.lock()
+		for lap in 2:
+			passed[lap] += 1 if got[lap] else 0
+		lock.unlock()
+	var task := WorkerThreadPool.add_group_task(one, n, -1, true, "chair pass")
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	print("chair_race: B6 the decent script from behind Brajan passes him within a lap in %d of %d, within two in %d" % [passed[0], n, passed[1]])
+	# 13.2's band, within one lap (13.6: met once a pass goes PASS_W wide and waits for a straight).
+	if passed[0] * 100 < 80 * n:
+		_fail("B6: the decent script passes Brajan within a lap in %d of %d, want 80 %%" % [passed[0], n])
+
+
+# ---- RH: the rhythm pays on the stride ----
+
+## Chair 0 alone, kicked straight ahead every `period` s (the kick step only: no track, no walls); its
+## mean speed over the last 10 s of 20.
+func _cadence(period: float) -> float:
+	var s := Sim.new(1, {"chairs": 1})
+	while s.phase == Sim.GRID:
+		s.tick()
+	s.head[0] = 0.0
+	s.vel[0] = Vector2(s.roll, 0.0)
+	s.spd[0] = s.roll
+	s.stride_t[0] = s.stride
+	var every := roundi(period * Sim.HZ)
+	var sum := 0.0
+	var n := 20 * Sim.HZ
+	for k in n:
+		s._kick_step(0, 0.0, k % every == 0, k % every == 0)
+		if k >= n / 2:
+			sum += s.spd[0]
+	return sum / (n - n / 2)
+
+
+func _rh() -> void:
+	var s := Sim.new(1, {"chairs": 1})
+	var on := _cadence(s.stride)
+	var early := _cadence(s.stride - 0.09)
+	var late := _cadence(s.stride + 0.11)
+	print("chair_race: RH taps alone on a straight: on the stride %.2f m/s, 0.09 s early %.2f, 0.11 s late %.2f (on the stride 0.3+ over both)" % [
+			on, early, late])
+	if on - early < 0.3 or on - late < 0.3:
+		_fail("RH: taps on the stride hold %.2f m/s, 0.09 s early %.2f, 0.11 s late %.2f: the stride does not pay 0.3 more" % [on, early, late])
+
+
+# ---- KQ: no queue at the kitchen ----
+
+func _kq() -> void:
+	var n := mini(seeds, 40) if not full else seeds
+	var tk: Array = []
+	tk.resize(n)
+	var one := func(k: int) -> void:
+		var s := Sim.new(5000 + k, {"player": Sim.script("decent"), "league": "etat"})
+		s.keep_events = false
+		var t_in := [INF, INF]
+		var t_out := [INF, INF]
+		while s.phase != Sim.DONE and s.laps_done[0] < 2:
+			s.tick()
+			if s.phase != Sim.RACE:
+				continue
+			var lap := s.laps_done[0]
+			var u := s.dist[0] - lap * s.length
+			if u >= 85.0 and t_in[lap] == INF:
+				t_in[lap] = s.race_t
+			if u >= 126.0 and t_out[lap] == INF:
+				t_out[lap] = s.race_t
+		tk[k] = (t_out[0] - t_in[0]) - (t_out[1] - t_in[1])
+	var task := WorkerThreadPool.add_group_task(one, n, -1, true, "chair kitchen")
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	var ok := 0
+	for d: float in tk:
+		ok += 1 if d <= 1.5 else 0
+	print("chair_race: KQ the decent script's lap-1 kitchen against lap 2 (ETAT, %d seeds): median %+.2f s, at most 1.5 s over in %d" % [
+			n, _median(tk), ok])
+	if ok * 100 < 80 * n:
+		_fail("KQ: the decent script's lap-1 kitchen is 1.5 s over its lap 2 in %d of %d races, want 80 %% within" % [n - ok, n])
+
+
+# ---- B10: the length ----
+
+func _b10() -> void:
+	var again := Match.RESULT_AFTER + 3.0 * float((Sim.table()["tune"] as Dictionary).get("count_rematch", 0.5))
+	print("chair_race: B10 decent's median ETAT race %.1f s (58 to 66); AGAIN to GO %.1f s (5 at most)" % [_decent_etat, again])
+	if _decent_etat < 58.0 or _decent_etat > 66.0:
+		_fail("B10: decent's median ETAT race is %.1f s, want 58 to 66" % _decent_etat)
+	if again > 5.0:
+		_fail("B10: AGAIN to GO takes %.1f s, want 5 at most" % again)
 
 
 # ---- C11: the view ----
@@ -569,8 +1409,23 @@ func _c11() -> void:
 				_fail("C11: at %s the %s zone leaves the safe area: %s" % [size, k, r])
 		for i in names.size():
 			for j in range(i + 1, names.size()):
+				# The item disc is carved out of KICK on purpose (a press there without an item kicks).
+				if [names[i], names[j]].has("item") and [names[i], names[j]].has("kick"):
+					if not (z["kick"] as Rect2).encloses(z["item"]):
+						_fail("C11: at %s the item disc is not inside KICK's zone" % size)
+					continue
 				if (z[names[i]] as Rect2).grow(-0.5).intersects((z[names[j]] as Rect2).grow(-0.5)):
 					_fail("C11: at %s the %s and %s zones overlap" % [size, names[i], names[j]])
+		# Critique-2 item 9: the disc on the KICK thumb's arc, clear of its shadow.
+		var rest := Match.item_rest(size, p)
+		var dc := (z["item"] as Rect2).get_center()
+		var reach := dc.distance_to(rest) / p
+		var shadow: Rect2 = Match.thumb_shadows(size, p)[1]
+		print("chair_race: C11 at %s the item disc's centre is %.0f pt from the KICK thumb's rest (100 at most)" % [size, reach])
+		if reach > 100.0:
+			_fail("C11: at %s the item disc is %.0f pt from the KICK thumb's rest, want 100 at most" % [size, reach])
+		if shadow.grow(-0.5).intersects(z["item"]):
+			_fail("C11: at %s the item disc lies in the KICK thumb's shadow" % size)
 	var old := root.size
 	root.size = Vector2i(2532, 1170)
 	for track in Sim.TRACKS:
@@ -661,20 +1516,29 @@ func _c13() -> void:
 			print("chair_race: C13 %s at %s: look-ahead 1.3 s+ on %.0f %% of ticks; %d ticks with the chair or its next second under a thumb" % [track, size, share, under])
 			if under > 0:
 				_fail("C13: on the %s at %s the chair or its point 1 s ahead sat under a thumb %d tick(s)" % [track, size, under])
-			if share < 95.0:
-				_warn("C13: on the %s at %s the look-ahead is 1.3 s+ on %.0f %% of ticks (want 95)" % [track, size, share])
+			# B10: the tour's look-ahead fails under 95 %; the oval's is printed only.
+			if share < 95.0 and track == "tour":
+				_fail("B10/C13: on the tour at %s the look-ahead is 1.3 s+ on %.0f %% of ticks (want 95)" % [size, share])
 
 
 # ---- K: the activity on the kit ----
 
 ## Play and close a race through the kit, including the real world gate and HUD cooldowns.
 func _kit() -> void:
-	var o := ChairRace.parse("gp:bot:seed:7:feel:roll:steer:point:track:oval:zoom:30:league:staz")
+	var o := ChairRace.parse("gp:bot:seed:7:feel:roll:steer:point:track:oval:zoom:30:league:staz:items:0:hazards:0")
 	if not (bool(o.get("go")) and bool(o.get("bot")) and int(o.get("seed")) == 7 and o.get("feel") == "roll"
-			and o.get("steer") == "point" and o.get("track") == "oval" and float(o.get("zoom")) == 20.0 and o.get("league") == "staz"):
+			and o.get("steer") == "point" and o.get("track") == "oval" and float(o.get("zoom")) == 20.0 and o.get("league") == "staz"
+			and o.get("items") == false and o.get("hazards") == false):
 		_fail("K: --chairs parse gave %s" % o)
 	if not ChairRace.parse("").is_empty() or not ChairRace.parse("0").is_empty():
 		_fail("K: an empty or 0 flag should start nothing")
+	# The DEV page's ladder: gentle until a win, STAŻ until a podium, ETAT until a win; never down.
+	for c: Array in [["gentle", 2, true, "gentle"], ["gentle", 1, true, "staz"], ["gentle", 1, false, "gentle"],
+			["staz", 3, true, "etat"], ["staz", 4, true, "staz"], ["etat", 2, true, "etat"], ["etat", 1, true, "zarzad"],
+			["zarzad", 6, true, "zarzad"]]:
+		var got := ChairRace.next_league(str(c[0]), int(c[1]), bool(c[2]))
+		if got != str(c[3]):
+			_fail("K: after P%d in %s the ladder gives %s, want %s" % [int(c[1]), c[0], got, c[3]])
 	var vp := SubViewport.new()
 	vp.size = Vector2i(1280, 720)
 	root.add_child(vp)

@@ -3014,3 +3014,399 @@ func _bruhl_fence(rim: PackedVector2Array) -> void:
 
 func _bruhl_fence_strip(a: Vector3, b: Vector3, n: Vector3, low: float, high: float, colour: Color) -> void:
 	_quad(a + Vector3.UP * low, b + Vector3.UP * low, b + Vector3.UP * high, a + Vector3.UP * high, n, colour)
+
+
+# --- Plac Teatralny and Canaletta (row 61) --------------------------------------------
+
+## The named rings are in both city indices. Petyskusa's bent LoD2 run has its
+## bounds centre in the yard, so it needs a separate, narrowly targeted zone.
+func _find_plac_teatralny() -> void:
+	var petyskus := _landmark("Kamienica Petyskusa")
+	if petyskus.size() >= 3:
+		_add_site("petyskus", [petyskus, _circle(Vector2(-1109.41, -1048.92), 0.5, 4)])
+		sites[-1]["replaces_photo_front"] = "b392"
+	var reduta := _landmark("Reduta Bank Polski")
+	if reduta.size() >= 3:
+		_add_site("reduta_bp", [reduta])
+	var puro := _landmark("PURO Warszawa Stare Miasto")
+	if puro.size() >= 3:
+		_add_site("puro_hotel", [puro])
+
+
+const PETYSKUS_WALL := Color("#dfd0ad")
+const PETYSKUS_SAND := Color("#9e8666")
+const PETYSKUS_FRAME := Color("#f5f2e8")
+const PETYSKUS_GLASS := Color("#536871")
+const PETYSKUS_IRON := Color("#394941")
+const PETYSKUS_ROOF := Color("#7c8d80")
+const PETYSKUS_ANNEX_WALL := Color("#c7ac85")
+const PETYSKUS_ZINC := Color("#a6adb1")
+
+
+## Two street ranges under one folded hip, with the zinc annex in the open yard.
+func _build_petyskus(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var street := _pts([
+		-1164.4, -1041.2, -1158.7, -1047.9, -1126.6, -1066.0,
+		-1117.9, -1067.5, -1062.3, -1051.6, -1055.2, -1045.8,
+	])
+	var yard := _pts([
+		-1152.8, -1030.8, -1148.4, -1036.6, -1122.0, -1052.0,
+		-1118.8, -1052.6, -1069.5, -1039.1, -1065.0, -1035.1,
+	])
+	var eaves := _g + 14.0
+	var ridge_y := _g + 19.4
+	var body := street.duplicate()
+	var ridge := PackedVector2Array()
+	var ridge_yard := PackedVector2Array()
+	for i in street.size():
+		var mid := street[i].lerp(yard[i], 0.5)
+		if i == 0:
+			# The western end is fully hipped. At the east party wall the ridge
+			# nearly reaches the joint with Wierzbowa 9.
+			mid += Vector2(3.65, -2.6)
+		elif i == street.size() - 1:
+			mid += Vector2(-0.35, -0.25)
+		var half_width := (street[i] - yard[i]).normalized() * 0.14
+		ridge.append(mid + half_width)
+		ridge_yard.append(mid - half_width)
+	yard.reverse()
+	ridge_yard.reverse()
+	body.append_array(yard)
+	ridge.append_array(ridge_yard)
+	_prism(body, _g - 0.9, eaves, PETYSKUS_WALL, Color.TRANSPARENT)
+	_slope(body, body, eaves, ridge, ridge_y, PETYSKUS_ROOF)
+	_cap(ridge, ridge_y, PETYSKUS_ROOF)
+	_collide(body)
+
+	var gable_at := street[3].lerp(street[4], 0.47)
+	kit_front(gable_at, gable_at + _out(body, street[3], street[4]))
+	var gable_bay := _lrect(Rect2(-0.2, -5.9, 0.72, 11.8))
+	_prism(gable_bay, _g - 0.9, eaves, PETYSKUS_WALL, Color.TRANSPARENT)
+	_gable(0.52, -8.2, 0.0, 5.9, eaves, 3.65, PETYSKUS_WALL, PETYSKUS_ROOF.lightened(0.09), false)
+	_collide(gable_bay)
+
+	kit_front(Vector2(-1120.6, -1048.2), Vector2(-1106.5, -1044.35))
+	var annex := _lrect(Rect2(0.0, 0.0, 14.6, 10.5))
+	var link := _lrect(Rect2(3.45, -6.25, 6.65, 6.45))
+	_prism(annex, _g - 0.9, _g + 12.0, PETYSKUS_ANNEX_WALL, Color.TRANSPARENT)
+	_hip(7.3, 5.25, 7.3, 5.25, _g + 12.0, 3.4, PETYSKUS_ZINC)
+	_prism(link, _g - 0.9, _g + 13.1, PETYSKUS_ANNEX_WALL, PETYSKUS_ZINC.darkened(0.12))
+	_collide(annex)
+	_collide(link)
+	_petyskus_facades(street, body, gable_at, annex, link)
+
+
+## The two office tiers share the tall arched shop rhythm below, with one bay in each corner panel.
+func _petyskus_facades(street: PackedVector2Array, body: PackedVector2Array, gable_at: Vector2,
+		annex: PackedVector2Array, link: PackedVector2Array) -> void:
+	var rhythms := [
+		[1], [1.15, 1, 1, 1, 1, 1, 1, 1, 1, 1.15], [1],
+		[1.15, 1, 1, 1, 1, 1.15, 1.1, 1.1, 1.1, 1.15, 1, 1, 1, 1, 1, 1.15],
+		[0.9, 1, 0.9], [0.8, 1, 1, 0.8],
+	]
+	for i in rhythms.size():
+		var a := street[i] if i < 5 else body[-1]
+		var b := street[i + 1] if i < 5 else body[0]
+		var width := kit_front_out(a, b, _out(body, a, b))
+		kit_night("office_rows", 14.0)
+		var columns := kit_rhythm(0.42, width - 0.42, rhythms[i])
+		var gable_u := (gable_at - _o).dot(_a)
+		var hw := 0.68 if i == 4 or i == 5 else 0.82
+		kit_ledge(0.18, width - 0.18, _g + 4.92, 0.29, PETYSKUS_SAND, 0.16)
+		kit_ledge(0.12, width - 0.12, _g + 13.63, 0.31, PETYSKUS_WALL.lightened(0.12), 0.23)
+		kit_shade(0.18, width - 0.18, _g + 13.63, 0.36, PETYSKUS_WALL)
+		kit_shade(0.15, width - 0.15, _g + 0.28, 0.28, PETYSKUS_SAND)
+		if i == 3:
+			kit_face(0.52)
+			kit_ledge(gable_u - 5.85, gable_u + 5.85, _g + 4.92, 0.29, PETYSKUS_SAND, 0.16)
+			kit_ledge(gable_u - 5.85, gable_u + 5.85, _g + 13.63, 0.31, PETYSKUS_WALL.lightened(0.12), 0.24)
+		for j in columns.size():
+			var u: float = columns[j]
+			var face := 0.52 if i == 3 and absf(u - gable_u) < 4.8 else 0.0
+			kit_face(face)
+			kit_tenement_window(u, _g + 6.1, 2.30, hw, PETYSKUS_FRAME,
+					PETYSKUS_SAND.lightened(0.2), Head.LINTEL, PETYSKUS_GLASS, Bars.CROSS)
+			kit_casement(u, _g + 10.35, 1.81, hw * 0.93, PETYSKUS_FRAME, PETYSKUS_GLASS,
+					Bars.CROSS, true, PETYSKUS_SAND.lightened(0.2))
+			var gateway := i == 0 or i == 2 or (i == 5 and j == 1)
+			var shop := i == 1 and j >= 2 and j <= 6
+			if gateway:
+				var door_hw := 1.03 if i < 5 else 0.78
+				kit_gateway(u, _g + 0.28, 2.62, door_hw, PETYSKUS_SAND)
+				if i == 2:
+					kit_face(face + 0.035)
+					kit_lobby(u - 0.86, u + 0.86, 2.81, Color("#ac8c69"), true)
+			else:
+				var arch_hw := hw + (0.04 if i >= 4 else 0.22)
+				kit_tenement_window(u, _g + 0.62, 2.73, arch_hw, PETYSKUS_IRON,
+						PETYSKUS_SAND, Head.ARCH, PETYSKUS_GLASS, Bars.NONE)
+				if shop:
+					kit_face(face + 0.083)
+					kit_lobby(u - 0.87, u + 0.87, 2.62, Color("#aa7958"), true)
+		kit_face(0.0)
+		for j in range(1, columns.size()):
+			var u := (columns[j - 1] + columns[j]) * 0.5
+			kit_face(0.52 if i == 3 and absf(u - gable_u) < 5.6 else 0.0)
+			if i == 1 or i == 3:
+				kit_lesenes(u, u, _g + 5.34, _g + 13.22, 1, PETYSKUS_SAND.lightened(0.29), 0.32)
+		kit_face(0.0)
+		if i == 0 or i == 2 or i == 4:
+			var u: float = columns[0] if i != 4 else columns[1]
+			kit_balcony_run(u - 1.19, u + 1.19, _g + 5.95, Rail.SCREEN,
+					PETYSKUS_IRON, PETYSKUS_SAND.darkened(0.18), 0.62)
+		if i == 1:
+			kit_face(0.23)
+			var shop_begin: float = columns[2] - 1.23
+			var shop_end: float = columns[6] + 1.23
+			kit_canopy((shop_begin + shop_end) * 0.5, _g + 2.93, (shop_end - shop_begin) * 0.5,
+					1.35, Color("#ab5440"), PETYSKUS_SAND)
+	for ring: PackedVector2Array in [body, annex]:
+		var first := 5 if ring == body else 1
+		var last := body.size() - 1 if ring == body else annex.size()
+		for i in range(first, last):
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			var width := kit_front_out(a, b, _out(ring, a, b))
+			kit_night("office_rows", 14.0)
+			kit_panes(_spread(0.75, width - 0.75, maxi(1, roundi(width / 3.65))),
+					[_g + 1.65, _g + 5.9, _g + 9.65], 1.14, 1.58, PETYSKUS_GLASS)
+	var link_a := link[1]
+	var link_b := link[2]
+	var link_width := kit_front_out(link_a, link_b, _out(link, link_a, link_b))
+	kit_gateway(link_width * 0.5, _g + 0.16, 2.35, 0.83, PETYSKUS_SAND)
+	kit_lobby(link_width * 0.5 - 0.67, link_width * 0.5 + 0.67, 2.29, Color("#a1886c"), true)
+
+
+const REDUTA_BP_WALL := Color("#bca28b")
+const REDUTA_BP_BASE := Color("#81574d")
+const REDUTA_BP_FRAME := Color("#493d35")
+const REDUTA_BP_GLASS := Color("#505b60")
+const REDUTA_BP_ATTIC := Color("#5c5250")
+const REDUTA_BP_METAL := Color("#8c9ba8")
+
+
+## The hall, its recessed attic, and two distinct roof levels on Daniłowiczowska.
+func _build_reduta_bp(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(Vector2(-1232.0, -1186.9), Vector2(-1198.3, -1173.3))
+	var hall := _lpoly([[0.0, 0.0], [36.35, 0.0], [37.65, -1.45], [40.1, -14.95], [-0.25, -14.78]])
+	var entrance := _lpoly([[36.8, -1.5], [38.1, -0.95], [40.48, -10.6], [38.35, -10.95]])
+	var pavilion := _lpoly([[31.05, -14.66], [32.3, -19.22], [33.35, -20.0],
+			[39.88, -18.72], [40.65, -17.27], [40.04, -14.57]])
+	var foot := _g + 1.55
+	var masonry := _g + 16.6
+	var attic := _lpoly([[0.12, -0.32], [36.55, -0.32], [39.68, -14.64], [-0.02, -14.64]])
+	var ridge := _lpoly([[0.95, -9.03], [38.35, -9.03], [38.43, -9.32], [0.95, -9.32]])
+	_prism(hall, _g - 0.85, foot, REDUTA_BP_BASE, Color.TRANSPARENT)
+	_prism(hall, foot, masonry, REDUTA_BP_WALL, REDUTA_BP_WALL.darkened(0.15))
+	var eaves := _g + 19.6
+	for i in attic.size():
+		var a := attic[i]
+		var b := attic[(i + 1) % attic.size()]
+		# The yard side carries its masonry up to the roof. The street-side band
+		# is recessed in shadow behind the top of the historic wall.
+		var wall := REDUTA_BP_WALL.darkened(0.08) if i == 2 else REDUTA_BP_ATTIC
+		_wall(a, b, masonry, eaves, _out(attic, a, b), wall)
+	_slope(attic, attic, eaves, ridge, _g + 23.4, REDUTA_BP_METAL)
+	_cap(ridge, _g + 23.4, REDUTA_BP_METAL)
+	_prism(pavilion, _g - 0.85, foot, REDUTA_BP_BASE, Color.TRANSPARENT)
+	_prism(pavilion, foot, _g + 18.3, REDUTA_BP_WALL.darkened(0.08), REDUTA_BP_METAL.lightened(0.12))
+	# The cream wash ends at the masonry shoulder, below its terracotta head.
+	kit_flood(FLOOD_CREAM)
+	_prism(entrance, _g - 0.85, foot, REDUTA_BP_BASE, Color.TRANSPARENT)
+	_prism(entrance, foot, _g + 16.6, REDUTA_BP_WALL, Color.TRANSPARENT)
+	_flood = false
+	_prism(entrance, _g + 16.6, _g + 22.1, Color("#ab7865"), REDUTA_BP_METAL.lightened(0.07))
+	_collide(hall)
+	_collide(entrance)
+	_collide(pavilion)
+	_reduta_bp_facades(hall, attic, entrance, pavilion)
+
+
+## The bank keeps the glazed attic narrow and gives its two arched tiers different proportions.
+func _reduta_bp_facades(hall: PackedVector2Array, attic: PackedVector2Array,
+		entrance: PackedVector2Array, pavilion: PackedVector2Array) -> void:
+	var grade := _g
+	var width := kit_front_out(hall[0], hall[1], _out(hall, hall[0], hall[1]))
+	kit_night("public_dark", 19.6)
+	var columns := kit_rhythm(0.52, width - 0.45, [1.05, 1, 1, 1, 1, 1, 0.8, -0.55])
+	var trim := REDUTA_BP_WALL.darkened(0.22)
+	kit_ledge(0.17, width - 0.12, _g + 1.47, 0.21, REDUTA_BP_BASE, 0.14)
+	kit_ledge(0.15, width - 0.12, _g + 8.78, 0.24, REDUTA_BP_BASE, 0.18)
+	kit_ledge(0.15, width - 0.12, _g + 16.16, 0.36, trim, 0.18)
+	kit_shade(0.17, width - 0.15, _g + 16.16, 0.31, REDUTA_BP_WALL)
+	for i in columns.size():
+		var u: float = columns[i]
+		var hw := 0.80 if i == 6 else 1.20
+		var lower_head := Head.ARCH if i % 2 == 0 else Head.GABLE
+		# Treat the raised hall as an upper floor for the night profile, with one occupied bay.
+		_g = grade - 2.0 if i != 3 else grade
+		kit_tenement_window(u, grade + 2.65, 4.24, hw, REDUTA_BP_FRAME, trim, lower_head, REDUTA_BP_GLASS)
+		_g = grade
+		kit_tenement_window(u, _g + 9.96, 3.36, hw * 0.86, REDUTA_BP_FRAME,
+				trim.lightened(0.08), Head.ARCH, REDUTA_BP_GLASS, Bars.CROSS)
+	for i in range(1, columns.size()):
+		var u := (columns[i - 1] + columns[i]) * 0.5
+		kit_lesenes(u, u, _g + 9.13, _g + 15.8, 1, trim.lightened(0.15), 0.4)
+
+	width = kit_front_out(attic[0], attic[1], _out(attic, attic[0], attic[1]))
+	kit_night("public_dark", 19.6)
+	kit_casements(kit_rhythm(0.55, width - 0.6, [1.05, 1, 1, 1, 1, 1, 0.8, -0.55]),
+			[_g + 17.16], 1.67, 1.81, Color("#a28d7e"), REDUTA_BP_GLASS.darkened(0.25), Bars.MULLION, false)
+
+	width = kit_front_out(entrance[1], entrance[2], _out(entrance, entrance[1], entrance[2]))
+	kit_night("public_dark", 19.6)
+	var east_axes := kit_rhythm(0.22, width - 0.18, [0.85, 1, 1.8, 1, 0.85])
+	var door: float = east_axes[2]
+	kit_gateway(door, _g + 1.26, 3.26, 1.30, trim)
+	_kquad(door - 1.25, door + 1.25, _g + 1.27, _g + 3.64, 0.095, Color("#82403e"))
+	_g = grade + 3.58
+	kit_lobby(door - 1.02, door + 1.02, 0.87, Color("#aa7959"), true)
+	_g = grade
+	for i in 3:
+		kit_ledge(door - 1.55 - i * 0.17, door + 1.55 + i * 0.17,
+				_g + 0.15 + (2 - i) * 0.36, 0.36, REDUTA_BP_WALL.darkened(0.22), 0.37 + i * 0.30)
+	kit_tenement_window(door, _g + 7.23, 4.05, 1.11, REDUTA_BP_FRAME,
+			trim, Head.LINTEL, REDUTA_BP_GLASS)
+	kit_lesenes(0.41, width - 0.43, _g + 4.97, _g + 15.16, 2, trim.lightened(0.08), 0.78)
+	kit_ledge(0.14, width - 0.15, _g + 15.62, 0.49, REDUTA_BP_WALL, 0.29)
+	kit_shade(0.20, width - 0.20, _g + 15.62, 0.42, REDUTA_BP_WALL)
+	kit_casements([east_axes[1], east_axes[2], east_axes[3]], [_g + 17.0], 1.6, 0.48,
+			REDUTA_BP_FRAME, REDUTA_BP_GLASS.darkened(0.22), Bars.NONE, false)
+
+	width = kit_front_out(pavilion[3], pavilion[4], _out(pavilion, pavilion[3], pavilion[4]))
+	kit_night("public_dark")
+	kit_panes(kit_rhythm(0.10, width - 0.10, [1]), [_g + 8.65, _g + 13.4],
+			0.68, 1.42, REDUTA_BP_GLASS.darkened(0.22))
+	width = kit_front_out(pavilion[4], pavilion[5], _out(pavilion, pavilion[4], pavilion[5]))
+	kit_night("public_dark")
+	kit_casements(kit_rhythm(0.14, width - 0.16, [1, 1]), [_g + 3.15, _g + 8.65, _g + 13.4],
+			1.32, 0.38, REDUTA_BP_FRAME, REDUTA_BP_GLASS, Bars.NONE, false)
+	width = kit_front_out(hall[3], hall[4], _out(hall, hall[3], hall[4]))
+	kit_night("public_dark")
+	kit_panes(_spread(1.1, width - 1.1, 7), [_g + 3.1, _g + 10.43], 1.35, 2.83, REDUTA_BP_GLASS, 0.05, false)
+	width = kit_front_out(attic[2], attic[3], _out(attic, attic[2], attic[3]))
+	kit_night("public_dark")
+	kit_panes(_spread(0.8, width - 0.8, 7), [_g + 17.42], 1.18, 1.02, REDUTA_BP_GLASS)
+
+
+const PURO_HOTEL_CONCRETE := Color("#d7d3c5")
+const PURO_HOTEL_RECESS := Color("#a09786")
+const PURO_HOTEL_ROOF := Color("#737675")
+const PURO_HOTEL_TERRACE := Color("#928579")
+const PURO_HOTEL_FRAME := Color("#55514b")
+const PURO_HOTEL_GLASS := Color("#647570")
+const PURO_HOTEL_LETTERS := [
+	[Vector4(0, 0, 0, 1), Vector4(0, 1, 0.82, 1), Vector4(0.82, 1, 0.82, 0.50), Vector4(0.82, 0.50, 0, 0.50)],
+	[Vector4(0.35, 0, 0.35, 1)],
+	[Vector4(0, 1, 0, 0), Vector4(0, 0, 0.82, 0), Vector4(0.82, 0, 0.82, 1)],
+	[Vector4(0, 0, 0, 1), Vector4(0, 1, 0.82, 1), Vector4(0.82, 1, 0.82, 0.50), Vector4(0.82, 0.50, 0, 0.50),
+		Vector4(0.37, 0.50, 0.85, 0)],
+	[Vector4(0, 0, 0, 1), Vector4(0, 1, 0.82, 1), Vector4(0, 0.50, 0.67, 0.50), Vector4(0, 0, 0.82, 0)],
+]
+
+
+## Canaletta 4 as built, using the current mapped footprint. The supplied aerial
+## captures the earlier office, so the modern terrace and roof setbacks are estimates.
+func _build_puro_hotel(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(Vector2(-1116.3, -1005.8), Vector2(-1088.5, -992.6))
+	var deck := _g + 26.45
+	_prism(kit_ccw(outline), _g - 0.85, deck, PURO_HOTEL_CONCRETE, PURO_HOTEL_ROOF)
+	_parapet(outline, deck, 0.35, PURO_HOTEL_CONCRETE)
+
+	var pavilion := _lrect(Rect2(17.4, -23.9, 6.0, 5.0))
+	_prism(pavilion, _g - 0.85, _g + 4.4, PURO_HOTEL_RECESS, PURO_HOTEL_ROOF)
+	var bar := _lrect(Rect2(3.25, -13.0, 14.5, 8.5))
+	_prism(bar, deck, _g + 30.5, PURO_HOTEL_RECESS, PURO_HOTEL_ROOF.darkened(0.10))
+	_cap(_lrect(Rect2(1.1, -4.45, 24.1, 3.4)), deck + 0.04, PURO_HOTEL_TERRACE)
+
+	_collide(outline)
+	_collide(pavilion)
+	_puro_hotel_facades(outline, pavilion, bar, deck)
+
+
+## One room module per axis in the precast grid. The recessed patio gets thinner dressing.
+func _puro_hotel_facades(outline: PackedVector2Array, pavilion: PackedVector2Array,
+		bar: PackedVector2Array, deck: float) -> void:
+	var faces := {
+		0: [1, 1], 2: [1, 1, 1, 1, 1, 1], 3: [1, 1, 1, 1],
+		7: [1, 1, 1, 1], 8: [1, 1, 1, 1.1, 1.1, 1, 1, 1],
+		9: [1, 1], 11: [1, -0.45, 1, 1, 1, 1, 1, 1],
+	}
+	var rows := [_g + 5.20, _g + 8.30, _g + 11.40, _g + 14.50,
+			_g + 17.60, _g + 20.70, _g + 23.80]
+	for i in outline.size():
+		var a := outline[i]
+		var b := outline[(i + 1) % outline.size()]
+		var width := kit_front_out(a, b, _out(outline, a, b))
+		kit_night("hotel_grid", 26.8)
+		if not faces.has(i):
+			if i in [4, 5, 6]:
+				kit_panes(_spread(0.6, width - 0.6, 2 if i == 5 else 3), rows,
+						2.10, 2.05, PURO_HOTEL_GLASS.darkened(0.11))
+			continue
+		var rhythm: Array = faces[i].duplicate()
+		if not _o.is_equal_approx(a):
+			rhythm.reverse()
+		var columns := kit_rhythm(0.44, width - 0.44, rhythm)
+		var hw := minf(1.25, (width - 0.88) / columns.size() * 0.32)
+		var street_side := i == 8
+		var bars := Bars.MULLION if street_side else Bars.NONE
+		var trim := PURO_HOTEL_RECESS.lightened(0.13) if street_side else Color.TRANSPARENT
+		kit_casements(columns, rows, 2.12, hw, PURO_HOTEL_FRAME, PURO_HOTEL_GLASS, bars, false, trim)
+		kit_shade(0.17, width - 0.17, _g + 26.4, 0.20, PURO_HOTEL_CONCRETE)
+		kit_shade(0.16, width - 0.16, _g + 4.80, 0.28, PURO_HOTEL_RECESS)
+		kit_shade(0.14, width - 0.14, _g + 0.24, 0.24, PURO_HOTEL_RECESS)
+		for j in range(1, columns.size()):
+			var u := (columns[j - 1] + columns[j]) * 0.5
+			kit_lesenes(u, u, _g + 4.87, _g + 26.0, 1, PURO_HOTEL_RECESS.lightened(0.1), 0.25)
+		if street_side:
+			_puro_hotel_street_level(columns)
+	var side_a := pavilion[1]
+	var side_b := pavilion[2]
+	var pavilion_width := kit_front_out(side_a, side_b, _out(pavilion, side_a, side_b))
+	kit_night("hotel_grid")
+	for u: float in kit_rhythm(0.18, pavilion_width - 0.18, [1, 1]):
+		kit_casement(u, _g + 0.54, 3.12, 0.84, PURO_HOTEL_FRAME, PURO_HOTEL_GLASS.darkened(0.06), Bars.MULLION, false)
+
+	# kit_lobby's closing-hours glass is also used at the rooftop bar's own floor level.
+	var bar_width := kit_front_out(bar[2], bar[3], _out(bar, bar[2], bar[3]))
+	var grade := _g
+	_g = deck + 0.46
+	for u: float in kit_rhythm(0.68, bar_width - 0.68, [1, 1, 1, 1]):
+		kit_lesenes(u - 1.63, u - 1.63, _g, _g + 3.12, 1, PURO_HOTEL_FRAME, 0.09)
+		kit_lobby(u - 1.39, u + 1.39, 3.05, Color("#a9967d"), true)
+	_g = grade
+
+
+func _puro_hotel_street_level(columns: Array[float]) -> void:
+	for i in columns.size():
+		var u := columns[i]
+		kit_face(0.0)
+		kit_shopfront(u, _g + 0.29, _g + 3.72, 1.39, PURO_HOTEL_FRAME,
+				PURO_HOTEL_GLASS.darkened(0.04), PURO_HOTEL_RECESS)
+		if i == 3 or i == 4:
+			kit_lobby(u - 1.17, u + 1.17, 3.52, Color("#b3a28d"))
+		elif i >= 5:
+			kit_lobby(u - 1.19, u + 1.19, 3.52, Color("#a77e5d"), true)
+		if i >= 3:
+			# Keep the bronze division visible across the lit glass at street level.
+			kit_face(0.13)
+			kit_lesenes(u, u, _g + 0.30, _g + 3.52, 1, PURO_HOTEL_FRAME, 0.12)
+	var centre := (columns[3] + columns[4]) * 0.5
+	var pen := centre - 2.03
+	# Five small letterforms in the same lamp material as the shared facade kit.
+	for letter: Array in PURO_HOTEL_LETTERS:
+		for i in letter.size():
+			var s: Vector4 = letter[i]
+			kit_face(0.056 + 0.024 * i)
+			kit_edge_line(Vector2(pen + s.x * 0.59, _g + 4.05 + s.y * 0.59),
+					Vector2(pen + s.z * 0.59, _g + 4.05 + s.w * 0.59), Color("#f0d9ba"), 0.083)
+		pen += 0.87
+	kit_face(0.0)

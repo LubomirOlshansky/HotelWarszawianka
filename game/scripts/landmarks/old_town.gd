@@ -8171,3 +8171,758 @@ func _ag_kilinskiego(raw: PackedVector2Array, palace: PackedVector2Array) -> voi
 		c_idx += cols.size()
 	_collide(raw)
 
+
+
+# --- Długa: Pałac Teppera-Dückerta and Villa Bogoria -----------------------------------------
+
+const TEPPERA_WALL := Color("#ded0a8")
+const TEPPERA_STONE := Color("#a59777")
+const TEPPERA_FRAME := Color("#f7f3e9")
+const TEPPERA_GLASS := Color("#666d76")
+const TEPPERA_TILE := Color("#c05a34")  # Old Town terracotta
+const BOGORIA_WALL := Color("#e1ded3")  # Piedra Paloma limestone
+const BOGORIA_GRANITE := Color("#555256")
+const BOGORIA_FRAME := Color("#77665b")
+const BOGORIA_GLASS := Color("#637280")
+const BOGORIA_TERRACE := Color("#898884")
+const BOGORIA_ROOF := Color("#69725a")
+const BOGORIA_ORIGIN := Vector2(-1515.2, -1352.2)
+const BOGORIA_AXIS := Vector2(0.459, 0.888)
+
+
+## The palace's LoD2 bounds centre and OSM shell's vertex mean both fall in
+## the open court. Claim those two points in addition to the mapped U.
+func _find_dluga_palaces() -> void:
+	var teppera := _landmark("Pałac Teppera-Dückerta")
+	if teppera.size() >= 3:
+		var zones: Array[PackedVector2Array] = [teppera]
+		for centre: Vector2 in [Vector2(-1347.71, -1443.51), _centre(teppera)]:
+			zones.append(PackedVector2Array([centre + Vector2(-1, -1), centre + Vector2(1, -1),
+					centre + Vector2(1, 1), centre + Vector2(-1, 1)]))
+		_add_site("teppera_duckerta", zones)
+	var bogoria := _landmark("Villa Bogoria")
+	if bogoria.size() >= 3:
+		_add_site("villa_bogoria", [bogoria])
+		sites[-1]["replaces_photo_front"] = "b12871"
+
+
+## The roof joins three skewed ranges around the open court. Points start at the
+## garden end of the southwest wing and follow the eaves, then mark the ridges.
+func _build_teppera_duckerta(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	_o = Vector2(-1385.4, -1441.2)
+	_a = Vector2(0.717, -0.697).normalized()
+	_b = Vector2(-_a.y, _a.x)
+	var eave := 12.2
+	var ring := _lpoly([
+		[0.0, 0.0], [9.7, 0.0], [11.2, 3.9], [38.1, 3.8], [38.1, 0.5], [50.0, -1.1],
+		[55.5, 31.9], [63.7, 30.4], [65.0, 40.2], [52.2, 42.3], [52.7, 43.8], [41.5, 45.9],
+		[40.6, 38.4], [43.1, 38.0], [39.5, 14.9], [30.4, 16.0], [30.4, 16.8],
+		[22.4, 17.7], [22.2, 16.9], [12.9, 18.0], [16.0, 43.2], [18.7, 42.7],
+		[20.0, 50.0], [8.9, 51.9], [7.1, 22.1], [0.0, 23.1],
+	])
+	for edge in ring.size():
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		if edge == 16:
+			kit_flood(FLOOD_CREAM)
+		_wall(a, b, _g - 1.0, _g + eave, _out(ring, a, b), TEPPERA_WALL)
+		_flood = false
+	_collide(ring)
+	var roof := PackedVector3Array()
+	for p in ring:
+		roof.append(Vector3(p.x, _g + eave, p.y))
+	for ridge: Vector3 in [
+		Vector3(4.8, 17.3, 5.0), Vector3(5.5, 16.8, 10.4),
+		Vector3(10.2, 17.3, 21.0), Vector3(13.2, 17.3, 45.0),
+		Vector3(45.0, 17.3, 4.2), Vector3(45.8, 16.8, 9.0),
+		Vector3(49.8, 17.3, 36.3), Vector3(61.0, 16.6, 35.7),
+		Vector3(47.2, 17.3, 41.4),
+	]:
+		var p := _w(ridge.x, ridge.z)
+		roof.append(Vector3(p.x, _g + ridge.y, p.y))
+	var slopes := [
+		# Garden elevation and its two projecting hips.
+		[0, 1, 26], [1, 2, 27, 26], [2, 3, 31, 27], [3, 4, 30, 31], [4, 5, 30],
+		# Northeast wing and the short return on Długa.
+		[5, 6, 32, 31, 30], [6, 7, 33, 32], [7, 8, 33], [8, 9, 32, 33],
+		[9, 10, 11, 34, 32], [11, 12, 34], [12, 13, 34], [13, 14, 31, 32, 34],
+		# Court front and southwest wing.
+		[14, 15, 16, 17, 18, 19, 27, 31], [19, 20, 29, 28, 27],
+		[20, 21, 22, 29], [22, 23, 29], [23, 24, 28, 29], [24, 25, 28],
+		[25, 0, 26, 27, 28],
+	]
+	var no_window := Vector2(-1, -1)
+	for slope: Array in slopes:
+		var plan := PackedVector2Array()
+		for index: int in slope:
+			plan.append(Vector2(roof[index].x, roof[index].z))
+		var triangles := Geometry2D.triangulate_polygon(plan)
+		for i in range(0, triangles.size(), 3):
+			var a := roof[slope[triangles[i]]]
+			var b := roof[slope[triangles[i + 1]]]
+			var c := roof[slope[triangles[i + 2]]]
+			var n := (c - a).cross(b - a).normalized()
+			_tri(a, b, c, n if n.y > 0.0 else -n, TEPPERA_TILE,
+					no_window, no_window, no_window, -1.0)
+	for stack: Vector3 in [
+		Vector3(5.7, 16.7, 13.0), Vector3(9.2, 16.5, 26.5), Vector3(11.9, 16.6, 38.0),
+		Vector3(15.5, 16.05, 10.1), Vector3(26.2, 16.05, 9.8), Vector3(36.4, 16.05, 9.3),
+		Vector3(47.0, 16.55, 16.0), Vector3(48.6, 16.7, 27.8), Vector3(55.8, 16.55, 36.0),
+	]:
+		kit_chimney(stack.x, stack.z, _g + stack.y, 1.12, TEPPERA_FRAME, 0.85)
+	kit_night("public_dark", eave)
+	for u: float in [14.8, 37.2]:
+		kit_dormer(_w(u, 13.4), _b, _g + 14.35, TEPPERA_TILE, TEPPERA_FRAME, TEPPERA_GLASS)
+	_teppera_facades(ring, eave)
+	_teppera_gate_piers()
+
+
+## The three-axis centre of the court is dressed more formally than the two wings.
+func _teppera_facades(ring: PackedVector2Array, eave: float) -> void:
+	var dressed := {
+		8: [1, 1, 1, 1], 10: [1, 1.15, 1], 22: [1, 1.2, 1],
+		14: [1, 1, 1], 16: [1.05, 1.25, 1.05], 18: [1, 1, 1],
+	}
+	var plain := {0: 3, 2: 8, 4: 4, 5: 9, 13: 8, 19: 8, 24: 5, 25: 6}
+	for edge in ring.size():
+		if not dressed.has(edge) and not plain.has(edge):
+			continue
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark", eave)
+		var formal := edge in [14, 16, 18]
+		if edge == 16:
+			kit_flood(FLOOD_CREAM)
+		kit_shade(0.08, width - 0.08, _g + eave - 0.18, 0.16, TEPPERA_WALL)
+		if dressed.has(edge) or edge in [13, 19]:
+			kit_ledge(0.08, width - 0.08, _g + 0.22, 0.43, TEPPERA_STONE, 0.075)
+			kit_ledge(0.11, width - 0.11, _g + 4.13, 0.12, TEPPERA_STONE, 0.12)
+		elif edge in [0, 2, 4, 25]:
+			kit_ledge(0.16, width - 0.16, _g + 4.13, 0.13, TEPPERA_STONE, 0.09)
+		if dressed.has(edge):
+			var bays := kit_rhythm(0.38, width - 0.38, dressed[edge])
+			for i in bays.size():
+				var u := bays[i]
+				if edge == 16 and i == 1:
+					kit_gateway(u, _g + 0.10, 2.71, 0.9, TEPPERA_STONE)
+					kit_lobby(u - 0.73, u + 0.73, 2.69, Color("#b69b76"))
+				else:
+					kit_casement(u, _g + 1.28, 1.62, 0.53, TEPPERA_FRAME, TEPPERA_GLASS, Bars.CROSS)
+				kit_tenement_window(u, _g + 5.10, 2.28, 0.63, TEPPERA_FRAME, TEPPERA_STONE,
+						Head.HOOD if formal else Head.LINTEL, TEPPERA_GLASS, Bars.CROSS)
+				kit_tenement_window(u, _g + 8.96, 1.70, 0.54, TEPPERA_FRAME, TEPPERA_STONE,
+						Head.ARCH if edge == 16 else Head.NONE, TEPPERA_GLASS, Bars.CROSS)
+			if edge == 16:
+				kit_lesenes(0.22, width - 0.22, _g + 4.33, _g + 11.72, 2, TEPPERA_STONE, 0.33)
+				kit_cornice(0.32, width - 0.32, _g + 11.88, TEPPERA_FRAME, 0.23, 0.32)
+				kit_pediment(width * 0.5, width * 0.43, _g + 12.07, 1.42,
+						TEPPERA_WALL, TEPPERA_TILE, 0.42, TEPPERA_STONE)
+		else:
+			var bays := _spread(0.52, width - 0.52, plain[edge])
+			if edge in [13, 19, 25]:
+				kit_casements(bays, [_g + 5.2], 1.75, 0.49,
+						TEPPERA_FRAME, TEPPERA_GLASS, Bars.MULLION, false)
+				kit_panes(bays, [_g + 8.96], 0.98, 1.7, TEPPERA_GLASS)
+			else:
+				kit_panes(bays, [_g + 5.2, _g + 8.96], 1.05, 1.7, TEPPERA_GLASS)
+			# Only selected low rooms on the quieter sides stay occupied in the evening.
+			for i in bays.size():
+				kit_panes([bays[i]], [_g + 1.32], 0.98, 1.7, TEPPERA_GLASS, 0.05, i % 3 == edge % 3)
+		_flood = false
+
+
+## Stone piers and the small wind figures at the ends of the two mapped fences.
+## The city owns the railings and their collision, including the central gap.
+func _teppera_gate_piers() -> void:
+	var a := Vector2(-1336.2, -1419.3)
+	var b := Vector2(-1323.6, -1437.2)
+	kit_front(a, b)
+	for u: float in [0.68, 9.20, 12.98, 21.16]:
+		_lbox(u, -0.23, 0.38, 0.36, _g - 0.48, _g + 1.98, TEPPERA_STONE)
+		_lbox(u, -0.23, 0.45, 0.43, _g + 1.98, _g + 2.19, TEPPERA_WALL)
+		var side := -1.0 if u < 11.0 else 1.0
+		_frustum(_rect(u, -0.23, 0.27, 0.23), _g + 2.19,
+				_rect(u + side * 0.12, -0.26, 0.23, 0.16), _g + 3.12, TEPPERA_WALL)
+		_lbox(u + side * 0.13, -0.25, 0.13, 0.13, _g + 3.12, _g + 3.39, TEPPERA_WALL)
+
+
+## The limestone street body follows the mapped arc. Flat terraces step
+## back above it, with a light well continuing down through all three tiers.
+func _build_villa_bogoria(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	_o = BOGORIA_ORIGIN
+	_a = BOGORIA_AXIS.normalized()
+	_b = Vector2(-_a.y, _a.x)
+	var outline := _lpoly([
+		[0.0, 0.0], [0.05, -11.45], [12.95, -11.43], [11.45, -22.35],
+		[0.05, -20.8], [0.0, -32.4], [58.0, -40.1], [59.3, -29.8],
+		[59.3, -26.75], [59.05, -24.4], [58.55, -21.6], [57.8, -18.4],
+		[56.1, -14.9], [55.15, -12.65], [53.15, -10.1], [50.4, -7.15],
+		[47.7, -5.1], [46.1, -4.1], [43.1, -2.4], [39.85, -1.1],
+		[36.7, -0.5], [33.3, 0.0],
+	])
+	var body := kit_ccw(outline)
+	var terrace := _largest(Geometry2D.offset_polygon(body, -2.1, Geometry2D.JOIN_MITER))
+	var attic := _largest(Geometry2D.offset_polygon(body, -4.4, Geometry2D.JOIN_MITER))
+	var patio := _lrect(Rect2(25.5, -24.0, 11.0, 9.0))
+	_prism(body, _g - 1.0, _g + 12.8, BOGORIA_WALL, Color.TRANSPARENT)
+	_prism(terrace, _g + 12.8, _g + 16.0, BOGORIA_WALL, Color.TRANSPARENT)
+	_prism(attic, _g + 16.0, _g + 19.2, BOGORIA_WALL, Color.TRANSPARENT)
+	for i in patio.size():
+		var a := patio[i]
+		var b := patio[(i + 1) % patio.size()]
+		_wall(a, b, _g - 1.0, _g + 19.2, -_out(patio, a, b), BOGORIA_WALL)
+	_cap_holes(body, [patio], _g + 12.8, BOGORIA_TERRACE)
+	_cap_holes(terrace, [patio], _g + 16.0, BOGORIA_TERRACE)
+	_cap_holes(attic, [patio], _g + 19.2, BOGORIA_ROOF)
+	_collide(body)
+	_bogoria_facades(outline, terrace, attic, patio)
+
+
+## The three street runs and the corner chain have separate bay rhythms.
+func _bogoria_facades(outline: PackedVector2Array, terrace: PackedVector2Array,
+		attic: PackedVector2Array, patio: PackedVector2Array) -> void:
+	for street: Array in [
+		[21, [1, 1, 1, 1.12, 1, 1, 1, 1, 1]],
+		[6, [0.9, 1.2, 0.9]],
+		[5, [1, 1, 1.2, 1, 1, -1, 1, 1, 1]],
+	]:
+		var edge: int = street[0]
+		var a := outline[edge]
+		var b := outline[(edge + 1) % outline.size()]
+		var width := kit_front_out(a, b, _out(outline, a, b))
+		kit_night("flats_warm", 12.8)
+		kit_flat(6.0)
+		var bays := kit_rhythm(0.5, width - 0.5, street[1])
+		for i in bays.size():
+			var u := bays[i]
+			var half := 1.46 if edge == 5 else (1.28 if edge == 21 else 1.14)
+			_bogoria_base_bay(u, half, i % 3 != 1)
+			if edge == 21 and i == 3:
+				kit_gateway(u, _g + 0.1, 2.65, half + 0.12, BOGORIA_GRANITE, false)
+				kit_lobby(u - half, u + half, 2.63, Color("#c9ac89"))
+				kit_face(0.15)
+				kit_lesenes(u - half + 0.05, u + half - 0.05, _g + 0.13, _g + 2.60,
+						3, BOGORIA_FRAME, 0.075)
+				kit_face(0.0)
+			else:
+				kit_shopfront(u, _g + 0.22, _g + 2.38, half + 0.12,
+						BOGORIA_FRAME, BOGORIA_GLASS, BOGORIA_WALL)
+		kit_shade(0.08, width - 0.08, _g + 3.24, 0.13, BOGORIA_WALL)
+		kit_shade(0.08, width - 0.08, _g + 12.70, 0.16, BOGORIA_WALL)
+	_bogoria_curve(outline)
+	_bogoria_setback(terrace, 12.8)
+	_bogoria_setback(attic, 16.0)
+	for edge in patio.size():
+		var a := patio[edge]
+		var b := patio[(edge + 1) % patio.size()]
+		var width := kit_front_out(a, b, -_out(patio, a, b))
+		kit_night("flats_warm", 19.2)
+		kit_flat(5.0)
+		if edge in [1, 3]:
+			# Light circulation panes have independent ranks within each floor.
+			kit_stair_strip(width * 0.5, _g + 0.48, _g + 18.94, 0.45,
+					BOGORIA_FRAME, Color("#a49b89"), 3.2)
+		kit_panes([width * 0.20, width * 0.80], [
+			_g + 1.0, _g + 4.14, _g + 7.34, _g + 10.54, _g + 13.74, _g + 16.94,
+		], 1.3, 1.52, BOGORIA_GLASS)
+
+
+## Place each arc bay on the mapped chord that contains its centre so the glazing
+## follows the limestone curve. Keep enough stone at both ends of a chord.
+func _bogoria_curve(outline: PackedVector2Array) -> void:
+	var ends: Array[float] = [0.0]
+	for edge in range(7, 21):
+		ends.append(ends[-1] + outline[edge].distance_to(outline[edge + 1]))
+	var bays := kit_rhythm(0.0, ends[-1], [0.85, 1, 1, 1, 1, 1, 1, 0.85])
+	for i in bays.size():
+		var segment := 0
+		while ends[segment + 1] < bays[i]:
+			segment += 1
+		var a := outline[7 + segment]
+		var b := outline[8 + segment]
+		var width := kit_front_out(a, b, _out(outline, a, b))
+		var distance := bays[i] - ends[segment]
+		var half := minf(1.12, width * 0.36)
+		var u := clampf(distance if _o == a else width - distance, half + 0.21, width - half - 0.21)
+		kit_night("flats_warm", 12.8)
+		kit_flat(6.0)
+		_bogoria_base_bay(u, half, i % 3 != 1)
+		kit_shopfront(u, _g + 0.22, _g + 2.38, half, BOGORIA_FRAME, BOGORIA_GLASS, BOGORIA_WALL)
+	for edge in range(7, 21):
+		var a := outline[edge]
+		var b := outline[edge + 1]
+		var width := kit_front_out(a, b, _out(outline, a, b))
+		kit_shade(0.04, width - 0.04, _g + 3.24, 0.13, BOGORIA_WALL)
+		kit_shade(0.04, width - 0.04, _g + 12.70, 0.16, BOGORIA_WALL)
+
+
+func _bogoria_base_bay(u: float, half: float, recessed: bool) -> void:
+	var span := half + 0.16
+	kit_lesenes(u - span, u + span, _g + 3.29, _g + 12.55, 2,
+			BOGORIA_WALL.darkened(0.17), 0.12)
+	for row: float in [3.36, 6.56, 9.76]:
+		if recessed:
+			kit_loggia(u, _g + row, 2.68, half, Rail.GLASS, BOGORIA_FRAME, BOGORIA_WALL, BOGORIA_GLASS)
+		else:
+			kit_casement(u, _g + row + 0.44, 2.16, half, BOGORIA_FRAME,
+					BOGORIA_GLASS, Bars.MULLION, false)
+		if row < 9.0:
+			kit_shade(u - half, u + half, _g + row + 2.93, 0.12, BOGORIA_WALL)
+
+
+## Penthouse glazing is sparser, leaving a run of limestone above the terraces.
+func _bogoria_setback(ring: PackedVector2Array, foot: float) -> void:
+	var axis := BOGORIA_AXIS.normalized()
+	for edge in ring.size():
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		if ((a + b) * 0.5 - BOGORIA_ORIGIN).dot(axis) < 16.5 and a.distance_to(b) < 26.0:
+			continue  # the north party-wall notch
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_shade(0.06, width - 0.06, _g + foot + 3.05, 0.11, BOGORIA_WALL)
+		if width < 2.8:
+			continue
+		kit_night("flats_warm", foot + 3.2)
+		kit_flat(6.0)
+		var rhythm := [1.0]
+		if width >= 38.0:
+			rhythm = [1, 1, 1.2, 1, 1, -1, 1, 1]
+		elif width >= 20.0:
+			rhythm = [1, 1, 1.15, 1, 1, 1, 1]
+		elif width >= 7.5:
+			rhythm = [1, 1.2, 1]
+		kit_casements(kit_rhythm(0.27, width - 0.27, rhythm), [_g + foot + 0.54],
+				2.04, minf(1.15, (width - 0.54) * 0.33 / rhythm.size()),
+				BOGORIA_FRAME, BOGORIA_GLASS, Bars.MULLION, false)
+
+
+# --- Dom Pod Królami (Hipoteczna 2; docs/landmarks/specs/dom_pod_krolami.md) ---
+
+const KROLAMI_ORIGIN := Vector2(-1141.0, -1277.3)
+const KROLAMI_AXIS := Vector2(0.630982, 0.775797)
+const KROLAMI_WALL := Color("#e2e0d7")
+const KROLAMI_ACCENT := Color("#aaa092")
+const KROLAMI_FRAME := Color("#504139")
+const KROLAMI_GLASS := Color("#515b60")
+const KROLAMI_ROOF := Color("#75827d")
+
+
+func _find_dom_pod_krolami() -> void:
+	var outline := _landmark("Dom Pod Królami")
+	if outline.size() < 3:
+		return
+	# This footprint contains both the OSM shell centre and the centre of the single LoD2 run.
+	_add_site("dom_pod_krolami", [outline])
+	sites[-1]["replaces_photo_front"] = "b12755"
+
+
+func _build_dom_pod_krolami(site: Dictionary) -> void:
+	_mode = M_STONE
+	var front_end := KROLAMI_ORIGIN + KROLAMI_AXIS * 48.5
+	kit_front(KROLAMI_ORIGIN, front_end)
+	var outline: PackedVector2Array = site["zone"][0]
+	var street := _w(24.4, 0.0)
+	_g = (_ground_under(outline) + map.terrain_height(street.x, street.y)) * 0.5
+	var base := _g - 1.5
+	var high_eave := _g + 15.7
+	var low_eave := _g + 8.0
+	var house := _lrect(Rect2(13.3, -12.6, 22.1, 12.6))
+	# The Hipoteczna wash belongs to the three street wall sections.
+	kit_flood(FLOOD_WARM)
+	_wall(_w(0.0, 0.0), _w(13.3, 0.0), base, low_eave, _b, KROLAMI_WALL)
+	_wall(_w(13.3, 0.0), _w(35.4, 0.0), base, high_eave, _b, KROLAMI_WALL)
+	_wall(_w(35.4, 0.0), _w(48.5, 0.0), base, low_eave, _b, KROLAMI_WALL)
+	_flood = false
+	_prism(house, base, high_eave, KROLAMI_WALL, Color.TRANSPARENT)
+	_hip(24.35, -6.30, 11.05, 6.30, high_eave, 5.6, KROLAMI_ROOF)
+
+	# The end ranges carry the tall corner hips. Lower saddle roofs join them along the long edges.
+	for range_plan: Rect2 in [Rect2(0.0, -31.2, 7.8, 31.2), Rect2(41.0, -31.2, 7.5, 31.2)]:
+		var centre := range_plan.get_center()
+		_prism(_lrect(range_plan), base, low_eave, KROLAMI_WALL, Color.TRANSPARENT)
+		_hip(centre.x, centre.y, range_plan.size.x * 0.5, 15.6, low_eave, 3.4, KROLAMI_ROOF)
+	for range_plan: Rect2 in [Rect2(7.8, -31.2, 33.2, 7.7), Rect2(7.8, -7.4, 5.5, 7.4),
+			Rect2(35.4, -7.4, 5.6, 7.4)]:
+		var centre := range_plan.get_center()
+		_prism(_lrect(range_plan), base, low_eave, KROLAMI_WALL, Color.TRANSPARENT)
+		# Open gable ends sit inside the adjacent roofs or the main house.
+		_gable(range_plan.position.x - 2.0, range_plan.end.x + 2.0, centre.y,
+				range_plan.size.y * 0.5, low_eave, 1.65, KROLAMI_WALL, KROLAMI_ROOF.darkened(0.05), false)
+
+	var link := _lrect(Rect2(21.6, -23.5, 5.5, 10.9))
+	_prism(link, base, _g + 6.85, KROLAMI_WALL, Color.TRANSPARENT)
+	_hip(24.35, -18.05, 2.75, 5.45, _g + 6.85, 0.45, Color("#626e69"))
+	_collide(outline)
+	# Court walls follow the two voids on either side of the low link.
+	_collide(_lpoly([[7.8, -23.5], [21.6, -23.5], [21.6, -12.6], [13.3, -12.6],
+			[13.3, -7.4], [7.8, -7.4]]))
+	_collide(_lpoly([[27.1, -23.5], [41.0, -23.5], [41.0, -7.4], [35.4, -7.4],
+			[35.4, -12.6], [27.1, -12.6]]))
+
+	for stack: Vector3 in [Vector3(20.1, 20.85, -6.3), Vector3(28.8, 20.85, -6.3),
+			Vector3(3.9, 11.0, -9.0), Vector3(3.9, 11.0, -22.0),
+			Vector3(44.75, 11.0, -10.2), Vector3(44.75, 11.0, -21.4),
+			Vector3(18.3, 9.35, -27.35), Vector3(33.2, 9.35, -27.35)]:
+		kit_chimney(stack.x, stack.z, _g + stack.y, 1.0, KROLAMI_ACCENT.lightened(0.24))
+	var returns := [_w(0.0, -31.2), _w(0.0, 0.0), _w(48.5, 0.0), _w(48.5, -31.2)]
+	_krolami_inner_faces()
+	_krolami_return(returns[0], returns[1], [1.2, 1, 1, 1, -0.75, 1, 1, 1.15], false)
+	_krolami_return(returns[2], returns[3], [1.15, 1, 1, 1, 1, 1.2, 1.35], true)
+
+	# The shallow street cross-gable meets the front slope of the tall hip.
+	kit_front(KROLAMI_ORIGIN, front_end)
+	var pediment := _w(24.35, 0.03)
+	var behind := _w(24.35, -1.0)
+	kit_flood(FLOOD_WARM)
+	kit_front(pediment, behind)
+	_gable(0.0, 3.1, 0.0, 5.2, high_eave, 2.2, KROLAMI_WALL, KROLAMI_ROOF, false)
+	_flood = false
+	_krolami_hipoteczna(front_end)
+
+
+func _krolami_hipoteczna(front_end: Vector2) -> void:
+	kit_front(KROLAMI_ORIGIN, front_end)
+	kit_night("public_dark", 15.7)
+	kit_flood(FLOOD_WARM)
+	var oculus := _w(24.35, 0.072)
+	var normal := Vector3(_b.x, 0.0, _b.y)
+	var opening := Vector3(oculus.x, _g + 16.5, oculus.y)
+	_disc(opening, normal, 0.36, 10, KROLAMI_ACCENT)
+	_mode = pack_pane(1, 0.99, 0.75)
+	_disc(opening + normal * 0.035, normal, 0.26, 10, KROLAMI_FRAME.darkened(0.35))
+	_mode = M_STONE
+	var centre := kit_rhythm(13.7, 35.0, [1, 1, 1, 1.15, 1, 1, 1])
+	var lower := kit_rhythm(0.75, 13.3, [1.35, 1, 1]) + centre
+	lower.append_array(kit_rhythm(35.4, 47.75, [1, 1, 1.35]))
+	kit_casements(lower, [_g + 1.02, _g + 5.36], 1.6, 0.56, KROLAMI_FRAME, KROLAMI_GLASS,
+			Bars.CROSS, true, Color.TRANSPARENT, [Vector2i(6, 0)])
+	kit_gateway(centre[3], _g + 0.12, 2.61, 0.9, KROLAMI_ACCENT, false)
+	kit_casements(centre, [_g + 13.0], 1.72, 0.63, KROLAMI_FRAME, KROLAMI_GLASS)
+	for i in centre.size():
+		if i == 3:
+			kit_french_balcony(centre[i], _g + 8.97, 2.28, 0.64, KROLAMI_FRAME,
+					KROLAMI_FRAME.darkened(0.28), KROLAMI_GLASS, KROLAMI_ACCENT)
+		else:
+			var head := Head.GABLE if i == 2 or i == 4 else Head.LINTEL
+			kit_tenement_window(centre[i], _g + 9.28, 2.08, 0.62, KROLAMI_FRAME,
+					KROLAMI_ACCENT, head, KROLAMI_GLASS, Bars.CROSS)
+	kit_ledge(centre[3] - 1.55, centre[3] + 1.55, _g + 8.72, 0.22, KROLAMI_ACCENT, 0.48)
+	kit_shade(centre[3] - 1.55, centre[3] + 1.55, _g + 8.72, 0.18, KROLAMI_WALL)
+	kit_ledge(0.16, 23.1, _g - 0.08, 0.56, KROLAMI_ACCENT, 0.08)
+	kit_ledge(25.6, 48.34, _g - 0.08, 0.56, KROLAMI_ACCENT, 0.08)
+	for end: Vector2 in [Vector2(0.15, 13.16), Vector2(35.54, 48.35)]:
+		kit_ledge(end.x, end.y, _g + 7.72, 0.22, KROLAMI_WALL.lightened(0.17), 0.15)
+		kit_shade(end.x, end.y, _g + 7.68, 0.22, KROLAMI_WALL)
+	kit_ledge(13.49, 35.22, _g + 15.43, 0.22, KROLAMI_WALL.lightened(0.17), 0.16)
+	kit_shade(13.49, 35.22, _g + 15.39, 0.22, KROLAMI_WALL)
+	_krolami_reliefs(0.2, 48.3, 31)
+	_flood = false
+
+
+## The royal busts read as pale reliefs on darker circular fields at the driving zoom.
+func _krolami_reliefs(u0: float, u1: float, count: int) -> void:
+	kit_ledge(u0, u1, _g + 3.95, 0.79, KROLAMI_WALL.darkened(0.09), 0.06)
+	var normal := Vector3(_b.x, 0.0, _b.y)
+	for u: float in _spread(u0 + 0.18, u1 - 0.18, count):
+		var field := _w(u, 0.10)
+		_disc(Vector3(field.x, _g + 4.345, field.y), normal, 0.33, 8, KROLAMI_ACCENT)
+		_ktri(u - 0.20, _g + 4.16, u + 0.20, _g + 4.16, u, _g + 4.43, 0.145,
+				KROLAMI_WALL.lightened(0.16))
+		var head := _w(u, 0.175)
+		_disc(Vector3(head.x, _g + 4.46, head.y), normal, 0.115, 6, KROLAMI_WALL.lightened(0.16))
+
+
+func _krolami_return(a: Vector2, b: Vector2, rhythm: Array, service: bool) -> void:
+	var width := kit_front(a, b)
+	kit_night("public_dark", 8.0)
+	var cols := kit_rhythm(0.7, width - 0.7, rhythm)
+	var skip := [Vector2i(5, 0)] if service else []
+	kit_casements(cols, [_g + 1.09, _g + 5.34], 1.62, 0.61, KROLAMI_FRAME,
+			KROLAMI_GLASS, Bars.CROSS, true, Color.TRANSPARENT, skip)
+	if service:
+		kit_gateway(cols[5], _g + 0.08, 2.70, 0.97, KROLAMI_ACCENT, false)
+		_krolami_reliefs(0.18, 7.55, 6)
+	kit_ledge(0.18, width - 0.18, _g + 7.72, 0.22, KROLAMI_WALL.lightened(0.17), 0.15)
+	kit_shade(0.18, width - 0.18, _g + 7.68, 0.22, KROLAMI_WALL)
+	kit_ledge(0.18, width - 0.18, _g + 4.83, 0.17, KROLAMI_ACCENT.lightened(0.21), 0.10)
+
+
+func _krolami_inner_faces() -> void:
+	# Plan coordinates are captured before turning the kit frame to each wall.
+	var faces: Array = []
+	for e: Array in [
+		[48.5, -31.2, 0.0, -31.2, 12], [7.8, -23.5, 21.6, -23.5, 4],
+		[27.1, -23.5, 41.0, -23.5, 4], [7.8, -7.4, 7.8, -23.5, 5],
+		[41.0, -23.5, 41.0, -7.4, 5], [13.3, -7.4, 7.8, -7.4, 2],
+		[41.0, -7.4, 35.4, -7.4, 2], [21.6, -23.5, 21.6, -12.6, 3],
+		[27.1, -12.6, 27.1, -23.5, 3],
+	]:
+		faces.append([_w(e[0], e[1]), _w(e[2], e[3]), e[4]])
+	var west := [_w(13.3, -12.6), _w(13.3, -7.4)]
+	var east := [_w(35.4, -7.4), _w(35.4, -12.6)]
+	var west_upper := [_w(13.3, -12.6), _w(13.3, 0.0)]
+	var east_upper := [_w(35.4, 0.0), _w(35.4, -12.6)]
+	var rear := [_w(35.4, -12.6), _w(13.3, -12.6)]
+	for face: Array in faces:
+		var width := kit_front(face[0], face[1])
+		kit_night("public_dark")
+		kit_panes(_spread(0.38, width - 0.38, face[2]), [_g + 1.21, _g + 5.02],
+				0.94, 1.46, KROLAMI_GLASS)
+	for face: Array in [west, east]:
+		var width := kit_front(face[0], face[1])
+		kit_night("public_dark")
+		kit_panes(_spread(0.35, width - 0.35, 2), [_g + 1.12, _g + 5.16], 0.98, 1.5, KROLAMI_GLASS)
+	var width := kit_front(west_upper[0], west_upper[1])
+	kit_night("public_dark")
+	kit_casements(kit_rhythm(0.8, width - 0.8, [1, 1, 1, 1]), [_g + 9.34, _g + 13.0],
+			1.62, 0.53, KROLAMI_FRAME, KROLAMI_GLASS, Bars.MULLION)
+	width = kit_front(east_upper[0], east_upper[1])
+	kit_night("public_dark")
+	kit_casements(kit_rhythm(0.8, width - 0.8, [-1.7, 1, -1.2]), [_g + 9.34, _g + 13.0],
+			1.62, 0.53, KROLAMI_FRAME, KROLAMI_GLASS, Bars.MULLION)
+	width = kit_front(rear[0], rear[1])
+	kit_night("public_dark")
+	var rear_cols := _spread(0.75, width - 0.75, 7)
+	kit_panes(rear_cols, [_g + 9.24, _g + 13.0], 1.22, 1.78, KROLAMI_GLASS)
+	rear_cols.remove_at(3)  # The cross-court link meets the lower wall here.
+	kit_panes(rear_cols, [_g + 1.17, _g + 5.20], 1.14, 1.65, KROLAMI_GLASS)
+
+
+# --- Pałac Blanka (Senatorska 14; docs/landmarks/specs/palac_blanka.md) ---
+
+const BLANKA_ORIGIN := Vector2(-970.4, -1211.1)
+const BLANKA_AXIS := Vector2(0.777815, -0.628493)
+const BLANKA_WALL := Color("#e3cfaa")
+const BLANKA_ACCENT := Color("#ac9673")
+const BLANKA_FRAME := Color("#f0ebe0")
+const BLANKA_GLASS := Color("#697175")
+const BLANKA_IRON := Color("#49423a")
+const BLANKA_LIGHT := Color("#ffca76")
+const BLANKA_ROOF := Color("#a75843")
+
+
+func _find_palac_blanka() -> void:
+	var outline := _landmark("Pałac Blanka")
+	if outline.size() < 3:
+		return
+	# The OSM and LoD2 shell centres land in the open court. Claim just their
+	# small rectangle, clear of the gate opening and Jabłonowskich.
+	var centres := PackedVector2Array([Vector2(-938.2, -1210.6), Vector2(-934.6, -1210.6),
+			Vector2(-934.6, -1206.1), Vector2(-938.2, -1206.1)])
+	_add_site("palac_blanka", [outline, centres])
+
+
+func _build_palac_blanka(site: Dictionary) -> void:
+	_mode = M_STONE
+	kit_front(BLANKA_ORIGIN, BLANKA_ORIGIN + BLANKA_AXIS * 44.9)
+	_g = _ground_under(site["zone"][0])
+	var base := _g - 0.6
+	var main_eave := _g + 9.35
+	var wing_eave := _g + 8.45
+	var main := _lpoly([[0.0, 0.0], [20.5, 0.0], [20.5, -0.92], [28.4, -0.92], [28.4, 0.0],
+			[44.9, 0.0], [47.2, 15.8], [28.5, 15.2], [27.0, 17.05], [22.3, 17.0],
+			[20.65, 15.2], [0.0, 14.85]])
+	kit_flood(FLOOD_CREAM)
+	for i in range(6, 11):
+		_wall(main[i], main[i + 1], base, main_eave, _out(main, main[i], main[i + 1]), BLANKA_WALL)
+	_flood = false
+	_prism(main, base, main_eave, BLANKA_WALL, Color.TRANSPARENT)
+	_blanka_roof(main_eave,
+			[Vector3(0.0, 0.0, 0.0), Vector3(44.9, 0.0, 0.0),
+			Vector3(47.2, 0.0, 15.8), Vector3(0.0, 0.0, 14.85),
+			Vector3(7.9, 5.95, 7.0), Vector3(39.3, 5.95, 7.5)],
+			[[0, 1, 5, 4], [1, 2, 5], [2, 3, 4, 5], [3, 0, 4]])
+	# Small roof over the court risalit, with sides buried into the main roof slope.
+	_blanka_roof(main_eave,
+			[Vector3(20.65, 0.0, 15.2), Vector3(22.3, 0.0, 17.0), Vector3(27.0, 0.0, 17.05),
+			Vector3(28.5, 0.0, 15.2), Vector3(20.65, 0.0, 10.5), Vector3(28.5, 0.0, 10.5),
+			Vector3(24.65, 4.3, 13.6), Vector3(24.65, 4.3, 10.5)],
+			[[0, 1, 6], [1, 2, 6], [2, 3, 6], [3, 5, 7, 6], [4, 0, 6, 7]])
+	for stack: Vector3 in [Vector3(10.2, 14.97, 7.03), Vector3(17.2, 15.0, 7.15),
+			Vector3(31.5, 15.0, 7.38), Vector3(38.2, 14.95, 7.48),
+			Vector3(5.25, 11.85, 26.6), Vector3(12.0, 11.85, 36.54),
+			Vector3(44.1, 11.85, 28.7), Vector3(38.6, 11.85, 38.12)]:
+		kit_chimney(stack.x, stack.z, _g + stack.y, 0.95, BLANKA_FRAME, 0.72)
+	_blanka_wings(base, wing_eave)
+	_collide(site["zone"][0])
+
+	kit_front(BLANKA_ORIGIN, BLANKA_ORIGIN + BLANKA_AXIS * 44.9)
+	var rear := _w(24.45, -0.92)
+	var inside := _w(24.45, 1.0)
+	_blanka_gate()
+	kit_front(rear, inside)
+	_gable(0.0, 6.2, 0.0, 3.95, main_eave, 5.2, BLANKA_WALL, BLANKA_ROOF, false)
+	_blanka_main_faces(main)
+
+
+## Paired L roofs turn at a common ridge height, with a valley toward the court.
+func _blanka_wings(base: float, eave: float) -> void:
+	var west: Array[Vector3] = [
+		Vector3(0.0, 0.0, 14.80), Vector3(3.8, 0.0, 14.91), Vector3(3.8, 0.0, 18.48),
+		Vector3(9.0, 0.0, 18.5), Vector3(10.6, 0.0, 20.5), Vector3(10.9, 0.0, 33.0),
+		Vector3(20.15, 0.0, 33.65), Vector3(21.3, 0.0, 35.4), Vector3(21.3, 0.0, 39.45),
+		Vector3(19.8, 0.0, 40.8), Vector3(0.15, 0.0, 39.4),
+		Vector3(5.15, 3.75, 22.1), Vector3(5.35, 3.75, 35.95), Vector3(16.8, 3.75, 37.0),
+	]
+	var east: Array[Vector3] = [
+		Vector3(47.17, 0.0, 15.73), Vector3(43.6, 0.0, 15.55), Vector3(43.85, 0.0, 19.1),
+		Vector3(40.1, 0.0, 19.6), Vector3(38.85, 0.0, 21.3), Vector3(40.5, 0.0, 34.55),
+		Vector3(30.9, 0.0, 34.0), Vector3(29.35, 0.0, 35.25), Vector3(29.55, 0.0, 39.8),
+		Vector3(31.2, 0.0, 41.55), Vector3(48.85, 0.0, 42.65),
+		Vector3(43.5, 3.75, 22.9), Vector3(45.1, 3.75, 38.35), Vector3(33.55, 3.75, 37.95),
+		Vector3(50.1, 0.0, 40.6), Vector3(49.85, 0.0, 39.0),
+	]
+	var common_faces := [[0, 1, 2, 3, 4, 11], [4, 5, 12, 11], [5, 6, 13, 12],
+			[6, 7, 8, 9, 13], [9, 10, 12, 13]]
+	for roof: Array[Vector3] in [west, east]:
+		kit_front(BLANKA_ORIGIN, BLANKA_ORIGIN + BLANKA_AXIS * 44.9)
+		var ring := PackedVector2Array()
+		for at: Vector3 in roof:
+			if is_zero_approx(at.y):
+				ring.append(_w(at.x, at.z))
+		# The northeast pavilion has an extra chamfer along the street.
+		if ring.size() == 13:
+			_blanka_roof(eave, roof, common_faces + [[0, 15, 12, 11], [15, 14, 10, 12]])
+		else:
+			_blanka_roof(eave, roof, common_faces + [[0, 10, 12, 11]])
+		kit_flood(FLOOD_CREAM)
+		for i in range(4, 9):
+			_wall(ring[i], ring[i + 1], base, eave, _out(ring, ring[i], ring[i + 1]), BLANKA_WALL)
+		_flood = false
+		_prism(kit_ccw(ring), base, eave, BLANKA_WALL, Color.TRANSPARENT)
+		_blanka_wing_faces(ring)
+
+
+func _blanka_main_faces(ring: PackedVector2Array) -> void:
+	for edge: int in [0, 2, 4]:
+		var a := ring[edge]
+		var b := ring[edge + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark", 9.35)
+		var cols := _spread(0.42, width - 0.42, {0: 6, 2: 3, 4: 5}[edge])
+		kit_panes(cols, [_g + 1.57], 1.05, 1.83, BLANKA_GLASS)
+		kit_panes(cols, [_g + 5.25], 1.18, 2.28, BLANKA_GLASS)
+		kit_shade(0.15, width - 0.15, _g + 9.07, 0.21, BLANKA_WALL)
+	for edge: int in range(5, 11):
+		var a := ring[edge]
+		var b := ring[edge + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark", 9.35)
+		if edge != 5:
+			kit_flood(FLOOD_CREAM)
+		if edge != 8:
+			_blanka_bands(width, 9.35)
+		match edge:
+			8:
+				var u := width * 0.5
+				kit_gateway(u, _g + 0.1, 2.64, 1.0, BLANKA_ACCENT)
+				kit_french_balcony(u, _g + 4.88, 2.53, 0.67, BLANKA_FRAME, BLANKA_IRON,
+						BLANKA_GLASS, BLANKA_ACCENT)
+				kit_ledge(u - 1.55, u + 1.55, _g + 4.63, 0.22, BLANKA_ACCENT, 0.52)
+				kit_shade(u - 1.55, u + 1.55, _g + 4.63, 0.21, BLANKA_WALL)
+				kit_pediment(u, 1.97, _g + 8.65, 1.17, BLANKA_FRAME, BLANKA_ROOF, 0.25,
+						BLANKA_ACCENT.lightened(0.24))
+				_kbox(u - 0.19, u + 0.19, 0.03, 0.33, _g + 4.0, _g + 4.23, BLANKA_IRON)
+				_kbox(u - 0.13, u + 0.13, 0.10, 0.30, _g + 3.72, _g + 4.0, BLANKA_LIGHT, M_LAMP)
+			7, 9:
+				kit_casements(kit_rhythm(0.25, width - 0.25, [1]), [_g + 5.18], 2.28,
+						0.39, BLANKA_FRAME, BLANKA_GLASS, Bars.MULLION)
+			_:
+				var rhythm := [1, 1, 1, 1] if edge == 5 else [1, 1, 1, 1.15]
+				var cols := kit_rhythm(0.48, width - 0.48, rhythm)
+				kit_casements(cols, [_g + 1.58], 1.91, 0.59, BLANKA_FRAME, BLANKA_GLASS)
+				for u: float in cols:
+					kit_tenement_window(u, _g + 5.15, 2.3, 0.66, BLANKA_FRAME,
+							BLANKA_ACCENT, Head.LINTEL, BLANKA_GLASS, Bars.CROSS)
+		_flood = false
+
+
+func _blanka_wing_faces(ring: PackedVector2Array) -> void:
+	var east := ring.size() == 13
+	for edge in ring.size():
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark", 8.45)
+		if edge >= 4 and edge <= 8:
+			kit_flood(FLOOD_CREAM)
+		if edge >= 4:
+			_blanka_bands(width, 8.45)
+		var street: Array = []
+		match edge:
+			9:
+				street = [1.05, 1, 1, 1, 1] if east else [1, 1, 1, 1, 1, 1.05]
+			10:
+				if east:
+					street = [1]
+			12:
+				street = [1, 1, 1, 1, -0.6, 1, 1, 1, 1]
+		if not street.is_empty():
+			var cols := kit_rhythm(0.48, width - 0.48, street)
+			kit_casements(cols, [_g + 1.48], 1.80, 0.57, BLANKA_FRAME, BLANKA_GLASS)
+			for u: float in cols:
+				kit_tenement_window(u, _g + 5.0, 1.76, 0.58, BLANKA_FRAME, BLANKA_ACCENT,
+						Head.LINTEL, BLANKA_GLASS, Bars.CROSS)
+		elif edge in [4, 5, 7]:
+			var cols := _spread(0.35, width - 0.35, ceili(width / 3.55))
+			kit_panes(cols, [_g + 1.5, _g + 5.05], 1.04, 1.72, BLANKA_GLASS)
+		_flood = false
+
+
+func _blanka_bands(width: float, eave: float) -> void:
+	kit_ledge(0.16, width - 0.16, _g - 0.05, 0.67, BLANKA_ACCENT, 0.075)
+	kit_ledge(0.16, width - 0.16, _g + 4.02, 0.19, BLANKA_ACCENT.lightened(0.15), 0.09)
+	kit_ledge(0.16, width - 0.16, _g + eave - 0.27, 0.2, BLANKA_FRAME, 0.15)
+	kit_shade(0.16, width - 0.16, _g + eave - 0.31, 0.19, BLANKA_WALL)
+	for y: float in [0.94, 3.52]:
+		kit_shade(0.16, width - 0.16, _g + y, 0.048, BLANKA_WALL.lightened(0.17))
+
+
+## The open gate leaves a drive between the two stone piers and their warm lanterns.
+func _blanka_gate() -> void:
+	var threshold := 39.85
+	for u: float in [22.35, 28.44]:
+		var at := _w(u, threshold)
+		var foot: float = map.terrain_height(at.x, at.y)
+		_kbox(u - 0.37, u + 0.37, threshold - 0.37, threshold + 0.37, foot - 0.3, foot + 2.55, BLANKA_WALL)
+		_kbox(u - 0.45, u + 0.45, threshold - 0.45, threshold + 0.45, foot + 2.55, foot + 2.75, BLANKA_ACCENT)
+		_kbox(u - 0.19, u + 0.19, threshold - 0.19, threshold + 0.19, foot + 2.75, foot + 3.16,
+				BLANKA_LIGHT, M_LAMP)
+		_kbox(u - 0.23, u + 0.23, threshold - 0.23, threshold + 0.23, foot + 3.16, foot + 3.27, BLANKA_IRON)
+	kit_face(threshold)
+	for rail: Vector2 in [Vector2(21.26, 22.0), Vector2(28.80, 29.52)]:
+		kit_lesenes(rail.x, rail.y, _g + 0.10, _g + 1.95, 5, BLANKA_IRON, 0.052)
+		for y: float in [0.25, 1.78]:
+			_kquad(rail.x, rail.y, _g + y, _g + y + 0.06, threshold + 0.08, BLANKA_IRON)
+	var leaves := [[_w(22.75, threshold), _w(22.75, threshold - 2.1)],
+			[_w(28.04, threshold - 2.1), _w(28.04, threshold)]]
+	for leaf: Array in leaves:
+		var width := kit_front(leaf[0], leaf[1])
+		kit_lesenes(0.0, width, _g + 0.10, _g + 1.95, 8, BLANKA_IRON, 0.053)
+		for y: float in [0.25, 1.78]:
+			_kquad(0.0, width, _g + y, _g + y + 0.06, 0.08, BLANKA_IRON)
+
+
+## The roof plan gives each facet its eave or ridge points in local metres.
+func _blanka_roof(eave: float, points: Array[Vector3], faces: Array) -> void:
+	var world := PackedVector3Array()
+	for point in points:
+		var at := _w(point.x, point.z)
+		world.append(Vector3(at.x, eave + point.y, at.y))
+	for face: Array in faces:
+		var plan := PackedVector2Array()
+		for i: int in face:
+			plan.append(Vector2(points[i].x, points[i].z))
+		var triangles := Geometry2D.triangulate_polygon(plan)
+		for j in range(0, triangles.size(), 3):
+			var a := world[face[triangles[j]]]
+			var b := world[face[triangles[j + 1]]]
+			var c := world[face[triangles[j + 2]]]
+			var n := (b - a).cross(c - a).normalized()
+			_tri(a, b, c, n if n.y > 0.0 else -n, BLANKA_ROOF,
+					Vector2(-1.0, -1.0), Vector2(-1.0, -1.0), Vector2(-1.0, -1.0), -1.0)

@@ -728,7 +728,7 @@ func tick() -> void:
 
 
 ## Holds (or lets go of) what comes by itself: Łuber's requests and the "Na czasie" offers.
-## A ride already under way runs on; only new ones wait (the ŁUBER button still asks for one).
+## A ride already under way runs on; only new ones wait (the phone's ŁUBER app still finds one).
 func _hold_offers(on: bool) -> void:
 	if on == offers_held:
 		return

@@ -159,7 +159,7 @@ const BUDGET := {
 	"hotel_starowka": 330,
 	"karmelici": 1300,
 	"kordegarda": 1750,  # 2026-11-27 v2 whole gallery (Codex): 1,350 measured, ~1.3x room
-	"mdm": 4100,
+	"mdm": 8000,  # Whole-zone massing and facade plan, docs/landmarks/specs/mdm.md.
 	"mickiewicz": 1150,
 	"potocki": 6500,
 	"prus": 250,
@@ -268,6 +268,8 @@ const BUDGET := {
 	"zegar": 1650,
 	"sanepid": 1550,
 	"kai": 1375,
+	"pod_strzelcem": 2980,
+	"instytut_pileckiego": 1300,
 	"rez_symfonia": 2900,
 	"symfonia": 1300,
 	"stacja_dializ": 1450,
@@ -281,6 +283,12 @@ const BUDGET := {
 	"mokotowska_square": 3000,
 	"stratos": 1900,
 	"norway_house": 2200,
+	"rpo": 1400,
+	"nobu_hotel": 2550,
+	"sww": 1200,
+	"teppera_duckerta": 2175,
+	"villa_bogoria": 2300,
+	"bagienski": 2075,
 	"architektura": 2800,
 	"inz_srodowiska": 2400,
 	"krakowiacy": 1450,
@@ -435,6 +443,11 @@ const BUDGET := {
 	"zamkowy": 2900,  # 2026-11-26: + the oak's granite block bench in two tiers and railing (measured 2778)
 	"prymasowski": 7000,
 	"jablonowskich": 7500,
+	"dom_pod_krolami": 2200,
+	"palac_blanka": 2250,
+	"petyskus": 2350,
+	"reduta_bp": 1450,
+	"puro_hotel": 2200,
 	"biskupow_krakowskich": 5000,
 	"archiwum_agad": 8500,  # 8,500 from 29 Nov: the Kilińskiego zinc wing joins the site (plan 5,418 + about 2,400)
 	"mansjonaria": 2700,  # 2026-11-26: the buttressed house by the oak modelled whole (measured 2458)

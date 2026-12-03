@@ -16,6 +16,11 @@
    "tram_railing",
    "marszalkowska-centrum"
   ],
+  "barrier:wall:-1410:628": [
+   "REPLACE",
+   "island_edge",
+   "centralna-ring"
+  ],
   "barrier:wall:-814:414": [
    "REPLACE",
    "balustrade_rail",
@@ -80,6 +85,26 @@
   "barrier:fence:-1360:-116": [
    "bars_black",
    "street pass plac-grzybowski: the fence along the yard on the street's west side: black steel bars on top of a low concrete retaining wall, not the unknown plain railing (https://www.mapillary.com/app/?pKey=180742560593952, 2020-07-05)"
+  ],
+  "barrier:fence:-1394:502": [
+   "rail_street",
+   "street pass centralna-ring: the low guard railing on the north kerb of the terminus road, Zlote Tarasy side (type a guess from the 2024 panorama: low steel railing and bollards) (Google Street View pano mgNh8MlxPRUkekmgVNS8Jg (refs/centralna_north, local), 2024-08-01)"
+  ],
+  "barrier:fence:-1398:522": [
+   "rail_street",
+   "street pass centralna-ring: bus island 133's north edge railing (east half); OSM untagged fence drawn as 1.5 m chain link; typed as the grey street railing (a soft panel line) (Google Street View pano mgNh8MlxPRUkekmgVNS8Jg (refs/centralna_north, local), 2024-08-01)"
+  ],
+  "barrier:fence:-1400:514": [
+   "rail_street",
+   "street pass centralna-ring: bus island 132's south edge railing (east half); OSM untagged fence drawn as 1.5 m chain link; typed as the grey street railing (a soft panel line) (Google Street View pano mgNh8MlxPRUkekmgVNS8Jg (refs/centralna_north, local), 2024-08-01)"
+  ],
+  "barrier:fence:-1456:542": [
+   "rail_street",
+   "street pass centralna-ring: bus island 133's north edge railing (west half); OSM untagged fence drawn as 1.5 m chain link; typed as the grey street railing (a soft panel line) (Google Street View pano mgNh8MlxPRUkekmgVNS8Jg (refs/centralna_north, local), 2024-08-01)"
+  ],
+  "barrier:fence:-1458:534": [
+   "rail_street",
+   "street pass centralna-ring: bus island 132's south edge railing at the ZTM terminus north of the hall; OSM untagged fence drawn as 1.5 m chain link; typed as the grey street railing (a soft panel line) (Google Street View pano mgNh8MlxPRUkekmgVNS8Jg (refs/centralna_north, local), 2024-08-01)"
   ],
   "barrier:fence:-2498:1066": [
    "mesh_panel",

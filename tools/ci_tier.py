@@ -45,7 +45,7 @@ DOCS = [
     "site/*", "wiki/*", ".claude/*",
     # The page builders: the site and wiki workflows run them.
     "tools/site_build.py", "tools/wiki_build.py",
-    "tools/status_page.py", "tools/changelog.py", "tools/shot_sheet.py",
+    "tools/status_page.py", "tools/changelog.py", "tools/pr_lists.py", "tools/shot_sheet.py",
 ]
 # game/data files no city-building script reads (checked 2026-11-12 with grep over game/scripts).
 CONTENT_DATA = [
@@ -123,19 +123,19 @@ QUICK_PARTS = 3
 DEFAULT_STEP_SECONDS = 5
 STEP_SECONDS: dict[str, int] = {
     # quick (15 s and over)
-    "architecture": 24, "barrierlook": 51, "boatrace": 30, "callcards": 49, "chairrace": 90, "devflags": 25,
+    "architecture": 24, "barrierlook": 51, "boatrace": 30, "callcards": 49, "chairrace": 150, "devflags": 25,
     "drift": 77, "drift-event": 22, "edge": 16, "fans": 15, "hud": 27, "jobplay": 54, "meshq": 471,
     "packs": 17, "padel": 83, "placescripts": 108, "postpasses": 19, "racebench": 88, "raceline": 24,
     "raceplanner": 18, "rivals": 25, "sites": 39, "tapczan": 15, "turntable": 15,
     # the map groups split in parts
     "finite": 929, "lanedrive": 528, "drift-quest": 436,
     "landmarks": 940, "aviation": 514,
-    "drive": 750, "stuckspots": 467, "courts": 56, "lod2": 40, "roads": 19,
+    "drive": 750, "stuckspots": 467, "courts": 56, "lod2": 40, "roads": 19, "centralnataxis": 20,
     "chairs-run": 454, "drift-run": 426, "ram": 421, "teleport": 417, "plain": 417, "firstlife": 394,
     # smoke (split since #1257's run: 27 min on a slow runner) and the groups in one job
     "water": 668, "drape": 447, "ground": 520, "barrierpaths": 86, "colliders": 100, "drivelog": 78,
-    "panelstates": 104, "softthings": 112, "solids": 60, "water-prebuilt": 74,
-    "oldtowndrive": 40, "streamquit": 35,
+    "panelstates": 104, "softthings": 112, "solids": 160, "water-prebuilt": 74,
+    "oldtowndrive": 40, "streamquit": 35, "walk": 200,
 }
 
 

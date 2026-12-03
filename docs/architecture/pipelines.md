@@ -49,6 +49,13 @@ sectors/weights.json                   (each sector's nodes, pieces, bytes)
   lanes, only where they differ from `lane_graph.gd` `next_lane`'s old rule) and `tl` (each lane's
   turn code, read from the map's turn arrows, which are OSM's `turn:lanes`); the same pass seats
   those arrows on their lanes. `road_truth.py` R3 is its ratchet.
+- Dead-end traps (2026-12-03): `tools/pocket_finder.py` rasterises the baked map at 1 m with the
+  game's solid classes (LoD2 from `lod2.json` when it is there, the soft fences and parked cars
+  passable unless `--hard`), floods the ground a car reaches from the lane graph through openings
+  4.5 m wide or more, and lists the places left whose every way out is narrower (30..3000 m², the
+  ways out under 9 m together), ranked by distance to the story lines; `build/pocket_finder.json`,
+  `.csv` and, with `--sheet=20`, a contact sheet. A finder, not a gate (its `--selftest` is a small
+  synthetic map); the game's own notch walls are `map_builder.gd` `_bridge_pockets`.
 
 ### 1b. A landmark from Blender (trial, 2026-11-13: the Palace only)
 
@@ -114,7 +121,7 @@ preloads is loaded before the title can show (`check_boot` holds the list).
 
 | Layer | What | Command |
 | --- | --- | --- |
-| Map data | invariants and counts | `python3 -I tools/check_map_data.py`, `check_roads.py`, `check_streets.py`, `road_truth.py` (lanes, turns, roundabouts) ... |
+| Map data | invariants and counts | `python3 -I tools/check_map_data.py`, `check_roads.py`, `check_streets.py`, `road_truth.py` (lanes, turns, roundabouts) ...; `pocket_finder.py` lists the dead-end traps off the road |
 | Rules | pure scripts, no map | `game/tools/check_*.gd` (about 200), each prints `<name>: OK` |
 | Headless runs | the game for N seconds with flags; `boot-run` starts it as a player's launch does (the title first, the game loaded behind it) | `tools/verify.sh` steps `plain`, `prebuilt`, `boot-run`, `police-runs` ... |
 | All of it | one PASS / WARN / FAIL table | `tools/verify.sh [--quick]`; the steps and their sets are one list, `tools/ci_steps.txt`; CI picks its jobs from the changed paths (`tools/ci_tier.py`) and sums them up in one `gate` check; main runs every group but `local`, and the nightly (`.github/workflows/nightly.yml`, 01:30 UTC) runs `local` in shards with one summary (`tools/nightly_summary.py`, artifact `nightly-summary`). A row red on main is named with its fix thread in `tools/ci_tier.py` `NIGHTLY_KNOWN_RED` and still fails the night; nobody removes a name from that list without a green run of that step (the summary then says "known red, now passing: remove the line") |

@@ -52,6 +52,8 @@
 # least 0.3 m tall within 0.5 m in plan), the sites' own drawn heights, and the pocket-wall audit (both
 # ends at a drawn face; slits, notches, fairings); the allowed findings are by rule, each with its
 # reason (~2 min; `-- --all` the whole map, ~10 min).
+# `centralnataxis` runs game/tools/check_centralna_taxis.gd (the Centralna taxi rank, 2026-12-03): bays clear of
+# lanes, parked cars and the story drop, both heads push, the settings switch, the PL/EN stop line.
 # `softthings` runs game/tools/check_soft_things.gd (the city objects plan, step 7, 2026-11-14): the
 # fences and hedges the car smashes through (soft_things.gd) on pure cases (the swept box, the cost per
 # panel and its cap, grinding, rule B's repair, the contact log's soft line), then the soft lists of four
@@ -69,6 +71,11 @@
 # `lanedrive` runs game/tools/check_lane_drive.gd (PT-21, 2026-11-04): the real car steered along
 # lane-graph routes (the P14 narrow streets both ways, the three Trzy mosty legs), no traffic; a stall,
 # an unstick, leaving the route or sinking fails it. About 3.5 min (44 sectors built).
+# `arrowdrive` runs game/tools/check_arrow_drive.gd (2026-12-03, the baseline for the road arrow): the real
+# car with the gas held, steered only toward the HUD's target arrow (and a shortcut and a stubborn driver),
+# over the Tajny klient legs, Rondo ONZ to Kemal's, and the guidance edge cases (an island goal, a tunnel,
+# the far carriageway); per run the stalls, wall contacts, unsticks, arrow flips and missed turns, and a
+# table of the junctions missed. It measures and gates nothing (local, slow).
 # `drivelog` (the city objects plan, step 3, 2026-11-14): route set A driven by check_lane_drive's sloppy
 # driver on the prebuilt city with the contact log (--contacts=) and step 7's fences breakable (--soft: the
 # game's default since 2026-11-14 is hard), then tools/drive_report.py's table;
@@ -86,6 +93,9 @@
 # `heightthreads` runs game/tools/check_height_threads.gd (the NaN car, 2026-11-16): the map's
 # heights read on the main thread give the same number while another thread reads heights and
 # builds sectors, as the runtime city's streamer does (~40 s, map index).
+# `walk` runs the TD-31 height ratchet from both map indexes. Its runtime-only planted-gap
+# selftest runs in a separate Godot process so the baseline walk starts with an intact index.
+# The intact walk uses the runtime index alone when the prebuilt city is missing.
 # `workerbuild` runs game/tools/check_worker_build.gd (the runtime city's hang, 2026-11-28): the
 # Palace's sector builds on a second thread while the main thread only waits, as the streamer's
 # `_join_worker` does; a build reading a file there (the Palace's glb) used to wait for ever (~40 s).
@@ -194,13 +204,18 @@
 # and sway, Pani Gienia's late skill) and 300 seeded games, the tipsy fade and pull, the room's mesh,
 # the door's ring and WEJDŹ pill on the kit with stand-ins. `tapczan-run` (full set only) plays it
 # in the whole game: in, a pint, a self-playing game, out to the tipsy drive.
-# Open Space Grand Prix, the grey box (2026-11-30, critique of chair-race.md): `chairrace` runs
-# game/tools/check_chair_race.gd: the words and the bank's one name (C9), the two tracks (C2), the
-# sim's determinism (C1), the start (C8), the walls (C7), no input (C6), the scripts' laps (C3), races to
-# the end (C4), the four scripted players' win/podium table on 40 seeds (`-- --seeds=100` for the full
-# one), the view's zones and rects (C11), the camera (C13) and the activity on the kit (K), ~80 s; its
-# tuning targets print WARN. `chairs-run` (full set only) plays one race in the whole game with the
-# decent script, its `chairs: race` line.
+# Open Space Grand Prix (2026-11-30 grey box; 2026-12-03 PR 2a "the race", critique-2 of chair-race.md):
+# `chairrace` runs game/tools/check_chair_race.gd's quick run: the words and the bank's one name (C9), the
+# two tracks (C2), the bend table and each brain alone (BT), determinism (C1), the start (C8), the walls
+# (C7), no input (C6), the bands B1 (laps alone), B2 (the ace's skill budget), B3 (never-lift, the
+# wall-rider), B10, two cells of B4 (gentle and ETAT decent, failing 10 points outside), no rubber band
+# (RB), the rhythm paying on the stride (RH), no lap-1 queue at the kitchen (KQ), races to the end (C4), the view (C11), the camera (C13) and the activity on the kit with the
+# league ladder (K); PR 2b (2026-12-03): the items and hazards on synthetic states (C10), the digests (DG:
+# 2a's races to the bit with them off), items fair (B8) and hazards fair (B9), every band with them on;
+# races on the worker threads, ~115 s on four cores. The gate for a change to chair_sim.gd or
+# chair_race.json is `-- --full` (four leagues at 100 seeds, items on and off paired, ~15 min).
+# `chairs-run` (full set only) plays one race in the whole game with the decent script, its
+# `chairs: race` line.
 # Bokiem na Narodowym, the grey box (2026-11-27, critique-drift.md 4): `drift` runs
 # game/tools/check_drift.gd: the drift model (M), the one-thumb input (I), the score (S) and the bots on
 # Ósemka (B: Q_LINE from the follower bot, the fixed-pulse sweep, hold-only, bank-at-crossovers), no
@@ -345,6 +360,10 @@
 # the only lane, out of the town's cars in Busy traffic (the delay owed is paid, with no step in the
 # speed), behind the slow test player on two lanes (a lane held: she moves over and is past), and the
 # first race to the Palace home at its circle; about 8 s (CI too, skipped without centrum.json).
+# Kebabulo's race back (F's playtest 2026-12-03): `kebabulorace` runs game/tools/check_kebabulo_race.gd:
+# the Palm to Kemal's with Kebabulo added as tajny_klient.gd adds him, on clear roads, Low and Busy
+# traffic: home from either carriageway of Aleje Jerozolimskie, a racer's profile, no U-turn at
+# Żelazna, no long stand in a queue, under the race's time limits; about 25 s.
 # Step 4a of the rebuild: `raceline` runs game/tools/check_race_line.gd: the racing line
 # (race_line.gd) over the whole committed lane graph without a race: its constants repeat
 # traffic.gd's, every stretch between two long streets in every lane stays in its lane and in its
@@ -381,6 +400,10 @@
 # fixes by itself: inside a wall, in a carriageway, under a deck, doubles, stubs, stair slabs, paths
 # walled off; 2026-11-08: no scanned tree in the water or on the asphalt, no fence or hedge in the
 # water; the CHECK rules are only counted).
+# Graft proof (north-east corner, 2026-12-03): `graftproof` runs tools/graft_proof.py --selftest (the tool that
+# proves a graft left every old map element at its index and every old raster pixel outside the re-bake windows
+# unchanged must still catch planted faults: an edge swap, a moved old coordinate, an unlisted append, an append
+# outside the corner, a changed protected pixel, a removal, a stub without a reason).
 # Re-bake guard (2026-11-14): `postpasses` runs tools/check_post_passes.py (road_fixes, lane_tapers, zamek_ramps,
 # object_fixes, road_profiles, lane_links and parked_thin each leave the committed map unchanged: a pass that is not
 # idempotent drifts it on every re-run).
@@ -416,6 +439,10 @@
 # street front in game/data/photo_fronts.json faces straight into a neighbour 8 m or taller: a front
 # on a shared wall stood over the roofs of Krakowskie Przedmieście as a free slab; no map beyond
 # centrum.json, CI too).
+# The LIM - Oxford Tower footbridge (F, 2026-12-03): `limbridge` runs tools/lim_bridge.py --check (the
+# footbridge over Nowogrodzka and the gallery along Oxford Tower level at the gallery's height, not pinned
+# to the ground at its ends, on columns clear of the lanes, one flight up, the three car parks surfaced;
+# the deck's height over the ground and the road needs terrain.json from the map pack).
 # The obelisk's semicircle north of the Palace (F, 2026-11-17): `defiladobelisk` runs
 # tools/defilad_obelisk.py --check (no mapped wall loop, service ramp, zebra or garage door left on it;
 # no map beyond centrum.json, CI too).
@@ -534,7 +561,7 @@ fi
 # Operation Unslop review (2026-11-05): the road loop ran the whole --quick (~100 steps, most start
 # the game) after every tweak. --roads keeps only the steps a road rule can break; steps not in
 # STEPS_ALL on this branch (e.g. `smooth` before the smooth-roads PR) are skipped.
-STEPS_ROADS=(map roads streets streetdetails streetpass design models overrides smooth fixes centralnyramp zamekramps photofronts objecttypes cyclehang portbridge objects tramstops drive stuckspots)
+STEPS_ROADS=(map roads streets streetdetails streetpass design models overrides smooth fixes centralnyramp centralnataxis zamekramps photofronts objecttypes cyclehang portbridge objects tramstops drive stuckspots)
 # Loop 3g-1: minutes of play in the police soak (P13; the full one is 10).
 SOAK_MINUTES=${NW_SOAK_MINUTES:-3}
 # Longest a single step may take, in seconds, before it is stopped (macOS has no `timeout`).
@@ -1137,6 +1164,21 @@ for s in $want; do
 					fi ;;
 				*) row FAIL "architecture" $secs "$(grep -E '^check_architecture( selftest)?:' $logs/architecture.log | head -1) · $counts ($logs/architecture.log)" ;;
 			esac ;;
+		# Per-PR rows for the phone check and the questions (2026-12-03): docs/phone-check/ and docs/questions/
+		# are well formed, phone-check ids unique (also against docs/PHONE-CHECK.md), the fold works (no map; CI too).
+		prlists)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/pr_lists.py --check > $logs/prlists.log 2>&1
+			code=$?
+			if (( code == 0 )); then
+				python3 -I $ROOT/tools/pr_lists.py --selftest >> $logs/prlists.log 2>&1
+				code=$?
+			fi
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "prlists" $secs "pr_lists: OK" ;;
+				*) row FAIL "prlists" $secs "$(grep -m1 -E '^pr_lists( selftest)?:' $logs/prlists.log) ($logs/prlists.log)" ;;
+			esac ;;
 		# Block eaves (2026-11-19): street_blocks/index.json's `eaves`, the walls' tops a kept LoD2
 		# roof is lifted to (map_builder _lift_block_roof), match the block models (no map).
 		blockeaves)
@@ -1275,6 +1317,15 @@ for s in $want; do
 				0) row PASS "kladka" $secs "$(grep '^kladka: ' $logs/kladka.log | tail -1)" ;;
 				*) row FAIL "kladka" $secs "$(grep '^kladka: ' $logs/kladka.log | tail -1) ($logs/kladka.log)" ;;
 			esac ;;
+		limbridge)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/lim_bridge.py --check > $logs/limbridge.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "limbridge" $secs "$(grep '^lim_bridge: ' $logs/limbridge.log | tail -1)" ;;
+				*) row FAIL "limbridge" $secs "$(grep '^lim_bridge: ' $logs/limbridge.log | tail -1) ($logs/limbridge.log)" ;;
+			esac ;;
 		defiladobelisk)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/defilad_obelisk.py --check > $logs/defiladobelisk.log 2>&1
@@ -1410,6 +1461,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "footroad" $secs "$(grep '^check_foot_on_road: ' $logs/footroad.log | tail -1)" ;;
 				*) row FAIL "footroad" $secs "$(grep '^check_foot_on_road: ' $logs/footroad.log | tail -1) ($logs/footroad.log)" ;;
+			esac ;;
+		graftproof)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/graft_proof.py --selftest > $logs/graftproof.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "graftproof" $secs "$(grep '^graft_proof selftest: ' $logs/graftproof.log | tail -1)" ;;
+				*) row FAIL "graftproof" $secs "$(grep -E 'MISSED|FAILS|selftest' $logs/graftproof.log | tr '\n' ' ') ($logs/graftproof.log)" ;;
 			esac ;;
 		postpasses)
 			t0=$EPOCHREALTIME
@@ -1611,6 +1671,7 @@ for s in $want; do
 		# faces per class in the runtime and prebuilt sectors, every city body classed.
 		solids) skip_prebuilt solids || check solids '^solids:' --script res://tools/check_solids.gd ;;
 		colliders) check colliders '^check_colliders:' --script res://tools/check_colliders.gd ;;
+		centralnataxis) skip_prebuilt centralnataxis || check centralnataxis '^check_centralna_taxis:' --script res://tools/check_centralna_taxis.gd ;;
 		softthings) skip_prebuilt softthings || check softthings '^check_soft_things:' --script res://tools/check_soft_things.gd ;;
 		panelstates) check panelstates '^check_panel_states:' --script res://tools/check_panel_states.gd ;;
 		deckxray) check deckxray '^check_deck_xray:' --script res://tools/check_deck_xray.gd ;;
@@ -1622,6 +1683,13 @@ for s in $want; do
 		oldtowndrive) check oldtowndrive '^check_old_town_drive:' --fixed-fps 60 --script res://tools/check_old_town_drive.gd ;;
 		finite) check finite '^check_finite:' --fixed-fps 60 --script res://tools/check_finite.gd ;;
 		heightthreads) check heightthreads '^check_height_threads:' --script res://tools/check_height_threads.gd ;;
+		walk)
+			check walk-selftest '^check_walk:' --script res://tools/check_walk.gd -- --path=runtime --plant-gap
+			if (( no_prebuilt )) || [[ ! -f $GAME/map/index.res ]]; then
+				check walk '^check_walk:' --script res://tools/check_walk.gd -- --path=runtime
+			else
+				check walk '^check_walk:' --script res://tools/check_walk.gd
+			fi ;;
 		workerbuild) check workerbuild '^check_worker_build:' --script res://tools/check_worker_build.gd ;;
 		steering) check steering 'check_steering:' --fixed-fps 60 --script res://tools/check_steering.gd ;;
 		colliderules) check colliderules '^check_collide_rules:' --fixed-fps 60 --script res://tools/check_collide_rules.gd ;;
@@ -1786,6 +1854,10 @@ for s in $want; do
 		# script writes the tree's pause (no map; CI too).
 		pause) check pause '^check_pause:' --script res://tools/check_pause.gd ;;
 		activity) check activity '^check_activity:' --script res://tools/check_activity.gd ;;
+		# 2026-12-03: the arrow-follower baseline (check_arrow_drive.gd): the real car steered only by the
+		# HUD's target arrow (follower, shortcut, stubborn drivers) over the story's and the guidance
+		# edge cases' legs on the prebuilt city; a measurement (WARN lines do not fail it), PASS when it ran.
+		arrowdrive) skip_prebuilt arrowdrive || STEP_LIMIT=$(( STEP_LIMIT > 3600 ? STEP_LIMIT : 3600 )) check arrowdrive '^check_arrow_drive:' --fixed-fps 60 --script res://tools/check_arrow_drive.gd -- --nosave --prebuilt ;;
 		districts) check districts '^check_districts:' --script res://tools/check_districts.gd ;;
 		syrenki) check syrenki '^syrenki:' --script res://tools/check_syrenki.gd ;;
 		cassettes) check cassettes '^cassettes:' --script res://tools/check_cassettes.gd ;;
@@ -1796,6 +1868,8 @@ for s in $want; do
 		racelinks-drive) skip_prebuilt racelinks-drive || check racelinks-drive '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd -- --links --prebuilt ;;
 		raceline) check raceline '^race_line:' --script res://tools/check_race_line.gd ;;
 		racebench) check racebench '^check_race_bench:' --script res://tools/check_race_bench.gd ;;
+		# Kebabulo's race back to Kemal's (F 2026-12-03): a racer's profile, home from either carriageway, no U-turn, no long stand.
+		kebabulorace) check kebabulorace '^check_kebabulo_race:' --script res://tools/check_kebabulo_race.gd ;;
 		raceplanner) check raceplanner '^check_race_planner:' --script res://tools/check_race_planner.gd ;;
 		# The street races on the activity kit (2026-11-14): the real rivals.gd played headless on the real lane graph.
 		rivals) check rivals '^check_rivals:' --script res://tools/check_rivals.gd ;;
@@ -1820,6 +1894,8 @@ for s in $want; do
 		# The story Doba w Warszawie (story_arc.gd) and the napkin LISTA (napkin.gd), F 2026-11-26.
 		storyarc) check storyarc '^check_story_arc:' --script res://tools/check_story_arc.gd ;;
 		storypins) check storypins '^check_story_pins:' --script res://tools/check_story_pins.gd ;;
+		# 2026-12-03: the story's driving goals (Tajny klient's legs, the tours' stops) lie on a drivable lane, in play, routable.
+		storygoals) check storygoals '^check_story_goals:' --script res://tools/check_story_goals.gd -- --nosave ;;
 		napkin) check napkin '^check_napkin:' --script res://tools/check_napkin.gd ;;
 		# Promo Mode (promo_mode.gd, F 2026-11-20): the clock's -15 / +15, the car and free cameras, the
 		# saved shots and COPY's flags (no map; CI too).

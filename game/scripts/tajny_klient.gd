@@ -21,7 +21,8 @@ extends "res://scripts/activity.gd"
 ##      the drumroll and the grade from the player's own run (the dish, how warm it came, the
 ##      bumps, the pour), an 11/10 for a perfect one, and the RECENZJA card.
 ##   3. PAYOFF. "Kto pierwszy pod Kemalem, ten przykleja!": a race back to the shop against his
-##      Porsza on the race session (race_session.gd: one racer, Halina's gentle profile). At the
+##      Porsza on the race session (race_session.gd: one racer, his own racer profile, ladder.gd
+##      KEBABULO_RACER; the finish across both carriageways, `race_finish`). At the
 ##      door SZYBA, the 2D payoff (Fable's critique 2026-11-26: kemal_window.gd's beats,
 ##      kemal_window_ui.gd's view, the city's 3D off): Kemal's window from the pavement, the
 ##      winner's hand slaps the round MLASK sticker on the glass (one tap; the high five when
@@ -34,7 +35,9 @@ extends "res://scripts/activity.gd"
 ## pass: no bad endings).
 ##
 ## Chapter saves in the save's [intro] (STAGE_KEY: 1 taken, 2 bought, 3 done; the order's picks
-## beside it): a session that ends mid-chapter is called again and resumes at its chapter. The
+## beside it): a session that ends mid-chapter (the app closed) resumes at its chapter by itself at
+## the next launch's first free moment, no call and nobody else's call first (`resume_due`,
+## F 2026-12-03); a run dropped with the ✕ is called again RETRY s later. The
 ## HELI chip stays hidden until the payoff (F: the phone and the helicopter come after the first
 ## quest). Every beat reaches the stats as a `guide_beat` ("tk_*", `beat`).
 ##
@@ -93,6 +96,8 @@ const PALM_DIRS := [Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1)
 const PALM_REACH := [40.0, 55.0, 70.0]
 ## The roundabout itself: a kerb nearer the Palm than this is on its ring road.
 const PALM_CLEAR := 25.0
+## The Palm's own area: stopping within this of it (on its island) arrives as well as the kerb ring.
+const PALM_AREA_R := ARRIVE_R
 const PORSZA_SIZE := Vector3(1.85, 1.3, 4.4)
 ## The race back's start (F 2026-11-26): both cars side by side on the Palm's kerb, 3, 2, 1, START!
 ## (COUNT_S s; the Porsza held still, the player's car held on the brake until the start).
@@ -111,6 +116,13 @@ const RACE_CHAT_AT := 10.0
 const AHEAD_AT := 8.0
 const NEAR_M := 250.0
 const BUMP_NEAR := 6.0
+## The race back's finish reaches the other carriageway of a dual road this near the kerb ring (m,
+## centreline to ring; `race_finish`): 2 x FINISH_RADIUS less a carriageway's half, so the whole
+## far carriageway is inside the circle.
+const FINISH_ACROSS := 26.0
+## Arriving: within this many metres of the kerb ring (`_arrived`) and slow; the beacon's ring is drawn
+## this big (PT: the ring was StopAssist.RING - 0.5, bigger than the zone that counts). The kerb ring
+## itself (`_kerb_near`) already stands on the pavement side of the lane, not in the building.
 const ARRIVE_R := 9.0
 const STOP_KMH := 12.0
 const HOLD := 0.8
@@ -165,6 +177,11 @@ var grade := 0.0
 var bumps := 0
 var won := false
 var declines := 0
+## A chapter taken in an earlier session and not finished (`resumes`): it starts again by itself
+## at the first free moment of this one, no call (F 2026-12-03: the app closed mid-mission, the next
+## launch showed no mission and no phone, and Wiktor's cinema call rang first). Until then every
+## other caller waits (`holds_opening`). `resume_due` is activity.gd's (the chapters' own resume).
+var _free_t := 0.0
 
 var _world: Node3D
 var _rng := RandomNumberGenerator.new()
@@ -182,6 +199,9 @@ var _porsza_d = null
 var _race: RaceSession
 var _racer: RaceSession.Racer
 var _race_dist := PackedFloat32Array()
+## The race's finish: the middle of its circle (`race_finish`), and the shortcuts (loaded once).
+var _race_goal := Vector3.ZERO
+var _cuts: RaceCuts
 var _race_t := 0.0
 ## The countdown before the race back (COUNT_S down to 0, then the start); 0 while racing.
 var _count := 0.0
@@ -243,6 +263,7 @@ func setup(world: Node3D) -> void:
 	_rng.randomize()
 	saved = _saved()
 	active = on and is_due(wallet)
+	resume_due = active and resumes(saved)
 	if wallet != null and bool(wallet.keep.get(KEEP, false)) and crowds != null:
 		crowds.kemal_mlask()
 	if active:
@@ -291,7 +312,7 @@ static func answered_once(w: Node) -> bool:
 ## at most HOLD_MAX s of play in a session, so a player who never gives him a moment to ring (always
 ## in the air, racing, inside) still gets the other friends' calls.
 func holds_opening() -> bool:
-	return active and holding(answered_once(wallet), _played)
+	return active and holding(answered_once(wallet) and not resume_due, _played)
 
 
 ## The hold's rule (pure, for the check): not answered and under HOLD_MAX s of play.
@@ -310,6 +331,17 @@ static func is_due(w: Node) -> bool:
 	if st > Saved.NONE:
 		return true
 	return not w.intro.has("done") and w.jobs_done() == 0 and int(w.zl) == 0 and w.ladder.is_empty()
+
+
+## The save stands mid-mission (taken or bought, not done): the next launch picks it up by itself.
+static func resumes(st: int) -> bool:
+	return st > Saved.NONE and st < Saved.DONE
+
+
+## The 50 zł advance is paid once per save, at the first yes (a resume or a yes after the ✕ is not
+## paid again).
+static func pays_advance(st_before: int) -> bool:
+	return st_before == Saved.NONE
 
 
 func _saved() -> Saved:
@@ -371,6 +403,10 @@ func _idle_tick(dt: float) -> void:
 	if bool(v[2]):
 		return  # not in the air: the secret customer drives
 	if not free_now.call():
+		_free_t = 0.0
+		return
+	if resume_due:
+		_opening_resume()
 		return
 	if float(v[1]) > MOVING_KMH or log_on:
 		_drove += 0.5
@@ -380,6 +416,21 @@ func _idle_tick(dt: float) -> void:
 		_due = INF
 		ring()
 		_beat("call", "resume" if saved > Saved.NONE else "")
+
+
+## The chapter left mid-way resumes once the player has been free RESUME_SETTLE s (twice a second
+## from `_idle_tick`): its toast, then the run from its saved chapter (`_begin`), no call, no money.
+func _opening_resume() -> void:
+	_free_t += 0.5
+	if _free_t < RESUME_SETTLE or phase != Phase.IDLE:
+		return
+	resume_due = false
+	_due = INF
+	_beat("resumed", str(int(saved)))
+	start()
+	if hud != null and phase == Phase.RUN:  # "Back to it" only when the run really started
+		var l := w("resumed")
+		hud.toast(l[0], l[1], Messages.INFO)
 
 
 func _call_card() -> Dictionary:
@@ -426,6 +477,7 @@ func grounded() -> Array:
 
 func _begin() -> void:
 	_beat("accepted", str(declines))
+	var first := pays_advance(saved)
 	if saved == Saved.NONE:
 		_save(Saved.TAKEN)
 	hud.show_banner(_pick("banner"), COLOUR)
@@ -435,10 +487,10 @@ func _begin() -> void:
 	if saved >= Saved.BOUGHT:
 		_to_palm(true)
 		return
-	if wallet != null:
+	if first and wallet != null:
 		wallet.pay(ADVANCE, 0)
-	var a := w("advance")
-	hud.toast(a[0], a[1], Messages.INFO)
+		var a := w("advance")
+		hud.toast(a[0], a[1], Messages.INFO)
 	_to_shop()
 
 
@@ -451,7 +503,7 @@ func _to_shop() -> void:
 	stage = Stage.TO_SHOP
 	_hold_t = 0.0
 	var r: Vector3 = _shop_kerb["ring"]
-	set_target(Vector2(r.x, r.z))
+	set_target(Vector2(r.x, r.z), false, Vector3.INF, ARRIVE_R)  # the ring is the zone `_arrived` tests
 	_log("to KEBAB U KEMALA: %.0f m" % Vector2(car.global_position.x, car.global_position.z).distance_to(Vector2(r.x, r.z)))
 
 
@@ -492,7 +544,7 @@ func _run_tick(dt: float) -> void:
 			_status("st_palm", r, at, clampf(1.0 - _bag_t / WARM, 0.0, 1.0))
 			if bribe == 0 and _bag_t >= BRIBE_AT:
 				_bribe()
-			elif _arrived(dt, at, kmh, r):
+			elif _arrived(dt, at, kmh, r, PALM):
 				_taste()
 		Stage.RACE:
 			_race_tick(dt, at)
@@ -516,8 +568,14 @@ func quest_objective() -> Array:
 	return []
 
 
-func _arrived(dt: float, at: Vector3, kmh: float, to: Vector3) -> bool:
-	if Vector2(at.x, at.z).distance_to(Vector2(to.x, to.z)) <= ARRIVE_R and kmh < STOP_KMH:
+## `landmark`: the goal's own place when it stands on an island across the carriageways (the Palm on
+## Rondo de Gaulle'a); stopping within PALM_AREA_R of it counts as well as the kerb ring, so a player
+## who drives straight onto the island is not punished. The ring still shows the kerb point.
+func _arrived(dt: float, at: Vector3, kmh: float, to: Vector3, landmark := Vector2.INF) -> bool:
+	var here := Vector2(at.x, at.z)
+	var in_zone := here.distance_to(Vector2(to.x, to.z)) <= ARRIVE_R \
+			or (landmark.is_finite() and here.distance_to(landmark) <= PALM_AREA_R)
+	if in_zone and kmh < STOP_KMH:
 		_hold_t += dt
 	else:
 		_hold_t = 0.0
@@ -643,7 +701,7 @@ func _to_palm(resumed: bool) -> void:
 	_hold_t = 0.0
 	var r: Vector3 = _palm_kerb["ring"]
 	_park_porsza(_palm_kerb)
-	set_target(Vector2(r.x, r.z), true)
+	set_target(Vector2(r.x, r.z), true, Vector3.INF, ARRIVE_R)
 	var l := w("to_palm")
 	hud.toast(l[0], l[1], Messages.QUEST_LINE)
 	_beat("bought", "resume" if resumed else "")
@@ -785,7 +843,6 @@ func tasting_spec() -> Dictionary:
 		"badge": b[0] if not b.is_empty() else [],
 		"dish": KebabStand.dish_id(STAND, dish),
 		"caption": w("mlask_caption"),
-		"seed": int(grade * 10.0) + dish * 7 + bumps,
 		"light": PalmTastingUi.light_of(clock_node),
 	}
 
@@ -880,9 +937,10 @@ func _start_race() -> void:
 		return
 	stage = Stage.RACE
 	step = ""
-	var goal: Vector3 = _shop_kerb["ring"]
+	var kerb: Vector3 = _shop_kerb["ring"]
 	var node: int = graph.e_b[int(_shop_kerb["edge"])]
-	_race_dist = graph.distances_to(node)
+	var at := race_finish(graph, Vector2(kerb.x, kerb.z), int(_shop_kerb["edge"]), float(_shop_kerb["s"]))
+	_race_goal = Vector3(at.x, kerb.y, at.y)
 	var g := _grid_edge(_palm_kerb)
 	var e: int = g[0]
 	var lane: int = maxi(graph.e_lanes[e] - 1, 0)
@@ -894,15 +952,18 @@ func _start_race() -> void:
 	_porsza_d.persistent = true
 	_porsza_d.stun = COUNT_S + 0.5
 	_grid(e, lane, s)
+	if _cuts == null:
+		_cuts = RaceCuts.new()
+		_cuts.load_cuts(graph)
 	_race = RaceSession.new()
-	_race.setup(graph, traffic, RacePlanner.new(graph), RaceCuts.new(), {node: _race_dist})
-	_race.course(PackedInt32Array([node]), Vector2(goal.x, goal.z), RaceSession.FINISH_RADIUS)
+	_race.setup(graph, traffic, RacePlanner.new(graph), _cuts)
+	_race.course(PackedInt32Array([node]), at, RaceSession.FINISH_RADIUS)
 	var pc := 0
 	if "top_mult" in car and "accel_mult" in car:
 		pc = Ladder.car_class(float(car.top_mult), float(car.accel_mult))
-	_racer = _race.add(_porsza_d, "Kebabulo", Ladder.FIRST_RACER, Ladder.pace(0),
-			{"top": Ladder.class_top(Ladder.race_class(0), pc), "cuts": false, "dice": _rng.randi()})
+	_racer = add_kebabulo(_race, _porsza_d, pc, _rng.randi())
 	_race.prepare()
+	_race_dist = _race.distances(_racer, 0)
 	_race_t = 0.0
 	_rank_t = 0.0
 	_count = COUNT_S
@@ -913,9 +974,49 @@ func _start_race() -> void:
 	if bubbles != null:
 		bubbles.clear()  # the grid: no passer-by or talking palm over the countdown
 		bubbles.tag(_porsza, w("kebabulo")[0], COLOUR, PORSZA_SIZE.y + 0.9)
-	set_target(Vector2(goal.x, goal.z))
+	set_target(at, false, Vector3.INF, RaceSession.FINISH_RADIUS)  # the finish's own circle, across both carriageways
 	_beat("grid")
 	_log("the grid at the Palm, race to Kemal: %.0f m by road" % _player_left())
+
+
+## The middle of the race back's finish circle (RaceSession.FINISH_RADIUS) for the kerb ring at
+## `ring` on edge `edge` at `s` (F's playtest 2026-12-03: Kemal's door is on the south carriageway
+## of Aleje Jerozolimskie, so Kebabulo, coming west on the north one, drove 280 m past the shop to
+## turn round at Żelazna and back: "goes to turn properly" while the arrow points straight at the
+## shop). Where a separate carriageway the other way runs within FINISH_ACROSS m of the ring (a
+## dual road, not the street's own other half), the circle's middle is the shop carriageway's lane
+## nearest the other one and the circle reaches over both, so arriving level
+## with the shop on either side is home, for him and for the player (`RaceSession.home_at` with the
+## race's `ends`); elsewhere it is the ring itself.
+static func race_finish(g: LaneGraph, ring: Vector2, edge: int, s: float) -> Vector2:
+	var way := g.direction(edge, s)
+	var hit: Array = g.snap(ring, FINISH_ACROSS, -way)
+	if hit.is_empty():
+		return ring
+	var f: int = hit[0]
+	if f == edge or f == g.e_reverse[edge] or absf(g.height(f, float(hit[2])) - g.height(edge, s)) > 1.5:
+		return ring
+	var p := g.point_at(f, float(hit[2]), 0.0)
+	if p.distance_to(ring) > FINISH_ACROSS:
+		return ring
+	# On the shop's carriageway, in its lane nearest the other one (the ring is drawn on the road,
+	# check_story_goals.gd; the median between can be tram tracks): the kerb ring and the far
+	# carriageway's lanes are both inside the circle.
+	var best := ring
+	for lane in g.e_lanes[edge]:
+		var q := g.point_at(edge, s, g.lane_offset(edge, lane))
+		if q.distance_to(p) < best.distance_to(p):
+			best = q
+	return best
+
+
+## Kebabulo on race session `race` (its course set) in traffic driver `d`: his racer profile
+## (ladder.gd KEBABULO_RACER: a racer with every shortcut and his nerve in a queue), his pace, the
+## race's class top for the player's car class `pc` (rung 0's class), his dice. The race bench and
+## check_kebabulo_race.gd add him the same way.
+static func add_kebabulo(race: RaceSession, d, pc: int, dice: int) -> RaceSession.Racer:
+	return race.add(d, "Kebabulo", Ladder.KEBABULO_RACER, Ladder.KEBABULO_PACE,
+			{"top": Ladder.class_top(Ladder.race_class(0), pc), "cuts": true, "dice": dice})
 
 
 ## The player's car beside the Porsza on the next lane in (behind it on a one-lane kerb).
@@ -972,18 +1073,11 @@ func hold_car(c: Node) -> void:
 	c.parked = true  # a held brake at a standstill reverses (car.gd): parked, as rivals.gd's start
 
 
+## The player's metres to the finish, as the race session counts Kebabulo's (the roads through the
+## finish's circle end where they enter it).
 func _player_left() -> float:
 	var p := Vector2(car.global_position.x, car.global_position.z)
-	var goal: Vector3 = _shop_kerb["ring"]
-	var hit: Array = graph.snap(p, 25.0)
-	if hit.is_empty():
-		return p.distance_to(Vector2(goal.x, goal.z)) * 1.3
-	var e: int = hit[0]
-	var best: float = graph.remaining(_race_dist, e, float(hit[2]))
-	var rev: int = graph.e_reverse[e]
-	if rev >= 0:
-		best = minf(best, graph.remaining(_race_dist, rev, graph.e_len[e] - float(hit[2])) + 25.0)
-	return best
+	return RaceSession.remaining_from(graph, _race_dist, p, _race_goal, _race.ends)
 
 
 func _race_tick(dt: float, at: Vector3) -> void:
@@ -999,14 +1093,14 @@ func _race_tick(dt: float, at: Vector3) -> void:
 	if _rank_t <= 0.0:
 		_rank_t = 0.2
 		_race.rank(_player_left())
-	var goal: Vector3 = _shop_kerb["ring"]
+	var goal := _race_goal
 	var left := _player_left()
 	var place := _race.place_of(left)
 	_race_lines(place, left)
 	var m := roundi(Vector2(at.x, at.z).distance_to(Vector2(goal.x, goal.z)))
 	var hint: Array = _race_chat if _race_t >= RACE_CHAT_AT and _race_chat.size() >= 2 else w("st_race")
 	status(_pick("race_banner"), "", "%d m" % m, hint, 0.0, Color(0, 0, 0, 0), "1ST" if place == 1 else "2/2")
-	if Vector2(at.x, at.z).distance_to(Vector2(goal.x, goal.z)) <= RaceSession.FINISH_RADIUS:
+	if RaceSession.home_at(graph, at, goal, _race.ends):
 		_payoff(not _racer.home)
 	elif _racer.home and _race_t > 0.0 and not won and step == "":
 		# He is there first: he waits by the door (the race ends when the player arrives).
