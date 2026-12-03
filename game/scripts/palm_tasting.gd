@@ -247,6 +247,7 @@ func _go(p: Phase) -> void:
 		Phase.CHEW:
 			_set_line(["", ""], "")
 		Phase.MLASK:
+			pass
 		Phase.VERDICT:
 			line_i = 0
 			_set_line(verdict[0] if not verdict.is_empty() else ["", ""], "kebabulo")

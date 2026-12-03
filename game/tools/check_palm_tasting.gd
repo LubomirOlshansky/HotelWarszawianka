@@ -159,7 +159,9 @@ func _beats() -> void:
 	_run(s, Tasting.TAP_S + 0.05)
 	_expect(not s.tap(), "a tap while the fan walks up does nothing")
 	_run(s, Tasting.FAN_WALK_S)
-	_expect(s.tap() and s.phase == Tasting.Phase.FAN and s.who == "kebabulo", "a tap: his yes")
+	_expect(s.tap() and s.phase == Tasting.Phase.FAN and s.who == "kebabulo", "a tap: his subscribe question")
+	_run(s, Tasting.TAP_S + 0.05)
+	_expect(s.tap() and s.phase == Tasting.Phase.FAN and s.who == "fan", "a tap: the fan's answer")
 	_run(s, Tasting.TAP_S + 0.05)
 	_expect(s.tap() and s.phase == Tasting.Phase.SELFIE, "a tap: the selfie")
 	_run(s, Tasting.SELFIE_S + 0.05)
@@ -174,9 +176,9 @@ func _beats() -> void:
 ## staging lands in order.
 func _mlask_hold() -> void:
 	_expect(Tasting.MLASK_S >= 2.0, "the MLASK is held %.1f s (at least 2)" % Tasting.MLASK_S)
-	_expect(Tasting.MLASK_FACE_AT < Tasting.MLASK_INSET_AT and Tasting.MLASK_INSET_AT < Tasting.MLASK_CHAT_AT
-			and Tasting.MLASK_CHAT_AT < Tasting.MLASK_CAPTION_AT and Tasting.MLASK_CAPTION_AT < Tasting.MLASK_S,
-			"the MLASK's staging in order: the face, Zbyszek, the chat, the caption")
+	_expect(Tasting.MLASK_FACE_AT < Tasting.MLASK_INSET_AT
+			and Tasting.MLASK_INSET_AT < Tasting.MLASK_CAPTION_AT and Tasting.MLASK_CAPTION_AT < Tasting.MLASK_S,
+			"the MLASK's staging in order: the face, Zbyszek, the caption")
 	var s := Tasting.new(_spec(8.6))
 	_run(s, Tasting.IN_S + 0.05)
 	_run(s, Tasting.TAP_S)

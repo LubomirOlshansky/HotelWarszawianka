@@ -2557,7 +2557,7 @@ func _close_up() -> void:
 ## centre and the giant word bouncing letter by letter at once; his face rises at MLASK_FACE_AT, big
 ## (MLASK_FACE scene px a face px, the panel's hero, over the word's lower third), in bliss with
 ## sauce drops; a dead hold; Zbyszek's small inset bottom left at MLASK_INSET_AT; the chat panel
-## (the stream layer's) at MLASK_CHAT_AT and the caption strip under his face at MLASK_CAPTION_AT.
+## (the stream layer's) and the caption strip under his face at MLASK_CAPTION_AT.
 ## No pigeon inset and no hearts in the panel. A hard cut back to the street after it.
 func _mlask_panel() -> void:
 	var t := tasting.t
