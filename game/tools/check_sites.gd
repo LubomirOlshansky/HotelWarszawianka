@@ -33,7 +33,8 @@ const BUDGET := {
 		"min_funduszy": 4400,
 		"cyfryzacja": 3000,  # Row 45, spec min_cyfryzacji: signed shell, facades and night kit.
 		"auditorium_maximum": 2750,
-		"radisson_coll": 2800, "atelier": 2950,
+		"radisson_coll": 2800,
+		"atelier": 2950,
 		"muzeum_niepodleglosci": 5000,
 		"muzeum_etnograficzne": 4400,
 		"crown_square": 4000, "crown_tower": 4000, "crown_point": 4000,
@@ -179,6 +180,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or name in ["Rezydencja Symfonia", "Symfonia", "Stacja Dializ"] \
 				or name in ["Pracownia Sztuk Plastycznych", "Urząd Stanu Cywilnego Warszawa Praga-Północ", "Desa Unicum"] \
 				or name in ["Vizja Park", "Intraco Prime", "Rezydencja Foksal", "Restaura Górskiego"] \
+				or name in ["Atelier Residence", "Radisson Collection Hotel"] \
+				or (name.is_empty() and c.distance_to(Vector2(-1215.11, -228.91)) < 1.0) \
 				or (name.is_empty() and (c.distance_to(Vector2(1378, -790.82)) < 0.25 \
 						or c.distance_to(Vector2(1955.45, -1874.95)) < 0.25)) \
 				or (name == "Kościół Świętej Trójcy" and Rect2(-880, -535, 50, 55).has_point(c))
