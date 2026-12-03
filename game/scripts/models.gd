@@ -768,11 +768,16 @@ const TAXI_CITY := 0
 const TAXI_APP := 1
 const TAXI_SUPERCAR := 2
 const TAXI_PASAT := 3
-static func _taxi(which: int) -> Shape:
+static func _taxi(which: int, parked := false) -> Shape:
 	var s := Shape.new()
 	var city := which == TAXI_CITY
 	var p := spec(["liftback", "crossover", "supercar", "estate"][which])
 	_vehicle(s, p, fin(Color.WHITE, PAINT))
+	if parked:
+		# The white paint is fixed and the driving lamps are off while waiting at a rank.
+		for i in s.uv.size():
+			if s.uv[i].x in [PAINT, HEAD_LAMP, TAIL_LAMP]:
+				s.uv[i].x = FIXED
 	var roof_y: float = p["roof_y"]
 	var mid := Vector3(0.0, roof_y - 0.2, (p["roof_z0"] + p["roof_z1"]) * 0.5)
 	var W: float = p["W"]
@@ -793,6 +798,8 @@ static func _taxi(which: int) -> Shape:
 			var za := lerpf(z0, z1, float(k) / squares)
 			var zb := lerpf(z0, z1, float(k + 1) / squares)
 			s.side_rect(sgn * (W + 0.018), sgn, y0 + 0.02, y0 + 0.15, za, zb, fin(Color("#1f1f22")))
+	if parked:
+		return s
 	s.keep_if(which == TAXI_APP, mid)
 	# The phone: an upright dark bezel, its screen lit both sides, a row of five dark stars.
 	var phone := Vector3(0.0, roof_y + 0.28, mid.z + 0.1)
@@ -833,6 +840,12 @@ static func _taxi(which: int) -> Shape:
 		s.box(Vector3(x, sill + 0.06, L * 0.5 + 0.03), Vector3(0.1, 0.09, 0.14), fin(Color("#c9ccd1")))
 	s.show()
 	return s
+
+
+## The city taxi without the traffic family's hidden variants. Its roof sign uses the actor
+## shader's night emission on the same mesh, so it follows the parked instance when pushed.
+static func parked_taxi_mesh() -> ArrayMesh:
+	return _taxi(TAXI_CITY, true).mesh()
 
 
 ## A panel van, or a box van (a short cab under a tall box that reaches over it), or (road life

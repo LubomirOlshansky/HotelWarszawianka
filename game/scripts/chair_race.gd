@@ -7,8 +7,10 @@ extends "res://scripts/activity.gd"
 ## the player likes, BACK or the ✕ to the car. Joined to the venue owner (venues.gd "chairs", on foot,
 ## no camera of its own), so nothing else starts while inside.
 ##
-## A session's first races run the gentle league until the player wins one (critique 3.3, the house's
-## gentle day; saved from PR 3); then ETAT.
+## The DEV page's league ladder (PR 2a, critique-2 item 11; saved and dressed in PR 3, section 13.3): a
+## session starts in the gentle league (STAŻ's bots with a softer hand, Bożena and Brajan on the held
+## gear) until the player wins a race, then STAŻ; a podium there opens ETAT, a win in ETAT opens ZARZĄD.
+## A `:league:` in the flag pins one league for the session.
 ##
 ## Flags (dev_flags.gd `chairs_flag`, read here): --chairs=0 (none), --chairs=gp (straight to the grid a
 ## moment after the join, the thumbs drive) with any of `:bot` (the decent script drives chair 0: shots,
@@ -34,9 +36,10 @@ var _car_body: Node3D
 var _hud_was := true
 var _flag := ""
 var _city_drawn := Callable()
-## The test start's options (from the flag) and the session's wins.
+## The test start's options (from the flag), the session's wins and its rung of the league ladder.
 var _opts: Dictionary = {}
 var _wins := 0
+var _league := "gentle"
 ## PT-72: one DEV request can wait through a short blocker and a hidden HUD.
 var _pending_start := 0.0
 var _request_toast := ""
@@ -207,16 +210,37 @@ func _begin() -> void:
 	race_view.steer_mode = str(_opts.get("steer", "slide"))
 	race_view.track = str(_opts.get("track", "tour"))
 	race_view.zoom = float(_opts.get("zoom", Match.ZOOM_DEFAULT))
-	race_view.league = str(_opts.get("league", "gentle" if _wins == 0 else "etat"))
+	race_view.league = str(_opts.get("league", _league))
 	race_view.start(int(_opts.get("seed", 0)))
 	_log("in: league %s" % race_view.league)
 
 
 func _on_finished(r: Dictionary) -> void:
-	if int(r.get("place", 0)) == 1 and bool(r.get("finished", false)):
+	var done := bool(r.get("finished", false))
+	var place := int(r.get("place", 0))
+	if place == 1 and done:
 		_wins += 1
-		if not _opts.has("league"):
-			race_view.league = "etat"
+	if not _opts.has("league"):
+		var up := next_league(_league, place, done)
+		if up != _league:
+			_log("league %s -> %s" % [_league, up])
+		_league = up
+		race_view.league = _league
+
+
+## The ladder's next rung after a race in `league` (critique-2 item 18: ETAT opens on a podium once the
+## gentle races are over, never from a gentle race).
+static func next_league(league: String, place: int, finished: bool) -> String:
+	if not finished or place <= 0:
+		return league
+	match league:
+		"gentle":
+			return "staz" if place == 1 else league
+		"staz":
+			return "etat" if place <= 3 else league
+		"etat":
+			return "zarzad" if place == 1 else league
+	return league
 
 
 func _on_closed() -> void:
