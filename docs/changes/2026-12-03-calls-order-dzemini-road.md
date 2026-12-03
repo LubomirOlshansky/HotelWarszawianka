@@ -1,5 +1,5 @@
 - The story friends now call in the story's order after Kebabulo's opening.
-- Kebabulo's DŻEMINI and MLASK errands pay for the real road distance, not a guess.
+- Kebabulo's DŻEMINI and MLASK errands now pay by the real road you drive, not a straight-line guess.
 
 ## Backlog
 - fixed: PT-68, a later chapter's friend rang before an earlier one after a long Tajny opening
