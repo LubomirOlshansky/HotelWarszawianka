@@ -153,28 +153,28 @@ func _finish() -> void:
 	_car = null
 
 
-## PT-23 (2026-11-06): the stuck offer never came up while the ride app held the context button.
+## PT-23 (2026-11-06): the stuck offer never came up while a lower button held the context button.
+## Since 2026-12-03 there is no idle ŁUBER button (a ride is asked for in the phone); KASETA is the lowest.
 func _pill_ranks() -> void:
 	var hud: CanvasLayer = Hud.new()
 	root.add_child(hud)
 	var fails: Array[String] = []
-	hud.show_pill("ŁUBER", "ŁUBER", "ride")
+	hud.show_pill("KASETA", "time tape", "tape")
 	if not hud.pill_free_for("unstuck"):
-		fails.append("POMOC DROGOWA can't take the button from ŁUBER")
+		fails.append("POMOC DROGOWA can't take the button from KASETA")
 	hud.show_pill("POMOC DROGOWA", "tow truck", "unstuck")
-	if hud.pill_free_for("ride") or hud.pill_free_for("ride_start") or hud.pill_free_for("tape"):
-		fails.append("the ride app or KASETA can take the button back from POMOC DROGOWA")
+	if hud.pill_free_for("ride_start") or hud.pill_free_for("tape"):
+		fails.append("START KURS or KASETA can take the button back from POMOC DROGOWA")
 	if not hud.pill_free_for("call"):
 		fails.append("a rescue call can't take the button from POMOC DROGOWA")
 	hud.hide_pill()
-	if not hud.pill_free_for("ride"):
-		fails.append("ŁUBER can't come back once the offer is gone")
+	if not hud.pill_free_for("tape"):
+		fails.append("KASETA can't come back once the offer is gone")
 	hud.show_pill("WEZWANIE", "rescue call")
 	if hud.pill_free_for("unstuck"):
 		fails.append("POMOC DROGOWA takes the button from a rescue call")
-	hud.show_pill("ŁUBER", "ŁUBER", "ride")
-	if not hud.pill_free_for("tape"):
-		fails.append("KASETA can't take the button from ŁUBER")
+	if hud.PILL_RANK.has("ride"):
+		fails.append("PILL_RANK ranks the old idle ŁUBER button again")
 	hud.queue_free()
 	if not fails.is_empty():
 		_problems += 1
