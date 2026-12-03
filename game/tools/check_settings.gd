@@ -33,7 +33,7 @@ func _initialize() -> void:
 			and fresh.master == 1.0 and fresh.music == 1.0 and fresh.effects == 1.0 and not fresh.perf and fresh.classic_follow \
 			and fresh.fps == 60 and fresh.style == 0 and not fresh.zone_cap and fresh.handling == 0 and is_equal_approx(fresh.character, Settings.CHARACTER_DEFAULT) \
 			and not fresh.text_large and not fresh.calm and not fresh.color_safe and fresh.vibration and fresh.stop_assist \
-			and not fresh.left_handed and not fresh.auto_pour and fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == 65.0 and fresh.pitch == 30.0 and fresh.camera_view == 0 \
+			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == 65.0 and fresh.pitch == 30.0 and fresh.camera_view == 0 \
 			and fresh.collide == Settings.DEFAULT_COLLIDE and fresh.soft_fences == Settings.DEFAULT_SOFT
 	print("defaults from a missing file: %s (%s)" % ["OK" if defaults else "WRONG", fresh.summary()])
 	ok = ok and defaults
@@ -115,7 +115,7 @@ func _initialize() -> void:
 	a.stop_assist = false
 	a.left_handed = true
 	a.auto_pour = true
-	a.lane_assist = false  # off by choice (on is the default since 2026-11-13) survives the round trip
+	a.lane_assist = true  # on by choice (off is the default since 2026-12-03, PT-81) survives the round trip
 	a.pads = Settings.PADS_ARROWS  # the arrows by choice (the slider is the default since 2026-11-14) survive
 	a.view = 40.0
 	a.pitch = 50.0
@@ -125,7 +125,7 @@ func _initialize() -> void:
 	b.path = SCRATCH
 	b.load_file()
 	var same := a.summary() == b.summary() and b.classic_follow == a.classic_follow and b.view == 40.0 and b.pitch == 50.0 and b.camera_view == 2 \
-			and not b.lane_assist and b.pads == Settings.PADS_ARROWS and b.collide == 3 and not b.soft_fences and b.grade == 1 and b.auto_pour
+			and b.lane_assist and b.pads == Settings.PADS_ARROWS and b.collide == 3 and not b.soft_fences and b.grade == 1 and b.auto_pour
 	# H1: saves from before the „Charakter jazdy" slider: Sport is its right end, Cruise the new
 	# default, Grounded Realnie, and a moved sensitivity shifts it by half its offset.
 	for row: Array in [[1, 0.5, 1.0, 0], [0, 0.5, Settings.CHARACTER_DEFAULT, 0], [2, 0.5, Settings.CHARACTER_DEFAULT, 1], [0, 0.9, Settings.CHARACTER_DEFAULT + 0.2, 0]]:
@@ -140,15 +140,16 @@ func _initialize() -> void:
 			print("check_settings: an old save %s loads as character %.2f handling %d" % [row, m.character, m.handling])
 			ok = false
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_OLD))
-	# F 2026-11-13: a save from before the arrows (lane assist off, no `lane_assist_default`, no
-	# `pads`) loads with the lane assist on; F 2026-11-14: and the slider.
+	# PT-81 (F 2026-12-03): a save from the on default (lane assist on, `lane_assist_default` 1, no
+	# `pads`) loads with the lane assist off, once; F 2026-11-14: and the slider.
 	var cfg_la := ConfigFile.new()
-	cfg_la.set_value("game", "lane_assist", false)
+	cfg_la.set_value("game", "lane_assist", true)
+	cfg_la.set_value("game", "lane_assist_default", 1)
 	cfg_la.save(SCRATCH_OLD)
 	var la := Settings.new()
 	la.path = SCRATCH_OLD
 	la.load_file()
-	var la_ok := la.lane_assist and la.pads == Settings.PADS_SLIDER
+	var la_ok := not la.lane_assist and la.pads == Settings.PADS_SLIDER
 	print("an old save's lane assist and pads: %s (lane assist %s, pads %d)" % ["OK" if la_ok else "WRONG", la.lane_assist, la.pads])
 	ok = ok and la_ok
 	# F 2026-11-14: a save from 2026-11-13 (`pads` 0, the arrows default then, no `pads_default`)

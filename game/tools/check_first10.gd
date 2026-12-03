@@ -145,6 +145,13 @@ func _due() -> void:
 	w.ladder.clear()
 	w.intro.clear()
 	_expect(First10.first_launch(w), "a fresh save: the first launch (the opening)")
+	# PT-80 (F 2026-12-03): Tajny klient takes the guide's place on a fresh save; the flyover stays.
+	for want: Array in [[false, true, true], [false, false, false]]:
+		var g := First10.new()
+		g.wallet = w
+		g.setup(bool(want[0]), bool(want[1]))
+		_expect(not g.guide and g.opening == bool(want[2]), "no guide, opening wanted %s: the flyover %s" % [want[1], g.opening])
+		g.free()
 	w.intro[First10.GUIDE_KEY] = 20261122
 	w.intro[First10.OPENED_KEY] = 20261122
 	_expect(not First10.first_launch(w), "the opening seen: no flyover, no Palace start again")
