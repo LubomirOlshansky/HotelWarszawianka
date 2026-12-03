@@ -2033,7 +2033,7 @@ func _build_places(data: Dictionary, world: Node3D) -> void:
 		"dialogue": dialogue,
 		"clock": tod.local_clock,
 		"focus": func() -> Vector3: return cam_focus,
-		"vehicle": vehicle_now,
+		"vehicle": vehicle_now, "parked": soft_things.add_parked,
 		"logs": {"tamka": flags.tamka_log},
 	}
 	await places.build(map, ctx, flags.solo_site)
