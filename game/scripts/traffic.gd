@@ -488,7 +488,8 @@ const PLAYER_LONG := 4.5
 const PLAYER_WIDE := 1.9
 ## ... and the knot rule is the last resort only: a racer stands in a queue like any car, and
 ## slips through the car ahead only after RACE_KNOT_LAST s without moving (a ring of cars that
-## wait for each other; the town's own cars give up on one after 8 s).
+## wait for each other; the town's own cars give up on one after 8 s). A driver's own `race_knot`
+## (ladder.gd `knot`: Kebabulo's few seconds) stands for it.
 const RACE_KNOT_LAST := 30.0
 ## Cars across a junction (`_race_cross`). A racer took a crossing car for a car in its way only
 ## within 7 m, and after 1.5 s of waiting for one no longer: at speed that was a dead
@@ -499,7 +500,8 @@ const RACE_KNOT_LAST := 30.0
 ## not a car of its own lanes: a place both come to within CROSS_SLACK s of each other (and the
 ## time the two bodies take to clear it) is taken; it brakes to stop CROSS_KEEP m before it, with
 ## its own brakes, and goes when the other is through or would come later. A car that stands in
-## its way it waits for RACE_CROSS_WAIT s (then the knot rule).
+## its way it waits for RACE_CROSS_WAIT s (then the knot rule; a driver's own `race_cross_wait`,
+## ladder.gd `cross_wait`, stands for it).
 const CROSS_SEE := 10.0
 const CROSS_TIME := 2.0
 const CROSS_FAR := 40.0
@@ -681,6 +683,11 @@ class Driver:
 	## seconds it has sat behind a slower car with no way past, and the seconds left of its
 	## satnav's moment after a wrong turn (WRONG_SHOW: it lifts off, hazards on).
 	var race_dare := 1.0
+	## Kebabulo's nerve (ladder.gd `knot`, `cross_wait`; F 2026-12-03: "waits at the roundabout for
+	## other cars"): the seconds it stands in a queue before it slips through (the knot rule,
+	## RACE_KNOT_LAST for everyone else) and waits for a car standing across its way (RACE_CROSS_WAIT).
+	var race_knot := RACE_KNOT_LAST
+	var race_cross_wait := RACE_CROSS_WAIT
 	var accel_now := 0.0
 	var held_up := 0.0
 	var wrong_t := 0.0
@@ -1689,6 +1696,8 @@ func _start(d: Driver, e: int, lane: int, s: float) -> void:
 		d.race_wrong = 0
 		d.race_block = 0.0
 		d.race_dare = 1.0
+		d.race_knot = RACE_KNOT_LAST
+		d.race_cross_wait = RACE_CROSS_WAIT
 		d.race_rng = null
 	d.on_cut = false
 	d.doubt = false
@@ -3041,7 +3050,7 @@ func _drive(d: Driver, dt: float) -> void:
 						lead_v = maxf(0.0, Vector2(player_vel.x, player_vel.z).dot(fwd))
 		if ((cross and gap == d.cross_gap) or gap == out_gap) and d.v < 0.3 and not d.sees_tram:
 			d.cross_wait += dt
-			if d.cross_wait > (RACE_CROSS_WAIT if racer else 8.0):
+			if d.cross_wait > (d.race_cross_wait if racer else 8.0):
 				d.cross_ignore = 3.0
 				d.cross_wait = 0.0
 				_ov_knots += 1
@@ -3401,7 +3410,7 @@ func _race_overtake(d: Driver, leader_gap: float, player_gap: float, dt: float) 
 		# A knot of cars in a junction box (headless runs: Halina stood 20 s at the start behind
 		# a town car that stood too): a racer slips through after RACE_KNOT_LAST s, seen or not.
 		# A crazy driver (town traffic, no race to win) never slips through a queue.
-		if d.still > RACE_KNOT_LAST and d.crazy == 0:
+		if d.still > d.race_knot and d.crazy == 0:
 			d.squeeze = 2.0
 			d.cross_ignore = 2.0
 			d.still = 0.0
@@ -4024,7 +4033,7 @@ func _pass_drive(d: Driver, dt: float) -> void:
 	if d.v < 1.0:
 		# Standing out there (it gave the pass up beside a queue that stands): the last resort.
 		d.still += dt
-		if d.still > RACE_KNOT_LAST and d.crazy == 0:
+		if d.still > d.race_knot and d.crazy == 0:
 			_pass_end(d, 0.0)
 			d.squeeze = 2.0
 			d.cross_ignore = 2.0
