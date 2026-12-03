@@ -59,7 +59,11 @@ const SUB := 5               ## the drawn ground's sub-cells a 10 m cell (2 m) o
 ## "b": PackedVector2Array bank widths (x left, y right: >0 a bank, 0 open, -1 another track),
 ## "r": PackedVector2Array rims (left, right)}. Left is +normal (-d.y, d.x).
 var tracks: Array[Dictionary] = []
+## The cut's bounds: `box` all of it, `boxes` one per region (BOXES), so a test near the WKD slot
+## doesn't hold the ~0.3 km2 between it and the cutting west of Żelazna (their merged box made
+## every ground strip there exact, s_-4_1 +19 % bytes: check_sector_weight).
 var box := Rect2()
+var boxes: Array[Rect2] = []
 var _cells := {}
 var _grid: Callable
 
@@ -67,13 +71,14 @@ var _grid: Callable
 ## What `at` reads, for the prebuilt city to keep (map_builder.gd `_rail_state`): the tracks, the box
 ## and the cells. `_grid` is only read while `setup` runs.
 func state() -> Dictionary:
-	return {"tracks": tracks, "box": box, "cells": _cells}
+	return {"tracks": tracks, "box": box, "boxes": boxes, "cells": _cells}
 
 
 ## The cutting as `state` gave it, with no grid sampled again.
 func restore(s: Dictionary) -> void:
 	tracks.assign(s.get("tracks", []))
 	box = s.get("box", Rect2())
+	boxes.assign(s.get("boxes", [box]))
 	_cells = s.get("cells", {})
 
 
@@ -372,6 +377,9 @@ func _key(p: Vector2) -> Vector2i:
 func _index(cut_only: bool) -> void:
 	_cells.clear()
 	box = Rect2()
+	boxes.clear()
+	for i in BOXES.size():
+		boxes.append(Rect2())
 	for ti in tracks.size():
 		var t: Dictionary = tracks[ti]
 		var pts: PackedVector2Array = t["p"]
@@ -385,13 +393,45 @@ func _index(cut_only: bool) -> void:
 				reach = float(t.get("fw", FLOOR_W)) + maxf(maxf(b[k].x, b[k].y), maxf(b[k + 1].x, b[k + 1].y)) + SHOULDER + 1.0
 			var lo := pts[k].min(pts[k + 1]) - Vector2.ONE * reach
 			var hi := pts[k].max(pts[k + 1]) + Vector2.ONE * reach
-			box = Rect2(lo, hi - lo) if not box.has_area() else box.merge(Rect2(lo, hi - lo))
+			var r := Rect2(lo, hi - lo)
+			box = r if not box.has_area() else box.merge(r)
+			var bi := _region((pts[k] + pts[k + 1]) * 0.5)
+			boxes[bi] = r if not boxes[bi].has_area() else boxes[bi].merge(r)
 			for cz in range(floori(lo.y / CELL), floori(hi.y / CELL) + 1):
 				for cx in range(floori(lo.x / CELL), floori(hi.x / CELL) + 1):
 					var key := Vector2i(cx, cz)
 					var list: PackedInt32Array = _cells.get(key, PackedInt32Array())
 					list.append((ti << 16) | k)
 					_cells[key] = list
+
+
+## Which of BOXES (by index) a point belongs to: the nearest box.
+static func _region(p: Vector2) -> int:
+	var best := 0
+	var bd := INF
+	for i in BOXES.size():
+		var b: Rect2 = BOXES[i]
+		var d := (p.clamp(b.position, b.end) - p).length()
+		if d < bd:
+			bd = d
+			best = i
+	return best
+
+
+## Whether p lies in the cut's bounds (grown by `by`): one region's, not the box spanning them.
+func has(p: Vector2, by := 0.0) -> bool:
+	for b: Rect2 in boxes:
+		if b.has_area() and b.grow(by).has_point(p):
+			return true
+	return false
+
+
+## Whether a rectangle meets the cut's bounds (one region's).
+func touches(r: Rect2) -> bool:
+	for b: Rect2 in boxes:
+		if b.has_area() and b.intersects(r):
+			return true
+	return false
 
 
 ## The nearest sample segment of another track to p within `reach`: (distance, its floor).

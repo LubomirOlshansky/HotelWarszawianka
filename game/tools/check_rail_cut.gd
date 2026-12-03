@@ -13,6 +13,12 @@ extends SceneTree
 ##    are left out; the fences of the street round it are not.
 ## 4. The cutting west of Żelazna is still there (CUT_MIN_KM of track in it).
 ## 5. The car park (tools/varso_lot.py): its lots are asphalt, the railway land is not gravel.
+## 6. The cut's bounds are one box per region (rail_cut.gd `boxes`): the ground between the WKD
+##    slot and the cutting west of Żelazna is in none, so its strips stay cheap (one box spanning
+##    both made s_-4_1 19 % heavier: check_sector_weight).
+##
+## The slot's place comes from the map: the WKD samples are the baked rails inside WKD_BOX, so a
+## re-bake that moves the tracks out of it fails step 1 (under 30 samples, or not on the floor).
 ##
 ## Prints `check_rail_cut: OK` or the failures and exit 1. ~15 s.
 ##   godot --headless --path game --script res://tools/check_rail_cut.gd [-- --verbose]
@@ -136,6 +142,13 @@ func _initialize() -> void:
 			fails.append("the railway land by Varso is gravel (tools/varso_lot.py)")
 	if lots < 4:
 		fails.append("%d of Varso's lots are asphalt, not 4 (tools/varso_lot.py)" % lots)
+
+	# 6. Per-region bounds.
+	if cut.boxes.size() != RailCut.BOXES.size():
+		fails.append("the cut has %d region boxes, not %d (rail_cut.gd boxes)" % [cut.boxes.size(), RailCut.BOXES.size()])
+	for q: Vector2 in [Vector2(-1850.0, 1000.0), Vector2(-1700.0, 900.0)]:
+		if cut.has(q) or cut.touches(Rect2(q, Vector2.ONE)):
+			fails.append("(%.0f, %.0f), between the WKD slot and the west cutting, counts as near the cut" % [q.x, q.y])
 
 	print("check_rail_cut counts: WKD %d samples, %d down, %d walled, %d mouths; %d slot fences left out; west %.1f km; %d lots" % [
 			samples, down, walled, mouths, dropped, west * RailCut.STEP / 1000.0, lots])

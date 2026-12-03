@@ -25,6 +25,13 @@ command line tool for a baked map):
   lot's longest side, a 6 m aisle between pairs) get white separator lines as `edge` markings
   (0.2 m), tagged `lot`, so the painted bays and the cars agree.
 
+- map-wide (F, 2026-12-03: "do we have other places with such problem"): any other `ballast` area
+  from `landuse=railway` of TRACKLESS_AREA m2 or more that holds under one metre of track (rails
+  or trams) per TRACKLESS_RATIO m2 becomes `paving` too. OSM's railway land covers stations, car
+  parks and the ground over tunnels; gravel belongs only where trains run. In the 2026-12-03 map
+  every yard with tracks holds 1 m per 3-15 m2; the trackless ones were by Varso and south of
+  Złote Tarasy (way 575701389, 24,094 m2, three car parks on it, 0 m of track).
+
 Re-running is safe: what it added before (tagged `lot`) is taken out first. ODbL: the outlines are
 OpenStreetMap's (ways in LOTS).
 """
@@ -32,7 +39,7 @@ import json
 import math
 import sys
 
-VERSION = 1
+VERSION = 2
 # A point inside the railway land's outline (OSM way 1064841724) and inside no other ballast.
 RAIL_LAND = (-1700.0, 680.0)
 # OSM ways (amenity=parking), projected as bake_osm.py does; the order of the outline kept.
@@ -51,6 +58,8 @@ LOTS = {
     237751911: [(-1731.5, 749.2), (-1726.8, 753.0), (-1784.1, 773.1), (-1784.4, 773.2), (-1785.2, 770.8),
                 (-1764.4, 763.5), (-1765.2, 761.4)],
 }
+TRACKLESS_AREA = 1500.0  # m2: smaller ballast pieces (a siding's bed) are left as they are
+TRACKLESS_RATIO = 30.0   # m2 of ballast per metre of track: over this, the area is not a track bed
 LINE = 0.2       # m: a bay line's paint (MARK_STYLE edge)
 MIN_AREA = 60.0  # bake_osm.py: smaller lots get no rows
 
@@ -70,6 +79,39 @@ def point_in_poly(x, z, poly):
             inside = not inside
         j = i
     return inside
+
+
+def _track_points(out, step=5.0):
+    """Points every `step` m along the map's rails and tram tracks."""
+    pts = []
+    for r in out.get("rails", []) + out.get("trams", []):
+        p = r["p"]
+        q = list(zip(p[0::2], p[1::2]))
+        for a, b in zip(q, q[1:]):
+            n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / step))
+            pts.extend((a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n))
+    return pts, step
+
+
+def trackless(out):
+    """The ground `ballast` surfaces (no deck) of TRACKLESS_AREA m2 or more with under 1 m of track
+    per TRACKLESS_RATIO m2: [(surface, area, metres of track)]."""
+    pts, step = _track_points(out)
+    found = []
+    for s in out.get("surfaces", []):
+        if s.get("k") != "ballast" or s.get("dk", -1) >= 0:
+            continue
+        poly = list(zip(s["p"][0::2], s["p"][1::2]))
+        area = abs(ring_area(poly))
+        if area < TRACKLESS_AREA:
+            continue
+        xs = [p[0] for p in poly]
+        zs = [p[1] for p in poly]
+        x0, x1, z0, z1 = min(xs), max(xs), min(zs), max(zs)
+        metres = step * sum(1 for x, z in pts if x0 <= x <= x1 and z0 <= z <= z1 and point_in_poly(x, z, poly))
+        if area > TRACKLESS_RATIO * metres:
+            found.append((s, area, metres))
+    return found
 
 
 def bay_lines(poly):
@@ -108,6 +150,9 @@ def apply(out):
                 and point_in_poly(RAIL_LAND[0], RAIL_LAND[1], list(zip(s["p"][0::2], s["p"][1::2]))):
             s["k"] = "paving"
             paved += 1
+    for s, _area, _metres in trackless({"surfaces": surfaces, "rails": out.get("rails", []), "trams": out.get("trams", [])}):
+        s["k"] = "paving"
+        paved += 1
     lines = 0
     for wid, poly in LOTS.items():
         surfaces.append({"k": "parking", "p": [round(c, 2) for q in poly for c in q], "lot": wid})
@@ -132,6 +177,10 @@ def check(out):
     for s in out.get("surfaces", []):
         if s.get("k") == "ballast" and point_in_poly(RAIL_LAND[0], RAIL_LAND[1], list(zip(s["p"][0::2], s["p"][1::2]))):
             problems.append("the railway land south of Varso is gravel again")
+    for s, area, metres in trackless(out):
+        p = s["p"]
+        problems.append(f"gravel with no tracks: {area:.0f} m2 by ({sum(p[0::2]) / (len(p) // 2):.0f}, "
+                        f"{sum(p[1::2]) / (len(p) // 2):.0f}) holds {metres:.0f} m of track (railway land is paving where no train runs)")
     lines = sum(1 for m in out.get("markings", []) if m.get("lot"))
     if lines < 100:
         problems.append(f"only {lines} bay lines")
