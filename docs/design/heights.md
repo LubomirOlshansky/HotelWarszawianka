@@ -1,6 +1,6 @@
 # Ground heights: one owner (TD-31) — design
 
-Status: **v2 after Fable's critique, waiting for F's approval** (2026-12-03). No code changes until F approves.
+Status: **phase 1 approved by F, 2026-12-03 13:45 UTC (decision card in the project thread); phase 2 open** (v2 after Fable's critique).
 Lane: map. Model: Opus designs and writes the core; Codex does the mechanical pieces named below.
 Source: `docs/architecture/tech-debt.md` TD-31, `docs/TECH_BACKLOG.md` item 8, the architecture
 audit's C5 (`/mnt/project-files/architecture-audit/`).
