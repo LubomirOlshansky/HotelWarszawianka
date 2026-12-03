@@ -264,9 +264,6 @@ const BUDGET := {
 	"kai": 1375,
 	"pod_strzelcem": 2980,
 	"instytut_pileckiego": 1300,
-	"petyskus": 2350,
-	"reduta_bp": 1450,
-	"puro_hotel": 2200,
 	"rez_symfonia": 2900,
 	"symfonia": 1300,
 	"stacja_dializ": 1450,
@@ -442,6 +439,9 @@ const BUDGET := {
 	"jablonowskich": 7500,
 	"dom_pod_krolami": 2200,
 	"palac_blanka": 2250,
+	"petyskus": 2350,
+	"reduta_bp": 1450,
+	"puro_hotel": 2200,
 	"biskupow_krakowskich": 5000,
 	"archiwum_agad": 8500,  # 8,500 from 29 Nov: the Kilińskiego zinc wing joins the site (plan 5,418 + about 2,400)
 	"mansjonaria": 2700,  # 2026-11-26: the buttressed house by the oak modelled whole (measured 2458)

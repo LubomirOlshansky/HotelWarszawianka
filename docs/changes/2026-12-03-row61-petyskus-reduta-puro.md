@@ -3,6 +3,7 @@
 ## Backlog
 
 - fixed: Petyskusa’s green roof and restaurant arches, Reduta’s silver roof and tall bank windows, and the Canaletta hotel’s square room grid now have whole-building models.
+- fixed: Building walls follow the three models and leave the yards and passage open. The sites use the existing terrain without cuts, and ground collision stays the same.
 - found: the hotel parcel’s 3D Tiles still show the former office. A current aerial view would confirm the completed terrace and roof setbacks.
 
 ## Roadmap

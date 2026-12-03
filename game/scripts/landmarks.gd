@@ -198,12 +198,6 @@ const TOWERS := [
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
 const INFO := {
-	"petyskus": ["Kamienica Petyskusa", "Klasycystyczna kamienica z arkadami i zielonym dachem.",
-			"A classicist tenement with a green roof and street arcades."],
-	"reduta_bp": ["Reduta Bank Polski", "Ocalałe skrzydło dawnego banku przy Bielańskiej.",
-			"The surviving wing of the former bank on Bielańska."],
-	"puro_hotel": ["Hotel Piure Stare Miasto", "Hotel z tarasem na dachu przy Canaletta 4.",
-			"A hotel with a roof terrace at Canaletta 4."],
 	"kino_muranow": ["Kino Muranów",
 			"Kino studyjne z 1951 roku. Przed nim fontanna z puttami.",
 			"An arthouse cinema since 1951. A fountain with putti in front."],
@@ -440,6 +434,15 @@ const INFO := {
 	"palac_blanka": ["Pałac Blanka",
 			"Pałac przy Senatorskiej z dziedzińcem między dwiema oficynami.",
 			"A palace on Senatorska with a courtyard between its two wings."],
+	"petyskus": ["Kamienica Petyskusa",
+			"Klasycystyczna kamienica z arkadami i zielonym dachem.",
+			"A classicist tenement with a green roof and street arcades."],
+	"reduta_bp": ["Reduta Bank Polski",
+			"Ocalałe skrzydło dawnego banku przy Bielańskiej.",
+			"The surviving wing of the former bank on Bielańska."],
+	"puro_hotel": ["Hotel Piure Stare Miasto",
+			"Hotel z tarasem na dachu przy Canaletta 4.",
+			"A hotel with a roof terrace at Canaletta 4."],
 	"biskupow_krakowskich": ["Pałac Biskupów Krakowskich",
 			"Barokowy pałac na rogu Miodowej i Senatorskiej pod zieloną miedzią.",
 			"A baroque palace at Miodowa and Senatorska under green copper."],
@@ -1610,7 +1613,6 @@ func _find_sites() -> void:
 	_find_muzeum()
 	_find_mdm()
 	_find_skins()
-	_find_sienna_landmarks()
 	_find_vizja_park()
 	_find_architektura_garden()
 	# The Institute next to St Anne's (F, 2026-11-26): a model instead of a street block.
@@ -1623,6 +1625,7 @@ func _find_sites() -> void:
 	_find_jablonowskich()
 	_find_dom_pod_krolami()
 	_find_palac_blanka()
+	_find_plac_teatralny()
 	_find_biskupow_krakowskich()
 	_find_archiwum_agad()
 	_find_gmach_chemii()
@@ -1643,6 +1646,7 @@ func _find_sites() -> void:
 	_find_prosta28()
 	_find_lucka()
 	_find_towarowa22()
+	_find_sienna_landmarks()
 	# F's photos (2026-11-07): the Kolejowa estate, Asbud's towers, the drug works' building site.
 	_find_dzielnica19()
 	_find_stacja_muzeum()
@@ -2006,7 +2010,6 @@ func _find_sites() -> void:
 	if bagienski.size() >= 3:
 		_add_site("bagienski", [bagienski])
 		sites[-1]["replaces_photo_front"] = "b12654"
-	_find_plac_teatralny()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()

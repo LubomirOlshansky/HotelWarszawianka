@@ -8499,6 +8499,8 @@ func _bogoria_setback(ring: PackedVector2Array, foot: float) -> void:
 		kit_casements(kit_rhythm(0.27, width - 0.27, rhythm), [_g + foot + 0.54],
 				2.04, minf(1.15, (width - 0.54) * 0.33 / rhythm.size()),
 				BOGORIA_FRAME, BOGORIA_GLASS, Bars.MULLION, false)
+
+
 # --- Dom Pod Królami (Hipoteczna 2; docs/landmarks/specs/dom_pod_krolami.md) ---
 
 const KROLAMI_ORIGIN := Vector2(-1141.0, -1277.3)
