@@ -1,0 +1,195 @@
+# Ground heights: one owner (TD-31) — design
+
+Status: **v2 after Fable's critique, waiting for F's approval** (2026-12-03). No code changes until F approves.
+Lane: map. Model: Opus designs and writes the core; Codex does the mechanical pieces named below.
+Source: `docs/architecture/tech-debt.md` TD-31, `docs/TECH_BACKLOG.md` item 8, the architecture
+audit's C5 (`/mnt/project-files/architecture-audit/`).
+
+## 1. Why
+
+Heights are the game's most repeated bug class. Of the commits that touch `map_builder.gd`,
+`bake_roads.py`, `road_profiles.py` and `lane_graph.gd`, 74 are about decks, ramps, tunnels,
+cuttings, sunken floors, aprons or falls. The bugs fall into six kinds, each with fixes on main:
+
+| Kind | What the player sees | Fixed on main (examples) | The patch that fixed it |
+| --- | --- | --- | --- |
+| A. Gaps inside one level | the car falls through a viaduct between two deck pieces, or between two approaches | 7cab93e4 (1,848 fall points at 0.5 m on the viaducts), PT-41 (7 m flicker at 937.5, -135.9), loop 3d-1 (Most Świętokrzyski's joint, 7.6 m drop) | `STRIP` (a 4.5 m search, four directions, every frame), `FILL_SEAM`, `DECK_JOINT_SLACK` |
+| B. Level picked by height rules | the car drives under a ramp, gets pinned on a pier, a lane reads the wrong deck | G6 (9699fc3d), PT-18 (e91dfca4, Solec ramp), R8 (lane_graph) | `_drive_level`'s 1.2 m reach, `DECK_FOOT`, `DECK_FOOT_UP`, a deck id per lane-graph edge |
+| C. What is drawn is not what is asked | holes over tunnels, ground poking through roads and beds, flicker | #1019 (hole over the W-Z tunnel), 2a19df1f, 5267578b, 71b206a6 | `_drawn_height` (a second ground function), 26 `road_profiles.py` spots, drape biases |
+| D. Two cities differ | the phone's ground stood up to 7 m off the Mac's | #824 (685 of 240,464 samples) | `restore_heights()` rebuilds four lists on the prebuilt path |
+| E. Shared state while reading | the car's height became NaN | #880 / 87184cc4 | one member made local; `check_height_threads` |
+| F. Each new place adds a branch | a sunken square, a cut, a metro well needs its own case in `terrain_height` | Patelnia, Arka, Defilad ramp, 7 metro wells, Schodki, Plac Zawiszy cover | a new list, a new `if` in `_fill_height`, a new restore step |
+
+The root cause is the same in all six: **a height is computed from rules at the moment it is asked**,
+by whoever asks, from about ten separate stores, and the drawn meshes are built by other functions
+from the same stores. Nothing guarantees that two readers get the same number, that pieces of one
+bridge meet, or that the phone has the same stores as the Mac.
+
+## 2. Today, measured on main dd556fb
+
+Stores (all in `map_builder.gd`, 13,969 lines):
+
+| Store | What | Saved in index.res |
+| --- | --- | --- |
+| `_t_h`, `_terrain` | the 10 m GUGiK grid (240,464 points) | yes |
+| `_fills`, `_fill_cells` | 838 corridors: approaches (raise only) and 250 ground profiles (`s`, set up or down) | yes |
+| `_aprons`, `_apron_cells` | 75 blends where a deck or tunnel end meets the ground | yes |
+| `_sunk`, `_sunk_box` | `SUNKEN` floors (Patelnia, underpasses, Arka, metro wells, Tarasy plaza, Schodki...) | **no** (rebuilt) |
+| `_cut`, `_yard` | the railway cutting west of Centralna and its island platforms | via `_rail_state` |
+| `_cut_deck_cells`, `_cut_landings` | decks over the cut | **no** (rebuilt) |
+| `_decks` (+ `_deck_cells`, `_deck_feet`, `_deck_joints`) | 317 deck pieces in 60 groups | pieces yes, indexes lazily |
+| `_tunnels` | 12 tunnel pieces, 21 portals | yes |
+| `_raise_*`, `_kerb_*` | islands and medians 0.15 m up, kerb lines | yes |
+| `_fine_cells` | the drawn ground's 1 m sub-cells | rebuilt lazily |
+
+Readers: `terrain_height` about 600 calls in 75 files, `ground_height` 222 in 81, `drive_height` 35 in 11,
+`deck_height` 48 in 22, `top_height` 18, `tunnel_*` and `sunk_floor` a few. Two more ground functions
+draw: `_drawn_height` (the ground mesh) and the road drape (`_draped_tri`: a corner on the higher of
+the surface and the drawn ground). Two Python copies of the rules: `tools/check_roads.py` `Map`
+(`terrain`, `drawn`, `ground_height`) and `tools/road_profiles.py`'s scan.
+
+The map is 5.3 x 4.5 km. Roads 461 km, lanes 528 km, paths (footways, cycleways, crossings) 816 km, 2,262 stairs, lane
+graph 4,710 edges. Deck vertices with a same-level neighbour 0.05-4.5 m away: about 4,416 in the
+same deck group, about 145 beside an approach fill, about 31 in another group (the gaps `STRIP`
+searches every frame).
+
+Three more places write while reading, beside the stores above: `_corner_cache` (every drawn read,
+from the worker too), `_index_deck_feet` (first `_decks_at` with feet), `_fine_index`, lane_graph's
+lazy `_heights` and `footway_lift`'s `_buw_looked`. `footway_lift` (island platforms, the BUW roof
+garden) is a level walkers read that no list above holds.
+
+The drawn ground is deliberately not the asked ground (`_drawn_corner_raw`): it is `min(grid,
+terrain)` (raised approaches are drawn by their own sides, `_build_fill_sides`), 0.1 m lower under a
+lowering profile (`SET_SINK`), and a sunken ring grown by a sub-cell diagonal; sub-cells are 0.5 m
+(59 `SUNKEN` entries), 1 m or 2 m (the cut), propagated across shared edges against cracks.
+
+## 3. What the critique changed (Fable, 2026-12-03)
+
+The first draft (one `Heights` resource, the ground stored as one raster of what is drawn, every
+road stamped into it, vehicles holding a level id, then 700 call sites moved) was checked against the
+code. What it got wrong:
+
+- **The raster would break the look and blow the budget.** The drawn ground differs from the asked
+  one on purpose (above), so storing "what is drawn" as the height turns every sunken wall, cut wall
+  and approach side into a 1 m slope for the car. Stamping every road makes 75,000 of 240,000 cells
+  fine: about 36 MB and 15 million ground triangles against an 8 MB cap. Dropped.
+- **Its composition order was not today's** (a sunken floor wins before the fills are read; the cut
+  has five guards). A rewrite of the order is a behaviour change, not a move.
+- **`STRIP` is not only inside one deck group**: 145 gaps are deck-to-approach and 31 cross-group.
+  Seams inside a group alone would leave them open.
+- **A held level id has no home**: the car's height comes from a stateless callable, seven dev
+  teleports and ten checks call `drive_height` directly, and the car has no gravity, so "a real drop
+  off the edge" is the old fall under a new name.
+- **`heights.bin` from `bake_city.gd` is circular**: `road_profiles.py` runs inside `bake_osm.py`
+  before any Godot bake, and `bake_city.gd` needs a renderer.
+- **Numbers**: lanes 528 km not 900; `HEIGHT_STEP` is 8 m; only 98 paths carry a deck; stairs are
+  their own list.
+
+So the plan is now two phases: first the cheap steps that end four of the six kinds with no change
+to the car's API or the look, then the bigger choices decided with the walk check's numbers.
+
+## 4. Phase 1: end kinds A, C (measured), D, E — about 3 days
+
+### 4.1 The walk check first (`check_walk.gd`, verify step `walk`)
+
+Walks every lane of every lane-graph edge at **0.5 m** (about 1.06 million samples) and every deck,
+tunnel and approach corridor across its width, both city paths, reading the heights the game reads
+(`drive_height` carried from the previous sample, as `check_drive`'s autopilot does; `lane_graph
+height`; the drawn surface). Findings:
+
+| Finding | Rule |
+| --- | --- |
+| FALL | the carried height drops more than 1.0 m between two samples on a lane |
+| GRADE | more than 12 % over 4 m on a lane that is not a ramp's foot (a road torn by the grid) |
+| HOLE | the drawn ground over the lane's surface by more than its depth bias (ground shows through, or covers a tunnel's road) |
+| LEVEL | `lane_graph.height` and the carried `drive_height` differ by more than 0.10 m (traffic on another level than the player) |
+| CROSS | across each deck and approach ribbon every 5 m, between its two outer edges only: a sample with no level within 1.2 m of its neighbours (a gap to fall through) |
+| PATHS | runtime and prebuilt differ by more than 1 cm at a sample |
+| NAN | any height not a number |
+
+Findings are keyed by **a fixed 20 m cell plus the finding kind**, with `--at=x,z` and the street's
+name. The baseline is per key, not a total (TD-34's lesson): a new key fails even when the total
+drops. Footways, stairs and sunken edges are not walked per PR (their drops are by design); paths run
+in the nightly with a stair join, report only. Lanes and corridors run per PR from the index, as
+`check_height_threads` does; if they pass 5 minutes in CI they move to their own shard.
+
+### 4.2 Save every height store, freeze the reads (kinds D and E)
+
+- `_sunk`, `_sunk_box`, the cut's deck cells and landings, `_deck_cells`, `_deck_feet`, `_deck_joints`,
+  `_fine_cells` and the corner table become `@export_storage` and are **built eagerly** at setup and
+  in the bake; lane_graph samples every edge's heights at load (4,710 edges at 8 m, small).
+- `footway_lift`'s state is built with them.
+- `restore_heights()` is deleted. The prebuilt path loads exactly what the runtime made.
+- `check_architecture.py` gains a lint: no member write inside the height readers (listed by name:
+  `terrain_height`, `_fill_*`, `ground_height`, `drive_height`, `_drive_level`, `_decks_at`,
+  `deck_height`, `tunnel_*`, `sunk_floor`, `_drawn_*`, `footway_lift`, lane_graph `height`).
+- Proof: PATHS = 0 and NAN = 0 in `walk`; `heightthreads` green; every reader hashed over the walk's
+  samples before and after is identical; `index.res` size and phone launch time printed.
+
+### 4.3 Seams baked in the data (kind A)
+
+`tools/bake_structures.py` (Python, before any Godot bake, so `check_roads.py` sees them too) adds a
+**seam piece** wherever two level pieces leave a gap a car can fall through: inside one deck group,
+deck to approach fill, and between two groups, under 4.5 m apart at levels within 1.2 m, and end to
+end at a joint. A seam is an ordinary deck or fill piece (no new reader code), drawn nowhere (the
+drawn deck already covers the strip). Then CROSS goes to 0, and after it `STRIP`, `FILL_SEAM` and
+`DECK_JOINT_SLACK` are deleted: the per-frame search goes.
+
+### 4.4 Paths and roads carry a level
+
+The bake already tags lane-graph edges with a deck or tunnel (`e_dk`, `e_tn`); it does the same for
+roads and paths (98 paths carry a deck today; the rest are read from their position). The walkers
+and the road drape read the tag instead of guessing the highest level. LEVEL goes to 0.
+
+Phase 1's PRs: (1) the walk check and its baseline, (2) saved and frozen stores, (3) seams and the
+`STRIP` delete, (4) level tags on roads and paths. None changes how the city looks; (3) changes the
+car's height only where the walk check lists a fall.
+
+## 5. Phase 2: decided after phase 1, with numbers
+
+Phase 1 leaves kinds B (ramp feet picked by rule), C (drawn vs asked: HOLE and GRADE) and F (a new
+place is a new branch). The choices for them are made with phase 1's counts, each as its own short
+spec:
+
+- **One owner script.** Move the readers and their stores into `heights.gd` by a re-runnable codemod
+  (Codex), keeping `map_builder.gd`'s functions as the public API (no 700-call move). Every reader
+  hashed identical before and after; `heights.gd` joins `CITY_INPUTS`. New ground shapes become data
+  rows there (kind F).
+- **Roads over torn ground.** Not a raster stamp: a road on the ground becomes its own thin level
+  (a ribbon with its smoothed profile) with the drawn ground clamped under it, only where GRADE or
+  HOLE says the grid tears it; `road_profiles.py`'s 26 spots become the first entries.
+- **Ramp feet.** Links (deck end to apron, portal, foot) as data, read by `_drive_level` in place of
+  `DECK_FOOT_UP`, only if the walk check still finds ramp-foot falls after the seams.
+- **One owner on the Python side.** If wanted, the composition moves to Python (`check_roads.Map`
+  as the single source) and Godot loads its result; decided with the bake times.
+
+## 6. The pull requests and who does them
+
+| PR | What | Who | Look or feel change |
+| --- | --- | --- | --- |
+| 0 | This spec | Opus, Fable critique | none |
+| 1 | `check_walk.gd`, the per-key baseline | Opus the rules; **Codex** the walkers, the report and the baseline file | none |
+| 2 | every height store saved and eager, the freeze lint, `restore_heights` deleted | Opus | none |
+| 3 | seam pieces in `bake_structures.py`, then `STRIP`, `FILL_SEAM`, `DECK_JOINT_SLACK` deleted | **Codex** the seam finder, Opus the levels and the delete | car height only where a fall was |
+| 4 | level tags on roads and paths, read by the drape and the walkers | **Codex** the bake tags, Opus the readers | none |
+| 5+ | phase 2, each with a short spec | decided then | named then |
+
+Every PR: its change note, merge main often (open PRs on `map_builder.gd`: the flicker #1292, Varso
+#1289, the area rebuilds), the re-bake chain, `solids` and `sectorweight` on both city paths, the
+walk check, and the audit thread's GO with a green `gate`. Codex output is reviewed by Opus before
+it is pushed.
+
+## 7. Risks
+
+- **The walk check is slow or noisy.** Lanes only per PR, 20 m keys, a by-design list for stairs and
+  sunken edges; the first PR records today's numbers before anything is fixed.
+- **index.res grows** with the saved indexes: printed in PR 2, with the phone's launch time.
+- **The prebuilt city goes stale**: any new script the readers use joins `CITY_INPUTS`.
+- **A seam changes a place's feel**: only where the walk check showed a fall; `check_drive` and
+  `check_lane_drive` before and after; Autopilot rows on the Mac when F says.
+
+## 8. Questions for F
+
+1. Approve phase 1 (four PRs, about 3 days); phase 2 comes back to you with numbers.
+2. Codex takes the walk check's walkers, the seam finder and the bake tags (about a third), Opus the
+   rules and the core, and reviews everything Codex writes. OK?
