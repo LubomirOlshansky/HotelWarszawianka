@@ -7780,6 +7780,7 @@
     ["WYNIK", "RESULT", {"only": "f_arc_result"}],
     ["Srebro siedzi. Jeszcze raz po złoto? Zadzwoń, kiedy chcesz.", "Silver it is. Once more for gold? Call whenever you like.", {"only": "arc_again"}],
     ["Dokończymy? Ostatnio urwało się w pół słowa.", "Shall we finish it? Last time it cut off mid-sentence.", {"only": "resume_call"}],
+    ["Wracamy do roboty: dokańczamy, gdzie się urwało.", "Back to it: we finish where it cut off.", {"only": "resumed"}],
     ["Rozdział %d: %s · %s", "Chapter %d: %s · %s", {"only": "star_line"}],
     ["Rozdział %d: %s · %s zadzwoni", "Chapter %d: %s · %s will call", {"only": "star_calls"}],
     ["%s dopisał na serwetce", "%s added a line to the napkin", {"only": "napkin_added"}],
