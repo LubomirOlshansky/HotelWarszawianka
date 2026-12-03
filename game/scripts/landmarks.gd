@@ -1984,6 +1984,7 @@ func _find_sites() -> void:
 		sites[-1]["raw"] = _pts(TD_OUTLINE)
 		sites[-1]["ring"] = sites[-1]["raw"]
 		sites[-1]["quiet"] = true
+	_find_ibis_hotels()
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_find_photo_fronts()
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
@@ -2215,6 +2216,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_torwar2(s)
 			"desa_unicum":
 				_build_desa_unicum()
+			"ibis_styles":
+				_build_ibis_styles(s)
+			"ibis_budget":
+				_build_ibis_budget(s)
 			"sad_okregowy":
 				_build_sad_okregowy(s)
 			"nbp":

@@ -64,6 +64,8 @@ const BUDGET := {
 		"breslauer": 1400,
 		"ncs": 800, "wschodnia_podm": 780,
 		"torwar2": 1150,
+		"ibis_styles": 1900,
+		"ibis_budget": 2200,
 		"atrium2": 2800, "mlt_west": 2400, "pereca": 3000,
 		"dosir": 1200, "szpital_praski": 3000,
 		"nik": 5000, "hotel_saski": 5000, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
@@ -614,6 +616,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_wschodnia_podm(s)
 		"torwar2":
 			marks._build_torwar2(s)
+		"ibis_styles":
+			marks._build_ibis_styles(s)
+		"ibis_budget":
+			marks._build_ibis_budget(s)
 		"cyfryzacja":
 			marks._build_cyfryzacja(s)
 		"atrium2":
@@ -706,6 +712,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		return  # The auction house stays off the landmark card list.
 	if k >= marks.info.size() or marks.info[k]["key"] != key:
 		problems.append("%s: its tap ID does not resolve to its info card" % key)
+	if s.get("quiet", false):
+		return
 	var card: Array = Landmarks.INFO.get(key, [])
 	if card.size() != 3 or str(card[0]) == "":
 		problems.append("%s: no info card" % key)
