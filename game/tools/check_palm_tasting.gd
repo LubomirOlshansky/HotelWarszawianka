@@ -1,18 +1,20 @@
 extends SceneTree
 ## The tasting at the Palm as Zbyszek's livestream (palm_tasting.gd's rules, palm_tasting_ui.gd's
 ## view; plan doc "First 10 minutes: Tajny klient", "The river scene and the viral moment"):
-##   - the beats in order: the viewfinder, the hello, the chew (the chat frozen), the MLASK, his
+##   - the beats in order: the viewfinder, the hello, the chew, the MLASK, his
 ##     verdict line by line, the drumroll, the grade, the fan's photo, the RECENZJA card, done; a tap too soon after
 ##     a line does nothing; the card holds CARD_S before its tap;
 ##   - the MLASK is held MLASK_S by itself (the autopilot does not cut it), a tap before MLASK_TAP_S does
 ##     nothing and one after cuts it short (Fable's critique 2026-11-26, section 2 row 1); its caption
 ##     (F's "…ALE DOBRY.", dialogue.json "tajny_klient" `mlask_caption`) fits the narrowest screen;
 ##   - a held × skips to the card; a perfect run's board reads 11;
-##   - the chat: three lines at most, the viewers climb and jump at the MLASK and the grade;
+##   - no fake stream (F 2026-12-03): the view draws no LIVE badge, viewer count, REC clock or chat, and
+##     the fan asks "do you subscribe to my channel?" (three lines: ask, Kebabulo's question, the answer);
+##     the board and the card say what the number is (DELIVERY SCORE);
 ##   - every line the rules and the view ask is in dialogue.json "palm_tasting" in both languages,
-##     every chat bag has lines, all drawable by the kit's 5x7 pixel font (pixel_font.gd), and on
-##     the narrowest screen (MIN_W) every chat line fits left of the bubble, every spoken line wraps
-##     into the bubble below the chips, the MLASK's chat panel and the card's words fit;
+##     all drawable by the kit's 5x7 pixel font (pixel_font.gd), and on
+##     the narrowest screen (MIN_W) every spoken line wraps
+##     into the bubble below the chips, the card's words fit;
 ##   - the shot sizes (Fable's critique 2026-11-26, section 2 row 3): WIDE for the viewfinder, the
 ##     drumroll, the fan, the selfie and the card, MEDIUM (MEDIUM_ZOOM, the crop inside the canvas,
 ##     Kebabulo and the player in it) for the hello, the verdict and the grade, the panels for the
@@ -45,10 +47,9 @@ const SPOKEN_TK := ["palm_hello", "bite_cam", "bun", "berlin", "dzemini_roast", 
 const WIDTHS := [384, 467]
 
 ## Every tag the rules and the view ask (the chat bags and "name_" + the speaker built by name).
-const TAGS := ["live", "viewers", "channel", "rec", "skip", "tap", "drumroll", "mlask", "card_title", "card_order",
-		"card_grade", "card_badge", "card_game", "card_shot", "cracked", "btn_next", "name_kebabulo", "name_zbyszek",
-		"place", "name_fan", "fan_ask", "fan_yes", "snap", "print_caption"]
-const BAGS := ["chat_in", "chat_cam", "chat_hello", "chat_mlask", "chat_verdict", "chat_grade", "chat_perfect", "chat_fan", "handles"]
+const TAGS := ["channel", "skip", "tap", "drumroll", "mlask", "card_title", "card_order",
+		"card_grade", "board_label", "card_badge", "card_game", "card_shot", "cracked", "btn_next", "name_kebabulo", "name_zbyszek",
+		"place", "name_fan", "fan_ask", "fan_sub", "fan_reply", "snap", "print_caption"]
 
 var problems: Array[String] = []
 var checks := 0
@@ -137,13 +138,8 @@ func _beats() -> void:
 	_expect(not s.tap(), "a tap right after a line does nothing")
 	_run(s, Tasting.TAP_S)
 	_expect(s.tap() and s.phase == Tasting.Phase.CHEW, "a tap: the bite")
-	var chat_n := s.chat.size()
-	var last: Dictionary = s.chat.back() if chat_n > 0 else {}
-	_run(s, Tasting.CHEW_S * 0.9)
-	_expect(s.chat.size() == chat_n and (chat_n == 0 or s.chat.back() == last), "the chat is frozen while he chews")
-	var v0 := s.viewers
-	_run(s, Tasting.CHEW_S * 0.1 + 0.05)
-	_expect(s.phase == Tasting.Phase.MLASK and s.viewers > v0, "then the MLASK, the viewers jump (%d to %d)" % [v0, s.viewers])
+	_run(s, Tasting.CHEW_S + 0.05)
+	_expect(s.phase == Tasting.Phase.MLASK, "then the MLASK")
 	_run(s, Tasting.MLASK_TAP_S - 0.1)
 	_expect(not s.tap() and s.phase == Tasting.Phase.MLASK, "a tap before %.1f s does not cut the MLASK" % Tasting.MLASK_TAP_S)
 	_run(s, Tasting.MLASK_S - Tasting.MLASK_TAP_S + 0.15)
@@ -172,8 +168,6 @@ func _beats() -> void:
 	_expect(not s.tap(), "the card holds before its tap")
 	_run(s, Tasting.CARD_S)
 	_expect(s.tap() and s.done(), "then done")
-	_expect(s.chat.size() <= Tasting.CHAT_MAX and s.chat.size() > 0, "the chat keeps %d lines at most (%d)" % [Tasting.CHAT_MAX, s.chat.size()])
-	_expect(s.viewers > Tasting.VIEWERS_0 + 500, "the viewers climbed (%d)" % s.viewers)
 
 
 ## The MLASK's hold: a tap after MLASK_TAP_S cuts it short; it lasts at least 2 s untouched and the
@@ -213,8 +207,6 @@ func _skip_and_perfect() -> void:
 	_expect(s.phase == Tasting.Phase.CARD and s.skipped, "a held × skips to the card")
 	s = Tasting.new(_spec(11.0))
 	_expect(s.perfect and s.board_text() == "11", "a perfect run reads 11 on the board")
-	s = Tasting.new({"cam": true})
-	_expect(s.viewers > Tasting.VIEWERS_0, "the camera's stream starts with more viewers")
 
 
 func _auto() -> void:
@@ -235,29 +227,6 @@ func _words() -> void:
 	for t: String in TAGS:
 		_expect(Tasting.has_words(t), "dialogue.json \"%s\" has no line \"%s\"" % [Tasting.GROUP, t])
 		_font(t, Tasting.say(t))
-	var probe := TastingUi.new()
-	probe.W = TastingUi.MIN_W
-	var chat_w := probe.chat_w()
-	probe.free()
-	for b: String in BAGS:
-		var lines := Tasting.lines_of(b)
-		_expect(lines.size() >= (3 if b != "handles" else 6), "the chat bag \"%s\" has lines (%d)" % [b, lines.size()])
-		for l: Array in lines:
-			_font(b, l)
-	var widest := ""
-	for h: Array in Tasting.lines_of("handles"):
-		if Kit.text_w(str(h[0])) > Kit.text_w(widest):
-			widest = str(h[0])
-	for b: String in BAGS:
-		if b == "handles":
-			continue
-		for l: Array in Tasting.lines_of(b):
-			for lang in 2:
-				var w := TastingUi.chat_line_w(widest, str(l[lang]))
-				_expect(w <= chat_w, "the chat line \"%s\" fits left of the bubble (%d of %d units)" % [l[lang], w, chat_w])
-				# the MLASK's chat panel: handle + text + padding, at most half the screen
-				var pw := Kit.text_w(widest) + 4 + Kit.text_w(TastingUi.shown(str(l[lang]))) + 10
-				_expect(pw <= TastingUi.MIN_W * 0.5, "the MLASK chat panel fits \"%s\" (%d units)" % [l[lang], pw])
 	_fits()
 
 
@@ -284,8 +253,16 @@ func _fits() -> void:
 	var skip_w := 0
 	for lang in 2:
 		skip_w = maxi(skip_w, Kit.text_w(str(Tasting.say("skip")[lang])))
-	var chips := 6 + 4 + Kit.text_w(str(Tasting.say("live")[0])) + 9 + 2 + Kit.text_w(str(Tasting.say("viewers")[0]).replace("{n}", "12 345")) + 9 + 30
-	_expect(chips + skip_w + 10 + 8 <= TastingUi.MIN_W, "the top chips and skip fit side by side (%d of %d)" % [chips + skip_w + 18, TastingUi.MIN_W])
+	var chan_w := 0
+	for lang in 2:
+		chan_w = maxi(chan_w, Kit.text_w(str(Tasting.say("channel")[lang])))
+	_expect(10 + chan_w + skip_w + 18 <= TastingUi.MIN_W, "the channel chip and skip fit side by side")
+	# no fake stream: the view must not draw the LIVE badge, viewers, REC clock or chat (F 2026-12-03)
+	var src := FileAccess.get_file_as_string("res://scripts/palm_tasting_ui.gd")
+	for banned: String in ["_w(\"live\")", "_w(\"viewers\")", "_w(\"rec\")", "_chat(", "_chat_panel("]:
+		_expect(not src.contains(banned), "the view draws no fake-stream chrome (%s)" % banned)
+	_expect(str(Tasting.say("fan_sub")[1]).to_lower().contains("subscribe"), "Kebabulo asks the fan if they subscribe")
+	_expect(Tasting.say("board_label")[1] != "board_label", "the scoreboard says what the number is")
 
 
 func _font(tag: String, p: Array) -> void:
@@ -301,7 +278,7 @@ func _font(tag: String, p: Array) -> void:
 ## Every line the tasting speaks: its own (dialogue.json "palm_tasting") and the run's (its
 ## "tajny_klient"), and the check's spec.
 func _spoken() -> Array:
-	var out: Array = [Tasting.say("drumroll"), Tasting.say("fan_ask"), Tasting.say("fan_yes")]
+	var out: Array = [Tasting.say("drumroll"), Tasting.say("fan_ask"), Tasting.say("fan_sub"), Tasting.say("fan_reply")]
 	var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
 	var found := {}
 	for l: Array in words.get("tajny_klient", []):
@@ -424,8 +401,11 @@ func _bubble_probe(w: int) -> void:
 			_bubble_ok(v, "%s W %d %s" % [Tasting.Phase.keys()[ph], w, lang])
 			if ph == Tasting.Phase.FAN:
 				v.tasting.fan_i = 1
-				v.tasting._set_line(Tasting.say("fan_yes"), "kebabulo")
-				_bubble_ok(v, "FAN (his yes) W %d %s" % [w, lang])
+				v.tasting._set_line(Tasting.say("fan_sub"), "kebabulo")
+				_bubble_ok(v, "FAN (his question) W %d %s" % [w, lang])
+				v.tasting.fan_i = 2
+				v.tasting._set_line(Tasting.say("fan_reply"), "fan")
+				_bubble_ok(v, "FAN (her answer) W %d %s" % [w, lang])
 		v.free()
 	Lang.set_code("en")
 
