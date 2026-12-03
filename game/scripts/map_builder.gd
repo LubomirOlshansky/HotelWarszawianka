@@ -7589,6 +7589,8 @@ func _build_paths(st) -> void:
 		if p["k"] == "foot" and _mostly_in(p["p"], FOOT_PAVED_OVER):
 			continue  # F 2026-12-01: the Empik square's own paving; OSM's old walks round the pavilion poked through
 		var col: Color = COL["cycle"] if p["k"] == "cycle" else COL["foot"]
+		if p.has("tone"):
+			col = Color(p["tone"])  # a walk across a place's own paving takes its tone (centralna_ground.py)
 		var y := Y_PATH + (0.005 if p["k"] == "cycle" else 0.0)
 		_layer = L_CYCLE if p["k"] == "cycle" else L_FOOT
 		_dk = int(p.get("dk", -1))
@@ -7629,6 +7631,8 @@ func _build_roads(st) -> void:
 			continue
 		var minor: bool = r["k"] in ["service", "living_street"]
 		var col: Color = COL["road_minor"] if minor else COL["road"]
+		if r.has("tone"):
+			col = Color(r["tone"])  # a car park's aisle in the lot's own asphalt (centralna_ground.py)
 		var w := float(r["w"])
 		var y := Y_ROAD - (0.005 if minor else 0.0)
 		# Smooth roads loop 2 (F's crop by the PKiN driveway): a service road's 10 m pieces sag
@@ -7882,7 +7886,10 @@ func _build_carriageways(st) -> void:
 		_dk = int(c.get("dk", -1))
 		var minor: bool = c["k"] in ["service", "living_street"]
 		_drape_bias = MINOR_ROAD_BIAS if minor and keep >= 0.0 else keep
-		_fill(st, _pts(c["p"]), Y_ROAD - (0.005 if minor else 0.0), COL["road_minor"] if minor else COL["road"])
+		var road_col: Color = COL["road_minor"] if minor else COL["road"]
+		if c.has("tone"):
+			road_col = Color(c["tone"])  # a car park's own aisle tone (centralna_ground.py)
+		_fill(st, _pts(c["p"]), Y_ROAD - (0.005 if minor else 0.0), road_col)
 	# Round 3 (F: "one clean asphalt surface"): the bare pockets walled in by roads where a
 	# driveway leaves a street (`asphalt_fills`, tools/road_smooth.py fill_pockets).
 	_drape_bias = MINOR_ROAD_BIAS if keep >= 0.0 else keep
@@ -7984,6 +7991,10 @@ func _build_surfaces(st) -> void:
 		_layer = float(style[1])
 		_dk = int(a.get("dk", -1))
 		var y := Y_AREA + 0.01 + float(SURFACE_LIFT.get(a["k"], 0.0))
+		if a.has("tone"):
+			# A place's own tone for its kind (tools/centralna_ground.py: the station apron's
+			# greys, F 2026-12-03 "no black asphalt next to white ground").
+			style = [a["tone"], style[1]]
 		if _dk >= 0:
 			_fill(st, _pts(a["p"]), y, Color(style[0]))
 		elif a["k"] == "ballast":
@@ -9657,7 +9668,7 @@ const STOPKERB_COL := Color("#e8c22e")
 ## A car park's kerb seen from above (tools/centralna_ground.py, F 2026-12-03: the lots looked
 ## stuck on): a pale concrete line round the asphalt, open at the driveways.
 const LOTKERB_W := 0.15
-const LOTKERB_COL := Color("#cfcac0")
+const LOTKERB_COL := Color("#aaa39e")
 
 
 ## Most Śląsko-Dąbrowski (bridges audit, 2026-11-07): its trams run in the middle of the one

@@ -540,12 +540,14 @@ const PHONE_REACH := 70.0
 const NAMED_STANDS := {"u_zdzicha": ["U ZDZICHA", "zdzich"], "na_cienkim": ["NA CIENKIM", "cienkim"]}
 const STAND_TAGS := {"hala_mirowska": "hala", "hala_gwardii": "hala", "hala_koszyki": "hala", "stadion_narodowy": "stadium"}
 const STAND_TAG_REACH := 220.0
-## The four new billboards (6.2): the line's first word -> the place they stand by, the colours.
-const BILLBOARDS := {"FROGS": ["swietokrzyska_metro", "#4fae3b", "#fbf7ee"], "ŁUBER": ["dworzec_centralny", "#1f1f22", "#e8f4ff"],
+## The four new billboards (6.2): the line's first word -> the place they stand by, the colours,
+## and optionally the board's own spot (Centralna's two stand on the plaza at the forecourt's west
+## corner; searched from the station's point they landed across the car park's bays, F 2026-12-03).
+const BILLBOARDS := {"FROGS": ["swietokrzyska_metro", "#4fae3b", "#fbf7ee"], "ŁUBER": ["dworzec_centralny", "#1f1f22", "#e8f4ff", Vector2(-1477.0, 647.0)],
 		"PĘDZIK": ["hala_mirowska", "#c23a7e", "#fbf7ee"], "LEŻAK": ["nowy_swiat_uniwersytet", "#8e44d9", "#fbf7ee"],
 		"WIRALEK": ["wiralek_chmielna", "#1c1f26", "#ff7ac8"],
 		"KLATKA": ["hala_mirowska", "#1d3b5c", "#fbf7ee"], "METRAŻ": ["swietokrzyska_metro", "#f4f1ea", "#1d3b5c"],
-		"KREDYT": ["dworzec_centralny", "#c8282a", "#fbf7ee"]}
+		"KREDYT": ["dworzec_centralny", "#c8282a", "#fbf7ee", Vector2(-1485.0, 638.0)]}
 
 var map: Node3D
 var graph  # LaneGraph
@@ -1764,7 +1766,7 @@ func _billboards(at: Dictionary) -> void:
 		var where: Vector2 = triple_at.get(id, at[id]["at"] if at.has(id) else Vector2.INF)
 		if where == Vector2.INF:
 			continue
-		eggs.billboard_line(word, where, Color(spec[1]), Color(spec[2]))
+		eggs.billboard_line(word, where, Color(spec[1]), Color(spec[2]), spec[3] if spec.size() > 3 else Vector2.INF)
 
 
 # --- the stamp card -------------------------------------------------------------------------------

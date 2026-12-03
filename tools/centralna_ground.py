@@ -23,12 +23,18 @@ from bake_roads import POLE_CLEAR
 from check_streets import pole_tests
 
 STAMP = "centralna_ground"
-VERSION = 2
+VERSION = 3
 STRIP = 6.0
 KERB_STEP = 0.5
 # A point under the hall: the trackless railway land round the station (OSM landuse=railway
 # over the tunnel) is gravel there; the real ground is paving (F, 2026-12-03, "not integrated").
 HALL_LAND = (-1440.0, 580.0)
+# The station apron's own greys (Astra + Opus consilium on F's aerial, 2026-12-03): the real
+# forecourt's worn asphalt sits only ~35 brightness levels under its concrete, ours was ~215.
+STATION_PAVE = "#b0aeac"
+LOT_ASPHALT = "#8a8783"
+LOT_AISLE = "#7f7c79"
+MOSTLY = 0.7
 BAY_WIDTH = 2.5
 BAY_DEPTH = 4.5
 
@@ -138,13 +144,16 @@ def ranks(frame):
         yield paint, left + right[::-1], {"k": "taxi", "x": px, "z": pz, "d": [-along[0], -along[1]]}
 
 
-def bay_row(points, transpose=False):
+def bay_row(points, transpose=False, reach=0.0):
+    """Bay lines in phase with the parked cars, `reach` m on past the row's ends: the real lot is
+    painted along its whole frontage, not only under the cars (consilium, 2026-12-03)."""
     along, across = zip(*((t, s) if transpose else (s, t) for s, t in points))
-    count = round((max(along) - min(along)) / BAY_WIDTH) + 1
+    extra = round(reach / BAY_WIDTH)
+    count = round((max(along) - min(along)) / BAY_WIDTH) + 1 + 2 * extra
     phase = sum(a - round((a - min(along)) / BAY_WIDTH) * BAY_WIDTH for a in along) / len(along)
     middle = sum(across) / len(across)
     for i in range(count + 1):
-        a = phase + (i - 0.5) * BAY_WIDTH
+        a = phase + (i - 0.5 - extra) * BAY_WIDTH
         ends = [(a, middle - BAY_DEPTH / 2), (a, middle + BAY_DEPTH / 2)]
         yield [(t, s) for s, t in ends] if transpose else ends
 
@@ -207,6 +216,14 @@ def plan(data):
                                                  t + POLE_CLEAR * math.sin(a * math.tau / 8)))
                                       for a in range(8))
 
+    taxi_boxes, symbols, rank_lines = [], [], []
+    for lot, (rank_paint, box, symbol) in zip((south_lot, east_lot), ranks(frame)):
+        if not all(point_in_poly(*p, lot) for p in box):
+            raise ValueError("a taxi bay is outside its asphalt")
+        taxi_boxes.append(box)
+        rank_lines.extend(rank_paint)
+        symbols.append(symbol)
+
     paint = []
     for lot, transpose, box in (
         (south_lot, False, (-37, 25, 43, 29)),
@@ -214,24 +231,18 @@ def plan(data):
         (east_lot, True, (118, -51, 123, 9)),
     ):
         cars = local_cars(data, frame, *box)
-        for line in bay_row(cars, transpose):
-            if all(point_in_poly(*p, lot) and not on_road(p) for p in line):
+        for line in bay_row(cars, transpose, reach=60.0):
+            if all(point_in_poly(*p, lot) and not on_road(p)
+                   and not any(point_in_poly(*p, box) for box in taxi_boxes) for p in line):
                 paint.append(line)
-
-    taxi_boxes, symbols = [], []
-    for lot, (rank_paint, box, symbol) in zip((south_lot, east_lot), ranks(frame)):
-        if not all(point_in_poly(*p, lot) for p in box):
-            raise ValueError("a taxi bay is outside its asphalt")
-        taxi_boxes.append(box)
-        paint.extend(rank_paint)
-        symbols.append(symbol)
+    paint.extend(rank_lines)
 
     south_cars = local_cars(data, frame, -74, 6, 87, 37)
     masts = []
     for s in stations(edge[0][0], edge[-1][0], 30.0):
-        # Keep to the margin beside the hall-side aisle, away from the bays.
-        p = (s, south[2] + 12.5)
-        if (point_in_poly(*p, south_lot) and clear(p)
+        # On the granite frontage by the lot's kerb, not in the aisle (consilium, 2026-12-03).
+        p = (s, south[2] + STRIP - 0.8)
+        if (south[0] + 2.0 < s < south[1] - 2.0 and clear(p)
                 and all(math.dist(p, car) >= 3.0 for car in south_cars)
                 and all(not point_in_poly(*p, box) for box in taxi_boxes)):
             masts.append(p)
@@ -248,8 +259,14 @@ def plan(data):
                 masts.append(p)
 
     kerbs = [line for lot in (south_lot, east_lot) for line in kerb_lines(lot, on_road)]
+    def surface(kind, poly):
+        out = {"k": kind, "p": frame.flat(poly)}
+        if kind == "parking":
+            out["tone"] = LOT_ASPHALT
+        return out
+
     return (
-        [(name, {"k": kind, "p": frame.flat(poly)}) for name, kind, poly in surfaces],
+        [(name, surface(kind, poly)) for name, kind, poly in surfaces],
         [{"k": "parking_bay", "p": frame.flat(line)} for line in paint]
         + [{"k": "lotkerb", "p": frame.flat(line)} for line in kerbs],
         symbols,
@@ -262,7 +279,7 @@ def station_land(data):
     """Indices of the trackless ballast under the hall, to be paved (Varso's rule agrees)."""
     found = []
     for i, surface in enumerate(data["surfaces"]):
-        if surface["k"] != "ballast":
+        if surface["k"] not in ("ballast", "paving"):
             continue
         ring = pairs(surface["p"])
         if not point_in_poly(*HALL_LAND, ring):
@@ -274,7 +291,30 @@ def station_land(data):
                        for a, b in zip(points, points[1:])):
                     raise ValueError(f"the ballast under the hall holds {key}; keep it")
         found.append(i)
+    if len(found) != 1:
+        raise ValueError(f"expected one surface under the hall, found {len(found)}")
     return found
+
+
+def mostly_in(flat, rings):
+    points = pairs(flat)
+    inside = sum(1 for p in points if any(point_in_poly(*p, ring) for ring in rings))
+    return points and inside >= MOSTLY * len(points)
+
+
+def tones(data, lots):
+    """(list key, index, colour) for every feature that takes the apron's greys."""
+    land = station_land(data)[0]
+    rings = [pairs(data["surfaces"][land]["p"])] + lots
+    out = [("surfaces", land, STATION_PAVE)]
+    for key in ("carriage", "roads"):
+        for i, c in enumerate(data[key]):
+            if c["k"] in ("service", "living_street") and mostly_in(c["p"], lots):
+                out.append((key, i, LOT_AISLE))
+    for i, p in enumerate(data["paths"]):
+        if p["k"] == "foot" and mostly_in(p["p"], rings):
+            out.append(("paths", i, STATION_PAVE))
+    return out
 
 
 def kerb_lines(lot, on_road):
@@ -346,6 +386,11 @@ def apply(data):
     data["markings"].extend(markings)
     data["symbols"].extend(symbols)
     data["lamps"].extend(v for point in lamps for v in point)
+    lots = [pairs(surface["p"]) for _, surface in surfaces if surface["k"] == "parking"]
+    toned = tones(data, lots)
+    for key, i, colour in toned:
+        data[key][i]["tone"] = colour
+    print(f"  toned: {', '.join(f'{sum(1 for t in toned if t[0] == k)} {k}' for k in ('surfaces', 'carriage', 'roads', 'paths'))}")
     data[STAMP] = VERSION
     print("centralna_ground: applied")
     describe(surfaces, markings, symbols, lamps)
@@ -355,7 +400,7 @@ def apply(data):
 def check(data):
     if data.get(STAMP) != VERSION:
         raise ValueError(f"centrum.json is missing the pass stamp {VERSION}")
-    if station_land(data):
+    if data["surfaces"][station_land(data)[0]]["k"] != "paving":
         raise ValueError("the hall still stands on ballast")
     surfaces, markings, symbols, lamps, (paving, trimmed) = plan(data)
     if paving != trimmed:
@@ -368,6 +413,10 @@ def check(data):
     ):
         if any(actual.count(item) != 1 for item in wanted):
             raise ValueError(f"{key}: expected every Centralna addition exactly once")
+    lots = [pairs(surface["p"]) for _, surface in surfaces if surface["k"] == "parking"]
+    for key, i, colour in tones(data, lots):
+        if data[key][i].get("tone") != colour:
+            raise ValueError(f"{key} {i} lacks the apron's tone")
     print("centralna_ground: OK")
     describe(surfaces, markings, symbols, lamps)
 

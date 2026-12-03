@@ -5500,13 +5500,16 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
-**Warszawa Centralna ground (2026-12-03)**. `tools/centralna_ground.py` runs after the final
-barrier and parked-row passes. It lays asphalt in both car parks and granite along the
-station fronts and at the south stair wells, draws a pale concrete kerb line (`lotkerb`) round
-each car park, open where a driveway crosses it, and paves the trackless ballast under the hall
-(OSM landuse=railway over the tunnel, which showed as brown gravel round the lots; pass stamp 2).
-Map counts rose from 1,520 to 1,526 surfaces, 11,262 to 11,351 markings (85 bays, 4 kerb lines), 3,355 to 3,357 symbols and 5,358 to 5,372 lamps (10,716 to
-10,744 coordinate values). `tools/check_map_data.py` records these counts.
+**Warszawa Centralna ground (2026-12-03)**. `tools/centralna_ground.py` (pass stamp 3) runs
+after the final barrier and parked-row passes. It lays asphalt in both car parks and granite along
+the station fronts and at the south stair wells, paints bays along each lot's whole frontage in
+phase with the parked cars, draws a concrete kerb line (`lotkerb`) round each lot, open where a
+driveway crosses it, and paves the trackless ballast under the hall (OSM landuse=railway over the
+tunnel). F's aerial showed only ~35 brightness levels between the real lot and its pavement, ours
+~215: the pass gives the apron its own greys with a `tone` key that map_builder honours on
+surfaces, carriage, roads and paths (lots #8a8783, aisles #7f7c79, paving and walks #b0aeac).
+Counts rose from 1,520 to 1,526 surfaces, 11,262 to 11,370 markings, 3,355 to 3,357 symbols and
+5,358 to 5,371 lamps (10,716 to 10,742 values). `tools/check_map_data.py` records them.
 
 **Parked rows thinned in the pinches (city objects plan item 4, step 8b, 2026-11-15)**: `tools/parked_thin.py`
 is a pass on main's centrum.json (TD-25: stamp `parked_thin: 1`, a second run changes nothing; the last

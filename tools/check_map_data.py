@@ -102,10 +102,11 @@ MAP = os.path.join(ROOT, "game", "map")
 # 15 m of a junction node, the box within 1 m of a lane's edge); 25 bays that reached into a lane
 # moved 0.2-0.3 m out of it. Before: 19572.
 # Warszawa Centralna (2026-12-03, tools/centralna_ground.py) adds six surface polygons,
-# 85 paint lines and 4 lot kerb lines, two rank symbols and 14 masts (two values each), and paves
-# the trackless ballast under the hall (a kind change, no count). Before: 1520 / 11262 / 3355 / 10716.
+# 104 paint lines (bays along the lots' whole frontage, taxi ranks) and 4 lot kerb lines, two
+# rank symbols and 13 masts (two values each); it paves the trackless ballast under the hall and
+# tones the apron's lots, aisles and walks (kind and colour changes, no count). Before: 1520 / 11262 / 3355 / 10716.
 EXPECTED = {"trees3d": 269232, "pois": 4572, "trees3d_crown": 44872, "parked": 19284,
-            "surfaces": 1526, "markings": 11351, "symbols": 3357, "lamps": 10744}
+            "surfaces": 1526, "markings": 11370, "symbols": 3357, "lamps": 10742}
 # City objects plan step 5 (2026-11-14, tools/object_types.py): the share of fence metres whose type
 # is only the default (`tc: default`) may only go down. The pass run on this map without OSM context
 # (map evidence only, cloud 2026-11-14): 31.4 % of 188.2 km; walls 46.8 %, hedges 32.4 %; class km
