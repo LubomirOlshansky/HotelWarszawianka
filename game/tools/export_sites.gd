@@ -109,7 +109,7 @@ func _initialize() -> void:
 	quit(0)
 
 
-## The site list --list writes (and check_site_list.gd compares): one row a site key, in site order.
+## The site list --list writes (tools/model_tracker.py reads it): one row a site key, in site order.
 static func site_rows(marks) -> Array:
 	var cards := {}
 	for c: Dictionary in marks.info:

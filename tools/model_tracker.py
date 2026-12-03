@@ -5,16 +5,17 @@ Usage:
     python3 -I tools/model_tracker.py --check          # exit 1 when a source row has no tracker row
     python3 -I tools/model_tracker.py --viewer[=DIR]   # the table and the 3D viewer in DIR (default build/models/)
           [--bins=DIR] [--blocks] [--prs] [--only=a,b] [--text-packs]
+    any of them takes --sites=PATH (a list export_sites.gd --list wrote) instead of running Godot for it
 
 F (2026-12-03): "a centralized place: what we modelled, what we planned, the priority, to see the
 progress and know what to pick next", and a page to see the models, turn them round in 3D, see where
 they are on the map and how each was made, by day and at night. Nothing in the tracker is written
 by hand; it is worked out each run from:
 
-  docs/models/sites.json      every landmark site the game builds (game/tools/export_sites.gd --list;
-                              game/tools/check_site_list.gd fails when it falls behind landmarks.gd)
-  docs/models/queue.md        the modelling queue (Codex and Gemini lanes, rows 1-102, T, A, B, C)
-  docs/models/next-100.md     the ranked next 100 places to rebuild (3 Dec 2026)
+  the game's sites           every landmark site landmarks.gd finds, listed live by
+                              game/tools/export_sites.gd --list (Godot; --sites=PATH reuses a list)
+  docs/models/queue/*.md      the modelling queue (queue-*.md: rows 1-102, T, A, B, C) and the ranked
+                              next 100 places (next-*.md), one file a row so lanes never share a file
   docs/CITY_INVENTORY.md      Part 1, the ranked list of characteristic places (tiers S, A, B)
   docs/landmarks/specs/*.md   the specs (a spec with no site yet is work in progress)
   game/scripts/landmarks*.gd  where each site is built (`_build_KEY`)
@@ -27,8 +28,8 @@ P3 (queue rows, next-100 61-100, tier B), P4 the rest; `order` sorts inside a pr
 
 The table is written, never committed: a committed table would be touched by every model's pull
 request and conflict between them (the reason docs/changes/ exists). --check fails when a site, a
-queue row, a spec or a next-100 row has no row in the tracker (a source the parser lost). --viewer runs Godot (GODOT, default `godot`)
-for the triangles unless --bins names an export_sites.gd --dump folder, writes one GLB a site
+queue row, a spec or a next-100 row has no row in the tracker (a source the parser lost). Godot (GODOT,
+default `godot`) runs for the site list, and --viewer runs it for the triangles unless --bins names an export_sites.gd --dump folder, writes one GLB a site
 (quantized, vertex colours, the material code in TEXCOORD_0) and index.html with the map, the
 filters and the three.js view. Street blocks (unnamed kit blocks) get GLBs only with --blocks.
 --text-packs writes the packs as base64 of gzip in .txt files, for an artifact (it serves no binary files).
@@ -198,40 +199,59 @@ def specs():
     return out
 
 
+def row_files(prefix):
+    """docs/models/queue/PREFIX-*.md as dicts: `name` from the `# ` line, then the `key: value` lines."""
+    out = []
+    for p in sorted(glob.glob(os.path.join(ROOT, 'docs', 'models', 'queue', prefix + '-*.md'))):
+        r = {'file': os.path.relpath(p, ROOT)}
+        for ln in open(p, encoding='utf-8').read().splitlines():
+            if ln.startswith('# ') and 'name' not in r:
+                r['name'] = ln[2:].strip()
+            else:
+                m = re.match(r'([a-z_]+):\s*(.*)$', ln)
+                if m:
+                    r[m.group(1)] = m.group(2).strip()
+        out.append(r)
+    return out
+
+
 def queue_rows():
-    """docs/models/queue.md: every numbered table row (1-102, T*, A*, B*, C*) with its columns."""
-    rows, section = [], ''
-    head = []
-    for ln in read('docs/models/queue.md').splitlines():
-        if ln.startswith('## '):
-            section = ln[3:].strip()
-        if not ln.startswith('|'):
-            head = []
-            continue
-        c = split_row(ln)
-        if c and c[0] == '#':
-            head = [h.lower() for h in c]
-            continue
-        if not head or not re.match(r'^[A-Z]?\d+$', c[0]):
-            continue
-        r = dict(zip(head, c))
-        r['id'] = c[0]
-        r['section'] = section
-        r['name'] = r.get('building') or r.get('tower') or r.get('street') or ''
+    """The modelling queue, one file a row (docs/models/queue/queue-*.md): 1-102, T*, A*, B*, C*."""
+    rows = []
+    for r in row_files('queue'):
+        r['id'] = r.get('source', '').replace('queue ', '') or os.path.basename(r['file'])[6:-3]
+        r.setdefault('name', r['id'])
         rows.append(r)
-    return rows
+    order = lambda r: ('0123456789TABC'.index(r['id'][0]) if r['id'][0] in 'TABC' else 0, int(re.sub(r'\D', '', r['id']) or 0))
+    return sorted(rows, key=order)
 
 
 def next100_rows():
+    """The ranked next 100 places (docs/models/queue/next-*.md)."""
     out = []
-    for ln in read('docs/models/next-100.md').splitlines():
-        if not re.match(r'^\|\s*\d+\s*\|', ln):
-            continue
-        c = split_row(ln)
-        m = re.search(r'\(x (-?\d+), z (-?\d+)\)', ln)
-        out.append({'rank': int(c[0]), 'name': c[1], 'why': c[2], 'where': c[3], 'source': c[4] if len(c) > 4 else '',
-                    'x': float(m.group(1)) if m else None, 'z': float(m.group(2)) if m else None})
-    return out
+    for r in row_files('next'):
+        m = re.search(r'#(\d+)', r.get('source', ''))
+        out.append({'rank': int(m.group(1)) if m else 999, 'name': r.get('name', ''), 'why': r.get('why', ''),
+                    'where': r.get('where', ''), 'source': r.get('also', ''),
+                    'x': float(r['x']) if r.get('x') else None, 'z': float(r['z']) if r.get('z') else None})
+    return sorted(out, key=lambda r: r['rank'])
+
+
+def site_list(path=None):
+    """Every landmark site the game builds, from game/tools/export_sites.gd --list (run now unless
+    PATH names a list it wrote): [{key, name, kind, x, z, w, d}]. Never committed: it would change in
+    every model pull request (audit, 2026-12-03)."""
+    if not path:
+        path = os.path.join(ROOT, 'build', 'models', 'sites.json')
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        godot = os.environ.get('GODOT', 'godot')
+        cmd = [godot, '--headless', '--path', os.path.join(ROOT, 'game'), '--script', 'res://tools/export_sites.gd',
+               '--', '--list=' + path]
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        if res.returncode != 0 or not os.path.exists(path):
+            raise SystemExit('model_tracker: %s failed (GODOT=%s): %s' % (' '.join(cmd[3:5]), godot, (res.stdout + res.stderr)[-400:]))
+    with open(path, encoding='utf-8') as f:
+        return json.load(f)
 
 
 def inventory_rows():
@@ -265,8 +285,8 @@ def queue_status(r):
     return 'planned'
 
 
-def build():
-    sites = json.loads(read('docs/models/sites.json'))
+def build(sites_path=None):
+    sites = site_list(sites_path)
     # Photo-front houses (fronts.gd, sites pf_<id>): LoD2's mass with street fronts read from photos, named in their data.
     pf = {'pf_' + str(d['id']): d.get('name', '') for d in json.loads(read('game/data/photo_fronts.json'))}
     for s in sites:
@@ -429,7 +449,7 @@ def write_md(t):
     out = ['# Model tracker', '',
            'Generated by `python3 -I tools/model_tracker.py` from the sites the game builds, the modelling queue,',
            'the next-100 list, CITY_INVENTORY Part 1 and the specs (docs/models/README.md). Do not edit it:',
-           'change a source (docs/models/queue.md, next-100.md, a spec, the game) and run the script again.',
+           'change a source (a row in docs/models/queue/, a spec, the game) and run the script again.',
            '', '## Totals', '', '| Status | Places |', '| --- | --- |']
     for k, l, _ in STATUS:
         n = sum(1 for r in rows if r['status'] == k)
@@ -648,7 +668,7 @@ def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False):
 
 def main(argv):
     opts = dict(a[2:].split('=', 1) if '=' in a else (a[2:], '') for a in argv if a.startswith('--'))
-    t = build()
+    t = build(opts.get('sites'))
     text = write_md(t)
     probs = coverage(t)
     if 'check' in opts:

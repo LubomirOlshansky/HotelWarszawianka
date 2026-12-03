@@ -8,10 +8,15 @@ models on the map, turn them round in 3D, see how each was made and how it looks
 
 | File | What | Who writes it |
 | --- | --- | --- |
-| `sites.json` | every landmark site the game builds: key, card name, kind (`model`, `tower`, `skin`, `block`, `quiet`), box centre and size. One line a site, sorted by key | `game/tools/export_sites.gd --list` (below); verify step `sitelist` fails when it falls behind `landmarks.gd` |
-| `queue.md` | the modelling queue: rows 1-102, towers T, paused rebuilds A, named landmarks B, main streets C, with lane (C Codex, G Gemini), district, state and claim | the lane threads, by hand, in their pull request (moved here from the project files on 2026-12-03) |
-| `next-100.md` | the ranked next 100 places to rebuild (3 Dec 2026), with the reason and the source row | by hand |
+| `queue/queue-*.md` | the modelling queue, one file a row: rows 1-102, towers T, paused rebuilds A, named landmarks B, main streets C, with lane (C Codex, G Gemini), district, `now` (state) and `claim` | the lane threads, each in its own pull request, only the rows it builds (moved here from the project files on 2026-12-03) |
+| `queue/next-*.md` | the ranked next 100 places to rebuild (3 Dec 2026), with the reason, place and source row | the planning thread |
+| `queue/README.md` | the file format and the queue's background (lanes, rules, what each lane skips) | rarely |
 | `library.md`, `library.json` | the model library (props, instanced meshes, vehicles), not landmarks | `tools/model_library.py` |
+
+One file a row, so two lanes never touch the same file (audit, 2026-12-03). The list of sites the
+game builds is not kept in a file: the tracker asks the game each time (`game/tools/export_sites.gd
+--list`, about ten seconds headless), so it can't fall behind and no model pull request has a list to
+update.
 
 The other sources the tracker reads: `docs/CITY_INVENTORY.md` Part 1 (the ranked places, tiers S, A,
 B), `docs/landmarks/specs/*.md` (a spec with no model yet is work in progress), `game/data/photo_fronts.json`
@@ -56,10 +61,10 @@ game's shader; the turntable (`tools/turntable.sh KEY`) is still the check for a
 
 ## When you add or change a model
 
-1. A new site (or a renamed card): `godot --headless --path game --script res://tools/export_sites.gd -- --list=../docs/models/sites.json`
-   (verify step `sitelist` tells you when).
-2. Mark its queue row in `queue.md` (state and claim columns) in the same pull request.
-3. `python3 -I tools/model_tracker.py --check` must stay OK.
+1. Mark its row in `queue/` (`claim:` when you start, `now: built, #N` in the pull request) in the same
+   pull request. A place that has no row yet gets a new file with the next free number.
+2. `python3 -I tools/model_tracker.py --check` (verify step `tracker`) must stay OK. The new site shows
+   up in the tracker by itself.
 
 The published copy (an artifact F opens on the phone, https://claude.ai/artifact/5M4fXwnAJGZY5yvfWwTuiW) is built
 with `--prs --text-packs` (an artifact serves no binary files, so the packs are gzip in base64 `.txt`,
