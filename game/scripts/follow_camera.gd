@@ -58,8 +58,10 @@ const GHOST_SCALES: Array[float] = [0.6, 0.8, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5]
 const GATE_TOP := 240.0
 ## Its step along the view ray, m (half a roof-grid cell, map_builder.gd ROOF_CELL 4 m).
 const GATE_STEP := 2.0
-## It starts this far along the ray: the vehicle's own cell may hold the wall it drives beside.
-const GATE_NEAR := 2.5
+## It starts this far along the ray (about 5 m out over the ground): the 4 m cells beside the
+## vehicle may hold the wall it drives along, which doesn't hide it (a car in plain sight beside
+## a 33 m block opened the window with 2.5 m); a block standing in front still holds the ray here.
+const GATE_NEAR := 6.0
 ## How often the walk runs, s (a few hundred roof-grid reads each time).
 const GATE_EVERY := 0.1
 ## The window opens over GATE_OPEN s, stays open GATE_HOLD s after the vehicle shows again (a gap
