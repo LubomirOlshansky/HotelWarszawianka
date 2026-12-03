@@ -107,7 +107,10 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## Measured on both city paths: 47880 → 47675 solid faces and 6327 → 6315 soft faces.
 ## 2026-12-03 (rows 45, 43 and 47): the revised landmark walls fall outside these six sectors.
 ## Both city paths still measure 47675 solid faces and 6315 soft faces.
-const TOTAL := 47675
+## 2026-12-03 (PT-78, Rondo Dmowskiego's stairwells): +74 faces (47675 → 47749), the unseen car wall
+## across the twelve `rondo_w*` wells' open mouths (as the other stations' `mw_*` have), in the
+## landmark class; measured on a fresh cloud bake of the branch, both city paths equal.
+const TOTAL := 47749
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The
