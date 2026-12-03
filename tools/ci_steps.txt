@@ -118,6 +118,7 @@ kukuryznik           quick
 ladder               quick
 landmarks            landmarks
 laneassist           quick
+limbridge            quick
 lanechanges          quick
 lanedrive            smokelong slow
 lanedrive-grounded   local     slow
