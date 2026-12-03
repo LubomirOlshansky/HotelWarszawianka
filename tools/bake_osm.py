@@ -1605,6 +1605,11 @@ GRAPH_SERVICE = [
     # WTS DeSki, Zaruskiego 8 (the real club south of the bridge, ~1620-1700, 1180-1300): Zaruskiego on
     # south-east past its halls.
     ("Zaruskiego past DeSki", 1671.2, 1402.9),
+    # Zaruskiego past DeSki is one way south-east; it goes on south to Czerniakowska (the way out).
+    ("Zaruskiego south to Czerniakowska", 1702.8, 1574.5),
+    ("Zaruskiego, one way to the south-west", 1651.6, 1665.2),
+    ("Zaruskiego to Czerniakowska", 1553.3, 1728.2),
+    ("Zaruskiego at Czerniakowska", 1497.7, 1734.2),
     ("Zaruskiego under Most Łazienkowski", 1466.0, 973.5),
     ("spit road", 1465.8, 917.6),
     ("spit road to the end", 1467.4, 836.5),
