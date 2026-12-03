@@ -10,7 +10,7 @@ inside the street block. [Platan Group](https://www.platangroup.com.pl/en/portfo
 
 ## 2. Massing
 
-3D check: refs/nautilus/3dtiles/nautilus_top.png 2026-11-30
+3D check: refs/nautilus/3dtiles/nautilus_top.png 2026-12-01
 
 Map survey with `python3 -I tools/massing_parts.py -480,420,-350,560 --heights`.
 Use the 58-corner named Nautilus outline in `centrum.json`, near (−416, 484).
@@ -21,29 +21,35 @@ rear block together cover the named outline.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| Nautilus outline | LoD2 37.3 m, 58 corners, 64 × 32 m local axes, 1,314 m² | Two distinct grey bodies with an intermediate low link | fixed: rebuild the three levels within the named footprint |
-| Nowogrodzka prow | Survey roof at 23 m around −424, 481 and 25 m around −431, 472 | Narrow silver street wing, a taller curved roof from the street edge back to the stair shaft, then a low roof | fixed: five visible office rows above the plinth, a curved crown to 25.3 m, and a lower 20 m link |
-| Lower link and terrace | Survey patch around −415, 502, 278 m² near 20 m | Low dark connector behind the curved hull, with a narrow flat terrace around the high tower | match: 20 m link and podium, with the tower recessed along the west and south edges |
-| Stair shaft | Rounded 30-corner bulge along the east edge of the street wing | Exposed steel cylinder with a shallow silver rim | match: rounded cap and full-height shaft at the mapped east projection |
-| Inner tower | Roof groups around −407, 504 at 34 m and −411, 509 at 37 m | Dark square shaft with an eight-to-nine storey scale, flat parchment-grey deck and set-back service enclosures | match: 33.8 m wall top, 37.3 m plant enclosure |
-| Pale arcaded slabs at −445, 510 and −377, 530 | Separate 27.4 and 24.1 m LoD2 outlines, each about 90 × 16 m | Long street ranges with repetitive stone bays on Krucza and Wspólna | not ours: separate perimeter ranges |
-| Part at −450, 439 | 27.4 m LoD2, 491 m² | Older building across Nowogrodzka towards the west | not ours: opposite frontage |
-| Part at −435, 421 | 20.8 m LoD2, 506 m² | Opposite tenement range and its courtyard | not ours: north of the street |
-| Parts at −394, 463 and −382, 474 | 17.5 m LoD2, 766 and 293 m² | Older tenements and backs between Nowogrodzka and the internal yard | not ours: neighbouring courtyard walls |
-| Parts at −365, 488, −365, 444 and −362, 467 | 24.1, 20.8 and 4.3 m LoD2 parts | Blocks farther east, including a composite pink and green office range and a small yard structure | not ours: separate east buildings |
+| Nautilus at −416, 484 | LoD2 37.3 m, 58 corners, 64 × 32 m envelope, 1,314 m² | Silver street wing, round shaft and charcoal rear tower, joined at a lower roof level | fixed: split the outline by roof level |
+| Street prow | Survey roofs around −424, 481 at 23 m and −431, 472 at 25 m | Five office bands above a plinth (roughly 3.7 m per office floor), with an outward-raked street end and a grey rolled roof | fixed: lean the upper wall 1.35 m toward the street and roll the roof to 25.3 m, ending just past the shaft |
+| Lower link and tower terrace | Survey patch around −415, 502, 278 m² near 20 m | Dark flat connector behind the prow and a pale terrace along the west and south of the tower | match: 20 m link and podium with the tower set back about 3 m on the west and south |
+| Stair shaft | Rounded projection in the named outline | Full-height silver-grey cylinder with a raised rim and two short links into the street wing | match: round shaft with dark cap and pale rim at about 23 m, joined to the prow by two small bridges |
+| Inner tower | Survey deck around −407, 504, 445 m² at 34 m | Square dark shaft, roughly nine floors at 3.7 m, with four rows above the terrace and a warm grey flat roof | match: 33.8 m wall top and warm grey deck |
+| Tower roof plant | Survey patch around −411, 509, 97 m² at 37 m | Set-back pale service house, silver ducts and lower plant in separate groups | match: place the service house at 37.3 m on the rear half of the deck |
+| part at −445, 510 | h 27.4 m (LoD2), 8 corners, 89 x 16 m, 1385 m2 | Long pale west range with repetitive stone bays | not ours: Krucza perimeter range |
+| part at −450, 439 | h 27.4 m (LoD2), 13 corners, 37 x 16 m, 491 m2 | Older frontage west of the prow | not ours: separate frontage by Nowogrodzka |
+| part at −365, 488 | h 24.1 m (LoD2), 69 corners, 43 x 29 m, 1026 m2 | Connected pink and green offices to the east | not ours: independent office range |
+| part at −377, 530 | h 24.1 m (LoD2), 9 corners, 91 x 16 m, 1452 m2 | Long pale slab behind the tower | not ours: Wspólna perimeter range |
+| part at −365, 444 | h 20.8 m (LoD2), 11 corners, 20 x 14 m, 267 m2 | Separate roof farther east on the block edge | not ours: east-side tenement |
+| part at −435, 421 | h 20.8 m (LoD2), 47 corners, 37 x 19 m, 506 m2 | Tenement roof and courtyard across Nowogrodzka | not ours: north of the street |
+| part at −382, 474 | h 17.5 m (LoD2), 25 corners, 41 x 11 m, 293 m2 | Narrow courtyard rear range | not ours: older building beside the site |
+| part at −394, 463 | h 17.5 m (LoD2), 66 corners, 45 x 29 m, 766 m2 | Deep tenement with a dark yard | not ours: abutting tenement east of the prow |
+| part at −362, 467 | h 4.3 m (LoD2), 6 corners, 12 x 6 m, 79 m2 | Small low yard structure | not ours: separate east yard |
 
 ## 3. Facade
 
-The close views are listed in `refs/nautilus/photos/SOURCES.md`. Keep a
+The close views, including the Hamilton oblique, are listed in
+`refs/nautilus/photos/SOURCES.md`. Keep a
 darker stone plinth, a glazed strip at street level and a deep, projecting
 glazed bay above it. The tall narrow panels above have cool grey
 aluminium and graphite frames. Side office rows are horizontal.
 
 | Face | Rhythm and vertical order |
 | --- | --- |
-| Nowogrodzka | Asymmetric six-pane grouping `[1, 1, 1, -0.68, 1, 1, 1]`. Four main bands and a dark upper row below the curved steel lid. Wider projecting glass bay over the ground glazing and one screened balcony at the west end |
-| West and east sides of the prow | Five full bands, with groups of four, four and five narrow modules on the long west elevation. The east side is split by the service shaft into two runs of four and five modules |
-| Inner tower | Seven grouped openings on broad faces and six on the short returns. Four rows above the terrace and four on the exposed lower walls. Wider base glass at the entry in the yard. Small paired frames against the rain-dark panels |
+| Nowogrodzka | Asymmetric six-pane grouping `[1.22, 0.9, 1, -0.68, 1, 0.9, 1.22]`. Four raked strips of windows above the projecting glass bay, the top strip shorter below the curved steel lid. Wider projecting glass bay over the ground glazing and one screened balcony at the west end |
+| West and east sides of the prow | Five west bands grouped as `[1, 1, 1, 1, -0.7, 1, 1, 1, 1, -1.1, 1, 1, 1, 1, 1]`. On the east flank the shaft interrupts the rhythm `[1, 1, 1, 1, -2.4, 1, 1, 1, 1, 1]` |
+| Inner tower | Four rows above the terrace and four on the lower walls. Rhythm `[1, 1, -0.24, 1, 1, 1, -0.24, 1, 1]` on the broader face and `[1, 1, 1, -0.38, 1, 1, 1]` on the short returns. Wider base glass at the entry in the yard |
 | Stair shaft and court link | Slim slit in the rounded shaft. Shadowed garage and service glazing on the low link, below the internal tower |
 
 ## 4. Roof
@@ -83,12 +89,13 @@ By day and in rain: low sun catches the silver prow and the dark glazed corner r
 
 ## 8. Detail level and budget
 
-L2 triangle budget 2500. Pre-build estimate 2242. One site mesh.
-The plan reserves 750 triangles for massing, the profiled roof, the
-shaft, and roof details.
+L2 triangle budget 2500. Phase 2 pre-build estimate 2120. One site mesh with
+six-triangle casements (Bars.NONE, no sill).
+The plan reserves 690 triangles for massing, the profiled roof, the
+shaft, roof details, portholes and the two lobby pockets.
 
 ```sh
-python3 -I tools/facade_budget.py casement:154 panes:82 ribbon:8:9 curtain:5:13 lesenes:1:14 shade:16 canopy:2 --base=750 --budget=2500
+python3 -I tools/facade_budget.py casement:130 panes:76 ribbon:15:4 ribbon:9:5 curtain:2:16 shop_band:1:7 shade:9 lesenes:1:6 canopy:2 oriel:1:1 stair_strip:1:4 balcony_run:1 --base=690 --budget=2500
 ```
 
 ## 9. Parts table

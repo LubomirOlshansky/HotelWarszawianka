@@ -105,6 +105,8 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## removing 187 LoD2, 24 landmark and 6 pocket faces. The landmark guard makes 12 soft fence
 ## faces hard. Row 41's ministry collider changes are in (-1, 1), outside these six sectors.
 ## Measured on both city paths: 47880 → 47675 solid faces and 6327 → 6315 soft faces.
+## 2026-12-03 (rows 45, 43 and 47): the revised landmark walls fall outside these six sectors.
+## Both city paths still measure 47675 solid faces and 6315 soft faces.
 const TOTAL := 47675
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
