@@ -935,6 +935,21 @@ const INFO := {
 	"szpital_praski": ["Szpital Praski – Budynek A",
 			"Łukowy gmach Szpitala Praskiego przy alei Solidarności.",
 			"The curved Praski Hospital building on Aleja Solidarności."],
+	"rez_symfonia": ["Rezydencja Symfonia",
+			"Jasne balkony nad ceglanym murem dawnego młyna przy Okrzei.",
+			"Pale balconies above the old mill's brick wall on Okrzei."],
+	"symfonia": ["Symfonia",
+			"Biurowe skrzydło przy Kłopotowskiego dzieli dziedziniec z rezydencją.",
+			"The Kłopotowskiego office wing shares a courtyard with the flats."],
+	"stacja_dializ": ["Stacja Dializ",
+			"Pawilon F Szpitala Praskiego z czerwonymi dachami i narożnym wejściem.",
+			"Praski Hospital's Pavilion F has red roofs and a corner entrance."],
+	"pracownia_sztuk": ["Pracownia Sztuk Plastycznych",
+			"Dawna pracownia przy Finlandzkiej 10, dziś biurowiec na Saskiej Kępie.",
+			"The former studio at Finlandzka 10, now offices in Saska Kępa."],
+	"usc_praga": ["Urząd Stanu Cywilnego Praga-Północ",
+			"Dawna Komora Wodna z zielonym dachem i Posejdonem nad wejściem.",
+			"The old Water Chamber with Poseidon above the entrance."],
 	"targowa33a": ["Pasaż Handlowy Targowa 33A",
 			"Dwukondygnacyjny pasaż handlowy w głębi kwartału przy Targowej.",
 			"A low two-storey trade podium tucked inside the Targowa block."],
@@ -1780,6 +1795,8 @@ func _find_sites() -> void:
 	_find_manufaktura_praska()
 	_find_na_okrzei()
 	_find_port_praski()
+	_add_site("pracownia_sztuk", [_landmark("Pracownia Sztuk Plastycznych")])
+	_add_site("usc_praga", [_landmark("Urząd Stanu Cywilnego Warszawa Praga-Północ")])
 	_find_kosciuszkowcy()
 	# Stacja Filtrów (F, 2026-11-06): the water tower and Starynkiewicz's bust.
 	_add_site("filtry", [_circle(FT_C, FT_R + 1.0, 28)])
@@ -1900,8 +1917,11 @@ func _find_sites() -> void:
 	# Rezydencja Opera, Niecała 7 (F, 2026-11-26): a whole model over the mapped outline, with a card.
 	_find_niecala7()
 	_find_unique()
+	# Row 44 has cards. Its site indices must still match the picking IDs.
+	_find_okrzei44()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
+	_find_desa_unicum()
 	# The formal garden before Pałac Krasińskich (F's photos, 2026-11-06).
 	if _landmark("Pałac Krasińskich").size() >= 3:
 		_o = KRAS
@@ -2160,6 +2180,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_torwar(s)
 			"torwar2":
 				_build_torwar2(s)
+			"desa_unicum":
+				_build_desa_unicum()
 			"sad_okregowy":
 				_build_sad_okregowy(s)
 			"nbp":
@@ -2583,6 +2605,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_dosir(s)
 			"szpital_praski":
 				_build_szpital_praski(s)
+			"rez_symfonia":
+				_build_rez_symfonia(s)
+			"symfonia":
+				_build_symfonia(s)
+			"stacja_dializ":
+				_build_stacja_dializ(s)
+			"pracownia_sztuk":
+				_build_pracownia_sztuk(s)
+			"usc_praga":
+				_build_usc_praga(s)
 			"targowa33a":
 				_build_targowa33a(s)
 			"rainbow_center":

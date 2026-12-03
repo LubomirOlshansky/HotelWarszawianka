@@ -10,7 +10,7 @@ extends SceneTree
 ##     BUDGET, every one carries a landmark material code (UV2.x >= 2: the city's one building
 ##     material, so no draw call of its own), lies within the site's box + SITE_REACH (so a
 ##     sector that builds the site keeps all of it), and it adds car walls and tap cells;
-##   - its info card has a name and Polish and English lines of at most 70 characters.
+##   - its tap ID resolves to its info card, with a name and Polish and English lines of at most 70 characters.
 ## Plac Piłsudskiego, part 2 (2026-10-31): the Metropolitan (a model now, not the fin skin) and
 ## Hotel Wiktoria (the 1976 hotel on Królewska, under a parody name: no card says the real one)
 ## the same way; the Królewska edge's skins (Dom bez Kantów, the Departament, the unnamed block on
@@ -44,6 +44,12 @@ const BUDGET := {
 		"zegar": 1650,
 		"sanepid": 1550,
 		"kai": 1375,
+		"rez_symfonia": 2900,
+		"symfonia": 1300,
+		"stacja_dializ": 1450,
+		"pracownia_sztuk": 740,
+		"usc_praga": 1290,
+		"desa_unicum": 600,
 		"architektura": 2800,
 		"inz_srodowiska": 2400,
 		"krakowiacy": 1450,
@@ -158,12 +164,15 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or name in ["Zachęta", "Pałac Prezydencki", "DOSIR \"Prawy Brzeg\"", "Budynek A", "Torwar II"] \
 				or name in ["Gmach Architektury", "Gmach Inżynierii Środowiska"] or architecture_garden \
 				or name in ["Narodowe Centrum Sportu", "Warszawa Wschodnia (podmiejski)"] \
+				or name in ["Rezydencja Symfonia", "Symfonia", "Stacja Dializ"] \
+				or name in ["Pracownia Sztuk Plastycznych", "Urząd Stanu Cywilnego Warszawa Praga-Północ", "Desa Unicum"] \
 				or (name.is_empty() and (c.distance_to(Vector2(1378, -790.82)) < 0.25 \
 						or c.distance_to(Vector2(1955.45, -1874.95)) < 0.25)) \
 				or (name == "Kościół Świętej Trójcy" and Rect2(-880, -535, 50, 55).has_point(c))
 		var want_keep: bool = (name == "Krzyż Papieski") or (str(bld.get("kind", "")) == "garage" and Rect2(80, 260, 40, 25).has_point(c)) \
 				or name in ["Pałac Potockich", "Teatr Narodowy", "Szpitalny Oddział Ratunkowy", "Przychodnia przyszpitalna"] \
 				or name in ["Gmach Mechaniki", "Budynek Starej Kotłowni"] \
+				or name == "Ambasada Kanady Wydział Wizowy i Imigracji" \
 				or (bld.get("u") == "metro_vent" and c.distance_to(Vector2(-1097.28, 1483.81)) < 1.0) \
 				or name in ["Koleje Mazowieckie", "Stacja elektroenergetyczna 110/15 kV „RPZ Warszawa Stadion”"] \
 				or (str(bld.get("kind", "")) == "outbuilding" and Rect2(-735, -610, 25, 15).has_point(c))
@@ -198,6 +207,39 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(365.94, -1915.01), Vector2(376.35, -1903.09)]:
 		if marks.replaces(at):
 			problems.append("Praga: the neighbouring LoD2 run at %s would be dropped" % at)
+	# Row 44: the homes, offices and hospital pavilion each replace one LoD2 run.
+	for at: Vector2 in [Vector2(618.14, -1817.88), Vector2(595.98, -1836.91), Vector2(425.03, -1882.46)]:
+		if not marks.replaces(at):
+			problems.append("Praga row 44: the LoD2 run at %s would stay" % at)
+	if marks.replaces(Vector2(600, -1818)):
+		problems.append("Symfonia: the shared courtyard would be covered by a replacement zone")
+	# Across Kłopotowskiego, west of the shared court, and across the hospital's internal drive.
+	for at: Vector2 in [Vector2(558.11, -1872.79), Vector2(573.46, -1815.40),
+			Vector2(587.97, -1787.76), Vector2(385.52, -1857.15), Vector2(417.62, -1857.85),
+			Vector2(417.97, -1918.65)]:
+		if marks.replaces(at):
+			problems.append("Praga row 44: the neighbouring LoD2 run at %s would be dropped" % at)
+	# Finlandzka 10 takes the office, the low wings and stair run. Finlandzka 12 and the flats stay.
+	for at: Vector2 in [Vector2(1808.64, -339.23), Vector2(1822.21, -339.81),
+			Vector2(1794.69, -338.57), Vector2(1808.62, -347.01)]:
+		if not marks.replaces(at):
+			problems.append("pracownia_sztuk: the LoD2 run at %s would stay" % at)
+	for at: Vector2 in [Vector2(1802.83, -358.52), Vector2(1850.43, -344.92),
+			Vector2(1801.96, -311.70), Vector2(1845.25, -299.33), Vector2(1836.57, -341.72)]:
+		if marks.replaces(at):
+			problems.append("pracownia_sztuk: the neighbour at %s would be dropped" % at)
+	# Kłopotowskiego 1/3 replaces the old Water Chamber's run, inside three separate housing slabs.
+	if not marks.replaces(Vector2(259.59, -1648.17)):
+		problems.append("usc_praga: the Water Chamber's LoD2 run would stay")
+	for at: Vector2 in [Vector2(228.93, -1675.44), Vector2(287.40, -1697.36), Vector2(314.91, -1624.64)]:
+		if marks.replaces(at):
+			problems.append("usc_praga: the neighbouring LoD2 run at %s would be dropped" % at)
+	# Desa Unicum replaces its OSM shell above. Keep the runs across Piękna and Johna Lennona
+	# and the small mapped service buildings at the corner and in the park.
+	for at: Vector2 in [Vector2(118.99, 1068.69), Vector2(226.65, 1135.89),
+			Vector2(160.32, 1082), Vector2(210.61, 1106.51), Vector2(163.41, 1177.96)]:
+		if marks.replaces(at):
+			problems.append("desa_unicum: the neighbour at %s would be dropped" % at)
 	# LoD2 has separate bounds centres for the mall, parking run and office shaft.
 	for at: Vector2 in [Vector2(-3027.55, -1415.18), Vector2(-2992.78, -1497.99), Vector2(-3030.48, -1514.65)]:
 		if not marks.replaces(at):
@@ -473,6 +515,18 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_sanepid(s)
 		"kai":
 			marks._build_kai(s)
+		"rez_symfonia":
+			marks._build_rez_symfonia(s)
+		"symfonia":
+			marks._build_symfonia(s)
+		"stacja_dializ":
+			marks._build_stacja_dializ(s)
+		"pracownia_sztuk":
+			marks._build_pracownia_sztuk(s)
+		"usc_praga":
+			marks._build_usc_praga(s)
+		"desa_unicum":
+			marks._build_desa_unicum()
 		"krakowiacy":
 			marks._build_krakowiacy(s)
 		"dom_oficerski":
@@ -573,6 +627,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		problems.append("%s: no car walls" % key)
 	if cells < 4:
 		problems.append("%s: only %d tap cells" % [key, cells])
+	if key == "desa_unicum" and s.has("quiet"):
+		return  # The auction house stays off the landmark card list.
+	if k >= marks.info.size() or marks.info[k]["key"] != key:
+		problems.append("%s: its tap ID does not resolve to its info card" % key)
 	var card: Array = Landmarks.INFO.get(key, [])
 	if card.size() != 3 or str(card[0]) == "":
 		problems.append("%s: no info card" % key)
