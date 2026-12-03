@@ -731,6 +731,9 @@ const INFO := {
 	"rpo": ["Biuro Rzecznika Praw Obywatelskich",
 			"Zabytkowe kamienice z otwartym dziedzińcem przy Długiej.",
 			"Historic houses around an open courtyard on Długa."],
+	"bagienski": ["Kamienica Karola Bagieńskiego",
+			"Kamienica przy Chmielnej 122 z żelaznymi balkonami i dwoma podwórzami.",
+			"A tenement at Chmielna 122 with iron balconies and two courtyards."],
 	"mokotowska_square": ["Mokotowska Square",
 			"Jasny biurowiec dawnego Metalexportu przy Mokotowskiej.",
 			"The former Metalexport offices in pale stone on Mokotowska."],
@@ -1976,6 +1979,10 @@ func _find_sites() -> void:
 		_add_site("sww", [sww])
 		sites[-1]["replaces_photo_front"] = "b7719"  # Aleja Niepodległości 243
 	_find_ibis_hotels()
+	var bagienski := _landmark("Kamienica Bagieńskiego")
+	if bagienski.size() >= 3:
+		_add_site("bagienski", [bagienski])
+		sites[-1]["replaces_photo_front"] = "b12654"
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2291,6 +2298,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_kai(s)
 			"rpo":
 				_build_rpo(s)
+			"bagienski":
+				_build_bagienski(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":

@@ -46,6 +46,7 @@ const BUDGET := {
 		"sanepid": 1550,
 		"kai": 1375,
 		"rpo": 1400,
+		"bagienski": 2075,
 		"rez_symfonia": 2900,
 		"symfonia": 1300,
 		"stacja_dializ": 1450,
@@ -177,6 +178,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (str(bld["c"]) in ["#9cafb3", "#a9adb2"] and Rect2(-870, -1000, 130, 120).has_point(c)) \
 				or (str(bld.get("kind", "")) == "roof" and Rect2(-735, -670, 20, 15).has_point(c)) \
 				or name in ["Atrium 2", "Mennica Legacy Tower Budynek Zachodni", "Apartamenty Pereca"] \
+				or name == "Kamienica Bagieńskiego" \
 				or name in ["Mokotowska Square", "Stratos Office Center", "Norway House"] \
 				or name in ["Nobu Hotel Warsaw", "Służba Wywiadu Wojskowego"] \
 				or name in ["Ibis Styles", "Ibis Budget Warszawa Centrum"] \
@@ -203,6 +205,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or c.distance_to(Vector2(-3043.17, -1819.11)) < 0.25 \
 				or (bld.get("u") == "metro_vent" and c.distance_to(Vector2(-1097.28, 1483.81)) < 1.0) \
 				or name in ["Koleje Mazowieckie", "Stacja elektroenergetyczna 110/15 kV „RPZ Warszawa Stadion”"] \
+				or name == "Zarząd Dróg Miejskich" \
 				or (str(bld.get("kind", "")) == "outbuilding" and Rect2(-735, -610, 25, 15).has_point(c))
 		if want_drop:
 			dropped += 1
@@ -220,6 +223,17 @@ func _check_zones(marks, data: Dictionary) -> void:
 		problems.append("metropolitan: a model centred in its courtyard (the LoD2 run) would stay")
 	if not marks.replaces(Vector2(-720.0, -638.0)):
 		problems.append("wiktoria: a model centred in the hotel's plot (the LoD2 run) would stay")
+	# Chmielna 122 has one LoD2 run. The adjoining flats, offices, and service roofs have their own.
+	var bagienski_run := Vector2(-1944.42, 618.54)
+	if not marks.replaces(bagienski_run) or _host_at(marks, bagienski_run, {}).get("key") != "bagienski":
+		problems.append("bagienski: its LoD2 run would stay or be claimed by another site")
+	for at: Vector2 in [Vector2(-1968.72, 565.03), Vector2(-1972.38, 597.52),
+			Vector2(-1968.44, 611.31), Vector2(-1983.22, 623.70), Vector2(-1919.44, 588.01),
+			Vector2(-1936.98, 585.66), Vector2(-1936.19, 593.33), Vector2(-1976.98, 583.17),
+			Vector2(-1988.52, 587.49), Vector2(-1968.71, 588.17), Vector2(-1910.03, 625.05),
+			Vector2(-1925.33, 602.18), Vector2(-1966.87, 639.74)]:
+		if marks.replaces(at):
+			problems.append("bagienski: the neighbouring LoD2 run at %s would be dropped" % at)
 	# The campus runs are L-shaped and their bounds centres are in their gardens.
 	for at: Vector2 in [Vector2(-744.11, 1322.06), Vector2(-1099.92, 1479.48)]:
 		if not marks.replaces(at):
@@ -674,6 +688,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_kai(s)
 		"rpo":
 			marks._build_rpo(s)
+		"bagienski":
+			marks._build_bagienski(s)
 		"rez_symfonia":
 			marks._build_rez_symfonia(s)
 		"symfonia":

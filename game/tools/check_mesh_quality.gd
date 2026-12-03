@@ -263,6 +263,7 @@ const BUDGET := {
 	"sanepid": 1550,
 	"kai": 1375,
 	"rpo": 1400,
+	"bagienski": 2075,
 	"rez_symfonia": 2900,
 	"symfonia": 1300,
 	"stacja_dializ": 1450,
