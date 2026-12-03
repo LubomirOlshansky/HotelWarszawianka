@@ -543,6 +543,8 @@ func _arrow_point(dt: float) -> Vector2:
 	if arrow != "road":
 		return goal
 	var g: Variant = route.call("guide_point")
+	if g is Vector3:  # target_route.gd's guide_point() is a world point (Vector3.INF: none)
+		g = Vector2((g as Vector3).x, (g as Vector3).z)
 	return g if g is Vector2 and (g as Vector2).is_finite() else goal
 
 

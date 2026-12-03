@@ -2559,7 +2559,7 @@ func _build_side_jobs(data: Dictionary, world: Node3D) -> void:
 	# (Łuber first). Each one's own `_free` holds every rule for what is outside the kit, so the
 	# test the director gets here is "yes".
 	jobs = _install(Jobs.new(), self) as Jobs
-	add_child(preload("res://scripts/target_route.gd").new(hud, graph))  # the road route to any target (TD-13)
+	add_child(preload("res://scripts/target_route.gd").new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink)))  # the road route and arrow (TD-13)
 	rides = _install(Rides.new(), self) as Rides
 	_add(rides, func() -> bool: return true)
 	_add(jobs, func() -> bool: return true)
@@ -5134,7 +5134,7 @@ func _settings_state() -> Dictionary:
 			"vibration": int(settings.vibration), "stop_assist": int(settings.stop_assist),
 			"lane_assist": int(car.lane_assist if car != null else settings.lane_assist),
 			"pads": settings.pads if hud == null else (0 if hud.arrows_layout else 1),
-			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "lang": maxi(0, Lang.CODES.find(Lang.code)), "stats": int(settings.stats),
+			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "arrow": settings.arrow, "lang": maxi(0, Lang.CODES.find(Lang.code)), "stats": int(settings.stats),
 			"where": _feedback_where()}
 
 
@@ -5289,9 +5289,9 @@ func _on_setting(key: String, value: Variant) -> void:
 		"zones":
 			settings.zone_cap = int(value) == 1
 			zone_cap_on = settings.zone_cap
-		"text_large", "calm", "color_safe", "vibration", "stop_assist", "left_handed", "auto_pour":
-			# Accessibility (access.gd): all of it shows at once, text size included.
-			settings.set(key, int(value) == 1)
+		"text_large", "calm", "color_safe", "vibration", "stop_assist", "left_handed", "auto_pour", "arrow":
+			# Accessibility (access.gd): all of it shows at once, text size included (the arrow: 0-2).
+			settings.set(key, clampi(int(value), 0, 2) if key == "arrow" else int(value) == 1)
 			Access.apply(settings)
 			hud.set_left_handed(Access.left_handed)
 			hud.apply_text_scale()

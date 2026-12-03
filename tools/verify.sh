@@ -157,7 +157,8 @@
 # nearest stand and the route's owner rule (the committed centrum.json, headless, ~20 s).
 # TD-13 step 4: `targetroute` runs game/tools/check_target_route.gd: the road route to any target
 # (target_route.gd) on the real lane graph: one search per goal, a moving goal, another owner's
-# route winning, none in the air or far from roads (headless, ~5 s).
+# route winning, none in the air or far from roads (headless, ~5 s). The road arrow (2026-12-03):
+# `roadarrow` runs game/tools/check_road_arrow.gd (the guide point on six simulated drives, ~5 s).
 # Loop couriers: `couriers` runs game/tools/check_couriers.gd: the Pędzik couriers waiting at the kebab
 # stands at night (1 or 2, none by day, the race's take), the kerb riders on the real lane graph (the
 # count in the band, on the kerb line, through the junctions), the swerve / hop on synthetic inputs and
@@ -1819,6 +1820,10 @@ for s in $want; do
 		maptrack) check maptrack '^check_map_track:' --script res://tools/check_map_track.gd ;;
 		markers) check markers '^check_map_markers:' --script res://tools/check_map_markers.gd ;;
 		targetroute) check targetroute '^check_target_route:' --script res://tools/check_target_route.gd ;;
+		# The road arrow (F 2026-12-03): target_route.gd's guide point on six drives of the real lane graph
+		# (Rondo ONZ to Kemal, the Palm to Kemal and to Klub DESKA; follower, shortcut and stubborn drivers):
+		# arrival, arrow flips, re-plans, the guide near the lanes and off the buildings, the turn hints (headless, ~5 s).
+		roadarrow) check roadarrow '^check_road_arrow:' --script res://tools/check_road_arrow.gd ;;
 		# 2026-11-23: the Autopilot hunts' road route (playtest_route.gd): where on the road, three drives by
 		# road from the PT-60 spot, the rc entry points on a stand-in Main (headless, ~10 s).
 		playtestroute) check playtestroute '^check_playtest_route:' --script res://tools/check_playtest_route.gd ;;

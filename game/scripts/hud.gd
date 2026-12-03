@@ -422,6 +422,20 @@ var _target_visible := false
 var _target_at := Vector2.ZERO
 var _target_label := ""
 var _target_colour := Color.WHITE
+## The road arrow (F 2026-12-03, target_route.gd `set_guide`): with Access.arrow on Route, the edge
+## arrow points along the road route (the guide point's way on the screen, turned at most
+## GUIDE_SLEW rad/s) instead of straight at the target; `_guide_quiet` (0..1) eases it smaller and
+## dimmer while the car is on the route; the metres are the road's; the turn hint (`_hint_*`: side,
+## the second turn's side, the street, the roundabout's exit) sits under them before a junction.
+var _guide_ok := false
+var _guide_angle := 0.0
+var _guide_quiet := 0.0
+var _guide_road_m := -1.0
+var _hint_side := 0
+var _hint_then := 0
+var _hint_street := ""
+var _hint_exit := 0
+var _label_metres := RegEx.create_from_string("\\d+ m")
 var _mini_dots := PackedVector2Array()
 ## A quest's own racers on the minimap (street_meet.gd's club), kept apart from the rivals' dots,
 ## which rivals.gd writes every frame.
@@ -2727,15 +2741,64 @@ func add_speech(b: Control) -> void:
 
 
 ## The mission target as seen on screen (`at` in screen pixels); an arrow on the screen edge
-## points to it when it's off screen.
+## points to it when it's off screen. The road arrow (2026-12-03): the label's metres become the
+## road's while the guide has a route.
 func set_target(at: Vector2, label: String, colour: Color, show: bool) -> void:
 	colour = Access.tint(colour)  # colour-safe (access.gd)
+	if _road_arrow() and _guide_road_m >= 0.0:
+		var m := _label_metres.search_all(label)
+		if not m.is_empty():
+			var last: RegExMatch = m[m.size() - 1]
+			label = label.substr(0, last.get_start()) + "%d m" % roundi(_guide_road_m) + label.substr(last.get_end())
 	if show or _target_visible:
 		_overlay.queue_redraw()
 	_target_visible = show
 	_target_at = at
 	_target_label = label
 	_target_colour = colour
+
+
+## The slowest turn of the road arrow (rad/s): it swings, it never jumps (but for a new goal or a tow).
+const GUIDE_SLEW := PI
+## The road arrow on the route: its size and strength (the quiet look) against off it.
+const GUIDE_QUIET_SIZE := 0.72
+const GUIDE_QUIET_ALPHA := 0.55
+
+
+## The road arrow (target_route.gd, every frame): `dir` the guide's way on the screen (ok false: no
+## road route, the arrow points straight at the target), whether the car is on the route, the road
+## metres left (-1: none), the turn hint (side -1/+1, 0 none; the second turn's side; the street, ""
+## unnamed; the roundabout's exit, 0 none); `jump` turns the arrow at once (a new goal, a tow).
+func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int, then: int, street: String, exit: int,
+		dt: float, jump := false) -> void:
+	var want := dir.angle()
+	if ok and (jump or not _guide_ok):
+		_guide_angle = want
+	elif ok:
+		_guide_angle = rotate_toward(_guide_angle, want, GUIDE_SLEW * dt)
+	_guide_ok = ok
+	_guide_quiet = move_toward(_guide_quiet, 1.0 if ok and on_route else 0.0, dt * 2.5)
+	_guide_road_m = road_m if ok else -1.0
+	_hint_side = side if ok else 0
+	_hint_then = then if ok else 0
+	_hint_street = street if ok else ""
+	_hint_exit = exit if ok else 0
+	if _target_visible:
+		_overlay.queue_redraw()
+
+
+## The arrow follows the road (Settings → Strzałka: Trasa, the default) and has a route to follow,
+## on the ground.
+func _road_arrow() -> bool:
+	return Access.arrow == Access.ARROW_ROUTE and _guide_ok and not flying
+
+
+## Where the edge arrow points from the screen's middle: the guide's way (the road arrow), else the
+## target itself.
+func _aim(centre: Vector2) -> Vector2:
+	if _road_arrow():
+		return centre + Vector2.from_angle(_guide_angle) * 100000.0
+	return _target_at
 
 
 ## Touches on the buttons and cards belong to them, not to the stick.
@@ -4749,14 +4812,80 @@ func _draw_target() -> void:
 	var tip: Vector2 = e["tip"]
 	var dir: Vector2 = e["dir"]
 	var side := Vector2(-dir.y, dir.x)
-	var a := EDGE_ARROW * pt
-	o.draw_colored_polygon(PackedVector2Array([tip + dir * 2.5 * pt, tip - dir * (a + 2.5 * pt) + side * (a * 0.7 + 2.0 * pt),
-			tip - dir * (a + 2.5 * pt) - side * (a * 0.7 + 2.0 * pt)]), OUTLINE)
-	o.draw_colored_polygon(PackedVector2Array([tip, tip - dir * a + side * a * 0.6, tip - dir * a - side * a * 0.6]), _target_colour)
+	# The road arrow's quiet look (2026-12-03): smaller and dimmer while the car is on the route.
+	var quiet := _guide_quiet if _road_arrow() else 0.0
+	var a := EDGE_ARROW * pt * lerpf(1.0, GUIDE_QUIET_SIZE, quiet)
+	var fade := lerpf(1.0, GUIDE_QUIET_ALPHA, quiet)
+	var ink := Color(OUTLINE, OUTLINE.a * fade)
+	var tint := Color(_target_colour, _target_colour.a * fade)
+	# The road arrow is slimmer (its way, not its place on the edge, is what it says: a near
+	# equilateral triangle read as pointing down at the top edge, 2026-12-03 shots).
+	var wide := 0.42 if _road_arrow() else 0.6
+	var tail := a * (1.3 if _road_arrow() else 1.0)
+	o.draw_colored_polygon(PackedVector2Array([tip + dir * 2.5 * pt, tip - dir * (tail + 2.5 * pt) + side * (a * (wide + 0.1) + 2.0 * pt),
+			tip - dir * (tail + 2.5 * pt) - side * (a * (wide + 0.1) + 2.0 * pt)]), ink)
+	o.draw_colored_polygon(PackedVector2Array([tip, tip - dir * tail + side * a * wide, tip - dir * tail - side * a * wide]), tint)
 	var label: Rect2 = e["label"]
 	var at := Vector2(label.position.x, label.get_center().y + fs * 0.35)
-	o.draw_string_outline(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, OUTLINE)
-	o.draw_string(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _target_colour)
+	o.draw_string_outline(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, ink)
+	o.draw_string(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tint)
+	_draw_turn_hint(label, inside)
+
+
+## The road arrow's turn hint (2026-12-03, Burnout Paradise's): under the metres, ~80 m before the
+## junction, a drawn chevron (or two: "← potem →"; a roundabout's "zjazd 2") and the next street's
+## name (none for an unnamed road). Gone after the turn and while off the route (target_route.gd).
+func _draw_turn_hint(label: Rect2, inside: Rect2) -> void:
+	if not _road_arrow() or (_hint_side == 0 and _hint_exit == 0):
+		return
+	var o := _overlay
+	var font := ThemeDB.fallback_font
+	var fs := _px(T_SUB)
+	var outline := _px(2.5)
+	var words := _hint_street
+	if _hint_exit > 0:
+		words = Lang.pick("zjazd %d", "exit %d") % _hint_exit + ("  " + _hint_street if _hint_street != "" else "")
+	var then_word := Lang.pick("potem", "then") if _hint_then != 0 else ""
+	var g := float(fs) * 0.8  # a chevron's size
+	var gap := 4.0 * pt
+	var w := g + gap + (font.get_string_size(then_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + gap + g + gap if then_word != "" else 0.0) \
+			+ font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var y := label.end.y + 4.0 * pt + fs
+	if y > inside.end.y:
+		y = label.position.y - 6.0 * pt
+	var x := clampf(label.get_center().x - w * 0.5, inside.position.x, maxf(inside.position.x, inside.end.x - w))
+	var mid := y - float(fs) * 0.35
+	x = _hint_chevron(Vector2(x, mid), g, _hint_side) + gap
+	if then_word != "":
+		o.draw_string_outline(font, Vector2(x, y), then_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, OUTLINE)
+		o.draw_string(font, Vector2(x, y), then_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK)
+		x += font.get_string_size(then_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + gap
+		x = _hint_chevron(Vector2(x, mid), g, _hint_then) + gap
+	if words != "":
+		o.draw_string_outline(font, Vector2(x, y), words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, OUTLINE)
+		o.draw_string(font, Vector2(x, y), words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK)
+
+
+## One drawn turn chevron (the font may have no arrows) at `left` (its left end's middle), `g` wide,
+## pointing left (-1) or right (+1); 0 draws a small dot (a roundabout's exit going straight on).
+## Returns where it ends.
+func _hint_chevron(left: Vector2, g: float, side: int) -> float:
+	var o := _overlay
+	var c := left + Vector2(g * 0.5, 0)
+	if side == 0:
+		o.draw_circle(c, g * 0.3, OUTLINE)
+		o.draw_circle(c, g * 0.2, _target_colour)
+		return left.x + g
+	var d := Vector2(float(side), 0)
+	var n := Vector2(0, 1)
+	var pts := PackedVector2Array([c + d * g * 0.5, c - d * g * 0.5 + n * g * 0.45, c - d * g * 0.5 - n * g * 0.45])
+	var cen := (pts[0] + pts[1] + pts[2]) / 3.0
+	var rim := PackedVector2Array()
+	for p in pts:
+		rim.append(cen + (p - cen) * 1.4)
+	o.draw_colored_polygon(rim, OUTLINE)
+	o.draw_colored_polygon(pts, _target_colour)
+	return left.x + g
 
 
 ## The edge arrow's length (points).
@@ -4780,8 +4909,10 @@ func edge_pointer() -> Dictionary:
 	var inside := _target_inside()
 	if not _target_visible or inside.size.x <= 0.0 or inside.size.y <= 0.0 or inside.has_point(_target_at):
 		return {}
+	if Access.arrow == Access.ARROW_OFF:
+		return {}  # Settings → Strzałka: Wył. (the pointer over a target on screen stays)
 	var centre := inside.get_center()
-	var d := _target_at - centre
+	var d := _aim(centre) - centre
 	if d.length() < 1.0:
 		return {}
 	var fs := _px(T_BODY)
@@ -4791,7 +4922,7 @@ func edge_pointer() -> Dictionary:
 	# Scale the line from the centre so it ends on the inset screen edge.
 	var t := minf((inside.size.x * 0.5) / maxf(absf(d.x), 0.001), (inside.size.y * 0.5) / maxf(absf(d.y), 0.001))
 	var tip := _edge_spot(centre + d * t, inside, w, h, a)
-	var dir := (_target_at - tip).normalized()
+	var dir := (_aim(tip) - tip).normalized()
 	var c := _edge_label_centre(tip, dir, w, h, a)
 	return {"tip": tip, "dir": dir, "label": Rect2(c - Vector2(w, h) * 0.5, Vector2(w, h))}
 
@@ -4825,7 +4956,7 @@ func _blocks(banner_only: bool) -> Array[Rect2]:
 
 ## The box the edge arrow and its distance take, for the arrow's tip at `tip`.
 func _edge_box(tip: Vector2, w: float, h: float, a: float) -> Rect2:
-	var dir := (_target_at - tip).normalized()
+	var dir := (_aim(tip) - tip).normalized()
 	var c := _edge_label_centre(tip, dir, w, h, a)
 	return Rect2(c - Vector2(w, h) * 0.5, Vector2(w, h)).merge(Rect2(tip, Vector2.ZERO).grow(a + 3.0 * pt))
 
