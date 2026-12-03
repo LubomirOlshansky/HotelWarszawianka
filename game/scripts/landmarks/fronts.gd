@@ -112,8 +112,8 @@ const SKINS := [
 	{"key": "nbp_centrala", "osm": "Narodowy Bank Polski", "near": Vector2(-603.0, -177.0),
 			"model": true, "mode": M_STONE, "wall": "#e3ddcc", "roof": "#c4c6c3",
 			"runs": [[-593.1, -129.1], [-607.6, -123.95], [-589.15, -130.6], [-569.55, -134.8]]},
-	{"key": "aktywa", "osm": "Ministerstwo Aktywów Państwowych", "model": true, "mode": M_STONE,
-			"wall": "#c5bfb1", "roof": "#484950"},
+	{"key": "min_aktywow", "osm": "Ministerstwo Aktywów Państwowych", "model": true, "mode": M_STONE,
+			"wall": "#c5bfb1", "roof": "#535760"},
 	## The whole NIK headquarters takes the named Filtrowa 57 outline.
 	{"key": "nik", "osm": "Najwyższa Izba Kontroli", "model": true, "mode": M_STONE, "wall": "#d5cbb7", "roof": "#777a7b"},
 	{"key": "city_gate", "osm": "City Gate", "model": true, "mode": M_STONE, "wall": "#d8dedd", "roof": "#5c6063"},

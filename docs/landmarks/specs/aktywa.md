@@ -1,5 +1,8 @@
 # Ministerstwo Aktywów Państwowych
 
+This spec describes the earlier `aktywa` build. The current model is
+documented in [min_aktywow.md](min_aktywow.md).
+
 ## 1. Identity
 
 The post-war government offices at Krucza 36 / Wspólna 6 wrap a long,

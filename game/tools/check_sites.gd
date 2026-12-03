@@ -29,7 +29,7 @@ const BUDGET := {
 		"ethos": 3000,
 		"nautilus": 2500,
 		"nbp_centrala": 3000,
-		"aktywa": 3000,
+		"min_aktywow": 3000,
 		"min_funduszy": 4400,
 		"cyfryzacja": 3000,
 		"auditorium_maximum": 2750,
@@ -289,11 +289,15 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("klif: the neighbour at %s would be dropped" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b1095"):
 		problems.append("klif: the old photo front is still registered")
-	if not marks.replaces(Vector2(-379.96, 612.25)):
-		problems.append("aktywa: the ministry LoD2 run would stay")
+	# Row 41 takes its named outline and the courtyard-centred LoD2 run.
+	for at: Vector2 in [Vector2(-379.96, 612.25), Vector2(-379.95, 614.18)]:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "min_aktywow":
+			problems.append("min_aktywow: the ministry run or outline at %s would stay" % at)
 	for at: Vector2 in [Vector2(-373.13, 679.1), Vector2(-353.07, 699.29)]:
 		if marks.replaces(at):
-			problems.append("aktywa: the Mercure part at %s would be dropped" % at)
+			problems.append("min_aktywow: the Mercure part at %s would be dropped" % at)
+	if _host_at(marks, Vector2(-281.96, 570.99), {}).get("key") != "min_funduszy":
+		problems.append("min_aktywow: the east ministry lost its own LoD2 run")
 	# LoD2 bounds centres for Ethos, the Nautilus prow and its inner tower.
 	for at: Vector2 in [Vector2(-65.35, 512.69), Vector2(-426.63, 477.65), Vector2(-408.36, 506.59)]:
 		if not marks.replaces(at):
@@ -313,7 +317,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("min_funduszy: the east street block no longer owns the part at %s" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_13743479"):
 		problems.append("min_funduszy: the replaced street block is still a site")
-	for key: String in ["aktywa", "blk_1503421"]:
+	for key: String in ["min_aktywow", "blk_1503421"]:
 		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == key):
 			problems.append("min_funduszy: the neighbouring site %s is missing" % key)
 	# Queue #49 (Wola): the three named runs go, their neighbours and street blocks as checked.
@@ -556,8 +560,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_crown_point(s)
 		"wola_center":
 			marks._build_wola_center(s)
-		"aktywa":
-			marks._build_aktywa(s)
+		"min_aktywow":
+			marks._build_min_aktywow(s)
 		"min_funduszy":
 			marks._build_min_funduszy(s)
 		"ethos":

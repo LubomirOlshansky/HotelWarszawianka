@@ -674,7 +674,7 @@ const INFO := {
 	"nautilus": ["Biurowiec Nautilus",
 			"Srebrny dziób przy Nowogrodzkiej kryje ciemną wieżę w głębi.",
 			"A silver prow on Nowogrodzka fronts a dark tower in the yard."],
-	"aktywa": ["Ministerstwo Aktywów Państwowych",
+	"min_aktywow": ["Ministerstwo Aktywów Państwowych",
 			"Gmach przy Kruczej 36 otacza długi dziedziniec.",
 			"The ministry at Krucza 36 wraps around a long courtyard."],
 	"min_funduszy": ["Ministerstwo Funduszy i Polityki Regionalnej",
@@ -2230,8 +2230,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_ethos(s)
 			"nautilus":
 				_build_nautilus(s)
-			"aktywa":
-				_build_aktywa(s)
+			"min_aktywow":
+				_build_min_aktywow(s)
 			"min_funduszy":
 				_build_min_funduszy(s)
 			"cyfryzacja":
