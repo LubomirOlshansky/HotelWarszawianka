@@ -752,6 +752,15 @@ const INFO := {
 	"feniks": ["Biurowiec Feniks",
 			"Szklana fasada przy Żelaznej skręca w kamienny front Siennej.",
 			"A glass front on Żelazna turns into stone along Sienna."],
+	"jer85": ["Kamienica Mikołaja Szelechowa",
+			"Żółta kamienica z galerią dorycką przy Alejach Jerozolimskich 85.",
+			"Yellow tenement with a Doric gallery at 85 Aleje Jerozolimskie."],
+	"jer87": ["Aleje Jerozolimskie 87",
+			"Kamienny biurowiec Polskiego Instytutu Ekonomicznego.",
+			"Stone office building of the Polish Economic Institute."],
+	"jer91": ["Aleje Jerozolimskie 91",
+			"Gmach z 1936 roku z kamiennymi żebrami i płaskorzeźbą nad portalem.",
+			"1936 office with stone ribs and a relief above the portal."],
 	"kemal": ["Kebab u Kemala",
 			"Bar pod długim modernistycznym blokiem przy Alejach Jerozolimskich.",
 			"A kebab shop under the long modernist slab on Aleje Jerozolimskie."],
@@ -2564,6 +2573,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_klif(s)
 			"feniks":
 				_build_feniks(s)
+			"jer85":
+				_build_jer85(s)
+			"jer87":
+				_build_jer87(s)
+			"jer91":
+				_build_jer91(s)
 			"kemal":
 				_build_kemal(s)
 			"prosta_office":
