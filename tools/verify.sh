@@ -442,6 +442,8 @@
 # synthetic lines) and --check (the map carries the gates its rules give: gaps where a path or a
 # service drive crosses a fence, wall or hedge, gate posts at the openings the bake cut; no map beyond
 # centrum.json, CI too).
+# PT-63 (2026-12-03): `graftgraph` runs tools/graft_graph.py --selftest (the graph-only splice's rules on a
+# synthetic graph: kept indices, trims, splits with their stop lines and portals, service edges, drift, scc; no map).
 # City objects plan step 5 (2026-11-14): `objecttypes` runs tools/object_types.py --selftest (the
 # barrier type rules on synthetic lines, the OSM reader in both formats, its copies of the wall
 # builder's hand lists against city_barriers.gd; no map, CI too).
@@ -1480,6 +1482,15 @@ for s in $want; do
 				0) row PASS "barriergates" $secs "$(grep '^barrier_gates: [0-9]' $logs/barriergates.log | tail -1)" ;;
 				*) row FAIL "barriergates" $secs "$(grep -m1 'FAIL' $logs/barriergates.log) ($logs/barriergates.log)" ;;
 			esac ;;
+		graftgraph)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/graft_graph.py --selftest > $logs/graftgraph.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "graftgraph" $secs "$(grep '^graft_graph selftest' $logs/graftgraph.log | tail -1)" ;;
+				*) row FAIL "graftgraph" $secs "$(grep -m1 'FAIL' $logs/graftgraph.log) ($logs/graftgraph.log)" ;;
+			esac ;;
 		objecttypes)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/object_types.py --selftest > $logs/objecttypes.log 2>&1
@@ -1794,6 +1805,8 @@ for s in $want; do
 		tiers) check tiers '^check_tiers:' --script res://tools/check_tiers.gd ;;
 		trees) check trees '^check_trees:' --script res://tools/check_trees.gd ;;
 		governor) check governor '^check_governor:' --script res://tools/check_governor.gd ;;
+		# 2026-12-04 quality audit: Auto's step down saved, taken on resume and at a cold launch, manual kept.
+		qualitykeep) check qualitykeep '^check_quality_keep:' --script res://tools/check_quality_keep.gd ;;
 		# F 2026-11-15: the colour looks (grades.gd) against time_of_day.gd's base looks.
 		grades) check grades '^check_grades:' --script res://tools/check_grades.gd ;;
 		# 2026-11-08: the Adreno 6xx driver's shader size limit (gpu_quirks.gd); source only, CI too.

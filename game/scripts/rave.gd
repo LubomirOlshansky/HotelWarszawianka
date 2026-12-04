@@ -480,7 +480,7 @@ static func kerb_near(g: LaneGraph, q: Vector2, reach: float) -> Dictionary:
 			break
 		for k in (1 if r == 0.0 else 8):
 			var p: Vector2 = q + Vector2(r, 0).rotated(TAU * k / 8.0)
-			var h: Array = g.snap(p, 60.0, Vector2.ZERO, false, true, true)
+			var h: Array = g.snap(p, 60.0, Vector2.ZERO, false, true, true, true)  # PT-63: not an access lane
 			if h.is_empty():
 				continue
 			var e: int = h[0]

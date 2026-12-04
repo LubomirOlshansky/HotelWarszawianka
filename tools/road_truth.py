@@ -578,6 +578,34 @@ def bake_osm_oneway(t):
     return t.get("oneway") in ("yes", "1", "true", "-1", "reverse") or t.get("junction") in ("roundabout", "circular")
 
 
+ACCESS_REACH = 2.0  # m: a finding this close to an access lane is the access lane's
+
+
+def on_access(m, found):
+    """PT-63 (2026-12-03): the service ways baked into the graph (bake_osm GRAPH_SERVICE: the stadium
+    gate, the port spit, Zaruskiego) are narrow slow access lanes with the real ways' tight bends and
+    their junction stubs. Findings within ACCESS_REACH of one are theirs: listed, not ratcheted."""
+    segs = []
+    for e in m["graph"]["edges"]:
+        if e["k"] == "service":
+            p = e["p"]
+            segs += [(p[k], p[k + 1], p[k + 2], p[k + 3]) for k in range(0, len(p) - 2, 2)]
+
+    def near(x, z):
+        for ax, az, bx, bz in segs:
+            dx, dz = bx - ax, bz - az
+            ln = dx * dx + dz * dz
+            u = 0.0 if ln == 0 else max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / ln))
+            if math.hypot(x - ax - u * dx, z - az - u * dz) <= ACCESS_REACH:
+                return True
+        return False
+
+    def mine(f):
+        return f["text"].endswith("(service)") or near(f["x"], f["z"])
+
+    return [f for f in found if not mine(f)], [f for f in found if mine(f)]
+
+
 def measure(m):
     CENSUS.clear()
     g = Graph(m)
@@ -597,8 +625,12 @@ def main(argv):
     if "--osm" in opts:
         more, info = osm_rules(g, opts["--osm"])
         found += more
+    found, access = on_access(m, found)
     counts = Counter(f["rule"] for f in found)
     if "--list" in opts:
+        for f in sorted(access, key=lambda f: (f["rule"], -f["worst"])):
+            if not opts["--list"] or f["rule"] in opts["--list"].split(","):
+                print("%s --at=%.0f,%.0f  %s: %s (access lane, not counted)" % (f["rule"], f["x"], f["z"], f["name"] or "(no name)", f["text"]))
         want = set(opts["--list"].split(",")) if opts["--list"] else None
         for f in sorted(found, key=lambda f: (f["rule"], -f["worst"])):
             if want is None or f["rule"] in want:
@@ -618,8 +650,8 @@ def main(argv):
     if "--osm" in opts:
         line += ", T1 %d, T2 %d" % (counts.get("T1", 0), counts.get("T2", 0))
         print("road_truth " + info)
-    print("road_truth counts: %s (%d edges, %d rings; R1 of %d lane count changes with no side road)"
-          % (line, len(g.E), n_rings, CENSUS["R1"]))
+    print("road_truth counts: %s (%d edges, %d rings; R1 of %d lane count changes with no side road; %d on access lanes, not counted)"
+          % (line, len(g.E), n_rings, CENSUS["R1"], len(access)))
     if "--check" in opts:
         over = ["%s %d > %d" % (r, counts.get(r, 0), CHECK[r]) for r, _ in RULES if counts.get(r, 0) > CHECK[r]]
         if over:

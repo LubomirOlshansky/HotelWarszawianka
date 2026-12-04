@@ -314,6 +314,10 @@ func _pick(d, from: Vector2) -> int:
 	var fwd := Vector2(-sin(d.yaw), -cos(d.yaw))
 	for t in TRIES:
 		var n: int = _fares[_rng.randi() % _fares.size()]
+		# PT-63: no fare on the access lanes only (stadium gate, port spit). Turned down here, not left
+		# out of _fares, so the draws elsewhere stay as they were.
+		if graph.node_access[n] == 1:
+			continue
 		var to: Vector2 = graph.node_pos[n] - from
 		var far := to.length()
 		if far < FARE_NEAR or far > FARE_FAR:
