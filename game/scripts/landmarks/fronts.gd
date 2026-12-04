@@ -145,6 +145,20 @@ const SKINS := [
 	# over a dark stone and glass base, not a dark punched block.
 	{"key": "wolf_marszalkowska", "osm": "Wolf Marszałkowska", "mode": M_SKIN + float(S_BANDS) / 16.0, "wall": "#5f7a90", "roof": "#596066"},
 	{"key": "mostowski", "osm": "Pałac Mostowskich", "model": true, "mode": M_STONE, "wall": "#eee3c9", "roof": "#9a9ba2"},
+	# The unnamed OSM retail partitions include the terrace behind the pavilion roofs.
+	{"key": "zaglebie_row", "model": true, "mode": M_STONE, "wall": "#663137", "roof": "#71917d",
+			"photo_front": "b7134",
+			# The concave north outline's vertex mean sits outside its own ring.
+			"run": [-2117.55, -1032.12],
+			"at": [Vector2(-2115.19, -1033.65), Vector2(-2111.33, -1029.83),
+				Vector2(-2107.51, -1025.78), Vector2(-2104.30, -1021.81),
+				Vector2(-2101.57, -1013.40), Vector2(-2099.30, -1009.20),
+				Vector2(-2095.90, -1002.90), Vector2(-2091.43, -994.52),
+				Vector2(-2088.05, -988.23), Vector2(-2085.78, -983.95),
+				Vector2(-2083.53, -979.73), Vector2(-2081.30, -975.55),
+				Vector2(-2079.05, -971.35), Vector2(-2075.36, -966.48)]},
+	{"key": "nowolipie17b", "model": true, "mode": M_STONE, "wall": "#d8ccb2", "roof": "#6a727c",
+			"at": [Vector2(-2076.95, -994.71)]},
 	{"key": "hotel_saski", "osm": "Hotel Saski", "model": true, "mode": M_STONE, "wall": "#f0f0ec", "roof": "#a9b3bf", "photo_front": "b12827"},
 	{"key": "muzeum_niepodleglosci", "osm": "Muzeum Niepodległości", "model": true, "mode": M_STONE, "wall": "#f3f2ee", "roof": "#c2d1c3"},
 	{"key": "muzeum_etnograficzne", "model": true, "mode": M_STONE,
@@ -170,6 +184,8 @@ const SKINS := [
 	# The centre of the LoD2 bounds sits in the open elbow.
 	{"key": "feniks", "osm": "Feniks", "model": true, "mode": M_STONE, "wall": "#c8c3b5", "roof": "#62666c",
 			"run": [-2048.65, 363.95]},
+	{"key": "kemal", "at": [Vector2(-1653.07, 815.68)], "model": true, "mode": M_STONE,
+			"wall": "#b6ac9b", "roof": "#45474a"},
 	{"key": "prosta_office", "osm": "Prosta Office Center", "model": true, "mode": M_STONE,
 			"wall": "#bbc5c7", "roof": "#c6c9c8"},
 	{"key": "zegar", "osm": "Kamienica pod Zegarem", "model": true, "mode": M_STONE,
@@ -244,6 +260,9 @@ func _find_skins() -> void:
 		# `model`: the whole building is a model now (it replaces LoD2); the entry keeps its place in
 		# the site order (tap ids) and its wall colour for the skyline (tower_colour)
 		if t.get("model", false):
+			if t["key"] == "kemal":
+				# The shop extension covers this one mapped tree in the gap beside No. 87.
+				tree_free.append([Vector2(-1647.8, 772.7), 1.0])
 			if t.has("photo_front") and not sites.is_empty() and sites[-1]["key"] == t["key"]:
 				sites[-1]["replaces_photo_front"] = t["photo_front"]
 			continue
@@ -303,6 +322,7 @@ const LM_BLOCKS := [
 	"13679068", "260448423",  # Sienna Center and Feniks: replaced by their whole models
 	"140371558",  # Prosta Office Center: replaced by its whole model
 	"6831881", "947208936",  # Chłodna 20 and Żelazna 79: replaced by their whole models
+	"217950024",  # Słupecka 6: both wings and the link are built whole in ujazdow.gd
 	"14557466", "154718759",  # Rezydencja Foksal and Restaura Górskiego
 	"28895071", "30258364",  # Mokotowska Square and Stratos: replaced by their whole models
 	"118255654",  # Nobu Hotel Warsaw: both hotel wings are built in srodmiescie.gd

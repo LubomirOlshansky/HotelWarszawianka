@@ -443,9 +443,13 @@ func _arrived(dt: float, at: Vector3, kmh: float, to: Vector3, r: float) -> bool
 
 # --- the call ---------------------------------------------------------------------------------
 
-## The phone rings (--shisha-call, "+" held). False without the places or unless idle.
+## The phone rings (--shisha-call, "+" held). False without the places or unless idle, and (F 2026-12-03
+## review) never over another call: the "+ hold" secret skips the call gate, so it waits while a call's
+## card is up or WEZWANIE waits on the context button (check_stuck_offer.gd).
 func ring() -> bool:
 	if not _has_places():
+		return false
+	if hud != null and hud.has_method("call_showing") and (hud.call_showing() or hud.pill_shown("call")):
 		return false
 	return super.ring()
 

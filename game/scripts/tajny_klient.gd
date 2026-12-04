@@ -55,6 +55,7 @@ const RaceSession := preload("res://scripts/race_session.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
 const Ladder := preload("res://scripts/ladder.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 const Messages := preload("res://scripts/messages.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Models := preload("res://scripts/models.gd")
@@ -76,6 +77,11 @@ const POUR_KEY := "tajny_pour"
 ## The pour's verdicts as the save keeps them (POUR_KEY).
 const POURS := ["good", "dry", "jacket"]
 enum Saved {NONE, TAKEN, BOUGHT, DONE}
+## Astra critique #2 (2026-12-04): this save owes the opening, written at the first launch that finds
+## it due (`mark_owed`). Before, "due" was guessed from an empty wallet, so 50 zł from First Steps or a
+## mermaid before the player answered Kebabulo lost the opening for good while STORY still showed
+## chapter 1 open (story_arc.gd reads the same key).
+const OWED_KEY := "tajny_owed"
 ## The save's count of "not now"s to Kebabulo's call; after NO_FREE of them the other callers stop
 ## waiting for him (he still rings again, `RETRY`).
 const NO_KEY := "tajny_no"
@@ -262,6 +268,8 @@ func setup(world: Node3D) -> void:
 	_world = world
 	_rng.randomize()
 	saved = _saved()
+	if on:
+		mark_owed(wallet)
 	active = on and is_due(wallet)
 	resume_due = active and resumes(saved)
 	if wallet != null and bool(wallet.keep.get(KEEP, false)) and crowds != null:
@@ -320,17 +328,33 @@ static func holding(answered: bool, played_s: float) -> bool:
 	return not answered and played_s < HOLD_MAX
 
 
-## The mission is ahead on this save: not done, and a fresh save (the guide's own rule) or one
-## where it was taken (STAGE_KEY).
+## The mission is ahead on this save: not done, and owed (OWED_KEY, or Kebabulo already rang:
+## NO_KEY), taken (STAGE_KEY), or a fresh save (the guide's own rule: nothing earned yet). Money
+## earned after the save owes it never takes it away (Astra critique #2).
 static func is_due(w: Node) -> bool:
 	if w == null:
 		return false
 	var st := int(w.intro.get(STAGE_KEY, 0))
 	if st >= Saved.DONE:
 		return false
-	if st > Saved.NONE:
+	if st > Saved.NONE or w.intro.has(OWED_KEY) or w.intro.has(NO_KEY):
 		return true
+	return fresh(w)
+
+
+## A save that never played (the old guide's rule): no guide end, no job, no złoty, no rival.
+static func fresh(w: Node) -> bool:
 	return not w.intro.has("done") and w.jobs_done() == 0 and int(w.zl) == 0 and w.ladder.is_empty()
+
+
+## The first launch that finds the opening due on a fresh save writes that it is owed (saved at
+## once), so nothing earned later can make it vanish. True when it wrote.
+static func mark_owed(w: Node) -> bool:
+	if w == null or w.intro.has(OWED_KEY) or int(w.intro.get(STAGE_KEY, 0)) > Saved.NONE or not fresh(w):
+		return false
+	w.intro[OWED_KEY] = 1
+	w.save()
+	return true
 
 
 ## The save stands mid-mission (taken or bought, not done): the next launch picks it up by itself.
@@ -416,6 +440,22 @@ func _idle_tick(dt: float) -> void:
 		_due = INF
 		ring()
 		_beat("call", "resume" if saved > Saved.NONE else "")
+
+
+## QUESTS' chapter 1 row (Astra critique #2/#12): Kebabulo rings now while the opening is ahead
+## (a chapter left mid-way resumes at once instead). False when it is done or something is on.
+func call_now() -> bool:
+	if not active or phase != Phase.IDLE:
+		return false
+	if resume_due:
+		_free_t = RESUME_SETTLE
+		_opening_resume()
+		return phase == Phase.RUN
+	if not ring():
+		return false
+	_due = INF
+	_beat("call", "list")
+	return true
 
 
 ## The chapter left mid-way resumes once the player has been free RESUME_SETTLE s (twice a second
@@ -1252,7 +1292,24 @@ func _window_done(r: Dictionary) -> void:
 		_beat("szyba_skip")
 	_beat("paragon")
 	step = "next"
-	show_card(w("next_title"), w("next_body"), PackedStringArray([_b("btn_quests"), _b("btn_drive")]), 0.0, true)
+	show_card(w("next_title"), next_body(w("next_body"), w("next_free"), wallet.intro if wallet != null and "intro" in wallet else {},
+			wallet.jobs if wallet != null and "jobs" in wallet else {}), PackedStringArray([_b("btn_quests"), _b("btn_drive")]), 0.0, true)
+
+
+## CO DALEJ's words name the story's next chapter and its friend, who calls next (F 2026-12-03: the
+## card listed three side quests while chapter 2 is Kuba's padel, and Wiktor rang first). `body`
+## [pl, en] takes the chapter's number, the count, its title and its friend (%d/%d %s %s); `free` is
+## the words when no chapter is left (an old save).
+static func next_body(body: Array, free: Array, intro: Dictionary, jobs: Dictionary) -> Array:
+	var id := StoryArc.next_id(intro, jobs)
+	if id == "" or id == STAGE_KEY:
+		return free
+	var c := StoryArc.chapter(id)
+	var t: Array = c.get("title", ["", ""])
+	var f: Array = c.get("friend", ["", ""])
+	var n := StoryArc.number(id)
+	var of := StoryArc.ids().size()
+	return [str(body[0]) % [n, of, t[0], f[0]], str(body[1]) % [n, of, t[1], f[1]]]
 
 
 ## The badges of this run, [Polish, English] names.

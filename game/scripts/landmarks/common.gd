@@ -8,7 +8,6 @@ extends "res://scripts/facade_kit.gd"
 ## need goes to common.gd.
 const TarasyScreen := preload("res://scripts/tarasy_screen.gd")  # the screen block over the entrance
 const Neon := preload("res://scripts/neon_signs.gd")  # the dusk loop: sign sizes
-const PixelFont := preload("res://scripts/pixel_font.gd")  # the Powiśle letters' strokes
 
 const GOLD := Color("#e8b632")
 

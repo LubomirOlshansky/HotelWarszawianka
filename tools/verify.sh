@@ -206,6 +206,12 @@
 # and sway, Pani Gienia's late skill) and 300 seeded games, the tipsy fade and pull, the room's mesh,
 # the door's ring and WEJDŹ pill on the kit with stand-ins. `tapczan-run` (full set only) plays it
 # in the whole game: in, a pint, a self-playing game, out to the tipsy drive.
+# Vipkac (2026-12-03, the 2026-11-11 build ported onto the kit): `vipkac` runs game/tools/check_vipkac.gd:
+# the words (dialogue.json group vipkac, every tag the scripts ask for), the pay and result rules, both
+# questlines played through the kit and the director with stand-ins (the call clock and gate, Pani
+# Bożena's call, the swap card, late and fast runs, the ✕, the drop's committee and the queue held and let
+# go), a finished questline that never phones again but replays from QUESTS, and main.gd's wiring.
+# `vipkac-run` (full set only) plays the shopper in the whole game with the autopilot.
 # Open Space Grand Prix (2026-11-30 grey box; 2026-12-03 PR 2a "the race", critique-2 of chair-race.md):
 # `chairrace` runs game/tools/check_chair_race.gd's quick run: the words and the bank's one name (C9), the
 # two tracks (C2), the bend table and each brain alone (BT), determinism (C1), the start (C8), the walls
@@ -951,13 +957,13 @@ police_runs2() {
 }
 
 # Loop 3g-1, P13: the autopilot roams Busy traffic with the police on from the start (runtime
-# city). Passes with no errors, every chase that started ended (one may still run at the end),
+# city), --police=1 so a chase runs (a chaser 40 m behind at frame 60). Passes with no errors, at least one chase, every chase that started ended (one may still run at the end),
 # the złoty unchanged, the car never within 20 % of a screen edge in a chase (B4), the police
-# cars within 1.5 m of a lane.
+# cars within 1.5 m of their road's lanes (outside the span, so a lane change mid-chase counts as on the road).
 police_soak() {
 	local t0=$EPOCHREALTIME frames=$(( SOAK_MINUTES * 3600 )) logf=$logs/run_police-soak.log code
 	( cd $GAME && limited $STEP_LIMIT $GODOT --headless --path . --fixed-fps 60 --quit-after $frames \
-		-- --nosave --notitle --autopilot --traffic=busy --police-now --police-log ) > $logf 2>&1
+		-- --nosave --notitle --autopilot --traffic=busy --police-now --police-log --police=1 ) > $logf 2>&1
 	code=$?
 	local secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 	local np=$(problems $logf | wc -l | tr -d ' ')
@@ -979,6 +985,10 @@ police_soak() {
 	# The First steps pay 50 zł a tick (first_steps.gd STEP_ZL): a gain in whole 50s is theirs.
 	if (( zl1 < zl0 || (zl1 - zl0) % 50 != 0 )); then
 		row FAIL "$label" $secs "the złoty changed: $zl0 → $zl1 ($logf)"
+	elif (( started < 1 )); then
+		# PT-75 (Autopilot 2026-12-01): the autopilot drives too well to start a chase by itself, so the
+		# soak passed with 0 chases and proved nothing about them; --police=1 starts one at frame 60, the chaser 40 m behind.
+		row FAIL "$label" $secs "no chase started: the soak tests no chase ($logf)"
 	elif (( started != ended + running )); then
 		row FAIL "$label" $secs "$started chases started, $ended ended ($logf)"
 	elif (( b4 < 0.2 )); then
@@ -1175,6 +1185,17 @@ for s in $want; do
 						row PASS "architecture" $secs "check_architecture: OK · $counts"
 					fi ;;
 				*) row FAIL "architecture" $secs "$(grep -E '^check_architecture( selftest)?:' $logs/architecture.log | head -1) · $counts ($logs/architecture.log)" ;;
+			esac ;;
+		# The model tracker (F, 2026-12-03): every landmark site (listed live by export_sites.gd), queue
+		# row, next-100 row and spec has a row in tools/model_tracker.py's table (map data only, ~10 s).
+		tracker)
+			t0=$EPOCHREALTIME
+			GODOT=$GODOT python3 -I $ROOT/tools/model_tracker.py --check > $logs/tracker.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "tracker" $secs "$(grep -m1 '^tracker:' $logs/tracker.log)" ;;
+				*) row FAIL "tracker" $secs "$(grep -m1 -A1 '^tracker:' $logs/tracker.log | tr '\n' ' ') ($logs/tracker.log)" ;;
 			esac ;;
 		# Per-PR rows for the phone check and the questions (2026-12-03): docs/phone-check/ and docs/questions/
 		# are well formed, phone-check ids unique (also against docs/PHONE-CHECK.md), the fold works (no map; CI too).
@@ -1616,6 +1637,17 @@ for s in $want; do
 				0) row PASS "cityinputs" $secs "$(grep -m1 '^check_map_data: OK' $logs/cityinputs.log)" ;;
 				*) row FAIL "cityinputs" $secs "$(grep -m1 '^check_map_data: FAIL' $logs/cityinputs.log | cut -c1-200) ($logs/cityinputs.log)" ;;
 			esac ;;
+		# The empty ground (F, 2026-12-03): bare ground (layer -1) is grey pavement, not the old flat
+		# beige, near and far alike, wet in the rain (tools/check_ground.py; ~0.1 s).
+		groundlook)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_ground.py --selftest > $logs/groundlook.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "groundlook" $secs "check_ground: OK" ;;
+				*) row FAIL "groundlook" $secs "$(grep -m1 'check_ground: FAIL\|Error' $logs/groundlook.log | cut -c1-200) ($logs/groundlook.log)" ;;
+			esac ;;
 		# Landmark specs (LANDMARKS 0.4): every docs/landmarks/specs/*.md has all eight sections, a
 		# detail level, a triangle budget and a filled parts table (tools/check_spec.py; ~0.1 s).
 		spec)
@@ -1837,6 +1869,8 @@ for s in $want; do
 		palmtasting) check palmtasting '^check_palm_tasting:' --script res://tools/check_palm_tasting.gd -- --nosave ;;
 		kemalwindow) check kemalwindow '^check_kemal_window:' --script res://tools/check_kemal_window.gd -- --nosave ;;
 		tapczan) check tapczan '^check_tapczan:' --script res://tools/check_tapczan.gd ;;
+		# Vipkac's two questlines on the kit: the words, the rules, both runs with stand-ins, the queue, the wiring.
+		vipkac) check vipkac '^check_vipkac:' --script res://tools/check_vipkac.gd ;;
 		chairrace) check chairrace '^chair_race:' --script res://tools/check_chair_race.gd ;;
 		drift) check drift '^check_drift:' --script res://tools/check_drift.gd ;;
 		drift-event) check drift-event '^check_drift_event:' --fixed-fps 60 --script res://tools/check_drift_event.gd ;;
@@ -2018,6 +2052,8 @@ for s in $want; do
 		# THE TAPCZAN in the whole game: straight in, a pint, a self-playing beer pong game, out to the tipsy drive.
 		tajny-run) game tajny-run 19000 '^tajny klient: beat done' --tajny --autopilot ;;
 		tapczan-run) game tapczan 12000 '^tapczan: out: won' --tapczan=pong --tapczan-log ;;
+		# Vipkac's personal shopper in the whole game with the autopilot: the door, Pani Bożena's call, the swap, the Szeraton.
+		vipkac-run) game vipkac 20000 '^vipkac_shop: shop done' --vipkac=shop --vipkac-log --autopilot ;;
 		chairs-run) game chairs 9000 '^chairs: race ' --chairs=gp:bot --chairs-log ;;
 		chairs-night) game chairs-night 12000 '^chairs: after hours: ' --chairs=lobby:bot:night --chairs-log ;;
 		chairs-invite) game chairs-invite 3000 '^chairs: invite: ' --chairs=invite --chairs-log ;;

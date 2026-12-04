@@ -214,6 +214,24 @@ class Shape:
 		tri(a, c, d, f, out)
 		_flat = Vector3.ZERO
 
+	## Smooth a set of adjoining faces while keeping hard creases and material edges.
+	func smooth_from(first: int) -> void:
+		var at_vertex := {}
+		for i in range(first, pos.size()):
+			var p := pos[i]
+			if not at_vertex.has(p):
+				at_vertex[p] = []
+			at_vertex[p].append(i)
+		var original := nrm.slice(first)
+		for i in range(first, pos.size()):
+			var normal := original[i - first]
+			var sum := Vector3.ZERO
+			for j: int in at_vertex[pos[i]]:
+				var adjacent := original[j - first]
+				if col[i] == col[j] and normal.dot(adjacent) > 0.7:
+					sum += adjacent
+			nrm[i] = sum.normalized()
+
 	## A box with outward faces; the bottom only if asked (nobody sees it).
 	func box(centre: Vector3, size: Vector3, f: Array, bottom := false) -> void:
 		var h := size * 0.5
@@ -332,10 +350,12 @@ class Shape:
 			tri(pts[0], pts[k], pts[k + 1], f, Vector3(sgn, 0, 0))
 
 	## The triangles so far as a plain mesh (no shapes).
-	func mesh() -> ArrayMesh:
+	func mesh(omit_degenerate := false) -> ArrayMesh:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for i in pos.size():
+			if omit_degenerate and solid[i / 3] == 0:
+				continue
 			st.set_color(col[i])
 			st.set_normal(nrm[i])
 			st.set_uv(uv[i])
@@ -1857,6 +1877,20 @@ const SCULPT := {
 		"house": [[-0.95, 0.98, 0.98, 0.92, 0.92, "ws"], [-0.42, 1.0, 1.42, 0.88, 0.78, "win"], [0.3, 1.0, 1.44, 0.88, 0.78, "pil"],
 				[0.4, 1.0, 1.44, 0.88, 0.78, "win"], [1.0, 1.01, 1.44, 0.88, 0.78, "rq"], [1.42, 1.01, 1.41, 0.88, 0.78, "rw"],
 				[1.62, 1.01, 1.01, 0.9, 0.9, ""]]},
+	# Original late-1930s reel saloon. The cabin starts behind the long bonnet.
+	"player_saloon30": {
+		"shape": [0.91, 0.50, 0.92, 0.07], "wheels": [-1.40, 1.32, 0.365, 0.14], "track": 1.41,
+		"lower": [[-2.20, 0.31, 0.92, 0.995, 0.31], [-2.06, 0.29, 0.96, 1.02, 0.35],
+				[-1.40, 0.28, 0.97, 1.04, 0.38], [-0.92, 0.27, 0.99, 1.06, 0.47],
+				[-0.66, 0.26, 1.00, 1.065, 0.57], [-0.44, 0.26, 1.02, 1.06, 0.62],
+				[0.25, 0.26, 1.03, 1.07, 0.65], [0.95, 0.26, 1.03, 1.07, 0.64],
+				[1.46, 0.28, 0.97, 1.03, 0.61], [1.82, 0.30, 0.84, 0.90, 0.56],
+				[2.08, 0.35, 0.65, 0.73, 0.43]],
+		"house": [[-0.66, 1.01, 1.01, 0.52, 0.52, "ws"], [-0.51, 1.03, 1.45, 0.57, 0.52, "pil"],
+				[-0.39, 1.04, 1.51, 0.59, 0.53, "win"], [0.20, 1.04, 1.54, 0.62, 0.55, "pil"],
+				[0.29, 1.04, 1.54, 0.62, 0.55, "win"], [0.91, 1.04, 1.51, 0.60, 0.52, "rq"],
+				[1.16, 1.04, 1.43, 0.58, 0.47, "rw"], [1.52, 0.97, 1.21, 0.56, 0.37, "rq"],
+				[1.90, 0.80, 0.83, 0.40, 0.26, ""]]},
 	# Madża Mjata (F 2026-11-27 "where is the MX-5 cabrio"): the first small roadster, roof down:
 	# 3.97 m, a 2.27 m wheelbase, low round nose, the cockpit open behind a framed windscreen
 	# (the kit builds it, so no glasshouse here).
@@ -1974,6 +2008,7 @@ static func _plate(s: Shape, at: Vector3, size: Vector2, out: Vector3, f: Array,
 ## The sculpted body of `kind` (SCULPT): the lower body lofted through its sections, the caps,
 ## the glasshouse by its kinds, the wheels in their arches. `paint` the body, `roof` the roof.
 static func _sculpt(s: Shape, c: Dictionary, paint: Array, roof: Array, glass: Array, rim: Color) -> void:
+	var first := s.pos.size()
 	var lower: Array = c["lower"]
 	var shape: Array = c["shape"]
 	var rings: Array = []
@@ -2034,9 +2069,16 @@ static func _sculpt(s: Shape, c: Dictionary, paint: Array, roof: Array, glass: A
 	var tw: float = wl[3]
 	# A track narrower than the body (the Bolonez): the wheels tucked this far inside the arches.
 	var inset: float = float(wl[4]) if wl.size() > 4 else 0.0
-	var sides := 10
+	var track: float = c.get("track", 0.0)
+	if track > 0.0:
+		s.smooth_from(first)
+	var sides := 16 if track > 0.0 else 10
 	var wc := r * cos(PI / sides)
 	for z: float in [wl[0], wl[1]]:
+		if track > 0.0:
+			for sgn: float in [-1.0, 1.0]:
+				_saloon30_wheel(s, Vector3(sgn * track * 0.5, wc, z), r, tw, sides, sgn)
+			continue
 		var sill := _side_bottom(c, z)
 		# The arch stands just outside the flank's widest point over the wheel (the flank bulges
 		# above the hub, so the arch's top would hide inside it at the hub's width).
@@ -2076,6 +2118,11 @@ static func _sculpt_meshes(kind: String, paint: Array, stripes: Array, wing: boo
 	var sky := fin(Color("#5aa8e6"), HERO, 0.6)
 	var roof := paint
 	var rim := Color("#c9ccd1")
+	if kind == "player_saloon30":
+		paint = fin(Color("#17191d"), HERO, 1.0)
+		_sculpt(s, c, paint, paint, fin(Color("#38424c")), rim)
+		_saloon30_trim(s, heads, tails, c, paint, chrome)
+		return [s.mesh(true), heads.mesh(), tails.mesh()]
 	if kind == "player_bawarka":
 		paint = fin(Color("#a3abb6"), HERO, 1.1)
 		roof = blue
@@ -2383,6 +2430,135 @@ static func _sculpt_meshes(kind: String, paint: Array, stripes: Array, wing: boo
 			s.box(Vector3(sgn * span * 0.5, wy + 0.06, wz), Vector3(0.04, 0.24, 0.5), trim)
 		s.box(Vector3(0.0, wy + 0.03, wz), Vector3(span, 0.06, 0.46), stripes)
 	return [s.mesh(), heads.mesh(), tails.mesh()]
+
+
+## The white sidewall sits on the tyre face, with slender spokes in the recessed centre.
+static func _saloon30_wheel(s: Shape, centre: Vector3, r: float, width: float, sides: int, side: float) -> void:
+	var tyre := fin(TYRE)
+	var hub := fin(Color("#b4b6b6"))
+	s.wheel(centre, r, width, sides, side, tyre, tyre)
+	var normal := Vector3(side, 0.0, 0.0)
+	var face := centre + normal * (width * 0.5 + 0.014)
+	var white := fin(Color("#e8e0ce"))
+	var rim := fin(Color("#8f9397"))
+	for k in sides:
+		var a := 1.5 * PI + TAU * (k - 0.5) / sides
+		var b := a + TAU / sides
+		var v := Vector3(0.0, sin(a), cos(a)) * r
+		var w := Vector3(0.0, sin(b), cos(b)) * r
+		s.quad(face + v * 0.78, face + w * 0.78, face + w * 0.96, face + v * 0.96, white, normal)
+		s.quad(face + v * 0.61, face + w * 0.61, face + w * 0.68, face + v * 0.68, rim, normal)
+		var tangent := Vector3(0.0, cos(a), -sin(a))
+		s.quad(face + v * 0.13 - tangent * 0.014, face + v * 0.66 - tangent * 0.008,
+				face + v * 0.66 + tangent * 0.008, face + v * 0.13 + tangent * 0.014, rim, normal)
+	_plate(s, face + normal * 0.008, Vector2(0.14, 0.14), normal, hub, true)
+
+
+## Swept wheel wings are separate from the bonnet. Each section spans the tyre with
+## bevelled outer and inner shoulders. The ends flow into the running boards.
+static func _saloon30_wing(s: Shape, axle: float, x: float, side: float, sections: Array, paint: Array) -> void:
+	var first := s.pos.size()
+	var rings: Array[PackedVector3Array] = []
+	for st: Vector3 in sections:
+		var z := axle + st.x
+		var h := st.y
+		var w := st.z
+		rings.append(PackedVector3Array([
+			Vector3(side * (x - w), h - 0.085, z), Vector3(side * (x - w * 0.72), h - 0.022, z),
+			Vector3(side * x, h, z), Vector3(side * (x + w * 0.72), h - 0.030, z),
+			Vector3(side * (x + w), h - 0.10, z), Vector3(side * (x + w * 0.93), h - 0.125, z),
+			Vector3(side * (x - w * 0.93), h - 0.11, z),
+		]))
+	var normals := [Vector3(-side, 1, 0), Vector3.UP, Vector3.UP, Vector3(side, 1, 0),
+			Vector3(side, -1, 0), Vector3.DOWN, Vector3(-side, -1, 0)]
+	for i in rings.size() - 1:
+		var a := rings[i]
+		var b := rings[i + 1]
+		for j in a.size():
+			var k := (j + 1) % a.size()
+			s.quad_flat(a[j], b[j], b[k], a[k], paint, normals[j])
+	for end in [0, rings.size() - 1]:
+		var ring := rings[end]
+		var n := Vector3.FORWARD if end == 0 else Vector3.BACK
+		for j in range(1, ring.size() - 1):
+			s.tri(ring[0], ring[j], ring[j + 1], paint, n)
+	s.smooth_from(first)
+
+
+## An eight-sided round housing running along Z, for the lights and covered spare.
+static func _saloon30_housing(s: Shape, xy: Vector2, profile: Array[Vector2], finish: Array) -> void:
+	for i in profile.size() - 1:
+		var a := profile[i]
+		var b := profile[i + 1]
+		for k in 8:
+			var t := TAU * (k + 0.5) / 8.0
+			var p := Vector2(cos(t), sin(t))
+			var q := Vector2(cos(t + TAU / 8.0), sin(t + TAU / 8.0))
+			var ap := xy + p * a.y
+			var aq := xy + q * a.y
+			var bp := xy + p * b.y
+			var bq := xy + q * b.y
+			s.quad_flat(Vector3(ap.x, ap.y, a.x), Vector3(aq.x, aq.y, a.x),
+					Vector3(bq.x, bq.y, b.x), Vector3(bp.x, bp.y, b.x), finish, Vector3(p.x + q.x, p.y + q.y, 0))
+	for end in [0, profile.size() - 1]:
+		var cap := profile[end]
+		var n := Vector3.FORWARD if end == 0 else Vector3.BACK
+		_plate(s, Vector3(xy.x, xy.y, cap.x), Vector2.ONE * cap.y * 2.0, n, finish, true)
+
+
+static func _saloon30_trim(s: Shape, heads: Shape, tails: Shape, c: Dictionary, paint: Array, chrome: Array) -> void:
+	var dark := fin(Color("#121418"))
+	# A simple upright rectangle with a plain chrome lip and dark vertical radiator core.
+	s.box(Vector3(0.0, 0.716, -2.192), Vector3(0.55, 0.56, 0.075), paint, true)
+	_plate(s, Vector3(0.0, 0.714, -2.232), Vector2(0.53, 0.542), Vector3.FORWARD, chrome)
+	_plate(s, Vector3(0.0, 0.714, -2.235), Vector2(0.472, 0.487), Vector3.FORWARD, dark)
+	for k in 12:
+		_plate(s, Vector3(-0.215 + k * 0.039, 0.714, -2.237), Vector2(0.012, 0.473),
+				Vector3.FORWARD, fin(Color("#53565a")))
+	# The bright centre mullion follows the actual windscreen rake.
+	s.quad(Vector3(-0.016, 1.018, -0.67), Vector3(0.016, 1.018, -0.67),
+			Vector3(0.016, 1.527, -0.518), Vector3(-0.016, 1.527, -0.518), chrome, Vector3.FORWARD)
+	_top_decal(s, c, -0.011, 0.011, -2.16, -0.73, chrome, 0.006, 9)
+	var wl: Array = c["wheels"]
+	var x := float(c["track"]) * 0.5
+	for side: float in [-1.0, 1.0]:
+		_saloon30_wing(s, wl[0], x, side, [Vector3(-0.65, 0.43, 0.10), Vector3(-0.49, 0.64, 0.139),
+				Vector3(-0.34, 0.77, 0.145), Vector3(-0.12, 0.83, 0.145), Vector3(0.13, 0.81, 0.145),
+				Vector3(0.35, 0.70, 0.145), Vector3(0.55, 0.47, 0.133), Vector3(0.72, 0.34, 0.106)], paint)
+		_saloon30_wing(s, wl[1], x, side, [Vector3(-0.67, 0.34, 0.106), Vector3(-0.47, 0.58, 0.136),
+				Vector3(-0.28, 0.75, 0.145), Vector3(-0.05, 0.80, 0.145), Vector3(0.20, 0.77, 0.143),
+				Vector3(0.40, 0.64, 0.13), Vector3(0.56, 0.45, 0.107), Vector3(0.66, 0.37, 0.076)], paint)
+		s.box(Vector3(side * 0.679, 0.267, -0.012), Vector3(0.24, 0.074, 1.42), paint, true)
+		s.box(Vector3(side * 0.794, 0.289, -0.012), Vector3(0.021, 0.027, 1.41), chrome)
+		s.box(Vector3(side * (x - 0.035), 0.77, -1.79), Vector3(0.052, 0.22, 0.064), chrome)
+		var lamp := Vector2(side * (x - 0.043), 0.902)
+		_saloon30_housing(s, lamp, [Vector2(-1.94, 0.143), Vector2(-1.87, 0.147),
+				Vector2(-1.73, 0.118), Vector2(-1.67, 0.065)], chrome)
+		_plate(heads, Vector3(lamp.x, lamp.y, -1.941), Vector2(0.253, 0.253), Vector3.FORWARD, fin(Color.WHITE), true)
+		var tail := Vector2(side * (x - 0.01), 0.494)
+		_saloon30_housing(s, tail, [Vector2(1.84, 0.075), Vector2(1.965, 0.075)], chrome)
+		_plate(tails, Vector3(tail.x, tail.y, 1.967), Vector2(0.122, 0.122), Vector3.BACK, fin(Color.WHITE), true)
+		# Two doors per flank, defined by their shuts, handles and the window pillars.
+		for z: float in [-0.48, 0.25, 1.04]:
+			var foot := 0.325 if z < 1.0 else 0.60
+			_decal(s, c, side, [Vector2(z - 0.010, foot), Vector2(z + 0.010, foot),
+					Vector2(z + 0.010, 1.026), Vector2(z - 0.010, 1.026)], dark, 0.007, 3)
+		for z: float in [0.12, 0.90]:
+			_decal(s, c, side, [Vector2(z - 0.064, 0.925), Vector2(z + 0.064, 0.925),
+					Vector2(z + 0.064, 0.95), Vector2(z - 0.064, 0.95)], chrome, 0.012, 2)
+		_decal(s, c, side, [Vector2(-0.49, 0.996), Vector2(0.97, 0.995),
+				Vector2(0.97, 1.012), Vector2(-0.49, 1.013)], chrome, 0.011, 6)
+		for i in 6:
+			var z := -1.44 + i * 0.082
+			_decal(s, c, side, [Vector2(z, 0.74), Vector2(z + 0.042, 0.74),
+					Vector2(z + 0.021, 0.91), Vector2(z - 0.021, 0.91)], dark, 0.008, 1)
+		s.box(Vector3(side * 0.30, 0.38, -2.18), Vector3(0.060, 0.08, 0.20), dark)
+		s.box(Vector3(side * 0.32, 0.37, 2.12), Vector3(0.065, 0.08, 0.19), dark)
+	_saloon30_housing(s, Vector2(0.0, 0.727), [Vector2(1.84, 0.275), Vector2(2.085, 0.307),
+			Vector2(2.135, 0.307), Vector2(2.225, 0.266)], paint)
+	_plate(s, Vector3(0.0, 0.727, 2.227), Vector2(0.49, 0.49), Vector3.BACK, fin(Color("#282a2d")), true)
+	s.box(Vector3(0.0, 0.38, -2.285), Vector3(1.48, 0.067, 0.054), chrome, true)
+	s.box(Vector3(0.0, 0.37, 2.253), Vector3(1.40, 0.067, 0.065), chrome, true)
 
 
 ## The TT's active spoiler (F 2026-11-27: "a small spoiler that slides out", as on the 8J): a blade

@@ -598,6 +598,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None):
     # final classes, as on main's map (tools/barrier_gates.py; drawn only under typed and panels).
     import barrier_gates
     print("barrier_gates: " + barrier_gates.apply(out, map_dir))
+    # Centralna's paving, car parks and lamps use the final walls, aisles and parked rows.
+    import centralna_ground
+    centralna_ground.apply(out)
     with open(dst, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print(f"tunnels: {len(tunnel_roads)} tunnel roads, {len(out['tunnels']['pieces'])} pieces, "

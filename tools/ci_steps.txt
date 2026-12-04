@@ -105,6 +105,7 @@ grades               quick
 graftproof           quick
 ground               ground    slow
 grounded             quick
+groundlook           quick
 handling             quick
 heights              quick
 heightthreads        smoke
@@ -271,6 +272,7 @@ teleport             runs
 tenementtrim         quick
 tiers                quick
 tour-run             local     slow
+tracker              quick
 trafficbodies        quick
 trafficsounds        quick
 trains               quick
@@ -283,6 +285,8 @@ tunnelcut            smoke
 turntable           quick
 uikit                quick
 varsolot             quick
+vipkac               quick
+vipkac-run           local     slow
 walk                 smoke     slow
 water                water     slow
 water-prebuilt       smoke     slow

@@ -50,6 +50,10 @@ const StoryArc := preload("res://scripts/story_arc.gd")
 ## chapter, Kuba's call comes this many seconds of play into a session, or after the run that
 ## finished the chapter before it (the opening), instead of DESKI_FIRST.
 const NEXT_AT := Vector2(25.0, 40.0)
+## Kuba's chapter call refused for now (the player by the deck, not free) tries again this soon while
+## padel is the story's next chapter; before, the refusal burned the whole DESKI_COOL (20 minutes
+## without Kuba; Fable's critique of the handoff plan, 2026-12-03).
+const DESKI_RETRY := 20.0
 
 ## Wiralek's pink (not the kebab's orange, not the passengers' teal).
 const COLOUR := Color("#ff7ac8")
@@ -384,10 +388,15 @@ func other_ended(_a: Node) -> void:
 	_padel_soon()
 
 
+## Padel is the story's next chapter on this save.
+func _padel_next() -> bool:
+	return wallet != null and "intro" in wallet and StoryArc.next_id(wallet.intro, wallet.jobs) == "padel"
+
+
 ## Padel is the story's next chapter (story_arc.gd `next_id`): its call comes NEXT_AT s from now,
 ## unless it is already sooner.
 func _padel_soon() -> void:
-	if padel_held or wallet == null or not ("intro" in wallet) or StoryArc.next_id(wallet.intro, wallet.jobs) != "padel":
+	if padel_held or not _padel_next():
 		return
 	_deski_at = minf(_deski_at, _played + randf_range(NEXT_AT.x, NEXT_AT.y))
 
@@ -567,7 +576,7 @@ func _look() -> void:
 		if offer_kawa_call():
 			return
 	if calls_ok and not padel_held and not story_closed_now("padel") and hour >= DESKI_HOURS[0] and hour < DESKI_HOURS[1] and _played >= _deski_at:
-		_deski_at = _played + DESKI_COOL
+		_deski_at = _played + (DESKI_RETRY if _padel_story() and _padel_next() else DESKI_COOL)  # a call that rings sets DESKI_COOL itself
 		if offer_deski_call():
 			return
 	if crowds != null and crowds.by_id.has(Crowds.PADEL_ID) and int(Crowds.padel_queue(hour, life.weekday_now())[0]) >= CZ_MIN_QUEUE:
@@ -586,7 +595,7 @@ func _look() -> void:
 			return
 
 
-## G12c: the places for the full map's ZADANIA AUTO list while nothing is on: the open Wiralek
+## G12c: the places for the full map's ZADANIA list while nothing is on: the open Wiralek
 ## slots ("Na czasie", only those not cooling down, so driving there brings the request), Kebabulo's
 ## van while it is out (Mlask) and PISTACJA's door during its Friday drop (Limitka). Each:
 ## {group, at (map x, z), colour, name [pl, en]}, as jobs.gd `offer_places`.

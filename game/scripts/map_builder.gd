@@ -95,6 +95,8 @@ const FLOOR_HEIGHT := 3.3
 
 const COL := {
 	"ground": Color("#bdb6a3"),
+	# The empty ground's pavement grey (ground.gdshader PAVEMENT; the far proxies draw it).
+	"pavement": Color(0.61, 0.63, 0.67),
 	"plaza": Color("#d9d1bf"),
 	"park": Color("#7fb04f"),
 	"grass": Color("#8fbd58"),
@@ -3397,7 +3399,7 @@ func _build_portal_lids(st) -> void:
 func _portal_lid(st, o: Vector2, u: Vector2, inner: float, left: float, right: float, top: float) -> void:
 	var n := Vector2(-u.y, u.x)
 	var mid := o + u * inner * 0.5
-	var col: Color = COL["ground"]
+	var col: Color = COL["pavement"]  # bare ground round it is the pavement grey (ground.gdshader PAVEMENT)
 	_layer = L_GROUND
 	for ar in data["areas"]:
 		var poly := _pts(ar["p"])
@@ -6723,6 +6725,8 @@ func _pts(flat_list: Array) -> PackedVector2Array:
 func _fill(st, poly: PackedVector2Array, y: float, col: Color) -> void:
 	if poly.size() < 3:
 		return
+	if Landmarks.era == 1930 and (col == COL["road"] or col == COL["road_minor"]) and _era_1930_at(poly[0]):
+		col = SETTS
 	var idx := Geometry2D.triangulate_polygon(poly)
 	for i in range(0, idx.size(), 3):
 		var a := poly[idx[i]]
@@ -6893,6 +6897,8 @@ var _exact_strip := false
 
 ## A polyline as a flat band; square caps overlap at the joints.
 func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, extend := true) -> void:
+	if Landmarks.era == 1930 and poly.size() > 0 and (col == COL["road"] or col == COL["road_minor"]) and _era_1930_at(poly[0]):
+		col = SETTS
 	var hw := width * 0.5
 	for i in poly.size() - 1:
 		var a := poly[i]
@@ -7008,7 +7014,9 @@ func _build_edges(st) -> void:
 			var b1 := Vector3(b.x, b.y - 0.8, b.z)
 			var a2 := Vector3(a.x, bottom, a.z)
 			var b2 := Vector3(b.x, bottom, b.z)
-			var none := Vector2(-1, -1)
+			# Layer 0, not the bare ground's -1: the cliff keeps its soil colours (the pavement of the
+			# empty ground, ground.gdshader `id < 0`, would smear slabs down its faces).
+			var none := Vector2(-1, 0)
 			_tri_shaded(st, a, b, b1, n, top_col, top_col, soil, none, none, none)
 			_tri_shaded(st, a, b1, a1, n, top_col, soil, soil, none, none, none)
 			_tri_shaded(st, a1, b1, b2, n, soil, soil, deep, none, none, none)
@@ -7907,6 +7915,8 @@ func _build_paths(st) -> void:
 		if p["k"] == "foot" and _mostly_in(p["p"], FOOT_PAVED_OVER):
 			continue  # F 2026-12-01: the Empik square's own paving; OSM's old walks round the pavilion poked through
 		var col: Color = COL["cycle"] if p["k"] == "cycle" else COL["foot"]
+		if p.has("tone"):
+			col = Color(p["tone"])  # a walk across a place's own paving takes its tone (centralna_ground.py)
 		var y := Y_PATH + (0.005 if p["k"] == "cycle" else 0.0)
 		_layer = L_CYCLE if p["k"] == "cycle" else L_FOOT
 		_dk = int(p.get("dk", -1))
@@ -7947,6 +7957,8 @@ func _build_roads(st) -> void:
 			continue
 		var minor: bool = r["k"] in ["service", "living_street"]
 		var col: Color = COL["road_minor"] if minor else COL["road"]
+		if r.has("tone"):
+			col = Color(r["tone"])  # a car park's aisle in the lot's own asphalt (centralna_ground.py)
 		var w := float(r["w"])
 		var y := Y_ROAD - (0.005 if minor else 0.0)
 		# Smooth roads loop 2 (F's crop by the PKiN driveway): a service road's 10 m pieces sag
@@ -8200,7 +8212,10 @@ func _build_carriageways(st) -> void:
 		_dk = int(c.get("dk", -1))
 		var minor: bool = c["k"] in ["service", "living_street"]
 		_drape_bias = MINOR_ROAD_BIAS if minor and keep >= 0.0 else keep
-		_fill(st, _pts(c["p"]), Y_ROAD - (0.005 if minor else 0.0), COL["road_minor"] if minor else COL["road"])
+		var road_col: Color = COL["road_minor"] if minor else COL["road"]
+		if c.has("tone"):
+			road_col = Color(c["tone"])  # a car park's own aisle tone (centralna_ground.py)
+		_fill(st, _pts(c["p"]), Y_ROAD - (0.005 if minor else 0.0), road_col)
 	# Round 3 (F: "one clean asphalt surface"): the bare pockets walled in by roads where a
 	# driveway leaves a street (`asphalt_fills`, tools/road_smooth.py fill_pockets).
 	_drape_bias = MINOR_ROAD_BIAS if keep >= 0.0 else keep
@@ -8252,14 +8267,14 @@ func is_dry_fountain(p: Array) -> bool:
 	return false
 
 
-## Each surface kind's height over Y_AREA + 0.01, 2 mm apart (Plac Defilad, F 2026-11-09: the
+## Each surface kind's height over Y_AREA + 0.01, in millimetre steps (Plac Defilad, F 2026-11-09: the
 ## flowerbeds' speckled patches flickered behind the museum). All kinds were laid at exactly the
 ## same height, so where a flowerbed, playground or fountain lies inside OSM paving the two were
 ## coplanar and the depth test picked a winner per pixel, a different one every frame. Now a fixed
-## order: paving, then ballast and car park, concrete, granite, building site and playground,
+## order: paving, ballast, concrete, car parks, granite, building sites and playgrounds,
 ## beds and gardens, fountains, the wet film. Stays under the paths (Y_PATH 0.04).
 const SURFACE_LIFT := {
-	"paving": 0.0, "ballast": 0.002, "parking": 0.002, "concrete": 0.004, "granite": 0.006,
+	"paving": 0.0, "ballast": 0.002, "parking": 0.005, "concrete": 0.004, "granite": 0.006,
 	"construction": 0.008, "playground": 0.008, "flowerbed": 0.010, "garden": 0.010,
 	"fountain": 0.012, "wet": 0.014,
 }
@@ -8302,6 +8317,10 @@ func _build_surfaces(st) -> void:
 		_layer = float(style[1])
 		_dk = int(a.get("dk", -1))
 		var y := Y_AREA + 0.01 + float(SURFACE_LIFT.get(a["k"], 0.0))
+		if a.has("tone"):
+			# A place's own tone for its kind (tools/centralna_ground.py: the station apron's
+			# greys, F 2026-12-03 "no black asphalt next to white ground").
+			style = [a["tone"], style[1]]
 		if _dk >= 0:
 			_fill(st, _pts(a["p"]), y, Color(style[0]))
 		elif a["k"] == "ballast":
@@ -9815,12 +9834,25 @@ const CROSS_SQ := 0.4
 const CROSS_EDGE := 1.1
 
 
+## The Pałac Saski reel's 1930 (--era=1930, editor runs only, landmarks.gd `era`): the streets
+## round Plac Piłsudskiego as grey-brown setts, with no lines, crossings or signals. Nothing changes
+## in any other era (one int compare per strip).
+const ERA_1930_STREETS := Rect2(-1150.0, -980.0, 500.0, 440.0)
+const SETTS := Color("#5e5852")
+
+
+func _era_1930_at(p: Vector2) -> bool:
+	return Landmarks.era == 1930 and ERA_1930_STREETS.has_point(p)
+
+
 ## Cycle crossings in red across the road, and zebra stripes on pedestrian crossings.
 func _build_crossings(st) -> void:
 	var keep_bias := _drape_bias
 	_layer = L_CYCLE
 	_drape_bias = keep_bias - 0.02
 	for p in data["paths"]:
+		if Landmarks.era == 1930 and _era_1930_at(_pts(p["p"])[0]):
+			continue
 		if p["k"] == "cyclecross":
 			_dk = int(p.get("dk", -1))
 			_strip(st, _pts(p["p"]), 2.2, Y_MARK, COL["cycle"])
@@ -9829,6 +9861,8 @@ func _build_crossings(st) -> void:
 	# Idea #9 (2026-11-02): Warsaw's cycle crossings (P-11) are edged by two rows of white
 	# squares; a row of CROSS_SQ squares a gap apart down each side of the red strip.
 	for p in data["paths"]:
+		if Landmarks.era == 1930 and _era_1930_at(_pts(p["p"])[0]):
+			continue
 		if p["k"] != "cyclecross":
 			continue
 		_dk = int(p.get("dk", -1))
@@ -9849,6 +9883,8 @@ func _build_crossings(st) -> void:
 							CROSS_SQ, Y_MARK, COL["mark"], false)
 				t += CROSS_SQ * 2.0
 	for p in data["paths"]:
+		if Landmarks.era == 1930 and _era_1930_at(_pts(p["p"])[0]):
+			continue
 		if p["k"] != "zebra":
 			continue
 		_dk = int(p.get("dk", -1))
@@ -9964,6 +10000,7 @@ func _lowered_kerb(st, hit: Vector2, out: Vector2, wide: float = TACTILE_WIDE) -
 const MARK_STYLE := {
 	"edge": [0.0, 0.2], "lane": [3.0, 0.22], "centre": [0.0, 0.2], "stop": [0.0, 0.5],
 	"bus": [0.0, 0.3], "cycle": [0.0, 0.18], "stripe": [0.0, 0.45],
+	"parking_bay": [0.0, 0.12],
 }
 ## The bus stops' paint (tools/bus_stops.py, 2026-11-07, from street photos at our stops): the
 ## white stop zigzag (P-17) in the kerb lane, a 0.22 m line (the real one is 0.12 m: too thin to read
@@ -9972,6 +10009,10 @@ const MARK_STYLE := {
 const STOPZZ_W := 0.22
 const STOPKERB_W := 0.22
 const STOPKERB_COL := Color("#e8c22e")
+## A car park's kerb seen from above (tools/centralna_ground.py, F 2026-12-03: the lots looked
+## stuck on): a pale concrete line round the asphalt, open at the driveways.
+const LOTKERB_W := 0.15
+const LOTKERB_COL := Color("#aaa39e")
 
 
 ## Most Śląsko-Dąbrowski (bridges audit, 2026-11-07): its trams run in the middle of the one
@@ -10029,6 +10070,8 @@ func _build_markings(st) -> void:
 	var slasko := _slasko_group()
 	for m in data.get("markings", []):
 		var poly := _pts(m["p"])
+		if Landmarks.era == 1930 and poly.size() > 0 and _era_1930_at(poly[0]):
+			continue
 		_dk = int(m.get("dk", -1))
 		var kind: String = m["k"]
 		if slasko >= 0 and _dk == slasko and (kind == "lane" or kind == "centre"):
@@ -10050,6 +10093,9 @@ func _build_markings(st) -> void:
 			continue
 		if kind == "stopkerb":
 			_strip(st, poly, STOPKERB_W, KERB_UP + 0.012, STOPKERB_COL, false)
+			continue
+		if kind == "lotkerb":
+			_strip(st, poly, LOTKERB_W, Y_MARK, LOTKERB_COL, true)
 			continue
 		var style: Array = MARK_STYLE.get(kind, [0.0, 0.2])
 		if float(style[0]) > 0.0:
@@ -10106,6 +10152,13 @@ const CHEVRONS := [
 const BUS_TEXT := [
 	"###..#..#..###", "#..#.#..#.#...", "###..#..#..##.", "#..#.#..#....#", "###...##..###.",
 ]
+const TAXI_TEXT := [
+	"#####..###..#...#.###",
+	"..#...#...#..#.#...#.",
+	"..#...#####...#....#.",
+	"..#...#...#..#.#...#.",
+	"..#...#...#.#...#.###",
+]
 
 
 func _build_symbols(st) -> void:
@@ -10113,6 +10166,8 @@ func _build_symbols(st) -> void:
 	for m in data.get("symbols", []):
 		_dk = int(m.get("dk", -1))
 		var at := Vector2(m["x"], m["z"])
+		if Landmarks.era == 1930 and _era_1930_at(at):
+			continue
 		var d: Array = m["d"]
 		var fwd := Vector2(d[0], d[1]).normalized()
 		match String(m["k"]):
@@ -10152,6 +10207,8 @@ func _build_symbols(st) -> void:
 						_pixel_shape(st, CHEVRONS, at + fwd * 1.4, fwd, 0.2, 0.2, false)
 			"bus":
 				_pixel_shape(st, BUS_TEXT, at, fwd, 0.19, 0.5, false)
+			"taxi":
+				_pixel_shape(st, TAXI_TEXT, at, fwd, 0.1, 0.22, false)
 	_dk = -1
 	_layer = L_GROUND
 
@@ -12498,6 +12555,8 @@ func _build_street_furniture() -> void:
 	for i in range(0, list.size() - 2, 3):
 		var x := float(list[i])
 		var z := float(list[i + 1])
+		if Landmarks.era == 1930 and _era_1930_at(Vector2(x, z)):
+			continue
 		spots.append(Transform3D(Basis(Vector3.UP, float(list[i + 2])), Vector3(x, terrain_height(x, z), z)))
 	for mmi in _tree_multimesh(_shared["signal"], metal, spots, none):
 		mmi.add_to_group(SMALL_CASTERS, true)

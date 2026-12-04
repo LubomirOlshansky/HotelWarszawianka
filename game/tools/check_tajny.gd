@@ -24,6 +24,8 @@ extends SceneTree
 ##   - F 2026-12-03 (closed the app mid-mission: no mission, no phone, Wiktor's cinema call first): a
 ##     save left mid-chapter resumes by itself at the first free moment of the next launch, parked or
 ##     not, no call; until then it holds every other caller; the 50 zł advance is paid once per save.
+##   - Astra critique 2026-12-04 #2: a save owes the opening from its first launch, so money earned
+##     before Kebabulo is answered never loses it (and STORY never counts it done).
 ##   godot --headless --path game --script res://tools/check_tajny.gd -- --nosave
 
 const Tajny := preload("res://scripts/tajny_klient.gd")
@@ -35,6 +37,7 @@ const WindowUi := preload("res://scripts/kemal_window_ui.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Main := preload("res://scripts/main.gd")
 const FullMap := preload("res://scripts/full_map.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 
 var problems: Array[String] = []
 var checks := 0
@@ -59,9 +62,24 @@ class FakeWallet extends Node:
 		return jobs.size()
 
 
+## wallet.gd's saving: `pay` saves at once; each save keeps a copy of `intro` and the money then.
+class SaveWallet extends FakeWallet:
+	var saved: Array = []
+
+	func save() -> void:
+		saved.append({"intro": intro.duplicate(), "zl": zl})
+
+	func pay(amount: int, _gain := 0, kind := "") -> void:
+		zl += amount
+		if kind != "":
+			jobs[kind] = int(jobs.get(kind, 0)) + 1
+		save()
+
+
 func _initialize() -> void:
 	_grades()
 	_due()
+	_owed()
 	_resume()
 	_queue()
 	_words()
@@ -115,6 +133,16 @@ func _grades() -> void:
 	_expect(Tajny.roast_of(0.2, 0, false, 9.1) == "fine", "a good run gets the fine roast")
 	_expect(Tajny.grade_text(9.4) == "9,4 / 10", "9.4 reads \"9,4 / 10\", got \"%s\"" % Tajny.grade_text(9.4))
 	_expect(Tajny.grade_text(11.0) == "11 / 10", "11 reads \"11 / 10\"")
+	# CO DALEJ names the story's next chapter (F 2026-12-03: it listed three side quests, chapter 2 is Kuba's).
+	var body := ["R %d/%d %s %s", "C %d/%d %s %s"]
+	var nb := Tajny.next_body(body, ["F", "F"], {"tajny": 3}, {})
+	_expect(nb[0] == "R 2/6 Padel na Desce Kuba" and nb[1] == "C 2/6 Padel at the Deck Kuba", "CO DALEJ names chapter 2 and Kuba, got %s" % [nb])
+	nb = Tajny.next_body(body, ["F", "F"], {"tajny": 3, "qdone_padel": 1}, {})
+	_expect(nb[0].begins_with("R 3/6 Stanęło TESŁO Bartek"), "padel done on an old save: CO DALEJ names chapter 3, got %s" % [nb])
+	var all := {"tajny": 3}
+	for id in ["padel", "tesla", "meet", "smola", "boat"]:
+		all["qdone_" + id] = 1
+	_expect(Tajny.next_body(body, ["F", "F"], all, {})[0] == "F", "every chapter done: the free words")
 
 
 func _due() -> void:
@@ -480,3 +508,52 @@ func _palm_toast(words: Array) -> void:
 	_expect(next != "" and hud._toast.text == next and hud._toast_left > 0.0 and hud._toast_wait.is_empty(),
 			"retiring the queued Palm toast keeps the unrelated message up")
 	hud.free()
+
+
+## Astra critique #2: the opening owed from the first launch. 50 zł from First Steps (kind "") or the
+## mermaids before Kebabulo was answered made `is_due` false for good while STORY showed chapter 1 open.
+func _owed() -> void:
+	var w := SaveWallet.new()
+	_expect(Tajny.mark_owed(w) and w.intro.has(Tajny.OWED_KEY) and w.saved.size() == 1, "a fresh save's first launch writes that it owes the opening, saved at once")
+	_expect(not Tajny.mark_owed(w), "written once")
+	w.pay(50)  # a First Steps tick, kind ""
+	w.pay(150, 0, "syrenki")
+	_expect(Tajny.is_due(w), "money and a job earned before Kebabulo is answered never lose the opening")
+	_expect(not StoryArc.is_done("tajny", w.intro, w.jobs), "and STORY does not count chapter 1 done")
+	var rang := SaveWallet.new()
+	rang.zl = 200
+	rang.intro[Tajny.NO_KEY] = 1  # a save from before the mark: he rang and was put off, then money came
+	_expect(Tajny.is_due(rang) and not StoryArc.is_done("tajny", rang.intro, rang.jobs), "a save where Kebabulo already rang still owes it")
+	var old := SaveWallet.new()
+	old.zl = 300
+	old.jobs["kebab"] = 2
+	_expect(not Tajny.mark_owed(old) and not Tajny.is_due(old), "an older save that never saw it (play in it, never rang) does not get it")
+	_expect(StoryArc.is_done("tajny", old.intro, old.jobs), "and counts chapter 1 done, as before")
+	w.intro[Tajny.STAGE_KEY] = Tajny.Saved.DONE
+	_expect(not Tajny.is_due(w) and StoryArc.is_done("tajny", w.intro, w.jobs), "done: not due, counted done")
+	# Older saves load unchanged (the audit, #1335): done by its qdone mark or by its stage, no owed key.
+	var by_mark := SaveWallet.new()
+	by_mark.intro[StoryArc.DONE_KEY + "tajny"] = 1
+	by_mark.zl = 80
+	_expect(not by_mark.intro.has(Tajny.OWED_KEY) and StoryArc.is_done("tajny", by_mark.intro, by_mark.jobs) and not Tajny.mark_owed(by_mark),
+			"an old save done by qdone_tajny stays done and is never marked owed")
+	var by_stage := SaveWallet.new()
+	by_stage.intro[Tajny.STAGE_KEY] = Tajny.Saved.DONE
+	_expect(StoryArc.is_done("tajny", by_stage.intro, by_stage.jobs) and not Tajny.mark_owed(by_stage) and by_stage.saved.is_empty(),
+			"an old save at stage DONE stays done, nothing written")
+	var mid := SaveWallet.new()
+	mid.intro[Tajny.STAGE_KEY] = Tajny.Saved.BOUGHT
+	mid.zl = 30
+	_expect(Tajny.is_due(mid) and not Tajny.mark_owed(mid) and not StoryArc.is_done("tajny", mid.intro, mid.jobs), "an old save mid-chapter goes on with it, nothing written")
+	by_mark.free()
+	by_stage.free()
+	mid.free()
+	# QUESTS' chapter 1 row rings Kebabulo (main.gd -> `call_now`), only while the opening is on.
+	var t := Tajny.new()
+	_expect(not t.call_now(), "call_now: nothing when the opening is not on")
+	t.free()
+	w.free()
+	rang.free()
+	old.free()
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	_expect(main_src.contains("tajny.call_now()"), "main.gd's QUESTS story button rings Kebabulo for chapter 1")
