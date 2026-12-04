@@ -29,7 +29,7 @@ const Pacer := preload("res://scripts/pacer.gd")
 ## before they ring (main.gd `_free_block`, trend_job.gd, and the rescue line in missions.gd, which
 ## waits at zero), and a call that rings tells `call_rang`. The ride app's requests and Bartek's
 ## calls, which do not ask `call_ok`, wait for the quiet time alone (`quiet`). A call the player
-## asked for (the WĄTKI or HELI list, a test flag) does not ask.
+## asked for (the WĄTKI or ZADANIA list, a test flag) does not ask.
 ##
 ## Offer spacing (F 2026-11-19: "I had a few calls in 10 seconds"): any card that comes by itself
 ## (a call, an offer such as a ride request or a drive-past order, a guide's card) waits

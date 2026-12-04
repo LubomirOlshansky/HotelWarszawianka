@@ -721,7 +721,7 @@ func _look_for_work() -> void:
 			return
 
 
-## G12 part 2: the job places the AUTO list may name now ([{group, at (map x, z), name [pl, en],
+## G12 part 2: the job places the ZADANIA list may name now ([{group, at (map x, z), name [pl, en],
 ## colour}]): the kebab stands and słoiki stations while no job, ride, rescue or race is on (the
 ## helicopter too: the list is for planning), the Leżak depots while they are out (night).
 func offer_places() -> Array:
