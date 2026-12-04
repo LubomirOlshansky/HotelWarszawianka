@@ -3134,7 +3134,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.why_blocked = func() -> String:
 		return _free_block(true, true)
 	stories.skip_to = _story_skip_to
-	stories.start_block = func() -> String: return " / ".join(_teleport_refusal())  # Astra #8
+	stories.wallet = wallet; activities.story_owed = stories.owes; stories.start_block = func() -> String: return " / ".join(_teleport_refusal())  # next friend phones first (F 2026-12-03); Astra #8
 	stories.ground = func(x: float, z: float) -> float: return map.ground_height(x, z)
 	stories.clock = func() -> Array:
 		var c: Dictionary = tod.local_clock()
