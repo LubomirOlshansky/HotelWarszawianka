@@ -17,7 +17,7 @@ extends "res://scripts/activity.gd"
 ## kit's `card_life`. The director (activities.gd) knows it: the arrow, the stop assist and the M and K
 ## keys find it there, and another activity's run holds its countdown or puts its call off (activity.gd
 ## `rescue_calls`) where each of them wrote `paused` and called `close()` before. 2026-11-15 (one
-## activity at a time): M and the HELI list ask the director's `free_now`, a run ends through the kit's
+## activity at a time): M and the ZADANIA list ask the director's `free_now`, a run ends through the kit's
 ## `_end` (`_end_run`: TRY AGAIN, NEXT CALL, FREE ROAM) and the ✕ comes through the director.
 
 ## Loop 3g-2 (police.md 8.1): a call was accepted (police.gd ends a chase).
@@ -93,9 +93,9 @@ var line_split := false
 var _flying := false
 ## The vehicle's speed (m/s), kept by tick() for the run's frame.
 var _speed := 0.0
-## G12 part 2: the next call is a helicopter's (the HELI list's "rescue call" request), once.
+## G12 part 2: the next call is a helicopter's (the ZADANIA list's "rescue call" row), once.
 var _want_heli := false
-## G12c: the next call is the peacock's (the HELI list's "Pan Paw" request), once.
+## G12c: the next call is the peacock's (the ZADANIA list's "Pan Paw" row), once.
 var _want_peacock := false
 ## How long the call card waits for a press (s): the kit's `card_life`, read before `setup` sets the
 ## pill's (INF) (2026-11-15: the card waited for ever before, and held everything while it did).
@@ -288,7 +288,7 @@ func ring_in(seconds: float) -> bool:
 	return true
 
 
-## G12 part 2: a rescue call may be asked for now (the HELI list's request): no call on, ringing
+## G12 part 2: a rescue call may be asked for now (the ZADANIA list's row): no call on, ringing
 ## or counting down past the guide's hold, calls not switched off, and no other activity of the kit on
 ## (the director's `free_now`, 2026-11-15: the list offered the call during a tour).
 func can_request() -> bool:
@@ -296,7 +296,7 @@ func can_request() -> bool:
 			and not places.hospitals.is_empty() and bool(free_now.call())
 
 
-## G12 part 2: the HELI list's request: a call only the helicopter reaches (a roof or a sandbar,
+## G12 part 2: the ZADANIA list's rescue row: a call only the helicopter reaches (a roof or a sandbar,
 ## Lines.kind_for / prefer as if flying) on the card now, ACCEPT / SKIP / LATER as any call.
 func request_call(heli := true) -> void:
 	if not can_request():
@@ -306,12 +306,12 @@ func request_call(heli := true) -> void:
 	_want_heli = false
 
 
-## G12c: the peacock is still on its roof this session (the HELI list offers its call).
+## G12c: the peacock is still on its roof this session (the ZADANIA list offers its call).
 func peacock_open() -> bool:
 	return not places.peacock.is_empty() and not _peacock_done
 
 
-## G12c: the HELI list's peacock request: Pan Paw's roof call on the card now, from anywhere on the
+## G12c: the ZADANIA list's peacock row: Pan Paw's roof call on the card now, from anywhere on the
 ## map (not only within PEACOCK_REACH), ACCEPT / SKIP / LATER as any call.
 func request_peacock() -> void:
 	if not can_request() or not peacock_open():

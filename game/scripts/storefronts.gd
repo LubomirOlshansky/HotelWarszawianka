@@ -210,7 +210,8 @@ const VENUES := {
 	"pow_piekarnia": [["PIEKARNIA", "NA POWIŚLU"], CAFE_TUBE, 2.8],
 	"pow_altana": [["ALTANA"], POWISLE_TUBE_B, 2.8],
 	"pow_przy_solcu": [["PRZY SOLCU"], POWISLE_TUBE_C, 2.8],
-	# Zagłębie Kebabowe on Al. Solidarności (zaglebie.gd): Kino Femina's fascia and the five shops'.
+	# Zagłębie Kebabowe, the pavilion row on Al. Jana Pawła II (zaglebie.gd): Kino Femina's fascia, the
+	# five quest shops' and the row's three sign-only parodies (Zaglebie.SIGNS).
 	# Nowy Świat's shopfronts (street-by-street pass, 2026-11-02): original names, no chains.
 	# Nowogrodzka's bars (street-by-street, 2026-11-03): parodies of the real bars' names or trades,
 	# never the names themselves.
@@ -296,6 +297,9 @@ const VENUES := {
 	"zag_pasza": [["DONER", "PASZA"], Color(1.0, 0.1, 0.4), 2.8],
 	"zag_erdal": [["U WUJKA", "ERDALA"], Color(0.2, 1.0, 0.45), 2.8],
 	"zag_rozen": [["ZAKWAS", "I ROŻEN", "CRAFT KEBAB"], Color(1.0, 0.85, 0.35), 2.8],
+	"zag_lapko": [["ŁAPKO", "KEBAB"], Color(1.0, 0.45, 0.1), 2.8],
+	"zag_tandem": [["TANDEM", "KEBAB"], Color(0.55, 0.4, 1.0), 2.8],
+	"zag_pitapan": [["PITA PAN"], Color(0.3, 0.85, 1.0), 2.8],
 }
 ## COFFEECHAIR (BACKLOG, the user 2026-10-31): a parody of a real coffee-shop chain, our own name
 ## and a warm cream tube (no logo, no chair icon of anyone's). Small cafés that are not notebook
@@ -396,10 +400,22 @@ const POWISLE := {
 	"pow_altana": [52.24161, 21.02179],
 	"pow_przy_solcu": [52.23463, 21.03380],
 }
-## Zagłębie Kebabowe's venue anchors: id -> [lat, lon] (Femina and the five shops' doors).
+## A venue table's entry as a place for venue_list: its point, and for the Zagłębie row's pavilions
+## their own sign ray (`road`, `bld`: no address, or Nowolipie 17B behind would take six of them).
+static func venue_place(origin: Array, id: String, ll: Array) -> Dictionary:
+	var place := {"id": id, "at": Notebook.project(origin, float(ll[0]), float(ll[1]))}
+	var ray := Zaglebie.sign_ray(origin, id)
+	if not ray.is_empty():
+		place["road"] = ray[0]
+		place["bld"] = ray[1]
+	return place
+
+
+## Zagłębie Kebabowe's venue anchors: id -> [lat, lon] (Femina, the five shops' doors and the
+## row's sign-only pavilions).
 static func zaglebie_table() -> Dictionary:
 	var t := {Zaglebie.FEMINA_ID: Zaglebie.FEMINA}
-	for sh: Dictionary in Zaglebie.SHOPS:
+	for sh: Dictionary in Zaglebie.SHOPS + Zaglebie.SIGNS:
 		t[sh["id"]] = sh["ll"]
 	return t
 
@@ -535,12 +551,14 @@ const PHONE_REACH := 70.0
 const NAMED_STANDS := {"u_zdzicha": ["U ZDZICHA", "zdzich"], "na_cienkim": ["NA CIENKIM", "cienkim"]}
 const STAND_TAGS := {"hala_mirowska": "hala", "hala_gwardii": "hala", "hala_koszyki": "hala", "stadion_narodowy": "stadium"}
 const STAND_TAG_REACH := 220.0
-## The four new billboards (6.2): the line's first word -> the place they stand by, the colours.
-const BILLBOARDS := {"FROGS": ["swietokrzyska_metro", "#4fae3b", "#fbf7ee"], "ŁUBER": ["dworzec_centralny", "#1f1f22", "#e8f4ff"],
+## The four new billboards (6.2): the line's first word -> the place they stand by, the colours,
+## and optionally the board's own spot (Centralna's two stand on the plaza at the forecourt's west
+## corner; searched from the station's point they landed across the car park's bays, F 2026-12-03).
+const BILLBOARDS := {"FROGS": ["swietokrzyska_metro", "#4fae3b", "#fbf7ee"], "ŁUBER": ["dworzec_centralny", "#1f1f22", "#e8f4ff", Vector2(-1477.0, 647.0)],
 		"PĘDZIK": ["hala_mirowska", "#c23a7e", "#fbf7ee"], "LEŻAK": ["nowy_swiat_uniwersytet", "#8e44d9", "#fbf7ee"],
 		"WIRALEK": ["wiralek_chmielna", "#1c1f26", "#ff7ac8"],
 		"KLATKA": ["hala_mirowska", "#1d3b5c", "#fbf7ee"], "METRAŻ": ["swietokrzyska_metro", "#f4f1ea", "#1d3b5c"],
-		"KREDYT": ["dworzec_centralny", "#c8282a", "#fbf7ee"]}
+		"KREDYT": ["dworzec_centralny", "#c8282a", "#fbf7ee", Vector2(-1485.0, 638.0)]}
 
 var map: Node3D
 var graph  # LaneGraph
@@ -632,7 +650,7 @@ func setup(data: Dictionary, places: Array) -> void:
 	for table: Dictionary in [CAFES, LOUNGES, TRENDY, HYPE, CINEMAS, NOWY_SWIAT, POWISLE, MARSZALKOWSKA, KRAKOWSKIE, ZBAWICIELA, NOWOGRODZKA, MAZOWIECKA, WILCZA, PRAGA, zaglebie_table()]:
 		for id: String in table:
 			var ll: Array = table[id]
-			with_cafes.append({"id": id, "at": Notebook.project(data.get("origin", [52.234, 21.024]), float(ll[0]), float(ll[1]))})
+			with_cafes.append(venue_place(data.get("origin", [52.234, 21.024]), id, ll))
 	for id: String in VIADUKT:
 		with_cafes.append({"id": id, "at": VIADUKT[id][1], "road": VIADUKT[id][0], "bld": VIADUKT[id][1]})
 	# The coffee run's cafés at their doors (map x, z; Glon is a notebook place, already in).
@@ -1759,7 +1777,7 @@ func _billboards(at: Dictionary) -> void:
 		var where: Vector2 = triple_at.get(id, at[id]["at"] if at.has(id) else Vector2.INF)
 		if where == Vector2.INF:
 			continue
-		eggs.billboard_line(word, where, Color(spec[1]), Color(spec[2]))
+		eggs.billboard_line(word, where, Color(spec[1]), Color(spec[2]), spec[3] if spec.size() > 3 else Vector2.INF)
 
 
 # --- the stamp card -------------------------------------------------------------------------------
