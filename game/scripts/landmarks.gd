@@ -2085,6 +2085,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 		var key: String = s["key"]
 		if only != "" and key != only:
 			continue
+		if era_hides(key):
+			continue  # the reel's 1930: today's monuments keep their zones (no lumps) but stand unbuilt
 		_id = k + 1
 		_r2 = {"site": key}
 		_walls.clear()
@@ -2209,6 +2211,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_europejski(s)
 			"grob":
 				_build_grob(s)
+			"bruhl_dig":
+				_build_bruhl_dig(s)
+			"palac_saski":
+				_build_palac_saski()
+			"palac_bruhla":
+				_build_palac_bruhla(s)
+			"krolewska_1930":
+				_build_krolewska_1930(s)
+			"plac_north_1930":
+				_build_plac_north_1930(s)
 			"metropolitan":
 				_build_metropolitan(s)
 			"wiktoria":

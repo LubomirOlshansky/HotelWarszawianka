@@ -615,6 +615,10 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg.begins_with("--palace="):
 			# The Blender trial (2026-11-13): code, blender (LOD 0) or blender1 (LOD 1).
 			preload("res://scripts/landmarks.gd").palace_flag = arg.trim_prefix("--palace=")
+		elif arg.begins_with("--era="):
+			var year := arg.trim_prefix("--era=")
+			if OS.has_feature("editor") and not args.has("--prebuilt") and year in ["1930", "2026", "2030"]:
+				preload("res://scripts/landmarks.gd").era = int(year)
 		elif arg.begins_with("--solo="):
 			solo_site = arg.trim_prefix("--solo=")
 			MapBuilder.solo_site = solo_site

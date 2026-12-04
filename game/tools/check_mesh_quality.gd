@@ -20,6 +20,7 @@ extends SceneTree
 ## defects fail at once. Not checked (the art-director judges them): parts inside parts, T gaps.
 ## Prints a line per site, then `check_mesh_quality: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_mesh_quality.gd [-- --site=KEY]
+## `--era=YEAR` (with `--site=`) builds the reel's era sites (1930, 2030) for their check.
 ## `--site=KEY` judges that one site alone (budget, defects; no sampler, signs or SUNKEN checks): the
 ## builder's inner loop takes seconds instead of the whole run's minutes (Ufficio Primo pilot,
 ## 2026-11-26: 6.5 min in the cloud). The whole run stays the gate (verify step and CI).
@@ -31,6 +32,11 @@ const Fakes := preload("res://tools/fakes.gd")
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
+	"bruhl_dig": 3000,  # 2026-12-03: the June 2026 archaeology of Pałac Brühla (Codex, measured 2995)
+	"palac_saski": 8000,  # 2026-12-03 reel era 1930/2030 only (--era=): the Saxon Palace whole (measured 7852)
+	"palac_bruhla": 6000,  # 2026-12-03 reel era only: Pałac Brühla (measured 3510)
+	"krolewska_1930": 3000,  # 2026-12-03 reel era only: pre-war Królewska houses and Kronenberg (measured 2728)
+	"plac_north_1930": 3000,  # 2026-12-03 reel era only: pre-war north edge (measured 2010)
 	"nik": 5000,
 	"scena_relax": 600,
 	"smolna38": 2700,
@@ -527,6 +533,10 @@ func _initialize() -> void:
 	map._roof_nx = ceili((float(bounds[2]) - float(bounds[0])) / map.ROOF_CELL)
 	map._roof_nz = ceili((float(bounds[3]) - float(bounds[1])) / map.ROOF_CELL)
 	_probe = MeshProbe.new(data)
+	# `--era=1930|2030` builds the reel's era sites (plac.gd `era`) for a `--site=` check of them.
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--era="):
+			preload("res://scripts/landmarks.gd").era = int(a.trim_prefix("--era="))
 	var marks = Landmarks.new(map, data)
 	var only := ""
 	for a in OS.get_cmdline_user_args():
@@ -580,6 +590,31 @@ func _initialize() -> void:
 		var kit_found := _probe.examine("kit_sampler", kit_rec)
 		measured["kit_sampler"] = kit_found
 		_judge("kit_sampler", kit_found)
+	# The reel's era sites (plac.gd `era`: 1930 and 2030 only, never in the game) come from a
+	# second city found in 1930, so the full run checks their budgets and defects too (their
+	# budgets alone failed "builds nothing" on the 2026 city, 2026-12-03).
+	var lm_script := preload("res://scripts/landmarks.gd")
+	if lm_script.era == 2026:
+		lm_script.era = 1930
+		var era_map := Fakes.BuilderMap.new()
+		era_map._roof_x0 = map._roof_x0
+		era_map._roof_z0 = map._roof_z0
+		era_map._roof_nx = map._roof_nx
+		era_map._roof_nz = map._roof_nz
+		var era_marks = Landmarks.new(era_map, data)
+		for s: Dictionary in era_marks.sites:
+			var key: String = s["key"]
+			if measured.has(key) or keys.has(key) or s.has("block") or s.has("fronts"):
+				continue
+			var rec := MeshProbe.Recorder.new()
+			era_marks.build(rec, Rect2(), key)
+			if rec.pos.size() == 0:
+				continue
+			var found := _probe.examine(key, rec)
+			measured[key] = found
+			_judge(key, found)
+		lm_script.era = 2026
+		era_map.free()
 	# Every landmark sign's word must be a row of the neon atlas (neon_signs.gd LANDMARK_WORDS):
 	# a missing word draws nothing (Legia's LEGUMINA, 2026-11-01 to 2026-11-15), and a word wider
 	# than the atlas is cut off (HOTEL EUROPEJSKI).
