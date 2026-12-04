@@ -1281,7 +1281,7 @@ func _paint() -> void:
 		var g := to_screen((service["at"] as PackedVector2Array)[i])
 		if view.has_point(g):
 			var sshape := (service["shape"] as PackedInt32Array)[i]
-			if sshape == MapIcons.POI_MUG:
+			if sshape in MapIcons.SERVICE_ICONS:
 				hud.poi_mark(g, 6.0 * pt, (service["colour"] as PackedColorArray)[i], sshape)
 			else:
 				hud._tri_diamond(g, 6.5 * pt, (service["colour"] as PackedColorArray)[i])

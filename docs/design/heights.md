@@ -113,6 +113,10 @@ drops. Footways, stairs and sunken edges are not walked per PR (their drops are 
 in the nightly with a stair join, report only. Lanes and corridors run per PR from the index, as
 `check_height_threads` does; if they pass 5 minutes in CI they move to their own shard.
 
+**Baseline policy** (audit, 2026-12-03): the baseline is re-recorded on the actual main right before a
+merge (`-- --record` on the merged tree, its sha in the PR). Any map PR that moves a baseline cell
+re-records it and says why in its PR; a new cell or a worse one fails `walk` otherwise.
+
 ### 4.2 Save every height store, freeze the reads (kinds D and E)
 
 - `_sunk`, `_sunk_box`, the cut's deck cells and landings, `_deck_cells`, `_deck_feet`, `_deck_joints`,
@@ -145,6 +149,58 @@ Phase 1's PRs: (1) the walk check and its baseline, (2) saved and frozen stores,
 `STRIP` delete, (4) level tags on roads and paths. None changes how the city looks; (3) changes the
 car's height only where the walk check lists a fall.
 
+### 4.5 After Astra's review and the first run (2026-12-03)
+
+A second critique (Codex Astra) and PR 1's first run changed these details:
+
+- **The walk check** reports two more kinds: HIDDEN (a fall the height without `STRIP` has and the
+  carried `drive_height` hides: what PR 3 must close before `STRIP` goes) and SAG (traffic's 8 m
+  centreline samples off its own lane's surface; LEVEL is now only a different level, over 0.5 m),
+  and walks named probes at the old crash points both ways. Main's baseline: FALL 2, HIDDEN 1,390
+  (333 cells, Most Łazienkowski up to 18 m), LEVEL 60 (4 cells), CROSS 4, HOLE 20,190, SAG 31,136,
+  PATHS 0. Both paths in about 85 s.
+- **PR 2**: `_deck_any` is saved with `_deck_cells` (else the phone's car loses the decks over it);
+  `_rail_state` keeps hydrating `_cut` and `_yard`; `ready_prebuilt` keeps setting `data` and the
+  roadworks; `_fine_index` sets its ready flag only after its tables are full; `restore_heights` goes
+  only with PATHS = 0 and probes at the cut, the platforms, the sunken floors and the tunnels.
+- **PR 3**: a seam is **height only**: it is never drawn and never gets a parapet, guard or collider
+  (an ordinary deck piece would grow walls inside a bridge). Seams are made from the final pieces
+  (after every Python pass and Godot's footbridge lifts) and need support on both sides at the car's
+  level, as `STRIP` does, so two separate ramps are never joined across open air. Each fallback
+  (`STRIP`, `FILL_SEAM`, `DECK_JOINT_SLACK`) goes only when its own HIDDEN and PROBE cells are 0, and
+  colliders at each repaired place are compared before and after.
+- **PR 4**: LEVEL compares the player's height with the lane's own surface, so cross-slope is SAG, not
+  a wrong level.
+
+### 4.6 PR 3 as built (2026-12-03)
+
+- **Where:** in Godot, not in `bake_structures.py`: `_make_seams` runs last in `_freeze_heights`, on
+  the final pieces (after every Python pass and the footbridge lifts), and its quads are saved in
+  `index.res` like every other store (`_seams`, `_seam_cells`; `bake_city` compares them). One
+  WorkerThreadPool task a piece, joined in piece order: the same seams on any core count, ~6.4 s
+  for 34,431 quads on 4 cores (runtime path only; the phone loads them).
+- **Rule:** a side sample looks out only where another piece's corridor at about its level lies
+  within 4.5 m ahead, and needs the ground right past the edge more than 0.5 m under it (the walk's
+  FALL is 1 m; Poniatowski's approaches leave slits over 1.1 and 1.75 m drops that `FILL_SEAM` held);
+  it joins the first level within 1.2 m that stands clear of that ground. An end sample (evenly
+  across its width, both corners) always joins the first level within 1.2 m: deck 14 at Andersa ends
+  2 mm short of its approach's fill, a crack no probe step saw and the car read 3 m lower.
+  `_drive_level` reads the seams beside the decks (reach `near_y` + 1.2, so a car under a bridge never
+  takes one); `ground_height` (starts, untagged walkers) takes them as decks. The build reads the
+  levels without the kerbs, so a fresh setup and a stale index's rebuild make the same seams.
+- **Round joins:** an approach's corridor now holds the wedge on the outside of a bend (past one
+  segment, before the next, within the narrower half width of the vertex) at the vertex's level
+  where that stands over 0.5 m above the ground. This was main's last lane fall (Most Poniatowskiego,
+  1.3 m at 926.8, -130.2); `check_roads.py` mirrors it.
+- **Deleted:** `STRIP` (drive_height is `_drive_level`), `FILL_SEAM` in Godot (Python's `check_roads.Map`
+  keeps it: `bake_structures`' walls read that ground, and dropping it would move a wall on the next
+  bake), `DECK_JOINT_SLACK` (a joint end is now an end; the joints still mark ramp feet).
+- **Walk (runtime, then both paths):** FALL 2 to 0, CROSS 4 to 0, HIDDEN 1,390 to 0 (now always 0:
+  `drive_height` is the raw level; the proof is FALL, CROSS and the probes), LEVEL 60 to 48 (4 cells to 2),
+  PROBE 42 to 1 (the W-Z tunnel portal, PR 4's), PATHS 0, no new or worse key of any kind. A new probe
+  holds Astra's slit (927.6, -132.7). `drive_height` over a gap: 16-46 us a read against 340-950 us
+  with the old search.
+
 ## 5. Phase 2: decided after phase 1, with numbers
 
 Phase 1 leaves kinds B (ramp feet picked by rule), C (drawn vs asked: HOLE and GRADE) and F (a new
@@ -170,7 +226,7 @@ spec:
 | 0 | This spec | Opus, Fable critique | none |
 | 1 | `check_walk.gd`, the per-key baseline | Opus the rules; **Codex** the walkers, the report and the baseline file | none |
 | 2 | every height store saved and eager, the freeze lint, `restore_heights` deleted | Opus | none |
-| 3 | seam pieces in `bake_structures.py`, then `STRIP`, `FILL_SEAM`, `DECK_JOINT_SLACK` deleted | **Codex** the seam finder, Opus the levels and the delete | car height only where a fall was |
+| 3 | seams made at setup in `map_builder.gd` and saved (4.6), then `STRIP`, `FILL_SEAM`, `DECK_JOINT_SLACK` deleted | Opus | car height only where a fall was |
 | 4 | level tags on roads and paths, read by the drape and the walkers | **Codex** the bake tags, Opus the readers | none |
 | 5+ | phase 2, each with a short spec | decided then | named then |
 

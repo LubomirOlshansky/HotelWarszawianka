@@ -1424,7 +1424,7 @@ func _s_e_results() -> void:
 		var total := roundi((fare + tip) * (1.5 if night else 1.0))
 		_ok(r.wallet.money - money0 == total and r.wallet.respect - resp0 == (10 if h >= 0.4 else 0) and r.wallet.kinds.size() == kinds0 + 1 \
 				and r.wallet.kinds.back() == "kebab", "E: the pay %d (fare %d + tip %d%s), respect, kind once" % [total, fare, tip, " x1.5" if night else ""])
-		_ok(absf(float(r.wallet.best["kebab:%d:%s" % [o["stand"], o["name"]]]) - clock) < 0.0001, "E: the record under the order's key")
+		_ok(absf(float(r.wallet.best["kebab:%d:%s" % [o["stand"], o["name"]]]) - snappedf(clock, 0.1)) < 0.0001, "E: the record under the order's key (snapped to 0.1 s, as wallet.gd keeps it)")
 		var word := "still hot" if h >= 0.7 else ("warm" if h >= 0.4 else "cold")
 		var word_pl := "WCIĄŻ GORĄCY" if h >= 0.7 else ("CIEPŁY" if h >= 0.4 else "ZIMNY")
 		var hot := h >= 0.4

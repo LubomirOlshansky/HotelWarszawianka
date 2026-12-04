@@ -40,9 +40,13 @@ cassettes            quick
 centralnataxis       smoke
 centralnyramp        quick
 chairrace            quick
+chairs-door          smokelong slow
+chairs-invite        runs      slow
+chairs-night         runs      slow
 chairs-run           runs      slow
 chatter              quick
 cityinputs           quick
+cityzfight           smoke     slow
 classic              local     slow
 coffee               local     slow
 coffeerun            quick
@@ -95,14 +99,17 @@ freecam              quick
 gamepad              quick
 gametime             quick
 garage               quick
+ghostgate            quick
 governor             quick
 grades               quick
+graftproof           quick
 ground               ground    slow
 grounded             quick
 handling             quick
 heights              quick
 heightthreads        smoke
 heli                 local     slow
+heliswitch           quick
 heliview             quick
 hints                quick
 housetypes           quick
@@ -112,6 +119,7 @@ jobs2                quick
 juice                quick
 kebab                local     slow
 kebabstand           quick
+kebabulorace         quick
 kemalwindow          quick
 kinotour             quick
 kladka               quick
@@ -125,6 +133,7 @@ lanedrive-grounded   local     slow
 language             smoke
 life                 quick
 life-soak            local     slow
+limbridge            smoke
 lod2                 roads     slow
 loud                 quick
 mainline             quick
@@ -178,6 +187,7 @@ police-soak          local     slow
 portbridge           roads
 postpasses           quick
 prebuilt             smoke
+prlists              quick
 promo                quick
 questbook            quick
 questlines           smoke
@@ -192,6 +202,7 @@ racereport           quick
 racesignals          quick
 radio                quick
 railcovers           quick
+railcut              smoke
 railsignals          smoke
 rain                 local     slow
 ram                  runs
@@ -271,6 +282,8 @@ trzy-mosty           local     slow
 tunnelcut            smoke
 turntable           quick
 uikit                quick
+varsolot             quick
+walk                 smoke     slow
 water                water     slow
 water-prebuilt       smoke     slow
 wellness             quick

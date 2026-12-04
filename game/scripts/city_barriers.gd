@@ -1666,6 +1666,8 @@ func build_barriers(st) -> void:
 	_stairs_for_walls()
 	var gate_segs: Array = []
 	for l in map.data.get("lines", []):
+		if str(l.get("ty", "")) == "removed":
+			continue  # fence check 2026-12-03: a line typed `removed` (class G, tools/object_types.py) stands nowhere, in every look
 		var site_wall: Array = _site_wall(l["p"]) if l["k"] == "wall" or l["k"] == "fence" else []
 		if not site_wall.is_empty() and str(site_wall[1]) == "":
 			continue
@@ -1679,6 +1681,8 @@ func build_barriers(st) -> void:
 			continue  # Wiadukt Markiewicza's balustrades and their colliders are the landmark's (landmarks/karowa.gd)
 		if l["k"] == "fence" and _over_river(l["p"]):
 			continue
+		if (l["k"] == "fence" or l["k"] == "wall") and map.in_cutting(l["p"]):
+			continue  # the cutting's own walls and fences stand there (map_builder.gd in_cutting)
 		var style: Array = _placed(str(l["k"]))
 		# W2: whether the chain below ends at the kind's own row or what _mapped_style makes of it.
 		var generic := not style.is_empty()
