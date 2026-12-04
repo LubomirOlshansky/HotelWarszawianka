@@ -36,6 +36,8 @@ const TREAD := 3.0
 const PRINT := 4.0
 const HEAD := 5.0
 const PHONE := 6.0
+## The glow-up (2026-12-04): a fan's flag held up (the crowd's shader shows it for one figure in FLAG_SHARE).
+const FLAG := 7.0
 ## The bowl's inner edge: a rounded rectangle round the floor, CORE the corners' centres, RC their radius
 ## (82 × 52 m half, enclosing the floor's corners), sampled CORNER_STEPS a corner and SIDE_STEPS a side.
 const CORE := Vector2(58.0, 28.0)
@@ -441,7 +443,8 @@ static func _out_normal(wp: PackedVector2Array, i: int) -> Vector2:
 
 # --- the bowl (the venue's material) ----------------------------------------------------------------
 
-static func bowl_mesh(ln: RefCounted) -> ArrayMesh:
+## `extra` (the glow-up's prints, drift_paddock.gd `prints`) adds faces to the same mesh before it is committed.
+static func bowl_mesh(ln: RefCounted, extra := Callable()) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rg := ring()
@@ -565,6 +568,8 @@ static func bowl_mesh(ln: RefCounted) -> ArrayMesh:
 		var pair: Array = screens[mini(si, screens.size() - 1)]
 		si += 1
 		_screen(st, face + Vector3(0, 2.15, 0), bs, fn, pair, SCREEN_TEXEL)
+	if extra.is_valid():
+		extra.call(st)
 	st.index()
 	return st.commit()
 
@@ -643,12 +648,15 @@ static func _screen(st: SurfaceTool, foot: Vector3, bs: Basis, fn: Vector3, pair
 				[Vector2(u0, 0), Vector2(u1, 0), Vector2(u1, 1), Vector2(u0, 1)])
 
 
-## The atlas's rows: the boards' words, then each screen's lines. [{"text", "fg", "bg"}].
+## The atlas's rows: the boards' words, then each screen's lines, then the glow-up's prints (drift_paddock.gd).
+## [{"text", "fg", "bg"}].
 static func atlas_rows() -> Array:
 	var out := board_rows()
 	for sc: Dictionary in DriftLine.data().get("screens", []):
 		for w in sc.get("lines", []):
 			out.append({"text": str(w), "fg": Color(str(sc.get("fg", "#ffffff"))), "bg": Color(str(sc.get("bg", "#16181d")))})
+	for pr: Dictionary in DriftLine.data().get("prints", []):
+		out.append({"text": str((pr.get("text", [""]) as Array)[0]), "fg": Color(str(pr.get("fg", "#ffffff"))), "bg": Color(str(pr.get("bg", "#16181d")))})
 	return out
 
 
@@ -749,7 +757,8 @@ static func spire_mesh() -> ArrayMesh:
 
 # --- the crowd -------------------------------------------------------------------------------------
 
-## One figure (16 triangles): a body, a head, a phone held up (the shader folds it away but for a few, at night).
+## One figure (18 triangles): a body, a head, a phone held up (the shader folds it away but for a few, at night),
+## a flag (the glow-up: shown and waved for one figure in FLAG_SHARE).
 ## Faces -Z (the field).
 static func figure_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -775,6 +784,10 @@ static func figure_mesh() -> ArrayMesh:
 			st.add_vertex(q)
 	var p := Vector3(0.12, 0.98, -0.2)
 	_face(st, [p + Vector3(-0.06, 0, -0.08), p + Vector3(0.06, 0, -0.08), p + Vector3(0.06, 0, 0.08), p + Vector3(-0.06, 0, 0.08)], Vector3.UP, Color.WHITE, PHONE)
+	# The glow-up's flag: one cloth quad facing the field, UV.x 0 at the hand to 1 at its free end, UV.y 0 at
+	# its foot (the shader waves it and colours its two halves; folded away but for one figure in FLAG_SHARE).
+	_face(st, [Vector3(0.15, 1.12, -0.18), Vector3(0.85, 1.12, -0.18), Vector3(0.85, 1.58, -0.18), Vector3(0.15, 1.58, -0.18)],
+			Vector3(0, 0, -1), Color.WHITE, FLAG, -1.0, [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
 	st.index()
 	return st.commit()
 

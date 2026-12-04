@@ -13,7 +13,8 @@
 //     phones lit at night; where a cell is under about two pixels it fades to the cells' mean colour;
 //   4 printed: the atlas's row like 2, not lit (the track wall's banners).
 // `crowd` (the crowd's own material): a MultiMesh of figures. INSTANCE_CUSTOM.rgb is the shirt, .a a seed;
-// UV2.x 5 is the head (a skin tone), 6 the phone (only for one figure in PHONE_SHARE, only at night).
+// UV2.x 5 is the head (a skin tone), 6 the phone (only for one figure in PHONE_SHARE, only at night), 7 the
+// glow-up's flag (one figure in FLAG_SHARE, not a phone's: waved, Poland's white and red or a sponsor's two colours).
 // The bob is idle; `wave_age` (s since a bank or a zone, set by drift_stadium.gd) sends a wave both ways
 // round the bowl from the angle `wave_from` (rad about the floor's centre).
 shader_type spatial;
@@ -36,9 +37,11 @@ const float WAVE_SPEED = 1.7;
 const float WAVE_WIDTH = 0.32;
 const float WAVE_LIFE = 2.4;
 const float PHONE_SHARE = 0.22;
+const float FLAG_SHARE = 0.1;
 const vec3 NIGHT = vec3(0.16, 0.18, 0.3);
 
 varying vec3 tint;
+varying vec3 tint2;
 varying flat float part;
 varying flat float forced;
 varying vec3 local;
@@ -52,11 +55,25 @@ void vertex() {
 	part = UV2.x;
 	forced = UV2.y;
 	tint = srgb_to_linear(COLOR.rgb);
+	tint2 = vec3(0.0);
 	local = VERTEX;
 	phone = 0.0;
 	if (crowd > 0.5) {
 		float seed = INSTANCE_CUSTOM.a;
-		if (part > 5.5) {
+		if (part > 6.5) {
+			// The flag: one figure in FLAG_SHARE (never a phone's) waves it; the others fold it away.
+			if (seed < PHONE_SHARE || seed > PHONE_SHARE + FLAG_SHARE) {
+				VERTEX = vec3(0.0, 0.6, 0.0);
+			} else {
+				float w = sin(TIME * 5.0 + seed * 40.0 - UV.x * 3.0);
+				VERTEX.z += w * 0.22 * UV.x;
+				VERTEX.y += w * 0.05 * UV.x;
+			}
+			float pick = fract(seed * 13.0);
+			// Top half, bottom half: Poland's white over red, TURBO TUR's orange and brown, KEBAB FM's white and magenta.
+			tint = srgb_to_linear(pick < 0.6 ? vec3(0.95, 0.94, 0.92) : (pick < 0.8 ? vec3(1.0, 0.48, 0.1) : vec3(0.95, 0.94, 0.92)));
+			tint2 = srgb_to_linear(pick < 0.6 ? vec3(0.84, 0.13, 0.17) : (pick < 0.8 ? vec3(0.16, 0.09, 0.02) : vec3(0.72, 0.09, 0.44)));
+		} else if (part > 5.5) {
 			// The phone: one figure in PHONE_SHARE holds one up at night; the others fold it away.
 			phone = step(seed, PHONE_SHARE) * step(0.3, lights_on);
 			if (phone < 0.5) {
@@ -87,7 +104,9 @@ void fragment() {
 	vec3 c = tint;
 	float night = 1.0 - daylight;
 	vec3 dim = mix(vec3(1.0), NIGHT, night);
-	if (part > 5.5) {
+	if (part > 6.5) {
+		c = (UV.y > 0.5 ? tint : tint2) * dim;
+	} else if (part > 5.5) {
 		c = vec3(0.75, 0.88, 1.0) * (1.6 + 0.6 * sin(TIME * 3.0 + local.x));
 	} else if (part < 0.5 || (part > 4.5 && part < 5.5)) {
 		c *= dim;

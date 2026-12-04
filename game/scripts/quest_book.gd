@@ -442,11 +442,20 @@ static func _story(arc: Array, stories_items: Array) -> Array:
 			it["about"] = own["about"]
 			it["at"] = own["at"]
 			it["buttons"] = own["buttons"]
+		elif id == StoryArc.TAJNY_KEY and not it["done"]:
+			# Chapter 1 has no questline of its own (the opening): its friend's phone button rings
+			# Kebabulo (main.gd -> tajny_klient.gd `call_now`), so a save that missed his call can still
+			# start it (Astra critique #2/#12).
+			var call := Lines.entry("story_" + id, "story", Lines.Line.STORY, str(title[0]), str(title[1]), Vector2.INF, GOLD, "story")
+			call["story"] = id
+			it["who"] = str(friend[1])
+			it["buttons"] = [{"key": "start", "words": fmt("b_phone", [[str(friend[0]).to_upper(), str(friend[1]).to_upper()]]),
+					"entry": call, "gold": true}]
 		var nap: Array = r.get("napkin", ["", ""])
 		if it["done"] and str(nap[0]) != "":
 			var line := fmt("arc_napkin", [int(r["n"]), nap])
 			it["about"] = [("%s\n\n%s" % [line[0], it["about"][0]]).strip_edges(), ("%s\n\n%s" % [line[1], it["about"][1]]).strip_edges()]
-		if it["done"] and not bool(r.get("gold", false)):
+		if it["done"] and not bool(r.get("gold", false)) and not (it["buttons"] as Array).is_empty():  # "call whenever you like" needs a button
 			it["about"] = [("%s\n\n%s" % [it["about"][0], words("arc_again")[0]]).strip_edges(),
 					("%s\n\n%s" % [it["about"][1], words("arc_again")[1]]).strip_edges()]
 		out.append(it)

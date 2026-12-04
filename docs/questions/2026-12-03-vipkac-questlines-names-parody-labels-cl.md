@@ -1,0 +1,2 @@
+section: Waiting
+- **2026-12-03 · gameplay · Vipkac questlines: names, parody labels, clocks and pay (defaults built)** — Ported from the unmerged 2026-11-11 build (docs/design/vipkac.md): Klaudia, Pani Bożena, Fabian, Pani Wiesia, Pan Gienek and Julka; the parody labels PRADAWNA, BALANSIAGA and KOLEJKUJ; the clocks 420 s and 330 s and the pay are the old guesses. Default: built as designed, to tune after a playtest (Autopilot rows). Portraits for the two callers are not made yet (the initial on a disc shows).

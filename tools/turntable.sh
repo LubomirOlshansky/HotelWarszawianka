@@ -77,7 +77,8 @@ guard() { local secs=$1; shift; perl -e 'alarm shift; exec @ARGV or die "cannot 
 
 t0=$EPOCHREALTIME
 # 1. the cameras
-guard 120 $GODOT --headless --path $GAME --script res://tools/site_cams.gd -- --site=$key --tile=$tile > $out/site_cams.log 2>&1
+guard 120 $GODOT --headless --path $GAME --script res://tools/site_cams.gd --quit-after 3600 \
+	-- --nosave --site=$key --tile=$tile $extra > $out/site_cams.log 2>&1
 cams_all=$(sed -n 's/^cams: //p' $out/site_cams.log)
 lift=$(sed -n 's/^lift: //p' $out/site_cams.log)
 if [[ -z $cams_all || -z $lift ]]; then
@@ -147,7 +148,8 @@ for look in $looks; do
 	fi
 done
 sheet=$out/${key}_turntable.png
-guard 120 $GODOT --headless --path $GAME --script res://tools/shot_sheet.gd -- --out=$sheet --cols=8 $files > $out/shot_sheet.log 2>&1
+guard 120 $GODOT --headless --path $GAME --script res://tools/shot_sheet.gd --quit-after 3600 \
+	-- --out=$sheet --cols=8 $files > $out/shot_sheet.log 2>&1
 grep -E '^shot_sheet: (missing|none)' $out/shot_sheet.log
 dark=0
 for f in $files; do [[ -f $f ]] || dark=$(( dark + 1 )); done

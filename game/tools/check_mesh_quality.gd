@@ -32,8 +32,11 @@ const Fakes := preload("res://tools/fakes.gd")
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
+	"zaglebie_row": 850,
+	"nowolipie17b": 2250,
 	"bruhl_dig": 3000,  # 2026-12-03: the June 2026 archaeology of Pałac Brühla (Codex, measured 2995)
 	"palac_saski": 8000,  # 2026-12-03 reel era 1930/2030 only (--era=): the Saxon Palace whole (measured 7852)
+	"poniatowski_1930": 2500,  # 2026-12-03 reel era 1930 only (--era=): equestrian bronze and granite pedestal
 	"palac_bruhla": 6000,  # 2026-12-03 reel era only: Pałac Brühla (measured 3510)
 	"krolewska_1930": 3000,  # 2026-12-03 reel era only: pre-war Królewska houses and Kronenberg (measured 2728)
 	"plac_north_1930": 3000,  # 2026-12-03 reel era only: pre-war north edge (measured 2010)
@@ -267,6 +270,7 @@ const BUDGET := {
 	"cyfryzacja": 3000,  # Row 45 L2 cap in docs/landmarks/specs/min_cyfryzacji.md.
 	"klif": 2900,
 	"feniks": 2250,
+	"kemal": 2700,
 	"prosta_office": 3000,
 	"zegar": 1650,
 	"sanepid": 1550,
@@ -289,6 +293,13 @@ const BUDGET := {
 	"pod_gryfami": 1900,
 	"indigo": 1950,
 	"brzozowski": 1450,
+	"metropoint": 2200,
+	"pauza_ochota": 2450,
+	"polityka_bldg": 1600,
+	"znp": 2150,
+	"carpathia": 1500,
+	"bfg": 1900,
+	"dsp": 2100,
 	"rez_symfonia": 2900,
 	"symfonia": 1300,
 	"stacja_dializ": 1450,
