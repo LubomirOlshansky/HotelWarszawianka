@@ -3654,6 +3654,10 @@ func _lid_point(o: Vector2, u: Vector2, n: Vector2, al: float, lat: float, left:
 	var to_right := lat + right
 	var edge := o + u * al + n * ((left + 0.3) if to_left < to_right else -(right + 0.3))
 	h = lerpf(maxf(terrain_height(edge.x, edge.y), mouth), h, smoothstep(0.0, LID_BLEND, minf(to_left, to_right)))
+	# Never under the drawn ground at the point itself: the blend aims at the ground past the edge,
+	# and where the ground rises towards the edge (the Kopernik tunnel's mouths on Wybrzeże
+	# Kościuszkowskie) the lid sank up to 0.19 m under the grass it meets (check_drape).
+	h = maxf(h, _drawn_height(p.x, p.y))
 	return Vector3(p.x, h - LID_UNDER, p.y)
 
 
