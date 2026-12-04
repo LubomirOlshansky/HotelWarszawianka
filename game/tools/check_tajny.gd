@@ -602,6 +602,20 @@ func _settlement() -> void:
 	_expect(not Tajny.resumes(int(w.intro[Tajny.STAGE_KEY])) and not Tajny.is_due(w), "a launch after closing on CO DALEJ: nothing to resume or replay")
 	t._card_pressed(0)
 	_expect(w.zl == Tajny.PAY, "the tap pays nothing more (%d zł)" % w.zl)
+	# SaveWallet.pay saves at once; the real wallet.gd `pay` must too, or the one-save settle above
+	# proves nothing for the game.
+	var wsrc := FileAccess.get_file_as_string("res://scripts/wallet.gd")
+	var at := wsrc.find("\nfunc pay(")
+	var body := wsrc.substr(at, wsrc.find("\nfunc ", at + 1) - at) if at >= 0 else ""
+	_expect(body.contains("\tsave()"), "wallet.gd pay() saves in the same call (the settle-then-pay write relies on it)")
+	# A later write after DONE (stray checkpoint, grade, winner) still reads as done, whatever they hold.
+	t.cp = Tajny.Cp.TASTED
+	t.grade = 9.9
+	t.won = true
+	t._save(t.saved)
+	w.intro[Tajny.CP_KEY] = Tajny.Cp.RACED
+	_expect(int(w.intro[Tajny.STAGE_KEY]) == Tajny.Saved.DONE and not Tajny.is_due(w) and not Tajny.resumes(int(w.intro[Tajny.STAGE_KEY]))
+			and StoryArc.is_done("tajny", w.intro, w.jobs), "a DONE save with stray CP/GRADE/WON keys is still done: no resume, no replay, STORY done")
 	t.queue_free()
 	# Raced last session: the resume opens SZYBA straight away (not the Palm drive again).
 	var r := SaveWallet.new()
