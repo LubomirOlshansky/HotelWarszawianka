@@ -1071,7 +1071,7 @@ func _after_finished(r: Dictionary) -> void:
 		lines.append(Lang.pick(str(nw[0]), str(nw[1])))
 	lines.append_array(_new_skins(before))
 	race_view.slip = {"title": "ah_slip", "rows": rows, "total": zl, "lines": lines, "record": head}
-	print("chairs: after hours: league %s, best lap %s (was %s), medal %d (had %d), paid %d zł + %d respect, ghost %d bytes" % [
+	print("chairs: after hours: league %s, best lap %s (was %s), medal %d (had %d), paid %d zl + %d respect, ghost %d bytes" % [
 			_picked, "%.2f" % lap if lap < INF else "-", "%.2f" % prev if prev >= 0.0 else "-", got, had, zl, respect, g.size()])
 
 
