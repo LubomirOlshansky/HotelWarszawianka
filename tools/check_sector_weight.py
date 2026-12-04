@@ -31,6 +31,11 @@ marking meshes (PR #1289).
 The Brühl palace dig on Plac Piłsudskiego (bruhl_dig, 2918 triangles) joins the sector's
 landmark mesh, and the square's granite lawn edge adds 40 triangles to the masts.
 
+2026-12-04: recorded s_-3_3 at 40 nodes (up from 36; pieces and bytes within the record). The low
+walls (tools/object_types.py v7, PR #1302) class two of its lines S, a plaster wall at (-1274, 1728)
+and a tram railing at (-1296, 1621): a wall the game can break is built as its own breakable body,
+not inside the sector's static collider (city_barriers.gd SOFT_CLASSES). Measured by CI's prebuilt bake.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record
