@@ -124,6 +124,38 @@ func _check_quiet_driving() -> void:
 	b.queue_free()
 
 
+## Astra critique #20 (2026-12-04; GDD §7 "✕ asks once"): one tap on the status line's ✕ dropped the
+## run at once. Now the first tap only arms it (and says so); the second within ABORT_CONFIRM_S
+## drops; an armed ✕ left alone, or a status line that closed, goes back to plain.
+func _check_abort_asks_once() -> void:
+	var hud: CanvasLayer = Hud.new()
+	root.add_child(hud)
+	var drops: Array[int] = [0]
+	hud.abort_pressed.connect(func() -> void: drops[0] += 1)
+	var chip := hud._status.find_child("abort", true, false) as Button
+	if chip == null:
+		problems.append("#20: the status line has no ✕ named abort")
+	else:
+		chip.pressed.emit()
+		if drops[0] != 0:
+			problems.append("#20: one tap on the status ✕ dropped the run")
+		if not hud.abort_armed() or hud._toast.text == "":
+			problems.append("#20: the first tap on the ✕ did not arm it and say so (armed %s, toast '%s')" % [hud.abort_armed(), hud._toast.text])
+		chip.pressed.emit()
+		if drops[0] != 1:
+			problems.append("#20: the second tap on the ✕ did not drop the run (%d drops)" % drops[0])
+		chip.pressed.emit()
+		hud._frame(hud.ABORT_CONFIRM_S + 0.1)
+		chip.pressed.emit()
+		if drops[0] != 1 or not hud.abort_armed():
+			problems.append("#20: a tap after the ✕ waited out its %.0f s dropped the run (%d drops)" % [hud.ABORT_CONFIRM_S, drops[0]])
+		hud.hide_status()
+		chip.pressed.emit()
+		if drops[0] != 1:
+			problems.append("#20: a ✕ armed for one run dropped the next (%d drops)" % drops[0])
+	hud.queue_free()
+
+
 ## F 2026-11-11: a quest or police line from a person carries their face (the portrait, else the
 ## initial), a column on the bubble's left; ambient chatter and a non-person ("Nawigacja") don't.
 func _check_faces() -> void:
@@ -243,6 +275,7 @@ func _run() -> void:
 	_check_offers_wait()
 	_check_toast_language()
 	_check_faces()
+	_check_abort_asks_once()
 	for w in _waits:
 		print("  waits for room: %s" % w)
 	# The x1.25 pass is a gate (2026-11-02): a panel that must show and has no room at the larger
