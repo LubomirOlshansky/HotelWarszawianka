@@ -419,6 +419,33 @@ func _tail_benches() -> void:
 	count += 2
 
 
+
+## The evening crowd's places (Crowds' `fontann` site; the people are Crowds'): standing on the
+## amphitheatre's bands and round the head's rim, facing the jets, and sitting on the tail's bench
+## facing the pool. Each entry is [where, the way they face, height of the feet or seat over the
+## ground, sitting]. Seeded, so the same people stand in the same places every evening.
+static func crowd_plan() -> Array:
+	var out: Array = []
+	var i := 0
+	for k in AMPHI_N:
+		var r := AMPHI_R0 + k * AMPHI_STEP
+		var n := int((AMPHI_A1 - AMPHI_A0) * r / 1.6)
+		for j in n:
+			var a := lerpf(AMPHI_A0, AMPHI_A1, (j + 0.5 + 0.3 * (randf_seeded(i) - 0.5)) / n)
+			var p := HEAD + Vector2(cos(a), sin(a)) * (r + 0.4 * (randf_seeded(i + 7) - 0.5))
+			out.append([p, (HEAD - p).normalized(), 0.0, false])
+			i += 1
+	var outs := _outward(POOL)
+	for k in POOL.size():
+		if POOL[k].distance_to(HEAD) < 18.0:
+			var p: Vector2 = POOL[k] + outs[k].normalized() * 2.2
+			out.append([p, -outs[k].normalized(), 0.0, false])
+	for k in range(TAIL_BENCH[0], TAIL_BENCH[1], 2):
+		var q := k % POOL.size()
+		var p: Vector2 = POOL[q] + outs[q] * 3.2 + outs[q].normalized() * 0.05
+		out.append([p, -outs[q].normalized(), BENCH_SEAT_P[1].y, true])
+	return out
+
 ## A profile swept along open polyline `line` (no LED, no ends): `side` the colour of the faces,
 ## `top` of the flat ones.
 func _sweep(line: Array[Vector2], profile: Array[Vector2], _closed: bool, side: Color, top: Color) -> void:
