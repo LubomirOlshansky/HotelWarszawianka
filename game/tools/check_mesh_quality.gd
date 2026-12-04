@@ -589,6 +589,11 @@ const BUDGET := {
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
 	"kit_sampler": 5600,  # the facade kit's test building, not a city site: 4585 measured with the 14 lean parts II of 2026-11-28 (was 4400 for the first lean block, 2985 before it)
+	"mik": 1550,
+	"kamienica_osnosa": 2150,
+	"strzelnica_legia": 205,
+	"wiselka": 850,
+	"bursa_salezjanska": 2420,
 }
 ## Known defects per site: {"zfight": n, "degenerate": n, "badnormal": n, "float": n}.
 ## Towarowa 22's drone taxi hovers 7 m over its pad by design (the "Warsaw of the future").

@@ -162,6 +162,8 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## the cloud: before on main's map and scripts (47675 before PT-78, TOTAL_TYPED 47430), after on a fresh
 ## bake of the branch merged with main (PT-78's +74 in both).
 ## Both together after the merge: measured 46388 on the runtime path of the branch merged with main after #1297, main 46796 measured the same way: the low walls take -408 on today's main (-416 on the older main).
+## 2026-12-04 (rows 96, 97, 98: +0): these five models replace walls outside the sampled sectors.
+## Rows 87–95 (#1357) are part of then-main; then-main after #1302 is 46388, so 46388 + 0 = 46388.
 const TOTAL := 46388
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face

@@ -3988,3 +3988,198 @@ func _bibl_krasinskich_attic(w: float, centre: float) -> void:
 					_kquad(u, u + pixel, top - (last + 1) * pixel, top - start * pixel, 0.25, relief)
 					start = row
 				last = row
+
+
+# --- Bursa Salezjańska (docs/landmarks/specs/bursa_salezjanska.md) ---------------------------
+
+const BURSA_ORIGIN := Vector2(-126.8, -874.6)
+const BURSA_AXIS := Vector2(0.8903, -0.4554)
+const BURSA_WALL := Color("#d7ccba")
+const BURSA_IRON := Color("#535049")
+const BURSA_FRAME := Color("#f9f6ee")
+const BURSA_GLASS := Color("#53616b")
+const BURSA_ROOF := Color("#606474")
+const BURSA_TERRACE := Color("#555864")
+const BURSA_COVER := Color("#969fa3")
+const BURSA_COPING := Color("#dbd8d0")
+
+
+func _find_bursa_salezjanska() -> void:
+	var outline := _landmark("Bursa Salezjańska dla Młodzieży Męskiej imienia Księdza Siemca")
+	if outline.size() >= 3:
+		# The neighbouring gatehouse at No. 4 has its own OSM outline and LoD2 run.
+		_add_site("bursa_salezjanska", [outline])
+
+
+func _build_bursa_salezjanska(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(BURSA_ORIGIN, BURSA_ORIGIN + BURSA_AXIS)
+	var base := _g - 0.8
+	var terrace_y := _g + 10.8
+	var upper_y := _g + 14.5
+	var footprint := _lrect(Rect2(0.0, -29.7, 36.2, 30.1))
+	var court := _lrect(Rect2(8.7, -21.3, 13.9, 15.1))
+	var terrace := _lrect(Rect2(0.0, -6.2, 36.2, 6.6))
+	var upper := _lpoly([[0.0, -29.7], [36.2, -29.7], [36.2, -6.2], [22.6, -6.2],
+			[22.6, -21.3], [8.7, -21.3], [8.7, -6.2], [0.0, -6.2]])
+	_prism(footprint, base, terrace_y, BURSA_WALL, Color.TRANSPARENT)
+	var court_wall := Color("#d5c2a9")
+	for i in court.size():
+		var a := court[i]
+		var b := court[(i + 1) % court.size()]
+		_wall(a, b, base, terrace_y, -_out(court, a, b), court_wall)
+	_cap(court, _g + 0.04, Color("#57534e"))
+	_cap(terrace, terrace_y, BURSA_TERRACE)
+	_prism(upper, terrace_y, upper_y, BURSA_WALL, BURSA_ROOF)
+	_parapet(upper, upper_y, 0.22, BURSA_COPING)
+	_strip(_ring_out(upper, -0.38), upper, upper_y + 0.22, BURSA_COPING)
+
+	# The low cover stops well below the upper ranges, leaving the front half of the court open.
+	_lbox(15.55, -17.7, 5.85, 3.25, _g, _g + 2.65, court_wall, M_STONE, BURSA_COVER)
+	_gable(9.7, 21.4, -17.7, 3.25, _g + 2.65, 0.32, court_wall, BURSA_COVER)
+	var west_cover := _lrect(Rect2(-2.4, -16.5, 2.4, 5.6))
+	_prism(west_cover, base, _g + 2.45, BURSA_COVER.darkened(0.20), BURSA_COVER)
+
+	_lbox(8.2, -25.0, 2.0, 1.75, upper_y, upper_y + 2.05, BURSA_WALL, M_STONE,
+			BURSA_ROOF.darkened(0.22))
+	var vent := Color("#b5b1a8")
+	for at: Vector2 in [Vector2(3.3, -22.3), Vector2(5.4, -15.7), Vector2(3.9, -8.4),
+			Vector2(13.3, -24.5), Vector2(18.8, -25.4), Vector2(21.7, -27.3),
+			Vector2(26.2, -22.9), Vector2(32.5, -21.2), Vector2(35.0, -11.9),
+			Vector2(34.8, -7.6)]:
+		_lbox(at.x, at.y, 0.34, 0.42, upper_y, upper_y + 0.50, vent)
+	# The east wing carries larger twin vent banks among the small stacks.
+	_lbox(29.8, -18.8, 0.64, 1.02, upper_y, upper_y + 0.78, vent)
+	_lbox(30.5, -15.6, 0.52, 0.83, upper_y, upper_y + 0.64, vent)
+	# Two small aerial arrays sit on the roof house and the outer east wing.
+	var keep_roof := _no_roof
+	_no_roof = true
+	for mast: Vector3 in [Vector3(8.2, upper_y + 2.05, -25.0), Vector3(32.5, upper_y + 0.50, -21.2)]:
+		_lbox(mast.x, mast.z, 0.11, 0.11, mast.y, mast.y + 1.95, BURSA_IRON)
+		_lbox(mast.x, mast.z, 0.29, 0.08, mast.y + 1.56, mast.y + 1.66, BURSA_IRON)
+		for u: float in [mast.x - 0.23, mast.x + 0.23]:
+			_lbox(u, mast.z, 0.08, 0.10, mast.y + 1.34, mast.y + 2.16, BURSA_COPING)
+	_no_roof = keep_roof
+	_collide(footprint)
+	_collide(west_cover)
+	_bursa_facades(footprint, court, upper, terrace_y, upper_y)
+
+
+func _bursa_facades(footprint: PackedVector2Array, court: PackedVector2Array,
+		upper: PackedVector2Array, terrace_y: float, upper_y: float) -> void:
+	var g := _g
+	var lower_rows := [g + 4.18, g + 7.58]
+	var rhythms := [
+		[0.9, 1, 1, 1, 1, -0.65, 1, 1, 1, 1, 1, 1, 1, 1, 1.10],
+		[0.85, 1, -0.5, 1, 1, 1, 1, 1, 1, 1],
+		[1.10, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.95],
+		[1.0, 1, 1, 1, 1, 1, 1, 1, 1, -0.9, 1.35],
+	]
+	for edge in footprint.size():
+		var a := footprint[edge]
+		var b := footprint[(edge + 1) % footprint.size()]
+		var width := kit_front_out(a, b, _out(footprint, a, b))
+		var bays := kit_rhythm(0.40, width - 0.40, rhythms[edge])
+		var street := edge == 0 or edge == 2
+		var bars := Bars.CROSS if street else (Bars.NONE if edge == 1 else Bars.MULLION)
+		kit_night("flats_warm")
+		kit_flat(0.0)  # Each dorm room follows its own hour rank.
+		kit_casements(bays, lower_rows, 1.80, 0.64, BURSA_FRAME, BURSA_GLASS, bars, street)
+		if edge == 2:
+			_bursa_wislana(width)
+		else:
+			# The full fourth row on Gęsta continues along the returns until the terrace step.
+			var high_bays := bays.filter(func(u: float) -> bool:
+				return edge == 0 or (u > 7.30 if edge == 1 else u < width - 7.30))
+			kit_casements(high_bays, [g + 11.27], 1.82, 0.61, BURSA_FRAME, BURSA_GLASS, bars, street)
+			if not street:
+				kit_face(0.035)  # The framed ground panes sit beyond the plane of the plaster joints.
+			for u: float in bays:
+				if edge == 0:
+					_bursa_grille(u, g + 0.97, 1.78, 0.61)
+				else:
+					kit_lesenes(u - 0.58, u + 0.58, g + 0.92, g + 2.67, 1, BURSA_FRAME, 1.16)
+					kit_panes([u], [g + 0.97], 1.05, 1.65, BURSA_GLASS, 0.055, false)
+			kit_face(0.0)
+			var shade_from := 6.75 if edge == 1 else 0.16
+			var shade_to := width - 6.75 if edge == 3 else width - 0.16
+			kit_shade(shade_from, shade_to, upper_y - 0.08, 0.09, BURSA_WALL)
+			kit_shade(0.12, width - 0.12, g + 3.52, 0.10, BURSA_WALL)
+			kit_joints(0.15, width - 0.15, g + 0.40, g + 3.42, width, 0.55, BURSA_WALL.lightened(0.15))
+		if edge == 2:
+			_bursa_terrace_guard(0.18, width - 0.18, terrace_y, 52)
+		elif edge == 1:
+			_bursa_terrace_guard(0.10, 6.50, terrace_y, 10)
+		elif edge == 3:
+			_bursa_terrace_guard(width - 6.50, width - 0.10, terrace_y, 10)
+
+	for edge in court.size():
+		var a := court[edge]
+		var b := court[(edge + 1) % court.size()]
+		var width := kit_front_out(a, b, -_out(court, a, b))
+		kit_night("flats_warm")
+		kit_flat(0.0)
+		var columns := _spread(0.6, width - 0.6, 6 if edge == 0 else 5)
+		var rows := lower_rows if edge == 2 else lower_rows + [g + 11.27]
+		if edge == 0:
+			# The inner Gęsta stair's west landing is visible from the terraces and the air.
+			var stair_u: float = columns.pop_front()
+			for y: float in rows:
+				kit_lesenes(stair_u - 0.50, stair_u + 0.50, y, y + 1.20, 1, BURSA_FRAME, 1.0)
+				kit_crown_band(y + 0.09, y + 1.11, Color("#93724e"), stair_u - 0.35, stair_u + 0.35)
+		kit_panes(columns, rows, 1.05, 1.48, BURSA_GLASS)
+
+	# Three door-height openings on the west wing end and a narrower one on the east.
+	for edge: int in [2, 6]:
+		var a := upper[edge]
+		var b := upper[(edge + 1) % upper.size()]
+		var width := kit_front_out(a, b, _out(upper, a, b))
+		kit_night("flats_warm")
+		var bays := kit_rhythm(0.6, width - 0.6, [1, 1, 1] if edge == 6 else [-1.15, 0.80, -1.10])
+		kit_casements(bays, [g + 11.23], 1.73, 0.51, BURSA_FRAME, BURSA_GLASS, Bars.MULLION, false)
+
+
+func _bursa_wislana(width: float) -> void:
+	var g := _g
+	var gate := 10.45
+	var wicket := 7.04
+	kit_shade(0.14, width - 0.14, g + 10.74, 0.12, BURSA_WALL)
+	kit_shade(0.14, width - 0.14, g + 3.51, 0.10, BURSA_WALL)
+	for u: float in [2.14, 4.63]:
+		_bursa_grille(u, g + 0.96, 1.92, 0.66)
+	for u: float in [14.25, 16.72, 32.86]:
+		_bursa_grille(u, g + 1.58, 0.79, 0.34)
+	for u: float in kit_rhythm(19.95, 30.43, [1, 1, 1, 1, 1, 1, 1]):
+		_bursa_grille(u, g + 0.97, 1.53, 0.48)
+	for span: Vector2 in [Vector2(0.16, 6.26), Vector2(7.80, 8.61), Vector2(12.27, width - 0.16)]:
+		kit_joints(span.x, span.y, g + 0.40, g + 3.41, width, 0.57, BURSA_WALL.lightened(0.15))
+	kit_gateway(wicket, g + 0.06, 2.65, 0.47, BURSA_WALL.darkened(0.07), false)
+	kit_gateway(gate, g + 0.06, 2.95, 1.42, BURSA_WALL.darkened(0.09), false)
+	kit_face(0.082)
+	kit_lesenes(gate - 1.27, gate + 1.27, g + 0.09, g + 2.65, 1, Color("#614638"), 2.54)
+	kit_face(0.113)
+	kit_shade(gate - 1.26, gate + 1.26, g + 2.30, 0.09, Color("#614638"))
+	kit_face(0.15)
+	kit_lobby(gate + 0.14, gate + 0.82, 1.91, Color("#a69172"))
+	kit_face(0.0)
+
+
+func _bursa_grille(u: float, y: float, h: float, half_width: float) -> void:
+	kit_panes([u], [y], half_width * 2.0, h, BURSA_GLASS.darkened(0.23), 0.055, false)
+	kit_face(0.069)
+	kit_lesenes(u - half_width - 0.05, u + half_width + 0.05, y - 0.11, y + h + 0.11, 4, BURSA_IRON, 0.085)
+	kit_face(0.101)
+	kit_shade(u - half_width - 0.05, u + half_width + 0.05, y + h, 0.085, BURSA_IRON)
+	kit_shade(u - half_width - 0.05, u + half_width + 0.05, y + 0.06, 0.085, BURSA_IRON)
+	kit_face(0.0)
+
+
+## The historic guard is open ironwork along the three exposed edges of the terrace.
+func _bursa_terrace_guard(from: float, to: float, y: float, posts: int) -> void:
+	kit_face(-0.08)
+	kit_lesenes(from, to, y - 0.05, y + 0.95, posts, BURSA_IRON, 0.085)
+	kit_face(-0.04)
+	kit_shade(from, to, y + 0.97, 0.085, BURSA_IRON)
+	kit_shade(from, to, y + 0.20, 0.075, BURSA_IRON)
+	kit_face(0.0)

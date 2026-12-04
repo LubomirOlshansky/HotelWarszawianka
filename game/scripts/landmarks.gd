@@ -269,6 +269,12 @@ const INFO := {
 	"legia": ["Stadion Leguminy",
 			"Stadion przy Łazienkowskiej, dom stołecznych legionistów od 1930 roku, przebudowany w 2010. Biało-czerwono-zielone trybuny pod białym dachem.",
 			"The ground on Łazienkowska, home of the capital's legionnaires since 1930, rebuilt in 2010. White, red and green stands under a white roof."],
+	"strzelnica_legia": ["Klub Leguminy",
+			"Niska hala przy Czerniakowskiej z płytkim dachem.",
+			"A low sports hall with a shallow roof on Czerniakowska."],
+	"wiselka": ["Wisełka",
+			"Hostel pod wiaduktem Trasy Łazienkowskiej.",
+			"A hostel below the Łazienkowska interchange."],
 	"centralna": ["Warszawa Centralna",
 			"Dworzec otwarty w 1975 roku: szklana hala pod płaskim, wysuniętym dachem na paraboloidach hiperbolicznych.",
 			"The main station, opened in 1975: a glass hall under a flat overhanging roof on hyperbolic paraboloid shells."],
@@ -947,6 +953,12 @@ const INFO := {
 	"grzybowska_park": ["Grzybowska Park",
 			"Szklany łuk i kamienne skrzydło przy Grzybowskiej 5A.",
 			"A sweep of glass and a stone wing at Grzybowska 5A."],
+	"mik": ["Mazowiecki Instytut Kultury",
+			"Dawny szpital przy Elektoralnej z portykiem i salą na tyłach.",
+			"The former hospital on Elektoralna with a portico and rear hall."],
+	"kamienica_osnosa": ["Kamienica Lejba Osnosa",
+			"Kamienica przy Twardej 28 z zaokrąglonym narożnikiem.",
+			"The tenement at Twarda 28 with a rounded corner."],
 	"min_nauki": ["Ministerstwo Nauki i Szkolnictwa Wyższego",
 			"Gmach przy Wspólnej z wejściem od strony Hożej.",
 			"The science ministry on Wspólna, with its entrance on Hoża."],
@@ -1100,6 +1112,9 @@ const INFO := {
 	"carpathia": ["Carpathia Office House",
 			"Na rogu Zajęczej i Topiel jasny kamień otacza szklany hol.",
 			"Pale stone frames a two-storey glass lobby on Zajęcza and Topiel."],
+	"bursa_salezjanska": ["Bursa Salezjańska",
+			"Bursa przy Wiślanej 6, w dawnej szkole drukarskiej.",
+			"A student residence in the former printing school at Wiślana 6."],
 	"hortus": ["Hortus",
 			"Biura i kamienica wokół ogrodu, tam gdzie stała fabryka cukierków. Hortus to po łacinie ogród.",
 			"Offices and a tenement-style block round a garden, where a sweet factory stood. Hortus is Latin for garden."],
@@ -1842,6 +1857,8 @@ func _find_sites() -> void:
 	_find_varso_place()
 	_find_stadium()
 	_find_legia()
+	_add_site("strzelnica_legia", [_landmark("Strzelnica Legia")])
+	_add_site("wiselka", [_landmark("Wisełka")])
 	_find_centralna()
 	_find_towers()
 	# Most Poniatowskiego's towers over the railway at Warszawa Powiśle (F, 2026-11-13).
@@ -2045,6 +2062,7 @@ func _find_sites() -> void:
 	# Row 82: the teachers’ union and Carpathia take over from the survey and OSM shells.
 	_find_znp()
 	_find_carpathia()
+	_find_bursa_salezjanska()
 	# Al. Jerozolimskie 57-63 (F's photos, 2026-11-15): Nowa Jerozolima's red tenement and the row beside it.
 	_find_jerozolimskie57()
 	# Plac Krasińskich (CITY_INVENTORY 22 and 79, 2026-11-02): the Uprising Monument and the palace.
@@ -2307,6 +2325,12 @@ func _find_sites() -> void:
 	var grzybowska_park := _landmark("Grzybowska Park")
 	if grzybowska_park.size() >= 3:
 		_add_site("grzybowska_park", [grzybowska_park])
+	_add_site("mik", [_landmark("Mazowiecki Instytut Kultury")])
+	var osnos := _landmark("Kamienica Lejba Osnosa")
+	if osnos.size() >= 3:
+		# The bent outline's vertex mean and the LoD2 run centre are in the open court.
+		_add_site("kamienica_osnosa", [osnos, _square(_centre(osnos), 0.5),
+				_square(Vector2(-1840.51, 75.96), 0.5)])
 	_find_min_nauki()
 	_find_kiersnowska()
 	# Row 78 whole buildings. The other WSA outline is by Jasna.
@@ -2435,6 +2459,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_stadium(s)
 			"legia":
 				_build_legia(s)
+			"strzelnica_legia":
+				_build_strzelnica_legia(s)
+			"wiselka":
+				_build_wiselka(s)
 			"centralna":
 				_build_centralna(s)
 			"poniatowski":
@@ -2601,6 +2629,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_znp(s)
 			"carpathia":
 				_build_carpathia(s)
+			"bursa_salezjanska":
+				_build_bursa_salezjanska(s)
 			"pomnik_powstania":
 				_build_pomnik_powstania(s)
 			"krasinski":
@@ -2793,6 +2823,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_saski_park(s)
 			"grzybowska_park":
 				_build_grzybowska_park(s)
+			"mik":
+				_build_mik(s)
+			"kamienica_osnosa":
+				_build_kamienica_osnosa(s)
 			"min_nauki":
 				_build_min_nauki(s)
 			"kiersnowska":
