@@ -987,6 +987,102 @@ carry her, 13.2's 20 % stays moved); B6 87 of 100; B7 gentle margin 3.03 s; B10 
 the race's balance and wait for F's session on items); the label-swap test and F's replayed inputs
 (critique-2 items 10 and 22); words in `dialogue.json` and the dressed markers (2c).
 
+### 13.8 What 2c built (2026-12-03, "the look and the words"; PHONE-CHECK 15zzchairs2c)
+
+PR 2c of critique-2's split: floor 45's look, the riders, the crowd, the words, the sounds and the card's
+final layout. **Not one line of `chair_sim.gd` changed** (critique-2 item 11): DG holds 2a's ETAT digest
+with items and hazards off and 2b's three digests with them on (`7|etat`, `21|gentle`, `404|zarzad`), all
+unchanged; the data the sim reads is untouched (Olek's chair colour, the `dress` list, `card` and the new
+`ui` labels are read by the view only).
+
+**The static layer (`chair_art.gd`, new).** Drawn once a race into the view's bake texture with
+pixel_kit.gd's pen and tokens (six new tokens, as 13.2 B allowed: CARPET, CARPET_L, BOTTLE, SKY_DAY,
+SKY_DUSK, SKY_NIGHT; no new shader). The bake covers the plate plus 8 m east and west and 3 m north (the
+camera now runs 3 m past the north edge, critique-2 item 12) and 2 m south: 1216 x 784 px of floor at zoom 16
+plus the atlas under it (1216 x 1034 in all, about 5 MB); 26 ms on the cloud box under xvfb (printed by
+`--chairs-log` as `chairs: bake`). Outside the glass: Wola from 180 m up, small flat roofs, courtyards, a
+street now and then, the haze by `ctx.hour` (day, dusk, night with lit windows). The window wall round the
+plate with mullions every 1.5 m. Navy carpet tiles (APRON and JEANS seams); the track CARPET_L (about 60 %
+lighter, critique-2 item 12 (a)) between 4 px grey partitions with a 1 px light edge on the track side;
+the chequered line; the pads on a dark plate. Then the track's `dress` list (critique-2 item 11: [kind, u,
+v, ...] in `chair_race.json`, drawn top to bottom): 12 trading desks in two rows between the window
+straight and the core (the front row faces us over monitor backs, the back row shows its screens), the
+lift core (roof panels, vents, the machine room with **45**; its south face, the one the camera sees, has
+the bank's mark between the two posters: a gold crisps bag with a bottle-green pretzel on BOTTLE with
+GOLDMEN SNACKS from `bank`, no blue, no serif box, the name nowhere else), the lift bank with two chrome
+doors and green 45s, two printers, a water cooler, ficuses and plants, the kitchen bay on pale tiles
+(counter, espresso machine, cups, fruit, fridge, the KAWA sign, five stools and a high table), the round
+cake table in the hairpin, three glass rooms (SALA PRAGA, SALA WOLA, SALA MOKOTÓW / PRAGA ROOM ... in
+English) with whiteboards, a sofa. The posters are the spec's: PRACUJ MĄDRZE / JEDŹ BOKIEM (WORK SMART /
+DRIVE SIDEWAYS) and BEZ KAWY / NIE MA KWARTAŁU (NO COFFEE, / NO QUARTER). The oval has no `dress`: the
+same carpet, track and city, no props.
+
+**The movers.** The atlas: six riders x 8 headings x 2 frames (legs tucked, legs out on the kick) of 20 x
+24 px (13.2 B said 16 x 20; 20 x 24 keeps the rider's head and the chair back apart), the player with a
+1 px white outline, the chevron over it; each rival's chair back in its colour with its tag (Olek's colour
+is now COBALT_L, not the pads' gold, critique-2 item 12 (b)); riders in white shirts with one mark each
+(Olek a red lanyard, Bożena a purple cardigan and a bun, Brajan a folder, Aga a headset, Marek a gold tie;
+yours an orange tie). The spin cycles the headings; castor spray over 20° of slip; a gold streak on a
+boost. The rhythm ring is drawn round your chair (critique-2 item 12 (d)) while you tap (1.5 s after the
+last tap): eight dots closing as the leg comes back, gold in the window. Items and hazards are sprites:
+in-trays (full, empty), the sticky-note patch, the wet-floor sign and the ficus (standing, down), the
+cake's three tiers, sheets of paper (flying in during the tell), the person with papers out of the lift,
+the envelope over a Reply All target, the item icons in the disc, the gold arrow. The empty item disc is a
+faint outline (a press there kicks). **The crowd:** the 21 seated coworkers of the dress (desks 12,
+kitchen 5, rooms 4) jump up for 1.2 s as the leader or the player passes within 8 m (again after 2.5 s,
+12 at once at most); the kitchen hangs its heads after the cake; every 6 s a bubble from `chair_crowd`
+over a coworker in view. A rival's `chair_pass` word over it when it passes you or you pass it (one every
+3 s at most); YOU LEAD! and a cheer when you take P1. **The first countdown** of a session opens on the
+whole floor for 0.8 s and closes in over 0.8 s (critique-2 item 12's picture); a rematch does not.
+**The HUD:** place and lap top left on a dark plate, the clock top centre, the evacuation-plan minimap
+(46 x 34 px, six dots) left of the ✕, the item disc, the big call under the clock on a dark band, the
+callout strip bottom centre (two rows of 26 at most, the line's colour on the first row).
+
+**Budget (C11, the dry pen, every stamp and sprite counted as one):** at most 57 a frame on the tour (the
+race at 22.4 s) and 46 on the oval, against 300; the card about 1,440 rects drawn once (twice: once more when
+AGAIN arms). Per frame the view draws the floor texture once and the movers; nothing allocated but the
+words' stamp textures (cached by the pen).
+
+**The words (dialogue.json, 33 lines).** `chair_grid` (one rival's line under the first countdown, the
+false start), `chair_race` (13.2 E's eleven with critique-2 item 21's two fixes, "16:55. IT DEPT DEPLOYS."
+and "SHE'S STILL FORTY.", plus `wet_floor`), `chair_crowd` (13.2 E's five plus one for the cake),
+`chair_pass` (13.2 E's five), `chair_result` (section 9's four, wrapped on the card). Brajan's lap-2 line
+shows only with Brajan just ahead of you (his blocking is not built). C9 checks both languages, the rows
+(two of 26 for the strip, one of 20 for the crowd and the passes), a glyph for every character, no
+unfilled token, the denylist and every tag the view asks for. `chair_guard` and `chair_invite` wait for
+PR 3 (the lift and the invite).
+
+**Sounds and haptics (13.2 F).** Existing shots and cues only: the kick `thump_soft` (1.15 in time), the
+wall `pong_rim`, the spin `scooter_clatter`, the pad `nitro_whoosh`, the espresso `nitro_whoosh` at 1.3,
+the tray `pong_cup`, Reply All the `ping` cue then `stamp`, notes `scribble` and their hit `pong_bounce` at
+0.7, Out of Office `watch_beep`, the lift `lift_ding` and `door_swish`, the paper `scribble` at 0.8, the
+cake `thump_hard` and `crowd_eee`, the lead and a win `crowd_cheer`, the last lap `cafe_bell`, the card
+`stamp`; cues `count`, `go`, `checkpoint` (a lap), `tick` (in time), `win`, `fail`. `Access.buzz` 12/0.3 in
+time and on a pickup, 25/0.6 a wall and an item hit, 40/1.0 a spin and the cake, 20/0.5 twice at the
+finish. A new `Sfx.DUCKS` row `chairs` (the pub's: radio -18 dB) while the race view is open.
+
+**The card (13.2 G; critique-2 items 13 and 14).** Your place large; the gap to the next chair, now
+measured: after your finish the race runs on undrawn (`run_on`, at most `card.run_on` 3 s) until the chair
+behind you is in, so `card_gap` reads real finish times; a winner whose runner-up is not in after 3 s
+gets the run-on plus its distance over its speed, shown with a "+". **GP** (new): within 0.2 s of the same
+race run to its end in 100 % of 40 ETAT races (largest miss 0.07 s; 2 winners' runners-up not in after
+3 s); the quick run in `verify.sh` takes 20 races (about 12 s on four threads), `-- --full` all the seeds. WHAT COST MOST, in seconds: a wall, an item hit or a hazard is measured from the speed lost until it
+is back (the missing share of the speed before it, summed, at most 1.5 s an episode), the rhythm and the
+start from B2's seconds kept in `card` (0.97 s a lap for 40 % of kicks out of time; the start 0, 0.2,
+0.45, 0.75 by grade); the largest shows (WALLS ×3: 1.9 S, KICKS OUT OF TIME 36%: 2.6 S, START: +0.5 S,
+INBOX ×1: 0.6 S) or A CLEAN RUN under 0.15 s. The three laps, the best gold; the `chair_result` line;
+BACK and AGAIN. AGAIN arms once every finger has lifted and 0.8 s have passed since the card drew,
+filling gold on the native layer while it arms (C11 checks a still-held KICK thumb neither starts nor
+arms it, and that it arms once they lift); BACK waits for the same. B10's AGAIN to GO is now 2.9 s
+(0.6 + 0.8 + 1.5). The `chairs: race` log line gains `gap=` and `cost=kind:seconds`.
+
+**Not built in 2c:** the record headline (`REKORD −%s S` needs saved records, PR 3, critique-2 item 17);
+the hazards' measured loss shows nowhere on the card (it is counted, the four lines of 13.2 G are shown);
+the soft tick when the leg is back (critique-2 item 12 (d): the ring shows it, a sound every stride while
+holding was noise); Brajan's cover and Marek's call (2b's list). Beehave and Dialogue Manager not used:
+no agent chooses between behaviours (the crowd is a timer), no conversation has replies (single lines from
+the JSON bags).
+
 ## 14. Open questions of the first spec (2026-11-30; the current list is 13.5)
 
 1. **Where the car stops at the Spire** is not measured (section 2). Default: the ring 25 m north of

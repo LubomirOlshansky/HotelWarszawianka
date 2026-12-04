@@ -79,6 +79,8 @@ jobs:
             python3 -I tools/check_spec.py
           fi
           python3 -I tools/changelog.py --check
+          python3 -I tools/pr_lists.py --check
+          python3 -I tools/pr_lists.py --selftest
 
   # The quick group in parts (tools/ci_tier.py QUICK_PARTS, split by measured seconds) since
   # 2026-12-01: in one job its 174 steps took 28-34 min, the second-longest wait of the full run.
