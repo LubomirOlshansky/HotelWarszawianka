@@ -141,6 +141,10 @@ const TOTAL := 47089
 ## to 27 landmark faces. The landmark guard moves two fence faces from soft to hard.
 ## The new totals are 47411 solid faces and 6313 soft faces on the fresh sector bake.
 const TOTAL := 47411
+## 2026-12-04 (row 83): BFG and DSP replace their old shells in (-2, 1) with their own car walls.
+## The DSP cut preserves the adjacent volumes on the shared LoD2 run. The new INFO cards also
+## enter the landmark guard. The six audit sectors count 47749 → 47678 on a fresh classic bake.
+const TOTAL := 47678
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The

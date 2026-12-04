@@ -291,6 +291,8 @@ const BUDGET := {
 	"metropoint": 2200,
 	"pauza_ochota": 2450,
 	"polityka_bldg": 1600,
+	"bfg": 1900,
+	"dsp": 2100,
 	"rez_symfonia": 2900,
 	"symfonia": 1300,
 	"stacja_dializ": 1450,

@@ -809,6 +809,12 @@ const INFO := {
 	"stratos": ["Stratos Office Center",
 			"Biurowiec z zaokrąglonym narożnikiem przy ulicy Skorupki.",
 			"An office building with a rounded corner on Skorupki."],
+	"bfg": ["Bankowy Fundusz Gwarancyjny",
+			"Kamienny biurowiec ze szklanym sklepieniem przy Skorupki 4.",
+			"A stone office with a glazed barrel roof at Skorupki 4."],
+	"dsp": ["Dom Spółdzielczości Pracy",
+			"Jasny gmach z ciemnym parterem przy Żurawiej 47.",
+			"A pale building with a dark base at Żurawia 47."],
 	"norway_house": ["Norway House",
 			"Kamienny biurowiec z zielonym przeszkleniem przy Lwowskiej.",
 			"A stone office building with green glazing on Lwowska."],
@@ -2135,6 +2141,7 @@ func _find_sites() -> void:
 	# Row 44 has cards. Its site indices must still match the picking IDs.
 	_find_okrzei44()
 	_find_south_centre_offices()
+	_find_skorupki_and_zurawia()
 	_find_nobu_and_sww()
 	_find_ibis_hotels()
 	var bagienski := _landmark("Kamienica Bagieńskiego")
@@ -2544,6 +2551,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_mokotowska_square(s)
 			"stratos":
 				_build_stratos(s)
+			"bfg":
+				_build_bfg(s)
+			"dsp":
+				_build_dsp(s)
 			"norway_house":
 				_build_norway_house(s)
 			"rpo":

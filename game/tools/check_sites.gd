@@ -69,6 +69,8 @@ const BUDGET := {
 		"metropoint": 2200,
 		"pauza_ochota": 2450,
 		"polityka_bldg": 1600,
+		"bfg": 1900,
+		"dsp": 2100,
 		"rez_symfonia": 2900,
 		"symfonia": 1300,
 		"stacja_dializ": 1450,
@@ -1000,6 +1002,36 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("row 76: neighbouring site %s is missing" % key)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_30620658", "pf_28126423"]):
 		problems.append("row 76: a superseded street block or photo front is still registered")
+	# Row 83: Skorupki's LoD2 run and its two OSM appendages are all part of the bank.
+	for at: Vector2 in [Vector2(-563.86, 943.87), Vector2(-577.93, 942.45), Vector2(-562.38, 928.98)]:
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != "bfg":
+			problems.append("bfg: the run or appendage at %s is not replaced" % at)
+	for at: Vector2 in [Vector2(-605.17, 956.97), Vector2(-536.41, 923.17), Vector2(-556.50, 969.23)]:
+		if marks.replaces(at):
+			problems.append("bfg: the neighbouring LoD2 run at %s would be dropped" % at)
+	# Żurawia's OSM shell is replaced. The LoD2 run also carries the taller southern
+	# building, so only the triangles within the DSP cut go below the ground.
+	var dsp_shell := Vector2(-863.18, 736.83)
+	if not marks.replaces(dsp_shell) or _host_at(marks, dsp_shell, {}).get("key") != "dsp":
+		problems.append("dsp: the OSM shell would stay")
+	var dsp_run := Vector2(-868.12, 737.86)
+	var dsp_neighbours := [Vector2(-869.0, 755.0), Vector2(-835.44, 725.82), Vector2(-850.49, 734.03)]
+	for at: Vector2 in [dsp_run] + dsp_neighbours:
+		if marks.replaces(at):
+			problems.append("dsp: the shared run or neighbour at %s would be dropped" % at)
+	var dsp_cut := false
+	for cut: Array in marks.lod2_tops:
+		var ring: PackedVector2Array = cut[0]
+		if not Geometry2D.is_point_in_polygon(dsp_run, ring):
+			continue
+		dsp_cut = Geometry2D.is_point_in_polygon(Vector2(-864.0, 720.0), ring) and float(cut[1]) < 0.0
+		for at: Vector2 in dsp_neighbours:
+			if Geometry2D.is_point_in_polygon(at, ring):
+				problems.append("dsp: the LoD2 cut reaches the neighbour at %s" % at)
+	if not dsp_cut:
+		problems.append("dsp: the shared LoD2 run keeps the old DSP mass")
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b1532"):
+		problems.append("dsp: the old photo front is still registered")
 	if dropped < 3 or kept < 3:
 		problems.append("the zone test found %d buildings to drop and %d to keep (map changed?)" % [dropped, kept])
 	print("check_sites: zones: %d buildings dropped under the sites, %d neighbours kept" % [dropped, kept])
@@ -1269,6 +1301,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_pauza_ochota(s)
 		"polityka_bldg":
 			marks._build_polityka_bldg(s)
+		"bfg":
+			marks._build_bfg(s)
+		"dsp":
+			marks._build_dsp(s)
 		"rez_symfonia":
 			marks._build_rez_symfonia(s)
 		"symfonia":
