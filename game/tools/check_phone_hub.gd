@@ -13,10 +13,15 @@ extends SceneTree
 ##   ŁUBER app. No script puts up an idle ŁUBER context button (show_pill owner "ride"), hud.gd's
 ##   PILL_RANK has no "ride", rides.gd has no request() nor its "Szukam kursu…" wait, and the ZADANIA
 ##   row "ask for a ride" opens the phone on ŁUBER (main.gd -> phone.gd `open_app`).
+## - TAKE really takes (Astra critique #1, 2026-12-04): phone.gd `_taken` closes the card, and closing
+##   forgets an offer not taken, so the ride offered and the food place pinned must be read first.
+##   Runs the real phone.gd and phone_hub.gd with a made-up main, HUD and rides.
 ##   godot --headless --path game --script res://tools/check_phone_hub.gd
 
 const Rules := preload("res://scripts/phone_rules.gd")
 const PhoneHub := preload("res://scripts/phone_hub.gd")
+const Phone := preload("res://scripts/phone.gd")
+const PauseReasons := preload("res://scripts/pause_reasons.gd")
 
 var _problems := 0
 var _got: Array = []
@@ -56,6 +61,7 @@ func _initialize() -> void:
 	_one_ride_door()
 	await process_frame  # the root takes the card into the tree on the first frame
 	await _view(m)
+	await _take_after_close()
 	if _problems == 0:
 		print("check_phone_hub: OK")
 		quit(0)
@@ -142,3 +148,50 @@ func _buttons(hub: Control, n: int, what: String) -> void:
 	_expect(buttons.size() == n, "%s: %d buttons, got %d" % [what, n, buttons.size()])
 	for b: Node in buttons:
 		_expect((b as Button).custom_minimum_size.y >= 44.0 * 3.0, "%s: %s under 44 pt" % [what, b.name])
+
+
+## A made-up script from source (the stubs below stand in for main.gd, hud.gd and rides.gd).
+func _stub(base: String, body: String) -> Object:
+	var g := GDScript.new()
+	g.source_code = "extends %s\n%s" % [base, body]
+	g.reload()
+	return g.new()
+
+
+## TAKE on a ŁUBER offer starts that ride, and TAKE on a GŁODNO offer pins that place, even though
+## the phone closes first (its `closed` clears what was on offer). The old order gave "busy" both times.
+func _take_after_close() -> void:
+	var main := _stub("Node", "var rides: Object\nvar _pause: RefCounted\nvar flying := false\nvar stories = null\nvar quest_pin := {}\nfunc _teleport_refusal() -> Array:\n\treturn []") as Node
+	var rides := _stub("RefCounted", "var peeked := {}\nvar taken := {}\nfunc take_peeked(offer: Dictionary = {}) -> bool:\n\tvar r := offer if not offer.is_empty() else peeked\n\tif r.is_empty():\n\t\treturn false\n\ttaken = r\n\tpeeked = {}\n\treturn true")
+	var hud := _stub("CanvasLayer", "var phone_hub: Control\nvar toasts := []\nfunc toast(a, b) -> void:\n\ttoasts.append(a)\nfunc call_showing() -> bool:\n\treturn false") as CanvasLayer
+	main.set("rides", rides)
+	main.set("_pause", PauseReasons.new(self))
+	root.add_child(main)
+	var hub := PhoneHub.new()
+	hub.pt = 3.0
+	hub.safe = Rect2(0, 0, 2532, 1170)
+	root.add_child(hub)
+	hud.set("phone_hub", hub)
+	var phone := Phone.new(main)
+	phone.hud = hud
+	hub.closed.connect(phone._closed)
+	# ŁUBER: the passenger looked at is the one who gets in.
+	hub.open(Rules.model({"can_ride": true, "busy": false, "jobs_done": 0}))
+	rides.set("peeked", {"n": 7, "name": "Ivan"})
+	phone._taken("luber")
+	_expect(int(rides.get("taken").get("n", -1)) == 7, "ŁUBER TAKE started no ride (the offer was wiped by the close)")
+	_expect((hud.get("toasts") as Array).is_empty(), "ŁUBER TAKE said busy: %s" % [hud.get("toasts")])
+	_expect(not hub.is_open() and (rides.get("peeked") as Dictionary).is_empty(), "the phone closes and nothing stays peeked")
+	# GŁODNO: the place on offer is pinned.
+	hub.open(Rules.model({"can_ride": true, "busy": false, "jobs_done": 0}))
+	phone._food = {"entry": {"id": "b", "pl": "Bliski Kebab"}}
+	phone._taken("glodno")
+	_expect(str((main.get("quest_pin") as Dictionary).get("id", "")) == "b", "GŁODNO TAKE pinned nothing (the offer was wiped by the close)")
+	_expect((hud.get("toasts") as Array).is_empty(), "GŁODNO TAKE said busy: %s" % [hud.get("toasts")])
+	# Nothing on offer still says busy.
+	hub.open(Rules.model({"can_ride": true, "busy": false, "jobs_done": 0}))
+	phone._taken("luber")
+	_expect((hud.get("toasts") as Array).size() == 1, "TAKE with nothing on offer did not say busy")
+	hub.queue_free()
+	main.queue_free()
+	await process_frame
