@@ -301,6 +301,7 @@ func _ready() -> void:
 
 ## A race: `seed_value` (0: a random one), a rematch's short countdown with `again`.
 func start(seed_value := 0, again := false) -> void:
+	Art.sheets_in()
 	if _layer == null:
 		_build()
 	_seed = seed_value if seed_value != 0 else randi() % 1000000 + 1
@@ -396,9 +397,9 @@ func leave() -> void:
 func _close() -> void:
 	Sfx.release("chairs")
 	inside = false
-	_layer.visible = false
 	set_process(false)
 	sim = null
+	_teardown()
 	_log("closed")
 	closed.emit()
 
@@ -424,6 +425,34 @@ func _w(key: String) -> String:
 
 
 # --- building -----------------------------------------------------------------------------------
+
+## The player left the floor: the view's viewports, the baked room and the art sheets go, so nothing of
+## the race stays resident in the city (the next start() builds and bakes again, ~10-15 ms).
+func _teardown() -> void:
+	if _layer == null:
+		return
+	var vp := get_viewport()
+	if vp != null and vp.size_changed.is_connected(_resize):
+		vp.size_changed.disconnect(_resize)
+	for n: Node in [_layer, _vp, _hvp, _bake_vp]:
+		if n != null:
+			n.queue_free()
+	_layer = null
+	_vp = null
+	_canvas = null
+	_tex = null
+	_hvp = null
+	_hud = null
+	_htex = null
+	_pad = null
+	_pen = null
+	_hpen = null
+	_bake_vp = null
+	_bake = null
+	_baked_for = ""
+	_art = Art.new()
+	Art.sheets_out()
+
 
 func _build() -> void:
 	_layer = CanvasLayer.new()
@@ -1336,6 +1365,8 @@ func _quit_c() -> Vector2:
 
 
 func _draw_pad() -> void:
+	if _pad == null:
+		return
 	var qc := _quit_c()
 	_pad.draw_circle(qc, 20.0 * pt, Color(0, 0, 0, 0.45))
 	var r := 7.0 * pt
@@ -1414,6 +1445,8 @@ func _spr(tex: Texture2D, spr: Array, at: Vector2, lift := 0.0, mod := Color.WHI
 
 ## The world canvas: the baked floor, the things on it, the crowd, the chairs by their feet.
 func _draw_scene() -> void:
+	if _pen == null:
+		return  # a redraw queued in the frame the view was torn down (_teardown)
 	var p := _pen
 	p.rects = 0
 	p.rect(0, 0, WW, WH, Kit.VOID)
@@ -1433,6 +1466,8 @@ func _draw_scene() -> void:
 
 ## The HUD canvas (transparent): the tags and words over the chairs, the HUD or the card.
 func _draw_hud_layer() -> void:
+	if _hpen == null:
+		return
 	var p := _hpen
 	p.rects = 0
 	if p.ci != null:

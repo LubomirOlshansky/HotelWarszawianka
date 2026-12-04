@@ -37,14 +37,49 @@ extends RefCounted
 const Kit := preload("res://scripts/pixel_kit.gd")
 const Sim := preload("res://scripts/chair_sim.gd")
 
-const RIDERS := preload("res://art/chair_race/riders.png")
-const FANS := preload("res://art/chair_race/fans.png")
-const PROPS := preload("res://art/chair_race/props.png")
-const FX := preload("res://art/chair_race/fx.png")
-const CARPET_TEX := preload("res://art/chair_race/carpet.png")
-const LANE_TEX := preload("res://art/chair_race/lane.png")
-const TILES_TEX := preload("res://art/chair_race/tiles.png")
-const ROOM_TEX := preload("res://art/chair_race/room.png")
+## The sheets (game/art/chair_race/): loaded when a race opens (`sheets_in`) and dropped when the player
+## leaves (`sheets_out`), never at launch, so the ~10 MiB of decoded pixels are not resident in the city
+## (audit of the look PR, 2026-12-04: main.gd's preload of chair_race.gd used to pull them in at start).
+const SHEET_DIR := "res://art/chair_race/"
+static var RIDERS: Texture2D
+static var FANS: Texture2D
+static var PROPS: Texture2D
+static var FX: Texture2D
+static var CARPET_TEX: Texture2D
+static var LANE_TEX: Texture2D
+static var TILES_TEX: Texture2D
+static var ROOM_TEX: Texture2D
+
+
+## Loads the race's sheets (a race is opening); a second call keeps what is in.
+static func sheets_in() -> void:
+	if RIDERS != null:
+		return
+	RIDERS = load(SHEET_DIR + "riders.png")
+	FANS = load(SHEET_DIR + "fans.png")
+	PROPS = load(SHEET_DIR + "props.png")
+	FX = load(SHEET_DIR + "fx.png")
+	CARPET_TEX = load(SHEET_DIR + "carpet.png")
+	LANE_TEX = load(SHEET_DIR + "lane.png")
+	TILES_TEX = load(SHEET_DIR + "tiles.png")
+	ROOM_TEX = load(SHEET_DIR + "room.png")
+
+
+## Drops the sheets (the player left the floor): the last reference goes and the textures are freed.
+static func sheets_out() -> void:
+	RIDERS = null
+	FANS = null
+	PROPS = null
+	FX = null
+	CARPET_TEX = null
+	LANE_TEX = null
+	TILES_TEX = null
+	ROOM_TEX = null
+
+
+## True while the sheets are loaded (check_chair_race: none at launch, none after the visit).
+static func sheets_loaded() -> bool:
+	return RIDERS != null
 const META := "res://data/chair_art.json"
 
 ## The projection: depth into the room per px across, height per px across (true 3/4 x 1.25).

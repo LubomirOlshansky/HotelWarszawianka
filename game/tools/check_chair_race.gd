@@ -1712,6 +1712,10 @@ func _c11() -> void:
 	# PR 2c: the words on (the strip, the crowd's bubble, the passes count in the budget).
 	var talk := Dialogue.new()
 	root.add_child(talk)
+	# Audit #1328: the art sheets (~10 MiB decoded) load when a race starts and go when it closes, so the
+	# city never holds them (chair_art.gd `sheets_in`/`sheets_out`).
+	if Art.sheets_loaded():
+		_fail("C11: the chair race's art sheets are loaded before any race started")
 	for track in Sim.TRACKS:
 		var v := Match.new()
 		root.add_child(v)
@@ -1777,6 +1781,8 @@ func _c11() -> void:
 		v.leave()
 		if v.inside or v.is_processing():
 			_fail("C11: the ✕ did not close the view")
+		if Art.sheets_loaded() or v._layer != null or v._bake_vp != null:
+			_fail("C11: the ✕ left the race's art sheets or viewports resident (audit #1328)")
 		v.queue_free()
 	talk.queue_free()
 	root.size = old
