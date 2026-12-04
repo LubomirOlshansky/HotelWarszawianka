@@ -310,6 +310,7 @@ const LM_BLOCKS := [
 	"238605131",  # Warszawa Wschodnia's suburban hall: the folded roof and service block
 	"25844884",  # Torwar II rink: the Torwar arena keeps blk_25844922
 	"28010955", "28010954", "44190667", "44190669",  # Aleje Jerozolimskie 57-63: the four houses, built whole
+	"1027411715", "32132422",  # Hoserów and Warsaw Corporate Centre, rebuilt whole
 	"1456269648", "1149651967",  # Prosta 28: the tower and its annex from the photos
 	"1186516012", "1186516013",  # Towarowa Towers (asbud): the quarter is rebuilt whole
 	"32129912",  # the blue glass tower on Plac Powstańców: its LoD2 mesh is open (see-through)
@@ -331,6 +332,7 @@ const LM_BLOCKS := [
 	"29042524",  # Pałacyk Dziewulskich: rebuilt whole in ujazdow.gd (`dziewulskich`)
 	"221947049",  # Pałac pod Karczochem: rebuilt whole in ujazdow.gd (`pod_karczochem`)
 	"2387794",  # Gmach Chemii PW: rebuilt whole in srodmiescie.gd (`gmach_chemii`)
+	"23486005",  # Gmach Fizyki PW: the whole model includes its roof and auditorium.
 	"6182253",  # Centrala NBP: replaced by the whole headquarters model
 	"29092778",  # Ambasada Węgier: rebuilt whole in ujazdow.gd (`ambasada_wegier`)
 	"29092777",  # Pałacyk Leszczyńskich: rebuilt whole in ujazdow.gd (`leszczynskich`)
