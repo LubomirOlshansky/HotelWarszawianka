@@ -174,8 +174,9 @@ RATCHETS = {
     "Polish literals outside sign scripts": (1125, "band"),  # 1,105 + 20 (TD-19: spoken lines go to dialogue.json)
     # TD-17 (architecture audit H1, 2026-11-30): 43 on 2026-11-12 (dictionaries only), 76 of that kind
     # on 38754de; with plain fields (`wallet.zl +=`, 25) and in-place calls (`.erase(`, 9): 110 on 54d0e72.
-    # A section with get/set/bump (wave 3) lowers it.
-    "wallet writes outside wallet.gd": (110, "exact"),
+    # A section with get/set/bump (wave 3) lowers it. 104 on 2026-12-04 (Astra S1 #3: tajny_klient.gd
+    # writes its run's keys in one merge).
+    "wallet writes outside wallet.gd": (104, "exact"),
     "wallet.gd public vars": (43, "exact"),  # top-level `var` without `_` (45 with _extra and _saved_frame)
 }
 
