@@ -31,9 +31,6 @@ const Fakes := preload("res://tools/fakes.gd")
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
-	"pw_elektroniki": 2990,
-	"itb": 1580,
-	"stolowka_pw": 770,
 	"nik": 5000,
 	"scena_relax": 600,
 	"smolna38": 2700,
@@ -267,8 +264,6 @@ const BUDGET := {
 	"kai": 1375,
 	"pod_strzelcem": 2980,
 	"instytut_pileckiego": 1300,
-	"tvp_powstancow": 2400,
-	"nsa": 3900,
 	"rez_symfonia": 2900,
 	"symfonia": 1300,
 	"stacja_dializ": 1450,
@@ -288,6 +283,11 @@ const BUDGET := {
 	"teppera_duckerta": 2175,
 	"villa_bogoria": 2300,
 	"bagienski": 2075,
+	"tvp_powstancow": 2400,
+	"nsa": 3900,
+	"pw_elektroniki": 2990,
+	"itb": 1580,
+	"stolowka_pw": 770,
 	"architektura": 2800,
 	"inz_srodowiska": 2400,
 	"krakowiacy": 1450,

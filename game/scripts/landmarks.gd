@@ -198,12 +198,6 @@ const TOWERS := [
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
 const INFO := {
-	"tvp_powstancow": ["Studio przy placu Powstańców",
-			"Dawny bank z zaokrąglonym narożnikiem, później studio telewizyjne.",
-			"A former bank with a rounded corner, later a television studio."],
-	"nsa": ["Naczelny Sąd Administracyjny",
-			"Dwa gmachy sądu po obu stronach ulicy Boduena.",
-			"Two court buildings stand on either side of Boduena Street."],
 	"kino_muranow": ["Kino Muranów",
 			"Kino studyjne z 1951 roku. Przed nim fontanna z puttami.",
 			"An arthouse cinema since 1951. A fountain with putti in front."],
@@ -311,6 +305,12 @@ const INFO := {
 	"gpxz": ["Generation Park X i Z",
 			"Dwa biurowce przy rondzie Daszyńskiego po bokach wieży Y.",
 			"Two office blocks by Rondo Daszyńskiego framing tower Y."],
+	"tvp_powstancow": ["Studio przy placu Powstańców",
+			"Dawny bank z zaokrąglonym narożnikiem, później studio telewizyjne.",
+			"A former bank with a rounded corner, later a television studio."],
+	"nsa": ["Naczelny Sąd Administracyjny",
+			"Dwa gmachy sądu po obu stronach ulicy Boduena.",
+			"Two court buildings stand on either side of Boduena Street."],
 	"powstancow_blue": ["Szklana wieża przy placu Powstańców",
 			"70 m niebieskiego szkła przy Hotelu Warszawa.",
 			"70 m of blue glass beside Hotel Warszawa."],
@@ -2021,13 +2021,13 @@ func _find_sites() -> void:
 	_find_south_centre_offices()
 	_find_nobu_and_sww()
 	_find_ibis_hotels()
-	_find_nowowiejska()
 	var bagienski := _landmark("Kamienica Bagieńskiego")
 	if bagienski.size() >= 3:
 		_add_site("bagienski", [bagienski])
 		sites[-1]["replaces_photo_front"] = "b12654"
 	_find_tvp_powstancow()
 	_find_nsa()
+	_find_nowowiejska()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2355,10 +2355,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_pod_strzelcem(s)
 			"instytut_pileckiego":
 				_build_instytut_pileckiego(s)
-			"tvp_powstancow":
-				_mark_zone({"box": s["box"], "zone": _build_tvp_powstancow(s)})
-			"nsa":
-				_build_nsa(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":
@@ -2379,6 +2375,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_villa_bogoria(s)
 			"bagienski":
 				_build_bagienski(s)
+			"tvp_powstancow":
+				_mark_zone({"box": s["box"], "zone": _build_tvp_powstancow(s)})
+			"nsa":
+				_build_nsa(s)
 			"atrium2":
 				_build_atrium2(s)
 			"mlt_west":
