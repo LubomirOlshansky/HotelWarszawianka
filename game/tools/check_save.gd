@@ -10,6 +10,9 @@ extends SceneTree
 ##   same record (and the v2 additions: districts, their jobs, the Syrenki round-trip; loop 3h
 ##   slice 4: the [intro] section too);
 ## - a job paid in a district counts there; reset() clears the v2 sections too;
+## - the chair race (PR 3a, chair-race.md 13.9): its pay kind "chair_gp" counts neither as a job done
+##   (`NOT_JOBS`) nor in the district (`NOT_DISTRICT`); `record` with a step of 0.01 snaps first, then
+##   compares; its kept values ([keep] chair_*) and records ([best] chair_gp_*_r<rev>) round-trip;
 ## - a file of a newer version is read but never overwritten;
 ## - with persistent = false (--nosave) nothing is read or written (no file appears);
 ## - a missing file gives the defaults and version 0;
@@ -54,6 +57,7 @@ func _initialize() -> void:
 	_clean()
 	_old_save()
 	_round_trip()
+	_chairs()
 	_newer()
 	_nosave()
 	_missing()
@@ -198,6 +202,61 @@ func _round_trip() -> void:
 	_expect(b.pushed_cars() == 0, "reset() left the pushed cars' counter: %d" % b.pushed_cars())
 	w.free()
 	b.free()
+
+
+## Chair race PR 3a (chair-race.md 13.9, critique-2 items 17 and 18): no new section, no version bump.
+func _chairs() -> void:
+	_drop(SCRATCH)
+	var w := Wallet.new()
+	w.path = SCRATCH
+	w.load_save()
+	w.district = "wola"
+	var jobs0 := w.jobs_done()
+	w.pay(60, 10, "chair_gp")
+	w.pay(25, 1, "kebab")
+	_expect(w.district_jobs == {"wola": 1}, "the chair race counted in the district: %s" % w.district_jobs)
+	_expect(w.jobs_done() == jobs0 + 1 and int(w.jobs.get("chair_gp", 0)) == 1,
+			"the chair race counted as a job done (%d, want %d) or not by kind: %s" % [w.jobs_done(), jobs0 + 1, w.jobs])
+	_expect(w.record("chair_gp_lap_tour_r1", 17.84, 0.01), "the first chair lap is a record")
+	_expect(not w.record("chair_gp_lap_tour_r1", 17.836, 0.01), "17.836 against 17.84 kept is a record (snap first, then compare)")
+	_expect(w.record("chair_gp_lap_tour_r1", 17.72, 0.01) and is_equal_approx(w.best_time("chair_gp_lap_tour_r1"), 17.72),
+			"17.72 did not replace 17.84: %s" % w.best_time("chair_gp_lap_tour_r1"))
+	_expect(w.record("race_0", 61.44) and is_equal_approx(w.best_time("race_0"), 61.4), "the default step is no longer 0.1")
+	w.record("chair_gp_tour_r1", 58.31, 0.01)
+	w.keep["chair_league"] = "etat"
+	w.keep["chair_wins"] = 2
+	w.keep["chair_races"] = 7
+	w.keep["chair_first_staz"] = 20261203
+	w.keep["chair_day"] = 20261203
+	w.keep["chair_paid"] = 3
+	w.keep["chair_rev"] = 1
+	w.save()
+	var b := Wallet.new()
+	b.path = SCRATCH
+	b.load_save()
+	for k in ["chair_league", "chair_wins", "chair_races", "chair_first_staz", "chair_day", "chair_paid", "chair_rev"]:
+		_expect(b.keep.get(k) == w.keep.get(k), "[keep] %s round trip: %s, want %s" % [k, b.keep.get(k), w.keep.get(k)])
+	_expect(is_equal_approx(b.best_time("chair_gp_lap_tour_r1"), 17.72) and is_equal_approx(b.best_time("chair_gp_tour_r1"), 58.31),
+			"the chair records round trip: %s" % b.best)
+	_expect(b.best_time("chair_gp_lap_tour_r2") < 0.0, "a record of another rev is read")
+	w.free()
+	b.free()
+	_drop(SCRATCH)
+	# An old save (the version-1 fixture: no [keep] chair_*, no rev, a record kept by the old record()):
+	# it loads as before, the chair race starts from nothing, and the old record keeps its value.
+	_v1_fixture().save(SCRATCH)
+	var o := Wallet.new()
+	o.path = SCRATCH
+	o.load_save()
+	_expect(not o.keep.has("chair_rev") and not o.keep.has("chair_league"), "an old save has chair values: %s" % o.keep)
+	_expect(o.best_time("chair_gp_lap_tour_r1") < 0.0, "an old save has a chair record")
+	_expect(is_equal_approx(o.best_time("race_0"), 61.4), "the old record race_0 loaded as %s, want 61.4" % o.best_time("race_0"))
+	_expect(not o.record("race_0", 61.43) and is_equal_approx(o.best_time("race_0"), 61.4),
+			"61.43 (61.4 snapped) beat the old 61.4: %s" % o.best_time("race_0"))
+	_expect(o.record("race_0", 61.34) and is_equal_approx(o.best_time("race_0"), 61.3),
+			"61.34 did not replace the old 61.4 as 61.3: %s" % o.best_time("race_0"))
+	o.free()
+	_drop(SCRATCH)
 
 
 func _newer() -> void:

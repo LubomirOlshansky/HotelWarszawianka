@@ -1013,6 +1013,9 @@ func _build_parts(marks, roofs_only: bool) -> void:
 				_place_mdm_candelabras(heads, glows)
 				_build_lamp_halos(heads, glows)
 				_build_landmark_signs(marks)
+			# The lit turntable and facade sheets need the same sign batch as the city view.
+			elif building_material.get_shader_parameter("look") == null:
+				_build_landmark_signs(marks)
 		return
 	if not roofs_only:
 		var flat := _new_surface()
@@ -1431,7 +1434,7 @@ func _set_floodlit(material: Material) -> void:
 
 func terrain_height(x: float, z: float) -> float:
 	var h := _fill_height(x, z)
-	if _apron_cells.is_empty():
+	if _apron_cells.is_empty() or not is_nan(_slot_floor(x, z)):
 		return h
 	# Loop 3b: an apron where a structure's end meets the ground: under its last APRON_IN metres
 	# the ground is held under the end's height, then it blends from that height (flat across,
@@ -1457,7 +1460,7 @@ func terrain_height(x: float, z: float) -> float:
 ## rises over the ground; a bank or its shoulder replaces the grid unless an approach raised it.
 func _fill_height(x: float, z: float) -> float:
 	var h := _fill_height_base(x, z)
-	if not _cut.box.has_point(Vector2(x, z)):
+	if not _cut.has(Vector2(x, z)):
 		return h
 	# Under an island platform (rail_yard.gd) the ground is the tracks' bed: the 10 m grid keeps
 	# the old platforms as a blurred 0.5-0.8 m rise, which the new slab sits on, not in.
@@ -1466,6 +1469,13 @@ func _fill_height(x: float, z: float) -> float:
 		return minf(h, yb)
 	# A bridge over the cut lands on its rims: no bank cut into the ground at a deck's end (the
 	# apron's corridor, from 3 m under the deck on), or the car drops off it (check_drive).
+	# On the floor of a slot whose floor is known (rail_cut.gd FLOORS: the WKD's by Varso) the cut
+	# wins over the approaches of the decks across it: its two service bridges are 8 m decks whose
+	# approaches the bake starts at their middle, so they filled the slot under them (F 2026-12-03).
+	# Behind the slot's walls the approaches keep the deck ends' ground as anywhere else.
+	var fl := _slot_floor(x, z)
+	if not is_nan(fl):
+		return fl
 	if _near_apron(x, z):
 		return h
 	# Over a tunnel (Trains.TUNNELS) the ground is solid: the cutting ends at the mouth, and a
@@ -1496,6 +1506,18 @@ func _fill_height(x: float, z: float) -> float:
 	return c.x
 
 
+## The cut's height where (x, z) lies on the floor or behind the wall of a slot whose floor is known
+## (rail_cut.gd FLOORS), else NAN: there the cut wins over the decks' approaches (`_fill_height`).
+func _slot_floor(x: float, z: float) -> float:
+	var p := Vector2(x, z)
+	if not _cut.has(p) or not RailCut.has_known_floor(p) or _over_tunnel(x, z):
+		return NAN
+	var c: Vector3 = _cut.at(x, z, _grid_height(x, z))
+	# The floor and the walls' foot (kind 2 behind a wall's face): the service bridges' approach
+	# fills poked out of the wall faces as tan shards (F's shot, 2026-12-03).
+	return c.x if c.y >= 0.5 and c.y < 2.5 else NAN
+
+
 ## Whether (x, z) lies in one of Trains.TUNNELS (the rails are cut there, `trim_rails`).
 func _over_tunnel(x: float, z: float) -> bool:
 	var p := Vector2(x, z)
@@ -1515,6 +1537,31 @@ func _over_tunnel(x: float, z: float) -> bool:
 		if not near:
 			return true
 	return false
+
+
+## Whether a mapped fence or wall stands down in the railway cutting (rail_cut.gd): most of its
+## points and midpoints on the cutting's floor or walls, 2 m or more under the grid. OSM draws the
+## WKD slot's fences by Varso on its edges, 7.5 m apart, inside the floor the tracks need: they
+## stood on the floor between the trains (F 2026-12-03). The cutting draws its own walls, parapets
+## and fences (`_build_cutting`), so these are left out (city_barriers.gd build_barriers).
+func in_cutting(flat: Array) -> bool:
+	if _cut.tracks.is_empty() or flat.size() < 4:
+		return false
+	var pts := _pts(flat)
+	var probes := PackedVector2Array()
+	for i in pts.size():
+		probes.append(pts[i])
+		if i + 1 < pts.size():
+			probes.append((pts[i] + pts[i + 1]) * 0.5)
+	var down := 0
+	for q in probes:
+		if not _cut.has(q):
+			continue
+		var g := _grid_height(q.x, q.y)
+		var c: Vector3 = _cut.at(q.x, q.y, g)
+		if c.y >= 0.5 and c.y < 2.5 and c.x < g - 2.0:
+			down += 1
+	return down * 2 > probes.size()
 
 
 ## How far into a tunnel's polygon the cutting still shapes the ground (the mouth is 3.5 m deep,
@@ -1547,9 +1594,8 @@ const CUT_DECK_REACH := 7.0
 func _index_cut_decks() -> void:
 	_cut_deck_cells.clear()
 	_cut_landings.clear()
-	var box: Rect2 = _cut.box.grow(20.0)
 	for d: Dictionary in _decks:
-		if not box.intersects(d["box"]):
+		if not _cut.touches((d["box"] as Rect2).grow(20.0)):
 			continue
 		var pts: PackedVector2Array = d["pts"]
 		var w := maxf(float(d["l"]), float(d["r"])) + CUT_DECK_REACH
@@ -2868,6 +2914,22 @@ func _hold_grid() -> void:
 		if i < 0 or j < 0 or i >= nx or j >= nz:
 			continue
 		_t_h[j * nx + i] = maxf(_t_h[j * nx + i], float(e[1]))
+	# Boxes held at a level (GRID_HOLD_BOXES): every node in them, never lowered.
+	var x0 := float(_terrain["x0"])
+	var z0 := float(_terrain["z0"])
+	for e: Array in GRID_HOLD_BOXES:
+		var r: Rect2 = e[0]
+		for j in range(maxi(0, ceili((r.position.y - z0) / step)), mini(nz, floori((r.end.y - z0) / step) + 1)):
+			for i in range(maxi(0, ceili((r.position.x - x0) / step)), mini(nx, floori((r.end.x - x0) / step) + 1)):
+				_t_h[j * nx + i] = maxf(_t_h[j * nx + i], float(e[1]))
+
+
+## [box, level]: grid nodes held at the street's level. The WKD's slot by Varso (rail_cut.gd
+## WKD_BOX) is 7.5 m wide, under the 10 m grid's spacing, so GUGiK's grid holds it as a soft
+## 1-7 m dip that sank the street, the parking strip and the car park beside it by up to 2 m
+## (F, 2026-12-03: "a kind of road going down"). The street there stands at 14.0-14.5 m; the slot
+## itself is carved by the cutting (rail_cut.gd FLOORS, WALLED), not the grid (check_rail_cut).
+const GRID_HOLD_BOXES: Array = [[RailCut.WKD_BOX, 14.0]]
 
 
 ## How far past a ring's grown outline the drawn ground's cells go fine (a sub-cell touching it).
@@ -3661,10 +3723,10 @@ func _build_cut_floor(st) -> void:
 				run.append(pts[k])
 			elif run.size() > 0:
 				if run.size() >= 2:
-					_strip(st, run, RailCut.FLOOR_W * 2.0, Y_PATH, CUT_FLOOR, false)
+					_strip(st, run, float(t.get("fw", RailCut.FLOOR_W)) * 2.0, Y_PATH, CUT_FLOOR, false)
 				run = PackedVector2Array()
 		if run.size() >= 2:
-			_strip(st, run, RailCut.FLOOR_W * 2.0, Y_PATH, CUT_FLOOR, false)
+			_strip(st, run, float(t.get("fw", RailCut.FLOOR_W)) * 2.0, Y_PATH, CUT_FLOOR, false)
 	_exact_strip = false
 	_layer = keep
 
@@ -3672,7 +3734,6 @@ func _build_cut_floor(st) -> void:
 ## Street and footway segments near the cutting (16 m cells), for the walls' and fences' gaps.
 func _cut_street_cells() -> Dictionary:
 	var cells := {}
-	var box: Rect2 = _cut.box.grow(10.0)
 	for key in ["roads", "paths", "trams"]:
 		for r: Dictionary in data.get(key, []):
 			var poly := _pts(r["p"])
@@ -3680,7 +3741,7 @@ func _cut_street_cells() -> Dictionary:
 			for i in poly.size() - 1:
 				var a := poly[i]
 				var b := poly[i + 1]
-				if not box.has_point(a) and not box.has_point(b):
+				if not _cut.has(a, 10.0) and not _cut.has(b, 10.0):
 					continue
 				var lo := a.min(b) - Vector2.ONE * (w + 3.0)
 				var hi := a.max(b) + Vector2.ONE * (w + 3.0)
@@ -4253,7 +4314,7 @@ const RAIL_MOUTH_DEEP := 8.0
 
 func _build_rail_portals(st) -> void:
 	_uv2 = Vector2(0.5, -1.0)
-	for q: Vector2 in Trains.PORTALS:
+	for q: Vector2 in Trains.MOUTHS:
 		if _in_sector and not _sector_rect.has_point(q):
 			continue  # a sector holds every rail it touches whole: one sector owns each mouth
 		var ends := PackedVector2Array()
@@ -4540,7 +4601,7 @@ func _find_signal_spots(rails: Array, platforms: Array) -> Array:
 				var u := (float(t[2]) + SIGNAL_PAST) if e > 0.0 else (float(t[1]) - SIGNAL_PAST)
 				wanted.append([c + axis * u + side * float(t[0]), axis * e, int(t[3])])
 	# The tunnel mouths: each track's end there, walked back SIGNAL_MOUTH m.
-	for q: Vector2 in Trains.PORTALS:
+	for q: Vector2 in Trains.MOUTHS:
 		for r in rails:
 			var poly := _pts(r["p"])
 			if poly.size() < 2:
@@ -6819,7 +6880,7 @@ func _draped_tri(st, a: Vector3, b: Vector3, c: Vector3, col: Color, depth: int)
 func _drape_edge(a: Vector3, b: Vector3, c: Vector3) -> float:
 	if not _exact_strip or _dk >= 0 or _tn >= 0 or _layer == L_RAIL:
 		return 12.0
-	if not (_cut.box.has_point(Vector2(a.x, a.z)) or _cut.box.has_point(Vector2(b.x, b.z)) or _cut.box.has_point(Vector2(c.x, c.z))):
+	if not (_cut.has(Vector2(a.x, a.z)) or _cut.has(Vector2(b.x, b.z)) or _cut.has(Vector2(c.x, c.z))):
 		return 12.0
 	_fine_index()
 	if _fine_cells.is_empty():
@@ -7085,7 +7146,7 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 		# The railway's layers in the cutting: their corners never under the drawn ground
 		# (`_emit_draped`). Only there: the drawn ground's height costs the cut's own lookups, and
 		# map-wide it made the build (and check_drape) minutes slower for a few hundred m2.
-		_on_grid = _exact_strip and _dk < 0 and _tn < 0 and _cut.box.grow(hw).intersects(Rect2(a, Vector2.ZERO).expand(b))
+		_on_grid = _exact_strip and _dk < 0 and _tn < 0 and _cut.touches(Rect2(a, Vector2.ZERO).expand(b).grow(hw))
 		for k in pieces:
 			var p := a.lerp(b, float(k) / pieces)
 			var q := a.lerp(b, float(k + 1) / pieces)
@@ -7300,8 +7361,12 @@ func _fine_index() -> void:
 	# The same round each sunken place (2026-11-16): Plac Powstańców's ramp's sub-cells met a plain
 	# cell over its east road's lowering ground profile, 0.15 m apart along their shared edge.
 	var todo: Array[Vector2i] = []
-	var near_cut: Rect2 = _cut.box.grow(step)
+	# The cut's regions ride in near_sunk (rail_cut.gd `boxes`), not the box spanning them.
+	var near_cut := Rect2()
 	var near_sunk: Array[Rect2] = []
+	for b: Rect2 in _cut.boxes:
+		if b.has_area():
+			near_sunk.append(b.grow(step))
 	for sk: Dictionary in _sunk:
 		near_sunk.append((sk["box"] as Rect2).grow(step * 2.0))
 	for c: Vector2i in _fine_cells:
@@ -7401,7 +7466,7 @@ func _drawn_corner_raw(x: float, z: float) -> float:
 		t = minf(t, sunk_floor(x, z, true))
 	# The railway cutting's banks and shoulders may stand over the grid (its blurred slope).
 	# Not where an approach's fill holds the ground up (the grid's own drawing stays under it).
-	if _cut.box.has_point(Vector2(x, z)) and _cut.at(x, z, g).y > 1.5:
+	if _cut.has(Vector2(x, z)) and _cut.at(x, z, g).y > 1.5:
 		var held := _fill_height_base(x, z) > g + 0.05
 		if not held:
 			return t
@@ -10543,6 +10608,8 @@ func _build_buildings(st, keep: Array, marks) -> void:
 		drawn.append(int(index))
 	var bottoms := _part_bottoms(list, drawn, marks)
 	var royal := _royal_segments()
+	var walls: Array[OsmWall] = []
+	var roofs: Array = []  # [outline, top y, bottom y, colour, UV2] of each flat roof
 	for index in drawn:
 		if _cancelled():
 			return
@@ -10635,8 +10702,9 @@ func _build_buildings(st, keep: Array, marks) -> void:
 			var u1 := Vector2(run + length, mh)
 			var u2 := Vector2(run + length, wall_h)
 			var u3 := Vector2(run, wall_h)
-			_tri_shaded(st, p0, p1, p2, n, base_col, base_col, wall, u0, u1, u2)
-			_tri_shaded(st, p0, p2, p3, n, base_col, wall, wall, u0, u2, u3)
+			# Drawn after every building's walls are known (_emit_osm_walls): a wall in the plane
+			# of a taller part's wall leaves that stretch to it (PT-82, the flicker by Kemal's).
+			walls.append(OsmWall.new(a, b, n, p0.y, p2.y, base_col, wall, u0, u2, _uv2))
 			run += length
 			if mh < 2.0 and not _open_wall((a + b) * 0.5, open):
 				var g0 := ground - 1.0
@@ -10650,9 +10718,267 @@ func _build_buildings(st, keep: Array, marks) -> void:
 		if rise > 0.0:
 			_pitched_roof_slopes(st, pitched, ground + wall_h, roof)
 		else:
-			_fill(st, poly, ground + h, roof)
+			# Drawn after every roof is known (_emit_osm_roofs): one at another's height sinks under it.
+			roofs.append([poly, ground + h, ground + mh, roof, _uv2])
 		_roof_polygon(poly, ground + h, roof, wall)
+	_emit_osm_walls(st, walls)
+	_emit_osm_roofs(st, roofs)
 	_uv2 = Vector2.ZERO
+
+
+## One OpenStreetMap building's wall, kept until every building's walls are known: edge a to b
+## (map x/z), outward normal, bottom and top (world y), the colours at the bottom and the top, the
+## UV at the bottom-left and the top-right corners (run along the outline, height in the building)
+## and the building's UV2 (its window pattern).
+class OsmWall:
+	var a: Vector2
+	var b: Vector2
+	var n: Vector3
+	var lo: float
+	var hi: float
+	var base_col: Color
+	var col: Color
+	var uv_lo: Vector2
+	var uv_hi: Vector2
+	var uv2: Vector2
+	## Its place in the drawing order (the last tie-break of `wins`).
+	var id := 0
+	## SHARED_PLANE's, for `wins` (a tie in height within it is a tie).
+	const TIE := 0.02
+
+	func _init(a_: Vector2, b_: Vector2, n_: Vector3, lo_: float, hi_: float, base_col_: Color, col_: Color,
+			uv_lo_: Vector2, uv_hi_: Vector2, uv2_: Vector2) -> void:
+		a = a_
+		b = b_
+		n = n_
+		lo = lo_
+		hi = hi_
+		base_col = base_col_
+		col = col_
+		uv_lo = uv_lo_
+		uv_hi = uv_hi_
+		uv2 = uv2_
+
+	## Whether this wall keeps its face where it meets `o` in one plane: the taller top wins, then
+	## the lower bottom, then the place (never an index: a sector numbers its buildings its own way).
+	func wins(o: OsmWall) -> bool:
+		if absf(hi - o.hi) > TIE:
+			return hi > o.hi
+		if absf(lo - o.lo) > TIE:
+			return lo < o.lo
+		var m := (a + b) * 0.5
+		var om := (o.a + o.b) * 0.5
+		if not is_equal_approx(m.x, om.x):
+			return m.x < om.x
+		if not is_equal_approx(m.y, om.y):
+			return m.y < om.y
+		var l := a.distance_squared_to(b)
+		var ol := o.a.distance_squared_to(o.b)
+		if not is_equal_approx(l, ol):
+			return l > ol
+		# One outline mapped twice (a part and its copy): the exact heights, then the drawing order
+		# (the sector's list keeps the map's order of buildings).
+		if hi != o.hi:
+			return hi > o.hi
+		if lo != o.lo:
+			return lo < o.lo
+		return id < o.id
+
+
+## PT-82 (F 2026-12-03, the flicker by KEBAB U KEMALA): OpenStreetMap maps a stepped block as
+## parts that each stand from the ground (a 7.6, a 14.2 and a 20.8 m part with one street front),
+## so their fronts lay in one plane and the depth test picked a winner per pixel, a different one
+## every frame: windows blinked in and out. A wall within SHARED_PLANE of another drawn wall's
+## plane, facing the same way, gives the stretch they share (along the edge and in height) to the
+## one that `wins`, and draws only the rest. A wall nobody shares is drawn exactly as before.
+## Back-to-back walls (party walls) are left alone: they face away from each other and stand
+## inside the block. tools/check_city_zfight.gd guards it on the built sectors.
+const SHARED_PLANE := 0.02
+const SHARED_FACING := 0.9995
+const SHARED_CELL := 16.0
+## Shared stretches thinner than this are left alone (a stacked part's bottom 2 cm in its base's top
+## still counts: 1 mm).
+const SHARED_SLIVER := 0.001
+## check_city_zfight.gd's record of what `_emit_osm_walls` and `_emit_osm_roofs` drew, when
+## `log_osm_faces` is set: walls as [a, b, outward normal (x/z), bottom, top], roofs as [outline, y].
+var log_osm_faces := false
+## Off only for check_city_zfight.gd's `--old` (every wall and roof drawn whole, as before PT-82),
+## which proves the check still catches the flicker.
+var share_osm_planes := true
+var osm_wall_log: Array = []
+var osm_roof_log: Array = []
+
+
+func _emit_osm_walls(st, walls: Array[OsmWall]) -> void:
+	var grid := {}
+	for k in walls.size():
+		var w := walls[k]
+		w.id = k
+		var box := Rect2(w.a, Vector2.ZERO).expand(w.b)
+		for ix in range(floori(box.position.x / SHARED_CELL), floori(box.end.x / SHARED_CELL) + 1):
+			for iz in range(floori(box.position.y / SHARED_CELL), floori(box.end.y / SHARED_CELL) + 1):
+				var key := Vector2i(ix, iz)
+				if not grid.has(key):
+					grid[key] = []
+				(grid[key] as Array).append(k)
+	for k in walls.size():
+		var w := walls[k]
+		var edge := w.b - w.a
+		var length := edge.length()
+		var dir := edge / length
+		var nn := Vector2(w.n.x, w.n.z)
+		# Covered rectangles on this wall: [s0, s1] along it (metres from a), [y0, y1] in height.
+		var covers: Array[Rect2] = []
+		var seen := {}
+		var box := Rect2(w.a, Vector2.ZERO).expand(w.b)
+		for ix in range(floori(box.position.x / SHARED_CELL), floori(box.end.x / SHARED_CELL) + 1):
+			for iz in range(floori(box.position.y / SHARED_CELL), floori(box.end.y / SHARED_CELL) + 1):
+				for j: int in grid.get(Vector2i(ix, iz), []):
+					if j == k or seen.has(j):
+						continue
+					seen[j] = true
+					var o := walls[j]
+					if nn.dot(Vector2(o.n.x, o.n.z)) < SHARED_FACING:
+						continue
+					if absf((o.a - w.a).dot(nn)) > SHARED_PLANE or absf((o.b - w.a).dot(nn)) > SHARED_PLANE:
+						continue
+					if not o.wins(w):
+						continue
+					var s0 := clampf(minf((o.a - w.a).dot(dir), (o.b - w.a).dot(dir)), 0.0, length)
+					var s1 := clampf(maxf((o.a - w.a).dot(dir), (o.b - w.a).dot(dir)), 0.0, length)
+					var y0 := maxf(w.lo, o.lo)
+					var y1 := minf(w.hi, o.hi)
+					if s1 - s0 > SHARED_SLIVER and y1 - y0 > SHARED_SLIVER:
+						covers.append(Rect2(s0, y0, s1 - s0, y1 - y0))
+		if covers.is_empty() or not share_osm_planes:
+			_osm_wall_piece(st, w, length, 0.0, length, w.lo, w.hi)
+			continue
+		var cuts: Array[float] = [0.0, length]
+		for c in covers:
+			cuts.append(c.position.x)
+			cuts.append(c.end.x)
+		cuts.sort()
+		for i in cuts.size() - 1:
+			var s0 := cuts[i]
+			var s1 := cuts[i + 1]
+			if s1 - s0 <= SHARED_SLIVER:
+				continue
+			var mid := (s0 + s1) * 0.5
+			# The free heights in this stretch: [lo, hi] less every cover that spans it.
+			var free: Array[Vector2] = [Vector2(w.lo, w.hi)]
+			for c in covers:
+				if c.position.x > mid or c.end.x < mid:
+					continue
+				var left: Array[Vector2] = []
+				for f in free:
+					if c.position.y > f.x:
+						left.append(Vector2(f.x, minf(f.y, c.position.y)))
+					if c.end.y < f.y:
+						left.append(Vector2(maxf(f.x, c.end.y), f.y))
+				free = left
+			for f in free:
+				if f.y - f.x > SHARED_SLIVER:
+					_osm_wall_piece(st, w, length, s0, s1, f.x, f.y)
+
+
+## PT-82's roofs: parts mapped at one height whose outlines overlap (Kemal's block: three 20.8 m
+## parts on one lower floor) laid their flat roofs in one plane, the same flicker seen from above.
+## Roofs go highest first (then the lower bottom, then the place); each keeps its height unless a
+## roof before it that it overlaps is drawn within SHARED_PLANE of it, and then sinks ROOF_SINK m
+## at a time until none is, so no two overlapping roofs share a plane. The walls still reach the
+## height, so a sunk roof's edge reads as a lip of a few cm. The roof grid keeps the true height (`_roof_polygon`).
+const ROOF_SINK := 0.05
+## The most steps a roof sinks (a pile of parts mapped at one height is never this deep).
+const ROOF_STEPS := 12
+
+
+func _emit_osm_roofs(st, roofs: Array) -> void:
+	var order := range(roofs.size())
+	order.sort_custom(func(i: int, j: int) -> bool:
+		var a: Array = roofs[i]
+		var b: Array = roofs[j]
+		if float(a[1]) != float(b[1]):
+			return float(a[1]) > float(b[1])
+		if float(a[2]) != float(b[2]):
+			return float(a[2]) < float(b[2])
+		var ca := _poly_box(a[0]).get_center()
+		var cb := _poly_box(b[0]).get_center()
+		if ca.x != cb.x:
+			return ca.x < cb.x
+		if ca.y != cb.y:
+			return ca.y < cb.y
+		return i < j)
+	var grid := {}
+	var top := {}  # roof index -> the height it is drawn at
+	for i: int in order:
+		var r: Array = roofs[i]
+		var poly: PackedVector2Array = r[0]
+		var y := float(r[1])
+		var box := _poly_box(poly)
+		var cells: Array[Vector2i] = []
+		for ix in range(floori(box.position.x / SHARED_CELL), floori(box.end.x / SHARED_CELL) + 1):
+			for iz in range(floori(box.position.y / SHARED_CELL), floori(box.end.y / SHARED_CELL) + 1):
+				cells.append(Vector2i(ix, iz))
+		# The heights already taken over this outline by roofs drawn before it (higher, or first).
+		var taken: Array[float] = []
+		var seen := {}
+		for c in cells:
+			for j: int in grid.get(c, []):
+				if seen.has(j):
+					continue
+				seen[j] = true
+				var tj := float(top[j])
+				if tj > y + SHARED_PLANE or tj < y - ROOF_SINK * ROOF_STEPS - SHARED_PLANE:
+					continue
+				if not _poly_box(roofs[j][0]).intersects(box):
+					continue
+				var area := 0.0
+				for piece in Geometry2D.intersect_polygons(poly, roofs[j][0]):
+					area += absf(_poly_area(piece))
+				if area > ROOF_OVERLAP:
+					taken.append(tj)
+		var k := 0
+		while share_osm_planes and k < ROOF_STEPS and taken.any(func(t: float) -> bool: return absf(t - (y - ROOF_SINK * k)) <= SHARED_PLANE):
+			k += 1
+		top[i] = y - ROOF_SINK * k
+		for c in cells:
+			if not grid.has(c):
+				grid[c] = []
+			(grid[c] as Array).append(i)
+	for i in roofs.size():
+		var r: Array = roofs[i]
+		_uv2 = r[4]
+		if log_osm_faces:
+			osm_roof_log.append([r[0], float(top[i])])
+		_fill(st, r[0], float(top[i]), r[3])
+
+## Overlap (m^2) under which two roofs at one height are not counted as sharing it (MeshProbe's ZFIGHT_AREA).
+const ROOF_OVERLAP := 0.01
+
+
+## The piece [s0, s1] x [y0, y1] of an OsmWall, colours and UVs taken where it lies on the whole
+## wall (the whole wall gives exactly the two triangles it always had).
+func _osm_wall_piece(st, w: OsmWall, length: float, s0: float, s1: float, y0: float, y1: float) -> void:
+	var dir := (w.b - w.a) / length
+	var qa := w.a if s0 == 0.0 else w.a + dir * s0
+	var qb := w.b if s1 == length else w.a + dir * s1
+	var t0 := (y0 - w.lo) / maxf(w.hi - w.lo, 0.001)
+	var t1 := (y1 - w.lo) / maxf(w.hi - w.lo, 0.001)
+	var c0 := w.base_col if y0 == w.lo else w.base_col.lerp(w.col, t0)
+	var c1 := w.col if y1 == w.hi else w.base_col.lerp(w.col, t1)
+	var ua := w.uv_lo.x if s0 == 0.0 else w.uv_lo.x + s0
+	var ub := w.uv_hi.x if s1 == length else w.uv_lo.x + s1
+	var v0 := w.uv_lo.y if y0 == w.lo else lerpf(w.uv_lo.y, w.uv_hi.y, t0)
+	var v1 := w.uv_hi.y if y1 == w.hi else lerpf(w.uv_lo.y, w.uv_hi.y, t1)
+	var p0 := Vector3(qa.x, y0, qa.y)
+	var p1 := Vector3(qb.x, y0, qb.y)
+	var p2 := Vector3(qb.x, y1, qb.y)
+	var p3 := Vector3(qa.x, y1, qa.y)
+	_uv2 = w.uv2
+	if log_osm_faces:
+		osm_wall_log.append([qa, qb, Vector2(w.n.x, w.n.z), y0, y1])
+	_tri_shaded(st, p0, p1, p2, w.n, c0, c0, c1, Vector2(ua, v0), Vector2(ub, v0), Vector2(ub, v1))
+	_tri_shaded(st, p0, p2, p3, w.n, c0, c1, c1, Vector2(ua, v0), Vector2(ub, v1), Vector2(ua, v1))
 
 
 ## RF4: the gable ends of an OsmRoofs.shape standing on the eave at `eave` (wall triangles, so
@@ -11411,7 +11737,7 @@ func _osm_colour(value, fallback: Color) -> Color:
 ## A landmark keeps this spot clear of trees (landmarks.gd tree_free: Powiśle's saucer).
 func _tree_blocked(x: float, z: float) -> bool:
 	# Not on the railway cutting's floor or at its banks' feet (rail_cut.gd).
-	if _cut.box.has_point(Vector2(x, z)):
+	if _cut.has(Vector2(x, z)):
 		var c: Vector3 = _cut.at(x, z, _grid_height(x, z))
 		if c.y > 0.5 and c.y < 1.5 or (c.y > 1.5 and c.y < 2.5 and c.z < 2.0):
 			return true

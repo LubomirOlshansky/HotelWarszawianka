@@ -22,6 +22,11 @@ const POI_BOAT := 5
 ## A beer mug (a glass body, a foam head, a handle): THE TAPCZAN pub's permanent mark (tapczan.gd,
 ## SERVICE layer, F 2026-11-24). Drawn by hud.gd `poi_mark` on both maps.
 const POI_MUG := 6
+## A swivel office chair (a back, a seat, the stem, a five-star base): the Spire's staff door for the
+## office-chair race (chair_race.gd, SERVICE layer, PR 3a). Drawn by hud.gd `poi_mark` on both maps.
+const POI_CHAIR := 7
+## The SERVICE marks drawn as their own icon (`poi_mark`) rather than the garage's diamond.
+const SERVICE_ICONS := [POI_MUG, POI_CHAIR]
 
 const INK := Color("#fff8e8")
 const DARK := Color("#1d1a24")

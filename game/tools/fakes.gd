@@ -646,11 +646,12 @@ class Wallet extends Node:
 	func best_time(key: String) -> float:
 		return float(best.get(key, -1.0))
 
-	## wallet.gd's `record`: true if the time beats the best (or is the first).
-	func record(key: String, seconds: float) -> bool:
-		if best.has(key) and float(best[key]) <= seconds:
+	## wallet.gd's `record`: the time snapped to `step` first, true if it beats the best (or is the first).
+	func record(key: String, seconds: float, step := 0.1) -> bool:
+		var t := snappedf(seconds, step)
+		if best.has(key) and float(best[key]) <= t:
 			return false
-		best[key] = seconds
+		best[key] = t
 		return true
 
 	## wallet.gd's `add_respect` and `lose_respect` (road life: the ambulance's rules).
