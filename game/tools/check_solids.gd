@@ -137,6 +137,10 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## (S↔H) and the six removed at the Konopnickiej car park are outside these sectors. Measured on a
 ## fresh cloud bake of the branch, both city paths equal.
 const TOTAL := 47089
+## 2026-12-04 (row 82, ZNP): in (1, -1), 27 building, 286 LoD2 and 54 pocket faces give way
+## to 27 landmark faces. The landmark guard moves two fence faces from soft to hard.
+## The new totals are 47411 solid faces and 6313 soft faces on the fresh sector bake.
+const TOTAL := 47411
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The

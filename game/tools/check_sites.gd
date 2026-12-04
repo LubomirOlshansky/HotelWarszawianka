@@ -27,6 +27,8 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		"znp": 2150,
+		"carpathia": 1500,
 		"ethos": 3000,
 		"nautilus": 2500,
 		"nbp_centrala": 3000,
@@ -247,6 +249,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or name in ["Biuro Bezpieczeństwa Narodowego", "Polskie Towarzystwo Higieniczne"] \
 				or c.distance_to(Vector2(-380.54, -928.13)) < 0.25 \
 				or name in ["Solec Residence", "GfK Polonia"] \
+				or name in ["Związek Nauczycielstwa Polskiego", "Carpathia Office House"] \
 				or name in ["Pracownia Sztuk Plastycznych", "Urząd Stanu Cywilnego Warszawa Praga-Północ", "Desa Unicum"] \
 				or (name == Landmarks.RPO_NAME and c.distance_to(Landmarks.RPO_AT) < 2.0) \
 				or name in ["Vizja Park", "Intraco Prime", "Rezydencja Foksal", "Restaura Górskiego"] \
@@ -307,6 +310,25 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(365.94, -1915.01), Vector2(376.35, -1903.09)]:
 		if marks.replaces(at):
 			problems.append("Praga: the neighbouring LoD2 run at %s would be dropped" % at)
+	# Row 82: the 2018 GUGiK run spans the ZNP tower, assembly hall and ceremonial frontage.
+	# Carpathia postdates the local survey coverage. It replaces its named OSM shell and photo front.
+	for at: Vector2 in [Vector2(520.47, -441.53), Vector2(529.85, -444.69), Vector2(543.71, -470.01)]:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "znp":
+			problems.append("znp: the joint run or its attached shell at %s would stay" % at)
+	var carpathia := Vector2(64.865, -450.760)
+	if not marks.replaces(carpathia) or _host_at(marks, carpathia, {}).get("key") != "carpathia":
+		problems.append("carpathia: the Zajęcza 15 shell would stay")
+	for site: Dictionary in marks.sites:
+		if site["key"] == "pf_b6124":
+			problems.append("carpathia: its old photo front would stay")
+	for at: Vector2 in [Vector2(535.20, -410.90), Vector2(502.20, -452.10),
+			Vector2(553.01, -407.28), Vector2(479.34, -434.32), Vector2(127.0, -446.0)]:
+		if marks.replaces(at):
+			problems.append("Powiśle row 82: the neighbouring shell or run at %s would be dropped" % at)
+	for neighbour: Array in [[Vector2(19.5, -485.2), "piano_house"],
+			[Vector2(575.82, -419.51), "ateneum"]]:
+		if _host_at(marks, neighbour[0], {}).get("key") != neighbour[1]:
+			problems.append("Powiśle row 82: the neighbour %s lost its own outline" % neighbour[1])
 	# Row 44: the homes, offices and hospital pavilion each replace one LoD2 run.
 	for at: Vector2 in [Vector2(618.14, -1817.88), Vector2(595.98, -1836.91), Vector2(425.03, -1882.46)]:
 		if not marks.replaces(at):
@@ -1281,6 +1303,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki", "boduen", "rostkowski", "krongold", "urzad_telekom", "cst", "pasaz_saski", "saski_park", "grzybowska_park", "min_nauki", "kiersnowska", "pw_elektroniki", "itb", "stolowka_pw":
 			marks.build(rec, Rect2(), key)
 		"przezdziecki", "bibl_krasinskich", "bbn", "pth_higieniczne", "solec_residence", "gfk_polonia", "pod_gryfami", "indigo", "brzozowski":
+		"rpo", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski", "znp", "carpathia":
 			marks.build(rec, Rect2(), key)
 		"krakowiacy":
 			marks._build_krakowiacy(s)

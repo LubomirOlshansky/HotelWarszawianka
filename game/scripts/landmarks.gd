@@ -198,6 +198,12 @@ const TOWERS := [
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
 const INFO := {
+	"znp": ["Związek Nauczycielstwa Polskiego",
+			"Na końcu dziedzińca stoi wieża z wysokim oknem schodów.",
+			"A tall stair window faces the courtyard at the teachers’ union."],
+	"carpathia": ["Carpathia Office House",
+			"Na rogu Zajęczej i Topiel jasny kamień otacza szklany hol.",
+			"Pale stone frames a two-storey glass lobby on Zajęcza and Topiel."],
 	"kino_muranow": ["Kino Muranów",
 			"Kino studyjne z 1951 roku. Przed nim fontanna z puttami.",
 			"An arthouse cinema since 1951. A fountain with putti in front."],
@@ -1899,6 +1905,11 @@ func _find_sites() -> void:
 	_find_arkady()
 	# Powiśle's new flats (2026-11-02): Piano House and Cube House, models from their outlines.
 	_find_piano_house()
+	_find_znp()
+	var carpathia := _landmark("Carpathia Office House")
+	if carpathia.size() >= 3:
+		_add_site("carpathia", [carpathia])
+		sites[-1]["replaces_photo_front"] = "b6124"
 	_find_cube_house()
 	# Powiśle (2026-11-02): Hortus on Topiel and Moderna on Zajęcza, models from their outlines.
 	_find_hortus()
@@ -2415,6 +2426,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_barbakan(s)
 			"piano_house":
 				_build_piano_house(s)
+			"znp":
+				_build_znp(s)
+			"carpathia":
+				_build_carpathia(s)
 			"cube_house":
 				_build_cube_house(s)
 			"hortus":
