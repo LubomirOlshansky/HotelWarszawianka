@@ -102,7 +102,7 @@ var request_up: Callable = func() -> bool: return false
 ## sets this too; the rescue line's countdown stands still while it is true (missions.gd).
 var calls_held: Callable = func() -> bool: return false
 ## Another activity's call waits on the context button now (`pill_call`: the rescue line's WEZWANIE):
-## the director sets this too; the ride app keeps off the button, the trend job's calls wait.
+## the director sets this too; the trend job's calls wait.
 var call_waiting: Callable = func() -> bool: return false
 ## The rescue line (another activity with `pill_call`) has its card or run up: the director sets this
 ## too. The ride app, the deliveries and the trend job ask it where they asked missions.gd by name
@@ -154,6 +154,16 @@ var default_result := Result.SILVER
 var story_mark: Callable
 var story_cut: Callable
 const RESUME_AT := Vector2(25, 40)
+## F 2026-12-03 (decision card: "Story chapters auto-resume"): a chapter cut short by a closed app
+## starts again by itself, no call, RESUME_SETTLE s into the session's first free moment on the
+## ground, when it is its turn (`my_turn`: the opening, an earlier chapter's resume first). Until then
+## its pending resume counts as a waiting call (`call_waits`), so no other caller rings before it.
+## Not resumed by RESUME_GIVE_UP s of the session (always flying, never free), it falls back to the
+## "Dokończymy?" call back. Side jobs and tours never mark, so they keep their own clocks.
+const RESUME_SETTLE := 2.0
+const RESUME_GIVE_UP := 120.0
+var resume_due := false
+var _resume_free := 0.0
 var _marked := ""
 var _resume_seen := false
 ## The last run's questline and result, kept after `finish` clears `run_story` (play_stats.gd's
@@ -209,8 +219,8 @@ enum RescueCalls { GO_ON, HOLD, RESTART }
 var rescue_calls := RescueCalls.GO_ON
 ## The call rings on the HUD's context button and waits there until it is pressed, not as the
 ## phone's call card (`_show_ring`; with `card_life` INF it has no time limit): the rescue line's
-## WEZWANIE. While it rings nothing else of the kit phones (main.gd `_free_block`), the ride app
-## keeps off the button and the trend job's calls wait (`call_waiting`).
+## WEZWANIE. While it rings nothing else of the kit phones (main.gd `_free_block`) and the trend
+## job's calls wait (`call_waiting`).
 var pill_call := false
 
 var phase := Phase.IDLE
@@ -419,8 +429,11 @@ func _idle_tick(dt: float) -> void:
 	if not _resume_seen:
 		_resume_seen = true
 		if cut_short():
-			_next_call = minf(_next_call, _session + randf_range(RESUME_AT.x, RESUME_AT.y))
-			_log("a chapter cut short last time: the call back comes early")
+			resume_due = true
+			_log("a chapter cut short last time: it resumes by itself")
+	if resume_due:
+		_resume_tick(dt)
+		return
 	if _session < _next_call or int(_session * 2.0) == int((_session - dt) * 2.0):
 		return
 	if vehicle.is_valid() and bool(vehicle.call()[2]):
@@ -434,6 +447,41 @@ func _idle_tick(dt: float) -> void:
 		return
 	if _ring_turn():
 		ring()
+
+
+## A pending resume (`resume_due`): free on the ground RESUME_SETTLE s and its turn, the run starts
+## as if its call were taken (the call and the offer accepted in the same frame, never drawn); past
+## RESUME_GIVE_UP s, the early call back instead.
+func _resume_tick(dt: float) -> void:
+	if not cut_short():  # finished or cleared meanwhile
+		resume_due = false
+		return
+	if _session > RESUME_GIVE_UP:
+		resume_due = false
+		_next_call = minf(_next_call, _session)
+		_log("the resume never found a free moment: the call back comes early")
+		return
+	var flying := vehicle.is_valid() and bool(vehicle.call()[2])
+	if flying or not free_now.call() or not bool(my_turn.call()):
+		_resume_free = 0.0
+		return
+	_resume_free += dt
+	if _resume_free < RESUME_SETTLE:
+		return
+	resume_due = false
+	# The real accept path, the player's two taps: the call (`ring`, a subclass's own setup and
+	# preconditions), "taken", the offer (`_offer`, `_offer_card`), its first button (`start`). So
+	# a resume marks, pays and starts exactly as a taken call does, all in this frame.
+	if not ring():  # not possible now (a subclass's precondition): the call back as before
+		_next_call = minf(_next_call, _session + RESUME_AT.x)
+		return
+	_log("resumed by itself")
+	card_pressed(0)
+	if phase == Phase.OFFER:
+		card_pressed(0)
+	if phase == Phase.RUN and hud != null:
+		var back := QuestBook.words("resumed")
+		hud.toast(str(back[0]), str(back[1]))
 
 
 ## The call's own clock says ring now: false while another caller's call goes first (TD-3's variety:
@@ -481,7 +529,7 @@ func holds_road() -> bool:
 ## This one's call is due and waits: held by the call gate or by another's turn, within the last
 ## WAIT_FRESH s (the director asks: whoever rang last lets it go first).
 func call_waits() -> bool:
-	return phase == Phase.IDLE and _session - _waited < WAIT_FRESH
+	return phase == Phase.IDLE and (resume_due or _session - _waited < WAIT_FRESH)
 
 
 ## The message director's call gate is open (hud.gd `call_ok`: free roam, settled, spaced from the last

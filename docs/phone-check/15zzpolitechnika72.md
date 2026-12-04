@@ -1,0 +1,2 @@
+part: 4
+| 15zzpolitechnika72 | With the BENCH card open, drive Nowowiejska, Rektorska and Filtrowa at midday, dusk, 21:00 and 03:00. Tap all three buildings and make a low helicopter pass. | Look for the two mosaics and classroom bands at Electronics, the blue ITB gable mark, and the canteen's glazed corner. Watch the office rows thin out and the campus entrances close while the ITB lobby stays lit. Check for duplicate shells, missing neighbours and changes in BENCH frame time. | Electronics, ITB and Stołówka Centralna, queue #72 |

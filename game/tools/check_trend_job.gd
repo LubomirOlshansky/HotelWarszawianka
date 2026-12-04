@@ -2977,6 +2977,9 @@ func _o_look() -> void:
 	_ok(is_equal_approx(tj._deski_at, tj._played + 1200.0), "...and the next call is 1200 s away")
 	_press(1)
 	# The dice of the call: caller, injured and the match's seed by the done jobs and the seconds played.
+	# Repeats only: with the padel chapter still open the call is always Kuba's (fix-plan v2 F4), and
+	# fakes.gd's wallet has wallet.gd's [intro] since chair race 3b, so the chapter is marked done here.
+	wallet.intro["qdone_padel"] = 1
 	for e: Array in [[0, 0.0], [2, 130.4], [3, 777.6], [1, 1500.0]]:
 		_rest_call()
 		tj.done = int(e[0])
@@ -2988,6 +2991,7 @@ func _o_look() -> void:
 		var seed_next := rng.randi()
 		_ok(tj.offer_deski_call(true) and tj.order["customer"] == who and tj.order["hurt"] == hurt and tj.order["seed"] == seed_next, "the call's caller, injured and seed come from the done jobs and the seconds played (%s, %s)" % [who, hurt])
 		_press(1)
+	wallet.intro.erase("qdone_padel")
 	# Zuzia waits for the calls too.
 	_rig()
 	_hour(12.0, 1)

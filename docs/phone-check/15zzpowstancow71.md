@@ -1,0 +1,2 @@
+part: 4
+| 15zzpowstancow71 | With the BENCH card open, drive Moniuszki past Plac Powstańców Warszawy, then Jasna, Boduena and Szpitalna. Repeat by day, at dusk, at 22:00 and at 03:00. Tap both landmark cards and fly over the roofs. | Check TVP's rounded stone corner, arched bays and blue-white NOWA letters, then the court's tall paired windows, warm lobby and Jasna corner wash. TVP rows thin out by the hour. The court stays darker above the entrance. Check the gap across Boduena, the neighbouring shells and frame time in BENCH. | TVP and NSA, queue #71 |
