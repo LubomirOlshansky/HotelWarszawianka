@@ -6,6 +6,7 @@ Usage:
     python3 -I tools/model_tracker.py --viewer[=DIR]   # the table and the 3D viewer in DIR (default build/models/)
           [--bins=DIR] [--blocks] [--prs] [--only=a,b] [--text-packs] [--map=CENTRUM.json]
           (--map draws another map under the dots, such as one still in a pull request)
+    python3 -I tools/model_tracker.py --guard[=DIR]    # exit 1 when the built site holds refs/, keys or home paths
     any of them takes --sites=PATH (a list export_sites.gd --list wrote) instead of running Godot for it
 
 F (2026-12-03): "a centralized place: what we modelled, what we planned, the priority, to see the
@@ -399,7 +400,7 @@ def build(sites_path=None):
         if s['key'] == 'palace':
             how.append('imported glb')
         r = {'id': s['key'], 'name': s['name'] if s['name'] and s['name'] != s['key'] else unnamed(s),
-             'spec_kind': ('3dtiles' if sp['tiles3d'] else 'photo') if sp else '', 'lane': '',
+             'spec_kind': ('tiles' if sp['tiles3d'] else 'photo') if sp else '', 'lane': '',
              'next': ('night pass (the spec has no night check)' if sp and not sp['night'] else ''),
              'keys': [s['key']], 'kind': s['kind'], 'status': 'done', 'priority': 'P4', 'order': 9999,
              'district': district(s['x'], s['z']), 'x': s['x'], 'z': s['z'], 'how': how, 'sources': ['site'],
@@ -529,7 +530,7 @@ def build(sites_path=None):
              'how': ['3D Tiles + photos spec' if sp['tiles3d'] else 'photo spec'], 'sources': ['spec ' + slug],
              'spec': sp['path'], 'code': ', '.join(spec_funcs.get(slug, [])[:3]),
              'note': 'built inside another site (the code names this spec)' if built else 'spec written, no model in the game yet',
-             'spec_kind': '3dtiles' if sp['tiles3d'] else 'photo', 'lane': '', 'next': '' if built else 'build from the spec'}
+             'spec_kind': 'tiles' if sp['tiles3d'] else 'photo', 'lane': '', 'next': '' if built else 'build from the spec'}
         rows.append(r)
 
     # Merge not-built rows that name the same place (next-100 rows quote queue and inventory rows).
@@ -794,6 +795,27 @@ def open_prs():
         return []
 
 
+# The viewer is public (models.aroundwarsaw.app): what must never be in it. Google imagery and our reference
+# photos stay in the gitignored refs/ (the Google imagery rule), keys stay out of files, and so do home paths.
+LEAK = re.compile(rb'refs/|3dtiles|streetview|/Users/|/home/|/mnt/|AIza[0-9A-Za-z_-]{20,}|ghp_[0-9A-Za-z]{20,}|sk-[0-9A-Za-z]{20,}', re.I)
+
+
+def guard(out_dir, skip=('TRACKER.md', 'sites.json')):
+    """Every file in the built viewer but the local-only ones (skip), searched for LEAK (the GLB packs too, gzip text or binary): 'path: match' lines."""
+    found = []
+    for base, _, files in os.walk(out_dir):
+        for name in files:
+            if name in skip:
+                continue
+            p = os.path.join(base, name)
+            data = open(p, 'rb').read()
+            if name.endswith('.txt') and name.startswith('p'):
+                data = gzip.decompress(base64.b64decode(data))
+            for m in LEAK.finditer(data):
+                found.append('%s: %s' % (os.path.relpath(p, out_dir), m.group(0)[:40].decode('latin-1')))
+    return found
+
+
 def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False, map_path=''):
     import status_page
     os.makedirs(os.path.join(out_dir, 'glb'), exist_ok=True)
@@ -865,6 +887,9 @@ def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False, map_path=''):
     payload = {'packs': 'txt' if text_packs else 'bin', 'rows': rows, 'models': models, 'status': STATUS, 'kinds': KIND_LABEL, 'map': layers,
                'blocks': blocks_xy, 'repo': REPO_URL}
     for r in rows:
+        # The site is public: a note's working-copy folder (refs/...) or project-files path is not shown.
+        for f in ('note', 'next'):
+            r[f] = re.sub(r'`?(?:refs|/mnt)/[^\s`;,)]*`?', 'reference photos', r.get(f) or '')
         r['glb'] = [k for k in r['keys'] if k in models]
         r['area'] = round(sum(sites[k]['w'] * sites[k]['d'] for k in r['keys'] if k in sites))
     with open(os.path.join(out_dir, 'data.json'), 'w', encoding='utf-8') as f:
@@ -873,12 +898,21 @@ def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False, map_path=''):
         html = f.read()
     with open(os.path.join(out_dir, 'index.html'), 'w', encoding='utf-8') as f:
         f.write(html)
+    leaks = guard(out_dir)
+    if leaks:
+        raise SystemExit('model_tracker: the viewer would publish what it must not:\n  ' + '\n  '.join(leaks))
     total = sum(len(b) for b in packs)
     print('model_tracker: viewer in %s, %d models in %d packs, %.1f MB of GLB' % (out_dir, len(models), len(packs), total / 1e6))
 
 
 def main(argv):
     opts = dict(a[2:].split('=', 1) if '=' in a else (a[2:], '') for a in argv if a.startswith('--'))
+    if 'guard' in opts:
+        leaks = guard(opts['guard'] or os.path.join(ROOT, 'build', 'models'), skip=())
+        for x in leaks:
+            print('  ' + x)
+        print('model_tracker guard: %s' % ('%d leak(s)' % len(leaks) if leaks else 'OK'))
+        return 1 if leaks else 0
     t = build(opts.get('sites'))
     text = write_md(t)
     probs = coverage(t)

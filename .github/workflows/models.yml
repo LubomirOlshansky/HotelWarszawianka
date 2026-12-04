@@ -1,6 +1,7 @@
 # Publishes the model tracker's 3D viewer (docs/models/README.md) to https://models.aroundwarsaw.app,
-# a public link (F, 2026-12-04), kept out of search engines (site/models/_headers, robots.txt). Runs when a merge to main touches the models,
-# the landmarks or the tracker, every night (for the "In PR" marks), and by hand.
+# a public link (F, 2026-12-04), kept out of search engines (site/models/_headers, robots.txt). Runs when
+# a merge to main touches the queue rows, the specs or the tracker, every night (new models, the map, the
+# "In PR" marks) and by hand. A guard step fails the run before the deploy if anything private got in.
 # Secrets: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, the same as site.yml. Without them it
 # builds the viewer and skips the deploy.
 name: models
@@ -8,9 +9,10 @@ name: models
 on:
   push:
     branches: [main]
-    paths: ["docs/models/**", "docs/landmarks/specs/**", "docs/CITY_INVENTORY.md", "game/scripts/**", "game/data/photo_fronts.json",
-            "game/map/centrum.json", "game/tools/export_sites.gd", "tools/model_tracker.py", "tools/model_viewer.html",
-            "tools/status_page.py", "site/models/**", ".github/workflows/models.yml"]
+    # The tracker's own files only (audit, 4 Dec: a 30-minute Godot job on every game merge is too much on
+    # a busy runner pool). New models and map changes reach the site with the nightly run.
+    paths: ["docs/models/**", "docs/landmarks/specs/**", "tools/model_tracker.py", "tools/model_viewer.html",
+            "site/models/**", ".github/workflows/models.yml"]
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
@@ -62,7 +64,12 @@ jobs:
         run: |
           python3 -I tools/model_tracker.py --viewer --prs
           cp site/models/_headers site/models/robots.txt build/models/
-          rm -f build/models/sites.json
+          rm -f build/models/sites.json build/models/TRACKER.md
+
+      # The site is public: fail before the deploy if any file holds refs/, 3D Tiles or Street View
+      # names, home paths or a key-looking string (the GLB packs included).
+      - name: Nothing private in the site
+        run: python3 -I tools/model_tracker.py --guard=build/models
 
       - name: Deploy to Cloudflare
         if: env.HAS_TOKEN == 'true'

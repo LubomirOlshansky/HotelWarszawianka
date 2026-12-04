@@ -70,11 +70,13 @@ game's shader; the turntable (`tools/turntable.sh KEY`) is still the check for a
 
 **https://models.aroundwarsaw.app**, public (F, 2026-12-04), kept out of search engines
 (`site/models/_headers`, `robots.txt`). `.github/workflows/models.yml` builds it with `--viewer --prs`
-on every merge to main that touches the models, the landmarks or the tracker, every night (for the
-"In PR" marks) and by hand (Actions, "models", Run workflow), and deploys `build/models/` as the
+on every merge to main that touches the queue rows, the specs or the tracker, every night (new models,
+the map, the "In PR" marks) and by hand (Actions, "models", Run workflow), and deploys `build/models/` as the
 Cloudflare Worker `aroundwarsaw-models` (`site/models/wrangler.jsonc`, the same Cloudflare secrets as
 the landing page). It holds only the game's own geometry and the tracker's data: never put 3D Tiles,
-Street View or reference photos in it.
+Street View or reference photos in it: `python3 -I tools/model_tracker.py --guard=build/models` (run by
+the viewer build and again before the deploy) fails on `refs/`, 3D Tiles or Street View names, home paths
+and key-looking strings, and the build rewrites a note's `refs/...` folder as "reference photos".
 
 The earlier copy, an artifact (https://claude.ai/artifact/5M4fXwnAJGZY5yvfWwTuiW), was built with
 `--prs --text-packs` (an artifact serves no binary files, so the packs are gzip in base64 `.txt`).
