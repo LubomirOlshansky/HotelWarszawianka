@@ -198,6 +198,12 @@ const TOWERS := [
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
 const INFO := {
+	"zaglebie_row": ["Zagłębie Kebabowe",
+			"Rząd pawilonów z zielonymi dachami przy alei Jana Pawła II.",
+			"A row of green-roofed pavilions on Aleja Jana Pawła II."],
+	"nowolipie17b": ["Nowolipie 17B",
+			"Pięciokondygnacyjny blok za pawilonami na Muranowie.",
+			"A five-storey Muranów apartment block behind the pavilions."],
 	"kino_muranow": ["Kino Muranów",
 			"Kino studyjne z 1951 roku. Przed nim fontanna z puttami.",
 			"An arthouse cinema since 1951. A fountain with putti in front."],
@@ -2286,6 +2292,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 		_flood_frac = FLOOD_CREAM
 		built += 1
 		match key:
+			"zaglebie_row":
+				_build_zaglebie_row(s)
+			"nowolipie17b":
+				_build_nowolipie17b(s)
 			"palace":
 				_build_palace(s)
 			"tarasy":

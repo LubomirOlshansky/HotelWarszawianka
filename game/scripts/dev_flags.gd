@@ -245,6 +245,11 @@ var crawl_group := ""
 var crawl_log := false
 ## THE TAPCZAN (tapczan.gd): --tapczan=0|in|taps|pong|drunk, --tapczan-log.
 var tapczan_flag := ""
+## Vipkac's questlines (vipkac_shop.gd, vipkac_drop.gd): --vipkac=shop|drop (met a second in),
+## --vipkac=call (Klaudia rings at once), --vipkac=client (picked up, Pani Bożena rings at once), --vipkac=0
+## (neither); --vipkac-log (the `vipkac_shop:` and `vipkac_drop:` lines).
+var vipkac_flag := ""
+var vipkac_log := false
 ## Bokiem na Narodowym, the grey box (drift_stadium.gd): --drift=osemka (straight in),
 ## --drift=osemka:bot (the decent bot drives), --drift=osemka:pose:H:B (posed for the wedge's shots),
 ## a last `:top` (WIDOK Z GÓRY) or `:wide` (the whole stadium, PR 2), --drift=0 (none). Any of them logs the run ("drift: ...").
@@ -1009,6 +1014,10 @@ func parse_with(args: PackedStringArray) -> void:
 			crawl_log = true
 		elif arg.begins_with("--tapczan="):
 			tapczan_flag = arg.trim_prefix("--tapczan=")
+		elif arg.begins_with("--vipkac="):
+			vipkac_flag = arg.trim_prefix("--vipkac=")
+		elif arg == "--vipkac-log":
+			vipkac_log = true
 		elif arg.begins_with("--drift="):
 			drift_flag = arg.trim_prefix("--drift=")
 		elif arg == "--tapczan-log":

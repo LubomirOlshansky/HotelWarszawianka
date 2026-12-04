@@ -250,6 +250,8 @@ SITE_AREAS = [
     (-756.0, 566.0, -726.0, 650.0),
     # Kino Muranów (landmarks.gd _find_kino_muranow): the cinema pavilion's outline under KM_AT
     (-1700.0, -1240.0, -1640.0, -1170.0),
+    # The 14 unnamed Jana Pawła II retail partitions and the Nowolipie 17B slab.
+    (-2119.0, -1033.0, -2074.0, -966.0),
     (-450.0, 1580.0, -385.0, 1670.0),       # Kościół Zbawiciela's nave and towers (landmarks.gd ZB_*; MDM's box ends at z 1620)
     (-490.0, 1525.0, -350.0, 1615.0),       # Plac Zbawiciela's colonnades (landmarks.gd _find_zbawiciela_plac: the 7.6 m roof parts)
     # the church kit (landmarks.gd CHURCHES): the outline under each church's `at` point
@@ -671,6 +673,8 @@ def main(map_dir):
     # The broad flights (landmarks/praga.gd lights the stadium's stairs; the prebuilt city's landmarks
     # get no sector data, so they ride in the index).
     index["steps_wide"] = [st for st in data.get("steps", []) if float(st.get("w", 0.0)) >= 7.0 and len(st["p"]) >= 4]
+    # The car parks' outlines, city-wide: props and billboards keep off them (eggs.gd).
+    index["lots"] = [{"k": a["k"], "p": a["p"]} for a in data.get("surfaces", []) if a["k"] == "parking"]
     index["sectors"] = {"size": SECTOR, "margin": MARGIN, "point_margin": POINT_MARGIN,
                         "i": [grid.i0, grid.i1], "j": [grid.j0, grid.j1],
                         "keys": [list(k) for k in keys]}

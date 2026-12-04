@@ -27,6 +27,7 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		"zaglebie_row": 850, "nowolipie17b": 2250,
 		"ethos": 3000,
 		"nautilus": 2500,
 		"nbp_centrala": 3000,
@@ -211,6 +212,23 @@ func _centre(flat: Array) -> Vector2:
 
 
 func _check_zones(marks, data: Dictionary) -> void:
+	# The 14 retail partitions and the 17B OSM shell belong to the two whole models.
+	for i in range(7127, 7141):
+		var at := _centre(data["buildings"][i]["p"])
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "zaglebie_row":
+			problems.append("zaglebie_row: retail outline %d is not replaced by its model" % i)
+	var flats := _centre(data["buildings"][1421]["p"])
+	var lod2_flats := Vector2(-2076.65, -998.0)
+	for at: Vector2 in [flats, lod2_flats]:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "nowolipie17b":
+			problems.append("nowolipie17b: the shell at %s is not replaced by its model" % at)
+	# Keep the corners, the second parallel slab and the adjacent service outlines.
+	for i: int in [1427, 1429, 1279, 6990, 10099]:
+		var at := _centre(data["buildings"][i]["p"])
+		if marks.replaces(at) or not _host_at(marks, at, {}).is_empty():
+			problems.append("Nowolipie: the neighbouring outline %d would be replaced" % i)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b7134"):
+		problems.append("zaglebie_row: the replaced retail photo front is still a site")
 	for s: Dictionary in marks.sites:
 		if s["key"] in ["muzeum", "metropolitan", "dosir", "szpital_praski", "atrium2", "mlt_west", "pereca",
 				"cyfryzacja", "radisson_coll", "atelier", "ethos", "nautilus", "architektura",
@@ -1255,6 +1273,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_inflancka_pools(s)
 		"kino_muranow":
 			marks._build_kino_muranow(s)
+		"zaglebie_row":
+			marks._build_zaglebie_row(s)
+		"nowolipie17b":
+			marks._build_nowolipie17b(s)
 		"intraco":
 			marks._build_intraco(s)
 		"gpxz":
