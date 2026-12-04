@@ -225,7 +225,7 @@ var _uv2 := Vector2.ZERO
 @export_storage var _decks: Array[Dictionary] = []
 ## Loop 3d-1: per deck piece, 1 if its start meets another piece's end of the same deck, 2 its
 ## end (a joint: _decks_at lets a point DECK_JOINT_SLACK past it count); made with the cells.
-var _deck_joints := PackedByteArray()
+@export_storage var _deck_joints := PackedByteArray()
 const DECK_JOINT_SLACK := 1.5
 ## Loop 3a (R1): the approaches of the bridges (tools/bake_roads.py `fills`: abutments,
 ## embankments, the ways onto a bridge where the 10 m terrain grid blurs the abutment into a
@@ -330,6 +330,7 @@ var _shared := {}
 func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial) -> Dictionary:
 	_out = self
 	_setup(JSON.parse_string(FileAccess.get_file_as_string(path)), building_mat, flat_mat)
+	_freeze_heights()
 	_soft_cars = PackedFloat64Array()
 	_soft_guard = PackedFloat64Array()
 	# v0.8: the landmarks replace whatever LoD2 or OpenStreetMap lump stood in their place.
@@ -370,6 +371,7 @@ func setup_streamed(index: Dictionary, building_mat: ShaderMaterial, flat_mat: S
 	_pick.resize(_roof_nx * _roof_nz * 2)
 	_pick.fill(0)
 	_index_decks()
+	_freeze_heights()
 	_ground_normals()
 	_global_shore = _find_shore_lines()
 	_index_raised()
@@ -384,23 +386,52 @@ func setup_streamed(index: Dictionary, building_mat: ShaderMaterial, flat_mat: S
 		add_child(works)
 
 
-## The prebuilt city (map/index.res) keeps the height grid, the decks, fills, aprons and tunnels
-## (@export_storage), but not what `_setup` makes from the index for `terrain_height` beside them:
-## the sunken places' floors (Patelnia, the Rotunda stair, the underpasses, Złote Tarasy's plaza),
-## the railway cutting west of Centralna, the rail yard (its island platforms' bases and the
-## people's lifts on them, `footway_lift`) and the decks over the cut. Without them the phone's
-## ground stood up to 7 m off the drawn one in 685 of 240,464 samples every 10 m (2026-11-15).
-## SectorStreamer makes them again on the prebuilt map once it has its data.
-func restore_heights() -> void:
-	_load_sunken()
-	if _rail_state.is_empty():
-		_load_cut()  # an index baked before _rail_state was saved
-	else:
-		_cut = RailCut.new()
-		_cut.restore(_rail_state.get("cut", {}))
-		_yard = RailYard.new()
-		_yard.restore(_rail_state.get("yard", {}))
-	_index_cut_decks()
+## TD-31 (docs/design/heights.md 4.2): every height store is made here, at setup, never on first use
+## by a reader, and saved in the prebuilt index (@export_storage): the deck cells, joints and feet,
+## the sunken floors, the decks over the railway cutting, the drawn ground's fine cells and the
+## University Library's garden ring. A reader then only reads, on any thread (the NaN car, #880),
+## and the phone loads exactly what the bake made (#824: 685 samples differed when four of these
+## were made again on the phone). check_walk's PATHS and bake_city's _same_heights hold it.
+func _freeze_heights() -> void:
+	if _deck_feet.size() != _decks.size():
+		_index_deck_feet()
+	_fine_index()
+	_library_lookup()
+	if not _plat_ready:
+		_index_platforms()
+	heights_version = HEIGHTS_VERSION
+
+
+## TD-31: the version of the saved height stores. A prebuilt index made before them (or with another
+## set) is stale: hydrate_heights says so and makes them again, so a stale index on a dev machine
+## still drives; the bake and check_map_data's stamps keep the shipped one current.
+const HEIGHTS_VERSION := 1
+@export_storage var heights_version := 0
+
+
+## The prebuilt city: the cut's and the yard's objects from their saved state (RailCut and RailYard
+## are not resources; `_rail_state` holds all they know). Nothing is sampled or made again here.
+func hydrate_heights() -> void:
+	if heights_version != HEIGHTS_VERSION or _rail_state.is_empty():
+		# WORKAROUND(arch): a stale index (baked before TD-31's saved stores) is made again, loudly; see TD-31.
+		push_error("map: the prebuilt index's heights are version %d, not %d (baked before TD-31 PR 2): run tools/setup_map.sh" % [
+				heights_version, HEIGHTS_VERSION])
+		_load_sunken()
+		if _rail_state.is_empty():
+			_load_cut()
+		else:
+			_hydrate_rail()
+		_index_cut_decks()
+		_freeze_heights()
+		return
+	_hydrate_rail()
+
+
+func _hydrate_rail() -> void:
+	_cut = RailCut.new()
+	_cut.restore(_rail_state.get("cut", {}))
+	_yard = RailYard.new()
+	_yard.restore(_rail_state.get("yard", {}))
 
 
 ## Loop 3c: each sector's lowest ground (- 20 m: tunnels, the river bed) and its highest roof
@@ -1185,7 +1216,7 @@ static func _make_tunnel_polys() -> Array:
 
 
 ## Deck segments over the cut box by 16 m cell (_index_cut_decks, after the decks load).
-var _cut_deck_cells := {}
+@export_storage var _cut_deck_cells := {}
 const CUT_DECK_REACH := 7.0
 
 
@@ -1216,7 +1247,7 @@ func _index_cut_decks() -> void:
 
 ## Where a deck over the cut box lands on the ground (an end within 2 m of the grid): the ground
 ## round it keeps its height, cut or not (the car rolls off the deck there).
-var _cut_landings := PackedVector3Array()
+@export_storage var _cut_landings := PackedVector3Array()
 
 
 ## 0 within a landing's ring, rising to 1 over LANDING_BLEND past it.
@@ -1927,8 +1958,8 @@ const UNDER_DECK_SLAB := 1.6
 const DECK_CELL := 16.0
 ## (cell x, cell z, group) -> segment codes (piece << 12 | segment), built on first use;
 ## and per cell, every segment whose corridor reaches into it.
-var _deck_cells := {}
-var _deck_any := {}
+@export_storage var _deck_cells := {}
+@export_storage var _deck_any := {}
 ## G6 (F: "when I was entering the bridge I went down under it"): a road deck piece's end that is
 ## no joint and stands within DECK_FOOT_STEP of the ground under its middle is a ramp's foot
 ## (bit 1 the first end, 2 the last). The ground beside the approach's fill can lie 1.5-2.4 m
@@ -1936,7 +1967,7 @@ var _deck_any := {}
 ## a car coming in at an angle there was more than 1.2 m under the slab and drove on under it.
 ## On the first DECK_FOOT metres of a foot, a car up to DECK_FOOT_UP under the slab climbs on.
 ## check_drive's entries pass drives onto every foot across the deck's width.
-var _deck_feet := PackedByteArray()
+@export_storage var _deck_feet := PackedByteArray()
 const DECK_FOOT := 10.0
 const DECK_FOOT_UP := 3.0
 const DECK_FOOT_STEP := 1.2
@@ -2553,8 +2584,8 @@ const SINK_MARGIN := 0.5
 ## A wall line's segment with both ends this close to a sunken ring's edge is the site's.
 const SINK_WALL_REACH := 0.6
 ## The rings as built: {"key", "ring", "grown", "box", "a", "b", "ha", "hb", "sub", "site", "style", "walk"}.
-var _sunk: Array[Dictionary] = []
-var _sunk_box := Rect2()
+@export_storage var _sunk: Array[Dictionary] = []
+@export_storage var _sunk_box := Rect2()
 
 
 func _load_sunken() -> void:
@@ -2673,21 +2704,27 @@ func footway_lift(line: PackedVector2Array) -> float:
 		return lift
 	# F (2026-11-13): people on the University Library's roof garden (landmarks.gd garden_lift)
 	if not _buw_looked:
-		_buw_looked = true
-		for l: Dictionary in data.get("landmarks", []):
-			if l.get("name", "") == "Biblioteka Uniwersytecka":
-				_library_ring = _pts(l["p"])
+		_library_lookup()
 	return Landmarks.garden_lift(line, _library_ring) if _library_ring.size() >= 3 else 0.0
 
 
+## The University Library's outline for footway_lift (`_freeze_heights`; a stub map that never ran
+## it looks it up on the first ask).
+func _library_lookup() -> void:
+	for l: Dictionary in data.get("landmarks", []):
+		if l.get("name", "") == "Biblioteka Uniwersytecka":
+			_library_ring = _pts(l["p"])
+	_buw_looked = true
+
+
 ## The University Library's outline for footway_lift, looked up once.
-var _library_ring := PackedVector2Array()
-var _buw_looked := false
+@export_storage var _library_ring := PackedVector2Array()
+@export_storage var _buw_looked := false
 
 
 ## The cut's and the yard's state (RailCut / RailYard `state`), saved with the prebuilt index so the
 ## phone's city has the cutting's and the platforms' heights without sampling the grid again
-## (`restore_heights`; making them takes ~0.6 s in the cloud).
+## (`hydrate_heights`; making them takes ~0.6 s in the cloud).
 @export_storage var _rail_state := {}
 
 
@@ -6766,17 +6803,17 @@ const SET_SUB := 10
 ## Grid cells (Vector2i(i, j)) an apron's corridor reaches, from `_aprons` (built on first use,
 ## the same for the whole city and each sector); loop 3e: and a lowering ground profile's, each
 ## with its sub-cells a side (GROUND_SUB, SET_SUB).
-var _fine_cells := {}
-var _fine_ready := false
+@export_storage var _fine_cells := {}
+@export_storage var _fine_ready := false
 
 
 func _fine_index() -> void:
 	if _fine_ready:
 		return
-	_fine_ready = true
 	_fine_cells.clear()
 	_corner_cache.clear()
 	if _t_h.is_empty():
+		_fine_ready = true
 		return
 	var step := float(_terrain["step"])
 	var gx := float(_terrain["x0"])
@@ -6860,6 +6897,8 @@ func _fine_index() -> void:
 				continue
 			_fine_cells[nb] = sc
 			todo.append(nb)
+	# Ready only once the tables are full: a reader on another thread never sees half of them.
+	_fine_ready = true
 
 
 ## Whether point p lies where _fine_index closes the edges between fine and coarse cells: by the
@@ -9455,10 +9494,10 @@ func _inset_run(run: PackedVector2Array, poly: PackedVector2Array, d: float) -> 
 ## its 0.1 m top, as _build_platforms draws it), NAN off the platforms. The props on a platform
 ## (the mapped shelters, benches and bins: they stood sunk into the slab) and the stop kits
 ## (street_details.gd, first_scene.gd) stand on it.
-var _plat_index := {}
-var _plat_polys: Array[PackedVector2Array] = []
-var _plat_tops := PackedFloat32Array()
-var _plat_ready := false
+@export_storage var _plat_index := {}
+@export_storage var _plat_polys: Array[PackedVector2Array] = []
+@export_storage var _plat_tops := PackedFloat32Array()
+@export_storage var _plat_ready := false
 
 
 func platform_top(x: float, z: float) -> float:
@@ -9473,7 +9512,6 @@ func platform_top(x: float, z: float) -> float:
 
 
 func _index_platforms() -> void:
-	_plat_ready = true
 	_plat_index.clear()
 	_plat_polys.clear()
 	_plat_tops.clear()
@@ -9498,6 +9536,8 @@ func _index_platforms() -> void:
 				var list: PackedInt32Array = _plat_index.get(key, PackedInt32Array())
 				list.append(k)
 				_plat_index[key] = list
+	# Ready only once the index is full (TD-31: a reader on another thread never sees half of it).
+	_plat_ready = true
 
 
 ## A cycle crossing's edge squares (P-11): their side in metres, a gap as long between them.

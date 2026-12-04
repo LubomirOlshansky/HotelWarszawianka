@@ -19,6 +19,9 @@ extends "res://scripts/activity.gd"
 ## by default, the kick feel on the tour); --chairs-log (`chairs:` lines: the join, the start,
 ## each lap with its time and place, the finish, one `race` line a race for F's phone session).
 ##
+## PR 2c: the view gets the talk (dialogue.gd, for the `chair_*` lines of dialogue.json) and the clock's
+## hour (the sky over Wola) at each start.
+##
 ## Cost idle: nothing (no ring, no mark in PR 1).
 
 const Match := preload("res://scripts/chair_match.gd")
@@ -66,6 +69,7 @@ func install(ctx: GameCtx) -> bool:
 	_car_body = ctx.car
 	world_node = ctx.world
 	_city_drawn = ctx.city_drawn
+	dialogue = ctx.dialogue
 	_opts = parse(_flag)
 	return true
 
@@ -209,6 +213,9 @@ func _begin() -> void:
 	if _city_drawn.is_valid():
 		_city_drawn.call(false)
 	race_view.pt = hud.pt if hud != null and "pt" in hud else 1.0
+	# PR 2c: the words (dialogue.json `chair_*` through dialogue.gd) and the sky over Wola by the clock.
+	race_view.talk = dialogue
+	race_view.hour = float(clock.call()) if clock.is_valid() else 12.0
 	race_view.auto = "decent" if bool(_opts.get("bot", false)) else ""
 	race_view.feel = str(_opts.get("feel", "kick"))
 	race_view.steer_mode = str(_opts.get("steer", "slide"))

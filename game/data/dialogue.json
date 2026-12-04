@@ -8496,5 +8496,48 @@
     ["Selekcja? Powiedz, że jesteś od Matiego. Nie pomoże, ale powiedz.", "The bouncer? Say you're with Mati. It won't help, but say it.", {"only": "smola"}],
     ["Woda ciepła! Serio. Prawie. Wskakuj.", "The water's warm! Really. Almost. Jump in.", {"only": "boat"}],
     ["To ten od kebsa! Ten z MLASKA!", "That's the kebab guy! The one from MLASK!", {"only": "fan"}]
+  ],
+  "chair_grid": [
+    ["SZEŚĆ KAW, ZERO HAMULCÓW.\nOLEK, STAŻYSTA. MIŁO MI.", "SIX COFFEES, ZERO BRAKES.\nOLEK, THE INTERN. HI.", {"only": "olek"}],
+    ["JADĘ JAK LISTA PŁAC:\nPOWOLI I CO DO GROSZA.", "I DRIVE LIKE PAYROLL:\nSLOWLY, TO THE GROSZ.", {"only": "bozena"}],
+    ["BEZ ZGODY COMPLIANCE.\nNOTUJĘ. I JADĘ.", "COMPLIANCE NEVER SIGNED\nTHIS OFF. NOTED. RACING.", {"only": "brajan"}],
+    ["ZRESTARTUJ KRZESŁO.\nNIE POMOGŁO? TO NIE ONO.", "RESTART THE CHAIR.\nNO GOOD? NOT THE CHAIR.", {"only": "aga"}],
+    ["KRZESŁO ZA 6000 ZŁ.\nLĘDŹWIE MAJĄ WŁASNY BUDŻET", "A 6,000 ZŁ CHAIR. THE\nLUMBAR HAS ITS OWN BUDGET.", {"only": "marek"}],
+    ["FALSTART.\nHR JUŻ PISZE NOTATKĘ.", "FALSE START.\nHR IS WRITING IT UP.", {"only": "false_start"}]
+  ],
+  "chair_race": [
+    ["BRAJAN BLOKUJE.\nZGODNIE Z PROCEDURĄ.", "BRAJAN IS BLOCKING.\nBY THE BOOK.", {"only": "lap2"}],
+    ["16:55. IT WDRAŻA.\nSERWEROWNIA ROBI MGŁĘ.", "16:55. IT DEPT DEPLOYS.\nTHE SERVER ROOM MAKES FOG.", {"only": "lap3"}],
+    ["TO BYŁ TORT JADZI.\nCZTERDZIESTKA ZOSTAŁA.", "THAT WAS JADZIA'S CAKE.\nSHE'S STILL FORTY.", {"only": "cake"}],
+    ["„JA TYLKO DO KSERO!”", "\"JUST TO THE COPIER!\"", {"only": "lift"}],
+    ["RAPORT KWARTALNY.\nPROSTO NA TOR.", "THE QUARTERLY REPORT.\nFILED ON THE TRACK.", {"only": "paper"}],
+    ["ODPOWIEDZ WSZYSTKIM.\n600 OSÓB DZIĘKUJE.", "REPLY ALL.\n600 PEOPLE SAY THANKS.", {"only": "reply_all"}],
+    ["KARTECZKA „PILNE”.\nNA KÓŁKACH.", "A NOTE: URGENT.\nON YOUR WHEELS.", {"only": "notes"}],
+    ["AUTORESPONDER:\n„WRACAM, JAK WYGRAM.”", "AUTO-REPLY:\n\"BACK WHEN I'VE WON.\"", {"only": "ooo"}],
+    ["PODWÓJNE ESPRESSO.\nTRZĘSIE SIĘ I KRZESŁO.", "DOUBLE ESPRESSO.\nTHE CHAIR SHAKES TOO.", {"only": "espresso"}],
+    ["FIKUS PRZEŻYŁ. CHYBA.", "THE FICUS LIVED. PROBABLY.", {"only": "soft"}],
+    ["UWAGA, MOKRA PODŁOGA.\nJUŻ SUCHA.", "CAUTION: WET FLOOR.\nDRY NOW.", {"only": "wet_floor"}],
+    ["HR PRZYPOMINA: NA KRZEŚLE\nSIĘ SIEDZI. ZASADNICZO.", "HR REMINDS YOU: A CHAIR\nIS FOR SITTING. MOSTLY.", {"only": "spin"}]
+  ],
+  "chair_crowd": [
+    ["DAWAJ, DAWAJ!", "GO, GO!"],
+    ["RAPORT POCZEKA!", "THE REPORT CAN WAIT!"],
+    ["NAGRYWAM!", "FILMING THIS!"],
+    ["MAM CALLA! ...DAWAJ!", "ON A CALL! ...GO!"],
+    ["TO JEST INTEGRACJA!", "IT'S TEAM BUILDING!"],
+    ["NIEEE! TORT!", "NOOO! THE CAKE!", {"only": "cake"}]
+  ],
+  "chair_pass": [
+    ["SORKI!!", "SORRY!!", {"only": "olek"}],
+    ["BEZ POŚPIECHU.", "NO RUSH.", {"only": "bozena"}],
+    ["ODNOTOWANO.", "NOTED.", {"only": "brajan"}],
+    ["TO BYŁ LAG.", "THAT WAS LAG.", {"only": "aga"}],
+    ["ODDZWONIĘ.", "I'LL CALL BACK.", {"only": "marek"}]
+  ],
+  "chair_result": [
+    ["Pracownik miesiąca. Zdjęcie zawiśnie w kuchni, przy mikrofali.", "Employee of the Month. Your photo goes up in the kitchen, by the microwave.", {"only": "p1"}],
+    ["Podium. Premia uznaniowa: uznano, że mała.", "Podium. A discretionary bonus: at their discretion, small.", {"only": "p23"}],
+    ["Poza podium. Feedback dostaniesz na piśmie. Kiedyś.", "Off the podium. You'll get feedback in writing. Someday.", {"only": "p46"}],
+    ["Brak mety. W systemie: urlop na żądanie.", "Did not finish. In the system: leave on demand.", {"only": "dnf"}]
   ]
 }

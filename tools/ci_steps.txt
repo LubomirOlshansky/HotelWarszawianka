@@ -95,6 +95,7 @@ freecam              quick
 gamepad              quick
 gametime             quick
 garage               quick
+ghostgate            quick
 governor             quick
 grades               quick
 graftproof           quick
@@ -181,6 +182,7 @@ police-soak          local     slow
 portbridge           roads
 postpasses           quick
 prebuilt             smoke
+prlists              quick
 promo                quick
 questbook            quick
 questlines           smoke

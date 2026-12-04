@@ -66,6 +66,62 @@ BOUNDARIES = [
 WORKER_SCRIPTS = {"landmarks.gd", "facade_kit.gd", "city_barriers.gd", "house_types.gd", "map_builder.gd"}
 WORKER_CALL = re.compile(r"(?<![\w.])load\s*\(|\bResourceLoader\.load\s*\(|\b(?:surface_get_arrays|get_image|get_faces)\s*\(")
 WORKER_LIST = "game/tools/worker_main_thread.json"
+# TD-31 (docs/design/heights.md 4.2): the height readers only read. Every store they use is made at
+# setup (`_freeze_heights`) and saved in the prebuilt index, so a read on the streamer's worker and one
+# on the main thread never race (the NaN car, #880) and the phone reads what the bake made (#824).
+# A reader that assigns to a member, changes one in place, or calls a builder fails, but for the
+# guarded fallbacks named here with why.
+HEIGHT_READERS = {
+    "terrain_height", "_fill_height", "_fill_height_base", "_set_hit_at", "_fill_base", "_grid_height",
+    "ground_height", "drive_height", "_strip_side", "_drive_level", "raise_at", "kerb_feel", "tunnel_floor",
+    "tunnel_floor_under", "in_tunnel", "_decks_at", "deck_height", "_deck_centre", "_deck_hit", "sunk_floor",
+    "_in_sunk_grown", "sunk_level", "footway_lift", "tunnel_height", "top_height", "roof_height",
+    "_drawn_height", "_drawn_corner", "_drawn_corner_raw", "_near_apron", "_by_cut_deck", "_landing_blend",
+    "_over_tunnel", "_surface_height", "platform_top",
+}
+HEIGHT_FALLBACKS = {
+    # (reader, the name it writes or calls): why it may.
+    ("_decks_at", "_index_decks"): "a stub map that never ran _freeze_heights; empty-guarded",
+    ("_decks_at", "_index_deck_feet"): "a stub map that never ran _freeze_heights; empty-guarded",
+    ("_deck_centre", "_index_decks"): "a stub map that never ran _freeze_heights; empty-guarded",
+    ("deck_height", "_index_decks"): "a stub map that never ran _freeze_heights; empty-guarded",
+    ("_drawn_height", "_fine_index"): "ready-flag guarded, the flag set only after the tables are full",
+    ("platform_top", "_index_platforms"): "ready-flag guarded, the flag set only after the index is full",
+    ("footway_lift", "_library_lookup"): "a stub map that never ran _freeze_heights; flag-guarded",
+    ("_drawn_corner", "_corner_cache"): "a cache of a pure function that only the sector builder reads, on one thread at a time",
+}
+HEIGHT_BUILDERS = {"_freeze_heights", "_index_platforms", "_hydrate_rail", "hydrate_heights", "_index_decks", "_index_deck_feet", "_fine_index", "_library_lookup", "_load_sunken",
+    "_load_cut", "_index_cut_decks", "_index_raised", "_load_decks", "_load_fills", "_load_aprons", "_load_tunnels"}
+MEMBER_WRITE = (r"(?<![\w.])(?:self\.)?({names})(?:\s*\[[^\]\n]*\])*\s*(?:(?:[-+*/%|&^]|<<|>>)?=(?!=)|\.(?:"
+        r"erase|clear|merge|append|append_array|push_back|push_front|pop_back|pop_front|pop_at|insert|remove_at|"
+        r"sort|sort_custom|shuffle|fill|resize|assign|set)\s*\()")
+
+
+def height_reader_writes(code: str) -> list[str]:
+    """map_builder.gd's height readers' writes to members and calls to the height builders (TD-31),
+    less HEIGHT_FALLBACKS: "reader(): name, line N" each."""
+    members = sorted(set(re.findall(r"^(?:@\w+\s+)*(?:static\s+)?var\s+([A-Za-z_]\w*)", code, re.M)), key=len, reverse=True)
+    write = re.compile(MEMBER_WRITE.format(names="|".join(map(re.escape, members)))) if members else None
+    call = re.compile(r"(?<![\w.])(?:self\.)?(" + "|".join(sorted(HEIGHT_BUILDERS)) + r")\s*\(")
+    found = []
+    funcs = functions_at(code) + [(len(code), "")]
+    for (start, name), (end, _) in zip(funcs, funcs[1:]):
+        if name not in HEIGHT_READERS:
+            continue
+        body = code[start:end]
+        top = re.search(r"\n(?=[^\s])", body)  # the body ends at the next line at column 0 (a var, a const)
+        if top:
+            body = body[:top.start()]
+        hits = [(m.start(), m.group(1)) for m in call.finditer(body)]
+        if write is not None:
+            hits += [(m.start(), m.group(1)) for m in write.finditer(body)]
+        for at, what in sorted(hits):
+            if (name, what) in HEIGHT_FALLBACKS:
+                continue
+            found.append(f"{name}(): {what}, line {code.count(chr(10), 0, start + at) + 1}")
+    return found
+
+
 # A write into the save outside its owner (TD-17): `wallet.<field>[...] = / += ...`, or a call that
 # changes the field's dictionary or array in place. Reads, comparisons and `wallet.save()` pass.
 WALLET_WRITE = re.compile(r"\bwallet\.[A-Za-z_]\w*(?:\s*\[[^\]\n]*\])*\s*(?:(?:[-+*/%|&^]|<<|>>)?=(?!=)|\.(?:"
@@ -206,6 +262,9 @@ def script_facts(rel: str, text: str, main_thread: frozenset = frozenset()) -> t
                 where = f"in {inside}()" if inside else "outside any function"
                 found.append(f"a worker-unsafe call ({m.group(0).strip(' (')}) in sector build code {where}, "
                         f"not in {WORKER_LIST}: game/scripts/{rel}:{line}")
+    if rel == "map_builder.gd":
+        for w in height_reader_writes(code):
+            found.append(f"a height reader writes (TD-31, HEIGHT_FALLBACKS): game/scripts/map_builder.gd {w}")
     for name, pattern, on_strings, allowed in BOUNDARIES:
         if rel in allowed:
             continue
@@ -389,6 +448,12 @@ def selftest() -> int:
             ("facade_kit.gd", "\n# load(\"res://x.tres\") in a comment\nconst _SELFTEST := preload(\"res://scripts/gpu_quirks.gd\")\n"
                 "func _selftest(r) -> void:\n\tr.load(\"x\")\n\tprint(\"surface_get_arrays(0)\")\n", ""),
             ("map_builder.gd", "\nfunc set_tree_detail_selftest() -> void:\n\tpass\n", ""),
+            # TD-31: a height reader that writes a member, or calls a builder, fails; a local passes.
+            ("map_builder.gd", "\nfunc terrain_height_selftest() -> void:\n\tpass\n", ""),
+            ("map_builder.gd", "\nvar _selftest_memo := {}\nfunc _over_tunnel(x: float, z: float) -> bool:\n\t_selftest_memo[x] = z\n\treturn false\n",
+                "a height reader writes (TD-31, HEIGHT_FALLBACKS): game/scripts/map_builder.gd _over_tunnel(): _selftest_memo"),
+            ("map_builder.gd", "\nfunc sunk_level(sk: Dictionary, p: Vector2) -> float:\n\t_load_sunken()\n\treturn 0.0\n",
+                "a height reader writes (TD-31, HEIGHT_FALLBACKS): game/scripts/map_builder.gd sunk_level(): _load_sunken"),
             ("hud.gd", "\nfunc _selftest(m: ArrayMesh) -> Array:\n\treturn m.surface_get_arrays(0)\n", ""),
             ("../tools/worker_main_thread.json", "a gone func", "game/tools/worker_main_thread.json: no func _selftest_gone"),
             ("../tools/worker_main_thread.json", "no why", "game/tools/worker_main_thread.json: map_builder.gd _make_shared says no `why`"),
