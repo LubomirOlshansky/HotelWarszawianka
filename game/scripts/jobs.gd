@@ -193,9 +193,9 @@ var _rng := RandomNumberGenerator.new()
 var pinned := -1
 ## PT-16: where the car was when the result card came up.
 var _result_at := Vector3.ZERO
-## Zagłębie Kebabowe: Kino Femina's point (the welcome line), whether the craft kebab's wait runs (s
+## Zagłębie Kebabowe: the pavilion row's point (the welcome line), whether the craft kebab's wait runs (s
 ## left; the order's "premium" is set when it ends) and whether the welcome played this session.
-var _femina := Vector2.INF
+var _zag_row := Vector2.INF
 var _craft_t := 0.0
 var _welcomed := false
 ## Testing: --craft=plain makes the autopilot take the plain kebab at the craft shop.
@@ -264,9 +264,16 @@ func setup(world: Node3D) -> void:
 	var stand_mesh := Props.kebab_stand()
 	_stand_halo = Props.halo(7.5, Color(1.0, 0.5, 0.25, 0.5))
 	_halo_mat = Props.glow_material(true)
-	var pois: Array = map_data.get("pois", []).duplicate()
-	# Zagłębie Kebabowe (docs/design/zaglebie-kebabowe.md): five shops on Al. Solidarności by Kino Femina.
-	pois.append_array(Zaglebie.extra_pois(map_data.get("origin", [52.234, 21.024])))
+	var origin: Array = map_data.get("origin", [52.234, 21.024])
+	var pois: Array = []
+	for p: Dictionary in map_data.get("pois", []):
+		# The row's own OSM kebab pavilion is one of Zagłębie's five shops now (no kiosk beside it).
+		if String(p["k"]) == "kebab" and Zaglebie.replaces(origin, Vector2(float(p["x"]), float(p["z"]))):
+			continue
+		pois.append(p)
+	# Zagłębie Kebabowe (docs/design/zaglebie-kebabowe.md): five shops in the pavilion row on Al. Jana
+	# Pawła II by Nowolipie (the site zaglebie_row).
+	pois.append_array(Zaglebie.extra_pois(origin))
 	for p in pois:
 		match String(p["k"]):
 			"kebab":
@@ -281,7 +288,7 @@ func setup(world: Node3D) -> void:
 		_add_station(GDANSKI, world)
 	_world = world
 	_stand_mesh = stand_mesh
-	_femina = Zaglebie.femina_at(map_data.get("origin", [52.234, 21.024]))
+	_zag_row = Zaglebie.row_at(origin)
 	_build_stand_tiles()
 	_name_zaglebie()
 	for s in _stands:
@@ -391,6 +398,9 @@ func name_stand(i: int, words: String, line_tag: String) -> void:
 		return
 	_stands[i]["name"] = words
 	_stands[i]["tag"] = line_tag
+	if bool(_stands[i].get("pav", false)):
+		_build_stand_tiles()  # a pavilion of the Zagłębie row: its neon fascia names it, no kiosk
+		return
 	var mi := MeshInstance3D.new()
 	mi.name = "NamedStand"
 	mi.mesh = Props.named_kebab_stand(words)
@@ -452,6 +462,11 @@ func _add_stand(p: Dictionary, _mesh: ArrayMesh, world: Node3D) -> void:
 		return
 	var spot: Vector2 = k["spot"]
 	var side: Vector2 = k["side"]
+	# A Zagłębie pavilion (`pav`): the row's building is the shop, so the stand sits at its door
+	# on the pavement with no kiosk of its own (no mesh, no body).
+	var pav := bool(p.get("pav", false))
+	if pav:
+		spot = Vector2(door[0], door[1])
 	var ring2: Vector2 = k["centre"] + side * maxf(half - 2.0, 0.0)
 	var ring3 := Vector3(ring2.x, _road_y(ring2, k["edge"]), ring2.y)
 	var at := Vector3(spot.x, map.terrain_height(spot.x, spot.y), spot.y)
@@ -460,14 +475,15 @@ func _add_stand(p: Dictionary, _mesh: ArrayMesh, world: Node3D) -> void:
 	# Loop MW-2 (parodies.md 6.1): the stand's kiosk is drawn by its tile's MultiMesh
 	# (_build_stand_tiles); a named stand gets a mesh of its own (name_stand).
 	# Solid: the car stops at the kiosk.
-	var body := StaticBody3D.new()
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(3.1, 2.6, 2.1)
-	shape.shape = box
-	shape.position.y = 1.3
-	body.add_child(shape)
-	node.add_child(body)
+	if not pav:
+		var body := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(3.1, 2.6, 2.1)
+		shape.shape = box
+		shape.position.y = 1.3
+		body.add_child(shape)
+		node.add_child(body)
 	# The board's glow at night.
 	var halo := MeshInstance3D.new()
 	halo.mesh = _stand_halo
@@ -485,7 +501,7 @@ func _add_stand(p: Dictionary, _mesh: ArrayMesh, world: Node3D) -> void:
 	marker.global_position = ring3
 	_stands.append({"ring": ring3, "at": at, "heading": k["heading"], "node": node, "marker": marker, "cool": false,
 			"edge": k["edge"], "s": k["s"], "xf": Transform3D(Basis(Vector3.UP, yaw), at), "name": "", "tag": "",
-			"zag": String(p.get("zag", ""))})
+			"zag": String(p.get("zag", "")), "pav": pav})
 
 
 func _add_station(p: Dictionary, world: Node3D) -> void:
@@ -1313,7 +1329,7 @@ func _trail(zag: String) -> void:
 
 ## The Zagłębie's welcome line, once, when the car first comes near Kino Femina.
 func _welcome() -> void:
-	if _welcomed or _femina == Vector2.INF or _flat(car.global_position, Vector3(_femina.x, 0.0, _femina.y)) > Zaglebie.WELCOME_R:
+	if _welcomed or _zag_row == Vector2.INF or _flat(car.global_position, Vector3(_zag_row.x, 0.0, _zag_row.y)) > Zaglebie.WELCOME_R:
 		return
 	_welcomed = true
 	if int(wallet.keep.get(Zaglebie.KEEP_SEEN, 0)) > 0:

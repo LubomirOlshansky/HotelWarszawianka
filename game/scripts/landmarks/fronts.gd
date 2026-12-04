@@ -145,6 +145,20 @@ const SKINS := [
 	# over a dark stone and glass base, not a dark punched block.
 	{"key": "wolf_marszalkowska", "osm": "Wolf Marszałkowska", "mode": M_SKIN + float(S_BANDS) / 16.0, "wall": "#5f7a90", "roof": "#596066"},
 	{"key": "mostowski", "osm": "Pałac Mostowskich", "model": true, "mode": M_STONE, "wall": "#eee3c9", "roof": "#9a9ba2"},
+	# The unnamed OSM retail partitions include the terrace behind the pavilion roofs.
+	{"key": "zaglebie_row", "model": true, "mode": M_STONE, "wall": "#663137", "roof": "#71917d",
+			"photo_front": "b7134",
+			# The concave north outline's vertex mean sits outside its own ring.
+			"run": [-2117.55, -1032.12],
+			"at": [Vector2(-2115.19, -1033.65), Vector2(-2111.33, -1029.83),
+				Vector2(-2107.51, -1025.78), Vector2(-2104.30, -1021.81),
+				Vector2(-2101.57, -1013.40), Vector2(-2099.30, -1009.20),
+				Vector2(-2095.90, -1002.90), Vector2(-2091.43, -994.52),
+				Vector2(-2088.05, -988.23), Vector2(-2085.78, -983.95),
+				Vector2(-2083.53, -979.73), Vector2(-2081.30, -975.55),
+				Vector2(-2079.05, -971.35), Vector2(-2075.36, -966.48)]},
+	{"key": "nowolipie17b", "model": true, "mode": M_STONE, "wall": "#d8ccb2", "roof": "#6a727c",
+			"at": [Vector2(-2076.95, -994.71)]},
 	{"key": "hotel_saski", "osm": "Hotel Saski", "model": true, "mode": M_STONE, "wall": "#f0f0ec", "roof": "#a9b3bf", "photo_front": "b12827"},
 	{"key": "muzeum_niepodleglosci", "osm": "Muzeum Niepodległości", "model": true, "mode": M_STONE, "wall": "#f3f2ee", "roof": "#c2d1c3"},
 	{"key": "muzeum_etnograficzne", "model": true, "mode": M_STONE,

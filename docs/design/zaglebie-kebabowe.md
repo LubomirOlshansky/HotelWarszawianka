@@ -5,13 +5,23 @@ with quests to kebab delivery from it. The cluster is on Al. Solidarności, the 
 between Jana Pawła II and Femina; the delivery quests hook into the existing kebab order system
 (`jobs.gd`). Every shop name is our parody; Kino Femina is a real place and keeps its name.
 
+**Moved 2026-12-03 (F):** the first build put the five shops on Al. Solidarności's south pavement.
+The real "kebab basin" is the row of single-storey, green-roofed pavilions on the east side of
+Al. Jana Pawła II between Nowolipie and Al. Solidarności, in front of the five-storey block
+Nowolipie 17B (about 140 m from Femina). The shops now stand at the row's doors (`Zaglebie.ROW`,
+1.5 m in front of the glass), draw no kiosk (`pav`: the pavilion is the shop), the map's own OSM
+kebab stand in the row is replaced (`Zaglebie.replaces`), and the row and the block are whole
+models (sites `zaglebie_row` and `nowolipie17b`, shape from 3D Tiles via Cesium). Three more
+pavilions carry sign-only parodies: ŁAPKO KEBAB, TANDEM KEBAB, PITA PAN (`Zaglebie.SIGNS`).
+`check_zaglebie` fails if any shop or sign leaves Jana Pawła II or the front of the row.
+
 ## 1. What is real
 
 | Thing | Fact | Source |
 | --- | --- | --- |
 | Kino Femina | a cinema at Al. Solidarności 115, 00-120 Warszawa, pin 52.24205 N, 20.99459 E | aroundus.com place page; the cinema's own address |
 | The building | already in the map as a building footprint (24 m, OSM); there is no named landmark, so no skin | `map/centrum.json` |
-| The kebab shops there | the street is lined with kebab and bistro shops; their real names are not used | F |
+| The kebab shops there | a row of about nine kebab pavilions on Al. Jana Pawła II by Nowolipie; their real names are not used (brand_denylist) | F's map screenshot 2026-12-03, 3D Tiles |
 
 The Mac photo check is parked (QUESTIONS): the real colour and shape of Femina's front, and whether
 a marquee over the door should join the sign.
@@ -28,7 +38,8 @@ a marquee over the door should join the sign.
 
 The signs ride `Storefronts.VENUES` (neon fascia on the wall the ray finds); Femina gets KINO /
 FEMINA in red above them. The five stands wear name boards under KEBAB and the vendors' `zag_*`
-line tags. Five stands within 76 m of Femina, at least 23 m apart, all on the real lane graph.
+line tags. Five stands on the row's pavement, 16 m apart, all on the real lane graph; the three
+sign-only pavilions sit between them.
 
 ## 3. The quests
 
@@ -36,7 +47,7 @@ line tags. Five stands within 76 m of Femina, at least 23 m apart, all on the re
   card, heat, beacon, courier race, night bonus, stop assist) with that shop's twist above.
 - **Szlak Szpili (the Skewer Trail).** One delivery from each of the five shops pays +120 zł and
   +25 respect once (saved in `wallet.keep["zaglebie_trail"]`). A toast says so.
-- **The welcome.** The first time the car comes within 80 m of Femina, a lore line (group
+- **The welcome.** The first time the car comes within 80 m of the row, a lore line (group
   `zaglebie`, 6 lines) shows once per save.
 - **Lore.** Pasha and the King have not spoken since the garlic dispute; Uncle Erdal mediates over
   tea; nobody has eaten at all five in a day; Femina empties hungry; the craft kebab's sourdough.
