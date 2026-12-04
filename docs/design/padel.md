@@ -17,10 +17,8 @@ sport is mostly about the hoodie, the story from the court and finding a fourth 
 - **Pro Shop "Rakieta w Cenie"** (idea): sells racket, hoodie and a "partner finder" board.
 
 - **WTS DESKA** (built 2026-11-02, `landmarks.gd` DESKI; parody of the real WTS DeSki at Zaruskiego 8
-  south of Most Łazienkowski): a winter dome over three clay courts, a hard-court hall, and an
-  outdoor charcoal padel court with four players and floodlights. The DESKA neon marks the
-  clubhouse. The arrival beacon is on Zaruskiego by the drive at (1628, 1328). Notebook place
-  `deski`, three padel lines about it, and a
+  by Most Łazienkowski): a closed tennis hall over four mapped pitches, one outdoor glass padel
+  court (blue, lit at night, floodlights) with four players, a DESKA neon on the clubhouse. Notebook place `deski`, three padel lines about it, and a
   "Czwarty" phone call (`trend_job.gd offer_deski_call`, `--trend-job=7`): a friend rings, one of
   the four hurt a leg at pole dance, drive or fly to the gate within 8 minutes (the helicopter
   counts within 28 m). Tone: affectionate, no private people.

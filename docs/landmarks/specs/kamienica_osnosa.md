@@ -79,3 +79,5 @@ python3 -I tools/facade_budget.py tenement_window:48 casement:22 panes:42 balcon
 | blind_openings | kit_tenement_window, kit_casements and kit_panes with opaque infill and lights off | four upper street rows | street and court | M_STONE infill and unlit M_PANE | rhythm of sealed openings |
 | balcony_stacks | kit_balcony_run with SCREEN rail | up to three per stack | Twarda | M_STONE slab and grey iron | projecting street bays |
 | gate | kit_gateway with closed infill | about 2.4 × 3.1 m | Twarda ground | M_STONE | sealed entrance at number 28 |
+
+Collision note (2026-12-04): the car wall sits 0.4 m behind the drawn facade over 1.5 m where the Twarda lane ends (wola.gd, lane_clearance). Do not move it back to the facade line: the drive-prebuilt check puts a lane spot there.
