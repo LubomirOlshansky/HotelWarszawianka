@@ -8175,6 +8175,113 @@ func _rostkowski_back(crosswing: PackedVector2Array, west: PackedVector2Array,
 		kit_night("flats_warm", 21.0)
 		kit_flat(6.0)
 		kit_panes(_spread(0.56, width - 0.56, side[3]), rows, 1.02, 1.68, Color("#697783"))
+# --- Prima Court, Nowogrodzka 68 -----------------------------------------------------------
+
+const PRIMA_ORIGIN := Vector2(-1804.3, 924.6)
+const PRIMA_AXIS := Vector2(0.93645, -0.35081)
+const PRIMA_WALL := Color("#b8b7ad")
+const PRIMA_ROOF := Color("#666d71")
+const PRIMA_GLASS := Color("#4d777b")
+const PRIMA_FRAME := Color("#303c40")
+
+func _find_prima_court() -> void:
+	var prima := _landmark("Prima Court")
+	if prima.size() >= 3:
+		_add_site("prima_court", [prima])
+
+
+## The low curve, main shaft and eighth-storey deck follow separate GUGiK roof bands.
+func _build_prima_court(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(PRIMA_ORIGIN, PRIMA_ORIGIN + PRIMA_AXIS)
+	var shaft := _lpoly([[0.0, 0.0], [0.0, -8.95], [5.45, -9.05], [5.5, -12.0],
+		[9.1, -12.0], [9.1, -14.15], [12.8, -14.15], [12.8, -17.45],
+		[35.4, -17.45], [35.3, 0.0]])
+	var base := _ring_out(shaft, -0.58)
+	var bow := _lpoly([[19.9, -17.43], [20.6, -19.7], [22.5, -21.1],
+		[24.0, -21.3], [35.4, -21.3], [35.4, -17.43]])
+	var crown := _lpoly([[5.8, -0.04], [5.8, -7.8], [13.2, -7.8], [13.2, -10.7],
+		[20.4, -10.7], [20.4, -14.2], [24.7, -14.2], [24.7, -8.3],
+		[23.8, -7.7], [23.8, -0.04]])
+	_prism(base, _g - 0.8, _g + 4.1, PRIMA_WALL.darkened(0.17), Color.TRANSPARENT)
+	_prism(shaft, _g + 4.1, _g + 26.2, PRIMA_WALL, PRIMA_ROOF)
+	_soffit(shaft, _g + 4.1, PRIMA_WALL.darkened(0.17))
+	_prism(bow, _g - 0.8, _g + 13.3, PRIMA_WALL, PRIMA_ROOF.lightened(0.08))
+	_prism(crown, _g + 26.2, _g + 29.5, PRIMA_WALL, PRIMA_ROOF.lightened(0.08))
+	_collide(base)
+	_collide(bow)
+	_prima_nowogrodzka(shaft, base, crown)
+	_prima_east_return(shaft)
+	for i: int in [2, 4, 6, 7]:
+		var a := shaft[i]
+		var b := shaft[i + 1]
+		var width := kit_front_out(a, b, _out(shaft, a, b))
+		kit_night("office_rows")
+		kit_panes(_spread(0.55, width - 0.55, maxi(1, roundi(width / 3.7))),
+				[_g + 7.2, _g + 11.1, _g + 15.0, _g + 18.9, _g + 22.8], 0.9, 1.4, PRIMA_GLASS)
+	var rear := kit_front_out(bow[3], bow[4], _out(bow, bow[3], bow[4]))
+	kit_night("office_rows")
+	kit_panes(_spread(0.55, rear - 0.55, 4), [_g + 4.8, _g + 8.9], 1.45, 1.6, PRIMA_GLASS)
+
+
+## The broad glass fields and smaller punched ribbons follow the groups seen from Nowogrodzka.
+func _prima_nowogrodzka(shaft: PackedVector2Array, base: PackedVector2Array, crown: PackedVector2Array) -> void:
+	var g := _g
+	var width := kit_front(shaft[0], shaft[9])
+	kit_night("office_rows")
+	var bays := kit_rhythm(0.6, width - 0.6, [1, 1.1, 1.1, -0.45, 1.6, 1.6, -0.45, 1.05, 1.05])
+	for i in bays.size():
+		var u: float = bays[i]
+		if i in [3, 4]:
+			kit_curtain(u - 2.40, u + 2.40, g + 4.4, g + 25.3, 1.2, 3.49,
+					PRIMA_GLASS, PRIMA_FRAME.lightened(0.13), PRIMA_FRAME)
+			continue
+		for y: float in [5.27, 8.86, 12.45, 16.04, 19.63, 23.22]:
+			kit_ribbon(u - 1.72, u + 1.72, g + y, 1.86, 1.15, PRIMA_FRAME, PRIMA_GLASS.lightened(0.10))
+	kit_shade(0.22, width - 0.22, g + 26.05, 0.20, PRIMA_WALL)
+	var top_width := kit_front(crown[0], crown[9])
+	kit_night("office_rows")
+	for u: float in kit_rhythm(0.34, top_width - 0.34, [1, 1.17, -0.48, 1.45, 1.45]):
+		kit_ribbon(u - 1.43, u + 1.43, g + 27.04, 1.77, 0.97, PRIMA_FRAME, PRIMA_GLASS)
+	# Use the same street origin on the recessed ground plane.
+	kit_front(shaft[0], shaft[9])
+	var recess := (base[0] - shaft[0]).dot(_b)
+	kit_face(recess)
+	kit_night("office_rows")
+	for i in [0, 1, 2, 4]:
+		kit_shopfront(bays[i], g + 0.16, g + 3.25, 1.39, PRIMA_FRAME, PRIMA_GLASS, PRIMA_WALL)
+	var door: float = bays[3]
+	kit_lobby(door - 2.0, door + 2.0, 2.94, Color("#87806d"))
+	kit_face(recess + 0.14)
+	kit_lesenes(door - 2.05, door + 2.05, g + 0.12, g + 2.94, 4, PRIMA_FRAME, 0.09)
+	kit_face(recess)
+	kit_canopy(door, g + 3.84, 2.36, 0.93, PRIMA_FRAME, PRIMA_WALL)
+	kit_face(recess + 0.16)
+	kit_letters("PRIMO BIURA", door, g + 3.18, 0.51, Color("#e8bd73"), M_LAMP)
+	# One elliptical frame gives the fictional sign its own silhouette.
+	var sign_centre := Vector2(door, g + 3.41)
+	var sign_radii := Vector2(2.20, 0.27)
+	for i in 12:
+		var a := Vector2.from_angle(TAU * float(i) / 12.0) * sign_radii
+		var b := Vector2.from_angle(TAU * float(i + 1) / 12.0) * sign_radii
+		kit_edge_line(sign_centre + a, sign_centre + b, Color("#c99b56"), 0.055)
+	kit_edge_line(Vector2(door - 2.16, g + 3.76), Vector2(door + 2.16, g + 3.76),
+			Color("#b99e72"), 0.08)
+	kit_face(recess)
+	kit_gateway(bays[6], g + 0.06, 2.86, 1.30, PRIMA_FRAME, false)
+
+
+func _prima_east_return(shaft: PackedVector2Array) -> void:
+	var width := kit_front_out(shaft[8], shaft[9], _out(shaft, shaft[8], shaft[9]))
+	kit_night("office_rows")
+	var bays := kit_rhythm(0.3, width - 0.3, [-0.6, 1.15, 1.15, 1.15, -0.45, 1.1, 1.1])
+	for y: float in [5.27, 8.86, 12.45, 16.04, 19.63, 23.22]:
+		for u: float in bays:
+			kit_ribbon(u - 0.93, u + 0.93, _g + y, 1.75, 0.96, PRIMA_FRAME, PRIMA_GLASS)
+	kit_shade(0.16, width - 0.16, _g + 26.08, 0.21, PRIMA_WALL)
+
+
 # --- Pasaż Saski and Grzybowska Park, Grzybowska Street ---------------------------------------
 
 const PASAZ_SASKI_WALL := Color("#e1ddd0")
@@ -8599,3 +8706,137 @@ func _sad_51a_attic() -> void:
 				Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, -1.0)
 		_tri(east[0], east[i], east[i + 1], end_normal, SAD_51A_WALL,
 				Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, -1.0)
+
+
+# --- Metropoint Office (docs/landmarks/specs/metropoint.md) ------------------------------------
+
+const METROPOINT_WALL := Color("#506775")
+const METROPOINT_BASE := Color("#414d56")
+const METROPOINT_ROOF := Color("#626870")
+const METROPOINT_TERRACE := Color("#69765c")
+const METROPOINT_FIN := Color("#adb7ba")
+const METROPOINT_FRAME := Color("#303b43")
+const METROPOINT_GLASS := Color("#75909f")
+const METROPOINT_LOBBY := Color("#938b7e")
+const METROPOINT_KAROLKOWA := [1, 1, 2, 2, 2, 2, 1, 1]
+const METROPOINT_HRUBIESZOWSKA := [2, 2, 1, 1, 2, 2]
+const METROPOINT_LANE := [1, 2, 2, 2, 2, 1]
+
+
+## The wide lower plate steps first at the south end, then back from the east patio.
+func _build_metropoint(site: Dictionary) -> void:
+	var origin := Vector2(-3063.0, 354.6)
+	kit_front(origin, origin + Vector2(0.984, -0.178))
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var base := _lpoly([[1.1, 1.0], [35.1, 1.0], [35.1, 12.1], [21.6, 12.1],
+		[21.6, 23.8], [23.5, 23.8], [23.5, 39.0], [7.7, 39.9], [7.3, 32.1], [1.1, 32.3]])
+	var first := _lpoly([[0.55, 0.6], [35.6, 0.6], [35.6, 14.1], [22.6, 14.1],
+		[22.6, 24.0], [24.1, 24.0], [24.1, 39.6], [7.2, 40.5], [6.8, 32.6], [0.55, 33.0]])
+	var shoulder := _lpoly([[0.0, 0.0], [36.1, 0.0], [36.1, 16.0], [23.2, 16.1],
+		[23.2, 24.2], [24.7, 24.2], [24.7, 40.1], [6.8, 41.1], [6.2, 33.2], [0.0, 33.5]])
+	var fifth := _lpoly([[0.35, 0.45], [35.55, 0.45], [35.55, 15.65], [22.85, 15.75],
+		[22.85, 32.25], [0.35, 32.9]])
+	var upper := _lpoly([[0.85, 0.95], [22.0, 0.95], [22.0, 31.3], [0.85, 32.0]])
+	_prism(base, _g - 0.9, _g + 3.7, METROPOINT_BASE, Color.TRANSPARENT)
+	_prism(first, _g + 3.7, _g + 7.4, METROPOINT_WALL.darkened(0.1), Color.TRANSPARENT)
+	_soffit(first, _g + 3.7, METROPOINT_BASE)
+	_prism(shoulder, _g + 7.4, _g + 18.5, METROPOINT_WALL, METROPOINT_ROOF)
+	_soffit(shoulder, _g + 7.4, METROPOINT_BASE)
+	_prism(fifth, _g + 18.5, _g + 22.2, METROPOINT_WALL, METROPOINT_ROOF)
+	_prism(upper, _g + 22.2, _g + 40.7, METROPOINT_WALL, METROPOINT_ROOF)
+	# The green roofs occupy the broad terraces inside their grey deck edges.
+	_lbox(15.6, 36.45, 8.35, 2.7, _g + 18.5, _g + 18.62, METROPOINT_TERRACE, M_STONE, METROPOINT_TERRACE)
+	_lbox(28.95, 8.1, 5.95, 7.0, _g + 22.2, _g + 22.32, METROPOINT_TERRACE, M_STONE, METROPOINT_TERRACE)
+	_collide(base)
+	_metropoint_office_faces(first, 3.7, 7.4, {
+		0: METROPOINT_LANE, 1: [1, 2, 1], 2: [2, 1, 2], 5: [1, 2, 2, 1],
+		6: METROPOINT_HRUBIESZOWSKA,
+		9: [1, 1, 2, 2, 2, -2, 1, 1]})
+	_metropoint_office_faces(shoulder, 7.4, 18.5, {
+		0: METROPOINT_LANE, 1: [1, 2, 2, 1], 2: [2, 1, 2], 3: [1, 2, 1],
+		5: [1, 2, 2, 1], 6: METROPOINT_HRUBIESZOWSKA, 7: [1, 2, 1],
+		8: [1, 1], 9: METROPOINT_KAROLKOWA})
+	_metropoint_office_faces(fifth, 18.5, 22.2, {
+		0: METROPOINT_LANE, 1: [1, 2, 2, 1], 2: [2, 1, 2], 3: [1, 2, 2, 1],
+		4: [2, 1, 1, 2], 5: METROPOINT_KAROLKOWA})
+	_metropoint_office_faces(upper, 22.2, 40.7, {
+		0: METROPOINT_LANE, 1: [1, 2, 2, 2, 1], 2: METROPOINT_HRUBIESZOWSKA, 3: METROPOINT_KAROLKOWA})
+	_metropoint_entry(base, first)
+
+
+## Broad glass groups and narrow returns keep the same mullion spacing within each office tier.
+func _metropoint_office_faces(ring: PackedVector2Array, low: float, high: float, rhythms: Dictionary) -> void:
+	for i: int in rhythms:
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		var weights: Array = rhythms[i]
+		var units := 0.0
+		for weight: int in weights:
+			units += absf(weight)
+		var module := (width - 0.46) / units
+		var centers := kit_rhythm(0.23, width - 0.23, weights)
+		kit_night("office_rows", high)
+		var runs: Array[Vector2] = [Vector2(0.23, width - 0.23)]
+		if weights.has(-2):
+			# The first Karolkowa tier leaves this two-module gap over the lobby.
+			var gap_mid := kit_rhythm(0.23, width - 0.23, METROPOINT_KAROLKOWA)[5]
+			runs = [Vector2(0.23, gap_mid - module), Vector2(gap_mid + module, width - 0.23)]
+		for run in runs:
+			kit_curtain(run.x, run.y, _g + low + 0.12, _g + high - 0.22, module, 3.7,
+					METROPOINT_GLASS, METROPOINT_WALL.darkened(0.18), METROPOINT_FRAME)
+		if width < 9.0:
+			continue  # the short recess returns have straight mullions without the projecting fins
+		var group := 0
+		for count: int in weights:
+			if count < 0:
+				continue
+			var u := centers[group]
+			group += 1
+			var half := module * count * 0.5
+			kit_face(0.09)
+			kit_lesenes(u - half + 0.05, u - half + 0.05, _g + low + 0.24,
+					_g + high - 0.26, 1, METROPOINT_FIN, minf(module * 0.18, 0.27))
+			kit_face(0.0)
+		kit_shade(0.24, width - 0.24, _g + high - 0.015, 0.14, METROPOINT_WALL)
+
+
+## The glass above the entrance continues over the signed step between the first two plates.
+func _metropoint_entry(base: PackedVector2Array, first: PackedVector2Array) -> void:
+	var width := kit_front_out(first[9], first[0], _out(first, first[9], first[0]))
+	var mid := kit_rhythm(0.23, width - 0.23, METROPOINT_KAROLKOWA)[5]
+	kit_crown_band(_g + 3.85, _g + 7.18, METROPOINT_LOBBY, mid - 2.35, mid + 2.35)
+	kit_face(0.14)
+	kit_lesenes(mid - 2.20, mid + 2.20, _g + 3.85, _g + 7.18, 4, METROPOINT_FIN, 0.12)
+
+	for i: int in [1, 5]:
+		var a := base[i]
+		var b := base[i + 1]
+		width = kit_front_out(a, b, _out(base, a, b))
+		kit_night("office_rows", 3.7)
+		kit_shop_band(0.55, width - 0.55, _g + 0.23, _g + 2.72, 3.55, METROPOINT_GLASS)
+
+	for i: int in [0, 6, 9]:
+		var a := base[i]
+		var b := base[(i + 1) % base.size()]
+		width = kit_front_out(a, b, _out(base, a, b))
+		kit_night("office_rows", 3.7)
+		var shops := [0.2, 0.49, 0.82] if i != 9 else [0.15, 0.40]
+		for fraction: float in shops:
+			kit_shopfront(width * fraction, _g + 0.2, _g + 2.76, minf(width * 0.11, 3.6),
+					METROPOINT_FRAME, METROPOINT_GLASS, METROPOINT_BASE)
+		if i != 9:
+			continue
+		mid = kit_rhythm(0.23, width - 0.23, METROPOINT_KAROLKOWA)[5]
+		kit_lobby(mid - 2.55, mid + 2.55, 2.99, METROPOINT_LOBBY)
+		kit_face(0.14)
+		kit_lesenes(mid - 2.55, mid + 2.55, _g + 0.12, _g + 2.99, 5, METROPOINT_FRAME, 0.11)
+		kit_face(0.0)
+		const WORD := "BIURA 6B"
+		const PITCH := 0.083
+		var left := mid - PixelFont.width(WORD) * PITCH * 0.5
+		PixelFont.each_pixel(WORD, 0, func(x: int, row: int) -> void:
+			var u := left + x * PITCH
+			var y := _g + 3.09 + (PixelFont.BODY + 6 - row) * PITCH
+			_kquad(u, u + PITCH, y, y + PITCH, 0.17, Color("#fff1d2"), M_LAMP))

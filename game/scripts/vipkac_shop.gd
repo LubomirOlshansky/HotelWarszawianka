@@ -269,7 +269,7 @@ func client_rings() -> bool:
 		return false
 	called = true
 	_call_t = 0.0
-	hud.show_call(Vipkac.CLIENT, str(_w("client_about")[0]), colour, str(_w("client_about")[1]), "Bożena")
+	hud.show_call(Vipkac.CLIENT, str(_w("client_about")[0]), colour, str(_w("client_about")[1]), Vipkac.CLIENT)
 	_own_card()
 	Access.buzz(60, 0.6)
 	_log("client rings")

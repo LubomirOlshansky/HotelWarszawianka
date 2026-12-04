@@ -12,7 +12,7 @@ The repo is meant to be private; the design wiki stays public until F decides.
 | Path | What |
 | --- | --- |
 | `game/` | Godot project: `scripts/`, `shaders/`, `tools/` (check scripts, `bake_city.gd`), `data/`, `map/` (baked), `audio/` |
-| `tools/` | Python bakes and helpers, `verify.sh`, `shots.sh`, `device_run.sh`, `check_map_data.py`, `export_ios.sh`, `hooks/guard_godot.py` (blocks game runs without `--nosave` or a quit flag) |
+| `tools/` | Python bakes and helpers, `verify.sh`, `shots.sh`, `device_run.sh`, `check_map_data.py`, `export_ios.sh`, `hooks/guard_godot.py` (blocks game runs without `--nosave` or a quit flag), `safe_rm.py` + `hooks/guard_delete.py` (the only way to clear a folder; blocks deletes outside the project) |
 | `docs/architecture/` | **the architecture map**: README (one screen), systems, city-ai, map-markers, graphics, pipelines, extending (where each change plugs in), tech-debt (planned work, in order), decisions (what was chosen against). Read README and `extending.md` before adding a system |
 | `docs/DEVELOPMENT.md` | short INDEX. The full reference is `docs/archive/DEVELOPMENT-full.md` (~490 KB): never read it whole, grep a section and read that range |
 | `docs/WORKFLOW.md` | the loop, owners, light/full definition of done, milestone gates |
@@ -67,6 +67,12 @@ Irreversible things, paid tools, device runs and store submissions wait for the 
 - **Device runs** only when the user said so for the current loop (device-run skill); never write
   a device identifier into a tracked file.
 - **Repo.** No secrets, keys, device identifiers, emails or absolute home paths in tracked files.
+- **Deletes** (2026-12-04, after a scratch script's `rmtree` got `../` and wiped the Mac's whole
+  Developer folder). Scratch scripts never delete outside their own temp dir. Every folder clear
+  goes through `tools/safe_rm.py` (`safe_rmtree(path, allowed_root)` or `python3 -I tools/safe_rm.py
+  --root DIR PATH`), never a bare `shutil.rmtree` or `rm -rf $var`; nothing is ever written or
+  deleted in a parent of the worktree. In zsh `set -- $pair` does not split (use `${=pair}`).
+  `tools/hooks/guard_delete.py` blocks the rest, verify step `safedelete` keeps tools/ clean.
 
 ## Commands
 

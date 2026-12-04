@@ -163,7 +163,7 @@ ground. The re-plan is a walk down the goal's distance field from the car's lane
 along its velocity, at its level), no search: the route on show changes only when the car has been
 30 m off it for 1.5 s or the walk is clearly shorter (hysteresis), not while it jumps, falls or
 stands; while a re-plan waits the arrow already follows the walk from the car; a tow or a new goal
-turns it at once. Settings → DOSTĘP → Strzałka: Trasa (this, the default), Prosto (straight at the
+turns it at once. Settings → DOSTĘP → Kierunek: Trasa (this, the default), Prosto (straight at the
 target, the arrow before), Wył. (no edge arrow); access.gd `arrow`, settings.gd key `arrow`. Checks:
 `check_road_arrow` (six simulated drives: Rondo ONZ → Kemal, the Palm → Kemal and → Klub DESKA;
 follower, shortcut, stubborn; arrival, `arrow_flips`, `replans`, the guide on the lanes and off the

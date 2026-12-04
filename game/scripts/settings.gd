@@ -284,7 +284,13 @@ func load_file() -> void:
 	auto_image = Tiers.sharp_clean(image)
 
 
+## Quality audit (2026-12-04): whether the last save() reached the disk (false: not persistent, a
+## newer file kept, or the write failed), so a decision that must survive the launch can say so.
+var last_save_ok := false
+
+
 func save() -> void:
+	last_save_ok = false
 	if not persistent or newer:
 		return
 	var cfg := ConfigFile.new()
@@ -338,7 +344,7 @@ func save() -> void:
 		cfg.set_value("game", "lang", lang)
 	for key in auto_image:
 		cfg.set_value("auto_image", key, auto_image[key])
-	SafeFile.write(cfg, path)  # TD-8: a temp file, then one rename, never half a file
+	last_save_ok = SafeFile.write(cfg, path) == OK  # TD-8: a temp file, then one rename, never half a file
 
 
 func summary() -> String:

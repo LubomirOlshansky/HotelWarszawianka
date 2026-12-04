@@ -104,6 +104,9 @@ func _groups() -> int:
 		var lines: Array = [[g.get("name", []), 40], [call, 150], [g.get("board", []), 70], [g.get("late", []), 70],
 				[g.get("end_good", []), 150], [g.get("end_late", []), 150]]
 		_expect("%s: a ride line per stop" % id, (g.get("ride", []) as Array).size() >= stops, true)
+		for tag in ["kebab", "kebab_good", "kebab_bad"]:
+			_expect("%s: a %s line (the Craft Route's kebab)" % [id, tag], (g.get(tag, []) as Array).size() >= 2, true)
+			lines.append([g.get(tag, []), 70])
 		for tag in ["ride", "in", "out", "bump"]:
 			var many: Array = g.get(tag, [])
 			_expect("%s: two+ %s lines" % [id, tag], many.size() >= 2, true)
@@ -144,6 +147,12 @@ func _routes() -> int:
 			if prev != Vector2.INF:
 				_expect("%s: %s is 60+ m from the last stop" % [id, s["name"]], prev.distance_to(p) > 60.0, true)
 			prev = p
+		if r.has("kebab"):
+			var kp := BarCrawl.stop_point(r["kebab"], ORIGIN)
+			_expect("%s: the kebab stop %s is found and on the map" % [id, r["kebab"]["name"]], kp != Vector2.INF and absf(kp.x) < BOX and absf(kp.y) < BOX, true)
+			_expect("%s: the kebab is 60 m to 2 km from the last bar" % id, prev.distance_to(kp) > 60.0 and prev.distance_to(kp) < 2000.0, true)
+	var kraft: Array = BarCrawl.ROUTES.filter(func(r: Dictionary) -> bool: return r["id"] == "kraftowa")
+	_expect("the Craft Route (THE TAPCZAN) ends with the kebab at Kemal's", kraft.size() == 1 and kraft[0].has("kebab") and kraft[0]["kebab"]["sign"] == "kemal_kebab", true)
 	return BarCrawl.ROUTES.size()
 
 
@@ -170,6 +179,23 @@ func _rules() -> void:
 	_expect("clock 125 s", BarCrawl.clock_text(125.0), "2:05")
 	_expect("clock under zero", BarCrawl.clock_text(-3.0), "0:00")
 	_expect("mood words", BarCrawl.mood_word(90.0)[0] != BarCrawl.mood_word(10.0)[0], true)
+	# The kebab (docs/design/crawl-kebab.md).
+	_expect("the exact kebab, well poured: 30 zł, 10 respect", BarCrawl.kebab_pay(true, true, "good"), [30, 10])
+	_expect("the wrong dish: 15 zł, no respect", BarCrawl.kebab_pay(false, true, "good"), [15, 0])
+	_expect("the wrong sauce: 20 zł", BarCrawl.kebab_pay(true, false, "good"), [20, 0])
+	_expect("dry: 20 zł, no respect", BarCrawl.kebab_pay(true, true, "dry"), [20, 0])
+	_expect("the jacket: 15 zł", BarCrawl.kebab_pay(true, true, "jacket"), [15, 0])
+	_expect("all wrong and the jacket: never under 0", BarCrawl.kebab_pay(false, false, "jacket"), [0, 0])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var hot := 0
+	var bad := 0
+	for i in 1000:
+		var o: Vector2i = BarCrawl.kebab_order(rng, 4, 3)
+		hot += 1 if o.y == BarCrawl.KEBAB_HOT else 0
+		bad += 0 if o.x >= 0 and o.x < 4 and o.y >= 0 and o.y < 3 else 1
+	_expect("the order is always on the menu", bad, 0)
+	_expect("na ostro about 70%% of nights (%d of 1000)" % hot, hot > 640 and hot < 760, true)
 
 
 # --- the play ---------------------------------------------------------------------------------------
@@ -493,3 +519,100 @@ func _play() -> void:
 			break
 	_expect("the autopilot finishes a crawl by itself", c.crawls == crawls + 1 and c.idle() and bool(c.last_pay["on_time"]), true)
 	c.autopilot = false
+	_kebab_play()
+
+
+## The Craft Route's kebab, on the same stand-ins and a fifth kerb for Kemal's: out of the third bar
+## at once, its own clock, the counter (the real 2D stand: the crew's ticket and tab, the world held),
+## the kebab's pay on top, out of time on its leg, and the ✕ (any end) with the stand up.
+func _kebab_play() -> void:
+	var c := _crawl
+	c.routes = [{"id": "proba_k", "name": ["Próbna", "The Trial"], "stops": [
+			{"name": "PIERWSZY", "at": _kerb(700.0, 0.0)}, {"name": "DRUGI", "at": _kerb(1100.0, 0.0)},
+			{"name": "TRZECI", "at": _kerb(1500.0, 0.0)}],
+			"kebab": {"name": "KEBAB U KEMALA", "at": _kerb(1900.0, 0.0)}}]
+	_hud.visible = true
+	for wrong: bool in [false, true]:
+		_aboard()
+		var money := _wallet.money
+		var respect := _wallet.respect
+		_expect("the offer's clock is still the bars' (the kebab has its own)", absf(c.time_left - BarCrawl.budget(c._points())) < 2.0 and c._points().size() == 4, true)
+		for i in 2:
+			_park()
+			_run(1.4)
+			_run(BarCrawl.STAY + 0.6)
+		_park()
+		var mood: float = c.mood
+		_bubbles.said.clear()
+		_run(1.4)
+		_expect("the third bar: no stay, straight to the kebab", _is(BarCrawl.Stage.DRIVE) and c.kebab_leg and c.target_position() == Vector3(1900.0, 1.5, 0.0), true)
+		_expect("with its own clock (400 m): %.1f of %.1f" % [c.time_left, BarCrawl.leg_time(400.0)], absf(c.time_left - BarCrawl.leg_time(400.0)) < 1.0, true)
+		_expect("they shout for the kebab", _bubbles.said.size() >= 1 and String(c._group()["kebab"][0]) in _bubbles.said, true)
+		_far(40.0)
+		_run(0.6)
+		_expect("the status says KEBAB and Kemal's: %s" % _hud.status_title, _hud.status_title == "PRÓBNA · KEBAB" and "KEBAB U KEMALA" in _hud.status, true)
+		_park()
+		_run(1.4)
+		_expect("at Kemal's: the counter", _is(BarCrawl.Stage.COUNTER), true)
+		mood = c.mood
+		var ui = c._stand_ui
+		_expect("the stand: the crew's ticket and tab, no \"Dla kogo?\"", ui != null and ui.inside and ui.stand.tab and ui.stand.payer == "crew" and not ui.stand.ask_who
+				and ui.stand.want_dish == c.kebab_wish.x and ui.stand.want_sauce == c.kebab_wish.y, true)
+		_expect("the HUD away while it is up", _hud.visible, false)
+		var t: float = c.time_left
+		_run(10.0)
+		_expect("the clock stands while the stand is up", c.time_left == t and _is(BarCrawl.Stage.COUNTER), true)
+		var s = ui.stand
+		s.tap_hello()
+		var dish := (c.kebab_wish.x + 1) % 4 if wrong else c.kebab_wish.x
+		s.pick(dish)
+		s.pick(c.kebab_wish.y)
+		for i in 900:
+			if s.phase == s.Phase.DONE:
+				break
+			s.tick(1.0 / 60.0, s.phase == s.Phase.POUR and s.level < (s.green().x + s.green().y) * 0.5)
+		_expect("the crew pays: nothing charged", s.price() == 0 and _wallet.money == money, true)
+		ui._leave()
+		for i in 120:
+			if not ui.inside:
+				break
+			ui._process(1.0 / 30.0)
+		var kp: Array = BarCrawl.kebab_pay(not wrong, true, "good")
+		var want: Array = BarCrawl.pay_for(3, 3, mood, true)
+		_expect("WYJDŹ: the night's result, the HUD back", _is(BarCrawl.Stage.RESULT) and not ui.inside and _hud.visible and _hud.card == "RAJD PO BARACH", true)
+		_expect("paid: the bars by the mood, on time, and the kebab (%s)" % str(kp), _wallet.money - money == int(want[0]) + int(kp[0])
+				and _wallet.respect - respect == int(want[1]) + int(kp[1]) and c.last_pay["kebab"] == ("bad" if wrong else "good"), true)
+		var line: String = c._group()["kebab_bad" if wrong else "kebab_good"][0]
+		_expect("the card's quote is the kebab's", line in _hud.body and ("(kebab %d zł)" % int(kp[0])) in _hud.body, true)
+		_hud.press(0)
+		_expect("OK: idle", c.idle(), true)
+	# Out of time on the kebab leg: the bars were made in time, no kebab.
+	_aboard()
+	for i in 2:
+		_park()
+		_run(1.4)
+		_run(BarCrawl.STAY + 0.6)
+	_park()
+	var m2: float = c.mood
+	var money2 := _wallet.money
+	_run(1.4)
+	_far(40.0)
+	c.time_left = 0.3
+	_run(0.6)
+	var want2: Array = BarCrawl.pay_for(3, 3, m2, true)
+	_expect("late for the kebab: the night is made (bars, tip, on time), Kemal closed", _is(BarCrawl.Stage.RESULT) and _hud.card == "RAJD PO BARACH"
+			and c.last_pay["kebab"] == "late" and _wallet.money - money2 == int(want2[0]) and "Kemal" in _hud.body, true)
+	_hud.press(0)
+	# The ✕ (any end) with the stand up: the stand down, the world back.
+	_aboard()
+	for i in 2:
+		_park()
+		_run(1.4)
+		_run(BarCrawl.STAY + 0.6)
+	_park()
+	_run(1.4)
+	_park()
+	_run(1.4)
+	_expect("at the counter again", _is(BarCrawl.Stage.COUNTER) and not _hud.visible, true)
+	c.drop(true)
+	_expect("dropped at the counter: idle, the stand down, the HUD back", c.idle() and not c._stand_ui.inside and _hud.visible and not c.kebab_leg, true)

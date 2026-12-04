@@ -443,6 +443,8 @@
 # synthetic lines) and --check (the map carries the gates its rules give: gaps where a path or a
 # service drive crosses a fence, wall or hedge, gate posts at the openings the bake cut; no map beyond
 # centrum.json, CI too).
+# PT-63 (2026-12-03): `graftgraph` runs tools/graft_graph.py --selftest (the graph-only splice's rules on a
+# synthetic graph: kept indices, trims, splits with their stop lines and portals, service edges, drift, scc; no map).
 # City objects plan step 5 (2026-11-14): `objecttypes` runs tools/object_types.py --selftest (the
 # barrier type rules on synthetic lines, the OSM reader in both formats, its copies of the wall
 # builder's hand lists against city_barriers.gd; no map, CI too).
@@ -958,13 +960,13 @@ police_runs2() {
 }
 
 # Loop 3g-1, P13: the autopilot roams Busy traffic with the police on from the start (runtime
-# city). Passes with no errors, every chase that started ended (one may still run at the end),
+# city), --police=1 so a chase runs (a chaser 40 m behind at frame 60). Passes with no errors, at least one chase, every chase that started ended (one may still run at the end),
 # the złoty unchanged, the car never within 20 % of a screen edge in a chase (B4), the police
-# cars within 1.5 m of a lane.
+# cars within 1.5 m of their road's lanes (outside the span, so a lane change mid-chase counts as on the road).
 police_soak() {
 	local t0=$EPOCHREALTIME frames=$(( SOAK_MINUTES * 3600 )) logf=$logs/run_police-soak.log code
 	( cd $GAME && limited $STEP_LIMIT $GODOT --headless --path . --fixed-fps 60 --quit-after $frames \
-		-- --nosave --notitle --autopilot --traffic=busy --police-now --police-log ) > $logf 2>&1
+		-- --nosave --notitle --autopilot --traffic=busy --police-now --police-log --police=1 ) > $logf 2>&1
 	code=$?
 	local secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 	local np=$(problems $logf | wc -l | tr -d ' ')
@@ -986,6 +988,10 @@ police_soak() {
 	# The First steps pay 50 zł a tick (first_steps.gd STEP_ZL): a gain in whole 50s is theirs.
 	if (( zl1 < zl0 || (zl1 - zl0) % 50 != 0 )); then
 		row FAIL "$label" $secs "the złoty changed: $zl0 → $zl1 ($logf)"
+	elif (( started < 1 )); then
+		# PT-75 (Autopilot 2026-12-01): the autopilot drives too well to start a chase by itself, so the
+		# soak passed with 0 chases and proved nothing about them; --police=1 starts one at frame 60, the chaser 40 m behind.
+		row FAIL "$label" $secs "no chase started: the soak tests no chase ($logf)"
 	elif (( started != ended + running )); then
 		row FAIL "$label" $secs "$started chases started, $ended ended ($logf)"
 	elif (( b4 < 0.2 )); then
@@ -1182,6 +1188,18 @@ for s in $want; do
 						row PASS "architecture" $secs "check_architecture: OK · $counts"
 					fi ;;
 				*) row FAIL "architecture" $secs "$(grep -E '^check_architecture( selftest)?:' $logs/architecture.log | head -1) · $counts ($logs/architecture.log)" ;;
+			esac ;;
+		# Safe deletes (2026-12-04, after a scratch script's rmtree got `../` and deleted the Mac's
+		# Developer folder): no bare rmtree / `rm -r` in tools/, the guard_delete hook wired, and
+		# tools/safe_rm.py's refusals on a throwaway tree (tools/check_safe_delete.py; no map; CI too).
+		safedelete)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_safe_delete.py > $logs/safedelete.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "safedelete" $secs "check_safe_delete: OK" ;;
+				*) row FAIL "safedelete" $secs "$(grep -m1 '^check_safe_delete:' $logs/safedelete.log) ($logs/safedelete.log)" ;;
 			esac ;;
 		# The model tracker (F, 2026-12-03): every landmark site (listed live by export_sites.gd), queue
 		# row, next-100 row and spec has a row in tools/model_tracker.py's table (map data only, ~10 s).
@@ -1464,6 +1482,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "barriergates" $secs "$(grep '^barrier_gates: [0-9]' $logs/barriergates.log | tail -1)" ;;
 				*) row FAIL "barriergates" $secs "$(grep -m1 'FAIL' $logs/barriergates.log) ($logs/barriergates.log)" ;;
+			esac ;;
+		graftgraph)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/graft_graph.py --selftest > $logs/graftgraph.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "graftgraph" $secs "$(grep '^graft_graph selftest' $logs/graftgraph.log | tail -1)" ;;
+				*) row FAIL "graftgraph" $secs "$(grep -m1 'FAIL' $logs/graftgraph.log) ($logs/graftgraph.log)" ;;
 			esac ;;
 		objecttypes)
 			t0=$EPOCHREALTIME
@@ -1779,6 +1806,8 @@ for s in $want; do
 		tiers) check tiers '^check_tiers:' --script res://tools/check_tiers.gd ;;
 		trees) check trees '^check_trees:' --script res://tools/check_trees.gd ;;
 		governor) check governor '^check_governor:' --script res://tools/check_governor.gd ;;
+		# 2026-12-04 quality audit: Auto's step down saved, taken on resume and at a cold launch, manual kept.
+		qualitykeep) check qualitykeep '^check_quality_keep:' --script res://tools/check_quality_keep.gd ;;
 		# F 2026-11-15: the colour looks (grades.gd) against time_of_day.gd's base looks.
 		grades) check grades '^check_grades:' --script res://tools/check_grades.gd ;;
 		# 2026-11-08: the Adreno 6xx driver's shader size limit (gpu_quirks.gd); source only, CI too.

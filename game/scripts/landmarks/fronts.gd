@@ -186,6 +186,13 @@ const SKINS := [
 			"run": [-2048.65, 363.95]},
 	{"key": "kemal", "at": [Vector2(-1653.07, 815.68)], "model": true, "mode": M_STONE,
 			"wall": "#b6ac9b", "roof": "#45474a"},
+	{"key": "jer85", "osm": "Kamienica Mikołaja Szelechowa", "at": [Vector2(-1588.93, 785.94)],
+			"model": true, "mode": M_STONE, "wall": "#e3cc90", "roof": "#686266", "photo_front": "b12625"},
+	# The elevated passage has no ground polygon. Claim its OSM centre beside the office run.
+	{"key": "jer87", "at": [Vector2(-1624.99, 779.11)], "runs": [[-1616.57, 761.50]],
+			"model": true, "mode": M_STONE, "wall": "#bab7ac", "roof": "#606468", "photo_front": "b10371"},
+	{"key": "jer91", "at": [Vector2(-1693.07, 787.39), Vector2(-1680.72, 826.41)],
+			"model": true, "mode": M_STONE, "wall": "#cbb795", "roof": "#646267", "photo_front": "b7696"},
 	{"key": "prosta_office", "osm": "Prosta Office Center", "model": true, "mode": M_STONE,
 			"wall": "#bbc5c7", "roof": "#c6c9c8"},
 	{"key": "zegar", "osm": "Kamienica pod Zegarem", "model": true, "mode": M_STONE,
@@ -311,6 +318,8 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"118254319",  # Dom Katolicki Roma: rebuilt whole in srodmiescie.gd.
+	"961448731",  # Kancelaria WUM: rebuilt whole in srodmiescie.gd.
 	"30620658",  # Pod Gryfami: the named whole-building mass owns this roof and corner.
 	"28894937",  # Królewska 27: the ministry replaces its street block
 	"13743480",  # Ministerstwo Aktywów Państwowych: whole model with an open court
@@ -322,9 +331,11 @@ const LM_BLOCKS := [
 	"13679068", "260448423",  # Sienna Center and Feniks: replaced by their whole models
 	"140371558",  # Prosta Office Center: replaced by its whole model
 	"6831881", "947208936",  # Chłodna 20 and Żelazna 79: replaced by their whole models
+	"217950024",  # Słupecka 6: both wings and the link are built whole in ujazdow.gd
 	"14557466", "154718759",  # Rezydencja Foksal and Restaura Górskiego
 	"28895071", "30258364",  # Mokotowska Square and Stratos: replaced by their whole models
 	"118255654",  # Nobu Hotel Warsaw: both hotel wings are built in srodmiescie.gd
+	"118252397", "13384786",  # Komuna Warszawa and Wilcza 64: replaced by their whole models
 	"238605131",  # Warszawa Wschodnia's suburban hall: the folded roof and service block
 	"25844884",  # Torwar II rink: the Torwar arena keeps blk_25844922
 	"28010955", "28010954", "44190667", "44190669",  # Aleje Jerozolimskie 57-63: the four houses, built whole
@@ -1060,6 +1071,8 @@ func _find_photo_fronts() -> void:
 	for site: Dictionary in sites:
 		if site.has("replaces_photo_front"):
 			replaced[site["replaces_photo_front"]] = true
+		for id: String in site.get("replaces_photo_fronts", []):
+			replaced[id] = true
 	for d: Dictionary in list:
 		# Whole-building sites that already supply their own frontages (Teatr Powszechny, Centrum Praha, Dom Poselski).
 		if replaced.has(str(d["id"])) or str(d["id"]) in ["b12747", "b12642", "b7893"]:

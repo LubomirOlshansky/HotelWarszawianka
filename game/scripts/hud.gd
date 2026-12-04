@@ -2830,7 +2830,7 @@ func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int,
 		_overlay.queue_redraw()
 
 
-## The arrow follows the road (Settings → Strzałka: Trasa, the default) and has a route to follow,
+## The arrow follows the road (Settings → Kierunek: Trasa, the default) and has a route to follow,
 ## on the ground.
 func _road_arrow() -> bool:
 	return Access.arrow == Access.ARROW_ROUTE and _guide_ok and not flying
@@ -4961,7 +4961,7 @@ func edge_pointer() -> Dictionary:
 	if not _target_visible or inside.size.x <= 0.0 or inside.size.y <= 0.0 or inside.has_point(_target_at):
 		return {}
 	if Access.arrow == Access.ARROW_OFF:
-		return {}  # Settings → Strzałka: Wył. (the pointer over a target on screen stays)
+		return {}  # Settings → Kierunek: Wył. (the pointer over a target on screen stays)
 	var centre := inside.get_center()
 	var d := _aim(centre) - centre
 	if d.length() < 1.0:

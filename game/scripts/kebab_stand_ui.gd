@@ -41,6 +41,8 @@ const BUBBLE_S := 3.6
 const BTN_Y := 184.0
 const BTN_H := 25.0
 const TOUCH_PT := 44.0
+## Kebabulo's ticket's widest (px on the canvas): it stays clear of the board (check_kebab_stand).
+const TICKET_MAX := 130.0
 
 ## The stand closed after WYJDŹ: kebab_stand.gd `result()`.
 signal finished(result: Dictionary)
@@ -89,10 +91,15 @@ func _ready() -> void:
 # --- in and out ---------------------------------------------------------------------------------
 
 ## The stand `id` (data/kebab_stand.json); `who` asks "Dla kogo?".
-func open(id := "kemal", who := true) -> void:
+## `wish` (dish, sauce): Kebabulo's MLASK order (trend_job.gd): his ticket pinned top left, his tab,
+## no "Dla kogo?"; (-1, -1) for Tajny's run.
+## `payer` "crew": the bar crawl's group's order instead (their ticket, their tab).
+func open(id := "kemal", who := true, wish := Vector2i(-1, -1), payer := "") -> void:
 	if _layer == null:
 		_build()
 	stand = Stand.new(id, who)
+	if wish.x >= 0 and wish.y >= 0:
+		stand.for_order(wish.x, wish.y, payer)
 	stand.auto_play = auto_play
 	stand.auto_pour = auto_pour
 	_t = 0.0
@@ -120,8 +127,67 @@ func _leave() -> void:
 	_log("leave: " + stand.summary())
 
 
-## Taken down at once by its owner (the run dropped): no `finished`.
+## The world held while a 2D counter is up (this stand, Kemal's window) and let go after, for every
+## owner (Tajny's run, the MLASK; one copy, no private ones): the city's 3D off (`city_drawn`), the
+## car stopped and still, the HUD away, and back as it was. Returns the HUD's visibility to keep for
+## the let-go (pass it back as `hud_was`).
+static func hold_world(held: bool, car: Node, hud: Node, city_drawn: Callable, hud_was := true) -> bool:
+	if held:
+		hud_was = hud == null or hud.get("visible") != false
+	if hud != null:
+		hud.set("visible", hud_was if not held else false)
+	if city_drawn.is_valid():
+		city_drawn.call(not held)
+	if car != null:
+		if held:
+			if "vel" in car:
+				car.set("vel", Vector3.ZERO)
+			if "forward_speed" in car:
+				car.set("forward_speed", 0.0)
+		car.process_mode = Node.PROCESS_MODE_DISABLED if held else Node.PROCESS_MODE_INHERIT
+	return hud_was
+
+
+## The owner's side, one copy for every owner (Tajny's run, the MLASK, the crawl's kebab): the
+## autopilot and DOSTĘP's auto-pour, the log, the wallet's złoty and tip jar (KebabStand.TIP), the
+## HUD's sound cues. Called before each `open`.
+func wire(hud: Node, wallet: Node, auto: bool, logs: bool) -> void:
+	auto_play = auto
+	auto_pour = Access.auto_pour
+	log_on = logs
+	zl = int(wallet.zl) if wallet != null else 0
+	pay_tip = func() -> bool:
+		if wallet == null or int(wallet.zl) < Stand.TIP:
+			return false
+		wallet.spend(Stand.TIP)
+		zl = int(wallet.zl)
+		return true
+	cue = func(n: String) -> void:
+		if hud != null and hud.has_method("cue"):
+			hud.cue(n)
+
+
+## The world held for this stand (`hold_world`), remembered so `release` lets go once, whoever ends it.
+var _held_by: Array = []
+
+
+func hold(car: Node, hud: Node, city_drawn: Callable) -> void:
+	if not _held_by.is_empty():
+		return
+	var was := hold_world(true, car, hud, city_drawn)
+	_held_by = [car, hud, city_drawn, was]
+
+
+func release() -> void:
+	if _held_by.is_empty():
+		return
+	hold_world(false, _held_by[0], _held_by[1], _held_by[2], _held_by[3])
+	_held_by = []
+
+
+## Taken down at once by its owner (the run dropped): no `finished`; the world let go.
 func hide_now() -> void:
+	release()
 	inside = false
 	if _layer != null:
 		_layer.visible = false
@@ -1000,6 +1066,10 @@ func _draw_ui() -> void:
 	var cw := p.chip(left, 4, Lang.pick(str(sign[0]), str(sign[1])), Kit.GOLD)
 	var paid := stand.price() if stand.phase == Stand.Phase.DONE or (stand.phase == Stand.Phase.PAY and stand.t >= 0.9) else 0
 	p.chip(left + cw + 3, 4, _w("wallet").format({"zl": maxi(0, zl - paid)}), Kit.LINE, "wallet")
+	# Kebabulo's ticket (the MLASK): what he asked for, pinned under the chips the whole time.
+	var tk := stand.ticket()
+	if not tk.is_empty():
+		_ticket(p, left, Lang.pick(str(tk[0]), str(tk[1])))
 	# the owner's line
 	if stand.line != "" and (stand.line_t < BUBBLE_S or stand.phase == Stand.Phase.HELLO or stand.phase == Stand.Phase.DONE):
 		var owner: Array = stand.stand.get("owner", ["", ""])
@@ -1069,6 +1139,19 @@ func _caption(p: Kit, text: String, c: Color) -> void:
 	p.text(text, W * 0.5, BTN_Y + 4, c, 1, true)
 
 
+## Kebabulo's order on a paper ticket: who wants it, then the dish and sauce.
+func _ticket(p: Kit, x: float, text: String) -> void:
+	var head := _w(stand._t_tag("ticket_head"))
+	var tw := maxf(Kit.text_w(head), Kit.text_w(text)) + 10.0
+	var y := 17.0
+	p.rect(x + 1, y + 1, tw, 24, Color(Kit.INK, 0.5))
+	p.rect(x, y, tw, 24, Kit.PEARL)
+	p.rect(x, y, tw, 2, Kit.PAPER_D)
+	p.rect(x + tw * 0.5 - 2, y - 2, 4, 4, Kit.ALERT)
+	p.text(head, x + 5, y + 3, Kit.CUP_D)
+	p.text(text, x + 5, y + 13, Kit.INK)
+
+
 ## The BLIP terminal's card over the till: what was paid, or on the house.
 func _blip(p: Kit) -> void:
 	var x := _till_x() - 30
@@ -1076,7 +1159,7 @@ func _blip(p: Kit) -> void:
 	p.card(x, y, 96, 30, Color(Kit.INK, 0.94), Kit.GO)
 	p.text("BLIP", x + 6, y + 2, Kit.GO)
 	var paid := stand.price()
-	var l := _w("blip_free") if paid == 0 else _w("blip_paid").format({"zl": paid})
+	var l := _w(stand._t_tag("blip_tab")) if stand.tab else (_w("blip_free") if paid == 0 else _w("blip_paid").format({"zl": paid}))
 	var thinking := stand.phase == Stand.Phase.PAY and stand.t < 0.9
 	p.text("..." if thinking else l, x + 48, y + 15, Kit.LINE, 1, true)
 

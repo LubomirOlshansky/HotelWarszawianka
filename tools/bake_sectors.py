@@ -134,14 +134,25 @@ SITE_NAMES = ["Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "R
               # Plac Bankowy (2026-11-02): the Ratusz's colonnades stand on its mapped columns
               # (landmarks.gd _build_ratusz reads the building=column parts by the outline)
               "Urząd Miasta Stołecznego Warszawy",
+              "Muzeum Wodociągów i Kanalizacji",
               "Telewizja Polska", "Naczelny Sąd Administracyjny",
-
-              "Muzeum Wodociągów i Kanalizacji"]
+              'Dom Katolicki "Roma"',  # Named outline, west wing and auditorium.
+              "Biblioteka Publiczna m.st. Warszawy"]  # Koszykowa library's unnamed rear halls
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")
 SITE_AREAS = [
+    (-1094.0, 758.0, -1086.0, 765.0),       # Dom Katolicki Roma: unnamed rear stage and dressing wing
+    (-253.0, -1350.0, -250.0, -1347.0),     # Bednarska 2/4: the unnamed hall in the bathhouse's LoD2 run
     (-1660.0, 811.0, -1647.0, 823.0),       # Aleje Jerozolimskie 89 (Kemal): the long unnamed slab
+    # The Koszykowa library's parts beyond SITE_PAD: Plomba and the two stack-wing outlines.
+    (-400.0, 1282.0, -397.0, 1286.0),
+    (-394.5, 1251.0, -391.5, 1254.5),
+    (-398.0, 1228.0, -394.5, 1231.0),
+    (-1592.0, 784.0, -1587.0, 788.0),      # No. 85: attached rear addition
+    (-1627.0, 777.0, -1623.0, 781.0),      # No. 87: main office
+    (-1695.0, 785.0, -1691.0, 790.0),      # No. 91: ribbed avenue house
+    (-1683.0, 824.0, -1679.0, 828.0),      # No. 91: attached rear range
     (-798.0, -142.0, -787.0, -132.0),       # TVP's attached Moniuszki return, in the same LoD2 run
     (-2320.0, 1144.0, -1620.0, 1660.0),  # Filtry precinct (ujazdow.gd FT_BOUNDARY filters by the wall)
     (-2624.0, -380.0, -2621.0, -377.0),    # Ogrodowa 51A court's unnamed outline (wola.gd SAD_51A_AT)
@@ -248,6 +259,7 @@ SITE_AREAS = [
     (-1700.0, -1240.0, -1640.0, -1170.0),
     # The 14 unnamed Jana Pawła II retail partitions and the Nowolipie 17B slab.
     (-2119.0, -1033.0, -2074.0, -966.0),
+    (-2217.0, -1047.0, -2214.0, -1043.0),  # Pasaż Muranów: unnamed south retail outline
     (-450.0, 1580.0, -385.0, 1670.0),       # Kościół Zbawiciela's nave and towers (landmarks.gd ZB_*; MDM's box ends at z 1620)
     (-490.0, 1525.0, -350.0, 1615.0),       # Plac Zbawiciela's colonnades (landmarks.gd _find_zbawiciela_plac: the 7.6 m roof parts)
     # the church kit (landmarks.gd CHURCHES): the outline under each church's `at` point

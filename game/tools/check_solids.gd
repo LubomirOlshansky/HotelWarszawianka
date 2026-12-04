@@ -139,13 +139,30 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-04 (rows 77-79: +0): the Długa and Ogrodowa models, WSA, Hoserów,
 ## Warsaw Corporate Centre and the campus models change collision outside these six sectors.
 ## Recorded as then-main plus this delta (47089 + 0 after #1312), both city paths equal.
+## 2026-12-04 (rows 80, 82, 83: -409): ZNP replaces its joint run in (1, -1), -338 faces.
+## BFG and DSP replace the old walls in (-2, 1), -71 faces, with the DSP cut keeping the southern
+## neighbour's collision. The other models are outside these six sectors. Fresh scoped bakes
+## matched on both city paths: then-main 47089 + (-409) = 46680.
+## 2026-12-04 (TD-31 PR 4, lids over tunnel mouths): +116 faces, all in the `portal` class of
+## (1, -1) (6 → 122): the headwall wings and the lid parapets at the Trasa Łazienkowska mouths,
+## measured on a fresh cloud bake of the branch with and without them (47310 → 47426), on the
+## bake merged with main at 47089 (47205, both city paths equal), and recorded as then-main plus
+## this delta after rows 80, 82, 83 (46680 → 46796).
+## 2026-12-04 (rows 84, 85, 86: +0): the Muranów, South Centre and UW walls are outside these sectors.
+## The fresh scoped bakes matched on both city paths: then-main 46796 (after #1332) + 0 = 46796.
+## 2026-12-04 (rows 87, 88, 91: +0): the replacement walls at Polna, Nowogrodzka,
+## Aleje Jerozolimskie, Koszykowa and Oczki lie outside these six sectors. A fresh
+## scoped bake measures then-main 46796 + 0 = 46796 solid faces.
+## 2026-12-04 (rows 92, 94, 95: +0): the Powiśle, Politechnika, Komuna and Wilcza 64 collision
+## changes fall outside these six sectors. The fresh scoped bake measured then-main
+## 46796 + 0 = 46796, with identical counts by class on both city paths.
 ## 2026-12-03 (the low walls, tools/object_types.py v7, v6 before #1312): -416 faces (47749 → 47333): the tram railings,
 ## 1.2 m yard walls and stairs' balustrades the bake now classes S, and the walls that were S already,
 ## break (city_barriers.gd SOFT_CLASSES) and file no faces. Both measured with their own `--record` on
 ## the cloud: before on main's map and scripts (47675 before PT-78, TOTAL_TYPED 47430), after on a fresh
 ## bake of the branch merged with main (PT-78's +74 in both).
-## Both together after the merge: 47089 - 416 = 46673.
-const TOTAL := 46673
+## Both together after the merge: 46796 - 416 = 46380.
+const TOTAL := 46380
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The

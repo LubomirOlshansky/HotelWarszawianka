@@ -689,7 +689,7 @@ const PANE_RANKS := 32
 const PANE_PICKS := 64
 ## The profiles `kit_night` takes; each only says how the ranks are dealt.
 const NIGHT_PROFILES := ["flats_warm", "panel_estate", "office_rows", "hotel_grid", "public_dark",
-		"retail_podium", "glass_lantern", "industrial"]
+		"retail_podium", "glass_lantern", "industrial", "palace_warm"]
 ## Storey height the profiles count floors by (metres).
 const NIGHT_STOREY := 3.5
 var _night := ""
@@ -818,6 +818,9 @@ func _night_pane(u: float, y: float, h: float) -> float:
 			return pack_pane(1, 0.0 if y - _g < 2.0 * NIGHT_STOREY else 0.99, 0.75)
 		"glass_lantern":
 			return pack_pane(0, 0.0, h2)
+		"palace_warm":
+			# a floodlit museum or palace front: nearly every window lit, one warm pale tone
+			return pack_pane(0, h * 0.12, 0.66 + 0.08 * h2)
 		"industrial":
 			return pack_pane(1, 0.1 + 0.8 * h if y - _g < 2.0 * NIGHT_STOREY else 0.99, 0.2 + 0.5 * h2)
 	return pack_pane(0, h, h2)

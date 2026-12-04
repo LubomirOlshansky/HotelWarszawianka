@@ -110,7 +110,7 @@ for n in $set_names; do
 	if [[ -f $png ]]; then
 		mv $png $out/${n}${tag}_${size}.png
 		print -r -- "$out/${n}${tag}_${size}.png"
-		rm -rf $tmp
+		python3 -I $ROOT/tools/safe_rm.py --root $out $tmp || exit 3  # never `rm -rf $var` (CLAUDE.md)
 	else
 		print -r -- "MISSING $n: $(grep -m1 -E '^(ERROR|SCRIPT ERROR)' $tmp/log.txt || tail -1 $tmp/log.txt) (log $tmp/log.txt)"
 	fi
