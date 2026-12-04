@@ -4,7 +4,9 @@ Usage:
     python3 -I tools/model_tracker.py [--md=PATH]      # the table, build/models/TRACKER.md (gitignored)
     python3 -I tools/model_tracker.py --check          # exit 1 when a source row has no tracker row
     python3 -I tools/model_tracker.py --viewer[=DIR]   # the table and the 3D viewer in DIR (default build/models/)
-          [--bins=DIR] [--blocks] [--prs] [--only=a,b] [--text-packs]
+          [--bins=DIR] [--blocks] [--prs] [--only=a,b] [--text-packs] [--map=CENTRUM.json]
+          (--map draws another map under the dots, such as one still in a pull request)
+    python3 -I tools/model_tracker.py --guard[=DIR]    # exit 1 when the built site holds refs/, keys or home paths
     any of them takes --sites=PATH (a list export_sites.gd --list wrote) instead of running Godot for it
 
 F (2026-12-03): "a centralized place: what we modelled, what we planned, the priority, to see the
@@ -57,6 +59,7 @@ STATUS = [  # key, label, colour (the map dots and chips)
     ('partial', 'Partly done', '#7cc26b'),
     ('in_pr', 'In PR', '#3d8bfd'),
     ('in_progress', 'In progress', '#f1c40f'),
+    ('refit', 'Refit asked', '#1abc9c'),
     ('planned', 'Planned', '#e67e22'),
     ('parked', 'Parked', '#9b59b6'),
     ('skipped', 'Skipped', '#7f8c8d'),
@@ -82,18 +85,58 @@ def split_row(ln):
     return [c.strip() for c in ln.strip().strip('|').split('|')]
 
 
-def parts_of(name):
-    """The buildings a queue or list row names: 'A + B (street)', 'A and B', 'row: A, B'."""
+def parts_of(name, everything=False):
+    """The buildings a queue or list row names: 'A + B (street)', 'A and B', 'row: A, B'. Without
+    `everything`, parts that read as an address or a description ("Plac Bankowy 1", "Jasna/Świętokrzyska",
+    "west building", "B") are left out; place() still tries them against the sites ("Złota 44", "Q22")."""
     s = re.sub(r'\([^)]*\)', '', name)
     s = s.split(':', 1)[1] if ':' in s and not re.match(r'^\s*\w+\s*:', s[:4]) else s
     out = []
     for p in re.split(r' \+ |, | and | i ', s):
         p = p.strip(' .*')
-        # An address or a description is no building: "Plac Bankowy 1", "Jasna/Świętokrzyska", "west building", "B".
-        if not p or '/' in p or re.search(r'\d+[a-zA-Z]?$', p) or p[0].islower() or len(p) < 3:
+        if not p:
+            continue
+        if not everything and ('/' in p or re.search(r'\d+[a-zA-Z]?$', p) or p[0].islower() or len(p) < 3):
             continue
         out.append(p)
     return out
+
+
+def clean_name(name):
+    """A row's name without markdown or a remark after it: 'Warsaw Spire: **shape fix only** (F: ...)'
+    -> ('Warsaw Spire', 'shape fix only (F: ...)')."""
+    name = name.replace('**', '').replace('`', '').strip()
+    m = re.match(r'^(.*?):\s+([a-z(].*)$', name)
+    if m:
+        return m.group(1).strip(), m.group(2).strip()
+    return name, ''
+
+
+def map_names():
+    """norm(name) -> (x, z) for every named building outline, landmark and POI of centrum.json:
+    where a place with no site of its own stands."""
+    data = json.loads(read('game/map/centrum.json'))
+    out = {}
+    def centre(p):
+        xs, zs = p[0::2], p[1::2]
+        return (round(sum(xs) / len(xs), 1), round(sum(zs) / len(zs), 1)) if xs else None
+    for b in data.get('buildings', []) + data.get('landmarks', []):
+        if b.get('name') and b.get('p'):
+            out.setdefault(norm(b['name']), centre(b['p']))
+    for q in data.get('pois', []):
+        if q.get('name'):
+            out.setdefault(norm(q['name']), (q['x'], q['z']))
+    return out
+
+
+def canon_district(text):
+    """A queue row's own district words ("South Centre", "Ujazdów") as districts.json's English name."""
+    names = [d['name_en'] for d in json.loads(read('game/data/districts.json'))['districts']]
+    t = set(norm(text).split()) - {'the', 'and'}
+    for n in names:
+        if t and t <= set(norm(n).split()):
+            return n
+    return text
 
 
 class SiteIndex:
@@ -222,7 +265,7 @@ def queue_rows():
         r['id'] = r.get('source', '').replace('queue ', '') or os.path.basename(r['file'])[6:-3]
         r.setdefault('name', r['id'])
         rows.append(r)
-    order = lambda r: ('0123456789TABC'.index(r['id'][0]) if r['id'][0] in 'TABC' else 0, int(re.sub(r'\D', '', r['id']) or 0))
+    order = lambda r: ('0TABCN'.index(r['id'][0]) if r['id'][0] in 'TABCN' else 0, int(re.sub(r'\D', '', r['id']) or 0))
     return sorted(rows, key=order)
 
 
@@ -293,6 +336,15 @@ def build(sites_path=None):
         if s['key'] in pf:
             s['kind'] = 'front'
             s['name'] = s['name'] or pf[s['key']]
+    seen_names = {}
+    for s in sites:
+        if s['kind'] == 'front':
+            seen_names[s['name']] = seen_names.get(s['name'], 0) + 1
+    count = {}
+    for s in sites:
+        if s['kind'] == 'front' and seen_names[s['name']] > 1:
+            count[s['name']] = count.get(s['name'], 0) + 1
+            s['name'] = '%s (house %d)' % (s['name'], count[s['name']])
     idx = SiteIndex(sites)
     by_key = {s['key']: s for s in sites}
     district = districts()
@@ -318,6 +370,23 @@ def build(sites_path=None):
         if key and key not in spec_of:
             spec_of[key] = slug
 
+    where = map_names()
+
+    def unnamed(s):
+        """A site with no info card: the named map outline nearest its centre, inside its box, else its key."""
+        best, bd = None, (max(s['w'], s['d']) / 2.0) ** 2
+        for nm, c in named_outlines:
+            d = (c[0] - s['x']) ** 2 + (c[1] - s['z']) ** 2
+            if d < bd:
+                best, bd = nm, d
+        return best or s['key'].replace('_', ' ')
+    data = json.loads(read('game/map/centrum.json'))
+    named_outlines = []
+    for b in data.get('buildings', []) + data.get('landmarks', []):
+        if b.get('name') and b.get('p'):
+            xs, zs = b['p'][0::2], b['p'][1::2]
+            named_outlines.append((b['name'], (sum(xs) / len(xs), sum(zs) / len(zs))))
+
     # The site rows: one a named site (street blocks are counted, not listed).
     site_row = {}
     rows = []
@@ -330,7 +399,9 @@ def build(sites_path=None):
             how.append('3D Tiles + photos spec' if sp['tiles3d'] else 'photo spec')
         if s['key'] == 'palace':
             how.append('imported glb')
-        r = {'id': s['key'], 'name': s['name'] if s['name'] and s['name'] != s['key'] else s['key'].replace('_', ' '),
+        r = {'id': s['key'], 'name': s['name'] if s['name'] and s['name'] != s['key'] else unnamed(s),
+             'spec_kind': ('tiles' if sp['tiles3d'] else 'photo') if sp else '', 'lane': '',
+             'next': ('night pass (the spec has no night check)' if sp and not sp['night'] else ''),
              'keys': [s['key']], 'kind': s['kind'], 'status': 'done', 'priority': 'P4', 'order': 9999,
              'district': district(s['x'], s['z']), 'x': s['x'], 'z': s['z'], 'how': how, 'sources': ['site'],
              'spec': sp['path'] if sp else '', 'code': built_at.get(s['key'], ''), 'note': ''}
@@ -343,12 +414,16 @@ def build(sites_path=None):
         if src not in r['sources']:
             r['sources'].append(src)
 
-    def place(rid, name, status, pri, order, src, x=None, z=None, note='', lane=''):
+    def place(rid, name, status, pri, order, src, x=None, z=None, note='', lane='', refit=False):
+        name, remark = clean_name(name)
+        if remark:
+            note = (remark + '; ' + note).strip('; ')
         keys = []
-        for p in parts_of(name):
+        for p in parts_of(name, everything=True):
             keys += [k for k in idx.match(p) if k not in keys]
-        nparts = max(1, len(parts_of(name)))
-        matched_parts = sum(1 for p in parts_of(name) if idx.match(p))
+        wanted = [p for p in parts_of(name, everything=True) if idx.match(p) or p in parts_of(name)]
+        nparts = max(1, len(wanted))
+        matched_parts = sum(1 for p in wanted if idx.match(p))
         # A row can name its sites outright: `key` in backticks (the way to fix a name the index misses).
         named = [k for k in re.findall(r'`([a-z0-9_]+)`', name + ' ' + note) if k in by_key and k not in keys]
         if named:
@@ -362,21 +437,63 @@ def build(sites_path=None):
         fronts_only = keys and all(by_key[k]['kind'] == 'front' for k in keys)
         if fronts_only and status in ('planned', 'in_progress'):
             note = ('has photo street fronts only (%s); ' % ', '.join(keys)) + note
-        if keys and not fronts_only and matched_parts >= nparts and status in ('planned', 'in_progress', 'done'):
+        if refit and keys and status in ('planned', 'in_progress'):
+            # A rebuild or fix of a model the game already has (the queue's T and A rows).
+            if not fronts_only and matched_parts >= nparts:
+                # It names only built sites: those sites' rows carry the refit, no second row.
+                for k in keys:
+                    sr = site_row[k]
+                    bump(sr, pri, order, src)
+                    sr['status'] = 'refit'
+                    sr['next'] = 'refit the built model: ' + (note or 'see the queue row')
+                    sr['note'] = ((sr['note'] + '; ') if sr['note'] else '') + 'refit asked (%s)' % src
+                    for h in how:
+                        if h not in sr['how']:
+                            sr['how'].append(h)
+                    if lane[:1] in 'CG' and not sr['lane']:
+                        sr['lane'] = 'Codex' if lane.startswith('C') else 'Gemini'
+                return None
+            status = 'refit'
+        elif keys and not fronts_only and matched_parts >= nparts and status in ('planned', 'in_progress', 'done'):
             # Every building the row names is built: the row is its sites.
             for k in keys:
                 bump(site_row[k], pri, order, src)
                 for h in how:
                     if h not in site_row[k]['how']:
                         site_row[k]['how'].append(h)
+                if lane[:1] in 'CG' and not site_row[k]['lane']:
+                    site_row[k]['lane'] = 'Codex' if lane.startswith('C') else 'Gemini'
             return None
         if keys and status in ('planned', 'in_progress'):
             status = 'partial'
         if x is None and keys:
             x, z = by_key[keys[0]]['x'], by_key[keys[0]]['z']
+        if x is None:
+            # Where the map names it: a part's outline, landmark or POI name, whole or by its words.
+            for p in parts_of(name, everything=True) + [name]:
+                c = where.get(norm(p))
+                if c is None:
+                    t = set(norm(p).split())
+                    hits = [v for k, v in where.items() if len(t) >= 2 and t <= set(k.split())]
+                    c = hits[0] if len(hits) == 1 else None
+                if c:
+                    x, z = c
+                    break
+        if status == 'refit':
+            nxt = 'refit the built model: ' + (note or 'see the queue row')
+        elif fronts_only:
+            nxt = 'build a model of its own (it has photo street fronts only)'
+        elif status == 'partial':
+            missing = [p for p in wanted if not idx.match(p)]
+            nxt = 'build the rest: ' + ', '.join(missing) if missing else 'build the rest of the group'
+        elif status in ('planned', 'in_progress'):
+            nxt = 'write the spec (3D check first), then build' if status == 'planned' else 'finish the build'
+        else:
+            nxt = ''
         r = {'id': rid, 'name': name, 'keys': keys, 'kind': 'listed' if status == 'done' else 'place', 'status': status, 'priority': pri, 'order': order,
              'district': district(x, z) if x is not None else '', 'x': x, 'z': z, 'how': how, 'sources': [src],
-             'spec': '', 'code': '', 'note': note}
+             'spec': '', 'code': '', 'note': note, 'spec_kind': '', 'next': nxt,
+             'lane': 'Codex' if lane.startswith('C') else 'Gemini' if lane.startswith('G') else ''}
         rows.append(r)
         return r
 
@@ -387,11 +504,13 @@ def build(sites_path=None):
     for i, r in enumerate(q):
         st = queue_status(r)
         rid = r['id']
-        pri = 'P2' if rid.startswith('T') else 'P3'
+        pri = r.get('priority') or ('P2' if rid.startswith('T') else 'P3')
         dist = r.get('district', '')
-        got = place('queue-' + rid, r['name'], st, pri, 100 + i, 'queue %s' % rid, note=(r.get('now', '') + ' ' + r.get('notes', '')).strip(), lane=r.get('lane', ''))
+        xz = (float(r['x']), float(r['z'])) if r.get('x') and r.get('z') else (None, None)
+        got = place('queue-' + rid, r['name'], st, pri, 100 + i, 'queue %s' % rid, xz[0], xz[1], note=(r.get('now', '') + ' ' + r.get('notes', '')).strip(), lane=r.get('lane', ''),
+                    refit=rid[0] in 'TA' and bool(r.get('key_now', '').strip(' —-')) or rid[0] == 'A')
         if got is not None and not got['district']:
-            got['district'] = dist
+            got['district'] = canon_district(dist)
     for r in inv:
         pri = {'S': 'P1', 'A': 'P2'}.get(r['tier'], 'P3')
         st = {'★': 'done', '◐': 'done', '○': 'planned', '⏳': 'in_progress'}.get(r['mark'], 'planned')
@@ -410,12 +529,26 @@ def build(sites_path=None):
              'priority': 'P3', 'order': 5000, 'district': '', 'x': None, 'z': None,
              'how': ['3D Tiles + photos spec' if sp['tiles3d'] else 'photo spec'], 'sources': ['spec ' + slug],
              'spec': sp['path'], 'code': ', '.join(spec_funcs.get(slug, [])[:3]),
-             'note': 'built inside another site (the code names this spec)' if built else 'spec written, no model in the game yet'}
+             'note': 'built inside another site (the code names this spec)' if built else 'spec written, no model in the game yet',
+             'spec_kind': 'tiles' if sp['tiles3d'] else 'photo', 'lane': '', 'next': '' if built else 'build from the spec'}
         rows.append(r)
 
     # Merge not-built rows that name the same place (next-100 rows quote queue and inventory rows).
     merged, seen = [], {}
+    site_by_name = {}
     for r in rows:
+        if r['kind'] not in ('place', 'listed', 'coded'):
+            site_by_name.setdefault(norm(r['name']), r)
+    for r in rows:
+        o = site_by_name.get(norm(r['name'])) if r['kind'] in ('listed', 'place') and r['status'] in ('done', 'planned') else None
+        if o is not None:
+            # The same place as a built site (the inventory or the queue under the site's own name).
+            for s_ in r['sources']:
+                if s_ not in o['sources']:
+                    o['sources'].append(s_)
+            if (r['priority'], r['order']) < (o['priority'], o['order']):
+                o['priority'], o['order'] = r['priority'], r['order']
+            continue
         if r['kind'] != 'place':
             merged.append(r)
             continue
@@ -425,6 +558,15 @@ def build(sites_path=None):
             for s in r['sources']:
                 if s not in o['sources']:
                     o['sources'].append(s)
+            # The furthest along of the two says where the place stands (a queue claim over a plain list row).
+            ahead = [x[0] for x in STATUS]
+            if ahead.index(r['status']) < ahead.index(o['status']):
+                o['status'], o['next'] = r['status'], r['next']
+                o['note'] = (r['note'] + '; ' + o['note']).strip('; ')
+            for f in ('lane', 'district'):
+                o[f] = o[f] or r[f]
+            if o['x'] is None and r['x'] is not None:
+                o['x'], o['z'] = r['x'], r['z']
             if (r['priority'], r['order']) < (o['priority'], o['order']):
                 o['priority'], o['order'] = r['priority'], r['order']
             continue
@@ -653,7 +795,28 @@ def open_prs():
         return []
 
 
-def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False):
+# The viewer is public (models.aroundwarsaw.app): what must never be in it. Google imagery and our reference
+# photos stay in the gitignored refs/ (the Google imagery rule), keys stay out of files, and so do home paths.
+LEAK = re.compile(rb'refs/|3dtiles|streetview|/Users/|/home/|/mnt/|AIza[0-9A-Za-z_-]{20,}|ghp_[0-9A-Za-z]{20,}|sk-[0-9A-Za-z]{20,}', re.I)
+
+
+def guard(out_dir, skip=('TRACKER.md', 'sites.json')):
+    """Every file in the built viewer but the local-only ones (skip), searched for LEAK (the GLB packs too, gzip text or binary): 'path: match' lines."""
+    found = []
+    for base, _, files in os.walk(out_dir):
+        for name in files:
+            if name in skip:
+                continue
+            p = os.path.join(base, name)
+            data = open(p, 'rb').read()
+            if name.endswith('.txt') and name.startswith('p'):
+                data = gzip.decompress(base64.b64decode(data))
+            for m in LEAK.finditer(data):
+                found.append('%s: %s' % (os.path.relpath(p, out_dir), m.group(0)[:40].decode('latin-1')))
+    return found
+
+
+def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False, map_path=''):
     import status_page
     os.makedirs(os.path.join(out_dir, 'glb'), exist_ok=True)
     if not bins:
@@ -717,25 +880,39 @@ def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False):
                 if hit:
                     r['status'] = 'in_pr'
                     r['pr'] = [pr['n'], pr['title'], pr['url']]
-    data = json.loads(read('game/map/centrum.json'))
+    # The map under the dots: main's centrum.json, or another one (--map=PATH, a map still in a pull request).
+    data = json.loads(open(map_path, encoding='utf-8').read() if map_path else read('game/map/centrum.json'))
     layers = status_page.map_layers(data)
     blocks_xy = [[round(s['x']), round(s['z'])] for s in t['sites'] if s['kind'] == 'block']
     payload = {'packs': 'txt' if text_packs else 'bin', 'rows': rows, 'models': models, 'status': STATUS, 'kinds': KIND_LABEL, 'map': layers,
                'blocks': blocks_xy, 'repo': REPO_URL}
     for r in rows:
+        # The site is public: a note's working-copy folder (refs/...) or project-files path is not shown.
+        for f in ('note', 'next'):
+            r[f] = re.sub(r'`?(?:refs|/mnt)/[^\s`;,)]*`?', 'reference photos', r.get(f) or '')
         r['glb'] = [k for k in r['keys'] if k in models]
+        r['area'] = round(sum(sites[k]['w'] * sites[k]['d'] for k in r['keys'] if k in sites))
     with open(os.path.join(out_dir, 'data.json'), 'w', encoding='utf-8') as f:
         json.dump(payload, f, ensure_ascii=False, separators=(',', ':'))
     with open(os.path.join(ROOT, 'tools', 'model_viewer.html'), encoding='utf-8') as f:
         html = f.read()
     with open(os.path.join(out_dir, 'index.html'), 'w', encoding='utf-8') as f:
         f.write(html)
+    leaks = guard(out_dir)
+    if leaks:
+        raise SystemExit('model_tracker: the viewer would publish what it must not:\n  ' + '\n  '.join(leaks))
     total = sum(len(b) for b in packs)
     print('model_tracker: viewer in %s, %d models in %d packs, %.1f MB of GLB' % (out_dir, len(models), len(packs), total / 1e6))
 
 
 def main(argv):
     opts = dict(a[2:].split('=', 1) if '=' in a else (a[2:], '') for a in argv if a.startswith('--'))
+    if 'guard' in opts:
+        leaks = guard(opts['guard'] or os.path.join(ROOT, 'build', 'models'), skip=())
+        for x in leaks:
+            print('  ' + x)
+        print('model_tracker guard: %s' % ('%d leak(s)' % len(leaks) if leaks else 'OK'))
+        return 1 if leaks else 0
     t = build(opts.get('sites'))
     text = write_md(t)
     probs = coverage(t)
@@ -750,7 +927,7 @@ def main(argv):
     md = opts.get('md') or OUT_MD
     if 'viewer' in opts:
         out_dir = opts['viewer'] or os.path.join(ROOT, 'build', 'models')
-        viewer(t, out_dir, opts.get('bins'), 'blocks' in opts, 'prs' in opts, opts.get('only', ''), 'text-packs' in opts)
+        viewer(t, out_dir, opts.get('bins'), 'blocks' in opts, 'prs' in opts, opts.get('only', ''), 'text-packs' in opts, opts.get('map', ''))
         text = write_md(t)  # after --prs marked the rows in a pull request
         md = os.path.join(out_dir, 'TRACKER.md')
     os.makedirs(os.path.dirname(os.path.abspath(md)), exist_ok=True)
