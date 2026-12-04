@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""Verify step `safedelete`: no folder in tools/ is cleared but through tools/safe_rm.py.
+
+Why (2026-12-04): a scratch script's unchecked shutil.rmtree got `../` from a worktree and deleted
+the Mac's whole Developer folder. This check keeps the guard in place:
+
+  1. tools/ has no bare rmtree (Python), no `rm -r`/`-rf` (shell), no recursive fs.rm (Node), and
+     no `set -- $var` in a zsh script (zsh does not split it); comments are skipped. The tools
+     that implement the guard are left out.
+  2. .claude/settings.json runs tools/hooks/guard_delete.py on every Bash call.
+  3. safe_rmtree's refusals, on a throwaway tree (a fake $HOME holding Developer/repo with a
+     worktree): `../`, `..` paths, $HOME, the repo's parent, the repo root, the allowed root
+     itself, `/`, an empty path, a path outside the root, a bad root; a link is unlinked, never
+     followed; a folder inside the root does go. Each refusal leaves the tree whole. The real
+     $HOME is only asked about (refusal()), never handed to a delete.
+  4. The hook's verdicts on the same tree (block, allow, warn), and the CLI's exit code.
+
+Usage: python3 -I tools/check_safe_delete.py   (prints `check_safe_delete: OK`, exit 0/1)
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TOOLS = ROOT / "tools"
+sys.path.insert(0, str(TOOLS))
+sys.path.insert(0, str(TOOLS / "hooks"))
+from safe_rm import UnsafeDelete, refusal, safe_rmtree  # noqa: E402
+
+GUARD_FILES = {"safe_rm.py", "check_safe_delete.py", "guard_delete.py"}
+SKIP_DIRS = {"node_modules", "__pycache__", ".venv", "venv"}
+PY_RMTREE = re.compile(r"(?<![\w.])(?:shutil\.)?(?<!safe_)rmtree\s*\(|shutil\.rmtree\b")
+SH_RM = re.compile(r"(^|[\s;&|(`])rm\s+(?:-\w*\s+)*(-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)\b")
+JS_RM = re.compile(r"\b(rmSync|rm|rmdirSync|rmdir)\s*\([^)]*recursive\s*:\s*true")
+ZSH_SET = re.compile(r"\bset\s+--\s+\$(\{\w+\}|\w+)(?=\s|;|$|\))")
+
+
+def code_lines(text: str, comment: str):
+    for n, line in enumerate(text.splitlines(), 1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith(comment):
+            continue
+        yield n, line.split(" " + comment, 1)[0] if comment == "#" else line
+
+
+def scan() -> list[str]:
+    bad: list[str] = []
+    for path in sorted(TOOLS.rglob("*")):
+        if not path.is_file() or path.name in GUARD_FILES or SKIP_DIRS & set(path.parts):
+            continue
+        rel = path.relative_to(ROOT)
+        suffix = path.suffix
+        try:
+            head = path.open("rb").read(64)
+        except OSError:
+            continue
+        shebang = head.split(b"\n", 1)[0].decode("utf-8", "replace") if head.startswith(b"#!") else ""
+        is_sh = suffix in (".sh", ".zsh", ".bash") or (not suffix and re.search(r"\b(zsh|bash|sh)\b", shebang))
+        is_zsh = suffix == ".zsh" or "zsh" in shebang
+        if suffix not in (".py", ".mjs", ".js", ".cjs") and not is_sh:
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if suffix == ".py":
+            for n, line in code_lines(text, "#"):
+                if PY_RMTREE.search(line):
+                    bad.append(f"{rel}:{n}: bare rmtree: use safe_rm.safe_rmtree(path, allowed_root)")
+        elif suffix in (".mjs", ".js", ".cjs"):
+            for n, line in code_lines(text, "//"):
+                if JS_RM.search(line):
+                    bad.append(f"{rel}:{n}: recursive fs.rm: call tools/safe_rm.py --root DIR PATH")
+        else:
+            for n, line in code_lines(text, "#"):
+                if SH_RM.search(line):
+                    bad.append(f"{rel}:{n}: `rm -r`: use python3 -I $ROOT/tools/safe_rm.py --root DIR PATH")
+                if is_zsh and ZSH_SET.search(line):
+                    bad.append(f"{rel}:{n}: `set -- $var` does not split in zsh: use ${{=var}} or an array")
+    return bad
+
+
+def hook_wired() -> list[str]:
+    try:
+        cfg = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        cmds = [h.get("command", "") for e in cfg["hooks"]["PreToolUse"] if e.get("matcher") == "Bash"
+                for h in e.get("hooks", [])]
+    except (OSError, KeyError, ValueError, TypeError):
+        return [".claude/settings.json: can't read hooks.PreToolUse"]
+    if not any("tools/hooks/guard_delete.py" in c for c in cmds):
+        return [".claude/settings.json: guard_delete.py is not a PreToolUse Bash hook"]
+    return []
+
+
+def selftest() -> list[str]:
+    fails: list[str] = []
+
+    def expect(name: str, ok: bool) -> None:
+        if not ok:
+            fails.append(f"selftest: {name}")
+
+    base = Path(tempfile.mkdtemp(prefix="check_safe_delete_")).resolve()
+    home = base / "home"
+    dev = home / "Developer"
+    repo = dev / "repo"
+    wt = repo / ".claude" / "worktrees" / "necorner"
+    build = repo / "build"
+    for d in (wt, build / "clips" / "a.frames", dev / "other-project", home / "Documents"):
+        d.mkdir(parents=True)
+    (dev / "other-project" / "keep.txt").write_text("keep")
+    (home / "Documents" / "keep.txt").write_text("keep")
+    kw = dict(home=str(home), repo=str(repo), cwd=str(wt))
+
+    def whole() -> bool:
+        return all(p.exists() for p in (wt, dev / "other-project" / "keep.txt", home / "Documents" / "keep.txt", build))
+
+    refused_cases = [
+        ("`../` (the accident)", "../", build),
+        ("`..` inside an absolute path's end", f"{wt}/..", repo),
+        ("`../..` from the worktree", f"{wt}/../..", base),
+        ("$HOME", str(home), base),
+        ("the repo's parent (Developer)", str(dev), base),
+        ("the repo root", str(repo), dev / "x"),
+        ("the allowed root itself", str(build), build),
+        ("/", "/", build),
+        ("an empty path", "", build),
+        ("a path outside the root", str(dev / "other-project"), build),
+        ("a folder holding the working folder", str(repo / ".claude"), repo),
+    ]
+    for name, path, root in refused_cases:
+        try:
+            safe_rmtree(path, str(root), **kw)
+            expect(f"{name} refused", False)
+        except UnsafeDelete:
+            pass
+        expect(f"{name}: tree whole after the refusal", whole())
+    for name, root in [("a root of $HOME", home), ("a root of /", "/"), ("a root above the repo", dev),
+                       ("an empty root", "")]:
+        expect(f"{name} refused", bool(refusal(build / "clips", str(root), **kw)))
+    # The real machine is only asked, never handed to a delete.
+    real_home = os.path.realpath(os.path.expanduser("~"))
+    expect("the real $HOME is refused", bool(refusal(real_home, os.path.dirname(real_home))))
+    expect("the real repo is refused", bool(refusal(str(ROOT), str(ROOT.parent))))
+    expect("the real repo's parent is refused", bool(refusal(str(ROOT.parent), str(ROOT.parent.parent))))
+    # A link inside the root to something outside: the link goes, its target stays.
+    link = build / "to_docs"
+    os.symlink(home / "Documents", link)
+    expect("a link is unlinked", safe_rmtree(link, str(build), **kw) and not link.exists())
+    expect("the link's target stays", (home / "Documents" / "keep.txt").exists())
+    # A folder inside the root goes; a missing one is fine.
+    expect("a folder inside the root goes", safe_rmtree(build / "clips" / "a.frames", str(build), **kw)
+           and not (build / "clips" / "a.frames").exists())
+    expect("a missing path is fine", safe_rmtree(build / "nothing", str(build), **kw) is False)
+    expect("tree whole after the good deletes", whole())
+    # The CLI: a refusal is exit 3 and deletes nothing.
+    cli = subprocess.run([sys.executable, "-I", str(TOOLS / "safe_rm.py"), "--root", str(build), "../"],
+                         cwd=wt, capture_output=True, text=True)
+    expect("CLI refuses ../ with exit 3", cli.returncode == 3 and whole())
+    (build / "x").mkdir()
+    cli = subprocess.run([sys.executable, "-I", str(TOOLS / "safe_rm.py"), "--root", str(build), "--mkdir",
+                          str(build / "x")], capture_output=True, text=True)
+    expect("CLI --mkdir clears and makes the folder", cli.returncode == 0 and (build / "x").is_dir())
+
+    # The hook, on the same tree.
+    import guard_delete
+    env = {"HOME": str(home), "TMP": str(base)}
+    scratch = base / "scratch"
+    scratch.mkdir()
+    (scratch / "copy.py").write_text("import shutil, sys\nshutil.rmtree(sys.argv[1])\n")
+    (scratch / "copy.sh").write_text("for pair in $pairs; do set -- $pair; rm -rf $2; done\n")
+    (scratch / "good.py").write_text("from safe_rm import safe_rmtree\nsafe_rmtree(d, root)\n")
+    cases = [
+        ("rm -rf ../", "block"), ("rm -rf ..", "block"), ("rm -rf ~", "block"), ("rm -rf $HOME", "block"),
+        (f"rm -rf {dev}", "block"), (f"rm -rf {repo}", "block"), ("cd build && rm -rf ../..", "block"),
+        (f"d={dev}; rm -rf $d", "block"), ("rm -rf ../*", "block"), ("find .. -delete", "block"),
+        ("rm -r -f -- /", "block"), ("python3 -c 'import shutil; shutil.rmtree(\"..\")'", "block"),
+        ("python3 -c 'import shutil,sys; shutil.rmtree(sys.argv[1])' x", "block"),
+        (f"python3 {scratch}/copy.py ../", "block"), (f"zsh {scratch}/copy.sh", "block"),
+        (f"rm -rf {build}/clips", "allow"), (f"rm -rf {wt}/tmp_out", "allow"), ("rm -f ../notes.txt", "allow"),
+        (f"python3 {scratch}/good.py", "allow"), ('grep -n "rmtree(" tools/', "allow"),
+        ('git commit -m "rm -rf .. is now refused"', "allow"),
+        ("rm -rf $unknown", "warn"), ("for p in a b; do set -- $p; done", "warn"),
+    ]
+    for command, want in cases:
+        blocks, warns = guard_delete.check(command, str(wt), str(repo), env)
+        got = "block" if blocks else "warn" if warns else "allow"
+        expect(f"hook {want}s `{command}` (got {got}: {blocks or warns})", got == want)
+    expect("tree whole after the hook cases", whole())
+    hook = subprocess.run([sys.executable, "-I", str(TOOLS / "hooks" / "guard_delete.py")],
+                          input=json.dumps({"tool_input": {"command": "rm -rf ../"}, "cwd": str(wt)}),
+                          capture_output=True, text=True, env={**os.environ, "CLAUDE_PROJECT_DIR": str(repo)})
+    expect("the hook exits 2 on `rm -rf ../`", hook.returncode == 2 and "blocked" in hook.stderr)
+    # Clean up through the guard itself (the temp dir is the allowed root).
+    safe_rmtree(base, tempfile.gettempdir())
+    expect("the throwaway tree is gone", not base.exists())
+    return fails
+
+
+def main() -> int:
+    problems = scan() + hook_wired() + selftest()
+    for p in problems:
+        print(f"check_safe_delete: {p}")
+    if problems:
+        print(f"check_safe_delete: FAIL ({len(problems)})")
+        return 1
+    print("check_safe_delete: OK")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
