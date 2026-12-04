@@ -355,6 +355,9 @@ var trend_job_flag := 0
 ## --dzemini: Kebabulo's MLASK already on DŻEMINI KEBAB (the queue for good, the sticker), the car by
 ## the shop (trend_job.gd "Dżemini"; shots without driving the job).
 var dzemini_flag := false
+## --mlask-kebab: every Kebabulo MLASK request is the kebab one at KEBAB U KEMALA's 2D stand
+## (trend_job.gd `_kebab_turn`), with or without Tajny klient done; with --trend-job=6 for test runs.
+var mlask_kebab := false
 ## --tajny[=palm|race|0]: the Tajny klient opening (tajny_klient.gd) on, whatever the DEV setting:
 ## Kebabulo's call 2 s in; =palm: the order made, the car at the Palm's kerb; =race: the tasting done,
 ## the race back to Kemal's on; =0: off, even with the setting on.
@@ -1204,6 +1207,9 @@ func parse_with(args: PackedStringArray) -> void:
 			life_log = true
 		elif arg == "--dzemini":
 			dzemini_flag = true
+			trend_log = true
+		elif arg == "--mlask-kebab":
+			mlask_kebab = true
 			trend_log = true
 		elif arg == "--tajny" or arg.begins_with("--tajny="):
 			tajny_flag = arg.trim_prefix("--tajny=") if arg.contains("=") else "on"

@@ -22,7 +22,7 @@ const TAGS := ["hello", "hello_note", "menu", "sauce", "who", "build", "hot", "v
 		"pour_good", "pour_dry", "pour_jacket", "pay", "pay_cam", "paid", "paid_cam", "tip", "flyer", "dish_0", "dish_1",
 		"dish_2", "dish_3", "dish_3_note", "sauce_0", "sauce_1", "sauce_2", "who_0", "who_1", "build_shave", "build_fill",
 		"build_roll", "btn_leave", "blip_paid", "blip_free", "card_1", "card_2", "enter", "price", "wallet", "flyer_name", "tip_jar",
-		"setting_auto_pour"]
+		"setting_auto_pour", "hello_back", "pay_tab", "paid_tab", "blip_tab", "ticket_head"]
 
 var problems: Array[String] = []
 var checks := 0
@@ -160,6 +160,18 @@ func _orders() -> void:
 	# the tip, once
 	s = Stand.new()
 	_expect(s.tip() and not s.tip(), "the tip jar takes 2 zł once")
+	# Kebabulo's order (trend_job.gd's kebab MLASK): his ticket, his tab, no "Dla kogo?"
+	s = Stand.new("kemal", false)
+	s.for_kebabulo(2, 0)
+	_expect(s.ticket() == ["BOX · CZOSNKOWY", "BOX · GARLIC"] and s.tab and not s.ask_who, "Kebabulo's ticket and tab: %s" % str(s.ticket()))
+	s.auto_play = true
+	for i in 3000:
+		if s.phase == Stand.Phase.DONE:
+			break
+		s.tick(1.0 / 30.0, false)
+	var kr := s.result()
+	_expect(int(kr["dish"]) == 2 and int(kr["sauce"]) == 0 and int(kr["price"]) == 0 and str(kr["pour"]) == "good", "the autopilot makes his wish, on his tab: %s" % kr)
+	_expect(Stand.new().ticket().is_empty() and not Stand.new().tab, "Tajny's stand: no ticket, no tab")
 	# picks out of range do nothing
 	s = Stand.new()
 	s.tap_hello()
@@ -177,6 +189,14 @@ func _words() -> void:
 				if ch != " " and ch != "\n" and PixelFont.char_width(ch) == 0:
 					problems.append("\"%s\": the pixel font has no '%s': %s" % [t, ch, s])
 					break
+	# the ticket (Kebabulo's longest wish) left of the board's chips, the BLIP card's tab words
+	for lang in 2:
+		var head := Kit.text_w(str(Stand.say("ticket_head")[lang]))
+		for d in 4:
+			for c in 3:
+				var t := "%s · %s" % [str(Stand.say("dish_%d" % d)[lang]), str(Stand.say("sauce_%d" % c)[lang])]
+				_expect(maxf(head, Kit.text_w(t)) + 10.0 <= StandUi.TICKET_MAX, "the ticket \"%s\" fits (%d px)" % [t, Kit.text_w(t)])
+		_expect(Kit.text_w(str(Stand.say("blip_tab")[lang])) <= 92, "the BLIP card's \"%s\" fits" % str(Stand.say("blip_tab")[lang]))
 	# the buttons' words on the narrowest canvas (MIN_W, 6 px margins): four, three, two to a row
 	for lang in 2:
 		var n := 4
