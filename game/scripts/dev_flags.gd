@@ -164,6 +164,12 @@ var cam_lift := 0.0
 ## it (default: under the camera, so the city streams in around the view) and is hidden unless
 ## --cam-car; no occlusion ghost. follow_camera.gd parse_free / free_view.
 var free_cam := false
+## --cam-move=SIZE,PITCH,YAW,SECONDS[,DELAY[,X,Z]] (with --cam; reels, not for players): after DELAY s
+## the free camera glides (smoothstep, size geometrically) from its --cam view to this size, pitch and
+## yaw, and to the ground point X,Z when given, in SECONDS. main.gd _update_free_camera.
+var cam_move: Array = []
+var _cam_move_t := 0.0
+var _cam_move_from: Array = []
 var _free_cam_car := false
 ## --cams=NAME:X,Y,Z,YAW,PITCH,SIZE+NAME2:...: one run, several free cameras, one shot each
 ## (files NAME_FFFF.png; the --spots machinery moves the car under each). follow_camera.gd parse_cams.
@@ -669,6 +675,16 @@ func parse_with(args: PackedStringArray) -> void:
 				no_ghost = true
 				if not _has_arg("--at="):
 					m.start_at = Vector3(fc[0], 0.0, fc[2])
+		elif arg.begins_with("--cam-move="):
+			var cmv := arg.trim_prefix("--cam-move=").split(",")
+			var ok := cmv.size() >= 4 and cmv.size() != 6 and cmv.size() <= 7
+			for cv in cmv:
+				ok = ok and cv.strip_edges().is_valid_float()
+			if ok:
+				for cv in cmv:
+					cam_move.append(float(cv))
+			else:
+				push_error("--cam-move: '%s' is not SIZE,PITCH,YAW,SECONDS[,DELAY[,X,Z]]" % arg)
 		elif arg == "--cam-car":
 			_free_cam_car = true
 		elif arg.begins_with("--cams="):
@@ -1605,3 +1621,25 @@ func _has_arg(prefix: String) -> bool:
 		if a.begins_with(prefix):
 			return true
 	return false
+
+
+## --cam-move: glide main's free camera (size, pitch, yaw, focus) towards the target; returns the
+## focus point for this frame (main.gd _update_free_camera). Without the flag it is main._free_cam_at.
+func step_cam_move(m: Node, dt: float) -> Vector3:
+	var mv := cam_move
+	if mv.is_empty():
+		return m._free_cam_at
+	if _cam_move_from.is_empty():
+		_cam_move_from = [m.base_size, m.camera_pitch, m.cam_yaw, m._free_cam_at]
+	_cam_move_t += dt
+	var delay: float = mv[4] if mv.size() > 4 else 0.0
+	var k := smoothstep(0.0, 1.0, clampf((_cam_move_t - delay) / maxf(float(mv[3]), 0.001), 0.0, 1.0))
+	var f0: float = _cam_move_from[0]
+	m.base_size = f0 * pow(float(mv[0]) / f0, k)
+	m.camera_pitch = lerpf(float(_cam_move_from[1]), float(mv[1]), k)
+	m.cam_yaw = lerpf(float(_cam_move_from[2]), float(mv[2]), k)
+	m.cam_yaw_target = m.cam_yaw
+	var a: Vector3 = _cam_move_from[3]
+	if mv.size() == 7:
+		m._free_cam_at = Vector3(lerpf(a.x, float(mv[5]), k), a.y, lerpf(a.z, float(mv[6]), k))
+	return m._free_cam_at
