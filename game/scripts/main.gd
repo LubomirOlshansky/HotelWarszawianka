@@ -461,6 +461,7 @@ var ev_tow: EvTow
 ## --crawl-route=ID, --crawl-group=ID, --crawl=0 (none), --crawl-log.
 var crawl: BarCrawl
 var tapczan: Tapczan
+var chairs: Node  # the office-chair race (chair_race.gd): its QUESTS row and facts (PR 3b)
 ## The drift stadium (--drift=osemka, the DEV page's BOKIEM) and the scenes off the map that joined venues.gd.
 var drift: DriftStadium
 var venues := Venues.new()
@@ -1839,7 +1840,7 @@ func _build_world() -> void:
 	ev_tow = _join(EvTow.new(), self, _ev_free) as EvTow
 	await LoadYield.tick("ev_tow")
 	drift = venues.join("stadium", _join(DriftEvent.new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
-	venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
+	chairs = venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
 	_build_stories(world)
 	await LoadYield.tick("_build_stories")
 	# The night groups' calls and their crawls (bar_crawl.gd wires itself); none with --no-traffic or --crawl=0.
@@ -2033,7 +2034,7 @@ func _build_places(data: Dictionary, world: Node3D) -> void:
 		"dialogue": dialogue,
 		"clock": tod.local_clock,
 		"focus": func() -> Vector3: return cam_focus,
-		"vehicle": vehicle_now,
+		"vehicle": vehicle_now, "parked": soft_things.add_parked,
 		"logs": {"tamka": flags.tamka_log},
 	}
 	await places.build(map, ctx, flags.solo_site)
@@ -3133,6 +3134,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.why_blocked = func() -> String:
 		return _free_block(true, true)
 	stories.skip_to = _story_skip_to
+	stories.start_block = func() -> String: return " / ".join(_teleport_refusal())  # Astra #8
 	stories.ground = func(x: float, z: float) -> float: return map.ground_height(x, z)
 	stories.clock = func() -> Array:
 		var c: Dictionary = tod.local_clock()
@@ -3373,14 +3375,6 @@ func _story_skip_to(hour: float) -> bool:
 ## not an activity of the kit yet (the kit's own are named by `_free_block` through the director).
 func _world_free() -> bool:
 	return _free_block() == ""
-
-
-## The boat race's share of the car's speed zoom (the river is open: the rest of the zoom only
-## shrank the boats).
-const BOAT_ZOOM := 0.45
-## A free ride's view (one boat, no rings to read): this share of the base view, so the hull's
-## lean and pitch read on the phone (Autopilot, 2026-11-07: the boat was a few pixels long).
-const BOAT_FREE_VIEW := 0.7
 
 
 ## The player takes the boat: the car waits on the bank, out of the world (no process, no
@@ -4754,7 +4748,8 @@ func _fill_map_list(entries: Array) -> void:
 	var intro: Dictionary = wallet.intro if wallet != null else {}
 	var f := {"car": here, "entries": entries, "jobs": wallet.jobs if wallet != null else {},
 			"now": entries[0] if not entries.is_empty() and str(entries[0]["action"]) == Lines.NOW else {},
-			"friends": first10 == null or first10.friends_open(), "steps": [], "stories": []}
+			"friends": first10 == null or first10.friends_open(), "steps": [], "stories": [],
+			"chairs": chairs.book_facts() if chairs != null else {}}
 	var by_group := {}
 	for e: Dictionary in entries:
 		if str(e["action"]) != Lines.NOW:
@@ -4898,6 +4893,7 @@ func _quest_entries() -> Array:
 				Vector2.INF, Rides.COLOUR, "ride"))
 	if tapczan != null:
 		out.append(tapczan.quest_entry())  # the pub and the Kraftowa crawl's door (SIDE JOBS)
+	out.append_array(chairs.quest_entries() if chairs != null else [])  # the Spire's staff door, once invited
 	if garage != null and garage.at != Vector3.INF:
 		out.append(Lines.entry("garage", "garage", Lines.Line.CAR, "Warsztat u Mirka", "Mirek's garage",
 				Vector2(garage.at.x, garage.at.z), Garage.GARAGE_COLOUR))
@@ -5054,9 +5050,8 @@ func _call_rival_out(rung: int) -> void:
 	hud.toast("%s czeka w kole" % who, "%s waits in the ring" % who)
 
 
-## F's ask (2026-10-31): why a hold on the full map can't teleport now ([pl, en]), or [] when it
-## can. Not in the middle of something the jump would skip or cheat: a race, a job or a ride, a
-## rescue, a police chase, the first 10 minutes' guide.
+## F's ask (2026-10-31): why a hold on the full map (or a QUESTS start: Astra #8) can't go now
+## ([pl, en]), or [] when it can: a race, a job, a rescue, a chase, any run (`player_block`, #16).
 func _teleport_refusal() -> Array:
 	if rivals != null and rivals.racing():
 		return ["Nie teraz: trwa wyścig", "Not now: you're racing"]
@@ -5066,7 +5061,7 @@ func _teleport_refusal() -> Array:
 		return ["Nie teraz: trwa akcja ratunkowa", "Not now: a rescue is on"]
 	if police != null and police.chasing():
 		return ["Nie teraz: policja siedzi ci na ogonie", "Not now: the police are on your tail"]
-	return []
+	return activities.player_block(_quest_running(), missions)
 
 
 ## F's ask (2026-10-31): the full map's hold, held: the car onto the lane nearest that spot (in its
@@ -5907,7 +5902,7 @@ func _process(dt: float) -> void:
 	# The see-through hole: aimed at the cabin and smaller for the helicopter, which is
 	# rarely hidden; a full-size one cuts into the roof edge it has landed on.
 	var car_view := cam.global_transform.affine_inverse() * (pos + Vector3(0, 3.5 if flying else 1.0, 0))
-	var hole := clampf(cam.size * 0.11, 7.0, 20.0) * (0.55 if flying else 1.0)
+	var hole := clampf(cam.size * 0.11, 7.0, 20.0) * (0.55 if flying else 1.0) * fcam.ghost_gate(map, cam.global_transform.basis, pos, flying, flags.ghost_debug > 0, dt)
 	if flags.no_ghost or top_down:
 		hole = 0.0  # --no-ghost: the see-through hole is off too
 	building_mat.set_shader_parameter("fade_radius", hole)
@@ -5959,7 +5954,7 @@ func _update_ghost(pos: Vector3, car_view: Vector3) -> void:
 	var ahead := -cam.global_transform.basis.z
 	var ahead_xz := Vector2(ahead.x, ahead.z).normalized()
 	var occ := Vector4(pos.x, pos.z, ahead_xz.x, ahead_xz.y)
-	var ghost_r := clampf(cam.size * 0.22, 14.0, 50.0) * (0.6 if flying else 1.0) * settings.ghost_scale
+	var ghost_r := clampf(cam.size * 0.22, 14.0, 50.0) * (0.6 if flying else 1.0) * settings.ghost_scale * fcam.gate_shown()
 	if flags.no_ghost or top_down:
 		ghost_r = 0.0
 	for m: ShaderMaterial in [building_mat, map.flat_material, post_mat] + _neon_materials() + _wall_marks_material():  # sweep 2: + neon; W9: + the words on walls
@@ -6507,6 +6502,7 @@ func _read_input(dt: float) -> void:
 				bon = true
 			controls.arrows = hud.arrows()
 			controls.drive(boat_race.player, bstick, bon, bkeys, hud.gas or Gamepad.gas(), hud.brake or Gamepad.brake(), cam_yaw, dt)
+		boat_race.pad_frame(gas or hud.gas or Gamepad.gas(), controls.scheme == Controls.CLASSIC)  # nitro, start, auto gas
 		return
 	if flying:
 		# The car waits where it was left.
@@ -7075,7 +7071,8 @@ func _update_camera(dt: float) -> void:
 	else:
 		fcam.stop_turning()
 		cam_yaw = lerpf(cam_yaw, cam_yaw_target, 1.0 - exp(-8.0 * dt))
-	var basis := Basis.from_euler(Vector3(deg_to_rad(_view_pitch()), deg_to_rad(cam_yaw), 0.0))
+	_boat_look = boat_race.look(dt) if boat_race != null and not flying else Vector2.ZERO  # the Szprotka look
+	var basis := Basis.from_euler(Vector3(deg_to_rad(_view_pitch()), deg_to_rad(cam_yaw), deg_to_rad(_boat_look.y)))
 	var focus := vehicle.get_global_transform_interpolated().origin
 	focus.y += flags.cam_lift
 	var shot := activities.close_shot(focus)  # a quest's close shot (activity.gd: the race back's grid)
@@ -7100,10 +7097,9 @@ func _update_camera(dt: float) -> void:
 		var view := base_size * (CoffeeRun.BIKE_VIEW if bike else 1.0) * shot.w
 		var zoom := view * (FollowCamera.TOP_DOWN_ZOOM if top_down else FollowCamera.SPEED_ZOOM) * clampf(speed / (car.top_speed() if bike else car.max_speed * car.top_mult), 0.0, 1.0)
 		if boat_race != null and boat_race.boating():
-			zoom *= BOAT_ZOOM  # the boat race: the rings and the rivals stay big enough to read
-			if boat_race.stage == BoatRace.Stage.FREE:
-				view *= BOAT_FREE_VIEW
-				zoom *= BOAT_FREE_VIEW
+			var share := boat_race.view_share(speed)  # boat_race.gd: the rings stay readable, flat out it opens up
+			view *= share.x
+			zoom *= share.y
 		size = view + zoom
 		_view_size = fcam.zoom_step(_view_size, view, zoom, dt)
 	# The look-ahead along the way it goes, and the dead zone's window (follow_camera.gd).
@@ -7113,15 +7109,18 @@ func _update_camera(dt: float) -> void:
 			_view_size, dt, forward)
 	cam_focus = fcam.focus_step(cam_focus, focus + lead, basis, _view_size, focus_rate, dt)
 
-	var distance := maxf(CAMERA_DISTANCE, _view_size * 1.6)
-	var view_xf := Transform3D(basis, _snap_to_pixels(cam_focus, basis, _view_size) + basis.z * distance)
+	var vsize := _view_size * (boat_race.view_k(dt) if boat_race != null and not flying else 1.0)  # the nitro's wider view
+	var distance := maxf(CAMERA_DISTANCE, vsize * 1.6)
+	var view_xf := Transform3D(basis, _snap_to_pixels(cam_focus, basis, vsize) + basis.z * distance)
 	if moments != null and moments.frame(view_xf, _view_size, dt):
 		# A cinematic moment (camera_shots.gd) placed the camera: snap where it put it.
 		var b := cam.global_transform.basis
 		cam.global_transform = Transform3D(b, _snap_to_pixels(cam.global_transform.origin, b, cam.size))
 	else:
-		cam.size = _view_size
+		cam.size = vsize
 		cam.global_transform = view_xf if tapczan == null else tapczan.sway(view_xf)
+		if boat_race != null:
+			boat_race.shake_cam(cam, vsize)
 	cam.far = _camera_far(maxf(CAMERA_DISTANCE, cam.size * 1.6), size)
 
 
@@ -7203,9 +7202,10 @@ static func heli_widen(above_ground: float) -> float:
 	return minf(maxf(above_ground - Heli.CRUISE, 0.0) * 0.8, HELI_WIDEN_MAX)
 
 
+var _boat_look := Vector2.ZERO  ## boat_race.gd `look` this frame: (degrees lower, degrees of roll)
 ## The camera's pitch this frame: the road view's straight down, or the player's setting.
 func _view_pitch() -> float:
-	return TOP_DOWN_PITCH if top_down else camera_pitch
+	return TOP_DOWN_PITCH if top_down else minf(camera_pitch + _boat_look.x, -10.0)
 
 
 func _camera_far(distance: float, size: float) -> float:

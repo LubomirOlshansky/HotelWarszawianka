@@ -183,17 +183,22 @@ func _nearest_food(entries: Array, from: Vector2) -> Vector2:
 
 
 ## TAKE: the ride starts, or the food place is pinned on the map; the phone closes.
+## The offer on screen is read BEFORE the phone closes: closing forgets an offer not taken
+## (`_closed` clears `rides.peeked` and `_food`), so a TAKE that closed first found nothing and said
+## "busy" (Astra critique #1, 2026-12-04). check_phone_hub.gd `_take_after_close` guards it.
 func _taken(key: String) -> void:
 	print("phone: took %s" % key)
+	var rides: Variant = m.get("rides")
+	var ride: Dictionary = rides.peeked.duplicate() if rides != null else {}
+	var food := _food.duplicate()
 	hud.phone_hub.close()
 	match key:
 		"luber":
-			var rides: Variant = m.get("rides")
-			if rides == null or not rides.take_peeked():
+			if rides == null or not rides.take_peeked(ride):
 				hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
 		"glodno":
-			if not _food.is_empty() and not busy():
-				m.set("quest_pin", _food["entry"])
+			if not food.is_empty() and not busy():
+				m.set("quest_pin", food["entry"])
 			else:
 				hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
 

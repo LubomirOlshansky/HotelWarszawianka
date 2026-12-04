@@ -4,7 +4,8 @@ Usage:
     python3 -I tools/changelog.py           prints the days it finds (site_build.py and wiki_build.py import it)
     python3 -I tools/changelog.py --check   every note in docs/changes/ is well formed (CI's tier job)
     python3 -I tools/changelog.py --fold    moves the notes' lines into docs/CHANGELOG.md, prints their
-                                            Backlog and Roadmap sections for the bookkeeping PR, deletes the notes
+                                            Backlog and Roadmap sections for the bookkeeping PR, deletes the notes;
+                                            also folds docs/phone-check/ and docs/questions/ (tools/pr_lists.py)
 
 Change notes (2026-11-12): a pull request no longer edits docs/CHANGELOG.md, BACKLOG.md or ROADMAP.md
 (the three most edited files in the repo, so nearly every pull request conflicted on them). It adds
@@ -23,6 +24,7 @@ from __future__ import annotations
 
 import datetime
 import html
+import importlib.util
 import re
 import sys
 from pathlib import Path
@@ -132,6 +134,12 @@ def fold() -> int:
     if check():
         return 1
     files = note_files()
+    # The same weekly pull request folds the per-PR phone-check and question files (tools/pr_lists.py).
+    spec = importlib.util.spec_from_file_location("pr_lists", ROOT / "tools" / "pr_lists.py")
+    lists = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lists)
+    if lists.fold():
+        return 1
     if not files:
         return 0
     path = ROOT / "docs" / "CHANGELOG.md"

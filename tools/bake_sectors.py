@@ -120,6 +120,8 @@ SITE_NAMES = ["Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "R
               "Biblioteka Uniwersytecka",
               # Hotel Metropol (rebuilt whole from its parts: landmarks.gd _build_metropol_sign)
               "Hotel Metropol",
+              # The two rail pavilions and the street kiosk on the south edge of their plaza.
+              "PKP Warszawa Śródmieście", "Lussi",
               # Ujazdowski Castle (2026-11-01): a model on its mapped outline
               "Zamek Ujazdowski",
               # HOTEL PIURE's rooftop sign LORETKA (landmarks.gd _build_loretka reads its parts' height)
@@ -131,11 +133,18 @@ SITE_NAMES = ["Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "R
               "Hortus",
               # Plac Bankowy (2026-11-02): the Ratusz's colonnades stand on its mapped columns
               # (landmarks.gd _build_ratusz reads the building=column parts by the outline)
-              "Urząd Miasta Stołecznego Warszawy"]
+              "Urząd Miasta Stołecznego Warszawy",
+              "Telewizja Polska", "Naczelny Sąd Administracyjny",
+
+              "Muzeum Wodociągów i Kanalizacji"]
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")
 SITE_AREAS = [
+    (-798.0, -142.0, -787.0, -132.0),       # TVP's attached Moniuszki return, in the same LoD2 run
+    (-2320.0, 1144.0, -1620.0, 1660.0),  # Filtry precinct (ujazdow.gd FT_BOUNDARY filters by the wall)
+    (-2624.0, -380.0, -2621.0, -377.0),    # Ogrodowa 51A court's unnamed outline (wola.gd SAD_51A_AT)
+    (-383.0, -931.0, -378.0, -925.0),    # Karowa 31A, the unnamed wing attached to Polskie Towarzystwo Higieniczne
     (-930.0, 30.0, -870.0, 90.0),         # the Eastern Wall's middle tower and its parts (centre.gd TOWER_WHITE_AT)
     (-1015.0, -165.0, -950.0, -95.0),     # the Eastern Wall's north tower and its parts
     (-850.0, 225.0, -790.0, 285.0),       # Chmielna 35 and its parts (tower75)
@@ -161,7 +170,7 @@ SITE_AREAS = [
     (1085.0, 1470.0, 1120.0, 1515.0),       # Stadion Leguminy's bowl (landmarks.gd LEGIA_AT, the 27 m outline: its vertices average near 1100, 1492)
     (-7.0, 235.0, 13.0, 255.0),             # Muzeum Narodowe (its outline's centre, by landmarks.gd MUZEUM)
     (-819.0, -446.0, -767.0, -429.0),      # Muzeum Etnograficzne (two unnamed ranges and the two court infills)
-    (-680.0, 1180.0, -350.0, 1620.0),       # MDM (Plac Konstytucji to Plac Zbawiciela, landmarks.gd _find_mdm)
+    (-730.0, 1060.0, -350.0, 1620.0),       # MDM (Piękna and Koszykowa wings, Plac Konstytucji to Plac Zbawiciela)
     (-2690.0, 170.0, -2655.0, 215.0),       # Warsaw Spire's east wing (landmarks.gd TOWERS spire "with")
     (-2765.0, 135.0, -2735.0, 170.0),       # and its north-west wing
     (-2748.0, -2282.0, -2657.0, -2167.0),   # Babka Tower's 34 m office block (landmarks.gd TOWERS babka "with")

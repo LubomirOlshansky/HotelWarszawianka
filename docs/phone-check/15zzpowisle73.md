@@ -1,0 +1,2 @@
+part: 4
+| 15zzpowisle73 | Open the BENCH card and drive past Foksal 6 and Okólnik 9 by day, at dusk, at 21:00 and at 03:00. Tap both landmarks and fly over their roofs. | Check the palace’s five portico bays and green crown, the library’s three tall window fields and four columns, and the preserved neighbouring wings. Watch the low panes thin out after hours while the palace entry and both cream front washes stay on. Look for shimmer and compare frame times with the surrounding street. | Pałac Przezdzieckich and Gmach Biblioteki Ordynacji Krasińskich, queue #73 |
