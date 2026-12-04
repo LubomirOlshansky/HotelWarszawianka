@@ -147,8 +147,8 @@ helper asks for one in its report.
 | `docs/ROADMAP.md` | the **v1.0 checklist** (done and left), the order of work and the history up to 2026-10-31 | the weekly bookkeeping PR, from the change notes' Roadmap sections; no progress-log rows |
 | `docs/BACKLOG.md` | issues found along the way and decisions taken by default | the weekly bookkeeping PR, from the change notes' Backlog sections |
 | `docs/CHANGELOG.md` | the player's lines by day (feeds /progress/ together with the change notes) | the weekly bookkeeping PR (`tools/changelog.py --fold`) |
-| `docs/QUESTIONS.md` | parked questions for the user (with the default built) and the lanes in progress | when a question is parked or answered, a lane claimed or freed |
-| `docs/PHONE-CHECK.md` | everything only the iPhone can show, as one list for the next build's sitting | a PR that names a phone check adds a line; answered lines leave at the bookkeeping PR |
+| `docs/QUESTIONS.md` | parked questions for the user (with the default built) and the lanes in progress | a question is parked or a lane claimed by a file in `docs/questions/` (folded in weekly); answering a question or freeing a lane edits it |
+| `docs/PHONE-CHECK.md` | everything only the iPhone can show, as one list for the next build's sitting | a PR that names a phone check adds a file `docs/phone-check/<id>.md`, folded in weekly; answered lines leave at the bookkeeping PR |
 | `docs/DEMO.md` | the demo plan: area, quality bar, road defects, police, milestones | when the plan changes |
 | `docs/WORKFLOW.md` | this page | when the way of working changes |
 | `CREDITS.md` | data and asset licences, add-ons | with every new source, asset kind or add-on |

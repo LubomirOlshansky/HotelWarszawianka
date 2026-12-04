@@ -317,6 +317,290 @@
   "barrier:wall:654:910": [
    "basin_rim",
    "street pass skwer-1-dywizji-pancernej: the fountain park's long basin: a low pale concrete rim round the water (2009-05-07 photo 232771385312393 shows the same knee-high basin), not a stone wall with a top rail (https://www.mapillary.com/app/?pKey=314779920286909, 2021-06-11)"
+  ],
+  "barrier:fence:794:-1186": [
+   "rail_street",
+   "fence check 2026-12-03: low grey steel railing about 1.1 m along the footway; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-06, refs/fences, local)"
+  ],
+  "barrier:fence:-2474:-2760": [
+   "mesh_panel",
+   "fence check 2026-12-03: welded mesh panels on posts by the railway land; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-06, refs/fences, local)"
+  ],
+  "barrier:fence:1090:-1112": [
+   "rail_street",
+   "fence check 2026-12-03: low grey railing panels along the pavement; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-05, refs/fences, local)"
+  ],
+  "barrier:fence:1740:1498": [
+   "hoarding",
+   "fence check 2026-12-03: tall green-screened site fence; OSM untagged, the bake guessed bars_black (context) (Google Street View, 2026-06, refs/fences, local)"
+  ],
+  "barrier:fence:588:-1328": [
+   "rail_street",
+   "fence check 2026-12-03: low grey railing along the pavement; OSM untagged, the bake guessed bars_black (context) (Google Street View, 2026-09, refs/fences, local)"
+  ],
+  "barrier:fence:-2010:842": [
+   "mesh_panel",
+   "fence check 2026-12-03: welded mesh panels behind the planters; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-05, refs/fences, local)"
+  ],
+  "barrier:fence:808:194": [
+   "bars_black",
+   "fence check 2026-12-03: green steel bar fence about 1.4 m (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-08, refs/fences, local)"
+  ],
+  "barrier:fence:-2788:-62": [
+   "bars_black",
+   "fence check 2026-12-03: black steel bars round the car park; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2020-09, refs/fences, local)"
+  ],
+  "barrier:fence:730:764": [
+   "bars_black",
+   "fence check 2026-12-03: green steel bar fence (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed bars_black (context) (Google Street View, 2026-06, refs/fences, local)"
+  ],
+  "barrier:fence:-2720:846": [
+   "chain_link",
+   "fence check 2026-12-03: wire netting round the yard; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-04, refs/fences, local)"
+  ],
+  "barrier:fence:-2024:714": [
+   "hoarding",
+   "fence check 2026-12-03: building-site hoarding with printed panels; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-05, refs/fences, local)"
+  ],
+  "barrier:fence:-1104:852": [
+   "bars_pier",
+   "fence check 2026-12-03: dark bars between brick piers; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2024-08, refs/fences, local)"
+  ],
+  "barrier:fence:248:1158": [
+   "bars_black",
+   "fence check 2026-12-03: black steel bars round the office lawn; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2024-08, refs/fences, local)"
+  ],
+  "barrier:fence:1088:1128": [
+   "bars_black",
+   "fence check 2026-12-03: steel bars on a low concrete footing; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2021-09, refs/fences, local)"
+  ],
+  "barrier:fence:-2100:-260": [
+   "bars_black",
+   "fence check 2026-12-03: grey steel bars on a low footing; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2024-08, refs/fences, local)"
+  ],
+  "barrier:fence:974:1112": [
+   "bars_black",
+   "fence check 2026-12-03: black steel bars and gate at the school; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-06, refs/fences, local)"
+  ],
+  "barrier:fence:-2266:830": [
+   "bars_black",
+   "fence check 2026-12-03: green bars on a brick footing by the pitch (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2021-09, refs/fences, local)"
+  ],
+  "barrier:fence:-2162:-1306": [
+   "bars_black",
+   "fence check 2026-12-03: green bars on a retaining wall (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-05, refs/fences, local)"
+  ],
+  "barrier:fence:-2946:-1846": [
+   "wall_precast",
+   "fence check 2026-12-03: precast concrete panel fence; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-08, refs/fences, local)"
+  ],
+  "barrier:fence:1172:352": [
+   "rail_street",
+   "fence check 2026-12-03: low grey railing between the street and the car park; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-09, refs/fences, local)"
+  ],
+  "barrier:fence:-1486:108": [
+   "hoarding",
+   "fence check 2026-12-03: a poster-covered site wall; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-06, refs/fences, local)"
+  ],
+  "barrier:fence:726:1170": [
+   "bars_pier",
+   "fence check 2026-12-03: steel bars between brick piers at the school; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-06, refs/fences, local)"
+  ],
+  "barrier:fence:-2966:-1702": [
+   "bars_black",
+   "fence check 2026-12-03: black steel bars round the sports ground; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-04, refs/fences, local)"
+  ],
+  "barrier:fence:-2174:282": [
+   "rail_street",
+   "fence check 2026-12-03: low black railing round the car park; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-04, refs/fences, local)"
+  ],
+  "barrier:fence:344:1090": [
+   "bars_black",
+   "fence check 2026-12-03: green bars on a stone footing, ball net behind (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-08, refs/fences, local)"
+  ],
+  "barrier:fence:-1524:-762": [
+   "bars_black",
+   "fence check 2026-12-03: black steel bars round the school pitch; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2024-08, refs/fences, local)"
+  ],
+  "barrier:fence:-126:-1118": [
+   "bars_pier",
+   "fence check 2026-12-03: steel bars between white piers; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-08, refs/fences, local)"
+  ],
+  "barrier:fence:-1666:-426": [
+   "bars_pier",
+   "fence check 2026-12-03: steel bars between brick piers; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2019-07, refs/fences, local)"
+  ],
+  "barrier:fence:-614:-1850": [
+   "bars_black",
+   "fence check 2026-12-03: black steel bars along the path; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2021-09, refs/fences, local)"
+  ],
+  "barrier:fence:-2870:-1510": [
+   "bars_black",
+   "fence check 2026-12-03: blue-painted steel bars round the yard; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2021-08, refs/fences, local)"
+  ],
+  "barrier:fence:2070:370": [
+   "bars_pier",
+   "fence check 2026-12-03: steel bars and gates between piers; OSM untagged, the bake guessed green_fence (context) (Google Street View, 2021-04, refs/fences, local)"
+  ],
+  "barrier:fence:784:1482": [
+   "rail_street",
+   "fence check 2026-12-03: the bridge approach's steel railing; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-07, refs/fences, local)"
+  ],
+  "barrier:fence:110:-692": [
+   "bars_pier",
+   "fence check 2026-12-03: steel bars between stone piers; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-06, refs/fences, local)"
+  ],
+  "barrier:fence:-2138:-2650": [
+   "wood",
+   "fence check 2026-12-03: wooden panel fence behind the trees; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-09, refs/fences, local)"
+  ],
+  "barrier:fence:-2382:-238": [
+   "bars_black",
+   "fence check 2026-12-03: grey steel bars on a red footing; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-09, refs/fences, local)"
+  ],
+  "barrier:fence:42:-590": [
+   "bars_black",
+   "fence check 2026-12-03: green steel bars behind the bollards (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2024-08, refs/fences, local)"
+  ],
+  "barrier:fence:762:-2014": [
+   "bars_black",
+   "fence check 2026-12-03: black steel bars round the playground lawn; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-08, refs/fences, local)"
+  ],
+  "barrier:fence:-2926:1580": [
+   "hoarding",
+   "fence check 2026-12-03: green-screened fence along the street; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2024-07, refs/fences, local)"
+  ],
+  "barrier:fence:-3008:98": [
+   "hoarding",
+   "fence check 2026-12-03: corrugated site hoarding with graffiti; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2022-06, refs/fences, local)"
+  ],
+  "barrier:fence:-2914:-2014": [
+   "rail_street",
+   "fence check 2026-12-03: low green railing on the kerb side; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-09, refs/fences, local)"
+  ],
+  "barrier:fence:-2058:-1150": [
+   "bars_black",
+   "fence check 2026-12-03: green steel bars above the path (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2022-06, refs/fences, local)"
+  ],
+  "barrier:fence:-2720:1370": [
+   "bars_black",
+   "fence check 2026-12-03: black steel bars behind the thujas; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-05, refs/fences, local)"
+  ],
+  "barrier:fence:2144:744": [
+   "glass_screen",
+   "fence check 2026-12-03: glass noise screen on the viaduct; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-06, refs/fences, local)"
+  ],
+  "barrier:fence:-1940:466": [
+   "hoarding",
+   "fence check 2026-12-03: blue site hoarding; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-05, refs/fences, local)"
+  ],
+  "barrier:fence:-3116:610": [
+   "bars_pier",
+   "fence check 2026-12-03: steel bars between concrete piers; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-06, refs/fences, local)"
+  ],
+  "barrier:fence:-2464:-1882": [
+   "bars_black",
+   "fence check 2026-12-03: green steel railing by the entrance (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2024-08, refs/fences, local)"
+  ],
+  "barrier:fence:-250:-1374": [
+   "hoarding",
+   "fence check 2026-12-03: building-site hoarding with banners; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-04, refs/fences, local)"
+  ],
+  "barrier:fence:-2978:-1388": [
+   "mesh_panel",
+   "fence check 2026-12-03: grey welded mesh panels on blocks; OSM untagged, the bake guessed bars_black (context) (Google Street View, 2026-05, refs/fences, local)"
+  ],
+  "barrier:fence:1934:-1432": [
+   "bars_black",
+   "fence check 2026-12-03: dark steel bars behind the car park; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-08, refs/fences, local)"
+  ],
+  "barrier:fence:-1518:1182": [
+   "wood",
+   "fence check 2026-12-03: brown slat panels between piers; OSM untagged, the bake guessed wall_precast (context) (Google Street View, 2026-09, refs/fences, local)"
+  ],
+  "barrier:fence:-1964:-1180": [
+   "bars_black",
+   "fence check 2026-12-03: dark steel bars round the front garden; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-05, refs/fences, local)"
+  ],
+  "barrier:fence:-1136:-924": [
+   "bars_black",
+   "fence check 2026-12-03: green steel bars and gate (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2022-06, refs/fences, local)"
+  ],
+  "barrier:fence:-3074:-928": [
+   "hoarding",
+   "fence check 2026-12-03: metal sheet hoarding with graffiti; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-05, refs/fences, local)"
+  ],
+  "barrier:fence:-2600:478": [
+   "hoarding",
+   "fence check 2026-12-03: site hoarding with banners along the footway; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2021-09, refs/fences, local)"
+  ],
+  "barrier:fence:-2006:-1384": [
+   "wall_precast",
+   "fence check 2026-12-03: openwork concrete block wall; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-05, refs/fences, local)"
+  ],
+  "barrier:fence:-2236:308": [
+   "bars_black",
+   "fence check 2026-12-03: dark green steel bars along the cycle path (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed chain_link (context) (Google Street View, 2024-08, refs/fences, local)"
+  ],
+  "barrier:fence:-1988:194": [
+   "low_lawn",
+   "fence check 2026-12-03: low black lawn rail along the path; OSM untagged, the bake guessed bars_black (context) (Google Street View, 2026-04, refs/fences, local)"
+  ],
+  "barrier:fence:-2996:-1588": [
+   "wood",
+   "fence check 2026-12-03: wooden plank fence; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-05, refs/fences, local)"
+  ],
+  "barrier:fence:-1784:284": [
+   "hoarding",
+   "fence check 2026-12-03: building-site hoarding; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-06, refs/fences, local)"
+  ],
+  "barrier:fence:-2664:-570": [
+   "rail_street",
+   "fence check 2026-12-03: low green railing on the kerb side; OSM untagged, the bake guessed bars_black (context) (Google Street View, 2026-09, refs/fences, local)"
+  ],
+  "barrier:fence:-2238:-2076": [
+   "bars_black",
+   "fence check 2026-12-03: black steel bars and gate; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-06, refs/fences, local)"
+  ],
+  "barrier:fence:186:1066": [
+   "hoarding",
+   "fence check 2026-12-03: white metal site hoarding; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-08, refs/fences, local)"
+  ],
+  "barrier:fence:300:30": [
+   "bars_black",
+   "fence check 2026-12-03: black steel bars behind the stone wall; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2016-10, refs/fences, local)"
+  ],
+  "barrier:fence:-1512:-502": [
+   "mesh_panel",
+   "fence check 2026-12-03: low green welded mesh round the playground (kept: the bake had it right); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2021-08, refs/fences, local)"
+  ],
+  "barrier:fence:-1568:-476": [
+   "mesh_panel",
+   "fence check 2026-12-03: low green welded mesh round the playground (kept: the bake had it right); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2021-08, refs/fences, local)"
+  ],
+  "barrier:fence:160:548": [
+   "removed",
+   "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
+  ],
+  "barrier:fence:144:578": [
+   "removed",
+   "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
+  ],
+  "barrier:fence:82:622": [
+   "removed",
+   "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
+  ],
+  "barrier:fence:134:586": [
+   "removed",
+   "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
+  ],
+  "barrier:fence:100:548": [
+   "removed",
+   "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
+  ],
+  "barrier:fence:8:556": [
+   "removed",
+   "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
   ]
  }
 }

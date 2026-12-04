@@ -7360,6 +7360,27 @@
       }
     ],
     [
+      "Pudło! Wrzucam na relację, oznaczę cię.",
+      "Missed! Going on my story, I'll tag you.",
+      {
+        "only": "kamil_player_miss"
+      }
+    ],
+    [
+      "Za moich czasów fala była za darmo. A, nadal jest.",
+      "In my day a wave was free. Oh, it still is.",
+      {
+        "only": "zdzisiek_player_miss"
+      }
+    ],
+    [
+      "Nie blokuję, ja zwiedzam!",
+      "I'm not blocking, I'm sightseeing!",
+      {
+        "only": "szymek_player_miss"
+      }
+    ],
+    [
       "Kółko? Jakie kółko? To był content!",
       "Ring? What ring? That was content!",
       {
@@ -7399,6 +7420,160 @@
       "Finish! Posting right now!",
       {
         "only": "kamil_finish"
+      }
+    ],
+    [
+      "Kaczki! Kaczki mają pierwszeństwo, ty nawigatorze!",
+      "Ducks! Ducks have right of way, you navigator!",
+      {
+        "only": "szymek_duck"
+      }
+    ],
+    [
+      "Ej, to kaczki Zdziśka! Zapłacisz za każde pióro!",
+      "Hey, those are Zdzisiek's ducks! You pay per feather!",
+      {
+        "only": "szymek_duck"
+      }
+    ],
+    [
+      "Rodzina z dziećmi! Trąbić trzeba!",
+      "A family with kids! You should honk!",
+      {
+        "only": "szymek_duck"
+      }
+    ],
+    [
+      "Moja Krysia i dzieci! Tyle lat je karmię!",
+      "My Krysia and the kids! I've been feeding them for years!",
+      {
+        "only": "zdzisiek_duck"
+      }
+    ],
+    [
+      "Kaczki były tu przed kółkami i będą po kółkach.",
+      "The ducks were here before the rings and they'll be here after.",
+      {
+        "only": "zdzisiek_duck"
+      }
+    ],
+    [
+      "W nasze czasy kaczki miały pierwszeństwo na ustawie.",
+      "In our day the ducks had right of way by law.",
+      {
+        "only": "zdzisiek_duck"
+      }
+    ],
+    [
+      "KACZKI! To idzie na viral! Kwa kwa kwa!",
+      "DUCKS! This is going viral! Quack quack quack!",
+      {
+        "only": "kamil_duck"
+      }
+    ],
+    [
+      "Pierzasta rodzina w kadrze, piękne!",
+      "A feathered family in shot, beautiful!",
+      {
+        "only": "kamil_duck"
+      }
+    ],
+    [
+      "Zrobiłem kaczkę! Znaczy, nie zrobiłem. Są całe!",
+      "I made a duck! I mean I didn't. They're fine!",
+      {
+        "only": "kamil_duck"
+      }
+    ],
+    [
+      "Dziś płynie ta rzeka i ten, kto stawia lody.",
+      "The river flows today, and so does whoever buys the ice cream.",
+      {
+        "only": "szymek_start"
+      }
+    ],
+    [
+      "Mamy kaczki na trasie, uważajcie na chat!",
+      "There are ducks on the course, mind the chat!",
+      {
+        "only": "kamil_start"
+      }
+    ],
+    [
+      "Kaczki mają swój tor. Szanujcie.",
+      "The ducks have their own lane. Respect it.",
+      {
+        "only": "zdzisiek_start"
+      }
+    ],
+    [
+      "Kółko było za wąskie. Zaraz napiszę skargę.",
+      "The ring was too narrow. I'm writing a complaint.",
+      {
+        "only": "szymek_miss"
+      }
+    ],
+    [
+      "Dobrze płynie, tylko lakier mu uciekł.",
+      "He sails well, it's only his paint that ran away.",
+      {
+        "only": "zdzisiek_pass"
+      }
+    ],
+    [
+      "Dzięki za kadr! Podlinkuję cię w opisie!",
+      "Thanks for the shot! I'll tag you in the caption!",
+      {
+        "only": "kamil_pass"
+      }
+    ],
+    [
+      "Lody dla zwycięzcy, loda dla mnie, a kaczkom bułka!",
+      "Ice cream for the winner, one for me, and a roll for the ducks!",
+      {
+        "only": "szymek_finish"
+      }
+    ],
+    [
+      "FALSTART! Za wcześnie na gazie",
+      "FALSE START! Gas too early",
+      {
+        "only": "hud_false_start"
+      }
+    ],
+    [
+      "START RAKIETA!",
+      "Rocket start!",
+      {
+        "only": "hud_rocket"
+      }
+    ],
+    [
+      "ŁAWICA! Dopalacz",
+      "SHOAL! Nitro",
+      {
+        "only": "hud_shoal"
+      }
+    ],
+    [
+      "ŚCINKA!",
+      "CLIPPED!",
+      {
+        "only": "hud_clip"
+      }
+    ],
+    [
+      "KWA! Kaczki mają pierwszeństwo",
+      "QUACK! Ducks have right of way",
+      {
+        "only": "hud_duck_scare"
+      }
+    ],
+    [
+      "Kaczki wystraszone ×%d, ale bułkę dostały.",
+      "Ducks scared ×%d, but they got a roll.",
+      {
+        "only": "card_ducks_scared"
       }
     ]
   ],
@@ -7897,6 +8072,15 @@
     ["Lakiery, opony, silnik i nitro. W becie tanio.", "Paints, tyres, engine and nitro. Cheap in the beta.", {"only": "job_garage_about"}],
     ["Rajd Kraftowy · THE TAPCZAN", "The Craft Crawl · THE TAPCZAN", {"only": "job_crawl"}],
     ["Pub na Sienkiewicza 4, otwarty zawsze: zatrzymaj się przy złotym kółku i WEJDŹ. Piwko przy barze, beer pong z bywalcami o złotówki. Nocą stąd rusza Rajd Kraftowy: grupa dzwoni, ty wozisz.", "The pub on Sienkiewicza 4, always open: stop at the gold ring and GO IN. A pint at the bar, beer pong with the regulars for złoty. At night the Craft Crawl starts here: a group rings, you drive.", {"only": "job_crawl_about"}],
+    ["Wyścig krzeseł · Spire", "Chair race · the Spire", {"only": "job_chairs"}],
+    ["Open Space Grand Prix na 45. piętrze. Wejście służbowe od Łuckiej: zatrzymaj się przy złotym kółku i WEJDŹ. Za dnia trzy płatne wyścigi z biurem, po 21:00 okrążenia z duchem i medale.", "Open Space Grand Prix on floor 45. The staff door is off Łucka: stop at the gold ring and GO IN. By day three paid races against the office, after 9 pm laps against your ghost and medals.", {"only": "job_chairs_about"}],
+    ["LIGA", "LEAGUE", {"only": "f_league"}],
+    ["WYŚCIGI", "RACES", {"only": "f_races"}],
+    ["REKORDY", "RECORDS", {"only": "f_records"}],
+    ["MEDALE NOCĄ", "AFTER-HOURS MEDALS", {"only": "f_medals"}],
+    ["KRZESŁA", "CHAIRS", {"only": "f_skins"}],
+    ["%d · wygrane %d", "%d · won %d", {"only": "v_races"}],
+    ["okr. %s s · wyścig %s s", "lap %s s · race %s s", {"only": "v_records"}],
     ["Dzielnice", "Districts", {"only": "col_districts"}],
     ["Odkrywaj dzielnice, jeżdżąc po nich i robiąc zlecenia.", "Discover the districts by driving through them and doing jobs there.", {"only": "col_districts_about"}],
     ["Syrenki", "Syrenki", {"only": "col_syrenki"}],
@@ -8321,5 +8505,122 @@
     ["Selekcja? Powiedz, że jesteś od Matiego. Nie pomoże, ale powiedz.", "The bouncer? Say you're with Mati. It won't help, but say it.", {"only": "smola"}],
     ["Woda ciepła! Serio. Prawie. Wskakuj.", "The water's warm! Really. Almost. Jump in.", {"only": "boat"}],
     ["To ten od kebsa! Ten z MLASKA!", "That's the kebab guy! The one from MLASK!", {"only": "fan"}]
+  ],
+  "chair_grid": [
+    ["SZEŚĆ KAW, ZERO HAMULCÓW.\nOLEK, STAŻYSTA. MIŁO MI.", "SIX COFFEES, ZERO BRAKES.\nOLEK, THE INTERN. HI.", {"only": "olek"}],
+    ["JADĘ JAK LISTA PŁAC:\nPOWOLI I CO DO GROSZA.", "I DRIVE LIKE PAYROLL:\nSLOWLY, TO THE GROSZ.", {"only": "bozena"}],
+    ["BEZ ZGODY COMPLIANCE.\nNOTUJĘ. I JADĘ.", "COMPLIANCE NEVER SIGNED\nTHIS OFF. NOTED. RACING.", {"only": "brajan"}],
+    ["ZRESTARTUJ KRZESŁO.\nNIE POMOGŁO? TO NIE ONO.", "RESTART THE CHAIR.\nNO GOOD? NOT THE CHAIR.", {"only": "aga"}],
+    ["KRZESŁO ZA 6000 ZŁ.\nLĘDŹWIE MAJĄ WŁASNY BUDŻET", "A 6,000 ZŁ CHAIR. THE\nLUMBAR HAS ITS OWN BUDGET.", {"only": "marek"}],
+    ["FALSTART.\nHR JUŻ PISZE NOTATKĘ.", "FALSE START.\nHR IS WRITING IT UP.", {"only": "false_start"}],
+    ["ONBOARDING: TEN KUBEK\nJEST MÓJ. META TEŻ.", "ONBOARDING: THIS MUG\nIS MINE. SO IS THE FLAG.", {"only": "olek"}],
+    ["LISTA PŁAC SIĘ ZAMYKA.\nTEN WYŚCIG TEŻ.", "PAYROLL CLOSES TODAY.\nSO DOES THIS RACE.", {"only": "bozena"}],
+    ["PROCEDURA 7.4: ZAKAZ\nWYPRZEDZANIA. MNIE.", "PROCEDURE 7.4: NO\nOVERTAKING. ME.", {"only": "brajan"}],
+    ["MASZ 5 MINUT NA QUICK\nCALL? JA MAM 60 SEKUND.", "GOT 5 MINUTES FOR A QUICK\nCALL? I HAVE 60 SECONDS.", {"only": "aga"}],
+    ["Q4 TARGET: PIERWSZE\nMIEJSCE. RESZTA: ASAP.", "Q4 TARGET: FIRST PLACE.\nTHE REST OF YOU: ASAP.", {"only": "marek"}]
+  ],
+  "chair_race": [
+    ["BRAJAN BLOKUJE.\nZGODNIE Z PROCEDURĄ.", "BRAJAN IS BLOCKING.\nBY THE BOOK.", {"only": "lap2"}],
+    ["16:55. IT WDRAŻA.\nSERWEROWNIA ROBI MGŁĘ.", "16:55. IT DEPT DEPLOYS.\nTHE SERVER ROOM MAKES FOG.", {"only": "lap3"}],
+    ["TO BYŁ TORT JADZI.\nCZTERDZIESTKA ZOSTAŁA.", "THAT WAS JADZIA'S CAKE.\nSHE'S STILL FORTY.", {"only": "cake"}],
+    ["„JA TYLKO DO KSERO!”", "\"JUST TO THE COPIER!\"", {"only": "lift"}],
+    ["RAPORT KWARTALNY.\nPROSTO NA TOR.", "THE QUARTERLY REPORT.\nFILED ON THE TRACK.", {"only": "paper"}],
+    ["ODPOWIEDZ WSZYSTKIM.\n600 OSÓB DZIĘKUJE.", "REPLY ALL.\n600 PEOPLE SAY THANKS.", {"only": "reply_all"}],
+    ["KARTECZKA „PILNE”.\nNA KÓŁKACH.", "A NOTE: URGENT.\nON YOUR WHEELS.", {"only": "notes"}],
+    ["AUTORESPONDER:\n„WRACAM, JAK WYGRAM.”", "AUTO-REPLY:\n\"BACK WHEN I'VE WON.\"", {"only": "ooo"}],
+    ["PODWÓJNE ESPRESSO.\nTRZĘSIE SIĘ I KRZESŁO.", "DOUBLE ESPRESSO.\nTHE CHAIR SHAKES TOO.", {"only": "espresso"}],
+    ["FIKUS PRZEŻYŁ. CHYBA.", "THE FICUS LIVED. PROBABLY.", {"only": "soft"}],
+    ["UWAGA, MOKRA PODŁOGA.\nJUŻ SUCHA.", "CAUTION: WET FLOOR.\nDRY NOW.", {"only": "wet_floor"}],
+    ["HR PRZYPOMINA: NA KRZEŚLE\nSIĘ SIEDZI. ZASADNICZO.", "HR REMINDS YOU: A CHAIR\nIS FOR SITTING. MOSTLY.", {"only": "spin"}]
+  ],
+  "chair_crowd": [
+    ["DAWAJ, DAWAJ!", "GO, GO!"],
+    ["RAPORT POCZEKA!", "THE REPORT CAN WAIT!"],
+    ["NAGRYWAM!", "FILMING THIS!"],
+    ["MAM CALLA! ...DAWAJ!", "ON A CALL! ...GO!"],
+    ["TO JEST INTEGRACJA!", "IT'S TEAM BUILDING!"],
+    ["NIEEE! TORT!", "NOOO! THE CAKE!", {"only": "cake"}],
+    ["ASAP!", "ASAP!"],
+    ["NA WCZORAJ!", "DUE YESTERDAY!"],
+    ["PER MÓJ MAIL...", "PER MY LAST EMAIL..."],
+    ["MASZ CAPACITY?", "GOT CAPACITY?"],
+    ["DAJ FEEDBACK!", "GIVE FEEDBACK!"],
+    ["WRÓĆMY DO TEGO!", "CIRCLE BACK!"],
+    ["SYNERGIA!!", "SYNERGY!!"],
+    ["QUICK CALL?", "QUICK CALL?"],
+    ["KASIA Z HR PATRZY!", "KASIA FROM HR SEES!"],
+    ["JESTEŚ NA MUTE!", "YOU'RE ON MUTE!"],
+    ["TARGET: 110%!", "TARGET: 110%!"],
+    ["KRZESŁO AGILE!", "AGILE CHAIR!"],
+    ["OWOCOWY CZWARTEK!", "FRUIT THURSDAY!"],
+    ["PIZZA JUŻ JEST!", "PIZZA'S HERE!"],
+    ["WIN-WIN!!", "WIN-WIN!!"],
+    ["DAWAJ, DEADLINE!", "GO, DEADLINE!"],
+    ["NIE MÓJ JOGURT!", "NOT MY YOGHURT!"],
+    ["ZAORZ GO, ZAORZ!", "PLOUGH HIM, PLOUGH!"],
+    ["URLOP? JEDNAK NIE", "LEAVE? ACTUALLY NO"]
+  ],
+  "chair_pass": [
+    ["SORKI!!", "SORRY!!", {"only": "olek"}],
+    ["BEZ POŚPIECHU.", "NO RUSH.", {"only": "bozena"}],
+    ["ODNOTOWANO.", "NOTED.", {"only": "brajan"}],
+    ["TO BYŁ LAG.", "THAT WAS LAG.", {"only": "aga"}],
+    ["ODDZWONIĘ.", "I'LL CALL BACK.", {"only": "marek"}],
+    ["SYNERGIA? MINĄŁEM!", "SYNERGY? PASSED YOU!", {"only": "olek"}],
+    ["JADĘ NA WCZORAJ!", "RACING TO YESTERDAY!", {"only": "olek"}],
+    ["WSZYSTKO W PLANIE.", "ALL ON SCHEDULE.", {"only": "bozena"}],
+    ["TWÓJ KPI: OSTATNI.", "YOUR KPI: LAST.", {"only": "bozena"}],
+    ["NIE MÓJ SCOPE.", "NOT MY SCOPE.", {"only": "brajan"}],
+    ["ZGODNIE Z PLANEM.", "ALL BY THE PLAN.", {"only": "brajan"}],
+    ["ZMIANA PRIORYTETÓW!", "PRIORITIES CHANGED!", {"only": "aga"}],
+    ["TWOJA ROLA: WIDZ.", "YOUR ROLE: AUDIENCE.", {"only": "aga"}],
+    ["WRÓCIMY DO TEGO.", "LET'S CIRCLE BACK.", {"only": "marek"}],
+    ["ZEBRANIE ODWOŁANE.", "MEETING CANCELLED.", {"only": "marek"}]
+  ],
+  "chair_result": [
+    ["Pracownik miesiąca. Zdjęcie zawiśnie w kuchni, przy mikrofali.", "Employee of the Month. Your photo goes up in the kitchen, by the microwave.", {"only": "p1"}],
+    ["Podium. Premia uznaniowa: uznano, że mała.", "Podium. A discretionary bonus: at their discretion, small.", {"only": "p23"}],
+    ["Poza podium. Feedback dostaniesz na piśmie. Kiedyś.", "Off the podium. You'll get feedback in writing. Someday.", {"only": "p46"}],
+    ["Brak mety. W systemie: urlop na żądanie.", "Did not finish. In the system: leave on demand.", {"only": "dnf"}],
+    ["Cel osiągnięty. Nowy cel: 110%.", "Target hit. New target: 110%.", {"only": "p1"}],
+    ["Wyścig wygrany. Premia: bon na pizzę.", "Race won. Bonus: a pizza voucher.", {"only": "p1"}],
+    ["Win-win. A głównie twój win.", "Win-win. Mostly your win.", {"only": "p1"}],
+    ["Zespół dumny. Zdjęcie w kuchni jutro.", "The team is proud. Kitchen photo tomorrow.", {"only": "p23"}],
+    ["Prawie pierwsze. Awans przyjdzie w Q3. Którym?", "Almost first. A promotion arrives in Q3. Which one?", {"only": "p23"}],
+    ["Zgodnie z planem. Planem było: przegrać.", "On plan. The plan was to lose.", {"only": "p46"}],
+    ["Przegrana to okazja do rozwoju. Rozwiń się w stronę mety.", "A loss is a growth opportunity. Grow towards the finish.", {"only": "p46"}],
+    ["Zespół prosi o retrospektywę. Wyścig był agile.", "The team requests a retro. The race was agile.", {"only": "p46"}],
+    ["Kolejna próba: poproś o capacity.", "Next try: ask for capacity.", {"only": "dnf"}]
+  ],
+  "chair_pa": [
+    ["KUCHNIA: OWOCOWY CZWARTEK\nSIĘ ODBYŁ. ZOSTAŁ BANAN.", "KITCHEN: FRUIT THURSDAY\nHAS HAPPENED. ONE BANANA."],
+    ["SPOTKANIE O SPOTKANIACH\nZA 5 MINUT, SALA PRAGA.", "MEETING ABOUT MEETINGS\nIN 5 MINUTES, PRAGA ROOM."],
+    ["NIE ZOSTAWIAMY KUBKÓW\nW SERWEROWNI. MA DOŚĆ.", "NO MUGS IN THE SERVER\nROOM. IT HAS ENOUGH."],
+    ["ANKIETA JEST ANONIMOWA.\nKASIA Z HR WIDZI.", "THE SURVEY IS ANONYMOUS.\nKASIA FROM HR SEES."],
+    ["WYŚCIG JEST NIEOFICJALNY.\nWPISZ GO JAKO SZKOLENIE.", "THIS RACE IS UNOFFICIAL.\nLOG IT AS TRAINING."],
+    ["WINDA CZTERY WRÓCIŁA\nDO PRACY. ZDALNIE.", "LIFT FOUR IS BACK\nAT WORK. REMOTELY."],
+    ["PIZZA ZAMIAST PODWYŻKI\nJUŻ W KUCHNI. WEGE: BRAK.", "PIZZA IN LIEU OF A RAISE\nIS IN. VEGGIE: GONE."],
+    ["ZAMYKAMY Q4. PROSIMY\nO SPOKÓJ. I O TABELKI.", "CLOSING Q4. STAY CALM.\nAND KEEP YOUR SHEETS."],
+    ["NIE JEŹDZIMY KRZESŁAMI.\nDZIĘKUJEMY ZA TRENING.", "NO RIDING CHAIRS, PLEASE.\nTHANKS FOR THE TRAINING."]
+  ],
+  "chair_guard": [
+    ["Przepustka? Nie ma. Wyścig krzeseł? Czwarta winda, 45. piętro.", "A pass? No pass. Chair race? Lift four, floor 45.", {"only": "hello"}],
+    ["Ja nic nie widziałem. Ja od dwudziestu lat nic nie widzę.", "I saw nothing. I've been seeing nothing for twenty years.", {"only": "hello"}],
+    ["Tylko nie windą towarową. Tam jeździ zarząd. Hulajnogami.", "Not the goods lift. That one's for the board. They ride scooters in it.", {"only": "hello"}],
+    ["Głównym wejściem wchodzą klienci. Krzesła wchodzą tędy.", "Clients use the front door. Chairs come in this way.", {"only": "door"}],
+    ["Pierwszy wyścig dnia. Premia razy dwa, rozsądek przez dwa.", "First race of the day. Double the bonus, half the sense.", {"only": "first"}],
+    ["Zrzutka na kawę to 20 zł. Dziś stawia firma. Dziś.", "The coffee fund is 20 zł. Today the firm pays. Today.", {"only": "broke"}],
+    ["Budżet premiowy wyczerpany. Jeździsz dla chwały. I dla Jadzi.", "The bonus budget is spent. You race for glory. And for Jadzia.", {"only": "spent"}],
+    ["Awans. Nowa wizytówka, ta sama pensja.", "A promotion. New business card, same salary.", {"only": "league"}],
+    ["I jak, premia jest? To jutro też nic nie widziałem.", "Well, got a bonus? Then I saw nothing tomorrow either.", {"only": "bye_won"}],
+    ["Głowa do góry. W windzie i tak nikt nie patrzy w oczy.", "Chin up. Nobody makes eye contact in a lift anyway.", {"only": "bye_lost"}],
+    ["Po 21:00 piętro puste. Ścigasz się z samym sobą. Ktoś przegra, ale bez urazy.", "After 9 pm the floor is empty. You race yourself. Someone loses, no hard feelings.", {"only": "night"}],
+    ["Nocą na 45. jesteś ty, pani Grażyna z mopem i duch twojego okrążenia. Pani Grażyna jest szybsza.", "At night floor 45 has you, Mrs Grażyna with her mop and the ghost of your lap. Mrs Grażyna is faster.", {"only": "night"}],
+    ["Światło zgaś. Ducha nie trzeba odprowadzać, sam trafi.", "Turn the light off. No need to see the ghost out, it knows the way.", {"only": "bye_night"}]
+  ],
+  "chair_invite": [
+    ["Dzięki za ponga. Rewanż u nas: 45. piętro Spire, wejście służbowe od Łuckiej. Krzesło się znajdzie.", "Thanks for the pong. Rematch on our turf: floor 45 of the Spire, the staff door off Łucka. We'll find you a chair."],
+    ["Mamy wolny slot w kalendarzu: wyścig krzeseł, 45. piętro Spire. Agenda: wygrać. Wejście służbowe od Łuckiej.", "We found a free slot in the calendar: a chair race, floor 45 of the Spire. Agenda: win. Staff door, off Łucka."],
+    ["Kasia z HR mówi, że krzesła są ubezpieczone. Nie wie, po co pytamy. Wejście służbowe Spire, od Łuckiej.", "Kasia from HR says the chairs are insured. She doesn't know why we asked. The Spire's staff door, off Łucka."]
   ]
 }

@@ -57,7 +57,6 @@ eon41.md
 europejski.md
 faustyna_klasztor.md
 filharmonia.md
-filtry.md
 flisac.md
 florian.md
 foksal.md
@@ -104,7 +103,6 @@ lucka.md
 mansjonaria.md
 marcin.md
 mariensztat.md
-mdm.md
 metro-wells.md
 mf.md
 mickiewicz.md
@@ -196,7 +194,6 @@ sobieski.md
 solec_dom.md
 spektrum.md
 spire.md
-srodmiescie.md
 stacja_muzeum.md
 stadion_pkp.md
 staszic.md
