@@ -277,6 +277,8 @@ const BUDGET := {
 	"boduen": 2400,
 	"rostkowski": 3000,
 	"krongold": 2850,
+	"przezdziecki": 1500,
+	"bibl_krasinskich": 1200,
 	"rez_symfonia": 2900,
 	"symfonia": 1300,
 	"stacja_dializ": 1450,

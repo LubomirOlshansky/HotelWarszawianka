@@ -55,6 +55,8 @@ const BUDGET := {
 		"boduen": 2400,
 		"rostkowski": 3000,
 		"krongold": 2850,
+		"przezdziecki": 1500,
+		"bibl_krasinskich": 1200,
 		"rez_symfonia": 2900,
 		"symfonia": 1300,
 		"stacja_dializ": 1450,
@@ -772,6 +774,37 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("kiersnowska: the neighbouring CEDET site lost its part at %s" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_1026418146", "pf_b12779"]):
 		problems.append("Row 64: the superseded ministry block or Bracka 18 front is still registered")
+	# Row 73: the palace head is outside its concave ring. The library's attached wings
+	# have other source runs. Check both named OSM shells and the two LoD2 centres.
+	var powisle_sources := {
+		"przezdziecki": [Vector2(-60.18, -73.10), Vector2(-60.81, -80.38)],
+		"bibl_krasinskich": [Vector2(-153.16, -140.59), Vector2(-157.06, -140.47)],
+	}
+	for key: String in powisle_sources:
+		for at: Vector2 in powisle_sources[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: the run or shell at %s is not replaced by its model" % [key, at])
+	var powisle_neighbours := {
+		"przezdziecki": [Vector2(-82.52, -52.95), Vector2(-82.99, -81.46), Vector2(-108.04, -38.24),
+				Vector2(-23.43, -92.56), Vector2(-24.59, -64.59), Vector2(-9.48, -76.67)],
+		"bibl_krasinskich": [Vector2(-165.09, -157.61), Vector2(-147.98, -118.56), Vector2(-144.81, -109.24),
+				Vector2(-179.64, -177.51)],
+	}
+	for key: String in powisle_neighbours:
+		for at: Vector2 in powisle_neighbours[key]:
+			if marks.replaces(at):
+				problems.append("%s: the neighbouring run or shell at %s would be dropped" % [key, at])
+	var foksal8: Dictionary = marks.skin_of("adwentysci")
+	if foksal8.is_empty() or not is_same(foksal8, marks.skin_at(Rect2(-82.62, -53.05, 0.2, 0.2))):
+		problems.append("przezdziecki: Foksal 8 lost its existing skin")
+	# The long courtyard range and the block across Okólnik already have their own street models.
+	for neighbour: Array in [[Vector2(-190.26, -156.22), "blk_157249691"],
+			[Vector2(-90.11, -178.07), "blk_1390127"]]:
+		var at: Vector2 = neighbour[0]
+		var block: String = neighbour[1]
+		if not _host_at(marks, at, {}).is_empty() or not marks.replaces(at) or not marks.sites.any(
+				func(s: Dictionary) -> bool: return s["key"] == block):
+			problems.append("bibl_krasinskich: the neighbouring street model %s was taken over" % block)
 	if dropped < 3 or kept < 3:
 		problems.append("the zone test found %d buildings to drop and %d to keep (map changed?)" % [dropped, kept])
 	print("check_sites: zones: %d buildings dropped under the sites, %d neighbours kept" % [dropped, kept])
@@ -974,6 +1007,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_pod_strzelcem(s)
 		"instytut_pileckiego":
 			marks._build_instytut_pileckiego(s)
+		"przezdziecki":
+			marks._build_przezdziecki(s)
+		"bibl_krasinskich":
+			marks._build_bibl_krasinskich(s)
 		"rez_symfonia":
 			marks._build_rez_symfonia(s)
 		"symfonia":

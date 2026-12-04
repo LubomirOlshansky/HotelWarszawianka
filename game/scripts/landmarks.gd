@@ -1325,6 +1325,12 @@ const INFO := {
 	"ostrogski": ["Zamek Ostrogskich",
 			"Pałac nad skarpą na Tamce; w nim Muzeum Fryderyka Chopina.",
 			"A palace on the Tamka escarpment, home of the Fryderyk Chopin Museum."],
+	"przezdziecki": ["Pałac Przezdzieckich",
+			"Pałac przy Foksal 6 z piętrową loggią i zielonym dachem.",
+			"A palace at Foksal 6 with a two-storey loggia and green roof."],
+	"bibl_krasinskich": ["Gmach Biblioteki Ordynacji Krasińskich",
+			"Dawna biblioteka przy Okólniku 9, z czterema kolumnami.",
+			"The former library at Okólnik 9, with four columns."],
 	"mdm": ["MDM",
 			"Marszałkowska Dzielnica Mieszkaniowa, socrealizm z lat 1950–1952.",
 			"The socialist-realist housing district of 1950–1952."],
@@ -1911,6 +1917,7 @@ func _find_sites() -> void:
 	_find_pasta()
 	# Powiśle, street by street (2026-11-01): Ostrogski Castle and the Chopin Institute, Tamka 41.
 	_find_ostrogski()
+	_find_foksal_palace_and_library()
 	# The Powiśle parish church (2026-11-01): a model instead of the mapped box.
 	_find_teresy()
 	# The Powiśle boulevards (2026-11-01): the riverside Syrenka, the water station, the Kaskada.
@@ -2414,6 +2421,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_boduen(s)
 			"rostkowski":
 				_build_rostkowski(s)
+			"przezdziecki":
+				_build_przezdziecki(s)
+			"bibl_krasinskich":
+				_build_bibl_krasinskich(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":
