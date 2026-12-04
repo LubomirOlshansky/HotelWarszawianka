@@ -3668,3 +3668,160 @@ func _rpo_stacks(roof: PackedVector3Array) -> void:
 			kit_front(at, at + axis)
 			_lbox(0.0, 0.0, 0.42, 0.55, p.y - 0.75, p.y + float(ridge[3]),
 					RPO_BRICK, M_STONE, RPO_STACK_CAP)
+
+
+# --- Pałac Marii Radziwiłłowej (docs/landmarks/specs/radziwillowa.md) --------------------------
+
+const RADZIWILLOWA_ORIGIN := Vector2(-1317.7, -1572.7)
+const RADZIWILLOWA_AXIS := Vector2(0.7009, -0.7133)
+const RADZIWILLOWA_WALL := Color("#e4d7b9")
+const RADZIWILLOWA_TRIM := Color("#a19989")
+const RADZIWILLOWA_FRAME := Color("#f6f2e6")
+const RADZIWILLOWA_GLASS := Color("#555554")
+const RADZIWILLOWA_TILE := Color("#a35f4b")
+const RADZIWILLOWA_EAVE := 9.6
+
+
+func _build_radziwillowa(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(RADZIWILLOWA_ORIGIN, RADZIWILLOWA_ORIGIN + RADZIWILLOWA_AXIS)
+	var eaves := _lpoly([
+		[0.0, 0.0], [7.2, 0.0], [7.2, 3.1], [30.8, 3.1], [30.8, 0.0], [40.2, 0.0],
+		[39.2, 17.5], [-0.3, 17.5],
+	])
+	var walls := eaves.duplicate()
+	walls.insert(7, _w(23.05, 17.5))
+	walls.insert(8, _w(23.05, 18.05))
+	walls.insert(9, _w(15.95, 18.05))
+	walls.insert(10, _w(15.95, 17.5))
+	for i in walls.size():
+		var a := walls[i]
+		var b := walls[(i + 1) % walls.size()]
+		if i == 6:
+			kit_flood(FLOOD_CREAM)
+		elif i == 11:
+			_flood = false
+		_wall(a, b, _g - 0.65, _g + RADZIWILLOWA_EAVE, _out(walls, a, b), RADZIWILLOWA_WALL)
+	_collide(walls)
+	_radziwillowa_roof(eaves)
+
+	var stack := RADZIWILLOWA_WALL.lightened(0.26)
+	_lbox(7.45, 9.65, 0.49, 1.16, _g + 14.6, _g + 18.5, stack)
+	_lbox(32.15, 9.65, 0.49, 1.16, _g + 14.6, _g + 18.5, stack)
+	_lbox(19.5, 11.55, 1.68, 0.52, _g + 14.7, _g + 16.8, stack)
+
+	var crest := _w(19.5, 17.5)
+	kit_front(crest, crest + _b)
+	_gable(0.55, -2.65, 0.0, 3.55, _g + RADZIWILLOWA_EAVE, 1.8,
+			RADZIWILLOWA_WALL, Color("#727b71"), false)
+	_radziwillowa_forecourt(eaves[7], eaves[6])
+	_radziwillowa_returns(walls)
+	_radziwillowa_dormers()
+
+
+## Seven axes across the forecourt, with the centre standing on the shallow projection.
+func _radziwillowa_forecourt(a: Vector2, b: Vector2) -> void:
+	var width := kit_front(a, b)
+	kit_night("public_dark", RADZIWILLOWA_EAVE)
+	kit_flood(FLOOD_CREAM)
+	var bays := kit_rhythm(0.0, width, [-0.35, 1, 1, 1, 1.23, 1, 1, 1, -0.35])
+	for i in [0, 1, 2, 4, 5, 6]:
+		var u: float = bays[i]
+		kit_tenement_window(u, _g + 1.82, 2.42, 0.73, RADZIWILLOWA_FRAME,
+				RADZIWILLOWA_TRIM, Head.LINTEL, RADZIWILLOWA_GLASS, Bars.CROSS)
+		kit_casement(u, _g + 6.74, 1.54, 0.62, RADZIWILLOWA_FRAME, RADZIWILLOWA_GLASS,
+				Bars.MULLION, true, RADZIWILLOWA_TRIM.lightened(0.13))
+	var centre: float = bays[3]
+	kit_face(0.55)
+	kit_gateway(centre, _g + 0.20, 2.83, 1.05, RADZIWILLOWA_TRIM)
+	kit_ledge(centre - 1.42, centre + 1.42, _g + 0.04, 0.18, RADZIWILLOWA_TRIM, 0.65)
+	kit_casements([centre - 0.66, centre + 0.66], [_g + 6.76], 1.56, 0.43,
+			RADZIWILLOWA_FRAME, RADZIWILLOWA_GLASS, Bars.MULLION)
+	_flood = false
+
+
+func _radziwillowa_returns(ring: PackedVector2Array) -> void:
+	var plinth := RADZIWILLOWA_TRIM.lerp(RADZIWILLOWA_WALL, 0.55)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark", RADZIWILLOWA_EAVE)
+		if i >= 6 and i <= 10:
+			kit_flood(FLOOD_CREAM)
+		if width > 0.65:
+			kit_shade(0.16, width - 0.16, _g + 9.46, 0.23, RADZIWILLOWA_WALL)
+			kit_shade(0.16, width - 0.16, _g + 5.93, 0.17, RADZIWILLOWA_WALL)
+			if i == 8:
+				kit_shade(0.16, width * 0.5 - 1.46, _g + 0.88, 0.25, plinth)
+				kit_shade(width * 0.5 + 1.46, width - 0.16, _g + 0.88, 0.25, plinth)
+			else:
+				kit_shade(0.16, width - 0.16, _g + 0.88, 0.25, plinth)
+		_flood = false
+		if i in [5, 11]:
+			var cols := kit_rhythm(width * 0.10, width * 0.90, [-0.35, 1, 1, 1, -0.35])
+			kit_casements(cols, [_g + 1.70], 2.36, 0.64, RADZIWILLOWA_FRAME,
+					RADZIWILLOWA_GLASS, Bars.CROSS, true)
+			kit_casements(cols, [_g + 6.70], 1.45, 0.54, RADZIWILLOWA_FRAME,
+					RADZIWILLOWA_GLASS, Bars.MULLION, true)
+		elif i in [0, 2, 4]:
+			var cols := _spread(0.8, width - 0.8, 5 if i == 2 else 2)
+			kit_panes(cols, [_g + 1.76], 1.19, 2.36, RADZIWILLOWA_GLASS)
+			kit_panes(cols, [_g + 6.77], 0.89, 1.49, RADZIWILLOWA_GLASS)
+
+
+## The gabled dormers have actual roof cheeks and a lean, dark casement on each face.
+func _radziwillowa_dormers() -> void:
+	kit_front(RADZIWILLOWA_ORIGIN, RADZIWILLOWA_ORIGIN + RADZIWILLOWA_AXIS)
+	var out := _b
+	var groups := [
+		[[8.3, 12.7, 16.8, 23.3, 27.5, 31.7], 15.45, 11.51],
+		[[10.0, 14.3, 18.6, 22.9, 27.2], 5.25, 11.78],
+	]
+	var dormers: Array[Vector3] = []
+	for group: Array in groups:
+		for u: float in group[0]:
+			var p := _w(u, group[1])
+			dormers.append(Vector3(p.x, _g + float(group[2]), p.y))
+	for i in dormers.size():
+		var p := dormers[i]
+		var at := Vector2(p.x, p.z)
+		var normal := out if i < 6 else -out
+		kit_front(at, at + Vector2(normal.y, -normal.x))
+		kit_night("public_dark", RADZIWILLOWA_EAVE)
+		_lbox(0.0, -0.92, 0.71, 0.92, p.y - 0.45, p.y + 0.93, RADZIWILLOWA_TILE.darkened(0.14))
+		kit_casement(0.0, p.y + 0.11, 0.72, 0.38, RADZIWILLOWA_FRAME,
+				RADZIWILLOWA_GLASS, Bars.MULLION, false)
+		kit_front(at, at - normal)
+		_gable(-0.10, 1.88, 0.0, 0.82, p.y + 0.93, 0.80,
+				RADZIWILLOWA_TRIM, RADZIWILLOWA_TILE, false)
+
+
+## The main hip and the two garden hips share the valley edges.
+func _radziwillowa_roof(eaves: PackedVector2Array) -> void:
+	var p := PackedVector3Array()
+	for corner: Vector2 in eaves:
+		p.append(Vector3(corner.x, _g + RADZIWILLOWA_EAVE, corner.y))
+	for ridge: Vector3 in [
+		Vector3(6.4, 16.6, 10.0), Vector3(31.8, 16.6, 10.0),
+		Vector3(3.6, 13.2, 3.5), Vector3(3.6, 13.2, 7.0),
+		Vector3(35.6, 13.2, 3.6), Vector3(35.6, 13.2, 7.0),
+	]:
+		var corner := _w(ridge.x, ridge.z)
+		p.append(Vector3(corner.x, _g + ridge.y, corner.y))
+
+	var slopes := [
+		[0, 1, 10], [1, 2, 11], [1, 11, 10], [0, 10, 11], [0, 11, 7], [7, 11, 8],
+		[2, 3, 9], [2, 9, 8], [2, 8, 11], [3, 4, 12], [3, 12, 13], [3, 13, 9],
+		[4, 5, 12], [5, 13, 12], [5, 6, 13], [6, 9, 13], [7, 8, 9], [7, 9, 6],
+	]
+	for face: Array in slopes:
+		var a := p[face[0]]
+		var b := p[face[1]]
+		var c := p[face[2]]
+		var n := (b - a).cross(c - a).normalized()
+		if n.y < 0.0:
+			n = -n
+		_tri(a, b, c, n, RADZIWILLOWA_TILE, Vector2(-1.0, -1.0),
+				Vector2(-1.0, -1.0), Vector2(-1.0, -1.0), -1.0)

@@ -178,6 +178,11 @@ func _initialize() -> void:
 	hud.card_pressed.emit(1)
 	_expect("the list's start phones (any hour)", s.start("boat") and called[0] == 1)
 	_expect("an unknown id starts nothing", not s.start("nope"))
+	# Astra critique #8 (2026-12-04): the list's start asks the player's mission gate (main.gd
+	# `_mission_block`) before the friend's own phase, so it never rings over a running chapter.
+	s.start_block = func() -> String: return "Not now: finish what's on first"
+	_expect("the list's start waits while another mission is on", not s.start("boat") and called[0] == 1)
+	s.start_block = func() -> String: return ""
 	s.focus = true
 	car[0] = Vector3(300, 0, 0)
 	s.step()

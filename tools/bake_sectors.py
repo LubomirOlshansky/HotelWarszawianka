@@ -143,6 +143,7 @@ SITE_KINDS = ("boat", "houseboat")
 SITE_AREAS = [
     (-798.0, -142.0, -787.0, -132.0),       # TVP's attached Moniuszki return, in the same LoD2 run
     (-2320.0, 1144.0, -1620.0, 1660.0),  # Filtry precinct (ujazdow.gd FT_BOUNDARY filters by the wall)
+    (-2624.0, -380.0, -2621.0, -377.0),    # Ogrodowa 51A court's unnamed outline (wola.gd SAD_51A_AT)
     (-383.0, -931.0, -378.0, -925.0),    # Karowa 31A, the unnamed wing attached to Polskie Towarzystwo Higieniczne
     (-930.0, 30.0, -870.0, 90.0),         # the Eastern Wall's middle tower and its parts (centre.gd TOWER_WHITE_AT)
     (-1015.0, -165.0, -950.0, -95.0),     # the Eastern Wall's north tower and its parts

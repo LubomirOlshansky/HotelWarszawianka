@@ -755,6 +755,15 @@ const INFO := {
 	"sanepid": ["Wojewódzka Stacja Sanitarno-Epidemiologiczna",
 			"Gmach przy Żelaznej z pasami okien i muralem na szczycie.",
 			"The Żelazna office has ribbon windows and a gable mural."],
+	"wsa": ["Wojewódzki Sąd Administracyjny",
+			"Gmach przy Pankiewicza ma łukowy dach i wewnętrzny świetlik.",
+			"The Pankiewicza courthouse has a barrel roof and a lightwell."],
+	"hoserow": ["Kamienica Hoserów",
+			"Za bramą kamienicy przy Alejach mieści się fotoplastikon.",
+			"The tenement's gateway leads to a historic stereoscope theatre."],
+	"wcc": ["Warsaw Corporate Centre",
+			"Szklany narożnik i trzy uskoki dachu przy Emilii Plater.",
+			"A glazed corner and three stepped floors on Emilii Plater."],
 	"kai": ["Katolicka Agencja Informacyjna",
 			"Dawne biuro agencji w kamiennym gmachu przy skwerze.",
 			"The agency’s former office in a stone building on the square."],
@@ -806,6 +815,12 @@ const INFO := {
 	"rpo": ["Biuro Rzecznika Praw Obywatelskich",
 			"Zabytkowe kamienice z otwartym dziedzińcem przy Długiej.",
 			"Historic houses around an open courtyard on Długa."],
+	"radziwillowa": ["Pałac Marii Radziwiłłowej",
+			"Pałac przy Długiej 26 z czerwonym dachem i lukarnami.",
+			"A palace at Długa 26 with a red roof and dormers."],
+	"sad_rejonowy_ogrodowa": ["Sąd Rejonowy przy Ogrodowej 51A",
+			"Dwa skrzydła sądu obejmują podwórze przy Ogrodowej.",
+			"Two courthouse wings frame a yard off Ogrodowa."],
 	"nobu_hotel": ["Hotel NOBO",
 			"Szklane skrzydło łączy się z dawną kamienicą przy Wilczej.",
 			"A stepped glass wing joins the old tenement on Wilcza."],
@@ -1037,6 +1052,15 @@ const INFO := {
 	"gmach_chemii": ["Gmach Chemii Politechniki Warszawskiej",
 			"Neorenesansowy gmach przy Noakowskiego z lat 1899-1901.",
 			"Neo-Renaissance chemistry building on Noakowskiego (1899-1901)."],
+	"pw_elektrotechniki": ["Gmach Elektrotechniki",
+			"Modernistyczny gmach z halą wysokich napięć.",
+			"Modernist teaching block with a high-voltage hall."],
+	"pw_fizyki": ["Gmach Fizyki",
+			"Gmach Stefana Szyllera z dachem auli i wieżą z kopułą.",
+			"Stefan Szyller’s physics building with a glazed aula and dome."],
+	"nowa_kreslarnia": ["Nowa Kreślarnia",
+			"Dawne kreślarnie z okrągłą klatką schodową i nowszym skrzydłem.",
+			"Former drawing school with a round stair and a newer wing."],
 	"itc": ["Instytut Techniki Cieplnej PW",
 			"Socrealistyczny gmach z lat 50. przy Nowowiejskiej z portalem.",
 			"1950s socialist-realist institute on Nowowiejska with a stone portal."],
@@ -1740,6 +1764,7 @@ func _find_sites() -> void:
 	_find_biskupow_krakowskich()
 	_find_archiwum_agad()
 	_find_gmach_chemii()
+	_find_pw_campus()
 	_find_itc()
 	_find_zygmunt()
 	_find_gaulle()
@@ -1906,6 +1931,12 @@ func _find_sites() -> void:
 	# The Długa whole-building models keep their courts open.
 	_find_rpo()
 	_find_dluga_palaces()
+	var radziwillowa := _landmark("Pałac Marii z Lubomirskich Radziwiłłowej")
+	if radziwillowa.size() >= 3:
+		_add_site("radziwillowa", [radziwillowa])
+	var sad_51a := _tallest_at(SAD_51A_AT)
+	if sad_51a.size() >= 3:
+		_add_site("sad_rejonowy_ogrodowa", [sad_51a])
 	# Bracka and Plac Trzech Krzyży (CITY_INVENTORY 80-82, 2026-11-03): Vitkac, Jabłkowski's, the Sheraton.
 	_find_bracka()
 	# The BGK building next to Vitkac (F, 2026-11-03), from the Mac photo gather.
@@ -2141,6 +2172,13 @@ func _find_sites() -> void:
 		_add_site("grzybowska_park", [grzybowska_park])
 	_find_min_nauki()
 	_find_kiersnowska()
+	# Row 78 whole buildings. The other WSA outline is by Jasna.
+	var wsa := _landmark_near("Wojewódzki Sąd Administracyjny", Vector2(-1069, 613), 45.0)
+	if wsa.size() >= 3:
+		_add_site("wsa", [wsa])
+		sites[-1]["replaces_photo_front"] = "b12808"
+	_add_site("hoserow", [_landmark("Kamienica Hoserów")])
+	_add_site("wcc", [_landmark("Warsaw Corporate Centre")])
 	_find_solec_ludna()
 	_find_gryfy_indigo_brzozowski()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
@@ -2498,6 +2536,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_boduen(s)
 			"rostkowski":
 				_build_rostkowski(s)
+			"wsa":
+				_build_wsa(s)
+			"hoserow":
+				_build_hoserow(s)
+			"wcc":
+				_build_wcc(s)
 			"przezdziecki":
 				_build_przezdziecki(s)
 			"bibl_krasinskich":
@@ -2512,6 +2556,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_norway_house(s)
 			"rpo":
 				_build_rpo(s)
+			"radziwillowa":
+				_build_radziwillowa(s)
+			"sad_rejonowy_ogrodowa":
+				_build_sad_rejonowy_ogrodowa(s)
 			"nobu_hotel":
 				_build_nobu_hotel(s)
 			"sww":
@@ -2598,6 +2646,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_politechnika(s)
 			"gmach_chemii":
 				_build_gmach_chemii(s)
+			"pw_elektrotechniki":
+				_build_pw_elektrotechniki(s)
+			"pw_fizyki":
+				_build_pw_fizyki(s)
+			"nowa_kreslarnia":
+				_build_nowa_kreslarnia(s)
 			"itc":
 				_build_itc(s)
 			"pw_elektroniki":
