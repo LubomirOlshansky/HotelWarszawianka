@@ -27,8 +27,6 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
-		"bazar_polna": 640, "polna_corner": 2850,
-		"prima_court": 1375, "mikolaja_szelechowa": 2175, "dom_katolicki_roma": 2650,
 		"zaglebie_row": 850, "nowolipie17b": 2250,
 		"ethos": 3000,
 		"nautilus": 2500,
@@ -50,9 +48,6 @@ const BUDGET := {
 		"zegar": 1650,
 		"sanepid": 1550,
 		"kai": 1375,
-		"szkola_biznesu": 1400,
-		"kancelaria_wum": 775,
-		"klinika_dermatologiczna": 2200,
 		"pod_strzelcem": 2980,
 		"instytut_pileckiego": 1300,
 		"moxy_city": 2125,
@@ -61,6 +56,8 @@ const BUDGET := {
 		"grodzicki": 2000,
 		"boduen": 2400,
 		"rostkowski": 3000,
+		"prima_court": 1375,
+		"mikolaja_szelechowa": 2175,
 		"krongold": 2850,
 		"wsa": 1550,
 		"hoserow": 1450,
@@ -109,7 +106,12 @@ const BUDGET := {
 		"nsa": 3900,
 		"pw_elektroniki": 2990,
 		"itb": 1580,
+		"szkola_biznesu": 1400,
+		"kancelaria_wum": 775,
+		"klinika_dermatologiczna": 2200,
 		"stolowka_pw": 770,
+		"bazar_polna": 640,
+		"polna_corner": 2850,
 		"ambasada_wloch": 1925,
 		"brain_embassy": 1875,
 		"dom_technika": 2075,
@@ -120,6 +122,7 @@ const BUDGET := {
 		"rezydencja_orlowicza": 2700,
 		"urzad_telekom": 2800,
 		"cst": 1800,
+		"dom_katolicki_roma": 2650,
 		"pasaz_saski": 2650,
 		"saski_park": 2700,
 		"grzybowska_park": 2800,
@@ -221,22 +224,6 @@ func _centre(flat: Array) -> Vector2:
 
 
 func _check_zones(marks, data: Dictionary) -> void:
-	# Row 87: the market and glass office have named shells. Polna Corner also
-	# takes the two restored tenement shells and both historic LoD2 runs.
-	var polna_shells := {"bazar_polna": [90], "polna_corner": [6169, 6170, 6171]}
-	for key: String in polna_shells:
-		for i: int in polna_shells[key]:
-			var at := _centre(data["buildings"][i]["p"])
-			if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != key:
-				problems.append("%s: OSM shell at %s is not replaced" % [key, at])
-	for at: Vector2 in [Vector2(-622.057, 1678.103), Vector2(-627.120, 1709.539)]:
-		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != "polna_corner":
-			problems.append("polna_corner: historic LoD2 run at %s is not fully replaced" % at)
-	# The detached market pavilion, red and green roofs and west corner house stay.
-	for at: Vector2 in [Vector2(-744.183, 1715.109), Vector2(-648.186, 1701.112),
-			Vector2(-640.398, 1682.392), Vector2(-656.164, 1678.214), Vector2(-680.660, 1655.194)]:
-		if marks.replaces(at):
-			problems.append("Polna row 87: neighbouring LoD2 run at %s would be dropped" % at)
 	# The 14 retail partitions and the 17B OSM shell belong to the two whole models.
 	for i in range(7127, 7141):
 		var at := _centre(data["buildings"][i]["p"])
@@ -382,25 +369,6 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(365.94, -1915.01), Vector2(376.35, -1903.09)]:
 		if marks.replaces(at):
 			problems.append("Praga: the neighbouring LoD2 run at %s would be dropped" % at)
-	# Row 91: the three named shells and their surveyed runs, with the surrounding yards and roofs kept.
-	var row91_centres := {
-		"szkola_biznesu": [Vector2(-1591.71, 1227.12), Vector2(-1592.32, 1225.87)],
-		"kancelaria_wum": [Vector2(-1538.37, 1026.38), Vector2(-1535.14, 1021.54)],
-		"klinika_dermatologiczna": [Vector2(-1692.65, 1152.74), Vector2(-1681.33, 1152.49)],
-	}
-	for key: String in row91_centres:
-		for at: Vector2 in row91_centres[key]:
-			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
-				problems.append("%s: the original shell or LoD2 run at %s would stay" % [key, at])
-	for at: Vector2 in [Vector2(-1604.39, 1316.81), Vector2(-1567.18, 1082.51),
-			Vector2(-1503.28, 1068.48), Vector2(-1672.42, 1120.11), Vector2(-1590.39, 1125.81),
-			Vector2(-1649.63, 1130.90)]:
-		if _host_at(marks, at, {}).get("key") in row91_centres:
-			problems.append("row 91: the neighbouring run at %s would be replaced" % at)
-	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_961448731"):
-		problems.append("kancelaria_wum: the old street block is still registered")
-	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_961448765"):
-		problems.append("kancelaria_wum: the neighbouring Oczki street block is missing")
 	# Row 44: the homes, offices and hospital pavilion each replace one LoD2 run.
 	for at: Vector2 in [Vector2(618.14, -1817.88), Vector2(595.98, -1836.91), Vector2(425.03, -1882.46)]:
 		if not marks.replaces(at):
@@ -925,29 +893,6 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("%s: the neighbouring run at %s would be dropped" % [row67_neighbours[at], at])
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_1899148", "pf_b12783"]):
 		problems.append("row 67: the replaced Krongold street block or Rostkowski photo front is still registered")
-	# Row 88 owns the Prima Court run, the tenement shell and all four Roma runs.
-	var row88_runs := {
-		"prima_court": [Vector2(-1789.33, 908.41), Vector2(-1793.3, 905.4)],
-		"mikolaja_szelechowa": [Vector2(-1591.5, 768.2)],
-		"dom_katolicki_roma": [Vector2(-1116.32, 715.65), Vector2(-1121.79, 749.4),
-				Vector2(-1098.71, 733.07), Vector2(-1091.87, 763.25)],
-	}
-	for owner: String in row88_runs:
-		for at: Vector2 in row88_runs[owner]:
-			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != owner:
-				problems.append("row 88: %s does not replace its shell or run at %s" % [owner, at])
-	# The adjacent garage roofs, parties at No. 85 and parish ranges keep their map geometry.
-	for at: Vector2 in [Vector2(-1777.21, 886.31), Vector2(-1770.01, 877.41),
-			Vector2(-1756.06, 932.40), Vector2(-1776.58, 941.05), Vector2(-1588.9, 785.9),
-			Vector2(-1620.08, 780.27), Vector2(-1558.70, 770.21), Vector2(-1154.13, 765.13),
-			Vector2(-1166.68, 738.5)]:
-		if marks.replaces(at):
-			problems.append("row 88: neighbouring run or shell %s would be dropped" % at)
-	if _host_at(marks, Vector2(-1126.47, 670.57), {}).get("key") == "dom_katolicki_roma":
-		problems.append("row 88: Roma claims the former Bank Rolny across Nowogrodzka")
-	if marks.sites.any(func(s: Dictionary) -> bool:
-			return s["key"] in ["blk_118254319", "pf_lod4810", "pf_lod4811", "pf_b12625"]):
-		problems.append("row 88: a superseded Roma or Jerozolimskie front is still registered")
 	# Row 62 owns the two CST runs, the bridge, and the Telegraph Office's
 	# courtyard-centred main run, south range and low service wing.
 	var row62_parts := {
@@ -1251,6 +1196,64 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if _host_at(marks, Vector2(-987.0, 1605.0), {}).get("key") != "itc" \
 			or marks.skin_of("politechnika").is_empty():
 		problems.append("row 72: a neighbouring Politechnika landmark lost its original owner")
+	# Row 87: the market and glass office have named shells. Polna Corner also
+	# takes the two restored tenement shells and both historic LoD2 runs.
+	var polna_shells := {"bazar_polna": [90], "polna_corner": [6169, 6170, 6171]}
+	for key: String in polna_shells:
+		for i: int in polna_shells[key]:
+			var at := _centre(data["buildings"][i]["p"])
+			if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: OSM shell at %s is not replaced" % [key, at])
+	for at: Vector2 in [Vector2(-622.057, 1678.103), Vector2(-627.120, 1709.539)]:
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != "polna_corner":
+			problems.append("polna_corner: historic LoD2 run at %s is not fully replaced" % at)
+	# The detached market pavilion, red and green roofs and west corner house stay.
+	for at: Vector2 in [Vector2(-744.183, 1715.109), Vector2(-648.186, 1701.112),
+			Vector2(-640.398, 1682.392), Vector2(-656.164, 1678.214), Vector2(-680.660, 1655.194)]:
+		if marks.replaces(at):
+			problems.append("Polna row 87: neighbouring LoD2 run at %s would be dropped" % at)
+	# Row 88 owns the Prima Court run, the tenement shell and all four Roma runs.
+	var row88_runs := {
+		"prima_court": [Vector2(-1789.33, 908.41), Vector2(-1793.3, 905.4)],
+		"mikolaja_szelechowa": [Vector2(-1591.5, 768.2)],
+		"dom_katolicki_roma": [Vector2(-1116.32, 715.65), Vector2(-1121.79, 749.4),
+				Vector2(-1098.71, 733.07), Vector2(-1091.87, 763.25)],
+	}
+	for owner: String in row88_runs:
+		for at: Vector2 in row88_runs[owner]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != owner:
+				problems.append("row 88: %s does not replace its shell or run at %s" % [owner, at])
+	# The adjacent garage roofs, buildings beside No. 85 and parish ranges keep their map geometry.
+	for at: Vector2 in [Vector2(-1777.21, 886.31), Vector2(-1770.01, 877.41),
+			Vector2(-1756.06, 932.40), Vector2(-1776.58, 941.05), Vector2(-1588.9, 785.9),
+			Vector2(-1620.08, 780.27), Vector2(-1558.70, 770.21), Vector2(-1154.13, 765.13),
+			Vector2(-1166.68, 738.5)]:
+		if marks.replaces(at):
+			problems.append("row 88: neighbouring run or shell %s would be dropped" % at)
+	if _host_at(marks, Vector2(-1126.47, 670.57), {}).get("key") == "dom_katolicki_roma":
+		problems.append("row 88: Roma claims the former Bank Rolny across Nowogrodzka")
+	if marks.sites.any(func(s: Dictionary) -> bool:
+			return s["key"] in ["blk_118254319", "pf_lod4810", "pf_lod4811", "pf_b12625"]):
+		problems.append("row 88: a superseded Roma or Jerozolimskie front is still registered")
+	# Row 91: the three named shells and their surveyed runs, with the surrounding yards and roofs kept.
+	var row91_centres := {
+		"szkola_biznesu": [Vector2(-1591.71, 1227.12), Vector2(-1592.32, 1225.87)],
+		"kancelaria_wum": [Vector2(-1538.37, 1026.38), Vector2(-1535.14, 1021.54)],
+		"klinika_dermatologiczna": [Vector2(-1692.65, 1152.74), Vector2(-1681.33, 1152.49)],
+	}
+	for key: String in row91_centres:
+		for at: Vector2 in row91_centres[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: the original shell or LoD2 run at %s would stay" % [key, at])
+	for at: Vector2 in [Vector2(-1604.39, 1316.81), Vector2(-1567.18, 1082.51),
+			Vector2(-1503.28, 1068.48), Vector2(-1672.42, 1120.11), Vector2(-1590.39, 1125.81),
+			Vector2(-1649.63, 1130.90)]:
+		if marks.replaces(at) and not marks.keeps_lod2_roof(at):
+			problems.append("row 91: the neighbouring run at %s would be replaced" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_961448731"):
+		problems.append("kancelaria_wum: the old street block is still registered")
+	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_961448765"):
+		problems.append("kancelaria_wum: the neighbouring Oczki street block is missing")
 
 
 func _check_railway_plaza(marks) -> void:
@@ -1326,10 +1329,9 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks._id = k + 1
 	var walls0 := map._wall_faces.size()
 	match key:
-		"bazar_polna":
-			marks._build_bazar_polna(s)
-		"polna_corner":
-			marks._build_polna_corner(s)
+		"bazar_polna", "polna_corner", "prima_court", "mikolaja_szelechowa", "dom_katolicki_roma", \
+		"szkola_biznesu", "kancelaria_wum", "klinika_dermatologiczna":
+			marks.build(rec, Rect2(), key)
 		"nik":
 			marks._build_nik(s)
 		"srodmiescie":
@@ -1462,8 +1464,6 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_wcc(s)
 		"kai":
 			marks._build_kai(s)
-		"szkola_biznesu", "kancelaria_wum", "klinika_dermatologiczna":
-			marks.build(rec, Rect2(), key)
 		"pod_strzelcem":
 			marks._build_pod_strzelcem(s)
 		"instytut_pileckiego":
@@ -1574,8 +1574,6 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_karskich(s)
 		"lindelfelda":
 			marks._build_lindelfelda(s)
-		"prima_court", "mikolaja_szelechowa", "dom_katolicki_roma":
-			marks.build(rec, Rect2(), key)
 		"radisson_coll":
 			marks._build_radisson_coll(s)
 		"atelier":

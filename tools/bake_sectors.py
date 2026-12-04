@@ -135,9 +135,8 @@ SITE_NAMES = ["Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "R
               # (landmarks.gd _build_ratusz reads the building=column parts by the outline)
               "Urząd Miasta Stołecznego Warszawy",
               "Telewizja Polska", "Naczelny Sąd Administracyjny",
-
-              'Dom Katolicki "Roma"',  # Its named outline and the west and auditorium ranges.
-              "Muzeum Wodociągów i Kanalizacji"]
+              "Muzeum Wodociągów i Kanalizacji",
+              'Dom Katolicki "Roma"']  # Named outline, west wing and auditorium.
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")

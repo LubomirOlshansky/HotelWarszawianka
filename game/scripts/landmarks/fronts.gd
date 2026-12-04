@@ -312,6 +312,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
 	"118254319",  # Dom Katolicki Roma: rebuilt whole in srodmiescie.gd.
+	"961448731",  # Kancelaria WUM: rebuilt whole in srodmiescie.gd.
 	"30620658",  # Pod Gryfami: the named whole-building mass owns this roof and corner.
 	"28894937",  # Królewska 27: the ministry replaces its street block
 	"13743480",  # Ministerstwo Aktywów Państwowych: whole model with an open court
@@ -398,8 +399,6 @@ func _find_blocks() -> void:
 	for d: Dictionary in list:
 		var q := _pts(d["outline"])
 		if q.size() < 3:
-			continue
-		if str(d["id"]) == "961448731":  # Kancelaria WUM has its own whole-building model.
 			continue
 		if str(d["id"]) in DE_BLOCKS or str(d["id"]) in LM_BLOCKS \
 				or str(d["id"]) in [CM_BLOCK, MP_BLOCK, UP_BLOCK, NIKIDW_BLOCK, MANSJONARIA_BLOCK]:
@@ -1064,6 +1063,8 @@ func _find_photo_fronts() -> void:
 	for site: Dictionary in sites:
 		if site.has("replaces_photo_front"):
 			replaced[site["replaces_photo_front"]] = true
+		for id: String in site.get("replaces_photo_fronts", []):
+			replaced[id] = true
 	for d: Dictionary in list:
 		# Whole-building sites that already supply their own frontages (Teatr Powszechny, Centrum Praha, Dom Poselski).
 		if replaced.has(str(d["id"])) or str(d["id"]) in ["b12747", "b12642", "b7893"]:

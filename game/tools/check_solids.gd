@@ -143,6 +143,9 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## BFG and DSP replace the old walls in (-2, 1), -71 faces, with the DSP cut keeping the southern
 ## neighbour's collision. The other models are outside these six sectors. Fresh scoped bakes
 ## matched on both city paths: then-main 47089 + (-409) = 46680.
+## 2026-12-04 (rows 87, 88, 91: +0): the replacement walls at Polna, Nowogrodzka,
+## Aleje Jerozolimskie, Koszykowa and Oczki lie outside these six sectors. A fresh
+## scoped bake measures then-main 46680 + 0 = 46680 solid faces.
 const TOTAL := 46680
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face

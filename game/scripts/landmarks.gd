@@ -198,15 +198,6 @@ const TOWERS := [
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
 const INFO := {
-	"prima_court": ["Prima Court",
-			"Biurowiec z zielonkawym szkłem przy Nowogrodzkiej 68.",
-			"A green-glass office building at Nowogrodzka 68."],
-	"mikolaja_szelechowa": ["Kamienica Mikołaja Szelechowa",
-			"Żółta kamienica z kolumnową loggią przy Alejach Jerozolimskich 85.",
-			"A yellow tenement with a columned loggia at Aleje Jerozolimskie 85."],
-	"dom_katolicki_roma": ["Dom Katolicki Roma",
-			"Gmach teatralny z zaokrągloną widownią przy Nowogrodzkiej 49.",
-			"A theatre complex with a rounded auditorium at Nowogrodzka 49."],
 	"zaglebie_row": ["Zagłębie Kebabowe",
 			"Rząd pawilonów z zielonymi dachami przy alei Jana Pawła II.",
 			"A row of green-roofed pavilions on Aleja Jana Pawła II."],
@@ -698,6 +689,15 @@ const INFO := {
 	"koszyki": ["Hala Koszyki",
 			"Ceglana hala targowa z 1909 roku. Dziś: ramen.",
 			"The brick market hall of 1909. Now: ramen."],
+	"szkola_biznesu": ["Gmach Szkoły Biznesu",
+			"Dwa dachy nad dawnymi koszarami przy Koszykowej 79.",
+			"Two ridges top the former barracks at Koszykowa 79."],
+	"kancelaria_wum": ["Kancelaria WUM",
+			"Niski gmach z płytkim dwuspadowym dachem przy Oczki.",
+			"A low campus office with a shallow gable off Oczki."],
+	"klinika_dermatologiczna": ["Dawna Klinika Dermatologiczna",
+			"Trójkątny fronton i łukowa brama przy Koszykowej 82A.",
+			"A triangular pediment and arched door at Koszykowa 82A."],
 	"torwar": ["Torwar",
 			"Hala przy Łazienkowskiej z lat 50.: hokej, koncerty, gale. Od ulicy biały portyk na smukłych kolumnach, po meczu zawsze korek.",
 			"The 1950s hall on Łazienkowska: hockey, concerts, galas. A white portico on slender columns faces the street, and there's a jam after every game."],
@@ -773,6 +773,12 @@ const INFO := {
 	"sanepid": ["Wojewódzka Stacja Sanitarno-Epidemiologiczna",
 			"Gmach przy Żelaznej z pasami okien i muralem na szczycie.",
 			"The Żelazna office has ribbon windows and a gable mural."],
+	"prima_court": ["Prima Court",
+			"Biurowiec z zielonkawym szkłem przy Nowogrodzkiej 68.",
+			"A green-glass office building at Nowogrodzka 68."],
+	"mikolaja_szelechowa": ["Kamienica Mikołaja Szelechowa",
+			"Żółta kamienica z kolumnową loggią przy Alejach Jerozolimskich 85.",
+			"A yellow tenement with a columned loggia at Aleje Jerozolimskie 85."],
 	"wsa": ["Wojewódzki Sąd Administracyjny",
 			"Gmach przy Pankiewicza ma łukowy dach i wewnętrzny świetlik.",
 			"The Pankiewicza courthouse has a barrel roof and a lightwell."],
@@ -785,15 +791,6 @@ const INFO := {
 	"kai": ["Katolicka Agencja Informacyjna",
 			"Dawne biuro agencji w kamiennym gmachu przy skwerze.",
 			"The agency’s former office in a stone building on the square."],
-	"szkola_biznesu": ["Gmach Szkoły Biznesu",
-			"Dwa dachy nad dawnymi koszarami przy Koszykowej 79.",
-			"Two ridges top the former barracks at Koszykowa 79."],
-	"kancelaria_wum": ["Kancelaria WUM",
-			"Niski gmach z płytkim dwuspadowym dachem przy Oczki.",
-			"A low campus office with a shallow gable off Oczki."],
-	"klinika_dermatologiczna": ["Dawna Klinika Dermatologiczna",
-			"Trójkątny fronton i łukowa brama przy Koszykowej 82A.",
-			"A triangular pediment and arched door at Koszykowa 82A."],
 	"pod_strzelcem": ["Kamienica „Pod Strzelcem”",
 			"Dom z tarasami i rzeźbą łucznika na rogu Żelaznej i Siennej.",
 			"A corner block with stepped terraces and a bronze archer."],
@@ -908,6 +905,9 @@ const INFO := {
 	"cst": ["Centrum Systemów Telekomunikacyjnych",
 			"Przeszklona centrala przy Nowogrodzkiej i wieża techniczna w głębi.",
 			"A glazed exchange on Nowogrodzka with a technical tower behind it."],
+	"dom_katolicki_roma": ["Dom Katolicki Roma",
+			"Gmach teatralny z zaokrągloną widownią przy Nowogrodzkiej 49.",
+			"A theatre complex with a rounded auditorium at Nowogrodzka 49."],
 	"pasaz_saski": ["Pasaż Saski",
 			"Tarasy i zielone ramy okien nad pasażem przy Grzybowskiej.",
 			"Stepped terraces and green window frames above Grzybowska."],
@@ -2212,6 +2212,8 @@ func _find_sites() -> void:
 		sites[-1]["replaces_photo_front"] = "b12654"
 	_find_tvp_powstancow()
 	_find_nsa()
+	_find_polna_sites()
+	_find_koszykowa_oczki_buildings()
 	_find_nowowiejska()
 	_find_dabrowskiego_czackiego()
 	_find_dziekanka_row()
@@ -2220,8 +2222,8 @@ func _find_sites() -> void:
 	_find_wola_city_hotels()
 	_find_royal_route_houses()
 	_find_wola_tenements_and_home()
-	_find_telekom_sites()
 	_find_prima_and_mikolaja()
+	_find_telekom_sites()
 	_find_dom_katolicki_roma()
 	var pasaz_saski := _landmark("Pasaż Saski")
 	if pasaz_saski.size() >= 3:
@@ -2247,8 +2249,6 @@ func _find_sites() -> void:
 		var outline := _landmark(entry[1])
 		if outline.size() >= 3:
 			_add_site(entry[0], [outline])
-	_find_polna_sites()
-	_find_koszykowa_oczki_buildings()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2283,7 +2283,6 @@ func _find_sites() -> void:
 		sites[-1]["quiet"] = true
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_find_photo_fronts()
-	_drop_roma_west_photo_front()
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
 	_find_blocks()
 
@@ -2623,6 +2622,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_boduen(s)
 			"rostkowski":
 				_build_rostkowski(s)
+			"prima_court":
+				_build_prima_court(s)
+			"mikolaja_szelechowa":
+				_build_mikolaja_szelechowa(s)
 			"wsa":
 				_build_wsa(s)
 			"hoserow":
@@ -2687,16 +2690,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_bialy_palacyk(s)
 			"rezydencja_orlowicza":
 				_build_rezydencja_orlowicza(s)
-			"prima_court":
-				_build_prima_court(s)
-			"mikolaja_szelechowa":
-				_build_mikolaja_szelechowa(s)
-			"dom_katolicki_roma":
-				_build_dom_katolicki_roma(s)
 			"urzad_telekom":
 				_build_urzad_telekom(s)
 			"cst":
 				_build_cst(s)
+			"dom_katolicki_roma":
+				_build_dom_katolicki_roma(s)
 			"pasaz_saski":
 				_build_pasaz_saski(s)
 			"saski_park":
