@@ -1,0 +1,16 @@
+// The model tracker's 3D viewer (docs/models/README.md), public at https://models.aroundwarsaw.app
+// (F, 2026-12-04: a public link). Static files only: what tools/model_tracker.py --viewer writes to
+// build/models/ (the game's own geometry and the tracker's data; no 3D Tiles, Street View or
+// reference photos), plus _headers and robots.txt from this folder. Deployed by
+// .github/workflows/models.yml; nothing of the built site is committed.
+{
+  "name": "aroundwarsaw-models",
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": "../../build/models",
+    "html_handling": "auto-trailing-slash"
+  },
+  "routes": [{ "pattern": "models.aroundwarsaw.app", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}

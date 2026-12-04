@@ -146,6 +146,10 @@ SITE_AREAS = [
     (-400.0, 1282.0, -397.0, 1286.0),
     (-394.5, 1251.0, -391.5, 1254.5),
     (-398.0, 1228.0, -394.5, 1231.0),
+    (-1592.0, 784.0, -1587.0, 788.0),      # No. 85: attached rear addition
+    (-1627.0, 777.0, -1623.0, 781.0),      # No. 87: main office
+    (-1695.0, 785.0, -1691.0, 790.0),      # No. 91: ribbed avenue house
+    (-1683.0, 824.0, -1679.0, 828.0),      # No. 91: attached rear range
     (-798.0, -142.0, -787.0, -132.0),       # TVP's attached Moniuszki return, in the same LoD2 run
     (-2320.0, 1144.0, -1620.0, 1660.0),  # Filtry precinct (ujazdow.gd FT_BOUNDARY filters by the wall)
     (-2624.0, -380.0, -2621.0, -377.0),    # Ogrodowa 51A court's unnamed outline (wola.gd SAD_51A_AT)
