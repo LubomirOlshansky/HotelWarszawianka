@@ -28,6 +28,7 @@ const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
 		"zaglebie_row": 850, "nowolipie17b": 2250,
+		"dziennikarstwa": 1650, "artes_liberales": 1350,
 		"ethos": 3000,
 		"nautilus": 2500,
 		"nbp_centrala": 3000,
@@ -241,6 +242,26 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("Nowolipie: the neighbouring outline %d would be replaced" % i)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b7134"):
 		problems.append("zaglebie_row: the replaced retail photo front is still a site")
+	# Row 92: both OSM shell centres, and the bounds centre of each LoD2 run.
+	var powisle_replacements := {
+		"dziennikarstwa": [Vector2(-244.73, -1324.36), Vector2(-251.72, -1348.58),
+			Vector2(-243.96, -1345.11)],
+		"artes_liberales": [Vector2(-60.39, -1090.31), Vector2(-62.51, -1089.74),
+			Vector2(-44.82, -1091.67), Vector2(-38.83, -1097.77), Vector2(-56.18, -1092.33),
+			Vector2(-55.38, -1080.69), Vector2(-77.63, -1091.77), Vector2(-67.70, -1073.19)],
+	}
+	for key: String in powisle_replacements:
+		for at: Vector2 in powisle_replacements[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) \
+					or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: shell or LoD2 run at %s would survive its model" % [key, at])
+	# Dobra beside the baths, then Dom Ogrodnika and two Dobra 72 neighbours.
+	for at: Vector2 in [Vector2(-299.57, -1295.51), Vector2(-314.62, -1322.79),
+			Vector2(-19.36, -1133.55), Vector2(-106.24, -1134.46), Vector2(-106.10, -1072.15)]:
+		if marks.replaces(at):
+			problems.append("UW Powiśle: the neighbouring shell at %s would be dropped" % at)
+	if _host_at(marks, Vector2(-162.70, -1401.03), {}).get("key") != "bulwary_pawilony":
+		problems.append("dziennikarstwa: the bridge-approach pavilion would lose its own model")
 	for s: Dictionary in marks.sites:
 		if s["key"] in ["muzeum", "metropolitan", "dosir", "szpital_praski", "atrium2", "mlt_west", "pereca",
 				"cyfryzacja", "radisson_coll", "atelier", "ethos", "nautilus", "architektura",
@@ -1515,6 +1536,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		"przezdziecki", "bibl_krasinskich", "bbn", "pth_higieniczne", "solec_residence", "gfk_polonia", "pod_gryfami", "indigo", "brzozowski":
 			marks.build(rec, Rect2(), key)
 		"metropoint", "pauza_ochota", "polityka_bldg", "znp", "carpathia", "bfg", "dsp":
+			marks.build(rec, Rect2(), key)
+		"dziennikarstwa", "artes_liberales":
 			marks.build(rec, Rect2(), key)
 		"krakowiacy":
 			marks._build_krakowiacy(s)

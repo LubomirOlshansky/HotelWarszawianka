@@ -380,6 +380,12 @@ const INFO := {
 	"buw": ["Biblioteka Uniwersytecka",
 			"Otwarta w 1999 roku. Miedziane strony z tekstami, ogród na dachu.",
 			"Opened in 1999. Copper pages of text out front, a garden on the roof."],
+	"dziennikarstwa": ["Dawne Łaźnie Majewskiej",
+			"Sześć kolumn nad wejściem do dawnych łaźni przy Bednarskiej.",
+			"Six columns frame the entrance to the former baths on Bednarska."],
+	"artes_liberales": ["Biała Willa",
+			"Dobra 72, jasna willa UW za dziedzińcem i dwoma skrzydłami.",
+			"Dobra 72, a pale university villa behind a court and two wings."],
 	"zamek": ["Zamek Królewski",
 			"Zniszczony w 1944 roku, odbudowany w latach 1971–1984.",
 			"Destroyed in 1944, rebuilt in 1971–1984."],
@@ -2031,6 +2037,8 @@ func _find_sites() -> void:
 	_find_churches()
 	# The University Library (2026-10-31): a model instead of a skin.
 	_find_buw()
+	_find_dziennikarstwa()
+	_find_artes_liberales()
 	# The Copernicus Science Centre and its planetarium (2026-11-01): a model instead of a skin.
 	_find_kopernik()
 	_find_krakowskie()
@@ -2534,6 +2542,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_zbawiciela(s)
 			"zbawiciela_plac":
 				_build_zbawiciela_plac(s)
+			"dziennikarstwa":
+				_build_dziennikarstwa(s)
+			"artes_liberales":
+				_build_artes_liberales(s)
 			"buw":
 				_build_buw(s)
 			"kopernik":

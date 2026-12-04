@@ -34,6 +34,8 @@ const Neon := preload("res://scripts/neon_signs.gd")
 const BUDGET := {
 	"zaglebie_row": 850,
 	"nowolipie17b": 2250,
+	"dziennikarstwa": 1650,
+	"artes_liberales": 1350,
 	"bruhl_dig": 3000,  # 2026-12-03: the June 2026 archaeology of Pałac Brühla (Codex, measured 2995)
 	"palac_saski": 8000,  # 2026-12-03 reel era 1930/2030 only (--era=): the Saxon Palace whole (measured 7852)
 	"poniatowski_1930": 2500,  # 2026-12-03 reel era 1930 only (--era=): equestrian bronze and granite pedestal
