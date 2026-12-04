@@ -120,7 +120,10 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## Nowogrodzka exchanges replace their LoD2 shells and the old Telegraph Office street block
 ## with landmark walls, and the landmark guard hardens nearby fence segments. The Saski Park
 ## cut and the other row 63 and 64 replacements are outside these six sectors.
-const TOTAL := 47310
+## 2026-12-04 (TD-31 PR 4, lids over tunnel mouths): +116 faces (47310 → 47426), all in the
+## `portal` class of (1, -1) (6 → 122): the headwall wings and the lid parapets at the Trasa
+## Łazienkowska mouths, measured on a fresh cloud bake of the branch with and without them.
+const TOTAL := 47426
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The

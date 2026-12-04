@@ -549,12 +549,13 @@ func tunnel_depth(e: int, s: float) -> float:
 
 
 ## Loop 3a (R8): the road surface of edge e at a point beside it: its tunnel, its deck or
-## the terrain.
+## the terrain. TD-31 PR 4: of its deck group, only the road and tram pieces (a footway in the group
+## can lie under the viaduct: Andersa's lanes read one 6.5 m down).
 func surface(e: int, p: Vector2) -> float:
 	if e_tn[e] >= 0:
 		return _map.tunnel_height(e_tn[e], p.x, p.y)
 	if e_dk[e] >= 0:
-		return _map.deck_height(e_dk[e], p.x, p.y)
+		return _map.deck_height(e_dk[e], p.x, p.y, true)
 	return _map.terrain_height(p.x, p.y)
 
 

@@ -2282,8 +2282,10 @@ func build_guard_rails(st) -> void:
 				continue
 			var dir := (b - a) / length
 			var side := Vector2(-dir.y, dir.x) * 0.06
-			var ga: float = map.deck_height(dk, a.x, a.y)
-			var gb: float = map.deck_height(dk, b.x, b.y)
+			# TD-31 PR 4: a guard runs along a road: its deck group's road and tram pieces, not a footway
+			# under the viaduct in the same group (Andersa's guard 209 sank 6.5 m at one end).
+			var ga: float = map.deck_height(dk, a.x, a.y, true)
+			var gb: float = map.deck_height(dk, b.x, b.y, true)
 			if kerb_only:
 				run += length
 				map._solid(guard, [Vector3(a.x, ga - 0.3, a.y), Vector3(b.x, gb - 0.3, b.y), Vector3(b.x, gb + 1.6, b.y),
@@ -2329,9 +2331,9 @@ func build_guard_rails(st) -> void:
 			if nrm.dot(mid - map._deck_centre(e0[1], mid)) < 0.0:
 				nrm = -nrm
 			var m := mid + nrm * minf(GUARD_POCKET, gap * 0.45)
-			var ga: float = map.deck_height(e0[1], a.x, a.y)
-			var gm: float = map.deck_height(e0[1], m.x, m.y)
-			var gb: float = map.deck_height(e0[1], b.x, b.y)
+			var ga: float = map.deck_height(e0[1], a.x, a.y, true)
+			var gm: float = map.deck_height(e0[1], m.x, m.y, true)
+			var gb: float = map.deck_height(e0[1], b.x, b.y, true)
 			for seg in [[a, ga, m, gm], [m, gm, b, gb]]:
 				var p0: Vector2 = seg[0]
 				var p1: Vector2 = seg[2]

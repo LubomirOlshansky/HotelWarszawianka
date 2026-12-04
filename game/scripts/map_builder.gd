@@ -649,17 +649,90 @@ func _freeze_heights() -> void:
 	if not _plat_ready:
 		_index_platforms()
 	# Last: the seams read the levels through `_drive_level`, every store above frozen first.
+	var t0 := Time.get_ticks_msec()
 	if _seam_cells.is_empty():
-		var t0 := Time.get_ticks_msec()
 		_make_seams()
 		print("map: %d seams between level pieces in %d ms (TD-31)" % [_seams.size() / 12, Time.get_ticks_msec() - t0])
+	# After the seams (a version-2 index has its seams and no lids: they are added to them here).
+	if _lid_from < 0:
+		_make_lids()
+		print("map: %d lid quads over tunnel mouths (TD-31 PR 4)" % [_seams.size() / 12 - _lid_from])
 	heights_version = HEIGHTS_VERSION
+
+
+## TD-31 PR 4: a portal lid (`_portal_lid`, the square's surface over a tunnel's inner apron, where the
+## height field holds the open mouth at the road's height) is a level too: a car on Plac Zamkowy over
+## the W-Z's east mouth fell 11 m through the drawn lid to the tunnel's floor (check_walk's portal
+## probe). Kept with the seams (height only, never drawn here, never a collider): `_drive_level` takes
+## it within the car's step (a car down in the tunnel, 11 m under it, never does), `ground_height` as
+## the ground. After the seams, so the seams never read it.
+func _make_lids() -> void:
+	_lid_from = _seams.size() / 12
+	for lid: Array in _portal_lid_list():
+		var rows := _portal_lid_rows(lid[0], lid[1], lid[2], lid[3], lid[4], lid[5], lid[7], true)
+		for i in rows.size() - 1:
+			for j in rows[i].size() - 1:
+				var q: Array[Vector3] = [rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1]]
+				_add_seam([Vector2(q[0].x, q[0].z), Vector2(q[1].x, q[1].z), Vector2(q[2].x, q[2].z), Vector2(q[3].x, q[3].z)],
+						[q[0].y, q[1].y, q[2].y, q[3].y])
+
+
+## The first lid quad in `_seams` (every quad from it on is a lid's).
+@export_storage var _lid_from := -1
+
+
+## TD-31 PR 4: the highest portal lid at (x, z), or -INF: the ground of the square over a tunnel's
+## mouth, where the height field holds the open mouth at the road's height.
+func lid_height(x: float, z: float) -> float:
+	if _lid_from < 0 or _seam_cells.is_empty():
+		return -INF
+	var best := -INF
+	var p := Vector2(x, z)
+	for id: int in _seam_cells.get(Vector2i(floori(x / SEAM_CELL), floori(z / SEAM_CELL)), PackedInt32Array()):
+		if id < _lid_from:
+			continue
+		var o := id * 12
+		var c0 := Vector2(_seams[o], _seams[o + 1])
+		var c2 := Vector2(_seams[o + 6], _seams[o + 7])
+		var h := _tri_height(p, c0, Vector2(_seams[o + 3], _seams[o + 4]), c2, _seams[o + 2], _seams[o + 5], _seams[o + 8])
+		if is_nan(h):
+			h = _tri_height(p, c0, c2, Vector2(_seams[o + 9], _seams[o + 10]), _seams[o + 2], _seams[o + 8], _seams[o + 11])
+		if not is_nan(h) and h > best:
+			best = h
+	return best
+
+
+## TD-31 PR 4: the boxes of the portal lids, one a lid (pedestrians.gd tests its footways against them).
+func lid_boxes() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if _lid_from < 0:
+		return out
+	for id in range(_lid_from, _seams.size() / 12):
+		var o := id * 12
+		var box := Rect2(Vector2(_seams[o], _seams[o + 1]), Vector2.ZERO)
+		for k in [3, 6, 9]:
+			box = box.expand(Vector2(_seams[o + k], _seams[o + k + 1]))
+		var merged := false
+		for j in out.size():
+			if out[j].grow(1.0).intersects(box):
+				out[j] = out[j].merge(box)
+				merged = true
+				break
+		if not merged:
+			out.append(box)
+	return out
+
+
+## TD-31 PR 4: the street level at (x, z) for someone on the ground (a walker on an untagged footway):
+## the terrain, or a portal lid over it (the W-Z's mouths under Plac Zamkowy and Mariensztat).
+func street_height(x: float, z: float) -> float:
+	return maxf(terrain_height(x, z), lid_height(x, z))
 
 
 ## TD-31: the version of the saved height stores. A prebuilt index made before them (or with another
 ## set) is stale: hydrate_heights says so and makes them again, so a stale index on a dev machine
 ## still drives; the bake and check_map_data's stamps keep the shipped one current.
-const HEIGHTS_VERSION := 2
+const HEIGHTS_VERSION := 3
 @export_storage var heights_version := 0
 
 
@@ -2115,7 +2188,11 @@ func _deck_centre(g: int, p: Vector2) -> Vector2:
 	return out
 
 
-func deck_height(g: int, x: float, z: float) -> float:
+## The height of deck group g's piece nearest (x, z) (the terrain for g < 0). TD-31 PR 4: `lanes`
+## reads only the group's road and tram pieces, as a lane does (lane_graph `surface`): a group can
+## hold a footway at another level, and Andersa's viaduct lanes read the path under it, 6.5 m down
+## (check_walk LEVEL). Every piece if the group has no road or tram piece near.
+func deck_height(g: int, x: float, z: float, lanes := false) -> float:
 	if g < 0:
 		return terrain_height(x, z)
 	if _deck_cells.is_empty():
@@ -2130,6 +2207,8 @@ func deck_height(g: int, x: float, z: float) -> float:
 			for dx in range(-1, 2):
 				for code: int in _deck_cells.get(Vector3i(cell.x + dx, cell.y + dz, g), PackedInt32Array()):
 					var d: Dictionary = _decks[code >> 12]
+					if lanes and not _lane_piece(d):
+						continue
 					var k := code & 4095
 					var pts: PackedVector2Array = d["pts"]
 					var a := pts[k]
@@ -2143,13 +2222,21 @@ func deck_height(g: int, x: float, z: float) -> float:
 		if best < INF:
 			return h
 		for d in _decks:
-			if int(d["g"]) == g:
+			if int(d["g"]) == g and (not lanes or _lane_piece(d)):
 				var hit := _deck_hit(d, p)
 				if hit.y < best:
 					best = hit.y
 					h = hit.x
+		if lanes and best == INF:
+			return deck_height(g, x, z)
 		return h
 	return h
+
+
+## A deck piece traffic drives on: a road's or a tram's (not a footway's or a railway's).
+static func _lane_piece(d: Dictionary) -> bool:
+	var k := str(d.get("k", "road"))
+	return k == "road" or k == "tram"
 
 
 ## GAMEPLAY_PLAN 3.5 (deck_hides): the camera ray's heights over the car tested for a deck (from
@@ -3181,6 +3268,7 @@ const PORTAL_MOUTH := 4.8
 
 func _build_portals(st) -> void:
 	_uv2 = Vector2(0.5, -1.0)
+	var lids := _portal_lid_list()
 	for f: Dictionary in data.get("tunnels", {}).get("frames", []):
 		var c := Vector2(float(f["c"][0]), float(f["c"][1]))
 		if Landmarks.mk_covers(c, 1.0):
@@ -3209,8 +3297,107 @@ func _build_portals(st) -> void:
 		var b := head - d * 0.5 + side * (w * 0.5 + 1.2)
 		_solid(&"portal", [Vector3(a.x, y + PORTAL_MOUTH, a.y), Vector3(b.x, y + PORTAL_MOUTH, b.y), Vector3(b.x, top + 1.6, b.y),
 				Vector3(a.x, y + PORTAL_MOUTH, a.y), Vector3(b.x, top + 1.6, b.y), Vector3(a.x, top + 1.6, a.y)])
+		for lid: Array in lids:
+			if (lid[6] as Vector2).distance_to(c) < 0.01:
+				_portal_wings(st, lid, c, d, side, w, y, top, basis)
+				_lid_walls(st, lid)
 	_wislostrada_portal(st)
 	_uv2 = Vector2.ZERO
+
+
+## TD-31 PR 4: a lid (a level now) runs on past the headwall's ends over the cut's banks (the apron's
+## taper, 1.8 m a side at the W-Z): a wing wall each side, from the mouth's top up past the lid, solid, so
+## a car on the square stops at it instead of dropping 5-11 m into the cut beside the headwall.
+func _portal_wings(st, lid: Array, c: Vector2, d: Vector2, side: Vector2, w: float, y: float, top: float, basis: Basis) -> void:
+	var o: Vector2 = lid[0]
+	var u: Vector2 = lid[1]
+	var n := Vector2(-u.y, u.x)
+	var inner := float(lid[2])
+	var lat0 := (c - o).dot(n)
+	for sgn: float in [-1.0, 1.0]:
+		var reach := float(lid[3]) if (side * sgn).dot(n) > 0.0 else float(lid[4])
+		var from := w * 0.5 + 1.2
+		var to := reach + absf(lat0) + 0.3
+		if to <= from + 0.05:
+			continue
+		var high := top
+		var k := 0.0
+		while k <= 1.0:
+			var lat := lat0 + (side * sgn).dot(n) * lerpf(from, to, k)
+			high = maxf(high, _lid_point(o, u, n, inner, lat, float(lid[3]), float(lid[4]), float(lid[5]), float(lid[7])).y)
+			k += 0.25
+		high += 1.0
+		# Like the headwall, from the mouth's top up: the lanes run on under it beside the mouth.
+		var low := y + PORTAL_MOUTH
+		var mid := c + d * 0.5 + side * sgn * (from + to) * 0.5
+		_box_oriented(st, Vector3(mid.x, (low + high) * 0.5, mid.y), basis, Vector3(to - from, high - low, 1.0), PORTAL_CONCRETE)
+		var a := c + side * sgn * from
+		var b := c + side * sgn * to
+		_solid(&"portal", [Vector3(a.x, low, a.y), Vector3(b.x, low, b.y), Vector3(b.x, high + 0.6, b.y),
+				Vector3(a.x, low, a.y), Vector3(b.x, high + 0.6, b.y), Vector3(a.x, high + 0.6, a.y)])
+
+
+## TD-31 PR 4: a parapet on every metre of a lid's back and sides that stands over LID_LEDGE above the
+## ground past it (the cut road beside the Trasa Łazienkowska's mouths, the dip behind a short tunnel's
+## lid), up to PARAPET_UP over the lid, drawn in the headwall's concrete and solid: a car on the lid meets
+## a wall there, not a drop.
+const LID_LEDGE := 1.0
+const PARAPET_UP := 0.9
+const PARAPET_CLEAR := 3.0  ## m: a lid edge higher than this over the ground has a road's clearance under it
+
+
+func _lid_walls(st, lid: Array) -> void:
+	var o: Vector2 = lid[0]
+	var u: Vector2 = lid[1]
+	var n := Vector2(-u.y, u.x)
+	var inner := float(lid[2])
+	var left := float(lid[3])
+	var right := float(lid[4])
+	var top := float(lid[5])
+	var mouth := float(lid[7])
+	var edges: Array = []  # [start, end, outward] in (along, lat)
+	edges.append([Vector2(-LID_PAST, -right), Vector2(-LID_PAST, left), -u])
+	edges.append([Vector2(-LID_PAST, left), Vector2(inner, left), n])
+	edges.append([Vector2(-LID_PAST, -right), Vector2(inner, -right), -n])
+	for e: Array in edges:
+		var e0: Vector2 = e[0]
+		var e1: Vector2 = e[1]
+		var out: Vector2 = e[2]
+		var steps := maxi(1, ceili(e0.distance_to(e1) / LID_STEP))
+		var prev := Vector3.ZERO
+		var prev_lo := 0.0
+		var prev_ledge := false
+		for k in steps + 1:
+			var al_lat := e0.lerp(e1, float(k) / steps)
+			var q := _lid_point(o, u, n, al_lat.x, al_lat.y, left, right, top, mouth)
+			var past := Vector2(q.x, q.z) + out * 0.3
+			var ground := terrain_height(past.x, past.y)
+			var surface := q.y + LID_UNDER
+			var ledge := surface - ground > LID_LEDGE
+			# Down to the ground where it stands low; over a road in the cut (the lid there is at least
+			# the mouth's height up) only a fascia, so the traffic under it passes; never down into the
+			# tunnel's or the cut's clearance.
+			var lo := ground - 0.2 if surface - ground <= PARAPET_CLEAR else surface - 0.6
+			lo = maxf(lo, mouth - 0.6)
+			if k > 0 and (ledge or prev_ledge):
+				# One run along the edge, its top and foot following the lid (no steps between metres).
+				var a := Vector2(prev.x, prev.z) - out * 0.15
+				var b := Vector2(q.x, q.z) - out * 0.15
+				var ha := prev.y + LID_UNDER + PARAPET_UP
+				var hb := surface + PARAPET_UP
+				var t := out * 0.15
+				var nrm := Vector3(out.x, 0.0, out.y)
+				_quad(st, Vector3(a.x + t.x, prev_lo, a.y + t.y), Vector3(b.x + t.x, lo, b.y + t.y), Vector3(b.x + t.x, hb, b.y + t.y),
+						Vector3(a.x + t.x, ha, a.y + t.y), nrm, PORTAL_CONCRETE)
+				_quad(st, Vector3(b.x - t.x, lo, b.y - t.y), Vector3(a.x - t.x, prev_lo, a.y - t.y), Vector3(a.x - t.x, ha, a.y - t.y),
+						Vector3(b.x - t.x, hb, b.y - t.y), -nrm, PORTAL_CONCRETE)
+				_quad(st, Vector3(a.x - t.x, ha, a.y - t.y), Vector3(a.x + t.x, ha, a.y + t.y), Vector3(b.x + t.x, hb, b.y + t.y),
+						Vector3(b.x - t.x, hb, b.y - t.y), Vector3.UP, PORTAL_CONCRETE.lightened(0.08))
+				_solid(&"portal", [Vector3(a.x, prev_lo, a.y), Vector3(b.x, lo, b.y), Vector3(b.x, hb + 0.6, b.y),
+						Vector3(a.x, prev_lo, a.y), Vector3(b.x, hb + 0.6, b.y), Vector3(a.x, ha + 0.6, a.y)])
+			prev = q
+			prev_lo = lo
+			prev_ledge = ledge
 
 
 ## The Wisłostrada tunnel's north mouth by the University Library (F, 2026-11-20, the street photos):
@@ -3306,17 +3493,28 @@ func _wislostrada_portal(st) -> void:
 const LID_UNDER := 0.06
 const LID_STEP := 1.0
 const LID_PAST := 5.0  ## m, the lid reaches this far inside past the apron's start (its slope, the grid's dip)
+const LID_BLEND := 3.0  ## m, the lid's back and sides come down to the ground past them over this
 
 
 func _build_portal_lids(st) -> void:
-	if _t_h.is_empty() or _aprons.is_empty():
-		return
 	var keep_layer := _layer
+	for lid: Array in _portal_lid_list():
+		var c: Vector2 = lid[6]
+		if _in_sector and not _near.grow(30.0).has_point(c):
+			continue
+		_portal_lid(st, lid[0], lid[1], lid[2], lid[3], lid[4], lid[5], lid[7])
+	_layer = keep_layer
+
+
+## Every portal lid: [o, u, inner, left, right, top, frame centre, the mouth's top] (the W-Z's under Plac Zamkowy and
+## any other mouth with an inner apron; not the Wisłostrada's north mouth or Wiadukt Markiewicza's).
+func _portal_lid_list() -> Array:
+	var out := []
+	if _t_h.is_empty() or _aprons.is_empty():
+		return out
 	for f: Dictionary in data.get("tunnels", {}).get("frames", []):
 		var c := Vector2(float(f["c"][0]), float(f["c"][1]))
 		if Landmarks.mk_covers(c, 1.0) or c.distance_to(PORTAL_WISLA_AT) < 12.0:
-			continue
-		if _in_sector and not _near.grow(30.0).has_point(c):
 			continue
 		for a: PackedFloat32Array in _aprons:
 			var o := Vector2(a[0], a[1])
@@ -3324,16 +3522,15 @@ func _build_portal_lids(st) -> void:
 			var inner := a[8]
 			if inner < 1.0 or (o + u * inner).distance_to(c) > 1.0:
 				continue
-			_portal_lid(st, o, u, inner, a[6] + APRON_TAPER, a[7] + APRON_TAPER, float(f["top"]))
-	_layer = keep_layer
+			out.append([o, u, inner, a[6] + APRON_TAPER, a[7] + APRON_TAPER, float(f["top"]), c, float(f["y"]) + PORTAL_MOUTH])
+	return out
 
 
 ## One lid over apron start `o`, outward `u`: from LID_PAST inside the start to under the headwall
 ## (0.5 m inside the mouth), `left` / `right` across (the apron's left is +n, as terrain_height's).
 ## Never under `top`, the ground over the mouth (the frame's): the 10 m grid itself dips over the
 ## mouth (its cells reach the open cut in front), so the square's own surface there sags too.
-func _portal_lid(st, o: Vector2, u: Vector2, inner: float, left: float, right: float, top: float) -> void:
-	var n := Vector2(-u.y, u.x)
+func _portal_lid(st, o: Vector2, u: Vector2, inner: float, left: float, right: float, top: float, mouth: float) -> void:
 	var mid := o + u * inner * 0.5
 	var col: Color = COL["ground"]
 	_layer = L_GROUND
@@ -3345,28 +3542,57 @@ func _portal_lid(st, o: Vector2, u: Vector2, inner: float, left: float, right: f
 			_layer = L_PLAZA if k == "plaza" else (L_WATER if k == "water" else L_GREEN)
 			if k == "plaza":
 				break
-	var along0 := -LID_PAST
-	var along1 := inner - 0.5
-	var steps_a := maxi(1, ceili((along1 - along0) / LID_STEP))
-	var steps_l := maxi(1, ceili((left + right) / LID_STEP))
-	var pts: Array[PackedVector3Array] = []
-	for i in steps_a + 1:
-		var row := PackedVector3Array()
-		var al := lerpf(along0, along1, float(i) / steps_a)
-		for j in steps_l + 1:
-			var lat := lerpf(-right, left, float(j) / steps_l)
-			var p := o + u * al + n * lat
-			var h := maxf(minf(_grid_height(p.x, p.y), _fill_height(p.x, p.y)), top) - LID_UNDER
-			row.append(Vector3(p.x, h, p.y))
-		pts.append(row)
-	for i in steps_a:
-		for j in steps_l:
+	var pts := _portal_lid_rows(o, u, inner, left, right, top, mouth)
+	for i in pts.size() - 1:
+		for j in pts[i].size() - 1:
 			var p00 := pts[i][j]
 			var p01 := pts[i][j + 1]
 			var p10 := pts[i + 1][j]
 			var p11 := pts[i + 1][j + 1]
 			_lid_tri(st, p00, p10, p11, col)
 			_lid_tri(st, p00, p11, p01, col)
+
+
+## The lid's points, LID_STEP apart (rows along `u`, from LID_PAST inside the apron's start to under
+## the headwall, or `to_mouth` on to its solid front face at the mouth): what it draws and, TD-31 PR 4,
+## the level a car on the square drives at (`_make_lids`, up to the headwall's collider).
+func _portal_lid_rows(o: Vector2, u: Vector2, inner: float, left: float, right: float, top: float,
+		mouth: float, to_mouth := false) -> Array[PackedVector3Array]:
+	var n := Vector2(-u.y, u.x)
+	var along0 := -LID_PAST
+	var along1 := inner - 0.5
+	var steps_a := maxi(1, ceili((along1 - along0) / LID_STEP))
+	var steps_l := maxi(1, ceili((left + right) / LID_STEP))
+	var pts: Array[PackedVector3Array] = []
+	for i in steps_a + 2:
+		if i == steps_a + 1 and not to_mouth:
+			break
+		# The drawn lid's rows, and for the level one more at the headwall's solid face (the same
+		# triangles under it, so the car rides on what is drawn).
+		var al := lerpf(along0, along1, float(i) / steps_a) if i <= steps_a else inner
+		var row := PackedVector3Array()
+		for j in steps_l + 1:
+			row.append(_lid_point(o, u, n, al, lerpf(-right, left, float(j) / steps_l), left, right, top, mouth))
+		pts.append(row)
+	return pts
+
+
+## One lid point. TD-31 PR 4: the back and the sides come down to the ground past them over LID_BLEND
+## (the grid dips round a mouth: the flat lid stood 2-7 m over it there, a ledge to drive and walk off
+## once it became a level), but never under the mouth's top: the apron's road and its lanes run under the
+## lid's whole width, and their traffic must never reach it. Where that leaves an edge standing over the
+## cut, `_lid_walls` puts a parapet on it.
+func _lid_point(o: Vector2, u: Vector2, n: Vector2, al: float, lat: float, left: float, right: float,
+		top: float, mouth: float) -> Vector3:
+	var p := o + u * al + n * lat
+	var h := maxf(minf(_grid_height(p.x, p.y), _fill_height(p.x, p.y)), top)
+	var b := o + u * (-LID_PAST - 0.3) + n * lat
+	h = lerpf(maxf(terrain_height(b.x, b.y), mouth), h, smoothstep(0.0, LID_BLEND, al + LID_PAST))
+	var to_left := left - lat
+	var to_right := lat + right
+	var edge := o + u * al + n * ((left + 0.3) if to_left < to_right else -(right + 0.3))
+	h = lerpf(maxf(terrain_height(edge.x, edge.y), mouth), h, smoothstep(0.0, LID_BLEND, minf(to_left, to_right)))
+	return Vector3(p.x, h - LID_UNDER, p.y)
 
 
 ## A lid triangle in the flat layers' vertex format (_emit_draped's: no bias, the layer id, the
@@ -12092,7 +12318,8 @@ func _build_street_furniture() -> void:
 			continue  # Wiadukt Markiewicza is lit by its own obelisk lamps (landmarks/karowa.gd)
 		if Landmarks.jarmark_lift(Vector2(x, z)) > 0.0:
 			continue  # Jarmark Warszawski's car park: the market is lit by its strings and counters
-		var t := Transform3D(Basis(Vector3.UP, fposmod(x * 0.37 + z * 0.11, TAU)), Vector3(x, terrain_height(x, z), z))
+		# TD-31 PR 4: on the lid over a tunnel's mouth, not 11 m down in it (a lamp on Plac Zamkowy).
+		var t := Transform3D(Basis(Vector3.UP, fposmod(x * 0.37 + z * 0.11, TAU)), Vector3(x, street_height(x, z), z))
 		var kp_dir := _kp_facing(Vector2(x, z), kp_segs)
 		if kp_dir != Vector2.ZERO:
 			# Krakowskie Przedmieście: the crozier over the carriageway.

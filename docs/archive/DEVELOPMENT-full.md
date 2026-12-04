@@ -5504,6 +5504,8 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 **The walk check's baseline after TD-31 PR 3 (seams, 2026-12-03)**: re-recorded on main 2170a5f5 plus PR 3 (both paths): FALL 0 (the Poniatowski bend wedge closed by approach round joins), HIDDEN 0 (`STRIP` deleted: now always 0), GRADE 102 / 102, HOLE 20,194 / 438, LEVEL 48 / 2, SAG 31,132 / 1,383, CROSS 0, PROBE 2 / 1 (the W-Z tunnel portal, left for PR 4), PATHS 0, NAN 0; a seventh probe holds Poniatowski's road-to-tram approach slit (927.6, -132.7). No cell new or worse than PR 1's baseline. Seams: 34,431 quads made at setup in about 6.4 s and saved in `index.res` (10.7 MB).
 
+**The walk check's baseline after TD-31 PR 4 (levels, 2026-12-04)**: re-recorded on main 93f82bee plus PR 4 (both paths): FALL 0, HIDDEN 0, GRADE 102 / 102, HOLE 20,194 / 438, LEVEL 0 (Andersa's lanes read their own road piece, not the footway under the viaduct), SAG 31,084 / 1,381, CROSS 0, PROBE 0 (the W-Z probe, moved 6.25 m inside the mouth so its walks end at the headwall, walks the lid now), PATHS 0, NAN 0. New: the ground footways over a portal lid are walked at their carried heights (no step the ground does not take; a walker on the W-Z's lid where the car drives). Lids: 2,230 quads at 14 mouths, kept with the seams in `index.res`.
+
 **Parked rows thinned in the pinches (city objects plan item 4, step 8b, 2026-11-15)**: `tools/parked_thin.py`
 is a pass on main's centrum.json (TD-25: stamp `parked_thin: 1`, a second run changes nothing; the last
 pass of bake_osm, after object_types; listed in `tools/check_post_passes.py`). On the lane graph's

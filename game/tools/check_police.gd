@@ -216,7 +216,7 @@ class FakeMap extends Node3D:
 		return 6.0 if hide_at != Vector2.INF and Vector2(x, z).distance_to(hide_at) < 30.0 else 0.0
 	func terrain_height(_x: float, _z: float) -> float:
 		return 0.0
-	func deck_height(_g: int, _x: float, _z: float) -> float:
+	func deck_height(_g: int, _x: float, _z: float, _lanes := false) -> float:
 		return 0.0
 	func tunnel_height(_t: int, _x: float, _z: float) -> float:
 		return 0.0

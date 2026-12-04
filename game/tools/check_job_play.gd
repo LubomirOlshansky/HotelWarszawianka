@@ -107,7 +107,7 @@ class CityMap extends Fakes.FlatMap:
 		return 3.0 + 0.0007 * x - 0.0003 * z
 	func ground_height(x: float, z: float) -> float:
 		return 2.0 + 0.001 * x + 0.0005 * z
-	func deck_height(g: int, x: float, z: float) -> float:
+	func deck_height(g: int, x: float, z: float, _lanes := false) -> float:
 		return terrain_height(x, z) if g < 0 else 9.0 + 0.0002 * x + 0.0001 * z
 	func tunnel_height(_t: int, x: float, z: float) -> float:
 		return -4.0 + 0.0011 * x - 0.0007 * z
