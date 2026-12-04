@@ -242,6 +242,21 @@ func _chairs() -> void:
 	w.free()
 	b.free()
 	_drop(SCRATCH)
+	# An old save (the version-1 fixture: no [keep] chair_*, no rev, a record kept by the old record()):
+	# it loads as before, the chair race starts from nothing, and the old record keeps its value.
+	_v1_fixture().save(SCRATCH)
+	var o := Wallet.new()
+	o.path = SCRATCH
+	o.load_save()
+	_expect(not o.keep.has("chair_rev") and not o.keep.has("chair_league"), "an old save has chair values: %s" % o.keep)
+	_expect(o.best_time("chair_gp_lap_tour_r1") < 0.0, "an old save has a chair record")
+	_expect(is_equal_approx(o.best_time("race_0"), 61.4), "the old record race_0 loaded as %s, want 61.4" % o.best_time("race_0"))
+	_expect(not o.record("race_0", 61.43) and is_equal_approx(o.best_time("race_0"), 61.4),
+			"61.43 (61.4 snapped) beat the old 61.4: %s" % o.best_time("race_0"))
+	_expect(o.record("race_0", 61.34) and is_equal_approx(o.best_time("race_0"), 61.3),
+			"61.34 did not replace the old 61.4 as 61.3: %s" % o.best_time("race_0"))
+	o.free()
+	_drop(SCRATCH)
 
 
 func _newer() -> void:
