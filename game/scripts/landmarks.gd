@@ -207,6 +207,15 @@ const INFO := {
 	"kino_muranow": ["Kino Muranów",
 			"Kino studyjne z 1951 roku. Przed nim fontanna z puttami.",
 			"An arthouse cinema since 1951. A fountain with putti in front."],
+	"kamienica_muranow": ["Kamienica Muranów",
+			"Biały dom przy Dzielnej 72 z łukami i zielonymi tarasami.",
+			"A white house at Dzielna 72 with rounded corners and roof gardens."],
+	"pasaz_muranow": ["Pasaż Muranów",
+			"Galeria przy alei Jana Pawła II z witrynami pod wysuniętym piętrem.",
+			"A gallery on Jana Pawła II with shops under a projecting floor."],
+	"plywalnia_foka": ["Pływalnia Foka",
+			"Pływalnia przy Esperanto 5 z łukowym dachem i świetlikami.",
+			"A blue swimming hall at Esperanto 5 with a curved roof and skylights."],
 	"intraco": ["Intraco",
 			"Wieżowiec biurowy z 1975 roku przy Stawki 2, w ciemnozielonym szkle.",
 			"A 1975 office tower at Stawki 2, wrapped in dark teal mirror glass."],
@@ -833,6 +842,15 @@ const INFO := {
 	"norway_house": ["Norway House",
 			"Kamienny biurowiec z zielonym przeszkleniem przy Lwowskiej.",
 			"A stone office building with green glazing on Lwowska."],
+	"impan": ["Instytut Matematyczny PAN",
+			"Dawna szkoła przy Śniadeckich z niebieskim dachem.",
+			"A former school on Śniadeckich with a blue mansard."],
+	"wydzial_pedagogiczny": ["Wydział Pedagogiczny UW",
+			"Gmach przy Mokotowskiej o dwóch szerszych skrzydłach.",
+			"The Mokotowska faculty has two projecting end wings."],
+	"biblioteka_publiczna_sc": ["Biblioteka Publiczna na Koszykowej",
+			"Kamienny front osłania dwie czytelnie pod szklanymi dachami.",
+			"The stone front hides two glass-roofed reading courts."],
 	"bfg": ["Bankowy Fundusz Gwarancyjny",
 			"Kamienny biurowiec ze szklanym sklepieniem przy Skorupki 4.",
 			"A stone office with a glazed barrel roof at Skorupki 4."],
@@ -1313,6 +1331,15 @@ const INFO := {
 	"karowa18a": ["Karowa 18a",
 			"1978: blok-rzeźba na zakręcie Karowej, kolumny skrzyń przesunięte o piętro.",
 			"1978: a block like a sculpture on Karowa's bend, columns of boxes a storey apart."],
+	"neofilologii": ["Dom Kupców",
+			"Dawna Neofilologia UW pod rzędami lukarn przy Oboźnej.",
+			"Former modern languages faculty under the dormers on Oboźna."],
+	"socjologii": ["Wydział Socjologii",
+			"Pięć osi okien od Karowej i dziedziniec między skrzydłami.",
+			"Five window bays on Karowa and a court between the wings."],
+	"centrum_informatyczne_uw": ["Gmach Pokuratorski",
+			"Dawne Centrum Informatyczne UW w klasycystycznym gmachu.",
+			"The former UW computing centre in a neoclassical pavilion."],
 	"pth_higieniczne": ["Polskie Towarzystwo Higieniczne",
 			"Kolumny i czerwony dach na zakręcie Karowej.",
 			"Columns and a red roof that follow the bend in Karowa."],
@@ -1885,6 +1912,9 @@ func _find_sites() -> void:
 	_find_inflancka_pools()
 	# Kino Muranów (F's photos, 2026-11-07): the cinema pavilion, its terrace, the arch, the fountain.
 	_find_kino_muranow()
+	_find_kamienica_muranow()
+	_find_pasaz_muranow()
+	_find_plywalnia_foka()
 	_find_intraco()
 	_find_intraco_prime()
 	# R5 of docs/design/start-area-real.md: the Cepelia pavilion and Zodiak.
@@ -2000,6 +2030,7 @@ func _find_sites() -> void:
 	_find_mlotek()
 	_find_kozia9()
 	_find_karowa18a()
+	_find_socjologii()
 	_find_pth_higieniczne()
 	# Smolna 38 (F's photos, 2026-11-08): the tenement with the club gate.
 	_find_smolna38()
@@ -2016,6 +2047,7 @@ func _find_sites() -> void:
 	_find_churches()
 	# The University Library (2026-10-31): a model instead of a skin.
 	_find_buw()
+	_find_uw_teaching_buildings()
 	# The Copernicus Science Centre and its planetarium (2026-11-01): a model instead of a skin.
 	_find_kopernik()
 	_find_krakowskie()
@@ -2188,6 +2220,7 @@ func _find_sites() -> void:
 	# Row 44 has cards. Its site indices must still match the picking IDs.
 	_find_okrzei44()
 	_find_south_centre_offices()
+	_find_south_centre_institutions()
 	_find_skorupki_and_zurawia()
 	_find_nobu_and_sww()
 	_find_ibis_hotels()
@@ -2627,6 +2660,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_stratos(s)
 			"norway_house":
 				_build_norway_house(s)
+			"impan":
+				_build_impan(s)
+			"wydzial_pedagogiczny":
+				_build_wydzial_pedagogiczny(s)
+			"biblioteka_publiczna_sc":
+				_build_biblioteka_publiczna_sc(s)
 			"bfg":
 				_build_bfg(s)
 			"dsp":
@@ -2831,6 +2870,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_uw_skarpa(s)
 			"uw_straz":
 				_build_uw_straz(s)
+			"neofilologii":
+				_build_neofilologii(s)
+			"socjologii":
+				_build_socjologii(s)
+			"centrum_informatyczne_uw":
+				_build_centrum_informatyczne_uw(s)
 			"uw_kampus":
 				_id = 0  # the campus furniture: no card, not on the picking grid
 				_build_uw_kampus(s)
@@ -2936,6 +2981,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_inflancka_pools(s)
 			"kino_muranow":
 				_build_kino_muranow(s)
+			"kamienica_muranow":
+				_build_kamienica_muranow(s)
+			"pasaz_muranow":
+				_build_pasaz_muranow(s)
+			"plywalnia_foka":
+				_build_plywalnia_foka(s)
 			"intraco":
 				_build_intraco(s)
 			"intraco_prime":

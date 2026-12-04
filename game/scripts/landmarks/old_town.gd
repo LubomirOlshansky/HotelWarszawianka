@@ -3426,6 +3426,219 @@ func _build_kazimierzowski_garden() -> void:
 			hg + 0.15, hg + 0.45, olive.darkened(0.1), olive, M_STONE, M_STONE)  # the trail
 
 
+# --- UW teaching buildings, Oboźna and the north campus lane -------------------------------
+
+const NEOFILOLOGII_WALL := Color("#dad4c5")
+const NEOFILOLOGII_TILE := Color("#ba694e")
+const NEOFILOLOGII_ACCENT := Color("#8d8272")
+const NEOFILOLOGII_FRAME := Color("#f7f7ef")
+const NEOFILOLOGII_GLASS := Color("#73848a")
+const NEOFILOLOGII_DORMER := Color("#747b6d")
+const CIUW_WALL := Color("#e2dac9")
+const CIUW_BASE := Color("#a28a6d")
+const CIUW_TILE := Color("#b86a50")
+const CIUW_FRAME := Color("#fffff6")
+const CIUW_GLASS := Color("#697c86")
+
+
+func _find_uw_teaching_buildings() -> void:
+	var neofilologii := _landmark("Wydział Neofilologii")
+	if neofilologii.size() >= 3:
+		_add_site("neofilologii", [neofilologii])
+	var ciuw := _landmark("Dawne Centrum Informatyczne UW")
+	if ciuw.size() >= 3:
+		_add_site("centrum_informatyczne_uw", [ciuw])
+
+
+## Dom Kupców has a continuous ridge and two changes of depth in its Oboźna wall.
+func _build_neofilologii(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(Vector2(-327.9, -564.9), Vector2(-271.5, -591.9))
+	var walls := _lpoly([[0.0, 0.0], [62.5, 0.0], [62.5, 10.2], [46.7, 10.2],
+			[46.7, 12.5], [17.9, 12.35], [17.9, 11.8], [0.0, 11.8]])
+	var eaves := _inset_ring(walls, -0.22)
+	var ridge := _lpoly([[5.9, 5.64], [57.2, 5.64], [57.2, 5.94], [44.4, 5.94],
+			[44.2, 6.08], [20.9, 6.08], [20.75, 5.94], [5.9, 5.94]])
+	var eave_y := _g + 11.8
+	var ridge_y := _g + 17.9
+	_prism(walls, _g - 1.0, eave_y, NEOFILOLOGII_WALL, Color.TRANSPARENT)
+	_slope(walls, eaves, eave_y, ridge, ridge_y, NEOFILOLOGII_TILE)
+	_cap(ridge, ridge_y, NEOFILOLOGII_TILE)
+	_collide(walls)
+	_neofilologii_attic(walls, eave_y, ridge_y)
+	_neofilologii_fronts(walls)
+
+
+func _neofilologii_attic(walls: PackedVector2Array, eave: float, ridge: float) -> void:
+	kit_night("public_dark", 17.9)
+	var groups := [Vector4(2.2, 17.1, 11.8, 5), Vector4(18.9, 45.9, 12.42, 7),
+		Vector4(47.6, 61.2, 10.2, 4)]
+	for group: Vector4 in groups:
+		var front := group.z - 1.53
+		for u: float in _spread(group.x, group.y, int(group.w)):
+			_lbox(u, front, 0.62, 0.62, eave + 0.72, eave + 2.92, NEOFILOLOGII_DORMER)
+			_hip(u, front, 0.68, 0.68, eave + 2.92, 0.29, NEOFILOLOGII_DORMER)
+			kit_face(front + 0.62)
+			kit_casement(u, eave + 1.93, 0.86, 0.38, NEOFILOLOGII_FRAME,
+					NEOFILOLOGII_GLASS, Bars.MULLION, false)
+			_lbox(u, 1.63, 0.61, 0.64, eave + 0.82, eave + 3.03, NEOFILOLOGII_DORMER)
+			_hip(u, 1.63, 0.66, 0.69, eave + 3.03, 0.28, NEOFILOLOGII_DORMER)
+	for u: float in [11.0, 23.2, 39.7, 54.0]:
+		kit_chimney(u, 5.94, ridge - 0.63, 1.32, NEOFILOLOGII_WALL, 0.82)
+	kit_front(walls[1], walls[0])
+	kit_night("public_dark", 17.9)
+	kit_face(-0.99)
+	for group: Vector4 in groups:
+		for u: float in _spread(group.x, group.y, int(group.w)):
+			kit_panes([62.5 - u], [eave + 2.01], 0.77, 0.83, NEOFILOLOGII_GLASS)
+
+
+func _neofilologii_fronts(walls: PackedVector2Array) -> void:
+	kit_front(walls[1], walls[0])
+	kit_night("public_dark", 11.8)
+	var rear := _spread(1.0, 61.5, 18)
+	kit_panes(rear, [_g + 5.49, _g + 8.82], 1.22, 1.38, NEOFILOLOGII_GLASS)
+	for i in rear.size():
+		kit_panes([rear[i]], [_g + 3.08], 1.22, 1.38, NEOFILOLOGII_GLASS, 0.05, i in [3, 11, 16])
+	for edge: int in [1, 7]:
+		var a := walls[edge]
+		var b := walls[(edge + 1) % walls.size()]
+		var width := kit_front_out(a, b, _out(walls, a, b))
+		kit_night("public_dark", 11.8)
+		var ends := kit_rhythm(0.4, width - 0.4, [-1, 1, 1, -1.25])
+		kit_casements(ends, [_g + 3.18, _g + 6.0, _g + 9.06], 1.47, 0.55,
+				NEOFILOLOGII_FRAME, NEOFILOLOGII_GLASS, Bars.TEE)
+	var rhythms := [[1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1]]
+	for run in 3:
+		var edge: int = [6, 4, 2][run]
+		var a := walls[edge]
+		var b := walls[edge + 1]
+		var width := kit_front_out(a, b, _out(walls, a, b))
+		kit_night("public_dark", 11.8)
+		var cols := kit_rhythm(0.48, width - 0.48, rhythms[run])
+		for bay in cols.size():
+			var u := cols[bay]
+			kit_tenement_window(u, _g + 5.50, 2.12, 0.66, NEOFILOLOGII_FRAME,
+					NEOFILOLOGII_ACCENT.lightened(0.28), Head.LINTEL, NEOFILOLOGII_GLASS, Bars.TEE)
+			kit_casement(u, _g + 9.10, 1.35, 0.55, NEOFILOLOGII_FRAME, NEOFILOLOGII_GLASS, Bars.MULLION)
+			if run == 1 and bay == 2:
+				kit_gateway(u, _g + 1.50, 3.10, 0.96, NEOFILOLOGII_ACCENT, false)
+				kit_balcony_run(u - 1.34, u + 1.34, _g + 5.25, Rail.SCREEN,
+						Color("#4f4b45"), NEOFILOLOGII_ACCENT, 0.78)
+			else:
+				var datum := _g
+				# Only a few ground rooms in the twilight reference are occupied.
+				# Rate the other sashes as upper panes under public_dark, at the same sill.
+				if bay != [3, 5, 1][run]:
+					_g -= 2.0
+				kit_casement(u, datum + 3.15, 1.44, 0.57, NEOFILOLOGII_FRAME, NEOFILOLOGII_GLASS, Bars.TEE)
+				_g = datum
+		for y: float in [_g + 2.77, _g + 5.00, _g + 8.63]:
+			kit_ledge(0.08, width - 0.08, y, 0.16, NEOFILOLOGII_ACCENT.lightened(0.24))
+		for y: float in [_g + 3.06, _g + 4.84]:
+			if run == 1:
+				kit_shade(0.08, cols[2] - 1.32, y, 0.07, NEOFILOLOGII_WALL)
+				kit_shade(cols[2] + 1.32, width - 0.08, y, 0.07, NEOFILOLOGII_WALL)
+			else:
+				kit_shade(0.08, width - 0.08, y, 0.07, NEOFILOLOGII_WALL)
+		kit_shade(0.08, width - 0.08, _g + 11.71, 0.28, NEOFILOLOGII_WALL)
+
+
+## Gmach Pokuratorski: a long hip, a raised stone base and a projecting centre on the lane.
+func _build_centrum_informatyczne_uw(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(Vector2(-309.0, -809.7), Vector2(-291.9, -772.0))
+	var walls := _lpoly([[0.0, 0.0], [14.8, 0.0], [14.8, 1.32], [26.6, 1.32],
+			[26.6, 0.0], [41.45, 0.0], [41.45, -17.2], [0.0, -17.2]])
+	var eave := _g + 13.8
+	var ridge := _g + 19.8
+	for edge in walls.size():
+		var a := walls[edge]
+		var b := walls[(edge + 1) % walls.size()]
+		var normal := _out(walls, a, b)
+		if edge == 2:
+			kit_flood(FLOOD_CREAM)
+		_wall(a, b, _g - 0.8, _g + 4.55, normal, CIUW_BASE)
+		_wall(a, b, _g + 4.55, eave, normal, CIUW_WALL)
+		_flood = false
+	_hip(20.725, -8.6, 21.0, 8.85, eave, ridge - eave, CIUW_TILE)
+	for chimney: Vector3 in [Vector3(8.9, -8.3, 1.7), Vector3(12.0, -7.5, 1.1),
+			Vector3(14.7, -9.6, 0.85), Vector3(28.0, -7.9, 1.15),
+			Vector3(31.7, -8.45, 1.55), Vector3(33.0, -9.65, 0.9)]:
+		_lbox(chimney.x, chimney.y, 0.48, 0.38, ridge - 1.6, ridge + chimney.z,
+				CIUW_WALL, M_STONE, CIUW_WALL.darkened(0.32))
+	_collide(walls)
+	_pokuratorski_roof_glass(eave)
+	var centre := _w(20.7, 0.0)
+	kit_front(centre, centre + _b)
+	_gable(1.46, -3.8, 0.0, 6.0, eave, 2.45, CIUW_WALL, CIUW_TILE, false)
+	_pokuratorski_fronts(walls, eave)
+
+
+func _pokuratorski_fronts(walls: PackedVector2Array, eave: float) -> void:
+	for edge: int in [0, 2, 4, 5, 6, 7]:
+		var a := walls[edge]
+		var b := walls[(edge + 1) % walls.size()]
+		var width := kit_front_out(a, b, _out(walls, a, b))
+		kit_night("public_dark", 13.8)
+		if edge == 6:
+			kit_panes(_spread(0.7, width - 0.7, 13), [_g + 1.5, _g + 5.3, _g + 9.35],
+					1.31, 2.0, CIUW_GLASS, 0.05, false)
+			continue
+		if edge == 2:
+			var cols := kit_rhythm(0.45, width - 0.45, [1, 1.15, 1])
+			for i in cols.size():
+				kit_gateway(cols[i], _g + 0.40, 2.43 if i == 1 else 1.95,
+						0.92 if i == 1 else 0.74, CIUW_BASE, true)
+				for y: float in [_g + 5.26, _g + 9.32]:
+					kit_tenement_window(cols[i], y, 2.4, 0.69, CIUW_FRAME,
+							CIUW_BASE.lightened(0.32), Head.LINTEL, CIUW_GLASS, Bars.TEE)
+			var datum := _g
+			_g = datum + 0.40
+			kit_lobby(cols[1] - 0.79, cols[1] + 0.79, 2.43, Color("#9e866e"))
+			_g = datum
+			kit_flood(FLOOD_CREAM)
+			kit_lesenes(0.12, width - 0.12, _g + 4.72, eave - 0.58, 4, CIUW_FRAME, 0.61)
+			kit_ledge(0.04, width - 0.04, _g + 4.43, 0.24, CIUW_WALL, 0.25)
+			kit_ledge(0.04, width - 0.04, eave - 0.56, 0.31, CIUW_WALL, 0.25)
+			_flood = false
+			continue
+		var rhythm := [1, 1, 1, 1, 1] if edge in [0, 4] else [-0.46, 1, 1, 1, 1, -0.46]
+		var cols := kit_rhythm(0.52, width - 0.52, rhythm)
+		var datum := _g
+		# The porter has the lit opening. Keep basement storage glazing off its schedule.
+		_g -= 3.1
+		kit_casements(cols, [datum + 1.53], 1.77, 0.66, CIUW_FRAME, CIUW_GLASS, Bars.MULLION)
+		_g = datum
+		kit_casements(cols, [_g + 5.28, _g + 9.35], 2.39, 0.67, CIUW_FRAME, CIUW_GLASS, Bars.TEE)
+		kit_ledge(0.06, width - 0.06, _g + 4.43, 0.22, CIUW_BASE.lightened(0.29), 0.13)
+		kit_shade(0.06, width - 0.06, eave - 0.24, 0.28, CIUW_WALL)
+
+
+## Roof lights sit flush with the long planes of the signed hip.
+func _pokuratorski_roof_glass(eave: float) -> void:
+	# The hip ends at a 0.30 m wide ridge, so the slope travels 8.70 m.
+	const SLOPE := 6.0 / 8.7
+	var groups := [Vector3(6.10, -1.92, 2), Vector3(9.3, -1.92, 3), Vector3(12.6, -1.92, 2),
+		Vector3(28.5, -1.92, 2), Vector3(32.0, -1.92, 3), Vector3(35.3, -1.92, 2),
+		Vector3(18.0, -5.05, 2), Vector3(23.3, -5.05, 2), Vector3(26.8, -13.2, 4)]
+	for group: Vector3 in groups:
+		var rear := group.y < -8.6
+		var normal := (Vector3.UP + Vector3(_b.x, 0, _b.y) * (-SLOPE if rear else SLOPE)).normalized()
+		for pane in int(group.z):
+			var u := group.x + (float(pane) - (group.z - 1.0) * 0.5) * 0.65
+			var corners := PackedVector3Array()
+			for offset: Vector2 in [Vector2(-0.29, -0.61), Vector2(0.29, -0.61),
+					Vector2(0.29, 0.61), Vector2(-0.29, 0.61)]:
+				var v := group.y + offset.y
+				var at := _w(u + offset.x, v)
+				var inset := v + 17.45 if rear else 0.25 - v
+				corners.append(Vector3(at.x, eave + 0.055 + inset * SLOPE, at.y))
+			_quad(corners[0], corners[1], corners[2], corners[3], normal, Color("#53616b"))
+
+
 # --- Auditorium Maximum (docs/landmarks/specs/auditorium_maximum.md) ------------------------------
 
 const AUDIMAX_FRONT_WEST := Vector2(-376.4, -755.1)
