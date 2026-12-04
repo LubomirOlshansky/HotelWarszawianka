@@ -57,6 +57,8 @@ const BUDGET := {
 		"krongold": 2850,
 		"przezdziecki": 1500,
 		"bibl_krasinskich": 1200,
+		"bbn": 600,
+		"pth_higieniczne": 2550,
 		"rez_symfonia": 2900,
 		"symfonia": 1300,
 		"stacja_dializ": 1450,
@@ -216,6 +218,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or name in ["Gmach Architektury", "Gmach Inżynierii Środowiska"] or architecture_garden \
 				or name in ["Narodowe Centrum Sportu", "Warszawa Wschodnia (podmiejski)"] \
 				or name in ["Rezydencja Symfonia", "Symfonia", "Stacja Dializ"] \
+				or name in ["Biuro Bezpieczeństwa Narodowego", "Polskie Towarzystwo Higieniczne"] \
+				or c.distance_to(Vector2(-380.54, -928.13)) < 0.25 \
 				or name in ["Pracownia Sztuk Plastycznych", "Urząd Stanu Cywilnego Warszawa Praga-Północ", "Desa Unicum"] \
 				or (name == Landmarks.RPO_NAME and c.distance_to(Landmarks.RPO_AT) < 2.0) \
 				or name in ["Vizja Park", "Intraco Prime", "Rezydencja Foksal", "Restaura Górskiego"] \
@@ -236,6 +240,10 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or c.distance_to(Vector2(-3043.17, -1819.11)) < 0.25 \
 				or (bld.get("u") == "metro_vent" and c.distance_to(Vector2(-1097.28, 1483.81)) < 1.0) \
 				or name in ["Koleje Mazowieckie", "Stacja elektroenergetyczna 110/15 kV „RPZ Warszawa Stadion”"] \
+				or c.distance_to(Vector2(-362.27, -1099.72)) < 0.25 \
+				or c.distance_to(Vector2(-392.17, -1049.55)) < 0.25 \
+				or c.distance_to(Vector2(-417.50, -992.78)) < 0.25 \
+				or c.distance_to(Vector2(-427.88, -923.75)) < 0.25 \
 				or name == "Zarząd Dróg Miejskich" \
 				or (str(bld.get("kind", "")) == "outbuilding" and Rect2(-735, -610, 25, 15).has_point(c))
 		if want_drop:
@@ -246,6 +254,16 @@ func _check_zones(marks, data: Dictionary) -> void:
 			kept += 1
 			if not marks.keeps_building(bld):
 				problems.append("%s at %s is dropped, but stands outside the landmarks" % [name if name != "" else str(bld.get("kind", "")), c.round()])
+	# Karowa: both named LoD2 roofs go, and 31A's OSM part is checked above.
+	for at: Vector2 in [Vector2(-355.49, -1060.57), Vector2(-407.46, -939.71)]:
+		if not marks.replaces(at):
+			problems.append("Karowa: the landmark LoD2 run at %s would stay" % at)
+	for at: Vector2 in [Vector2(-359.72, -1101.39), Vector2(-392.28, -1049.48),
+			Vector2(-415.75, -992.10), Vector2(-426.47, -898.74)]:
+		if marks.replaces(at):
+			problems.append("Karowa: the neighbouring LoD2 run at %s would be dropped" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b764"):
+		problems.append("bbn: the replaced photo front is still a site")
 	# The museum's LoD2 model is one run round its courtyards: its box's centre is in one.
 	if not marks.replaces(Vector2(47.5, 237.5)):
 		problems.append("muzeum: a model centred in its east courtyard (the LoD2 run) would stay")
@@ -1037,7 +1055,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_stratos(s)
 		"norway_house":
 			marks._build_norway_house(s)
-		"rpo", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski":
+		"rpo", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski", "bbn", "pth_higieniczne":
 			marks.build(rec, Rect2(), key)
 		"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki", "boduen", "rostkowski", "krongold", "urzad_telekom", "cst", "pasaz_saski", "saski_park", "grzybowska_park", "min_nauki", "kiersnowska":
 			marks.build(rec, Rect2(), key)

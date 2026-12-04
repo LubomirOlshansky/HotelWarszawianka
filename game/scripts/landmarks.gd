@@ -401,6 +401,9 @@ const INFO := {
 	"prezydencki": ["Pałac Prezydencki",
 			"Przed nim książę Józef Poniatowski na koniu i cztery kamienne lwy.",
 			"Prince Józef Poniatowski on horseback and four stone lions before it."],
+	"bbn": ["Biuro Bezpieczeństwa Narodowego",
+			"Zielonoszary gmach pod ogrodem Pałacu Prezydenckiego.",
+			"The green-grey building below the Presidential Palace garden."],
 	"sw_krzyz": ["Kościół Świętego Krzyża",
 			"W filarze kościoła spoczywa serce Chopina.",
 			"Chopin's heart rests in one of its pillars."],
@@ -1193,6 +1196,9 @@ const INFO := {
 	"karowa18a": ["Karowa 18a",
 			"1978: blok-rzeźba na zakręcie Karowej, kolumny skrzyń przesunięte o piętro.",
 			"1978: a block like a sculpture on Karowa's bend, columns of boxes a storey apart."],
+	"pth_higieniczne": ["Polskie Towarzystwo Higieniczne",
+			"Kolumny i czerwony dach na zakręcie Karowej.",
+			"Columns and a red roof that follow the bend in Karowa."],
 	"sheraton": ["Szeraton Grand",
 			"Hotel przy placu Trzech Krzyży: pasy na fasadzie, wieża na rogu.",
 			"A hotel on Plac Trzech Krzyży: banded fronts, a drum on the corner."],
@@ -1822,6 +1828,7 @@ func _find_sites() -> void:
 	_find_mirowska()
 	_find_gwardii()
 	_find_prezydencki()
+	_find_bbn()
 	# St Alexander's church (2026-11-01): a model instead of a skin.
 	_find_aleksander()
 	# The Barbican (2026-11-02): a model instead of a skin.
@@ -1866,6 +1873,7 @@ func _find_sites() -> void:
 	_find_mlotek()
 	_find_kozia9()
 	_find_karowa18a()
+	_find_pth_higieniczne()
 	# Smolna 38 (F's photos, 2026-11-08): the tenement with the club gate.
 	_find_smolna38()
 	# Nowogrodzka 31 and its rooftop billboard (F's four photos, 2026-11-07).
@@ -2317,6 +2325,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_gwardii(s)
 			"prezydencki":
 				_build_prezydencki(s)
+			"bbn":
+				_build_bbn(s)
 			"aleksander":
 				_build_aleksander(s)
 			"barbakan":
@@ -2905,6 +2915,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_cparking(s)
 			"karowa18a":
 				_build_karowa18a(s)
+			"pth_higieniczne":
+				_build_pth_higieniczne(s)
 			"smolna38":
 				_build_smolna38(s)
 			"jerozolimskie57":
