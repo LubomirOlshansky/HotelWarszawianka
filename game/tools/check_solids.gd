@@ -128,6 +128,9 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-04 (rows 71-72: -213): the NSA walls replace LoD2 and street-block collision in (-2, 0).
 ## TVP and the row 72 sites lie outside the six sampled sectors. Both city paths agree on a fresh
 ## bake: 47631 → 47418 after #1313; rebased onto main's 47310 after #1321/#1327 as 47310 - 213 = 47097.
+## 2026-12-04 (rows 77-79: +0): the Długa and Ogrodowa models, WSA, Hoserów,
+## Warsaw Corporate Centre and the campus models change collision outside these six sectors.
+## A fresh merged bake measured main's 47097 on both city paths.
 const TOTAL := 47097
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face

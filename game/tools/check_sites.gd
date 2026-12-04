@@ -55,7 +55,9 @@ const BUDGET := {
 		"boduen": 2400,
 		"rostkowski": 3000,
 		"krongold": 2850,
-		"wsa": 1550, "hoserow": 1450, "wcc": 2100,
+		"wsa": 1550,
+		"hoserow": 1450,
+		"wcc": 2100,
 		"pw_elektrotechniki": 2400,
 		"pw_fizyki": 2800,
 		"nowa_kreslarnia": 2550,
@@ -432,7 +434,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 		Vector2(-1215.30, 695.55): "wcc", Vector2(-1212.22, 696.13): "wcc",
 	}
 	for at: Vector2 in row78_centres:
-		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != row78_centres[at]:
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) \
+				or _host_at(marks, at, {}).get("key") != row78_centres[at]:
 			problems.append("%s: its LoD2 run or OSM shell at %s would stay" % [row78_centres[at], at])
 	# Keep the tenement behind Hoserów, the Pankiewicza south range and WCC's lower neighbours.
 	for at: Vector2 in [Vector2(-1040.2, 600.25), Vector2(-1058.9, 641.7),
@@ -918,7 +921,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 		Vector2(-2654.31, -429.58), Vector2(-2634.52, -439.76), Vector2(-2674.27, -369.95),
 	]:
 		if marks.replaces(at):
-			problems.append("row 77: the neighbouring LoD2 run at %s would be dropped" % at)
+			problems.append("Row 77: the neighbouring LoD2 run at %s would be dropped" % at)
 	if dropped < 3 or kept < 3:
 		problems.append("the zone test found %d buildings to drop and %d to keep (map changed?)" % [dropped, kept])
 	print("check_sites: zones: %d buildings dropped under the sites, %d neighbours kept" % [dropped, kept])
@@ -1214,13 +1217,13 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_stratos(s)
 		"norway_house":
 			marks._build_norway_house(s)
-		"rpo", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski", \
+		"rpo", "radziwillowa", "sad_rejonowy_ogrodowa", \
+				"nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski", \
 				"ambasada_wloch", "brain_embassy", "dom_technika", \
 				"nowa_dziekanka", "dziekanka", "departament_mecenatu", \
 				"bialy_palacyk", "rezydencja_orlowicza":
 			marks.build(rec, Rect2(), key)
-		"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki", "boduen", "rostkowski", "krongold", "urzad_telekom", "cst", "pasaz_saski", "saski_park", "grzybowska_park", "min_nauki", "kiersnowska", "pw_elektroniki", "itb", "stolowka_pw":
-		"rpo", "radziwillowa", "sad_rejonowy_ogrodowa", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski":
+		"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki", "boduen", "rostkowski", "krongold", "urzad_telekom", "cst", "pasaz_saski", "saski_park", "grzybowska_park", "min_nauki", "kiersnowska", "pw_elektroniki", "itb", "stolowka_pw", \
 				"pw_elektrotechniki", "pw_fizyki", "nowa_kreslarnia":
 			marks.build(rec, Rect2(), key)
 		"krakowiacy":
