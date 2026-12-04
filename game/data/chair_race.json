@@ -269,7 +269,7 @@
 	],
 	"leagues": {
 		"gentle": {"corner": 0.0, "rhythm": -0.03, "react": 0.3, "lag": 0.05, "mistake_x": 1.3, "hold": ["brajan"], "bots": {"olek": {"corner": 0.025}, "bozena": {"corner": -0.09}, "brajan": {"corner": -0.13}, "marek": {"corner": -0.1, "rhythm": -0.15}}},
-		"staz": {"corner": -0.035, "rhythm": 0.0, "react": 0.2, "lag": 0.03, "hold": ["brajan"], "bots": {"olek": {"corner": -0.02}, "aga": {"corner": 0.03}, "marek": {"corner": 0.03}}},
+		"staz": {"corner": -0.035, "rhythm": 0.0, "react": 0.2, "lag": 0.03, "hold": ["brajan"], "bots": {"olek": {"corner": -0.02}, "aga": {"corner": 0.03, "rhythm": 0.12}, "marek": {"corner": 0.03}}},
 		"etat": {"bots": {"aga": {"rhythm": 0.12}}},
 		"zarzad": {"corner": 0.34, "rhythm": 0.45, "mistake_x": 1.0, "lag": -0.02, "bots": {"brajan": {"corner": -0.36, "rhythm": -0.45}, "marek": {"corner": -0.12}, "bozena": {"corner": -0.06}}}
 	},

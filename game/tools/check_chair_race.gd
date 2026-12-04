@@ -94,12 +94,13 @@ const Kit := preload("res://scripts/pixel_kit.gd")
 ## The held races (seed|league, the decent script on chair 0, run to the end): the md5 of digest(). OFF with
 ## items and hazards off, ON with them on. Re-recorded on purpose for track rev 2 (pass 3, 2026-12-03: the
 ## tour became Layout A, the desk chicane of Astra's track critique; every race on the tour moved with
-## its path, pads, trays, hazards and bot lines). History: rev 1's were 2a's ETAT race off
+## its path, pads, trays, hazards and bot lines; then the tour's `mistake_k` 0.7 and ETAT's and STAŻ's Aga
+## `rhythm` +0.12, which move the ETAT race too). History: rev 1's were 2a's ETAT race off
 ## fe2a0c5aec5471781fb7e2d11da5122f and 2b's on 2f6f3d41387bb6ebf826265c843fc32c (7|etat),
 ## 00446b48266d6cddaa2721f390280344 (21|gentle), f966791d59c4cb0555b751607e7a38cf (404|zarzad). A view
 ## change must not move them; change them only with a change to the sim or its data, and say why here.
-const DIGEST_2A := {"7|etat": ""}
-const DIGEST_2B := {"7|etat": "", "21|gentle": "", "404|zarzad": ""}
+const DIGEST_2A := {"7|etat": "a61b2053b593923fa4f9c8e2c82657f1"}
+const DIGEST_2B := {"7|etat": "7fb8b4ea94f745baa80ec60ce3a37fb4", "21|gentle": "3dab3161513d73456b6e1bc228a39754", "404|zarzad": "48e3e5b1bb96e7e411eba190951677a4"}
 ## B8 and B9 (13.2, as changed by critique-2 item 8 (a): 10 to 16 pickups, every chair a draw).
 const B8_SHIFT := 10.0
 const B8_LEAD2 := 55.0

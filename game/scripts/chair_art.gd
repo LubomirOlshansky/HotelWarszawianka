@@ -29,10 +29,10 @@ extends RefCounted
 ## `crowd` (where it sits in metres, its waist's height, its band, look and facing); chair_match.gd
 ## stamps each one live from fans.png (idle, cheer, clap, point, slump), so nothing baked hides under.
 ##
-## Cost (pass 2, 30 px a metre): drawn once a race (the bake's ms printed by chair_match.gd with
-## `--chairs-log`): a floor of 2280 x 1204 px on the tour (10.5 MiB RGBA8) plus the minimap's strip; the
-## sheets are about 10.5 MiB of RGBA8 textures together (riders 2120 x 804, the hour's sky 2400 x 240, the
-## rest small). Nothing a frame. The room's hand-placed px sizes are pass 1's, at OLD_Z, times `u()`.
+## Cost (pass 3, back to pass 1's 20 px a metre): drawn once a race (the bake's ms printed by
+## chair_match.gd with `--chairs-log`): a floor of 1520 x 837 px on the tour (4.9 MiB RGBA8) plus the
+## minimap's strip; the sheets are riders 1120 x 408, fans 440 x 264, the hour's sky 1600 x 160, props
+## 768 x 152 and small ones. Nothing a frame. The room's hand-placed px sizes are pass 1's, at OLD_Z, times `u()`.
 
 const Kit := preload("res://scripts/pixel_kit.gd")
 const Sim := preload("res://scripts/chair_sim.gd")
