@@ -1,6 +1,6 @@
 """Draws the office-chair race's sprite sheets (docs/design/chair-race.md 13.10, the look upgrade).
 
-Usage: python3 -I tools/chair_art_sheets.py [--out=game/art/chair_race] [--only=riders,fans,props,fx,sky]
+Usage: python3 -I tools/chair_art_sheets.py [--out=game/art/chair_race] [--only=riders,skins,icon,fans,props,fx,sky]
 
 Every sprite of the race that has a heading, a pose or a floor footprint is drawn here, by script, so
 the art is original (CC BY-NC project art) and the same on every run: a tiny ray caster renders models
@@ -11,6 +11,9 @@ outlines the silhouette. The skyline and the city below the glass are drawn in 2
 Writes PNG sheets and game/data/chair_art.json (each sprite's rect and pivot, read by chair_art.gd):
   riders.png   six riders x 5 drawn headings (W, SW, NW mirrored) x 4 kick poses, 56 x 68 cells, pivot
                the wheel hub (28, 52) (pass 3: back to pass 1's 20 px a metre, F 2026-12-03)
+  skins.png    PR 3b: the player's other chairs (chair_race.json `skins`: the kitchen stool, the meeting
+               mesh, the gaming chair, the 6,000 zł chair), riders.png's layout, a row each
+  quest_icons/chair.png  the QUESTS row's icon, the empty office chair (48 x 48)
   fans.png     four coworkers x 2 facings x 5 poses (idle, cheer, clap, point, slump), 44 x 66 cells
   props.png    the cubicle desks, printer, cooler, ficus, plants, stools, sofa, tables, espresso
                machine, fridge, meeting chairs, cake, in-tray, coffee spill, hazards and item icons
@@ -353,7 +356,72 @@ def chair_colours():
     return out
 
 
-def rider_model(look, pose, seat):
+def chair_parts(chair, seat, steel, chrome, rubber):
+    """The chair under a rider (PR 3b: the skins). `office` the race's own swivel chair; `stool` the
+    kitchen's wooden stool (no back, no arms); `mesh` the meeting room's grey mesh chair; `gaming` a black
+    racing seat with cyan bolsters and a winged headrest; `exec` the 6,000 zł chair, oxblood leather, a tall
+    tufted back and a gold base."""
+    seat_r = ramp(seat)
+    seat_d = ramp(mix(seat, INK, 0.35))
+    p = []
+    if chair == "stool":
+        wood = ramp(seat)
+        wood_d = ramp(mix(seat, INK, 0.3))
+        for k in range(4):
+            a = math.radians(45 + k * 90)
+            p.append(Cap((3.6 * math.cos(a), 3.6 * math.sin(a), 13.0), (7.0 * math.cos(a), 7.0 * math.sin(a), 0.8), 1.0, wood_d, 1))
+        for k in range(4):
+            a0 = math.radians(45 + k * 90)
+            a1 = math.radians(135 + k * 90)
+            p.append(Cap((5.6 * math.cos(a0), 5.6 * math.sin(a0), 5.5), (5.6 * math.cos(a1), 5.6 * math.sin(a1), 5.5), 0.6, steel, 1))
+        p.append(Ell((0.5, 0, 14.0), (7.6, 7.6, 1.8), wood, 2))
+        p.append(Ell((0.5, 0, 13.0), (7.2, 7.2, 1.0), wood_d, 2))
+        return p
+    base = ramp(K["GOLD"]) if chair == "exec" else steel
+    post = ramp(K["GOLD"]) if chair == "exec" else chrome
+    # The base: five legs, five castors, the gas post (bigger than life, so the star reads).
+    for k in range(5):
+        a = math.radians(36 + k * 72)
+        tip = (9.0 * math.cos(a), 9.0 * math.sin(a), 2.4)
+        p.append(Cap((0, 0, 3.6), tip, 1.25, base, 1))
+        p.append(Ell((tip[0], tip[1], 1.4), (1.9, 1.5, 1.5), rubber, 1))
+    p.append(Cap((0, 0, 3), (0, 0, 11.5), 1.4, post, 1))
+    # The seat and its rim.
+    p.append(Ell((0.5, 0, 13.8), (8.8, 8.4, 2.6), seat_r, 2))
+    p.append(Ell((0.5, 0, 12.6), (8.4, 8.0, 1.4), seat_d, 2))
+    p.append(Cap((-3, 0, 13), (-8.4, 0, 17), 1.2, steel, 1))
+    if chair == "mesh":
+        frame = ramp(hexc("#2a2e36"))
+        p.append(Ell((-9.0, 0, 27.0), (1.6, 7.6, 10.6), frame, 3))
+        p.append(Ell((-9.4, 0, 27.0), (1.4, 6.6, 9.4), seat_r, 3))
+        for z in (20.0, 24.0, 28.0, 32.0):
+            p.append(Cap((-9.0, -6.0, z), (-9.0, 6.0, z), 0.35, frame, 3))
+    elif chair == "gaming":
+        cyan = ramp(hexc("#27c4dc"))
+        p.append(Ell((-9.0, 0, 29.0), (2.6, 8.0, 13.0), seat_r, 3))
+        p.append(Ell((-9.4, 0, 41.0), (2.4, 5.2, 3.0), seat_r, 3))  # the headrest
+        for s in (-1, 1):
+            p.append(Ell((-8.0, s * 7.6, 27.0), (2.2, 1.6, 10.0), cyan, 3))  # the wings
+            p.append(Ell((1.0, s * 7.6, 15.0), (6.0, 1.6, 2.0), cyan, 2))  # the bolsters
+    elif chair == "exec":
+        gold = ramp(K["GOLD"])
+        p.append(Ell((-9.0, 0, 30.0), (3.0, 8.4, 14.0), seat_r, 3))
+        p.append(Ell((-9.8, 0, 30.0), (2.0, 7.8, 13.2), seat_d, 3))
+        for z in (24.0, 30.0, 36.0):
+            for y in (-3.5, 0.0, 3.5):
+                p.append(Ell((-6.2, y, z), (0.6, 0.6, 0.6), seat_d, 3))  # the tufts
+        p.append(Cap((-6.4, -8.0, 44.0), (-6.4, 8.0, 44.0), 0.5, gold, 3))
+    else:
+        p.append(Ell((-9.0, 0, 27.0), (2.4, 7.8, 11.0), seat_r, 3))
+        p.append(Ell((-9.8, 0, 27.0), (1.7, 7.2, 10.2), seat_d, 3))
+    arm = ramp(mix(seat, INK, 0.2)) if chair in ("gaming", "exec") else rubber
+    for s in (-1, 1):
+        p.append(Cap((-0.5, s * 8.4, 14), (-0.5, s * 8.4, 19), 0.9, steel, 4))
+        p.append(Cap((-3.5, s * 8.5, 19.6), (3.5, s * 8.5, 19.6), 1.3, arm, 4))
+    return p
+
+
+def rider_model(look, pose, seat, chair="office"):
     """A rider on a swivel chair facing +x (pass 2: a chibi head, a white shirt and a tie on everyone but
     the intern's hoodie, the arms on the armrests, a clear seat, back and five-star base). `pose` 0 rest
     (feet planted), 1 reach (heels out front), 2 pull (the plant dragged back under the seat), 3 tuck
@@ -379,23 +447,7 @@ def rider_model(look, pose, seat):
                 "marek": K["GOLD"]}[look])
     eye = (24, 20, 28, 255)
     brow = mix(hair[1], INK, 0.4)
-    p = []
-    # The base: five legs, five castors, the gas post (bigger than life, so the star reads).
-    for k in range(5):
-        a = math.radians(36 + k * 72)
-        tip = (9.0 * math.cos(a), 9.0 * math.sin(a), 2.4)
-        p.append(Cap((0, 0, 3.6), tip, 1.25, steel, 1))
-        p.append(Ell((tip[0], tip[1], 1.4), (1.9, 1.5, 1.5), rubber, 1))
-    p.append(Cap((0, 0, 3), (0, 0, 11.5), 1.4, chrome, 1))
-    # The seat, its rim and the back (taller, its colour the chair's).
-    p.append(Ell((0.5, 0, 13.8), (8.8, 8.4, 2.6), seat_r, 2))
-    p.append(Ell((0.5, 0, 12.6), (8.4, 8.0, 1.4), seat_d, 2))
-    p.append(Cap((-3, 0, 13), (-8.4, 0, 17), 1.2, steel, 1))
-    p.append(Ell((-9.0, 0, 27.0), (2.4, 7.8, 11.0), seat_r, 3))
-    p.append(Ell((-9.8, 0, 27.0), (1.7, 7.2, 10.2), seat_d, 3))
-    for s in (-1, 1):
-        p.append(Cap((-0.5, s * 8.4, 14), (-0.5, s * 8.4, 19), 0.9, steel, 4))
-        p.append(Cap((-3.5, s * 8.5, 19.6), (3.5, s * 8.5, 19.6), 1.3, rubber, 4))
+    p = chair_parts(chair, seat, steel, chrome, rubber)
     # The legs by pose: [knee, ankle] per side (y < 0 the left).
     legs = {
         0: [((7.5, -4.0, 18.5), (8.5, -4.4, 2.8)), ((7.5, 4.0, 18.5), (8.5, 4.4, 2.8))],
@@ -482,6 +534,46 @@ def riders(out, meta):
         print("chair_art_sheets: rider %s" % look)
     sh.save(os.path.join(out, "riders.png"))
     meta["riders"] = {"cell": [RW, RH], "pivot": list(R_PIVOT), "headings": HEADINGS, "drawn": DRAWN, "poses": POSES, "looks": LOOKS}
+
+
+def skin_list():
+    d = json.load(open(os.path.join(ROOT, "game", "data", "chair_race.json"), encoding="utf-8"))
+    sk = d.get("skins", {})
+    return [(k, hexc(str(sk[k].get("seat", "#e2e6ea")))) for k in sk.get("order", ["office"])[1:]]
+
+
+def skins(out, meta):
+    """PR 3b: skins.png, the player's other chairs (chair_race.json `skins`), one row each in riders.png's
+    layout (five drawn headings x four poses, 56 x 68 cells), the rider the player's own look."""
+    rows = skin_list()
+    sh = Sheet(RW * len(DRAWN) * POSES, RH * len(rows))
+    for ri, (sid, seat) in enumerate(rows):
+        for hi, h in enumerate(DRAWN):
+            for pose in range(POSES):
+                cell = render(rider_model("you", pose, seat, sid), RW, RH, R_PIVOT, h * math.pi / 4, scale=R_SCALE)
+                sh.blit((hi * POSES + pose) * RW, ri * RH, cell)
+        print("chair_art_sheets: skin %s" % sid)
+    sh.save(os.path.join(out, "skins.png"))
+    meta["skins"] = {"cell": [RW, RH], "rows": [r[0] for r in rows]}
+
+
+def quest_icon(out, meta):
+    """PR 3b: the QUESTS row's icon (game/art/quest_icons/chair.png, 256 x 256 as the others): the office
+    chair alone, empty, from the race's 3/4 view, drawn at 64 px and scaled 4x on the icons' dark ground;
+    no text, brand or person."""
+    seat = K["US"]
+    prims = chair_parts("office", seat, ramp(K["STEEL"]), ramp(K["CHROME"]), ramp((44, 48, 56, 255)))
+    cell = render(prims, 64, 64, (34, 52), 1 * math.pi / 4, scale=1.05)
+    ground = (28, 27, 38, 255)
+    px = [[ground] * 256 for _ in range(256)]
+    for y, row in enumerate(cell):
+        for x, c in enumerate(row):
+            if c[3] > 0:
+                for yy in range(4):
+                    for xx in range(4):
+                        px[y * 4 + yy][x * 4 + xx] = c[:3] + (255,)
+    write_png(os.path.join(ROOT, "game", "art", "quest_icons", "chair.png"), 256, 256, px)
+    print("chair_art_sheets: quest icon chair.png")
 
 
 # --- coworkers -----------------------------------------------------------------------------------
@@ -1420,7 +1512,7 @@ def main():
     meta_path = os.path.join(ROOT, "game", "data", "chair_art.json")
     meta = json.load(open(meta_path)) if os.path.exists(meta_path) else {}
     meta["view"] = {"sin_a": SIN_A, "exag": EXAG, "light": list(LIGHT)}
-    for name, fn in (("floors", floors), ("riders", riders), ("fans", fans), ("props", props), ("fx", fx), ("sky", sky)):
+    for name, fn in (("floors", floors), ("riders", riders), ("skins", skins), ("icon", quest_icon), ("fans", fans), ("props", props), ("fx", fx), ("sky", sky)):
         if only is None or name in only:
             fn(out, meta)
     with open(meta_path, "w") as f:

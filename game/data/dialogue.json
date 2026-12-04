@@ -8072,6 +8072,15 @@
     ["Lakiery, opony, silnik i nitro. W becie tanio.", "Paints, tyres, engine and nitro. Cheap in the beta.", {"only": "job_garage_about"}],
     ["Rajd Kraftowy · THE TAPCZAN", "The Craft Crawl · THE TAPCZAN", {"only": "job_crawl"}],
     ["Pub na Sienkiewicza 4, otwarty zawsze: zatrzymaj się przy złotym kółku i WEJDŹ. Piwko przy barze, beer pong z bywalcami o złotówki. Nocą stąd rusza Rajd Kraftowy: grupa dzwoni, ty wozisz.", "The pub on Sienkiewicza 4, always open: stop at the gold ring and GO IN. A pint at the bar, beer pong with the regulars for złoty. At night the Craft Crawl starts here: a group rings, you drive.", {"only": "job_crawl_about"}],
+    ["Wyścig krzeseł · Spire", "Chair race · the Spire", {"only": "job_chairs"}],
+    ["Open Space Grand Prix na 45. piętrze. Wejście służbowe od Łuckiej: zatrzymaj się przy złotym kółku i WEJDŹ. Za dnia trzy płatne wyścigi z biurem, po 21:00 okrążenia z duchem i medale.", "Open Space Grand Prix on floor 45. The staff door is off Łucka: stop at the gold ring and GO IN. By day three paid races against the office, after 9 pm laps against your ghost and medals.", {"only": "job_chairs_about"}],
+    ["LIGA", "LEAGUE", {"only": "f_league"}],
+    ["WYŚCIGI", "RACES", {"only": "f_races"}],
+    ["REKORDY", "RECORDS", {"only": "f_records"}],
+    ["MEDALE NOCĄ", "AFTER-HOURS MEDALS", {"only": "f_medals"}],
+    ["KRZESŁA", "CHAIRS", {"only": "f_skins"}],
+    ["%d · wygrane %d", "%d · won %d", {"only": "v_races"}],
+    ["okr. %s s · wyścig %s s", "lap %s s · race %s s", {"only": "v_records"}],
     ["Dzielnice", "Districts", {"only": "col_districts"}],
     ["Odkrywaj dzielnice, jeżdżąc po nich i robiąc zlecenia.", "Discover the districts by driving through them and doing jobs there.", {"only": "col_districts_about"}],
     ["Syrenki", "Syrenki", {"only": "col_syrenki"}],
@@ -8604,6 +8613,14 @@
     ["Budżet premiowy wyczerpany. Jeździsz dla chwały. I dla Jadzi.", "The bonus budget is spent. You race for glory. And for Jadzia.", {"only": "spent"}],
     ["Awans. Nowa wizytówka, ta sama pensja.", "A promotion. New business card, same salary.", {"only": "league"}],
     ["I jak, premia jest? To jutro też nic nie widziałem.", "Well, got a bonus? Then I saw nothing tomorrow either.", {"only": "bye_won"}],
-    ["Głowa do góry. W windzie i tak nikt nie patrzy w oczy.", "Chin up. Nobody makes eye contact in a lift anyway.", {"only": "bye_lost"}]
+    ["Głowa do góry. W windzie i tak nikt nie patrzy w oczy.", "Chin up. Nobody makes eye contact in a lift anyway.", {"only": "bye_lost"}],
+    ["Po 21:00 piętro puste. Ścigasz się z samym sobą. Ktoś przegra, ale bez urazy.", "After 9 pm the floor is empty. You race yourself. Someone loses, no hard feelings.", {"only": "night"}],
+    ["Nocą na 45. jesteś ty, pani Grażyna z mopem i duch twojego okrążenia. Pani Grażyna jest szybsza.", "At night floor 45 has you, Mrs Grażyna with her mop and the ghost of your lap. Mrs Grażyna is faster.", {"only": "night"}],
+    ["Światło zgaś. Ducha nie trzeba odprowadzać, sam trafi.", "Turn the light off. No need to see the ghost out, it knows the way.", {"only": "bye_night"}]
+  ],
+  "chair_invite": [
+    ["Dzięki za ponga. Rewanż u nas: 45. piętro Spire, wejście służbowe od Łuckiej. Krzesło się znajdzie.", "Thanks for the pong. Rematch on our turf: floor 45 of the Spire, the staff door off Łucka. We'll find you a chair."],
+    ["Mamy wolny slot w kalendarzu: wyścig krzeseł, 45. piętro Spire. Agenda: wygrać. Wejście służbowe od Łuckiej.", "We found a free slot in the calendar: a chair race, floor 45 of the Spire. Agenda: win. Staff door, off Łucka."],
+    ["Kasia z HR mówi, że krzesła są ubezpieczone. Nie wie, po co pytamy. Wejście służbowe Spire, od Łuckiej.", "Kasia from HR says the chairs are insured. She doesn't know why we asked. The Spire's staff door, off Łucka."]
   ]
 }

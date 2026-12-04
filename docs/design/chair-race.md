@@ -1444,6 +1444,55 @@ over a rival's bubble for a moment; the empty item card's dim box sits over the 
 window straight (lighter or smaller when empty?); the phone bench of passes 1 to 3; the lap-three fog,
 Reply All's envelope and the tow's cue as before.
 
+### 13.12 What 3b built (2026-12-04, "after hours"; PHONE-CHECK 15zzchairs3b)
+
+The last piece of PR 3 (13.3, 13.9's 3b line; critique-2 items 17 and 19).
+
+**The invite.** The door's map mark `chairs:door` now waits for the invite. The office crew is met
+where they already are: tapczan.gd's pong against the `office` rival sets `[keep] tapczan_office_played`
+(a save with one pong win also counts). From then on chair_race.gd's idle tick counts down a wait from
+pacing.json (`chairs.invite_after`, 20 to 40 s) and, when `_hushed()` is false and the HUD's offer pacer
+lets it, sends one COTAM note through `hud.show_note` (from „OPEN SPACE, 45. PIĘTRO”, a line of
+dialogue.json's `chair_invite`, the Spire and the staff door off Łucka named), sets `[keep] chair_invited`
+and the QUESTS NEW mark (`[intro] qnew_job_chairs`) and puts the mark up. A save that already raced
+(`chair_races` > 0) keeps the mark with no note. Critique-2 item 19 asks for the note with the pacing wait
+and the hush gate, not a card in a run, and that is what is built (docs/questions/2026-12-04-chair-invite.md).
+
+**The QUESTS row.** quest_book.gd's jobs tab gets `job_chairs` with the new chair icon
+(game/art/quest_icons/chair.png, drawn by tools/chair_art_sheets.py `icon`): the highest league opened,
+races and wins, the best race and lap records, the after-hours medals by league and the chairs found.
+`quest_entries()` puts the door on the quest map (`chairs_door`, the ring, gold).
+
+**After hours** (`after_hours` in chair_race.json). From 21:00 to 6:00 the floor is empty: Zenek's
+night lines, the lobby's RACE becomes AFTER HOURS (no fund, no slot, no bots, no items, no hazards, no
+PA), five laps alone. chair_sim.gd records chair 0 at 10 Hz (`ghost` opt, after the end test, so the
+race digests are unchanged to the bit); the best lap's samples are packed by chair_ghost.gd (format 1:
+a byte, then five bytes a sample, u16 u, u16 v at 1/256 m, u8 nose; at most 450 samples or 45 s) and
+kept as base64 in `[keep] chair_ghost_<track>_r<rev>` next to `[best] chair_ah_lap_<track>_r<rev>`. A
+ghost of another rev is never read (its key is never asked); a retune starts a new ghost and the old one
+stays in the save untouched. The tour's laps measure 916 to 1,121 bytes (1,224 to 1,496 characters),
+the replay is within 0.05 m of the lap. chair_match.gd draws the ghost as a pale rider at `pose_at(t)`,
+says the gap on each lap (DUCH +0,42 S) and shows the next medal's time. Medals per league
+(`medals`, bronze, silver, gold in s: STAŻ 22.6 / 21.2 / 20.5, ETAT 21.0 / 20.3 / 19.6, ZARZĄD 20.0 / 19.2 /
+18.5; the scripts alone: hold 22.4, clumsy 21.25, decent 20.2, ace 18.25) pay once a save per medal step
+(`medal_pay`: 0 zł + 5, 15 zł + 5, 30 zł + 10 respect) through wallet.gd `pay` with kind `chair_gp`;
+`[keep] chair_medal_<league>` 0 to 3. Medals are not keyed by rev (a medal won stays won).
+
+**The chairs** (`skins`). Four chairs beside the office one, in game/art/chair_race/skins.png (a row
+each, the riders' eight directions, drawn by tools/chair_art_sheets.py `skins`; riders.png unchanged to
+the byte): the bar stool (any bronze), the mesh chair (first ETAT win), the gaming chair (any gold), the
+executive leather (first ZARZĄD win). The lobby's CHAIR button opens the picker (locked chairs dark with
+how to open them, WYBRANE on the chosen one), saved as `[keep] chair_skin`. A chair changes only the
+player's sprite and the kick's pitch, never the sim. The lobby loads the sheets with `load()` itself.
+
+**Checks.** check_chair_race.gd AH (ghost codec, cap, replay error, digests with and without the
+recorder), SK (unlocks, rows, sheet), K's after-hours visit and the invite; check_save.gd's 3b case (the
+new keys, an old save, another rev's ghost kept unread); check_quest_book.gd's chairs row; verify steps
+`chairs-night` and `chairs-invite`.
+
+**Left after 3b:** the phone bench of the after-hours view (one more rider drawn); whether after hours
+should take RACE's place at night or sit beside it; medal times from players' laps, not the scripts'.
+
 ## 14. Open questions of the first spec (2026-11-30; the current list is 13.5)
 
 1. **Where the car stops at the Spire** is not measured (section 2). Default: the ring 25 m north of
