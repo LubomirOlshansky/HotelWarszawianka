@@ -512,6 +512,12 @@ const INFO := {
 	"uruski": ["Pałac Uruskich",
 			"Pałac z 1847 roku przy bramie uniwersytetu; dziś geografowie.",
 			"An 1847 palace beside the University's gate; geographers inside now."],
+	"tyszkiewicz_potocki": ["Pałac Tyszkiewiczów-Potockich",
+			"Czterej atlanci pod balkonem pałacu przy Krakowskim Przedmieściu 32.",
+			"Four atlantes hold up the balcony at Krakowskie Przedmieście 32."],
+	"grodzicki": ["Kamienica Grodzickiego",
+			"Kamienica Henryka Marconiego przy Krakowskim Przedmieściu 7.",
+			"Henryk Marconi's tenement at Krakowskie Przedmieście 7."],
 	"stara_buw": ["Stara Biblioteka",
 			"Dawna biblioteka uniwersytetu z zegarem i grupą rzeźb na attyce.",
 			"The University's old library, a clock and three statues on its attic."],
@@ -749,6 +755,21 @@ const INFO := {
 	"instytut_pileckiego": ["Instytut Pileckiego",
 			"Siedziba instytutu badającego historię XX wieku przy Siennej 82.",
 			"The institute at Sienna 82 studies twentieth-century history."],
+	"moxy_city": ["Hotel Moksi przy Towarowej",
+			"Grafitowy hotel z miedzianą kratą przy Towarowej 36.",
+			"A charcoal hotel with a copper grid at Towarowa 36."],
+	"ibis_styles_city": ["Hotel Ibik przy Grzybowskiej",
+			"Hotel przy Grzybowskiej 43 z pasami niebieskiego szkła.",
+			"A hotel at Grzybowska 43 with bands of blue glass."],
+	"boduen": ["Dom Księdza Boduena",
+			"Dawny dom wychowawczy z ceglanymi narożnikami przy Koszykowej.",
+			"The former children’s home with brick corners on Koszykowa."],
+	"rostkowski": ["Kamienica Stanisława Rostkowskiego",
+			"Dwa wykusze i otwarty dziedziniec od Alej Jerozolimskich.",
+			"A tenement with twin oriels and an open court on Aleje Jerozolimskie."],
+	"krongold": ["Kamienica Wolfa Krongolda",
+			"Odnowiona kamienica z narożną attyką przy Złotej i Żelaznej.",
+			"A restored tenement with a corner attic at Złota and Żelazna."],
 	"mokotowska_square": ["Mokotowska Square",
 			"Jasny biurowiec dawnego Metalexportu przy Mokotowskiej.",
 			"The former Metalexport offices in pale stone on Mokotowska."],
@@ -2031,6 +2052,9 @@ func _find_sites() -> void:
 	if bagienski.size() >= 3:
 		_add_site("bagienski", [bagienski])
 		sites[-1]["replaces_photo_front"] = "b12654"
+	_find_wola_city_hotels()
+	_find_royal_route_houses()
+	_find_wola_tenements_and_home()
 	_find_telekom_sites()
 	var pasaz_saski := _landmark("Pasaż Saski")
 	if pasaz_saski.size() >= 3:
@@ -2380,6 +2404,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_pod_strzelcem(s)
 			"instytut_pileckiego":
 				_build_instytut_pileckiego(s)
+			"moxy_city":
+				_build_moxy_city(s)
+			"ibis_styles_city":
+				_build_ibis_styles_city(s)
+			"krongold":
+				_build_krongold(s)
+			"boduen":
+				_build_boduen(s)
+			"rostkowski":
+				_build_rostkowski(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":
@@ -2538,6 +2572,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"uruski":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the street front is ours
 				_build_uruski(s)
+			"tyszkiewicz_potocki":
+				_build_tyszkiewicz_potocki(s)
+			"grodzicki":
+				_build_grodzicki(s)
 			"stara_buw":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the front and flanks are ours
 				_build_stara_buw(s)
