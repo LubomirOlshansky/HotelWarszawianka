@@ -8442,3 +8442,160 @@ func _grzybowska_park_entry(base: PackedVector2Array) -> void:
 		if i == 17:
 			kit_lobby(w * 0.37, w * 0.63, 3.31, Color("#b8a28a"))
 		kit_shade(0.08, w - 0.08, _g + 4.18, 0.095, GRZYBOWSKA_PARK_RIM)
+
+
+# --- Sąd Rejonowy przy Ogrodowej 51A (docs/landmarks/specs/sad_rejonowy_ogrodowa.md) ---------
+
+const SAD_51A_AT := Vector2(-2622.7, -378.4)
+const SAD_51A_ORIGIN := Vector2(-2637.8, -377.2)
+const SAD_51A_AXIS := Vector2(0.9274, -0.3740)
+const SAD_51A_WALL := Color("#d7cdbb")
+const SAD_51A_ATTIC := Color("#5d5055")
+const SAD_51A_FRAME := Color("#474347")
+const SAD_51A_GLASS := Color("#46535e")
+const SAD_51A_STREET_ROOF := Color("#6c5f68")
+const SAD_51A_TILE := Color("#955c57")
+const SAD_51A_DECK := Color("#574d50")
+const SAD_51A_PODIUM := 5.6
+const SAD_51A_SHOULDER := 22.2
+
+
+func _build_sad_rejonowy_ogrodowa(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(SAD_51A_ORIGIN, SAD_51A_ORIGIN + SAD_51A_AXIS)
+
+	var front := [
+		[0.0, 0.0], [4.8, 0.0], [4.8, 2.0], [10.8, 2.0], [10.8, 0.2], [16.6, 0.2],
+		[16.6, 2.0], [22.1, 2.0], [22.1, 0.0], [26.7, 0.0],
+	]
+	var west_rear := Vector2(-0.3, 28.0)
+	var east_rear := Vector2(27.2, 29.5)
+	var west_join := [lerpf(0.0, west_rear.x, 16.1 / west_rear.y), 16.1]
+	var east_join := [lerpf(26.7, east_rear.x, 16.1 / east_rear.y), 16.1]
+	var west_corner := [west_rear.x, west_rear.y]
+	var east_corner := [east_rear.x, east_rear.y]
+	var podium := _lpoly(front + [east_corner, west_corner])
+	var street := _lpoly(front + [east_join, west_join])
+	_prism(podium, _g - 0.7, _g + SAD_51A_PODIUM, SAD_51A_WALL, Color.TRANSPARENT)
+	_prism(street, _g + SAD_51A_PODIUM, _g + SAD_51A_SHOULDER, SAD_51A_WALL, Color.TRANSPARENT)
+	_collide(podium)
+
+	var west := _lpoly([
+		west_join, [5.5, 16.1], [5.5, 20.7], [7.0, 20.7], [7.0, 28.4], west_corner,
+	])
+	var east := _lpoly([
+		[21.2, 16.1], east_join, east_corner, [20.0, 29.1], [20.0, 20.7], [21.2, 20.7],
+	])
+	var deck := _lpoly([
+		[5.5, 16.1], [21.2, 16.1], [21.2, 20.7], [20.0, 20.7],
+		[20.0, 29.1], [7.0, 28.4], [7.0, 20.7], [5.5, 20.7],
+	])
+	_prism(west, _g + SAD_51A_PODIUM, _g + 27.4, SAD_51A_WALL, SAD_51A_DECK)
+	_prism(east, _g + SAD_51A_PODIUM, _g + 27.7, SAD_51A_WALL, SAD_51A_DECK)
+	_cap(deck, _g + SAD_51A_PODIUM, Color("#aca89d"))
+	_hip(16.8, 24.9, 0.75, 2.0, _g + SAD_51A_PODIUM, 1.5, SAD_51A_TILE)
+
+	_sad_51a_attic()
+	# The cream ends project through the charcoal street tier.
+	_lbox(2.2, 1.03, 2.2, 1.07, _g + SAD_51A_SHOULDER, _g + 25.4, SAD_51A_WALL, M_STONE, SAD_51A_DECK)
+	_lbox(24.6, 1.03, 2.1, 1.07, _g + SAD_51A_SHOULDER, _g + 25.4, SAD_51A_WALL, M_STONE, SAD_51A_DECK)
+	_lbox(24.0, 17.85, 2.77, 3.72, _g + 26.6, _g + 32.2, SAD_51A_WALL)
+	_hip(24.0, 17.85, 2.77, 3.72, _g + 32.2, 1.6, SAD_51A_TILE)
+	var street_eave := PackedVector2Array([_w(0.0, 0.04), _w(26.7, 0.04)])
+	var yard_eave := PackedVector2Array([_w(5.62, 16.1), _w(21.06, 16.1)])
+	_sad_51a_street(street)
+	_sad_51a_attic_bays(street_eave[1], street_eave[0], SAD_51A_ATTIC, 4.55, 1.01)
+	_sad_51a_attic_bays(yard_eave[0], yard_eave[1], SAD_51A_TILE, 0.16, 0.90)
+	_sad_51a_yard(yard_eave, west, east)
+
+
+## The seven lower bays follow the three inset panels and the projecting end piers.
+func _sad_51a_street(street: PackedVector2Array) -> void:
+	var rows := [_g + 1.14, _g + 4.58, _g + 8.20, _g + 11.82, _g + 15.44, _g + 19.06]
+	var rhythm := [[1.15], [1, 1], [1], [1, 1], [1.15]]
+	for part in rhythm.size():
+		var i := part * 2
+		var a := street[i]
+		var b := street[i + 1]
+		var width := kit_front_out(a, b, _out(street, a, b))
+		kit_night("public_dark", SAD_51A_SHOULDER)
+		var columns := kit_rhythm(0.18, width - 0.18, rhythm[part])
+		var h := 1.83
+		var hw := 0.77 if part in [0, 4] else 0.72
+		if part == 2:
+			kit_casements(columns, rows.slice(1), h, hw, SAD_51A_FRAME, SAD_51A_GLASS,
+					Bars.MULLION, true)
+			var u: float = columns[0]
+			kit_gateway(u, _g + 0.10, 2.62, 1.13, SAD_51A_FRAME, false)
+			var lobby := Color("#a7957e")
+			kit_lobby(u - 1.02, u - 0.04, 2.51, lobby)
+			kit_lobby(u + 0.04, u + 1.02, 2.51, lobby)
+			kit_canopy(u, _g + 3.57, 1.44, 0.72, SAD_51A_FRAME, SAD_51A_WALL)
+			kit_shade(0.15, u - 1.48, _g + 0.77, 0.33, SAD_51A_WALL)
+			kit_shade(u + 1.48, width - 0.15, _g + 0.77, 0.33, SAD_51A_WALL)
+		else:
+			kit_casements(columns, rows, h, hw, SAD_51A_FRAME, SAD_51A_GLASS, Bars.MULLION, true)
+			kit_shade(0.15, width - 0.15, _g + 0.77, 0.33, SAD_51A_WALL)
+		kit_shade(0.15, width - 0.15, _g + SAD_51A_SHOULDER - 0.06, 0.24, SAD_51A_WALL)
+		if part in [0, 4]:
+			kit_face(0.04)
+			kit_casement(columns[0], _g + 22.98, 1.57, hw, SAD_51A_FRAME, SAD_51A_GLASS,
+					Bars.MULLION, true)
+
+
+## Vertical cheeks let the attic glazing sit in the two steep roof faces.
+func _sad_51a_attic_bays(a: Vector2, b: Vector2, colour: Color, margin: float, run: float) -> void:
+	var width := kit_front(a, b)
+	kit_night("public_dark", 28.5)
+	var columns := kit_rhythm(margin, width - margin, [1, 1, 1, 1, 1])
+	for row: float in [22.95, 25.94]:
+		kit_face(-(row - SAD_51A_SHOULDER) * run / 6.3 + 0.045)
+		for u: float in columns:
+			kit_wall(u - 0.81, u + 0.81, _g + row - 0.17, _g + row + 1.95, colour)
+			kit_casement(u, _g + row, 1.70, 0.59, SAD_51A_FRAME, SAD_51A_GLASS,
+					Bars.MULLION, true, colour.lightened(0.31))
+
+
+func _sad_51a_yard(eave: PackedVector2Array, west: PackedVector2Array, east: PackedVector2Array) -> void:
+	var width := kit_front(eave[0], eave[1])
+	kit_night("public_dark", SAD_51A_SHOULDER)
+	var rows := [_g + 6.30, _g + 9.48, _g + 12.68, _g + 15.88, _g + 19.08]
+	kit_casements(_spread(0.6, width - 0.6, 5), rows, 1.85, 0.66, SAD_51A_FRAME,
+			SAD_51A_GLASS.darkened(0.12), Bars.NONE, false)
+	var inner_walls := [[west[1], west[2]], [west[3], west[4]], [east[3], east[4]], [east[5], east[0]]]
+	for i in inner_walls.size():
+		var a: Vector2 = inner_walls[i][0]
+		var b: Vector2 = inner_walls[i][1]
+		width = kit_front(b, a)
+		kit_night("public_dark", 27.7)
+		kit_panes(_spread(0.38, width - 0.38, 1 if i in [0, 3] else 2),
+				rows + [_g + 22.3, _g + 25.03], 1.03, 1.64, SAD_51A_GLASS)
+
+
+## The two steep attic faces run into a shallow pitched roof over the full street range.
+func _sad_51a_attic() -> void:
+	var profile := [
+		Vector2(0.04, SAD_51A_SHOULDER), Vector2(1.05, 28.5), Vector2(9.3, 31.9),
+		Vector2(15.2, 28.5), Vector2(16.1, SAD_51A_SHOULDER),
+	]
+	var colours := [SAD_51A_ATTIC, SAD_51A_STREET_ROOF, SAD_51A_TILE, SAD_51A_TILE]
+	var ends: Array[PackedVector3Array] = []
+	for u: float in [-0.11, 26.9]:
+		var points := PackedVector3Array()
+		for level: Vector2 in profile:
+			var p := _w(u, level.x)
+			points.append(Vector3(p.x, _g + level.y, p.y))
+		ends.append(points)
+	var west := ends[0]
+	var east := ends[1]
+	for i in colours.size():
+		var n := (west[i + 1] - west[i]).cross(east[i] - west[i]).normalized()
+		_quad(west[i], east[i], east[i + 1], west[i + 1], n, colours[i])
+	var end_normal := Vector3(_a.x, 0.0, _a.y)
+	for i in range(1, profile.size() - 1):
+		_tri(west[0], west[i], west[i + 1], -end_normal, SAD_51A_WALL,
+				Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, -1.0)
+		_tri(east[0], east[i], east[i + 1], end_normal, SAD_51A_WALL,
+				Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, -1.0)

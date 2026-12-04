@@ -3134,7 +3134,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.why_blocked = func() -> String:
 		return _free_block(true, true)
 	stories.skip_to = _story_skip_to
-	stories.wallet = wallet; activities.story_owed = stories.owes  # the next chapter's friend phones first (F 2026-12-03)
+	stories.wallet = wallet; activities.story_owed = stories.owes; stories.start_block = func() -> String: return " / ".join(_teleport_refusal())  # next friend phones first (F 2026-12-03); Astra #8
 	stories.ground = func(x: float, z: float) -> float: return map.ground_height(x, z)
 	stories.clock = func() -> Array:
 		var c: Dictionary = tod.local_clock()
@@ -5050,9 +5050,8 @@ func _call_rival_out(rung: int) -> void:
 	hud.toast("%s czeka w kole" % who, "%s waits in the ring" % who)
 
 
-## F's ask (2026-10-31): why a hold on the full map can't teleport now ([pl, en]), or [] when it
-## can. Not in the middle of something the jump would skip or cheat: a race, a job or a ride, a
-## rescue, a police chase, the first 10 minutes' guide.
+## F's ask (2026-10-31): why a hold on the full map (or a QUESTS start: Astra #8) can't go now
+## ([pl, en]), or [] when it can: a race, a job, a rescue, a chase, any run (`player_block`, #16).
 func _teleport_refusal() -> Array:
 	if rivals != null and rivals.racing():
 		return ["Nie teraz: trwa wyścig", "Not now: you're racing"]
@@ -5062,7 +5061,7 @@ func _teleport_refusal() -> Array:
 		return ["Nie teraz: trwa akcja ratunkowa", "Not now: a rescue is on"]
 	if police != null and police.chasing():
 		return ["Nie teraz: policja siedzi ci na ogonie", "Not now: the police are on your tail"]
-	return []
+	return activities.player_block(_quest_running(), missions)
 
 
 ## F's ask (2026-10-31): the full map's hold, held: the car onto the lane nearest that spot (in its

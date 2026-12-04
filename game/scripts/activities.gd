@@ -154,6 +154,15 @@ func focus(running: bool, cards_only: Activity = null) -> bool:
 	return false
 
 
+## The player's own shortcuts (main.gd `_teleport_refusal`: the full map's teleport and a questline
+## started from QUESTS, story_quests.gd `start_block`) wait while anything the player took is on,
+## as `focus` counts it: [] when free, else [pl, en]. Astra critique #8 and #16 (2026-12-04): the
+## teleport's list knew only races, jobs, rescues and the police, so a hold jumped out of Tajny
+## klient's or any chapter's run, and QUESTS rang a second friend over a running chapter.
+func player_block(running: bool, cards_only: Activity = null) -> Array:
+	return ["Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first"] if focus(running, cards_only) else []
+
+
 ## The log name of the one that is on ("" when none): main.gd's `_free_block` reason.
 func busy_tag() -> String:
 	var a := current()
