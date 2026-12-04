@@ -128,10 +128,13 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-04 (rows 71-72: -213): the NSA walls replace LoD2 and street-block collision in (-2, 0).
 ## TVP and the row 72 sites lie outside the six sampled sectors. Both city paths agree on a fresh
 ## bake: 47631 → 47418 after #1313; rebased onto main's 47310 after #1321/#1327 as 47310 - 213 = 47097.
+## 2026-12-04 (rows 73-76: +0): the Foksal palace, Okólnik library and Karowa buildings are outside
+## these six sectors, along with the Solec and Royal Route models. A fresh merged bake measured
+## the then-main count on both city paths; recorded at main's 47097 after #1329 (+0 here).
 ## 2026-12-04 (TD-31 PR 4, lids over tunnel mouths): +116 faces, all in the `portal` class of
 ## (1, -1) (6 → 122): the headwall wings and the lid parapets at the Trasa Łazienkowska mouths,
-## measured on a fresh cloud bake of the branch with and without them (47310 → 47426); on main's
-## 47097 after rows 71-72 that is 47213.
+## measured on a fresh cloud bake of the branch with and without them (47310 → 47426), and again
+## on the bake merged with main at 47097 (47213, equal on both city paths).
 const TOTAL := 47213
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
