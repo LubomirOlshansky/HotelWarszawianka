@@ -592,3 +592,15 @@ cyan, yellow) in a raised hand that stay lit in the dark rows with a soft halo. 
 stomp (fists at the chest, elbows out), both up, one fist up, a clap over the head, and the phone (the
 cold band only). The floor is fuller: 14, 15, 13 and 11 a row (was 10, 11, 10, 9): at most about 1,050
 draws a frame.
+
+**The Berlin floor (F, 4 Dec 17:04: "black glasses make them look like a Berlin club").** Eight of the ten
+looks wear black wraparound shades with a cold glint on one lens, and every top but one white tee is black
+(the neon tank and pink crop went black; colour comes from hair and glow sticks), as a Berlin techno
+floor dresses. From band 2 the floor moves on the kick: the stomp (heel down on the beat, a quick bounce,
+a hold; phases spread 0.06 of a beat, not 0.3), every other raver shuffles one step side to side a beat,
+and in a hot room a bar's downbeat throws every raised arm straight up. The lights move with the beat:
+from band 2 the moving heads jump to a new mark on every kick in a fifth of a beat and hold it (all
+together left and right; in a hot room fanning out and in, with the together sweep every other bar),
+their beams flare on the kick, the lasers step with the beat, and the haze flares on the bar's
+downbeat. A cold room keeps the slow drift. With reduced flashing the heads stay still and nothing
+flares, as before.

@@ -240,8 +240,10 @@ func room(p: Kit, empty := false) -> void:
 	# Haze: two slow bands lit in the room's main colour (still with reduced flashing).
 	var bob := 0.0 if v.calm else 1.0
 	var hc := v.heads[2]
-	_tiles(p, rt, "room/haze", -fposmod(v.t * 6.0 * bob, 256.0), w, 98.0 + roundf(sin(v.t * 0.4) * 4.0 * bob), Color(hc, v.alpha * 0.9))
-	_tiles(p, rt, "room/haze", -fposmod(v.t * 4.0 * bob + 90.0, 256.0), w, 146.0 + roundf(sin(v.t * 0.3 + 1.0) * 4.0 * bob), Color(hc, v.alpha * 0.6))
+	# The haze flares on the bar's downbeat, the room breathing with the kick (not with reduced flashing).
+	var ha := v.alpha * (1.6 if v.bar_t > 0.0 and not v.calm else 1.0)
+	_tiles(p, rt, "room/haze", -fposmod(v.t * 6.0 * bob, 256.0), w, 98.0 + roundf(sin(v.t * 0.4) * 4.0 * bob), Color(hc, ha * 0.9))
+	_tiles(p, rt, "room/haze", -fposmod(v.t * 4.0 * bob + 90.0, 256.0), w, 146.0 + roundf(sin(v.t * 0.3 + 1.0) * 4.0 * bob), Color(hc, ha * 0.6))
 	if not empty:
 		_beams(p)
 	_tiles(p, rt, "room/truss", 0.0, w, 8.0)
@@ -260,24 +262,59 @@ func room(p: Kit, empty := false) -> void:
 func _beams(p: Kit) -> void:
 	var w := v.wf
 	var rt := _room_tex
-	var spin := 0.0 if v.calm else v.t * v.sweep
 	var n := _beam_hw.size()
 	if n == 0:
 		return
+	var hit := 1.0 + 0.6 * (1.0 - beat_snap())
 	for i in 6:
 		if not v.on[i]:
 			continue
 		var hx := w * (float(i) + 0.5) / 6.0
-		var tx := hx + sin(spin + float(i) * 1.3) * w * 0.11
+		var tx := hx + beam_swing(i) * w * 0.11
 		var col := v.heads[i]
+		var ba := v.alpha * (hit if v.band >= 2 and not v.calm else 1.0)
 		for k in BEAM_SLICES:
 			var t := float(k) / float(BEAM_SLICES - 1)
 			var cx := lerpf(hx, tx, t)
 			var idx := clampi(int(round(t * float(n - 1))), 0, n - 1)
 			var hw := float(_beam_hw[idx])
-			_spr(p, rt, "room/beam%d" % int(hw), roundf(cx - hw), 36.0 + k * BEAM_STEP, Color(col, minf(1.0, v.alpha * 2.4 * (1.15 - 0.45 * t))))
+			_spr(p, rt, "room/beam%d" % int(hw), roundf(cx - hw), 36.0 + k * BEAM_STEP, Color(col, minf(1.0, ba * 2.4 * (1.15 - 0.45 * t))))
 		var pr: Rect2 = rect_of("room/pool")
-		_spr(p, rt, "room/pool", roundf(tx - pr.size.x * 0.5), 200.0 - pr.size.y * 0.5, Color(col, minf(1.0, v.alpha * 3.0)))
+		_spr(p, rt, "room/pool", roundf(tx - pr.size.x * 0.5), 200.0 - pr.size.y * 0.5, Color(col, minf(1.0, ba * 3.0)))
+
+
+## How far into the beat the lights' move is (0 on the kick, 1 once the move has landed, a fifth of a
+## beat in): the moving heads jump to a new mark on every kick and hold it, as a techno room's do.
+func beat_snap() -> float:
+	return smoothstep(0.0, 0.22, v.beat - floorf(v.beat))
+
+
+## Head i's swing, -1..1 of its reach. A cold room drifts slowly; from band 2 the heads step on the
+## beat: all together left, right (band 2), then in a hot room fanning out and in on the beat with the
+## together sweep on every other bar. Still with reduced flashing.
+func beam_swing(i: int) -> float:
+	if v.calm:
+		return 0.0
+	if v.band < 2:
+		return sin(v.t * v.sweep + float(i) * 1.3)
+	var k := floorf(v.beat)
+	return lerpf(_beam_mark(k - 1.0, i), _beam_mark(k, i), beat_snap())
+
+
+func _beam_mark(k: float, i: int) -> float:
+	var side := 1.0 if int(k) % 2 == 0 else -1.0
+	if v.band >= 3 and int(floorf(k / 4.0)) % 2 == 0:
+		return side * (float(i) - 2.5) / 2.5
+	return side * 0.8
+
+
+func _laser_swing(i: int) -> float:
+	if v.calm:
+		return sin(v.t * 1.3 + i * 0.7) * 0.25
+	var k := floorf(v.beat)
+	var a0 := 0.25 if int(k - 1.0) % 2 == 0 else -0.25
+	var a1 := 0.25 if int(k) % 2 == 0 else -0.25
+	return lerpf(a0, a1, beat_snap())
 
 
 ## Five green lines fanning down from the truss's middle, swinging (dimmer with reduced flashing): one
@@ -289,7 +326,7 @@ func _lasers(p: Kit) -> void:
 	var gc := Color(0.35, 1.0, 0.45, a0 * 0.18)
 	var from := Vector2(roundf(w * 0.5), 22.0)
 	for i in 5:
-		var a := (float(i) / 4.0 - 0.5) * 2.2 + sin(v.t * 1.3 + i * 0.7) * 0.25
+		var a := (float(i) / 4.0 - 0.5) * 2.2 + _laser_swing(i)
 		var to := from + Vector2(sin(a) * 36.0 * 12.0, 168.0)
 		p.rects += 2
 		if p.ci != null:

@@ -55,15 +55,17 @@ POSES = ["bob", "up", "pump", "clap", "phone"]
 # stick's colour (drawn unlit by the rows' dark, so it reads as light) or None.
 GLOW = {"green": (90, 255, 120), "pink": (255, 70, 220), "cyan": (70, 225, 255), "yellow": (255, 236, 90)}
 LOOKS = [
+    # The Berlin techno-club look (F, after the mini-games reel): black on black, black shades on
+    # eight of ten, harnesses and mesh; colour only from hair, a glow stick or one white tee.
     dict(top="tank", col="#121214", legs="#16171c", hair="#202022", sk=0, style="buzz", hat=None, shades=True, harness=True, glow="green"),
-    dict(top="crop", col="#121214", legs="#121214", hair="#1a1a1c", sk=1, style="long", hat="bucket", shades=False, harness=False, glow="pink"),
+    dict(top="crop", col="#121214", legs="#121214", hair="#1a1a1c", sk=1, style="long", hat="bucket", shades=True, harness=False, glow="pink"),
     dict(top="tee", col="#e9e9e4", legs="#1c1e26", hair="#3a2618", sk=2, style="short", hat="cap", shades=False, harness=False, glow=None),
     dict(top="mesh", col="#0e0e10", legs="#16171c", hair="#efe6c4", sk=0, style="buzz", hat=None, shades=True, harness=True, glow=None),
-    dict(top="tank", col="#b8ff2a", legs="#121214", hair="#1a1a1c", sk=3, style="bun", hat=None, shades=False, harness=False, glow="cyan"),
-    dict(top="tee", col="#9aa2ae", legs="#121214", hair="#ff6ad5", sk=1, style="bob", hat=None, shades=True, harness=False, glow=None),
+    dict(top="tank", col="#151518", legs="#121214", hair="#1a1a1c", sk=3, style="bun", hat=None, shades=True, harness=True, glow="cyan"),
+    dict(top="mesh", col="#0e0e10", legs="#121214", hair="#ff6ad5", sk=1, style="bob", hat=None, shades=True, harness=False, glow=None),
     dict(top="tee", col="#121214", legs="#2a2d36", hair="#202022", sk=2, style="short", hat="bucket", shades=True, harness=False, glow="yellow"),
     dict(top="tank", col="#121214", legs="#1c1e26", hair="#4a2e1a", sk=3, style="mullet", hat="band", shades=False, harness=False, glow=None),
-    dict(top="crop", col="#ff3ad0", legs="#121214", hair="#e2c060", sk=0, style="long", hat=None, shades=False, harness=False, glow="green"),
+    dict(top="crop", col="#121214", legs="#121214", hair="#e2c060", sk=0, style="long", hat=None, shades=True, harness=True, glow="green"),
     dict(top="mesh", col="#0e0e10", legs="#0e0e10", hair="#0e0e10", sk=1, style="bald", hat=None, shades=True, harness=True, glow="pink"),
 ]
 BAR_LOOK = ("#141416", "#1c1e26", "HAIR_BK", 0, "short", None)
@@ -345,7 +347,10 @@ def raver(look, pose):
     elif hat == "band":
         p.append(Ell((0.2, 0, hz + 1.8), (4.9, 4.7, 1.4), ramp(hexc("#c8282e")), 5))
     if look["shades"]:
-        p.append(Box((4.3, -3.8, hz - 0.2), (5.3, 3.8, hz + 1.4), ramp(hexc("#050506")), 6))
+        # Black wraparound shades, the Berlin floor's uniform, with a cold glint on the left lens so
+        # they read as glasses (not a shadow) on a dark face.
+        p.append(Box((4.2, -4.0, hz - 0.3), (5.4, 4.0, hz + 1.5), ramp(hexc("#050506")), 6))
+        p.append(Box((5.3, -2.9, hz + 0.8), (5.7, -1.4, hz + 1.4), ramp(hexc("#aeb8cc")), 6))
     else:
         for s in (-1, 1):
             p.append(Ell((4.6, s * 1.8, hz + 0.2), (0.6, 0.7, 0.9), mix(INK, (0, 0, 0, 255), 0.3), 6))

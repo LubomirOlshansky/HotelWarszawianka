@@ -993,8 +993,12 @@ func _draw_crowd(beat: float) -> void:
 		var row := _crow[i]
 		var foot: float = ROWS_FOOT[row]
 		var x := _cx[i]
-		var ph := fposmod(beat + _cph[i] * 0.3, 1.0)
+		# A cold room sways loosely; a hot one locks to the kick, the Berlin stomp (heel down on the
+		# beat, a quick bounce up, a hold) instead of a soft bob.
+		var spread := 0.3 if band < 2 else 0.06
+		var ph := fposmod(beat + _cph[i] * spread, 1.0)
 		var bump := 1.0 - absf(ph * 2.0 - 1.0)
+		var stomp := sin(clampf(ph / 0.45, 0.0, 1.0) * PI)
 		var lift := 0.0
 		var arms := false
 		var phone := false
@@ -1007,18 +1011,34 @@ func _draw_crowd(beat: float) -> void:
 			1:
 				lift = bump if i % 3 == 0 else 0.0
 			2:
-				lift = 2.0 * bump
+				lift = 2.0 * stomp
 				arms = _bar_t > 0.0 and i % 2 == 0
 			_:
-				lift = 3.0 * bump
+				lift = 3.0 * stomp
 				arms = i % 3 != 2 or _bar_t > 0.0
+		if band >= 2 and i % 2 == 1:
+			# The shuffle: every other raver steps side to side, one step a beat.
+			x += _shuffle(beat + _cph[i] * spread, i)
 		var pose := "phone" if phone else "bob"
 		if arms:
 			pose = ARM_POSES[(i + bar_i) % ARM_POSES.size()]
+			# A hot room's bar hit throws every raised arm straight up.
+			if band >= 3 and _bar_t > 0.0:
+				pose = "up"
 		var rc := _head_col(clampi(int(x / float(W) * 6.0), 0, 5))
 		var rim := Color(rc, float(ROW_RIM[row]) * (0.55 + 0.1 * float(band)))
 		_art.dancer(_fp, row, _clook[i], pose, x * FINE, (foot - lift) * FINE, rim, phone)
 
+
+
+## The shuffle's sideways step (layout px) for the beat: out on even beats, back on odd, a quick slide
+## at the beat's start and a hold; the step's side flips with the raver's index.
+static func _shuffle(beat: float, i: int) -> float:
+	var k := int(floorf(beat))
+	var slide := smoothstep(0.0, 0.3, beat - float(k))
+	var from := 1.0 if k % 2 == 0 else -1.0
+	var side := 1.0 if i % 4 == 1 else -1.0
+	return lerpf(-from, from, slide) * 1.5 * side
 
 
 func _draw_lanes() -> void:
