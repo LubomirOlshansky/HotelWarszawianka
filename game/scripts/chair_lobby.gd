@@ -9,7 +9,12 @@ extends Node
 ##          window band with the hour's sky, the league chips (locked ones grey; a tap picks an open
 ##          one), the day's bonus count, RACE under the right thumb and LEAVE under the left;
 ##   LIFT   the doors shut and the floor counter runs 0 to 45 in LIFT_S s, then `lift_done`;
-##   BYE    the lobby again with Zenek's goodbye and TO THE CAR (any tap after BYE_ARM s, or BYE_S s).
+##   BYE    the lobby again with Zenek's goodbye and TO THE CAR (any tap after BYE_ARM s, or BYE_S s);
+##   SKINS  PR 3b: YOUR CHAIR, the player's chairs side by side (riders.png's office chair, skins.png's
+##          others), the locked ones dark with what opens them, the picked one framed; a tap on an open one
+##          picks it (`skin_picked`), BACK to the lobby.
+## PR 3b, after hours: with `state.night` the RACE button is AFTER HOURS (chair_race.gd's words) and the
+## bonus chip shows the picked league's medals; the CHAIR button between LEAVE and RACE opens SKINS.
 ##
 ## chair_race.gd owns every rule (the fund, the slots, the leagues); this only draws what it is given
 ## (`show_lobby(state)`) and says which button was pressed. Keys: Enter races, Esc leaves, 1-3 the league.
@@ -20,14 +25,16 @@ signal race_pressed(league: String)
 signal leave_pressed
 signal lift_done
 signal bye_done
+signal skin_picked(id: String)
 
 const Kit := preload("res://scripts/pixel_kit.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Sim := preload("res://scripts/chair_sim.gd")
 const Match := preload("res://scripts/chair_match.gd")
+const Art := preload("res://scripts/chair_art.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
 
-enum Screen { NONE, LOBBY, LIFT, BYE }
+enum Screen { NONE, LOBBY, LIFT, BYE, SKINS }
 
 const H := 216
 const LIFT_S := 1.2
@@ -48,7 +55,8 @@ var hour := 12.0
 var log_on := false
 ## What the lobby shows (chair_race.gd `_lobby_state`): "line" the guard's words (already in the player's
 ## language), "open" the leagues open (PackedStringArray of CHIPS), "league" the one picked, "race" the
-## RACE button's words, "bonus" [used, of] today's paid races.
+## RACE button's words, "bonus" [used, of] today's paid races; PR 3b: "night" (after hours), "medals"
+## {league: 0..3}, "skin" the picked chair's id, "skins" [[id, open, name, what opens it], ...] in order.
 var state: Dictionary = {}
 var W := Match.MIN_W
 
@@ -60,6 +68,8 @@ var _t := 0.0
 var _race_rect := Rect2()
 var _leave_rect := Rect2()
 var _chip_rects: Array[Rect2] = []
+var _chair_rect := Rect2()
+var _skin_rects: Array[Rect2] = []
 
 
 func _ready() -> void:
@@ -203,6 +213,10 @@ func _input(event: InputEvent) -> void:
 			if k in [KEY_ENTER, KEY_ESCAPE, KEY_SPACE]:
 				_bye()
 			return
+		if screen == Screen.SKINS:
+			if k in [KEY_ESCAPE, KEY_ENTER]:
+				show_skins(false)
+			return
 		if screen != Screen.LOBBY:
 			return
 		match k:
@@ -212,6 +226,8 @@ func _input(event: InputEvent) -> void:
 				press_leave()
 			KEY_1, KEY_2, KEY_3:
 				pick(CHIPS[k - KEY_1])
+			KEY_C:
+				show_skins(true)
 		return
 	if at == Vector2.INF:
 		if event is InputEventScreenDrag or event is InputEventMouseButton or event is InputEventMouseMotion:
@@ -227,11 +243,20 @@ func tap(c: Vector2) -> void:
 		Screen.BYE:
 			if _t >= BYE_ARM:
 				_bye()
+		Screen.SKINS:
+			if _leave_rect.grow(3.0).has_point(c):
+				show_skins(false)
+				return
+			for i in _skin_rects.size():
+				if _skin_rects[i].has_point(c):
+					pick_skin(str((state.get("skins", []) as Array)[i][0]))
 		Screen.LOBBY:
 			if _race_rect.grow(3.0).has_point(c):
 				press_race()
 			elif _leave_rect.grow(3.0).has_point(c):
 				press_leave()
+			elif _chair_rect.grow(3.0).has_point(c):
+				show_skins(true)
 			else:
 				for i in _chip_rects.size():
 					if _chip_rects[i].grow(2.0).has_point(c):
@@ -256,6 +281,38 @@ func pick(league: String) -> void:
 		state["league"] = league
 		_log("league picked: %s" % league)
 		_redraw()
+
+
+## PR 3b: YOUR CHAIR over the lobby (`on`), or back to the lobby.
+func show_skins(on: bool) -> void:
+	if on and screen == Screen.LOBBY:
+		_open(Screen.SKINS)
+		_log("skins: %s" % str(state.get("skins", [])))
+	elif not on and screen == Screen.SKINS:
+		_open(Screen.LOBBY)
+
+
+## Picks an open chair (a locked one does nothing); chair_race.gd keeps it (`skin_picked`).
+func pick_skin(id: String) -> void:
+	for row: Array in state.get("skins", []):
+		if str(row[0]) == id and bool(row[1]) and id != str(state.get("skin", "office")):
+			state["skin"] = id
+			_log("skin picked: %s" % id)
+			skin_picked.emit(id)
+			_redraw()
+
+
+## The canvas centre of skin `id`'s cell on YOUR CHAIR (INF when not laid out).
+func skin_at(id: String) -> Vector2:
+	var sk: Array = state.get("skins", [])
+	for i in mini(sk.size(), _skin_rects.size()):
+		if str(sk[i][0]) == id:
+			return _skin_rects[i].get_center()
+	return Vector2.INF
+
+
+func chair_at() -> Vector2:
+	return _chair_rect.get_center()
 
 
 ## The canvas centre of a button (the check and the autopilot press through `tap`).
@@ -308,6 +365,9 @@ func _draw() -> void:
 		_draw_lift()
 		return
 	_draw_room()
+	if screen == Screen.SKINS:
+		_draw_skins()
+		return
 	_draw_guard(W * 0.34, 150.0)
 	var line := str(state.get("line", ""))
 	if line != "":
@@ -325,7 +385,13 @@ func _draw() -> void:
 		return
 	var bonus: Array = state.get("bonus", [0, 3])
 	var bt := _w("bonuses_today") % [int(bonus[0]), int(bonus[1])]
-	p.chip(W - safe.y - Kit.text_w(bt) - 15, 3, bt, Kit.GOLD if int(bonus[0]) < int(bonus[1]) else Kit.CHALK_D)
+	var bc := Kit.GOLD if int(bonus[0]) < int(bonus[1]) else Kit.CHALK_D
+	if bool(state.get("night", false)):
+		# PR 3b: after hours, the picked league's medals in place of the day's bonuses.
+		var got := int((state.get("medals", {}) as Dictionary).get(str(state.get("league", "staz")), 0))
+		bt = _w("medals") % got
+		bc = Kit.GOLD if got > 0 else Kit.CHALK_D
+	p.chip(W - safe.y - Kit.text_w(bt) - 15, 3, bt, bc)
 	# The league chips.
 	_chip_rects.clear()
 	var open: PackedStringArray = state.get("open", PackedStringArray(["staz"]))
@@ -346,6 +412,46 @@ func _draw() -> void:
 	_leave_rect = Rect2(safe.x + 8, H - BTN_H - 6, BTN_W * 0.7, BTN_H)
 	p.button(_race_rect.position.x, _race_rect.position.y, BTN_W, str(state.get("race", _w("race_go"))), true, BTN_H)
 	p.button(_leave_rect.position.x, _leave_rect.position.y, _leave_rect.size.x, _w("leave"), false, BTN_H)
+	# PR 3b: YOUR CHAIR between them.
+	var chw := maxf(64.0, Kit.text_w(_w("chair_btn")) + 16.0)
+	_chair_rect = Rect2(roundf((_leave_rect.end.x + _race_rect.position.x - chw) * 0.5), H - BTN_H - 6, chw, BTN_H)
+	p.button(_chair_rect.position.x, _chair_rect.position.y, chw, _w("chair_btn"), false, BTN_H)
+
+
+## PR 3b: YOUR CHAIR: the chairs side by side facing the camera, the locked ones dark with what opens
+## them, the picked one framed gold; BACK bottom left.
+func _draw_skins() -> void:
+	var p := _pen
+	var safe := _safe()
+	p.rect(0, 0, W, H, Color(Kit.INK, 0.72))
+	p.text(_w("skins_title"), W * 0.5, 8, Kit.GOLD, 2, true)
+	var sk: Array = state.get("skins", [])
+	_skin_rects.clear()
+	var cw := 70.0
+	var x0 := roundf((W - cw * sk.size()) * 0.5)
+	var col := Art.DRAWN.find(2) * Art.POSES
+	for i in sk.size():
+		var row: Array = sk[i]
+		var id := str(row[0])
+		var open := bool(row[1])
+		var r := Rect2(x0 + i * cw + 3, 34, cw - 6, 132)
+		_skin_rects.append(r)
+		var picked := id == str(state.get("skin", "office"))
+		p.card(r.position.x, r.position.y, r.size.x, r.size.y, Color(Kit.SLATE_D, 0.92), Kit.GOLD if picked else (Kit.SLATE_L if open else Kit.INK))
+		var srow := Art.skin_row_of(id)
+		var tex: Texture2D = Art.sheet(id)
+		var src := Rect2(col * Art.RW, maxi(srow, 0) * Art.RH, Art.RW, Art.RH)
+		p.sprite(tex, src, r.position.x + (r.size.x - Art.RW) * 0.5, r.position.y + 6, 1.0, Color.WHITE if open else Color(0.12, 0.12, 0.16, 1.0))
+		var rows := Kit.wrap(str(row[2]), int(r.size.x - 6))
+		for k in mini(rows.size(), 2):
+			p.text(rows[k], r.get_center().x, r.position.y + 80 + k * 10, Kit.LINE if open else Kit.CHALK_D, 1, true)
+		var foot := _w("picked") if picked else ("" if open else str(row[3]))
+		var frows := Kit.wrap(foot, int(r.size.x - 6))
+		for k in mini(frows.size(), 2):
+			p.text(frows[k], r.get_center().x, r.position.y + 104 + k * 10, Kit.GOLD if picked else Kit.CHALK_D, 1, true)
+	_race_rect = Rect2()
+	_leave_rect = Rect2(safe.x + 8, H - BTN_H - 6, BTN_W * 0.7, BTN_H)
+	p.button(_leave_rect.position.x, _leave_rect.position.y, _leave_rect.size.x, _w("back"), false, BTN_H)
 
 
 ## The safe area's left and right insets on the canvas.

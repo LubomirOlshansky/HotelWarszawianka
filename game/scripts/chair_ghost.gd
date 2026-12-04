@@ -19,6 +19,7 @@ const SAMPLE := 5
 const MAX := 450
 const OFFSET := 64.0
 const SCALE := 256.0
+static var _B64 := RegEx.create_from_string("^[A-Za-z0-9+/]+={0,2}$")
 
 
 ## The lap's samples (x, y the floor's metres, z the nose in rad) as bytes; empty with none or over MAX.
@@ -72,7 +73,7 @@ static func to_text(b: PackedByteArray) -> String:
 
 
 static func from_text(s: String) -> PackedByteArray:
-	if s == "":
+	if s == "" or s.length() % 4 != 0 or not _B64.search(s):
 		return PackedByteArray()
 	var b := Marshalls.base64_to_raw(s)
 	return b if samples(b) > 0 else PackedByteArray()

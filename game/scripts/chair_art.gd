@@ -118,6 +118,7 @@ const LOOKS := ["you", "olek", "bozena", "brajan", "aga", "marek"]
 ## PR 3b: the player's other chairs, one row each in skins.png (chair_race.json `skins` `order` after "office"),
 ## loaded only when a race needs one (`skins_tex`).
 const SKINS_PATH := "res://art/chair_race/skins.png"
+const RIDERS_PATH := "res://art/chair_race/riders.png"
 ## The minimap's sprite (HUD px): 72 x 54.
 const MINI := Vector2(52, 30)
 
@@ -256,7 +257,9 @@ func rider(chair: int, heading: int, pose: int) -> Rect2:
 
 ## The sheet chair `chair`'s cells are on (`rider`): skins.png for the player's picked skin, else riders.png.
 func tex(chair: int) -> Texture2D:
-	return skins_tex() if chair == 0 and skin_row >= 0 else RIDERS
+	if chair == 0 and skin_row >= 0 and skins_tex() != null:
+		return skins_tex()
+	return RIDERS
 
 
 ## PR 3b: skin `id`'s row in skins.png (-1 for the office chair or an unknown id).
@@ -265,11 +268,20 @@ static func skin_row_of(id: String) -> int:
 	return order.find(id) - 1 if order.find(id) > 0 else -1
 
 
-## skins.png, loaded the first time a skin is drawn (riders.png's size again for four rows: 1120 x 272).
+## skins.png (1120 x 272, four rows), loaded with load() when a skin is drawn: the race's own sheets are not
+## resident outside a race, so the lobby's YOUR CHAIR loads what it shows itself (`sheet`), never the race's.
 static func skins_tex() -> Texture2D:
 	if _skins_tex == null and ResourceLoader.exists(SKINS_PATH):
 		_skins_tex = load(SKINS_PATH) as Texture2D
-	return _skins_tex if _skins_tex != null else RIDERS
+	return _skins_tex
+
+
+## PR 3b: the sheet a chair `id` is drawn from, loaded by path for a screen outside the race (the lobby):
+## riders.png for the office chair, skins.png for the rest. null when missing.
+static func sheet(id: String) -> Texture2D:
+	if skin_row_of(id) >= 0:
+		return skins_tex()
+	return load(RIDERS_PATH) as Texture2D if ResourceLoader.exists(RIDERS_PATH) else null
 
 
 ## Whether heading 0..7 is drawn mirrored (W, SW, NW).
