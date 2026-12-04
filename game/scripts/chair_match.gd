@@ -2065,7 +2065,11 @@ func _draw_card() -> void:
 	# The result's line, wrapped to two rows.
 	y += 14.0
 	var tag := "dnf" if not done else ("p1" if place == 1 else ("p23" if place <= 3 else "p46"))
-	var words := _line("chair_result", tag)
+	# Pass 3: the line is drawn once a result (the card redraws while AGAIN arms; a new roll each redraw
+	# made it change under the reader's eyes).
+	if not r.has("words"):
+		r["words"] = _line("chair_result", tag)
+	var words := str(r["words"])
 	if words != "":
 		var rows := Kit.wrap(words, int(cw - 16))
 		for i in mini(rows.size(), 3):
