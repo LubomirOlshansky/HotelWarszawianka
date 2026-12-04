@@ -1,0 +1,2 @@
+part: 4
+| 15zzsaski63 | With the BENCH card open, drive Grzybowska past Pasaż Saski and Grzybowska Park, then Królewska and Marszałkowska past Saski Park. Tap each building and look by day, at dusk, 21:00 and 03:00. | Look for Pasaż Saski’s balcony stacks and turquoise letters, Saski Park’s curved glazing and stone ribbons, and Grzybowska Park’s gold roof edge. Some flat windows stay warm late while the office rows thin out. Check the three cards, the lit entries, Saski Point and Saski Crescent, and any spike in BENCH. | Landmark row 63 |
