@@ -178,7 +178,7 @@ func _pill_ranks() -> void:
 	fails.append_array(_every_owner_ranked(hud.PILL_RANK))
 	if not (hud.pill_outranks("drag", "call") and hud.pill_outranks("drag_shift", "call")):
 		fails.append("a rescue call can take START DRAG / ⬆ BIEG away in the middle of a race")
-	for low: String in ["boat", "tapczan"]:
+	for low: String in ["boat", "tapczan", "chairs"]:
 		if not hud.pill_outranks("unstuck", low) or not hud.pill_outranks("call", low):
 			fails.append("the tow or a rescue call can't take the button from %s" % low)
 	hud.queue_free()
