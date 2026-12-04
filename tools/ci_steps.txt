@@ -285,6 +285,8 @@ tunnelcut            smoke
 turntable           quick
 uikit                quick
 varsolot             quick
+vipkac               quick
+vipkac-run           local     slow
 walk                 smoke     slow
 water                water     slow
 water-prebuilt       smoke     slow
