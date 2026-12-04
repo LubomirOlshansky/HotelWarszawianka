@@ -137,6 +137,23 @@ def selftest() -> list[str]:
         except UnsafeDelete:
             pass
         expect(f"{name}: tree whole after the refusal", whole())
+    # The audit's explicit list (2026-12-04): `..`, `../`, $HOME, ~/Developer, the repo's parent,
+    # the repo, a case-blind DEVELOPER; and build/*, build/ios, a mkdtemp folder accepted.
+    upper = home / "Other" / "DEVELOPER"
+    upper.mkdir(parents=True)
+    for name, path, root in [("`..`", "..", build), ("`../`", "../", build), ("$HOME", str(home), base),
+                             ("~/Developer", str(dev), home), ("the repo's parent", str(repo.parent), base),
+                             ("the repo itself", str(repo), dev / "nothing"), ("DEVELOPER in capitals", str(upper), home / "Other")]:
+        expect(f"audit: {name} refused", bool(refusal(path, str(root), **kw)))
+    expect("audit: tree whole", whole() and upper.exists())
+    (build / "ios" / "x").mkdir(parents=True)
+    (build / "a.txt").write_text("x")
+    expect("audit: build/ios accepted", safe_rmtree(build / "ios", str(build), **kw) and not (build / "ios").exists())
+    expect("audit: build/* accepted", all(safe_rmtree(p, str(build), **kw) for p in list(build.iterdir()))
+           and not any(build.iterdir()) and build.exists())
+    made = tempfile.mkdtemp(prefix="check_safe_delete_made_")
+    expect("audit: a mkdtemp folder accepted", safe_rmtree(made, tempfile.gettempdir()) and not os.path.exists(made))
+    (build / "clips" / "a.frames").mkdir(parents=True)
     for name, root in [("a root of $HOME", home), ("a root of /", "/"), ("a root above the repo", dev),
                        ("an empty root", "")]:
         expect(f"{name} refused", bool(refusal(build / "clips", str(root), **kw)))
@@ -182,7 +199,11 @@ def selftest() -> list[str]:
         (f"rm -rf {build}/clips", "allow"), (f"rm -rf {wt}/tmp_out", "allow"), ("rm -f ../notes.txt", "allow"),
         (f"python3 {scratch}/good.py", "allow"), ('grep -n "rmtree(" tools/', "allow"),
         ('git commit -m "rm -rf .. is now refused"', "allow"),
-        ("rm -rf $unknown", "warn"), ("for p in a b; do set -- $p; done", "warn"),
+        ("rm -rf $unknown", "block"), ('rm -rf "$d/x"', "block"), ("rm -rf $(mktemp -d)", "block"),
+        (f"rm -rf {home}/Developer", "block"), (f"rm -rf {repo}/..", "block"),
+        (f"cd {repo} && rm -rf build/*", "allow"), (f"cd {repo} && rm -rf build/ios", "allow"),
+        (f"d={build}/ios; rm -rf $d", "allow"),
+        ("for p in a b; do set -- $p; done", "warn"),
     ]
     for command, want in cases:
         blocks, warns = guard_delete.check(command, str(wt), str(repo), env)

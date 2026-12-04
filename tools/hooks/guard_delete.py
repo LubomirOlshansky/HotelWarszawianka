@@ -13,11 +13,15 @@ Blocks (exit 2, the reason on stderr):
   - running a scratch script (a .py, .sh or .zsh outside the project's tools/, which
     tools/check_safe_delete.py covers) that calls rmtree or `rm -r` without tools/safe_rm.py;
   - inline Python that calls rmtree on a computed path (use safe_rm.safe_rmtree).
+  - `rm -r $var` (or `$var/x`, `$(...)`) whose value can't be seen in the command: an unchecked
+    computed path is how the Developer folder went; clear it with
+    `python3 -I tools/safe_rm.py --root DIR "$var"` instead (the root is the escape hatch);
 Warns (exit 0, a note for Claude and the user):
-  - `rm -r $var` whose value can't be seen in the command (prefer tools/safe_rm.py --root);
   - `set -- $var` in a command or script: in zsh it does NOT split words (use ${=var} or an array).
-`cd DIR` and `NAME=value` earlier in the same command are followed. Anything it can't parse is
-let through, so it never gets in the way of other commands.
+`cd DIR` and `NAME=value` earlier in the same command are followed.
+It FAILS OPEN: a command it can't parse (bad quoting, an exception in the hook) is let through
+(exit 0), so a bug here never blocks unrelated work. The repo's own tools are covered by
+tools/check_safe_delete.py instead, which does not fail open.
 
 Enable it in .claude/settings.json next to guard_godot.py:
   {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command",
@@ -66,8 +70,8 @@ def _judge(target: str, env: dict[str, str], cwd: str, project: str) -> tuple[st
         return f"`{target}` ends in `{bare.split('/')[-1] or target}`: it deletes a parent or this folder", ""
     path = _expand(target, env)
     if path is None:
-        return "", (f"can't see what `{target}` holds; clear folders with "
-                    "`python3 -I tools/safe_rm.py --root DIR PATH` instead of rm -r on a variable")
+        return (f"can't see what `{target}` holds (a computed path); clear it with "
+                "`python3 -I tools/safe_rm.py --root DIR PATH`, which checks it first"), ""
     if any(c in GLOB for c in path):
         head = path
         while head and any(c in GLOB for c in head):
