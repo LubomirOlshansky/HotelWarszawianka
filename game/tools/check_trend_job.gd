@@ -3172,18 +3172,12 @@ func _o_beat() -> void:
 
 # --- P. Kuba's chapter call not lost by the deck -------------------------------------------------
 
-## A wallet with wallet.gd's `intro` and `jobs`: the story's facts (story_arc.gd reads them).
-class StoryWallet extends Fakes.Wallet:
-	var intro := {}
-	var jobs := {}
-
-
 ## Fable's critique of the handoff plan (2026-12-03): a DESKA call refused by the deck (within 250 m)
 ## burned the whole 20-minute DESKI_COOL. While padel is the story's next chapter it retries in
 ## DESKI_RETRY s; once padel is done (repeats are anyone's), the old DESKI_COOL stands.
 func _p_story_first() -> void:
 	_rig()
-	var sw := StoryWallet.new()
+	var sw := Fakes.Wallet.new()  # its `intro` and `jobs`: the story's facts
 	world.add_child(sw)
 	tj.wallet = sw
 	sw.intro["tajny"] = 3  # chapter 1 done: padel is next
