@@ -43,6 +43,7 @@ func _initialize() -> void:
 	_device()
 	_signals()
 	_crumbs()
+	_documented()
 	if _problems.is_empty():
 		print("check_stats: OK")
 		quit(0)
@@ -347,3 +348,41 @@ func _chapters() -> void:
 class FakeWallet extends Node:
 	var intro := {}
 	var jobs := {}
+
+
+## Quality audit 2026-12-04: nothing leaves the phone that docs/STATS.md and the privacy text don't
+## name. Every white-listed event has a row in STATS.md that names each of its properties, every
+## super property is named there, and the device facts are named in docs/privacy.md (and so on the
+## site's /privacy/, which tools/site_build.py makes from it).
+const PRIVACY_WORDS := {"gpu": "graphics chip", "ram_gb": "memory size", "device_model": "model", "os_version": "system version"}
+
+
+func _documented() -> void:
+	var docs := ProjectSettings.globalize_path("res://").path_join("../docs")
+	var stats := FileAccess.get_file_as_string(docs.path_join("STATS.md"))
+	var privacy := FileAccess.get_file_as_string(docs.path_join("privacy.md"))
+	if stats.is_empty() or privacy.is_empty():
+		_expect(false, "docs/STATS.md or docs/privacy.md not readable from %s" % docs)
+		return
+	var rows: PackedStringArray = []
+	for line in stats.split("\n"):
+		if line.begins_with("| `") or line.begins_with("| (every"):
+			rows.append(line)
+	for event: String in PlayStats.EVENTS:
+		var row := ""
+		for r in rows:
+			if r.split("|")[1].contains("`%s`" % event):
+				row = r
+		if row == "":
+			_expect(false, "docs/STATS.md has no row for the event %s" % event)
+			continue
+		for prop: String in PlayStats.EVENTS[event]:
+			_expect(row.contains(prop), "docs/STATS.md's %s row doesn't name %s" % [event, prop])
+	var s: PlayStats = PlayStats.new()
+	s.setup(true, false, true, "log", {"lang": "pl", "quality_tier": "low", "controls": "pads", "test_device": false})
+	for k: String in s._supers:
+		_expect(stats.contains("`%s`" % k), "docs/STATS.md doesn't name the super property %s" % k)
+		if PRIVACY_WORDS.has(k):
+			_expect(privacy.contains(PRIVACY_WORDS[k]), "docs/privacy.md doesn't say it sends the %s (%s)" % [PRIVACY_WORDS[k], k])
+	s.free()
+
