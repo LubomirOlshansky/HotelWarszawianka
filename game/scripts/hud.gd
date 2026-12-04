@@ -326,8 +326,8 @@ var _status_abort: Button
 var _abort_armed := 0.0
 ## How long an armed ✕ waits for its second tap (s). GDD §7: "✕ asks once".
 const ABORT_CONFIRM_S := 3.0
-## An armed ✕'s tint: the kit's red, so the second tap is plainly the drop.
-const ABORT_ARMED_TINT := Color(1.0, 0.42, 0.38)
+## An armed ✕'s tint: the kit's quit red, so the second tap is plainly the drop.
+const ABORT_ARMED_TINT := UiKit.ALERT
 ## Street races: the challenge button and a big banner (countdown, GO!).
 var _challenge: Button
 var _banner: Label
