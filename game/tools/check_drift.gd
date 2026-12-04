@@ -933,6 +933,27 @@ func _glow_up(ln: RefCounted, wp: PackedVector2Array) -> void:
 		for top: Vector3 in [f + Vector3(0, 21.0, 0), f + Vector3(DriftVenue.CAM.x * 4.0, 21.0, DriftVenue.CAM.y * 4.0)]:
 			if _inside(DriftVenue.footprint(top), wp):
 				_fail("V9: the flare at %s puts smoke over the track" % str(f))
+	# The fx and the searchlights go with the floor's root (hidden when the player leaves), cast nothing, and
+	# the searchlights start hidden (shown only with the floodlight, inside at night).
+	var root := Node3D.new()
+	var glow := DriftStadium.make_glow(root)
+	for g: MultiMeshInstance3D in glow:
+		if g.get_parent() != root or g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			_fail("V9: the glow-up's %s is not under the floor's root or casts a shadow" % g.name)
+	if glow[1].visible:
+		_fail("V9: the searchlights are built visible (they show only with the floodlight)")
+	# Outside the scene tree is_visible_in_tree() reads no parents: walk them (any hidden one hides the node).
+	root.visible = false
+	for g: MultiMeshInstance3D in glow:
+		var shown := g.visible
+		var up: Node = g.get_parent()
+		while up != null:
+			if up is Node3D and not (up as Node3D).visible:
+				shown = false
+			up = up.get_parent()
+		if shown:
+			_fail("V9: the glow-up's %s still shows with the floor's root hidden" % g.name)
+	root.free()
 	var code: String = (load(DriftPaddock.FX_SHADER) as Shader).code
 	if not code.contains("const float BURST_LIFE = %.1f;" % DriftPaddock.BURST_LIFE):
 		_fail("V9: drift_fx.gdshader's BURST_LIFE is not drift_paddock.gd's %.1f" % DriftPaddock.BURST_LIFE)

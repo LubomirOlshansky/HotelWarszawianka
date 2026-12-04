@@ -884,25 +884,34 @@ func _build_venue() -> void:
 	_flames.visible = false
 	_root.add_child(_flames)
 	# The glow-up (2026-12-04): the flares' smoke and the confetti (one draw), the searchlights at night (one).
-	_fx_mat = DriftPaddock.fx_material()
-	_fx = MultiMeshInstance3D.new()
-	_fx.name = "Fx"
-	_fx.multimesh = DriftPaddock.fx()
-	_fx.material_override = _fx_mat
-	_fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_root.add_child(_fx)
-	_beams = MultiMeshInstance3D.new()
-	_beams.name = "Beams"
-	_beams.multimesh = DriftPaddock.beams()
-	_beams.material_override = DriftPaddock.beam_material()
-	_beams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_beams.visible = false
-	_root.add_child(_beams)
+	var glow := make_glow(_root)
+	_fx = glow[0]
+	_fx_mat = _fx.material_override as ShaderMaterial
+	_beams = glow[1]
 	# Change 14: the floodlight from the roof for the lit floor and cars, at night, inside only; no shadow.
 	# Its cull mask is a layer only the floor, the wedge, the marks and the stadium's car carry (the review).
 	_flood = make_flood()
 	add_child(_flood)
 	_apply_tiers()
+
+
+## The glow-up's fx and searchlights as built (check_drift V9), under `root` (the floor's root, hidden when the
+## player leaves, so both go with it): [fx, beams], no shadow, the beams hidden until a night visit.
+static func make_glow(root: Node3D) -> Array[MultiMeshInstance3D]:
+	var fx := MultiMeshInstance3D.new()
+	fx.name = "Fx"
+	fx.multimesh = DriftPaddock.fx()
+	fx.material_override = DriftPaddock.fx_material()
+	fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(fx)
+	var beams := MultiMeshInstance3D.new()
+	beams.name = "Beams"
+	beams.multimesh = DriftPaddock.beams()
+	beams.material_override = DriftPaddock.beam_material()
+	beams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beams.visible = false
+	root.add_child(beams)
+	return [fx, beams]
 
 
 ## The floodlight as built (check_drift V8): dark, hidden, no shadow, lighting only FLOOD_LAYER.
