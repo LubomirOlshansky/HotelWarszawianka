@@ -123,6 +123,10 @@
 		"card_rest": 2.5,
 		"call_rest": 20
 	},
+	"chairs": {
+		"_note": "The office-chair race's invite (chair_race.gd, chair-race.md 13.12): after a beer-pong game against the open-space crew at THE TAPCZAN (or any pong win in an older save), a COTAM note invites the player to the Spire's staff door invite_after s of free driving later (the quiet after a finish and a hidden HUD wait).",
+		"invite_after": [20, 40]
+	},
 	"tajny": {
 		"_note": "The Tajny klient opening (tajny_klient.gd): Kebabulo rings call_at s into the first drive, again retry s after a no; his call card lives ring_life s; the kebab is warm for warm s from Kemal's counter; DŻEMINI's bribe comes bribe_at s into that drive and waits bribe_life s; the banners stay banner s.",
 		"call_at": [25, 35],
@@ -132,5 +136,17 @@
 		"bribe_at": 35,
 		"bribe_life": 14,
 		"banner": 2.5
+	},
+	"vipkac_shop": {
+		"_note": "Klaudia's personal shopper run at Vipkac (vipkac_shop.gd): between these hours (shop hours); the first call after first_call s, then every call_cool s after a run or a no.",
+		"hours": [10, 20],
+		"first_call": [540, 720],
+		"call_cool": 1800
+	},
+	"vipkac_drop": {
+		"_note": "Fabian's drop queue at Vipkac (vipkac_drop.gd): between these hours; the first call after first_call s (after Klaudia's, as the 2026-11-11 build), then every call_cool s.",
+		"hours": [9, 20],
+		"first_call": [780, 1200],
+		"call_cool": 1800
 	}
 }

@@ -3397,6 +3397,210 @@ func _intraco_prime_ground(ring: PackedVector2Array, base: PackedVector2Array,
 	_collide(_urect(0.71, 1.57, 1.15, 1.55))
 
 
+# --- The Jana Pawła II pavilions and Nowolipie 17B -----------------------------------------
+
+const ZAGLEBIE_ORIGIN := Vector2(-2119.5, -1028.4)
+const ZAGLEBIE_AXIS := Vector2(0.472, 0.882)
+const ZAGLEBIE_WALL := Color("#663137")
+const ZAGLEBIE_ROOF := Color("#71917d")
+const ZAGLEBIE_TERRACE := Color("#363937")
+const ZAGLEBIE_FRAME := Color("#292824")
+const ZAGLEBIE_AWNING := Color("#8c4347")
+const ZAGLEBIE_GLASS := Color("#3e4140")
+# North to south: start and end along the street, depth inland, ridge above the pavement.
+const ZAGLEBIE_PITCHES := [
+	Vector4(16.3, 20.3, 11.45, 3.75),
+	Vector4(23.2, 28.9, 11.65, 4.15),
+	Vector4(32.2, 38.3, 11.65, 4.35),
+	Vector4(41.7, 47.7, 11.70, 4.25),
+	Vector4(50.9, 56.9, 11.90, 4.30),
+	Vector4(60.1, 66.1, 11.75, 4.15),
+	Vector4(69.7, 76.0, 11.10, 4.30),
+]
+const ZAGLEBIE_END := 77.85
+const ZAGLEBIE_EAVE := 2.95
+const ZAGLEBIE_COVER := 2.65
+
+const NOWOLIPIE17B_HEIGHT := 14.2
+const NOWOLIPIE17B_WALL := Color("#d8ccb2")
+const NOWOLIPIE17B_ROOF := Color("#6a727c")
+const NOWOLIPIE17B_HEAD := Color("#555d66")
+const NOWOLIPIE17B_FRAME := Color("#eeeadf")
+const NOWOLIPIE17B_PLINTH := Color("#939087")
+
+
+## The fitted roof rectangles sit inside the shared OSM envelope. The links keep a wall at the
+## existing pavement anchors, where the storefront system finds its fascia planes.
+func _build_zaglebie_row(site: Dictionary) -> void:
+	kit_front(ZAGLEBIE_ORIGIN, ZAGLEBIE_ORIGIN + ZAGLEBIE_AXIS)
+	# The datum is the median ground along the front: the origin's single sample can sit low, and
+	# the terrain has 3 m spikes at three of the row's outline edges (a DTM artefact), which a max
+	# would lift the whole row onto. The walls run down to `foot` (the lowest ground).
+	var hs: Array[float] = []
+	for k in 14:
+		var q := ZAGLEBIE_ORIGIN + ZAGLEBIE_AXIS * (ZAGLEBIE_END * float(k) / 13.0)
+		hs.append(map.terrain_height(q.x, q.y))
+	hs.sort()
+	_g = hs[hs.size() / 2] + 0.1
+	_mode = M_STONE
+	# The northern turn is set back from the avenue and has a long transverse rear wing.
+	var north := PackedVector2Array([
+		_w(-5.35, -11.45), _w(16.3, -11.45), _w(16.3, 0.0),
+		_w(-1.75, 0.0), _w(-1.75, -3.2), _w(-5.35, -3.2),
+	])
+	var foot := _ground_under(north)
+	for part: PackedVector2Array in site["zone"]:
+		foot = minf(foot, _ground_under(part))
+	foot -= 0.25
+	_prism(kit_ccw(north), foot, _g + ZAGLEBIE_EAVE, ZAGLEBIE_WALL, ZAGLEBIE_TERRACE)
+	_collide(north)
+	_gable(-5.35, 16.3, -9.80, 1.65, _g + ZAGLEBIE_EAVE, 0.88,
+			ZAGLEBIE_WALL, ZAGLEBIE_ROOF.darkened(0.13))
+	_frustum(_lrect(Rect2(-5.35, -8.15, 5.35, 4.95)), _g + ZAGLEBIE_EAVE,
+			_lrect(Rect2(-4.35, -6.6, 3.35, 1.85)), _g + 3.55, ZAGLEBIE_ROOF, ZAGLEBIE_ROOF)
+	for section: Vector4 in [Vector4(0.0, 4.95, 8.15, 3.9), Vector4(5.1, 9.95, 8.15, 4.2),
+			Vector4(10.1, 16.05, 8.15, 4.0)]:
+		_zaglebie_pitch(section, 0.20)
+
+	var end := 16.3
+	for p: Vector4 in ZAGLEBIE_PITCHES:
+		if p.x - end > 0.05:
+			_zaglebie_link(end, p.x, foot)
+		var ring := _lrect(Rect2(p.x, -p.z, p.y - p.x, p.z))
+		_prism(ring, foot, _g + ZAGLEBIE_EAVE, ZAGLEBIE_WALL, Color.TRANSPARENT)
+		_collide(ring)
+		_zaglebie_pitch(p, 0.0)
+		end = p.y
+	_zaglebie_link(end, ZAGLEBIE_END, foot)
+
+	var terrace := kit_ccw(PackedVector2Array([
+		_w(2.0, -11.25), _w(77.9, -11.0), _w(77.9, -17.33),
+		_w(12.4, -17.33), _w(9.6, -14.1), _w(2.0, -14.1),
+	]))
+	var top := _g + ZAGLEBIE_COVER
+	_prism(terrace, top - 0.19, top, ZAGLEBIE_TERRACE.darkened(0.22), ZAGLEBIE_TERRACE)
+	_wall(_w(12.4, -17.30), _w(77.9, -17.30), foot, top - 0.19, -_b,
+			ZAGLEBIE_TERRACE.darkened(0.12))
+	for u: float in [10.3, 30.3, 49.3, 67.8, 77.65]:
+		_lbox(u, -11.75, 0.08, 0.08, foot, top - 0.19, ZAGLEBIE_FRAME)
+	# Small pale rooflights repeat in paired groups along the terrace.
+	for i in 20:
+		var u := 14.8 + i * 3.05
+		var rows := 2 if i % 5 in [1, 4] else 4
+		for j in rows:
+			_cap_piece(_rect(u, -12.62 - j * 1.17, 0.43, 0.38), top + 0.04,
+					Color("#aaa9a0").darkened(0.15 * float((i + j) % 4)))
+
+	# The existing door leaves sit at u 7.5, 23.5, 39.5, 55.4 and 71.5.
+	var bays := [Vector2(-1.48, 2.22), Vector2(2.50, 8.36), Vector2(8.70, 16.10),
+		Vector2(16.40, 24.74), Vector2(25.05, 31.60), Vector2(32.00, 40.83),
+		Vector2(41.15, 48.48), Vector2(48.80, 56.61), Vector2(56.92, 65.10),
+		Vector2(65.42, 72.53), Vector2(72.85, 77.55)]
+	kit_night("retail_podium")
+	for i in bays.size():
+		var bay: Vector2 = bays[i]
+		var variation := float(i % 3)
+		var fascia := _g + 2.66 + variation * 0.04
+		var awning := ZAGLEBIE_AWNING.darkened(variation * 0.11)
+		kit_shopfront((bay.x + bay.y) * 0.5, _g + 0.10, fascia, (bay.y - bay.x) * 0.5,
+				ZAGLEBIE_FRAME, ZAGLEBIE_GLASS, ZAGLEBIE_WALL.darkened(0.18 + variation * 0.08), awning)
+		kit_edge_line(Vector2(bay.x + 0.20, fascia - 0.22), Vector2(bay.y - 0.20, fascia - 0.22),
+				Color("#ead0a6"), 0.065)
+		var mullion := lerpf(bay.x, bay.y, 0.35)
+		kit_face(0.055)
+		kit_lesenes(mullion, mullion, _g + 0.56, fascia - 0.09, 1, ZAGLEBIE_FRAME, 0.08)
+		kit_face(0.0)
+
+
+## Ridges run inland. Short hips clip the ends of the long roof slopes.
+func _zaglebie_pitch(section: Vector4, inset: float) -> void:
+	var middle := (section.x + section.y) * 0.5
+	var front := -inset
+	var back := -section.z
+	_frustum(_lrect(Rect2(section.x, back, section.y - section.x, front - back)),
+			_g + ZAGLEBIE_EAVE, _lrect(Rect2(middle - 0.11, back + 0.85, 0.22, front - back - 1.80)),
+			_g + section.w, ZAGLEBIE_ROOF, ZAGLEBIE_ROOF.lightened(0.14))
+	# The narrow ribs follow the slope between the long eaves and the raised ridge.
+	var rise := section.w - ZAGLEBIE_EAVE
+	var half_width := (section.y - section.x) * 0.5 - 0.11
+	for side: float in [-1.0, 1.0]:
+		var normal := (Vector3(_a.x, 0.0, _a.y) * side * rise + Vector3.UP * half_width).normalized()
+		for i in 6:
+			var v := lerpf(back + 1.1, front - 1.2, float(i) / 5.0)
+			var a := _w(middle + side * (0.11 + half_width * 0.025), v)
+			var b := _w(middle + side * (0.11 + half_width * 0.975), v)
+			var offset := Vector3(_b.x, 0.0, _b.y) * 0.048
+			var high := Vector3(a.x, _g + section.w - rise * 0.025 + 0.036, a.y)
+			var low := Vector3(b.x, _g + ZAGLEBIE_EAVE + rise * 0.025 + 0.036, b.y)
+			_quad(high, low, low + offset, high + offset, normal, ZAGLEBIE_ROOF.darkened(0.23))
+
+
+## Low connecting shop bays leave breaks between the pitched roofs behind the shop line.
+func _zaglebie_link(from: float, to: float, foot: float) -> void:
+	var ring := _lrect(Rect2(from, -11.5, to - from, 11.5))
+	_prism(ring, foot, _g + ZAGLEBIE_EAVE - 0.18, ZAGLEBIE_WALL, ZAGLEBIE_TERRACE)
+	_collide(ring)
+
+
+## The avenue wall is straight through the intermediate OSM survey vertices. The other edges
+## retain the end shoulders and small returns on the courtyard side.
+func _build_nowolipie17b(site: Dictionary) -> void:
+	var raw: PackedVector2Array = site["zone"][0]
+	var ring := kit_ccw(raw.slice(0, 13))
+	_g = _ground_under(ring)
+	_mode = M_STONE
+	var top := _g + NOWOLIPIE17B_HEIGHT
+	_prism(ring, _g - 0.55, top, NOWOLIPIE17B_WALL, NOWOLIPIE17B_ROOF)
+	_collide(ring)
+	kit_front(ZAGLEBIE_ORIGIN, ZAGLEBIE_ORIGIN + ZAGLEBIE_AXIS)
+	for u: float in [20.7, 37.5, 54.7, 72.2]:
+		var cross := kit_ccw(PackedVector2Array([
+			_w(u - 0.5, -19.45), _w(u + 0.5, -19.45), _w(u + 0.5, -21.85),
+			_w(u + 2.05, -21.85), _w(u + 2.05, -23.2), _w(u + 0.5, -23.2),
+			_w(u + 0.5, -26.0), _w(u - 0.5, -26.0), _w(u - 0.5, -23.2),
+			_w(u - 2.05, -23.2), _w(u - 2.05, -21.85), _w(u - 0.5, -21.85),
+		]))
+		_prism(cross, top, top + 0.49, NOWOLIPIE17B_HEAD, NOWOLIPIE17B_HEAD.lightened(0.10))
+		_prism(_rect(u, -22.55, 0.63, 0.78), top + 0.49, top + 0.85,
+				NOWOLIPIE17B_HEAD, NOWOLIPIE17B_ROOF)
+		kit_chimney(u - 1.45, -24.1, top, 0.77, NOWOLIPIE17B_HEAD, 0.66)
+		kit_chimney(u + 1.55, -21.0, top, 0.67, NOWOLIPIE17B_HEAD, 0.63)
+
+	var rows := [_g + 0.93, _g + 3.57, _g + 6.21, _g + 8.85, _g + 11.49]
+	var street_out := Vector2(-ZAGLEBIE_AXIS.y, ZAGLEBIE_AXIS.x)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		# flats_warm groups the residential pane lights by flat.
+		kit_night("flats_warm", NOWOLIPIE17B_HEIGHT)
+		kit_flat(6.0)
+		kit_ledge(0.04, width - 0.04, _g - 0.33, 1.03, NOWOLIPIE17B_PLINTH, 0.046)
+		kit_ledge(0.04, width - 0.04, top - 0.19, 0.19, NOWOLIPIE17B_FRAME, 0.065)
+		var side := out.dot(street_out)
+		if side > 0.98 and width > 60.0:
+			var rhythm := []
+			for pair in 8:
+				if pair > 0:
+					rhythm.append(-0.64)
+				rhythm.append_array([1.0, 1.0])
+			var columns := kit_rhythm(1.0, width - 1.0, rhythm)
+			kit_casements(columns, rows, 1.37, 1.02, NOWOLIPIE17B_FRAME, PAL_GLASS_DARK, Bars.MULLION)
+			kit_shade(0.05, width - 0.05, top - 0.21, 0.20, NOWOLIPIE17B_WALL)
+		elif side < -0.98 and width > 40.0:
+			# The courtyard face is measured south to north. Door and stair share the axis.
+			kit_panes([5.2, 8.4, 11.9, 15.2, 22.6, 25.9, 29.4, 32.7, 39.7, 43.0, 46.4, 49.0],
+					rows, 2.05, 1.37, PAL_GLASS_DARK)
+			for u: float in [1.5, 18.95, 36.15, 51.5]:
+				kit_stair_strip(u, _g + 3.05, top - 0.30, 0.56, NOWOLIPIE17B_FRAME, PAL_GLASS_DARK, 2.64)
+				kit_lobby(u - 0.53, u + 0.53, 2.47, Color("#ac835c"))
+				kit_canopy(u, _g + 2.55, 1.03, 0.9, NOWOLIPIE17B_PLINTH, NOWOLIPIE17B_WALL)
+		elif side < -0.98 and width > 6.0:
+			kit_panes(kit_rhythm(0.7, width - 0.7, [1, 1]), rows, 1.90, 1.37, PAL_GLASS_DARK)
+		elif side > -0.35 and side < 0.35 and width > 5.25:
+			kit_casements([width * 0.52], rows, 1.36, 0.60, NOWOLIPIE17B_FRAME, PAL_GLASS_DARK, Bars.MULLION)
+
 # --- Biuro Rzecznika Praw Obywatelskich (docs/landmarks/specs/rpo.md) --------------------------
 
 const RPO_NAME := "Biuro Rzecznika Praw Obywatelskich"
@@ -3668,3 +3872,160 @@ func _rpo_stacks(roof: PackedVector3Array) -> void:
 			kit_front(at, at + axis)
 			_lbox(0.0, 0.0, 0.42, 0.55, p.y - 0.75, p.y + float(ridge[3]),
 					RPO_BRICK, M_STONE, RPO_STACK_CAP)
+
+
+# --- Pałac Marii Radziwiłłowej (docs/landmarks/specs/radziwillowa.md) --------------------------
+
+const RADZIWILLOWA_ORIGIN := Vector2(-1317.7, -1572.7)
+const RADZIWILLOWA_AXIS := Vector2(0.7009, -0.7133)
+const RADZIWILLOWA_WALL := Color("#e4d7b9")
+const RADZIWILLOWA_TRIM := Color("#a19989")
+const RADZIWILLOWA_FRAME := Color("#f6f2e6")
+const RADZIWILLOWA_GLASS := Color("#555554")
+const RADZIWILLOWA_TILE := Color("#a35f4b")
+const RADZIWILLOWA_EAVE := 9.6
+
+
+func _build_radziwillowa(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(RADZIWILLOWA_ORIGIN, RADZIWILLOWA_ORIGIN + RADZIWILLOWA_AXIS)
+	var eaves := _lpoly([
+		[0.0, 0.0], [7.2, 0.0], [7.2, 3.1], [30.8, 3.1], [30.8, 0.0], [40.2, 0.0],
+		[39.2, 17.5], [-0.3, 17.5],
+	])
+	var walls := eaves.duplicate()
+	walls.insert(7, _w(23.05, 17.5))
+	walls.insert(8, _w(23.05, 18.05))
+	walls.insert(9, _w(15.95, 18.05))
+	walls.insert(10, _w(15.95, 17.5))
+	for i in walls.size():
+		var a := walls[i]
+		var b := walls[(i + 1) % walls.size()]
+		if i == 6:
+			kit_flood(FLOOD_CREAM)
+		elif i == 11:
+			_flood = false
+		_wall(a, b, _g - 0.65, _g + RADZIWILLOWA_EAVE, _out(walls, a, b), RADZIWILLOWA_WALL)
+	_collide(walls)
+	_radziwillowa_roof(eaves)
+
+	var stack := RADZIWILLOWA_WALL.lightened(0.26)
+	_lbox(7.45, 9.65, 0.49, 1.16, _g + 14.6, _g + 18.5, stack)
+	_lbox(32.15, 9.65, 0.49, 1.16, _g + 14.6, _g + 18.5, stack)
+	_lbox(19.5, 11.55, 1.68, 0.52, _g + 14.7, _g + 16.8, stack)
+
+	var crest := _w(19.5, 17.5)
+	kit_front(crest, crest + _b)
+	_gable(0.55, -2.65, 0.0, 3.55, _g + RADZIWILLOWA_EAVE, 1.8,
+			RADZIWILLOWA_WALL, Color("#727b71"), false)
+	_radziwillowa_forecourt(eaves[7], eaves[6])
+	_radziwillowa_returns(walls)
+	_radziwillowa_dormers()
+
+
+## Seven axes across the forecourt, with the centre standing on the shallow projection.
+func _radziwillowa_forecourt(a: Vector2, b: Vector2) -> void:
+	var width := kit_front(a, b)
+	kit_night("public_dark", RADZIWILLOWA_EAVE)
+	kit_flood(FLOOD_CREAM)
+	var bays := kit_rhythm(0.0, width, [-0.35, 1, 1, 1, 1.23, 1, 1, 1, -0.35])
+	for i in [0, 1, 2, 4, 5, 6]:
+		var u: float = bays[i]
+		kit_tenement_window(u, _g + 1.82, 2.42, 0.73, RADZIWILLOWA_FRAME,
+				RADZIWILLOWA_TRIM, Head.LINTEL, RADZIWILLOWA_GLASS, Bars.CROSS)
+		kit_casement(u, _g + 6.74, 1.54, 0.62, RADZIWILLOWA_FRAME, RADZIWILLOWA_GLASS,
+				Bars.MULLION, true, RADZIWILLOWA_TRIM.lightened(0.13))
+	var centre: float = bays[3]
+	kit_face(0.55)
+	kit_gateway(centre, _g + 0.20, 2.83, 1.05, RADZIWILLOWA_TRIM)
+	kit_ledge(centre - 1.42, centre + 1.42, _g + 0.04, 0.18, RADZIWILLOWA_TRIM, 0.65)
+	kit_casements([centre - 0.66, centre + 0.66], [_g + 6.76], 1.56, 0.43,
+			RADZIWILLOWA_FRAME, RADZIWILLOWA_GLASS, Bars.MULLION)
+	_flood = false
+
+
+func _radziwillowa_returns(ring: PackedVector2Array) -> void:
+	var plinth := RADZIWILLOWA_TRIM.lerp(RADZIWILLOWA_WALL, 0.55)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark", RADZIWILLOWA_EAVE)
+		if i >= 6 and i <= 10:
+			kit_flood(FLOOD_CREAM)
+		if width > 0.65:
+			kit_shade(0.16, width - 0.16, _g + 9.46, 0.23, RADZIWILLOWA_WALL)
+			kit_shade(0.16, width - 0.16, _g + 5.93, 0.17, RADZIWILLOWA_WALL)
+			if i == 8:
+				kit_shade(0.16, width * 0.5 - 1.46, _g + 0.88, 0.25, plinth)
+				kit_shade(width * 0.5 + 1.46, width - 0.16, _g + 0.88, 0.25, plinth)
+			else:
+				kit_shade(0.16, width - 0.16, _g + 0.88, 0.25, plinth)
+		_flood = false
+		if i in [5, 11]:
+			var cols := kit_rhythm(width * 0.10, width * 0.90, [-0.35, 1, 1, 1, -0.35])
+			kit_casements(cols, [_g + 1.70], 2.36, 0.64, RADZIWILLOWA_FRAME,
+					RADZIWILLOWA_GLASS, Bars.CROSS, true)
+			kit_casements(cols, [_g + 6.70], 1.45, 0.54, RADZIWILLOWA_FRAME,
+					RADZIWILLOWA_GLASS, Bars.MULLION, true)
+		elif i in [0, 2, 4]:
+			var cols := _spread(0.8, width - 0.8, 5 if i == 2 else 2)
+			kit_panes(cols, [_g + 1.76], 1.19, 2.36, RADZIWILLOWA_GLASS)
+			kit_panes(cols, [_g + 6.77], 0.89, 1.49, RADZIWILLOWA_GLASS)
+
+
+## The gabled dormers have actual roof cheeks and a lean, dark casement on each face.
+func _radziwillowa_dormers() -> void:
+	kit_front(RADZIWILLOWA_ORIGIN, RADZIWILLOWA_ORIGIN + RADZIWILLOWA_AXIS)
+	var out := _b
+	var groups := [
+		[[8.3, 12.7, 16.8, 23.3, 27.5, 31.7], 15.45, 11.51],
+		[[10.0, 14.3, 18.6, 22.9, 27.2], 5.25, 11.78],
+	]
+	var dormers: Array[Vector3] = []
+	for group: Array in groups:
+		for u: float in group[0]:
+			var p := _w(u, group[1])
+			dormers.append(Vector3(p.x, _g + float(group[2]), p.y))
+	for i in dormers.size():
+		var p := dormers[i]
+		var at := Vector2(p.x, p.z)
+		var normal := out if i < 6 else -out
+		kit_front(at, at + Vector2(normal.y, -normal.x))
+		kit_night("public_dark", RADZIWILLOWA_EAVE)
+		_lbox(0.0, -0.92, 0.71, 0.92, p.y - 0.45, p.y + 0.93, RADZIWILLOWA_TILE.darkened(0.14))
+		kit_casement(0.0, p.y + 0.11, 0.72, 0.38, RADZIWILLOWA_FRAME,
+				RADZIWILLOWA_GLASS, Bars.MULLION, false)
+		kit_front(at, at - normal)
+		_gable(-0.10, 1.88, 0.0, 0.82, p.y + 0.93, 0.80,
+				RADZIWILLOWA_TRIM, RADZIWILLOWA_TILE, false)
+
+
+## The main hip and the two garden hips share the valley edges.
+func _radziwillowa_roof(eaves: PackedVector2Array) -> void:
+	var p := PackedVector3Array()
+	for corner: Vector2 in eaves:
+		p.append(Vector3(corner.x, _g + RADZIWILLOWA_EAVE, corner.y))
+	for ridge: Vector3 in [
+		Vector3(6.4, 16.6, 10.0), Vector3(31.8, 16.6, 10.0),
+		Vector3(3.6, 13.2, 3.5), Vector3(3.6, 13.2, 7.0),
+		Vector3(35.6, 13.2, 3.6), Vector3(35.6, 13.2, 7.0),
+	]:
+		var corner := _w(ridge.x, ridge.z)
+		p.append(Vector3(corner.x, _g + ridge.y, corner.y))
+
+	var slopes := [
+		[0, 1, 10], [1, 2, 11], [1, 11, 10], [0, 10, 11], [0, 11, 7], [7, 11, 8],
+		[2, 3, 9], [2, 9, 8], [2, 8, 11], [3, 4, 12], [3, 12, 13], [3, 13, 9],
+		[4, 5, 12], [5, 13, 12], [5, 6, 13], [6, 9, 13], [7, 8, 9], [7, 9, 6],
+	]
+	for face: Array in slopes:
+		var a := p[face[0]]
+		var b := p[face[1]]
+		var c := p[face[2]]
+		var n := (b - a).cross(c - a).normalized()
+		if n.y < 0.0:
+			n = -n
+		_tri(a, b, c, n, RADZIWILLOWA_TILE, Vector2(-1.0, -1.0),
+				Vector2(-1.0, -1.0), Vector2(-1.0, -1.0), -1.0)

@@ -34,7 +34,9 @@ LOST = 0.25
 # L1 OSM blocks under a model whose centroid misses them (towers' podiums, courtyard wings); L2 big
 # outlines a small model's centroid falls in (BACKLOG "From map north").
 L1_MAX = 15
-L2_MAX = 73
+# North-east area (4 Dec 2026, PR #1319): 8 more L2 outlines, all in the new area (big OSM outlines a
+# small model's centroid falls in, e.g. 709,-2437 and 1928,-2693); the old map's 73 unchanged.
+L2_MAX = 81
 MIN_AREA = 20.0
 CELL = 50.0
 

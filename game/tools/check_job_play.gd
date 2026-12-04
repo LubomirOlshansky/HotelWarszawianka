@@ -732,7 +732,10 @@ func _s_a_setup() -> void:
 			named += 1
 			var k := ZAGS.find(str(st["zag"]))
 			_ok(st["name"] == BOARDS[k] and str(st["tag"]) != "", "A: %s wears its board and tag (%s)" % [st["zag"], st["name"]])
-			_ok((st["node"] as Node3D).get_node_or_null("NamedStand") != null, "A: %s has a NamedStand mesh" % st["zag"])
+			# A pavilion of the real row (F, 2026-12-03): the building is the shop, so no kiosk mesh or body.
+			_ok(bool(st.get("pav", false)) and (st["node"] as Node3D).get_node_or_null("NamedStand") == null \
+					and (st["node"] as Node3D).find_children("*", "StaticBody3D", true, false).is_empty(),
+					"A: %s is a pavilion of the row: no kiosk mesh, no kiosk body" % st["zag"])
 	_ok(named == 5, "A: the Zagłębie's five stands (%d)" % named)
 	for i in plain_stands:
 		_ok(_stand(i)["name"] == "" and _stand(i)["tag"] == "", "A: stand %d unnamed" % i)
@@ -1035,13 +1038,13 @@ func _s_b_idle() -> void:
 	# the Zagłębie's welcome
 	_rig()
 	q = r.q
-	var femina: Vector2 = Zaglebie.femina_at(_data["origin"])
+	var femina: Vector2 = Zaglebie.row_at(_data["origin"])
 	var spot81 := _clear_spot(femina, 81.0)
 	var spot79 := _clear_spot(femina, 79.0)
 	_at(spot81)
 	t0 = r.hud.toasts.size()
 	_f()
-	_ok(r.hud.toasts.size() == t0 and not r.wallet.keep.has("zaglebie_seen") and _last_ask("zaglebie:welcome") == -1, "B: 81 m from Kino Femina: nothing")
+	_ok(r.hud.toasts.size() == t0 and not r.wallet.keep.has("zaglebie_seen") and _last_ask("zaglebie:welcome") == -1, "B: 81 m from the pavilion row: nothing")
 	_at(spot79)
 	_f()
 	_ok(_last_ask("zaglebie:welcome") >= 0 and r.hud.toasts.size() == t0 + 1 and r.hud.toasts.back() == "Komentarz" and int(r.wallet.keep.get("zaglebie_seen", 0)) == 1,
@@ -1421,7 +1424,7 @@ func _s_e_results() -> void:
 		var total := roundi((fare + tip) * (1.5 if night else 1.0))
 		_ok(r.wallet.money - money0 == total and r.wallet.respect - resp0 == (10 if h >= 0.4 else 0) and r.wallet.kinds.size() == kinds0 + 1 \
 				and r.wallet.kinds.back() == "kebab", "E: the pay %d (fare %d + tip %d%s), respect, kind once" % [total, fare, tip, " x1.5" if night else ""])
-		_ok(absf(float(r.wallet.best["kebab:%d:%s" % [o["stand"], o["name"]]]) - clock) < 0.0001, "E: the record under the order's key")
+		_ok(absf(float(r.wallet.best["kebab:%d:%s" % [o["stand"], o["name"]]]) - snappedf(clock, 0.1)) < 0.0001, "E: the record under the order's key (snapped to 0.1 s, as wallet.gd keeps it)")
 		var word := "still hot" if h >= 0.7 else ("warm" if h >= 0.4 else "cold")
 		var word_pl := "WCIĄŻ GORĄCY" if h >= 0.7 else ("CIEPŁY" if h >= 0.4 else "ZIMNY")
 		var hot := h >= 0.4
@@ -3394,6 +3397,8 @@ func _s_n_places() -> void:
 	var turned := true
 	for i in q._stands.size():
 		var st := _stand(i)
+		if bool(st.get("pav", false)):
+			continue  # a Zagłębie pavilion has no kiosk to turn (its door is the pavilion's)
 		var side := Vector2(st["at"].x - st["ring"].x, st["at"].z - st["ring"].z).normalized()
 		turned = turned and absf(angle_difference((st["node"] as Node3D).rotation.y, atan2(side.x, side.y))) < 0.001
 	_ok(turned, "N: every kiosk's node faces the road")
@@ -3833,7 +3838,7 @@ func _s_n_cards() -> void:
 	# the welcome comes once, whatever the save says
 	_rig()
 	q = r.q
-	var femina: Vector2 = Zaglebie.femina_at(_data["origin"])
+	var femina: Vector2 = Zaglebie.row_at(_data["origin"])
 	var spot81 := _clear_spot(femina, 81.0)
 	var spot79 := _clear_spot(femina, 79.0)
 	_at(spot79)

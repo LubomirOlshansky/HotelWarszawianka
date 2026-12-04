@@ -2,10 +2,11 @@
 
 ## Backlog
 - fixed: rail_covers found the Zawiszy and Żelazna decks by group number, so any bake with more bridges took the wrong deck off (a railway bridge at 1452, 1225); now found by place
-- found: the new area's fences are untyped (fence default share 10.1 %, ratchet raised on purpose); fence census next
+- found: the new area's fences still want a census (object_types v5 types most of them: fence default 8.7 %, under the 9.1 % ratchet)
+- fixed: the area is put on main's map: main's later passes re-run, main's elements kept away from the corner and its seam band, main's raster pixels outside the re-bake windows (graft_proof against main: five pass counters only)
+- found: the bake chain does not reproduce main's map exactly (a few edges, tree records, light phases; tools/diff_map.py); the graft keeps main's
 - found: bake_street_pois places scooters greedily over the whole map, so new ground moves a few far ones; the graft keeps main's away from the corner
 - found: FALL at Zygmunta Słomińskiego (-1658, -2733), a 1.5 m drop at the new north-west edge (check_walk); fix or fence it before any store build
-- found: fence-default ratchets raised for the new area (10.2 % fence, 12.0 % all); ratchet them back down after the new area's fence census
 - found: phone bench (iPhone, A56, Nothing) owed for the new area before a store build
 
 ## Roadmap

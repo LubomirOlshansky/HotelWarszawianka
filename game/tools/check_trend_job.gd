@@ -301,7 +301,7 @@ var _marks: Array[String] = []
 var first_at := {}
 ## Frames the play has run (an independent clock: the job's own seconds are checked against it).
 var _frames := 0
-const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "O1", "O2", "O3", "O4", "O5", "O6", "O7", "O8", "N1", "N2", "N3", "N4", "N5", "N6", "N7", "N8", "N9"]
+const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "O1", "O2", "O3", "O4", "O5", "O6", "O7", "O8", "N1", "N2", "N3", "N4", "N5", "N6", "N7", "N8", "N9", "P"]
 
 
 func _initialize() -> void:
@@ -340,11 +340,13 @@ func _run() -> void:
 	_o_gaps()
 	_sec("N. the breaks")
 	_n_gaps()
+	_sec("P. Kuba's chapter call by the deck")
+	_p_story_first()
 	for part: String in PARTS:
 		if not _marks.has(part):
 			problems.append("part %s did not run to its end (a script error?)" % part)
 	if problems.is_empty():
-		print("check_trend_job: OK (%d checks; A-O, %.1f s)" % [_n, (Time.get_ticks_msec() - t0) / 1000.0])
+		print("check_trend_job: OK (%d checks; A-P, %.1f s)" % [_n, (Time.get_ticks_msec() - t0) / 1000.0])
 		quit(0)
 	else:
 		print("check_trend_job: PROBLEMS")
@@ -2975,6 +2977,9 @@ func _o_look() -> void:
 	_ok(is_equal_approx(tj._deski_at, tj._played + 1200.0), "...and the next call is 1200 s away")
 	_press(1)
 	# The dice of the call: caller, injured and the match's seed by the done jobs and the seconds played.
+	# Repeats only: with the padel chapter still open the call is always Kuba's (fix-plan v2 F4), and
+	# fakes.gd's wallet has wallet.gd's [intro] since chair race 3b, so the chapter is marked done here.
+	wallet.intro["qdone_padel"] = 1
 	for e: Array in [[0, 0.0], [2, 130.4], [3, 777.6], [1, 1500.0]]:
 		_rest_call()
 		tj.done = int(e[0])
@@ -2986,6 +2991,7 @@ func _o_look() -> void:
 		var seed_next := rng.randi()
 		_ok(tj.offer_deski_call(true) and tj.order["customer"] == who and tj.order["hurt"] == hurt and tj.order["seed"] == seed_next, "the call's caller, injured and seed come from the done jobs and the seconds played (%s, %s)" % [who, hurt])
 		_press(1)
+	wallet.intro.erase("qdone_padel")
 	# Zuzia waits for the calls too.
 	_rig()
 	_hour(12.0, 1)
@@ -3162,3 +3168,35 @@ func _o_beat() -> void:
 	_ok(n >= 29 and n <= 32, "the sticker goes up half a second after the sticker's leg began (frame %d)" % n)
 	_abort()
 	_mark("O8")
+
+
+# --- P. Kuba's chapter call not lost by the deck -------------------------------------------------
+
+## Fable's critique of the handoff plan (2026-12-03): a DESKA call refused by the deck (within 250 m)
+## burned the whole 20-minute DESKI_COOL. While padel is the story's next chapter it retries in
+## DESKI_RETRY s; once padel is done (repeats are anyone's), the old DESKI_COOL stands.
+func _p_story_first() -> void:
+	_rig()
+	var sw := Fakes.Wallet.new()  # its `intro` and `jobs`: the story's facts
+	world.add_child(sw)
+	tj.wallet = sw
+	sw.intro["tajny"] = 3  # chapter 1 done: padel is next
+	_hour(12.0, 1)
+	_rested()
+	_at(GATE + Vector2(0.0, 100.0))
+	tj._deski_at = tj._played
+	_secs(0.6)
+	_ok(tj.idle() and tj._deski_at <= tj._played + Trend.DESKI_RETRY + 0.01,
+			"by the deck Kuba's chapter call retries in %.0f s (was %.0f s later)" % [Trend.DESKI_RETRY, tj._deski_at - tj._played])
+	_at(HOME)
+	_ok(_until_phase(Activity.Phase.RING, Trend.DESKI_RETRY + 1.0) and _caller() == "Kuba", "and Kuba rings once away from the deck")
+	_press(1)
+	_until_idle(2.0)
+	sw.intro["qdone_padel"] = 1  # padel done: a repeat call by the deck keeps DESKI_COOL
+	_rested()
+	_at(GATE + Vector2(0.0, 100.0))
+	tj._deski_at = tj._played
+	_secs(0.6)
+	_ok(tj._deski_at > tj._played + Trend.DESKI_RETRY + 1.0, "after padel a refusal by the deck keeps the full cool-down")
+	_at(HOME)
+	_mark("P")

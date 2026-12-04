@@ -1049,73 +1049,499 @@ func _magenta_dark() -> Color:
 # Parody names only (no real bar's name on a sign or a card).
 
 
-# --- Stacja Filtrów (F, 2026-11-06): spec docs/landmarks/specs/filtry.md -----------------------
+# --- Stacja Filtrów Lindleya (docs/landmarks/specs/filtry.md) ---------------------------------
 
-const FT_C := Vector2(-1951.0, 1206.0)  # the tower's centre, on the orthophoto
-const FT_R := 7.0  # the shaft's radius at the plinth
-const FT_BRICK := Color("#a84a32")
-const FT_BRICK_DARK := Color("#8a3a28")
-const FT_STONE := Color("#c9bda6")
-const FT_BUST := Vector2(-1937.0, 1226.0)  # Starynkiewicz, south-east of the tower
+const FT_C := Vector2(-1951.0, 1206.0)
+const FT_BUST := Vector2(-1937.0, 1226.0)
+const FT_BRICK := Color("#a4543b")
+const FT_TOWER_BRICK := Color("#984d3a")
+const FT_TOWER_DARK := Color("#834232")
+const FT_STONE := Color("#d7cab1")
+const FT_IRON := Color("#3d4745")
+const FT_SASH := Color("#b9b9aa")
+const FT_WARM_GLASS := Color("#baa583")
+const FT_LAMP := Color("#ffe1ab")
+const FT_ZINC := Color("#606b6b")
+const FT_CLAY := Color("#854838")
+const FT_GRASS := Color("#78994e")
+const FT_EAST := Vector2(0.9968, 0.0800)
+const FT_SOUTH := Vector2(-0.0800, 0.9968)
+const FT_FILTROWA := Vector2(0.9991, 0.0424)
+
+# Line of the mapped precinct wall, in from the four roads. Its corners exclude nearby houses
+# from both the footprint search and the replacement of ordinary city geometry.
+const FT_BOUNDARY := [
+	-2266.02, 1144.7, -1623.4, 1197.9, -1620.8, 1200.1, -1647.0, 1515.7,
+	-1654.2, 1632.5, -1660.9, 1646.6, -1670.0, 1655.0, -1683.6, 1659.8,
+	-2302.2, 1634.4, -2310.1, 1624.0, -2319.3, 1555.5, -2312.4, 1463.2,
+	-2304.4, 1374.3, -2288.3, 1169.9, -2283.79, 1157.54,
+]
+
+# Rounded OSM footprint centres. Each profile is eave height, roof rise, and roof inset.
+# The LoD2 roof grid and the photo attributions are in the spec's massing table.
+const FT_PROFILES := {
+	Vector2i(-1713, 1545): Vector3(3.5, 0, 0),  # Southeast kiosk
+	Vector2i(-1724, 1518): Vector3(3.45, 0.35, 1.5),  # Southeast service range
+	Vector2i(-1970, 1457): Vector3(10.5, 0, 0),  # Central valve house
+	Vector2i(-1726, 1496): Vector3(4.2, 1.5, 2.4),  # East transverse service range
+	Vector2i(-1916, 1523): Vector3(4.3, 0, 0),  # South yard annex 3
+	Vector2i(-2095, 1620): Vector3(3.5, 0.3, 0.8),  # SW reservoir west headhouse
+	Vector2i(-1908, 1510): Vector3(3.9, 0, 0),  # South yard north kiosk
+	Vector2i(-1898, 1489): Vector3(4, 1.5, 2.9),  # Long south yard range
+	Vector2i(-1969, 1435): Vector3(5, 0, 0),  # South central utility block
+	Vector2i(-2096, 1568): Vector3(9.4, 0, 0),  # Southwest boiler/service range
+	Vector2i(-1962, 1509): Vector3(5.4, 0.3, 1.3),  # South central pavilion
+	Vector2i(-1943, 1520): Vector3(5.2, 0, 0),  # South yard annex 1
+	Vector2i(-1895, 1526): Vector3(3.8, 0, 0),  # South yard annex 4
+	Vector2i(-1929, 1522): Vector3(5.3, 0, 0),  # South yard annex 2
+	Vector2i(-1837, 1540): Vector3(3.1, 0.4, 1.25),  # Southeast yard pavilion
+	Vector2i(-1654, 1539): Vector3(4, 0, 0),  # Krzywickiego sentry/utility shelter
+	Vector2i(-1663, 1208): Vector3(6.6, 0, 0),  # Northeast service house
+	Vector2i(-1967, 1175): Vector3(4.55, 1.85, 1.8),  # Brick gatehouse
+	Vector2i(-2021, 1635): Vector3(2.4, 0, 0),  # SW reservoir south headhouse east
+	Vector2i(-2065, 1633): Vector3(2.6, 0, 0),  # SW reservoir south headhouse west
+	Vector2i(-2054, 1278): Vector3(3.4, 0, 0),  # West inner lawn north headhouse
+	Vector2i(-1838, 1249): Vector3(3.8, 0, 0),  # East technical yard kiosk
+	Vector2i(-2099, 1274): Vector3(3.2, 0, 0),  # West outer lawn headhouse east
+	Vector2i(-2182, 1267): Vector3(3.3, 0, 0),  # West outer lawn headhouse centre
+	Vector2i(-2260, 1261): Vector3(3.3, 0, 0),  # West outer lawn headhouse west
+	Vector2i(-2286, 1430): Vector3(5.4, 0, 0),  # West outer lawn southwest headhouse
+	Vector2i(-2060, 1216): Vector3(3, 0, 0),  # Museum forecourt shed
+	Vector2i(-1820, 1297): Vector3(3.2, 0, 0),  # East outer lawn headhouse west
+	Vector2i(-1737, 1303): Vector3(3.2, 0, 0),  # East outer lawn headhouse centre
+	Vector2i(-1649, 1311): Vector3(3.15, 0, 0),  # East outer lawn headhouse east
+	Vector2i(-1800, 1495): Vector3(2.8, 0, 0),  # East cross lane kiosk
+	Vector2i(-1686, 1498): Vector3(3.9, 0.3, 1.5),  # East small transverse range
+	Vector2i(-1859, 1293): Vector3(3, 0, 0),  # East inner lawn north headhouse
+	Vector2i(-1909, 1177): Vector3(3.6, 0, 0),  # Koszykowa service kiosk
+	Vector2i(-1928, 1179): Vector3(4.55, 1.85, 1.8),  # Brick gatehouse
+	Vector2i(-1898, 1640): Vector3(3, 0, 0),  # SE reservoir south substation
+	Vector2i(-1942, 1638): Vector3(2.6, 0, 0),  # SE reservoir south headhouse
+}
+
+# Plateaus use their mapped outlines. The rows below retain the character of the earlier
+# site meshes, with wider spacing for the small caps on the two dense eastern beds.
+# First vent, count along, count across, pitches in the site frame, width, rise, brick.
+const FT_VENT_ROWS := {
+	Vector2i(-2206, 1177): [
+		[Vector2(-2256.1, 1239.0), 5, 1, Vector2(40, 0), 0.95, 0.75, false],
+		[Vector2(-2267.8, 1226.7), 2, 1, Vector2(32, 0), 2.6, 2.0, true],
+	],
+	Vector2i(-1759, 1240): [
+		[Vector2(-1801.2, 1211.2), 5, 4, Vector2(22, 18), 0.92, 0.82, false],
+	],
+	Vector2i(-2187, 1358): [
+		[Vector2(-2211.2, 1284.6), 2, 10, Vector2(52, 15.9), 1.24, 1.2, true],
+		[Vector2(-2188.6, 1284.8), 1, 9, Vector2(0, 18), 2.15, 3.8, true],
+	],
+	Vector2i(-2060, 1359): [
+		[Vector2(-2031.3, 1300.1), 1, 10, Vector2(0, 15.5), 1.2, 1.2, true],
+		[Vector2(-2048.1, 1295.6), 1, 9, Vector2(0, 16), 0.95, 0.9, false],
+	],
+	Vector2i(-1867, 1374): [
+		[Vector2(-1916.8, 1298.7), 6, 13, Vector2(10, 12.4), 0.93, 0.74, false],
+	],
+	Vector2i(-1742, 1395): [
+		[Vector2(-1813.7, 1307.0), 13, 11, Vector2(13.25, 14.8), 0.9, 0.72, false],
+		[Vector2(-1734.8, 1315.9), 1, 13, Vector2(0, 12.6), 1.7, 3.6, true],
+	],
+	Vector2i(-2055, 1590): [
+		[Vector2(-2078.9, 1620.7), 6, 1, Vector2(16, 0), 0.93, 0.82, false],
+	],
+	Vector2i(-1917, 1585): [
+		[Vector2(-1955.3, 1626.1), 6, 1, Vector2(16, 0), 0.93, 0.82, false],
+	],
+}
+const FT_TOWER_PROFILE := [
+	[-0.45, 5.25, FT_STONE], [1.5, 5.25, FT_TOWER_BRICK],
+	[2.0, 4.98, FT_TOWER_BRICK], [33.5, 4.25, FT_TOWER_DARK],
+	[35.6, 4.98, FT_TOWER_BRICK], [39.15, 5.16, FT_TOWER_DARK],
+	[39.55, 5.25, FT_ZINC], [40.0, 4.9, FT_ZINC], [40.45, 2.0, FT_ZINC],
+]
+const FT_TOWER_SIDES := 24
+const FT_OPENINGS := [
+	[Vector2(-1960.63, 1169.64), Vector2(-1956.78, 1169.96)],
+	[Vector2(-1937.90, 1171.50), Vector2(-1933.78, 1171.86)],
+]
 
 
-## One ring of the tower: a round prism from y0 to y1 at radius r.
-func _ft_ring(r: float, y0: float, y1: float, col: Color, top := Color(0, 0, 0, 0)) -> void:
-	_prism(_circle(FT_C, r, 28), _g + y0, _g + y1, col, top, M_STONE, M_STONE)
+func _find_filtry() -> void:
+	var precinct := _pts(FT_BOUNDARY)
+	_add_site("filtry", [precinct])
+	sites[-1]["parts"] = _parts_in(precinct, func(b: Dictionary) -> bool: return float(b["mh"]) < 39.0)
+	sites[-1]["raw"] = _circle(FT_C, 5.25, 28)
 
 
-## A flat panel on the round wall at angle a: width w, from y0 to y1, standing at radius r.
-func _ft_panel(a: float, r: float, w: float, y0: float, y1: float, depth: float, col: Color) -> void:
-	var o := Vector2.from_angle(a)
-	var s := Vector2(-o.y, o.x) * (w * 0.5)
-	var p := FT_C + o * r
-	var q := o * depth
-	_prism(PackedVector2Array([p - s, p + s, p + s + q, p - s + q]), _g + y0, _g + y1, col, col, M_STONE, M_STONE)
-
-
-## The water tower (Lindley, 1885-86), about 42 m: a brick shaft with slim pilasters and string
-## courses, then the wider tank drum on a corbel table, its round-headed windows, a parapet and a
-## low cap with a mast. Beside it the bust of Starynkiewicz (1907) on its plinth.
 func _build_filtry(site: Dictionary) -> void:
-	_g = _ground_under(site["raw"])
-	var none := Color(0, 0, 0, 0)
-	_ft_ring(FT_R + 0.5, -0.3, 1.6, FT_BRICK_DARK, FT_STONE)
-	_ft_ring(FT_R, 1.6, 12.0, FT_BRICK)
-	_ft_ring(FT_R + 0.14, 12.0, 12.5, FT_STONE)
-	_ft_ring(FT_R - 0.15, 12.5, 23.0, FT_BRICK)
-	_ft_ring(FT_R - 0.01, 23.0, 23.5, FT_STONE)
-	_ft_ring(FT_R - 0.3, 23.5, 31.0, FT_BRICK)
-	# The corbel table carries the tank, which overhangs the shaft.
-	_ft_ring(FT_R + 0.1, 31.0, 31.7, FT_BRICK_DARK)
-	_ft_ring(FT_R + 0.55, 31.7, 32.4, FT_STONE)
-	_ft_ring(FT_R + 0.7, 32.4, 38.6, FT_BRICK, none)
-	_ft_ring(FT_R + 1.0, 38.6, 39.3, FT_STONE)
-	_ft_ring(FT_R + 0.85, 39.3, 40.4, FT_BRICK, Color("#5f665f"))
-	_ft_ring(2.6, 40.4, 41.6, Color("#5f665f"), Color("#4e5552"))
-	_ft_ring(0.08, 41.6, 47.0, Color("#3c4044"), none)
-	var bays := 16
-	for k in bays:
-		var a := TAU * k / bays
-		_ft_panel(a, FT_R - 0.02, 0.5, 1.6, 12.0, 0.12, FT_BRICK_DARK)
-		_ft_panel(a, FT_R - 0.17, 0.5, 12.5, 23.0, 0.12, FT_BRICK_DARK)
-		_ft_panel(a, FT_R - 0.32, 0.5, 23.5, 31.0, 0.12, FT_BRICK_DARK)
-		var w := a + PI / bays
-		_ft_panel(w, FT_R + 0.68, 1.0, 33.4, 37.2, 0.05, Color("#2f3a42"))
-		_ft_panel(w, FT_R + 0.7, 1.4, 37.2, 37.6, 0.08, FT_STONE)
-	for k in 4:  # the stair's slit windows, a quarter round apart
-		var a := TAU * k / 4 + 0.4
-		for y in [6.0, 17.0, 27.0]:
-			_ft_panel(a, FT_R - 0.32 if y > 24.0 else (FT_R - 0.17 if y > 12.5 else FT_R), 0.8, y, y + 2.4, 0.36, Color("#2f3a42"))
-	_ft_panel(1.2, FT_R, 2.0, 0.0, 2.6, 0.55, Color("#3a2a22"))  # the door
-	# The bust: a pale plinth, a dark bronze head and shoulders.
-	var keep := _g
-	var pl := _circle(FT_BUST, 0.8, 8)
-	_g = _ground_under(pl)
-	_prism(pl, _g - 0.2, _g + 1.9, FT_STONE, FT_STONE, M_STONE, M_STONE)
-	_prism(_circle(FT_BUST, 0.45, 8), _g + 1.9, _g + 2.5, Color("#3e4a44"), Color("#3e4a44"), M_STONE, M_STONE)
-	_prism(_circle(FT_BUST, 0.26, 8), _g + 2.5, _g + 2.95, Color("#3e4a44"), Color("#3e4a44"), M_STONE, M_STONE)
-	_g = keep
-	_collide_raw(site)
+	_mode = M_STONE
+	_ft_tower(site["raw"])
+	for part: Dictionary in site["parts"]:
+		var raw := _pts(part["p"])
+		var at := _centre(raw)
+		var key := Vector2i(roundi(at.x), roundi(at.y))
+		var ring := kit_ccw(_simplify(raw, 0.29))
+		if FT_VENT_ROWS.has(key):
+			_ft_lawn(ring, FT_VENT_ROWS[key])
+		else:
+			_ft_building(ring, at, key, part)
+	_ft_gates()
+	_ft_bust()
+
+
+func _ft_tower(footprint: PackedVector2Array) -> void:
+	_g = _ground_under(footprint)
+	kit_flood(FLOOD_CREAM)
+	for i in FT_TOWER_PROFILE.size() - 1:
+		var low: Array = FT_TOWER_PROFILE[i]
+		var high: Array = FT_TOWER_PROFILE[i + 1]
+		_frustum(_circle(FT_C, low[1], FT_TOWER_SIDES), _g + low[0],
+				_circle(FT_C, high[1], FT_TOWER_SIDES), _g + high[0], low[2])
+	_cap(_circle(FT_C, 2.0, FT_TOWER_SIDES), _g + 40.45, FT_ZINC)
+	_prism(_circle(FT_C, 1.95, 12), _g + 40.45, _g + 42.0, FT_ZINC, FT_IRON)
+	kit_ledge_ring(_circle(FT_C, 4.98, FT_TOWER_SIDES), _g + 2.0, 0.23, FT_STONE, 0.15)
+	var tank := _circle(FT_C, 5.11, FT_TOWER_SIDES)
+	for i in range(0, tank.size(), 2):
+		var a := tank[i]
+		var b := tank[i + 1]
+		var width := kit_front_out(a, b, (a + b) * 0.5 - FT_C)
+		kit_night("public_dark")
+		kit_casement(width * 0.51, _g + 36.35, 1.8, 0.24, FT_SASH, PAL_GLASS_DARK, Bars.NONE, false)
+		if i % 6 == 0:
+			kit_face(-0.14)
+			kit_pilaster(width * 0.13, _g + 35.72, _g + 38.95, FT_TOWER_DARK, 0.24, 0.27)
+	for i in 4:
+		var out := Vector2.from_angle(PI * 0.5 * i)
+		var y := 10.3 if i % 2 == 1 else 22.8
+		var shaft := _circle(FT_C, lerpf(4.98, 4.25, (y - 2.0) / 31.5), FT_TOWER_SIDES)
+		var width := _ft_face(shaft, FT_C + out * 6.0)
+		kit_casement(width * 0.5, _g + y, 1.75, 0.29, FT_STONE, PAL_GLASS_DARK, Bars.MULLION, false)
+	var door := _ft_face(_circle(FT_C, 5.25, FT_TOWER_SIDES), FT_C + Vector2(0, 5.25))
+	kit_gateway(door * 0.5, _g + 0.1, 2.65, 0.76, FT_STONE)
+	_flood = false
+	_collide(footprint)
+
+
+## The named frontage point selects its mapped wall, including projections and clipped corners.
+func _ft_face(ring: PackedVector2Array, at: Vector2) -> float:
+	var edge := 0
+	var distance := INF
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var d := at.distance_squared_to(Geometry2D.get_closest_point_to_segment(at, a, b))
+		if d < distance:
+			edge = i
+			distance = d
+	var a := ring[edge]
+	var b := ring[(edge + 1) % ring.size()]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	kit_night("public_dark")
+	return width
+
+
+func _ft_hall_bays(width: float, rhythm: Array, sill: float, height: float, hw: float,
+		bars := Bars.NONE) -> void:
+	for u in kit_rhythm(0.0, width, rhythm):
+		kit_tenement_window(u, _g + sill, height, hw, FT_SASH, FT_TOWER_DARK,
+				Head.ARCH, PAL_GLASS_DARK, bars)
+
+
+## Shape the large ranges individually. Small buildings share measured roof profiles or the
+## low form seen along the edges of the slow-filter beds.
+func _ft_building(ring: PackedVector2Array, at: Vector2, key: Vector2i, part: Dictionary) -> void:
+	_g = map.terrain_height(at.x, at.y)
+	var base := _ground_under(ring) - 0.5
+	match key:
+		Vector2i(-2017, 1227):
+			_ft_technical(ring, base, true)
+		Vector2i(-1891, 1239):
+			_ft_technical(ring, base, false)
+		Vector2i(-1744, 1601):
+			_ft_rapid(ring, base)
+		Vector2i(-2260, 1521):
+			_prism(ring, base, _g + 10.9, FT_BRICK, FT_GRASS.darkened(0.12))
+		Vector2i(-2131, 1535):
+			_ft_west_hall(ring, base)
+		Vector2i(-1849, 1198):
+			_ft_admin(ring)
+			_prism(ring, base, _g + 10.4, FT_BRICK, FT_ZINC)
+			_ft_range(Vector2(-1855.2, 1188.18), FT_EAST, Vector2(15.1, 19.0),
+					_g + 10.4, 10.4, 12.8, FT_BRICK, FT_ZINC, true)
+		Vector2i(-1781, 1557):
+			_prism(ring, base, _g + 10.4, FT_BRICK, FT_ZINC)
+			_ft_range(Vector2(-1802.3, 1549.85), FT_FILTROWA, Vector2(41.0, 14.55),
+					_g + 10.4, 10.4, 16.2, FT_BRICK, FT_ZINC)
+		Vector2i(-2049, 1467):
+			var width := _ft_face(ring, Vector2(-2047, 1478.5))
+			_ft_hall_bays(width, [-1.1, 1, 1, 1, -0.85], 1.7, 2.75, 0.86)
+			_prism(ring, base, _g + 6.5, FT_BRICK, FT_ZINC)
+			_ft_range(Vector2(-2052.0, 1461.4), FT_FILTROWA, Vector2(26.5, 14.4),
+					_g + 6.5, 13.0, 14.2, FT_BRICK, FT_ZINC, true)
+		Vector2i(-2046, 1511):
+			_ft_stepped_plant(base)
+		Vector2i(-2050, 1183), Vector2i(-1963, 1358):
+			_ft_service_house(ring, key, base)
+		Vector2i(-1964, 1411):
+			_prism(ring, base, _g + 8.9, FT_BRICK, FT_ZINC)
+			_ft_range(Vector2(-1973.8, 1411.6), FT_EAST, Vector2(16.0, 4.5),
+					_g + 8.9, 10.2, 11.4, FT_BRICK, FT_ZINC)
+		Vector2i(-2209, 1493):
+			_prism(ring, _g + float(part["mh"]), _g + 7.6, FT_STONE, FT_ZINC)
+		Vector2i(-1967, 1175), Vector2i(-1928, 1179):
+			_ft_lodge(ring, key.x < -1950)
+			_ft_profile(ring, base, FT_PROFILES[key])
+		_:
+			var profile: Vector3 = FT_PROFILES.get(key, Vector3(1.92, 0.48, 0.85))
+			if not FT_PROFILES.has(key):
+				# The small repeated chambers get one dark leaf facing their service lane.
+				var width := _ft_face(ring, at - FT_SOUTH * 4.0)
+				kit_panes([width * 0.5], [_g + 0.12], 1.35, 1.52, FT_IRON, 0.05, false)
+			_ft_profile(ring, base, profile)
+	if float(part["mh"]) < 1.0:
+		_collide(ring)
+
+
+func _ft_profile(ring: PackedVector2Array, base: float, profile: Vector3) -> void:
+	var eave := _g + profile.x
+	var top := eave + profile.y
+	if profile.y == 0.0:
+		_prism(ring, base, eave, FT_BRICK, FT_ZINC)
+		return
+	var crown := _inset_ring(ring, profile.z)
+	_prism(ring, base, eave, FT_BRICK, Color.TRANSPARENT)
+	_slope(ring, ring, eave, crown, top, FT_ZINC)
+	_cap(crown, top, FT_ZINC)
+
+
+## A surveyed roof range. The corner and two dimensions follow the plan axes. The rise is
+## supported by the main shell or by the range's own eave walls.
+func _ft_range(corner: Vector2, axis: Vector2, size: Vector2, base: float, eave: float,
+		ridge: float, wall: Color, roof: Color, hip := false) -> void:
+	_o = corner
+	_a = axis.normalized()
+	_b = Vector2(-_a.y, _a.x)
+	var ring := _rect(size.x * 0.5, size.y * 0.5, size.x * 0.5, size.y * 0.5)
+	if base < _g + eave - 0.025:
+		_prism(ring, base, _g + eave, wall, roof if eave == ridge else Color.TRANSPARENT)
+	if ridge == eave:
+		return
+	if hip:
+		_hip(size.x * 0.5, size.y * 0.5, size.x * 0.5, size.y * 0.5, _g + eave, ridge - eave, roof)
+	elif size.x > size.y:
+		_gable(0.0, size.x, size.y * 0.5, size.y * 0.5, _g + eave, ridge - eave, wall, roof)
+	else:
+		_o += _a * size.x
+		_a = _b
+		_b = Vector2(-_a.y, _a.x)
+		_gable(0.0, size.y, size.x * 0.5, size.x * 0.5, _g + eave, ridge - eave, wall, roof)
+
+
+func _ft_technical(ring: PackedVector2Array, base: float, museum: bool) -> void:
+	var zinc := FT_ZINC.lightened(0.06)
+	var eave := 6.95
+	var low_front := Vector2(-2024, 1215.5) if museum else Vector2(-1878, 1227.6)
+	var width := _ft_face(ring, low_front)
+	_ft_hall_bays(width, [-0.42, 1, 1, -0.55, 1, 1, -0.42], 1.15, 3.75, 0.95, Bars.TEE)
+	kit_shade(0.0, width, _g + eave - 0.18, 0.18, FT_BRICK)
+	var corner := Vector2(-2007.3, 1209.59) if museum else Vector2(-1907.42, 1217.7)
+	var wing_width := 12.8 if museum else 12.1
+	width = kit_front_out(corner, corner + FT_EAST * wing_width, -FT_SOUTH)
+	kit_night("public_dark")
+	_ft_hall_bays(width, [-0.8, 1, 1, -0.8], 7.7, 2.65, 0.8, Bars.MULLION)
+	if museum:
+		width = _ft_face(ring, Vector2(-1995.55, 1224))
+		var u := width * 0.43
+		kit_flood(FLOOD_CREAM)
+		kit_gateway(u, _g + 0.1, 3.1, 1.15, FT_STONE)
+		_flood = false
+		kit_lobby(u - 0.87, u + 0.87, 2.94, FT_WARM_GLASS, true)
+		kit_shade(u - 1.36, u + 1.36, _g + 4.95, 0.17, FT_BRICK)
+	_prism(ring, base, _g + eave, FT_BRICK, zinc)
+	if museum:
+		_ft_range(Vector2(-2039.28, 1214.37), FT_EAST, Vector2(15.76, 23.82),
+				_g + eave, eave, 11.1, FT_BRICK, zinc)
+		_ft_range(Vector2(-2023.53, 1215.63), FT_EAST, Vector2(15.73, 24.55),
+				_g + eave, eave, 11.1, FT_BRICK, zinc)
+		_ft_range(Vector2(-2007.3, 1209.59), FT_EAST, Vector2(12.8, 21.8),
+				_g + eave, 12.6, 16.5, FT_BRICK, FT_ZINC, true)
+	else:
+		_ft_range(Vector2(-1895.78, 1226.21), FT_EAST, Vector2(16.02, 24.0),
+				_g + eave, eave, 11.1, FT_BRICK, zinc)
+		_ft_range(Vector2(-1879.8, 1227.61), FT_EAST, Vector2(16.05, 24.0),
+				_g + eave, eave, 11.1, FT_BRICK, zinc)
+		_ft_range(Vector2(-1907.42, 1217.7), FT_EAST, Vector2(12.1, 22.0),
+				_g + eave, 12.5, 16.2, FT_BRICK, FT_ZINC, true)
+		_ft_range(Vector2(-1909.30, 1239.70), FT_EAST, Vector2(12.1, 28.0),
+				_g + eave, eave, 10.4, FT_BRICK, zinc)
+
+
+func _ft_rapid(ring: PackedVector2Array, base: float) -> void:
+	var width := _ft_face(ring, Vector2(-1767.0, 1620.0))
+	var bays := kit_rhythm(0.0, width, [-0.7, 1, 1, 1, 1, -0.55, 1, 1, 1, 1, -0.55,
+			1, 1, 1, 1, -2.9])
+	kit_casements(bays, [_g + 1.0], 2.45, 1.45, FT_SASH, PAL_GLASS_DARK, Bars.THIRDS, false)
+	kit_ledge(0.22, width - 0.22, _g + 4.55, 0.28, FT_STONE)
+	_prism(ring, base, _g + 5.1, FT_BRICK, FT_ZINC)
+	var head := Vector2(-1830.80, 1578.15)
+	var south := head + Vector2(-FT_FILTROWA.y, FT_FILTROWA.x) * 38.8
+	width = kit_front_out(south, south + FT_FILTROWA * 22.5, FT_SOUTH)
+	kit_night("public_dark")
+	_ft_hall_bays(width, [-0.62, 1, 1, 1, -0.9], 6.3, 2.5, 1.12)
+	_ft_range(Vector2(-1830.80, 1578.15), FT_FILTROWA, Vector2(22.5, 38.8),
+			_g + 5.1, 11.2, 15.8, FT_BRICK, FT_CLAY, true)
+	_ft_range(Vector2(-1809.32, 1592.35), FT_FILTROWA, Vector2(92.0, 12.0),
+			_g + 5.1, 6.25, 10.0, FT_STONE, FT_ZINC)
+
+
+func _ft_west_hall(ring: PackedVector2Array, base: float) -> void:
+	var north := _pts([-2183.7, 1487.6, -2182.8, 1467.6, -2123.1, 1470.2, -2123.9, 1489.8])
+	_prism(north, base, _g + 6.5, FT_STONE, FT_ZINC)
+	var main := _largest(Geometry2D.clip_polygons(ring, north))
+	var width := _ft_face(main, Vector2(-2202, 1553))
+	_ft_hall_bays(width, [-1.35, 1, 1, 1, 1, 1, -0.85], 2.0, 3.6, 1.35)
+	_prism(main, base, _g + 8.8, FT_STONE, FT_ZINC)
+	_ft_range(Vector2(-2145.0, 1494.6), FT_FILTROWA, Vector2(16.5, 129.0),
+			_g + 8.8, 11.6, 13.0, FT_STONE, FT_ZINC)
+
+
+func _ft_stepped_plant(base: float) -> void:
+	var axis := Vector2(-FT_FILTROWA.y, FT_FILTROWA.x)
+	var south := Vector2(-2052.96, 1497.69) + axis * 13.65
+	var width := kit_front_out(south, south + FT_FILTROWA * 43.6, axis)
+	kit_night("public_dark")
+	_ft_hall_bays(width, [-0.7, 1, 1, 1, -0.7], 5.2, 5.55, 1.38)
+	_ft_range(Vector2(-2076.98, 1496.67), FT_FILTROWA, Vector2(24.0, 25.8),
+			base, 9.9, 11.0, FT_BRICK, FT_ZINC)
+	_ft_range(Vector2(-2052.96, 1497.69), FT_FILTROWA, Vector2(43.6, 13.65),
+			base, 16.5, 17.4, FT_BRICK, FT_ZINC)
+	_ft_range(Vector2(-2009.33, 1499.56), FT_FILTROWA, Vector2(17.1, 13.65),
+			base, 26.3, 27.0, FT_BRICK, FT_ZINC)
+
+
+func _ft_service_house(ring: PackedVector2Array, key: Vector2i, base: float) -> void:
+	var west := key == Vector2i(-2050, 1183)
+	var cap := 4.0 if west else 3.5
+	_prism(ring, base, _g + cap, FT_BRICK, FT_ZINC)
+	var corner := Vector2(-2054.95, 1173.48) if west else Vector2(-1968.55, 1349.39)
+	_ft_range(corner, FT_EAST, Vector2(12.2, 14.0 if west else 14.4),
+			_g + cap, 8.0 if west else 7.5, 8.0 if west else 7.5, FT_BRICK, FT_ZINC)
+
+
+func _ft_lawn(ring: PackedVector2Array, rows: Array) -> void:
+	_g = _ground_under(ring)
+	var top := _g + 2.5
+	var inner := _inset_ring(ring, 2.3)
+	var box := _box_of([inner])
+	var x := box.position.x
+	while x < box.end.x:
+		var z := box.position.y
+		while z < box.end.y:
+			if Geometry2D.is_point_in_polygon(Vector2(x, z), inner):
+				top = maxf(top, map.terrain_height(x, z) + 0.24)
+			z += 8.0
+		x += 8.0
+	for i in ring.size():
+		var j := (i + 1) % ring.size()
+		var a := Vector3(ring[i].x, map.terrain_height(ring[i].x, ring[i].y) - 0.28, ring[i].y)
+		var b := Vector3(ring[j].x, map.terrain_height(ring[j].x, ring[j].y) - 0.28, ring[j].y)
+		var c := Vector3(inner[j].x, top, inner[j].y)
+		var d := Vector3(inner[i].x, top, inner[i].y)
+		var n := (b - a).cross(d - a).normalized()
+		_quad(a, b, c, d, n if n.y > 0.0 else -n, FT_GRASS.darkened(0.16))
+	_cap(inner, top, FT_GRASS)
+	for row: Array in rows:
+		_ft_vent_row(inner, top, row)
+
+
+func _ft_vent_row(lawn: PackedVector2Array, top: float, row: Array) -> void:
+	var first: Vector2 = row[0]
+	var pitch: Vector2 = row[3]
+	var width: float = row[4]
+	var h: float = row[5]
+	var brick: bool = row[6]
+	for x in int(row[1]):
+		for z in int(row[2]):
+			_o = first + FT_EAST * (pitch.x * x) + FT_SOUTH * (pitch.y * z)
+			if not Geometry2D.is_point_in_polygon(_o, lawn):
+				continue
+			# Keep the tall east row clear of the small caps in its grid.
+			if not brick and pitch.x == 13.25 and x == 6:
+				continue
+			_a = FT_EAST
+			_b = FT_SOUTH
+			var r := width * 0.5
+			var shaft := _rect(0.0, 0.0, r, r)
+			if h <= 1.2:
+				_prism(shaft, top - 0.03, top + h, FT_BRICK if brick else FT_STONE, FT_ZINC)
+			else:
+				var cap := _rect(0.0, 0.0, r + 0.12, r + 0.12)
+				_prism(shaft, top - 0.03, top + h - 0.18, FT_BRICK, Color.TRANSPARENT)
+				_prism(cap, top + h - 0.18, top + h, FT_IRON, FT_ZINC)
+
+
+func _ft_lodge(ring: PackedVector2Array, west: bool) -> void:
+	var north := Vector2(-1967.2, 1172.0) if west else Vector2(-1927.7, 1175.55)
+	var width := _ft_face(ring, north)
+	var bays := kit_rhythm(0.0, width, [-0.6, 1, 1, -0.6])
+	kit_casements(bays, [_g + 1.15], 1.92, 0.48, FT_SASH, PAL_GLASS_DARK, Bars.TEE)
+	kit_ledge(0.12, width - 0.12, _g + 4.2, 0.24, FT_STONE)
+	var entry := Vector2(-1964.7, 1175.15) if west else Vector2(-1930.8, 1178.5)
+	width = _ft_face(ring, entry)
+	kit_gateway(width * 0.55, _g + 0.05, 2.4, 0.6, FT_STONE, false)
+
+
+func _ft_admin(ring: PackedVector2Array) -> void:
+	var width := _ft_face(ring, Vector2(-1847.3, 1185.94))
+	var bays := kit_rhythm(0.0, width, [-1.3, 1, 1, -1.3])
+	# There is a brick infill in the left arch when seen from Koszykowa.
+	kit_tenement_window(bays[0], _g + 5.85, 1.52, 0.36, FT_TOWER_DARK, FT_TOWER_DARK,
+			Head.ARCH, FT_BRICK.darkened(0.14), Bars.NONE)
+	kit_tenement_window(bays[1], _g + 5.85, 1.52, 0.36, FT_SASH, FT_TOWER_DARK,
+			Head.ARCH, PAL_GLASS_DARK, Bars.TEE)
+	kit_ledge(0.12, width - 0.12, _g + 5.43, 0.28, FT_STONE, 0.18)
+	kit_lesenes(0.1, width - 0.1, _g + 0.45, _g + 5.43, 3, FT_STONE.darkened(0.2), 0.32)
+
+
+## The gaps already interrupt the mapped barrier runs. The gate leaves are open and the masonry
+## returns sit inboard, clear of the road and of the ordinary barrier mesh.
+func _ft_gates() -> void:
+	for gap: Array in FT_OPENINGS:
+		var start: Vector2 = gap[0]
+		var end: Vector2 = gap[1]
+		var axis := (end - start).normalized()
+		var into_yard := Vector2(-axis.y, axis.x)
+		var frame := start + into_yard * 0.52
+		var span := start.distance_to(end)
+		for u: float in [0.12, span - 0.12]:
+			kit_front(frame, frame + axis * span)
+			_g = map.terrain_height(_w(u, 0.0).x, _w(u, 0.0).y)
+			var pillar := _rect(u, 0.0, 0.34, 0.35)
+			_prism(pillar, _g - 0.36, _g + 2.9, FT_STONE, Color.TRANSPARENT)
+			_lbox(u, 0.0, 0.43, 0.44, _g + 2.9, _g + 3.08, FT_STONE.lightened(0.08))
+			var return_wall := _rect(u, 0.91, 0.2, 0.56)
+			_prism(return_wall, _g - 0.2, _g + 1.05, FT_BRICK, FT_STONE)
+			_collide(pillar)
+			var front := _w(u, -0.35)
+			var hinge := _w(u, 1.43)
+			var swing := axis * (0.5 if u < span * 0.5 else -0.5)
+			kit_front(hinge, hinge + into_yard + swing)
+			_lbox(0.64, 0.0, 0.62, 0.045, _g + 1.45, _g + 1.55, FT_IRON)
+			_lbox(0.64, 0.0, 0.62, 0.045, _g + 2.35, _g + 2.45, FT_IRON)
+			for along: float in [0.06, 0.44, 0.83, 1.22]:
+				_lbox(along, 0.0, 0.031, 0.035, _g + 1.05, _g + 2.5, FT_IRON)
+			var width := kit_front_out(front - axis * 0.34, front + axis * 0.34, -into_yard)
+			kit_lesenes(0.0, width, _g + 2.29, _g + 2.85, 1, FT_IRON, 0.39)
+			kit_edge_line(Vector2(width * 0.5, _g + 2.48),
+					Vector2(width * 0.5, _g + 2.72), FT_LAMP, 0.28)
+
+
+func _ft_bust() -> void:
+	var plinth := _circle(FT_BUST, 0.8, 8)
+	_g = _ground_under(plinth)
+	var bronze := Color("#3e4a44")
+	_prism(plinth, _g - 0.2, _g + 1.9, FT_STONE, FT_STONE)
+	_prism(_circle(FT_BUST, 0.45, 8), _g + 1.9, _g + 2.5, bronze, bronze)
+	_prism(_circle(FT_BUST, 0.26, 8), _g + 2.5, _g + 2.95, bronze, bronze)
 
 
 # --- Polskie Radio (Myśliwiecka 3/5/7, docs/landmarks/specs/polskie_radio.md) -------------------
@@ -6750,3 +7176,228 @@ func _ibis_budget_roof(deck: float) -> void:
 		_lbox(u, -8.2, 1.25, 1.12, deck, deck + 0.68, plant)
 	_lbox(3.6, -6.2, 1.5, 1.4, deck, deck + 1.12, plant)
 	_lbox(54.3, -4.1, 1.2, 0.65, deck, deck + 0.92, duct)
+
+
+# --- Pauza Ochota (docs/landmarks/specs/pauza_ochota.md) ---------------------------------------
+
+const PAUZA_WALL := Color("#ddd7cb")
+const PAUZA_BASE := Color("#a19b91")
+const PAUZA_ROOF := Color("#747575")
+const PAUZA_ACCENT := Color("#956c4c")
+const PAUZA_FRAME := Color("#484541")
+const PAUZA_GLASS := Color("#71818a")
+const PAUZA_LOBBY := Color("#978979")
+
+
+## The Joteyki street bar and two arms enclose three sides of an open garden court.
+func _build_pauza_ochota(site: Dictionary) -> void:
+	var origin := Vector2(-3026.6, 1586.2)
+	kit_front(origin, origin + Vector2(0.9992, 0.040))
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var body := _lpoly([[0.0, 0.0], [33.9, 0.0], [34.0, 1.2], [58.7, 1.2], [58.8, 23.0],
+		[55.3, 23.0], [55.3, 28.9], [48.5, 28.9], [48.5, 14.7], [46.7, 14.6],
+		[46.7, 12.5], [20.2, 12.5], [20.2, 28.9], [10.9, 28.9], [10.9, 24.0],
+		[4.0, 24.0], [3.9, 6.0], [0.0, 6.0]])
+	var base := _lpoly([[0.0, 0.65], [29.9, 0.65], [29.9, 3.55], [36.0, 3.55], [36.0, 1.65],
+		[58.7, 1.65], [58.8, 23.0], [55.3, 23.0], [55.3, 28.9], [48.5, 28.9],
+		[48.5, 14.7], [46.7, 14.6], [46.7, 12.5], [20.2, 12.5], [20.2, 28.9],
+		[10.9, 28.9], [10.9, 24.0], [4.0, 24.0], [3.9, 6.0], [0.0, 6.0]])
+	var upper := _lpoly([[3.1, 2.25], [33.8, 2.25], [34.2, 3.25], [56.4, 3.25],
+		[56.4, 20.8], [51.0, 20.8], [51.0, 10.4], [18.1, 10.4], [18.1, 25.8],
+		[12.9, 25.8], [12.9, 21.8], [6.2, 21.8], [6.2, 4.1], [3.1, 4.1]])
+	_prism(base, _g - 0.9, _g + 4.2, PAUZA_BASE, Color.TRANSPARENT)
+	_prism(body, _g + 4.2, _g + 17.0, PAUZA_WALL, PAUZA_ROOF.lightened(0.12))
+	_soffit(body, _g + 4.2, PAUZA_BASE)
+	_prism(upper, _g + 17.0, _g + 20.3, PAUZA_WALL, PAUZA_ROOF)
+	_collide(base)
+	# The two flush light strips follow the underside of the signed entrance overhang.
+	_mode = M_LAMP
+	for u: float in [31.25, 32.55]:
+		_soffit(_lrect(Rect2(u - 0.07, 0.50, 0.14, 2.85)), _g + 4.16, Color("#fff0dc"))
+	_mode = M_STONE
+	_pauza_residential_faces(body, upper)
+	_pauza_entry(base)
+
+
+## The two parts of the Joteyki bar keep an alternating narrow and wide rhythm.
+func _pauza_residential_faces(body: PackedVector2Array, upper: PackedVector2Array) -> void:
+	var rhythms := {0: [-1, 1, 2, 1, 2, 1, 2, 1], 2: [1, 2, 1, 2, 1, 2, 1],
+		6: [1, 2], 7: [1, 2, 2], 10: [2, 1, 2, 1, 2, 1, 2],
+		11: [2, 2, 1], 12: [2, 1], 15: [1, 2, 1, 2, 1], 17: [1]}
+	var rows := [_g + 4.67, _g + 7.87, _g + 11.07, _g + 14.27]
+	for i: int in rhythms:
+		var a := body[i]
+		var b := body[(i + 1) % body.size()]
+		var width := kit_front_out(a, b, _out(body, a, b))
+		var weights: Array = rhythms[i]
+		var stair := i in [7, 11]
+		var u0 := 1.65 if i == 7 else 0.5
+		var u1 := width - (1.65 if i == 11 else 0.5)
+		var unit_sum := 0.0
+		for count: int in weights:
+			unit_sum += absf(count)
+		var unit := (u1 - u0) / unit_sum
+		var centers := kit_rhythm(u0, u1, weights)
+		kit_night("flats_warm", 17.0)
+		kit_flat(5.6)
+		var bay := 0
+		for count: int in weights:
+			if count < 0:
+				continue
+			var u := centers[bay]
+			bay += 1
+			var half := minf(count * unit * 0.33, 1.6)
+			if i in [7, 10, 11] and count == 2:
+				for y: float in rows:
+					if i == 10 and bay in [1, 7]:
+						kit_loggia(u, y - 0.32, 2.62, half, Rail.GLASS, PAUZA_GLASS, PAUZA_WALL, PAUZA_GLASS)
+					else:
+						kit_casement(u, y - 0.26, 2.51, half, PAUZA_FRAME, PAUZA_GLASS, Bars.MULLION, false)
+						kit_balcony_run(u - half - 0.18, u + half + 0.18, y - 0.28,
+								Rail.GLASS, PAUZA_GLASS, PAUZA_WALL, 1.2, PAUZA_WALL)
+			else:
+				kit_casements([u], rows, 2.21, half, PAUZA_FRAME, PAUZA_GLASS,
+						Bars.MULLION if count == 2 else Bars.NONE, true)
+			if i in [0, 2] and count == 2:
+				for y: float in rows:
+					kit_lesenes(u + half - 0.01, u + half + 0.26, y - 0.18, y + 2.25, 1, PAUZA_ACCENT, 0.27)
+		if stair:
+			kit_night("glass_lantern", 17.0)
+			kit_stair_strip(0.88 if i == 7 else width - 0.88, _g + 4.6, _g + 16.6,
+					0.43, PAUZA_FRAME, Color("#968c7f"), 3.2)
+		kit_shade(0.28, width - 0.28, _g + 16.94, 0.14, PAUZA_WALL)
+
+	for i: int in [0, 2, 3, 4, 5, 6, 7, 10, 12]:
+		var a := upper[i]
+		var b := upper[(i + 1) % upper.size()]
+		var width := kit_front_out(a, b, _out(upper, a, b))
+		var street := i in [0, 2]
+		var centers: Array = kit_rhythm(0.50, width - 0.50, rhythms[0 if i == 0 else 2]) if street \
+				else _spread(0.50, width - 0.50, maxi(1, roundi(width / 4.4)))
+		kit_night("flats_warm", 20.3)
+		kit_flat(5.6)
+		kit_casements(centers, [_g + 17.52], 1.94, 0.75, PAUZA_FRAME, PAUZA_GLASS, Bars.NONE, false)
+
+
+## Two pairs of shopfronts flank the timber-lined portico.
+func _pauza_entry(base: PackedVector2Array) -> void:
+	for i: int in [0, 4]:
+		var a := base[i]
+		var b := base[(i + 1) % base.size()]
+		var width := kit_front_out(a, b, _out(base, a, b))
+		kit_night("retail_podium", 4.2)
+		for u: float in kit_rhythm(0.45, width - 0.45, [1.2, 1.0]):
+			kit_shopfront(u, _g + 0.17, _g + 3.27, width * 0.20, PAUZA_FRAME, PAUZA_GLASS, PAUZA_ACCENT)
+	var width := kit_front_out(base[2], base[3], _out(base, base[2], base[3]))
+	kit_lobby(0.26, width - 0.26, 3.50, PAUZA_LOBBY)
+	kit_lesenes(0.18, width - 0.18, _g + 3.55, _g + 4.14, 1, PAUZA_ACCENT, width - 0.36)
+	kit_face(0.13)
+	kit_lesenes(0.29, width - 0.29, _g + 0.12, _g + 3.50, 5, PAUZA_FRAME, 0.10)
+
+
+# --- Słupecka 6 (docs/landmarks/specs/polityka_bldg.md) ----------------------------------------
+
+const SLUPECKA_EDITORIAL_WALL := Color("#d3d1c7")
+const SLUPECKA_EDITORIAL_BASE := Color("#44484a")
+const SLUPECKA_EDITORIAL_ROOF := Color("#676970")
+const SLUPECKA_EDITORIAL_CANOPY := Color("#96999a")
+const SLUPECKA_EDITORIAL_FRAME := Color("#57716d")
+const SLUPECKA_EDITORIAL_GLASS := Color("#71848d")
+
+
+## Two ranges around a narrow link, with a rooftop room above the Słupecka corner.
+func _build_polityka_bldg(site: Dictionary) -> void:
+	var origin := Vector2(-2857.6, 1502.9)
+	kit_front(origin, origin + Vector2(0.23, -0.973))
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var body := _lpoly([[0.0, 0.0], [14.4, -0.95], [14.6, 3.0], [21.1, 2.7], [24.2, 4.5],
+		[24.1, -1.2], [38.3, -1.1], [38.2, 3.0], [49.2, 3.0], [49.2, 22.6], [41.9, 21.9],
+		[37.6, 22.5], [19.8, 22.4], [19.3, 19.5], [15.5, 17.4], [15.7, 19.6], [1.3, 19.6]])
+	var south := _lpoly([[0.0, 0.0], [14.4, -0.95], [14.6, 3.0], [17.2, 2.9], [17.2, 18.4],
+		[15.5, 17.4], [15.7, 19.6], [1.3, 19.6]])
+	var north := _lpoly([[24.1, -1.2], [38.3, -1.1], [38.2, 3.0], [49.2, 3.0], [49.2, 22.6],
+		[41.9, 21.9], [37.6, 22.5], [24.1, 22.4]])
+	var upper := _lrect(Rect2(3.8, 3.4, 10.0, 12.5))
+	var canopy := _lrect(Rect2(2.65, 2.35, 12.15, 15.0))
+	_prism(body, _g - 0.9, _g + 3.7, SLUPECKA_EDITORIAL_BASE, Color.TRANSPARENT)
+	for i in body.size():
+		var a := body[i]
+		var b := body[(i + 1) % body.size()]
+		var link := i in [3, 4, 12, 13]
+		var wall := SLUPECKA_EDITORIAL_WALL.darkened(0.38) if link else SLUPECKA_EDITORIAL_WALL
+		_wall(a, b, _g + 3.7, _g + 16.7, _out(body, a, b), wall)
+	_cap(body, _g + 16.7, SLUPECKA_EDITORIAL_ROOF.darkened(0.15))
+	_prism(north, _g + 16.7, _g + 17.6, SLUPECKA_EDITORIAL_WALL, SLUPECKA_EDITORIAL_ROOF)
+	_prism(south, _g + 16.7, _g + 18.5, SLUPECKA_EDITORIAL_WALL, SLUPECKA_EDITORIAL_ROOF.lightened(0.12))
+	_prism(upper, _g + 18.5, _g + 21.7, SLUPECKA_EDITORIAL_WALL, Color.TRANSPARENT)
+	_prism(canopy, _g + 21.7, _g + 22.1, SLUPECKA_EDITORIAL_CANOPY, SLUPECKA_EDITORIAL_CANOPY)
+	_soffit(canopy, _g + 21.7, SLUPECKA_EDITORIAL_CANOPY.darkened(0.22))
+	_collide(body)
+	_slupecka_office_faces(body, upper)
+	_slupecka_entry(body)
+
+
+## The corner extension has dressed punched bays while the older range has compact openings.
+func _slupecka_office_faces(body: PackedVector2Array, upper: PackedVector2Array) -> void:
+	var rhythms := {0: [1, 1, 1.2, 1, 1], 2: [1, 1, 1], 5: [1, 1, 1, 1, 1],
+		7: [1, 1, 1, 1], 9: [1, 1], 10: [1, 1], 11: [-0.6, 1.3, 1.3, 1, 1, 1],
+		15: [1, 1, 1, 1, 1], 16: [1, 1, 1.2, 1.2, 1, 1]}
+	var rows := [_g + 4.96, _g + 8.41, _g + 11.86, _g + 15.31]
+	for i: int in rhythms:
+		var a := body[i]
+		var b := body[(i + 1) % body.size()]
+		var width := kit_front_out(a, b, _out(body, a, b))
+		var centers := kit_rhythm(0.48, width - 0.48, rhythms[i])
+		var front := i >= 9
+		kit_night("office_rows", 18.5)
+		if front:
+			kit_casements(centers, rows, 1.34, 0.69 if width > 7.0 else 0.54,
+					SLUPECKA_EDITORIAL_FRAME, SLUPECKA_EDITORIAL_GLASS, Bars.MULLION, false)
+		else:
+			kit_panes(centers, rows, 0.98, 1.28, SLUPECKA_EDITORIAL_GLASS, 0.07)
+		if i in [15, 16]:
+			kit_shade(0.18, width - 0.18, _g + 18.38, 0.22, SLUPECKA_EDITORIAL_WALL)
+
+	for i: int in [0, 1, 2, 3]:
+		var a := upper[i]
+		var b := upper[(i + 1) % upper.size()]
+		var width := kit_front_out(a, b, _out(upper, a, b))
+		kit_night("office_rows", 21.7)
+		kit_casements(kit_rhythm(0.4, width - 0.4, [1, 1.25, 1]), [_g + 19.06], 1.72,
+				0.94, SLUPECKA_EDITORIAL_FRAME, SLUPECKA_EDITORIAL_GLASS, Bars.NONE, false)
+
+	var link_width := kit_front_out(body[3], body[4], _out(body, body[3], body[4]))
+	kit_night("office_rows", 16.7)
+	for y: float in rows:
+		kit_ribbon(0.28, link_width - 0.28, y - 0.52, 1.93, 1.35,
+				SLUPECKA_EDITORIAL_FRAME, SLUPECKA_EDITORIAL_GLASS)
+	link_width = kit_front_out(body[13], body[14], _out(body, body[13], body[14]))
+	kit_night("glass_lantern", 16.7)
+	kit_stair_strip(link_width * 0.5, _g + 4.01, _g + 16.3, 0.48,
+			SLUPECKA_EDITORIAL_FRAME, Color("#788a93"), 3.1)
+
+
+## The small fictional red masthead is built into the building surface, above the corner lobby.
+func _slupecka_entry(body: PackedVector2Array) -> void:
+	var width := kit_front_out(body[15], body[16], _out(body, body[15], body[16]))
+	kit_night("office_rows", 3.7)
+	kit_shopfront(width * 0.34, _g + 0.23, _g + 2.61, 3.50,
+			SLUPECKA_EDITORIAL_FRAME, SLUPECKA_EDITORIAL_GLASS, SLUPECKA_EDITORIAL_BASE)
+	width = kit_front_out(body[16], body[0], _out(body, body[16], body[0]))
+	kit_night("office_rows", 3.7)
+	kit_shopfront(width * 0.24, _g + 0.23, _g + 2.61, 3.2,
+			SLUPECKA_EDITORIAL_FRAME, SLUPECKA_EDITORIAL_GLASS, SLUPECKA_EDITORIAL_BASE)
+	var mid := width * 0.69
+	kit_lobby(mid - 2.55, mid + 2.55, 2.85, Color("#948579"))
+	kit_face(0.14)
+	kit_lesenes(mid - 2.54, mid + 2.54, _g + 0.1, _g + 2.85, 5, SLUPECKA_EDITORIAL_FRAME, 0.10)
+	kit_face(0.0)
+	const WORD := "REDAKCJA"
+	const PITCH := 0.091
+	var left := mid - PixelFont.width(WORD) * PITCH * 0.5
+	PixelFont.each_pixel(WORD, 0, func(x: int, row: int) -> void:
+		var u := left + x * PITCH
+		var y := _g + 3.01 + (PixelFont.BODY + 6 - row) * PITCH
+		_kquad(u, u + PITCH, y, y + PITCH, 0.17, Color("#c94448"), M_LAMP))

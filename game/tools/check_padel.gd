@@ -42,6 +42,7 @@ func _init() -> void:
 	_hands()
 	_warmup()
 	_rules()
+	_score_log()
 	_lines()
 	if fails.is_empty():
 		print("check_padel: OK")
@@ -344,6 +345,22 @@ func _rules() -> void:
 	sim.players[3].will_reach = false
 	_run_point(sim, true)
 	_expect(sim, 0, "a second bounce")
+
+
+## PT-75: the log printed the game-winning point with the old score (40:15, games [0, 0]).
+func _score_log() -> void:
+	var sim := _fresh()
+	sim.points = [1, 3]
+	sim.ball.p = Vector3(8.0, 5.0, 0.5)
+	sim.ball.v = Vector3(8.0, 0.0, 0.0)
+	_run_point(sim)
+	var got := sim.score_text()
+	if sim.point_team != 1 or got != "game them, games [0, 1]":
+		_fail("score log: the game-winning point reads '%s' (team %d)" % [got, sim.point_team])
+	sim = _fresh()
+	sim.points = [1, 2]
+	if sim.score_text() != "15:30, games [0, 0]":
+		_fail("score log: a plain point reads '%s'" % sim.score_text())
 
 
 func _fresh() -> PadelSim:

@@ -39,6 +39,7 @@ signal changed(zl: int, respect: int, gained: int)
 signal save_failed(error: int)
 
 const SafeFile := preload("res://scripts/safe_file.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 
 const PATH := "user://save.cfg"
 ## Loop 3h slice 1: the save's format version (1: before loop 3h, no `[save]` section).
@@ -57,8 +58,14 @@ const EGGS := {"palma": "The Palm on Rondo de Gaulle'a", "pigeons": "Pigeons on 
 		"barriers": "The wandering roadworks", "patelnia": "Patelnia by Metro Centrum",
 		"syrenka": "The Mermaid on the boulevard"}
 ## Loop 3h slice 4: the job kinds that are not jobs for the end card's count (`jobs_done`): a race
-## is a race, and the courier's bonus rides on a kebab delivery that counts already.
-const NOT_JOBS := ["race", "courier"]
+## is a race, and the courier's bonus rides on a kebab delivery that counts already. Chair race PR 3a
+## (chair-race.md 13.9, critique-2 item 18): a one-minute office-chair race ("chair_gp") is not a
+## finished job either.
+const NOT_JOBS := ["race", "courier", "chair_gp"]
+## Chair race PR 3a (critique-2 item 18): the paid kinds that do not count as a job done in the
+## district the vehicle is in (`district_jobs`): the chair race is played on floor 45, not on Wola's
+## streets, and three paid races a day must not grow the district's count.
+const NOT_DISTRICT := ["chair_gp"]
 
 var zl := 0
 var respect := 0
@@ -257,6 +264,8 @@ func load_save() -> void:
 		napkin[key] = int(cfg.get_value("napkin", key, 1))
 	for key in (cfg.get_section_keys("session") if cfg.has_section("session") else PackedStringArray()):
 		session[key] = cfg.get_value("session", key)
+	# A save older than the chapters' done marks gets them from its job counts (Astra #10).
+	StoryArc.settle_old(intro, jobs)
 
 
 ## TD-8: reads the file `p` into `cfg`. "" when it is whole, else what is wrong with it. The
@@ -602,7 +611,7 @@ func pay(amount: int, gain := 0, kind := "") -> void:
 	respect += gain
 	if kind != "":
 		jobs[kind] = int(jobs.get(kind, 0)) + 1
-		if district != "":
+		if district != "" and not kind in NOT_DISTRICT:
 			district_jobs[district] = int(district_jobs.get(district, 0)) + 1
 	save()
 	changed.emit(zl, respect, amount)
@@ -675,17 +684,31 @@ func add_escape() -> void:
 	save()
 
 
-## Records a time under `key`; true if it beats the best (or is the first).
-func record(key: String, seconds: float) -> bool:
-	if best.has(key) and float(best[key]) <= seconds:
+## Records a time under `key`, snapped to `step` s (0.1 by default; the chair race keeps 0.01 for its
+## "REKORD −0,12 S"); true if it beats the best (or is the first). Chair race PR 3a (critique-2 item 17):
+## the time is snapped first and then compared, so 17.836 against a kept 17.84 is no record.
+func record(key: String, seconds: float, step := 0.1) -> bool:
+	var t := snappedf(seconds, step)
+	if best.has(key) and float(best[key]) <= t:
 		return false
-	best[key] = snappedf(seconds, 0.1)
+	best[key] = t
 	save()
 	return true
 
 
 func best_time(key: String) -> float:
 	return float(best.get(key, -1.0))
+
+
+## Keeps `value` under `key` in [keep] and saves now (chair race PR 3b: the invite, the after-hours ghost
+## as base64 text, the medals, the chosen chair; anything another script keeps that must not wait for the
+## next save). null erases the key.
+func keep_set(key: String, value: Variant) -> void:
+	if value == null:
+		keep.erase(key)
+	else:
+		keep[key] = value
+	save()
 
 
 ## Marks an easter egg found (loop MW-6: on day `date`, yyyymmdd); true the first time.

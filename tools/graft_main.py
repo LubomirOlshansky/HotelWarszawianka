@@ -1,0 +1,257 @@
+"""Put a grafted north-east area on main's map: main everywhere away from the corner and its seam band.
+
+Usage (after tools/graft_corner.py has written OUT_DIR/centrum.json and OUT_DIR/graft_spec.json):
+    python3 -I tools/graft_main.py passes MAP_DIR
+    python3 -I tools/graft_main.py patch MAIN_DIR OUT_DIR
+    python3 -I tools/graft_main.py ground MAIN_DIR SCRATCH_CENTRUM MAP_DIR SPEC
+    python3 -I tools/graft_main.py rasters MAIN_DIR BAKED_DIR OUT_DIR SPEC
+
+graft_corner.py makes the merged map from one scratch bake. The bake chain does not reproduce main's
+committed map exactly (main carries passes newer than the bake that made the corner, and a few
+edges, tree records and light phases a fresh bake draws a little differently), so the proof against
+main's committed map (the audit's base, 4 Dec 2026) fails far from the corner. These steps close that
+gap without changing a single index the lane graph, the decks or the sector split rely on:
+
+  passes   main's post passes (tools/check_post_passes.py's list, then centralna_ground) on
+           MAP_DIR/centrum.json, repeated until a fixed point.
+  patch    away from the zone (spec region + band): graph edges with the same ends, light
+           controllers at the same place and tree records within 1 m take main's values in place;
+           edges whose shape differs pair by kind and both ends within 5 m; trees main has and the
+           map lacks are appended with their crown values; road_profiles spots take main's. Run
+           graft_corner with --fallback for the lists no index refers to (roads, paths, buildings,
+           markings, kerbs, ...) first.
+  ground   terrain.json: main's cells outside the zone, the map's inside; lod2.json keep_osm
+           re-indexed to the map's building order (main's kept outlines by main's index, the
+           corner's by the scratch map's index).
+  rasters  ao.bin, lights.bin and water.bin: main's pixels outside spec raster_windows, the
+           freshly baked ones (BAKED_DIR, tools/bake_ao.py etc. on the final map) inside; the
+           lights trailer keeps main's extra lamps away from the zone and the map's in it.
+
+Then tools/graft_proof.py MAIN_DIR OUT_DIR --spec=SPEC shows what is left (pass counters only on
+4 Dec 2026). Every write goes to the map or out folder named on the command line, never elsewhere.
+"""
+import json
+import os
+import struct
+import sys
+from collections import Counter, defaultdict
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import graft_proof as gp  # noqa: E402
+
+IGN = {"a", "b", "lk", "tn", "st", "dk"}
+
+
+def load(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def save(d, path):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(d, f, separators=(",", ":"), ensure_ascii=False)
+
+
+def zone_of(spec_path):
+    p = gp.Proof(load(spec_path))
+    return p.region + p.band
+
+
+def inz(pts, zone):
+    return any(gp.inside(q, zone) for q in pts)
+
+
+def passes(map_dir):
+    import check_post_passes as cpp
+    import centralna_ground
+    path = os.path.join(map_dir, "centrum.json")
+    d = load(path)
+    for rnd in range(4):
+        before = cpp.canon(d)
+        for name, run in cpp.passes(map_dir):
+            b = cpp.canon(d)
+            msg = run(d)
+            if cpp.canon(d) != b:
+                print(rnd, name, str(msg)[:200])
+        centralna_ground.apply(d)
+        if cpp.canon(d) == before:
+            break
+    save(d, path)
+    print("passes: fixed point after round", rnd)
+
+
+def patch(main_dir, out_dir):
+    m = load(os.path.join(main_dir, "centrum.json"))
+    path = os.path.join(out_dir, "centrum.json")
+    o = load(path)
+    zone = zone_of(os.path.join(out_dir, "graft_spec.json"))
+    n = Counter()
+
+    def pts(e):
+        return [(e["p"][i], e["p"][i + 1]) for i in range(0, len(e["p"]), 2)]
+
+    def take(e, src):
+        for x in list(e):
+            if x not in IGN and x not in src:
+                del e[x]
+        for x, v in src.items():
+            if x not in IGN:
+                e[x] = v
+
+    def ends(e):
+        return (round(e["p"][0], 1), round(e["p"][1], 1), round(e["p"][-2], 1), round(e["p"][-1], 1))
+
+    me = {ends(e): e for e in m["graph"]["edges"]}
+    for e in o["graph"]["edges"]:
+        src = me.get(ends(e))
+        if src and not inz(pts(e), zone) and \
+                {x: v for x, v in src.items() if x not in IGN} != {x: v for x, v in e.items() if x not in IGN}:
+            take(e, src)
+            n["edges same ends"] += 1
+    canon = lambda e: json.dumps({k: v for k, v in e.items() if k not in IGN}, sort_keys=True)
+    cm, co = Counter(canon(e) for e in m["graph"]["edges"]), Counter(canon(e) for e in o["graph"]["edges"])
+    mo = [e for e in (json.loads(x) for x in (cm - co).elements()) if not inz(pts(e), zone)]
+    oc = set((co - cm).elements())
+    d2 = lambda a, b: (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
+    for e in o["graph"]["edges"]:
+        if canon(e) not in oc or inz(pts(e), zone):
+            continue
+        for j, src in enumerate(mo):
+            if src["k"] == e["k"] and d2(src["p"][:2], e["p"][:2]) < 25 and d2(src["p"][-2:], e["p"][-2:]) < 25:
+                take(e, src)
+                mo.pop(j)
+                n["edges reshaped"] += 1
+                break
+    mc = {(round(r[0], 1), round(r[1], 1)): r for r in m["graph"]["ctrl"]}
+    for i, r in enumerate(o["graph"]["ctrl"]):
+        k = (round(r[0], 1), round(r[1], 1))
+        if k in mc and mc[k] != r and not inz([(r[0], r[1])], zone):
+            o["graph"]["ctrl"][i] = list(mc[k])
+            n["light controllers"] += 1
+    st = gp.STRIDES["trees3d"][0]
+    rec = lambda lst: Counter(tuple(lst[i:i + st]) for i in range(0, len(lst), st))
+    extra_m = [r for r in (rec(m["trees3d"]) - rec(o["trees3d"])).elements() if not inz([r[:2]], zone)]
+    extra_o = set(r for r in (rec(o["trees3d"]) - rec(m["trees3d"])).elements() if not inz([r[:2]], zone))
+    used = set()
+    for i in range(0, len(o["trees3d"]), st):
+        r = tuple(o["trees3d"][i:i + st])
+        if r not in extra_o:
+            continue
+        free = [j for j in range(len(extra_m)) if j not in used]
+        best = min(free, key=lambda j: d2(extra_m[j], r), default=None)
+        if best is not None and d2(extra_m[best], r) < 1.0:
+            o["trees3d"][i:i + st] = list(extra_m[best])
+            used.add(best)
+            n["trees moved"] += 1
+    have = rec(o["trees3d"])
+    for i in range(0, len(m["trees3d"]), st):
+        r = tuple(m["trees3d"][i:i + st])
+        if have[r] > 0:
+            have[r] -= 1
+        elif not inz([r[:2]], zone):
+            o["trees3d"].extend(r)
+            o["trees3d_crown"].append(m["trees3d_crown"][i // st])
+            n["trees appended"] += 1
+    for name, v in m.get("road_profiles", {}).get("spots", {}).items():
+        if name in o["road_profiles"]["spots"] and o["road_profiles"]["spots"][name] != v:
+            o["road_profiles"]["spots"][name] = v
+            n["road profile spots"] += 1
+    save(o, path)
+    print("patch:", dict(n))
+
+
+def ground(main_dir, scratch_centrum, map_dir, spec_path):
+    zone = zone_of(spec_path)
+    a = load(os.path.join(main_dir, "terrain.json"))
+    tpath = os.path.join(map_dir, "terrain.json")
+    b = load(tpath)
+    if any(a[k] != b[k] for k in ("x0", "z0", "step", "nx", "nz")):
+        sys.exit("graft_main ground: the terrain grids differ")
+    n = 0
+    for j in range(a["nz"]):
+        for i in range(a["nx"]):
+            k = j * a["nx"] + i
+            if not gp.inside((a["x0"] + i * a["step"], a["z0"] + j * a["step"]), zone) and b["h"][k] != a["h"][k]:
+                b["h"][k] = a["h"][k]
+                n += 1
+    with open(tpath, "w", encoding="utf-8") as f:
+        json.dump(b, f, separators=(",", ":"))
+    canon = lambda e: json.dumps(e, sort_keys=True)
+    mb = load(os.path.join(main_dir, "centrum.json"))["buildings"]
+    sb = load(scratch_centrum)["buildings"]
+    ob = load(os.path.join(map_dir, "centrum.json"))["buildings"]
+    lpath = os.path.join(map_dir, "lod2.json")
+    ml, ol = load(os.path.join(main_dir, "lod2.json")), load(lpath)
+    mkeep, skeep = set(ml["keep_osm"]), set(ol["keep_osm"])
+    mi, si = defaultdict(list), defaultdict(list)
+    for i, e in enumerate(mb):
+        mi[canon(e)].append(i)
+    for i, e in enumerate(sb):
+        si[canon(e)].append(i)
+    keep, miss = [], 0
+    for i, e in enumerate(ob):
+        c = canon(e)
+        p = [(e["p"][k], e["p"][k + 1]) for k in range(0, len(e["p"]), 2)]
+        if not inz(p, zone) and mi[c]:
+            kept = mi[c].pop(0) in mkeep
+        elif si[c]:
+            kept = si[c].pop(0) in skeep
+        else:
+            kept, miss = False, miss + 1
+        if kept:
+            keep.append(i)
+    ol["keep_osm"] = keep
+    save(ol, lpath)
+    print(f"ground: {n} terrain cells back to main's; keep_osm {len(keep)} outlines, {miss} unmatched")
+    return 1 if miss else 0
+
+
+def rasters(main_dir, baked_dir, out_dir, spec_path):
+    spec = load(spec_path)
+    zone = zone_of(spec_path)
+    for name in ("ao.bin", "lights.bin", "water.bin"):
+        with open(os.path.join(main_dir, name), "rb") as f:
+            a = f.read()
+        with open(os.path.join(baked_dir, name), "rb") as f:
+            b = f.read()
+        if a[:gp.HEADER.size] != b[:gp.HEADER.size]:
+            sys.exit(f"graft_main rasters: {name} headers differ")
+        w, h, x0, z0, m = gp.HEADER.unpack(a[:gp.HEADER.size])
+        bpp = 4 if name == "water.bin" else 2
+        body = gp.HEADER.size + w * h * bpp
+        out = bytearray(a[:body])
+        for r in spec["raster_windows"]:
+            r = gp.norm_rect(r)
+            c0, c1 = max(0, int((r[0] - x0) // m)), min(w, int((r[2] - x0) // m) + 1)
+            r0, r1 = max(0, int((r[1] - z0) // m)), min(h, int((r[3] - z0) // m) + 1)
+            for row in range(r0, r1):
+                s = gp.HEADER.size + row * w * bpp
+                out[s + c0 * bpp:s + c1 * bpp] = b[s + c0 * bpp:s + c1 * bpp]
+        if name == "lights.bin":
+            ta, tb = gp.trailer(a[body:]), gp.trailer(b[body:])
+            keep = [ta[i:i + 3] for i in range(0, len(ta), 3) if not gp.inside((ta[i], ta[i + 1]), zone)]
+            keep += [tb[i:i + 3] for i in range(0, len(tb), 3) if gp.inside((tb[i], tb[i + 1]), zone)]
+            flat = [v for t in keep for v in t]
+            out += struct.pack("<I", len(keep)) + struct.pack(f"<{len(flat)}f", *flat)
+        else:
+            out += a[body:]
+        with open(os.path.join(out_dir, name), "wb") as f:
+            f.write(bytes(out))
+        print("rasters:", name, "merged")
+
+
+def main(argv):
+    if not argv:
+        print(__doc__.strip().splitlines()[2])
+        return 2
+    cmd, args = argv[0], [os.path.realpath(a) for a in argv[1:]]
+    want = {"passes": 1, "patch": 2, "ground": 4, "rasters": 4}
+    if want.get(cmd) != len(args):
+        print(__doc__)
+        return 2
+    return {"passes": passes, "patch": patch, "ground": ground, "rasters": rasters}[cmd](*args) or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
