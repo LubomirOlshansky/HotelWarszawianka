@@ -776,12 +776,6 @@ const INFO := {
 	"zegar": ["Kamienica pod Zegarem",
 			"Secesyjna kamienica z zegarem przy Chłodnej 20.",
 			"An Art Nouveau tenement with a clock at Chłodna 20."],
-	"komuna_warszawa": ["Komuna Warszawa",
-			"Teatr w dawnej szkole przy Emilii Plater 31.",
-			"A theatre in the former school at Emilii Plater 31."],
-	"muzeum_zoologii": ["Dawne Muzeum Zoologii PAN",
-			"Dawna siedziba muzeum z dziedzińcem przy Wilczej 64.",
-			"The former zoology museum and its courtyard at Wilcza 64."],
 	"sanepid": ["Wojewódzka Stacja Sanitarno-Epidemiologiczna",
 			"Gmach przy Żelaznej z pasami okien i muralem na szczycie.",
 			"The Żelazna office has ribbon windows and a gable mural."],
@@ -1334,6 +1328,12 @@ const INFO := {
 	"ufficio_primo": ["Ufficio Primo",
 			"Wspólna 62, 1952: kamienna kostka Marka Leykama, dziś biura.",
 			"Wspólna 62, 1952: Marek Leykam's stone cube, offices today."],
+	"komuna_warszawa": ["Komuna Warszawa",
+			"Teatr w dawnej szkole przy Emilii Plater 31.",
+			"A theatre in the former school at Emilii Plater 31."],
+	"muzeum_zoologii": ["Dawne Muzeum Zoologii PAN",
+			"Dawna siedziba muzeum z dziedzińcem przy Wilczej 64.",
+			"The former zoology museum and its courtyard at Wilcza 64."],
 	"mlotek": ["Młotek",
 			"Smolna 8, 1976: blok Bogusławskiego i Gniewiewskiego, głowa młotka nad skarpą.",
 			"Smolna 8, 1976: Bogusławski and Gniewiewski's block, a hammer's head over the escarpment."],
@@ -2025,6 +2025,8 @@ func _find_sites() -> void:
 	_find_bgk()
 	# Ufficio Primo, Wspólna 62 (spec 2026-11-26): the whole stone cube from its four corners.
 	_find_ufficio_primo()
+	_find_komuna_warszawa()
+	_add_site("muzeum_zoologii", [_landmark("Muzeum i Instytut Zoologii PAN")])
 	# Foksal 13 and 15 (F's photos, 2026-11-05): the two restored tenements' street fronts.
 	_find_foksal()
 	var rez_foksal := _landmark("Rezydencja Foksal")
@@ -2276,8 +2278,6 @@ func _find_sites() -> void:
 		var outline := _landmark(entry[1])
 		if outline.size() >= 3:
 			_add_site(entry[0], [outline])
-	_find_komuna_warszawa()
-	_add_site("muzeum_zoologii", [_landmark("Muzeum i Instytut Zoologii PAN")])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2563,12 +2563,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_zbawiciela(s)
 			"zbawiciela_plac":
 				_build_zbawiciela_plac(s)
+			"buw":
+				_build_buw(s)
 			"dziennikarstwa":
 				_build_dziennikarstwa(s)
 			"artes_liberales":
 				_build_artes_liberales(s)
-			"buw":
-				_build_buw(s)
 			"kopernik":
 				_build_kopernik(s)
 			"norblin":
