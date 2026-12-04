@@ -2411,6 +2411,111 @@ func _prez_point(u: float, v: float, y: float) -> Vector3:
 	var pos := _w(u, v)
 	return Vector3(pos.x, y, pos.y)
 
+# --- Biuro Bezpieczeństwa Narodowego (docs/landmarks/specs/bbn.md) ---------------------------
+
+const BBN_WALL := Color("#7e9488")
+const BBN_BASE := Color("#53635b")
+const BBN_FRAME := Color("#b8c7c0")
+const BBN_GLASS := Color("#465a63")
+const BBN_DECK := Color("#848080")
+const BBN_PLANT := Color("#686e72")
+const BBN_PLANT_WALL := Color("#afb5ae")
+const BBN_EAVE := 10.6
+
+
+func _find_bbn() -> void:
+	var outline := _landmark("Biuro Bezpieczeństwa Narodowego")
+	if outline.size() >= 3:
+		_add_site("bbn", [outline])
+		sites[-1]["replaces_photo_front"] = "b764"
+
+
+## Karowa 10's low slab, southwest notch and inset roof block beside the palace garden.
+func _build_bbn(site: Dictionary) -> void:
+	var ring := kit_ccw(site["zone"][0])
+	_g = _ground_under(ring)
+	_mode = M_STONE
+	var deck := _g + BBN_EAVE
+	var prior_flood := _flood
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_night("public_dark")
+		var forecourt := out.dot(Vector2(0.54, 0.84)) > 0.95 and width > 30.0
+		if forecourt:
+			kit_flood(FLOOD_WARM)
+		_wall(a, b, _g - 0.9, _g + 2.45, out, BBN_BASE)
+		_wall(a, b, _g + 2.45, deck, out, BBN_WALL)
+		_flood = prior_flood
+		if forecourt:
+			_bbn_forecourt(width)
+		elif out.dot(Vector2(0.84, -0.54)) > 0.92:
+			var bays := kit_rhythm(1.2, width - 1.2, [1, 1, 1, 1, 1, 1, 1, 1, 1])
+			for y: float in [_g + 5.92, _g + 7.26]:
+				kit_ribbon(1.2, width - 1.2, y, 0.76, (width - 2.4) / bays.size(), BBN_FRAME, BBN_GLASS)
+			kit_shade(0.18, width - 0.18, deck - 0.16, 0.20, BBN_WALL)
+		elif out.dot(Vector2(-0.54, -0.84)) > 0.92 and width > 30.0:
+			var bays := kit_rhythm(1.5, width - 1.5, [1.1, 1, 1, 1, -0.65, 1, 1, 1, 1, 1.1])
+			kit_casements(bays, [_g + 5.98, _g + 7.32], 0.82, 1.28, BBN_FRAME, BBN_GLASS, Bars.NONE, false)
+			kit_shade(0.18, width - 0.18, deck - 0.16, 0.20, BBN_WALL)
+		elif width > 9.0:
+			kit_panes(_spread(1.6, width - 1.6, 2), [_g + 6.1, _g + 7.45], 1.35, 0.74, BBN_GLASS)
+	_cap(ring, deck, BBN_DECK)
+	var rim := Color("#aab1ac")
+	var inner := _ring_out(ring, -0.28)
+	_parapet(ring, deck, 0.30, rim)
+	_strip(inner, ring, deck + 0.30, rim)
+	for i in inner.size():
+		var a := inner[i]
+		var b := inner[(i + 1) % inner.size()]
+		_wall(a, b, deck, deck + 0.30, -_out(inner, a, b), rim)
+	_collide(ring)
+	var origin := Vector2(-381.4, -1044.8)
+	kit_front(origin, origin + Vector2(0.842, -0.539))
+	# The plant bay is lower than the main block at its forecourt end.
+	_lbox(18.6, -2.5, 5.3, 8.2, deck, _g + 13.3, BBN_PLANT_WALL, M_STONE, BBN_PLANT)
+	_lbox(18.6, 7.3, 5.3, 1.4, deck, _g + 12.35, BBN_WALL, M_STONE, BBN_PLANT.darkened(0.12))
+	var paint := Color("#ccc7ba")
+	var pad := _lrect(Rect2(28.5, -8.0, 19.0, 16.0))
+	_strip(_ring_out(pad, -0.42), pad, deck + 0.05, paint)
+	for u: float in [36.45, 39.05]:
+		_cap(_lrect(Rect2(u, -1.75, 0.5, 3.50)), deck + 0.05, paint)
+	_cap(_lrect(Rect2(36.95, -0.25, 2.10, 0.5)), deck + 0.05, paint)
+
+
+## The continuous strips over the arrival give way to narrow shutter-like bays by the lawn.
+func _bbn_forecourt(width: float) -> void:
+	var bays := kit_rhythm(1.0, width - 1.0,
+			[1.15, 1, 1, 1, 1.15, -0.75, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+	var split := (bays[4] + bays[5]) * 0.5 - 0.55
+	var sills := [_g + 5.76, _g + 7.03]
+	for y: float in sills:
+		kit_ribbon(0.85, split, y, 0.65, (split - 0.85) / 5.0, BBN_FRAME, BBN_GLASS)
+	kit_casements(bays.slice(5), sills, 0.66, 0.92, BBN_FRAME, BBN_GLASS, Bars.NONE, false)
+	for i in range(5, bays.size()):
+		kit_lesenes(bays[i] - 1.38, bays[i] - 1.38, _g + 2.54, _g + 9.72,
+				1, BBN_WALL.darkened(0.19), 0.26)
+	kit_shade(0.16, width - 0.16, _g + BBN_EAVE - 0.17, 0.26, BBN_WALL)
+	kit_curtain(1.35, split - 0.40, _g + 1.55, _g + 4.16, 2.8, 3.0,
+			BBN_GLASS.darkened(0.18), BBN_BASE.darkened(0.26), BBN_FRAME)
+	var entry := split - 2.35
+	kit_canopy(entry, _g + 4.74, 1.95, 0.62, BBN_BASE, BBN_WALL)
+	kit_face(0.10)
+	# Broad stone mullions keep the forecourt panes legible even when their rooms are all lit.
+	for i in range(1, 5):
+		var pier := lerpf(1.35, split - 0.40, i / 5.0)
+		kit_lesenes(pier, pier, _g + 1.53, _g + 4.17, 1, BBN_BASE, 0.28)
+	kit_face(0.04)
+	var ground := _g
+	_g = ground + 1.18
+	kit_lobby(entry - 1.25, entry + 1.25, 2.92, Color("#c6a37c"))
+	_g = ground
+	kit_face(0.17)
+	kit_lesenes(entry, entry, _g + 1.28, _g + 4.10, 1, BBN_BASE, 0.14)
+
+
 # --- Plac Piłsudskiego from photos (2026-11-02) ----------------------------------------------------
 
 ## The square's monuments and masts, from the reference set F's Mac gathered (refs/pilsudskiego/:

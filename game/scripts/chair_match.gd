@@ -67,6 +67,13 @@ extends Node
 ## card on paper: BASE, DISCRETIONARY BONUS, the league's first win, the COFFEE FUND, TOTAL, or the spent
 ## budget; the record headline (REKORD −0,12 S) sits in the card's band.
 ##
+## PR 3b, after hours (chair-race.md 13.12): with `after` on, the race is a session alone: one chair, no items,
+## hazards, coworkers or PA, chair_race.json `after_hours` `laps` laps, the sim recording the ghost. The pale
+## ghost of the best lap (`ghost`, from the save, replaced by a faster lap of this session at its line) rides
+## the lap with you; each line says the gap to it (DUCH -0,34 S); the band shows the next medal of the
+## league's `targets`; the card heads with the best lap and its slip is the medal slip. `skin` (the chair
+## picked in the lobby) draws chair 0 from skins.png and pitches its kick.
+##
 ## Cost: while it plays the city's 3D is off (GameCtx.city_drawn): one canvas of about 467 x 216 px, two
 ## textured rects (the floor, drawn once a race) plus at most 300 rects or stamps a frame (C11), one small
 ## native Control. Nothing allocated a frame but the sim's events and the words' stamps.
@@ -78,6 +85,7 @@ const Access := preload("res://scripts/access.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
 const Art := preload("res://scripts/chair_art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Ghost := preload("res://scripts/chair_ghost.gd")
 
 ## The HUD's canvas (the words, the card, the touch zones: 216 rows, padel's and pong's) and the
 ## race's own world canvas over it (13.10 the look upgrade: WH rows, about 3 screen px a canvas px on a
@@ -178,6 +186,15 @@ var inside := false
 var visit := false
 ## PR 3a: a scripted race's card stays up (--chairs=...:bot:hold, the payslip's shots) instead of closing 2 s after.
 var hold_card := false
+## PR 3b: an after-hours session, the ghost to beat ([] none) and its lap time, the league's medal times
+## [bronze, silver, gold], the player's chair and its kick's pitch.
+var after := false
+var ghost := PackedByteArray()
+var ghost_t := INF
+var targets: Array = []
+var skin := "office"
+var _pitch := 1.0
+var _ghost_gap := ""
 ## PR 3a: the payslip and the record headline for the card, set by chair_race.gd on `finished`:
 ## {"rows": [[ui key, zł]], "spent": bool, "quit": bool, "total": int, "record": String}; {} for none.
 var slip: Dictionary = {}
@@ -310,6 +327,13 @@ func start(seed_value := 0, again := false) -> void:
 			"to_end": true}
 	if auto != "":
 		opts["player"] = Sim.script(auto)
+	if after:
+		var ah: Dictionary = Sim.table().get("after_hours", {})
+		opts.merge({"chairs": 1, "items": false, "hazards": false, "laps": int(ah.get("laps", 5)), "ghost": true}, true)
+	var sk: Dictionary = (Sim.table().get("skins", {}) as Dictionary).get(skin, {})
+	_pitch = float(sk.get("pitch", 1.0))
+	_art.skin_row = Art.skin_row_of(skin) if Art.skins_tex() != null else -1
+	_ghost_gap = ""
 	sim = Sim.new(_seed, opts)
 	_cols.clear()
 	_tags.clear()
@@ -317,7 +341,7 @@ func start(seed_value := 0, again := false) -> void:
 		var b := Sim.bot(sim.ids[i])
 		_cols.append(ME if i == 0 else Color(str(b.get("colour", "#e2e6ea"))))
 		_tags.append(str(b.get("tag", "")))
-	_overview = not again and _races == 0
+	_overview = not again and _races == 0 and not after
 	_cheer = PackedFloat64Array()
 	_cheer_next = PackedFloat64Array()
 	_slump = false
@@ -359,6 +383,8 @@ func start(seed_value := 0, again := false) -> void:
 	_layer.visible = true
 	_resize()
 	_bake_track()
+	if after:
+		_art.crowd.clear()  # PR 3b: after 21:00 the floor is empty
 	_cheer.resize(_art.crowd.size())
 	_cheer.fill(-1.0)
 	_cheer_next.resize(_art.crowd.size())
@@ -370,7 +396,7 @@ func start(seed_value := 0, again := false) -> void:
 	_vz = zoom
 	_vc = cam_at
 	_races += 1
-	if _races == 1 and not again:
+	if _races == 1 and not again and not after:
 		# The grid's line, under the first countdown only (13.2 E): one rival's.
 		var who := sim.ids[1 + randi() % (sim.n - 1)] if sim.n > 1 else ""
 		_strip_line("chair_grid", who, _cols[maxi(0, sim.ids.find(who))], 2.4)
@@ -732,6 +758,8 @@ func _draw_static() -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	_art.bake(_bake, track, hour, _w, sim.ids, _cols)
+	if after:
+		_art.crowd.clear()  # the bake records the crowd again: after hours it stays empty
 	bake_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	_log("bake %s %dx%d px: %.1f ms" % [track, _art.size_px.x, _art.size_px.y, bake_ms])
 
@@ -905,7 +933,7 @@ func _people(dt: float) -> void:
 	for c in _cheer.size():
 		if _cheer[c] > _t:
 			up += 1
-	for c in _art.crowd.size():
+	for c in mini(_art.crowd.size(), _cheer.size()):
 		if up >= CHEER_MAX:
 			break
 		if _cheer[c] > _t or _cheer_next[c] > _t:
@@ -927,7 +955,7 @@ func _people(dt: float) -> void:
 	if _crowd_t <= 0.0:
 		_crowd_t = CROWD_EVERY
 		var pick := -1
-		for c in _art.crowd.size():
+		for c in mini(_art.crowd.size(), _cheer.size()):
 			var q := _px(_crowd_m(c))
 			if q.x < 70 or q.x > WW - 70 or q.y < 70 or q.y > WH - 55:
 				continue
@@ -1014,7 +1042,7 @@ func _floor_talk() -> void:
 				_strip = _w(str(c[1]))
 				_strip_c = Kit.GOLD
 				_strip_t = CORNER_S
-	if sim.race_t >= _pa_next and _strip_t <= 0.0:
+	if sim.race_t >= _pa_next and _strip_t <= 0.0 and not after:
 		_pa_next = sim.race_t + PA_EVERY
 		var w := _line("chair_pa", "")
 		if w != "":
@@ -1079,11 +1107,11 @@ func _on_event(n: String, e: Dictionary) -> void:
 				_log("start %s" % str(e.get("grade", "")))
 		"kick":
 			if me:
-				_snd("thump_soft", -10.0, 1.0)
+				_snd("thump_soft", -10.0, _pitch)
 		"rhythm":
 			if me:
 				_cue("tick")
-				_snd("thump_soft", -8.0, 1.15)
+				_snd("thump_soft", -8.0, 1.15 * _pitch)
 				_flash_t = 0.25
 				Access.buzz(12, 0.3)
 		"wall":
@@ -1103,6 +1131,8 @@ func _on_event(n: String, e: Dictionary) -> void:
 			if me:
 				_snd("nitro_whoosh", -6.0, 1.0)
 		"lap":
+			if me and after:
+				_ghost_lap(float(e["time"]))
 			if me:
 				_log("lap %d %.2f s P%d" % [int(e["lap"]), float(e["time"]), int(e["place"])])
 				if int(e["lap"]) < sim.laps:
@@ -1197,6 +1227,34 @@ func _on_event(n: String, e: Dictionary) -> void:
 				_snd("crowd_cheer", -6.0, 1.0)
 			_log("over: P%d of %d, %s" % [int(r["place"]), sim.n, "%.2f s" % float(r["time"]) if bool(r["finished"]) else "no finish"])
 			finished.emit(r)
+
+
+## PR 3b: a lap of the session at its line: the gap to the ghost said (green ahead, red behind), the
+## next medal passed, and a faster lap becomes the ghost of the laps after it.
+func _ghost_lap(lt: float) -> void:
+	if ghost_t < INF:
+		var d := snappedf(lt, 0.01) - snappedf(ghost_t, 0.01)
+		_ghost_gap = ("%+.2f" % d).replace(".", "," if not Lang.is_en() else ".")
+		_say(_w("ghost_gap") % _ghost_gap, Kit.GO if d < 0.0 else Kit.ALERT, 1.4)
+	for m in range(targets.size() - 1, -1, -1):
+		if snappedf(lt, 0.01) <= float(targets[m]) and (ghost_t == INF or snappedf(ghost_t, 0.01) > float(targets[m])):
+			_strip = _w("medal_%d" % (m + 1)) + "!"
+			_strip_c = Kit.GOLD
+			_strip_t = 1.8
+			_cue("win")
+			break
+	if sim.ghost_t < ghost_t:
+		ghost = sim.ghost_best
+		ghost_t = sim.ghost_t
+	_log("after hours lap %.2f s, ghost %s, best %.2f s" % [lt, _ghost_gap, ghost_t])
+
+
+## PR 3b: the next medal of `targets` over `best` (s): [index 0..2, its time], or [-1, 0] when all are won.
+static func next_medal(t: Array, best: float) -> Array:
+	for m in t.size():
+		if best == INF or snappedf(best, 0.01) > float(t[m]):
+			return [m, float(t[m])]
+	return [-1, 0.0]
 
 
 func _say(text: String, c: Color, life: float) -> void:
@@ -1575,7 +1633,7 @@ func _draw_chairs() -> void:
 		var h := Art.heading_of(sim.head[i])
 		if sim.spin_t[i] > 0.0:
 			h = posmod(h + int(_t * 16.0), Art.HEADINGS)
-		_spr(Art.RIDERS, [_art.rider(i, h, _pose(i)), Art.R_PIVOT], c, 0.0, Color.WHITE, Art.rider_flip(h))
+		_spr(_art.tex(i), [_art.rider(i, h, _pose(i)), Art.R_PIVOT], c, 0.0, Color.WHITE, Art.rider_flip(h))
 		if i == 0:
 			me_at = c
 			me_h = h
@@ -1583,7 +1641,23 @@ func _draw_chairs() -> void:
 			me_hidden = true
 	# Pass 2: your rider shows through one in front of it (a ghost at 45 %), never lost behind a rival.
 	if me_hidden:
-		_spr(Art.RIDERS, [_art.rider(0, me_h, _pose(0)), Art.R_PIVOT], me_at, 0.0, Color(1, 1, 1, 0.45), Art.rider_flip(me_h))
+		_spr(_art.tex(0), [_art.rider(0, me_h, _pose(0)), Art.R_PIVOT], me_at, 0.0, Color(1, 1, 1, 0.45), Art.rider_flip(me_h))
+	_draw_ghost()
+
+
+## PR 3b: the ghost of the best after-hours lap, pale and cool, at its pose this far into the lap (none on
+## the grid, after the finish or past its last sample).
+func _draw_ghost() -> void:
+	if not after or ghost.is_empty() or sim.phase != Sim.RACE or sim.finish_t[0] >= 0.0:
+		return
+	var g := Ghost.pose_at(ghost, sim.race_t - sim.lap_start[0])
+	if g.is_empty():
+		return
+	var c := _px(g[0])
+	if not _on_view(c, Art.RH * _k()):
+		return
+	var h := Art.heading_of(float(g[1]))
+	_spr(_art.tex(0), [_art.rider(0, h, 0), Art.R_PIVOT], c, 0.0, Color(0.7, 0.9, 1.0, 0.4), Art.rider_flip(h))
 
 
 ## The coworkers, live from fans.png at their seats (13.10): idle, or cheering (CHEER_S s as a chair passes,
@@ -1887,6 +1961,9 @@ func _draw_hud() -> void:
 	var num := str(place)
 	var suf := ords[clampi(place - 1, 0, ords.size() - 1)] if ords.size() > 0 else ""
 	var col := Kit.GOLD if place == 1 else Kit.LINE
+	if after:
+		num = ""
+		suf = ""
 	# Pass 2: the top band, a dark strip with a gold rule, holds the place, the lap, the clock and the
 	# minimap (F's "safe top band": the place numeral never sits on the room's sign).
 	p.rect(0, 0, W, BAND, Color(Kit.INK, 0.55))
@@ -1897,6 +1974,11 @@ func _draw_hud() -> void:
 	_outlined(suf, nx, 5, col, 2)
 	var lap_words := _w("lap") % [mini(sim.lap_of(0), sim.laps), sim.laps]
 	_outlined(lap_words, nx, 21, Kit.LINE, 1)
+	if after:
+		# PR 3b: the next medal of the league over the best lap so far (the ghost's), gold.
+		var nm := next_medal(targets, minf(ghost_t, sim.ghost_t))
+		var tt := _w("medal_all") if int(nm[0]) < 0 else _w("medal_target") % [_w("medal_%d" % (int(nm[0]) + 1)), secs(float(nm[1]))]
+		_outlined(tt, nx, 6, Kit.GOLD, 1)
 	var clock := maxf(0.0, sim.race_t)
 	var cw := 36.0
 	p.rect(W * 0.5 - cw * 0.5, 3, cw, 11, Color(Kit.INK, 0.7))
@@ -2010,6 +2092,12 @@ func cost_of() -> Array:
 	return best
 
 
+## PR 3b: seconds to the hundredth as the language writes them (a lap against the ghost).
+static func secs2(t: float) -> String:
+	var s := "%.2f" % t
+	return s.replace(".", ",") if not Lang.is_en() else s
+
+
 ## Seconds as the language writes them (a comma in Polish).
 static func secs(t: float) -> String:
 	var s := "%.1f" % t
@@ -2040,7 +2128,14 @@ func _draw_card() -> void:
 	p.card(x0, y0, cw, ch, Color(Kit.INK, 0.94), Kit.GOLD if place == 1 and done else Kit.CHALK_D)
 	p.rect(x0 + 1, y0 + 1, cw - 2, 22, Color(Kit.SLATE_D, 0.9))
 	var head := _w("no_finish")
-	if done:
+	if after:
+		# PR 3b: the session's best lap and the ghost's news (the slip is the medal slip).
+		var bl := float(r.get("best_lap", INF))
+		p.text(_w("ah_best") % (secs2(bl) if bl < INF else "-"), x0 + 8, y0 + 3, Kit.GOLD, 2)
+		var rec0 := str(slip.get("record", ""))
+		if rec0 != "":
+			p.text(rec0, x0 + cw - 8 - Kit.text_w(rec0), y0 + 8, Kit.GOLD)
+	elif done:
 		p.text(_w("place_big") % place, x0 + 8, y0 + 3, Kit.GOLD if place == 1 else Kit.LINE, 2)
 		var g: Array = r.get("gap", [0.0, -1, true])
 		var who := ""
@@ -2103,7 +2198,7 @@ func _draw_card() -> void:
 	# Pass 3: the line is drawn once a result (the card redraws while AGAIN arms; a new roll each redraw
 	# made it change under the reader's eyes).
 	if not r.has("words"):
-		r["words"] = _line("chair_result", tag)
+		r["words"] = _line("chair_result", tag) if not after else ""
 	var words := str(r["words"])
 	if words != "":
 		var rows := Kit.wrap(words, int(cw - 16))
@@ -2119,7 +2214,7 @@ func _draw_card() -> void:
 		bw = 96.0
 		_again_rect = Rect2(clampf(kc.x - bw * 0.5, 0, W - bw), H - 58, bw, 30)
 		_back_rect = Rect2(clampf(sc.x - bw * 0.5, 0, W - bw), H - 58, bw, 30)
-	p.button(_again_rect.position.x, _again_rect.position.y, bw, _w("rematch" if visit else "again"), _armed, 30)
+	p.button(_again_rect.position.x, _again_rect.position.y, bw, _w("rematch" if visit and not after else "again"), _armed, 30)
 	p.button(_back_rect.position.x, _back_rect.position.y, bw, _w("lift_down" if visit else "back"), false, 30)
 
 
@@ -2132,7 +2227,7 @@ func _draw_slip(x: float, y: float) -> void:
 	p.card(x, y, SLIP_W, h, Kit.FOAM, Kit.PAPER_D)
 	for k in range(0, int(SLIP_W), 6):
 		p.rect(x + k + 1, y + h, 3, 2, Kit.FOAM)
-	p.text(_w("slip_title"), x + SLIP_W * 0.5, y + 4, Kit.INK, 1, true)
+	p.text(_w(str(slip.get("title", "slip_title"))), x + SLIP_W * 0.5, y + 4, Kit.INK, 1, true)
 	p.rect(x + 6, y + 14, SLIP_W - 12, 1, Kit.PAPER_D)
 	var ry := y + 19.0
 	for row: Array in rows:
@@ -2146,6 +2241,12 @@ func _draw_slip(x: float, y: float) -> void:
 		if bool(slip.get(note, false)):
 			for line in Kit.wrap(_w("slip_" + note), int(SLIP_W - 12)):
 				p.text(line, x + 6, ry, Kit.CUP_D)
+				ry += 10.0
+	# PR 3b: the slip's own lines (respect, a medal kept, a new chair), in the player's language already.
+	for note: String in slip.get("lines", []):
+		for line in Kit.wrap(note, int(SLIP_W - 12)):
+			if ry < y + h - 32:
+				p.text(line, x + 6, ry, Kit.BOTTLE)
 				ry += 10.0
 	p.rect(x + 6, y + h - 22, SLIP_W - 12, 1, Kit.INK)
 	var total := int(slip.get("total", 0))

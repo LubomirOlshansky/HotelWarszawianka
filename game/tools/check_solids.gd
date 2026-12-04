@@ -128,6 +128,9 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-04 (rows 71-72: -213): the NSA walls replace LoD2 and street-block collision in (-2, 0).
 ## TVP and the row 72 sites lie outside the six sampled sectors. Both city paths agree on a fresh
 ## bake: 47631 → 47418 after #1313; rebased onto main's 47310 after #1321/#1327 as 47310 - 213 = 47097.
+## 2026-12-04 (rows 73-76: +0): the Foksal palace, Okólnik library and Karowa buildings are outside
+## these six sectors, along with the Solec and Royal Route models. A fresh merged bake measured
+## the then-main count on both city paths; recorded at main's 47097 after #1329 (+0 here).
 ## 2026-12-03 (fence check, #1312): -8 faces (first measured 47749 → 47741; recorded as then-main plus this delta, 47310 → 47302 after rows 62–64, 47097 → 47089 after rows 71–72), wall class in (0, 0). The 3.4 m stray
 ## wall fragment at (181.6, 34.2) that the bake typed `removed` (class G) was still built under the
 ## classic look; build_barriers now skips removed lines in every look. The fences whose class moved

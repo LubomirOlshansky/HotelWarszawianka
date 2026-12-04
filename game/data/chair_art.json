@@ -644,6 +644,18 @@
   ],
   "poses": 4
  },
+ "skins": {
+  "cell": [
+   56,
+   68
+  ],
+  "rows": [
+   "stool",
+   "mesh",
+   "gaming",
+   "exec"
+  ]
+ },
  "sky": {
   "horizon": 104,
   "palace_x": 466,
