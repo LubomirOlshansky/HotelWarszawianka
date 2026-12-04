@@ -78,7 +78,7 @@ others:
 
 Before claiming a lane, look for another session in it: the open PRs and their branches, the
 last day of commits on main (`git log --since=1.day --stat origin/main`), and the
-"In progress" table in `docs/QUESTIONS.md`. Taken: pick an item in a free lane. An item that
+"In progress" table in `docs/QUESTIONS.md` (and the files waiting in `docs/questions/`). Taken: pick an item in a free lane. An item that
 must touch a file in another lane (a shared script, `project.godot`, `main.gd`) keeps the
 change small, names it in the PR, and leaves that lane's open work alone.
 
@@ -98,7 +98,8 @@ Park instead of asking whenever a question needs the user. Always park:
 - a device run the user hasn't allowed for this loop, and phone-only checks;
 - PixelLab generations beyond 50 in a loop.
 
-Each parked question is one entry in `docs/QUESTIONS.md` "Waiting": the date, the lane and
+Each parked question is one entry for `docs/QUESTIONS.md` "Waiting", written as a file of its own in
+`docs/questions/` (format in its README; never an edit of QUESTIONS.md, so PRs do not conflict): the date, the lane and
 item, the question in one line, the options, **the default that was built** (or "nothing
 built: waits"), and where it lives (PR, BACKLOG line). Then:
 

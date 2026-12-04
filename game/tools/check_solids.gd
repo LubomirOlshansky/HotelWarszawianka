@@ -112,7 +112,15 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## landmark class; measured on a fresh cloud bake of the branch, both city paths equal.
 ## 2026-12-03 (rows 55–58): the six replacement models and their building walls fall outside
 ## these sectors; the count stays at the value recorded after PT-78.
-const TOTAL := 47749
+## 2026-12-03 (#1313, the round block on the square by Zgoda 13 researched as `none`): -118 faces
+## (47749 → 47631), measured on a fresh cloud bake of the branch after merging main, both city paths
+## equal. The block's walls were 116 `building` faces in (-2, 0) (376 → 260, measured with and without
+## it on the runtime path); the other 2 came in with main's merges since the last record.
+## 2026-12-03 (rows 62–64): -321 faces (47749 → 47428 on the fresh bake before #1313 merged; recorded as then-main plus this delta, 47631 → 47310 after it). In (-2, 1) the
+## Nowogrodzka exchanges replace their LoD2 shells and the old Telegraph Office street block
+## with landmark walls, and the landmark guard hardens nearby fence segments. The Saski Park
+## cut and the other row 63 and 64 replacements are outside these six sectors.
+const TOTAL := 47310
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The

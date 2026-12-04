@@ -8,6 +8,7 @@ extends "res://scripts/landmarks/muranow.gd"
 ## common.gd.
 
 
+
 # --- Państwowe Muzeum Etnograficzne, Kredytowa 1 -----------------------------------------------
 
 const ETNO_CORNER := Vector2(-769.0, -477.1)
@@ -591,15 +592,38 @@ const EUROPEJSKI_SHOP := Color("#4a4036")
 const EUROPEJSKI_GOLD := Color(1.0, 0.8, 0.45)
 const EUROPEJSKI_WORD := "HOTEL EUROPEJSKI"
 const EUROPEJSKI_H := EURO_TOP  # the far skyline and the checks
-## The Tomb: the middle of its arcade, the arcade's long axis (south), its piers along it.
+## The Tomb: the middle of its arcade, the arcade's long axis (north), its piers along it.
 const GROB := Vector2(-865.75, -768.7)
 const GROB_AXIS := Vector2(-0.2425, -0.970)
 const GROB_PIERS := [-5.55, -1.85, 1.85, 5.55]
+## The two square planters on the Tomb's axis, 15 m to each side (OSM outlines; the 3D Tiles top
+## view shows low dark granite frames full of clipped shrubs, about 7 m square).
+const GROB_PLANTERS := [
+	[Vector2(-874.2, -786.2), Vector2(-867.3, -787.9), Vector2(-865.6, -781.0), Vector2(-872.5, -779.3)],
+	[Vector2(-866.9, -757.2), Vector2(-860.0, -758.8), Vector2(-858.3, -751.9), Vector2(-865.2, -750.2)],
+]
+const GROB_SHRUB := Color("#3f5a34")
 const GROB_ROW := 2.98            # each row of piers this far from the axis
 const GROB_STONE := Color("#ddd3bf")
 const GROB_GRANITE := Color("#7f7c78")
 const GROB_BRONZE := Color("#4f4a40")
 const GROB_FLAME := Color("#ffb04a")
+
+## The reel's era (1930, 2026 or 2030), set by dev_flags.gd's --era=YEAR on the runtime
+## city path. Prebuilt sectors are baked at 2026 and ignore it. Off for players.
+static var era := 2026
+
+## The sites the reel's 1930 leaves unbuilt: monuments and masts of today's square (Smolensk
+## 2018, Piłsudski 1995, Kaczyński 2021, the flag masts). Their sites stay found, so the mapped
+## lumps under them stay hidden; only the build skips them (landmarks.gd `build`).
+const ERA_1930_HIDDEN := ["smolensk", "pilsudski", "kaczynski", "plac_maszty"]
+
+
+## Whether the current era leaves site `key` unbuilt.
+static func era_hides(key: String) -> bool:
+	return era == 1930 and ERA_1930_HIDDEN.has(key)
+
+
 func _find_plac() -> void:
 	var euro := _landmark("Hotel Europejski")
 	if euro.size() >= 3:
@@ -607,10 +631,20 @@ func _find_plac() -> void:
 		if not sites.is_empty() and sites[-1]["key"] == "europejski":
 			sites[-1]["ring"] = _euro_ring(0.0)
 			sites[-1]["raw"] = euro
-	var grob := _landmark("Grób Nieznanego Żołnierza")
-	if grob.size() >= 3:
-		var grown := Geometry2D.offset_polygon(grob, 1.0, Geometry2D.JOIN_MITER)
-		_add_site("grob", [grown[0] if not grown.is_empty() else grob])
+	if era == 1930 or era == 2030:
+		_find_saski()
+	else:
+		var grob := _landmark("Grób Nieznanego Żołnierza")
+		if grob.size() >= 3:
+			var grown := Geometry2D.offset_polygon(grob, 1.0, Geometry2D.JOIN_MITER)
+			var zones: Array = [grown[0] if not grown.is_empty() else grob]
+			# The two planters flanking the Tomb are mapped as 2.5 m black "buildings" (drawn as
+			# boxes with lit windows, F 2026-12-03); their zones hide them and _build_grob makes them.
+			for ring: Array in GROB_PLANTERS:
+				zones.append(Geometry2D.offset_polygon(PackedVector2Array(ring), 0.3, Geometry2D.JOIN_MITER)[0])
+			_add_site("grob", zones)
+	if era == 2026:
+		_find_bruhl_dig()
 	_find_plac2()
 	# Plac Piłsudskiego from photos (2026-11-02): the monuments and masts on the square.
 	_find_plac_photos()
@@ -882,9 +916,7 @@ func _build_europejski(site: Dictionary) -> void:
 ## faces, the entablature and its cornice over them; under the middle arch the tomb slab with
 ## wreaths and the eternal flame (it glows at night) on the square's side.
 func _build_grob(_site: Dictionary) -> void:
-	_o = GROB
-	_a = GROB_AXIS
-	_b = Vector2(-_a.y, _a.x)
+	_saski_frame()
 	_g = map.terrain_height(GROB.x, GROB.y)
 	var g := _g
 	var light := GROB_STONE.lightened(0.06)
@@ -899,7 +931,25 @@ func _build_grob(_site: Dictionary) -> void:
 			_arch(float(GROB_PIERS[k]) + 0.65, float(GROB_PIERS[k + 1]) - 0.65, face, g + 3.6, g + 5.35, GROB_STONE)
 	_lbox(0.0, 0.0, 6.3, 3.75, g + 5.35, g + 7.3, GROB_STONE, M_STONE, GROB_STONE.darkened(0.08))
 	_lbox(0.0, 0.0, 6.55, 4.0, g + 7.3, g + 7.65, light, M_STONE, light.darkened(0.1))
-	# The tomb, its wreaths, the flame in its bronze bowl.
+	_grob_memorial()
+	_collide(_rect(0.0, 0.0, 6.3, 3.7))
+	_grob_planters()
+
+
+## The planters: a 0.45 m dark granite frame and a 0.4 m mound of clipped shrubs inside it.
+func _grob_planters() -> void:
+	for ring: Array in GROB_PLANTERS:
+		var outer := PackedVector2Array(ring)
+		var c := (outer[0] + outer[2]) * 0.5
+		var g: float = map.terrain_height(c.x, c.y)
+		var inner: PackedVector2Array = Geometry2D.offset_polygon(outer, -0.35, Geometry2D.JOIN_MITER)[0]
+		_prism(outer, g - 0.2, g + 0.45, GROB_GRANITE, GROB_GRANITE.lightened(0.08), M_STONE, M_STONE)
+		_prism(inner, g + 0.45, g + 0.85, GROB_SHRUB, GROB_SHRUB.lightened(0.12), M_STONE, M_STONE)
+
+
+## The memorial furniture shared by today's remnant and the original gallery.
+func _grob_memorial() -> void:
+	var g := _g
 	_lbox(0.0, 0.0, 1.2, 0.8, g + 0.3, g + 0.55, GROB_GRANITE.darkened(0.3), M_STONE, GROB_GRANITE.darkened(0.3))
 	_lbox(-0.75, -0.95, 0.3, 0.3, g + 0.3, g + 0.6, Color("#c8323a"), M_STONE, Color("#c8323a"))
 	_lbox(0.75, -0.95, 0.3, 0.3, g + 0.3, g + 0.6, Color("#f1efe8"), M_STONE, Color("#f1efe8"))
@@ -908,7 +958,188 @@ func _build_grob(_site: Dictionary) -> void:
 	_mode = M_LAMP
 	_pyramid(_circle(bowl, 0.26, 4), g + 1.0, g + 1.75, GROB_FLAME)
 	_mode = M_STONE
-	_collide(_rect(0.0, 0.0, 6.3, 3.7))
+
+
+# --- Pałac Saski, the historical reel ----------------------------------------------------------
+
+const SASKI_HALF_GALLERY := 20.35
+const SASKI_WING_END := 64.0
+const SASKI_GARDEN := -5.0
+const SASKI_SQUARE := 38.0
+const SASKI_PAVILION_END := 48.0
+const SASKI_PAVILION_FRONT := 41.0
+const SASKI_EAVE := 15.5
+const SASKI_WALL := Color("#e4dbbf")
+const SASKI_STONE := Color("#b7aa8f")
+const SASKI_FRAME := Color("#554b41")
+const SASKI_GLASS := Color("#414447")
+const SASKI_ROOF := Color("#777e76")
+## Edge order: garden, outer return, setback square front, step, pavilion, inner return.
+const SASKI_RHYTHMS := [
+	[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+	[1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+	[1, 1, 1, 1],
+	[],
+	[1, 1, 1, 1, 1, 1, 1, 1],
+	[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+]
+
+
+## The surviving arcade sets the local plan for both eras. +u north along it, +v to the square.
+func _saski_frame() -> void:
+	_o = GROB
+	_a = GROB_AXIS
+	_b = Vector2(-_a.y, _a.x)
+
+
+func _saski_wing_ring(side: float) -> PackedVector2Array:
+	return _lpoly([
+		[side * SASKI_HALF_GALLERY, SASKI_GARDEN], [side * SASKI_WING_END, SASKI_GARDEN],
+		[side * SASKI_WING_END, SASKI_SQUARE], [side * SASKI_PAVILION_END, SASKI_SQUARE],
+		[side * SASKI_PAVILION_END, SASKI_PAVILION_FRONT], [side * SASKI_HALF_GALLERY, SASKI_PAVILION_FRONT],
+	])
+
+
+func _find_saski() -> void:
+	_saski_frame()
+	_add_site("palac_saski", [_saski_wing_ring(1.0), _saski_wing_ring(-1.0),
+			_rect(0.0, 0.0, SASKI_HALF_GALLERY, 5.0)])
+
+
+func _build_palac_saski() -> void:
+	_saski_frame()
+	_g = map.terrain_height(GROB.x, GROB.y)
+	_mode = M_STONE
+	kit_flood(FLOOD_CREAM)
+	_saski_arcades()
+	_saski_gallery()
+	_grob_memorial()
+	for side: float in [-1.0, 1.0]:
+		_saski_wing(side)
+
+
+## The lower gallery continues the Tomb's three bays in both directions. The matched rows
+## of true openings share barrel soffits, with the memorial furniture in the middle.
+func _saski_arcades() -> void:
+	var g := _g
+	var platform := GROB_GRANITE
+	_lbox(0.0, 0.0, SASKI_HALF_GALLERY, 3.9, g - 0.7, g + 0.3, platform, M_STONE, platform)
+	for v: float in [-GROB_ROW, GROB_ROW]:
+		var face := v + signf(v) * 0.65
+		for i in 12:
+			var u := -SASKI_HALF_GALLERY + i * 3.7
+			_lbox(u, v, 0.65, 0.65, g + 0.3, g + 5.35, SASKI_STONE)
+			_lbox(u, v, 0.75, 0.76, g + 3.36, g + 3.6, SASKI_STONE.lightened(0.13))
+			_collide(_rect(u, v, 0.65, 0.65))
+			if i < 11:
+				_arch(u + 0.65, u + 3.05, face, g + 3.6, g + 5.35, SASKI_STONE)
+	for i in 11:
+		var u := -SASKI_HALF_GALLERY + (i + 0.5) * 3.7
+		var front := _w(u, GROB_ROW + 0.65)
+		var back := _w(u, -GROB_ROW - 0.65)
+		# Carry the same six arch segments across the passage.
+		for j in 6:
+			var a := PI * j / 6.0
+			var b := PI * (j + 1) / 6.0
+			var p := Vector3(_a.x * cos(a), sin(a), _a.y * cos(a))
+			var q := Vector3(_a.x * cos(b), sin(b), _a.y * cos(b))
+			var pf := Vector3(front.x, g + 3.6, front.y)
+			var pb := Vector3(back.x, g + 3.6, back.y)
+			_quad(pf + p * 1.2, pf + q * 1.2, pb + q * 1.2, pb + p * 1.2,
+					-(p + q).normalized(), SASKI_STONE)
+	_lbox(0.0, 0.0, SASKI_HALF_GALLERY, 4.0, g + 5.35, g + 5.95, SASKI_STONE, M_STONE, SASKI_STONE)
+
+
+## The columns are paired across the gallery, over the lower piers and below the flat cap.
+func _saski_gallery() -> void:
+	var g := _g
+	var roof := SASKI_EAVE - 0.06  # a small step at the meeting with the wing cornices
+	for v: float in [-GROB_ROW, GROB_ROW]:
+		kit_colonnade(-SASKI_HALF_GALLERY, SASKI_HALF_GALLERY, 12, v, g + 5.95, g + 14.25,
+				SASKI_STONE.lightened(0.1), 0.475, Order.CORINTHIAN)
+	_lbox(0.0, 0.0, SASKI_HALF_GALLERY, 3.85, g + 14.25, g + 15.16, SASKI_STONE)
+	_lbox(0.0, 0.0, SASKI_HALF_GALLERY, 4.12, g + 15.16, g + roof, SASKI_STONE, M_STONE, SASKI_ROOF)
+	# Pierced stone rails at the column bases and above the entablature. The balusters
+	# are two-sided cut-outs between solid masonry rails.
+	for v: float in [-3.57, 3.57]:
+		for h: float in [5.95, roof]:
+			_lbox(0.0, v, SASKI_HALF_GALLERY, 0.15, g + h, g + h + 0.14, SASKI_STONE)
+			_lbox(0.0, v, SASKI_HALF_GALLERY, 0.13, g + h + 0.84, g + h + 1.0, SASKI_STONE)
+			for i in 11:
+				for j in 4:
+					var u := -SASKI_HALF_GALLERY + i * 3.7 + 0.9 + j * 0.63
+					var p := _w(u - 0.09, v)
+					var q := _w(u + 0.09, v)
+					_two_sided(Vector3(p.x, g + h + 0.14, p.y), Vector3(q.x, g + h + 0.14, q.y),
+							Vector3(q.x, g + h + 0.84, q.y), Vector3(p.x, g + h + 0.84, p.y), SASKI_STONE)
+				if h == roof:
+					_lbox(-SASKI_HALF_GALLERY + i * 3.7, v, 0.2, 0.2, g + h + 0.14, g + h + 0.84, SASKI_STONE)
+
+
+func _saski_wing(side: float) -> void:
+	_saski_frame()
+	var ring := _saski_wing_ring(side)
+	var court := kit_ccw(_rect(side * 42.0, 16.5, 12.0, 9.0))
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		_saski_front(width, SASKI_RHYTHMS[i], i == 4)
+	for i in court.size():
+		var a := court[i]
+		var b := court[(i + 1) % court.size()]
+		var width := kit_front_out(a, b, -_out(court, a, b))
+		kit_night("public_dark")
+		var bays: Array = [1, 1, 1, 1, 1, 1] if width > 20.0 else [1, 1, 1, 1]
+		kit_panes(kit_rhythm(1.0, width - 1.0, bays), [_g + 1.15, _g + 6.05, _g + 11.05],
+				1.2, 2.1, SASKI_GLASS)
+	_inside_wall(court, _g - 0.9, _g + SASKI_EAVE, SASKI_WALL.darkened(0.1), M_STONE)
+	_saski_frame()
+	_saski_roofs(side, kit_ccw(ring), court)
+	_collide(ring)
+
+
+func _saski_front(width: float, rhythm: Array, pavilion: bool) -> void:
+	var g := _g
+	kit_flat(0.0)  # public_dark
+	kit_night("public_dark")
+	var bays := kit_rhythm(0.45, width - 0.45, rhythm)
+	var ground := bays.duplicate()
+	if pavilion:
+		var u: float = ground.pop_at(ground.size() / 2)
+		kit_face(0.04)
+		kit_arcade(u - 1.35, u + 1.35, g + 0.63, g + 4.5, 1, SASKI_STONE, SASKI_STONE,
+				SASKI_GLASS, true, false)
+		kit_face(0.0)
+	kit_casements(ground, [g + 1.15], 2.3, 0.65, SASKI_FRAME, SASKI_GLASS, Bars.MULLION)
+	kit_casements(bays, [g + 11.05], 2.15, 0.65, SASKI_FRAME, SASKI_GLASS, Bars.MULLION,
+			true, SASKI_STONE.lightened(0.1))
+	for u: float in bays:
+		kit_tenement_window(u, g + 6.05, 2.65, 0.72, SASKI_FRAME, SASKI_STONE,
+				Head.GABLE if pavilion else Head.HOOD, SASKI_GLASS, Bars.TEE)
+	kit_lesenes(0.04, width - 0.04, g + 5.4, g + 14.65, rhythm.size() + 1, SASKI_STONE, 0.27)
+	kit_joints(0.08, width - 0.08, g + 0.64, g + 5.15, width, 0.73, SASKI_STONE)
+	kit_shade(0.06, width - 0.06, g + 14.94, 0.19, SASKI_WALL)
+	_wall(_w(0.0, 0.0), _w(width, 0.0), g - 0.9, g + 5.4, _b, SASKI_STONE)
+	_wall(_w(0.0, 0.0), _w(width, 0.0), g + 5.4, g + SASKI_EAVE, _b, SASKI_WALL)
+
+
+func _saski_roofs(side: float, ring: PackedVector2Array, court: PackedVector2Array) -> void:
+	var g := _g
+	kit_ledge_ring(ring, g + 0.08, 0.52, SASKI_STONE.darkened(0.17), 0.12)
+	kit_ledge_ring(ring, g + 5.20, 0.2, SASKI_STONE.lightened(0.1), 0.18)
+	kit_cornice_ring(ring, g + SASKI_EAVE - 0.35, SASKI_STONE, 0.35, 0.44)
+	_cap_holes(ring, [court], g + SASKI_EAVE, SASKI_ROOF)
+	_attic(ring, g + SASKI_EAVE, 1.0, SASKI_STONE)
+	var half := (SASKI_WING_END - SASKI_HALF_GALLERY) * 0.5
+	var centre := (SASKI_WING_END + SASKI_HALF_GALLERY) * 0.5 * side
+	_hip(centre, 1.35, half - 0.3, 6.15, g + SASKI_EAVE, 0.95, SASKI_ROOF)
+	_hip(centre, 31.6, half - 0.3, 6.1, g + SASKI_EAVE, 0.95, SASKI_ROOF)
+	_hip(side * 25.3, 16.5, 4.7, 9.0, g + SASKI_EAVE, 0.95, SASKI_ROOF)
+	_hip(side * 58.85, 16.5, 4.85, 9.0, g + SASKI_EAVE, 0.95, SASKI_ROOF)
+	for at: Vector2 in [Vector2(38.0, 1.35), Vector2(53.0, 1.35),
+			Vector2(34.0, 31.6), Vector2(50.0, 31.6)]:
+		kit_chimney(side * at.x, at.y, g + 16.22, 1.23, SASKI_STONE.darkened(0.12))
 
 
 # --- Plac Piłsudskiego, part 2 (2026-10-31) ---------------------------------------------------
@@ -976,15 +1207,18 @@ const PLAC_SKINS := [
 
 func _find_plac2() -> void:
 	var metro := _landmark("Metropolitan")
-	if metro.size() >= 3:
-		_add_site("metropolitan", [metro])
-		if not sites.is_empty() and sites[-1]["key"] == "metropolitan":
-			sites[-1]["ring"] = _simplify(metro, 0.4)
 	var hotel := _landmark("Sofitel Victoria")
-	if hotel.size() >= 3:
-		_add_site("wiktoria", [hotel])
-		if not sites.is_empty() and sites[-1]["key"] == "wiktoria":
-			sites[-1]["ring"] = _simplify(hotel, 0.8)
+	if era == 1930 or era == 2030:
+		_find_reel_neighbours(metro, hotel)
+	else:
+		if metro.size() >= 3:
+			_add_site("metropolitan", [metro])
+			if not sites.is_empty() and sites[-1]["key"] == "metropolitan":
+				sites[-1]["ring"] = _simplify(metro, 0.4)
+		if hotel.size() >= 3:
+			_add_site("wiktoria", [hotel])
+			if not sites.is_empty() and sites[-1]["key"] == "wiktoria":
+				sites[-1]["ring"] = _simplify(hotel, 0.8)
 	for t: Dictionary in PLAC_SKINS:
 		var outline := _landmark(t["osm"])
 		if outline.size() < 3:
@@ -1230,6 +1464,330 @@ func _wik_faces(poly: PackedVector2Array, other: PackedVector2Array, y0: float, 
 			for yr in rows:
 				kit_ledge(0.0, le, float(yr) - 0.25, 0.2, WIK_WHITE, 0.3)
 		kit_cornice(0.0, le, y1, WIK_WHITE, 0.3, 0.35)
+
+
+# --- Interwar neighbours of Plac Piłsudskiego (promo reel) ---------------------------------------
+
+const BRUHL_ORIGIN := Vector2(-916.0, -887.0)
+const BRUHL_AXIS := Vector2(0.574, -0.819)
+const BRUHL_WALL := Color("#e3d3ba")
+const BRUHL_TRIM := Color("#aa8963")
+const BRUHL_SASH := Color("#f4eee1")
+const BRUHL_ROOF := Color("#55555a")
+const BRUHL_COURT := Rect2(-15.2, 10.04, 30.5, 36.2)
+const BRUHL_PLAN := [
+	Rect2(-23.8, -10.7, 9.0, 21.4), Rect2(-14.88, -9.45, 8.0, 18.9),
+	Rect2(-6.96, -9.49, 13.92, 19.55), Rect2(6.88, -9.37, 8.0, 18.82),
+	Rect2(14.8, -10.76, 9.0, 21.4),
+	Rect2(-23.7, 10.58, 8.6, 36.0), Rect2(15.12, 10.58, 8.6, 36.0),
+]
+const KROLEWSKA_AT := Vector2(-748.0, -704.0)
+const KROLEWSKA_AXIS := Vector2(-0.883, 0.469)
+const KRONENBERG_AT := Vector2(-753.0, -674.0)
+const OSSOLINSKICH_AT := Vector2(-793.0, -901.0)
+const OSSOLINSKICH_AXIS := Vector2(0.970, -0.243)
+const WIERZBOWA_AT := Vector2(-856.0, -946.0)
+const WIERZBOWA_AXIS := Vector2(0.819, 0.574)
+const KROLEWSKA_STONE := Color("#ddc7a7")
+const KROLEWSKA_TRIM := Color("#987052")
+const KROLEWSKA_SASH := Color("#f1e8d4")
+const NORTH_STONE := Color("#cfb99c")
+const NORTH_TRIM := Color("#8e725d")
+const NORTH_SASH := Color("#f1e6d2")
+
+# Each row gives its plan, eaves and ridge, street bay weights and optional end bay weights.
+# The first edge of each rectangle faces the street.
+const KROLEWSKA_HOUSES := [
+	[Rect2(0, 0, 37, 19), 18.5, 22.0, [1.1, 1, 1, 1.15, 1.15, 1, 1, 1.1], [1, 1, 1.15, 1.15, 1, 1]],
+	[Rect2(37.12, 0.16, 21, 17), 17.1, 20.4, [1, 1, 1.3, 1, 1], []],
+	[Rect2(58.24, 0.07, 33, 18), 16.0, 20.5, [1, 1, 1, 1.25, 1.25, 1, 1, 1], []],
+	[Rect2(2.5, 18.93, 9, 11), 17.8, 20.1, [], []],
+	[Rect2(43, 17.09, 6, 8), 13.6, 16.0, [], []],
+]
+const KRONENBERG_PLAN := [
+	[Rect2(0, 0, 56, 23), 16.3, 22.4, [1.15, 1, 1, 1, 1.4, 1.4, 1, 1, 1, 1.15], [1.2, 1, 1, 1.2]],
+	[Rect2(12, 22.92, 30, 18), 11.5, 14.3, [], []],
+]
+const WIERZBOWA_HOUSES := [
+	[Rect2(0, -19, 22, 19), 13.5, 17.2, [1, 1, 1.3, 1, 1], []],
+	[Rect2(22.14, -23, 25, 23.12), 15.4, 19.4, [1.1, 1, 1, 1, 1, 1.1], []],
+	[Rect2(47.28, -24, 21, 24.05), 15.0, 19.5, [1, 1, 1, 1, 1], [1, 1.25, 1.25, 1]],
+]
+const OSSOLINSKICH_HOUSES := [
+	[Rect2(9, -20, 18, 20), 16.0, 20.0, [1, 1, 1.2, 1, 1], []],
+	[Rect2(27.14, -17.1, 19, 17), 13.8, 17.6, [1, 1.2, 1.2, 1], []],
+	[Rect2(46.28, -18, 18, 18), 14.7, 18.6, [1.1, 1, 1, 1.1], []],
+]
+
+
+## Convert a plan rectangle to a world ring, without changing the facade frame.
+func _reel_ring(at: Vector2, axis: Vector2, r: Rect2) -> PackedVector2Array:
+	var depth := Vector2(-axis.y, axis.x)
+	var start := at + axis * r.position.x + depth * r.position.y
+	var u := axis * r.size.x
+	var v := depth * r.size.y
+	return PackedVector2Array([start, start + u, start + u + v, start + v])
+
+
+func _find_reel_neighbours(metro: PackedVector2Array, hotel: PackedVector2Array) -> void:
+	var bruhl: Array = []
+	for rect: Rect2 in BRUHL_PLAN:
+		bruhl.append(_reel_ring(BRUHL_ORIGIN, BRUHL_AXIS, rect))
+	var south := _reel_zones(KROLEWSKA_AT, KROLEWSKA_AXIS, KROLEWSKA_HOUSES)
+	south.append_array(_reel_zones(KRONENBERG_AT, -KROLEWSKA_AXIS, KRONENBERG_PLAN))
+	var north := _reel_zones(WIERZBOWA_AT, WIERZBOWA_AXIS, WIERZBOWA_HOUSES)
+	north.append_array(_reel_zones(OSSOLINSKICH_AT, OSSOLINSKICH_AXIS, OSSOLINSKICH_HOUSES))
+	for ring: PackedVector2Array in bruhl + south + north:
+		tree_free.append([ring, 0.0, _box_of([ring])])
+		parked_free.append([ring, _box_of([ring])])
+	var court := _reel_ring(BRUHL_ORIGIN, BRUHL_AXIS, BRUHL_COURT)
+	tree_free.append([court, 0.0, _box_of([court])])
+	parked_free.append([court, _box_of([court])])
+	# Replacement is by the box centre of a LoD2 run, or the centre of an OSM part. Include
+	# the modern plot hulls so recessed lobes and inner parts are removed with their models.
+	var south_replacement := south.duplicate()
+	var north_replacement := north.duplicate()
+	if hotel.size() >= 3:
+		south_replacement.append(Geometry2D.convex_hull(hotel))
+	if metro.size() >= 3:
+		north_replacement.append(Geometry2D.convex_hull(metro))
+	_add_site("palac_bruhla", bruhl)
+	_add_site("krolewska_1930", south_replacement)
+	_add_site("plac_north_1930", north_replacement)
+
+
+func _reel_zones(at: Vector2, axis: Vector2, houses: Array) -> Array:
+	var rings: Array = []
+	for house: Array in houses:
+		rings.append(_reel_ring(at, axis, house[0]))
+	return rings
+
+
+## A roof's intermediate ring follows the bottom pitch of a mansard.
+func _reel_hip(ring: PackedVector2Array, eaves: float, ridge: float, roof: Color, broken := false, peak := false) -> void:
+	var a := ring[1] - ring[0]
+	var b := ring[3] - ring[0]
+	var c := _centre(ring)
+	var u := a.normalized() * (0.22 if peak else maxf(0.22, (a.length() - b.length()) * 0.5))
+	var v := b.normalized() * (0.22 if peak else maxf(0.22, (b.length() - a.length()) * 0.5))
+	var top := PackedVector2Array([c - u - v, c + u - v, c + u + v, c - u + v])
+	if broken:
+		var knee := ring.duplicate()
+		for i in knee.size():
+			knee[i] = ring[i].lerp(top[i], 0.30)
+		var knee_y := lerpf(eaves, ridge, 0.68)
+		_frustum(ring, eaves, knee, knee_y, roof)
+		_frustum(knee, knee_y, top, ridge, roof.lightened(0.12), roof)
+	else:
+		_frustum(ring, eaves, top, ridge, roof, roof)
+
+
+func _build_palac_bruhla(site: Dictionary) -> void:
+	_mode = M_STONE
+	var ranges: Array = site["zone"]
+	_g = map.terrain_height(BRUHL_ORIGIN.x, BRUHL_ORIGIN.y)
+	kit_flood(FLOOD_CREAM)
+	for i in ranges.size():
+		var ring: PackedVector2Array = ranges[i]
+		var wing := i >= 5
+		var pavilion := i == 0 or i == 4
+		var central := i == 2
+		var roofline := 9.3 if wing else (15.8 if pavilion else 15.6)
+		var ridge := 13.0 if wing else (25.0 if central else (22.7 if pavilion else 19.0))
+		_prism(ring, minf(_g, _ground_under(ring)) - 0.4, _g + roofline, BRUHL_WALL, Color.TRANSPARENT)
+		_reel_hip(_ring_out(ring, 0.17), _g + roofline, _g + ridge, BRUHL_ROOF, central or pavilion, pavilion)
+		_collide(ring)
+		if pavilion or central:
+			kit_front(ring[0], ring[1])
+			kit_chimney(ring[0].distance_to(ring[1]) * 0.5,
+					ring[0].distance_to(ring[3]) * 0.5, _g + ridge - 0.14, 1.55 if pavilion else 0.65,
+					BRUHL_ROOF.darkened(0.18), 0.26)
+		for edge in 4:
+			var end := edge % 2 == 1
+			if not wing and end and not ((edge == 3 and i == 0) or (edge == 1 and i == 4)):
+				continue
+			var a := ring[edge]
+			var b := ring[(edge + 1) % 4]
+			var width := kit_front_out(a, b, _out(ring, a, b))
+			var rhythm := [1, 1]
+			if wing and end:
+				rhythm = [1.2, 1, 1, 1, 1, 1, 1.2] if edge == (1 if i == 5 else 3) else [1.2, 1, 1, 1, 1, 1.2]
+			elif central:
+				rhythm = [1, 1.12, 1]
+			elif pavilion and not end or wing:
+				rhythm = [1]
+			var court := not wing and edge == 2
+			_bruhl_elevation(width, rhythm, roofline, wing, pavilion and not end, court, central)
+	_bruhl_gate()
+	_bruhl_court()
+
+
+func _bruhl_elevation(width: float, rhythm: Array, eaves: float, wing: bool,
+		pavilion: bool, court: bool, central: bool) -> void:
+	var bays := kit_rhythm(0.35, width - 0.35, rhythm)
+	kit_night("public_dark")
+	kit_ledge(0.09, width - 0.09, _g + 0.15, 0.62, BRUHL_TRIM, 0.18)
+	kit_ledge(0.09, width - 0.09, _g + eaves - 0.42, 0.35, BRUHL_TRIM, 0.25)
+	kit_shade(0.1, width - 0.1, _g + eaves - 0.43, 0.3, BRUHL_WALL)
+	kit_ledge(0.10, width - 0.10, _g + (4.5 if wing else 5.2), 0.22, BRUHL_TRIM, 0.15)
+	if not wing:
+		kit_ledge(0.10, width - 0.10, _g + 9.65, 0.30, BRUHL_TRIM, 0.18)
+	if court and central:
+		kit_pediment(width * 0.5, width * 0.49, _g + eaves - 0.05, 2.2, BRUHL_WALL, BRUHL_TRIM,
+				0.48, BRUHL_TRIM.lightened(0.2))
+	for u: float in bays:
+		if court and central:
+			kit_gateway(u, _g + 0.8, 3.5, 0.98, BRUHL_TRIM)
+		else:
+			kit_casement(u, _g + 1.3, 2.0 if wing else 2.5, 0.88, BRUHL_SASH,
+					PAL_GLASS_DARK, Bars.CROSS, true, BRUHL_TRIM)
+		if wing:
+			kit_casement(u, _g + 5.1, 1.8, 0.87, BRUHL_SASH, PAL_GLASS_DARK, Bars.MULLION)
+		elif court:
+			kit_tenement_window(u, _g + 6.0, 2.8, 1.12 if pavilion else 0.94, BRUHL_SASH,
+					BRUHL_TRIM, Head.ARCH, PAL_GLASS_DARK, Bars.CROSS)
+		else:
+			kit_casement(u, _g + 6.0, 2.8, 0.95, BRUHL_SASH, PAL_GLASS_DARK, Bars.CROSS)
+		if pavilion:
+			kit_lesenes(u - 1.55, u + 1.55, _g + 11.2, _g + 13.15, 2, BRUHL_TRIM, 0.70)
+		elif not wing:
+			kit_casement(u, _g + 11.3, 1.6, 0.77, BRUHL_SASH, PAL_GLASS_DARK, Bars.CROSS)
+	if not wing:
+		kit_lesenes(0.36, width - 0.36, _g + 5.54, _g + 9.60, 2, BRUHL_TRIM, 0.38)
+
+
+func _bruhl_gate() -> void:
+	var gate := _reel_ring(BRUHL_ORIGIN, BRUHL_AXIS, Rect2(-18.0, 46.25, 36.0, 0.5))
+	kit_front(gate[0], gate[1])
+	var iron := Color("#3f3a35")
+	for u in [0.70, 13.9, 22.1, 35.30]:
+		_kbox(u - 0.60, u + 0.60, -0.60, 0.60, _g - 0.35, _g + 5.34, BRUHL_WALL)
+		_kbox(u - 0.73, u + 0.73, -0.70, 0.70, _g + 5.30, _g + 5.71, BRUHL_TRIM)
+		# Faceted drapery, shoulders and head suggest the stone figures in silhouette.
+		var base := _w(u, 0.0)
+		var shoulder := base + _a * 0.16
+		_frustum(_circle(base, 0.46, 6), _g + 5.71, _circle(shoulder, 0.27, 6),
+				_g + 6.76, BRUHL_SASH)
+		_frustum(_circle(shoulder, 0.27, 6), _g + 6.76, _circle(shoulder, 0.17, 6),
+				_g + 7.10, BRUHL_WALL, BRUHL_WALL)
+		_prism(_circle(shoulder + _a * 0.09, 0.16, 6), _g + 7.05, _g + 7.34, BRUHL_SASH, BRUHL_SASH)
+	for span: Vector3 in [Vector3(1.2, 13.4, 3.6), Vector3(14.4, 21.6, 4.3), Vector3(22.6, 34.8, 3.6)]:
+		_kbox(span.x, span.y, -0.16, 0.16, _g - 0.3, _g + 0.45, BRUHL_TRIM)
+		for h in [0.54, span.z - 0.14]:
+			_kbox(span.x, span.y, -0.10, 0.10, _g + h, _g + h + 0.10, iron)
+		var bars := roundi((span.y - span.x) / 0.42)
+		for j in bars:
+			var u := lerpf(span.x, span.y, (j + 0.5) / bars)
+			for side in [-1.0, 1.0]:
+				_wall(_w(u - 0.05, 0.04 * side), _w(u + 0.05, 0.04 * side), _g + 0.44,
+						_g + span.z + 0.06, _b * side, iron)
+
+
+## The court paving follows the current grade between the wings.
+func _bruhl_court() -> void:
+	var grid := Vector2i(10, 12)
+	var step := BRUHL_COURT.size / Vector2(grid)
+	for u in grid.x:
+		for v in grid.y:
+			var cell := Rect2(BRUHL_COURT.position + Vector2(u, v) * step, step)
+			var ring := _reel_ring(BRUHL_ORIGIN, BRUHL_AXIS, cell)
+			var vertices := PackedVector3Array()
+			for p: Vector2 in ring:
+				vertices.append(Vector3(p.x, map.terrain_height(p.x, p.y) + 0.18, p.y))
+			_quad(vertices[0], vertices[1], vertices[2], vertices[3], Vector3.UP, Color("#b8ad97"))
+
+
+func _build_krolewska_1930(_site: Dictionary) -> void:
+	_reel_house_row(KROLEWSKA_AT, KROLEWSKA_AXIS, KROLEWSKA_HOUSES,
+			[KROLEWSKA_STONE, KROLEWSKA_TRIM, KROLEWSKA_SASH], 0, 0, false)
+	_reel_house_row(KRONENBERG_AT, -KROLEWSKA_AXIS, KRONENBERG_PLAN,
+			[KROLEWSKA_STONE.lightened(0.08), KROLEWSKA_TRIM, KROLEWSKA_SASH], 0, -1, true)
+	_mode = M_STONE
+	var c := KROLEWSKA_AT + KROLEWSKA_AXIS * 75.0 + Vector2(-0.469, -0.883) * 20.0
+	_g = map.terrain_height(c.x, c.y)
+	var bay := _circle(c, 6.0, 12)
+	_prism(bay, _g - 0.5, _g + 8.8, KROLEWSKA_STONE.darkened(0.08), Color.TRANSPARENT)
+	_frustum(bay, _g + 8.8, _circle(c, 0.6, 12), _g + 11.3, BRUHL_ROOF, BRUHL_ROOF)
+	_collide(bay)
+
+
+func _build_plac_north_1930(_site: Dictionary) -> void:
+	var colours := [NORTH_STONE, NORTH_TRIM, NORTH_SASH]
+	_reel_house_row(WIERZBOWA_AT, WIERZBOWA_AXIS, WIERZBOWA_HOUSES, colours, 2, 2, false)
+	_reel_house_row(OSSOLINSKICH_AT, OSSOLINSKICH_AXIS, OSSOLINSKICH_HOUSES, colours, 2, -1, false)
+
+
+func _reel_house_row(at: Vector2, axis: Vector2, houses: Array, colours: Array, street_edge: int,
+		balconies: int, mansard: bool) -> void:
+	_mode = M_STONE
+	for i in houses.size():
+		var house: Array = houses[i]
+		var ring := _reel_ring(at, axis, house[0])
+		var stone: Color = colours[0].darkened(float(i % 3) * 0.062)
+		var roof := BRUHL_ROOF.lerp(Color("#795a49"), float((i + 1) % 3) * 0.24)
+		_g = _ground_under(ring)
+		var eaves: float = house[1]
+		var ridge: float = house[2]
+		_prism(ring, _g - 0.35, _g + eaves, stone, Color.TRANSPARENT)
+		_reel_hip(ring, _g + eaves, _g + ridge, roof, mansard and i == 0)
+		_collide(ring)
+		kit_front(ring[0], ring[1])
+		kit_chimney(ring[0].distance_to(ring[1]) * 0.5, ring[0].distance_to(ring[3]) * 0.5,
+				_g + ridge - 0.16, 0.95, colours[1])
+		var malhome := i == 0 and balconies == 0
+		var floors := 5 if malhome else (4 if eaves >= 13.0 else 3)
+		var storey := (eaves - 4.4) / float(floors - 1)
+		var rows: Array = []
+		for f in range(floors - 1):
+			rows.append(_g + 4.4 + f * storey)
+		for edge in 4:
+			var a := ring[edge]
+			var b := ring[(edge + 1) % 4]
+			var width := kit_front_out(a, b, _out(ring, a, b))
+			var rhythm: Array = house[3] if edge == street_edge else []
+			# The first house of the south row faces the square on its east return.
+			if edge == (3 if balconies == 0 else 1):
+				rhythm = house[4]
+			if rhythm.is_empty():
+				if edge == 2 or width > 12.0:
+					var rear: Array = []
+					var count := maxi(1, roundi(width / 4.4))
+					for j in count:
+						rear.append(width * (j + 0.5) / count)
+					kit_panes(rear, rows, 1.06, 1.6, PAL_GLASS_DARK)
+				continue
+			kit_flat(6.0)
+			kit_night("flats_warm")
+			var bays := kit_rhythm(0.3, width - 0.3, rhythm)
+			var trim: Color = colours[1]
+			var sash: Color = colours[2]
+			kit_ledge(0.1, width - 0.1, _g + 0.15, 0.45, trim, 0.10)
+			kit_ledge(0.1, width - 0.1, _g + 3.9, 0.25, trim, 0.15)
+			kit_ledge(0.1, width - 0.1, _g + eaves - 0.32, 0.28, trim, 0.32)
+			kit_shade(0.12, width - 0.12, _g + eaves - 0.35, 0.21, stone)
+			for j in bays.size():
+				var u := bays[j]
+				var stairs := j == 0 and not mansard
+				if stairs:
+					kit_gateway(u, _g + 0.48, 2.6, 0.61, trim, false)
+				else:
+					kit_shopfront(u, _g + 0.55, _g + 2.80, 0.95, sash, PAL_GLASS_DARK, trim)
+				for f in rows.size():
+					var y: float = rows[f]
+					if not stairs:
+						if malhome and f == 0:
+							kit_tenement_window(u, y, 1.95, 0.60, sash, trim, Head.GABLE, PAL_GLASS_DARK, Bars.CROSS)
+						else:
+							kit_casement(u, y, 1.96 if f == 0 else 1.64, 0.60, sash, PAL_GLASS_DARK,
+									Bars.MULLION if f == 0 else Bars.NONE, f == 0, trim if f == 0 else Color.TRANSPARENT)
+					if i == balconies and j in [bays.size() / 2 - 1, bays.size() / 2] and f < 3:
+						kit_balcony_run(u - 0.93, u + 0.93, y - 0.17, Rail.SCREEN, trim, stone, 0.88, stone)
+				if stairs:
+					kit_stair_strip(u, rows[0], eaves + _g - 0.65, 0.50, sash, PAL_GLASS_DARK, storey)
+			if malhome:
+				for u in [width * 0.22, width * 0.39, width * 0.61, width * 0.78]:
+					var base := _w(u, 0.13)
+					_prism(_circle(base, 0.24, 6), _g + eaves - 0.20, _g + eaves + 0.36, trim, trim)
 
 
 # --- Plac Małachowskiego and the Presidential Palace (2026-10-31) ------------------------------
@@ -1961,6 +2519,45 @@ func _build_plac_masts(_site: Dictionary) -> void:
 		_a = Vector2(1.0, 0.0)
 		_b = Vector2(0.0, 1.0)
 		_collide(_rect(0.0, 0.0, 0.3, 0.3))
+	_plac_lawn_edge()
+
+
+## The masts' merged mesh also carries the chamfer at the lawn side of the paving border.
+func _plac_lawn_edge() -> void:
+	# Plan coordinates match plac_at() in ground.gdshader. Extra points follow terrain breaks.
+	var east := Vector2(0.969445, -0.245307)
+	var south := Vector2(-east.y, east.x)
+	var origin := Vector2(-800.0, -790.0)
+	var stone := Color("#8a8b86")
+	var runs: Array[PackedVector2Array] = [
+		PackedVector2Array([Vector2(-79, -14.4), Vector2(-53.4, -14.4), Vector2(-44.5, -14.4),
+			Vector2(-26, -14.4), Vector2(-26, -28.4), Vector2(-26, -36.3), Vector2(-26, -44.3),
+			Vector2(-15.6, -44.3), Vector2(-10, -44.3), Vector2(-10, -53.6)]),
+		PackedVector2Array([Vector2(5.6, -53.6), Vector2(69.6, -53.6)]),
+		PackedVector2Array([Vector2(69.1, 63.3), Vector2(38.2, 63.3), Vector2(5.2, 63.3)]),
+		PackedVector2Array([Vector2(-10, 63.3), Vector2(-10, 53.2), Vector2(-19.3, 53.2),
+			Vector2(-26, 53.2), Vector2(-26, 41.2), Vector2(-26, 23.1), Vector2(-40.1, 23.1),
+			Vector2(-61.3, 23.1), Vector2(-79, 23.1)]),
+	]
+	var saved_roof := _no_roof
+	_no_roof = true
+	for run: PackedVector2Array in runs:
+		var top := PackedVector3Array()
+		var foot := PackedVector3Array()
+		for i in run.size():
+			var p := run[i]
+			var incoming := (p - run[maxi(i - 1, 0)]).normalized()
+			var outgoing := (run[mini(i + 1, run.size() - 1)] - p).normalized()
+			# Right-angle mitres use both outside normals. Straight segments share one.
+			var d := (incoming + outgoing) / maxf(1.0, 1.0 + incoming.dot(outgoing))
+			var a := origin + east * p.x + south * p.y
+			var b := a + (east * d.y - south * d.x) * 0.22
+			top.append(Vector3(a.x, map.terrain_height(a.x, a.y) + 0.10, a.y))
+			foot.append(Vector3(b.x, map.terrain_height(b.x, b.y) - 0.06, b.y))
+		for i in run.size() - 1:
+			var normal := (top[i + 1] - top[i]).cross(foot[i] - top[i]).normalized()
+			_quad(top[i], top[i + 1], foot[i + 1], foot[i], normal, stone)
+	_no_roof = saved_roof
 
 
 # --- Plac Centralny (F's photos, 2026-11-05; the tribune and the field's place, 2026-11-08) ---------
@@ -2133,3 +2730,707 @@ func _krl_faces(ring: PackedVector2Array, court: bool) -> void:
 			for cu in cs:
 				_kbox(float(cu) - 1.0, float(cu) + 1.0, 0.0, 0.4, g + 7.0, g + 7.85, stone.lightened(0.05))
 		kit_cornice(0.0, le, e, stone, 0.5, 0.9)
+
+
+# --- Pałac Brühla, June 2026 excavation (docs/landmarks/specs/bruhl_dig.md) -------------------
+
+const DIG_ORIGIN := Vector2(-895.0, -864.0)
+const DIG_RIM := [
+	Vector2(-936, -938), Vector2(-915, -937), Vector2(-856, -893),
+	Vector2(-845, -851), Vector2(-835, -801), Vector2(-877, -790),
+	Vector2(-897, -841), Vector2(-924, -875), Vector2(-947, -886),
+]
+const DIG_DEPTH := 2.3
+const DIG_DATUM := Vector2(-838.0, -890.0)
+# Dry excavation sand, weathered brick and pale concrete from the 3 June photo set.
+const DIG_SAND := Color("#bdb098")
+const DIG_BANK := Color("#96846e")
+const DIG_BRICK := Color("#9d5b48")
+const DIG_MORTAR := Color("#b3967f")
+const DIG_CONCRETE := Color("#a6a398")
+const DIG_STEEL := Color("#92999b")
+const DIG_YELLOW := Color("#dea72c")
+const DIG_TRODDEN := Color("#a39683")
+const DIG_RUBBLE := Color("#aaa397")
+# Low, irregular patches on the sand: centre u/v and radii along and across the plot.
+const DIG_SOIL_PATCHES := [
+	Vector4(-9, -42, 13, 18), Vector4(-12, -16, 5, 15),
+	Vector4(31, -2, 5.2, 8.7), Vector4(10, 26, 6.5, 12), Vector4(19, 56, 9, 7.5),
+	Vector4(16, -16, 7.2, 5.0), Vector4(16, 9.0, 4.5, 3.8),
+	Vector4(30, 27.5, 5, 4.0), Vector4(7.0, 43, 3.2, 5.0), Vector4(-17, -28, 5.2, 5.7),
+]
+# Low parallel runs and short returns. Each row is local centre u/v, half-width/depth and height.
+const DIG_CELLARS := [
+	[9.0, -25.0, 21.0, 0.52, 0.86], [28.9, -25.0, 1.1, 0.54, 0.72],
+	[0.0, -9.5, 13.0, 0.44, 1.04], [26.5, -9.5, 9.6, 0.48, 0.76],
+	[12.0, 7.5, 16.5, 0.49, 1.20], [34.0, 7.5, 3.5, 0.52, 1.03],
+	[12.4, 24.0, 11.2, 0.48, 0.83], [31.2, 24.0, 6.2, 0.41, 0.68],
+	[16.0, 42.0, 13.0, 0.44, 1.21], [31.1, 56.2, 7.0, 0.45, 0.61],
+	[-11.0, -17.2, 0.46, 7.2, 0.96], [4.5, -17.2, 0.43, 7.2, 0.77],
+	[26.1, -17.2, 0.45, 7.2, 0.95],
+	[0.8, -1.3, 0.43, 7.6, 0.83], [21.0, -1.3, 0.47, 7.6, 1.09],
+	[36.5, -0.8, 0.43, 7.7, 0.91], [5.2, 15.7, 0.51, 7.7, 0.89],
+	[27.5, 14.8, 0.53, 6.8, 1.23], [13.5, 33.0, 0.44, 8.5, 0.93],
+	[32.0, 35.9, 0.47, 10.4, 0.86], [4.6, 49.2, 0.47, 6.7, 0.71],
+	[23.2, 48.5, 0.49, 5.9, 0.86],
+]
+
+
+## Install the site and its terrain cut while the city is finding landmarks, before any
+## sector drapes grass or builds its ground. The fence stands outside the grown cut.
+func _find_bruhl_dig() -> void:
+	var ring := PackedVector2Array(DIG_RIM)
+	_add_site("bruhl_dig", [ring])
+	tree_free.append([ring, 0, _box_of([ring])])
+	install_dig_cut(map)
+
+
+## The dig's terrain cut as one more entry on `map`'s sunken list (map_builder.gd SUNKEN's
+## form). Both city paths call it: the runtime city while it finds landmarks, the prebuilt one
+## from map_builder.restore_heights, so the two lower the same ground (bake_city's height
+## parity check failed by 3.4 m at the dig when only the runtime path cut it, 2026-12-03).
+## Only in 2026: the reel's other eras keep the lawn.
+static func install_dig_cut(map: Node) -> void:
+	if era != 2026 or not map.has_method("_load_sunken") or map._t_h.is_empty():
+		return
+	for existing: Dictionary in map._sunk:
+		if existing["key"] == "bruhl_dig":
+			return
+	var ring := PackedVector2Array(DIG_RIM)
+	var inset := Geometry2D.offset_polygon(ring, -4.6, Geometry2D.JOIN_MITER)
+	var cut: PackedVector2Array = inset[0] if not inset.is_empty() else ring
+	var spec := {"key": "bruhl_dig", "ring": cut, "sub": 10, "a": DIG_DATUM, "b": DIG_DATUM,
+			"hb": NAN, "drop": DIG_DEPTH + 0.28, "bare": true}
+	var sunk: Dictionary = map.get_script().sunk_entry(spec,
+			map._grid_height(DIG_DATUM.x, DIG_DATUM.y), map._terrain["step"])
+	map._sunk.append(sunk)
+	var box: Rect2 = sunk["box"]
+	map._sunk_box = box if not map._sunk_box.has_area() else map._sunk_box.merge(box)
+
+
+func _build_bruhl_dig(site: Dictionary) -> void:
+	_o = DIG_ORIGIN
+	_a = Vector2(-GROB_AXIS.y, GROB_AXIS.x).normalized()
+	_b = -GROB_AXIS.normalized()
+	# Read the rim outside the cut, in the same frame in the city and in the isolated check.
+	var rim: PackedVector2Array = site["zone"][0]
+	_g = map._grid_height(DIG_DATUM.x, DIG_DATUM.y)
+	var sand_y := _g - DIG_DEPTH
+	_id = 0  # The works are scenery without a landmark card.
+	_mode = M_STONE
+	kit_night("industrial")
+	_bruhl_cut(rim, sand_y)
+	_bruhl_cellars(sand_y)
+	_bruhl_yard(sand_y)
+	_bruhl_fence(rim)
+
+
+## Join the untouched shoulder to the floor. Sample along the rim as well as at its corners
+## so the banks meet the old lawn over the height grid's rises and dips.
+func _bruhl_cut(rim: PackedVector2Array, sand_y: float) -> void:
+	var lip := _ring_out(rim, -2.1)
+	var toe := _ring_out(rim, -7.0)
+	for i in rim.size():
+		var j := (i + 1) % rim.size()
+		var steps := ceili(lip[i].distance_to(lip[j]) / 5.0)
+		var bank_colour := DIG_BANK.lerp(DIG_SAND, 0.09 * (i % 4))
+		for k in steps:
+			var t := float(k) / steps
+			var next := float(k + 1) / steps
+			var a := _bruhl_lawn_point(lip[i].lerp(lip[j], t))
+			var b := _bruhl_lawn_point(lip[i].lerp(lip[j], next))
+			var c := toe[i].lerp(toe[j], next)
+			var d := toe[i].lerp(toe[j], t)
+			_bruhl_slope(a, b, Vector3(c.x, sand_y, c.y), Vector3(d.x, sand_y, d.y), bank_colour)
+	_cap_piece(toe, sand_y, DIG_SAND)
+	for i in DIG_SOIL_PATCHES.size():
+		var shape: Vector4 = DIG_SOIL_PATCHES[i]
+		var ring := PackedVector2Array()
+		for k in 9:
+			var angle := TAU * float(k) / 9.0
+			var jag := 0.82 + 0.18 * sin(float(7 * k + 3 * i))
+			ring.append(_w(shape.x + cos(angle) * shape.z * jag, shape.y + sin(angle) * shape.w * jag))
+		var colour := DIG_TRODDEN if i < 5 else DIG_RUBBLE
+		for patch: PackedVector2Array in Geometry2D.intersect_polygons(toe, ring):
+			_cap(patch, sand_y + 0.035, colour.lerp(DIG_SAND, 0.10 * (i % 3)))
+
+
+func _bruhl_lawn_point(p: Vector2) -> Vector3:
+	return Vector3(p.x, map.terrain_height(p.x, p.y) + 0.025, p.y)
+
+
+func _bruhl_slope(a: Vector3, b: Vector3, c: Vector3, d: Vector3, colour: Color) -> void:
+	for corners: Array in [[a, b, c], [a, c, d]]:
+		var n: Vector3 = (corners[1] - a).cross(corners[2] - a).normalized()
+		var uv := Vector2(-1, -1)
+		_tri(a, corners[1], corners[2], n if n.y > 0.0 else -n, colour, uv, uv, uv, -1.0)
+
+
+## Three low, uneven lengths give each ruin a broken profile and weathered crown.
+func _bruhl_cellars(y: float) -> void:
+	for i in DIG_CELLARS.size():
+		var run: Array = DIG_CELLARS[i]
+		var long_u: bool = run[2] > run[3]
+		var long_side := Vector2.RIGHT if long_u else Vector2.DOWN
+		var across := Vector2(-long_side.y, long_side.x)
+		var half_run: float = run[2] if long_u else run[3]
+		var half_width: float = run[3] if long_u else run[2]
+		var centre := Vector2(run[0], run[1])
+		var breakpoints := [-half_run, half_run * -0.41, half_run * 0.29, half_run]
+		for k in 3:
+			var start: float = breakpoints[k]
+			var finish: float = breakpoints[k + 1]
+			var fragment := centre + long_side * ((start + finish) * 0.5)
+			var length := (finish - start) * 0.5
+			var width := half_width * (0.90 + (i + k * 2) % 4 * 0.055)
+			var colour := DIG_BRICK.lerp(DIG_MORTAR, 0.052 * ((i + k) % 5))
+			var crown: float = y + run[4] * (0.55 + (i * 2 + k * 3) % 7 * 0.11)
+			_lbox(fragment.x, fragment.y, length if long_u else width, width if long_u else length,
+					y - 0.05, crown, colour, M_STONE, colour.lerp(DIG_MORTAR, 0.33))
+			# Exposed mortar on alternating fragments catches the light without striping the plot.
+			if (i + k) % 2 == 0 and crown > y + 0.53:
+				var outward := _a * across.x + _b * across.y
+				for side: float in [-1.0, 1.0]:
+					var face := centre + across * ((width + 0.025) * side)
+					_wall(_wl(face + long_side * (start + 0.10)), _wl(face + long_side * (finish - 0.10)),
+							crown - 0.24, crown - 0.20, outward * side, colour.lerp(DIG_MORTAR, 0.68))
+	_bruhl_vault(10.6, 9.0, y, 2.5, 3.1)
+	_bruhl_vault(25.0, 26.0, y, 2.1, 2.6)
+
+
+## A short barrel fragment with an open end and a deliberately uneven broken back edge.
+func _bruhl_vault(u: float, v: float, y: float, radius: float, length: float) -> void:
+	var front := -Vector3(_b.x, 0.0, _b.y)
+	for i in 8:
+		var a := PI * float(i) / 8.0
+		var b := PI * float(i + 1) / 8.0
+		var spring := y + 0.50
+		var left := Vector2(cos(a), sin(a))
+		var right := Vector2(cos(b), sin(b))
+		var inside := radius - 0.33
+		var p0 := _bruhl_point(u + left.x * radius, v, spring + left.y * radius * 0.65)
+		var p1 := _bruhl_point(u + right.x * radius, v, spring + right.y * radius * 0.65)
+		var q0 := _bruhl_point(u + left.x * inside, v, spring + left.y * inside * 0.65)
+		var q1 := _bruhl_point(u + right.x * inside, v, spring + right.y * inside * 0.65)
+		var reach_a := -front * (length + sin(a * 3.0) * 0.18)
+		var reach_b := -front * (length + sin(b * 3.0) * 0.18)
+		var normal := (p1 - p0).cross(front).normalized()
+		var brick := DIG_BRICK.lerp(DIG_MORTAR, float(i % 3) * 0.16)
+		_quad(p0, p1, p1 + reach_b, p0 + reach_a, normal, brick)
+		_quad(q0, q1, q1 + reach_b, q0 + reach_a, -normal, brick.darkened(0.26))
+		_quad(p0, q0, q1, p1, front, brick.lightened(0.07))
+		_quad(p0 + reach_a, q0 + reach_a, q1 + reach_b, p1 + reach_b, -front, brick.darkened(0.12))
+	_lbox(u - radius + 0.17, v + length * 0.28, 0.25, length * 0.29, y, y + 0.53, DIG_BRICK)
+	_lbox(u + radius - 0.17, v + length * 0.28, 0.25, length * 0.29, y, y + 0.53, DIG_BRICK)
+
+
+func _bruhl_point(u: float, v: float, y: float) -> Vector3:
+	var p := _w(u, v)
+	return Vector3(p.x, y, p.y)
+
+
+func _bruhl_yard(y: float) -> void:
+	for heap: Vector4 in [Vector4(-20, -47, 6.4, 1.75), Vector4(8.0, -42, 5.6, 1.45),
+			Vector4(-20, -32, 5.0, 1.25), Vector4(19, -31, 4.2, 1.28), Vector4(32, 46, 4.1, 1.44),
+			Vector4(11, 61, 3.9, 1.18)]:
+		var pile := _circle(_w(heap.x, heap.y), heap.z, 8)
+		for i in pile.size():
+			pile[i] = pile[i].lerp(_w(heap.x, heap.y), float(i % 3) * 0.12)
+		var crown := _circle(_w(heap.x + 0.85, heap.y - 0.4), heap.z * 0.24, pile.size())
+		_frustum(pile, y - 0.07, crown, y + heap.w, DIG_SAND.darkened(0.08), DIG_SAND.lightened(0.14))
+	_lbox(22.2, -26.6, 0.9, 1.2, y, y + 2.10, DIG_CONCRETE)
+	_lbox(12.5, 12.0, 0.92, 0.72, y, y + 1.05, DIG_CONCRETE.darkened(0.12))
+	_lbox(34.0, -15.0, 1.8, 0.75, y, y + 0.20, DIG_CONCRETE)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20260603
+	for i in 15:
+		var u := 7.5 + 2.9 * (i % 5) + rng.randf_range(-0.7, 0.7)
+		var v := -21.0 + 2.3 * floorf(i / 5.0) + rng.randf_range(-0.5, 0.5)
+		var r := rng.randf_range(0.17, 0.46)
+		_pyramid(_circle(_w(u, v), r, 4), y - 0.03, y + r * 0.58,
+				DIG_MORTAR.lerp(DIG_BRICK, rng.randf_range(0.1, 0.76)))
+	for i in 8:
+		var a := _bruhl_point(20.5 + rng.randf_range(-2.3, 2.3), 34.0 + rng.randf_range(-1.6, 1.6), y + 0.07)
+		var b := _bruhl_point(20.4 + rng.randf_range(-1.1, 1.1), 34.0 + rng.randf_range(-0.95, 0.95), y + rng.randf_range(0.38, 0.72))
+		var c := _bruhl_point(20.5 + rng.randf_range(-2.3, 2.3), 34.0 + rng.randf_range(-1.6, 1.6), y + 0.09)
+		var rust := Color("#6d4332").lightened(0.05 * (i % 4))
+		_beam(a, b, 0.055, rust, false)
+		_beam(b, c, 0.055, rust, false)
+	for line: Array in [
+		[Vector2(-18, -23), Vector2(-15, -22), Vector2(-10, -27), Vector2(-5, -30), Vector2(8, -34)],
+		[Vector2(35, 35), Vector2(37, 37), Vector2(37, 41), Vector2(33, 42), Vector2(31, 40)],
+	]:
+		for i in line.size() - 1:
+			_beam(_bruhl_point(line[i].x, line[i].y, y + 0.055),
+					_bruhl_point(line[i + 1].x, line[i + 1].y, y + 0.055), 0.082, Color("#266eaa"), false)
+	for p: Vector2 in [Vector2(-14, -11), Vector2(18, -12), Vector2(30, 11), Vector2(18, 46)]:
+		_lbox(p.x, p.y, 0.055, 0.055, y, y + 0.75, DIG_MORTAR)
+		_lbox(p.x + 0.13, p.y, 0.13, 0.055, y + 0.62, y + 0.75, Color("#f0ddc2"))
+	_bruhl_excavator(y)
+	for p: Vector2 in [_w(-20.0, -63.0), _w(36.4, 39.0)]:
+		var pos := _local(p)
+		var foot: float = y if pos.y > 0.0 else map.terrain_height(p.x, p.y) + 0.18
+		_lbox(pos.x, pos.y, 0.09, 0.09, foot - 0.08, foot + 3.10, DIG_STEEL.darkened(0.32))
+		var head := _rect(pos.x, pos.y + 0.22, 0.26, 0.26)
+		_prism(head, foot + 2.94, foot + 3.18, Color("#c39862"),
+				Color("#ffe2af"), M_LAMP, M_LAMP)
+
+
+## Short tracked excavator. The boom is lifted above its cab with the bucket curled in.
+func _bruhl_excavator(y: float) -> void:
+	var u := -4.5
+	var v := -50.0
+	var dark := Color("#454341")
+	for side: float in [-0.97, 0.97]:
+		var track := _rect(u, v + side, 1.95, 0.37)
+		_frustum(track, y + 0.04, _ring_out(track, -0.11), y + 0.79, dark, dark.lightened(0.16))
+		for along: float in [-1.15, 0.0, 1.15]:
+			_lbox(u + along, v + side, 0.27, 0.365, y + 0.19, y + 0.51, dark.lightened(0.045))
+	_lbox(u - 0.03, v, 0.94, 0.81, y + 0.70, y + 1.08, dark)
+	_lbox(u - 0.55, v, 1.1, 1.08, y + 1.06, y + 2.00, DIG_YELLOW)
+	_lbox(u + 0.49, v - 0.45, 0.64, 0.54, y + 1.29, y + 2.98, Color("#454c4e"))
+	_lbox(u + 0.56, v - 0.45, 0.59, 0.56, y + 2.03, y + 2.84, Color("#6a8790"))
+	_lbox(u + 0.48, v - 0.45, 0.69, 0.61, y + 2.98, y + 3.10, DIG_YELLOW)
+	var boom := _bruhl_point(u + 0.47, v + 0.62, y + 1.58)
+	var knuckle := _bruhl_point(u + 2.30, v + 0.62, y + 3.88)
+	var stick := _bruhl_point(u + 3.87, v + 0.62, y + 3.42)
+	var bucket := _bruhl_point(u + 5.16, v + 0.62, y + 0.78)
+	_beam(boom, knuckle, 0.45, DIG_YELLOW)
+	_beam(knuckle, stick, 0.39, DIG_YELLOW)
+	_beam(stick, bucket, 0.32, DIG_YELLOW)
+	_beam(boom + Vector3.UP * 0.40, knuckle + Vector3.DOWN * 0.32, 0.14, dark.lightened(0.30))
+	_frustum(_rect(u + 5.1, v + 0.62, 0.66, 0.5), y + 0.08,
+			_rect(u + 5.25, v + 0.62, 0.40, 0.40), y + 0.91, dark, dark.lightened(0.12))
+
+
+## Grey mesh panels are thin strips in the shared material, with solid panels on the west.
+func _bruhl_fence(rim: PackedVector2Array) -> void:
+	for i in rim.size():
+		var a := rim[i]
+		var b := rim[(i + 1) % rim.size()]
+		var direction := (b - a).normalized()
+		var normal := Vector3(direction.y, 0.0, -direction.x)
+		var panels := ceili(a.distance_to(b) / 3.9)
+		for k in panels:
+			var p := _bruhl_lawn_point(a.lerp(b, float(k) / panels))
+			var q := _bruhl_lawn_point(a.lerp(b, float(k + 1) / panels))
+			var inset := (q - p).normalized() * 0.09
+			var metal := DIG_STEEL.lightened(0.05 * ((i + k) % 3))
+			_bruhl_fence_strip(p, p + inset, normal, -0.08, 2.05, metal.lightened(0.09))
+			_bruhl_fence_strip(p + inset, q, normal, 1.90, 1.99, metal)
+			_bruhl_fence_strip(p + inset, q, normal, 0.08, 0.16, metal)
+			if i >= 6:
+				_bruhl_fence_strip(p + inset * 1.5, q - inset * 0.5, normal, 0.16, 1.90, metal.darkened(0.08))
+			else:
+				var wire := p.lerp(q, 0.50)
+				_bruhl_fence_strip(wire, wire + inset * 0.52, normal, 0.16, 1.90, metal)
+				_bruhl_fence_strip(p + inset, q, normal, 0.94, 0.985, metal.darkened(0.06))
+			if i < 6 and k % 7 == 2:
+				var white := Color("#ede9e0")
+				var red := Color("#bd4637")
+				var face := normal * 0.045
+				_bruhl_fence_strip(p + inset * 2.0 + face, q - inset * 2.0 + face, normal, 0.23, 0.98, white)
+				for stripe: float in [0.13, 0.43, 0.73]:
+					var left := p.lerp(q, stripe) + face * 2.0
+					var right := p.lerp(q, stripe + 0.11) + face * 2.0
+					_bruhl_fence_strip(left, right, normal, 0.23, 0.98, red)
+
+
+func _bruhl_fence_strip(a: Vector3, b: Vector3, n: Vector3, low: float, high: float, colour: Color) -> void:
+	_quad(a + Vector3.UP * low, b + Vector3.UP * low, b + Vector3.UP * high, a + Vector3.UP * high, n, colour)
+
+
+# --- Plac Teatralny and Canaletta (row 61) --------------------------------------------
+
+## The named rings are in both city indices. Petyskusa's bent LoD2 run has its
+## bounds centre in the yard, so it needs a separate, narrowly targeted zone.
+func _find_plac_teatralny() -> void:
+	var petyskus := _landmark("Kamienica Petyskusa")
+	if petyskus.size() >= 3:
+		_add_site("petyskus", [petyskus, _circle(Vector2(-1109.41, -1048.92), 0.5, 4)])
+		sites[-1]["replaces_photo_front"] = "b392"
+	var reduta := _landmark("Reduta Bank Polski")
+	if reduta.size() >= 3:
+		_add_site("reduta_bp", [reduta])
+	var puro := _landmark("PURO Warszawa Stare Miasto")
+	if puro.size() >= 3:
+		_add_site("puro_hotel", [puro])
+
+
+const PETYSKUS_WALL := Color("#dfd0ad")
+const PETYSKUS_SAND := Color("#9e8666")
+const PETYSKUS_FRAME := Color("#f5f2e8")
+const PETYSKUS_GLASS := Color("#536871")
+const PETYSKUS_IRON := Color("#394941")
+const PETYSKUS_ROOF := Color("#7c8d80")
+const PETYSKUS_ANNEX_WALL := Color("#c7ac85")
+const PETYSKUS_ZINC := Color("#a6adb1")
+
+
+## Two street ranges under one folded hip, with the zinc annex in the open yard.
+func _build_petyskus(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var street := _pts([
+		-1164.4, -1041.2, -1158.7, -1047.9, -1126.6, -1066.0,
+		-1117.9, -1067.5, -1062.3, -1051.6, -1055.2, -1045.8,
+	])
+	var yard := _pts([
+		-1152.8, -1030.8, -1148.4, -1036.6, -1122.0, -1052.0,
+		-1118.8, -1052.6, -1069.5, -1039.1, -1065.0, -1035.1,
+	])
+	var eaves := _g + 14.0
+	var ridge_y := _g + 19.4
+	var body := street.duplicate()
+	var ridge := PackedVector2Array()
+	var ridge_yard := PackedVector2Array()
+	for i in street.size():
+		var mid := street[i].lerp(yard[i], 0.5)
+		if i == 0:
+			# The western end is fully hipped. At the east party wall the ridge
+			# nearly reaches the joint with Wierzbowa 9.
+			mid += Vector2(3.65, -2.6)
+		elif i == street.size() - 1:
+			mid += Vector2(-0.35, -0.25)
+		var half_width := (street[i] - yard[i]).normalized() * 0.14
+		ridge.append(mid + half_width)
+		ridge_yard.append(mid - half_width)
+	yard.reverse()
+	ridge_yard.reverse()
+	body.append_array(yard)
+	ridge.append_array(ridge_yard)
+	_prism(body, _g - 0.9, eaves, PETYSKUS_WALL, Color.TRANSPARENT)
+	_slope(body, body, eaves, ridge, ridge_y, PETYSKUS_ROOF)
+	_cap(ridge, ridge_y, PETYSKUS_ROOF)
+	_collide(body)
+
+	var gable_at := street[3].lerp(street[4], 0.47)
+	kit_front(gable_at, gable_at + _out(body, street[3], street[4]))
+	var gable_bay := _lrect(Rect2(-0.2, -5.9, 0.72, 11.8))
+	_prism(gable_bay, _g - 0.9, eaves, PETYSKUS_WALL, Color.TRANSPARENT)
+	_gable(0.52, -8.2, 0.0, 5.9, eaves, 3.65, PETYSKUS_WALL, PETYSKUS_ROOF.lightened(0.09), false)
+	_collide(gable_bay)
+
+	kit_front(Vector2(-1120.6, -1048.2), Vector2(-1106.5, -1044.35))
+	var annex := _lrect(Rect2(0.0, 0.0, 14.6, 10.5))
+	var link := _lrect(Rect2(3.45, -6.25, 6.65, 6.45))
+	_prism(annex, _g - 0.9, _g + 12.0, PETYSKUS_ANNEX_WALL, Color.TRANSPARENT)
+	_hip(7.3, 5.25, 7.3, 5.25, _g + 12.0, 3.4, PETYSKUS_ZINC)
+	_prism(link, _g - 0.9, _g + 13.1, PETYSKUS_ANNEX_WALL, PETYSKUS_ZINC.darkened(0.12))
+	_collide(annex)
+	_collide(link)
+	_petyskus_facades(street, body, gable_at, annex, link)
+
+
+## The two office tiers share the tall arched shop rhythm below, with one bay in each corner panel.
+func _petyskus_facades(street: PackedVector2Array, body: PackedVector2Array, gable_at: Vector2,
+		annex: PackedVector2Array, link: PackedVector2Array) -> void:
+	var rhythms := [
+		[1], [1.15, 1, 1, 1, 1, 1, 1, 1, 1, 1.15], [1],
+		[1.15, 1, 1, 1, 1, 1.15, 1.1, 1.1, 1.1, 1.15, 1, 1, 1, 1, 1, 1.15],
+		[0.9, 1, 0.9], [0.8, 1, 1, 0.8],
+	]
+	for i in rhythms.size():
+		var a := street[i] if i < 5 else body[-1]
+		var b := street[i + 1] if i < 5 else body[0]
+		var width := kit_front_out(a, b, _out(body, a, b))
+		kit_night("office_rows", 14.0)
+		var columns := kit_rhythm(0.42, width - 0.42, rhythms[i])
+		var gable_u := (gable_at - _o).dot(_a)
+		var hw := 0.68 if i == 4 or i == 5 else 0.82
+		kit_ledge(0.18, width - 0.18, _g + 4.92, 0.29, PETYSKUS_SAND, 0.16)
+		kit_ledge(0.12, width - 0.12, _g + 13.63, 0.31, PETYSKUS_WALL.lightened(0.12), 0.23)
+		kit_shade(0.18, width - 0.18, _g + 13.63, 0.36, PETYSKUS_WALL)
+		kit_shade(0.15, width - 0.15, _g + 0.28, 0.28, PETYSKUS_SAND)
+		if i == 3:
+			kit_face(0.52)
+			kit_ledge(gable_u - 5.85, gable_u + 5.85, _g + 4.92, 0.29, PETYSKUS_SAND, 0.16)
+			kit_ledge(gable_u - 5.85, gable_u + 5.85, _g + 13.63, 0.31, PETYSKUS_WALL.lightened(0.12), 0.24)
+		for j in columns.size():
+			var u: float = columns[j]
+			var face := 0.52 if i == 3 and absf(u - gable_u) < 4.8 else 0.0
+			kit_face(face)
+			kit_tenement_window(u, _g + 6.1, 2.30, hw, PETYSKUS_FRAME,
+					PETYSKUS_SAND.lightened(0.2), Head.LINTEL, PETYSKUS_GLASS, Bars.CROSS)
+			kit_casement(u, _g + 10.35, 1.81, hw * 0.93, PETYSKUS_FRAME, PETYSKUS_GLASS,
+					Bars.CROSS, true, PETYSKUS_SAND.lightened(0.2))
+			var gateway := i == 0 or i == 2 or (i == 5 and j == 1)
+			var shop := i == 1 and j >= 2 and j <= 6
+			if gateway:
+				var door_hw := 1.03 if i < 5 else 0.78
+				kit_gateway(u, _g + 0.28, 2.62, door_hw, PETYSKUS_SAND)
+				if i == 2:
+					kit_face(face + 0.035)
+					kit_lobby(u - 0.86, u + 0.86, 2.81, Color("#ac8c69"), true)
+			else:
+				var arch_hw := hw + (0.04 if i >= 4 else 0.22)
+				kit_tenement_window(u, _g + 0.62, 2.73, arch_hw, PETYSKUS_IRON,
+						PETYSKUS_SAND, Head.ARCH, PETYSKUS_GLASS, Bars.NONE)
+				if shop:
+					kit_face(face + 0.083)
+					kit_lobby(u - 0.87, u + 0.87, 2.62, Color("#aa7958"), true)
+		kit_face(0.0)
+		for j in range(1, columns.size()):
+			var u := (columns[j - 1] + columns[j]) * 0.5
+			kit_face(0.52 if i == 3 and absf(u - gable_u) < 5.6 else 0.0)
+			if i == 1 or i == 3:
+				kit_lesenes(u, u, _g + 5.34, _g + 13.22, 1, PETYSKUS_SAND.lightened(0.29), 0.32)
+		kit_face(0.0)
+		if i == 0 or i == 2 or i == 4:
+			var u: float = columns[0] if i != 4 else columns[1]
+			kit_balcony_run(u - 1.19, u + 1.19, _g + 5.95, Rail.SCREEN,
+					PETYSKUS_IRON, PETYSKUS_SAND.darkened(0.18), 0.62)
+		if i == 1:
+			kit_face(0.23)
+			var shop_begin: float = columns[2] - 1.23
+			var shop_end: float = columns[6] + 1.23
+			kit_canopy((shop_begin + shop_end) * 0.5, _g + 2.93, (shop_end - shop_begin) * 0.5,
+					1.35, Color("#ab5440"), PETYSKUS_SAND)
+	for ring: PackedVector2Array in [body, annex]:
+		var first := 5 if ring == body else 1
+		var last := body.size() - 1 if ring == body else annex.size()
+		for i in range(first, last):
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			var width := kit_front_out(a, b, _out(ring, a, b))
+			kit_night("office_rows", 14.0)
+			kit_panes(_spread(0.75, width - 0.75, maxi(1, roundi(width / 3.65))),
+					[_g + 1.65, _g + 5.9, _g + 9.65], 1.14, 1.58, PETYSKUS_GLASS)
+	var link_a := link[1]
+	var link_b := link[2]
+	var link_width := kit_front_out(link_a, link_b, _out(link, link_a, link_b))
+	kit_gateway(link_width * 0.5, _g + 0.16, 2.35, 0.83, PETYSKUS_SAND)
+	kit_lobby(link_width * 0.5 - 0.67, link_width * 0.5 + 0.67, 2.29, Color("#a1886c"), true)
+
+
+const REDUTA_BP_WALL := Color("#bca28b")
+const REDUTA_BP_BASE := Color("#81574d")
+const REDUTA_BP_FRAME := Color("#493d35")
+const REDUTA_BP_GLASS := Color("#505b60")
+const REDUTA_BP_ATTIC := Color("#5c5250")
+const REDUTA_BP_METAL := Color("#8c9ba8")
+
+
+## The hall, its recessed attic, and two distinct roof levels on Daniłowiczowska.
+func _build_reduta_bp(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(Vector2(-1232.0, -1186.9), Vector2(-1198.3, -1173.3))
+	var hall := _lpoly([[0.0, 0.0], [36.35, 0.0], [37.65, -1.45], [40.1, -14.95], [-0.25, -14.78]])
+	var entrance := _lpoly([[36.8, -1.5], [38.1, -0.95], [40.48, -10.6], [38.35, -10.95]])
+	var pavilion := _lpoly([[31.05, -14.66], [32.3, -19.22], [33.35, -20.0],
+			[39.88, -18.72], [40.65, -17.27], [40.04, -14.57]])
+	var foot := _g + 1.55
+	var masonry := _g + 16.6
+	var attic := _lpoly([[0.12, -0.32], [36.55, -0.32], [39.68, -14.64], [-0.02, -14.64]])
+	var ridge := _lpoly([[0.95, -9.03], [38.35, -9.03], [38.43, -9.32], [0.95, -9.32]])
+	_prism(hall, _g - 0.85, foot, REDUTA_BP_BASE, Color.TRANSPARENT)
+	_prism(hall, foot, masonry, REDUTA_BP_WALL, REDUTA_BP_WALL.darkened(0.15))
+	var eaves := _g + 19.6
+	for i in attic.size():
+		var a := attic[i]
+		var b := attic[(i + 1) % attic.size()]
+		# The yard side carries its masonry up to the roof. The street-side band
+		# is recessed in shadow behind the top of the historic wall.
+		var wall := REDUTA_BP_WALL.darkened(0.08) if i == 2 else REDUTA_BP_ATTIC
+		_wall(a, b, masonry, eaves, _out(attic, a, b), wall)
+	_slope(attic, attic, eaves, ridge, _g + 23.4, REDUTA_BP_METAL)
+	_cap(ridge, _g + 23.4, REDUTA_BP_METAL)
+	_prism(pavilion, _g - 0.85, foot, REDUTA_BP_BASE, Color.TRANSPARENT)
+	_prism(pavilion, foot, _g + 18.3, REDUTA_BP_WALL.darkened(0.08), REDUTA_BP_METAL.lightened(0.12))
+	# The cream wash ends at the masonry shoulder, below its terracotta head.
+	kit_flood(FLOOD_CREAM)
+	_prism(entrance, _g - 0.85, foot, REDUTA_BP_BASE, Color.TRANSPARENT)
+	_prism(entrance, foot, _g + 16.6, REDUTA_BP_WALL, Color.TRANSPARENT)
+	_flood = false
+	_prism(entrance, _g + 16.6, _g + 22.1, Color("#ab7865"), REDUTA_BP_METAL.lightened(0.07))
+	_collide(hall)
+	_collide(entrance)
+	_collide(pavilion)
+	_reduta_bp_facades(hall, attic, entrance, pavilion)
+
+
+## The bank keeps the glazed attic narrow and gives its two arched tiers different proportions.
+func _reduta_bp_facades(hall: PackedVector2Array, attic: PackedVector2Array,
+		entrance: PackedVector2Array, pavilion: PackedVector2Array) -> void:
+	var grade := _g
+	var width := kit_front_out(hall[0], hall[1], _out(hall, hall[0], hall[1]))
+	kit_night("public_dark", 19.6)
+	var columns := kit_rhythm(0.52, width - 0.45, [1.05, 1, 1, 1, 1, 1, 0.8, -0.55])
+	var trim := REDUTA_BP_WALL.darkened(0.22)
+	kit_ledge(0.17, width - 0.12, _g + 1.47, 0.21, REDUTA_BP_BASE, 0.14)
+	kit_ledge(0.15, width - 0.12, _g + 8.78, 0.24, REDUTA_BP_BASE, 0.18)
+	kit_ledge(0.15, width - 0.12, _g + 16.16, 0.36, trim, 0.18)
+	kit_shade(0.17, width - 0.15, _g + 16.16, 0.31, REDUTA_BP_WALL)
+	for i in columns.size():
+		var u: float = columns[i]
+		var hw := 0.80 if i == 6 else 1.20
+		var lower_head := Head.ARCH if i % 2 == 0 else Head.GABLE
+		# Treat the raised hall as an upper floor for the night profile, with one occupied bay.
+		_g = grade - 2.0 if i != 3 else grade
+		kit_tenement_window(u, grade + 2.65, 4.24, hw, REDUTA_BP_FRAME, trim, lower_head, REDUTA_BP_GLASS)
+		_g = grade
+		kit_tenement_window(u, _g + 9.96, 3.36, hw * 0.86, REDUTA_BP_FRAME,
+				trim.lightened(0.08), Head.ARCH, REDUTA_BP_GLASS, Bars.CROSS)
+	for i in range(1, columns.size()):
+		var u := (columns[i - 1] + columns[i]) * 0.5
+		kit_lesenes(u, u, _g + 9.13, _g + 15.8, 1, trim.lightened(0.15), 0.4)
+
+	width = kit_front_out(attic[0], attic[1], _out(attic, attic[0], attic[1]))
+	kit_night("public_dark", 19.6)
+	kit_casements(kit_rhythm(0.55, width - 0.6, [1.05, 1, 1, 1, 1, 1, 0.8, -0.55]),
+			[_g + 17.16], 1.67, 1.81, Color("#a28d7e"), REDUTA_BP_GLASS.darkened(0.25), Bars.MULLION, false)
+
+	width = kit_front_out(entrance[1], entrance[2], _out(entrance, entrance[1], entrance[2]))
+	kit_night("public_dark", 19.6)
+	var east_axes := kit_rhythm(0.22, width - 0.18, [0.85, 1, 1.8, 1, 0.85])
+	var door: float = east_axes[2]
+	kit_gateway(door, _g + 1.26, 3.26, 1.30, trim)
+	_kquad(door - 1.25, door + 1.25, _g + 1.27, _g + 3.64, 0.095, Color("#82403e"))
+	_g = grade + 3.58
+	kit_lobby(door - 1.02, door + 1.02, 0.87, Color("#aa7959"), true)
+	_g = grade
+	for i in 3:
+		kit_ledge(door - 1.55 - i * 0.17, door + 1.55 + i * 0.17,
+				_g + 0.15 + (2 - i) * 0.36, 0.36, REDUTA_BP_WALL.darkened(0.22), 0.37 + i * 0.30)
+	kit_tenement_window(door, _g + 7.23, 4.05, 1.11, REDUTA_BP_FRAME,
+			trim, Head.LINTEL, REDUTA_BP_GLASS)
+	kit_lesenes(0.41, width - 0.43, _g + 4.97, _g + 15.16, 2, trim.lightened(0.08), 0.78)
+	kit_ledge(0.14, width - 0.15, _g + 15.62, 0.49, REDUTA_BP_WALL, 0.29)
+	kit_shade(0.20, width - 0.20, _g + 15.62, 0.42, REDUTA_BP_WALL)
+	kit_casements([east_axes[1], east_axes[2], east_axes[3]], [_g + 17.0], 1.6, 0.48,
+			REDUTA_BP_FRAME, REDUTA_BP_GLASS.darkened(0.22), Bars.NONE, false)
+
+	width = kit_front_out(pavilion[3], pavilion[4], _out(pavilion, pavilion[3], pavilion[4]))
+	kit_night("public_dark")
+	kit_panes(kit_rhythm(0.10, width - 0.10, [1]), [_g + 8.65, _g + 13.4],
+			0.68, 1.42, REDUTA_BP_GLASS.darkened(0.22))
+	width = kit_front_out(pavilion[4], pavilion[5], _out(pavilion, pavilion[4], pavilion[5]))
+	kit_night("public_dark")
+	kit_casements(kit_rhythm(0.14, width - 0.16, [1, 1]), [_g + 3.15, _g + 8.65, _g + 13.4],
+			1.32, 0.38, REDUTA_BP_FRAME, REDUTA_BP_GLASS, Bars.NONE, false)
+	width = kit_front_out(hall[3], hall[4], _out(hall, hall[3], hall[4]))
+	kit_night("public_dark")
+	kit_panes(_spread(1.1, width - 1.1, 7), [_g + 3.1, _g + 10.43], 1.35, 2.83, REDUTA_BP_GLASS, 0.05, false)
+	width = kit_front_out(attic[2], attic[3], _out(attic, attic[2], attic[3]))
+	kit_night("public_dark")
+	kit_panes(_spread(0.8, width - 0.8, 7), [_g + 17.42], 1.18, 1.02, REDUTA_BP_GLASS)
+
+
+const PURO_HOTEL_CONCRETE := Color("#d7d3c5")
+const PURO_HOTEL_RECESS := Color("#a09786")
+const PURO_HOTEL_ROOF := Color("#737675")
+const PURO_HOTEL_TERRACE := Color("#928579")
+const PURO_HOTEL_FRAME := Color("#55514b")
+const PURO_HOTEL_GLASS := Color("#647570")
+const PURO_HOTEL_LETTERS := [
+	[Vector4(0, 0, 0, 1), Vector4(0, 1, 0.82, 1), Vector4(0.82, 1, 0.82, 0.50), Vector4(0.82, 0.50, 0, 0.50)],
+	[Vector4(0.35, 0, 0.35, 1)],
+	[Vector4(0, 1, 0, 0), Vector4(0, 0, 0.82, 0), Vector4(0.82, 0, 0.82, 1)],
+	[Vector4(0, 0, 0, 1), Vector4(0, 1, 0.82, 1), Vector4(0.82, 1, 0.82, 0.50), Vector4(0.82, 0.50, 0, 0.50),
+		Vector4(0.37, 0.50, 0.85, 0)],
+	[Vector4(0, 0, 0, 1), Vector4(0, 1, 0.82, 1), Vector4(0, 0.50, 0.67, 0.50), Vector4(0, 0, 0.82, 0)],
+]
+
+
+## Canaletta 4 as built, using the current mapped footprint. The supplied aerial
+## captures the earlier office, so the modern terrace and roof setbacks are estimates.
+func _build_puro_hotel(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(Vector2(-1116.3, -1005.8), Vector2(-1088.5, -992.6))
+	var deck := _g + 26.45
+	_prism(kit_ccw(outline), _g - 0.85, deck, PURO_HOTEL_CONCRETE, PURO_HOTEL_ROOF)
+	_parapet(outline, deck, 0.35, PURO_HOTEL_CONCRETE)
+
+	var pavilion := _lrect(Rect2(17.4, -23.9, 6.0, 5.0))
+	_prism(pavilion, _g - 0.85, _g + 4.4, PURO_HOTEL_RECESS, PURO_HOTEL_ROOF)
+	var bar := _lrect(Rect2(3.25, -13.0, 14.5, 8.5))
+	_prism(bar, deck, _g + 30.5, PURO_HOTEL_RECESS, PURO_HOTEL_ROOF.darkened(0.10))
+	_cap(_lrect(Rect2(1.1, -4.45, 24.1, 3.4)), deck + 0.04, PURO_HOTEL_TERRACE)
+
+	_collide(outline)
+	_collide(pavilion)
+	_puro_hotel_facades(outline, pavilion, bar, deck)
+
+
+## One room module per axis in the precast grid. The recessed patio gets thinner dressing.
+func _puro_hotel_facades(outline: PackedVector2Array, pavilion: PackedVector2Array,
+		bar: PackedVector2Array, deck: float) -> void:
+	var faces := {
+		0: [1, 1], 2: [1, 1, 1, 1, 1, 1], 3: [1, 1, 1, 1],
+		7: [1, 1, 1, 1], 8: [1, 1, 1, 1.1, 1.1, 1, 1, 1],
+		9: [1, 1], 11: [1, -0.45, 1, 1, 1, 1, 1, 1],
+	}
+	var rows := [_g + 5.20, _g + 8.30, _g + 11.40, _g + 14.50,
+			_g + 17.60, _g + 20.70, _g + 23.80]
+	for i in outline.size():
+		var a := outline[i]
+		var b := outline[(i + 1) % outline.size()]
+		var width := kit_front_out(a, b, _out(outline, a, b))
+		kit_night("hotel_grid", 26.8)
+		if not faces.has(i):
+			if i in [4, 5, 6]:
+				kit_panes(_spread(0.6, width - 0.6, 2 if i == 5 else 3), rows,
+						2.10, 2.05, PURO_HOTEL_GLASS.darkened(0.11))
+			continue
+		var rhythm: Array = faces[i].duplicate()
+		if not _o.is_equal_approx(a):
+			rhythm.reverse()
+		var columns := kit_rhythm(0.44, width - 0.44, rhythm)
+		var hw := minf(1.25, (width - 0.88) / columns.size() * 0.32)
+		var street_side := i == 8
+		var bars := Bars.MULLION if street_side else Bars.NONE
+		var trim := PURO_HOTEL_RECESS.lightened(0.13) if street_side else Color.TRANSPARENT
+		kit_casements(columns, rows, 2.12, hw, PURO_HOTEL_FRAME, PURO_HOTEL_GLASS, bars, false, trim)
+		kit_shade(0.17, width - 0.17, _g + 26.4, 0.20, PURO_HOTEL_CONCRETE)
+		kit_shade(0.16, width - 0.16, _g + 4.80, 0.28, PURO_HOTEL_RECESS)
+		kit_shade(0.14, width - 0.14, _g + 0.24, 0.24, PURO_HOTEL_RECESS)
+		for j in range(1, columns.size()):
+			var u := (columns[j - 1] + columns[j]) * 0.5
+			kit_lesenes(u, u, _g + 4.87, _g + 26.0, 1, PURO_HOTEL_RECESS.lightened(0.1), 0.25)
+		if street_side:
+			_puro_hotel_street_level(columns)
+	var side_a := pavilion[1]
+	var side_b := pavilion[2]
+	var pavilion_width := kit_front_out(side_a, side_b, _out(pavilion, side_a, side_b))
+	kit_night("hotel_grid")
+	for u: float in kit_rhythm(0.18, pavilion_width - 0.18, [1, 1]):
+		kit_casement(u, _g + 0.54, 3.12, 0.84, PURO_HOTEL_FRAME, PURO_HOTEL_GLASS.darkened(0.06), Bars.MULLION, false)
+
+	# kit_lobby's closing-hours glass is also used at the rooftop bar's own floor level.
+	var bar_width := kit_front_out(bar[2], bar[3], _out(bar, bar[2], bar[3]))
+	var grade := _g
+	_g = deck + 0.46
+	for u: float in kit_rhythm(0.68, bar_width - 0.68, [1, 1, 1, 1]):
+		kit_lesenes(u - 1.63, u - 1.63, _g, _g + 3.12, 1, PURO_HOTEL_FRAME, 0.09)
+		kit_lobby(u - 1.39, u + 1.39, 3.05, Color("#a9967d"), true)
+	_g = grade
+
+
+func _puro_hotel_street_level(columns: Array[float]) -> void:
+	for i in columns.size():
+		var u := columns[i]
+		kit_face(0.0)
+		kit_shopfront(u, _g + 0.29, _g + 3.72, 1.39, PURO_HOTEL_FRAME,
+				PURO_HOTEL_GLASS.darkened(0.04), PURO_HOTEL_RECESS)
+		if i == 3 or i == 4:
+			kit_lobby(u - 1.17, u + 1.17, 3.52, Color("#b3a28d"))
+		elif i >= 5:
+			kit_lobby(u - 1.19, u + 1.19, 3.52, Color("#a77e5d"), true)
+		if i >= 3:
+			# Keep the bronze division visible across the lit glass at street level.
+			kit_face(0.13)
+			kit_lesenes(u, u, _g + 0.30, _g + 3.52, 1, PURO_HOTEL_FRAME, 0.12)
+	var centre := (columns[3] + columns[4]) * 0.5
+	var pen := centre - 2.03
+	# Five small letterforms in the same lamp material as the shared facade kit.
+	for letter: Array in PURO_HOTEL_LETTERS:
+		for i in letter.size():
+			var s: Vector4 = letter[i]
+			kit_face(0.056 + 0.024 * i)
+			kit_edge_line(Vector2(pen + s.x * 0.59, _g + 4.05 + s.y * 0.59),
+					Vector2(pen + s.z * 0.59, _g + 4.05 + s.w * 0.59), Color("#f0d9ba"), 0.083)
+		pen += 0.87
+	kit_face(0.0)

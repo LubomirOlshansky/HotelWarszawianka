@@ -45,6 +45,8 @@ const BUDGET := {
 		"zegar": 1650,
 		"sanepid": 1550,
 		"kai": 1375,
+		"pod_strzelcem": 2980,
+		"instytut_pileckiego": 1300,
 		"rez_symfonia": 2900,
 		"symfonia": 1300,
 		"stacja_dializ": 1450,
@@ -64,6 +66,13 @@ const BUDGET := {
 		"teppera_duckerta": 2175,
 		"villa_bogoria": 2300,
 		"bagienski": 2075,
+		"urzad_telekom": 2800,
+		"cst": 1800,
+		"pasaz_saski": 2650,
+		"saski_park": 2700,
+		"grzybowska_park": 2800,
+		"min_nauki": 3000,
+		"kiersnowska": 2750,
 		"architektura": 2800,
 		"inz_srodowiska": 2400,
 		"krakowiacy": 1450,
@@ -85,7 +94,10 @@ const BUDGET := {
 		"ambasada_wegier": 2800, "leszczynskich": 2800, "szelechowa": 2800, "wielopolskich": 2400,
 		"ministerstwo_sprawiedliwosci": 5000, "witos": 700, "pomnik_ak": 1300,
 		"kancelaria_senatu": 4500, "wolf_nullo": 3000, "karskich": 4500, "lindelfelda": 5500,
-		"prymasowski": 7000, "jablonowskich": 7500, "biskupow_krakowskich": 5000, "archiwum_agad": 8500, "gmach_chemii": 7500, "itc": 5500}  # 8,500: the Kilińskiego wing joined archiwum_agad (spec). itc raised to 5500 for 3D Tiles courtyard industrial hall and skylight strips
+		"prymasowski": 7000, "jablonowskich": 7500,
+		"dom_pod_krolami": 2200, "palac_blanka": 2250,
+		"petyskus": 2350, "reduta_bp": 1450, "puro_hotel": 2200,
+		"biskupow_krakowskich": 5000, "archiwum_agad": 8500, "gmach_chemii": 7500, "itc": 5500}  # 8,500: the Kilińskiego wing joined archiwum_agad (spec). itc raised to 5500 for 3D Tiles courtyard industrial hall and skylight strips
 ## The Królewska edge's skins: key -> a point in a building the skin must cover.
 const SKINNED := {"departament": Vector2(-596.0, -702.0)}
 ## Words no card may hold (the hotel's real brand and name).
@@ -161,7 +173,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 				"cyfryzacja", "radisson_coll", "atelier", "ethos", "nautilus", "architektura",
 				"inz_srodowiska", "min_funduszy", "min_aktywow", "mokotowska_square", "stratos",
 				"norway_house", "ibis_styles", "ibis_budget", "rpo", "nobu_hotel", "sww",
-				"teppera_duckerta", "villa_bogoria", "bagienski"] and s.has("skin"):
+				"teppera_duckerta", "villa_bogoria", "bagienski", "dom_pod_krolami", "palac_blanka",
+				"pod_strzelcem", "instytut_pileckiego", "petyskus", "reduta_bp", "puro_hotel"] and s.has("skin"):
 			problems.append("%s: still a skin site, not a model" % s["key"])
 	var dropped := 0
 	var kept := 0
@@ -193,6 +206,9 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (name == Landmarks.RPO_NAME and c.distance_to(Landmarks.RPO_AT) < 2.0) \
 				or name in ["Vizja Park", "Intraco Prime", "Rezydencja Foksal", "Restaura Górskiego"] \
 				or name in ["Atelier Residence", "Radisson Collection Hotel"] \
+				or name in ["Dom Pod Królami", "Pałac Blanka", "Kamienica \"Pod Strzelcem\"", "Instytut Pileckiego"] \
+				or name in ["Kamienica Petyskusa", "Reduta Bank Polski", "PURO Warszawa Stare Miasto"] \
+				or (str(bld.get("kind", "")) == "garage" and c.distance_to(Vector2(-2120.31, 391.46)) < 0.25) \
 				or (name.is_empty() and c.distance_to(Vector2(-1215.11, -228.91)) < 1.0) \
 				or (name.is_empty() and (c.distance_to(Vector2(1378, -790.82)) < 0.25 \
 						or c.distance_to(Vector2(1955.45, -1874.95)) < 0.25)) \
@@ -556,6 +572,136 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("bagienski: the neighbouring LoD2 run at %s would be dropped" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b12654"):
 		problems.append("bagienski: the old photo front is still registered")
+	var filtry_tower := Vector2(-1951.0, 1206.0)
+	if not marks.replaces(filtry_tower) or _host_at(marks, filtry_tower, {}).get("key") != "filtry":
+		problems.append("filtry: the tower is outside the precinct replacement")
+	var koszykowa_houses := [Vector2(-2068.85, 1120.88), Vector2(-2040.47, 1126.06),
+			Vector2(-2002.53, 1134.16), Vector2(-2023.98, 1142.25)]
+	var koszykowa_kept := 0
+	for at: Vector2 in koszykowa_houses:
+		if marks.replaces(at):
+			problems.append("filtry: the house north of Koszykowa at %s would be dropped" % at)
+		else:
+			koszykowa_kept += 1
+	print("check_sites: filtry zones: %d/%d Koszykowa neighbours keep their map buildings" %
+			[koszykowa_kept, koszykowa_houses.size()])
+	# Rows 59–61. Blanka and Petyskusa have runs centred in their courts.
+	# Jabłonowskich keeps its own model. The institute's main shell is OSM.
+	var model_runs := {
+		Vector2(-1113.29, -1268.22): "dom_pod_krolami",
+		Vector2(-937.53, -1209.75): "palac_blanka",
+		Vector2(-985.58, -1185.83): "jablonowskich",
+		Vector2(-2109.62, 397.06): "pod_strzelcem",
+		Vector2(-2119.50, 391.01): "instytut_pileckiego",
+		Vector2(-1109.41, -1048.92): "petyskus",
+		Vector2(-1209.49, -1186.81): "reduta_bp",
+		Vector2(-1088.46, -1003.90): "puro_hotel",
+		Vector2(-1098.59, -1016.68): "puro_hotel",
+	}
+	for at: Vector2 in model_runs:
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) \
+				or _host_at(marks, at, {}).get("key") != model_runs[at]:
+			problems.append("%s: does not replace its LoD2 run at %s" % [model_runs[at], at])
+	# Hipoteczna and Nowy Przejazd, the Sienna neighbours, and the Wierzbowa,
+	# Canaletta and Bielańska neighbours (including both Senator runs).
+	var neighbour_runs := {
+		Vector2(-1169.50, -1278.48): "dom_pod_krolami",
+		Vector2(-1090.95, -1203.32): "dom_pod_krolami",
+		Vector2(-906.63, -1252.88): "palac_blanka",
+		Vector2(-2132.61, 373.16): "pod_strzelcem",
+		Vector2(-2160.22, 388.33): "instytut_pileckiego",
+		Vector2(-2195.49, 414.79): "instytut_pileckiego",
+		Vector2(-1045.68, -1028.35): "petyskus",
+		Vector2(-1065.40, -1001.54): "puro_hotel",
+		Vector2(-1188.90, -1193.53): "reduta_bp",
+		Vector2(-1221.39, -1205.97): "reduta_bp",
+		Vector2(-1259.81, -1234.32): "reduta_bp",
+		Vector2(-1177.12, -1216.02): "reduta_bp",
+	}
+	for at: Vector2 in neighbour_runs:
+		if marks.replaces(at):
+			problems.append("%s: the neighbouring LoD2 run at %s would be dropped" % [neighbour_runs[at], at])
+	for site: Dictionary in marks.sites:
+		if site["key"] in ["pf_b12755", "blk_84866914", "pf_b1493", "pf_b12865", "pf_b392"]:
+			problems.append("%s: the replaced photo front or street block is still registered" % site["key"])
+	# Row 62 owns the two CST runs, the bridge, and the Telegraph Office's
+	# courtyard-centred main run, south range and low service wing.
+	var row62_parts := {
+		"urzad_telekom": [Vector2(-973.11, 670.55), Vector2(-964.08, 671.24),
+			Vector2(-926.05, 717.43), Vector2(-926.4, 721.6), Vector2(-937.45, 716.28), Vector2(-938.8, 718.2)],
+		"cst": [Vector2(-1023.7, 681.5), Vector2(-1022.18, 678.93),
+			Vector2(-1021.40, 726.70), Vector2(-1020.6, 725.7), Vector2(-1038.0, 699.6)],
+	}
+	for key: String in row62_parts:
+		for at: Vector2 in row62_parts[key]:
+			if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: does not replace its run or outline at %s" % [key, at])
+	for at: Vector2 in [Vector2(-1058.91, 641.70),
+			Vector2(-936.54, 743.81), Vector2(-959.29, 746.00), Vector2(-972, 726), Vector2(-978.09, 726.97),
+			Vector2(-1006.23, 744.79), Vector2(-991, 727)]:
+		if marks.replaces(at):
+			problems.append("Nowogrodzka 45/47: the neighbour at %s would be dropped" % at)
+	# The west neighbour has its own street-block model. Its displaced LoD2 centre stays its own.
+	var west_at := Vector2(-1066.65, 720.36)
+	if not marks.sites.any(func(s: Dictionary) -> bool:
+			return s["key"] == "blk_32132419" and (s["zone"] as Array).any(
+					func(z: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(west_at, z))):
+		problems.append("cst: the west neighbour lost its street block")
+	if not _host_at(marks, west_at, {}).is_empty():
+		problems.append("cst: a landmark claims the west neighbour's LoD2 centre")
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_lod5633", "blk_32131003"]):
+		problems.append("urzad_telekom: the old photo front or street block is still registered")
+	# Row 63: the two Grzybowska runs go. Saski Park takes its shell and cuts only its
+	# own triangle centres out of the shared GUGiK run with Saski Point.
+	var row63_owners := {
+		Vector2(-1642.80, -359.03): "pasaz_saski", Vector2(-1639.60, -352.95): "pasaz_saski",
+		Vector2(-1598.55, -305.23): "grzybowska_park", Vector2(-1593.60, -307.82): "grzybowska_park",
+		Vector2(-1281.63, -475.15): "saski_park", Vector2(-1271.0, -503.0): "saski_park",
+	}
+	for at: Vector2 in row63_owners:
+		var owner: String = row63_owners[at]
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != owner:
+			problems.append("%s: does not replace its shell or LoD2 at %s" % [owner, at])
+	for at: Vector2 in [Vector2(-1690.87, -351.81), Vector2(-1598, -366), Vector2(-1629.34, -259.82),
+			Vector2(-1291.84, -501.75), Vector2(-1306, -534)]:
+		if marks.replaces(at):
+			problems.append("row 63: claims the neighbour or shared run at %s" % at)
+	if _host_at(marks, Vector2(-1528.24, -293.25), {}).get("key") == "grzybowska_park":
+		problems.append("grzybowska_park: claims the east housing slab")
+	var saski_cut := PackedVector2Array()
+	for cut: Array in marks.lod2_tops:
+		if cut[2] == Vector2(-1280, -480) and float(cut[1]) <= 0.0:
+			saski_cut = cut[0]
+	if not Geometry2D.is_point_in_polygon(Vector2(-1278, -469), saski_cut) or not Geometry2D.is_point_in_polygon(Vector2(-1271, -503), saski_cut):
+		problems.append("saski_park: the curve or the north head is missing from the LoD2 cut")
+	for at: Vector2 in [Vector2(-1306, -534), Vector2(-1327.05, -463.60)]:
+		if Geometry2D.is_point_in_polygon(at, saski_cut):
+			problems.append("saski_park: LoD2 cut reaches a neighbouring office at %s" % at)
+	if marks.skin_of("saski").is_empty():
+		problems.append("saski_park: the separate Saski Crescent skin is missing")
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_320248206", "pf_b2778"]):
+		problems.append("row 63: a replaced street block or photo front is still a site")
+	# Row 64 replaces one LoD2 run and one OSM shell for each building. The ministry's
+	# LoD2 centre is in its open U, so testing just the named polygon would miss it.
+	var row64_owned := {
+		Vector2(-256.921, 678.172): "min_nauki", Vector2(-260.70, 674.44): "min_nauki",
+		Vector2(-450.255, 240.437): "kiersnowska", Vector2(-442.11, 235.42): "kiersnowska",
+	}
+	for at: Vector2 in row64_owned:
+		var key: String = row64_owned[at]
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+			problems.append("%s: its mapped shell or LoD2 run at %s would stay" % [key, at])
+	for at: Vector2 in [Vector2(-308.028, 709.956), Vector2(-315.48, 653.86),
+			Vector2(-216.503, 717.958), Vector2(-419.41, 271.406), Vector2(-458.214, 202.701),
+			Vector2(-428.529, 208.217), Vector2(-486.16, 211.01)]:
+		if marks.replaces(at):
+			problems.append("Row 64: the neighbour at %s would be dropped" % at)
+	# These two OSM fragments across Bracka already belong to the neighbouring CEDET site.
+	for at: Vector2 in [Vector2(-497.06, 260.96), Vector2(-478.52, 270.48)]:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "cedet":
+			problems.append("kiersnowska: the neighbouring CEDET site lost its part at %s" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_1026418146", "pf_b12779"]):
+		problems.append("Row 64: the superseded ministry block or Bracka 18 front is still registered")
 	if dropped < 3 or kept < 3:
 		problems.append("the zone test found %d buildings to drop and %d to keep (map changed?)" % [dropped, kept])
 	print("check_sites: zones: %d buildings dropped under the sites, %d neighbours kept" % [dropped, kept])
@@ -635,6 +781,16 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_prymasowski(s)
 		"jablonowskich":
 			marks._build_jablonowskich(s)
+		"dom_pod_krolami":
+			marks._build_dom_pod_krolami(s)
+		"palac_blanka":
+			marks._build_palac_blanka(s)
+		"petyskus":
+			marks._build_petyskus(s)
+		"reduta_bp":
+			marks._build_reduta_bp(s)
+		"puro_hotel":
+			marks._build_puro_hotel(s)
 		"biskupow_krakowskich":
 			marks._build_biskupow_krakowskich(s)
 		"archiwum_agad":
@@ -711,6 +867,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_sanepid(s)
 		"kai":
 			marks._build_kai(s)
+		"pod_strzelcem":
+			marks._build_pod_strzelcem(s)
+		"instytut_pileckiego":
+			marks._build_instytut_pileckiego(s)
 		"rez_symfonia":
 			marks._build_rez_symfonia(s)
 		"symfonia":
@@ -738,6 +898,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		"norway_house":
 			marks._build_norway_house(s)
 		"rpo", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski":
+			marks.build(rec, Rect2(), key)
+		"urzad_telekom", "cst", "pasaz_saski", "saski_park", "grzybowska_park", "min_nauki", "kiersnowska":
 			marks.build(rec, Rect2(), key)
 		"krakowiacy":
 			marks._build_krakowiacy(s)

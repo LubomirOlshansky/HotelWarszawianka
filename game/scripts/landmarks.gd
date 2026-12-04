@@ -428,6 +428,21 @@ const INFO := {
 	"jablonowskich": ["Pałac Jabłonowskich",
 			"Neobarokowy pałac z wieżą zegarową przy placu Teatralnym.",
 			"A neo-baroque palace with a clock tower on Plac Teatralny."],
+	"dom_pod_krolami": ["Dom Pod Królami",
+			"Dawna Biblioteka Załuskich z popiersiami królów przy Hipotecznej.",
+			"The former Załuski Library, with royal busts on Hipoteczna."],
+	"palac_blanka": ["Pałac Blanka",
+			"Pałac przy Senatorskiej z dziedzińcem między dwiema oficynami.",
+			"A palace on Senatorska with a courtyard between its two wings."],
+	"petyskus": ["Kamienica Petyskusa",
+			"Klasycystyczna kamienica z arkadami i zielonym dachem.",
+			"A classicist tenement with a green roof and street arcades."],
+	"reduta_bp": ["Reduta Bank Polski",
+			"Ocalałe skrzydło dawnego banku przy Bielańskiej.",
+			"The surviving wing of the former bank on Bielańska."],
+	"puro_hotel": ["Hotel Piure Stare Miasto",
+			"Hotel z tarasem na dachu przy Canaletta 4.",
+			"A hotel with a roof terrace at Canaletta 4."],
 	"biskupow_krakowskich": ["Pałac Biskupów Krakowskich",
 			"Barokowy pałac na rogu Miodowej i Senatorskiej pod zieloną miedzią.",
 			"A baroque palace at Miodowa and Senatorska under green copper."],
@@ -728,6 +743,12 @@ const INFO := {
 	"kai": ["Katolicka Agencja Informacyjna",
 			"Dawne biuro agencji w kamiennym gmachu przy skwerze.",
 			"The agency’s former office in a stone building on the square."],
+	"pod_strzelcem": ["Kamienica „Pod Strzelcem”",
+			"Dom z tarasami i rzeźbą łucznika na rogu Żelaznej i Siennej.",
+			"A corner block with stepped terraces and a bronze archer."],
+	"instytut_pileckiego": ["Instytut Pileckiego",
+			"Siedziba instytutu badającego historię XX wieku przy Siennej 82.",
+			"The institute at Sienna 82 studies twentieth-century history."],
 	"mokotowska_square": ["Mokotowska Square",
 			"Jasny biurowiec dawnego Metalexportu przy Mokotowskiej.",
 			"The former Metalexport offices in pale stone on Mokotowska."],
@@ -761,6 +782,27 @@ const INFO := {
 	"bagienski": ["Kamienica Karola Bagieńskiego",
 			"Kamienica przy Chmielnej 122 z żelaznymi balkonami i dwoma podwórzami.",
 			"A tenement at Chmielna 122 with iron balconies and two courtyards."],
+	"urzad_telekom": ["Gmach Urzędu Telekomunikacyjnego i Telegraficznego",
+			"Przedwojenny urząd z orłem i napisem nad wejściem od Nowogrodzkiej.",
+			"The prewar telegraph office with an eagle above the entrance."],
+	"cst": ["Centrum Systemów Telekomunikacyjnych",
+			"Przeszklona centrala przy Nowogrodzkiej i wieża techniczna w głębi.",
+			"A glazed exchange on Nowogrodzka with a technical tower behind it."],
+	"pasaz_saski": ["Pasaż Saski",
+			"Tarasy i zielone ramy okien nad pasażem przy Grzybowskiej.",
+			"Stepped terraces and green window frames above Grzybowska."],
+	"saski_park": ["Saski Park",
+			"Łuk szklanych biur przy Królewskiej, naprzeciw Ogrodu Saskiego.",
+			"A curved glass office on Królewska, by the Saxon Garden."],
+	"grzybowska_park": ["Grzybowska Park",
+			"Szklany łuk i kamienne skrzydło przy Grzybowskiej 5A.",
+			"A sweep of glass and a stone wing at Grzybowska 5A."],
+	"min_nauki": ["Ministerstwo Nauki i Szkolnictwa Wyższego",
+			"Gmach przy Wspólnej z wejściem od strony Hożej.",
+			"The science ministry on Wspólna, with its entrance on Hoża."],
+	"kiersnowska": ["Kamienica Zofii Kiersnowskiej",
+			"Kamienica przy Brackiej 18 z wykuszami i dziedzińcem.",
+			"Bracka 18, a tenement with oriels and an enclosed courtyard."],
 	"atrium2": ["Atrium 2",
 			"Biała siatka biurowca nad cofniętym parterem przy Pereca.",
 			"A white office grid above a recessed lobby on Pereca."],
@@ -1602,6 +1644,9 @@ func _find_sites() -> void:
 	_find_zamkowy()
 	_find_prymasowski()
 	_find_jablonowskich()
+	_find_dom_pod_krolami()
+	_find_palac_blanka()
+	_find_plac_teatralny()
 	_find_biskupow_krakowskich()
 	_find_archiwum_agad()
 	_find_gmach_chemii()
@@ -1622,6 +1667,7 @@ func _find_sites() -> void:
 	_find_prosta28()
 	_find_lucka()
 	_find_towarowa22()
+	_find_sienna_landmarks()
 	# F's photos (2026-11-07): the Kolejowa estate, Asbud's towers, the drug works' building site.
 	_find_dzielnica19()
 	_find_stacja_muzeum()
@@ -1857,11 +1903,7 @@ func _find_sites() -> void:
 	_add_site("pracownia_sztuk", [_landmark("Pracownia Sztuk Plastycznych")])
 	_add_site("usc_praga", [_landmark("Urząd Stanu Cywilnego Warszawa Praga-Północ")])
 	_find_kosciuszkowcy()
-	# Stacja Filtrów (F, 2026-11-06): the water tower and Starynkiewicz's bust.
-	_add_site("filtry", [_circle(FT_C, FT_R + 1.0, 28)])
-	if not sites.is_empty() and sites[-1]["key"] == "filtry":
-		sites[-1]["raw"] = _circle(FT_C, FT_R, 16)
-		sites[-1]["ring"] = sites[-1]["raw"]
+	_find_filtry()
 	# Kamienica Pod Gigantami (F, 2026-11-06): LoD2's mass in its stone, the front is ours.
 	_add_site("gigantami", [_pts(GG_OUTLINE)])
 	if not sites.is_empty() and sites[-1]["key"] == "gigantami":
@@ -1985,6 +2027,16 @@ func _find_sites() -> void:
 	if bagienski.size() >= 3:
 		_add_site("bagienski", [bagienski])
 		sites[-1]["replaces_photo_front"] = "b12654"
+	_find_telekom_sites()
+	var pasaz_saski := _landmark("Pasaż Saski")
+	if pasaz_saski.size() >= 3:
+		_add_site("pasaz_saski", [pasaz_saski])
+	_find_saski_park()
+	var grzybowska_park := _landmark("Grzybowska Park")
+	if grzybowska_park.size() >= 3:
+		_add_site("grzybowska_park", [grzybowska_park])
+	_find_min_nauki()
+	_find_kiersnowska()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2060,6 +2112,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 		var key: String = s["key"]
 		if only != "" and key != only:
 			continue
+		if era_hides(key):
+			continue  # the reel's 1930: today's monuments keep their zones (no lumps) but stand unbuilt
 		_id = k + 1
 		_r2 = {"site": key}
 		_walls.clear()
@@ -2120,6 +2174,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_prymasowski(s)
 			"jablonowskich":
 				_build_jablonowskich(s)
+			"dom_pod_krolami":
+				_build_dom_pod_krolami(s)
+			"palac_blanka":
+				_build_palac_blanka(s)
+			"petyskus":
+				_build_petyskus(s)
+			"reduta_bp":
+				_build_reduta_bp(s)
+			"puro_hotel":
+				_build_puro_hotel(s)
 			"biskupow_krakowskich":
 				_build_biskupow_krakowskich(s)
 			"archiwum_agad":
@@ -2174,6 +2238,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_europejski(s)
 			"grob":
 				_build_grob(s)
+			"bruhl_dig":
+				_build_bruhl_dig(s)
+			"palac_saski":
+				_build_palac_saski()
+			"palac_bruhla":
+				_build_palac_bruhla(s)
+			"krolewska_1930":
+				_build_krolewska_1930(s)
+			"plac_north_1930":
+				_build_plac_north_1930(s)
 			"metropolitan":
 				_build_metropolitan(s)
 			"wiktoria":
@@ -2298,6 +2372,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_sanepid(s)
 			"kai":
 				_build_kai(s)
+			"pod_strzelcem":
+				_build_pod_strzelcem(s)
+			"instytut_pileckiego":
+				_build_instytut_pileckiego(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":
@@ -2318,6 +2396,20 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_villa_bogoria(s)
 			"bagienski":
 				_build_bagienski(s)
+			"urzad_telekom":
+				_build_urzad_telekom(s)
+			"cst":
+				_build_cst(s)
+			"pasaz_saski":
+				_build_pasaz_saski(s)
+			"saski_park":
+				_build_saski_park(s)
+			"grzybowska_park":
+				_build_grzybowska_park(s)
+			"min_nauki":
+				_build_min_nauki(s)
+			"kiersnowska":
+				_build_kiersnowska(s)
 			"atrium2":
 				_build_atrium2(s)
 			"mlt_west":

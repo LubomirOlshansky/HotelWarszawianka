@@ -21,6 +21,10 @@ SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, piece
 and 149594). Vizja Park's perimeter adds a landmark body and shape, and its INFO card
 activates the landmark guard for the nearby fence, adding a hard fence body and shape.
 
+2026-12-03: recorded s_-2_-2 at 3011280 bytes (up from 2454305, nodes and pieces unchanged).
+The Brühl palace dig on Plac Piłsudskiego (bruhl_dig, 2918 triangles) joins the sector's
+landmark mesh, and the square's granite lawn edge adds 40 triangles to the masts.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record
