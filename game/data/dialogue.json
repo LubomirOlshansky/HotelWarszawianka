@@ -8178,7 +8178,12 @@
     ["Na konto Kebabula. On płaci recenzją.", "On Kebabulo's tab. He pays in reviews.", {"only": "kemal_pay_tab"}],
     ["Wieź, póki ciepłe! I pozdrów go ode mnie.", "Drive it while it's warm! And say hi from me.", {"only": "kemal_paid_tab"}],
     ["KEBABULO PŁACI", "KEBABULO PAYS", {"only": "blip_tab"}],
-    ["KEBABULO CHCE:", "KEBABULO WANTS:", {"only": "ticket_head"}]
+    ["KEBABULO CHCE:", "KEBABULO WANTS:", {"only": "ticket_head"}],
+    ["Cała ekipa na ostro? Się robi. Wody dam gratis.", "The whole crew, hot? Coming up. Water's on the house.", {"only": "kemal_hello_back_crew"}],
+    ["Ekipa płaci. Pan tylko wozi i trzyma.", "The crew pays. You just drive and hold it.", {"only": "kemal_pay_tab_crew"}],
+    ["Smacznego! I nie w aucie, proszę pana.", "Enjoy! And not in the car, sir.", {"only": "kemal_paid_tab_crew"}],
+    ["EKIPA PŁACI", "THE CREW PAYS", {"only": "blip_tab_crew"}],
+    ["EKIPA CHCE:", "THE CREW WANTS:", {"only": "ticket_head_crew"}]
   ],
   "palm_tasting": [
     ["ZBYSZEK KRĘCI", "ZBYSZEK FILMS", {"only": "channel"}],

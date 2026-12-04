@@ -93,12 +93,13 @@ func _ready() -> void:
 ## The stand `id` (data/kebab_stand.json); `who` asks "Dla kogo?".
 ## `wish` (dish, sauce): Kebabulo's MLASK order (trend_job.gd): his ticket pinned top left, his tab,
 ## no "Dla kogo?"; (-1, -1) for Tajny's run.
-func open(id := "kemal", who := true, wish := Vector2i(-1, -1)) -> void:
+## `payer` "crew": the bar crawl's group's order instead (their ticket, their tab).
+func open(id := "kemal", who := true, wish := Vector2i(-1, -1), payer := "") -> void:
 	if _layer == null:
 		_build()
 	stand = Stand.new(id, who)
 	if wish.x >= 0 and wish.y >= 0:
-		stand.for_kebabulo(wish.x, wish.y)
+		stand.for_order(wish.x, wish.y, payer)
 	stand.auto_play = auto_play
 	stand.auto_pour = auto_pour
 	_t = 0.0
@@ -147,8 +148,46 @@ static func hold_world(held: bool, car: Node, hud: Node, city_drawn: Callable, h
 	return hud_was
 
 
-## Taken down at once by its owner (the run dropped): no `finished`.
+## The owner's side, one copy for every owner (Tajny's run, the MLASK, the crawl's kebab): the
+## autopilot and DOSTĘP's auto-pour, the log, the wallet's złoty and tip jar (KebabStand.TIP), the
+## HUD's sound cues. Called before each `open`.
+func wire(hud: Node, wallet: Node, auto: bool, logs: bool) -> void:
+	auto_play = auto
+	auto_pour = Access.auto_pour
+	log_on = logs
+	zl = int(wallet.zl) if wallet != null else 0
+	pay_tip = func() -> bool:
+		if wallet == null or int(wallet.zl) < Stand.TIP:
+			return false
+		wallet.spend(Stand.TIP)
+		zl = int(wallet.zl)
+		return true
+	cue = func(n: String) -> void:
+		if hud != null and hud.has_method("cue"):
+			hud.cue(n)
+
+
+## The world held for this stand (`hold_world`), remembered so `release` lets go once, whoever ends it.
+var _held_by: Array = []
+
+
+func hold(car: Node, hud: Node, city_drawn: Callable) -> void:
+	if not _held_by.is_empty():
+		return
+	var was := hold_world(true, car, hud, city_drawn)
+	_held_by = [car, hud, city_drawn, was]
+
+
+func release() -> void:
+	if _held_by.is_empty():
+		return
+	hold_world(false, _held_by[0], _held_by[1], _held_by[2], _held_by[3])
+	_held_by = []
+
+
+## Taken down at once by its owner (the run dropped): no `finished`; the world let go.
 func hide_now() -> void:
+	release()
 	inside = false
 	if _layer != null:
 		_layer.visible = false
@@ -1102,7 +1141,7 @@ func _caption(p: Kit, text: String, c: Color) -> void:
 
 ## Kebabulo's order on a paper ticket: who wants it, then the dish and sauce.
 func _ticket(p: Kit, x: float, text: String) -> void:
-	var head := _w("ticket_head")
+	var head := _w(stand._t_tag("ticket_head"))
 	var tw := maxf(Kit.text_w(head), Kit.text_w(text)) + 10.0
 	var y := 17.0
 	p.rect(x + 1, y + 1, tw, 24, Color(Kit.INK, 0.5))
@@ -1120,7 +1159,7 @@ func _blip(p: Kit) -> void:
 	p.card(x, y, 96, 30, Color(Kit.INK, 0.94), Kit.GO)
 	p.text("BLIP", x + 6, y + 2, Kit.GO)
 	var paid := stand.price()
-	var l := _w("blip_tab") if stand.tab else (_w("blip_free") if paid == 0 else _w("blip_paid").format({"zl": paid}))
+	var l := _w(stand._t_tag("blip_tab")) if stand.tab else (_w("blip_free") if paid == 0 else _w("blip_paid").format({"zl": paid}))
 	var thinking := stand.phase == Stand.Phase.PAY and stand.t < 0.9
 	p.text("..." if thinking else l, x + 48, y + 15, Kit.LINE, 1, true)
 
