@@ -161,6 +161,10 @@ var cam_lift := 0.0
 ## it (default: under the camera, so the city streams in around the view) and is hidden unless
 ## --cam-car; no occlusion ghost. follow_camera.gd parse_free / free_view.
 var free_cam := false
+## --cam-move=SIZE,PITCH,YAW,SECONDS[,DELAY[,X,Z]] (with --cam; reels, not for players): after DELAY s
+## the free camera glides (smoothstep, size geometrically) from its --cam view to this size, pitch and
+## yaw, and to the ground point X,Z when given, in SECONDS. main.gd _update_free_camera.
+var cam_move: Array = []
 var _free_cam_car := false
 ## --cams=NAME:X,Y,Z,YAW,PITCH,SIZE+NAME2:...: one run, several free cameras, one shot each
 ## (files NAME_FFFF.png; the --spots machinery moves the car under each). follow_camera.gd parse_cams.
@@ -662,6 +666,16 @@ func parse_with(args: PackedStringArray) -> void:
 				no_ghost = true
 				if not _has_arg("--at="):
 					m.start_at = Vector3(fc[0], 0.0, fc[2])
+		elif arg.begins_with("--cam-move="):
+			var cmv := arg.trim_prefix("--cam-move=").split(",")
+			var ok := cmv.size() >= 4 and cmv.size() != 6 and cmv.size() <= 7
+			for cv in cmv:
+				ok = ok and cv.strip_edges().is_valid_float()
+			if ok:
+				for cv in cmv:
+					cam_move.append(float(cv))
+			else:
+				push_error("--cam-move: '%s' is not SIZE,PITCH,YAW,SECONDS[,DELAY[,X,Z]]" % arg)
 		elif arg == "--cam-car":
 			_free_cam_car = true
 		elif arg.begins_with("--cams="):
