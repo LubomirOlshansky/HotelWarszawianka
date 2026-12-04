@@ -150,7 +150,7 @@ button.on{background:var(--acc);color:#111;border-color:var(--acc)}
     <div class="fl">Approach</div><div class="chips" data-g="ap"></div>
     <div class="fl">Lane</div><div class="chips" data-g="ln"></div>
     <div class="row2"><select id="dist" aria-label="District"></select><select id="pri" aria-label="Priority"><option value="">All priorities</option><option>P1</option><option>P2</option><option>P3</option><option>P4</option></select></div>
-    <div class="row2"><select id="sort" aria-label="Sort"><option value="pri">Sort: what next</option><option value="dist">Sort: district</option><option value="name">Sort: name</option><option value="tris">Sort: triangles</option></select><label class="sub" style="align-self:center;display:flex;gap:6px;align-items:center"><input type="checkbox" id="only3d" style="width:auto"> with a 3D model</label></div>
+    <div class="row2"><select id="sort" aria-label="Sort"></select><label class="sub" style="align-self:center;display:flex;gap:6px;align-items:center"><input type="checkbox" id="only3d" style="width:auto"> with a 3D model</label></div>
    </div>
   </details>
   <div id="list"></div>
@@ -198,6 +198,7 @@ function init(){
  // One tap shows only that value; a second tap on it shows all again.
  document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const g=b.dataset.g,v=b.dataset.v;F[g]=F[g]===v?(g==='ln'?null:''):v;shown=150;refresh()});
  const ds=[...new Set(rows.map(r=>r.district||'Not placed'))].sort();
+ $('sort').innerHTML=Object.keys(SORTS).map(k=>'<option value="'+k+'">Sort: '+esc(SORTS[k][0])+'</option>').join('');
  $('dist').innerHTML='<option value="">All districts</option>'+ds.map(d=>'<option>'+esc(d)+'</option>').join('');
  ['q','dist','pri','sort','only3d'].forEach(id=>$(id).oninput=()=>{shown=150;refresh()});
  $('colby').onchange=()=>{legend();draw()};
@@ -226,22 +227,35 @@ function legend(){const c=$('colby').value;let items;
 function vis(){const q=$('q').value.trim().toLowerCase(),d=$('dist').value,p=$('pri').value,m3=$('only3d').checked;
  return rows.filter(r=>(!F.st||r.status===F.st)&&(!F.k||r.kind===F.k)&&(!F.ap||r.ap===F.ap)&&(F.ln===null||r.lane===F.ln)&&(!d||(r.district||'Not placed')===d)&&(!p||r.priority===p)&&(!m3||r.m)
   &&(!q||(r.name+' '+r.keys.join(' ')+' '+r.district+' '+r.sources.join(' ')+' '+(r.next||'')).toLowerCase().includes(q)))}
-function sorted(v){const s=$('sort').value;
- if(s==='name')return v.sort((a,b)=>a.name.localeCompare(b.name));
- if(s==='tris')return v.sort((a,b)=>b.m-a.m);
- if(s==='dist')return v.sort((a,b)=>(a.district||'~').localeCompare(b.district||'~')||byNext(a,b));
+// Each sort: its label, its order and, for the grouped ones, the heading a row falls under.
+const SORTS={
+ pri:['What next',null,null],
+ status:['Status',(a,b)=>ST_ORDER.indexOf(a.status)-ST_ORDER.indexOf(b.status)||byNext(a,b),r=>ST[r.status].label],
+ prio:['Priority',(a,b)=>byNext(a,b),r=>'Priority '+r.priority],
+ dist:['District',(a,b)=>(a.district||'~').localeCompare(b.district||'~')||byNext(a,b),r=>r.district||'Not placed'],
+ appr:['Approach',(a,b)=>Object.keys(AP).indexOf(a.ap)-Object.keys(AP).indexOf(b.ap)||byNext(a,b),r=>AP[r.ap][0]],
+ lane:['Lane',(a,b)=>(a.lane||'~').localeCompare(b.lane||'~')||byNext(a,b),r=>r.lane||'No lane'],
+ kind:['Build kind',(a,b)=>(KS[a.kind]||'').localeCompare(KS[b.kind]||'')||byNext(a,b),r=>KS[r.kind]||r.kind],
+ area:['Biggest footprint',(a,b)=>(b.area||0)-(a.area||0)||byNext(a,b),null],
+ tris:['Most triangles',(a,b)=>b.m-a.m,null],
+ light:['Fewest triangles (with a model)',(a,b)=>(a.m?0:1)-(b.m?0:1)||a.m-b.m,null],
+ name:['Name A-Z',(a,b)=>a.name.localeCompare(b.name),null]};
+function sorted(v){const s=SORTS[$('sort').value]||SORTS.pri;
+ if(s[1])return v.sort(s[1]);
  const rank=r=>isOpen(r)?0:FLIGHT.has(r.status)?1:r.status==='done'?3:2;
  return v.sort((a,b)=>rank(a)-rank(b)||byNext(a,b))}
 function item(r){return '<div class="item'+(r.i===sel?' sel':'')+'" data-i="'+r.i+'"><span class="dot" style="background:'+ST[r.status].color+'"></span><span class="nm">'+esc(r.name)+'</span>'
  +'<span><span class="pri '+r.priority+'">'+r.priority+'</span>'+(r.m?' <span class="cube">3D</span>':'')+'</span>'
  +'<span class="meta">'+esc(ST[r.status].label)+(r.ap!=='none'?' · '+esc(AP[r.ap][0]):'')+(r.lane?' · '+r.lane:'')+' · '+esc(r.district||'not placed')+'</span>'
- +(r.status!=='done'&&r.next?'<span class="nx">Next: '+esc(r.next)+'</span>':'')+'</div>'}
+ +($('sort').value==='area'&&r.area?'<span class="meta">'+r.area.toLocaleString()+' m² footprint</span>':'')+((($('sort').value==='tris'||$('sort').value==='light')&&r.m)?'<span class="meta">'+r.m.toLocaleString()+' triangles</span>':'')+(r.status!=='done'&&r.next?'<span class="nx">Next: '+esc(r.next)+'</span>':'')+'</div>'}
 function refresh(){const v=sorted(vis()),act=['st','k','ap'].filter(g=>F[g]).length+(F.ln!==null?1:0)+['dist','pri'].filter(id=>$(id).value).length+($('only3d').checked?1:0);
  document.querySelectorAll('.chip').forEach(b=>{const cur=F[b.dataset.g],none=cur===''||cur===null;b.classList.toggle('on',!none&&cur===b.dataset.v);b.classList.toggle('dim',!none&&cur!==b.dataset.v)});
  $('fsum').textContent='Filters'+(act?' ('+act+' on)':'')+' · tap a chip for only that, again for all';
- const placed=v.filter(r=>r.x!=null),off=v.filter(r=>r.x==null),lst=placed.concat(off);
+ const grp=(SORTS[$('sort').value]||SORTS.pri)[2],placed=grp?v:v.filter(r=>r.x!=null),off=v.filter(r=>r.x==null),lst=grp?v:placed.concat(off);
  $('count').innerHTML='<span>'+v.length+' shown'+(off.length?' · '+off.length+' not on the map':'')+'</span>'+(act||$('q').value?'<a id="clr" role="button" tabindex="0">Clear filters</a>':'');
- let html='';lst.slice(0,shown).forEach((r,k)=>{if(k===placed.length)html+='<div class="sect">Not placed on the map ('+off.length+')</div>';html+=item(r)});
+ let html='',last=null;const cnt={};if(grp)lst.forEach(r=>{const g=grp(r);cnt[g]=(cnt[g]||0)+1});
+ lst.slice(0,shown).forEach((r,k)=>{if(grp){const g=grp(r);if(g!==last){html+='<div class="sect">'+esc(g)+' ('+cnt[g]+')</div>';last=g}}
+  else if(k===placed.length)html+='<div class="sect">Not placed on the map ('+off.length+')</div>';html+=item(r)});
  $('list').innerHTML=html+(lst.length>shown?'<button id="more">Show '+Math.min(150,lst.length-shown)+' more</button>':'');
  $('list').querySelectorAll('.item').forEach(e=>e.onclick=()=>select(+e.dataset.i,true));
  const mb=$('more');if(mb)mb.onclick=()=>{shown+=150;refresh()};
@@ -264,11 +278,15 @@ function mark(r,x,y,rad){cx.beginPath();
 function draw(){if(!D||!W)return;const M=D.map;cx.clearRect(0,0,W,H);const b=M.bounds;
  cx.fillStyle='#161b21';cx.fillRect(sx(b[0]),sz(b[1]),(b[2]-b[0])*view.s,(b[3]-b[1])*view.s);
  cx.fillStyle='#0b0e12';M.outside.forEach(o=>cx.fillRect(sx(o[0]),sz(o[1]),(o[2]-o[0])*view.s,(o[3]-o[1])*view.s));
+ // A part of the rectangle the game does not build yet (the north-east area while its map is in a pull request).
+ cx.save();cx.setLineDash([6,5]);cx.strokeStyle='#f1c40f88';cx.lineWidth=1.5;cx.font='600 13px Inter,sans-serif';cx.fillStyle='#f1c40fcc';
+ M.outside.forEach(o=>{const x0=sx(o[0]),z0=sz(o[1]),w=(o[2]-o[0])*view.s,h=(o[3]-o[1])*view.s;if(w<40||h<20)return;cx.strokeRect(x0,z0,w,h);cx.fillText('New area: map in progress',Math.max(x0,0)+8,Math.max(z0,0)+18)});
+ cx.restore();
  cx.fillStyle='#1b3326';cx.beginPath();M.green.forEach(p=>path(p,1));cx.fill();
  cx.fillStyle='#1a3550';cx.beginPath();M.water.forEach(p=>path(p,1));cx.fill();
  cx.strokeStyle='#272e38';cx.lineWidth=Math.max(.5,view.s*5);cx.beginPath();M.roads.minor.forEach(p=>path(p));cx.stroke();
  cx.strokeStyle='#3d4552';cx.lineWidth=Math.max(1,view.s*10);cx.beginPath();M.roads.major.forEach(p=>path(p));cx.stroke();
- cx.fillStyle='#262c35';cx.beginPath();M.buildings.forEach(p=>path(p,1));cx.fill();
+ cx.fillStyle='#2c333e';cx.beginPath();M.buildings.forEach(p=>path(p,1));cx.fill();
  cx.fillStyle='#3a414c';const bs=Math.max(1.5,view.s*6);D.blocks.forEach(p=>cx.fillRect(sx(p[0])-bs/2,sz(p[1])-bs/2,bs,bs));
  const big=Math.max(4.5,Math.min(11,view.s*16)),small=Math.max(2.2,Math.min(7,view.s*9));
  const v=vis().filter(r=>r.x!=null);let selr=null;

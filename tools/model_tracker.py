@@ -4,7 +4,8 @@ Usage:
     python3 -I tools/model_tracker.py [--md=PATH]      # the table, build/models/TRACKER.md (gitignored)
     python3 -I tools/model_tracker.py --check          # exit 1 when a source row has no tracker row
     python3 -I tools/model_tracker.py --viewer[=DIR]   # the table and the 3D viewer in DIR (default build/models/)
-          [--bins=DIR] [--blocks] [--prs] [--only=a,b] [--text-packs]
+          [--bins=DIR] [--blocks] [--prs] [--only=a,b] [--text-packs] [--map=CENTRUM.json]
+          (--map draws another map under the dots, such as one still in a pull request)
     any of them takes --sites=PATH (a list export_sites.gd --list wrote) instead of running Godot for it
 
 F (2026-12-03): "a centralized place: what we modelled, what we planned, the priority, to see the
@@ -263,7 +264,7 @@ def queue_rows():
         r['id'] = r.get('source', '').replace('queue ', '') or os.path.basename(r['file'])[6:-3]
         r.setdefault('name', r['id'])
         rows.append(r)
-    order = lambda r: ('0123456789TABC'.index(r['id'][0]) if r['id'][0] in 'TABC' else 0, int(re.sub(r'\D', '', r['id']) or 0))
+    order = lambda r: ('0TABCN'.index(r['id'][0]) if r['id'][0] in 'TABCN' else 0, int(re.sub(r'\D', '', r['id']) or 0))
     return sorted(rows, key=order)
 
 
@@ -502,9 +503,10 @@ def build(sites_path=None):
     for i, r in enumerate(q):
         st = queue_status(r)
         rid = r['id']
-        pri = 'P2' if rid.startswith('T') else 'P3'
+        pri = r.get('priority') or ('P2' if rid.startswith('T') else 'P3')
         dist = r.get('district', '')
-        got = place('queue-' + rid, r['name'], st, pri, 100 + i, 'queue %s' % rid, note=(r.get('now', '') + ' ' + r.get('notes', '')).strip(), lane=r.get('lane', ''),
+        xz = (float(r['x']), float(r['z'])) if r.get('x') and r.get('z') else (None, None)
+        got = place('queue-' + rid, r['name'], st, pri, 100 + i, 'queue %s' % rid, xz[0], xz[1], note=(r.get('now', '') + ' ' + r.get('notes', '')).strip(), lane=r.get('lane', ''),
                     refit=rid[0] in 'TA' and bool(r.get('key_now', '').strip(' —-')) or rid[0] == 'A')
         if got is not None and not got['district']:
             got['district'] = canon_district(dist)
@@ -555,6 +557,15 @@ def build(sites_path=None):
             for s in r['sources']:
                 if s not in o['sources']:
                     o['sources'].append(s)
+            # The furthest along of the two says where the place stands (a queue claim over a plain list row).
+            ahead = [x[0] for x in STATUS]
+            if ahead.index(r['status']) < ahead.index(o['status']):
+                o['status'], o['next'] = r['status'], r['next']
+                o['note'] = (r['note'] + '; ' + o['note']).strip('; ')
+            for f in ('lane', 'district'):
+                o[f] = o[f] or r[f]
+            if o['x'] is None and r['x'] is not None:
+                o['x'], o['z'] = r['x'], r['z']
             if (r['priority'], r['order']) < (o['priority'], o['order']):
                 o['priority'], o['order'] = r['priority'], r['order']
             continue
@@ -783,7 +794,7 @@ def open_prs():
         return []
 
 
-def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False):
+def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False, map_path=''):
     import status_page
     os.makedirs(os.path.join(out_dir, 'glb'), exist_ok=True)
     if not bins:
@@ -847,13 +858,15 @@ def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False):
                 if hit:
                     r['status'] = 'in_pr'
                     r['pr'] = [pr['n'], pr['title'], pr['url']]
-    data = json.loads(read('game/map/centrum.json'))
+    # The map under the dots: main's centrum.json, or another one (--map=PATH, a map still in a pull request).
+    data = json.loads(open(map_path, encoding='utf-8').read() if map_path else read('game/map/centrum.json'))
     layers = status_page.map_layers(data)
     blocks_xy = [[round(s['x']), round(s['z'])] for s in t['sites'] if s['kind'] == 'block']
     payload = {'packs': 'txt' if text_packs else 'bin', 'rows': rows, 'models': models, 'status': STATUS, 'kinds': KIND_LABEL, 'map': layers,
                'blocks': blocks_xy, 'repo': REPO_URL}
     for r in rows:
         r['glb'] = [k for k in r['keys'] if k in models]
+        r['area'] = round(sum(sites[k]['w'] * sites[k]['d'] for k in r['keys'] if k in sites))
     with open(os.path.join(out_dir, 'data.json'), 'w', encoding='utf-8') as f:
         json.dump(payload, f, ensure_ascii=False, separators=(',', ':'))
     with open(os.path.join(ROOT, 'tools', 'model_viewer.html'), encoding='utf-8') as f:
@@ -880,7 +893,7 @@ def main(argv):
     md = opts.get('md') or OUT_MD
     if 'viewer' in opts:
         out_dir = opts['viewer'] or os.path.join(ROOT, 'build', 'models')
-        viewer(t, out_dir, opts.get('bins'), 'blocks' in opts, 'prs' in opts, opts.get('only', ''), 'text-packs' in opts)
+        viewer(t, out_dir, opts.get('bins'), 'blocks' in opts, 'prs' in opts, opts.get('only', ''), 'text-packs' in opts, opts.get('map', ''))
         text = write_md(t)  # after --prs marked the rows in a pull request
         md = os.path.join(out_dir, 'TRACKER.md')
     os.makedirs(os.path.dirname(os.path.abspath(md)), exist_ok=True)
