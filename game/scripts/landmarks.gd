@@ -782,6 +782,27 @@ const INFO := {
 	"bagienski": ["Kamienica Karola Bagieńskiego",
 			"Kamienica przy Chmielnej 122 z żelaznymi balkonami i dwoma podwórzami.",
 			"A tenement at Chmielna 122 with iron balconies and two courtyards."],
+	"urzad_telekom": ["Gmach Urzędu Telekomunikacyjnego i Telegraficznego",
+			"Przedwojenny urząd z orłem i napisem nad wejściem od Nowogrodzkiej.",
+			"The prewar telegraph office with an eagle above the entrance."],
+	"cst": ["Centrum Systemów Telekomunikacyjnych",
+			"Przeszklona centrala przy Nowogrodzkiej i wieża techniczna w głębi.",
+			"A glazed exchange on Nowogrodzka with a technical tower behind it."],
+	"pasaz_saski": ["Pasaż Saski",
+			"Tarasy i zielone ramy okien nad pasażem przy Grzybowskiej.",
+			"Stepped terraces and green window frames above Grzybowska."],
+	"saski_park": ["Saski Park",
+			"Łuk szklanych biur przy Królewskiej, naprzeciw Ogrodu Saskiego.",
+			"A curved glass office on Królewska, by the Saxon Garden."],
+	"grzybowska_park": ["Grzybowska Park",
+			"Szklany łuk i kamienne skrzydło przy Grzybowskiej 5A.",
+			"A sweep of glass and a stone wing at Grzybowska 5A."],
+	"min_nauki": ["Ministerstwo Nauki i Szkolnictwa Wyższego",
+			"Gmach przy Wspólnej z wejściem od strony Hożej.",
+			"The science ministry on Wspólna, with its entrance on Hoża."],
+	"kiersnowska": ["Kamienica Zofii Kiersnowskiej",
+			"Kamienica przy Brackiej 18 z wykuszami i dziedzińcem.",
+			"Bracka 18, a tenement with oriels and an enclosed courtyard."],
 	"atrium2": ["Atrium 2",
 			"Biała siatka biurowca nad cofniętym parterem przy Pereca.",
 			"A white office grid above a recessed lobby on Pereca."],
@@ -1882,11 +1903,7 @@ func _find_sites() -> void:
 	_add_site("pracownia_sztuk", [_landmark("Pracownia Sztuk Plastycznych")])
 	_add_site("usc_praga", [_landmark("Urząd Stanu Cywilnego Warszawa Praga-Północ")])
 	_find_kosciuszkowcy()
-	# Stacja Filtrów (F, 2026-11-06): the water tower and Starynkiewicz's bust.
-	_add_site("filtry", [_circle(FT_C, FT_R + 1.0, 28)])
-	if not sites.is_empty() and sites[-1]["key"] == "filtry":
-		sites[-1]["raw"] = _circle(FT_C, FT_R, 16)
-		sites[-1]["ring"] = sites[-1]["raw"]
+	_find_filtry()
 	# Kamienica Pod Gigantami (F, 2026-11-06): LoD2's mass in its stone, the front is ours.
 	_add_site("gigantami", [_pts(GG_OUTLINE)])
 	if not sites.is_empty() and sites[-1]["key"] == "gigantami":
@@ -2010,6 +2027,16 @@ func _find_sites() -> void:
 	if bagienski.size() >= 3:
 		_add_site("bagienski", [bagienski])
 		sites[-1]["replaces_photo_front"] = "b12654"
+	_find_telekom_sites()
+	var pasaz_saski := _landmark("Pasaż Saski")
+	if pasaz_saski.size() >= 3:
+		_add_site("pasaz_saski", [pasaz_saski])
+	_find_saski_park()
+	var grzybowska_park := _landmark("Grzybowska Park")
+	if grzybowska_park.size() >= 3:
+		_add_site("grzybowska_park", [grzybowska_park])
+	_find_min_nauki()
+	_find_kiersnowska()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2085,6 +2112,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 		var key: String = s["key"]
 		if only != "" and key != only:
 			continue
+		if era_hides(key):
+			continue  # the reel's 1930: today's monuments keep their zones (no lumps) but stand unbuilt
 		_id = k + 1
 		_r2 = {"site": key}
 		_walls.clear()
@@ -2209,6 +2238,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_europejski(s)
 			"grob":
 				_build_grob(s)
+			"bruhl_dig":
+				_build_bruhl_dig(s)
+			"palac_saski":
+				_build_palac_saski()
+			"palac_bruhla":
+				_build_palac_bruhla(s)
+			"krolewska_1930":
+				_build_krolewska_1930(s)
+			"plac_north_1930":
+				_build_plac_north_1930(s)
 			"metropolitan":
 				_build_metropolitan(s)
 			"wiktoria":
@@ -2357,6 +2396,20 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_villa_bogoria(s)
 			"bagienski":
 				_build_bagienski(s)
+			"urzad_telekom":
+				_build_urzad_telekom(s)
+			"cst":
+				_build_cst(s)
+			"pasaz_saski":
+				_build_pasaz_saski(s)
+			"saski_park":
+				_build_saski_park(s)
+			"grzybowska_park":
+				_build_grzybowska_park(s)
+			"min_nauki":
+				_build_min_nauki(s)
+			"kiersnowska":
+				_build_kiersnowska(s)
 			"atrium2":
 				_build_atrium2(s)
 			"mlt_west":
