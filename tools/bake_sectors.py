@@ -120,6 +120,8 @@ SITE_NAMES = ["Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "R
               "Biblioteka Uniwersytecka",
               # Hotel Metropol (rebuilt whole from its parts: landmarks.gd _build_metropol_sign)
               "Hotel Metropol",
+              # The two rail pavilions and the street kiosk on the south edge of their plaza.
+              "PKP Warszawa Śródmieście", "Lussi",
               # Ujazdowski Castle (2026-11-01): a model on its mapped outline
               "Zamek Ujazdowski",
               # HOTEL PIURE's rooftop sign LORETKA (landmarks.gd _build_loretka reads its parts' height)

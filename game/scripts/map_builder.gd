@@ -940,6 +940,9 @@ func _build_parts(marks, roofs_only: bool) -> void:
 				_place_mdm_candelabras(heads, glows)
 				_build_lamp_halos(heads, glows)
 				_build_landmark_signs(marks)
+			# The lit turntable and facade sheets need the same sign batch as the city view.
+			elif building_material.get_shader_parameter("look") == null:
+				_build_landmark_signs(marks)
 		return
 	if not roofs_only:
 		var flat := _new_surface()

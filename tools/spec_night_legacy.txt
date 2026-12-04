@@ -227,7 +227,6 @@ sobieski.md
 solec_dom.md
 spektrum.md
 spire.md
-srodmiescie.md
 stacja_muzeum.md
 stadion_pkp.md
 stadium.md

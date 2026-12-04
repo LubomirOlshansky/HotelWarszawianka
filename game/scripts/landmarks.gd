@@ -1221,8 +1221,11 @@ const INFO := {
 			"Stacja z 1963 roku: szklany pawilon pod skręconym dachem nad wylotem tunelu i okrągłe „UFO”, dziś bar z leżakami i wieczorami jazzu.",
 			"A 1963 station: a glass pavilion under a twisted roof over the tunnel's mouth and a round \"UFO\", now a bar with deck chairs and jazz nights."],
 	"srodmiescie": ["Warszawa Śródmieście",
-			"Dwa szklane pawilony z 1963 roku nad schodami do podziemnej stacji linii średnicowej.",
-			"Two 1963 glass pavilions over the stairs down to the cross-city line's underground station."],
+			"Dwa kamienne pawilony z 1963 roku nad stacją linii średnicowej.",
+			"Two 1963 stone pavilions above the underground cross-city station."],
+	"lussi": ["Luzik",
+			"Od lat 90. na schodach pod Pałacem. Zapiekanki z okienka całą dobę.",
+			"On the Palace steps since the ’90s. Zapiekanki from the hatch 24/7."],
 	"wkd_srodmiescie": ["Warszawa Śródmieście WKD",
 			"Końcówka kolejki WKD w wykopie przy Alejach: dwa betonowe śmigła nad schodami w dół.",
 			"The WKD commuter line's terminus in a cutting by the Aleje: two concrete propellers over the stairs down."],
@@ -1783,6 +1786,7 @@ func _find_sites() -> void:
 	_find_bbc_barges()
 	_find_plyta_desantu()
 	_find_srodmiescie()
+	_find_lussi()
 	# The railway S3c-e (2026-11-02): the WKD stops, from the Mac photo gather.
 	_find_wkd()
 	# Plac Małachowskiego and the Presidential Palace (2026-10-31): models instead of skins.
@@ -2769,6 +2773,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_bbc_barge(s)
 			"srodmiescie":
 				_build_srodmiescie(s)
+			"lussi":
+				_build_lussi(s)
 			"wkd_srodmiescie":
 				_build_wkd_srodmiescie(s)
 			"wkd_ochota":
