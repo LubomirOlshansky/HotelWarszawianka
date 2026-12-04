@@ -8733,3 +8733,230 @@ func _metropoint_entry(base: PackedVector2Array, first: PackedVector2Array) -> v
 			var u := left + x * PITCH
 			var y := _g + 3.09 + (PixelFont.BODY + 6 - row) * PITCH
 			_kquad(u, u + PITCH, y, y + PITCH, 0.17, Color("#fff1d2"), M_LAMP))
+# --- Nowogrodzka 68 and Aleje Jerozolimskie 85, near the Rostkowski block ---------------------
+
+const PRIMA_ORIGIN := Vector2(-1804.3, 924.6)
+const PRIMA_AXIS := Vector2(0.93645, -0.35081)
+const PRIMA_WALL := Color("#b8b7ad")
+const PRIMA_ROOF := Color("#666d71")
+const PRIMA_GLASS := Color("#4d777b")
+const PRIMA_FRAME := Color("#303c40")
+
+const MIKOLAJA_ORIGIN := Vector2(-1615.9, 754.8)
+const MIKOLAJA_AXIS := Vector2(0.94442, -0.32875)
+const MIKOLAJA_WALL := Color("#e4cf8e")
+const MIKOLAJA_YARD := Color("#c1ac8a")
+const MIKOLAJA_ROOF := Color("#666568")
+const MIKOLAJA_BASE := Color("#9c654f")
+const MIKOLAJA_FRAME := Color("#fff5dd")
+const MIKOLAJA_GLASS := Color("#62757c")
+
+
+func _find_prima_and_mikolaja() -> void:
+	var prima := _landmark("Prima Court")
+	if prima.size() >= 3:
+		_add_site("prima_court", [prima])
+	var tenement := _landmark("Kamienica Mikołaja Szelechowa")
+	if tenement.size() >= 3:
+		_add_site("mikolaja_szelechowa", [tenement])
+		sites[-1]["replaces_photo_front"] = "b12625"
+
+
+## The low curve, main shaft and eighth-storey deck follow separate GUGiK roof bands.
+func _build_prima_court(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(PRIMA_ORIGIN, PRIMA_ORIGIN + PRIMA_AXIS)
+	var shaft := _lpoly([[0.0, 0.0], [0.0, -8.95], [5.45, -9.05], [5.5, -12.0],
+		[9.1, -12.0], [9.1, -14.15], [12.8, -14.15], [12.8, -17.45],
+		[35.4, -17.45], [35.3, 0.0]])
+	var base := _ring_out(shaft, -0.58)
+	var bow := _lpoly([[19.9, -17.43], [20.6, -19.7], [22.5, -21.1],
+		[24.0, -21.3], [35.4, -21.3], [35.4, -17.43]])
+	var crown := _lpoly([[5.8, -0.04], [5.8, -7.8], [13.2, -7.8], [13.2, -10.7],
+		[20.4, -10.7], [20.4, -14.2], [24.7, -14.2], [24.7, -8.3],
+		[23.8, -7.7], [23.8, -0.04]])
+	_prism(base, _g - 0.8, _g + 4.1, PRIMA_WALL.darkened(0.17), Color.TRANSPARENT)
+	_prism(shaft, _g + 4.1, _g + 26.2, PRIMA_WALL, PRIMA_ROOF)
+	_soffit(shaft, _g + 4.1, PRIMA_WALL.darkened(0.17))
+	_prism(bow, _g - 0.8, _g + 13.3, PRIMA_WALL, PRIMA_ROOF.lightened(0.08))
+	_prism(crown, _g + 26.2, _g + 29.5, PRIMA_WALL, PRIMA_ROOF.lightened(0.08))
+	_collide(base)
+	_collide(bow)
+	_prima_nowogrodzka(shaft, base, crown)
+	_prima_east_return(shaft)
+	for i: int in [2, 4, 6, 7]:
+		var a := shaft[i]
+		var b := shaft[i + 1]
+		var width := kit_front_out(a, b, _out(shaft, a, b))
+		kit_night("office_rows")
+		kit_panes(_spread(0.55, width - 0.55, maxi(1, roundi(width / 3.7))),
+				[_g + 7.2, _g + 11.1, _g + 15.0, _g + 18.9, _g + 22.8], 0.9, 1.4, PRIMA_GLASS)
+	var rear := kit_front_out(bow[3], bow[4], _out(bow, bow[3], bow[4]))
+	kit_night("office_rows")
+	kit_panes(_spread(0.55, rear - 0.55, 4), [_g + 4.8, _g + 8.9], 1.45, 1.6, PRIMA_GLASS)
+
+
+## The broad glass fields and smaller punched ribbons follow the groups seen from Nowogrodzka.
+func _prima_nowogrodzka(shaft: PackedVector2Array, base: PackedVector2Array, crown: PackedVector2Array) -> void:
+	var g := _g
+	var width := kit_front(shaft[0], shaft[9])
+	kit_night("office_rows")
+	var bays := kit_rhythm(0.6, width - 0.6, [1, 1.1, 1.1, -0.45, 1.6, 1.6, -0.45, 1.05, 1.05])
+	for i in bays.size():
+		var u: float = bays[i]
+		if i in [3, 4]:
+			kit_curtain(u - 2.40, u + 2.40, g + 4.4, g + 25.3, 1.2, 3.49,
+					PRIMA_GLASS, PRIMA_FRAME.lightened(0.13), PRIMA_FRAME)
+			continue
+		for y: float in [5.27, 8.86, 12.45, 16.04, 19.63, 23.22]:
+			kit_ribbon(u - 1.72, u + 1.72, g + y, 1.86, 1.15, PRIMA_FRAME, PRIMA_GLASS.lightened(0.10))
+	kit_shade(0.22, width - 0.22, g + 26.05, 0.20, PRIMA_WALL)
+	var top_width := kit_front(crown[0], crown[9])
+	kit_night("office_rows")
+	for u: float in kit_rhythm(0.34, top_width - 0.34, [1, 1.17, -0.48, 1.45, 1.45]):
+		kit_ribbon(u - 1.43, u + 1.43, g + 27.04, 1.77, 0.97, PRIMA_FRAME, PRIMA_GLASS)
+	# Use the same street origin on the recessed ground plane.
+	kit_front(shaft[0], shaft[9])
+	var recess := (base[0] - shaft[0]).dot(_b)
+	kit_face(recess)
+	kit_night("office_rows")
+	for i in [0, 1, 2, 4]:
+		kit_shopfront(bays[i], g + 0.16, g + 3.25, 1.39, PRIMA_FRAME, PRIMA_GLASS, PRIMA_WALL)
+	var door: float = bays[3]
+	kit_lobby(door - 2.0, door + 2.0, 2.94, Color("#87806d"))
+	kit_face(recess + 0.14)
+	kit_lesenes(door - 2.05, door + 2.05, g + 0.12, g + 2.94, 4, PRIMA_FRAME, 0.09)
+	kit_face(recess)
+	kit_canopy(door, g + 3.84, 2.36, 0.93, PRIMA_FRAME, PRIMA_WALL)
+	kit_face(recess + 0.16)
+	kit_letters("PRIMO BIURA", door, g + 3.18, 0.51, Color("#e8bd73"), M_LAMP)
+	# One elliptical frame gives the fictional sign its own silhouette.
+	var sign_centre := Vector2(door, g + 3.41)
+	var sign_radii := Vector2(2.20, 0.27)
+	for i in 12:
+		var a := Vector2.from_angle(TAU * float(i) / 12.0) * sign_radii
+		var b := Vector2.from_angle(TAU * float(i + 1) / 12.0) * sign_radii
+		kit_edge_line(sign_centre + a, sign_centre + b, Color("#c99b56"), 0.055)
+	kit_edge_line(Vector2(door - 2.16, g + 3.76), Vector2(door + 2.16, g + 3.76),
+			Color("#b99e72"), 0.08)
+	kit_face(recess)
+	kit_gateway(bays[6], g + 0.06, 2.86, 1.30, PRIMA_FRAME, false)
+
+
+func _prima_east_return(shaft: PackedVector2Array) -> void:
+	var width := kit_front_out(shaft[8], shaft[9], _out(shaft, shaft[8], shaft[9]))
+	kit_night("office_rows")
+	var bays := kit_rhythm(0.3, width - 0.3, [-0.6, 1.15, 1.15, 1.15, -0.45, 1.1, 1.1])
+	for y: float in [5.27, 8.86, 12.45, 16.04, 19.63, 23.22]:
+		for u: float in bays:
+			kit_ribbon(u - 0.93, u + 0.93, _g + y, 1.75, 0.96, PRIMA_FRAME, PRIMA_GLASS)
+	kit_shade(0.16, width - 0.16, _g + 26.08, 0.21, PRIMA_WALL)
+
+
+## No. 85's avenue range is higher than its back range. The light well remains open through the roof.
+func _build_mikolaja_szelechowa(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(MIKOLAJA_ORIGIN, MIKOLAJA_ORIGIN + MIKOLAJA_AXIS)
+	var front := _lrect(Rect2(0.0, 0.0, 33.5, 11.4))
+	var west := _lpoly([[0.1, 11.4], [8.3, 11.4], [8.3, 28.3], [4.3, 28.3],
+		[4.3, 30.25], [0.5, 30.25]])
+	var east := _lpoly([[25.1, 11.4], [33.5, 11.4], [34.0, 32.3], [31.7, 32.3],
+		[31.7, 33.0], [25.1, 33.0]])
+	var rear := _lpoly([[4.3, 28.3], [25.1, 28.3], [25.1, 33.0], [29.2, 33.0],
+		[29.2, 36.35], [23.0, 36.35], [23.0, 34.5], [4.3, 34.8]])
+	var sill := _g - 0.8
+	_prism(front, sill, _g + 21.5, MIKOLAJA_WALL, Color.TRANSPARENT)
+	_prism(west, sill, _g + 20.4, MIKOLAJA_YARD, MIKOLAJA_ROOF)
+	_prism(east, sill, _g + 20.4, MIKOLAJA_YARD, MIKOLAJA_ROOF)
+	_prism(rear, sill, _g + 19.8, MIKOLAJA_YARD, MIKOLAJA_ROOF.darkened(0.1))
+	_hip(16.75, 5.7, 16.75, 5.7, _g + 21.5, 2.5, MIKOLAJA_ROOF)
+	# The rebuilt attic rises between the pedimented bays on the avenue.
+	var attic := _lrect(Rect2(5.85, 0.34, 21.75, 4.5))
+	_prism(attic, _g + 21.5, _g + 22.75, MIKOLAJA_WALL, MIKOLAJA_ROOF)
+	_hip(4.3, 19.55, 3.75, 8.15, _g + 20.4, 1.75, MIKOLAJA_ROOF)
+	_hip(29.3, 21.2, 4.05, 9.7, _g + 20.4, 1.75, MIKOLAJA_ROOF)
+	_hip(14.7, 31.5, 10.15, 3.0, _g + 19.8, 1.6, MIKOLAJA_ROOF.darkened(0.06))
+	for u: float in [6.05, 27.4]:
+		var oriel := _lrect(Rect2(u - 2.05, -0.74, 4.1, 0.85))
+		_prism(oriel, _g + 3.7, _g + 20.5, MIKOLAJA_WALL, Color.TRANSPARENT)
+		_frustum(oriel, _g + 20.5, _lrect(Rect2(u - 0.14, 0.07, 0.28, 0.08)),
+				_g + 22.0, MIKOLAJA_ROOF, MIKOLAJA_ROOF)
+	_collide(outline)
+	var court := _lrect(Rect2(8.3, 11.4, 16.8, 16.9))
+	_collide(court)
+	_mikolaja_avenue(front)
+	_mikolaja_court(court)
+	var rear_width := kit_front_out(rear[6], rear[7], _out(rear, rear[6], rear[7]))
+	kit_night("flats_warm")
+	kit_flat(6.0)
+	kit_panes(_spread(0.6, rear_width - 0.6, 4), [_g + 2.0, _g + 6.0, _g + 9.6,
+			_g + 13.2, _g + 16.8], 0.88, 1.42, MIKOLAJA_GLASS)
+
+
+## The avenue elevation is read east to west in the kit frame, with its balcony arcade
+## between the two existing planes of the projecting oriels.
+func _mikolaja_avenue(front: PackedVector2Array) -> void:
+	var width := kit_front_out(front[0], front[1], _out(front, front[0], front[1]))
+	var g := _g
+	var trim := Color("#c2a46c")
+	var slab := Color("#d9c095")
+	kit_night("flats_warm")
+	kit_flat(6.0)
+	var left := kit_rhythm(0.10, 8.65, [0.85, 1.35])
+	var right := kit_rhythm(width - 8.65, width - 0.10, [1.35, 0.85])
+	var central := kit_rhythm(8.86, width - 8.86, [1, 1, -0.75, 1, 1, -0.75, 1, 1])
+	for u: float in central:
+		kit_casement(u, g + 1.29, 2.12, 0.45, MIKOLAJA_FRAME, MIKOLAJA_GLASS, Bars.MULLION)
+		for row: float in [8.78, 12.24, 15.70]:
+			kit_casement(u, g + row, 2.04, 0.48, MIKOLAJA_FRAME, MIKOLAJA_GLASS, Bars.CROSS, true, trim)
+		kit_casement(u, g + 19.18, 1.18, 0.44, MIKOLAJA_FRAME, MIKOLAJA_GLASS, Bars.MULLION, false)
+	for gap: float in [(central[1] + central[2]) * 0.5, (central[3] + central[4]) * 0.5]:
+		kit_lesenes(gap - 0.3, gap + 0.3, g + 8.42, g + 18.15, 1, trim, 0.53)
+	kit_arcade(8.84, width - 8.84, g + 4.66, g + 8.13, 8, slab, MIKOLAJA_WALL, MIKOLAJA_GLASS)
+	kit_balcony_run(8.72, width - 8.72, g + 4.62, Rail.SCREEN, trim, slab, 1.02, MIKOLAJA_WALL)
+	kit_ledge(8.6, width - 8.6, g + 8.14, 0.31, slab, 0.47)
+	kit_ledge(8.73, width - 8.73, g + 18.41, 0.30, slab, 0.35)
+	kit_shade(8.73, width - 8.73, g + 18.37, 0.20, MIKOLAJA_WALL)
+	for u: float in [left[0], right[1]]:
+		for row: float in [4.62, 8.66, 12.18, 15.70, 19.05]:
+			var h := 1.54 if row > 18.0 else 2.21
+			kit_casement(u, g + row + 0.06, h, 0.56, MIKOLAJA_FRAME, MIKOLAJA_GLASS, Bars.CROSS)
+			kit_balcony_run(u - 0.94, u + 0.94, g + row, Rail.SCREEN, trim, slab, 0.74, MIKOLAJA_WALL)
+	var entry: float = right[1]
+	kit_ledge(0.06, entry - 1.08, g - 0.22, 1.22, MIKOLAJA_BASE, 0.12)
+	kit_ledge(entry + 1.08, width - 0.06, g - 0.22, 1.22, MIKOLAJA_BASE, 0.12)
+	kit_gateway(entry, g + 0.12, 2.96, 0.91, trim, false)
+	kit_crown_band(g + 2.52, g + 2.88, Color("#987e60"), entry - 0.76, entry + 0.76)
+	kit_shopfront(left[0], g + 1.04, g + 2.99, 0.83, MIKOLAJA_FRAME, MIKOLAJA_GLASS, MIKOLAJA_BASE)
+	for u: float in [left[1], right[0]]:
+		kit_casement(u, g + 1.22, 2.12, 0.91, MIKOLAJA_FRAME, MIKOLAJA_GLASS, Bars.MULLION)
+		kit_face(0.74)
+		for row: float in [5.10, 8.89, 12.41, 15.93, 18.85]:
+			var h := 1.13 if row > 18.0 else 2.18
+			kit_tenement_window(u, g + row, h, 1.08, MIKOLAJA_FRAME, trim,
+					Head.LINTEL if row in [5.10, 15.93] else Head.NONE, MIKOLAJA_GLASS, Bars.THIRDS)
+		kit_ledge(u - 1.90, u + 1.90, g + 4.37, 0.26, slab, 0.28)
+		kit_ledge(u - 1.92, u + 1.92, g + 8.10, 0.32, slab, 0.35)
+		kit_shade(u - 1.82, u + 1.82, g + 20.48, 0.22, MIKOLAJA_WALL)
+		kit_face(0.0)
+
+
+func _mikolaja_court(court: PackedVector2Array) -> void:
+	var rows := [_g + 1.73, _g + 5.50, _g + 9.05, _g + 12.6, _g + 16.15]
+	for i in court.size():
+		var a := court[i]
+		var b := court[(i + 1) % court.size()]
+		var width := kit_front_out(a, b, -_out(court, a, b))
+		kit_night("flats_warm")
+		kit_flat(6.0)
+		if i == 0:
+			var stair := width * 0.5
+			kit_panes(_spread(0.6, width - 0.6, 6).filter(func(u: float) -> bool: return absf(u - stair) > 2.0),
+					rows, 0.90, 1.64, MIKOLAJA_GLASS)
+			kit_night("glass_lantern")
+			kit_stair_strip(stair, _g + 0.6, _g + 18.15, 0.49, MIKOLAJA_FRAME, Color("#847057"), 3.5)
+		else:
+			kit_panes(_spread(0.7, width - 0.7, 4), rows, 0.91, 1.56, MIKOLAJA_GLASS)

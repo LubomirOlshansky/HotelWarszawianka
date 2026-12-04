@@ -16264,3 +16264,203 @@ func _polna_house_front(ring: PackedVector2Array, first: int, last: int, rhythm:
 		for j in bays.size():
 			if bays.size() == 4 or j in [0, 2, 4, 6, 8, 9]:
 				kit_shopfront(bays[j], _g + 0.72, _g + 2.68, 0.8, POLNA_HOUSE_FRAME, glass, POLNA_HOUSE_TRIM)
+# --- Dom Katolicki Roma, Nowogrodzka 49 -----------------------------------------------------
+
+const ROMA_ORIGIN := Vector2(-1148.0, 715.2)
+const ROMA_AXIS := Vector2(0.943446, -0.331526)
+const ROMA_WALL := Color("#d4c9b1")
+const ROMA_BASE := Color("#986e5f")
+const ROMA_FRAME := Color("#53483e")
+const ROMA_GLASS := Color("#6d7981")
+const ROMA_ZINC := Color("#aeb7bf")
+const ROMA_AUDITORIUM_ROOF := Color("#737e8b")
+const ROMA_STAGE_ROOF := Color("#60656c")
+## First vertices of the attached west wing, auditorium and south range.
+const ROMA_REAR_PARTS := [Vector2(-1138.7, 741.9), Vector2(-1097.4, 713.9), Vector2(-1123.7, 783.5)]
+
+
+## Register with the other tappable sites, ahead of the photo fronts and street blocks.
+func _find_dom_katolicki_roma() -> void:
+	var front := _landmark('Dom Katolicki "Roma"')
+	if front.size() < 3:
+		return
+	var zone: Array = [front]
+	for bld: Dictionary in data["buildings"]:
+		var flat: Array = bld["p"]
+		if flat.size() >= 6 and Vector2(flat[0], flat[1]) in ROMA_REAR_PARTS:
+			zone.append(_pts(flat))
+	if zone.size() != 4:
+		return
+	_add_site("dom_katolicki_roma", zone)
+	sites[-1]["replaces_photo_front"] = "lod4810"
+
+
+## The south range suppresses the first photo front during discovery; the west wing supersedes this one too.
+func _drop_roma_west_photo_front() -> void:
+	if sites.any(func(site: Dictionary) -> bool: return site["key"] == "dom_katolicki_roma"):
+		sites.assign(sites.filter(func(site: Dictionary) -> bool: return site["key"] != "pf_lod4811"))
+
+
+func _build_dom_katolicki_roma(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(ROMA_ORIGIN, ROMA_ORIGIN + ROMA_AXIS)
+	var front := _lpoly([[0.0, 0.0], [23.0, 0.0], [23.0, -1.2], [33.5, -1.2],
+		[33.5, 0.0], [45.1, 0.0], [45.1, -1.1], [55.5, -1.1], [55.5, 0.0],
+		[60.6, 0.0], [60.6, 15.55], [18.95, 15.55], [18.95, 19.35],
+		[16.8, 21.55], [0.0, 21.55]])
+	_prism(front, _g - 0.8, _g + 21.4, ROMA_WALL, Color.TRANSPARENT)
+	_frustum(front, _g + 21.4, _lpoly([[7.5, 7.7], [23.0, 7.7], [23.0, 7.3], [33.5, 7.3],
+		[33.5, 7.7], [45.1, 7.7], [45.1, 7.3], [53.3, 7.3], [53.3, 7.7],
+		[53.65, 7.7], [53.65, 8.05], [11.0, 8.05], [10.2, 11.4],
+		[8.2, 13.9], [7.5, 13.9]]), _g + 24.1, ROMA_ZINC, ROMA_ZINC)
+	var west := _lrect(Rect2(0.0, 21.55, 15.35, 34.35))
+	_prism(west, _g - 0.8, _g + 15.6, ROMA_WALL, Color.TRANSPARENT)
+	_hip(7.675, 38.725, 7.675, 17.175, _g + 15.6, 3.1, ROMA_ZINC.darkened(0.06))
+	var link := _lrect(Rect2(15.32, 49.05, 12.05, 7.03))
+	_prism(link, _g - 0.8, _g + 13.9, ROMA_WALL.darkened(0.08), ROMA_STAGE_ROOF)
+	var back := _lpoly([[0.2, 55.88], [27.37, 55.88], [27.37, 46.1],
+		[51.6, 46.9], [51.6, 49.15], [57.8, 49.15], [57.8, 60.0], [72.6, 60.0],
+		[72.6, 73.35], [60.1, 73.35], [60.1, 75.45], [51.7, 75.45],
+		[51.7, 73.2], [21.5, 72.85], [21.5, 75.05], [13.2, 74.85], [13.2, 72.65],
+		[0.2, 72.45]])
+	_prism(back, _g - 0.8, _g + 22.6, ROMA_WALL.darkened(0.045), ROMA_STAGE_ROOF)
+	var fly_tower := _lrect(Rect2(27.65, 47.15, 23.7, 18.9))
+	_prism(fly_tower, _g + 22.6, _g + 29.9, ROMA_WALL.lightened(0.09), ROMA_STAGE_ROOF.darkened(0.06))
+	_roma_auditorium()
+	for ring: PackedVector2Array in [front, west, link, back]:
+		_collide(ring)
+	_roma_nowogrodzka(front)
+	_roma_side_streets(front, west, back, fly_tower)
+	for edge: Array in [[front, 10, 21.4], [west, 1, 15.6], [back, 7, 22.6]]:
+		var ring: PackedVector2Array = edge[0]
+		var i: int = edge[1]
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark")
+		var rows := [_g + 5.65, _g + 9.75, _g + 13.85]
+		if float(edge[2]) > 19.0:
+			rows.append(_g + 18.55)
+		kit_panes(_spread(0.45, width - 0.45, maxi(2, roundi(width / 3.8))), rows, 0.88, 1.47, ROMA_GLASS)
+
+
+## The rounded auditorium's zinc slopes lift to a narrower, angular roof above the seating.
+func _roma_auditorium() -> void:
+	var hall := _lpoly([[30.75, 15.5], [48.2, 15.5], [48.3, 19.5], [51.2, 21.0],
+		[53.5, 27.0], [54.95, 33.0], [55.25, 38.4], [54.4, 42.1], [51.55, 46.12],
+		[27.5, 46.12], [25.35, 42.0], [24.0, 35.6], [24.45, 29.7],
+		[26.1, 24.15], [28.5, 21.0], [30.75, 19.25]])
+	_prism(hall, _g - 0.8, _g + 16.2, ROMA_WALL.darkened(0.055), Color.TRANSPARENT)
+	# Scale the roof ring so the flank facets retain the order of the drum's wall edges.
+	var shoulder := PackedVector2Array()
+	var centre := _w(39.7, 33.25)
+	for p: Vector2 in hall:
+		shoulder.append(centre.lerp(p, 0.72))
+	_frustum(hall, _g + 16.2, shoulder, _g + 20.4, ROMA_AUDITORIUM_ROOF, ROMA_AUDITORIUM_ROOF)
+	var crest := ROMA_ZINC.darkened(0.12)
+	_hip(39.6, 33.6, 6.1, 9.6, _g + 20.4, 3.0, crest)
+	_hip(39.8, 32.1, 9.6, 4.7, _g + 20.4, 2.65, crest)
+	_collide(hall)
+
+
+## The front sash follows the wall steps. The projecting theatre bay carries the night entrance.
+func _roma_nowogrodzka(front: PackedVector2Array) -> void:
+	var segments := {
+		0: [1.2, 1, 1, 1, 1, 1, 0.92],
+		2: [1.2, 1.1, 1.2],
+		4: [1, 1, 1, 1],
+		6: [1.15, -0.35, 1.45, -0.35, 1.15],
+		8: [1, 0.88],
+	}
+	var g := _g
+	var trim := Color("#b1a494")
+	for i: int in segments:
+		var a := front[i]
+		var b := front[i + 1]
+		var width := kit_front_out(a, b, _out(front, a, b))
+		kit_night("public_dark")
+		var rhythm: Array = segments[i].duplicate()
+		rhythm.reverse()
+		var axes := kit_rhythm(0.28, width - 0.28, rhythm)
+		if i == 6:
+			var door: float = axes[1]
+			_roma_entrance(door)
+			kit_ledge(0.04, door - 1.85, g - 0.18, 1.00, ROMA_BASE, 0.09)
+			kit_ledge(door + 1.85, width - 0.04, g - 0.18, 1.00, ROMA_BASE, 0.09)
+		else:
+			kit_ledge(0.04, width - 0.04, g - 0.18, 1.00, ROMA_BASE, 0.09)
+		kit_ledge(0.05, width - 0.05, g + 17.98, 0.20, trim, 0.20)
+		kit_shade(0.06, width - 0.06, g + 17.95, 0.29, ROMA_WALL)
+		kit_shade(0.06, width - 0.06, g + 21.22, 0.21, ROMA_WALL)
+		for j in axes.size():
+			var u: float = axes[j]
+			var projection := i in [2, 6]
+			kit_casements([u], [g + 5.81, g + 9.63, g + 13.43], 2.14, 0.62, ROMA_FRAME,
+					ROMA_GLASS, Bars.THIRDS if projection else Bars.MULLION, projection,
+					trim if projection else Color.TRANSPARENT)
+			kit_casement(u, g + 18.68, 1.28, 0.47, ROMA_FRAME, ROMA_GLASS, Bars.MULLION, false)
+			if i == 6:
+				if j != 1:
+					kit_shopfront(u, g + 0.92, g + 4.06, 1.23, ROMA_FRAME,
+							ROMA_GLASS.darkened(0.12), ROMA_FRAME)
+				continue
+			if j == axes.size() - 1 and i in [0, 2, 4]:
+				kit_shopfront(u, g + 0.91, g + 4.12, 0.91, ROMA_FRAME, ROMA_GLASS, ROMA_BASE)
+			else:
+				kit_casement(u, g + 1.53, 2.45, 0.67, ROMA_FRAME, ROMA_GLASS, Bars.TEE, true)
+
+
+func _roma_entrance(u: float) -> void:
+	var g := _g
+	# Only this stone panel receives the flood code. The rest of the complex uses ordinary stone.
+	kit_face(0.044)
+	kit_flood(FLOOD_CREAM)
+	kit_wall(u - 1.79, u + 1.79, g + 0.10, g + 5.28, ROMA_WALL)
+	_flood = false
+	kit_gateway(u, g + 0.12, 3.62, 1.42, ROMA_BASE.darkened(0.16), false)
+	kit_lobby(u - 1.27, u + 1.27, 3.12, Color("#988367"), true)
+	kit_face(0.174)
+	kit_lesenes(u - 1.29, u + 1.29, g + 0.14, g + 3.13, 4, ROMA_FRAME, 0.09)
+	kit_face(0.044)
+	kit_ledge(u - 1.33, u + 1.33, g + 3.79, 0.85, ROMA_FRAME, 0.07)
+	kit_face(0.126)
+	kit_letters("RAMA", u, g + 3.90, 0.62, Color("#f1d8a8"), M_LAMP)
+	kit_face(0.044)
+	kit_crown_band(g + 20.56, g + 20.70, Color("#b7a282"), u - 1.88, u + 1.88)
+	for side: float in [-1.0, 1.0]:
+		var x := u + side * 1.57
+		kit_edge_line(Vector2(x, g + 1.02), Vector2(x, g + 4.92), Color("#d6a161"), 0.12)
+	kit_face(0.0)
+
+
+func _roma_side_streets(front: PackedVector2Array, west: PackedVector2Array, back: PackedVector2Array,
+		fly_tower: PackedVector2Array) -> void:
+	var g := _g
+	_roma_range(front, 14, [1.1, 1, 1, 1, 1.1], [2.0, 5.85, 9.72, 13.59, 18.42], 21.4)
+	_roma_range(west, 3, [1, 1, 1, 1, -0.45, 1, 1, 1, 1, 1], [2.05, 6.15, 10.25], 15.6)
+	_roma_range(back, 16, [1, 1, 1], [1.55, 5.66, 9.68, 13.70, 17.72], 22.6, Bars.NONE)
+	_roma_range(back, 12, [1, 1, 1, 1, 1, 1, 1, 1, 1], [1.55, 5.66, 9.68, 13.70, 17.72], 22.6, Bars.NONE)
+	_roma_range(back, 8, [1, 1, 1, 1], [1.55, 5.66, 9.68, 13.70, 17.72], 22.6, Bars.NONE)
+	for i in fly_tower.size():
+		var a := fly_tower[i]
+		var b := fly_tower[(i + 1) % fly_tower.size()]
+		var width := kit_front_out(a, b, _out(fly_tower, a, b))
+		kit_night("public_dark")
+		kit_ribbon(0.43, width - 0.43, g + 27.31, 1.43, 2.15, ROMA_WALL.lightened(0.09), ROMA_GLASS)
+		kit_shade(0.3, width - 0.3, g + 29.71, 0.22, ROMA_WALL)
+
+
+func _roma_range(ring: PackedVector2Array, i: int, rhythm: Array, levels: Array, eave: float,
+		bars := Bars.MULLION) -> void:
+	var a := ring[i]
+	var b := ring[(i + 1) % ring.size()]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	var g := _g
+	kit_night("public_dark")
+	var bays := kit_rhythm(0.28, width - 0.28, rhythm)
+	for row: float in levels:
+		var h := 1.33 if row > 17.0 else 1.93
+		kit_casements(bays, [g + row], h, 0.54, ROMA_FRAME, ROMA_GLASS, bars, false)
+	kit_ledge(0.05, width - 0.05, g - 0.18, 1.00, ROMA_BASE, 0.10)
+	kit_shade(0.1, width - 0.1, g + eave - 0.15, 0.24, ROMA_WALL)

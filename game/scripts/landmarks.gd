@@ -198,6 +198,15 @@ const TOWERS := [
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
 const INFO := {
+	"prima_court": ["Prima Court",
+			"Biurowiec z zielonkawym szkłem przy Nowogrodzkiej 68.",
+			"A green-glass office building at Nowogrodzka 68."],
+	"mikolaja_szelechowa": ["Kamienica Mikołaja Szelechowa",
+			"Żółta kamienica z kolumnową loggią przy Alejach Jerozolimskich 85.",
+			"A yellow tenement with a columned loggia at Aleje Jerozolimskie 85."],
+	"dom_katolicki_roma": ["Dom Katolicki Roma",
+			"Gmach teatralny z zaokrągloną widownią przy Nowogrodzkiej 49.",
+			"A theatre complex with a rounded auditorium at Nowogrodzka 49."],
 	"zaglebie_row": ["Zagłębie Kebabowe",
 			"Rząd pawilonów z zielonymi dachami przy alei Jana Pawła II.",
 			"A row of green-roofed pavilions on Aleja Jana Pawła II."],
@@ -2203,6 +2212,8 @@ func _find_sites() -> void:
 	_find_royal_route_houses()
 	_find_wola_tenements_and_home()
 	_find_telekom_sites()
+	_find_prima_and_mikolaja()
+	_find_dom_katolicki_roma()
 	var pasaz_saski := _landmark("Pasaż Saski")
 	if pasaz_saski.size() >= 3:
 		_add_site("pasaz_saski", [pasaz_saski])
@@ -2262,6 +2273,7 @@ func _find_sites() -> void:
 		sites[-1]["quiet"] = true
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_find_photo_fronts()
+	_drop_roma_west_photo_front()
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
 	_find_blocks()
 
@@ -2659,6 +2671,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_bialy_palacyk(s)
 			"rezydencja_orlowicza":
 				_build_rezydencja_orlowicza(s)
+			"prima_court":
+				_build_prima_court(s)
+			"mikolaja_szelechowa":
+				_build_mikolaja_szelechowa(s)
+			"dom_katolicki_roma":
+				_build_dom_katolicki_roma(s)
 			"urzad_telekom":
 				_build_urzad_telekom(s)
 			"cst":

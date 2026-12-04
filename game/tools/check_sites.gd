@@ -28,6 +28,7 @@ const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
 		"bazar_polna": 640, "polna_corner": 2850,
+		"prima_court": 1375, "mikolaja_szelechowa": 2175, "dom_katolicki_roma": 2650,
 		"zaglebie_row": 850, "nowolipie17b": 2250,
 		"ethos": 3000,
 		"nautilus": 2500,
@@ -894,7 +895,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("%s: does not replace its shell or run at %s" % [key, at])
 	# The school and slab at Boduen, the rear and west blocks at Rostkowski, and Krongold's adjoining runs.
 	var row67_neighbours := {Vector2(-2058.0, 1123.07): "boduen", Vector2(-2162.54, 1035.25): "boduen",
-			Vector2(-1839.96, 865.66): "rostkowski", Vector2(-1789.33, 908.41): "rostkowski",
+			Vector2(-1839.96, 865.66): "rostkowski",
 			Vector2(-1789.94, 849.54): "rostkowski", Vector2(-1968.72, 565.03): "krongold",
 			Vector2(-2020.53, 604.94): "krongold", Vector2(-1976.98, 583.17): "krongold"}
 	for at: Vector2 in row67_neighbours:
@@ -902,6 +903,29 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("%s: the neighbouring run at %s would be dropped" % [row67_neighbours[at], at])
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_1899148", "pf_b12783"]):
 		problems.append("row 67: the replaced Krongold street block or Rostkowski photo front is still registered")
+	# Row 88 owns the Prima Court run, the tenement shell and all four Roma runs.
+	var row88_runs := {
+		"prima_court": [Vector2(-1789.33, 908.41), Vector2(-1793.3, 905.4)],
+		"mikolaja_szelechowa": [Vector2(-1591.5, 768.2)],
+		"dom_katolicki_roma": [Vector2(-1116.32, 715.65), Vector2(-1121.79, 749.4),
+				Vector2(-1098.71, 733.07), Vector2(-1091.87, 763.25)],
+	}
+	for owner: String in row88_runs:
+		for at: Vector2 in row88_runs[owner]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != owner:
+				problems.append("row 88: %s does not replace its shell or run at %s" % [owner, at])
+	# The adjacent garage roofs, parties at No. 85 and parish ranges keep their map geometry.
+	for at: Vector2 in [Vector2(-1777.21, 886.31), Vector2(-1770.01, 877.41),
+			Vector2(-1756.06, 932.40), Vector2(-1776.58, 941.05), Vector2(-1588.9, 785.9),
+			Vector2(-1620.08, 780.27), Vector2(-1558.70, 770.21), Vector2(-1154.13, 765.13),
+			Vector2(-1166.68, 738.5)]:
+		if marks.replaces(at):
+			problems.append("row 88: neighbouring run or shell %s would be dropped" % at)
+	if _host_at(marks, Vector2(-1126.47, 670.57), {}).get("key") == "dom_katolicki_roma":
+		problems.append("row 88: Roma claims the former Bank Rolny across Nowogrodzka")
+	if marks.sites.any(func(s: Dictionary) -> bool:
+			return s["key"] in ["blk_118254319", "pf_lod4810", "pf_lod4811", "pf_b12625"]):
+		problems.append("row 88: a superseded Roma or Jerozolimskie front is still registered")
 	# Row 62 owns the two CST runs, the bridge, and the Telegraph Office's
 	# courtyard-centred main run, south range and low service wing.
 	var row62_parts := {
@@ -1526,6 +1550,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_karskich(s)
 		"lindelfelda":
 			marks._build_lindelfelda(s)
+		"prima_court", "mikolaja_szelechowa", "dom_katolicki_roma":
+			marks.build(rec, Rect2(), key)
 		"radisson_coll":
 			marks._build_radisson_coll(s)
 		"atelier":

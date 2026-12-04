@@ -311,6 +311,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"118254319",  # Dom Katolicki Roma: rebuilt whole in srodmiescie.gd.
 	"30620658",  # Pod Gryfami: the named whole-building mass owns this roof and corner.
 	"28894937",  # Królewska 27: the ministry replaces its street block
 	"13743480",  # Ministerstwo Aktywów Państwowych: whole model with an open court

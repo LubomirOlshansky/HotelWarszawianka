@@ -34,6 +34,7 @@ const Neon := preload("res://scripts/neon_signs.gd")
 const BUDGET := {
 	"bazar_polna": 640,
 	"polna_corner": 2850,
+		"prima_court": 1375, "mikolaja_szelechowa": 2175, "dom_katolicki_roma": 2650,
 	"zaglebie_row": 850,
 	"nowolipie17b": 2250,
 	"bruhl_dig": 3000,  # 2026-12-03: the June 2026 archaeology of Pałac Brühla (Codex, measured 2995)
