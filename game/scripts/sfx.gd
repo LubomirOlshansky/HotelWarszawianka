@@ -55,6 +55,9 @@ const DUCKS := {
 	"rave_voice": ["radio", -10.0, 0.0, 0.0],
 	# THE TAPCZAN's room (tapczan.gd): the station a quiet bed under the pub's talk, as if from its speakers.
 	"pub": ["radio", -18.0, 0.6, 1.5],
+	# Floor 45's office-chair race (chair_match.gd, chair-race.md 13.2 F): the pub's values, the station a
+	# bed under the kicks, the crowd and the lift's ding.
+	"chairs": ["radio", -18.0, 0.6, 1.5],
 }
 ## Loops: name, bus, level (dB) at full.
 const LOOPS := {

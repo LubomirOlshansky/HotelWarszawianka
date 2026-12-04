@@ -1,7 +1,8 @@
 extends SceneTree
 ## TD-31: walk the lane graph and structure widths on both city paths from the map index.
 ## FALL: the carried driving height drops more than 1 m between adjacent lane samples.
-## HIDDEN: the height carried without STRIP drops over 1 m while driving height does not.
+## HIDDEN: the raw level (`_drive_level`) carried drops over 1 m while driving height does not: a
+## per-read fallback hiding a gap (STRIP did, until TD-31 PR 3 made the gaps seams); 0 since.
 ## GRADE: the driving grade exceeds 12% over 4 m, outside 12 m of deck ends and portals.
 ## HOLE: drawn and sampled level-zero ground differ by over 0.10 m outside tunnel corridors.
 ## LEVEL: the traffic surface and driving height differ by over 0.5 m at the lane point.
@@ -50,12 +51,15 @@ const PROBE_KINDS := ["FALL", "HIDDEN", "CROSS"]
 const PORTAL_PROBE := "W-Z tunnel hole by Plac Zamkowy"
 ## Name, exact map point, along-road heading, and seed height on the intended surface.
 const PROBES := [
-	# PT-41 in map_builder.gd's FILL_SEAM comment and check_stuck_spots.gd's approach replay.
+	# PT-41 (once map_builder.gd's FILL_SEAM, a seam since TD-31 PR 3) and check_stuck_spots.gd's replay.
 	["PT-41 Poniatowski approach slit", Vector2(937.5, -135.9), Vector2(0.9487, -0.3162), -4.48],
+	# TD-31 PR 3's review (Astra): the road's and the tram's approaches 9 m west of PT-41, 1.75 m over
+	# the ground between them (under the seams' first drop rule of 2 m).
+	["Poniatowski approach road-to-tram slit", Vector2(927.633, -132.729), Vector2(0.9487, -0.3162), -4.63],
 	# 7cab93e4 added both west-end strip coordinates and heights to check_stuck_spots.gd SEAMS.
 	["Poniatowski west deck-to-approach strip", Vector2(850.5, -107.0), Vector2(0.9487, -0.3162), -4.73],
 	["Poniatowski west road-to-tram strip", Vector2(843.0, -112.5), Vector2(0.9487, -0.3162), -4.69],
-	# f8ba22d3 / DECK_JOINT_SLACK. Both shared road-piece endpoints in index.json deck group 2.
+	# f8ba22d3 (once DECK_JOINT_SLACK, a seam since TD-31 PR 3). Shared road-piece ends in deck group 2.
 	["Świętokrzyski pylon joint north carriageway", Vector2(876.0, -1002.7), Vector2(0.814, -0.581), -11.53],
 	["Świętokrzyski pylon joint south carriageway", Vector2(875.1, -990.5), Vector2(0.827, -0.562), -11.25],
 	# #1019 / 1220267e. Midpoint of the inner apron under the lid at frame (-681.5, -1406.1).

@@ -64,11 +64,9 @@ const WORDS := ["warmup", "quali", "final", "start", "to_final", "rematch", "aga
 		"quest_name", "in", "not_today", "tail", "blurb"]
 
 
-## The wallet with what the event reads beyond fakes.gd's: the jobs (the gate), the paints and the intro.
+## The wallet with what the event reads beyond fakes.gd's (which has the jobs and the intro): the paints.
 class EventWallet extends Fakes.Wallet:
-	var jobs := {}
 	var paints := {}
-	var intro := {}
 
 
 ## A thumb that never touches the screen (the parking test, T4b).

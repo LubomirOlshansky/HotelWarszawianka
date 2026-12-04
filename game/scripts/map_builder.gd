@@ -224,9 +224,9 @@ var _uv2 := Vector2.ZERO
 ## box (bounds, for quick rejection).
 @export_storage var _decks: Array[Dictionary] = []
 ## Loop 3d-1: per deck piece, 1 if its start meets another piece's end of the same deck, 2 its
-## end (a joint: _decks_at lets a point DECK_JOINT_SLACK past it count); made with the cells.
-var _deck_joints := PackedByteArray()
-const DECK_JOINT_SLACK := 1.5
+## end (a joint: no ramp foot there; the outside of its bend is a seam, `_make_seams`); made with
+## the cells.
+@export_storage var _deck_joints := PackedByteArray()
 ## Loop 3a (R1): the approaches of the bridges (tools/bake_roads.py `fills`: abutments,
 ## embankments, the ways onto a bridge where the 10 m terrain grid blurs the abutment into a
 ## slope): pieces like the decks' (pts, cum, h, l, r) that correct the ground under their
@@ -330,6 +330,7 @@ var _shared := {}
 func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial) -> Dictionary:
 	_out = self
 	_setup(JSON.parse_string(FileAccess.get_file_as_string(path)), building_mat, flat_mat)
+	_freeze_heights()
 	_soft_cars = PackedFloat64Array()
 	_soft_guard = PackedFloat64Array()
 	# v0.8: the landmarks replace whatever LoD2 or OpenStreetMap lump stood in their place.
@@ -370,6 +371,7 @@ func setup_streamed(index: Dictionary, building_mat: ShaderMaterial, flat_mat: S
 	_pick.resize(_roof_nx * _roof_nz * 2)
 	_pick.fill(0)
 	_index_decks()
+	_freeze_heights()
 	_ground_normals()
 	_global_shore = _find_shore_lines()
 	_index_raised()
@@ -384,23 +386,306 @@ func setup_streamed(index: Dictionary, building_mat: ShaderMaterial, flat_mat: S
 		add_child(works)
 
 
-## The prebuilt city (map/index.res) keeps the height grid, the decks, fills, aprons and tunnels
-## (@export_storage), but not what `_setup` makes from the index for `terrain_height` beside them:
-## the sunken places' floors (Patelnia, the Rotunda stair, the underpasses, Złote Tarasy's plaza),
-## the railway cutting west of Centralna, the rail yard (its island platforms' bases and the
-## people's lifts on them, `footway_lift`) and the decks over the cut. Without them the phone's
-## ground stood up to 7 m off the drawn one in 685 of 240,464 samples every 10 m (2026-11-15).
-## SectorStreamer makes them again on the prebuilt map once it has its data.
-func restore_heights() -> void:
-	_load_sunken()
-	if _rail_state.is_empty():
-		_load_cut()  # an index baked before _rail_state was saved
-	else:
-		_cut = RailCut.new()
-		_cut.restore(_rail_state.get("cut", {}))
-		_yard = RailYard.new()
-		_yard.restore(_rail_state.get("yard", {}))
-	_index_cut_decks()
+## TD-31 PR 3 (docs/design/heights.md 4.3, 4.5): the seams. The bake lays a bridge's road, tram and
+## footway as separate pieces (decks, and fills on the approaches) with open strips between them, up
+## to ~4.5 m, and end to end where a deck hands over to its approach or the next piece; the drawn deck
+## runs whole across them, but the heights did not, and the car fell through (7cab93e4: 1,848 points
+## at 0.5 m on the viaducts; PT-41's 15 cm slit; Most Świętokrzyski's joint). Until now `drive_height`
+## searched for the far side on every read (STRIP, FILL_SEAM, DECK_JOINT_SLACK: deleted). Here every such strip
+## is found once at setup (`_seam_from`: a level within SEAM_STEP of the edge's lies at most
+## SEAM_REACH out, and from a side the ground between is more than SEAM_DROP under it) and kept as a
+## quad of heights: height only, never drawn and never a collider, read by `_drive_level` beside the
+## decks, and saved in the prebuilt index (docs/design/heights.md 4.6).
+const SEAM_REACH := 4.5
+const SEAM_STEP := 1.2
+## A side's seam needs the ground right past it more than this under it (the walk's FALL is 1 m;
+## Most Poniatowskiego's approaches leave slits over 1.1 and 1.75 m drops that FILL_SEAM held), and
+## its far level at least half this over that ground.
+const SEAM_DROP := 0.5
+## Edge samples this far apart along a piece; each seam quad is this wide along the edge (+ overlap).
+const SEAM_ALONG := 1.0
+const SEAM_OVERLAP := 0.15
+const SEAM_CELL := 4.0
+## The march out from an edge: fine first (PT-41's slit is 0.15 m; deck 14 at Andersa hands over to
+## its approach's fill across a 1 cm crack), then 0.25 m.
+const SEAM_OUT: Array[float] = [0.002, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5,
+		2.75, 3.0, 3.25, 3.5, 3.75, 4.0, 4.25, 4.5]
+## 12 floats a seam: four corners (x, z, h), the first two on the edge it starts from.
+@export_storage var _seams := PackedFloat32Array()
+@export_storage var _seam_cells := {}
+
+
+func _make_seams() -> void:
+	_seams = PackedFloat32Array()
+	_seam_cells = {}
+	_seam_pieces.clear()
+	_seam_fill_of = PackedInt32Array()
+	for d: Dictionary in _decks:
+		_seam_pieces.append(d)
+		_seam_fill_of.append(-1)
+	for fi in _fills.size():
+		if not bool(_fills[fi]["s"]):
+			_seam_pieces.append(_fills[fi])  # an approach: it raises the ground to its profile (PT-41's slits)
+			_seam_fill_of.append(fi)
+	# Every piece on its own worker (the readers only read: every other store is frozen by now), each
+	# into its own list, joined in piece order: the same seams on any number of cores.
+	_seam_out.clear()
+	_seam_out.resize(_seam_pieces.size())
+	var task := WorkerThreadPool.add_group_task(_seam_piece, _seam_pieces.size(), -1, true, "TD-31 seams")
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	for quads: PackedFloat32Array in _seam_out:
+		for o in range(0, quads.size(), 12):
+			_add_seam([Vector2(quads[o], quads[o + 1]), Vector2(quads[o + 3], quads[o + 4]),
+					Vector2(quads[o + 6], quads[o + 7]), Vector2(quads[o + 9], quads[o + 10])],
+					[quads[o + 2], quads[o + 5], quads[o + 8], quads[o + 11]])
+	_seam_pieces.clear()
+	_seam_out.clear()
+
+
+var _seam_pieces: Array[Dictionary] = []
+var _seam_fill_of := PackedInt32Array()
+var _seam_out: Array[PackedFloat32Array] = []
+
+
+## The seams out of piece pi's sides and ends (a worker task: writes only _seam_out[pi]).
+func _seam_piece(pi: int) -> void:
+	var d: Dictionary = _seam_pieces[pi]
+	var pts: PackedVector2Array = d["pts"]
+	var hs: PackedFloat32Array = d["h"]
+	var quads := PackedFloat32Array()
+	if hs.size() != pts.size() or pts.size() < 2:
+		return
+	var self_deck := pi if pi < _decks.size() else -1
+	var cand: Array[Dictionary] = []
+	var cand_k := PackedInt32Array()
+	var l := float(d["l"])
+	var r := float(d["r"])
+	for k in pts.size() - 1:
+		var a := pts[k]
+		var ab := pts[k + 1] - a
+		var seg := ab.length()
+		if seg < 0.01:
+			continue
+		var t := ab / seg
+		var n := Vector2(-t.y, t.x)  # the "r" side (lat > 0, as _decks_at measures it)
+		_seam_gather(a, pts[k + 1], maxf(l, r), self_deck, _seam_fill_of[pi], cand, cand_k)
+		var steps := maxi(1, ceili(seg / SEAM_ALONG))
+		for i in steps + 1 if not cand.is_empty() else 0:
+			var u := float(i) / steps
+			var c := a + ab * u
+			var h := lerpf(hs[k], hs[k + 1], u)
+			_seam_from(c + n * r, n, t, h, cand, cand_k, quads)
+			_seam_from(c - n * l, -n, t, h, cand, cand_k, quads)
+		# The ends: across the piece's width, out along its line (a hand-over to the next piece or
+		# its approach, and the outside of a bend between two pieces).
+		for end in 2:
+			if (end == 0 and k != 0) or (end == 1 and k != pts.size() - 2):
+				continue
+			var e := a if end == 0 else pts[k + 1]
+			var he := hs[k] if end == 0 else hs[k + 1]
+			var out := -t if end == 0 else t
+			var across := maxi(1, ceili((l + r) / SEAM_ALONG))  # evenly, both corners included
+			for i in across + 1:
+				_seam_from(e + n * lerpf(-l, r, float(i) / across), out, n, he, cand, cand_k, quads, true)
+	_seam_out[pi] = quads
+
+
+## The other pieces' segments near the stretch a..b (from the deck and approach cells within its
+## widest half width + SEAM_REACH), gathered once a stretch into cand / cand_k (piece, segment).
+func _seam_gather(a: Vector2, b: Vector2, half: float, self_deck: int, self_fill: int,
+		cand: Array[Dictionary], cand_k: PackedInt32Array) -> void:
+	cand.clear()
+	cand_k.clear()
+	var pad := half + SEAM_REACH + 1.0
+	var lo := a.min(b) - Vector2(pad, pad)
+	var hi := a.max(b) + Vector2(pad, pad)
+	var seen := {}
+	for cz in range(floori(lo.y / DECK_CELL), floori(hi.y / DECK_CELL) + 1):
+		for cx in range(floori(lo.x / DECK_CELL), floori(hi.x / DECK_CELL) + 1):
+			for code: int in _deck_any.get(Vector2i(cx, cz), PackedInt32Array()):
+				if code >> 12 != self_deck and not seen.has(code):
+					seen[code] = true
+					cand.append(_decks[code >> 12])
+					cand_k.append(code & 4095)
+	for cz in range(floori(lo.y / FILL_CELL), floori(hi.y / FILL_CELL) + 1):
+		for cx in range(floori(lo.x / FILL_CELL), floori(hi.x / FILL_CELL) + 1):
+			for code: int in _fill_cells.get((cx + 1024) * 4096 + cz + 1024, PackedInt32Array()):
+				var key := code | (1 << 30)
+				if code >> 12 != self_fill and not seen.has(key) and not bool(_fills[code >> 12]["s"]):
+					seen[key] = true
+					cand.append(_fills[code >> 12])
+					cand_k.append(code & 4095)
+
+
+## One seam out from edge point `e` (height h) along `out`, `along` the edge's direction: when the
+## level just past the edge drops more than SEAM_DROP and a level within SEAM_STEP of h lies at most
+## SEAM_REACH out, a quad from the edge to it (12 floats onto quads). A side looks only where another
+## piece near its level lies within reach (`_seam_near`: most sides face open air). An end always
+## looks and always joins the first level within SEAM_STEP, even one that seems to meet it: an end
+## hands over to the next piece or to ground raised to its level, and the two can leave a crack
+## finer than any probe (deck 14 at Andersa: 2 mm between the deck's end and its approach's fill,
+## where the car read the ground 3 m down).
+func _seam_from(e: Vector2, out: Vector2, along: Vector2, h: float, cand: Array[Dictionary],
+		cand_k: PackedInt32Array, quads: PackedFloat32Array, end := false) -> void:
+	if not end:
+		var near := INF
+		var band := SEAM_STEP + SEAM_DROP
+		for i in cand.size():
+			near = minf(near, _seam_near(cand[i], cand_k[i], e, out, h, band))
+		if near > SEAM_REACH:
+			return  # no other piece near this level within reach: open air or a level far off
+	# From a side, the far level must stand clear of the strip's floor (else it is the floor).
+	var floor_up := -INF
+	if not end:
+		var first := _seam_level(e + out * SEAM_OUT[0], h)
+		if first >= h - SEAM_DROP:
+			return  # no drop past the side: the next piece overlaps, or the ground meets it
+		floor_up = first + SEAM_DROP * 0.5
+	for t: float in SEAM_OUT:
+		var q := e + out * t
+		var lv := _seam_level(q, h)
+		if absf(lv - h) <= SEAM_STEP and lv >= floor_up:
+			var w := along * (SEAM_ALONG * 0.5 + SEAM_OVERLAP)
+			var back := -out * SEAM_OVERLAP  # a little into both pieces: no sliver at either edge
+			var f := q + out * SEAM_OVERLAP
+			var corners: Array[Vector2] = [e - w + back, e + w + back, f + w, f - w]
+			for i in 4:
+				quads.append(corners[i].x)
+				quads.append(corners[i].y)
+				quads.append(h if i < 2 else lv)  # the first two on the edge it starts from
+			return
+
+
+## How far segment k of piece d's corridor side is from e (its line less its wider half width, at
+## least 0), INF when its heights are not within `band` of h or it lies behind e (not out along `out`).
+static func _seam_near(d: Dictionary, k: int, e: Vector2, out: Vector2, h: float, band: float) -> float:
+	var hs: PackedFloat32Array = d["h"]
+	var pts: PackedVector2Array = d["pts"]
+	if k + 1 >= hs.size() or k + 1 >= pts.size():
+		return INF
+	if minf(hs[k], hs[k + 1]) - band > h or h > maxf(hs[k], hs[k + 1]) + band:
+		return INF
+	var c := Geometry2D.get_closest_point_to_segment(e, pts[k], pts[k + 1])
+	var w := maxf(float(d["l"]), float(d["r"]))
+	if (c - e).dot(out) < -w:
+		return INF  # behind the edge: the piece's other side, or a parallel piece beyond it
+	return maxf(0.0, c.distance_to(e) - w)
+
+
+## The level a car at height h would drive at q before any seam (the decks, the ground with its
+## approaches, a tunnel's floor): `_drive_level` without the kerbs (islands and medians are indexed
+## after the seams on a fresh setup and before them on a stale index's rebuild: the seams must not
+## depend on which).
+func _seam_level(q: Vector2, h: float) -> float:
+	return _drive_level(q.x, q.y, h, false)
+
+
+func _add_seam(c: Array, hs: Array) -> void:
+	var id := _seams.size() / 12
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for i in 4:
+		var p: Vector2 = c[i]
+		_seams.append(p.x)
+		_seams.append(p.y)
+		_seams.append(float(hs[i]))
+		lo = lo.min(p)
+		hi = hi.max(p)
+	for cz in range(floori(lo.y / SEAM_CELL), floori(hi.y / SEAM_CELL) + 1):
+		for cx in range(floori(lo.x / SEAM_CELL), floori(hi.x / SEAM_CELL) + 1):
+			var key := Vector2i(cx, cz)
+			var list: PackedInt32Array = _seam_cells.get(key, PackedInt32Array())
+			list.append(id)
+			_seam_cells[key] = list
+
+
+## The highest seam at (x, z) no higher than `reach`, or -INF: the quad's two triangles, its height
+## across them.
+func _seam_at(x: float, z: float, reach: float) -> float:
+	if _seam_cells.is_empty():
+		return -INF
+	var best := -INF
+	var p := Vector2(x, z)
+	for id: int in _seam_cells.get(Vector2i(floori(x / SEAM_CELL), floori(z / SEAM_CELL)), PackedInt32Array()):
+		var o := id * 12
+		var c0 := Vector2(_seams[o], _seams[o + 1])
+		var c1 := Vector2(_seams[o + 3], _seams[o + 4])
+		var c2 := Vector2(_seams[o + 6], _seams[o + 7])
+		var c3 := Vector2(_seams[o + 9], _seams[o + 10])
+		var h := _tri_height(p, c0, c1, c2, _seams[o + 2], _seams[o + 5], _seams[o + 8])
+		if is_nan(h):
+			h = _tri_height(p, c0, c2, c3, _seams[o + 2], _seams[o + 8], _seams[o + 11])
+		if not is_nan(h) and h <= reach and h > best:
+			best = h
+	return best
+
+
+## The height at p of the triangle (a, b, c) with heights (ha, hb, hc), NAN outside it.
+static func _tri_height(p: Vector2, a: Vector2, b: Vector2, c: Vector2, ha: float, hb: float, hc: float) -> float:
+	var v0 := b - a
+	var v1 := c - a
+	var v2 := p - a
+	var den := v0.x * v1.y - v1.x * v0.y
+	if absf(den) < 0.000001:
+		return NAN
+	var wb := (v2.x * v1.y - v1.x * v2.y) / den
+	var wc := (v0.x * v2.y - v2.x * v0.y) / den
+	if wb < -0.0001 or wc < -0.0001 or wb + wc > 1.0001:
+		return NAN
+	return ha + (hb - ha) * wb + (hc - ha) * wc
+
+
+## TD-31 (docs/design/heights.md 4.2): every height store is made here, at setup, never on first use
+## by a reader, and saved in the prebuilt index (@export_storage): the deck cells, joints and feet,
+## the sunken floors, the decks over the railway cutting, the drawn ground's fine cells and the
+## University Library's garden ring. A reader then only reads, on any thread (the NaN car, #880),
+## and the phone loads exactly what the bake made (#824: 685 samples differed when four of these
+## were made again on the phone). check_walk's PATHS and bake_city's _same_heights hold it.
+func _freeze_heights() -> void:
+	if _deck_feet.size() != _decks.size():
+		_index_deck_feet()
+	_fine_index()
+	_library_lookup()
+	if not _plat_ready:
+		_index_platforms()
+	# Last: the seams read the levels through `_drive_level`, every store above frozen first.
+	if _seam_cells.is_empty():
+		var t0 := Time.get_ticks_msec()
+		_make_seams()
+		print("map: %d seams between level pieces in %d ms (TD-31)" % [_seams.size() / 12, Time.get_ticks_msec() - t0])
+	heights_version = HEIGHTS_VERSION
+
+
+## TD-31: the version of the saved height stores. A prebuilt index made before them (or with another
+## set) is stale: hydrate_heights says so and makes them again, so a stale index on a dev machine
+## still drives; the bake and check_map_data's stamps keep the shipped one current.
+const HEIGHTS_VERSION := 2
+@export_storage var heights_version := 0
+
+
+## The prebuilt city: the cut's and the yard's objects from their saved state (RailCut and RailYard
+## are not resources; `_rail_state` holds all they know). Nothing is sampled or made again here.
+func hydrate_heights() -> void:
+	if heights_version != HEIGHTS_VERSION or _rail_state.is_empty():
+		# WORKAROUND(arch): a stale index (baked before TD-31's saved stores) is made again, loudly; see TD-31.
+		push_error("map: the prebuilt index's heights are version %d, not %d (baked before TD-31 PR 2): run tools/setup_map.sh" % [
+				heights_version, HEIGHTS_VERSION])
+		_load_sunken()
+		if _rail_state.is_empty():
+			_load_cut()
+		else:
+			_hydrate_rail()
+		_index_cut_decks()
+		_freeze_heights()
+		return
+	_hydrate_rail()
+
+
+func _hydrate_rail() -> void:
+	_cut = RailCut.new()
+	_cut.restore(_rail_state.get("cut", {}))
+	_yard = RailYard.new()
+	_yard.restore(_rail_state.get("yard", {}))
 
 
 ## Loop 3c: each sector's lowest ground (- 20 m: tunnels, the river bed) and its highest roof
@@ -654,6 +939,9 @@ func _build_parts(marks, roofs_only: bool) -> void:
 				var glows: Array[Color] = []
 				_place_mdm_candelabras(heads, glows)
 				_build_lamp_halos(heads, glows)
+				_build_landmark_signs(marks)
+			# The lit turntable and facade sheets need the same sign batch as the city view.
+			elif building_material.get_shader_parameter("look") == null:
 				_build_landmark_signs(marks)
 		return
 	if not roofs_only:
@@ -1073,7 +1361,7 @@ func _set_floodlit(material: Material) -> void:
 
 func terrain_height(x: float, z: float) -> float:
 	var h := _fill_height(x, z)
-	if _apron_cells.is_empty():
+	if _apron_cells.is_empty() or not is_nan(_slot_floor(x, z)):
 		return h
 	# Loop 3b: an apron where a structure's end meets the ground: under its last APRON_IN metres
 	# the ground is held under the end's height, then it blends from that height (flat across,
@@ -1099,7 +1387,7 @@ func terrain_height(x: float, z: float) -> float:
 ## rises over the ground; a bank or its shoulder replaces the grid unless an approach raised it.
 func _fill_height(x: float, z: float) -> float:
 	var h := _fill_height_base(x, z)
-	if not _cut.box.has_point(Vector2(x, z)):
+	if not _cut.has(Vector2(x, z)):
 		return h
 	# Under an island platform (rail_yard.gd) the ground is the tracks' bed: the 10 m grid keeps
 	# the old platforms as a blurred 0.5-0.8 m rise, which the new slab sits on, not in.
@@ -1108,6 +1396,13 @@ func _fill_height(x: float, z: float) -> float:
 		return minf(h, yb)
 	# A bridge over the cut lands on its rims: no bank cut into the ground at a deck's end (the
 	# apron's corridor, from 3 m under the deck on), or the car drops off it (check_drive).
+	# On the floor of a slot whose floor is known (rail_cut.gd FLOORS: the WKD's by Varso) the cut
+	# wins over the approaches of the decks across it: its two service bridges are 8 m decks whose
+	# approaches the bake starts at their middle, so they filled the slot under them (F 2026-12-03).
+	# Behind the slot's walls the approaches keep the deck ends' ground as anywhere else.
+	var fl := _slot_floor(x, z)
+	if not is_nan(fl):
+		return fl
 	if _near_apron(x, z):
 		return h
 	# Over a tunnel (Trains.TUNNELS) the ground is solid: the cutting ends at the mouth, and a
@@ -1138,6 +1433,18 @@ func _fill_height(x: float, z: float) -> float:
 	return c.x
 
 
+## The cut's height where (x, z) lies on the floor or behind the wall of a slot whose floor is known
+## (rail_cut.gd FLOORS), else NAN: there the cut wins over the decks' approaches (`_fill_height`).
+func _slot_floor(x: float, z: float) -> float:
+	var p := Vector2(x, z)
+	if not _cut.has(p) or not RailCut.has_known_floor(p) or _over_tunnel(x, z):
+		return NAN
+	var c: Vector3 = _cut.at(x, z, _grid_height(x, z))
+	# The floor and the walls' foot (kind 2 behind a wall's face): the service bridges' approach
+	# fills poked out of the wall faces as tan shards (F's shot, 2026-12-03).
+	return c.x if c.y >= 0.5 and c.y < 2.5 else NAN
+
+
 ## Whether (x, z) lies in one of Trains.TUNNELS (the rails are cut there, `trim_rails`).
 func _over_tunnel(x: float, z: float) -> bool:
 	var p := Vector2(x, z)
@@ -1157,6 +1464,31 @@ func _over_tunnel(x: float, z: float) -> bool:
 		if not near:
 			return true
 	return false
+
+
+## Whether a mapped fence or wall stands down in the railway cutting (rail_cut.gd): most of its
+## points and midpoints on the cutting's floor or walls, 2 m or more under the grid. OSM draws the
+## WKD slot's fences by Varso on its edges, 7.5 m apart, inside the floor the tracks need: they
+## stood on the floor between the trains (F 2026-12-03). The cutting draws its own walls, parapets
+## and fences (`_build_cutting`), so these are left out (city_barriers.gd build_barriers).
+func in_cutting(flat: Array) -> bool:
+	if _cut.tracks.is_empty() or flat.size() < 4:
+		return false
+	var pts := _pts(flat)
+	var probes := PackedVector2Array()
+	for i in pts.size():
+		probes.append(pts[i])
+		if i + 1 < pts.size():
+			probes.append((pts[i] + pts[i + 1]) * 0.5)
+	var down := 0
+	for q in probes:
+		if not _cut.has(q):
+			continue
+		var g := _grid_height(q.x, q.y)
+		var c: Vector3 = _cut.at(q.x, q.y, g)
+		if c.y >= 0.5 and c.y < 2.5 and c.x < g - 2.0:
+			down += 1
+	return down * 2 > probes.size()
 
 
 ## How far into a tunnel's polygon the cutting still shapes the ground (the mouth is 3.5 m deep,
@@ -1182,16 +1514,15 @@ static func _make_tunnel_polys() -> Array:
 
 
 ## Deck segments over the cut box by 16 m cell (_index_cut_decks, after the decks load).
-var _cut_deck_cells := {}
+@export_storage var _cut_deck_cells := {}
 const CUT_DECK_REACH := 7.0
 
 
 func _index_cut_decks() -> void:
 	_cut_deck_cells.clear()
 	_cut_landings.clear()
-	var box: Rect2 = _cut.box.grow(20.0)
 	for d: Dictionary in _decks:
-		if not box.intersects(d["box"]):
+		if not _cut.touches((d["box"] as Rect2).grow(20.0)):
 			continue
 		var pts: PackedVector2Array = d["pts"]
 		var w := maxf(float(d["l"]), float(d["r"])) + CUT_DECK_REACH
@@ -1213,7 +1544,7 @@ func _index_cut_decks() -> void:
 
 ## Where a deck over the cut box lands on the ground (an end within 2 m of the grid): the ground
 ## round it keeps its height, cut or not (the car rolls off the deck there).
-var _cut_landings := PackedVector3Array()
+@export_storage var _cut_landings := PackedVector3Array()
 
 
 ## 0 within a landing's ring, rising to 1 over LANDING_BLEND past it.
@@ -1254,18 +1585,6 @@ func _near_apron(x: float, z: float) -> bool:
 	return false
 
 
-## PT-41 (Autopilot, 2026-11-07): Most Poniatowskiego's west approach is two pieces side by side,
-## the road's and the tram's, whose corridors leave a sliver of the grid open between them (15 cm
-## at the deck's foot, at 937.5, -135.9): a car crossing it read the boulevard 7 m below for a
-## tick. A point that no approach holds but that lies within FILL_SEAM of the sides of two
-## different ones, at levels within FILL_SEAM_STEP of each other, takes the lower one's level (a
-## lone approach's edge, or a slot between two levels, is unchanged). Across the map ~15 places
-## had such a sliver over a drop of more than a metre (Most Gdański's and the Trasa
-## Łazienkowska's approaches among them); tools/check_roads.py mirrors it.
-const FILL_SEAM := 0.4
-const FILL_SEAM_STEP := 1.0
-
-
 func _fill_height_base(x: float, z: float) -> float:
 	return _fill_base(x, z, false)
 
@@ -1303,13 +1622,6 @@ func _fill_base(x: float, z: float, hit: bool) -> float:
 	var p := Vector2(x, z)
 	var set_h := NAN
 	var set_d := INF
-	# PT-41: whether any approach holds the point, and the first two just outside whose sides it
-	# lies (FILL_SEAM) with their levels there (no dictionary: this runs for every height read).
-	var held := false
-	var seam_a := -1
-	var seam_b := -1
-	var seam_ha := -INF
-	var seam_hb := -INF
 	for code in codes:
 		var d: Dictionary = _fills[code >> 12]
 		var k := code & 4095
@@ -1332,6 +1644,20 @@ func _fill_base(x: float, z: float, hit: bool) -> float:
 				set_h = hs[k + 1]
 				set_d = db
 		var u := (p - a).dot(ab) / l2
+		if not is_set and ((u < 0.0 and k > 0) or (u > 1.0 and k < pts.size() - 2)):
+			# TD-31: an approach's corridor has round joins too. Past one segment's end and before
+			# the next one's start, on the outside of a bend, lies a wedge neither segment holds:
+			# Most Poniatowskiego's west approach bends there and the car fell 1.3 m into it
+			# (926.8, -130.2, a fall since the walk check's first run). Within the narrower half
+			# width of the bend's vertex it is the vertex's level, where that stands more than
+			# SEAM_DROP over the ground (an embankment; a fill a few cm over the grid keeps its
+			# wedge, as the drawn ground under it does).
+			var vi := k if u < 0.0 else k + 1
+			var pv := p - pts[vi]
+			if hs[vi] > h + SEAM_DROP and pv.length() <= minf(float(d["l"]), float(d["r"])) \
+					and pv.dot(pts[vi] - pts[vi - 1]) > 0.0 and pv.dot(pts[vi + 1] - pts[vi]) < 0.0:
+				h = hs[vi]  # past the segment in and before the segment out: the wedge itself
+			continue
 		if (u < 0.0 and k > 0) or (u > 1.0 and k < pts.size() - 2) or u < -0.05 or u > 1.05:
 			continue
 		var t := clampf(u, 0.0, 1.0)
@@ -1344,19 +1670,6 @@ func _fill_base(x: float, z: float, hit: bool) -> float:
 					set_d = absf(lat)
 			else:
 				h = maxf(h, v)
-				held = true
-		elif not is_set and lat >= -float(d["l"]) - FILL_SEAM and lat <= float(d["r"]) + FILL_SEAM:
-			var i := code >> 12
-			var v := lerpf(hs[k], hs[k + 1], t)
-			if seam_a < 0 or seam_a == i:
-				seam_a = i
-				seam_ha = maxf(seam_ha, v)
-			elif seam_b < 0 or seam_b == i:
-				seam_b = i
-				seam_hb = maxf(seam_hb, v)
-	if not held and seam_b >= 0 and absf(seam_ha - seam_hb) <= FILL_SEAM_STEP:
-		# Between two approaches side by side (a sliver their corridors leave open), the lower one's level.
-		h = maxf(h, minf(seam_ha, seam_hb))
 	if not is_nan(set_h):
 		return 1.0 if hit else set_h
 	return 0.0 if hit else h
@@ -1390,54 +1703,23 @@ func ground_height(x: float, z: float) -> float:
 	var h := terrain_height(x, z)
 	for d in _decks_at(x, z):
 		h = maxf(h, d)
-	return h
+	return maxf(h, _seam_at(x, z, INF))  # a seam is a deck there (a start on PT-41's slit stands on it)
 
 
 ## Where a vehicle at height `near_y` drives: of the terrain and the decks over the
 ## point, the highest one it can step onto (a ramp rises gently; a deck 5 m over the
 ## road stays overhead). The car and the skid marks use it.
 ## F (2026-11-13, a screenshot at Most Poniatowskiego's west end): the bake lays a bridge's road,
-## tram and footway as separate pieces (decks, and fills on the approaches) with open strips
-## between them, up to ~2.5 m on the Poniatowski and Powiśle viaducts where the drawn deck runs
-## whole across, and end to end where the deck hands over to its approach; a car crossing from the
-## road onto the tracks read the ground 5-10 m down through a strip and fell under the bridge
-## (probe 2026-11-13: 1,848 such points at 0.5 m along the viaducts). Where the level drops more
-## than STRIP_DROP under the car and, along one line, a level within STRIP_STEP of the car's lies on
-## both sides at most STRIP apart in all, the car drives the level between them.
-const STRIP := 4.5          # the widest strip bridged (the west end's widest measured ~3.7 m)
-const STRIP_STEP_OUT := 0.5 # the search's step out from the point, each way
-const STRIP_DROP := 2.0
-const STRIP_STEP := 1.2
-const STRIP_DIRS := [Vector2(1.0, 0.0), Vector2(0.0, 1.0), Vector2(0.7071, 0.7071), Vector2(0.7071, -0.7071)]
-
-
+## tram and footway as separate pieces with open strips between them where the drawn deck runs
+## whole across; a car crossing one read the ground 5-10 m down and fell under the bridge. Those
+## strips, the slits between approaches (PT-41) and the wedges at joints are seams now, found once
+## at setup (`_make_seams`, TD-31); this used to search for the far side on every read (STRIP).
 func drive_height(x: float, z: float, near_y: float) -> float:
-	var best := _drive_level(x, z, near_y)
-	if best < near_y - STRIP_DROP:
-		for d: Vector2 in STRIP_DIRS:
-			var a := _strip_side(x, z, -d, near_y)
-			if a.x < 0.0:
-				continue
-			var b := _strip_side(x, z, d, near_y)
-			if b.x >= 0.0 and a.x + b.x <= STRIP:
-				return lerpf(a.y, b.y, a.x / maxf(a.x + b.x, 0.001))
-	return best
+	return _drive_level(x, z, near_y)
 
 
-## STRIP: the first point out along `dir` (STRIP_STEP_OUT apart, at most STRIP) whose level lies
-## within STRIP_STEP of near_y: (how far, its level), or (-1, 0) when there is none.
-func _strip_side(x: float, z: float, dir: Vector2, near_y: float) -> Vector2:
-	var t := STRIP_STEP_OUT
-	while t <= STRIP:
-		var h := _drive_level(x + dir.x * t, z + dir.y * t, near_y)
-		if absf(h - near_y) <= STRIP_STEP:
-			return Vector2(t, h)
-		t += STRIP_STEP_OUT
-	return Vector2(-1.0, 0.0)
-
-
-## drive_height without the strip test (STRIP).
-func _drive_level(x: float, z: float, near_y: float) -> float:
+## The level a vehicle at near_y drives at (x, z): the decks, the seams, the ground, a tunnel floor.
+func _drive_level(x: float, z: float, near_y: float, kerbs := true) -> float:
 	var best := terrain_height(x, z)
 	var on_ground := true
 	var feet := []
@@ -1453,12 +1735,17 @@ func _drive_level(x: float, z: float, near_y: float) -> float:
 		if d <= reach and d > best:
 			best = d
 			on_ground = false
+	# TD-31 PR 3: a seam (a strip between two pieces at about one level, `_make_seams`) is a deck there.
+	var sh := _seam_at(x, z, near_y + 1.2)
+	if sh > best:
+		best = sh
+		on_ground = false
 	# Loop 3b: in a tunnel's corridor, a vehicle down at its floor drives the floor.
 	var t := tunnel_floor(x, z, near_y)
 	if not is_nan(t):
 		return t
 	# Loop 3b-2: on a traffic island or a grass median the car rides KERB_UP higher.
-	if on_ground and not _raise_cells.is_empty():
+	if kerbs and on_ground and not _raise_cells.is_empty():
 		best += raise_at(x, z)
 	return best
 
@@ -1782,13 +2069,10 @@ func _decks_at(x: float, z: float, feet = null) -> PackedFloat32Array:
 		var u: float = near[i][2]
 		var pts: PackedVector2Array = d["pts"]
 		if (k == 0 and u < 0.0) or (k == pts.size() - 2 and u > 1.0):
-			# Past the deck's end, unless the end is a joint with the next piece of its deck: on
-			# the outside of a bend a point can be past one piece's end and before the next one's
-			# start (loop 3d-1: Most Świętokrzyski's pylon joint dropped the car 7.6 m to the river).
-			var joint := (_deck_joints[i] & (1 if k == 0 else 2)) != 0
-			var past := (-u if k == 0 else u - 1.0) * (pts[k + 1] - pts[k]).length()
-			if not joint or past > DECK_JOINT_SLACK:
-				continue
+			# Past the deck's end. On the outside of a bend at a joint a point can be past one
+			# piece's end and before the next one's start (loop 3d-1: Most Świętokrzyski's pylon
+			# joint dropped the car 7.6 m to the river): a seam holds that wedge (TD-31).
+			continue
 		var ab := pts[k + 1] - pts[k]
 		var lat := ab.cross(p - pts[k]) / maxf(ab.length(), 0.001)
 		if lat >= -float(d["l"]) and lat <= float(d["r"]):
@@ -1924,8 +2208,8 @@ const UNDER_DECK_SLAB := 1.6
 const DECK_CELL := 16.0
 ## (cell x, cell z, group) -> segment codes (piece << 12 | segment), built on first use;
 ## and per cell, every segment whose corridor reaches into it.
-var _deck_cells := {}
-var _deck_any := {}
+@export_storage var _deck_cells := {}
+@export_storage var _deck_any := {}
 ## G6 (F: "when I was entering the bridge I went down under it"): a road deck piece's end that is
 ## no joint and stands within DECK_FOOT_STEP of the ground under its middle is a ramp's foot
 ## (bit 1 the first end, 2 the last). The ground beside the approach's fill can lie 1.5-2.4 m
@@ -1933,7 +2217,7 @@ var _deck_any := {}
 ## a car coming in at an angle there was more than 1.2 m under the slab and drove on under it.
 ## On the first DECK_FOOT metres of a foot, a car up to DECK_FOOT_UP under the slab climbs on.
 ## check_drive's entries pass drives onto every foot across the deck's width.
-var _deck_feet := PackedByteArray()
+@export_storage var _deck_feet := PackedByteArray()
 const DECK_FOOT := 10.0
 const DECK_FOOT_UP := 3.0
 const DECK_FOOT_STEP := 1.2
@@ -2543,6 +2827,22 @@ func _hold_grid() -> void:
 		if i < 0 or j < 0 or i >= nx or j >= nz:
 			continue
 		_t_h[j * nx + i] = maxf(_t_h[j * nx + i], float(e[1]))
+	# Boxes held at a level (GRID_HOLD_BOXES): every node in them, never lowered.
+	var x0 := float(_terrain["x0"])
+	var z0 := float(_terrain["z0"])
+	for e: Array in GRID_HOLD_BOXES:
+		var r: Rect2 = e[0]
+		for j in range(maxi(0, ceili((r.position.y - z0) / step)), mini(nz, floori((r.end.y - z0) / step) + 1)):
+			for i in range(maxi(0, ceili((r.position.x - x0) / step)), mini(nx, floori((r.end.x - x0) / step) + 1)):
+				_t_h[j * nx + i] = maxf(_t_h[j * nx + i], float(e[1]))
+
+
+## [box, level]: grid nodes held at the street's level. The WKD's slot by Varso (rail_cut.gd
+## WKD_BOX) is 7.5 m wide, under the 10 m grid's spacing, so GUGiK's grid holds it as a soft
+## 1-7 m dip that sank the street, the parking strip and the car park beside it by up to 2 m
+## (F, 2026-12-03: "a kind of road going down"). The street there stands at 14.0-14.5 m; the slot
+## itself is carved by the cutting (rail_cut.gd FLOORS, WALLED), not the grid (check_rail_cut).
+const GRID_HOLD_BOXES: Array = [[RailCut.WKD_BOX, 14.0]]
 
 
 ## How far past a ring's grown outline the drawn ground's cells go fine (a sub-cell touching it).
@@ -2550,8 +2850,8 @@ const SINK_MARGIN := 0.5
 ## A wall line's segment with both ends this close to a sunken ring's edge is the site's.
 const SINK_WALL_REACH := 0.6
 ## The rings as built: {"key", "ring", "grown", "box", "a", "b", "ha", "hb", "sub", "site", "style", "walk"}.
-var _sunk: Array[Dictionary] = []
-var _sunk_box := Rect2()
+@export_storage var _sunk: Array[Dictionary] = []
+@export_storage var _sunk_box := Rect2()
 
 
 func _load_sunken() -> void:
@@ -2670,21 +2970,27 @@ func footway_lift(line: PackedVector2Array) -> float:
 		return lift
 	# F (2026-11-13): people on the University Library's roof garden (landmarks.gd garden_lift)
 	if not _buw_looked:
-		_buw_looked = true
-		for l: Dictionary in data.get("landmarks", []):
-			if l.get("name", "") == "Biblioteka Uniwersytecka":
-				_library_ring = _pts(l["p"])
+		_library_lookup()
 	return Landmarks.garden_lift(line, _library_ring) if _library_ring.size() >= 3 else 0.0
 
 
+## The University Library's outline for footway_lift (`_freeze_heights`; a stub map that never ran
+## it looks it up on the first ask).
+func _library_lookup() -> void:
+	for l: Dictionary in data.get("landmarks", []):
+		if l.get("name", "") == "Biblioteka Uniwersytecka":
+			_library_ring = _pts(l["p"])
+	_buw_looked = true
+
+
 ## The University Library's outline for footway_lift, looked up once.
-var _library_ring := PackedVector2Array()
-var _buw_looked := false
+@export_storage var _library_ring := PackedVector2Array()
+@export_storage var _buw_looked := false
 
 
 ## The cut's and the yard's state (RailCut / RailYard `state`), saved with the prebuilt index so the
 ## phone's city has the cutting's and the platforms' heights without sampling the grid again
-## (`restore_heights`; making them takes ~0.6 s in the cloud).
+## (`hydrate_heights`; making them takes ~0.6 s in the cloud).
 @export_storage var _rail_state := {}
 
 
@@ -3191,10 +3497,10 @@ func _build_cut_floor(st) -> void:
 				run.append(pts[k])
 			elif run.size() > 0:
 				if run.size() >= 2:
-					_strip(st, run, RailCut.FLOOR_W * 2.0, Y_PATH, CUT_FLOOR, false)
+					_strip(st, run, float(t.get("fw", RailCut.FLOOR_W)) * 2.0, Y_PATH, CUT_FLOOR, false)
 				run = PackedVector2Array()
 		if run.size() >= 2:
-			_strip(st, run, RailCut.FLOOR_W * 2.0, Y_PATH, CUT_FLOOR, false)
+			_strip(st, run, float(t.get("fw", RailCut.FLOOR_W)) * 2.0, Y_PATH, CUT_FLOOR, false)
 	_exact_strip = false
 	_layer = keep
 
@@ -3202,7 +3508,6 @@ func _build_cut_floor(st) -> void:
 ## Street and footway segments near the cutting (16 m cells), for the walls' and fences' gaps.
 func _cut_street_cells() -> Dictionary:
 	var cells := {}
-	var box: Rect2 = _cut.box.grow(10.0)
 	for key in ["roads", "paths", "trams"]:
 		for r: Dictionary in data.get(key, []):
 			var poly := _pts(r["p"])
@@ -3210,7 +3515,7 @@ func _cut_street_cells() -> Dictionary:
 			for i in poly.size() - 1:
 				var a := poly[i]
 				var b := poly[i + 1]
-				if not box.has_point(a) and not box.has_point(b):
+				if not _cut.has(a, 10.0) and not _cut.has(b, 10.0):
 					continue
 				var lo := a.min(b) - Vector2.ONE * (w + 3.0)
 				var hi := a.max(b) + Vector2.ONE * (w + 3.0)
@@ -3783,7 +4088,7 @@ const RAIL_MOUTH_DEEP := 8.0
 
 func _build_rail_portals(st) -> void:
 	_uv2 = Vector2(0.5, -1.0)
-	for q: Vector2 in Trains.PORTALS:
+	for q: Vector2 in Trains.MOUTHS:
 		if _in_sector and not _sector_rect.has_point(q):
 			continue  # a sector holds every rail it touches whole: one sector owns each mouth
 		var ends := PackedVector2Array()
@@ -4070,7 +4375,7 @@ func _find_signal_spots(rails: Array, platforms: Array) -> Array:
 				var u := (float(t[2]) + SIGNAL_PAST) if e > 0.0 else (float(t[1]) - SIGNAL_PAST)
 				wanted.append([c + axis * u + side * float(t[0]), axis * e, int(t[3])])
 	# The tunnel mouths: each track's end there, walked back SIGNAL_MOUTH m.
-	for q: Vector2 in Trains.PORTALS:
+	for q: Vector2 in Trains.MOUTHS:
 		for r in rails:
 			var poly := _pts(r["p"])
 			if poly.size() < 2:
@@ -6349,7 +6654,7 @@ func _draped_tri(st, a: Vector3, b: Vector3, c: Vector3, col: Color, depth: int)
 func _drape_edge(a: Vector3, b: Vector3, c: Vector3) -> float:
 	if not _exact_strip or _dk >= 0 or _tn >= 0 or _layer == L_RAIL:
 		return 12.0
-	if not (_cut.box.has_point(Vector2(a.x, a.z)) or _cut.box.has_point(Vector2(b.x, b.z)) or _cut.box.has_point(Vector2(c.x, c.z))):
+	if not (_cut.has(Vector2(a.x, a.z)) or _cut.has(Vector2(b.x, b.z)) or _cut.has(Vector2(c.x, c.z))):
 		return 12.0
 	_fine_index()
 	if _fine_cells.is_empty():
@@ -6615,7 +6920,7 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 		# The railway's layers in the cutting: their corners never under the drawn ground
 		# (`_emit_draped`). Only there: the drawn ground's height costs the cut's own lookups, and
 		# map-wide it made the build (and check_drape) minutes slower for a few hundred m2.
-		_on_grid = _exact_strip and _dk < 0 and _tn < 0 and _cut.box.grow(hw).intersects(Rect2(a, Vector2.ZERO).expand(b))
+		_on_grid = _exact_strip and _dk < 0 and _tn < 0 and _cut.touches(Rect2(a, Vector2.ZERO).expand(b).grow(hw))
 		for k in pieces:
 			var p := a.lerp(b, float(k) / pieces)
 			var q := a.lerp(b, float(k + 1) / pieces)
@@ -6763,17 +7068,17 @@ const SET_SUB := 10
 ## Grid cells (Vector2i(i, j)) an apron's corridor reaches, from `_aprons` (built on first use,
 ## the same for the whole city and each sector); loop 3e: and a lowering ground profile's, each
 ## with its sub-cells a side (GROUND_SUB, SET_SUB).
-var _fine_cells := {}
-var _fine_ready := false
+@export_storage var _fine_cells := {}
+@export_storage var _fine_ready := false
 
 
 func _fine_index() -> void:
 	if _fine_ready:
 		return
-	_fine_ready = true
 	_fine_cells.clear()
 	_corner_cache.clear()
 	if _t_h.is_empty():
+		_fine_ready = true
 		return
 	var step := float(_terrain["step"])
 	var gx := float(_terrain["x0"])
@@ -6830,8 +7135,12 @@ func _fine_index() -> void:
 	# The same round each sunken place (2026-11-16): Plac Powstańców's ramp's sub-cells met a plain
 	# cell over its east road's lowering ground profile, 0.15 m apart along their shared edge.
 	var todo: Array[Vector2i] = []
-	var near_cut: Rect2 = _cut.box.grow(step)
+	# The cut's regions ride in near_sunk (rail_cut.gd `boxes`), not the box spanning them.
+	var near_cut := Rect2()
 	var near_sunk: Array[Rect2] = []
+	for b: Rect2 in _cut.boxes:
+		if b.has_area():
+			near_sunk.append(b.grow(step))
 	for sk: Dictionary in _sunk:
 		near_sunk.append((sk["box"] as Rect2).grow(step * 2.0))
 	for c: Vector2i in _fine_cells:
@@ -6857,6 +7166,8 @@ func _fine_index() -> void:
 				continue
 			_fine_cells[nb] = sc
 			todo.append(nb)
+	# Ready only once the tables are full: a reader on another thread never sees half of them.
+	_fine_ready = true
 
 
 ## Whether point p lies where _fine_index closes the edges between fine and coarse cells: by the
@@ -6929,7 +7240,7 @@ func _drawn_corner_raw(x: float, z: float) -> float:
 		t = minf(t, sunk_floor(x, z, true))
 	# The railway cutting's banks and shoulders may stand over the grid (its blurred slope).
 	# Not where an approach's fill holds the ground up (the grid's own drawing stays under it).
-	if _cut.box.has_point(Vector2(x, z)) and _cut.at(x, z, g).y > 1.5:
+	if _cut.has(Vector2(x, z)) and _cut.at(x, z, g).y > 1.5:
 		var held := _fill_height_base(x, z) > g + 0.05
 		if not held:
 			return t
@@ -9452,10 +9763,10 @@ func _inset_run(run: PackedVector2Array, poly: PackedVector2Array, d: float) -> 
 ## its 0.1 m top, as _build_platforms draws it), NAN off the platforms. The props on a platform
 ## (the mapped shelters, benches and bins: they stood sunk into the slab) and the stop kits
 ## (street_details.gd, first_scene.gd) stand on it.
-var _plat_index := {}
-var _plat_polys: Array[PackedVector2Array] = []
-var _plat_tops := PackedFloat32Array()
-var _plat_ready := false
+@export_storage var _plat_index := {}
+@export_storage var _plat_polys: Array[PackedVector2Array] = []
+@export_storage var _plat_tops := PackedFloat32Array()
+@export_storage var _plat_ready := false
 
 
 func platform_top(x: float, z: float) -> float:
@@ -9470,7 +9781,6 @@ func platform_top(x: float, z: float) -> float:
 
 
 func _index_platforms() -> void:
-	_plat_ready = true
 	_plat_index.clear()
 	_plat_polys.clear()
 	_plat_tops.clear()
@@ -9495,6 +9805,8 @@ func _index_platforms() -> void:
 				var list: PackedInt32Array = _plat_index.get(key, PackedInt32Array())
 				list.append(k)
 				_plat_index[key] = list
+	# Ready only once the index is full (TD-31: a reader on another thread never sees half of it).
+	_plat_ready = true
 
 
 ## A cycle crossing's edge squares (P-11): their side in metres, a gap as long between them.
@@ -10070,6 +10382,8 @@ func _build_buildings(st, keep: Array, marks) -> void:
 		drawn.append(int(index))
 	var bottoms := _part_bottoms(list, drawn, marks)
 	var royal := _royal_segments()
+	var walls: Array[OsmWall] = []
+	var roofs: Array = []  # [outline, top y, bottom y, colour, UV2] of each flat roof
 	for index in drawn:
 		if _cancelled():
 			return
@@ -10162,8 +10476,9 @@ func _build_buildings(st, keep: Array, marks) -> void:
 			var u1 := Vector2(run + length, mh)
 			var u2 := Vector2(run + length, wall_h)
 			var u3 := Vector2(run, wall_h)
-			_tri_shaded(st, p0, p1, p2, n, base_col, base_col, wall, u0, u1, u2)
-			_tri_shaded(st, p0, p2, p3, n, base_col, wall, wall, u0, u2, u3)
+			# Drawn after every building's walls are known (_emit_osm_walls): a wall in the plane
+			# of a taller part's wall leaves that stretch to it (PT-82, the flicker by Kemal's).
+			walls.append(OsmWall.new(a, b, n, p0.y, p2.y, base_col, wall, u0, u2, _uv2))
 			run += length
 			if mh < 2.0 and not _open_wall((a + b) * 0.5, open):
 				var g0 := ground - 1.0
@@ -10177,9 +10492,267 @@ func _build_buildings(st, keep: Array, marks) -> void:
 		if rise > 0.0:
 			_pitched_roof_slopes(st, pitched, ground + wall_h, roof)
 		else:
-			_fill(st, poly, ground + h, roof)
+			# Drawn after every roof is known (_emit_osm_roofs): one at another's height sinks under it.
+			roofs.append([poly, ground + h, ground + mh, roof, _uv2])
 		_roof_polygon(poly, ground + h, roof, wall)
+	_emit_osm_walls(st, walls)
+	_emit_osm_roofs(st, roofs)
 	_uv2 = Vector2.ZERO
+
+
+## One OpenStreetMap building's wall, kept until every building's walls are known: edge a to b
+## (map x/z), outward normal, bottom and top (world y), the colours at the bottom and the top, the
+## UV at the bottom-left and the top-right corners (run along the outline, height in the building)
+## and the building's UV2 (its window pattern).
+class OsmWall:
+	var a: Vector2
+	var b: Vector2
+	var n: Vector3
+	var lo: float
+	var hi: float
+	var base_col: Color
+	var col: Color
+	var uv_lo: Vector2
+	var uv_hi: Vector2
+	var uv2: Vector2
+	## Its place in the drawing order (the last tie-break of `wins`).
+	var id := 0
+	## SHARED_PLANE's, for `wins` (a tie in height within it is a tie).
+	const TIE := 0.02
+
+	func _init(a_: Vector2, b_: Vector2, n_: Vector3, lo_: float, hi_: float, base_col_: Color, col_: Color,
+			uv_lo_: Vector2, uv_hi_: Vector2, uv2_: Vector2) -> void:
+		a = a_
+		b = b_
+		n = n_
+		lo = lo_
+		hi = hi_
+		base_col = base_col_
+		col = col_
+		uv_lo = uv_lo_
+		uv_hi = uv_hi_
+		uv2 = uv2_
+
+	## Whether this wall keeps its face where it meets `o` in one plane: the taller top wins, then
+	## the lower bottom, then the place (never an index: a sector numbers its buildings its own way).
+	func wins(o: OsmWall) -> bool:
+		if absf(hi - o.hi) > TIE:
+			return hi > o.hi
+		if absf(lo - o.lo) > TIE:
+			return lo < o.lo
+		var m := (a + b) * 0.5
+		var om := (o.a + o.b) * 0.5
+		if not is_equal_approx(m.x, om.x):
+			return m.x < om.x
+		if not is_equal_approx(m.y, om.y):
+			return m.y < om.y
+		var l := a.distance_squared_to(b)
+		var ol := o.a.distance_squared_to(o.b)
+		if not is_equal_approx(l, ol):
+			return l > ol
+		# One outline mapped twice (a part and its copy): the exact heights, then the drawing order
+		# (the sector's list keeps the map's order of buildings).
+		if hi != o.hi:
+			return hi > o.hi
+		if lo != o.lo:
+			return lo < o.lo
+		return id < o.id
+
+
+## PT-82 (F 2026-12-03, the flicker by KEBAB U KEMALA): OpenStreetMap maps a stepped block as
+## parts that each stand from the ground (a 7.6, a 14.2 and a 20.8 m part with one street front),
+## so their fronts lay in one plane and the depth test picked a winner per pixel, a different one
+## every frame: windows blinked in and out. A wall within SHARED_PLANE of another drawn wall's
+## plane, facing the same way, gives the stretch they share (along the edge and in height) to the
+## one that `wins`, and draws only the rest. A wall nobody shares is drawn exactly as before.
+## Back-to-back walls (party walls) are left alone: they face away from each other and stand
+## inside the block. tools/check_city_zfight.gd guards it on the built sectors.
+const SHARED_PLANE := 0.02
+const SHARED_FACING := 0.9995
+const SHARED_CELL := 16.0
+## Shared stretches thinner than this are left alone (a stacked part's bottom 2 cm in its base's top
+## still counts: 1 mm).
+const SHARED_SLIVER := 0.001
+## check_city_zfight.gd's record of what `_emit_osm_walls` and `_emit_osm_roofs` drew, when
+## `log_osm_faces` is set: walls as [a, b, outward normal (x/z), bottom, top], roofs as [outline, y].
+var log_osm_faces := false
+## Off only for check_city_zfight.gd's `--old` (every wall and roof drawn whole, as before PT-82),
+## which proves the check still catches the flicker.
+var share_osm_planes := true
+var osm_wall_log: Array = []
+var osm_roof_log: Array = []
+
+
+func _emit_osm_walls(st, walls: Array[OsmWall]) -> void:
+	var grid := {}
+	for k in walls.size():
+		var w := walls[k]
+		w.id = k
+		var box := Rect2(w.a, Vector2.ZERO).expand(w.b)
+		for ix in range(floori(box.position.x / SHARED_CELL), floori(box.end.x / SHARED_CELL) + 1):
+			for iz in range(floori(box.position.y / SHARED_CELL), floori(box.end.y / SHARED_CELL) + 1):
+				var key := Vector2i(ix, iz)
+				if not grid.has(key):
+					grid[key] = []
+				(grid[key] as Array).append(k)
+	for k in walls.size():
+		var w := walls[k]
+		var edge := w.b - w.a
+		var length := edge.length()
+		var dir := edge / length
+		var nn := Vector2(w.n.x, w.n.z)
+		# Covered rectangles on this wall: [s0, s1] along it (metres from a), [y0, y1] in height.
+		var covers: Array[Rect2] = []
+		var seen := {}
+		var box := Rect2(w.a, Vector2.ZERO).expand(w.b)
+		for ix in range(floori(box.position.x / SHARED_CELL), floori(box.end.x / SHARED_CELL) + 1):
+			for iz in range(floori(box.position.y / SHARED_CELL), floori(box.end.y / SHARED_CELL) + 1):
+				for j: int in grid.get(Vector2i(ix, iz), []):
+					if j == k or seen.has(j):
+						continue
+					seen[j] = true
+					var o := walls[j]
+					if nn.dot(Vector2(o.n.x, o.n.z)) < SHARED_FACING:
+						continue
+					if absf((o.a - w.a).dot(nn)) > SHARED_PLANE or absf((o.b - w.a).dot(nn)) > SHARED_PLANE:
+						continue
+					if not o.wins(w):
+						continue
+					var s0 := clampf(minf((o.a - w.a).dot(dir), (o.b - w.a).dot(dir)), 0.0, length)
+					var s1 := clampf(maxf((o.a - w.a).dot(dir), (o.b - w.a).dot(dir)), 0.0, length)
+					var y0 := maxf(w.lo, o.lo)
+					var y1 := minf(w.hi, o.hi)
+					if s1 - s0 > SHARED_SLIVER and y1 - y0 > SHARED_SLIVER:
+						covers.append(Rect2(s0, y0, s1 - s0, y1 - y0))
+		if covers.is_empty() or not share_osm_planes:
+			_osm_wall_piece(st, w, length, 0.0, length, w.lo, w.hi)
+			continue
+		var cuts: Array[float] = [0.0, length]
+		for c in covers:
+			cuts.append(c.position.x)
+			cuts.append(c.end.x)
+		cuts.sort()
+		for i in cuts.size() - 1:
+			var s0 := cuts[i]
+			var s1 := cuts[i + 1]
+			if s1 - s0 <= SHARED_SLIVER:
+				continue
+			var mid := (s0 + s1) * 0.5
+			# The free heights in this stretch: [lo, hi] less every cover that spans it.
+			var free: Array[Vector2] = [Vector2(w.lo, w.hi)]
+			for c in covers:
+				if c.position.x > mid or c.end.x < mid:
+					continue
+				var left: Array[Vector2] = []
+				for f in free:
+					if c.position.y > f.x:
+						left.append(Vector2(f.x, minf(f.y, c.position.y)))
+					if c.end.y < f.y:
+						left.append(Vector2(maxf(f.x, c.end.y), f.y))
+				free = left
+			for f in free:
+				if f.y - f.x > SHARED_SLIVER:
+					_osm_wall_piece(st, w, length, s0, s1, f.x, f.y)
+
+
+## PT-82's roofs: parts mapped at one height whose outlines overlap (Kemal's block: three 20.8 m
+## parts on one lower floor) laid their flat roofs in one plane, the same flicker seen from above.
+## Roofs go highest first (then the lower bottom, then the place); each keeps its height unless a
+## roof before it that it overlaps is drawn within SHARED_PLANE of it, and then sinks ROOF_SINK m
+## at a time until none is, so no two overlapping roofs share a plane. The walls still reach the
+## height, so a sunk roof's edge reads as a lip of a few cm. The roof grid keeps the true height (`_roof_polygon`).
+const ROOF_SINK := 0.05
+## The most steps a roof sinks (a pile of parts mapped at one height is never this deep).
+const ROOF_STEPS := 12
+
+
+func _emit_osm_roofs(st, roofs: Array) -> void:
+	var order := range(roofs.size())
+	order.sort_custom(func(i: int, j: int) -> bool:
+		var a: Array = roofs[i]
+		var b: Array = roofs[j]
+		if float(a[1]) != float(b[1]):
+			return float(a[1]) > float(b[1])
+		if float(a[2]) != float(b[2]):
+			return float(a[2]) < float(b[2])
+		var ca := _poly_box(a[0]).get_center()
+		var cb := _poly_box(b[0]).get_center()
+		if ca.x != cb.x:
+			return ca.x < cb.x
+		if ca.y != cb.y:
+			return ca.y < cb.y
+		return i < j)
+	var grid := {}
+	var top := {}  # roof index -> the height it is drawn at
+	for i: int in order:
+		var r: Array = roofs[i]
+		var poly: PackedVector2Array = r[0]
+		var y := float(r[1])
+		var box := _poly_box(poly)
+		var cells: Array[Vector2i] = []
+		for ix in range(floori(box.position.x / SHARED_CELL), floori(box.end.x / SHARED_CELL) + 1):
+			for iz in range(floori(box.position.y / SHARED_CELL), floori(box.end.y / SHARED_CELL) + 1):
+				cells.append(Vector2i(ix, iz))
+		# The heights already taken over this outline by roofs drawn before it (higher, or first).
+		var taken: Array[float] = []
+		var seen := {}
+		for c in cells:
+			for j: int in grid.get(c, []):
+				if seen.has(j):
+					continue
+				seen[j] = true
+				var tj := float(top[j])
+				if tj > y + SHARED_PLANE or tj < y - ROOF_SINK * ROOF_STEPS - SHARED_PLANE:
+					continue
+				if not _poly_box(roofs[j][0]).intersects(box):
+					continue
+				var area := 0.0
+				for piece in Geometry2D.intersect_polygons(poly, roofs[j][0]):
+					area += absf(_poly_area(piece))
+				if area > ROOF_OVERLAP:
+					taken.append(tj)
+		var k := 0
+		while share_osm_planes and k < ROOF_STEPS and taken.any(func(t: float) -> bool: return absf(t - (y - ROOF_SINK * k)) <= SHARED_PLANE):
+			k += 1
+		top[i] = y - ROOF_SINK * k
+		for c in cells:
+			if not grid.has(c):
+				grid[c] = []
+			(grid[c] as Array).append(i)
+	for i in roofs.size():
+		var r: Array = roofs[i]
+		_uv2 = r[4]
+		if log_osm_faces:
+			osm_roof_log.append([r[0], float(top[i])])
+		_fill(st, r[0], float(top[i]), r[3])
+
+## Overlap (m^2) under which two roofs at one height are not counted as sharing it (MeshProbe's ZFIGHT_AREA).
+const ROOF_OVERLAP := 0.01
+
+
+## The piece [s0, s1] x [y0, y1] of an OsmWall, colours and UVs taken where it lies on the whole
+## wall (the whole wall gives exactly the two triangles it always had).
+func _osm_wall_piece(st, w: OsmWall, length: float, s0: float, s1: float, y0: float, y1: float) -> void:
+	var dir := (w.b - w.a) / length
+	var qa := w.a if s0 == 0.0 else w.a + dir * s0
+	var qb := w.b if s1 == length else w.a + dir * s1
+	var t0 := (y0 - w.lo) / maxf(w.hi - w.lo, 0.001)
+	var t1 := (y1 - w.lo) / maxf(w.hi - w.lo, 0.001)
+	var c0 := w.base_col if y0 == w.lo else w.base_col.lerp(w.col, t0)
+	var c1 := w.col if y1 == w.hi else w.base_col.lerp(w.col, t1)
+	var ua := w.uv_lo.x if s0 == 0.0 else w.uv_lo.x + s0
+	var ub := w.uv_hi.x if s1 == length else w.uv_lo.x + s1
+	var v0 := w.uv_lo.y if y0 == w.lo else lerpf(w.uv_lo.y, w.uv_hi.y, t0)
+	var v1 := w.uv_hi.y if y1 == w.hi else lerpf(w.uv_lo.y, w.uv_hi.y, t1)
+	var p0 := Vector3(qa.x, y0, qa.y)
+	var p1 := Vector3(qb.x, y0, qb.y)
+	var p2 := Vector3(qb.x, y1, qb.y)
+	var p3 := Vector3(qa.x, y1, qa.y)
+	_uv2 = w.uv2
+	if log_osm_faces:
+		osm_wall_log.append([qa, qb, Vector2(w.n.x, w.n.z), y0, y1])
+	_tri_shaded(st, p0, p1, p2, w.n, c0, c0, c1, Vector2(ua, v0), Vector2(ub, v0), Vector2(ub, v1))
+	_tri_shaded(st, p0, p2, p3, w.n, c0, c1, c1, Vector2(ua, v0), Vector2(ub, v1), Vector2(ua, v1))
 
 
 ## RF4: the gable ends of an OsmRoofs.shape standing on the eave at `eave` (wall triangles, so
@@ -10938,7 +11511,7 @@ func _osm_colour(value, fallback: Color) -> Color:
 ## A landmark keeps this spot clear of trees (landmarks.gd tree_free: Powiśle's saucer).
 func _tree_blocked(x: float, z: float) -> bool:
 	# Not on the railway cutting's floor or at its banks' feet (rail_cut.gd).
-	if _cut.box.has_point(Vector2(x, z)):
+	if _cut.has(Vector2(x, z)):
 		var c: Vector3 = _cut.at(x, z, _grid_height(x, z))
 		if c.y > 0.5 and c.y < 1.5 or (c.y > 1.5 and c.y < 2.5 and c.z < 2.0):
 			return true
