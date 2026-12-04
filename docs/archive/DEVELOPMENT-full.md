@@ -5500,6 +5500,17 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**Warszawa Centralna ground (2026-12-03)**. `tools/centralna_ground.py` (pass stamp 3) runs
+after the final barrier and parked-row passes. It lays asphalt in both car parks and granite along
+the station fronts and at the south stair wells, paints bays along each lot's whole frontage in
+phase with the parked cars, draws a concrete kerb line (`lotkerb`) round each lot, open where a
+driveway crosses it, and paves the trackless ballast under the hall (OSM landuse=railway over the
+tunnel). F's aerial showed only ~35 brightness levels between the real lot and its pavement, ours
+~215: the pass gives the apron its own greys with a `tone` key that map_builder honours on
+surfaces, carriage, roads and paths (lots #8a8783, aisles #7f7c79, paving and walks #b0aeac).
+On main with Varso's lots the counts rise from 1,527 to 1,533 surfaces, 11,985 to 12,093
+markings, 3,355 to 3,357 symbols and 5,358 to 5,371 lamps (10,716 to 10,742 values). `tools/check_map_data.py` records them.
+
 **The walk check's baseline (TD-31 phase 1 PR 1, 2026-12-03)**: `game/tools/check_walk.gd` (verify step `walk`, smoke) walks every lane of the lane graph at 0.5 m (1,082,226 samples a path) and across every deck and approach piece every 5 m, on the runtime and the prebuilt index, plus six named regression probes (PT-41's slit, Poniatowski's west strips, Świętokrzyski's pylon joint, the W-Z tunnel hole). Findings are kept per 20 m cell and kind in `tools/check_walk_baseline.json`; a new cell or a worse one fails, `-- --record` re-records. Main 0e655515 (findings / cells): FALL 2 / 1 (Most Poniatowskiego, 926.8, -130.2, 1.29 m), HIDDEN 1,390 / 333 (falls only the per-frame `STRIP` search catches; deck 29, Most Łazienkowski, up to 18.1 m), GRADE 105 / 105, HOLE 20,190 / 438 (drawn ground off the asked ground by over 0.10 m outside tunnels), LEVEL 60 / 4 (Andersa by the map's north edge 6.5 m; 919.9, 15.6 0.57 m), SAG 31,136 / 1,384 (traffic's 8 m centreline samples off its lane's surface by over 0.10 m), CROSS 4 / 2 (deck 14 at -2429.8, 940.7; deck 4 at 496.0, -1451.5), PROBE 42 / 5, PATHS 0, NAN 0. About 85 s for both paths on one core; the runtime planted-gap selftest (a 2 m cut in deck group 8 must fail) about 50 s more. Phase 1's later PRs bring FALL, HIDDEN, CROSS, LEVEL and PATHS to 0 (docs/design/heights.md).
 
 **The walk check's baseline after TD-31 PR 3 (seams, 2026-12-03)**: re-recorded on main 2170a5f5 plus PR 3 (both paths): FALL 0 (the Poniatowski bend wedge closed by approach round joins), HIDDEN 0 (`STRIP` deleted: now always 0), GRADE 102 / 102, HOLE 20,194 / 438, LEVEL 48 / 2, SAG 31,132 / 1,383, CROSS 0, PROBE 2 / 1 (the W-Z tunnel portal, left for PR 4), PATHS 0, NAN 0; a seventh probe holds Poniatowski's road-to-tram approach slit (927.6, -132.7). No cell new or worse than PR 1's baseline. Seams: 34,431 quads made at setup in about 6.4 s and saved in `index.res` (10.7 MB).
@@ -6017,6 +6028,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--promo-delay=S` | F 2026-11-21: place the `--promo-at` actors S s after the start (a long `--skip` clip) |
 | `--promo-parts=LIST` | F 2026-11-21: which `--promo-at` actors come (tram-up, tram-east, bus, police; default all) |
 | `--promo-heli=X,Z,TX,TZ,ALT[,SHARE[,SCALE]]` | teaser 5 (F, 2026-11-21): a second helicopter for a promo shot, ALT m over (X, Z), flying itself towards (TX, TZ) at SHARE of top speed (0.6), drawn SCALE times its size (1), its beacon and strobe on at night, no searchlight |
+| `--reel=saski[,START][,quit]` | the Pałac Saski reel (F, 2026-12-03; docs/saski-reel/README.md): promo_reel.gd's posed car and camera on the reel clock, t 0 START s (6) after the game is up (printed as `reel: t 0 at frame N`); `quit` stops after one 12 s loop. Pair with `--era=` (runtime city only) |
 | `--heli-stick=X,Z` | the L-shaped map loop (2026-10-31): the helicopter's stick held towards that world direction (x east, z south; length up to 1) the whole run, for screenshots of the clamp along the map's outline (with `--heli --at=`) |
 | `--heli-alt=M` | loop 3d-2b: start in the helicopter M metres over the ground, placed there at once (360 = its highest; the memory and far-level probes) |
 | `--mission=N` | start rescue call N at once (N = 1, 5, 9… streets, 2, 6… roofs, 3, 7… river, 4, 8… parks) |
