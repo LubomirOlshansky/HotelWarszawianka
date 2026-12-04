@@ -442,6 +442,8 @@
 # synthetic lines) and --check (the map carries the gates its rules give: gaps where a path or a
 # service drive crosses a fence, wall or hedge, gate posts at the openings the bake cut; no map beyond
 # centrum.json, CI too).
+# PT-63 (2026-12-03): `graftgraph` runs tools/graft_graph.py --selftest (the graph-only splice's rules on a
+# synthetic graph: kept indices, trims, splits with their stop lines and portals, service edges, drift, scc; no map).
 # City objects plan step 5 (2026-11-14): `objecttypes` runs tools/object_types.py --selftest (the
 # barrier type rules on synthetic lines, the OSM reader in both formats, its copies of the wall
 # builder's hand lists against city_barriers.gd; no map, CI too).
@@ -1479,6 +1481,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "barriergates" $secs "$(grep '^barrier_gates: [0-9]' $logs/barriergates.log | tail -1)" ;;
 				*) row FAIL "barriergates" $secs "$(grep -m1 'FAIL' $logs/barriergates.log) ($logs/barriergates.log)" ;;
+			esac ;;
+		graftgraph)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/graft_graph.py --selftest > $logs/graftgraph.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "graftgraph" $secs "$(grep '^graft_graph selftest' $logs/graftgraph.log | tail -1)" ;;
+				*) row FAIL "graftgraph" $secs "$(grep -m1 'FAIL' $logs/graftgraph.log) ($logs/graftgraph.log)" ;;
 			esac ;;
 		objecttypes)
 			t0=$EPOCHREALTIME
