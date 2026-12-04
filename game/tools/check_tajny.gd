@@ -24,8 +24,11 @@ extends SceneTree
 ##   - F 2026-12-03 (closed the app mid-mission: no mission, no phone, Wiktor's cinema call first): a
 ##     save left mid-chapter resumes by itself at the first free moment of the next launch, parked or
 ##     not, no call; until then it holds every other caller; the 50 zł advance is paid once per save.
-##   - Astra critique 2026-12-04 #2: a save owes the opening from its first launch, so money earned
-##     before Kebabulo is answered never loses it (and STORY never counts it done).
+##   - Astra critique 2026-12-04 (#2, #3, #4, #13): a save owes the opening from its first launch, so
+##     money earned before Kebabulo is answered never loses it (and STORY never counts it done); the
+##     payoff's pay and DONE are one save before CO DALEJ waits (a close there neither replays nor pays
+##     twice); a tasted or raced run resumes at its checkpoint, not at the Palm; the bribe's choice is
+##     saved with its money.
 ##   godot --headless --path game --script res://tools/check_tajny.gd -- --nosave
 
 const Tajny := preload("res://scripts/tajny_klient.gd")
@@ -38,6 +41,7 @@ const Dialogue := preload("res://scripts/dialogue.gd")
 const Main := preload("res://scripts/main.gd")
 const FullMap := preload("res://scripts/full_map.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const Fakes := preload("res://tools/fakes.gd")
 
 var problems: Array[String] = []
 var checks := 0
@@ -62,18 +66,27 @@ class FakeWallet extends Node:
 		return jobs.size()
 
 
-## wallet.gd's saving: `pay` saves at once; each save keeps a copy of `intro` and the money then.
+## wallet.gd's saving: `pay` and `spend` save at once; each save keeps a copy of `intro` (what a
+## closed app would find next launch) and the money then.
 class SaveWallet extends FakeWallet:
+	var keep := {}
+	var respect := 0
 	var saved: Array = []
 
 	func save() -> void:
 		saved.append({"intro": intro.duplicate(), "zl": zl})
 
-	func pay(amount: int, _gain := 0, kind := "") -> void:
+	func pay(amount: int, gain := 0, kind := "") -> void:
 		zl += amount
+		respect += gain
 		if kind != "":
 			jobs[kind] = int(jobs.get(kind, 0)) + 1
 		save()
+
+	func spend(amount: int) -> bool:
+		zl -= amount
+		save()
+		return true
 
 
 func _initialize() -> void:
@@ -81,6 +94,7 @@ func _initialize() -> void:
 	_due()
 	_owed()
 	_resume()
+	_settlement()
 	_queue()
 	_words()
 	_tables()
@@ -548,6 +562,9 @@ func _owed() -> void:
 	by_mark.free()
 	by_stage.free()
 	mid.free()
+	Tajny.settle(w.intro)
+	_expect(not Tajny.is_due(w) and StoryArc.is_done("tajny", w.intro, w.jobs) and not w.intro.has(Tajny.OWED_KEY)
+			and not w.intro.has(Tajny.CP_KEY), "settled: done, not owed, no checkpoint")
 	# QUESTS' chapter 1 row rings Kebabulo (main.gd -> `call_now`), only while the opening is on.
 	var t := Tajny.new()
 	_expect(not t.call_now(), "call_now: nothing when the opening is not on")
@@ -557,3 +574,98 @@ func _owed() -> void:
 	old.free()
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	_expect(main_src.contains("tajny.call_now()"), "main.gd's QUESTS story button rings Kebabulo for chapter 1")
+
+
+## Astra critique #3, #4, #13: the payoff settles in one save; the checkpoints; the bribe's choice.
+func _settlement() -> void:
+	var dlg := Dialogue.new()
+	root.add_child(dlg)
+	if dlg.lines.is_empty():
+		dlg._ready()
+	var hud := Fakes.Hud.new()
+	root.add_child(hud)
+	# SZYBA over: the pay and DONE in the same save, before CO DALEJ waits for its tap.
+	var w := SaveWallet.new()
+	w.intro[Tajny.STAGE_KEY] = Tajny.Saved.BOUGHT
+	w.intro[Tajny.CP_KEY] = Tajny.Cp.RACED
+	var t := _tajny(w, hud, dlg)
+	t.stage = Tajny.Stage.PAYOFF
+	t._window_done({})
+	var paid: Dictionary = {}
+	for snap: Dictionary in w.saved:
+		if int(snap["zl"]) >= Tajny.PAY:
+			paid = snap
+			break
+	_expect(not paid.is_empty() and int((paid["intro"] as Dictionary).get(Tajny.STAGE_KEY, 0)) == Tajny.Saved.DONE,
+			"the save that carries the 120 zł already says DONE (closing on CO DALEJ replayed the chapter and paid twice)")
+	_expect(t.step == "next" and hud.card_showing(), "then CO DALEJ waits for a tap")
+	_expect(not Tajny.resumes(int(w.intro[Tajny.STAGE_KEY])) and not Tajny.is_due(w), "a launch after closing on CO DALEJ: nothing to resume or replay")
+	t._card_pressed(0)
+	_expect(w.zl == Tajny.PAY, "the tap pays nothing more (%d zł)" % w.zl)
+	t.queue_free()
+	# Raced last session: the resume opens SZYBA straight away (not the Palm drive again).
+	var r := SaveWallet.new()
+	r.intro[Tajny.STAGE_KEY] = Tajny.Saved.BOUGHT
+	r.intro[Tajny.CP_KEY] = Tajny.Cp.RACED
+	r.intro[Tajny.WON_KEY] = 1
+	r.intro[Tajny.GRADE_KEY] = 94
+	var t2 := _tajny(r, hud, dlg)
+	t2._load_run()
+	_expect(t2.cp == Tajny.Cp.RACED and t2.won and is_equal_approx(t2.grade, 9.4), "the checkpoint, the winner and the grade come back from the save")
+	t2._begin()
+	_expect(t2.stage == Tajny.Stage.PAYOFF and t2.step == "slap", "raced, then closed: the resume is SZYBA, not the Palm (stage %d, step %s)" % [t2.stage, t2.step])
+	t2._close_window()
+	t2.queue_free()
+	# Tasted last session: at the Palm again the race call comes, not a second tasting.
+	var g := SaveWallet.new()
+	var t3 := _tajny(g, hud, dlg)
+	t3.stage = Tajny.Stage.TASTE
+	t3.grade = 8.7
+	t3._palm_done({})
+	_expect(int(g.intro.get(Tajny.CP_KEY, -1)) == Tajny.Cp.TASTED and int(g.intro.get(Tajny.GRADE_KEY, 0)) == 87,
+			"the tasting's end saves its checkpoint and grade: %s" % [g.intro])
+	t3._hide_own_card()
+	t3.cp = Tajny.Cp.TASTED
+	t3.stage = Tajny.Stage.TO_PALM
+	t3.step = ""
+	t3._palm_kerb = {"ring": Vector3.ZERO}
+	t3.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]
+	for i in 4:
+		t3._run_tick(0.3)
+	_expect(t3.step == "race_call" and t3._palm_ui == null, "tasted before: at the Palm the race is called, no second tasting (step %s)" % t3.step)
+	t3.queue_free()
+	# The bribe: the choice in the save that carries the money.
+	var b := SaveWallet.new()
+	var t4 := _tajny(b, hud, dlg)
+	t4._bribe_answer(0)
+	var with_money: Dictionary = b.saved.back() if not b.saved.is_empty() else {}
+	_expect(int(with_money.get("zl", 0)) == Tajny.BRIBE and int((with_money.get("intro", {}) as Dictionary).get(Tajny.BRIBE_KEY, 0)) == 1,
+			"the bribe's 100 zł and the choice are one save (it could be offered and paid again): %s" % [with_money])
+	t4._bribe_answer(1)
+	_expect(int(b.intro.get(Tajny.BRIBE_KEY, 0)) == 2 and int((b.saved.back()["intro"] as Dictionary).get(Tajny.BRIBE_KEY, 0)) == 2, "showing it to the camera is saved too")
+	t4.queue_free()
+	if t2._window_ui != null:
+		t2._window_ui.queue_free()
+	for sw: Node in [w, r, g, b]:
+		sw.free()
+	hud.queue_free()
+	dlg.queue_free()
+
+
+## The opening in a run with a save, a HUD and the words; no map.
+func _tajny(w: Node, hud: CanvasLayer, dlg: Node) -> Tajny:
+	var t := Tajny.new()
+	root.add_child(t)
+	t.set_process(false)
+	t.wallet = w
+	t.hud = hud
+	t.dialogue_node = dlg
+	t.saved = int(w.intro.get(Tajny.STAGE_KEY, 0)) as Tajny.Saved
+	t.phase = Tajny.Phase.RUN
+	t.active = true
+	t._porsza = Node3D.new()
+	t.add_child(t._porsza)
+	t._beacon = Tajny.Beacon.new()
+	t.add_child(t._beacon)
+	t._beacon.setup(Tajny.COLOUR, Tajny.DARK)
+	return t
