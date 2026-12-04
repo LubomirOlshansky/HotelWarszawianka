@@ -187,7 +187,7 @@ static func parse(flag: String) -> Dictionary:
 		var k := parts[i]
 		var v := parts[i + 1] if i + 1 < parts.size() else ""
 		match k:
-			"bot", "hold", "night", "skins":
+			"bot", "hold", "night", "skins", "book":
 				out[k] = true
 				i += 1
 				continue
@@ -930,6 +930,12 @@ func send_invite() -> void:
 	var who := Sim.ui("invite_from")
 	hud.show_note("COTAM · %s" % Lang.pick(str(who[0]), str(who[1])), body, COTAM_GREEN, Messages.QUEST_LINE)
 	print("chairs: invite: the COTAM note sent, the map mark up")
+	if bool(_opts.get("book", false)):
+		# `--chairs=invite:book` (shots): the QUESTS screen's jobs tab 4 s after the note, the new row on it.
+		get_tree().create_timer(4.0).timeout.connect(func() -> void:
+			hud.map_pressed.emit()
+			if hud.full_map_open():
+				hud.full_map.open_screen("jobs", "job_chairs"))
 
 
 ## After hours now: the clock in chair_race.json `after_hours` [from, to) (or `:night`).
