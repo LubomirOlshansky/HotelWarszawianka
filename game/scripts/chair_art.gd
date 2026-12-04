@@ -115,6 +115,9 @@ const F_PIVOT := Vector2(22, 61)
 const F_POSES := ["idle", "cheer", "clap", "point", "slump"]
 ## The riders' rows in riders.png by id.
 const LOOKS := ["you", "olek", "bozena", "brajan", "aga", "marek"]
+## PR 3b: the player's other chairs, one row each in skins.png (chair_race.json `skins` `order` after "office"),
+## loaded only when a race needs one (`skins_tex`).
+const SKINS_PATH := "res://art/chair_race/skins.png"
 ## The minimap's sprite (HUD px): 72 x 54.
 const MINI := Vector2(52, 30)
 
@@ -132,6 +135,8 @@ var mini_k := 0.0
 var mini_at_px := Vector2.ZERO
 ## The race's looks by chair (rows of riders.png).
 var looks: PackedInt32Array = []
+## PR 3b: chair 0's row in skins.png (-1: riders.png's own office chair).
+var skin_row := -1
 
 var _pen: Kit
 var _ci: CanvasItem
@@ -145,6 +150,7 @@ var _sky_tex: Texture2D
 var _below_tex: Texture2D
 
 static var _meta: Dictionary = {}
+static var _skins_tex: Texture2D
 
 
 static func meta() -> Dictionary:
@@ -241,9 +247,29 @@ func fx(name: String) -> Array:
 ## (`rider_flip`).
 func rider(chair: int, heading: int, pose: int) -> Rect2:
 	var look := looks[chair] if chair < looks.size() else 0
+	if chair == 0 and skin_row >= 0:
+		look = skin_row
 	var h := posmod(heading, HEADINGS)
 	var col := DRAWN.find(int(MIRROR.get(h, h)))
 	return Rect2((col * POSES + clampi(pose, 0, POSES - 1)) * RW, look * RH, RW, RH)
+
+
+## The sheet chair `chair`'s cells are on (`rider`): skins.png for the player's picked skin, else riders.png.
+func tex(chair: int) -> Texture2D:
+	return skins_tex() if chair == 0 and skin_row >= 0 else RIDERS
+
+
+## PR 3b: skin `id`'s row in skins.png (-1 for the office chair or an unknown id).
+static func skin_row_of(id: String) -> int:
+	var order: Array = (Sim.table().get("skins", {}) as Dictionary).get("order", ["office"])
+	return order.find(id) - 1 if order.find(id) > 0 else -1
+
+
+## skins.png, loaded the first time a skin is drawn (riders.png's size again for four rows: 1120 x 272).
+static func skins_tex() -> Texture2D:
+	if _skins_tex == null and ResourceLoader.exists(SKINS_PATH):
+		_skins_tex = load(SKINS_PATH) as Texture2D
+	return _skins_tex if _skins_tex != null else RIDERS
 
 
 ## Whether heading 0..7 is drawn mirrored (W, SW, NW).
