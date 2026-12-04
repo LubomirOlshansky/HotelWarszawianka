@@ -37,6 +37,8 @@ const TABLE: Array[Dictionary] = [
 	{"key": "first_scene", "script": "res://scripts/first_scene.gd", "node": "FirstScene", "tris": 19800, "own": 0},
 	{"key": "skwer_zlota", "script": "res://scripts/skwer_zlota.gd", "node": "SkwerZlota", "tris": 5300, "own": 0},
 	{"key": "centralny_ramp", "script": "res://scripts/centralny_ramp.gd", "node": "CentralnyRamp", "tris": 5900, "own": 0},
+	{"key": "centralna_north", "script": "res://scripts/centralna_north.gd", "node": "CentralnaNorth", "tris": 7000, "own": 1},
+	{"key": "centralna_taxis", "script": "res://scripts/centralna_taxis.gd", "node": "CentralnaTaxis", "tris": 780, "own": 0},
 	{"key": "trasa_wz", "script": "res://scripts/trasa_wz.gd", "node": "TrasaWZ", "tris": 20300, "own": 0},
 	{"key": "patelnia", "script": "res://scripts/patelnia.gd", "node": "Patelnia", "tris": 19300, "own": 0},
 	{"key": "plac_pieciu_rogow", "script": "res://scripts/plac_pieciu_rogow.gd", "node": "PlacPieciuRogow", "tris": 10200, "own": 0},
@@ -57,13 +59,14 @@ const TABLE: Array[Dictionary] = [
 	{"key": "syrenka_plaza", "script": "res://scripts/syrenka_plaza.gd", "node": "SyrenkaPlaza", "tris": 4000, "own": 0},
 	{"key": "towarowa22_life", "script": "res://scripts/towarowa22_life.gd", "node": "Towarowa22Life", "tris": 20800, "own": 0,
 			"solo": ["towarowa22"]},
+	{"key": "spire_staff_door", "script": "res://scripts/spire_staff_door.gd", "node": "SpireStaffDoor", "tris": 1700, "own": 0},
 ]
 
 ## Per place key: {"tris": triangles (poured and own), "own": draw items of its own, "ms": build ms}.
 var facts := {}
 ## The merged sector meshes, after `build`.
 var sector_meshes: Array[MeshInstance3D] = []
-## The poured meshes waiting for the merge: [mesh, shadows].
+## The poured meshes waiting for the merge: [mesh, shadows, sector anchor].
 var _poured: Array = []
 ## Triangles of the merged meshes (what the merge kept), for the log line and the check.
 var merged_tris := 0
@@ -106,20 +109,23 @@ func build(map: Node3D, ctx: Dictionary, solo_site := "") -> void:
 
 
 ## Takes a poured mesh (Place.pour): kept until `_merge` puts every one into its sector's mesh.
-func take(mesh: ArrayMesh, shadows: bool) -> void:
-	_poured.append([mesh, shadows])
+func take(mesh: ArrayMesh, shadows: bool, sector_anchor := Vector2.INF) -> void:
+	_poured.append([mesh, shadows, sector_anchor])
 
 
 ## One MeshInstance3D per (sector, shadows): the poured meshes' arrays concatenated as they are
 ## (positions, normals, colours and both UV sets are copied value for value, so the actors'
-## material reads exactly what it read before). The cell is the sector of the mesh's AABB centre.
+## material reads exactly what it read before). The batch anchor defaults to the mesh's AABB centre.
 func _merge() -> void:
 	var groups := {}  # "cx_cz_shadows" -> {"cx", "cz", "shadows", "meshes"}
 	for rec: Array in _poured:
 		var mesh := rec[0] as ArrayMesh
-		var c := mesh.get_aabb().get_center()
-		var cx := floori(c.x / CELL)
-		var cz := floori(c.z / CELL)
+		var anchor: Vector2 = rec[2]
+		if anchor == Vector2.INF:
+			var c := mesh.get_aabb().get_center()
+			anchor = Vector2(c.x, c.z)
+		var cx := floori(anchor.x / CELL)
+		var cz := floori(anchor.y / CELL)
 		var gk := "%d_%d_%d" % [cx, cz, 1 if rec[1] else 0]
 		if not groups.has(gk):
 			groups[gk] = {"cx": cx, "cz": cz, "shadows": rec[1], "meshes": []}

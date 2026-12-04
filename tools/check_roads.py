@@ -71,7 +71,8 @@ TRAM_HALF, RAIL_HALF = 1.5, 2.0
 HEIGHT_STEP = 8.0         # lane_graph.gd
 DECK_CELL = 16.0          # map_builder.gd
 APRON_TAPER = 3.0         # map_builder.gd APRON_TAPER (map round 2): an apron fades out past its sides
-FILL_SEAM = 0.4           # map_builder.gd FILL_SEAM (PT-41): a sliver between two approaches takes the lower level
+SEAM_DROP = 0.5           # map_builder.gd SEAM_DROP (TD-31): an approach's round join only over an embankment
+FILL_SEAM = 0.4           # PT-41: a sliver between two approaches takes the lower level (map_builder.gd's seams since TD-31 PR 3; kept here: bake_structures' walls read it)
 FILL_SEAM_STEP = 1.0      # map_builder.gd FILL_SEAM_STEP: ...when their levels there are this close
 SET_SINK = 0.1            # map_builder.gd SET_SINK (loop 3e): the drawn ground under a lowering ground profile
 SET_FINE = 0.001          # map_builder.gd SET_FINE (loop 3e): sub-cells only where a profile lies this far under the grid
@@ -335,6 +336,16 @@ class Map:
                     dq = math.hypot(x - q[0], z - q[1])
                     if dq <= w and dq < set_lat:
                         set_h, set_lat = hq, dq
+            if not d["s"] and ((u < 0 and k > 0) or (u > 1 and k < len(d["pts"]) - 2)):
+                # TD-31: an approach's round join (map_builder _fill_base): the outside of a bend.
+                vi = k if u < 0 else k + 1
+                q = d["pts"][vi]
+                q0, q1 = d["pts"][vi - 1], d["pts"][vi + 1]
+                px, pz = x - q[0], z - q[1]
+                if d["h"][vi] > h + SEAM_DROP and math.hypot(px, pz) <= min(d["l"], d["r"]) \
+                        and px * (q[0] - q0[0]) + pz * (q[1] - q0[1]) > 0 and px * (q1[0] - q[0]) + pz * (q1[1] - q[1]) < 0:
+                    h = d["h"][vi]   # the wedge itself: past the segment in, before the segment out
+                continue
             if (u < 0 and k > 0) or (u > 1 and k < len(d["pts"]) - 2) or u < -0.05 or u > 1.05:
                 continue
             lat = (abx * (z - a[1]) - abz * (x - a[0])) / math.sqrt(l2)
