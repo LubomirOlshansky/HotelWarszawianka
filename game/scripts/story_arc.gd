@@ -13,8 +13,9 @@ extends RefCounted
 ##
 ## Pure (no nodes): it reads the save's facts (wallet.gd `intro` and `jobs`), so
 ## game/tools/check_story_arc.gd tests it with made-up saves.
-## - done: `qdone_<id>` (quest_book.gd DONE_KEY, set by activity.gd `finish` since 2026-11-25);
-##   older saves: the chapter's `old_job` count in `jobs`. Chapter 1 (the Tajny klient opening):
+## - done: `qdone_<id>` (quest_book.gd DONE_KEY, set by activity.gd `finish` since 2026-11-25), the
+##   one truth that STORY and the call gate both read; a save older than the marks gets them from
+##   the chapter's `old_job` count in `jobs` once, as it loads (`settle_old`, Astra #10). Chapter 1 (the Tajny klient opening):
 ##   its own stage 3 (tajny_klient.gd STAGE_KEY), or, on a save that never saw it (stage 0, not owed: an
 ##   older save, or the opening off), the old guide's end (`intro.done`) or any job done.
 ## - gold: `qgold_<id>` (written by the chapter's result, phase 3).
@@ -89,8 +90,22 @@ static func is_done(id: String, intro: Dictionary, jobs: Dictionary) -> bool:
 		if stage > 0 or intro.has(TAJNY_OWED) or intro.has(TAJNY_NO):
 			return false
 		return intro.has("done") or _jobs_total(jobs) > 0
-	var old := str(chapter(id).get("old_job", ""))
-	return old != "" and int(jobs.get(old, 0)) > 0
+	return false
+
+
+## Astra #10: a save older than the `qdone_` marks (2026-11-25) gets them from its job counts: a
+## chapter whose `old_job` (story_arc.json) was paid is marked done in `intro`, so STORY and the
+## call gate (main.gd `story_closed`, quest_book.gd `is_done`) read the same mark and no friend
+## phones about a chapter STORY shows done. wallet.gd `load_save` runs it; true when it marked one.
+static func settle_old(intro: Dictionary, jobs: Dictionary) -> bool:
+	var marked := false
+	for c: Dictionary in chapters():
+		var old := str(c.get("old_job", ""))
+		var id := str(c["id"])
+		if old != "" and int(jobs.get(old, 0)) > 0 and not intro.has(DONE_KEY + id):
+			intro[DONE_KEY + id] = 1
+			marked = true
+	return marked
 
 
 ## Won, not only finished (gold); a finish without it is silver.

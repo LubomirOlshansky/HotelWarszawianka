@@ -1,7 +1,8 @@
 extends RefCounted
 ## Zagłębie Kebabowe (docs/design/zaglebie-kebabowe.md; F, 2026-11-02): the cluster of kebab shops
-## on Al. Solidarności by Kino Femina, with a craft-kebab spot, and the delivery quests that start
-## from there. Data and rules only (no nodes): jobs.gd adds the five stands (`extra_pois`) and
+## in the row of green-roofed pavilions on Al. Jana Pawła II between Nowolipie and Al. Solidarności,
+## a short walk from Kino Femina (F moved it to the real row on 2026-12-03), with a craft-kebab spot,
+## and the delivery quests that start from there. Data and rules only (no nodes): jobs.gd adds the five stands (`extra_pois`) and
 ## applies the orders' twists (`pay`, `fair`, `heat_slow`), storefronts.gd hangs the neon fascias
 ## (`VENUE_LL`, `FEMINA`), dialogue.json has the words (`kebab_vendor` tags `zag_*`, group `zaglebie`).
 ## Every name is our parody (brand_denylist.json carries the real ones); Kino Femina is a real place.
@@ -16,27 +17,38 @@ const Notebook := preload("res://scripts/notebook.gd")
 ## Kino Femina, Al. Solidarności 115 (OSM / the cinema's address): its fascia sign. [lat, lon].
 const FEMINA_ID := "zag_femina"
 const FEMINA := [52.24205, 20.99459]
-## The five shops, west to east along the south pavement of Al. Solidarności (their doors 10 m off
-## the road's centre line). id, tag (the vendor's line tag and the stand's key), board (the name under
+## The real pavilion row (the landmark site `zaglebie_row`, landmarks/muranow.gd): the middle of its
+## street front on Al. Jana Pawła II, [lat, lon]. The welcome and the checks measure from here.
+const ROW := [52.243002, 20.993171]
+## The five shops, north to south along the row's front (their doors 1.5 m out from the pavilions'
+## glass, on the pavement between the parking bays and the row): they are pavilions of the row, so
+## `pav` tells jobs.gd to draw no kiosk for them (the building is the shop). id, tag (the vendor's line tag and the stand's key), board (the name under
 ## KEBAB on the stand), lines (the neon fascia), tube colour, ll (the door, [lat, lon]), pay (the
 ## fare's multiplier), fair (the "fair time" multiplier: more is a more forgiving heat), min_road
 ## (shortest trip it will send, m), night (extra multiplier after dark).
 const SHOPS := [
 	{"id": "zag_krol", "tag": "zag_krol", "board": "KRÓL MAZOWSZA", "lines": ["KEBAB KRÓL", "MAZOWSZA"],
-		"tube": Color(1.0, 0.72, 0.12), "ll": [52.24181, 20.99398], "pay": 1.25, "fair": 1.0, "min_road": 700.0, "night": 1.0,
+		"tube": Color(1.0, 0.72, 0.12), "ll": [52.243235, 20.992945], "pay": 1.25, "fair": 1.0, "min_road": 700.0, "night": 1.0,
 		"set": "Zestaw Królewski"},
 	{"id": "zag_stambul", "tag": "zag_stambul", "board": "STAMBUŁ 24", "lines": ["STAMBUŁ 24"],
-		"tube": Color(0.1, 0.9, 1.0), "ll": [52.24194, 20.99434], "pay": 1.0, "fair": 1.0, "min_road": 0.0, "night": 1.25,
+		"tube": Color(0.1, 0.9, 1.0), "ll": [52.243107, 20.993055], "pay": 1.0, "fair": 1.0, "min_road": 0.0, "night": 1.25,
 		"set": "Nocna Porcja"},
 	{"id": "zag_pasza", "tag": "zag_pasza", "board": "DONER PASZA", "lines": ["DONER", "PASZA"],
-		"tube": Color(1.0, 0.1, 0.4), "ll": [52.24214, 20.99495], "pay": 1.0, "fair": 0.8, "min_road": 0.0, "night": 1.0,
+		"tube": Color(1.0, 0.1, 0.4), "ll": [52.242979, 20.993165], "pay": 1.0, "fair": 0.8, "min_road": 0.0, "night": 1.0,
 		"set": "Szybki Pasza"},
 	{"id": "zag_erdal", "tag": "zag_erdal", "board": "U WUJKA ERDALA", "lines": ["U WUJKA", "ERDALA"],
-		"tube": Color(0.2, 1.0, 0.45), "ll": [52.24225, 20.99529], "pay": 1.0, "fair": 1.0, "min_road": 0.0, "night": 1.0,
+		"tube": Color(0.2, 1.0, 0.45), "ll": [52.242852, 20.993275], "pay": 1.0, "fair": 1.0, "min_road": 0.0, "night": 1.0,
 		"set": "Rodzinny", "tip": 2.0},
 	{"id": "zag_rozen", "tag": "zag_rozen", "board": "ZAKWAS I ROŻEN", "lines": ["ZAKWAS", "I ROŻEN", "CRAFT KEBAB"],
-		"tube": Color(1.0, 0.85, 0.35), "ll": [52.24235, 20.99559], "pay": 1.0, "fair": 1.0, "min_road": 0.0, "night": 1.0,
+		"tube": Color(1.0, 0.85, 0.35), "ll": [52.242724, 20.993385], "pay": 1.0, "fair": 1.0, "min_road": 0.0, "night": 1.0,
 		"set": "Rzemieślniczy", "craft": true},
+]
+## The row's other pavilions: parody kebab signs only (no quest, no vendor lines), between the five.
+## id, lines (the neon fascia), tube colour, ll (the fascia's spot on the glass, [lat, lon]).
+const SIGNS := [
+	{"id": "zag_lapko", "lines": ["ŁAPKO", "KEBAB"], "tube": Color(1.0, 0.45, 0.1), "ll": [52.243176, 20.993016]},
+	{"id": "zag_tandem", "lines": ["TANDEM", "KEBAB"], "tube": Color(0.55, 0.4, 1.0), "ll": [52.242921, 20.993236]},
+	{"id": "zag_pitapan", "lines": ["PITA PAN"], "tube": Color(0.3, 0.85, 1.0), "ll": [52.242793, 20.993345]},
 ]
 ## The craft kebab: wait this long (s) for the hand-carved one; it pays CRAFT_PAY times and keeps its
 ## heat CRAFT_FAIR times longer. Taking the plain one pays as any shop.
@@ -48,8 +60,15 @@ const TRAIL_ZL := 120
 const TRAIL_RESPECT := 25
 const KEEP_TRAIL := "zaglebie_trail"
 const KEEP_SEEN := "zaglebie_seen"
-## The welcome line plays once when the car comes this near Femina (m).
+## The welcome line plays once when the car comes this near the row (m).
 const WELCOME_R := 80.0
+## The row's street front faces this way (map x, z; unit): from the glass out to the avenue. The
+## neon fascias aim along it (`sign_ray`), not at the nearest address: six of the eight would take
+## Nowolipie 17B's (the block behind) and share one wall.
+const FRONT_OUT := Vector2(-0.882, 0.472)
+## The map's own kebab pois this near the row are the row's real pavilions, which the five shops
+## stand for now: jobs.gd drops them (`replaces`), so no generic kiosk stands in the row (m).
+const ROW_R := 50.0
 ## Stand body: the generic kiosk's width, so jobs.gd `_kerb` leaves the same room.
 const STAND_W := 6.0
 
@@ -76,8 +95,28 @@ static func extra_pois(origin: Array) -> Array[Dictionary]:
 	for s: Dictionary in SHOPS:
 		var ll: Array = s["ll"]
 		var p := Notebook.project(origin, float(ll[0]), float(ll[1]))
-		out.append({"k": "kebab", "x": p.x, "z": p.y, "door": [p.x, p.y], "w": STAND_W, "zag": s["tag"]})
+		out.append({"k": "kebab", "x": p.x, "z": p.y, "door": [p.x, p.y], "w": STAND_W, "zag": s["tag"], "pav": true})
 	return out
+
+
+## True when a map kebab poi at `at` is one of the row's real pavilions (the five shops replace it).
+static func replaces(origin: Array, at: Vector2) -> bool:
+	return at.distance_to(row_at(origin)) <= ROW_R
+
+
+## A row pavilion's sign ray for storefronts.gd: [road, bld], from 8 m out on the pavement through
+## `id`'s fascia spot to 4 m inside the pavilion; [] for an id that is not one of the row's.
+static func sign_ray(origin: Array, id: String) -> Array:
+	for s: Dictionary in SHOPS + SIGNS:
+		if s["id"] == id:
+			var at := Notebook.project(origin, float(s["ll"][0]), float(s["ll"][1]))
+			return [at + FRONT_OUT * 8.0, at - FRONT_OUT * 4.0]
+	return []
+
+
+## The row's point on the map (m): the welcome's centre.
+static func row_at(origin: Array) -> Vector2:
+	return Notebook.project(origin, float(ROW[0]), float(ROW[1]))
 
 
 ## Femina's point on the map (m).
