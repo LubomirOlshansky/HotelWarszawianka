@@ -75,6 +75,7 @@ static func sheets_out() -> void:
 	LANE_TEX = null
 	TILES_TEX = null
 	ROOM_TEX = null
+	_skins_tex = null  # PR 3b: the chairs' sheet, loaded at a race's start when a chair is picked
 
 
 ## True while the sheets are loaded (check_chair_race: none at launch, none after the visit).
