@@ -788,6 +788,15 @@ const INFO := {
 	"brzozowski": ["Pałac Brzozowskich",
 			"Pałac z kolumnowym gankiem ukryty w podwórzu przy Brackiej.",
 			"A columned palace hidden in a courtyard off Bracka."],
+	"metropoint": ["Biurowiec przy Hrubieszowskiej 6B",
+			"Szklane biura ze srebrnymi żaluzjami i zielonymi tarasami.",
+			"Glass offices with silver fins and planted terraces."],
+	"pauza_ochota": ["Dom przy Joteyki 3",
+			"Jasne mieszkania i otwarty dziedziniec od strony parku.",
+			"Pale apartments around an open courtyard facing the park."],
+	"polityka_bldg": ["Dom redakcji przy Słupeckiej 6",
+			"Dwa skrzydła redakcji połączone przeszklonym łącznikiem.",
+			"Two editorial wings joined by a glazed link."],
 	"mokotowska_square": ["Mokotowska Square",
 			"Jasny biurowiec dawnego Metalexportu przy Mokotowskiej.",
 			"The former Metalexport offices in pale stone on Mokotowska."],
@@ -2143,6 +2152,12 @@ func _find_sites() -> void:
 	_find_kiersnowska()
 	_find_solec_ludna()
 	_find_gryfy_indigo_brzozowski()
+	# Row 80: the carded models take their named outlines before the quiet sites.
+	for entry: Array in [["metropoint", "Metropoint Office"], ["pauza_ochota", "Pauza Ochota"],
+			["polityka_bldg", "Polityka"]]:
+		var outline := _landmark(entry[1])
+		if outline.size() >= 3:
+			_add_site(entry[0], [outline])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2502,6 +2517,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_przezdziecki(s)
 			"bibl_krasinskich":
 				_build_bibl_krasinskich(s)
+			"metropoint":
+				_build_metropoint(s)
+			"pauza_ochota":
+				_build_pauza_ochota(s)
+			"polityka_bldg":
+				_build_polityka_bldg(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":

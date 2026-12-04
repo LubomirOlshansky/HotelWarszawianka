@@ -64,6 +64,9 @@ const BUDGET := {
 		"pod_gryfami": 1900,
 		"indigo": 1950,
 		"brzozowski": 1450,
+		"metropoint": 2200,
+		"pauza_ochota": 2450,
+		"polityka_bldg": 1600,
 		"rez_symfonia": 2900,
 		"symfonia": 1300,
 		"stacja_dializ": 1450,
@@ -234,6 +237,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or name in ["Pałac Teppera-Dückerta", "Villa Bogoria"] \
 				or name in ["Ibis Styles", "Ibis Budget Warszawa Centrum"] \
 				or name in ["Moxy Warsaw City", "Ibis Styles Warszawa City"] \
+				or name in ["Metropoint Office", "Pauza Ochota", "Polityka"] \
 				or name in ["Ministerstwo Aktywów Państwowych", "Ministerstwo Cyfryzacji", "Ethos", "Nautilus"] \
 				or name == "Ministerstwo Funduszy i Polityki Regionalnej" \
 				or name in ["Zachęta", "Pałac Prezydencki", "DOSIR \"Prawy Brzeg\"", "Budynek A", "Torwar II"] \
@@ -315,6 +319,19 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(417.97, -1918.65)]:
 		if marks.replaces(at):
 			problems.append("Praga row 44: the neighbouring LoD2 run at %s would be dropped" % at)
+	# Row 80 replaces named OSM shells. LoD2 only has neighbouring runs at these three plots.
+	for pair: Array in [["metropoint", Vector2(-3039.60, 377.52)], ["pauza_ochota", Vector2(-2994.29, 1598.85)],
+			["polityka_bldg", Vector2(-2839.99, 1480.18)]]:
+		if not marks.replaces(pair[1]) or _host_at(marks, pair[1], {}).get("key") != pair[0]:
+			problems.append("%s: its mapped shell is no longer owned by the site" % pair[0])
+	for pair: Array in [["metropoint", Vector2(-3043.93, 408.67)], ["pauza_ochota", Vector2(-2956.09, 1599.57)],
+			["polityka_bldg", Vector2(-2867.0, 1490.26)], ["polityka_bldg", Vector2(-2862.16, 1444.41)]]:
+		if marks.replaces(pair[1]):
+			problems.append("%s: the neighbouring LoD2 run at %s would be dropped" % pair)
+	if _host_at(marks, Vector2(-2997.76, 358.89), {}).get("key") != "crown_square":
+		problems.append("metropoint: the adjacent office run no longer belongs to Crown Square")
+	if marks.replaces(Vector2(-2995.0, 1607.0)):
+		problems.append("pauza_ochota: the open courtyard would be covered by a replacement zone")
 	# Finlandzka 10 takes the office, the low wings and stair run. Finlandzka 12 and the flats stay.
 	for at: Vector2 in [Vector2(1808.64, -339.23), Vector2(1822.21, -339.81),
 			Vector2(1794.69, -338.57), Vector2(1808.62, -347.01)]:
@@ -1224,6 +1241,12 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 				problems.append("tvp_powstancow: its card reaches the Prudential roof")
 		"nsa":
 			marks._build_nsa(s)
+		"metropoint":
+			marks._build_metropoint(s)
+		"pauza_ochota":
+			marks._build_pauza_ochota(s)
+		"polityka_bldg":
+			marks._build_polityka_bldg(s)
 		"rez_symfonia":
 			marks._build_rez_symfonia(s)
 		"symfonia":

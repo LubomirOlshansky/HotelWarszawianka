@@ -8442,3 +8442,137 @@ func _grzybowska_park_entry(base: PackedVector2Array) -> void:
 		if i == 17:
 			kit_lobby(w * 0.37, w * 0.63, 3.31, Color("#b8a28a"))
 		kit_shade(0.08, w - 0.08, _g + 4.18, 0.095, GRZYBOWSKA_PARK_RIM)
+
+
+# --- Metropoint Office (docs/landmarks/specs/metropoint.md) ------------------------------------
+
+const METROPOINT_WALL := Color("#506775")
+const METROPOINT_BASE := Color("#414d56")
+const METROPOINT_ROOF := Color("#626870")
+const METROPOINT_TERRACE := Color("#69765c")
+const METROPOINT_FIN := Color("#adb7ba")
+const METROPOINT_FRAME := Color("#303b43")
+const METROPOINT_GLASS := Color("#75909f")
+const METROPOINT_LOBBY := Color("#938b7e")
+const METROPOINT_KAROLKOWA := [1, 1, 2, 2, 2, 2, 1, 1]
+const METROPOINT_HRUBIESZOWSKA := [2, 2, 1, 1, 2, 2]
+const METROPOINT_LANE := [1, 2, 2, 2, 2, 1]
+
+
+## The wide lower plate steps first at the south end, then back from the east patio.
+func _build_metropoint(site: Dictionary) -> void:
+	var origin := Vector2(-3063.0, 354.6)
+	kit_front(origin, origin + Vector2(0.984, -0.178))
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var base := _lpoly([[1.1, 1.0], [35.1, 1.0], [35.1, 12.1], [21.6, 12.1],
+		[21.6, 23.8], [23.5, 23.8], [23.5, 39.0], [7.7, 39.9], [7.3, 32.1], [1.1, 32.3]])
+	var first := _lpoly([[0.55, 0.6], [35.6, 0.6], [35.6, 14.1], [22.6, 14.1],
+		[22.6, 24.0], [24.1, 24.0], [24.1, 39.6], [7.2, 40.5], [6.8, 32.6], [0.55, 33.0]])
+	var shoulder := _lpoly([[0.0, 0.0], [36.1, 0.0], [36.1, 16.0], [23.2, 16.1],
+		[23.2, 24.2], [24.7, 24.2], [24.7, 40.1], [6.8, 41.1], [6.2, 33.2], [0.0, 33.5]])
+	var fifth := _lpoly([[0.35, 0.45], [35.55, 0.45], [35.55, 15.65], [22.85, 15.75],
+		[22.85, 32.25], [0.35, 32.9]])
+	var upper := _lpoly([[0.85, 0.95], [22.0, 0.95], [22.0, 31.3], [0.85, 32.0]])
+	_prism(base, _g - 0.9, _g + 3.7, METROPOINT_BASE, Color.TRANSPARENT)
+	_prism(first, _g + 3.7, _g + 7.4, METROPOINT_WALL.darkened(0.1), Color.TRANSPARENT)
+	_soffit(first, _g + 3.7, METROPOINT_BASE)
+	_prism(shoulder, _g + 7.4, _g + 18.5, METROPOINT_WALL, METROPOINT_ROOF)
+	_soffit(shoulder, _g + 7.4, METROPOINT_BASE)
+	_prism(fifth, _g + 18.5, _g + 22.2, METROPOINT_WALL, METROPOINT_ROOF)
+	_prism(upper, _g + 22.2, _g + 40.7, METROPOINT_WALL, METROPOINT_ROOF)
+	# The green roofs occupy the broad terraces inside their grey deck edges.
+	_lbox(15.6, 36.45, 8.35, 2.7, _g + 18.5, _g + 18.62, METROPOINT_TERRACE, M_STONE, METROPOINT_TERRACE)
+	_lbox(28.95, 8.1, 5.95, 7.0, _g + 22.2, _g + 22.32, METROPOINT_TERRACE, M_STONE, METROPOINT_TERRACE)
+	_collide(base)
+	_metropoint_office_faces(first, 3.7, 7.4, {
+		0: METROPOINT_LANE, 1: [1, 2, 1], 2: [2, 1, 2], 5: [1, 2, 2, 1],
+		6: METROPOINT_HRUBIESZOWSKA,
+		9: [1, 1, 2, 2, 2, -2, 1, 1]})
+	_metropoint_office_faces(shoulder, 7.4, 18.5, {
+		0: METROPOINT_LANE, 1: [1, 2, 2, 1], 2: [2, 1, 2], 3: [1, 2, 1],
+		5: [1, 2, 2, 1], 6: METROPOINT_HRUBIESZOWSKA, 7: [1, 2, 1],
+		8: [1, 1], 9: METROPOINT_KAROLKOWA})
+	_metropoint_office_faces(fifth, 18.5, 22.2, {
+		0: METROPOINT_LANE, 1: [1, 2, 2, 1], 2: [2, 1, 2], 3: [1, 2, 2, 1],
+		4: [2, 1, 1, 2], 5: METROPOINT_KAROLKOWA})
+	_metropoint_office_faces(upper, 22.2, 40.7, {
+		0: METROPOINT_LANE, 1: [1, 2, 2, 2, 1], 2: METROPOINT_HRUBIESZOWSKA, 3: METROPOINT_KAROLKOWA})
+	_metropoint_entry(base, first)
+
+
+## Broad glass groups and narrow returns keep the same mullion spacing within each office tier.
+func _metropoint_office_faces(ring: PackedVector2Array, low: float, high: float, rhythms: Dictionary) -> void:
+	for i: int in rhythms:
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		var weights: Array = rhythms[i]
+		var units := 0.0
+		for weight: int in weights:
+			units += absf(weight)
+		var module := (width - 0.46) / units
+		var centers := kit_rhythm(0.23, width - 0.23, weights)
+		kit_night("office_rows", high)
+		var runs: Array[Vector2] = [Vector2(0.23, width - 0.23)]
+		if weights.has(-2):
+			# The first Karolkowa tier leaves this two-module gap over the lobby.
+			var gap_mid := kit_rhythm(0.23, width - 0.23, METROPOINT_KAROLKOWA)[5]
+			runs = [Vector2(0.23, gap_mid - module), Vector2(gap_mid + module, width - 0.23)]
+		for run in runs:
+			kit_curtain(run.x, run.y, _g + low + 0.12, _g + high - 0.22, module, 3.7,
+					METROPOINT_GLASS, METROPOINT_WALL.darkened(0.18), METROPOINT_FRAME)
+		if width < 9.0:
+			continue  # the short recess returns have straight mullions without the projecting fins
+		var group := 0
+		for count: int in weights:
+			if count < 0:
+				continue
+			var u := centers[group]
+			group += 1
+			var half := module * count * 0.5
+			kit_face(0.09)
+			kit_lesenes(u - half + 0.05, u - half + 0.05, _g + low + 0.24,
+					_g + high - 0.26, 1, METROPOINT_FIN, minf(module * 0.18, 0.27))
+			kit_face(0.0)
+		kit_shade(0.24, width - 0.24, _g + high - 0.015, 0.14, METROPOINT_WALL)
+
+
+## The glass above the entrance continues over the signed step between the first two plates.
+func _metropoint_entry(base: PackedVector2Array, first: PackedVector2Array) -> void:
+	var width := kit_front_out(first[9], first[0], _out(first, first[9], first[0]))
+	var mid := kit_rhythm(0.23, width - 0.23, METROPOINT_KAROLKOWA)[5]
+	kit_crown_band(_g + 3.85, _g + 7.18, METROPOINT_LOBBY, mid - 2.35, mid + 2.35)
+	kit_face(0.14)
+	kit_lesenes(mid - 2.20, mid + 2.20, _g + 3.85, _g + 7.18, 4, METROPOINT_FIN, 0.12)
+
+	for i: int in [1, 5]:
+		var a := base[i]
+		var b := base[i + 1]
+		width = kit_front_out(a, b, _out(base, a, b))
+		kit_night("office_rows", 3.7)
+		kit_shop_band(0.55, width - 0.55, _g + 0.23, _g + 2.72, 3.55, METROPOINT_GLASS)
+
+	for i: int in [0, 6, 9]:
+		var a := base[i]
+		var b := base[(i + 1) % base.size()]
+		width = kit_front_out(a, b, _out(base, a, b))
+		kit_night("office_rows", 3.7)
+		var shops := [0.2, 0.49, 0.82] if i != 9 else [0.15, 0.40]
+		for fraction: float in shops:
+			kit_shopfront(width * fraction, _g + 0.2, _g + 2.76, minf(width * 0.11, 3.6),
+					METROPOINT_FRAME, METROPOINT_GLASS, METROPOINT_BASE)
+		if i != 9:
+			continue
+		mid = kit_rhythm(0.23, width - 0.23, METROPOINT_KAROLKOWA)[5]
+		kit_lobby(mid - 2.55, mid + 2.55, 2.99, METROPOINT_LOBBY)
+		kit_face(0.14)
+		kit_lesenes(mid - 2.55, mid + 2.55, _g + 0.12, _g + 2.99, 5, METROPOINT_FRAME, 0.11)
+		kit_face(0.0)
+		const WORD := "BIURA 6B"
+		const PITCH := 0.083
+		var left := mid - PixelFont.width(WORD) * PITCH * 0.5
+		PixelFont.each_pixel(WORD, 0, func(x: int, row: int) -> void:
+			var u := left + x * PITCH
+			var y := _g + 3.09 + (PixelFont.BODY + 6 - row) * PITCH
+			_kquad(u, u + PITCH, y, y + PITCH, 0.17, Color("#fff1d2"), M_LAMP))
