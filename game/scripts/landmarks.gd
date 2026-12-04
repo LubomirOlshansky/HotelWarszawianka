@@ -1103,6 +1103,12 @@ const INFO := {
 	"stolowka_pw": ["Stołówka Centralna PW",
 			"Studencka stołówka przy Rektorskiej z przeszkloną salą.",
 			"The campus canteen on Rektorska with a glass dining room."],
+	"bazar_polna": ["Bazar Polna",
+			"Hala targowa przy Polnej z galerią pod szerokim dachem.",
+			"Market hall on Polna with a gallery under a wide canopy."],
+	"polna_corner": ["Polna Corner",
+			"Szklany biurowiec przy Waryńskiego i dwie odnowione kamienice.",
+			"A glass office block and two restored Warsaw tenements."],
 	"architektura": ["Gmach Architektury",
 			"Dawne gimnazjum na rogu Koszykowej i Lwowskiej.",
 			"Former gymnasium at the corner of Koszykowa and Lwowska."],
@@ -2221,6 +2227,7 @@ func _find_sites() -> void:
 		var outline := _landmark(entry[1])
 		if outline.size() >= 3:
 			_add_site(entry[0], [outline])
+	_find_polna_sites()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2722,6 +2729,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_itb(s)
 			"stolowka_pw":
 				_build_stolowka_pw(s)
+			"bazar_polna":
+				_build_bazar_polna(s)
+			"polna_corner":
+				_build_polna_corner(s)
 			"architektura":
 				_build_architektura(s)
 			"inz_srodowiska":

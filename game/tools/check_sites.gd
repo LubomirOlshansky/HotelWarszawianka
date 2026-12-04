@@ -27,6 +27,7 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		"bazar_polna": 640, "polna_corner": 2850,
 		"zaglebie_row": 850, "nowolipie17b": 2250,
 		"ethos": 3000,
 		"nautilus": 2500,
@@ -216,6 +217,22 @@ func _centre(flat: Array) -> Vector2:
 
 
 func _check_zones(marks, data: Dictionary) -> void:
+	# Row 87: the market and glass office have named shells. Polna Corner also
+	# takes the two restored tenement shells and both historic LoD2 runs.
+	var polna_shells := {"bazar_polna": [90], "polna_corner": [6169, 6170, 6171]}
+	for key: String in polna_shells:
+		for i: int in polna_shells[key]:
+			var at := _centre(data["buildings"][i]["p"])
+			if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: OSM shell at %s is not replaced" % [key, at])
+	for at: Vector2 in [Vector2(-622.057, 1678.103), Vector2(-627.120, 1709.539)]:
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != "polna_corner":
+			problems.append("polna_corner: historic LoD2 run at %s is not fully replaced" % at)
+	# The detached market pavilion, red and green roofs and west corner house stay.
+	for at: Vector2 in [Vector2(-744.183, 1715.109), Vector2(-648.186, 1701.112),
+			Vector2(-640.398, 1682.392), Vector2(-656.164, 1678.214), Vector2(-680.660, 1655.194)]:
+		if marks.replaces(at):
+			problems.append("Polna row 87: neighbouring LoD2 run at %s would be dropped" % at)
 	# The 14 retail partitions and the 17B OSM shell belong to the two whole models.
 	for i in range(7127, 7141):
 		var at := _centre(data["buildings"][i]["p"])
@@ -1263,6 +1280,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks._id = k + 1
 	var walls0 := map._wall_faces.size()
 	match key:
+		"bazar_polna":
+			marks._build_bazar_polna(s)
+		"polna_corner":
+			marks._build_polna_corner(s)
 		"nik":
 			marks._build_nik(s)
 		"srodmiescie":

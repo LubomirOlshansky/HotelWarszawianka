@@ -32,6 +32,8 @@ const Fakes := preload("res://tools/fakes.gd")
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
+	"bazar_polna": 640,
+	"polna_corner": 2850,
 	"zaglebie_row": 850,
 	"nowolipie17b": 2250,
 	"bruhl_dig": 3000,  # 2026-12-03: the June 2026 archaeology of Pałac Brühla (Codex, measured 2995)

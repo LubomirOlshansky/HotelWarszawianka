@@ -15878,3 +15878,389 @@ func _brzozowski_court(width: float) -> void:
 	kit_ledge(middle - 3.09, middle + 3.09, g + 0.26, 0.15, trim, 1.98)
 	_collide(_lrect(Rect2(middle - 3.3, -0.18, 6.6, 2.35)))
 	_flood = false
+
+
+# --- Polna (docs/landmarks/specs/bazar_polna.md and polna_corner.md) --------------------------
+
+const BAZAR_POLNA_WALL := Color("#ba9a7e")
+const BAZAR_POLNA_STEEL := Color("#60747b")
+const BAZAR_POLNA_FRAME := Color("#d1d6d4")
+const BAZAR_POLNA_GLASS := Color("#546b71")
+const BAZAR_POLNA_ROOF := Color("#646e79")
+const POLNA_OFFICE_WALL := Color("#52656f")
+const POLNA_OFFICE_ROOF := Color("#626a70")
+const POLNA_OFFICE_SCREEN := Color("#303a41")
+const POLNA_OFFICE_FRAME := Color("#9aa9ac")
+const POLNA_OFFICE_GLASS := Color("#456477")
+const POLNA_40_WALL := Color("#dad6c9")
+const POLNA_40_ZINC := Color("#606a75")
+const PROGI_1_WALL := Color("#cbc9c4")
+const PROGI_1_SLATE := Color("#4e555f")
+const POLNA_HOUSE_FRAME := Color("#eeefeb")
+const POLNA_HOUSE_TRIM := Color("#9f9b91")
+const POLNA_40_RING := [
+	-624.8, 1734.9, -639.95, 1717.9, -637.8, 1716.1, -637.8, 1684.3,
+	-632.7, 1684.15, -631.6, 1685.4, -632.15, 1707.3, -626.2, 1713.7,
+	-623.6, 1716.6, -615.0, 1725.75,
+]
+const PROGI_1_ORIGIN := Vector2(-637.3, 1660.4)
+const PROGI_1_END := Vector2(-607.4, 1660.9)
+
+
+func _find_polna_sites() -> void:
+	var market := _landmark("Bazar Polna")
+	if market.size() >= 3:
+		_add_site("bazar_polna", [market])
+	var office := _landmark("Polna Corner")
+	if office.size() < 3:
+		return
+	kit_front(PROGI_1_ORIGIN, PROGI_1_END)
+	# The old LoD2 runs' bounds centres fall in the courts, outside their masonry.
+	# Cover those centres separately so the red- and green-roofed neighbours stay.
+	_add_site("polna_corner", [office, _pts(POLNA_40_RING), _progi_1_plan(),
+		_box_poly(Rect2(-623.1, 1677.1, 2.0, 2.0)),
+		_box_poly(Rect2(-628.1, 1708.6, 2.0, 2.0))])
+
+
+## The main deck follows the outline over the open Polna canopy and its parking-side steps.
+func _build_bazar_polna(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(Vector2(-730.1, 1731.0), Vector2(-695.6, 1700.2))
+	var body := _lpoly([[0.4, 0.35], [41.35, 0.35], [41.35, 26.15], [19.95, 26.15],
+		[19.95, 22.1], [0.48, 14.4]])
+	var roof := _lpoly([[0.0, 0.0], [46.25, 0.0], [46.44, 32.21], [43.83, 32.29],
+		[43.72, 26.56], [19.63, 26.51], [19.53, 22.27], [0.19, 14.65]])
+	var underside := _g + 7.7
+	var deck := _g + 8.15
+	_prism(body, _g - 0.8, underside, BAZAR_POLNA_WALL, Color.TRANSPARENT)
+	_prism(roof, underside, deck, BAZAR_POLNA_STEEL, BAZAR_POLNA_ROOF)
+	_soffit(roof, underside, BAZAR_POLNA_STEEL)
+	_collide(body)
+	for v: float in [1.4, 10.4, 19.35, 28.35]:
+		var pier := _circle(_w(45.1, v), 0.18, 6)
+		_prism(pier, _g - 0.8, underside, BAZAR_POLNA_STEEL, Color.TRANSPARENT)
+		_collide(pier)
+	# The stair head hangs below the near edge of the canopy and joins the upper hall.
+	_lbox(42.6, 3.05, 1.5, 2.35, _g + 4.0, underside, BAZAR_POLNA_STEEL)
+	var metal := Color("#a3a9ad")
+	_lbox(19.8, 15.4, 1.45, 1.25, deck, deck + 0.9, metal)
+	_lbox(34.5, 16.8, 1.7, 1.35, deck, deck + 1.0, metal)
+	_lbox(39.15, 9.3, 1.65, 1.65, deck, deck + 0.85, BAZAR_POLNA_STEEL)
+	for u: float in [12.9, 27.3, 37.5]:
+		_lbox(u, 5.4, 0.55, 0.33, deck, deck + 0.32, metal.darkened(0.23))
+	# The landing's glazed ends meet the house beneath the roof, with the hall behind.
+	_bazar_polna_stair()
+	kit_front(_w(44.1, 5.4), _w(44.1, 0.7))
+	kit_night("public_dark", 7.7)
+	kit_ribbon(0.12, 4.58, _g + 4.56, 2.89, 2.23, BAZAR_POLNA_FRAME, BAZAR_POLNA_GLASS)
+	kit_shade(0.08, 4.62, _g + 7.67, 0.14, BAZAR_POLNA_STEEL)
+	_bazar_polna_entry(body, roof)
+	_bazar_polna_sides(body)
+
+
+## The stair follows the street gallery from its northwest landing to the ground.
+func _bazar_polna_stair() -> void:
+	var lo := 12.4
+	var hi := 5.4
+	var start := _g + 0.06
+	var landing := _g + 4.0
+	var normal := Vector3(_b.x, 0.0, _b.y)
+	var turn := Vector3(_a.x, 0.0, _a.y)
+	var at := func(u: float, v: float, y: float) -> Vector3:
+		var p := _w(u, v)
+		return Vector3(p.x, y, p.y)
+	for i in 10:
+		var t := float(i) / 10.0
+		var next := float(i + 1) / 10.0
+		var v0 := lerpf(lo, hi, t)
+		var v1 := lerpf(lo, hi, next)
+		var y0 := lerpf(start, landing, t)
+		var y1 := lerpf(start, landing, next)
+		_quad(at.call(42.65, v0, y0), at.call(43.95, v0, y0),
+				at.call(43.95, v0, y1), at.call(42.65, v0, y1), normal, BAZAR_POLNA_STEEL)
+		_quad(at.call(42.65, v0, y1), at.call(43.95, v0, y1),
+				at.call(43.95, v1, y1), at.call(42.65, v1, y1), Vector3.UP, BAZAR_POLNA_FRAME.darkened(0.33))
+	_quad(at.call(43.96, lo, start + 0.12), at.call(43.96, hi, landing - 0.26),
+			at.call(43.96, hi, landing), at.call(43.96, lo, start + 0.40), turn, BAZAR_POLNA_STEEL)
+	_quad(at.call(43.97, lo, start + 1.03), at.call(43.97, hi, landing + 0.72),
+			at.call(43.97, hi, landing + 0.85), at.call(43.97, lo, start + 1.16), turn, BAZAR_POLNA_STEEL)
+
+
+## The Polna approach is recessed behind the canopy columns and the glazed stair landing.
+func _bazar_polna_entry(body: PackedVector2Array, roof: PackedVector2Array) -> void:
+	var width := kit_front_out(body[1], body[2], _out(body, body[1], body[2]))
+	# The frame runs from the southeast end towards the larger stair bay.
+	var bays := kit_rhythm(0.38, width - 0.38, [0.85, 1, 1.6, 1, 1.1])
+	for i in bays.size():
+		if i != 2:
+			kit_night("retail_podium" if i == 1 else "public_dark", 7.7)
+			var u := bays[i]
+			kit_ribbon(u - 1.85, u + 1.85, _g + 4.6, 2.6, 1.85, BAZAR_POLNA_FRAME, BAZAR_POLNA_GLASS)
+	kit_night("retail_podium", 7.7)
+	var centre := bays[2]
+	kit_shade(0.16, width - 0.16, _g + 4.38, 0.18, BAZAR_POLNA_WALL)
+	kit_shade(0.16, width - 0.16, _g + 7.61, 0.28, BAZAR_POLNA_WALL)
+	kit_gateway(centre, _g + 0.08, 1.95, 1.22, BAZAR_POLNA_STEEL, false)
+	for offset: float in [-4.1, 4.1]:
+		var u := centre + offset
+		kit_shopfront(u, _g + 0.62, _g + 2.91, 1.5, BAZAR_POLNA_FRAME, BAZAR_POLNA_GLASS,
+				BAZAR_POLNA_STEEL)
+		kit_face(0.08)
+		# Keep the smaller transom on overnight, with the larger market pane on shop hours.
+		kit_lobby(u - 1.38, u - 0.58, 2.7, Color("#cdbb96"))
+		kit_face(0.0)
+		kit_ledge(u - 1.57, u + 1.57, _g + 0.22, 0.20, BAZAR_POLNA_STEEL, 0.62)
+		kit_ledge(u - 1.57, u + 1.57, _g + 0.42, 0.20, BAZAR_POLNA_STEEL, 0.34)
+	# A narrow upper gallery with a dark guard and the letters above it.
+	kit_balcony_run(1.0, width - 1.0, _g + 4.0, Rail.SCREEN, BAZAR_POLNA_STEEL,
+			BAZAR_POLNA_STEEL, 0.85)
+	_kquad(centre - 3.68, centre + 3.68, _g + 5.22, _g + 6.36, 0.05, BAZAR_POLNA_STEEL.darkened(0.36))
+	kit_face(0.095)
+	kit_letters("TARG NA POLNEJ", centre, _g + 5.42, 0.72, Color("#f34e3e"), M_LAMP)
+	width = kit_front_out(roof[1], roof[2], _out(roof, roof[1], roof[2]))
+	for u: float in kit_rhythm(0.8, width - 0.8, [1, 1, 1, 1]):
+		kit_edge_line(Vector2(u - 0.25, _g + 7.83), Vector2(u + 0.25, _g + 7.83),
+				Color("#f3dfb2"), 0.22)
+
+
+func _bazar_polna_sides(body: PackedVector2Array) -> void:
+	var bay_weights := {
+		0: [1.45, 1, 1, 1, 1.25, -1.55],
+		2: [1.3, 1.15, -1.6, 1, 1.3, 1],
+		4: [0.9, 1, -1.2, 0.9],
+		5: [1, 0.75, -0.9, 1],
+	}
+	for i: int in bay_weights:
+		var a := body[i]
+		var b := body[(i + 1) % body.size()]
+		var width := kit_front_out(a, b, _out(body, a, b))
+		kit_night("public_dark" if i in [0, 2] else "industrial", 7.7)
+		var bays := kit_rhythm(0.36, width - 0.36, bay_weights[i])
+		var rows := [_g + 4.93, _g + 2.05] if i in [4, 5] else [_g + 4.68]
+		kit_casements(bays, rows, 1.16 if i in [4, 5] else 1.85, 0.58 if i in [4, 5] else 1.32,
+				BAZAR_POLNA_FRAME, BAZAR_POLNA_GLASS, Bars.MULLION, false)
+		kit_shade(0.13, width - 0.13, _g + 7.7, 0.27, BAZAR_POLNA_WALL)
+		_kquad(0.13, width - 0.13, _g + 0.07, _g + 0.65, 0.04, BAZAR_POLNA_STEEL)
+
+
+func _build_polna_corner(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(Vector2(-603.7, 1665.4), Vector2(-613.2, 1721.2))
+	_polna_office_massing()
+	# The green patio lies on the one-storey shop roof between the restored ranges.
+	var patio := _pts([-631.85, 1674.0, -614.95, 1674.5, -615.1, 1692.0,
+		-619.2, 1711.0, -617.4, 1723.3, -624.25, 1716.7, -631.8, 1710.0])
+	_prism(patio, _g - 0.8, _g + 3.7, PROGI_1_WALL.darkened(0.2), Color("#535b51"))
+	_collide(patio)
+	_polna_40_massing()
+	_progi_1_massing()
+
+
+## The glass bar meets the historic court on its west and cantilevers over the east pavement.
+func _polna_office_massing() -> void:
+	var body := _lpoly([[-2.45, 1.8], [-2.1, 0.5], [-1.0, -0.45], [0.7, -0.65],
+		[30.25, -0.62], [54.8, -0.36], [57.8, -0.18], [58.7, 0.62], [59.05, 1.9],
+		[58.35, 3.6], [53.7, 9.5], [46.2, 14.8], [42.1, 15.55], [42.0, 21.4],
+		[32.4, 22.85], [32.15, 15.6], [25.0, 14.25], [20.5, 13.55],
+		[9.4, 12.8], [3.3, 9.5]])
+	var base := _lpoly([[-0.7, 4.0], [1.1, 3.1], [30.0, 3.0], [54.7, 2.9],
+		[56.5, 3.85], [52.4, 9.4], [45.6, 14.25], [41.4, 15.15], [41.3, 21.2],
+		[33.0, 22.3], [32.4, 15.25], [25.0, 13.9], [20.0, 13.15],
+		[9.4, 12.35], [3.5, 9.0]])
+	var deck := _g + 33.3
+	var soffit := _g + 4.25
+	_prism(base, _g - 0.8, soffit, POLNA_OFFICE_WALL.darkened(0.25), Color.TRANSPARENT)
+	_prism(body, soffit, deck, POLNA_OFFICE_WALL, POLNA_OFFICE_ROOF)
+	_soffit(body, soffit, POLNA_OFFICE_SCREEN)
+	_collide(base)
+	var screen := _lpoly([[1.5, 1.55], [55.6, 1.6], [55.9, 3.25], [51.1, 8.9],
+		[43.0, 13.6], [34.4, 14.7], [26.6, 13.4], [13.2, 11.0], [4.0, 7.9]])
+	_ring_slab(screen, deck, deck + 1.15, 0.23, POLNA_OFFICE_SCREEN)
+	for i in screen.size():
+		var a := screen[i]
+		var b := screen[(i + 1) % screen.size()]
+		_wall(a, b, deck, deck + 1.15, -_out(screen, a, b), POLNA_OFFICE_SCREEN)
+	var plant := Color("#91999d")
+	_lbox(8.4, 5.45, 4.0, 1.7, deck, deck + 1.65, plant)
+	_lbox(23.0, 4.45, 8.0, 1.4, deck, deck + 1.85, plant)
+	_lbox(16.9, 9.1, 2.85, 1.7, deck, deck + 1.3, plant.darkened(0.12))
+	_lbox(33.2, 10.7, 4.1, 2.0, deck, deck + 1.65, plant)
+	_lbox(38.0, 19.15, 3.15, 2.1, deck, deck + 2.2, POLNA_OFFICE_ROOF.lightened(0.16))
+	_lbox(48.0, 5.0, 4.65, 2.6, deck, deck + 2.0, plant)
+	_lbox(44.9, 10.45, 2.2, 1.65, deck, deck + 1.45, plant.darkened(0.09))
+	# The rebuilt pale courtyard face at the foot of the office's west projection.
+	var court_face := _lrect(Rect2(14.0, 12.8, 8.3, 3.25))
+	_prism(court_face, _g + 3.7, _g + 18.0, PROGI_1_WALL, PROGI_1_SLATE)
+	_polna_office_fronts(body, base, court_face)
+
+
+## Run the dark floor bands across each of the actual frontage facets.
+func _polna_office_fronts(body: PackedVector2Array, base: PackedVector2Array, court_face: PackedVector2Array) -> void:
+	# The two long Waryńskiego panels have three groups each. Shorter groups follow the turns.
+	var groups := {
+		0: [[1.0, 1]], 1: [[1.0, 1]], 2: [[1.0, 1]], 3: [[2.75, 3], [3.1, 3], [3.0, 3]],
+		4: [[3.03, 3], [2.9, 3], [2.55, 3]], 5: [[1.0, 1]], 6: [[1.0, 1]],
+		7: [[1.0, 1]], 8: [[1.0, 1]], 9: [[1.0, 2]], 10: [[1.0, 3]],
+		11: [[1.0, 1]], 19: [[0.85, 2], [1.15, 2]],
+	}
+	for i: int in groups:
+		var a := body[i]
+		var b := body[(i + 1) % body.size()]
+		var width := kit_front_out(a, b, _out(body, a, b))
+		var weights: Array = []
+		var weight_sum := 0.0
+		for group: Array in groups[i]:
+			weights.append(group[0])
+			weight_sum += group[0]
+		var centres := kit_rhythm(0.10, width - 0.10, weights)
+		for j in centres.size():
+			var half := (width - 0.20) * float(weights[j]) / (2.0 * weight_sum) - 0.075
+			var c := centres[j]
+			if half >= 0.5:
+				# Most of the glass is dark in the evening reference. Only the occupied groups
+				# run on office hours, keeping the cool points visible across the spandrels.
+				var occupied := i == 3 and j == 0 or i == 4 and j == 2 or i == 19 and j == 1
+				kit_night("office_rows" if occupied else "public_dark", 33.3)
+				var count: int = groups[i][j][1]
+				var bay_width := 2.0 * half / float(count)
+				kit_curtain(c - half, c + half, _g + 4.52, _g + 32.94, bay_width, 3.55,
+						POLNA_OFFICE_GLASS, POLNA_OFFICE_SCREEN, POLNA_OFFICE_FRAME)
+				if i in [3, 4]:
+					kit_face(0.075)
+					for bay in count:
+						var u := c - half + (float(bay) + 0.5) * bay_width
+						kit_lesenes(u - bay_width * 0.18, u + bay_width * 0.18, _g + 4.42,
+								_g + 32.89, 2, POLNA_OFFICE_FRAME.darkened(0.41), 0.042)
+					kit_face(0.0)
+		if i in [3, 4]:
+			var lamps := [1.0, 1.0, 1.0, 1.0] if i == 3 else [1.0, 1.0, 1.0]
+			for floor_index in range(1, 7):
+				var y := _g + 4.68 + floor_index * 3.57
+				for c: float in kit_rhythm(0.6, width - 0.6, lamps):
+					kit_edge_line(Vector2(c - 0.085, y), Vector2(c + 0.085, y), Color("#93a6b4"), 0.12)
+	for i: int in [12, 15, 16, 17, 18]:
+		var a := body[i]
+		var b := body[i + 1]
+		var width := kit_front_out(a, b, _out(body, a, b))
+		kit_night("office_rows", 33.3)
+		var bays := _spread(0.4, width - 0.4, maxi(1, roundi(width / 2.6)))
+		kit_panes(bays, [_g + 7.8, _g + 11.35, _g + 14.9, _g + 18.45, _g + 22.0, _g + 25.55, _g + 29.1],
+				1.28, 2.10, POLNA_OFFICE_GLASS.darkened(0.14))
+	var width := kit_front_out(court_face[2], court_face[3], _out(court_face, court_face[2], court_face[3]))
+	kit_night("office_rows", 18.0)
+	kit_panes(_spread(0.5, width - 0.5, 3), [_g + 5.0, _g + 8.15, _g + 11.3, _g + 14.45],
+			0.97, 1.57, POLNA_OFFICE_GLASS)
+	_polna_office_entry(base)
+
+
+func _polna_office_entry(base: PackedVector2Array) -> void:
+	for i: int in [1, 2]:
+		var a := base[i]
+		var b := base[i + 1]
+		var width := kit_front_out(a, b, _out(base, a, b))
+		kit_night("retail_podium", 4.25)
+		var bays := kit_rhythm(0.35, width - 0.35, [0.9, 1, 1.15, 1, 0.9])
+		for j in bays.size():
+			var u := bays[j]
+			kit_night("retail_podium" if j in [1, 3] else "public_dark", 4.25)
+			if i == 2 and j == 2:
+				kit_lesenes(u - 2.08, u + 2.08, _g + 0.10, _g + 3.48, 3, POLNA_OFFICE_FRAME, 0.14)
+				kit_lobby(u - 1.95, u + 1.95, 3.42, Color("#ccbd9e"))
+				kit_face(0.12)
+				kit_letters("BIURA", u, _g + 3.53, 0.39, POLNA_OFFICE_FRAME)
+				kit_face(0.0)
+			else:
+				kit_shopfront(u, _g + 0.12, _g + 2.79, 1.92, POLNA_OFFICE_FRAME, POLNA_OFFICE_GLASS,
+						POLNA_OFFICE_SCREEN)
+		kit_shade(0.13, width - 0.13, _g + 4.22, 0.34, POLNA_OFFICE_WALL)
+		if i == 2:
+			kit_face(0.11)
+			kit_letters("KAWA", bays[3], _g + 2.89, 0.53, Color("#eb9461"), M_LAMP)
+
+
+func _polna_40_massing() -> void:
+	var ring := _pts(POLNA_40_RING)
+	var eave := _g + 17.0
+	_prism(ring, _g - 0.8, eave, POLNA_40_WALL, POLNA_40_ZINC)
+	_collide(ring)
+	kit_front(Vector2(-624.8, 1734.9), Vector2(-639.95, 1717.9))
+	var street := _lrect(Rect2(0.05, 0.04, 22.65, 13.04))
+	_prism(street, eave, _g + 18.2, POLNA_40_WALL, Color.TRANSPARENT)
+	_gable(0.05, 22.70, 6.56, 6.52, _g + 18.2, 4.0, POLNA_40_WALL, POLNA_40_ZINC)
+	for u: float in [5.5, 17.4]:
+		kit_chimney(u, 6.56, _g + 21.65, 1.2, POLNA_HOUSE_TRIM, 0.64)
+	_polna_house_front(ring, 0, 1, [0.95, 1, 1, 1.05, 0.95, 1, 1, 0.95, 1, 0.9],
+			18.2, POLNA_40_WALL)
+	_polna_house_front(ring, ring.size() - 1, 0, [1, 1, 1, 1], 18.2, POLNA_40_WALL)
+	kit_front(Vector2(-634.6, 1684.65), Vector2(-634.85, 1716.5))
+	_hip(16.0, 0.0, 15.9, 2.74, eave, 3.4, POLNA_40_ZINC.darkened(0.08))
+	var width := kit_front_out(ring[5], ring[6], _out(ring, ring[5], ring[6]))
+	kit_night("office_rows", 17.0)
+	kit_panes(_spread(0.6, width - 0.6, 6), [_g + 4.7, _g + 7.8, _g + 10.9, _g + 14.0],
+			0.94, 1.53, POLNA_OFFICE_GLASS)
+
+
+## The footprint shared by the old Progi building and its replacement zone.
+func _progi_1_plan() -> PackedVector2Array:
+	return _lpoly([[0.0, 0.0], [29.9, 0.0], [29.9, 16.25], [23.4, 16.25],
+		[23.4, 14.5], [6.2, 14.5], [6.2, 19.85], [3.2, 19.85], [3.2, 23.85],
+		[-0.08, 23.85]])
+
+
+func _progi_1_massing() -> void:
+	kit_front(PROGI_1_ORIGIN, PROGI_1_END)
+	var ring := _progi_1_plan()
+	var eave := _g + 17.0
+	_prism(ring, _g - 0.8, eave, PROGI_1_WALL, PROGI_1_SLATE)
+	_gable(0.0, 29.9, 7.25, 7.25, eave, 4.2, PROGI_1_WALL, PROGI_1_SLATE)
+	_hip(3.0, 17.15, 2.99, 2.65, eave, 2.3, PROGI_1_SLATE)
+	_hip(1.56, 21.85, 1.55, 2.0, eave, 1.75, PROGI_1_SLATE)
+	_hip(26.65, 15.38, 3.25, 0.87, eave, 1.15, PROGI_1_SLATE)
+	_collide(ring)
+	for u: float in [8.3, 23.05]:
+		kit_chimney(u, 7.25, _g + 20.65, 1.22, POLNA_HOUSE_TRIM, 0.65)
+	_polna_house_front(ring, 0, 1, [1.55, 0.75, 1.05, 0.85, 1.05, 0.75, 1.55, 0.8],
+			17.0, PROGI_1_WALL)
+	var width := kit_front_out(ring[4], ring[5], _out(ring, ring[4], ring[5]))
+	kit_night("office_rows", 17.0)
+	kit_panes(_spread(0.6, width - 0.6, 5), [_g + 4.5, _g + 7.7, _g + 10.9, _g + 14.1],
+			1.06, 1.58, POLNA_OFFICE_GLASS)
+
+
+## The old ranges share the plaster palette but retain separate street rhythms and entries.
+func _polna_house_front(ring: PackedVector2Array, first: int, last: int, rhythm: Array,
+		eave: float, wall: Color) -> void:
+	var a := ring[first]
+	var b := ring[last]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	kit_night("office_rows", eave)
+	var bays := kit_rhythm(0.36, width - 0.36, rhythm)
+	var glass := POLNA_OFFICE_GLASS.darkened(0.15)
+	var progi := eave < 18.0
+	for row in 4:
+		var y := _g + (4.48 if progi else 4.83) + row * (3.03 if progi else 3.23)
+		for j in bays.size():
+			var u := bays[j]
+			var hw := 0.36 + 0.13 * float(rhythm[j])
+			if row == 1 and progi and j in [0, 6]:
+				kit_french_balcony(u, y, 1.76, hw, POLNA_HOUSE_FRAME, POLNA_OFFICE_SCREEN, glass, POLNA_HOUSE_TRIM)
+			elif row == 1 and not progi:
+				kit_tenement_window(u, y, 1.76, hw, POLNA_HOUSE_FRAME, POLNA_HOUSE_TRIM,
+						Head.LINTEL, glass, Bars.MULLION)
+			else:
+				kit_casement(u, y, 1.76, hw, POLNA_HOUSE_FRAME, glass, Bars.MULLION, true)
+		kit_shade(0.1, width - 0.1, y - 0.38, 0.13, wall)
+	kit_shade(0.1, width - 0.1, _g + eave - 0.18, 0.35, wall)
+	if progi:
+		_kquad(0.12, bays[3] - 1.14, _g + 0.07, _g + 0.66, 0.04, POLNA_HOUSE_TRIM)
+		_kquad(bays[3] + 1.14, width - 0.12, _g + 0.07, _g + 0.66, 0.04, POLNA_HOUSE_TRIM)
+		kit_gateway(bays[3], _g + 0.14, 2.6, 0.83, POLNA_HOUSE_TRIM)
+		kit_shopfront(bays[1], _g + 0.72, _g + 2.38, 0.97, POLNA_HOUSE_FRAME, glass, POLNA_HOUSE_TRIM)
+		kit_shopfront(bays[6], _g + 0.72, _g + 2.38, 0.74, POLNA_HOUSE_FRAME, glass, POLNA_HOUSE_TRIM)
+	else:
+		_kquad(0.12, width - 0.12, _g + 0.07, _g + 0.66, 0.04, POLNA_HOUSE_TRIM)
+		for j in bays.size():
+			if bays.size() == 4 or j in [0, 2, 4, 6, 8, 9]:
+				kit_shopfront(bays[j], _g + 0.72, _g + 2.68, 0.8, POLNA_HOUSE_FRAME, glass, POLNA_HOUSE_TRIM)
