@@ -389,6 +389,12 @@ const INFO := {
 	"buw": ["Biblioteka Uniwersytecka",
 			"Otwarta w 1999 roku. Miedziane strony z tekstami, ogród na dachu.",
 			"Opened in 1999. Copper pages of text out front, a garden on the roof."],
+	"dziennikarstwa": ["Dawne Łaźnie Majewskiej",
+			"Sześć kolumn nad wejściem do dawnych łaźni przy Bednarskiej.",
+			"Six columns frame the entrance to the former baths on Bednarska."],
+	"artes_liberales": ["Biała Willa",
+			"Dobra 72, jasna willa UW za dziedzińcem i dwoma skrzydłami.",
+			"Dobra 72, a pale university villa behind a court and two wings."],
 	"zamek": ["Zamek Królewski",
 			"Zniszczony w 1944 roku, odbudowany w latach 1971–1984.",
 			"Destroyed in 1944, rebuilt in 1971–1984."],
@@ -698,6 +704,15 @@ const INFO := {
 	"koszyki": ["Hala Koszyki",
 			"Ceglana hala targowa z 1909 roku. Dziś: ramen.",
 			"The brick market hall of 1909. Now: ramen."],
+	"szkola_biznesu": ["Gmach Szkoły Biznesu",
+			"Dwa dachy nad dawnymi koszarami przy Koszykowej 79.",
+			"Two ridges top the former barracks at Koszykowa 79."],
+	"kancelaria_wum": ["Kancelaria WUM",
+			"Niski gmach z płytkim dwuspadowym dachem przy Oczki.",
+			"A low campus office with a shallow gable off Oczki."],
+	"klinika_dermatologiczna": ["Dawna Klinika Dermatologiczna",
+			"Trójkątny fronton i łukowa brama przy Koszykowej 82A.",
+			"A triangular pediment and arched door at Koszykowa 82A."],
 	"torwar": ["Torwar",
 			"Hala przy Łazienkowskiej z lat 50.: hokej, koncerty, gale. Od ulicy biały portyk na smukłych kolumnach, po meczu zawsze korek.",
 			"The 1950s hall on Łazienkowska: hockey, concerts, galas. A white portico on slender columns faces the street, and there's a jam after every game."],
@@ -782,6 +797,9 @@ const INFO := {
 	"sanepid": ["Wojewódzka Stacja Sanitarno-Epidemiologiczna",
 			"Gmach przy Żelaznej z pasami okien i muralem na szczycie.",
 			"The Żelazna office has ribbon windows and a gable mural."],
+	"prima_court": ["Prima Court",
+			"Biurowiec z zielonkawym szkłem przy Nowogrodzkiej 68.",
+			"A green-glass office building at Nowogrodzka 68."],
 	"wsa": ["Wojewódzki Sąd Administracyjny",
 			"Gmach przy Pankiewicza ma łukowy dach i wewnętrzny świetlik.",
 			"The Pankiewicza courthouse has a barrel roof and a lightwell."],
@@ -917,6 +935,9 @@ const INFO := {
 	"cst": ["Centrum Systemów Telekomunikacyjnych",
 			"Przeszklona centrala przy Nowogrodzkiej i wieża techniczna w głębi.",
 			"A glazed exchange on Nowogrodzka with a technical tower behind it."],
+	"dom_katolicki_roma": ["Dom Katolicki Roma",
+			"Gmach teatralny z zaokrągloną widownią przy Nowogrodzkiej 49.",
+			"A theatre complex with a rounded auditorium at Nowogrodzka 49."],
 	"pasaz_saski": ["Pasaż Saski",
 			"Tarasy i zielone ramy okien nad pasażem przy Grzybowskiej.",
 			"Stepped terraces and green window frames above Grzybowska."],
@@ -1121,6 +1142,18 @@ const INFO := {
 	"nowa_kreslarnia": ["Nowa Kreślarnia",
 			"Dawne kreślarnie z okrągłą klatką schodową i nowszym skrzydłem.",
 			"Former drawing school with a round stair and a newer wing."],
+	"pw_mechaniki": ["Gmach Mechaniki",
+			"Gmach dawnych warsztatów z łukowymi oknami i wysokim dachem.",
+			"Former mechanics workshops with arched windows and a tall hipped roof."],
+	"pw_lotniczy": ["Gmach Lotniczy",
+			"Pięć wysokich pól okien nad wejściem od alei Niepodległości.",
+			"Five tall glazed bays above the entrance on Aleja Niepodległości."],
+	"pw_nowy_lotniczy": ["Gmach Nowy Lotniczy",
+			"Skrzydło dydaktyczne połączone z halą, z bramą od alei Niepodległości.",
+			"Teaching wing and hangar with a gateway off Aleja Niepodległości."],
+	"pw_aerodynamiki": ["Gmach Aerodynamiki",
+			"Hala laboratoryjna z wysokimi oknami i skrzydłem od strony ogrodu.",
+			"An aerodynamics lab hall with tall windows and a garden-side wing."],
 	"itc": ["Instytut Techniki Cieplnej PW",
 			"Socrealistyczny gmach z lat 50. przy Nowowiejskiej z portalem.",
 			"1950s socialist-realist institute on Nowowiejska with a stone portal."],
@@ -1133,6 +1166,12 @@ const INFO := {
 	"stolowka_pw": ["Stołówka Centralna PW",
 			"Studencka stołówka przy Rektorskiej z przeszkloną salą.",
 			"The campus canteen on Rektorska with a glass dining room."],
+	"bazar_polna": ["Bazar Polna",
+			"Hala targowa przy Polnej z galerią pod szerokim dachem.",
+			"Market hall on Polna with a gallery under a wide canopy."],
+	"polna_corner": ["Polna Corner",
+			"Szklany biurowiec przy Waryńskiego i dwie odnowione kamienice.",
+			"A glass office block and two restored Warsaw tenements."],
 	"architektura": ["Gmach Architektury",
 			"Dawne gimnazjum na rogu Koszykowej i Lwowskiej.",
 			"Former gymnasium at the corner of Koszykowa and Lwowska."],
@@ -1316,6 +1355,12 @@ const INFO := {
 	"ufficio_primo": ["Ufficio Primo",
 			"Wspólna 62, 1952: kamienna kostka Marka Leykama, dziś biura.",
 			"Wspólna 62, 1952: Marek Leykam's stone cube, offices today."],
+	"komuna_warszawa": ["Komuna Warszawa",
+			"Teatr w dawnej szkole przy Emilii Plater 31.",
+			"A theatre in the former school at Emilii Plater 31."],
+	"muzeum_zoologii": ["Dawne Muzeum Zoologii PAN",
+			"Dawna siedziba muzeum z dziedzińcem przy Wilczej 64.",
+			"The former zoology museum and its courtyard at Wilcza 64."],
 	"mlotek": ["Młotek",
 			"Smolna 8, 1976: blok Bogusławskiego i Gniewiewskiego, głowa młotka nad skarpą.",
 			"Smolna 8, 1976: Bogusławski and Gniewiewski's block, a hammer's head over the escarpment."],
@@ -1837,6 +1882,7 @@ func _find_sites() -> void:
 	_find_archiwum_agad()
 	_find_gmach_chemii()
 	_find_pw_campus()
+	_find_pw_mechanics_and_aviation()
 	_find_itc()
 	_find_zygmunt()
 	_find_gaulle()
@@ -2022,6 +2068,8 @@ func _find_sites() -> void:
 	_find_bgk()
 	# Ufficio Primo, Wspólna 62 (spec 2026-11-26): the whole stone cube from its four corners.
 	_find_ufficio_primo()
+	_find_komuna_warszawa()
+	_add_site("muzeum_zoologii", [_landmark("Muzeum i Instytut Zoologii PAN")])
 	# Foksal 13 and 15 (F's photos, 2026-11-05): the two restored tenements' street fronts.
 	_find_foksal()
 	var rez_foksal := _landmark("Rezydencja Foksal")
@@ -2054,6 +2102,8 @@ func _find_sites() -> void:
 	_find_churches()
 	# The University Library (2026-10-31): a model instead of a skin.
 	_find_buw()
+	_find_dziennikarstwa()
+	_find_artes_liberales()
 	_find_uw_teaching_buildings()
 	# The Copernicus Science Centre and its planetarium (2026-11-01): a model instead of a skin.
 	_find_kopernik()
@@ -2237,6 +2287,8 @@ func _find_sites() -> void:
 		sites[-1]["replaces_photo_front"] = "b12654"
 	_find_tvp_powstancow()
 	_find_nsa()
+	_find_polna_sites()
+	_find_koszykowa_oczki_buildings()
 	_find_nowowiejska()
 	_find_dabrowskiego_czackiego()
 	_find_dziekanka_row()
@@ -2245,7 +2297,9 @@ func _find_sites() -> void:
 	_find_wola_city_hotels()
 	_find_royal_route_houses()
 	_find_wola_tenements_and_home()
+	_find_prima_court()
 	_find_telekom_sites()
+	_find_dom_katolicki_roma()
 	var pasaz_saski := _landmark("Pasaż Saski")
 	if pasaz_saski.size() >= 3:
 		_add_site("pasaz_saski", [pasaz_saski])
@@ -2559,6 +2613,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_zbawiciela_plac(s)
 			"buw":
 				_build_buw(s)
+			"dziennikarstwa":
+				_build_dziennikarstwa(s)
+			"artes_liberales":
+				_build_artes_liberales(s)
 			"kopernik":
 				_build_kopernik(s)
 			"norblin":
@@ -2567,6 +2625,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_browary(s)
 			"koszyki":
 				_build_koszyki(s)
+			"szkola_biznesu":
+				_build_szkola_biznesu(s)
+			"kancelaria_wum":
+				_build_kancelaria_wum(s)
+			"klinika_dermatologiczna":
+				_build_klinika_dermatologiczna(s)
 			"torwar":
 				_build_torwar(s)
 			"torwar2":
@@ -2645,6 +2709,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_boduen(s)
 			"rostkowski":
 				_build_rostkowski(s)
+			"prima_court":
+				_build_prima_court(s)
 			"wsa":
 				_build_wsa(s)
 			"hoserow":
@@ -2719,6 +2785,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_urzad_telekom(s)
 			"cst":
 				_build_cst(s)
+			"dom_katolicki_roma":
+				_build_dom_katolicki_roma(s)
 			"pasaz_saski":
 				_build_pasaz_saski(s)
 			"saski_park":
@@ -2777,6 +2845,14 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_pw_fizyki(s)
 			"nowa_kreslarnia":
 				_build_nowa_kreslarnia(s)
+			"pw_mechaniki":
+				_build_pw_mechaniki(s)
+			"pw_lotniczy":
+				_build_pw_lotniczy(s)
+			"pw_nowy_lotniczy":
+				_build_pw_nowy_lotniczy(s)
+			"pw_aerodynamiki":
+				_build_pw_aerodynamiki(s)
 			"itc":
 				_build_itc(s)
 			"pw_elektroniki":
@@ -2785,6 +2861,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_itb(s)
 			"stolowka_pw":
 				_build_stolowka_pw(s)
+			"bazar_polna":
+				_build_bazar_polna(s)
+			"polna_corner":
+				_build_polna_corner(s)
 			"architektura":
 				_build_architektura(s)
 			"inz_srodowiska":
@@ -3186,6 +3266,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_bgk(s)
 			"ufficio_primo":
 				_build_ufficio_primo(s)
+			"komuna_warszawa":
+				_build_komuna_warszawa(s)
+			"muzeum_zoologii":
+				_build_muzeum_zoologii(s)
 			"foksal":
 				_mark_zone(s)  # the masses and the mansards stay LoD2's, in their skin; the fronts are ours
 				_build_foksal(s)

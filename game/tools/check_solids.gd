@@ -150,6 +150,12 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## this delta after rows 80, 82, 83 (46680 → 46796).
 ## 2026-12-04 (rows 84, 85, 86: +0): the Muranów, South Centre and UW walls are outside these sectors.
 ## The fresh scoped bakes matched on both city paths: then-main 46796 (after #1332) + 0 = 46796.
+## 2026-12-04 (rows 87, 88, 91: +0): the replacement walls at Polna, Nowogrodzka,
+## Aleje Jerozolimskie, Koszykowa and Oczki lie outside these six sectors. A fresh
+## scoped bake measures then-main 46796 + 0 = 46796 solid faces.
+## 2026-12-04 (rows 92, 94, 95: +0): the Powiśle, Politechnika, Komuna and Wilcza 64 collision
+## changes fall outside these six sectors. The fresh scoped bake measured then-main
+## 46796 + 0 = 46796, with identical counts by class on both city paths.
 const TOTAL := 46796
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
