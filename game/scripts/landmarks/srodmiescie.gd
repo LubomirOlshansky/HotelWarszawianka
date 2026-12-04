@@ -12875,3 +12875,477 @@ func _nsa_boduena_fronts(base: PackedVector2Array, west: PackedVector2Array, eas
 					NSA_BODUENA_STONE, 0.58)
 		if edge == 8:
 			kit_shade(width * 0.35, width * 0.65, _g + 5.04, 0.29, NSA_JASNA_BASE)
+# --- Nowowiejska, Filtrowa and Rektorska (row 72) -------------------------------------------
+
+const PW_ELEKTRONIKI_ORIGIN := Vector2(-903.9, 1642.6)
+const PW_ELEKTRONIKI_AXIS := Vector2(0.99841, 0.05635)
+const PW_ELEKTRONIKI_WALL := Color("#d2cebf")
+const PW_ELEKTRONIKI_ACCENT := Color("#aa7157")
+const PW_ELEKTRONIKI_FRAME := Color("#f4f4ee")
+const PW_ELEKTRONIKI_GLASS := Color("#647986")
+const PW_ELEKTRONIKI_SILLS := [1.9, 5.6, 9.35, 13.1, 16.85, 20.6]
+const PW_ELEKTRONIKI_ROOF := Color("#6b7078")
+const PW_ELEKTRONIKI_LABS := [Rect2(0.75, 44.8, 15.85, 15.15), Rect2(45.2, 39.6, 15.9, 20.15)]
+const PW_ELEKTRONIKI_ENTRIES := [25.6, 115.05]
+const PW_ELEKTRONIKI_LINKS := [
+	Rect2(15.4, 8.55, 30.65, 6.15), Rect2(60.3, 8.55, 30.25, 6.15),
+	Rect2(104.85, 8.55, 30.65, 6.2),
+]
+const PW_ELEKTRONIKI_HALLS := [
+	Rect2(22.15, 14.5, 17.1, 21.6), Rect2(69.8, 14.5, 11.3, 15.8),
+	Rect2(111.55, 14.5, 17.15, 21.55),
+]
+const PW_ELEKTRONIKI_STORE := Rect2(104.85, 14.6, 6.95, 6.4)
+const ITB_WALL := Color("#ccc3b1")
+const ITB_ACCENT := Color("#9c876f")
+const ITB_FRAME := Color("#f1f3ef")
+const ITB_GLASS := Color("#53656c")
+const STOLOWKA_PW_WALL := Color("#a9a094")
+const STOLOWKA_PW_ACCENT := Color("#6c665c")
+const STOLOWKA_PW_FRAME := Color("#d2dad7")
+const STOLOWKA_PW_GLASS := Color("#537980")
+
+
+## Both city paths carry these names in landmarks. The fixed annex plans also cover the OSM
+## and LoD2 centres in the comb's gaps, without a hull over the neighbouring buildings.
+func _find_nowowiejska() -> void:
+	for entry: Array in [
+		["pw_elektroniki", "Wydział Elektroniki i Technik Informacyjnych"],
+		["itb", "Instytut Techniki Budowlanej"],
+		["stolowka_pw", "Stołówka Centralna"],
+	]:
+		var outline := _landmark(entry[1])
+		if outline.size() < 3:
+			continue
+		var zones: Array = [outline]
+		if entry[0] == "pw_elektroniki":
+			kit_front(PW_ELEKTRONIKI_ORIGIN, PW_ELEKTRONIKI_ORIGIN + PW_ELEKTRONIKI_AXIS * 150.84)
+			for plan: Rect2 in PW_ELEKTRONIKI_LABS + PW_ELEKTRONIKI_LINKS + PW_ELEKTRONIKI_HALLS:
+				zones.append(_lrect(plan))
+			for u: float in PW_ELEKTRONIKI_ENTRIES:
+				zones.append(_lrect(Rect2(u, -16.9, 10.2, 17.1)))
+			zones.append(_lrect(PW_ELEKTRONIKI_STORE))
+		elif entry[0] == "itb":
+			# The connector's extra vertices pull the OSM shell centre just outside its south wall.
+			zones.append(_box_poly(Rect2(-1030.1, 1714.9, 1.6, 1.6)))
+		_add_site(entry[0], zones)
+
+
+## The tall teaching bar and fingers are one comb. Lower roofs stand inside three gaps.
+func _build_pw_elektroniki(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(PW_ELEKTRONIKI_ORIGIN, PW_ELEKTRONIKI_ORIGIN + PW_ELEKTRONIKI_AXIS * 150.84)
+	var comb := _lpoly([[0.0, 0.0], [150.84, 0.0], [150.8, 11.5], [149.75, 11.5],
+		[149.75, 40.0], [135.12, 40.0], [135.32, 8.75], [104.98, 8.75],
+		[105.0, 40.0], [90.35, 40.0], [90.45, 8.75], [60.4, 8.75],
+		[60.45, 39.82], [45.5, 39.82], [45.96, 8.75], [15.53, 8.75],
+		[15.66, 33.15], [16.35, 33.15], [16.35, 45.05], [0.65, 45.05],
+		[0.5, 33.2], [1.35, 33.2], [1.15, 11.5], [0.0, 11.5]])
+	var wall := PW_ELEKTRONIKI_WALL
+	var roof := PW_ELEKTRONIKI_ROOF
+	var roof_y := _g + 24.8
+	_prism(comb, _g - 1.0, roof_y, wall, roof)
+	_collide(comb)
+	for end: Vector2 in [Vector2(8.5, 45.05), Vector2(53.0, 39.82),
+			Vector2(97.7, 40.0), Vector2(142.4, 40.0)]:
+		_lbox(end.x, 12.3, 6.0, 2.95, roof_y, roof_y + 0.8, wall.darkened(0.15), M_STONE, roof.lightened(0.10))
+		_lbox(end.x, end.y - 3.1, 6.45, 2.85, roof_y, roof_y + 1.65,
+				wall.darkened(0.18), M_STONE, roof.lightened(0.07))
+	for plan: Rect2 in PW_ELEKTRONIKI_LINKS:
+		var link := _lrect(plan)
+		_prism(link, _g - 1.0, _g + 10.2, wall.darkened(0.12), roof)
+		_collide(link)
+	var theatres: Array[PackedVector2Array] = []
+	for i in PW_ELEKTRONIKI_HALLS.size():
+		var plan: Rect2 = PW_ELEKTRONIKI_HALLS[i]
+		var end_inset := 0.0 if i == 1 else 2.1
+		var hall := _lpoly([[plan.position.x, plan.position.y], [plan.end.x, plan.position.y],
+			[plan.end.x - end_inset, plan.end.y], [plan.position.x + end_inset, plan.end.y]])
+		var top := _g + (11.1 if i == 1 else 11.7)
+		_prism(hall, _g - 1.0, top, Color("#b18d72"), roof.darkened(0.08))
+		_collide(hall)
+		theatres.append(hall)
+		_lbox(plan.get_center().x, plan.position.y + 7.5, 1.55, 3.7, top, top + 2.05,
+				wall, M_STONE, Color("#beb9a6"))
+	var store := _lrect(PW_ELEKTRONIKI_STORE)
+	_prism(store, _g - 1.0, _g + 3.4, wall.darkened(0.20), roof)
+	_collide(store)
+	var vestibules: Array[PackedVector2Array] = []
+	var mosaics: Array[PackedVector2Array] = []
+	for u: float in PW_ELEKTRONIKI_ENTRIES:
+		var base := _lrect(Rect2(u + 0.85, -15.45, 8.5, 15.65))
+		var upper := _lrect(Rect2(u, -16.9, 10.2, 17.1))
+		_prism(base, _g - 1.0, _g + 4.15, wall.darkened(0.18), Color.TRANSPARENT)
+		_prism(upper, _g + 4.15, _g + 10.6, wall, roof.darkened(0.16))
+		_soffit(upper, _g + 4.15, wall.darkened(0.2))
+		_collide(base)
+		vestibules.append(base)
+		mosaics.append(upper)
+	var labs: Array[PackedVector2Array] = []
+	for plan: Rect2 in PW_ELEKTRONIKI_LABS:
+		var lab := _lrect(plan)
+		_prism(lab, _g - 1.0, _g + 22.4, Color("#989a90"), Color("#52575e"))
+		_collide(lab)
+		_pw_elektroniki_lab_roof(plan, _g + 22.4)
+		labs.append(lab)
+	_pw_elektroniki_teaching_fronts(comb)
+	for i in vestibules.size():
+		_pw_elektroniki_entry(vestibules[i], mosaics[i], i == 0)
+	for hall: PackedVector2Array in [theatres[0], theatres[2]]:
+		for edge: int in [1, 3]:
+			var a := hall[edge]
+			var b := hall[(edge + 1) % hall.size()]
+			var width := kit_front_out(a, b, _out(hall, a, b))
+			kit_night("office_rows")
+			kit_ribbon(1.2, width - 1.2, _g + 5.0, 3.7, 2.65, PW_ELEKTRONIKI_ACCENT, PW_ELEKTRONIKI_GLASS)
+	for i in labs.size():
+		_pw_elektroniki_lab_fronts(labs[i], 1 if i == 0 else 3)
+
+
+## Paired open roof frames, sloping up to the south over each new laboratory.
+func _pw_elektroniki_lab_roof(plan: Rect2, deck: float) -> void:
+	var metal := Color("#b2b9bd")
+	for u0: float in [plan.position.x + 0.95, plan.end.x - 6.45]:
+		for rail: Vector2 in [Vector2(plan.end.y - 6.2, 0.20), Vector2(plan.end.y - 1.0, 2.2)]:
+			var a := _w(u0, rail.x)
+			var b := _w(u0 + 5.5, rail.x)
+			_beam(Vector3(a.x, deck + rail.y, a.y), Vector3(b.x, deck + rail.y, b.y), 0.32, metal)
+		for u: float in [u0, u0 + 5.5]:
+			var high := _w(u, plan.end.y - 1.0)
+			var low := _w(u, plan.end.y - 6.2)
+			_lbox(u, plan.end.y - 1.0, 0.12, 0.12, deck, deck + 2.08, metal)
+			_beam(Vector3(low.x, deck + 0.20, low.y), Vector3(high.x, deck + 2.2, high.y), 0.32, metal)
+
+
+## The office range ends at its mapped shoulder beside the university annex.
+func _build_itb(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var origin := Vector2(-1125.2, 1699.3)
+	kit_front(origin, Vector2(-974.3, 1704.7))
+	var wall := ITB_WALL
+	var roof := Color("#585b60")
+	var shoulder := _g + 12.6
+	var deck := _g + 16.4
+	var body := _lrect(Rect2(0.0, 0.0, 150.85, 12.72))
+	var upper := _lrect(Rect2(18.3, 0.95, 115.6, 11.1))
+	_prism(body, _g - 1.2, shoulder, wall, Color("#7c7d7d"))
+	_prism(upper, shoulder, deck, wall, roof)
+	_collide(body)
+	var connector := _lrect(Rect2(100.0, 12.5, 2.8, 9.0))
+	_prism(connector, _g - 1.2, _g + 8.1, wall.darkened(0.10), roof)
+	_collide(connector)
+	for u: float in [42.0, 98.0]:
+		var cap := _lrect(Rect2(u - 8.2, 1.1, 16.4, 10.85))
+		_prism(cap, deck, _g + 18.85, wall.darkened(0.15), Color.TRANSPARENT)
+		_hip(u, 6.525, 8.2, 5.425, _g + 18.85, 0.45, roof)
+	for span: Vector2 in [Vector2(23.0, 33.5), Vector2(50.2, 89.8), Vector2(106.2, 130.0)]:
+		_lbox((span.x + span.y) * 0.5, 5.45, (span.y - span.x) * 0.5, 0.95,
+				deck, _g + 17.6, wall.darkened(0.22), M_STONE, Color("#878884"))
+	_itb_filtrowa(body)
+	_itb_gable(body)
+	_itb_service_front(body, upper)
+
+
+## The dining floor overhangs its east entrance. The west service roofs step down twice.
+func _build_stolowka_pw(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var origin := Vector2(-1024.3, 1652.7)
+	kit_front(origin, Vector2(-972.5, 1654.9))
+	var wall := STOLOWKA_PW_WALL
+	var roof := Color("#575c61")
+	var base := _lpoly([[0.0, 0.0], [51.85, 0.0], [51.85, 3.05], [67.6, 3.05],
+		[67.6, 23.15], [14.8, 23.15], [14.8, 24.65], [6.05, 24.65],
+		[6.05, 15.98], [0.0, 15.98]])
+	var hall := _lpoly([[14.65, 0.0], [51.85, 0.0], [51.85, 3.05],
+		[69.55, 3.05], [69.55, 24.65], [14.65, 24.65]])
+	var ground_floor := _g + 4.25
+	var deck := _g + 11.6
+	_prism(base, _g - 1.1, ground_floor, wall.darkened(0.18), Color.TRANSPARENT)
+	_prism(hall, ground_floor, deck, wall, roof)
+	_soffit(hall, ground_floor, wall.darkened(0.20))
+	_collide(base)
+	var service := _lrect(Rect2(0.0, 0.0, 14.8, 16.0))
+	var shoulder := _lrect(Rect2(6.05, 15.82, 8.75, 8.83))
+	_prism(service, ground_floor, _g + 10.1, wall.darkened(0.10), roof.darkened(0.09))
+	_prism(shoulder, ground_floor, _g + 8.8, wall.darkened(0.12), Color("#565d5e"))
+	_lbox(10.4, 10.5, 2.8, 3.25, _g + 10.1, _g + 11.8, wall, M_STONE, roof.lightened(0.10))
+	for i in 6:
+		_lbox(18.5 + 6.0 * i, 9.35, 1.35, 1.18, deck, _g + 12.4,
+				wall.lightened(0.16), M_STONE, Color("#9eaaad"))
+	_stolowka_pw_dining(hall)
+	_stolowka_pw_ground(base, shoulder, service)
+
+
+## Six classroom bands, with blind divisions in the street runs and simpler court glazing.
+func _pw_elektroniki_teaching_fronts(comb: PackedVector2Array) -> void:
+	_pw_elektroniki_classrooms(comb, 0, [9, -0.75, 15, -0.6, 8, -0.6, 15, -0.75, 9])
+	_pw_elektroniki_classrooms(comb, 3, [7, -0.7, 8])
+	_pw_elektroniki_classrooms(comb, 19, [8])
+	_pw_elektroniki_classrooms(comb, 21, [7, -0.7])
+	for edge: int in [1, 4, 8, 23]:
+		var a := comb[edge]
+		var b := comb[(edge + 1) % comb.size()]
+		var width := kit_front_out(a, b, _out(comb, a, b))
+		kit_night("office_rows", 24.8)
+		kit_stair_strip(width * 0.31, _g + 1.85, _g + 23.2, 0.54,
+				PW_ELEKTRONIKI_FRAME, Color("#667985"), 3.65)
+	for edge: int in [5, 6, 7, 9, 10, 11, 13, 14, 15, 17]:
+		var a := comb[edge]
+		var b := comb[edge + 1]
+		var width := kit_front_out(a, b, _out(comb, a, b))
+		kit_night("office_rows", 24.8)
+		var bays := _spread(2.0, width - 2.0, 8 if edge in [6, 10, 14] else 4)
+		kit_panes(bays, [_g + 12.97, _g + 16.72, _g + 20.47], 2.62, 2.28, PW_ELEKTRONIKI_GLASS)
+		kit_shade(0.45, width - 0.45, _g + 24.15, 0.22, PW_ELEKTRONIKI_WALL)
+
+
+## The signed group counts preserve the blind bays between distinct banks of classroom sash.
+func _pw_elektroniki_classrooms(ring: PackedVector2Array, edge: int, groups: Array) -> void:
+	var a := ring[edge]
+	var b := ring[edge + 1]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	kit_night("office_rows", 24.8)
+	var rhythm := []
+	var units := 0.0
+	for group: float in groups:
+		units += absf(group)
+		if group < 0.0:
+			rhythm.append(group)
+		else:
+			for i in int(group):
+				rhythm.append(1.0)
+	var bays := kit_rhythm(0.56, width - 0.56, rhythm)
+	var pitch := (width - 1.12) / units
+	var first := 0
+	for group: float in groups:
+		if group < 0.0:
+			continue
+		var count := int(group)
+		var u0 := bays[first] - pitch * 0.44
+		var u1 := bays[first + count - 1] + pitch * 0.44
+		first += count
+		for sill: float in PW_ELEKTRONIKI_SILLS:
+			var y := _g + sill
+			kit_face(0.0)
+			if edge == 0 or sill > 2.0:
+				_kquad(u0 - 0.13, u1 + 0.13, y - 0.34, y + 2.52, 0.03, PW_ELEKTRONIKI_ACCENT)
+			kit_face(0.05)
+			kit_ribbon(u0, u1, y, 2.28, (u1 - u0) / float(count), PW_ELEKTRONIKI_FRAME, PW_ELEKTRONIKI_GLASS)
+	kit_face(0.0)
+	kit_shade(0.45, width - 0.45, _g + 24.38, 0.26, PW_ELEKTRONIKI_WALL)
+
+
+## Two distinct geometric mosaic fields over the glazed vestibules.
+func _pw_elektroniki_entry(base: PackedVector2Array, upper: PackedVector2Array, west: bool) -> void:
+	var width := kit_front_out(upper[0], upper[1], _out(upper, upper[0], upper[1]))
+	var y := _g + 4.36
+	var turquoise := Color("#8fbcc6")
+	var ink := Color("#263139")
+	_kquad(0.18, width - 0.18, y, y + 6.04, 0.035, Color("#736958") if west else Color("#5d6e7b"))
+	if west:
+		_ktri(1.0, y + 4.35, 6.8, y + 3.4, 1.1, y + 2.47, 0.065, ink)
+		_ktri(1.05, y + 1.45, 8.88, y + 2.54, 8.68, y + 4.82, 0.095, turquoise)
+		_ktri(1.05, y + 1.45, 1.2, y + 2.38, 8.68, y + 4.82, 0.095, turquoise)
+	else:
+		_ktri(0.86, y + 5.05, 4.55, y + 3.02, 0.86, y + 1.0, 0.065, turquoise)
+		_ktri(9.2, y + 5.05, 5.62, y + 3.02, 9.2, y + 1.0, 0.065, ink)
+		var centre := _w(width * 0.5, 0.094)
+		_disc(Vector3(centre.x, y + 3.02, centre.y), Vector3(_b.x, 0.0, _b.y),
+				1.78, 16, Color("#c2b7a0"))
+	for edge: int in [1, 3]:
+		var a := upper[edge]
+		var b := upper[(edge + 1) % upper.size()]
+		width = kit_front_out(a, b, _out(upper, a, b))
+		kit_night("office_rows")
+		var bays := kit_rhythm(1.28, width - 1.15, [1, 1, 1, 1, 1])
+		var pitch := bays[1] - bays[0]
+		var u0 := bays[0] - 0.45 * pitch
+		var u1 := bays[4] + 0.45 * pitch
+		var frame := PW_ELEKTRONIKI_ACCENT.darkened(0.25)
+		kit_ribbon(u0, u1, _g + 5.9, 3.45, pitch, frame, PW_ELEKTRONIKI_GLASS)
+		_kquad(u0, u1, _g + 7.51, _g + 7.67, 0.11, frame)
+	width = kit_front_out(base[0], base[1], _out(base, base[0], base[1]))
+	kit_lobby(0.25, width - 0.25, 3.56, Color("#a39076"), true)
+	kit_face(0.14)
+	kit_lesenes(0.25, width - 0.25, _g + 0.1, _g + 3.57, 7, Color("#514b42"), 0.105)
+	_kquad(0.25, width - 0.25, _g + 2.58, _g + 2.69, 0.20, Color("#514b42"))
+	kit_face(0.0)
+	kit_shade(0.16, width - 0.16, _g + 4.08, 0.36, PW_ELEKTRONIKI_WALL)
+
+
+## Four glazed fields flanked by narrow pale panels on each exposed laboratory face.
+func _pw_elektroniki_lab_fronts(lab: PackedVector2Array, court_edge: int) -> void:
+	for edge: int in [1, 2, 3]:
+		var a := lab[edge]
+		var b := lab[(edge + 1) % lab.size()]
+		var width := kit_front_out(a, b, _out(lab, a, b))
+		kit_night("office_rows", 22.4)
+		var bays := kit_rhythm(0.33, width - 0.33, [0.66, 1, 1, 1, 1, 0.66])
+		var pitch := bays[2] - bays[1]
+		var u0 := bays[1] - pitch * 0.48
+		var u1 := bays[4] + pitch * 0.48
+		var panel := Color("#aeb0a0")
+		kit_curtain(u0, u1, _g + 0.96, _g + 21.68, pitch, 3.46,
+				Color("#3c505d"), panel, PW_ELEKTRONIKI_FRAME)
+		if edge == court_edge:
+			continue
+		for row in 6:
+			var y := _g + 0.96 + float(row) * 3.4533
+			var accent := Color("#6f797c") if row % 2 == 0 else Color("#c2baa0")
+			_kquad(0.25, u0 - 0.095, y, y + 3.25, 0.035, accent)
+			_kquad(u1 + 0.095, width - 0.25, y, y + 3.25, 0.035, panel.lerp(accent, 0.5))
+			kit_face(0.09)
+			kit_shade(u0 + 0.055, u1 - 0.055, y + 3.10, 0.24, panel)
+			kit_face(0.0)
+
+
+## Three tiers of punched sashes and a raised porter's entrance on Filtrowa.
+func _itb_filtrowa(body: PackedVector2Array) -> void:
+	var width := kit_front_out(body[0], body[1], _out(body, body[0], body[1]))
+	kit_night("office_rows", 12.6)
+	var rhythm := []
+	for group: float in [7, -0.65, 12, -0.85, 12, -0.65, 7]:
+		if group < 0.0:
+			rhythm.append(group)
+		else:
+			for i in int(group):
+				rhythm.append(1.0)
+	var bays := kit_rhythm(1.05, width - 1.05, rhythm)
+	var door := width * 0.505
+	var skip := []
+	var basement := []
+	for i in bays.size():
+		if absf(bays[i] - door) < 4.2:
+			skip.append(Vector2i(i, 0))
+		else:
+			basement.append(bays[i])
+	_kquad(0.08, width - 0.08, _g - 0.05, _g + 1.13, 0.035, ITB_ACCENT.darkened(0.22))
+	kit_panes(basement, [_g + 0.32], 1.48, 0.47, ITB_GLASS, 0.075, false)
+	kit_casements(bays, [_g + 2.1, _g + 5.72, _g + 9.31], 2.02, 1.04,
+			ITB_FRAME, ITB_GLASS, Bars.MULLION, false, Color.TRANSPARENT, skip)
+	kit_lobby(door - 2.6, door + 2.6, 4.08, Color("#a18e72"))
+	kit_face(0.145)
+	kit_lesenes(door - 2.6, door + 2.6, _g + 0.08, _g + 4.09, 5, ITB_ACCENT.darkened(0.14), 0.13)
+	kit_face(0.0)
+	kit_canopy(door, _g + 4.30, 3.3, 1.55, ITB_FRAME, ITB_WALL)
+	for step in 3:
+		_kbox(door - 3.0, door + 3.0, 0.0, 1.25 - float(step) * 0.31,
+				_g - 0.85 + step * 0.18, _g + 0.18 + step * 0.18, ITB_ACCENT)
+
+
+## Ivory and tan divide the blind end. The blue monogram is paint, with two small stair stacks.
+func _itb_gable(body: PackedVector2Array) -> void:
+	var width := kit_front_out(body[3], body[0], _out(body, body[3], body[0]))
+	kit_night("office_rows", 12.6)
+	_kquad(5.9, width - 0.08, _g + 1.12, _g + 12.55, 0.035, ITB_ACCENT)
+	_kquad(0.05, width - 0.06, _g - 0.05, _g + 1.10, 0.035, ITB_ACCENT.darkened(0.22))
+	var blue := Color("#315d9b")
+	var y := _g + 9.65
+	for stroke: Rect2 in [Rect2(1.48, 0.0, 0.51, 1.88), Rect2(2.18, 1.30, 1.56, 0.58),
+			Rect2(2.70, 0.0, 0.56, 1.20), Rect2(3.95, 0.0, 0.49, 1.88),
+			Rect2(4.56, 1.01, 0.76, 0.87), Rect2(4.56, 0.0, 0.79, 0.86)]:
+		_kquad(stroke.position.x, stroke.end.x, y + stroke.position.y, y + stroke.end.y, 0.064, blue)
+	kit_face(0.054)
+	for u: float in [6.75, 7.78]:
+		for i in 9:
+			var sill := _g + 1.57 + i * 1.13
+			kit_stair_strip(u, sill, sill + 0.49, 0.22, ITB_ACCENT.lightened(0.20), Color("#667b85"), 1.13)
+	kit_face(0.0)
+
+
+func _itb_service_front(body: PackedVector2Array, upper: PackedVector2Array) -> void:
+	var width := kit_front_out(body[2], body[3], _out(body, body[2], body[3]))
+	kit_night("office_rows", 12.6)
+	var rows := [_g + 2.1, _g + 5.72, _g + 9.31]
+	kit_panes(_spread(2.1, 97.7, 25), rows, 1.95, 2.04, ITB_GLASS)
+	kit_panes(_spread(105.3, width - 2.1, 12), rows, 1.95, 2.04, ITB_GLASS)
+	for edge: int in [0, 2]:
+		var a := upper[edge]
+		var b := upper[(edge + 1) % upper.size()]
+		width = kit_front_out(a, b, _out(upper, a, b))
+		kit_night("office_rows", 16.4)
+		var bays := kit_rhythm(0.78, width - 0.78, [1, 1, 1, -0.28, 1, 1, 1])
+		var bay := bays[1] - bays[0]
+		var sash_pitch := bay / (6.0 if edge == 0 else 4.0)
+		for first: int in [0, 3]:
+			kit_ribbon(bays[first] - bay * 0.46, bays[first + 2] + bay * 0.46,
+					_g + 13.27, 1.81, sash_pitch, ITB_FRAME, ITB_GLASS)
+		kit_shade(0.15, width - 0.15, _g + 16.18, 0.30, ITB_WALL)
+
+
+## Two glazed registers share the same mullion spacing around the dining-room corner.
+func _stolowka_pw_dining(hall: PackedVector2Array) -> void:
+	for edge: int in [3, 4]:
+		var a := hall[edge]
+		var b := hall[edge + 1]
+		var width := kit_front_out(a, b, _out(hall, a, b))
+		kit_night("retail_podium", 11.6)
+		var groups := [13] if edge == 3 else [15, 15]
+		var rhythm := []
+		for group: int in groups:
+			if not rhythm.is_empty():
+				rhythm.append(-0.10)
+			for i in group:
+				rhythm.append(1.0)
+		if edge == 3:
+			rhythm.append(-0.6)
+		var bays := kit_rhythm(0.11, width - 0.38, rhythm)
+		var pitch := bays[1] - bays[0]
+		var first := 0
+		for group: int in groups:
+			var u0 := bays[first] - pitch * 0.49
+			var u1 := bays[first + group - 1] + pitch * 0.49
+			first += group
+			for row: Vector2 in [Vector2(4.94, 1.53), Vector2(6.67, 2.33)]:
+				kit_ribbon(u0, u1, _g + row.x, row.y, (u1 - u0) / float(group),
+						STOLOWKA_PW_FRAME, STOLOWKA_PW_GLASS)
+		kit_shade(0.14, width - 0.14, _g + 4.72, 0.32, STOLOWKA_PW_WALL)
+	for edge: int in [0, 2]:
+		var a := hall[edge]
+		var b := hall[edge + 1]
+		var width := kit_front_out(a, b, _out(hall, a, b))
+		kit_night("retail_podium")
+		kit_panes(_spread(1.4, width - 1.4, 12 if edge == 0 else 6), [_g + 6.16],
+				1.7, 2.25, STOLOWKA_PW_GLASS)
+
+
+func _stolowka_pw_ground(base: PackedVector2Array, shoulder: PackedVector2Array, service: PackedVector2Array) -> void:
+	var a := base[4]
+	var b := base[5]
+	var width := kit_front_out(a, b, _out(base, a, b))
+	kit_night("retail_podium")
+	var rhythm := []
+	rhythm.resize(31)
+	rhythm.fill(1.0)
+	rhythm[15] = -0.36
+	var bays := kit_rhythm(0.25, width - 0.28, rhythm)
+	kit_casements(bays, [_g + 1.66], 1.91, 0.66,
+			STOLOWKA_PW_FRAME, STOLOWKA_PW_GLASS, Bars.NONE, false)
+	kit_panes(bays, [_g + 0.38], 0.96, 0.46, STOLOWKA_PW_GLASS, 0.065, false)
+	width = kit_front_out(shoulder[2], shoulder[3], _out(shoulder, shoulder[2], shoulder[3]))
+	kit_night("retail_podium")
+	kit_casements(kit_rhythm(0.55, width - 0.55, [1, 1, 1]), [_g + 6.06], 1.73, 0.72,
+			STOLOWKA_PW_FRAME, STOLOWKA_PW_GLASS, Bars.MULLION, false)
+	width = kit_front_out(base[6], base[7], _out(base, base[6], base[7]))
+	kit_night("retail_podium")
+	kit_casements(kit_rhythm(0.55, width - 0.55, [1, 1, 1]), [_g + 1.68], 1.73, 0.72,
+			STOLOWKA_PW_FRAME, STOLOWKA_PW_GLASS, Bars.MULLION, false)
+	width = kit_front_out(service[3], service[0], _out(service, service[3], service[0]))
+	kit_night("retail_podium")
+	kit_casements(kit_rhythm(0.6, width - 0.65, [-1.2, 1, 1, -0.8, 1]),
+			[_g + 6.38], 1.75, 0.78, STOLOWKA_PW_FRAME, STOLOWKA_PW_GLASS, Bars.NONE, false)
+	width = kit_front_out(base[3], base[4], _out(base, base[3], base[4]))
+	kit_night("retail_podium")
+	var door := width * 0.49
+	kit_lobby(door - 3.07, door + 3.07, 3.6, Color("#9d8766"), true)
+	kit_face(0.145)
+	kit_lesenes(door - 3.07, door + 3.07, _g + 0.1, _g + 3.61, 6, STOLOWKA_PW_FRAME, 0.13)
+	kit_face(0.0)
+	kit_ribbon(0.46, door - 3.55, _g + 1.52, 1.96, 1.6, STOLOWKA_PW_FRAME, STOLOWKA_PW_GLASS)
+	kit_ribbon(door + 3.55, width - 0.45, _g + 1.52, 1.96, 1.6, STOLOWKA_PW_FRAME, STOLOWKA_PW_GLASS)
+	for step in 3:
+		_kbox(door - 4.1, door + 4.1, 0.0, 1.9 - float(step) * 0.53,
+				_g - 0.85 + step * 0.22, _g + 0.22 + step * 0.22, STOLOWKA_PW_ACCENT.lightened(0.16))

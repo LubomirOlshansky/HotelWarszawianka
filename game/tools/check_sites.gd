@@ -26,6 +26,9 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		"pw_elektroniki": 2990,
+		"itb": 1580,
+		"stolowka_pw": 770,
 		"ethos": 3000,
 		"nautilus": 2500,
 		"nbp_centrala": 3000,
@@ -381,6 +384,30 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("Wola #49: the neighbouring site %s is missing" % key)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_6831881", "blk_947208936"]):
 		problems.append("Wola #49: a replaced street block is still a site")
+	# Row 72: the Electronics comb and six LoD2 annex runs, the ITB slab and the canteen.
+	# The OSM shell centres are included because the ITB connector shifts its vertex mean.
+	var nowowiejska_runs := {
+		"pw_elektroniki": [Vector2(-829.60, 1666.87), Vector2(-829.29, 1658.54),
+			Vector2(-829.99, 1669.29), Vector2(-784.61, 1671.49), Vector2(-783.54, 1642.66),
+			Vector2(-872.88, 1637.47), Vector2(-873.85, 1666.41), Vector2(-829.40, 1669.97)],
+		"itb": [Vector2(-1049.61, 1712.13), Vector2(-1029.31, 1715.69)],
+		"stolowka_pw": [Vector2(-989.66, 1666.84), Vector2(-986.42, 1664.40)],
+	}
+	var nowowiejska_neighbours := {
+		"pw_elektroniki": [Vector2(-744.50, 1715.0), Vector2(-786.02, 1709.13), Vector2(-842.52, 1725.5)],
+		"itb": [Vector2(-1081.02, 1731.94), Vector2(-962.28, 1711.73), Vector2(-962.98, 1712.76)],
+		"stolowka_pw": [Vector2(-1047.85, 1660.7), Vector2(-1098.00, 1673.07), Vector2(-988.19, 1641.17)],
+	}
+	for key: String in nowowiejska_runs:
+		for at: Vector2 in nowowiejska_runs[key]:
+			if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: its LoD2 run or OSM shell would stay at %s" % [key, at])
+		for at: Vector2 in nowowiejska_neighbours[key]:
+			if marks.replaces(at):
+				problems.append("%s: the neighbouring shell at %s would be dropped" % [key, at])
+	if _host_at(marks, Vector2(-987.0, 1605.0), {}).get("key") != "itc" \
+			or marks.skin_of("politechnika").is_empty():
+		problems.append("row 72: a neighbouring Politechnika landmark lost its original owner")
 	# Row 52: bounds centres of both Mokotowska Square runs, Stratos under its
 	# open court, and Norway House, with their separate neighbouring shells.
 	var south_centre_runs := {
@@ -837,7 +864,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_stratos(s)
 		"norway_house":
 			marks._build_norway_house(s)
-		"rpo", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski":
+		"rpo", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski", \
+				"pw_elektroniki", "itb", "stolowka_pw":
 			marks.build(rec, Rect2(), key)
 		"krakowiacy":
 			marks._build_krakowiacy(s)
