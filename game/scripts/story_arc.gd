@@ -16,7 +16,7 @@ extends RefCounted
 ## - done: `qdone_<id>` (quest_book.gd DONE_KEY, set by activity.gd `finish` since 2026-11-25), the
 ##   one truth that STORY and the call gate both read; a save older than the marks gets them from
 ##   the chapter's `old_job` count in `jobs` once, as it loads (`settle_old`, Astra #10). Chapter 1 (the Tajny klient opening):
-##   its own stage 3 (tajny_klient.gd STAGE_KEY), or, on a save that never saw it (stage 0: an
+##   its own stage 3 (tajny_klient.gd STAGE_KEY), or, on a save that never saw it (stage 0, not owed: an
 ##   older save, or the opening off), the old guide's end (`intro.done`) or any job done.
 ## - gold: `qgold_<id>` (written by the chapter's result, phase 3).
 ## - seen: `qseen_<id>`, so a chapter found done on an old save is counted once, quietly.
@@ -30,6 +30,10 @@ const NAPKIN_KEY := "qnap_"
 ## tajny_klient.gd STAGE_KEY and its Saved.DONE (not preloaded: that script is a node with a map).
 const TAJNY_KEY := "tajny"
 const TAJNY_DONE := 3
+## tajny_klient.gd OWED_KEY and NO_KEY: the save owes the opening, or Kebabulo already rang. Either
+## means the save saw it, so money or a job earned since never counts chapter 1 as done (Astra #2).
+const TAJNY_OWED := "tajny_owed"
+const TAJNY_NO := "tajny_no"
 
 static var _data: Dictionary = {}
 
@@ -83,7 +87,9 @@ static func is_done(id: String, intro: Dictionary, jobs: Dictionary) -> bool:
 		var stage := int(intro.get(TAJNY_KEY, 0))
 		if stage >= TAJNY_DONE:
 			return true
-		return stage == 0 and (intro.has("done") or _jobs_total(jobs) > 0)
+		if stage > 0 or intro.has(TAJNY_OWED) or intro.has(TAJNY_NO):
+			return false
+		return intro.has("done") or _jobs_total(jobs) > 0
 	return false
 
 
