@@ -304,7 +304,6 @@ const BUDGET := {
 	"boduen": 2400,
 	"rostkowski": 3000,
 	"prima_court": 1375,
-	"mikolaja_szelechowa": 2175,
 	"krongold": 2850,
 	"przezdziecki": 1500,
 	"bibl_krasinskich": 1200,

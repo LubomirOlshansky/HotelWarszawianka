@@ -800,9 +800,6 @@ const INFO := {
 	"prima_court": ["Prima Court",
 			"Biurowiec z zielonkawym szkłem przy Nowogrodzkiej 68.",
 			"A green-glass office building at Nowogrodzka 68."],
-	"mikolaja_szelechowa": ["Kamienica Mikołaja Szelechowa",
-			"Żółta kamienica z kolumnową loggią przy Alejach Jerozolimskich 85.",
-			"A yellow tenement with a columned loggia at Aleje Jerozolimskie 85."],
 	"wsa": ["Wojewódzki Sąd Administracyjny",
 			"Gmach przy Pankiewicza ma łukowy dach i wewnętrzny świetlik.",
 			"The Pankiewicza courthouse has a barrel roof and a lightwell."],
@@ -2293,7 +2290,7 @@ func _find_sites() -> void:
 	_find_wola_city_hotels()
 	_find_royal_route_houses()
 	_find_wola_tenements_and_home()
-	_find_prima_and_mikolaja()
+	_find_prima_court()
 	_find_telekom_sites()
 	_find_dom_katolicki_roma()
 	var pasaz_saski := _landmark("Pasaż Saski")
@@ -2705,8 +2702,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_rostkowski(s)
 			"prima_court":
 				_build_prima_court(s)
-			"mikolaja_szelechowa":
-				_build_mikolaja_szelechowa(s)
 			"wsa":
 				_build_wsa(s)
 			"hoserow":
