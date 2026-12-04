@@ -71,7 +71,7 @@ extends SceneTree
 ##
 ## Two runs (critique-2 item 10). The quick one (tools/verify.sh, the default): B1, B2, B3, B10, BT, RB,
 ## C10, DG, B8 and B9 and two cells of B4 (gentle decent, ETAT decent) at 40 seeds, a cell failing only 10
-## points outside its band. The gate, `-- --full`: the four leagues at 100 seeds, every band of 2a failing on its edge, its
+## points outside its band (B9's cost B9_QUICK_SLACK s over its cap). The gate, `-- --full`: the four leagues at 100 seeds, every band of 2a failing on its edge, its
 ## table printed for the PR; run it whenever chair_sim.gd or chair_race.json changes. `-- --seeds=N`
 ## sets the seeds of either. Races run on the worker threads (each its own sim and brain streams, so the
 ## same seed gives the same race on any thread). The run time is printed.
@@ -111,6 +111,10 @@ const B8_PICKUPS := [10.0, 16.0]
 const B9_TELL := 1.2
 const B9_ACE := 0.5
 const B9_CLUMSY := 2.5
+## Pass 3: the quick run's 40 seeds fail B9's cost only this far over its cap (s a race), as B4 and B8 do:
+## on rev 2 the ace's paired cost is +0.08 s over 100 seeds but +0.52 s over the first 40 (a few costly seeds),
+## so the quick mean swings by about this much; `--full` keeps the cap on its edge.
+const B9_QUICK_SLACK := 0.25
 const SEEDS_QUICK := 40
 const SEEDS_FULL := 100
 const RECT_BUDGET := 300
@@ -1254,7 +1258,7 @@ func _b9() -> void:
 		var cost := sum / maxf(got, 1)
 		var cap := B9_ACE if sc == "ace" else B9_CLUMSY
 		line.append("%s %+.2f s a race (want %.1f at most), %.2f hazard hits a race" % [sc, cost, cap, hits / float(n)])
-		if cost > cap:
+		if cost > cap + (0.0 if full else B9_QUICK_SLACK):
 			_fail("B9: the hazards cost %s %.2f s a race on the mean, want %.1f at most" % [sc, cost, cap])
 	print("chair_race: B9 the hazards' cost, paired, ETAT (%d seeds, items off): %s; the least tell before a chair met paper or the lift %s s (want %.1f+)" % [
 			n, "; ".join(line), "%.2f" % least if least < INF else "-", B9_TELL])

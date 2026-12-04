@@ -1340,6 +1340,110 @@ rect).
 is all but fixed; a shorter panel west of the middle would clear it); the riders' legs are long for a chibi; the meeting
 rooms' chairs are dark blobs; the lap-three fog, Reply All's envelope and the tow's cue as before.
 
+### 13.11 Pass 3: desk chicane and corpo life (2026-12-04; PHONE-CHECK 15zzchairstrack)
+
+F's verdict on pass 2: the riders were big but the first pass's pixel look read better, the lap was one
+long loop with one kitchen hairpin, and the floor did not yet feel like a corporate office. Astra's track
+critique (office-chair-race/races-astra/astra-track-critique.md) measured the tour and proposed **Layout
+A, the desk chicane**. Pass 3 builds it, puts the office's life on the floor and goes back to pass 1's look.
+
+**The track (rev 2).** The first 31.5 m straight became a short run-in, a left-right-left chicane of three
+R6 arcs (+48°, -96°, +48°) between the cubicles and an 11.9 m run to the window straight; the kitchen's
+entry and exit bends opened from R3.5 to R4.25 and their straights from 3 m to 2.25 m; the cake sits on
+bend 7 (the +173° hairpin) as before. `rev` 2 starts the records again. Placements follow the critique:
+the desk-exit pad at s 80.52, the wet floor at 86.52, the tray row at 129.38, the glass pad and the second
+ficus at 132.38, Marek's window 128.38 to 138.38. The tour's `mistake_k` 0.7 keeps a brain's mistakes a
+lap at rev 1's (10 bends where there were 7); Aga keeps the rhythm (+0.12) in STAŻ and ETAT.
+
+| C2 / BT (check_chair_race `--full`) | rev 1 (pass 2) | rev 2 (pass 3) |
+| --- | --- | --- |
+| centre line | 137.8 m | 139.5 m |
+| straights | 75.0 m (54.4 %) | 54.2 m (38.8 %) |
+| bends (least radius, m) | 7: 10, 10, 3.5, 3.25 x3, 3.5 | 10: 10, 10, 6 x3, 4.25, 3.25 x3, 4.25 |
+| longest stretch with no bend | 32 m | 31 m |
+| the plans' own laps (bots, decent, ace caps) | 19.48, 17.73, 17.57 s | 20.13, 17.76, 17.38 s |
+| B1 alone: hold, clumsy, decent, ace | 22.52, 21.58, 20.56, 18.70 | 23.12, 22.21, 20.88, 18.73 |
+| B2 the ace without rhythm, centre, pads, start, kick-turn | +0.97, 1.44, 0.69, 0.45, 0.45 | +1.23, 1.92, 0.72, 0.60, 0.64 |
+| B6 decent passes Brajan within a lap | 87 of 100 | 88 of 100 |
+| B10 decent's median ETAT race | 64.6 s | 65.9 s (58 to 66) |
+| KQ lap 1 over lap 2: kitchen / desk chicane | +0.12 s / - | +0.10 s / +0.13 s |
+
+New checks: C2's **wall envelope** (both walls inside the plate by 0.3 m, out of the core and 0.1 m clear
+of all 65 dressed things' footprints: 0 samples out, the nearest 0.30 m) and the straight share; C10 the
+cake's hairpin (its apex's inner wall 0.75 m from the table); KQ the desk chicane on its own (lap 1 at
+most 1.0 s over lap 2 in 80 %; alone hold 3.27 s, clumsy 3.38 s with 3 walls, decent 2.82, ace 2.60).
+The DG digests are re-recorded on purpose for rev 2 (check_chair_race.gd lists rev 1's). The quick run's B9 now fails the hazards' cost 0.25 s over its cap
+(`B9_QUICK_SLACK`, as B4 and B8 have slack): the ace's paired cost is +0.08 s over the gate's 100 seeds
+but +0.52 s over the quick run's first 40.
+
+**The bands** (B4, 100 seeds a cell, items and hazards on; pass 2 in brackets):
+
+| League | Script | Win % | Podium % | Band | Median s |
+| --- | --- | --- | --- | --- | --- |
+| gentle | decent | 80 (85) | 99 (99) | win 60 to 85 | 64.2 |
+| gentle | clumsy | 29 (23) | 90 (81) | win 20 to 45, podium 55+ | 67.8 |
+| gentle | hold | 1 (0) | 22 (28) | podium 20 to 50 | 73.3 |
+| STAŻ | decent | 58 (62) | 97 (98) | win 45 to 65 | 64.5 |
+| STAŻ | clumsy | 8 (5) | 56 (63) | podium 40 to 65 (rev 2 before Aga's rhythm: 67) | 67.6 |
+| STAŻ | hold | 1 (1) | 7 (12) | podium 0 to 25 | 71.9 |
+| ETAT | decent | 31 (32) | 85 (89) | win 20 to 40, podium 55 to 90 | 65.9 |
+| ETAT | clumsy | 2 (2) | 25 (22) | podium 15 to 35 | 68.4 |
+| ETAT | hold | 0 (0) | 0 (1) | 5th-6th 70+ (92) | 70.7 |
+| ZARZĄD | decent | 1 (0) | 21 (21) | win 0 to 10, podium 20 to 40 | 64.7 |
+| ZARZĄD | ace | 49 (44) | 98 (97) | win 35 to 55 | 58.8 |
+| every league | ace | 96 to 100 | 100 | win 85+ (ZARZĄD above) | 57 to 59 |
+
+B5 the bots' spread 7.0 / 6.5 / 5.9 / 7.9 s (gentle, STAŻ, ETAT, ZARZĄD); B8 the lap-2 leader wins 98 %,
+pickups a race median 14, items on minus off +2 points, a Reply All costs 0.43 s; B9 the hazards cost
+the ace +0.08 s and clumsy +0.31 s a race, the least tell 1.50 s; RB no rubber band. All pass.
+
+**Corpo life** (the words in chair_race.json `ui` and dialogue.json, Polish with English; the props in the
+tour's `dress`, drawn by chair_art.gd):
+
+- **13 posters** (`poster_3` to `poster_15`: THIS MEETING COULD BE AN EMAIL, UNLIMITED LEAVE / LIMIT:
+  NEVER, WORK-LIFE BALANCE / LIFE: COMING SOON, CAPACITY: 110 %, LET'S CIRCLE BACK NEXT QUARTER ..), **5
+  stand signs** (Fruit Thursday, the yoghurt with footage, pizza instead of a raise, the cake collection
+  20 zł, BUSY: A MEETING ABOUT MEETINGS), the **employee of the month** frame and the **Q4 TARGET**
+  whiteboard (the zig-zag arrow, the last stroke red through the frame); on 8 roll-up stands, the board,
+  the meeting rooms' back walls and the lift core.
+- **Props**: 2 rugs, the pizza boxes, a stack of chairs, a row of plants, 3 yellow cable covers, a cart,
+  3 bins, the fruit bowl with one apple, Kasia's yoghurt, a desk's monitor glow (cooler pool, brighter at
+  night) and, by the desk's number, papers, a second mug or both. Six desks moved out of the chicane's
+  lane (the envelope check).
+- **The floor talks**: 6 corner names on lap 1 (STANDUP CORNER, HR CHICANE, QUARTER STRAIGHT, YOGHURT
+  PASS, ONBOARDING HAIRPIN, PRESENTATION GLASS; 1.4 s on the callout strip) and **9 PA lines**
+  (`chair_pa`, from 14 s, every 21 s when the strip is free). New lines: 19 cubicle shouts, 5 rival
+  taunts, 10 pass lines (two a rival), 9 result-card lines. C9 checks every word's width in the 5x7 font.
+- **The pack**: each chair's colour ring under its base, and riders whose cells overlap by more than half
+  are eased apart on screen (at most 16 % of a cell, the nearer one moving least; view only). The empty
+  item card stays drawn (INBOX: 0) as in F's target; a press there still kicks.
+
+**The look: back to pass 1.** 20 px a metre (`ZOOM_DEFAULT` 20, `:zoom:` 14 to 28), riders 56 x 68 cells
+on one sheet (1120 x 408, five headings drawn and three mirrored), fans 440 x 264, props 768 x 152; pass
+2's room (the lift core, the infield, the coffee bar, the skyline with the Palace, the cheering coworkers
+standing up) kept at the smaller scale; the grid a metre closer (`behind` 2 m). C13: look-ahead 1.3 s+
+on 100 % of ticks on both screens; the bank sign sits under the HUD band on 10.4 % of the tour's ticks on
+a phone and 14.0 % on an iPad (pass 2: 3.3 and 1.1; open question below).
+
+**Recorded races** (bot on chair 0, 2532 x 1170 at 30 fps, then 1266 wide; office-chair-race/pass3/):
+gentle seed 5 P1 62.38 s (best 20.05, 0 walls, 3 hazards); ETAT seed 12 P4 66.63 s, 0.25 s behind
+Brajan after a close lap 3 (2 items used, 2 hits taken); ZARZĄD seed 9 P4 66.17 s (1 wall, 4.6 s behind
+Marek). Nothing stuck; the pack threads the chicane three and four abreast with every badge readable.
+One fix from the frames: the result card's line rolled again when AGAIN armed and changed under the
+reader; it is now drawn once a result.
+
+**Cost** (the phone bench is still owed, PHONE-CHECK 15zzchairstrack): pen operations a frame at most
+**177** on the tour (pass 2 138; the posters, stands and rings) and 146 on the oval (budget 300); the card
+1,318 once. Textures: the bake 1520 x 837 (**4.9 MiB**), the sheets with the hour's sky and the city
+below about **3.9 MiB** (riders 1.7, sky 1.0), the canvases 1.6 MiB: about **10.4 MiB** in all (pass 2
+about 23, pass 1 about 11). The bake takes about 14 to 33 ms on the Linux software renderer.
+
+**Left after pass 3:** the sign under the band on 10 to 14 % of the tour's ticks (a lower panel or a
+sign west of the window straight's middle would clear it); the big LAST LAP and fog callouts can sit
+over a rival's bubble for a moment; the empty item card's dim box sits over the chicane's exit on the
+window straight (lighter or smaller when empty?); the phone bench of passes 1 to 3; the lap-three fog,
+Reply All's envelope and the tow's cue as before.
+
 ## 14. Open questions of the first spec (2026-11-30; the current list is 13.5)
 
 1. **Where the car stops at the Spire** is not measured (section 2). Default: the ring 25 m north of
