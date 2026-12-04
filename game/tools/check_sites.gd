@@ -621,7 +621,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for site: Dictionary in marks.sites:
 		if site["key"] in ["pf_b12755", "blk_84866914", "pf_b1493", "pf_b12865", "pf_b392"]:
 			problems.append("%s: the replaced photo front or street block is still registered" % site["key"])
-		# Row 65: the two contemporary hotel shells postdate the LoD2 survey.
+	# Row 65: the two contemporary hotel shells postdate the LoD2 survey.
 	# The old office run overlaps the Moxy head, but its centre and visible portion are on the neighbouring plot.
 	var wola_hotel_shells := {"moxy_city": Vector2(-2844.9, -38.0), "ibis_styles_city": Vector2(-2167.0, -62.9)}
 	for key: String in wola_hotel_shells:
@@ -677,7 +677,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 		if marks.replaces(at):
 			problems.append("%s: the neighbouring run at %s would be dropped" % [row67_neighbours[at], at])
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_1899148", "pf_b12783"]):
-		problems.append("row 67: the replaced Krongold street block or Rostkowski photo front is still registered", # Row 62 owns the two CST runs, the bridge, and the Telegraph Office's
+		problems.append("row 67: the replaced Krongold street block or Rostkowski photo front is still registered")
+	# Row 62 owns the two CST runs, the bridge, and the Telegraph Office's
 	# courtyard-centred main run, south range and low service wing.
 	var row62_parts := {
 		"urzad_telekom": [Vector2(-973.11, 670.55), Vector2(-964.08, 671.24),
@@ -754,7 +755,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "cedet":
 			problems.append("kiersnowska: the neighbouring CEDET site lost its part at %s" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_1026418146", "pf_b12779"]):
-		problems.append("Row 64: the superseded ministry block or Bracka 18 front is still registered":
+		problems.append("Row 64: the superseded ministry block or Bracka 18 front is still registered")
 	if dropped < 3 or kept < 3:
 		problems.append("the zone test found %d buildings to drop and %d to keep (map changed?)" % [dropped, kept])
 	print("check_sites: zones: %d buildings dropped under the sites, %d neighbours kept" % [dropped, kept])
@@ -952,7 +953,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_norway_house(s)
 		"rpo", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski":
 			marks.build(rec, Rect2(), key)
-		"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki", "boduen", "rostkowski", "krongold, "urzad_telekom", "cst", "pasaz_saski", "saski_park", "grzybowska_park", "min_nauki", "kiersnowska:
+		"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki", "boduen", "rostkowski", "krongold", "urzad_telekom", "cst", "pasaz_saski", "saski_park", "grzybowska_park", "min_nauki", "kiersnowska":
 			marks.build(rec, Rect2(), key)
 		"krakowiacy":
 			marks._build_krakowiacy(s)
