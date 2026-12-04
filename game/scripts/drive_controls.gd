@@ -15,7 +15,7 @@ extends RefCounted
 ##   BRAKE / REVERSE are buttons on the right; the camera turns with the car.
 ## - FIXED: point where you want to go with the camera never turning (the v0.4 scheme).
 ## Keys follow the scheme: in POINT and FIXED, W A S D / arrows point in screen directions
-## (like the helicopter); in CLASSIC, A / D steer, W is the gas and S the brake. Space
+## (like the helicopter); in CLASSIC, A / D steer (ramped like the HUD's arrows), W is the gas and S the brake. Space
 ## brakes in every scheme.
 ##
 ## Before loop 2a the stick pointed in screen space while the follow camera kept turning
@@ -70,14 +70,18 @@ func drive(car: Node, stick: Vector2, stick_on: bool, keys: Dictionary, gas: boo
 	var down: bool = keys.get("down", false)
 	var brake_key: bool = keys.get("brake", false)
 	if scheme == CLASSIC:
-		var s := float(left) - float(right)
-		if arrows != 0:
-			if arrows != _arrow_dir:
-				_arrow_dir = arrows
+		# The on-screen arrows and the keyboard's A / D (or ← / →) are both all or nothing, so both
+		# ramp the same way. Before 2026-12-03 a key gave full lock in the first frame: on the Mac
+		# (the iPhone app on a MacBook, mac_mode.gd) every tap of A or D threw the car across the lane.
+		var digital: int = arrows if arrows != 0 else int(left) - int(right)
+		var s := 0.0
+		if digital != 0:
+			if digital != _arrow_dir:
+				_arrow_dir = digital
 				_arrow_t = 0.0
 			_arrow_t += dt
 			var u := clampf(_arrow_t / ARROW_RAMP, 0.0, 1.0)
-			s = float(arrows) * (ARROW_START + (1.0 - ARROW_START) * u * u * (3.0 - 2.0 * u))
+			s = float(digital) * (ARROW_START + (1.0 - ARROW_START) * u * u * (3.0 - 2.0 * u))
 		else:
 			_arrow_dir = 0
 			_arrow_t = 0.0

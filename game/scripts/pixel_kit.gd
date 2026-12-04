@@ -119,6 +119,14 @@ var o := Vector2.ZERO
 ## Rects drawn (or, with no `ci`, that would be) since the owner last zeroed it: the Za deckami view's
 ## per-frame budget (check_decks.gd reads it from a dry pen).
 var rects := 0
+## text() as stamp() (one cached texture a word instead of one rect a run): Za deckami's pen sets it, so
+## its bubbles and receipt fit its per-frame budget (decks_match.gd, the 2026-12-04 glow-up).
+var stamp_text := false
+## With a texture here rect() draws the sheet's white texels `solid_src` stretched instead of an
+## untextured rect, so the pen's rects batch with its sprites from the same sheet: one draw call, not one
+## per switch (Za deckami's fine pen, decks_art.gd `use`).
+var solid: Texture2D
+var solid_src := Rect2()
 ## stamp()'s words as white textures, by the upper-cased text; this pen's own, so they go with it
 ## (cleared past STAMPS_MAX).
 var _stamps: Dictionary = {}
@@ -145,6 +153,9 @@ func rect(x: float, y: float, w: float, h: float, c: Color) -> void:
 	var y0 := roundf(o.y + roundf(y) * u)
 	var x1 := roundf(o.x + roundf(x + w) * u)
 	var y1 := roundf(o.y + roundf(y + h) * u)
+	if solid != null:
+		ci.draw_texture_rect_region(solid, Rect2(x0, y0, maxf(1.0, x1 - x0), maxf(1.0, y1 - y0)), solid_src, c)
+		return
 	ci.draw_rect(Rect2(x0, y0, maxf(1.0, x1 - x0), maxf(1.0, y1 - y0)), c)
 
 
@@ -194,6 +205,11 @@ static func text_w(s: String, scale := 1) -> int:
 ## px a font pixel; centred on x when `centre`; a dark drop shadow when `shadow`.
 func text(s: String, x: float, y: float, c: Color, scale := 1, centre := false, shadow := false) -> void:
 	s = s.to_upper().replace("\"", "”")
+	if stamp_text:
+		if shadow:
+			stamp(s, x + scale, y + scale, Color(0, 0, 0, 0.7), scale, centre)
+		stamp(s, x, y, c, scale, centre)
+		return
 	var x0 := roundf(x - text_w(s, scale) * 0.5) if centre else roundf(x)
 	if shadow:
 		_text_at(s, x0 + scale, roundf(y) + scale, Color(0, 0, 0, 0.7), scale)
@@ -259,8 +275,8 @@ func sprite(tex: Texture2D, src: Rect2, x: float, y: float, k := 1.0, mod := Col
 	var at := Vector2(roundf(o.x + roundf(x) * u), roundf(o.y + roundf(y) * u))
 	var size := src.size * k * u
 	if flip:
+		# A negative width mirrors the region in place (Godot flips it without moving the rect).
 		size.x = -size.x
-		at.x -= size.x
 	ci.draw_texture_rect_region(tex, Rect2(at, size), src, mod)
 
 

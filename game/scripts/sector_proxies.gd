@@ -120,7 +120,7 @@ static func _ground(st: SurfaceTool, map, rect: Rect2, ctx: Dictionary) -> int:
 		while x < rect.end.x - 0.01:
 			var x1 := minf(x + CELL, rect.end.x)
 			var mid := Vector2((x + x1) * 0.5, (z + z1) * 0.5)
-			var col: Color = MapBuilder.COL["ground"]
+			var col: Color = MapBuilder.COL["pavement"]  # the near ground's grey (ground.gdshader PAVEMENT)
 			for pass_kind in ["plaza", "green", "water"]:
 				for a: Array in near:
 					var k: String = a[0]

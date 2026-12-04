@@ -40,9 +40,13 @@ cassettes            quick
 centralnataxis       smoke
 centralnyramp        quick
 chairrace            quick
+chairs-door          smokelong slow
+chairs-invite        runs      slow
+chairs-night         runs      slow
 chairs-run           runs      slow
 chatter              quick
 cityinputs           quick
+cityzfight           smoke     slow
 classic              local     slow
 coffee               local     slow
 coffeerun            quick
@@ -102,6 +106,7 @@ graftgraph           quick
 graftproof           quick
 ground               ground    slow
 grounded             quick
+groundlook           quick
 handling             quick
 heights              quick
 heightthreads        smoke
@@ -199,6 +204,7 @@ racereport           quick
 racesignals          quick
 radio                quick
 railcovers           quick
+railcut              smoke
 railsignals          smoke
 rain                 local     slow
 ram                  runs
@@ -219,6 +225,7 @@ roadtruth            quick
 roadworks            quick
 roadworks-prebuilt   smoke     slow
 roofdress            quick
+safedelete           quick
 save                 quick
 sectororder          local     slow
 sectorweight         smoke
@@ -267,6 +274,7 @@ teleport             runs
 tenementtrim         quick
 tiers                quick
 tour-run             local     slow
+tracker              quick
 trafficbodies        quick
 trafficsounds        quick
 trains               quick
@@ -278,6 +286,9 @@ trzy-mosty           local     slow
 tunnelcut            smoke
 turntable           quick
 uikit                quick
+varsolot             quick
+vipkac               quick
+vipkac-run           local     slow
 walk                 smoke     slow
 water                water     slow
 water-prebuilt       smoke     slow

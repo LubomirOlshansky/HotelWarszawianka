@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the baked map data and the prebuilt city without opening Godot.
 
-    python3 -I tools/check_map_data.py [--trees3d=N] [--pois=N] [--fresh]
+    python3 -I tools/check_map_data.py [--KEY=N] [--fresh]
     python3 -I tools/check_map_data.py --inputs
 
 Checks game/map/centrum.json against the counts the last full bake produced (a re-bake
@@ -101,7 +101,16 @@ MAP = os.path.join(ROOT, "game", "map")
 # (every other car where the lane's free width is under 3.6 m) and 23 by a junction's mouth (within
 # 15 m of a junction node, the box within 1 m of a lane's edge); 25 bays that reached into a lane
 # moved 0.2-0.3 m out of it. Before: 19572.
-EXPECTED = {"trees3d": 269232, "pois": 4572, "trees3d_crown": 44872, "parked": 19284}
+# Varso's car park (F, 2026-12-03, tools/varso_lot.py v3): the four lots' cars stand in the painted
+# bays of one frame along the WKD slot (the bake's rows turned to each lot's longest side): 4,908
+# cars, the lots' 98 out, 185 in (the same 0.27 fill of more bays). Before: 19284.
+# Warszawa Centralna (2026-12-03, tools/centralna_ground.py) adds six surface polygons,
+# 104 paint lines (bays along the lots' whole frontage, taxi ranks) and 4 lot kerb lines, two
+# rank symbols and 13 masts (two values each); it paves the trackless ballast under the hall and
+# tones the apron's lots, aisles and walks (kind and colour changes, no count). Before (main with
+# Varso's lots): 1527 / 11985 / 3355 / 10716.
+EXPECTED = {"trees3d": 269232, "pois": 4572, "trees3d_crown": 44872, "parked": 19632,
+            "surfaces": 1533, "markings": 12093, "symbols": 3357, "lamps": 10742}
 # City objects plan step 5 (2026-11-14, tools/object_types.py): the share of fence metres whose type
 # is only the default (`tc: default`) may only go down. The pass run on this map without OSM context
 # (map evidence only, cloud 2026-11-14): 31.4 % of 188.2 km; walls 46.8 %, hedges 32.4 %; class km
@@ -123,9 +132,10 @@ ALL_DEFAULT_MAX = 11.3
 # `g` and `ge` (recorded on purpose; a change to the rules or the lines changes them): 761 lines;
 # 326 gaps (834 m) where a footway crosses a fence, wall or hedge at OSM's gate node (object_fixes L4's
 # strict test never saw them; 0 by a service road: clear_carriageways already cut every line out of a
-# drive); 556 gate ends at the openings the bake cut, 244 by paths and 312 by service roads, all
+# drive); 554 gate ends at the openings the bake cut, 244 by paths and 310 by service roads, all
 # posts: 0 leaves (the photo check put 6 of 20 service openings as gates, under 16; LEAVES is off).
-GATES_EXPECTED = {"lines": 761, "gaps": 326, "gap_m": 834.4, "ends": 556, "leaves": 0}
+# Fence check 2026-12-03: 761 -> 759 lines, 556 -> 554 ends; the removed Konopnickiej fences carry no gates.
+GATES_EXPECTED = {"lines": 759, "gaps": 326, "gap_m": 834.4, "ends": 554, "leaves": 0}
 # docs/DEMO.md 7 row 7: the lane graph's strongly connected share at least this.
 SCC_SHARE = 0.95
 
@@ -172,7 +182,7 @@ def main() -> int:
         if key in expected and value.isdigit():
             expected[key] = int(value)
         else:
-            print(f"unknown argument {arg!r}; use --trees3d=N, --pois=N, --trees3d_crown=N or --parked=N")
+            print(f"unknown argument {arg!r}; use --KEY=N with one of: {', '.join(expected)}")
             return 2
     failures = 0
 
@@ -498,7 +508,7 @@ def sectors(data, expected, report):
         report("FAIL", "index.json", "no sector grid (run python3 -I tools/bake_sectors.py)")
         return
     size = float(index["sectors"].get("size", 512.0))
-    trees, crowns, parked = 0, 0, 0
+    trees, crowns, parked, lamps = 0, 0, 0, 0
     files, missing = 0, []
     for k in keys:
         s = read_json(os.path.join(MAP, "sectors", "%d_%d.json" % k))
@@ -516,6 +526,10 @@ def sectors(data, expected, report):
         for i in range(0, len(cars) - 3, 4):
             if (math.floor(cars[i] / size), math.floor(cars[i + 1] / size)) == k:
                 parked += 1
+        poles = s.get("lamps", [])
+        for x, z in zip(poles[::2], poles[1::2]):
+            if (math.floor(x / size), math.floor(z / size)) == k:
+                lamps += 1
     if missing:
         report("WARN", "sectors", "missing: %d sector files (%s): %s" % (len(missing), ", ".join(missing[:4]), SETUP))
         return
@@ -525,6 +539,8 @@ def sectors(data, expected, report):
            f"{crowns} over the sectors (expected {expected['trees3d_crown']})")
     report("OK" if parked * 4 == expected["parked"] else "FAIL", "sectors parked",
            f"{parked * 4} values over the sectors (expected {expected['parked']})")
+    report("OK" if lamps * 2 == expected["lamps"] else "FAIL", "sectors lamps",
+           f"{lamps * 2} values over the sectors (expected {expected['lamps']})")
     pois = len(index.get("pois", []))
     report("OK" if pois == expected["pois"] else "FAIL", "index pois", f"{pois} (expected {expected['pois']})")
     report("OK" if index.get("graph", {}).get("edges") and index.get("palm") else "FAIL", "index graph, palm",

@@ -633,6 +633,8 @@ func _find_plac() -> void:
 			sites[-1]["raw"] = euro
 	if era == 1930 or era == 2030:
 		_find_saski()
+		if era == 1930:
+			_find_poniatowski_1930()
 	else:
 		var grob := _landmark("Grób Nieznanego Żołnierza")
 		if grob.size() >= 3:
@@ -969,6 +971,7 @@ const SASKI_SQUARE := 38.0
 const SASKI_PAVILION_END := 48.0
 const SASKI_PAVILION_FRONT := 41.0
 const SASKI_EAVE := 15.5
+const SASKI_GALLERY_FACE := 4.12  # square-side edge of the upper cornice
 const SASKI_WALL := Color("#e4dbbf")
 const SASKI_STONE := Color("#b7aa8f")
 const SASKI_FRAME := Color("#554b41")
@@ -1004,6 +1007,151 @@ func _find_saski() -> void:
 	_saski_frame()
 	_add_site("palac_saski", [_saski_wing_ring(1.0), _saski_wing_ring(-1.0),
 			_rect(0.0, 0.0, SASKI_HALF_GALLERY, 5.0)])
+
+
+const PONIATOWSKI_V := SASKI_GALLERY_FACE + 27.0
+const PONIATOWSKI_PEDESTAL := 4.5
+const PONIATOWSKI_GRANITE := Color("#6e6761")  # dark polished granite (F's 1930s postcard, 2026-12-04)
+const PONIATOWSKI_TRIM := Color("#847c75")
+const PONIATOWSKI_STEP := Color("#a59c92")  # the low pale step the wreaths lay on
+
+
+func _find_poniatowski_1930() -> void:
+	_saski_frame()
+	_add_site("poniatowski_1930", [_rect(0.0, PONIATOWSKI_V, 2.8, 4.4)])
+	sites[-1]["quiet"] = true
+
+
+## Period monument on the square side of the gallery. All stone and bronze use the site's surface.
+func _build_poniatowski_1930() -> void:
+	_saski_frame()
+	_o = _w(0.0, PONIATOWSKI_V)
+	_g = map.terrain_height(_o.x, _o.y)
+	_mode = M_STONE
+	var g := _g
+	var top := g + PONIATOWSKI_PEDESTAL
+	var shaft := _rect(0.0, 0.0, 1.14, 2.48)
+	var base := _rect(0.0, 0.0, 1.5, 3.0)
+	_lbox(0.0, 0.0, 2.30, 3.90, g - 0.2, g + 0.14, PONIATOWSKI_STEP)
+	_lbox(0.0, 0.0, 1.50, 3.00, g + 0.14, g + 0.30, PONIATOWSKI_TRIM)
+	_lbox(0.0, 0.0, 1.40, 2.85, g + 0.30, g + 0.38, PONIATOWSKI_GRANITE)
+	_prism(shaft, g + 0.38, top, PONIATOWSKI_GRANITE, PONIATOWSKI_GRANITE)
+	kit_ledge_ring(shaft, top - 0.15, 0.15, PONIATOWSKI_TRIM, 0.10)
+	_collide_span(base, g - 0.2, g + 0.4)
+	_collide_span(shaft, g + 0.4, top)
+	for u: float in [-2.6, 2.6]:
+		for v: float in [-4.2, 0.0, 4.2]:
+			var p := _w(u, v)
+			var foot: float = map.terrain_height(p.x, p.y)
+			_lbox(u, v, 0.17, 0.17, foot - 0.12, foot + 0.46, PONIATOWSKI_GRANITE.darkened(0.14))
+	_poniatowski_horse()
+	_poniatowski_rider()
+
+
+## A tapered octagonal prism lofted through local stations [centre, full width, full depth].
+## Coordinates are (u, height above coping, v), so +v is the horse's forward direction.
+func _poniatowski_bronze(stations: Array, col := PLAC_BRONZE) -> void:
+	var rings: Array[PackedVector3Array] = []
+	for i in stations.size():
+		var at: Vector3 = stations[i][0]
+		var before: Vector3 = stations[maxi(0, i - 1)][0]
+		var after: Vector3 = stations[mini(i + 1, stations.size() - 1)][0]
+		var axis := (after - before).normalized()
+		var side := (Vector3.RIGHT - axis * axis.x).normalized()
+		var depth := axis.cross(side)
+		var ring := PackedVector3Array()
+		for j in 8:
+			var angle := TAU * j / 8.0
+			var p := at + side * (cos(angle) * float(stations[i][1]) * 0.5) \
+					+ depth * (sin(angle) * float(stations[i][2]) * 0.5)
+			var w := _w(p.x, p.z)
+			ring.append(Vector3(w.x, _g + PONIATOWSKI_PEDESTAL + p.y, w.y))
+		rings.append(ring)
+	var uv := Vector2(-1.0, -1.0)
+	for i in rings.size() - 1:
+		var low := rings[i]
+		var high := rings[i + 1]
+		var middle := (low[0] + low[4] + high[0] + high[4]) * 0.25
+		for j in 8:
+			var k := (j + 1) % 8
+			var out := (low[j] + low[k] + high[k] + high[j]) * 0.25 - middle
+			_poniatowski_face(low[j], low[k], high[k], out, col, uv)
+			_poniatowski_face(low[j], high[k], high[j], out, col, uv)
+	for i in [0, rings.size() - 1]:
+		var ring := rings[i]
+		var other := rings[1 if i == 0 else i - 1]
+		var out := ring[0] + ring[4] - other[0] - other[4]
+		for j in range(1, 7):
+			_poniatowski_face(ring[0], ring[j], ring[j + 1], out, col, uv)
+
+
+func _poniatowski_face(a: Vector3, b: Vector3, c: Vector3, out: Vector3, col: Color, uv: Vector2) -> void:
+	var n := (b - a).cross(c - a).normalized()
+	_tri(a, b, c, n if n.dot(out) > 0.0 else -n, col, uv, uv, uv, -1.0)
+
+
+func _poniatowski_horse() -> void:
+	var dark := PLAC_BRONZE.darkened(0.18)
+	# Croup, flanks, barrel and chest.
+	_poniatowski_bronze([[Vector3(0, 2.08, -1.81), 0.57, 0.76], [Vector3(0, 2.04, -1.38), 1.07, 1.17],
+			[Vector3(0, 1.95, -0.59), 1.20, 1.38], [Vector3(0, 2.00, 0.28), 1.18, 1.38],
+			[Vector3(0, 2.13, 0.83), 0.90, 1.29], [Vector3(0, 2.25, 1.08), 0.60, 0.89]])
+	_poniatowski_bronze([[Vector3(0, 2.02, 0.67), 0.82, 1.15], [Vector3(0, 2.62, 1.02), 0.61, 1.07],
+			[Vector3(0, 3.17, 1.36), 0.46, 0.78], [Vector3(0, 3.34, 1.65), 0.38, 0.44]])
+	_poniatowski_bronze([[Vector3(0, 3.22, 1.49), 0.43, 0.42], [Vector3(0, 3.26, 1.76), 0.52, 0.57],
+			[Vector3(0, 2.98, 2.11), 0.38, 0.46], [Vector3(0, 2.72, 2.30), 0.37, 0.32],
+			[Vector3(0, 2.69, 2.42), 0.27, 0.23]])
+	_poniatowski_bronze([[Vector3(0, 2.55, 0.54), 0.23, 0.13], [Vector3(0, 3.12, 1.02), 0.24, 0.22],
+			[Vector3(0, 3.49, 1.52), 0.22, 0.15], [Vector3(0, 3.39, 1.92), 0.13, 0.06]], dark)
+	for side: float in [-1.0, 1.0]:
+		_poniatowski_bronze([[Vector3(side * 0.15, 3.39, 1.70), 0.14, 0.18],
+				[Vector3(side * 0.22, 3.67, 1.76), 0.06, 0.08]], dark)
+	# The right foreleg lifts and folds at the knee. The other three hooves meet the stone.
+	_poniatowski_bronze([[Vector3(-0.39, 2.06, 0.61), 0.39, 0.64], [Vector3(-0.43, 1.42, 0.72), 0.26, 0.34],
+			[Vector3(-0.45, 1.04, 1.44), 0.23, 0.29], [Vector3(-0.46, 0.65, 1.44), 0.16, 0.19],
+			[Vector3(-0.46, 0.57, 1.31), 0.25, 0.24]])
+	_poniatowski_bronze([[Vector3(0.39, 2.01, 0.55), 0.37, 0.59], [Vector3(0.45, 1.32, 0.67), 0.24, 0.29],
+			[Vector3(0.46, 0.58, 0.76), 0.16, 0.23], [Vector3(0.47, 0.15, 0.94), 0.16, 0.20],
+			[Vector3(0.47, -0.04, 1.06), 0.26, 0.30]])
+	_poniatowski_bronze([[Vector3(-0.39, 2.01, -1.35), 0.53, 0.60], [Vector3(-0.49, 1.34, -1.10), 0.33, 0.50],
+			[Vector3(-0.48, 0.83, -1.73), 0.21, 0.22], [Vector3(-0.48, 0.17, -1.96), 0.15, 0.25],
+			[Vector3(-0.48, -0.04, -1.84), 0.25, 0.29]])
+	_poniatowski_bronze([[Vector3(0.39, 2.00, -1.36), 0.53, 0.60], [Vector3(0.48, 1.34, -0.94), 0.33, 0.45],
+			[Vector3(0.48, 0.84, -1.21), 0.21, 0.25], [Vector3(0.49, 0.17, -0.98), 0.15, 0.23],
+			[Vector3(0.49, -0.04, -0.85), 0.25, 0.29]])
+	_poniatowski_bronze([[Vector3(0, 2.35, -1.66), 0.31, 0.27], [Vector3(0.04, 1.99, -2.11), 0.30, 0.28],
+			[Vector3(0.06, 1.44, -2.35), 0.24, 0.25], [Vector3(0.13, 0.84, -2.45), 0.18, 0.20],
+			[Vector3(0.21, 0.65, -2.61), 0.08, 0.12]], dark)
+
+
+func _poniatowski_rider() -> void:
+	var col := PLAC_BRONZE
+	var cloth := col.darkened(0.11)
+	_poniatowski_bronze([[Vector3(0, 2.51, -0.55), 0.93, 0.90], [Vector3(0, 2.77, -0.49), 0.69, 0.53],
+			[Vector3(0, 3.26, -0.46), 0.61, 0.46], [Vector3(0, 3.72, -0.43), 0.81, 0.49],
+			[Vector3(0, 3.88, -0.41), 0.45, 0.33]])
+	# Drapery from the shoulders down over the horse's flank and croup.
+	_poniatowski_bronze([[Vector3(0, 3.78, -0.50), 0.68, 0.21], [Vector3(0.07, 3.28, -0.69), 0.69, 0.28],
+			[Vector3(0.17, 2.70, -1.02), 0.85, 0.35], [Vector3(0.26, 2.38, -1.33), 0.61, 0.19]], cloth)
+	for side: float in [-1.0, 1.0]:
+		_poniatowski_bronze([[Vector3(side * 0.32, 2.70, -0.55), 0.35, 0.45],
+				[Vector3(side * 0.61, 2.31, -0.11), 0.31, 0.37], [Vector3(side * 0.66, 1.72, -0.20), 0.21, 0.24],
+				[Vector3(side * 0.65, 1.56, -0.02), 0.23, 0.15]])
+	_poniatowski_bronze([[Vector3(0.33, 3.66, -0.33), 0.29, 0.28], [Vector3(0.49, 3.18, 0.03), 0.24, 0.24],
+			[Vector3(0.32, 3.37, 0.69), 0.17, 0.20]])
+	_poniatowski_bronze([[Vector3(-0.30, 3.67, -0.43), 0.30, 0.31], [Vector3(-0.46, 3.74, 0.11), 0.24, 0.26],
+			[Vector3(-0.58, 3.80, 0.63), 0.20, 0.23], [Vector3(-0.67, 3.78, 0.98), 0.23, 0.19]])
+	_poniatowski_bronze([[Vector3(-0.63, 3.84, 0.82), 0.09, 0.09], [Vector3(-0.72, 3.75, 1.13), 0.14, 0.08],
+			[Vector3(-0.94, 3.48, 1.94), 0.095, 0.055], [Vector3(-1.00, 3.35, 2.20), 0.025, 0.025]], col.lightened(0.13))
+	_poniatowski_bronze([[Vector3(-0.74, 3.87, 1.04), 0.055, 0.075],
+			[Vector3(-0.71, 3.65, 1.10), 0.06, 0.065]], col)
+	_poniatowski_bronze([[Vector3(0.32, 3.36, 0.64), 0.065, 0.07],
+			[Vector3(0.26, 3.04, 1.36), 0.048, 0.05], [Vector3(0.18, 2.90, 2.21), 0.04, 0.044]], cloth)
+	_poniatowski_bronze([[Vector3(0, 3.77, -0.41), 0.28, 0.26], [Vector3(0, 3.98, -0.37), 0.32, 0.32],
+			[Vector3(0, 4.20, -0.38), 0.44, 0.42], [Vector3(0, 4.40, -0.40), 0.38, 0.37],
+			[Vector3(0, 4.49, -0.41), 0.20, 0.24]])
+	_poniatowski_bronze([[Vector3(0, 4.25, -0.40), 0.45, 0.44],
+			[Vector3(0, 4.33, -0.41), 0.46, 0.43]], col.lightened(0.10))
 
 
 func _build_palac_saski() -> void:
@@ -1058,7 +1206,7 @@ func _saski_gallery() -> void:
 		kit_colonnade(-SASKI_HALF_GALLERY, SASKI_HALF_GALLERY, 12, v, g + 5.95, g + 14.25,
 				SASKI_STONE.lightened(0.1), 0.475, Order.CORINTHIAN)
 	_lbox(0.0, 0.0, SASKI_HALF_GALLERY, 3.85, g + 14.25, g + 15.16, SASKI_STONE)
-	_lbox(0.0, 0.0, SASKI_HALF_GALLERY, 4.12, g + 15.16, g + roof, SASKI_STONE, M_STONE, SASKI_ROOF)
+	_lbox(0.0, 0.0, SASKI_HALF_GALLERY, SASKI_GALLERY_FACE, g + 15.16, g + roof, SASKI_STONE, M_STONE, SASKI_ROOF)
 	# Pierced stone rails at the column bases and above the entablature. The balusters
 	# are two-sided cut-outs between solid masonry rails.
 	for v: float in [-3.57, 3.57]:
@@ -2411,6 +2559,111 @@ func _prez_point(u: float, v: float, y: float) -> Vector3:
 	var pos := _w(u, v)
 	return Vector3(pos.x, y, pos.y)
 
+# --- Biuro Bezpieczeństwa Narodowego (docs/landmarks/specs/bbn.md) ---------------------------
+
+const BBN_WALL := Color("#7e9488")
+const BBN_BASE := Color("#53635b")
+const BBN_FRAME := Color("#b8c7c0")
+const BBN_GLASS := Color("#465a63")
+const BBN_DECK := Color("#848080")
+const BBN_PLANT := Color("#686e72")
+const BBN_PLANT_WALL := Color("#afb5ae")
+const BBN_EAVE := 10.6
+
+
+func _find_bbn() -> void:
+	var outline := _landmark("Biuro Bezpieczeństwa Narodowego")
+	if outline.size() >= 3:
+		_add_site("bbn", [outline])
+		sites[-1]["replaces_photo_front"] = "b764"
+
+
+## Karowa 10's low slab, southwest notch and inset roof block beside the palace garden.
+func _build_bbn(site: Dictionary) -> void:
+	var ring := kit_ccw(site["zone"][0])
+	_g = _ground_under(ring)
+	_mode = M_STONE
+	var deck := _g + BBN_EAVE
+	var prior_flood := _flood
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_night("public_dark")
+		var forecourt := out.dot(Vector2(0.54, 0.84)) > 0.95 and width > 30.0
+		if forecourt:
+			kit_flood(FLOOD_WARM)
+		_wall(a, b, _g - 0.9, _g + 2.45, out, BBN_BASE)
+		_wall(a, b, _g + 2.45, deck, out, BBN_WALL)
+		_flood = prior_flood
+		if forecourt:
+			_bbn_forecourt(width)
+		elif out.dot(Vector2(0.84, -0.54)) > 0.92:
+			var bays := kit_rhythm(1.2, width - 1.2, [1, 1, 1, 1, 1, 1, 1, 1, 1])
+			for y: float in [_g + 5.92, _g + 7.26]:
+				kit_ribbon(1.2, width - 1.2, y, 0.76, (width - 2.4) / bays.size(), BBN_FRAME, BBN_GLASS)
+			kit_shade(0.18, width - 0.18, deck - 0.16, 0.20, BBN_WALL)
+		elif out.dot(Vector2(-0.54, -0.84)) > 0.92 and width > 30.0:
+			var bays := kit_rhythm(1.5, width - 1.5, [1.1, 1, 1, 1, -0.65, 1, 1, 1, 1, 1.1])
+			kit_casements(bays, [_g + 5.98, _g + 7.32], 0.82, 1.28, BBN_FRAME, BBN_GLASS, Bars.NONE, false)
+			kit_shade(0.18, width - 0.18, deck - 0.16, 0.20, BBN_WALL)
+		elif width > 9.0:
+			kit_panes(_spread(1.6, width - 1.6, 2), [_g + 6.1, _g + 7.45], 1.35, 0.74, BBN_GLASS)
+	_cap(ring, deck, BBN_DECK)
+	var rim := Color("#aab1ac")
+	var inner := _ring_out(ring, -0.28)
+	_parapet(ring, deck, 0.30, rim)
+	_strip(inner, ring, deck + 0.30, rim)
+	for i in inner.size():
+		var a := inner[i]
+		var b := inner[(i + 1) % inner.size()]
+		_wall(a, b, deck, deck + 0.30, -_out(inner, a, b), rim)
+	_collide(ring)
+	var origin := Vector2(-381.4, -1044.8)
+	kit_front(origin, origin + Vector2(0.842, -0.539))
+	# The plant bay is lower than the main block at its forecourt end.
+	_lbox(18.6, -2.5, 5.3, 8.2, deck, _g + 13.3, BBN_PLANT_WALL, M_STONE, BBN_PLANT)
+	_lbox(18.6, 7.3, 5.3, 1.4, deck, _g + 12.35, BBN_WALL, M_STONE, BBN_PLANT.darkened(0.12))
+	var paint := Color("#ccc7ba")
+	var pad := _lrect(Rect2(28.5, -8.0, 19.0, 16.0))
+	_strip(_ring_out(pad, -0.42), pad, deck + 0.05, paint)
+	for u: float in [36.45, 39.05]:
+		_cap(_lrect(Rect2(u, -1.75, 0.5, 3.50)), deck + 0.05, paint)
+	_cap(_lrect(Rect2(36.95, -0.25, 2.10, 0.5)), deck + 0.05, paint)
+
+
+## The continuous strips over the arrival give way to narrow shutter-like bays by the lawn.
+func _bbn_forecourt(width: float) -> void:
+	var bays := kit_rhythm(1.0, width - 1.0,
+			[1.15, 1, 1, 1, 1.15, -0.75, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+	var split := (bays[4] + bays[5]) * 0.5 - 0.55
+	var sills := [_g + 5.76, _g + 7.03]
+	for y: float in sills:
+		kit_ribbon(0.85, split, y, 0.65, (split - 0.85) / 5.0, BBN_FRAME, BBN_GLASS)
+	kit_casements(bays.slice(5), sills, 0.66, 0.92, BBN_FRAME, BBN_GLASS, Bars.NONE, false)
+	for i in range(5, bays.size()):
+		kit_lesenes(bays[i] - 1.38, bays[i] - 1.38, _g + 2.54, _g + 9.72,
+				1, BBN_WALL.darkened(0.19), 0.26)
+	kit_shade(0.16, width - 0.16, _g + BBN_EAVE - 0.17, 0.26, BBN_WALL)
+	kit_curtain(1.35, split - 0.40, _g + 1.55, _g + 4.16, 2.8, 3.0,
+			BBN_GLASS.darkened(0.18), BBN_BASE.darkened(0.26), BBN_FRAME)
+	var entry := split - 2.35
+	kit_canopy(entry, _g + 4.74, 1.95, 0.62, BBN_BASE, BBN_WALL)
+	kit_face(0.10)
+	# Broad stone mullions keep the forecourt panes legible even when their rooms are all lit.
+	for i in range(1, 5):
+		var pier := lerpf(1.35, split - 0.40, i / 5.0)
+		kit_lesenes(pier, pier, _g + 1.53, _g + 4.17, 1, BBN_BASE, 0.28)
+	kit_face(0.04)
+	var ground := _g
+	_g = ground + 1.18
+	kit_lobby(entry - 1.25, entry + 1.25, 2.92, Color("#c6a37c"))
+	_g = ground
+	kit_face(0.17)
+	kit_lesenes(entry, entry, _g + 1.28, _g + 4.10, 1, BBN_BASE, 0.14)
+
+
 # --- Plac Piłsudskiego from photos (2026-11-02) ----------------------------------------------------
 
 ## The square's monuments and masts, from the reference set F's Mac gathered (refs/pilsudskiego/:
@@ -3434,3 +3687,347 @@ func _puro_hotel_street_level(columns: Array[float]) -> void:
 					Vector2(pen + s.z * 0.59, _g + 4.05 + s.w * 0.59), Color("#f0d9ba"), 0.083)
 		pen += 0.87
 	kit_face(0.0)
+# --- Plac Dąbrowskiego and Czackiego -----------------------------------------------------------
+
+const AMBASADA_WLOCH_ANNEX := [-928.4, -348.9, -919.3, -351.8, -917.9, -352.1,
+	-915.9, -345.2, -926.0, -342.1]
+const WLOCH_RHYTHM := [-0.53, 0.95, 1, 1, 1, 1.35, 1, 1, 1, 0.95, -0.53]
+const WLOCH_ACCENT := Color("#8d8173")
+const WLOCH_FRAME := Color("#4f4a43")
+const BRAIN_CZACKIEGO := [-0.55, 1, 1, 1, 1, 1, 1, 1, -0.65]
+const BRAIN_DOWCIP := [-0.78, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -0.55]
+const BRAIN_ACCENT := Color("#926b5d")
+const BRAIN_FRAME := Color("#4a4b48")
+const TECHNIKA_RHYTHM := [-0.33, 1.1, 0.95, 1.02, 1.2, 1.02, 0.95, 1.1, -0.34]
+const TECHNIKA_ACCENT := Color("#827b6e")
+const TECHNIKA_FRAME := Color("#f1eee4")
+
+
+func _find_dabrowskiego_czackiego() -> void:
+	var palace := _landmark("Ambasada Włoch")
+	if palace.size() >= 3:
+		_add_site("ambasada_wloch", [palace, _pts(AMBASADA_WLOCH_ANNEX)])
+	_add_site("brain_embassy", [_landmark("Brain Embassy")])
+	if not sites.is_empty() and sites[-1]["key"] == "brain_embassy":
+		sites[-1]["replaces_photo_front"] = "b883"
+	_add_site("dom_technika", [_landmark("Dom Technika")])
+
+
+## Pałac Szlenkierów wraps its open court in four pitched ranges.
+## docs/landmarks/specs/ambasada_wloch.md
+func _build_ambasada_wloch(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	var annex := kit_ccw(site["zone"][1])
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var foot := _g - 0.65
+	var plaster := Color("#c4b7a6")
+	var roof := Color("#798276")
+	kit_front(Vector2(-964.8, -371.6), Vector2(-953.2, -341.6))
+	var front := kit_ccw(_lpoly([[0.0, 0.0], [32.16, 0.0], [33.55, -19.42], [0.55, -19.42]]))
+	var north := kit_ccw(_lpoly([[0.55, -19.42], [7.6, -19.42], [7.6, -39.29], [1.1, -39.46]]))
+	var south := kit_ccw(_lpoly([[26.7, -19.42], [33.55, -19.42], [34.88, -35.3],
+		[29.95, -35.59], [29.77, -38.45], [26.7, -38.6]]))
+	var rear := kit_ccw(_lpoly([[7.6, -32.4], [26.7, -32.4], [26.7, -38.6], [7.6, -39.29]]))
+	# Cream spill on the flanks keeps the central amber wash from ending in a hard dark edge.
+	for span: Vector2 in [Vector2(0.0, 9.15), Vector2(9.15, 23.01), Vector2(23.01, 32.16)]:
+		kit_flood(FLOOD_WARM if is_equal_approx(span.x, 9.15) else FLOOD_CREAM)
+		_wall(_w(span.x, 0.0), _w(span.y, 0.0), foot, _g + 5.95, _b, WLOCH_ACCENT, span.x)
+		_wall(_w(span.x, 0.0), _w(span.y, 0.0), _g + 5.95, _g + 17.6, _b, plaster, span.x)
+		_flood = false
+	_prism(front, foot, _g + 17.6, plaster, Color.TRANSPARENT)
+	_frustum(front, _g + 17.6, _lrect(Rect2(4.6, -8.94, 23.35, 0.35)), _g + 23.0, roof, roof)
+	_prism(north, foot, _g + 17.1, plaster, Color.TRANSPARENT)
+	_frustum(north, _g + 17.1, _lrect(Rect2(4.0, -35.9, 0.35, 13.6)), _g + 21.9, roof, roof)
+	_prism(south, foot, _g + 16.8, plaster, Color.TRANSPARENT)
+	var south_ridge := kit_ccw(_lpoly([[29.85, -22.5], [30.2, -22.5], [30.75, -34.65],
+		[30.32, -34.85], [30.05, -35.6], [29.86, -35.65]]))
+	_frustum(south, _g + 16.8, south_ridge, _g + 21.0, roof.darkened(0.05), roof)
+	_prism(rear, foot, _g + 15.5, plaster.darkened(0.06), Color.TRANSPARENT)
+	_frustum(rear, _g + 15.5, _lrect(Rect2(10.3, -36.1, 13.5, 0.35)), _g + 19.3,
+			roof.darkened(0.14), roof.darkened(0.14))
+	_prism(annex, foot, _g + 4.9, plaster.darkened(0.15), Color("#56585b"))
+	for u: float in [8.4, 15.1, 23.3]:
+		_lbox(u, -9.1, 0.72, 0.48, _g + 22.45, _g + 23.65, plaster.darkened(0.20))
+	_lbox(4.1, -29.4, 0.43, 0.75, _g + 21.4, _g + 22.5, plaster.darkened(0.20))
+	_collide(kit_ccw(outline))
+	_collide(annex)
+	# Cache the world points before changing the front frame.
+	var court := [_w(7.6, -19.42), _w(26.7, -19.42), _w(26.7, -32.4), _w(7.6, -32.4)]
+	var east_start := _w(7.6, -39.29)
+	var east_end := _w(26.7, -38.60)
+	var east_dir := (east_end - east_start).normalized()
+	var vents := [annex[2], annex[3]]
+	_ambasada_wloch_square(plaster)
+	for i in court.size():
+		var a: Vector2 = court[i]
+		var b: Vector2 = court[(i + 1) % court.size()]
+		var d := (b - a).normalized()
+		kit_front_out(a, b, Vector2(d.y, -d.x))
+		kit_night("public_dark")
+		var cols := _dabrowskiego_grid(a.distance_to(b), 5 if i % 2 == 0 else 3)
+		kit_casements(cols, [_g + 1.7, _g + 6.45, _g + 10.7], 2.35, 0.70,
+				WLOCH_FRAME, PAL_GLASS_STEEL, Bars.MULLION, false)
+	_dabrowskiego_punched(east_start, east_end, Vector2(east_dir.y, -east_dir.x),
+			[_g + 1.7, _g + 5.85, _g + 10.3], 3.2, "public_dark")
+	_dabrowskiego_punched(vents[0], vents[1], _out(annex, vents[0], vents[1]), [_g + 1.1], 2.6, "public_dark")
+
+
+## Nine axes on the square, with a rusticated base, high piano nobile and shallow iron balcony.
+func _ambasada_wloch_square(wall: Color) -> void:
+	var axes := kit_rhythm(0.0, 32.16, WLOCH_RHYTHM)
+	var middle: float = axes[4]
+	kit_night("public_dark", 17.6)
+	for i in axes.size():
+		var u: float = axes[i]
+		kit_flood(FLOOD_WARM if i in [3, 4, 5] else FLOOD_CREAM)
+		if i != 4:
+			kit_tenement_window(u, _g + 1.35, 2.65, 0.69, WLOCH_FRAME, WLOCH_ACCENT.lightened(0.12),
+					Head.LINTEL, PAL_GLASS_STEEL, Bars.CROSS)
+		kit_tenement_window(u, _g + 6.62, 3.15, 0.78 if i != 4 else 0.92, WLOCH_FRAME, wall.lightened(0.19),
+				Head.GABLE if i in [2, 4, 6] else Head.HOOD, PAL_GLASS_STEEL)
+		kit_tenement_window(u, _g + 12.65, 2.40, 0.64, WLOCH_FRAME, wall.lightened(0.16),
+				Head.LINTEL, PAL_GLASS_STEEL, Bars.MULLION)
+		_flood = false
+	for span: Vector2 in [Vector2(0.10, 9.15), Vector2(9.15, 23.01), Vector2(23.01, 32.06)]:
+		kit_flood(FLOOD_WARM if is_equal_approx(span.x, 9.15) else FLOOD_CREAM)
+		kit_ledge(span.x, span.y, _g + 5.66, 0.30, wall.lightened(0.14), 0.23)
+		kit_cornice(span.x + 0.52, span.y - 0.52, _g + 17.25, wall.lightened(0.21), 0.28, 0.53)
+		kit_shade(span.x, span.y, _g + 16.86, 0.24, wall)
+		_flood = false
+	kit_flood(FLOOD_CREAM)
+	for flank: Vector2 in [Vector2(0.13, middle - 1.8), Vector2(middle + 1.8, 32.03)]:
+		kit_bands(flank.x, flank.y, _g + 0.29, _g + 1.06, 0.28, WLOCH_ACCENT)
+		kit_bands(flank.x, flank.y, _g + 4.46, _g + 5.59, 0.25, WLOCH_ACCENT)
+	kit_flood(FLOOD_WARM)
+	kit_gateway(middle, _g + 0.08, 3.58, 1.32, wall.lightened(0.2))
+	for side: float in [middle - 1.75, middle + 1.75]:
+		kit_pilaster(side, _g + 0.31, _g + 5.48, wall.darkened(0.12), 0.48, 0.24)
+	kit_lobby(middle - 0.91, middle + 0.91, 3.32, Color("#efe1c6"), true)
+	kit_balcony_run(middle - 2.13, middle + 2.13, _g + 6.38, Rail.SCREEN, PAL_IRON, wall, 0.77)
+	kit_shade(middle - 2.05, middle + 2.05, _g + 6.18, 0.23, wall)
+	kit_ledge(middle - 1.07, middle + 1.07, _g + 0.14, 0.10, WLOCH_ACCENT, 0.16)
+	_kquad(middle + 1.8, middle + 2.48, _g + 2.06, _g + 2.58, 0.07, PAL_BRONZE)
+	_dabrowskiego_letters("6", middle + 2.14, _g + 2.17, 0.049, Color("#e7d7b3"), M_STONE)
+	_flood = false
+
+
+## The terracotta crown keeps the lower terrace, rear recess and recessed west roof.
+## docs/landmarks/specs/brain_embassy.md
+func _build_brain_embassy(site: Dictionary) -> void:
+	var body := kit_ccw(_simplify(site["zone"][0], 0.43))
+	_g = _ground_under(body)
+	_mode = M_STONE
+	var terrace := _g + 18.5
+	var wall := Color("#bcb7aa")
+	var metal := Color("#678077")
+	var roof := Color("#666970")
+	var crown_roof := Color("#aaa49a")
+	_prism(body, _g - 0.65, terrace - 0.34, wall, Color.TRANSPARENT)
+	_prism(_ring_out(body, 0.13), terrace - 0.34, terrace - 0.08, metal, metal)
+	_prism(_ring_out(body, -0.22), terrace - 0.08, terrace, metal, roof)
+	kit_front(Vector2(-664.0, -374.7), Vector2(-625.7, -383.0))
+	var crown := kit_ccw(_lpoly([[1.7, -2.2], [37.35, -2.2], [37.35, -22.25], [25.1, -22.25],
+		[25.1, -13.95], [8.55, -13.75], [8.55, -12.1], [1.7, -12.1]]))
+	_prism(crown, terrace, _g + 25.6, BRAIN_ACCENT, crown_roof)
+	_lbox(5.0, -20.85, 3.3, 0.78, terrace, _g + 25.15, BRAIN_ACCENT, M_STONE, crown_roof)
+	_lbox(2.6, -16.1, 0.9, 3.95, terrace, _g + 24.65, BRAIN_ACCENT, M_STONE, crown_roof)
+	_lbox(28.2, -11.1, 2.0, 1.85, _g + 25.6, _g + 26.35, Color("#9d968b"), M_STONE, Color("#b8b2a7"))
+	_collide(body)
+	var south_cap := [_w(1.7, -2.2), _w(37.35, -2.2)]
+	var east_cap := [_w(37.35, -2.2), _w(37.35, -22.25)]
+	for i in body.size():
+		var a := body[i]
+		var b := body[(i + 1) % body.size()]
+		var out := _out(body, a, b)
+		if i in [0, 1]:
+			_brain_embassy_street(a, b, out, wall, i == 0)
+		elif i != 7:
+			_dabrowskiego_punched(a, b, out, [_g + 2.1, _g + 5.55, _g + 8.85, _g + 12.15, _g + 15.45],
+					3.6, "office_rows")
+	kit_front(south_cap[0], south_cap[1])
+	_brain_embassy_attic([-0.50, 1, 1, 1, 0.88, 1, 1, -0.42], wall)
+	kit_front(east_cap[0], east_cap[1])
+	_brain_embassy_attic([-0.38, 1, 1, 1, -0.40], wall)
+
+
+## The lower stone grid has seven fields on Czackiego and twelve on Dowcip.
+func _brain_embassy_street(a: Vector2, b: Vector2, out: Vector2, wall: Color, czackiego: bool) -> void:
+	var w := kit_front_out(a, b, out)
+	var axes := kit_rhythm(0.0, w, BRAIN_CZACKIEGO if czackiego else BRAIN_DOWCIP)
+	var base := wall.darkened(0.19)
+	var glass := Color("#667581")
+	var hw := 0.92 if czackiego else 1.0
+	kit_night("office_rows", 18.5)
+	kit_casements(axes, [_g + 4.95, _g + 8.35, _g + 11.75, _g + 15.15], 2.49, hw,
+			BRAIN_FRAME, glass, Bars.MULLION)
+	kit_lesenes(0.56, w - 0.59, _g + 4.57, _g + 17.73, axes.size() + 1, wall.lightened(0.13), 0.31)
+	for sill: float in [4.95, 8.35, 11.75, 15.15]:
+		kit_ledge(0.14, w - 0.14, _g + sill - 0.28, 0.08, wall.lightened(0.12), 0.09)
+	kit_shade(0.2, w - 0.2, _g + 17.99, 0.21, wall)
+	kit_ledge(0.10, w - 0.10, _g + 4.41, 0.16, base, 0.17)
+	kit_ledge(0.10, w - 0.10, _g + 0.11, 0.41, base, 0.10)
+	if czackiego:
+		for i in [0, 1, 2, 3]:
+			kit_shopfront(axes[i], _g + 0.16, _g + 3.62, 1.10, BRAIN_FRAME, glass, base)
+		for i in [4, 5, 6]:
+			kit_casement(axes[i], _g + 1.35, 1.78, 0.70, BRAIN_FRAME, glass, Bars.MULLION)
+		var entry: float = axes[2]
+		kit_lobby(entry - 0.86, entry + 0.86, 3.32, Color("#eee2c9"), true)
+		kit_face(0.07)
+		kit_canopy(entry, _g + 3.80, 1.24, 0.82, Color("#697873"), wall)
+		kit_face(0.0)
+		var sign: float = axes[0] + 0.35
+		_kquad(sign - 1.39, sign + 1.39, _g + 3.70, _g + 4.28, 0.076, Color("#8c4842"))
+		_dabrowskiego_letters("BIURO", sign, _g + 3.80, 0.072, Color("#fce7cd"), M_LAMP)
+	else:
+		for i in range(1, axes.size() - 1):
+			kit_casement(axes[i], _g + 1.44, 1.76, 0.61, BRAIN_FRAME, glass, Bars.MULLION, false)
+
+
+func _brain_embassy_attic(rhythm: Array, wall: Color) -> void:
+	kit_night("office_rows", 25.6)
+	var axes := kit_rhythm(0.0, _front_w, rhythm)
+	kit_casements(axes, [_g + 19.1, _g + 22.45], 2.2, 1.07, BRAIN_FRAME, PAL_GLASS_STEEL,
+			Bars.NONE, false)
+	kit_ledge(0.05, _front_w - 0.05, _g + 21.82, 0.13, wall.darkened(0.13), 0.07)
+
+
+## The named H separates the east roof, the lower west range and the high transverse hall.
+## docs/landmarks/specs/dom_technika.md
+func _build_dom_technika(site: Dictionary) -> void:
+	var ring := kit_ccw(_simplify(site["zone"][0], 0.62))
+	_g = _ground_under(ring)
+	_mode = M_STONE
+	var wall := Color("#beb9ad")
+	var roof := Color("#686b6e")
+	var body_top := _g + 20.0
+	kit_front(Vector2(-609.8, -315.0), Vector2(-618.2, -350.5))
+	# The street elevations get their stone wash before the rest of the H is emitted.
+	kit_flood(FLOOD_WARM)
+	for i in 13:
+		var a := ring[i]
+		var b := ring[i + 1]
+		var out := _out(ring, a, b)
+		_wall(a, b, _g - 0.65, _g + 6.60, out, TECHNIKA_ACCENT.lerp(wall, 0.31))
+		_wall(a, b, _g + 6.60, body_top, out, wall)
+	_flood = false
+	_prism(ring, _g - 0.65, body_top, wall, Color.TRANSPARENT)
+	for front: PackedVector2Array in Geometry2D.intersect_polygons(ring, _lrect(Rect2(-2.0, -17.5, 42.0, 20.0))):
+		_prism(kit_ccw(front), body_top, _g + 21.3, wall, roof)
+	var attic := _lrect(Rect2(0.7, -15.85, 35.2, 13.45))
+	_prism(attic, _g + 21.3, _g + 24.4, wall.darkened(0.10), Color.TRANSPARENT)
+	_frustum(attic, _g + 24.4, _lrect(Rect2(1.8, -11.65, 33.0, 4.45)), _g + 25.4, roof, roof)
+	for rear: PackedVector2Array in Geometry2D.intersect_polygons(ring, _lrect(Rect2(-2.0, -43.5, 42.0, 18.4))):
+		_prism(kit_ccw(rear), body_top, _g + 21.0, wall.darkened(0.10), roof.darkened(0.10))
+	_hip(18.15, -32.4, 17.5, 6.3, _g + 21.0, 1.6, roof.darkened(0.10))
+	for link: PackedVector2Array in Geometry2D.intersect_polygons(ring, _lrect(Rect2(-2.0, -25.1, 42.0, 7.6))):
+		_prism(kit_ccw(link), body_top, _g + 24.7, wall.darkened(0.06), roof)
+	var hall := _lrect(Rect2(11.2, -27.7, 13.0, 11.2))
+	_prism(hall, _g + 21.05, _g + 24.7, wall.darkened(0.06), Color.TRANSPARENT)
+	_frustum(hall, _g + 24.7, _lrect(Rect2(14.2, -25.6, 6.7, 7.0)), _g + 25.8, roof, roof)
+	_lbox(24.45, -17.65, 1.7, 1.9, _g + 24.2, _g + 28.9, wall.lightened(0.08), M_STONE, roof)
+	_lbox(7.1, -8.8, 1.44, 1.0, _g + 24.85, _g + 25.95, wall.darkened(0.17), M_STONE, roof)
+	_lbox(31.2, -7.9, 0.9, 0.7, _g + 24.75, _g + 25.8, wall.darkened(0.17), M_STONE, roof)
+	_lbox(8.45, -32.5, 1.5, 1.16, _g + 22.1, _g + 23.75, wall.darkened(0.16), M_STONE, roof)
+	_lbox(31.8, -34.55, 1.16, 0.9, _g + 21.7, _g + 23.35, wall.darkened(0.16), M_STONE, roof)
+	_collide(ring)
+	var axis_points := PackedVector2Array()
+	for u: float in kit_rhythm(0.0, 36.48, TECHNIKA_RHYTHM):
+		axis_points.append(_w(u, 0.0))
+	var attic_front := [_w(0.7, -2.4), _w(35.9, -2.4)]
+	for i in axis_points.size():
+		var edge := 12 - i * 2
+		var a := ring[edge]
+		var b := ring[edge + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		_dom_technika_axis(i, clampf(_local(axis_points[i]).x, 2.1, width - 2.1), width, wall)
+	kit_flood(FLOOD_WARM)
+	for edge in [1, 3, 5, 7, 9, 11]:
+		var a := ring[edge]
+		var b := ring[edge + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_shade(0.06, width - 0.06, _g + 7.96, 0.30, wall)
+		kit_shade(0.06, width - 0.06, _g + 19.86, 0.28, wall.lightened(0.19))
+	_flood = false
+	kit_front(attic_front[0], attic_front[1])
+	kit_night("public_dark", 24.4)
+	var attic_rhythm := [-0.5, 1, 1, 1, 1, 1, 1, 1, 1, -0.35, 1, 1, 1, 1, 1, 1, 1, 1,
+		-0.35, 1, 1, 1, 1, 1, 1, 1, 1, -0.5]
+	kit_casements(kit_rhythm(0.0, _front_w, attic_rhythm), [_g + 21.8], 1.42, 0.33, TECHNIKA_FRAME,
+			PAL_GLASS_STEEL, Bars.NONE, false)
+	for i in [15, 17, 19, 20, 22, 23, 25, 27, 29, 31, 32, 33, 34, 36, 37, 39, 41]:
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		_dabrowskiego_punched(a, b, _out(ring, a, b),
+				[_g + 1.55, _g + 5.18, _g + 8.9, _g + 12.62, _g + 16.3], 3.4, "public_dark")
+
+
+## The seven dressed axes follow the measured projections and recesses of the signed street wall.
+func _dom_technika_axis(i: int, u: float, width: float, wall: Color) -> void:
+	var trim := wall.lightened(0.26)
+	var base := TECHNIKA_ACCENT.lerp(wall, 0.31)
+	var glass := PAL_GLASS_STEEL
+	kit_night("public_dark", 21.3)
+	kit_flood(FLOOD_WARM)
+	if i in [0, 3, 6]:
+		var centre := i == 3
+		kit_gateway(u, _g + 0.05, 3.87 if centre else 3.21, 1.31 if centre else 0.96,
+				trim, not centre)
+		if centre:
+			kit_lobby(u - 1.0, u + 1.0, 3.49, Color("#efe1c2"), true)
+			kit_canopy(u, _g + 4.78, 1.47, 0.68, PAL_IRON, base)
+	else:
+		kit_casement(u, _g + 0.94, 2.66, 1.12, TECHNIKA_FRAME, glass, Bars.THIRDS)
+	kit_casement(u, _g + 4.83, 1.75, 0.86, TECHNIKA_FRAME, glass, Bars.THIRDS)
+	kit_tenement_window(u, _g + 8.45, 2.42, 0.89, TECHNIKA_FRAME, trim, Head.HOOD, glass)
+	kit_tenement_window(u, _g + 12.1, 3.25, 1.07, TECHNIKA_FRAME, trim, Head.ARCH, glass, Bars.CROSS)
+	kit_ledge(0.04, width - 0.04, _g + 7.66, 0.30, base, 0.31)
+	kit_ledge(0.04, width - 0.04, _g + 19.58, 0.28, trim, 0.34)
+	kit_shade(0.07, width - 0.07, _g + 19.56, 0.23, wall)
+	if i in [0, 3, 6]:
+		kit_pediment(u, minf(u, width - u) - 0.23, _g + 17.27, 1.48 if i == 3 else 0.94,
+				trim, trim.darkened(0.11), 0.55)
+		kit_balcony_run(u - 1.57, u + 1.57, _g + 11.9, Rail.SCREEN, PAL_IRON, trim, 0.54)
+	if i in [2, 3, 4]:
+		for side: float in [u - 1.65, u + 1.65]:
+			kit_pilaster(side, _g + 8.1, _g + 17.43, trim, 0.51, 0.21)
+	else:
+		kit_lesenes(0.23, width - 0.23, _g + 8.1, _g + 17.24, 2, trim, 0.39)
+	if i == 2:
+		_kquad(u - 1.47, u + 1.47, _g + 3.81, _g + 4.51, 0.065, Color("#49413a"))
+		# The restaurant letters share the closing lobby's evening phase.
+		_dabrowskiego_letters("BAR", u, _g + 3.96, 0.073, Color("#fff0d5"), pack_pane(0, 0.25, 0.7))
+	_flood = false
+
+
+## Plain windows on the backs and in the courts, where the city view needs no carved surrounds.
+func _dabrowskiego_punched(a: Vector2, b: Vector2, out: Vector2, rows: Array, spacing: float,
+		profile: String) -> void:
+	var width := kit_front_out(a, b, out)
+	if width < 2.4:
+		return
+	kit_night(profile)
+	var cols := _dabrowskiego_grid(width, maxi(1, roundi(width / spacing)))
+	kit_panes(cols, rows, 1.35, 2.03, PAL_GLASS_STEEL)
+
+
+func _dabrowskiego_grid(width: float, bays: int) -> Array[float]:
+	var weights: Array = []
+	weights.resize(bays)
+	weights.fill(1.0)
+	return kit_rhythm(0.45, width - 0.45, weights)
+
+
+## Wall-mounted lettering uses the shared glyphs and the same mesh as the façade.
+func _dabrowskiego_letters(word: String, centre: float, y: float, pitch: float, colour: Color, mode: float) -> void:
+	var width := -1
+	for letter in word:
+		width += _pow_glyph_w(letter) + 1
+	var u := centre - float(width) * pitch * 0.5
+	for letter in word:
+		for pixel: Vector2i in _pow_glyph(letter):
+			var x := u + pixel.x * pitch
+			var h := y + (6 - pixel.y + PixelFont.BODY) * pitch
+			_kquad(x, x + pitch, h, h + pitch, _face + 0.13, colour, mode)
+		u += (_pow_glyph_w(letter) + 1) * pitch

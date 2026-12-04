@@ -1666,6 +1666,8 @@ func build_barriers(st) -> void:
 	_stairs_for_walls()
 	var gate_segs: Array = []
 	for l in map.data.get("lines", []):
+		if str(l.get("ty", "")) == "removed":
+			continue  # fence check 2026-12-03: a line typed `removed` (class G, tools/object_types.py) stands nowhere, in every look
 		var site_wall: Array = _site_wall(l["p"]) if l["k"] == "wall" or l["k"] == "fence" else []
 		if not site_wall.is_empty() and str(site_wall[1]) == "":
 			continue
@@ -1679,6 +1681,8 @@ func build_barriers(st) -> void:
 			continue  # Wiadukt Markiewicza's balustrades and their colliders are the landmark's (landmarks/karowa.gd)
 		if l["k"] == "fence" and _over_river(l["p"]):
 			continue
+		if (l["k"] == "fence" or l["k"] == "wall") and map.in_cutting(l["p"]):
+			continue  # the cutting's own walls and fences stand there (map_builder.gd in_cutting)
 		var style: Array = _placed(str(l["k"]))
 		# W2: whether the chain below ends at the kind's own row or what _mapped_style makes of it.
 		var generic := not style.is_empty()
@@ -2282,8 +2286,10 @@ func build_guard_rails(st) -> void:
 				continue
 			var dir := (b - a) / length
 			var side := Vector2(-dir.y, dir.x) * 0.06
-			var ga: float = map.deck_height(dk, a.x, a.y)
-			var gb: float = map.deck_height(dk, b.x, b.y)
+			# TD-31 PR 4: a guard runs along a road: its deck group's road and tram pieces, not a footway
+			# under the viaduct in the same group (Andersa's guard 209 sank 6.5 m at one end).
+			var ga: float = map.deck_height(dk, a.x, a.y, true)
+			var gb: float = map.deck_height(dk, b.x, b.y, true)
 			if kerb_only:
 				run += length
 				map._solid(guard, [Vector3(a.x, ga - 0.3, a.y), Vector3(b.x, gb - 0.3, b.y), Vector3(b.x, gb + 1.6, b.y),
@@ -2329,9 +2335,9 @@ func build_guard_rails(st) -> void:
 			if nrm.dot(mid - map._deck_centre(e0[1], mid)) < 0.0:
 				nrm = -nrm
 			var m := mid + nrm * minf(GUARD_POCKET, gap * 0.45)
-			var ga: float = map.deck_height(e0[1], a.x, a.y)
-			var gm: float = map.deck_height(e0[1], m.x, m.y)
-			var gb: float = map.deck_height(e0[1], b.x, b.y)
+			var ga: float = map.deck_height(e0[1], a.x, a.y, true)
+			var gm: float = map.deck_height(e0[1], m.x, m.y, true)
+			var gb: float = map.deck_height(e0[1], b.x, b.y, true)
 			for seg in [[a, ga, m, gm], [m, gm, b, gb]]:
 				var p0: Vector2 = seg[0]
 				var p1: Vector2 = seg[2]

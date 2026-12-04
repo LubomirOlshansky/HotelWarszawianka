@@ -279,8 +279,12 @@ def apply(out, map_dir, dry=False):
             p["dk"] = g
             moved += 1
     surf = out.setdefault("surfaces", [])
+    # Back in their old place, not at the end: another pass that adds its own surfaces after this one
+    # (tools/varso_lot.py) keeps its place too, so both stay fixed points (tools/check_post_passes.py).
+    at = next((i for i, s in enumerate(surf) if s.get("lb")), None)
     surf[:] = [s for s in surf if not s.get("lb")]
-    surf.extend(lots)
+    at = len(surf) if at is None else min(at, len(surf))
+    surf[at:at] = lots
     out[KEY] = {"v": VERSION, "g": g, "walk": WALK, "half": HALF, "gallery_half": GALLERY_HALF,
                 "line": _flat(bridge), "gallery": _flat(gallery), "columns": len(cols), "steps": stair["n"]}
     return "group %d: the footbridge level at %.1f m (%.1f m wide), the gallery %.0f m, %d columns, stairs of %d steps, %d footways on the deck, %d car parks" % (

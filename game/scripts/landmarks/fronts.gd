@@ -145,6 +145,20 @@ const SKINS := [
 	# over a dark stone and glass base, not a dark punched block.
 	{"key": "wolf_marszalkowska", "osm": "Wolf Marszałkowska", "mode": M_SKIN + float(S_BANDS) / 16.0, "wall": "#5f7a90", "roof": "#596066"},
 	{"key": "mostowski", "osm": "Pałac Mostowskich", "model": true, "mode": M_STONE, "wall": "#eee3c9", "roof": "#9a9ba2"},
+	# The unnamed OSM retail partitions include the terrace behind the pavilion roofs.
+	{"key": "zaglebie_row", "model": true, "mode": M_STONE, "wall": "#663137", "roof": "#71917d",
+			"photo_front": "b7134",
+			# The concave north outline's vertex mean sits outside its own ring.
+			"run": [-2117.55, -1032.12],
+			"at": [Vector2(-2115.19, -1033.65), Vector2(-2111.33, -1029.83),
+				Vector2(-2107.51, -1025.78), Vector2(-2104.30, -1021.81),
+				Vector2(-2101.57, -1013.40), Vector2(-2099.30, -1009.20),
+				Vector2(-2095.90, -1002.90), Vector2(-2091.43, -994.52),
+				Vector2(-2088.05, -988.23), Vector2(-2085.78, -983.95),
+				Vector2(-2083.53, -979.73), Vector2(-2081.30, -975.55),
+				Vector2(-2079.05, -971.35), Vector2(-2075.36, -966.48)]},
+	{"key": "nowolipie17b", "model": true, "mode": M_STONE, "wall": "#d8ccb2", "roof": "#6a727c",
+			"at": [Vector2(-2076.95, -994.71)]},
 	{"key": "hotel_saski", "osm": "Hotel Saski", "model": true, "mode": M_STONE, "wall": "#f0f0ec", "roof": "#a9b3bf", "photo_front": "b12827"},
 	{"key": "muzeum_niepodleglosci", "osm": "Muzeum Niepodległości", "model": true, "mode": M_STONE, "wall": "#f3f2ee", "roof": "#c2d1c3"},
 	{"key": "muzeum_etnograficzne", "model": true, "mode": M_STONE,
@@ -170,6 +184,15 @@ const SKINS := [
 	# The centre of the LoD2 bounds sits in the open elbow.
 	{"key": "feniks", "osm": "Feniks", "model": true, "mode": M_STONE, "wall": "#c8c3b5", "roof": "#62666c",
 			"run": [-2048.65, 363.95]},
+	{"key": "kemal", "at": [Vector2(-1653.07, 815.68)], "model": true, "mode": M_STONE,
+			"wall": "#b6ac9b", "roof": "#45474a"},
+	{"key": "jer85", "osm": "Kamienica Mikołaja Szelechowa", "at": [Vector2(-1588.93, 785.94)],
+			"model": true, "mode": M_STONE, "wall": "#e3cc90", "roof": "#686266", "photo_front": "b12625"},
+	# The elevated passage has no ground polygon. Claim its OSM centre beside the office run.
+	{"key": "jer87", "at": [Vector2(-1624.99, 779.11)], "runs": [[-1616.57, 761.50]],
+			"model": true, "mode": M_STONE, "wall": "#bab7ac", "roof": "#606468", "photo_front": "b10371"},
+	{"key": "jer91", "at": [Vector2(-1693.07, 787.39), Vector2(-1680.72, 826.41)],
+			"model": true, "mode": M_STONE, "wall": "#cbb795", "roof": "#646267", "photo_front": "b7696"},
 	{"key": "prosta_office", "osm": "Prosta Office Center", "model": true, "mode": M_STONE,
 			"wall": "#bbc5c7", "roof": "#c6c9c8"},
 	{"key": "zegar", "osm": "Kamienica pod Zegarem", "model": true, "mode": M_STONE,
@@ -244,6 +267,9 @@ func _find_skins() -> void:
 		# `model`: the whole building is a model now (it replaces LoD2); the entry keeps its place in
 		# the site order (tap ids) and its wall colour for the skyline (tower_colour)
 		if t.get("model", false):
+			if t["key"] == "kemal":
+				# The shop extension covers this one mapped tree in the gap beside No. 87.
+				tree_free.append([Vector2(-1647.8, 772.7), 1.0])
 			if t.has("photo_front") and not sites.is_empty() and sites[-1]["key"] == t["key"]:
 				sites[-1]["replaces_photo_front"] = t["photo_front"]
 			continue
@@ -292,6 +318,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"30620658",  # Pod Gryfami: the named whole-building mass owns this roof and corner.
 	"28894937",  # Królewska 27: the ministry replaces its street block
 	"13743480",  # Ministerstwo Aktywów Państwowych: whole model with an open court
 	"13743479",  # Wspólna 2/4: whole model with three courts
@@ -302,12 +329,14 @@ const LM_BLOCKS := [
 	"13679068", "260448423",  # Sienna Center and Feniks: replaced by their whole models
 	"140371558",  # Prosta Office Center: replaced by its whole model
 	"6831881", "947208936",  # Chłodna 20 and Żelazna 79: replaced by their whole models
+	"217950024",  # Słupecka 6: both wings and the link are built whole in ujazdow.gd
 	"14557466", "154718759",  # Rezydencja Foksal and Restaura Górskiego
 	"28895071", "30258364",  # Mokotowska Square and Stratos: replaced by their whole models
 	"118255654",  # Nobu Hotel Warsaw: both hotel wings are built in srodmiescie.gd
 	"238605131",  # Warszawa Wschodnia's suburban hall: the folded roof and service block
 	"25844884",  # Torwar II rink: the Torwar arena keeps blk_25844922
 	"28010955", "28010954", "44190667", "44190669",  # Aleje Jerozolimskie 57-63: the four houses, built whole
+	"1027411715", "32132422",  # Hoserów and Warsaw Corporate Centre, rebuilt whole
 	"1456269648", "1149651967",  # Prosta 28: the tower and its annex from the photos
 	"1186516012", "1186516013",  # Towarowa Towers (asbud): the quarter is rebuilt whole
 	"32129912",  # the blue glass tower on Plac Powstańców: its LoD2 mesh is open (see-through)
@@ -318,6 +347,7 @@ const LM_BLOCKS := [
 	"1871615",  # Sądy na Lesznie: the whole court model includes the façades and roofs
 	"1371716",  # Pałac Mostowskich: the whole palace and its roofs are built in muranow.gd
 	"50228689",  # Kredytowa 1: the whole ethnographic museum is built in plac.gd
+	"28619385",  # Czackiego 3/5: Dom Technika is built whole in plac.gd
 	"295124092", "699441160",  # Generation Park X and Z: rebuilt whole in wola.gd (`gpxz`)
 	"947208951",  # Meridian: the whole office model includes its street front (wola.gd `meridian`)
 	"2892939",  # Oxygen: the whole office ring is built in wola.gd (`oxygen`)
@@ -328,6 +358,7 @@ const LM_BLOCKS := [
 	"29042524",  # Pałacyk Dziewulskich: rebuilt whole in ujazdow.gd (`dziewulskich`)
 	"221947049",  # Pałac pod Karczochem: rebuilt whole in ujazdow.gd (`pod_karczochem`)
 	"2387794",  # Gmach Chemii PW: rebuilt whole in srodmiescie.gd (`gmach_chemii`)
+	"23486005",  # Gmach Fizyki PW: the whole model includes its roof and auditorium.
 	"6182253",  # Centrala NBP: replaced by the whole headquarters model
 	"29092778",  # Ambasada Węgier: rebuilt whole in ujazdow.gd (`ambasada_wegier`)
 	"29092777",  # Pałacyk Leszczyńskich: rebuilt whole in ujazdow.gd (`leszczynskich`)
@@ -340,6 +371,10 @@ const LM_BLOCKS := [
 	"235884187", "235884189",  # Eastern Wall: the white tower is built whole (`tower_white`)
 	"84866914",  # Pałac Blanka is built whole in old_town.gd.
 	"45169196", "127717716", "156960831", "27469112",  # the returns and north approach rebuilt by MDM
+	"263930393",  # NSA's Boduena 3/5 wing and podium are built whole.
+	"1312753929", "449271424",  # Moxy Warsaw City and ibis Styles Warszawa City in wola.gd
+	"24881939",  # Pałac Tyszkiewiczów-Potockich in old_town.gd
+	"1899148",  # Kamienica Wolfa Krongolda in wola.gd
 	# Filtry owns the precinct buildings, lawns and chamber entrances as one site.
 	"44943727", "166221163", "166221164", "166221165", "166221166", "166221167",
 	"166221168", "166221169", "166221170", "166221171", "166221172", "166221173",

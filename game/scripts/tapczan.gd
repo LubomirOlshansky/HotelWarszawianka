@@ -238,6 +238,9 @@ func _on_pong(won: bool, stake: int, drinks: int) -> void:
 	if won and stake > 0 and wallet != null:
 		wallet.pay(stake, 5, "pong")
 		_pong_won += stake
+	# Chair race PR 3b: a game against the open-space crew is how they meet you; chair_race.gd's COTAM invite follows.
+	if room.last_rival() == "office" and wallet != null and wallet.has_method("keep_set"):
+		wallet.keep_set("tapczan_office_played", 1)
 	_log("pong paid: %s vs %s, stake %d, wallet %d -> %d" % ["won" if won else "lost", room.last_rival(), stake,
 			before, int(wallet.get("zl")) if wallet != null else 0])
 

@@ -5,9 +5,12 @@ extends SceneTree
 ##      sign for Kino Femina and for each shop in Storefronts.VENUES, no real brand on any sign;
 ##   2. the words: each shop has 2+ `kebab_vendor` lines under its tag and the welcome has 4+,
 ##      Polish and English, the Polish at most 70 characters, no real brand;
-##   3. the places on the real map: every shop's door and Femina within 150 m of each other, the
-##      doors 15 m or more apart, each door within 25 m of a lane of the lane graph, Femina's sign
-##      on a building's wall within reach;
+##   3. the places on the real map (F, 2026-12-03: the row is on Al. Jana Pawła II by Nowolipie, not
+##      on Al. Solidarności): every shop's door and sign-only pavilion within ROW_R of the row, the
+##      nearest named road to each is Al. Jana Pawła II, each sits 4 m or less in front of one of the
+##      row's low pavilion outlines, the doors 15 m or more apart, each door within 25 m of a lane of
+##      the lane graph, the map's own kebab poi in the row is replaced (no kiosk beside a pavilion),
+##      the row within 250 m of Femina and Femina's sign on a building's wall within reach;
 ##   4. the pay rules: the Royal Set pays ×1.25, Stambuł ×1.25 at night only, the craft kebab ×1.6
 ##      when waited for and its fair time ×1.5 longer, Erdal's tip doubles, a stand of the map's own
 ##      pays as before;
@@ -21,6 +24,7 @@ const Storefronts := preload("res://scripts/storefronts.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Notebook := preload("res://scripts/notebook.gd")
 const BUBBLE := 70
 
 var problems: Array[String] = []
@@ -84,9 +88,18 @@ func _check_shops(deny: Dictionary, digest: PackedStringArray) -> void:
 			_expect(PixelFont.width(l) > 0 and _drawable(l), "shop %s: \"%s\" has a letter the pixel font lacks" % [s["id"], l])
 			_expect(_deny_hit(l, deny) == "", "shop %s: a real name in \"%s\"" % [s["id"], l])
 	_expect(crafts == 1, "%d craft shops (want 1)" % crafts)
+	# The row's sign-only pavilions: their own ids, a sign each, drawable, no real brand.
+	for s: Dictionary in Zaglebie.SIGNS:
+		_expect(not ids.has(s["id"]), "duplicate sign %s" % s["id"])
+		ids[s["id"]] = true
+		_expect(venues.has(s["id"]) and venues[s["id"]][0] == s["lines"], "sign %s: missing or differs from Storefronts.VENUES" % s["id"])
+		for l: String in s["lines"]:
+			_expect(_drawable(l), "sign %s: \"%s\" has a letter the pixel font lacks" % [s["id"], l])
+			_expect(_deny_hit(l, deny) == "", "sign %s: a real name in \"%s\"" % [s["id"], l])
+	_expect(Zaglebie.SIGNS.size() >= 3, "%d sign-only pavilions (want 3+)" % Zaglebie.SIGNS.size())
 	for l: String in venues[Zaglebie.FEMINA_ID][0]:
 		_expect(_drawable(l), "Femina: \"%s\" has a letter the pixel font lacks" % l)
-	digest.append("5 shops + Femina sign, drawable, no brand")
+	digest.append("5 shops + %d signs + Femina, drawable, no brand" % Zaglebie.SIGNS.size())
 
 
 static func _drawable(text: String) -> bool:
@@ -151,20 +164,85 @@ func _check_rules(digest: PackedStringArray) -> void:
 func _check_places(data: Dictionary, g: LaneGraph, digest: PackedStringArray) -> void:
 	var origin: Array = data["origin"]
 	var femina := Zaglebie.femina_at(origin)
+	var row := Zaglebie.row_at(origin)
 	var pois := Zaglebie.extra_pois(origin)
 	_expect(pois.size() == 5, "%d extra pois (want 5)" % pois.size())
+	# The row's real pavilions: the low outlines (under 10 m) whose centre is within ROW_R of the row.
+	var pavs: Array[PackedVector2Array] = []
+	for b: Dictionary in data["buildings"]:
+		var pts: Array = b["p"]
+		var poly := PackedVector2Array()
+		var mid := Vector2.ZERO
+		for k in range(0, pts.size(), 2):
+			poly.append(Vector2(float(pts[k]), float(pts[k + 1])))
+			mid += poly[poly.size() - 1]
+		mid /= float(poly.size())
+		if float(b["h"]) < 10.0 and mid.distance_to(row) <= Zaglebie.ROW_R:
+			pavs.append(poly)
+	_expect(pavs.size() >= 8, "%d pavilion outlines by the row (want 8+): is ROW on the real row?" % pavs.size())
+	var spots: Array = []  # [id, point, is a quest shop]
+	for p: Dictionary in pois:
+		spots.append([p["zag"], Vector2(float(p["x"]), float(p["z"])), true])
+	for s: Dictionary in Zaglebie.SIGNS:
+		spots.append([s["id"], Notebook.project(origin, float(s["ll"][0]), float(s["ll"][1])), false])
 	var worst := 0.0
 	var tight := INF
-	for i in pois.size():
-		var p := Vector2(float(pois[i]["x"]), float(pois[i]["z"]))
-		worst = maxf(worst, p.distance_to(femina))
-		var door: Array = pois[i]["door"]
-		var hit: Array = g.snap(Vector2(door[0], door[1]), 25.0)
-		_expect(not hit.is_empty(), "shop %s: no lane within 25 m of its door (%.0f, %.0f)" % [pois[i]["zag"], p.x, p.y])
-		for j in range(i + 1, pois.size()):
-			tight = minf(tight, p.distance_to(Vector2(float(pois[j]["x"]), float(pois[j]["z"]))))
-	_expect(worst <= 150.0, "a shop is %.0f m from Femina (want 150 or less)" % worst)
+	var gap := 0.0
+	for i in spots.size():
+		var id := String(spots[i][0])
+		var p: Vector2 = spots[i][1]
+		worst = maxf(worst, p.distance_to(row))
+		var road := _nearest_road(data, p)
+		_expect(road == "Aleja Jana Pawła II", "%s: the nearest street is %s (want Aleja Jana Pawła II)" % [id, road])
+		var front := INF
+		for poly in pavs:
+			front = minf(front, _poly_dist(poly, p))
+		gap = maxf(gap, front)
+		_expect(front <= 4.0, "%s: %.1f m from the row's pavilions (want 4 or less, in front of the glass)" % [id, front])
+		if not bool(spots[i][2]):
+			continue
+		# The stand is on the pavement, never in a lane (it has no kiosk body: a car must not meet it).
+		_expect(g.snap(p, 3.0).is_empty(), "shop %s: its door is within 3 m of a lane" % id)
+		var hit: Array = g.snap(p, 25.0)
+		_expect(not hit.is_empty(), "shop %s: no lane within 25 m of its door (%.0f, %.0f)" % [id, p.x, p.y])
+		for j in range(i + 1, spots.size()):
+			if bool(spots[j][2]):
+				tight = minf(tight, p.distance_to(spots[j][1]))
+	_expect(worst <= Zaglebie.ROW_R, "a shop is %.0f m from the row (want %.0f or less)" % [worst, Zaglebie.ROW_R])
 	_expect(tight >= 15.0, "two shops %.0f m apart (want 15 or more)" % tight)
+	_expect(row.distance_to(femina) <= 250.0, "the row is %.0f m from Femina (want 250 or less)" % row.distance_to(femina))
+	# The map's own kebab pois: the one in the row is replaced, the rest of the city keeps theirs.
+	var dropped := 0
+	var kept := 0
+	for p: Dictionary in data["pois"]:
+		if String(p["k"]) != "kebab":
+			continue
+		if Zaglebie.replaces(origin, Vector2(float(p["x"]), float(p["z"]))):
+			dropped += 1
+		else:
+			kept += 1
+	_expect(dropped >= 1 and kept >= 10, "the map's kebab pois: %d replaced by the row, %d kept (want 1+ and 10+)" % [dropped, kept])
+	# The neon fascias: each row sign aims at its own pavilion (venue_list), not at the address of
+	# Nowolipie 17B behind the row (the first build of the row put six of eight on one wall there).
+	var places: Array = []
+	var table := Storefronts.zaglebie_table()
+	for id: String in table:
+		places.append(Storefronts.venue_place(origin, id, table[id]))
+	var vs := Storefronts.venue_list(places, Storefronts.address_list(data["pois"]), g)
+	var aims := {}
+	var off := 0.0
+	for v: Dictionary in vs:
+		var id := String(v["id"])
+		if id == Zaglebie.FEMINA_ID:
+			continue
+		var anchor: Vector2 = Storefronts.venue_place(origin, id, table[id])["at"]
+		var bld: Vector2 = v["bld"]
+		off = maxf(off, bld.distance_to(anchor))
+		_expect(bld.distance_to(anchor) <= 6.0, "sign %s aims %.1f m from its pavilion (want 6 or less)" % [id, bld.distance_to(anchor)])
+		var key := "%d,%d" % [roundi(bld.x), roundi(bld.y)]
+		_expect(not aims.has(key), "signs %s and %s aim at the same wall" % [aims.get(key, ""), id])
+		aims[key] = id
+	_expect(aims.size() == 8, "%d row signs placed (want 8)" % aims.size())
 	# Femina's pin is on a building's footprint or within 25 m of one.
 	var near := INF
 	for b: Dictionary in data["buildings"]:
@@ -172,4 +250,35 @@ func _check_places(data: Dictionary, g: LaneGraph, digest: PackedStringArray) ->
 		for k in range(0, pts.size(), 2):
 			near = minf(near, femina.distance_to(Vector2(float(pts[k]), float(pts[k + 1]))))
 	_expect(near <= 25.0, "Femina's pin is %.0f m from any building corner" % near)
-	digest.append("shops within %.0f m of Femina, ≥ %.0f m apart, on lanes, Femina by a building (%.0f m)" % [worst, tight, near])
+	digest.append("%d signs aim at their own pavilions (≤ %.1f m)" % [aims.size(), off])
+	digest.append("on Jana Pawła II: %d spots within %.0f m of the row, ≤ %.1f m from %d pavilions, shops ≥ %.0f m apart, on lanes, %d OSM stand replaced, Femina %.0f m" % [
+			spots.size(), worst, gap, pavs.size(), tight, dropped, row.distance_to(femina)])
+
+
+## The name of the named road whose centre line passes nearest `p`.
+static func _nearest_road(data: Dictionary, p: Vector2) -> String:
+	var best := INF
+	var out := ""
+	for r: Dictionary in data["roads"]:
+		var name := String(r.get("name", ""))
+		if name == "":
+			continue
+		var pts: Array = r["p"]
+		for k in range(0, pts.size() - 2, 2):
+			var q := Geometry2D.get_closest_point_to_segment(p, Vector2(pts[k], pts[k + 1]), Vector2(pts[k + 2], pts[k + 3]))
+			var d := q.distance_to(p)
+			if d < best:
+				best = d
+				out = name
+	return out
+
+
+## Distance from `p` to the outline `poly` (0 inside).
+static func _poly_dist(poly: PackedVector2Array, p: Vector2) -> float:
+	if Geometry2D.is_point_in_polygon(p, poly):
+		return 0.0
+	var best := INF
+	for k in poly.size():
+		var q := Geometry2D.get_closest_point_to_segment(p, poly[k], poly[(k + 1) % poly.size()])
+		best = minf(best, q.distance_to(p))
+	return best

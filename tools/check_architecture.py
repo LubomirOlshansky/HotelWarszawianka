@@ -35,6 +35,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+from safe_rm import safe_rmtree  # noqa: E402  every folder clear goes through it (CLAUDE.md)
 PAGES = ["systems.md", "city-ai.md"]
 
 # Polish letters: a string literal with one is on-screen text (TD-19).
@@ -78,6 +80,7 @@ HEIGHT_READERS = {
     "_in_sunk_grown", "sunk_level", "footway_lift", "tunnel_height", "top_height", "roof_height",
     "_drawn_height", "_drawn_corner", "_drawn_corner_raw", "_near_apron", "_by_cut_deck", "_landing_blend",
     "_over_tunnel", "_surface_height", "platform_top", "_seam_at", "_tri_height", "_seam_level", "_seam_neighbour", "_seam_near",
+    "_lane_piece", "lid_height", "street_height", "lid_boxes",
 }
 HEIGHT_FALLBACKS = {
     # (reader, the name it writes or calls): why it may.
@@ -90,7 +93,7 @@ HEIGHT_FALLBACKS = {
     ("footway_lift", "_library_lookup"): "a stub map that never ran _freeze_heights; flag-guarded",
     ("_drawn_corner", "_corner_cache"): "a cache of a pure function that only the sector builder reads, on one thread at a time",
 }
-HEIGHT_BUILDERS = {"_make_seams", "_add_seam", "_seam_from", "_freeze_heights", "_index_platforms", "_hydrate_rail", "hydrate_heights", "_index_decks", "_index_deck_feet", "_fine_index", "_library_lookup", "_load_sunken",
+HEIGHT_BUILDERS = {"_make_seams", "_make_lids", "_add_seam", "_seam_from", "_freeze_heights", "_index_platforms", "_hydrate_rail", "hydrate_heights", "_index_decks", "_index_deck_feet", "_fine_index", "_library_lookup", "_load_sunken",
     "_load_cut", "_index_cut_decks", "_index_raised", "_load_decks", "_load_fills", "_load_aprons", "_load_tunnels"}
 MEMBER_WRITE = (r"(?<![\w.])(?:self\.)?({names})(?:\s*\[[^\]\n]*\])*\s*(?:(?:[-+*/%|&^]|<<|>>)?=(?!=)|\.(?:"
         r"erase|clear|merge|append|append_array|push_back|push_front|pop_back|pop_front|pop_at|insert|remove_at|"
@@ -174,8 +177,9 @@ RATCHETS = {
     "Polish literals outside sign scripts": (1125, "band"),  # 1,105 + 20 (TD-19: spoken lines go to dialogue.json)
     # TD-17 (architecture audit H1, 2026-11-30): 43 on 2026-11-12 (dictionaries only), 76 of that kind
     # on 38754de; with plain fields (`wallet.zl +=`, 25) and in-place calls (`.erase(`, 9): 110 on 54d0e72.
-    # A section with get/set/bump (wave 3) lowers it.
-    "wallet writes outside wallet.gd": (110, "exact"),
+    # A section with get/set/bump (wave 3) lowers it. 104 on 2026-12-04 (Astra S1 #3: tajny_klient.gd
+    # writes its run's keys in one merge).
+    "wallet writes outside wallet.gd": (104, "exact"),
     "wallet.gd public vars": (43, "exact"),  # top-level `var` without `_` (45 with _extra and _saved_frame)
 }
 
@@ -512,7 +516,7 @@ def selftest() -> int:
         print(f"check_architecture selftest: {'FAIL' if failed else 'OK'} ({len(cases)} cases)")
         return 1 if failed else 0
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        safe_rmtree(tmp, tempfile.gettempdir(), ignore_errors=True)
 
 
 def main() -> int:

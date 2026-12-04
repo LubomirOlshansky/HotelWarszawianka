@@ -21,9 +21,19 @@ SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, piece
 and 149594). Vizja Park's perimeter adds a landmark body and shape, and its INFO card
 activates the landmark guard for the nearby fence, adding a hard fence body and shape.
 
+2026-12-03: recorded s_-4_1 at 4014849 bytes (up from 3366344, +19 %; nodes 68 and pieces 48
+unchanged, so no new draw calls). The WKD slot by Varso is now a cutting: its floor, walls and the
+ground round it are drawn in the cutting's 2 m pieces (~82k vertices), the car park's four lots
+lie on the grid as asphalt (~25k) and 723 bay lines (~4k), all in the sector's existing ground and
+marking meshes (PR #1289).
+
 2026-12-03: recorded s_-2_-2 at 3011280 bytes (up from 2454305, nodes and pieces unchanged).
 The Brühl palace dig on Plac Piłsudskiego (bruhl_dig, 2918 triangles) joins the sector's
 landmark mesh, and the square's granite lawn edge adds 40 triangles to the masts.
+
+2026-12-04, row 79: the fresh integrated bake measured s_-3_2 at 56 nodes, 40 pieces and
+2127009 bytes (up from 54, 39 and 2025208). The campus sector packs the Elektrotechniki,
+Fizyki and Nowa Kreślarnia replacement meshes, including their facade and night geometry.
 
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)

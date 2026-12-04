@@ -1,0 +1,2 @@
+section: Waiting
+- **2026-12-03 · landmarks · Kebab u Kemala: redo the 3D Tiles shape check when the Cesium tiles resolve there (default built)** — At Aleje Jerozolimskie 87-91 the Cesium/Google tiles load only as coarse blur ("no ground sample", three runs on 3 Dec), so the `kemal` site's shape was matched to the GUGiK LoD2 roof bands, Street View and Mapillary (accepted by the audit this once). Re-run `node tools/tiles3d/render.mjs -1642 765 --slug=kemal --area=55` later and compare each volume in `docs/landmarks/specs/kemal.md`; the default built is the LoD2 shape.
