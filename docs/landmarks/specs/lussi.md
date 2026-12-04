@@ -1,0 +1,63 @@
+# Luzik (`lussi`)
+
+## Identity
+
+A tiny late-night zapiekanka kiosk from 1991 on the Aleje Jerozolimskie edge of the station square. The two-line white LUZIK / ZAPIEKANKI sign, red side panels and warm serving hatch are its street face. The May 2026 street photos show the black-and-white sign in use.
+
+## Massing
+
+3D check: refs/lussi/3dtiles/lussi_top.png 2026-12-03
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| Kiosk | 8 corners, 6 × 3 m, 16 m², 4.3 m tag, no LoD2 | Small reddish box on the pavement edge, around 6 × 3 m and 2.5–3 m high | fixed: rectangular 6.0 × 2.8 × 2.8 m body centred at (-1108.5, 525.1) on the mapped outline |
+| Kiosk roof lip | No separate mapped volume | Thin flat cap over the serving face | fixed: shallow roof lip, with the updated sign below it |
+| Dark object to the west | No mapped building | Small open dark object across the steps, absent as a clear fixed stall in May 2026 street views | differs: omit the unconfirmed stall |
+
+The fitted box follows the Aleje at an east-north-east angle. In the top and oblique views it is the red object just south of the east bed, about one third of the way west from the east pavilion.
+
+## Facade
+
+The pavement face has a wide service hatch, a smaller display panel, and solid end cheeks. Its rhythm is `[2, 1, -1]` from west to east. Use a recessed warm ribbon for the hatch, a short sill, a dark menu board and a pair of red accents. The sign has two lines, LUZIK above ZAPIEKANKI, on the black fascia. The other three faces are painted panels.
+
+## Roof
+
+A single flat charcoal cap with a thin lip, as in `refs/lussi/3dtiles/lussi_top.png`. The existing street photos show a shallow sign fascia over the hatch and no projecting fabric awning.
+
+## Colour and material
+
+Charcoal wall (`PAL_DARK_DOOR`), red panels (`PAL_SIGNAL_RED`), pale metal frame (`PAL_ALUMINIUM`). The sign uses neutral white. The hatch is warmer than the fascia and roof.
+
+## Ground
+
+The rectangle sits on the lower streetward edge of the square near Al. Jerozolimskie 50. Car collision follows the kiosk body. The sign fascia and counter remain within the kiosk frontage.
+
+## Night and hours
+
+Night check: no night photo (recent photographs available in daylight), family default
+
+Family: neon and letters, screens and shop glass
+
+Profile: glass_lantern
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| letters | two lines on the pavement-side fascia | neutral white | all night | landmark neon LUZIK and ZAPIEKANKI |
+| lobby | serving hatch | warm amber-white | all night | `kit_ribbon` with `glass_lantern` |
+
+By day and in rain: Low sun picks out the red cheeks and sill. Wet paving catches the light from the hatch and the white sign.
+
+## Detail level and budget
+
+L2, budget 135 triangles. `facade_budget.py` plans 110 triangles including shell, counter, signboard and roof. Check the top view and the pavement-facing day, dusk, night and dead-of-night closeups.
+
+## Parts table
+
+| id | shape | size | position | material | feature |
+| --- | --- | --- | --- | --- | --- |
+| shell | rectangular prism | 6.0 × 2.8 × 2.8 m | mapped kiosk | M_STONE, PAL_DARK_DOOR | compact stall |
+| lip | shallow flat cap | approximately 6.2 × 3.0 m | above the fascia | PAL_ROOF_DARK | flat roof |
+| hatch | kit_ribbon and kit_ledge | about 2.5 × 1.0 m | pavement face | PAL_ALUMINIUM, M_PANE | serving window and counter |
+| fascia | kit_ledge and landmark neon | two lines in a dark band | over hatch and display | PAL_IRON, white lettering | kiosk name |
+| menu | kit_ledge | about 0.8 × 0.7 m | beside hatch | PAL_IRON, PAL_ALUMINIUM | menu display |
+| cheeks | kit_lesenes | slim red panels | service face ends | PAL_SIGNAL_RED | red accents |

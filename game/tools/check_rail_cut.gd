@@ -1,0 +1,251 @@
+extends SceneTree
+## F (2026-12-03, by Varso): the WKD line's slot beside Aleje Jerozolimskie ran at the street's
+## height (rail_cut.gd held only the cutting west of Żelazna), the tracks between the carriageways,
+## OSM's fences standing on them, and the car park round it lay on railway gravel. The map's data
+## alone (no meshes, no window), the runtime builder's heights:
+##
+## 1. The WKD slot (rail_cut.gd WKD_BOX): every track sample outside the tunnels lies in the
+##    cutting, the ground on it at the set floor (FLOORS), SLOT_DEEP m or more under the street
+##    beside it, the sides walls (no bank), and both ends end at a tunnel mouth (Trains.MOUTHS).
+## 2. Aleje Jerozolimskie's carriageway and the car park beside the slot keep the street's height
+##    (the cut never reaches them): STREET points within FLAT m of the grid.
+## 3. OSM's fences along the slot are down in the cutting (map_builder.gd `in_cutting`), so they
+##    are left out; the fences of the street round it are not.
+## 4. The cutting west of Żelazna is still there (CUT_MIN_KM of track in it).
+## 5. The car park (tools/varso_lot.py): its lots are asphalt, the railway land is not gravel.
+## 6. The cut's bounds are one box per region (rail_cut.gd `boxes`): the ground between the WKD
+##    slot and the cutting west of Żelazna is in none, so its strips stay cheap (one box spanning
+##    both made s_-4_1 19 % heavier: check_sector_weight).
+##
+## 7. Nothing else is down there (F, 2026-12-03: "what is that", "a kind of road going down"): every
+##    point of WKD_BOX lower than the street by over a metre lies within WIDE m of a WKD track (the
+##    floor ran on 23 m into the street at the crossover), and the street beside the slot stands at
+##    STREET_MIN or more (the 10 m grid's dip sank it 2 m: map_builder.gd GRID_HOLD_BOXES).
+## 8. Nothing pokes out of the walls' faces: on a walled side, 0.8 m past the floor's edge (behind
+##    the face, under its top) the ground still lies at the floor, by the service bridges too (their
+##    approach fills stood out of the faces as tan shards).
+## 9. No road or footway drops into the slot (F's photo of the car park's entrance, 2026-12-03): every
+##    road and path point inside WKD_BOX, every 0.5 m, drives at STREET_MIN - 1 m or more unless it is over a
+##    tunnel. The two service bridges were OSM's 8 m decks over a slot 12 m from rim to rim, so their
+##    south ends stood over the floor: the car dropped 7 m (tools/varso_lot.py SLOT_BRIDGES).
+##
+## The slot's place comes from the map: the WKD samples are the baked rails inside WKD_BOX, so a
+## re-bake that moves the tracks out of it fails step 1 (under 30 samples, or not on the floor).
+##
+## Prints `check_rail_cut: OK` or the failures and exit 1. ~15 s.
+##   godot --headless --path game --script res://tools/check_rail_cut.gd [-- --verbose]
+
+const MapBuilder := preload("res://scripts/map_builder.gd")
+const RailCut := preload("res://scripts/rail_cut.gd")
+const Trains := preload("res://scripts/trains.gd")
+const MAP_PATH := "res://map/centrum.json"
+const SLOT_DEEP := 5.5
+const FLAT := 0.6
+const CUT_MIN_KM := 3.0
+const WIDE := 7.5        ## m from a track: its floor (1.5), the wall's foot (WALL_W 3.0), a 2 m sub-cell and 1 m slack
+const STREET_MIN := 13.8
+const MOUTH_R := 12.0    ## m: the tunnel mouth's own portal and its flared walls (the tracks fan out there)
+## [x, z, what]: the street's own height beside the slot.
+const STREET := [
+	[-1690.0, 703.0, "the car park north of the slot"],
+	[-1740.0, 705.0, "the car park's west part"],
+	[-1660.0, 745.0, "Aleje Jerozolimskie's north carriageway"],
+	[-1720.0, 768.0, "Aleje Jerozolimskie's north carriageway, west"],
+	[-1585.0, 692.0, "the street over the slot's covered east end"],
+	[-1800.0, 768.0, "the street over the WKD tunnel by Plac Starynkiewicza"],
+	[-1690.6, 737.5, "the parking strip south of the slot by the crossover (sank 2 m)"],
+	[-1682.0, 747.3, "the parking strip, where the crossover's floor ran out to"],
+	[-1700.0, 742.0, "the strip by the service bridges"],
+]
+
+
+func _initialize() -> void:
+	var verbose := "--verbose" in OS.get_cmdline_user_args()
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MAP_PATH))
+	var map: Node3D = MapBuilder.new()
+	root.add_child(map)
+	map._setup(data, ShaderMaterial.new(), ShaderMaterial.new())
+	var fails: Array[String] = []
+	var cut = map._cut
+	var floor_h := float((RailCut.FLOORS[0] as Array)[1])
+
+	# 1. The slot.
+	var samples := 0
+	var down := 0
+	var walled := 0
+	var shards := 0
+	for t: Dictionary in cut.tracks:
+		var pts: PackedVector2Array = t["p"]
+		var c: PackedByteArray = t["cut"]
+		var w: PackedVector2Array = t["w"]
+		for k in pts.size():
+			var p := pts[k]
+			if not RailCut.WKD_BOX.has_point(p) or map._over_tunnel(p.x, p.y):
+				continue
+			samples += 1
+			var g: float = map._grid_height(p.x, p.y)
+			var h: float = map.terrain_height(p.x, p.y)
+			var street := maxf(g, 14.0)
+			if c[k] == 1 and absf(h - floor_h) < 0.3 and street - h >= SLOT_DEEP:
+				down += 1
+			elif verbose or fails.size() < 12:
+				fails.append("the WKD track at (%.0f, %.0f) lies at %.2f m (floor %.1f, street %.1f, in the cut %d)" % [
+						p.x, p.y, h, floor_h, street, c[k]])
+			if w[k].x > 0.5 or w[k].y > 0.5:
+				walled += 1
+			if k + 1 < pts.size():
+				var d := (pts[k + 1] - p).normalized()
+				var nm := Vector2(-d.y, d.x)
+				var fw := float(t.get("fw", RailCut.FLOOR_W))
+				for side in 2:
+					if (w[k].x if side == 0 else w[k].y) < 0.5:
+						continue
+					var q: Vector2 = p + nm * (1.0 if side == 0 else -1.0) * (fw + 0.8)
+					if map._over_tunnel(q.x, q.y):
+						continue
+					var hq: float = map.terrain_height(q.x, q.y)
+					if hq > floor_h + 0.3:
+						shards += 1
+						if shards <= 6:
+							fails.append("behind the wall's face at (%.0f, %.0f) the ground stands at %.2f m, %.1f over the floor: it pokes out of the wall" % [q.x, q.y, hq, hq - floor_h])
+	if samples < 30:
+		fails.append("only %d WKD track samples in the slot (rail_cut.gd WKD_BOX)" % samples)
+	if walled * 10 < samples * 8:
+		fails.append("the slot is walled at %d of %d samples (the sides are walls: WALLED)" % [walled, samples])
+	var mouths := 0
+	for q: Vector2 in Trains.MOUTHS:
+		if not RailCut.WKD_BOX.grow(20.0).has_point(q):
+			continue
+		for r in Trains.trim_rails(data.get("rails", [])):
+			var f: Array = r["p"]
+			var n := f.size()
+			if Vector2(f[0], f[1]).distance_to(q) < Trains.PORTAL_R or Vector2(f[n - 2], f[n - 1]).distance_to(q) < Trains.PORTAL_R:
+				mouths += 1
+				break
+	if mouths < 2:
+		fails.append("the slot's tracks end at %d tunnel mouths, not 2" % mouths)
+
+	# 2. The street round it.
+	for s: Array in STREET:
+		var x := float(s[0])
+		var z := float(s[1])
+		var g: float = map._grid_height(x, z)
+		var h: float = map.terrain_height(x, z)
+		if absf(h - g) > FLAT or h < STREET_MIN:
+			fails.append("%s (%.0f, %.0f) lies at %.2f m, the grid %.2f (the street %.1f or more)" % [s[2], x, z, h, g, STREET_MIN])
+
+	# 3. OSM's fences on the slot's edges.
+	var dropped := 0
+	var kept := 0
+	for l: Dictionary in data.get("lines", []):
+		if str(l.get("k", "")) != "fence":
+			continue
+		var pts: PackedVector2Array = map._pts(l["p"])
+		var inside := 0
+		for p in pts:
+			inside += int(RailCut.WKD_BOX.has_point(p))
+		if inside * 2 <= pts.size():
+			continue
+		if str(l.get("hz", "")) == "railway":
+			if map.in_cutting(l["p"]):
+				dropped += 1
+			else:
+				fails.append("the slot's fence at (%.0f, %.0f) is drawn: it stands on the cutting's edge, not in it" % [pts[0].x, pts[0].y])
+		elif map.in_cutting(l["p"]):
+			kept += 1
+	if dropped < 2:
+		fails.append("%d of the slot's fences found down in the cutting, not 2 or more" % dropped)
+
+	# 4. West of Żelazna.
+	var west := 0
+	for t: Dictionary in cut.tracks:
+		var pts: PackedVector2Array = t["p"]
+		var c: PackedByteArray = t["cut"]
+		for k in pts.size():
+			if RailCut.BOX.has_point(pts[k]):
+				west += c[k]
+	if west * RailCut.STEP < CUT_MIN_KM * 1000.0:
+		fails.append("the cutting west of Żelazna holds %.1f km of track, under %.1f" % [west * RailCut.STEP / 1000.0, CUT_MIN_KM])
+
+	# 5. The car park.
+	var lots := 0
+	for s: Dictionary in data.get("surfaces", []):
+		if s.has("lot") and str(s.get("k", "")) == "parking":
+			lots += 1
+		if str(s.get("k", "")) == "ballast" and Geometry2D.is_point_in_polygon(Vector2(-1700.0, 680.0), map._pts(s["p"])):
+			fails.append("the railway land by Varso is gravel (tools/varso_lot.py)")
+	if lots < 4:
+		fails.append("%d of Varso's lots are asphalt, not 4 (tools/varso_lot.py)" % lots)
+
+	# 7. Nothing down in the slot's box but the slot.
+	var wkd: Array[PackedVector2Array] = []
+	for t: Dictionary in cut.tracks:
+		var pts: PackedVector2Array = t["p"]
+		var inside := 0
+		for q in pts:
+			inside += int(RailCut.WKD_BOX.has_point(q))
+		if inside > 0:
+			wkd.append(pts)
+	var stray := 0
+	var bx := RailCut.WKD_BOX.position.x
+	while bx < RailCut.WKD_BOX.end.x:
+		var bz := RailCut.WKD_BOX.position.y
+		while bz < RailCut.WKD_BOX.end.y:
+			var q := Vector2(bx, bz)
+			var by_mouth := false
+			for m: Vector2 in Trains.MOUTHS:
+				by_mouth = by_mouth or q.distance_to(m) < MOUTH_R
+			if not by_mouth and not map._over_tunnel(bx, bz) and map.terrain_height(bx, bz) < STREET_MIN - 1.0:
+				var near := INF
+				for pts: PackedVector2Array in wkd:
+					for k in pts.size() - 1:
+						near = minf(near, q.distance_to(Geometry2D.get_closest_point_to_segment(q, pts[k], pts[k + 1])))
+				if near > WIDE:
+					stray += 1
+					if stray <= 6:
+						fails.append("(%.0f, %.0f) lies at %.1f m, %.1f m from the WKD's tracks: the slot's floor runs out into the street" % [bx, bz, map.terrain_height(bx, bz), near])
+			bz += 1.0
+		bx += 1.0
+
+	# 9. No road drops into the slot.
+	var drops := 0
+	var driven := 0
+	for r: Dictionary in data.get("roads", []) + data.get("paths", []):
+		var flat: Array = r["p"]
+		for i in range(0, flat.size() - 3, 2):
+			var a := Vector2(flat[i], flat[i + 1])
+			var b := Vector2(flat[i + 2], flat[i + 3])
+			if not RailCut.WKD_BOX.intersects(Rect2(a, Vector2.ZERO).expand(b)):
+				continue
+			var n := maxi(1, ceili(a.distance_to(b) / 0.5))
+			for k in n + 1:
+				var q := a.lerp(b, float(k) / n)
+				if not RailCut.WKD_BOX.has_point(q) or map._over_tunnel(q.x, q.y):
+					continue
+				driven += 1
+				var y: float = map.drive_height(q.x, q.y, STREET_MIN + 2.0)
+				if y < STREET_MIN - 1.0:
+					drops += 1
+					if drops <= 6:
+						fails.append("%s at (%.1f, %.1f) drives at %.2f m: it drops into the slot (a bridge short of the rim?)" % [
+								String(r.get("k", "road")), q.x, q.y, y])
+	if driven < 100:
+		fails.append("only %d road samples in the slot's box" % driven)
+
+	# 6. Per-region bounds.
+	if cut.boxes.size() != RailCut.BOXES.size():
+		fails.append("the cut has %d region boxes, not %d (rail_cut.gd boxes)" % [cut.boxes.size(), RailCut.BOXES.size()])
+	for q: Vector2 in [Vector2(-1850.0, 1000.0), Vector2(-1700.0, 900.0)]:
+		if cut.has(q) or cut.touches(Rect2(q, Vector2.ONE)):
+			fails.append("(%.0f, %.0f), between the WKD slot and the west cutting, counts as near the cut" % [q.x, q.y])
+
+	print("check_rail_cut counts: WKD %d samples, %d down, %d walled, %d mouths; %d slot fences left out; west %.1f km; %d lots; %d road samples, %d drop" % [
+			samples, down, walled, mouths, dropped, west * RailCut.STEP / 1000.0, lots, driven, drops])
+	if fails.is_empty():
+		print("check_rail_cut: OK")
+		quit(0)
+		return
+	for f in fails:
+		print("  FAIL " + f)
+	print("check_rail_cut: %d problems" % fails.size())
+	quit(1)

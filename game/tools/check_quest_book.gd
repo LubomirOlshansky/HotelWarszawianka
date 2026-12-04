@@ -16,7 +16,10 @@ extends SceneTree
 ##   words naming it; an unknown id marks nothing and says nothing; `story_facts` opens each
 ##   questline by its hours and marks the NEW one;
 ## - `find` and `first_tab`; every item has an icon key in ICONS, and every icon's file loads; the
-##   beta card's SHOWCASE tiles name icons and words.
+##   beta card's SHOWCASE tiles name icons and words;
+## - the chair race's row (PR 3b): only once its entry is offered (the invite), with its icon, NEW until
+##   looked at (the QUESTS count), the league, races and wins, the records, the after-hours medals and the
+##   chairs open from chair_race.gd's facts, SHOW ON MAP to the staff door.
 ##   godot --headless --path game --script res://tools/check_quest_book.gd
 
 const QuestBook := preload("res://scripts/quest_book.gd")
@@ -36,7 +39,8 @@ const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "qu
 		"v_rival_locked", "col_districts", "col_districts_about", "col_syrenki", "col_syrenki_about",
 		"col_tapes", "col_tapes_about", "col_places", "col_places_about",
 		"story_head", "story_head_done", "v_arc_next", "v_arc_later", "v_arc_gold", "v_arc_silver", "f_arc_hour",
-		"f_arc_result", "arc_again", "napkin_added", "arc_napkin"]
+		"f_arc_result", "arc_again", "napkin_added", "arc_napkin", "f_league", "f_races", "f_records", "f_medals", "f_skins",
+		"v_races", "v_records"]
 
 var _problems := 0
 
@@ -58,6 +62,7 @@ func _initialize() -> void:
 	_icons(f)
 	_invites()
 	_arc(f)
+	_chairs(f)
 	if _problems == 0:
 		print("check_quest_book: OK (%d tabs, %d words, %d icons named)" % [QuestBook.tabs(f).size(), KEYS.size(), QuestBook.ICONS.size()])
 		quit(0)
@@ -283,3 +288,35 @@ func _invites() -> void:
 			"story_facts: the boat NEW and open, the rave closed at noon: %s" % [sf])
 	_expect(sf.size() == 2 and str(sf[1]["when"][1]) == "22:00-4:00" and sf[0]["at"] == Vector2.INF,
 			"story_facts: the rave's hours, no start for a def without one: %s" % [sf])
+
+
+## PR 3b: the chair race's row under SIDE JOBS (chair_race.gd `quest_entries` and `facts_of`).
+func _chairs(f: Dictionary) -> void:
+	var g := f.duplicate(true)
+	var ids := func(tabs: Array) -> Array:
+		return ((tabs[2] as Dictionary)["items"] as Array).map(func(x: Dictionary) -> String: return str(x["id"]))
+	_expect(not "job_chairs" in ids.call(QuestBook.tabs(g)), "the chair race's row shows before its invite")
+	var door := Lines.entry("chairs_door", "chairs", Lines.Line.CAR, "Wyścig krzeseł", "Chair race", Vector2(-2712.5, 237.6), Color.GOLD)
+	g["entries"] = (g["entries"] as Array) + [door]
+	g["chairs"] = {"league": "etat", "league_w": ["ETAT", "FULL-TIME"], "races": 7, "wins": 2, "lap": 20.31, "race": 62.05,
+			"medals_w": ["STAŻ 3/3 · ETAT 1/3 · ZARZĄD 0/3 · 20,02 s", "INTERNSHIP 3/3 · FULL-TIME 1/3 · THE BOARD 0/3 · 20.02 s"],
+			"skins": [3, 5], "new": true}
+	var base := QuestBook.new_count(f)
+	var tabs := QuestBook.tabs(g)
+	var t: Dictionary = tabs[2]
+	var at := QuestBook.find(tabs, "job_chairs")
+	_expect(str(at[0]) == "jobs", "the chair race's row in SIDE JOBS once invited: %s" % [at])
+	if str(at[0]) != "jobs":
+		return
+	var it: Dictionary = t["items"][int(at[1])]
+	_expect(bool(it["new"]) and int(t["new"]) >= 1 and QuestBook.new_count(g) == base + 1, "the invite's NEW mark: item %s, tab %d, count %d (base %d)" % [it["new"], int(t["new"]), QuestBook.new_count(g), base])
+	_expect(QuestBook.icon("chairs") != null, "the chair race's icon (chair.png)")
+	var labels: Array = (it["facts"] as Array).map(func(x: Array) -> String: return str(x[0][1]))
+	for want: String in ["LEAGUE", "RACES", "RECORDS", "AFTER-HOURS MEDALS", "CHAIRS"]:
+		_expect(want in labels, "the chair race's row has %s: %s" % [want, labels])
+	var vals := str(it["facts"])
+	_expect(vals.contains("FULL-TIME") and vals.contains("7 · won 2") and vals.contains("20.31") and vals.contains("3 of 5"),
+			"the chair race's progress: %s" % vals)
+	_expect(str(it["buttons"][0]["key"]) == "map" and it["buttons"][0]["entry"]["at"] == door["at"], "SHOW ON MAP to the staff door")
+	g["chairs"]["new"] = false
+	_expect(QuestBook.new_count(g) == base, "the row looked at: no NEW")

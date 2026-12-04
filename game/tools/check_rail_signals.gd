@@ -37,7 +37,9 @@ func _initialize() -> void:
 	var near := {}
 	for name: String in STATIONS:
 		near[name] = 0
-	var mouths := [0, 0]
+	var mouths: Array = []
+	mouths.resize(Trains.MOUTHS.size())
+	mouths.fill(0)
 	var rails: Array = Trains.trim_rails(map.index_data.get("rails", []))
 	var museum: Array = []
 	for r in rails:
@@ -55,8 +57,8 @@ func _initialize() -> void:
 		for name: String in STATIONS:
 			if at.distance_to(STATIONS[name]) < 260.0:
 				near[name] += 1
-		for k in Trains.PORTALS.size():
-			if at.distance_to(Trains.PORTALS[k]) < 70.0:
+		for k in Trains.MOUTHS.size():
+			if at.distance_to(Trains.MOUTHS[k]) < 70.0:
 				mouths[k] += 1
 		if at.x > Trains.MUSEUM_X and at.distance_to(Vector2(-2700.0, 960.0)) < 220.0 and _clear(museum, at) < 6.0:
 			problems.append("a signal at %.0f, %.0f stands on Stacja Muzeum's sidings" % [at.x, at.y])
@@ -68,7 +70,7 @@ func _initialize() -> void:
 			problems.append("%s has %d signals" % [name, near[name]])
 	for k in mouths.size():
 		if mouths[k] < 1:
-			problems.append("no signal at the tunnel mouth %s" % Trains.PORTALS[k])
+			problems.append("no signal at the tunnel mouth %s" % Trains.MOUTHS[k])
 	# A sector's build reads the index's whole lists: the same signals.
 	map._signal_key = -1
 	map._in_sector = true

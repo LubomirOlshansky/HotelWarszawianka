@@ -36,16 +36,39 @@ extends RefCounted
 ## race ends at its finish and the rest are placed by distance (critique item 10).
 ##
 ## Random streams (critique-2 item 10): `rng` the race (the grid order), one brain stream per chair (so a
-## script on chair 0 never shifts a bot's rolls: paired runs), `rng_items` and `rng_hazards` for PR 2b.
+## script on chair 0 never shifts a bot's rolls: paired runs), `rng_items` (the trays' draws) and
+## `rng_hazards` (the lift lobby's timetable). With items and hazards off a race is 2a's to the bit (the
+## check holds 2a's digests).
+##
+## Items (PR 2b, section 13.2 C as changed by critique-2 item 8 (a); the kick feel on a track with
+## `trays`): a row of in-trays across the track; a chair with an empty slot takes one a lap from second
+## `from`, a tray is back `respawn` s after it is taken. The draw is by place, the same for every chair
+## (an item the league has not opened drops out and the rest is rescaled; a row left empty draws
+## nothing and the tray stays). Double espresso (a boost), sticky notes (a patch behind you: the first
+## other chair over it is slowed), Out of Office (a shield) and Reply All (a tell, then the two chairs
+## ahead within `reach` are slowed). An item hit gives `immune` s with no other item hit. Bots use theirs
+## by their row's `items` rule (now, last_lap, window, ping, or the default `smart`), the player by
+## `in_item[0]`.
+##
+## Hazards (PR 2b, section 13.2 D as changed by critique-2 item 7; the track's `hazards`): every trigger
+## is the sim's, never the player's view. The phase is the LEADER's lap (the first chair's, whoever it
+## is); soft props stand again at each new leader lap; the cake is the omega's inner wall near its apex
+## (no collider: three tiers, each chair can take one); from the leader's lap 2 the lift lobby gets one
+## person out of the lift and one paper drop a lap, timed on `rng_hazards`, one at a time, each with a
+## tell; lap 3's fog is a look only. A brain dodges a prop, a patch, the person and the paper as it passes
+## a chair, missing by its own line error (`line`).
 ##
 ## Output: `events` (Array of {"name": ..., more}), drained by the view: count, go, start (grade),
-## kick, rhythm, pad, lap, last_lap, finish, wall, spin, shove, over. `stats` counts them by name.
+## kick, rhythm, pad, lap, last_lap, finish, wall, spin, shove, over; items: tray, item, ping, hit,
+## shielded; hazards: hz_lap, soft, cake, lobby_tell, lobby_on, lobby_off, paper, lift, fog. `stats`
+## counts them by name.
 ##
 ## Cost: six chairs a tick, each located on the line by a hill-climb of a sample or two, held to its two
 ## walls there and tested against the other five (shoves and the wake); nothing allocated in a tick but
 ## the events. The plans are built once a session per track, use and corner (a few ms).
 
 const HZ := 60
+const Ghost := preload("res://scripts/chair_ghost.gd")
 const DT := 1.0 / 60.0
 const DATA := "res://data/chair_race.json"
 ## Resample step of the centre line (m).
@@ -95,6 +118,12 @@ const MISTAKE_ENTRY_M := 2.0
 ## A wall contact counts as a new one only after the chair was clear of the walls this long (s): a bounce
 ## off and back in a bend is one contact.
 const CONTACT_GAP := 0.3
+## Items (PR 2b): their order, and the league each opens in (an index of LEAGUES).
+const ITEMS := ["espresso", "notes", "ooo", "reply_all"]
+## A brain dodges a hazard or a patch from this far ahead (m, plus AIM_S of its speed), by this much
+## beyond its circle and the thing's own radius (m).
+const DODGE_M := 8.0
+const DODGE_CLEAR := 0.15
 ## A chair ahead closer than PASS_M m and within PASS_W m of a brain's aim: it aims past it on the
 ## side with more room.
 const PASS_M := 3.5
@@ -296,11 +325,72 @@ var _react := PackedFloat64Array()
 var _tap_down := PackedInt32Array()
 var _grip_k := 0.0
 
+# --- items and hazards (PR 2b) ---
+var items_on := false
+var hazards_on := false
+## chair_race.json "items" and the track's "trays" and "hazards".
+var _it: Dictionary = {}
+var _tr_items: Dictionary = {}
+var _hz: Dictionary = {}
+## Pass 3: the track's `mistake_k` scales every brain's roll a bend (the tour's rev 2 has 10 bends where
+## rev 1 had 7: at 0.7 a brain's mistakes a lap stay rev 1's, so a row's `mistake` keeps its meaning).
+var mistake_k := 1.0
+## Each chair's held item ("" none), seconds held, the lap (laps_done) its last tray was taken on, and its
+## timers: no item hit (s), Out of Office (s), slowed (s, and the factor on `top` and kicks), on paper (s),
+## a Reply All landing on it (s, -1 none).
+var item := PackedStringArray()
+var item_t := PackedFloat64Array()
+var item_lap := PackedInt32Array()
+var item_immune := PackedFloat64Array()
+var shield_t := PackedFloat64Array()
+var slow_t := PackedFloat64Array()
+var slow_k := PackedFloat64Array()
+var grip_t := PackedFloat64Array()
+var ping_t := PackedFloat64Array()
+## Counts a chair: items used, item hits taken, Reply All hits taken, hazard hits taken.
+var items_used := PackedInt32Array()
+var item_hits := PackedInt32Array()
+var reply_hits := PackedInt32Array()
+var hz_hits := PackedInt32Array()
+var pickups := 0
+## The trays: [lat, back at race_t] each; the row's s (m) and its catch half-width (m).
+var trays: Array = []
+var tray_s := -1.0
+var tray_w := 0.45
+## Sticky-note patches: {pos, s, lat, owner, t}.
+var patches: Array[Dictionary] = []
+## Reply Alls on their way: {from, targets, at}.
+var _replies: Array[Dictionary] = []
+## The leader's lap (the hazards' phase), the soft props ({id, pos, s, lat, r, down}), the cake's tiers
+## left and who took one, the lift lobby's queue ({kind, tell, on, off, id, lat}) and the event now ({}
+## none), the fog.
+var hz_lap := 1
+var soft: Array[Dictionary] = []
+var cake_left := 0
+var cake_got: Array[bool] = []
+var _cake_at := -1
+var lobby_q: Array[Dictionary] = []
+var lobby_now: Dictionary = {}
+var _lobby_free := 0.0
+var _lobby_id := 0
+var _lobby_got := PackedInt32Array()
+var fog := false
+var _was_item: Array[bool] = []
+var _grip_paper := 0.0
+
 # --- output ---
 var events: Array[Dictionary] = []
 ## Keep every event in `events` until the view drains it (false: the check's long runs).
 var keep_events := true
 var stats: Dictionary = {}
+## PR 3b, after hours (chair-race.md 13.12): with `opts.ghost` chair 0's pose is sampled every Ghost.EVERY
+## ticks from its lap's line (`_gh`), and its fastest lap's samples are kept packed (`ghost_best`, its time
+## `ghost_t`). Read by nothing in the sim: the race is the same to the bit with it on.
+var ghost_on := false
+var ghost_best := PackedByteArray()
+var ghost_t := INF
+var _gh := PackedVector3Array()
+var _gh_n := 0
 
 
 ## chair_race.json, read once.
@@ -759,7 +849,7 @@ func _init(seed_value: int, opts: Dictionary = {}) -> void:
 	count = int(tr["count"])
 	ds = float(tr["ds"])
 	length = float(tr["length"])
-	laps = int(tr["laps"])
+	laps = maxi(1, int(opts.get("laps", tr["laps"])))
 	pads = tr["pads"]
 	bends = tr["bends"]
 	bend_of = tr["bend_of"]
@@ -773,6 +863,10 @@ func _init(seed_value: int, opts: Dictionary = {}) -> void:
 			set(key, float(v))
 	if bool(opts.get("rematch", false)):
 		count_step = count_rematch
+	# PR 3b: a longer session (after hours' laps) gets the cap its laps need.
+	if opts.has("laps"):
+		race_cap = maxf(race_cap, laps * 40.0)
+	ghost_on = bool(opts.get("ghost", false))
 	_grip_k = 1.0 - exp(-grip * DT)
 	var bots: Array = table().get("bots", [])
 	n = clampi(int(opts.get("chairs", 6)), 1, 1 + bots.size())
@@ -870,7 +964,53 @@ func _init(seed_value: int, opts: Dictionary = {}) -> void:
 		_tap_at.append(0.0)
 		_tap_down.append(0)
 		_react.append(_start_plan(i, b))
+		item.append("")
+		item_t.append(0.0)
+		item_lap.append(-1)
+		item_immune.append(0.0)
+		shield_t.append(0.0)
+		slow_t.append(0.0)
+		slow_k.append(1.0)
+		grip_t.append(0.0)
+		ping_t.append(-1.0)
+		items_used.append(0)
+		item_hits.append(0)
+		reply_hits.append(0)
+		hz_hits.append(0)
+		cake_got.append(false)
+		_lobby_got.append(-1)
+		_was_item.append(false)
 	race_t = -3.0 * count_step
+	_setup_extras(opts)
+
+
+## PR 2b: the items and hazards of this race (the kick feel only: `roll` is frozen), from the data and
+## `opts.items` / `opts.hazards` (both on by default).
+func _setup_extras(opts: Dictionary) -> void:
+	var t: Dictionary = (table().get("tracks", {}) as Dictionary).get(track_id, {})
+	_it = table().get("items", {})
+	_tr_items = t.get("trays", {})
+	_hz = t.get("hazards", {})
+	mistake_k = float(t.get("mistake_k", 1.0))
+	items_on = feel == "kick" and bool(opts.get("items", true)) and not _tr_items.is_empty() and not _it.is_empty()
+	hazards_on = feel == "kick" and bool(opts.get("hazards", true)) and not _hz.is_empty()
+	if items_on:
+		tray_s = float(_tr_items.get("s", 0.0))
+		tray_w = float(_tr_items.get("w", 0.45))
+		for l: Variant in _tr_items.get("lat", []):
+			trays.append([float(l), -INF])
+	if hazards_on:
+		for q: Dictionary in _hz.get("soft", []):
+			var k := posmod(roundi(float(q.get("s", 0.0)) / ds), count)
+			soft.append({"id": str(q.get("id", "")), "s": float(q.get("s", 0.0)), "lat": float(q.get("lat", 0.0)),
+					"r": float(q.get("r", 0.3)), "pos": cx[k] + nx[k] * float(q.get("lat", 0.0)), "down": false})
+		var ck: Dictionary = _hz.get("cake", {})
+		cake_left = int(ck.get("tiers", 0))
+		var bi := int(ck.get("bend", -1))
+		if bi >= 0 and bi < bends.size():
+			var bb: Dictionary = bends[bi]
+			_cake_at = posmod((int(bb["s0"]) + int(bb["s1"])) / 2, count)
+		_grip_paper = 1.0 - exp(-grip * float((_hz.get("paper", {}) as Dictionary).get("grip", 0.5)) * DT)
 
 
 ## The share of the room a brain's line uses: its own `use` (or the base), less for a slower hand (a
@@ -961,8 +1101,23 @@ func tick() -> void:
 			continue
 		_walls(i)
 		_progress(i)
+	if hazards_on:
+		_hazards_tick()
+	if items_on:
+		_items_tick()
+	if ghost_on:
+		_ghost_step()
 	if race_t >= end_at or race_t >= race_cap or finished_n >= n - (1 if parked else 0):
 		_end()
+
+
+## PR 3b: chair 0's pose every Ghost.EVERY ticks of its lap (the lap's line resets the count in `_progress`).
+func _ghost_step() -> void:
+	if finish_t[0] >= 0.0:
+		return
+	if _gh_n % Ghost.EVERY == 0 and _gh.size() <= Ghost.MAX:
+		_gh.append(Vector3(pos[0].x, pos[0].y, head[0]))
+	_gh_n += 1
 
 
 ## GO: grade a press made on the grid (critique item 8). Within good_window before GO counts as the
@@ -1035,6 +1190,11 @@ func _drive(i: int) -> void:
 		boost_v[i] = maxf(0.0, boost_v[i] - boost_fall[i] * DT)
 	immune_t[i] -= DT
 	lock_t[i] -= DT
+	# PR 2b's timers (all zero, so idle, in a race with items and hazards off).
+	item_immune[i] -= DT
+	shield_t[i] -= DT
+	slow_t[i] -= DT
+	grip_t[i] -= DT
 	if stall_t[i] > 0.0:
 		stall_t[i] -= DT
 		vel[i] = Vector2.ZERO
@@ -1075,6 +1235,8 @@ func _kick_step(i: int, steer: float, held: bool, press: bool) -> void:
 		elif held and stride_t[i] >= hold_every - 1e-9 and slip <= deg_to_rad(hold_slip):
 			dv = kick_dv * hold_gain
 		if dv > 0.0:
+			if slow_t[i] > 0.0:
+				dv *= slow_k[i]
 			if towed:
 				dv *= tow_kick
 			if kick_turn < 0.5 and slip > deg_to_rad(20.0):
@@ -1088,10 +1250,19 @@ func _kick_step(i: int, steer: float, held: bool, press: bool) -> void:
 	s += (roll + boost_v[i] - s) * (1.0 - exp(-drag * DT))
 	if v.length_squared() > 1e-6:
 		s = maxf(0.0, s - scrub * absf(sin(v.angle_to(nose))) * DT)
-	s = minf(s, top + boost_v[i] + (tow_top if towed else 0.0))
+	var cap := top + boost_v[i] + (tow_top if towed else 0.0)
+	if slow_t[i] > 0.0:
+		cap *= slow_k[i]
+	s = minf(s, cap)
 	var dir := v.normalized() if v.length_squared() > 1e-6 else nose
-	var turn := dir.angle_to(nose) * _grip_k
-	var most := bend_acc / maxf(s, 0.5) * DT
+	var gk := _grip_k
+	var acc := bend_acc
+	if grip_t[i] > 0.0:
+		# Printer paper (PR 2b): half the grip, and half the lateral grip with it.
+		gk = _grip_paper
+		acc = bend_acc * float((_hz.get("paper", {}) as Dictionary).get("grip", 0.5))
+	var turn := dir.angle_to(nose) * gk
+	var most := acc / maxf(s, 0.5) * DT
 	v = dir.rotated(clampf(turn, -most, most)) * s
 	vel[i] = v
 	spd[i] = s
@@ -1198,7 +1369,7 @@ func _bot(i: int) -> Vector2:
 	var bn := bend_of[at] if not bends.is_empty() else -1
 	if bn != _bend_at[i]:
 		_bend_at[i] = bn
-		_err_bend[i] = 1.0 if phase == RACE and r.randf() < float(b.get("mistake", 0.0)) else 0.0
+		_err_bend[i] = 1.0 if phase == RACE and r.randf() < float(b.get("mistake", 0.0)) * mistake_k else 0.0
 	# The wall found: the mistake is paid (one contact), the hand takes the line again.
 	if _err_bend[i] > 0.0 and _touching[i]:
 		_err_bend[i] = 0.0
@@ -1213,6 +1384,8 @@ func _bot(i: int) -> Vector2:
 		var gap := dist[j] - dist[i]
 		if gap > 0.0 and gap < PASS_M and absf(lat[j] - off) < PASS_W and (_brake[ahead] == 0 or gap < PASS_SIDE):
 			off = lat[j] + (PASS_W + 0.1 if lat[j] < 0.0 else -PASS_W - 0.1)
+	if items_on or hazards_on:
+		off = _dodge(i, off, s, room)
 	off = clampf(off, -room, room)
 	var target := cx[ahead] + nx[ahead] * off
 	var steer := 0.0
@@ -1290,6 +1463,428 @@ func _bot(i: int) -> Vector2:
 	return Vector2(steer, 0.0)
 
 
+## A brain's lateral aim moved past what lies ahead (PR 2b, critique-2 item 7: a hazard is met as a chair
+## ahead is): a standing prop, a sticky-note patch, the person out of the lift, the paper on the lift
+## lobby's outer half (told or down). It aims DODGE_CLEAR beyond the thing on the side with more room,
+## plus its own wander, so a hand with a wide `line` still clips one now and then.
+func _dodge(i: int, off: float, s: float, room: float) -> float:
+	var here := fposmod(dist[i], length)
+	var reach := DODGE_M + AIM_S * s
+	var wander := _off[i]
+	for q: Dictionary in soft:
+		if not bool(q["down"]):
+			off = _dodge_one(here, reach, off, float(q["s"]), float(q["lat"]), float(q["r"]), wander, room)
+	var pr := float((_it.get("notes", {}) as Dictionary).get("patch_r", 0.6))
+	for q: Dictionary in patches:
+		if int(q["owner"]) != i:
+			off = _dodge_one(here, reach, off, float(q["s"]), float(q["lat"]), pr, wander, room)
+	if not lobby_now.is_empty():
+		var lb: Dictionary = _hz.get("lobby", {})
+		if str(lobby_now["kind"]) == "lift":
+			var lf: Dictionary = _hz.get("lift", {})
+			off = _dodge_one(here, reach, off, float(lf.get("s", 0.0)), float(lobby_now["lat"]), float(lf.get("r", 0.3)), wander, room)
+		else:
+			var pp: Dictionary = _hz.get("paper", {})
+			var gap := fposmod(float(lb.get("s0", 0.0)) - here, length)
+			var on_it := here >= float(lb.get("s0", 0.0)) and here <= float(lb.get("s1", 0.0))
+			var edge := float(pp.get("lat1", 0.0)) + radius + DODGE_CLEAR
+			if (on_it or gap < reach) and off < edge:
+				off = edge + wander
+	return off
+
+
+## One thing at (`at_s`, `at_lat`) of radius `r`: the aim moved past it when it lies within `reach` m ahead
+## and the aim would touch it.
+func _dodge_one(here: float, reach: float, off: float, at_s: float, at_lat: float, r: float, wander: float, room: float) -> float:
+	var gap := fposmod(at_s - here + 0.6, length) - 0.6
+	if gap > reach:
+		return off
+	var clear := r + radius + DODGE_CLEAR
+	if absf(at_lat - off) >= clear:
+		return off
+	var side := -1.0 if at_lat > 0.0 else 1.0
+	var want := at_lat + side * clear
+	if absf(want) > room:
+		want = at_lat - side * clear
+	return want + wander
+
+
+# ---- items (PR 2b) ----
+
+## The trays, the brains' and the thumb's use, the patches, the Reply Alls on their way.
+func _items_tick() -> void:
+	var from := float(_it.get("from", 12.0))
+	var respawn := float(_it.get("respawn", 3.0))
+	for i in n:
+		if (i == 0 and parked) or finish_t[i] >= 0.0:
+			continue
+		if ping_t[i] > 0.0:
+			ping_t[i] -= DT
+		# A tray: one a lap, an empty slot, the row crossed.
+		if race_t >= from and item[i] == "" and item_lap[i] != laps_done[i]:
+			var here := fposmod(dist[i], length)
+			if absf(here - tray_s) <= 0.6:
+				var best := -1
+				for k in trays.size():
+					var tq: Array = trays[k]
+					if float(tq[1]) <= race_t and absf(lat[i] - float(tq[0])) <= tray_w + radius * 0.5:
+						if best < 0 or absf(lat[i] - float(tq[0])) < absf(lat[i] - float((trays[best] as Array)[0])):
+							best = k
+				if best >= 0:
+					item_lap[i] = laps_done[i]
+					var got := draw_item(i)
+					if got != "":
+						item[i] = got
+						item_t[i] = 0.0
+						(trays[best] as Array)[1] = race_t + respawn
+						pickups += 1
+						_ev("tray", {"chair": i, "item": got, "tray": best})
+		if item[i] != "":
+			item_t[i] += DT
+			if _wants_item(i):
+				use_item(i)
+		elif brain[i].is_empty():
+			_was_item[i] = in_item[i]
+	# The patches: the first other chair over one is slowed (not the owner for `own_s`); old ones go.
+	var nt: Dictionary = _it.get("notes", {})
+	var life := float(nt.get("life", 20.0))
+	var pr := float(nt.get("patch_r", 0.6))
+	var k := patches.size() - 1
+	while k >= 0:
+		var q: Dictionary = patches[k]
+		if race_t - float(q["t"]) > life:
+			patches.remove_at(k)
+			k -= 1
+			continue
+		for j in n:
+			if (j == 0 and parked) or finish_t[j] >= 0.0:
+				continue
+			if j == int(q["owner"]) and race_t - float(q["t"]) < float(nt.get("own_s", 2.0)):
+				continue
+			if pos[j].distance_to(q["pos"]) < pr + radius * 0.5:
+				_item_hit(j, "notes", float(nt.get("slow", 0.5)), float(nt.get("slow_s", 1.0)))
+				patches.remove_at(k)
+				break
+		k -= 1
+	# Reply All lands after its tell.
+	var ra: Dictionary = _it.get("reply_all", {})
+	k = _replies.size() - 1
+	while k >= 0:
+		var r: Dictionary = _replies[k]
+		if race_t >= float(r["at"]):
+			for j: int in r["targets"]:
+				if finish_t[j] < 0.0 and _item_hit(j, "reply_all", float(ra.get("slow", 0.6)), float(ra.get("slow_s", 1.2))):
+					reply_hits[j] += 1
+				ping_t[j] = -1.0
+			_replies.remove_at(k)
+		k -= 1
+
+
+## An item hit on chair j: nothing in Out of Office or within `immune` s of the last (the 3 s rule); else
+## `top` and its kicks times `k` for `secs`. True when it hit.
+func _item_hit(j: int, what: String, k: float, secs: float) -> bool:
+	if shield_t[j] > 0.0:
+		_ev("shielded", {"chair": j, "by": what})
+		return false
+	if item_immune[j] > 0.0:
+		return false
+	_slow(j, k, secs)
+	item_hits[j] += 1
+	item_immune[j] = float(_it.get("immune", 3.0))
+	_ev("hit", {"chair": j, "by": what})
+	return true
+
+
+## Chair j's `top` and kicks times `k` for `secs` (the stronger of two at once).
+func _slow(j: int, k: float, secs: float) -> void:
+	if slow_t[j] > 0.0:
+		k = minf(k, slow_k[j])
+	slow_k[j] = k
+	slow_t[j] = maxf(slow_t[j], secs)
+
+
+## Whether item `id` is open in this league (its row's `league` or a later one).
+func item_open(id: String) -> bool:
+	var row: Dictionary = _it.get(id, {})
+	return LEAGUES.find(league) >= LEAGUES.find(str(row.get("league", "zarzad")))
+
+
+## Chair i's draw at the tray: its place's row (the same for every chair), the league's items only,
+## rescaled; a row left empty by the league draws espresso. Brajan never sends Reply All: his draw of it is sticky notes.
+func draw_item(i: int) -> String:
+	var p := place_of(i)
+	var w: Dictionary = {}
+	for row: Dictionary in _it.get("draws", []):
+		for q: Variant in row.get("places", []):
+			if int(q) == p:
+				w = row.get("w", {})
+		if not w.is_empty():
+			break
+	var total := 0.0
+	for id: String in ITEMS:
+		if item_open(id):
+			total += float(w.get(id, 0.0))
+	if total <= 0.0:
+		# A row the league has emptied (P1 before ETAT): the league's own first item, so the front
+		# draws as the rest do and the empty row is no catch-up.
+		w = {"espresso": 1.0}
+		total = 1.0
+	var r := rng_items.randf() * total
+	var got := ""
+	for id: String in ITEMS:
+		if not item_open(id) or float(w.get(id, 0.0)) <= 0.0:
+			continue
+		got = id
+		r -= float(w.get(id, 0.0))
+		if r < 0.0:
+			break
+	if got == "reply_all" and bool(brain[i].get("no_reply", false)):
+		got = "notes" if item_open("notes") else "espresso"
+	return got
+
+
+## Whether chair i uses its item now: the thumb's press, or its brain's rule (`items` in its row: `now`
+## at once, `last_lap` holds an attack (Reply All, notes) to the last lap, `window` on the window straight, `ping` keeps Out of
+## Office for a Reply All; the default `smart`: espresso off a braking zone, Reply All with a chair in
+## reach, notes with a chair close behind, Out of Office on a ping or a hazard close ahead). Every brain
+## answers a ping with Out of Office once its `react` has passed.
+func _wants_item(i: int) -> bool:
+	var b := brain[i]
+	if b.is_empty() and finish_t[i] < 0.0:
+		var press := in_item[i] and not _was_item[i]
+		_was_item[i] = in_item[i]
+		return press
+	var it := item[i]
+	var react := maxf(0.1, float(b.get("react", 0.3)))
+	var pinged := ping_t[i] > 0.0 and float((_it.get("reply_all", {}) as Dictionary).get("tell", 0.7)) - ping_t[i] >= react
+	if it == "ooo" and pinged:
+		return true
+	if item_t[i] < float(_it.get("react", 0.3)):
+		return false
+	var rule := str(b.get("items", "smart"))
+	if rule == "now":
+		return true
+	# Aga keeps an attack (Reply All, notes) for the last lap; her espresso she drinks as anyone does.
+	if rule == "last_lap" and lap_of(i) < laps and it in ["reply_all", "notes"]:
+		return false
+	if rule == "window":
+		var win: Array = _tr_items.get("window", [0.0, 0.0])
+		var here := fposmod(dist[i], length)
+		if here < float(win[0]) or here > float(win[1]):
+			return false
+		if it != "ooo":
+			return true
+	if rule == "ping" and it == "ooo":
+		return false
+	var keep := float(_it.get("keep", 10.0))
+	match it:
+		"espresso":
+			var ahead := posmod(idx[i] + roundi(10.0 / ds), count)
+			return _brake[idx[i]] == 0 and _brake[ahead] == 0
+		"reply_all":
+			return not reply_targets(i).is_empty()
+		"notes":
+			for j in n:
+				if j == i or (j == 0 and parked) or finish_t[j] >= 0.0:
+					continue
+				var gap := dist[i] - dist[j]
+				if gap > 1.5 and gap < 8.0 and absf(lat[i] - lat[j]) < 1.0:
+					return true
+			return item_t[i] > keep
+		"ooo":
+			return _hazard_ahead(i) or item_t[i] > keep
+	return false
+
+
+## The lift lobby's event told or on, its zone within 12 m ahead of chair i.
+func _hazard_ahead(i: int) -> bool:
+	if not hazards_on or lobby_now.is_empty():
+		return false
+	var lb: Dictionary = _hz.get("lobby", {})
+	return fposmod(float(lb.get("s0", 0.0)) - fposmod(dist[i], length), length) < 12.0
+
+
+## The chairs a Reply All from chair i would hit: the nearest `targets` ahead within `reach` m, none in
+## Out of Office, none hit by Reply All `max_hits` times already.
+func reply_targets(i: int) -> Array[int]:
+	var ra: Dictionary = _it.get("reply_all", {})
+	var reach := float(ra.get("reach", 20.0))
+	var cand: Array = []
+	for j in n:
+		if j == i or (j == 0 and parked) or finish_t[j] >= 0.0:
+			continue
+		var gap := dist[j] - dist[i]
+		if gap > 0.0 and gap <= reach and shield_t[j] <= 0.0 and reply_hits[j] < int(ra.get("max_hits", 2)):
+			cand.append([gap, j])
+	cand.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var out: Array[int] = []
+	for c: Array in cand:
+		if out.size() < int(ra.get("targets", 2)):
+			out.append(int(c[1]))
+	return out
+
+
+## Chair i uses its item.
+func use_item(i: int) -> void:
+	var it := item[i]
+	if it == "":
+		return
+	item[i] = ""
+	items_used[i] += 1
+	var row: Dictionary = _it.get(it, {})
+	_ev("item", {"chair": i, "item": it})
+	match it:
+		"espresso":
+			_boost(i, float(row.get("boost", 3.0)), float(row.get("fade", 1.6)))
+		"notes":
+			var back := float(row.get("behind", 1.2))
+			var dir := vel[i].normalized() if vel[i].length_squared() > 0.01 else Vector2.from_angle(head[i])
+			patches.append({"pos": pos[i] - dir * back, "s": fposmod(dist[i] - back, length), "lat": lat[i], "owner": i, "t": race_t})
+			while patches.size() > int(row.get("max", 6)):
+				patches.remove_at(0)
+		"ooo":
+			shield_t[i] = float(row.get("shield_s", 4.0))
+		"reply_all":
+			var tg := reply_targets(i)
+			for j in tg:
+				ping_t[j] = float(row.get("tell", 0.7))
+			_replies.append({"from": i, "targets": tg, "at": race_t + float(row.get("tell", 0.7))})
+			_ev("ping", {"chair": i, "targets": tg})
+
+
+# ---- hazards (PR 2b) ----
+
+## The leader's lap, the soft props, the lift lobby's timetable and each chair against them.
+func _hazards_tick() -> void:
+	var lead := 1
+	for i in n:
+		if i == 0 and parked:
+			continue
+		lead = maxi(lead, mini(laps_done[i] + 1, laps))
+	if lead != hz_lap:
+		hz_lap = lead
+		for q: Dictionary in soft:
+			q["down"] = false
+		_ev("hz_lap", {"lap": lead})
+		if lead >= int(_hz.get("lobby_from", 2)):
+			_lobby_plan()
+		var fg: Dictionary = _hz.get("fog", {})
+		if not fg.is_empty() and lead >= int(fg.get("lap", 3)) and not fog:
+			fog = true
+			_ev("fog")
+	_lobby_step()
+	var keep := float(_hz.get("soft_keep", 0.7))
+	var lb: Dictionary = _hz.get("lobby", {})
+	var pp: Dictionary = _hz.get("paper", {})
+	var lf: Dictionary = _hz.get("lift", {})
+	for i in n:
+		if (i == 0 and parked) or finish_t[i] >= 0.0:
+			continue
+		for q: Dictionary in soft:
+			if not bool(q["down"]) and pos[i].distance_to(q["pos"]) < float(q["r"]) + radius:
+				q["down"] = true
+				vel[i] *= keep
+				spd[i] = vel[i].length()
+				hz_hits[i] += 1
+				_ev("soft", {"chair": i, "id": q["id"]})
+		if lobby_now.is_empty() or race_t < float(lobby_now["on"]):
+			continue
+		var here := fposmod(dist[i], length)
+		if str(lobby_now["kind"]) == "paper":
+			if here >= float(lb.get("s0", 0.0)) and here <= float(lb.get("s1", 0.0)) and lat[i] < float(pp.get("lat1", 0.0)) \
+					and _lobby_got[i] != int(lobby_now["id"]):
+				_lobby_got[i] = int(lobby_now["id"])
+				if shield_t[i] > 0.0:
+					_ev("shielded", {"chair": i, "by": "paper"})
+				else:
+					grip_t[i] = float(pp.get("s", 0.8))
+					hz_hits[i] += 1
+					_told(race_t - float(lobby_now["tell"]))
+					_ev("paper", {"chair": i})
+		elif pos[i].distance_to(lift_at()) < float(lf.get("r", 0.3)) + radius:
+			# Never hit: the person hops back into the lift, the chair all but stops.
+			vel[i] *= float(lf.get("keep", 0.3))
+			spd[i] = vel[i].length()
+			lock_t[i] = maxf(lock_t[i], float(lf.get("lock", 0.5)))
+			hz_hits[i] += 1
+			_told(race_t - float(lobby_now["tell"]))
+			_ev("lift", {"chair": i})
+			lobby_now["off"] = race_t
+
+
+## The least time from a moving hazard's tell to a chair meeting it (B9), kept in `stats`.
+func _told(since: float) -> void:
+	stats["tell_least"] = minf(float(stats.get("tell_least", INF)), since)
+
+
+## Where the person out of the lift stands (m on the plate), while the lift lobby's event is the lift.
+func lift_at() -> Vector2:
+	var lf: Dictionary = _hz.get("lift", {})
+	var k := posmod(roundi(float(lf.get("s", 0.0)) / ds), count)
+	return cx[k] + nx[k] * float(lobby_now.get("lat", 0.0))
+
+
+## A new leader's lap from `lobby_from`: one person out of the lift and one paper drop, in a seeded order
+## after whatever is queued, each `gap` s after the last ends (the first `first` s), a tell before each.
+func _lobby_plan() -> void:
+	var r := rng_hazards
+	var kinds := ["paper", "lift"]
+	if r.randf() < 0.5:
+		kinds = ["lift", "paper"]
+	var t0 := maxf(race_t, _lobby_free)
+	var first: Array = _hz.get("first", [1.0, 5.0])
+	var gap: Array = _hz.get("gap", [2.0, 5.0])
+	for j in kinds.size():
+		var kind: String = kinds[j]
+		var row: Dictionary = _hz.get(kind, {})
+		var g: Array = first if j == 0 else gap
+		var tell := t0 + r.randf_range(float(g[0]), float(g[1]))
+		var on := tell + float(row.get("tell", 1.5))
+		var off := on + float(row.get("lie", row.get("stand", 2.0)))
+		_lobby_id += 1
+		var lt: Array = row.get("lat", [0.0, 0.0])
+		lobby_q.append({"kind": kind, "tell": tell, "on": on, "off": off, "id": _lobby_id,
+				"lat": r.randf_range(float(lt[0]), float(lt[1])) if lt.size() == 2 else 0.0})
+		t0 = off
+	_lobby_free = t0
+
+
+## The lift lobby's event now: told, on the floor, gone.
+func _lobby_step() -> void:
+	if not lobby_now.is_empty() and race_t >= float(lobby_now["off"]):
+		_ev("lobby_off", {"kind": lobby_now["kind"]})
+		lobby_now = {}
+	if lobby_now.is_empty() and not lobby_q.is_empty() and race_t >= float((lobby_q[0] as Dictionary)["tell"]):
+		lobby_now = lobby_q.pop_front()
+		lobby_now["was_on"] = false
+		_ev("lobby_tell", {"kind": lobby_now["kind"], "lat": lobby_now["lat"]})
+	if not lobby_now.is_empty() and not bool(lobby_now["was_on"]) and race_t >= float(lobby_now["on"]):
+		lobby_now["was_on"] = true
+		_ev("lobby_on", {"kind": lobby_now["kind"]})
+
+
+## A hit over `hit_v` on the cake bend's inner wall within `reach` m of its apex: a tier of Jadzia's cake,
+## once a chair, `tiers` in all; its cream slows (not in Out of Office).
+func _cake(i: int, at: int, side: float) -> void:
+	if cake_got[i] or _cake_at < 0 or cake_left <= 0:
+		return
+	var ck: Dictionary = _hz.get("cake", {})
+	var bb: Dictionary = bends[int(ck.get("bend", 0))]
+	if side != float(bb["sign"]):
+		return
+	var d := absf(wrapf(float(at - _cake_at), -count * 0.5, count * 0.5)) * ds
+	if d > float(ck.get("reach", 2.0)):
+		return
+	cake_got[i] = true
+	cake_left -= 1
+	hz_hits[i] += 1
+	if shield_t[i] > 0.0:
+		_ev("shielded", {"chair": i, "by": "cake"})
+	else:
+		_slow(i, float(ck.get("slow", 0.6)), float(ck.get("slow_s", 1.5)))
+	_ev("cake", {"chair": i, "left": cake_left})
+
+
 # ---- contacts ----
 
 ## Chair against chair: pushed apart, a shove along the line between them, never a spin.
@@ -1313,8 +1908,9 @@ func _shoves() -> void:
 				var j := -(1.0 + chair_bounce) * rel * 0.5
 				# A bump (over 1 m/s closing) costs both chair_keep of their speed; a nudge only shoves.
 				var keep := chair_keep if -rel > 1.0 else 1.0
-				vel[a] = (vel[a] - q * j) * keep
-				vel[b] = (vel[b] + q * j) * keep
+				# Out of Office (PR 2b): a shove costs a shielded chair nothing.
+				vel[a] = (vel[a] - q * j) * (keep if shield_t[a] <= 0.0 else 1.0)
+				vel[b] = (vel[b] + q * j) * (keep if shield_t[b] <= 0.0 else 1.0)
 				spd[a] = vel[a].length()
 				spd[b] = vel[b].length()
 				if -rel > 1.0:
@@ -1399,6 +1995,8 @@ func _walls(i: int) -> void:
 			_ev("wall", {"chair": i, "vn": vn, "spin": spin})
 			if spin:
 				_ev("spin", {"chair": i})
+			if hazards_on and cake_left > 0:
+				_cake(i, at, signf(d))
 		else:
 			var ts := tang.length()
 			v = tang * (maxf(0.0, ts - scrape * DT) / ts) if ts > 1e-6 else Vector2.ZERO
@@ -1436,6 +2034,12 @@ func _progress(i: int) -> void:
 	best_lap[i] = minf(best_lap[i], lt)
 	if i == 0:
 		lap_times.append(lt)
+		if ghost_on:
+			if lt < ghost_t and _gh.size() <= Ghost.MAX:
+				ghost_best = Ghost.encode(_gh)
+				ghost_t = lt
+			_gh.clear()
+			_gh_n = 0
 	_ev("lap", {"chair": i, "lap": k, "time": lt, "place": place_of(i)})
 	if k >= laps:
 		finish_t[i] = race_t
@@ -1525,7 +2129,9 @@ func result() -> Dictionary:
 			"best": best_lap.duplicate(), "ids": ids, "spins": spins.duplicate(), "walls": walls.duplicate(),
 			"touches": touches.duplicate(), "kicks": kicks[0], "in_rhythm": in_rhythm[0], "start": start_grade[0], "race_t": race_t, "gap": gap(),
 			"track": track_id, "feel": feel, "seed": seed_used, "league": league, "tow_s": tow_s[0],
-			"lap_best": best_lap[0]}
+			"lap_best": best_lap[0], "items_on": items_on, "hazards_on": hazards_on, "pickups": pickups,
+			"items_used": items_used.duplicate(), "item_hits": item_hits.duplicate(), "reply_hits": reply_hits.duplicate(),
+			"hz_hits": hz_hits.duplicate(), "cake_left": cake_left, "laps_n": laps, "ghost": ghost_best, "ghost_t": ghost_t}
 
 
 ## A digest of the whole state (C1).

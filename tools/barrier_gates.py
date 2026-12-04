@@ -52,6 +52,7 @@ The stamp `barrier_gates`: {"v": VERSION, "lines": lines with a gate, "gaps": ga
 After it: tools/bake_street_details.py and tools/bake_park_details.py (their stamps hash `lines`; the
 placements do not read the gates), tools/bake_sectors.py, bake_city.gd. Standard library only.
 """
+import hashlib
 import json
 import math
 import os
@@ -406,13 +407,26 @@ def write(d, res, counts):
         l.pop("ge", None)
     for i, v in res.items():
         d["lines"][i].update(v)
-    d[KEY] = dict(counts, v=VERSION)
+    d[KEY] = dict(counts, v=VERSION, **{"in": lines_in(d)})
+
+
+def lines_in(d):
+    """A fingerprint of what the gates are planned from on the lines side: which lines are eligible
+    and their shape. Fence check 2026-12-03: object_types retyped six lines `removed` (class G) after
+    this pass had stamped the map, and the version-only guard kept their gates until --force; the
+    stamp now carries this, so a retype, a removal or a new line upstream replans by itself."""
+    h = hashlib.sha1()
+    for i, l in enumerate(d.get("lines", [])):
+        if eligible(l):
+            h.update(json.dumps([i, l.get("k"), l.get("sc"), l.get("p")], separators=(",", ":")).encode())
+    return h.hexdigest()[:16]
 
 
 def apply(d, map_dir=None, force=False):
-    """Writes the gates into the map data `d` in place (stamp-guarded); returns a one-line summary."""
+    """Writes the gates into the map data `d` in place (stamp-guarded on VERSION and the lines'
+    fingerprint `in`); returns a one-line summary."""
     stamp = d.get(KEY) or {}
-    if int(stamp.get("v", 0)) >= VERSION and not force:
+    if int(stamp.get("v", 0)) >= VERSION and stamp.get("in") == lines_in(d) and not force:
         return "already gated (%s)" % summary(stamp)
     res, counts, _ = plan(d)
     write(d, res, counts)
@@ -512,6 +526,11 @@ def selftest():
           "lines": [fence([0.0, 0.0, 10.0, 0.0])]}
     apply(d2)
     ok("service gap", (d2["lines"][0].get("g"), d2[KEY]["by"]), ([[3.3, 3.4, 0]], {"gap_service": 1}))
+    # Fence check 2026-12-03: a line retyped `removed` (class G) after the stamp loses its gates on the
+    # next plain run, no --force needed.
+    d3 = json.loads(json.dumps(d2))
+    d3["lines"][0].update(ty="removed", sc="G")
+    ok("removed line replans", (apply(d3).startswith("already"), "g" in d3["lines"][0], d3[KEY]["lines"]), (False, False, 0))
     # LEAVES on (the rule kept for a later photo check): leaves on the yard side. The yard is south
     # (+z: the drive runs 40 m that way, 2 m north): line 3 runs east, its left is (-dz, dx) = (0, 1),
     # +z: +2. Line 4 runs west, its left is -z: -2.

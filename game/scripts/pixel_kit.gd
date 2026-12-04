@@ -101,6 +101,16 @@ const MOUTH := Color("#5a1e1a")
 const DZEMINI := Color("#5a3ad0")
 const DZEMINI_L := Color("#8a6af0")
 
+# --- floor 45's (the office-chair race, chair_art.gd; chair-race.md 13.2 B allows these six): the navy
+# carpet and the track's lighter run (more than 12 % lighter, critique-2 item 12), the parody bank's
+# bottle green, the haze over Wola by day, at dusk and at night ---
+const CARPET := Color("#1f2a45")
+const CARPET_L := Color("#3a4d78")
+const BOTTLE := Color("#1d5a3c")
+const SKY_DAY := Color("#9cc8e8")
+const SKY_DUSK := Color("#e8926a")
+const SKY_NIGHT := Color("#101a3a")
+
 ## The pen: what is drawn on (null: a dry run, nothing drawn), screen px per canvas px, the canvas
 ## origin on screen.
 var ci: CanvasItem
@@ -235,6 +245,23 @@ func stamp(s: String, x: float, y: float, c: Color, scale := 1, centre := false)
 		_stamps[s] = tex
 	var at := Vector2(roundf(o.x + x0 * u), roundf(o.y + roundf(y) * u))
 	ci.draw_texture_rect(tex, Rect2(at, Vector2(w, PixelFont.ROWS) * scale * u), false, c)
+
+
+## A region `src` of a texture (an atlas baked once, chair_art.gd) at canvas (x, y), `k` canvas px a
+## texture px, tinted `mod`; mirrored when `flip`. One draw, one count in `rects` (the office-chair race's
+## movers, PR 2c).
+func sprite(tex: Texture2D, src: Rect2, x: float, y: float, k := 1.0, mod := Color.WHITE, flip := false) -> void:
+	if src.size == Vector2.ZERO:
+		return
+	rects += 1
+	if ci == null or tex == null:
+		return
+	var at := Vector2(roundf(o.x + roundf(x) * u), roundf(o.y + roundf(y) * u))
+	var size := src.size * k * u
+	if flip:
+		# A negative width mirrors the region in place (Godot flips it without moving the rect).
+		size.x = -size.x
+	ci.draw_texture_rect_region(tex, Rect2(at, size), src, mod)
 
 
 ## Text wrapped to `max_w` canvas px (pixel_font.gd's rule), upper-cased.

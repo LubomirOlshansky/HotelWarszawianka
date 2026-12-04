@@ -297,9 +297,13 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"30620658",  # Pod Gryfami: the named whole-building mass owns this roof and corner.
 	"28894937",  # Królewska 27: the ministry replaces its street block
 	"13743480",  # Ministerstwo Aktywów Państwowych: whole model with an open court
 	"13743479",  # Wspólna 2/4: whole model with three courts
+	"1026418146",  # Wspólna 1/3: the ministry is built whole (`min_nauki`)
+	"32131003",  # Nowogrodzka 45: replaced by the Telegraph Office model
+	"320248206",  # Grzybowska Park: the curved office and rear wing are built whole
 	"6947575",  # Atelier Residence: whole podium, terraces and attached core
 	"13679068", "260448423",  # Sienna Center and Feniks: replaced by their whole models
 	"140371558",  # Prosta Office Center: replaced by its whole model
@@ -320,6 +324,7 @@ const LM_BLOCKS := [
 	"1871615",  # Sądy na Lesznie: the whole court model includes the façades and roofs
 	"1371716",  # Pałac Mostowskich: the whole palace and its roofs are built in muranow.gd
 	"50228689",  # Kredytowa 1: the whole ethnographic museum is built in plac.gd
+	"28619385",  # Czackiego 3/5: Dom Technika is built whole in plac.gd
 	"295124092", "699441160",  # Generation Park X and Z: rebuilt whole in wola.gd (`gpxz`)
 	"947208951",  # Meridian: the whole office model includes its street front (wola.gd `meridian`)
 	"2892939",  # Oxygen: the whole office ring is built in wola.gd (`oxygen`)
@@ -340,6 +345,29 @@ const LM_BLOCKS := [
 	"2070907",  # Kamienica Jakuba Lindelfelda: rebuilt whole in ujazdow.gd (`lindelfelda`)
 	"630544014", "194448938", "12966425",  # Mokotowska 57, Myśliwiecka 11 and Górnośląska 22
 	"235884187", "235884189",  # Eastern Wall: the white tower is built whole (`tower_white`)
+	"84866914",  # Pałac Blanka is built whole in old_town.gd.
+	"45169196", "127717716", "156960831", "27469112",  # the returns and north approach rebuilt by MDM
+	"263930393",  # NSA's Boduena 3/5 wing and podium are built whole.
+	"1312753929", "449271424",  # Moxy Warsaw City and ibis Styles Warszawa City in wola.gd
+	"24881939",  # Pałac Tyszkiewiczów-Potockich in old_town.gd
+	"1899148",  # Kamienica Wolfa Krongolda in wola.gd
+	# Filtry owns the precinct buildings, lawns and chamber entrances as one site.
+	"44943727", "166221163", "166221164", "166221165", "166221166", "166221167",
+	"166221168", "166221169", "166221170", "166221171", "166221172", "166221173",
+	"166221174", "166221175", "166221176", "166221178", "177269376", "177269377",
+	"177269381", "177567248", "177567249", "177567251", "217940670", "217940731",
+	"217940787", "217940804", "217940835", "217941031", "217941033", "236889025",
+	"236889026", "236889027", "236889028", "236893461", "236894778", "241532608",
+	"241533508", "241559851", "241559852", "241559964", "319117623", "900170183",
+	"900170184", "900170185", "900170186", "900170194", "900170202", "900170203",
+	"900170204", "900170213", "900170225", "900170228", "900170253", "900170254",
+	"900345737", "900345738", "961534266", "961534267", "961534268", "961534269",
+	"961534270", "961534271", "961534272", "961541125", "961541128", "961541129",
+	"961541130", "961541132", "961541141", "961541143", "961541154", "961541155",
+	"961541157", "961541158", "961541159", "961541161", "961541162", "961543814",
+	"961543816", "961543818", "961543820", "961543822", "961543824", "961549074",
+	"961549077", "961549078", "961549079", "961549081", "961549083", "961549085",
+	"961549087", "961549089", "961549090", "961549092", "961549095",
 ]
 
 
