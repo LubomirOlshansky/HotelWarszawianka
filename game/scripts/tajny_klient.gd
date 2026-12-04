@@ -679,19 +679,7 @@ func _open_stand() -> void:
 		var host: Node = hud.get_parent() if hud != null and hud.get_parent() != null else self
 		host.add_child(_stand_ui)
 		_stand_ui.finished.connect(_stand_done)
-	_stand_ui.auto_play = autopilot
-	_stand_ui.auto_pour = Access.auto_pour
-	_stand_ui.log_on = log_on
-	_stand_ui.zl = int(wallet.zl) if wallet != null else 0
-	_stand_ui.pay_tip = func() -> bool:
-		if wallet == null or int(wallet.zl) < KebabStand.TIP:
-			return false
-		wallet.spend(KebabStand.TIP)
-		_stand_ui.zl = int(wallet.zl)
-		return true
-	_stand_ui.cue = func(n: String) -> void:
-		if hud != null:
-			hud.cue(n)
+	_stand_ui.wire(hud, wallet, autopilot, log_on)
 	_hold_world(true)
 	_stand_ui.open(STAND, true)
 	_beat("stand")

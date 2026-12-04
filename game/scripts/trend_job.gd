@@ -325,7 +325,6 @@ var mlask_kebab := false
 var city_drawn: Callable
 var _ml_n := 0
 var _stand_ui: KebabStandUi
-var _hud_was := true
 var _van_node: MeshInstance3D
 var _van_day := -1
 ## The fans' node (a child of the van), their bubble timer, the egg's stop timer and its callback
@@ -1191,20 +1190,8 @@ func _open_counter() -> void:
 		var host: Node = hud.get_parent() if hud != null and hud.get_parent() != null else self
 		host.add_child(_stand_ui)
 		_stand_ui.finished.connect(_counter_done)
-	_stand_ui.auto_play = autopilot
-	_stand_ui.auto_pour = Access.auto_pour
-	_stand_ui.log_on = log_on
-	_stand_ui.zl = int(wallet.zl) if wallet != null else 0
-	_stand_ui.pay_tip = func() -> bool:
-		if wallet == null or int(wallet.zl) < KebabStand.TIP:
-			return false
-		wallet.spend(KebabStand.TIP)
-		_stand_ui.zl = int(wallet.zl)
-		return true
-	_stand_ui.cue = func(n: String) -> void:
-		if hud != null:
-			hud.cue(n)
-	_hud_was = KebabStandUi.hold_world(true, car, hud, city_drawn, _hud_was)
+	_stand_ui.wire(hud, wallet, autopilot, log_on)
+	_stand_ui.hold(car, hud, city_drawn)
 	_stand_ui.open(ML_STAND, false, order["wish"])
 	if log_on:
 		print("trend job: the MLASK counter at %s, the wish %s" % [ML_KEMAL, order["wish_words"][1]])
@@ -1212,7 +1199,7 @@ func _open_counter() -> void:
 
 ## WYJDŹ: the kebab made (kebab_stand.gd `result`, on Kebabulo's tab); to the van, the clock from now.
 func _counter_done(r: Dictionary) -> void:
-	_hud_was = KebabStandUi.hold_world(false, car, hud, city_drawn, _hud_was)
+	_stand_ui.release()
 	if phase != Phase.RUN or stage != Stage.COUNTER:
 		return
 	order["made"] = r
@@ -1233,7 +1220,6 @@ func _counter_done(r: Dictionary) -> void:
 func _close_counter() -> void:
 	if _stand_ui != null and _stand_ui.inside:
 		_stand_ui.hide_now()
-		_hud_was = KebabStandUi.hold_world(false, car, hud, city_drawn, _hud_was)
 
 
 ## At the van with the kebab: the graded review, the pay, the end (no sticker leg: Kemal has his).

@@ -50,6 +50,9 @@ var want_dish := -1
 var want_sauce := -1
 var tab := false
 var regular := false
+## Who the tab is for: "" (Kebabulo) or "crew" (the bar crawl's group): the suffix of the ticket's
+## head, the BLIP words and Kemal's tab lines (`_t_tag`).
+var payer := ""
 
 var phase := Phase.HELLO
 ## Seconds in this phase.
@@ -83,12 +86,24 @@ func _init(stand_id := "kemal", who := true) -> void:
 
 ## Sets the MLASK options after `_init` (the hello is said again when it changes).
 func for_kebabulo(dish_i: int, sauce_i: int) -> void:
+	for_order(dish_i, sauce_i, "")
+
+
+## An order on someone's tab (`who`: "" Kebabulo, "crew" the bar crawl's group): the wish on a
+## ticket, nothing charged, no "Dla kogo?", the regular's hello.
+func for_order(dish_i: int, sauce_i: int, who: String) -> void:
 	want_dish = dish_i
 	want_sauce = sauce_i
 	tab = true
 	regular = true
 	ask_who = false
-	_say("hello_back")
+	payer = who
+	_say(_t_tag("hello_back"))
+
+
+## A tab tag for this payer: "hello_back" stays for Kebabulo, "hello_back_crew" for the crew.
+func _t_tag(tag: String) -> String:
+	return tag if payer == "" else "%s_%s" % [tag, payer]
 
 
 # --- the data ---------------------------------------------------------------------------------------
@@ -204,9 +219,9 @@ func _go(p: Phase) -> void:
 			_held = 0.0
 			_say("pour")
 		Phase.PAY:
-			_say("pay_tab" if tab else ("pay_cam" if cam else "pay"))
+			_say(_t_tag("pay_tab") if tab else ("pay_cam" if cam else "pay"))
 		Phase.DONE:
-			_say("paid_tab" if tab else ("paid_cam" if cam else "paid"))
+			_say(_t_tag("paid_tab") if tab else ("paid_cam" if cam else "paid"))
 
 
 func _say(tag: String) -> void:
