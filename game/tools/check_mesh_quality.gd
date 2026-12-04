@@ -232,6 +232,10 @@ const BUDGET := {
 	"pw_elektrotechniki": 2400,
 	"pw_fizyki": 2800,
 	"nowa_kreslarnia": 2550,
+	"pw_mechaniki": 1550,
+	"pw_lotniczy": 1625,
+	"pw_nowy_lotniczy": 1250,
+	"pw_aerodynamiki": 1300,
 	"itc": 5500,  # 2026-11-28 Instytut Techniki Cieplnej PW on Nowowiejska: 6-storey front, portal, canopies, flat back wings, courtyard industrial hall with parallel skylight strips (3D Tiles)
 	"pasta": 580,
 	"msn": 900,

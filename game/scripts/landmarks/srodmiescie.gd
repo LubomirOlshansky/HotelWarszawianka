@@ -16784,3 +16784,394 @@ func _brzozowski_court(width: float) -> void:
 	kit_ledge(middle - 3.09, middle + 3.09, g + 0.26, 0.15, trim, 1.98)
 	_collide(_lrect(Rect2(middle - 3.3, -0.18, 6.6, 2.35)))
 	_flood = false
+
+
+# --- Politechnika: Mechaniki and the aviation buildings (queue 94) ------------------------------
+
+const PW_MECHANIKI_WALL := Color("#b49a7b")
+const PW_MECHANIKI_ROOF := Color("#676a70")
+const PW_MECHANIKI_ACCENT := Color("#e1d8c0")
+const PW_MECHANIKI_FRAME := Color("#675040")
+const PW_MECHANIKI_GLASS := Color("#6e7a75")
+const PW_LOTNICZY_WALL := Color("#9b9081")
+const PW_LOTNICZY_ROOF := Color("#50565d")
+const PW_LOTNICZY_ACCENT := Color("#3e647f")
+const PW_LOTNICZY_FRAME := Color("#e5e5dc")
+const PW_LOTNICZY_GLASS := Color("#778a91")
+const PW_NOWY_LOTNICZY_WALL := Color("#a29684")
+const PW_NOWY_LOTNICZY_ROOF := Color("#545962")
+const PW_NOWY_LOTNICZY_ACCENT := Color("#665c53")
+const PW_NOWY_LOTNICZY_FRAME := Color("#e1dfd5")
+const PW_NOWY_LOTNICZY_GLASS := Color("#788d94")
+const PW_AERODYNAMIKI_WALL := Color("#8e8275")
+const PW_AERODYNAMIKI_ROOF := Color("#4d535a")
+const PW_AERODYNAMIKI_ACCENT := Color("#c5bead")
+const PW_AERODYNAMIKI_FRAME := Color("#e2dfd4")
+const PW_AERODYNAMIKI_GLASS := Color("#63757f")
+
+
+## Each teaching building has a named outline on both paths. Lotniczy's outline centre falls in
+## its courtyard. The aviation buildings and museum share one LoD2 run, so cut only the old
+## aviation triangles below grade, following the party line at the south end.
+func _find_pw_mechanics_and_aviation() -> void:
+	var mechanics := _landmark("Gmach Mechaniki")
+	if mechanics.size() >= 3:
+		_add_site("pw_mechaniki", [mechanics])
+	var aviation_old := _landmark("Gmach Lotniczy")
+	var aviation_new := _landmark("Gmach Nowy Lotniczy")
+	var aerodynamics := _landmark("Gmach Aerodynamiki")
+	if aviation_old.size() >= 3:
+		_add_site("pw_lotniczy", [aviation_old, _square(_centre(aviation_old), 0.6)])
+	if aviation_new.size() >= 3:
+		_add_site("pw_nowy_lotniczy", [aviation_new])
+	if aerodynamics.size() >= 3:
+		_add_site("pw_aerodynamiki", [aerodynamics])
+	if aviation_old.size() >= 3 and aviation_new.size() >= 3 and aerodynamics.size() >= 3:
+		var cut := _pts([-1286.5, 1348.0, -1248.4, 1348.0, -1248.1, 1395.0,
+				-1267.0, 1395.5, -1265.4, 1440.1, -1212.8, 1441.2,
+				-1212.8, 1494.66, -1242.0, 1493.41, -1240.5, 1461.0,
+				-1265.0, 1461.0, -1265.0, 1466.9, -1285.0, 1466.9])
+		lod2_tops.append([cut, -4.0, Vector2(-1249.52, 1428.50)])
+
+
+## Three-storey mechanics pavilion with joined hips. Profile: public_dark.
+func _build_pw_mechaniki(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var eaves := _pts([-1108.0, 1467.4, -1107.5, 1455.3, -1101.5, 1455.5, -1101.2, 1448.0,
+			-1073.1, 1449.1, -1073.4, 1456.7, -1067.4, 1456.9, -1067.9, 1469.0])
+	_prism(eaves, _g - 0.8, _g + 16.4, PW_MECHANIKI_WALL, Color.TRANSPARENT)
+	var roof := PackedVector3Array()
+	for at: Vector2 in eaves:
+		roof.append(Vector3(at.x, _g + 16.4, at.y))
+	roof.append(Vector3(-1094.8, _g + 20.4, 1458.2))
+	roof.append(Vector3(-1080.5, _g + 20.4, 1458.8))
+	roof.append(Vector3(-1103.8, _g + 18.6, 1461.5))
+	roof.append(Vector3(-1071.5, _g + 18.6, 1463.1))
+	for face: Vector3i in [Vector3i(3, 4, 9), Vector3i(3, 9, 8), Vector3i(4, 5, 9),
+			Vector3i(5, 6, 11), Vector3i(5, 11, 9), Vector3i(6, 7, 11),
+			Vector3i(7, 0, 8), Vector3i(7, 8, 9), Vector3i(7, 9, 11),
+			Vector3i(0, 1, 10), Vector3i(1, 2, 10), Vector3i(2, 3, 8),
+			Vector3i(2, 8, 10), Vector3i(0, 10, 8)]:
+		var a := roof[face.x]
+		var b := roof[face.y]
+		var c := roof[face.z]
+		var normal := (b - a).cross(c - a).normalized()
+		_tri(a, b, c, normal if normal.y > 0.0 else -normal, PW_MECHANIKI_ROOF,
+				Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 20.4)
+	var south := _pts([-1090.65, 1467.9, -1085.47, 1468.1, -1085.5, 1470.5, -1090.7, 1470.3])
+	var north := _pts([-1090.4, 1447.7, -1083.9, 1448.0, -1083.9, 1449.6, -1090.4, 1449.3])
+	_prism(south, _g - 0.8, _g + 16.8, PW_MECHANIKI_WALL, PW_MECHANIKI_ROOF)
+	_prism(north, _g - 0.8, _g + 16.85, PW_MECHANIKI_WALL, PW_MECHANIKI_ROOF)
+	_collide(outline)
+	_pw_mechaniki_facades(eaves, north, south)
+
+
+## The avenue bar, low court return and joint with Aerodynamiki. Profile: public_dark.
+func _build_pw_lotniczy(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var bar := _pts([-1283.8, 1408.3, -1268.3, 1408.0, -1266.6, 1465.5, -1282.1, 1465.9])
+	var ridge := _pts([-1276.17, 1415.1, -1275.27, 1415.1, -1274.01, 1458.8, -1274.91, 1458.8])
+	_prism(bar, _g - 0.8, _g + 16.6, PW_LOTNICZY_WALL, Color.TRANSPARENT)
+	_slope(bar, bar, _g + 16.6, ridge, _g + 18.1, PW_LOTNICZY_ROOF)
+	_cap(ridge, _g + 18.1, PW_LOTNICZY_ROOF)
+	var return_wall := Color("#aaa091")
+	var court := _pts([-1267.5, 1443.3, -1238.7, 1442.3, -1239.3, 1458.4, -1267.04, 1459.4])
+	var court_cap := _pts([-1265.6, 1444.8, -1240.2, 1443.9, -1240.7, 1457.0, -1265.3, 1457.8])
+	_prism(court, _g - 0.8, _g + 9.4, return_wall, Color.TRANSPARENT)
+	_slope(court, court, _g + 9.4, court_cap, _g + 10.1, PW_LOTNICZY_ROOF)
+	_cap(court_cap, _g + 10.1, PW_LOTNICZY_ROOF)
+	var link := _pts([-1238.7, 1442.6, -1222.1, 1443.0, -1222.6, 1449.9, -1238.98, 1449.7])
+	_prism(link, _g - 0.8, _g + 9.1, return_wall, PW_LOTNICZY_ROOF)
+	_collide(outline)
+	_pw_lotniczy_facades(bar, court, link)
+
+
+## The higher teaching wing wraps the north wall of the hangar. Profile: public_dark.
+func _build_pw_nowy_lotniczy(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var teaching := _pts([-1285.3, 1350.5, -1252.1, 1349.6, -1251.7, 1363.2,
+			-1268.9, 1363.7, -1268.9, 1394.3, -1284.1, 1394.9])
+	var ridge := _pts([-1281.5, 1354.0, -1256.0, 1353.3, -1255.8, 1359.6,
+			-1272.8, 1360.0, -1272.6, 1390.6, -1280.4, 1390.9])
+	_prism(teaching, _g - 0.8, _g + 16.8, PW_NOWY_LOTNICZY_WALL, Color.TRANSPARENT)
+	_slope(teaching, teaching, _g + 16.8, ridge, _g + 17.8, PW_NOWY_LOTNICZY_ROOF)
+	_cap(ridge, _g + 17.8, PW_NOWY_LOTNICZY_ROOF)
+	var hangar := _pts([-1269.0, 1363.7, -1251.7, 1363.2, -1250.6, 1368.0, -1250.2, 1388.0,
+			-1250.0, 1388.0, -1249.9, 1391.1, -1251.4, 1391.1, -1251.3, 1393.8, -1269.0, 1394.3])
+	_prism(hangar, _g - 0.8, _g + 9.5, PW_NOWY_LOTNICZY_WALL.darkened(0.04), PW_NOWY_LOTNICZY_ROOF)
+	kit_front(Vector2(-1260.0, 1363.5), Vector2(-1259.1, 1394.0))
+	for u: float in [8.5, 20.7]:
+		_lbox(u, 0.0, 2.0, 6.0, _g + 9.5, _g + 11.0, Color("#68717a"), M_STONE)
+	var gateway := _pts([-1281.8, 1394.81, -1268.9, 1394.3, -1268.6, 1408.0, -1281.5, 1408.3])
+	# At grade the main opening runs into the recessed door line. The upper link spans it.
+	var soffit := _g + 4.4
+	_prism(gateway, soffit, _g + 16.0, PW_NOWY_LOTNICZY_WALL, PW_NOWY_LOTNICZY_ROOF)
+	var opening := PackedVector3Array()
+	for at: Vector2 in gateway:
+		opening.append(Vector3(at.x, soffit, at.y))
+	_quad(opening[0], opening[1], opening[2], opening[3], Vector3.DOWN, Color("#665c53"))
+	var back := PackedVector2Array([gateway[0].lerp(gateway[1], 0.45), gateway[0].lerp(gateway[1], 0.57),
+			gateway[3].lerp(gateway[2], 0.57), gateway[3].lerp(gateway[2], 0.45)])
+	_prism(back, _g - 0.8, soffit, Color("#665c53"), Color.TRANSPARENT)
+	_collide(teaching)
+	_collide(hangar)
+	_collide(back)
+	_pw_nowy_lotniczy_facades(teaching, hangar, gateway, back)
+
+
+## A wide laboratory deck against the higher teaching bar. Profile: public_dark.
+func _build_pw_aerodynamiki(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var hall := _pts([-1240.8, 1493.0, -1239.3, 1458.4, -1238.2, 1449.7,
+			-1223.1, 1449.9, -1225.5, 1493.6])
+	var roof := PackedVector3Array()
+	for at: Vector2 in hall:
+		var pitch := clampf((at.x + (at.y - 1449.9) * 0.055 + 1239.6) / 16.5, 0.0, 1.0)
+		roof.append(Vector3(at.x, _g + lerpf(12.3, 13.5, pitch), at.y))
+	for i in hall.size():
+		var j := (i + 1) % hall.size()
+		var a := hall[i]
+		var b := hall[j]
+		var out := _out(hall, a, b)
+		_quad(Vector3(a.x, _g - 0.8, a.y), Vector3(b.x, _g - 0.8, b.y),
+				roof[j], roof[i], Vector3(out.x, 0.0, out.y), PW_AERODYNAMIKI_WALL)
+	for i in range(1, roof.size() - 1):
+		var normal := (roof[i] - roof[0]).cross(roof[i + 1] - roof[0]).normalized()
+		_tri(roof[0], roof[i], roof[i + 1], normal if normal.y > 0.0 else -normal, Color("#545961"),
+				Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 13.5)
+	var bar := _pts([-1223.1, 1449.9, -1215.1, 1450.2, -1215.3, 1457.2, -1214.6, 1457.3,
+			-1216.1, 1494.0, -1225.5, 1493.6])
+	var inset := _largest(Geometry2D.offset_polygon(bar, -0.48))
+	_prism(bar, _g - 0.8, _g + 18.4, PW_AERODYNAMIKI_WALL, Color.TRANSPARENT)
+	_cap(inset, _g + 18.4, PW_AERODYNAMIKI_ROOF)
+	_cap_holes(bar, [inset], _g + 18.4, Color("#c5bead"))
+	kit_front(Vector2(-1219.1, 1451.0), Vector2(-1220.7, 1493.2))
+	for head: Vector3 in [Vector3(19.2, -0.6, 0.75), Vector3(23.0, 1.0, 1.1), Vector3(25.4, -0.5, 0.7)]:
+		_lbox(head.x, head.y, 0.95, 0.75, _g + 18.4, _g + 18.4 + head.z, Color("#97958c"))
+	_collide(outline)
+	_pw_aerodynamiki_facades(hall, bar)
+
+
+## The facade frame follows the wall edge so the trim sits on the surveyed footprint.
+func _pw_academic_front(ring: PackedVector2Array, edge: int, eave: float) -> float:
+	var a := ring[edge]
+	var b := ring[(edge + 1) % ring.size()]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	kit_night("public_dark", eave)
+	return width
+
+
+## Cream courses and tall workshop arches on the court pavilion.
+func _pw_mechaniki_facades(eaves: PackedVector2Array, north: PackedVector2Array,
+		south: PackedVector2Array) -> void:
+	var g := _g
+	var width := _pw_academic_front(eaves, 3, 16.4)
+	var centre := _local((north[0] + north[1]) * 0.5).x
+	for span: Vector2 in [Vector2(0.75, centre - 3.58), Vector2(centre + 3.58, width - 0.75)]:
+		var bays := kit_rhythm(span.x, span.y, [1.15, -0.25, 1.0, 1.1])
+		kit_casements(bays, [g + 1.7, g + 12.65], 2.45, 0.73,
+				PW_MECHANIKI_FRAME, PW_MECHANIKI_GLASS, Bars.CROSS)
+		for u: float in bays:
+			kit_tenement_window(u, g + 6.28, 3.06, 0.73, PW_MECHANIKI_FRAME,
+					PW_MECHANIKI_ACCENT, Head.ARCH, PW_MECHANIKI_GLASS, Bars.CROSS)
+		for y: float in [4.72, 5.55, 10.85, 11.62, 15.67]:
+			kit_ledge(span.x - 0.5, span.y + 0.12, g + y, 0.17, PW_MECHANIKI_ACCENT)
+		kit_shade(span.x - 0.5, span.y + 0.12, g + 15.67, 0.14, PW_MECHANIKI_WALL)
+		kit_ledge(span.x - 0.5, span.y + 0.12, g + 0.02, 1.52, PW_MECHANIKI_ACCENT.darkened(0.13))
+		kit_face(0.08)
+		kit_bands(span.x, span.y, g + 0.08, g + 1.51, 0.31, PW_MECHANIKI_WALL)
+		kit_face(0.0)
+	width = _pw_academic_front(north, 0, 16.85)
+	var middle := width * 0.5
+	var porch := kit_rhythm(0.26, width - 0.26, [1, 1.2, 1])
+	kit_casements(porch, [g + 12.65], 2.45, 0.65, PW_MECHANIKI_FRAME, PW_MECHANIKI_GLASS, Bars.CROSS)
+	for u: float in porch:
+		kit_tenement_window(u, g + 6.28, 3.06, 0.65, PW_MECHANIKI_FRAME,
+				PW_MECHANIKI_ACCENT, Head.ARCH, PW_MECHANIKI_GLASS, Bars.CROSS)
+	kit_flood(FLOOD_CREAM)
+	kit_gateway(middle, g + 0.12, 3.22, 1.25, PW_MECHANIKI_ACCENT)
+	kit_pediment(middle, 1.83, g + 4.75, 0.72, PW_MECHANIKI_ACCENT, PW_MECHANIKI_ROOF, 0.18)
+	for u: float in [middle - 1.85, middle + 1.85]:
+		kit_lesenes(u, u, g + 0.07, g + 4.75, 1, PW_MECHANIKI_ACCENT, 0.31)
+	_flood = false
+	kit_lobby(middle - 0.93, middle + 0.93, 2.93, Color("#815c40"), true)
+	kit_ledge(0.12, width - 0.12, g + 5.55, 0.17, PW_MECHANIKI_ACCENT)
+	kit_ledge(0.12, width - 0.12, g + 15.67, 0.22, PW_MECHANIKI_ACCENT)
+
+	width = _pw_academic_front(eaves, 7, 16.4)
+	centre = _local((south[0] + south[1]) * 0.5).x
+	var court := kit_rhythm(1.6, width - 1.6, [1, 1, 1, 1, 1.45, 1, 1, 1, 1])
+	for i in court.size():
+		if i != 4:
+			kit_casements([court[i]], [g + 1.84, g + 6.19, g + 11.12], 2.62, 0.79,
+					PW_MECHANIKI_FRAME, PW_MECHANIKI_GLASS, Bars.CROSS)
+	for span: Vector2 in [Vector2(0.28, centre - 2.76), Vector2(centre + 2.76, width - 0.28)]:
+		for y: float in [0.08, 5.0, 9.65, 15.74]:
+			kit_ledge(span.x, span.y, g + y, 0.22, PW_MECHANIKI_ACCENT)
+	width = _pw_academic_front(south, 2, 16.8)
+	kit_casements(kit_rhythm(0.3, width - 0.3, [1.2]), [g + 1.77, g + 6.19, g + 11.12],
+			2.62, 1.05, PW_MECHANIKI_FRAME, PW_MECHANIKI_GLASS, Bars.CROSS)
+	for y: float in [0.08, 5.0, 9.65, 15.74]:
+		kit_ledge(0.16, width - 0.16, g + y, 0.22, PW_MECHANIKI_ACCENT)
+	for edge: int in [0, 6]:
+		width = _pw_academic_front(eaves, edge, 16.4)
+		var bays := kit_rhythm(0.55, width - 0.55, [1, -0.45, 1, 1])
+		kit_casements(bays, [g + 1.8, g + 6.2, g + 11.1], 2.56, 0.76,
+				PW_MECHANIKI_FRAME, PW_MECHANIKI_GLASS, Bars.MULLION)
+		for y: float in [0.08, 5.0, 9.65, 15.74]:
+			kit_ledge(0.16, width - 0.16, g + y, 0.2, PW_MECHANIKI_ACCENT)
+	for edge: int in [1, 2, 4, 5]:
+		width = _pw_academic_front(eaves, edge, 16.4)
+		kit_panes(_spread(0.8, width - 0.8, 2), [g + 1.8, g + 6.2, g + 11.1], 1.18, 2.56,
+				PW_MECHANIKI_GLASS)
+	kit_front(Vector2(-1103.0, 1462.2), Vector2(-1072.0, 1463.4))
+	for stack: Vector3 in [Vector3(1.1, 0.5, 17.85), Vector3(3.0, -0.3, 18.4),
+			Vector3(9.3, -2.8, 19.56), Vector3(15.0, -2.2, 19.42),
+			Vector3(19.1, 0.55, 18.24), Vector3(28.4, -0.3, 18.3)]:
+		kit_chimney(stack.x, stack.y, g + stack.z - 0.45, 1.18, PW_MECHANIKI_ACCENT.darkened(0.13), 0.72)
+
+
+## The five tall glazed fields sit between ordinary punched bays and above the blue entrance.
+func _pw_lotniczy_facades(bar: PackedVector2Array, court: PackedVector2Array,
+		link: PackedVector2Array) -> void:
+	var g := _g
+	var width := _pw_academic_front(bar, 3, 16.6)
+	var axes := kit_rhythm(0.45, width - 0.78, [1, 1, 1, 1, 1, 1, 1,
+			1.2, 1.2, 1.2, 1.2, 1.2, 1, 1, 1, -1.4])
+	var entrance := axes[9]
+	for i in axes.size():
+		var u := axes[i]
+		kit_casement(u, g + 13.42, 2.03, 0.99, PW_LOTNICZY_FRAME, PW_LOTNICZY_GLASS, Bars.CROSS)
+		if i in [7, 8, 9, 10, 11]:
+			kit_curtain(u - 1.54, u + 1.54, g + 5.45, g + 12.66, 1.03, 2.42,
+					PW_LOTNICZY_GLASS, PW_LOTNICZY_FRAME.darkened(0.20), PW_LOTNICZY_FRAME)
+			for y: float in [7.06, 9.46, 11.86]:
+				kit_ledge(u - 1.54, u + 1.54, g + y, 0.075, PW_LOTNICZY_FRAME, 0.13)
+			kit_ledge(u - 1.58, u + 1.58, g + 12.68, 0.14, PW_LOTNICZY_FRAME.darkened(0.21))
+		else:
+			kit_casements([u], [g + 6.1, g + 9.72], 2.12, 0.99, PW_LOTNICZY_FRAME,
+					PW_LOTNICZY_GLASS, Bars.CROSS)
+		if i != 9:
+			kit_casement(u, g + 1.9, 2.48, 1.07, PW_LOTNICZY_FRAME, PW_LOTNICZY_GLASS, Bars.CROSS)
+			kit_casement(u, g + 0.34, 1.14, 0.99, PW_LOTNICZY_FRAME, PW_LOTNICZY_GLASS,
+					Bars.MULLION, false)
+	kit_ledge(0.15, width - 0.15, g + 16.17, 0.29, PW_LOTNICZY_FRAME.darkened(0.21), 0.22)
+	kit_shade(0.2, width - 0.2, g + 16.16, 0.24, PW_LOTNICZY_WALL)
+	kit_canopy(entrance, g + 5.0, 6.5, 0.88, PW_LOTNICZY_ACCENT, PW_LOTNICZY_WALL)
+	kit_ledge(entrance - 6.5, entrance + 6.5, g + 5.19, 0.43, PW_LOTNICZY_ACCENT, 0.23)
+	kit_gateway(entrance, g + 0.06, 3.86, 1.24, PW_LOTNICZY_WALL.darkened(0.26), false)
+	kit_lobby(entrance - 1.03, entrance + 1.03, 3.6, Color("#8a6341"), true)
+	kit_face(0.24)
+	kit_letters("PRACOWNIE LOTU", entrance, g + 5.23, 0.28, PW_LOTNICZY_FRAME)
+
+	width = _pw_academic_front(bar, 2, 16.6)
+	kit_casements(kit_rhythm(0.3, width - 0.3, [-1, 1, 1, 1, -0.6]),
+			[g + 1.9, g + 6.1, g + 9.72, g + 13.42], 2.12, 0.86, PW_LOTNICZY_FRAME, PW_LOTNICZY_GLASS, Bars.CROSS)
+	kit_ledge(0.18, width - 0.18, g + 16.17, 0.29, PW_LOTNICZY_FRAME.darkened(0.21), 0.22)
+	width = _pw_academic_front(bar, 1, 16.6)
+	kit_panes(_spread(1.0, 33.3, 8), [g + 1.9, g + 6.1, g + 9.72, g + 13.42], 1.52, 2.12, PW_LOTNICZY_GLASS)
+	kit_panes(_spread(36.7, 50.5, 4), [g + 11.07, g + 13.97], 1.52, 1.5, PW_LOTNICZY_GLASS)
+	kit_panes([width - 2.4], [g + 1.9, g + 6.1, g + 9.72, g + 13.42], 1.52, 2.12, PW_LOTNICZY_GLASS)
+	for edge: int in [0, 2]:
+		width = _pw_academic_front(court, edge, 9.4)
+		kit_panes(_spread(0.7, width - 0.7, 7), [g + 1.28, g + 5.12], 1.66, 2.68, PW_LOTNICZY_GLASS)
+		kit_ledge(0.2, width - 0.2, g + 8.95, 0.17, PW_LOTNICZY_WALL.lightened(0.18))
+	width = _pw_academic_front(link, 2, 9.1)
+	kit_panes(_spread(1.6, width - 1.0, 3), [g + 1.45, g + 5.32], 1.66, 2.45, PW_LOTNICZY_GLASS)
+	kit_ledge(0.3, width - 0.3, g + 8.63, 0.18, PW_LOTNICZY_WALL.lightened(0.18))
+
+
+## Tall transomed sashes face the avenue. The lobby sits inside the shared gateway.
+func _pw_nowy_lotniczy_facades(teaching: PackedVector2Array, hangar: PackedVector2Array,
+		gateway: PackedVector2Array, back: PackedVector2Array) -> void:
+	var g := _g
+	var width := _pw_academic_front(teaching, 5, 16.8)
+	var bays := kit_rhythm(0.6, width - 0.7, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.15, 1.15, -0.7])
+	kit_casements(bays, [g + 5.3, g + 9.15, g + 13.02], 2.12, 0.92,
+			PW_NOWY_LOTNICZY_FRAME, PW_NOWY_LOTNICZY_GLASS, Bars.CROSS)
+	kit_casements(bays, [g + 0.64], 3.64, 0.84, PW_NOWY_LOTNICZY_FRAME,
+			PW_NOWY_LOTNICZY_GLASS, Bars.CROSS, true)
+	kit_ledge(0.18, width - 0.18, g + 0.04, 0.41, PW_NOWY_LOTNICZY_ACCENT)
+	kit_ledge(0.18, width - 0.18, g + 16.41, 0.23, PW_NOWY_LOTNICZY_FRAME.darkened(0.24), 0.22)
+	kit_shade(0.18, width - 0.18, g + 16.4, 0.26, PW_NOWY_LOTNICZY_WALL)
+	width = _pw_academic_front(teaching, 0, 16.8)
+	var north := kit_rhythm(0.65, width - 0.65, [-0.8, 1, 1, 1, 1, -0.8])
+	kit_casements(north, [g + 0.9, g + 5.3, g + 9.15, g + 13.02], 2.36, 1.1,
+			PW_NOWY_LOTNICZY_FRAME, PW_NOWY_LOTNICZY_GLASS, Bars.MULLION)
+	kit_ledge(0.18, width - 0.18, g + 16.41, 0.23, PW_NOWY_LOTNICZY_FRAME.darkened(0.24))
+	width = _pw_academic_front(teaching, 3, 16.8)
+	kit_panes(_spread(1.1, width - 0.9, 8), [g + 11.5, g + 14.0], 1.54, 1.73, PW_NOWY_LOTNICZY_GLASS)
+	width = _pw_academic_front(teaching, 1, 16.8)
+	kit_panes(_spread(0.7, width - 0.7, 3), [g + 1.4, g + 5.55, g + 9.35, g + 13.2],
+			1.34, 1.99, PW_NOWY_LOTNICZY_GLASS)
+	width = _pw_academic_front(hangar, 2, 9.5)
+	kit_panes(_spread(0.65, width - 0.65, 4), [g + 2.2, g + 5.82], 1.95, 2.45, PW_NOWY_LOTNICZY_GLASS)
+	width = _pw_academic_front(hangar, 7, 9.5)
+	kit_panes(_spread(0.65, width - 0.65, 4), [g + 1.55, g + 5.52], 1.64, 2.41, PW_NOWY_LOTNICZY_GLASS)
+
+	width = _pw_academic_front(gateway, 3, 16.0)
+	kit_casements(kit_rhythm(0.38, width - 0.38, [-0.5, 1.1, -0.65]), [g + 7.1, g + 11.35],
+			2.75, 1.08, PW_NOWY_LOTNICZY_FRAME, PW_NOWY_LOTNICZY_GLASS, Bars.CROSS)
+	kit_ledge(0.18, width - 0.18, g + 15.6, 0.22, PW_NOWY_LOTNICZY_FRAME.darkened(0.24))
+	kit_shade(0.15, width - 0.15, g + 4.79, 0.31, PW_NOWY_LOTNICZY_ACCENT)
+	width = kit_front_out(back[0], back[3], Vector2.LEFT)
+	kit_night("public_dark", 4.4)
+	var middle := width * 0.5
+	kit_gateway(middle, g + 0.075, 3.51, 2.06, PW_NOWY_LOTNICZY_ACCENT.lightened(0.18), false)
+	kit_lobby(middle - 1.85, middle + 1.85, 3.12, Color("#8f6846"), true)
+	for u: float in [middle - 0.64, middle + 0.64]:
+		kit_face(0.13)
+		kit_lesenes(u, u, g + 0.14, g + 3.22, 1, PW_NOWY_LOTNICZY_FRAME.darkened(0.22), 0.075)
+
+
+## The garden wall marks the tall teaching bar, with long laboratory sashes on the hall.
+func _pw_aerodynamiki_facades(hall: PackedVector2Array, bar: PackedVector2Array) -> void:
+	var g := _g
+	var width := _pw_academic_front(hall, 0, 12.3)
+	var labs := kit_rhythm(0.45, width - 0.47, [1, 1, 1, -0.55, 1, 1, 1, 1])
+	kit_night("industrial", 12.3)
+	kit_casements(labs, [g + 3.35], 5.8, 1.17, PW_AERODYNAMIKI_FRAME,
+			PW_AERODYNAMIKI_GLASS, Bars.CROSS)
+	kit_panes(labs, [g + 1.13], 1.66, 1.13, PW_AERODYNAMIKI_GLASS)
+	kit_ledge(0.2, width - 0.2, g + 2.68, 0.28, PW_AERODYNAMIKI_ACCENT.darkened(0.24))
+	kit_ledge(0.22, width - 0.22, g + 10.36, 0.19, PW_AERODYNAMIKI_ACCENT)
+	kit_shade(0.22, width - 0.22, g + 10.34, 0.2, PW_AERODYNAMIKI_WALL)
+	width = _pw_academic_front(hall, 4, 12.3)
+	for u: float in kit_rhythm(0.32, 10.0, [1.3, 1.3, 1.3, -0.65]):
+		kit_tenement_window(u, g + 4.5, 3.28, 0.63, PW_AERODYNAMIKI_FRAME,
+				PW_AERODYNAMIKI_ACCENT, Head.LINTEL, PW_AERODYNAMIKI_GLASS, Bars.MULLION)
+	kit_ledge(0.22, 10.0, g + 2.68, 0.28, PW_AERODYNAMIKI_ACCENT.darkened(0.24))
+	width = _pw_academic_front(hall, 1, 12.55)
+	kit_pier_windows(width - 0.18, [g + 4.6], 3.85, PW_AERODYNAMIKI_GLASS, 1.30, 0.94)
+	width = _pw_academic_front(hall, 2, 13.5)
+	kit_panes(_spread(0.7, width - 0.7, 4), [g + 10.1], 1.37, 2.03, PW_AERODYNAMIKI_GLASS)
+
+	width = _pw_academic_front(bar, 3, 18.4)
+	var garden := kit_rhythm(0.45, width - 0.35, [1, 1, 1, -0.7, 1, 1, 1, 1, 1, 1])
+	var door := garden[4]
+	kit_casements(garden, [g + 1.29, g + 5.26, g + 9.24, g + 13.12], 2.47, 0.86,
+			PW_AERODYNAMIKI_FRAME, PW_AERODYNAMIKI_GLASS, Bars.MULLION, true, Color.TRANSPARENT,
+			[Vector2i(4, 0)])
+	kit_ledge(0.2, door - 1.42, g + 0.04, 0.66, PW_AERODYNAMIKI_ACCENT.darkened(0.24))
+	kit_ledge(door + 1.42, width - 0.2, g + 0.04, 0.66, PW_AERODYNAMIKI_ACCENT.darkened(0.24))
+	kit_ledge(0.2, width - 0.2, g + 16.69, 0.18, PW_AERODYNAMIKI_ACCENT)
+	kit_shade(0.2, width - 0.2, g + 16.68, 0.23, PW_AERODYNAMIKI_WALL)
+	kit_gateway(door, g + 0.07, 3.23, 0.91, PW_AERODYNAMIKI_ACCENT, false)
+	kit_lobby(door - 0.76, door + 0.76, 2.91, Color("#926a49"), true)
+	width = _pw_academic_front(bar, 1, 18.4)
+	kit_casements(kit_rhythm(0.21, width - 0.21, [1, -0.6, 1]), [g + 1.29, g + 5.26, g + 9.24, g + 13.12],
+			2.47, 0.79, PW_AERODYNAMIKI_FRAME, PW_AERODYNAMIKI_GLASS, Bars.MULLION)
+	width = _pw_academic_front(bar, 0, 18.4)
+	kit_panes(_spread(0.7, width - 0.7, 2), [g + 5.3, g + 9.2, g + 13.1], 1.4, 2.08, PW_AERODYNAMIKI_GLASS)
+	width = _pw_academic_front(bar, 4, 18.4)
+	kit_panes(kit_rhythm(0.38, width - 0.38, [1, -0.6, 1]), [g + 13.05], 1.36, 2.34, PW_AERODYNAMIKI_GLASS)
+	width = _pw_academic_front(bar, 5, 18.4)
+	kit_panes(_spread(0.9, width - 0.9, 9), [g + 14.05], 1.34, 2.15, PW_AERODYNAMIKI_GLASS)

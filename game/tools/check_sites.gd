@@ -66,6 +66,10 @@ const BUDGET := {
 		"pw_elektrotechniki": 2400,
 		"pw_fizyki": 2800,
 		"nowa_kreslarnia": 2550,
+		"pw_mechaniki": 1550,
+		"pw_lotniczy": 1625,
+		"pw_nowy_lotniczy": 1250,
+		"pw_aerodynamiki": 1300,
 		"przezdziecki": 1500,
 		"bibl_krasinskich": 1200,
 		"bbn": 600,
@@ -303,6 +307,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or name == "Ministerstwo Funduszy i Polityki Regionalnej" \
 				or name in ["Zachęta", "Pałac Prezydencki", "DOSIR \"Prawy Brzeg\"", "Budynek A", "Torwar II"] \
 				or name in ["Gmach Architektury", "Gmach Inżynierii Środowiska"] or architecture_garden \
+				or name in ["Gmach Mechaniki", "Gmach Lotniczy", "Gmach Nowy Lotniczy", "Gmach Aerodynamiki"] \
 				or name in ["Narodowe Centrum Sportu", "Warszawa Wschodnia (podmiejski)"] \
 				or name in ["Rezydencja Symfonia", "Symfonia", "Stacja Dializ"] \
 				or name in ["Biuro Bezpieczeństwa Narodowego", "Polskie Towarzystwo Higieniczne"] \
@@ -322,7 +327,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (name == "Kościół Świętej Trójcy" and Rect2(-880, -535, 50, 55).has_point(c))
 		var want_keep: bool = (name == "Krzyż Papieski") or (str(bld.get("kind", "")) == "garage" and Rect2(80, 260, 40, 25).has_point(c)) \
 				or name in ["Pałac Potockich", "Teatr Narodowy", "Szpitalny Oddział Ratunkowy", "Przychodnia przyszpitalna"] \
-				or name in ["Gmach Mechaniki", "Budynek Starej Kotłowni"] \
+				or name in ["Budynek Starej Kotłowni", "Muzeum Politechniki Warszawskiej"] \
 				or c.distance_to(Vector2(986.0, 135.89)) < 0.25 \
 				or c.distance_to(Vector2(983.32, 118.45)) < 0.25 \
 				or c.distance_to(Vector2(904.60, 94.64)) < 0.25 \
@@ -358,7 +363,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for at: Vector2 in [Vector2(-744.11, 1322.06), Vector2(-1099.92, 1479.48)]:
 		if not marks.replaces(at):
 			problems.append("Politechnika: the LoD2 run at %s would stay" % at)
-	for at: Vector2 in [Vector2(-1087.26, 1459.41), Vector2(-1050.97, 1481.87), Vector2(-749.69, 1380.60)]:
+	for at: Vector2 in [Vector2(-1050.97, 1481.87), Vector2(-749.69, 1380.60)]:
 		if marks.replaces(at):
 			problems.append("Politechnika: the neighbouring LoD2 run at %s would be dropped" % at)
 	# Row 79: the named shells, their attached parts, and the LoD2 bounds centres on both paths.
@@ -382,6 +387,34 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("Row 79: the campus neighbour at %s would be dropped" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_b11", "blk_23486005"]):
 		problems.append("Row 79: the replaced Elektrotechniki front or Fizyki street block is still a site")
+	var row94_centres := {
+		Vector2(-1087.26, 1459.41): "pw_mechaniki",
+		Vector2(-1251.05, 1439.96): "pw_lotniczy",
+		Vector2(-1261.70, 1382.19): "pw_nowy_lotniczy",
+		Vector2(-1225.46, 1473.76): "pw_aerodynamiki",
+	}
+	for at: Vector2 in row94_centres:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != row94_centres[at]:
+			problems.append("row 94: outline or independent LoD2 run not claimed at %s" % at)
+	var shared := Vector2(-1249.52, 1428.50)
+	var museum := Vector2(-1223.39, 1503.12)
+	var shed := Vector2(-1252.35, 1468.72)
+	if marks.replaces(shared) or marks.replaces(museum) or marks.replaces(shed):
+		problems.append("row 94: whole shared run, museum or shed claimed")
+	var aviation_cut := false
+	for cut: Array in marks.lod2_tops:
+		if cut[2] != shared:
+			continue
+		var ring: PackedVector2Array = cut[0]
+		aviation_cut = float(cut[1]) < 0.0
+		for at: Vector2 in [Vector2(-1275, 1361), Vector2(-1275, 1436), Vector2(-1228, 1476)]:
+			if not Geometry2D.is_point_in_polygon(at, ring):
+				problems.append("row 94: visible aviation roof remains in the source mesh at %s" % at)
+		for at: Vector2 in [museum, shed, Vector2(-1227.22, 1425.15)]:
+			if Geometry2D.is_point_in_polygon(at, ring):
+				problems.append("row 94: clipping reaches a campus neighbour at %s" % at)
+	if not aviation_cut:
+		problems.append("row 94: missing below-grade aviation cut")
 	# LoD2 uses each run's bounds centre, including the one across the hospital's curved street wall.
 	for at: Vector2 in [Vector2(803.17, -1771.39), Vector2(347.58, -1947.60)]:
 		if not marks.replaces(at):
@@ -1531,7 +1564,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 				"bialy_palacyk", "rezydencja_orlowicza":
 			marks.build(rec, Rect2(), key)
 		"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki", "boduen", "rostkowski", "krongold", "urzad_telekom", "cst", "pasaz_saski", "saski_park", "grzybowska_park", "min_nauki", "kiersnowska", "pw_elektroniki", "itb", "stolowka_pw", \
-				"pw_elektrotechniki", "pw_fizyki", "nowa_kreslarnia":
+				"pw_elektrotechniki", "pw_fizyki", "nowa_kreslarnia", \
+				"pw_mechaniki", "pw_lotniczy", "pw_nowy_lotniczy", "pw_aerodynamiki":
 			marks.build(rec, Rect2(), key)
 		"przezdziecki", "bibl_krasinskich", "bbn", "pth_higieniczne", "solec_residence", "gfk_polonia", "pod_gryfami", "indigo", "brzozowski":
 			marks.build(rec, Rect2(), key)

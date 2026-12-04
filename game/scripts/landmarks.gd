@@ -1115,6 +1115,18 @@ const INFO := {
 	"nowa_kreslarnia": ["Nowa Kreślarnia",
 			"Dawne kreślarnie z okrągłą klatką schodową i nowszym skrzydłem.",
 			"Former drawing school with a round stair and a newer wing."],
+	"pw_mechaniki": ["Gmach Mechaniki",
+			"Gmach dawnych warsztatów z łukowymi oknami i wysokim dachem.",
+			"Former mechanics workshops with arched windows and a tall hipped roof."],
+	"pw_lotniczy": ["Gmach Lotniczy",
+			"Pięć wysokich pól okien nad wejściem od alei Niepodległości.",
+			"Five tall glazed bays above the entrance on Aleja Niepodległości."],
+	"pw_nowy_lotniczy": ["Gmach Nowy Lotniczy",
+			"Skrzydło dydaktyczne połączone z halą, z bramą od alei Niepodległości.",
+			"Teaching wing and hangar with a gateway off Aleja Niepodległości."],
+	"pw_aerodynamiki": ["Gmach Aerodynamiki",
+			"Hala laboratoryjna z wysokimi oknami i skrzydłem od strony ogrodu.",
+			"An aerodynamics lab hall with tall windows and a garden-side wing."],
 	"itc": ["Instytut Techniki Cieplnej PW",
 			"Socrealistyczny gmach z lat 50. przy Nowowiejskiej z portalem.",
 			"1950s socialist-realist institute on Nowowiejska with a stone portal."],
@@ -1825,6 +1837,7 @@ func _find_sites() -> void:
 	_find_archiwum_agad()
 	_find_gmach_chemii()
 	_find_pw_campus()
+	_find_pw_mechanics_and_aviation()
 	_find_itc()
 	_find_zygmunt()
 	_find_gaulle()
@@ -2766,6 +2779,14 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_pw_fizyki(s)
 			"nowa_kreslarnia":
 				_build_nowa_kreslarnia(s)
+			"pw_mechaniki":
+				_build_pw_mechaniki(s)
+			"pw_lotniczy":
+				_build_pw_lotniczy(s)
+			"pw_nowy_lotniczy":
+				_build_pw_nowy_lotniczy(s)
+			"pw_aerodynamiki":
+				_build_pw_aerodynamiki(s)
 			"itc":
 				_build_itc(s)
 			"pw_elektroniki":
