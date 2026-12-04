@@ -82,7 +82,7 @@ SECTOR_LISTS = {
 }
 # Flat point lists: values per thing.
 SECTOR_POINTS = {"trees": 4, "lamps": 2, "signals": 3, "parked": 4, "benches": 3, "bins": 3,
-                 "bikes": 3, "columns": 3, "shelters": 3}
+                 "bikes": 3, "columns": 3, "shelters": 3, "tree_pits": 3}
 # Small whole-map lists every sector's builder reads as they are.
 SECTOR_WHOLE = ["lod2_cuts", "lod2_open"]
 # Keys only the sectors need (the rest of centrum.json goes to the index). The rails stay in the
@@ -90,7 +90,7 @@ SECTOR_WHOLE = ["lod2_cuts", "lod2_open"]
 SECTOR_ONLY = {"buildings", "markings", "carriage", "symbols", "sand", "sandbars", "surfaces",
                "steps", "lines", "walls", "garage_doors", "lamps", "benches", "bins",
                "bikes", "shelters", "trees", "trees3d_crown", "tram_xings", "asphalt_fills", "tram_noses",
-               "citywalls", "lots"}
+               "citywalls", "lots", "tree_pits"}
 
 # Where landmarks.gd looks for the building parts its sites are made of (it reads every
 # building whose centre lies inside one of these): the outlines it finds by name and the
@@ -505,11 +505,19 @@ def reach(bounds, map_dir):
     return [x0, z0, x1, z1]
 
 
-def apply_lot_edits(data, lots):
+def lot_records(document):
+    """Read the geometry from a current lot bake or an older bare array of lots."""
+    return document["lots"] if isinstance(document, dict) else document
+
+
+def apply_lot_edits(data, document):
     """Apply the lot bake's source-row edits before filing point things or baking their AO."""
+    lots = lot_records(document)
     car_drops = {i for lot in lots for i in lot.get("c", [])}
     car_moves = {i: [x, z, yaw] for lot in lots for i, x, z, yaw in lot.get("cm", [])}
-    tree_edits = {edit[0]: edit[1:] for lot in lots for edit in lot.get("t", [])}
+    edits = document.get("tree_edits", []) if isinstance(document, dict) else (
+        edit for lot in lots for edit in lot.get("t", []))
+    tree_edits = {edit[0]: edit[1:] for edit in edits}
     if car_drops or car_moves:
         cars = data["parked"]
         data["parked"] = [v for i in range(0, len(cars), 4) if i // 4 not in car_drops
@@ -529,10 +537,12 @@ def main(map_dir):
     with open(os.path.join(map_dir, "centrum.json"), encoding="utf-8") as fh:
         data = json.load(fh)
     with open(os.path.join(map_dir, "lots.json"), encoding="utf-8") as fh:
-        data["lots"] = json.load(fh)
+        lot_bake = json.load(fh)
+    data["lots"] = lot_records(lot_bake)
+    data["tree_pits"] = [value for pit in lot_bake.get("tree_pits", []) for value in pit] if isinstance(lot_bake, dict) else []
     # centrum.json is the unchanged source. File the corrected trunks and cars in
     # the sector at their final position, keeping each crown beside its trunk.
-    apply_lot_edits(data, data["lots"])
+    apply_lot_edits(data, lot_bake)
     shape = map_shape.of(data)
     grid = Grid(reach(data["bounds"], map_dir), shape.grow(GROUND_CELL) if shape.outside else None)
     keys = grid.keys()

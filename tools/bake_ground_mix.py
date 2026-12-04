@@ -16,6 +16,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bake_osm import point_in_poly, project, ring_area, stitch
+from bake_sectors import lot_records
 
 ROOT = Path(__file__).resolve().parents[1]
 OSM = ROOT / "data/work/demo/osm_demo.json"
@@ -257,7 +258,8 @@ def main():
     grid = Grid(math.ceil(ao.width * ao.px / PX), math.ceil(ao.height * ao.px / PX), ao.x0, ao.z0, PX)
     green, asphalt = bytearray(grid.size), bytearray(grid.size)
     geometry = MAP / "lots.json"
-    drawn_lots = {lot.get("id") for lot in json.loads(geometry.read_bytes())} if geometry.exists() else set()
+    lots_geometry = lot_records(json.loads(geometry.read_bytes())) if geometry.exists() else []
+    drawn_lots = {lot.get("id") for lot in lots_geometry}
     lots = []
     for priority, ident, rings, area, parts in sorted(osm_surfaces(args.osm), key=lambda polygon: polygon[0]):
         g, a = CLASSES[priority]

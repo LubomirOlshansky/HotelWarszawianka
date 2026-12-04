@@ -280,6 +280,7 @@ trafficsounds        quick
 trains               quick
 tramfleet            quick
 tramstops            quick
+treepaths            smoke
 trees                quick
 trendjob             quick
 trzy-mosty           local     slow

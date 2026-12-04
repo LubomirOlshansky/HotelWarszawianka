@@ -15,6 +15,7 @@ from bake_lots import (BAY_DEPTH, CANDIDATES, GRID_CLEARANCE, MAP, MIN_RUN, OUTP
                        grow, indexed, local, lot_neighbours, lot_shapes, lot_surface, nearby,
                        parked_cars, polygon_hits, read, read_obstacles, row_paint, row_start,
                        select, trunk_index)
+from bake_sectors import lot_records
 
 MIN_ALIGNMENT = 0.90
 
@@ -84,9 +85,10 @@ def check_grids(lots, lot_index, all_bays, original_axes):
                     break
 
 
-def check_rules(lots, city, obstacles, min_run=MIN_RUN, original_axes=None):
+def check_rules(bake, city, obstacles, min_run=MIN_RUN, original_axes=None):
+    lots = lot_records(bake)
     corrected = dict(city)
-    apply_lot_edits(corrected, lots)
+    apply_lot_edits(corrected, bake)
     trunks = trunk_index(corrected)
     lot_index = lot_shapes(lots)
     failures = []
@@ -139,7 +141,7 @@ def selftest():
     assert not check_rules([lot], {}, LotObstacles({"lines": [removed]}, [], []))[0]
     blocked_bay = LotObstacles({"lines": [dict(near_fence, p=[15, 4, 15, 11])]}, [], [])
     split, _, _ = apply_rules([lot], {"parked": []}, blocked_bay)
-    assert split[0]["r"] == [[1, 1, 5], [1, 7, 11]]
+    assert split["lots"][0]["r"] == [[1, 1, 5], [1, 7, 11]]
     walk = {"p": [4, 3, 4, 6], "w": 2.2, "k": "foot"}
     assert "path" in check_rules([lot], {}, LotObstacles({"paths": [walk]}, [], []))[0][0]
     bld = [3, 7, 4, 7, 4, 8, 3, 8]  # A building entirely within the bay.
@@ -165,10 +167,10 @@ def selftest():
             "islands": [{"p": [14, 7, 16, 7, 16, 9, 14, 9]}]}
     obstacles = LotObstacles(city, [], [])
     assert sum("more than 2 m" in f for f in check_rules([lot], city, obstacles)[0]) == 2
-    lots, _, trees = apply_rules([dict(lot, s="gravel")], city, obstacles)
-    assert trees == {"moved": 1, "dropped": 1}
-    assert not lots[0]["r"]
-    failures, corrected = check_rules(lots, city, obstacles)
+    bake, _, trees = apply_rules([dict(lot, s="gravel")], city, obstacles)
+    assert trees["lot"] == {"moved": 1, "dropped": 1}
+    assert not bake["lots"][0]["r"]
+    failures, corrected = check_rules(bake, city, obstacles)
     assert not failures
     assert corrected["trees3d"] == [10, 1.2, *unmoved[2:], *neighbour, *on_island]
     assert corrected["trees3d_crown"] == [75, 85, 90]
@@ -177,9 +179,9 @@ def selftest():
 
     city = {"trees3d": unmoved + [1.6, 7.5, 12, 3, 4, 0],
             "parked": [10, 1.2, 0, 0, 2.35, 7.5, 0, 0]}
-    lots, _, trees = apply_rules([lot], city, empty)
-    assert trees == {"dropped": 1}  # The car at the nearest inset prevents the move.
-    assert lots[0]["c"] == [1]  # The other car overlaps the trunk already at the edge.
+    bake, _, trees = apply_rules([lot], city, empty)
+    assert trees["lot"] == {"dropped": 1}  # The car at the nearest inset prevents the move.
+    assert bake["lots"][0]["c"] == [1]  # The other car overlaps the trunk already at the edge.
 
     large = dict(lot, p=[0, -1, 40, -1, 40, 24, 0, 24])
     small = with_runs(dict(lot, p=[30, 6, 59, 6, 59, 40, 30, 40],
@@ -190,6 +192,7 @@ def selftest():
     assert any("grid crosses" in f for f in check_rules([crossed, parallel], {}, empty)[0])
     clean, _, _ = apply_rules([large, small], {"parked": []}, empty)
     assert not check_rules(clean, {}, empty, original_axes=[large["u"], small["u"]])[0]
+    clean = clean["lots"]
     assert clean[1]["u"] == large["u"] and clean[1]["r"]
     nearby_lot = with_runs(dict(small, p=[40.75, 6, 62, 6, 62, 40, 40.75, 40],
                                 o=[52.75, 6]), [[1, 1, 5]])
@@ -198,8 +201,9 @@ def selftest():
     close = dict(nearby_lot, o=[52.15, 6])
     assert any("too close to lot" in f for f in check_rules([large, close], {}, empty)[0])
     moved, _, _ = apply_rules([large, nearby_lot], {"parked": [43.8, 14.75, 1.57, 2]}, empty)
-    assert moved[1]["u"] == large["u"] and moved[1]["cm"][0][0] == 0
     failures, corrected = check_rules(moved, {"parked": [43.8, 14.75, 1.57, 2]}, empty)
+    moved = moved["lots"]
+    assert moved[1]["u"] == large["u"] and moved[1]["cm"][0][0] == 0
     assert not failures and corrected["parked"] == moved[1]["cm"][0][1:] + [2]
 
 
@@ -214,16 +218,17 @@ def check(raw, min_run):
     eligible, skips = select(candidates, city)
     obstacles = read_obstacles(city)
     expected, bays, trees = apply_rules(eligible, city, obstacles, min_run)
-    lots = read(OUTPUT)
+    bake = read(OUTPUT)
+    lots = lot_records(bake)
     if not lots:
         return ["no eligible surface parking lots"]
     if any(not {"id", "s", "r", "m"}.issubset(lot) for lot in lots):
         return ["lots.json needs the surface, run and paint fields from tools/bake_lots.py"]
     axes = {lot["id"]: lot["u"] for lot in eligible}
-    failures, corrected = check_rules(lots, city, obstacles, min_run,
+    failures, corrected = check_rules(bake, city, obstacles, min_run,
                                       [axes.get(lot["id"], lot["u"]) for lot in lots])
-    if lots != expected:
-        return failures + [f"lots.json differs from the bake ({len(lots)} entries, expected {len(expected)})"]
+    if bake != expected:
+        return failures + [f"lots.json differs from the bake ({len(lots)} lots, expected {len(expected['lots'])})"]
 
     cars = parked_cars(corrected)
     aligned = total = 0
@@ -248,7 +253,7 @@ def check(raw, min_run):
           f"{bays['short runs']} short runs dropped ({bays['short bays']} bays)")
     print("check_lots grids: "
           f"{bays['aligned lots']} lots realigned with {sum(len(lot.get('cm', [])) for lot in lots)} cars moved, "
-          f"{trees['moved']} trees moved and {trees['dropped']} dropped")
+          f"{trees['lot']['moved']} lot trees moved and {trees['lot']['dropped']} dropped")
     print(f"check_lots skipped: {describe_skips(skips)}")
     return failures
 

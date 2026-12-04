@@ -1,14 +1,16 @@
-"""Bake surface parking, whole painted bays and local tree/car edits from staged OSM.
+"""Bake surface parking, whole painted bays and tree/car edits from staged OSM.
 
 Usage: python3 -I tools/bake_lots.py [--min-run N] [osm_demo.json]
 Writes game/map/lots.json and the raw-derived tools/lot_candidates.json CI fixture.
 The latter includes protected and overlapping candidates so smoke can check coverage
 without a raw OSM download. Each output lot stores its row frame, surface `s`, runs
 `r` (row, first column, end column exclusive), and paint segments `m` (two endpoints
-in bay columns and row-depth metres). Optional source-row edits are `t` for trunks,
+in bay columns and row-depth metres). The document keeps lot records in `lots` and
+one `tree_edits` list of [index] drops and [index, x, z] moves. Lot records keep
 `c` for dropped cars and `cm` (index, x, z, yaw) for realigned cars.
-The sector split applies those edits before filing the points. centrum.json stays
-the source for each run.
+Street tree pits store [x, z, angle] at each retained sidewalk tree. The sector
+split applies the edits before filing the points. centrum.json stays the source
+for each run.
 """
 import argparse
 from collections import Counter, defaultdict
@@ -30,6 +32,7 @@ OUTPUT = MAP / "lots.json"
 CANDIDATES = ROOT / "tools/lot_candidates.json"
 PROTECTED = ROOT / "game/data/ground_skip.json"
 PKIN = ROOT / "game/data/pkin_grounds.json"
+GROUND_POC = ROOT / "game/data/ground_poc.json"
 OVERLAP_RULES = ("pkin_grounds", "port_bridge", "areas", "roads")
 MAX_OVERLAP = 0.20
 ROUND_JOIN = [(math.cos(i * math.tau / 16), math.sin(i * math.tau / 16)) for i in range(16)]
@@ -48,6 +51,15 @@ CAR_MOVE_LIMIT = 8.0
 TREE_DEPTH = 2.0
 TREE_EDGE = 1.2
 TREE_SPACING = 3.0
+PATH_TREE_SPACING = 2.5
+PATH_CLEARANCE = 1.2
+# World coordinates are stored to six decimals in lots.json.
+POSITION_EPSILON = 0.00001
+TREE_PATH_KINDS = ("foot", "cycle", "cyclecross", "zebra", "traced walk")
+TREE_PATH_PRIORITY = {"zebra": 0, "traced walk": 1}
+SIDEWALK_TREE_INSET = 0.9
+SIDEWALK_TREE_SPACING = 4.0
+TREE_PIT_HALF = 0.6
 
 
 def lot_surface(tag):
@@ -62,9 +74,13 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
+def record_lines(records):
+    return ",\n".join(json.dumps(record, separators=(",", ":")) for record in records)
+
+
 def write_records(path, records):
     with path.open("w", encoding="utf-8") as dest:
-        dest.write("[\n" + ",\n".join(json.dumps(record, separators=(",", ":")) for record in records) + "\n]\n")
+        dest.write("[\n" + record_lines(records) + "\n]\n")
 
 
 def parked_cars(city):
@@ -311,6 +327,132 @@ def indexed(shapes):
     return shapes, BoxIndex([bounds(shape) for shape in shapes])
 
 
+class PathSegment:
+    def __init__(self, a, b, length, width, kind, cap=None):
+        self.a = a
+        self.axis = ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
+        self.length = length
+        self.half_width = width / 2
+        self.cap = self.half_width if cap is None else cap
+        self.kind = kind
+        self.box = grow(bounds([a, b]), math.sqrt(2) * self.half_width)
+
+    def hits(self, p, clearance):
+        along, lateral = local(*p, self.a, self.axis)
+        beyond = max(-along, along - self.length, 0.0)
+        centre_distance = math.hypot(beyond, lateral)
+        # Check the centreline clearance and the corners of the renderer's square caps.
+        cap_distance = math.hypot(max(0.0, beyond - self.cap),
+                                  max(0.0, abs(lateral) - self.half_width))
+        if centre_distance < self.half_width + clearance or cap_distance < clearance:
+            return centre_distance
+        return None
+
+    def targets(self, p):
+        _, lateral = local(*p, self.a, self.axis)
+        offset = math.copysign(self.half_width + PATH_CLEARANCE, lateral)
+        ux, uz = self.axis
+        for side in (offset, -offset):
+            shift = side - lateral
+            yield round(p[0] - uz * shift, 6), round(p[1] + ux * shift, 6)
+
+
+class TreePaths:
+    def __init__(self, city, walks):
+        lines = [(points(path["p"]), path["w"], path["k"]) for path in city.get("paths", [])
+                 if path["k"] in TREE_PATH_KINDS]
+        lines.extend((walk["p"], walk["w"], "traced walk") for walk in walks)
+        self.segments = []
+        for line, width, kind in lines:
+            cap = None
+            if kind == "cyclecross":
+                # _build_crossings: 2.2 m strip, 0.4 m squares centred 1.1 m off-axis.
+                width, cap = 2.6, 1.1
+            elif kind == "zebra":
+                # map_builder.gd _zebra_bar uses the drawn bars, without extended caps.
+                width, cap = max(3.6, width - 0.4), 0.0
+            for a, b in zip(line, line[1:]):
+                length = math.dist(a, b)
+                if length >= 0.01:
+                    self.segments.append(PathSegment(a, b, length, width, kind, cap))
+        self.index = BoxIndex([segment.box for segment in self.segments])
+
+    def hits(self, p):
+        clearance = PATH_CLEARANCE - POSITION_EPSILON
+        for i in self.index.meeting(grow(bounds([p]), clearance)):
+            segment = self.segments[i]
+            distance = segment.hits(p, clearance)
+            if distance is not None:
+                priority = TREE_PATH_PRIORITY.get(segment.kind, 2)
+                yield priority, distance, i
+
+    def offender(self, p):
+        hit = min(self.hits(p), default=None)
+        return None if hit is None else self.segments[hit[2]]
+
+    def targets(self, path, p):
+        # A traced ribbon can run over a slightly wider mapped one. Offer both
+        # outer edges on the nearer side before trying the other side.
+        near, _ = path.targets(p)
+        side = local(*near, path.a, path.axis)[1]
+        candidates = set()
+        for _, _, i in self.hits(p):
+            segment = self.segments[i]
+            if abs(sum(a * b for a, b in zip(path.axis, segment.axis))) >= 0.95:
+                candidates.update(segment.targets(p))
+        return sorted(candidates, key=lambda q: (local(*q, path.a, path.axis)[1] * side < 0,
+                                                  math.dist(p, q), q))
+
+
+class Sidewalks:
+    """Ground-level paved areas alongside the right side of baked kerbs."""
+
+    def __init__(self, city):
+        # map_builder.gd draws these from their mapped outlines. Width varies
+        # along the street. The road's w/wv describes carriageway asphalt.
+        surfaces = (a for a in city.get("surfaces", [])
+                    if a["k"] == "paving" and a.get("dk", -1) < 0)
+        self.paving, self.paving_index = indexed(
+            [poly for a in surfaces if len(poly := points(a["p"])) >= 3])
+        self.kerbs = []
+        for run, kerb in enumerate(city.get("kerbs", [])):
+            if kerb.get("dk", -1) >= 0:
+                continue
+            line = points(kerb["p"])
+            station = 0.0
+            for a, b in zip(line, line[1:]):
+                length = math.dist(a, b)
+                if length >= 0.02:
+                    self.kerbs.append((run, station, PathSegment(a, b, length, 0.0, "kerb")))
+                station += length
+        index = BoxIndex([segment.box for _, _, segment in self.kerbs])
+        self.near_paving = [sorted(index.meeting(grow(bounds(poly), SIDEWALK_TREE_INSET)))
+                            for poly in self.paving]
+
+    def matches(self, p):
+        for paving in self.paving_index.meeting(bounds([p])):
+            poly = self.paving[paving]
+            if not point_in_poly(*p, poly):
+                continue
+            perimeter = edges(poly)
+            for i in self.near_paving[paving]:
+                run, station, segment = self.kerbs[i]
+                along, lateral = local(*p, segment.a, segment.axis)
+                if not (0.0 <= along <= segment.length and lateral >= 0.0):
+                    continue
+                ux, uz = segment.axis
+                x, z = segment.a[0] + ux * along, segment.a[1] + uz * along
+                q = x - uz * SIDEWALK_TREE_INSET, z + ux * SIDEWALK_TREE_INSET
+                # Match only pavement that reaches this kerb along the trunk's
+                # perpendicular. The granite extends 0.3 m into the pavement.
+                if lateral <= SIDEWALK_TREE_INSET or (
+                        point_in_poly(*q, poly) and not meets_edges([(p, q)], perimeter, 0.0)):
+                    yield lateral, run, station + along, i, q, paving
+
+    def hit(self, p):
+        return min(self.matches(p), default=None)
+
+
 class LotShape:
     def __init__(self, lot):
         self.outline = points(lot["p"])
@@ -370,7 +512,8 @@ def nearby(shapes_index, box):
 
 
 class LotObstacles:
-    def __init__(self, city, lod2_footprints, proof_beds):
+    def __init__(self, city, lod2_footprints, proof_beds, walks=()):
+        self.walks = walks
         lines = (points(line["p"]) for line in city.get("lines", [])
                  if line["k"] in {"fence", "wall", "hedge"} and line.get("ty") != "removed")
         self.barriers = indexed([segment for line in lines for segment in zip(line, line[1:])])
@@ -451,11 +594,13 @@ def tree_edge_target(p, shape):
     return tuple(round(v + (u - v) * ratio, 6) for u, v in zip(p, q))
 
 
-def edit_trees(lots, lot_index, obstacles, trunks, car_index):
+def edit_trees(lot_index, obstacles, trunks, car_index, path_hits):
     trees, index = trunks
     moved = defaultdict(list)
-    counts = Counter()
+    edits = {}
     for i, tree in enumerate(trees):
+        if i in path_hits:
+            continue
         p = tree[:2]
         inside = deep_lots(p, lot_index)
         if not inside or obstacles.green_at(p):
@@ -477,13 +622,86 @@ def edit_trees(lots, lot_index, obstacles, trunks, car_index):
                    or any(point_in_poly(*q, poly) for poly in nearby(obstacles.buildings, box))
                    or (deep_lots(q, lot_index) and not obstacles.green_at(q)))
         if blocked:
-            lots[lot].setdefault("t", []).append([i])
-            counts["dropped"] += 1
+            edits[i] = ()
         else:
-            lots[lot].setdefault("t", []).append([i, *q])
+            edits[i] = q
             moved[cell_x, cell_z].append(q)
-            counts["moved"] += 1
-    return counts
+    return edits
+
+
+def tree_edit_list(edits):
+    return [[i, *edits[i]] for i in sorted(edits)]
+
+
+def edit_paved_trees(city, trees, path_hits, paths, sidewalk_hits, sidewalks, lots,
+                     lot_index, obstacles, trunks, cars):
+    if not path_hits and not sidewalk_hits:
+        return {}, {}, []
+
+    bays = indexed([bay_outline(lot, col, row) for lot in lots for row, first, end in lot["r"]
+                    for col in range(first, end)])
+    roads = indexed(list(road_shapes(city, square_caps=True)))
+    moved = defaultdict(list)
+    edits = {}
+    counts = defaultdict(Counter)
+    pits = []
+
+    def free(q, radius):
+        if next(paths.hits(q), None) is not None:
+            return False
+        box = bounds([q])
+        if any(math.dist(q, t) < PATH_TREE_SPACING
+               for t, _ in nearby_trunks(trunks, grow(box, PATH_TREE_SPACING))):
+            return False
+        if deep_lots(q, lot_index) and not obstacles.green_at(q):
+            return False
+        # Painted bays retain the same trunk clearance used when laying out the rows.
+        polygons = ((roads, radius), (obstacles.buildings, radius),
+                    (cars, radius), (bays, radius + BAY_CLEARANCE))
+        return (not any(point_in_poly(*q, poly) or point_distance(q, edges(poly)) <= clearance
+                        for shapes, clearance in polygons for poly in nearby(shapes, grow(box, clearance)))
+                and not any(point_distance(q, [line]) <= radius
+                            for line in nearby(obstacles.barriers, grow(box, radius))))
+
+    # Keep source order along each kerb. Adjacent runs can meet at a way split,
+    # so also check nearby pits on the same side across run boundaries.
+    for i, (_, run, _, kerb, target, paving) in sorted(sidewalk_hits.items(), key=lambda item: item[1][1:4]):
+        q = tuple(round(v, 6) for v in target)
+        axis = sidewalks.kerbs[kerb][2].axis
+        pit = footprint(q, axis, TREE_PIT_HALF, TREE_PIT_HALF)
+        if (all(point_in_poly(*corner, sidewalks.paving[paving]) for corner in pit)
+                and free(q, TREE_PIT_HALF)
+                and not any(polygon_hits(pit, edges(pit), road, edges(road), POSITION_EPSILON)
+                            for road in nearby(roads, bounds(pit)))
+                and all(math.dist(q, prev) >= SIDEWALK_TREE_SPACING - POSITION_EPSILON
+                        or (run != prev_run and sum(a * b for a, b in zip(axis, prev_axis)) <= 0)
+                        for prev, prev_axis, prev_run in pits)):
+            edits[i] = q
+            pits.append((q, axis, run))
+            cx, cz = (math.floor(v / PATH_TREE_SPACING) for v in q)
+            moved[cx, cz].append(q)
+            counts["sidewalk"]["moved"] += 1
+        else:
+            edits[i] = ()
+            counts["sidewalk"]["dropped"] += 1
+
+    for i, (path, p) in sorted(path_hits.items()):
+        radius = trunk_radius(trees[i])
+        for q in paths.targets(path, p):
+            cx, cz = (math.floor(v / PATH_TREE_SPACING) for v in q)
+            neighbours = (t for x in range(cx - 1, cx + 2) for z in range(cz - 1, cz + 2)
+                          for t in moved.get((x, z), ()))
+            if (any(math.dist(q, t) < PATH_TREE_SPACING for t in neighbours)
+                    or not free(q, radius) or sidewalks.hit(q) is not None):
+                continue
+            edits[i] = q
+            moved[cx, cz].append(q)
+            counts[path.kind]["moved"] += 1
+            break
+        else:
+            edits[i] = ()
+            counts[path.kind]["dropped"] += 1
+    return edits, counts, [[*q, math.atan2(axis[1], axis[0])] for q, axis, _ in pits]
 
 
 def fit_parking_grid(lot, shape, neighbours, obstacles, trunks, min_run):
@@ -564,9 +782,27 @@ def apply_rules(lots, city, obstacles, min_run=MIN_RUN):
     lot_index = lot_shapes(lots)
     cars = parked_cars(city)
     car_shapes = [car_outline(car) for car in cars]
-    tree_counts = edit_trees(lots, lot_index, obstacles, trunk_index(city), indexed(car_shapes))
+    source = trunk_index(city)
+    trees = source[0]
+    paths = TreePaths(city, obstacles.walks)
+    sidewalks = Sidewalks(city)
+    sidewalk_hits = {i: hit for i, tree in enumerate(trees) if (hit := sidewalks.hit(tree[:2])) is not None}
+    path_hits = {i: (path, tree[:2]) for i, tree in enumerate(trees)
+                 if i not in sidewalk_hits and (path := paths.offender(tree[:2])) is not None}
+    lot_edits = edit_trees(lot_index, obstacles, source, indexed(car_shapes), path_hits | sidewalk_hits)
+    for i, q in lot_edits.items():
+        if not q:
+            continue
+        if (hit := sidewalks.hit(q)) is not None:
+            sidewalk_hits[i] = hit
+        elif (path := paths.offender(q)) is not None:
+            path_hits[i] = path, q
+
+    # Lay out the lot with trees that already have final positions. Every path
+    # offender must vacate its old position, and its new one must respect the paint.
     corrected = dict(city)
-    apply_lot_edits(corrected, lots)
+    pending_drops = dict.fromkeys(path_hits | sidewalk_hits, ())
+    apply_lot_edits(corrected, {"lots": [], "tree_edits": tree_edit_list(lot_edits | pending_drops)})
     trunks = trunk_index(corrected)
 
     neighbours = list(lot_neighbours(lot_index))
@@ -624,14 +860,20 @@ def apply_rules(lots, city, obstacles, min_run=MIN_RUN):
         painted[i] = indexed(list(bays.values()))
         bay_counts.update(counts)
 
-    add_tree_beds(lots, lot_index, trunks, obstacles, car_shapes)
-    return lots, bay_counts, tree_counts
+    final_cars = indexed([poly for i, poly in enumerate(car_shapes) if i not in dropped])
+    paved_edits, tree_counts, pits = edit_paved_trees(city, trees, path_hits, paths, sidewalk_hits,
+                                                    sidewalks, lots, lot_index, obstacles, trunks, final_cars)
+    tree_counts["lot"] = Counter("moved" if q else "dropped" for i, q in lot_edits.items()
+                                 if i not in paved_edits)
+    bake = {"lots": lots, "tree_edits": tree_edit_list(lot_edits | paved_edits), "tree_pits": pits}
+    corrected = dict(city)
+    apply_lot_edits(corrected, bake)
+    add_tree_beds(lots, lot_index, trunk_index(corrected), obstacles, final_cars)
+    return bake, bay_counts, tree_counts
 
 
-def add_tree_beds(lots, lot_index, trunks, obstacles, car_shapes):
+def add_tree_beds(lots, lot_index, trunks, obstacles, cars):
     """Fit a small soil bed around exposed asphalt-edge trunks that have room for one."""
-    removed = {i for lot in lots for i in lot.get("c", [])}
-    cars = indexed([shape for i, shape in enumerate(car_shapes) if i not in removed])
     shapes, index = lot_index
     for tree in trunks[0]:
         p = tree[:2]
@@ -653,22 +895,27 @@ def add_tree_beds(lots, lot_index, trunks, obstacles, car_shapes):
 def read_obstacles(city):
     lod2_path = MAP / "lod2.json"
     lod2 = read(lod2_path) if lod2_path.exists() else {}
-    proof = ROOT / "game/data/ground_poc.json"
-    beds = [list(map(tuple, bed)) for bed in read(proof)["beds"]] if proof.exists() else []
-    return LotObstacles(city, lod2.get("footprints", []), beds)
+    proof = read(GROUND_POC) if GROUND_POC.exists() else {}
+    beds = [list(map(tuple, bed)) for bed in proof.get("beds", [])]
+    return LotObstacles(city, lod2.get("footprints", []), beds, proof.get("walks", []))
 
 
-def road_shapes(city):
+def road_shapes(city, square_caps=False):
     """Road strips with their baked width and lateral offset, including tapered edges."""
-    for road in city["roads"]:
+    for road in city.get("roads", []):
         pts = points(road["p"])
         offsets = road.get("cv", [road.get("c", 0.0)] * len(pts))
         widths = road.get("wv", [road["w"]] * len(pts))
-        for a, b, ca, cb, wa, wb in zip(pts, pts[1:], offsets, offsets[1:], widths, widths[1:]):
+        segments = [(a, b, ca, cb, wa, wb)
+                    for a, b, ca, cb, wa, wb in zip(pts, pts[1:], offsets, offsets[1:], widths, widths[1:])
+                    if a != b]
+        for i, (a, b, ca, cb, wa, wb) in enumerate(segments):
             length = math.dist(a, b)
-            if not length:
-                continue
             nx, nz = (a[1] - b[1]) / length, (b[0] - a[0]) / length
+            if square_caps and i == 0:
+                a = a[0] - nz * wa / 2, a[1] + nx * wa / 2
+            if square_caps and i == len(segments) - 1:
+                b = b[0] + nz * wb / 2, b[1] - nx * wb / 2
             yield [(x + nx * offset, z + nz * offset)
                    for (x, z), offset in [(a, ca - wa / 2), (a, ca + wa / 2),
                                           (b, cb + wb / 2), (b, cb - wb / 2)]]
@@ -765,8 +1012,12 @@ def main():
     city = read(MAP / "centrum.json")
     candidates, counts = from_osm(args.osm, city)
     kept, skips = select(candidates, city)
-    lots, bays, trees = apply_rules(kept, city, read_obstacles(city), args.min_run)
-    write_records(OUTPUT, lots)
+    bake, bays, trees = apply_rules(kept, city, read_obstacles(city), args.min_run)
+    lots = bake["lots"]
+    with OUTPUT.open("w", encoding="utf-8") as dest:
+        dest.write('{\n"lots":[\n' + record_lines(lots) + '\n],\n"tree_edits":[\n'
+                   + record_lines(bake["tree_edits"]) + '\n],\n"tree_pits":[\n'
+                   + record_lines(bake["tree_pits"]) + "\n]\n}\n")
     write_records(CANDIDATES, candidates)
     print("lots before overlap: " + describe(counts, ("parking type", "under 60 m²", "outside map", "no surviving car")))
     print(f"lots: {len(kept)} kept of {len(candidates)} with parked cars, skipped {describe_skips(skips)}")
@@ -774,8 +1025,10 @@ def main():
     print(f"rows: {bays['runs']} runs, {bays['kept']} bays kept, "
           f"{bays['short runs']} short runs dropped ({bays['short bays']} bays, minimum {args.min_run})")
     print("other bays dropped: " + describe(bays, ("edge", "barrier", "building", "trunk", "green", "path", "surface", "grid")))
-    print(f"trees: {trees['moved']} moved, {trees['dropped']} dropped, "
-          f"cars: {sum(len(lot.get('c', [])) for lot in lots)} dropped, "
+    for kind in ("lot", *TREE_PATH_KINDS, "sidewalk"):
+        counts = trees.get(kind, Counter())
+        print(f"trees ({kind}): {counts['moved']} moved, {counts['dropped']} dropped")
+    print(f"cars: {sum(len(lot.get('c', [])) for lot in lots)} dropped, "
           f"{sum(len(lot.get('cm', [])) for lot in lots)} moved across {bays['aligned lots']} realigned lots")
 
 

@@ -346,10 +346,17 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 	_setup(JSON.parse_string(FileAccess.get_file_as_string(path)), building_mat, flat_mat)
 	# Streamed builds get the same filtered lots through their sector JSON.
 	if FileAccess.file_exists(LOTS_FILE):
-		var lots: Variant = JSON.parse_string(FileAccess.get_file_as_string(LOTS_FILE))
-		if lots is Array:
-			data["lots"] = lots
-			_apply_lot_edits(lots)
+		var lot_bake: Variant = JSON.parse_string(FileAccess.get_file_as_string(LOTS_FILE))
+		if lot_bake is Dictionary:
+			data["lots"] = lot_bake["lots"]
+			var pits: Array = []
+			for pit: Array in lot_bake.get("tree_pits", []):
+				pits.append_array(pit)
+			data["tree_pits"] = pits
+			_apply_lot_edits(data["lots"], lot_bake.get("tree_edits", []))
+		elif lot_bake is Array:
+			data["lots"] = lot_bake
+			_apply_lot_edits(lot_bake)
 	_freeze_heights()
 	_soft_cars = PackedFloat64Array()
 	_soft_guard = PackedFloat64Array()
@@ -374,7 +381,7 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 
 ## The diagnostic monolithic build starts from centrum.json. Streamed builds
 ## already have these source-row edits applied by tools/bake_sectors.py.
-func _apply_lot_edits(lots: Array) -> void:
+func _apply_lot_edits(lots: Array, edits: Array = []) -> void:
 	var tree_edits := {}
 	var car_drops := {}
 	var car_moves := {}
@@ -385,6 +392,8 @@ func _apply_lot_edits(lots: Array) -> void:
 			car_drops[int(row)] = true
 		for edit: Array in lot.get("cm", []):
 			car_moves[int(edit[0])] = edit
+	for edit: Array in edits:
+		tree_edits[int(edit[0])] = edit
 	if not car_drops.is_empty() or not car_moves.is_empty():
 		var cars: Array = data.get("parked", [])
 		var kept: Array = []
@@ -1052,6 +1061,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 		if _flat_cancelled():
 			return
 		_build_ground_details(flat)
+		_build_tree_pits(flat)
 		_build_steps(flat)
 		# The cutting's floor under the tracks' gravel shoulders (0.18): it had their bias, the
 		# same layer at the same height, and the two greys z-fought (F's phone videos, 2026-11-07).
@@ -8299,6 +8309,22 @@ func _build_paths(st) -> void:
 		_strip(st, _pts(p["p"]), float(p["w"]), y, col)
 	_dk = -1
 	_layer = L_GROUND
+
+
+## Street tree pits sit flush with the paving and share its ground mesh.
+func _build_tree_pits(st) -> void:
+	var pits: Array = data.get("tree_pits", [])
+	var bias := _drape_bias
+	_drape_bias = 0.115
+	_layer = L_DIRT
+	for i in range(0, pits.size(), 3):
+		var centre := Vector2(pits[i], pits[i + 1])
+		var along := Vector2.from_angle(pits[i + 2]) * 0.6
+		var across := Vector2(-along.y, along.x)
+		_fill_on_grid(st, PackedVector2Array([centre - along - across, centre + along - across,
+				centre + along + across, centre - along + across]), Y_AREA + 0.011, Color("#574735"))
+	_layer = L_GROUND
+	_drape_bias = bias
 
 
 ## Smooth roads loop 2: the depth bias of service roads and living streets (the streets' 0.3).

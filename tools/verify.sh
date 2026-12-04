@@ -1691,6 +1691,16 @@ for s in $want; do
 				0) row PASS lots $secs "${counts#check_lots counts: }" ;;
 				*) row FAIL lots $secs "$(grep -m1 '^check_lots: FAIL' $logs/lots.log) ($logs/lots.log)" ;;
 			esac ;;
+		treepaths)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_tree_paths.py > $logs/treepaths.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			counts=$(grep -m1 '^check_tree_paths counts:' $logs/treepaths.log)
+			case $code in
+				0) row PASS treepaths $secs "${counts#check_tree_paths counts: }" ;;
+				*) row FAIL treepaths $secs "$(grep -m1 '^check_tree_paths: FAIL' $logs/treepaths.log) ($logs/treepaths.log)" ;;
+			esac ;;
 		# Loop 3b: every lane for a car and a bus against the colliders; the autopilot over the
 		# bridges and tunnels (height jumps). The runtime city (the prebuilt one: --prebuilt).
 		drive) check drive '^check_drive:' --script res://tools/check_drive.gd ;;
