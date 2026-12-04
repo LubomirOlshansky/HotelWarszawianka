@@ -1,0 +1,20 @@
+## Backlog
+- found: Astra critique 2026-12-04 (doc https://claude.ai/artifact/H7AdeDCCosaoSjKgyoZZth), item 1 (S1, XS): phone ŁUBER/GŁODNO TAKE does nothing; phone.gd _taken closes the hub, whose closed signal clears rides.peeked and _food before they are used (phone.gd:188, 95-101)
+- found: Astra critique item 2 (S1, S): Kebabulo's opening is lost when the wallet has any zł before the first answer (First Steps tick, mermaids); tajny_klient.gd is_due needs zl == 0 (:333)
+- found: Astra critique item 3 (S1, S): closing on Tajny's CO DALEJ card pays chapter 1 twice; pay before Saved.DONE (tajny_klient.gd:1249-1271)
+- found: Astra critique item 4 (S1, M): Tajny resumes at the Palm after a close during tasting, race or sticker; only TAKEN/BOUGHT/DONE checkpoints, bag age and bumps reset (tajny_klient.gd:664, 699-700)
+- found: Astra critique item 5 (S1, M): #1288's auto-resume never runs for padel, TESŁO, night meet and Smoła; their _idle_tick overrides skip Activity._idle_tick (trend_job.gd:523, ev_tow.gd:558, street_meet.gd:1294, rave.gd:732)
+- found: Astra critique item 6 (S1, S): a roadside CZWARTY padel fare completes Kuba's padel chapter (trend_job.gd _invite maps every czwarty to padel, :777)
+- found: Astra critique item 7 (S1, S): leaving a padel match counts as a lost match, pays and completes the chapter (padel_match.gd:247, trend_job.gd:1634)
+- found: Astra critique item 8 (S2, S): QUESTS story row can start a second mission over a running one; stories.start rings without the director's start_blocker (main.gd:5021, story_quests.gd:407)
+- found: Astra critique item 9 (S2, S): night meet counts done after the middle race (meet_race old_job, street_meet.gd:2249, story_arc.gd:87)
+- found: Astra critique item 10 (S2, S): old saves: STORY's old_job done vs the call gate's qdone only, friends call about done chapters (main.gd:3234)
+- found: Astra critique item 11 (S2, M): next chapter's friend is first only when both calls already wait; Kuba's 20 min cooldown starts before the 250 m check (activities.gd:207, trend_job.gd:569)
+- found: Astra critique item 12 (S2, S): chapter 1 has no QUESTS start or replay though its silver text says "call whenever you like"
+- found: Astra critique item 13 (S2, XS): DŻEMINI bribe money saved, choice not; can be paid again after a restart (tajny_klient.gd:788-793)
+- found: Astra critique item 15 (S2, S): Kebabulo's "I'll ring in a minute" waits 5-10 min (decline_gap through the call gate)
+- found: Astra critique item 16 (S2, S): map teleport allowed during the Porsza race and chapter runs (main.gd _teleport_refusal)
+- found: Astra critique item 17 (S2, S): a replay cut short never resumes (quest_book.gd cut_short needs no qdone)
+- found: Astra critique items 18-21 (S2): CO DALEJ has no DALEJ to the next chapter or story hour; napkin unlocks only at chapter 1's end, not at the kebab purchase; status ✕ drops a mission on one tap; post-chapter quiet 45 s vs GDD 90 s
+- found: Astra critique items 22-28 (S2): side friends not held under Tajny, DESKA arrival unreachable by road (KNOWN), boat resume restarts at the pier, map NEXT/star/HUD disagree, boat hours disagree, game clock not saved
+- found: Astra critique items 29-49 (S3): chapter 1 gold shown silver; tip jar drains 2 zł per tap after PAID; PAID shown before saved; stranger tow writes qrun_tesla; tracked story start not restored; map open hides ŁUBER row; declined replay marks NEW; GŁODNO SKIP same stand; Kemal 9 m vs stop-assist 10 m; failed New Game freezes title; boat resume logged as decline; ✕ then close auto-resumes Tajny; night chapter at 03:59; dawn dedication at noon; dusk line at sunrise; no 14/14 napkin reward; no free-boat entrance; QUESTLINES miscounts; chapter funnel skips chapter 1; identity guessed from titles; checks stop before real failures
