@@ -146,6 +146,7 @@ func _initialize() -> void:
 	_check_back_off()
 	_check_experimental()
 	_check_overrides()
+	_check_android()
 	_check_mac()
 
 	if problems.is_empty():
@@ -357,6 +358,48 @@ func _check_overrides() -> void:
 		if Tiers.for_device(pair[0], pair[1]) != pair[2]:
 			problems.append("for_device %s / %s: %s, wanted %s" % [pair[0], pair[1], Tiers.NAMES[Tiers.for_device(pair[0], pair[1])], Tiers.NAMES[pair[2]]])
 	print("overrides: --gfx= parsed, wins at %d levels, cleared again; Auto on an old Adreno is Low" % Tiers.QUALITY.size())
+
+
+## Quality audit (F 2026-12-04, PostHog fps per phone): Auto on Android reads the GPU whole. Every
+## phone of the beta's samples and F's four, the spellings a driver may use, and the weak phones that
+## give no GPU name.
+func _check_android() -> void:
+	var rows: Array = [
+		# The beta's weak phones (7-29 fps on Medium) and the Nothing Phone 1: Low.
+		["23108RN04Y", "Mali-G52 MC2", 0.0, Tiers.LOW], ["RMX3710", "Mali-G52 MC2", 0.0, Tiers.LOW],
+		["SM-A165F", "Mali-G57 MC2", 0.0, Tiers.LOW], ["23117RA68G", "Mali-G57", 0.0, Tiers.LOW],
+		["X", "mali-g52", 0.0, Tiers.LOW], ["X", "Mali G31 MP2", 0.0, Tiers.LOW], ["X", "Mali-T830 MP1", 0.0, Tiers.LOW],
+		["A063", "Adreno (TM) 642L", 0.0, Tiers.LOW], ["A063", "adreno (tm) 642l", 0.0, Tiers.LOW],
+		["X", "Adreno (TM) 530", 0.0, Tiers.LOW], ["X", "Adreno 610", 0.0, Tiers.LOW],
+		["X", "Mali-G68 MC4", 0.0, Tiers.LOW], ["X", "PowerVR Rogue GE8320", 0.0, Tiers.LOW],
+		# Medium: the mid GPUs (27-44 fps at High) and the other Malis and PowerVRs.
+		["motorola edge 40", "Mali-G77 MC9", 0.0, Tiers.MEDIUM], ["X", "Mali-G615 MC2", 0.0, Tiers.MEDIUM],
+		["Pixel 9", "Mali-G715", 0.0, Tiers.MEDIUM], ["X", "Mali-G610 MC6", 0.0, Tiers.MEDIUM],
+		["RMX5051", "Adreno (TM) 810", 0.0, Tiers.MEDIUM], ["CPH2415", "Adreno (TM) 730", 0.0, Tiers.MEDIUM],
+		["Pixel 10 Pro", "PowerVR D-Series DXT-48-1536", 0.0, Tiers.MEDIUM], ["moto g73 5G", "PowerVR B-Series BXM-8-256", 0.0, Tiers.MEDIUM],
+		["X", "IMG BXM-8-256", 0.0, Tiers.MEDIUM], ["X", "Maleoon 910", 0.0, Tiers.MEDIUM], ["X", "Samsung Xclipse 530", 0.0, Tiers.MEDIUM],
+		# High: the flagship GPUs (54-60 fps at High) and the Galaxy A56.
+		["SM-S911B", "Adreno (TM) 740", 0.0, Tiers.HIGH], ["CPH2645", "Adreno (TM) 750", 0.0, Tiers.HIGH],
+		["SM-S936B", "Adreno (TM) 830", 0.0, Tiers.HIGH], ["2512BPNDAG", "Adreno (TM) 840", 0.0, Tiers.HIGH],
+		["SM-S921B", "Samsung Xclipse 940", 0.0, Tiers.HIGH], ["SM-S942B", "Samsung Xclipse 960", 0.0, Tiers.HIGH],
+		["SM-A566B", "Samsung Xclipse 540", 0.0, Tiers.HIGH], ["X", "Immortalis-G715 MC11", 0.0, Tiers.HIGH],
+		# No GPU name, or one nobody knows: the weak model ids Low, then memory, else Medium (never High).
+		["23108RN04Y", "", 0.0, Tiers.LOW], ["rmx3710", "", 0.0, Tiers.LOW], ["X", "", 3.6, Tiers.LOW],
+		["X", "Some Future GPU", 4.0, Tiers.LOW], ["X", "Some Future GPU", 8.0, Tiers.MEDIUM], ["X", "", 0.0, Tiers.MEDIUM],
+	]
+	for row: Array in rows:
+		var got := Tiers.for_device(row[0], row[1], "Android", row[2])
+		if got != row[3]:
+			problems.append("Android Auto %s / \"%s\" / %.1f GiB: %s, wanted %s" % [row[0], row[1], row[2], Tiers.NAMES[got], Tiers.NAMES[row[3]]])
+	# A Mali's model is read whole, and the MC/MP count apart from it.
+	for row: Array in [["Mali-G615 MC2", "g615", 2], ["Mali-G61", "g61", 0], ["mali g52 mp2", "g52", 2], ["Adreno (TM) 642L", "642", 0]]:
+		var id := Tiers.gpu_id(row[0])
+		if id["model"] != row[1] or int(id["cores"]) != row[2]:
+			problems.append("gpu_id \"%s\": %s, wanted model %s cores %d" % [row[0], id, row[1], row[2]])
+	# Off Android (a desktop run, the checks, --model=) the old rules stand, and iOS by its model id.
+	if Tiers.for_device("iPhone17,2", "Apple A18 Pro GPU", "iOS") != Tiers.ULTRA or Tiers.for_device("iPhone12,1", "Apple A13 GPU", "iOS") != Tiers.HIGH:
+		problems.append("iOS Auto changed with the Android rules")
+	print("android: %d phones and spellings, Auto never High on a GPU it doesn't know" % rows.size())
 
 
 ## Mac step 1: the iPhone app on a Mac (mac_mode.gd detect, tiers.gd's `mac` rules).

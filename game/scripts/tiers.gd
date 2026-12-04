@@ -192,9 +192,16 @@ static func for_model(model: String) -> int:
 ## Perf thread (2026-11-19): the level Auto picks for this device: for_model, except an Adreno
 ## 5xx/6xx GPU (`adapter`, e.g. "Adreno (TM) 642L": the Nothing Phone 1 did 17.6 fps at High, 22.8
 ## at Medium, 28.5 at Low on the bench route) starts at Low. "" (a --model= run) skips the GPU rule.
-static func for_device(model: String, adapter: String) -> int:
+## Quality audit (F 2026-12-04, PostHog: Redmi 13C and realme C55 at 7-10 fps, Galaxy A16 at 16 on
+## Auto's Medium): on Android (`os_name`, main.gd passes OS.get_name()) the GPU is read whole
+## (`gpu_id`, `android_gpu_level`); a GPU it doesn't know is Medium, or Low with `ram_gib` (the
+## phone's memory, 0 = unknown) of 4 or less, never High; and the beta's weak phones that report
+## no GPU name are Low by their model id (WEAK_MODELS).
+static func for_device(model: String, adapter: String, os_name := "", ram_gib := 0.0) -> int:
 	if mac:
 		return for_mac(adapter)
+	if os_name == "Android":
+		return android_auto(model, adapter, ram_gib)
 	if GpuQuirks.is_old_adreno(adapter):
 		return LOW
 	var android := android_level(adapter)
@@ -203,11 +210,122 @@ static func for_device(model: String, adapter: String) -> int:
 	return for_model(model)
 
 
+## Quality audit (2026-12-04): Android model ids measured at 7-29 fps on Medium (Mali-G52 MC2 and
+## G57 MC2: Redmi 13C, realme C55, Galaxy A16 4G, Redmi Note 13 Pro 4G), Low when the GPU's name is
+## missing or unknown.
+const WEAK_MODELS := ["23108RN04Y", "RMX3710", "SM-A165F", "23117RA68G"]
+## The memory (GiB) at or under which an Android phone with a GPU this table doesn't know starts at
+## Low (a G52 phone ships with 3-4 GB; 8 cores don't rescue it, so the core count isn't used).
+const LOW_RAM_GIB := 4.0
+
+
+## The phone's physical memory in GiB (OS.get_memory_info), 0 when the OS doesn't say.
+static func ram_gib() -> float:
+	return maxf(0.0, float(OS.get_memory_info().get("physical", 0))) / 1073741824.0
+
+
+## Auto's level on an Android phone: by its GPU (`android_gpu_level`), else the weak model ids,
+## else Medium (Low on a phone with LOW_RAM_GIB or less).
+static func android_auto(model: String, adapter: String, ram_gib := 0.0) -> int:
+	var level := android_gpu_level(adapter)
+	if level >= 0:
+		return level
+	if model.strip_edges().to_upper() in WEAK_MODELS:
+		return LOW
+	if ram_gib > 0.0 and ram_gib <= LOW_RAM_GIB:
+		return LOW
+	return MEDIUM
+
+
+## A GPU's name read whole: {"family": adreno | mali | immortalis | xclipse | powervr | maleoon |
+## "" (unknown), "model": the number or the PowerVR series ("ge8320", "bxm", "dxt"), "cores": the
+## MC/MP count, 0 when the name has none}. Case, "(TM)", "®", spaces and hyphens don't matter, and a
+## Mali's model is read whole ("G615" is never "G61").
+static func gpu_id(adapter: String) -> Dictionary:
+	var a := adapter.to_lower().replace("(tm)", " ").replace("®", " ").replace("™", " ")
+	var out := {"family": "", "model": "", "cores": 0}
+	var cores := RegEx.create_from_string("\\bm[cp][ -]?([0-9]+)\\b").search(a)
+	if cores != null:
+		out["cores"] = int(cores.get_string(1))
+	var m := RegEx.create_from_string("adreno[^0-9]*([0-9]{3})").search(a)
+	if m != null:
+		out["family"] = "adreno"
+		out["model"] = m.get_string(1)
+		return out
+	m = RegEx.create_from_string("immortalis[ -]?g?([0-9]+)").search(a)
+	if m != null:
+		out["family"] = "immortalis"
+		out["model"] = m.get_string(1)
+		return out
+	m = RegEx.create_from_string("mali[ -]?([gt])([0-9]+)").search(a)
+	if m != null:
+		out["family"] = "mali"
+		out["model"] = m.get_string(1) + m.get_string(2)
+		return out
+	m = RegEx.create_from_string("xclipse[^0-9]*([0-9]{3})").search(a)
+	if m != null:
+		out["family"] = "xclipse"
+		out["model"] = m.get_string(1)
+		return out
+	m = RegEx.create_from_string("\\b(ge8[0-9]{3})\\b").search(a)
+	if m != null:
+		out["family"] = "powervr"
+		out["model"] = m.get_string(1)
+		return out
+	if a.contains("powervr") or a.contains("imagination") or RegEx.create_from_string("\\b(img|bxm|bxe|dxt|cxt)\\b").search(a) != null:
+		out["family"] = "powervr"
+		for series: String in ["bxm", "bxe", "dxt", "cxt"]:
+			if a.contains(series):
+				out["model"] = series
+		return out
+	if a.contains("maleoon"):
+		out["family"] = "maleoon"
+	return out
+
+
+## Quality audit (2026-12-04): an Android GPU's level, -1 for one this doesn't know. Low: Adreno
+## 3xx-6xx, Mali-G31/G51/G52/G57 (the entry GPUs: 7-16 fps on Medium in the beta), Mali-T, a small
+## G68 (4 cores or fewer), PowerVR GE8xxx. Medium: Adreno 7xx under 740 and 8xx under 825 (Adreno 810
+## 28.8 fps and the OnePlus 10T's 730 42-44 fps at High), the other Malis (G77 MC9 27 fps at High;
+## Pixel 9's G715 59.9 at Medium), the other PowerVR (Pixel 10 Pro's DXT, BXM), Maleoon, Xclipse
+## under 540. High: Adreno 740 and up (S23, S25+), 825 and up, Xclipse 540 and up (Galaxy A56's 540
+## 58.6 fps; the S24's 940), Immortalis. Every level can still step down after a session that
+## struggled (quality_keep.gd).
+static func android_gpu_level(adapter: String) -> int:
+	var g := gpu_id(adapter)
+	var family: String = g["family"]
+	var model: String = g["model"]
+	match family:
+		"adreno":
+			var n := int(model)
+			if n < 700:
+				return LOW
+			if n < 800:
+				return HIGH if n >= 740 else MEDIUM
+			if n < 900:
+				return HIGH if n >= 825 else MEDIUM
+			return HIGH
+		"mali":
+			if model.begins_with("t") or model in ["g31", "g51", "g52", "g57"]:
+				return LOW
+			if model == "g68" and int(g["cores"]) > 0 and int(g["cores"]) <= 4:
+				return LOW
+			return MEDIUM
+		"immortalis":
+			return HIGH
+		"xclipse":
+			return HIGH if int(model) >= 540 else MEDIUM
+		"powervr":
+			return LOW if model.begins_with("ge8") else MEDIUM
+		"maleoon":
+			return MEDIUM
+	return -1
+
+
 ## Perf thread (2026-11-23, the beta's PostHog fps samples): an Android phone's level by its GPU's
-## name, -1 for a GPU that is no phone's. Adreno 7xx and up and Samsung's Xclipse hold High (Galaxy
-## S24 56.8 fps, A56 58.6); Mali, PowerVR and the rest start at Medium (Motorola edge 40, Mali-G77:
-## 27.2 at High); Immortalis (the Mali flagships) High. An old Adreno is Low (`for_device`). Every
-## Auto level can still step down a level after a session that struggled (quality_keep.gd).
+## name, -1 for a GPU that is no phone's. Kept for a run that doesn't say it is Android (a desktop
+## with --model=, the checks): Adreno 7xx and up, Xclipse and Immortalis High, Mali, PowerVR and
+## Maleoon Medium. On Android itself `android_gpu_level` decides (for_device).
 static func android_level(adapter: String) -> int:
 	var a := adapter.to_lower()
 	if a.contains("adreno") or a.contains("xclipse") or a.contains("immortalis"):
