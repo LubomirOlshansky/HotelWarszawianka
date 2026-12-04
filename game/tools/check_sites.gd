@@ -49,6 +49,8 @@ const BUDGET := {
 		"zegar": 1650,
 		"sanepid": 1550,
 		"kai": 1375,
+		"komuna_warszawa": 1400,
+		"muzeum_zoologii": 1220,
 		"pod_strzelcem": 2980,
 		"instytut_pileckiego": 1300,
 		"moxy_city": 2125,
@@ -1143,6 +1145,28 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("%s: the neighbouring LoD2 run at %s would be dropped" % pair)
 	if _host_at(marks, Vector2(-2997.76, 358.89), {}).get("key") != "crown_square":
 		problems.append("metropoint: the adjacent office run no longer belongs to Crown Square")
+	# Row 95: Komuna owns its two west attachments. Wilcza 64 owns only the former museum.
+	for at: Vector2 in [Vector2(-1276.02, 787.14), Vector2(-1278.69, 787.44),
+			Vector2(-1305.12, 803.88), Vector2(-1305.45, 805.58),
+			Vector2(-1301.28, 792.77), Vector2(-1300.99, 792.95)]:
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) \
+				or _host_at(marks, at, {}).get("key") != "komuna_warszawa":
+			problems.append("komuna_warszawa: owned shell or LoD2 run at %s would stay" % at)
+	for at: Vector2 in [Vector2(-1015.19, 1115.49), Vector2(-1016.05, 1111.82)]:
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) \
+				or _host_at(marks, at, {}).get("key") != "muzeum_zoologii":
+			problems.append("muzeum_zoologii: owned shell or LoD2 run at %s would stay" % at)
+	for at: Vector2 in [Vector2(-1284.7, 839.3), Vector2(-1016.0, 1125.0),
+			Vector2(-1000.0, 1107.7), Vector2(-998.75, 1108.0), Vector2(-988.3, 1098.7)]:
+		if marks.replaces(at):
+			problems.append("row 95: the forecourt or neighbouring shell/run at %s would be covered" % at)
+	# No. 29 stays a separate school street block. The two superseded street blocks are skipped.
+	if not marks.sites.any(func(s: Dictionary) -> bool:
+			var centre := Vector2(-1263.5, 833.3)
+			return s.has("block") and Geometry2D.is_point_in_polygon(centre, s["raw"])):
+		problems.append("komuna_warszawa: Emilii Plater 29 lost its own street block")
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_118252397", "blk_13384786"]):
+		problems.append("row 95: a superseded street block would still draw")
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_217950024"):
 		problems.append("polityka_bldg: the old street block is still registered")
 	if marks.replaces(Vector2(-2995.0, 1607.0)):
@@ -1572,6 +1596,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		"metropoint", "pauza_ochota", "polityka_bldg", "znp", "carpathia", "bfg", "dsp":
 			marks.build(rec, Rect2(), key)
 		"dziennikarstwa", "artes_liberales":
+		"komuna_warszawa", "muzeum_zoologii":
 			marks.build(rec, Rect2(), key)
 		"krakowiacy":
 			marks._build_krakowiacy(s)

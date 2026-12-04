@@ -281,6 +281,8 @@ const BUDGET := {
 	"zegar": 1650,
 	"sanepid": 1550,
 	"kai": 1375,
+	"komuna_warszawa": 1400,
+	"muzeum_zoologii": 1220,
 	"pod_strzelcem": 2980,
 	"instytut_pileckiego": 1300,
 	"moxy_city": 2125,

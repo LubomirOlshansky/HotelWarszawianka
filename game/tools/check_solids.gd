@@ -146,6 +146,9 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-04 (rows 87, 88, 91: +0): the replacement walls at Polna, Nowogrodzka,
 ## Aleje Jerozolimskie, Koszykowa and Oczki lie outside these six sectors. A fresh
 ## scoped bake measures then-main 46680 + 0 = 46680 solid faces.
+## 2026-12-04 (row 95): a fresh split and scoped bake reproduced 46680 on both city paths.
+## The older local split counted 47079 and disagreed with the cached collision classes in five
+## sectors. Komuna, Wilcza 64 and the fences guarded by Komuna's card fall outside these six sectors.
 const TOTAL := 46680
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face

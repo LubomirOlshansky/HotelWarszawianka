@@ -776,6 +776,12 @@ const INFO := {
 	"zegar": ["Kamienica pod Zegarem",
 			"Secesyjna kamienica z zegarem przy Chłodnej 20.",
 			"An Art Nouveau tenement with a clock at Chłodna 20."],
+	"komuna_warszawa": ["Komuna Warszawa",
+			"Teatr w dawnej szkole przy Emilii Plater 31.",
+			"A theatre in the former school at Emilii Plater 31."],
+	"muzeum_zoologii": ["Dawne Muzeum Zoologii PAN",
+			"Dawna siedziba muzeum z dziedzińcem przy Wilczej 64.",
+			"The former zoology museum and its courtyard at Wilcza 64."],
 	"sanepid": ["Wojewódzka Stacja Sanitarno-Epidemiologiczna",
 			"Gmach przy Żelaznej z pasami okien i muralem na szczycie.",
 			"The Żelazna office has ribbon windows and a gable mural."],
@@ -2270,6 +2276,8 @@ func _find_sites() -> void:
 		var outline := _landmark(entry[1])
 		if outline.size() >= 3:
 			_add_site(entry[0], [outline])
+	_find_komuna_warszawa()
+	_add_site("muzeum_zoologii", [_landmark("Muzeum i Instytut Zoologii PAN")])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -3186,6 +3194,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_bgk(s)
 			"ufficio_primo":
 				_build_ufficio_primo(s)
+			"komuna_warszawa":
+				_build_komuna_warszawa(s)
+			"muzeum_zoologii":
+				_build_muzeum_zoologii(s)
 			"foksal":
 				_mark_zone(s)  # the masses and the mansards stay LoD2's, in their skin; the fronts are ours
 				_build_foksal(s)

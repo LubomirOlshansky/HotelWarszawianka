@@ -17175,3 +17175,312 @@ func _pw_aerodynamiki_facades(hall: PackedVector2Array, bar: PackedVector2Array)
 	kit_panes(kit_rhythm(0.38, width - 0.38, [1, -0.6, 1]), [g + 13.05], 1.36, 2.34, PW_AERODYNAMIKI_GLASS)
 	width = _pw_academic_front(bar, 5, 18.4)
 	kit_panes(_spread(0.9, width - 0.9, 9), [g + 14.05], 1.34, 2.15, PW_AERODYNAMIKI_GLASS)
+# --- Komuna Warszawa (docs/landmarks/specs/komuna_warszawa.md) ---------------------------------
+
+const KOMUNA_ORIGIN := Vector2(-1279.0, 787.0)
+const KOMUNA_AXIS := Vector2(0.946, -0.326)
+const KOMUNA_BRICK := Color("#9d7060")
+const KOMUNA_CONCRETE := Color("#c2bdb0")
+const KOMUNA_ROOF := Color("#55585a")
+const KOMUNA_FRAME := Color("#e8e8dd")
+const KOMUNA_GLASS := Color("#6c7881")
+
+
+func _find_komuna_warszawa() -> void:
+	var school := _landmark("Komuna Warszawa")
+	if school.size() < 3:
+		return
+	# The connected link and hall have separate OSM shells and LoD2 runs. Their mapped
+	# rings also work when the prebuilt index carries only the named landmark outline.
+	var link := PackedVector2Array([Vector2(-1300.1, 787.5), Vector2(-1297.1, 796.1),
+			Vector2(-1302.2, 797.9), Vector2(-1305.7, 789.6)])
+	var hall := PackedVector2Array([Vector2(-1297.1, 796.1), Vector2(-1293.2, 807.1),
+			Vector2(-1314.6, 814.5), Vector2(-1318.5, 803.8), Vector2(-1302.2, 797.9)])
+	_add_site("komuna_warszawa", [school, link, hall])
+
+
+## Emilii Plater 31 has two offset classroom wings and a lower former gym to the west.
+func _build_komuna_warszawa(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(KOMUNA_ORIGIN, KOMUNA_ORIGIN + KOMUNA_AXIS)
+	var classrooms := _lpoly([[-20.1, -21.2], [-12.4, -21.2], [-12.4, -18.9],
+		[-10.0, -18.9], [-10.0, -21.2], [-2.4, -21.2], [-2.4, -2.7],
+		[19.7, -2.7], [19.7, 21.5], [12.0, 21.5], [12.0, 19.3], [9.7, 19.3],
+		[9.7, 21.5], [1.9, 21.5], [1.9, 2.7], [-20.1, 2.7]])
+	var eave := _g + 12.6
+	for i in classrooms.size():
+		var a := classrooms[i]
+		var b := classrooms[(i + 1) % classrooms.size()]
+		var along_wing := absf((b - a).dot(KOMUNA_AXIS)) < 0.35 and a.distance_to(b) > 6.0
+		var wall := KOMUNA_CONCRETE if along_wing else KOMUNA_BRICK
+		_wall(a, b, _g - 0.9, eave, _out(classrooms, a, b), wall)
+	_cap(classrooms, eave, KOMUNA_ROOF)
+	# The classroom ridges run across the flat connector, behind the end recesses.
+	kit_front(KOMUNA_ORIGIN, KOMUNA_ORIGIN + Vector2(-KOMUNA_AXIS.y, KOMUNA_AXIS.x))
+	_gable(-18.9, -2.7, 11.25, 8.85, eave, 1.2, KOMUNA_BRICK, KOMUNA_ROOF)
+	_gable(19.3, 2.7, -10.8, 8.9, eave, 1.3, KOMUNA_BRICK, KOMUNA_ROOF)
+	kit_front(KOMUNA_ORIGIN, KOMUNA_ORIGIN + KOMUNA_AXIS)
+
+	var entry := _lrect(Rect2(19.7, -2.3, 1.65, 4.9))
+	_prism(entry, _g - 0.9, _g + 5.4, KOMUNA_BRICK, KOMUNA_ROOF)
+	var link: PackedVector2Array = site["zone"][1]
+	var hall: PackedVector2Array = site["zone"][2]
+	_prism(link, _g - 0.9, _g + 4.4, KOMUNA_CONCRETE, KOMUNA_ROOF)
+	_komuna_hall(hall)
+	for ring: PackedVector2Array in [classrooms, entry, link, hall]:
+		_collide(ring)
+	_komuna_classroom_bands(classrooms[15], classrooms[0], [-1.0, 2, 2, 2, -0.5, 2, 2, 1], false)
+	_komuna_classroom_bands(classrooms[7], classrooms[8], [2, 2, -0.4, 2, 1], true)
+	_komuna_end_panels(classrooms)
+	for edge: int in [5, 6, 13, 14]:
+		var next := (edge + 1) % classrooms.size()
+		var width := kit_front_out(classrooms[edge], classrooms[next], _out(classrooms, classrooms[edge], classrooms[next]))
+		kit_night("public_dark", 12.6)
+		kit_panes(_spread(1.6, width - 1.6, 6), [_g + 2.0, _g + 5.35, _g + 8.8],
+				1.85, 1.65, KOMUNA_GLASS)
+	_komuna_entrance(entry)
+	_komuna_garden_sign()
+
+
+## The former gym has one roof plane, falling toward Nowogrodzka.
+func _komuna_hall(ring: PackedVector2Array) -> void:
+	var shoulder := _g + 5.8
+	_prism(ring, _g - 0.9, shoulder, KOMUNA_BRICK, Color.TRANSPARENT)
+	var pitch := 0.123
+	var roof := PackedVector3Array()
+	for p in ring:
+		roof.append(Vector3(p.x, _g + 6.0 + (_local(p).y - 2.7) * pitch, p.y))
+	for i in ring.size():
+		var j := (i + 1) % ring.size()
+		var out := _out(ring, ring[i], ring[j])
+		var a := Vector3(ring[i].x, shoulder, ring[i].y)
+		var b := Vector3(ring[j].x, shoulder, ring[j].y)
+		_quad(a, b, roof[j], roof[i], Vector3(out.x, 0.0, out.y), KOMUNA_BRICK)
+	var normal := Vector3(-_b.x * pitch, 1.0, -_b.y * pitch).normalized()
+	var uv := Vector2(-1, -1)
+	var indices := Geometry2D.triangulate_polygon(ring)
+	for i in range(0, indices.size(), 3):
+		_tri(roof[indices[i]], roof[indices[i + 1]], roof[indices[i + 2]], normal,
+				Color("#67635f"), uv, uv, uv, -1.0)
+	var width := kit_front_out(ring[1], ring[2], _out(ring, ring[1], ring[2]))
+	kit_night("public_dark", 7.4)
+	for u in kit_rhythm(1.2, width - 0.8, [2, 2, -0.5, 2, 2]):
+		kit_ribbon(u - 1.9, u + 1.9, _g + 4.65, 1.05, 0.93, KOMUNA_FRAME, KOMUNA_GLASS)
+	var link_width := kit_front_out(ring[3], ring[4], _out(ring, ring[3], ring[4]))
+	kit_night("public_dark", 7.4)
+	kit_ribbon(0.85, link_width - 0.8, _g + 4.45, 0.9, 1.05, KOMUNA_FRAME, KOMUNA_GLASS)
+
+
+## Concrete spandrels separate the classroom ribbons. Retain the wider banks seen from the street.
+func _komuna_classroom_bands(a: Vector2, b: Vector2, rhythm: Array, entry_end: bool) -> void:
+	var tangent := (b - a).normalized()
+	var width := kit_front_out(a, b, Vector2(tangent.y, -tangent.x))
+	kit_night("public_dark", 12.6)
+	var banks := kit_rhythm(0.3, width - 0.3, rhythm)
+	var total := 0.0
+	for value: float in rhythm:
+		total += absf(value)
+	var bank := 0
+	for value: float in rhythm:
+		if value < 0.0:
+			continue
+		var u := banks[bank]
+		var half := (width - 0.6) * value / total * 0.5 - 0.12
+		for sill: float in [1.65, 5.35, 8.95]:
+			if entry_end and sill < 2.0 and u + half > width - 5.3:
+				continue
+			var height := 1.85 if sill > 8.0 else 2.15
+			kit_ribbon(u - half, u + half, _g + sill, height, 0.63, KOMUNA_FRAME, KOMUNA_GLASS)
+			var transom := _g + sill + height * (0.3 if sill > 8.0 else 0.5)
+			kit_face(0.062)
+			kit_lesenes(u - half, u + half, transom - 0.055, transom + 0.055,
+					1, KOMUNA_FRAME, half * 2.0)
+			kit_face(0.0)
+		bank += 1
+	for height: float in [4.18, 7.9, 11.3]:
+		kit_shade(0.24, width - 0.24, _g + height, 0.14, KOMUNA_CONCRETE)
+	kit_ledge(0.24, width - 0.24, _g + 0.15, 0.42, KOMUNA_BRICK.darkened(0.24))
+
+
+## The Nowogrodzka gable has two brick fields with poster panels and a narrow stair between.
+func _komuna_end_panels(ring: PackedVector2Array) -> void:
+	for edge: int in [0, 4]:
+		var width := kit_front_out(ring[edge], ring[edge + 1], _out(ring, ring[edge], ring[edge + 1]))
+		var axes := kit_rhythm(0.55, width - 0.55, [2, 2])
+		for row in 3:
+			var y := _g + 2.75 + row * 3.05
+			var poster := [Color("#aa956b"), Color("#839eaf"), Color("#d0d8d3")][row] as Color
+			kit_lesenes(axes[0] - 0.9, axes[0] + 0.9, y, y + 1.54, 1, poster, 1.8)
+			kit_lesenes(axes[1] - 0.9, axes[1] + 0.9, y, y + 1.54, 1, poster.darkened(0.15), 1.8)
+	for edge: int in [2, 10]:
+		var width := kit_front_out(ring[edge], ring[edge + 1], _out(ring, ring[edge], ring[edge + 1]))
+		kit_night("public_dark", 12.6)
+		var axes := kit_rhythm(0.0, width, [-0.6, 0.55, -0.6])
+		kit_stair_strip(axes[0], _g + 1.2, _g + 11.4, 0.43, KOMUNA_FRAME, KOMUNA_GLASS, 3.4)
+
+
+func _komuna_entrance(ring: PackedVector2Array) -> void:
+	var width := kit_front_out(ring[1], ring[2], _out(ring, ring[1], ring[2]))
+	kit_night("public_dark", 5.4)
+	var mid := width * 0.5
+	var steel := Color("#475d52")
+	kit_gateway(mid, _g + 0.1, 2.7, 1.65, steel, false)
+	for u in kit_rhythm(mid - 1.62, mid + 1.62, [1, 1.25, 1]):
+		kit_lobby(u - 0.44, u + 0.44, 2.62, Color("#a49373"), true)
+	kit_canopy(mid, _g + 3.66, 2.25, 1.4, steel, KOMUNA_BRICK)
+
+
+## One freestanding garden sign in the city's building mesh, behind the street boundary.
+func _komuna_garden_sign() -> void:
+	var at := Vector2(-1247.5, 764.0)
+	var along := Vector2(-KOMUNA_AXIS.y, KOMUNA_AXIS.x)
+	kit_front(at + along, at)
+	var ground: float = map.terrain_height(at.x, at.y)
+	var steel := Color("#303733")
+	_no_roof = true
+	for u: float in [-1.60, 3.60]:
+		_lbox(u, -0.12, 0.06, 0.08, ground - 0.12, ground + 2.8, steel)
+	kit_ledge(-1.70, 3.70, ground + 2.2, 0.09, steel, 0.035)
+	kit_face(0.025)
+	kit_letters("SCENA 31", 1.0, ground + 2.24, 0.92, Color("#f44c32"), M_LAMP)
+	_no_roof = false
+
+
+# --- Former Zoological Museum, Wilcza 64 (docs/landmarks/specs/muzeum_zoologii.md) -------------
+
+const ZOOLOGII_ORIGIN := Vector2(-1016.0, 1112.0)
+const ZOOLOGII_AXIS := Vector2(0.946, -0.326)
+const ZOOLOGII_WALL := Color("#b7afa0")
+const ZOOLOGII_ROOF := Color("#686c70")
+const ZOOLOGII_ACCENT := Color("#59685d")
+const ZOOLOGII_FRAME := Color("#e0dfd5")
+const ZOOLOGII_GLASS := Color("#74828a")
+
+
+## The Wilcza forecourt opens between two projections under the taller transverse roof.
+func _build_muzeum_zoologii(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(ZOOLOGII_ORIGIN, ZOOLOGII_ORIGIN + ZOOLOGII_AXIS)
+	var body := _lpoly([[-14.3, -12.3], [-7.1, -12.3], [-7.1, -4.5], [7.1, -4.5],
+		[7.1, -12.4], [14.25, -12.4], [14.25, 12.2], [7.0, 12.2],
+		[7.0, 4.1], [-6.7, 4.1], [-6.7, 12.2], [-7.5, 12.2], [-7.5, 13.5],
+		[-10.2, 13.5], [-10.2, 12.2], [-13.75, 12.2], [-14.0, 4.1], [-14.2, -4.5]])
+	var wing_shoulder := _g + 23.05
+	_prism(body, _g - 1.0, wing_shoulder, ZOOLOGII_WALL, Color.TRANSPARENT)
+	var rear := _lpoly([[-7.1, -12.3], [7.1, -12.4], [7.1, -4.5], [-7.1, -4.5]])
+	_prism(rear, _g - 1.0, _g + 2.9, ZOOLOGII_WALL, Color.TRANSPARENT)
+	_zoologii_roof_plane(rear, _g + 2.9, 1.9, Vector2(0.0, -0.3), ZOOLOGII_ROOF.darkened(0.26))
+
+	var main_eave := _g + 26.9
+	var main_roof := _lpoly([[-14.2, -4.5], [14.25, -4.5], [14.25, 4.1], [-14.0, 4.1]])
+	_prism(main_roof, wing_shoulder, main_eave, ZOOLOGII_WALL, Color.TRANSPARENT)
+	_frustum(main_roof, main_eave, _lrect(Rect2(-14.08, -0.23, 28.15, 0.2)),
+			_g + 28.8, ZOOLOGII_ROOF, ZOOLOGII_ROOF)
+	_lbox(-6.0, -0.4, 3.9, 1.25, _g + 27.9, _g + 30.1,
+			Color("#737775"), M_STONE, Color("#7b868d"))
+
+	var wing_roof := ZOOLOGII_ROOF.darkened(0.12)
+	var west_north := _lpoly([[-14.3, -12.3], [-7.1, -12.3], [-7.1, -4.5], [-14.2, -4.5]])
+	var west_south := _lpoly([[-14.0, 4.1], [-6.7, 4.1], [-6.7, 12.2], [-7.5, 12.2],
+		[-7.5, 13.5], [-10.2, 13.5], [-10.2, 12.2], [-13.75, 12.2]])
+	var east_north := _lrect(Rect2(7.1, -12.4, 7.15, 7.9))
+	var east_south := _lrect(Rect2(7.0, 4.1, 7.25, 8.1))
+	for ring: PackedVector2Array in [west_north, west_south]:
+		_zoologii_roof_plane(ring, wing_shoulder, 20.72, Vector2(-0.38, 0.0), wing_roof)
+	for ring: PackedVector2Array in [east_north, east_south]:
+		_zoologii_roof_plane(ring, wing_shoulder, 20.60, Vector2(0.38, 0.0), wing_roof)
+	_collide(body)
+	kit_front(_w(-9.9, 0.85), _w(-2.1, 0.85))
+	kit_night("public_dark", 30.1)
+	kit_ribbon(0.22, 7.58, _g + 28.68, 1.0, 0.78, ZOOLOGII_FRAME.darkened(0.32), ZOOLOGII_GLASS)
+	_zoologii_wilcza(body)
+	_zoologii_party_wall(body)
+	for edge: int in [0, 1, 2, 3, 4]:
+		var width := kit_front_out(body[edge], body[edge + 1], _out(body, body[edge], body[edge + 1]))
+		kit_night("public_dark", 26.9)
+		kit_panes(_spread(1.45, width - 1.45, 4 if edge == 2 else 2),
+				[_g + 6.45, _g + 10.35, _g + 14.25, _g + 18.15], 0.93, 1.85, ZOOLOGII_GLASS)
+
+
+## Finish the shaped wing and rear infill walls up to their single roof planes.
+func _zoologii_roof_plane(ring: PackedVector2Array, shoulder: float, height: float,
+		gradient: Vector2, colour: Color) -> void:
+	var roof := PackedVector3Array()
+	for p in ring:
+		roof.append(Vector3(p.x, _g + height + _local(p).dot(gradient), p.y))
+	for i in ring.size():
+		var j := (i + 1) % ring.size()
+		var out := _out(ring, ring[i], ring[j])
+		var a := Vector3(ring[i].x, shoulder, ring[i].y)
+		var b := Vector3(ring[j].x, shoulder, ring[j].y)
+		_quad(a, b, roof[j], roof[i], Vector3(out.x, 0.0, out.y), ZOOLOGII_WALL)
+	var rise := _a * gradient.x + _b * gradient.y
+	var normal := Vector3(-rise.x, 1.0, -rise.y).normalized()
+	var uv := Vector2(-1, -1)
+	var indices := Geometry2D.triangulate_polygon(ring)
+	for i in range(0, indices.size(), 3):
+		_tri(roof[indices[i]], roof[indices[i + 1]], roof[indices[i + 2]], normal, colour, uv, uv, uv, -1.0)
+
+
+## Four tall sash axes face Wilcza at the back of the forecourt. The wing ends are substantially blind.
+func _zoologii_wilcza(body: PackedVector2Array) -> void:
+	var width := kit_front_out(body[8], body[9], _out(body, body[8], body[9]))
+	kit_night("public_dark", 26.9)
+	var rows := [_g + 5.1, _g + 9.0, _g + 12.9, _g + 16.8]
+	var axes := kit_rhythm(0.85, width - 0.85, [1, 1, 1, 1])
+	kit_casements(axes, rows, 2.4, 0.62, ZOOLOGII_FRAME, ZOOLOGII_GLASS, Bars.TEE)
+	for y: float in rows.slice(1):
+		for u: float in axes:
+			kit_lesenes(u - 0.53, u + 0.53, y - 0.68, y - 0.19, 1,
+					ZOOLOGII_WALL.darkened(0.17), 1.06)
+	kit_casements(axes, [_g + 22.6], 2.15, 0.56, ZOOLOGII_FRAME, ZOOLOGII_GLASS, Bars.CROSS)
+	kit_ledge(0.15, width - 0.15, _g + 20.35, 0.27, ZOOLOGII_WALL.darkened(0.23), 0.18)
+	kit_shade(0.16, width - 0.16, _g + 20.32, 0.28, ZOOLOGII_WALL)
+	kit_shade(0.16, width - 0.16, _g + 26.64, 0.2, ZOOLOGII_WALL)
+	_zoologii_entrance(width)
+	for edge: int in [7, 9]:
+		width = kit_front_out(body[edge], body[edge + 1], _out(body, body[edge], body[edge + 1]))
+		kit_night("public_dark", 23.3)
+		kit_casements(kit_rhythm(0.45, width - 0.45, [1, 1]), rows + [_g + 20.7],
+				2.15, 0.55, ZOOLOGII_FRAME, ZOOLOGII_GLASS, Bars.CROSS)
+		kit_ledge(0.18, width - 0.18, _g + 0.22, 0.55, ZOOLOGII_ACCENT)
+		kit_shade(0.18, width - 0.18, _g + 4.2, 0.22, ZOOLOGII_WALL)
+	for edge: int in [6, 14]:
+		width = kit_front_out(body[edge], body[edge + 1], _out(body, body[edge], body[edge + 1]))
+		kit_night("public_dark", 23.3)
+		var rhythm := [0.65, -2.0] if edge == 6 else [-2.0, 0.65]
+		kit_casements(kit_rhythm(0.25, width - 0.25, rhythm), [_g + 9.0, _g + 12.9, _g + 16.8],
+				1.8, 0.29, ZOOLOGII_FRAME, ZOOLOGII_GLASS, Bars.MULLION)
+
+
+## Mostly blind brickwork beside the east service lane, with two high vertical slit axes.
+func _zoologii_party_wall(body: PackedVector2Array) -> void:
+	var width := kit_front_out(body[5], body[6], _out(body, body[5], body[6]))
+	kit_night("public_dark", 26.9)
+	var axes := kit_rhythm(0.6, width - 0.6, [-1.8, 0.55, 0.55, -1.4])
+	kit_casements(axes, [_g + 12.6, _g + 16.25], 1.9, 0.25,
+			ZOOLOGII_FRAME.darkened(0.25), ZOOLOGII_GLASS, Bars.NONE, false)
+	for u in kit_rhythm(0.95, width - 0.95, [0.5, 0.5, 0.5, -1.4, 0.6, 0.5]):
+		kit_lesenes(u - 0.36, u + 0.36, _g + 20.2, _g + 22.0, 1,
+				ZOOLOGII_WALL.darkened(0.18), 0.72)
+	kit_shade(0.22, width - 0.22, _g + 20.11, 0.17, ZOOLOGII_WALL)
+
+
+func _zoologii_entrance(width: float) -> void:
+	var mid := width * 0.5
+	kit_ledge(0.12, mid - 2.72, _g + 0.16, 0.65, ZOOLOGII_ACCENT)
+	kit_ledge(mid + 2.72, width - 0.12, _g + 0.16, 0.65, ZOOLOGII_ACCENT)
+	kit_flood(FLOOD_CREAM)
+	kit_lesenes(mid - 2.65, mid + 2.65, _g + 0.18, _g + 4.85, 1,
+			ZOOLOGII_WALL.darkened(0.20), 5.3)
+	_flood = false
+	kit_face(0.048)
+	kit_gateway(mid, _g + 0.1, 3.0, 1.55, ZOOLOGII_ACCENT, false)
+	for u: float in [mid - 1.02, mid, mid + 1.02]:
+		kit_lobby(u - 0.42, u + 0.42, 2.85, Color("#a29171"))
+	kit_canopy(mid, _g + 3.94, 2.57, 1.5, ZOOLOGII_ACCENT, ZOOLOGII_WALL)
+	kit_face(0.14)
+	kit_letters("ZBIORY", mid, _g + 3.28, 0.22, ZOOLOGII_FRAME)
+	kit_letters("PRZYRODNICZE", mid, _g + 3.08, 0.16, ZOOLOGII_FRAME)
