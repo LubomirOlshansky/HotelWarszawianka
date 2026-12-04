@@ -4,7 +4,7 @@
 
 Run it after the bake chain (bake_osm.py, bake_gugik.py, bake_ao.py, bake_lights.py,
 bake_water.py) and before the prebuilt city (tools/bake_city.gd), as docs/DEVELOPMENT.md "Map data"
-says. It reads centrum.json, lod2.bin and lod2.json and writes:
+says. It reads centrum.json, lots.json, lod2.bin and lod2.json and writes:
 
   index.json             the global index (docs/DEMO.md 2.4): what the whole map needs at
                          once: the lane graph, decks, approaches and tunnels, the points of
@@ -53,7 +53,7 @@ SECTOR = 512.0
 BUILDING_SLACK = 6.0   # bake_osm.py keeps buildings hanging this far over the map's edge
 # Loop 3d-1: what the split is made from (map-dir files, and this script), hashed into
 # sectors/split.stamp; tools/check_map_data.py SPLIT_INPUTS reads the same names.
-SPLIT_INPUTS = ["centrum.json", "lod2.bin", "lod2.json"]
+SPLIT_INPUTS = ["centrum.json", "lots.json", "lod2.bin", "lod2.json"]
 # Features (ways, areas, buildings) go to every sector within this many metres of their box:
 # their own triangles reach a road's width beyond its line (27.5 m wide, 10 m off its line at
 # most), and the builder looks round them (a shop sign looks up to ~33 m ahead for a street).
@@ -78,11 +78,11 @@ SECTOR_LISTS = {
     "carriage": "p", "kerbs": "p", "medians": "s", "guards": "p", "symbols": "xz", "sand": "p",
     "sandbars": "p", "rails": "p", "platforms": "p", "islands": "p", "lines": "p", "surfaces": "p",
     "steps": "p", "walls": "p", "garage_doors": "c", "tram_xings": "p", "asphalt_fills": "p", "tram_noses": "p",
-    "citywalls": "p",
+    "citywalls": "p", "lots": "p",
 }
 # Flat point lists: values per thing.
 SECTOR_POINTS = {"trees": 4, "lamps": 2, "signals": 3, "parked": 4, "benches": 3, "bins": 3,
-                 "bikes": 3, "columns": 3, "shelters": 3}
+                 "bikes": 3, "columns": 3, "shelters": 3, "tree_pits": 3}
 # Small whole-map lists every sector's builder reads as they are.
 SECTOR_WHOLE = ["lod2_cuts", "lod2_open"]
 # Keys only the sectors need (the rest of centrum.json goes to the index). The rails stay in the
@@ -90,7 +90,7 @@ SECTOR_WHOLE = ["lod2_cuts", "lod2_open"]
 SECTOR_ONLY = {"buildings", "markings", "carriage", "symbols", "sand", "sandbars", "surfaces",
                "steps", "lines", "walls", "garage_doors", "lamps", "benches", "bins",
                "bikes", "shelters", "trees", "trees3d_crown", "tram_xings", "asphalt_fills", "tram_noses",
-               "citywalls"}
+               "citywalls", "lots", "tree_pits"}
 
 # Where landmarks.gd looks for the building parts its sites are made of (it reads every
 # building whose centre lies inside one of these): the outlines it finds by name and the
@@ -507,9 +507,44 @@ def reach(bounds, map_dir):
     return [x0, z0, x1, z1]
 
 
+def lot_records(document):
+    """Read the geometry from a current lot bake or an older bare array of lots."""
+    return document["lots"] if isinstance(document, dict) else document
+
+
+def apply_lot_edits(data, document):
+    """Apply the lot bake's source-row edits before filing point things or baking their AO."""
+    lots = lot_records(document)
+    car_drops = {i for lot in lots for i in lot.get("c", [])}
+    car_moves = {i: [x, z, yaw] for lot in lots for i, x, z, yaw in lot.get("cm", [])}
+    edits = document.get("tree_edits", []) if isinstance(document, dict) else (
+        edit for lot in lots for edit in lot.get("t", []))
+    tree_edits = {edit[0]: edit[1:] for edit in edits}
+    if car_drops or car_moves:
+        cars = data["parked"]
+        data["parked"] = [v for i in range(0, len(cars), 4) if i // 4 not in car_drops
+                          for v in [*car_moves.get(i // 4, cars[i:i + 3]), cars[i + 3]]]
+    if tree_edits:
+        trees = data["trees3d"]
+        kept = [i for i in range(len(trees) // 6) if tree_edits.get(i, True)]
+        data["trees3d"] = [v for i in kept for v in [*tree_edits.get(i, trees[i*6:i*6 + 2]),
+                                                     *trees[i*6 + 2:i*6 + 6]]]
+        for key in ("trees3d_crown", "trees3d_kind"):
+            values = data.get(key, [])
+            if values:
+                data[key] = [values[i] for i in kept if i < len(values)]
+
+
 def main(map_dir):
     with open(os.path.join(map_dir, "centrum.json"), encoding="utf-8") as fh:
         data = json.load(fh)
+    with open(os.path.join(map_dir, "lots.json"), encoding="utf-8") as fh:
+        lot_bake = json.load(fh)
+    data["lots"] = lot_records(lot_bake)
+    data["tree_pits"] = [value for pit in lot_bake.get("tree_pits", []) for value in pit] if isinstance(lot_bake, dict) else []
+    # centrum.json is the unchanged source. File the corrected trunks and cars in
+    # the sector at their final position, keeping each crown beside its trunk.
+    apply_lot_edits(data, lot_bake)
     shape = map_shape.of(data)
     grid = Grid(reach(data["bounds"], map_dir), shape.grow(GROUND_CELL) if shape.outside else None)
     keys = grid.keys()
@@ -564,15 +599,19 @@ def main(map_dir):
     # The scanned trees and their crown scales, one scale per tree, kept in step.
     real = data.get("trees3d", [])
     crowns = data.get("trees3d_crown", [])
+    kinds = data.get("trees3d_kind", [])
     for s in sectors.values():
         s["trees3d"] = []
         s["trees3d_crown"] = []
+        s["trees3d_kind"] = []
     for i in range(0, len(real) - 5, 6):
         x, z = real[i], real[i + 1]
         for k in grid.touching((x, z, x, z), POINT_MARGIN):
             sectors[k]["trees3d"].extend(real[i:i + 6])
             if i // 6 < len(crowns):
                 sectors[k]["trees3d_crown"].append(crowns[i // 6])
+            if i // 6 < len(kinds):
+                sectors[k]["trees3d_kind"].append(kinds[i // 6])
             counts[k] += 1
 
     # Structures: the deck piers, the tunnels' portal frames and roads (their heights stay global).

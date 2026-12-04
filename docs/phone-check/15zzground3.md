@@ -1,0 +1,2 @@
+part: 5
+| 15zzground3 | Drive the lot by Marii Konopnickiej (100, 592) and the Powiśle lot (749, 467) in daylight and rain. Fly over the large lot in Praga (1568, −1025) with the BENCH card open. | White stripes sit between the parked cars. The paired rows leave plain asphalt aisles, rain darkens the asphalt and puddles run across the paint. Check that the stripes fade without shimmer as the helicopter climbs and that frame time holds on the A56 and iPhone. | Empty ground PR 3 |
