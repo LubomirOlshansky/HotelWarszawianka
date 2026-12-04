@@ -1666,6 +1666,8 @@ func build_barriers(st) -> void:
 	_stairs_for_walls()
 	var gate_segs: Array = []
 	for l in map.data.get("lines", []):
+		if str(l.get("ty", "")) == "removed":
+			continue  # fence check 2026-12-03: a line typed `removed` (class G, tools/object_types.py) stands nowhere, in every look
 		var site_wall: Array = _site_wall(l["p"]) if l["k"] == "wall" or l["k"] == "fence" else []
 		if not site_wall.is_empty() and str(site_wall[1]) == "":
 			continue
