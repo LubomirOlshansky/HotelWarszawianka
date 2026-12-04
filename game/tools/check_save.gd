@@ -43,6 +43,7 @@ extends SceneTree
 const ChairRace := preload("res://scripts/chair_race.gd")
 const Ghost := preload("res://scripts/chair_ghost.gd")
 const Wallet := preload("res://scripts/wallet.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Title := preload("res://scripts/title.gd")
 const SCRATCH := "user://check_save.cfg"
@@ -230,7 +231,20 @@ func _old_story() -> void:
 	b.load_save()
 	_expect(b.intro.has("qdone_meet") and b.intro.has("qdone_boat") and int(b.intro.get("tajny", 0)) == 3,
 			"the settled marks did not survive a save and load: %s" % b.intro)
+	b.save()
 	b.free()
+	# Once: the settled save, loaded again, gets nothing more written into it by the load.
+	var file := ConfigFile.new()
+	file.load(SCRATCH)
+	var on_disk := {}
+	for key in file.get_section_keys("intro"):
+		on_disk[key] = int(file.get_value("intro", key))
+	var c := Wallet.new()
+	c.path = SCRATCH
+	c.load_save()
+	_expect(c.intro == on_disk and on_disk.has("qdone_meet"), "the second load settled again: %s, the file %s" % [c.intro, on_disk])
+	_expect(not StoryArc.settle_old(c.intro, c.jobs), "a settled save still has something to settle: %s" % c.intro)
+	c.free()
 	_drop(SCRATCH)
 
 
