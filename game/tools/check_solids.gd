@@ -139,12 +139,16 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-04 (rows 77-79: +0): the Długa and Ogrodowa models, WSA, Hoserów,
 ## Warsaw Corporate Centre and the campus models change collision outside these six sectors.
 ## Recorded as then-main plus this delta (47089 + 0 after #1312), both city paths equal.
+## 2026-12-04 (rows 80, 82, 83: -409): ZNP replaces its joint run in (1, -1), -338 faces.
+## BFG and DSP replace the old walls in (-2, 1), -71 faces, with the DSP cut keeping the southern
+## neighbour's collision. The other models are outside these six sectors. Fresh scoped bakes
+## matched on both city paths: then-main 47089 + (-409) = 46680.
 ## 2026-12-04 (TD-31 PR 4, lids over tunnel mouths): +116 faces, all in the `portal` class of
 ## (1, -1) (6 → 122): the headwall wings and the lid parapets at the Trasa Łazienkowska mouths,
-## measured on a fresh cloud bake of the branch with and without them (47310 → 47426), and
-## recorded as then-main plus this delta (47089 → 47205 after #1312 and rows 77-79), both city
-## paths equal.
-const TOTAL := 47205
+## measured on a fresh cloud bake of the branch with and without them (47310 → 47426), on the
+## bake merged with main at 47089 (47205, both city paths equal), and recorded as then-main plus
+## this delta after rows 80, 82, 83 (46680 → 46796).
+const TOTAL := 46796
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The

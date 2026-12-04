@@ -806,6 +806,15 @@ const INFO := {
 	"brzozowski": ["Pałac Brzozowskich",
 			"Pałac z kolumnowym gankiem ukryty w podwórzu przy Brackiej.",
 			"A columned palace hidden in a courtyard off Bracka."],
+	"metropoint": ["Biurowiec przy Hrubieszowskiej 6B",
+			"Szklane biura ze srebrnymi żaluzjami i zielonymi tarasami.",
+			"Glass offices with silver fins and planted terraces."],
+	"pauza_ochota": ["Dom przy Joteyki 3",
+			"Jasne mieszkania i otwarty dziedziniec od strony parku.",
+			"Pale apartments around an open courtyard facing the park."],
+	"polityka_bldg": ["Dom redakcji przy Słupeckiej 6",
+			"Dwa skrzydła redakcji połączone przeszklonym łącznikiem.",
+			"Two editorial wings joined by a glazed link."],
 	"mokotowska_square": ["Mokotowska Square",
 			"Jasny biurowiec dawnego Metalexportu przy Mokotowskiej.",
 			"The former Metalexport offices in pale stone on Mokotowska."],
@@ -815,6 +824,12 @@ const INFO := {
 	"norway_house": ["Norway House",
 			"Kamienny biurowiec z zielonym przeszkleniem przy Lwowskiej.",
 			"A stone office building with green glazing on Lwowska."],
+	"bfg": ["Bankowy Fundusz Gwarancyjny",
+			"Kamienny biurowiec ze szklanym sklepieniem przy Skorupki 4.",
+			"A stone office with a glazed barrel roof at Skorupki 4."],
+	"dsp": ["Dom Spółdzielczości Pracy",
+			"Jasny gmach z ciemnym parterem przy Żurawiej 47.",
+			"A pale building with a dark base at Żurawia 47."],
 	"ibis_styles": ["ibis Styles Warszawa Centrum",
 			"Hotel z zielonymi pasami i przeszklonym narożnikiem.",
 			"A hotel with green stripes and a glazed corner."],
@@ -1028,6 +1043,12 @@ const INFO := {
 	"cube_house": ["Cube House",
 			"Biała kostka przy Topieli, z wykuszami jak wysunięte szuflady.",
 			"A white cube on Topiel, its bays sticking out like half-open drawers."],
+	"znp": ["Związek Nauczycielstwa Polskiego",
+			"Wieża z wysokim oknem klatki schodowej zamyka dziedziniec.",
+			"A tall stair window faces the courtyard at the teachers’ union."],
+	"carpathia": ["Carpathia Office House",
+			"Na rogu Zajęczej i Topiel jasny kamień otacza szklany hol.",
+			"Pale stone frames a two-storey glass lobby on Zajęcza and Topiel."],
 	"hortus": ["Hortus",
 			"Biura i kamienica wokół ogrodu, tam gdzie stała fabryka cukierków. Hortus to po łacinie ogród.",
 			"Offices and a tenement-style block round a garden, where a sweet factory stood. Hortus is Latin for garden."],
@@ -1929,6 +1950,9 @@ func _find_sites() -> void:
 	_find_hortus()
 	_find_moderna()
 	_find_flisac()
+	# Row 82: the teachers’ union and Carpathia take over from the survey and OSM shells.
+	_find_znp()
+	_find_carpathia()
 	# Al. Jerozolimskie 57-63 (F's photos, 2026-11-15): Nowa Jerozolima's red tenement and the row beside it.
 	_find_jerozolimskie57()
 	# Plac Krasińskich (CITY_INVENTORY 22 and 79, 2026-11-02): the Uprising Monument and the palace.
@@ -2155,6 +2179,7 @@ func _find_sites() -> void:
 	# Row 44 has cards. Its site indices must still match the picking IDs.
 	_find_okrzei44()
 	_find_south_centre_offices()
+	_find_skorupki_and_zurawia()
 	_find_nobu_and_sww()
 	_find_ibis_hotels()
 	var bagienski := _landmark("Kamienica Bagieńskiego")
@@ -2190,6 +2215,12 @@ func _find_sites() -> void:
 	_add_site("wcc", [_landmark("Warsaw Corporate Centre")])
 	_find_solec_ludna()
 	_find_gryfy_indigo_brzozowski()
+	# Row 80: the carded models take their named outlines before the quiet sites.
+	for entry: Array in [["metropoint", "Metropoint Office"], ["pauza_ochota", "Pauza Ochota"],
+			["polityka_bldg", "Polityka"]]:
+		var outline := _landmark(entry[1])
+		if outline.size() >= 3:
+			_add_site(entry[0], [outline])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2461,6 +2492,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_moderna(s)
 			"flisac":
 				_build_flisac(s)
+			"znp":
+				_build_znp(s)
+			"carpathia":
+				_build_carpathia(s)
 			"pomnik_powstania":
 				_build_pomnik_powstania(s)
 			"krasinski":
@@ -2563,6 +2598,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_przezdziecki(s)
 			"bibl_krasinskich":
 				_build_bibl_krasinskich(s)
+			"metropoint":
+				_build_metropoint(s)
+			"pauza_ochota":
+				_build_pauza_ochota(s)
+			"polityka_bldg":
+				_build_polityka_bldg(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":
@@ -2571,6 +2612,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_stratos(s)
 			"norway_house":
 				_build_norway_house(s)
+			"bfg":
+				_build_bfg(s)
+			"dsp":
+				_build_dsp(s)
 			"rpo":
 				_build_rpo(s)
 			"radziwillowa":

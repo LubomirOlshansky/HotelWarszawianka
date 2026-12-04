@@ -4,12 +4,12 @@ Each row of the modelling queue (rows 1-102, towers T, paused rebuilds A, named 
 streets C) and of the ranked next-100 list (3 Dec 2026) is one file here, so two lanes that mark
 their own rows never touch the same file (audit, 2026-12-03). `tools/model_tracker.py` reads them all.
 
-- `queue-001.md` ... `queue-102.md`, `queue-T001.md`, `queue-A001.md`, `queue-B001.md`, `queue-C001.md`
+- `queue-001.md` ... `queue-102.md`, `queue-T001.md`, `queue-A001.md`, `queue-B001.md`, `queue-C001.md`, `queue-N001.md` (the north-east area, 4 Dec)
 - `next-001.md` ... `next-100.md`
 
 The format: a `# Name` line, then `key: value` lines. Queue rows: `source`, `section`, `lane` (C Codex,
 G Gemini), `district`, `now` (the state: `generic`, `built, #1261 merged`, `parked ...`, `SKIPPED ...`),
-`claim` (who is building it), `notes`. Next-100 rows: `source`, `why`, `where`, `also`, `x`, `z`.
+`claim` (who is building it), `notes`, and optionally `priority` (P1-P4) and `x`, `z` (game metres, for a place the map does not name yet). Next-100 rows: `source`, `why`, `where`, `also`, `x`, `z`.
 A lane that starts a row writes `claim:`; when its PR merges, the row's `now:` says `built, #N`.
 To tie a row to a site whose name the tracker can't match, write the key in backticks in `notes:`.
 A new row is a new file with the next free number.
