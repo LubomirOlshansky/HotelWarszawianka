@@ -1,0 +1,2 @@
+part: 5
+| 15zzvipkacfaces | QUESTS → Personal shopper: take Klaudia, answer Pani Bożena's call half way. QUESTS → The drop queue: pick up Fabian and the three sitters | Klaudia, Pani Bożena (also on her ringing call), Fabian, Pani Wiesia, Pan Gienek and Julka each show their own face beside their lines (no letter on a disc); the faces read at thumb size and match the rest of the set | Vipkac faces |

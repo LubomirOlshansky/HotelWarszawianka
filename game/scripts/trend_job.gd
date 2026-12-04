@@ -46,10 +46,16 @@ const Crowds := preload("res://scripts/crowds.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const CoffeeRun := preload("res://scripts/coffee_run.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const KebabStand := preload("res://scripts/kebab_stand.gd")
+const KebabStandUi := preload("res://scripts/kebab_stand_ui.gd")
 ## Story PR 2 (fix-plan v2 "the next chapter rings early and first"): while padel is the story's next
 ## chapter, Kuba's call comes this many seconds of play into a session, or after the run that
 ## finished the chapter before it (the opening), instead of DESKI_FIRST.
 const NEXT_AT := Vector2(25.0, 40.0)
+## Kuba's chapter call refused for now (the player by the deck, not free) tries again this soon while
+## padel is the story's next chapter; before, the refusal burned the whole DESKI_COOL (20 minutes
+## without Kuba; Fable's critique of the handoff plan, 2026-12-03).
+const DESKI_RETRY := 20.0
 
 ## Wiralek's pink (not the kebab's orange, not the passengers' teal).
 const COLOUR := Color("#ff7ac8")
@@ -165,6 +171,20 @@ const ML_RESPECT := 15
 const ML_COLOUR := Color("#ffbf5f")
 const ML_GRADES := [7.5, 8.0, 8.5, 9.0, 9.5]
 const ML_COLD_GRADE := 3.0
+## The kebab MLASK (docs/design/kebab-minigame.md): once Tajny klient is done (the save's `keep`
+## TAJNY_KEEP), every ML_KEBAB_EVERY-th request of his is a kebab from KEBAB U KEMALA, made at the 2D
+## stand (kebab_stand_ui.gd, the stand ML_STAND) to his wish. Its grade is `ml_grade`, not a roll,
+## and the tip comes only from ML_TIP_FROM up. --mlask-kebab makes every request a kebab one.
+const ML_KEBAB_EVERY := 2
+const TAJNY_KEEP := "kemal_mlask"
+const ML_STAND := "kemal"
+const ML_KEMAL := "KEBAB U KEMALA"
+## The heat's par time: ML_PAR_PAD s plus the road at ML_PAR_MPS (a brisk city drive); full heat
+## up to it, none at ML_WARM.
+const ML_PAR_MPS := 9.0
+const ML_PAR_PAD := 20.0
+const ML_TIP_FROM := 8.5
+const ML_POUR := {"good": 0.0, "dry": -0.6, "jacket": -0.3}
 ## "Dżemini" (G5b): the shop (crowds.gd / storefronts.gd id), the save key, the first call after this
 ## much play (s), again this long after a skip, the pay *guess*, the COTAM card's green, the sticker.
 const DZ_SITE := "dzemini_kebab"
@@ -203,7 +223,7 @@ static var CALL_REST: float = Pacer.num("trend", "call_rest")
 const CUSTOMERS := ["Ania z HR", "Tomek z IT", "Kasia z marketingu", "Paweł z finansów", "Ola z działu prawnego", "Michał ze sprzedaży"]
 
 ## The run's stage (the kit's `phase` is RUN then); `order["stage"]` still names the step inside it.
-enum Stage { NONE, PICKUP, DELIVER, RESULT }
+enum Stage { NONE, PICKUP, DELIVER, RESULT, COUNTER }
 
 var rivals: Node
 var jobs: Node
@@ -299,6 +319,12 @@ var _kawa_glow_t := 0.0
 const KAWA_CALL_R := 1800.0
 ## "Mlask": the van {spot, at: Vector3, ring: Vector3, yaw} or {}, its node.
 var van := {}
+## --mlask-kebab: every MLASK request is the kebab one (test runs).
+var mlask_kebab := false
+## (bool) -> void: the city's 3D drawn or not, while the stand is up (GameCtx.city_drawn).
+var city_drawn: Callable
+var _ml_n := 0
+var _stand_ui: KebabStandUi
 var _van_node: MeshInstance3D
 var _van_day := -1
 ## The fans' node (a child of the van), their bubble timer, the egg's stop timer and its callback
@@ -358,6 +384,8 @@ func install(ctx: GameCtx) -> bool:
 	name = "TrendJob"
 	autopilot = ctx.flags.autopilot
 	log_on = ctx.flags.trend_log
+	mlask_kebab = ctx.flags.mlask_kebab
+	city_drawn = ctx.city_drawn
 	dialogue = ctx.dialogue
 	rivals = ctx.rivals
 	jobs = ctx.jobs
@@ -384,10 +412,15 @@ func other_ended(_a: Node) -> void:
 	_padel_soon()
 
 
+## Padel is the story's next chapter on this save.
+func _padel_next() -> bool:
+	return wallet != null and "intro" in wallet and StoryArc.next_id(wallet.intro, wallet.jobs) == "padel"
+
+
 ## Padel is the story's next chapter (story_arc.gd `next_id`): its call comes NEXT_AT s from now,
 ## unless it is already sooner.
 func _padel_soon() -> void:
-	if padel_held or wallet == null or not ("intro" in wallet) or StoryArc.next_id(wallet.intro, wallet.jobs) != "padel":
+	if padel_held or not _padel_next():
 		return
 	_deski_at = minf(_deski_at, _played + randf_range(NEXT_AT.x, NEXT_AT.y))
 
@@ -567,7 +600,7 @@ func _look() -> void:
 		if offer_kawa_call():
 			return
 	if calls_ok and not padel_held and not story_closed_now("padel") and hour >= DESKI_HOURS[0] and hour < DESKI_HOURS[1] and _played >= _deski_at:
-		_deski_at = _played + DESKI_COOL
+		_deski_at = _played + (DESKI_RETRY if _padel_story() and _padel_next() else DESKI_COOL)  # a call that rings sets DESKI_COOL itself
 		if offer_deski_call():
 			return
 	if crowds != null and crowds.by_id.has(Crowds.PADEL_ID) and int(Crowds.padel_queue(hour, life.weekday_now())[0]) >= CZ_MIN_QUEUE:
@@ -586,7 +619,7 @@ func _look() -> void:
 			return
 
 
-## G12c: the places for the full map's ZADANIA AUTO list while nothing is on: the open Wiralek
+## G12c: the places for the full map's ZADANIA list while nothing is on: the open Wiralek
 ## slots ("Na czasie", only those not cooling down, so driving there brings the request), Kebabulo's
 ## van while it is out (Mlask) and PISTACJA's door during its Friday drop (Limitka). Each:
 ## {group, at (map x, z), colour, name [pl, en]}, as jobs.gd `offer_places`.
@@ -900,12 +933,63 @@ static func grade_words(g: float) -> Array:
 	return ["%s %s" % [num_pl, word], "%s SMACK%s" % [num_en, "" if num_en == "1" else "S"]]
 
 
-## The pay for `road_m` metres by road (the bring leg; the sticker goes back the same way).
-static func ml_pay(road_m: float, warm: bool, on_time: bool) -> Dictionary:
+## The pay for `road_m` metres by road (the bring leg; the sticker goes back the same way). The
+## kebab MLASK passes its `grade`: the tip only from ML_TIP_FROM up (the stand's stake).
+static func ml_pay(road_m: float, warm: bool, on_time: bool, grade := -1.0) -> Dictionary:
 	var base := ML_BASE + roundi(ML_PER_KM * 2.0 * road_m / 1000.0)
 	var good := warm and on_time
-	var tip := ML_TIP if good else 0
+	var tip := ML_TIP if good and (grade < 0.0 or grade >= ML_TIP_FROM) else 0
 	return {"zl": (base if good else roundi(base * 0.5)) + tip, "base": base, "tip": tip, "respect": ML_RESPECT if good else 0}
+
+
+## The kebab MLASK's par time for `road_m` metres by road (full heat up to it).
+static func ml_par(road_m: float) -> float:
+	return minf(ML_PAR_PAD + road_m / ML_PAR_MPS, ML_WARM * 0.8)
+
+
+## The heat, 1 at `par_s` or sooner, 0 at ML_WARM, linear between (pure).
+static func ml_heat(bring_s: float, par_s: float) -> float:
+	return clampf((ML_WARM - bring_s) / maxf(ML_WARM - par_s, 1.0), 0.0, 1.0)
+
+
+## The kebab MLASK's grade (pure): 7, +1 his dish, +0.5 his sauce, + up to 1 for the heat, the pour
+## (ML_POUR), to 0.1 in 6-9.5; 10 for his dish and sauce, a good pour and in par time; over ML_WARM
+## cold, ML_COLD_GRADE.
+static func ml_grade(dish_ok: bool, sauce_ok: bool, bring_s: float, par_s: float, pour: String) -> float:
+	if bring_s > ML_WARM:
+		return ML_COLD_GRADE
+	if dish_ok and sauce_ok and pour == "good" and bring_s <= par_s:
+		return 10.0
+	var g := 7.0 + (1.0 if dish_ok else 0.0) + (0.5 if sauce_ok else 0.0) + ml_heat(bring_s, par_s) + float(ML_POUR.get(pour, 0.0))
+	return clampf(roundf(g * 10.0) / 10.0, 6.0, 9.5)
+
+
+## What the review's roast is about (pure): the mrozulo_review tag of what cost most ("wrong_dish",
+## "wrong_sauce", "cooling", "dry", "jacket"), "perfect" for a 10, "cold" over ML_WARM, else
+## "kebab_good".
+static func ml_roast(dish_ok: bool, sauce_ok: bool, bring_s: float, par_s: float, pour: String) -> String:
+	if bring_s > ML_WARM:
+		return "cold"
+	if ml_grade(dish_ok, sauce_ok, bring_s, par_s, pour) >= 10.0:
+		return "perfect"
+	var costs := {"wrong_dish": 0.0 if dish_ok else 1.0, "wrong_sauce": 0.0 if sauce_ok else 0.5,
+			"cooling": 1.0 - ml_heat(bring_s, par_s), pour: -float(ML_POUR.get(pour, 0.0))}
+	var worst := "kebab_good"
+	var most := 0.25
+	for k: String in costs:
+		if float(costs[k]) > most:
+			most = float(costs[k])
+			worst = k
+	return worst
+
+
+## The wish's words [Polish, English] ("BOX · CZOSNKOWY"), from the stand's menu words.
+static func wish_words(wish: Vector2i) -> Array:
+	var d := KebabStand.say("dish_%d" % wish.x)
+	var c := KebabStand.say("sauce_%d" % wish.y)
+	if d.is_empty() or c.is_empty():
+		return ["?", "?"]
+	return ["%s · %s" % [d[0], c[0]], "%s · %s" % [d[1], c[1]]]
 
 
 ## Puts the van at today's spot while it is out (twice a second, from _look).
@@ -1027,7 +1111,11 @@ func offer_mlask(force_here := false) -> bool:
 	if van.is_empty():
 		return false
 	var vr: Vector3 = van["ring"]
-	var place := _new_place(Vector2(vr.x, vr.z), life.hour_now())
+	var kebab := _kebab_turn()
+	var place := _kemal_place() if kebab else {}
+	if place.is_empty():
+		kebab = false
+		place = _new_place(Vector2(vr.x, vr.z), life.hour_now())
 	if place.is_empty():
 		if log_on:
 			print("trend job: Kebabulo found no new place open")
@@ -1041,11 +1129,136 @@ func offer_mlask(force_here := false) -> bool:
 			"body": ["Siema, tu Kebabulo! %s, nowe miejsce. Weź mi coś, tylko ma być ciepłe." % order["word"],
 			"Hi, Kebabulo here! %s, a new place. Grab me something, and keep it warm." % order["word"]],
 			"buttons": PackedStringArray(["ACCEPT", "SKIP"])}
+	if kebab:
+		var menu: Dictionary = KebabStand.stand_of(ML_STAND)
+		var wish := Vector2i(_rng.randi() % maxi(1, (menu.get("dishes", []) as Array).size()),
+				_rng.randi() % maxi(1, (menu.get("sauces", []) as Array).size()))
+		var ww := wish_words(wish)
+		order["kebab"] = true
+		order["wish"] = wish
+		order["wish_words"] = ww
+		order["par"] = ml_par(road)
+		_asked["body"] = ["Siema, tu Kebabulo! %s. Weź mi kebaba: %s. I ma być ciepłe!" % [ML_KEMAL, ww[0]],
+				"Hi, Kebabulo here! %s. Get me a kebab: %s. And keep it warm!" % [ML_KEMAL, ww[1]]]
+	_ml_n += 1
 	_offer()
 	hud.ticker_out()
 	if log_on:
-		print("trend job: Kebabulo's offer: %s, %.0f m" % [order["word"], road])
+		print("trend job: Kebabulo's offer: %s, %.0f m%s" % [order["word"], road,
+				(", the wish %s (par %.0f s)" % [order["wish_words"][1], order["par"]]) if kebab else ""])
 	return true
+
+
+## This request is the kebab one: --mlask-kebab, or every ML_KEBAB_EVERY-th once Tajny klient is done.
+func _kebab_turn() -> bool:
+	if mlask_kebab:
+		return true
+	return wallet != null and bool(wallet.keep.get(TAJNY_KEEP, false)) and _ml_n % ML_KEBAB_EVERY == ML_KEBAB_EVERY - 1
+
+
+## KEBAB U KEMALA's kerb as a new place (`_new_place`'s shape), or {}.
+func _kemal_place() -> Dictionary:
+	if crowds == null or not crowds.by_id.has(Crowds.KEMAL_ID):
+		return {}
+	var site: Dictionary = crowds.sites[crowds.by_id[Crowds.KEMAL_ID]]
+	if not site.has("door") or not site.has("out"):
+		return {}
+	var door: Vector2 = site["door"]
+	var k: Dictionary = jobs._kerb(door, door - (site["out"] as Vector2) * 4.0, 3.5, [1.4, 2.2, 3.0])
+	if k.is_empty():
+		return {}
+	var kerb: Vector2 = (k["centre"] as Vector2) + (k["side"] as Vector2) * 2.0
+	return {"name": ML_KEMAL, "ring": Vector3(kerb.x, graph.surface(k["edge"], kerb), kerb.y), "edge": k["edge"],
+			"s": k["s"], "slot": -1, "site": Crowds.KEMAL_ID}
+
+
+func _is_ml_kebab() -> bool:
+	return _is_ml() and bool(order.get("kebab", false))
+
+
+## The queue let him in: Kemal's 2D stand to Kebabulo's wish (his ticket, his tab), the world held
+## (kebab_stand_ui.gd `hold_world`, the one copy Tajny's run uses too). WYJDŹ: `_counter_done`.
+func _open_counter() -> void:
+	stage = Stage.COUNTER
+	order["stage"] = "counter"
+	_hold = 0.0
+	hide_status()
+	_beacon.waving = false
+	if _stand_ui == null:
+		_stand_ui = KebabStandUi.new()
+		_stand_ui.name = "KebabStand"
+		var host: Node = hud.get_parent() if hud != null and hud.get_parent() != null else self
+		host.add_child(_stand_ui)
+		_stand_ui.finished.connect(_counter_done)
+	_stand_ui.wire(hud, wallet, autopilot, log_on)
+	_stand_ui.hold(car, hud, city_drawn)
+	_stand_ui.open(ML_STAND, false, order["wish"])
+	if log_on:
+		print("trend job: the MLASK counter at %s, the wish %s" % [ML_KEMAL, order["wish_words"][1]])
+
+
+## WYJDŹ: the kebab made (kebab_stand.gd `result`, on Kebabulo's tab); to the van, the clock from now.
+func _counter_done(r: Dictionary) -> void:
+	_stand_ui.release()
+	if phase != Phase.RUN or stage != Stage.COUNTER:
+		return
+	order["made"] = r
+	order["stage"] = "fetch"
+	stage = Stage.DELIVER
+	_clock = 0.0
+	_t = 0.0
+	_beacon.waving = true
+	_beacon.place(order["door_ring"], ARRIVE - 0.5)
+	hud.toast("Kebab dla Kebabula! Wieź, póki ciepły", "Kebabulo's kebab! Bring it while it's hot")
+	if log_on:
+		var w: Vector2i = order["wish"]
+		print("trend job: the MLASK kebab made: dish %d (wish %d), sauce %d (wish %d), pour %s, tipped %s" % [
+				int(r.get("dish", -1)), w.x, int(r.get("sauce", -1)), w.y, str(r.get("pour", "good")), str(r.get("tipped", false))])
+
+
+## The stand taken down with the run, any way it ends (the one exit, `_ended`).
+func _close_counter() -> void:
+	if _stand_ui != null and _stand_ui.inside:
+		_stand_ui.hide_now()
+
+
+## At the van with the kebab: the graded review, the pay, the end (no sticker leg: Kemal has his).
+func _arrive_ml_kebab() -> void:
+	var made: Dictionary = order.get("made", {})
+	var w: Vector2i = order["wish"]
+	var dish_ok := int(made.get("dish", -1)) == w.x
+	var sauce_ok := int(made.get("sauce", -1)) == w.y
+	var pour := str(made.get("pour", "good"))
+	var par := float(order["par"])
+	var warm := _clock <= ML_WARM
+	var g := ml_grade(dish_ok, sauce_ok, _clock, par, pour)
+	var roast := ml_roast(dish_ok, sauce_ok, _clock, par, pour)
+	order["warm"] = warm
+	order["grade"] = g
+	var got := wish_words(Vector2i(int(made.get("dish", 0)), int(made.get("sauce", 0))))
+	var want_d := KebabStand.say("dish_%d" % w.x)
+	var want_s := KebabStand.say("sauce_%d" % w.y)
+	var got_d := KebabStand.say("dish_%d" % int(made.get("dish", 0)))
+	var l: Array = dialogue.line("mrozulo_review", roast, true) if dialogue != null else []
+	var line := [str(l[0]), str(l[1])] if not l.is_empty() else ["Je się. Mlaska się.", "One eats. One smacks."]
+	for i in 2:
+		var want: String = str((want_s if roast == "wrong_sauce" else want_d)[i]) if not want_d.is_empty() and not want_s.is_empty() else "?"
+		line[i] = line[i].replace("{want}", want).replace("{got}", str(got_d[i]) if not got_d.is_empty() else "?")
+	var r := ml_pay(float(order["road"]), warm, true, g)
+	wallet.pay(int(r["zl"]), int(r["respect"]), "trend")
+	done += 1
+	var gw := grade_words(g)
+	order["stage"] = "done"
+	stage = Stage.RESULT
+	_t = 0.0
+	hide_status()
+	_beacon.waving = false
+	show_side_card(["RECENZJA · %s" % gw[0], "Review · %s" % gw[1]],
+			["„%s”\nChciał: %s · dostał: %s\n+%d zł (napiwek %d zł), +%d szacunku" % [line[0], order["wish_words"][0], got[0], int(r["zl"]), int(r["tip"]), int(r["respect"])],
+			"\"%s\"\nWanted: %s · got: %s\n+%d zł (tip %d zł), +%d respect" % [line[1], order["wish_words"][1], got[1], int(r["zl"]), int(r["tip"]), int(r["respect"])]],
+			PackedStringArray(["OK"]), RESULT_LIFE)
+	print("trend job: Kebabulo graded the kebab after %.0f s (par %.0f s, %s): %s, %s; +%d zł (base %d, tip %d), +%d respect" % [
+			_clock, par, roast, gw[1], "dish ok" if dish_ok else "wrong dish", int(r["zl"]), int(r["base"]), int(r["tip"]), int(r["respect"])])
 
 
 func _is_ml() -> bool:
@@ -1335,7 +1548,9 @@ func _begin() -> void:
 	_beacon.recolour(ML_COLOUR if _is_ml() or _is_dz() else (DROP_COLOUR if _is_drop() else (CZ_COLOUR if _is_cz() else COLOUR)))
 	_beacon.waving = false
 	_beacon.place(order["ring"], PICKUP - 0.5, true, false)
-	if _is_ml():
+	if _is_ml_kebab():
+		hud.toast("Mlask: kebab dla Kebabula u Kemala", "Smack: a kebab for Kebabulo at Kemal's")
+	elif _is_ml():
 		hud.toast("Mlask: na wynos dla Kebabula", "Smack: a takeaway for Kebabulo")
 	elif _is_dz():
 		hud.toast("Dżemini: kebab dla Kebabula, Świętokrzyska", "Dżemini: a kebab for Kebabulo, on Świętokrzyska")
@@ -1372,6 +1587,9 @@ func _pickup_tick(dt: float) -> void:
 	var hold_for := DROP_HOLD if is_drop else PICKUP_HOLD
 	if d < PICKUP and car.vel.length() < PICKUP_SPEED and not flying:
 		_hold += dt
+		if _hold >= hold_for and _is_ml_kebab():
+			_open_counter()
+			return
 		if _hold >= hold_for:
 			stage = Stage.DELIVER
 			_clock = 0.0
@@ -1400,7 +1618,9 @@ func _pickup_tick(dt: float) -> void:
 		status("DŻEMINI · ODBIÓR", "", "%d m" % roundi(d), ["Stań przy kolejce", "Stop by the queue"], _hold / PICKUP_HOLD, ML_COLOUR)
 		return
 	if _is_ml():
-		status("MLASK · %s" % order["word"], "", "%d m" % roundi(d), ["Stań przy kolejce", "Stop by the queue"], _hold / PICKUP_HOLD, ML_COLOUR)
+		var hint := ["Kebabulo: %s" % order["wish_words"][0], "Kebabulo: %s" % order["wish_words"][1]] if _is_ml_kebab() and d > 40.0 \
+				else ["Stań przy kolejce", "Stop by the queue"]
+		status("MLASK · %s" % order["word"], "", "%d m" % roundi(d), hint, _hold / PICKUP_HOLD, ML_COLOUR)
 		return
 	if _is_cz():
 		status("CZWARTY · ODBIÓR", "", "%d m" % roundi(d), ["Stań pod drzwiami gracza", "Stop at the player's door"], _hold / PICKUP_HOLD, CZ_COLOUR)
@@ -1456,6 +1676,8 @@ func _arrive() -> void:
 	if _is_ml():
 		if str(order.get("stage", "")) == "sticker":
 			_arrive_ml_sticker()
+		elif _is_ml_kebab():
+			_arrive_ml_kebab()
 		else:
 			_arrive_ml_review()
 		return
@@ -1695,6 +1917,7 @@ func _fail(words: Array) -> void:
 ## Back to idle. After a run: the old `_release`. After a call or a request nobody took: nothing
 ## more (the old `_withdraw`), and `order` stays as it was.
 func _ended() -> void:
+	_close_counter()
 	stage = Stage.NONE
 	_met = false
 	if not _ran:

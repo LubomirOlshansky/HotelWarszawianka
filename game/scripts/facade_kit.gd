@@ -8,6 +8,8 @@ extends RefCounted
 ##   3. the shared facade parts (`kit_*`) and the palette (`PAL_*`): docs/design/facade-kit.md.
 ## landmarks.gd extends this script, so a site calls all of it without a prefix.
 
+const PixelFont := preload("res://scripts/pixel_font.gd")
+
 # --- material codes ---
 
 ## Material codes for building.gdshader (UV2.x); the fraction is a parameter.
@@ -1910,6 +1912,31 @@ func kit_shopfront(u: float, y0: float, y1: float, hw: float, frame: Color, glas
 		_quad(Vector3(a.x, y1 - 0.05, a.y), Vector3(b.x, y1 - 0.05, b.y), Vector3(c.x, y1 - 0.65, c.y),
 				Vector3(d.x, y1 - 0.65, d.y), n, awning)
 		_mode = keep
+
+
+## One line of the shared sign font, centred at u. Each rectangle merges adjacent
+## pixels into the facade mesh. The seven-row letter body is h metres tall.
+func kit_letters(text: String, u: float, y: float, h: float, colour: Color, mode := M_STONE) -> void:
+	var pixel := h / 7.0
+	var left := u - float(PixelFont.width(text)) * pixel * 0.5
+	var top := y + h
+	for ch: String in text:
+		var pixels := PixelFont.pixels(ch)
+		while not pixels.is_empty():
+			var p := pixels[0]
+			var w := 1
+			while pixels.has(p + Vector2i(w, 0)):
+				w += 1
+			var rows := 1
+			while range(w).all(func(x: int) -> bool: return pixels.has(p + Vector2i(x, rows))):
+				rows += 1
+			for dy in rows:
+				for dx in w:
+					pixels.erase(p + Vector2i(dx, dy))
+			var y1 := top - float(p.y - PixelFont.BODY) * pixel
+			_kquad(left + p.x * pixel, left + (p.x + w) * pixel,
+					y1 - rows * pixel, y1, _face + 0.04, colour, mode)
+		left += (PixelFont.char_width(ch) + PixelFont.GAP) * pixel
 
 
 ## A canopy over an entrance at u, its underside at y (absolute), 2 * `hw` wide and `depth` out:

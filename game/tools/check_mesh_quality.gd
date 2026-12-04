@@ -20,6 +20,7 @@ extends SceneTree
 ## defects fail at once. Not checked (the art-director judges them): parts inside parts, T gaps.
 ## Prints a line per site, then `check_mesh_quality: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_mesh_quality.gd [-- --site=KEY]
+## `--era=YEAR` (with `--site=`) builds the reel's era sites (1930, 2030) for their check.
 ## `--site=KEY` judges that one site alone (budget, defects; no sampler, signs or SUNKEN checks): the
 ## builder's inner loop takes seconds instead of the whole run's minutes (Ufficio Primo pilot,
 ## 2026-11-26: 6.5 min in the cloud). The whole run stays the gate (verify step and CI).
@@ -31,6 +32,23 @@ const Fakes := preload("res://tools/fakes.gd")
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
+	"zaglebie_row": 850,
+	"nowolipie17b": 2250,
+	"kamienica_muranow": 2600,
+	"pasaz_muranow": 1250,
+	"plywalnia_foka": 570,
+	"impan": 2000,
+	"wydzial_pedagogiczny": 2100,
+	"biblioteka_publiczna_sc": 2050,
+	"neofilologii": 1900,
+	"socjologii": 950,
+	"centrum_informatyczne_uw": 1320,
+	"bruhl_dig": 3000,  # 2026-12-03: the June 2026 archaeology of Pałac Brühla (Codex, measured 2995)
+	"palac_saski": 8000,  # 2026-12-03 reel era 1930/2030 only (--era=): the Saxon Palace whole (measured 7852)
+	"poniatowski_1930": 2500,  # 2026-12-03 reel era 1930 only (--era=): equestrian bronze and granite pedestal
+	"palac_bruhla": 6000,  # 2026-12-03 reel era only: Pałac Brühla (measured 3510)
+	"krolewska_1930": 3000,  # 2026-12-03 reel era only: pre-war Królewska houses and Kronenberg (measured 2728)
+	"plac_north_1930": 3000,  # 2026-12-03 reel era only: pre-war north edge (measured 2010)
 	"nik": 5000,
 	"scena_relax": 600,
 	"smolna38": 2700,
@@ -45,7 +63,7 @@ const BUDGET := {
 	"elzbietanki": 400,  # 2026-11-15: the Elizabethan sisters behind Piekarska (the rounded end; the mass is LoD2's)
 	"szarytki": 300,  # 2026-11-15: the Sisters of Charity's turret (the mass is LoD2's)
 	"gigantami": 4000,
-	"filtry": 3000,
+	"filtry": 7600,  # phase-one precinct massing, including all eight lawn caps and their vent rows
 	"level26_club": 6900,  # 2026-11-22: rebuilt from F's photos: the terrace round the drum, railing, lanterns, deck chairs, birches, DJ truss, bar (measured 5753)
 	"church_alberta": 950,  # 2026-11-14: the whole classicist frontage on Plac Teatralny, portico and two wings, from photos (measured 818)
 	"church_antoniego": 1250,
@@ -219,6 +237,9 @@ const BUDGET := {
 	"bez_kantow": 8000,  # 2026-11-15 Dom bez Kantów and Królewska 2 rebuilt whole from F's photos and the orthophoto: the ring, arcades, panes, cornices (measured 6679)
 	"politechnika": 950,  # 2026-11-15 front from F's photos: the columned middle on Plac Politechniki, attic and figures, stairs, lamp pillars
 	"gmach_chemii": 7500,  # 2026-11-28 Gmach Chemii PW on Noakowskiego: wings round courtyard, rusticated base, risalits, arched windows, hipped roofs
+	"pw_elektrotechniki": 2400,
+	"pw_fizyki": 2800,
+	"nowa_kreslarnia": 2550,
 	"itc": 5500,  # 2026-11-28 Instytut Techniki Cieplnej PW on Nowowiejska: 6-storey front, portal, canopies, flat back wings, courtyard industrial hall with parallel skylight strips (3D Tiles)
 	"pasta": 580,
 	"msn": 900,
@@ -259,10 +280,39 @@ const BUDGET := {
 	"cyfryzacja": 3000,  # Row 45 L2 cap in docs/landmarks/specs/min_cyfryzacji.md.
 	"klif": 2900,
 	"feniks": 2250,
+	"jer85": 2650,
+	"jer87": 2650,
+	"jer91": 2900,
+	"kemal": 2700,
 	"prosta_office": 3000,
 	"zegar": 1650,
 	"sanepid": 1550,
 	"kai": 1375,
+	"pod_strzelcem": 2980,
+	"instytut_pileckiego": 1300,
+	"moxy_city": 2125,
+	"ibis_styles_city": 1550,
+	"tyszkiewicz_potocki": 1950,
+	"grodzicki": 2000,
+	"boduen": 2400,
+	"rostkowski": 3000,
+	"krongold": 2850,
+	"przezdziecki": 1500,
+	"bibl_krasinskich": 1200,
+	"bbn": 600,
+	"pth_higieniczne": 2550,
+	"solec_residence": 2850,
+	"gfk_polonia": 2500,
+	"pod_gryfami": 1900,
+	"indigo": 1950,
+	"brzozowski": 1450,
+	"metropoint": 2200,
+	"pauza_ochota": 2450,
+	"polityka_bldg": 1600,
+	"znp": 2150,
+	"carpathia": 1500,
+	"bfg": 1900,
+	"dsp": 2100,
 	"rez_symfonia": 2900,
 	"symfonia": 1300,
 	"stacja_dializ": 1450,
@@ -277,11 +327,36 @@ const BUDGET := {
 	"stratos": 1900,
 	"norway_house": 2200,
 	"rpo": 1400,
+	"radziwillowa": 1350,
+	"sad_rejonowy_ogrodowa": 1450,
 	"nobu_hotel": 2550,
 	"sww": 1200,
 	"teppera_duckerta": 2175,
 	"villa_bogoria": 2300,
 	"bagienski": 2075,
+	"tvp_powstancow": 2400,
+	"nsa": 3900,
+	"pw_elektroniki": 2990,
+	"itb": 1580,
+	"stolowka_pw": 770,
+	"ambasada_wloch": 1925,
+	"brain_embassy": 1875,
+	"dom_technika": 2075,
+	"nowa_dziekanka": 1300,
+	"dziekanka": 1150,
+	"departament_mecenatu": 1300,
+	"bialy_palacyk": 1375,
+	"rezydencja_orlowicza": 2700,
+	"urzad_telekom": 2800,
+	"cst": 1800,
+	"pasaz_saski": 2650,
+	"saski_park": 2700,
+	"grzybowska_park": 2800,
+	"min_nauki": 3000,
+	"kiersnowska": 2750,
+	"wsa": 1550,
+	"hoserow": 1450,
+	"wcc": 2100,
 	"architektura": 2800,
 	"inz_srodowiska": 2400,
 	"krakowiacy": 1450,
@@ -400,7 +475,8 @@ const BUDGET := {
 	"monkey_love": 2400,
 	"stadion_pkp": 1900,
 	"wschodnia": 7000,
-	"srodmiescie": 580,
+	"srodmiescie": 780,
+	"lussi": 135,
 	"wkd_srodmiescie": 460,
 	"wkd_ochota": 650,  # the stair has up to 40 steps on the real ground (6 on the flat stub)
 	"stadium": 9300,  # 2026-11-21 the Arka's level cut (SUNKEN arka_cut: cheek walls, parapets): 9052 tris; teaser 5, the stadium thread (lit stairs, rails, path lamps, the Arka): 8638 tris; F's drone photo: a lit line on every step, lit stair edges, the east gate portal: 7622 tris; F's night photos: mast-tip lamps, the rim's light line, promenade lamps, stair light lines: 5886 tris
@@ -438,6 +514,11 @@ const BUDGET := {
 	"zamkowy": 2900,  # 2026-11-26: + the oak's granite block bench in two tiers and railing (measured 2778)
 	"prymasowski": 7000,
 	"jablonowskich": 7500,
+	"dom_pod_krolami": 2200,
+	"palac_blanka": 2250,
+	"petyskus": 2350,
+	"reduta_bp": 1450,
+	"puro_hotel": 2200,
 	"biskupow_krakowskich": 5000,
 	"archiwum_agad": 8500,  # 8,500 from 29 Nov: the Kilińskiego zinc wing joins the site (plan 5,418 + about 2,400)
 	"mansjonaria": 2700,  # 2026-11-26: the buttressed house by the oak modelled whole (measured 2458)
@@ -523,6 +604,10 @@ func _initialize() -> void:
 	map._roof_nx = ceili((float(bounds[2]) - float(bounds[0])) / map.ROOF_CELL)
 	map._roof_nz = ceili((float(bounds[3]) - float(bounds[1])) / map.ROOF_CELL)
 	_probe = MeshProbe.new(data)
+	# `--era=1930|2030` builds the reel's era sites (plac.gd `era`) for a `--site=` check of them.
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--era="):
+			preload("res://scripts/landmarks.gd").era = int(a.trim_prefix("--era="))
 	var marks = Landmarks.new(map, data)
 	var only := ""
 	for a in OS.get_cmdline_user_args():
@@ -576,6 +661,31 @@ func _initialize() -> void:
 		var kit_found := _probe.examine("kit_sampler", kit_rec)
 		measured["kit_sampler"] = kit_found
 		_judge("kit_sampler", kit_found)
+	# The reel's era sites (plac.gd `era`: 1930 and 2030 only, never in the game) come from a
+	# second city found in 1930, so the full run checks their budgets and defects too (their
+	# budgets alone failed "builds nothing" on the 2026 city, 2026-12-03).
+	var lm_script := preload("res://scripts/landmarks.gd")
+	if lm_script.era == 2026:
+		lm_script.era = 1930
+		var era_map := Fakes.BuilderMap.new()
+		era_map._roof_x0 = map._roof_x0
+		era_map._roof_z0 = map._roof_z0
+		era_map._roof_nx = map._roof_nx
+		era_map._roof_nz = map._roof_nz
+		var era_marks = Landmarks.new(era_map, data)
+		for s: Dictionary in era_marks.sites:
+			var key: String = s["key"]
+			if measured.has(key) or keys.has(key) or s.has("block") or s.has("fronts"):
+				continue
+			var rec := MeshProbe.Recorder.new()
+			era_marks.build(rec, Rect2(), key)
+			if rec.pos.size() == 0:
+				continue
+			var found := _probe.examine(key, rec)
+			measured[key] = found
+			_judge(key, found)
+		lm_script.era = 2026
+		era_map.free()
 	# Every landmark sign's word must be a row of the neon atlas (neon_signs.gd LANDMARK_WORDS):
 	# a missing word draws nothing (Legia's LEGUMINA, 2026-11-01 to 2026-11-15), and a word wider
 	# than the atlas is cut off (HOTEL EUROPEJSKI).

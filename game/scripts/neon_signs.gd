@@ -87,7 +87,7 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		# The river's bar barges (docs/landmarks/specs/barki.md): parodies of their names.
 		"WIECZOREK", "BARKA", "MARINKA", "KASKADKA", "PRZYSTAŃ",
 		# S3b: Warszawa Śródmieście's pavilions.
-		"ŚRÓDMIEŚCIE",
+		"ŚRÓDMIEŚCIE", "LUZIK",
 		# The Mac photo check (2026-11-01): Ochota's letters by the entrance.
 		"OCHOTA",
 		# Spektrum Tower from F's photos (2026-11-13): the tower's name and its rooftop club, as parodies.

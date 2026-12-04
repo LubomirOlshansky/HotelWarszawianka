@@ -467,6 +467,8 @@ var _planner: RacePlanner
 
 ## The drag: the exhibition pairs ({cars: [Node3D, Node3D], t, profile, lanes}), the run.
 var _shows: Array[Dictionary] = []
+## The line's arrow is set once the exhibition pairs are gone (it was tied to START DRAG coming up).
+var _drag_line_set := false
 var _rival_profile := PackedFloat32Array()
 var _rival_k := 1.0
 ## His run\'s time from the line (s): shown on the card when you beat him before he crossed.
@@ -1333,10 +1335,12 @@ func _run_tick(_dt: float) -> void:
 				_watch()
 		Stage.WATCH:
 			if _shows.is_empty():
-				if not hud.pill_shown("drag"):
-					hud.show_pill("START DRAG", "START DRAG", "drag")
+				if not _drag_line_set:
+					_drag_line_set = true
 					var line_at := strip_at(0.0)
 					set_target(Vector2(line_at.x, line_at.z), false, line_at, LINE_R * 0.6)
+				if _button_needed() and not hud.pill_shown("drag"):
+					hud.show_pill("START DRAG", "START DRAG", "drag")
 				_status("ZIELENIECKA · DRAG", "Stań na linii pod bramą", "Stop on the line under the gate", _at, strip_at(0.0), COLOUR)
 				if _arrived(_due, _at, _kmh, strip_at(0.0), LINE_R):
 					hud.hide_pill()
@@ -1525,6 +1529,14 @@ func _refused(timed_out: bool) -> void:
 		hud.toast("Odrzucono. Darek pojedzie sam. Bokiem.", "Declined. Darek goes alone. Sideways.")
 	else:
 		hud.toast("„Dobra. Ale jak Lena zrobi sto kółek, to nie płacz, że nie widziałeś.”", "\"Fine. But when Lena does a hundred laps, don't cry you missed it.\"")
+
+
+## F 2026-12-03 ("in drag it's not useful to have something there"): on touch the top row's context
+## button stays empty through the drag, since stopping on the line stages the car and a tap on the rev
+## counter shifts. Keys (M) and the pad (A) press the context button, so START DRAG and ⬆ BIEG show
+## for them only.
+func _button_needed() -> bool:
+	return hud.get("pad_mode") == true or hud.get("keys_mode") == true
 
 
 func _on_context(owner: String) -> void:
@@ -2385,6 +2397,7 @@ func _glow_frame() -> void:
 ## At the start: two exhibition pairs launch down the strip, then START DRAG comes up.
 func _watch() -> void:
 	stage = Stage.WATCH
+	_drag_line_set = false
 	hide_status()
 	clear_target()
 	_line(DRAG_LINES["watch"], 4.0)
@@ -2597,7 +2610,7 @@ func _drag_frame(dt: float) -> void:
 			if _shift_w >= AUTO_SHIFT:
 				_shift("auto")
 		# PT-50: the button only from the yellow (it was up from green, the needle at 1,500).
-		if v >= cap * SHIFT_SHOW:
+		if v >= cap * SHIFT_SHOW and _button_needed():
 			if not hud.pill_shown("drag_shift"):
 				hud.show_pill("⬆ BIEG", "⬆ SHIFT", "drag_shift")
 		elif hud.pill_shown("drag_shift"):

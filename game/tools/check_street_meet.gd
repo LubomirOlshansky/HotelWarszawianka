@@ -50,7 +50,7 @@ class FakeMap extends Node3D:
 		return 0.0
 	func terrain_height(_x: float, _z: float) -> float:
 		return 0.0
-	func deck_height(_g: int, _x: float, _z: float) -> float:
+	func deck_height(_g: int, _x: float, _z: float, _lanes := false) -> float:
 		return 0.0
 	func tunnel_height(_t: int, _x: float, _z: float) -> float:
 		return 0.0
@@ -1124,6 +1124,9 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_traffic.seen = true
 	var on_strip := _traffic.spawn(m.strip_at(60.0))
 	var off_strip := _traffic.spawn(Vector3(5000.0, 0.0, 5000.0))
+	# F 2026-12-03: START DRAG and ⬆ BIEG are for the pad and the keys only (on touch the line and the
+	# rev counter do it); this run is a pad player's, the touch one is below.
+	_hud.pad_mode = true
 	_park_at(watch)
 	_ok(_until(_in.bind(Meet.Stage.WATCH), 3.0), "stopped at the start: the exhibition pairs launch")
 	_ok(m._shows.size() == 2 and _said(String(Meet.DRAG_LINES["watch"][1])), "two pairs, Darek's line")
@@ -1167,6 +1170,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 		gears_ok = gears_ok and reached and pill_up and m._gear == k + 1 and m._boost_t > 0.0 and _hud.pill == "" \
 				and is_equal_approx(_car.top_mult, Meet.DRAG_TOP * float(Meet.GEARS[k + 1])) and _car.top_mult > top_before
 	_ok(gears_ok, "three perfect shifts: the pill, the gear, a burst, the car's tune with the gear")
+	_hud.pad_mode = false
 	money = _wallet.money
 	respect = _wallet.respect
 	var pot_win: int = m.pot
@@ -1175,7 +1179,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(_drive_until(_in.bind(Meet.Stage.RESULT), 30.0, 1.0), "across 402 m")
 	_ok(m.drag_won and _hud.card == "RESPEKT!" and _hud.buttons == 1 and m.drag_time > 0.0, "before Tadek: RESPEKT!, one button (%.2f s)" % m.drag_time)
 	_ok(_wallet.money == money + pot_win * 2 and _wallet.respect == respect + int(Meet.DRAG_PAY[1]) and "meet_drag" in _wallet.kinds and m.pot == 0, "a win pays the pot doubled (%d × 2 zł)" % pot_win)
-	_ok(bool(_wallet.keep.get("wnrc_member", false)) and int(_wallet.keep.get("wnrc_wins", 0)) == 1 and is_equal_approx(float(_wallet.best.get("drag_402", -1.0)), m.drag_time), "the club card kept, the record")
+	_ok(bool(_wallet.keep.get("wnrc_member", false)) and int(_wallet.keep.get("wnrc_wins", 0)) == 1 and is_equal_approx(float(_wallet.best.get("drag_402", -1.0)), snappedf(m.drag_time, 0.1)), "the club card kept, the record (snapped to 0.1 s, as wallet.gd keeps it)")
 	_tune("the win")
 	_ok(not m._tacho.visible and not m._tree.visible and not _hud.hush and _hud.pill == "", "the tacho, tree, pill and quiet screen down")
 	_hud.abort_pressed.emit()
@@ -1289,10 +1293,18 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(_drive_until(_in.bind(Meet.Stage.DRAG), 5.0, 1.0), "(the jump to the stage) green")
 	_driven(1.0, 1.0)
 	_ok(_car.vel.length() > 1.0 and not is_equal_approx(_car.top_mult, 1.0), "(a run past green) the car runs on the drag tune")
-	_ok(_drive_until(func() -> bool: return _hud.pill == "drag_shift", 12.0, 1.0), "(a run past green) the shift button comes up")
+	_ok(_drive_until(func() -> bool: return m._shift_w >= 0.0, 12.0, 1.0) and _hud.pill == "",
+			"(touch, a run past green) the shift is due and no ⬆ BIEG on the top button: %s" % _hud.pill)
+	_hud.pad_mode = true
+	_ok(_drive_until(func() -> bool: return _hud.pill == "drag_shift", 2.0, 1.0), "(the pad) the shift button comes up")
 	_quit("DRAG, the shift button up")
+	_hud.pad_mode = false
 	_jump("drag")
-	_ok(_until(func() -> bool: return _hud.pill == "drag", 60.0), "(the jump to the drag) the pairs go, START DRAG is up")
+	_ok(_until(func() -> bool: return m._shows.is_empty() and m.has_target(), 60.0) and _hud.pill == "",
+			"(touch, the jump to the drag) the pairs go, the arrow to the line, no START DRAG: %s" % _hud.pill)
+	_hud.pad_mode = true
+	_ok(_until(func() -> bool: return _hud.pill == "drag", 2.0), "(the pad) START DRAG comes up: %s, stage %d" % [_hud.pill, m.stage])
+	_hud.pad_mode = false
 	_quit("WATCH, START DRAG up")
 
 	# The dice after a night whose call came by the clock: two draws, as they always rolled.

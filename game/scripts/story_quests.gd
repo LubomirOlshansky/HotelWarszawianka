@@ -65,6 +65,15 @@ const CARD_LIFE := 45.0
 const TICK := 0.25
 ## The default accent (the full map's WĄTKI tab, quest_lines.gd).
 const COLOUR := Lines.STORY_COLOUR
+## F 2026-12-03 ("after the kebab quest Wiktor is calling, the calling should be with the next main
+## quests"): after a story chapter's first finish, the next chapter's friend phones (the list's call,
+## any hour: a night friend's yes jumps the clock, a day friend plays at the hour it is) once the
+## player has been free on the ground OWED_CALL s, and until then nobody else rings by their own
+## clock (`owes`, the director's `my_turn`). A call that can't ring tries again OWED_RETRY s later;
+## after OWED_MAX s of free play on the ground the others ring again whatever happened.
+const OWED_CALL := 6.0
+const OWED_RETRY := 5.0
+const OWED_MAX := 300.0
 
 var hud: CanvasLayer
 ## () -> [position: Vector3, km/h, flying: bool]
@@ -73,6 +82,10 @@ var vehicle: Callable
 var free_now: Callable = func() -> bool: return true
 ## Why the friend may not walk up now ("" when free): logged with --stories-log, once per reason.
 var why_blocked: Callable
+## () -> String: why the player may not start a questline from the list now ("" when free). main.gd
+## `_mission_block` (Astra critique #8, 2026-12-04): before, `start` asked only the friend's own
+## phase, so QUESTS rang a second friend over a running chapter.
+var start_block: Callable = func() -> String: return ""
 var _last_why := ""
 ## () -> [hour: float, weekday: int]
 var clock: Callable = func() -> Array: return [12.0, 3]
@@ -97,6 +110,14 @@ var _beacon: Node3D
 var _beacon_at := -1
 ## Set by main.gd: a quest is under way (focus: the starts hide).
 var focus := false
+## The save (wallet.gd `intro`, `jobs`: story_arc.gd's facts); null: no owed call.
+var wallet: Node
+## The chapter whose friend phones first now ("" none), the free seconds until its call, the cap left,
+## and the chapters done at the last look (-1 before the first).
+var owed := ""
+var _owed_in := 0.0
+var _owed_left := 0.0
+var _seen := -1
 
 
 func setup(world: Node3D) -> void:
@@ -116,6 +137,18 @@ func add(def: Dictionary) -> int:
 	d.merge(def, true)
 	defs.append(d)
 	return defs.size() - 1
+
+
+## Joins the questline of every activity in `acts` that describes its own (`story_def`: drift_event.gd,
+## vipkac_shop.gd, vipkac_drop.gd), in their join order, after the defs added so far. One that keeps its
+## def (drift_event.gd's `story`) gets it back; asked with `in`, so a missing field is never set blind.
+func add_own(acts: Array) -> void:
+	for a: Object in acts:
+		if not a.has_method("story_def"):
+			continue
+		var i := add(a.call("story_def"))
+		if "story" in a:
+			a.set("story", defs[i])
 
 
 func find(id: String) -> int:
@@ -258,6 +291,46 @@ func _process(dt: float) -> void:
 	step()
 
 
+## A chapter ended and its next chapter's friend has not phoned yet: every other caller waits.
+func owes() -> bool:
+	return owed != ""
+
+
+## The next chapter's call after a chapter's first finish (OWED_CALL), `dt` s after the last look.
+## `busy`: a questline or anything else is on; `flying`: in the air (nobody's phone rings there).
+func owed_tick(dt: float, busy: bool, flying: bool) -> void:
+	if wallet == null or not ("intro" in wallet):
+		return
+	var n := StoryArc.done_count(wallet.intro, wallet.jobs)
+	var nxt := StoryArc.next_id(wallet.intro, wallet.jobs)
+	if _seen >= 0 and n > _seen and nxt != "" and find(nxt) >= 0 and shown(defs[find(nxt)]):
+		owed = nxt
+		_owed_in = OWED_CALL
+		_owed_left = OWED_MAX
+		_log("%s: chapter %d's friend phones first" % [nxt, StoryArc.number(nxt)])
+	_seen = n
+	if owed == "":
+		return
+	if nxt != owed:  # played (met in person, from the list) or no longer next: the others may ring
+		_log("%s: no longer owed" % owed)
+		owed = ""
+		return
+	if busy or flying or not bool(free_now.call()):
+		return
+	_owed_left -= dt
+	if _owed_left <= 0.0:
+		_log("%s: its call never rang, the others may ring" % owed)
+		owed = ""
+		return
+	_owed_in -= dt
+	if _owed_in > 0.0:
+		return
+	if start(owed):
+		owed = ""
+	else:
+		_owed_in = OWED_RETRY
+
+
 ## The slow part: the beacon at the nearest start, the friend walking up.
 func step() -> void:
 	if not vehicle.is_valid() or defs.is_empty():
@@ -275,6 +348,7 @@ func step() -> void:
 		var b: Callable = d.get("busy", Callable())
 		if b.is_valid() and bool(b.call()):
 			any_busy = true
+	owed_tick(TICK, any_busy, flying)
 	var near := -1 if any_busy or flying else nearest(defs, at, BEACON_R)
 	if near != _beacon_at:
 		_beacon_at = near
@@ -404,10 +478,15 @@ func _on_card(index: int) -> void:
 		_log("%s: not now" % d["id"])
 
 
-## The beta list's start: the friend phones now (any hour). False when it can't (busy, no call).
+## The beta list's start: the friend phones now (any hour). False when it can't (busy, another
+## mission on: `start_block`, no call).
 func start(id: String) -> bool:
 	var i := find(id)
 	if i < 0 or not shown(defs[i]):
+		return false
+	var why := str(start_block.call())
+	if why != "":
+		_log("%s: not from the list now (%s)" % [id, why])
 		return false
 	var call: Callable = defs[i].get("call", Callable())
 	var ok := call.is_valid() and bool(call.call())

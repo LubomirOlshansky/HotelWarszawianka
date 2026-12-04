@@ -34,6 +34,7 @@ const Trend := preload("res://scripts/trend_job.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const RealWallet := preload("res://scripts/wallet.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const CityLife := preload("res://scripts/city_life.gd")
@@ -301,7 +302,7 @@ var _marks: Array[String] = []
 var first_at := {}
 ## Frames the play has run (an independent clock: the job's own seconds are checked against it).
 var _frames := 0
-const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "O1", "O2", "O3", "O4", "O5", "O6", "O7", "O8", "N1", "N2", "N3", "N4", "N5", "N6", "N7", "N8", "N9"]
+const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "O1", "O2", "O3", "O4", "O5", "O6", "O7", "O8", "N1", "N2", "N3", "N4", "N5", "N6", "N7", "N8", "N9", "P"]
 
 
 func _initialize() -> void:
@@ -340,11 +341,13 @@ func _run() -> void:
 	_o_gaps()
 	_sec("N. the breaks")
 	_n_gaps()
+	_sec("P. Kuba's chapter call by the deck")
+	_p_story_first()
 	for part: String in PARTS:
 		if not _marks.has(part):
 			problems.append("part %s did not run to its end (a script error?)" % part)
 	if problems.is_empty():
-		print("check_trend_job: OK (%d checks; A-O, %.1f s)" % [_n, (Time.get_ticks_msec() - t0) / 1000.0])
+		print("check_trend_job: OK (%d checks; A-P, %.1f s)" % [_n, (Time.get_ticks_msec() - t0) / 1000.0])
 		quit(0)
 	else:
 		print("check_trend_job: PROBLEMS")
@@ -1734,7 +1737,145 @@ func _h_mlask() -> void:
 	_mlask_run(false, true, true)
 	_ok(tj._rng.state == _mirror.state, "the dice: the job's rng is where the mirror is after the fans' gaps and the grades")
 	_mirror_on = false
+	_ml_grades()
+	_mlask_kebab_run(false)
+	_mlask_kebab_run(true)
+	_mlask_kebab_turns()
 	_mark("H")
+
+
+## The kebab MLASK's grade, roast and tip (pure; docs/design/kebab-minigame.md).
+func _ml_grades() -> void:
+	var par := Trend.ml_par(900.0)
+	_ok(is_equal_approx(par, 20.0 + 100.0), "the par time: 20 s + the road at 9 m/s (%.1f)" % par)
+	_ok(Trend.ml_par(50000.0) == Trend.ML_WARM * 0.8, "the par time stays under the cold limit")
+	_ok(Trend.ml_grade(true, true, par, par, "good") == 10.0 and Trend.ml_roast(true, true, par, par, "good") == "perfect", "his dish and sauce, a good pour, in par: 10, perfect")
+	_ok(Trend.ml_grade(true, true, par + 1.0, par, "good") == 9.5, "a second over par: 9.5, not 10")
+	_ok(Trend.ml_grade(false, true, par, par, "good") == 8.5 and Trend.ml_roast(false, true, par, par, "good") == "wrong_dish", "the wrong dish: 8.5, the roast is the dish")
+	_ok(Trend.ml_grade(true, false, par, par, "good") == 9.0 and Trend.ml_roast(true, false, par, par, "good") == "wrong_sauce", "the wrong sauce: 9, the roast is the sauce")
+	_ok(Trend.ml_grade(true, true, par, par, "dry") == 8.9 and Trend.ml_roast(true, true, par, par, "dry") == "dry", "a dry pour: 8.9, the roast is the pour")
+	_ok(Trend.ml_grade(true, true, par, par, "jacket") == 9.2 and Trend.ml_roast(true, true, par, par, "jacket") == "jacket", "the jacket: 9.2, the roast is the jacket")
+	var mid := (par + Trend.ML_WARM) * 0.5
+	_ok(Trend.ml_grade(true, true, mid, par, "good") == 9.0 and Trend.ml_roast(true, true, mid, par, "good") == "cooling", "half way to cold: half the heat (9.0), the roast is the cooling")
+	_ok(Trend.ml_grade(false, false, Trend.ML_WARM, par, "dry") == 6.4, "all wrong at the limit: 6.4")
+	_ok(Trend.ml_grade(true, true, par, par, "jacket") > Trend.ml_grade(true, true, par, par, "dry"), "the jacket costs less than dry")
+	_ok(Trend.ml_grade(false, false, Trend.ML_WARM, Trend.ML_WARM * 0.8, "dry") >= 6.0, "never under 6 while warm")
+	_ok(Trend.ml_grade(true, true, Trend.ML_WARM + 1.0, par, "good") == Trend.ML_COLD_GRADE and Trend.ml_roast(true, true, Trend.ML_WARM + 1.0, par, "good") == "cold", "cold: 3, the cold roast")
+	_ok(Trend.ml_roast(true, true, par + 5.0, par, "good") == "kebab_good", "a small loss: the good-kebab roast")
+	var g := Trend.ml_grade(true, true, par, par, "dry")
+	_ok(Trend.grade_words(g) == ["8,9 MLASKA", "8.9 SMACKS"] and Trend.grade_words(10.0) == ["10 MLASKÓW", "10 SMACKS"], "the grade's words to 0.1 and the 10")
+	_ok(int(Trend.ml_pay(900.0, true, true, 8.5)["tip"]) == Trend.ML_TIP and int(Trend.ml_pay(900.0, true, true, 8.4)["tip"]) == 0, "the tip from 8.5 up only")
+	_ok(int(Trend.ml_pay(900.0, true, true)["tip"]) == Trend.ML_TIP and int(Trend.ml_pay(900.0, false, true, 10.0)["tip"]) == 0, "no grade (the classic MLASK): the tip as before; cold: none")
+	_ok(Trend.wish_words(Vector2i(2, 0)) == ["BOX · CZOSNKOWY", "BOX · GARLIC"], "the wish's words from the stand's menu")
+
+
+## A kebab MLASK from the request to the graded review: the wish on the card and the status, Kemal's
+## counter at the queue (the world held, the ticket), the clock from WYJDŹ, the grade and the pay.
+## `wrong`: the stand makes the first dish and sauce whatever he wished (the grade drops, no 10) and
+## tips Kemal's jar. The money is the real wallet.gd's (not saved): the only writes are the jar's
+## 2 zł when tapped and the review's pay; the tab charges nothing.
+func _mlask_kebab_run(wrong: bool) -> void:
+	_rig({"kemal_mlask": true})
+	crowds.add(Crowds.KEMAL_ID, KUKLA_1 + Vector2(40.0, 0.0), Vector2(0.0, 1.0))
+	var real: Node = RealWallet.new()
+	real.persistent = false
+	real.zl = 100
+	real.keep = {"kemal_mlask": true}
+	world.add_child(real)
+	tj.wallet = real
+	var spent: Array = []
+	real.changed.connect(func(_z: int, _r: int, delta: int) -> void: spent.append(delta))
+	var z_start: int = real.zl
+	tj.mlask_kebab = true
+	tj.autopilot = false
+	_hour(12.0, 1)
+	_at(HOME)
+	_ok(tj.offer_mlask(true) and hud.card == "MLASK · KEBABULO", "--mlask-kebab: Kebabulo's request")
+	var wish: Vector2i = tj.order["wish"]
+	var ww := Trend.wish_words(wish)
+	_ok(bool(tj.order["kebab"]) and str(tj.order["word"]) == "KEBAB U KEMALA" and str(tj.order["site"]) == Crowds.KEMAL_ID, "the kebab one is at KEBAB U KEMALA")
+	_ok(hud.body.contains(ww[0]) and hud.body_en.contains(ww[1]), "the offer names the wish: %s" % ww[1])
+	_press(0)
+	_ok(_in_stage(Trend.Stage.PICKUP) and _toast("Mlask: kebab dla Kebabula u Kemala", "Smack: a kebab for Kebabulo at Kemal's"), "ACCEPT: the kebab toast")
+	_at(Vector2(tj.order["ring"].x, tj.order["ring"].z) + Vector2(200.0, 0.0))
+	_frame()
+	_ok(_status("MLASK · KEBAB U KEMALA", "Kebabulo: %s" % ww[0], "Kebabulo: %s" % ww[1]), "far off: the status repeats the wish")
+	_by(tj.order["ring"], 3.0)
+	_ok(_until_stage(Trend.Stage.COUNTER, 1.8), "at the queue: Kemal's counter opens")
+	var ui: Node = tj._stand_ui
+	_ok(ui != null and ui.inside and ui.stand.tab and ui.stand.ticket() == ww and not ui.stand.ask_who, "the stand: on his tab, his ticket, no \"Dla kogo?\"")
+	_ok(not hud.visible and car.process_mode == Node.PROCESS_MODE_DISABLED, "the world held: the HUD away, the car still")
+	_secs(20.0)
+	_ok(_in_stage(Trend.Stage.COUNTER) and tj._clock == 0.0, "the counter waits for the player; the clock has not started")
+	# Play the stand by its rules: the wish, or the first of each.
+	var s = ui.stand
+	s.tap_hello()
+	s.pick(0 if wrong else wish.x)
+	s.pick(0 if wrong else wish.y)
+	if wrong:
+		_ok(ui.pay_tip.call() and real.zl == z_start - Trend.KebabStand.TIP, "the tip jar: %d zł from the real wallet" % Trend.KebabStand.TIP)
+	for i in 900:
+		if s.phase == s.Phase.DONE:
+			break
+		s.tick(1.0 / 60.0, s.phase == s.Phase.POUR and s.level < (s.green().x + s.green().y) * 0.5)
+	_ok(s.price() == 0 and s.phase == s.Phase.DONE, "nothing to pay")
+	_ok(real.zl == z_start - (Trend.KebabStand.TIP if wrong else 0), "at the counter the wallet loses only the tapped jar (%d zł)" % (z_start - real.zl))
+	ui._leave()
+	for i in 120:
+		if not ui.inside:
+			break
+		ui._process(1.0 / 30.0)
+	_ok(not ui.inside and _in_stage(Trend.Stage.DELIVER) and hud.visible and car.process_mode == Node.PROCESS_MODE_INHERIT, "WYJDŹ: the world back, to the van")
+	_ok(_toast("Kebab dla Kebabula! Wieź, póki ciepły", "Kebabulo's kebab! Bring it while it's hot") and tj._clock == 0.0, "the kebab toast, the clock from now")
+	var m0: int = real.zl
+	var par: float = tj.order["par"]
+	tj._clock = par - 1.0
+	_arrive()
+	var dish_ok := wish.x == 0 if wrong else true
+	var sauce_ok := wish.y == 0 if wrong else true
+	var g := Trend.ml_grade(dish_ok, sauce_ok, tj._clock, par, "good")
+	var gw := Trend.grade_words(g)
+	_ok(_sub() == "done" and hud.card == "RECENZJA · %s" % gw[0] and absf(float(tj.order["grade"]) - g) < 0.01, "the review grades the kebab: %s" % gw[1])
+	_ok((g == 10.0) == (dish_ok and sauce_ok), "his kebab is a 10, another is not")
+	var r := Trend.ml_pay(float(tj.order["road"]), true, true, g)
+	_ok(real.zl == m0 + int(r["zl"]) and int(r["tip"]) == (Trend.ML_TIP if g >= 8.5 else 0), "the pay: %d zł, tip %d" % [int(r["zl"]), int(r["tip"])])
+	var want_writes: Array = [-Trend.KebabStand.TIP, int(r["zl"])] if wrong else [int(r["zl"])]
+	_ok(spent == want_writes, "the real wallet's writes in the whole run: %s (want %s)" % [str(spent), str(want_writes)])
+	_ok(hud.body.contains("Chciał: %s" % ww[0]) and hud.body_en.contains("Wanted: %s" % ww[1]), "the review names the wish")
+	_ok(dlg.line_asks[-1] == "mrozulo_review:%s" % Trend.ml_roast(dish_ok, sauce_ok, tj._clock, par, "good"), "the roast's line asked")
+	_press(0)
+	_ok(_idle(), "OK ends the kebab MLASK (no sticker leg)")
+	# Dropped at the counter: the stand comes down with the run, the world back.
+	_ok(tj.offer_mlask(true), "another request")
+	_press(0)
+	_by(tj.order["ring"], 3.0)
+	_ok(_until_stage(Trend.Stage.COUNTER, 1.8), "the counter again")
+	tj.drop(true)
+	_ok(_idle() and not tj._stand_ui.inside and hud.visible and car.process_mode == Node.PROCESS_MODE_INHERIT, "dropped at the counter: the stand down, the world back")
+
+
+## Which MLASK is the kebab one: none before Tajny klient, every 2nd after it.
+func _mlask_kebab_turns() -> void:
+	_rig()
+	crowds.add(Crowds.KEMAL_ID, KUKLA_1 + Vector2(40.0, 0.0), Vector2(0.0, 1.0))
+	_hour(12.0, 1)
+	_at(HOME)
+	var kinds: Array[bool] = []
+	for i in 3:
+		tj.offer_mlask(true)
+		kinds.append(bool(tj.order.get("kebab", false)))
+		tj._end(0.0)
+	_ok(kinds == [false, false, false], "before Tajny klient: never the kebab one")
+	_rig({"kemal_mlask": true})
+	crowds.add(Crowds.KEMAL_ID, KUKLA_1 + Vector2(40.0, 0.0), Vector2(0.0, 1.0))
+	_hour(12.0, 1)
+	_at(HOME)
+	kinds.clear()
+	for i in 4:
+		tj.offer_mlask(true)
+		kinds.append(bool(tj.order.get("kebab", false)))
+		tj._end(0.0)
+	_ok(kinds == [false, true, false, true], "after it: every 2nd (%s)" % str(kinds))
 
 
 # --- I. dzemini -----------------------------------------------------------------------------------------
@@ -2975,6 +3116,9 @@ func _o_look() -> void:
 	_ok(is_equal_approx(tj._deski_at, tj._played + 1200.0), "...and the next call is 1200 s away")
 	_press(1)
 	# The dice of the call: caller, injured and the match's seed by the done jobs and the seconds played.
+	# Repeats only: with the padel chapter still open the call is always Kuba's (fix-plan v2 F4), and
+	# fakes.gd's wallet has wallet.gd's [intro] since chair race 3b, so the chapter is marked done here.
+	wallet.intro["qdone_padel"] = 1
 	for e: Array in [[0, 0.0], [2, 130.4], [3, 777.6], [1, 1500.0]]:
 		_rest_call()
 		tj.done = int(e[0])
@@ -2986,6 +3130,7 @@ func _o_look() -> void:
 		var seed_next := rng.randi()
 		_ok(tj.offer_deski_call(true) and tj.order["customer"] == who and tj.order["hurt"] == hurt and tj.order["seed"] == seed_next, "the call's caller, injured and seed come from the done jobs and the seconds played (%s, %s)" % [who, hurt])
 		_press(1)
+	wallet.intro.erase("qdone_padel")
 	# Zuzia waits for the calls too.
 	_rig()
 	_hour(12.0, 1)
@@ -3162,3 +3307,35 @@ func _o_beat() -> void:
 	_ok(n >= 29 and n <= 32, "the sticker goes up half a second after the sticker's leg began (frame %d)" % n)
 	_abort()
 	_mark("O8")
+
+
+# --- P. Kuba's chapter call not lost by the deck -------------------------------------------------
+
+## Fable's critique of the handoff plan (2026-12-03): a DESKA call refused by the deck (within 250 m)
+## burned the whole 20-minute DESKI_COOL. While padel is the story's next chapter it retries in
+## DESKI_RETRY s; once padel is done (repeats are anyone's), the old DESKI_COOL stands.
+func _p_story_first() -> void:
+	_rig()
+	var sw := Fakes.Wallet.new()  # its `intro` and `jobs`: the story's facts
+	world.add_child(sw)
+	tj.wallet = sw
+	sw.intro["tajny"] = 3  # chapter 1 done: padel is next
+	_hour(12.0, 1)
+	_rested()
+	_at(GATE + Vector2(0.0, 100.0))
+	tj._deski_at = tj._played
+	_secs(0.6)
+	_ok(tj.idle() and tj._deski_at <= tj._played + Trend.DESKI_RETRY + 0.01,
+			"by the deck Kuba's chapter call retries in %.0f s (was %.0f s later)" % [Trend.DESKI_RETRY, tj._deski_at - tj._played])
+	_at(HOME)
+	_ok(_until_phase(Activity.Phase.RING, Trend.DESKI_RETRY + 1.0) and _caller() == "Kuba", "and Kuba rings once away from the deck")
+	_press(1)
+	_until_idle(2.0)
+	sw.intro["qdone_padel"] = 1  # padel done: a repeat call by the deck keeps DESKI_COOL
+	_rested()
+	_at(GATE + Vector2(0.0, 100.0))
+	tj._deski_at = tj._played
+	_secs(0.6)
+	_ok(tj._deski_at > tj._played + Trend.DESKI_RETRY + 1.0, "after padel a refusal by the deck keeps the full cool-down")
+	_at(HOME)
+	_mark("P")

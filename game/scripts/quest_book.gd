@@ -51,9 +51,9 @@ const TABS := ["steps", "story", "stories", "jobs", "taxi", "rivals", "collectio
 ## The tabs that show even when empty.
 const ALWAYS := ["stories", "jobs", "rivals"]
 ## The side jobs' kinds, in the tab's order, and the wallet.gd `jobs` key that counts each ("" none).
-const JOB_KINDS := ["kebab", "ride", "call", "sloik", "lezak", "trend", "mlask", "drop", "peacock", "cassette", "garage", "crawl"]
+const JOB_KINDS := ["kebab", "ride", "call", "sloik", "lezak", "trend", "mlask", "drop", "peacock", "cassette", "garage", "crawl", "chairs"]
 const JOB_COUNT := {"kebab": "kebab", "ride": "podwozka", "call": "rescue", "sloik": "sloik", "lezak": "roundup",
-		"trend": "trend", "mlask": "trend", "drop": "trend", "peacock": "", "cassette": "", "garage": "", "crawl": "crawl"}
+		"trend": "trend", "mlask": "trend", "drop": "trend", "peacock": "", "cassette": "", "garage": "", "crawl": "crawl", "chairs": ""}
 ## A questline's wallet.gd `jobs` key, where its runs are counted on their own ("" none: the coffee
 ## run and padel are paid as "trend", with the other trend jobs).
 const STORY_COUNT := {"boat": "boat_race", "rave": "rave", "dekalog": "dekalog_tour", "kino": "kino_tour", "meet": "meet_race",
@@ -74,7 +74,7 @@ const GOLD_KEY := "qgold_"
 ## calls back early to finish it.
 const RUN_KEY := "qrun_"
 const ICONS := {"kebab": "kebab", "ride": "ride", "call": "rescue", "rescue": "rescue", "sloik": "jars", "lezak": "scooter",
-		"trend": "trend", "mlask": "foodvan", "drop": "drop", "peacock": "peacock", "cassette": "cassette", "garage": "garage", "crawl": "club",
+		"trend": "trend", "mlask": "foodvan", "drop": "drop", "peacock": "peacock", "cassette": "cassette", "garage": "garage", "crawl": "club", "chairs": "chair",
 		"boat": "boat", "rave": "rave", "smola": "club", "tajny": "kebab", "dekalog": "film_tour", "kawa": "coffee", "padel": "padel",
 		"meet": "meet", "bokiem": "meet", "kino": "cinema", "tesla": "ev_tow", "race": "rivals", "rivals": "rivals", "final": "rivals",
 		"heli": "heli", "police": "police", "districts": "collection", "syrenki": "collection", "tapes": "cassette",
@@ -207,6 +207,8 @@ static func mark_invite(intro: Dictionary, defs: Array, id: String) -> Array:
 ##   friends: the friends call now (the third First step);
 ##   arc: story_arc.gd `rows` ([{id, n, title, friend, hour, done, gold, next}]), [] or missing: no STORY tab;
 ##   stories: [{"id", "pl", "en", "who", "blurb", "hello", "colour", "at", "open", "when", "new"}];
+##   chairs: chair_race.gd `facts_of` (the chair race's row: league, races and wins, records, medals, chairs,
+##     "new" while the invite's row was not looked at; {} before the invite);
 ##   jobs: wallet.gd `jobs`; taxi: ride_rules.gd `account` ({} none); rivals: ladder.gd `chips`; final: [text, state] (ladder `rows`' last);
 ##   night: the final's night button shows; districts: [{"name_pl", "name_en", "found", "pct"}];
 ##   total: the districts' per cent; syrenki, tapes, places: [found, of].
@@ -245,7 +247,9 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 				for it: Dictionary in t["items"]:
 					t["new"] = int(t["new"]) + (1 if bool(it["new"]) else 0)
 			"jobs":
-				t["items"] = _jobs(f.get("entries", []), car, str(f.get("tracked", "")), f.get("jobs", {}))
+				t["items"] = _jobs(f.get("entries", []), car, str(f.get("tracked", "")), f.get("jobs", {}), f.get("chairs", {}))
+				for it: Dictionary in t["items"]:
+					t["new"] = int(t["new"]) + (1 if bool(it["new"]) else 0)
 				if (t["items"] as Array).is_empty():
 					t["head"] = words("busy") if not (f.get("now", {}) as Dictionary).is_empty() else words("empty")
 			"taxi":
@@ -275,6 +279,7 @@ static func new_count(f: Dictionary) -> int:
 	var n := 0
 	for s: Dictionary in f.get("stories", []):
 		n += 1 if bool(s.get("new", false)) else 0
+	n += 1 if bool((f.get("chairs", {}) as Dictionary).get("new", false)) else 0
 	return n
 
 
@@ -437,11 +442,20 @@ static func _story(arc: Array, stories_items: Array) -> Array:
 			it["about"] = own["about"]
 			it["at"] = own["at"]
 			it["buttons"] = own["buttons"]
+		elif id == StoryArc.TAJNY_KEY and not it["done"]:
+			# Chapter 1 has no questline of its own (the opening): its friend's phone button rings
+			# Kebabulo (main.gd -> tajny_klient.gd `call_now`), so a save that missed his call can still
+			# start it (Astra critique #2/#12).
+			var call := Lines.entry("story_" + id, "story", Lines.Line.STORY, str(title[0]), str(title[1]), Vector2.INF, GOLD, "story")
+			call["story"] = id
+			it["who"] = str(friend[1])
+			it["buttons"] = [{"key": "start", "words": fmt("b_phone", [[str(friend[0]).to_upper(), str(friend[1]).to_upper()]]),
+					"entry": call, "gold": true}]
 		var nap: Array = r.get("napkin", ["", ""])
 		if it["done"] and str(nap[0]) != "":
 			var line := fmt("arc_napkin", [int(r["n"]), nap])
 			it["about"] = [("%s\n\n%s" % [line[0], it["about"][0]]).strip_edges(), ("%s\n\n%s" % [line[1], it["about"][1]]).strip_edges()]
-		if it["done"] and not bool(r.get("gold", false)):
+		if it["done"] and not bool(r.get("gold", false)) and not (it["buttons"] as Array).is_empty():  # "call whenever you like" needs a button
 			it["about"] = [("%s\n\n%s" % [it["about"][0], words("arc_again")[0]]).strip_edges(),
 					("%s\n\n%s" % [it["about"][1], words("arc_again")[1]]).strip_edges()]
 		out.append(it)
@@ -449,7 +463,7 @@ static func _story(arc: Array, stories_items: Array) -> Array:
 
 
 ## One entry per kind of side job on offer now: its nearest place (or its request), its count.
-static func _jobs(entries: Array, car: Vector2, tracked: String, jobs: Dictionary) -> Array:
+static func _jobs(entries: Array, car: Vector2, tracked: String, jobs: Dictionary, chairs: Dictionary = {}) -> Array:
 	var best := {}
 	for e: Dictionary in entries:
 		var g := str(e["group"])
@@ -482,8 +496,30 @@ static func _jobs(entries: Array, car: Vector2, tracked: String, jobs: Dictionar
 			it["facts"].append([words("f_done"), fmt("v_times", [n]) if n > 0 else words("v_not_yet")])
 		var start_words: Array = words("b_" + g) if str(e.get("action", "")) != "" else []
 		it["buttons"] = _place_buttons(e, tracked, start_words)
+		if g == "chairs":
+			_chairs(it, chairs)
 		out.append(it)
 	return out
+
+
+## PR 3b: the chair race's row's progress (chair_race.gd `facts_of`): the league open, races and wins, the
+## records under the tune's rev, the after-hours medals by league, the chairs open; NEW after the invite.
+static func _chairs(it: Dictionary, c: Dictionary) -> void:
+	if c.is_empty():
+		return
+	it["new"] = bool(c.get("new", false))
+	it["facts"].append([words("f_league"), c.get("league_w", ["", ""])])
+	it["facts"].append([words("f_races"), fmt("v_races", [int(c.get("races", 0)), int(c.get("wins", 0))])])
+	var lap := float(c.get("lap", -1.0))
+	var race := float(c.get("race", -1.0))
+	if lap > 0.0 or race > 0.0:
+		var a := ["%.2f" % lap if lap > 0.0 else "-", "%.2f" % race if race > 0.0 else "-"]
+		it["facts"].append([words("f_records"), fmt("v_records", [[a[0].replace(".", ","), a[0]], [a[1].replace(".", ","), a[1]]])])
+	var mw: Array = c.get("medals_w", [])
+	if mw.size() == 2:
+		it["facts"].append([words("f_medals"), mw])
+	var sk: Array = c.get("skins", [1, 1])
+	it["facts"].append([words("f_skins"), fmt("v_found", [int(sk[0]), int(sk[1])])])
 
 
 ## The taxi app's driver account: one entry, the numbers of ride_rules.gd `account` (also what a later

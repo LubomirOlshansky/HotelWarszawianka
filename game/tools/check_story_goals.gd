@@ -1,5 +1,5 @@
 extends SceneTree
-## The story's driving goals (Tajny klient's three legs, the kino and dekalog tours' stops) stand where
+## The story's driving goals (Tajny klient's three legs, the kino and dekalog tours' stops, Vipkac's two questlines) stand where
 ## the player can arrive (2026-12-03, the goal ring):
 ##   - the goal is at most LANE_M from a drivable lane (the kerb ring of Kemal's and of the Palm,
 ##     the ring the beacon draws), so the ring and the arrival zone are on the road, not in a building;
@@ -20,6 +20,7 @@ const Storefronts := preload("res://scripts/storefronts.gd")
 const Tajny := preload("res://scripts/tajny_klient.gd")
 const Tour := preload("res://scripts/tour.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
+const Vipkac := preload("res://scripts/vipkac.gd")
 
 ## A goal this far from a drivable lane or less (m) is on the road.
 const LANE_M := 3.0
@@ -56,6 +57,7 @@ func _run() -> void:
 	var spawn := Vector2(data["spawn"]["x"], data["spawn"]["z"])
 	_tajny(graph, map, data, origin, spawn)
 	_tours(spawn)
+	_vipkac(spawn)
 	# Kuba's padel at Klub DESKA (trend_job.gd): the gate by Zaruskiego 8, across two roads from the lanes.
 	_goal("Padel / Klub DESKA gate", TrendJob.DESKI_GATE, spawn, TrendJob.DESKI_GATE, 0.0, true)
 	var failures := 0
@@ -195,3 +197,16 @@ func _tours(spawn: Vector2) -> void:
 			var at: Array = stop.get("at", [])
 			if at.size() == 2:
 				_goal("%s tour / %s" % [id, str(stop.get("name", stop.get("id", "?")))], Tour.spot(at), spawn)
+
+
+## Vipkac's two questlines (vipkac.gd): the shopper's door, the Bristol, the door again and the Szeraton,
+## each leg from the one before; Fabian, each queue sitter from him, and the door from each sitter.
+func _vipkac(spawn: Vector2) -> void:
+	_goal("Vipkac shop / the door (pickup)", Vipkac.DOOR, spawn)
+	_goal("Vipkac shop / Hotel Bristol", Vipkac.BRISTOL, Vipkac.DOOR)
+	_goal("Vipkac shop / back to the door (swap)", Vipkac.DOOR, Vipkac.BRISTOL)
+	_goal("Vipkac shop / Hotel Szeraton", Vipkac.SZERATON, Vipkac.DOOR)
+	_goal("Vipkac drop / Fabian", Vipkac.FABIAN_AT, spawn)
+	for st: Dictionary in Vipkac.SITTERS:
+		_goal("Vipkac drop / %s" % st["name"], st["at"], Vipkac.FABIAN_AT)
+		_goal("Vipkac drop / the queue from %s" % st["name"], Vipkac.DOOR, st["at"])
