@@ -1,0 +1,78 @@
+# Publishes the model tracker's 3D viewer (docs/models/README.md) to https://models.aroundwarsaw.app,
+# a public link (F, 2026-12-04), kept out of search engines (site/models/_headers, robots.txt). Runs when a merge to main touches the models,
+# the landmarks or the tracker, every night (for the "In PR" marks), and by hand.
+# Secrets: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, the same as site.yml. Without them it
+# builds the viewer and skips the deploy.
+name: models
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/models/**", "docs/landmarks/specs/**", "docs/CITY_INVENTORY.md", "game/scripts/**", "game/data/photo_fronts.json",
+            "game/map/centrum.json", "game/tools/export_sites.gd", "tools/model_tracker.py", "tools/model_viewer.html",
+            "tools/status_page.py", "site/models/**", ".github/workflows/models.yml"]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: models-deploy
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot && cd ~/godot
+          curl -sSfL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 godot && chmod +x godot
+
+      - name: Import the project
+        run: ~/godot/godot --headless --path game --import > /dev/null 2>&1 || true
+
+      # The site list and every site's mesh from the game (export_sites.gd), the GLB packs, data.json and
+      # index.html in build/models/. --prs marks the places named in open pull requests (gh uses GH_TOKEN).
+      - name: Build the viewer
+        env:
+          GODOT: /home/runner/godot/godot
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I tools/model_tracker.py --viewer --prs
+          cp site/models/_headers site/models/robots.txt build/models/
+          rm -f build/models/sites.json
+
+      - name: Deploy to Cloudflare
+        if: env.HAS_TOKEN == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: site/models
+          command: deploy
+
+      - name: No Cloudflare secrets yet
+        if: env.HAS_TOKEN != 'true'
+        run: echo "CLOUDFLARE_API_TOKEN is not set; built the viewer, skipped the deploy (docs/models/README.md)."
