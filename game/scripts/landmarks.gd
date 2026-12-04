@@ -746,6 +746,9 @@ const INFO := {
 	"feniks": ["Biurowiec Feniks",
 			"Szklana fasada przy Żelaznej skręca w kamienny front Siennej.",
 			"A glass front on Żelazna turns into stone along Sienna."],
+	"kemal": ["Kebab u Kemala",
+			"Bar pod długim modernistycznym blokiem przy Alejach Jerozolimskich.",
+			"A kebab shop under the long modernist slab on Aleje Jerozolimskie."],
 	"prosta_office": ["Biurowiec Prosta Office Center",
 			"Szklane pasy od Prostej, trzy kamienne ryzality od Pańskiej.",
 			"Glass bands face Prosta, three stone bays face Pańska."],
@@ -2514,6 +2517,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_klif(s)
 			"feniks":
 				_build_feniks(s)
+			"kemal":
+				_build_kemal(s)
 			"prosta_office":
 				_build_prosta_office(s)
 			"zegar":
