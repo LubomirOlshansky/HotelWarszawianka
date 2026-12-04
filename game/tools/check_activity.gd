@@ -466,7 +466,21 @@ func _resume() -> void:
 	hud.press(1)
 	_expect(not QuestBook.cut_short(intro, "padel"), "a declined call back clears the mark: it rings once (%s)" % [intro])
 	intro[QuestBook.DONE_KEY + "padel"] = 1
-	_expect(not QuestBook.cut_short(intro, "padel"), "a chapter done is never cut short")
+	_expect(not QuestBook.cut_short(intro, "padel"), "a chapter done with no run mark is not cut short")
+	# Astra #17: a replay of a done chapter, chosen from QUESTS and cut short by a closed app, resumes
+	# as a first run does (rule 3); a stray old mark (value 1) on a done chapter still does not.
+	intro[QuestBook.RUN_KEY + "padel"] = 1
+	_expect(not QuestBook.cut_short(intro, "padel"), "an old stray mark on a done chapter resumes it")
+	intro.erase(QuestBook.RUN_KEY + "padel")
+	var r := _probe(hud, "replay")
+	r.invites["padel"] = ["Padel", "Padel"]
+	r.story_mark = a.story_mark
+	r.story_cut = a.story_cut
+	r.start()
+	_expect(int(intro.get(QuestBook.RUN_KEY + "padel", 0)) == QuestBook.RUN_REPLAY, "a replay's run marks the save as a replay: %s" % [intro])
+	_expect(QuestBook.cut_short(intro, "padel"), "a replay cut short by a closed app is forgotten (Astra #17)")
+	r.finish()
+	_expect(not intro.has(QuestBook.RUN_KEY + "padel") and not QuestBook.cut_short(intro, "padel"), "a finished replay clears its mark: %s" % [intro])
 	var c := _probe(hud, "fresh")
 	c._next_call = 600.0
 	c.invites["padel"] = ["Padel", "Padel"]
