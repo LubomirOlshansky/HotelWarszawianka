@@ -131,7 +131,12 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-04 (rows 73-76: +0): the Foksal palace, Okólnik library and Karowa buildings are outside
 ## these six sectors, along with the Solec and Royal Route models. A fresh merged bake measured
 ## the then-main count on both city paths; recorded at main's 47097 after #1329 (+0 here).
-const TOTAL := 47097
+## 2026-12-03 (fence check, #1312): -8 faces (first measured 47749 → 47741; recorded as then-main plus this delta, 47310 → 47302 after rows 62–64, 47097 → 47089 after rows 71–72), wall class in (0, 0). The 3.4 m stray
+## wall fragment at (181.6, 34.2) that the bake typed `removed` (class G) was still built under the
+## classic look; build_barriers now skips removed lines in every look. The fences whose class moved
+## (S↔H) and the six removed at the Konopnickiej car park are outside these sectors. Measured on a
+## fresh cloud bake of the branch, both city paths equal.
+const TOTAL := 47089
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The
