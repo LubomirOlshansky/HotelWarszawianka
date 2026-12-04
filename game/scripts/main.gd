@@ -1555,7 +1555,7 @@ func _build_world() -> void:
 	heli.set_map(map)  # map north: the L-shaped outline, not the bounding box
 	world.add_child(heli)
 	heli.landed.connect(_on_heli_landed)
-	promo_heli = PromoMode.make_heli(flags.promo_heli, map, world)  # --promo-heli (videos), or null
+	promo_heli = PromoMode.make_video_rigs(flags, map, world, self)  # --promo-heli, --reel= (videos); the heli or null
 
 	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -1841,6 +1841,7 @@ func _build_world() -> void:
 	await LoadYield.tick("ev_tow")
 	drift = venues.join("stadium", _join(DriftEvent.new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
 	chairs = venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
+	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka
 	_build_stories(world)
 	await LoadYield.tick("_build_stories")
 	# The night groups' calls and their crawls (bar_crawl.gd wires itself); none with --no-traffic or --crawl=0.
@@ -3204,7 +3205,7 @@ func _build_stories(world: Node3D) -> void:
 				"closed": ["„Za dnia tu tylko turyści. Wpadnij po 21.”", "\"By day it's all tourists here. Come after nine.\""],
 				"at": Vector2(g.x, g.z), "colour": StreetMeet.COLOUR, "hours": StreetMeet.NIGHT_HOURS, "days": [],
 				"call": meet.ring, "meet": meet.meet_in_person, "busy": meet.busy, "idle": meet.idle})
-	if drift != null: (drift as DriftEvent).story = stories.defs[stories.add((drift as DriftEvent).story_def())]  # Bokiem na Narodowym, drift_event.gd
+	stories.add_own(activities.list)  # the questlines activities describe themselves: Bokiem (drift_event.gd), Vipkac (vipkac_*.gd)
 	if kino_tour != null:
 		stories.add({"id": "kino", "pl": str(kino_tour.title()[0]), "en": "Cinema tour", "who": ["Wiktor", "Wiktor"],
 				"hello": ["„Jesteś! Mam film, jedną kopię na 35 mm i cztery kina do objechania. Amondo, Atlantic, Kinoteka, Muranów. Wsiadam?”",
@@ -3228,7 +3229,7 @@ func _build_stories(world: Node3D) -> void:
 	# One line per questline for the full map's pin (a tap shows it): [pl, en]. A start in person
 	# first puts off a rescue call still ringing (its pill), which no longer stops the friend.
 	for d: Dictionary in stories.defs:
-		d["blurb"] = STORY_BLURBS.get(str(d["id"]), ["", ""])
+		d["blurb"] = STORY_BLURBS.get(str(d["id"]), d.get("blurb", ["", ""]))  # or the def's own (vipkac_*.gd)
 		var act := (d["idle"] as Callable).get_object() as Activity  # its call card names it (F 2026-11-17)
 		if act != null:
 			act.invites[str(d["id"])] = [str(d["pl"]), str(d["en"])]
@@ -5025,7 +5026,7 @@ func _on_quest_picked(e: Dictionary) -> void:
 		"story":
 			# The beta list: the questline's friend phones now, any hour (story_quests.gd `start`).
 			quest_pin = {}
-			if not stories.start(str(e.get("story", ""))):
+			if not (tajny.call_now() if str(e.get("story", "")) == "tajny" and tajny != null else stories.start(str(e.get("story", "")))):  # chapter 1: Kebabulo (Astra #2)
 				hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first")
 		Lines.NOW:
 			return  # G12c: the quest under way keeps its own arrow

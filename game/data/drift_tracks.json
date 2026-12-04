@@ -102,5 +102,8 @@
 	"screens": [
 		{"lines": ["PUCHAR", "BOKIEM"], "text": ["PUCHAR BOKIEM", "The Sideways Cup"], "fg": "#ffd23a", "bg": "#111318"},
 		{"lines": ["TURBO", "TUR"], "text": ["TURBO TUR", "Turbo Tur (a parody energy drink)"], "fg": "#2a1606", "bg": "#ff7a1a"}
+	],
+	"prints": [
+		{"text": ["META", "Finish (the arch over the far straight)"], "fg": "#111318", "bg": "#f1ede4"}
 	]
 }

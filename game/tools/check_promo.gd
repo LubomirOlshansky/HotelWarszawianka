@@ -13,7 +13,10 @@ extends SceneTree
 ##   the focus, follow_camera.gd `parse_free` reads it; --pitch is the game's minus the tilt);
 ## - VERTICAL takes the 9:16 guide and keeps the view's metres per pixel as the screen turns,
 ##   HORIZONTAL and PROMO OFF turn it back;
-## - --promo=free,grid,9:16 sets those switches.
+## - --promo=free,grid,9:16 sets those switches;
+## - the video rigs (`make_video_rigs`, main.gd's one call): no flags build nothing and return null;
+##   --promo-heli alone returns the PromoHeli placed at its start and height, as make_heli did, and
+##   builds no reel; a --reel that is not saski builds nothing either.
 ##   godot --headless --path game --script res://tools/check_promo.gd
 
 const PromoMode := preload("res://scripts/promo_mode.gd")
@@ -61,6 +64,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_clock()
 	_promo()
+	_video_rigs()
 	if _fails.is_empty():
 		print("check_promo: OK")
 		quit(0)
@@ -68,6 +72,44 @@ func _run() -> void:
 		for f in _fails:
 			print("check_promo: FAIL %s" % f)
 		quit(1)
+
+
+## map_builder.gd as the promo helicopter reads it (heli.gd `set_map`): the flat map with a box outline.
+class VideoMap extends Fakes.FlatMap:
+	var bounds := Rect2(-2000.0, -2000.0, 4000.0, 4000.0)
+	var outside: Array[Rect2] = []
+
+	func tallest_near(_x: float, _z: float, _reach: float) -> float:
+		return 0.0
+
+	func _outside_grown(o: Rect2, _d: float) -> Rect2:
+		return o
+
+
+## The flags make_video_rigs reads (dev_flags.gd `promo_heli`, `reel`).
+class VideoFlags extends RefCounted:
+	var promo_heli := PackedFloat32Array()
+	var reel := PackedStringArray()
+
+
+func _video_rigs() -> void:
+	var map := VideoMap.new()
+	var world := Node3D.new()
+	root.add_child(world)
+	var f := VideoFlags.new()
+	var m := Node.new()
+	_expect(PromoMode.make_video_rigs(f, map, world, m) == null and world.get_child_count() == 0, "no video flags still built a rig")
+	f.reel = PackedStringArray(["other"])
+	_expect(PromoMode.make_video_rigs(f, map, world, m) == null and world.get_child_count() == 0, "a --reel that is not saski built something")
+	f.reel = PackedStringArray()
+	f.promo_heli = PackedFloat32Array([10.0, 20.0, 110.0, 20.0, 60.0])
+	var h := PromoMode.make_video_rigs(f, map, world, m)
+	_expect(h != null and h.name == "PromoHeli" and world.get_child_count() == 1, "--promo-heli did not return the one promo helicopter")
+	if h != null:
+		_expect(h.global_position.distance_to(Vector3(10.0, 60.0, 20.0)) < 0.5 and h.auto_to == Vector2(110.0, 20.0), "the promo helicopter is not at its start, height and goal: %s" % h.global_position)
+	world.free()
+	map.free()
+	m.free()
 
 
 func _expect(fact: bool, what: String) -> void:

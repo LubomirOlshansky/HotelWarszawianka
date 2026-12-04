@@ -156,6 +156,32 @@ func _index_obstacles(data: Dictionary) -> void:
 		var step := 6 if key == "trees3d" else 4
 		for i in range(0, list.size() - step + 1, step):
 			_blocked[_cell(float(list[i]), float(list[i + 1]))] = true
+	# Car parks are kept clear too, not only their parked cars (F, 2026-12-03: two billboards
+	# stood across Centralna's empty bays): every 8 m cell that a lot touches, plus a 4 m margin
+	# (a board is ~10 m wide).
+	# The streamed city's index carries only the lots (tools/bake_sectors.py `lots`); a whole map
+	# has them among its surfaces. An index without the key is stale (made before 2026-12-03):
+	# say so instead of letting props drift back onto car parks.
+	if data.has("sectors") and not data.has("lots"):
+		push_error("eggs: the city index has no 'lots' (stale split): re-run tools/bake_sectors.py")
+	var t_lots := Time.get_ticks_usec()
+	for a in data.get("lots", data.get("surfaces", [])):
+		if a["k"] != "parking":
+			continue
+		var flat: Array = a["p"]
+		var ring := PackedVector2Array()
+		for i in range(0, flat.size() - 1, 2):
+			ring.append(Vector2(float(flat[i]), float(flat[i + 1])))
+		var box := Rect2(ring[0], Vector2.ZERO)
+		for q in ring:
+			box = box.expand(q)
+		for cx in range(floori(box.position.x / 8.0) - 1, floori(box.end.x / 8.0) + 2):
+			for cz in range(floori(box.position.y / 8.0) - 1, floori(box.end.y / 8.0) + 2):
+				for corner in [Vector2(-4.0, -4.0), Vector2(12.0, -4.0), Vector2(-4.0, 12.0), Vector2(12.0, 12.0), Vector2(4.0, 4.0)]:
+					if Geometry2D.is_point_in_polygon(Vector2(cx * 8.0, cz * 8.0) + corner, ring):
+						_blocked[Vector2i(cx, cz)] = true
+						break
+	print("eggs: car parks kept clear in %d us" % (Time.get_ticks_usec() - t_lots))
 
 
 static func _cell(x: float, z: float) -> Vector2i:
@@ -977,13 +1003,19 @@ func _build_billboards(data: Dictionary, palm: Vector3) -> void:
 
 ## Loop MW-2 (parodies.md 6.2, storefronts.gd): the `signs` line starting with `word` on a
 ## billboard near `near` (the same spot rules as the others); false if no line or no spot.
-func billboard_line(word: String, near: Vector2, paper: Color, ink: Color) -> bool:
+func billboard_line(word: String, near: Vector2, paper: Color, ink: Color, at := Vector2.INF) -> bool:
 	for l in dialogue.lines.get("signs", []):
 		if String(l[0]).get_slice(" ", 0) != word:
 			continue
-		var spot := _find_spot(near, 18.0, 90.0, 6.0, 7.0)
+		var spot := at if at != Vector2.INF else _find_spot(near, 18.0, 90.0, 6.0, 7.0)
 		if spot == Vector2.INF:
 			return false
+		# Two boards for one place found the same spot and stood inside each other (KLATKA in
+		# PĘDZIK, METRAŻ in FROGS, KREDYT in ŁUBER): a ~10 m board keeps its cell and the ring round it.
+		var bc := _cell(spot.x, spot.y)
+		for j in range(-1, 2):
+			for i in range(-1, 2):
+				_blocked[bc + Vector2i(i, j)] = true
 		_billboard(l, spot, paper, ink)
 		return true
 	return false

@@ -124,6 +124,27 @@ func _check_quiet_driving() -> void:
 	b.queue_free()
 
 
+## 2026-12-03 (lost-work sweep): 34 portraits made on 2026-11-27 waited a week outside the game, and
+## every Łuber passenger, side-job customer and Tapczan regular showed only an initial. Each of these
+## named people must reach a portrait file: a new passenger without art, or a key change that loses
+## one (the title words Dr and Lord, the barman), fails here.
+func _check_people_have_faces() -> void:
+	var names: Array = []
+	var taxi: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/taxi_stories.json"))
+	for s: Dictionary in (taxi as Dictionary)["stories"]:
+		names.append(String(s.get("name", "")))
+	names.append_array((load("res://scripts/jobs.gd") as GDScript).get_script_constant_map()["CUSTOMERS"])
+	names.append_array(["Pan Hubert, sommelier piwny", "Pani Gienia, „pierwszy raz”", "Barman Kuba"])
+	for who: String in names:
+		if Portraits.face(who) == null:
+			problems.append("faces: '%s' has no portrait (key %s)" % [who, Portraits.key(who)])
+	var barman := Portraits.face("Kuba the barman")
+	if barman == null or not barman.resource_path.ends_with("barman_kuba.png"):
+		problems.append("faces: 'Kuba the barman' must show the barman, not the padel coach")
+	if Portraits.face("Dr Bernard") == null or Portraits.face("Lord Hector") == null:
+		problems.append("faces: the title words Dr and Lord must take the next word")
+
+
 ## Astra critique #20 (2026-12-04; GDD §7 "✕ asks once"): one tap on the status line's ✕ dropped the
 ## run at once. Now the first tap only arms it (and says so); the second within ABORT_CONFIRM_S
 ## drops; an armed ✕ left alone, or a status line that closed, goes back to plain.
@@ -275,6 +296,7 @@ func _run() -> void:
 	_check_offers_wait()
 	_check_toast_language()
 	_check_faces()
+	_check_people_have_faces()
 	_check_abort_asks_once()
 	for w in _waits:
 		print("  waits for room: %s" % w)
