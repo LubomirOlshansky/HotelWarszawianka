@@ -17,7 +17,7 @@ extends SceneTree
 ## only records what happens there) instead of looking for a plaza.
 ## Then the edge cases' legs (docs: drivable-city-2 guidance-edge-cases.md, F 2026-12-03):
 ## - `deska` (cases 1 and 6): the Palm's kerb to WTS DESKA's gate (trend_job.gd DESKI_GATE, the
-##   padel club by Most Łazienkowski, on an island across two roads), over the river's bridges;
+##   drive at Zaruskiego 8, on the spit south of Most Łazienkowski);
 ## - `tunnel` (case 6): through Tunel Wisłostrady, from TUNNEL_IN m before its first end to
 ##   TUNNEL_IN m past its far one (the way traffic may drive it);
 ## - `kemal_north` (case 2): to Kemal's kerb (on the south carriageway of Aleje Jerozolimskie) from

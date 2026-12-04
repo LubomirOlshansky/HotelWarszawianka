@@ -1395,49 +1395,41 @@ func _find_marina() -> void:
 		sites[-1]["club"] = q
 
 
-# --- Port Czerniakowski: the spit and the basin (F, 2026-11-07, his photos port-czerniakowski) ---
+# --- Port Czerniakowski (docs/landmarks/specs/port_*.md) ------------------------------------
 
-## F's ask: design the spit and the harbour properly. Photos: GUGiK aerials, the club's terrace
-## and pontoon, WTW's gate and boathouse, the basin, its boats and houseboats
-## (/mnt/project-files/port-czerniakowski/). OpenStreetMap draws every building on the spit as a
-## default 14 m block. Here:
-## - The tip's block becomes MAJAMI WAWA, the parody of the open-air club: a dark timber deck
-##   behind a heavy railing under the willows, a red-orange stretch tent and a beige one,
-##   festoons, two fire pits, a bar with thatched umbrellas, and its white floating pontoon on
-##   the river side.
-## - WTW's boathouse is long, white and low under a shallow cobalt roof, with the white hexagon
-##   sign and a blue gate on Zaruskiego.
-## - The other blocks become low halls with pitched roofs, white or grey under blue-grey and grey
-##   metal, as the aerials show.
-## - The basin gets boats moored stern-to along both quays between finger piers, motorboats with a
-##   few sailboats, and houseboats along the west quay.
 const PORT_TIP := Vector2(1404.0, 687.0)
 const PORT_WTW := Vector2(1420.0, 794.0)
-## The other blocks on the spit (a point in each): eaves height, wall, roof. The order follows the
-## aerial from north to south: the white kayak hangar with the blue ridge, then the halls.
-const PORT_HALLS := [
-	[Vector2(1395.0, 755.0), 4.3, Color("#efefea"), Color("#e9ebee")],
-	[Vector2(1420.0, 805.0), 4.5, Color("#d9d6cf"), Color("#7f93a6")],
-	[Vector2(1429.0, 825.0), 4.0, Color("#cfcac0"), Color("#8d949b")],
-	[Vector2(1425.0, 835.0), 4.8, Color("#d4d0c6"), Color("#76889a")],
-	[Vector2(1450.0, 864.0), 5.0, Color("#e2dfd6"), Color("#7a8fa3")],
-	[Vector2(1456.0, 890.0), 4.2, Color("#d9d3c6"), Color("#8b9198")],
-	[Vector2(1468.0, 883.0), 4.6, Color("#e6e3dc"), Color("#6f8396")],
-]
-const PORT_WTW_WALL := Color("#f1f1ec")
-const PORT_WTW_ROOF := Color("#1f4fb0")
-const PORT_WTW_BLUE := Color("#2457b8")
-## WTW's gate on Zaruskiego (the service road east of the boathouse) and the street's run there.
+const PORT_WTW_ANNEX := Vector2(1420.0, 807.0)
+const PORT_WTW_WALL := Color("#f0efe8")
+const PORT_WTW_ROOF := Color("#416993")
+const PORT_WTW_BLUE := Color("#2457a0")
 const PORT_WTW_GATE := Vector2(1437.5, 789.0)
-const PORT_WTW_ALONG := Vector2(0.43, 0.9)
-## The basin's run (z) and the strip of x to search for its water.
-const PORT_BASIN_Z := Vector2(728.0, 992.0)
-const PORT_BASIN_X := Vector2(1318.0, 1400.0)
-const PORT_SLIP := 4.6          # stern-to berths: one boat per this many metres of quay
+const PORT_WTW_ALONG := Vector2(0.43, 0.90)
+const PORT_FRAME := Color("#343c43")
+const PORT_GLASS := Color("#748993")
+const PORT_KAYAK_BLUE := Color("#315e94")
+
+enum PortHall { KAYAK, WORKSHOP, LINK, BLUE, SOUTHWEST, NORTHEAST }
+
+## The six outlines in order from the roof survey. The last column is rise above the eaves.
+const PORT_HALLS := [
+	[Vector2(1395, 755), 4.0, Color("#ecece4"), Color("#edece7"), 0.9],
+	[Vector2(1425, 835), 7.4, Color("#969590"), Color("#424952"), 0.0],
+	[Vector2(1429, 825), 3.4, Color("#807e78"), Color("#54575b"), 0.0],
+	[Vector2(1450, 864), 4.2, Color("#c6c4b9"), Color("#a7c1d1"), 0.8],
+	[Vector2(1456, 890), 3.5, Color("#88684f"), Color("#858c94"), 1.0],
+	[Vector2(1468, 883), 3.7, Color("#95938a"), Color("#bac3c9"), 0.8],
+]
+const PORT_YARD_AXIS := Vector2(0.083, 0.997)
+const PORT_YARD_OFFICE := Vector2(1315, 774.3)
+const PORT_YARD_SHED := Vector2(1312.9, 757.5)
+const PORT_YARD_LEAN := Vector2(1304.6, 755.5)
+const PORT_BASIN_Z := Vector2(718.0, 905.0)
+const PORT_BASIN_X := Vector2(1338.0, 1420.0)
 const PORT_TIMBER := Color("#8a6a4c")
-const PORT_DECK := Color("#4e3a2c")       # Majami's dark terrace planks
-const PORT_TENT_RED := Color("#d2492c")
-const PORT_TENT_BEIGE := Color("#cdbf9f")
+const PORT_DECK := Color("#4e3a2c")
+const PORT_TENT_RED := Color("#c64d37")
+const PORT_TENT_BEIGE := Color("#cbb99e")
 const PORT_STRAW := Color("#c9a764")
 const PORT_HOUSEBOATS := [Color("#3a3d42"), Color("#8f969c"), Color("#2c2f33")]
 const PORT_COPPER := Color("#b26a3a")
@@ -1446,340 +1438,545 @@ const PORT_COPPER := Color("#b26a3a")
 func _find_port() -> void:
 	var tip := _tallest_at(PORT_TIP)
 	if tip.size() >= 3:
-		var zone: Array = [_largest(Geometry2D.offset_polygon(tip, 1.0, Geometry2D.JOIN_MITER))]
-		_add_site("port_majami", zone)
-		if not sites.is_empty() and sites[-1]["key"] == "port_majami":
-			sites[-1]["tip"] = tip
-			sites[-1]["box"] = (sites[-1]["box"] as Rect2).grow(45.0)
+		_add_site("port_majami", [_ring_out(tip, 0.8)])
+		sites[-1]["box"] = (sites[-1]["box"] as Rect2).grow(45.0)
 	var wtw := _tallest_at(PORT_WTW)
+	var annex := _tallest_at(PORT_WTW_ANNEX)
 	if wtw.size() >= 3:
-		_add_site("port_wtw", [_largest(Geometry2D.offset_polygon(wtw, 1.0, Geometry2D.JOIN_MITER))])
-		if not sites.is_empty() and sites[-1]["key"] == "port_wtw":
-			sites[-1]["hall"] = wtw
-			sites[-1]["box"] = (sites[-1]["box"] as Rect2).grow(12.0)
+		_add_site("port_wtw", [_ring_out(wtw, 0.8), _ring_out(annex, 0.8)])
+		sites[-1]["hall"] = wtw
+		sites[-1]["annex"] = annex
+		sites[-1]["box"] = (sites[-1]["box"] as Rect2).grow(15.0)
 	var zone: Array = []
-	var halls: Array = []
-	for h: Array in PORT_HALLS:
-		var q := _tallest_at(h[0])
-		if q.size() < 3 or q == wtw:
-			continue
-		zone.append(_largest(Geometry2D.offset_polygon(q, 0.8, Geometry2D.JOIN_MITER)))
-		halls.append([q, h[1], h[2], h[3]])
+	var halls := {}
+	for i in PORT_HALLS.size():
+		var q := _tallest_at(PORT_HALLS[i][0])
+		if q.size() >= 3:
+			zone.append(_ring_out(q, 0.8))
+			halls[i] = q
 	if not zone.is_empty():
 		_add_site("port_halls", zone)
-		if not sites.is_empty() and sites[-1]["key"] == "port_halls":
-			sites[-1]["halls"] = halls
-	# The basin: tiny zones at the corners of its extent keep the site's box over every boat.
-	var b := Rect2(PORT_BASIN_X.x, PORT_BASIN_Z.x, PORT_BASIN_X.y - PORT_BASIN_X.x, PORT_BASIN_Z.y - PORT_BASIN_Z.x)
+		sites[-1]["halls"] = halls
+		sites[-1]["box"] = (sites[-1]["box"] as Rect2).grow(21.0)
+	var yard := [
+		_port_yard_ring(PORT_YARD_OFFICE, 5.1, 8.0),
+		_port_yard_ring(PORT_YARD_SHED, 11.9, 5.8),
+		_port_yard_ring(PORT_YARD_LEAN, 8.8, 2.50),
+	]
+	_add_site("port_boatyard", yard)
+	sites[-1]["box"] = (sites[-1]["box"] as Rect2).expand(Vector2(1301, 711)).expand(Vector2(1334, 788))
+	var b := Rect2(PORT_BASIN_X.x, PORT_BASIN_Z.x,
+			PORT_BASIN_X.y - PORT_BASIN_X.x, PORT_BASIN_Z.y - PORT_BASIN_Z.x)
+	# Tiny rings set the culling box, while leaving the quay and bank to the city.
 	var corners: Array = []
 	for c: Vector2 in [b.position, b.end, Vector2(b.position.x, b.end.y), Vector2(b.end.x, b.position.y)]:
-		corners.append(PackedVector2Array([c, c + Vector2(0.2, 0.0), c + Vector2(0.2, 0.2), c + Vector2(0.0, 0.2)]))
+		corners.append(PackedVector2Array([c, c + Vector2(0.2, 0), c + Vector2(0.2, 0.2), c + Vector2(0, 0.2)]))
 	_add_site("port_basin", corners)
 
 
-## A low hall on a mapped outline: walls up to `h`, a pitched metal roof along its long side
-## with a small overhang, the gable ends in the wall's colour.
-func _port_hall(q: PackedVector2Array, h: float, wall: Color, roof: Color, rise := 1.6) -> float:
-	var none := Color(0, 0, 0, 0)
-	var f := _barge_frame(q)
-	if f.is_empty():
-		return -INF
-	_barge_set(f)
-	var hu: float = f[3]
-	var hv: float = f[4]
-	var g := INF
-	var top := -INF
-	for p in q:
-		var t: float = map.terrain_height(p.x, p.y)
-		g = minf(g, t)
-		top = maxf(top, t)
-	_g = g
-	var eave := top + h
-	_prism(q, g - 0.3, eave, wall, none, M_STONE)
+func _port_yard_ring(c: Vector2, along: float, across: float) -> PackedVector2Array:
+	var a := PORT_YARD_AXIS * along
+	var b := Vector2(PORT_YARD_AXIS.y, -PORT_YARD_AXIS.x) * across
+	return PackedVector2Array([c - a - b, c + a - b, c + a + b, c - a + b])
+
+
+## Start walls below the lowest corner and set the eaves from the floor's mean grade.
+func _port_hall(q: PackedVector2Array, h: float, wall: Color, roof: Color, rise: float) -> float:
+	if q.size() < 3:
+		return 0.0
+	_g = _mean_ground(q)
+	var eave := _g + h
+	_prism(kit_ccw(q), _ground_under(q) - 0.22, eave, wall, roof if rise == 0.0 else Color.TRANSPARENT, M_STONE, M_STONE)
 	_collide(q)
-	# The plinth band and a band of windows along the long sides.
-	_prism(_largest(Geometry2D.offset_polygon(q, 0.06, Geometry2D.JOIN_MITER)), g - 0.3, top + 0.45, wall.darkened(0.35), none, M_STONE)
-	_gable(hu + 0.35, -hu - 0.35, 0.0, hv + 0.45, eave, minf(rise, hv * 0.5), wall, roof)
+	if rise > 0.0:
+		var f := _barge_frame(q)
+		_o = f[0]
+		_a = f[1]
+		_b = f[2]
+		var hu: float = f[3]
+		var hv: float = f[4]
+		_gable(hu + 0.12, -hu - 0.12, 0.0, hv + 0.11, eave, rise, wall, roof)
 	return eave
 
 
-func _build_port_halls(site: Dictionary) -> void:
-	for h: Array in site["halls"]:
-		var eave := _port_hall(h[0], h[1], h[2], h[3])
-		# The kayak hangar's blue ridge stripe (the aerial's white roof with a blue line).
-		if h == site["halls"][0] and eave > -INF:
-			var f := _barge_frame(h[0])
-			var hu: float = f[3]
-			var hv: float = f[4]
-			var rise := minf(1.6, (hv + 0.45) * 0.5)
-			_mode = M_STONE
-			_prism(_rect(0.0, 0.0, hu + 0.35, 0.35), eave + rise - 0.05, eave + rise + 0.08, PORT_WTW_BLUE, PORT_WTW_BLUE, M_STONE, M_STONE)
+## Short high strips on the sheds and a two-tier window rhythm on the taller workshop.
+func _port_hall_facades(q: PackedVector2Array, hall: int, wall: Color) -> void:
+	for i in q.size():
+		var a := q[i]
+		var b := q[(i + 1) % q.size()]
+		var out := _out(q, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_night("industrial")  # Profile: industrial
+		match hall:
+			PortHall.KAYAK:
+				if width < 14.0 and out.y > 0.0:
+					var doors := kit_rhythm(0.8, width - 0.8, [2, 2])
+					for u: float in doors:
+						kit_gateway(u, _g + 0.12, 2.9, 2.05, PORT_KAYAK_BLUE, false)
+						for level: float in [0.9, 1.7, 2.5]:
+							_kquad(u - 2.0, u + 2.0, _g + level, _g + level + 0.06, 0.085, PORT_KAYAK_BLUE)
+					kit_edge_line(Vector2(width * 0.5 - 0.6, _g + 3.46),
+							Vector2(width * 0.5 + 0.6, _g + 3.46), Color("#ffdfab"), 0.16)
+				elif width > 20.0 and out.x > 0.0:
+					for u: float in kit_rhythm(1.4, width - 1.4, [1, 1, -1, 1, 1]):
+						kit_ribbon(u - 1.45, u + 1.45, _g + 2.68, 0.6, 1.0, PORT_FRAME, PORT_GLASS)
+			PortHall.WORKSHOP:
+				if width >= 9.0:
+					var cols := kit_rhythm(0.5, width - 0.5, [1, 1, -0.7, 1, 1])
+					kit_casements(cols, [_g + 4.45], 1.32, minf(width * 0.06, 0.83), PORT_FRAME, PORT_GLASS, Bars.MULLION, true)
+					if width > 19.0:
+						for u: float in [cols[0], cols[3]]:
+							kit_gateway(u, _g + 0.15, 2.65, 1.45, PORT_FRAME, false)
+						kit_shade(0.6, width - 0.6, _g + 3.72, 0.22, wall)
+			PortHall.LINK:
+				if width > 14.0 and out.x > 0.0:
+					kit_panes(kit_rhythm(1.0, width - 1.0, [1, -1, 1, 1]), [_g + 2.1], 1.05, 0.63, PORT_GLASS)
+			_:
+				if width < 14.0 and out.y < 0.0:
+					var bays := kit_rhythm(0.72, width - 0.72, [-0.55, 2, 1])
+					kit_gateway(bays[0], _g + 0.1, 2.6, minf(width * 0.20, 2.35), PORT_FRAME, false)
+					kit_casement(bays[1], _g + 1.1, 1.1, 0.51, PORT_FRAME, PORT_GLASS, Bars.MULLION)
+				elif width > 14.0 and out.x > 0.0:
+					for u: float in kit_rhythm(0.9, width - 0.9, [1, 1, -0.6, 1, 1]):
+						kit_casement(u, _g + 2.0, 0.82, 0.64, PORT_FRAME, PORT_GLASS, Bars.NONE, false)
 
 
-## WTW's boathouse: long, white and low under a shallow cobalt roof with a raised middle; a band of
-## windows; on Zaruskiego the white hexagon sign on two posts, the blue gate and two blue anchors.
-func _build_port_wtw(site: Dictionary) -> void:
-	var q: PackedVector2Array = site["hall"]
-	var eave := _port_hall(q, 3.6, PORT_WTW_WALL, PORT_WTW_ROOF, 0.9)
-	if eave == -INF:
-		return
-	var f := _barge_frame(q)
-	var hu: float = f[3]
-	var hv: float = f[4]
-	_mode = M_STONE
-	# The arch over the middle of the roof (the club's raised entrance bay).
-	_prism(_rect(0.0, 0.0, minf(4.0, hu * 0.25), hv + 0.5), eave, eave + 1.6, PORT_WTW_WALL, PORT_WTW_ROOF, M_STONE, M_STONE)
-	# Windows: a dark band on both long sides.
-	for sd: float in [-1.0, 1.0]:
-		var a := _w(-hu + 1.0, sd * (hv + 0.03))
-		var b := _w(hu - 1.0, sd * (hv + 0.03))
-		_mode = M_PAVILION
-		_quad(Vector3(a.x, eave - 2.2, a.y), Vector3(b.x, eave - 2.2, b.y), Vector3(b.x, eave - 0.9, b.y), Vector3(a.x, eave - 0.9, a.y),
-				Vector3(_b.x, 0.0, _b.y) * sd, Color("#5f7c8c"))
-	_mode = M_STONE
-	# The gate on Zaruskiego, in a frame of its own: u along the street, +v towards it.
+## The timber rigging apron and three simple A-frames of stacked shells.
+func _port_kayak_yard() -> void:
+	_o = Vector2(1408.2, 749.4)
+	_a = Vector2(0.345, 0.939)
+	_b = Vector2(_a.y, -_a.x)
+	var apron := _rect(0.0, 0.0, 12.0, 4.8)
+	var y := _mean_ground(apron) + 0.16
+	_g = y
+	_prism(apron, _ground_under(apron) - 0.12, y, PORT_TIMBER.darkened(0.24), Color("#ab9980"), M_STONE, M_STONE)
+	for u: float in [-8.3, 0.7, 8.6]:
+		for du: float in [-0.95, 0.95]:
+			_lbox(u + du, 2.7, 0.055, 0.26, y, y + 1.48, PORT_FRAME)
+		for k in 3:
+			var level := y + 0.42 + 0.46 * k
+			_lbox(u, 2.7, 1.03, 0.32, level - 0.10, level, PORT_FRAME)
+			var hull := _lpoly([[u - 2.6, 2.7], [u - 1.4, 2.46], [u + 1.3, 2.46],
+					[u + 2.7, 2.7], [u + 1.3, 2.94], [u - 1.4, 2.94]])
+			var col: Color = [Color("#e5ddc8"), Color("#c59352"), Color("#c9d2d3")][k]
+			_prism(hull, level - 0.025, level + 0.14, col.darkened(0.18), col, M_STONE, M_STONE)
+
+
+## The fascia is a continuous blue band with a shallow arched plate at the basin entrance.
+func _port_wtw_front(q: PackedVector2Array, eave: float) -> void:
+	var front := kit_front_out(q[0], q[1], _out(q, q[0], q[1]))
+	var bays := kit_rhythm(0.9, front - 0.9, [1, 1, 1, 1, 2, 1, 1, 1, 1])
+	var mid := bays[4]
+	kit_night("industrial")  # Profile: industrial
+	kit_shade(0.25, front - 0.25, eave - 0.34, 0.22, PORT_WTW_WALL)
+	_kbox(0.0, front, 0.04, 0.25, eave - 0.35, eave + 0.49, PORT_WTW_BLUE)
+	var n := Vector3(_b.x, 0, _b.y)
+	var y := eave + 0.49
+	for k in 12:
+		var a := PI * float(k) / 12.0
+		var b := PI * float(k + 1) / 12.0
+		var ua := mid + 3.08 * cos(a)
+		var ub := mid + 3.08 * cos(b)
+		_ktri(mid, y, ua, y + 1.14 * sin(a), ub, y + 1.14 * sin(b), 0.25, PORT_WTW_BLUE)
+	for i in bays.size():
+		if i != 4:
+			kit_casement(bays[i], _g + 1.1, 1.2, 0.78, PORT_FRAME, PORT_GLASS, Bars.MULLION)
+	kit_gateway(mid, _g + 0.1, 2.65, 1.5, PORT_FRAME, false)
+	kit_lobby(mid - 1.2, mid + 1.2, 2.46, Color("#b9a17e"), true)
+	var lettering := _w(mid, 0.31)
+	signs.append(["WTW", Vector3(lettering.x, eave + 0.69, lettering.y), n, 0.38, Color("#e1e7ed")])
+
+
+func _port_wtw_gate() -> void:
 	_o = PORT_WTW_GATE
 	_a = PORT_WTW_ALONG
-	_b = Vector2(PORT_WTW_ALONG.y, -PORT_WTW_ALONG.x)
+	_b = Vector2(_a.y, -_a.x)
 	var g: float = map.terrain_height(_o.x, _o.y)
 	_g = g
 	for k in 14:
-		var u := -4.5 + k * 0.7
-		_lbox(u, 0.0, 0.06, 0.06, g, g + 1.9, PORT_WTW_BLUE, M_STONE)
-	_lbox(0.0, 0.0, 4.6, 0.05, g + 1.75, g + 1.9, PORT_WTW_BLUE, M_STONE)
-	_lbox(0.0, 0.0, 4.6, 0.05, g + 0.2, g + 0.32, PORT_WTW_BLUE, M_STONE)
-	# The hexagon sign on two posts beside the gate, facing the street.
-	var su := 6.8
-	for du: float in [-0.9, 0.9]:
-		_lbox(su + du, 0.0, 0.08, 0.08, g, g + 3.4, Color("#e8e8e4"), M_STONE)
-	var sp := _w(su, 0.12)
+		_lbox(-4.45 + k * 0.69, 0.0, 0.045, 0.045, g - 0.05, g + 1.9, PORT_WTW_BLUE)
+	for y: float in [0.18, 1.73]:
+		_lbox(0, 0.015, 4.65, 0.065, g + y, g + y + 0.12, PORT_WTW_BLUE)
+	var u := -6.75
+	for du: float in [-0.8, 0.8]:
+		_lbox(u + du, 0.0, 0.065, 0.07, g, g + 2.45, PORT_WTW_BLUE)
+	var p := _w(u, 0.13)
 	var n := Vector3(_b.x, 0.0, _b.y)
-	_disc(Vector3(sp.x, g + 3.6, sp.y), n, 1.6, 6, Color("#f6f6f2"))
-	_disc(Vector3(sp.x, g + 3.6, sp.y) + n * 0.08, n, 1.35, 6, PORT_WTW_BLUE)
-	signs.append(["WTW", Vector3(sp.x, g + 3.25, sp.y) + n * 0.14, n, 0.36, Color(0.95, 0.97, 1.0)])
-	# Two big blue anchors on slabs either side of the gate: a shank, a stock, two flukes.
-	for du: float in [-6.4, 9.6]:
-		var c := 1.2
-		_lbox(du, c, 0.9, 0.6, g, g + 0.2, Color("#9c9a94"), M_STONE)
-		_lbox(du, c, 0.12, 0.12, g + 0.2, g + 2.3, PORT_WTW_BLUE, M_STONE)
-		_lbox(du, c, 0.75, 0.1, g + 2.0, g + 2.15, PORT_WTW_BLUE, M_STONE)
+	var sign_centre := Vector3(p.x, g + 1.82, p.y)
+	_disc(sign_centre, n, 1.55, 6, Color("#f2f1e8"))
+	_disc(sign_centre + n * 0.055, n, 1.12, 6, PORT_WTW_BLUE)
+	_kquad(u - 0.23, u + 0.23, g + 0.87, g + 1.97, 0.215, Color("#f2f1e8"))
+	signs.append(["WTW", sign_centre + Vector3.UP * 0.08 + n * 0.13, n, 0.38, Color("#eceff0")])
+	for anchor: float in [-8.7, 5.7]:
+		_lbox(anchor, 0.9, 0.7, 0.48, g - 0.08, g + 0.17, Color("#a9a49a"))
+		_lbox(anchor, 0.9, 0.10, 0.10, g + 0.15, g + 1.9, PORT_WTW_BLUE)
+		_lbox(anchor, 0.93, 0.59, 0.08, g + 1.61, g + 1.74, PORT_WTW_BLUE)
 		for side: float in [-1.0, 1.0]:
-			var a0 := _w(du, c)
-			var a1 := _w(du + side * 0.75, c)
-			_beam(Vector3(a0.x, g + 0.3, a0.y), Vector3(a1.x, g + 0.9, a1.y), 0.14, PORT_WTW_BLUE)
+			var foot := _w(anchor, 0.9)
+			var tip := _w(anchor + side * 0.64, 0.9)
+			_beam(Vector3(foot.x, g + 0.25, foot.y), Vector3(tip.x, g + 0.77, tip.y), 0.12, PORT_WTW_BLUE)
 
 
-## MAJAMI WAWA at the spit's tip: the dark timber terrace on the mapped outline, its railing,
-## the two tents, festoons on posts, two fire pits on the grass, a bar under thatched umbrellas,
-## and the white floating pontoon on the river side (a BARGE_STYLE barge on a frame of its own).
-func _build_port_majami(site: Dictionary) -> void:
-	var q: PackedVector2Array = site["tip"]
-	var pf := _port_pontoon_frame(q)
-	if not pf.is_empty():
-		_build_barge({"key": "port_majami", "frame": pf})
-	var f := _barge_frame(q)
-	if f.is_empty():
-		return
-	_barge_set(f)
-	var hu: float = f[3]
-	var hv: float = f[4]
-	var top := -INF
-	for p in q:
-		top = maxf(top, map.terrain_height(p.x, p.y))
-	var deck := top + 0.6
-	_prism(q, _g - 0.3, deck, PORT_DECK.darkened(0.25), PORT_DECK, M_STONE, M_STONE)
-	_barge_rail(-hu + 0.2, hu - 0.2, -hv + 0.2, hv - 0.2, deck, 1.0, 0.14, Color("#5b4434"), 1.0, -1.5, 1.5)
-	# The red-orange stretch tent over the north half, the beige one over the south half: low
-	# pyramids on four slim poles.
-	for t: Array in [[-hu * 0.45, PORT_TENT_RED, 4.2], [hu * 0.45, PORT_TENT_BEIGE, 5.4]]:
-		var cu: float = t[0]
-		var tu := minf(4.5, hu * 0.42)
-		var tv := minf(3.8, hv * 0.7)
-		for c: Vector2 in [Vector2(cu - tu, -tv), Vector2(cu + tu, -tv), Vector2(cu + tu, tv), Vector2(cu - tu, tv)]:
-			_lbox(c.x, c.y, 0.06, 0.06, deck, deck + 2.6, Color("#d8d4cc"), M_STONE)
-		_mode = M_STONE
-		_frustum(_rect(cu, 0.0, tu + 0.3, tv + 0.3), deck + 2.5, _rect(cu, 0.0, 0.5, 0.5), deck + float(t[2]), t[1], t[1])
-		# Tables and wicker sofas under it.
-		for k in 3:
-			_lbox(cu - tu * 0.6 + k * tu * 0.6, 0.0, 0.45, 0.45, deck, deck + 0.72, Color("#3a3029"), M_STONE, Color("#6b5a48"))
-	# The bar with thatched umbrellas at the deck's west end.
-	_barge_bar(0.0, -hv + 1.4, minf(3.0, hu * 0.3), 0.4, deck, Color("#7a5a3e"))
-	for k in 3:
-		_barge_umbrella(-hu * 0.6 + k * hu * 0.6, hv - 1.8, deck, 1.3, PORT_STRAW)
-	# Festoons over the deck on six posts round its edge.
+func _build_port_halls(site: Dictionary) -> void:
+	for i: int in site["halls"]:
+		var h: Array = PORT_HALLS[i]
+		var q: PackedVector2Array = site["halls"][i]
+		var eave := _port_hall(q, h[1], h[2], h[3], h[4])
+		if i == PortHall.KAYAK:
+			var f := _barge_frame(q)
+			_lbox(0.0, 0.0, float(f[3]) + 0.12, 0.15, eave + 0.90, eave + 0.98, PORT_KAYAK_BLUE)
+		_port_hall_facades(q, i, h[2])
+	if site["halls"].has(PortHall.KAYAK):
+		_port_kayak_yard()
+
+
+func _build_port_wtw(site: Dictionary) -> void:
+	var q: PackedVector2Array = site["hall"]
+	var eave := _port_hall(q, 4.0, PORT_WTW_WALL, PORT_WTW_ROOF, 0.85)
+	_port_wtw_front(q, eave)
+	var side := kit_front_out(q[1], q[2], _out(q, q[1], q[2]))
+	kit_night("industrial")
+	var side_bays := kit_rhythm(0.8, side - 0.8, [2, -0.5, 1])
+	kit_gateway(side_bays[0], _g + 0.10, 2.7, 1.9, PORT_WTW_BLUE, false)
+	kit_casement(side_bays[1], _g + 1.56, 1.12, 0.57, PORT_FRAME, PORT_GLASS, Bars.MULLION)
+	var annex: PackedVector2Array = site["annex"]
+	_port_hall(annex, 3.0, Color("#d9dbd7"), Color("#637786"), 0.0)
+	for i in annex.size():
+		var a := annex[i]
+		var b := annex[(i + 1) % annex.size()]
+		if a.distance_to(b) > 9.0 and _out(annex, a, b).y > 0.0:
+			var width := kit_front_out(a, b, _out(annex, a, b))
+			kit_night("industrial")
+			kit_panes(kit_rhythm(0.7, width - 0.7, [1, 1, -0.6, 1]), [_g + 1.56], 1.08, 0.71, PORT_GLASS)
+	_port_wtw_gate()
+
+
+func _build_port_boatyard(site: Dictionary) -> void:
+	var q: Array = site["zone"]
+	_port_hall(q[0], 7.4, Color("#81909a"), Color("#45484b"), 0.0)
+	_port_hall(q[1], 4.3, Color("#b8b9b2"), Color("#9fb6c3"), 0.9)
+	_port_hall(q[2], 2.75, Color("#939b9c"), Color("#747d84"), 0.0)
+	_port_boatyard_facades(q[0], q[1])
+	_port_dry_storage()
+
+
+func _port_boatyard_facades(office: PackedVector2Array, shed: PackedVector2Array) -> void:
+	_g = _mean_ground(office)
+	for i in office.size():
+		var a := office[i]
+		var b := office[(i + 1) % office.size()]
+		var out := _out(office, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_night("industrial")  # Profile: industrial
+		if out.x < -0.8:
+			_kquad(0.55, width - 0.55, _g + 0.29, _g + 5.65, 0.025, Color("#356477"))
+			_ktri(0.58, _g + 0.3, width - 0.55, _g + 0.3, 1.2, _g + 5.45, 0.055, Color("#bd945c"))
+			kit_panes(kit_rhythm(0.75, width - 0.75, [2, 1, 1, 1, -1, 2]), [_g + 5.89], 0.92, 0.76, PORT_GLASS)
+		else:
+			var cols := kit_rhythm(0.65, width - 0.65, [2, 1, 1, 1, -0.6, 2])
+			kit_casements(cols, [_g + 4.75], 1.02, minf(width * 0.037, 0.64), PORT_FRAME, PORT_GLASS, Bars.MULLION, false)
+			if out.x > 0.8:
+				kit_gateway(cols.back(), _g + 0.1, 2.42, 0.88, PORT_FRAME, false)
+	_g = _mean_ground(shed)
+	for i in shed.size():
+		var a := shed[i]
+		var b := shed[(i + 1) % shed.size()]
+		var out := _out(shed, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_night("industrial")
+		if out.x > 0.8:
+			var bays := kit_rhythm(1.05, width - 1.05, [2, 2, -1, 1])
+			for u: float in [bays[0], bays[1]]:
+				kit_gateway(u, _g + 0.1, 3.10, 2.7, Color("#506169"), false)
+				for h: float in [0.9, 1.8, 2.7]:
+					_kquad(u - 2.65, u + 2.65, _g + h, _g + h + 0.06, 0.09, Color("#728086"))
+			kit_gateway(bays[2], _g + 0.1, 2.18, 0.8, PORT_FRAME, false)
+			kit_edge_line(Vector2(bays[2] - 0.54, _g + 2.61),
+					Vector2(bays[2] + 0.54, _g + 2.61), Color("#ffdba6"), 0.15)
+		elif width > 20.0:
+			kit_panes(kit_rhythm(1.2, width - 1.2, [1, 1, 1, -2, 1, 1]), [_g + 2.85], 1.53, 0.65, PORT_GLASS)
+		elif out.y < 0.0:
+			kit_gateway(width * 0.5, _g + 0.12, 2.85, 2.0, Color("#506169"), false)
+
+
+func _port_dry_storage() -> void:
+	var i := 0
+	for row: Array in [
+		[Vector2(1307, 716), Vector2(0.34, 4.5), 6, Vector2(0.99, -0.14)],
+		[Vector2(1315.4, 720), Vector2(0.38, 4.3), 5, Vector2(0.96, -0.27)],
+		[Vector2(1328.4, 733.5), Vector2(0.20, 6.1), 4, Vector2(-0.08, -0.997)],
+	]:
+		for k in row[2]:
+			var centre: Vector2 = row[0] + row[1] * k
+			var bow: Vector2 = row[3]
+			var length := 3.8 + 0.48 * ((i * 7) % 5)
+			var grade: float = map.terrain_height(centre.x, centre.y)
+			_o = centre
+			_a = bow.normalized()
+			_b = Vector2(_a.y, -_a.x)
+			_g = grade
+			_lbox(0.2, 0.0, length * 0.45, 0.25, grade + 0.22, grade + 0.50, Color("#747d80"))
+			if i % 3 == 2:
+				for u: float in [-0.94, 0.97]:
+					_lbox(u, 0.0, 0.18, 0.70, grade - 0.05, grade + 0.46, PORT_TIMBER.darkened(0.22))
+			else:
+				for side: float in [-1.0, 1.0]:
+					_lbox(-0.58, side * 0.65, 0.28, 0.16, grade - 0.06, grade + 0.52, Color("#31363a"))
+			_port_motorboat(centre, bow, length, i, grade + 0.70)
+			i += 1
+
+
+## The open deck runs north of the service cabin, with the smaller kiosk tucked to the east.
+const PORT_MAJAMI_AXIS := Vector2(0.40, 0.9165)
+const PORT_MAJAMI_DECK := Vector2(1404.4, 680.6)
+const PORT_MAJAMI_WALL := Color("#584335")
+
+
+func _build_port_majami(_site: Dictionary) -> void:
+	var d := Vector2(cos(deg_to_rad(-35.0)), sin(deg_to_rad(-35.0)))
+	_build_barge({"key": "port_majami", "frame": [Vector2(1441, 661), Vector2(-d.y, d.x), d, 7.0, 2.8]})
+	_o = PORT_MAJAMI_DECK
+	_a = PORT_MAJAMI_AXIS
+	_b = Vector2(_a.y, -_a.x)
+	var terrace := _rect(0.0, 0.0, 8.5, 5.0)
+	var deck := _mean_ground(terrace) + 0.45
+	_g = deck - 0.45
+	_prism(terrace, _ground_under(terrace) - 0.15, deck, PORT_DECK.darkened(0.18), PORT_DECK, M_STONE, M_STONE)
+	var cabin := _rect(9.4, -1.2, 3.0, 4.6)
+	var kiosk := _rect(9.8, 5.4, 1.8, 1.65)
+	_port_hall(kiosk, 2.55, PORT_MAJAMI_WALL.lightened(0.12), Color("#545450"), 0.0)
+	_port_hall(cabin, 3.0, PORT_MAJAMI_WALL, Color("#414748"), 0.42)
+	var front := kit_front_out(cabin[3], cabin[0], _out(cabin, cabin[3], cabin[0]))
+	kit_night("public_dark")  # Profile: public_dark
+	var bays := kit_rhythm(0.55, front - 0.55, [2, -1, 1])
+	kit_gateway(bays[1], _g + 0.12, 2.01, 0.51, Color("#332d29"), false)
+	kit_shopfront(bays[0], _g + 0.15, _g + 1.92, 1.48, Color("#332d29"), Color("#807861"), Color("#a47c4f"))
+	kit_face(0.03)
+	kit_lobby(bays[0] - 1.28, bays[0] + 0.38, 1.83, Color("#c99963"), true)
+	kit_face(0.0)
+	_port_majami_terrace(terrace, deck)
+
+
+func _port_majami_terrace(terrace: PackedVector2Array, deck: float) -> void:
+	_o = PORT_MAJAMI_DECK
+	_a = PORT_MAJAMI_AXIS
+	_b = Vector2(_a.y, -_a.x)
+	_g = deck - 0.45
+	_barge_rail(-8.4, 8.38, -4.9, 4.9, deck, 0.88, 0.12, Color("#624a37"), 1.0, -1.35, 1.35)
+	# Alternating high and low corners approximate the tensioned canvas over the open deck.
 	var posts: Array[Vector3] = []
-	for c: Vector2 in [Vector2(-hu + 0.5, -hv + 0.5), Vector2(0.0, -hv + 0.5), Vector2(hu - 0.5, -hv + 0.5),
-			Vector2(hu - 0.5, hv - 0.5), Vector2(0.0, hv - 0.5), Vector2(-hu + 0.5, hv - 0.5)]:
-		posts.append(_barge_post(c.x, c.y, deck, 3.4))
-	for k in 6:
-		_barge_festoon(posts[k], posts[(k + 1) % 6], 0.5, 7)
-	_barge_festoon(posts[1], posts[4], 0.7, 8)
-	# Two round steel fire pits on the grass beyond the deck's river end, glowing at night.
-	for k in 2:
-		var fp := _w(hu + 3.0, (k - 0.5) * 4.0)
+	for sail: Array in [[-4.35, PORT_TENT_BEIGE], [3.85, PORT_TENT_RED]]:
+		var u: float = sail[0]
+		var col: Color = sail[1]
+		var points: Array[Vector3] = []
+		var k := 0
+		for corner: Vector2 in [Vector2(u - 3.2, -3.55), Vector2(u + 3.2, -3.55),
+				Vector2(u + 3.2, 2.05), Vector2(u - 3.2, 2.05)]:
+			var h := 3.45 if k % 2 == 0 else 2.55
+			var point := _barge_post(corner.x, corner.y, deck, h)
+			points.append(point)
+			k += 1
+		var mid := _w(u, -0.65)
+		var centre := Vector3(mid.x, deck + 2.85, mid.y)
+		_mode = M_STONE
+		for i in points.size():
+			var p0 := points[i]
+			var p1 := points[(i + 1) % points.size()]
+			var n := (p1 - p0).cross(centre - p0).normalized()
+			if n.y < 0.0:
+				n = -n
+			_tri(p0, p1, centre, n, col, Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, centre.y - _g)
+			var lip := Vector3.DOWN * 0.035
+			_tri(p0 + lip, p1 + lip, centre + lip, -n, col.darkened(0.16),
+					Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, centre.y - _g)
+		posts.append_array(points)
+		for du: float in [-1.8, 1.65]:
+			_lbox(u + du, -0.95, 0.49, 0.36, deck, deck + 0.71, Color("#604e3d"), M_STONE, Color("#96785a"))
+	_barge_umbrella(-4.55, 3.12, deck, 1.14, PORT_STRAW)
+	_barge_umbrella(3.9, 3.25, deck, 1.14, PORT_STRAW)
+	for u: float in [-6.8, 1.7]:
+		var fp := _w(u, 7.0)
 		var fg: float = map.terrain_height(fp.x, fp.y)
 		_g = fg
-		_prism(_circle(fp, 0.45, 8), fg, fg + 0.45, Color("#2e2b28"), Color("#2e2b28"), M_STONE, M_STONE)
-		var keep := _mode
-		_mode = M_LAMP
-		_prism(_circle(fp, 0.3, 6), fg + 0.45, fg + 0.6, Color(1.0, 0.5, 0.2), Color(1.0, 0.55, 0.25), M_LAMP, M_LAMP)
-		_mode = keep
-		for d: float in [-1.0, 1.0]:
-			var ch := fp + Vector2(d * 1.4, 0.4)
-			_g = map.terrain_height(ch.x, ch.y)
-			_prism(_circle(ch, 0.35, 6), _g, _g + 0.4, Color("#d9cdb4"), Color("#e6dcc4"), M_STONE, M_STONE)
-	_collide(q)
-	_g = top
-	# The name in neon on the deck's railing towards the camera.
-	var best := -INF
-	var at := Vector2.ZERO
-	var out := Vector2.ZERO
-	for face: Array in [[_a, _w(hu + 0.1, 0.0)], [-_a, _w(-hu - 0.1, 0.0)], [_b, _w(0.0, hv + 0.1)], [-_b, _w(0.0, -hv - 0.1)]]:
-		var d := (face[0] as Vector2).dot(BEHIND_FACE)
-		if d > best:
-			best = d
-			out = face[0]
-			at = face[1]
-	signs.append(["MAJAMI WAWA", Vector3(at.x, deck + 1.05, at.y), Vector3(out.x, 0.0, out.y), 0.42, Color(1.0, 0.45, 0.35)])
+		_prism(_circle(fp, 0.45, 8), fg - 0.02, fg + 0.40, Color("#2e2b28"), Color("#2e2b28"), M_STONE, M_STONE)
+		for side: float in [-1.0, 1.0]:
+			var ch := fp + _a * side * 1.27
+			var grade: float = map.terrain_height(ch.x, ch.y)
+			_prism(_circle(ch, 0.32, 6), grade, grade + 0.42, Color("#6d5744"), Color("#987b5a"), M_STONE, M_STONE)
+	_collide(terrace)
+	_port_majami_lights(posts, deck)
 
 
-## Where Majami's pontoon floats: off the tip on the river side, its long side along the bank, in
-## water at least 2 m deep in the water map's sense (shore_distance), clear of the race pontoon.
-func _port_pontoon_frame(q: PackedVector2Array) -> Array:
-	if not map.has_method("shore_distance"):
-		return []
-	var c := _centre(q)
-	var hu := 7.0
-	var hv := 2.8
-	for ang_deg: float in [-35.0, -55.0, -15.0, -75.0, 5.0]:
-		var d := Vector2(cos(deg_to_rad(ang_deg)), sin(deg_to_rad(ang_deg)))
-		var t := 8.0
-		while t < 70.0:
-			var p := c + d * t
-			if map.shore_distance(p.x, p.y) > hv + 1.5:
-				# The long side along the bank: across the way out.
-				var a := Vector2(-d.y, d.x)
-				var ok := true
-				for k: Vector2 in [Vector2(-hu, -hv), Vector2(hu, -hv), Vector2(hu, hv), Vector2(-hu, hv)]:
-					var w := p + a * k.x + d * k.y
-					if map.shore_distance(w.x, w.y) < 1.0 or w.distance_to(Vector2(1464.0, 703.0)) < 14.0:
-						ok = false
-				if ok:
-					return [p + d * 1.0, a, d, hu, hv]
-				break
-			t += 1.0
-	return []
+## Festoons follow the high sides of the two sails. The sign faces the approach along the tip.
+func _port_majami_lights(posts: Array[Vector3], deck: float) -> void:
+	for pair: Vector2i in [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3),
+			Vector2i(4, 5), Vector2i(5, 6), Vector2i(6, 7), Vector2i(1, 4)]:
+		_barge_festoon(posts[pair.x] - Vector3.UP * 0.12, posts[pair.y] - Vector3.UP * 0.12, 0.27, 6)
+	for u: float in [-6.8, 1.7]:
+		var fp := _w(u, 7.0)
+		var fg: float = map.terrain_height(fp.x, fp.y)
+		_g = fg
+		var ember := Color("#f98139")
+		_prism(_circle(fp, 0.29, 6), fg + 0.38, fg + 0.47, ember, ember, M_LAMP, M_LAMP)
+	var at := _w(4.9, 4.96)
+	signs.append(["MAJAMI WAWA", Vector3(at.x, deck + 0.91, at.y), Vector3(_b.x, 0, _b.y), 0.36, Color("#fa806a")])
 
 
-## The basin's boats: along both quays, stern-to between finger piers, every PORT_SLIP m; along
-## the west quay's north end three houseboats instead. Each quay is found from the water map:
-## for each slip's z, the first and last wet x across PORT_BASIN_X.
+## West quay's long rows of short stern-to berths. The gaps hold three larger houseboats.
+const PORT_WEST_RUNS := [
+	[Vector2(1342.3, 719.0), Vector2(1342.7, 736.8)],
+	[Vector2(1343.3, 756.0), Vector2(1344.0, 803.8)],
+	[Vector2(1345.4, 822.0), Vector2(1356.2, 866.0)],
+	[Vector2(1362.6, 883.0), Vector2(1367.8, 904.0)],
+]
+const PORT_EAST_PIERS := [
+	[Vector2(1380.6, 787.6), Vector2(1370.7, 790.1), Vector2(1370.1, 784.7), Vector2(1372.1, 800.5)],
+	[Vector2(1385.8, 812.6), Vector2(1376.7, 815.6), Vector2(1375.9, 811.1), Vector2(1382.5, 843.0)],
+	[Vector2(1404.4, 874.1), Vector2(1396.4, 876.8), Vector2(1393.8, 867.5), Vector2(1403.7, 899.1)],
+]
+
+
 func _build_port_basin(_site: Dictionary) -> void:
-	if not map.has_method("shore_distance"):
-		return
-	var n := 0
-	var z := PORT_BASIN_Z.x
-	var homes := 0
-	while z <= PORT_BASIN_Z.y:
-		var lo := INF
-		var hi := -INF
-		var x := PORT_BASIN_X.x
-		while x <= PORT_BASIN_X.y:
-			if map.shore_distance(x, z) > 0.4:
-				lo = minf(lo, x)
-				hi = maxf(hi, x)
-			x += 0.5
-		if hi - lo >= 14.0 and hi - lo <= 90.0:
-			for side: float in [-1.0, 1.0]:
-				var quay := lo if side < 0.0 else hi
-				var into := -side  # from the quay into the water
-				if side < 0.0 and z < PORT_BASIN_Z.x + 60.0 and homes < 3 and n % 3 == 0:
-					var hc := Vector2(quay + into * 3.2, z)
-					if map.shore_distance(hc.x, hc.y) > 1.6:
-						_port_houseboat(hc, homes)
-						homes += 1
-						n += 1
-						continue
-				# An empty berth now and then, and lengths that don't repeat in step with the colours.
-				if (n * 7 + int(z)) % 11 == 0:
-					n += 1
-					continue
-				var blen := 5.2 + 0.9 * float((n * 5) % 4) + (2.5 if n % 13 == 6 else 0.0)
-				var c := Vector2(quay + into * (0.8 + blen * 0.5), z)
-				if hi - lo < 2.0 * blen + 8.0 or map.shore_distance(c.x, c.y) < 0.9:
-					continue
-				_port_finger(Vector2(quay, z + PORT_SLIP * 0.5), Vector2(into, 0.0), blen * 0.8)
-				if n % 5 == 2:
-					_sailboat(c, Vector2(into, 0.0), blen + 1.0, n)
-				else:
-					_port_motorboat(c, Vector2(into, 0.0), blen, n)
-				n += 1
-		z += PORT_SLIP
+	var index := 0
+	for run: Array in PORT_WEST_RUNS:
+		var start: Vector2 = run[0]
+		var end: Vector2 = run[1]
+		var along := (end - start).normalized()
+		var into := Vector2(along.y, -along.x)
+		_port_finger(start, end, 0.66)
+		var berths := floori(start.distance_to(end) / 3.1)
+		for k in berths:
+			if index in [7, 27]:
+				index += 1
+				continue
+			var quay := start.lerp(end, (float(k) + 0.5) / berths)
+			var length := 4.2 + float((index * 7) % 8) * 0.45
+			var bow := into.rotated(0.035 * float(index % 5 - 2))
+			_port_motorboat(quay + bow * (1.15 + length * 0.5), bow, length, index)
+			index += 1
+	_port_houseboat(Vector2(1346.8, 746.5), Vector2(0.04, 1).normalized(), 0)
+	_port_houseboat(Vector2(1350.5, 812.3), Vector2(0.12, 1).normalized(), 1)
+	_port_houseboat(Vector2(1364.0, 875.0), Vector2(0.30, 1).normalized(), 2)
+	_port_motorboat(Vector2(1370.5, 753.0), Vector2(-0.1, -1).normalized(), 10.6, 6)
+	for i in PORT_EAST_PIERS.size():
+		var pier: Array = PORT_EAST_PIERS[i]
+		var shore: Vector2 = pier[0]
+		var junction: Vector2 = pier[1]
+		var start: Vector2 = pier[2]
+		var end: Vector2 = pier[3]
+		_port_finger(shore, junction, 1.48, true, 0.08)
+		var deck := _port_finger(start, end, 1.30, true)
+		var along := (end - start).normalized()
+		var into := Vector2(-along.y, along.x)
+		var positions: Array = [[0.20, 0.83], [0.39, 0.57, 0.79], [0.15, 0.37, 0.61]][i]
+		for t: float in positions:
+			var length := 5.0 + 0.47 * float((index * 5) % 6)
+			_port_motorboat(start.lerp(end, t) + into * (1.1 + length * 0.5), into, length, index)
+			index += 1
+		var at := end - along * 0.44
+		_o = at
+		_a = along
+		_b = into
+		_g = deck - 0.42
+		_lbox(0, 0, 0.16, 0.16, deck - 0.10, deck + 0.41, PORT_FRAME)
+		var lamp := Color("#ffda9b")
+		_prism(_rect(0, 0, 0.17, 0.17), deck + 0.40, deck + 0.59, lamp, lamp, M_LAMP, M_LAMP)
 
 
-## A finger pier: a narrow timber walk on posts from the quay into the water.
-func _port_finger(at: Vector2, d: Vector2, length: float) -> void:
-	var g: float = map.terrain_height(at.x + d.x * 2.0, at.y)
-	_g = g
-	var a := at
-	var b := at + Vector2(d.x * length, 0.0)
-	var poly := PackedVector2Array([a + Vector2(0, -0.45), b + Vector2(0, -0.45), b + Vector2(0, 0.45), a + Vector2(0, 0.45)])
-	_prism(poly, g + 0.25, g + 0.45, PORT_TIMBER.darkened(0.3), PORT_TIMBER, M_STONE, M_STONE)
+## The basin's water follows the game's terrain grid. Follow it under the long boardwalks, with
+## a level cross-section and a slope up each gangway. Larger east piers carry edge collision.
+func _port_finger(a: Vector2, b: Vector2, width: float, solid := false, lift := 0.0) -> float:
+	var side := (b - a).normalized().orthogonal()
+	var across := side * width * 0.5
+	var steps := ceili(a.distance_to(b) / 4.0)
+	var inner := PORT_TIMBER.darkened(0.38)
+	_mode = M_STONE
+	var previous_left := Vector3.ZERO
+	var previous_right := Vector3.ZERO
+	for i in range(steps + 1):
+		var p := a.lerp(b, float(i) / steps)
+		var left := p - across
+		var right := p + across
+		var deck := maxf(map.terrain_height(left.x, left.y), map.terrain_height(right.x, right.y)) + 0.42 + lift
+		var next_left := Vector3(left.x, deck, left.y)
+		var next_right := Vector3(right.x, deck, right.y)
+		_g = deck - 0.42
+		if i > 0:
+			var n := (next_left - previous_left).cross(previous_right - previous_left).normalized()
+			_quad(previous_left, next_left, next_right, previous_right, n if n.y > 0.0 else -n, PORT_TIMBER)
+			var down := Vector3.DOWN * 0.35
+			var out := Vector3(side.x, 0, side.y)
+			_quad(previous_left + down, next_left + down, next_left, previous_left, -out, inner)
+			_quad(previous_right + down, next_right + down, next_right, previous_right, out, inner)
+		previous_left = next_left
+		previous_right = next_right
+	if solid:
+		_collide(PackedVector2Array([a - across, b - across, b + across, a + across]))
+	return previous_left.y
 
 
-## A small motorboat moored at `c`, bow towards `d`: a hull with a dark boot top, a pale deck, a
-## console with a windscreen, a cover over the stern on every other one.
-func _port_motorboat(c: Vector2, d: Vector2, length: float, i: int) -> void:
-	var g: float = map.terrain_height(c.x, c.y)
-	_g = g
+## Small motorboat with a tapered hull, pale deck and a screen. The height is shared for
+## boats on the basin and lifted by the trailer's height for boats in the dry yard.
+func _port_motorboat(c: Vector2, d: Vector2, length: float, i: int, base := INF) -> void:
 	var a := d.normalized()
 	var b := Vector2(-a.y, a.x)
 	var hl := length * 0.5
-	var hb := length * 0.19
+	var hb := minf(length * 0.155, 1.24)
 	var hull := PackedVector2Array([c + a * hl, c + a * hl * 0.4 + b * hb, c - a * hl + b * hb * 0.9,
 			c - a * hl - b * hb * 0.9, c + a * hl * 0.4 - b * hb])
-	var col: Color = MARINA_HULLS[(i * 3) % MARINA_HULLS.size()]
-	_prism(hull, g - 0.3, g + 0.2, Color("#2b2f36"), Color(0, 0, 0, 0), M_STONE)
-	_prism(hull, g + 0.2, g + 0.75, col, Color("#e4ded0"), M_STONE, M_STONE)
-	var cs := c + a * hl * 0.05
-	var con := PackedVector2Array([cs + a * 0.5 + b * hb * 0.5, cs - a * 0.6 + b * hb * 0.5, cs - a * 0.6 - b * hb * 0.5, cs + a * 0.5 - b * hb * 0.5])
-	_prism(con, g + 0.75, g + 1.15, Color("#e9e8e2"), Color("#d6d4cc"), M_STONE, M_STONE)
-	var w0 := cs + a * 0.5 + b * hb * 0.55
-	var w1 := cs + a * 0.5 - b * hb * 0.55
-	_quad(Vector3(w0.x, g + 1.15, w0.y), Vector3(w1.x, g + 1.15, w1.y), Vector3(w1.x, g + 1.55, w1.y), Vector3(w0.x, g + 1.55, w0.y),
-			Vector3(a.x, 0.3, a.y).normalized(), Color("#4b6470"))
-	if i % 2 == 1:
-		var cov := PackedVector2Array([c - a * hl * 0.25 + b * hb * 0.8, c - a * hl * 0.9 + b * hb * 0.75,
-				c - a * hl * 0.9 - b * hb * 0.75, c - a * hl * 0.25 - b * hb * 0.8])
-		_prism(cov, g + 0.75, g + 1.05, Color("#1f3a5f"), Color("#24426b"), M_STONE, M_STONE)
-
-
-## A houseboat along the west quay (F's photos: an anthracite box with a glazed front, a grey
-## converted barge with railings on its flat roof, one with a copper standing-seam gable).
-func _port_houseboat(c: Vector2, i: int) -> void:
-	var g: float = map.terrain_height(c.x, c.y)
+	var g := base
+	if base == INF:
+		g = map.terrain_height(c.x, c.y)
+		for p in hull:
+			g = maxf(g, map.terrain_height(p.x, p.y))
 	_g = g
+	var col: Color = MARINA_HULLS[(i * 3) % MARINA_HULLS.size()]
+	_prism(hull, g - 0.3, g + 0.16, Color("#2b2f36"), Color.TRANSPARENT, M_STONE)
+	_prism(hull, g + 0.16, g + 0.62, col, Color("#e4ded0"), M_STONE, M_STONE)
+	var cs := c + a * hl * 0.05
+	var con := PackedVector2Array([cs + a * 0.5 + b * hb * 0.55, cs - a * 0.6 + b * hb * 0.55,
+			cs - a * 0.6 - b * hb * 0.55, cs + a * 0.5 - b * hb * 0.55])
+	_prism(con, g + 0.61, g + 0.97, Color("#e9e8e2"), Color("#d6d4cc"), M_STONE, M_STONE)
+	var w0 := cs + a * 0.47 + b * hb * 0.54
+	var w1 := cs + a * 0.47 - b * hb * 0.54
+	var rake := Vector3(-a.x, 0, -a.y) * 0.14
+	_quad(Vector3(w0.x, g + 0.955, w0.y), Vector3(w1.x, g + 0.955, w1.y),
+			Vector3(w1.x, g + 1.28, w1.y) + rake, Vector3(w0.x, g + 1.28, w0.y) + rake,
+			Vector3(a.x, 0.42, a.y).normalized(), Color("#4b6470"))
+	if i % 2 == 1:
+		var cover := PackedVector2Array([c - a * hl * 0.35 + b * hb * 0.78, c - a * hl * 0.9 + b * hb * 0.72,
+				c - a * hl * 0.9 - b * hb * 0.72, c - a * hl * 0.35 - b * hb * 0.78])
+		var canvas: Color = [Color("#26476a"), Color("#606e70"), Color("#a99c81")][i % 3]
+		_prism(cover, g + 0.60, g + 0.88, canvas.darkened(0.27), canvas, M_STONE, M_STONE)
+
+
+## The three different houseboat roofs from the winter photos, with glazing on the basin side.
+func _port_houseboat(c: Vector2, d: Vector2, i: int) -> void:
 	_o = c
-	_a = Vector2(0.0, 1.0)
-	_b = Vector2(1.0, 0.0)
-	var hu := 6.0 + 2.0 * float(i % 2)
-	var hv := 2.2
-	var col: Color = PORT_HOUSEBOATS[i % PORT_HOUSEBOATS.size()]
-	_prism(_rect(0.0, 0.0, hu, hv), g - 0.4, g + 0.6, Color("#3b3e43"), Color("#6c5a48"), M_STONE, M_STONE)
-	_prism(_rect(-0.6, 0.0, hu - 1.6, hv - 0.3), g + 0.6, g + 3.2, col, Color(0, 0, 0, 0), M_STONE)
-	_mode = M_PAVILION
-	var f0 := _w(hu - 2.2, -hv + 0.3)
-	var f1 := _w(hu - 2.2, hv - 0.3)
-	_quad(Vector3(f0.x, g + 0.8, f0.y), Vector3(f1.x, g + 0.8, f1.y), Vector3(f1.x, g + 3.0, f1.y), Vector3(f0.x, g + 3.0, f0.y),
-			Vector3(_a.x, 0.0, _a.y), Color("#6e8b96"))
-	_mode = M_STONE
-	if i % 3 == 2:
-		_gable(hu - 1.8, -hu + 0.6, 0.0, hv, g + 3.2, 1.4, col, PORT_COPPER)
+	_a = d
+	_b = Vector2(d.y, -d.x)
+	var hu := 5.75 + float(i % 2) * 1.05
+	var hv := 2.12
+	var col: Color = PORT_HOUSEBOATS[i]
+	var hull := _rect(0, 0, hu, hv)
+	var water := _mean_ground(hull)
+	_g = water
+	var cabin := _rect(-0.35, 0, hu - 1.45, hv - 0.29)
+	_prism(hull, water - 0.36, water + 0.55, Color("#3b3e43"), Color("#6c5a48"), M_STONE, M_STONE)
+	_prism(cabin, water + 0.53, water + 2.91, col, Color.TRANSPARENT, M_STONE)
+	if i == 2:
+		_gable(hu - 1.78, -hu + 1.08, 0.0, hv - 0.25, water + 2.91, 1.04, col, PORT_COPPER)
 	else:
-		_prism(_rect(-0.6, 0.0, hu - 1.5, hv - 0.2), g + 3.2, g + 3.4, col.lightened(0.1), col.darkened(0.15), M_STONE, M_STONE)
-		if i % 3 == 1:
-			_barge_rail(-hu + 1.0, hu - 2.2, -hv + 0.3, hv - 0.3, g + 3.4, 0.9, 0.05, Color("#c9ccd0"))
-	_collide(_rect(0.0, 0.0, hu, hv))
+		_prism(_rect(-0.35, 0, hu - 1.4, hv - 0.23), water + 2.9, water + 3.09,
+				col.lightened(0.1), col.darkened(0.15), M_STONE, M_STONE)
+		if i == 1:
+			_barge_rail(-hu + 1.1, hu - 1.8, -hv + 0.33, hv - 0.33, water + 3.08, 0.64, 0.06, Color("#c9ccd0"))
+	_collide(hull)
+	var width := kit_front_out(cabin[2], cabin[3], Vector2(d.y, -d.x))
+	kit_night("hotel_grid")  # Profile: hotel_grid keeps the houseboat glazing pale warm.
+	kit_flat(width)
+	for u: float in kit_rhythm(0.4, width - 0.4, [-0.6, 2, 2, -0.45]):
+		kit_casement(u, water + 1.11, 1.24, minf(width * 0.154, 1.40), Color("#30373a"), Color("#798d91"), Bars.MULLION, false)
 
 
 ## Monkey Love's garden at Bulwar Flotylli Pińskiej 1A, south of Most Łazienkowski (F, 2026-11-07,
