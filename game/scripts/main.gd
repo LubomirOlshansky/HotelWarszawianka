@@ -343,9 +343,6 @@ const COLLIDER_VIEW := "res://scripts/collider_view.gd"
 var start_in_tunnel := false
 ## Also written by a command-line flag (dev_flags.gd).
 var _free_cam_at := Vector3.ZERO
-## --cam-move: the free camera's start view, kept when the glide begins, and the seconds run so far.
-var _cam_move_t := 0.0
-var _cam_move_from: Array = []
 ## The ghosted footprint's sunlight: given back in full above GHOST_SUN_HIGH degrees of
 ## sun, none below GHOST_SUN_LOW; GHOST_SUN_SCALE matches it to the renderer's sun
 ## (measured: with 1.8 a ghosted footprint behind the Palace read 154.7 against 159.3 for
@@ -7141,33 +7138,12 @@ func _apply_cam(i: int) -> void:
 		base_size = c["size"]
 
 
-## --cam-move (dev_flags.gd cam_move): glide the free camera from its --cam view to the target.
-func _step_cam_move(dt: float) -> void:
-	var mv: Array = flags.cam_move
-	if mv.is_empty():
-		return
-	if _cam_move_from.is_empty():
-		_cam_move_from = [base_size, camera_pitch, cam_yaw, _free_cam_at]
-	_cam_move_t += dt
-	var delay: float = mv[4] if mv.size() > 4 else 0.0
-	var k := smoothstep(0.0, 1.0, clampf((_cam_move_t - delay) / maxf(float(mv[3]), 0.001), 0.0, 1.0))
-	var f0: float = _cam_move_from[0]
-	base_size = f0 * pow(float(mv[0]) / f0, k)
-	camera_pitch = lerpf(float(_cam_move_from[1]), float(mv[1]), k)
-	cam_yaw = lerpf(float(_cam_move_from[2]), float(mv[2]), k)
-	cam_yaw_target = cam_yaw
-	if mv.size() == 7:
-		var a: Vector3 = _cam_move_from[3]
-		_free_cam_at = Vector3(lerpf(a.x, float(mv[5]), k), a.y, lerpf(a.z, float(mv[6]), k))
-
-
 ## How high over the focus the free camera's bottom edge stays (m): above the tallest ground near it.
 const FREE_CAM_CLEAR := 80.0
 
 ## --cam: the free camera's frame (see free_cam): the view fixed on its point.
 func _update_free_camera() -> void:
-	_step_cam_move(get_process_delta_time())
-	var focus := _free_cam_at
+	var focus: Vector3 = flags.step_cam_move(self, get_process_delta_time())
 	if is_nan(focus.y):
 		focus.y = map.ground_height(focus.x, focus.z)
 	focus.y += flags.cam_lift
