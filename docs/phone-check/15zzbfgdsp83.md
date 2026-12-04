@@ -1,0 +1,2 @@
+part: 4
+| 15zzbfgdsp83 | With the BENCH card open, drive past Skorupki 4 and Żurawia 47 by day, at dusk, at 20:00 and at 03:00. Tap both landmarks and fly over the roofs. | Check Skorupki’s stone piers, blue-grey barrel and warm canopy entrance, and Żurawia’s pale casements, dark base and arched door. Watch the office windows thin out late while both lobbies stay lit. Check the adjoining roofs and record frame times in BENCH. | South Centre landmarks, queue #83 |

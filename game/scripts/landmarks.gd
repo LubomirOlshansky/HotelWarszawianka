@@ -198,12 +198,6 @@ const TOWERS := [
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
 const INFO := {
-	"znp": ["Związek Nauczycielstwa Polskiego",
-			"Na końcu dziedzińca stoi wieża z wysokim oknem schodów.",
-			"A tall stair window faces the courtyard at the teachers’ union."],
-	"carpathia": ["Carpathia Office House",
-			"Na rogu Zajęczej i Topiel jasny kamień otacza szklany hol.",
-			"Pale stone frames a two-storey glass lobby on Zajęcza and Topiel."],
 	"kino_muranow": ["Kino Muranów",
 			"Kino studyjne z 1951 roku. Przed nim fontanna z puttami.",
 			"An arthouse cinema since 1951. A fountain with putti in front."],
@@ -809,15 +803,15 @@ const INFO := {
 	"stratos": ["Stratos Office Center",
 			"Biurowiec z zaokrąglonym narożnikiem przy ulicy Skorupki.",
 			"An office building with a rounded corner on Skorupki."],
+	"norway_house": ["Norway House",
+			"Kamienny biurowiec z zielonym przeszkleniem przy Lwowskiej.",
+			"A stone office building with green glazing on Lwowska."],
 	"bfg": ["Bankowy Fundusz Gwarancyjny",
 			"Kamienny biurowiec ze szklanym sklepieniem przy Skorupki 4.",
 			"A stone office with a glazed barrel roof at Skorupki 4."],
 	"dsp": ["Dom Spółdzielczości Pracy",
 			"Jasny gmach z ciemnym parterem przy Żurawiej 47.",
 			"A pale building with a dark base at Żurawia 47."],
-	"norway_house": ["Norway House",
-			"Kamienny biurowiec z zielonym przeszkleniem przy Lwowskiej.",
-			"A stone office building with green glazing on Lwowska."],
 	"ibis_styles": ["ibis Styles Warszawa Centrum",
 			"Hotel z zielonymi pasami i przeszklonym narożnikiem.",
 			"A hotel with green stripes and a glazed corner."],
@@ -1025,6 +1019,12 @@ const INFO := {
 	"cube_house": ["Cube House",
 			"Biała kostka przy Topieli, z wykuszami jak wysunięte szuflady.",
 			"A white cube on Topiel, its bays sticking out like half-open drawers."],
+	"znp": ["Związek Nauczycielstwa Polskiego",
+			"Wieża z wysokim oknem klatki schodowej zamyka dziedziniec.",
+			"A tall stair window faces the courtyard at the teachers’ union."],
+	"carpathia": ["Carpathia Office House",
+			"Na rogu Zajęczej i Topiel jasny kamień otacza szklany hol.",
+			"Pale stone frames a two-storey glass lobby on Zajęcza and Topiel."],
 	"hortus": ["Hortus",
 			"Biura i kamienica wokół ogrodu, tam gdzie stała fabryka cukierków. Hortus to po łacinie ogród.",
 			"Offices and a tenement-style block round a garden, where a sweet factory stood. Hortus is Latin for garden."],
@@ -1911,16 +1911,14 @@ func _find_sites() -> void:
 	_find_arkady()
 	# Powiśle's new flats (2026-11-02): Piano House and Cube House, models from their outlines.
 	_find_piano_house()
-	_find_znp()
-	var carpathia := _landmark("Carpathia Office House")
-	if carpathia.size() >= 3:
-		_add_site("carpathia", [carpathia])
-		sites[-1]["replaces_photo_front"] = "b6124"
 	_find_cube_house()
 	# Powiśle (2026-11-02): Hortus on Topiel and Moderna on Zajęcza, models from their outlines.
 	_find_hortus()
 	_find_moderna()
 	_find_flisac()
+	# Row 82: the teachers’ union and Carpathia take over from the survey and OSM shells.
+	_find_znp()
+	_find_carpathia()
 	# Al. Jerozolimskie 57-63 (F's photos, 2026-11-15): Nowa Jerozolima's red tenement and the row beside it.
 	_find_jerozolimskie57()
 	# Plac Krasińskich (CITY_INVENTORY 22 and 79, 2026-11-02): the Uprising Monument and the palace.
@@ -2433,10 +2431,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_barbakan(s)
 			"piano_house":
 				_build_piano_house(s)
-			"znp":
-				_build_znp(s)
-			"carpathia":
-				_build_carpathia(s)
 			"cube_house":
 				_build_cube_house(s)
 			"hortus":
@@ -2445,6 +2439,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_moderna(s)
 			"flisac":
 				_build_flisac(s)
+			"znp":
+				_build_znp(s)
+			"carpathia":
+				_build_carpathia(s)
 			"pomnik_powstania":
 				_build_pomnik_powstania(s)
 			"krasinski":
@@ -2551,12 +2549,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_mokotowska_square(s)
 			"stratos":
 				_build_stratos(s)
+			"norway_house":
+				_build_norway_house(s)
 			"bfg":
 				_build_bfg(s)
 			"dsp":
 				_build_dsp(s)
-			"norway_house":
-				_build_norway_house(s)
 			"rpo":
 				_build_rpo(s)
 			"nobu_hotel":

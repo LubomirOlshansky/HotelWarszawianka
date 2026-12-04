@@ -136,15 +136,11 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## classic look; build_barriers now skips removed lines in every look. The fences whose class moved
 ## (S↔H) and the six removed at the Konopnickiej car park are outside these sectors. Measured on a
 ## fresh cloud bake of the branch, both city paths equal.
-const TOTAL := 47089
-## 2026-12-04 (row 82, ZNP): in (1, -1), 27 building, 286 LoD2 and 54 pocket faces give way
-## to 27 landmark faces. The landmark guard moves two fence faces from soft to hard.
-## The new totals are 47411 solid faces and 6313 soft faces on the fresh sector bake.
-const TOTAL := 47411
-## 2026-12-04 (row 83): BFG and DSP replace their old shells in (-2, 1) with their own car walls.
-## The DSP cut preserves the adjacent volumes on the shared LoD2 run. The new INFO cards also
-## enter the landmark guard. The six audit sectors count 47749 → 47678 on a fresh classic bake.
-const TOTAL := 47678
+## 2026-12-04 (rows 80, 82, 83: -409): ZNP replaces its joint run in (1, -1), -338 faces.
+## BFG and DSP replace the old walls in (-2, 1), -71 faces, with the DSP cut keeping the southern
+## neighbour's collision. The other models are outside these six sectors. Fresh scoped bakes
+## matched on both city paths: then-main 47089 + (-409) = 46680.
+const TOTAL := 46680
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The
