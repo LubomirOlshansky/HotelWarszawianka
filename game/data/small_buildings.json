@@ -4505,6 +4505,15 @@
    "src": "F's photos 2026-11-09 + OSM outline",
    "why": "OSM outline of a Świętokrzyska metro entrance (olive or grey box); Props._metro_tent draws the entrance, the block stood behind it",
    "osm": null
+  },
+  {
+   "x": -901.5,
+   "z": 36.8,
+   "u": "none",
+   "conf": "high",
+   "src": "Google 3D Tiles top + Street View 2024-08 + whitemad.pl 2026 (F's screenshot 2026-12-03)",
+   "why": "OSM building=construction with no height (a round outline on the square by Zgoda 13, south of Filharmonia's west street): the bake stood it up as a 14 m round block; there is an open paved square there (the Garden of Music works of 2026, no building)",
+   "osm": null
   }
  ]
 }
