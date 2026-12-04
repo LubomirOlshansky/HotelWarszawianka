@@ -1301,6 +1301,15 @@ const INFO := {
 	"karowa18a": ["Karowa 18a",
 			"1978: blok-rzeźba na zakręcie Karowej, kolumny skrzyń przesunięte o piętro.",
 			"1978: a block like a sculpture on Karowa's bend, columns of boxes a storey apart."],
+	"neofilologii": ["Dom Kupców",
+			"Dawna Neofilologia UW pod rzędami lukarn przy Oboźnej.",
+			"Former modern languages faculty under the dormers on Oboźna."],
+	"socjologii": ["Wydział Socjologii",
+			"Pięć osi okien od Karowej i dziedziniec między skrzydłami.",
+			"Five window bays on Karowa and a court between the wings."],
+	"centrum_informatyczne_uw": ["Gmach Pokuratorski",
+			"Dawne Centrum Informatyczne UW w klasycystycznym gmachu.",
+			"The former UW computing centre in a neoclassical pavilion."],
 	"pth_higieniczne": ["Polskie Towarzystwo Higieniczne",
 			"Kolumny i czerwony dach na zakręcie Karowej.",
 			"Columns and a red roof that follow the bend in Karowa."],
@@ -2212,6 +2221,8 @@ func _find_sites() -> void:
 	_find_kamienica_muranow()
 	_find_pasaz_muranow()
 	_find_plywalnia_foka()
+	_find_uw_teaching_buildings()
+	_find_socjologii()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2800,6 +2811,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"uw_kampus":
 				_id = 0  # the campus furniture: no card, not on the picking grid
 				_build_uw_kampus(s)
+			"neofilologii":
+				_build_neofilologii(s)
+			"socjologii":
+				_build_socjologii(s)
+			"centrum_informatyczne_uw":
+				_build_centrum_informatyczne_uw(s)
 			"czapski":
 				_build_czapski(s)
 			"mariensztat":
