@@ -46,7 +46,29 @@ extends "res://scripts/activity.gd"
 ## decent script, the slip, LIFT DOWN, the goodbye), --chairs=lobby (straight into the lobby), with
 ## `:bot` and the race's options as `gp`; `:hold` keeps a scripted race's card (and its payslip) up.
 ##
-## Cost idle: a distance test 4 times a second; the ring (one beacon) only within MARK_R m; one map mark.
+##
+## PR 3b "after hours" (chair-race.md 13.12, critique-2 items 17 and 19):
+##   - the invite: a beer-pong game against the open-space crew at THE TAPCZAN (tapczan.gd keeps
+##     `tapczan_office_played`; an older save with any pong win counts) is how the crew meets the player.
+##     INVITE_AFTER s of free driving later (pacing.json `chairs`; the quiet after a finish and a hidden HUD
+##     wait, the kit's `_hushed`), a COTAM note from the crew (dialogue.json `chair_invite`, the messenger's
+##     green, messages.gd QUEST_LINE: a note, as the night club's pins, not a card of a run), [keep]
+##     `chair_invited`, the map mark and the QUESTS row with its NEW mark (SHOW ON MAP is the row's own
+##     button). Until then the map mark stays hidden; the ring and the pill still work at the door, and a
+##     save that already raced (`chair_races`) is invited;
+##   - after hours: from `after_hours.from` to `to` o'clock the floor is empty and the lobby's RACE is AFTER
+##     HOURS: no fund, no slot, no bots, `laps` laps alone against the ghost of the best after-hours lap
+##     (chair_ghost.gd's pose stream in [keep] `chair_ghost_<track>_r<rev>`, its time in [best]
+##     `chair_ah_lap_<track>_r<rev>`: another rev's is never read), the league chip picks the medal times
+##     (`medals`: bronze, silver, gold), each medal paying `medal_pay` once a save per league ([keep]
+##     `chair_medal_<league>`, the best medal won, 0 to 3);
+##   - the chairs: `skins` opened by a medal or a league's first win (worked out from the save, never kept
+##     twice), picked in the lobby's YOUR CHAIR ([keep] `chair_skin`), drawn from skins.png.
+## Flags (PR 3b): `:night` (after hours at any hour), `:skins` (the lobby opens on YOUR CHAIR),
+## --chairs=invite (the office's pong game counted at the join, the invite after 2 s).
+##
+## Cost idle: a distance test 4 times a second; the ring (one beacon) only within MARK_R m; one map mark;
+## the invite's countdown (a few compares a frame until it is sent).
 
 const Match := preload("res://scripts/chair_match.gd")
 const Lobby := preload("res://scripts/chair_lobby.gd")
@@ -56,6 +78,8 @@ const Sim := preload("res://scripts/chair_sim.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Messages := preload("res://scripts/messages.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
+const Ghost := preload("res://scripts/chair_ghost.gd")
+const Lines := preload("res://scripts/quest_lines.gd")
 
 const STEERS := ["slide", "point"]
 const START_WAIT := 20.0
@@ -75,6 +99,12 @@ const DRIVE_IN: Array[Vector2] = [Vector2(-2684.6, 253.0), Vector2(-2685.4, 247.
 		Vector2(-2693.0, 235.2), Vector2(-2700.0, 236.4), RING]
 ## A visit played by the decent script (--chairs=door:bot, lobby:bot): its presses' delays (s).
 const AUTO_PRESS := 1.0
+## PR 3b: the invite's wait in s of free driving (pacing.json `chairs`), the quest row's id and its NEW mark.
+static var INVITE_AFTER: Vector2 = Pacer.span("chairs", "invite_after")
+const ROW_ID := "job_chairs"
+const MEDALS := 3
+## COTAM's green (street_meet.gd's, the messenger parody's pins).
+const COTAM_GREEN := Color("#2fd36b")
 
 var race_view: Match
 var sfx: Node
@@ -112,6 +142,9 @@ var _auto_t := -1.0
 var _race_open := false
 ## --chairs=door:bot: seconds left to wait for the pill before the flag presses it anyway.
 var _await_pill := 0.0
+## PR 3b: this visit's race is after hours; the invite's countdown (-1 none yet; it runs while free).
+var _after := false
+var _invite_t := -1.0
 
 
 func install(ctx: GameCtx) -> bool:
@@ -143,7 +176,7 @@ func install(ctx: GameCtx) -> bool:
 static func parse(flag: String) -> Dictionary:
 	var out := {}
 	var parts := flag.split(":")
-	if parts.is_empty() or not parts[0] in ["gp", "door", "lobby"]:
+	if parts.is_empty() or not parts[0] in ["gp", "door", "lobby", "invite"]:
 		return out
 	if parts[0] == "gp":
 		out["go"] = true
@@ -154,7 +187,7 @@ static func parse(flag: String) -> Dictionary:
 		var k := parts[i]
 		var v := parts[i + 1] if i + 1 < parts.size() else ""
 		match k:
-			"bot", "hold":
+			"bot", "hold", "night", "skins", "book":
 				out[k] = true
 				i += 1
 				continue
@@ -209,6 +242,9 @@ func setup(world: Node3D) -> void:
 	lobby.race_pressed.connect(_on_race_pressed)
 	lobby.leave_pressed.connect(_on_leave_pressed)
 	lobby.lift_done.connect(_start_race.bind(false))
+	lobby.skin_picked.connect(func(id: String) -> void:
+		if wallet != null and id in skins_open(wallet):
+			wallet.call("keep_set", "chair_skin", id))
 	lobby.bye_done.connect(func() -> void:
 		if phase == Phase.RUN:
 			finish())
@@ -216,10 +252,7 @@ func setup(world: Node3D) -> void:
 		if who == PILL and phase == Phase.IDLE:
 			hud.hide_pill()
 			enter())
-	if hud.get("markers") != null:
-		# PR 3a: the staff door's mark on both maps, a swivel chair (SERVICE layer, group "chairs").
-		hud.markers.put_all("chairs", [{"key": "door", "layer": MapMarkers.Layer.SERVICE, "at": RING, "colour": UiKit.GOLD,
-				"shape": MapIcons.POI_CHAIR, "group": "chairs"}])
+	_put_mark()
 	var panel: Variant = hud.get("settings_panel")
 	if panel is Control and (panel as Control).has_signal("changed"):
 		(panel as Control).connect("changed", func(key: String, _v: Variant) -> void:
@@ -244,6 +277,11 @@ func joined(ctx: GameCtx) -> void:
 		"lobby":
 			get_tree().create_timer(1.5).timeout.connect(func() -> void:
 				_visit_pending = phase == Phase.IDLE)
+		"invite":
+			# The office's pong game counted now; the invite follows 2 s of free driving.
+			if wallet != null and not invited(wallet):
+				wallet.call("keep_set", "tapczan_office_played", 1)
+				_invite_t = 2.0
 
 
 ## PT-72: remember a busy DEV press after Settings closes so the player only needs to press once.
@@ -289,6 +327,7 @@ func _idle_tick(dt: float) -> void:
 		enter()
 		return
 	_door_tick(dt)
+	_invite_tick(dt)
 	if _pending_start > 0.0:
 		_pending_start = maxf(0.0, _pending_start - dt)
 		if _pending_start == 0.0:
@@ -327,6 +366,7 @@ func _begin() -> void:
 		_visit_races = 0
 		_visit_won = false
 		_promoted = false
+		_after = false
 		_picked = top_league(wallet)
 		_show_lobby()
 		_log("in: the lobby (visit), wallet %d zł" % _zl())
@@ -351,6 +391,17 @@ func _start_race(again: bool) -> void:
 	race_view.league = str(_opts.get("league", _league))
 	if _visit:
 		race_view.league = race_league(_picked, wallet)
+	race_view.after = _after
+	race_view.skin = skin_of(wallet) if _visit else "office"
+	race_view.ghost = PackedByteArray()
+	race_view.ghost_t = INF
+	if _after:
+		race_view.league = _picked
+		race_view.targets = medal_times(_picked)
+		race_view.ghost = ghost_of(wallet, race_view.track)
+		race_view.ghost_t = wallet.call("best_time", ah_key(race_view.track)) if not race_view.ghost.is_empty() else INF
+		if race_view.hour >= 6.0 and race_view.hour < 21.0:
+			race_view.hour = 22.0  # `:night` by day: the floor's night look all the same
 	race_view.items = bool(_opts.get("items", true))
 	race_view.hazards = bool(_opts.get("hazards", true))
 	race_view.start(int(_opts.get("seed", 0)), again)
@@ -396,6 +447,8 @@ func _on_closed() -> void:
 		var tag := "bye_won" if _visit_won else "bye_lost"
 		if _promoted:
 			tag = "league"
+		elif _after:
+			tag = "bye_night"
 		lobby.show_bye(_guard(tag))
 		if _auto():
 			_auto_t = 0.0
@@ -443,6 +496,10 @@ func view(_c: Camera3D, _pitch: float, _dt: float) -> bool:
 func enter() -> void:
 	if phase != Phase.IDLE:
 		return
+	if wallet != null and not invited(wallet):
+		# PR 3b: found the door without the invite: invited now, the mark goes up.
+		wallet.call("keep_set", "chair_invited", 1)
+		_put_mark()
 	_visit = true
 	start()
 
@@ -637,8 +694,13 @@ func _show_lobby() -> void:
 		tag = "spent"
 	elif used == 0:
 		tag = "first"
+	var night := night_now()
+	if night:
+		tag = "door" if int(k.get("chair_races", 0)) == 0 and not k.has("chair_medal_staz") else "night"
 	var race := Sim.ui("race_go")
-	if not _fund_paid:
+	if night:
+		race = Sim.ui("after_hours")
+	elif not _fund_paid:
 		race = Sim.ui("race_btn") if _zl() >= _fund() else Sim.ui("race_free")
 	var rw := Lang.pick(str(race[0]), str(race[1]))
 	if rw.contains("%d"):
@@ -646,7 +708,10 @@ func _show_lobby() -> void:
 	lobby.pt = race_view.pt
 	lobby.hour = float(clock.call()) if clock.is_valid() else 12.0
 	lobby.show_lobby({"line": _guard(tag), "open": open_leagues(wallet), "league": _picked, "race": rw,
-			"bonus": [maxi(0, slots - used), slots]})
+			"bonus": [maxi(0, slots - used), slots], "night": night, "medals": medals_of(wallet), "skin": skin_of(wallet),
+			"skins": skin_rows(wallet)})
+	if bool(_opts.get("skins", false)):
+		lobby.show_skins(true)
 	if _auto():
 		_auto_t = 0.0
 
@@ -669,7 +734,8 @@ func _on_race_pressed(league: String) -> void:
 	if phase != Phase.RUN or not _visit:
 		return
 	_picked = league if league in open_leagues(wallet) else top_league(wallet)
-	if not _fund_paid:
+	_after = night_now()
+	if not _fund_paid and not _after:
 		_fund_paid = true
 		var before := _zl()
 		if before >= _fund() and wallet.call("spend", _fund()):
@@ -686,12 +752,17 @@ func _on_leave_pressed() -> void:
 	if _visit_races == 0:
 		finish()
 		return
-	lobby.show_bye(_guard("bye_won" if _visit_won else "bye_lost"))
+	lobby.show_bye(_guard("bye_night" if _after else ("bye_won" if _visit_won else "bye_lost")))
 
 
 ## GO (a race begins, a rematch too): the visit takes the day's next paid slot now, so a ✕ uses it.
 func _on_started(again: bool) -> void:
 	if not _visit or wallet == null:
+		return
+	if _after:
+		_race_open = true
+		_log("go: after hours%s, league %s, ghost %s" % [" (again)" if again else "", _picked,
+				"%.2f s" % race_view.ghost_t if race_view.ghost_t < INF else "none"])
 		return
 	var day := today()
 	var slots := int((Sim.table().get("pay", {}) as Dictionary).get("slots", 3))
@@ -716,6 +787,10 @@ func _visit_finished(r: Dictionary) -> void:
 	if not _race_open:
 		return
 	_race_open = false
+	if _after:
+		_after_finished(r)
+		return
+	var skins_before := skins_open(wallet)
 	_visit_races += 1
 	var done := bool(r.get("finished", false))
 	var place := int(r.get("place", 0))
@@ -755,7 +830,7 @@ func _visit_finished(r: Dictionary) -> void:
 	if _fund_due > 0:
 		rows.append(["slip_fund", -_fund_due])
 	var slip := {"rows": rows, "total": zl - _fund_due, "spent": _slot < 0, "quit": not done and _slot >= 0,
-			"record": _records(r) if done else ""}
+			"record": _records(r) if done else "", "lines": _new_skins(skins_before)}
 	_log("pay: P%d %s, slot %s, double %s, league first %s: %d zł + %d respect, fund %d, wallet %d -> %d" % [place,
 			"finished" if done else "not finished", str(_slot + 1) if _slot >= 0 else "none", str(_slot == 0 and done),
 			str(league_first), zl, respect, _fund_due, before, _zl()])
@@ -791,3 +866,258 @@ func _records(r: Dictionary) -> String:
 		pl = pl % ("%.2f" % gain).replace(".", ",")
 		en = en % ("%.2f" % gain)
 	return Lang.pick(pl, en)
+
+
+# --- PR 3b: the invite, after hours, the chairs, QUESTS ----------------------------------------
+
+static func _keep(w: Node) -> Dictionary:
+	var k: Variant = w.get("keep") if w != null else null
+	return k if k is Dictionary else {}
+
+
+## Invited: the COTAM note came, or the save already raced (an old save keeps its mark).
+static func invited(w: Node) -> bool:
+	var k := _keep(w)
+	return int(k.get("chair_invited", 0)) == 1 or int(k.get("chair_races", 0)) > 0
+
+
+## The crew has met the player: a pong game against the open-space crew at THE TAPCZAN, or (an older save,
+## from before that was kept) any pong game won (critique-2 item 19).
+static func invite_ready(w: Node) -> bool:
+	if w == null or invited(w):
+		return false
+	var jobs: Variant = w.get("jobs")
+	return int(_keep(w).get("tapczan_office_played", 0)) == 1 or (jobs is Dictionary and int((jobs as Dictionary).get("pong", 0)) >= 1)
+
+
+## The staff door's mark on both maps (a swivel chair, SERVICE layer, group "chairs") once invited.
+func _put_mark() -> void:
+	if hud == null or hud.get("markers") == null:
+		return
+	var marks: Array = []
+	if invited(wallet):
+		marks.append({"key": "door", "layer": MapMarkers.Layer.SERVICE, "at": RING, "colour": UiKit.GOLD,
+				"shape": MapIcons.POI_CHAIR, "group": "chairs"})
+	hud.markers.put_all("chairs", marks)
+
+
+## The invite's countdown (idle): it starts when the crew has met the player and runs only while the
+## player drives free on the ground with the HUD up and no quiet after a finish; then the COTAM note.
+func _invite_tick(dt: float) -> void:
+	if wallet == null or not invite_ready(wallet):
+		return
+	if _invite_t < 0.0:
+		_invite_t = randf_range(INVITE_AFTER.x, INVITE_AFTER.y)
+		_log("invite: the crew met the player, the note in %.0f s" % _invite_t)
+	if _airborne() or not hud.visible or _hushed() or not free_now.call():
+		return
+	_invite_t -= dt
+	if _invite_t > 0.0:
+		return
+	send_invite()
+
+
+## The COTAM note from the crew, the save's `chair_invited`, the mark and QUESTS' NEW row.
+func send_invite() -> void:
+	var line: Array = dialogue.call("line", "chair_invite", "", false) if dialogue != null and dialogue.has_method("line") else []
+	var body := Lang.pick(str(line[0]), str(line[1])) if line.size() >= 2 else ""
+	var intro: Variant = wallet.get("intro")
+	if intro is Dictionary:
+		(intro as Dictionary)[QuestBook.NEW_KEY + ROW_ID] = 1
+	wallet.call("keep_set", "chair_invited", 1)
+	_invite_t = -1.0
+	_put_mark()
+	var who := Sim.ui("invite_from")
+	hud.show_note("COTAM · %s" % Lang.pick(str(who[0]), str(who[1])), body, COTAM_GREEN, Messages.QUEST_LINE)
+	print("chairs: invite: the COTAM note sent, the map mark up")
+	if bool(_opts.get("book", false)):
+		# `--chairs=invite:book` (shots): the QUESTS screen's jobs tab 4 s after the note, the new row on it.
+		get_tree().create_timer(4.0).timeout.connect(func() -> void:
+			hud.map_pressed.emit()
+			if hud.full_map_open():
+				hud.full_map.open_screen("jobs", "job_chairs"))
+
+
+## After hours now: the clock in chair_race.json `after_hours` [from, to) (or `:night`).
+func night_now() -> bool:
+	return bool(_opts.get("night", false)) or is_night(float(clock.call()) if clock.is_valid() else 12.0)
+
+
+static func is_night(h: float) -> bool:
+	var ah: Dictionary = Sim.table().get("after_hours", {})
+	var a := float(ah.get("from", 21))
+	var b := float(ah.get("to", 6))
+	return h >= a or h < b if a > b else (h >= a and h < b)
+
+
+## A league's medal lap times [bronze, silver, gold].
+static func medal_times(league: String) -> Array:
+	return ((Sim.table().get("after_hours", {}) as Dictionary).get("medals", {}) as Dictionary).get(league, [])
+
+
+## The medal (0 none, 1 bronze .. 3 gold) a lap of `lap` s wins in `league` (snapped to 0.01 s first).
+static func medal_of(league: String, lap: float) -> int:
+	var t := medal_times(league)
+	var m := 0
+	for i in t.size():
+		if snappedf(lap, 0.01) <= float(t[i]):
+			m = i + 1
+	return m
+
+
+## The best medal won in each league {staz: 0..3, ...}.
+static func medals_of(w: Node) -> Dictionary:
+	var out := {}
+	for lg: String in RUNGS:
+		out[lg] = int(_keep(w).get("chair_medal_" + lg, 0))
+	return out
+
+
+## The after-hours best lap's key in [best] and the ghost's in [keep], under the tune's rev.
+static func ah_key(track_id: String) -> String:
+	return "chair_ah_lap_%s_r%d" % [track_id, int(Sim.table().get("rev", 1))]
+
+
+static func ghost_key(track_id: String) -> String:
+	return "chair_ghost_%s_r%d" % [track_id, int(Sim.table().get("rev", 1))]
+
+
+## The saved ghost of `track_id` under this rev (empty when none: another rev's key is never read).
+static func ghost_of(w: Node, track_id: String) -> PackedByteArray:
+	return Ghost.from_text(str(_keep(w).get(ghost_key(track_id), "")))
+
+
+## The chairs the save has opened, in order (the office chair always).
+static func skins_open(w: Node) -> PackedStringArray:
+	var sk: Dictionary = Sim.table().get("skins", {})
+	var k := _keep(w)
+	var best_medal := 0
+	for lg: String in RUNGS:
+		best_medal = maxi(best_medal, int(k.get("chair_medal_" + lg, 0)))
+	var out := PackedStringArray()
+	for id: String in sk.get("order", ["office"]):
+		var u: Array = (sk.get(id, {}) as Dictionary).get("unlock", [])
+		var open := u.is_empty()
+		if u.size() == 2 and str(u[0]) == "medal":
+			open = best_medal >= int(u[1])
+		elif u.size() == 2 and str(u[0]) == "first":
+			open = k.has("chair_first_" + str(u[1]))
+		if open:
+			out.append(id)
+	return out
+
+
+## The picked chair (the office chair when the kept one is not open, or unknown).
+static func skin_of(w: Node) -> String:
+	var id := str(_keep(w).get("chair_skin", "office"))
+	return id if id in skins_open(w) else "office"
+
+
+## YOUR CHAIR's rows: [id, open, name, what opens it] in the player's language.
+static func skin_rows(w: Node) -> Array:
+	var sk: Dictionary = Sim.table().get("skins", {})
+	var open := skins_open(w)
+	var out: Array = []
+	for id: String in sk.get("order", ["office"]):
+		var u: Array = (sk.get(id, {}) as Dictionary).get("unlock", [])
+		var nm := Sim.ui("skin_" + id)
+		var how := Sim.ui("unlock_%s_%s" % [str(u[0]), str(u[1]) if u[1] is String else str(int(u[1]))]) if u.size() == 2 else ["", ""]
+		out.append([id, id in open, Lang.pick(str(nm[0]), str(nm[1])), Lang.pick(str(how[0]), str(how[1]))])
+	return out
+
+
+## The slip's lines for chairs opened since `before`.
+func _new_skins(before: PackedStringArray) -> Array:
+	var out: Array = []
+	for id in skins_open(wallet):
+		if not id in before:
+			var nm := Sim.ui("skin_" + id)
+			var w := Sim.ui("slip_skin")
+			out.append(Lang.pick(str(w[0]) % str(nm[0]), str(w[1]) % str(nm[1])))
+			_log("skin open: %s" % id)
+	return out
+
+
+## An after-hours session is over (its card, or the ✕): the best lap kept with its ghost when it beats the
+## saved one (under the rev), the medals of the picked league paid once each, the medal slip.
+func _after_finished(r: Dictionary) -> void:
+	var before := skins_open(wallet)
+	var lap := float(r.get("best_lap", INF))
+	var tr := str(r.get("track", "tour"))
+	var prev: float = wallet.call("best_time", ah_key(tr))
+	var head := ""
+	var g: PackedByteArray = r.get("ghost", PackedByteArray())
+	if lap < INF and bool(wallet.call("record", ah_key(tr), lap, 0.01)):
+		if not g.is_empty():
+			wallet.call("keep_set", ghost_key(tr), Ghost.to_text(g))
+		var w := Sim.ui("ghost_first" if prev < 0.0 else "ghost_record")
+		head = Lang.pick(str(w[0]), str(w[1]))
+		if prev >= 0.0:
+			var gain := prev - snappedf(lap, 0.01)
+			head = Lang.pick(str(w[0]) % ("%.2f" % gain).replace(".", ","), str(w[1]) % ("%.2f" % gain))
+	var had := int(_keep(wallet).get("chair_medal_" + _picked, 0))
+	var got := medal_of(_picked, lap) if lap < INF else 0
+	var rows: Array = []
+	var lines: Array = []
+	var zl := 0
+	var respect := 0
+	var pays: Array = (Sim.table().get("after_hours", {}) as Dictionary).get("medal_pay", [])
+	for m in range(had, got):
+		var mp: Array = pays[m] if m < pays.size() else [0, 0]
+		rows.append(["slip_medal_%d" % (m + 1), int(mp[0])])
+		zl += int(mp[0])
+		respect += int(mp[1])
+	if got > had:
+		wallet.call("keep_set", "chair_medal_" + _picked, got)
+		wallet.call("pay", zl, respect, "chair_gp")
+		var rw := Sim.ui("slip_respect")
+		lines.append(Lang.pick(str(rw[0]), str(rw[1])) % respect)
+	else:
+		var nw := Sim.ui("slip_kept" if got > 0 else "slip_no_medal")
+		lines.append(Lang.pick(str(nw[0]), str(nw[1])))
+	lines.append_array(_new_skins(before))
+	race_view.slip = {"title": "ah_slip", "rows": rows, "total": zl, "lines": lines, "record": head}
+	print("chairs: after hours: league %s, best lap %s (was %s), medal %d (had %d), paid %d zl + %d respect, ghost %d bytes" % [
+			_picked, "%.2f" % lap if lap < INF else "-", "%.2f" % prev if prev >= 0.0 else "-", got, had, zl, respect, g.size()])
+
+
+## QUESTS' row (main.gd `_quest_entries`): the staff door under SIDE JOBS once invited, [] before.
+func quest_entries() -> Array:
+	if not invited(wallet):
+		return []
+	var t := QuestBook.words(ROW_ID)
+	return [Lines.entry("chairs_door", "chairs", Lines.Line.CAR, str(t[0]), str(t[1]), RING, UiKit.GOLD)]
+
+
+## QUESTS' facts for the row (main.gd `_fill_map_list`, quest_book.gd `_jobs`): the league open, races and
+## wins, the records under this rev, the medals by league, the chairs open, the NEW mark of the invite.
+func book_facts() -> Dictionary:
+	return facts_of(wallet)
+
+
+static func facts_of(w: Node) -> Dictionary:
+	if w == null or not invited(w):
+		return {}
+	var k := _keep(w)
+	var keys := record_keys("tour")
+	var intro: Variant = w.get("intro")
+	# The medals by league as words ("STAŻ 2/3 · ETAT 0/3 · ... · 20,31 s"), shown once one is won or a lap kept.
+	var pl := PackedStringArray()
+	var en := PackedStringArray()
+	var got := 0
+	for lg: String in RUNGS:
+		var n := int(k.get("chair_medal_" + lg, 0))
+		got += n
+		var nm := Sim.ui("league_" + lg)
+		pl.append("%s %d/%d" % [str(nm[0]), n, MEDALS])
+		en.append("%s %d/%d" % [str(nm[1]), n, MEDALS])
+	var ah := float(w.call("best_time", ah_key("tour")))
+	if ah > 0.0:
+		pl.append(("%.2f" % ah).replace(".", ",") + " s")
+		en.append("%.2f s" % ah)
+	return {"league": top_league(w), "league_w": Sim.ui("league_" + top_league(w)),
+			"medals_w": [" · ".join(pl), " · ".join(en)] if got > 0 or ah > 0.0 else [], "races": int(k.get("chair_races", 0)), "wins": int(k.get("chair_wins", 0)),
+			"lap": float(w.call("best_time", keys[0])), "race": float(w.call("best_time", keys[1])),
+			"ah": ah, "medals": medals_of(w),
+			"skins": [skins_open(w).size(), ((Sim.table().get("skins", {}) as Dictionary).get("order", []) as Array).size()],
+			"new": intro is Dictionary and (intro as Dictionary).has(QuestBook.NEW_KEY + ROW_ID)}

@@ -697,6 +697,17 @@ func best_time(key: String) -> float:
 	return float(best.get(key, -1.0))
 
 
+## Keeps `value` under `key` in [keep] and saves now (chair race PR 3b: the invite, the after-hours ghost
+## as base64 text, the medals, the chosen chair; anything another script keeps that must not wait for the
+## next save). null erases the key.
+func keep_set(key: String, value: Variant) -> void:
+	if value == null:
+		keep.erase(key)
+	else:
+		keep[key] = value
+	save()
+
+
 ## Marks an easter egg found (loop MW-6: on day `date`, yyyymmdd); true the first time.
 func find_egg(id: String, date := 1) -> bool:
 	if eggs.has(id):

@@ -49,6 +49,21 @@ extends SceneTree
 ##       the lift, four races (three paid slots, the fourth at 0 zł with the spent budget on its slip, REMATCH
 ##       free), the records under the rev's keys (another rev's never read), a new day's ✕ that uses its slot and
 ##       pays nothing, Zenek's goodbye and everything back, a broke visit on the firm, LEAVE before a race;
+##   AH  after hours (PR 3b, chair-race.md 13.12, critique-2 item 17): chair_ghost.gd's pose stream round trip
+##       (1/256 m, a 256th of a turn), its cap (over 450 samples nothing is kept), every script's best lap's
+##       ghost under GHOST_BYTES and its base64 under GHOST_TEXT; the ghost replays the lap it recorded within
+##       GHOST_ERR m; a race with the ghost recording is the race without it to the bit; the medal times by
+##       the scripts alone (every hand a bronze in STAŻ, decent gold there and none in ZARZĄD, the ace gold
+##       everywhere, the held thumb never gold); the keys carry the rev (another rev's ghost is never read);
+##       the hours (21:00 to 6:00);
+##   SK  the chairs (PR 3b): what opens each (a medal, a league's first win), a locked pick falls back to the
+##       office chair, skins.png's rows and chair_art.json's `skins` match chair_race.json's order;
+##   K's after hours and invite (PR 3b): at 22:00 the lobby's AFTER HOURS takes no fund and no slot, one
+##       chair laps alone with no items or hazards, the best lap and its ghost kept under the rev (another
+##       rev's not read), the medals paid once, the ghost loaded on the next visit, YOUR CHAIR picks an
+##       opened chair and the race draws it; the invite: no mark before it, the office's pong game (or an
+##       old save's pong win) starts it, a hidden HUD holds it, then the COTAM note, the mark, the QUESTS
+##       row's NEW; an old save that raced keeps its mark;
 ##   B1-B7, B10 the bands of section 13.2, as moved by 13.6 where the measured model asked, with items and
 ##       hazards ON (PR 2b: every 2a band again);
 ##   B8  items fair (13.2 C as changed by critique-2 item 8 (a)): decent's ETAT win share moves 10 points at
@@ -90,6 +105,8 @@ const PixelFont := preload("res://scripts/pixel_font.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Art := preload("res://scripts/chair_art.gd")
 const Kit := preload("res://scripts/pixel_kit.gd")
+const Ghost := preload("res://scripts/chair_ghost.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
 
 ## The held races (seed|league, the decent script on chair 0, run to the end): the md5 of digest(). OFF with
 ## items and hazards off, ON with them on. Re-recorded on purpose for track rev 2 (pass 3, 2026-12-03: the
@@ -198,7 +215,7 @@ func _go() -> void:
 	for part: Array in [["C9", _c9], ["C2", _c2], ["BT", _bt], ["C1", _c1], ["C8", _c8], ["C7", _c7], ["C6", _c6],
 			["C10", _c10], ["DG", _dg], ["B1", _b1], ["B2", _b2], ["B3", _b3], ["C4", _c4], ["B4", _b4], ["B8", _b8],
 			["B9", _b9], ["RB", _rb], ["B6", _b6], ["C11", _c11], ["GP", _gp], ["C13", _c13], ["B10", _b10], ["RH", _rh], ["KQ", _kq],
-			["K", _kit], ["C12", _c12]]:
+			["K", _kit], ["C12", _c12], ["AH", _ah], ["SK", _sk]]:
 		if not only.is_empty() and not str(part[0]) in only:
 			continue
 		var t := Time.get_ticks_msec()
@@ -2102,7 +2119,7 @@ func _visit(world: Node3D, hud: Node, car: Node3D) -> void:
 	world.add_child(ctx.dialogue)
 	ctx.city_drawn = func(on: bool) -> void: drawn[0] = on
 	ctx.vehicle = func() -> Array: return [at[0], 0.0, false]
-	ctx.hour = func() -> float: return 22.0
+	ctx.hour = func() -> float: return 12.0  # PR 3b: by day (after 21:00 the floor is empty: `_after_visit`)
 	var v := ChairRace.new()
 	if not v.install(ctx):
 		_fail("K visit: install refused --chairs=lobby")
@@ -2121,9 +2138,12 @@ func _visit(world: Node3D, hud: Node, car: Node3D) -> void:
 	v._door_tick(1.0)
 	if not hud.pill_shown(ChairRace.PILL):
 		_fail("K visit: no pill 3 m from the ring, stopped")
-	if hud.get("markers") != null and not hud.markers.has("chairs:door"):
-		_fail("K visit: the staff door has no map mark")
+	# PR 3b: no map mark before the invite (the door still works); GO IN marks the save invited.
+	if hud.get("markers") != null and hud.markers.has("chairs:door"):
+		_fail("K visit: the staff door's map mark shows before the invite")
 	hud.context_pressed.emit(ChairRace.PILL)
+	if hud.get("markers") != null and not hud.markers.has("chairs:door"):
+		_fail("K visit: GO IN without the invite did not put the staff door's mark up")
 	var lobby: Node = v.get("lobby")
 	if not v.phase == v.Phase.RUN or lobby.screen != lobby.Screen.LOBBY or hud.visible or drawn[0] or car.process_mode != Node.PROCESS_MODE_DISABLED:
 		_fail("K visit: GO IN did not open the lobby with the HUD, the car and the city aside")
@@ -2222,6 +2242,314 @@ func _visit(world: Node3D, hud: Node, car: Node3D) -> void:
 	if v.phase != v.Phase.IDLE or not hud.visible:
 		_fail("K visit: LEAVE before a race did not return to the car")
 	print("chair_race: K visit: the pill, the lobby, the fund once, three paid slots and a fourth at 0, the ✕ on a slot, the goodbye, broke on the firm")
-	v.queue_free()
+	v.free()
+	wallet.queue_free()
+	ctx.dialogue.queue_free()
+	_after_visit(world, hud, car)
+	_invite(world, hud)
+
+
+# ---- AH, SK and K's after hours and invite (PR 3b, chair-race.md 13.12) ----
+
+## A ghost's raw bytes and base64 at most (critique-2 item 17: about 1 kB, the check's line 1.5 kB).
+const GHOST_BYTES := 1500
+const GHOST_TEXT := 2048
+const GHOST_ERR := 0.05
+
+
+## AH: the pose stream, the ghost's size and replay, the sim unchanged by it, the medals, the keys, the hours.
+func _ah() -> void:
+	var poses := PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(59.996, 43.5, 3.1), Vector3(12.34, 7.89, -1.2)])
+	var b := Ghost.encode(poses)
+	if Ghost.samples(b) != 3 or b.size() != 1 + 3 * Ghost.SAMPLE:
+		_fail("AH: three poses packed into %d bytes, %d samples" % [b.size(), Ghost.samples(b)])
+	for i in poses.size():
+		var q := Ghost.sample(b, i)
+		if Vector2(q.x, q.y).distance_to(Vector2(poses[i].x, poses[i].y)) > 1.0 / Ghost.SCALE or absf(angle_difference(q.z, poses[i].z)) > TAU / 256.0:
+			_fail("AH: pose %d came back as %s from %s" % [i, q, poses[i]])
+	if Ghost.from_text(Ghost.to_text(b)) != b or not Ghost.from_text("not a ghost").is_empty():
+		_fail("AH: the base64 round trip or a foreign text")
+	var big := PackedVector3Array()
+	big.resize(Ghost.MAX + 1)
+	if not Ghost.encode(big).is_empty():
+		_fail("AH: a lap over %d samples was packed" % Ghost.MAX)
+	# Every script alone after hours: the ghost's size, its replay, the medals.
+	var ah: Dictionary = Sim.table().get("after_hours", {})
+	var med := {}
+	for sc: String in SCRIPTS:
+		var laps := PackedFloat64Array()
+		for seed in range(1, 11):
+			var o := {"player": Sim.script(sc), "chairs": 1, "items": false, "hazards": false, "laps": int(ah.get("laps", 5)), "ghost": true}
+			var sim := Sim.new(seed, o)
+			sim.keep_events = false
+			var track_at: Dictionary = {}
+			var lap_i := 0
+			var lap_t0 := 0.0
+			while sim.phase != Sim.DONE:
+				sim.tick()
+				if sim.phase == Sim.RACE and sim.finish_t[0] < 0.0:
+					if sim.laps_done[0] != lap_i:
+						lap_i = sim.laps_done[0]
+						lap_t0 = sim.race_t
+					track_at[[lap_i, snappedf(sim.race_t - lap_t0, 1.0 / 60.0)]] = sim.pos[0]
+			var r := sim.result()
+			var g: PackedByteArray = r["ghost"]
+			laps.append(float(r["best_lap"]))
+			if g.size() > GHOST_BYTES or Ghost.to_text(g).length() > GHOST_TEXT or Ghost.samples(g) < 100:
+				_fail("AH: %s seed %d's ghost is %d bytes (%d of base64, %d samples)" % [sc, seed, g.size(), Ghost.to_text(g).length(), Ghost.samples(g)])
+			if seed == 1:
+				# The ghost is the best lap: find which and replay it against what the chair did.
+				var best_i := (r["laps"] as PackedFloat64Array).find(float(r["best_lap"]))
+				var worst := 0.0
+				for k in range(0, Ghost.samples(g) - 1, 7):
+					var pa := Ghost.pose_at(g, k * 0.1 + 0.05)
+					var key := [best_i, snappedf(k * 0.1 + 0.05, 1.0 / 60.0)]
+					if track_at.has(key) and not pa.is_empty():
+						worst = maxf(worst, (pa[0] as Vector2).distance_to(track_at[key]))
+				if worst > GHOST_ERR + 0.3:
+					_fail("AH: %s's ghost replays its lap %.2f m off (%.2f at most, between samples)" % [sc, worst, GHOST_ERR + 0.3])
+				print("chair_race: AH %s alone: ghost %d bytes, %d of base64, replayed within %.3f m" % [sc, g.size(), Ghost.to_text(g).length(), worst])
+		laps.sort()
+		var mid := laps[laps.size() / 2]
+		med[sc] = {}
+		for lg: String in ChairRace.RUNGS:
+			(med[sc] as Dictionary)[lg] = ChairRace.medal_of(lg, mid)
+		print("chair_race: AH %s best lap median %.2f s: medals STAŻ %d, ETAT %d, ZARZĄD %d" % [sc, mid, med[sc]["staz"], med[sc]["etat"], med[sc]["zarzad"]])
+	for want: Array in [["hold", "staz", 1, 1], ["clumsy", "staz", 1, 2], ["decent", "staz", 3, 3], ["decent", "zarzad", 0, 1],
+			["ace", "staz", 3, 3], ["ace", "etat", 3, 3], ["ace", "zarzad", 3, 3], ["decent", "etat", 1, 2], ["hold", "etat", 0, 0]]:
+		var got := int(med[want[0]][want[1]])
+		if got < int(want[2]) or got > int(want[3]):
+			_fail("AH: %s's median lap wins medal %d in %s, want %d to %d" % [want[0], got, want[1], int(want[2]), int(want[3])])
+	# The ghost never moves the race: six chairs, items and hazards on, with and without it.
+	var d0 := Sim.new(7, {"league": "etat", "player": Sim.script("decent")})
+	var d1 := Sim.new(7, {"league": "etat", "player": Sim.script("decent"), "ghost": true})
+	for i in 7200:
+		d0.tick()
+		d1.tick()
+	if d0.digest() != d1.digest():
+		_fail("AH: recording the ghost changed the race")
+	# The keys carry the rev; another rev's ghost is never read.
+	var rev := int(Sim.table().get("rev", 0))
+	if ChairRace.ah_key("tour") != "chair_ah_lap_tour_r%d" % rev or ChairRace.ghost_key("tour") != "chair_ghost_tour_r%d" % rev:
+		_fail("AH: the after-hours keys %s, %s do not carry rev %d" % [ChairRace.ah_key("tour"), ChairRace.ghost_key("tour"), rev])
+	var w := Fakes.Wallet.new()
+	w.keep["chair_ghost_tour_r%d" % (rev - 1)] = Ghost.to_text(b)
+	if not ChairRace.ghost_of(w, "tour").is_empty():
+		_fail("AH: another rev's ghost was read")
+	w.keep[ChairRace.ghost_key("tour")] = Ghost.to_text(b)
+	if ChairRace.ghost_of(w, "tour") != b:
+		_fail("AH: this rev's ghost did not come back")
+	w.free()
+	for h: Array in [[21.0, true], [23.5, true], [5.9, true], [6.0, false], [12.0, false], [20.99, false]]:
+		if ChairRace.is_night(float(h[0])) != bool(h[1]):
+			_fail("AH: %.2f o'clock after hours: %s" % [float(h[0]), ChairRace.is_night(float(h[0]))])
+	if Match.next_medal([22.0, 21.0, 20.0], 21.5) != [1, 21.0] or Match.next_medal([22.0, 21.0, 20.0], 19.9) != [-1, 0.0]:
+		_fail("AH: next_medal")
+
+
+## SK: what opens each chair, a locked pick, the sheets.
+func _sk() -> void:
+	var w := Fakes.Wallet.new()
+	if ChairRace.skins_open(w) != PackedStringArray(["office"]) or ChairRace.skin_of(w) != "office":
+		_fail("SK: a new save's chairs %s" % ChairRace.skins_open(w))
+	w.keep["chair_skin"] = "exec"
+	if ChairRace.skin_of(w) != "office":
+		_fail("SK: a locked chair was kept as the pick")
+	w.keep["chair_medal_etat"] = 1
+	if ChairRace.skins_open(w) != PackedStringArray(["office", "stool"]):
+		_fail("SK: a bronze opens %s" % ChairRace.skins_open(w))
+	w.keep["chair_first_etat"] = 20261204
+	w.keep["chair_medal_staz"] = 3
+	w.keep["chair_first_zarzad"] = 20261204
+	if ChairRace.skins_open(w).size() != 5 or ChairRace.skin_of(w) != "exec":
+		_fail("SK: every chair open: %s, the pick %s" % [ChairRace.skins_open(w), ChairRace.skin_of(w)])
+	var rows := ChairRace.skin_rows(w)
+	for r: Array in rows:
+		if str(r[2]) == "" or (str(r[0]) != "office" and str(r[3]) == ""):
+			_fail("SK: chair %s has no name or no words for what opens it" % r[0])
+	w.free()
+	var order: Array = (Sim.table().get("skins", {}) as Dictionary).get("order", [])
+	var meta: Dictionary = Art.meta().get("skins", {})
+	var tex := Art.skins_tex()
+	if tex == null or tex.get_height() != Art.RH * (order.size() - 1) or tex.get_width() != Art.RW * Art.DRAWN.size() * Art.POSES:
+		_fail("SK: skins.png is %s, want %d rows of riders.png's layout" % [str(tex.get_size()) if tex != null else "missing", order.size() - 1])
+	if (meta.get("rows", []) as Array) != order.slice(1):
+		_fail("SK: chair_art.json skins rows %s, chair_race.json order %s" % [meta.get("rows", []), order])
+	for i in order.size():
+		if Art.skin_row_of(str(order[i])) != i - 1 or Art.sheet(str(order[i])) == null:
+			_fail("SK: chair %s's row or sheet" % order[i])
+	print("chair_race: SK %d chairs: the office chair, then %s by medals and league wins; skins.png %s" % [order.size(), order.slice(1), str(tex.get_size()) if tex != null else "-"])
+
+
+## K's after hours: the night lobby, a session alone to its medal slip, the ghost kept and loaded, YOUR CHAIR.
+func _after_visit(world: Node3D, hud: Node, car: Node3D) -> void:
+	var wallet := Fakes.Wallet.new()
+	world.add_child(wallet)
+	wallet.money = 100
+	var rev := int(Sim.table().get("rev", 1))
+	wallet.keep["chair_ghost_tour_r%d" % (rev - 1)] = Ghost.to_text(Ghost.encode(PackedVector3Array([Vector3.ONE, Vector3.ONE])))
+	wallet.best["chair_ah_lap_tour_r%d" % (rev - 1)] = 1.0
+	var ctx := GameCtx.new()
+	ctx.flags = {"chairs_flag": "lobby:bot:seed:3", "chairs_log": false, "solo_site": "", "autopilot": false}
+	ctx.hud = hud
+	ctx.wallet = wallet
+	ctx.world = world
+	ctx.dialogue = Dialogue.new()
+	world.add_child(ctx.dialogue)
+	var drawn := [true]
+	ctx.city_drawn = func(on: bool) -> void: drawn[0] = on
+	ctx.vehicle = func() -> Array: return [Vector3(ChairRace.RING.x, 0.0, ChairRace.RING.y), 0.0, false]
+	ctx.hour = func() -> float: return 22.5
+	var v := ChairRace.new()
+	v.install(ctx)
+	v._car_body = car
+	world.add_child(v)
+	v.setup(world)
+	v.set_process(false)
+	hud.visible = true
+	v.enter()
+	var lobby: Node = v.get("lobby")
+	var m: Match = v.race_view
+	if not bool(lobby.state.get("night", false)) or str(lobby.state.get("race", "")) != Lang.pick(str(Sim.ui("after_hours")[0]), str(Sim.ui("after_hours")[1])):
+		_fail("K after hours: at 22:30 the lobby's RACE reads '%s'" % lobby.state.get("race", ""))
+	lobby.press_race()
+	lobby._process(1.3)
+	if wallet.money != 100 or int(wallet.keep.get("chair_paid", 0)) != 0:
+		_fail("K after hours: the fund or a slot was taken (%d zł, %s)" % [wallet.money, wallet.keep])
+	if not m.inside or not m.after or m.sim.n != 1 or m.sim.items_on or m.sim.hazards_on or not m.ghost.is_empty():
+		_fail("K after hours: the session is not one chair alone with no items or hazards, or another rev's ghost was read")
+	_to_card(v)
+	var slip: Dictionary = m.slip
+	var lap := float(m._result.get("best_lap", INF))
+	var medal := ChairRace.medal_of("staz", lap)
+	if str(slip.get("title", "")) != "ah_slip" or int(wallet.keep.get("chair_medal_staz", 0)) != medal:
+		_fail("K after hours: the slip %s or the medal kept %s (lap %.2f, medal %d)" % [slip, wallet.keep.get("chair_medal_staz"), lap, medal])
+	var paid := 0
+	for mm in medal:
+		paid += int(((Sim.table()["after_hours"] as Dictionary)["medal_pay"] as Array)[mm][0])
+	if wallet.money != 100 + paid:
+		_fail("K after hours: medals %d paid %d zł, want %d" % [medal, wallet.money - 100, paid])
+	if ChairRace.ghost_of(wallet, "tour").is_empty() or not is_equal_approx(wallet.best_time(ChairRace.ah_key("tour")), snappedf(lap, 0.01)):
+		_fail("K after hours: the ghost or the best lap %.2f was not kept under the rev" % lap)
+	if int(wallet.keep.get("chair_races", 0)) != 0:
+		_fail("K after hours: a session counted as a race")
+	# Again: the ghost rides along; no medal paid twice.
+	var before := wallet.money
+	m._again()
+	if m.ghost.is_empty() or not is_equal_approx(snappedf(m.ghost_t, 0.01), wallet.best_time(ChairRace.ah_key("tour"))):
+		_fail("K after hours: AGAIN rode without the kept ghost")
+	_to_card(v)
+	if wallet.money != before and int(wallet.keep.get("chair_medal_staz", 0)) == medal:
+		_fail("K after hours: the same medal was paid twice")
+	m.leave()
+	lobby._t = 1.0
+	lobby.tap(Vector2.ZERO)
+	# YOUR CHAIR: a gold opened the stool and the gaming chair; pick one and the race draws it.
+	v.enter()
+	lobby.layout()
+	lobby.tap(lobby.chair_at())
+	if lobby.screen != lobby.Screen.SKINS:
+		_fail("K after hours: CHAIR did not open YOUR CHAIR")
+	lobby.layout()
+	lobby.tap(lobby.skin_at("exec"))
+	if str(wallet.keep.get("chair_skin", "office")) != "office":
+		_fail("K after hours: a locked chair was picked")
+	if medal >= 3:
+		lobby.tap(lobby.skin_at("gaming"))
+		if str(wallet.keep.get("chair_skin", "")) != "gaming":
+			_fail("K after hours: the gaming chair was not kept after a gold (%s)" % wallet.keep.get("chair_skin"))
+	lobby.show_skins(false)
+	lobby.press_race()
+	lobby._process(1.3)
+	if medal >= 3 and (m.skin != "gaming" or m._art.skin_row != Art.skin_row_of("gaming")):
+		_fail("K after hours: the race draws chair %s (row %d)" % [m.skin, m._art.skin_row])
+	m.leave()
+	if str(lobby.state.get("line", "")) == "":
+		_fail("K after hours: no goodbye")
+	lobby._t = 1.0
+	lobby.tap(Vector2.ZERO)
+	print("chair_race: K after hours: lap %.2f s, medal %d in STAŻ paid %d zł, the ghost %d bytes kept, loaded again, the chair %s" % [
+			lap, medal, paid, ChairRace.ghost_of(wallet, "tour").size(), m.skin])
+	v.free()
+	wallet.queue_free()
+	ctx.dialogue.queue_free()
+
+
+## K's invite: the mark hidden before it, the office's pong game starts it, a hidden HUD holds it, the COTAM
+## note, the mark and QUESTS' NEW row; an old save's pong win and an old save that raced.
+func _invite(world: Node3D, hud: Node) -> void:
+	var wallet := Fakes.Wallet.new()
+	world.add_child(wallet)
+	var ctx := GameCtx.new()
+	ctx.flags = {"chairs_flag": "", "chairs_log": false, "solo_site": "", "autopilot": false}
+	ctx.hud = hud
+	ctx.wallet = wallet
+	ctx.world = world
+	ctx.dialogue = Dialogue.new()
+	world.add_child(ctx.dialogue)
+	ctx.city_drawn = func(_on: bool) -> void: pass
+	ctx.vehicle = func() -> Array: return [Vector3(500.0, 0.0, 500.0), 30.0, false]
+	ctx.hour = func() -> float: return 12.0
+	var v := ChairRace.new()
+	v.install(ctx)
+	world.add_child(v)
+	v.setup(world)
+	v.set_process(false)
+	hud.visible = true
+	var marks: bool = hud.get("markers") != null
+	if marks and hud.markers.has("chairs:door"):
+		_fail("K invite: the mark shows before the invite")
+	if not v.quest_entries().is_empty() or not v.book_facts().is_empty():
+		_fail("K invite: a QUESTS row before the invite")
+	for i in 200:
+		v._invite_tick(0.5)
+	if ChairRace.invited(wallet):
+		_fail("K invite: invited with no pong game")
+	wallet.keep["tapczan_office_played"] = 1
+	hud.messages.tick(120.0, Messages.FREE)  # past the quiet after K's finishes (the kit's `_hushed`)
+	hud.visible = false
+	for i in 200:
+		v._invite_tick(0.5)
+	if ChairRace.invited(wallet):
+		_fail("K invite: the invite came with the HUD hidden")
+	hud.visible = true
+	var ticks := 0
+	while not ChairRace.invited(wallet) and ticks < 200:
+		v._invite_tick(0.5)
+		ticks += 1
+	var wait := ticks * 0.5
+	if not ChairRace.invited(wallet) or wait < ChairRace.INVITE_AFTER.x - 1.0 or wait > ChairRace.INVITE_AFTER.y + 1.0:
+		_fail("K invite: the note after %.1f s of free driving, want %s" % [wait, ChairRace.INVITE_AFTER])
+	if marks and not hud.markers.has("chairs:door"):
+		_fail("K invite: no map mark with the invite")
+	if not str(hud._note_title.text).begins_with("COTAM"):
+		_fail("K invite: the note's title '%s'" % hud._note_title.text)
+	var facts := v.book_facts()
+	if v.quest_entries().size() != 1 or not bool(facts.get("new", false)):
+		_fail("K invite: QUESTS row %s, facts %s" % [v.quest_entries(), facts])
+	var tabs := QuestBook.tabs({"entries": v.quest_entries(), "chairs": facts})
+	var at := QuestBook.find(tabs, "job_chairs")
+	if str(at[0]) != "jobs" or QuestBook.new_count({"chairs": facts}) != 1:
+		_fail("K invite: the row in QUESTS %s, NEW %d" % [at, QuestBook.new_count({"chairs": facts})])
+	print("chair_race: K invite: the COTAM note after %.1f s of free driving, the mark and the NEW row" % wait)
+	v.free()
+	# An old save with a pong win is ready; one that raced is invited and keeps its mark.
+	var old := Fakes.Wallet.new()
+	old.jobs["pong"] = 2
+	if not ChairRace.invite_ready(old):
+		_fail("K invite: an old save's pong win does not start the invite")
+	old.keep["chair_races"] = 4
+	if ChairRace.invite_ready(old) or not ChairRace.invited(old):
+		_fail("K invite: an old save that raced is not invited")
+	ctx.wallet = old
+	world.add_child(old)
+	var o := ChairRace.new()
+	o.install(ctx)
+	world.add_child(o)
+	o.setup(world)
+	if marks and not hud.markers.has("chairs:door"):
+		_fail("K invite: an old save that raced lost its mark")
+	o.free()
+	old.queue_free()
 	wallet.queue_free()
 	ctx.dialogue.queue_free()
