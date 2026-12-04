@@ -4,8 +4,9 @@ extends "res://scripts/activity.gd"
 ##
 ## Start: in the car with nothing else on (one activity at a time, like the kebab and słoiki
 ## jobs) and not in the first 2 minutes: a request card at the bottom every 75-120 s (not
-## modal, gone after 10 s), or the context button ŁUBER in the top row (a request within
-## 2 s). Pickup: the app's pin (teal ring and column, the minimap dot) at a real address door
+## modal, gone after 10 s: the app pinging the driver), or the phone's ŁUBER app (phone.gd: look,
+## TAKE or SKIP; F 2026-12-03: the one way to ask for a ride, no ŁUBER button in the top row and
+## no "finding you a ride" wait). Pickup: the app's pin (teal ring and column, the minimap dot) at a real address door
 ## 150-600 m by road; half the time the passenger waits 30-60 m away instead, waving under a
 ## teal "!" (the pin is a bit off). Stop within 7 m of them under 2.5 m/s for 1 s. The ride:
 ## to a real address 600-2,500 m by road or one of the race finishes; the beacon and the arrow
@@ -77,7 +78,6 @@ static var OFFER_GAP: Vector2 = Pacer.span("rides", "offer_gap")
 const OFFER_LIFE := 10.0
 ## A held request (`guide_hold`) comes at least this long after the hold lets go.
 static var HOLD_GAP: float = Pacer.num("rides", "hold_gap")
-const PILL_DELAY := 1.2
 const CHAT_GAP := Vector2(25.0, 40.0)
 ## A crash the passenger comments on: its closing speed (m/s), and the gap between two comments (ride seconds).
 const CRASH_SPEED := 2.5
@@ -128,10 +128,10 @@ var map_data := {}
 ## (no offers, and the first 2 minutes wait).
 var flying := false
 var away := false
-## Loop MW-6: Spacer (spacer.gd): a request comes only when the ŁUBER button is tapped.
+## Loop MW-6: a quiet walk: no request comes by itself; the phone's ŁUBER app still finds one.
 var quiet := false
 ## The first-10 guide (first10.gd `_hold_offers`): a beat is due, so no request comes by itself
-## until it has fired; the ŁUBER button still asks for one.
+## until it has fired; the phone's ŁUBER app still finds one.
 var guide_hold := false
 ## Testing: --autopilot drives the app's route (--ignore-app: the shortest one); --parody-log
 ## prints `ride:` lines; --ride-quirk, --passenger and --stars force the quirk, the passenger
@@ -187,7 +187,6 @@ var _rules := Rules.new()
 ## title screen, the bench, a club), which the kit's own session clock does not.
 var _played := 0.0
 var _offer_in := -1.0
-var _pill_at := -1.0
 var _rides := 0
 var _offers := 0
 var _base := 0
@@ -594,29 +593,15 @@ func _free() -> bool:
 func _idle_tick(dt: float) -> void:
 	var free := _free() and _played >= FIRST_OFFER
 	if not free:
-		_set_pill(false)
-		_pill_at = -1.0
 		return
-	# The context button is the call's while one rings (the director's `call_waiting`).
-	_set_pill(not bool(call_waiting.call()))
 	_offer_in -= dt
 	if guide_hold:
 		_offer_in = maxf(_offer_in, HOLD_GAP)  # a beat comes first; a request a while after it
 	# A request that comes by itself waits for the quiet time after a finish (TD-3); one the player
-	# asked for with the ŁUBER button does not.
-	if (_offer_in <= 0.0 and not quiet and not guide_hold and not _hushed()) or (_pill_at >= 0.0 and _t - _pill_at >= PILL_DELAY):
-		_pill_at = -1.0
+	# asks for in the phone's ŁUBER app (peek / take_peeked) does not.
+	if _offer_in <= 0.0 and not quiet and not guide_hold and not _hushed():
 		_offer_in = _rng.randf_range(OFFER_GAP.x, OFFER_GAP.y)
 		_offer_here()
-
-
-## The top row's context button reads ŁUBER while the player could take a ride.
-func _set_pill(on: bool) -> void:
-	var shown: bool = hud.pill_shown("ride")
-	if on and not shown and hud.pill_free_for("ride"):
-		hud.show_pill("ŁUBER", "ŁUBER", "ride")
-	elif not on and shown:
-		hud.hide_pill()
 
 
 ## G10: the context button reads START KURS while the passenger waits within START_REACH.
@@ -628,27 +613,19 @@ func _set_start(on: bool) -> void:
 		hud.hide_pill()
 
 
+## The context button is ours only as START KURS by the waiting passenger (G10). F 2026-12-03: the
+## idle ŁUBER button and its "finding you a ride" wait are gone; a ride is asked for in the phone's
+## ŁUBER app (check_phone_hub.gd keeps that door the only one).
 func _on_context(owner: String) -> void:
-	if owner == "ride_start":
-		if stage == Stage.PICKUP and not flying:
-			_set_start(false)
-			_board()
-		return
-	if owner == "ride" and idle() and _pill_at < 0.0:
-		_pill_at = _t
-		hud.toast("Szukam kursu…", "Finding you a ride…")
+	if owner == "ride_start" and stage == Stage.PICKUP and not flying:
+		_set_start(false)
+		_board()
 
 
-## G12 part 2: the AUTO list may offer "ask for a ride" now (the ŁUBER button's rule: in the
-## car, nothing else on, past the first FIRST_OFFER seconds).
+## The phone's ŁUBER app is on and may look for a passenger now (phone.gd `facts`; the ZADANIA row
+## "ask for a ride" opens that app): in the car, nothing else on, past the first FIRST_OFFER seconds.
 func can_request() -> bool:
 	return idle() and _free() and _played >= FIRST_OFFER
-
-
-## G12 part 2: the AUTO list's request: as a tap on ŁUBER (a request within PILL_DELAY s).
-func request() -> void:
-	if can_request():
-		_on_context("ride")
 
 
 ## F 2026-11-27 (the phone, ŁUBER app): the next passenger looked at without a card on the road.
@@ -681,13 +658,14 @@ func peek() -> Dictionary:
 
 
 ## The peeked passenger is taken: the ride starts as if ACCEPT had been pressed. False when none
-## is waiting or something else is on now.
-func take_peeked() -> bool:
-	if peeked.is_empty() or not idle():
+## is waiting or something else is on now. `offer` is the passenger the phone showed, read before
+## the phone closed (closing clears `peeked`); empty means the one still in `peeked`.
+func take_peeked(offer: Dictionary = {}) -> bool:
+	var r := offer if not offer.is_empty() else peeked
+	if r.is_empty() or not idle():
 		return false
-	_ride = peeked
+	_ride = r
 	peeked = {}
-	_set_pill(false)
 	hud.ticker_out()
 	_log("offer %d taken from the phone" % _ride["n"])
 	start()
@@ -743,7 +721,6 @@ func _offer_here() -> void:
 
 func _show_offer(r: Dictionary) -> void:
 	_ride = r
-	_set_pill(false)
 	_offer()
 	hud.ticker_out()
 	print("podwózka ride %d: %s (%s) at %s, %d m away, to %s, %d m by road%s" % [r["n"], r["name"], r["type"], r["pin_name"],

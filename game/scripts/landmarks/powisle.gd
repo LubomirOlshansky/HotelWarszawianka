@@ -2949,3 +2949,297 @@ func _dormer(sgn: float, u: float, v: float, y: float, hu: float, hv: float, ris
 	_wall(_w(sgn * (uf + 0.02), v - 0.3), _w(sgn * (uf + 0.02), v + 0.3), ry - 0.2, ry + 1.2, _a * sgn, OSTROG_DARK)
 	_mode = M_STONE
 	_gable(sgn * (uf + 0.05), sgn * (u - 0.6), v, 0.62, ry + 1.5, 0.8, OSTROG_WALL, OSTROG_ROOF)
+
+
+# --- Foksal 6 and Okólnik 9 (docs/landmarks/specs/{przezdziecki,bibl_krasinskich}.md) ---
+
+const PRZEZDZIECKI_WALL := Color("#e4e1d9")
+const PRZEZDZIECKI_ACCENT := Color("#9d9384")
+const PRZEZDZIECKI_FRAME := Color("#4f4b45")
+const PRZEZDZIECKI_GLASS := Color("#67747c")
+const PRZEZDZIECKI_DECK := Color("#7e8790")
+const PRZEZDZIECKI_COPPER := Color("#92a58a")
+const PRZEZDZIECKI_ORIGIN := Vector2(-70.3, -55.1)
+const PRZEZDZIECKI_AXIS := Vector2(0.936, -0.352)
+const BIBL_KRASINSKICH_WALL := Color("#d9d4c8")
+const BIBL_KRASINSKICH_ACCENT := Color("#93897b")
+const BIBL_KRASINSKICH_FRAME := Color("#514b43")
+const BIBL_KRASINSKICH_GLASS := Color("#687278")
+const BIBL_KRASINSKICH_ZINC := Color("#727f7f")
+const BIBL_KRASINSKICH_TILE := Color("#66636b")
+
+
+func _find_foksal_palace_and_library() -> void:
+	var palace := _landmark("Pałac Przezdzieckich")
+	if palace.size() >= 3:
+		# The LoD2 run's box centre falls in the open court. Claim that centre
+		# without crossing west into Foksal 8 or its low yard wing.
+		var run := _pts([-61.81, -81.38, -59.81, -81.38, -59.81, -79.38, -61.81, -79.38])
+		_add_site("przezdziecki", [palace, run])
+	var library := _landmark("Gmach Biblioteki Ordynacji Krasińskich")
+	if library.size() >= 3:
+		# The contiguous residential wings at Okólnik 9 and 9A have their own LoD2 runs.
+		_add_site("bibl_krasinskich", [library])
+
+
+func _build_przezdziecki(site: Dictionary) -> void:
+	var ring := kit_ccw(_simplify(site["zone"][0], 0.65))
+	kit_front(PRZEZDZIECKI_ORIGIN, PRZEZDZIECKI_ORIGIN + PRZEZDZIECKI_AXIS)
+	_g = _ground_under(ring)
+	_mode = M_STONE
+	var terrace := _g + 12.2
+	var crown_eaves := _g + 16.4
+	var street := _b
+	var east := _a
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		if out.dot(street) > 0.9:
+			kit_flood(FLOOD_CREAM)
+		_wall(a, b, _g - 0.8, terrace, out, PRZEZDZIECKI_WALL)
+		_flood = false
+	_cap(ring, terrace, PRZEZDZIECKI_DECK)
+	var crown := _rect(12.6, -9.9, 8.5, 6.95)
+	_prism(crown, terrace, crown_eaves, PRZEZDZIECKI_WALL, Color.TRANSPARENT)
+	_hip(12.6, -9.9, 8.5, 6.95, crown_eaves, 1.1, PRZEZDZIECKI_COPPER)
+	for at: Vector2 in [Vector2(6.9, -6.2), Vector2(12.4, -8.55), Vector2(17.0, -13.0), Vector2(18.65, -6.4)]:
+		kit_chimney(at.x, at.y, crown_eaves + 0.18, 0.67, PRZEZDZIECKI_DECK.darkened(0.18), 0.61)
+	_prism(_circle(_w(24.45, -18.55), 0.67, 8), terrace, terrace + 0.23,
+			PRZEZDZIECKI_DECK.darkened(0.18), PRZEZDZIECKI_DECK.lightened(0.12))
+	kit_ledge_ring(ring, terrace - 0.32, 0.29, PRZEZDZIECKI_WALL, 0.29)
+	kit_ledge_ring(crown, crown_eaves - 0.23, 0.22, PRZEZDZIECKI_WALL, 0.24)
+	_collide(ring)
+
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var w := kit_front_out(a, b, out)
+		kit_night("public_dark")
+		if out.dot(east) > 0.9 and w > 25.0:
+			var bays := kit_rhythm(0.8, w - 1.4, [1, 1, 1, -0.8, 1, 1, 1])
+			kit_casements(bays, [_g + 1.9, _g + 6.75], 3.07, 0.72, PRZEZDZIECKI_FRAME, PRZEZDZIECKI_GLASS,
+					Bars.CROSS, true, PRZEZDZIECKI_ACCENT)
+			kit_ledge(0.12, w - 0.12, _g + 5.8, 0.22, PRZEZDZIECKI_ACCENT, 0.22)
+			kit_shade(0.05, w - 0.05, terrace - 0.35, 0.26, PRZEZDZIECKI_WALL)
+		elif w > 14.0 and (out.dot(street) < -0.9 or out.dot(east) < -0.9 and (a - PRZEZDZIECKI_ORIGIN).dot(east) > 15.0):
+			# The five cross-wing bays and four long-wing bays seen from the service court.
+			var bays := _spread(0.9, w - 1.2, 5 if out.dot(street) < -0.9 else 4)
+			kit_panes(bays, [_g + 1.8, _g + 6.65], 1.42, 3.02, PRZEZDZIECKI_GLASS)
+			kit_ledge(0.18, w - 0.18, _g + 5.62, 0.22, PRZEZDZIECKI_ACCENT, 0.13)
+			kit_shade(0.1, w - 0.1, terrace - 0.35, 0.25, PRZEZDZIECKI_WALL)
+	for i in crown.size():
+		var a := crown[i]
+		var b := crown[(i + 1) % crown.size()]
+		var out := _out(crown, a, b)
+		var w := kit_front_out(a, b, out)
+		kit_night("public_dark")
+		var rhythm := [1, 1, 1.1, 1, 1] if w > 15.0 else [1, -0.55, 1]
+		var bays := kit_rhythm(0.8, w - 0.8, rhythm)
+		kit_casements(bays, [_g + 13.08], 2.49, 0.69, PRZEZDZIECKI_FRAME, PRZEZDZIECKI_GLASS,
+				Bars.CROSS, true, PRZEZDZIECKI_ACCENT)
+		kit_shade(0.11, w - 0.11, crown_eaves - 0.26, 0.17, PRZEZDZIECKI_WALL)
+	_przezdziecki_foksal()
+
+
+## Five covered bays under the two terrace rails, with a narrow service pair to the west.
+func _przezdziecki_foksal() -> void:
+	kit_front(PRZEZDZIECKI_ORIGIN, PRZEZDZIECKI_ORIGIN + PRZEZDZIECKI_AXIS)
+	kit_face(0.22)
+	kit_night("public_dark")
+	kit_flood(FLOOD_CREAM)
+	var g := _g
+	var accent := PRZEZDZIECKI_ACCENT
+	var cols := kit_rhythm(5.65, 26.55, [1, 1, 1.2, 1, 1])
+	var flank := kit_rhythm(0.65, 5.05, [0.82, 0.82])
+	kit_casements(flank, [g + 1.64, g + 7.0], 2.6, 0.64, PRZEZDZIECKI_FRAME, PRZEZDZIECKI_GLASS)
+	kit_ledge(0.25, 27.15, g - 0.24, 0.83, accent, 0.25)
+	for k in cols.size():
+		var u := cols[k]
+		if k != 2:
+			kit_tenement_window(u, g + 1.38, 2.91, 0.93, PRZEZDZIECKI_FRAME,
+					accent, Head.ARCH, PRZEZDZIECKI_GLASS, Bars.CROSS)
+		kit_tenement_window(u, g + 6.77, 3.45, 0.90, PRZEZDZIECKI_FRAME,
+				accent, Head.HOOD, PRZEZDZIECKI_GLASS, Bars.CROSS)
+	var entry := cols[2]
+	kit_gateway(entry, g + 0.92, 3.99, 0.97, accent, false)
+	kit_face(0.23)
+	kit_lobby(entry - 0.63, entry + 0.63, 3.78, Color("#aa8c69"))
+	kit_ledge(entry - 0.68, entry + 0.68, g + 0.62, 0.40, accent, 0.25)
+	var columns := PRZEZDZIECKI_WALL.lerp(accent, 0.37)
+	kit_colonnade(5.62, 26.58, 6, 1.36, g + 0.47, g + 5.62, columns, 0.29)
+	kit_colonnade(5.62, 26.58, 6, 1.36, g + 5.80, g + 11.72, columns, 0.27)
+	kit_balcony_run(5.05, 27.09, g + 5.80, Rail.SCREEN, accent, PRZEZDZIECKI_WALL, 1.64)
+	kit_balcony_run(5.05, 27.09, g + 11.90, Rail.SOLID, accent, PRZEZDZIECKI_WALL, 1.64, PRZEZDZIECKI_WALL)
+	kit_ledge(5.02, 27.12, g + 11.40, 0.30, PRZEZDZIECKI_WALL, 1.53)
+	kit_face(0.32)
+	kit_shade(5.12, 27.02, g + 5.62, 0.24, PRZEZDZIECKI_WALL)
+	_flood = false
+	for k in 4:
+		var step := float(k)
+		_kbox(entry - 2.46 + step * 0.12, entry + 2.46 - step * 0.12, 0.37, 2.95 - step * 0.52,
+				g - 0.18, g + 0.24 + step * 0.23, accent)
+
+
+func _build_bibl_krasinskich(site: Dictionary) -> void:
+	kit_front(Vector2(-149.7, -157.9), Vector2(-149.7, -157.9) + Vector2(0.388, 0.922))
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	# Preserve the mapped westward projection and cut back the four column footprints.
+	var footprint := _lpoly([[-1.1, 2.55], [29.1, 2.55], [28.85, 19.8], [28.2, 20.4],
+			[25.1, 20.4], [24.65, 19.4], [23.1, 19.4], [23.1, 30.0], [8.0, 29.8],
+			[7.8, 19.8], [4.65, 18.35], [4.1, 16.27], [2.06, 14.97],
+			[2.02, 10.94], [-1.07, 11.05]])
+	var hall := _lpoly([[-1.1, 2.55], [29.1, 2.55], [28.85, 19.8], [28.2, 20.4],
+			[25.1, 20.4], [24.65, 19.4], [23.1, 19.4], [7.8, 19.8],
+			[4.65, 18.35], [4.1, 16.27], [2.06, 14.97], [2.02, 10.94], [-1.07, 11.05]])
+	var stack_eaves := _g + 13.9
+	var shoulder := _g + 15.5
+	var attic_eaves := _g + 17.2
+	for i in footprint.size():
+		var a := footprint[i]
+		var b := footprint[(i + 1) % footprint.size()]
+		if i == 0:
+			kit_flood(FLOOD_CREAM)
+		_wall(a, b, _g - 0.8, stack_eaves, _out(footprint, a, b), BIBL_KRASINSKICH_WALL)
+		_flood = false
+	_prism(hall, stack_eaves, shoulder, BIBL_KRASINSKICH_WALL, BIBL_KRASINSKICH_ZINC)
+	_cap(_lpoly([[7.8, 19.8], [23.1, 19.4], [23.1, 30.0], [8.0, 29.8]]),
+			stack_eaves, BIBL_KRASINSKICH_ZINC)
+	_frustum(_rect(15.5, 24.75, 6.55, 4.25), stack_eaves, _rect(15.5, 24.75, 0.15, 2.9),
+			_g + 17.8, BIBL_KRASINSKICH_TILE, BIBL_KRASINSKICH_TILE)
+
+	# The green apron is the street-facing slope below the dark hip. Keep the ends low.
+	var lower_roof := _lpoly([[1.6, 2.38], [26.0, 2.38], [23.1, 19.4], [7.8, 19.8]])
+	var break_in_pitch := _lpoly([[4.95, 6.6], [24.6, 6.6], [23.0, 17.7], [7.1, 16.9]])
+	var pitch_y := _g + 18.8
+	_prism(lower_roof, shoulder, attic_eaves, BIBL_KRASINSKICH_WALL, Color.TRANSPARENT)
+	for i in lower_roof.size():
+		var j := (i + 1) % lower_roof.size()
+		var a := Vector3(lower_roof[i].x, attic_eaves, lower_roof[i].y)
+		var b := Vector3(lower_roof[j].x, attic_eaves, lower_roof[j].y)
+		var c := Vector3(break_in_pitch[j].x, pitch_y, break_in_pitch[j].y)
+		var d := Vector3(break_in_pitch[i].x, pitch_y, break_in_pitch[i].y)
+		var colour := BIBL_KRASINSKICH_ZINC if i == 0 else BIBL_KRASINSKICH_TILE
+		var normal := (d - a).cross(b - a).normalized()
+		var uv := Vector2(-1.0, -1.0)
+		_tri(a, b, d, normal, colour, uv, uv, uv, -1.0)
+		_tri(b, c, d, (d - b).cross(c - b).normalized(), colour, uv, uv, uv, -1.0)
+	# The short north hip and the higher south hip meet at a valley behind the apron.
+	var valley_front := break_in_pitch[0].lerp(break_in_pitch[1], 0.35)
+	var valley_back := break_in_pitch[3].lerp(break_in_pitch[2], 0.36)
+	var north_hip := PackedVector2Array([break_in_pitch[0], valley_front, valley_back, break_in_pitch[3]])
+	var south_hip := PackedVector2Array([valley_front, break_in_pitch[1], break_in_pitch[2], valley_back])
+	_frustum(north_hip, pitch_y, _rect(9.4, 11.5, 0.65, 0.15), _g + 20.45,
+			BIBL_KRASINSKICH_TILE.darkened(0.08), BIBL_KRASINSKICH_TILE)
+	_frustum(south_hip, pitch_y, _rect(17.1, 11.8, 1.9, 0.15), _g + 21.8,
+			BIBL_KRASINSKICH_TILE, BIBL_KRASINSKICH_TILE)
+	kit_chimney(10.95, 13.31, _g + 18.8, 1.22, BIBL_KRASINSKICH_ZINC, 0.85)
+	kit_chimney(19.7, 15.05, _g + 19.1, 1.27, BIBL_KRASINSKICH_ACCENT, 0.90)
+	_collide(footprint)
+
+	for i in range(1, footprint.size()):
+		var a := footprint[i]
+		var b := footprint[(i + 1) % footprint.size()]
+		var w := kit_front_out(a, b, _out(footprint, a, b))
+		if w < 5.0:
+			continue
+		kit_night("public_dark")
+		var bays := _spread(0.85, w - 0.85, maxi(1, roundi(w / 3.8)))
+		kit_panes(bays, [_g + 2.0, _g + 5.65, _g + 9.25], 1.05, 1.89, BIBL_KRASINSKICH_GLASS)
+		kit_shade(0.2, w - 0.2, stack_eaves - 0.16 if i in [7, 8, 9] else shoulder - 0.23,
+				0.20, BIBL_KRASINSKICH_WALL)
+	_bibl_krasinskich_okolnik(footprint[0], footprint[1], _out(footprint, footprint[0], footprint[1]))
+
+
+## Three tall library windows, two side panels and the two narrow passage bays on Okólnik.
+func _bibl_krasinskich_okolnik(a: Vector2, b: Vector2, out: Vector2) -> void:
+	var w := kit_front_out(a, b, out)
+	kit_night("public_dark")
+	kit_flood(FLOOD_CREAM)
+	var g := _g
+	var wall := BIBL_KRASINSKICH_WALL
+	var accent := BIBL_KRASINSKICH_ACCENT
+	var frame := BIBL_KRASINSKICH_FRAME
+	var glass := BIBL_KRASINSKICH_GLASS
+	var axes := kit_rhythm(0.20, w - 0.20, [0.65, 0.95, 1.5, 1.5, 1.5, 0.95, 0.65])
+	var column_start := (axes[1] + axes[2]) * 0.5
+	var column_end := (axes[4] + axes[5]) * 0.5
+	kit_colonnade(column_start, column_end, 4, 0.83, g + 0.73, g + 13.76, accent, 0.52)
+	kit_ledge(column_start - 0.84, column_end + 0.84, g + 13.58, 0.40, wall, 1.36)
+	kit_cornice(0.60, w - 0.60, g + 14.4, wall, 0.42, 0.55)
+	kit_shade(0.17, w - 0.17, g + 13.94, 0.20, wall)
+	kit_ledge(0.12, w - 0.12, g - 0.31, 1.04, accent.darkened(0.11), 0.18)
+	kit_ledge(0.14, w - 0.14, g + 1.02, 0.14, wall, 0.15)
+	for k: int in [2, 3, 4]:
+		var u := axes[k]
+		kit_curtain(u - 1.56, u + 1.56, g + 5.26, g + 12.72, 1.04, 7.46, glass, wall, accent)
+		kit_ledge(u - 1.61, u + 1.61, g + 5.14, 0.17, accent, 0.21)
+		_kquad(u - 1.60, u + 1.60, g + 7.28, g + 7.43, 0.14, accent)
+		kit_face(0.075)
+		kit_lesenes(u - 1.36, u + 1.36, g + 5.70, g + 6.78, 3, accent.lightened(0.08), 0.72)
+		kit_face(0.0)
+		if k != 3:
+			kit_casement(u, g + 1.61, 2.54, 1.42, frame, glass, Bars.GRID, true, accent)
+			kit_lesenes(u - 1.35, u + 1.35, g + 4.52, g + 4.97, 3, accent, 0.77)
+	for k: int in [1, 5]:
+		kit_tenement_window(axes[k], g + 1.51, 2.42, 0.63, frame, accent, Head.LINTEL, glass, Bars.CROSS)
+		kit_tenement_window(axes[k], g + 8.22, 3.71, 0.60, frame, accent, Head.NONE, glass, Bars.CROSS)
+	for k: int in [0, 6]:
+		kit_casements([axes[k]], [g + 5.68, g + 9.35], 1.70, 0.47, frame, glass, Bars.CROSS, true, accent)
+		kit_gateway(axes[k], g + 0.19, 3.79, 0.67, accent, false)
+	var centre := axes[3]
+	kit_gateway(centre, g + 1.11, 3.68, 0.88, accent, false)
+	kit_face(0.08)
+	kit_casement(centre, g + 3.39, 1.02, 0.57, frame, glass, Bars.MULLION, false)
+	kit_face(0.0)
+	kit_ledge(centre - 1.06, centre + 1.06, g + 4.96, 0.22, wall, 0.38)
+	kit_ledge(centre - 0.65, centre + 0.65, g + 5.42, 0.59, accent, 0.16)
+	_flood = false
+	for k in 3:
+		var step := float(k)
+		_kbox(centre - 1.69 + 0.10 * step, centre + 1.69 - 0.10 * step, 0.06, 0.91 - 0.23 * step,
+				g - 0.20, g + 0.36 + 0.28 * step, accent)
+	_bibl_krasinskich_attic(w, centre)
+
+
+## The four upright plaques and two shields on either side of the historic motto.
+func _bibl_krasinskich_attic(w: float, centre: float) -> void:
+	var g := _g
+	var relief := BIBL_KRASINSKICH_ACCENT.darkened(0.12)
+	kit_face(0.19)
+	kit_ledge(2.98, w - 3.12, g + 16.94, 0.21, BIBL_KRASINSKICH_WALL, 0.27)
+	kit_ledge(2.93, w - 3.07, g + 15.50, 0.15, BIBL_KRASINSKICH_ACCENT, 0.16)
+	for offset: float in [-7.0, -2.57, 2.57, 7.0]:
+		var u := centre + offset
+		_kquad(u - 0.31, u + 0.31, g + 15.66, g + 16.55, 0.236, relief)
+		_ktri(u - 0.37, g + 16.26, u + 0.37, g + 16.26, u, g + 16.89, 0.262, relief)
+	for offset: float in [-9.58, 0.0, 9.58]:
+		var p := _w(centre + offset, 0.26)
+		var face := Vector3(_b.x, 0.0, _b.y)
+		_disc(Vector3(p.x, g + 16.23, p.y), face, 0.56, 8, relief)
+		var inner := _w(centre + offset, 0.29)
+		_disc(Vector3(inner.x, g + 16.23, inner.y), face, 0.39, 8, BIBL_KRASINSKICH_WALL.darkened(0.16))
+	var words := ["AMOR PATRIAE", "NOSTRA LEX"]
+	for i in words.size():
+		var word: String = words[i]
+		var pixel := 0.055
+		var left := centre + (-4.79 if i == 0 else 4.79) - float(PixelFont.width(word)) * pixel * 0.5
+		var columns := {}  # Merge vertical strokes to keep the original motto within the mesh budget.
+		PixelFont.each_pixel(word, 0, func(x: int, row: int) -> void:
+			if not columns.has(x):
+				columns[x] = []
+			(columns[x] as Array).append(row))
+		for x: int in columns:
+			var rows: Array = columns[x]
+			var start: int = rows[0]
+			var last := start
+			var u := left + x * pixel
+			var top := g + 16.48 + PixelFont.BODY * pixel
+			for j in range(1, rows.size() + 1):
+				var row: int = rows[j] if j < rows.size() else -1
+				if row != last + 1:
+					_kquad(u, u + pixel, top - (last + 1) * pixel, top - start * pixel, 0.25, relief)
+					start = row
+				last = row

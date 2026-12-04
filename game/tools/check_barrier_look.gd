@@ -13,7 +13,8 @@ extends SceneTree
 ##     makes 4 x posts + 2 x rails x segments triangles (its foot, where the row has one, wall_along's
 ##     10 a segment) and the same collider faces as railing_along at that height; `slab` makes what
 ##     wall_along makes at the row's thickness and the line's height; `none` makes nothing; `keep`,
-##     an unknown type and a line a rule gave its look (`st`) make what classic makes;
+##     an unknown type and a line a rule gave its look (`st`) make what classic makes; a `removed`
+##     line (class G) makes nothing under classic and panels too (fence check, 2026-12-03);
 ##     W7 (walls doc 6.5): every heavy or low `slab` row with a foot, cap, bays or piers is drawn by the
 ##     heavy kit (city_barriers.gd wall_kit), the same under typed and panels: more triangles than
 ##     wall_along's slab, nothing under its sink, over its top but its piers, posts and rails, or
@@ -256,6 +257,12 @@ func _kinds(map: Node3D) -> void:
 	got = _build(map, [_line("fence", p, {"ty": "removed"})], &"typed")
 	if int(got[0]) != 0 or not (got[1] as Dictionary).is_empty():
 		problems.append("3 none: %d triangles, faces %s" % [got[0], got[2]])
+	# Fence check (2026-12-03): a `removed` line (class G) stands nowhere in every look, classic (what
+	# testers get) and panels too; it used to be drawn and collide under classic.
+	for look: StringName in [&"classic", &"panels"]:
+		got = _build(map, [_line("fence", p, {"ty": "removed", "sc": "G"})], look)
+		if int(got[0]) != 0 or not (got[1] as Dictionary).is_empty():
+			problems.append("3 removed under %s: %d triangles, faces %s" % [look, got[0], got[2]])
 	# keep, an unknown type and a placed `st`: what classic makes.
 	for extra: Dictionary in [{"ty": "rail_tram"}, {"ty": "no_such_type"}, {"ty": "fence_plain", "st": "tram_railing"}]:
 		var typed := _build(map, [_line("fence", p, extra)], &"typed")
