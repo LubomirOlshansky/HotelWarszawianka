@@ -5521,7 +5521,8 @@ stays). The rules read the map as the bake left it, so the order does not matter
 streets whose 5.5 m lane is the whole road, the box's corner 5-14 cm over its edge; Wspólna 14). `--check`
 (verify step `parkedthin`) recomputes the classes on the thinned map: IN, JN and pinched pairs in
 neighbouring bays 25 / 23 / 35 → 0 / 0 / 0. `check_map_data.py` EXPECTED counts `parked` now (19,284 values,
-and over the sectors). ao.bin re-baked (bake_ao.py reproduces main's file byte for byte from main's map;
+and over the sectors). (2026-12-03, Varso's car park, tools/varso_lot.py v3: 19,632 values, 4,908 cars; the four lots'
+cars re-laid in the painted bays of one frame along the WKD slot, 98 out and 185 in.) ao.bin re-baked (bake_ao.py reproduces main's file byte for byte from main's map;
 after the pass 4,405 pixels of the small things' channel changed, none of the buildings'), so no shade
 is left where a car went. `--dry --tsv=FILE` writes the per-street table. Vertices (`count_vertices.gd`)
 33,243,609 → 33,237,417 (72 cars × the parked mesh's 86); the bench at the default view (cloud,

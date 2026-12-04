@@ -120,6 +120,9 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## Nowogrodzka exchanges replace their LoD2 shells and the old Telegraph Office street block
 ## with landmark walls, and the landmark guard hardens nearby fence segments. The Saski Park
 ## cut and the other row 63 and 64 replacements are outside these six sectors.
+## 2026-12-04 (rows 65-67: +0): the Wola hotels, the Royal Route models and the palace's LoD2
+## cut, and the three Wola buildings are outside these six sectors. A fresh bake of the branch (before #1321)
+## measured the same as its then-main (47749 on both city paths); recorded as 47310 = main after #1321.
 ## 2026-12-03 (the low walls, tools/object_types.py v6): -416 faces (47749 → 47333): the tram railings,
 ## 1.2 m yard walls and stairs' balustrades the bake now classes S, and the walls that were S already,
 ## break (city_barriers.gd SOFT_CLASSES) and file no faces. Both measured with their own `--record` on
