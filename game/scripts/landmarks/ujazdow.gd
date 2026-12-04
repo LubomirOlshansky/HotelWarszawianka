@@ -7401,3 +7401,49 @@ func _slupecka_entry(body: PackedVector2Array) -> void:
 		var u := left + x * PITCH
 		var y := _g + 3.01 + (PixelFont.BODY + 6 - row) * PITCH
 		_kquad(u, u + PITCH, y, y + PITCH, 0.17, Color("#c94448"), M_LAMP))
+
+
+# --- Strzelnica Legia (docs/landmarks/specs/strzelnica_legia.md) -------------------------------
+
+const STRZELNICA_WALL := Color("#c5af77")
+const STRZELNICA_ACCENT := Color("#6d7161")
+const STRZELNICA_FRAME := Color("#3c4143")
+const STRZELNICA_ROOF := Color("#545a60")
+const STRZELNICA_EAVE := 4.3
+
+
+## The long hall has one continuous shallow roof. The separate section office stays in the map.
+func _build_strzelnica_legia(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var width := kit_front(outline[0], outline[2])
+	var depth := 13.9
+	var hall := _lrect(Rect2(0.0, 0.0, width, depth))
+	var eave := _g + STRZELNICA_EAVE
+	_prism(hall, _g - 0.7, eave, STRZELNICA_WALL, Color.TRANSPARENT)
+	_gable(width, 0.0, depth * 0.5, depth * 0.5, eave, 0.7, STRZELNICA_WALL, STRZELNICA_ROOF)
+	kit_chimney(width * 0.53, 4.6, eave + 0.41, 0.47, STRZELNICA_FRAME, 1.0)
+	_strzelnica_fronts(hall)
+	_collide(outline)
+
+
+## The Czerniakowska end has the one sign and door. The parking wall is largely blind.
+func _strzelnica_fronts(hall: PackedVector2Array) -> void:
+	var width := kit_front_out(hall[1], hall[2], _out(hall, hall[1], hall[2]))
+	var door := kit_rhythm(0.45, width - 0.45, [-1, 1.2, -2.8])[0]
+	kit_night("public_dark")
+	kit_shade(0.06, width - 0.06, _g + STRZELNICA_EAVE - 0.06, 0.24, STRZELNICA_WALL)
+	kit_shade(0.06, width - 0.06, _g + 0.31, 0.31, STRZELNICA_WALL)
+	kit_face(0.035)
+	kit_gateway(door, _g + 0.04, 2.27, 0.88, STRZELNICA_FRAME, false)
+	kit_face(0.0)
+	kit_lobby(door - 0.65, door + 0.65, 2.21, Color("#c4a478"), true)
+	kit_canopy(door, _g + 2.64, 1.52, 0.62, STRZELNICA_ACCENT, STRZELNICA_WALL)
+	kit_lesenes(door - 3.32, door + 3.32, _g + 2.95, _g + 3.82, 1, STRZELNICA_ACCENT, 6.64)
+	kit_face(0.04)
+	kit_letters("KLUB LEGUMINY", door, _g + 3.07, 0.62, Color("#e2dcc6"))
+	kit_face(0.13)
+	kit_lesenes(door, door, _g + 0.10, _g + 2.21, 1, STRZELNICA_FRAME, 0.13)
+	width = kit_front_out(hall[0], hall[1], _out(hall, hall[0], hall[1]))
+	kit_shade(0.08, width - 0.08, _g + STRZELNICA_EAVE - 0.05, 0.18, STRZELNICA_WALL)

@@ -64,6 +64,8 @@ const BUDGET := {
 		"kai": 1375,
 		"komuna_warszawa": 1400,
 		"muzeum_zoologii": 1220,
+		"strzelnica_legia": 205,
+		"wiselka": 850,
 		"pod_strzelcem": 2980,
 		"instytut_pileckiego": 1300,
 		"moxy_city": 2125,
@@ -243,6 +245,21 @@ func _centre(flat: Array) -> Vector2:
 
 
 func _check_zones(marks, data: Dictionary) -> void:
+	# Row 97: the named OSM shell and the LoD2 bounds centre belong to each replacement.
+	var lazienkowska_runs := {
+		"strzelnica_legia": [Vector2(1395.42, 1521.0), Vector2(1390.85, 1521.76)],
+		"wiselka": [Vector2(2082.25, 937.43), Vector2(2086.02, 933.61)],
+	}
+	for key: String in lazienkowska_runs:
+		for at: Vector2 in lazienkowska_runs[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: its OSM shell or LoD2 run would stay at %s" % [key, at])
+	# Preserve the section office and its kiosk, plus the red-roofed house and its outbuildings.
+	for at: Vector2 in [Vector2(1353.97, 1489.9), Vector2(1352.44, 1492.02), Vector2(1349, 1478),
+			Vector2(2128.57, 979.25), Vector2(2127, 980), Vector2(2141, 978),
+			Vector2(2146, 992), Vector2(2140, 1001), Vector2(2149, 985), Vector2(2153, 990)]:
+		if marks.replaces(at):
+			problems.append("row 97: the office or neighbouring shell/run at %s would be dropped" % at)
 	# The 14 retail partitions and the 17B OSM shell belong to the two whole models.
 	for i in range(7127, 7141):
 		var at := _centre(data["buildings"][i]["p"])
@@ -369,6 +386,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or name in ["Kamienica Petyskusa", "Reduta Bank Polski", "PURO Warszawa Stare Miasto"] \
 				or name in ["Wydział Neofilologii", "Wydział Socjologii", "Dawne Centrum Informatyczne UW"] \
 				or name in ["Mazowiecki Instytut Kultury", "Kamienica Lejba Osnosa"] \
+				or name in ["Kamienica Petyskusa", "Reduta Bank Polski", "PURO Warszawa Stare Miasto",
+					"Strzelnica Legia", "Wisełka"] \
 				or (str(bld.get("kind", "")) == "garage" and c.distance_to(Vector2(-2120.31, 391.46)) < 0.25) \
 				or (name.is_empty() and c.distance_to(Vector2(-1215.11, -228.91)) < 1.0) \
 				or (name.is_empty() and (c.distance_to(Vector2(1378, -790.82)) < 0.25 \
@@ -377,6 +396,9 @@ func _check_zones(marks, data: Dictionary) -> void:
 		var want_keep: bool = (name == "Krzyż Papieski") or (str(bld.get("kind", "")) == "garage" and Rect2(80, 260, 40, 25).has_point(c)) \
 				or name in ["Pałac Potockich", "Teatr Narodowy", "Szpitalny Oddział Ratunkowy", "Przychodnia przyszpitalna"] \
 				or name in ["Budynek Starej Kotłowni", "Muzeum Politechniki Warszawskiej"] \
+				or name in ["Pałac Potockich", "Teatr Narodowy", "Szpitalny Oddział Ratunkowy", "Przychodnia przyszpitalna",
+					"Biuro Legia Sekcja Strzelecka"] \
+				or name in ["Gmach Mechaniki", "Budynek Starej Kotłowni"] \
 				or c.distance_to(Vector2(986.0, 135.89)) < 0.25 \
 				or c.distance_to(Vector2(983.32, 118.45)) < 0.25 \
 				or c.distance_to(Vector2(904.60, 94.64)) < 0.25 \
@@ -1670,6 +1692,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_wcc(s)
 		"kai":
 			marks._build_kai(s)
+		"strzelnica_legia", "wiselka":
+			marks.build(rec, Rect2(), key)
 		"pod_strzelcem":
 			marks._build_pod_strzelcem(s)
 		"instytut_pileckiego":

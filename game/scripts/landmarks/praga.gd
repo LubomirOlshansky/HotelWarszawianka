@@ -4412,3 +4412,113 @@ func _usc_courtyard(hall: PackedVector2Array) -> void:
 		kit_night("public_dark", 7.0)
 		bays = kit_rhythm(0.72, width - 0.72, [1, 1, 1, 1, 1])
 		kit_panes(bays, [_g + 1.12, _g + 3.92], 1.10, 1.48, USC_GLASS, 0.05, false)
+
+
+# --- Wisełka (docs/landmarks/specs/wiselka.md) ------------------------------------------------
+
+const WISELKA_WALL := Color("#cccac2")
+const WISELKA_ACCENT := Color("#746158")
+const WISELKA_FRAME := Color("#3c454d")
+const WISELKA_GLASS := Color("#5b707c")
+const WISELKA_ROOF := Color("#606873")
+const WISELKA_WING_ROOF := Color("#50575d")
+const WISELKA_COPING := Color("#a9a89f")
+const WISELKA_RIM := 7.95
+const WISELKA_RIDGE := 7.75
+const WISELKA_RIDGE_V := 5.35
+
+
+## The named L contains a two-storey roadside bar and a low wing that steps into the garden.
+func _build_wiselka(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(outline[0], outline[1])
+	var upper := _lpoly([[0.0, 0.0], [34.17, 0.0], [34.09, 10.03], [12.21, 10.03],
+			[12.8, 14.25], [0.33, 14.15], [0.55, 12.88], [-0.17, 12.81]])
+	var wing := _lpoly([[0.33, 14.15], [12.8, 14.25], [12.87, 16.79], [12.3, 16.84],
+			[12.38, 20.53], [11.75, 20.66], [11.83, 24.35], [11.27, 24.41],
+			[11.28, 28.17], [10.78, 28.15], [10.81, 32.05], [-2.11, 32.18]])
+	var rim := _g + WISELKA_RIM
+	_prism(upper, _g - 0.7, rim - 0.22, WISELKA_WALL, Color.TRANSPARENT)
+	_prism(upper, rim - 0.22, rim, WISELKA_COPING, Color.TRANSPARENT)
+	_prism(wing, _g - 0.7, _g + 4.2, WISELKA_WALL, WISELKA_WING_ROOF)
+	_wiselka_roof(upper)
+	var plant := Color("#c4c3ba")
+	_lbox(2.7, 9.7, 0.75, 0.85, _g + 7.45, _g + 8.45, plant)
+	_lbox(7.4, 6.4, 0.80, 0.66, _g + 7.52, _g + 8.6, plant)
+	for vent: Vector3 in [Vector3(14.1, 5.8, 0.45), Vector3(20.2, 5.5, 0.26),
+			Vector3(25.8, 6.7, 0.22)]:
+		kit_chimney(vent.x, vent.y, _g + WISELKA_RIDGE - 0.15, vent.z + 0.12,
+				WISELKA_COPING, 0.55)
+	_wiselka_fronts(upper, wing)
+	_collide(outline)
+
+
+## The membrane falls shallowly to each side within the coping of the stepped upper plan.
+func _wiselka_roof(upper: PackedVector2Array) -> void:
+	var rim := _g + WISELKA_RIM
+	var inside := _ring_out(upper, -0.38)
+	_strip(inside, upper, rim, WISELKA_COPING)
+	for i in inside.size():
+		var a := inside[i]
+		var b := inside[(i + 1) % inside.size()]
+		_wall(a, b, _g + 7.15, rim, -_out(inside, a, b), WISELKA_COPING)
+	for side: Rect2 in [Rect2(-1.0, -1.0, 37.0, WISELKA_RIDGE_V + 1.0),
+			Rect2(-1.0, WISELKA_RIDGE_V, 37.0, 10.0)]:
+		var grade := 0.11 if side.position.y < 0.0 else -0.052
+		var normal := Vector3(-_b.x * grade, 1.0, -_b.y * grade).normalized()
+		for panel: PackedVector2Array in Geometry2D.intersect_polygons(inside, _lrect(side)):
+			var corners := PackedVector3Array()
+			for at in panel:
+				var rise := (_local(at).y - WISELKA_RIDGE_V) * grade
+				corners.append(Vector3(at.x, _g + WISELKA_RIDGE + rise, at.y))
+			var indices := Geometry2D.triangulate_polygon(panel)
+			var uv := Vector2(-1.0, -1.0)
+			for i in range(0, indices.size(), 3):
+				_tri(corners[indices[i]], corners[indices[i + 1]], corners[indices[i + 2]],
+						normal, WISELKA_ROOF, uv, uv, uv, -1.0)
+
+
+## The ramp face reads as a ribbon over paired casements. The paved approach meets the north end.
+func _wiselka_fronts(upper: PackedVector2Array, wing: PackedVector2Array) -> void:
+	var width := kit_front_out(upper[0], upper[1], _out(upper, upper[0], upper[1]))
+	kit_night("hotel_grid")
+	var groups := kit_rhythm(0.77, width - 0.77, [12, 12])
+	var half_run := (width - 1.54) * 0.25 - 0.14
+	kit_lesenes(0.55, width - 0.55, _g + 3.71, _g + 7.37, 1, WISELKA_ACCENT, width - 1.1)
+	kit_face(0.04)
+	for centre: float in groups:
+		kit_ribbon(centre - half_run, centre + half_run, _g + 4.41, 2.69,
+				half_run / 6.0, WISELKA_FRAME, WISELKA_GLASS)
+	kit_face(0.0)
+	var bays := kit_rhythm(0.82, width - 0.82, [1, 1, -0.55, 1, 1, 1, 1, -0.45, 1])
+	kit_casements(bays, [_g + 0.84], 1.53, 0.78, WISELKA_FRAME, WISELKA_GLASS, Bars.NONE)
+	kit_face(0.13)
+	for bay: float in bays:
+		kit_lesenes(bay, bay, _g + 0.84, _g + 2.23, 1, WISELKA_FRAME, 0.14)
+	kit_face(0.0)
+	kit_shade(0.16, width - 0.16, _g + 7.68, 0.18, WISELKA_WALL)
+	kit_shade(0.16, width - 0.16, _g + 0.31, 0.26, WISELKA_WALL)
+
+	width = kit_front_out(upper[7], upper[0], _out(upper, upper[7], upper[0]))
+	kit_night("hotel_grid")
+	bays = kit_rhythm(0.45, width - 0.45, [-0.5, 1, 1, -1.5])
+	kit_casements(bays, [_g + 4.52], 1.45, 0.57, WISELKA_FRAME, WISELKA_GLASS, Bars.MULLION)
+	var entry := kit_rhythm(0.45, width - 0.45, [-1, 1, -0.5])[0]
+	kit_face(0.035)
+	kit_gateway(entry, _g + 0.04, 2.34, 1.12, WISELKA_FRAME, false)
+	kit_face(0.0)
+	kit_lobby(entry - 1.01, entry + 1.01, 2.27, Color("#c5a879"))
+	kit_canopy(entry, _g + 2.76, 1.91, 1.05, WISELKA_ACCENT, WISELKA_WALL)
+	kit_lesenes(entry - 2.25, entry + 2.25, _g + 3.0, _g + 3.91, 1, WISELKA_ACCENT, 4.5)
+	kit_face(0.04)
+	kit_letters("NAD WISŁĄ", entry, _g + 3.09, 0.65, Color("#e0c99b"), M_LAMP)
+
+	for i: int in [1, 3, 5, 7, 9]:
+		width = kit_front_out(wing[i], wing[i + 1], _out(wing, wing[i], wing[i + 1]))
+		kit_night("hotel_grid")
+		kit_casement(width * 0.5, _g + 0.83, 1.52, 0.68, WISELKA_FRAME, WISELKA_GLASS, Bars.MULLION)
+	width = kit_front_out(wing[11], wing[0], _out(wing, wing[11], wing[0]))
+	kit_night("hotel_grid")
+	kit_panes(_spread(1.0, width - 1.0, 3), [_g + 0.92], 1.28, 1.36, WISELKA_GLASS)

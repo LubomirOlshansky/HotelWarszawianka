@@ -161,6 +161,9 @@ const TOTAL := 46796
 ## measured 47079 at runtime and 47848 on the cached prebuilt path, with per-class drift in
 ## five sampled sectors. The map freshness check flags both source inputs for the cache.
 ## Keep the last fresh baseline until a matched bake can re-record both paths.
+## 2026-12-04 (row 97: +0): Strzelnica Legia (2, 2) and Wisełka (4, 1) are outside the sample.
+## The old local split reported 47079 with class mismatches. --record on the fresh sample gave
+## 46680 hard faces and matching class counts on both paths, so TOTAL stays at 46680.
 const TOTAL := 46680
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face

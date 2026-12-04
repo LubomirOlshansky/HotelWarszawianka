@@ -269,6 +269,12 @@ const INFO := {
 	"legia": ["Stadion Leguminy",
 			"Stadion przy Łazienkowskiej, dom stołecznych legionistów od 1930 roku, przebudowany w 2010. Biało-czerwono-zielone trybuny pod białym dachem.",
 			"The ground on Łazienkowska, home of the capital's legionnaires since 1930, rebuilt in 2010. White, red and green stands under a white roof."],
+	"strzelnica_legia": ["Klub Leguminy",
+			"Niska hala przy Czerniakowskiej z płytkim dachem.",
+			"A low sports hall with a shallow roof on Czerniakowska."],
+	"wiselka": ["Wisełka",
+			"Hostel pod wiaduktem Trasy Łazienkowskiej.",
+			"A hostel below the Łazienkowska interchange."],
 	"centralna": ["Warszawa Centralna",
 			"Dworzec otwarty w 1975 roku: szklana hala pod płaskim, wysuniętym dachem na paraboloidach hiperbolicznych.",
 			"The main station, opened in 1975: a glass hall under a flat overhanging roof on hyperbolic paraboloid shells."],
@@ -1842,6 +1848,8 @@ func _find_sites() -> void:
 	_find_varso_place()
 	_find_stadium()
 	_find_legia()
+	_add_site("strzelnica_legia", [_landmark("Strzelnica Legia")])
+	_add_site("wiselka", [_landmark("Wisełka")])
 	_find_centralna()
 	_find_towers()
 	# Most Poniatowskiego's towers over the railway at Warszawa Powiśle (F, 2026-11-13).
@@ -2440,6 +2448,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_stadium(s)
 			"legia":
 				_build_legia(s)
+			"strzelnica_legia":
+				_build_strzelnica_legia(s)
+			"wiselka":
+				_build_wiselka(s)
 			"centralna":
 				_build_centralna(s)
 			"poniatowski":

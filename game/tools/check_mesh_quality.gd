@@ -297,6 +297,8 @@ const BUDGET := {
 	"kai": 1375,
 	"komuna_warszawa": 1400,
 	"muzeum_zoologii": 1220,
+	"strzelnica_legia": 205,
+	"wiselka": 850,
 	"pod_strzelcem": 2980,
 	"instytut_pileckiego": 1300,
 	"moxy_city": 2125,
