@@ -77,7 +77,8 @@ guard() { local secs=$1; shift; perl -e 'alarm shift; exec @ARGV or die "cannot 
 
 t0=$EPOCHREALTIME
 # 1. the cameras
-guard 120 $GODOT --headless --path $GAME --script res://tools/site_cams.gd -- --site=$key --tile=$tile > $out/site_cams.log 2>&1
+guard 120 $GODOT --headless --path $GAME --script res://tools/site_cams.gd --quit-after 3600 \
+	-- --nosave --site=$key --tile=$tile $extra > $out/site_cams.log 2>&1
 cams_all=$(sed -n 's/^cams: //p' $out/site_cams.log)
 lift=$(sed -n 's/^lift: //p' $out/site_cams.log)
 if [[ -z $cams_all || -z $lift ]]; then
@@ -95,7 +96,7 @@ look_cams() {
 run_look() {
 	local look=$1 tmp=$out/.tmp_$1 solo=$1 tod=day
 	[[ $look == night ]] && { solo=lit; tod=night }
-	rm -rf $tmp; mkdir -p $tmp
+	python3 -I $ROOT/tools/safe_rm.py --root $out --mkdir $tmp || exit 3  # never `rm -rf $var` (CLAUDE.md)
 	( cd $GAME && $wrap perl -e 'alarm shift; exec @ARGV or die "cannot run $ARGV[0]: $!\n"' 600 \
 		$GODOT --path . --resolution $tile --fixed-fps 60 --quit-after $(( FRAME + 3000 )) \
 		-- --nosave --nohud --no-traffic --quality=low --time=$tod --shots=$FRAME --out=$tmp \
@@ -143,11 +144,12 @@ for look in $looks; do
 	if (( ! $#got )); then
 		print -r -- "MISSING look $look: $(grep -m1 -E '^(ERROR|SCRIPT ERROR)' $out/.tmp_$look/log.txt || tail -1 $out/.tmp_$look/log.txt) (log $out/.tmp_$look/log.txt)"
 	else
-		rm -rf $out/.tmp_$look
+		python3 -I $ROOT/tools/safe_rm.py --root $out $out/.tmp_$look || exit 3
 	fi
 done
 sheet=$out/${key}_turntable.png
-guard 120 $GODOT --headless --path $GAME --script res://tools/shot_sheet.gd -- --out=$sheet --cols=8 $files > $out/shot_sheet.log 2>&1
+guard 120 $GODOT --headless --path $GAME --script res://tools/shot_sheet.gd --quit-after 3600 \
+	-- --out=$sheet --cols=8 $files > $out/shot_sheet.log 2>&1
 grep -E '^shot_sheet: (missing|none)' $out/shot_sheet.log
 dark=0
 for f in $files; do [[ -f $f ]] || dark=$(( dark + 1 )); done

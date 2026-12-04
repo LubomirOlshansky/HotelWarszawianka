@@ -309,6 +309,18 @@ func call_of(team: int) -> String:
 	return CALLS[mini(int(points[team]), 3)]
 
 
+## The score after the point just played, for the log (PT-75): the point that takes a game says
+## so, with the games as they will stand, since `_game` adds it only after the point's pause and
+## the scoreboard calls stop at 40.
+func score_text() -> String:
+	for team in 2:
+		if int(points[team]) >= points_needed():
+			var g := [int(games[0]), int(games[1])]
+			g[team] += 1
+			return "game %s, games %s" % ["us" if team == 0 else "them", g]
+	return "%s:%s, games %s" % [call_of(0), call_of(1), games]
+
+
 ## Points a game takes: four, in the decider (games 1:1) three.
 func points_needed() -> int:
 	return DECIDER_POINTS if int(games[0]) == 1 and int(games[1]) == 1 else POINTS_TO_GAME

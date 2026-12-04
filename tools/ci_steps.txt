@@ -224,6 +224,7 @@ roadtruth            quick
 roadworks            quick
 roadworks-prebuilt   smoke     slow
 roofdress            quick
+safedelete           quick
 save                 quick
 sectororder          local     slow
 sectorweight         smoke

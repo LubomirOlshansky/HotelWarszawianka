@@ -186,6 +186,13 @@ const SKINS := [
 			"run": [-2048.65, 363.95]},
 	{"key": "kemal", "at": [Vector2(-1653.07, 815.68)], "model": true, "mode": M_STONE,
 			"wall": "#b6ac9b", "roof": "#45474a"},
+	{"key": "jer85", "osm": "Kamienica Mikołaja Szelechowa", "at": [Vector2(-1588.93, 785.94)],
+			"model": true, "mode": M_STONE, "wall": "#e3cc90", "roof": "#686266", "photo_front": "b12625"},
+	# The elevated passage has no ground polygon. Claim its OSM centre beside the office run.
+	{"key": "jer87", "at": [Vector2(-1624.99, 779.11)], "runs": [[-1616.57, 761.50]],
+			"model": true, "mode": M_STONE, "wall": "#bab7ac", "roof": "#606468", "photo_front": "b10371"},
+	{"key": "jer91", "at": [Vector2(-1693.07, 787.39), Vector2(-1680.72, 826.41)],
+			"model": true, "mode": M_STONE, "wall": "#cbb795", "roof": "#646267", "photo_front": "b7696"},
 	{"key": "prosta_office", "osm": "Prosta Office Center", "model": true, "mode": M_STONE,
 			"wall": "#bbc5c7", "roof": "#c6c9c8"},
 	{"key": "zegar", "osm": "Kamienica pod Zegarem", "model": true, "mode": M_STONE,
@@ -322,6 +329,7 @@ const LM_BLOCKS := [
 	"13679068", "260448423",  # Sienna Center and Feniks: replaced by their whole models
 	"140371558",  # Prosta Office Center: replaced by its whole model
 	"6831881", "947208936",  # Chłodna 20 and Żelazna 79: replaced by their whole models
+	"217950024",  # Słupecka 6: both wings and the link are built whole in ujazdow.gd
 	"14557466", "154718759",  # Rezydencja Foksal and Restaura Górskiego
 	"28895071", "30258364",  # Mokotowska Square and Stratos: replaced by their whole models
 	"118255654",  # Nobu Hotel Warsaw: both hotel wings are built in srodmiescie.gd

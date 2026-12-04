@@ -40,8 +40,16 @@ var id := "kemal"
 var stand: Dictionary = {}
 var ask_who := true
 var auto_pour := false
-## The autopilot's thumb: every pick is the first, the pour lands in the middle of the green.
+## The autopilot's thumb: every pick is the first (the wish's, when there is one), the pour lands
+## in the middle of the green.
 var auto_play := false
+## Kebabulo's MLASK at the counter (trend_job.gd, docs/design/kebab-minigame.md): the dish and sauce
+## he asked for (-1: no wish, Tajny's run), the order on his tab (nothing charged, "NA KONTO
+## KEBABULA"), and a regular's hello instead of the first customer's.
+var want_dish := -1
+var want_sauce := -1
+var tab := false
+var regular := false
 
 var phase := Phase.HELLO
 ## Seconds in this phase.
@@ -71,6 +79,16 @@ func _init(stand_id := "kemal", who := true) -> void:
 	stand = stand_of(stand_id)
 	ask_who = who
 	_say("hello")
+
+
+## Sets the MLASK options after `_init` (the hello is said again when it changes).
+func for_kebabulo(dish_i: int, sauce_i: int) -> void:
+	want_dish = dish_i
+	want_sauce = sauce_i
+	tab = true
+	regular = true
+	ask_who = false
+	_say("hello_back")
 
 
 # --- the data ---------------------------------------------------------------------------------------
@@ -133,9 +151,10 @@ func words() -> String:
 	return str(stand.get("words", id))
 
 
-## What the order costs (zł): the dish's price, nothing for the camera's VIP kebab.
+## What the order costs (zł): the dish's price, nothing for the camera's VIP kebab or on
+## Kebabulo's tab.
 func price() -> int:
-	if cam or dishes().is_empty():
+	if cam or tab or dishes().is_empty():
 		return 0
 	return int(dishes()[clampi(dish, 0, dishes().size() - 1)].get("price", 0))
 
@@ -147,6 +166,15 @@ static func judge(lvl: float, g: Vector2) -> String:
 	if lvl > g.y:
 		return "jacket"
 	return "good"
+
+
+## The wish as the ticket's words [Polish, English] ("BOX · CZOSNKOWY"), [] with no wish.
+func ticket() -> Array:
+	if want_dish < 0 or want_sauce < 0:
+		return []
+	var d := say("dish_%d" % want_dish, words())
+	var c := say("sauce_%d" % want_sauce, words())
+	return ["%s · %s" % [d[0], c[0]], "%s · %s" % [d[1], c[1]]]
 
 
 ## The run's outcome for its owner: {dish, sauce, cam, pour, price, tipped}.
@@ -176,9 +204,9 @@ func _go(p: Phase) -> void:
 			_held = 0.0
 			_say("pour")
 		Phase.PAY:
-			_say("pay_cam" if cam else "pay")
+			_say("pay_tab" if tab else ("pay_cam" if cam else "pay"))
 		Phase.DONE:
-			_say("paid_cam" if cam else "paid")
+			_say("paid_tab" if tab else ("paid_cam" if cam else "paid"))
 
 
 func _say(tag: String) -> void:
@@ -253,7 +281,8 @@ func tick(dt: float, holding: bool) -> void:
 				_go(Phase.DISH)
 		Phase.DISH, Phase.SAUCE, Phase.WHO:
 			if auto_play and t >= 0.8:
-				pick(0)
+				var want := want_dish if phase == Phase.DISH else (want_sauce if phase == Phase.SAUCE else -1)
+				pick(maxi(want, 0))
 		Phase.BUILD:
 			if t >= BUILD_S:
 				_go(Phase.POUR)
