@@ -1361,7 +1361,7 @@ func _set_floodlit(material: Material) -> void:
 
 func terrain_height(x: float, z: float) -> float:
 	var h := _fill_height(x, z)
-	if _apron_cells.is_empty():
+	if _apron_cells.is_empty() or not is_nan(_slot_floor(x, z)):
 		return h
 	# Loop 3b: an apron where a structure's end meets the ground: under its last APRON_IN metres
 	# the ground is held under the end's height, then it blends from that height (flat across,
@@ -1387,7 +1387,7 @@ func terrain_height(x: float, z: float) -> float:
 ## rises over the ground; a bank or its shoulder replaces the grid unless an approach raised it.
 func _fill_height(x: float, z: float) -> float:
 	var h := _fill_height_base(x, z)
-	if not _cut.box.has_point(Vector2(x, z)):
+	if not _cut.has(Vector2(x, z)):
 		return h
 	# Under an island platform (rail_yard.gd) the ground is the tracks' bed: the 10 m grid keeps
 	# the old platforms as a blurred 0.5-0.8 m rise, which the new slab sits on, not in.
@@ -1396,6 +1396,13 @@ func _fill_height(x: float, z: float) -> float:
 		return minf(h, yb)
 	# A bridge over the cut lands on its rims: no bank cut into the ground at a deck's end (the
 	# apron's corridor, from 3 m under the deck on), or the car drops off it (check_drive).
+	# On the floor of a slot whose floor is known (rail_cut.gd FLOORS: the WKD's by Varso) the cut
+	# wins over the approaches of the decks across it: its two service bridges are 8 m decks whose
+	# approaches the bake starts at their middle, so they filled the slot under them (F 2026-12-03).
+	# Behind the slot's walls the approaches keep the deck ends' ground as anywhere else.
+	var fl := _slot_floor(x, z)
+	if not is_nan(fl):
+		return fl
 	if _near_apron(x, z):
 		return h
 	# Over a tunnel (Trains.TUNNELS) the ground is solid: the cutting ends at the mouth, and a
@@ -1426,6 +1433,18 @@ func _fill_height(x: float, z: float) -> float:
 	return c.x
 
 
+## The cut's height where (x, z) lies on the floor or behind the wall of a slot whose floor is known
+## (rail_cut.gd FLOORS), else NAN: there the cut wins over the decks' approaches (`_fill_height`).
+func _slot_floor(x: float, z: float) -> float:
+	var p := Vector2(x, z)
+	if not _cut.has(p) or not RailCut.has_known_floor(p) or _over_tunnel(x, z):
+		return NAN
+	var c: Vector3 = _cut.at(x, z, _grid_height(x, z))
+	# The floor and the walls' foot (kind 2 behind a wall's face): the service bridges' approach
+	# fills poked out of the wall faces as tan shards (F's shot, 2026-12-03).
+	return c.x if c.y >= 0.5 and c.y < 2.5 else NAN
+
+
 ## Whether (x, z) lies in one of Trains.TUNNELS (the rails are cut there, `trim_rails`).
 func _over_tunnel(x: float, z: float) -> bool:
 	var p := Vector2(x, z)
@@ -1445,6 +1464,31 @@ func _over_tunnel(x: float, z: float) -> bool:
 		if not near:
 			return true
 	return false
+
+
+## Whether a mapped fence or wall stands down in the railway cutting (rail_cut.gd): most of its
+## points and midpoints on the cutting's floor or walls, 2 m or more under the grid. OSM draws the
+## WKD slot's fences by Varso on its edges, 7.5 m apart, inside the floor the tracks need: they
+## stood on the floor between the trains (F 2026-12-03). The cutting draws its own walls, parapets
+## and fences (`_build_cutting`), so these are left out (city_barriers.gd build_barriers).
+func in_cutting(flat: Array) -> bool:
+	if _cut.tracks.is_empty() or flat.size() < 4:
+		return false
+	var pts := _pts(flat)
+	var probes := PackedVector2Array()
+	for i in pts.size():
+		probes.append(pts[i])
+		if i + 1 < pts.size():
+			probes.append((pts[i] + pts[i + 1]) * 0.5)
+	var down := 0
+	for q in probes:
+		if not _cut.has(q):
+			continue
+		var g := _grid_height(q.x, q.y)
+		var c: Vector3 = _cut.at(q.x, q.y, g)
+		if c.y >= 0.5 and c.y < 2.5 and c.x < g - 2.0:
+			down += 1
+	return down * 2 > probes.size()
 
 
 ## How far into a tunnel's polygon the cutting still shapes the ground (the mouth is 3.5 m deep,
@@ -1477,9 +1521,8 @@ const CUT_DECK_REACH := 7.0
 func _index_cut_decks() -> void:
 	_cut_deck_cells.clear()
 	_cut_landings.clear()
-	var box: Rect2 = _cut.box.grow(20.0)
 	for d: Dictionary in _decks:
-		if not box.intersects(d["box"]):
+		if not _cut.touches((d["box"] as Rect2).grow(20.0)):
 			continue
 		var pts: PackedVector2Array = d["pts"]
 		var w := maxf(float(d["l"]), float(d["r"])) + CUT_DECK_REACH
@@ -2784,6 +2827,22 @@ func _hold_grid() -> void:
 		if i < 0 or j < 0 or i >= nx or j >= nz:
 			continue
 		_t_h[j * nx + i] = maxf(_t_h[j * nx + i], float(e[1]))
+	# Boxes held at a level (GRID_HOLD_BOXES): every node in them, never lowered.
+	var x0 := float(_terrain["x0"])
+	var z0 := float(_terrain["z0"])
+	for e: Array in GRID_HOLD_BOXES:
+		var r: Rect2 = e[0]
+		for j in range(maxi(0, ceili((r.position.y - z0) / step)), mini(nz, floori((r.end.y - z0) / step) + 1)):
+			for i in range(maxi(0, ceili((r.position.x - x0) / step)), mini(nx, floori((r.end.x - x0) / step) + 1)):
+				_t_h[j * nx + i] = maxf(_t_h[j * nx + i], float(e[1]))
+
+
+## [box, level]: grid nodes held at the street's level. The WKD's slot by Varso (rail_cut.gd
+## WKD_BOX) is 7.5 m wide, under the 10 m grid's spacing, so GUGiK's grid holds it as a soft
+## 1-7 m dip that sank the street, the parking strip and the car park beside it by up to 2 m
+## (F, 2026-12-03: "a kind of road going down"). The street there stands at 14.0-14.5 m; the slot
+## itself is carved by the cutting (rail_cut.gd FLOORS, WALLED), not the grid (check_rail_cut).
+const GRID_HOLD_BOXES: Array = [[RailCut.WKD_BOX, 14.0]]
 
 
 ## How far past a ring's grown outline the drawn ground's cells go fine (a sub-cell touching it).
@@ -3438,10 +3497,10 @@ func _build_cut_floor(st) -> void:
 				run.append(pts[k])
 			elif run.size() > 0:
 				if run.size() >= 2:
-					_strip(st, run, RailCut.FLOOR_W * 2.0, Y_PATH, CUT_FLOOR, false)
+					_strip(st, run, float(t.get("fw", RailCut.FLOOR_W)) * 2.0, Y_PATH, CUT_FLOOR, false)
 				run = PackedVector2Array()
 		if run.size() >= 2:
-			_strip(st, run, RailCut.FLOOR_W * 2.0, Y_PATH, CUT_FLOOR, false)
+			_strip(st, run, float(t.get("fw", RailCut.FLOOR_W)) * 2.0, Y_PATH, CUT_FLOOR, false)
 	_exact_strip = false
 	_layer = keep
 
@@ -3449,7 +3508,6 @@ func _build_cut_floor(st) -> void:
 ## Street and footway segments near the cutting (16 m cells), for the walls' and fences' gaps.
 func _cut_street_cells() -> Dictionary:
 	var cells := {}
-	var box: Rect2 = _cut.box.grow(10.0)
 	for key in ["roads", "paths", "trams"]:
 		for r: Dictionary in data.get(key, []):
 			var poly := _pts(r["p"])
@@ -3457,7 +3515,7 @@ func _cut_street_cells() -> Dictionary:
 			for i in poly.size() - 1:
 				var a := poly[i]
 				var b := poly[i + 1]
-				if not box.has_point(a) and not box.has_point(b):
+				if not _cut.has(a, 10.0) and not _cut.has(b, 10.0):
 					continue
 				var lo := a.min(b) - Vector2.ONE * (w + 3.0)
 				var hi := a.max(b) + Vector2.ONE * (w + 3.0)
@@ -4030,7 +4088,7 @@ const RAIL_MOUTH_DEEP := 8.0
 
 func _build_rail_portals(st) -> void:
 	_uv2 = Vector2(0.5, -1.0)
-	for q: Vector2 in Trains.PORTALS:
+	for q: Vector2 in Trains.MOUTHS:
 		if _in_sector and not _sector_rect.has_point(q):
 			continue  # a sector holds every rail it touches whole: one sector owns each mouth
 		var ends := PackedVector2Array()
@@ -4317,7 +4375,7 @@ func _find_signal_spots(rails: Array, platforms: Array) -> Array:
 				var u := (float(t[2]) + SIGNAL_PAST) if e > 0.0 else (float(t[1]) - SIGNAL_PAST)
 				wanted.append([c + axis * u + side * float(t[0]), axis * e, int(t[3])])
 	# The tunnel mouths: each track's end there, walked back SIGNAL_MOUTH m.
-	for q: Vector2 in Trains.PORTALS:
+	for q: Vector2 in Trains.MOUTHS:
 		for r in rails:
 			var poly := _pts(r["p"])
 			if poly.size() < 2:
@@ -6596,7 +6654,7 @@ func _draped_tri(st, a: Vector3, b: Vector3, c: Vector3, col: Color, depth: int)
 func _drape_edge(a: Vector3, b: Vector3, c: Vector3) -> float:
 	if not _exact_strip or _dk >= 0 or _tn >= 0 or _layer == L_RAIL:
 		return 12.0
-	if not (_cut.box.has_point(Vector2(a.x, a.z)) or _cut.box.has_point(Vector2(b.x, b.z)) or _cut.box.has_point(Vector2(c.x, c.z))):
+	if not (_cut.has(Vector2(a.x, a.z)) or _cut.has(Vector2(b.x, b.z)) or _cut.has(Vector2(c.x, c.z))):
 		return 12.0
 	_fine_index()
 	if _fine_cells.is_empty():
@@ -6866,7 +6924,7 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 		# The railway's layers in the cutting: their corners never under the drawn ground
 		# (`_emit_draped`). Only there: the drawn ground's height costs the cut's own lookups, and
 		# map-wide it made the build (and check_drape) minutes slower for a few hundred m2.
-		_on_grid = _exact_strip and _dk < 0 and _tn < 0 and _cut.box.grow(hw).intersects(Rect2(a, Vector2.ZERO).expand(b))
+		_on_grid = _exact_strip and _dk < 0 and _tn < 0 and _cut.touches(Rect2(a, Vector2.ZERO).expand(b).grow(hw))
 		for k in pieces:
 			var p := a.lerp(b, float(k) / pieces)
 			var q := a.lerp(b, float(k + 1) / pieces)
@@ -7081,8 +7139,12 @@ func _fine_index() -> void:
 	# The same round each sunken place (2026-11-16): Plac Powstańców's ramp's sub-cells met a plain
 	# cell over its east road's lowering ground profile, 0.15 m apart along their shared edge.
 	var todo: Array[Vector2i] = []
-	var near_cut: Rect2 = _cut.box.grow(step)
+	# The cut's regions ride in near_sunk (rail_cut.gd `boxes`), not the box spanning them.
+	var near_cut := Rect2()
 	var near_sunk: Array[Rect2] = []
+	for b: Rect2 in _cut.boxes:
+		if b.has_area():
+			near_sunk.append(b.grow(step))
 	for sk: Dictionary in _sunk:
 		near_sunk.append((sk["box"] as Rect2).grow(step * 2.0))
 	for c: Vector2i in _fine_cells:
@@ -7182,7 +7244,7 @@ func _drawn_corner_raw(x: float, z: float) -> float:
 		t = minf(t, sunk_floor(x, z, true))
 	# The railway cutting's banks and shoulders may stand over the grid (its blurred slope).
 	# Not where an approach's fill holds the ground up (the grid's own drawing stays under it).
-	if _cut.box.has_point(Vector2(x, z)) and _cut.at(x, z, g).y > 1.5:
+	if _cut.has(Vector2(x, z)) and _cut.at(x, z, g).y > 1.5:
 		var held := _fill_height_base(x, z) > g + 0.05
 		if not held:
 			return t
@@ -11474,7 +11536,7 @@ func _osm_colour(value, fallback: Color) -> Color:
 ## A landmark keeps this spot clear of trees (landmarks.gd tree_free: Powiśle's saucer).
 func _tree_blocked(x: float, z: float) -> bool:
 	# Not on the railway cutting's floor or at its banks' feet (rail_cut.gd).
-	if _cut.box.has_point(Vector2(x, z)):
+	if _cut.has(Vector2(x, z)):
 		var c: Vector3 = _cut.at(x, z, _grid_height(x, z))
 		if c.y > 0.5 and c.y < 1.5 or (c.y > 1.5 and c.y < 2.5 and c.z < 2.0):
 			return true

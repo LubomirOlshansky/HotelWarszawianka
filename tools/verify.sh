@@ -219,7 +219,11 @@
 # `chairs-run` (full set only) plays one race in the whole game with the decent script, its
 # `chairs: race` line. `chairs-door` (PR 3a, full set only, ~3 min) on the prebuilt city: the car put on
 # the Spire's staff-door ring (--chairs=door:bot), the `chairs: probe` line, the pill, the lobby, a race
-# by the decent script, its `chairs: pay:` line, LIFT DOWN and the goodbye.
+# by the decent script, its `chairs: pay:` line, LIFT DOWN and the goodbye. PR 3b (full set only):
+# `chairs-night` plays an after-hours visit in the whole game (--chairs=lobby:bot:night: the lobby's AFTER
+# HOURS, five laps alone with the ghost recording, its `chairs: after hours:` line with the medal, the
+# goodbye); `chairs-invite` counts the office's pong game at the join and waits for the COTAM note's
+# `chairs: invite:` line (--chairs=invite).
 # Bokiem na Narodowym, the grey box (2026-11-27, critique-drift.md 4): `drift` runs
 # game/tools/check_drift.gd: the drift model (M), the one-thumb input (I), the score (S) and the bots on
 # Ósemka (B: Q_LINE from the follower bot, the fixed-pulse sweep, hold-only, bank-at-crossovers), no
@@ -460,6 +464,9 @@
 # Port Czerniakowski's footbridge (2026-11-08): `portbridge` runs tools/port_bridge.py --check (the
 # mouth's bridge by Majami Wawa is one flat railed deck joining the boulevard's paths, the finished
 # construction lot north-west of it has no site fences).
+# The car park south of Varso (F, 2026-12-03): `varsolot` runs tools/varso_lot.py --check (its lots
+# and the nose-in strips by the WKD slot are asphalt with their bays painted, the railway land round
+# them is not gravel; no map beyond centrum.json, CI too).
 # Thin towers (2026-11-07): `heights` runs tools/building_heights.py --check (no small building at
 # the old 14 m height guess: kiosks and lift housings stood up as thin towers).
 # Tram stops (2026-11-07): `tramstops` runs tools/tram_stops.py --check (the tram islands are 0.3 m
@@ -566,7 +573,7 @@ fi
 # Operation Unslop review (2026-11-05): the road loop ran the whole --quick (~100 steps, most start
 # the game) after every tweak. --roads keeps only the steps a road rule can break; steps not in
 # STEPS_ALL on this branch (e.g. `smooth` before the smooth-roads PR) are skipped.
-STEPS_ROADS=(map roads streets streetdetails streetpass design models overrides smooth fixes centralnyramp centralnataxis zamekramps photofronts objecttypes cyclehang portbridge objects tramstops drive stuckspots)
+STEPS_ROADS=(map roads streets streetdetails streetpass design models overrides smooth fixes centralnyramp centralnataxis zamekramps photofronts objecttypes cyclehang portbridge varsolot objects tramstops drive stuckspots)
 # Loop 3g-1: minutes of play in the police soak (P13; the full one is 10).
 SOAK_MINUTES=${NW_SOAK_MINUTES:-3}
 # Longest a single step may take, in seconds, before it is stopped (macOS has no `timeout`).
@@ -1277,6 +1284,15 @@ for s in $want; do
 				0) row PASS "portbridge" $secs "$(grep '^port_bridge: ' $logs/portbridge.log | tail -1)" ;;
 				*) row FAIL "portbridge" $secs "$(grep '^port_bridge: ' $logs/portbridge.log | tail -2 | head -1) ($logs/portbridge.log)" ;;
 			esac ;;
+		varsolot)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/varso_lot.py --check > $logs/varsolot.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "varsolot" $secs "$(grep '^varso_lot: ' $logs/varsolot.log | tail -1)" ;;
+				*) row FAIL "varsolot" $secs "$(grep '^varso_lot: ' $logs/varsolot.log | tail -1) ($logs/varsolot.log)" ;;
+			esac ;;
 		cyclehang)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/cycle_hang.py --check > $logs/cyclehang.log 2>&1
@@ -1684,6 +1700,9 @@ for s in $want; do
 		panelstates) check panelstates '^check_panel_states:' --script res://tools/check_panel_states.gd ;;
 		deckxray) check deckxray '^check_deck_xray:' --script res://tools/check_deck_xray.gd ;;
 		tunnelcut) check tunnelcut '^check_tunnel_cut:' --script res://tools/check_tunnel_cut.gd ;;
+		# F (2026-12-03, by Varso): the WKD's slot down in its cutting with walls and two mouths, the
+		# street and the car park round it at their height, the slot's OSM fences off its floor.
+		railcut) check railcut '^check_rail_cut:' --script res://tools/check_rail_cut.gd ;;
 		lanedrive) check lanedrive '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd ;;
 		lanedrive-grounded) check lanedrive-grounded '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd -- --handling=grounded ;;
 		stuckspots) check stuckspots '^check_stuck_spots:' --fixed-fps 60 --script res://tools/check_stuck_spots.gd ;;
@@ -2000,6 +2019,8 @@ for s in $want; do
 		tajny-run) game tajny-run 19000 '^tajny klient: beat done' --tajny --autopilot ;;
 		tapczan-run) game tapczan 12000 '^tapczan: out: won' --tapczan=pong --tapczan-log ;;
 		chairs-run) game chairs 9000 '^chairs: race ' --chairs=gp:bot --chairs-log ;;
+		chairs-night) game chairs-night 12000 '^chairs: after hours: ' --chairs=lobby:bot:night --chairs-log ;;
+		chairs-invite) game chairs-invite 3000 '^chairs: invite: ' --chairs=invite --chairs-log ;;
 		chairs-door) skip_prebuilt "run: chairs-door" || game chairs-door 12000 '^chairs: pay: ' --chairs=door:bot --chairs-log --prebuilt ;;
 		drift-run) game drift 4500 '^drift: run over' --drift=osemka:bot ;;
 		drift-quest) skip_prebuilt "run: drift-quest" || game drift-quest 30000 '^drift: quest over: won' --drift=quest:bot --prebuilt ;;
