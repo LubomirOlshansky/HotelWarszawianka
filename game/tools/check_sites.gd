@@ -48,6 +48,9 @@ const BUDGET := {
 		"zegar": 1650,
 		"sanepid": 1550,
 		"kai": 1375,
+		"kamienica_muranow": 2600,
+		"pasaz_muranow": 1250,
+		"plywalnia_foka": 570,
 		"pod_strzelcem": 2980,
 		"instytut_pileckiego": 1300,
 		"moxy_city": 2125,
@@ -226,6 +229,33 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("Nowolipie: the neighbouring outline %d would be replaced" % i)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b7134"):
 		problems.append("zaglebie_row: the replaced retail photo front is still a site")
+	# Row 84: there is no LoD2 run for the modern flats or the two retail rings.
+	# Foka claims both its OSM shell and the pool hall run beside the school.
+	var muranow_replacements := {
+		Vector2(-2940.02, -1042.98): "kamienica_muranow",
+		Vector2(-2252.08, -1115.43): "pasaz_muranow",
+		Vector2(-2215.47, -1044.88): "pasaz_muranow",
+		Vector2(-3015.66, -1092.18): "plywalnia_foka",
+		Vector2(-3022.10, -1089.65): "plywalnia_foka",
+	}
+	for at: Vector2 in muranow_replacements:
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) \
+				or _host_at(marks, at, {}).get("key") != muranow_replacements[at]:
+			problems.append("%s: its shell or LoD2 run is not replaced at %s" % [muranow_replacements[at], at])
+	var muranow_neighbours := {
+		Vector2(-2971.74, -1063.88): "Pawia 69",
+		Vector2(-2994.75, -1055.18): "Pawia 71",
+		Vector2(-2955.62, -1012.74): "Dzielna 74",
+		Vector2(-2267.63, -1094.51): "Nowolipki 19",
+		Vector2(-2218.78, -1025.84): "Nowolipie 16",
+		Vector2(-2157.00, -944.00): "retail south of Nowolipie",
+		Vector2(-2982.31, -1118.76): "the school and its east deck",
+	}
+	for at: Vector2 in muranow_neighbours:
+		if marks.replaces(at):
+			problems.append("row 84: %s would be dropped at %s" % [muranow_neighbours[at], at])
+	if _host_at(marks, Vector2(-1661.50, -1209.80), {}).get("key") != "kino_muranow":
+		problems.append("row 84: Kino Muranów lost its separate cinema site")
 	for s: Dictionary in marks.sites:
 		if s["key"] in ["muzeum", "metropolitan", "dosir", "szpital_praski", "atrium2", "mlt_west", "pereca",
 				"cyfryzacja", "radisson_coll", "atelier", "ethos", "nautilus", "architektura",
@@ -1371,6 +1401,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 				"pw_elektrotechniki", "pw_fizyki", "nowa_kreslarnia":
 			marks.build(rec, Rect2(), key)
 		"przezdziecki", "bibl_krasinskich", "bbn", "pth_higieniczne", "solec_residence", "gfk_polonia", "pod_gryfami", "indigo", "brzozowski":
+			marks.build(rec, Rect2(), key)
+		"kamienica_muranow", "pasaz_muranow", "plywalnia_foka":
 			marks.build(rec, Rect2(), key)
 		"krakowiacy":
 			marks._build_krakowiacy(s)

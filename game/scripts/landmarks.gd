@@ -207,6 +207,15 @@ const INFO := {
 	"kino_muranow": ["Kino Muranów",
 			"Kino studyjne z 1951 roku. Przed nim fontanna z puttami.",
 			"An arthouse cinema since 1951. A fountain with putti in front."],
+	"kamienica_muranow": ["Kamienica Muranów",
+			"Biały dom przy Dzielnej 72 z łukami i zielonymi tarasami.",
+			"A white house at Dzielna 72 with rounded corners and roof gardens."],
+	"pasaz_muranow": ["Pasaż Muranów",
+			"Galeria przy alei Jana Pawła II z witrynami pod wysuniętym piętrem.",
+			"A gallery on Jana Pawła II with shops under a projecting floor."],
+	"plywalnia_foka": ["Pływalnia Foka",
+			"Pływalnia przy Esperanto 5 z łukowym dachem i świetlikami.",
+			"A blue swimming hall at Esperanto 5 with a curved roof and skylights."],
 	"intraco": ["Intraco",
 			"Wieżowiec biurowy z 1975 roku przy Stawki 2, w ciemnozielonym szkle.",
 			"A 1975 office tower at Stawki 2, wrapped in dark teal mirror glass."],
@@ -2190,6 +2199,9 @@ func _find_sites() -> void:
 	_add_site("wcc", [_landmark("Warsaw Corporate Centre")])
 	_find_solec_ludna()
 	_find_gryfy_indigo_brzozowski()
+	_find_kamienica_muranow()
+	_find_pasaz_muranow()
+	_find_plywalnia_foka()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2874,6 +2886,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_inflancka_pools(s)
 			"kino_muranow":
 				_build_kino_muranow(s)
+			"kamienica_muranow":
+				_build_kamienica_muranow(s)
+			"pasaz_muranow":
+				_build_pasaz_muranow(s)
+			"plywalnia_foka":
+				_build_plywalnia_foka(s)
 			"intraco":
 				_build_intraco(s)
 			"intraco_prime":
