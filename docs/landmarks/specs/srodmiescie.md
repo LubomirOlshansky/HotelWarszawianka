@@ -1,55 +1,64 @@
-# Warszawa Śródmieście (site `srodmiescie`)
+# Warszawa Śródmieście (`srodmiescie`)
 
-Written 2026-11-01 for F's railway ask (docs/design/railway.md, S3b). No reference photos in the
-cloud; measured from the two OpenStreetMap outlines in `centrum.json` ("PKP Warszawa
-Śródmieście", two 7 m buildings of about 10 x 43 m at (-1152, 520) and (-1086, 495), between Aleje
-Jerozolimskie and Pankiewicza) and the facts on Wikipedia (the station is underground; above
-ground two rectangular buildings by Romanowicz and Szymaniak, "oversized shelters" for the stairs
-down to the platforms). The Mac photo check (`refs/srodmiescie/`) is open: the glazing, the
-fascia's height and material, the lettering.
+## Identity
 
-## 1. Identity
+Two 1963 stair pavilions on Aleje Jerozolimskie, framing the square below the Palace of Culture. Their pale stone, five deep bays, tall street-end glazing and long low grey roofs carry the station above ground.
 
-The cross-city line's underground station of 1963 by the Palace of Culture. Above ground there
-are only two long, low pavilions over the stairs: glass halls under a deep light fascia, the
-station's name on them.
+## Massing
 
-## 2. Massing
+3D check: refs/lussi/3dtiles/lussi_top.png 2026-12-03
 
-- Each pavilion: its OSM outline (simplified at 0.3 m), a dark plinth, glass walls to 4.4 m,
-  the fascia 0.7 m proud of the glass from 4.4 m to 6.9 m (the OSM height is 7 m).
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| West pavilion, (-1152, 520) | 42 × 9 m, 353 m², 7 m tag, LoD2 roof level 8 m | Straight low stone block, five inset bays, shallow coping | fixed: fit the mapped outline to a clean rectangle, lower the roof edge to 5.6 m |
+| East pavilion, (-1086, 495) | 42 × 9 m, 357 m², 7 m tag, LoD2 roof level 8 m | Same section and orientation as the west pavilion | fixed: same fitted treatment on its own outline |
+| Roof strips | No separate mapped part | Long, shallow raised strips with dark oblongs toward the ends | fixed: add a low grey rooflight strip and end sections to each roof |
+| Kiosk, (-1108, 525) | Separate 6 × 3 m retail outline, 4.3 m tag | Small street kiosk on the south edge of the square | not ours: the `lussi` site replaces it |
+| Plaza and stairs | Two mapped park patches and several narrow step lines | Two octagonal beds, compass disc, broad stair flights at the plaza edges | differs: retain the mapped ground profile and dress the beds and compass |
 
-## 3. Facade, base to top
+## Facade
 
-- Plinth: dark granite, 0.4 m over the ground.
-- Glass (M_PAVILION, lit at night) in 1.6 m bays with dark mullions.
-- Fascia: light stone panels, its soffit grey.
+Five tall recessed openings between wide pale piers on each long face. The central run uses `kit_rhythm` `[1, 1, 1, 1, 1]` with broad blind end panels. Dark metal mullions divide the glazing. A much taller glazed opening with stone cheeks faces the Aleje, with a transom and two mullions. Use one centred opening on each short end (`[1]`). A low grey plinth and a shallow coping shade establish the base and top.
 
-## 4. Roof
+## Roof
 
-Flat, the fascia's top, a little darker than its sides.
+The flat grey deck and its narrow raised strip follow `refs/lussi/3dtiles/lussi_top.png`. Keep the strip low, with darker short rooflight sections near the ends. The parapet reads as a thin edge around each pavilion.
 
-## 5. Colour and material
+## Colour and material
 
-Stone #dcd8cd, plinth #4a4b4d, glass #4f6a78, dark #2a2c2f, neon cool blue. Everything in the
-city's one building surface (M_STONE, M_PAVILION) plus one neon word (ŚRÓDMIEŚCIE in
-`neon_signs.gd` LANDMARK_WORDS): no new draw calls beyond the sign's.
+Pale stone wall (`PAL_PALE_CONCRETE`), grey coping and plinth (`PAL_GREY_GRANITE`), and iron frames (`PAL_IRON`). Use smoke glass in the long bays and muted cool glass at the street ends. The roof uses `PAL_ROOF_GREY` and `PAL_ROOF_DARK`, all in the shared mesh.
 
-## 6. Ground and night
+## Ground
 
-The square, the streets and the underground station are the map's own. At night the halls glow
-and ŚRÓDMIEŚCIE burns blue on each fascia's long side that the game's camera sees. Car collision
-round both halls.
+Two 12 m octagonal red and yellow beds over the mapped grass patches and a small brass-on-grey compass disc north of them. The sampled terrain rises roughly 0.1–0.25 m toward the street where the real flight descends. Keep the game's ground and add no wide flights. The two pavilion footprints carry the site’s only car collision.
 
-## 7. Detail level and budget
+## Night and hours
 
-L2, budget 580 triangles (in `check_mesh_quality.gd`; built 476).
+Night check: no night photo (modern above-ground night view unavailable), family default
 
-## 8. Parts table
+Family: neon and letters, screens and shop glass
+
+Profile: public_dark
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| letters | above the Aleje glazing at each pavilion | cool blue | all night | landmark neon ŚRÓDMIEŚCIE |
+| lobby | lower panes of the Aleje end glazing | cool station light | all night | `kit_crown_band` |
+
+By day and in rain: Low south-west sun catches the cheeks and coping. Wet paving picks up the blue lettering and the softer end glazing.
+
+## Detail level and budget
+
+L2, budget 780 triangles. `facade_budget.py` plans 703 triangles including the wall sections, flat plaza decoration and roof. Review the day, dusk, night and dead-of-night closeups and the turntable top.
+
+## Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| plinth | prism | each outline, 0.4 m | both pavilions | dark granite | the base |
-| halls | glass prism + mullions | each outline, 4.4 m | (-1152, 520), (-1086, 495) | M_PAVILION | the stair halls |
-| fascia | prism | outline + 0.7 m, 4.4-6.9 m | over each hall | light stone | the deep band |
-| neon | sign | ŚRÓDMIEŚCIE | each fascia, camera side | blue neon | the station's name |
+| shells | fitted rectangular prisms | about 42 × 9 × 5.6 m each | mapped pavilion footprints | M_STONE | long low blocks |
+| bays | kit_wall, kit_lesenes and kit_panes | five tall openings per long face | between the blind end panels | PAL_PALE_CONCRETE, PAL_IRON | inset glazing |
+| portals | kit_panes, kit_lesenes and kit_crown_band | about 3.5 × 4.2 m | short ends | PAL_IRON, M_PAVILION at Aleje | tall glazed stair entrances |
+| rooflight | shallow strip with dark sections | about 31 × 1.6 × 0.4 m per roof | on the flat grey decks | PAL_ROOF_GREY, PAL_ROOF_DARK | roof silhouette |
+| beds | octagonal ground fans | about 12 m across | between the pavilions | M_STONE, muted red and yellow | planted plaza |
+| compass | round ground fan with inlaid points | about 10 m across | north of the beds | M_STONE, grey and gold | compass paving |
+| letters | neon word | about 4.6 m wide | over both Aleje entrances | cool blue sign batch | station name |

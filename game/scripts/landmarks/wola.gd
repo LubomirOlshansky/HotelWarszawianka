@@ -7441,3 +7441,1004 @@ func _pilecki_sienna(a: Vector2, b: Vector2) -> void:
 	kit_lobby(entry - 1.59, entry + 1.59, 2.98, Color("#b5a88b"))
 	kit_canopy(entry, _g + 4.08, 1.94, 0.88, PILECKI_TRIM, PILECKI_WALL)
 	_kquad(entry - 0.62, entry + 0.62, _g + 4.47, _g + 4.68, 0.045, PILECKI_TRIM)
+
+
+# --- Moxy Warsaw City and ibis Styles Warszawa City (docs/landmarks/specs/) -----------------
+
+const MOXY_CITY_WALL := Color("#4b5055")
+const MOXY_CITY_ROOF := Color("#42464c")
+const MOXY_CITY_COPPER := Color("#bf7654")
+const MOXY_CITY_FRAME := Color("#242a31")
+const MOXY_CITY_GLASS := Color("#5e7986")
+const MOXY_CITY_CORNER_GLASS := Color("#708b96")
+const MOXY_CITY_SIGN := Color("#fa5bb6")
+const MOXY_CITY_TOWAROWA := [2.15, 1, 1, 1, 0.95, 1, 1, 1, 1, 1, 1, 1,
+	1, 1, 1, 1, 1, 1, 1, 1, 1, 0.9]
+const IBIS_CITY_WALL := Color("#3b4653")
+const IBIS_CITY_PARTY_WALL := Color("#aaa9a2")
+const IBIS_CITY_ROOF := Color("#525963")
+const IBIS_CITY_TERRACE := Color("#777a7d")
+const IBIS_CITY_GLASS := Color("#64818a")
+const IBIS_CITY_FRAME := Color("#222b34")
+const IBIS_CITY_LIME := Color("#70833c")
+const IBIS_CITY_SIGN := Color("#fff3dc")
+const IBIS_CITY_WALICOW := [0.8, 2, 2, 2, 2, 2, 2, 2, 2, -1.5]
+const IBIS_CITY_GRZYBOWSKA := [0.7, 2, 2, 2, 2, 2, 2, -1.2]
+
+
+## Both maps carry the named outlines. The old office and warehouses behind Moxy
+## and the apartments adjoining ibis have their centres outside the hotel zones.
+func _find_wola_city_hotels() -> void:
+	_add_site("moxy_city", [_landmark("Moxy Warsaw City")])
+	_add_site("ibis_styles_city", [_landmark("Ibis Styles Warszawa City")])
+
+
+func _build_moxy_city(site: Dictionary) -> void:
+	var body: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(body)
+	_mode = M_STONE
+	# Recess the ground floor along Towarowa and keep the service-side steps.
+	var base := body.duplicate()
+	var street_corner := Vector2(-2869.7, -73.4)
+	var inward := Vector2(0.9474, -0.3200)
+	for i in base.size():
+		if absf((base[i] - street_corner).dot(inward)) < 0.15:
+			base[i] += inward * 0.55
+	var lobby_top := _g + 4.3
+	var deck := _g + 26.9
+	_prism(base, _g - 0.8, lobby_top, MOXY_CITY_WALL.darkened(0.22), Color.TRANSPARENT)
+	_prism(body, lobby_top, deck, MOXY_CITY_WALL, MOXY_CITY_ROOF)
+	_soffit(body, lobby_top, MOXY_CITY_WALL.darkened(0.22))
+	_parapet(body, deck, 0.5, MOXY_CITY_WALL)
+	_collide(base)
+	_moxy_city_fronts(body, base)
+
+
+func _moxy_city_fronts(body: PackedVector2Array, base: PackedVector2Array) -> void:
+	var rows: Array[float] = []
+	for row in 7:
+		rows.append(_g + 5.03 + 3.12 * row)
+
+	var width := kit_front(body[0], body[18])
+	# The mapped break in the otherwise straight Towarowa wall is 5 cm proud.
+	kit_face(0.07)
+	kit_night("hotel_grid", 27.4)
+	var bays := kit_rhythm(0.25, width - 0.45, MOXY_CITY_TOWAROWA)
+	kit_casements(bays.slice(1), rows, 1.72, 0.81, MOXY_CITY_FRAME, MOXY_CITY_GLASS, Bars.NONE, false)
+	var corner_pier := (bays[0] + bays[1]) * 0.5 + 0.34
+	for y: float in rows:
+		kit_ribbon(0.18, corner_pier - 0.36, y - 0.2, 1.95, 1.15, MOXY_CITY_FRAME, MOXY_CITY_CORNER_GLASS)
+	for i in range(0, bays.size() - 1, 2):
+		var pier := corner_pier if i == 0 else (bays[i] + bays[i + 1]) * 0.5
+		kit_lesenes(pier, pier, _g + 4.4, _g + 26.64, 1, MOXY_CITY_COPPER, 0.46)
+	_moxy_city_belts(width, 27.0)
+
+	width = kit_front_out(body[0], body[1], _out(body, body[0], body[1]))
+	kit_night("hotel_grid", 27.4)
+	# The kit frame reads east to west here, with the wrap at its far end.
+	bays = kit_rhythm(0.45, width - 0.12, [0.65, -1.15, 0.65, -1.15, 2.4])
+	kit_casements(bays.slice(0, 2), rows, 1.66, 0.44, MOXY_CITY_FRAME, MOXY_CITY_GLASS, Bars.NONE, false)
+	for y: float in rows:
+		kit_ribbon(width - 6.0, width - 0.16, y - 0.2, 1.95, 1.2, MOXY_CITY_FRAME, MOXY_CITY_CORNER_GLASS)
+	for pier: float in [(bays[0] + bays[1]) * 0.5, width - 6.42]:
+		kit_lesenes(pier, pier, _g + 4.4, _g + 26.64, 1, MOXY_CITY_COPPER, 0.42)
+	_moxy_city_belts(width, 0.14)
+	_wola_hotel_sign("MOKSI", width - 3.9, _g + 25.48, 0.15, MOXY_CITY_SIGN)
+	width = kit_front_out(base[0], base[1], _out(base, base[0], base[1]))
+	_wola_hotel_lobby(width - 8.0, width - 0.43, 4, 3.44)
+	kit_shade(width - 8.0, width - 0.43, _g + 4.14, 0.32, MOXY_CITY_WALL)
+
+	width = kit_front_out(body[17], body[18], _out(body, body[17], body[18]))
+	kit_night("hotel_grid", 27.4)
+	bays = kit_rhythm(0.6, width - 0.55, [-3.5, 0.75, -0.85])
+	kit_casements(bays, rows.slice(0, 6), 1.55, 0.44, MOXY_CITY_FRAME, MOXY_CITY_GLASS, Bars.NONE, false)
+	_kquad(0.12, width - 0.12, _g + 4.45, _g + 4.82, 0.04, MOXY_CITY_COPPER)
+	_kquad(0.12, width - 0.12, _g + 26.75, _g + 27.22, 0.04, MOXY_CITY_COPPER)
+	_wola_hotel_sign("MOKSI", width * 0.5, _g + 25.34, 0.175, MOXY_CITY_SIGN)
+
+	for edge: int in [2, 4, 6, 8, 10, 12, 14, 16]:
+		var a := body[edge]
+		var b := body[edge + 1]
+		width = kit_front_out(a, b, _out(body, a, b))
+		kit_night("hotel_grid", 27.4)
+		kit_panes(_spread(0.25, width - 0.25, maxi(1, floori(width / 2.7))),
+				rows, 1.36, 1.58, MOXY_CITY_GLASS.darkened(0.16))
+
+	width = kit_front(base[0], base[18])
+	kit_face(0.06)
+	_wola_hotel_lobby(0.55, 22.3, 8, 3.49)
+	kit_night("retail_podium")
+	var shops := kit_rhythm(23.6, width - 2.1, [2, 1, 2, 2, -1, 2, 1])
+	for i in shops.size():
+		var half := 1.55 if i in [1, 5] else 3.25
+		kit_shopfront(shops[i], _g + 0.15, _g + 3.02, half, MOXY_CITY_FRAME,
+				MOXY_CITY_GLASS.darkened(0.13), MOXY_CITY_FRAME)
+	kit_shade(0.3, width - 0.3, _g + 4.19, 0.36, MOXY_CITY_WALL)
+	kit_face(0.73)  # The letter faces sit outboard of the recessed doors.
+	_wola_hotel_sign("MOKSI", 18.2, _g + 3.72, 0.16, MOXY_CITY_SIGN)
+
+
+## Copper cladding bands, with the upper one turning the roof edge.
+func _moxy_city_belts(width: float, base_start: float) -> void:
+	_kquad(base_start, width - 0.08, _g + 4.36, _g + 4.70, _face + 0.06, MOXY_CITY_COPPER)
+	for y: float in [10.76, 17.0, 23.24]:
+		_kquad(0.07, width - 0.07, _g + y - 0.56, _g + y, _face + 0.06, MOXY_CITY_COPPER)
+	_kquad(0.07, width - 0.07, _g + 26.62, _g + 27.31, _face + 0.06, MOXY_CITY_COPPER)
+
+
+func _build_ibis_styles_city(site: Dictionary) -> void:
+	var base: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(base)
+	_mode = M_STONE
+	kit_front(Vector2(-2181.7, -75.7), Vector2(-2170.6, -36.7))
+	var podium := _lpoly([[-3.2, -5.8], [-3.2, -27.52], [39.6, -27.72],
+		[40.55, 0.0], [6.0, 0.0], [6.0, -5.8]])
+	var shoulder := _lpoly([[-3.2, -5.8], [-3.2, -27.52], [32.7, -27.69],
+		[32.7, -20.8], [40.32, -20.8], [40.55, 0.0], [6.0, 0.0], [6.0, -5.8]])
+	var shaft := _lpoly([[-3.2, -5.8], [-3.2, -27.52], [32.7, -27.69], [32.7, -5.8]])
+	_ibis_city_tier(base, -0.8, 4.3)
+	_ibis_city_tier(podium, 4.3, 13.2)
+	_ibis_city_tier(shoulder, 13.2, 22.6)
+	_prism(shaft, _g + 22.6, _g + 42.6, IBIS_CITY_WALL, IBIS_CITY_ROOF)
+	# The Grzybowska end projects over the short entrance notch.
+	var overhang := _lpoly([[-3.2, -5.8], [-3.2, -9.55], [0.0, -9.24], [0.0, -5.8]])
+	_soffit(overhang, _g + 4.3, IBIS_CITY_WALL.darkened(0.15))
+	_collide(base)
+
+	var deck := _g + 42.6
+	var rim := _ring_out(shaft, -0.30)
+	_ring_slab(rim, deck, deck + 0.45, 0.30, IBIS_CITY_WALL)
+	_parapet(rim, deck, 0.45, IBIS_CITY_WALL)
+	var screen := _lrect(Rect2(0.35, -24.35, 29.0, 14.3))
+	_ring_slab(screen, deck, deck + 3.2, 0.35, IBIS_CITY_WALL)
+	_parapet(screen, deck, 3.2, IBIS_CITY_WALL)
+	var metal := Color("#92999d")
+	_lbox(37.8, -10.8, 1.25, 3.35, _g + 22.6, _g + 24.2, metal)
+	_lbox(38.1, -16.0, 1.00, 1.20, _g + 22.6, _g + 23.6, metal)
+	for u: float in [3.5, 12.8]:
+		var duct := _lpoly([[u, -11.9], [u + 2.4, -11.9], [u + 2.4, -16.2],
+			[u + 5.1, -16.2], [u + 5.1, -18.1], [u, -18.1]])
+		_prism(duct, deck, deck + 1.4, metal, metal.lightened(0.12))
+	var south_duct := _lpoly([[24.7, -12.1], [28.5, -12.1], [28.5, -23.3],
+		[23.9, -23.3], [23.9, -21.2], [26.6, -21.2], [26.6, -14.1], [24.7, -14.1]])
+	_prism(south_duct, deck, deck + 1.55, metal, metal.lightened(0.12))
+	for u: float in [9.2, 19.0]:
+		_lbox(u, -21.7, 3.35, 1.25, deck, deck + 1.05, metal, M_STONE, IBIS_CITY_WALL)
+	_ibis_city_fronts(base, podium, shoulder, shaft)
+
+
+func _ibis_city_fronts(base: PackedVector2Array, podium: PackedVector2Array,
+		shoulder: PackedVector2Array, shaft: PackedVector2Array) -> void:
+	var width := kit_front(shaft[2], shaft[1])
+	_ibis_city_street_glass(width, IBIS_CITY_WALICOW)
+	width = kit_front(shaft[1], shaft[0])
+	_ibis_city_street_glass(width, IBIS_CITY_GRZYBOWSKA)
+
+	width = kit_front(shaft[0], shaft[3])
+	kit_night("hotel_grid", 42.6)
+	kit_curtain(1.1, width - 1.1, _g + 22.67, _g + 41.85, 4.8, 3.18,
+			IBIS_CITY_GLASS.darkened(0.08), IBIS_CITY_WALL, IBIS_CITY_FRAME)
+	width = kit_front(shaft[3], shaft[2])
+	kit_night("hotel_grid", 42.6)
+	var upper: Array[float] = []
+	for row in 6:
+		upper.append(_g + 23.62 + 3.15 * row)
+	kit_panes(_spread(1.1, width - 1.1, 5), upper, 3.63, 2.14, IBIS_CITY_GLASS.darkened(0.12))
+
+	width = kit_front(shoulder[6], shoulder[5])
+	kit_night("hotel_grid", 22.6)
+	var lower := [_g + 5.25, _g + 8.28, _g + 11.26, _g + 14.25, _g + 17.24, _g + 20.2]
+	kit_panes(_spread(1.1, width - 1.1, 6), lower, 4.4, 2.02, IBIS_CITY_GLASS.darkened(0.21))
+	width = kit_front(shoulder[7], shoulder[6])
+	kit_night("hotel_grid", 22.6)
+	kit_panes(kit_rhythm(0.6, width - 0.6, [1, 1]), lower, 1.78, 1.98, IBIS_CITY_GLASS.darkened(0.18))
+	width = kit_front(shoulder[4], shoulder[3])
+	kit_night("hotel_grid", 22.6)
+	for y: float in lower.slice(3):
+		kit_ribbon(0.5, width - 0.62, y, 1.9, 2.28, IBIS_CITY_FRAME, IBIS_CITY_GLASS.darkened(0.14))
+	width = kit_front(podium[2], shaft[2])
+	kit_night("office_rows", 13.2)
+	for y: float in lower.slice(0, 3):
+		kit_ribbon(0.6, width - 0.39, y, 1.87, 2.58, IBIS_CITY_FRAME, IBIS_CITY_GLASS.darkened(0.16))
+
+	width = kit_front(base[6], base[5])
+	kit_night("retail_podium")
+	var shops := kit_rhythm(1.0, width - 2.0, [1, -1.5, 1, 2, 2, 1, -1.4])
+	for i in shops.size():
+		var half := 2.88 if i in [2, 3] else 1.47
+		kit_shopfront(shops[i], _g + 0.14, _g + 2.99, half, IBIS_CITY_FRAME,
+				IBIS_CITY_GLASS.darkened(0.14), IBIS_CITY_FRAME)
+	kit_face(0.12)
+	kit_shade(0.31, width - 0.32, _g + 4.44, 0.27, IBIS_CITY_WALL)
+	kit_face(0.0)
+	_wola_hotel_sign("43", width - 2.05, _g + 3.28, 0.115, IBIS_CITY_SIGN)
+
+	width = kit_front(base[5], base[4])
+	_wola_hotel_lobby(0.44, width - 0.45, 6, 3.10)
+	kit_face(0.12)
+	kit_shade(0.32, width - 0.35, _g + 4.44, 0.27, IBIS_CITY_WALL)
+	kit_face(0.0)
+	_kquad(0.78, 4.5, _g + 3.24, _g + 4.14, 0.08, IBIS_CITY_LIME)
+	_wola_hotel_sign("IBIK", 2.64, _g + 3.34, 0.105, IBIS_CITY_SIGN)
+
+
+## Each broad glass group holds two vision cells. The offset narrow wrap
+## and blind corner keep their own widths along each street.
+func _ibis_city_street_glass(width: float, rhythm: Array) -> void:
+	var total := 0.0
+	for span: float in rhythm:
+		total += absf(span)
+	var unit := (width - 0.62) / total
+	var centres := kit_rhythm(0.31, width - 0.31, rhythm)
+	kit_face(0.04)
+	kit_night("hotel_grid", 42.6)
+	for i in centres.size():
+		var cells := 1 if i == 0 else 2
+		var half := float(rhythm[i]) * unit * 0.5 - 0.045
+		kit_curtain(centres[i] - half, centres[i] + half, _g + 4.33, _g + 42.18,
+				2.0 * half / cells, 3.155, IBIS_CITY_GLASS, IBIS_CITY_WALL, IBIS_CITY_FRAME.lightened(0.06))
+
+
+func _wola_hotel_lobby(u0: float, u1: float, bays: int, height: float) -> void:
+	var span := (u1 - u0) / bays
+	for u: float in _spread(u0, u1, bays):
+		kit_lobby(u - span * 0.5 + 0.085, u + span * 0.5 - 0.085, height, Color("#8f8070"))
+
+
+## Shared font shapes, drawn as contiguous lit strokes in the building mesh.
+func _wola_hotel_sign(word: String, centre: float, baseline: float, size: float, colour: Color) -> void:
+	var width := -1
+	for letter in word:
+		width += _pow_glyph_w(letter) + 1
+	var left := centre - width * size * 0.5
+	for letter in word:
+		var pixels := {}
+		for pixel: Vector2i in _pow_glyph(letter):
+			pixels[pixel] = true
+		for pixel: Vector2i in pixels:
+			if pixels.has(pixel - Vector2i(1, 0)):
+				continue
+			var end := pixel.x + 1
+			while pixels.has(Vector2i(end, pixel.y)):
+				end += 1
+			var y := baseline + (PixelFont.BODY + 6 - pixel.y) * size
+			kit_crown_band(y, y + size, colour, left + pixel.x * size, left + end * size, true)
+		left += (_pow_glyph_w(letter) + 1) * size
+
+
+## The exposed south party wall ends in concrete along the podium and shoulder.
+func _ibis_city_tier(ring: PackedVector2Array, foot: float, top: float) -> void:
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var south_wall := minf(_local(a).x, _local(b).x) > 39.4
+		var wall := IBIS_CITY_PARTY_WALL if south_wall else IBIS_CITY_WALL
+		_wall(a, b, _g + foot, _g + top, _out(ring, a, b), wall)
+	_cap(ring, _g + top, IBIS_CITY_TERRACE)
+
+
+# --- Kamienica Wolfa Krongolda (docs/landmarks/specs/krongold.md) -----------------------------
+
+const KRONGOLD_FRONT := Vector2(-2008.7, 543.6)
+const KRONGOLD_END := Vector2(-1982.8, 535.1)
+const KRONGOLD_WALL := Color("#c6bdae")
+const KRONGOLD_NEW_WALL := Color("#d1cfc8")
+const KRONGOLD_BASE := Color("#84796c")
+const KRONGOLD_FRAME := Color("#f3f1ea")
+const KRONGOLD_ROOF := Color("#585b60")
+const KRONGOLD_DECK := Color("#76777a")
+
+
+func _find_wola_tenements_and_home() -> void:
+	var boduen := _landmark("Dom Księdza Boduena")
+	if boduen.size() >= 3:
+		# The LoD2 run centres in the garden, outside the C-shaped outline.
+		_add_site("boduen", [boduen, _square(Vector2(-2111.02, 1094.18), 0.6)])
+	var rostkowski := _landmark("Kamienica Stanisława Rostkowskiego")
+	if rostkowski.size() >= 3:
+		_add_site("rostkowski", [rostkowski])
+		sites[-1]["replaces_photo_front"] = "b12783"
+	_add_site("krongold", [_landmark("Kamienica Wolfa Krongolda")])
+
+
+func _build_krongold(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(KRONGOLD_FRONT, KRONGOLD_END)
+	# The pitched ranges and modern end share a boundary. The centre remains a recessed court.
+	var north := _lpoly([[-8.0, 8.1], [-1.8, 1.1], [0.0, 0.0], [21.0, 0.0], [21.0, 13.0], [3.2, 13.0]])
+	var west := _lpoly([[-9.0, 10.7], [-8.0, 8.1], [3.2, 13.0], [4.2, 34.0], [-7.6, 42.7]])
+	var rear := _lpoly([[-7.6, 42.7], [4.2, 34.0], [21.2, 34.0], [21.2, 41.7]])
+	var modern := _lpoly([[21.0, 0.0], [27.26, 0.0], [27.64, 41.49], [21.2, 41.7]])
+	var court := _lpoly([[3.2, 13.0], [21.04, 13.0], [21.2, 34.0], [4.2, 34.0]])
+	var eave := _g + 21.0
+	_prism(north, _g - 0.8, eave, KRONGOLD_WALL, Color.TRANSPARENT)
+	_prism(west, _g - 0.8, eave, KRONGOLD_WALL, Color.TRANSPARENT)
+	_prism(rear, _g - 0.8, eave, KRONGOLD_WALL, Color.TRANSPARENT)
+	_prism(modern, _g - 0.8, _g + 22.0, KRONGOLD_NEW_WALL, KRONGOLD_DECK)
+	_cap(court, _g + 14.0, Color("#66717a"))
+	_frustum(north, eave, _lpoly([[0.0, 7.25], [0.8, 6.35], [1.9, 6.0], [19.8, 6.0],
+			[19.8, 7.0], [3.45, 7.0]]), _g + 26.0, KRONGOLD_ROOF, KRONGOLD_ROOF)
+	_frustum(west, eave, _lpoly([[-3.9, 12.0], [-3.6, 11.22], [-2.6, 13.4],
+			[-1.0, 33.9], [-1.7, 38.1]]), _g + 25.6, KRONGOLD_ROOF, KRONGOLD_ROOF)
+	_frustum(rear, eave, _lpoly([[2.0, 39.4], [5.0, 38.1], [18.7, 37.9], [18.7, 38.9]]),
+			_g + 23.8, KRONGOLD_ROOF.darkened(0.07), KRONGOLD_ROOF)
+	_lbox(24.25, 22.0, 2.15, 15.1, _g + 22.0, _g + 25.4, KRONGOLD_NEW_WALL, M_STONE, KRONGOLD_DECK)
+	_lbox(24.2, 31.5, 0.95, 1.65, _g + 25.4, _g + 26.8, KRONGOLD_NEW_WALL, M_STONE, KRONGOLD_DECK)
+	# At the chamfer, the attic is a solid part of the skyline.
+	var crest := _lpoly([[-7.45, 7.6], [-1.75, 1.5], [-0.9, 2.25], [-6.6, 8.35]])
+	var crest_top := _lpoly([[-5.7, 5.8], [-3.45, 3.4], [-2.65, 4.1], [-4.9, 6.5]])
+	_prism(crest, eave, _g + 23.8, KRONGOLD_WALL, KRONGOLD_WALL)
+	_prism(crest_top, _g + 23.8, _g + 27.0, KRONGOLD_WALL, KRONGOLD_WALL)
+	_collide(outline)
+	# Ranges are still in the massing frame until the chimney stacks are placed.
+	for u: float in [2.8, 5.3, 8.5, 11.4, 14.2, 17.1]:
+		kit_chimney(u, 6.53, _g + 25.82, 0.81, KRONGOLD_WALL.darkened(0.18), 0.60)
+	_krongold_street(north, 2, [1, 1, 1, 1.25, 1, 1, 1.2, 1, 1, 1], [1, 5, 8], -1, false)
+	_krongold_street(north, 0, [1, 1.25, 1], [1], -1, true)
+	_krongold_street(west, 4, [1, 1, 1.2, 1, 1, 1.25, 1, 1, 1], [1, 4, 7], 5, true)
+	_krongold_returns(court, modern, rear)
+
+## Restored tenement openings, with the stone wash restricted to Żelazna and the chamfer.
+func _krongold_street(ring: PackedVector2Array, edge: int, rhythm: Array, balconies: Array,
+		entrance: int, wash: bool) -> void:
+	var a := ring[edge]
+	var b := ring[(edge + 1) % ring.size()]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	var g := _g
+	var bays := kit_rhythm(0.21, width - 0.21, rhythm)
+	var half := minf(0.61, width / rhythm.size() * 0.235)
+	var trim := Color("#a49682")
+	var rail := Color("#4a4640")
+	var glass := Color("#637580")
+	if entrance >= 0:
+		var door: float = bays[entrance]
+		kit_ledge(0.16, door - half - 0.32, g + 0.10, 0.26, KRONGOLD_BASE, 0.11)
+		kit_ledge(door + half + 0.32, width - 0.16, g + 0.10, 0.26, KRONGOLD_BASE, 0.11)
+	else:
+		kit_ledge(0.16, width - 0.16, g + 0.10, 0.26, KRONGOLD_BASE, 0.11)
+	kit_ledge(0.14, width - 0.14, g + 4.18, 0.19, trim, 0.18)
+	if wash:
+		kit_flood(FLOOD_CREAM)
+	kit_ledge(0.14, width - 0.14, g + 20.54, 0.33, trim, 0.22)
+	_flood = false
+	kit_shade(0.15, width - 0.15, g + 20.52, 0.19, KRONGOLD_WALL)
+	for i in bays.size():
+		var u := bays[i]
+		var lit_bay := wash and (i % 2 == 0 or bays.size() < 4)
+		kit_night("industrial", 4.0)
+		kit_flat(0.0)
+		if i == entrance:
+			kit_gateway(u, g + 0.10, 2.84, half + 0.06, trim)
+			kit_lobby(u + half * 0.15, u + half * 0.74, 2.47, Color("#a38663"))
+		else:
+			kit_tenement_window(u, g + 0.57, 2.23, half + 0.05, KRONGOLD_FRAME, trim,
+					Head.ARCH, glass, Bars.MULLION)
+		kit_night("flats_warm", 21.0)
+		kit_flat(6.0)
+		kit_casement(u, g + 4.97, 1.98, half, KRONGOLD_FRAME, glass, Bars.MULLION)
+		if lit_bay:
+			kit_flood(FLOOD_CREAM)
+			for side: float in [-1.0, 1.0]:
+				var pier := u + side * (half + 0.37)
+				kit_lesenes(pier - 0.07, pier + 0.07, g + 8.19, g + 13.71, 1, trim, 0.14)
+		kit_tenement_window(u, g + 8.28, 2.08, half, KRONGOLD_FRAME, trim,
+				Head.GABLE if i in balconies else Head.LINTEL, glass, Bars.TEE)
+		_flood = false
+		kit_casement(u, g + 11.62, 2.07, half, KRONGOLD_FRAME, glass, Bars.MULLION, true, trim)
+		kit_casements([u], [g + 14.96, g + 18.18], 1.69, half, KRONGOLD_FRAME, glass,
+				Bars.MULLION, false)
+		if i in balconies:
+			for y: float in [g + 8.10, g + 11.42, g + 14.78]:
+				kit_balcony_run(u - half - 0.17, u + half + 0.17, y, Rail.SCREEN,
+						rail, trim, 0.61, KRONGOLD_WALL)
+		if lit_bay:
+			for y: float in [g + 4.06, g + 20.38]:
+				kit_edge_line(Vector2(u - 0.17, y), Vector2(u + 0.17, y), Color("#b59b70"), 0.065)
+	_flood = false
+
+
+## Gallery glazing above the court cover and the contemporary end's broader windows.
+func _krongold_returns(court: PackedVector2Array, modern: PackedVector2Array,
+		rear: PackedVector2Array) -> void:
+	var glass := Color("#637580")
+	for i in court.size():
+		var a := court[i]
+		var b := court[(i + 1) % court.size()]
+		var width := kit_front_out(a, b, -_out(court, a, b))
+		kit_night("flats_warm", 21.0)
+		kit_flat(6.0)
+		kit_panes(_spread(0.55, width - 0.55, 6), [_g + 15.18, _g + 18.36], 0.97, 1.65, glass)
+	var width := kit_front_out(rear[2], rear[3], _out(rear, rear[2], rear[3]))
+	kit_night("flats_warm", 21.0)
+	kit_flat(6.0)
+	kit_panes(_spread(0.45, width - 0.45, 7), [_g + 5.0, _g + 8.25, _g + 11.62,
+			_g + 14.9, _g + 18.16], 1.0, 1.69, glass)
+	for edge: int in [0, 1]:
+		var a := modern[edge]
+		var b := modern[edge + 1]
+		width = kit_front_out(a, b, _out(modern, a, b))
+		kit_night("flats_warm", 22.0)
+		kit_flat(6.0)
+		var rhythm := [-1.2, 1, -0.38] if edge == 0 else [-0.65, 1, 1.25, 1.25, 1.4, -0.55]
+		var bays := kit_rhythm(0.24, width - 0.24, rhythm)
+		kit_casements(bays, [_g + 4.85, _g + 8.17, _g + 11.49, _g + 14.81, _g + 18.14],
+				1.95, 0.53 if edge == 0 else 1.05, KRONGOLD_FRAME, glass, Bars.MULLION, false)
+		kit_shade(0.15, width - 0.15, _g + 21.78, 0.16, KRONGOLD_NEW_WALL)
+
+
+# --- Dom Księdza Boduena (docs/landmarks/specs/boduen.md) -------------------------------------
+
+const BODUEN_WALL := Color("#d7d1ad")
+const BODUEN_BRICK := Color("#a25540")
+const BODUEN_FRAME := Color("#f3f1e9")
+const BODUEN_ROOF := Color("#585c61")
+
+
+func _build_boduen(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	# Keep the boundary with the neighbouring teaching range at the south arm's east end.
+	var spine := _pts([-2135.0, 1071.2, -2122.3, 1079.4, -2118.8, 1082.2, -2116.7, 1094.5,
+			-2114.1, 1101.1, -2114.1, 1113.4, -2118.2, 1117.1, -2127.0, 1128.0,
+			-2132.0, 1124.1, -2134.8, 1104.3, -2137.0, 1102.4, -2137.9, 1096.4,
+			-2134.9, 1096.2, -2138.9, 1074.7])
+	var south := _pts([-2127.0, 1128.0, -2118.2, 1117.1, -2109.5, 1117.9, -2109.0, 1111.5,
+			-2082.9, 1113.6, -2084.3, 1131.4])
+	var north := _pts([-2135.0, 1071.2, -2094.7, 1057.1, -2092.0, 1064.3, -2090.1, 1063.6,
+			-2087.9, 1070.3, -2088.4, 1073.9, -2106.9, 1081.2, -2108.2, 1077.3,
+			-2110.7, 1078.2, -2111.7, 1075.5, -2122.3, 1079.4])
+	_prism(spine, _g - 0.8, _g + 16.0, BODUEN_WALL, BODUEN_ROOF)
+	_prism(south, _g - 0.8, _g + 18.0, BODUEN_WALL, BODUEN_ROOF)
+	_prism(north, _g - 0.8, _g + 13.0, BODUEN_WALL, BODUEN_ROOF.lightened(0.10))
+
+	var spine_roof := _pts([-2136.8, 1074.6, -2122.5, 1079.7, -2116.2, 1114.0, -2130.4, 1123.8])
+	var south_roof := _pts([-2127.0, 1128.0, -2118.2, 1117.1, -2082.9, 1113.6, -2084.3, 1131.4])
+	var north_roof := _pts([-2134.2, 1071.0, -2094.7, 1057.1, -2088.4, 1073.9, -2122.3, 1079.4])
+	_frustum(spine_roof, _g + 16.0, _ring_out(spine_roof, -5.8), _g + 22.5, BODUEN_ROOF, BODUEN_ROOF)
+	_frustum(south_roof, _g + 18.0, _ring_out(south_roof, -5.0), _g + 22.0, BODUEN_ROOF, BODUEN_ROOF)
+	_frustum(north_roof, _g + 13.0, _ring_out(north_roof, -4.0), _g + 16.0, BODUEN_ROOF.lightened(0.10), BODUEN_ROOF)
+	# The raised brick corner masses are visible both along Koszykowa and at the northwest gate.
+	var southwest := _pts([-2132.2, 1123.8, -2131.0, 1126.6, -2127.6, 1128.5,
+			-2124.7, 1126.2, -2125.3, 1120.3, -2130.2, 1120.1])
+	var northwest := _pts([-2139.0, 1074.6, -2136.8, 1071.6, -2131.4, 1071.5,
+			-2130.0, 1076.8, -2136.6, 1077.5])
+	_prism(southwest, _g - 0.8, _g + 19.6, BODUEN_BRICK, BODUEN_ROOF)
+	_prism(northwest, _g - 0.8, _g + 18.6, BODUEN_BRICK, BODUEN_ROOF)
+	_prism(_ring_out(southwest, -0.65), _g + 19.6, _g + 20.6, BODUEN_BRICK, BODUEN_ROOF)
+	_collide(outline)
+	kit_front(Vector2.ZERO, Vector2.RIGHT)
+	for roof: Array in [[spine_roof, 5.8, 22.5], [south_roof, 5.0, 22.0], [north_roof, 4.0, 16.0]]:
+		var ridge := _ring_out(roof[0], -float(roof[1]))
+		var start := (ridge[0] + ridge[1]) * 0.5
+		var end := (ridge[2] + ridge[3]) * 0.5
+		for fraction: float in [0.30, 0.70]:
+			var at := start.lerp(end, fraction)
+			kit_chimney(at.x, at.y, _g + float(roof[2]) - 0.13, 0.91, BODUEN_BRICK.darkened(0.12), 0.75)
+	_boduen_street(south, 5, [1, 1, 1.15, 1, -0.55, 1, 1.15, 1, 1, 1], 18.0, true)
+	_boduen_street(spine, 8, [1.25, 1, 1, 1], 16.0, false)
+	_boduen_street(spine, 12, [1.2, 1, 1, 1, 1.2], 16.0, false)
+	_boduen_street(north, 0, [1.05, 1, 1, -0.75, 1.1, 1, 1, 1, 1.1, 1.05], 13.0, false)
+	_boduen_garden(spine, south, north)
+	for edge in 3:
+		var a := southwest[edge]
+		var b := southwest[edge + 1]
+		var width := kit_front_out(a, b, _out(southwest, a, b))
+		kit_night("public_dark", 19.6)
+		kit_casements(kit_rhythm(0.25, width - 0.25, [1]), [_g + 2.05, _g + 6.77, _g + 12.43],
+				2.48, 0.39, BODUEN_FRAME, Color("#64737d"), Bars.CROSS, false, BODUEN_WALL)
+
+
+## The cream institution is held together by brick piers and white sash at three levels.
+func _boduen_street(ring: PackedVector2Array, edge: int, rhythm: Array,
+		height: float, balconies: bool) -> void:
+	var a := ring[edge]
+	var b := ring[(edge + 1) % ring.size()]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	var g := _g
+	var plinth := BODUEN_BRICK.darkened(0.18)
+	var sash := Color("#64737d")
+	var bays := kit_rhythm(0.56, width - 0.56, rhythm)
+	var half := minf(0.65, width / rhythm.size() * 0.24)
+	var rows := [g + 1.90, g + height * 0.36, g + height * 0.68]
+	kit_night("public_dark", height)
+	kit_flat(0.0)  # public_dark uses the height of each individual pane
+	kit_ledge(0.15, width - 0.15, g + 0.20, 0.67, plinth, 0.11)
+	kit_ledge(0.2, width - 0.2, g + 4.42, 0.10, plinth, 0.14)
+	kit_ledge(0.2, width - 0.2, g + height - 0.37, 0.25, BODUEN_BRICK, 0.13)
+	kit_shade(0.2, width - 0.2, g + height - 0.38, 0.16, BODUEN_WALL)
+	kit_casements(bays, [rows[1], rows[2]], 2.02, half, BODUEN_FRAME, sash, Bars.CROSS)
+	for u: float in bays:
+		kit_tenement_window(u, rows[0], 1.98, half, BODUEN_FRAME, BODUEN_BRICK,
+				Head.LINTEL, sash, Bars.TEE)
+		kit_lesenes(u - half * 1.18, u + half * 1.18, rows[1] + 2.10, rows[1] + 2.23,
+				1, BODUEN_BRICK, half * 2.25)
+	var divide := (bays[bays.size() / 2 - 1] + bays[bays.size() / 2]) * 0.5
+	for u: float in [0.33, divide, width - 0.33]:
+		kit_lesenes(u - 0.29, u + 0.29, g + 0.87, g + height - 0.55, 1, BODUEN_BRICK, 0.58)
+	if balconies:
+		for pair: Vector2i in [Vector2i(0, 2), Vector2i(5, 7)]:
+			for y: float in [rows[1], rows[2]]:
+				kit_balcony_run(bays[pair.x] - 0.88, bays[pair.y] + 0.88, y - 0.16,
+						Rail.SCREEN, Color("#595a53"), Color("#b1ada1"), 0.88, BODUEN_WALL)
+
+
+## Small garden sashes and the tall brick entrance bay.
+func _boduen_garden(spine: PackedVector2Array, south: PackedVector2Array, north: PackedVector2Array) -> void:
+	var g := _g
+	var sash := Color("#64737d")
+	for spec: Array in [[spine, 1, 3, 16.0], [spine, 2, 3, 16.0], [spine, 3, 2, 16.0],
+			[south, 3, 7, 18.0], [north, 5, 3, 13.0],
+			[north, 9, 3, 13.0]]:
+		var ring: PackedVector2Array = spec[0]
+		var i: int = spec[1]
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark", spec[3])
+		kit_flat(0.0)  # public_dark uses the height of each individual pane
+		kit_panes(_spread(0.50, width - 0.50, spec[2]), [g + 2.0, g + 5.85, g + 9.68],
+				0.92, 1.81, sash)
+	var a := spine[4]
+	var b := spine[5]
+	var width := kit_front_out(a, b, _out(spine, a, b))
+	kit_night("public_dark", 16.0)
+	kit_flat(0.0)  # public_dark uses the height of each individual pane
+	var axes := kit_rhythm(0.70, width - 0.70, [1, 1.45, 1])
+	var portal := axes[1]
+	kit_gateway(portal, g + 0.13, 3.10, 0.96, BODUEN_BRICK)
+	kit_tenement_window(portal, g + 6.14, 2.30, 0.74, BODUEN_FRAME, BODUEN_BRICK,
+			Head.ARCH, sash, Bars.CROSS)
+	kit_casements([axes[0], axes[2]], [g + 2.1, g + 6.05, g + 10.38], 1.88, 0.45,
+			BODUEN_FRAME, sash, Bars.CROSS)
+	for u: float in [portal - 1.55, portal + 1.55]:
+		kit_lesenes(u - 0.20, u + 0.20, g + 0.85, g + 13.42, 1, BODUEN_BRICK, 0.40)
+
+
+# --- Kamienica Stanisława Rostkowskiego (docs/landmarks/specs/rostkowski.md) -----------------
+
+const ROSTKOWSKI_FRONT := Vector2(-1836.3, 831.3)
+const ROSTKOWSKI_END := Vector2(-1805.0, 820.4)
+const ROSTKOWSKI_WALL := Color("#cec4ac")
+const ROSTKOWSKI_GATE := Color("#8b7b61")
+const ROSTKOWSKI_FRAME := Color("#f0eee4")
+const ROSTKOWSKI_ROOF := Color("#595957")
+
+
+func _build_rostkowski(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(ROSTKOWSKI_FRONT, ROSTKOWSKI_END)
+	# The two front houses present chamfered inner corners to the avenue.
+	var west := _lpoly([[0.05, 0.15], [8.4, 0.15], [10.3, 1.85], [10.3, 28.5], [0.4, 28.5]])
+	var east := _lpoly([[22.7, 1.85], [24.6, 0.15], [33.10, 0.15], [33.58, 28.5], [22.7, 28.5]])
+	var crosswing := _lpoly([[0.4, 28.5], [33.58, 28.5], [33.74, 40.0], [0.6, 40.0]])
+	_prism(west, _g - 0.8, _g + 22.0, ROSTKOWSKI_WALL, ROSTKOWSKI_ROOF)
+	_prism(east, _g - 0.8, _g + 22.0, ROSTKOWSKI_WALL, ROSTKOWSKI_ROOF)
+	# The raised oriel bodies project into the avenue forecourt without reaching the ground.
+	var west_oriel := _lpoly([[7.6, 0.4], [9.3, -0.25], [11.15, 1.4], [11.15, 3.7], [9.1, 3.7]])
+	var east_oriel := _lpoly([[25.5, 0.4], [23.8, -0.25], [21.95, 1.4], [21.95, 3.7], [24.0, 3.7]])
+	for oriel: PackedVector2Array in [west_oriel, east_oriel]:
+		_prism(oriel, _g + 7.3, _g + 22.0, ROSTKOWSKI_WALL, ROSTKOWSKI_ROOF)
+		_soffit(oriel, _g + 7.3, ROSTKOWSKI_WALL)
+	_prism(crosswing, _g - 0.8, _g + 22.0, ROSTKOWSKI_WALL.darkened(0.08), Color.TRANSPARENT)
+	_lbox(5.1, 15.5, 3.7, 11.8, _g + 22.0, _g + 23.3, ROSTKOWSKI_WALL, M_STONE, ROSTKOWSKI_ROOF)
+	_lbox(28.2, 15.5, 3.9, 11.8, _g + 22.0, _g + 23.3, ROSTKOWSKI_WALL, M_STONE, ROSTKOWSKI_ROOF)
+	_hip(5.1, 15.5, 3.7, 11.8, _g + 23.3, 2.2, ROSTKOWSKI_ROOF)
+	_hip(28.2, 15.5, 3.9, 11.8, _g + 23.3, 2.2, ROSTKOWSKI_ROOF)
+	_frustum(crosswing, _g + 22.0, _ring_out(crosswing, -4.4), _g + 25.0, ROSTKOWSKI_ROOF, ROSTKOWSKI_ROOF)
+
+	var west_return := _lpoly([[0.6, 40.0], [8.2, 40.0], [8.2, 55.7], [0.75, 55.7]])
+	var east_return := _lpoly([[25.6, 40.0], [33.74, 40.0], [34.0, 55.7], [25.6, 55.7]])
+	var rear := _lpoly([[0.75, 55.7], [34.0, 55.7], [34.15, 64.62], [0.84, 65.1]])
+	_prism(west_return, _g - 0.8, _g + 21.0, ROSTKOWSKI_WALL.darkened(0.10), Color.TRANSPARENT)
+	_prism(east_return, _g - 0.8, _g + 21.0, ROSTKOWSKI_WALL.darkened(0.10), Color.TRANSPARENT)
+	_prism(rear, _g - 0.8, _g + 21.0, ROSTKOWSKI_WALL.darkened(0.10), Color.TRANSPARENT)
+	_frustum(west_return, _g + 21.0, _ring_out(west_return, -2.2), _g + 22.1, ROSTKOWSKI_ROOF, ROSTKOWSKI_ROOF)
+	_frustum(east_return, _g + 21.0, _ring_out(east_return, -2.2), _g + 22.1, ROSTKOWSKI_ROOF, ROSTKOWSKI_ROOF)
+	_frustum(rear, _g + 21.0, _ring_out(rear, -3.7), _g + 23.3, ROSTKOWSKI_ROOF, ROSTKOWSKI_ROOF)
+
+	# The street range is only a storey high. Keep its passage and the air above it open.
+	var gate_west := _rect(12.05, 1.8, 1.8, 1.65)
+	var gate_east := _rect(20.95, 1.8, 1.8, 1.65)
+	_prism(gate_west, _g - 0.8, _g + 3.3, ROSTKOWSKI_GATE, Color.TRANSPARENT)
+	_prism(gate_east, _g - 0.8, _g + 3.3, ROSTKOWSKI_GATE, Color.TRANSPARENT)
+	_lbox(16.5, 1.8, 6.25, 1.65, _g + 3.3, _g + 4.4, ROSTKOWSKI_GATE, M_STONE, ROSTKOWSKI_ROOF)
+	for body: PackedVector2Array in [west, east, crosswing, west_return, east_return, rear, gate_west, gate_east]:
+		_collide(body)
+	_rostkowski_avenue(west, 0, west_oriel, [1, 1, 1, 1.2, 1.2], false)
+	_rostkowski_avenue(east, 1, east_oriel, [1.2, 1.2, 1, 1, 1], true)
+	_rostkowski_forecourt(west, east, crosswing, gate_west, gate_east)
+	_rostkowski_back(crosswing, west_return, east_return, rear)
+
+
+## Five avenue axes on each house, with the upper oriel sashes on the signed projecting bodies.
+func _rostkowski_avenue(body: PackedVector2Array, edge: int, oriel: PackedVector2Array,
+		rhythm: Array, east: bool) -> void:
+	var a := body[edge]
+	var b := body[(edge + 1) % body.size()]
+	var width := kit_front_out(a, b, _out(body, a, b))
+	var g := _g
+	var bays := kit_rhythm(0.16, width - 0.16, rhythm)
+	var glass := Color("#697783")
+	var trim := Color("#a89a80")
+	kit_night("flats_warm", 22.0)
+	kit_flat(6.0)
+	kit_ledge(0.13, width - 0.13, g + 0.34, 0.53, ROSTKOWSKI_GATE, 0.11)
+	kit_ledge(0.14, width - 0.14, g + 7.18, 0.17, trim, 0.14)
+	kit_shade(0.14, width - 0.14, g + 21.83, 0.22, ROSTKOWSKI_WALL)
+	var oriel_end := 0 if east else bays.size() - 1
+	if _a.dot(b - a) < 0.0:
+		oriel_end = bays.size() - 1 - oriel_end
+	for i in bays.size():
+		var u := bays[i]
+		kit_casement(u, g + 1.01, 2.18, 0.43, ROSTKOWSKI_FRAME, glass, Bars.MULLION)
+		kit_casement(u, g + 4.49, 2.01, 0.42, ROSTKOWSKI_FRAME, glass, Bars.TEE)
+		if abs(i - oriel_end) < 2:
+			continue
+		kit_tenement_window(u, g + 8.05, 2.00, 0.44, ROSTKOWSKI_FRAME, trim, Head.LINTEL, glass, Bars.CROSS)
+		kit_casements([u], [g + 11.58, g + 15.03, g + 18.56], 1.98, 0.43, ROSTKOWSKI_FRAME, glass)
+	for i: int in [0, 1, 2]:
+		a = oriel[i]
+		b = oriel[i + 1]
+		width = kit_front_out(a, b, _out(oriel, a, b))
+		kit_night("flats_warm", 22.0)
+		kit_flat(6.0)
+		kit_casements(kit_rhythm(0.12, width - 0.12, [1]), [g + 8.03, g + 11.58, g + 15.03, g + 18.56],
+				1.98, 0.44, ROSTKOWSKI_FRAME, glass, Bars.MULLION)
+
+
+## The two inner street-facing wings frame the avenue court and its stair bays.
+func _rostkowski_forecourt(west: PackedVector2Array, east: PackedVector2Array,
+		crosswing: PackedVector2Array, gate_west: PackedVector2Array, gate_east: PackedVector2Array) -> void:
+	var g := _g
+	var trim := Color("#a89a80")
+	var glass := Color("#697783")
+	for face: Array in [[west, 2, 3], [east, 4, 0]]:
+		var ring: PackedVector2Array = face[0]
+		var a := ring[face[1]]
+		var b := ring[face[2]]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		var rhythm := [1.2, 1, 1, 1, 1, 0.8, 1, 1, 1, 1]
+		var toward_rear := _a.dot(b - a) * (1.0 if ring == west else -1.0) > 0.0
+		if not toward_rear:
+			rhythm.reverse()
+		var stair := kit_rhythm(0.76, width - 0.76, rhythm)[5 if toward_rear else 4]
+		rhythm[5 if toward_rear else 4] = -0.8
+		var bays := kit_rhythm(0.76, width - 0.76, rhythm)
+		kit_night("flats_warm", 22.0)
+		kit_flat(6.0)
+		kit_casements(bays, [g + 1.21, g + 4.49], 1.92, 0.52, ROSTKOWSKI_FRAME, glass, Bars.MULLION)
+		var near_street := 0 if toward_rear else bays.size() - 1
+		for i in bays.size():
+			if i == near_street:
+				continue
+			var u := bays[i]
+			kit_casements([u], [g + 8.05, g + 11.58, g + 15.03, g + 18.56], 1.95, 0.53,
+					ROSTKOWSKI_FRAME, glass, Bars.MULLION, true)
+		for axis: Vector2i in [Vector2i(2, 3), Vector2i(5, 6)]:
+			var first := axis.x if toward_rear else bays.size() - 1 - axis.y
+			var last := axis.y if toward_rear else bays.size() - 1 - axis.x
+			for y: float in [g + 7.91, g + 11.44, g + 14.90]:
+				kit_balcony_run(bays[first] - 0.78, bays[last] + 0.78, y, Rail.SCREEN,
+						Color("#605b50"), trim, 0.84, ROSTKOWSKI_WALL)
+		kit_shade(0.3, width - 0.3, g + 21.78, 0.18, ROSTKOWSKI_WALL)
+		kit_night("glass_lantern")
+		kit_stair_strip(stair, g + 4.56, g + 20.48, 0.32, trim, Color("#8f7e62"), 3.2)
+	var a := crosswing[0]
+	var b := crosswing[1]
+	var width := kit_front_out(a, b, _out(crosswing, a, b))
+	kit_night("flats_warm", 22.0)
+	kit_flat(6.0)
+	var pair := kit_rhythm(width * 0.33, width * 0.67, [1.2, 1.2])
+	for u: float in pair:
+		for y: float in [g + 8.03, g + 11.56, g + 15.02]:
+			kit_tenement_window(u, y, 2.0, 0.77, ROSTKOWSKI_FRAME, trim, Head.HOOD, glass, Bars.TEE)
+			kit_balcony_run(u - 0.98, u + 0.98, y - 0.16, Rail.SOLID, trim, trim, 0.54, ROSTKOWSKI_WALL)
+	kit_casements(pair, [g + 4.48, g + 18.56], 2.0, 0.76, ROSTKOWSKI_FRAME, glass)
+	kit_gateway(width * 0.5, g + 0.06, 2.59, 1.34, trim)
+	for wing: PackedVector2Array in [gate_west, gate_east]:
+		a = wing[0]
+		b = wing[1]
+		width = kit_front_out(a, b, _out(wing, a, b))
+		kit_night("retail_podium", 4.4)
+		var bays := kit_rhythm(0.25, width - 0.25, [1, 1])
+		for u: float in bays:
+			kit_shopfront(u, g + 0.46, g + 2.60, 0.49, ROSTKOWSKI_FRAME, glass, ROSTKOWSKI_GATE)
+		if wing == gate_east:
+			# The glazing sits on the inner door of the gatehouse. The central passage remains open.
+			a = wing[3]
+			b = wing[0]
+			width = kit_front_out(a, b, _out(wing, a, b))
+			kit_gateway(width * 0.5, g + 0.04, 2.37, 0.69, trim)
+			kit_lobby(width * 0.5 - 0.45, width * 0.5 + 0.45, 2.28, Color("#a48965"), true)
+	# The stone balustrade reads continuously above the open passage and shops.
+	a = gate_west[0]
+	b = gate_east[1]
+	width = kit_front_out(a, b, _out(gate_west, a, gate_west[1]))
+	kit_lesenes(0.32, width - 0.32, g + 3.54, g + 4.19, 11, ROSTKOWSKI_FRAME.darkened(0.10), 0.19)
+	kit_ledge(0.09, width - 0.09, g + 4.19, 0.15, trim, 0.13)
+
+
+## The back court gets smaller sashes on each exposed side.
+func _rostkowski_back(crosswing: PackedVector2Array, west: PackedVector2Array,
+		east: PackedVector2Array, rear: PackedVector2Array) -> void:
+	var rows := [_g + 1.26, _g + 4.42, _g + 7.66, _g + 10.9, _g + 14.21, _g + 17.67]
+	for side: Array in [[crosswing, 2, 3, 5], [west, 1, 2, 4], [east, 3, 0, 4],
+			[rear, 0, 1, 5], [rear, 2, 3, 8]]:
+		var ring: PackedVector2Array = side[0]
+		var a := ring[side[1]]
+		var b := ring[side[2]]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("flats_warm", 21.0)
+		kit_flat(6.0)
+		kit_panes(_spread(0.56, width - 0.56, side[3]), rows, 1.02, 1.68, Color("#697783"))
+# --- Pasaż Saski and Grzybowska Park, Grzybowska Street ---------------------------------------
+
+const PASAZ_SASKI_WALL := Color("#e1ddd0")
+const PASAZ_SASKI_ACCENT := Color("#8f8880")
+const PASAZ_SASKI_FRAME := Color("#437e77")
+const PASAZ_SASKI_GLASS := Color("#527676")
+const PASAZ_SASKI_BASE := Color("#777973")
+const PASAZ_SASKI_COURT := Color("#797871")
+const PASAZ_SASKI_DECK := Color("#99918a")
+const PASAZ_SASKI_ROOF := Color("#b3a69b")
+const PASAZ_SASKI_COURT_CAP := Color("#668480")
+
+
+## The retail deck spans the plot. The flats rise around an open court above it.
+func _build_pasaz_saski(site: Dictionary) -> void:
+	var deck: PackedVector2Array = kit_ccw(site["zone"][0])
+	_g = _ground_under(deck)
+	_mode = M_STONE
+	var origin := Vector2(-1658.0, -330.8)
+	kit_front(origin, origin + Vector2(0.967, -0.255))
+	_prism(deck, _g - 1.1, _g + 5.2, PASAZ_SASKI_BASE, PASAZ_SASKI_COURT)
+	var body := _lpoly([[0.6, -0.5], [8.0, -0.5], [8.0, 0.7], [30.0, 0.7],
+		[32.1, -0.7], [33.1, -3.0], [35.0, -5.5], [38.0, -7.7], [41.2, -9.3],
+		[41.3, -32.6], [40.2, -33.4], [40.0, -47.4], [21.0, -47.7],
+		[18.5, -45.6], [18.6, -40.2], [19.5, -36.8], [22.0, -34.3], [25.3, -33.3],
+		[24.2, -19.4], [11.7, -16.9], [9.7, -19.4], [6.3, -20.9], [3.0, -20.5], [0.7, -18.3]])
+	_prism(kit_ccw(body), _g + 5.2, _g + 22.8, PASAZ_SASKI_WALL, PASAZ_SASKI_DECK)
+	_pasaz_saski_terraces()
+	_pasaz_saski_flats(body)
+	_pasaz_saski_retail(site["zone"][0])
+	_collide(deck)
+
+
+## Three terraces wrap the bend. The crown has two flat roofs with a diagonal joint.
+func _pasaz_saski_terraces() -> void:
+	var first := _lpoly([[3.7, -2.5], [29.4, -1.4], [32.4, -3.8], [35.7, -7.3],
+		[39.7, -10.1], [39.6, -37.3], [25.4, -38.4], [23.2, -34.1], [25.9, -17.3],
+		[11.7, -17.8], [5.1, -16.2], [3.7, -12.5]])
+	var middle := _lpoly([[8.9, -4.4], [29.7, -3.6], [34.1, -6.4], [37.3, -10.8],
+		[37.8, -36.8], [24.8, -36.3], [24.2, -29.9], [25.9, -16.9], [9.2, -16.0]])
+	var upper := _lpoly([[13.7, -6.2], [28.3, -5.5], [33.2, -8.4], [35.3, -11.3],
+		[35.9, -33.5], [24.9, -33.3], [25.5, -15.1], [13.7, -15.3]])
+	_prism(kit_ccw(first), _g + 22.8, _g + 26.0, PASAZ_SASKI_WALL, PASAZ_SASKI_DECK)
+	_prism(kit_ccw(middle), _g + 26.0, _g + 32.4, PASAZ_SASKI_WALL, PASAZ_SASKI_DECK)
+	_prism(kit_ccw(upper), _g + 32.4, _g + 35.6, PASAZ_SASKI_WALL, PASAZ_SASKI_ROOF)
+	var south := _lpoly([[15.1, -7.2], [27.8, -6.6], [32.0, -9.1],
+		[25.9, -14.4], [15.1, -14.1]])
+	var east := _lpoly([[32.5, -9.7], [34.1, -11.7], [34.7, -32.4],
+		[26.4, -32.2], [26.8, -15.1]])
+	_prism(kit_ccw(south), _g + 35.6, _g + 38.8, PASAZ_SASKI_WALL, PASAZ_SASKI_ROOF)
+	_prism(kit_ccw(east), _g + 35.6, _g + 38.8, PASAZ_SASKI_WALL, PASAZ_SASKI_ROOF)
+	_lbox(11.1, -12.0, 1.8, 3.1, _g + 32.4, _g + 34.9, PASAZ_SASKI_WALL, M_STONE, PASAZ_SASKI_DECK)
+	for at: Vector2 in [Vector2(5.7, -18.2), Vector2(21.5, -41.0)]:
+		var cap := _rect(at.x, at.y, 2.1, 1.7)
+		_frustum(cap, _g + 22.8, _ring_out(cap, -0.45), _g + 24.2,
+				PASAZ_SASKI_COURT_CAP, PASAZ_SASKI_COURT_CAP)
+
+	# Wrap the occupied sides of every setback and leave small mechanical walls solid.
+	_pasaz_saski_setback(first, {0: [2, 1, 1, 2, 1, 1], 2: [1], 4: [2, 1, 1, 2, 1, 1, 1]}, 22.8, 1)
+	_pasaz_saski_setback(middle, {0: [2, 1, 1, 2, 1, 1], 1: [1], 3: [1, 2, 1, 1, 2, 1, 1]}, 26.0, 2)
+	_pasaz_saski_setback(upper, {0: [2, 1, 1, 1], 1: [1], 3: [1, 2, 1, 1, 2, 1]}, 32.4, 1)
+	_pasaz_saski_setback(south, {0: [1, 2, 1, 1], 1: [1], 4: [1, 1]}, 35.6, 1)
+	_pasaz_saski_setback(east, {1: [1, 1, 2, 1, 1], 2: [1, 1]}, 35.6, 1)
+
+
+## The three street balcony stacks stand proud of the cream wall.
+func _pasaz_saski_flats(body: PackedVector2Array) -> void:
+	var street := {
+		0: [2.1], 2: [1, 1, 2.35, 1, 1, 0.82], 6: [1.55],
+		8: [1, 1, 2.1, 1, -0.75, 1, 1], 10: [1.7, 1, 1, 1],
+		23: [1, 1, 1.7, -0.8],
+	}
+	for i in body.size():
+		var a := body[i]
+		var b := body[(i + 1) % body.size()]
+		var w := kit_front_out(a, b, _out(body, a, b))
+		if w < 2.9:
+			continue
+		kit_night("flats_warm", 22.8)
+		kit_flat(5.8)
+		if not street.has(i):
+			var cols := _spread(0.0, w, maxi(1, int(w / 3.2)))
+			kit_panes(cols, [_g + 7.45, _g + 10.65, _g + 13.85, _g + 17.05, _g + 20.25],
+					1.22, 1.36, PASAZ_SASKI_GLASS)
+			continue
+		var rhythm: Array = street[i]
+		var cols := kit_rhythm(0.3, w - 0.3, rhythm)
+		var slot := 0
+		for module: float in rhythm:
+			if module < 0:
+				continue
+			var u := cols[slot]
+			slot += 1
+			var projection := i in [0, 2, 6] and module >= 1.55
+			var loggia := not projection and module >= 1.7
+			for row in 5:
+				var y := _g + 6.72 + row * 3.2
+				if projection:
+					var half := minf(w * 0.43, 2.65 if i in [0, 2] else 2.0)
+					kit_balcony_run(u - half, u + half, y + 0.08, Rail.SOLID,
+							PASAZ_SASKI_ACCENT, PASAZ_SASKI_DECK, 1.18, PASAZ_SASKI_WALL)
+					kit_casement(u, y + 0.17, 2.10, half * 0.79, PASAZ_SASKI_FRAME,
+							PASAZ_SASKI_GLASS, Bars.MULLION, false)
+				elif loggia:
+					kit_loggia(u, y, 2.43, minf(1.6, w * 0.41), Rail.SOLID,
+							PASAZ_SASKI_ACCENT, PASAZ_SASKI_WALL, PASAZ_SASKI_GLASS)
+				else:
+					kit_casement(u, y + 0.62, 1.42, 0.69, PASAZ_SASKI_FRAME,
+							PASAZ_SASKI_GLASS, Bars.NONE, false)
+		kit_shade(0.08, w - 0.08, _g + 22.77, 0.25, PASAZ_SASKI_WALL)
+		if i in [0, 2, 8]:
+			kit_night("retail_podium")
+			kit_ribbon(0.21, w - 0.21, _g + 5.35, 0.74, 1.75, PASAZ_SASKI_FRAME, PASAZ_SASKI_GLASS)
+		if i == 8:
+			var stair := kit_rhythm(0.4, w - 0.4, [-5.1, 0.75, -2.0])[0]
+			kit_night("glass_lantern", 22.8)
+			kit_stair_strip(stair, _g + 6.83, _g + 22.22, 0.36,
+					PASAZ_SASKI_FRAME, Color("#a19a82"), 3.2)
+
+
+func _pasaz_saski_setback(ring: PackedVector2Array, fronts: Dictionary, bottom: float, floors: int) -> void:
+	for i: int in fronts:
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var w := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("flats_warm", bottom + 3.2 * floors)
+		kit_flat(5.8)
+		var cols := kit_rhythm(0.4, w - 0.4, fronts[i])
+		for row in floors:
+			var y := _g + bottom + 0.65 + row * 3.2
+			kit_casements(cols, [y], 1.53, minf(w * 0.27, 0.65), PASAZ_SASKI_FRAME,
+					PASAZ_SASKI_GLASS, Bars.NONE, false)
+		kit_shade(0.10, w - 0.10, _g + bottom + 3.2 * floors - 0.06, 0.16, PASAZ_SASKI_WALL)
+
+
+## The glazed shops sit below the turquoise entrance letters on Grzybowska.
+func _pasaz_saski_retail(deck: PackedVector2Array) -> void:
+	var fronts := {9: [1, 1, -1.2, 1, 1], 10: [1], 12: [1], 13: [1], 24: [1, -1, 1, 1]}
+	for i: int in fronts:
+		var a := deck[i]
+		var b := deck[(i + 1) % deck.size()]
+		var w := kit_front_out(a, b, _out(deck, a, b))
+		kit_night("retail_podium")
+		var cols := kit_rhythm(0.16, w - 0.16, fronts[i])
+		for u in cols:
+			kit_shopfront(u, _g + 0.13, _g + 3.46, minf(1.43, w * 0.40),
+					PASAZ_SASKI_FRAME, PASAZ_SASKI_GLASS, PASAZ_SASKI_ACCENT)
+		kit_shade(0.06, w - 0.06, _g + 5.14, 0.28, PASAZ_SASKI_BASE)
+		if i == 9:
+			kit_lobby(w * 0.41, w * 0.60, 3.42, Color("#bba388"))
+			var word := "PASAŻ SASKI"
+			var pixel := 0.21
+			var left := (w - PixelFont.width(word) * pixel) * 0.5
+			PixelFont.each_pixel(word, 0, func(x: int, row: int) -> void:
+				var y := _g + 4.96 - row * 0.130
+				_kquad(left + x * pixel, left + (x + 1) * pixel, y - 0.130, y,
+						0.17, Color("#77e8cc"), M_LAMP))
+
+
+const GRZYBOWSKA_PARK_STONE := Color("#c9beab")
+const GRZYBOWSKA_PARK_GLASS := Color("#67808b")
+const GRZYBOWSKA_PARK_FRAME := Color("#41494c")
+const GRZYBOWSKA_PARK_DECK := Color("#a79f94")
+const GRZYBOWSKA_PARK_RIM := Color("#545c60")
+const GRZYBOWSKA_PARK_PLANT := Color("#6b6d70")
+
+
+## One common office floor plate, bowed along the street and square at the garden wing.
+func _build_grzybowska_park(site: Dictionary) -> void:
+	var body: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(body)
+	_mode = M_STONE
+	var base := kit_ccw(_largest(Geometry2D.offset_polygon(body, -1.1, Geometry2D.JOIN_MITER)))
+	_prism(base, _g - 1.25, _g + 4.2, GRZYBOWSKA_PARK_RIM, Color.TRANSPARENT)
+	_soffit(kit_ccw(body), _g + 4.2, GRZYBOWSKA_PARK_RIM)
+	for i in body.size():
+		var a := body[i]
+		var b := body[(i + 1) % body.size()]
+		var street := i >= 10 and i <= 18
+		var colour := GRZYBOWSKA_PARK_GLASS if street else GRZYBOWSKA_PARK_STONE
+		_wall(a, b, _g + 4.2, _g + 29.08, _out(body, a, b), colour)
+	# The roof sweeps out over the street and rounds the northeast end.
+	var overhang := _ring_out(body, 1.15)
+	var roof := body.duplicate()
+	for i in range(10, 20):
+		roof[i] = overhang[i]
+	_prism(kit_ccw(roof), _g + 29.08, _g + 29.6, GRZYBOWSKA_PARK_RIM, GRZYBOWSKA_PARK_DECK)
+	_soffit(kit_ccw(roof), _g + 29.08, GRZYBOWSKA_PARK_RIM)
+	_grzybowska_park_plant()
+	_grzybowska_park_fronts(body, roof)
+	_grzybowska_park_entry(base)
+	_collide(base)
+
+
+## The equipment sits behind a recessed angular screen, with two large banks on the rear wing.
+func _grzybowska_park_plant() -> void:
+	var origin := Vector2(-1631.1, -300.6)
+	kit_front(origin, origin + Vector2(0.894, -0.448))
+	var enclosure := _lpoly([[6.7, 4.1], [19.0, 1.9], [37.0, 2.3], [50.8, 3.3],
+		[54.7, 5.1], [53.0, 13.0], [51.6, 18.6], [53.3, 32.5], [34.5, 29.4],
+		[36.3, 16.1], [5.1, 10.1]])
+	_prism(kit_ccw(enclosure), _g + 29.6, _g + 30.85, GRZYBOWSKA_PARK_RIM, GRZYBOWSKA_PARK_PLANT)
+	_lbox(30.5, 7.4, 10.7, 1.1, _g + 30.85, _g + 31.8, Color("#949690"))
+	for at: Vector2 in [Vector2(41.0, 24.3), Vector2(48.3, 25.3)]:
+		_lbox(at.x, at.y, 2.0, 3.7, _g + 30.85, _g + 32.0, Color("#929391"))
+
+
+## The curved north front has continuous vision glass. Pale piers divide the rear window fields.
+func _grzybowska_park_fronts(body: PackedVector2Array, roof: PackedVector2Array) -> void:
+	# One count per chord from the west bookend to the short glazed return.
+	var street_bays := [[4, 5], [3, 5], [6], [5], [1], [1], [1], [1], [2, 3]]
+	var stone_bays := {0: [1.2, 1, 1, 1, 1, -0.7, 1, 1],
+		1: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], 2: [1, 1, 1], 3: [1, 1, 1],
+		7: [-2.8, 1, 1, -0.5], 9: [1], 21: [1]}
+	for i in body.size():
+		var a := body[i]
+		var b := body[(i + 1) % body.size()]
+		var w := kit_front_out(a, b, _out(body, a, b))
+		kit_night("office_rows", 29.6)
+		if i >= 10 and i <= 18:
+			var groups: Array = street_bays[i - 10]
+			var count: int = groups[0]
+			if groups.size() == 2:
+				count += groups[1]
+			var bay := (w - 0.09) / count
+			var centres := kit_rhythm(0.045, w - 0.045, groups)
+			for k in groups.size():
+				var half := float(groups[k]) * bay * 0.5 - (0.065 if groups.size() == 2 else 0.01)
+				kit_curtain(centres[k] - half, centres[k] + half, _g + 4.32, _g + 28.94, bay, 3.52,
+						GRZYBOWSKA_PARK_GLASS, GRZYBOWSKA_PARK_FRAME, GRZYBOWSKA_PARK_GLASS.lightened(0.31))
+			kit_face(0.10)
+			for row in range(1, 7):
+				kit_shade(0.06, w - 0.06, _g + 4.32 + 3.517 * row + 0.22,
+						0.2, GRZYBOWSKA_PARK_GLASS.lightened(0.25))
+		elif i == 5:
+			var rows := []
+			for row in 7:
+				rows.append(_g + 4.71 + row * 3.49)
+			kit_panes(_spread(0.17, w - 0.17, 19), rows, 1.31, 2.68, GRZYBOWSKA_PARK_GLASS)
+		elif stone_bays.has(i):
+			var cols := kit_rhythm(0.24, w - 0.24, stone_bays[i])
+			var half := 0.37 if i == 7 else 0.635
+			for row in 7:
+				kit_casements(cols, [_g + 4.49 + row * 3.51], 2.76, half, GRZYBOWSKA_PARK_FRAME,
+						GRZYBOWSKA_PARK_GLASS.darkened(0.17), Bars.NONE, false)
+	for i in range(10, 19):
+		var a := roof[i]
+		var b := roof[i + 1]
+		var w := kit_front_out(a, b, _out(roof, a, b))
+		kit_edge_line(Vector2(0.025, _g + 29.15), Vector2(w - 0.025, _g + 29.15),
+				Color("#efba6a"), 0.135)
+
+
+func _grzybowska_park_entry(base: PackedVector2Array) -> void:
+	for i: int in [2, 16, 17, 18, 19]:
+		var a := base[i]
+		var b := base[(i + 1) % base.size()]
+		var w := kit_front_out(a, b, _out(base, a, b))
+		kit_night("retail_podium")
+		var rhythm := [1, 1] if i in [16, 17] else [1]
+		var half := minf(4.7, (w - 0.42) / (2 * rhythm.size()) - 0.40)
+		for u in kit_rhythm(0.21, w - 0.21, rhythm):
+			kit_shopfront(u, _g + 0.16, _g + 3.38, half, GRZYBOWSKA_PARK_FRAME,
+					GRZYBOWSKA_PARK_GLASS.darkened(0.10), GRZYBOWSKA_PARK_STONE)
+		if i == 17:
+			kit_lobby(w * 0.37, w * 0.63, 3.31, Color("#b8a28a"))
+		kit_shade(0.08, w - 0.08, _g + 4.18, 0.095, GRZYBOWSKA_PARK_RIM)

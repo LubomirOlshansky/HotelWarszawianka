@@ -19,7 +19,7 @@ extends SceneTree
 ##       when the speed into the wall is over spin_normal, the nose within 15° of the track after it;
 ##   C8  the start: perfect, good, late, too early (a wheel-spin), a thumb held through the lights;
 ##   C9  the data: every ui pair in both languages, no brand_denylist.json entry, `bank` set and its
-##       value nowhere else in game/data; PR 2c: the `chair_*` lines of dialogue.json (both languages, the
+##       value nowhere else in game/data, every ui label in the 5x7 font (PR 3a); PR 2c: the `chair_*` lines of dialogue.json (both languages, the
 ##       strip's two rows of 26, the crowd's 20, a glyph for every character, no unfilled token, the tags);
 ##   C10 the items and hazards on synthetic states (PR 2b): each item's effect and length, the shield, six
 ##       patches at most, the owner's 2 s, the tray's respawn and one a lap, the draws' weights summing to
@@ -40,6 +40,15 @@ extends SceneTree
 ##       by the decent script to its card, then all of it back; `parse` of the flag, PT-72's DEV start and
 ##       the DEV page's league ladder (gentle until a win, then STAŻ, ETAT after a podium, ZARZĄD after a
 ##       win);
+##   C12 the pay (PR 3a, chair-race.md 13.9, critique-2 item 18): `pay_of` over the table (three paid slots a
+##       day, the first slot's złoty twice whatever its place, a quit or off the podium 0, a spent day 0, a
+##       league's first win +150 zł once), a perfect day at most 240 zł; the save's ladder (STAŻ open, the
+##       gentle profile until the first win); the record keys carry chair_race.json's `rev` (critique-2 item 17);
+##   K's visit (PR 3a): the pill at the staff door's ring (none 20 m away), the map mark, GO IN to the lobby with
+##       the HUD, the car and the city aside, a locked chip that does nothing, RACE taking the coffee fund once,
+##       the lift, four races (three paid slots, the fourth at 0 zł with the spent budget on its slip, REMATCH
+##       free), the records under the rev's keys (another rev's never read), a new day's ✕ that uses its slot and
+##       pays nothing, Zenek's goodbye and everything back, a broke visit on the firm, LEAVE before a race;
 ##   B1-B7, B10 the bands of section 13.2, as moved by 13.6 where the measured model asked, with items and
 ##       hazards ON (PR 2b: every 2a band again);
 ##   B8  items fair (13.2 C as changed by critique-2 item 8 (a)): decent's ETAT win share moves 10 points at
@@ -175,7 +184,7 @@ func _go() -> void:
 	for part: Array in [["C9", _c9], ["C2", _c2], ["BT", _bt], ["C1", _c1], ["C8", _c8], ["C7", _c7], ["C6", _c6],
 			["C10", _c10], ["DG", _dg], ["B1", _b1], ["B2", _b2], ["B3", _b3], ["C4", _c4], ["B4", _b4], ["B8", _b8],
 			["B9", _b9], ["RB", _rb], ["B6", _b6], ["C11", _c11], ["GP", _gp], ["C13", _c13], ["B10", _b10], ["RH", _rh], ["KQ", _kq],
-			["K", _kit]]:
+			["K", _kit], ["C12", _c12]]:
 		if not only.is_empty() and not str(part[0]) in only:
 			continue
 		var t := Time.get_ticks_msec()
@@ -294,6 +303,12 @@ func _c9() -> void:
 		var p: Array = tab["ui"][k]
 		if p.size() != 2 or str(p[0]).strip_edges() == "" or str(p[1]).strip_edges() == "":
 			_fail("C9: ui '%s' is not a pair in both languages" % k)
+			continue
+		# PR 3a: every label draws in the 5x7 font (the lobby's, the slip's, the record's).
+		for w in Sim.ui(k):
+			for ch in str(w).to_upper().replace("%D", "").replace("%S", "").replace("\n", " "):
+				if ch != " " and PixelFont.char_width(ch) == 0:
+					_fail("C9: ui '%s' '%s': no glyph for '%s' in the 5x7 font" % [k, w, ch])
 	for k in ["title", "place", "lap", "coffee", "go", "last_lap", "finish", "dev_button", "start_queued", "hint_kick",
 			"hint_slide", "league_gentle", "league_staz", "league_etat", "league_zarzad"]:
 		if not (tab.get("ui", {}) as Dictionary).has(k):
@@ -335,7 +350,7 @@ func _c9_lines() -> void:
 		return
 	var deny := _denylist()
 	var limits := {"chair_race": [2, Match.STRIP_ROW], "chair_grid": [2, Match.STRIP_ROW], "chair_crowd": [1, 20],
-			"chair_pass": [1, 20], "chair_result": [9, 999]}
+			"chair_pass": [1, 20], "chair_result": [9, 999], "chair_guard": [9, 999]}
 	var n := 0
 	for g: String in limits:
 		var lines: Array = (d as Dictionary).get(g, [])
@@ -368,7 +383,8 @@ func _c9_lines() -> void:
 						_fail("C9: `%s` '%s' names '%s' (brand_denylist.json)" % [g, w, dn])
 	var tags := {"chair_race": ["lap2", "lap3", "cake", "lift", "paper", "reply_all", "notes", "ooo", "espresso", "soft", "wet_floor", "spin"],
 			"chair_grid": ["olek", "bozena", "brajan", "aga", "marek", "false_start"], "chair_pass": ["olek", "bozena", "brajan", "aga", "marek"],
-			"chair_result": ["p1", "p23", "p46", "dnf"]}
+			"chair_result": ["p1", "p23", "p46", "dnf"],
+			"chair_guard": ["hello", "door", "first", "broke", "spent", "league", "bye_won", "bye_lost"]}
 	for g: String in tags:
 		var have := PackedStringArray()
 		for l: Array in (d as Dictionary).get(g, []):
@@ -1799,4 +1815,202 @@ func _kit() -> void:
 	b.free()
 	print("chair_race: PT-72 card spacing, finish quiet, DEV queue, flag camera hold, expiry and air refusal checked")
 	print("chair_race: K the activity: in, a race of %d frames to its card, out" % frames)
+	a.free()  # its pill listener would answer the visit's GO IN too
+	_visit(world, hud, car)
 	vp.queue_free()
+
+
+# ---- C12 and K's visit: the staff door (PR 3a, chair-race.md 13.9) ----
+
+## C12, the pay table (critique-2 item 18): the day's three paid slots, the first slot's double whatever
+## its place, a quit or a finish off the podium 0, a spent day 0, a league's first win once.
+func _c12() -> void:
+	var t: Dictionary = Sim.table().get("pay", {})
+	var cases := [
+		# place, finished, slot, league first -> base, bonus, league, respect
+		[1, true, 0, false, 60, 60, 0, 10], [2, true, 0, false, 30, 30, 0, 5], [3, true, 0, false, 10, 10, 0, 0],
+		[1, true, 1, false, 60, 0, 0, 10], [2, true, 2, false, 30, 0, 0, 5], [4, true, 0, false, 0, 0, 0, 0],
+		[6, true, 1, false, 0, 0, 0, 0], [1, false, 0, false, 0, 0, 0, 0], [1, true, -1, false, 0, 0, 0, 0],
+		[1, true, 3, false, 0, 0, 0, 0], [1, true, -1, true, 0, 0, 150, 40], [1, true, 0, true, 60, 60, 150, 50],
+		[2, true, 0, true, 30, 30, 0, 5], [1, false, 1, true, 0, 0, 0, 0]]
+	for c: Array in cases:
+		var got := ChairRace.pay_of(int(c[0]), bool(c[1]), int(c[2]), bool(c[3]))
+		var want := {"base": int(c[4]), "bonus": int(c[5]), "league": int(c[6]), "respect": int(c[7])}
+		if got != want:
+			_fail("C12: P%d %s slot %d league first %s pays %s, want %s" % [int(c[0]), "finished" if c[1] else "quit", int(c[2]), c[3], got, want])
+	var best_day := 0
+	for slot in int(t.get("slots", 3)):
+		var p := ChairRace.pay_of(1, true, slot, false)
+		best_day += int(p["base"]) + int(p["bonus"])
+	best_day -= int(t.get("fund", 20))
+	print("chair_race: C12 the pay: a perfect day %d zł after the coffee fund (pong pays 80 to 150 zł a win), a league's first win +%d zł" % [
+			best_day, int(t.get("league_first_zl", 0))])
+	if best_day > 240:
+		_fail("C12: a perfect day pays %d zł, more than 240" % best_day)
+	# The ladder of the save: STAŻ open at first, the gentle profile until the first win.
+	var w := Fakes.Wallet.new()
+	if ChairRace.top_league(w) != "staz" or ChairRace.open_leagues(w) != PackedStringArray(["staz"]) or ChairRace.race_league("staz", w) != "gentle":
+		_fail("C12: a new save's leagues: %s, %s" % [ChairRace.open_leagues(w), ChairRace.race_league("staz", w)])
+	w.keep["chair_wins"] = 1
+	w.keep["chair_league"] = "etat"
+	if ChairRace.open_leagues(w) != PackedStringArray(["staz", "etat"]) or ChairRace.race_league("staz", w) != "staz":
+		_fail("C12: after a win and ETAT: %s, %s" % [ChairRace.open_leagues(w), ChairRace.race_league("staz", w)])
+	var keys := ChairRace.record_keys("tour")
+	var rev := int(Sim.table().get("rev", 0))
+	if rev < 1 or keys != ["chair_gp_lap_tour_r%d" % rev, "chair_gp_tour_r%d" % rev]:
+		_fail("C12: the record keys %s do not carry the tune's rev %d" % [keys, rev])
+	w.free()
+
+
+## Plays the visit's race to its card (the decent script drives).
+func _to_card(v: Node) -> int:
+	var m: Match = v.get("race_view")
+	var frames := 0
+	while frames < 9000 and m.inside and not (m.sim != null and m.sim.phase == Sim.DONE and m.frozen):
+		m._process(1.0 / 60.0)
+		frames += 1
+	return frames
+
+
+## K's visit: the door's pill, the lobby, the coffee fund once, the lift, a paid race to its slip,
+## three rematches (the fourth at 0 zł, the budget spent), a ✕ that uses a slot and pays nothing, the
+## records under the tune's rev, the goodbye and everything back; a broke visit on the firm.
+func _visit(world: Node3D, hud: Node, car: Node3D) -> void:
+	var wallet := Fakes.Wallet.new()
+	world.add_child(wallet)
+	wallet.money = 100
+	wallet.best["chair_gp_tour_r0"] = 1.0  # another rev's record: never read
+	var drawn := [true]
+	var at := [Vector3(ChairRace.RING.x, 0.0, ChairRace.RING.y)]
+	var ctx := GameCtx.new()
+	ctx.flags = {"chairs_flag": "lobby:bot:seed:11", "chairs_log": false, "solo_site": "", "autopilot": false}
+	ctx.hud = hud
+	ctx.wallet = wallet
+	ctx.world = world
+	ctx.dialogue = Dialogue.new()
+	world.add_child(ctx.dialogue)
+	ctx.city_drawn = func(on: bool) -> void: drawn[0] = on
+	ctx.vehicle = func() -> Array: return [at[0], 0.0, false]
+	ctx.hour = func() -> float: return 22.0
+	var v := ChairRace.new()
+	if not v.install(ctx):
+		_fail("K visit: install refused --chairs=lobby")
+		return
+	v._car_body = car
+	world.add_child(v)
+	v.setup(world)
+	v.set_process(false)
+	hud.visible = true
+	# The door: the pill at the ring, stopped; none 20 m away.
+	at[0] = Vector3(ChairRace.RING.x + 20.0, 0.0, ChairRace.RING.y)
+	v._door_tick(1.0)
+	if hud.pill_shown(ChairRace.PILL):
+		_fail("K visit: the pill shows 20 m from the ring")
+	at[0] = Vector3(ChairRace.RING.x + 3.0, 0.0, ChairRace.RING.y)
+	v._door_tick(1.0)
+	if not hud.pill_shown(ChairRace.PILL):
+		_fail("K visit: no pill 3 m from the ring, stopped")
+	if hud.get("markers") != null and not hud.markers.has("chairs:door"):
+		_fail("K visit: the staff door has no map mark")
+	hud.context_pressed.emit(ChairRace.PILL)
+	var lobby: Node = v.get("lobby")
+	if not v.phase == v.Phase.RUN or lobby.screen != lobby.Screen.LOBBY or hud.visible or drawn[0] or car.process_mode != Node.PROCESS_MODE_DISABLED:
+		_fail("K visit: GO IN did not open the lobby with the HUD, the car and the city aside")
+	var guard := str(lobby.state.get("line", ""))
+	if guard == "" or not str(lobby.state.get("race", "")).contains("20"):
+		_fail("K visit: the lobby's guard line '%s' or RACE · 20 zł '%s'" % [guard, lobby.state.get("race", "")])
+	if (lobby.state.get("open", PackedStringArray()) as PackedStringArray) != PackedStringArray(["staz"]):
+		_fail("K visit: a new save's chips %s" % lobby.state.get("open"))
+	lobby.layout()
+	if lobby.chip_at("staz") == Vector2.INF:
+		_fail("K visit: no STAŻ chip in the layout")
+	# A locked chip does nothing.
+	lobby.tap(lobby.chip_at("zarzad"))
+	if str(lobby.state.get("league")) != "staz":
+		_fail("K visit: a locked chip was picked")
+	lobby.tap(lobby.race_at())
+	if wallet.money != 80 or lobby.screen != lobby.Screen.LIFT:
+		_fail("K visit: RACE took %d zł (want 20) or no lift" % (100 - wallet.money))
+	lobby._process(1.3)
+	var m: Match = v.race_view
+	if not m.inside or not m.visit or m.league != "gentle":
+		_fail("K visit: the lift did not start the visit's race in the gentle league (%s)" % m.league)
+	var day := ChairRace.today()
+	if int(wallet.keep.get("chair_paid", 0)) != 1 or int(wallet.keep.get("chair_day", 0)) != day:
+		_fail("K visit: GO did not take the day's first slot: %s" % wallet.keep)
+	var paid := 0
+	var places := PackedInt32Array()
+	for race in 4:
+		var before := wallet.money
+		var pays := wallet.payments.size()
+		_to_card(v)
+		var place := int(m._result.get("place", 0))
+		places.append(place)
+		var want := ChairRace.pay_of(place, true, race if race < 3 else -1, false)
+		var slip: Dictionary = m.slip
+		if slip.is_empty():
+			_fail("K visit: race %d has no payslip" % (race + 1))
+		var zl := wallet.money - before
+		var league_zl := 0
+		if wallet.payments.size() > pays:
+			league_zl = int((wallet.payments[-1] as Array)[0]) - int(want["base"]) - int(want["bonus"])
+			if str((wallet.payments[-1] as Array)[2]) != "chair_gp":
+				_fail("K visit: the pay's kind is %s" % (wallet.payments[-1] as Array)[2])
+		if zl != int(want["base"]) + int(want["bonus"]) + league_zl or (league_zl != 0 and league_zl != 150):
+			_fail("K visit: race %d P%d paid %d zł, want %s (+150 a league's first win)" % [race + 1, place, zl, want])
+		if race == 0 and int(slip.get("total", 0)) != zl - 20:
+			_fail("K visit: the first slip's total %d is not the pay less the coffee fund" % int(slip.get("total", 0)))
+		if race == 3 and (zl != 0 or not bool(slip.get("spent", false))):
+			_fail("K visit: the fourth race paid %d zł or its slip does not say the budget is spent" % zl)
+		if race == 0 and str(slip.get("record", "")) == "":
+			_fail("K visit: the first finished race wrote no record headline (another rev's record was read?)")
+		paid += zl
+		if race < 3:
+			m._again()
+			if wallet.money != before + zl:
+				_fail("K visit: REMATCH cost money")
+	var lg := str(wallet.keep.get("chair_league", "staz"))
+	print("chair_race: K visit: four races P%s, paid %d zł, the league open now %s, the records %s" % [
+			",".join(Array(places).map(func(x: int) -> String: return str(x))), paid, lg, wallet.best.keys()])
+	if wallet.best_time(ChairRace.record_keys("tour")[0]) < 0.0 or wallet.best_time(ChairRace.record_keys("tour")[1]) < 0.0:
+		_fail("K visit: the lap or race record was not kept under the rev's key: %s" % wallet.best)
+	# A fifth: the ✕ mid-race on a fresh day uses the slot and pays nothing.
+	wallet.keep["chair_day"] = day - 1
+	m._again()
+	if int(wallet.keep.get("chair_paid", 0)) != 1:
+		_fail("K visit: a new day's GO did not take slot 1: %s" % wallet.keep)
+	for i in 400:
+		m._process(1.0 / 60.0)
+	var before_quit := wallet.money
+	m.leave()
+	if wallet.money != before_quit or not bool(m.slip.get("quit", false)) or int(wallet.keep.get("chair_paid", 0)) != 1:
+		_fail("K visit: the ✕ paid %d zł or did not use its slot (%s)" % [wallet.money - before_quit, wallet.keep])
+	if lobby.screen != lobby.Screen.BYE or str(lobby.state.get("line", "")) == "":
+		_fail("K visit: the ✕ did not bring Zenek's goodbye")
+	lobby._t = 1.0
+	lobby.tap(Vector2.ZERO)
+	if v.phase != v.Phase.IDLE or not hud.visible or not drawn[0] or car.process_mode != Node.PROCESS_MODE_INHERIT:
+		_fail("K visit: after the goodbye: phase %d, HUD %s, the city %s" % [v.phase, hud.visible, drawn[0]])
+	if int(wallet.keep.get("chair_races", 0)) != 5:
+		_fail("K visit: chair_races is %d after five races" % int(wallet.keep.get("chair_races", 0)))
+	# A broke visit: RACE on the firm, nothing taken.
+	wallet.money = 5
+	v.enter()
+	if not str(lobby.state.get("race", "")).contains(Lang.pick(str(Sim.ui("race_free")[0]), str(Sim.ui("race_free")[1]))):
+		_fail("K visit: broke, RACE reads '%s'" % lobby.state.get("race", ""))
+	lobby.press_race()
+	if wallet.money != 5:
+		_fail("K visit: broke, the fund took %d zł" % (5 - wallet.money))
+	lobby._process(1.3)
+	m.leave()
+	lobby._t = 1.0
+	lobby.tap(Vector2.ZERO)
+	# LEAVE before any race: straight back to the car.
+	v.enter()
+	lobby.press_leave()
+	if v.phase != v.Phase.IDLE or not hud.visible:
+		_fail("K visit: LEAVE before a race did not return to the car")
+	print("chair_race: K visit: the pill, the lobby, the fund once, three paid slots and a fourth at 0, the ✕ on a slot, the goodbye, broke on the firm")
+	v.queue_free()
+	wallet.queue_free()
+	ctx.dialogue.queue_free()

@@ -1,6 +1,7 @@
 {
-	"_about": "Open Space Grand Prix, the office-chair race on floor 45 of the Spire (docs/design/chair-race.md, as changed by the critique of 2026-11-30). PR 1, the grey box: chair_sim.gd reads `tracks`, `tune`, `feels`, `bots`, `leagues` and `scripts`; chair_match.gd and chair_race.gd read `ui`; `pay` is unused until PR 3. PR 2c: a track's `dress` (chair_art.gd: [kind, u, v, ...] props drawn on the floor, the coworkers in them the crowd) and `card` (chair_match.gd's cost line). `bank` is the parody bank's name and the only place it is written: a line names it with the token {bank}. A track is a path of straights [\"s\", metres, half-width] and arcs [\"a\", radius, degrees (+ turns clockwise on screen), half-width] from `start` (u, v, heading in degrees: 0 along +u, 90 down the screen), in metres on its floor `plate` (u drawn left to right, v top to bottom). `pads` are chevron pads at `s` metres after the line, `lat` metres to the inside (+) or outside (-). PR 2b: a track's `trays` (the in-tray row at `s`, its trays' `lat`, their catch half-width `w`, Marek's `window` straight) and `hazards` (`soft` props knocked once a leader's lap at `soft_keep` of the speed; the `cake` on bend `bend`'s inner wall; the lift lobby's `paper` on its outer half and the person out of the `lift`, from the leader's lap `lobby_from`; lap 3's `fog`, a look on the plate's `rect`), and `items` (chair_sim.gd). All chairs share every number; a bot is five skill numbers; `short` is its name on the result card. Every number is a first guess; the scripted players in check_chair_race.gd print what they give.",
+	"_about": "Open Space Grand Prix, the office-chair race on floor 45 of the Spire (docs/design/chair-race.md, as changed by the critique of 2026-11-30). PR 1, the grey box: chair_sim.gd reads `tracks`, `tune`, `feels`, `bots`, `leagues` and `scripts`; chair_match.gd and chair_race.gd read `ui`; `pay` and `rev` are chair_race.gd's (PR 3a, chair-race.md 13.9): `pay` the visit's coffee fund (`fund` zł once a visit, on the firm under it), the day's `slots` paid races (a slot is used at GO; a quit pays 0 and uses it), `zl` and `respect` by place in a paid slot, the day's first slot's złoty times `first_double`, and a league's first win `league_first_zl` and `league_first_respect` once a save; `rev` is the tune's number, raised by hand whenever a track or a feel number moves: the records' keys carry it, so a retune starts them again. PR 2c: a track's `dress` (chair_art.gd: [kind, u, v, ...] props drawn on the floor, the coworkers in them the crowd) and `card` (chair_match.gd's cost line). `bank` is the parody bank's name and the only place it is written: a line names it with the token {bank}. A track is a path of straights [\"s\", metres, half-width] and arcs [\"a\", radius, degrees (+ turns clockwise on screen), half-width] from `start` (u, v, heading in degrees: 0 along +u, 90 down the screen), in metres on its floor `plate` (u drawn left to right, v top to bottom). `pads` are chevron pads at `s` metres after the line, `lat` metres to the inside (+) or outside (-). PR 2b: a track's `trays` (the in-tray row at `s`, its trays' `lat`, their catch half-width `w`, Marek's `window` straight) and `hazards` (`soft` props knocked once a leader's lap at `soft_keep` of the speed; the `cake` on bend `bend`'s inner wall; the lift lobby's `paper` on its outer half and the person out of the `lift`, from the leader's lap `lobby_from`; lap 3's `fog`, a look on the plate's `rect`), and `items` (chair_sim.gd). All chairs share every number; a bot is five skill numbers; `short` is its name on the result card. Every number is a first guess; the scripted players in check_chair_race.gd print what they give.",
 	"bank": ["Goldmen Snacks", "Goldmen Snacks"],
+	"rev": 1,
 	"ui": {
 		"title": ["OPEN SPACE GRAND PRIX", "OPEN SPACE GRAND PRIX"],
 		"place": ["M. %d/6", "P%d/6"],
@@ -53,7 +54,31 @@
 		"cost_inbox": ["SKRZYNKA ×%d: %s S", "INBOX ×%d: %s S"],
 		"cost_clean": ["CZYSTY PRZEJAZD", "A CLEAN RUN"],
 		"lap_n": ["OKR. %d", "LAP %d"],
-		"place_big": ["%d. MIEJSCE", "P%d"]
+		"place_big": ["%d. MIEJSCE", "P%d"],
+		"enter": ["WEJDŹ", "GO IN"],
+		"lobby_title": ["{bank} · RECEPCJA", "{bank} · RECEPTION"],
+		"guard_name": ["PAN ZENEK · OCHRONA", "MR ZENEK · SECURITY"],
+		"race_btn": ["JEDŹ · %d ZŁ", "RACE · %d ZŁ"],
+		"race_free": ["JEDŹ · NA KOSZT FIRMY", "RACE · ON THE FIRM"],
+		"race_go": ["JEDŹ", "RACE"],
+		"leave": ["WYJDŹ", "LEAVE"],
+		"to_car": ["DO AUTA", "TO THE CAR"],
+		"locked": ["ZAMKNIĘTE", "LOCKED"],
+		"bonuses_today": ["PREMIE DZIŚ %d/%d", "BONUSES TODAY %d/%d"],
+		"floor": ["PIĘTRO %d", "FLOOR %d"],
+		"rematch": ["REWANŻ", "REMATCH"],
+		"lift_down": ["WINDĄ W DÓŁ", "LIFT DOWN"],
+		"slip_title": ["PASEK WYPŁATY", "PAYSLIP"],
+		"slip_base": ["PODSTAWA", "BASE"],
+		"slip_bonus": ["PREMIA UZNANIOWA", "DISCRETIONARY BONUS"],
+		"slip_league": ["AWANS: PIERWSZA WYGRANA", "PROMOTION: FIRST WIN"],
+		"slip_fund": ["ZRZUTKA NA KAWĘ", "COFFEE FUND"],
+		"slip_total": ["RAZEM", "TOTAL"],
+		"slip_spent": ["BUDŻET PREMIOWY: WYCZERPANY", "BONUS BUDGET: SPENT"],
+		"slip_quit": ["WYJŚCIE: BEZ WYPŁATY", "WALKED OUT: NO PAY"],
+		"record_race": ["REKORD -%s S", "RECORD -%s S"],
+		"record_lap": ["REKORD OKR. -%s S", "LAP RECORD -%s S"],
+		"record_new": ["PIERWSZY REKORD", "FIRST RECORD"]
 	},
 	"card": {
 		"_about": "PR 2c (critique-2 item 14): the card's cost line in seconds. A wall, an item hit or a hazard is measured in chair_match.gd from the speed lost until it is back (at most `loss_cap` s an episode); the rhythm and the start use B2's measured seconds (chair-race.md 13.7, both on): `rhythm_lap` a lap for 40 % of kicks out of time, `start` by the start's grade. `run_on` s at most the race runs on, undrawn, after your finish so the gap to the next chair is measured.",
@@ -217,5 +242,6 @@
 		"slider": {"lag": 0.08, "line": 0.0, "rhythm": 0.75, "react": 0.12, "corner": 3.0, "mistake": 0.0},
 		"wallrider": {"steer": 1.0, "hold": true}
 	},
-	"pay": {"buy_in": 20, "zl": [80, 40, 20, 0, 0, 0], "respect": [10, 5, 0, 0, 0, 0], "first_win_respect": 40, "friday": 2}
+	"pay": {"fund": 20, "slots": 3, "zl": [60, 30, 10, 0, 0, 0], "respect": [10, 5, 0, 0, 0, 0], "first_double": 2, "league_first_zl": 150,
+		"league_first_respect": 40}
 }

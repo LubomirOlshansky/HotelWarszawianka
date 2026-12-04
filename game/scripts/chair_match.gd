@@ -61,6 +61,12 @@ extends Node
 ## (the best gold), the result line, AGAIN and BACK. AGAIN arms only once every finger has lifted and
 ## ARM_S s have passed since the card drew, filling while it arms (critique-2 item 13).
 ##
+## PR 3a, the visit (chair-race.md 13.9): with `visit` on, the card's buttons read REMATCH and LIFT DOWN,
+## `started` tells chair_race.gd each race's GO (a paid slot is taken there), and the payslip
+## (`slip`, filled by chair_race.gd from the `finished` signal before the card draws) stands beside the
+## card on paper: BASE, DISCRETIONARY BONUS, the league's first win, the COFFEE FUND, TOTAL, or the spent
+## budget; the record headline (REKORD −0,12 S) sits in the card's band.
+##
 ## Cost: while it plays the city's 3D is off (GameCtx.city_drawn): one canvas of about 467 x 216 px, two
 ## textured rects (the floor, drawn once a race) plus at most 300 rects or stamps a frame (C11), one small
 ## native Control. Nothing allocated a frame but the sim's events and the words' stamps.
@@ -120,6 +126,8 @@ const PASS_GAP := 3.0
 const STRIP_ROW := 26
 ## Critique-2 item 13: AGAIN arms ARM_S s after the card drew, once every finger is up.
 const ARM_S := 0.8
+## PR 3a: the payslip's width beside the card (canvas px).
+const SLIP_W := 150.0
 ## The rhythm ring shows for this long after your last tap (a held thumb has no rhythm to show).
 const TAP_SHOW := 1.5
 
@@ -127,6 +135,8 @@ const TAP_SHOW := 1.5
 signal finished(result: Dictionary)
 ## The view handed back (BACK, the ✕).
 signal closed
+## PR 3a: a race begins (`again`: a rematch from the card), so chair_race.gd takes the day's slot at GO.
+signal started(again: bool)
 
 var pt := 1.0
 var log_on := false
@@ -141,6 +151,13 @@ var items := true
 var hazards := true
 var zoom := ZOOM_DEFAULT
 var inside := false
+## PR 3a: a visit through the staff door (REMATCH / LIFT DOWN, the payslip) rather than the DEV page's race.
+var visit := false
+## PR 3a: a scripted race's card stays up (--chairs=...:bot:hold, the payslip's shots) instead of closing 2 s after.
+var hold_card := false
+## PR 3a: the payslip and the record headline for the card, set by chair_race.gd on `finished`:
+## {"rows": [[ui key, zł]], "spent": bool, "quit": bool, "total": int, "record": String}; {} for none.
+var slip: Dictionary = {}
 var sim: Sim
 ## (name, gain_db, pitch) -> void: a one-shot (sfx.gd play); (name) -> void: a UI cue (hud.gd cue).
 var sound := Callable()
@@ -287,6 +304,7 @@ func start(seed_value := 0, again := false) -> void:
 	_t = 0.0
 	_done_t = -1.0
 	_result = {}
+	slip = {}
 	_call = ""
 	_fingers.clear()
 	_steer_finger = -1
@@ -314,6 +332,7 @@ func start(seed_value := 0, again := false) -> void:
 		var who := sim.ids[1 + randi() % (sim.n - 1)] if sim.n > 1 else ""
 		_strip_line("chair_grid", who, _cols[maxi(0, sim.ids.find(who))], 2.4)
 	set_process(true)
+	started.emit(again)
 	_log("start track=%s feel=%s steer=%s league=%s items=%s hazards=%s seed=%d%s" % [track, feel, steer_mode, league,
 			sim.items_on, sim.hazards_on, _seed, " (again)" if again else ""])
 
@@ -608,7 +627,7 @@ func _process(dt: float) -> void:
 			_acc = 0.0
 	elif sim.phase == Sim.DONE:
 		_done_t += dt
-		if auto != "" and _done_t > 2.0:
+		if auto != "" and _done_t > 2.0 and not hold_card:
 			_log_race("back")
 			_close()
 			return
@@ -1548,6 +1567,12 @@ func _draw_card() -> void:
 	var ch := 112.0
 	var x0 := (W - cw) * 0.5
 	var y0 := 22.0
+	# PR 3a: the payslip beside the card (the pair centred; the card narrows on a 4:3 screen).
+	var has_slip := not slip.is_empty()
+	if has_slip:
+		cw = minf(270.0, W - SLIP_W - 18.0)
+		x0 = (W - cw - SLIP_W - 6.0) * 0.5
+		_draw_slip(x0 + cw + 6.0, y0)
 	var place := int(r.get("place", 0))
 	var done := bool(r.get("finished", false))
 	p.card(x0, y0, cw, ch, Color(Kit.INK, 0.94), Kit.GOLD if place == 1 and done else Kit.CHALK_D)
@@ -1563,8 +1588,11 @@ func _draw_card() -> void:
 			who = Lang.pick(str(nm[0]), str(nm[1])) if nm.size() == 2 else ""
 		var t := secs(float(g[0])) + ("" if bool(g[2]) else "+")
 		head = _w("gap_ahead") % [t, who] if place == 1 else _w("gap_behind") % [t, who]
+		var rec := str(slip.get("record", ""))
+		if rec != "":
+			p.text(rec, x0 + cw - 8 - Kit.text_w(rec), y0 + 2, Kit.GOLD)
 		if int(g[1]) > 0:
-			p.text(head, x0 + cw - 8 - Kit.text_w(head), y0 + 8, Kit.GOLD if place == 1 else Kit.LINE)
+			p.text(head, x0 + cw - 8 - Kit.text_w(head), y0 + (12 if rec != "" else 8), Kit.GOLD if place == 1 else Kit.LINE)
 	else:
 		p.text(head, x0 + 8, y0 + 3, Kit.ALERT, 2)
 	# What cost most, in seconds.
@@ -1618,5 +1646,40 @@ func _draw_card() -> void:
 	var bw := 74.0
 	_again_rect = Rect2(clampf(kc.x - bw * 0.5, 0, W - bw), H - 58, bw, 30)
 	_back_rect = Rect2(clampf(sc.x - bw * 0.5, 0, W - bw), H - 58, bw, 30)
-	p.button(_again_rect.position.x, _again_rect.position.y, bw, _w("again"), _armed, 30)
-	p.button(_back_rect.position.x, _back_rect.position.y, bw, _w("back"), false, 30)
+	if visit:
+		bw = 96.0
+		_again_rect = Rect2(clampf(kc.x - bw * 0.5, 0, W - bw), H - 58, bw, 30)
+		_back_rect = Rect2(clampf(sc.x - bw * 0.5, 0, W - bw), H - 58, bw, 30)
+	p.button(_again_rect.position.x, _again_rect.position.y, bw, _w("rematch" if visit else "again"), _armed, 30)
+	p.button(_back_rect.position.x, _back_rect.position.y, bw, _w("lift_down" if visit else "back"), false, 30)
+
+
+## PR 3a: the payslip on paper beside the card (chair-race.md 13.9): its rows from `slip` (ui key, zł),
+## TOTAL, or the spent budget / the walk-out in place of the pay.
+func _draw_slip(x: float, y: float) -> void:
+	var p := _pen
+	var rows: Array = slip.get("rows", [])
+	var h := 112.0
+	p.card(x, y, SLIP_W, h, Kit.FOAM, Kit.PAPER_D)
+	for k in range(0, int(SLIP_W), 6):
+		p.rect(x + k + 1, y + h, 3, 2, Kit.FOAM)
+	p.text(_w("slip_title"), x + SLIP_W * 0.5, y + 4, Kit.INK, 1, true)
+	p.rect(x + 6, y + 14, SLIP_W - 12, 1, Kit.PAPER_D)
+	var ry := y + 19.0
+	for row: Array in rows:
+		var zl := int(row[1])
+		var amount := ("-%d ZŁ" % -zl) if zl < 0 else "%d ZŁ" % zl
+		p.text(_w(str(row[0])), x + 6, ry, Kit.SLATE_D)
+		p.text(amount, x + SLIP_W - 6 - Kit.text_w(amount), ry + (10 if Kit.text_w(_w(str(row[0]))) + Kit.text_w(amount) > SLIP_W - 16 else 0),
+				Kit.ALERT if zl < 0 else Kit.INK)
+		ry += 10.0 if Kit.text_w(_w(str(row[0]))) + Kit.text_w(amount) <= SLIP_W - 16 else 20.0
+	for note in ["spent", "quit"]:
+		if bool(slip.get(note, false)):
+			for line in Kit.wrap(_w("slip_" + note), int(SLIP_W - 12)):
+				p.text(line, x + 6, ry, Kit.CUP_D)
+				ry += 10.0
+	p.rect(x + 6, y + h - 22, SLIP_W - 12, 1, Kit.INK)
+	var total := int(slip.get("total", 0))
+	var tt := ("-%d ZŁ" % -total) if total < 0 else "%d ZŁ" % total
+	p.text(_w("slip_total"), x + 6, y + h - 17, Kit.INK)
+	p.text(tt, x + SLIP_W - 6 - Kit.text_w(tt, 1), y + h - 17, Kit.CUP_D if total < 0 else Kit.BOTTLE)
