@@ -4,6 +4,10 @@ The work doesn't stop for a question (docs/WORKFLOW.md "Backlog mode", the backl
 skill): a question for the user is parked here with the default that was built, and the
 session takes the next item. The user answers here, in a PR comment or in chat, in one batch.
 
+Since 2026-12-03 a pull request does not edit this file to park a question or claim a lane: it adds one
+file in `docs/questions/` (format in its README) and the weekly fold (`tools/changelog.py --fold`) moves
+it here. Answering a question or freeing a lane still edits this file.
+
 ## In progress
 
 One session per lane. Add a row when you start an item, remove it when the item lands.
