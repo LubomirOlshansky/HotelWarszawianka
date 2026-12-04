@@ -1903,11 +1903,7 @@ func _find_sites() -> void:
 	_add_site("pracownia_sztuk", [_landmark("Pracownia Sztuk Plastycznych")])
 	_add_site("usc_praga", [_landmark("Urząd Stanu Cywilnego Warszawa Praga-Północ")])
 	_find_kosciuszkowcy()
-	# Stacja Filtrów (F, 2026-11-06): the water tower and Starynkiewicz's bust.
-	_add_site("filtry", [_circle(FT_C, FT_R + 1.0, 28)])
-	if not sites.is_empty() and sites[-1]["key"] == "filtry":
-		sites[-1]["raw"] = _circle(FT_C, FT_R, 16)
-		sites[-1]["ring"] = sites[-1]["raw"]
+	_find_filtry()
 	# Kamienica Pod Gigantami (F, 2026-11-06): LoD2's mass in its stone, the front is ours.
 	_add_site("gigantami", [_pts(GG_OUTLINE)])
 	if not sites.is_empty() and sites[-1]["key"] == "gigantami":
