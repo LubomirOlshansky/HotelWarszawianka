@@ -596,6 +596,13 @@ const EUROPEJSKI_H := EURO_TOP  # the far skyline and the checks
 const GROB := Vector2(-865.75, -768.7)
 const GROB_AXIS := Vector2(-0.2425, -0.970)
 const GROB_PIERS := [-5.55, -1.85, 1.85, 5.55]
+## The two square planters on the Tomb's axis, 15 m to each side (OSM outlines; the 3D Tiles top
+## view shows low dark granite frames full of clipped shrubs, about 7 m square).
+const GROB_PLANTERS := [
+	[Vector2(-874.2, -786.2), Vector2(-867.3, -787.9), Vector2(-865.6, -781.0), Vector2(-872.5, -779.3)],
+	[Vector2(-866.9, -757.2), Vector2(-860.0, -758.8), Vector2(-858.3, -751.9), Vector2(-865.2, -750.2)],
+]
+const GROB_SHRUB := Color("#3f5a34")
 const GROB_ROW := 2.98            # each row of piers this far from the axis
 const GROB_STONE := Color("#ddd3bf")
 const GROB_GRANITE := Color("#7f7c78")
@@ -630,7 +637,12 @@ func _find_plac() -> void:
 		var grob := _landmark("Grób Nieznanego Żołnierza")
 		if grob.size() >= 3:
 			var grown := Geometry2D.offset_polygon(grob, 1.0, Geometry2D.JOIN_MITER)
-			_add_site("grob", [grown[0] if not grown.is_empty() else grob])
+			var zones: Array = [grown[0] if not grown.is_empty() else grob]
+			# The two planters flanking the Tomb are mapped as 2.5 m black "buildings" (drawn as
+			# boxes with lit windows, F 2026-12-03); their zones hide them and _build_grob makes them.
+			for ring: Array in GROB_PLANTERS:
+				zones.append(Geometry2D.offset_polygon(PackedVector2Array(ring), 0.3, Geometry2D.JOIN_MITER)[0])
+			_add_site("grob", zones)
 	if era == 2026:
 		_find_bruhl_dig()
 	_find_plac2()
@@ -921,6 +933,18 @@ func _build_grob(_site: Dictionary) -> void:
 	_lbox(0.0, 0.0, 6.55, 4.0, g + 7.3, g + 7.65, light, M_STONE, light.darkened(0.1))
 	_grob_memorial()
 	_collide(_rect(0.0, 0.0, 6.3, 3.7))
+	_grob_planters()
+
+
+## The planters: a 0.45 m dark granite frame and a 0.4 m mound of clipped shrubs inside it.
+func _grob_planters() -> void:
+	for ring: Array in GROB_PLANTERS:
+		var outer := PackedVector2Array(ring)
+		var c := (outer[0] + outer[2]) * 0.5
+		var g: float = map.terrain_height(c.x, c.y)
+		var inner: PackedVector2Array = Geometry2D.offset_polygon(outer, -0.35, Geometry2D.JOIN_MITER)[0]
+		_prism(outer, g - 0.2, g + 0.45, GROB_GRANITE, GROB_GRANITE.lightened(0.08), M_STONE, M_STONE)
+		_prism(inner, g + 0.45, g + 0.85, GROB_SHRUB, GROB_SHRUB.lightened(0.12), M_STONE, M_STONE)
 
 
 ## The memorial furniture shared by today's remnant and the original gallery.
