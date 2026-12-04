@@ -36,7 +36,11 @@ extends SceneTree
 ##   the track wall; V4 no line sample within ISLAND_CLEAR m of an island's grass, no cone on it; V5 the
 ##   tiers: smoke 64 / 40 / 24, crowd 1,500 / 900 / 400, the crowd has 1,500 to take; V6 every board's
 ##   words fit the atlas's row and have their English; V8 the floodlight (layer 20) is built dark and
-##   hidden, lights only its own layer, and shows only inside the stadium at night.
+##   hidden, lights only its own layer, and shows only inside the stadium at night; V9 the glow-up
+##   (drift_paddock.gd, 2026-12-04): every prop stands on the floor, CLEAR m or more off the line and off the
+##   islands, nothing tall hides the track from the iso camera (its top's footprint outside the track wall),
+##   the arch stands on the far side, the prints' words are in the atlas with their English, the flares'
+##   plumes fall outside the wall, and the fx shader's burst lasts BURST_LIFE.
 ##   godot --headless --path game --script res://tools/check_drift.gd
 
 const DriftLine := preload("res://scripts/drift_line.gd")
@@ -45,6 +49,7 @@ const DriftScore := preload("res://scripts/drift_score.gd")
 const DriftInput := preload("res://scripts/drift_input.gd")
 const DriftBot := preload("res://scripts/drift_bot.gd")
 const DriftVenue := preload("res://scripts/drift_venue.gd")
+const DriftPaddock := preload("res://scripts/drift_paddock.gd")
 const DriftStadium := preload("res://scripts/drift_stadium.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const Tiers := preload("res://scripts/tiers.gd")
@@ -762,7 +767,7 @@ func _texel_density(m: Mesh) -> Vector2:
 func _venue() -> void:
 	var ln: RefCounted = osemka
 	var t0 := Time.get_ticks_msec()
-	var bowl := DriftVenue.bowl_mesh(ln)
+	var bowl := DriftVenue.bowl_mesh(ln, DriftPaddock.prints.bind(ln))
 	var spire := DriftVenue.spire_mesh()
 	var crowd := DriftVenue.crowd(int(Tiers.DRIFT["drift_crowd"]))
 	var floor_m := DriftStadium.floor_mesh(ln)
@@ -783,7 +788,9 @@ func _venue() -> void:
 	# V2: the triangles at High.
 	var fig := _tris(crowd.mesh)
 	var tris := {"floor": _tris(floor_m), "bowl": _tris(bowl), "spire": _tris(spire), "crowd": fig * crowd.instance_count,
-			"flames": _tris(DriftVenue.flame_mesh()) * int(Tiers.DRIFT["drift_flames"])}
+			"flames": _tris(DriftVenue.flame_mesh()) * int(Tiers.DRIFT["drift_flames"]),
+			"fx": _tris(DriftPaddock.fx().mesh) * DriftPaddock.fx().instance_count,
+			"beams": _tris(DriftPaddock.beams().mesh) * DriftPaddock.BEAMS}
 	var total := 0
 	for k: String in tris:
 		total += int(tris[k])
@@ -879,5 +886,55 @@ func _venue() -> void:
 			_fail("V8: the floodlight shows outside the stadium at night %.1f" % n)
 	if not DriftStadium.flood_on(true, 1.0) or DriftStadium.flood_on(true, 0.0):
 		_fail("V8: the floodlight inside: on at night, off by day")
+	_glow_up(ln, wp)
 	print("check_drift: venue boards %.2f texels a metre at most (%.2f render px a texel in iso at High)" % [dens, DriftVenue.ISO_PX_M / maxf(dens, 1e-3)])
 	print("check_drift: venue %d triangles at High %s, %d stand vertices hide the track, built in %d ms" % [total, str(tris), hidden, built])
+
+
+## V9: the glow-up's props, prints and fx (drift_paddock.gd).
+func _glow_up(ln: RefCounted, wp: PackedVector2Array) -> void:
+	var n := 0
+	for it: Array in DriftPaddock.items(ln):
+		var c: Vector2 = it[0]
+		var r: float = it[1]
+		var h: float = it[2]
+		var what := str(it[3])
+		n += 1
+		if absf(c.x) + r > DriftVenue.HALF.x or absf(c.y) + r > DriftVenue.HALF.y:
+			_fail("V9: the %s at %s (r %.1f) stands off the floor" % [what, str(c), r])
+		var d := INF
+		var s := 0.0
+		while s < ln.length:
+			d = minf(d, c.distance_to(ln.at(s)) - r)
+			s += 1.0
+		if d < DriftPaddock.CLEAR:
+			_fail("V9: the %s at %s is %.1f m from the line (%.1f)" % [what, str(c), d, DriftPaddock.CLEAR])
+		for isl: Array in ln.islands:
+			var ic := Vector2(float(isl[0]), float(isl[1]))
+			if c.distance_to(ic) - r < maxf(float(isl[2]), float(isl[3])) + DriftVenue.KERB_W:
+				_fail("V9: the %s at %s stands on the island at %s" % [what, str(c), str(ic)])
+		if what != "arch" and h > DriftPaddock.LOW_H and _inside(DriftVenue.footprint(Vector3(c.x, h, c.y) + Vector3(DriftVenue.CAM.x, 0, DriftVenue.CAM.y) * r), wp):
+			_fail("V9: the %s at %s (%.1f m tall) hides the track from the iso camera" % [what, str(c), h])
+	var feet := DriftPaddock.arch_feet(ln)
+	if ((feet[0] + feet[1]) * 0.5).dot(DriftVenue.CAM) >= 0.0:
+		_fail("V9: the arch stands on the camera's side of the floor")
+	var rows := DriftPaddock.print_rows()
+	for k: String in rows:
+		if int(rows[k]) < 0:
+			_fail("V9: the print '%s' is not in the atlas" % k)
+	for pr: Dictionary in DriftLine.data().get("prints", []):
+		var words: Array = pr.get("text", [])
+		if words.size() < 2 or str(words[1]).is_empty():
+			_fail("V9: print %s has no English" % str(words))
+		elif PixelFont.width(str(words[0])) > DriftVenue.ATLAS_PX - 4:
+			_fail("V9: print '%s' is %d px (%d)" % [words[0], PixelFont.width(str(words[0])), DriftVenue.ATLAS_PX - 4])
+	for f: Vector3 in DriftPaddock.flare_spots():
+		# A plume's top (14 m up, 7 m wide, drift_fx.gdshader) seen from the iso camera.
+		for top: Vector3 in [f + Vector3(0, 21.0, 0), f + Vector3(DriftVenue.CAM.x * 4.0, 21.0, DriftVenue.CAM.y * 4.0)]:
+			if _inside(DriftVenue.footprint(top), wp):
+				_fail("V9: the flare at %s puts smoke over the track" % str(f))
+	var code: String = (load(DriftPaddock.FX_SHADER) as Shader).code
+	if not code.contains("const float BURST_LIFE = %.1f;" % DriftPaddock.BURST_LIFE):
+		_fail("V9: drift_fx.gdshader's BURST_LIFE is not drift_paddock.gd's %.1f" % DriftPaddock.BURST_LIFE)
+	print("check_drift: glow-up %d props clear of the line and the islands, %d prints, %d fx quads, %d searchlights" % [
+			n, rows.size(), DriftPaddock.fx().instance_count, DriftPaddock.BEAMS])

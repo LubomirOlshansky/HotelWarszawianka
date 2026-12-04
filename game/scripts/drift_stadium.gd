@@ -38,6 +38,7 @@ extends "res://scripts/activity.gd"
 ## Add-ons: Beehave and Dialogue Manager not used (taps and a score; no NPC, no conversation).
 
 const DriftLine := preload("res://scripts/drift_line.gd")
+const DriftPaddock := preload("res://scripts/drift_paddock.gd")
 const DriftModel := preload("res://scripts/drift_model.gd")
 const DriftScore := preload("res://scripts/drift_score.gd")
 const DriftInput := preload("res://scripts/drift_input.gd")
@@ -136,6 +137,11 @@ var _floor: MeshInstance3D
 var _wedge: MeshInstance3D
 var _wedge_meshes: Array[ArrayMesh] = []
 var _smoke: MultiMeshInstance3D
+## The glow-up's fx (flares and confetti) and searchlights (drift_paddock.gd), and the confetti's clock (s).
+var _fx: MultiMeshInstance3D
+var _fx_mat: ShaderMaterial
+var _beams: MultiMeshInstance3D
+var _burst_t := 99.0
 var _smoke_t: Array[float] = []
 var _smoke_at: Array[Vector3] = []
 var _smoke_next := 0
@@ -280,6 +286,7 @@ func _enter_stadium() -> void:
 	# The floodlight waits for _venue_frame (the PR review): no flash of the last visit's energy.
 	_flood.light_energy = 0.0
 	_flood.visible = false
+	_beams.visible = false
 	_flood_lit(_car)
 	_ui_layer.visible = true
 	_set_awake(true)
@@ -307,6 +314,7 @@ func _exit_stadium() -> void:
 		_root.visible = false
 		_skids.visible = false
 		_flood.visible = false
+		_beams.visible = false
 	if _ui_layer != null:
 		_ui_layer.visible = false
 	_set_awake(false)
@@ -482,6 +490,7 @@ func _on_said(said: String) -> void:
 			if what == "zona":
 				_fire_flames()
 				_wave()
+				_confetti()
 		"flick", "perfect":
 			_ui.flash(what)
 			hud.cue("step")
@@ -503,6 +512,7 @@ func _end_run() -> void:
 	var total := roundi(score.total)
 	best = maxi(best, total)
 	_run_card(total)
+	_confetti()
 	_log("run over: total %d (linia %d, kat %d, styl %d), %.1f s, %d spins, %d flicks, %d banks, %d zones%s" % [total,
 			roundi(score.cards["linia"]), roundi(score.cards["kat"]), roundi(score.cards["styl"]), _clock, score.spins,
 			score.flicks, score.banks, score.zones_done.size(), ", bot" if _bot != null else ""])
@@ -638,6 +648,13 @@ func _fire_flames() -> void:
 	_flames.visible = _flame_cap > 0
 
 
+## A zone or a run's end (the glow-up): confetti shot up over the car.
+func _confetti() -> void:
+	_burst_t = 0.0
+	_fx_mat.set_shader_parameter("burst_at", _car.global_position - PLACE)
+	_fx_mat.set_shader_parameter("burst_age", 0.0)
+
+
 ## A bank or a zone: the crowd's wave starts at the car's side of the bowl.
 func _wave() -> void:
 	var at := _car.global_position - PLACE
@@ -671,6 +688,10 @@ func _venue_frame(dt: float) -> void:
 		var night := 1.0 - clampf(float(_tod.get("daylight")), 0.0, 1.0)
 		_flood.light_energy = FLOOD_ENERGY * night
 		_flood.visible = flood_on(_inside, night)
+		_beams.visible = _flood.visible
+	if _burst_t < DriftPaddock.BURST_LIFE:
+		_burst_t += dt
+		_fx_mat.set_shader_parameter("burst_age", _burst_t)
 
 
 func _smoke_frame(dt: float) -> void:
@@ -820,7 +841,7 @@ func _build_venue() -> void:
 	var mat := DriftVenue.material(tex, false)
 	_bowl = MeshInstance3D.new()
 	_bowl.name = "Bowl"
-	_bowl.mesh = DriftVenue.bowl_mesh(line)
+	_bowl.mesh = DriftVenue.bowl_mesh(line, DriftPaddock.prints.bind(line))
 	_bowl.material_override = mat
 	_bowl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_root.add_child(_bowl)
@@ -862,6 +883,21 @@ func _build_venue() -> void:
 	_flames.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_flames.visible = false
 	_root.add_child(_flames)
+	# The glow-up (2026-12-04): the flares' smoke and the confetti (one draw), the searchlights at night (one).
+	_fx_mat = DriftPaddock.fx_material()
+	_fx = MultiMeshInstance3D.new()
+	_fx.name = "Fx"
+	_fx.multimesh = DriftPaddock.fx()
+	_fx.material_override = _fx_mat
+	_fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_root.add_child(_fx)
+	_beams = MultiMeshInstance3D.new()
+	_beams.name = "Beams"
+	_beams.multimesh = DriftPaddock.beams()
+	_beams.material_override = DriftPaddock.beam_material()
+	_beams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_beams.visible = false
+	_root.add_child(_beams)
 	# Change 14: the floodlight from the roof for the lit floor and cars, at night, inside only; no shadow.
 	# Its cull mask is a layer only the floor, the wedge, the marks and the stadium's car carry (the review).
 	_flood = make_flood()
@@ -1047,6 +1083,8 @@ static func floor_mesh(ln: RefCounted) -> ArrayMesh:
 				_box(st, Vector3(p.x, 0.62, p.y), Vector3(0.26, 0.06, 0.26), 0.0, BOARD_WHITE, GLOW_PAINT)
 	# PR 2: the apron to the stands, the track wall, tyres, kerbs, stages and flame posts (drift_venue.gd).
 	DriftVenue.dress(st, ln, GLOW_FLOOR)
+	# The glow-up (2026-12-04): skid marks, barriers, the META arch, the paddock and its people (drift_paddock.gd).
+	DriftPaddock.dress(st, ln, GLOW_FLOOR)
 	st.index()
 	return st.commit()
 
