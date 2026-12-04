@@ -59,6 +59,7 @@ const TABLE: Array[Dictionary] = [
 	{"key": "syrenka_plaza", "script": "res://scripts/syrenka_plaza.gd", "node": "SyrenkaPlaza", "tris": 4000, "own": 0},
 	{"key": "towarowa22_life", "script": "res://scripts/towarowa22_life.gd", "node": "Towarowa22Life", "tris": 20800, "own": 0,
 			"solo": ["towarowa22"]},
+	{"key": "park_fontann", "script": "res://scripts/park_fontann.gd", "node": "ParkFontann", "tris": 11800, "own": 1},
 ]
 
 ## Per place key: {"tris": triangles (poured and own), "own": draw items of its own, "ms": build ms}.
@@ -105,6 +106,14 @@ func build(map: Node3D, ctx: Dictionary, solo_site := "") -> void:
 	_merge()
 	print("places: %d places, %d triangles, %d sector meshes, %d own parts, built in %.0f ms" % [
 			built, tris_all, sector_meshes.size(), own_all, float(Time.get_ticks_usec() - t_all) / 1000.0])
+
+
+## The player's horn at `at` (main.gd `_honk`, after the buses' rate limit): every place hears it
+## (Place.honk; the fountain park's jets burst).
+func honk(at: Vector3) -> void:
+	for c in get_children():
+		if c.has_method("honk"):
+			c.call("honk", at)
 
 
 ## Takes a poured mesh (Place.pour): kept until `_merge` puts every one into its sector's mesh.

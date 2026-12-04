@@ -440,6 +440,8 @@ var tajny: TajnyKlient
 ## the player's horn (B, L3), E23-E25; flags --night-hub (a gathering now, parked at once), --bus-log,
 ## --honk=F1,F2 (the horn at those frames).
 var buses: Buses
+## The place scripts' owner (places.gd), after the city is built: the horn reaches them through it.
+var places_node: Places
 ## The vintage-tram loop (old_tram.gd): the old two-car set on summer weekends, E39; flags
 ## --old-tram (the set now near the car; =follow: and the car kept behind it), --tram-log.
 var old_tram: OldTram
@@ -2024,6 +2026,7 @@ func _build_places(data: Dictionary, world: Node3D) -> void:
 	var places := Places.new()
 	places.name = "Places"
 	world.add_child(places)
+	places_node = places
 	var vehicle_now := func() -> Array:
 		if flying:
 			return [heli.global_position, heli.speed() * 3.6, true]
@@ -3042,6 +3045,7 @@ func _honk() -> void:
 		crash_scenes.honk(car.global_position)
 	if road_life != null:
 		road_life.honk(car.global_position)
+	if places_node != null: places_node.honk(car.global_position)  # Park Fontann's jets burst
 
 
 ## The buses (buses.gd) on the traffic's lane graph, after everyday life (the dogs hear the horn).

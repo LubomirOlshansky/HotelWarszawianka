@@ -3,7 +3,7 @@
 Site key `spire` in `game/scripts/landmarks.gd` (TOWERS row `spire` with its `with` points,
 `_build_tower`, `_spire`, `_spire_fins`, `_spire_crown`, `_spire_columns`, `_spire_canopy`,
 `_spire_wing`, `_spire_plaza`, `_spire_water`) and the moving parts in `game/scripts/spire_motion.gd`
-(the crown's LED ticker, the plaza's jets; shaders `spire_ticker.gdshader`, `spire_jets.gdshader`).
+(the crown's LED ticker, the plaza's jets; shaders `spire_ticker.gdshader`, `fountain_jets.gdshader` (the jet kit, fountain_jets.gd)).
 Rebuilt 2026-11-06 from F's ten photos (IMG_7328 to 7337 and the four of the second round, IMG_7349 to 7352: the tower from the plaza, the street,
 the night plaza, the aerial at dusk, the canopy from below, the steel columns, Spire B and C, the
 pebble channel, a design render) and the OpenStreetMap plan, parts, pools and planters in
@@ -120,7 +120,7 @@ draw calls in the city mesh). The ticker and the jets are two small meshes with 
 | kerbs | granite rings | 0.45 x 0.35-0.55 | round the mapped pools and basin | M_STONE | the pools' edges |
 | islands | round planters | 3.6 x 0.45 | in the big pool | M_STONE | the planted islands |
 | channel | strip and kerb | 2.6 x 35 | Spire B's west face | M_STONE | the pebble channel |
-| jets | 20 cones with splash rings | 0.45-3.4 m | basin, pools, channel | spire_jets.gdshader | the fountains |
+| jets | 20 cones with splash rings | 0.45-3.4 m | basin, pools, channel | fountain_jets.gdshader | the fountains |
 | trees | trunk and cones | 6.5-11 m | planters, islands, by the pool | M_STONE | locusts and cypresses |
 
 ## 9. Open
