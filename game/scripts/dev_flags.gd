@@ -258,7 +258,8 @@ var tapczan_log := false
 ## to the grid) with `:bot`, `:seed:N`, `:feel:kick|roll`, `:steer:slide|point`, `:track:tour|oval`,
 ## `:zoom:N`, `:league:gentle|staz|etat|zarzad`; --chairs-log (the `chairs:` lines). PR 3a: --chairs=door
 ## (the car on the staff door's ring, the probe line; `:bot` presses the pill and plays the visit),
-## --chairs=lobby (straight into the lobby; `:bot` plays the visit).
+## --chairs=lobby (straight into the lobby; `:bot` plays the visit). PR 3b: --chairs=invite (the crew met, the COTAM
+## invite 2 s after the join), `:night` (the hour 22: AFTER HOURS), `:skins` (the lobby's chair picker), `invite:book` (QUESTS after the note).
 var chairs_flag := ""
 var chairs_log := false
 var _crawl_auto := false

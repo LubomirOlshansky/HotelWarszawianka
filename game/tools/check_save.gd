@@ -40,6 +40,8 @@ extends SceneTree
 ## Never touches the real user://save.cfg or settings.cfg; deletes its scratch files.
 ##   godot --headless --path game --script res://tools/check_save.gd
 
+const ChairRace := preload("res://scripts/chair_race.gd")
+const Ghost := preload("res://scripts/chair_ghost.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Title := preload("res://scripts/title.gd")
@@ -255,7 +257,52 @@ func _chairs() -> void:
 			"61.43 (61.4 snapped) beat the old 61.4: %s" % o.best_time("race_0"))
 	_expect(o.record("race_0", 61.34) and is_equal_approx(o.best_time("race_0"), 61.3),
 			"61.34 did not replace the old 61.4 as 61.3: %s" % o.best_time("race_0"))
+	# PR 3b: an old save is not invited, has no ghost, medal or chair, and keeps unknown keys untouched.
+	_expect(not ChairRace.invited(o) and ChairRace.ghost_of(o, "tour").is_empty() and ChairRace.skin_of(o) == "office"
+			and ChairRace.medals_of(o) == {"staz": 0, "etat": 0, "zarzad": 0}, "an old save has after-hours values")
 	o.free()
+	_drop(SCRATCH)
+	_chairs_3b()
+
+
+## PR 3b (chair-race.md 13.12): the invite, the after-hours ghost (base64 text in [keep] under the rev) and
+## its best lap in [best], the medals, the picked chair: `keep_set` saves at once and every value round-trips;
+## another rev's ghost stays in the file, unread.
+func _chairs_3b() -> void:
+	_drop(SCRATCH)
+	var w := Wallet.new()
+	w.path = SCRATCH
+	w.load_save()
+	var poses := PackedVector3Array()
+	for i in 210:
+		poses.append(Vector3(10.0 + i * 0.2, 5.0 + sin(i * 0.1), i * 0.03))
+	var g := Ghost.encode(poses)
+	var text := Ghost.to_text(g)
+	w.keep_set("tapczan_office_played", 1)
+	w.keep_set("chair_invited", 1)
+	w.keep_set(ChairRace.ghost_key("tour"), text)
+	w.keep_set("chair_ghost_tour_r1", "AQAAAAAAAAAAAAAA")
+	_expect(w.record(ChairRace.ah_key("tour"), 20.024, 0.01), "the first after-hours lap is a record")
+	w.keep_set("chair_medal_staz", 3)
+	w.keep_set("chair_medal_etat", 1)
+	w.keep_set("chair_skin", "gaming")
+	var on_disk := FileAccess.get_file_as_string(SCRATCH)
+	_expect(on_disk.contains("chair_skin") and on_disk.contains(ChairRace.ghost_key("tour")), "keep_set did not save at once")
+	w.keep_set("nothing", 1)
+	w.keep_set("nothing", null)
+	_expect(not w.keep.has("nothing"), "keep_set(null) did not erase the key")
+	var b := Wallet.new()
+	b.path = SCRATCH
+	b.load_save()
+	for k in ["tapczan_office_played", "chair_invited", "chair_medal_staz", "chair_medal_etat", "chair_skin", ChairRace.ghost_key("tour")]:
+		_expect(b.keep.get(k) == w.keep.get(k), "[keep] %s round trip: %s" % [k, str(b.keep.get(k)).left(40)])
+	_expect(ChairRace.ghost_of(b, "tour") == g and Ghost.samples(ChairRace.ghost_of(b, "tour")) == 210, "the ghost did not round-trip")
+	_expect(is_equal_approx(b.best_time(ChairRace.ah_key("tour")), 20.02), "the after-hours lap %s" % b.best_time(ChairRace.ah_key("tour")))
+	_expect(ChairRace.invited(b) and ChairRace.skin_of(b) == "gaming" and ChairRace.medals_of(b)["staz"] == 3, "the 3b values read back")
+	_expect(b.keep.has("chair_ghost_tour_r1"), "another rev's ghost was dropped from the file (it stays, unread)")
+	print("check_save: chair race 3b: a ghost of 210 samples is %d bytes, %d characters in the save" % [g.size(), text.length()])
+	w.free()
+	b.free()
 	_drop(SCRATCH)
 
 

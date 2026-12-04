@@ -131,11 +131,16 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-04 (rows 73-76: +0): the Foksal palace, Okólnik library and Karowa buildings are outside
 ## these six sectors, along with the Solec and Royal Route models. A fresh merged bake measured
 ## the then-main count on both city paths; recorded at main's 47097 after #1329 (+0 here).
+## 2026-12-03 (fence check, #1312): -8 faces (first measured 47749 → 47741; recorded as then-main plus this delta, 47310 → 47302 after rows 62–64, 47097 → 47089 after rows 71–72), wall class in (0, 0). The 3.4 m stray
+## wall fragment at (181.6, 34.2) that the bake typed `removed` (class G) was still built under the
+## classic look; build_barriers now skips removed lines in every look. The fences whose class moved
+## (S↔H) and the six removed at the Konopnickiej car park are outside these sectors. Measured on a
+## fresh cloud bake of the branch, both city paths equal.
 ## 2026-12-04 (TD-31 PR 4, lids over tunnel mouths): +116 faces, all in the `portal` class of
 ## (1, -1) (6 → 122): the headwall wings and the lid parapets at the Trasa Łazienkowska mouths,
-## measured on a fresh cloud bake of the branch with and without them (47310 → 47426), and again
-## on the bake merged with main at 47097 (47213, equal on both city paths).
-const TOTAL := 47213
+## measured on a fresh cloud bake of the branch with and without them (47310 → 47426), and
+## recorded as then-main plus this delta (47089 → 47205 after #1312), both city paths equal.
+const TOTAL := 47205
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The

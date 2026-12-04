@@ -623,6 +623,9 @@ class Wallet extends Node:
 	## wallet.gd's kept facts (a club card, a count of wins) and the best time under each key.
 	var keep := {}
 	var best := {}
+	## wallet.gd's jobs done by kind and its [intro] marks (the chair race's invite reads `pong`, sets a NEW mark).
+	var jobs := {}
+	var intro := {}
 	## The joke notebook's count today (wallet.gd), the night's mandat reads it.
 	var cautions_today := 0
 
@@ -653,6 +656,14 @@ class Wallet extends Node:
 			return false
 		best[key] = t
 		return true
+
+	## wallet.gd's `keep_set`: the value kept under the key (null erases it), and a save.
+	func keep_set(key: String, value: Variant) -> void:
+		if value == null:
+			keep.erase(key)
+		else:
+			keep[key] = value
+		saves += 1
 
 	## wallet.gd's `add_respect` and `lose_respect` (road life: the ambulance's rules).
 	func add_respect(gain: int) -> void:
