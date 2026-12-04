@@ -2096,7 +2096,7 @@ func _find_sites() -> void:
 	_find_min_nauki()
 	_find_kiersnowska()
 	_find_solec_ludna()
-	_find_royal_route_houses()
+	_find_gryfy_indigo_brzozowski()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()

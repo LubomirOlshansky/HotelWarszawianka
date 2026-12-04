@@ -123,6 +123,9 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-04 (rows 65-67: +0): the Wola hotels, the Royal Route models and the palace's LoD2
 ## cut, and the three Wola buildings are outside these six sectors. A fresh bake of the branch (before #1321)
 ## measured the same as its then-main (47749 on both city paths); recorded as 47310 = main after #1321.
+## 2026-12-04 (rows 73-76: +0): the Foksal palace, Okólnik library and Karowa buildings are outside
+## these six sectors, along with the Solec and Royal Route models. A fresh merged bake measured
+## 47310 on both city paths. The older 47749 baseline precedes #1313 (-118) and rows 62-64 (-321).
 const TOTAL := 47310
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face

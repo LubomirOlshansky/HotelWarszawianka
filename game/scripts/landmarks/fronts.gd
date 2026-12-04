@@ -292,6 +292,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"30620658",  # Pod Gryfami: the named whole-building mass owns this roof and corner.
 	"28894937",  # Królewska 27: the ministry replaces its street block
 	"13743480",  # Ministerstwo Aktywów Państwowych: whole model with an open court
 	"13743479",  # Wspólna 2/4: whole model with three courts
@@ -360,7 +361,6 @@ const LM_BLOCKS := [
 	"961543816", "961543818", "961543820", "961543822", "961543824", "961549074",
 	"961549077", "961549078", "961549079", "961549081", "961549083", "961549085",
 	"961549087", "961549089", "961549090", "961549092", "961549095",
-	"30620658",  # Pod Gryfami: the named whole-building mass owns this roof and corner.
 ]
 
 
