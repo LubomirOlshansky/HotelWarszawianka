@@ -604,6 +604,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # bus_stops: it paints at the shelters this leaves.
     import object_fixes
     print("object_fixes: " + object_fixes.apply(out))
+    # The surfaces moved to where the orthophoto shows them (the Palace's fountain basins): run by
+    # object_fixes.py's command line only until 4 Dec 2026, so a fresh bake missed them.
+    print("object_fixes: %d surfaces moved (SURFACE_MOVES)" % object_fixes.move_surfaces(out))
     # The buses thread (2026-11-07): the stops' white zigzag (P-17) and yellow kerb line, after
     # road_fixes, on the smoothed lanes and the zebras as they end (tools/bus_stops.py; the same code runs on a baked map).
     import bus_stops
