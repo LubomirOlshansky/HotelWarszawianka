@@ -305,6 +305,12 @@ const INFO := {
 	"gpxz": ["Generation Park X i Z",
 			"Dwa biurowce przy rondzie Daszyńskiego po bokach wieży Y.",
 			"Two office blocks by Rondo Daszyńskiego framing tower Y."],
+	"tvp_powstancow": ["Studio przy placu Powstańców",
+			"Dawny bank z zaokrąglonym narożnikiem, później studio telewizyjne.",
+			"A former bank with a rounded corner, later a television studio."],
+	"nsa": ["Naczelny Sąd Administracyjny",
+			"Dwa gmachy sądu po obu stronach ulicy Boduena.",
+			"Two court buildings stand on either side of Boduena Street."],
 	"powstancow_blue": ["Szklana wieża przy placu Powstańców",
 			"70 m niebieskiego szkła przy Hotelu Warszawa.",
 			"70 m of blue glass beside Hotel Warszawa."],
@@ -815,6 +821,30 @@ const INFO := {
 	"bagienski": ["Kamienica Karola Bagieńskiego",
 			"Kamienica przy Chmielnej 122 z żelaznymi balkonami i dwoma podwórzami.",
 			"A tenement at Chmielna 122 with iron balconies and two courtyards."],
+	"ambasada_wloch": ["Ambasada Włoch",
+			"Renesansowy pałac Szlenkierów przy placu Dąbrowskiego.",
+			"Szlenkier Palace, a Renaissance Revival house on Dąbrowski Square."],
+	"brain_embassy": ["Brain Embassy",
+			"Dawny Teatr Kwadrat przy Czackiego, dziś miejsce do pracy.",
+			"The former Kwadrat Theatre on Czackiego, now a coworking space."],
+	"dom_technika": ["Dom Technika",
+			"Gmach techników z 1905 roku, z rzeźbioną fasadą.",
+			"The engineers' 1905 hall with an ornate stone facade."],
+	"nowa_dziekanka": ["Nowa Dziekanka",
+			"Akademik na rogu Bednarskiej i Krakowskiego Przedmieścia.",
+			"A student residence at Bednarska and Krakowskie Przedmieście."],
+	"dziekanka": ["Dziekanka",
+			"Dawny zajazd z bramą wjazdową i wewnętrznym dziedzińcem.",
+			"A former inn with a carriage arch and an inner courtyard."],
+	"departament_mecenatu": ["Departament Mecenatu",
+			"Narożny gmach z kinem Kultura przy Trębackiej.",
+			"The corner building with Kino Kultura on Trębacka."],
+	"bialy_palacyk": ["Biały Pałacyk",
+			"Klasycystyczny pałacyk Muzeum Ziemi na skarpie.",
+			"The Earth Museum’s classical palace on the escarpment."],
+	"rezydencja_orlowicza": ["Rezydencja Orłowicza",
+			"Jasny dom z pasami szklanych balkonów przy Orłowicza.",
+			"A pale apartment house with rows of glass balconies."],
 	"urzad_telekom": ["Gmach Urzędu Telekomunikacyjnego i Telegraficznego",
 			"Przedwojenny urząd z orłem i napisem nad wejściem od Nowogrodzkiej.",
 			"The prewar telegraph office with an eagle above the entrance."],
@@ -1010,6 +1040,15 @@ const INFO := {
 	"itc": ["Instytut Techniki Cieplnej PW",
 			"Socrealistyczny gmach z lat 50. przy Nowowiejskiej z portalem.",
 			"1950s socialist-realist institute on Nowowiejska with a stone portal."],
+	"pw_elektroniki": ["Wydział Elektroniki",
+			"Gmach przy Nowowiejskiej z dwiema mozaikami nad wejściami.",
+			"The Electronics building with two mosaics above its entrances."],
+	"itb": ["Instytut Techniki Budowlanej",
+			"Długi gmach Instytutu przy Filtrowej z niebieskim znakiem ITB.",
+			"A long research building on Filtrowa with a blue ITB mark."],
+	"stolowka_pw": ["Stołówka Centralna PW",
+			"Studencka stołówka przy Rektorskiej z przeszkloną salą.",
+			"The campus canteen on Rektorska with a glass dining room."],
 	"architektura": ["Gmach Architektury",
 			"Dawne gimnazjum na rogu Koszykowej i Lwowskiej.",
 			"Former gymnasium at the corner of Koszykowa and Lwowska."],
@@ -2082,6 +2121,13 @@ func _find_sites() -> void:
 	if bagienski.size() >= 3:
 		_add_site("bagienski", [bagienski])
 		sites[-1]["replaces_photo_front"] = "b12654"
+	_find_tvp_powstancow()
+	_find_nsa()
+	_find_nowowiejska()
+	_find_dabrowskiego_czackiego()
+	_find_dziekanka_row()
+	_find_bialy_palacyk()
+	_find_rezydencja_orlowicza()
 	_find_wola_city_hotels()
 	_find_royal_route_houses()
 	_find_wola_tenements_and_home()
@@ -2476,6 +2522,26 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_villa_bogoria(s)
 			"bagienski":
 				_build_bagienski(s)
+			"tvp_powstancow":
+				_mark_zone({"box": s["box"], "zone": _build_tvp_powstancow(s)})
+			"nsa":
+				_build_nsa(s)
+			"ambasada_wloch":
+				_build_ambasada_wloch(s)
+			"brain_embassy":
+				_build_brain_embassy(s)
+			"dom_technika":
+				_build_dom_technika(s)
+			"nowa_dziekanka":
+				_build_nowa_dziekanka(s)
+			"dziekanka":
+				_build_dziekanka(s)
+			"departament_mecenatu":
+				_build_departament_mecenatu(s)
+			"bialy_palacyk":
+				_build_bialy_palacyk(s)
+			"rezydencja_orlowicza":
+				_build_rezydencja_orlowicza(s)
 			"urzad_telekom":
 				_build_urzad_telekom(s)
 			"cst":
@@ -2534,6 +2600,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_gmach_chemii(s)
 			"itc":
 				_build_itc(s)
+			"pw_elektroniki":
+				_build_pw_elektroniki(s)
+			"itb":
+				_build_itb(s)
+			"stolowka_pw":
+				_build_stolowka_pw(s)
 			"architektura":
 				_build_architektura(s)
 			"inz_srodowiska":

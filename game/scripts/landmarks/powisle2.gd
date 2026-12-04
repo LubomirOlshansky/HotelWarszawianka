@@ -709,3 +709,354 @@ func _powisle_fascia_letters(word: String, centre: float, top: float, pixel: flo
 				_kquad(start + first * pixel, start + (last + 1) * pixel, y - pixel, y, 0.16, colour, M_LAMP)
 				first = x
 			last = x
+
+
+# --- Biały Pałacyk (docs/landmarks/specs/bialy_palacyk.md) ---------------------------------
+
+const BIALY_WALL := Color("#e7e3d9")
+const BIALY_ACCENT := Color("#a49d8f")
+const BIALY_FRAME := Color("#faf8ef")
+const BIALY_GLASS := Color("#60666a")
+const BIALY_ROOF := Color("#858884")
+const BIALY_LINK_ROOF := Color("#777d7e")
+const BIALY_SOUTH_ROOF := Color("#666e75")
+
+
+## Take only the named museum building. The LoD2 run centre also lies in this outline.
+func _find_bialy_palacyk() -> void:
+	_add_site("bialy_palacyk", [_landmark("Biały Pałacyk")])
+
+
+## The roofline steps down from the tall north hip to the wooded south end.
+func _build_bialy_palacyk(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(Vector2(301.4, 537.9), Vector2(321.6, 531.8))
+	var footprint := _lpoly([[0.0, 0.0], [21.1, 0.0], [21.1, 13.4], [15.5, 13.4],
+		[15.5, 18.3], [16.6, 18.3], [16.6, 27.6], [15.3, 27.6], [15.3, 32.7],
+		[20.2, 32.7], [20.2, 38.4], [0.1, 38.4], [0.1, 27.6], [0.4, 27.6],
+		[0.4, 18.3], [0.75, 18.3], [0.75, 13.4], [0.0, 13.4]])
+	# The portico catches the cream wash, with the wings and wooded ranges in ambient light.
+	var run := 0.0
+	for i in footprint.size():
+		var a := footprint[i]
+		var b := footprint[(i + 1) % footprint.size()]
+		var out := _out(footprint, a, b)
+		var stops := [0.31, 0.69, 1.0] if i == 10 else [1.0]
+		var from := 0.0
+		for to: float in stops:
+			if i == 10 and from == 0.31:
+				kit_flood(FLOOD_CREAM)
+			_wall(a.lerp(b, from), a.lerp(b, to), _g - 1.0, _g + 4.8,
+					out, BIALY_WALL, run + from * a.distance_to(b))
+			_flood = false
+			from = to
+		run += a.distance_to(b)
+	_collide(footprint)
+
+	var north := _rect(10.55, 6.7, 10.55, 6.7)
+	_prism(north, _g + 4.8, _g + 6.7, BIALY_WALL, Color.TRANSPARENT)
+	_hip(10.55, 6.7, 10.7, 6.85, _g + 6.7, 3.8, BIALY_ROOF)
+	for v: float in [3.0, 10.4]:
+		for u: float in [6.1, 9.05, 12.05, 15.0]:
+			_lbox(u, v, 0.73, 0.82, _g + 7.15, _g + 9.05, BIALY_ROOF.lightened(0.14))
+	for u: float in [7.7, 13.4]:
+		_lbox(u, 6.7, 0.39, 0.38, _g + 10.15, _g + 10.95, BIALY_WALL.darkened(0.12))
+
+	var neck := _lrect(Rect2(0.75, 13.4, 14.75, 4.9))
+	_prism(neck, _g + 4.8, _g + 5.7, BIALY_WALL, BIALY_LINK_ROOF)
+	_hip(9.9, 17.0, 3.25, 4.3, _g + 5.7, 2.1, BIALY_LINK_ROOF.lightened(0.06))
+
+	var crosswing := _lrect(Rect2(0.4, 18.3, 16.2, 9.3))
+	_prism(crosswing, _g + 4.8, _g + 5.5, BIALY_WALL, Color.TRANSPARENT)
+	_hip(8.5, 22.95, 8.18, 4.67, _g + 5.5, 2.0, BIALY_LINK_ROOF)
+
+	var south_neck := _lrect(Rect2(0.1, 27.6, 15.2, 5.1))
+	_cap(south_neck, _g + 4.8, BIALY_SOUTH_ROOF)
+	_hip(10.15, 35.55, 10.17, 2.93, _g + 4.8, 2.0, BIALY_SOUTH_ROOF)
+	_lbox(9.2, 35.65, 1.55, 1.55, _g + 5.5, _g + 7.05,
+			BIALY_ROOF.darkened(0.10), M_STONE, BIALY_SOUTH_ROOF.darkened(0.28))
+	_parapet(_rect(9.2, 35.65, 1.55, 1.55), _g + 7.05, 0.28, BIALY_ROOF.lightened(0.19))
+
+	# The signed roof projection also gives the open porch its entablature.
+	var porch := _lrect(Rect2(6.25, 38.2, 7.7, 1.95))
+	kit_flood(FLOOD_CREAM)
+	_prism(porch, _g + 3.05, _g + 3.65, BIALY_WALL, Color.TRANSPARENT)
+	_soffit(porch, _g + 3.05, BIALY_WALL.darkened(0.12))
+	kit_front(_w(10.1, 40.15), _w(10.1, 38.2))
+	_gable(0.0, 1.95, 0.0, 3.85, _g + 3.65, 1.4, BIALY_WALL, BIALY_SOUTH_ROOF, false)
+
+	_flood = false
+	_bialy_pavilion(north)
+	_bialy_ranges(footprint)
+	_bialy_entrance(footprint)
+
+
+## Use the signed porch roof as the entablature and pediment for its four columns.
+func _bialy_entrance(ring: PackedVector2Array) -> void:
+	var a := ring[10]
+	var b := ring[11]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	var bays := kit_rhythm(0.7, width - 0.7, [1, 2.6, 1])
+	kit_night("public_dark", 4.8)
+	kit_flat(0.0)
+	var centre := bays[1]
+	kit_flood(FLOOD_CREAM)
+	kit_gateway(centre, _g + 0.23, 2.59, 0.94, BIALY_ACCENT, false)
+	kit_lobby(centre - 0.81, centre + 0.81, 2.62, Color("#e7ac77"), true)
+	kit_ledge(centre - 3.86, centre + 3.86, _g - 0.02, 0.19, BIALY_ACCENT, 1.73)
+	kit_ledge(centre - 3.69, centre + 3.69, _g + 0.17, 0.18, BIALY_ACCENT, 1.49)
+	kit_colonnade(centre - 3.26, centre + 3.26, 4, 1.20, _g + 0.35, _g + 3.05,
+			BIALY_WALL, 0.24, Order.TUSCAN)
+	_flood = false
+	kit_ledge(0.03, centre - 3.96, _g + 0.15, 0.22, BIALY_ACCENT)
+	kit_ledge(centre + 3.96, width - 0.03, _g + 0.15, 0.22, BIALY_ACCENT)
+	for wing: float in [bays[0], bays[2]]:
+		var paired := kit_rhythm(wing - 1.72, wing + 1.72, [1, 1])
+		kit_casements(paired, [_g + 1.21], 1.83, 0.52, BIALY_FRAME, BIALY_GLASS,
+				Bars.NONE, true, BIALY_ACCENT)
+		kit_panes(paired, [_g + 1.21], 1.04, 1.79, BIALY_GLASS, 0.16, false)
+	kit_shade(0.18, width - 0.18, _g + 4.62, 0.22, BIALY_WALL)
+
+
+## Punched upper-floor sash over taller ground openings on the exposed pavilion fronts.
+func _bialy_pavilion(north: PackedVector2Array) -> void:
+	for i: int in [0, 1, 3]:
+		var a := north[i]
+		var b := north[(i + 1) % north.size()]
+		var width := kit_front_out(a, b, _out(north, a, b))
+		var bays := kit_rhythm(0.5, width - 0.5, [1, 1, 1, 1])
+		kit_night("public_dark", 6.7)
+		kit_casements(bays, [_g + 4.56], 1.36, 0.59, BIALY_FRAME, BIALY_GLASS, Bars.CROSS)
+		for k in bays.size():
+			var lit := k == 1 and i != 1
+			kit_tenement_window(bays[k], _g + 0.94, 1.90, 0.64, BIALY_FRAME, BIALY_ACCENT,
+					Head.LINTEL, BIALY_GLASS, Bars.CROSS if lit else Bars.NONE)
+			if not lit:
+				kit_panes([bays[k]], [_g + 0.94], 1.28, 1.86, BIALY_GLASS, 0.16, false)
+		kit_ledge(0.03, width - 0.03, _g + 0.16, 0.28, BIALY_ACCENT)
+		kit_shade(0.12, width - 0.12, _g + 6.51, 0.20, BIALY_WALL)
+		kit_shade(0.12, width - 0.12, _g + 3.87, 0.12, BIALY_WALL)
+	var a := north[2]
+	var b := north[3]
+	var wing := a.lerp(b, 0.245)
+	var width := kit_front_out(a, wing, _out(north, a, b))
+	var bays := kit_rhythm(0.33, width - 0.33, [1, 1])
+	kit_panes(bays, [_g + 1.0, _g + 4.58], 0.95, 1.32, BIALY_GLASS, 0.07, false)
+
+
+## The lower ranges have short ranks of windows, with the upper band under the cross roof.
+func _bialy_ranges(ring: PackedVector2Array) -> void:
+	var fronts := {
+		3: [[1, 1], 5.7, false],
+		5: [[1, 1.15, 1.15, 1], 5.5, true],
+		8: [[1, 1], 4.8, false],
+		11: [[1, 1, -1.1, 1, 1], 4.8, false],
+		13: [[1, 1.15, 1.15, 1], 5.5, true],
+		15: [[1, 1], 5.7, false],
+	}
+	for edge: int in fronts:
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		var rhythm: Array = fronts[edge][0]
+		var eave: float = fronts[edge][1]
+		var bays := kit_rhythm(0.29, width - 0.29, rhythm)
+		kit_night("public_dark", eave)
+		kit_casements(bays, [_g + 0.94], 1.88, 0.55, BIALY_FRAME, BIALY_GLASS, Bars.NONE)
+		kit_panes(bays, [_g + 0.94], 1.10, 1.84, BIALY_GLASS, 0.16, false)
+		if fronts[edge][2]:
+			kit_casements(bays, [_g + 3.76], 0.98, 0.61, BIALY_FRAME, BIALY_GLASS, Bars.NONE)
+			kit_panes(bays, [_g + 3.76], 1.22, 0.94, BIALY_GLASS, 0.16, false)
+		kit_shade(0.11, width - 0.11, _g + eave - 0.11, 0.18, BIALY_WALL)
+
+
+# --- Rezydencja Orłowicza (docs/landmarks/specs/rezydencja_orlowicza.md) ---------------------
+
+const ORLOWICZA_WALL := Color("#d9d4ca")
+const ORLOWICZA_BELT := Color("#505b64")
+const ORLOWICZA_FRAME := Color("#3f3632")
+const ORLOWICZA_GLASS := Color("#51616b")
+const ORLOWICZA_RAIL := Color("#81989b")
+const ORLOWICZA_STAIR_GLASS := Color("#7b858b")
+const ORLOWICZA_DECK := Color("#a7a69f")
+const ORLOWICZA_GARDEN := Color("#73765d")
+const ORLOWICZA_BASE_TOP := 3.65
+const ORLOWICZA_BELT_BOTTOM := 13.25
+const ORLOWICZA_BELT_TOP := 16.45
+const ORLOWICZA_TERRACE := 26.05
+const ORLOWICZA_ROOF := 29.18
+
+
+## The garages immediately south of the named footprint have their own map outline.
+func _find_rezydencja_orlowicza() -> void:
+	_add_site("rezydencja_orlowicza", [_landmark("Rezydencja Orłowicza")])
+
+
+## Nine storeys in four main bands, with an eastern jog and smaller roof plans at the top.
+func _build_rezydencja_orlowicza(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(Vector2(580.8, 284.3), Vector2(592.7, 280.6))
+	var lower := _lpoly([[0.0, 0.0], [12.6, 0.0], [12.8, 22.3], [18.8, 22.3],
+		[18.8, 35.95], [14.9, 35.95], [14.9, 40.0], [0.0, 40.0]])
+	var upper := _lpoly([[0.0, 0.0], [12.6, 0.0], [12.8, 18.0], [15.2, 18.0],
+		[15.2, 39.0], [14.9, 39.0], [14.9, 40.0], [0.0, 40.0]])
+	var base := _lpoly([[0.35, 0.35], [12.25, 0.35], [12.45, 22.65], [18.45, 22.65],
+		[18.45, 35.60], [14.55, 35.60], [14.55, 41.6], [0.35, 41.6]])
+	var terrace_end := _lrect(Rect2(0.35, 40.0, 14.2, 1.6))
+	var belt := _ring_out(upper, -0.45)
+	# The low terrace faces the garage court in pale stone.
+	for i in base.size():
+		var a := base[i]
+		var b := base[(i + 1) % base.size()]
+		var colour := ORLOWICZA_WALL if i == 6 else ORLOWICZA_BELT
+		_wall(a, b, _g - 0.9, _g + ORLOWICZA_BASE_TOP, _out(base, a, b), colour)
+	_cap(terrace_end, _g + ORLOWICZA_BASE_TOP, ORLOWICZA_DECK.darkened(0.10))
+	_collide(base)
+	_prism(lower, _g + ORLOWICZA_BASE_TOP, _g + ORLOWICZA_BELT_BOTTOM, ORLOWICZA_WALL, ORLOWICZA_DECK)
+	_soffit(lower, _g + ORLOWICZA_BASE_TOP, ORLOWICZA_BELT)
+	_prism(belt, _g + ORLOWICZA_BELT_BOTTOM, _g + ORLOWICZA_BELT_TOP, ORLOWICZA_BELT, Color.TRANSPARENT)
+	_prism(upper, _g + ORLOWICZA_BELT_TOP, _g + ORLOWICZA_TERRACE, ORLOWICZA_WALL, ORLOWICZA_DECK)
+	_soffit(upper, _g + ORLOWICZA_BELT_TOP, ORLOWICZA_BELT)
+	_parapet(upper, _g + ORLOWICZA_TERRACE, 0.36, ORLOWICZA_WALL.darkened(0.12))
+
+	var attic := _lpoly([[1.05, 0.9], [11.7, 0.9], [11.85, 13.0], [10.15, 15.2],
+		[14.2, 19.2], [14.2, 37.9], [14.0, 39.0], [1.05, 39.0], [1.05, 22.6],
+		[2.45, 22.6], [2.45, 17.3], [1.05, 17.3]])
+	_prism(attic, _g + ORLOWICZA_TERRACE, _g + ORLOWICZA_ROOF,
+			ORLOWICZA_WALL.darkened(0.08), ORLOWICZA_DECK)
+	_parapet(attic, _g + ORLOWICZA_ROOF, 0.32, ORLOWICZA_WALL.darkened(0.13))
+	_lbox(5.9, 8.0, 4.35, 6.6, _g + ORLOWICZA_ROOF, _g + ORLOWICZA_ROOF + 0.08,
+			ORLOWICZA_GARDEN, M_STONE, ORLOWICZA_GARDEN)
+	_lbox(6.4, 20.25, 3.55, 2.55, _g + ORLOWICZA_ROOF, _g + ORLOWICZA_ROOF + 0.75,
+			ORLOWICZA_DECK.darkened(0.28), M_STONE, ORLOWICZA_DECK.lightened(0.13))
+	for at: Vector2 in [Vector2(5.7, 5.4), Vector2(7.8, 9.8), Vector2(8.4, 13.4),
+			Vector2(7.8, 25.6), Vector2(9.2, 30.4), Vector2(8.4, 34.5)]:
+		_lbox(at.x, at.y, 0.7, 1.15, _g + ORLOWICZA_ROOF, _g + 30.3, ORLOWICZA_BELT.lightened(0.21))
+	_orlowicza_lane(lower, upper, belt, base, attic)
+	_orlowicza_returns(lower, upper, belt, attic)
+
+
+## The lane-facing elevation alternates shallow end loggias, projecting balconies and punched sash.
+func _orlowicza_lane(lower: PackedVector2Array, upper: PackedVector2Array, belt: PackedVector2Array,
+		base: PackedVector2Array, attic: PackedVector2Array) -> void:
+	var rhythm := [1.4, 0.7, 1.5, 0.75, 1.5, 0.75, 1.5, 0.75, 1.1]
+	for tier: PackedVector2Array in [lower, upper]:
+		var bottom := ORLOWICZA_BASE_TOP if tier == lower else ORLOWICZA_BELT_TOP
+		var width := kit_front(tier[0], tier[7])
+		var bays := kit_rhythm(0.52, width - 0.52, rhythm)
+		kit_night("flats_warm", ORLOWICZA_ROOF)
+		kit_flat(5.9)
+		for storey in 3:
+			var floor_y := _g + bottom + storey * 3.2
+			for i in bays.size():
+				var u := bays[i]
+				if i == 8:
+					kit_loggia(u, floor_y + 0.15, 2.52, 1.55, Rail.GLASS,
+							ORLOWICZA_RAIL, ORLOWICZA_WALL, ORLOWICZA_GLASS)
+				elif i % 2 == 0:
+					var half := 1.36 if i == 0 else 1.63
+					kit_casement(u, floor_y + 0.19, 2.30, half - 0.18, ORLOWICZA_FRAME,
+							ORLOWICZA_GLASS, Bars.THIRDS, false)
+					kit_balcony_run(u - half, u + half, floor_y + 0.10, Rail.GLASS,
+							ORLOWICZA_RAIL, ORLOWICZA_WALL.darkened(0.08), 1.18,
+							ORLOWICZA_WALL if storey > 0 else Color.TRANSPARENT)
+				else:
+					kit_casement(u, floor_y + 0.84, 1.55, 0.62, ORLOWICZA_FRAME,
+							ORLOWICZA_GLASS, Bars.MULLION)
+		kit_shade(0.15, width - 0.15, _g + bottom + 9.54, 0.16, ORLOWICZA_WALL)
+
+	var belt_width := kit_front(belt[0], belt[7])
+	kit_night("flats_warm", ORLOWICZA_ROOF)
+	kit_flat(5.9)
+	var belt_bays := kit_rhythm(0.45, belt_width - 0.45, rhythm)
+	for i in belt_bays.size():
+		kit_casement(belt_bays[i], _g + 13.80, 1.99, 1.22 if i % 2 == 0 else 0.62,
+				ORLOWICZA_FRAME, ORLOWICZA_GLASS, Bars.MULLION, false)
+
+	var ground_width := kit_front(base[0], base[7])
+	kit_night("retail_podium")
+	var shops := [
+		kit_rhythm(1.2, 12.0, [1, 1, 0.9]),
+		kit_rhythm(12.3, 22.5, [1, 1.1, 1]),
+		kit_rhythm(28.2, ground_width - 0.75, [1.05, 1, 1]),
+	]
+	for group: Array in shops:
+		for u: float in group:
+			kit_shopfront(u, _g + 0.13, _g + 2.72, 1.37, ORLOWICZA_FRAME,
+					ORLOWICZA_GLASS.lightened(0.13), ORLOWICZA_BELT.lightened(0.10))
+	var door := 25.35
+	kit_lobby(door - 1.22, door + 1.22, 2.82, Color("#e2c39e"))
+	kit_canopy(door, _g + 3.37, 1.57, 0.88, ORLOWICZA_BELT, ORLOWICZA_BELT)
+	var terrace_width := kit_front(base[7], base[6])
+	kit_lesenes(0.6, terrace_width - 0.6, _g + 0.18, _g + 3.56, 7, ORLOWICZA_BELT, 0.11)
+
+	var north := kit_front(attic[0], attic[11])
+	kit_night("flats_warm", ORLOWICZA_ROOF)
+	kit_flat(5.9)
+	kit_casements(kit_rhythm(0.7, north - 0.7, [1.1, 0.8, 1.4, 0.85]),
+			[_g + 26.55], 1.93, 0.83, ORLOWICZA_FRAME, ORLOWICZA_GLASS, Bars.MULLION)
+	var south := kit_front(attic[8], attic[7])
+	kit_night("flats_warm", ORLOWICZA_ROOF)
+	kit_flat(5.9)
+	kit_casements(kit_rhythm(0.7, south - 0.7, [0.85, 1.4, 0.8, 1.1]),
+			[_g + 26.55], 1.93, 0.83, ORLOWICZA_FRAME, ORLOWICZA_GLASS, Bars.MULLION)
+
+
+## Three window axes face the garage court. The park side has a stair strip beside the loggias.
+func _orlowicza_returns(lower: PackedVector2Array, upper: PackedVector2Array, belt: PackedVector2Array,
+		attic: PackedVector2Array) -> void:
+	for tier: PackedVector2Array in [lower, upper, belt]:
+		var is_belt := tier == belt
+		var bottom := ORLOWICZA_BELT_BOTTOM if is_belt else (
+				ORLOWICZA_BASE_TOP if tier == lower else ORLOWICZA_BELT_TOP)
+		var rows := [_g + bottom + 0.76]
+		if not is_belt:
+			rows.append_array([_g + bottom + 3.96, _g + bottom + 7.16])
+		var width := kit_front(tier[7], tier[6])
+		kit_night("flats_warm", ORLOWICZA_ROOF)
+		kit_flat(0.0)
+		var rhythm := [0.8, 0.8, 0.8, -0.7]
+		kit_casements(kit_rhythm(1.05, width - 1.05, rhythm), rows,
+				1.92 if is_belt else 1.43, 0.59, ORLOWICZA_FRAME, ORLOWICZA_GLASS, Bars.MULLION)
+		width = kit_front(tier[1], tier[0])
+		kit_night("flats_warm", ORLOWICZA_ROOF)
+		kit_panes(kit_rhythm(0.6, width - 0.6, [1, 1, 1, -0.6]), rows,
+				1.25, 1.48, ORLOWICZA_GLASS)
+
+		width = kit_front(tier[2], tier[1])
+		kit_night("flats_warm", ORLOWICZA_ROOF)
+		kit_flat(0.0)
+		# Leave a blind interval between the punched bays for the stair glazing.
+		var east_bays := kit_rhythm(0.62, width - 0.62, [1.25, 0.9, 0.85, -1.0, 0.8])
+		var storeys := 1 if is_belt else 3
+		kit_stair_strip(width - 5.0, _g + bottom + 0.16, _g + bottom + 3.2 * storeys - 0.12,
+				0.49, ORLOWICZA_FRAME, ORLOWICZA_STAIR_GLASS, 3.2)
+		kit_panes(east_bays.slice(1), rows, 1.23, 1.5, ORLOWICZA_GLASS)
+		for row: float in rows:
+			kit_loggia(east_bays[0], row - 0.54, 2.45, 1.43, Rail.GLASS, ORLOWICZA_RAIL,
+					ORLOWICZA_BELT if is_belt else ORLOWICZA_WALL, ORLOWICZA_GLASS)
+
+		width = kit_front(tier[4], tier[3])
+		kit_night("flats_warm", ORLOWICZA_ROOF)
+		var return_bays := kit_rhythm(0.38, width - 0.38, [0.8, 1.25, 0.85, 1.35])
+		kit_panes([return_bays[0], return_bays[2]], rows, 1.14, 1.5, ORLOWICZA_GLASS)
+		for row: float in rows:
+			for u: float in [return_bays[1], return_bays[3]]:
+				kit_loggia(u, row - 0.54, 2.45, 1.42, Rail.GLASS, ORLOWICZA_RAIL,
+						ORLOWICZA_BELT if is_belt else ORLOWICZA_WALL, ORLOWICZA_GLASS)
+
+	var width := kit_front(attic[7], attic[6])
+	kit_night("flats_warm", ORLOWICZA_ROOF)
+	kit_flat(0.0)
+	kit_casements(kit_rhythm(0.65, width - 0.65, [0.8, 0.8, 0.8, -0.7]), [_g + 26.56],
+			1.97, 0.56, ORLOWICZA_FRAME, ORLOWICZA_GLASS, Bars.MULLION)
+	width = kit_front(attic[2], attic[1])
+	kit_night("flats_warm", ORLOWICZA_ROOF)
+	kit_stair_strip(width - 4.1, _g + 26.22, _g + 29.02, 0.48,
+			ORLOWICZA_FRAME, ORLOWICZA_STAIR_GLASS, 3.2)
+	kit_panes(kit_rhythm(0.55, width - 0.55, [1.1, 1.0, -1.15, 0.78]), [_g + 26.68],
+			1.38, 1.88, ORLOWICZA_GLASS)

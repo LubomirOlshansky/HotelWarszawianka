@@ -123,10 +123,15 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-04 (rows 65-67: +0): the Wola hotels, the Royal Route models and the palace's LoD2
 ## cut, and the three Wola buildings are outside these six sectors. A fresh bake of the branch (before #1321)
 ## measured the same as its then-main (47749 on both city paths); recorded as 47310 = main after #1321.
+## 2026-12-04 (rows 68-70: +0): the replacement building walls fall outside these six sectors.
+## The fresh merged bake matched the then-main count on both city paths; recorded at main's 47310 after #1321.
+## 2026-12-04 (rows 71-72: -213): the NSA walls replace LoD2 and street-block collision in (-2, 0).
+## TVP and the row 72 sites lie outside the six sampled sectors. Both city paths agree on a fresh
+## bake: 47631 → 47418 after #1313; rebased onto main's 47310 after #1321/#1327 as 47310 - 213 = 47097.
 ## 2026-12-04 (rows 73-76: +0): the Foksal palace, Okólnik library and Karowa buildings are outside
 ## these six sectors, along with the Solec and Royal Route models. A fresh merged bake measured
-## 47310 on both city paths. The older 47749 baseline precedes #1313 (-118) and rows 62-64 (-321).
-const TOTAL := 47310
+## the then-main count on both city paths; recorded at main's 47097 after #1329 (+0 here).
+const TOTAL := 47097
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The

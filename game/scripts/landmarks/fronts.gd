@@ -319,6 +319,7 @@ const LM_BLOCKS := [
 	"1871615",  # Sądy na Lesznie: the whole court model includes the façades and roofs
 	"1371716",  # Pałac Mostowskich: the whole palace and its roofs are built in muranow.gd
 	"50228689",  # Kredytowa 1: the whole ethnographic museum is built in plac.gd
+	"28619385",  # Czackiego 3/5: Dom Technika is built whole in plac.gd
 	"295124092", "699441160",  # Generation Park X and Z: rebuilt whole in wola.gd (`gpxz`)
 	"947208951",  # Meridian: the whole office model includes its street front (wola.gd `meridian`)
 	"2892939",  # Oxygen: the whole office ring is built in wola.gd (`oxygen`)
@@ -341,6 +342,7 @@ const LM_BLOCKS := [
 	"235884187", "235884189",  # Eastern Wall: the white tower is built whole (`tower_white`)
 	"84866914",  # Pałac Blanka is built whole in old_town.gd.
 	"45169196", "127717716", "156960831", "27469112",  # the returns and north approach rebuilt by MDM
+	"263930393",  # NSA's Boduena 3/5 wing and podium are built whole.
 	"1312753929", "449271424",  # Moxy Warsaw City and ibis Styles Warszawa City in wola.gd
 	"24881939",  # Pałac Tyszkiewiczów-Potockich in old_town.gd
 	"1899148",  # Kamienica Wolfa Krongolda in wola.gd
