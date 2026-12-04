@@ -37,6 +37,7 @@ const BUDGET := {
 	"kamienica_muranow": 2600,
 	"pasaz_muranow": 1250,
 	"plywalnia_foka": 570,
+	"impan": 2000, "wydzial_pedagogiczny": 2100, "biblioteka_publiczna_sc": 2050,  # South Centre, queue #85
 	"bruhl_dig": 3000,  # 2026-12-03: the June 2026 archaeology of Pałac Brühla (Codex, measured 2995)
 	"palac_saski": 8000,  # 2026-12-03 reel era 1930/2030 only (--era=): the Saxon Palace whole (measured 7852)
 	"palac_bruhla": 6000,  # 2026-12-03 reel era only: Pałac Brühla (measured 3510)

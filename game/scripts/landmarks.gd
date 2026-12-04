@@ -204,6 +204,15 @@ const INFO := {
 	"nowolipie17b": ["Nowolipie 17B",
 			"Pięciokondygnacyjny blok za pawilonami na Muranowie.",
 			"A five-storey Muranów apartment block behind the pavilions."],
+	"impan": ["Instytut Matematyczny PAN",
+			"Dawna szkoła przy Śniadeckich z niebieskim dachem.",
+			"A former school on Śniadeckich with a blue mansard."],
+	"wydzial_pedagogiczny": ["Wydział Pedagogiczny UW",
+			"Gmach przy Mokotowskiej o dwóch szerszych skrzydłach.",
+			"The Mokotowska faculty has two projecting end wings."],
+	"biblioteka_publiczna_sc": ["Biblioteka Publiczna na Koszykowej",
+			"Kamienny front osłania dwie czytelnie pod szklanymi dachami.",
+			"The stone front hides two glass-roofed reading courts."],
 	"kino_muranow": ["Kino Muranów",
 			"Kino studyjne z 1951 roku. Przed nim fontanna z puttami.",
 			"An arthouse cinema since 1951. A fountain with putti in front."],
@@ -2164,6 +2173,7 @@ func _find_sites() -> void:
 	# Row 44 has cards. Its site indices must still match the picking IDs.
 	_find_okrzei44()
 	_find_south_centre_offices()
+	_find_south_centre_institutions()
 	_find_nobu_and_sww()
 	_find_ibis_hotels()
 	var bagienski := _landmark("Kamienica Bagieńskiego")
@@ -2549,6 +2559,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_sanepid(s)
 			"kai":
 				_build_kai(s)
+			"impan":
+				_build_impan(s)
+			"wydzial_pedagogiczny":
+				_build_wydzial_pedagogiczny(s)
+			"biblioteka_publiczna_sc":
+				_build_biblioteka_publiczna_sc(s)
 			"pod_strzelcem":
 				_build_pod_strzelcem(s)
 			"instytut_pileckiego":

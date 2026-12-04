@@ -28,6 +28,7 @@ const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
 		"zaglebie_row": 850, "nowolipie17b": 2250,
+	"impan": 2000, "wydzial_pedagogiczny": 2100, "biblioteka_publiczna_sc": 2050,  # South Centre, queue #85
 		"ethos": 3000,
 		"nautilus": 2500,
 		"nbp_centrala": 3000,
@@ -256,6 +257,31 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("row 84: %s would be dropped at %s" % [muranow_neighbours[at], at])
 	if _host_at(marks, Vector2(-1661.50, -1209.80), {}).get("key") != "kino_muranow":
 		problems.append("row 84: Kino Muranów lost its separate cinema site")
+	# Row 85: the LoD2 run centres and the OSM vertex means used by the two replacement passes.
+	var south_centre := {
+		"impan": [Vector2(-625.46, 1372.52), Vector2(-626.94, 1377.37)],
+		"wydzial_pedagogiczny": [Vector2(-333.14, 1441.83), Vector2(-336.02, 1443.0)],
+		"biblioteka_publiczna_sc": [
+			Vector2(-396.54, 1232.03), Vector2(-393.41, 1256.74), Vector2(-395.80, 1284.66),
+			Vector2(-368.54, 1264.76), Vector2(-357.42, 1245.16), Vector2(-358.55, 1261.57),
+			Vector2(-370.29, 1282.96), Vector2(-398.51, 1284.34), Vector2(-396.00, 1229.50),
+			Vector2(-365.58, 1264.41), Vector2(-392.94, 1252.64),
+		],
+	}
+	for key: String in south_centre:
+		for at: Vector2 in south_centre[key]:
+			if not marks.replaces(at) or _host_at(marks, at, {}).get("key", "") != key:
+				problems.append("%s: mapped shell or LoD2 run at %s survives its replacement" % [key, at])
+	for at: Vector2 in [
+		Vector2(-600.75, 1359.9), Vector2(-654.15, 1394.5), Vector2(-657.9, 1365.3),
+		Vector2(-365.45, 1410.9), Vector2(-309.8, 1390.75), Vector2(-392.35, 1472.05),
+		Vector2(-328.0, 1281.9), Vector2(-324.8, 1259.65), Vector2(-367.6, 1198.7),
+	]:
+		var owner: String = _host_at(marks, at, {}).get("key", "")
+		if south_centre.has(owner):
+			problems.append("%s: the neighbouring building at %s would be replaced" % [owner, at])
+	if _host_at(marks, Vector2(-600.75, 1359.9), {}).get("key", "") != "mdm":
+		problems.append("impan: the northeast neighbour would leave the MDM model")
 	for s: Dictionary in marks.sites:
 		if s["key"] in ["muzeum", "metropolitan", "dosir", "szpital_praski", "atrium2", "mlt_west", "pereca",
 				"cyfryzacja", "radisson_coll", "atelier", "ethos", "nautilus", "architektura",
@@ -1399,6 +1425,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks.build(rec, Rect2(), key)
 		"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki", "boduen", "rostkowski", "krongold", "urzad_telekom", "cst", "pasaz_saski", "saski_park", "grzybowska_park", "min_nauki", "kiersnowska", "pw_elektroniki", "itb", "stolowka_pw", \
 				"pw_elektrotechniki", "pw_fizyki", "nowa_kreslarnia":
+			marks.build(rec, Rect2(), key)
+		"impan", "wydzial_pedagogiczny", "biblioteka_publiczna_sc":
 			marks.build(rec, Rect2(), key)
 		"przezdziecki", "bibl_krasinskich", "bbn", "pth_higieniczne", "solec_residence", "gfk_polonia", "pod_gryfami", "indigo", "brzozowski":
 			marks.build(rec, Rect2(), key)
