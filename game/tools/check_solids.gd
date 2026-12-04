@@ -116,13 +116,17 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## (47749 → 47631), measured on a fresh cloud bake of the branch after merging main, both city paths
 ## equal. The block's walls were 116 `building` faces in (-2, 0) (376 → 260, measured with and without
 ## it on the runtime path); the other 2 came in with main's merges since the last record.
+## 2026-12-03 (rows 62–64): -321 faces (47749 → 47428 on the fresh bake before #1313 merged; recorded as then-main plus this delta, 47631 → 47310 after it). In (-2, 1) the
+## Nowogrodzka exchanges replace their LoD2 shells and the old Telegraph Office street block
+## with landmark walls, and the landmark guard hardens nearby fence segments. The Saski Park
+## cut and the other row 63 and 64 replacements are outside these six sectors.
 ## 2026-12-03 (the low walls, tools/object_types.py v6): -416 faces (47749 → 47333): the tram railings,
 ## 1.2 m yard walls and stairs' balustrades the bake now classes S, and the walls that were S already,
 ## break (city_barriers.gd SOFT_CLASSES) and file no faces. Both measured with their own `--record` on
 ## the cloud: before on main's map and scripts (47675 before PT-78, TOTAL_TYPED 47430), after on a fresh
 ## bake of the branch merged with main (PT-78's +74 in both).
-## Both together after the merge: 47631 - 416 = 47215.
-const TOTAL := 47215
+## Both together after the merge: 47310 - 416 = 46894.
+const TOTAL := 46894
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The

@@ -8539,5 +8539,17 @@
     ["Podium. Premia uznaniowa: uznano, że mała.", "Podium. A discretionary bonus: at their discretion, small.", {"only": "p23"}],
     ["Poza podium. Feedback dostaniesz na piśmie. Kiedyś.", "Off the podium. You'll get feedback in writing. Someday.", {"only": "p46"}],
     ["Brak mety. W systemie: urlop na żądanie.", "Did not finish. In the system: leave on demand.", {"only": "dnf"}]
+  ],
+  "chair_guard": [
+    ["Przepustka? Nie ma. Wyścig krzeseł? Czwarta winda, 45. piętro.", "A pass? No pass. Chair race? Lift four, floor 45.", {"only": "hello"}],
+    ["Ja nic nie widziałem. Ja od dwudziestu lat nic nie widzę.", "I saw nothing. I've been seeing nothing for twenty years.", {"only": "hello"}],
+    ["Tylko nie windą towarową. Tam jeździ zarząd. Hulajnogami.", "Not the goods lift. That one's for the board. They ride scooters in it.", {"only": "hello"}],
+    ["Głównym wejściem wchodzą klienci. Krzesła wchodzą tędy.", "Clients use the front door. Chairs come in this way.", {"only": "door"}],
+    ["Pierwszy wyścig dnia. Premia razy dwa, rozsądek przez dwa.", "First race of the day. Double the bonus, half the sense.", {"only": "first"}],
+    ["Zrzutka na kawę to 20 zł. Dziś stawia firma. Dziś.", "The coffee fund is 20 zł. Today the firm pays. Today.", {"only": "broke"}],
+    ["Budżet premiowy wyczerpany. Jeździsz dla chwały. I dla Jadzi.", "The bonus budget is spent. You race for glory. And for Jadzia.", {"only": "spent"}],
+    ["Awans. Nowa wizytówka, ta sama pensja.", "A promotion. New business card, same salary.", {"only": "league"}],
+    ["I jak, premia jest? To jutro też nic nie widziałem.", "Well, got a bonus? Then I saw nothing tomorrow either.", {"only": "bye_won"}],
+    ["Głowa do góry. W windzie i tak nikt nie patrzy w oczy.", "Chin up. Nobody makes eye contact in a lift anyway.", {"only": "bye_lost"}]
   ]
 }
