@@ -794,6 +794,12 @@ const INFO := {
 	"rpo": ["Biuro Rzecznika Praw Obywatelskich",
 			"Zabytkowe kamienice z otwartym dziedzińcem przy Długiej.",
 			"Historic houses around an open courtyard on Długa."],
+	"radziwillowa": ["Pałac Marii Radziwiłłowej",
+			"Pałac przy Długiej 26 z czerwonym dachem i lukarnami.",
+			"A palace at Długa 26 with a red roof and dormers."],
+	"sad_rejonowy_ogrodowa": ["Sąd Rejonowy przy Ogrodowej 51A",
+			"Dwa skrzydła sądu obejmują podwórze przy Ogrodowej.",
+			"Two courthouse wings frame a yard off Ogrodowa."],
 	"nobu_hotel": ["Hotel NOBO",
 			"Szklane skrzydło łączy się z dawną kamienicą przy Wilczej.",
 			"A stepped glass wing joins the old tenement on Wilcza."],
@@ -1878,6 +1884,12 @@ func _find_sites() -> void:
 	# The Długa whole-building models keep their courts open.
 	_find_rpo()
 	_find_dluga_palaces()
+	var radziwillowa := _landmark("Pałac Marii z Lubomirskich Radziwiłłowej")
+	if radziwillowa.size() >= 3:
+		_add_site("radziwillowa", [radziwillowa])
+	var sad_51a := _tallest_at(SAD_51A_AT)
+	if sad_51a.size() >= 3:
+		_add_site("sad_rejonowy_ogrodowa", [sad_51a])
 	# Bracka and Plac Trzech Krzyży (CITY_INVENTORY 80-82, 2026-11-03): Vitkac, Jabłkowski's, the Sheraton.
 	_find_bracka()
 	# The BGK building next to Vitkac (F, 2026-11-03), from the Mac photo gather.
@@ -2470,6 +2482,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_norway_house(s)
 			"rpo":
 				_build_rpo(s)
+			"radziwillowa":
+				_build_radziwillowa(s)
+			"sad_rejonowy_ogrodowa":
+				_build_sad_rejonowy_ogrodowa(s)
 			"nobu_hotel":
 				_build_nobu_hotel(s)
 			"sww":

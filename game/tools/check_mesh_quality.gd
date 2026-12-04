@@ -291,6 +291,8 @@ const BUDGET := {
 	"stratos": 1900,
 	"norway_house": 2200,
 	"rpo": 1400,
+	"radziwillowa": 1350,
+	"sad_rejonowy_ogrodowa": 1450,
 	"nobu_hotel": 2550,
 	"sww": 1200,
 	"teppera_duckerta": 2175,

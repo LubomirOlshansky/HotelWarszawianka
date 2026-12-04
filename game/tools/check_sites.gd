@@ -69,6 +69,8 @@ const BUDGET := {
 		"stratos": 1900,
 		"norway_house": 2200,
 		"rpo": 1400,
+		"radziwillowa": 1350,
+		"sad_rejonowy_ogrodowa": 1450,
 		"nobu_hotel": 2550,
 		"sww": 1200,
 		"teppera_duckerta": 2175,
@@ -853,6 +855,25 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("kiersnowska: the neighbouring CEDET site lost its part at %s" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_1026418146", "pf_b12779"]):
 		problems.append("Row 64: the superseded ministry block or Bracka 18 front is still registered")
+	# Row 77: the LoD2 run and OSM shell centres of each site are distinct.
+	var row77_sources := {
+		"radziwillowa": [Vector2(-1297.53, -1580.61), Vector2(-1299.60, -1582.00)],
+		"sad_rejonowy_ogrodowa": [Vector2(-2619.74, -369.17), Vector2(-2622.70, -378.40)],
+	}
+	for key: String in row77_sources:
+		for at: Vector2 in row77_sources[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: the LoD2 run or OSM shell at %s is not replaced" % [key, at])
+	# Keep the forecourt ranges, Komora Celna, and the other houses around the palace.
+	# Keep both court-side rows, the apartment abutter and the foreground roof.
+	for at: Vector2 in [
+		Vector2(-1290.90, -1549.50), Vector2(-1295.70, -1529.47), Vector2(-1270.30, -1575.89),
+		Vector2(-1257.21, -1586.45), Vector2(-1282.98, -1611.60), Vector2(-1245.58, -1611.33),
+		Vector2(-2633.54, -402.55), Vector2(-2597.77, -375.94), Vector2(-2570.65, -396.67),
+		Vector2(-2654.31, -429.58), Vector2(-2634.52, -439.76), Vector2(-2674.27, -369.95),
+	]:
+		if marks.replaces(at):
+			problems.append("row 77: the neighbouring LoD2 run at %s would be dropped" % at)
 	if dropped < 3 or kept < 3:
 		problems.append("the zone test found %d buildings to drop and %d to keep (map changed?)" % [dropped, kept])
 	print("check_sites: zones: %d buildings dropped under the sites, %d neighbours kept" % [dropped, kept])
@@ -1148,6 +1169,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 				"bialy_palacyk", "rezydencja_orlowicza":
 			marks.build(rec, Rect2(), key)
 		"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki", "boduen", "rostkowski", "krongold", "urzad_telekom", "cst", "pasaz_saski", "saski_park", "grzybowska_park", "min_nauki", "kiersnowska", "pw_elektroniki", "itb", "stolowka_pw":
+		"rpo", "radziwillowa", "sad_rejonowy_ogrodowa", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski":
 			marks.build(rec, Rect2(), key)
 		"krakowiacy":
 			marks._build_krakowiacy(s)
