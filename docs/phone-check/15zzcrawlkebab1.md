@@ -1,0 +1,2 @@
+part: 4
+| 15zzcrawlkebab1 | At night take a bar-crawl call on the Craft Route (THE TAPCZAN, KRAFTOWNIA, MACKI I KUFLE). After the third bar drive the group to KEBAB U KEMALA and make their order with the thumb. | The group shouts for the kebab at once, the status says KEBAB with its own clock, the ticket says EKIPA CHCE with their dish and sauce, BLIP says EKIPA PŁACI and nothing is charged, the result card quotes the kebab and names its złoty. | Crawl kebab |
