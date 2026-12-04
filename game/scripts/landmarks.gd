@@ -2403,6 +2403,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_bruhl_dig(s)
 			"palac_saski":
 				_build_palac_saski()
+			"poniatowski_1930":
+				_build_poniatowski_1930()
 			"palac_bruhla":
 				_build_palac_bruhla(s)
 			"krolewska_1930":
