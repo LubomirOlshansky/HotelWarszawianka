@@ -1656,7 +1656,25 @@ func _check_arrows(hud: CanvasLayer, tag: String) -> void:
 	controls.arrows = 0
 	controls.drive(car, Vector2.ZERO, false, {}, true, false, 0.0, 1.0 / 60.0)
 	var none: float = car.steer
+	# The keyboard (the iPhone app on a Mac, 2026-12-03): a held D or → ramps exactly like the
+	# right arrow; before, a key gave full lock in its first frame and every tap jerked the car.
+	var kfirst := 0.0
+	var kfull := 0.0
+	var kflip := 0.0
+	controls.release()
+	for i in 31:
+		controls.drive(car, Vector2.ZERO, false, {"right": true, "up": true}, false, false, 0.0, 1.0 / 60.0)
+		if i == 0:
+			kfirst = car.steer
+	kfull = car.steer
+	controls.drive(car, Vector2.ZERO, false, {"left": true, "up": true}, false, false, 0.0, 1.0 / 60.0)
+	kflip = car.steer
+	controls.drive(car, Vector2.ZERO, false, {"up": true}, false, false, 0.0, 1.0 / 60.0)
+	var knone: float = car.steer
 	car.free()
+	if absf(kfirst + controls.ARROW_START) > 0.02 or not is_equal_approx(kfull, -1.0) or absf(kflip - controls.ARROW_START) > 0.02 or knone != 0.0:
+		problems.append("%s keys: D held gave %.2f at once, %.2f after 0.5 s, A then %.2f, let go %.2f (want -%.2f, -1, %.2f, 0)"
+				% [tag, kfirst, kfull, kflip, knone, controls.ARROW_START, controls.ARROW_START])
 	if absf(first - controls.ARROW_START) > 0.02 or not is_equal_approx(full, 1.0) or absf(flip + controls.ARROW_START) > 0.02 or none != 0.0:
 		problems.append("%s arrows: the ramp gave %.2f at once, %.2f after 0.5 s, %.2f on the other arrow, %.2f let go (want %.2f, 1, -%.2f, 0)"
 				% [tag, first, full, flip, none, controls.ARROW_START, controls.ARROW_START])

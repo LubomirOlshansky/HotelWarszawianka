@@ -34,12 +34,12 @@ sectors/weights.json                   (each sector's nodes, pieces, bytes)
   conflict hotspot: on a conflict, take main's file, re-bake the merged tree and `--record` again,
   never hand-merge the numbers.
 - Skill `bake-map` before editing any bake. Roads have their own system (skill `road-design`).
-- The last pass of `bake_osm.py` is `tools/object_types.py` (city objects plan step 5): each barrier
-  line's type, class, hazard and height by setting are decided here, in the bake, never at run time;
+- In `bake_osm.py`, `tools/object_types.py` (city objects plan step 5) assigns each barrier
+  line's type, class, hazard and height.
   `tools/overlay_object_types.py` draws the type plot and the 20-sample check's contact sheets.
   After it (and `parked_thin`) runs `tools/barrier_gates.py` (walls look W8): the gaps where a footway
   crosses a line (`g`) and the gate ends at the openings the bake cut (`ge`), read by the game only
-  under `barrier_look` typed and panels.
+  under `barrier_look` typed and panels. `tools/centralna_ground.py` uses the finished walls and parked rows.
 - Roads the 10 m ground grid tears (an embankment or a cutting smeared into the asphalt, the
   ground poking through it) get a ground profile of their own from `tools/road_profiles.py`: one
   table entry a place, applied by `bake_osm.py` after `lane_tapers.py` (and on a baked map).
@@ -122,6 +122,7 @@ preloads is loaded before the title can show (`check_boot` holds the list).
 | Layer | What | Command |
 | --- | --- | --- |
 | Map data | invariants and counts | `python3 -I tools/check_map_data.py`, `check_roads.py`, `check_streets.py`, `road_truth.py` (lanes, turns, roundabouts) ...; `pocket_finder.py` lists the dead-end traps off the road |
+| Warszawa Centralna ground | asphalt, granite, parking paint and lamps | `python3 -I tools/centralna_ground.py [MAP_DIR] [--check]` runs as the final `bake_osm.py` pass and can also run on the finished map |
 | Rules | pure scripts, no map | `game/tools/check_*.gd` (about 200), each prints `<name>: OK` |
 | Headless runs | the game for N seconds with flags; `boot-run` starts it as a player's launch does (the title first, the game loaded behind it) | `tools/verify.sh` steps `plain`, `prebuilt`, `boot-run`, `police-runs` ... |
 | All of it | one PASS / WARN / FAIL table | `tools/verify.sh [--quick]`; the steps and their sets are one list, `tools/ci_steps.txt`; CI picks its jobs from the changed paths (`tools/ci_tier.py`) and sums them up in one `gate` check; main runs every group but `local`, and the nightly (`.github/workflows/nightly.yml`, 01:30 UTC) runs `local` in shards with one summary (`tools/nightly_summary.py`, artifact `nightly-summary`). A row red on main is named with its fix thread in `tools/ci_tier.py` `NIGHTLY_KNOWN_RED` and still fails the night; nobody removes a name from that list without a green run of that step (the summary then says "known red, now passing: remove the line") |

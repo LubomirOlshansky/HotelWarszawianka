@@ -198,6 +198,12 @@ const TOWERS := [
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
 const INFO := {
+	"zaglebie_row": ["Zagłębie Kebabowe",
+			"Rząd pawilonów z zielonymi dachami przy alei Jana Pawła II.",
+			"A row of green-roofed pavilions on Aleja Jana Pawła II."],
+	"nowolipie17b": ["Nowolipie 17B",
+			"Pięciokondygnacyjny blok za pawilonami na Muranowie.",
+			"A five-storey Muranów apartment block behind the pavilions."],
 	"kino_muranow": ["Kino Muranów",
 			"Kino studyjne z 1951 roku. Przed nim fontanna z puttami.",
 			"An arthouse cinema since 1951. A fountain with putti in front."],
@@ -746,6 +752,9 @@ const INFO := {
 	"feniks": ["Biurowiec Feniks",
 			"Szklana fasada przy Żelaznej skręca w kamienny front Siennej.",
 			"A glass front on Żelazna turns into stone along Sienna."],
+	"kemal": ["Kebab u Kemala",
+			"Bar pod długim modernistycznym blokiem przy Alejach Jerozolimskich.",
+			"A kebab shop under the long modernist slab on Aleje Jerozolimskie."],
 	"prosta_office": ["Biurowiec Prosta Office Center",
 			"Szklane pasy od Prostej, trzy kamienne ryzality od Pańskiej.",
 			"Glass bands face Prosta, three stone bays face Pańska."],
@@ -2274,6 +2283,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 		_flood_frac = FLOOD_CREAM
 		built += 1
 		match key:
+			"zaglebie_row":
+				_build_zaglebie_row(s)
+			"nowolipie17b":
+				_build_nowolipie17b(s)
 			"palace":
 				_build_palace(s)
 			"tarasy":
@@ -2514,6 +2527,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_klif(s)
 			"feniks":
 				_build_feniks(s)
+			"kemal":
+				_build_kemal(s)
 			"prosta_office":
 				_build_prosta_office(s)
 			"zegar":
