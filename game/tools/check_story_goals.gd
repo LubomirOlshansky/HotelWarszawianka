@@ -147,7 +147,8 @@ func _xz(v: Vector3) -> Vector2:
 
 
 ## Tajny klient: Kemal's kerb ring (leg 1 from the spawn), the Palm's kerb ring (leg 2 from Kemal's) and
-## the race back to Kemal's (leg 3 from the Palm), the rings tajny_klient.gd sets its beacon on.
+## the race back to Kemal's (leg 3 from the Palm, its finish circle's middle, `race_finish`), the rings
+## tajny_klient.gd sets its beacon on.
 func _tajny(graph: LaneGraph, map: Node3D, data: Dictionary, origin: Array, spawn: Vector2) -> void:
 	var jobs := Jobs.new()
 	jobs.graph = graph
@@ -176,7 +177,9 @@ func _tajny(graph: LaneGraph, map: Node3D, data: Dictionary, origin: Array, spaw
 	var palm_at := _xz(palm["ring"]) if palm.has("ring") else Vector2.INF
 	_goal("Tajny klient leg 1 / Kemal's kerb", shop_at, spawn)
 	_goal("Tajny klient leg 2 / the Palm's kerb", palm_at, shop_at if shop_at.is_finite() else spawn, Tajny.PALM, Tajny.PALM_AREA_R)
-	_goal("Tajny klient leg 3 / race back to Kemal's", shop_at, palm_at if palm_at.is_finite() else spawn)
+	# The race back's finish circle: across both carriageways of Aleje Jerozolimskie (`race_finish`).
+	var race_at := Tajny.race_finish(graph, shop_at, int(shop["edge"]), float(shop["s"])) if shop.has("ring") else Vector2.INF
+	_goal("Tajny klient leg 3 / race back to Kemal's", race_at, palm_at if palm_at.is_finite() else spawn)
 	tajny.free()
 	crowds.free()
 	jobs.free()

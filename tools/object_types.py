@@ -70,7 +70,11 @@ CTX_FILE = os.path.join(ROOT, "data", "raw", "osm", "object_context.json")
 # map, the way W3 brought the stadium's ids in (fix_types is idempotent without the guard: on a map
 # at the old version with no new entry only the stamp changes). check_object_overrides.gd (verify
 # `overrides`) and street_pass.py --check fail while an entry has not reached centrum.json.
-VERSION = 5
+# 6 (fence check, 2026-12-03): 65 long guessed fences by footways and streets typed by id from Street
+# View (road_objects.json `types`, reasons "fence check 2026-12-03: ..."): every one seen stands on the
+# street, but the guessed look was wrong for most; and the rule ctx_bars below
+# (docs/changes/2026-12-03-fence-check.md).
+VERSION = 6
 KEY = "object_types"
 KINDS = ("fence", "wall", "hedge")
 LON0, LAT0 = 21.0240, 52.2340
@@ -220,6 +224,8 @@ RULES = {
     # square's planter edges and the kerbs' bollard rows
     "id_type": (0, "tag"), "tall_fence": (2, "tag"), "tall_hedge": (2, "tag"),
     "ctx_square": (4, "context"), "kerb_posts": (4, "context"),
+    # v6 (fence check): a setting's mesh_panel away from a pitch is steel bars
+    "ctx_bars": (4, "context"),
 }
 for _s in SETTING_ORDER:
     RULES["ctx_" + _s] = (4, "context")
@@ -980,6 +986,15 @@ SQUARE_SHARE, SQUARE_PATH_R, SQUARE_PATHS, SQUARE_BLD_R, SQUARE_H = 0.5, 4.0, 2,
 SQUARE_SURFACES = ("paving", "granite")
 KERB_SHARE, KERB_EDGE_R, KERB_BLD_R = 0.6, 2.5, 6.0
 DROPPED_V2 = {"kerb_posts"}
+# v6 (fence check, 2026-12-03): ctx_bars. A fence v1 typed mesh_panel by its setting alone (tc
+# context: a school, a playground or a pitch round it, walls doc 5 step 4), not by a pitch, is black
+# steel bars: bars_black, tc context, the class by the type (S). Street View of the longest guessed
+# fences by footways and streets (refs/fences, judged in the fence-check thread, 2026-12-03): of 30
+# context mesh_panel lines seen, 22 were steel bars (black, grey or painted green; with or without
+# piers), 3 welded mesh (round playgrounds), 5 other (hoarding, glass, wood, openwork concrete, railing). A
+# pitch keeps its mesh (ball-stop nets and pitch panels): no sample, nor a point CTX_PITCH_R m to
+# either side, inside an OSM pitch. A line a street check confirmed as mesh keeps it by id (id_type).
+CTX_PITCH_R = 4.0
 
 
 class FixEvidence:
@@ -994,6 +1009,10 @@ class FixEvidence:
         for s in d.get("surfaces", []):
             if s.get("k") in SQUARE_SURFACES:
                 self.square.add(pairs(s["p"]), s["k"])
+        self.pitch = Polys()
+        for a in d.get("areas", []):
+            if a.get("k") == "pitch":
+                self.pitch.add(pairs(a["p"]), "pitch")
         self.foot, self.bld, self.road = Segs(), Segs(), Segs()
         for i, p in enumerate(d.get("paths", [])):
             if p.get("k") == "foot":
@@ -1004,6 +1023,14 @@ class FixEvidence:
         for i, r in enumerate(d.get("roads", [])):
             self.road.add(pairs(r["p"]), i)
             self.road_w.append(float(r.get("w", 6.0)))
+
+    def by_pitch(self, l):
+        """Whether a sample of line `l`, or a point CTX_PITCH_R m to either side of one, is in a pitch."""
+        for q, _ang, nrm in samples(pairs(l["p"])):
+            for s in (0.0, CTX_PITCH_R, -CTX_PITCH_R):
+                if self.pitch.at((q[0] + nrm[0] * s, q[1] + nrm[1] * s)):
+                    return True
+        return False
 
     def edge(self, q, r=25.0):
         """The distance from q to the nearest carriageway's edge (negative inside it), or None."""
@@ -1045,6 +1072,9 @@ def fix_decide(l, ev, types):
         return "tall_fence", "ball_net", None
     if k == "hedge" and h is not None and h >= TALL_HEDGE_H and ty != "hedge_tall" and "hedge_tall" not in DROPPED_V2:
         return "tall_hedge", "hedge_tall", None
+    if k == "fence" and tc == "context" and ty == "mesh_panel" and not l.get("hz") and "ctx_bars" not in DROPPED_V2 \
+            and not ev.by_pitch(l):
+        return "ctx_bars", "bars_black", None
     if tc != "default" or l.get("hz"):
         return None
     if k == "wall" and "ctx_square" not in DROPPED_V2 and (h is None or h < SMASH_BELOW):
@@ -1335,7 +1365,8 @@ def selftest():
     # v2: the fixes on lines v1 typed (W3)
     def typed(k, p, ty, tc, sc, **kw):
         return dict({"k": k, "p": p, "ty": ty, "tc": tc, "sc": sc}, **kw)
-    d2 = {"ped_zones": [{"z": "x", "p": [0, 0, 100, 0, 100, 100, 0, 100]}], "areas": [], "surfaces": [],
+    d2 = {"ped_zones": [{"z": "x", "p": [0, 0, 100, 0, 100, 100, 0, 100]}], "surfaces": [],
+          "areas": [{"k": "pitch", "p": [900, 0, 960, 0, 960, 40, 900, 40]}],
           "buildings": [{"p": [40, 50, 60, 50, 60, 60, 40, 60]}],
           "paths": [{"k": "foot", "p": [300, 0, 300, 100]}, {"k": "foot", "p": [304, 0, 304, 100]}],
           "roads": [{"k": "residential", "w": 10.0, "p": [0, 500, 200, 500]}], KEY: {"v": 1},
@@ -1349,7 +1380,11 @@ def selftest():
                     typed("fence", [500, 20, 560, 20], "bars_black", "tag", "S", h=6.4),            # tall, OSM's type: left
                     typed("fence", [500, 40, 560, 40], "parapet_concrete", "context", "H", h=6.2, hz="drop"),  # heavy: left
                     typed("hedge", [500, 60, 560, 60], "hedge_low", "context", "S", h=3.0),         # a tall hedge
-                    typed("fence", [700, 0, 760, 0], "mesh_panel", "context", "S", hs=1.6)]}        # by id
+                    typed("fence", [700, 0, 760, 0], "mesh_panel", "context", "S", hs=1.6),         # by id
+                    typed("fence", [800, 0, 860, 0], "mesh_panel", "context", "S", hs=1.6),         # v6: no pitch, bars
+                    typed("fence", [900, 43, 960, 43], "mesh_panel", "context", "S", hs=1.6),       # v6: 3 m off a pitch: left
+                    typed("fence", [800, 20, 860, 20], "mesh_panel", "tag", "S"),                   # v6: OSM's own type: left
+                    typed("fence", [800, 40, 860, 40], "mesh_panel", "context", "H", hz="drop")]}   # v6: hard by a hazard: left
     sid = stable_id("fence", [700, 0, 760, 0])
     rows2 = []
     fix_types(d2, rows2, types={sid: "stadium_fence"})
@@ -1360,12 +1395,14 @@ def selftest():
              ("post_row", "context", "S", 0.9) if kerb else ("fence_plain", "default", "S", 1.4),
              ("fence_plain", "default", "S", 1.4),
              ("ball_net", "tag", "S", None), ("bars_black", "tag", "S", None), ("parapet_concrete", "context", "H", None),
-             ("hedge_tall", "tag", "S", None), ("stadium_fence", "tag", "S", 2.3)]
+             ("hedge_tall", "tag", "S", None), ("stadium_fence", "tag", "S", 2.3),
+             ("bars_black", "context", "S", 1.8), ("mesh_panel", "context", "S", 1.6), ("mesh_panel", "tag", "S", None),
+             ("mesh_panel", "context", "H", None)]
     for n, (g, w) in enumerate(zip(got2, want2)):
         check("v2 line %d" % n, g, w)
     fx = FixEvidence(d2)
     check("kerb measure", (fix_measure(d2["lines"][4], fx)["kerb"] >= KERB_SHARE, fix_measure(d2["lines"][5], fx)["kerb"]), (True, 0.0))
-    fixes = {"ctx_square": 2, "id_type": 1, "tall_fence": 1, "tall_hedge": 1}
+    fixes = {"ctx_bars": 1, "ctx_square": 2, "id_type": 1, "tall_fence": 1, "tall_hedge": 1}
     if kerb:
         fixes["kerb_posts"] = 1
     check("v2 rules", sorted(r["rule"] for r in rows2), sorted(r for r, n in fixes.items() for _ in range(n)))

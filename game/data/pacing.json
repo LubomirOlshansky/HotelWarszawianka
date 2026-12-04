@@ -123,6 +123,10 @@
 		"card_rest": 2.5,
 		"call_rest": 20
 	},
+	"chairs": {
+		"_note": "The office-chair race's invite (chair_race.gd, chair-race.md 13.12): after a beer-pong game against the open-space crew at THE TAPCZAN (or any pong win in an older save), a COTAM note invites the player to the Spire's staff door invite_after s of free driving later (the quiet after a finish and a hidden HUD wait).",
+		"invite_after": [20, 40]
+	},
 	"tajny": {
 		"_note": "The Tajny klient opening (tajny_klient.gd): Kebabulo rings call_at s into the first drive, again retry s after a no; his call card lives ring_life s; the kebab is warm for warm s from Kemal's counter; DŻEMINI's bribe comes bribe_at s into that drive and waits bribe_life s; the banners stay banner s.",
 		"call_at": [25, 35],

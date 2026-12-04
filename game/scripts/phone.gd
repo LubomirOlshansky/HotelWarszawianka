@@ -3,7 +3,9 @@ extends RefCounted
 ## button opens phone_hub.gd with phone_rules.gd's `model` of the game's facts. QUESTS opens the big
 ## QUESTS screen (`full_map.open_screen`); ŁUBER and GŁODNO search inside the phone, then offer:
 ## ŁUBER the next passenger (`rides.peek`, TAKE = `rides.take_peeked`), GŁODNO the nearest kebab
-## place from the side jobs (main.gd `_quest_entries`; TAKE pins it, the map arrow). The game pauses
+## place from the side jobs (main.gd `_quest_entries`; TAKE pins it, the map arrow). ŁUBER is the one
+## way to ask for a ride (F 2026-12-03): the ZADANIA row opens it (`open_app`), the top row has no
+## ŁUBER button. The game pauses
 ## under the card (PauseReasons.PHONE). It reads the game through `m` (main.gd) when it is used, so it
 ## can be built before the systems it asks.
 ## Add-ons: Beehave and Dialogue Manager not used (a menu, no behaviour and no conversation).
@@ -67,6 +69,19 @@ func open() -> void:
 	m.call("_blip_sound")
 	(m.get("_pause") as PauseReasons).hold(PauseReasons.PHONE)
 	hud.open_phone(Rules.model(facts()))
+
+
+## The phone opened straight on one app (F 2026-12-03: the ZADANIA row "ask for a ride" opens ŁUBER
+## here, the one way to ask for a ride). An app that is off now (no ride possible) leaves the home
+## up, where its tile says why.
+func open_app(key: String) -> void:
+	open()
+	if not hud.phone_open():
+		return
+	for a: Dictionary in Rules.model(facts())["apps"]:
+		if str(a["key"]) == key and bool(a["enabled"]):
+			_app(key)
+			return
 
 
 ## Esc closes the phone when it is up (true), else nothing (false).
@@ -168,17 +183,22 @@ func _nearest_food(entries: Array, from: Vector2) -> Vector2:
 
 
 ## TAKE: the ride starts, or the food place is pinned on the map; the phone closes.
+## The offer on screen is read BEFORE the phone closes: closing forgets an offer not taken
+## (`_closed` clears `rides.peeked` and `_food`), so a TAKE that closed first found nothing and said
+## "busy" (Astra critique #1, 2026-12-04). check_phone_hub.gd `_take_after_close` guards it.
 func _taken(key: String) -> void:
 	print("phone: took %s" % key)
+	var rides: Variant = m.get("rides")
+	var ride: Dictionary = rides.peeked.duplicate() if rides != null else {}
+	var food := _food.duplicate()
 	hud.phone_hub.close()
 	match key:
 		"luber":
-			var rides: Variant = m.get("rides")
-			if rides == null or not rides.take_peeked():
+			if rides == null or not rides.take_peeked(ride):
 				hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
 		"glodno":
-			if not _food.is_empty() and not busy():
-				m.set("quest_pin", _food["entry"])
+			if not food.is_empty() and not busy():
+				m.set("quest_pin", food["entry"])
 			else:
 				hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
 

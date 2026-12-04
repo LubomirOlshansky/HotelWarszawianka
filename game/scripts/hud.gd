@@ -431,7 +431,7 @@ var _quest_dots := PackedVector2Array()
 var hush := false
 var _quest_dot_colours := PackedColorArray()
 var _mini_dot_colours := PackedColorArray()
-## Loop 2d-1: whose the context button is ("call" or "ride").
+## Loop 2d-1: whose the context button is ("call", "ride_start", "tape", "unstuck", ...).
 var pill_owner := "call"
 ## Loop 2d-1: the card stands in the right-hand column beside the car (show_side_card).
 var _card_side := false
@@ -1439,7 +1439,7 @@ func language_changed(state: Dictionary) -> void:
 
 
 ## The context button: a call came in (Polish, English under it); pressing it emits pill_pressed.
-## Loop 2d-1: `owner` says whose it is ("call", or "ride" for ŁUBER · rides.gd); every press
+## Loop 2d-1: `owner` says whose it is ("call", "ride_start" for START KURS · rides.gd, ...); every press
 ## also emits context_pressed(owner).
 func show_pill(pl: String, en := "", owner := "call") -> void:
 	pill_owner = owner
@@ -1498,11 +1498,11 @@ func pill_free() -> bool:
 	return not _pill.visible
 
 
-## Who may take the context button from whom (PT-23, 2026-11-06): the ride app's ŁUBER is up
-## whenever the player could take a ride, so "wait for a free button" meant the stuck offer's
-## POMOC DROGOWA (and KASETA by a tape) never came up while it was. A higher rank takes the button;
+## Who may take the context button from whom (PT-23, 2026-11-06). A higher rank takes the button;
 ## the one it took comes back on its own once the button is free again. A rescue call ranks top.
-const PILL_RANK := {"ride": 0, "tape": 1, "ride_start": 1, "unstuck": 2, "call": 3}
+## F 2026-12-03: no idle ŁUBER button any more (a ride is asked for in the phone's ŁUBER app), so
+## "ride" has no rank and must not come back (check_phone_hub.gd).
+const PILL_RANK := {"tape": 1, "ride_start": 1, "unstuck": 2, "call": 3}
 
 
 ## True when `owner` outranks `held` (an owner not in PILL_RANK ranks with a call).
@@ -2970,7 +2970,7 @@ func _paint_minimap_overlay() -> void:
 		if service_at[i].distance_to(_mini_car) <= GARAGE_REACH:
 			var g := ((service_at[i] - _mini_car) * s).rotated(_mini_yaw).limit_length(_mini_radius - 6.0 * pt)
 			var sshape := (service["shape"] as PackedInt32Array)[i]
-			if sshape == MapIcons.POI_MUG:
+			if sshape in MapIcons.SERVICE_ICONS:
 				poi_mark(centre + g, 3.6 * pt, (service["colour"] as PackedColorArray)[i], sshape)
 			else:
 				_tri_diamond(centre + g, 4.6 * pt, (service["colour"] as PackedColorArray)[i])
@@ -3160,6 +3160,16 @@ func poi_mark(at: Vector2, half: float, colour: Color, shape: int) -> void:
 			_tri_fan(at + Vector2(-0.46 * h, -0.62 * h), 0.28 * h, 0.0, TAU, white)
 			_tri_fan(at + Vector2(-0.1 * h, -0.72 * h), 0.3 * h, 0.0, TAU, white)
 			_tri_fan(at + Vector2(0.28 * h, -0.62 * h), 0.26 * h, 0.0, TAU, white)
+		MapIcons.POI_CHAIR:
+			# A swivel office chair on a disc in `colour`: the back, the seat, the stem, the base's
+			# spread (white), all inside a dark rim. h = about half its height.
+			var h := half * 1.2
+			_tri_fan(at, h + o, 0.0, TAU, Color(OUTLINE, colour.a))
+			_tri_fan(at, h, 0.0, TAU, colour)
+			_tri_rect(Rect2(at + Vector2(-0.3 * h, -0.72 * h), Vector2(0.6 * h, 0.62 * h)), white)
+			_tri_rect(Rect2(at + Vector2(-0.48 * h, -0.06 * h), Vector2(0.96 * h, 0.2 * h)), white)
+			_tri_rect(Rect2(at + Vector2(-0.07 * h, 0.14 * h), Vector2(0.14 * h, 0.36 * h)), white)
+			_tri_rect(Rect2(at + Vector2(-0.5 * h, 0.5 * h), Vector2(1.0 * h, 0.12 * h)), white)
 		_:
 			_tri_rect(Rect2(at - Vector2.ONE * (half + o), Vector2.ONE * (half + o) * 2.0), Color(OUTLINE, colour.a))
 			_tri_rect(Rect2(at - Vector2.ONE * half, Vector2.ONE * half * 2.0), colour)

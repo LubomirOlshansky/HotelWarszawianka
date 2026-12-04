@@ -1,0 +1,2 @@
+part: 4
+| 15zzrow66 | With the BENCH card open, drive past Krakowskie Przedmieście 7 and 32 by day, at dusk, at 22:00 and again at 03:00. Tap both sites and fly the HELI over the roofs. | At No. 32 look for the stone atlantes, red hips, cream wall wash and warm transom. At No. 7 check the arched gate, dark iron balconies and courtyard dormers. Shop glass dims late, some flat windows stay warm, and the courtyard stair stays lit. Check the Uruski and archive seams and note frame time. | Pałac Tyszkiewiczów-Potockich and Kamienica Grodzickiego, queue #66 |

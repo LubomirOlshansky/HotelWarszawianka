@@ -18,8 +18,8 @@ const _Models := preload("res://scripts/models.gd")
 ## The city (ground heights, the sunk rings), as main.gd always gave it.
 var map: Node3D
 ## What main.gd hands every place (places.gd sets it before `build`): "data" (the map's data),
-## "dialogue", "clock" (TimeOfDay.local_clock), "focus", "vehicle" (callables) and "logs"
-## ({"tamka": bool}, the `--tamka-log` flag).
+## "dialogue", "clock" (TimeOfDay.local_clock), "focus", "vehicle", "parked" (SoftThings.add_parked)
+## and "logs" ({"tamka": bool}, the `--tamka-log` flag).
 var ctx := {}
 ## Pieces placed, for the log line (a place that counts keeps it).
 var count := 0
@@ -42,12 +42,13 @@ func build() -> void:
 
 
 ## Hands over a committed mesh of static dressing, drawn in `Models.material()`. `label` names the
-## stand-alone instance only (the name the script gave it before this base).
-func pour(mesh: ArrayMesh, shadows := true, label := "") -> void:
+## stand-alone instance only. Dressing spanning a sector boundary may use a point in its bounds
+## as the batch anchor so that it shares a neighbouring sector's existing batch.
+func pour(mesh: ArrayMesh, shadows := true, label := "", sector_anchor := Vector2.INF) -> void:
 	poured += mesh_triangles(mesh)
 	if hub != null:
 		if mesh.get_surface_count() > 0:
-			hub.call("take", mesh, shadows)
+			hub.call("take", mesh, shadows, sector_anchor)
 		return
 	var mi := MeshInstance3D.new()
 	if label != "":
