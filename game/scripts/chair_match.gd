@@ -758,6 +758,8 @@ func _draw_static() -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	_art.bake(_bake, track, hour, _w, sim.ids, _cols)
+	if after:
+		_art.crowd.clear()  # the bake records the crowd again: after hours it stays empty
 	bake_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	_log("bake %s %dx%d px: %.1f ms" % [track, _art.size_px.x, _art.size_px.y, bake_ms])
 
@@ -931,7 +933,7 @@ func _people(dt: float) -> void:
 	for c in _cheer.size():
 		if _cheer[c] > _t:
 			up += 1
-	for c in _art.crowd.size():
+	for c in mini(_art.crowd.size(), _cheer.size()):
 		if up >= CHEER_MAX:
 			break
 		if _cheer[c] > _t or _cheer_next[c] > _t:
@@ -953,7 +955,7 @@ func _people(dt: float) -> void:
 	if _crowd_t <= 0.0:
 		_crowd_t = CROWD_EVERY
 		var pick := -1
-		for c in _art.crowd.size():
+		for c in mini(_art.crowd.size(), _cheer.size()):
 			var q := _px(_crowd_m(c))
 			if q.x < 70 or q.x > WW - 70 or q.y < 70 or q.y > WH - 55:
 				continue
