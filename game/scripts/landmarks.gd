@@ -204,15 +204,6 @@ const INFO := {
 	"nowolipie17b": ["Nowolipie 17B",
 			"Pięciokondygnacyjny blok za pawilonami na Muranowie.",
 			"A five-storey Muranów apartment block behind the pavilions."],
-	"impan": ["Instytut Matematyczny PAN",
-			"Dawna szkoła przy Śniadeckich z niebieskim dachem.",
-			"A former school on Śniadeckich with a blue mansard."],
-	"wydzial_pedagogiczny": ["Wydział Pedagogiczny UW",
-			"Gmach przy Mokotowskiej o dwóch szerszych skrzydłach.",
-			"The Mokotowska faculty has two projecting end wings."],
-	"biblioteka_publiczna_sc": ["Biblioteka Publiczna na Koszykowej",
-			"Kamienny front osłania dwie czytelnie pod szklanymi dachami.",
-			"The stone front hides two glass-roofed reading courts."],
 	"kino_muranow": ["Kino Muranów",
 			"Kino studyjne z 1951 roku. Przed nim fontanna z puttami.",
 			"An arthouse cinema since 1951. A fountain with putti in front."],
@@ -833,6 +824,15 @@ const INFO := {
 	"norway_house": ["Norway House",
 			"Kamienny biurowiec z zielonym przeszkleniem przy Lwowskiej.",
 			"A stone office building with green glazing on Lwowska."],
+	"impan": ["Instytut Matematyczny PAN",
+			"Dawna szkoła przy Śniadeckich z niebieskim dachem.",
+			"A former school on Śniadeckich with a blue mansard."],
+	"wydzial_pedagogiczny": ["Wydział Pedagogiczny UW",
+			"Gmach przy Mokotowskiej o dwóch szerszych skrzydłach.",
+			"The Mokotowska faculty has two projecting end wings."],
+	"biblioteka_publiczna_sc": ["Biblioteka Publiczna na Koszykowej",
+			"Kamienny front osłania dwie czytelnie pod szklanymi dachami.",
+			"The stone front hides two glass-roofed reading courts."],
 	"ibis_styles": ["ibis Styles Warszawa Centrum",
 			"Hotel z zielonymi pasami i przeszklonym narożnikiem.",
 			"A hotel with green stripes and a glazed corner."],
@@ -1882,6 +1882,9 @@ func _find_sites() -> void:
 	_find_inflancka_pools()
 	# Kino Muranów (F's photos, 2026-11-07): the cinema pavilion, its terrace, the arch, the fountain.
 	_find_kino_muranow()
+	_find_kamienica_muranow()
+	_find_pasaz_muranow()
+	_find_plywalnia_foka()
 	_find_intraco()
 	_find_intraco_prime()
 	# R5 of docs/design/start-area-real.md: the Cepelia pavilion and Zodiak.
@@ -1994,6 +1997,7 @@ func _find_sites() -> void:
 	_find_mlotek()
 	_find_kozia9()
 	_find_karowa18a()
+	_find_socjologii()
 	_find_pth_higieniczne()
 	# Smolna 38 (F's photos, 2026-11-08): the tenement with the club gate.
 	_find_smolna38()
@@ -2010,6 +2014,7 @@ func _find_sites() -> void:
 	_find_churches()
 	# The University Library (2026-10-31): a model instead of a skin.
 	_find_buw()
+	_find_uw_teaching_buildings()
 	# The Copernicus Science Centre and its planetarium (2026-11-01): a model instead of a skin.
 	_find_kopernik()
 	_find_krakowskie()
@@ -2218,11 +2223,6 @@ func _find_sites() -> void:
 	_add_site("wcc", [_landmark("Warsaw Corporate Centre")])
 	_find_solec_ludna()
 	_find_gryfy_indigo_brzozowski()
-	_find_kamienica_muranow()
-	_find_pasaz_muranow()
-	_find_plywalnia_foka()
-	_find_uw_teaching_buildings()
-	_find_socjologii()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2570,12 +2570,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_sanepid(s)
 			"kai":
 				_build_kai(s)
-			"impan":
-				_build_impan(s)
-			"wydzial_pedagogiczny":
-				_build_wydzial_pedagogiczny(s)
-			"biblioteka_publiczna_sc":
-				_build_biblioteka_publiczna_sc(s)
 			"pod_strzelcem":
 				_build_pod_strzelcem(s)
 			"instytut_pileckiego":
@@ -2608,6 +2602,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_stratos(s)
 			"norway_house":
 				_build_norway_house(s)
+			"impan":
+				_build_impan(s)
+			"wydzial_pedagogiczny":
+				_build_wydzial_pedagogiczny(s)
+			"biblioteka_publiczna_sc":
+				_build_biblioteka_publiczna_sc(s)
 			"rpo":
 				_build_rpo(s)
 			"radziwillowa":
@@ -2808,15 +2808,15 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_uw_skarpa(s)
 			"uw_straz":
 				_build_uw_straz(s)
-			"uw_kampus":
-				_id = 0  # the campus furniture: no card, not on the picking grid
-				_build_uw_kampus(s)
 			"neofilologii":
 				_build_neofilologii(s)
 			"socjologii":
 				_build_socjologii(s)
 			"centrum_informatyczne_uw":
 				_build_centrum_informatyczne_uw(s)
+			"uw_kampus":
+				_id = 0  # the campus furniture: no card, not on the picking grid
+				_build_uw_kampus(s)
 			"czapski":
 				_build_czapski(s)
 			"mariensztat":

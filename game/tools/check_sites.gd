@@ -28,7 +28,15 @@ const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
 		"zaglebie_row": 850, "nowolipie17b": 2250,
-	"impan": 2000, "wydzial_pedagogiczny": 2100, "biblioteka_publiczna_sc": 2050,  # South Centre, queue #85
+		"kamienica_muranow": 2600,
+		"pasaz_muranow": 1250,
+		"plywalnia_foka": 570,
+		"impan": 2000,
+		"wydzial_pedagogiczny": 2100,
+		"biblioteka_publiczna_sc": 2050,
+		"neofilologii": 1900,
+		"socjologii": 950,
+		"centrum_informatyczne_uw": 1320,
 		"ethos": 3000,
 		"nautilus": 2500,
 		"nbp_centrala": 3000,
@@ -49,12 +57,6 @@ const BUDGET := {
 		"zegar": 1650,
 		"sanepid": 1550,
 		"kai": 1375,
-		"kamienica_muranow": 2600,
-		"pasaz_muranow": 1250,
-		"plywalnia_foka": 570,
-		"neofilologii": 1900,
-		"socjologii": 950,
-		"centrum_informatyczne_uw": 1320,
 		"pod_strzelcem": 2980,
 		"instytut_pileckiego": 1300,
 		"moxy_city": 2125,
@@ -273,7 +275,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 	}
 	for key: String in south_centre:
 		for at: Vector2 in south_centre[key]:
-			if not marks.replaces(at) or _host_at(marks, at, {}).get("key", "") != key:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) \
+					or _host_at(marks, at, {}).get("key", "") != key:
 				problems.append("%s: mapped shell or LoD2 run at %s survives its replacement" % [key, at])
 	for at: Vector2 in [
 		Vector2(-600.75, 1359.9), Vector2(-654.15, 1394.5), Vector2(-657.9, 1365.3),
@@ -1089,7 +1092,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 		var key: String = uw_sources[at]
 		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
 			problems.append("%s: the LoD2 run at %s is not replaced by its model" % [key, at])
-	for at: Vector2 in [Vector2(-275.50, -618.44), Vector2(-250.41, -599.69),
+	for at: Vector2 in [Vector2(-448.0, -998.4), Vector2(-275.50, -618.44), Vector2(-250.41, -599.69),
 			Vector2(-272.56, -541.37), Vector2(-447.72, -998.79), Vector2(-467.88, -986.47),
 			Vector2(-333.66, -743.73), Vector2(-367.40, -806.70)]:
 		if marks.replaces(at) and not marks.keeps_lod2_roof(at):
@@ -1403,8 +1406,6 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_wcc(s)
 		"kai":
 			marks._build_kai(s)
-		"neofilologii", "socjologii", "centrum_informatyczne_uw":
-			marks.build(rec, Rect2(), key)
 		"pod_strzelcem":
 			marks._build_pod_strzelcem(s)
 		"instytut_pileckiego":
@@ -1453,11 +1454,11 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki", "boduen", "rostkowski", "krongold", "urzad_telekom", "cst", "pasaz_saski", "saski_park", "grzybowska_park", "min_nauki", "kiersnowska", "pw_elektroniki", "itb", "stolowka_pw", \
 				"pw_elektrotechniki", "pw_fizyki", "nowa_kreslarnia":
 			marks.build(rec, Rect2(), key)
-		"impan", "wydzial_pedagogiczny", "biblioteka_publiczna_sc":
+		"kamienica_muranow", "pasaz_muranow", "plywalnia_foka", \
+				"impan", "wydzial_pedagogiczny", "biblioteka_publiczna_sc", \
+				"neofilologii", "socjologii", "centrum_informatyczne_uw":
 			marks.build(rec, Rect2(), key)
 		"przezdziecki", "bibl_krasinskich", "bbn", "pth_higieniczne", "solec_residence", "gfk_polonia", "pod_gryfami", "indigo", "brzozowski":
-			marks.build(rec, Rect2(), key)
-		"kamienica_muranow", "pasaz_muranow", "plywalnia_foka":
 			marks.build(rec, Rect2(), key)
 		"krakowiacy":
 			marks._build_krakowiacy(s)
