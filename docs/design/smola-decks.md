@@ -583,3 +583,12 @@ the only thing to watch (phone check 15zzdecksglow).
 **Check** (`check_decks.gd` section 15): the canvas at FINE 2; the sheets not loaded at launch, loaded
 in a set (at most 1.2 M pixels), dropped after a played set and after the ✕; every sprite key the view
 can ask for in the JSON, the PNGs' sizes as the JSON says, no draw asking for a missing key.
+
+**The ravers (F, 4 Dec 14:42, after the mini-games reel: "they don't look like ravers").** The crowd was
+redrawn as a techno floor: slim figures with grown-up heads (0.85 of the first pass), mostly black,
+tank, crop, mesh and tee tops with bare arms, harness straps with a chest ring, bucket hats, a backwards
+cap and a bandana, shades, bleached, pink and mullet hair, a few neon tops, and glow sticks (green, pink,
+cyan, yellow) in a raised hand that stay lit in the dark rows with a soft halo. The arms are the techno
+stomp (fists at the chest, elbows out), both up, one fist up, a clap over the head, and the phone (the
+cold band only). The floor is fuller: 14, 15, 13 and 11 a row (was 10, 11, 10, 9): at most about 1,050
+draws a frame.

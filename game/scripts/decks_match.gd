@@ -75,7 +75,7 @@ const LOOP_S := float(Sim.TRACK_BEATS) * 60.0 / Sim.BPM
 const TOUCH_PT := 44.0
 ## The crowd: people a row and the rows' feet (layout rows); each row's size and darkness are drawn
 ## into crowd.png (tools/decks_art_sheets.py ROW_SCALE, ROW_DARK).
-const ROWS_N := [10, 11, 10, 9]
+const ROWS_N := [14, 15, 13, 11]
 const ROWS_FOOT := [58.0, 72.0, 88.0, 104.0]
 const MATI_GAP := 7.0
 ## The crowd's arm poses in the warm bands, in turn (decks_art.gd POSES).

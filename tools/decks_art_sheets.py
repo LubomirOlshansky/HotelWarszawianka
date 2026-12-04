@@ -48,19 +48,25 @@ ROW_SCALE = [1.0, 1.22, 1.5, 1.8]
 ROW_DARK = [0.72, 0.55, 0.35, 0.15]
 DARK_TINT = (10, 10, 16)
 POSES = ["bob", "up", "pump", "clap", "phone"]
+# The ravers (F, 2026-12-04: "they don't look like ravers"): a Berlin-and-Smolna techno floor, mostly black,
+# tank tops and bare arms, harness straps, bucket hats and backwards caps, shades in the dark, bleached
+# and dyed hair, a few neon tops and glow sticks. top: tank (bare arms), tee, crop (bare arms and
+# midriff), mesh (dark net over skin); hat: bucket, cap (backwards), band (a bandana) or None; glow: the
+# stick's colour (drawn unlit by the rows' dark, so it reads as light) or None.
+GLOW = {"green": (90, 255, 120), "pink": (255, 70, 220), "cyan": (70, 225, 255), "yellow": (255, 236, 90)}
 LOOKS = [
-    # shirt, trousers, hair token, skin, hair style, extra
-    ("#141416", "#1c1e26", "HAIR_BK", 0, "short", None),
-    ("#e8e8e4", "#262a36", "HAIR_BR", 1, "long", None),
-    ("#2b2b30", "#141416", "HAIR_BL", 2, "buzz", "shades"),
-    ("#3ad8ff", "#1c1e26", "HAIR_BK", 3, "bun", None),
-    ("#ff3ad0", "#141416", "COPPER", 0, "long", None),
-    ("#1d1f24", "#2e3340", "HAIR_BR", 2, "cap", None),
-    ("#5a2a6a", "#141416", "HAIR_BK", 1, "short", "shades"),
-    ("#9a9fa8", "#1c1e26", "HAIR_BL", 3, "bob", None),
-    ("#0e0e10", "#0e0e10", "HAIR_BK", 0, "bald", "shades"),
-    ("#c8ff3a", "#262a36", "HAIR_BR", 1, "short", None),
+    dict(top="tank", col="#121214", legs="#16171c", hair="#202022", sk=0, style="buzz", hat=None, shades=True, harness=True, glow="green"),
+    dict(top="crop", col="#121214", legs="#121214", hair="#1a1a1c", sk=1, style="long", hat="bucket", shades=False, harness=False, glow="pink"),
+    dict(top="tee", col="#e9e9e4", legs="#1c1e26", hair="#3a2618", sk=2, style="short", hat="cap", shades=False, harness=False, glow=None),
+    dict(top="mesh", col="#0e0e10", legs="#16171c", hair="#efe6c4", sk=0, style="buzz", hat=None, shades=True, harness=True, glow=None),
+    dict(top="tank", col="#b8ff2a", legs="#121214", hair="#1a1a1c", sk=3, style="bun", hat=None, shades=False, harness=False, glow="cyan"),
+    dict(top="tee", col="#9aa2ae", legs="#121214", hair="#ff6ad5", sk=1, style="bob", hat=None, shades=True, harness=False, glow=None),
+    dict(top="tee", col="#121214", legs="#2a2d36", hair="#202022", sk=2, style="short", hat="bucket", shades=True, harness=False, glow="yellow"),
+    dict(top="tank", col="#121214", legs="#1c1e26", hair="#4a2e1a", sk=3, style="mullet", hat="band", shades=False, harness=False, glow=None),
+    dict(top="crop", col="#ff3ad0", legs="#121214", hair="#e2c060", sk=0, style="long", hat=None, shades=False, harness=False, glow="green"),
+    dict(top="mesh", col="#0e0e10", legs="#0e0e10", hair="#0e0e10", sk=1, style="bald", hat=None, shades=True, harness=True, glow="pink"),
 ]
+BAR_LOOK = ("#141416", "#1c1e26", "HAIR_BK", 0, "short", None)
 MATI_LOOK = ("#7a3aa8", "#262a36", "HAIR_BR", 1, "short", None)
 MATI_SCALE = 2.16
 KOLEK_SCALE = 1.77
@@ -280,6 +286,109 @@ def dancer(look, pose):
     return p
 
 
+def raver(look, pose):
+    """One of the rave floor facing the booth: slim, long legs, a tank, tee, crop or mesh top, hair or
+    a hat, shades, a harness, a glow stick in a hand that is up. Model +x towards the camera."""
+    top = look["top"]
+    shirt = ramp(hexc(look["col"]))
+    legs = ramp(hexc(look["legs"]))
+    hair = ramp(hexc(look["hair"]))
+    skin = ramp(K["SKIN"][look["sk"]])
+    dark = ramp(hexc("#08080a"))
+    p = []
+    for s in (-1, 1):
+        p.append(Cap((0, s * 2.3, 1.6), (0, s * 2.1, 12.5), 2.0, legs, 8))
+        p.append(Ell((1.4, s * 2.5, 1.0), (3.2, 1.8, 1.4), ramp(hexc("#e8e8e4") if look["sk"] == 2 else hexc("#0c0c0e")), 9))
+    # the body: slim; a crop top leaves the midriff, a mesh top shows skin under a dark net
+    if top == "crop":
+        p.append(Ell((-0.2, 0, 16.0), (3.0, 4.2, 3.4), skin, 1))
+        p.append(Ell((-0.3, 0, 21.5), (3.3, 4.8, 4.8), shirt, 1))
+    elif top == "mesh":
+        p.append(Ell((-0.3, 0, 19.5), (3.3, 4.8, 8.2), ramp(mix(K["SKIN"][look["sk"]], (14, 14, 16, 255), 0.62)), 1))
+    else:
+        p.append(Ell((-0.3, 0, 19.5), (3.4, 5.0, 8.4), shirt, 1))
+    p.append(Ell((-0.1, 0, 12.6), (3.0, 4.6, 2.0), legs, 1))
+    if look["harness"]:
+        # two straps over the shoulders down to a ring on the chest
+        for s in (-1, 1):
+            p.append(Cap((2.4, s * 3.8, 25.5), (3.6, 0, 19.0), 0.6, dark, 2))
+        p.append(Ell((3.7, 0, 19.0), (0.6, 1.2, 1.2), ramp(hexc("#b8bcc4")), 2))
+        p.append(Cap((3.0, -4.6, 15.5), (3.0, 4.6, 15.5), 0.6, dark, 2))
+    p.append(Cap((0, 0, 26), (0.3, 0, 28.5), 1.6, skin, 3))
+    hz = 32.0
+    p.append(Ell((0.4, 0, hz), (4.6, 4.4, 5.2), skin, 3))
+    st = look["style"]
+    if st == "short":
+        p.append(Ell((-0.6, 0, hz + 2.0), (4.8, 4.8, 4.0), hair, 4))
+    elif st == "long":
+        p.append(Ell((-0.8, 0, hz + 1.5), (5.0, 5.2, 4.6), hair, 4))
+        p.append(Ell((-2.0, 0, hz - 4.5), (2.6, 5.4, 6.4), hair, 4))
+    elif st == "buzz":
+        p.append(Ell((-0.2, 0, hz + 1.8), (4.7, 4.6, 3.8), hair, 4))
+    elif st == "bun":
+        p.append(Ell((-0.6, 0, hz + 1.8), (4.8, 4.8, 4.0), hair, 4))
+        p.append(Ell((-1.0, 0, hz + 6.8), (2.4, 2.4, 2.2), hair, 4))
+    elif st == "bob":
+        p.append(Ell((-0.6, 0, hz + 1.0), (5.2, 5.6, 5.2), hair, 4))
+    elif st == "mullet":
+        p.append(Ell((-0.6, 0, hz + 2.0), (4.8, 4.8, 3.8), hair, 4))
+        p.append(Ell((-2.4, 0, hz - 3.5), (2.2, 3.6, 4.6), hair, 4))
+    hat = look["hat"]
+    if hat == "bucket":
+        hc = ramp(hexc("#16161a") if look["col"] != "#121214" else hexc("#e9e9e4"))
+        p.append(Ell((-0.3, 0, hz + 3.2), (4.8, 4.8, 3.0), hc, 5))
+        p.append(Ell((0.2, 0, hz + 1.6), (6.8, 6.8, 0.8), hc, 5))
+    elif hat == "cap":
+        cc = ramp(hexc("#16161a"))
+        p.append(Ell((-0.4, 0, hz + 2.4), (4.9, 4.9, 3.6), cc, 5))
+        p.append(Box((-8.0, -3.2, hz + 1.6), (-3.0, 3.2, hz + 2.4), cc, 5))
+    elif hat == "band":
+        p.append(Ell((0.2, 0, hz + 1.8), (4.9, 4.7, 1.4), ramp(hexc("#c8282e")), 5))
+    if look["shades"]:
+        p.append(Box((4.3, -3.8, hz - 0.2), (5.3, 3.8, hz + 1.4), ramp(hexc("#050506")), 6))
+    else:
+        for s in (-1, 1):
+            p.append(Ell((4.6, s * 1.8, hz + 0.2), (0.6, 0.7, 0.9), mix(INK, (0, 0, 0, 255), 0.3), 6))
+    # Arms: the techno stomp (fists at the chest, elbows out), both up, one fist up, a clap over the
+    # head, the phone (a cold room's bored one).
+    arms = {
+        "bob": [((2.5, -7.0, 20), (6.0, -3.0, 23)), ((2.5, 7.0, 20), (6.0, 3.0, 23))],
+        "up": [((0.5, -7.5, 31), (1.0, -8.5, 41)), ((0.5, 7.5, 31), (1.0, 8.5, 41))],
+        "pump": [((2.5, -7.0, 20), (6.0, -3.0, 23)), ((1.0, 7.5, 31), (2.0, 6.0, 42))],
+        "phone": [((3, -6.0, 15), (6.5, -2.5, 20)), ((3, 6.0, 15), (6.5, 2.5, 20))],
+        "clap": [((1.5, -7.5, 31), (2.5, -1.4, 41)), ((1.5, 7.5, 31), (2.5, 1.4, 41))],
+    }[pose]
+    bare = top in ("tank", "crop", "mesh")
+    gl = look["glow"]
+    for side, (el, hand) in zip((-1, 1), arms):
+        g = 10 if side < 0 else 11
+        sh_ = (-0.3, side * 4.8, 25.0)
+        p.append(Cap(sh_, el, 1.4, skin if bare else shirt, g))
+        p.append(Cap(el, hand, 1.25, skin, g))
+        p.append(Ell(hand, (1.5, 1.4, 1.5), skin, g))
+        # the glow stick in the right hand when it is up
+        if gl and side > 0 and hand[2] > 30:
+            c = GLOW[gl] + (255,)
+            p.append(Cap((hand[0] + 0.5, hand[1], hand[2] + 1.0), (hand[0] + 0.5, hand[1] + 1.5, hand[2] + 7.5), 0.75, c, 12))
+    if pose == "phone":
+        p.append(Box((7.0, -1.6, 18.5), (7.6, 1.6, 23.5), ((159, 208, 255, 255),) * 4, 13))
+    return [_head_scale(pr, (0.4, 0, hz), HEAD_K) for pr in p]
+
+
+# The ravers' heads (and hair, hats, shades) at 0.85 of the old crowd's: grown-up proportions, not chibi.
+HEAD_K = 0.85
+
+
+def _head_scale(pr, c, k):
+    if pr.group not in (3, 4, 5, 6) or isinstance(pr, Cap):
+        return pr
+    def sc(v):
+        return (c[0] + (v[0] - c[0]) * k, c[1] + (v[1] - c[1]) * k, c[2] + (v[2] - c[2]) * k - (1 - k) * 2.5)
+    if isinstance(pr, Ell):
+        return Ell(sc(pr.c), tuple(r * k for r in pr.r), pr.mat, pr.group)
+    return Box(sc(pr.lo), sc(pr.hi), pr.mat, pr.group)
+
+
 def kolek(shades):
     coat = ramp(hexc("#18181c"))
     skin = ramp(hexc("#d8c8b8"))
@@ -304,11 +413,32 @@ def person_cell(prims, scale):
     return trim(render(prims, cw, ch, pivot, math.pi / 2, scale=scale), pivot)
 
 
+LIT = set(GLOW.values()) | {(159, 208, 255)}
+
+
 def darken(cell, dark, tint=DARK_TINT):
+    """The row's dark over the cell; light sources (glow sticks, a phone's screen) stay lit."""
     if dark <= 0:
         return cell
     return [[(int(c[0] * (1 - dark) + tint[0] * dark), int(c[1] * (1 - dark) + tint[1] * dark),
-              int(c[2] * (1 - dark) + tint[2] * dark), c[3]) if c[3] else c for c in row] for row in cell]
+              int(c[2] * (1 - dark) + tint[2] * dark), c[3]) if c[3] and c[:3] not in LIT else c for c in row] for row in cell]
+
+
+def glow_halo(cell):
+    """A soft one-pixel halo of each glow stick's colour around it (alpha 110), over empty pixels."""
+    h = len(cell)
+    w = len(cell[0])
+    out = [row[:] for row in cell]
+    for y in range(h):
+        for x in range(w):
+            c = cell[y][x]
+            if c[3] and c[:3] in GLOW.values():
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        yy, xx = y + dy, x + dx
+                        if 0 <= yy < h and 0 <= xx < w and cell[yy][xx][3] == 0:
+                            out[yy][xx] = c[:3] + (110,)
+    return out
 
 
 def rim_mask(cell):
@@ -346,8 +476,8 @@ def crowd(out, meta):
     for row, sc in enumerate(ROW_SCALE):
         for li, look in enumerate(LOOKS):
             for pose in POSES:
-                cell, pv = person_cell(dancer(look, pose), sc)
-                pk.add("d%d_%d_%s" % (row, li, pose), darken(cell, ROW_DARK[row]), pv)
+                cell, pv = person_cell(raver(look, pose), sc)
+                pk.add("d%d_%d_%s" % (row, li, pose), glow_halo(darken(cell, ROW_DARK[row])), pv)
                 pk.add("r%d_%d_%s" % (row, li, pose), rim_mask(cell), pv)
     for pose in ("cover", "bob", "up"):
         cell, pv = person_cell(dancer(MATI_LOOK, pose), MATI_SCALE)
@@ -358,7 +488,7 @@ def crowd(out, meta):
         tag = "shades" if shades else "eyes"
         pk.add("kolek_" + tag, darken(cell, 0.1), pv)
         pk.add("kolek_rim_" + tag, rim_mask(cell), pv)
-    cell, pv = person_cell(dancer(LOOKS[0], "bob"), BAR_SCALE)
+    cell, pv = person_cell(dancer(BAR_LOOK, "bob"), BAR_SCALE)
     pk.add("bartender", darken(cell, 0.55), pv)
     return pk.save(os.path.join(out, "crowd.png"), meta, "crowd")
 
