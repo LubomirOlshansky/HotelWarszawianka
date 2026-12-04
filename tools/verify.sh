@@ -1186,6 +1186,18 @@ for s in $want; do
 					fi ;;
 				*) row FAIL "architecture" $secs "$(grep -E '^check_architecture( selftest)?:' $logs/architecture.log | head -1) · $counts ($logs/architecture.log)" ;;
 			esac ;;
+		# Safe deletes (2026-12-04, after a scratch script's rmtree got `../` and deleted the Mac's
+		# Developer folder): no bare rmtree / `rm -r` in tools/, the guard_delete hook wired, and
+		# tools/safe_rm.py's refusals on a throwaway tree (tools/check_safe_delete.py; no map; CI too).
+		safedelete)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_safe_delete.py > $logs/safedelete.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "safedelete" $secs "check_safe_delete: OK" ;;
+				*) row FAIL "safedelete" $secs "$(grep -m1 '^check_safe_delete:' $logs/safedelete.log) ($logs/safedelete.log)" ;;
+			esac ;;
 		# The model tracker (F, 2026-12-03): every landmark site (listed live by export_sites.gd), queue
 		# row, next-100 row and spec has a row in tools/model_tracker.py's table (map data only, ~10 s).
 		tracker)

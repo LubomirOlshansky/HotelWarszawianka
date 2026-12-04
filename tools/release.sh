@@ -50,6 +50,7 @@ self=${0:A}
 gate_slow=(streaming sectororder first10-run trzy-mosty police-soak life-soak lanedrive-grounded)
 export LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8  # fastlane refuses other locales
 root=${AW_ROOT:-${0:A:h:h}}  # AW_ROOT: the checkout to copy from
+safe_rm=${0:A:h}/safe_rm.py  # every folder clear goes through it, never `rm -rf $var` (CLAUDE.md)
 do_ios=0 do_android=0 ref=origin/main dir=/private/tmp/aw-release
 ios_build= android_code= skip_bake=0 keep=0 promote=0 open_beta=0 thorough=0 phone_ok= gate=1 gate_only=0 upload=1 check_keys=0 notes=
 for arg in "$@"; do
@@ -222,8 +223,8 @@ if (( gate )); then
 	print "CI verify: green"
 fi
 if (( ! keep )); then
-	rm -rf $dir
-	mkdir -p $dir
+	# --dir must be a folder of its own under a temp root or build/ (it is wiped).
+	python3 -I $safe_rm --root /private/tmp --root /tmp --root ${TMPDIR:-/tmp} --root $root/build --mkdir $dir
 	git -C $root archive $ref | tar -x -C $dir
 	for p in game/.godot game/icons game/android game/data/stats_key.json game/map/terrain.json; do
 		[[ -e $root/$p ]] || { echo "missing $root/$p (see the header)" >&2; exit 1 }
@@ -255,7 +256,7 @@ fi
 if (( gate )); then
 	step "gate: the steps CI does not run"
 	glog=$conf/gate/$sha
-	rm -rf $glog; mkdir -p $glog
+	python3 -I $safe_rm --root $conf/gate --mkdir $glog
 	red=()
 	for s in $(awk '!/^#/ && $2 == "local" { print $1 }' ../tools/ci_steps.txt); do
 		if (( ! thorough )) && (( ${gate_slow[(Ie)$s]} )); then print "  night $s"; continue; fi
@@ -355,7 +356,7 @@ if (( do_android )); then
 	if (( upload )); then
 		if (( play_ready )); then
 			meta=$dir/build/play-metadata
-			rm -rf $meta; mkdir -p $meta
+			python3 -I $safe_rm --root $dir/build --mkdir $meta
 			skip_notes=true
 			if [[ -n $notes ]]; then
 				skip_notes=false
@@ -380,7 +381,7 @@ if (( do_android )); then
 fi
 if (( gate && upload )); then
 	# The candidate keeps its own copy of the notes: step 2 must not pick up later ones.
-	rm -rf $conf/candidate-notes; cp -R $notes $conf/candidate-notes
+	python3 -I $safe_rm --root $conf $conf/candidate-notes; cp -R $notes $conf/candidate-notes
 	print -l "sha=$sha" "ios=${sent_ios:-}" "android=${sent_android:-}" "version=${short:-}" \
 		"notes=$conf/candidate-notes" > $candidate
 	if (( open_beta )); then
