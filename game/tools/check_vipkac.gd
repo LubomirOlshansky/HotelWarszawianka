@@ -97,6 +97,7 @@ func _go() -> void:
 	_drop_run()
 	_drop_clock_and_quit()
 	_wiring()
+	_faces()
 	if _fails.is_empty():
 		print("check_vipkac: OK")
 		quit(0)
@@ -293,6 +294,7 @@ func _shop_run() -> void:
 	var t0: float = s._run_t
 	_run(s, 0.5)
 	_expect(s.called and _hud.card.contains("BO") and _hud.card_is(s), "shop: Pani Bożena rings half way, the phone view is the shop's")
+	_expect(Portraits.face(str(_hud.face)) != null, "shop: her call shows her face (face '%s')" % _hud.face)
 	_run(s, 2.0)
 	_expect(s._run_t > t0 + 2.0, "shop: the car keeps driving under her call (the run's clock goes on)")
 	_expect(not s.takes_abort(), "shop: the ✕ waits while her call is up")
@@ -479,3 +481,17 @@ func _wiring() -> void:
 	keep.free()
 	plain.free()
 	q2.free()
+
+
+## 2026-12-04: the questlines came in with no art, so all six speakers showed an initial on a disc.
+## Every name that talks in a bubble, a call or a card must reach its own portrait file (a new
+## sitter without art, or a renamed one, fails here).
+func _faces() -> void:
+	var names: Array = [Vipkac.SHOPPER, Vipkac.CLIENT, Vipkac.KID]
+	for s: Dictionary in Vipkac.SITTERS:
+		names.append(str(s["name"]))
+	for who: String in names:
+		var tex := Portraits.face(who)
+		_expect(tex != null, "faces: '%s' has no portrait (key %s)" % [who, Portraits.key(who)])
+		if tex != null:
+			_expect(tex.resource_path.get_file() == Portraits.key(who) + ".png", "faces: '%s' shows %s, not its own face" % [who, tex.resource_path.get_file()])
