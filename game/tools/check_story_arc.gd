@@ -16,6 +16,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_story_arc.gd
 
 const StoryArc := preload("res://scripts/story_arc.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
 
 var _problems := 0
 
@@ -68,12 +69,26 @@ func _initialize() -> void:
 	var nexts := rows.filter(func(r: Dictionary) -> bool: return bool(r["next"]))
 	_expect(rows.size() == 6 and nexts.size() == 1 and str(nexts[0]["id"]) == "padel", "the rows' next flag")
 
-	# Old saves: job counts for the meet and the boat, never for TESŁO, padel or Smoła.
-	var old := {"meet_race": 1, "ev_tow": 3, "trend": 4, "rave": 2}
-	_expect(StoryArc.is_done("meet", {}, old), "an old save's night race does not count the night meet")
-	_expect(not StoryArc.is_done("tesla", {}, old), "a stranger's tow counts the TESŁO chapter")
-	_expect(not StoryArc.is_done("padel", {}, old), "a trend job counts padel")
-	_expect(not StoryArc.is_done("smola", {}, old), "a secret rave counts Smoła")
+	# Old saves: job counts for the meet and the boat, never for TESŁO, padel or Smoła; the counts
+	# become the qdone_ marks once, on load (`settle_old`, Astra #10: STORY and the call gate read
+	# one mark). The meet counts at its end, the drag, never its middle race (Astra #9).
+	var old := {"meet_drag": 1, "boat_race": 1, "ev_tow": 3, "trend": 4, "rave": 2}
+	var settled := {}
+	_expect(not StoryArc.is_done("meet", settled, old), "an old save's job count counts before it is settled")
+	_expect(StoryArc.settle_old(settled, old), "an old save's finished meet and boat were not settled")
+	_expect(settled.has("qdone_meet") and settled.has("qdone_boat") and settled.size() == 2,
+			"settling marked %s (want the meet and the boat only)" % [settled.keys()])
+	_expect(QuestBook.is_done(settled, "meet") and QuestBook.is_done(settled, "boat"),
+			"the call gate's mark disagrees with STORY on an old save")
+	_expect(StoryArc.is_done("meet", settled, old) and StoryArc.is_done("boat", settled, old), "a settled chapter is not done")
+	_expect(not StoryArc.settle_old(settled, old), "settling twice wrote again")
+	for id in ["tesla", "padel", "smola"]:
+		_expect(not StoryArc.is_done(id, settled, old), "an old job count (tow, trend, rave) settled %s" % id)
+	var half := {}
+	_expect(not StoryArc.settle_old(half, {"meet_race": 1}) and half.is_empty(),
+			"the night meet's middle race settled the whole meet (Astra #9)")
+	for c: Dictionary in StoryArc.chapters():
+		_expect(str(c.get("old_job", "")) != "meet_race", "%s counts done from the meet's middle race" % c["id"])
 
 	# Gold and the quiet count.
 	_expect(not StoryArc.is_gold("boat", intro), "a finish without a win is gold")

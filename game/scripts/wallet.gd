@@ -39,6 +39,7 @@ signal changed(zl: int, respect: int, gained: int)
 signal save_failed(error: int)
 
 const SafeFile := preload("res://scripts/safe_file.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 
 const PATH := "user://save.cfg"
 ## Loop 3h slice 1: the save's format version (1: before loop 3h, no `[save]` section).
@@ -263,6 +264,8 @@ func load_save() -> void:
 		napkin[key] = int(cfg.get_value("napkin", key, 1))
 	for key in (cfg.get_section_keys("session") if cfg.has_section("session") else PackedStringArray()):
 		session[key] = cfg.get_value("session", key)
+	# A save older than the chapters' done marks gets them from its job counts (Astra #10).
+	StoryArc.settle_old(intro, jobs)
 
 
 ## TD-8: reads the file `p` into `cfg`. "" when it is whole, else what is wrong with it. The

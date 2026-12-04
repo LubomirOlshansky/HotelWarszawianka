@@ -60,6 +60,7 @@ func _initialize() -> void:
 	_old_save()
 	_round_trip()
 	_chairs()
+	_old_story()
 	_newer()
 	_nosave()
 	_missing()
@@ -204,6 +205,33 @@ func _round_trip() -> void:
 	_expect(b.pushed_cars() == 0, "reset() left the pushed cars' counter: %d" % b.pushed_cars())
 	w.free()
 	b.free()
+
+
+## Astra #9 and #10: a save from before the chapters' done marks (2026-11-25) loads with them
+## settled from its job counts, so STORY and the call gate agree; the meet's middle race is no finish.
+func _old_story() -> void:
+	_drop(SCRATCH)
+	var cfg := ConfigFile.new()
+	cfg.set_value("save", "version", Wallet.VERSION)
+	cfg.set_value("wallet", "zl", 300)
+	cfg.set_value("jobs", "meet_race", 2)
+	cfg.set_value("jobs", "boat_race", 1)
+	cfg.set_value("intro", "tajny", 3)
+	cfg.save(SCRATCH)
+	var w := Wallet.new()
+	w.path = SCRATCH
+	w.load_save()
+	_expect(w.intro.has("qdone_boat"), "an old save's finished boat race is not done in the save: %s" % w.intro)
+	_expect(not w.intro.has("qdone_meet"), "the night meet's middle race marked the meet done (Astra #9): %s" % w.intro)
+	w.pay(0, 5, "meet_drag")  # the drag, the meet's end
+	w.free()
+	var b := Wallet.new()
+	b.path = SCRATCH
+	b.load_save()
+	_expect(b.intro.has("qdone_meet") and b.intro.has("qdone_boat") and int(b.intro.get("tajny", 0)) == 3,
+			"the settled marks did not survive a save and load: %s" % b.intro)
+	b.free()
+	_drop(SCRATCH)
 
 
 ## Chair race PR 3a (chair-race.md 13.9, critique-2 items 17 and 18): no new section, no version bump.
