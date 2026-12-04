@@ -175,10 +175,75 @@ func _pill_ranks() -> void:
 		fails.append("POMOC DROGOWA takes the button from a rescue call")
 	if hud.PILL_RANK.has("ride"):
 		fails.append("PILL_RANK ranks the old idle ŁUBER button again")
+	fails.append_array(_every_owner_ranked(hud.PILL_RANK))
+	if not (hud.pill_outranks("drag", "call") and hud.pill_outranks("drag_shift", "call")):
+		fails.append("a rescue call can take START DRAG / ⬆ BIEG away in the middle of a race")
+	for low: String in ["boat", "tapczan", "chairs"]:
+		if not hud.pill_outranks("unstuck", low) or not hud.pill_outranks("call", low):
+			fails.append("the tow or a rescue call can't take the button from %s" % low)
 	hud.queue_free()
 	if not fails.is_empty():
 		_problems += 1
 	print("  %-7s %s  %s" % ["pill", "ok  " if fails.is_empty() else "FAIL", "; ".join(fails) if not fails.is_empty() else "ranks hold"])
+
+
+## F 2026-12-03 review: every owner that puts up the context button has a rank (an unranked one
+## ranked as a call by accident, so the tow and calls could not take the pub door's or the marina's
+## button, and START DRAG could be taken by a call). The sources are read: each show_pill's owner (a
+## two-argument call is "call"; a constant name is looked up in that file). Also Ivan's secret "+ hold"
+## call must wait for a free line (shisha.gd `ring`).
+func _every_owner_ranked(rank: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var call := RegEx.create_from_string("show_pill\\(([^\\n]*)\\)")
+	var dir := DirAccess.open("res://scripts")
+	var seen := 0
+	for f: String in dir.get_files():
+		if not f.ends_with(".gd") or f == "hud.gd":
+			continue
+		var src := FileAccess.get_file_as_string("res://scripts/" + f)
+		for m: RegExMatch in call.search_all(src):
+			var args := _split_args(m.get_string(1))
+			var owner := "call"
+			if args.size() >= 3:
+				owner = args[2].strip_edges()
+				if owner.begins_with("\""):
+					owner = owner.trim_prefix("\"").trim_suffix("\"")
+				else:
+					var c := RegEx.create_from_string("const %s := \"([^\"]+)\"" % owner).search(src)
+					owner = c.get_string(1) if c != null else "?" + owner
+			seen += 1
+			if not rank.has(owner):
+				out.append("%s puts up the context button as '%s', which has no PILL_RANK" % [f, owner])
+	if seen < 9:
+		out.append("only %d show_pill calls found: the scan is broken" % seen)
+	var sh_src := FileAccess.get_file_as_string("res://scripts/shisha.gd")
+	var at := sh_src.find("\nfunc ring(")
+	var body := sh_src.substr(at, sh_src.find("\nfunc ", at + 10) - at) if at >= 0 else ""
+	if not (body.contains("hud.call_showing()") and body.contains("hud.pill_shown(\"call\")")):
+		out.append("Ivan's secret + hold rings over another call (shisha.gd ring)")
+	return out
+
+
+## A call's arguments split on the top-level commas (str(w[0]) stays one).
+func _split_args(s: String) -> Array[String]:
+	var out: Array[String] = []
+	var depth := 0
+	var quote := false
+	var cur := ""
+	for ch in s:
+		if ch == "\"":
+			quote = not quote
+		elif not quote and (ch == "(" or ch == "["):
+			depth += 1
+		elif not quote and (ch == ")" or ch == "]"):
+			depth -= 1
+		elif not quote and depth == 0 and ch == ",":
+			out.append(cur)
+			cur = ""
+			continue
+		cur += ch
+	out.append(cur)
+	return out
 
 
 ## PT-60: the offer over a ringing rescue call, through stuck_offer.gd on the real HUD.

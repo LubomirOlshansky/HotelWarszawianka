@@ -64,6 +64,9 @@ var finished: Callable
 ## main.gd's: an activity's phone rang (`on_ring`), with the activity (the first hour's guide counts
 ## the new friends, first10.gd `friend_rang`).
 var rang: Callable
+## () -> bool, story_quests.gd `owes`: a story chapter just ended and its next chapter's friend has
+## not called yet, so no activity rings by its own clock (`my_turn`; F 2026-12-03).
+var story_owed: Callable
 var list: Array[Activity] = []
 ## The save (wallet.gd), for the chapters' run marks ("Dokończymy?"); null in checks without one.
 var wallet: Node
@@ -213,11 +216,16 @@ func _blocking_activity(a: Activity) -> Activity:
 ## F 2026-12-03 (the app closed mid-mission, the next launch rang Wiktor's cinema call first): a
 ## waiting "Dokończymy?" call (`cut_short`: its chapter was cut off by a closed app) goes before
 ## every call that is not one.
+## F 2026-12-03: after a story chapter ends, nobody rings by their own clock until the next chapter's
+## friend has called (`story_owed`: story_quests.gd `owes`, whose call is the list's, asked for);
+## a mission's own "Dokończymy?" call back still rings.
 func my_turn(a: Activity) -> bool:
 	for o in list:  # the opening first: nobody else rings before Kebabulo is answered once
 		if o != a and o.holds_opening():
 			return false
 	var mine_cut := a.cut_short()
+	if not mine_cut and story_owed.is_valid() and bool(story_owed.call()):  # the next chapter's friend rings first (F 2026-12-03)
+		return false
 	for o in list:
 		if o == a or not o.call_waits():
 			continue
