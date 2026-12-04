@@ -16464,3 +16464,329 @@ func _roma_range(ring: PackedVector2Array, i: int, rhythm: Array, levels: Array,
 		kit_casements(bays, [g + row], h, 0.54, ROMA_FRAME, ROMA_GLASS, bars, false)
 	kit_ledge(0.05, width - 0.05, g - 0.18, 1.00, ROMA_BASE, 0.10)
 	kit_shade(0.1, width - 0.1, g + eave - 0.15, 0.24, ROMA_WALL)
+# --- Koszykowa and Oczki (docs/landmarks/specs/) ------------------------------------------------
+
+## Pale plaster and the weathered plinth on the Krzywickiego photographs.
+const SZKOLA_WALL := Color("#c9c2ab")
+const SZKOLA_BASE := Color("#827b6a")
+const SZKOLA_FRAME := Color("#eeeae1")
+const SZKOLA_GLASS := Color("#687781")
+## The warm plaster and dark base seen on the Oczki campus approach.
+const KANCELARIA_WALL := Color("#cbc0ac")
+const KANCELARIA_BASE := Color("#81786a")
+const KANCELARIA_FRAME := Color("#eeeae1")
+const KANCELARIA_GLASS := Color("#697477")
+## Weathered plaster, white sash and amber-brown boarding at Koszykowa 82A.
+const KLINIKA_WALL := Color("#c4bfb0")
+const KLINIKA_STONE := Color("#858173")
+const KLINIKA_FRAME := Color("#efebe0")
+const KLINIKA_GLASS := Color("#636b71")
+const KLINIKA_BOARD := Color("#856341")
+
+
+## The named outlines travel in both city data paths and enclose their respective LoD2 run
+## centres. Keep the adjoining Krzywickiego range, Oczki street block and Oczki 3 separate.
+func _find_koszykowa_oczki_buildings() -> void:
+	for entry: Array in [
+		["szkola_biznesu", "Gmach Szkoły Biznesu"],
+		["kancelaria_wum", "Kancelaria WUM"],
+		["klinika_dermatologiczna", "Klinika Dermatologiczna WUM"],
+	]:
+		var outline := _landmark(entry[1])
+		if outline.size() < 3:
+			continue
+		var zones := [outline]
+		if entry[0] == "klinika_dermatologiczna":
+			# The west bend and rear projections pull the OSM vertex mean into the yard.
+			zones.append(_square(_centre(outline), 0.8))
+		_add_site(entry[0], zones)
+
+
+## The school rises by a storey at the southern lecture hall. The east return starts lower
+## than either gable and retains its shallow roof above the courtyard.
+func _build_szkola_biznesu(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(Vector2(-1602.8, 1200.0), Vector2(-1606.8, 1249.1))
+	var wall := SZKOLA_WALL
+	var roof := Color("#65696d")
+	var foot := _g - 0.85
+	var north_eave := _g + 13.6
+	var south_eave := _g + 17.5
+	var body_depth := 15.9
+	var north := _lrect(Rect2(0.0, -body_depth, 31.0, body_depth))
+	var south := _lrect(Rect2(31.0, -body_depth, 18.26, body_depth))
+	_prism(north, foot, north_eave, wall, Color.TRANSPARENT)
+	_gable(0.0, 31.0, -body_depth * 0.5, body_depth * 0.5, north_eave, 2.9, wall, roof)
+	_prism(south, foot, south_eave, wall, Color.TRANSPARENT)
+	_gable(31.0, 49.26, -body_depth * 0.5, body_depth * 0.5, south_eave, 3.6, wall, roof)
+	_prism(_lrect(Rect2(0.0, -17.4, 5.9, 1.5)), foot, north_eave - 0.15, wall, roof)
+	_prism(_lrect(Rect2(14.75, -16.85, 4.95, 0.95)), foot, north_eave - 0.2, wall, roof)
+	_prism(_lrect(Rect2(42.5, -20.6, 6.76, 4.7)), foot, _g + 13.3, wall, roof)
+	var court := _lrect(Rect2(42.05, -28.53, 7.6, 7.93))
+	_prism(court, foot, _g + 13.3, wall, Color.TRANSPARENT)
+	_frustum(court, _g + 13.3, _lrect(Rect2(42.05, -28.53, 7.6, 0.25)),
+			_g + 14.6, roof, roof)
+	_collide(outline)
+	_szkola_biznesu_facades()
+
+
+func _szkola_biznesu_facades() -> void:
+	var krzywickiego := [[_w(0, 0), _w(31, 0), [1.15, 1, 1, 1, 1, 1, 1, 1.15], 13.6],
+		[_w(31, 0), _w(49.26, 0), [1.2, 1, 1, 1, 1.2], 17.5],
+		[_w(0, -17.4), _w(0, 0), [1, 1.15, 1], 13.42]]
+	var court := [[_w(14.75, -15.9), _w(5.9, -15.9), 3, 3],
+		[_w(31, -15.9), _w(19.7, -15.9), 3, 3],
+		[_w(42.5, -15.9), _w(31, -15.9), 3, 4],
+		[_w(5.9, -17.4), _w(0, -17.4), 2, 3],
+		[_w(19.7, -16.85), _w(14.75, -16.85), 1, 3],
+		[_w(49.65, -28.53), _w(42.05, -28.53), 2, 3],
+		[_w(42.05, -28.53), _w(42.05, -20.6), 2, 3]]
+	for front: Array in krzywickiego:
+		var width := kit_front(front[0], front[1])
+		var eave: float = front[3]
+		kit_night("office_rows", eave)
+		var bays := kit_rhythm(0.52, width - 0.52, front[2])
+		kit_ledge(0.12, width - 0.12, _g - 0.12, 0.66, SZKOLA_BASE, 0.14)
+		kit_ledge(0.08, width - 0.08, _g + 4.38, 0.18, SZKOLA_BASE.lightened(0.24), 0.17)
+		kit_ledge(0.08, width - 0.08, _g + eave - 0.21, 0.18, SZKOLA_WALL.lightened(0.13), 0.26)
+		kit_shade(0.10, width - 0.10, _g + eave - 0.21, 0.28, SZKOLA_WALL)
+		for y: float in [0.82, 1.07, 4.08]:
+			kit_shade(0.1, width - 0.1, _g + y, 0.075, SZKOLA_BASE.lightened(0.33))
+		for y: float in [2.14, 3.04]:
+			var left := 0.10
+			for u: float in bays:
+				kit_shade(left, u - 0.85, _g + y, 0.065, SZKOLA_BASE.lightened(0.39))
+				left = u + 0.85
+			kit_shade(left, width - 0.10, _g + y, 0.065, SZKOLA_BASE.lightened(0.39))
+		kit_casements(bays, [_g + 1.38], 2.26, 0.6, SZKOLA_FRAME, SZKOLA_GLASS, Bars.CROSS, true)
+		for u: float in bays:
+			kit_tenement_window(u, _g + 5.42, 2.54, 0.69, SZKOLA_FRAME, SZKOLA_BASE.lightened(0.34),
+					Head.LINTEL, SZKOLA_GLASS, Bars.CROSS)
+		kit_casements(bays, [_g + 9.64], 2.28, 0.66, SZKOLA_FRAME, SZKOLA_GLASS, Bars.CROSS, true)
+		if eave > 14.0:
+			kit_casements(bays, [_g + 13.71], 2.08, 0.62, SZKOLA_FRAME, SZKOLA_GLASS, Bars.MULLION, true)
+	for i in court.size():
+		var face: Array = court[i]
+		var width := kit_front(face[0], face[1])
+		kit_night("office_rows", 13.6)
+		var bays := _spread(0.38, width - 0.38, face[2])
+		kit_panes(bays, [_g + 5.45, _g + 9.69], 1.17, 2.08, SZKOLA_GLASS)
+		if face[3] == 4:
+			kit_panes(bays, [_g + 13.75], 1.12, 1.98, SZKOLA_GLASS)
+		if i != 0:
+			kit_panes(bays, [_g + 1.51], 1.08, 2.08, SZKOLA_GLASS)
+			continue
+		kit_panes([bays[0], bays[2]], [_g + 1.51], 1.08, 2.08, SZKOLA_GLASS)
+		var door: float = bays[1]
+		kit_gateway(door, _g + 0.27, 3.03, 0.89, SZKOLA_BASE.lightened(0.28), false)
+		kit_lobby(door - 0.80, door + 0.80, 2.96, Color("#ad9670"))
+		kit_face(0.13)
+		kit_lesenes(door - 0.78, door + 0.78, _g + 0.29, _g + 2.96, 3, SZKOLA_FRAME, 0.075)
+		kit_face(0.0)
+		kit_ledge(door - 1.16, door + 1.16, _g - 0.07, 0.22, SZKOLA_BASE, 0.75)
+		kit_ledge(door - 1.04, door + 1.04, _g + 0.15, 0.15, SZKOLA_BASE.lightened(0.15), 0.44)
+		kit_lesenes(door + 1.44, door + 1.44, _g + 1.76, _g + 2.14, 1, SZKOLA_BASE, 0.4)
+
+
+## A shallow gabled range with a west lean-to and a recessed yard between the two low roofs.
+func _build_kancelaria_wum(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(Vector2(-1531.5, 996.1), Vector2(-1516.0, 1037.4))
+	var wall := KANCELARIA_WALL
+	var roof := Color("#666b70")
+	var foot := _g - 0.85
+	var eave := _g + 8.0
+	_prism(_lrect(Rect2(0.0, 0.0, 44.05, 19.8)), foot, eave, wall, Color.TRANSPARENT)
+	_gable(0.0, 44.05, 9.9, 9.9, eave, 1.6, wall, roof)
+	var lean_to := _lrect(Rect2(1.85, 19.8, 26.65, 5.2))
+	_prism(lean_to, foot, _g + 3.6, wall, Color.TRANSPARENT)
+	_frustum(lean_to, _g + 3.6, _lrect(Rect2(1.85, 19.8, 26.65, 0.2)),
+			_g + 3.9, roof, roof)
+	_prism(_lrect(Rect2(37.4, 19.8, 6.65, 8.2)), foot, _g + 4.25, wall, roof)
+	_lbox(17.5, 5.1, 2.0, 1.3, _g + 8.6, _g + 9.8, roof)
+	_lbox(36.25, 2.85, 2.0, 1.2, _g + 8.2, _g + 9.7, roof)
+	_lbox(37.25, 14.05, 1.1, 0.73, _g + 8.7, _g + 11.05, wall)
+	_collide(outline)
+	_kancelaria_wum_facades()
+
+
+func _kancelaria_wum_facades() -> void:
+	var faces := [[_w(44.05, 0), _w(0, 0), [1, 1, 1, 1.35, 1, 1, 1]],
+		[_w(44.05, 19.8), _w(44.05, 0), [1, -0.65, 1.4, 1]]]
+	var court := [[_w(0, 0), _w(0, 19.8), 4],
+		[_w(2.3, 19.8), _w(37.4, 19.8), 7],
+		[_w(1.85, 25), _w(28.5, 25), 7],
+		[_w(44.05, 28), _w(44.05, 19.8), 2],
+		[_w(37.4, 28), _w(44.05, 28), 2]]
+	var recess := [_w(28.5, 19.8), _w(37.4, 19.8)]
+	for face: Array in faces:
+		var width := kit_front(face[0], face[1])
+		kit_night("public_dark", 8.0)
+		var bays := kit_rhythm(0.65, width - 0.65, face[2])
+		kit_casements(bays, [_g + 1.14], 2.13, 0.72, KANCELARIA_FRAME, KANCELARIA_GLASS, Bars.CROSS)
+		kit_casements(bays, [_g + 4.78], 1.82, 0.64, KANCELARIA_FRAME, KANCELARIA_GLASS, Bars.CROSS)
+		kit_ledge(0.08, width - 0.08, _g - 0.13, 0.68, KANCELARIA_BASE, 0.16)
+		kit_shade(0.12, width - 0.12, _g + 7.9, 0.26, KANCELARIA_WALL)
+	for i in court.size():
+		var face: Array = court[i]
+		var width := kit_front(face[0], face[1])
+		kit_night("public_dark", 8.0)
+		var bays := _spread(0.43, width - 0.43, face[2])
+		if i != 1:
+			kit_panes(bays, [_g + 1.14], 1.05, 1.72, KANCELARIA_GLASS, 0.05, i == 0)
+		if i < 2:
+			kit_panes(bays, [_g + 4.85], 1.20, 1.66, KANCELARIA_GLASS)
+	var width := kit_front(recess[0], recess[1])
+	kit_night("public_dark", 8.0)
+	var door := width * 0.50
+	kit_gateway(door, _g + 0.12, 2.63, 0.94, KANCELARIA_BASE.lightened(0.19), false)
+	kit_lobby(door - 0.82, door + 0.82, 2.58, Color("#a39479"))
+	kit_face(0.13)
+	kit_lesenes(door - 0.8, door + 0.8, _g + 0.13, _g + 2.57, 3, KANCELARIA_FRAME, 0.07)
+	kit_face(0.0)
+	kit_ledge(door - 1.19, door + 1.19, _g - 0.04, 0.16, KANCELARIA_BASE, 0.37)
+	kit_lesenes(door + 1.61, door + 1.61, _g + 1.62, _g + 2.02, 1, KANCELARIA_BASE, 0.43)
+
+
+## The long clinic range carries the shallow hip and central cross gable. The detached-looking
+## volumes in the court are linked by their own lower sections of the named footprint.
+func _build_klinika_dermatologiczna(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var origin := Vector2(-1739.2, 1166.8)
+	var end := Vector2(-1621.0, 1176.8)
+	kit_front(origin, end)
+	var wall := KLINIKA_WALL
+	var roof := Color("#535b61")
+	var foot := _g - 0.85
+	var eave := _g + 10.0
+	var street := _lpoly([[0.0, -15.05], [118.6, -15.05], [118.6, 0.0],
+		[99.5, 0.0], [99.5, -0.85], [67.15, -0.85], [67.15, 0.0],
+		[51.4, 0.0], [51.4, -0.85], [19.3, -0.85], [19.3, 0.0], [0.0, 0.0]])
+	_prism(street, foot, eave, wall, Color.TRANSPARENT)
+	var bar_roof := _lrect(Rect2(0.0, -15.05, 118.6, 15.05))
+	var ridge := _lrect(Rect2(6.75, -8.2, 105.0, 0.35))
+	_frustum(bar_roof, eave, ridge, _g + 12.9, roof, roof)
+	# The east half of the court pitch springs from a higher wall than the street pitch.
+	var east_eave := _g + 12.15
+	var east_pitch := _lrect(Rect2(67.0, -15.05, 38.05, 7.1))
+	_prism(east_pitch, eave, east_eave, wall, Color.TRANSPARENT)
+	_frustum(east_pitch, east_eave, _lrect(Rect2(67.0, -8.45, 38.05, 0.25)),
+			_g + 12.9, roof, roof)
+	_lbox(97.6, -11.55, 0.9, 1.6, _g + 12.15, _g + 13.95, wall, M_STONE, roof)
+	var gable_front := _w(59.28, 0.0)
+	kit_front(gable_front, _w(59.28, -8.2))
+	_gable(0.0, 8.2, 0.0, 7.87, eave, 2.9, wall, roof, false)
+	kit_front(origin, end)
+
+	# Follow the bent west party wall instead of filling the wedge between the ranges.
+	var west := _lpoly([[-1.34, -17.05], [-5.97, -26.69], [6.61, -32.5],
+		[11.98, -20.88], [8.58, -14.88], [0.0, -14.88]])
+	_prism(west, foot, eave, wall, Color.TRANSPARENT)
+	var west_ridge := _lpoly([[4.3, -18.7], [3.05, -23.42], [3.36, -23.56],
+		[5.64, -18.65], [6.56, -13.2], [6.32, -13.1]])
+	_frustum(west, eave, west_ridge, _g + 12.65, roof, roof)
+	var annex := _lpoly([[6.61, -32.5], [24.64, -40.92], [25.73, -38.71],
+		[27.75, -39.68], [31.43, -31.76], [14.73, -24.04], [12.34, -29.75],
+		[8.67, -28.03]])
+	_prism(annex, foot, _g + 6.0, wall, roof.darkened(0.13))
+
+	var pavilion := _lpoly([[51.4, -15.05], [51.48, -26.13], [54.48, -27.39],
+		[57.94, -28.08], [60.75, -28.02], [63.52, -27.35], [66.94, -26.04],
+		[66.87, -15.05]])
+	_prism(pavilion, foot, _g + 7.0, wall, Color.TRANSPARENT)
+	var pavilion_ridge := _lpoly([[58.95, -18.55], [58.95, -22.32], [59.01, -22.55],
+		[59.12, -22.68], [59.29, -22.68], [59.4, -22.55], [59.46, -22.32],
+		[59.46, -18.55]])
+	_frustum(pavilion, _g + 7.0, pavilion_ridge, _g + 9.7, roof, roof)
+	_prism(_lrect(Rect2(99.6, -21.5, 3.65, 6.45)), foot, _g + 5.8, wall, roof)
+	var service := _lrect(Rect2(97.25, -28.05, 8.08, 6.68))
+	_prism(service, foot, _g + 5.7, wall, Color.TRANSPARENT)
+	_hip(101.29, -24.71, 4.04, 3.34, _g + 5.7, 1.4, roof)
+	_collide(outline)
+	_klinika_dermatologiczna_facades(west, annex, pavilion, service)
+
+
+func _klinika_dermatologiczna_facades(west: PackedVector2Array, annex: PackedVector2Array,
+		pavilion: PackedVector2Array, service: PackedVector2Array) -> void:
+	var recessed := [1.12, 1, 1, 1, 1, 1, 1, 1, 1.12]
+	var front := [[_w(0, 0), _w(19.3, 0), [1.2, 1, 1, 1, 1.1]],
+		[_w(19.3, -0.85), _w(51.4, -0.85), recessed],
+		[_w(51.4, 0), _w(67.15, 0), [1, 1, 1.35, 1, 1]],
+		[_w(67.15, -0.85), _w(99.5, -0.85), recessed],
+		[_w(99.5, 0), _w(118.6, 0), [1.1, 1, 1, 1, 1.2]]]
+	var rear := [[_w(51.4, -15.05), _w(11.98, -15.05), 9, [_g + 1.62, _g + 5.86]],
+		[_w(97.25, -15.05), _w(66.94, -15.05), 7, [_g + 1.62, _g + 5.86]],
+		[_w(118.6, -15.05), _w(105.33, -15.05), 3, [_g + 1.62, _g + 5.86]]]
+	for i in front.size():
+		var face: Array = front[i]
+		_klinika_dermatologiczna_koszykowa(face[0], face[1], face[2], i == 2)
+
+	var width := kit_front_out(west[1], west[2], _out(west, west[1], west[2]))
+	kit_night("public_dark", 10.0)
+	var bays := kit_rhythm(0.43, width - 0.43, [1, 1.25, 1.4, 1.25, 1])
+	var door: float = bays[2]
+	kit_gateway(door, _g + 0.11, 2.49, 0.69, KLINIKA_STONE.lightened(0.12))
+	kit_casements(bays, [_g + 5.61], 2.61, 0.53, KLINIKA_FRAME, KLINIKA_GLASS, Bars.TEE, true)
+	kit_panes([bays[0], bays[1], bays[3], bays[4]], [_g + 1.45], 0.93, 2.26, KLINIKA_GLASS, 0.06, false)
+	kit_balcony_run(door - 0.87, door + 0.87, _g + 5.16, Rail.SCREEN, Color("#474a44"), KLINIKA_STONE, 0.36)
+	kit_shade(0.14, width - 0.14, _g + 9.88, 0.31, KLINIKA_WALL)
+	for face: Array in rear:
+		width = kit_front(face[0], face[1])
+		kit_night("public_dark", 10.0)
+		kit_panes(_spread(0.45, width - 0.45, face[2]), face[3], 1.02, 1.71, KLINIKA_GLASS, 0.05, false)
+	for i in range(1, 6):
+		width = kit_front_out(pavilion[i], pavilion[i + 1], _out(pavilion, pavilion[i], pavilion[i + 1]))
+		kit_night("public_dark", 7.0)
+		kit_panes([width * 0.5], [_g + 1.28, _g + 4.63], 0.87, 1.54, KLINIKA_GLASS, 0.05, false)
+	for ring: PackedVector2Array in [annex, service]:
+		width = kit_front_out(ring[0], ring[1], _out(ring, ring[0], ring[1]))
+		kit_night("public_dark", 5.7)
+		kit_panes(_spread(0.38, width - 0.38, 3), [_g + 1.45], 0.94, 1.57, KLINIKA_GLASS, 0.05, false)
+
+
+## The two boarded sashes and closed arch belong to the five bays under the gable.
+func _klinika_dermatologiczna_koszykowa(a: Vector2, b: Vector2, rhythm: Array, centre: bool) -> void:
+	var width := kit_front(a, b)
+	kit_night("public_dark", 10.0)
+	var bays := kit_rhythm(0.36, width - 0.36, rhythm)
+	var trim := KLINIKA_STONE.lightened(0.23)
+	kit_ledge(0.08, width - 0.08, _g - 0.16, 0.70, KLINIKA_STONE, 0.15)
+	kit_ledge(0.06, width - 0.06, _g + 4.87, 0.17, trim, 0.17)
+	kit_ledge(0.06, width - 0.06, _g + 9.77, 0.22, KLINIKA_WALL.lightened(0.17), 0.26)
+	kit_shade(0.10, width - 0.10, _g + 9.77, 0.26, KLINIKA_WALL)
+	for i in bays.size():
+		var u: float = bays[i]
+		if centre and i < 2:
+			kit_lesenes(u, u, _g + 5.72, _g + 8.53, 1, trim, 1.65)
+			kit_face(0.045)
+			kit_lesenes(u, u, _g + 5.90, _g + 8.39, 1, KLINIKA_BOARD, 1.34)
+			kit_face(0.0)
+		else:
+			var half := 0.92 if centre and i == 2 else 0.67
+			kit_casement(u, _g + 5.88, 2.64, half, KLINIKA_FRAME, KLINIKA_GLASS, Bars.TEE, true, trim)
+		if centre and i == 2:
+			kit_door(u, _g + 0.10, 3.64, 0.92, trim, KLINIKA_BOARD, true)
+			kit_lesenes(u - 2.15, u - 2.15, _g + 2.12, _g + 2.50, 1, Color("#3d5362"), 0.46)
+			kit_face(0.05)
+			kit_letters("82A", u - 2.15, _g + 2.23, 0.15, KLINIKA_FRAME)
+			kit_face(0.0)
+			continue
+		# Closed ground floor. The pane carries the kit's unlit rank behind the iron bars.
+		kit_lesenes(u, u, _g + 0.93, _g + 4.22, 1, trim, 1.86)
+		kit_face(0.04)
+		kit_lesenes(u, u, _g + 1.12, _g + 3.97, 1, KLINIKA_FRAME.darkened(0.18), 1.42)
+		kit_panes([u], [_g + 1.22], 1.25, 2.64, KLINIKA_GLASS.darkened(0.23), 0.072, false)
+		kit_face(0.115)
+		kit_lesenes(u - 0.53, u + 0.53, _g + 1.24, _g + 3.83, 3, Color("#665c4b"), 0.091)
+		kit_face(0.04)
+		kit_lesenes(u, u, _g + 4.05, _g + 4.27, 1, KLINIKA_STONE, 1.91)
+		kit_face(0.0)
+	if centre:
+		for u: float in [0.51, bays[1] + 1.62, bays[3] - 1.62, width - 0.51]:
+			kit_lesenes(u, u, _g + 0.65, _g + 9.46, 1, KLINIKA_WALL.lightened(0.14), 0.38)

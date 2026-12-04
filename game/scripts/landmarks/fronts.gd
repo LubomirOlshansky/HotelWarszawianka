@@ -399,6 +399,8 @@ func _find_blocks() -> void:
 		var q := _pts(d["outline"])
 		if q.size() < 3:
 			continue
+		if str(d["id"]) == "961448731":  # Kancelaria WUM has its own whole-building model.
+			continue
 		if str(d["id"]) in DE_BLOCKS or str(d["id"]) in LM_BLOCKS \
 				or str(d["id"]) in [CM_BLOCK, MP_BLOCK, UP_BLOCK, NIKIDW_BLOCK, MANSJONARIA_BLOCK]:
 			continue

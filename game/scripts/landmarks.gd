@@ -785,6 +785,15 @@ const INFO := {
 	"kai": ["Katolicka Agencja Informacyjna",
 			"Dawne biuro agencji w kamiennym gmachu przy skwerze.",
 			"The agency’s former office in a stone building on the square."],
+	"szkola_biznesu": ["Gmach Szkoły Biznesu",
+			"Dwa dachy nad dawnymi koszarami przy Koszykowej 79.",
+			"Two ridges top the former barracks at Koszykowa 79."],
+	"kancelaria_wum": ["Kancelaria WUM",
+			"Niski gmach z płytkim dwuspadowym dachem przy Oczki.",
+			"A low campus office with a shallow gable off Oczki."],
+	"klinika_dermatologiczna": ["Dawna Klinika Dermatologiczna",
+			"Trójkątny fronton i łukowa brama przy Koszykowej 82A.",
+			"A triangular pediment and arched door at Koszykowa 82A."],
 	"pod_strzelcem": ["Kamienica „Pod Strzelcem”",
 			"Dom z tarasami i rzeźbą łucznika na rogu Żelaznej i Siennej.",
 			"A corner block with stepped terraces and a bronze archer."],
@@ -2239,6 +2248,7 @@ func _find_sites() -> void:
 		if outline.size() >= 3:
 			_add_site(entry[0], [outline])
 	_find_polna_sites()
+	_find_koszykowa_oczki_buildings()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2535,6 +2545,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_browary(s)
 			"koszyki":
 				_build_koszyki(s)
+			"szkola_biznesu":
+				_build_szkola_biznesu(s)
+			"kancelaria_wum":
+				_build_kancelaria_wum(s)
+			"klinika_dermatologiczna":
+				_build_klinika_dermatologiczna(s)
 			"torwar":
 				_build_torwar(s)
 			"torwar2":
