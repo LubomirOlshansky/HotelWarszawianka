@@ -512,6 +512,12 @@ const INFO := {
 	"uruski": ["Pałac Uruskich",
 			"Pałac z 1847 roku przy bramie uniwersytetu; dziś geografowie.",
 			"An 1847 palace beside the University's gate; geographers inside now."],
+	"tyszkiewicz_potocki": ["Pałac Tyszkiewiczów-Potockich",
+			"Czterej atlanci pod balkonem pałacu przy Krakowskim Przedmieściu 32.",
+			"Four atlantes hold up the balcony at Krakowskie Przedmieście 32."],
+	"grodzicki": ["Kamienica Grodzickiego",
+			"Kamienica Henryka Marconiego przy Krakowskim Przedmieściu 7.",
+			"Henryk Marconi's tenement at Krakowskie Przedmieście 7."],
 	"stara_buw": ["Stara Biblioteka",
 			"Dawna biblioteka uniwersytetu z zegarem i grupą rzeźb na attyce.",
 			"The University's old library, a clock and three statues on its attic."],
@@ -749,6 +755,21 @@ const INFO := {
 	"instytut_pileckiego": ["Instytut Pileckiego",
 			"Siedziba instytutu badającego historię XX wieku przy Siennej 82.",
 			"The institute at Sienna 82 studies twentieth-century history."],
+	"moxy_city": ["Hotel Moksi przy Towarowej",
+			"Grafitowy hotel z miedzianą kratą przy Towarowej 36.",
+			"A charcoal hotel with a copper grid at Towarowa 36."],
+	"ibis_styles_city": ["Hotel Ibik przy Grzybowskiej",
+			"Hotel przy Grzybowskiej 43 z pasami niebieskiego szkła.",
+			"A hotel at Grzybowska 43 with bands of blue glass."],
+	"boduen": ["Dom Księdza Boduena",
+			"Dawny dom wychowawczy z ceglanymi narożnikami przy Koszykowej.",
+			"The former children’s home with brick corners on Koszykowa."],
+	"rostkowski": ["Kamienica Stanisława Rostkowskiego",
+			"Dwa wykusze i otwarty dziedziniec od Alej Jerozolimskich.",
+			"A tenement with twin oriels and an open court on Aleje Jerozolimskie."],
+	"krongold": ["Kamienica Wolfa Krongolda",
+			"Odnowiona kamienica z narożną attyką przy Złotej i Żelaznej.",
+			"A restored tenement with a corner attic at Złota and Żelazna."],
 	"mokotowska_square": ["Mokotowska Square",
 			"Jasny biurowiec dawnego Metalexportu przy Mokotowskiej.",
 			"The former Metalexport offices in pale stone on Mokotowska."],
@@ -1221,8 +1242,11 @@ const INFO := {
 			"Stacja z 1963 roku: szklany pawilon pod skręconym dachem nad wylotem tunelu i okrągłe „UFO”, dziś bar z leżakami i wieczorami jazzu.",
 			"A 1963 station: a glass pavilion under a twisted roof over the tunnel's mouth and a round \"UFO\", now a bar with deck chairs and jazz nights."],
 	"srodmiescie": ["Warszawa Śródmieście",
-			"Dwa szklane pawilony z 1963 roku nad schodami do podziemnej stacji linii średnicowej.",
-			"Two 1963 glass pavilions over the stairs down to the cross-city line's underground station."],
+			"Dwa kamienne pawilony z 1963 roku nad stacją linii średnicowej.",
+			"Two 1963 stone pavilions above the underground cross-city station."],
+	"lussi": ["Luzik",
+			"Od lat 90. na schodach pod Pałacem. Zapiekanki z okienka całą dobę.",
+			"On the Palace steps since the ’90s. Zapiekanki from the hatch 24/7."],
 	"wkd_srodmiescie": ["Warszawa Śródmieście WKD",
 			"Końcówka kolejki WKD w wykopie przy Alejach: dwa betonowe śmigła nad schodami w dół.",
 			"The WKD commuter line's terminus in a cutting by the Aleje: two concrete propellers over the stairs down."],
@@ -1783,6 +1807,7 @@ func _find_sites() -> void:
 	_find_bbc_barges()
 	_find_plyta_desantu()
 	_find_srodmiescie()
+	_find_lussi()
 	# The railway S3c-e (2026-11-02): the WKD stops, from the Mac photo gather.
 	_find_wkd()
 	# Plac Małachowskiego and the Presidential Palace (2026-10-31): models instead of skins.
@@ -2027,6 +2052,9 @@ func _find_sites() -> void:
 	if bagienski.size() >= 3:
 		_add_site("bagienski", [bagienski])
 		sites[-1]["replaces_photo_front"] = "b12654"
+	_find_wola_city_hotels()
+	_find_royal_route_houses()
+	_find_wola_tenements_and_home()
 	_find_telekom_sites()
 	var pasaz_saski := _landmark("Pasaż Saski")
 	if pasaz_saski.size() >= 3:
@@ -2378,6 +2406,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_pod_strzelcem(s)
 			"instytut_pileckiego":
 				_build_instytut_pileckiego(s)
+			"moxy_city":
+				_build_moxy_city(s)
+			"ibis_styles_city":
+				_build_ibis_styles_city(s)
+			"krongold":
+				_build_krongold(s)
+			"boduen":
+				_build_boduen(s)
+			"rostkowski":
+				_build_rostkowski(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":
@@ -2536,6 +2574,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"uruski":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the street front is ours
 				_build_uruski(s)
+			"tyszkiewicz_potocki":
+				_build_tyszkiewicz_potocki(s)
+			"grodzicki":
+				_build_grodzicki(s)
 			"stara_buw":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the front and flanks are ours
 				_build_stara_buw(s)
@@ -2771,6 +2813,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_bbc_barge(s)
 			"srodmiescie":
 				_build_srodmiescie(s)
+			"lussi":
+				_build_lussi(s)
 			"wkd_srodmiescie":
 				_build_wkd_srodmiescie(s)
 			"wkd_ochota":

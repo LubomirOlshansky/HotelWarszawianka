@@ -259,7 +259,9 @@ var drift_flag := ""
 var tapczan_log := false
 ## Open Space Grand Prix, the grey box (chair_race.gd reads it): --chairs=0 (none), --chairs=gp (straight
 ## to the grid) with `:bot`, `:seed:N`, `:feel:kick|roll`, `:steer:slide|point`, `:track:tour|oval`,
-## `:zoom:N`, `:league:gentle|staz|etat|zarzad`; --chairs-log (the `chairs:` lines).
+## `:zoom:N`, `:league:gentle|staz|etat|zarzad`; --chairs-log (the `chairs:` lines). PR 3a: --chairs=door
+## (the car on the staff door's ring, the probe line; `:bot` presses the pill and plays the visit),
+## --chairs=lobby (straight into the lobby; `:bot` plays the visit).
 var chairs_flag := ""
 var chairs_log := false
 var _crawl_auto := false
@@ -1017,6 +1019,13 @@ func parse_with(args: PackedStringArray) -> void:
 			tapczan_log = true
 		elif arg.begins_with("--chairs="):
 			chairs_flag = arg.trim_prefix("--chairs=")
+			# PR 3a: --chairs=door puts the car on the Spire's staff-door ring (chair_race.gd RING), facing
+			# east along the service drive, unless --at= says otherwise.
+			if chairs_flag.get_slice(":", 0) == "door" and not _has_arg("--at="):
+				var ring: Vector2 = preload("res://scripts/chair_race.gd").RING
+				m.start_at = Vector3(ring.x, 0.0, ring.y)
+				if not _has_arg("--heading="):
+					m.start_heading = 76.0
 		elif arg == "--chairs-log":
 			chairs_log = true
 		elif arg == "--rave-log":
