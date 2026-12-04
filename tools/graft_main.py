@@ -5,6 +5,7 @@ Usage (after tools/graft_corner.py has written OUT_DIR/centrum.json and OUT_DIR/
     python3 -I tools/graft_main.py patch MAIN_DIR OUT_DIR
     python3 -I tools/graft_main.py ground MAIN_DIR SCRATCH_CENTRUM MAP_DIR SPEC
     python3 -I tools/graft_main.py rasters MAIN_DIR BAKED_DIR OUT_DIR SPEC
+    python3 -I tools/graft_main.py idem MAIN_DIR MAP_DIR SPEC
 
 graft_corner.py makes the merged map from one scratch bake. The bake chain does not reproduce main's
 committed map exactly (main carries passes newer than the bake that made the corner, and a few
@@ -28,6 +29,10 @@ gap without changing a single index the lane graph, the decks or the sector spli
   rasters  ao.bin, lights.bin and water.bin: main's pixels outside spec raster_windows, the
            freshly baked ones (BAKED_DIR, tools/bake_ao.py etc. on the final map) inside; the
            lights trailer keeps main's extra lamps away from the zone and the map's in it.
+
+  idem     the proof that the finished map is a fixed point: a copy of MAP_DIR/centrum.json alone (no
+           terrain.json) in a temp folder goes through passes and patch again and must come out byte
+           for byte the same. Exit 1 if not.
 
 Then tools/graft_proof.py MAIN_DIR OUT_DIR --spec=SPEC shows what is left (pass counters only on
 4 Dec 2026). Every write goes to the map or out folder named on the command line, never elsewhere.
@@ -130,8 +135,9 @@ def patch(main_dir, out_dir):
         src = me.get(ends(e))
         if src and not inz(pts(e), zone) and \
                 {x: v for x, v in src.items() if x not in IGN} != {x: v for x, v in e.items() if x not in IGN}:
+            before = json.dumps(e, sort_keys=True)
             take(e, src)
-            n["edges same ends"] += 1
+            n["edges same ends"] += json.dumps(e, sort_keys=True) != before
     canon = lambda e: json.dumps({k: v for k, v in e.items() if k not in IGN}, sort_keys=True)
     cm, co = Counter(canon(e) for e in m["graph"]["edges"]), Counter(canon(e) for e in o["graph"]["edges"])
     mo = [e for e in (json.loads(x) for x in (cm - co).elements()) if not inz(pts(e), zone)]
@@ -142,9 +148,10 @@ def patch(main_dir, out_dir):
             continue
         for j, src in enumerate(mo):
             if src["k"] == e["k"] and d2(src["p"][:2], e["p"][:2]) < 25 and d2(src["p"][-2:], e["p"][-2:]) < 25:
+                before = json.dumps(e, sort_keys=True)
                 take(e, src)
                 mo.pop(j)
-                n["edges reshaped"] += 1
+                n["edges reshaped"] += json.dumps(e, sort_keys=True) != before
                 break
     mc = {(round(r[0], 1), round(r[1], 1)): r for r in m["graph"]["ctrl"]}
     for i, r in enumerate(o["graph"]["ctrl"]):
@@ -342,16 +349,32 @@ def rasters(main_dir, baked_dir, out_dir, spec_path):
         print("rasters:", name, "merged")
 
 
+def idem(main_dir, map_dir, spec_path):
+    import shutil
+    import tempfile
+    src = os.path.join(map_dir, "centrum.json")
+    with tempfile.TemporaryDirectory(prefix="graft_idem_") as tmp:
+        shutil.copy2(src, os.path.join(tmp, "centrum.json"))
+        shutil.copy2(spec_path, os.path.join(tmp, "graft_spec.json"))
+        passes(tmp)
+        patch(main_dir, tmp)
+        with open(src, "rb") as f, open(os.path.join(tmp, "centrum.json"), "rb") as g:
+            same = f.read() == g.read()
+    print("idem:", "OK (passes and patch leave the map byte for byte, without terrain.json)" if same
+          else "FAIL (a second run changes the map)")
+    return 0 if same else 1
+
+
 def main(argv):
     if not argv:
         print(__doc__.strip().splitlines()[2])
         return 2
     cmd, args = argv[0], [os.path.realpath(a) for a in argv[1:]]
-    want = {"passes": 1, "patch": 2, "ground": 4, "rasters": 4}
+    want = {"passes": 1, "patch": 2, "ground": 4, "rasters": 4, "idem": 3}
     if want.get(cmd) != len(args):
         print(__doc__)
         return 2
-    return {"passes": passes, "patch": patch, "ground": ground, "rasters": rasters}[cmd](*args) or 0
+    return {"passes": passes, "patch": patch, "ground": ground, "rasters": rasters, "idem": idem}[cmd](*args) or 0
 
 
 if __name__ == "__main__":
