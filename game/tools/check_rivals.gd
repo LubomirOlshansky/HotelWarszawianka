@@ -743,6 +743,16 @@ func _c_lose() -> void:
 	_eq(_wallet.money, 0, "the wallet is empty")
 	_ok(_wallet.ladder.is_empty(), "no rung is beaten")
 	_eq(_rv.ladder.lost_streak(0), 1, "the loss counts toward the easier rematch")
+	# The player's rivals level (docs/design/race-difficulty.md), read by the next race's `_tuning`:
+	# EASIER adds to the rematch's ease, HARDER keeps it, a missing setting is NORMAL.
+	_rv.settings = {"rivals": Ladder.EASIER}
+	var easy: Array = _rv._tuning()
+	_ok(easy[3] == Ladder.EASIER and is_equal_approx(float(easy[2]), Ladder.ease_of(1) + Ladder.LEVEL_EASE[0]), "EASIER on top of the rematch: %s" % [easy])
+	_rv.settings = {"rivals": Ladder.HARDER}
+	var hard: Array = _rv._tuning()
+	_ok(hard[3] == Ladder.HARDER and is_equal_approx(float(hard[2]), Ladder.ease_of(1)), "HARDER keeps the rematch's ease: %s" % [hard])
+	_rv.settings = null
+	_ok(_rv._tuning()[3] == Ladder.NORMAL, "no settings: NORMAL")
 	_ok(_wallet.saves > 0, "the loss was saved")
 	_eq(_hud.arts, 1, "the lose card has the picture of both ways")
 	_eq(_hud.status, "", "the status line is down")

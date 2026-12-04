@@ -112,6 +112,8 @@ const IMAGE := [["Piksel", "Pixel"], ["Pełny", "Full"]]
 const PRESET := [["Auto", "Auto"], ["Bateria", "Battery"], ["Najlepsza", "Best"], ["Własne", "Custom"]]
 const PRESET_VALUES := [[0, 0, 0], [1, 1, 0], [4, 0, 0]]
 const ON_OFF := [["Wył.", "Off"], ["Wł.", "On"]]
+## The rivals in a race (settings.gd `rivals`, ladder.gd EASIER .. HARDER; docs/design/race-difficulty.md).
+const RIVALS := [["Luzik", "Easier"], ["Normalnie", "Normal"], ["Ostro", "Harder"]]
 ## F 2026-11-17: DEV's camera view (settings.gd `camera_view`).
 const CAMERA_VIEW := [["Normalny", "Normal"], ["Z góry", "Top"], ["Z lotu", "Aerial"]]
 ## grades.gd SETTING, in its order.
@@ -316,6 +318,9 @@ func _build() -> void:
 	_segments(drive[1], "weather", WEATHER)
 	_heading(drive[1], "Ruch uliczny", "Traffic")
 	_steps(drive[1], "traffic", TRAFFIC, 200.0)  # narrower in GRA's second column (375 pt phones)
+	# The race rivals (ROADMAP "Race difficulty option"): a steps row like the traffic's, same width.
+	_heading(drive[1], "Rywale", "Race rivals")
+	_steps(drive[1], "rivals", RIVALS, 200.0)
 	# Obraz · Picture: the camera angle and colours; Quality; the photo mode. (Frame rate and
 	# Piksel/Pełny went to DEV in step 3.) 2026-11-01 (F): the Style picker is gone; 2026-11-22 (F):
 	# the Retro filter too. Camera angle: follow_camera.gd PITCHES, key "angle".
