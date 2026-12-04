@@ -27,6 +27,9 @@ extends "res://scripts/place.gd"
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
 const FountainJets := preload("res://scripts/fountain_jets.gd")
+const Show := preload("res://scripts/fountain_show.gd")
+const Pacer := preload("res://scripts/pacer.gd")
+const Sfx := preload("res://scripts/sfx.gd")
 
 const MOSAIC := Color("#c7cac6")
 const MOSAIC_TOP := Color("#dcdeda")
@@ -125,6 +128,15 @@ const TRAIL_S := 0.6
 ## A horn is heard within this many metres; the burst fades over BURST_S seconds.
 const HONK_R := 70.0
 const BURST_S := 2.2
+## The viewing arc (the amphitheatre's middle, north of the head) and how near the parked car must
+## stand to it for the evening show; the mist screen's middle over the head and its size.
+const VIEW := Vector2(-883.0, -2257.0)
+const VIEW_R := 22.0
+const SCREEN_AT := Vector2(-868.5, -2225.5)
+const SCREEN_W := 24.0
+const SCREEN_H := 11.0
+## Real seconds between shows (pacing.json, the 30x clock's evening is only ~10-15 real minutes).
+static var COOLDOWN: float = Pacer.num("fountain_show", "cooldown")
 
 var _st: SurfaceTool
 ## The jets' mesh (the kit's SurfaceTool while building, then one MeshInstance3D) and their feet.
@@ -141,6 +153,14 @@ var _track: Array = []
 var _burst := 0.0
 var _sent := -1.0
 var _clock := 0.0
+## The evening show: the mist screen and its material, the music, seconds into the show (-1: none),
+## how long the car has stood at the viewing arc, and when the last show ended (ticks, ms).
+var screen: MeshInstance3D
+var _screen_mat: ShaderMaterial
+var _music: AudioStreamPlayer3D
+var show_t := -1.0
+var _parked := 0.0
+var _show_end_ms := -1000000
 
 
 func build() -> void:
@@ -162,6 +182,7 @@ func build() -> void:
 	_lindley()
 	pour(_st.commit(), true, "ParkFontann")
 	_jets_mesh()
+	_screen()
 
 
 func _g(p: Vector2) -> float:
@@ -361,8 +382,8 @@ func _amphitheatre() -> void:
 			var d0 := Vector2(cos(a0), sin(a0))
 			var d1 := Vector2(cos(a1), sin(a1))
 			var w := 0.35
-			_quad(_v(HEAD + d0 * (r - w), 0.13), _v(HEAD + d1 * (r - w), 0.13),
-					_v(HEAD + d1 * (r + w), 0.13), _v(HEAD + d0 * (r + w), 0.13), Vector3.UP, BAND)
+			_quad(_v(HEAD + d0 * (r - w), 0.15), _v(HEAD + d1 * (r - w), 0.15),
+					_v(HEAD + d1 * (r + w), 0.15), _v(HEAD + d0 * (r + w), 0.15), Vector3.UP, BAND)
 		if k % 2 == 1:
 			for a: float in [AMPHI_A0, AMPHI_A1]:
 				_bollard(HEAD + Vector2(cos(a), sin(a)) * (r + 1.2))
@@ -491,6 +512,34 @@ func _jets_mesh() -> void:
 	part(jets)
 
 
+## The mist screen: one quad over the head, in fountain_screen.gdshader (additive, turned to the
+## camera), hidden but during a show.
+func _screen() -> void:
+	var y := _g(SCREEN_AT)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h := SCREEN_W * 0.5
+	var v := [[Vector3(-h, 0.0, 0.0), Vector2(0, 0)], [Vector3(h, 0.0, 0.0), Vector2(1, 0)],
+			[Vector3(h, SCREEN_H, 0.0), Vector2(1, 1)], [Vector3(-h, SCREEN_H, 0.0), Vector2(0, 1)]]
+	for i in [0, 2, 1, 0, 3, 2]:
+		st.set_normal(Vector3.BACK)
+		st.set_uv(Vector2(v[i][1].x, v[i][1].y))
+		st.add_vertex(v[i][0])
+	screen = MeshInstance3D.new()
+	screen.name = "ParkFontannScreen"
+	screen.mesh = st.commit()
+	screen.position = Vector3(SCREEN_AT.x, y + 0.6, SCREEN_AT.y)
+	screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The quad turns to the camera in its shader: its AABB must hold it from every side.
+	screen.custom_aabb = AABB(Vector3(-h, 0.0, -h), Vector3(SCREEN_W, SCREEN_H, SCREEN_W))
+	_screen_mat = ShaderMaterial.new()
+	_screen_mat.shader = load("res://shaders/fountain_screen.gdshader")
+	_screen_mat.render_priority = 1
+	screen.material_override = _screen_mat
+	screen.visible = false
+	part(screen)
+
+
 ## The horn (Places.honk from main.gd `_honk`): every jet bursts when the car is near.
 func honk(at: Vector3) -> void:
 	if Vector2(at.x, at.z).distance_to(NEAR_FROM) < HONK_R:
@@ -507,6 +556,8 @@ func _process(dt: float) -> void:
 	var at: Vector3 = v[0]
 	var on := not bool(v[2]) and Vector2(at.x, at.z).distance_to(NEAR_FROM) < NEAR_R
 	if not on:
+		if show_t >= 0.0:
+			_end_show()
 		if _sent != 0.0:
 			_mat.set_shader_parameter("visitor", Vector4.ZERO)
 			_mat.set_shader_parameter("trail", Vector4.ZERO)
@@ -526,3 +577,75 @@ func _process(dt: float) -> void:
 		_burst = maxf(0.0, _burst - dt / BURST_S)
 		_mat.set_shader_parameter("burst", _burst)
 	_sent = 1.0
+	_show_frame(dt, at, float(v[1]))
+
+
+## The evening show: starts when the car has stood at the viewing arc (FountainShow.may_start, or
+## at once with --fountain-show), plays the data's cues on the jets and the screen with the music
+## (the radio ducked), and ends at its length or when the car leaves the park.
+func _show_frame(dt: float, at: Vector3, kmh: float) -> void:
+	if show_t < 0.0:
+		var here := kmh < 3.0 and Vector2(at.x, at.z).distance_to(VIEW) < VIEW_R
+		_parked = _parked + dt if here else 0.0
+		var since := float(Time.get_ticks_msec() - _show_end_ms) / 1000.0
+		if Show.force_now or Show.may_start(_hour(), _dark(), _parked, since, COOLDOWN):
+			Show.force_now = false
+			_start_show()
+		return
+	show_t += dt
+	if show_t > Show.length():
+		_end_show()
+		return
+	var s: Dictionary = Show.at(show_t)
+	var a: Color = s["a"]
+	var b: Color = s["b"]
+	var state := Vector4(float(s["on"]), float(s["beat"]), show_t, 0.0)
+	_mat.set_shader_parameter("show", state)
+	_mat.set_shader_parameter("pat", s["pat"])
+	_mat.set_shader_parameter("col_a", Vector3(a.r, a.g, a.b))
+	_mat.set_shader_parameter("col_b", Vector3(b.r, b.g, b.b))
+	_screen_mat.set_shader_parameter("show", state)
+	_screen_mat.set_shader_parameter("motif", s["screen"])
+	_screen_mat.set_shader_parameter("col_a", Vector3(a.r, a.g, a.b))
+	_screen_mat.set_shader_parameter("col_b", Vector3(b.r, b.g, b.b))
+
+
+func _start_show() -> void:
+	show_t = 0.0
+	screen.visible = true
+	Sfx.duck("fountain_show")
+	if DisplayServer.get_name() == "headless" or not ResourceLoader.exists(Show.track()):
+		return
+	if _music == null:
+		_music = AudioStreamPlayer3D.new()
+		_music.bus = &"SFX"
+		_music.unit_size = 40.0
+		_music.max_distance = NEAR_R
+		_music.position = Vector3(SCREEN_AT.x, _g(SCREEN_AT) + 4.0, SCREEN_AT.y)
+		add_child(_music)
+		_music.stream = load(Show.track())
+	_music.play()
+
+
+func _end_show() -> void:
+	show_t = -1.0
+	_parked = 0.0
+	_show_end_ms = Time.get_ticks_msec()
+	screen.visible = false
+	_mat.set_shader_parameter("show", Vector4.ZERO)
+	Sfx.release("fountain_show")
+	if _music != null:
+		_music.stop()
+
+
+## The local hour (ctx "clock": TimeOfDay.local_clock), 12 without one (a check's stand-in).
+func _hour() -> float:
+	var c: Callable = ctx.get("clock", Callable())
+	if not c.is_valid():
+		return 12.0
+	return float((c.call() as Dictionary).get("hour", 12.0))
+
+
+## Whether the city's lights are on (the `lights_on` global the night looks read).
+static func _dark() -> bool:
+	return float(RenderingServer.global_shader_parameter_get(&"lights_on")) > 0.5

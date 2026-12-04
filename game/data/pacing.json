@@ -132,5 +132,9 @@
 		"bribe_at": 35,
 		"bribe_life": 14,
 		"banner": 2.5
+	},
+	"fountain_show": {
+		"_note": "Park Fontann's evening show (park_fontann.gd, F 2026-12-04): after a show ends, the next one may start once the car has stood at the viewing arc again and cooldown real seconds have passed (the 30x clock makes an evening only about 10-15 real minutes, so the wait is in real seconds, not game hours).",
+		"cooldown": 120
 	}
 }
