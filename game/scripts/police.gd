@@ -983,12 +983,15 @@ func _chase_frame(dt: float) -> void:
 		# (--police-auto=still, for the probes: the car stands and the chase goes on.)
 		if speed < PULL_SPEED and gap < PULL_DIST and auto != "still":
 			if _still <= 0.0:
-				_log("stopped by unit %d (%.1f m between the bumpers)" % [nearest.number, gap])
+				_log("stopping by unit %d (%.1f m between the bumpers; pulled over after %.1f s still)" % [nearest.number, gap, PULL_HOLD])
 			_still += dt
 			if _still >= PULL_HOLD:
 				_pull_over(_opener(""), nearest)
 				return
 		else:
+			# PT-75: a stop shorter than PULL_HOLD is not a pull-over; the chase goes on, and the log says so.
+			if _still > 0.0:
+				_log("drove off after %.1f s still: the chase goes on" % _still)
 			_still = 0.0
 		if _chase_line <= 0.0 and nearest != null:
 			_chase_line = randf_range(CHASE_LINES.x, CHASE_LINES.y)
@@ -2826,7 +2829,7 @@ func _drop_ghost(c: CharacterBody3D) -> void:
 
 
 ## The soak's checks (--police-log): the player's car on screen during a chase (DEMO bar B4: never
-## within 20 % of an edge), and how far moving police cars stray from a lane.
+## within 20 % of an edge), and how far moving police cars stray outside their road's lanes.
 func _b4() -> void:
 	if cam == null or flying:
 		return
@@ -2844,10 +2847,18 @@ func _lane_check() -> void:
 		var d = u.driver
 		if d == null or d.parked or d.in_conn:
 			continue
-		var best := INF
+		# How far outside the road's lanes (the span from the outermost lane to the other): a car
+		# changing lanes mid-chase sits between two lanes, up to half a lane plus a lane-change
+		# carry-over away from either (2.07 m seen on a 3-lane edge, 2026-12-04), and is still on the road.
+		var lo := INF
+		var hi := -INF
 		for k in graph.e_lanes[d.edge]:
-			best = minf(best, absf(d.off - graph.lane_offset(d.edge, k)))
-		_lane_worst = maxf(_lane_worst, best)
+			var o := graph.lane_offset(d.edge, k)
+			lo = minf(lo, o)
+			hi = maxf(hi, o)
+		if lo == INF:
+			continue
+		_lane_worst = maxf(_lane_worst, maxf(lo - d.off, d.off - hi))
 
 
 static func _xz(v: Vector3) -> Vector2:

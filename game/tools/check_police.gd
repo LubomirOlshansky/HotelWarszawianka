@@ -760,6 +760,19 @@ func _machine() -> void:
 	# Every case: the złoty untouched; every chase that started ended.
 	_case("wallet", wallet.zl == 120 and wallet.forbidden == 0, "%d zł, %d forbidden writes" % [wallet.zl, wallet.forbidden])
 	_case("starts = ends", p.chases_started == p.chases_ended, "%d started, %d ended" % [p.chases_started, p.chases_ended])
+	# PT-75: a stop shorter than PULL_HOLD, then driving off, is no pull-over: the chase goes on.
+	_fresh(true)
+	p.now = false
+	p.grace_over = true
+	var ub = _patrol(470.0)
+	p._start_chase(1, ub, "check")
+	car.vel = Vector3.ZERO
+	ub.driver.pos = car.global_position - Vector3(17.0, 0.0, 0.0)
+	await _steps(Police.PULL_HOLD * 0.6)
+	car.vel = Vector3(8.0, 0.0, 0.0)
+	await _steps(Police.PULL_HOLD)
+	_case("short stop", p.phase == Police.Phase.CHASE and p._still == 0.0,
+			"stopped %.1f s, drove off: %s" % [Police.PULL_HOLD * 0.6, Police.PHASES[p.phase]])
 	_world.free()
 	print("P12 state machine: %d cases" % _cases)
 
