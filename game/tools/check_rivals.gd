@@ -729,6 +729,13 @@ func _c_lose() -> void:
 	_ok(_rv.main_race(), "Halina is the ladder's next rung: the race is the main line's")
 	_ok(_rv.main_target(false), "main_target(false) is true for the next rung")
 	_ok(not _rv.first_race, "an ordinary race is not the guided first one")
+	# The rivals level is read at the race's start (race-difficulty.md): a change mid-race waits.
+	var share_then := float(_rv._racer.stats["share"])
+	var catch_then := float(_rv._racer.stats.get("catch", -1.0))
+	_rv.settings = {"rivals": Ladder.EASIER}
+	_run_frames(30)
+	_ok(is_equal_approx(float(_rv._racer.stats["share"]), share_then) and is_equal_approx(float(_rv._racer.stats.get("catch", -1.0)), catch_then), "a mid-race change of the rivals level leaves the running race alone")
+	_rv.settings = null
 	_ok(_reach(5, 16000), "the slow ghost loses the race")
 	_card_is_result("PRZEGRANA", "Lose · 2nd", LOSE_RED, ["REMATCH", "OK"])
 	_eq(_hud.card, "PRZEGRANA · 2. MIEJSCE", "the lose card's title")
@@ -743,6 +750,16 @@ func _c_lose() -> void:
 	_eq(_wallet.money, 0, "the wallet is empty")
 	_ok(_wallet.ladder.is_empty(), "no rung is beaten")
 	_eq(_rv.ladder.lost_streak(0), 1, "the loss counts toward the easier rematch")
+	# The player's rivals level (docs/design/race-difficulty.md), read by the next race's `_tuning`:
+	# EASIER adds to the rematch's ease, HARDER keeps it, a missing setting is NORMAL.
+	_rv.settings = {"rivals": Ladder.EASIER}
+	var easy: Array = _rv._tuning()
+	_ok(easy[3] == Ladder.EASIER and is_equal_approx(float(easy[2]), Ladder.ease_of(1) + Ladder.LEVEL_EASE[0]), "EASIER on top of the rematch: %s" % [easy])
+	_rv.settings = {"rivals": Ladder.HARDER}
+	var hard: Array = _rv._tuning()
+	_ok(hard[3] == Ladder.HARDER and is_equal_approx(float(hard[2]), Ladder.ease_of(1)), "HARDER keeps the rematch's ease: %s" % [hard])
+	_rv.settings = null
+	_ok(_rv._tuning()[3] == Ladder.NORMAL, "no settings: NORMAL")
 	_ok(_wallet.saves > 0, "the loss was saved")
 	_eq(_hud.arts, 1, "the lose card has the picture of both ways")
 	_eq(_hud.status, "", "the status line is down")
