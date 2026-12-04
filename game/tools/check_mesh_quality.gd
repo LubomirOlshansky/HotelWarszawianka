@@ -264,6 +264,8 @@ const BUDGET := {
 	"kai": 1375,
 	"pod_strzelcem": 2980,
 	"instytut_pileckiego": 1300,
+	"tvp_powstancow": 2400,
+	"nsa": 3900,
 	"rez_symfonia": 2900,
 	"symfonia": 1300,
 	"stacja_dializ": 1450,

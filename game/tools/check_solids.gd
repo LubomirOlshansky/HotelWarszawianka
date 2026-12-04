@@ -117,6 +117,11 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## equal. The block's walls were 116 `building` faces in (-2, 0) (376 → 260, measured with and without
 ## it on the runtime path); the other 2 came in with main's merges since the last record.
 const TOTAL := 47631
+## 2026-12-03 (row 71): measured 47749 → 47536 with matching class counts on both city paths.
+## The court's whole-building walls in (-2, 0) replace LoD2 and fallback street-block collision.
+## This records the six-sector total from the rebuilt scenes. The facade and light pass preserves
+## the collision faces already present in the signed massing.
+const TOTAL := 47536
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The

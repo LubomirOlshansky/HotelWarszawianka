@@ -131,11 +131,13 @@ SITE_NAMES = ["Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "R
               "Hortus",
               # Plac Bankowy (2026-11-02): the Ratusz's colonnades stand on its mapped columns
               # (landmarks.gd _build_ratusz reads the building=column parts by the outline)
-              "Urząd Miasta Stołecznego Warszawy"]
+              "Urząd Miasta Stołecznego Warszawy",
+              "Telewizja Polska", "Naczelny Sąd Administracyjny"]
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")
 SITE_AREAS = [
+    (-798.0, -142.0, -787.0, -132.0),       # TVP's attached Moniuszki return, in the same LoD2 run
     (-930.0, 30.0, -870.0, 90.0),         # the Eastern Wall's middle tower and its parts (centre.gd TOWER_WHITE_AT)
     (-1015.0, -165.0, -950.0, -95.0),     # the Eastern Wall's north tower and its parts
     (-850.0, 225.0, -790.0, 285.0),       # Chmielna 35 and its parts (tower75)

@@ -47,6 +47,8 @@ const BUDGET := {
 		"kai": 1375,
 		"pod_strzelcem": 2980,
 		"instytut_pileckiego": 1300,
+		"tvp_powstancow": 2400,
+		"nsa": 3900,
 		"rez_symfonia": 2900,
 		"symfonia": 1300,
 		"stacja_dializ": 1450,
@@ -501,6 +503,33 @@ func _check_zones(marks, data: Dictionary) -> void:
 					problems.append("%s overlaps the neighbouring building at %s" % [site["key"], at])
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_b784", "blk_6947575"]):
 		problems.append("Grzybowska: an old front still overlaps a whole-building site")
+	# Row 71: TVP and its Moniuszki return share a run. NSA replaces both court
+	# buildings and the small Jasna service wing, including centres in the rear notch.
+	var powstancow_runs := {
+		Vector2(-781.85, -149.89): "tvp_powstancow",
+		Vector2(-777.75, 22.12): "nsa",
+		Vector2(-772.91, 6.07): "nsa",
+		Vector2(-728.36, 38.9): "nsa",
+	}
+	for at: Vector2 in powstancow_runs:
+		var key: String = powstancow_runs[at]
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) \
+				or _host_at(marks, at, {}).get("key") != key:
+			problems.append("%s: does not replace its LoD2 run at %s" % [key, at])
+	for at: Vector2 in [Vector2(-762.19, -156.97), Vector2(-792.46, -136.7),
+			Vector2(-776.12, 17.07), Vector2(-771.5, 7.82), Vector2(-728.96, 36.88),
+			Vector2(-691.48, 26.07), Vector2(-765.9, 52.61)]:
+		var host: String = _host_at(marks, at, {}).get("key", "")
+		if host not in ["tvp_powstancow", "nsa"] or not marks.replaces(at):
+			problems.append("row 71: fallback shell would stay at %s" % at)
+	if _host_at(marks, Vector2(-776.15, -186.07), {}).get("key") != "hotel_warszawa":
+		problems.append("tvp_powstancow: the Prudential no longer owns its run")
+	for at: Vector2 in [Vector2(-826.43, -151.53), Vector2(-791.13, -7.76),
+			Vector2(-746.24, 13.57), Vector2(-724.83, 56.71)]:
+		if marks.replaces(at):
+			problems.append("row 71: neighbouring LoD2 run would be dropped at %s" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_b6843", "pf_b361", "blk_263930393"]):
+		problems.append("row 71: a replaced photo front or Boduena street block still has a site")
 	# Row 55 keeps both Długa 27 runs and the separate office of the same name on Solidarności.
 	var rpo_run := Vector2(-1263.71, -1490.02)
 	if not marks.replaces(rpo_run) or marks.keeps_lod2_roof(rpo_run) \
@@ -773,6 +802,15 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_pod_strzelcem(s)
 		"instytut_pileckiego":
 			marks._build_instytut_pileckiego(s)
+		"tvp_powstancow":
+			marks._mark_zone({"box": s["box"], "zone": marks._build_tvp_powstancow(s)})
+			var hotel_roof := Vector2(-783.0, -177.0)
+			var i := floori((hotel_roof.x - map._roof_x0) / map.ROOF_CELL)
+			var j := floori((hotel_roof.y - map._roof_z0) / map.ROOF_CELL)
+			if marks._pick.decode_u16((j * map._roof_nx + i) * 2) == marks._id:
+				problems.append("tvp_powstancow: its card reaches the Prudential roof")
+		"nsa":
+			marks._build_nsa(s)
 		"rez_symfonia":
 			marks._build_rez_symfonia(s)
 		"symfonia":

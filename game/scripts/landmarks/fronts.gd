@@ -337,6 +337,7 @@ const LM_BLOCKS := [
 	"235884187", "235884189",  # Eastern Wall: the white tower is built whole (`tower_white`)
 	"84866914",  # Pałac Blanka is built whole in old_town.gd.
 	"45169196", "127717716", "156960831", "27469112",  # the returns and north approach rebuilt by MDM
+	"263930393",  # NSA's Boduena 3/5 wing and podium are built whole.
 ]
 
 

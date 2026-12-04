@@ -12487,3 +12487,391 @@ func _sww_avenue(slab: PackedVector2Array) -> void:
 		kit_ledge(door - 1.14, door + 1.14, _g + 0.16, 0.52, SWW_BASE, 1.18)
 		left = door + 1.45
 	kit_ribbon(left, w - 0.8, _g + 1.8, 2.1, unit, SWW_FRAME, SWW_GLASS.darkened(0.1))
+
+
+# --- Plac Powstańców Warszawy and Boduena (row 71) -----------------------------------
+
+const TVP_SQUARE_ORIGIN := Vector2(-773.5, -135.2)
+const TVP_SQUARE_AXIS := Vector2(0.944, -0.330)
+const TVP_SQUARE_STONE := Color("#d0c3ae")
+const TVP_SQUARE_BASE := Color("#8c7b69")
+const TVP_SQUARE_FRAME := Color("#494440")
+const TVP_SQUARE_GLASS := Color("#5b666d")
+const TVP_SQUARE_NEON := Color("#a5d2ff")
+const TVP_SQUARE_ROOF := Color("#4f5053")
+const TVP_SQUARE_CORNICE := 23.4
+const TVP_SQUARE_ATTIC := 27.2
+
+const NSA_JASNA_AT := Vector2(-776.1, 17.1)
+const NSA_BODUENA_AT := Vector2(-727.9, 36.2)
+const NSA_JASNA_STONE := Color("#c4b9a4")
+const NSA_JASNA_BASE := Color("#877368")
+const NSA_BODUENA_STONE := Color("#c8ba9f")
+const NSA_FRAME := Color("#3c3835")
+const NSA_GLASS := Color("#51626b")
+const NSA_ENTRY_LIGHT := Color("#898076")
+const NSA_WARM_LIGHT := Color("#f1d9ae")
+const NSA_DARK_ROOF := Color("#64686c")
+const NSA_JASNA_ATTIC := Color("#555b5b")
+const NSA_BODUENA_CROWN := Color("#5b6867")
+
+
+func _find_tvp_powstancow() -> void:
+	var corner := _landmark_near("Telewizja Polska", Vector2(-762.2, -157.0), 12.0)
+	var moniuszki := _outline_at(Vector2(-791.0, -134.0))
+	if corner.size() < 3 or moniuszki.size() < 3:
+		return
+	# The Moniuszki 2/2A part shares one LoD2 run with the named plot. Its zone contains
+	# the run centre at (-781.85, -149.89) and ends at the neighbouring Jasna-side run.
+	_add_site("tvp_powstancow", [corner, moniuszki])
+	sites[-1]["ring"] = corner
+	sites[-1]["replaces_photo_front"] = "b6843"
+
+
+## The 3D view and map show a rounded square frontage on the taller L and a much
+## lower studio behind its Moniuszki range. The roof reference supplies the skylight and plant.
+func _build_tvp_powstancow(site: Dictionary) -> Array[PackedVector2Array]:
+	_o = TVP_SQUARE_ORIGIN
+	_a = TVP_SQUARE_AXIS
+	_b = Vector2(_a.y, -_a.x)
+	_g = _ground_under(site["ring"])
+	_mode = M_STONE
+	var body := _lpoly([[-28.6, -0.8], [-22.1, -0.5], [-22.1, 2.1], [-14.2, 2.4],
+		[-14.1, -0.1], [0.0, 0.5], [16.8, 0.5], [18.8, 0.9], [20.1, 1.8],
+		[20.8, 3.3], [21.4, 31.0], [20.3, 31.0], [20.4, 34.6],
+		[0.7, 34.7], [0.3, 13.5], [-28.6, 12.8]])
+	var attic := _grown(kit_ccw(body), -0.85)
+	var hall := _lpoly([[-28.6, 12.8], [0.3, 13.5], [0.6, 26.7], [-29.0, 25.7]])
+	# The pick rectangles of the L-shaped roof's triangles reach the Prudential.
+	# The build hook registers the studio's two footprints for its card instead.
+	var card_id := _id
+	_id = 0
+	_prism(body, _g - 0.6, _g + TVP_SQUARE_CORNICE, TVP_SQUARE_STONE, TVP_SQUARE_ROOF)
+	_prism(attic, _g + TVP_SQUARE_CORNICE, _g + TVP_SQUARE_ATTIC,
+		TVP_SQUARE_STONE, TVP_SQUARE_ROOF)
+	_prism(hall, _g - 0.6, _g + 8.2, Color("#9b9290"), Color("#575a5d"))
+	_lbox(-15.0, 20.0, 4.1, 1.8, _g + 8.2, _g + 10.0, Color("#797f82"))
+	_pyramid(_rect(10.0, 11.5, 4.3, 4.3), _g + TVP_SQUARE_ATTIC,
+		_g + TVP_SQUARE_ATTIC + 2.8, Color("#8b959a"))
+	_lbox(11.7, 22.3, 2.8, 2.55, _g + TVP_SQUARE_ATTIC, _g + 29.1,
+		Color("#858585"), M_STONE, TVP_SQUARE_ROOF)
+	_lbox(6.2, 28.4, 2.65, 2.1, _g + TVP_SQUARE_ATTIC, _g + 29.8,
+		Color("#a19e96"), M_STONE, TVP_SQUARE_ROOF)
+	_lbox(12.5, 30.2, 1.75, 1.3, _g + TVP_SQUARE_ATTIC, _g + 28.3, Color("#777a7c"))
+	for ring in [body, hall]:
+		_collide(ring)
+		pocket_rings.append(ring)
+	# Two runs of the same fictional station name face the square and Moniuszki.
+	for face: Array in [[_w(10.0, 1.95), _a], [_w(19.7, 6.3), _b]]:
+		var at: Vector2 = face[0]
+		var dir: Vector2 = face[1]
+		_serif_word("NOWA", Vector3(at.x, _g + TVP_SQUARE_ATTIC - 0.02, at.y),
+			Vector3(dir.x, 0.0, dir.y), 1.75, TVP_SQUARE_NEON)
+	_tvp_square_fronts(body, attic)
+	_id = card_id
+	return [body, hall]
+
+
+## The street rhythms split at the actual party line, entrance notch and round corner.
+func _tvp_square_fronts(body: PackedVector2Array, attic: PackedVector2Array) -> void:
+	var rhythms := {0: [1], 2: [1, 1], 4: [1, 1, 0.65, -0.4],
+		5: [1, 1, 1, 1, 1], 6: [0.75], 8: [0.75],
+		9: [1, 1, 1, 1, 1, 1, 1, 1, 0.65]}
+	for edge: int in rhythms:
+		var a := body[edge]
+		var b := body[(edge + 1) % body.size()]
+		var width := kit_front_out(a, b, _out(body, a, b))
+		var cols := kit_rhythm(0.22, width - 0.22, rhythms[edge])
+		var half := minf(0.69, width / (float(cols.size()) * 3.2))
+		kit_night("office_rows", TVP_SQUARE_CORNICE)
+		kit_casements(cols, [_g + 11.1, _g + 15.0, _g + 18.9], 2.54, half,
+			TVP_SQUARE_FRAME, TVP_SQUARE_GLASS, Bars.MULLION)
+		for i in cols.size():
+			var u: float = cols[i]
+			if edge in [5, 6, 8, 9]:
+				kit_tenement_window(u, _g + 6.25, 2.08, half, TVP_SQUARE_FRAME,
+					TVP_SQUARE_STONE.lightened(0.08), Head.ARCH, TVP_SQUARE_GLASS, Bars.MULLION)
+			else:
+				kit_casement(u, _g + 6.45, 2.18, half, TVP_SQUARE_FRAME, TVP_SQUARE_GLASS, Bars.MULLION)
+			if edge == 9 and i == 3:
+				kit_gateway(u, _g + 0.35, 4.15, 1.0, TVP_SQUARE_BASE, false)
+				kit_lobby(u - 0.87, u + 0.87, 4.2, Color("#897e70"))
+			elif edge == 5 and i == 0:
+				kit_gateway(u, _g + 0.66, 3.55, 0.98, TVP_SQUARE_BASE)
+			else:
+				kit_shopfront(u, _g + 0.85, _g + 4.25, half * 1.22,
+					TVP_SQUARE_FRAME, TVP_SQUARE_GLASS, TVP_SQUARE_BASE)
+			if edge in [5, 9] and i + 1 < cols.size():
+				var pier := (u + cols[i + 1]) * 0.5
+				kit_lesenes(pier - 0.36, pier + 0.36, _g + 10.3, _g + 22.35, 1,
+					TVP_SQUARE_STONE.darkened(0.13), 0.72)
+				if edge == 9 and i not in [2, 3]:
+					kit_lesenes(pier - 0.32, pier + 0.32, _g + 0.68, _g + 5.35, 1,
+						TVP_SQUARE_STONE.darkened(0.12), 0.64)
+		kit_shade(0.08, width - 0.08, _g + 22.95, 0.42, TVP_SQUARE_STONE)
+		kit_ledge(0.08, width - 0.08, _g + 22.98, 0.29, TVP_SQUARE_STONE.darkened(0.12), 0.22)
+		kit_shade(0.08, width - 0.08, _g + 5.93, 0.34, TVP_SQUARE_STONE)
+		kit_ledge(0.08, width - 0.08, _g + 0.05, 0.57, TVP_SQUARE_BASE, 0.10)
+	for edge: int in [12, 13, 14]:
+		var a := body[edge]
+		var b := body[(edge + 1) % body.size()]
+		var width := kit_front_out(a, b, _out(body, a, b))
+		kit_night("office_rows", TVP_SQUARE_CORNICE)
+		kit_panes(_spread(0.9, width - 0.9, maxi(1, roundi(width / 3.4))),
+			[_g + 10.8, _g + 14.9, _g + 18.9], 1.16, 2.05, TVP_SQUARE_GLASS)
+	# Offset-polygon rotation is unspecified. Match the front edges by their direction and position.
+	for i in attic.size():
+		var a := attic[i]
+		var b := attic[(i + 1) % attic.size()]
+		var out := _out(attic, a, b)
+		for edge: int in [2, 4, 5, 9]:
+			var p := body[edge]
+			var q := body[(edge + 1) % body.size()]
+			if out.dot(_out(body, p, q)) < 0.99 \
+					or Geometry2D.get_closest_point_to_segment((a + b) * 0.5, p, q).distance_to((a + b) * 0.5) > 1.1:
+				continue
+			var width := kit_front_out(a, b, out)
+			kit_night("office_rows", TVP_SQUARE_ATTIC)
+			kit_casements(kit_rhythm(0.28, width - 0.28, rhythms[edge]), [_g + 24.34], 1.46,
+				0.5, TVP_SQUARE_FRAME, TVP_SQUARE_GLASS, Bars.MULLION, false)
+			break
+
+
+func _find_nsa() -> void:
+	var jasna := _landmark_near("Naczelny Sąd Administracyjny", NSA_JASNA_AT, 18.0)
+	var boduena := _landmark_near("Naczelny Sąd Administracyjny", NSA_BODUENA_AT, 18.0)
+	var service := _outline_at(Vector2(-770.0, 4.0))
+	if jasna.size() < 3 or boduena.size() < 3 or service.size() < 3:
+		return
+	# Boduena separates the two buildings. At Jasna 6 the notches put both OSM
+	# vertex means and the service wing's LoD2 bounds centre outside their rings.
+	var zones: Array[PackedVector2Array] = [jasna, boduena, service]
+	for p: Vector2 in [NSA_JASNA_AT, Vector2(-771.5, 7.82), Vector2(-772.91, 6.07)]:
+		zones.append(PackedVector2Array([p + Vector2(-0.6, -0.6), p + Vector2(0.6, -0.6),
+			p + Vector2(0.6, 0.6), p + Vector2(-0.6, 0.6)]))
+	_add_site("nsa", zones)
+	sites[-1]["jasna"] = jasna
+	sites[-1]["boduena"] = boduena
+	sites[-1]["service"] = service
+	sites[-1]["replaces_photo_front"] = "b361"
+
+
+func _build_nsa(site: Dictionary) -> void:
+	_mode = M_STONE
+	_build_nsa_jasna(site["jasna"], site["service"])
+	_build_nsa_boduena(site["boduena"])
+
+
+## Jasna 6's two old stone ranges, roof addition and the square cap over the corner.
+func _build_nsa_jasna(outline: PackedVector2Array, service_outline: PackedVector2Array) -> void:
+	_o = Vector2(-788.0, 37.7)
+	_a = Vector2(0.921, -0.389)
+	_b = Vector2(_a.y, -_a.x)
+	_g = _ground_under(outline)
+	var stone := _simplify(outline, 0.45)
+	var service := _simplify(service_outline, 0.55)
+	var attic := _lpoly([[1.3, 1.6], [30.9, 1.6], [31.0, 11.5], [27.0, 12.1],
+		[18.3, 10.1], [13.0, 12.4], [13.4, 24.8], [1.1, 25.2]])
+	_prism(stone, _g - 0.6, _g + 26.0, NSA_JASNA_STONE, NSA_DARK_ROOF)
+	_prism(service, _g - 0.6, _g + 12.9, Color("#a49988"), NSA_DARK_ROOF)
+	_prism(attic, _g + 26.0, _g + 33.2, NSA_JASNA_ATTIC, NSA_DARK_ROOF)
+	var cap := _rect(4.2, 4.6, 4.25, 4.25)
+	_prism(cap, _g + 26.0, _g + 34.4, NSA_JASNA_ATTIC, Color.TRANSPARENT)
+	_pyramid(cap, _g + 34.4, _g + 36.3, Color("#929ba1"))
+	_lbox(6.9, 20.1, 2.4, 3.3, _g + 33.2, _g + 35.5, Color("#969590"))
+	_lbox(25.0, 6.4, 3.9, 2.45, _g + 33.2, _g + 35.1, Color("#969590"))
+	for ring in [stone, service]:
+		_collide(ring)
+		pocket_rings.append(ring)
+	_nsa_jasna_fronts(stone, attic, cap)
+
+
+func _nsa_jasna_fronts(stone: PackedVector2Array, attic: PackedVector2Array, cap: PackedVector2Array) -> void:
+	# The Boduena stone face has two nearly collinear edges. Keep a rhythm on each,
+	# with the broader corner bays on the western segment.
+	var rhythms := {0: [1.45, -0.45, 1, 1], 1: [0.85, 1, 1, 1, 1, 1, -0.55, 1.45],
+		stone.size() - 1: [1, 1, 1, -0.45, 0.8, 0.8]}
+	for edge: int in rhythms:
+		var a := stone[edge]
+		var b := stone[(edge + 1) % stone.size()]
+		var width := kit_front_out(a, b, _out(stone, a, b))
+		var cols := kit_rhythm(0.35, width - 0.35, rhythms[edge])
+		kit_night("public_dark", 26.0)
+		_kquad(0.06, width - 0.06, _g + 0.08, _g + 7.25, 0.023, NSA_JASNA_BASE)
+		kit_casements(cols, [_g + 8.08, _g + 11.85, _g + 15.62, _g + 19.39],
+			2.58, 0.72, NSA_FRAME, NSA_GLASS, Bars.CROSS)
+		kit_casements(cols, [_g + 23.15], 1.62, 0.63, NSA_FRAME, NSA_GLASS, Bars.MULLION, false)
+		kit_casements(cols, [_g + 4.0], 2.08, 0.66, NSA_FRAME, NSA_GLASS, Bars.MULLION)
+		for i in cols.size():
+			var u: float = cols[i]
+			if edge == 1 and i == 4:
+				kit_face(0.04)
+				kit_gateway(u, _g + 0.20, 3.34, 0.95, NSA_JASNA_BASE, false)
+				kit_lobby(u - 0.81, u + 0.81, 3.43, NSA_ENTRY_LIGHT)
+				kit_face(0.0)
+			else:
+				kit_casement(u, _g + 0.85, 2.34, 0.63, NSA_FRAME, NSA_GLASS, Bars.MULLION)
+			if i + 1 < cols.size():
+				var pier := (u + cols[i + 1]) * 0.5
+				kit_lesenes(pier - 0.29, pier + 0.29, _g + 7.65, _g + 22.9,
+					1, NSA_JASNA_STONE.darkened(0.12), 0.58)
+		kit_ledge(0.12, width - 0.12, _g + 7.28, 0.46, NSA_JASNA_BASE.lightened(0.13), 0.17)
+		kit_shade(0.08, width - 0.08, _g + 25.76, 0.33, NSA_JASNA_STONE)
+		if edge in [0, 1]:
+			# Local wash on the stone flanking the square cap at the junction.
+			var lo := 0.34 if edge == 0 else width - 1.64
+			kit_flood(FLOOD_CREAM)
+			kit_lesenes(lo, lo + 1.3, _g + 7.84, _g + 22.75, 1, NSA_JASNA_STONE, 1.3)
+			_flood = false
+	for edge: int in [2, 5, 13, 20]:
+		var a := stone[edge]
+		var b := stone[(edge + 1) % stone.size()]
+		var width := kit_front_out(a, b, _out(stone, a, b))
+		kit_night("public_dark", 26.0)
+		kit_panes(_spread(0.7, width - 0.7, maxi(1, roundi(width / 3.2))),
+			[_g + 9.2, _g + 13.1, _g + 17.0, _g + 20.9], 0.95, 1.91, NSA_GLASS)
+	for edge: int in [0, 7]:
+		var a := attic[edge]
+		var b := attic[(edge + 1) % attic.size()]
+		var width := kit_front_out(a, b, _out(attic, a, b))
+		kit_night("public_dark", 33.2)
+		var lo := 7.9 if edge == 0 else 0.3
+		var hi := width - 0.3 if edge == 0 else width - 8.8
+		var cols := kit_rhythm(lo, hi, [1, 0.82, 1, 1, 0.82, 1, 1, 1])
+		kit_casements(cols, [_g + 27.05, _g + 30.0], 2.52, 0.55, NSA_FRAME, NSA_GLASS, Bars.NONE, false)
+	for edge: int in [0, 3]:
+		var a := cap[edge]
+		var b := cap[(edge + 1) % cap.size()]
+		var width := kit_front_out(a, b, _out(cap, a, b))
+		kit_night("public_dark", 34.4)
+		kit_curtain(0.25, width - 0.25, _g + 30.9, _g + 34.13, 1.07, 3.2,
+			NSA_GLASS, NSA_JASNA_ATTIC, NSA_FRAME)
+		kit_edge_line(Vector2(0.24, _g + 30.55), Vector2(width - 0.24, _g + 30.55),
+			NSA_WARM_LIGHT, 0.20)
+
+
+## Boduena 3/5: a low glass-coloured link between two stone wings and their dark
+## setback floors. The mapped outline preserves the entry recess and street gap at Jasna.
+func _build_nsa_boduena(outline: PackedVector2Array) -> void:
+	_o = Vector2(-777.9, 63.5)
+	_a = Vector2(0.948, -0.319)
+	_b = Vector2(_a.y, -_a.x)
+	_g = _ground_under(outline)
+	var base := _grown(kit_ccw(_simplify(outline, 0.55)), -1.15)
+	_prism(base, _g - 0.6, _g + 5.2, Color("#887e71"), NSA_DARK_ROOF)
+	var west := _lpoly([[0.0, 0.0], [8.5, 0.2], [8.5, -1.4], [34.3, -1.3],
+		[34.2, 14.7], [34.1, 17.1], [-1.4, 17.1]])
+	var east := _lpoly([[74.6, -1.4], [95.6, -1.3], [95.6, 0.1], [110.1, 0.2],
+		[110.1, 17.2], [74.5, 17.2]])
+	_prism(west, _g + 5.2, _g + 29.8, NSA_BODUENA_STONE, NSA_DARK_ROOF)
+	_prism(east, _g + 5.2, _g + 30.4, NSA_BODUENA_STONE, NSA_DARK_ROOF)
+	_soffit(west, _g + 5.2, NSA_BODUENA_STONE)
+	_soffit(east, _g + 5.2, NSA_BODUENA_STONE)
+	var crowns := [_rect(17.6, 7.8, 14.0, 6.3), _rect(92.6, 7.8, 15.8, 6.3)]
+	_lbox(17.6, 7.8, 14.0, 6.3, _g + 29.8, _g + 37.0, NSA_BODUENA_CROWN,
+		M_STONE, NSA_DARK_ROOF)
+	_lbox(92.6, 7.8, 15.8, 6.3, _g + 30.4, _g + 37.6, NSA_BODUENA_CROWN,
+		M_STONE, NSA_DARK_ROOF)
+	var link := _lpoly([[34.3, -1.3], [74.6, -1.4], [74.6, 13.0], [68.5, 13.0],
+		[68.5, 14.5], [61.0, 14.5], [61.0, 8.6], [47.7, 8.6],
+		[47.7, 14.5], [40.1, 14.5], [40.1, 12.8], [34.2, 12.8]])
+	_prism(link, _g + 5.2, _g + 21.3, NSA_BODUENA_CROWN, NSA_DARK_ROOF)
+	# The low atrium runs along the rear seam between the new court and WSA.
+	var atrium := _lrect(Rect2(8.5, -3.05, 87.1, 3.45))
+	_prism(atrium, _g - 0.6, _g + 13.0, Color("#666e70"), Color("#515b62"))
+	_lbox(20.2, 7.1, 6.2, 3.6, _g + 37.0, _g + 38.3, Color("#8b8b84"))
+	_lbox(95.0, 7.2, 6.6, 3.7, _g + 37.6, _g + 39.2, Color("#8b8b84"))
+	_collide(base)
+	_collide(atrium)
+	pocket_rings.append(base)
+	_nsa_boduena_fronts(base, west, east, link, crowns, atrium)
+
+
+## The paired narrow lights sit on the six stone floors above the recessed base.
+func _nsa_boduena_fronts(base: PackedVector2Array, west: PackedVector2Array, east: PackedVector2Array,
+		link: PackedVector2Array, crowns: Array, atrium: PackedVector2Array) -> void:
+	for face: Array in [
+		[west, 5, [1.35, 0.65, 1.35, 0.65, 1.35, 0.65, 1.35, 0.65, 1.35, -0.4], 29.8],
+		[east, 4, [1.35, 0.65, 1.35, 0.65, 1.35, 0.65, 1.35, 0.65, 1.35, 0.65], 30.4],
+		[west, 6, [1.3, 0.7, 1.3, 0.7, 1.3, 0.7], 29.8],
+		[east, 3, [1.3, 0.7, 1.3, 0.7, 1.3, 0.7, 1.3], 30.4],
+	]:
+		var ring: PackedVector2Array = face[0]
+		var edge: int = face[1]
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark", face[3])
+		var cols := kit_rhythm(0.7, width - 0.7, face[2])
+		for i in cols.size():
+			var u: float = cols[i]
+			var half := 0.91 if i % 2 == 0 else 0.50
+			kit_curtain(u - half, u + half, _g + 5.95, _g + float(face[3]) - 0.46, 0.92, 3.92,
+				NSA_GLASS, NSA_BODUENA_CROWN, NSA_FRAME)
+			if i + 1 < cols.size():
+				var pier := (u + cols[i + 1]) * 0.5
+				kit_lesenes(pier - 0.15, pier + 0.15, _g + 5.22, _g + float(face[3]) - 0.52,
+					1, NSA_BODUENA_STONE.darkened(0.12), 0.3)
+		kit_shade(0.09, width - 0.09, _g + float(face[3]) - 0.06, 0.31, NSA_BODUENA_STONE)
+		if ring == west and edge == 6:
+			kit_edge_line(Vector2(0.8, _g + 5.29), Vector2(width - 0.8, _g + 5.29),
+				NSA_WARM_LIGHT, 0.15)
+	var link_bays := {4: [1, 1, -0.5], 6: [1.4, 1.4, 1.4], 8: [-0.5, 1, 1]}
+	for edge: int in link_bays:
+		var a := link[edge]
+		var b := link[edge + 1]
+		var width := kit_front_out(a, b, _out(link, a, b))
+		kit_night("public_dark", 21.3)
+		for u: float in kit_rhythm(0.44, width - 0.44, link_bays[edge]):
+			var half := minf(1.30, width * 0.17)
+			kit_curtain(u - half, u + half, _g + 5.62, _g + 20.94, 1.40, 3.07,
+				NSA_GLASS.lightened(0.05), NSA_BODUENA_CROWN, NSA_FRAME)
+	for i in crowns.size():
+		var ring: PackedVector2Array = crowns[i]
+		for edge in ring.size():
+			var a := ring[edge]
+			var b := ring[(edge + 1) % ring.size()]
+			var width := kit_front_out(a, b, _out(ring, a, b))
+			var top := 37.0 if i == 0 else 37.6
+			kit_night("public_dark", top)
+			if edge == 0:
+				kit_panes(_spread(0.9, width - 0.9, roundi(width / 2.15)),
+					[_g + top - 5.75, _g + top - 2.61], 1.30, 2.20, NSA_GLASS)
+			else:
+				kit_curtain(0.34, width - 0.34, _g + top - 6.88, _g + top - 0.33, 1.65, 3.4,
+					NSA_GLASS, NSA_BODUENA_CROWN, NSA_FRAME)
+	# The south ranges face WSA across the atrium, with simpler glazing above its roof.
+	for face: Array in [[west, 0], [west, 2], [east, 0], [east, 2], [link, 0]]:
+		var ring: PackedVector2Array = face[0]
+		var edge: int = face[1]
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark")
+		var rows := [_g + 14.8, _g + 18.65]
+		if ring != link:
+			rows.append_array([_g + 22.5, _g + 26.35])
+		kit_panes(_spread(0.9, width - 0.9, maxi(1, roundi(width / 4.8))),
+			rows, 1.2, 1.85, NSA_GLASS)
+	var atrium_width := kit_front_out(atrium[0], atrium[1], _out(atrium, atrium[0], atrium[1]))
+	kit_night("public_dark", 13.0)
+	kit_panes(_spread(1.8, atrium_width - 1.8, 17), [_g + 9.6], 1.65, 2.2, NSA_GLASS)
+	# Phase 1's continuous ground ring already steps back between the tall wings.
+	for edge: int in [5, 6, 8, 10, 11]:
+		var a := base[edge]
+		var b := base[(edge + 1) % base.size()]
+		var width := kit_front_out(a, b, _out(base, a, b))
+		kit_night("public_dark", 5.2)
+		var rhythm := [1, 0.85, 1, 0.85, 1] if width < 19.0 else [1, 0.7, 1, 0.7, 1, 0.7, 1, 0.7, 1]
+		var cols := kit_rhythm(0.55, width - 0.55, rhythm)
+		for i in cols.size():
+			var u: float = cols[i]
+			var half := 0.93 if i % 2 == 0 else 0.68
+			kit_gateway(u, _g + 0.25, 4.07, half, NSA_FRAME, false)
+			kit_lobby(u - half + 0.10, u + half - 0.10, 4.16, NSA_ENTRY_LIGHT)
+			if edge == 8 and i + 1 < cols.size():
+				var pier := (u + cols[i + 1]) * 0.5
+				kit_lesenes(pier - 0.29, pier + 0.29, _g + 0.32, _g + 4.64, 1,
+					NSA_BODUENA_STONE, 0.58)
+		if edge == 8:
+			kit_shade(width * 0.35, width * 0.65, _g + 5.04, 0.29, NSA_JASNA_BASE)
