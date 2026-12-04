@@ -2,4 +2,4 @@
 
 ## Backlog
 
-- fixed: the hotels at Towarowa 36 and Grzybowska 43 used generic shells.
+- fixed: the hotels at Towarowa 36 and Grzybowska 43 used generic shells. The new hotel bases supply the car collision walls. Both sites leave the terrain and its collision unchanged.

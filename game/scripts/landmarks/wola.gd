@@ -7729,6 +7729,18 @@ const KRONGOLD_ROOF := Color("#585b60")
 const KRONGOLD_DECK := Color("#76777a")
 
 
+func _find_wola_tenements_and_home() -> void:
+	var boduen := _landmark("Dom Księdza Boduena")
+	if boduen.size() >= 3:
+		# The LoD2 run centres in the garden, outside the C-shaped outline.
+		_add_site("boduen", [boduen, _square(Vector2(-2111.02, 1094.18), 0.6)])
+	var rostkowski := _landmark("Kamienica Stanisława Rostkowskiego")
+	if rostkowski.size() >= 3:
+		_add_site("rostkowski", [rostkowski])
+		sites[-1]["replaces_photo_front"] = "b12783"
+	_add_site("krongold", [_landmark("Kamienica Wolfa Krongolda")])
+
+
 func _build_krongold(site: Dictionary) -> void:
 	var outline: PackedVector2Array = site["zone"][0]
 	_g = _ground_under(outline)

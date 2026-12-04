@@ -1634,16 +1634,6 @@ func _find_sites() -> void:
 	_find_muzeum()
 	_find_mdm()
 	_find_skins()
-	var krongold := _landmark("Kamienica Wolfa Krongolda")
-	if krongold.size() >= 3:
-		_add_site("krongold", [krongold])
-	var boduen := _landmark("Dom Księdza Boduena")
-	if boduen.size() >= 3:
-		_add_site("boduen", [boduen, _square(Vector2(-2111.02, 1094.18), 0.6)])
-	var rostkowski := _landmark("Kamienica Stanisława Rostkowskiego")
-	if rostkowski.size() >= 3:
-		_add_site("rostkowski", [rostkowski])
-		sites[-1]["replaces_photo_front"] = "b12783"
 	_find_vizja_park()
 	_find_architektura_garden()
 	# The Institute next to St Anne's (F, 2026-11-26): a model instead of a street block.
@@ -2037,12 +2027,13 @@ func _find_sites() -> void:
 	_find_south_centre_offices()
 	_find_nobu_and_sww()
 	_find_ibis_hotels()
-	_find_wola_city_hotels()
 	var bagienski := _landmark("Kamienica Bagieńskiego")
 	if bagienski.size() >= 3:
 		_add_site("bagienski", [bagienski])
 		sites[-1]["replaces_photo_front"] = "b12654"
-	_find_royal_route_row66()
+	_find_wola_city_hotels()
+	_find_royal_route_houses()
+	_find_wola_tenements_and_home()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()

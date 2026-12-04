@@ -112,6 +112,9 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## landmark class; measured on a fresh cloud bake of the branch, both city paths equal.
 ## 2026-12-03 (rows 55–58): the six replacement models and their building walls fall outside
 ## these sectors; the count stays at the value recorded after PT-78.
+## 2026-12-04 (rows 65-67: +0): the Wola hotels, the Royal Route models and the palace's LoD2
+## cut, and the three Wola buildings are outside these six sectors. A fresh branch bake measured
+## 47749 on both city paths against current main's 47749.
 const TOTAL := 47749
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face

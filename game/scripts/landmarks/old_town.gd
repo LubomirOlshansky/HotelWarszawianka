@@ -8943,7 +8943,7 @@ const GRODZICKI_ROOF := Color("#555966")  # Blue-grey hips in the top view.
 const GRODZICKI_COURT_ROOF := Color("#60636d")
 
 
-func _find_royal_route_row66() -> void:
+func _find_royal_route_houses() -> void:
 	var palace := _landmark("Pałac Tyszkiewiczów-Potockich")
 	if palace.size() >= 3:
 		_add_site("tyszkiewicz_potocki", [palace])
