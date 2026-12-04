@@ -803,6 +803,30 @@ const INFO := {
 	"bagienski": ["Kamienica Karola Bagieńskiego",
 			"Kamienica przy Chmielnej 122 z żelaznymi balkonami i dwoma podwórzami.",
 			"A tenement at Chmielna 122 with iron balconies and two courtyards."],
+	"ambasada_wloch": ["Ambasada Włoch",
+			"Renesansowy pałac Szlenkierów przy placu Dąbrowskiego.",
+			"Szlenkier Palace, a Renaissance Revival house on Dąbrowski Square."],
+	"brain_embassy": ["Brain Embassy",
+			"Dawny Teatr Kwadrat przy Czackiego, dziś miejsce do pracy.",
+			"The former Kwadrat Theatre on Czackiego, now a coworking space."],
+	"dom_technika": ["Dom Technika",
+			"Gmach techników z 1905 roku, z rzeźbioną fasadą.",
+			"The engineers' 1905 hall with an ornate stone facade."],
+	"nowa_dziekanka": ["Nowa Dziekanka",
+			"Akademik na rogu Bednarskiej i Krakowskiego Przedmieścia.",
+			"A student residence at Bednarska and Krakowskie Przedmieście."],
+	"dziekanka": ["Dziekanka",
+			"Dawny zajazd z bramą wjazdową i wewnętrznym dziedzińcem.",
+			"A former inn with a carriage arch and an inner courtyard."],
+	"departament_mecenatu": ["Departament Mecenatu",
+			"Narożny gmach z kinem Kultura przy Trębackiej.",
+			"The corner building with Kino Kultura on Trębacka."],
+	"bialy_palacyk": ["Biały Pałacyk",
+			"Klasycystyczny pałacyk Muzeum Ziemi na skarpie.",
+			"The Earth Museum’s classical palace on the escarpment."],
+	"rezydencja_orlowicza": ["Rezydencja Orłowicza",
+			"Jasny dom z pasami szklanych balkonów przy Orłowicza.",
+			"A pale apartment house with rows of glass balconies."],
 	"urzad_telekom": ["Gmach Urzędu Telekomunikacyjnego i Telegraficznego",
 			"Przedwojenny urząd z orłem i napisem nad wejściem od Nowogrodzkiej.",
 			"The prewar telegraph office with an eagle above the entrance."],
@@ -2052,6 +2076,10 @@ func _find_sites() -> void:
 	if bagienski.size() >= 3:
 		_add_site("bagienski", [bagienski])
 		sites[-1]["replaces_photo_front"] = "b12654"
+	_find_dabrowskiego_czackiego()
+	_find_dziekanka_row()
+	_find_bialy_palacyk()
+	_find_rezydencja_orlowicza()
 	_find_wola_city_hotels()
 	_find_royal_route_houses()
 	_find_wola_tenements_and_home()
@@ -2434,6 +2462,22 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_villa_bogoria(s)
 			"bagienski":
 				_build_bagienski(s)
+			"ambasada_wloch":
+				_build_ambasada_wloch(s)
+			"brain_embassy":
+				_build_brain_embassy(s)
+			"dom_technika":
+				_build_dom_technika(s)
+			"nowa_dziekanka":
+				_build_nowa_dziekanka(s)
+			"dziekanka":
+				_build_dziekanka(s)
+			"departament_mecenatu":
+				_build_departament_mecenatu(s)
+			"bialy_palacyk":
+				_build_bialy_palacyk(s)
+			"rezydencja_orlowicza":
+				_build_rezydencja_orlowicza(s)
 			"urzad_telekom":
 				_build_urzad_telekom(s)
 			"cst":

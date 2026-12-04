@@ -123,6 +123,8 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-04 (rows 65-67: +0): the Wola hotels, the Royal Route models and the palace's LoD2
 ## cut, and the three Wola buildings are outside these six sectors. A fresh bake of the branch (before #1321)
 ## measured the same as its then-main (47749 on both city paths); recorded as 47310 = main after #1321.
+## 2026-12-04 (rows 68-70: +0): the replacement building walls fall outside these six sectors.
+## The fresh merged bake matched the then-main count on both city paths; recorded at main's 47310 after #1321.
 ## 2026-12-03 (fence check, #1312): -8 faces (first measured 47749 → 47741; recorded as then-main plus this delta, 47310 → 47302 after rows 62–64), wall class in (0, 0). The 3.4 m stray
 ## wall fragment at (181.6, 34.2) that the bake typed `removed` (class G) was still built under the
 ## classic look; build_barriers now skips removed lines in every look. The fences whose class moved
