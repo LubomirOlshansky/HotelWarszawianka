@@ -66,6 +66,15 @@ game's shader; the turntable (`tools/turntable.sh KEY`) is still the check for a
 2. `python3 -I tools/model_tracker.py --check` (verify step `tracker`) must stay OK. The new site shows
    up in the tracker by itself.
 
-The published copy (an artifact F opens on the phone, https://claude.ai/artifact/5M4fXwnAJGZY5yvfWwTuiW) is built
-with `--prs --text-packs` (an artifact serves no binary files, so the packs are gzip in base64 `.txt`,
-22 MB for 817 models) and published again after a batch of models lands.
+## Where it lives
+
+**https://models.aroundwarsaw.app**, public (F, 2026-12-04), kept out of search engines
+(`site/models/_headers`, `robots.txt`). `.github/workflows/models.yml` builds it with `--viewer --prs`
+on every merge to main that touches the models, the landmarks or the tracker, every night (for the
+"In PR" marks) and by hand (Actions, "models", Run workflow), and deploys `build/models/` as the
+Cloudflare Worker `aroundwarsaw-models` (`site/models/wrangler.jsonc`, the same Cloudflare secrets as
+the landing page). It holds only the game's own geometry and the tracker's data: never put 3D Tiles,
+Street View or reference photos in it.
+
+The earlier copy, an artifact (https://claude.ai/artifact/5M4fXwnAJGZY5yvfWwTuiW), was built with
+`--prs --text-packs` (an artifact serves no binary files, so the packs are gzip in base64 `.txt`).
