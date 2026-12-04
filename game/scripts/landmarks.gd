@@ -2055,6 +2055,7 @@ func _find_sites() -> void:
 	# Row 82: the teachers’ union and Carpathia take over from the survey and OSM shells.
 	_find_znp()
 	_find_carpathia()
+	_find_bursa_salezjanska()
 	# Al. Jerozolimskie 57-63 (F's photos, 2026-11-15): Nowa Jerozolima's red tenement and the row beside it.
 	_find_jerozolimskie57()
 	# Plac Krasińskich (CITY_INVENTORY 22 and 79, 2026-11-02): the Uprising Monument and the palace.
@@ -2340,7 +2341,6 @@ func _find_sites() -> void:
 		var outline := _landmark(entry[1])
 		if outline.size() >= 3:
 			_add_site(entry[0], [outline])
-	_find_bursa_salezjanska()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()

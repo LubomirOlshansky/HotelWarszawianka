@@ -156,15 +156,9 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-04 (rows 92, 94, 95: +0): the Powiśle, Politechnika, Komuna and Wilcza 64 collision
 ## changes fall outside these six sectors. The fresh scoped bake measured then-main
 ## 46796 + 0 = 46796, with identical counts by class on both city paths.
+## 2026-12-04 (rows 96, 97, 98: +0): these five models replace walls outside the sampled sectors.
+## Rows 87–95 (#1357) are part of then-main: 46796 + 0 = 46796.
 const TOTAL := 46796
-## 2026-12-04 (row 196: +0): MIK and Osnos are outside these six sectors. This checkout
-## measured 47079 at runtime and 47848 on the cached prebuilt path, with per-class drift in
-## five sampled sectors. The map freshness check flags both source inputs for the cache.
-## Keep the last fresh baseline until a matched bake can re-record both paths.
-## 2026-12-04 (row 97: +0): Strzelnica Legia (2, 2) and Wisełka (4, 1) are outside the sample.
-## The old local split reported 47079 with class mismatches. --record on the fresh sample gave
-## 46680 hard faces and matching class counts on both paths, so TOTAL stays at 46680.
-const TOTAL := 46680
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The

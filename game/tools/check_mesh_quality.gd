@@ -32,8 +32,6 @@ const Fakes := preload("res://tools/fakes.gd")
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
-	"mik": 1550,
-	"kamienica_osnosa": 2150,
 	"zaglebie_row": 850,
 	"nowolipie17b": 2250,
 	"kamienica_muranow": 2600,
@@ -297,9 +295,6 @@ const BUDGET := {
 	"kai": 1375,
 	"komuna_warszawa": 1400,
 	"muzeum_zoologii": 1220,
-	"strzelnica_legia": 205,
-	"wiselka": 850,
-	"bursa_salezjanska": 2420,
 	"pod_strzelcem": 2980,
 	"instytut_pileckiego": 1300,
 	"moxy_city": 2125,
@@ -591,6 +586,11 @@ const BUDGET := {
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
 	"kit_sampler": 5600,  # the facade kit's test building, not a city site: 4585 measured with the 14 lean parts II of 2026-11-28 (was 4400 for the first lean block, 2985 before it)
+	"mik": 1550,
+	"kamienica_osnosa": 2150,
+	"strzelnica_legia": 205,
+	"wiselka": 850,
+	"bursa_salezjanska": 2420,
 }
 ## Known defects per site: {"zfight": n, "degenerate": n, "badnormal": n, "float": n}.
 ## Towarowa 22's drone taxi hovers 7 m over its pad by design (the "Warsaw of the future").
