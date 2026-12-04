@@ -136,6 +136,9 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## classic look; build_barriers now skips removed lines in every look. The fences whose class moved
 ## (S↔H) and the six removed at the Konopnickiej car park are outside these sectors. Measured on a
 ## fresh cloud bake of the branch, both city paths equal.
+## 2026-12-04 (rows 77-79: +0): the Długa and Ogrodowa models, WSA, Hoserów,
+## Warsaw Corporate Centre and the campus models change collision outside these six sectors.
+## Recorded as then-main plus this delta (47089 + 0 after #1312), both city paths equal.
 ## 2026-12-03 (the low walls, tools/object_types.py v7, v6 before #1312): -416 faces (47749 → 47333): the tram railings,
 ## 1.2 m yard walls and stairs' balustrades the bake now classes S, and the walls that were S already,
 ## break (city_barriers.gd SOFT_CLASSES) and file no faces. Both measured with their own `--record` on

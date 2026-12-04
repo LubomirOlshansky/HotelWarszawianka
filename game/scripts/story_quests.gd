@@ -73,6 +73,10 @@ var vehicle: Callable
 var free_now: Callable = func() -> bool: return true
 ## Why the friend may not walk up now ("" when free): logged with --stories-log, once per reason.
 var why_blocked: Callable
+## () -> String: why the player may not start a questline from the list now ("" when free). main.gd
+## `_mission_block` (Astra critique #8, 2026-12-04): before, `start` asked only the friend's own
+## phase, so QUESTS rang a second friend over a running chapter.
+var start_block: Callable = func() -> String: return ""
 var _last_why := ""
 ## () -> [hour: float, weekday: int]
 var clock: Callable = func() -> Array: return [12.0, 3]
@@ -404,10 +408,15 @@ func _on_card(index: int) -> void:
 		_log("%s: not now" % d["id"])
 
 
-## The beta list's start: the friend phones now (any hour). False when it can't (busy, no call).
+## The beta list's start: the friend phones now (any hour). False when it can't (busy, another
+## mission on: `start_block`, no call).
 func start(id: String) -> bool:
 	var i := find(id)
 	if i < 0 or not shown(defs[i]):
+		return false
+	var why := str(start_block.call())
+	if why != "":
+		_log("%s: not from the list now (%s)" % [id, why])
 		return false
 	var call: Callable = defs[i].get("call", Callable())
 	var ok := call.is_valid() and bool(call.call())
