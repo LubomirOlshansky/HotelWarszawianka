@@ -95,6 +95,8 @@ const FLOOR_HEIGHT := 3.3
 
 const COL := {
 	"ground": Color("#bdb6a3"),
+	# The empty ground's pavement grey (ground.gdshader PAVEMENT; the far proxies draw it).
+	"pavement": Color(0.61, 0.63, 0.67),
 	"plaza": Color("#d9d1bf"),
 	"park": Color("#7fb04f"),
 	"grass": Color("#8fbd58"),
@@ -3397,7 +3399,7 @@ func _build_portal_lids(st) -> void:
 func _portal_lid(st, o: Vector2, u: Vector2, inner: float, left: float, right: float, top: float) -> void:
 	var n := Vector2(-u.y, u.x)
 	var mid := o + u * inner * 0.5
-	var col: Color = COL["ground"]
+	var col: Color = COL["pavement"]  # bare ground round it is the pavement grey (ground.gdshader PAVEMENT)
 	_layer = L_GROUND
 	for ar in data["areas"]:
 		var poly := _pts(ar["p"])
@@ -7008,7 +7010,9 @@ func _build_edges(st) -> void:
 			var b1 := Vector3(b.x, b.y - 0.8, b.z)
 			var a2 := Vector3(a.x, bottom, a.z)
 			var b2 := Vector3(b.x, bottom, b.z)
-			var none := Vector2(-1, -1)
+			# Layer 0, not the bare ground's -1: the cliff keeps its soil colours (the pavement of the
+			# empty ground, ground.gdshader `id < 0`, would smear slabs down its faces).
+			var none := Vector2(-1, 0)
 			_tri_shaded(st, a, b, b1, n, top_col, top_col, soil, none, none, none)
 			_tri_shaded(st, a, b1, a1, n, top_col, soil, soil, none, none, none)
 			_tri_shaded(st, a1, b1, b2, n, soil, soil, deep, none, none, none)

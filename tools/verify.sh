@@ -1616,6 +1616,17 @@ for s in $want; do
 				0) row PASS "cityinputs" $secs "$(grep -m1 '^check_map_data: OK' $logs/cityinputs.log)" ;;
 				*) row FAIL "cityinputs" $secs "$(grep -m1 '^check_map_data: FAIL' $logs/cityinputs.log | cut -c1-200) ($logs/cityinputs.log)" ;;
 			esac ;;
+		# The empty ground (F, 2026-12-03): bare ground (layer -1) is grey pavement, not the old flat
+		# beige, near and far alike, wet in the rain (tools/check_ground.py; ~0.1 s).
+		groundlook)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_ground.py --selftest > $logs/groundlook.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "groundlook" $secs "check_ground: OK" ;;
+				*) row FAIL "groundlook" $secs "$(grep -m1 'check_ground: FAIL\|Error' $logs/groundlook.log | cut -c1-200) ($logs/groundlook.log)" ;;
+			esac ;;
 		# Landmark specs (LANDMARKS 0.4): every docs/landmarks/specs/*.md has all eight sections, a
 		# detail level, a triangle budget and a filled parts table (tools/check_spec.py; ~0.1 s).
 		spec)
