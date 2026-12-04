@@ -1284,7 +1284,34 @@ func map_slices(key: Vector2i) -> Array:
 	var water := _slice_from_file(_water_file, _water_size, 4, Image.FORMAT_RGBA8, map_grids["surface"], key)
 	if ao == null or water == null:
 		return []
+	if Landmarks.era != 2026:
+		_era_clear_ao(ao, fine, key)
 	return [ao, CityMaps.cut(_light_image, fine, key), water]
+
+
+## The Pałac Saski reel's 1930 and 2030 (--era, editor runs only): the baked shade of today's
+## buildings that the era's houses stand in place of (the Metropolitan and its neighbours) would
+## lie on the streets round the lower old houses as dark smudges, so the buildings' channel of the
+## AO slice is lifted to none there (the trees' and cars' channel stays). Never runs at 2026.
+const ERA_AO_SITES := ["krolewska_1930", "plac_north_1930"]
+const ERA_AO_REACH := 30.0
+func _era_clear_ao(ao: Image, grid: Vector4, key: Vector2i) -> void:
+	if _marks == null:
+		return
+	var tx := CityMaps.slice_start(key.x * SECTOR, grid.x, grid.z)
+	var tz := CityMaps.slice_start(key.y * SECTOR, grid.y, grid.z)
+	for s: Dictionary in _marks.sites:
+		if not ERA_AO_SITES.has(s["key"]):
+			continue
+		var box := (s["box"] as Rect2).grow(ERA_AO_REACH)
+		var i0 := clampi(floori((box.position.x - grid.x) / grid.z) - tx, 0, ao.get_width())
+		var i1 := clampi(ceili((box.end.x - grid.x) / grid.z) - tx, 0, ao.get_width())
+		var j0 := clampi(floori((box.position.y - grid.y) / grid.z) - tz, 0, ao.get_height())
+		var j1 := clampi(ceili((box.end.y - grid.y) / grid.z) - tz, 0, ao.get_height())
+		for j in range(j0, j1):
+			for i in range(i0, i1):
+				var c := ao.get_pixel(i, j)
+				ao.set_pixel(i, j, Color(1.0, c.g, c.b, c.a))
 
 
 ## Loop 3d-2b: a sector's slice of a baked map file (20-byte header, then `bpp` bytes a texel, row

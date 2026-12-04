@@ -24,30 +24,31 @@ const LINE := [
 	[-40.0, -136.0], [0.0, -127.0], [40.0, -120.0], [80.0, -113.0], [110.0, -106.0],
 	[135.0, -100.0], [148.0, -92.0], [154.0, -78.0], [152.0, -60.0], [138.0, -40.0],
 	[115.0, -22.0], [90.0, -8.0], [72.0, 8.0], [66.0, 30.0], [66.0, 55.0], [65.0, 85.0],
-	[64.0, 120.0],
+	[64.0, 120.0], [58.0, 150.0], [40.0, 172.0], [15.0, 186.0],
 ]
 ## Distance along the line (m) at reel time t (s): [t, d].
-const RUN := [[0.0, 140.0], [4.0, 245.0], [8.0, 350.0], [12.0, 449.0]]
+const RUN := [[0.0, 222.0], [4.0, 300.0], [8.0, 385.0], [12.0, 470.0]]
 ## The slip (deg, nose further left than the way it goes = positive): [t, slip].
-const SLIP := [[0.0, 0.0], [1.0, 0.0], [1.6, 38.0], [3.5, 44.0], [6.0, 30.0], [7.2, 8.0], [8.0, 0.0], [12.0, 0.0]]
+const SLIP := [[0.0, 10.0], [0.8, 38.0], [3.5, 44.0], [6.0, 30.0], [7.2, 8.0], [8.0, 0.0], [12.0, 0.0]]
 ## 2030: the lift (m over the ground) and nose-up (deg): [t, h, pitch].
 const LIFT := [[0.0, 0.0, 0.0], [8.3, 0.0, 0.0], [9.0, 4.0, 10.0], [10.5, 28.0, 18.0], [12.0, 55.0, 22.0]]
-## The camera: [t, yaw, pitch, size, pull]; its focus follows the car (the car's own line averaged
-## over FOLLOW s either side, so it glides and never jerks), leaned `pull` of the way to the
-## palace's middle: in 1930 from high over the palace's south wing with the car beyond it, then
-## down and round with the car across the square, and wide as the 2030 car lifts.
+## The camera (F 2026-12-04: the palace and Pałac Brühla together, not a swing round the square;
+## view B of the six): [t, yaw, pitch, size, pull]. It looks west-north-west from over the square's
+## south-east, the palace and Brühl side by side with Ogród Saski behind, and drifts only a few
+## degrees; its focus is the car's own line (averaged over FOLLOW s either side, so it glides)
+## leaned `pull` of the way to PIVOT, between the palace's middle and Brühl.
 const CAM := [
-	[0.0, 232.0, -55.0, 125.0, 0.45],
-	[4.0, 250.0, -46.0, 92.0, 0.2],
-	[7.0, 275.0, -36.0, 76.0, 0.05],
-	[10.0, 296.0, -32.0, 86.0, 0.05],
-	[12.0, 305.0, -26.0, 120.0, 0.0],
+	[0.0, 70.0, -42.0, 180.0, 0.5],
+	[6.0, 78.0, -41.0, 175.0, 0.5],
+	[12.0, 86.0, -40.0, 195.0, 0.45],
 ]
+## The view's pivot in the palace frame (u east, v north, m).
+const PIVOT := Vector2(-10.0, 60.0)
 const FOLLOW := 0.7
 const FOLLOW_BACK := 0.0
 ## The focus leads the car this far along the view (m): main.gd's free view sits the focus a
 ## little below the frame's middle, so without it the car rides in the top third.
-const LEAD := 15.0
+const LEAD := 8.0
 
 const SMOKE_CAP := 96
 const SMOKE_LIFE := 1.6
@@ -246,7 +247,7 @@ func _camera(tl: float) -> void:
 	var f := Vector2.ZERO
 	for i in 7:
 		f += _at(tl + FOLLOW * (float(i) / 3.0 - 1.0))
-	f = (f / 7.0).lerp(_w(20.0, 0.0), clampf(_spline(CAM, tl, 4), 0.0, 1.0)) - E * FOLLOW_BACK
+	f = (f / 7.0).lerp(_w(PIVOT.x, PIVOT.y), clampf(_spline(CAM, tl, 4), 0.0, 1.0)) - E * FOLLOW_BACK
 	var yaw := deg_to_rad(_spline(CAM, tl, 1))
 	f += Vector2(-sin(yaw), -cos(yaw)) * LEAD
 	# In 2030 the camera rises with the flying car (70 % of its height), so it stays in the frame.
