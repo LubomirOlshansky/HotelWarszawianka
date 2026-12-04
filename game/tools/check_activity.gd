@@ -522,11 +522,20 @@ func _resume_kinds() -> void:
 	a.story_cut = func(id: String) -> bool: return QuestBook.cut_short(intro, id)
 	a.resume_rings["padel"] = a.ring_padel
 	a.resume_rings["kawa"] = func() -> bool: return false
+	# In the air: an activity that is not flown waits; a flown one (the TESŁO tow) may start from the air.
+	_fly = true
 	var t := 0.0
+	while t < Activity.RESUME_SETTLE + 2.0:
+		a._process(STEP)
+		t += STEP
+	_expect(a.idle() and a.begun == 0, "not flown: the resume waits while the player flies (phase %d)" % a.phase)
+	a.flown = true
+	t = 0.0
 	while a.phase != Activity.Phase.RUN and t < Activity.RESUME_SETTLE + 1.0:
 		a._process(STEP)
 		t += STEP
-	_expect(a.phase == Activity.Phase.RUN and a.begun > 0, "a chapter whose activity overrides _idle_tick resumes by itself (%.1f s)" % t)
+	_expect(a.phase == Activity.Phase.RUN and a.begun > 0, "a chapter whose activity overrides _idle_tick resumes by itself, a flown one from the air (%.1f s)" % t)
+	_fly = false
 	_expect(a.run_story == "padel", "it resumes as the chapter that was cut short, through that chapter's own call (run_story '%s')" % a.run_story)
 	_expect(a.own_ticks == 0, "its own idle tick waits while the resume is pending (%d ticks)" % a.own_ticks)
 	_expect(a.cut_short(), "while it runs it is the chapter that was cut short")
