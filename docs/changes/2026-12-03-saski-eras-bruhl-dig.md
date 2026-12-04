@@ -1,4 +1,4 @@
-- Plac Piłsudskiego now shows the archaeological dig of Pałac Brühla as it looks this year (open brick cellars, sand banks and a fenced site by the Metropolitan), a granite field that follows the square's real stepped outline with dark stone borders and pale walks, and two low shrub planters beside the Tomb of the Unknown Soldier instead of two black boxes.
+- Plac Piłsudskiego gets its real stepped granite field, the Pałac Brühla dig as it looks this year, and low shrub planters beside the Tomb of the Unknown Soldier.
 
 ## Backlog
 - fixed: the rectangular paving and bare strips along Plac Piłsudskiego's lawns and walks (F 2026-12-03 13:31; truth map docs/areas/plac_pilsudskiego.md)
