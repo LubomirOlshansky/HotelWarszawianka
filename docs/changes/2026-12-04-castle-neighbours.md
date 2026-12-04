@@ -6,3 +6,4 @@
 - found: bench owed on the phone round the castle with the three new sites in frame, phone check 18zzzamek2
 - found: plac_zamkowy_north is at 4,800 of 5,000 triangles (96%): any more there needs a spec change first
 - found: check_solids unchanged at 46,796 faces on both paths after a fresh bake (the new sites lie in sectors -2,-4 and -2,-3, outside the six checked sectors)
+- fixed: the Royal Library's long walls had colliders sunk metres under the slope mid-edge (one foot per corner); the palace and Library rings now set a foot every 3 m (check_colliders B)

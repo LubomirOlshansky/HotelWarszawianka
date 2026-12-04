@@ -1214,11 +1214,25 @@ func _build_biblioteka_krolewska(_site: Dictionary) -> void:
 	_biblioteka_faces(ring, deck)
 
 
+## The ring with extra points every `step` m along each edge, so `_collide` sets each piece's
+## foot on the escarpment's own ground: one foot per corner left the Library's long walls'
+## colliders metres under the slope in mid-edge (check_colliders B, 2026-12-04).
+func _blacha_steps(ring: PackedVector2Array, step: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var n := maxi(1, ceili(a.distance_to(b) / step))
+		for k in n:
+			out.append(a.lerp(b, float(k) / n))
+	return out
+
+
 ## Reuse each ground sample for both adjoining sections. The limestone base is a continuous
 ## band above grade, with the main wall rising from it to the common eave.
 func _blacha_shell(ring: PackedVector2Array, top: float) -> void:
 	_mode = M_STONE
-	_collide(ring)
+	_collide(_blacha_steps(ring, 3.0))
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
