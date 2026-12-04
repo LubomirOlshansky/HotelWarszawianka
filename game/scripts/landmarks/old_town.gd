@@ -642,6 +642,7 @@ func _build_zamek(site: Dictionary) -> void:
 			_wall(a, b, _g - 1.0, _g + 2.2, out, ZAMEK_STONE, p.distance_to(a))
 	var yard: float = map.terrain_height(ZAMEK_YARD.x, ZAMEK_YARD.y)
 	_zamek_mass(yard)
+	_zamek_court_paving()
 	_zamek_river_front()
 	_zamek_square_front(ring)
 	_zamek_e_front(yard)
@@ -651,6 +652,70 @@ func _build_zamek(site: Dictionary) -> void:
 	_zamek_towers(yard)
 	_zamek_roof_details(yard)
 	_zamek_tubs()
+
+
+## The Great Courtyard's paving (photo report "Courtyard", photo 06): cobble setts laid in fans,
+## crossed by two lighter granite walks about 3 m wide from the gates on the axes x -635 and z -1523,
+## a granite band along the walls. Flat caps a few cm over the yard, clipped to the court pentagon;
+## the fans are three thin darker arcs a quarter, centred on the cross's corners (about 300 tris).
+const ZAMEK_SETTS := Color("#b0a590")
+const ZAMEK_GRANITE := Color("#a9adad")
+const ZAMEK_CROSS := Vector2(-635.0, -1523.0)
+
+
+func _zamek_court_paving() -> void:
+	var court := PackedVector2Array(ZAMEK_COURT)
+	var y := -INF
+	for c: Vector2 in court:
+		y = maxf(y, float(map.terrain_height(c.x, c.y)))
+	y = maxf(y, float(map.terrain_height(ZAMEK_CROSS.x, ZAMEK_CROSS.y)))
+	_o = Vector2.ZERO
+	_a = Vector2(1, 0)
+	_b = Vector2(0, 1)
+	_mode = M_STONE
+	_g = y
+	# one height for every layer: facade_kit `_cap` keeps a later cap only where earlier ones left
+	# the ground bare, so the walks, the band and the fans go first and the setts fill the rest
+	var py := y + 0.11
+	# the site's courts are holes for every cap (facade_kit `_holes`): the paving is the court itself
+	var keep_holes := _holes
+	_holes = [] as Array[PackedVector2Array]
+	# the granite band along the walls, 1.4 m wide, one strip an edge
+	for i in court.size():
+		var p := court[i]
+		var q := court[(i + 1) % court.size()]
+		var inn := -_out(court, p, q) * 1.4
+		var strip := PackedVector2Array([p, q, q + inn, p + inn])
+		if Geometry2D.is_polygon_clockwise(strip):
+			strip.reverse()
+		for piece: PackedVector2Array in Geometry2D.intersect_polygons(court, strip):
+			_cap(piece, py, ZAMEK_GRANITE)
+	# the two walks
+	var cx := ZAMEK_CROSS
+	var walks := [PackedVector2Array([Vector2(cx.x - 1.5, -1560.0), Vector2(cx.x + 1.5, -1560.0), Vector2(cx.x + 1.5, -1480.0), Vector2(cx.x - 1.5, -1480.0)]),
+		PackedVector2Array([Vector2(-670.0, cx.y - 1.5), Vector2(-595.0, cx.y - 1.5), Vector2(-595.0, cx.y + 1.5), Vector2(-670.0, cx.y + 1.5)])]
+	for k in walks.size():
+		for piece: PackedVector2Array in Geometry2D.intersect_polygons(court, walks[k]):
+			_cap(piece, py, ZAMEK_GRANITE)
+	# the fans: in each quarter three arcs round the cross's corner, darker setts
+	var dark := ZAMEK_SETTS.darkened(0.09)
+	for q in 4:
+		var sx := 1.0 if q % 2 == 0 else -1.0
+		var sz := 1.0 if q < 2 else -1.0
+		var c := cx + Vector2(sx * 1.5, sz * 1.5)
+		for r: float in [6.0, 10.5, 15.0, 19.5]:
+			for j in 8:
+				var t0 := PI * 0.5 * j / 8.0
+				var t1 := PI * 0.5 * (j + 1) / 8.0
+				var d0 := Vector2(sx * cos(t0), sz * sin(t0))
+				var d1 := Vector2(sx * cos(t1), sz * sin(t1))
+				var quad := PackedVector2Array([c + d0 * r, c + d1 * r, c + d1 * (r + 0.3), c + d0 * (r + 0.3)])
+				if Geometry2D.is_polygon_clockwise(quad):
+					quad.reverse()
+				for piece: PackedVector2Array in Geometry2D.intersect_polygons(court, quad):
+					_cap(piece, py, dark)
+	_cap(court, py, ZAMEK_SETTS)
+	_holes = keep_holes
 
 
 ## Pass 2's colours (the photos' hues, calmed to the palette) and places (the orthophoto and the
@@ -711,6 +776,12 @@ func _zamek_river_front() -> void:
 		var u := float(r[0])
 		_zv_return(u, 1.0, float(r[1]), yard, top)
 	_zv_oval(yard, top)
+	# the risalits' outer sides, from A's river face (0.5 m inside the line) out to the risalit's face:
+	# without them the gap behind the 1.2 m facade box showed as a blank hole from the north and the
+	# south (F's reel note, 4 Dec)
+	for e: Array in [[-16.0, 5.3, -_a], [75.3, 7.2, _a]]:
+		var eu := float(e[0])
+		_zamek_face(_w(eu, -0.5), _w(eu, float(e[1])), e[2], top, ZAMEK_VISTULA)
 
 
 ## The foot of the front at u, v: the terrace in front of it (the Upper Garden), never above the yard.
@@ -1150,7 +1221,8 @@ func _zamek_mass(yard: float) -> void:
 	_zamek_face(west_b, saxon[0], _out(saxon, west_b, saxon[0]), a_eave, ZAMEK_VISTULA)
 	_g = yard
 	_wall(saxon[1], saxon[2], _zamek_foot(saxon[1], saxon[2]), a_eave, _out(saxon, saxon[1], saxon[2]), ZAMEK_VISTULA)
-	_wall(saxon[2], saxon[3], _zamek_foot(saxon[2], saxon[3]), a_eave, _out(saxon, saxon[2], saxon[3]), ZAMEK_PLASTER)
+	# the south end: its east part stands proud of wing E's face, so it carries windows too (4 Dec)
+	_zamek_face(saxon[2], saxon[3], _out(saxon, saxon[2], saxon[3]), a_eave, ZAMEK_VISTULA)
 	# the courtyard: its five faces, salmon with shader windows (A's, the NE edge, to A's eave)
 	# the NE corner is where B's yard face meets A's west wall line (NW to the E corner): fix round 1
 	var court := PackedVector2Array(ZAMEK_COURT)
@@ -1746,9 +1818,49 @@ func _build_arkady(site: Dictionary) -> void:
 		var py: float = map.terrain_height(pc.x, pc.y)
 		_g = py
 		_cap(_circle(pc, pr, 10), py + 0.38, ARK_WATER)
-		_prism(_circle(pc, 0.07, 4), py + 0.38, py + 1.6, ARK_WATER.lightened(0.5), ARK_WATER.lightened(0.6), M_STONE, M_STONE)
+		_prism(_circle(pc, 0.07, 4), py + 0.38, py + 1.6, ARK_JET, ARK_JET, M_LAMP, M_LAMP)
+	_ark_night(ring, top)
 	_g = low
 	_collide(ring)
+
+
+## The gardens' evening lights (F's night photo from the Lower Garden, 2026-12-04): a row of small
+## cool-white ground spots along the terrace edge over the arcades, the portal's passage lit warm;
+## the fountains' jets glow (ARK_JET, M_LAMP). Fixtures only, no
+## light sources: the shader's M_LAMP glows their own colour once the lamps are on.
+const ARK_JET := Color("#bfe0f6")
+const ARK_SPOT := Color("#d6e8ff")
+const ARK_PASSAGE := Color("#6e4c2e")  # by day a dark wooden gate, at night a warm glow
+
+
+func _ark_night(ring: PackedVector2Array, top: float) -> void:
+	var n := ring.size()
+	for i in n:
+		var p := ring[i]
+		var q := ring[(i + 1) % n]
+		var len := p.distance_to(q)
+		var out := _out(ring, p, q)
+		if out.x <= 0.3 or len < 3.0:
+			continue
+		var portal := ((p + q) * 0.5).distance_to(ARK_PORTAL) < 9.5
+		if portal and len > 4.0:
+			# the passage behind the portal's big arch, in front of its dark opening
+			var d := (q - p).normalized()
+			var mid := p + d * len * 0.5 + out * 0.15  # in front of the arch's dark opening (0.08)
+			var fy: float = minf(map.terrain_height(p.x + out.x, p.y + out.y), map.terrain_height(q.x + out.x, q.y + out.y))
+			var l := mid - d * 2.3
+			var r := mid + d * 2.3
+			_mode = M_LAMP
+			_quad(Vector3(l.x, fy + 0.1, l.y), Vector3(r.x, fy + 0.1, r.y), Vector3(r.x, fy + 3.9, r.y), Vector3(l.x, fy + 3.9, l.y), Vector3(out.x, 0.0, out.y), ARK_PASSAGE)
+			_mode = M_STONE
+		# the spots on the terrace, 0.6 m in from the railing, one every 4.5 m: a lit square face up
+		# (two triangles: they are seen from above; the site's budget holds about 40)
+		var count := floori(len / 4.5)
+		_mode = M_LAMP
+		for k in count:
+			var c := p.lerp(q, (k + 0.5) / count) - out * 0.6
+			_cap_piece(_square(c, 0.16), top + 0.14, ARK_SPOT)
+		_mode = M_STONE
 
 
 ## A round-headed arch on the wall p→q: a cream ring and the dark opening inside it, `at` metres
@@ -1786,7 +1898,7 @@ func _ark_fountain(c: Vector2, y: float) -> void:
 	_mode = M_STONE
 	_frustum(_circle(c, 0.25, 6), y + 0.6, _circle(c, 0.3, 6), y + 1.3, ARK_STONE)
 	_frustum(_circle(c, 0.3, 8), y + 1.3, _circle(c, 1.1, 8), y + 1.8, ARK_STONE, ARK_WATER)
-	_prism(_circle(c, 0.07, 4), y + 1.8, y + 2.7, ARK_WATER.lightened(0.5), ARK_WATER.lightened(0.6), M_STONE, M_STONE)
+	_prism(_circle(c, 0.07, 4), y + 1.8, y + 2.7, ARK_JET, ARK_JET, M_LAMP, M_LAMP)
 
 
 ## A white garden vase on a square pedestal.

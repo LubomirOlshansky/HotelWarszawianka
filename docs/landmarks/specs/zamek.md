@@ -268,7 +268,7 @@ No new material, light, node or MultiMesh.
 
 - The arcades against the real terrain: the wall's top meeting the terrace, and the gravel walk.
 - Not built:
-  - the courtyard's fan-patterned setts and its gates' passages (the car cannot enter);
+  - the courtyard gates' passages (the car cannot enter);
   - the Lower Garden's stairs and its boskets beyond the map's hedges;
   - the south quarter garden's embroidered parterre;
   - Pałac pod Blachą's model.
@@ -316,3 +316,24 @@ check cut the surround away, so they read as bare dark holes.
 - Each is a kit window (`kit_window`) in cream, with the white sash cross (its `sash` argument).
 - The glass is grey-green #3b4744, lit by chance at night.
 - Three thin string courses run at 4.15, 8.3 and 11.75 m (0.22 m tall).
+
+## Update 2026-12-04: the river ends, the courtyard and the gardens' evening lights (F's reel notes)
+
+F's notes on the castle reel (4 Dec): "palace have some holes in this side", "unner yard can be
+better", the gardens under the palace and their evening lighting (F's night photo from the Lower
+Garden: a row of cool-white ground spots along the terrace, the portal lit, the jets lit).
+
+- **The river ends.** The two gabled risalits of the Vistula front are 1.2 m deep facade boxes
+  standing 5-7 m proud of wing A; their inner sides had return walls, the outer ones (u -16 and
+  u 75.3) did not, so from the north and the south the gap behind the box showed as a blank
+  hole. Both outer sides are now walls from A's river face out to the risalit's face, cream with
+  the shader's windows (`_zamek_face`), and A's south end (its east part stands proud of wing E)
+  carries windows too.
+- **The courtyard** (`_zamek_court_paving`, photo report "Courtyard"): setts #b0a590 over the whole
+  pentagon, a granite band (#a9adad, 1.4 m) along the walls, the two 3 m granite walks on the
+  axes x -635 and z -1523, and the fans as four rings of slightly darker setts a quarter round
+  the cross's corners. About 400 triangles; the castle stays at 19,703 of 24,500.
+- **The gardens' evening lights** (`_ark_night` in the arcades' site): about 40 cool-white spots
+  (#d6e8ff, M_LAMP, face-up squares) along the terrace edge over the arcades, the portal's
+  passage a warm glow at night (a dark wooden gate by day), and every fountain jet M_LAMP
+  (#bfe0f6). Fixtures only, no lights. The arcades stay at 2,380 of 2,400 triangles.
