@@ -7176,3 +7176,228 @@ func _ibis_budget_roof(deck: float) -> void:
 		_lbox(u, -8.2, 1.25, 1.12, deck, deck + 0.68, plant)
 	_lbox(3.6, -6.2, 1.5, 1.4, deck, deck + 1.12, plant)
 	_lbox(54.3, -4.1, 1.2, 0.65, deck, deck + 0.92, duct)
+
+
+# --- Pauza Ochota (docs/landmarks/specs/pauza_ochota.md) ---------------------------------------
+
+const PAUZA_WALL := Color("#ddd7cb")
+const PAUZA_BASE := Color("#a19b91")
+const PAUZA_ROOF := Color("#747575")
+const PAUZA_ACCENT := Color("#956c4c")
+const PAUZA_FRAME := Color("#484541")
+const PAUZA_GLASS := Color("#71818a")
+const PAUZA_LOBBY := Color("#978979")
+
+
+## The Joteyki street bar and two arms enclose three sides of an open garden court.
+func _build_pauza_ochota(site: Dictionary) -> void:
+	var origin := Vector2(-3026.6, 1586.2)
+	kit_front(origin, origin + Vector2(0.9992, 0.040))
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var body := _lpoly([[0.0, 0.0], [33.9, 0.0], [34.0, 1.2], [58.7, 1.2], [58.8, 23.0],
+		[55.3, 23.0], [55.3, 28.9], [48.5, 28.9], [48.5, 14.7], [46.7, 14.6],
+		[46.7, 12.5], [20.2, 12.5], [20.2, 28.9], [10.9, 28.9], [10.9, 24.0],
+		[4.0, 24.0], [3.9, 6.0], [0.0, 6.0]])
+	var base := _lpoly([[0.0, 0.65], [29.9, 0.65], [29.9, 3.55], [36.0, 3.55], [36.0, 1.65],
+		[58.7, 1.65], [58.8, 23.0], [55.3, 23.0], [55.3, 28.9], [48.5, 28.9],
+		[48.5, 14.7], [46.7, 14.6], [46.7, 12.5], [20.2, 12.5], [20.2, 28.9],
+		[10.9, 28.9], [10.9, 24.0], [4.0, 24.0], [3.9, 6.0], [0.0, 6.0]])
+	var upper := _lpoly([[3.1, 2.25], [33.8, 2.25], [34.2, 3.25], [56.4, 3.25],
+		[56.4, 20.8], [51.0, 20.8], [51.0, 10.4], [18.1, 10.4], [18.1, 25.8],
+		[12.9, 25.8], [12.9, 21.8], [6.2, 21.8], [6.2, 4.1], [3.1, 4.1]])
+	_prism(base, _g - 0.9, _g + 4.2, PAUZA_BASE, Color.TRANSPARENT)
+	_prism(body, _g + 4.2, _g + 17.0, PAUZA_WALL, PAUZA_ROOF.lightened(0.12))
+	_soffit(body, _g + 4.2, PAUZA_BASE)
+	_prism(upper, _g + 17.0, _g + 20.3, PAUZA_WALL, PAUZA_ROOF)
+	_collide(base)
+	# The two flush light strips follow the underside of the signed entrance overhang.
+	_mode = M_LAMP
+	for u: float in [31.25, 32.55]:
+		_soffit(_lrect(Rect2(u - 0.07, 0.50, 0.14, 2.85)), _g + 4.16, Color("#fff0dc"))
+	_mode = M_STONE
+	_pauza_residential_faces(body, upper)
+	_pauza_entry(base)
+
+
+## The two parts of the Joteyki bar keep an alternating narrow and wide rhythm.
+func _pauza_residential_faces(body: PackedVector2Array, upper: PackedVector2Array) -> void:
+	var rhythms := {0: [-1, 1, 2, 1, 2, 1, 2, 1], 2: [1, 2, 1, 2, 1, 2, 1],
+		6: [1, 2], 7: [1, 2, 2], 10: [2, 1, 2, 1, 2, 1, 2],
+		11: [2, 2, 1], 12: [2, 1], 15: [1, 2, 1, 2, 1], 17: [1]}
+	var rows := [_g + 4.67, _g + 7.87, _g + 11.07, _g + 14.27]
+	for i: int in rhythms:
+		var a := body[i]
+		var b := body[(i + 1) % body.size()]
+		var width := kit_front_out(a, b, _out(body, a, b))
+		var weights: Array = rhythms[i]
+		var stair := i in [7, 11]
+		var u0 := 1.65 if i == 7 else 0.5
+		var u1 := width - (1.65 if i == 11 else 0.5)
+		var unit_sum := 0.0
+		for count: int in weights:
+			unit_sum += absf(count)
+		var unit := (u1 - u0) / unit_sum
+		var centers := kit_rhythm(u0, u1, weights)
+		kit_night("flats_warm", 17.0)
+		kit_flat(5.6)
+		var bay := 0
+		for count: int in weights:
+			if count < 0:
+				continue
+			var u := centers[bay]
+			bay += 1
+			var half := minf(count * unit * 0.33, 1.6)
+			if i in [7, 10, 11] and count == 2:
+				for y: float in rows:
+					if i == 10 and bay in [1, 7]:
+						kit_loggia(u, y - 0.32, 2.62, half, Rail.GLASS, PAUZA_GLASS, PAUZA_WALL, PAUZA_GLASS)
+					else:
+						kit_casement(u, y - 0.26, 2.51, half, PAUZA_FRAME, PAUZA_GLASS, Bars.MULLION, false)
+						kit_balcony_run(u - half - 0.18, u + half + 0.18, y - 0.28,
+								Rail.GLASS, PAUZA_GLASS, PAUZA_WALL, 1.2, PAUZA_WALL)
+			else:
+				kit_casements([u], rows, 2.21, half, PAUZA_FRAME, PAUZA_GLASS,
+						Bars.MULLION if count == 2 else Bars.NONE, true)
+			if i in [0, 2] and count == 2:
+				for y: float in rows:
+					kit_lesenes(u + half - 0.01, u + half + 0.26, y - 0.18, y + 2.25, 1, PAUZA_ACCENT, 0.27)
+		if stair:
+			kit_night("glass_lantern", 17.0)
+			kit_stair_strip(0.88 if i == 7 else width - 0.88, _g + 4.6, _g + 16.6,
+					0.43, PAUZA_FRAME, Color("#968c7f"), 3.2)
+		kit_shade(0.28, width - 0.28, _g + 16.94, 0.14, PAUZA_WALL)
+
+	for i: int in [0, 2, 3, 4, 5, 6, 7, 10, 12]:
+		var a := upper[i]
+		var b := upper[(i + 1) % upper.size()]
+		var width := kit_front_out(a, b, _out(upper, a, b))
+		var street := i in [0, 2]
+		var centers: Array = kit_rhythm(0.50, width - 0.50, rhythms[0 if i == 0 else 2]) if street \
+				else _spread(0.50, width - 0.50, maxi(1, roundi(width / 4.4)))
+		kit_night("flats_warm", 20.3)
+		kit_flat(5.6)
+		kit_casements(centers, [_g + 17.52], 1.94, 0.75, PAUZA_FRAME, PAUZA_GLASS, Bars.NONE, false)
+
+
+## Two pairs of shopfronts flank the timber-lined portico.
+func _pauza_entry(base: PackedVector2Array) -> void:
+	for i: int in [0, 4]:
+		var a := base[i]
+		var b := base[(i + 1) % base.size()]
+		var width := kit_front_out(a, b, _out(base, a, b))
+		kit_night("retail_podium", 4.2)
+		for u: float in kit_rhythm(0.45, width - 0.45, [1.2, 1.0]):
+			kit_shopfront(u, _g + 0.17, _g + 3.27, width * 0.20, PAUZA_FRAME, PAUZA_GLASS, PAUZA_ACCENT)
+	var width := kit_front_out(base[2], base[3], _out(base, base[2], base[3]))
+	kit_lobby(0.26, width - 0.26, 3.50, PAUZA_LOBBY)
+	kit_lesenes(0.18, width - 0.18, _g + 3.55, _g + 4.14, 1, PAUZA_ACCENT, width - 0.36)
+	kit_face(0.13)
+	kit_lesenes(0.29, width - 0.29, _g + 0.12, _g + 3.50, 5, PAUZA_FRAME, 0.10)
+
+
+# --- Słupecka 6 (docs/landmarks/specs/polityka_bldg.md) ----------------------------------------
+
+const SLUPECKA_EDITORIAL_WALL := Color("#d3d1c7")
+const SLUPECKA_EDITORIAL_BASE := Color("#44484a")
+const SLUPECKA_EDITORIAL_ROOF := Color("#676970")
+const SLUPECKA_EDITORIAL_CANOPY := Color("#96999a")
+const SLUPECKA_EDITORIAL_FRAME := Color("#57716d")
+const SLUPECKA_EDITORIAL_GLASS := Color("#71848d")
+
+
+## Two ranges around a narrow link, with a rooftop room above the Słupecka corner.
+func _build_polityka_bldg(site: Dictionary) -> void:
+	var origin := Vector2(-2857.6, 1502.9)
+	kit_front(origin, origin + Vector2(0.23, -0.973))
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var body := _lpoly([[0.0, 0.0], [14.4, -0.95], [14.6, 3.0], [21.1, 2.7], [24.2, 4.5],
+		[24.1, -1.2], [38.3, -1.1], [38.2, 3.0], [49.2, 3.0], [49.2, 22.6], [41.9, 21.9],
+		[37.6, 22.5], [19.8, 22.4], [19.3, 19.5], [15.5, 17.4], [15.7, 19.6], [1.3, 19.6]])
+	var south := _lpoly([[0.0, 0.0], [14.4, -0.95], [14.6, 3.0], [17.2, 2.9], [17.2, 18.4],
+		[15.5, 17.4], [15.7, 19.6], [1.3, 19.6]])
+	var north := _lpoly([[24.1, -1.2], [38.3, -1.1], [38.2, 3.0], [49.2, 3.0], [49.2, 22.6],
+		[41.9, 21.9], [37.6, 22.5], [24.1, 22.4]])
+	var upper := _lrect(Rect2(3.8, 3.4, 10.0, 12.5))
+	var canopy := _lrect(Rect2(2.65, 2.35, 12.15, 15.0))
+	_prism(body, _g - 0.9, _g + 3.7, SLUPECKA_EDITORIAL_BASE, Color.TRANSPARENT)
+	for i in body.size():
+		var a := body[i]
+		var b := body[(i + 1) % body.size()]
+		var link := i in [3, 4, 12, 13]
+		var wall := SLUPECKA_EDITORIAL_WALL.darkened(0.38) if link else SLUPECKA_EDITORIAL_WALL
+		_wall(a, b, _g + 3.7, _g + 16.7, _out(body, a, b), wall)
+	_cap(body, _g + 16.7, SLUPECKA_EDITORIAL_ROOF.darkened(0.15))
+	_prism(north, _g + 16.7, _g + 17.6, SLUPECKA_EDITORIAL_WALL, SLUPECKA_EDITORIAL_ROOF)
+	_prism(south, _g + 16.7, _g + 18.5, SLUPECKA_EDITORIAL_WALL, SLUPECKA_EDITORIAL_ROOF.lightened(0.12))
+	_prism(upper, _g + 18.5, _g + 21.7, SLUPECKA_EDITORIAL_WALL, Color.TRANSPARENT)
+	_prism(canopy, _g + 21.7, _g + 22.1, SLUPECKA_EDITORIAL_CANOPY, SLUPECKA_EDITORIAL_CANOPY)
+	_soffit(canopy, _g + 21.7, SLUPECKA_EDITORIAL_CANOPY.darkened(0.22))
+	_collide(body)
+	_slupecka_office_faces(body, upper)
+	_slupecka_entry(body)
+
+
+## The corner extension has dressed punched bays while the older range has compact openings.
+func _slupecka_office_faces(body: PackedVector2Array, upper: PackedVector2Array) -> void:
+	var rhythms := {0: [1, 1, 1.2, 1, 1], 2: [1, 1, 1], 5: [1, 1, 1, 1, 1],
+		7: [1, 1, 1, 1], 9: [1, 1], 10: [1, 1], 11: [-0.6, 1.3, 1.3, 1, 1, 1],
+		15: [1, 1, 1, 1, 1], 16: [1, 1, 1.2, 1.2, 1, 1]}
+	var rows := [_g + 4.96, _g + 8.41, _g + 11.86, _g + 15.31]
+	for i: int in rhythms:
+		var a := body[i]
+		var b := body[(i + 1) % body.size()]
+		var width := kit_front_out(a, b, _out(body, a, b))
+		var centers := kit_rhythm(0.48, width - 0.48, rhythms[i])
+		var front := i >= 9
+		kit_night("office_rows", 18.5)
+		if front:
+			kit_casements(centers, rows, 1.34, 0.69 if width > 7.0 else 0.54,
+					SLUPECKA_EDITORIAL_FRAME, SLUPECKA_EDITORIAL_GLASS, Bars.MULLION, false)
+		else:
+			kit_panes(centers, rows, 0.98, 1.28, SLUPECKA_EDITORIAL_GLASS, 0.07)
+		if i in [15, 16]:
+			kit_shade(0.18, width - 0.18, _g + 18.38, 0.22, SLUPECKA_EDITORIAL_WALL)
+
+	for i: int in [0, 1, 2, 3]:
+		var a := upper[i]
+		var b := upper[(i + 1) % upper.size()]
+		var width := kit_front_out(a, b, _out(upper, a, b))
+		kit_night("office_rows", 21.7)
+		kit_casements(kit_rhythm(0.4, width - 0.4, [1, 1.25, 1]), [_g + 19.06], 1.72,
+				0.94, SLUPECKA_EDITORIAL_FRAME, SLUPECKA_EDITORIAL_GLASS, Bars.NONE, false)
+
+	var link_width := kit_front_out(body[3], body[4], _out(body, body[3], body[4]))
+	kit_night("office_rows", 16.7)
+	for y: float in rows:
+		kit_ribbon(0.28, link_width - 0.28, y - 0.52, 1.93, 1.35,
+				SLUPECKA_EDITORIAL_FRAME, SLUPECKA_EDITORIAL_GLASS)
+	link_width = kit_front_out(body[13], body[14], _out(body, body[13], body[14]))
+	kit_night("glass_lantern", 16.7)
+	kit_stair_strip(link_width * 0.5, _g + 4.01, _g + 16.3, 0.48,
+			SLUPECKA_EDITORIAL_FRAME, Color("#788a93"), 3.1)
+
+
+## The small fictional red masthead is built into the building surface, above the corner lobby.
+func _slupecka_entry(body: PackedVector2Array) -> void:
+	var width := kit_front_out(body[15], body[16], _out(body, body[15], body[16]))
+	kit_night("office_rows", 3.7)
+	kit_shopfront(width * 0.34, _g + 0.23, _g + 2.61, 3.50,
+			SLUPECKA_EDITORIAL_FRAME, SLUPECKA_EDITORIAL_GLASS, SLUPECKA_EDITORIAL_BASE)
+	width = kit_front_out(body[16], body[0], _out(body, body[16], body[0]))
+	kit_night("office_rows", 3.7)
+	kit_shopfront(width * 0.24, _g + 0.23, _g + 2.61, 3.2,
+			SLUPECKA_EDITORIAL_FRAME, SLUPECKA_EDITORIAL_GLASS, SLUPECKA_EDITORIAL_BASE)
+	var mid := width * 0.69
+	kit_lobby(mid - 2.55, mid + 2.55, 2.85, Color("#948579"))
+	kit_face(0.14)
+	kit_lesenes(mid - 2.54, mid + 2.54, _g + 0.1, _g + 2.85, 5, SLUPECKA_EDITORIAL_FRAME, 0.10)
+	kit_face(0.0)
+	const WORD := "REDAKCJA"
+	const PITCH := 0.091
+	var left := mid - PixelFont.width(WORD) * PITCH * 0.5
+	PixelFont.each_pixel(WORD, 0, func(x: int, row: int) -> void:
+		var u := left + x * PITCH
+		var y := _g + 3.01 + (PixelFont.BODY + 6 - row) * PITCH
+		_kquad(u, u + PITCH, y, y + PITCH, 0.17, Color("#c94448"), M_LAMP))
