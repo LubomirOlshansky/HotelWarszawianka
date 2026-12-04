@@ -6725,6 +6725,8 @@ func _pts(flat_list: Array) -> PackedVector2Array:
 func _fill(st, poly: PackedVector2Array, y: float, col: Color) -> void:
 	if poly.size() < 3:
 		return
+	if Landmarks.era == 1930 and (col == COL["road"] or col == COL["road_minor"]) and _era_1930_at(poly[0]):
+		col = SETTS
 	var idx := Geometry2D.triangulate_polygon(poly)
 	for i in range(0, idx.size(), 3):
 		var a := poly[idx[i]]
@@ -6895,6 +6897,8 @@ var _exact_strip := false
 
 ## A polyline as a flat band; square caps overlap at the joints.
 func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, extend := true) -> void:
+	if Landmarks.era == 1930 and poly.size() > 0 and (col == COL["road"] or col == COL["road_minor"]) and _era_1930_at(poly[0]):
+		col = SETTS
 	var hw := width * 0.5
 	for i in poly.size() - 1:
 		var a := poly[i]
@@ -9830,12 +9834,25 @@ const CROSS_SQ := 0.4
 const CROSS_EDGE := 1.1
 
 
+## The Pałac Saski reel's 1930 (--era=1930, editor runs only, landmarks.gd `era`): the streets
+## round Plac Piłsudskiego as grey-brown setts, with no lines, crossings or signals. Nothing changes
+## in any other era (one int compare per strip).
+const ERA_1930_STREETS := Rect2(-1150.0, -980.0, 500.0, 440.0)
+const SETTS := Color("#5e5852")
+
+
+func _era_1930_at(p: Vector2) -> bool:
+	return Landmarks.era == 1930 and ERA_1930_STREETS.has_point(p)
+
+
 ## Cycle crossings in red across the road, and zebra stripes on pedestrian crossings.
 func _build_crossings(st) -> void:
 	var keep_bias := _drape_bias
 	_layer = L_CYCLE
 	_drape_bias = keep_bias - 0.02
 	for p in data["paths"]:
+		if Landmarks.era == 1930 and _era_1930_at(_pts(p["p"])[0]):
+			continue
 		if p["k"] == "cyclecross":
 			_dk = int(p.get("dk", -1))
 			_strip(st, _pts(p["p"]), 2.2, Y_MARK, COL["cycle"])
@@ -9844,6 +9861,8 @@ func _build_crossings(st) -> void:
 	# Idea #9 (2026-11-02): Warsaw's cycle crossings (P-11) are edged by two rows of white
 	# squares; a row of CROSS_SQ squares a gap apart down each side of the red strip.
 	for p in data["paths"]:
+		if Landmarks.era == 1930 and _era_1930_at(_pts(p["p"])[0]):
+			continue
 		if p["k"] != "cyclecross":
 			continue
 		_dk = int(p.get("dk", -1))
@@ -9864,6 +9883,8 @@ func _build_crossings(st) -> void:
 							CROSS_SQ, Y_MARK, COL["mark"], false)
 				t += CROSS_SQ * 2.0
 	for p in data["paths"]:
+		if Landmarks.era == 1930 and _era_1930_at(_pts(p["p"])[0]):
+			continue
 		if p["k"] != "zebra":
 			continue
 		_dk = int(p.get("dk", -1))
@@ -10049,6 +10070,8 @@ func _build_markings(st) -> void:
 	var slasko := _slasko_group()
 	for m in data.get("markings", []):
 		var poly := _pts(m["p"])
+		if Landmarks.era == 1930 and poly.size() > 0 and _era_1930_at(poly[0]):
+			continue
 		_dk = int(m.get("dk", -1))
 		var kind: String = m["k"]
 		if slasko >= 0 and _dk == slasko and (kind == "lane" or kind == "centre"):
@@ -10143,6 +10166,8 @@ func _build_symbols(st) -> void:
 	for m in data.get("symbols", []):
 		_dk = int(m.get("dk", -1))
 		var at := Vector2(m["x"], m["z"])
+		if Landmarks.era == 1930 and _era_1930_at(at):
+			continue
 		var d: Array = m["d"]
 		var fwd := Vector2(d[0], d[1]).normalized()
 		match String(m["k"]):
@@ -12530,6 +12555,8 @@ func _build_street_furniture() -> void:
 	for i in range(0, list.size() - 2, 3):
 		var x := float(list[i])
 		var z := float(list[i + 1])
+		if Landmarks.era == 1930 and _era_1930_at(Vector2(x, z)):
+			continue
 		spots.append(Transform3D(Basis(Vector3.UP, float(list[i + 2])), Vector3(x, terrain_height(x, z), z)))
 	for mmi in _tree_multimesh(_shared["signal"], metal, spots, none):
 		mmi.add_to_group(SMALL_CASTERS, true)
