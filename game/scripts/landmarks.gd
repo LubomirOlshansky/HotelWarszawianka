@@ -458,6 +458,15 @@ const INFO := {
 	"karmelici": ["Kościół Karmelitów",
 			"Rokokowo-klasycystyczna fasada z końca XVIII wieku, ze złotym globem na szczycie.",
 			"A late-18th-century front with a gilt globe on top."],
+	"nowa_dziekanka": ["Nowa Dziekanka",
+			"Akademik na rogu Bednarskiej i Krakowskiego Przedmieścia.",
+			"A student residence at Bednarska and Krakowskie Przedmieście."],
+	"dziekanka": ["Dziekanka",
+			"Dawny zajazd z bramą wjazdową i wewnętrznym dziedzińcem.",
+			"A former inn with a carriage arch and an inner courtyard."],
+	"departament_mecenatu": ["Departament Mecenatu",
+			"Narożny gmach z kinem Kultura przy Trębackiej.",
+			"The corner building with Kino Kultura on Trębacka."],
 	"czapski": ["Pałac Czapskich",
 			"Barokowy pałac Krasińskich-Czapskich, dziś Akademia Sztuk Pięknych.",
 			"The baroque Krasiński-Czapski palace, now the Academy of Fine Arts."],
@@ -1590,6 +1599,7 @@ func _find_sites() -> void:
 	var rotunda := _landmark("Rotunda PKO")
 	if rotunda.size() >= 3:
 		_add_site("rotunda", [rotunda])
+	_find_dziekanka_row()
 	var varso := _landmark("Varso Tower")
 	if varso.size() >= 3:
 		_add_site("varso", [varso])
@@ -2350,6 +2360,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_pod_strzelcem(s)
 			"instytut_pileckiego":
 				_build_instytut_pileckiego(s)
+			"nowa_dziekanka":
+				_build_nowa_dziekanka(s)
+			"dziekanka":
+				_build_dziekanka(s)
+			"departament_mecenatu":
+				_build_departament_mecenatu(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":

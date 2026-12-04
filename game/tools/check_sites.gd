@@ -69,6 +69,7 @@ const BUDGET := {
 		"teppera_duckerta": 2175,
 		"villa_bogoria": 2300,
 		"bagienski": 2075,
+		"nowa_dziekanka": 1300, "dziekanka": 1150, "departament_mecenatu": 1300,
 		"architektura": 2800,
 		"inz_srodowiska": 2400,
 		"krakowiacy": 1450,
@@ -631,6 +632,32 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for site: Dictionary in marks.sites:
 		if site["key"] in ["pf_b12755", "blk_84866914", "pf_b1493", "pf_b12865", "pf_b392"]:
 			problems.append("%s: the replaced photo front or street block is still registered" % site["key"])
+	# Row 69: each named shell and its LoD2 run has the same owner on the Royal Route.
+	var royal_route := {
+		"nowa_dziekanka": [Vector2(-605.10, -1152.17), Vector2(-596.364, -1151.55)],
+		"dziekanka": [Vector2(-584.23, -1108.18), Vector2(-578.066, -1109.943)],
+		"departament_mecenatu": [Vector2(-686.23, -1034.04), Vector2(-684.85, -1034.85)],
+	}
+	for key: String in royal_route:
+		for at: Vector2 in royal_route[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: the shell or LoD2 run at %s is not fully replaced" % [key, at])
+	# The Bednarska blocks and Krakowskie 19 photo fronts keep their own models.
+	var royal_neighbours := {
+		"blk_137087743": Vector2(-594.864, -1180.182),
+		"blk_137087748": Vector2(-573.553, -1186.951),
+		"pf_b307": Vector2(-667.00, -1000.00),
+		"pf_b308": Vector2(-673.21, -1017.30),
+	}
+	for key: String in royal_neighbours:
+		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == key) \
+				or not _host_at(marks, royal_neighbours[key], {}).is_empty():
+			problems.append("Royal Route #69: neighbouring %s would be taken over" % key)
+	for at: Vector2 in [Vector2(-531.0, -1098.0), Vector2(-698.58, -1073.17), Vector2(-714.0, -1014.0)]:
+		if marks.replaces(at):
+			problems.append("Royal Route #69: the seminary, palace or office run at %s would be dropped" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_b1458", "pf_b12660"]):
+		problems.append("Royal Route #69: an old Dziekanka photo front is still registered")
 	if dropped < 3 or kept < 3:
 		problems.append("the zone test found %d buildings to drop and %d to keep (map changed?)" % [dropped, kept])
 	print("check_sites: zones: %d buildings dropped under the sites, %d neighbours kept" % [dropped, kept])
@@ -828,6 +855,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_norway_house(s)
 		"rpo", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski", \
 				"ambasada_wloch", "brain_embassy", "dom_technika":
+				"nowa_dziekanka", "dziekanka", "departament_mecenatu":
 			marks.build(rec, Rect2(), key)
 		"krakowiacy":
 			marks._build_krakowiacy(s)
