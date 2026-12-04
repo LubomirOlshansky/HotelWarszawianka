@@ -198,12 +198,6 @@ const TOWERS := [
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
 const INFO := {
-	"ambasada_wloch": ["Ambasada Włoch", "Renesansowy pałac Szlenkierów przy placu Dąbrowskiego.",
-			"Szlenkier Palace, a Renaissance Revival house on Dąbrowski Square."],
-	"brain_embassy": ["Brain Embassy", "Dawny Teatr Kwadrat przy Czackiego, dziś miejsce do pracy.",
-			"The former Kwadrat Theatre on Czackiego, now a coworking space."],
-	"dom_technika": ["Dom Technika", "Gmach techników z 1905 roku, z rzeźbioną fasadą.",
-			"The engineers' 1905 hall with an ornate stone facade."],
 	"kino_muranow": ["Kino Muranów",
 			"Kino studyjne z 1951 roku. Przed nim fontanna z puttami.",
 			"An arthouse cinema since 1951. A fountain with putti in front."],
@@ -458,15 +452,6 @@ const INFO := {
 	"karmelici": ["Kościół Karmelitów",
 			"Rokokowo-klasycystyczna fasada z końca XVIII wieku, ze złotym globem na szczycie.",
 			"A late-18th-century front with a gilt globe on top."],
-	"nowa_dziekanka": ["Nowa Dziekanka",
-			"Akademik na rogu Bednarskiej i Krakowskiego Przedmieścia.",
-			"A student residence at Bednarska and Krakowskie Przedmieście."],
-	"dziekanka": ["Dziekanka",
-			"Dawny zajazd z bramą wjazdową i wewnętrznym dziedzińcem.",
-			"A former inn with a carriage arch and an inner courtyard."],
-	"departament_mecenatu": ["Departament Mecenatu",
-			"Narożny gmach z kinem Kultura przy Trębackiej.",
-			"The corner building with Kino Kultura on Trębacka."],
 	"czapski": ["Pałac Czapskich",
 			"Barokowy pałac Krasińskich-Czapskich, dziś Akademia Sztuk Pięknych.",
 			"The baroque Krasiński-Czapski palace, now the Academy of Fine Arts."],
@@ -797,6 +782,30 @@ const INFO := {
 	"bagienski": ["Kamienica Karola Bagieńskiego",
 			"Kamienica przy Chmielnej 122 z żelaznymi balkonami i dwoma podwórzami.",
 			"A tenement at Chmielna 122 with iron balconies and two courtyards."],
+	"ambasada_wloch": ["Ambasada Włoch",
+			"Renesansowy pałac Szlenkierów przy placu Dąbrowskiego.",
+			"Szlenkier Palace, a Renaissance Revival house on Dąbrowski Square."],
+	"brain_embassy": ["Brain Embassy",
+			"Dawny Teatr Kwadrat przy Czackiego, dziś miejsce do pracy.",
+			"The former Kwadrat Theatre on Czackiego, now a coworking space."],
+	"dom_technika": ["Dom Technika",
+			"Gmach techników z 1905 roku, z rzeźbioną fasadą.",
+			"The engineers' 1905 hall with an ornate stone facade."],
+	"nowa_dziekanka": ["Nowa Dziekanka",
+			"Akademik na rogu Bednarskiej i Krakowskiego Przedmieścia.",
+			"A student residence at Bednarska and Krakowskie Przedmieście."],
+	"dziekanka": ["Dziekanka",
+			"Dawny zajazd z bramą wjazdową i wewnętrznym dziedzińcem.",
+			"A former inn with a carriage arch and an inner courtyard."],
+	"departament_mecenatu": ["Departament Mecenatu",
+			"Narożny gmach z kinem Kultura przy Trębackiej.",
+			"The corner building with Kino Kultura on Trębacka."],
+	"bialy_palacyk": ["Biały Pałacyk",
+			"Klasycystyczny pałacyk Muzeum Ziemi na skarpie.",
+			"The Earth Museum’s classical palace on the escarpment."],
+	"rezydencja_orlowicza": ["Rezydencja Orłowicza",
+			"Jasny dom z pasami szklanych balkonów przy Orłowicza.",
+			"A pale apartment house with rows of glass balconies."],
 	"atrium2": ["Atrium 2",
 			"Biała siatka biurowca nad cofniętym parterem przy Pereca.",
 			"A white office grid above a recessed lobby on Pereca."],
@@ -1049,12 +1058,6 @@ const INFO := {
 	"ateneum": ["Teatr Ateneum",
 			"Szary dom teatru przy Jaracza, z kolumnowym portykiem i kolorowym napisem nad wejściem.",
 			"The theatre's grey house on Jaracza, with a columned porch and the colourful name over the door."],
-	"bialy_palacyk": ["Biały Pałacyk",
-			"Klasycystyczny pałacyk Muzeum Ziemi na skarpie.",
-			"The Earth Museum’s classical palace on the escarpment."],
-	"rezydencja_orlowicza": ["Rezydencja Orłowicza",
-			"Jasny dom z pasami szklanych balkonów przy Orłowicza.",
-			"A pale apartment house with rows of glass balconies."],
 	"lipowa1a": ["Lipowa 1A",
 			"Siedmiopiętrowy dom na Lipowej, naprzeciwko Biblioteki: biały cokół, szkło i zielonkawe żebra, taras na dachu.",
 			"A seven-storey house on Lipowa across from the Library: white base, glass and teal fins, a roof terrace."],
@@ -1605,7 +1608,6 @@ func _find_sites() -> void:
 	var rotunda := _landmark("Rotunda PKO")
 	if rotunda.size() >= 3:
 		_add_site("rotunda", [rotunda])
-	_find_dziekanka_row()
 	var varso := _landmark("Varso Tower")
 	if varso.size() >= 3:
 		_add_site("varso", [varso])
@@ -1681,8 +1683,6 @@ func _find_sites() -> void:
 	# Teatr Ateneum and Lipowa 1A (F, 2026-11-20).
 	_find_ateneum()
 	_find_lipowa1a()
-	_find_bialy_palacyk()
-	_find_rezydencja_orlowicza()
 	# Karowa's serpentine (F, 2026-11-20): Wiadukt Markiewicza and the memorial to "Szaya".
 	_find_markiewicz()
 	_find_szaja()
@@ -2035,6 +2035,9 @@ func _find_sites() -> void:
 		_add_site("bagienski", [bagienski])
 		sites[-1]["replaces_photo_front"] = "b12654"
 	_find_dabrowskiego_czackiego()
+	_find_dziekanka_row()
+	_find_bialy_palacyk()
+	_find_rezydencja_orlowicza()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2222,10 +2225,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_ateneum(s)
 			"lipowa1a":
 				_build_lipowa1a(s)
-			"bialy_palacyk":
-				_build_bialy_palacyk(s)
-			"rezydencja_orlowicza":
-				_build_rezydencja_orlowicza(s)
 			"wiadukt_markiewicza":
 				_build_markiewicz(s)
 			"szaja":
@@ -2308,12 +2307,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_koszyki(s)
 			"torwar":
 				_build_torwar(s)
-			"ambasada_wloch":
-				_build_ambasada_wloch(s)
-			"brain_embassy":
-				_build_brain_embassy(s)
-			"dom_technika":
-				_build_dom_technika(s)
 			"torwar2":
 				_build_torwar2(s)
 			"desa_unicum":
@@ -2372,12 +2365,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_pod_strzelcem(s)
 			"instytut_pileckiego":
 				_build_instytut_pileckiego(s)
-			"nowa_dziekanka":
-				_build_nowa_dziekanka(s)
-			"dziekanka":
-				_build_dziekanka(s)
-			"departament_mecenatu":
-				_build_departament_mecenatu(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":
@@ -2398,6 +2385,22 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_villa_bogoria(s)
 			"bagienski":
 				_build_bagienski(s)
+			"ambasada_wloch":
+				_build_ambasada_wloch(s)
+			"brain_embassy":
+				_build_brain_embassy(s)
+			"dom_technika":
+				_build_dom_technika(s)
+			"nowa_dziekanka":
+				_build_nowa_dziekanka(s)
+			"dziekanka":
+				_build_dziekanka(s)
+			"departament_mecenatu":
+				_build_departament_mecenatu(s)
+			"bialy_palacyk":
+				_build_bialy_palacyk(s)
+			"rezydencja_orlowicza":
+				_build_rezydencja_orlowicza(s)
 			"atrium2":
 				_build_atrium2(s)
 			"mlt_west":

@@ -3,6 +3,8 @@
 ## Backlog
 
 - fixed: the three row 68 landmarks now have their own street fronts, roof profiles and map cards. The old Brain Embassy photo front and Dom Technika street block are replaced.
+- These models make no terrain cuts. The new building walls replace the source shells' collision.
+- The phone pass in 15zzrow68 covers the three facades and cards with BENCH open at four times of day.
 
 ## Roadmap
 

@@ -116,6 +116,8 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## (47749 → 47631), measured on a fresh cloud bake of the branch after merging main, both city paths
 ## equal. The block's walls were 116 `building` faces in (-2, 0) (376 → 260, measured with and without
 ## it on the runtime path); the other 2 came in with main's merges since the last record.
+## 2026-12-04 (rows 68-70: +0): the replacement building walls fall outside these six sectors.
+## The fresh merged bake matches the count after #1313 on both city paths.
 const TOTAL := 47631
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
