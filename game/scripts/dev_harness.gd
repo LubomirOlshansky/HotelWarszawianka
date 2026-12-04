@@ -286,6 +286,7 @@ func _teleport_test() -> void:
 		push_error("teleport test: the full map has no refusal (can_teleport), so a hold teleports mid-race")
 	if m.hud.full_map != null and m.hud.full_map.is_open():
 		m.hud.full_map.close()
+	bad += _mission_gate_test()
 	for t: Array in Main.TELEPORT_TESTS + FAR_TELEPORTS:
 		var asked := Vector2(t[0], t[1])
 		m._teleport_from_map(asked)
@@ -323,6 +324,35 @@ func _teleport_test() -> void:
 		var n := Main.TELEPORT_TESTS.size() + FAR_TELEPORTS.size()
 		print("teleport test: OK %d/%d" % [n, n])
 	m.get_tree().quit(1 if bad > 0 else 0)
+
+
+## Astra critique #8 and #16 (2026-12-04): while a chapter runs (Tajny klient's here, the opening),
+## neither the map's hold nor a QUESTS row starts something else: both ask main.gd
+## `_mission_block`. Before, the teleport's list knew only races, jobs, rescues and the police, and
+## QUESTS rang the friend whatever ran. Returns the problems found (0 when right).
+func _mission_gate_test() -> int:
+	var bad := 0
+	if m.tajny == null or m.stories == null or m.stories.defs.is_empty():
+		push_error("teleport test: no Tajny klient or no questlines to test the mission gate with")
+		return 1
+	if not m._teleport_refusal().is_empty():
+		bad += 1
+		push_error("teleport test: the map's hold is refused with nothing on: %s" % [m._teleport_refusal()])
+	var was: int = m.tajny.phase
+	m.tajny.phase = Main.Activity.Phase.RUN
+	var why: Array = m._teleport_refusal()
+	if why.is_empty():
+		bad += 1
+		push_error("teleport test: the map's hold teleports while Tajny klient's run is on")
+	for d: Dictionary in m.stories.defs:
+		if m.stories.start(str(d["id"])):
+			bad += 1
+			push_error("teleport test: QUESTS started %s while Tajny klient's run is on" % d["id"])
+			break
+	m.tajny.phase = was
+	if bad == 0:
+		print("teleport test: mission gate holds the map's hold and QUESTS during a run (%s)" % why[1])
+	return bad
 
 
 ## --contacts=FILE (step 3): the log starts once the car and the lane graph are there; it watches

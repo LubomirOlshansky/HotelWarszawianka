@@ -31,6 +31,10 @@ marking meshes (PR #1289).
 The Brühl palace dig on Plac Piłsudskiego (bruhl_dig, 2918 triangles) joins the sector's
 landmark mesh, and the square's granite lawn edge adds 40 triangles to the masts.
 
+2026-12-04, row 79: the fresh integrated bake measured s_-3_2 at 56 nodes, 40 pieces and
+2127009 bytes (up from 54, 39 and 2025208). The campus sector packs the Elektrotechniki,
+Fizyki and Nowa Kreślarnia replacement meshes, including their facade and night geometry.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record
