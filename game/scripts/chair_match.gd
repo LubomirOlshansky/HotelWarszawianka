@@ -39,15 +39,39 @@ extends Node
 ## pong_rim on a wall, cafe_bell on the last lap; the `tick` cue on a kick in time, `start`, `win` and
 ## `fail` cues; Access.buzz light in time, medium on a wall.
 ##
-## Cost: while it plays the city's 3D is off (GameCtx.city_drawn): one canvas of about 467 x 216 px, one
-## textured rect and at most 300 untextured rects a frame, one small native Control. Nothing allocated a
-## frame but the sim's events.
+## PR 2c, the look and the words (chair-race.md 13.2 B, E, F, G; critique-2 items 9, 12, 13, 14): the static
+## layer is floor 45 (chair_art.gd: Wola below the glass, the navy carpet, the lighter track between grey
+## partitions, the desks, the lift core with the bank's mark, the kitchen, the cake table, the glass
+## rooms, all from the track's `dress` list) and an atlas baked with it, so every mover is one stamp:
+## the six riders (8 headings, a kick frame, the spin cycling the headings, castor spray over 20° of
+## slip, a gold streak on a boost), the coworkers cheering (arms up 1.2 s as the leader or the player
+## passes within CHEER_M m, CHEER_MAX at most) and the kitchen hanging its heads after the cake, the
+## items and hazards as sprites, a crowd bubble now and then, a rival's word when it passes you or you
+## pass it, the rhythm ring round your chair while you tap. The first countdown of a session opens on
+## the whole floor and closes in (the mockup's picture, critique-2 item 12). The HUD gains the
+## evacuation-plan minimap left of the ✕ and the callout strip bottom centre (two rows of 26 at most,
+## dialogue.json `chair_race`, `chair_grid`). The words come from dialogue.json through `talk`
+## (dialogue.gd `line`); the labels from chair_race.json `ui`. Sounds are existing shots and cues
+## (13.2 F); the radio ducks under the race (`Sfx.DUCKS` "chairs").
+##
+## The card (13.2 G): your place, the gap to the next chair MEASURED (critique-2 item 14: after your
+## finish the race runs on, undrawn, until that chair is in or `card.run_on` s, `run_on()`), the cost
+## line in seconds (a wall, an item hit and a hazard measured here from the speed lost until it is back;
+## the rhythm and the start from B2's seconds in chair_race.json `card`; the largest shows), the laps
+## (the best gold), the result line, AGAIN and BACK. AGAIN arms only once every finger has lifted and
+## ARM_S s have passed since the card drew, filling while it arms (critique-2 item 13).
+##
+## Cost: while it plays the city's 3D is off (GameCtx.city_drawn): one canvas of about 467 x 216 px, two
+## textured rects (the floor, drawn once a race) plus at most 300 rects or stamps a frame (C11), one small
+## native Control. Nothing allocated a frame but the sim's events and the words' stamps.
 
 const Sim := preload("res://scripts/chair_sim.gd")
 const Kit := preload("res://scripts/pixel_kit.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Access := preload("res://scripts/access.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
+const Art := preload("res://scripts/chair_art.gd")
+const Sfx := preload("res://scripts/sfx.gd")
 
 const H := 216
 const MIN_W := 384
@@ -57,6 +81,7 @@ const MAX_TICKS := 4
 const LEAD := 1.0
 const MARGIN := 2.5
 const RUN_OFF := 8.0
+const SKY_M := 3.0
 const CAM_RATE := 6.0
 const THUMB_PT := Vector2(120.0, 110.0)
 ## The item disc (PR 2b, critique-2 item 9): its size and its centre from the KICK thumb's rest point
@@ -74,18 +99,29 @@ const HINT_S := 4.0
 const RESULT_AFTER := 0.6
 const ZOOM_DEFAULT := 16.0
 ## The player's chair, the static layer's colours.
-const ME := Color("#ff7a2a")
-const FLOOR := Color("#5b6068")
-const FLOOR_EDGE := Color("#c9d2d8")
-const DESKS := Color("#2a2e33")
-const CORE := Color("#3c4148")
-const PAD := Color("#ffd23a")
-## PR 2b's markers.
-const NOTE := Color("#f6e04a")
-const FICUS := Color("#3f9a4a")
-const CAKE := Color("#f0a2c8")
-const FOG := Color(0.85, 0.9, 0.95, 0.3)
-const ITEM_COL := {"espresso": Color("#7a5232"), "notes": Color("#f6e04a"), "ooo": Color("#5fd38a"), "reply_all": Color("#f2f2ea")}
+const ME := Kit.US
+## Lap 3's fog (alpha from the track's data).
+const FOG := Kit.GLASS_C
+## PR 2c: the first countdown's whole-floor shot (s held, s to close in).
+const OVERVIEW_HOLD := 0.8
+const OVERVIEW_EASE := 0.8
+## PR 2c, the crowd: arms up CHEER_S s as the leader or the player passes within CHEER_M m (again after
+## CHEER_GAP s), CHEER_MAX at once; a bubble over a coworker in view every CROWD_EVERY s for CROWD_S s.
+const CHEER_M := 8.0
+const CHEER_S := 1.2
+const CHEER_GAP := 2.5
+const CHEER_MAX := 12
+const CROWD_EVERY := 6.0
+const CROWD_S := 2.5
+## A rival's word as it passes you or you pass it (s on screen, s at least between two).
+const PASS_S := 1.6
+const PASS_GAP := 3.0
+## The callout strip: two rows of STRIP_ROW characters at most (C9 checks the words).
+const STRIP_ROW := 26
+## Critique-2 item 13: AGAIN arms ARM_S s after the card drew, once every finger is up.
+const ARM_S := 0.8
+## The rhythm ring shows for this long after your last tap (a held thumb has no rhythm to show).
+const TAP_SHOW := 1.5
 
 ## A race ended (its result: chair_sim.gd `result()` plus "again_after").
 signal finished(result: Dictionary)
@@ -112,6 +148,9 @@ var cue := Callable()
 var W := MIN_W
 ## The camera's centre (m) and the view's size (m).
 var cam_at := Vector2.ZERO
+## PR 2c: the clock's hour (the sky over Wola), the talk (dialogue.gd: `line(group, tag)`; null: no words).
+var hour := 12.0
+var talk: Node
 
 var _layer: CanvasLayer
 var _vp: SubViewport
@@ -153,8 +192,51 @@ var _result: Dictionary = {}
 var _cols: Array[Color] = []
 var _tags: PackedStringArray = []
 ## The card is up and drawn once: the canvas's viewport stops rendering until the next race (critique
-## 3.5: the card's text is many rects, so it is drawn one time, not every frame).
+## 3.5: the card's text is many rects, so it is drawn one time, not every frame; once more when AGAIN arms).
 var frozen := false
+## PR 2c: the floor's art and atlas, and the bake's time (ms) on this machine.
+var _art := Art.new()
+var bake_ms := 0.0
+## The view's zoom and centre this frame (the overview eases them to `zoom` and `cam_at`).
+var _vz := ZOOM_DEFAULT
+var _vc := Vector2.ZERO
+var _overview := false
+## The crowd: when each coworker's arms come down, when it may cheer again; the kitchen after the cake.
+var _cheer := PackedFloat64Array()
+var _cheer_next := PackedFloat64Array()
+var _slump := false
+var _crowd_t := 0.0
+var _bubble := ""
+var _bubble_at := -1
+var _bubble_t := 0.0
+## A rival's word: its chair, the words, until when; the player's place last frame.
+var _pass_chair := -1
+var _pass_text := ""
+var _pass_t := 0.0
+var _pass_next := 0.0
+var _was_place := 0
+## The callout strip: its words (rows split by a newline), colour, seconds left.
+var _strip := ""
+var _strip_c := Kit.LINE
+var _strip_t := 0.0
+## Seconds since the last tap on KICK (the rhythm ring).
+var _tap_t := INF
+## The card: seconds since it drew, AGAIN armed (critique-2 item 13).
+var _card_t := 0.0
+var _armed := false
+## Critique-2 item 14: the race ran on after your finish; its events are not played.
+var _ran_on := false
+var _quiet := false
+## The cost line's measures: the speed before this tick, the open loss (its kind, the speed to get back
+## to, its seconds, the seconds lost so far), the seconds lost by kind and the counts.
+var _pre_v := 0.0
+var _loss_kind := ""
+var _loss_v0 := 0.0
+var _loss_t := 0.0
+var _loss_acc := 0.0
+var _lost := {"walls": 0.0, "inbox": 0.0, "office": 0.0}
+var _walls_n := 0
+var _hits_n := 0
 
 
 func _ready() -> void:
@@ -168,7 +250,9 @@ func start(seed_value := 0, again := false) -> void:
 	if _layer == null:
 		_build()
 	_seed = seed_value if seed_value != 0 else randi() % 1000000 + 1
-	var opts := {"track": track, "feel": feel, "league": league, "rematch": again, "items": items, "hazards": hazards}
+	# Critique-2 item 14: the race runs on past your finish (run_on() stops it), so the gap is measured.
+	var opts := {"track": track, "feel": feel, "league": league, "rematch": again, "items": items, "hazards": hazards,
+			"to_end": true}
 	if auto != "":
 		opts["player"] = Sim.script(auto)
 	sim = Sim.new(_seed, opts)
@@ -178,6 +262,27 @@ func start(seed_value := 0, again := false) -> void:
 		var b := Sim.bot(sim.ids[i])
 		_cols.append(ME if i == 0 else Color(str(b.get("colour", "#e2e6ea"))))
 		_tags.append(str(b.get("tag", "")))
+	_overview = not again and _races == 0
+	_cheer = PackedFloat64Array()
+	_cheer_next = PackedFloat64Array()
+	_slump = false
+	_crowd_t = CROWD_EVERY * 0.5
+	_bubble_t = 0.0
+	_pass_t = 0.0
+	_pass_next = 0.0
+	_was_place = 0
+	_strip_t = 0.0
+	_tap_t = INF
+	_card_t = 0.0
+	_armed = false
+	_ran_on = false
+	_quiet = false
+	_loss_t = -1.0
+	_lost = {"walls": 0.0, "inbox": 0.0, "office": 0.0}
+	_walls_n = 0
+	_hits_n = 0
+	if not inside:
+		Sfx.duck("chairs")
 	_acc = 0.0
 	_t = 0.0
 	_done_t = -1.0
@@ -193,11 +298,21 @@ func start(seed_value := 0, again := false) -> void:
 	_layer.visible = true
 	_resize()
 	_bake_track()
+	_cheer.resize(_art.crowd.size())
+	_cheer.fill(-1.0)
+	_cheer_next.resize(_art.crowd.size())
+	_cheer_next.fill(0.0)
 	cam_at = sim.pos[0]
 	var view := _view_m()
 	for i in 30:
 		cam_at = cam(cam_at, sim.pos[0], Vector2.ZERO, 0.1, _plate_box(), view, _shadows_m())
+	_vz = zoom
+	_vc = cam_at
 	_races += 1
+	if _races == 1 and not again:
+		# The grid's line, under the first countdown only (13.2 E): one rival's.
+		var who := sim.ids[1 + randi() % (sim.n - 1)] if sim.n > 1 else ""
+		_strip_line("chair_grid", who, _cols[maxi(0, sim.ids.find(who))], 2.4)
 	set_process(true)
 	_log("start track=%s feel=%s steer=%s league=%s items=%s hazards=%s seed=%d%s" % [track, feel, steer_mode, league,
 			sim.items_on, sim.hazards_on, _seed, " (again)" if again else ""])
@@ -218,6 +333,7 @@ func leave() -> void:
 
 
 func _close() -> void:
+	Sfx.release("chairs")
 	inside = false
 	_layer.visible = false
 	set_process(false)
@@ -380,12 +496,14 @@ static func item_rest(size_px: Vector2, pt_px: float) -> Vector2:
 
 ## The camera's next centre (m), pure (critique item 5): the chair's position led by LEAD s of its
 ## velocity, eased at CAM_RATE; the chair kept MARGIN m inside the view; the view on the plate's box
-## widened RUN_OFF m east and west (centred where the box is narrower than the view); and the chair and
+## widened RUN_OFF m east and west and SKY_M m north (centred where the box is narrower than the view); and the chair and
 ## its point 1 s ahead moved up out of the thumb `shadows` (rects in view metres from its top left).
 static func cam(prev: Vector2, pos: Vector2, vel: Vector2, dt: float, plate: Rect2, view: Vector2, shadows: Array[Rect2]) -> Vector2:
 	var half := view * 0.5
 	var c := prev.lerp(pos + vel * LEAD, 1.0 - exp(-CAM_RATE * dt))
-	var lo := plate.position - Vector2(RUN_OFF, 0.0)
+	# PR 2c (critique-2 item 12): SKY_M m past the plate's north edge too, so Wola is the window
+	# straight's backdrop and the HUD sits over the city, not over the track.
+	var lo := plate.position - Vector2(RUN_OFF, SKY_M)
 	var hi := plate.end + Vector2(RUN_OFF, 0.0)
 	for k in 2:
 		if hi[k] - lo[k] <= view[k]:
@@ -426,74 +544,36 @@ static func look_ahead(c: Vector2, pos: Vector2, vel: Vector2, view: Vector2) ->
 
 # --- the static layer ---------------------------------------------------------------------------
 
-## The floor, walls, core, line, pads and grid drawn once into a texture (critique item 12).
+## Floor 45 and the movers' atlas drawn once into a texture (critique item 12; chair_art.gd), again only
+## when the track, the zoom, the sky or the chairs change. A dry pass first lays out the crowd and the
+## atlas now (the texture itself renders on the next frame).
 func _bake_track() -> void:
-	var key := "%s@%.1f" % [track, zoom]
+	var key := "%s@%.1f@%s@%s" % [track, zoom, _sky(), ",".join(sim.ids)]
 	if _baked_for == key:
 		return
 	_baked_for = key
-	var box := _plate_box()
-	_bake_origin = box.position
-	_bake_vp.size = Vector2i(ceili(box.size.x * zoom) + 2, ceili(box.size.y * zoom) + 2)
+	_art.layout(track, zoom)
+	_art.bake(null, track, hour, _w, sim.ids, _cols)
+	_bake_origin = _art.box.position
+	_bake_vp.size = _art.size_px
 	_bake.queue_redraw()
 	_bake_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-func _bpx(p: Vector2) -> Vector2:
-	return (p - _bake_origin) * zoom
+## The sky's kind by the clock: the bake is drawn again when it changes.
+func _sky() -> String:
+	if hour < 5.5 or hour >= 20.5:
+		return "night"
+	return "dusk" if hour < 7.5 or hour >= 17.5 else "day"
 
 
 func _draw_static() -> void:
 	if sim == null:
 		return
-	var tr := Sim.track(track)
-	var plate: PackedVector2Array = tr["plate"]
-	var pp := PackedVector2Array()
-	for p in plate:
-		pp.append(_bpx(p))
-	_bake.draw_colored_polygon(pp, DESKS)
-	var core: Rect2 = tr["core"]
-	if core.size != Vector2.ZERO:
-		_bake.draw_rect(Rect2(_bpx(core.position), core.size * zoom), CORE)
-	var c: PackedVector2Array = tr["cx"]
-	var nn: PackedVector2Array = tr["nx"]
-	var hw: PackedFloat64Array = tr["hwx"]
-	var cnt := int(tr["count"])
-	var inner := PackedVector2Array()
-	var outer := PackedVector2Array()
-	for i in cnt + 1:
-		var k := i % cnt
-		inner.append(_bpx(c[k] + nn[k] * hw[k]))
-		outer.append(_bpx(c[k] - nn[k] * hw[k]))
-	for i in cnt:
-		_bake.draw_colored_polygon(PackedVector2Array([inner[i], inner[i + 1], outer[i + 1], outer[i]]), FLOOR)
-	_bake.draw_polyline(inner, FLOOR_EDGE, 1.0)
-	_bake.draw_polyline(outer, FLOOR_EDGE, 1.0)
-	# The start line: a chequer across the track at sample 0.
-	var t0 := Vector2(nn[0].y, -nn[0].x)
-	var cells := maxi(2, roundi(hw[0] * 2.0 / 0.5))
-	for j in cells:
-		for r in 2:
-			var a := c[0] - nn[0] * hw[0] + nn[0] * (hw[0] * 2.0 / cells) * j + t0 * (0.25 * r - 0.25)
-			var col := Kit.LINE if (j + r) % 2 == 0 else Kit.INK
-			_draw_quad(a, t0 * 0.25, nn[0] * (hw[0] * 2.0 / cells), col)
-	# The pads: gold chevrons pointing the way.
-	for pd: Array in tr["pads"]:
-		var s0 := float(pd[0])
-		var s1 := float(pd[1])
-		var k := int(roundi((s0 + s1) * 0.5 / float(tr["ds"]))) % cnt
-		var mid := c[k] + nn[k] * float(pd[2])
-		var tg := Vector2(nn[k].y, -nn[k].x)
-		var w := float(pd[3])
-		for m in 3:
-			var o := mid + tg * ((s1 - s0) * (m / 3.0 - 0.33))
-			var tip := _bpx(o + tg * 0.35)
-			_bake.draw_colored_polygon(PackedVector2Array([_bpx(o + nn[k] * w), tip, _bpx(o - nn[k] * w),
-					_bpx(o - nn[k] * w + tg * 0.18), _bpx(o + tg * 0.53), _bpx(o + nn[k] * w + tg * 0.18)]), PAD)
-
-
-func _draw_quad(a: Vector2, u: Vector2, v: Vector2, col: Color) -> void:
-	_bake.draw_colored_polygon(PackedVector2Array([_bpx(a), _bpx(a + u), _bpx(a + u + v), _bpx(a + v)]), col)
+	var t0 := Time.get_ticks_usec()
+	_art.bake(_bake, track, hour, _w, sim.ids, _cols)
+	bake_ms = (Time.get_ticks_usec() - t0) / 1000.0
+	_log("bake %s %dx%d px: %.1f ms" % [track, _art.size_px.x, _art.size_px.y, bake_ms])
 
 
 # --- the frame ----------------------------------------------------------------------------------
@@ -502,6 +582,7 @@ func _process(dt: float) -> void:
 	if not inside or sim == null:
 		return
 	_t += dt
+	_tap_t += dt
 	if sim.phase != Sim.DONE and not _paused:
 		_acc += dt
 		var n := 0
@@ -509,9 +590,19 @@ func _process(dt: float) -> void:
 			_acc -= Sim.DT
 			n += 1
 			_feed()
+			_pre_v = sim.spd[0]
 			sim.tick()
 			_drain()
+			_measure()
 			if sim.phase == Sim.DONE:
+				break
+			if sim.finish_t[0] >= 0.0 and not _ran_on:
+				# Critique-2 item 14: on, undrawn, until the next chair is in; then the card.
+				_ran_on = true
+				_quiet = true
+				run_on(sim, card_num("run_on", 3.0))
+				_drain()
+				_quiet = false
 				break
 		if n >= MAX_TICKS:
 			_acc = 0.0
@@ -522,19 +613,190 @@ func _process(dt: float) -> void:
 			_close()
 			return
 		if frozen:
+			# The card holds still; only AGAIN's arming moves (on the native layer), then one redraw.
+			_card_t += dt
+			if not _armed and _card_t >= ARM_S and _fingers.is_empty() and not _key_kick:
+				_armed = true
+				_canvas.queue_redraw()
+				_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+			_pad.queue_redraw()
 			return
 		if _done_t >= RESULT_AFTER:
 			# The card's one frame, then the picture holds still.
 			frozen = true
+			_card_t = 0.0
+			_snd("stamp", -4.0, 1.0)
 			_canvas.queue_redraw()
 			_pad.queue_redraw()
 			_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 			return
 	cam_at = cam(cam_at, sim.pos[0], sim.vel[0], dt, _plate_box(), _view_m(), _shadows_m())
+	_view()
+	_people(dt)
 	_call_t -= dt
 	_flash_t -= dt
+	_strip_t -= dt
 	_canvas.queue_redraw()
 	_pad.queue_redraw()
+
+
+## Critique-2 item 14, pure: after chair 0's finish, `s` runs on (no events kept) until the chair placed
+## next behind it is in, or `most` s; then it ends at once (the rest placed by distance).
+static func run_on(s: Sim, most: float) -> void:
+	if s.phase == Sim.DONE or s.finish_t[0] < 0.0:
+		return
+	var t0 := s.race_t
+	var want := mini(s.place[0] + 1, s.n)
+	var keep := s.keep_events
+	s.keep_events = false
+	while s.phase != Sim.DONE and s.finished_n < want and s.race_t - t0 < most:
+		s.tick()
+	s.keep_events = keep
+	if s.phase != Sim.DONE:
+		s.end_at = s.race_t
+		s.tick()
+
+
+## The card's gap, measured (critique-2 item 14): [seconds, the other chair, true when that chair was in]
+## to the chair just ahead (2nd and down) or just behind (the winner); for a winner whose runner-up was
+## not in after the run-on, the run-on's seconds plus its distance short over its speed. [0, -1, false]
+## when there is none.
+static func card_gap(s: Sim) -> Array:
+	var me := s.place[0]
+	if me <= 0 or s.finish_t[0] < 0.0:
+		return [0.0, -1, false]
+	for j in range(1, s.n):
+		if me > 1 and s.place[j] == me - 1:
+			return [maxf(0.0, s.finish_t[0] - s.finish_t[j]), j, true]
+		if me == 1 and s.place[j] == 2:
+			if s.finish_t[j] >= 0.0:
+				return [s.finish_t[j] - s.finish_t[0], j, true]
+			var short := float(s.laps) * s.length - s.dist[j]
+			return [(s.race_t - s.finish_t[0]) + maxf(0.0, short) / maxf(s.spd[j], 1.0), j, false]
+	return [0.0, -1, false]
+
+
+## The cost line's measure of a loss (critique-2 item 14): from a wall, an item hit or a hazard, the
+## seconds the chair is short of its speed before it (the share of that speed missing, summed a tick)
+## until it is back or `card.loss_cap` s of loss.
+func _measure() -> void:
+	if _loss_t < 0.0:
+		return
+	var v := sim.spd[0]
+	_loss_t += Sim.DT
+	_loss_acc += maxf(0.0, 1.0 - v / maxf(_loss_v0, 0.5)) * Sim.DT
+	var cap := card_num("loss_cap", 1.5)
+	if v >= _loss_v0 * 0.98 or _loss_acc >= cap or _loss_t > 4.0 or sim.finish_t[0] >= 0.0:
+		_lost[_loss_kind] = float(_lost.get(_loss_kind, 0.0)) + minf(_loss_acc, cap)
+		_loss_t = -1.0
+
+
+func _loss(kind: String) -> void:
+	if kind == "walls":
+		_walls_n += 1
+	elif kind == "inbox":
+		_hits_n += 1
+	if _loss_t >= 0.0:
+		return
+	_loss_kind = kind
+	_loss_v0 = _pre_v
+	_loss_t = 0.0
+	_loss_acc = 0.0
+
+
+## A number of chair_race.json `card` (`def` when missing).
+static func card_num(key: String, def: float) -> float:
+	var c: Dictionary = Sim.table().get("card", {})
+	return float(c.get(key, def))
+
+
+## The view's zoom and centre: the race camera, or on the first countdown the whole floor closing in.
+func _view() -> void:
+	_vz = zoom
+	_vc = cam_at
+	if not _overview or sim.phase != Sim.GRID:
+		_overview = _overview and sim.phase == Sim.GRID
+		return
+	var box := _plate_box()
+	var fit := minf(W / (box.size.x + 2.0), H / (box.size.y + 2.0))
+	var el := sim.race_t + 3.0 * sim.count_step
+	var f := smoothstep(OVERVIEW_HOLD, OVERVIEW_HOLD + OVERVIEW_EASE, el)
+	_vz = exp(lerpf(log(fit), log(zoom), f))
+	_vc = box.get_center().lerp(cam_at, f)
+
+
+## The crowd's arms, its bubble and the rivals' words, once a frame.
+func _people(dt: float) -> void:
+	if sim.phase != Sim.RACE:
+		return
+	var leader := 0
+	for i in sim.n:
+		if not (i == 0 and sim.parked) and sim.place_of(i) == 1:
+			leader = i
+			break
+	var up := 0
+	for c in _cheer.size():
+		if _cheer[c] > _t:
+			up += 1
+	for c in _art.crowd.size():
+		if up >= CHEER_MAX:
+			break
+		if _cheer[c] > _t or _cheer_next[c] > _t:
+			continue
+		if _slump and str(_art.crowd[c]["band"]) == "kitchen":
+			continue
+		var at: Vector2 = _art.crowd[c]["at"]
+		for who: int in [0, leader]:
+			if who == 0 and sim.parked:
+				continue
+			if sim.pos[who].distance_squared_to(at) < CHEER_M * CHEER_M:
+				_cheer[c] = _t + CHEER_S
+				_cheer_next[c] = _t + CHEER_S + CHEER_GAP
+				up += 1
+				break
+	# A bubble over a coworker in view (a cheering one first).
+	_bubble_t -= dt
+	_crowd_t -= dt
+	if _crowd_t <= 0.0:
+		_crowd_t = CROWD_EVERY
+		var pick := -1
+		for c in _art.crowd.size():
+			var q := _px(_crowd_m(c))
+			if q.x < 40 or q.x > W - 40 or q.y < 40 or q.y > H - 30:
+				continue
+			pick = c
+			if _cheer[c] > _t:
+				break
+		if pick >= 0:
+			var w := _line("chair_crowd", "")
+			if w != "":
+				_bubble = w
+				_bubble_at = pick
+				_bubble_t = CROWD_S
+	# A rival's word: it passed you, or you passed it.
+	_pass_t -= dt
+	var me := sim.place_of(0)
+	if _was_place > 0 and me != _was_place and not sim.parked and sim.finish_t[0] < 0.0:
+		if me == 1 and _was_place > 1:
+			_snd("crowd_cheer", -10.0, 1.0)
+			_say(_w("lead"), Kit.GOLD, 1.0)
+		if _t >= _pass_next:
+			var other := me + 1 if me < _was_place else me - 1
+			for j in range(1, sim.n):
+				if sim.place_of(j) == other:
+					var w := _line("chair_pass", sim.ids[j])
+					if w != "" and _on_view(_px(sim.pos[j]), 0.0):
+						_pass_chair = j
+						_pass_text = w
+						_pass_t = PASS_S
+						_pass_next = _t + PASS_GAP
+					break
+	_was_place = me
+
+
+## A coworker's spot (m) from the bake's px.
+func _crowd_m(c: int) -> Vector2:
+	return _art.box.position + (_art.crowd[c]["px"] as Vector2) / zoom
 
 
 ## The thumbs and keys into the sim's input for chair 0.
@@ -562,14 +824,18 @@ func _drain() -> void:
 	sim.events.clear()
 
 
+## The sim's events into sounds (13.2 F: existing shots and cues only), buzzes, the big call, the
+## callout strip's words and the cost line's losses.
 func _on_event(n: String, e: Dictionary) -> void:
+	if _quiet and n != "over":
+		return
 	var me := int(e.get("chair", e.get("a", -1))) == 0 or int(e.get("b", -1)) == 0
 	match n:
 		"count":
-			_snd("thump_soft", -6.0, 0.8 + 0.1 * int(e.get("step", 1)))
+			_cue("count")
 		"go":
 			_say(_w("go"), Kit.GO, 0.8)
-			_cue("start")
+			_cue("go")
 			Access.buzz(40, 0.5)
 		"start":
 			if me:
@@ -579,6 +845,7 @@ func _on_event(n: String, e: Dictionary) -> void:
 						Access.buzz(30, 0.4)
 					"early":
 						_say(_w("too_early"), Kit.ALERT, 1.0)
+						_strip_line("chair_grid", "false_start", Kit.ALERT, 2.0)
 				_log("start %s" % str(e.get("grade", "")))
 		"kick":
 			if me:
@@ -586,25 +853,36 @@ func _on_event(n: String, e: Dictionary) -> void:
 		"rhythm":
 			if me:
 				_cue("tick")
-				_snd("thump_soft", -8.0, 1.25)
+				_snd("thump_soft", -8.0, 1.15)
 				_flash_t = 0.25
-				Access.buzz(15, 0.25)
+				Access.buzz(12, 0.3)
 		"wall":
 			if me:
+				_loss("walls")
 				_snd("pong_rim", -4.0, 0.8)
-				Access.buzz(35, 0.6)
+				Access.buzz(25, 0.6)
 				if not _hinted_slide and auto == "":
 					_hinted_slide = true
 					_say(_w("hint_slide"), Kit.LINE, 2.0)
 		"spin":
 			if me:
-				Access.buzz(60, 0.8)
+				_snd("scooter_clatter", -4.0, 1.0)
+				Access.buzz(40, 1.0)
+				_strip_line("chair_race", "spin", Kit.LINE, 2.0)
 		"pad":
 			if me:
-				_snd("thump_soft", -6.0, 1.6)
+				_snd("nitro_whoosh", -6.0, 1.0)
 		"lap":
 			if me:
 				_log("lap %d %.2f s P%d" % [int(e["lap"]), float(e["time"]), int(e["place"])])
+				if int(e["lap"]) < sim.laps:
+					_cue("checkpoint")
+				if int(e["lap"]) == 1:
+					# Lap two: Brajan's line only with Brajan just ahead of you.
+					var ahead := sim.place_of(0) - 1
+					for j in range(1, sim.n):
+						if sim.ids[j] == "brajan" and sim.place_of(j) == ahead:
+							_strip_line("chair_race", "lap2", _cols[j], 2.0)
 		"last_lap":
 			_say(_w("last_lap"), Kit.GOLD, 1.2)
 			_snd("cafe_bell")
@@ -612,6 +890,9 @@ func _on_event(n: String, e: Dictionary) -> void:
 			if me:
 				_say(_w("finish"), Kit.GOLD, 1.2)
 				_log("finish P%d %.2f s" % [int(e["place"]), float(e["time"])])
+				Access.buzz(20, 0.5)
+				if is_inside_tree():
+					get_tree().create_timer(0.15).timeout.connect(func() -> void: Access.buzz(20, 0.5))
 		"tray":
 			if me:
 				_say(_w("item_" + str(e["item"])), Kit.GOLD, 1.0)
@@ -622,49 +903,68 @@ func _on_event(n: String, e: Dictionary) -> void:
 				match str(e["item"]):
 					"espresso":
 						_snd("nitro_whoosh", -4.0, 1.3)
+						_strip_line("chair_race", "espresso", Kit.AMBER, 1.8)
 					"notes":
 						_snd("scribble", -4.0, 1.0)
 					"ooo":
 						_snd("watch_beep", 0.0, 1.0)
+						_strip_line("chair_race", "ooo", Kit.GO, 1.8)
 		"ping":
 			if me or 0 in (e.get("targets", []) as Array):
 				_cue("ping")
+				_strip_line("chair_race", "reply_all", Kit.ALERT, 1.8)
 		"hit":
 			if me:
+				_loss("inbox")
 				_say(_w("item_" + str(e["by"])), Kit.ALERT, 1.0)
-				_snd("stamp", -2.0, 1.0)
+				if str(e["by"]) == "notes":
+					_snd("pong_bounce", -4.0, 0.7)
+					_strip_line("chair_race", "notes", Kit.FRIES, 1.8)
+				else:
+					_snd("stamp", -2.0, 1.0)
 				Access.buzz(25, 0.6)
 		"shielded":
 			if me:
 				_say(_w("shielded"), Kit.GO, 0.8)
 		"soft":
 			if me:
-				_say(_w("hz_soft"), Kit.CHALK_D, 1.0)
+				_loss("office")
 				_snd("pong_bounce", -4.0, 0.7)
+				_strip_line("chair_race", "wet_floor" if str(e.get("id", "")) == "wet_floor" else "soft", Kit.LINE, 1.8)
 		"cake":
 			if me or _on_view(_px(sim.pos[int(e["chair"])]), 0.0):
-				_say(_w("hz_cake"), CAKE, 1.2)
+				_say(_w("hz_cake"), Kit.SAUCE_P, 1.2)
+				_strip_line("chair_race", "cake", Kit.SAUCE_P, 2.2)
 				_snd("thump_hard", -6.0, 1.0)
+				_snd("crowd_eee", -8.0, 1.0)
+			_slump = true
 			if me:
+				_loss("office")
 				Access.buzz(40, 1.0)
 		"lobby_tell":
-			_snd("lift_ding" if str(e["kind"]) == "lift" else "scribble", 0.0 if str(e["kind"]) == "lift" else -6.0, 1.0)
+			_snd("lift_ding" if str(e["kind"]) == "lift" else "scribble", 0.0 if str(e["kind"]) == "lift" else -6.0, 1.0 if str(e["kind"]) == "lift" else 0.8)
 		"lobby_on":
 			if str(e["kind"]) == "lift":
 				_snd("door_swish", -6.0, 1.0)
 		"paper":
 			if me:
-				_say(_w("hz_paper"), Kit.LINE, 1.0)
+				_loss("office")
+				_strip_line("chair_race", "paper", Kit.LINE, 1.8)
 		"lift":
 			if me:
-				_say(_w("hz_lift"), Kit.ALERT, 1.0)
+				_loss("office")
+				_strip_line("chair_race", "lift", Kit.ALERT, 1.8)
 				Access.buzz(25, 0.6)
 		"fog":
 			_say(_w("hz_fog"), Kit.CHALK_D, 1.5)
+			_strip_line("chair_race", "lap3", Kit.GLASS_C, 2.4)
 		"over":
 			_done_t = 0.0
 			var r := _result_now(-1.0)
-			_cue("win" if int(r["place"]) == 1 else "fail")
+			var won := int(r["place"]) == 1 and bool(r["finished"])
+			_cue("win" if won else "fail")
+			if won:
+				_snd("crowd_cheer", -6.0, 1.0)
 			_log("over: P%d of %d, %s" % [int(r["place"]), sim.n, "%.2f s" % float(r["time"]) if bool(r["finished"]) else "no finish"])
 			finished.emit(r)
 
@@ -675,10 +975,32 @@ func _say(text: String, c: Color, life: float) -> void:
 	_call_t = life
 
 
+## A line of dialogue.json `group` (tag `tag`) in the player's language ("" with no talk or no line).
+func _line(group: String, tag: String) -> String:
+	if talk == null or not talk.has_method("line"):
+		return ""
+	var l: Array = talk.call("line", group, tag, tag != "")
+	if l.size() < 2:
+		return ""
+	return Lang.pick(str(l[0]), str(l[1]))
+
+
+## A line into the callout strip (bottom centre, two rows of STRIP_ROW at most).
+func _strip_line(group: String, tag: String, c: Color, life: float) -> void:
+	var w := _line(group, tag)
+	if w == "":
+		return
+	_strip = w
+	_strip_c = c
+	_strip_t = life
+
+
 func _result_now(again_after: float) -> Dictionary:
 	if sim == null:
 		return _result
 	_result = sim.result()
+	# The measured gap (critique-2 item 14) over the sim's instant one.
+	_result["gap"] = card_gap(sim)
 	_result["again_after"] = again_after
 	_result["steer"] = steer_mode
 	return _result
@@ -689,7 +1011,8 @@ func _log_race(how: String) -> void:
 	if not log_on or _result.is_empty():
 		return
 	var again := "%.1f" % _done_t if how == "again" else "-"
-	print("chairs: race track=%s feel=%s steer=%s league=%s seed=%d place=%d time=%s best=%s walls=%d spins=%d kicks=%d in_rhythm=%d tow_s=%.1f items=%d/%d hazards=%d start=%s again_after=%s" % [
+	var cost := cost_of()
+	print("chairs: race track=%s feel=%s steer=%s league=%s seed=%d place=%d time=%s best=%s walls=%d spins=%d kicks=%d in_rhythm=%d tow_s=%.1f items=%d/%d hazards=%d start=%s gap=%s cost=%s:%.2f again_after=%s" % [
 			track, feel, steer_mode, str(_result.get("league", league)), int(_result.get("seed", 0)), int(_result.get("place", 0)),
 			"%.2f" % float(_result["time"]) if bool(_result.get("finished", false)) else "-",
 			"%.2f" % float(_result["best_lap"]) if float(_result.get("best_lap", INF)) < INF else "-",
@@ -697,7 +1020,9 @@ func _log_race(how: String) -> void:
 			int(_result.get("kicks", 0)), int(_result.get("in_rhythm", 0)), float(_result.get("tow_s", 0.0)),
 			int((_result.get("items_used", PackedInt32Array([0])) as PackedInt32Array)[0]),
 			int((_result.get("item_hits", PackedInt32Array([0])) as PackedInt32Array)[0]),
-			int((_result.get("hz_hits", PackedInt32Array([0])) as PackedInt32Array)[0]), str(_result.get("start", "")), again])
+			int((_result.get("hz_hits", PackedInt32Array([0])) as PackedInt32Array)[0]), str(_result.get("start", "")),
+			"%.2f%s" % [float((_result.get("gap", [0.0]) as Array)[0]), "" if bool((_result.get("gap", [0, 0, true]) as Array)[2]) else "+"],
+			str(cost[0]), float(cost[1]), again])
 
 
 func _again() -> void:
@@ -744,13 +1069,15 @@ func _input(event: InputEvent) -> void:
 				_key_r = k.pressed
 			KEY_SPACE:
 				_key_kick = k.pressed
+				if k.pressed:
+					_tap_t = 0.0
 			KEY_E:
 				_key_item = k.pressed
 			KEY_ESCAPE:
 				if k.pressed:
 					leave()
 			KEY_ENTER:
-				if k.pressed and sim.phase == Sim.DONE and _done_t >= RESULT_AFTER:
+				if k.pressed and sim.phase == Sim.DONE and _armed:
 					_again()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton or event is InputEventMouseMotion:
@@ -764,13 +1091,17 @@ func _press(index: int, p: Vector2) -> void:
 		leave()
 		return
 	if sim.phase == Sim.DONE:
-		if _done_t >= RESULT_AFTER:
+		# Critique-2 item 13: the card's buttons wait until AGAIN is armed (every finger up, ARM_S s);
+		# a finger that lands before that holds the arming until it lifts.
+		if _armed:
 			var c := _to_canvas(p)
 			if _again_rect.has_point(c):
 				_again()
 			elif _back_rect.has_point(c):
 				_log_race("back")
 				_close()
+		else:
+			_fingers[index] = "card"
 		return
 	# The item disc, carved out of KICK: only with an item held (else the press is a kick).
 	if (z["item"] as Rect2).has_point(p) and _item_finger < 0 and sim.items_on and sim.item[0] != "":
@@ -785,6 +1116,7 @@ func _press(index: int, p: Vector2) -> void:
 	elif (z["kick"] as Rect2).has_point(p) and _kick_finger < 0:
 		_fingers[index] = "kick"
 		_kick_finger = index
+		_tap_t = 0.0
 
 
 func _release(index: int) -> void:
@@ -808,6 +1140,19 @@ func _draw_pad() -> void:
 	var r := 7.0 * pt
 	_pad.draw_line(qc - Vector2(r, r), qc + Vector2(r, r), Color(1, 1, 1, 0.95), 2.5 * pt)
 	_pad.draw_line(qc + Vector2(-r, r), qc + Vector2(r, -r), Color(1, 1, 1, 0.95), 2.5 * pt)
+	# Critique-2 item 13: AGAIN fills while it arms (the card itself holds still).
+	if frozen and not _armed and _again_rect.size != Vector2.ZERO:
+		var a := _to_screen(_again_rect.position)
+		var b := _to_screen(_again_rect.end)
+		var f := clampf(_card_t / ARM_S, 0.0, 1.0)
+		_pad.draw_rect(Rect2(a, Vector2((b.x - a.x) * f, b.y - a.y)), Color(Kit.GOLD, 0.45))
+
+
+## Canvas px `c` as screen px (KEEP_ASPECT_COVERED, to_canvas's inverse).
+func _to_screen(c: Vector2) -> Vector2:
+	var s := _screen()
+	var k := maxf(s.y / float(H), s.x / float(W))
+	return c * k + (s - Vector2(W, H) * k) * 0.5
 
 
 # --- drawing --------------------------------------------------------------------------------------
@@ -824,7 +1169,16 @@ func count_rects() -> int:
 
 
 func _px(p: Vector2) -> Vector2:
-	return (p - cam_at) * zoom + Vector2(W, H) * 0.5
+	return (p - _vc) * _vz + Vector2(W, H) * 0.5
+
+
+## The movers' scale (1 at the race zoom; smaller in the opening's whole-floor shot).
+func _k() -> float:
+	return _vz / zoom
+
+
+func _atlas_tex() -> Texture2D:
+	return _bake_vp.get_texture() if _bake_vp != null else null
 
 
 func _draw_scene() -> void:
@@ -834,8 +1188,10 @@ func _draw_scene() -> void:
 	if sim == null:
 		return
 	if p.ci != null and _bake_vp != null:
-		p.ci.draw_texture(_bake_vp.get_texture(), _px(_bake_origin).round())
+		var at := _px(_art.box.position).round()
+		p.ci.draw_texture_rect_region(_atlas_tex(), Rect2(at, Vector2(_art.floor_px) * _k()), Rect2(Vector2.ZERO, Vector2(_art.floor_px)))
 	_draw_floor_things()
+	_draw_crowd()
 	_draw_chairs()
 	_draw_chair_marks()
 	if sim.phase == Sim.DONE and _done_t >= RESULT_AFTER:
@@ -846,72 +1202,146 @@ func _draw_scene() -> void:
 
 func _draw_chairs() -> void:
 	var p := _pen
-	var size := maxf(6.0, sim.radius * 2.0 * zoom)
-	var half := size * 0.5
+	var k := _k()
+	var tex := _atlas_tex()
+	# The rhythm ring round your chair while you tap (critique-2 item 12 (d)): it closes as the leg comes
+	# back and turns gold in the window.
+	if sim.feel == "kick" and sim.phase == Sim.RACE and _tap_t < TAP_SHOW and sim.finish_t[0] < 0.0 and not sim.parked:
+		var c0 := _px(sim.pos[0])
+		var st := sim.stride_t[0]
+		var f := clampf(st / sim.stride, 0.0, 1.0)
+		var now := absf(st - sim.stride) <= sim.rhythm_window
+		if st <= sim.stride + sim.rhythm_window:
+			var rr := lerpf(15.0, 8.0, f) * k
+			var col := Kit.GOLD if now else Color(Kit.CHALK_D, 0.7)
+			for j in 8:
+				var a := TAU * j / 8.0
+				p.rect(c0.x + cos(a) * rr - 1, c0.y + sin(a) * rr * 0.55 - 1, 2, 2, col)
 	# Rivals first, the player's chair on top.
-	for k in sim.n:
-		var i := (k + 1) % sim.n
-		var c := _px(sim.pos[i])
-		if c.x < -size or c.x > W + size or c.y < -size or c.y > H + size:
+	for kk in sim.n:
+		var i := (kk + 1) % sim.n
+		if i == 0 and sim.parked:
 			continue
-		var nose := Vector2.from_angle(sim.head[i]) * half * 0.9
-		if i == 0:
-			p.rect(c.x - half - 1, c.y - half - 1, size + 2, size + 2, Kit.LINE)
-		p.rect(c.x - half, c.y - half, size, size, _cols[i])
-		p.rect(c.x + nose.x - 1.5, c.y + nose.y - 1.5, 3, 3, Kit.INK)
+		var c := _px(sim.pos[i])
+		if not _on_view(c, Art.RH * k):
+			continue
+		var v := sim.vel[i]
+		var nose := Vector2.from_angle(sim.head[i])
+		var h := Art.heading_of(sim.head[i])
+		if sim.spin_t[i] > 0.0:
+			h = posmod(h + int(_t * 16.0), Art.HEADINGS)
+		var kick := 1 if sim.phase == Sim.RACE and sim.stride_t[i] < 0.14 and sim.spd[i] > 0.5 else 0
+		var sp := v.length()
+		if sp > 0.5:
+			var back := -v / sp
+			# A gold streak on a boost; castor spray over 20° of slip.
+			if sim.boost_v[i] > 0.3:
+				for j in 3:
+					var q := c + back * (6.0 + j * 4.0) * k
+					p.rect(q.x - 1, q.y - 1 + j % 2, 3 - j * 0.5, 2, Kit.GOLD if j < 2 else Kit.AMBER)
+			elif sp > 2.0 and absf(v.angle_to(nose)) > deg_to_rad(20.0):
+				var side := back.orthogonal()
+				for j in 2:
+					var q := c + back * 6.0 * k + side * (j * 2 - 1) * 4.0 * k
+					p.rect(q.x, q.y + 2, 2, 1, Kit.LINE)
+		p.sprite(tex, _art.rider(i, h, kick), c.x - Art.RW * 0.5 * k, c.y - (Art.RH - 4) * k, k)
+		if _overview and sim.phase == Sim.GRID and k < 0.7:
+			continue
+		var top := c.y - (Art.RH - 2) * k
 		if i == 0:
 			# The chevron over the player's chair.
-			p.rect(c.x - 1, c.y - half - 6, 2, 2, Kit.LINE)
-			p.rect(c.x - 3, c.y - half - 8, 2, 2, Kit.LINE)
-			p.rect(c.x + 1, c.y - half - 8, 2, 2, Kit.LINE)
+			p.rect(c.x - 1, top - 4, 2, 2, Kit.LINE)
+			p.rect(c.x - 3, top - 6, 2, 2, Kit.LINE)
+			p.rect(c.x + 1, top - 6, 2, 2, Kit.LINE)
 		elif _t > HINT_S or sim.phase == Sim.DONE:
-			p.stamp(_tags[i], c.x, c.y - half - 9, _cols[i], 1, true)
+			p.stamp(_tags[i], c.x, top - 9, _cols[i], 1, true)
+		if i == _pass_chair and _pass_t > 0.0:
+			var tw := Kit.text_w(_pass_text) + 6.0
+			var bx := clampf(c.x - tw * 0.5, 2.0, W - tw - 2.0)
+			p.rect(bx, top - 22, tw, 11, Color(Kit.INK, 0.9))
+			p.rect(bx, top - 22, tw, 1, _cols[i])
+			p.stamp(_pass_text, bx + 3, top - 22, Kit.LINE)
 
 
-## PR 2b: what lies on the floor, under the chairs: lap 3's fog first (under the trays and notes too,
-## critique-2 item 8), the trays, the patches, the soft props, the cake, the paper and the person.
+## The coworkers' arms (CHEER_S s up as a chair passes) and the kitchen's heads after the cake, stamped
+## over the seated ones of the bake; the crowd's bubble.
+func _draw_crowd() -> void:
+	if _art.crowd.is_empty() or _cheer.size() != _art.crowd.size():
+		return
+	var p := _pen
+	var k := _k()
+	var tex := _atlas_tex()
+	for c in _art.crowd.size():
+		var cheer := _cheer[c] > _t
+		var down := _slump and str(_art.crowd[c]["band"]) == "kitchen"
+		if not cheer and not down:
+			continue
+		var q := _px(_crowd_m(c))
+		if not _on_view(q, 20.0):
+			continue
+		# A small hop while cheering.
+		var hop := 1.0 if cheer and int(_t * 6.0) % 2 == 0 else 0.0
+		p.sprite(tex, _art.fan(int(_art.crowd[c]["look"]), down and not cheer), q.x - Art.CW * 0.5 * k, q.y - (Art.CH - 1 + hop) * k, k)
+	if _bubble_t > 0.0 and _bubble_at >= 0 and _bubble_at < _art.crowd.size():
+		var q := _px(_crowd_m(_bubble_at))
+		var tw := Kit.text_w(_bubble) + 8.0
+		var bx := clampf(q.x - tw * 0.5, 4.0, W - tw - 4.0)
+		var by := clampf(q.y - 34.0 * k, 36.0, H - 40.0)
+		p.card(bx, by, tw, 12, Color(Kit.PEARL, 0.95), Kit.INK)
+		p.rect(q.x - 1, by + 12, 3, 2, Color(Kit.PEARL, 0.95))
+		p.stamp(_bubble, bx + 4, by + 1, Kit.INK)
+
+
+## PR 2b's things on the floor, drawn as sprites in 2c: lap 3's fog first (under the trays and notes too,
+## critique-2 item 8), the pads' blink, the trays, the patches, the soft props, the cake, the paper and
+## the person.
 func _draw_floor_things() -> void:
 	var p := _pen
-	var z := zoom
+	var z := _vz
+	var k := _k()
+	var tex := _atlas_tex()
 	if sim.hazards_on and sim.fog:
 		var fr: Array = (sim._hz.get("fog", {}) as Dictionary).get("rect", [])
 		if fr.size() == 4:
 			var a := _px(Vector2(float(fr[0]), float(fr[1])))
 			var b := _px(Vector2(float(fr[2]), float(fr[3])))
 			p.rect(a.x, a.y, b.x - a.x, b.y - a.y, Color(FOG, minf(0.35, float((sim._hz["fog"] as Dictionary).get("alpha", 0.3)))))
+	# The chevron pads blink at 4 Hz.
+	if int(_t * 8.0) % 2 == 0:
+		for pd: Array in sim.pads:
+			var kk := posmod(roundi((float(pd[0]) + float(pd[1])) * 0.5 / sim.ds), sim.count)
+			var tg := Vector2(sim.nx[kk].y, -sim.nx[kk].x)
+			var half := tg * (float(pd[1]) - float(pd[0])) * 0.5 + sim.nx[kk] * float(pd[3])
+			var mid := _px(sim.cx[kk] + sim.nx[kk] * float(pd[2]))
+			var e := Vector2(absf(half.x), absf(half.y)) * z
+			p.rect(mid.x - e.x, mid.y - e.y, e.x * 2.0, e.y * 2.0, Color(Kit.AMBER_L, 0.3))
 	if sim.items_on:
-		var k := posmod(roundi(sim.tray_s / sim.ds), sim.count)
+		var kt := posmod(roundi(sim.tray_s / sim.ds), sim.count)
 		for t: Array in sim.trays:
-			var c := _px(sim.cx[k] + sim.nx[k] * float(t[0]))
+			var c := _px(sim.cx[kt] + sim.nx[kt] * float(t[0]))
 			var ready := float(t[1]) <= sim.race_t
-			p.rect(c.x - 0.25 * z, c.y - 0.25 * z, 0.5 * z, 0.5 * z, Kit.LINE if ready else Kit.SLATE_L)
-			if ready:
-				p.rect(c.x - 0.15 * z, c.y - 0.1 * z, 0.3 * z, 0.08 * z, Kit.CHALK_D)
-		var pr := float((sim._it.get("notes", {}) as Dictionary).get("patch_r", 0.6))
+			var r := _art.src("tray" if ready else "tray_empty")
+			p.sprite(tex, r, c.x - r.size.x * 0.5 * k, c.y - r.size.y * 0.5 * k, k)
+		var nr := _art.src("notes")
 		for q: Dictionary in sim.patches:
 			var c := _px(q["pos"])
-			if _on_view(c, pr * z):
-				p.rect(c.x - pr * z * 0.8, c.y - pr * z * 0.8, pr * z * 1.6, pr * z * 1.6, NOTE)
+			if _on_view(c, nr.size.x):
+				p.sprite(tex, nr, c.x - nr.size.x * 0.5 * k, c.y - nr.size.y * 0.5 * k, k)
 	if not sim.hazards_on:
 		return
 	for q: Dictionary in sim.soft:
 		var c := _px(q["pos"])
-		var r := float(q["r"]) * z
-		if not _on_view(c, r):
+		if not _on_view(c, 20.0):
 			continue
-		var col := NOTE if str(q["id"]) == "wet_floor" else FICUS
-		if bool(q["down"]):
-			p.rect(c.x - r, c.y - r * 0.3, r * 2.0, r * 0.6, col.darkened(0.4))
-		else:
-			p.rect(c.x - r, c.y - r, r * 2.0, r * 2.0, col)
-			p.rect(c.x - r * 0.3, c.y - r * 1.6, r * 0.6, r * 0.6, col.lightened(0.3))
-	if sim._cake_at >= 0:
+		var nm := ("wet" if str(q["id"]) == "wet_floor" else "ficus") + ("_down" if bool(q["down"]) else "")
+		var r := _art.src(nm)
+		p.sprite(tex, r, c.x - r.size.x * 0.5 * k, c.y - (r.size.y - 3.0) * k, k)
+	if sim._cake_at >= 0 and sim.cake_left > 0:
 		var bb: Dictionary = sim.bends[int((sim._hz.get("cake", {}) as Dictionary).get("bend", 0))]
-		var k := sim._cake_at
-		var c := _px(sim.cx[k] + sim.nx[k] * float(bb["sign"]) * (sim.hwx[k] + 0.35))
-		for t in sim.cake_left:
-			var w := (0.9 - 0.2 * t) * z
-			p.rect(c.x - w * 0.5, c.y - (t + 1) * 0.22 * z, w, 0.22 * z, CAKE if t % 2 == 0 else Kit.LINE)
+		var kc := sim._cake_at
+		var c := _px(sim.cx[kc] + sim.nx[kc] * float(bb["sign"]) * (sim.hwx[kc] + 0.35))
+		var r := _art.src("cake%d" % clampi(sim.cake_left, 1, 3))
+		p.sprite(tex, r, c.x - r.size.x * 0.5 * k, c.y - (r.size.y - 2.0) * k, k)
 	if sim.lobby_now.is_empty():
 		return
 	var lb: Dictionary = sim._hz.get("lobby", {})
@@ -921,30 +1351,31 @@ func _draw_floor_things() -> void:
 		var s1 := float(lb.get("s1", 0.0))
 		var pp: Dictionary = sim._hz.get("paper", {})
 		var lat1 := float(pp.get("lat1", 0.0))
+		var sr := _art.src("sheet")
 		for j in 6:
 			var f := (j + 0.5) / 6.0
-			var k := posmod(roundi(lerpf(s0, s1, f) / sim.ds), sim.count)
-			var hw := sim.hwx[k]
+			var kp := posmod(roundi(lerpf(s0, s1, f) / sim.ds), sim.count)
+			var hw := sim.hwx[kp]
 			var latj := lerpf(-hw + 0.3, lat1 - 0.2, fposmod(f * 3.7, 1.0))
-			var c := _px(sim.cx[k] + sim.nx[k] * latj)
+			var c := _px(sim.cx[kp] + sim.nx[kp] * latj)
 			if not on:
 				# The tell: the sheets in the air, coming down from the printer on the inner side.
 				var left := (float(sim.lobby_now["on"]) - sim.race_t) / maxf(float(pp.get("tell", 1.5)), 0.1)
-				c = c.lerp(_px(sim.cx[k] + sim.nx[k] * (hw + 1.0)), clampf(left, 0.0, 1.0))
-			p.rect(c.x - 0.2 * z, c.y - 0.14 * z, 0.4 * z, 0.28 * z, Kit.LINE)
+				c = c.lerp(_px(sim.cx[kp] + sim.nx[kp] * (hw + 1.0)), clampf(left, 0.0, 1.0))
+				c.y -= sin(clampf(left, 0.0, 1.0) * PI) * 10.0 * k
+			p.sprite(tex, sr, c.x - 3 * k, c.y - 3 * k, k, Color.WHITE, j % 2 == 1)
 	else:
 		var c := _px(sim.lift_at())
+		var ar := _art.src("arrow")
 		if on:
-			p.rect(c.x - 0.25 * z, c.y - 0.25 * z, 0.5 * z, 0.5 * z, Kit.COBALT_L)
-			p.rect(c.x - 0.15 * z, c.y - 0.45 * z, 0.3 * z, 0.25 * z, Kit.PEARL)
+			var r := _art.src("person")
+			p.sprite(tex, r, c.x - r.size.x * 0.5 * k, c.y - (r.size.y - 3.0) * k, k)
 		elif not _on_view(c, 0.0):
 			# The tell off screen: a gold arrow at the view's edge, towards the lift.
-			var e := Vector2(clampf(c.x, 6.0, W - 6.0), clampf(c.y, 6.0, H - 6.0))
-			var d := (c - e).normalized()
-			p.rect(e.x - 2, e.y - 2, 4, 4, Kit.GOLD)
-			p.rect(e.x + d.x * 3 - 1, e.y + d.y * 3 - 1, 2, 2, Kit.GOLD)
+			var e := Vector2(clampf(c.x, 8.0, W - 8.0), clampf(c.y, 8.0, H - 8.0))
+			p.sprite(tex, ar, e.x - 4, e.y - 4)
 		else:
-			p.rect(c.x - 0.2 * z, c.y - 0.2 * z, 0.4 * z, 0.4 * z, Kit.GOLD)
+			p.sprite(tex, ar, c.x - 4, c.y - 14 - (2.0 if int(_t * 6.0) % 2 == 0 else 0.0))
 
 
 func _on_view(c: Vector2, r: float) -> bool:
@@ -957,24 +1388,26 @@ func _draw_chair_marks() -> void:
 	if not sim.items_on and not sim.hazards_on:
 		return
 	var p := _pen
-	var size := maxf(6.0, sim.radius * 2.0 * zoom)
-	var half := size * 0.5
+	var k := _k()
+	var tex := _atlas_tex()
+	var env := _art.src("env")
 	for i in sim.n:
 		if i == 0 and sim.parked:
 			continue
 		var c := _px(sim.pos[i])
-		if not _on_view(c, size):
+		if not _on_view(c, 20.0):
 			continue
+		var top := c.y - (Art.RH - 2) * k
 		if sim.ping_t[i] > 0.0:
-			p.rect(c.x - 4, c.y - half - 16, 8, 5, Kit.LINE)
-			p.rect(c.x - 3, c.y - half - 15, 6, 1, Kit.INK)
+			p.sprite(tex, env, c.x - 5, top - 20 - (1.0 if int(_t * 8.0) % 2 == 0 else 0.0))
 		if sim.shield_t[i] > 0.0:
-			p.frame(c.x - half - 3, c.y - half - 3, size + 6, size + 6, Kit.GO)
+			p.frame(c.x - 10 * k, top - 2, 20 * k, (Art.RH + 2) * k, Kit.GO)
 		if sim.slow_t[i] > 0.0 or sim.grip_t[i] > 0.0:
-			p.rect(c.x + half, c.y - half - 2, 3, 3, Kit.ALERT)
+			p.rect(c.x + 7 * k, top + 2, 3, 3, Kit.ALERT)
 
 
-## PR 2b: the item disc on the KICK thumb's arc (critique-2 item 9): the held item's name in it.
+## PR 2b: the item disc on the KICK thumb's arc (critique-2 item 9): the held item's icon in it, its name
+## over it.
 func _draw_item_disc() -> void:
 	if not sim.items_on:
 		return
@@ -983,12 +1416,15 @@ func _draw_item_disc() -> void:
 	var a := _to_canvas(r.position)
 	var b := _to_canvas(r.end)
 	var it := sim.item[0]
-	p.card(a.x, a.y, b.x - a.x, b.y - a.y, Color(Kit.INK, 0.7), Kit.GOLD if it != "" else Kit.SLATE_L)
+	if it == "":
+		# Empty: only a faint outline (a press here kicks).
+		p.frame(a.x, a.y, b.x - a.x, b.y - a.y, Color(Kit.CHALK_D, 0.35))
+		return
+	p.card(a.x, a.y, b.x - a.x, b.y - a.y, Color(Kit.INK, 0.75), Kit.GOLD)
 	if it != "":
-		# The item's mark in the disc, its name over it (the name is wider than the disc).
 		var c := (a + b) * 0.5
-		var w := (b.x - a.x) * 0.4
-		p.rect(c.x - w * 0.5, c.y - w * 0.5, w, w, ITEM_COL.get(it, Kit.LINE))
+		var ic := _art.src("i_" + it)
+		p.sprite(_atlas_tex(), ic, c.x - ic.size.x, c.y - ic.size.y, 2.0)
 		p.stamp(_w("item_" + it), c.x, a.y - 9.0, Kit.GOLD, 1, true)
 
 
@@ -996,34 +1432,71 @@ func _draw_hud() -> void:
 	var p := _pen
 	var safe := _safe_canvas()
 	var x := safe.x + 4.0
-	p.stamp(_w("place") % sim.place_of(0), x, 2, Kit.LINE, 2)
+	p.rect(x - 3, 1, 62, 32, Color(Kit.INK, 0.75))
+	p.stamp(_w("place") % sim.place_of(0), x, 2, Kit.GOLD if sim.place_of(0) == 1 else Kit.LINE, 2)
 	var lap_words := _w("lap") % [sim.lap_of(0), sim.laps]
 	p.stamp(lap_words, x, 21, Kit.CHALK_D, 1)
 	var clock := maxf(0.0, sim.race_t)
-	p.stamp("%d:%04.1f" % [int(clock) / 60, fmod(clock, 60.0)], W * 0.5, 4, Kit.LINE, 1, true)
+	var cw := 34.0
+	p.rect(W * 0.5 - cw * 0.5, 2, cw, 11, Color(Kit.INK, 0.75))
+	p.stamp("%d:%04.1f" % [int(clock) / 60, fmod(clock, 60.0)], W * 0.5, 3, Kit.LINE, 1, true)
 	if sim.feel == "roll":
 		var bx := x
 		p.stamp(_w("coffee"), bx, 31, Kit.CHALK_D, 1)
 		var bw := 40.0
 		p.rect(bx, 41, bw, 3, Kit.SLATE_D)
 		p.rect(bx, 41, bw * sim.coffee[0], 3, Kit.ALERT if sim.dry[0] else Kit.AMBER)
+	# The evacuation-plan minimap left of the ✕: six dots, yours on top.
+	var qc := _to_canvas(_quit_c())
+	var mr := _art.src("minimap")
+	if mr.size != Vector2.ZERO:
+		var mx := qc.x - 14.0 - mr.size.x
+		var my := 3.0
+		p.sprite(_atlas_tex(), mr, mx, my)
+		for kk in sim.n:
+			var i := (kk + 1) % sim.n
+			if i == 0 and sim.parked:
+				continue
+			var d := _art.mini_at(sim.pos[i])
+			p.rect(mx + d.x - 1, my + d.y - 1, 3 if i == 0 else 2, 3 if i == 0 else 2, _cols[i])
 	if sim.phase == Sim.GRID:
 		var lit := sim.leds()
-		for k in 3:
-			p.rect(W * 0.5 - 16 + k * 12, 16, 8, 5, Kit.ALERT if k < lit else Kit.SLATE_L)
+		p.rect(W * 0.5 - 20, 14, 40, 9, Color(Kit.INK, 0.8))
+		for kk in 3:
+			p.rect(W * 0.5 - 16 + kk * 12, 16, 8, 5, Kit.ALERT if kk < lit else Kit.SLATE_L)
 		# The league on the grid (the DEV page's ladder, PR 2a).
 		p.stamp(_w("league_" + sim.league), W * 0.5, 24, Kit.CHALK_D, 1, true)
 	_draw_item_disc()
 	if _flash_t > 0.0:
 		p.stamp(_w("in_time"), W - safe.y - 4, H - 46, Kit.GOLD, 1, true)
 	if _call_t > 0.0 and _call != "":
-		p.stamp(_call, W * 0.5, 30, _call_c, 2, true)
+		var cw2 := Kit.text_w(_call, 2) + 10.0
+		p.rect(W * 0.5 - cw2 * 0.5, 34, cw2, 20, Color(Kit.INK, 0.7))
+		p.stamp(_call, W * 0.5, 34, _call_c, 2, true)
+	_draw_strip()
 	if _t < HINT_S and auto == "":
 		var z := zones(_screen(), pt)
 		var sc := _to_canvas((z["steer"] as Rect2).get_center())
 		var kc := _to_canvas((z["kick"] as Rect2).get_center())
 		p.stamp(_w("hint_steer"), sc.x, H - 40, Kit.CHALK_D, 1, true)
 		p.stamp(_w("hint_kick" if sim.feel == "kick" else "hint_coffee"), minf(kc.x, W - 70), H - 40, Kit.CHALK_D, 1, true)
+
+
+## The callout strip: bottom centre between the thumbs, two rows at most on a dark band.
+func _draw_strip() -> void:
+	if _strip_t <= 0.0 or _strip == "":
+		return
+	var p := _pen
+	var rows := _strip.split("\n")
+	var w := 0.0
+	for r in rows:
+		w = maxf(w, Kit.text_w(r))
+	var h := rows.size() * 10.0 + 3.0
+	var y := H - 8.0 - h
+	p.rect(W * 0.5 - w * 0.5 - 5, y, w + 10, h, Color(Kit.INK, 0.8))
+	p.rect(W * 0.5 - w * 0.5 - 5, y, w + 10, 1, _strip_c)
+	for i in rows.size():
+		p.stamp(rows[i], W * 0.5, y + 1 + i * 10, Kit.LINE if i > 0 else _strip_c, 1, true)
 
 
 ## The safe area's left and right insets on the canvas.
@@ -1035,48 +1508,115 @@ func _safe_canvas() -> Vector2:
 	return Vector2(maxf(0.0, a.x), maxf(0.0, W - b.x))
 
 
-## The card at the finish: the gap first, the laps (the best gold), AGAIN under the right thumb, BACK.
+## The cost line (critique-2 item 14), what cost most in seconds: [kind, seconds, count or %]. Kinds:
+## "walls" and "inbox" measured from the speed lost; "start" by the grade and "rhythm" by the share of
+## kicks out of time, both from B2's seconds in chair_race.json `card`; "clean" when none reaches
+## `card.clean` s.
+func cost_of() -> Array:
+	if sim == null:
+		return ["clean", 0.0, 0]
+	var c: Dictionary = Sim.table().get("card", {})
+	var st: Dictionary = c.get("start", {})
+	var rows: Array = [["walls", float(_lost["walls"]), _walls_n], ["inbox", float(_lost["inbox"]), _hits_n]]
+	rows.append(["start", float(st.get(sim.start_grade[0], 0.0)), 0])
+	if sim.feel == "kick" and sim.kicks[0] >= 10:
+		var off := 1.0 - float(sim.in_rhythm[0]) / float(sim.kicks[0])
+		var laps := float(sim.lap_times.size())
+		rows.append(["rhythm", laps * float(c.get("rhythm_lap", 0.97)) * off / maxf(float(c.get("rhythm_off", 0.4)), 0.05), roundi(off * 100.0)])
+	var best: Array = ["clean", 0.0, 0]
+	for r: Array in rows:
+		if float(r[1]) > float(best[1]):
+			best = r
+	if float(best[1]) < float(c.get("clean", 0.15)):
+		return ["clean", float(best[1]), 0]
+	return best
+
+
+## Seconds as the language writes them (a comma in Polish).
+static func secs(t: float) -> String:
+	var s := "%.1f" % t
+	return s.replace(".", ",") if not Lang.is_en() else s
+
+
+## The card at your finish (13.2 G, critique-2 items 13 and 14): your place, the measured gap, what cost
+## most in seconds, the laps (the best gold), the result line, AGAIN under the right thumb (armed once
+## every finger is up and ARM_S s have passed), BACK.
 func _draw_card() -> void:
 	var p := _pen
 	var r := _result
-	var cw := 240.0
-	var ch := 98.0
+	var cw := 270.0
+	var ch := 112.0
 	var x0 := (W - cw) * 0.5
-	var y0 := 34.0
-	p.card(x0, y0, cw, ch, Color(Kit.INK, 0.94), Kit.CHALK_D)
+	var y0 := 22.0
+	var place := int(r.get("place", 0))
+	var done := bool(r.get("finished", false))
+	p.card(x0, y0, cw, ch, Color(Kit.INK, 0.94), Kit.GOLD if place == 1 and done else Kit.CHALK_D)
+	p.rect(x0 + 1, y0 + 1, cw - 2, 22, Color(Kit.SLATE_D, 0.9))
 	var head := _w("no_finish")
-	if bool(r.get("finished", false)):
-		var g: Array = r.get("gap", [0.0, -1])
+	if done:
+		p.text(_w("place_big") % place, x0 + 8, y0 + 3, Kit.GOLD if place == 1 else Kit.LINE, 2)
+		var g: Array = r.get("gap", [0.0, -1, true])
 		var who := ""
 		if int(g[1]) > 0:
 			var b := Sim.bot(sim.ids[int(g[1])])
 			var nm: Array = b.get("short", b.get("name", ["", ""]))
 			who = Lang.pick(str(nm[0]), str(nm[1])) if nm.size() == 2 else ""
-		var secs := "%.1f" % float(g[0])
-		if int(r["place"]) == 1:
-			head = _w("gap_ahead") % [secs, who]
-		else:
-			head = _w("gap_behind") % [int(r["place"]), secs, who]
-	p.text(head, W * 0.5, y0 + 6, Kit.GOLD if int(r.get("place", 0)) == 1 else Kit.LINE, 1, true)
+		var t := secs(float(g[0])) + ("" if bool(g[2]) else "+")
+		head = _w("gap_ahead") % [t, who] if place == 1 else _w("gap_behind") % [t, who]
+		if int(g[1]) > 0:
+			p.text(head, x0 + cw - 8 - Kit.text_w(head), y0 + 8, Kit.GOLD if place == 1 else Kit.LINE)
+	else:
+		p.text(head, x0 + 8, y0 + 3, Kit.ALERT, 2)
+	# What cost most, in seconds.
+	var y := y0 + 28.0
+	var cost := cost_of()
+	p.text(_w("cost_head"), x0 + 8, y, Kit.CHALK_D)
+	var cl := _w("cost_clean")
+	var cc := Kit.GO
+	match str(cost[0]):
+		"walls":
+			cl = _w("cost_walls") % [int(cost[2]), secs(float(cost[1]))]
+			cc = Kit.ALERT
+		"inbox":
+			cl = _w("cost_inbox") % [int(cost[2]), secs(float(cost[1]))]
+			cc = Kit.ALERT
+		"start":
+			cl = _w("cost_start") % secs(float(cost[1]))
+			cc = Kit.AMBER
+		"rhythm":
+			cl = _w("cost_rhythm") % [int(cost[2]), secs(float(cost[1]))]
+			cc = Kit.AMBER
+	p.text(cl, x0 + 8, y + 10, cc)
+	# The laps, the best gold.
 	var laps: PackedFloat64Array = r.get("laps", PackedFloat64Array())
 	var best := INF
 	for t in laps:
 		best = minf(best, t)
-	var y := y0 + 22.0
-	if laps.size() <= 3:
-		for li in laps.size():
-			var t := laps[li]
-			p.text("%d  %.2f" % [li + 1, t], W * 0.5, y, Kit.GOLD if t == best else Kit.CHALK_D, 1, true)
-			y += 10.0
-	else:
-		# The oval's seven: the best in gold, the last beside it.
-		p.text("%d  %.2f" % [laps.find(best) + 1, best], W * 0.5 - 30, y, Kit.GOLD, 1, true)
-		p.text("%d  %.2f" % [laps.size(), laps[laps.size() - 1]], W * 0.5 + 30, y, Kit.CHALK_D, 1, true)
+	y += 26.0
+	p.rect(x0 + 6, y - 3, cw - 12, 1, Kit.SLATE_L)
+	var shown := mini(laps.size(), 3)
+	var first := laps.size() - shown
+	if laps.size() > 3 and laps.find(best) < first:
+		first = laps.find(best)
+	for li in shown:
+		var at := first + li
+		var t := laps[at]
+		var lx := x0 + 8 + li * (cw - 16) / 3.0
+		p.text(_w("lap_n") % (at + 1), lx, y, Kit.CHALK_D)
+		p.text(secs(t) if t < 60.0 else "%d:%04.1f" % [int(t) / 60, fmod(t, 60.0)], lx + 38, y, Kit.GOLD if t == best else Kit.LINE)
+	# The result's line, wrapped to two rows.
+	y += 14.0
+	var tag := "dnf" if not done else ("p1" if place == 1 else ("p23" if place <= 3 else "p46"))
+	var words := _line("chair_result", tag)
+	if words != "":
+		var rows := Kit.wrap(words, int(cw - 16))
+		for i in mini(rows.size(), 3):
+			p.text(rows[i], x0 + 8, y + i * 10, Kit.CHALK_D)
 	var z := zones(_screen(), pt)
 	var kc := _to_canvas((z["kick"] as Rect2).get_center())
 	var sc := _to_canvas((z["steer"] as Rect2).get_center())
 	var bw := 74.0
 	_again_rect = Rect2(clampf(kc.x - bw * 0.5, 0, W - bw), H - 58, bw, 30)
 	_back_rect = Rect2(clampf(sc.x - bw * 0.5, 0, W - bw), H - 58, bw, 30)
-	p.button(_again_rect.position.x, _again_rect.position.y, bw, _w("again"), true, 30)
+	p.button(_again_rect.position.x, _again_rect.position.y, bw, _w("again"), _armed, 30)
 	p.button(_back_rect.position.x, _back_rect.position.y, bw, _w("back"), false, 30)

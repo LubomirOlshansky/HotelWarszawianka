@@ -400,6 +400,10 @@
 # fixes by itself: inside a wall, in a carriageway, under a deck, doubles, stubs, stair slabs, paths
 # walled off; 2026-11-08: no scanned tree in the water or on the asphalt, no fence or hedge in the
 # water; the CHECK rules are only counted).
+# Graft proof (north-east corner, 2026-12-03): `graftproof` runs tools/graft_proof.py --selftest (the tool that
+# proves a graft left every old map element at its index and every old raster pixel outside the re-bake windows
+# unchanged must still catch planted faults: an edge swap, a moved old coordinate, an unlisted append, an append
+# outside the corner, a changed protected pixel, a removal, a stub without a reason).
 # Re-bake guard (2026-11-14): `postpasses` runs tools/check_post_passes.py (road_fixes, lane_tapers, zamek_ramps,
 # object_fixes, road_profiles, lane_links and parked_thin each leave the committed map unchanged: a pass that is not
 # idempotent drifts it on every re-run).
@@ -435,6 +439,10 @@
 # street front in game/data/photo_fronts.json faces straight into a neighbour 8 m or taller: a front
 # on a shared wall stood over the roofs of Krakowskie Przedmieście as a free slab; no map beyond
 # centrum.json, CI too).
+# The LIM - Oxford Tower footbridge (F, 2026-12-03): `limbridge` runs tools/lim_bridge.py --check (the
+# footbridge over Nowogrodzka and the gallery along Oxford Tower level at the gallery's height, not pinned
+# to the ground at its ends, on columns clear of the lanes, one flight up, the three car parks surfaced;
+# the deck's height over the ground and the road needs terrain.json from the map pack).
 # The obelisk's semicircle north of the Palace (F, 2026-11-17): `defiladobelisk` runs
 # tools/defilad_obelisk.py --check (no mapped wall loop, service ramp, zebra or garage door left on it;
 # no map beyond centrum.json, CI too).
@@ -1156,6 +1164,21 @@ for s in $want; do
 					fi ;;
 				*) row FAIL "architecture" $secs "$(grep -E '^check_architecture( selftest)?:' $logs/architecture.log | head -1) · $counts ($logs/architecture.log)" ;;
 			esac ;;
+		# Per-PR rows for the phone check and the questions (2026-12-03): docs/phone-check/ and docs/questions/
+		# are well formed, phone-check ids unique (also against docs/PHONE-CHECK.md), the fold works (no map; CI too).
+		prlists)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/pr_lists.py --check > $logs/prlists.log 2>&1
+			code=$?
+			if (( code == 0 )); then
+				python3 -I $ROOT/tools/pr_lists.py --selftest >> $logs/prlists.log 2>&1
+				code=$?
+			fi
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "prlists" $secs "pr_lists: OK" ;;
+				*) row FAIL "prlists" $secs "$(grep -m1 -E '^pr_lists( selftest)?:' $logs/prlists.log) ($logs/prlists.log)" ;;
+			esac ;;
 		# Block eaves (2026-11-19): street_blocks/index.json's `eaves`, the walls' tops a kept LoD2
 		# roof is lifted to (map_builder _lift_block_roof), match the block models (no map).
 		blockeaves)
@@ -1294,6 +1317,15 @@ for s in $want; do
 				0) row PASS "kladka" $secs "$(grep '^kladka: ' $logs/kladka.log | tail -1)" ;;
 				*) row FAIL "kladka" $secs "$(grep '^kladka: ' $logs/kladka.log | tail -1) ($logs/kladka.log)" ;;
 			esac ;;
+		limbridge)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/lim_bridge.py --check > $logs/limbridge.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "limbridge" $secs "$(grep '^lim_bridge: ' $logs/limbridge.log | tail -1)" ;;
+				*) row FAIL "limbridge" $secs "$(grep '^lim_bridge: ' $logs/limbridge.log | tail -1) ($logs/limbridge.log)" ;;
+			esac ;;
 		defiladobelisk)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/defilad_obelisk.py --check > $logs/defiladobelisk.log 2>&1
@@ -1429,6 +1461,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "footroad" $secs "$(grep '^check_foot_on_road: ' $logs/footroad.log | tail -1)" ;;
 				*) row FAIL "footroad" $secs "$(grep '^check_foot_on_road: ' $logs/footroad.log | tail -1) ($logs/footroad.log)" ;;
+			esac ;;
+		graftproof)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/graft_proof.py --selftest > $logs/graftproof.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "graftproof" $secs "$(grep '^graft_proof selftest: ' $logs/graftproof.log | tail -1)" ;;
+				*) row FAIL "graftproof" $secs "$(grep -E 'MISSED|FAILS|selftest' $logs/graftproof.log | tr '\n' ' ') ($logs/graftproof.log)" ;;
 			esac ;;
 		postpasses)
 			t0=$EPOCHREALTIME

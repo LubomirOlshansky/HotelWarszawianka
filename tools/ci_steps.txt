@@ -97,6 +97,7 @@ gametime             quick
 garage               quick
 governor             quick
 grades               quick
+graftproof           quick
 ground               ground    slow
 grounded             quick
 handling             quick
@@ -126,6 +127,7 @@ lanedrive-grounded   local     slow
 language             smoke
 life                 quick
 life-soak            local     slow
+limbridge            smoke
 lod2                 roads     slow
 loud                 quick
 mainline             quick
@@ -179,6 +181,7 @@ police-soak          local     slow
 portbridge           roads
 postpasses           quick
 prebuilt             smoke
+prlists              quick
 promo                quick
 questbook            quick
 questlines           smoke
