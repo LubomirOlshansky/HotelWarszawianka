@@ -47,6 +47,8 @@
 # `solids` runs game/tools/check_solids.gd (the city objects plan, step 1, 2026-11-13): in six sectors
 # the collider faces per solid class are the same on the runtime and prebuilt paths and their total is
 # the recorded one; every collider body of the city (sectors, edge walls, dressing) carries a known class.
+# `cityzfight` runs game/tools/check_city_zfight.gd (PT-82, 2026-12-03): no two OpenStreetMap building
+# walls or roofs drawn in one plane (the flicker on the block by Kemal's), eight sectors (~1 min).
 # `colliders` runs game/tools/check_colliders.gd (the city objects plan, step 4, 2026-11-14): rule R2,
 # solid looks solid. In ten sectors every collider is held against what is drawn there (a drawing at
 # least 0.3 m tall within 0.5 m in plan), the sites' own drawn heights, and the pocket-wall audit (both
@@ -215,7 +217,13 @@
 # races on the worker threads, ~115 s on four cores. The gate for a change to chair_sim.gd or
 # chair_race.json is `-- --full` (four leagues at 100 seeds, items on and off paired, ~15 min).
 # `chairs-run` (full set only) plays one race in the whole game with the decent script, its
-# `chairs: race` line.
+# `chairs: race` line. `chairs-door` (PR 3a, full set only, ~3 min) on the prebuilt city: the car put on
+# the Spire's staff-door ring (--chairs=door:bot), the `chairs: probe` line, the pill, the lobby, a race
+# by the decent script, its `chairs: pay:` line, LIFT DOWN and the goodbye. PR 3b (full set only):
+# `chairs-night` plays an after-hours visit in the whole game (--chairs=lobby:bot:night: the lobby's AFTER
+# HOURS, five laps alone with the ghost recording, its `chairs: after hours:` line with the medal, the
+# goodbye); `chairs-invite` counts the office's pong game at the join and waits for the COTAM note's
+# `chairs: invite:` line (--chairs=invite).
 # Bokiem na Narodowym, the grey box (2026-11-27, critique-drift.md 4): `drift` runs
 # game/tools/check_drift.gd: the drift model (M), the one-thumb input (I), the score (S) and the bots on
 # Ósemka (B: Q_LINE from the follower bot, the fixed-pulse sweep, hold-only, bank-at-crossovers), no
@@ -255,6 +263,7 @@
 # (every ring in open water, in order, the finish last), the boat's pull, turn and banks, a whole race
 # with the four boats driven by the rivals' driver (all finish or drop out, the careful one with no
 # miss, times spread), three misses -> ODPADASZ -> JESZCZE RAZ / WYJDŹ, the rivals' lines; water.bin only (CI too).
+# Car <-> helicopter switch (2026-12-03): `heliswitch` runs game/tools/check_heli_switch.gd: take-off and landing times, soft touch.
 # Dead electric cars (2026-11-06): `evtow` runs game/tools/check_ev_tow.gd: the TESŁO's meshes, Bartek's
 # and the stranded drivers' lines (no brand), the sling's pendulum, hook and pay rules, the chargers and
 # car spots on the real lane graph; centrum.json only (CI too).
@@ -400,6 +409,10 @@
 # fixes by itself: inside a wall, in a carriageway, under a deck, doubles, stubs, stair slabs, paths
 # walled off; 2026-11-08: no scanned tree in the water or on the asphalt, no fence or hedge in the
 # water; the CHECK rules are only counted).
+# Graft proof (north-east corner, 2026-12-03): `graftproof` runs tools/graft_proof.py --selftest (the tool that
+# proves a graft left every old map element at its index and every old raster pixel outside the re-bake windows
+# unchanged must still catch planted faults: an edge swap, a moved old coordinate, an unlisted append, an append
+# outside the corner, a changed protected pixel, a removal, a stub without a reason).
 # Re-bake guard (2026-11-14): `postpasses` runs tools/check_post_passes.py (road_fixes, lane_tapers, zamek_ramps,
 # object_fixes, road_profiles, lane_links and parked_thin each leave the committed map unchanged: a pass that is not
 # idempotent drifts it on every re-run).
@@ -435,6 +448,10 @@
 # street front in game/data/photo_fronts.json faces straight into a neighbour 8 m or taller: a front
 # on a shared wall stood over the roofs of Krakowskie Przedmieście as a free slab; no map beyond
 # centrum.json, CI too).
+# The LIM - Oxford Tower footbridge (F, 2026-12-03): `limbridge` runs tools/lim_bridge.py --check (the
+# footbridge over Nowogrodzka and the gallery along Oxford Tower level at the gallery's height, not pinned
+# to the ground at its ends, on columns clear of the lanes, one flight up, the three car parks surfaced;
+# the deck's height over the ground and the road needs terrain.json from the map pack).
 # The obelisk's semicircle north of the Palace (F, 2026-11-17): `defiladobelisk` runs
 # tools/defilad_obelisk.py --check (no mapped wall loop, service ramp, zebra or garage door left on it;
 # no map beyond centrum.json, CI too).
@@ -447,6 +464,9 @@
 # Port Czerniakowski's footbridge (2026-11-08): `portbridge` runs tools/port_bridge.py --check (the
 # mouth's bridge by Majami Wawa is one flat railed deck joining the boulevard's paths, the finished
 # construction lot north-west of it has no site fences).
+# The car park south of Varso (F, 2026-12-03): `varsolot` runs tools/varso_lot.py --check (its lots
+# and the nose-in strips by the WKD slot are asphalt with their bays painted, the railway land round
+# them is not gravel; no map beyond centrum.json, CI too).
 # Thin towers (2026-11-07): `heights` runs tools/building_heights.py --check (no small building at
 # the old 14 m height guess: kiosks and lift housings stood up as thin towers).
 # Tram stops (2026-11-07): `tramstops` runs tools/tram_stops.py --check (the tram islands are 0.3 m
@@ -553,7 +573,7 @@ fi
 # Operation Unslop review (2026-11-05): the road loop ran the whole --quick (~100 steps, most start
 # the game) after every tweak. --roads keeps only the steps a road rule can break; steps not in
 # STEPS_ALL on this branch (e.g. `smooth` before the smooth-roads PR) are skipped.
-STEPS_ROADS=(map roads streets streetdetails streetpass design models overrides smooth fixes centralnyramp centralnataxis zamekramps photofronts objecttypes cyclehang portbridge objects tramstops drive stuckspots)
+STEPS_ROADS=(map roads streets streetdetails streetpass design models overrides smooth fixes centralnyramp centralnataxis zamekramps photofronts objecttypes cyclehang portbridge varsolot objects tramstops drive stuckspots)
 # Loop 3g-1: minutes of play in the police soak (P13; the full one is 10).
 SOAK_MINUTES=${NW_SOAK_MINUTES:-3}
 # Longest a single step may take, in seconds, before it is stopped (macOS has no `timeout`).
@@ -1167,6 +1187,21 @@ for s in $want; do
 				0) row PASS "tracker" $secs "$(grep -m1 '^tracker:' $logs/tracker.log)" ;;
 				*) row FAIL "tracker" $secs "$(grep -m1 -A1 '^tracker:' $logs/tracker.log | tr '\n' ' ') ($logs/tracker.log)" ;;
 			esac ;;
+		# Per-PR rows for the phone check and the questions (2026-12-03): docs/phone-check/ and docs/questions/
+		# are well formed, phone-check ids unique (also against docs/PHONE-CHECK.md), the fold works (no map; CI too).
+		prlists)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/pr_lists.py --check > $logs/prlists.log 2>&1
+			code=$?
+			if (( code == 0 )); then
+				python3 -I $ROOT/tools/pr_lists.py --selftest >> $logs/prlists.log 2>&1
+				code=$?
+			fi
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "prlists" $secs "pr_lists: OK" ;;
+				*) row FAIL "prlists" $secs "$(grep -m1 -E '^pr_lists( selftest)?:' $logs/prlists.log) ($logs/prlists.log)" ;;
+			esac ;;
 		# Block eaves (2026-11-19): street_blocks/index.json's `eaves`, the walls' tops a kept LoD2
 		# roof is lifted to (map_builder _lift_block_roof), match the block models (no map).
 		blockeaves)
@@ -1260,6 +1295,15 @@ for s in $want; do
 				0) row PASS "portbridge" $secs "$(grep '^port_bridge: ' $logs/portbridge.log | tail -1)" ;;
 				*) row FAIL "portbridge" $secs "$(grep '^port_bridge: ' $logs/portbridge.log | tail -2 | head -1) ($logs/portbridge.log)" ;;
 			esac ;;
+		varsolot)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/varso_lot.py --check > $logs/varsolot.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "varsolot" $secs "$(grep '^varso_lot: ' $logs/varsolot.log | tail -1)" ;;
+				*) row FAIL "varsolot" $secs "$(grep '^varso_lot: ' $logs/varsolot.log | tail -1) ($logs/varsolot.log)" ;;
+			esac ;;
 		cyclehang)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/cycle_hang.py --check > $logs/cyclehang.log 2>&1
@@ -1304,6 +1348,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "kladka" $secs "$(grep '^kladka: ' $logs/kladka.log | tail -1)" ;;
 				*) row FAIL "kladka" $secs "$(grep '^kladka: ' $logs/kladka.log | tail -1) ($logs/kladka.log)" ;;
+			esac ;;
+		limbridge)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/lim_bridge.py --check > $logs/limbridge.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "limbridge" $secs "$(grep '^lim_bridge: ' $logs/limbridge.log | tail -1)" ;;
+				*) row FAIL "limbridge" $secs "$(grep '^lim_bridge: ' $logs/limbridge.log | tail -1) ($logs/limbridge.log)" ;;
 			esac ;;
 		defiladobelisk)
 			t0=$EPOCHREALTIME
@@ -1440,6 +1493,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "footroad" $secs "$(grep '^check_foot_on_road: ' $logs/footroad.log | tail -1)" ;;
 				*) row FAIL "footroad" $secs "$(grep '^check_foot_on_road: ' $logs/footroad.log | tail -1) ($logs/footroad.log)" ;;
+			esac ;;
+		graftproof)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/graft_proof.py --selftest > $logs/graftproof.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "graftproof" $secs "$(grep '^graft_proof selftest: ' $logs/graftproof.log | tail -1)" ;;
+				*) row FAIL "graftproof" $secs "$(grep -E 'MISSED|FAILS|selftest' $logs/graftproof.log | tr '\n' ' ') ($logs/graftproof.log)" ;;
 			esac ;;
 		postpasses)
 			t0=$EPOCHREALTIME
@@ -1641,11 +1703,17 @@ for s in $want; do
 		# faces per class in the runtime and prebuilt sectors, every city body classed.
 		solids) skip_prebuilt solids || check solids '^solids:' --script res://tools/check_solids.gd ;;
 		colliders) check colliders '^check_colliders:' --script res://tools/check_colliders.gd ;;
+		# PT-82: no two OpenStreetMap building faces in one plane (the flicker by Kemal's): a stepped
+		# block by hand, then eight sectors built on the runtime path (~1 min; `-- --all` ~10 min).
+		cityzfight) check cityzfight '^check_city_zfight:' --script res://tools/check_city_zfight.gd ;;
 		centralnataxis) skip_prebuilt centralnataxis || check centralnataxis '^check_centralna_taxis:' --script res://tools/check_centralna_taxis.gd ;;
 		softthings) skip_prebuilt softthings || check softthings '^check_soft_things:' --script res://tools/check_soft_things.gd ;;
 		panelstates) check panelstates '^check_panel_states:' --script res://tools/check_panel_states.gd ;;
 		deckxray) check deckxray '^check_deck_xray:' --script res://tools/check_deck_xray.gd ;;
 		tunnelcut) check tunnelcut '^check_tunnel_cut:' --script res://tools/check_tunnel_cut.gd ;;
+		# F (2026-12-03, by Varso): the WKD's slot down in its cutting with walls and two mouths, the
+		# street and the car park round it at their height, the slot's OSM fences off its floor.
+		railcut) check railcut '^check_rail_cut:' --script res://tools/check_rail_cut.gd ;;
 		lanedrive) check lanedrive '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd ;;
 		lanedrive-grounded) check lanedrive-grounded '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd -- --handling=grounded ;;
 		stuckspots) check stuckspots '^check_stuck_spots:' --fixed-fps 60 --script res://tools/check_stuck_spots.gd ;;
@@ -1763,6 +1831,7 @@ for s in $want; do
 		# Site turntable (tools/turntable.sh): the cameras' maths for a site and the sheet's tiling; no renderer.
 		turntable) check turntable '^check_turntable:' --script res://tools/check_turntable.gd ;;
 		freecam) check freecam '^check_free_cam:' --script res://tools/check_free_cam.gd ;;
+		ghostgate) check ghostgate '^check_ghost_gate:' --script res://tools/check_ghost_gate.gd ;;
 		boatrace) check boatrace '^check_boat_race:' --script res://tools/check_boat_race.gd ;;
 		dekalog) check dekalog '^check_dekalog_tour:' --script res://tools/check_dekalog_tour.gd ;;
 		kinotour) check kinotour '^check_kino_tour:' --script res://tools/check_kino_tour.gd ;;
@@ -1786,6 +1855,8 @@ for s in $want; do
 		decks) check decks '^check_decks:' --script res://tools/check_decks.gd ;;
 		# Dead electric cars: the TESŁO, the lines, the sling, the chargers on the real graph.
 		evtow) check evtow '^check_ev_tow:' --script res://tools/check_ev_tow.gd ;;
+		# The car <-> helicopter switch stays quick (take-off, landing times, soft touch).
+		heliswitch) check heliswitch '^check_heli_switch:' --script res://tools/check_heli_switch.gd ;;
 		# City-life satire #1: the loud cars and the Browary meet.
 		loud) check loud '^check_loud_cars:' --script res://tools/check_loud_cars.gd ;;
 		# Crazy drivers: Szkoda taxis, Szprynter couriers, the Pasatini.
@@ -1959,6 +2030,9 @@ for s in $want; do
 		tajny-run) game tajny-run 19000 '^tajny klient: beat done' --tajny --autopilot ;;
 		tapczan-run) game tapczan 12000 '^tapczan: out: won' --tapczan=pong --tapczan-log ;;
 		chairs-run) game chairs 9000 '^chairs: race ' --chairs=gp:bot --chairs-log ;;
+		chairs-night) game chairs-night 12000 '^chairs: after hours: ' --chairs=lobby:bot:night --chairs-log ;;
+		chairs-invite) game chairs-invite 3000 '^chairs: invite: ' --chairs=invite --chairs-log ;;
+		chairs-door) skip_prebuilt "run: chairs-door" || game chairs-door 12000 '^chairs: pay: ' --chairs=door:bot --chairs-log --prebuilt ;;
 		drift-run) game drift 4500 '^drift: run over' --drift=osemka:bot ;;
 		drift-quest) skip_prebuilt "run: drift-quest" || game drift-quest 30000 '^drift: quest over: won' --drift=quest:bot --prebuilt ;;
 		decks-run) game decks 12000 '^decks: over: PIEC' --decks --decks-bot=perfect --decks-log ;;

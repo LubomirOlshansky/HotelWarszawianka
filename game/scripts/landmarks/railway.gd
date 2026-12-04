@@ -1951,62 +1951,215 @@ func _wsc_on(secs: Array, k: int) -> bool:
 # signed ones carry parody names in neon (no real venue's name on a sign or a card).
 
 
-# --- Warszawa Śródmieście (the railway S3b, docs/landmarks/specs/srodmiescie.md) --------------
+# --- Warszawa Śródmieście and Luzik (specs srodmiescie.md and lussi.md) ---------------------
 
 const SRD_OSM := "PKP Warszawa Śródmieście"
-const SRD_GLASS_H := 4.4       # the glass hall over the ground
-const SRD_TOP := 6.9           # the fascia's top (the OSM height is 7 m)
-const SRD_OVER := 0.7          # the fascia's overhang past the glass
-const SRD_STONE := Color("#dcd8cd")
-const SRD_PLINTH := Color("#4a4b4d")
-const SRD_GLASS := Color("#4f6a78")
-const SRD_DARK := Color("#2a2c2f")
-const SRD_NEON := Color(0.25, 0.75, 1.0)
+const SRD_STREET := Vector2(0.9455, -0.3256)  # east along the Aleje
+const SRD_ROOF := 5.60
+const SRD_PLINTH := 0.35
+const LUSSI_OSM := "Lussi"
+const LUSSI_AT := Vector2(-1108.5, 525.1)
+const LUSSI_HALF := Vector2(3.0, 1.4)
+const LUSSI_ROOF := 2.80
 
 
 func _find_srodmiescie() -> void:
 	var halls: Array = []
-	for l in data.get("landmarks", []):
-		if l["name"] == SRD_OSM:
-			var q := _pts(l["p"])
-			if q.size() >= 3:
-				halls.append(_simplify(q, 0.3))
+	var zones: Array = []
+	for landmark: Dictionary in data.get("landmarks", []):
+		if landmark["name"] != SRD_OSM:
+			continue
+		var ring := _simplify(_pts(landmark["p"]), 0.3)
+		if ring.size() < 3:
+			continue
+		zones.append(_largest(Geometry2D.offset_polygon(ring, 1.5, Geometry2D.JOIN_MITER)))
+		# The mapped edges follow each reveal. Fit the parallel outer faces of the two halls.
+		_o = ring[0]
+		_a = SRD_STREET.normalized()
+		_b = Vector2(-_a.y, _a.x)
+		var lo := Vector2.INF
+		var hi := -Vector2.INF
+		for p: Vector2 in ring:
+			var q := _local(p)
+			lo = lo.min(q)
+			hi = hi.max(q)
+		halls.append([_w((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5), (hi - lo) * 0.5])
 	if halls.is_empty():
 		return
-	var zones: Array = []
-	for q: PackedVector2Array in halls:
-		zones.append(_largest(Geometry2D.offset_polygon(q, 1.5, Geometry2D.JOIN_MITER)))
 	_add_site("srodmiescie", zones)
-	if not sites.is_empty() and sites[-1]["key"] == "srodmiescie":
-		sites[-1]["halls"] = halls
+	sites[-1]["halls"] = halls
 
 
 func _build_srodmiescie(site: Dictionary) -> void:
-	var none := Color(0, 0, 0, 0)
-	for q: PackedVector2Array in site["halls"]:
-		var hall := q.duplicate()
-		if Geometry2D.is_polygon_clockwise(hall):
-			hall.reverse()
-		var g := INF
-		for p in hall:
-			g = minf(g, map.terrain_height(p.x, p.y))
-		_g = g
-		_prism(hall, g - 0.6, g + 0.4, SRD_PLINTH, none, M_STONE)
-		var keep := _mode
-		_prism(hall, g + 0.4, g + SRD_GLASS_H, SRD_GLASS, none, M_PAVILION)
-		_mode = keep
-		_mullions(hall, g + 0.4, g + SRD_GLASS_H, 1.6, 0.05, SRD_DARK)
-		var top := _largest(Geometry2D.offset_polygon(hall, SRD_OVER, Geometry2D.JOIN_MITER))
-		_prism(top, g + SRD_GLASS_H, g + SRD_TOP, SRD_STONE, SRD_STONE.darkened(0.1), M_STONE, M_STONE)
-		_soffit(top, g + SRD_GLASS_H, SRD_STONE.darkened(0.3))
-		# The name on the middle of the long side the game's camera sees.
-		var f := _och_frame(hall)
-		var side: Vector2 = f[2]
-		if side.dot(BEHIND_FACE) < 0.0:
-			side = -side
-		var at: Vector2 = f[0] + side * (float(f[4]) + SRD_OVER)
-		signs.append(["ŚRÓDMIEŚCIE", Vector3(at.x, g + SRD_GLASS_H + 0.55, at.y), Vector3(side.x, 0.0, side.y), 0.5, SRD_NEON])
-		_collide(hall)
+	for hall: Array in site["halls"]:
+		_o = hall[0]
+		_a = SRD_STREET.normalized()
+		_b = Vector2(-_a.y, _a.x)
+		var half: Vector2 = hall[1]
+		var ring := _rect(0.0, 0.0, half.x, half.y)
+		var base := INF
+		for p: Vector2 in ring:
+			base = minf(base, map.terrain_height(p.x, p.y))
+		_g = base
+		_lbox(0.0, 0.0, half.x, half.y, base - 0.6, base + SRD_PLINTH, PAL_GREY_GRANITE)
+		_lbox(0.0, 0.0, half.x - 0.32, half.y - 0.32, base + SRD_PLINTH, base + SRD_ROOF - 0.24, PAL_PALE_CONCRETE)
+		_lbox(0.0, 0.0, half.x + 0.13, half.y + 0.13, base + SRD_ROOF - 0.24, base + SRD_ROOF,
+				PAL_GREY_GRANITE, M_STONE, PAL_ROOF_GREY.lerp(PAL_ROOF_PALE, 0.40))
+		_lbox(0.0, 0.0, 0.8, half.y - 5.8, base + SRD_ROOF, base + SRD_ROOF + 0.36,
+				PAL_ROOF_GREY, M_STONE, PAL_ROOF_GREY)
+		for side: float in [-1.0, 1.0]:
+			_lbox(0.0, side * (half.y - 8.1), 0.67, 2.0, base + SRD_ROOF + 0.36,
+					base + SRD_ROOF + 0.49, PAL_ROOF_DARK, M_STONE, PAL_ROOF_DARK)
+		_srd_fronts(ring, _b)
+		_collide(ring)
+	_build_srd_plaza()
+
+
+## The five stone bays on each long side and the glazed opening at either short end.
+func _srd_fronts(ring: PackedVector2Array, streetward: Vector2) -> void:
+	var wall_top := _g + SRD_ROOF - 0.24
+	var head := _g + 4.66
+	var wall := PAL_PALE_CONCRETE
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var w := kit_front_out(a, b, out)
+		var long_side := absf(out.dot(streetward)) < 0.5
+		var street_end := out.dot(streetward) > 0.9
+		kit_face(-0.03)
+		kit_lesenes(0.0, w, head, wall_top, 1, wall, w)
+		kit_face(0.0)
+		var rhythm := [1, 1, 1, 1, 1] if long_side else [1]
+		var inset := w * 0.17 if long_side else 0.0
+		var centres := kit_rhythm(inset, w - inset, rhythm)
+		var glass_half := (w - 2.0 * inset) * 0.075 if long_side else w * 0.225
+		var pier_edge := glass_half + 0.16
+		# Return the end walls around the corners. The inner piers use the lean kit strips.
+		var corner := 0.402 if long_side else 0.0
+		kit_wall(corner, centres[0] - pier_edge, _g + SRD_PLINTH, head, wall)
+		kit_wall(centres[-1] + pier_edge, w - corner, _g + SRD_PLINTH, head, wall)
+		kit_face(-0.03)
+		for bay in range(1, centres.size()):
+			var left := centres[bay - 1] + pier_edge
+			var right := centres[bay] - pier_edge
+			kit_lesenes(left, right, _g + SRD_PLINTH, head, 1, wall, right - left)
+		kit_face(-0.32)
+		kit_night("public_dark")
+		var glass := PAL_GLASS_STEEL if street_end else PAL_GLASS_DARK
+		var pane_width := (glass_half - 0.10) * 2.0
+		for centre: float in centres:
+			kit_lesenes(centre - glass_half, centre + glass_half, _g + 0.44, _g + 4.54, 1, PAL_IRON, glass_half * 2.0)
+			if street_end:
+				kit_crown_band(_g + 0.55, _g + 2.35, glass, centre - pane_width * 0.5, centre + pane_width * 0.5)
+			else:
+				kit_panes([centre], [_g + 0.55], pane_width, 1.8, glass, 0.065, false)
+		kit_panes(centres, [_g + 2.46], pane_width, 1.94, glass, 0.065, false)
+		kit_face(-0.18)
+		for centre: float in centres:
+			var mullions := 1 if long_side else 2
+			kit_lesenes(centre - glass_half / 3.0, centre + glass_half / 3.0, _g + 0.55, _g + 4.40,
+					mullions, PAL_IRON, 0.10)
+		if street_end:
+			_usign("ŚRÓDMIEŚCIE", w * 0.5, -0.35, _g + 4.77, out, 4.6, 0.49, Color(0.25, 0.75, 1.0))
+
+
+## The mapped beds and the compass are surface decoration, with no roof or tap cells.
+func _build_srd_plaza() -> void:
+	var keep_id := _id
+	var keep_roof := _no_roof
+	var keep_mode := _mode
+	_id = 0
+	_no_roof = true
+	_mode = M_STONE
+	var pale_gold := PAL_OCHRE
+	var burgundy := Color("#842e44")
+	for at: Vector2 in [Vector2(-1130.5, 512.1), Vector2(-1107.8, 504.4)]:
+		var y: float = map.terrain_height(at.x, at.y)
+		var rim := PackedVector2Array()
+		for k in 8:
+			rim.append(at + Vector2.from_angle(TAU * k / 8.0 + 0.08) * 6.62)
+		_prism(rim, y - 0.25, y + 0.17, PAL_GREY_GRANITE, PAL_WARM_GRANITE, M_STONE, M_STONE)
+		var c := Vector3(at.x, y + 0.20, at.y)
+		for k in rim.size():
+			var p := at.lerp(rim[k], 0.96)
+			var q := at.lerp(rim[(k + 1) % rim.size()], 0.96)
+			var a := Vector3(p.x, c.y, p.y)
+			var b := Vector3(q.x, c.y, q.y)
+			var p0 := a.lerp(b, 0.39)
+			var p1 := a.lerp(b, 0.57)
+			var edge := pale_gold if k in [1, 5, 7] else burgundy.lightened(0.10)
+			_tri(c, a, p0, Vector3.UP, burgundy, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
+			_tri(c, p0, p1, Vector3.UP, edge, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
+			_tri(c, p1, b, Vector3.UP, burgundy.darkened(0.2), Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
+	var at := Vector2(-1131.1, 475.2)
+	var centre := _srd_paving_point(at)
+	for k in 16:
+		var d0 := Vector2.from_angle(TAU * k / 16.0)
+		var d1 := Vector2.from_angle(TAU * (k + 1) / 16.0)
+		var a := _srd_paving_point(at + d0 * 3.87)
+		var b := _srd_paving_point(at + d1 * 3.87)
+		var outer_a := _srd_paving_point(at + d0 * 4.85)
+		var outer_b := _srd_paving_point(at + d1 * 4.85)
+		_tri(centre, a, b, Vector3.UP, PAL_DARK_STEEL, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
+		_tri(a, outer_a, outer_b, Vector3.UP, PAL_SANDSTONE, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
+		_tri(a, outer_b, b, Vector3.UP, PAL_SANDSTONE, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
+		var tip := _srd_paving_point(at + d0 * (3.10 if k % 4 == 0 else 1.92), 0.035)
+		var notch := _srd_paving_point(at + d1 * 0.60, 0.035)
+		if k % 2 == 0:
+			var left := _srd_paving_point(at + d1.rotated(-TAU / 8.0) * 0.60, 0.035)
+			var c := centre + Vector3.UP * 0.035
+			_tri(c, left, tip, Vector3.UP, pale_gold, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
+			_tri(c, tip, notch, Vector3.UP, PAL_WARM_GRANITE, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
+	_mode = keep_mode
+	_no_roof = keep_roof
+	_id = keep_id
+
+
+func _srd_paving_point(p: Vector2, lift := 0.0) -> Vector3:
+	# The footway under the inlay draws at Y_PATH + 0.10 (0.14 m).
+	return Vector3(p.x, map.terrain_height(p.x, p.y) + 0.18 + lift, p.y)
+
+
+func _find_lussi() -> void:
+	for landmark: Dictionary in data.get("landmarks", []):
+		if landmark["name"] == LUSSI_OSM:
+			var ring := _pts(landmark["p"])
+			_add_site("lussi", [_largest(Geometry2D.offset_polygon(ring, 0.6, Geometry2D.JOIN_MITER))])
+			return
+
+
+func _build_lussi(_site: Dictionary) -> void:
+	_o = LUSSI_AT
+	_a = SRD_STREET.normalized()
+	_b = Vector2(-_a.y, _a.x)
+	_g = map.terrain_height(_o.x, _o.y)
+	var ring := _rect(0.0, 0.0, LUSSI_HALF.x, LUSSI_HALF.y)
+	_lbox(0.0, 0.0, LUSSI_HALF.x, LUSSI_HALF.y, _g - 0.25, _g + LUSSI_ROOF - 0.18, PAL_DARK_DOOR)
+	_lbox(0.0, 0.0, LUSSI_HALF.x + 0.10, LUSSI_HALF.y + 0.12, _g + LUSSI_ROOF - 0.18,
+			_g + LUSSI_ROOF, PAL_ROOF_DARK, M_STONE, PAL_ROOF_DARK)
+	_collide_span(ring, _g - 0.35, _g + LUSSI_ROOF)
+	var streetward := _b
+	var w := kit_front_out(ring[3], ring[2], streetward)
+	kit_night("glass_lantern")
+	var bays := kit_rhythm(0.62, w - 0.50, [2, 1, -1])
+	var hatch := bays[0]
+	kit_ribbon(hatch - 1.18, hatch + 1.18, _g + 1.00, 0.95, 1.18, PAL_ALUMINIUM, PAL_GLASS_STEEL)
+	kit_ledge(hatch - 1.29, hatch + 1.29, _g + 0.91, 0.10, PAL_ROOF_PALE, 0.23)
+	kit_ledge(bays[1] - 0.48, bays[1] + 0.48, _g + 1.06, 0.80, PAL_IRON, 0.04)
+	kit_face(0.04)
+	for row in 4:
+		kit_shade(bays[1] - 0.36, bays[1] + 0.24, _g + 1.72 - row * 0.14, 0.04, PAL_ROOF_PALE)
+	kit_face(0.0)
+	kit_ledge(0.02, w - 0.02, _g + 2.02, 0.62, PAL_IRON, 0.09)
+	for u: float in [0.18, w - 0.51]:
+		kit_face(0.01)
+		kit_lesenes(u, u + 0.33, _g + 0.14, _g + 2.00, 1, PAL_SIGNAL_RED, 0.33)
+		kit_face(0.095)
+		kit_lesenes(u, u + 0.33, _g + 2.045, _g + 2.615, 1, PAL_SIGNAL_RED, 0.33)
+	_usign("LUZIK", 2.57, -0.27, _g + 2.185, streetward, 2.8, 0.50, Color.WHITE)
+	_usign("ZAPIEKANKI", 2.57, -0.27, _g + 2.015, streetward, 2.8, 0.27, Color.WHITE)
+
 
 ## The WKD commuter line's two stops on the map, built from F's Mac photo gather (Commons photos
 ## and the GUGiK orthophoto, 2026-11-02). Śródmieście WKD, the terminus in an open cutting by the

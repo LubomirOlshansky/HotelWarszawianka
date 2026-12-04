@@ -33,6 +33,10 @@ const MAX_TURN := 0.55
 ## mouth (the cross-city tunnel west of Ochota's cutting and under Powiśle's upper pavilion).
 const EDGE := 45.0
 const PORTALS := [Vector2(-1953.5, 806.0), Vector2(176.0, 80.0)]
+## Every tunnel mouth drawn (map_builder.gd `_build_rail_portals`, its signals): PORTALS and the
+## WKD slot's two by Varso (F 2026-12-03). No train runs the WKD's 180 m between them (a way in
+## needs a 300 m run, `_sources`), so they are no ways in or out.
+const MOUTHS := [Vector2(-1953.5, 806.0), Vector2(176.0, 80.0), Vector2(-1609.0, 698.2), Vector2(-1779.4, 756.1)]
 const PORTAL_R := 40.0
 ## The cross-city tunnel under Plac Zawiszy: the 10 m terrain grid has the cutting's floor (7.5 m)
 ## up to its mouth, then the street (14.2 m) over the tunnel, but OSM keeps the tracks on to
@@ -50,7 +54,13 @@ const TUNNEL_ZAWISZY := [Vector2(-1966.1, 769.5), Vector2(-1940.7, 843.2), Vecto
 ## 1.5 m out from that face, across the tracks) cuts them all on one line, so the mouth's headwall
 ## (map_builder `_build_rail_portals`) stands in front of the pavilion with every track going in.
 const TUNNEL_POWISLE := [Vector2(186.7, 100.5), Vector2(170.3, 53.3), Vector2(113.6, 73.0), Vector2(130.0, 120.2)]
-const TUNNELS := [TUNNEL_ZAWISZY, TUNNEL_POWISLE]
+## The WKD's slot by Varso (rail_cut.gd WKD_BOX, F 2026-12-03): its covered east end under
+## Warszawa Śródmieście WKD's hall by Rondo Czterdziestolatka (the tracks cut 3 m in from the end
+## of OSM's fences) and its tunnel west under Plac Starynkiewicza (OSM's tracks end 2.4 m past the
+## fences; cut on the fences' line), each square to the slot, a mouth at each (MOUTHS).
+const TUNNEL_WKD_EAST := [Vector2(-1606.3, 715.2), Vector2(-1617.3, 683.0), Vector2(-1576.6, 669.2), Vector2(-1565.6, 701.4)]
+const TUNNEL_WKD_WEST := [Vector2(-1771.1, 771.2), Vector2(-1782.0, 739.0), Vector2(-1832.2, 756.1), Vector2(-1821.2, 788.3)]
+const TUNNELS := [TUNNEL_ZAWISZY, TUNNEL_POWISLE, TUNNEL_WKD_EAST, TUNNEL_WKD_WEST]
 ## A platform within this distance of a track (its centre from the track's line) is a stop.
 const PLATFORM_NEAR := 9.0
 ## A train this close to the end of its piece holds the next one.
