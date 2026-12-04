@@ -1083,6 +1083,95 @@ holding was noise); Brajan's cover and Marek's call (2b's list). Beehave and Dia
 no agent chooses between behaviours (the crowd is a timer), no conversation has replies (single lines from
 the JSON bags).
 
+### 13.9 What 3a built (2026-12-03, "the staff door"; PHONE-CHECK 15zzchairs3a)
+
+PR 3 split as critique-2 item 20 asks: **3a** the door, the lobby, the pay, the leagues and the records;
+**3b** after hours (the ghost, the medal laps), the skins, the QUESTS row and icon and the invite after
+pong. Critique-2 items 16 to 18 win over 13.3 where they differ.
+
+**The probe** (`--chairs=door`, the `chairs: probe` line, both city paths, the same numbers): the ring
+`RING` (-2712.5, 237.6) passes `graph.in_play`; the nearest lane **of any kind** is Łucka's, 17.0 m away
+(edge 2771), and the nearest connected node 30.5 m, so the 4.5 m service drive is **not in the lane
+graph**: the autopilot and Łuber cannot drive to the ring, the player can. Rays at 0.5 m along the drive
+in from Łucka (the spur at (-2685.4, 247.8), three lines 1.2 m apart) and from the ring to the door find
+**no solid** (the car itself left out). The car placed on the ring stays there at 0 km/h. The ring
+stayed on the service drive (13.3's ring, not the Łucka fallback): the way in is open to a driver, the
+drive is quiet (no traffic in the graph uses it) and the dressing stands behind it. `DOOR` is the
+tower's south face behind the ring, (-2719.6, 230.4), read from the Spire's outline (the face from
+(-2720.2, 229.1) to (-2724.3, 230.8)), about 10 m from the ring.
+
+**The door** (`spire_staff_door.gd`, a `Places.TABLE` row, 1,498 triangles poured, budget 1,700, own 0,
+nothing solid; critique-2 item 16): a steel surround and door in the glass under a small canopy with a
+lamp, a bottle-green plate „WEJŚCIE SŁUŻBOWE” lit at night, a lit gold sign on two posts by the drive
+(„KRZESŁA” in 0.35 m letters over „WEJŚCIE SŁUŻBOWE”; the first shots showed a 2 m plate with 13 cm
+letters as a dark bar), two parked office chairs, a ficus and
+two bollards. No bank name outside (critique-2 item 21). The map mark `chairs:door` (SERVICE layer,
+group `chairs`, the new `MapIcons.POI_CHAIR`, a swivel chair on a gold disc, drawn by hud.gd `poi_mark`
+on both maps) is always there (the invite that would reveal it is 3b). The ring glows within 120 m;
+the pill WEJDŹ / GO IN within 11 m under 6 km/h (THE TAPCZAN's values and gate, `free_now`).
+
+**The visit** (`chair_lobby.gd`, still screens on a 216-row canvas of their own): the lobby (the bank's
+mark over the desk, Pan Zenek, the lifts, the hour's sky; the chips STAŻ / ETAT / ZARZĄD with the locked
+ones grey; PREMIE DZIŚ n/3 as what is left; RACE · 20 ZŁ, RACE · ON THE FIRM or RACE, and LEAVE), the
+lift (1.2 s, 0 to 45), the race, the card with the payslip on paper beside it, REMATCH (free) and LIFT
+DOWN, Zenek's goodbye (TO THE CAR, any tap after 0.5 s, or 6 s), the car. ✕ mid-race goes to the
+goodbye too. Zenek's tag: `door` on the save's first visit, `broke` when the fund cannot be paid,
+`spent` when the day's slots are used, `first` when none is, else `hello`; the goodbye `league` after a
+promotion this visit, else `bye_won` / `bye_lost`. Ten `chair_guard` lines (13.3's set, `friday`
+retagged `first` without the Friday). The DEV page's CHAIRS and `--chairs=gp` stay a test race (no
+fund, no pay, no records, the session's ladder).
+
+**The pay** (`ChairRace.pay_of`, pure, C12; chair_race.json `pay`):
+
+| | zł | respect |
+| --- | --- | --- |
+| Coffee fund, once a visit, at the first RACE | -20 (0 under 20 zł: on the firm) | |
+| A paid slot (the day's first three races): 1st / 2nd / 3rd / 4th-6th | 60 / 30 / 10 / 0 | 10 / 5 / 0 / 0 |
+| The day's first slot | its złoty twice (DISCRETIONARY BONUS), whatever the place | unchanged |
+| A league's first win, once a save (STAŻ's gentle races count as STAŻ) | +150 | +40 |
+| A race after the third, a ✕, no finish | 0 | 0 |
+
+**A paid race** is one that took a slot: a slot is taken **at GO** (`chair_match.gd` `started`, the
+rematch too) and saved at once, so a ✕ mid-race, an app killed mid-race or a DNF uses it and pays 0; the
+double belongs to slot 1, so quit-and-retry cannot keep it for a better race. "A day" is the device's
+date (`keep.chair_day`). `wallet.pay(zl, respect, "chair_gp")` only when money or respect moves (a spent
+day's races call nothing). `chair_gp` is in `NOT_JOBS` (not a finished job) and the new `NOT_DISTRICT`
+(not in Wola's count, critique-2 item 18). A perfect day: 120 + 60 + 60 - 20 = **220 zł** (C12); a decent
+hand's ETAT day about 60 to 90 zł; pong pays 80 to 150 zł a win with no cap.
+
+**The leagues** (saved): `keep.chair_league` is the highest open (STAŻ at first); STAŻ runs the gentle
+profile until `keep.chair_wins` is 1; ETAT opens on a podium in STAŻ proper, ZARZĄD on a win in ETAT
+(`next_league`, critique-2 item 18). The lobby picks the highest open; a chip picks a lower one.
+
+**Kept** (wallet.gd, no new section, no `VERSION` bump; `check_save` `_chairs`): `[keep]` `chair_league`,
+`chair_wins`, `chair_races`, `chair_first_<league>` (the day of its first win), `chair_day`, `chair_paid`,
+`chair_rev`; `[best]` `chair_gp_lap_<track>_r<rev>` and `chair_gp_<track>_r<rev>` at 0.01 s.
+`chair_race.json` has `"rev": 1`, raised by hand when a track or a feel number moves: a record of
+another rev is never read (critique-2 item 17). `wallet.record(key, s, step := 0.1)` now snaps first and
+then compares (17.836 against a kept 17.84 is no record); `fakes.gd`'s wallet the same.
+
+**The record headline** on the card's band, gold: `REKORD -0,12 S` / `RECORD -0.12 S` (the race), else
+`REKORD OKR. -0,08 S` (the lap), `PIERWSZY REKORD` / `FIRST RECORD` the first time. The 5x7 font has no
+U+2212, so the minus is a hyphen.
+
+**Checks:** C12 (the pay table, a perfect day, the save's ladder, the keys' rev); K's visit (the pill and
+the mark, GO IN, the chips, the fund once, the lift, four races with three paid and the fourth at 0, the
+records, a new day's ✕ on a slot, the goodbye and everything back, broke, LEAVE); `check_save` `_chairs`;
+C9 reads `chair_guard`; verify step `chairs-door` (the visit on the prebuilt city, `--chairs=door:bot`).
+Beehave and Dialogue Manager not used: Zenek says one line from the JSON bags, the lobby's buttons are a
+menu, no reply changes an outcome.
+
+**Cost:** idle, one distance test four times a second, the ring within 120 m, one map mark; the door's
+1,498 triangles poured: no other place pours in the Spire's sector, so the places' sector meshes go
+from 89 to 90 (`check_place_scripts`): **one draw call more, and its shadow pass, in that sector only**.
+No bench was run for 3a (the build container has no GPU; the Linux software renderer's frame times are
+not the phone's): the phone's BENCH card at the Spire is owed (PHONE-CHECK 15zzchairs3a). In the lobby the city's 3D is off (as in the race)
+and the canvas is drawn once per change.
+
+**Not in 3a:** the QUESTS row and icon, the invite after pong, a bubble at the canopy's front door
+(critique-2 item 16's second half), after hours, the ghost, the medal laps, the skins, the eased losses
+(`chair_lost_<league>`).
+
 ## 14. Open questions of the first spec (2026-11-30; the current list is 13.5)
 
 1. **Where the car stops at the Spire** is not measured (section 2). Default: the ring 25 m north of
