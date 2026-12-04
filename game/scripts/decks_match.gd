@@ -277,6 +277,7 @@ func _close() -> void:
 	_zone_of.clear()
 	# The sheets go with the view (decks_art.gd: never resident in the city).
 	_art = null
+	_fp.solid = null
 	Art.close()
 	_log("closed")
 	closed.emit()
@@ -886,7 +887,9 @@ func count_rects() -> int:
 	_fp.ci = null
 	_pen.rects = 0
 	_fp.rects = 0
+	var solid := _fp.solid
 	_draw_scene()
+	_fp.solid = solid
 	var n := _pen.rects + _fp.rects
 	_pen.ci = keep
 	_fp.ci = keep
@@ -1024,6 +1027,9 @@ func _draw_lanes() -> void:
 	var w := float(W)
 	var wf := w * FINE
 	var now := _now_x()
+	if _art != null:
+		# The lanes' rects batch with the desk drawn after them (decks_art.gd `use`).
+		_art.use(f, "desk")
 	# The lanes' screen: a dark bezel with a lit top edge, the two lanes on fine scanlines.
 	f.rect(0, (DESK_Y - 33) * FINE, wf, 33 * FINE, Color("#08090b"))
 	f.rect(0, (DESK_Y - 33) * FINE, wf, 1, Color("#2e3138"))

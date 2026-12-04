@@ -14,7 +14,7 @@ the foot's pivot inside it [px, py]), read by game/scripts/decks_art.gd:
   crowd.png  10 looks x 5 poses (bob, up, pump, clap, phone) x the four crowd rows, each row at its own
              size and darkness (the back rows sit in the dark), and a rim mask for each (white where
              the truss's light catches the top and the shoulders; tinted live by the room's colour);
-             Mati (cover, bob, up), Pan Kołek (shades, eyes), the bartender
+             Mati (cover, bob, up), Pan Kołek (shades, eyes), the bartender, a monitor wedge
   room.png   the concrete wall tile, the floor tile, a pillar, the truss tile, a moving head, the neon
              SMOŁA sign with its glow, the no-photo sticker, two posters, a red LED bar, the bar
              (bottles, counter, its amber light), a monitor wedge, the beam slices (one per width,
@@ -22,6 +22,8 @@ the foot's pivot inside it [px, py]), read by game/scripts/decks_art.gd:
   desk.png   the brushed-metal tile, the player (body, screen, platter, CUE and PLAY), the platter's
              label disc, the mixer panel (cropped live to the zone's width) and its right edge, the
              pitch panel, the crossfader cap, the pitch cap
+
+Each sheet has a 4 x 4 white block (`white`) for the view's flat rects.
 
 Standard library only. Colours from game/scripts/pixel_kit.gd's tokens (chair_art_sheets.tokens).
 """
@@ -329,8 +331,18 @@ def rim_mask(cell):
     return out
 
 
+def white():
+    """A 4 x 4 white block: decks_art.gd draws the view's flat rects from its inner 2 x 2 (pixel_kit.gd
+    `solid`), so they batch with the sheet's sprites."""
+    img = Img(4, 4)
+    img.rect(0, 0, 4, 4, (255, 255, 255))
+    return img
+
+
 def crowd(out, meta):
     pk = Pack(1024)
+    pk.add_img("white", white())
+    pk.add_img("wedge", wedge())
     for row, sc in enumerate(ROW_SCALE):
         for li, look in enumerate(LOOKS):
             for pose in POSES:
@@ -582,7 +594,7 @@ def room(out, meta):
     pk.add_img("poster_b", poster("#3ad8ff", ["PT 23:00", "SB 23:00"]))
     pk.add_img("led", led_bar())
     pk.add_img("bar", bar())
-    pk.add_img("wedge", wedge())
+    pk.add_img("white", white())
     for hw in BEAM_HW:
         pk.add_img("beam%d" % hw, beam_slice(hw))
     pk.add_img("pool", pool())
@@ -745,6 +757,7 @@ def pitch_cap():
 
 def desk(out, meta):
     pk = Pack(1024)
+    pk.add_img("white", white())
     pk.add_img("metal", metal_tile())
     pk.add_img("player", player())
     pk.add_img("label", label())

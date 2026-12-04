@@ -573,7 +573,10 @@ rect behind it, scanlines, a glow on NOW).
 **Cost.** The sheets are loaded when a set starts (`decks_art.gd open`) and dropped when the view
 closes (`close`): about 1.03 M pixels, 3.9 MiB RGBA8, never in the city. A frame is at most about 1,020
 draws (perfect bot, blend of mix 1 in band 3) against the 1,500 budget (was 1,443): the crowd is 3
-draws a person instead of about 6 rects, and the words are one draw a line. The canvas has 4x the
+draws a person instead of about 6 rects, and the words are one draw a line. The fine pen's flat rects are
+drawn from the current sheet's white block (`pixel_kit.gd` `solid`, `decks_art.gd` `use`), so each part
+batches with its sprites: the set's frame note reads 17 draw calls, 681 objects (122 without the white
+block; the old flat view 4 draw calls, 836 objects). The canvas has 4x the
 pixels of the old one (as the chair race's); the city's 3D is off during a set, so the phone's fill is
 the only thing to watch (phone check 15zzdecksglow).
 

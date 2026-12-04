@@ -733,8 +733,8 @@ func _view() -> void:
 			if r > top:
 				top = r
 				top_at = "%s mix %d, band %d%s" % [v.sim.phase_name(), v.sim.mix + 1, v._band, ", the receipt" if v._shown else ""]
-	if Art.loaded():
-		_fail("look: the sheets stayed loaded after the set closed")
+	if Art.loaded() or v._fp.solid != null:
+		_fail("look: the sheets stayed loaded (or held by the fine pen) after the set closed")
 	if got.size() != 1 or not shut[0]:
 		_fail("view: finished %d time(s), closed %s after %d frames" % [got.size(), shut[0], n])
 	elif int((got[0] as Dictionary)["tier"]) != 3:
@@ -757,8 +757,8 @@ func _view() -> void:
 	v.leave()
 	if not got.is_empty() or not shut[0] or v.inside or v.sim != null or v.is_processing():
 		_fail("view: the ✕ gave finished %d, closed %s, inside %s" % [got.size(), shut[0], v.inside])
-	if Art.loaded():
-		_fail("look: the sheets stayed loaded after the ✕")
+	if Art.loaded() or v._fp.solid != null:
+		_fail("look: the sheets stayed loaded (or held by the fine pen) after the ✕")
 	v.queue_free()
 	root.size = old
 

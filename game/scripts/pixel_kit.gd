@@ -122,6 +122,11 @@ var rects := 0
 ## text() as stamp() (one cached texture a word instead of one rect a run): Za deckami's pen sets it, so
 ## its bubbles and receipt fit its per-frame budget (decks_match.gd, the 2026-12-04 glow-up).
 var stamp_text := false
+## With a texture here rect() draws the sheet's white texels `solid_src` stretched instead of an
+## untextured rect, so the pen's rects batch with its sprites from the same sheet: one draw call, not one
+## per switch (Za deckami's fine pen, decks_art.gd `use`).
+var solid: Texture2D
+var solid_src := Rect2()
 ## stamp()'s words as white textures, by the upper-cased text; this pen's own, so they go with it
 ## (cleared past STAMPS_MAX).
 var _stamps: Dictionary = {}
@@ -148,6 +153,9 @@ func rect(x: float, y: float, w: float, h: float, c: Color) -> void:
 	var y0 := roundf(o.y + roundf(y) * u)
 	var x1 := roundf(o.x + roundf(x + w) * u)
 	var y1 := roundf(o.y + roundf(y + h) * u)
+	if solid != null:
+		ci.draw_texture_rect_region(solid, Rect2(x0, y0, maxf(1.0, x1 - x0), maxf(1.0, y1 - y0)), solid_src, c)
+		return
 	ci.draw_rect(Rect2(x0, y0, maxf(1.0, x1 - x0), maxf(1.0, y1 - y0)), c)
 
 

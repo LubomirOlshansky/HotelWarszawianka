@@ -13,6 +13,10 @@ extends RefCounted
 ## slices, the floor pool, haze), desk.png (brushed metal, the player with its platter, the label, the
 ## mixer and its right end, the pitch panel, the two fader caps).
 ##
+## Flat rects on the fine pen are drawn from the current sheet's white block (`use`, pixel_kit.gd
+## `solid`), so each part of the frame is one batch: 17 draw calls in a set's frame note (Linux, lavapipe) instead
+## of 122 without it (the old flat view: 4).
+##
 ## Memory: the sheets are loaded by `open()` when a set starts and dropped by `close()` when the view
 ## closes (the textures go with the last reference), never at launch: about 4 MiB of RGBA8 while a set
 ## is on, nothing in the city (check_decks.gd checks both). Cost a frame: about 330 sprite draws from
@@ -122,7 +126,7 @@ static func missing() -> PackedStringArray:
 	for tag: String in ["shades", "eyes"]:
 		want.append_array(["crowd/kolek_" + tag, "crowd/kolek_rim_" + tag])
 	want.append_array(["crowd/bartender", "room/wall", "room/floor", "room/pillar", "room/truss", "room/head",
-			"room/neon", "room/sticker", "room/poster_a", "room/poster_b", "room/led", "room/bar", "room/wedge",
+			"room/neon", "room/sticker", "room/poster_a", "room/poster_b", "room/led", "room/bar", "crowd/wedge", "crowd/white", "room/white", "desk/white",
 			"room/pool", "room/haze", "desk/metal", "desk/player", "desk/label", "desk/mixer", "desk/mixer_r",
 			"desk/pitch", "desk/xf_cap", "desk/pitch_cap"])
 	for hw: Variant in _beam_hw:
@@ -146,6 +150,25 @@ static func pivot_of(key: String) -> Vector2:
 ## The platter's centre in the player sprite and its radius (fine px).
 static func platter() -> Vector3:
 	return _platter
+
+
+## The pen's rects from `sheet`'s white block (pixel_kit.gd `solid`): they batch with that sheet's
+## sprites. "" back to untextured rects.
+func use(p: Kit, sheet: String) -> void:
+	var tex: Texture2D = null
+	match sheet:
+		"crowd":
+			tex = _crowd_tex
+		"room":
+			tex = _room_tex
+		"desk":
+			tex = _desk_tex
+	var r: Rect2 = _rects.get(sheet + "/white", Rect2())
+	if tex == null or r.size == Vector2.ZERO:
+		p.solid = null
+		return
+	p.solid = tex
+	p.solid_src = Rect2(r.position + Vector2(1, 1), Vector2(2, 2))
 
 
 func _spr(p: Kit, tex: Texture2D, key: String, x: float, y: float, mod := Color.WHITE) -> void:
@@ -186,6 +209,7 @@ func _tiles(p: Kit, tex: Texture2D, key: String, x0: float, x1: float, y: float,
 func room(p: Kit, empty := false) -> void:
 	var w := v.wf
 	var rt := _room_tex
+	use(p, "room")
 	p.rect(0, 0, w, 304, Kit.VOID)
 	p.rect(0, 4, w, 6, Color("#1d1f24"))
 	p.rect(0, 4, w, 1, Color("#2e3138"))
@@ -288,6 +312,7 @@ func _person(p: Kit, key: String, x: float, foot: float, rim_key := "", rim := C
 ## One of the crowd: row 0..3 (back to front), look, pose, its foot (fine px), the rim's colour.
 func dancer(p: Kit, row: int, look: int, pose: String, x: float, foot: float, rim: Color, phone := false) -> void:
 	var sc: float = [1.0, 1.22, 1.5, 1.8][row]
+	use(p, "crowd")
 	p.rect(roundf(x - 7.0 * sc), roundf(foot - 1.0), roundf(14.0 * sc), 3, Color(0, 0, 0, 0.45))
 	var key := "%d_%d_%s" % [row, look, pose]
 	_person(p, "crowd/d" + key, x, foot, "crowd/r" + key, rim)
@@ -298,24 +323,28 @@ func dancer(p: Kit, row: int, look: int, pose: String, x: float, foot: float, ri
 
 ## Mati front left in his violet shirt: a hand over his eyes when cold, arms up when hot.
 func mati(p: Kit, x: float, foot: float, pose: String) -> void:
+	use(p, "crowd")
 	_person(p, "crowd/mati_" + pose, x, foot, "crowd/mati_rim_" + pose, Color(0.71, 0.3, 1.0, 0.5))
 
 
 ## Pan Kołek: the long black coat, the sunglasses (off for a second on `shades`).
 func kolek(p: Kit, x: float, foot: float, rim: Color) -> void:
+	use(p, "crowd")
 	var tag := "eyes" if v.shades else "shades"
 	_person(p, "crowd/kolek_" + tag, x, foot, "crowd/kolek_rim_" + tag, rim)
 
 
 func wedge(p: Kit, cx: float, y: float) -> void:
-	var r: Rect2 = rect_of("room/wedge")
-	_spr(p, _room_tex, "room/wedge", roundf(cx - r.size.x * 0.5), y)
+	use(p, "crowd")
+	var r: Rect2 = rect_of("crowd/wedge")
+	_spr(p, _crowd_tex, "crowd/wedge", roundf(cx - r.size.x * 0.5), y)
 
 
 # --- the desk --------------------------------------------------------------------------------------
 
 ## The desk's metal from fine row y0 down to the bottom of the canvas, its top edge.
 func desk_bed(p: Kit, y0: float, h: float) -> void:
+	use(p, "desk")
 	var r: Rect2 = rect_of("desk/metal")
 	var y := y0
 	while y < y0 + h:
