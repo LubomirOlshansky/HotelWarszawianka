@@ -61,6 +61,9 @@ const BUDGET := {
 		"pth_higieniczne": 2550,
 		"solec_residence": 2850,
 		"gfk_polonia": 2500,
+		"pod_gryfami": 1900,
+		"indigo": 1950,
+		"brzozowski": 1450,
 		"rez_symfonia": 2900,
 		"symfonia": 1300,
 		"stacja_dializ": 1450,
@@ -209,6 +212,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (str(bld.get("kind", "")) == "roof" and Rect2(-735, -670, 20, 15).has_point(c)) \
 				or name in ["Atrium 2", "Mennica Legacy Tower Budynek Zachodni", "Apartamenty Pereca"] \
 				or name == "Kamienica Bagieńskiego" \
+				or name in ["Kamienica pod Gryfami", "Indigo", "Pałac Brzozowskich"] \
 				or name in ["Mokotowska Square", "Stratos Office Center", "Norway House"] \
 				or name in ["Nobu Hotel Warsaw", "Służba Wywiadu Wojskowego"] \
 				or name in ["Pałac Teppera-Dückerta", "Villa Bogoria"] \
@@ -843,6 +847,27 @@ func _check_zones(marks, data: Dictionary) -> void:
 		if not _host_at(marks, at, {}).is_empty() or not marks.replaces(at) or not marks.sites.any(
 				func(s: Dictionary) -> bool: return s["key"] == block):
 			problems.append("bibl_krasinskich: the neighbouring street model %s was taken over" % block)
+	# Row 76 claims each LoD2 bounds centre and leaves the nearby runs and frontage sites.
+	var royal_route := {
+		"pod_gryfami": [Vector2(-197.14, 472.76), [Vector2(-224.62, 458.62), Vector2(-168.24, 464.34)]],
+		"indigo": [Vector2(-187.06, 143.34), []],
+		"brzozowski": [Vector2(-458.21, 202.70), [Vector2(-450.25, 240.44), Vector2(-437.14, 186.93)]],
+	}
+	for key: String in royal_route:
+		var run: Vector2 = royal_route[key][0]
+		if not marks.replaces(run) or marks.keeps_lod2_roof(run) or _host_at(marks, run, {}).get("key") != key:
+			problems.append("%s: its LoD2 run would stay or be claimed by another site" % key)
+		for at: Vector2 in royal_route[key][1]:
+			if marks.replaces(at):
+				problems.append("%s: the neighbouring LoD2 run at %s would be dropped" % [key, at])
+	# The LoD2 run east of the hotel already belongs to the whole-building model at Smolna 38.
+	if _host_at(marks, Vector2(-158.65, 134.84), {}).get("key") != "smolna38":
+		problems.append("indigo: the adjoining run no longer belongs to Smolna 38")
+	for key: String in ["pf_b6926", "smolna38", "blk_28513084", "pf_b12779"]:
+		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == key):
+			problems.append("row 76: neighbouring site %s is missing" % key)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_30620658", "pf_28126423"]):
+		problems.append("row 76: a superseded street block or photo front is still registered")
 	if dropped < 3 or kept < 3:
 		problems.append("the zone test found %d buildings to drop and %d to keep (map changed?)" % [dropped, kept])
 	print("check_sites: zones: %d buildings dropped under the sites, %d neighbours kept" % [dropped, kept])
@@ -1079,6 +1104,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks.build(rec, Rect2(), key)
 		"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki", "boduen", "rostkowski", "krongold", "urzad_telekom", "cst", "pasaz_saski", "saski_park", "grzybowska_park", "min_nauki", "kiersnowska":
 		"rpo", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski", "solec_residence", "gfk_polonia":
+		"rpo", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski", "pod_gryfami", "indigo", "brzozowski":
 			marks.build(rec, Rect2(), key)
 		"krakowiacy":
 			marks._build_krakowiacy(s)

@@ -773,6 +773,15 @@ const INFO := {
 	"krongold": ["Kamienica Wolfa Krongolda",
 			"Odnowiona kamienica z narożną attyką przy Złotej i Żelaznej.",
 			"A restored tenement with a corner attic at Złota and Żelazna."],
+	"pod_gryfami": ["Kamienica pod Gryfami",
+			"Trzy kopułki i gryfy nad placem Trzech Krzyży.",
+			"Three domes and bronze griffins above Three Crosses Square."],
+	"indigo": ["Hotel przy Smolnej 40",
+			"Biała kamienica z mansardą i szklanym atrium.",
+			"A white tenement with a mansard roof and a glazed atrium."],
+	"brzozowski": ["Pałac Brzozowskich",
+			"Pałac z kolumnowym gankiem ukryty w podwórzu przy Brackiej.",
+			"A columned palace hidden in a courtyard off Bracka."],
 	"mokotowska_square": ["Mokotowska Square",
 			"Jasny biurowiec dawnego Metalexportu przy Mokotowskiej.",
 			"The former Metalexport offices in pale stone on Mokotowska."],
@@ -2087,6 +2096,7 @@ func _find_sites() -> void:
 	_find_min_nauki()
 	_find_kiersnowska()
 	_find_solec_ludna()
+	_find_royal_route_houses()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2930,6 +2940,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_pth_higieniczne(s)
 			"smolna38":
 				_build_smolna38(s)
+			"pod_gryfami":
+				_build_pod_gryfami(s)
+			"indigo":
+				_build_indigo(s)
+			"brzozowski":
+				_build_brzozowski(s)
 			"jerozolimskie57":
 				_build_jerozolimskie57(s)
 			"nowogrodzka31":
