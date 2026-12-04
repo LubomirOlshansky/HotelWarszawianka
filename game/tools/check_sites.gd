@@ -47,6 +47,8 @@ const BUDGET := {
 		"kai": 1375,
 		"pod_strzelcem": 2980,
 		"instytut_pileckiego": 1300,
+		"tyszkiewicz_potocki": 1950,
+		"grodzicki": 2000,
 		"rez_symfonia": 2900,
 		"symfonia": 1300,
 		"stacja_dializ": 1450,
@@ -173,6 +175,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				"norway_house", "ibis_styles", "ibis_budget", "moxy_city", "ibis_styles_city",
 				"rpo", "nobu_hotel", "sww",
 				"teppera_duckerta", "villa_bogoria", "bagienski"] and s.has("skin"):
+				"teppera_duckerta", "villa_bogoria", "bagienski", "tyszkiewicz_potocki", "grodzicki"] and s.has("skin"):
 			problems.append("%s: still a skin site, not a model" % s["key"])
 	var dropped := 0
 	var kept := 0
@@ -625,6 +628,30 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for site: Dictionary in marks.sites:
 		if site["key"] in ["pf_b12755", "blk_84866914", "pf_b1493", "pf_b12865", "pf_b392"]:
 			problems.append("%s: the replaced photo front or street block is still registered" % site["key"])
+	# Row 66: Grodzicki's run is independent. The palace is one part of the campus run shared
+	# with the archive and Uruski, so it uses a local below-grade cut and keeps the run centre.
+	var grodzicki_run := Vector2(-522.04, -672.90)
+	var palace_shell := Vector2(-492.0, -726.0)
+	for key: String in ["grodzicki", "tyszkiewicz_potocki"]:
+		var at := grodzicki_run if key == "grodzicki" else palace_shell
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+			problems.append("%s: its mapped shell or independent roof run would stay" % key)
+	var campus_run := Vector2(-469.39, -712.73)
+	if marks.replaces(campus_run) or marks.skin_of("uruski").is_empty():
+		problems.append("tyszkiewicz_potocki: the shared campus run or its Uruski skin would be lost")
+	var palace_cuts: Array = marks.lod2_tops.filter(func(cut: Array) -> bool:
+		return Geometry2D.is_point_in_polygon(palace_shell, cut[0]) and float(cut[1]) < 0.0)
+	if palace_cuts.size() != 1:
+		problems.append("tyszkiewicz_potocki: the palace portion of the campus run would stay")
+	for at: Vector2 in [Vector2(-468.0, -758.0), Vector2(-449.0, -746.0),
+			Vector2(-540.0, -635.0), Vector2(-503.0, -634.0), Vector2(-592.0, -704.0)]:
+		if marks.replaces(at):
+			problems.append("Royal Route #66: the neighbour at %s would be dropped" % at)
+		for cut: Array in palace_cuts:
+			if Geometry2D.is_point_in_polygon(at, cut[0]):
+				problems.append("tyszkiewicz_potocki: the palace cut reaches a neighbour at %s" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_24881939", "pf_b7088"]):
+		problems.append("Royal Route #66: a replaced street block or photo front is still registered")
 	if dropped < 3 or kept < 3:
 		problems.append("the zone test found %d buildings to drop and %d to keep (map changed?)" % [dropped, kept])
 	print("check_sites: zones: %d buildings dropped under the sites, %d neighbours kept" % [dropped, kept])
@@ -821,6 +848,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		"norway_house":
 			marks._build_norway_house(s)
 		"rpo", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski", "moxy_city", "ibis_styles_city":
+		"rpo", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski", "tyszkiewicz_potocki", "grodzicki":
 			marks.build(rec, Rect2(), key)
 		"krakowiacy":
 			marks._build_krakowiacy(s)

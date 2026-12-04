@@ -293,6 +293,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
 	"28894937",  # Królewska 27: the ministry replaces its street block
+	"24881939",  # Pałac Tyszkiewiczów-Potockich: whole mass in old_town.gd
 	"13743480",  # Ministerstwo Aktywów Państwowych: whole model with an open court
 	"13743479",  # Wspólna 2/4: whole model with three courts
 	"6947575",  # Atelier Residence: whole podium, terraces and attached core
