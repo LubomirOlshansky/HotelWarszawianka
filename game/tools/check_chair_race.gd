@@ -19,7 +19,8 @@ extends SceneTree
 ##       when the speed into the wall is over spin_normal, the nose within 15° of the track after it;
 ##   C8  the start: perfect, good, late, too early (a wheel-spin), a thumb held through the lights;
 ##   C9  the data: every ui pair in both languages, no brand_denylist.json entry, `bank` set and its
-##       value nowhere else in game/data;
+##       value nowhere else in game/data; PR 2c: the `chair_*` lines of dialogue.json (both languages, the
+##       strip's two rows of 26, the crowd's 20, a glyph for every character, no unfilled token, the tags);
 ##   C10 the items and hazards on synthetic states (PR 2b): each item's effect and length, the shield, six
 ##       patches at most, the owner's 2 s, the tray's respawn and one a lap, the draws' weights summing to
 ##       1 and the league's items only, Brajan's swap, the 3 s rule, Reply All's two targets and its two hits
@@ -27,10 +28,13 @@ extends SceneTree
 ##       tiers, the lift lobby one event at a time, the fog not over the trays;
 ##   DG  the digests: with items and hazards off a race is 2a's to the bit (2a's digests, held here), and
 ##       with them on the three races 2c must not move (critique-2 item 11);
-##   C11 the view: at most 300 rects a frame at the grid and mid-race (items and hazards drawn), the card
-##       drawn once and then held; the zones 44 pt or more, apart (the item disc is carved out of KICK),
+##   C11 the view: at most 300 rects a frame at the grid and mid-race (items and hazards drawn; PR 2c: the
+##       riders, the crowd, the words and the minimap with them), the card drawn once and then held, AGAIN
+##       not started or armed under a finger still down and armed once they lift (critique-2 item 13); the zones 44 pt or more, apart (the item disc is carved out of KICK),
 ##       inside the safe area on a 19.5:9 and a 4:3 screen; the item disc's centre within 100 pt of the
 ##       KICK thumb's rest point and clear of its shadow (critique-2 item 9);
+##   GP  the card's gap (PR 2c, critique-2 item 14): the race runs on after your finish until the next chair
+##       is in (or `card.run_on` s); the gap shown is within 0.2 s of the race run to its end in 95 %;
 ##   C13 the camera: the chair and its point 1 s ahead never in a thumb shadow (both screens);
 ##   K   chair_race.gd on the kit: the HUD aside, the car's process off, the city's 3D off, a race played
 ##       by the decent script to its card, then all of it back; `parse` of the flag, PT-72's DEV start and
@@ -71,6 +75,8 @@ const Hud := preload("res://scripts/hud.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Main := preload("res://scripts/main.gd")
 const Messages := preload("res://scripts/messages.gd")
+const PixelFont := preload("res://scripts/pixel_font.gd")
+const Dialogue := preload("res://scripts/dialogue.gd")
 
 ## 2a's race with items and hazards off (seed, league, the decent script on chair 0, run to the end): the
 ## md5 of digest(), measured on 2a's code. It never moves: 2b's items and hazards are off the 2a path. ETAT
@@ -168,7 +174,7 @@ func _go() -> void:
 	var times := PackedStringArray()
 	for part: Array in [["C9", _c9], ["C2", _c2], ["BT", _bt], ["C1", _c1], ["C8", _c8], ["C7", _c7], ["C6", _c6],
 			["C10", _c10], ["DG", _dg], ["B1", _b1], ["B2", _b2], ["B3", _b3], ["C4", _c4], ["B4", _b4], ["B8", _b8],
-			["B9", _b9], ["RB", _rb], ["B6", _b6], ["C11", _c11], ["C13", _c13], ["B10", _b10], ["RH", _rh], ["KQ", _kq],
+			["B9", _b9], ["RB", _rb], ["B6", _b6], ["C11", _c11], ["GP", _gp], ["C13", _c13], ["B10", _b10], ["RH", _rh], ["KQ", _kq],
 			["K", _kit]]:
 		if not only.is_empty() and not str(part[0]) in only:
 			continue
@@ -305,6 +311,7 @@ func _c9() -> void:
 			var re := RegEx.create_from_string("(^|[^\\p{L}])" + _escape(d) + "($|[^\\p{L}])")
 			if re.search(low) != null:
 				_fail("C9: '%s' names '%s' (brand_denylist.json)" % [w, d])
+	_c9_lines()
 	var name := str(bank[1])
 	for f in DirAccess.get_files_at("res://data"):
 		if not f.ends_with(".json"):
@@ -314,6 +321,63 @@ func _c9() -> void:
 		var allowed := 2 if f == "chair_race.json" else 0
 		if n > allowed:
 			_fail("C9: the bank's name is written %d time(s) in %s (only `bank` may hold it)" % [n, f])
+
+
+## C9 on the words of PR 2c (chair-race.md 13.2 E, critique-2 item 21): every `chair_*` group of
+## dialogue.json has both languages; the callout strip's groups (`chair_race`, `chair_grid`) two rows of
+## STRIP_ROW characters at most; the crowd's and the passes' one row of 20; every character has a glyph in
+## the 5x7 font (the result card's lines, wrapped, too); no token left unfilled (2c fills none); no
+## brand_denylist.json entry. The tags the view asks for are there.
+func _c9_lines() -> void:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
+	if not d is Dictionary:
+		_fail("C9: dialogue.json does not load")
+		return
+	var deny := _denylist()
+	var limits := {"chair_race": [2, Match.STRIP_ROW], "chair_grid": [2, Match.STRIP_ROW], "chair_crowd": [1, 20],
+			"chair_pass": [1, 20], "chair_result": [9, 999]}
+	var n := 0
+	for g: String in limits:
+		var lines: Array = (d as Dictionary).get(g, [])
+		if lines.is_empty():
+			_fail("C9: dialogue.json has no `%s`" % g)
+			continue
+		var lim: Array = limits[g]
+		for l: Array in lines:
+			n += 1
+			if l.size() < 2 or str(l[0]).strip_edges() == "" or str(l[1]).strip_edges() == "":
+				_fail("C9: a `%s` line is not a pair in both languages: %s" % [g, l])
+				continue
+			for k in 2:
+				var w := str(l[k])
+				var rows := w.split("\n")
+				if rows.size() > int(lim[0]):
+					_fail("C9: `%s` '%s' has %d rows, %d at most" % [g, w, rows.size(), int(lim[0])])
+				for r in rows:
+					if r.length() > int(lim[1]):
+						_fail("C9: `%s` row '%s' is %d characters, %d at most" % [g, r, r.length(), int(lim[1])])
+				if w.contains("{") or w.contains("}"):
+					_fail("C9: `%s` '%s' has an unfilled token" % [g, w])
+				for ch in w.to_upper().replace("\"", "”").replace("\n", " "):
+					if ch != " " and PixelFont.char_width(ch) == 0:
+						_fail("C9: `%s` '%s': no glyph for '%s' in the 5x7 font" % [g, w, ch])
+				var low := w.to_lower()
+				for dn in deny:
+					var re := RegEx.create_from_string("(^|[^\\p{L}])" + _escape(dn) + "($|[^\\p{L}])")
+					if re.search(low) != null:
+						_fail("C9: `%s` '%s' names '%s' (brand_denylist.json)" % [g, w, dn])
+	var tags := {"chair_race": ["lap2", "lap3", "cake", "lift", "paper", "reply_all", "notes", "ooo", "espresso", "soft", "wet_floor", "spin"],
+			"chair_grid": ["olek", "bozena", "brajan", "aga", "marek", "false_start"], "chair_pass": ["olek", "bozena", "brajan", "aga", "marek"],
+			"chair_result": ["p1", "p23", "p46", "dnf"]}
+	for g: String in tags:
+		var have := PackedStringArray()
+		for l: Array in (d as Dictionary).get(g, []):
+			if l.size() > 2 and l[2] is Dictionary:
+				have.append(str((l[2] as Dictionary).get("only", "")))
+		for t: String in tags[g]:
+			if not t in have:
+				_fail("C9: `%s` has no line for '%s'" % [g, t])
+	print("chair_race: C9 %d chair_* lines in dialogue.json: both languages, rows, glyphs, the denylist" % n)
 
 
 func _denylist() -> PackedStringArray:
@@ -1384,7 +1448,8 @@ func _kq() -> void:
 # ---- B10: the length ----
 
 func _b10() -> void:
-	var again := Match.RESULT_AFTER + 3.0 * float((Sim.table()["tune"] as Dictionary).get("count_rematch", 0.5))
+	# PR 2c: AGAIN arms ARM_S s after the card (critique-2 item 13), the soonest a thumb can start the next.
+	var again := Match.RESULT_AFTER + Match.ARM_S + 3.0 * float((Sim.table()["tune"] as Dictionary).get("count_rematch", 0.5))
 	print("chair_race: B10 decent's median ETAT race %.1f s (58 to 66); AGAIN to GO %.1f s (5 at most)" % [_decent_etat, again])
 	if _decent_etat < 58.0 or _decent_etat > 66.0:
 		_fail("B10: decent's median ETAT race is %.1f s, want 58 to 66" % _decent_etat)
@@ -1428,10 +1493,14 @@ func _c11() -> void:
 			_fail("C11: at %s the item disc lies in the KICK thumb's shadow" % size)
 	var old := root.size
 	root.size = Vector2i(2532, 1170)
+	# PR 2c: the words on (the strip, the crowd's bubble, the passes count in the budget).
+	var talk := Dialogue.new()
+	root.add_child(talk)
 	for track in Sim.TRACKS:
 		var v := Match.new()
 		root.add_child(v)
 		v.track = track
+		v.talk = talk
 		v.auto = "decent"
 		var top := 0
 		var top_at := ""
@@ -1466,15 +1535,98 @@ func _c11() -> void:
 		if v.W != 467:
 			_fail("C11: the canvas is %d wide at 2532x1170, want 467" % v.W)
 		print("chair_race: C11 the %s: at most %d rects a frame (%s); the card %d rects once" % [track, top, top_at, card])
+		# Critique-2 item 13: AGAIN waits for every finger to lift and ARM_S s; a thumb still tapping
+		# KICK at the finish does not start the next race.
+		var sim_was := v.sim
+		v._fingers[5] = "kick"
+		var ac := v._to_screen(v._again_rect.get_center())
+		v._press(6, ac)
+		for f in 90:
+			v._process(1.0 / 60.0)
+		v._press(7, ac)
+		if v.sim != sim_was or v._armed:
+			_fail("C11: AGAIN started or armed under a finger still down (critique-2 item 13)")
+		v._release(5)
+		v._release(6)
+		v._release(7)
+		v._process(1.0 / 60.0)
+		if not v._armed:
+			_fail("C11: AGAIN did not arm once every finger lifted after %.1f s" % Match.ARM_S)
 		# AGAIN from the card: a new race at the short countdown.
-		v._again()
+		v._press(8, ac)
+		if v.sim == sim_was:
+			_fail("C11: an armed AGAIN did not start the rematch")
 		if v.sim == null or v.sim.phase != Sim.GRID or absf(v.sim.count_step - v.sim.count_rematch) > 1e-6:
 			_fail("C11: AGAIN did not start a rematch")
 		v.leave()
 		if v.inside or v.is_processing():
 			_fail("C11: the ✕ did not close the view")
 		v.queue_free()
+	talk.queue_free()
 	root.size = old
+
+
+## GP, the card's gap measured (critique-2 item 14): after the player's finish the race runs on
+## (chair_match.gd `run_on`) and `card_gap` reads the next chair's real finish; within 0.2 s of the gap the
+## same race run to its end gives, in 95 % of ETAT races (the decent script). Printed: the largest miss and
+## how many winners' runners-up were not in after the run-on.
+func _gp() -> void:
+	var n := 0
+	var good := 0
+	var worst := 0.0
+	var late := 0
+	var most := Match.card_num("run_on", 3.0)
+	# The quick run: 20 races (about 12 s on four threads); the full run all the seeds.
+	var count := seeds if full else mini(seeds, 20)
+	var out: Array = []
+	out.resize(count)
+	var lock := Mutex.new()
+	var one := func(k: int) -> void:
+		var r := _gp_one(k + 1, most)
+		lock.lock()
+		out[k] = r
+		lock.unlock()
+	var task := WorkerThreadPool.add_group_task(one, count, -1, true, "chair gaps")
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	for r: Array in out:
+		if r.is_empty():
+			continue
+		n += 1
+		if not bool(r[2]):
+			late += 1
+		var err := absf(float(r[1]) - float(r[0]))
+		worst = maxf(worst, err)
+		if err <= 0.2:
+			good += 1
+	var share := good * 100.0 / maxf(n, 1)
+	print("chair_race: GP the card's gap within 0.2 s of the race run to its end in %.0f %% of %d (95 wanted); largest miss %.2f s; %d winners' runners-up not in after %.1f s" % [share, n, worst, late, most])
+	if n == 0 or share < 95.0:
+		_fail("GP: the card's gap is within 0.2 s in %.0f %% of %d races, want 95" % [share, n])
+
+
+## One GP race: [the true gap, the card's gap, whether the card's was measured]; [] when there is no truth
+## (the player or the next chair did not finish).
+static func _gp_one(sd: int, most: float) -> Array:
+	var o := {"player": Sim.script("decent"), "league": "etat", "to_end": true}
+	var ref := Sim.new(sd, o)
+	ref.keep_events = false
+	while ref.phase != Sim.DONE:
+		ref.tick()
+	var s := Sim.new(sd, o)
+	s.keep_events = false
+	while s.phase != Sim.DONE and s.finish_t[0] < 0.0:
+		s.tick()
+	if s.finish_t[0] < 0.0:
+		return []
+	Match.run_on(s, most)
+	var g := Match.card_gap(s)
+	var me := ref.place[0]
+	for j in range(1, ref.n):
+		if me > 1 and ref.place[j] == me - 1:
+			return [ref.finish_t[0] - ref.finish_t[j], g[0], g[2]]
+		if me == 1 and ref.place[j] == 2 and ref.finish_t[j] >= 0.0:
+			return [ref.finish_t[j] - ref.finish_t[0], g[0], g[2]]
+	return []
 
 
 func _safe(size: Vector2) -> Rect2:

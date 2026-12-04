@@ -40,6 +40,7 @@ func _initialize() -> void:
 	var map: Node3D = MapBuilder.new()
 	root.add_child(map)
 	map._setup(JSON.parse_string(FileAccess.get_file_as_string(MAP_PATH)), ShaderMaterial.new(), ShaderMaterial.new())
+	map._freeze_heights()  # TD-31: the stores the game makes at setup, not on first read
 	var fails: Array[String] = []
 	var views: Array[Vector3] = []
 	for k in YAWS:
