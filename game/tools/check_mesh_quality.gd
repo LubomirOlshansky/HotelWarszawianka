@@ -233,6 +233,8 @@ const BUDGET := {
 	"torwar2": 1150,
 	"ibis_styles": 1900,
 	"ibis_budget": 2200,
+	"moxy_city": 2125,
+	"ibis_styles_city": 1550,
 	"sad_okregowy": 7000,
 	"nbp": 1000,  # 2026-11-16 from photos, the whole branch: the folded panel bands, the glass ground floor, the steps, the white wall with the eagle and NBP, the stair slot, planters
 	"nbp_centrala": 3000,  # 2026-11-29 from 3D Tiles, the whole head office (high U and crosswing, two courts, stone north front, glazed hall, Warecka link): 2984 tris; L2 plan in docs/landmarks/specs/nbp_centrala.md

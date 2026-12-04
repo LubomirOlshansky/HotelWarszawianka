@@ -749,6 +749,12 @@ const INFO := {
 	"instytut_pileckiego": ["Instytut Pileckiego",
 			"Siedziba instytutu badającego historię XX wieku przy Siennej 82.",
 			"The institute at Sienna 82 studies twentieth-century history."],
+	"moxy_city": ["Hotel Moksi przy Towarowej",
+			"Grafitowy hotel z miedzianą kratą przy Towarowej 36.",
+			"A charcoal hotel with a copper grid at Towarowa 36."],
+	"ibis_styles_city": ["Hotel Ibik przy Grzybowskiej",
+			"Hotel przy Grzybowskiej 43 z pasami niebieskiego szkła.",
+			"A hotel at Grzybowska 43 with bands of blue glass."],
 	"mokotowska_square": ["Mokotowska Square",
 			"Jasny biurowiec dawnego Metalexportu przy Mokotowskiej.",
 			"The former Metalexport offices in pale stone on Mokotowska."],
@@ -2006,6 +2012,7 @@ func _find_sites() -> void:
 	_find_south_centre_offices()
 	_find_nobu_and_sww()
 	_find_ibis_hotels()
+	_find_wola_city_hotels()
 	var bagienski := _landmark("Kamienica Bagieńskiego")
 	if bagienski.size() >= 3:
 		_add_site("bagienski", [bagienski])
@@ -2337,6 +2344,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_pod_strzelcem(s)
 			"instytut_pileckiego":
 				_build_instytut_pileckiego(s)
+			"moxy_city":
+				_build_moxy_city(s)
+			"ibis_styles_city":
+				_build_ibis_styles_city(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":

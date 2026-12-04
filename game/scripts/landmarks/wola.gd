@@ -7441,3 +7441,277 @@ func _pilecki_sienna(a: Vector2, b: Vector2) -> void:
 	kit_lobby(entry - 1.59, entry + 1.59, 2.98, Color("#b5a88b"))
 	kit_canopy(entry, _g + 4.08, 1.94, 0.88, PILECKI_TRIM, PILECKI_WALL)
 	_kquad(entry - 0.62, entry + 0.62, _g + 4.47, _g + 4.68, 0.045, PILECKI_TRIM)
+
+
+# --- Moxy Warsaw City and ibis Styles Warszawa City (docs/landmarks/specs/) -----------------
+
+const MOXY_CITY_WALL := Color("#4b5055")
+const MOXY_CITY_ROOF := Color("#42464c")
+const MOXY_CITY_COPPER := Color("#bf7654")
+const MOXY_CITY_FRAME := Color("#242a31")
+const MOXY_CITY_GLASS := Color("#5e7986")
+const MOXY_CITY_CORNER_GLASS := Color("#708b96")
+const MOXY_CITY_SIGN := Color("#fa5bb6")
+const MOXY_CITY_TOWAROWA := [2.15, 1, 1, 1, 0.95, 1, 1, 1, 1, 1, 1, 1,
+	1, 1, 1, 1, 1, 1, 1, 1, 1, 0.9]
+const IBIS_CITY_WALL := Color("#3b4653")
+const IBIS_CITY_PARTY_WALL := Color("#aaa9a2")
+const IBIS_CITY_ROOF := Color("#525963")
+const IBIS_CITY_TERRACE := Color("#777a7d")
+const IBIS_CITY_GLASS := Color("#64818a")
+const IBIS_CITY_FRAME := Color("#222b34")
+const IBIS_CITY_LIME := Color("#70833c")
+const IBIS_CITY_SIGN := Color("#fff3dc")
+const IBIS_CITY_WALICOW := [0.8, 2, 2, 2, 2, 2, 2, 2, 2, -1.5]
+const IBIS_CITY_GRZYBOWSKA := [0.7, 2, 2, 2, 2, 2, 2, -1.2]
+
+
+## Both maps carry the named outlines. The old office and warehouses behind Moxy
+## and the apartments adjoining ibis have their centres outside the hotel zones.
+func _find_wola_city_hotels() -> void:
+	_add_site("moxy_city", [_landmark("Moxy Warsaw City")])
+	_add_site("ibis_styles_city", [_landmark("Ibis Styles Warszawa City")])
+
+
+func _build_moxy_city(site: Dictionary) -> void:
+	var body: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(body)
+	_mode = M_STONE
+	# Recess the ground floor along Towarowa and keep the service-side steps.
+	var base := body.duplicate()
+	var street_corner := Vector2(-2869.7, -73.4)
+	var inward := Vector2(0.9474, -0.3200)
+	for i in base.size():
+		if absf((base[i] - street_corner).dot(inward)) < 0.15:
+			base[i] += inward * 0.55
+	var lobby_top := _g + 4.3
+	var deck := _g + 26.9
+	_prism(base, _g - 0.8, lobby_top, MOXY_CITY_WALL.darkened(0.22), Color.TRANSPARENT)
+	_prism(body, lobby_top, deck, MOXY_CITY_WALL, MOXY_CITY_ROOF)
+	_soffit(body, lobby_top, MOXY_CITY_WALL.darkened(0.22))
+	_parapet(body, deck, 0.5, MOXY_CITY_WALL)
+	_collide(base)
+	_moxy_city_fronts(body, base)
+
+
+func _moxy_city_fronts(body: PackedVector2Array, base: PackedVector2Array) -> void:
+	var rows: Array[float] = []
+	for row in 7:
+		rows.append(_g + 5.03 + 3.12 * row)
+
+	var width := kit_front(body[0], body[18])
+	# The mapped break in the otherwise straight Towarowa wall is 5 cm proud.
+	kit_face(0.07)
+	kit_night("hotel_grid", 27.4)
+	var bays := kit_rhythm(0.25, width - 0.45, MOXY_CITY_TOWAROWA)
+	kit_casements(bays.slice(1), rows, 1.72, 0.81, MOXY_CITY_FRAME, MOXY_CITY_GLASS, Bars.NONE, false)
+	var corner_pier := (bays[0] + bays[1]) * 0.5 + 0.34
+	for y: float in rows:
+		kit_ribbon(0.18, corner_pier - 0.36, y - 0.2, 1.95, 1.15, MOXY_CITY_FRAME, MOXY_CITY_CORNER_GLASS)
+	for i in range(0, bays.size() - 1, 2):
+		var pier := corner_pier if i == 0 else (bays[i] + bays[i + 1]) * 0.5
+		kit_lesenes(pier, pier, _g + 4.4, _g + 26.64, 1, MOXY_CITY_COPPER, 0.46)
+	_moxy_city_belts(width, 27.0)
+
+	width = kit_front_out(body[0], body[1], _out(body, body[0], body[1]))
+	kit_night("hotel_grid", 27.4)
+	# The kit frame reads east to west here, with the wrap at its far end.
+	bays = kit_rhythm(0.45, width - 0.12, [0.65, -1.15, 0.65, -1.15, 2.4])
+	kit_casements(bays.slice(0, 2), rows, 1.66, 0.44, MOXY_CITY_FRAME, MOXY_CITY_GLASS, Bars.NONE, false)
+	for y: float in rows:
+		kit_ribbon(width - 6.0, width - 0.16, y - 0.2, 1.95, 1.2, MOXY_CITY_FRAME, MOXY_CITY_CORNER_GLASS)
+	for pier: float in [(bays[0] + bays[1]) * 0.5, width - 6.42]:
+		kit_lesenes(pier, pier, _g + 4.4, _g + 26.64, 1, MOXY_CITY_COPPER, 0.42)
+	_moxy_city_belts(width, 0.14)
+	_wola_hotel_sign("MOKSI", width - 3.9, _g + 25.48, 0.15, MOXY_CITY_SIGN)
+	width = kit_front_out(base[0], base[1], _out(base, base[0], base[1]))
+	_wola_hotel_lobby(width - 8.0, width - 0.43, 4, 3.44)
+	kit_shade(width - 8.0, width - 0.43, _g + 4.14, 0.32, MOXY_CITY_WALL)
+
+	width = kit_front_out(body[17], body[18], _out(body, body[17], body[18]))
+	kit_night("hotel_grid", 27.4)
+	bays = kit_rhythm(0.6, width - 0.55, [-3.5, 0.75, -0.85])
+	kit_casements(bays, rows.slice(0, 6), 1.55, 0.44, MOXY_CITY_FRAME, MOXY_CITY_GLASS, Bars.NONE, false)
+	_kquad(0.12, width - 0.12, _g + 4.45, _g + 4.82, 0.04, MOXY_CITY_COPPER)
+	_kquad(0.12, width - 0.12, _g + 26.75, _g + 27.22, 0.04, MOXY_CITY_COPPER)
+	_wola_hotel_sign("MOKSI", width * 0.5, _g + 25.34, 0.175, MOXY_CITY_SIGN)
+
+	for edge: int in [2, 4, 6, 8, 10, 12, 14, 16]:
+		var a := body[edge]
+		var b := body[edge + 1]
+		width = kit_front_out(a, b, _out(body, a, b))
+		kit_night("hotel_grid", 27.4)
+		kit_panes(_spread(0.25, width - 0.25, maxi(1, floori(width / 2.7))),
+				rows, 1.36, 1.58, MOXY_CITY_GLASS.darkened(0.16))
+
+	width = kit_front(base[0], base[18])
+	kit_face(0.06)
+	_wola_hotel_lobby(0.55, 22.3, 8, 3.49)
+	kit_night("retail_podium")
+	var shops := kit_rhythm(23.6, width - 2.1, [2, 1, 2, 2, -1, 2, 1])
+	for i in shops.size():
+		var half := 1.55 if i in [1, 5] else 3.25
+		kit_shopfront(shops[i], _g + 0.15, _g + 3.02, half, MOXY_CITY_FRAME,
+				MOXY_CITY_GLASS.darkened(0.13), MOXY_CITY_FRAME)
+	kit_shade(0.3, width - 0.3, _g + 4.19, 0.36, MOXY_CITY_WALL)
+	kit_face(0.73)  # The letter faces sit outboard of the recessed doors.
+	_wola_hotel_sign("MOKSI", 18.2, _g + 3.72, 0.16, MOXY_CITY_SIGN)
+
+
+## Copper cladding bands, with the upper one turning the roof edge.
+func _moxy_city_belts(width: float, base_start: float) -> void:
+	_kquad(base_start, width - 0.08, _g + 4.36, _g + 4.70, _face + 0.06, MOXY_CITY_COPPER)
+	for y: float in [10.76, 17.0, 23.24]:
+		_kquad(0.07, width - 0.07, _g + y - 0.56, _g + y, _face + 0.06, MOXY_CITY_COPPER)
+	_kquad(0.07, width - 0.07, _g + 26.62, _g + 27.31, _face + 0.06, MOXY_CITY_COPPER)
+
+
+func _build_ibis_styles_city(site: Dictionary) -> void:
+	var base: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(base)
+	_mode = M_STONE
+	kit_front(Vector2(-2181.7, -75.7), Vector2(-2170.6, -36.7))
+	var podium := _lpoly([[-3.2, -5.8], [-3.2, -27.52], [39.6, -27.72],
+		[40.55, 0.0], [6.0, 0.0], [6.0, -5.8]])
+	var shoulder := _lpoly([[-3.2, -5.8], [-3.2, -27.52], [32.7, -27.69],
+		[32.7, -20.8], [40.32, -20.8], [40.55, 0.0], [6.0, 0.0], [6.0, -5.8]])
+	var shaft := _lpoly([[-3.2, -5.8], [-3.2, -27.52], [32.7, -27.69], [32.7, -5.8]])
+	_ibis_city_tier(base, -0.8, 4.3)
+	_ibis_city_tier(podium, 4.3, 13.2)
+	_ibis_city_tier(shoulder, 13.2, 22.6)
+	_prism(shaft, _g + 22.6, _g + 42.6, IBIS_CITY_WALL, IBIS_CITY_ROOF)
+	# The Grzybowska end projects over the short entrance notch.
+	var overhang := _lpoly([[-3.2, -5.8], [-3.2, -9.55], [0.0, -9.24], [0.0, -5.8]])
+	_soffit(overhang, _g + 4.3, IBIS_CITY_WALL.darkened(0.15))
+	_collide(base)
+
+	var deck := _g + 42.6
+	var rim := _ring_out(shaft, -0.30)
+	_ring_slab(rim, deck, deck + 0.45, 0.30, IBIS_CITY_WALL)
+	_parapet(rim, deck, 0.45, IBIS_CITY_WALL)
+	var screen := _lrect(Rect2(0.35, -24.35, 29.0, 14.3))
+	_ring_slab(screen, deck, deck + 3.2, 0.35, IBIS_CITY_WALL)
+	_parapet(screen, deck, 3.2, IBIS_CITY_WALL)
+	var metal := Color("#92999d")
+	_lbox(37.8, -10.8, 1.25, 3.35, _g + 22.6, _g + 24.2, metal)
+	_lbox(38.1, -16.0, 1.00, 1.20, _g + 22.6, _g + 23.6, metal)
+	for u: float in [3.5, 12.8]:
+		var duct := _lpoly([[u, -11.9], [u + 2.4, -11.9], [u + 2.4, -16.2],
+			[u + 5.1, -16.2], [u + 5.1, -18.1], [u, -18.1]])
+		_prism(duct, deck, deck + 1.4, metal, metal.lightened(0.12))
+	var south_duct := _lpoly([[24.7, -12.1], [28.5, -12.1], [28.5, -23.3],
+		[23.9, -23.3], [23.9, -21.2], [26.6, -21.2], [26.6, -14.1], [24.7, -14.1]])
+	_prism(south_duct, deck, deck + 1.55, metal, metal.lightened(0.12))
+	for u: float in [9.2, 19.0]:
+		_lbox(u, -21.7, 3.35, 1.25, deck, deck + 1.05, metal, M_STONE, IBIS_CITY_WALL)
+	_ibis_city_fronts(base, podium, shoulder, shaft)
+
+
+func _ibis_city_fronts(base: PackedVector2Array, podium: PackedVector2Array,
+		shoulder: PackedVector2Array, shaft: PackedVector2Array) -> void:
+	var width := kit_front(shaft[2], shaft[1])
+	_ibis_city_street_glass(width, IBIS_CITY_WALICOW)
+	width = kit_front(shaft[1], shaft[0])
+	_ibis_city_street_glass(width, IBIS_CITY_GRZYBOWSKA)
+
+	width = kit_front(shaft[0], shaft[3])
+	kit_night("hotel_grid", 42.6)
+	kit_curtain(1.1, width - 1.1, _g + 22.67, _g + 41.85, 4.8, 3.18,
+			IBIS_CITY_GLASS.darkened(0.08), IBIS_CITY_WALL, IBIS_CITY_FRAME)
+	width = kit_front(shaft[3], shaft[2])
+	kit_night("hotel_grid", 42.6)
+	var upper: Array[float] = []
+	for row in 6:
+		upper.append(_g + 23.62 + 3.15 * row)
+	kit_panes(_spread(1.1, width - 1.1, 5), upper, 3.63, 2.14, IBIS_CITY_GLASS.darkened(0.12))
+
+	width = kit_front(shoulder[6], shoulder[5])
+	kit_night("hotel_grid", 22.6)
+	var lower := [_g + 5.25, _g + 8.28, _g + 11.26, _g + 14.25, _g + 17.24, _g + 20.2]
+	kit_panes(_spread(1.1, width - 1.1, 6), lower, 4.4, 2.02, IBIS_CITY_GLASS.darkened(0.21))
+	width = kit_front(shoulder[7], shoulder[6])
+	kit_night("hotel_grid", 22.6)
+	kit_panes(kit_rhythm(0.6, width - 0.6, [1, 1]), lower, 1.78, 1.98, IBIS_CITY_GLASS.darkened(0.18))
+	width = kit_front(shoulder[4], shoulder[3])
+	kit_night("hotel_grid", 22.6)
+	for y: float in lower.slice(3):
+		kit_ribbon(0.5, width - 0.62, y, 1.9, 2.28, IBIS_CITY_FRAME, IBIS_CITY_GLASS.darkened(0.14))
+	width = kit_front(podium[2], shaft[2])
+	kit_night("office_rows", 13.2)
+	for y: float in lower.slice(0, 3):
+		kit_ribbon(0.6, width - 0.39, y, 1.87, 2.58, IBIS_CITY_FRAME, IBIS_CITY_GLASS.darkened(0.16))
+
+	width = kit_front(base[6], base[5])
+	kit_night("retail_podium")
+	var shops := kit_rhythm(1.0, width - 2.0, [1, -1.5, 1, 2, 2, 1, -1.4])
+	for i in shops.size():
+		var half := 2.88 if i in [2, 3] else 1.47
+		kit_shopfront(shops[i], _g + 0.14, _g + 2.99, half, IBIS_CITY_FRAME,
+				IBIS_CITY_GLASS.darkened(0.14), IBIS_CITY_FRAME)
+	kit_face(0.12)
+	kit_shade(0.31, width - 0.32, _g + 4.44, 0.27, IBIS_CITY_WALL)
+	kit_face(0.0)
+	_wola_hotel_sign("43", width - 2.05, _g + 3.28, 0.115, IBIS_CITY_SIGN)
+
+	width = kit_front(base[5], base[4])
+	_wola_hotel_lobby(0.44, width - 0.45, 6, 3.10)
+	kit_face(0.12)
+	kit_shade(0.32, width - 0.35, _g + 4.44, 0.27, IBIS_CITY_WALL)
+	kit_face(0.0)
+	_kquad(0.78, 4.5, _g + 3.24, _g + 4.14, 0.08, IBIS_CITY_LIME)
+	_wola_hotel_sign("IBIK", 2.64, _g + 3.34, 0.105, IBIS_CITY_SIGN)
+
+
+## Each broad glass group holds two vision cells. The offset narrow wrap
+## and blind corner keep their own widths along each street.
+func _ibis_city_street_glass(width: float, rhythm: Array) -> void:
+	var total := 0.0
+	for span: float in rhythm:
+		total += absf(span)
+	var unit := (width - 0.62) / total
+	var centres := kit_rhythm(0.31, width - 0.31, rhythm)
+	kit_face(0.04)
+	kit_night("hotel_grid", 42.6)
+	for i in centres.size():
+		var cells := 1 if i == 0 else 2
+		var half := float(rhythm[i]) * unit * 0.5 - 0.045
+		kit_curtain(centres[i] - half, centres[i] + half, _g + 4.33, _g + 42.18,
+				2.0 * half / cells, 3.155, IBIS_CITY_GLASS, IBIS_CITY_WALL, IBIS_CITY_FRAME.lightened(0.06))
+
+
+func _wola_hotel_lobby(u0: float, u1: float, bays: int, height: float) -> void:
+	var span := (u1 - u0) / bays
+	for u: float in _spread(u0, u1, bays):
+		kit_lobby(u - span * 0.5 + 0.085, u + span * 0.5 - 0.085, height, Color("#8f8070"))
+
+
+## Shared font shapes, drawn as contiguous lit strokes in the building mesh.
+func _wola_hotel_sign(word: String, centre: float, baseline: float, size: float, colour: Color) -> void:
+	var width := -1
+	for letter in word:
+		width += _pow_glyph_w(letter) + 1
+	var left := centre - width * size * 0.5
+	for letter in word:
+		var pixels := {}
+		for pixel: Vector2i in _pow_glyph(letter):
+			pixels[pixel] = true
+		for pixel: Vector2i in pixels:
+			if pixels.has(pixel - Vector2i(1, 0)):
+				continue
+			var end := pixel.x + 1
+			while pixels.has(Vector2i(end, pixel.y)):
+				end += 1
+			var y := baseline + (PixelFont.BODY + 6 - pixel.y) * size
+			kit_crown_band(y, y + size, colour, left + pixel.x * size, left + end * size, true)
+		left += (_pow_glyph_w(letter) + 1) * size
+
+
+## The exposed south party wall ends in concrete along the podium and shoulder.
+func _ibis_city_tier(ring: PackedVector2Array, foot: float, top: float) -> void:
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var south_wall := minf(_local(a).x, _local(b).x) > 39.4
+		var wall := IBIS_CITY_PARTY_WALL if south_wall else IBIS_CITY_WALL
+		_wall(a, b, _g + foot, _g + top, _out(ring, a, b), wall)
+	_cap(ring, _g + top, IBIS_CITY_TERRACE)
