@@ -57,7 +57,7 @@ const DZEMINI := Vector2(-900.0, 300.0)
 const KUKLA_1 := Vector2(500.0, 900.0)
 const KUKLA_2 := Vector2(1000.0, 900.0)
 const DEST := Vector2(-2000.0, 0.0)
-const GATE := Vector2(1475.0, 985.0)
+const GATE := Vector2(1628.0, 1328.0)
 const PLACES := {
 	"rondo_daszynskiego": DEST,
 	"plac_zbawiciela": Vector2(500.0, 500.0),
