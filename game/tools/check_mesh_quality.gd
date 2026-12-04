@@ -32,6 +32,8 @@ const Fakes := preload("res://tools/fakes.gd")
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
+	"mik": 1550,
+	"kamienica_osnosa": 2150,
 	"zaglebie_row": 850,
 	"nowolipie17b": 2250,
 	"kamienica_muranow": 2600,

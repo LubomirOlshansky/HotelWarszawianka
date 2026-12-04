@@ -27,6 +27,7 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		"mik": 1550, "kamienica_osnosa": 2150,
 		"zaglebie_row": 850, "nowolipie17b": 2250,
 		"dziennikarstwa": 1650, "artes_liberales": 1350,
 		"kamienica_muranow": 2600,
@@ -323,7 +324,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				"departament_mecenatu", "bialy_palacyk", "rezydencja_orlowicza",
 				"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki",
 				"boduen", "rostkowski", "krongold", "metropoint", "pauza_ochota", "polityka_bldg",
-				"znp", "carpathia", "bfg", "dsp"] and s.has("skin"):
+				"znp", "carpathia", "bfg", "dsp", "mik", "kamienica_osnosa"] and s.has("skin"):
 			problems.append("%s: still a skin site, not a model" % s["key"])
 	var dropped := 0
 	var kept := 0
@@ -367,6 +368,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or name in ["Dom Pod Królami", "Pałac Blanka", "Kamienica \"Pod Strzelcem\"", "Instytut Pileckiego"] \
 				or name in ["Kamienica Petyskusa", "Reduta Bank Polski", "PURO Warszawa Stare Miasto"] \
 				or name in ["Wydział Neofilologii", "Wydział Socjologii", "Dawne Centrum Informatyczne UW"] \
+				or name in ["Mazowiecki Instytut Kultury", "Kamienica Lejba Osnosa"] \
 				or (str(bld.get("kind", "")) == "garage" and c.distance_to(Vector2(-2120.31, 391.46)) < 0.25) \
 				or (name.is_empty() and c.distance_to(Vector2(-1215.11, -228.91)) < 1.0) \
 				or (name.is_empty() and (c.distance_to(Vector2(1378, -790.82)) < 0.25 \
@@ -398,6 +400,18 @@ func _check_zones(marks, data: Dictionary) -> void:
 			kept += 1
 			if not marks.keeps_building(bld):
 				problems.append("%s at %s is dropped, but stands outside the landmarks" % [name if name != "" else str(bld.get("kind", "")), c.round()])
+	# Row 196 owns the institute's named run and Osnos's court-centred run.
+	var row196_runs := {Vector2(-1761.95, -739.59): "mik", Vector2(-1840.51, 75.96): "kamienica_osnosa"}
+	for at: Vector2 in row196_runs:
+		var key: String = row196_runs[at]
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+			problems.append("%s: does not replace its full LoD2 run at %s" % [key, at])
+	# Keep the school and its service pieces, and the run and shell of Ciepła 3.
+	for at: Vector2 in [Vector2(-1783.74, -769.39), Vector2(-1773.68, -774.46),
+			Vector2(-1736.22, -761.28), Vector2(-1720.83, -717.0), Vector2(-1847.53, 46.33),
+			Vector2(-1843.56, 44.94)]:
+		if marks.replaces(at):
+			problems.append("row 196: the neighbouring building at %s would be dropped" % at)
 	# The museum's LoD2 model is one run round its courtyards: its box's centre is in one.
 	if not marks.replaces(Vector2(47.5, 237.5)):
 		problems.append("muzeum: a model centred in its east courtyard (the LoD2 run) would stay")
@@ -1514,6 +1528,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		"bazar_polna", "polna_corner", "prima_court", "dom_katolicki_roma", \
 		"szkola_biznesu", "kancelaria_wum", "klinika_dermatologiczna":
 			marks.build(rec, Rect2(), key)
+		"mik":
+			marks._build_mik(s)
+		"kamienica_osnosa":
+			marks._build_kamienica_osnosa(s)
 		"nik":
 			marks._build_nik(s)
 		"srodmiescie":

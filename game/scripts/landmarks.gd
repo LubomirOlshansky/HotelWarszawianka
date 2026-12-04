@@ -947,6 +947,12 @@ const INFO := {
 	"grzybowska_park": ["Grzybowska Park",
 			"Szklany łuk i kamienne skrzydło przy Grzybowskiej 5A.",
 			"A sweep of glass and a stone wing at Grzybowska 5A."],
+	"mik": ["Mazowiecki Instytut Kultury",
+			"Dawny szpital przy Elektoralnej z portykiem i salą na tyłach.",
+			"The former hospital on Elektoralna with a portico and rear hall."],
+	"kamienica_osnosa": ["Kamienica Lejba Osnosa",
+			"Kamienica przy Twardej 28 z zaokrąglonym narożnikiem.",
+			"The tenement at Twarda 28 with a rounded corner."],
 	"min_nauki": ["Ministerstwo Nauki i Szkolnictwa Wyższego",
 			"Gmach przy Wspólnej z wejściem od strony Hożej.",
 			"The science ministry on Wspólna, with its entrance on Hoża."],
@@ -2300,6 +2306,12 @@ func _find_sites() -> void:
 	var grzybowska_park := _landmark("Grzybowska Park")
 	if grzybowska_park.size() >= 3:
 		_add_site("grzybowska_park", [grzybowska_park])
+	_add_site("mik", [_landmark("Mazowiecki Instytut Kultury")])
+	var osnos := _landmark("Kamienica Lejba Osnosa")
+	if osnos.size() >= 3:
+		# The bent outline's vertex mean and the LoD2 run centre are in the open court.
+		_add_site("kamienica_osnosa", [osnos, _square(_centre(osnos), 0.5),
+				_square(Vector2(-1840.51, 75.96), 0.5)])
 	_find_min_nauki()
 	_find_kiersnowska()
 	# Row 78 whole buildings. The other WSA outline is by Jasna.
@@ -2784,6 +2796,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_saski_park(s)
 			"grzybowska_park":
 				_build_grzybowska_park(s)
+			"mik":
+				_build_mik(s)
+			"kamienica_osnosa":
+				_build_kamienica_osnosa(s)
 			"min_nauki":
 				_build_min_nauki(s)
 			"kiersnowska":
