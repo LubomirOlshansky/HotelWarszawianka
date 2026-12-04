@@ -1,0 +1,2 @@
+part: 4
+| 15zzwum91 | With BENCH open, drive Koszykowa and Krzywickiego and swing by the Oczki campus lane, by day, at dusk, at 21:00 and at 03:00. Tap the three buildings and fly over the roofs. | Check the school's two roof heights and tall sashes, the Kancelaria's low roofs and warm doorway, and the clinic's boarded arch, pediment and dark lower windows. Compare which school and office panes stay lit by the hour, check adjacent roofs and note draw calls and frame time. | School of Business, Kancelaria WUM and the former dermatology clinic, queue #91 |
