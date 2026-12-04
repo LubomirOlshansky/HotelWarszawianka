@@ -1120,6 +1120,318 @@ const ZAMEK_DORMER := Color("#7f948b")
 const ZAMEK_CHIMNEY := Color("#eeeae0")
 
 
+# --- Pałac pod Blachą and Biblioteka Królewska --------------------------------------------
+
+const BLACHA_WALL := Color("#e8e4d8")
+const BLACHA_BASE := Color("#bdb1a0")
+const BLACHA_TRIM := Color("#d6c7b3")
+const BLACHA_FRAME := Color("#82796d")
+const BLACHA_GLASS := Color("#56676b")
+const BLACHA_COPPER := Color("#8dbfa3")
+const BLACHA_WING_ROOF := Color("#7a9a92")
+const BLACHA_PAVING := Color("#6b6f72")
+const BIBLIOTEKA_ROOF := Color("#8a6f5e")
+const BLACHA_COURT_DATUM := Vector2(-561.0, -1464.0)
+const BLACHA_PAVILION := [
+	Vector2(-539.6, -1477.4), Vector2(-519.0, -1480.4),
+	Vector2(-515.5, -1459.1), Vector2(-536.6, -1455.9),
+]
+const BLACHA_NORTH_WING := [
+	Vector2(-591.9, -1471.7), Vector2(-533.1, -1486.4), Vector2(-531.8, -1478.5),
+	Vector2(-539.33, -1477.30), Vector2(-539.8, -1478.75), Vector2(-586.1, -1467.2),
+	Vector2(-586.7, -1469.2), Vector2(-590.8, -1468.1),
+]
+const BLACHA_ROAD_WING := [
+	Vector2(-583.1, -1447.6), Vector2(-529.3, -1456.6),
+	Vector2(-528.1, -1449.0), Vector2(-581.9, -1440.0),
+]
+const BLACHA_ROAD_RETURN := [
+	Vector2(-528.55, -1450.15), Vector2(-527.0, -1450.35),
+	Vector2(-526.75, -1448.60), Vector2(-528.30, -1448.35),
+]
+const BIBLIOTEKA_RING := [
+	Vector2(-594.1, -1479.5), Vector2(-530.6, -1496.5),
+	Vector2(-528.2, -1487.6), Vector2(-591.9, -1471.7),
+]
+
+
+## Both roofs share the court datum and keep a level eave over their separately sampled bases.
+func _build_palac_pod_blacha(_site: Dictionary) -> void:
+	var court_y: float = map.terrain_height(BLACHA_COURT_DATUM.x, BLACHA_COURT_DATUM.y)
+	kit_flood(FLOOD_CREAM)
+	var pavilion := kit_ccw(PackedVector2Array(BLACHA_PAVILION))
+	var north := PackedVector2Array(BLACHA_NORTH_WING)
+	var road := PackedVector2Array(BLACHA_ROAD_WING)
+	var road_return := PackedVector2Array(BLACHA_ROAD_RETURN)
+	var eave := court_y + 11.0
+	var wing := court_y + 6.15
+	_blacha_shell(pavilion, eave)
+	_blacha_shell(north, wing)
+	_blacha_shell(road, wing)
+	_blacha_shell(road_return, wing - 0.42)
+	_cap(road_return, wing - 0.42, BLACHA_WING_ROOF)
+	_cap(north, wing, BLACHA_WING_ROOF.darkened(0.10))
+	_frustum(road, wing, _ring_out(road, -0.85), wing + 0.33, BLACHA_WING_ROOF,
+			BLACHA_WING_ROOF.lightened(0.08))
+	var ridge_n := pavilion[0].lerp(pavilion[1], 0.54).lerp(pavilion[3].lerp(pavilion[2], 0.54), 0.30)
+	var ridge_s := pavilion[3].lerp(pavilion[2], 0.54).lerp(pavilion[0].lerp(pavilion[1], 0.54), 0.30)
+	var ridge_edge := (pavilion[1] - pavilion[0]).normalized() * 0.14
+	var ridge := PackedVector2Array([ridge_n - ridge_edge, ridge_n + ridge_edge,
+		ridge_s + ridge_edge, ridge_s - ridge_edge])
+	_frustum(_ring_out(pavilion, 0.30), eave, ridge, eave + 6.2, BLACHA_COPPER, BLACHA_COPPER)
+	_blacha_roof_fittings(pavilion, ridge_n, ridge_s, eave)
+	kit_front(road[0], road[1])
+	for u: float in [8.6, 16.5, 30.2]:
+		kit_chimney(u, 4.1, wing + 0.30, 0.42, BLACHA_WING_ROOF.darkened(0.34), 0.64)
+	_blacha_pavilion_faces(pavilion, court_y, eave)
+	kit_cornice_ring(north, wing - 0.38, BLACHA_TRIM, 0.36, 0.27)
+	kit_cornice_ring(road, wing - 0.38, BLACHA_TRIM, 0.36, 0.27)
+	_blacha_wing_face(north, 4, wing, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], false)
+	_blacha_wing_face(road, 0, wing, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], false)
+	_blacha_wing_face(road, 2, wing,
+			[1, 1, 1, -0.13, 1, 1, 1, 1, 1, 1, 1, -0.13, 1, 1, 1, 1, 1, 1, -0.13, 1, 1, 1], true)
+	_blacha_wing_face(road, 3, wing, [1], false)
+	_blacha_court()
+
+
+func _build_biblioteka_krolewska(_site: Dictionary) -> void:
+	var court_y: float = map.terrain_height(BLACHA_COURT_DATUM.x, BLACHA_COURT_DATUM.y)
+	kit_flood(FLOOD_CREAM)
+	var ring := kit_ccw(PackedVector2Array(BIBLIOTEKA_RING))
+	var deck := court_y + 12.65
+	_blacha_shell(ring, deck)
+	_cap(ring, deck, BIBLIOTEKA_ROOF)
+	var inside := _ring_out(ring, -0.29)
+	for i in inside.size():
+		var a := inside[i]
+		var b := inside[(i + 1) % inside.size()]
+		_wall(a, b, deck, deck + 0.66, -_out(inside, a, b), BLACHA_BASE)
+	kit_ledge_ring(inside, deck, 0.66, BLACHA_WALL, 0.29)
+	kit_ledge_ring(_ring_out(ring, -0.33), deck + 0.66, 0.10, BLACHA_TRIM, 0.37)
+	kit_front(ring[0], ring[1])
+	for u: float in [13.0, 34.0, 51.0]:
+		kit_chimney(u, 4.4, deck, 0.27, BIBLIOTEKA_ROOF.darkened(0.25), 0.75)
+	_biblioteka_faces(ring, deck)
+
+
+## Reuse each ground sample for both adjoining sections. The limestone base is a continuous
+## band above grade, with the main wall rising from it to the common eave.
+func _blacha_shell(ring: PackedVector2Array, top: float) -> void:
+	_mode = M_STONE
+	_collide(ring)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var normal := Vector3(out.x, 0.0, out.y)
+		var steps := ceili(a.distance_to(b) / 3.0)
+		var p := a
+		var g0: float = map.terrain_height(p.x, p.y)
+		for k in range(1, steps + 1):
+			var q := a.lerp(b, float(k) / steps) if k < steps else b
+			var g1: float = map.terrain_height(q.x, q.y)
+			var plinth0 := minf(top - 0.20, g0 + 0.75)
+			var plinth1 := minf(top - 0.20, g1 + 0.75)
+			var low0 := Vector3(p.x, minf(g0 - 0.65, plinth0 - 0.20), p.y)
+			var low1 := Vector3(q.x, minf(g1 - 0.65, plinth1 - 0.20), q.y)
+			var sill0 := Vector3(p.x, plinth0, p.y)
+			var sill1 := Vector3(q.x, plinth1, q.y)
+			_quad(low0, low1, sill1, sill0, normal, BLACHA_BASE,
+					Vector2(0.0, 0.0), Vector2(3.0, 0.0), Vector2(3.0, 0.8), Vector2(0.0, 0.8), 0.8)
+			_quad(sill0, sill1, Vector3(q.x, top, q.y), Vector3(p.x, top, p.y), normal, BLACHA_WALL,
+					Vector2(0.0, 0.0), Vector2(3.0, 0.0), Vector2(3.0, top - plinth1),
+					Vector2(0.0, top - plinth0), top - (plinth0 + plinth1) * 0.5)
+			p = q
+			g0 = g1
+
+
+## The paving sits on the sloping terrain. Its four edges reach the two wings and the pavilion.
+func _blacha_court() -> void:
+	var nw: Vector2 = BLACHA_NORTH_WING[5] + Vector2(0.0, -0.23)
+	var ne: Vector2 = BLACHA_PAVILION[0] + Vector2(0.25, -0.26)
+	var sw: Vector2 = BLACHA_ROAD_WING[0] + Vector2(0.0, 0.22)
+	var se: Vector2 = BLACHA_PAVILION[3] + Vector2(0.25, 0.54)
+	var columns := 15
+	var rows := 6
+	var grid := PackedVector3Array()
+	for j in rows + 1:
+		var v := float(j) / rows
+		var start := nw.lerp(sw, v)
+		var end := ne.lerp(se, v)
+		for i in columns + 1:
+			var p := start.lerp(end, float(i) / columns)
+			grid.append(Vector3(p.x, map.terrain_height(p.x, p.y) + 0.16, p.y))
+	var mortar := BLACHA_PAVING.lightened(0.23)
+	for j in rows:
+		for i in columns:
+			var k := j * (columns + 1) + i
+			var a := grid[k]
+			var b := grid[k + 1]
+			var c := grid[k + columns + 2]
+			var d := grid[k + columns + 1]
+			var joint_a := a.lerp(d, 0.027)
+			var joint_b := b.lerp(c, 0.027)
+			var stone_a := joint_a.lerp(joint_b, 0.028)
+			var stone_d := d.lerp(c, 0.028)
+			_blacha_paving_quad(a, b, joint_b, joint_a, mortar)
+			_blacha_paving_quad(joint_a, stone_a, stone_d, d, mortar)
+			var colour := BLACHA_PAVING.lightened(float((i * 3 + j * 2) % 5) * 0.012)
+			_blacha_paving_quad(stone_a, joint_b, c, stone_d, colour)
+
+
+func _blacha_paving_quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, colour: Color) -> void:
+	var uv := Vector2(-1, -1)
+	_tri(a, b, c, Vector3.UP, colour, uv, uv, uv, -1.0, false)
+	_tri(a, c, d, Vector3.UP, colour, uv, uv, uv, -1.0, false)
+
+
+## The pavilion's two formal fronts share their seven-bay rhythm and the upper two floors.
+func _blacha_pavilion_faces(ring: PackedVector2Array, level: float, top: float) -> void:
+	kit_cornice_ring(ring, top - 0.46, BLACHA_TRIM, 0.46, 0.31)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		_g = level
+		kit_night("public_dark", top - level)
+		kit_shade(0.15, width - 0.15, top - 0.85, 0.14, BLACHA_WALL)
+		if i == 1 or i == 3:
+			_blacha_formal_front(width, level, top, i == 3)
+		else:
+			_blacha_pavilion_return(width, level, i == 0)
+
+
+func _blacha_formal_front(width: float, level: float, top: float, court: bool) -> void:
+	var axes := kit_rhythm(0.50, width - 0.50, [1.0, 0.95, 1.08, 1.24, 1.08, 0.95, 1.0])
+	var mid := width * 0.5
+	kit_casements(axes, [level + 6.45], 2.38, 0.66, BLACHA_FRAME, BLACHA_GLASS, Bars.CROSS, true, BLACHA_TRIM)
+	if court:
+		var entry := _blacha_face_ground(mid)
+		kit_door(mid, entry + 0.08, 3.48, 0.97, BLACHA_TRIM, BLACHA_FRAME.darkened(0.45), true)
+		_g = entry
+		kit_lobby(mid - 0.68, mid + 0.68, 2.39, Color("#a48158"))
+		_g = level
+		for u: float in [mid - 4.55, mid - 1.93, mid + 1.93, mid + 4.55]:
+			kit_pilaster(u, _blacha_face_ground(u) + 0.20, top - 0.84, BLACHA_TRIM, 0.44, 0.28)
+		kit_face(0.20)
+		kit_attic(mid - 4.75, mid + 4.75, top - 0.03, BLACHA_TRIM, 0.92)
+		kit_pediment(mid, 2.15, top + 0.89, 1.03, BLACHA_TRIM, BLACHA_BASE, 0.29, BLACHA_BASE)
+		for u: float in [mid - 3.48, mid + 3.48]:
+			_kp_figure(u, 0.19, top + 0.89, 1.03, BLACHA_TRIM)
+		_kp_figure(mid, 0.28, top + 1.85, 0.88, BLACHA_TRIM)
+		kit_face(0.0)
+	else:
+		kit_pediment(mid, 4.35, top - 0.06, 1.51, BLACHA_TRIM, BLACHA_BASE, 0.39, BLACHA_BASE)
+		kit_ledge(0.18, width - 0.18, level - 0.24, 0.22, BLACHA_TRIM, 0.19)
+		kit_ledge(0.18, width - 0.18, level - 4.14, 0.20, BLACHA_BASE, 0.17)
+		for u: float in axes:
+			if _blacha_face_ground(u) < level - 3.45:
+				kit_casement(u, level - 3.38, 2.24, 0.59, BLACHA_FRAME, BLACHA_GLASS, Bars.CROSS, true)
+			if _blacha_face_ground(u) < level - 7.0:
+				kit_panes([u], [level - 6.95], 0.88, 1.20, BLACHA_GLASS, 0.07, false)
+	for i in axes.size():
+		if court and i == 3:
+			continue
+		kit_tenement_window(axes[i], level + 0.99, 2.66, 0.65, BLACHA_FRAME, BLACHA_TRIM,
+				Head.GABLE if i % 2 == 0 else Head.HOOD, BLACHA_GLASS, Bars.CROSS)
+	if court:
+		kit_ledge(mid - 1.54, mid + 1.54, level + 4.67, 0.23, BLACHA_TRIM, 0.34)
+	else:
+		kit_ledge(0.18, width - 0.18, level + 4.75, 0.20, BLACHA_TRIM, 0.20)
+
+
+## Only the outer stretches of the pavilion returns show past the wing roofs.
+func _blacha_pavilion_return(width: float, level: float, north: bool) -> void:
+	var rhythm := [-0.8, 1, 1, -2.6] if north else [-0.85, 1, -2.3]
+	var bays := kit_rhythm(0.8, width - 0.8, rhythm)
+	kit_casements(bays, [level + 6.45, level + 1.02], 2.33, 0.64, BLACHA_FRAME, BLACHA_GLASS, Bars.CROSS)
+	for u: float in bays:
+		if level - 3.55 > _blacha_face_ground(u):
+			kit_casement(u, level - 3.48, 2.05, 0.55, BLACHA_FRAME, BLACHA_GLASS, Bars.TEE, true)
+
+
+## The lower wing has a dressed row above a second row that emerges on the downhill side.
+func _blacha_wing_face(ring: PackedVector2Array, i: int, top: float, rhythm: Array, roadside: bool) -> void:
+	var a := ring[i]
+	var b := ring[(i + 1) % ring.size()]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	_g = top - 6.4
+	kit_night("public_dark", 6.4)
+	var axes := kit_rhythm(0.42, width - 0.42, rhythm)
+	kit_shade(0.12, width - 0.12, top - 0.42, 0.16, BLACHA_WALL)
+	var sill := top - 4.47
+	kit_casements(axes, [sill], 1.81, 0.53, BLACHA_FRAME, BLACHA_GLASS,
+			Bars.CROSS if roadside else Bars.MULLION, roadside, BLACHA_TRIM if roadside else Color.TRANSPARENT)
+	for i_bay in axes.size():
+		var u := axes[i_bay]
+		if roadside or i_bay % 3 == 0 or axes.size() == 1:
+			kit_pediment(u, 0.79, top - 2.35, 0.29, BLACHA_TRIM, BLACHA_BASE, 0.12)
+		if not roadside:
+			continue
+		var ground := _blacha_face_ground(u)
+		if i_bay == 12 and ground < sill - 0.70:
+			kit_door(u, ground + 0.06, minf(2.65, sill - ground - 0.60), 0.50, BLACHA_TRIM, BLACHA_FRAME.darkened(0.4))
+		elif ground < sill - 1.53:
+			var base := maxf(ground + 0.66, sill - 2.6)
+			kit_casement(u, base, minf(1.12, sill - base - 0.23), 0.44, BLACHA_FRAME, BLACHA_GLASS, Bars.MULLION, false)
+	if roadside:
+		kit_ledge(0.23, axes[12] - 0.86, sill - 0.45, 0.16, BLACHA_TRIM, 0.16)
+		kit_ledge(axes[12] + 0.86, width - 0.23, sill - 0.45, 0.16, BLACHA_TRIM, 0.16)
+
+
+func _blacha_face_ground(u: float) -> float:
+	var at := _w(u, 0.0)
+	return map.terrain_height(at.x, at.y)
+
+
+func _blacha_roof_fittings(pavilion: PackedVector2Array, ridge_n: Vector2, ridge_s: Vector2, eave: float) -> void:
+	kit_front(ridge_n, ridge_s)
+	_g = eave
+	kit_night("public_dark", 6.2)
+	for u: float in [0.13, _front_w - 0.13]:
+		kit_chimney(u, 0.0, eave + 5.76, 1.21, BLACHA_TRIM, 0.74)
+	for i: int in [1, 3]:
+		var a := pavilion[i]
+		var b := pavilion[(i + 1) % pavilion.size()]
+		var out := _out(pavilion, a, b)
+		for f: float in [0.23, 0.77]:
+			kit_dormer(a.lerp(b, f) - out * 2.52, out, eave + 0.92, BLACHA_COPPER.darkened(0.24),
+					BLACHA_COPPER.darkened(0.14), BLACHA_GLASS.darkened(0.2))
+
+
+## The garden's sash heads share a common line. Oculi are visible only where the Library's
+## lower wall clears the falling grade. The court above the palace wing shows a blind attic.
+func _biblioteka_faces(ring: PackedVector2Array, deck: float) -> void:
+	kit_cornice_ring(ring, deck - 0.44, BLACHA_TRIM, 0.34, 0.28)
+	for i: int in [0, 1, 2]:
+		var a := ring[i]
+		var b := ring[i + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		_g = deck - 12.65
+		kit_night("public_dark", 12.65)
+		kit_shade(0.20, width - 0.20, deck - 0.86, 0.17, BLACHA_WALL)
+		if i == 2:
+			var panels := kit_rhythm(1.0, width - 1.0, [1, -0.7, 1, -0.7, 1])
+			kit_casements(panels, [deck - 2.1], 0.52, 0.44, BLACHA_FRAME, BLACHA_GLASS, Bars.NONE, false)
+			kit_face(0.07)
+			kit_lesenes(0.34, width - 0.34, deck - 5.2, deck - 0.95, 4, BLACHA_TRIM, 0.35)
+			continue
+		var rhythm := [1] if i == 1 else [1, 1, 1, 1, -0.14, 1, 1, 1, 1, -0.14, 1, 1, 1, 1, -0.14, 1, 1, 1, 1]
+		var axes := kit_rhythm(0.65, width - 0.65, rhythm)
+		kit_casements(axes, [deck - 5.0], 3.02, 0.75, BLACHA_FRAME, BLACHA_GLASS, Bars.CROSS, true, BLACHA_TRIM)
+		kit_ledge(0.20, width - 0.20, deck - 6.61, 0.23, BLACHA_TRIM, 0.19)
+		for u: float in axes:
+			kit_ledge(u - 0.98, u + 0.98, deck - 1.60, 0.19, BLACHA_TRIM, 0.17)
+			var low := deck - 10.56
+			if i == 0 and _blacha_face_ground(u) < low - 0.43:
+				var at := _w(u, 0.047)
+				kit_round_window(at, _a, _b, low, low + 0.42, 0.41, BLACHA_TRIM, BLACHA_GLASS)
+		if i == 1:
+			kit_ledge(0.20, width - 0.20, deck - 10.6, 0.20, BLACHA_BASE, 0.16)
+			kit_face(0.07)
+			kit_lesenes(0.44, width - 0.44, deck - 6.36, deck - 0.93, 2, BLACHA_TRIM, 0.52)
+
+
 ## Where a wall's foot goes: the lowest ground along a to b, a metre under it.
 func _zamek_foot(a: Vector2, b: Vector2) -> float:
 	var lo := INF
@@ -10071,3 +10383,282 @@ func _grodzicki_facades(hip: PackedVector2Array, walls: PackedVector2Array) -> v
 			kit_night("flats_warm")
 			kit_panes(court_bays, [g + 13.04], 0.83, 1.33, GRODZICKI_GLASS)
 		kit_panes(court_bays, [g + 1.23, g + 5.14, g + 9.49], 1.14, 2.04, GRODZICKI_GLASS)
+
+# --- Plac Zamkowy north (docs/landmarks/specs/plac_zamkowy_north.md) ------------------------------
+
+const PZN_FRAME := Color("#ede6d7")
+const PZN_BASE := Color("#80756a")
+const PZN_GLASS := Color("#45525a")
+const PZN_MEMBRANE := Color("#505563")
+const PZN_PITCHED := [
+	# Long side first, then the return. Hip lengths are fractions of the ridge axis.
+	{"ring": [Vector2(-724.0, -1602.05), Vector2(-715.18, -1591.42),
+			Vector2(-706.01, -1599.22), Vector2(-715.6, -1604.55)],
+		"eave": 13.8, "rise": 6.4, "hip": Vector2(0.18, 0.0),
+		"wall": Color("#b7aea0"), "tile": Color("#b46247")},
+	{"ring": [Vector2(-715.10, -1591.32), Vector2(-709.63, -1585.04),
+			Vector2(-701.15, -1593.13), Vector2(-705.91, -1599.28)],
+		"eave": 12.7, "rise": 5.8, "hip": Vector2.ZERO,
+		"wall": Color("#d3c5a9"), "tile": Color("#a85840")},
+	{"ring": [Vector2(-709.54, -1584.94), Vector2(-701.59, -1576.43),
+			Vector2(-693.80, -1585.1), Vector2(-701.04, -1593.06)],
+		"eave": 13.5, "rise": 6.0, "hip": Vector2.ZERO,
+		"wall": Color("#c5ac84"), "tile": Color("#b75f47")},
+	# Dwór Dziekana Kapituły, along the court and back toward the lane.
+	{"ring": [Vector2(-690.05, -1612.26), Vector2(-668.46, -1632.39),
+			Vector2(-675.53, -1640.67), Vector2(-697.32, -1620.90)],
+		"eave": 9.3, "rise": 4.9, "hip": Vector2(0.16, 0.08),
+		"wall": Color("#c6bcaa"), "tile": Color("#bb6549")},
+	{"ring": [Vector2(-669.95, -1618.05), Vector2(-661.58, -1625.54),
+			Vector2(-671.38, -1639.16), Vector2(-680.19, -1631.74)],
+		"eave": 10.2, "rise": 4.5, "hip": Vector2(0.38, 0.38),
+		"wall": Color("#d3c8b3"), "tile": Color("#ad573f")},
+	{"ring": [Vector2(-675.63, -1638.76), Vector2(-670.28, -1643.25),
+			Vector2(-667.11, -1639.92), Vector2(-672.15, -1635.50)],
+		"eave": 9.8, "rise": 2.6, "hip": Vector2(0.10, 0.12),
+		"wall": Color("#cdc0a9"), "tile": Color("#b76246")},
+	# The two roof runs of the east lane house and the two Plebania wings.
+	{"ring": [Vector2(-663.96, -1643.21), Vector2(-652.46, -1629.12),
+			Vector2(-641.95, -1640.35), Vector2(-652.21, -1653.34)],
+		"eave": 11.4, "rise": 5.9, "hip": Vector2(0.08, 0.13),
+		"wall": Color("#d9cbb5"), "tile": Color("#bc694b")},
+	{"ring": [Vector2(-651.01, -1628.75), Vector2(-642.25, -1622.03),
+			Vector2(-633.09, -1627.60), Vector2(-641.89, -1640.25)],
+		"eave": 11.0, "rise": 5.1, "hip": Vector2(0.08, 0.40),
+		"wall": Color("#d0bfaa"), "tile": Color("#bf6d50")},
+	{"ring": [Vector2(-670.35, -1660.84), Vector2(-665.78, -1646.71),
+			Vector2(-652.38, -1653.42), Vector2(-659.88, -1662.94)],
+		"eave": 14.0, "rise": 5.0, "hip": Vector2(0.0, 0.34),
+		"wall": Color("#d3bf96"), "tile": Color("#b45e46")},
+	{"ring": [Vector2(-651.61, -1654.10), Vector2(-641.77, -1656.51),
+			Vector2(-643.72, -1666.58), Vector2(-659.80, -1662.97)],
+		"eave": 12.8, "rise": 5.6, "hip": Vector2(0.30, 0.28),
+		"wall": Color("#d4c8b2"), "tile": Color("#a85840")},
+]
+
+const PZN_FLAT := [
+	# Main café deck. The shorter cheek facing the lane belongs to the second volume.
+	{"ring": [Vector2(-673.81, -1582.76), Vector2(-657.16, -1600.09),
+			Vector2(-664.52, -1608.72), Vector2(-669.32, -1604.98),
+			Vector2(-672.26, -1602.15), Vector2(-682.22, -1591.66)],
+		"eave": 10.6, "wall": Color("#b7a38c")},
+	{"ring": [Vector2(-657.09, -1600.03), Vector2(-650.05, -1605.89),
+			Vector2(-656.72, -1616.45), Vector2(-665.25, -1609.70)],
+		"eave": 8.1, "wall": Color("#bba78d")},
+	{"ring": [Vector2(-679.51, -1575.65), Vector2(-673.26, -1582.01),
+			Vector2(-678.49, -1587.58), Vector2(-684.77, -1581.15)],
+		"eave": 6.4, "wall": Color("#c1b09a")},
+	{"ring": [Vector2(-684.85, -1581.19), Vector2(-678.55, -1587.64),
+			Vector2(-684.14, -1593.72), Vector2(-691.11, -1587.78)],
+		"eave": 8.4, "wall": Color("#c6b9a5")},
+	{"ring": [Vector2(-672.29, -1602.22), Vector2(-669.45, -1605.15),
+			Vector2(-672.82, -1608.79), Vector2(-675.82, -1605.79)],
+		"eave": 6.2, "wall": Color("#ada290")},
+	{"ring": [Vector2(-662.98, -1618.32), Vector2(-659.37, -1621.94),
+			Vector2(-656.37, -1616.84), Vector2(-658.97, -1614.93)],
+		"eave": 3.3, "wall": Color("#b8ae9e")},
+]
+
+const PZN_LINK := [Vector2(-670.95, -1642.59), Vector2(-665.33, -1646.38),
+		Vector2(-663.99, -1643.24), Vector2(-668.36, -1640.77)]
+
+
+func _build_plac_zamkowy_north(_site: Dictionary) -> void:
+	_mode = M_STONE
+	for i in PZN_PITCHED.size():
+		var house: Dictionary = PZN_PITCHED[i]
+		var ring := PackedVector2Array(house["ring"])
+		_g = _mean_ground(ring)
+		var eave: float = _g + house["eave"]
+		_prism(kit_ccw(ring), _ground_under(ring) - 1.0, eave, house["wall"], Color.TRANSPARENT)
+		_collide(ring)
+		_pzn_pitched_roof(ring, eave, house["rise"], house["hip"], house["wall"], house["tile"])
+		_pzn_house_faces(ring, house, i)
+		_pzn_roof_details(ring, house, i)
+	for i in PZN_FLAT.size():
+		var house: Dictionary = PZN_FLAT[i]
+		var ring := PackedVector2Array(house["ring"])
+		_g = _mean_ground(ring)
+		var eave: float = _g + house["eave"]
+		_prism(kit_ccw(ring), _ground_under(ring) - 1.0, eave, house["wall"], PZN_MEMBRANE)
+		_collide(ring)
+		_pzn_cafe_faces(ring, house, i)
+	var link := PackedVector2Array(PZN_LINK)
+	_g = _mean_ground(link)
+	var floor_y := _g + 4.6
+	var eave := _g + 8.9
+	var plaster := Color("#c6ba9f")
+	_prism(kit_ccw(link), floor_y, eave, plaster, Color.TRANSPARENT)
+	_soffit(kit_ccw(link), floor_y, PZN_BASE)
+	_collide_span(link, floor_y, eave)
+	_pzn_pitched_roof(link, eave, 2.1, Vector2.ZERO, plaster, Color("#b35e44"))
+	for edge: int in [0, 2]:
+		var width := kit_front_out(link[edge], link[edge + 1], _out(link, link[edge], link[edge + 1]))
+		kit_night("public_dark", eave - _g)
+		kit_casements(kit_rhythm(0.3, width - 0.3, [1, 1]), [floor_y + 1.4], 1.06, 0.4, PZN_FRAME, PZN_GLASS)
+	_pzn_terrace()
+
+
+## Four roof planes meeting at a ridge. A zero hip length makes that end a masonry gable.
+func _pzn_pitched_roof(ring: PackedVector2Array, eave: float, rise: float, hip: Vector2,
+		wall: Color, tile: Color) -> void:
+	var left := ring[0].lerp(ring[3], 0.5)
+	var right := ring[1].lerp(ring[2], 0.5)
+	var eaves: Array[Vector3] = []
+	for p in ring:
+		eaves.append(Vector3(p.x, eave, p.y))
+	var peak_a := left.lerp(right, hip.x)
+	var peak_b := right.lerp(left, hip.y)
+	var ridge_a := Vector3(peak_a.x, eave + rise, peak_a.y)
+	var ridge_b := Vector3(peak_b.x, eave + rise, peak_b.y)
+	for edge: int in [0, 2]:
+		var near := eaves[edge]
+		var far := eaves[edge + 1]
+		var first := ridge_a if edge == 0 else ridge_b
+		var last := ridge_b if edge == 0 else ridge_a
+		var normal := (far - near).cross(first - near).normalized()
+		_quad(near, far, last, first, normal if normal.y > 0.0 else -normal, tile)
+	for edge: int in [1, 3]:
+		var next := (edge + 1) % 4
+		var peak := ridge_b if edge == 1 else ridge_a
+		var out := _out(ring, ring[edge], ring[next])
+		var normal := (eaves[next] - eaves[edge]).cross(peak - eaves[edge]).normalized()
+		if Vector2(normal.x, normal.z).dot(out) < 0.0:
+			normal = -normal
+		var colour := wall if is_zero_approx(normal.y) else tile
+		_tri(eaves[edge], eaves[next], peak, normal, colour, Vector2(-1, -1),
+				Vector2(-1, -1), Vector2(-1, -1), -1.0)
+
+
+# [edge, rhythm, kind]. The courtyard and the shaded flank get shallower punched glazing.
+const PZN_HOUSE_FACES := [
+	[[0, [1, 1, 1, 1], "street"], [2, [1, 1, 1, 1], "court"]],
+	[[0, [1, 1, 1], "street"], [2, [-0.45, 1, 1, 1], "court"]],
+	[[0, [1, 1, 1], "street"], [2, [1, 1, 1, -0.35], "court"]],
+	[[0, [1, 1, 1, 1, 1, 1], "street"], [2, [-0.45, 1, 1, 1, 1, 1, -1.5], "court"], [3, [1, 1], "court"]],
+	[[0, [1, 1, 1], "street"], [1, [1, 1, 1, -1.5], "return"]],
+	[[0, [1], "court"]],
+	[[0, [-0.48, 1, 1, 1, 1, 1, 1], "street"], [2, [1, 1, 1, 1, 1], "court"]],
+	[[0, [1, 1, 1], "street"], [2, [1, 1, 1, 1], "court"]],
+	[[0, [1, 1, 1, 1], "street"], [3, [1, 1, 1, 1], "return"]],
+	[[0, [1, 1, 1, 1], "street"], [1, [1, 1, 1], "return"], [2, [1, 1, 1], "court"]],
+]
+const PZN_DORMERS := [
+	[0.37, 0.67], [0.55], [0.48],
+	[0.27, 0.63], [0.51], [],
+	[0.25, 0.50, 0.76], [0.49], [0.32, 0.64], [0.54],
+]
+
+
+func _pzn_house_faces(ring: PackedVector2Array, house: Dictionary, index: int) -> void:
+	var eave: float = house["eave"]
+	var wall: Color = house["wall"]
+	var profile := "public_dark" if index in [5, 8, 9] else "flats_warm"
+	var floors := 4 if index in [0, 1, 2, 8, 9] else 3
+	var base: Array[float] = []
+	for floor_index in floors:
+		base.append(_g + 1.0 + (eave - 1.7) * float(floor_index) / floors)
+	for face: Array in PZN_HOUSE_FACES[index]:
+		var edge: int = face[0]
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night(profile, eave)
+		kit_flat(6.0)
+		var bays := kit_rhythm(0.45, width - 0.45, face[1])
+		if face[2] == "court":
+			kit_panes(bays, base, 0.86, 1.26, PZN_GLASS)
+			continue
+		var upper := base.slice(1, base.size() - 1)
+		kit_casements(bays, upper, 1.74, 0.59, PZN_FRAME, PZN_GLASS, Bars.TEE, true,
+				wall.lightened(0.42) if index in [0, 3, 8] else Color.TRANSPARENT)
+		kit_casements(bays, [base[-1]], 1.34, 0.56, PZN_FRAME, PZN_GLASS, Bars.MULLION, false)
+		var entry := bays.size() / 2
+		var door := bays[entry]
+		kit_casements(bays, [base[0] + 0.11], 1.27, 0.54, PZN_FRAME, PZN_GLASS, Bars.MULLION,
+				true, Color.TRANSPARENT, [Vector2i(entry, 0)] if face[2] == "street" else [])
+		var top := _g + eave
+		kit_shade(0.13, width - 0.13, top - 0.17, 0.22, wall)
+		kit_ledge(0.06, width - 0.06, top - 0.13, 0.19, wall.lightened(0.36), 0.13)
+		if face[2] == "street":
+			kit_gateway(door, _g + 0.06, 2.12, 0.66, PZN_BASE.lightened(0.20), index != 1)
+			kit_ledge(0.08, door - 1.02, _g + 0.39, 0.43, PZN_BASE, 0.09)
+			kit_ledge(door + 1.02, width - 0.08, _g + 0.39, 0.43, PZN_BASE, 0.09)
+
+
+## Place roof details along the pitches and party lines recorded in the orbit views.
+func _pzn_roof_details(ring: PackedVector2Array, house: Dictionary, index: int) -> void:
+	if PZN_DORMERS[index].is_empty():
+		return
+	var hip: Vector2 = house["hip"]
+	var ridge_start := ring[0].lerp(ring[3], 0.5)
+	var ridge_end := ring[1].lerp(ring[2], 0.5)
+	var a := ridge_start.lerp(ridge_end, hip.x)
+	var b := ridge_end.lerp(ridge_start, hip.y)
+	var out := _out(ring, ring[0], ring[1])
+	kit_front_out(ring[0], ring[1], out)
+	kit_night("public_dark" if index >= 8 else "flats_warm", float(house["eave"]) + float(house["rise"]))
+	var eave: float = _g + house["eave"]
+	var rise: float = house["rise"]
+	var stack := (house["wall"] as Color).lightened(0.45)
+	for along: float in [0.12, 0.82]:
+		var at := a.lerp(b, along) - _o
+		kit_chimney(at.dot(_a), at.dot(_b), eave + rise - 0.85, 2.06, stack, 0.72)
+	for along: float in PZN_DORMERS[index]:
+		var at := ring[0].lerp(ring[1], along).lerp(a.lerp(b, along), 0.35)
+		var cheek := Color("#878781") if index in [0, 1, 2, 6] else (house["tile"] as Color).darkened(0.12)
+		kit_dormer(at, out, eave + rise * 0.35, cheek, PZN_FRAME, PZN_GLASS)
+	if index in [0, 3]:
+		var at := ring[3].lerp(ring[2], 0.48).lerp(a.lerp(b, 0.48), 0.36)
+		kit_dormer(at, _out(ring, ring[2], ring[3]), eave + rise * 0.36,
+				(house["tile"] as Color).darkened(0.16), PZN_FRAME, PZN_GLASS)
+
+
+func _pzn_cafe_faces(ring: PackedVector2Array, house: Dictionary, index: int) -> void:
+	var eave: float = house["eave"]
+	var wall: Color = house["wall"]
+	var top := _g + eave
+	_parapet(kit_ccw(ring), top, 0.24, wall.darkened(0.13))
+	var width := kit_front_out(ring[0], ring[1], _out(ring, ring[0], ring[1]))
+	kit_night("retail_podium", eave)
+	kit_ledge(0.08, width - 0.08, top - 0.14, 0.21, wall.lightened(0.28), 0.14)
+	kit_shade(0.1, width - 0.1, top - 0.22, 0.24, wall)
+	if index == 0:
+		var bays := kit_rhythm(0.42, width - 0.42, [1, 1, 1, 1, 1, 1, 1])
+		kit_casements(bays, [_g + 4.25, _g + 7.16], 1.16, 0.61, PZN_FRAME, PZN_GLASS, Bars.MULLION)
+		kit_shade(0.3, width - 0.3, _g + 3.68, 0.15, wall)
+		for u in bays.slice(0, bays.size() - 1):
+			kit_shopfront(u, _g + 0.32, _g + 2.73, 1.02, PZN_FRAME, PZN_GLASS, PZN_BASE)
+		kit_lobby(bays[-1] - 0.98, bays[-1] + 0.98, 2.8, Color("#a28b62"), true)
+		kit_canopy(bays[-1], _g + 3.06, 1.25, 0.76, PZN_BASE.darkened(0.28), wall)
+		for u: float in [3.25, width - 6.0]:
+			_lbox(u, -3.0, 0.95, 0.58, top, top + 0.38, PZN_BASE, M_STONE, PZN_MEMBRANE.lightened(0.24))
+		for edge: int in [2, 4, 5]:
+			var a := ring[edge]
+			var b := ring[(edge + 1) % ring.size()]
+			var run := kit_front_out(a, b, _out(ring, a, b))
+			kit_night("retail_podium", eave)
+			kit_panes(_spread(0.5, run - 0.5, 3), [_g + 1.4, _g + 4.2, _g + 7.0], 0.9, 1.18, PZN_GLASS)
+	elif index == 1:
+		var bays := kit_rhythm(0.4, width - 0.4, [-1, 1, -1])
+		kit_casements(bays, [_g + 1.0, _g + 4.45], 1.31, 0.58, PZN_FRAME, PZN_GLASS, Bars.MULLION)
+		var end_width := kit_front_out(ring[1], ring[2], _out(ring, ring[1], ring[2]))
+		kit_night("flats_warm", eave)
+		kit_stair_strip(end_width * 0.26, _g + 1.65, _g + 6.25, 0.36, PZN_FRAME, PZN_GLASS, 1.55)
+		kit_casements(kit_rhythm(0.4, end_width - 0.4, [-1, 1, 1]), [_g + 1.1, _g + 4.5],
+				1.26, 0.55, PZN_FRAME, PZN_GLASS, Bars.MULLION)
+	else:
+		var bays := kit_rhythm(0.36, width - 0.36, [1, 1])
+		var rows := [_g + 1.04] if index == 5 else [_g + 1.04, _g + 3.9]
+		kit_casements(bays, rows, 1.2, 0.50, PZN_FRAME, PZN_GLASS, Bars.MULLION, false)
+
+
+func _pzn_terrace() -> void:
+	var ring := PackedVector2Array(PZN_FLAT[0]["ring"])
+	var width := kit_front_out(ring[0], ring[1], _out(ring, ring[0], ring[1]))
+	for i in 8:
+		var along := 4.0 + (width - 4.2) * float(i) / 8.0
+		var depth := 3.05 if i % 2 == 0 else 5.45
+		var at := _w(along, depth)
+		var canvas := Color("#e8dfc9") if i % 3 != 0 else Color("#d4c8ad")
+		_barge_umbrella(along, depth, map.terrain_height(at.x, at.y), 1.47, canvas)

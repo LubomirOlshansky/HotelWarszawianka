@@ -144,6 +144,7 @@ SITE_KINDS = ("boat", "houseboat")
 SITE_AREAS = [
     (-1094.0, 758.0, -1086.0, 765.0),       # Dom Katolicki Roma: unnamed rear stage and dressing wing
     (-253.0, -1350.0, -250.0, -1347.0),     # Bednarska 2/4: the unnamed hall in the bathhouse's LoD2 run
+    (-725.0, -1668.0, -641.0, -1580.0),  # Plac Zamkowy north: individual unnamed building outlines in SKINS
     (-1660.0, 811.0, -1647.0, 823.0),       # Aleje Jerozolimskie 89 (Kemal): the long unnamed slab
     # The Koszykowa library's parts beyond SITE_PAD: Plomba and the two stack-wing outlines.
     (-400.0, 1282.0, -397.0, 1286.0),
