@@ -7441,6 +7441,8 @@ func _pilecki_sienna(a: Vector2, b: Vector2) -> void:
 	kit_lobby(entry - 1.59, entry + 1.59, 2.98, Color("#b5a88b"))
 	kit_canopy(entry, _g + 4.08, 1.94, 0.88, PILECKI_TRIM, PILECKI_WALL)
 	_kquad(entry - 0.62, entry + 0.62, _g + 4.47, _g + 4.68, 0.045, PILECKI_TRIM)
+
+
 # --- Pasaż Saski and Grzybowska Park, Grzybowska Street ---------------------------------------
 
 const PASAZ_SASKI_WALL := Color("#e1ddd0")

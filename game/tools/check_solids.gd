@@ -112,10 +112,10 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## landmark class; measured on a fresh cloud bake of the branch, both city paths equal.
 ## 2026-12-03 (rows 55–58): the six replacement models and their building walls fall outside
 ## these sectors; the count stays at the value recorded after PT-78.
-const TOTAL := 47749
-## 2026-12-03 (row 62): 47749 → 47428. In (-2, 1), the Nowogrodzka exchanges replace their
-## LoD2 shells and the old Telegraph Office street block with landmark walls. The landmark
-## guard also makes nearby fence segments hard. The facade detail adds no collider faces.
+## 2026-12-03 (rows 62–64): 47749 → 47428 on the fresh merged bake. In (-2, 1) the
+## Nowogrodzka exchanges replace their LoD2 shells and the old Telegraph Office street block
+## with landmark walls, and the landmark guard hardens nearby fence segments. The Saski Park
+## cut and the other row 63 and 64 replacements are outside these six sectors.
 const TOTAL := 47428
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face

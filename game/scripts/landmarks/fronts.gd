@@ -292,11 +292,12 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
-	"320248206",  # Grzybowska Park: the curved office and rear wing are built whole
 	"28894937",  # Królewska 27: the ministry replaces its street block
 	"13743480",  # Ministerstwo Aktywów Państwowych: whole model with an open court
 	"13743479",  # Wspólna 2/4: whole model with three courts
 	"1026418146",  # Wspólna 1/3: the ministry is built whole (`min_nauki`)
+	"32131003",  # Nowogrodzka 45: replaced by the Telegraph Office model
+	"320248206",  # Grzybowska Park: the curved office and rear wing are built whole
 	"6947575",  # Atelier Residence: whole podium, terraces and attached core
 	"13679068", "260448423",  # Sienna Center and Feniks: replaced by their whole models
 	"140371558",  # Prosta Office Center: replaced by its whole model
@@ -354,8 +355,6 @@ func _find_blocks() -> void:
 			continue
 		if str(d["id"]) in DE_BLOCKS or str(d["id"]) in LM_BLOCKS \
 				or str(d["id"]) in [CM_BLOCK, MP_BLOCK, UP_BLOCK, NIKIDW_BLOCK, MANSJONARIA_BLOCK]:
-			continue
-		if str(d["id"]) == "32131003":  # Nowogrodzka 45 has its whole-building model.
 			continue
 		var key := "blk_" + str(d["id"])
 		var zone: Array = [_largest(Geometry2D.offset_polygon(q, 1.0, Geometry2D.JOIN_MITER))]

@@ -12487,6 +12487,8 @@ func _sww_avenue(slab: PackedVector2Array) -> void:
 		kit_ledge(door - 1.14, door + 1.14, _g + 0.16, 0.52, SWW_BASE, 1.18)
 		left = door + 1.45
 	kit_ribbon(left, w - 0.8, _g + 1.8, 2.1, unit, SWW_FRAME, SWW_GLASS.darkened(0.1))
+
+
 # --- Nowogrodzka 45 and 47 (specs urzad_telekom.md and cst.md) ---------------------------------
 
 ## Shared Nowogrodzka frontage axis. Positive v runs into the yards.
@@ -12861,6 +12863,8 @@ func _cst_tower_fronts(tower: PackedVector2Array) -> void:
 		else:
 			var strip := kit_rhythm(0.22, w - 0.22, [-0.55, 1, 1, -4.8] if i == 2 else [-4.8, 1, 1, -0.55])
 			kit_panes(strip, rows, 1.62, 2.08, CST_GLASS.darkened(0.31))
+
+
 # --- Saski Park, Królewska 14 ----------------------------------------------------------------
 
 const SASKI_PARK_STONE := Color("#c7cac6")

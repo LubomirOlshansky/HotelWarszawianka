@@ -198,15 +198,6 @@ const TOWERS := [
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
 const INFO := {
-	"pasaz_saski": ["Pasaż Saski",
-			"Tarasy i zielone ramy okien nad pasażem przy Grzybowskiej.",
-			"Stepped terraces and green window frames above Grzybowska."],
-	"saski_park": ["Saski Park",
-			"Łuk szklanych biur przy Królewskiej, naprzeciw Ogrodu Saskiego.",
-			"A curved glass office on Królewska, by the Saxon Garden."],
-	"grzybowska_park": ["Grzybowska Park",
-			"Szklany łuk i kamienne skrzydło przy Grzybowskiej 5A.",
-			"A sweep of glass and a stone wing at Grzybowska 5A."],
 	"kino_muranow": ["Kino Muranów",
 			"Kino studyjne z 1951 roku. Przed nim fontanna z puttami.",
 			"An arthouse cinema since 1951. A fountain with putti in front."],
@@ -743,24 +734,12 @@ const INFO := {
 	"prosta_office": ["Biurowiec Prosta Office Center",
 			"Szklane pasy od Prostej, trzy kamienne ryzality od Pańskiej.",
 			"Glass bands face Prosta, three stone bays face Pańska."],
-	"urzad_telekom": ["Gmach Urzędu Telekomunikacyjnego i Telegraficznego",
-			"Przedwojenny urząd z orłem i napisem nad wejściem od Nowogrodzkiej.",
-			"The prewar telegraph office with an eagle above the entrance."],
-	"cst": ["Centrum Systemów Telekomunikacyjnych",
-			"Przeszklona centrala przy Nowogrodzkiej i wieża techniczna w głębi.",
-			"A glazed exchange on Nowogrodzka with a technical tower behind it."],
 	"zegar": ["Kamienica pod Zegarem",
 			"Secesyjna kamienica z zegarem przy Chłodnej 20.",
 			"An Art Nouveau tenement with a clock at Chłodna 20."],
 	"sanepid": ["Wojewódzka Stacja Sanitarno-Epidemiologiczna",
 			"Gmach przy Żelaznej z pasami okien i muralem na szczycie.",
 			"The Żelazna office has ribbon windows and a gable mural."],
-	"min_nauki": ["Ministerstwo Nauki i Szkolnictwa Wyższego",
-			"Gmach przy Wspólnej z wejściem od strony Hożej.",
-			"The science ministry on Wspólna, with its entrance on Hoża."],
-	"kiersnowska": ["Kamienica Zofii Kiersnowskiej",
-			"Kamienica przy Brackiej 18 z wykuszami i dziedzińcem.",
-			"Bracka 18, a tenement with oriels and an enclosed courtyard."],
 	"kai": ["Katolicka Agencja Informacyjna",
 			"Dawne biuro agencji w kamiennym gmachu przy skwerze.",
 			"The agency’s former office in a stone building on the square."],
@@ -803,6 +782,27 @@ const INFO := {
 	"bagienski": ["Kamienica Karola Bagieńskiego",
 			"Kamienica przy Chmielnej 122 z żelaznymi balkonami i dwoma podwórzami.",
 			"A tenement at Chmielna 122 with iron balconies and two courtyards."],
+	"urzad_telekom": ["Gmach Urzędu Telekomunikacyjnego i Telegraficznego",
+			"Przedwojenny urząd z orłem i napisem nad wejściem od Nowogrodzkiej.",
+			"The prewar telegraph office with an eagle above the entrance."],
+	"cst": ["Centrum Systemów Telekomunikacyjnych",
+			"Przeszklona centrala przy Nowogrodzkiej i wieża techniczna w głębi.",
+			"A glazed exchange on Nowogrodzka with a technical tower behind it."],
+	"pasaz_saski": ["Pasaż Saski",
+			"Tarasy i zielone ramy okien nad pasażem przy Grzybowskiej.",
+			"Stepped terraces and green window frames above Grzybowska."],
+	"saski_park": ["Saski Park",
+			"Łuk szklanych biur przy Królewskiej, naprzeciw Ogrodu Saskiego.",
+			"A curved glass office on Królewska, by the Saxon Garden."],
+	"grzybowska_park": ["Grzybowska Park",
+			"Szklany łuk i kamienne skrzydło przy Grzybowskiej 5A.",
+			"A sweep of glass and a stone wing at Grzybowska 5A."],
+	"min_nauki": ["Ministerstwo Nauki i Szkolnictwa Wyższego",
+			"Gmach przy Wspólnej z wejściem od strony Hożej.",
+			"The science ministry on Wspólna, with its entrance on Hoża."],
+	"kiersnowska": ["Kamienica Zofii Kiersnowskiej",
+			"Kamienica przy Brackiej 18 z wykuszami i dziedzińcem.",
+			"Bracka 18, a tenement with oriels and an enclosed courtyard."],
 	"atrium2": ["Atrium 2",
 			"Biała siatka biurowca nad cofniętym parterem przy Pereca.",
 			"A white office grid above a recessed lobby on Pereca."],
@@ -1634,13 +1634,6 @@ func _find_sites() -> void:
 	_find_muzeum()
 	_find_mdm()
 	_find_skins()
-	var pasaz_saski := _landmark("Pasaż Saski")
-	if pasaz_saski.size() >= 3:
-		_add_site("pasaz_saski", [pasaz_saski])
-	_find_saski_park()
-	var grzybowska_park := _landmark("Grzybowska Park")
-	if grzybowska_park.size() >= 3:
-		_add_site("grzybowska_park", [grzybowska_park])
 	_find_vizja_park()
 	_find_architektura_garden()
 	# The Institute next to St Anne's (F, 2026-11-26): a model instead of a street block.
@@ -2032,8 +2025,6 @@ func _find_sites() -> void:
 	# Row 44 has cards. Its site indices must still match the picking IDs.
 	_find_okrzei44()
 	_find_south_centre_offices()
-	_find_min_nauki()
-	_find_kiersnowska()
 	_find_nobu_and_sww()
 	_find_ibis_hotels()
 	var bagienski := _landmark("Kamienica Bagieńskiego")
@@ -2041,6 +2032,15 @@ func _find_sites() -> void:
 		_add_site("bagienski", [bagienski])
 		sites[-1]["replaces_photo_front"] = "b12654"
 	_find_telekom_sites()
+	var pasaz_saski := _landmark("Pasaż Saski")
+	if pasaz_saski.size() >= 3:
+		_add_site("pasaz_saski", [pasaz_saski])
+	_find_saski_park()
+	var grzybowska_park := _landmark("Grzybowska Park")
+	if grzybowska_park.size() >= 3:
+		_add_site("grzybowska_park", [grzybowska_park])
+	_find_min_nauki()
+	_find_kiersnowska()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2360,10 +2360,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_prosta_office(s)
 			"zegar":
 				_build_zegar(s)
-			"urzad_telekom":
-				_build_urzad_telekom(s)
-			"cst":
-				_build_cst(s)
 			"sanepid":
 				_build_sanepid(s)
 			"kai":
@@ -2372,16 +2368,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_pod_strzelcem(s)
 			"instytut_pileckiego":
 				_build_instytut_pileckiego(s)
-			"pasaz_saski":
-				_build_pasaz_saski(s)
-			"saski_park":
-				_build_saski_park(s)
-			"grzybowska_park":
-				_build_grzybowska_park(s)
-			"min_nauki":
-				_build_min_nauki(s)
-			"kiersnowska":
-				_build_kiersnowska(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":
@@ -2402,6 +2388,20 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_villa_bogoria(s)
 			"bagienski":
 				_build_bagienski(s)
+			"urzad_telekom":
+				_build_urzad_telekom(s)
+			"cst":
+				_build_cst(s)
+			"pasaz_saski":
+				_build_pasaz_saski(s)
+			"saski_park":
+				_build_saski_park(s)
+			"grzybowska_park":
+				_build_grzybowska_park(s)
+			"min_nauki":
+				_build_min_nauki(s)
+			"kiersnowska":
+				_build_kiersnowska(s)
 			"atrium2":
 				_build_atrium2(s)
 			"mlt_west":
