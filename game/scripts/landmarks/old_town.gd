@@ -758,6 +758,9 @@ const ZV_OVAL := Vector3(29.6, 11.6, 6.9)
 const ZV_GLASS := Color("#5e6f6a")   # the photos' grey-green glazing and frames
 const ZV_RUSTIC := Color("#d8cfbf")  # the rusticated ground floor, a warm pale stone
 const ZV_COPPER := Color("#8db8a6")  # the oval roof, a pale old patina (F's garden photo)
+## The loggias' depth: a dark warm brown by day, at night it glows warm like the lit arcades in
+## F's night photo (M_LAMP: its colour x 2.4).
+const ZV_LOGGIA := Color("#4a3526")
 const ZV_TILE := Color("#a9534a")  # the same as ZAMEK_ROOF (fix round 1)
 
 
@@ -769,6 +772,8 @@ func _zamek_river_front() -> void:
 	_b = Vector2(_a.y, -_a.x)  # out of the front, east to the river
 	_g = yard
 	_mode = M_STONE
+	# a museum front lit every evening (F's night photo from the Lower Garden): every window warm
+	kit_night("palace_warm")
 	for part: Array in ZV_PARTS:
 		_zv_part(float(part[0]), float(part[1]), float(part[2]), int(part[3]), int(part[4]), yard, top)
 	# the risalits' and the oval's return walls back to the loggias' face
@@ -822,7 +827,7 @@ func _zv_part(u0: float, u1: float, v: float, bays: int, kind: int, yard: float,
 		for au: float in arch:
 			# (0.06 and 0.12 proud: clear of the rustication's lines at 0.03)
 			_arch_panel(_w(au, v), _a, _b, 1.75, foot + 0.4, yard + 2.6, ZAMEK_CREAM, 0.06, M_STONE)
-			_arch_panel(_w(au, v), _a, _b, 1.5, foot + 0.4, yard + 2.6, ZAMEK_GATE, 0.12, M_STONE)
+			_arch_panel(_w(au, v), _a, _b, 1.5, foot + 0.4, yard + 2.6, ZV_LOGGIA, 0.12, M_LAMP)
 		# the balcony over it: a slab and a balustrade along the whole loggia
 		_kbox(u0 + 0.3, u1 - 0.3, v, v + 0.9, yard + 4.6, yard + 4.9, ZAMEK_CREAM)
 		kit_face(v + 0.75)

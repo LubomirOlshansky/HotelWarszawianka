@@ -337,3 +337,7 @@ Garden: a row of cool-white ground spots along the terrace, the portal lit, the 
   (#d6e8ff, M_LAMP, face-up squares) along the terrace edge over the arcades, the portal's
   passage a warm glow at night (a dark wooden gate by day), and every fountain jet M_LAMP
   (#bfe0f6). Fixtures only, no lights. The arcades stay at 2,380 of 2,400 triangles.
+- **The river front at night** (F's night photo): the front takes the new night profile
+  `palace_warm` (facade_kit.gd: nearly every window lit, one warm pale tone, instead of the
+  homes' random lit windows), and the loggias' depth glows warm (`ZV_LOGGIA`, M_LAMP; a dark warm
+  brown by day).
