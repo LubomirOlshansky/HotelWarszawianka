@@ -23,6 +23,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_stats.gd
 
 const PlayStats := preload("res://scripts/play_stats.gd")
+const Settings := preload("res://scripts/settings.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Activity := preload("res://scripts/activity.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
@@ -119,6 +120,9 @@ func _device() -> void:
 	_expect(PlayStats.platform_for("macOS", "MacBookPro18,1") == "macos", "a native Mac build is macos")
 	_expect(PlayStats.is_mac_model("iPad99,2") and not PlayStats.is_mac_model("iPad13,1"), "is_mac_model")
 	_expect(not PlayStats.STRIPPED.has("$device_model") and PlayStats.STRIPPED.has("$locale"), "STRIPPED is not just the locale")
+	# Quality audit 2026-12-04: the GPU super property, a short slug.
+	for row: Array in [["Mali-G52 MC2", "mali_g52_mc2"], ["Adreno (TM) 610", "adreno_610"], ["Apple A18 Pro GPU", "apple_a18_pro_gpu"], ["", ""]]:
+		_expect(PlayStats.gpu_slug(row[0]) == row[1], "gpu_slug(%s): %s, wanted %s" % [row[0], PlayStats.gpu_slug(row[0]), row[1]])
 
 
 func _log() -> void:
@@ -130,23 +134,41 @@ func _log() -> void:
 	_expect(s.tracked.is_empty(), "an OFF run tracked")
 	s.setup(true, false, true, "log", {"platform": "Linux"})
 	s.load_ms = 4321
+	# Quality audit 2026-12-04: a launch says what it plays on (settings_now), a resume doesn't.
+	var st := Settings.new()
+	st.pitch = 40.0
+	s.settings = st
 	s.begin()
 	_expect(_names(s).has("session_start"), "no session_start")
-	_expect(int(s.tracked.back()["props"].get("load_ms", -1)) == 4321 and s.load_ms == 0, "session_start's load_ms: %s" % s.tracked.back())
-	# Perf thread: two fps samples, at 2 and 10 minutes of play, with the level, the image's scale and the cap.
-	s.quality_now = func() -> String: return "High"
+	var snap: Array = s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "settings_now")
+	_expect(snap.size() == 1 and int(snap[0]["props"]["angle"]) == 40 and snap[0]["props"]["choice"] == "auto"
+			and snap[0]["props"].has("fps") and snap[0]["props"].has("controls"), "settings_now: %s" % [snap])
+	var sess: Dictionary = s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "session_start")[0]
+	_expect(int(sess["props"].get("load_ms", -1)) == 4321 and s.load_ms == 0, "session_start's load_ms: %s" % sess)
+	# Perf thread: fps samples at FPS_AT (quality audit 2026-12-04: 0.5, 2, 5, 10 and 20 minutes of
+	# play), with the level, the image's scale, the cap and Auto vs the player's pick.
+	var level := ["High"]
+	s.quality_now = func() -> String: return level[0]
 	s.image_scale = func() -> int: return 2
 	s.frame_cap = func() -> int: return 60
-	for t: float in [121.0, 601.0, 1300.0]:
+	for t: float in [31.0, 121.0, 301.0, 601.0, 1201.0, 1300.0]:
 		s._play = t
 		for i in PlayStats.FPS_WINDOW + 1:
 			s._second()
 	var samples := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "fps_sample")
-	_expect(samples.size() == 2, "fps samples: %d, wanted 2" % samples.size())
-	if samples.size() == 2:
-		var p0: Dictionary = samples[0]["props"]
-		_expect(int(p0["minute"]) == 2 and int(samples[1]["props"]["minute"]) == 10 and p0["quality"] == "high"
-				and int(p0["scale"]) == 2 and int(p0["frame_cap"]) == 60, "fps_sample's props: %s" % p0)
+	_expect(samples.size() == PlayStats.FPS_AT.size(), "fps samples: %d, wanted %d" % [samples.size(), PlayStats.FPS_AT.size()])
+	if samples.size() == PlayStats.FPS_AT.size():
+		var p0: Dictionary = samples[1]["props"]
+		_expect(int(p0["minute"]) == 2 and int(samples[3]["props"]["minute"]) == 10 and p0["quality"] == "high"
+				and int(p0["scale"]) == 2 and int(p0["frame_cap"]) == 60 and p0["choice"] == "auto", "fps_sample's props: %s" % p0)
+	# The level drawn changes (Auto's step on resume): one quality_change, from → to, by Auto.
+	level[0] = "Low"
+	s._second()
+	s._second()
+	var changes := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "quality_change")
+	_expect(changes.size() == 1 and changes[0]["props"]["from"] == "high" and changes[0]["props"]["to"] == "low"
+			and changes[0]["props"]["choice"] == "auto", "quality_change: %s" % [changes])
+	level[0] = "High"
 	s._on_setting("traffic", 2)
 	s._on_setting("master", 0.4)
 	_expect(_names(s).count("setting") == 1, "settings counted: %d (traffic yes, a volume slider no)" % _names(s).count("setting"))
@@ -157,6 +179,7 @@ func _log() -> void:
 	_expect(_names(s).count("session_end") == 1, "session_end %d times" % _names(s).count("session_end"))
 	s.resume()
 	_expect(_names(s).count("session_start") == 2, "resume did not start a new stretch")
+	_expect(_names(s).count("settings_now") == 1, "a resume sent settings_now again (%d)" % _names(s).count("settings_now"))
 	# A resumed stretch counts its own minutes (1300 s before the background, 180 s after it).
 	s._play += 180.0
 	s.pause()
