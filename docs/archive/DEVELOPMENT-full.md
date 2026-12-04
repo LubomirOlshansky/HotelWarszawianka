@@ -5503,6 +5503,35 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 **The walk check's baseline (TD-31 phase 1 PR 1, 2026-12-03)**: `game/tools/check_walk.gd` (verify step `walk`, smoke) walks every lane of the lane graph at 0.5 m (1,082,226 samples a path) and across every deck and approach piece every 5 m, on the runtime and the prebuilt index, plus six named regression probes (PT-41's slit, Poniatowski's west strips, Świętokrzyski's pylon joint, the W-Z tunnel hole). Findings are kept per 20 m cell and kind in `tools/check_walk_baseline.json`; a new cell or a worse one fails, `-- --record` re-records. Main 0e655515 (findings / cells): FALL 2 / 1 (Most Poniatowskiego, 926.8, -130.2, 1.29 m), HIDDEN 1,390 / 333 (falls only the per-frame `STRIP` search catches; deck 29, Most Łazienkowski, up to 18.1 m), GRADE 105 / 105, HOLE 20,190 / 438 (drawn ground off the asked ground by over 0.10 m outside tunnels), LEVEL 60 / 4 (Andersa by the map's north edge 6.5 m; 919.9, 15.6 0.57 m), SAG 31,136 / 1,384 (traffic's 8 m centreline samples off its lane's surface by over 0.10 m), CROSS 4 / 2 (deck 14 at -2429.8, 940.7; deck 4 at 496.0, -1451.5), PROBE 42 / 5, PATHS 0, NAN 0. About 85 s for both paths on one core; the runtime planted-gap selftest (a 2 m cut in deck group 8 must fail) about 50 s more. Phase 1's later PRs bring FALL, HIDDEN, CROSS, LEVEL and PATHS to 0 (docs/design/heights.md).
 
 **The walk check's baseline after TD-31 PR 3 (seams, 2026-12-03)**: re-recorded on main 2170a5f5 plus PR 3 (both paths): FALL 0 (the Poniatowski bend wedge closed by approach round joins), HIDDEN 0 (`STRIP` deleted: now always 0), GRADE 102 / 102, HOLE 20,194 / 438, LEVEL 48 / 2, SAG 31,132 / 1,383, CROSS 0, PROBE 2 / 1 (the W-Z tunnel portal, left for PR 4), PATHS 0, NAN 0; a seventh probe holds Poniatowski's road-to-tram approach slit (927.6, -132.7). No cell new or worse than PR 1's baseline. Seams: 34,431 quads made at setup in about 6.4 s and saved in `index.res` (10.7 MB).
+**Surface parking (empty ground PR 3, 2026-12-03).** `tools/bake_lots.py` reads staged OSM and
+the parked cars in `centrum.json`. It recreates each lot's frame from its longest edge and selects
+lots with surviving cars. It checks `game/data/ground_skip.json`, PKiN parking, the Port Czerniakowski
+parking surface, mapped areas and road ribbons for overlaps. `game/map/lots.json` holds the outlines,
+inner rings, row frames, and surface classes. Asphalt and concrete carry paint, as do lots with no
+surface tag. Gravel and pavers keep their car rows on unpainted surfaces. Each 2.5 × 5 m painted bay
+clears the lot boundaries, active barrier lines, OSM and LoD2 buildings, and scanned trunks by 0.5 m.
+
+The bake keeps continuous runs of at least four bays by default (`--min-run`). It emits the two
+rims and all dividers for each run, merging shared paint in double rows. Within 1 m, lots whose axes
+differ by more than 5° reserve their overlap for the larger lot and leave 3 m between the grids.
+The smaller lot borrows the larger axis if its cars can move to valid bays. Paths interrupt runs,
+and the paint draws over minor asphalt ribbons. Near-field parking fills follow the polygon edges.
+The coarse ground mix still colours the far proxies for those lots.
+
+The lot bake exempts trunks in mapped green areas, islands and the courtyard proof's beds. It moves
+other trunks deeper than 2 m to the nearest 1.2 m inset when the site is free, with 3 m spacing from
+other trunks. If the site is occupied the trunk goes. Cars with footprints that hit a barrier line
+or a final trunk also go. The lot bake records the source-row edits and fits small soil beds around
+exposed asphalt-edge trunks where they fit. `bake_sectors.py` applies the point edits before assigning
+each car, trunk and crown scale to its sector. The monolithic path and `bake_ao.py` use the same edits.
+`bake_all.sh` refreshes lots before AO so the moved trees and remaining cars cast their contact shadows
+in the right places. `centrum.json` stays the source. `check_map_data.py` checks the effective tree,
+crown and car records over the sectors. `verify.sh --only=lots` checks geometry, surfaces and parked-car
+row alignment, and `tools/check_lots.py --osm PATH` verifies the candidate fixture against raw OSM.
+The reviewed bake selects 100 lots (95 asphalt, 2 gravel, 3 pavers) and keeps 2,719 bays in 158 runs.
+It omits 24 short runs containing 49 bays, realigns two lots and moves 26 parked cars. It moves 116
+trunks, removes 37 trunks and removes 18 parked cars. The split contains 269,010 scanned-tree values,
+44,835 crown scales and 19,212 parked-car values.
 
 **Parked rows thinned in the pinches (city objects plan item 4, step 8b, 2026-11-15)**: `tools/parked_thin.py`
 is a pass on main's centrum.json (TD-25: stamp `parked_thin: 1`, a second run changes nothing; the last

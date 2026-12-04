@@ -33,7 +33,7 @@ const BUILDER_ONLY := ["site_parts", "kerbs", "medians", "islands", "shore", "fi
 ## sector files, covered by split.stamp's digest): the baked maps and the scripts the builder
 ## runs (shaders are referenced by path and need no rebuild). tools/check_map_data.py
 ## CITY_INPUTS is the same list, in the same order (check_map_data.py --inputs checks both).
-const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/lights.bin", "map/water.bin",
+const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bin", "map/lots.json", "map/lights.bin", "map/water.bin",
 		"scripts/map_builder.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd", "scripts/landmarks.gd",
 		"scripts/sector_proxies.gd", "scripts/models.gd", "scripts/pixel_font.gd", "scripts/index_pack.gd",
 		"scripts/city_maps.gd", "tools/bake_city.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
@@ -48,7 +48,7 @@ const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/lig
 		"scripts/roof_dress.gd", "scripts/sector_streamer.gd", "scripts/small_buildings.gd", "scripts/spire_motion.gd",
 		"scripts/station_lines.gd", "scripts/tamka.gd", "scripts/tarasy_screen.gd", "scripts/tenement_trim.gd",
 		"scripts/trains.gd", "scripts/wall_marks.gd", "data/eastern_wall_shops.json", "data/photo_fronts.json",
-		"data/pkin_grounds.json", "data/road_objects.json", "data/wall_marks.json"]
+		"data/ground_poc.json", "data/pkin_grounds.json", "data/road_objects.json", "data/wall_marks.json"]
 ## TD-10 (2026-11-15): and every file of landmarks.gd's base chain (`scripts/landmarks/*.gd`, by name).
 const CITY_INPUT_DIRS := ["scripts/landmarks"]
 

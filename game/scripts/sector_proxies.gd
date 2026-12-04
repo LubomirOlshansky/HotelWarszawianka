@@ -3,8 +3,9 @@ extends RefCounted
 ## in full detail: while it loads, and where a far view would reach past the loaded ones.
 ## One mesh and one material each (vertex colours, no shadows, no colliders), from the global
 ## index only, so both city paths make the same ones (tools/bake_city.gd saves them in
-## map/proxies.scn): the ground as a 32 m grid coloured by what covers it (water, green,
-## plaza), the main roads as flat strips, the buildings and landmarks as a skyline of boxes
+## map/proxies.scn): the ground as a 40 m grid coloured by what covers it (water, grass,
+## plaza, lawn and asphalt), the main roads as flat strips, the buildings and landmarks as a skyline
+## of boxes
 ## from the helicopter's roof grid (8 m, merged into rectangles), and the trees as blobs per
 ## 24 m. The loading fix (2026-10-31): the boxes take each building's own roof and wall colours
 ## (map_builder.gd `roof_colour` / `wall_colour`, noted while the sectors were built: the same
@@ -15,7 +16,7 @@ extends RefCounted
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
-const CELL := 32.0
+const CELL := 40.0
 const SKY := 8.0
 const BLOB := 24.0
 const MAX_TRIANGLES := 15000
@@ -121,12 +122,18 @@ static func _ground(st: SurfaceTool, map, rect: Rect2, ctx: Dictionary) -> int:
 			var x1 := minf(x + CELL, rect.end.x)
 			var mid := Vector2((x + x1) * 0.5, (z + z1) * 0.5)
 			var col: Color = MapBuilder.COL["pavement"]  # the near ground's grey (ground.gdshader PAVEMENT)
-			for pass_kind in ["plaza", "green", "water"]:
+			var ground_mix: Vector2 = map.ground_mix_at(mid)
+			if ground_mix.y > 0.5:
+				col = col.lerp(MapBuilder.COL["road"], ground_mix.y)
+			var traced: bool = map.ground_detail_box.has_point(mid)
+			for pass_kind in (["plaza", "water"] if traced else ["plaza", "green", "water"]):
 				for a: Array in near:
 					var k: String = a[0]
 					var group := "plaza" if k == "plaza" else ("water" if k == "water" else "green")
 					if group == pass_kind and (a[2] as Rect2).has_point(mid) and Geometry2D.is_point_in_polygon(mid, a[1]):
 						col = MapBuilder.COL.get(k, col)
+			if traced and map.traced_bed_at(mid):
+				col = MapBuilder.COL["park"]
 			var y := 0.0
 			_face(st, Vector3(x, map.terrain_height(x, z) + y, z), Vector3(x1, map.terrain_height(x1, z) + y, z),
 					Vector3(x1, map.terrain_height(x1, z1) + y, z1), Vector3(x, map.terrain_height(x, z1) + y, z1), Vector3.UP, col)

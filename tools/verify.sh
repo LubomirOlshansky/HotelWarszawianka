@@ -1668,6 +1668,29 @@ for s in $want; do
 		drape) check drape '^check_drape:' --script res://tools/check_drape.gd ;;
 		# Loop 3d-2a: the ground left out under the layers that cover it, no holes, on the heights.
 		ground) STEP_LIMIT=$(( STEP_LIMIT > 1500 ? STEP_LIMIT : 1500 )) check ground '^check_ground:' --script res://tools/check_ground.gd ;;
+		# Empty ground PR 2: the baked grid, bare-ground coverage and large surface parking lots.
+		groundmix)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_ground_mix.py > $logs/groundmix.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			counts=$(grep -m1 '^check_ground_mix counts:' $logs/groundmix.log)
+			case $code in
+				0) row PASS groundmix $secs "${counts#check_ground_mix counts: }" ;;
+				*) row FAIL groundmix $secs "$(grep -m1 '^check_ground_mix: FAIL' $logs/groundmix.log) ($logs/groundmix.log)" ;;
+			esac ;;
+		groundmix-slice) check groundmix-slice '^check_ground_mix:' --script res://tools/check_ground_mix.gd ;;
+		# Empty ground PR 3: the OSM lots left after overlap checks, and the cars in their bays.
+		lots)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_lots.py > $logs/lots.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			counts=$(grep -m1 '^check_lots counts:' $logs/lots.log)
+			case $code in
+				0) row PASS lots $secs "${counts#check_lots counts: }" ;;
+				*) row FAIL lots $secs "$(grep -m1 '^check_lots: FAIL' $logs/lots.log) ($logs/lots.log)" ;;
+			esac ;;
 		# Loop 3b: every lane for a car and a bus against the colliders; the autopilot over the
 		# bridges and tunnels (height jumps). The runtime city (the prebuilt one: --prebuilt).
 		drive) check drive '^check_drive:' --script res://tools/check_drive.gd ;;

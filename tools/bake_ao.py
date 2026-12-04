@@ -3,7 +3,7 @@ under parked cars and beneath trees. The ground shader multiplies it in.
 
 Usage: python3 -I tools/bake_ao.py game/map
 
-Reads  game/map/centrum.json, game/map/lod2.json
+Reads  game/map/centrum.json, game/map/lod2.json and the point edits in lots.json
 Writes game/map/ao.bin  (uint32 width, uint32 height, float32 x0, z0, metres per pixel, then
                          width*height pairs of bytes: the buildings' occlusion, then the small
                          things' (parked cars, trees); the ground multiplies the two)
@@ -17,6 +17,9 @@ import math
 import os
 import struct
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from bake_sectors import apply_lot_edits
 
 PX = 1.0          # metres per pixel
 RADIUS = 4        # blur radius for buildings, in pixels (two box passes, roughly Gaussian)
@@ -70,6 +73,10 @@ def box_blur(src, w, h, r):
 def main(map_dir):
     osm = json.load(open(os.path.join(map_dir, "centrum.json"), encoding="utf-8"))
     lod2 = json.load(open(os.path.join(map_dir, "lod2.json")))
+    lots_path = os.path.join(map_dir, "lots.json")
+    if os.path.isfile(lots_path):
+        with open(lots_path, encoding="utf-8") as source:
+            apply_lot_edits(osm, json.load(source))
     x0, z0, x1, z1 = osm["bounds"]
     w = int(math.ceil((x1 - x0) / PX))
     h = int(math.ceil((z1 - z0) / PX))

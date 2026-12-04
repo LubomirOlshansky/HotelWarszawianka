@@ -1,0 +1,2 @@
+part: 5
+| 15zzground2 | Drive the courtyards west of Nowy Świat and the Powiśle lots in daylight and in rain at night. Fly across both with the BENCH card open, then restart at the usual spawn. | Courtyard lawns meet the park grass and leave paved strips along streets. Parking lots read as asphalt through the aisles. Check for colour seams as tiles load, puddles on the pavement, grass tint under street lamps and frame time on the A56 and iPhone. Check the spawn pavement in daylight. | Empty ground PR 2 |

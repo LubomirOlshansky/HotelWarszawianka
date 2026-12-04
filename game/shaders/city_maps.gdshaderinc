@@ -37,13 +37,13 @@ vec2 city_slice_uv(vec2 xz, vec4 map) {
 	return ((xz - map.xy) / map.z - start) / map.w;
 }
 
-// The AO map at xz: red the buildings' shade, green the parked cars' and trees' (1 = none).
-vec2 city_ao_at(vec2 xz) {
+// The AO map at xz: RG building and small-object shade, BA bare-ground green and asphalt.
+vec4 city_ao_at(vec2 xz) {
 	float slot = city_slot(xz);
 	if (slot < 0.0) {
-		return vec2(1.0);
+		return vec4(1.0, 1.0, 0.0, 0.0);
 	}
-	return texture(city_ao, vec3(city_slice_uv(xz, city_fine_map), slot)).rg;
+	return texture(city_ao, vec3(city_slice_uv(xz, city_fine_map), slot));
 }
 
 // The lamp-light map at xz: red sodium, green LED (160/255 = one lamp's full brightness).

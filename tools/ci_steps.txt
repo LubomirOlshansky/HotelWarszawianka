@@ -106,6 +106,8 @@ graftproof           quick
 ground               ground    slow
 grounded             quick
 groundlook           quick
+groundmix            smoke
+groundmix-slice      quick
 handling             quick
 heights              quick
 heightthreads        smoke
@@ -136,6 +138,7 @@ life                 quick
 life-soak            local     slow
 limbridge            smoke
 lod2                 roads     slow
+lots                 smoke
 loud                 quick
 mainline             quick
 map                  smoke
