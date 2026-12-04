@@ -74,6 +74,14 @@ const BUDGET := {
 		"teppera_duckerta": 2175,
 		"villa_bogoria": 2300,
 		"bagienski": 2075,
+		"ambasada_wloch": 1925,
+		"brain_embassy": 1875,
+		"dom_technika": 2075,
+		"nowa_dziekanka": 1300,
+		"dziekanka": 1150,
+		"departament_mecenatu": 1300,
+		"bialy_palacyk": 1375,
+		"rezydencja_orlowicza": 2700,
 		"urzad_telekom": 2800,
 		"cst": 1800,
 		"pasaz_saski": 2650,
@@ -184,6 +192,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 				"norway_house", "ibis_styles", "ibis_budget", "rpo", "nobu_hotel", "sww",
 				"teppera_duckerta", "villa_bogoria", "bagienski", "dom_pod_krolami", "palac_blanka",
 				"pod_strzelcem", "instytut_pileckiego", "petyskus", "reduta_bp", "puro_hotel",
+				"ambasada_wloch", "brain_embassy", "dom_technika", "nowa_dziekanka", "dziekanka",
+				"departament_mecenatu", "bialy_palacyk", "rezydencja_orlowicza",
 				"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki",
 				"boduen", "rostkowski", "krongold"] and s.has("skin"):
 			problems.append("%s: still a skin site, not a model" % s["key"])
@@ -202,6 +212,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (str(bld["c"]) in ["#9cafb3", "#a9adb2"] and Rect2(-870, -1000, 130, 120).has_point(c)) \
 				or (str(bld.get("kind", "")) == "roof" and Rect2(-735, -670, 20, 15).has_point(c)) \
 				or name in ["Atrium 2", "Mennica Legacy Tower Budynek Zachodni", "Apartamenty Pereca"] \
+				or name in ["Biały Pałacyk", "Rezydencja Orłowicza"] \
 				or name == "Kamienica Bagieńskiego" \
 				or name in ["Mokotowska Square", "Stratos Office Center", "Norway House"] \
 				or name in ["Nobu Hotel Warsaw", "Służba Wywiadu Wojskowego"] \
@@ -637,6 +648,71 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for site: Dictionary in marks.sites:
 		if site["key"] in ["pf_b12755", "blk_84866914", "pf_b1493", "pf_b12865", "pf_b392"]:
 			problems.append("%s: the replaced photo front or street block is still registered" % site["key"])
+	# Row 68: the named OSM centres and the LoD2 run centres, including the palace annex.
+	var dabrowskiego_runs := {
+		"ambasada_wloch": [Vector2(-936.73, -356.69), Vector2(-941.14, -363.19), Vector2(-921.61, -346.96)],
+		"brain_embassy": [Vector2(-644.41, -392.92), Vector2(-646.91, -389.67)],
+		"dom_technika": [Vector2(-631.19, -328.98), Vector2(-632.63, -327.82)],
+	}
+	var dabrowskiego_neighbours := {
+		"ambasada_wloch": [Vector2(-951.83, -394.97), Vector2(-939.0, -327.28), Vector2(-913.53, -385.10)],
+		"brain_embassy": [Vector2(-641.31, -416.84), Vector2(-639.21, -357.04)],
+		"dom_technika": [Vector2(-639.21, -357.04)],
+	}
+	for key: String in dabrowskiego_runs:
+		for at: Vector2 in dabrowskiego_runs[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: the run or outline at %s is not replaced by its model" % [key, at])
+		for at: Vector2 in dabrowskiego_neighbours[key]:
+			if marks.replaces(at) or not _host_at(marks, at, {}).is_empty():
+				problems.append("%s: the neighbouring building at %s would be dropped" % [key, at])
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_b883", "blk_28619385"]):
+		problems.append("Row 68: a superseded photo front or street block is still registered")
+	# The Świętokrzyska neighbour stays in its own street-block model.
+	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_30831997") \
+			or not _host_at(marks, Vector2(-666.33, -290.15), {}).is_empty():
+		problems.append("dom_technika: the neighbouring Świętokrzyska street block is missing")
+	# Row 69: each named shell and its LoD2 run has the same owner on the Royal Route.
+	var royal_route := {
+		"nowa_dziekanka": [Vector2(-605.10, -1152.17), Vector2(-596.364, -1151.55)],
+		"dziekanka": [Vector2(-584.23, -1108.18), Vector2(-578.066, -1109.943)],
+		"departament_mecenatu": [Vector2(-686.23, -1034.04), Vector2(-684.85, -1034.85)],
+	}
+	for key: String in royal_route:
+		for at: Vector2 in royal_route[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: the shell or LoD2 run at %s is not fully replaced" % [key, at])
+	# The Bednarska blocks and Krakowskie 19 photo fronts keep their own models.
+	var royal_neighbours := {
+		"blk_137087743": Vector2(-594.864, -1180.182),
+		"blk_137087748": Vector2(-573.553, -1186.951),
+		"pf_b307": Vector2(-667.00, -1000.00),
+		"pf_b308": Vector2(-673.21, -1017.30),
+	}
+	for key: String in royal_neighbours:
+		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == key) \
+				or not _host_at(marks, royal_neighbours[key], {}).is_empty():
+			problems.append("Royal Route #69: neighbouring %s would be taken over" % key)
+	for at: Vector2 in [Vector2(-531.0, -1098.0), Vector2(-698.58, -1073.17), Vector2(-714.0, -1014.0)]:
+		if marks.replaces(at):
+			problems.append("Royal Route #69: the seminary, palace or office run at %s would be dropped" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_b1458", "pf_b12660"]):
+		problems.append("Royal Route #69: an old Dziekanka photo front is still registered")
+	# Row 70: the palace replaces its LoD2 run. The residence postdates LoD2.
+	var powisle_sources := {
+		"bialy_palacyk": Vector2(317.02, 553.43),
+		"rezydencja_orlowicza": Vector2(589.20, 306.0),
+	}
+	for key: String in powisle_sources:
+		var at: Vector2 = powisle_sources[key]
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+			problems.append("%s: the old building at %s is not replaced by its model" % [key, at])
+	# Willa Pniewskiego, its outbuilding, the garage court and the surrounding flats stay.
+	for at: Vector2 in [Vector2(261.91, 552.32), Vector2(266.82, 537.64), Vector2(263, 572),
+			Vector2(609.2, 346.1), Vector2(628.24, 271.77), Vector2(643.23, 318.01),
+			Vector2(550.1, 305.1), Vector2(562.0, 341.5)]:
+		if marks.replaces(at):
+			problems.append("Powiśle #70: the neighbouring building at %s would be dropped" % at)
 	# Row 65: the two contemporary hotel shells postdate the LoD2 survey.
 	# The old office run overlaps the Moxy head, but its centre and visible portion are on the neighbouring plot.
 	var wola_hotel_shells := {"moxy_city": Vector2(-2844.9, -38.0), "ibis_styles_city": Vector2(-2167.0, -62.9)}
@@ -1000,7 +1076,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_stratos(s)
 		"norway_house":
 			marks._build_norway_house(s)
-		"rpo", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski":
+		"rpo", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski", \
+				"ambasada_wloch", "brain_embassy", "dom_technika", \
+				"nowa_dziekanka", "dziekanka", "departament_mecenatu", \
+				"bialy_palacyk", "rezydencja_orlowicza":
 			marks.build(rec, Rect2(), key)
 		"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki", "boduen", "rostkowski", "krongold", "urzad_telekom", "cst", "pasaz_saski", "saski_park", "grzybowska_park", "min_nauki", "kiersnowska":
 			marks.build(rec, Rect2(), key)
