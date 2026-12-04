@@ -1794,6 +1794,8 @@ for s in $want; do
 		tiers) check tiers '^check_tiers:' --script res://tools/check_tiers.gd ;;
 		trees) check trees '^check_trees:' --script res://tools/check_trees.gd ;;
 		governor) check governor '^check_governor:' --script res://tools/check_governor.gd ;;
+		# 2026-12-04 quality audit: Auto's step down saved, taken on resume and at a cold launch, manual kept.
+		qualitykeep) check qualitykeep '^check_quality_keep:' --script res://tools/check_quality_keep.gd ;;
 		# F 2026-11-15: the colour looks (grades.gd) against time_of_day.gd's base looks.
 		grades) check grades '^check_grades:' --script res://tools/check_grades.gd ;;
 		# 2026-11-08: the Adreno 6xx driver's shader size limit (gpu_quirks.gd); source only, CI too.

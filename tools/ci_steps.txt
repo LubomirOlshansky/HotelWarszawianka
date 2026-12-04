@@ -190,6 +190,7 @@ postpasses           quick
 prebuilt             smoke
 prlists              quick
 promo                quick
+qualitykeep          quick
 questbook            quick
 questlines           smoke
 race                 local     slow

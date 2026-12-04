@@ -33,6 +33,8 @@ var _auto_s := 0.0
 var _auto_heavy := 0.0
 var _auto_done := false
 var _clear_at := -1.0
+## The device's own level (auto_level's `base`), for `resumed`.
+var _base := -1
 var _gfx_said := false
 
 
@@ -45,6 +47,7 @@ func launch(m: Object) -> void:
 
 ## Auto's level for this launch: the device's (`base`), less the steps the last sessions earned.
 func auto_level(m: Object, base: int) -> int:
+	_base = base
 	var level := maxi(Tiers.LOW, base - int(m.settings.auto_drop))
 	if level != base:
 		print("quality: Auto steps %s down to %s (%d struggling session%s ago, %d of %d calm since)" % [
@@ -58,18 +61,37 @@ func _auto_verdict(m: Object) -> void:
 	_auto_done = true
 	var struggled := _auto_heavy > _auto_s * STRUGGLE_SHARE
 	var s: Object = m.settings
-	if struggled and m.quality > Tiers.LOW:
-		s.auto_drop = mini(int(s.auto_drop) + 1, 3)
+	if struggled:
+		# Quality audit (2026-12-04): a struggle resets the calm count at Low too, so a phone that
+		# struggles at Low can't climb back to Medium on the calm sessions around it.
+		if m.quality > Tiers.LOW:
+			s.auto_drop = mini(int(s.auto_drop) + 1, 3)
 		s.auto_calm = 0
-	elif not struggled:
+	else:
 		s.auto_calm = int(s.auto_calm) + 1
 		if int(s.auto_calm) >= DROP_CALM and int(s.auto_drop) > 0:
 			s.auto_drop = int(s.auto_drop) - 1
 			s.auto_calm = 0
 	if s.persistent:
 		s.save()
-	print("quality: Auto at %s %s (%.0f of %.0f s heavy) · the next launch steps down %d" % [Tiers.NAMES[m.quality],
-			"struggled" if struggled else "was calm", _auto_heavy, _auto_s, s.auto_drop])
+	print("quality: Auto at %s %s (%.0f of %.0f s heavy) · the next launch steps down %d%s" % [Tiers.NAMES[m.quality],
+			"struggled" if struggled else "was calm", _auto_heavy, _auto_s, s.auto_drop,
+			"" if s.last_save_ok else " · NOT SAVED (no save, a newer file, or the write failed)"])
+
+
+## Quality audit (2026-12-04, PostHog: a Redmi 13C at 10 fps for 12.7 minutes came back from the
+## background still at Medium; the step down it earned waited for a cold launch that never came):
+## back from the background (main.gd `_notification`), Auto takes the level the sessions earned now,
+## through the same path as a launch. A level the player picked is never touched.
+func resumed(m: Object) -> void:
+	if _base < 0 or m.quality_choice != Tiers.AUTO:
+		return
+	var level := auto_level(m, _base)
+	if level == int(m.auto_quality):
+		return
+	print("quality: back from the background, Auto takes %s (was %s)" % [Tiers.NAMES[level], Tiers.NAMES[m.auto_quality]])
+	m.auto_quality = level
+	m._set_quality(Tiers.AUTO)
 
 
 ## The player picked a level (main.gd `_set_quality`, after the start): saved, Experimental too.
