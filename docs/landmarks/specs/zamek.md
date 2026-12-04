@@ -82,6 +82,23 @@ and 5.7 m at the south-east corner. Walls always go down into the ground.
   inner i+1, inner i for i = 0..4), plus the SE tower, the turrets and the Clock Tower. The
   courtyard stays open.
 
+3D check: refs/zamek_court/3dtiles/zamek_court_top.png 2026-12-04 (with the h000..h270 orbit views; the
+first build read refs/zamek/3dtiles)
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| courtyard | `ZAMEK_COURT` pentagon, open | open pentagon, paved in setts with granite walks | match, paving added 2026-12-04 |
+| A, Saxon wing | `ZAMEK_SAXON` quad, eave 17.0 m | one 87 m block on the river line, hipped roof | match |
+| B-E, the U | `ZAMEK_U_OUT` / `ZAMEK_U_IN`, eave 15.9 m | four wings round the yard, one roof ring | match |
+| SE corner tower | 9.5 m square, 11.0 m over the yard | low square tower on the falling ground | match |
+| Grodzka Tower | 7.0 m shaft to 25.0 m | square shaft at the yard's E corner | match |
+| north wing tower | 4.5 m gabled risalit to 18.9 m | cream gabled risalit on B's yard face | match |
+| Clock Tower | 9.2 m shaft to 29.5 m, helm to 56 m | the tall helm over the square front | match |
+| turrets | `ZAMEK_TURRETS` | two corner turrets on the square front | match |
+| river front risalits and ends | `_zamek_river_front` parts, ends closed 2026-12-04 | three risalits, closed north and south ends | fixed, the open ends are faced since 2026-12-04 |
+| Kubicki Arcades and gardens | site `arkady` | arcaded terrace below the river front | not ours, site arkady builds it with the gardens |
+| Pałac pod Blachą | LoD2 block south of the castle | separate palace on the slope | not ours, a neighbour dressed by the LoD2 city |
+
 ## 3. Facade
 
 - **The plinth** round the whole outline: unchanged (cream stone, 3.2 m, 0.7 m proud).
@@ -220,6 +237,24 @@ No new material, light, node or MultiMesh.
   running, and the builder deletes it with its helpers if nothing else calls them:
   - `pale` with `drop`, and `_zamek_river_edges`;
   - `_zamek_tops` and its `lod2_tops` cut.
+
+## Night and hours
+
+Night check: refs/zamek_reel/f_night_river_front.png 2026-12-04 (F's photo of the river front at night)
+
+Family: floodlit stone
+
+Profile: palace_warm (warm cream windows, few lit, the castle only)
+
+| element | where | colour | hours | kit |
+| --- | --- | --- | --- | --- |
+| flood | river front and the square front, from below | warm cream | dusk to dawn | `kit_night("palace_warm")` on `_zamek_river_front` |
+| lobby | the loggia's inner arch and the arcade portal passage | amber `#4a3526`, `#6e4c2e` | dusk to dawn | M_LAMP quads (`ZV_LOGGIA`, `_ark_night`) |
+| edges | the Upper Garden terrace rim, a spot every 4.5 m | cool white `#d6e8ff` | dusk to dawn | `_ark_night` `_cap_piece` spots |
+| screen | the Upper Garden fountain jets | ice blue `#bfe0f6` | dusk to midnight | M_LAMP jets in `_build_arkady` |
+
+By day and in rain: the low western sun lights the square front's brick-red plaster and the copper helm;
+in rain the yard's setts and the river terrace mirror the warm windows.
 
 ## 7. Detail level and budget
 
