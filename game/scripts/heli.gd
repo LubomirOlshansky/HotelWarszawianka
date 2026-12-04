@@ -44,6 +44,19 @@ var landing := false
 var sling := 0.0
 const LOAD_SLOW := 0.25
 const LOAD_EASE := 0.5
+## The switch, both ways (F, 2026-12-03: "make the change car-heli faster"). The climb and the
+## sink used to chase a target with a proportional step, so both ended in a slow exponential tail
+## (4.8 s down, 3.2 s up). Now: the take-off climbs at LAUNCH_CLIMB
+## until it is within LAUNCH_DONE of the wanted height; the landing sinks at up to LAND_SINK, flares
+## to LAND_TOUCH over the last metres (the skids still meet the ground softly), and sheds its
+## sideways speed at LAND_BRAKE instead of the cruise's 1.3. The wanted velocities only: the
+## per-frame work is unchanged.
+const LAUNCH_CLIMB := 26.0    # m/s, the take-off's most (normal climbs keep 13)
+const LAUNCH_DONE := 3.0      # m: the take-off ends this far under the wanted height
+const LAND_SINK := 26       # m/s, the landing's fastest sink
+const LAND_TOUCH := 2.5       # m/s, the sink at the skids' touch
+const LAND_FLARE := 0.65       # 1/s: sink = LAND_TOUCH + height over the roof * LAND_FLARE
+const LAND_BRAKE := 3.0       # 1/s, how fast a landing sheds its sideways speed
 
 ## The world, set by the game: ground or bridge deck under a point, and the top of
 ## anything (ground, deck, roof) within a radius of a point.
@@ -61,6 +74,8 @@ var keep_out: Array[Rect2] = []
 ## Horizontal velocity.
 var vel := Vector3.ZERO
 var vy := 0.0
+## Rising from `place` (a take-off) until near the wanted height.
+var _launching := false
 ## The height above the ground the helicopter holds; climb moves it.
 var alt_target := CRUISE
 ## Skids above whatever is under the helicopter, and that surface's height.
@@ -125,6 +140,7 @@ func place(at: Vector3, yaw: float, height_above_ground: float) -> void:
 	vy = 0.0
 	_acc = Vector3.ZERO
 	landing = false
+	_launching = true
 	alt_target = height_above_ground
 	_ceiling_wait = 0.0
 	_spin = 0.6
@@ -155,7 +171,8 @@ func _step(dt: float) -> void:
 	var before := vel
 	# A heavy machine, not a cursor: ease towards the wanted velocity.
 	var want := Vector3.ZERO if landing else input_dir.limit_length(1.0) * MAX_SPEED * (1.0 - LOAD_SLOW * sling)
-	vel = vel.lerp(want, 1.0 - exp(-1.3 * (1.0 - LOAD_EASE * sling) * dt))
+	var ease_rate := LAND_BRAKE if landing else 1.3
+	vel = vel.lerp(want, 1.0 - exp(-ease_rate * (1.0 - LOAD_EASE * sling) * dt))
 
 	# Move sideways, but never into anything taller than the skids; slide along it instead.
 	var nx := p.x + vel.x * dt
@@ -193,6 +210,14 @@ func _step(dt: float) -> void:
 	alt_target = clampf(alt_target + climb * CLIMB_RATE * dt, surface - ground, maxf(ceiling, surface - ground))
 	var target_y := surface if landing else ground + alt_target
 	var want_vy := clampf((target_y - p.y) * 1.5, -11.0, 13.0)
+	if landing:
+		# Straight down fast, then a flare; no asymptote to the roof (the old tail was seconds long).
+		want_vy = -clampf(LAND_TOUCH + (p.y - surface) * LAND_FLARE, LAND_TOUCH, LAND_SINK)
+	elif _launching:
+		if target_y - p.y < LAUNCH_DONE:
+			_launching = false
+		else:
+			want_vy = LAUNCH_CLIMB
 	vy = lerpf(vy, want_vy, 1.0 - exp(-3.0 * dt))
 	var y := p.y + vy * dt
 	if y < surface:

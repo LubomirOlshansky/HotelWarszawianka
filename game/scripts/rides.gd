@@ -658,11 +658,13 @@ func peek() -> Dictionary:
 
 
 ## The peeked passenger is taken: the ride starts as if ACCEPT had been pressed. False when none
-## is waiting or something else is on now.
-func take_peeked() -> bool:
-	if peeked.is_empty() or not idle():
+## is waiting or something else is on now. `offer` is the passenger the phone showed, read before
+## the phone closed (closing clears `peeked`); empty means the one still in `peeked`.
+func take_peeked(offer: Dictionary = {}) -> bool:
+	var r := offer if not offer.is_empty() else peeked
+	if r.is_empty() or not idle():
 		return false
-	_ride = peeked
+	_ride = r
 	peeked = {}
 	hud.ticker_out()
 	_log("offer %d taken from the phone" % _ride["n"])

@@ -2970,7 +2970,7 @@ func _paint_minimap_overlay() -> void:
 		if service_at[i].distance_to(_mini_car) <= GARAGE_REACH:
 			var g := ((service_at[i] - _mini_car) * s).rotated(_mini_yaw).limit_length(_mini_radius - 6.0 * pt)
 			var sshape := (service["shape"] as PackedInt32Array)[i]
-			if sshape == MapIcons.POI_MUG:
+			if sshape in MapIcons.SERVICE_ICONS:
 				poi_mark(centre + g, 3.6 * pt, (service["colour"] as PackedColorArray)[i], sshape)
 			else:
 				_tri_diamond(centre + g, 4.6 * pt, (service["colour"] as PackedColorArray)[i])
@@ -3160,6 +3160,16 @@ func poi_mark(at: Vector2, half: float, colour: Color, shape: int) -> void:
 			_tri_fan(at + Vector2(-0.46 * h, -0.62 * h), 0.28 * h, 0.0, TAU, white)
 			_tri_fan(at + Vector2(-0.1 * h, -0.72 * h), 0.3 * h, 0.0, TAU, white)
 			_tri_fan(at + Vector2(0.28 * h, -0.62 * h), 0.26 * h, 0.0, TAU, white)
+		MapIcons.POI_CHAIR:
+			# A swivel office chair on a disc in `colour`: the back, the seat, the stem, the base's
+			# spread (white), all inside a dark rim. h = about half its height.
+			var h := half * 1.2
+			_tri_fan(at, h + o, 0.0, TAU, Color(OUTLINE, colour.a))
+			_tri_fan(at, h, 0.0, TAU, colour)
+			_tri_rect(Rect2(at + Vector2(-0.3 * h, -0.72 * h), Vector2(0.6 * h, 0.62 * h)), white)
+			_tri_rect(Rect2(at + Vector2(-0.48 * h, -0.06 * h), Vector2(0.96 * h, 0.2 * h)), white)
+			_tri_rect(Rect2(at + Vector2(-0.07 * h, 0.14 * h), Vector2(0.14 * h, 0.36 * h)), white)
+			_tri_rect(Rect2(at + Vector2(-0.5 * h, 0.5 * h), Vector2(1.0 * h, 0.12 * h)), white)
 		_:
 			_tri_rect(Rect2(at - Vector2.ONE * (half + o), Vector2.ONE * (half + o) * 2.0), Color(OUTLINE, colour.a))
 			_tri_rect(Rect2(at - Vector2.ONE * half, Vector2.ONE * half * 2.0), colour)

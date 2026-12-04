@@ -352,25 +352,62 @@ vec3 kr_frame(vec2 wp) {
 	return best;
 }
 
-// Plac Piłsudskiego (photos, 2026-11-02; docs/landmarks/photo-reports/pilsudskiego.md): the paved
-// field is grey granite slabs in ~6 m squares, a chequer of lighter and darker panels outlined by
-// darker grey bands (the drone photo). The map has it as bare ground crossed by footpaths; inside
-// PLAC_BOX those (and any plaza) take the pattern. Box test first, so no other place pays for it.
-const vec4 PLAC_BOX = vec4(-840.0, -718.0, -868.0, -735.0);   // x0, x1, z0, z1
-// The chequer is real but subtle on the ground; from the 30° camera a strong step read as a chess
-// board (playtest, docs/GAMEPLAY_PLAN.md 3.4). So the panels differ by half as much, the thin dark
-// bands carry the pattern, and the panel step fades out in wide views (bands only).
-const vec3 PLAC_LIGHT = vec3(0.69, 0.69, 0.675);    // #b0b0ac
-const vec3 PLAC_DARK = vec3(0.639, 0.639, 0.624);   // #a3a39f
-const vec3 PLAC_BAND = vec3(0.533, 0.537, 0.525);   // #888986
-const float PLAC_BAND_EDGE = 0.475;                 // 0.15 m each side of a joint: 0.3 m bands
+// Plac Piłsudskiego: measured in the field's own frame (docs/areas/plac_pilsudskiego.md).
+// PLAC_BOX bounds the field and its walks in world xz. All finer tests stay inside it.
+const vec4 PLAC_BOX = vec4(-890.0, -695.0, -890.0, -678.0);  // x0, x1, z0, z1
+const vec2 PLAC_ORIGIN = vec2(-800.0, -790.0);
+const vec2 PLAC_U = vec2(0.969445, -0.245307);              // -14.2° from +x towards +z
+const vec2 PLAC_V = vec2(0.245307, 0.969445);
+const vec3 PLAC_LIGHT = vec3(184.0, 184.0, 179.0) / 255.0;
+const vec3 PLAC_DARK = vec3(166.0, 166.0, 161.0) / 255.0;
+const vec3 PLAC_BAND = vec3(138.0, 139.0, 136.0) / 255.0;
+const vec3 PLAC_BORDER = vec3(125.0, 126.0, 123.0) / 255.0;
+const vec3 PLAC_WALK = vec3(196.0, 194.0, 187.0) / 255.0;
+const vec3 PLAC_WALK_JOINT = vec3(169.0, 168.0, 162.0) / 255.0;
 
-// 1 inside the square's paved field, fading over its last metre.
-float plac_at(vec2 wp) {
-	vec2 lo = vec2(PLAC_BOX.x, PLAC_BOX.z);
-	vec2 hi = vec2(PLAC_BOX.y, PLAC_BOX.w);
-	vec2 d = min(wp - lo, hi - wp);
-	return clamp(min(d.x, d.y), 0.0, 1.0);
+// Signed distance to the sides in the field's frame, positive inside (L-infinity).
+#define PLAC_RECT(p, u0, v0, u1, v1) min(min((p).x - (u0), (u1) - (p).x), min((p).y - (v0), (v1) - (p).y))
+
+float plac_at(vec2 p) {
+	// The rectangles overlap at the arm roots, so the inward 0.5 m border has no seams there.
+	float east = PLAC_RECT(p, -10.0, -53.6, 81.5, 63.3);
+	float shoulders = PLAC_RECT(p, -26.0, -44.3, 81.5, 53.2);
+	float tomb = PLAC_RECT(p, -79.0, -14.4, 81.5, 23.1);
+	return max(east, max(shoulders, tomb));
+}
+
+float plac_walk_at(vec2 p) {
+	float north = PLAC_RECT(p, -10.0, -76.0, 5.6, -53.6);
+	// The stair in plan opens into a fan where the walk reaches the Metropolitan corner.
+	float corner = PLAC_RECT(p, -25.4, -104.0, 5.6, -64.8);
+	corner = min(corner, p.y + 103.3 - 0.90 * (p.x + 25.4));
+	float south = PLAC_RECT(p, -10.3, 63.3, 5.2, 112.0);
+	south = min(south, 106.4 + 0.31 * (5.2 - p.x) - p.y);
+	float east = PLAC_RECT(p, 81.5, -53.6, 86.5, 63.3);
+	float forecourt = PLAC_RECT(p, -86.5, -14.4, -79.0, 23.1);
+	float northeast = PLAC_RECT(p, 69.6, -58.0, 84.0, -53.6);
+	float southeast = PLAC_RECT(p, 69.1, 63.3, 84.5, 73.2);
+	return max(max(north, corner), max(south, max(forecourt, max(east, max(northeast, southeast)))));
+}
+
+// Fraction of the pixel covered by the grid lines. Integrating the periodic stripes
+// keeps the 0.3 m bands stable when a pixel covers a large part of a slab.
+float plac_joint(vec2 p, vec2 pixel, float spacing, float width) {
+	float duty = width / spacing;
+	vec2 a = (p + 0.5 * (width - pixel)) / spacing;
+	vec2 b = (p + 0.5 * (width + pixel)) / spacing;
+	vec2 area = (floor(b) - floor(a)) * duty + min(fract(b), duty) - min(fract(a), duty);
+	vec2 line = clamp(area * spacing / pixel, vec2(0.0), vec2(1.0));
+	return 1.0 - (1.0 - line.x) * (1.0 - line.y);
+}
+
+// Grass: soft lighter and darker patches with less yellow and a slight hue drift.
+vec4 grass_at(vec2 wp, vec3 base) {
+	float g = value_noise(wp * 0.35) * 0.6 + value_noise(wp * 1.7) * 0.4;
+	base *= mix(vec3(0.88, 0.94, 0.84), vec3(1.08, 1.05, 0.9), g);
+	base *= GRASS_TINT;
+	base = mix(vec3(dot(base, LUMA)), base, GRASS_CHROMA);
+	return vec4(base, 0.97 + 0.06 * hash12(floor(wp * 4.0)));
 }
 
 void fragment() {
@@ -491,13 +528,9 @@ void fragment() {
 			shade = 0.9 + 0.2 * hash12(floor(q) + 7.3) - 0.22 * min(joint, 1.0);
 		}
 	} else if (id == 1) {
-		// Grass: soft lighter and darker patches with a slight hue drift. The look loop:
-		// calmer, the lime read louder than the car: less yellow, and less chroma.
-		float g = value_noise(wp * 0.35) * 0.6 + value_noise(wp * 1.7) * 0.4;
-		base *= mix(vec3(0.88, 0.94, 0.84), vec3(1.08, 1.05, 0.9), g);
-		base *= GRASS_TINT;
-		base = mix(vec3(dot(base, LUMA)), base, GRASS_CHROMA);
-		shade = 0.97 + 0.06 * hash12(floor(wp * 4.0));
+		vec4 grass = grass_at(wp, base);
+		base = grass.rgb;
+		shade = grass.a;
 	} else if (id == 5) {
 		// Cycle lanes and crossings: Warsaw brick red (the look loop; the mapped coral read
 		// louder than the player's red car).
@@ -651,23 +684,48 @@ void fragment() {
 		emit += srgb_to_linear(sky_colour) * night * (0.05 + 0.16 * broad + 0.1 * crest) * mix(1.0, 0.75, deep);
 		emit += srgb_to_linear(vec3(0.55, 0.32, 0.42)) * night * 0.1 * (1.0 - smoothstep(2.0, 40.0, d));
 	}
-	if (any(bvec3(id <= 0, id == 2, id == 4))) {
-		float plac = plac_at(wp);
-		if (plac > 0.0) {
-			vec2 q = (wp - vec2(PLAC_BOX.x, PLAC_BOX.z)) / 6.0;
-			vec2 e = abs(fract(q) - 0.5);
-			float em = max(e.x, e.y);
-			float aa = max(fwidth(em), 0.002);              // soft edge one pixel wide: no crawl
-			float band = smoothstep(PLAC_BAND_EDGE - aa, PLAC_BAND_EDGE + aa, em);
-			// Orthographic view height in metres (2 / P[1][1]): the panel step is gone by 110 m.
-			float view_m = 2.0 / max(PROJECTION_MATRIX[1][1], 1e-4);
-			float panel = mod(floor(q.x) + floor(q.y), 2.0) * (1.0 - smoothstep(65.0, 110.0, view_m));
-			vec3 col = mix(mix(PLAC_LIGHT, PLAC_DARK, panel), PLAC_BAND, band);
-			vec2 slab = wp / 1.5;                           // the slabs inside a panel
-			vec2 j = abs(fract(slab) - 0.5);
-			float speckle = value_noise(wp * 5.0) - 0.5;    // fine granite grain (~20 cm)
-			base = mix(base, srgb_to_linear(col), plac);
-			shade = mix(shade, 0.97 + 0.04 * hash12(floor(slab)) + 0.05 * speckle - 0.035 * step(0.46, max(j.x, j.y)), plac);
+	// The square's finish can dress grass or bare terrain. The road, kerbs and markings
+	// keep their own layers, including where the east walk meets them.
+	if (all(bvec3(id <= 4, id != 3, all(bvec4(wp.x >= PLAC_BOX.x, wp.x <= PLAC_BOX.y,
+			wp.y >= PLAC_BOX.z, wp.y <= PLAC_BOX.w))))) {
+		vec2 r = wp - PLAC_ORIGIN;
+		vec2 p = vec2(dot(r, PLAC_U), dot(r, PLAC_V));
+		vec2 pixel = max(fwidth(p), vec2(0.002));
+		float edge = plac_at(p);
+		if (edge >= 0.0) {
+			id = 2;
+			vec2 grid = p - vec2(-10.0, -53.6);
+			float view_m = 2.0 / max(abs(PROJECTION_MATRIX[1][1]), 1e-4);
+			float slab = step(0.5, hash12(floor(grid / 1.5)));
+			float pixel_m = max(pixel.x, pixel.y);
+			float mosaic = (1.0 - smoothstep(65.0, 110.0, view_m)) * (1.0 - smoothstep(0.65, 1.5, pixel_m));
+			// The 6 m bands carry the square's look from the reel camera too (the top view's grid),
+			// so they hold to 260 m of view; the pixel-integrated joint keeps them from crawling.
+			float band = mix(0.0975, plac_joint(grid, pixel, 6.0, 0.3), 1.0 - smoothstep(260.0, 400.0, view_m));
+			float border = 1.0 - smoothstep(0.5 - 0.5 * pixel_m, 0.5 + 0.5 * pixel_m, edge);
+			// Light and mid slabs differ by a third of the swatch step: the mosaic reads as granite,
+			// not as a printed code, at the driving zoom.
+			vec3 col = mix(PLAC_LIGHT, PLAC_DARK, 0.5 + (slab - 0.5) * 0.35 * mosaic);
+			base = srgb_to_linear(mix(mix(col, PLAC_BAND, band), PLAC_BORDER, border));
+			shade = 1.0 + 0.045 * (n2 - 0.5) * mosaic;
+		} else if (plac_walk_at(p) >= 0.0) {
+			id = 2;
+			float joint = plac_joint(p, pixel, 3.0, 0.12);
+			base = srgb_to_linear(mix(PLAC_WALK, PLAC_WALK_JOINT, joint));
+			shade = 1.0;
+		} else if (any(bvec2(id <= 0, id == 4))) {
+			// Trim path ends that cross the two lawn extensions. Keep the garden paths.
+			bool park = all(bvec4(all(bvec2(id <= 0, edge >= -1.1)), p.x >= -79.0, p.x <= -10.0,
+					any(bvec2(p.y < -14.4, p.y > 23.1))));
+			bool lawn = any(bvec2(PLAC_RECT(p, 5.2, 63.3, 69.1, 73.2) >= 0.0,
+					PLAC_RECT(p, 5.6, -56.0, 69.6, -53.6) >= 0.0));
+			if (any(bvec2(park, lawn))) {
+				id = 1;
+				vec3 grass_base = (park ? vec3(127.0, 176.0, 79.0) : vec3(143.0, 189.0, 88.0)) / 255.0;
+				vec4 grass = grass_at(wp, srgb_to_linear(grass_base));
+				base = grass.rgb;
+				shade = grass.a;
+			}
 		}
 	}
 	// Rain: wet asphalt and paving darken, puddles lie darker still and mirror the sky.

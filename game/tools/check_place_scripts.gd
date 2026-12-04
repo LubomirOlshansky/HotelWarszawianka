@@ -33,6 +33,9 @@ const KNOWN := {
 	"first_scene": {"zfight": 951, "float": 15},  # 2026-11-19: Widok 26's terrace (3 cafe sets, 3 planters) adds 114, the same coplanar faces as the other cafe sets
 	"skwer_zlota": {"zfight": 168},
 	"centralny_ramp": {"zfight": 68, "float": 133},
+	# The flat stub omits the raised slabs, and the night faces are tested without their fixtures.
+	# The shared stop bench has four near-coplanar pairs at the backrest and seat joints.
+	"centralna_north": {"zfight": 24, "float": 244},
 	"patelnia": {"zfight": 317, "float": 634},
 	"plac_pieciu_rogow": {"zfight": 470, "degenerate": 24, "float": 5},
 	"tarasy_screen": {"float": 1},
@@ -66,7 +69,7 @@ var notes: Array[String] = []
 class Collector extends Node:
 	var meshes: Array[Mesh] = []
 
-	func take(mesh: ArrayMesh, _shadows: bool) -> void:
+	func take(mesh: ArrayMesh, _shadows: bool, _sector_anchor := Vector2.INF) -> void:
 		meshes.append(mesh)
 
 
