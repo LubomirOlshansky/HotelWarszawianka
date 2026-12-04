@@ -8383,7 +8383,8 @@
     ["SPRZEDAWCZYK", "SELLOUT", {"only": "badge_sold"}],
     ["COTAM · DŻEMINI KEBAB: „Przelew wysłany. Ups, czat wyciekł do KEBAB FM.”", "COTAM · DŻEMINI KEBAB: \"Transfer sent. Oops, the chat leaked to KEBAB FM.\"", {"only": "leak"}],
     ["CO DALEJ?", "WHAT NEXT?", {"only": "next_title"}],
-    ["Miasto już o tobie gada. Na start:\n• Nocny zlot pod Narodowym\n• Rave na Smolnej\n• TESŁO z helikoptera", "The city's already talking about you. Start with:\n• The night car meet by the stadium\n• Rave na Smolnej\n• TESŁO by helicopter", {"only": "next_body"}],
+    ["Miasto już o tobie gada.\nRozdział %d/%d: %s.\n%s zaraz zadzwoni.", "The city's already talking about you.\nChapter %d/%d: %s.\n%s will call any minute.", {"only": "next_body"}],
+    ["Miasto już o tobie gada. Jeździj, Warszawa sama cię znajdzie.", "The city's already talking about you. Just drive, Warsaw will find you.", {"only": "next_free"}],
     ["ZADANIA", "QUESTS", {"only": "btn_quests"}],
     ["JEŻDŻĘ", "JUST DRIVE", {"only": "btn_drive"}]
   ],

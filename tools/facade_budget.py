@@ -32,6 +32,7 @@ COST = {
     "shade": (2, 0, ""),
     "shop_band": (2, 2, "bays"),
     "shopfront": (10, 0, ""),
+    "letters": (0, 2, "merged pixel rectangles"),
     "canopy": (14, 0, ""),
     "gateway": (12, 0, ""),
     "arcade": (4, 6, "openings"),
