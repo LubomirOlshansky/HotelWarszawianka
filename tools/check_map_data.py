@@ -232,6 +232,7 @@ def main() -> int:
 
     barrier_types(data, report)
     barrier_gates(data, report)
+    deck_refs(data, report)
 
     if gugik_missing():
         report("WARN", "GUGiK outputs", "missing: %s: run tools/setup_map.sh --full (it needs GUGiK's raw data in "
@@ -285,6 +286,39 @@ def barrier_types(data, report):
     for kind in kinds:
         rows = sorted(((ty, m) for (k, ty), m in metres.items() if k == kind), key=lambda r: -r[1])
         print("     %s km by type: %s" % (kind, ", ".join("%s %.1f" % (ty, m / 1000) for ty, m in rows)))
+
+
+def deck_refs(data, report, cell=20.0):
+    """Every element that names a deck group (`dk`: lane edges, roads, paths, markings, kerbs, ...) lies by
+    that group's pieces: within one 20 m cell of a piece point. Lanes and rails read only their own
+    group's pieces (TD-31 PR 4), so a stale number drops a car off a bridge; the north-east graft
+    (2026-12-04) carried main's numbers into a map whose corner deck had renumbered the groups."""
+    decks = data.get("decks")
+    if not isinstance(decks, dict) or not decks.get("pieces"):
+        report("OK", "deck refs", "no decks in this centrum.json")
+        return
+    grid = {}
+    for pc in decks["pieces"]:
+        p = pc["p"]
+        cells = grid.setdefault(pc["g"], set())
+        for i in range(0, len(p) - 1, 2):
+            cells.add((int(p[i] // cell), int(p[i + 1] // cell)))
+    total, bad = 0, {}
+    lists = [(k, v) for k, v in data.items() if isinstance(v, list)]
+    lists.append(("graph.edges", (data.get("graph") or {}).get("edges", [])))
+    for key, lst in lists:
+        for e in lst:
+            if not isinstance(e, dict) or "dk" not in e or "p" not in e:
+                continue
+            total += 1
+            g, p = grid.get(e["dk"], set()), e["p"]
+            if not any((int(p[i] // cell) + dx, int(p[i + 1] // cell) + dz) in g
+                       for i in range(0, len(p) - 1, 2) for dx in (-1, 0, 1) for dz in (-1, 0, 1)):
+                bad.setdefault(key, []).append((round(p[0]), round(p[1]), e["dk"]))
+    n = sum(len(v) for v in bad.values())
+    report("OK" if n == 0 else "FAIL", "deck refs",
+           "%d elements name a deck group, %d lie away from its pieces%s" % (
+               total, n, "".join("; %s %d (first at %s, %s group %s)" % ((k, len(v)) + v[0]) for k, v in sorted(bad.items()))))
 
 
 def barrier_gates(data, report):

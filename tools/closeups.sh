@@ -106,7 +106,7 @@ row_flags() {
 }
 running=0
 for tod in $rows; do
-	rm -rf $out/.tmp_$tod; mkdir -p $out/.tmp_$tod
+	python3 -I $ROOT/tools/safe_rm.py --root $out --mkdir $out/.tmp_$tod || exit 3  # never `rm -rf $var` (CLAUDE.md)
 	( cd $GAME && $wrap perl -e 'alarm shift; exec @ARGV or die "cannot run $ARGV[0]: $!\n"' 600 \
 		$GODOT --path . --resolution 1266x585 --fixed-fps 60 --quit-after $(( FRAME + 3000 )) \
 		-- --nosave --nohud --no-traffic --quality=low ${=$(row_flags $tod)} --shots=$FRAME --out=$out/.tmp_$tod \
@@ -130,7 +130,7 @@ for tod in $rows; do
 	if (( $#got < 4 )); then
 		print -r -- "MISSING $tod: $(grep -m1 -E '^(ERROR|SCRIPT ERROR)' $out/.tmp_$tod/log.txt || tail -1 $out/.tmp_$tod/log.txt) (log $out/.tmp_$tod/log.txt)"
 	else
-		rm -rf $out/.tmp_$tod
+		python3 -I $ROOT/tools/safe_rm.py --root $out $out/.tmp_$tod || exit 3
 	fi
 done
 sheet=$out/${key}_closeups.png

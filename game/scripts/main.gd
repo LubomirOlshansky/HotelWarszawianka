@@ -1111,8 +1111,8 @@ func _notification(what: int) -> void:
 		if _started and title == null and not get_tree().paused:
 			_open_settings()
 	elif what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]:
-		# iOS stops the haptic engine in the background: start it again now, not in a crash's frame.
-		Haptics.warm()
+		Haptics.warm()  # iOS stops the haptic engine in the background: start it again now, not in a crash's frame.
+		if what == NOTIFICATION_APPLICATION_RESUMED: _keep.resumed(self)  # quality audit: the step down the session earned
 		if play_stats != null and what == NOTIFICATION_APPLICATION_RESUMED:
 			play_stats.resume()
 
@@ -2168,6 +2168,7 @@ func _set_quality(choice: int) -> void:
 	weather.density = float(Tiers.value(quality, "rain"))
 	weather.refresh()
 	governor.restart(_clock_s())
+	_apply_fps()  # the level's own cap (Low: 30) on every path: the panel, U, Auto (quality audit 2026-12-04)
 	_apply_extras()
 	if hud != null:
 		_apply_style()
@@ -4529,7 +4530,7 @@ func _load_settings() -> void:
 	# Mac step 1 (mac_mode.gd): the iPhone app on a Mac picks and draws as a computer.
 	Tiers.mac = MacMode.active()
 	print(MacMode.describe())
-	auto_quality = _keep.auto_level(self, Tiers.for_device(model_name, RenderingServer.get_video_adapter_name() if flags._flag_model == "" else ""))
+	auto_quality = _keep.auto_level(self, Tiers.for_device(model_name, RenderingServer.get_video_adapter_name() if flags._flag_model == "" else "", OS.get_name(), Tiers.ram_gib()))
 	quality_choice = flags._flag_quality if flags._flag_quality != -2 else settings.quality
 	quality = auto_quality if quality_choice == Tiers.AUTO else quality_choice
 	_keep.launch(self)
@@ -5204,8 +5205,7 @@ func _on_setting(key: String, value: Variant) -> void:
 			settings.traffic = traffic_level
 			_apply_traffic()
 		"quality":
-			_set_quality(int(value) - 1)
-			_apply_fps()  # perf thread: a level's own cap (Low: 30)
+			_set_quality(int(value) - 1)  # with the level's own cap (Low: 30)
 		"image":  # perf thread (F 2026-11-20): Obraz Piksel / Pełny, the screen's own pixels on any level
 			settings.image_full = int(value) == 1
 			Tiers.full_image = settings.image_full

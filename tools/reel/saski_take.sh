@@ -22,8 +22,8 @@ trap 'rm -f -- "$root/game/override.cfg"' EXIT INT TERM
 printf '[display]\nwindow/size/viewport_width=%s\nwindow/size/viewport_height=%s\nwindow/size/window_width_override=%s\nwindow/size/window_height_override=%s\n' \
 	"$w" "$h" "$w" "$h" > "$root/game/override.cfg"
 outdir=$(mkdir -p "$outdir" && cd "$outdir" && pwd)
-rm -rf "$outdir"
-mkdir -p "$outdir"
+# OUTDIR is wiped, so it must be under build/ or a temp dir (never `rm -rf $var`, CLAUDE.md).
+python3 -I "$root/tools/safe_rm.py" --root "$root/build" --root /tmp --root "${TMPDIR:-/tmp}" --mkdir "$outdir"
 # The reel's frame (the camera keys in promo_reel.gd take over from the first frame).
 "$godot" --path "$root/game" --audio-driver Dummy --fixed-fps 30 --quit-after 30000 \
 	--write-movie "$outdir/f.png" -- --nosave --notitle --nohud --no-traffic --governor=off \

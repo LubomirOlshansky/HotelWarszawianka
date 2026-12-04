@@ -103,6 +103,7 @@ garage               quick
 ghostgate            quick
 governor             quick
 grades               quick
+graftgraph           quick
 graftproof           quick
 ground               ground    slow
 grounded             quick
@@ -191,6 +192,7 @@ postpasses           quick
 prebuilt             smoke
 prlists              quick
 promo                quick
+qualitykeep          quick
 questbook            quick
 questlines           smoke
 race                 local     slow
@@ -225,6 +227,7 @@ roadtruth            quick
 roadworks            quick
 roadworks-prebuilt   smoke     slow
 roofdress            quick
+safedelete           quick
 save                 quick
 sectororder          local     slow
 sectorweight         smoke

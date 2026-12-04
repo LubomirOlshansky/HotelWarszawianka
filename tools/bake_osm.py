@@ -1790,6 +1790,79 @@ TRAFFIC_SPEED = {
     "motorway_link": 13.9, "trunk_link": 12.5, "primary_link": 11.1,
     "secondary_link": 11.1, "tertiary_link": 11.1,
 }
+# PT-63 (2026-12-03): service ways that are the only road to a story place join the lane graph,
+# so the minimap route, the arrow and the AI reach it. Everything else highway=service stays out.
+# Each entry is a point on the way (the middle of one of its segments, map metres, from the baked
+# `roads`); a service way passing within GRAPH_SERVICE_REACH of it joins whatever its access tags.
+# A point that matches no way stops the bake (OSM moved: measure the way again).
+GRAPH_SERVICE = [
+    # Stadion Narodowy, the gate parking (story pins 1326,-787 and meet2 1316,-795): from
+    # Wybrzeże Szczecińskie in (2723) and out (2722) along Ryszarda Siwca, then the gate stub.
+    ("Siwca in from Wybrzeże Szczecińskie", 1191.5, -673.7),
+    ("Siwca out to Wybrzeże Szczecińskie", 1202.1, -701.2),
+    ("Ryszarda Siwca by the stadium", 1361.2, -965.6),
+    ("Narodowy gate stub", 1298.8, -819.2),
+    # Port Czerniakowski spit, the boat CAR_SPOT (1446,716): from Solec over the port mouth
+    # bridge and north along Zaruskiego under Most Łazienkowski to the spit's end.
+    ("Solec to the port", 1459.2, 1378.2),
+    ("port link", 1488.2, 1361.5),
+    ("port road, south end", 1498.2, 1364.2),
+    ("port road by the basin", 1469.9, 1314.9),
+    ("port road to the bridge", 1443.9, 1271.2),
+    ("port road bend", 1447.0, 1228.4),
+    ("port mouth bridge", 1494.1, 1200.2),
+    ("over the bridge to Zaruskiego", 1541.2, 1174.1),
+    ("Zaruskiego, south", 1541.3, 1161.0),
+    # WTS DeSki, Zaruskiego 8 (the real club south of the bridge, ~1620-1700, 1180-1300): Zaruskiego on
+    # south-east past its halls.
+    ("Zaruskiego past DeSki", 1671.2, 1402.9),
+    # Zaruskiego past DeSki is one way south-east; it goes on south to Czerniakowska (the way out).
+    ("Zaruskiego south to Czerniakowska", 1702.8, 1574.5),
+    ("Zaruskiego, one way to the south-west", 1651.6, 1665.2),
+    ("Zaruskiego to Czerniakowska", 1553.3, 1728.2),
+    ("Zaruskiego at Czerniakowska", 1497.7, 1734.2),
+    ("Zaruskiego under Most Łazienkowski", 1466.0, 973.5),
+    ("spit road", 1465.8, 917.6),
+    ("spit road to the end", 1467.4, 836.5),
+    ("spit end, the boat spot", 1409.2, 741.4),
+]
+GRAPH_SERVICE_REACH = 1.0
+# PT-63: lane links OSM draws only as a junction box. The port arm meets only Czerniakowska's
+# northbound carriageway (1428,1391), which no road inside the map leads to, so nobody could
+# drive in. This one-way link turns in from the southbound carriageway (1409,1392.5) across the
+# northbound one: a game-only turn (Street View 2026-04 shows no such left turn; leaving the arm
+# is right turn only, which stays as OSM has it). Points are graph nodes (map metres), from -> to;
+# a point on no node of the graph's ways stops the bake.
+GRAPH_LINKS = [
+    ("Czerniakowska southbound into the port arm (game-only left turn)", (1409.3, 1392.5), (1428.1, 1391.4)),
+]
+SERVICE_SPEED = 5.6  # m/s, as a living street: the access lanes are slow lanes
+
+
+def graph_service_ids(ways, nodes):
+    """The OSM ids of the service ways GRAPH_SERVICE names; stops the bake on a point that matches none."""
+    found, hit = set(), set()
+    for w in ways.values():
+        t = w.get("tags", {})
+        if t.get("highway") != "service" or t.get("area") == "yes":
+            continue
+        pts = [project(*nodes[i]) for i in w.get("nodes", []) if i in nodes]
+        for k, (_, x, z) in enumerate(GRAPH_SERVICE):
+            for a, b in zip(pts, pts[1:]):
+                dx, dz = b[0] - a[0], b[1] - a[1]
+                ln = dx * dx + dz * dz
+                u = 0.0 if ln == 0 else max(0.0, min(1.0, ((x - a[0]) * dx + (z - a[1]) * dz) / ln))
+                if math.hypot(x - a[0] - u * dx, z - a[1] - u * dz) <= GRAPH_SERVICE_REACH:
+                    found.add(w["id"])
+                    hit.add(k)
+                    break
+    missing = [GRAPH_SERVICE[k][0] for k in range(len(GRAPH_SERVICE)) if k not in hit]
+    if missing:
+        raise SystemExit("bake_graph: GRAPH_SERVICE points on no service way: " + ", ".join(missing))
+    print(f"graph: {len(found)} service ways join the lane graph (GRAPH_SERVICE)")
+    return found
+
+
 SIGNAL_CLUSTER = 45.0  # junction nodes this close together are one signalled junction
 JUNCTION_REACH = 55.0  # a stop line further than this from a junction is a crossing light
 
@@ -1956,7 +2029,7 @@ def bake_ped_zones(ways, nodes, rect):
 def bake_graph(els, nodes, ways, rect, signal_src, poles, bed=None, levels=None):
     """The lane graph the AI traffic and the rivals drive on.
 
-    Drivable ways (no service roads, tunnels or private roads) are split wherever
+    Drivable ways (no service roads but GRAPH_SERVICE's, tunnels or private roads) are split wherever
     two of them share a node, clipped to the map, and turned into directed edges:
     one for a one-way road, two for a two-way road (Poland drives on the right).
     Each edge carries its lanes (count, width, offset of the first lane right of the
@@ -1970,20 +2043,36 @@ def bake_graph(els, nodes, ways, rect, signal_src, poles, bed=None, levels=None)
     the game get the controller and group whose colour they show.
     """
     levels = levels or {}
+    service = graph_service_ids(ways, nodes)
     picked = []
     for w in ways.values():
         t = w.get("tags", {})
-        if t.get("highway") not in TRAFFIC_SPEED or t.get("area") == "yes":
+        access_lane = w["id"] in service
+        if (t.get("highway") not in TRAFFIC_SPEED and not access_lane) or t.get("area") == "yes":
             continue
         # Loop 3a (R4): tunnels (baked as tunnel pieces) and cuttings are in the graph;
         # building passages are not.
         if t.get("tunnel") == "building_passage" or (t.get("tunnel") == "yes" and levels.get(w["id"], ("",))[0] != "tn"):
             continue  # (loop 3b: short tunnels under a building, `is_passage`, are gates too)
-        if t.get("access") in ("no", "private") or t.get("motor_vehicle") in ("no", "private"):
+        if not access_lane and (t.get("access") in ("no", "private") or t.get("motor_vehicle") in ("no", "private")):
             continue
         ids = [i for i in w.get("nodes", []) if i in nodes]
         if len(ids) >= 2:
             picked.append((t, ids, w["id"]))
+
+    # GRAPH_LINKS: a one-way service piece from one node of the picked ways to another.
+    at = {}
+    for _, ids, _ in picked:
+        for i in ids:
+            at[i] = project(*nodes[i])
+    for k, (what, pa, pb) in enumerate(GRAPH_LINKS):
+        ends = []
+        for p in (pa, pb):
+            best = min(at, key=lambda i: math.dist(at[i], p), default=None)
+            if best is None or math.dist(at[best], p) > GRAPH_SERVICE_REACH:
+                raise SystemExit(f"bake_graph: GRAPH_LINKS {what}: no graph node at {p}")
+            ends.append(best)
+        picked.append(({"highway": "service", "oneway": "yes"}, ends, -1 - k))
 
     use = {}
     for _, ids, _ in picked:
@@ -2079,7 +2168,7 @@ def bake_graph(els, nodes, ways, rect, signal_src, poles, bed=None, levels=None)
         total = nf + nb if ow == 0 else nf
         lw = width / total
         speed = num(t.get("maxspeed"))
-        speed = speed / 3.6 if speed else TRAFFIC_SPEED[t["highway"]]
+        speed = speed / 3.6 if speed else TRAFFIC_SPEED.get(t["highway"], SERVICE_SPEED)
         speed = max(4.0, min(speed, 22.0))
         made = []
         for forward in (True, False):

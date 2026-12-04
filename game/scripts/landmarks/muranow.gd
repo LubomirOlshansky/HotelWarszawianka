@@ -4029,3 +4029,470 @@ func _radziwillowa_roof(eaves: PackedVector2Array) -> void:
 			n = -n
 		_tri(a, b, c, n, RADZIWILLOWA_TILE, Vector2(-1.0, -1.0),
 				Vector2(-1.0, -1.0), Vector2(-1.0, -1.0), -1.0)
+
+
+# --- Row 84: Kamienica Muranów, Pasaż Muranów and Pływalnia Foka ------------------------------
+
+const KAM_MUR_ORIGIN := Vector2(-2930.0, -1068.0)
+const KAM_MUR_AXIS := Vector2(0.410, 0.912)
+const KAM_MUR_WALL := Color("#e0e1df")
+const KAM_MUR_BASE := Color("#777d82")
+const KAM_MUR_ROOF := Color("#555d62")
+const KAM_MUR_GREEN := Color("#697649")
+const KAM_MUR_FRAME := Color("#30363a")
+const KAM_MUR_GLASS := Color("#567182")
+const KAM_MUR_BELLOTTIEGO := [1, 1, 1.5, 1, 1, 1.5, 1, 1, -0.4, 1, 1.5, 1, 1, 1.5, 1, 1, 1, 1]
+const KAM_MUR_DZIELNA := [1, 1.5, 1, 1, 1.5, 1, 1, 1, 1, 1]
+const KAM_MUR_PAWIA := [1, 1.5, 1, 1, 1.5, 1, 1]
+
+
+func _find_kamienica_muranow() -> void:
+	var outline := _landmark("Kamienica Muranów")
+	if outline.size() < 3:
+		return
+	# The shell's vertex mean is in the open court. Cover that point for keeps_building(),
+	# while leaving the rest of the court and the adjoining houses to the city.
+	var centre := _centre(outline)
+	_add_site("kamienica_muranow", [outline, _circle(centre, 0.65, 4)])
+
+
+func _build_kamienica_muranow(site: Dictionary) -> void:
+	_mode = M_STONE
+	kit_front(KAM_MUR_ORIGIN, KAM_MUR_ORIGIN + KAM_MUR_AXIS)
+	var mapped := _simplify(site["zone"][0], 0.32)
+	# End the Pawia terrace at its party wall and omit the narrow spur in the map ring.
+	var body := _largest(Geometry2D.clip_polygons(mapped, _lrect(Rect2(-22, 23.7, 9.4, 15.0))))
+	_g = _ground_under(body)
+	var high_limit := _lpoly([[-22, 0], [55, 0], [55, 32], [-3.6, 32], [-3.6, 23.6], [-22, 23.6]])
+	var high := _largest(Geometry2D.intersect_polygons(body, high_limit))
+	var base := _largest(Geometry2D.offset_polygon(body, -0.52, Geometry2D.JOIN_MITER))
+	_prism(base, _g - 1.0, _g + 3.2, KAM_MUR_BASE, Color.TRANSPARENT)
+	_soffit(body, _g + 3.2, KAM_MUR_BASE.darkened(0.16))
+	_prism(high, _g + 3.2, _g + 22.4, KAM_MUR_WALL, KAM_MUR_ROOF)
+	_ring_slab(high, _g + 22.4, _g + 22.78, 0.22, KAM_MUR_WALL)
+	var terraces := Geometry2D.clip_polygons(body, high_limit)
+	for terrace: PackedVector2Array in terraces:
+		_prism(terrace, _g + 3.2, _g + 16.2, KAM_MUR_WALL, KAM_MUR_GREEN)
+
+	var high_inset := _largest(Geometry2D.offset_polygon(high, -0.55, Geometry2D.JOIN_MITER))
+	var south := _largest(Geometry2D.intersect_polygons(high_inset, _lrect(Rect2(36.8, 0, 18, 40))))
+	_cap(south, _g + 22.45, KAM_MUR_GREEN)
+
+	_lbox(17.2, 13.0, 21.5, 3.5, _g + 22.4, _g + 25.6, Color("#51575a"), M_STONE, Color("#76724f"))
+	_lbox(-8.3, 18.2, 2.65, 2.75, _g + 22.4, _g + 24.7, KAM_MUR_BASE, M_STONE, KAM_MUR_ROOF)
+	_lbox(41.9, 22.6, 2.15, 2.85, _g + 22.45, _g + 24.45, KAM_MUR_BASE, M_STONE, KAM_MUR_ROOF)
+	for u: float in [1.6, 11.2, 20.8, 29.5, 35.6]:
+		_lbox(u, 13.0, 0.52, 0.72, _g + 25.6, _g + 26.25, KAM_MUR_BASE)
+	_collide(base)
+	_kam_mur_facades(high, terraces, base)
+
+
+## Break the street faces at the several wall planes that make each rounded end.
+func _kam_mur_facades(high: PackedVector2Array, terraces: Array, base: PackedVector2Array) -> void:
+	var along := KAM_MUR_AXIS.normalized()
+	var inward := Vector2(-along.y, along.x)
+	var bellottiego: Array[PackedVector2Array] = []
+	var pawia: Array[PackedVector2Array] = []
+	var dzielna: Array[PackedVector2Array] = []
+	for i in high.size():
+		var a := high[i]
+		var b := high[(i + 1) % high.size()]
+		var mid := (a + b) * 0.5 - KAM_MUR_ORIGIN
+		var u := mid.dot(along)
+		var v := mid.dot(inward)
+		var out := _out(high, a, b)
+		if out.dot(-inward) > 0.68 and v < 9.3 and u > -4.5 and u < 40.5:
+			bellottiego.append(PackedVector2Array([a, b, out]))
+		elif u < -4.25 and out.dot(along) < -0.13 and v < 23.7:
+			pawia.append(PackedVector2Array([a, b, out]))
+		elif u > 40.0 and out.dot(along) > 0.13 and v < 31.95:
+			dzielna.append(PackedVector2Array([a, b, out]))
+		elif out.dot(inward) > 0.75 and v > 17.0 and v < 26.0:
+			_kam_mur_court(a, b, out, v < 20.0)
+	_kam_mur_slots(bellottiego, along, KAM_MUR_BELLOTTIEGO, 6)
+	_kam_mur_slots(pawia, -inward, KAM_MUR_PAWIA, 6)
+	_kam_mur_slots(dzielna, -inward, KAM_MUR_DZIELNA, 6)
+	for ring: PackedVector2Array in terraces:
+		var street_end := signf((_centre(ring) - KAM_MUR_ORIGIN).dot(along))
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			var out := _out(ring, a, b)
+			if out.dot(along) * street_end > 0.9 and a.distance_to(b) > 5.0:
+				var edge: Array[PackedVector2Array] = [PackedVector2Array([a, b, out])]
+				_kam_mur_slots(edge, -inward, [1, 1.5, 1] if out.dot(along) > 0.0 else [1, 1, 1.5], 4)
+	for i in base.size():
+		var a := base[i]
+		var b := base[(i + 1) % base.size()]
+		var out := _out(base, a, b)
+		var mid := (a + b) * 0.5 - KAM_MUR_ORIGIN
+		if out.dot(inward) > 0.25 or a.distance_to(b) < 1.3:
+			continue
+		var width := kit_front_out(a, b, out)
+		if mid.dot(along) > 41.0 and mid.dot(inward) > 19.0 and width > 9.0:
+			kit_lobby(width * 0.32, width * 0.69, 2.65, Color("#9c7956"))
+			_mur84_fascia("72", width * 0.51, _g + 2.98, 0.048, Color("#dad9cf"), M_STONE)
+		else:
+			kit_night("flats_warm", 3.2)
+			kit_shop_band(0.12, width - 0.12, _g + 0.20, _g + 2.72, 2.8, KAM_MUR_GLASS.darkened(0.18))
+		kit_shade(0.12, width - 0.12, _g + 3.14, 0.28, KAM_MUR_BASE)
+	kit_front(KAM_MUR_ORIGIN, KAM_MUR_ORIGIN + KAM_MUR_AXIS)
+	var attic_a := _w(-3.9, 9.5)
+	var attic_b := _w(38.2, 9.5)
+	var attic_width := kit_front(attic_b, attic_a)
+	kit_flat(6.0)
+	kit_night("flats_warm", 25.6)
+	kit_casements(kit_rhythm(0.6, attic_width - 0.6, [2, 1, 1, 2, 1, 1, -0.6, 2, 1, 1, 2, 1]),
+			[_g + 22.92], 1.98, 0.85, KAM_MUR_FRAME, KAM_MUR_GLASS, Bars.NONE, false)
+
+
+## Lay out each street rhythm along the whole frontage, then put each stack on its own wall plane.
+func _kam_mur_slots(edges: Array[PackedVector2Array], direction: Vector2, rhythm: Array, floors: int) -> void:
+	if edges.is_empty():
+		return
+	edges.sort_custom(func(a: PackedVector2Array, b: PackedVector2Array) -> bool:
+		return (a[0] + a[1]).dot(direction) < (b[0] + b[1]).dot(direction))
+	var length := 0.0
+	for edge: PackedVector2Array in edges:
+		length += edge[0].distance_to(edge[1])
+	var sizes := rhythm.filter(func(weight: float) -> bool: return weight > 0.0)
+	var centres := kit_rhythm(0.20, length - 0.20, rhythm)
+	var edge_index := 0
+	var start := 0.0
+	for i in centres.size():
+		var edge := edges[edge_index]
+		var width := edge[0].distance_to(edge[1])
+		while centres[i] > start + width and edge_index + 1 < edges.size():
+			start += width
+			edge_index += 1
+			edge = edges[edge_index]
+			width = edge[0].distance_to(edge[1])
+		kit_front_out(edge[0], edge[1], edge[2])
+		kit_flat(6.0)
+		kit_night("flats_warm", 3.2 + 3.2 * floors)
+		var run := centres[i] - start
+		var u := run if _a.dot(direction) > 0.0 else width - run
+		var wide: bool = sizes[i] > 1.0
+		var half := minf(0.82 if wide else 0.48, width * 0.23)
+		if half < 0.19:
+			continue
+		u = clampf(u, half + 0.13, width - half - 0.13)
+		kit_lesenes(u - half - 0.08, u + half + 0.08, _g + 3.55,
+				_g + 3.2 + floors * 3.2 - 0.35, 1, KAM_MUR_BASE.darkened(0.42), 2.0 * half + 0.16)
+		for floor_i in floors:
+			var y := _g + 3.65 + 3.2 * floor_i
+			if wide and half > 0.52 and floor_i < floors - 1:
+				kit_face(0.03)
+				kit_loggia(u, y, 2.55, half, Rail.GLASS, KAM_MUR_BASE, KAM_MUR_FRAME, KAM_MUR_GLASS)
+				kit_face(0.0)
+			else:
+				kit_casement(u, y, 2.48, half - 0.08, KAM_MUR_FRAME, KAM_MUR_GLASS,
+						Bars.MULLION if wide else Bars.NONE, false)
+
+
+func _kam_mur_court(a: Vector2, b: Vector2, out: Vector2, main: bool) -> void:
+	var width := kit_front_out(a, b, out)
+	if width < 2.0:
+		return
+	kit_flat(6.0)
+	kit_night("flats_warm", 22.4)
+	var columns := _spread(1.1, width - 1.1, clampi(roundi(width / 4.4), 1, 6))
+	var rows := [_g + 4.15, _g + 7.35, _g + 10.55, _g + 13.75, _g + 16.95, _g + 20.15]
+	kit_panes(columns, rows, 0.95, 1.55, KAM_MUR_GLASS)
+	if main:
+		for floor_i in 5:
+			var stagger := 1.20 if floor_i % 2 == 0 else 0.0
+			var y := _g + 3.75 + floor_i * 3.2
+			kit_balcony_run(1.65 + stagger, width - 2.85 + stagger, y, Rail.GLASS,
+					KAM_MUR_BASE, KAM_MUR_WALL, 0.74, KAM_MUR_WALL)
+		kit_night("glass_lantern", 22.4)
+		for u: float in [0.74, width - 0.74]:
+			kit_stair_strip(u, _g + 3.48, _g + 21.82, 0.32, KAM_MUR_FRAME, Color("#888076"), 3.2)
+
+
+const PASAZ_MUR_ORIGIN := Vector2(-2260.0, -1152.0)
+const PASAZ_MUR_AXIS := Vector2(0.467, 0.884)
+# Unnamed retail outline toward Nowolipie, from centrum.json. Older sector indexes
+# lack this part in site_parts, but can still build and replace its shell.
+const PASAZ_MUR_SOUTH_ZONE := [
+	-2188.7, -1010.9, -2186.2, -1012.3, -2182.7, -1005.8, -2197.1, -997.9,
+	-2197.2, -998.3, -2230.1, -1059.3, -2234.1, -1066.9, -2234.6, -1067.7,
+	-2231.4, -1069.3, -2231.0, -1068.6, -2230.6, -1067.8, -2227.8, -1069.2,
+	-2225.7, -1065.6, -2219.7, -1068.7,
+]
+const PASAZ_MUR_WALL := Color("#b5a498")
+const PASAZ_MUR_BASE := Color("#796860")
+const PASAZ_MUR_ROOF := Color("#6e7074")
+const PASAZ_MUR_FRAME := Color("#343d43")
+const PASAZ_MUR_GLASS := Color("#66808a")
+const PASAZ_MUR_NORTH_BAYS := [2, 1, 1, 1.5, 1, 1, 1, 1.5, 1, 1, 1, 1.5, 1, 1, -0.6, 1, 1, 1.5, 1, 1, 1, 1]
+const PASAZ_MUR_SOUTH_BAYS := [1.5, 1, 1, 1, 1.5, 1, 1, 1, 1.5, 1, 1, 1, 1.5, 1, 1, 1, 1.5, 1, 1, 1]
+
+
+func _find_pasaz_muranow() -> void:
+	var north := _landmark("Pasaż Muranów")
+	if north.size() < 3:
+		return
+	_add_site("pasaz_muranow", [north, _pts(PASAZ_MUR_SOUTH_ZONE)])
+
+
+func _build_pasaz_muranow(site: Dictionary) -> void:
+	_mode = M_STONE
+	kit_front(PASAZ_MUR_ORIGIN, PASAZ_MUR_ORIGIN + PASAZ_MUR_AXIS)
+	# The mapped rear edges touch the housing. The top view shows the dark service gap
+	# between the two building lines, so the upper retail slabs stop short of that edge.
+	var north := _lpoly([[-1.7, 0.2], [8.9, 0.1], [8.9, 3.0], [86.4, 2.6],
+		[86.4, 13.7], [20.8, 13.9], [20.8, 18.5], [10.9, 18.5], [10.9, 33.4], [-1.7, 33.4]])
+	var south := _lpoly([[89.7, 10.1], [92.5, 10.1], [92.5, 3.3], [158.0, 2.9],
+		[158.0, 0.15], [165.35, 0.15], [165.35, 13.4], [89.7, 13.8]])
+	_g = _ground_under(site["zone"][0])
+	var north_ground := _g
+	_pasaz_muranow_slab(north)
+	var head := _lpoly([[-1.7, 0.2], [8.9, 0.1], [8.9, 3.0], [10.8, 3.0],
+		[10.8, 18.5], [-1.7, 18.5]])
+	_prism(head, _g + 7.0, _g + 9.3, PASAZ_MUR_WALL, Color("#8f8980"))
+	for u: float in [16.5, 31.4, 51.7, 71.7, 81.8]:
+		_lbox(u, 9.7, 0.68, 0.57, _g + 7.0, _g + 7.58, PASAZ_MUR_WALL, M_STONE, PASAZ_MUR_ROOF)
+	_g = _ground_under(site["zone"][1])
+	_pasaz_muranow_slab(south)
+	for u: float in [101.0, 122.5, 147.1, 158.9]:
+		_lbox(u, 9.4, 0.65, 0.50, _g + 7.0, _g + 7.50, PASAZ_MUR_WALL, M_STONE, PASAZ_MUR_ROOF)
+	var south_ground := _g
+	var head_end := _w(-1.7, 18.5)
+	_g = north_ground
+	_pasaz_muranow_front(north[2], north[3], _out(north, north[2], north[3]), PASAZ_MUR_NORTH_BAYS, 7.0)
+	var fascia_centre := _pasaz_muranow_front(north[0], head_end, _out(north, north[9], north[0]),
+			[2, 2, 1, -0.7, 1.5, 2], 9.3, 2)
+	kit_face(-1.15)
+	_mur84_fascia("PASAŻ", fascia_centre, _g + 3.05, 0.075, Color("#e7e3d5"), M_LAMP)
+	_pasaz_muranow_front(north[0], north[1], _out(north, north[0], north[1]), [2, -0.7, 2], 9.3)
+	_pasaz_muranow_rear(north[4], north[5], _out(north, north[4], north[5]), 16)
+	_g = south_ground
+	fascia_centre = _pasaz_muranow_front(south[2], south[3], _out(south, south[2], south[3]),
+			PASAZ_MUR_SOUTH_BAYS, 7.0, 12)
+	kit_face(-1.15)
+	_mur84_fascia("KAWA", fascia_centre, _g + 2.99, 0.063, Color("#b15d59"), M_LAMP)
+	_pasaz_muranow_front(south[4], south[5], _out(south, south[4], south[5]), [1.5, 1], 7.0)
+	_pasaz_muranow_front(south[5], south[6], _out(south, south[5], south[6]), [1, 1.5, -1, 1], 7.0)
+	_pasaz_muranow_rear(south[6], south[7], _out(south, south[6], south[7]), 14)
+
+
+## Solid upper edge over the setback of the shop level.
+func _pasaz_muranow_slab(ring: PackedVector2Array) -> void:
+	var base := _largest(Geometry2D.offset_polygon(ring, -1.15, Geometry2D.JOIN_MITER))
+	_prism(base, _g - 1.1, _g + 3.25, PASAZ_MUR_BASE, Color.TRANSPARENT)
+	_soffit(ring, _g + 3.25, PASAZ_MUR_BASE.darkened(0.16))
+	_prism(ring, _g + 3.25, _g + 7.0, PASAZ_MUR_WALL, PASAZ_MUR_ROOF)
+	_collide(base)
+
+
+## Return the chosen shop bay's centre so a recessed sign clears the piers.
+func _pasaz_muranow_front(a: Vector2, b: Vector2, out: Vector2, rhythm: Array,
+		top: float, fascia_bay := 1) -> float:
+	var width := kit_front_out(a, b, out)
+	kit_night("retail_podium", top)
+	var weights := rhythm.duplicate()
+	if _a.dot(b - a) < 0.0:
+		weights.reverse()
+	var total := 0.0
+	for weight: float in weights:
+		total += absf(weight)
+	var centres := kit_rhythm(0.40, width - 0.40, weights)
+	var column := 0
+	for weight: float in weights:
+		if weight < 0.0:
+			continue
+		var u := centres[column]
+		var half := (width - 0.8) * weight / total * 0.5
+		column += 1
+		kit_face(0.0)
+		if top > 7.0:
+			kit_curtain(u - half + 0.23, u + half - 0.23, _g + 3.56, _g + top - 0.34,
+					1.6, top - 3.5, PASAZ_MUR_GLASS, PASAZ_MUR_BASE, PASAZ_MUR_FRAME)
+		else:
+			kit_ribbon(u - half + 0.35, u + half - 0.35, _g + 4.05, 2.45,
+					3.6, PASAZ_MUR_FRAME, PASAZ_MUR_GLASS)
+		kit_lesenes(u - half, u - half, _g + 0.20, _g + top - 0.26, 1, PASAZ_MUR_WALL, 0.27)
+		if column % 4 == 1 and width > 16.0:
+			kit_crown_band(_g + 3.36, _g + 3.46, Color("#465f71"), u - half + 0.41, u + half - 0.41, true)
+		kit_face(-1.15)
+		if column % 2 == 1:
+			kit_lobby(u - half + 0.30, u + half - 0.30, 2.40,
+					Color("#64808b") if top <= 7.0 else Color("#8c7866"), true)
+		else:
+			kit_shopfront(u, _g + 0.18, _g + 2.40, half - 0.23, PASAZ_MUR_FRAME,
+					PASAZ_MUR_GLASS.darkened(0.20), PASAZ_MUR_BASE)
+	kit_shade(0.35, width - 0.35, _g + 3.23, 0.09, PASAZ_MUR_BASE)
+	kit_face(0.0)
+	return centres[fascia_bay - 1]
+
+
+func _pasaz_muranow_rear(a: Vector2, b: Vector2, out: Vector2, count: int) -> void:
+	var width := kit_front_out(a, b, out)
+	kit_night("retail_podium", 7.0)
+	kit_panes(_spread(0.8, width - 0.8, count), [_g + 4.22], 1.08, 1.32, PASAZ_MUR_GLASS.darkened(0.20))
+
+
+const FOKA_ORIGIN := Vector2(-3054.0, -1089.0)
+const FOKA_AXIS := Vector2(0.961, -0.277)
+const FOKA_WALL := Color("#a5bdc6")
+const FOKA_BASE := Color("#3d6989")
+const FOKA_ROOF := Color("#555b63")
+const FOKA_SHOULDER := Color("#b9c0c2")
+const FOKA_FRAME := Color("#323e48")
+const FOKA_GLASS := Color("#587c8f")
+
+
+func _find_plywalnia_foka() -> void:
+	var outline := _landmark("Pływalnia Foka")
+	if outline.size() < 3:
+		return
+	_add_site("plywalnia_foka", [outline])
+
+
+func _build_plywalnia_foka(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(FOKA_ORIGIN, FOKA_ORIGIN + FOKA_AXIS)
+	# The named pool run stops at the barrel's east side, apart from the narrow strip
+	# along the pitch. The school run includes the lower east roof and link.
+	var base := _lpoly([[0.4, 19.3], [0.9, -0.7], [2.1, -1.55], [4.25, -2.05],
+		[50.72, -1.75], [50.72, 22.55], [30.45, 22.55], [30.45, 19.3]])
+	_prism(base, _g - 1.0, _g + 5.75, FOKA_BASE, FOKA_ROOF)
+	var west := _lpoly([[0.65, 19.2], [1.15, -0.25], [30.45, -0.12], [30.45, 19.2]])
+	_prism(west, _g + 5.75, _g + 6.3, FOKA_WALL, FOKA_ROOF)
+	var entrance := _lrect(Rect2(3.1, 19.2, 16.0, 2.2))
+	_prism(entrance, _g - 0.8, _g + 3.4, FOKA_WALL, FOKA_ROOF.darkened(0.06))
+	var strip := _lpoly([[50.72, -1.75], [65.0, -1.65], [65.0, 2.15],
+		[63.0, 2.15], [63.0, -0.05], [50.72, -0.05]])
+	_prism(strip, _g - 1.0, _g + 4.1, FOKA_BASE, FOKA_ROOF)
+	_prism(_lrect(Rect2(30.45, -0.12, 20.27, 22.57)), _g + 5.75, _g + 6.5,
+			FOKA_WALL, Color.TRANSPARENT)
+	_foka_barrel()
+	_foka_rooflights()
+	for v: float in [4.1, 16.3]:
+		_lbox(40.6, v, 0.32, 0.40, _g + 8.7, _g + 9.18, FOKA_ROOF)
+	_collide(_largest(Geometry2D.merge_polygons(base, entrance)))
+	_collide(strip)
+	_foka_facades(base, entrance)
+
+
+func _foka_roof_height(t: float) -> float:
+	return 6.5 + lerpf(0.26, 0.46, t) + 1.94 * sin(PI * t)
+
+
+func _foka_rooflights() -> void:
+	for u: float in [34.6, 36.8, 44.1, 46.3]:
+		var near := _g + _foka_roof_height((u - 0.53 - 30.45) / 20.27) + 0.06
+		var far := _g + _foka_roof_height((u + 0.53 - 30.45) / 20.27) + 0.06
+		for v: float in [7.0, 9.4, 11.8, 14.2]:
+			var a := _w(u - 0.53, v - 0.60)
+			var b := _w(u + 0.53, v - 0.60)
+			var c := _w(u + 0.53, v + 0.60)
+			var d := _w(u - 0.53, v + 0.60)
+			var p := Vector3(a.x, near, a.y)
+			var q := Vector3(b.x, far, b.y)
+			var r := Vector3(c.x, far, c.y)
+			var s := Vector3(d.x, near, d.y)
+			_quad(p, q, r, s, (s - p).cross(q - p).normalized(), Color("#a6bdc3"))
+
+
+## A shallow barrel spanning along the building's length, with pale sloping shoulders.
+func _foka_barrel() -> void:
+	const SECTIONS := 8
+	var foot := _g + 6.5
+	var across := Vector3(_b.x, 0.0, _b.y)
+	for i in SECTIONS:
+		var t0 := float(i) / SECTIONS
+		var t1 := float(i + 1) / SECTIONS
+		var u0 := lerpf(30.45, 50.72, t0)
+		var u1 := lerpf(30.45, 50.72, t1)
+		var y0 := _g + _foka_roof_height(t0)
+		var y1 := _g + _foka_roof_height(t1)
+		var a := _w(u0, -0.12)
+		var b := _w(u1, -0.12)
+		var c := _w(u1, 22.45)
+		var d := _w(u0, 22.45)
+		var p := Vector3(a.x, y0, a.y)
+		var q := Vector3(b.x, y1, b.y)
+		var r := Vector3(c.x, y1, c.y)
+		var s := Vector3(d.x, y0, d.y)
+		var normal := (s - p).cross(q - p).normalized()
+		_quad(p, q, r, s, normal, FOKA_SHOULDER if i == 0 or i == SECTIONS - 1 else FOKA_ROOF)
+		_quad(Vector3(a.x, foot, a.y), Vector3(b.x, foot, b.y), q, p, -across, FOKA_WALL)
+		_quad(Vector3(d.x, foot, d.y), Vector3(c.x, foot, c.y), r, s, across, FOKA_WALL)
+		if i == 0:
+			_quad(Vector3(a.x, foot, a.y), Vector3(d.x, foot, d.y), s, p,
+					Vector3(-_a.x, 0.0, -_a.y), FOKA_SHOULDER)
+		elif i == SECTIONS - 1:
+			_quad(Vector3(b.x, foot, b.y), Vector3(c.x, foot, c.y), r, q,
+					Vector3(_a.x, 0.0, _a.y), FOKA_SHOULDER)
+
+
+func _foka_facades(base: PackedVector2Array, entrance: PackedVector2Array) -> void:
+	var pitch_side := _w(30.45, -0.12)
+	var pitch_east := _w(50.72, -0.12)
+	var public_side := _w(30.45, 22.45)
+	var public_east := _w(50.72, 22.45)
+	var main_width := kit_front_out(base[7], base[0], _out(base, base[7], base[0]))
+	kit_night("public_dark", 6.3)
+	var broad := kit_rhythm(0.5, main_width - 0.5, [2, 2, 2, 1, -0.7])
+	for u: float in broad:
+		kit_curtain(u - 1.62, u + 1.62, _g + 2.0, _g + 5.40, 1.45, 3.40,
+				FOKA_GLASS, FOKA_FRAME, FOKA_SHOULDER)
+	kit_shade(0.35, main_width - 0.35, _g + 5.65, 0.13, FOKA_WALL)
+	var end_width := kit_front_out(base[0], base[1], _out(base, base[0], base[1]))
+	kit_night("public_dark", 6.3)
+	for u: float in kit_rhythm(0.4, end_width - 0.4, [-0.8, 2, 2, 1, -0.8]):
+		kit_curtain(u - 1.10, u + 1.10, _g + 2.52, _g + 5.35, 1.5, 3.0,
+				FOKA_GLASS, FOKA_FRAME, FOKA_SHOULDER)
+	for edge: PackedVector2Array in [PackedVector2Array([public_side, public_east]),
+			PackedVector2Array([pitch_east, pitch_side])]:
+		var width := kit_front(edge[0], edge[1])
+		kit_night("public_dark", 8.8)
+		kit_face(0.13)
+		var slots := kit_rhythm(0.88, width - 0.88, [1, 1, 1, 1, 1, 1, 1, 1, 1])
+		for u: float in slots:
+			kit_casement(u, _g + 6.12, minf(1.20, 0.31 + _foka_roof_height(u / width) - 6.76),
+					0.44, FOKA_FRAME, FOKA_GLASS, Bars.NONE, false)
+	var door_width := kit_front_out(entrance[2], entrance[3], _out(entrance, entrance[2], entrance[3]))
+	kit_night("public_dark", 3.4)
+	kit_curtain(0.65, 4.45, _g + 0.20, _g + 2.40, 1.3, 2.2, FOKA_GLASS, FOKA_FRAME, FOKA_SHOULDER)
+	kit_lobby(5.6, 10.25, 2.52, Color("#9d8770"), true)
+	kit_curtain(11.55, door_width - 0.65, _g + 0.20, _g + 2.40, 1.3, 2.2,
+			FOKA_GLASS, FOKA_FRAME, FOKA_SHOULDER)
+	kit_canopy(door_width * 0.50, _g + 2.65, 2.7, 0.74, FOKA_BASE, FOKA_WALL)
+	_mur84_fascia("PŁYWALNIA", door_width * 0.50, _g + 3.27, 0.051, FOKA_FRAME, M_STONE)
+	var tail := door_width * 0.50 - 1.65
+	_ktri(tail - 0.33, _g + 2.91, tail, _g + 2.99, tail - 0.24, _g + 3.20, 0.065, FOKA_BASE)
+	_ktri(tail - 0.25, _g + 2.95, tail + 0.32, _g + 2.95, tail + 0.23, _g + 3.18, 0.065, FOKA_BASE)
+	_ktri(tail + 0.10, _g + 3.07, tail + 0.45, _g + 3.29, tail + 0.52, _g + 3.19, 0.065, FOKA_BASE)
+
+
+## Short fascia words use the shared glyphs. Merge solid rectangles in each glyph into a single quad.
+func _mur84_fascia(word: String, middle: float, top: float, pixel: float, ink: Color, material: float) -> void:
+	var pixels := {}
+	PixelFont.each_pixel(word, 0, func(x: int, y: int) -> void: pixels[Vector2i(x, y)] = true)
+	var width := PixelFont.width(word)
+	var left := middle - width * pixel * 0.5
+	for y in PixelFont.ROWS:
+		for x in width:
+			if not pixels.erase(Vector2i(x, y)):
+				continue
+			var right := x + 1
+			while pixels.erase(Vector2i(right, y)):
+				right += 1
+			var bottom := y + 1
+			while bottom < PixelFont.ROWS:
+				var solid := true
+				for col in range(x, right):
+					if not pixels.has(Vector2i(col, bottom)):
+						solid = false
+						break
+				if not solid:
+					break
+				for col in range(x, right):
+					pixels.erase(Vector2i(col, bottom))
+				bottom += 1
+			_kquad(left + x * pixel, left + right * pixel, top - bottom * pixel,
+					top - y * pixel, _face + 0.16, ink, material)

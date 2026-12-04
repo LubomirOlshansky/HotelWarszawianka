@@ -17,12 +17,14 @@ gap without changing a single index the lane graph, the decks or the sector spli
   patch    away from the zone (spec region + band): graph edges with the same ends, light
            controllers at the same place and tree records within 1 m take main's values in place;
            edges whose shape differs pair by kind and both ends within 5 m; trees main has and the
-           map lacks are appended with their crown values; road_profiles spots take main's. Run
+           map lacks are appended with their crown values; road_profiles spots take main's; main's
+           elements that carry a deck group (`dk`) are renumbered to the map's groups. Run
            graft_corner with --fallback for the lists no index refers to (roads, paths, buildings,
            markings, kerbs, ...) first.
   ground   terrain.json: main's cells outside the zone, the map's inside; lod2.json keep_osm
            re-indexed to the map's building order (main's kept outlines by main's index, the
-           corner's by the scratch map's index).
+           corner's by the scratch map's index); lod2.bin and lod2.json footprints: main's
+           triangles and rings away from the zone, the map's in it.
   rasters  ao.bin, lights.bin and water.bin: main's pixels outside spec raster_windows, the
            freshly baked ones (BAKED_DIR, tools/bake_ao.py etc. on the final map) inside; the
            lights trailer keeps main's extra lamps away from the zone and the map's in it.
@@ -33,6 +35,7 @@ Then tools/graft_proof.py MAIN_DIR OUT_DIR --spec=SPEC shows what is left (pass 
 import json
 import os
 import struct
+from array import array
 import sys
 from collections import Counter, defaultdict
 
@@ -60,6 +63,26 @@ def zone_of(spec_path):
 
 def inz(pts, zone):
     return any(gp.inside(q, zone) for q in pts)
+
+
+def deck_groups(m, o):
+    """Main's deck group number -> the map's, by pieces equal but for `g`; order kept for the rest."""
+    canon = lambda e: json.dumps({k: v for k, v in e.items() if k != "g"}, sort_keys=True)
+    og = defaultdict(set)
+    for e in o["decks"]["pieces"]:
+        og[canon(e)].add(e["g"])
+    votes = defaultdict(Counter)
+    for e in m["decks"]["pieces"]:
+        for g in og.get(canon(e), ()):
+            votes[e["g"]][g] += 1
+    out, shift = {}, 0
+    for g in range(m["decks"]["groups"]):
+        if votes[g]:
+            out[g] = votes[g].most_common(1)[0][0]
+            shift = out[g] - g
+        else:
+            out[g] = g + shift
+    return out
 
 
 def passes(map_dir):
@@ -153,12 +176,63 @@ def patch(main_dir, out_dir):
             o["trees3d"].extend(r)
             o["trees3d_crown"].append(m["trees3d_crown"][i // st])
             n["trees appended"] += 1
+    # Deck groups: a deck in the corner renumbers every group after it, and the lists taken from main
+    # (graft_corner --fallback: roads, paths, markings, kerbs, ...) still carry main's numbers in `dk`.
+    # Lanes and rails read only their own group's pieces (TD-31 PR 4), so a stale number drops a car
+    # off a bridge (LEVEL 5-7 m on Trasa Łazienkowska). Map main's groups to the map's by their pieces
+    # and renumber main's elements away from the zone.
+    gmap = deck_groups(m, o)
+    for key, lst in o.items():
+        if not isinstance(lst, list) or not isinstance(m.get(key), list):
+            continue
+        cm_ = Counter(json.dumps(e, sort_keys=True) for e in m[key] if isinstance(e, dict) and "dk" in e)
+        for e in lst:
+            if not isinstance(e, dict) or "dk" not in e or gmap.get(e["dk"], e["dk"]) == e["dk"]:
+                continue
+            c = json.dumps(e, sort_keys=True)
+            if cm_[c] > 0 and not ("p" in e and inz(pts(e), zone)):
+                cm_[c] -= 1
+                e["dk"] = gmap[e["dk"]]
+                n["deck group numbers"] += 1
+    # The same for graph edges main has and the map took as they are (tools/graft_graph.py appends
+    # main's new service edges with main's group numbers), matched but for their node and link fields.
+    ce = lambda e: json.dumps({k: v for k, v in e.items() if k not in IGN - {"dk"}}, sort_keys=True)
+    cm_ = Counter(ce(e) for e in m["graph"]["edges"] if "dk" in e)
+    for e in o["graph"]["edges"]:
+        if "dk" not in e or gmap.get(e["dk"], e["dk"]) == e["dk"] or inz(pts(e), zone):
+            continue
+        c = ce(e)
+        if cm_[c] > 0:
+            cm_[c] -= 1
+            e["dk"] = gmap[e["dk"]]
+            n["edge deck group numbers"] += 1
     for name, v in m.get("road_profiles", {}).get("spots", {}).items():
         if name in o["road_profiles"]["spots"] and o["road_profiles"]["spots"][name] != v:
             o["road_profiles"]["spots"][name] = v
             n["road profile spots"] += 1
     save(o, path)
     print("patch:", dict(n))
+
+
+LOD2_WIDTHS = (3, 3, 4, 2, 2)  # floats per vertex: position, normal, colour, UV, UV2 (bake_gugik.py)
+
+
+def lod2_read(path):
+    with open(path, "rb") as f:
+        n = struct.unpack("<I", f.read(4))[0]
+        arrs = []
+        for w in LOD2_WIDTHS:
+            a = array("f")
+            a.fromfile(f, n * w)
+            arrs.append(a)
+        if f.read(1):
+            sys.exit(f"graft_main ground: {path} is longer than its {n} vertices")
+    return arrs, n
+
+
+def tri_centre(pos, t):
+    i = t * 9
+    return ((pos[i] + pos[i + 3] + pos[i + 6]) / 3.0, (pos[i + 2] + pos[i + 5] + pos[i + 8]) / 3.0)
 
 
 def ground(main_dir, scratch_centrum, map_dir, spec_path):
@@ -202,8 +276,35 @@ def ground(main_dir, scratch_centrum, map_dir, spec_path):
         if kept:
             keep.append(i)
     ol["keep_osm"] = keep
+    # lod2.bin is one vertex soup (bake_gugik.py: positions, normals, colours, UVs, UV2s, one vertex per
+    # corner, three per triangle) with no record of which model a triangle is from. Main's triangles
+    # away from the zone, the map's in it (by the triangle's centre), so the old map's LoD2 models are
+    # main's again and agree with main's keep_osm (the scratch bake keeps a few others: lod2 faces moved
+    # in check_solids' sectors). Footprint rings the same way, by their centre.
+    ma, mn = lod2_read(os.path.join(main_dir, "lod2.bin"))
+    oa, on = lod2_read(os.path.join(map_dir, "lod2.bin"))
+    keep_m = [t for t in range(mn // 3) if not gp.inside(tri_centre(ma[0], t), zone)]
+    keep_o = [t for t in range(on // 3) if gp.inside(tri_centre(oa[0], t), zone)]
+    out = []
+    for arr_m, arr_o, w in zip(ma, oa, LOD2_WIDTHS):
+        a = array("f")
+        for t in keep_m:
+            a.extend(arr_m[t * 3 * w:(t + 1) * 3 * w])
+        for t in keep_o:
+            a.extend(arr_o[t * 3 * w:(t + 1) * 3 * w])
+        out.append(a)
+    count = (len(keep_m) + len(keep_o)) * 3
+    with open(os.path.join(map_dir, "lod2.bin"), "wb") as f:
+        f.write(struct.pack("<I", count))
+        for a in out:
+            a.tofile(f)
+    ring_c = lambda r: (sum(r[0::2]) / (len(r) // 2), sum(r[1::2]) / (len(r) // 2))
+    ol["footprints"] = [r for r in ml["footprints"] if not gp.inside(ring_c(r), zone)] + \
+                       [r for r in ol["footprints"] if gp.inside(ring_c(r), zone)]
+    ol["vertices"] = count
     save(ol, lpath)
-    print(f"ground: {n} terrain cells back to main's; keep_osm {len(keep)} outlines, {miss} unmatched")
+    print(f"ground: {n} terrain cells back to main's; keep_osm {len(keep)} outlines, {miss} unmatched; "
+          f"lod2.bin {len(keep_m)} main triangles away from the zone + {len(keep_o)} the map's in it")
     return 1 if miss else 0
 
 

@@ -2,11 +2,11 @@
 	"version": 3,
 	"tag": "map-pack-3",
 	"asset": "map-pack-3.tar.gz",
-	"sha256": "a41e25acd4080f40681b4ed6f343a3becd93eb69c12df15894f1ba5af7ac5b8b",
-	"bytes": 12691282,
+	"sha256": "ce42c9dc41b10aebe10dc5aa41cb96c3e0bf6da278cdd5d8960070d00cf5f8ea",
+	"bytes": 12703702,
 	"files": {
-		"lod2.bin": "4bb0d67d8f4c5dfe0ffe81c42e156326ff2795cc4d12e203a5d901cd5712de81",
-		"lod2.json": "6ea069418098f31b32f47e167466eef94b9d708636ea606a97923844d47cfb08",
+		"lod2.bin": "47e5287da3c04a172c845bd1b4f8e7c7a83eaf63c03980db5ae9b632e7eb066f",
+		"lod2.json": "f9dccd90ecf103e8a64c39fe2dff183badcad1f9dce12237ea4ef6bb04c49307",
 		"terrain.json": "fde9aebf720f76a697b721baba0fb4830909daf8a627dd7b7e727fdfe02a060e"
 	}
 }

@@ -56,6 +56,7 @@ import zlib
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS)
+from safe_rm import safe_rmtree  # noqa: E402  every folder clear goes through it (CLAUDE.md)
 from pl1992 import from_pl1992, to_pl1992  # noqa: E402
 
 # The demo box (south, west, north, east), WGS84 degrees: docs/DEMO.md 2.1 with the south edge at
@@ -1214,7 +1215,7 @@ def fetch_trees(a, *, reuse=None):
                    if ring else contextlib.nullcontext(stage))
         with staging as directory:
             if not ring:
-                shutil.rmtree(directory, ignore_errors=True)
+                safe_rmtree(directory, os.path.join(out, "gugik"), ignore_errors=True)
             total, ok = stream_trees(directory, [f"1465/{f}" for f in todo],
                                      os.path.join(out, "gugik", "trees_stream.log"))
             for dp, _, fs in os.walk(directory):
@@ -1233,7 +1234,7 @@ def fetch_trees(a, *, reuse=None):
                         os.rename(src, target)  # only ever added, never replacing
                     moved.append(f)
             if not ring:
-                shutil.rmtree(directory, ignore_errors=True)
+                safe_rmtree(directory, os.path.join(out, "gugik"), ignore_errors=True)
         if ring:
             todo = [f for f in todo if not os.path.exists(os.path.join(trees_dir, f))]
         else:
