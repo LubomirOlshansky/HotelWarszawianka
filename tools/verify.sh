@@ -47,6 +47,8 @@
 # `solids` runs game/tools/check_solids.gd (the city objects plan, step 1, 2026-11-13): in six sectors
 # the collider faces per solid class are the same on the runtime and prebuilt paths and their total is
 # the recorded one; every collider body of the city (sectors, edge walls, dressing) carries a known class.
+# `cityzfight` runs game/tools/check_city_zfight.gd (PT-82, 2026-12-03): no two OpenStreetMap building
+# walls or roofs drawn in one plane (the flicker on the block by Kemal's), eight sectors (~1 min).
 # `colliders` runs game/tools/check_colliders.gd (the city objects plan, step 4, 2026-11-14): rule R2,
 # solid looks solid. In ten sectors every collider is held against what is drawn there (a drawing at
 # least 0.3 m tall within 0.5 m in plan), the sites' own drawn heights, and the pocket-wall audit (both
@@ -1672,6 +1674,9 @@ for s in $want; do
 		# faces per class in the runtime and prebuilt sectors, every city body classed.
 		solids) skip_prebuilt solids || check solids '^solids:' --script res://tools/check_solids.gd ;;
 		colliders) check colliders '^check_colliders:' --script res://tools/check_colliders.gd ;;
+		# PT-82: no two OpenStreetMap building faces in one plane (the flicker by Kemal's): a stepped
+		# block by hand, then eight sectors built on the runtime path (~1 min; `-- --all` ~10 min).
+		cityzfight) check cityzfight '^check_city_zfight:' --script res://tools/check_city_zfight.gd ;;
 		centralnataxis) skip_prebuilt centralnataxis || check centralnataxis '^check_centralna_taxis:' --script res://tools/check_centralna_taxis.gd ;;
 		softthings) skip_prebuilt softthings || check softthings '^check_soft_things:' --script res://tools/check_soft_things.gd ;;
 		panelstates) check panelstates '^check_panel_states:' --script res://tools/check_panel_states.gd ;;
