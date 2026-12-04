@@ -220,7 +220,11 @@
 # `chairs-run` (full set only) plays one race in the whole game with the decent script, its
 # `chairs: race` line. `chairs-door` (PR 3a, full set only, ~3 min) on the prebuilt city: the car put on
 # the Spire's staff-door ring (--chairs=door:bot), the `chairs: probe` line, the pill, the lobby, a race
-# by the decent script, its `chairs: pay:` line, LIFT DOWN and the goodbye.
+# by the decent script, its `chairs: pay:` line, LIFT DOWN and the goodbye. PR 3b (full set only):
+# `chairs-night` plays an after-hours visit in the whole game (--chairs=lobby:bot:night: the lobby's AFTER
+# HOURS, five laps alone with the ghost recording, its `chairs: after hours:` line with the medal, the
+# goodbye); `chairs-invite` counts the office's pong game at the join and waits for the COTAM note's
+# `chairs: invite:` line (--chairs=invite).
 # Bokiem na Narodowym, the grey box (2026-11-27, critique-drift.md 4): `drift` runs
 # game/tools/check_drift.gd: the drift model (M), the one-thumb input (I), the score (S) and the bots on
 # Ósemka (B: Q_LINE from the follower bot, the fixed-pulse sweep, hold-only, bank-at-crossovers), no
@@ -2020,6 +2024,8 @@ for s in $want; do
 		tajny-run) game tajny-run 19000 '^tajny klient: beat done' --tajny --autopilot ;;
 		tapczan-run) game tapczan 12000 '^tapczan: out: won' --tapczan=pong --tapczan-log ;;
 		chairs-run) game chairs 9000 '^chairs: race ' --chairs=gp:bot --chairs-log ;;
+		chairs-night) game chairs-night 12000 '^chairs: after hours: ' --chairs=lobby:bot:night --chairs-log ;;
+		chairs-invite) game chairs-invite 3000 '^chairs: invite: ' --chairs=invite --chairs-log ;;
 		chairs-door) skip_prebuilt "run: chairs-door" || game chairs-door 12000 '^chairs: pay: ' --chairs=door:bot --chairs-log --prebuilt ;;
 		drift-run) game drift 4500 '^drift: run over' --drift=osemka:bot ;;
 		drift-quest) skip_prebuilt "run: drift-quest" || game drift-quest 30000 '^drift: quest over: won' --drift=quest:bot --prebuilt ;;

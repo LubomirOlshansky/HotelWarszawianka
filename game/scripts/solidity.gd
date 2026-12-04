@@ -23,7 +23,7 @@ extends RefCounted
 ## faces at all (city_barriers.gd `_is_soft`) and break through soft_things.gd at the costs below, so
 ## the faces left under `fence` and `hedge` are the hard ones (a hazard behind, a railing, `--no-soft`).
 ## The low walls (2026-12-03): walls and stairs' balustrades the bake classed S break the same way
-## (object_types v6: every one of 1.2 m or lower with nothing behind it), under `wall` and `stair_wall`.
+## (object_types v7: every one of 1.2 m or lower with nothing behind it), under `wall` and `stair_wall`.
 ## The research's verdicts (docs/design/drivable-city.md 3, for later steps; nothing reads them):
 ## building H; lod2 H; small_building H (kiosk-size ones Smash candidates later); fence S (H where
 ## a drop, a railway or water is behind); hedge S; wall by height (under 0.6 m R, 0.6-1.2 m S,

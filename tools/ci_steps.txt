@@ -41,6 +41,8 @@ centralnataxis       smoke
 centralnyramp        quick
 chairrace            quick
 chairs-door          smokelong slow
+chairs-invite        runs      slow
+chairs-night         runs      slow
 chairs-run           runs      slow
 chatter              quick
 cityinputs           quick

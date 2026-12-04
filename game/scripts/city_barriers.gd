@@ -167,7 +167,7 @@ static var _kit: Dictionary = _load_kit()
 static var soft_off := false
 ## Step 7 and the low walls (2026-12-03): the barrier classes whose S lines break (`_is_soft`). Until
 ## then only fences and hedges, and a fence drawn as a tram railing or a balustrade (HARD_RAILS, the
-## build plan's item 3) stayed hard whatever its class; since object_types v6 the bake's `sc` decides.
+## build plan's item 3) stayed hard whatever its class; since object_types v7 the bake's `sc` decides.
 const SOFT_CLASSES: Array[StringName] = [&"fence", &"hedge", &"wall", &"stair_wall"]
 ## Step 7: a smash line's 2 m panels (the look thread's instanced panels use the same length).
 const PANEL := 2.0
@@ -463,7 +463,7 @@ static func soft_hard_faces(soft: Dictionary, rect: Rect2) -> Dictionary:
 ## (tools/object_types.py `sc`; the game decides no class), not kept hard by id
 ## (game/data/road_objects.json: a street's HARD verdict, or "hard_lines": the `--wander` run's
 ## traps), and not within LANDMARK_GUARD m of a landmark site.
-## Low walls (F, 2026-12-03): object_types v6 classes S every wall, tram railing and balustrade of
+## Low walls (F, 2026-12-03): object_types v7 classes S every wall, tram railing and balustrade of
 ## 1.2 m or lower with no drop, water, deck or railway behind it, and walls and balustrades break
 ## here as fences do; the styles of HARD_RAILS no longer keep an S line hard (the bake keeps the
 ## tram beds' and stairs' railings H where something is behind them, and the landmark sites' looks).
@@ -1674,6 +1674,8 @@ func build_barriers(st) -> void:
 	_stairs_for_walls()
 	var gate_segs: Array = []
 	for l in map.data.get("lines", []):
+		if str(l.get("ty", "")) == "removed":
+			continue  # fence check 2026-12-03: a line typed `removed` (class G, tools/object_types.py) stands nowhere, in every look
 		var site_wall: Array = _site_wall(l["p"]) if l["k"] == "wall" or l["k"] == "fence" else []
 		if not site_wall.is_empty() and str(site_wall[1]) == "":
 			continue

@@ -68,6 +68,7 @@ extends RefCounted
 ## the events. The plans are built once a session per track, use and corner (a few ms).
 
 const HZ := 60
+const Ghost := preload("res://scripts/chair_ghost.gd")
 const DT := 1.0 / 60.0
 const DATA := "res://data/chair_race.json"
 ## Resample step of the centre line (m).
@@ -331,6 +332,9 @@ var hazards_on := false
 var _it: Dictionary = {}
 var _tr_items: Dictionary = {}
 var _hz: Dictionary = {}
+## Pass 3: the track's `mistake_k` scales every brain's roll a bend (the tour's rev 2 has 10 bends where
+## rev 1 had 7: at 0.7 a brain's mistakes a lap stay rev 1's, so a row's `mistake` keeps its meaning).
+var mistake_k := 1.0
 ## Each chair's held item ("" none), seconds held, the lap (laps_done) its last tray was taken on, and its
 ## timers: no item hit (s), Out of Office (s), slowed (s, and the factor on `top` and kicks), on paper (s),
 ## a Reply All landing on it (s, -1 none).
@@ -379,6 +383,14 @@ var events: Array[Dictionary] = []
 ## Keep every event in `events` until the view drains it (false: the check's long runs).
 var keep_events := true
 var stats: Dictionary = {}
+## PR 3b, after hours (chair-race.md 13.12): with `opts.ghost` chair 0's pose is sampled every Ghost.EVERY
+## ticks from its lap's line (`_gh`), and its fastest lap's samples are kept packed (`ghost_best`, its time
+## `ghost_t`). Read by nothing in the sim: the race is the same to the bit with it on.
+var ghost_on := false
+var ghost_best := PackedByteArray()
+var ghost_t := INF
+var _gh := PackedVector3Array()
+var _gh_n := 0
 
 
 ## chair_race.json, read once.
@@ -837,7 +849,7 @@ func _init(seed_value: int, opts: Dictionary = {}) -> void:
 	count = int(tr["count"])
 	ds = float(tr["ds"])
 	length = float(tr["length"])
-	laps = int(tr["laps"])
+	laps = maxi(1, int(opts.get("laps", tr["laps"])))
 	pads = tr["pads"]
 	bends = tr["bends"]
 	bend_of = tr["bend_of"]
@@ -851,6 +863,10 @@ func _init(seed_value: int, opts: Dictionary = {}) -> void:
 			set(key, float(v))
 	if bool(opts.get("rematch", false)):
 		count_step = count_rematch
+	# PR 3b: a longer session (after hours' laps) gets the cap its laps need.
+	if opts.has("laps"):
+		race_cap = maxf(race_cap, laps * 40.0)
+	ghost_on = bool(opts.get("ghost", false))
 	_grip_k = 1.0 - exp(-grip * DT)
 	var bots: Array = table().get("bots", [])
 	n = clampi(int(opts.get("chairs", 6)), 1, 1 + bots.size())
@@ -975,6 +991,7 @@ func _setup_extras(opts: Dictionary) -> void:
 	_it = table().get("items", {})
 	_tr_items = t.get("trays", {})
 	_hz = t.get("hazards", {})
+	mistake_k = float(t.get("mistake_k", 1.0))
 	items_on = feel == "kick" and bool(opts.get("items", true)) and not _tr_items.is_empty() and not _it.is_empty()
 	hazards_on = feel == "kick" and bool(opts.get("hazards", true)) and not _hz.is_empty()
 	if items_on:
@@ -1088,8 +1105,19 @@ func tick() -> void:
 		_hazards_tick()
 	if items_on:
 		_items_tick()
+	if ghost_on:
+		_ghost_step()
 	if race_t >= end_at or race_t >= race_cap or finished_n >= n - (1 if parked else 0):
 		_end()
+
+
+## PR 3b: chair 0's pose every Ghost.EVERY ticks of its lap (the lap's line resets the count in `_progress`).
+func _ghost_step() -> void:
+	if finish_t[0] >= 0.0:
+		return
+	if _gh_n % Ghost.EVERY == 0 and _gh.size() <= Ghost.MAX:
+		_gh.append(Vector3(pos[0].x, pos[0].y, head[0]))
+	_gh_n += 1
 
 
 ## GO: grade a press made on the grid (critique item 8). Within good_window before GO counts as the
@@ -1341,7 +1369,7 @@ func _bot(i: int) -> Vector2:
 	var bn := bend_of[at] if not bends.is_empty() else -1
 	if bn != _bend_at[i]:
 		_bend_at[i] = bn
-		_err_bend[i] = 1.0 if phase == RACE and r.randf() < float(b.get("mistake", 0.0)) else 0.0
+		_err_bend[i] = 1.0 if phase == RACE and r.randf() < float(b.get("mistake", 0.0)) * mistake_k else 0.0
 	# The wall found: the mistake is paid (one contact), the hand takes the line again.
 	if _err_bend[i] > 0.0 and _touching[i]:
 		_err_bend[i] = 0.0
@@ -2006,6 +2034,12 @@ func _progress(i: int) -> void:
 	best_lap[i] = minf(best_lap[i], lt)
 	if i == 0:
 		lap_times.append(lt)
+		if ghost_on:
+			if lt < ghost_t and _gh.size() <= Ghost.MAX:
+				ghost_best = Ghost.encode(_gh)
+				ghost_t = lt
+			_gh.clear()
+			_gh_n = 0
 	_ev("lap", {"chair": i, "lap": k, "time": lt, "place": place_of(i)})
 	if k >= laps:
 		finish_t[i] = race_t
@@ -2097,7 +2131,7 @@ func result() -> Dictionary:
 			"track": track_id, "feel": feel, "seed": seed_used, "league": league, "tow_s": tow_s[0],
 			"lap_best": best_lap[0], "items_on": items_on, "hazards_on": hazards_on, "pickups": pickups,
 			"items_used": items_used.duplicate(), "item_hits": item_hits.duplicate(), "reply_hits": reply_hits.duplicate(),
-			"hz_hits": hz_hits.duplicate(), "cake_left": cake_left}
+			"hz_hits": hz_hits.duplicate(), "cake_left": cake_left, "laps_n": laps, "ghost": ghost_best, "ghost_t": ghost_t}
 
 
 ## A digest of the whole state (C1).

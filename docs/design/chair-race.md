@@ -1172,6 +1172,327 @@ and the canvas is drawn once per change.
 (critique-2 item 16's second half), after hours, the ghost, the medal laps, the skins, the eased losses
 (`chair_lost_<league>`).
 
+### 13.10 The look upgrade (2026-12-03, "upscale"; PHONE-CHECK 15zzchairsup)
+
+F found the race too blocky and sent a target picture (a 3/4 top-down office floor: big riders on
+swivel chairs with drift spray, a lift core with a WORK HARD DRIFT HARDER plate, cubicles with cheering
+workers, a glass meeting room, a coffee bar, tall windows on a skyline, a gold sign, chevrons, a coffee
+spill, a minimap and an item card). Astra's critique of the 2c frames measured why: a 467 x 216 canvas
+at 16 px a metre (5.4 screen px a canvas px), 20 x 24 riders, posters that out-detailed the riders and a
+roof grid for a skyline. The upgrade is **a view change only**: chair_sim.gd is untouched, so the
+balance tables and the DG digests are the same to the bit (check_chair_race.gd quick and `--full`).
+
+**Two canvases.** The world is drawn on its own canvas of **WH = 390 rows**, as wide as the screen's
+aspect (`world_w`: **844 x 390** on a 2532 x 1170 phone, exactly 3 screen px a canvas px; 520 x 390 on
+a 4:3 iPad); the HUD, the card, the words over the chairs and the touch zones keep the **216-row** HUD
+canvas (`canvas_w`, 467 x 216), transparent, over it. Text stays the size it was; the riders get 3.3x
+the pixels.
+
+**The projection** (`chair_art.gd` DEPTH, HEIGHT, `hz`; `chair_match.gd` `_px`; the sheets' ray caster):
+**20 px a metre across, 15 into the room** (depth 0.75, north up), heights rise up the screen at
+**16.5 px a metre** (true 3/4 at sin a = 0.75, drawn 1.25x taller). The race view sees about
+**42 x 35 m** of floor (was 29 x 13.5). `--chairs=gp:zoom:N` is 14 to 28 (default 20). The camera
+(`cam`, pure) is unchanged in metres; `view_m` and `shadows_m` give it the projected view, and SKY_M
+grew to 7.5 m so the north glass fits over the window straight. C13 still holds (look-ahead 1.3 s+ on
+100 % of the tour's ticks, no tick under a thumb).
+
+**The assets: scripted, not generated.** `tools/chair_art_sheets.py` (standard library only) draws every
+sprite with a heading, a pose, a pivot or a footprint with a tiny ray caster: models of ellipsoids,
+capsules and boxes, rendered in the race's own projection, each material in four tones of
+pixel_kit.gd's tokens (cooled shadows), one light from the upper left, inner lines where a nearer part
+crosses a farther one and a dark outline. 8 headings and 4 poses of one model stay the same person, and
+a token change is one re-run (about 8 s). The 2D pieces (the skyline, the city tile, the floors, the
+icons, the spill) are drawn in the same script. OpenAI Codex image generation was allowed but **not
+used**: a generated master cannot keep eight headings, four poses and six identities on one pivot, nor
+the room's light and palette with the scripted parts; the panorama is the one piece a model could have
+painted better, and a scripted Warsaw with the Palace framed once reads well enough at 1x (redo it from
+a generated master later if F wants more). The sheets (game/art/chair_race/, rects and pivots in
+data/chair_art.json):
+
+| Sheet | Size | What |
+| --- | --- | --- |
+| riders.png | 1792 x 408 | six riders x 8 headings x 4 poses (rest, reach, pull, tuck), **56 x 68** cells, pivot the wheel hub (28, 52): a big head with a face, shoulders outside the backrest, two shoes, the seat, the gas post, five castors; Bożena's bun and glasses, Aga's headset and long hair, Olek's spikes, Marek's suit and gold tie, Brajan's green hoodie collar |
+| fans.png | 320 x 144 | four coworkers x 2 facings x 5 poses (idle, cheer, clap, point, slump), 32 x 36, waist-up |
+| props.png | 512 x 176 | cubicle desks (2 facings x 4 variants: partition with cap, monitors, mug, pinned papers), meeting chairs (4 headings x 2), ficus, plant, cooler, printer, stool, sofa, round, bar and oval tables, espresso machine, fridge, cake 1-3, tipped mug, trays, wet sign, the person out of the lift, the coffee spill (wet and dull), the fallen ficus, notes, envelope, sheet, arrow, the four item icons at 32 x 32, chevrons |
+| fx.png | 128 x 24 | the chair's soft shadow (24 x 9), caster dust (4 puffs), boost streaks |
+| sky_day / dusk / night.png | 1600 x 160 | the horizon from floor 45: dithered sky, three skyline layers, the Palace of Culture once, framed in the north glass |
+| below_day / night.png | 256 x 256 | the city 180 m below in 3/4, tiled outside the glass |
+| carpet, lane, tiles, room.png | 64 or 32 | the navy weave, the track's lighter carpet, the bar's tiles, the rooms' oak |
+
+**The room** (`chair_art.gd`, the bake): the city below and the horizon; the plate's weave carpet; the
+track's lighter carpet with **two-tone tape on the wall line** (the drawn edge is the wall); the
+chequered line; the chevrons sitting in the carpet (amber fringe, gold body, cream tip), their tips
+pulsing at 2 Hz live; **tall glass** on the north faces (mullions every 1.5 m, a header, a sill, a sheen a
+bay in three), posts on the east and west faces, a low parapet on the near ones; **the gold GOLDMEN
+SNACKS sign** on its own wood panel in the north wall, the snack-bag mark, two warm spots (the name from
+chair_race.json `bank`, nothing of the real firm's); **the lift core** with an open machine room on its
+roof and, on its front, a recessed lift with brushed doors, the green **45**, the steel plate **PRACUJ
+CIĘŻKO / DRIFTUJ CIĘŻEJ** (WORK HARD / DRIFT HARDER, ui `plate_1`, `plate_2`), the two posters, a cooler
+and two ficuses; the lift bank; **the coffee bar** (dark tiled wall, a shelf of bright cups, KAWA 24/7,
+the silver machine on the counter, the fridge); **the glass meeting rooms** (oak floor, a whiteboard, the
+oval table and chairs seen through the front pane, a door with its handle, one diagonal sheen, the
+sign); cool window light along the north side, a night wash after 20:30. The tour's `dress` gains nine
+cubicles and two props (under the windows, in the infield, in the south corners) and loses the six
+desks the core now hides; 24 coworkers.
+
+**The movers** (`chair_match.gd`): every rider stamped from riders.png at its wheel hub, **drawn by its
+feet** (the one nearer the camera on top; the player was always drawn last); the pose from the stride
+(just kicked: pull; the leg back: tuck; seated; reaching for the next plant); a soft shadow 2 px right and
+down; **caster dust** from 14° of slip at 2.5 m/s, thickest at 30°, along the travel, on the outside;
+long gold **boost streaks** from both sides of the base. Shadows and effects for every chair go first,
+then the riders, so each sheet is one run of draws. The coworkers are stamped live at their seats
+(idle; cheer, clap or point with a hop as a chair passes; the kitchen's heads down after the cake), so
+nothing baked hides under them. The wet-floor hazard is drawn as **a coffee spill** (the puddle on its
+trigger, a tipped mug; dull and smeared once down): the same hazard, the same numbers.
+
+**The HUD** (216-row canvas): the place as a **big outlined numeral** with its suffix (`ord`: 1ST, 2ND
+.. or 1., 2.), **LAP n/3** under it, a small fixed clock; the **minimap** 72 x 54 in plan view (a pale
+ribbon, the core, the chequered line, five rival dots and your orange diamond); the **item card** (32 px
+art in a 46 x 44 card, its name over it) centred on the unchanged 56 pt item zone; your orange **TY /
+YOU** tab and short rival tags with their place (`3 OL`), the nearest rival's always (lifted over yours),
+another only where it covers none.
+
+**Critique fixes:** the result card's "what cost most" now weighs the office's hazards too
+(`cost_office`, BIURO ×n / THE OFFICE ×n); the HUD's box no longer covers the core's sign (the sign moved
+to the north wall, the badge has no box); the card sits below the ✕ (it covered the payslip's corner).
+
+**Checks:** check_chair_race.gd quick and `--full` with the DG digests and every B table as before (C11
+now checks both canvases, 467 and 844 wide; K the zoom flag's new top, 28; C13 the projected view);
+verify `chairrace`, `chairs-door`, `hud`, `architecture`, `devflags`, `fakes`.
+
+**Cost** (estimates; the phone bench is owed, PHONE-CHECK 15zzchairsup): pen operations a frame at most
+**142** on the tour and 131 on the oval (C11; 57 and 46 before; the budget is 300, Astra's target 150 in a
+crowded corner); the card 1,442 once. Draw calls: the world canvas about 10 to 15 (the floor, the props,
+the fans, the effects and the riders each a run of one texture), the HUD's words about 20 to 30 stamps
+(each its own small texture, as before). Textures: the bake **1520 x 861** (5.0 MiB), the sheets about
+4.6 MiB (riders 2.8, the hour's sky 1.0), the world canvas 1.3 MiB and the HUD's 0.4 MiB: about **11 MiB**
+in all (Astra's ceiling 24 MiB). The bake takes about 9 ms on the Linux software renderer (26 ms before).
+Fill: the world canvas is 329,160 px (3.3x the old canvas), drawn by a tile GPU at 3x; that and the
+p95 frame time are what only the phone can show.
+
+**Left from the critique:** a reference corner tuned with F; the tow's two-stage cue; Reply All's
+travelling envelope and sent / incoming / hit; the 44 vs 48 pt steering trial; the cake's pedestal;
+faces turned to the apex; the coffee spill moved onto its own encounter (needs the sim); the lap-three
+fog as a dithered mask (now three feathered rims); the meeting-room masters and the panorama from a
+generated master; a light pass over the riders' faces at 1x on the phone.
+
+**Pass 2 (2026-12-03, "upscale 2"; the side by side with F's target).** Pass 1 read better, but the
+riders were still a third of the target's size, tags and bubbles sat on each other and on the sign, and the
+room read thin. Again a view change only: chair_sim.gd untouched, every DG digest and B table the same.
+
+- **The zoom.** The race view is **30 px a metre** across (`ZOOM_DEFAULT`, was 20; `:zoom:` 20 to 40), so
+  it sees about **28 x 17 m** (C13: the tour's look-ahead 1.3 s+ on 97 % of ticks at both screens, the
+  oval's 91 %, printed only). The sheets are drawn at that zoom (`BASE_Z` 30), so a sprite is 1:1 on the
+  canvas, still 3 screen px a canvas px. The room's hand-placed px are pass 1's times `u()` (`OLD_Z` 20).
+- **The riders** are drawn 1.25x life on top (riders.png **106 x 134** cells, pivot (53, 101); about
+  1.9x pass 1 on screen, the target's size): a chibi head with brows, eyes with a catch-light, a nose and
+  a grin, the hair set back so the face shows from above, ears, a white shirt with collar and tie on
+  everyone (Bożena's cardigan and brooch, Marek's jacket and lapels, Brajan's hoodie over the shirt), the
+  sleeves and hands on the armrests, a taller back in the chair's colour, a seat rim and a wider
+  five-star base. Five headings are drawn (E, SE, S, N, NE) and W, SW, NW are those mirrored
+  (`Art.rider_flip`; pixel_kit.gd's `sprite` now mirrors in place), which keeps the sheet at 6.5 MiB.
+  **Your rider is never lost**: covered by a rival nearer the camera, it is drawn again over it at 45 %.
+- **The spray**: the caster dust is now **a white spray** of crescents and specks (fx.png, 24 x 16 a
+  puff), from 10° of slip at 2 m/s (was 14° and 2.5), thickest at 26°, flung out behind the base on the
+  outside and, when hard, a smaller fan on the inside; shadows and streaks are twice pass 1's.
+- **The clutter.** The HUD has a **top band** (34 of the 216 rows, dark at 55 %, a gold rule) holding the
+  place (numeral and suffix), the lap, the clock, the grid's lights and league and the minimap (52 x 30);
+  nothing of the HUD lies on the room any more. The sign moved low on the north wall (0.2 to 1.9 m, one
+  row), so on the window straight it sits under the band, readable. The camera keeps the chair `TOP_M`
+  10.2 m below the view's top (a rider stands 4.6 m of floor tall, the band takes 2.7 m; on a short
+  view at most 1.2 x the half-height), which also keeps the sign under the band on the window straight. **The sign never sits under the band**:
+  while it is in view across, `cam` aims at the nearer of "the panel just under the band" and "the panel
+  over the view's top" that the chair's margins allow (`Art.sign_box`, the same numbers the bake draws
+  it with); C13 prints the share of ticks with the panel under the band (the tour 19 % before, about 3 %
+  now, the moments no margin allows; the oval about 47 %, its camera all but fixed, the panel behind the
+  clock, never the numeral). Over the chairs: your small orange tab,
+  **each rival's place as a small badge** (2ND, 3RD .. in its colour), a rival's word over its badge, then
+  the crowd's one bubble; every box is placed against the ones already drawn (`_place`: as asked, one or
+  two rows up, else left out, your tab and the nearest rival's always), the band and the item card.
+- **The room.** The core's 20 x 16 m is no longer one slab: **an infield** ringed by a low partition, with
+  two rows of cubicles back to back and one facing us (their coworkers drawn live and cheering like the
+  rest, placed only where a head clears the core's roof), plants, a printer, and on its south side, flush
+  with the track, **the lift core** (12 x 5.5 m): a roof with the machine room, vents, a duct, two
+  condensers and a lit hatch; steel doors with a brushed finish in a steel frame; the **green 45** at
+  double size with its arrows; the **WORK / HARD / DRIFT / HARDER** plate in four rows (PRACUJ CIĘŻKO /
+  DRIFTUJ CIĘŻEJ); a poster each side, a cooler, two ficuses and two plants. **Cubicles** have side
+  walls (an L with the back one), keyboards, files, a plant, monitors with blue and green screens.
+  **Coworkers stand up to cheer**, arms over their heads, clear of the partitions (fans.png 64 x 100).
+  The coffee bar has two shelves (cups and jars, a plant), two machines and the KAWA 24/7 board; the
+  meeting rooms a whiteboard with a chart and notes, a plant, papers and a mug on the table; the lift bank
+  plants either side. **The skyline** (2400 x 240) has a Palace of Culture after the photos (the wings,
+  the main block's corner pinnacles, three stepped stages, the drum with the clock, the lantern and the
+  long needle spire) between Warsaw's glass: Varso's spike, the Spire's steps, Złota 44's sail, Rondo 1,
+  and more. The chevrons have a painted glow, the track's tape is wider, the ceiling's lamps throw light
+  pools on a 7.5 m grid, and each north bay throws daylight on the carpet.
+- **The coffee spill** is twice the size (72 x 40, a glossy puddle with splashes and a glint) with the
+  tipped mug: the same wet-floor hazard, the same numbers.
+
+**Cost of pass 2** (the phone bench is still owed, PHONE-CHECK 15zzchairsup): pen operations a frame at most
+**141** on the tour and 140 on the oval (C11; pass 1 143 and 131; budget 300); the card 1,441 once. Textures:
+the bake **2280 x 1238** (10.8 MiB, was 5.0), the sheets about **10.7 MiB** (riders 6.5, the hour's sky 2.2,
+fans 1.0, props 0.8), the canvases 1.6 MiB: about **23 MiB** in all (pass 1 about 11; Astra's ceiling 24).
+The bake takes about 14 ms on the Linux software renderer (9 before). If the phone wants memory back, the
+first cut is the bake's run-off (16 of its 76 m are the city below, which could be drawn live as one tiled
+rect).
+
+**Left after pass 2:** on the oval the sign sits behind the band's clock about half the race (its camera
+is all but fixed; a shorter panel west of the middle would clear it); the riders' legs are long for a chibi; the meeting
+rooms' chairs are dark blobs; the lap-three fog, Reply All's envelope and the tow's cue as before.
+
+### 13.11 Pass 3: desk chicane and corpo life (2026-12-04; PHONE-CHECK 15zzchairstrack)
+
+F's verdict on pass 2: the riders were big but the first pass's pixel look read better, the lap was one
+long loop with one kitchen hairpin, and the floor did not yet feel like a corporate office. Astra's track
+critique (office-chair-race/races-astra/astra-track-critique.md) measured the tour and proposed **Layout
+A, the desk chicane**. Pass 3 builds it, puts the office's life on the floor and goes back to pass 1's look.
+
+**The track (rev 2).** The first 31.5 m straight became a short run-in, a left-right-left chicane of three
+R6 arcs (+48°, -96°, +48°) between the cubicles and an 11.9 m run to the window straight; the kitchen's
+entry and exit bends opened from R3.5 to R4.25 and their straights from 3 m to 2.25 m; the cake sits on
+bend 7 (the +173° hairpin) as before. `rev` 2 starts the records again. Placements follow the critique:
+the desk-exit pad at s 80.52, the wet floor at 86.52, the tray row at 129.38, the glass pad and the second
+ficus at 132.38, Marek's window 128.38 to 138.38. The tour's `mistake_k` 0.7 keeps a brain's mistakes a
+lap at rev 1's (10 bends where there were 7); Aga keeps the rhythm (+0.12) in STAŻ and ETAT.
+
+| C2 / BT (check_chair_race `--full`) | rev 1 (pass 2) | rev 2 (pass 3) |
+| --- | --- | --- |
+| centre line | 137.8 m | 139.5 m |
+| straights | 75.0 m (54.4 %) | 54.2 m (38.8 %) |
+| bends (least radius, m) | 7: 10, 10, 3.5, 3.25 x3, 3.5 | 10: 10, 10, 6 x3, 4.25, 3.25 x3, 4.25 |
+| longest stretch with no bend | 32 m | 31 m |
+| the plans' own laps (bots, decent, ace caps) | 19.48, 17.73, 17.57 s | 20.13, 17.76, 17.38 s |
+| B1 alone: hold, clumsy, decent, ace | 22.52, 21.58, 20.56, 18.70 | 23.12, 22.21, 20.88, 18.73 |
+| B2 the ace without rhythm, centre, pads, start, kick-turn | +0.97, 1.44, 0.69, 0.45, 0.45 | +1.23, 1.92, 0.72, 0.60, 0.64 |
+| B6 decent passes Brajan within a lap | 87 of 100 | 88 of 100 |
+| B10 decent's median ETAT race | 64.6 s | 65.9 s (58 to 66) |
+| KQ lap 1 over lap 2: kitchen / desk chicane | +0.12 s / - | +0.10 s / +0.13 s |
+
+New checks: C2's **wall envelope** (both walls inside the plate by 0.3 m, out of the core and 0.1 m clear
+of all 65 dressed things' footprints: 0 samples out, the nearest 0.30 m) and the straight share; C10 the
+cake's hairpin (its apex's inner wall 0.75 m from the table); KQ the desk chicane on its own (lap 1 at
+most 1.0 s over lap 2 in 80 %; alone hold 3.27 s, clumsy 3.38 s with 3 walls, decent 2.82, ace 2.60).
+The DG digests are re-recorded on purpose for rev 2 (check_chair_race.gd lists rev 1's). The quick run's B9 now fails the hazards' cost 0.25 s over its cap
+(`B9_QUICK_SLACK`, as B4 and B8 have slack): the ace's paired cost is +0.08 s over the gate's 100 seeds
+but +0.52 s over the quick run's first 40.
+
+**The bands** (B4, 100 seeds a cell, items and hazards on; pass 2 in brackets):
+
+| League | Script | Win % | Podium % | Band | Median s |
+| --- | --- | --- | --- | --- | --- |
+| gentle | decent | 80 (85) | 99 (99) | win 60 to 85 | 64.2 |
+| gentle | clumsy | 29 (23) | 90 (81) | win 20 to 45, podium 55+ | 67.8 |
+| gentle | hold | 1 (0) | 22 (28) | podium 20 to 50 | 73.3 |
+| STAŻ | decent | 58 (62) | 97 (98) | win 45 to 65 | 64.5 |
+| STAŻ | clumsy | 8 (5) | 56 (63) | podium 40 to 65 (rev 2 before Aga's rhythm: 67) | 67.6 |
+| STAŻ | hold | 1 (1) | 7 (12) | podium 0 to 25 | 71.9 |
+| ETAT | decent | 31 (32) | 85 (89) | win 20 to 40, podium 55 to 90 | 65.9 |
+| ETAT | clumsy | 2 (2) | 25 (22) | podium 15 to 35 | 68.4 |
+| ETAT | hold | 0 (0) | 0 (1) | 5th-6th 70+ (92) | 70.7 |
+| ZARZĄD | decent | 1 (0) | 21 (21) | win 0 to 10, podium 20 to 40 | 64.7 |
+| ZARZĄD | ace | 49 (44) | 98 (97) | win 35 to 55 | 58.8 |
+| every league | ace | 96 to 100 | 100 | win 85+ (ZARZĄD above) | 57 to 59 |
+
+B5 the bots' spread 7.0 / 6.5 / 5.9 / 7.9 s (gentle, STAŻ, ETAT, ZARZĄD); B8 the lap-2 leader wins 98 %,
+pickups a race median 14, items on minus off +2 points, a Reply All costs 0.43 s; B9 the hazards cost
+the ace +0.08 s and clumsy +0.31 s a race, the least tell 1.50 s; RB no rubber band. All pass.
+
+**Corpo life** (the words in chair_race.json `ui` and dialogue.json, Polish with English; the props in the
+tour's `dress`, drawn by chair_art.gd):
+
+- **13 posters** (`poster_3` to `poster_15`: THIS MEETING COULD BE AN EMAIL, UNLIMITED LEAVE / LIMIT:
+  NEVER, WORK-LIFE BALANCE / LIFE: COMING SOON, CAPACITY: 110 %, LET'S CIRCLE BACK NEXT QUARTER ..), **5
+  stand signs** (Fruit Thursday, the yoghurt with footage, pizza instead of a raise, the cake collection
+  20 zł, BUSY: A MEETING ABOUT MEETINGS), the **employee of the month** frame and the **Q4 TARGET**
+  whiteboard (the zig-zag arrow, the last stroke red through the frame); on 8 roll-up stands, the board,
+  the meeting rooms' back walls and the lift core.
+- **Props**: 2 rugs, the pizza boxes, a stack of chairs, a row of plants, 3 yellow cable covers, a cart,
+  3 bins, the fruit bowl with one apple, Kasia's yoghurt, a desk's monitor glow (cooler pool, brighter at
+  night) and, by the desk's number, papers, a second mug or both. Six desks moved out of the chicane's
+  lane (the envelope check).
+- **The floor talks**: 6 corner names on lap 1 (STANDUP CORNER, HR CHICANE, QUARTER STRAIGHT, YOGHURT
+  PASS, ONBOARDING HAIRPIN, PRESENTATION GLASS; 1.4 s on the callout strip) and **9 PA lines**
+  (`chair_pa`, from 14 s, every 21 s when the strip is free). New lines: 19 cubicle shouts, 5 rival
+  taunts, 10 pass lines (two a rival), 9 result-card lines. C9 checks every word's width in the 5x7 font.
+- **The pack**: each chair's colour ring under its base, and riders whose cells overlap by more than half
+  are eased apart on screen (at most 16 % of a cell, the nearer one moving least; view only). The empty
+  item card stays drawn (INBOX: 0) as in F's target; a press there still kicks.
+
+**The look: back to pass 1.** 20 px a metre (`ZOOM_DEFAULT` 20, `:zoom:` 14 to 28), riders 56 x 68 cells
+on one sheet (1120 x 408, five headings drawn and three mirrored), fans 440 x 264, props 768 x 152; pass
+2's room (the lift core, the infield, the coffee bar, the skyline with the Palace, the cheering coworkers
+standing up) kept at the smaller scale; the grid a metre closer (`behind` 2 m). C13: look-ahead 1.3 s+
+on 100 % of ticks on both screens; the bank sign sits under the HUD band on 10.4 % of the tour's ticks on
+a phone and 14.0 % on an iPad (pass 2: 3.3 and 1.1; open question below).
+
+**Recorded races** (bot on chair 0, 2532 x 1170 at 30 fps, then 1266 wide; office-chair-race/pass3/):
+gentle seed 5 P1 62.38 s (best 20.05, 0 walls, 3 hazards); ETAT seed 12 P4 66.63 s, 0.25 s behind
+Brajan after a close lap 3 (2 items used, 2 hits taken); ZARZĄD seed 9 P4 66.17 s (1 wall, 4.6 s behind
+Marek). Nothing stuck; the pack threads the chicane three and four abreast with every badge readable.
+One fix from the frames: the result card's line rolled again when AGAIN armed and changed under the
+reader; it is now drawn once a result.
+
+**Cost** (the phone bench is still owed, PHONE-CHECK 15zzchairstrack): pen operations a frame at most
+**177** on the tour (pass 2 138; the posters, stands and rings) and 146 on the oval (budget 300); the card
+1,318 once. Textures: the bake 1520 x 837 (**4.9 MiB**), the sheets with the hour's sky and the city
+below about **3.9 MiB** (riders 1.7, sky 1.0), the canvases 1.6 MiB: about **10.4 MiB** in all (pass 2
+about 23, pass 1 about 11). The bake takes about 14 to 33 ms on the Linux software renderer.
+
+**Left after pass 3:** the sign under the band on 10 to 14 % of the tour's ticks (a lower panel or a
+sign west of the window straight's middle would clear it); the big LAST LAP and fog callouts can sit
+over a rival's bubble for a moment; the empty item card's dim box sits over the chicane's exit on the
+window straight (lighter or smaller when empty?); the phone bench of passes 1 to 3; the lap-three fog,
+Reply All's envelope and the tow's cue as before.
+
+### 13.12 What 3b built (2026-12-04, "after hours"; PHONE-CHECK 15zzchairs3b)
+
+The last piece of PR 3 (13.3, 13.9's 3b line; critique-2 items 17 and 19).
+
+**The invite.** The door's map mark `chairs:door` now waits for the invite. The office crew is met
+where they already are: tapczan.gd's pong against the `office` rival sets `[keep] tapczan_office_played`
+(a save with one pong win also counts). From then on chair_race.gd's idle tick counts down a wait from
+pacing.json (`chairs.invite_after`, 20 to 40 s) and, when `_hushed()` is false and the HUD's offer pacer
+lets it, sends one COTAM note through `hud.show_note` (from „OPEN SPACE, 45. PIĘTRO”, a line of
+dialogue.json's `chair_invite`, the Spire and the staff door off Łucka named), sets `[keep] chair_invited`
+and the QUESTS NEW mark (`[intro] qnew_job_chairs`) and puts the mark up. A save that already raced
+(`chair_races` > 0) keeps the mark with no note. Critique-2 item 19 asks for the note with the pacing wait
+and the hush gate, not a card in a run, and that is what is built (docs/questions/2026-12-04-chair-invite.md).
+
+**The QUESTS row.** quest_book.gd's jobs tab gets `job_chairs` with the new chair icon
+(game/art/quest_icons/chair.png, drawn by tools/chair_art_sheets.py `icon`): the highest league opened,
+races and wins, the best race and lap records, the after-hours medals by league and the chairs found.
+`quest_entries()` puts the door on the quest map (`chairs_door`, the ring, gold).
+
+**After hours** (`after_hours` in chair_race.json). From 21:00 to 6:00 the floor is empty: Zenek's
+night lines, the lobby's RACE becomes AFTER HOURS (no fund, no slot, no bots, no items, no hazards, no
+PA), five laps alone. chair_sim.gd records chair 0 at 10 Hz (`ghost` opt, after the end test, so the
+race digests are unchanged to the bit); the best lap's samples are packed by chair_ghost.gd (format 1:
+a byte, then five bytes a sample, u16 u, u16 v at 1/256 m, u8 nose; at most 450 samples or 45 s) and
+kept as base64 in `[keep] chair_ghost_<track>_r<rev>` next to `[best] chair_ah_lap_<track>_r<rev>`. A
+ghost of another rev is never read (its key is never asked); a retune starts a new ghost and the old one
+stays in the save untouched. The tour's laps measure 916 to 1,121 bytes (1,224 to 1,496 characters),
+the replay is within 0.05 m of the lap. chair_match.gd draws the ghost as a pale rider at `pose_at(t)`,
+says the gap on each lap (DUCH +0,42 S) and shows the next medal's time. Medals per league
+(`medals`, bronze, silver, gold in s: STAŻ 22.6 / 21.2 / 20.5, ETAT 21.0 / 20.3 / 19.6, ZARZĄD 20.0 / 19.2 /
+18.5; the scripts alone: hold 22.4, clumsy 21.25, decent 20.2, ace 18.25) pay once a save per medal step
+(`medal_pay`: 0 zł + 5, 15 zł + 5, 30 zł + 10 respect) through wallet.gd `pay` with kind `chair_gp`;
+`[keep] chair_medal_<league>` 0 to 3. Medals are not keyed by rev (a medal won stays won).
+
+**The chairs** (`skins`). Four chairs beside the office one, in game/art/chair_race/skins.png (a row
+each, the riders' eight directions, drawn by tools/chair_art_sheets.py `skins`; riders.png unchanged to
+the byte): the bar stool (any bronze), the mesh chair (first ETAT win), the gaming chair (any gold), the
+executive leather (first ZARZĄD win). The lobby's CHAIR button opens the picker (locked chairs dark with
+how to open them, WYBRANE on the chosen one), saved as `[keep] chair_skin`. A chair changes only the
+player's sprite and the kick's pitch, never the sim. The lobby loads the sheets with `load()` itself.
+
+**Checks.** check_chair_race.gd AH (ghost codec, cap, replay error, digests with and without the
+recorder), SK (unlocks, rows, sheet), K's after-hours visit and the invite; check_save.gd's 3b case (the
+new keys, an old save, another rev's ghost kept unread); check_quest_book.gd's chairs row; verify steps
+`chairs-night` and `chairs-invite`.
+
+**Left after 3b:** the phone bench of the after-hours view (one more rider drawn); whether after hours
+should take RACE's place at night or sit beside it; medal times from players' laps, not the scripts'.
+
 ## 14. Open questions of the first spec (2026-11-30; the current list is 13.5)
 
 1. **Where the car stops at the Spire** is not measured (section 2). Default: the ring 25 m north of

@@ -33,7 +33,7 @@ const SHADER := "res://shaders/panel.gdshader"
 ## The gate's pixel sizes (m): the closest zoom's finest, the default's two ends, the widest's.
 const PIXELS: Array[float] = [0.05, 0.10, 0.17, 0.26]
 ## The walls doc's W4 rows (section 10): 173 km of light fences and low hedges; W5's, the rest of the
-## light rows, and rail_tram since 2026-12-03 (its low lines break: object_types v6).
+## light rows, and rail_tram since 2026-12-03 (its low lines break: object_types v7).
 ## The gate (walls doc 10), not panel_rule.gd's own numbers: bars at least this many pixels apart
 ## and this many wide.
 const GATE_GAP := 2.5
