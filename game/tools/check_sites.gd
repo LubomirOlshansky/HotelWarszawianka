@@ -582,6 +582,19 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("bagienski: the neighbouring LoD2 run at %s would be dropped" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b12654"):
 		problems.append("bagienski: the old photo front is still registered")
+	var filtry_tower := Vector2(-1951.0, 1206.0)
+	if not marks.replaces(filtry_tower) or _host_at(marks, filtry_tower, {}).get("key") != "filtry":
+		problems.append("filtry: the tower is outside the precinct replacement")
+	var koszykowa_houses := [Vector2(-2068.85, 1120.88), Vector2(-2040.47, 1126.06),
+			Vector2(-2002.53, 1134.16), Vector2(-2023.98, 1142.25)]
+	var koszykowa_kept := 0
+	for at: Vector2 in koszykowa_houses:
+		if marks.replaces(at):
+			problems.append("filtry: the house north of Koszykowa at %s would be dropped" % at)
+		else:
+			koszykowa_kept += 1
+	print("check_sites: filtry zones: %d/%d Koszykowa neighbours keep their map buildings" %
+			[koszykowa_kept, koszykowa_houses.size()])
 	# Rows 59–61. Blanka and Petyskusa have runs centred in their courts.
 	# Jabłonowskich keeps its own model. The institute's main shell is OSM.
 	var model_runs := {
