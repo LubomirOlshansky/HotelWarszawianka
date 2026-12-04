@@ -1,0 +1,1 @@
+- Three Warsaw landmarks have detailed roofs and facades. Look for the brick and cream of Dom Księdza Boduena on Koszykowa, the paired bay windows of Kamienica Rostkowskiego on Aleje Jerozolimskie, and the lit stone corner of Kamienica Krongolda on Żelazna.

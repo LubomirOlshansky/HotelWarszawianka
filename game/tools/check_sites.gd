@@ -42,6 +42,9 @@ const BUDGET := {
 		"sienna_center": 3000, "feniks": 2250,
 		"klif": 2900,
 		"prosta_office": 3000,
+		"boduen": 2400,
+		"rostkowski": 3000,
+		"krongold": 2850,
 		"zegar": 1650,
 		"sanepid": 1550,
 		"kai": 1375,
@@ -372,6 +375,24 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for key: String in ["min_aktywow", "blk_1503421"]:
 		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == key):
 			problems.append("min_funduszy: the neighbouring site %s is missing" % key)
+	# Row 67: named shells and surveyed LoD2 run centres. Rostkowski has only the mapped shell.
+	var row67_runs := {Vector2(-2122.14, 1095.45): "boduen", Vector2(-2111.02, 1094.18): "boduen",
+			Vector2(-1810.06, 846.87): "rostkowski", Vector2(-1997.32, 554.68): "krongold",
+			Vector2(-1991.71, 560.71): "krongold"}
+	for at: Vector2 in row67_runs:
+		var key: String = row67_runs[at]
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != key:
+			problems.append("%s: does not replace its shell or run at %s" % [key, at])
+	# The school and slab at Boduen, the rear and west blocks at Rostkowski, and Krongold's adjoining runs.
+	var row67_neighbours := {Vector2(-2058.0, 1123.07): "boduen", Vector2(-2162.54, 1035.25): "boduen",
+			Vector2(-1839.96, 865.66): "rostkowski", Vector2(-1789.33, 908.41): "rostkowski",
+			Vector2(-1789.94, 849.54): "rostkowski", Vector2(-1968.72, 565.03): "krongold",
+			Vector2(-2020.53, 604.94): "krongold", Vector2(-1976.98, 583.17): "krongold"}
+	for at: Vector2 in row67_neighbours:
+		if marks.replaces(at):
+			problems.append("%s: the neighbouring run at %s would be dropped" % [row67_neighbours[at], at])
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_1899148", "pf_b12783"]):
+		problems.append("row 67: the replaced Krongold street block or Rostkowski photo front is still registered")
 	# Queue #49 (Wola): the three named runs go, their neighbours and street blocks as checked.
 	for at: Vector2 in [Vector2(-2301.0, -448.0), Vector2(-2446.0, -388.0), Vector2(-2847.0, -677.0)]:
 		if not marks.replaces(at):
@@ -811,6 +832,12 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_feniks(s)
 		"prosta_office":
 			marks._build_prosta_office(s)
+		"boduen":
+			marks._build_boduen(s)
+		"rostkowski":
+			marks._build_rostkowski(s)
+		"krongold":
+			marks._build_krongold(s)
 		"zegar":
 			marks._build_zegar(s)
 		"sanepid":

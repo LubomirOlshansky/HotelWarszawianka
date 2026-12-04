@@ -761,6 +761,15 @@ const INFO := {
 	"ibis_styles_city": ["Hotel Ibik przy Grzybowskiej",
 			"Hotel przy Grzybowskiej 43 z pasami niebieskiego szkła.",
 			"A hotel at Grzybowska 43 with bands of blue glass."],
+	"boduen": ["Dom Księdza Boduena",
+			"Dawny dom wychowawczy z ceglanymi narożnikami przy Koszykowej.",
+			"The former children’s home with brick corners on Koszykowa."],
+	"rostkowski": ["Kamienica Stanisława Rostkowskiego",
+			"Dwa wykusze i otwarty dziedziniec od Alej Jerozolimskich.",
+			"A tenement with twin oriels and an open court on Aleje Jerozolimskie."],
+	"krongold": ["Kamienica Wolfa Krongolda",
+			"Odnowiona kamienica z narożną attyką przy Złotej i Żelaznej.",
+			"A restored tenement with a corner attic at Złota and Żelazna."],
 	"mokotowska_square": ["Mokotowska Square",
 			"Jasny biurowiec dawnego Metalexportu przy Mokotowskiej.",
 			"The former Metalexport offices in pale stone on Mokotowska."],
@@ -1625,6 +1634,16 @@ func _find_sites() -> void:
 	_find_muzeum()
 	_find_mdm()
 	_find_skins()
+	var krongold := _landmark("Kamienica Wolfa Krongolda")
+	if krongold.size() >= 3:
+		_add_site("krongold", [krongold])
+	var boduen := _landmark("Dom Księdza Boduena")
+	if boduen.size() >= 3:
+		_add_site("boduen", [boduen, _square(Vector2(-2111.02, 1094.18), 0.6)])
+	var rostkowski := _landmark("Kamienica Stanisława Rostkowskiego")
+	if rostkowski.size() >= 3:
+		_add_site("rostkowski", [rostkowski])
+		sites[-1]["replaces_photo_front"] = "b12783"
 	_find_vizja_park()
 	_find_architektura_garden()
 	# The Institute next to St Anne's (F, 2026-11-26): a model instead of a street block.
@@ -2355,6 +2374,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_moxy_city(s)
 			"ibis_styles_city":
 				_build_ibis_styles_city(s)
+			"krongold":
+				_build_krongold(s)
+			"boduen":
+				_build_boduen(s)
+			"rostkowski":
+				_build_rostkowski(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":
