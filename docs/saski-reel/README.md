@@ -18,25 +18,27 @@ frame); the first one comes early. Year captions (1930 / 2026 / 2030) in the saf
 
 ## The camera (one move, identical in every era)
 
-Locked to the reel clock (promo_reel.gd), never to physics, so the three takes match frame for
-frame. Its focus follows the car's own line, averaged 0.7 s either side so it glides, leaned 25 %
-towards the palace's middle; yaw, tilt and view height are keyed:
+Locked to the reel clock (promo_reel.gd, `CAM`), never to physics, so the three takes match
+frame for frame. Its focus follows the car's own line, averaged 0.7 s either side so it glides,
+15 m ahead along the view, and pulled towards the palace's middle by the keyed `pull` share (so
+the palace stays in front of the car at the start); yaw, tilt and view height are keyed:
 
-| t (s) | yaw | pitch | size (m) | note |
-| --- | --- | --- | --- | --- |
-| 0.0 | 262 | -38 | 80 | over the garden's south-east corner, the car at Królewska's end |
-| 4.0 | 274 | -36 | 74 | the slide onto the square |
-| 7.0 | 290 | -34 | 74 | the square, the statue or the arches and the dig beside the car |
-| 10.0 | 302 | -31 | 84 | north along the palace front, Pałac Brühla ahead |
-| 12.0 | 308 | -27 | 104 | 2030: widens as the car lifts |
+| t (s) | yaw | pitch | size (m) | pull | note |
+| --- | --- | --- | --- | --- | --- |
+| 0.0 | 232 | -55 | 125 | 0.45 | high over Królewska's east end, the palace in front of the car |
+| 4.0 | 250 | -46 | 92 | 0.20 | the slide onto the square |
+| 7.0 | 275 | -36 | 76 | 0.05 | the square, the statue or the arches and the dig beside the car |
+| 10.0 | 296 | -32 | 86 | 0.05 | north past the palace front, Pałac Brühla ahead |
+| 12.0 | 305 | -26 | 120 | 0.00 | widens as the car lifts (2030) |
 
 ## The drift (one keyed line, identical in every era)
 
-The car is posed, not driven, by `--reel=saski` (promo_reel.gd): Królewska's real centreline east
-between the 1930 houses and Kronenberg's palace, a hard left slide (36-42°) through the gap at
-Królewska's end onto the square from 1.3 s, north-west across the paving past the Poniatowski
-statue (1930) or the arches and the dig's corner (2026), north in front of the palace. Tyre smoke
-while the slip is over 12° (lighter in 1930). In 2030 the car lifts from 10.5 s to 26 m by 12 s.
+The car is posed, not driven, by `--reel=saski` (promo_reel.gd, `LINE`/`RUN`/`SLIP`/`LIFT`):
+Królewska east between the 1930 houses and Kronenberg's palace, round the square's east road (never
+across the 2026 lawns), a long left slide (38-44°) from 1.0 s to 8 s, north-west across the
+paving past the Poniatowski statue (1930) or the arches and the dig's corner (2026), north in front
+of the palace. Tyre smoke while the slip is over 12° (lighter in 1930). In 2030 the car lifts from
+8.3 s, nose up, to 28 m by 10.5 s and 55 m by 12 s; the camera rises with it.
 
 ## Shooting
 
