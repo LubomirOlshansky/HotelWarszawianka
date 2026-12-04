@@ -729,6 +729,13 @@ func _c_lose() -> void:
 	_ok(_rv.main_race(), "Halina is the ladder's next rung: the race is the main line's")
 	_ok(_rv.main_target(false), "main_target(false) is true for the next rung")
 	_ok(not _rv.first_race, "an ordinary race is not the guided first one")
+	# The rivals level is read at the race's start (race-difficulty.md): a change mid-race waits.
+	var share_then := float(_rv._racer.stats["share"])
+	var catch_then := float(_rv._racer.stats.get("catch", -1.0))
+	_rv.settings = {"rivals": Ladder.EASIER}
+	_run_frames(30)
+	_ok(is_equal_approx(float(_rv._racer.stats["share"]), share_then) and is_equal_approx(float(_rv._racer.stats.get("catch", -1.0)), catch_then), "a mid-race change of the rivals level leaves the running race alone")
+	_rv.settings = null
 	_ok(_reach(5, 16000), "the slow ghost loses the race")
 	_card_is_result("PRZEGRANA", "Lose · 2nd", LOSE_RED, ["REMATCH", "OK"])
 	_eq(_hud.card, "PRZEGRANA · 2. MIEJSCE", "the lose card's title")

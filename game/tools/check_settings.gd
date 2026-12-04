@@ -148,6 +148,9 @@ func _initialize() -> void:
 		var m := Settings.new()
 		m.path = SCRATCH_OLD
 		m.load_file()
+		if m.rivals != 1:
+			print("check_settings: an old save with no rivals key loads as %d, not Normalnie" % m.rivals)
+			same = false
 		if not is_equal_approx(m.character, float(row[2])) or m.handling != int(row[3]):
 			print("check_settings: an old save %s loads as character %.2f handling %d" % [row, m.character, m.handling])
 			ok = false
