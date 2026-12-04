@@ -1,0 +1,1 @@
+- Pankiewicza’s courthouse, Kamienica Hoserów and Warsaw Corporate Centre now have their own roofs, street fronts and nighttime windows.

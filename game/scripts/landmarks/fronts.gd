@@ -308,6 +308,7 @@ const LM_BLOCKS := [
 	"238605131",  # Warszawa Wschodnia's suburban hall: the folded roof and service block
 	"25844884",  # Torwar II rink: the Torwar arena keeps blk_25844922
 	"28010955", "28010954", "44190667", "44190669",  # Aleje Jerozolimskie 57-63: the four houses, built whole
+	"1027411715", "32132422",  # Hoserów and Warsaw Corporate Centre, rebuilt whole
 	"1456269648", "1149651967",  # Prosta 28: the tower and its annex from the photos
 	"1186516012", "1186516013",  # Towarowa Towers (asbud): the quarter is rebuilt whole
 	"32129912",  # the blue glass tower on Plac Powstańców: its LoD2 mesh is open (see-through)

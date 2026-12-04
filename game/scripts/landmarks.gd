@@ -752,6 +752,15 @@ const INFO := {
 	"sanepid": ["Wojewódzka Stacja Sanitarno-Epidemiologiczna",
 			"Gmach przy Żelaznej z pasami okien i muralem na szczycie.",
 			"The Żelazna office has ribbon windows and a gable mural."],
+	"wsa": ["Wojewódzki Sąd Administracyjny",
+			"Gmach przy Pankiewicza ma łukowy dach i wewnętrzny świetlik.",
+			"The Pankiewicza courthouse has a barrel roof and a lightwell."],
+	"hoserow": ["Kamienica Hoserów",
+			"Za bramą kamienicy przy Alejach mieści się fotoplastikon.",
+			"The tenement's gateway leads to a historic stereoscope theatre."],
+	"wcc": ["Warsaw Corporate Centre",
+			"Szklany narożnik i trzy uskoki dachu przy Emilii Plater.",
+			"A glazed corner and three stepped floors on Emilii Plater."],
 	"kai": ["Katolicka Agencja Informacyjna",
 			"Dawne biuro agencji w kamiennym gmachu przy skwerze.",
 			"The agency’s former office in a stone building on the square."],
@@ -2123,6 +2132,13 @@ func _find_sites() -> void:
 		_add_site("grzybowska_park", [grzybowska_park])
 	_find_min_nauki()
 	_find_kiersnowska()
+	# Row 78 whole buildings. The other WSA outline is by Jasna.
+	var wsa := _landmark_near("Wojewódzki Sąd Administracyjny", Vector2(-1069, 613), 45.0)
+	if wsa.size() >= 3:
+		_add_site("wsa", [wsa])
+		sites[-1]["replaces_photo_front"] = "b12808"
+	_add_site("hoserow", [_landmark("Kamienica Hoserów")])
+	_add_site("wcc", [_landmark("Warsaw Corporate Centre")])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2472,6 +2488,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_boduen(s)
 			"rostkowski":
 				_build_rostkowski(s)
+			"wsa":
+				_build_wsa(s)
+			"hoserow":
+				_build_hoserow(s)
+			"wcc":
+				_build_wcc(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":

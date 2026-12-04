@@ -14241,3 +14241,346 @@ func _kiersnowska_rear(outer: PackedVector2Array, low_outer: PackedVector2Array)
 		var rhythm := [1, 1, 1, -0.75] if edge == 1 else [1, 1, 1, 1]
 		kit_panes(kit_rhythm(0.6, width - 0.6, rhythm),
 				[_g + 3.1, _g + 7.08, _g + 11.13, _g + 15.14], 1.17, 1.60, KIERSNOWSKA_GLASS, 0.075)
+# --- Pankiewicza 4 courthouse (docs/landmarks/specs/wsa.md) ---------------------------
+
+const WSA_WALL := Color("#d1cbc0")
+const WSA_ACCENT := Color("#69747b")
+const WSA_FRAME := Color("#353d41")
+const WSA_GLASS := Color("#566b79")
+const WSA_DECK := Color("#71777d")
+const WSA_ROOF := Color("#56565a")
+
+
+func _build_wsa(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var corner := Vector2(-1088.9, 605.6)
+	kit_front(corner, corner + Vector2(0.947, -0.321))
+	var street := _lpoly([[0.0, 0.0], [13.0, 0.0], [13.0, 27.55], [0.0, 27.55],
+		[0.0, 13.9], [-0.85, 12.0], [-0.85, 9.4], [0.0, 7.6]])
+	var rear := _lpoly([[13.0, 0.0], [32.65, 0.0], [32.65, 27.55], [13.0, 27.55],
+		[13.0, 20.0], [23.8, 20.0], [23.8, 7.5], [13.0, 7.5]])
+	var eave := _g + 22.2
+	_prism(street, _g - 1.0, eave, WSA_WALL, WSA_DECK)
+	_prism(rear, _g - 1.0, eave, WSA_WALL.darkened(0.07), WSA_DECK)
+	_lbox(28.18, 13.75, 4.4, 13.72, eave, _g + 23.3, WSA_WALL.darkened(0.1), M_STONE, WSA_DECK)
+	_cap(_lrect(Rect2(13.0, 7.5, 10.8, 12.5)), _g + 7.4, Color("#444f56"))
+	_lbox(18.4, 3.8, 2.5, 1.5, eave, _g + 23.9, WSA_WALL.darkened(0.2), M_STONE, WSA_DECK)
+	_lbox(18.3, 23.8, 2.5, 1.5, eave, _g + 24.5, WSA_WALL.darkened(0.15), M_STONE, WSA_DECK)
+	var spring := _g + 24.8
+	var attic := _rect(6.8, 13.775, 5.8, 13.55)
+	_prism(attic, eave, spring, WSA_ACCENT, WSA_ROOF)
+	_wsa_barrel(spring)
+	_collide(outline)
+	_wsa_facades(street, rear, attic)
+
+
+## The street attic's barrel runs parallel to Pankiewicza, with a closed end on each party wall.
+func _wsa_barrel(spring: float) -> void:
+	const WIDTH := 11.6
+	const RISE := 3.2
+	var section := PackedVector2Array()
+	for i in range(9):
+		var u := 1.0 + WIDTH * float(i) / 8.0
+		var x := 2.0 * float(i) / 8.0 - 1.0
+		section.append(Vector2(u, spring + RISE * (1.0 - x * x)))
+	var along := Vector3(_b.x, 0.0, _b.y)
+	var top := spring + RISE - _g
+	var middle := _w(1.0 + WIDTH / 2.0, 0.225)
+	var near_center := Vector3(middle.x, spring, middle.y)
+	var far_center := near_center + along * 27.1
+	for i in range(section.size() - 1):
+		var p := _w(section[i].x, 0.225)
+		var q := _w(section[i + 1].x, 0.225)
+		var a := Vector3(p.x, section[i].y, p.y)
+		var b := Vector3(q.x, section[i + 1].y, q.y)
+		var da := a + along * 27.1
+		var db := b + along * 27.1
+		_quad(a, b, db, da, along.cross(b - a).normalized(), WSA_ROOF)
+		_tri(near_center, a, b, -along, WSA_ROOF, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, top)
+		_tri(far_center, da, db, along, WSA_ROOF, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, top)
+
+
+## The narrow twin bays follow the actual five planes of the Pankiewicza facade.
+func _wsa_facades(street: PackedVector2Array, rear: PackedVector2Array, attic: PackedVector2Array) -> void:
+	var segments := [street[0], street[7], street[6], street[5], street[4], street[3]]
+	var rhythms := [[1, 1, -0.48, 1, 1, -0.48, 1, 1], [1], [1], [1],
+		[1, 1, -0.95, 1, 1, -0.95, 1, 1]]
+	var rows := [_g + 5.1, _g + 8.6, _g + 12.13, _g + 15.66, _g + 19.18]
+	for i in rhythms.size():
+		var width := kit_front(segments[i], segments[i + 1])
+		kit_night("public_dark", 22.2)
+		kit_flat(0.0)
+		var bays := kit_rhythm(0.28, width - 0.28, rhythms[i])
+		kit_casements(bays, rows, 1.65, 0.36, WSA_FRAME, WSA_GLASS, Bars.MULLION)
+		if i in [0, 2, 4]:
+			kit_shade(0.14, width - 0.14, _g + 22.13, 0.18, WSA_WALL)
+		if i == 0:
+			var door := width * 0.55
+			kit_lobby(door - 1.12, door + 1.12, 2.87, Color("#8b775c"))
+			kit_lesenes(door - 1.48, door + 1.48, _g + 0.03, _g + 2.49, 2, WSA_ACCENT, 0.25)
+			kit_canopy(door, _g + 3.02, 1.62, 0.34, WSA_ACCENT, WSA_WALL)
+			# Only the stone panel above this doorway takes the cream wash.
+			kit_flood(FLOOD_CREAM)
+			_kquad(door - 1.6, door + 1.6, _g + 3.21, _g + 4.58, 0.031, WSA_WALL)
+			_flood = false
+		elif i == 4:
+			kit_panes(bays, [_g + 1.38], 0.82, 1.35, WSA_GLASS.darkened(0.24), 0.055, false)
+	var ribbon := kit_front(attic[0], attic[3])
+	kit_night("public_dark", 24.8)
+	kit_ribbon(0.35, ribbon - 0.35, _g + 22.55, 1.85, (ribbon - 0.7) / 12.0, WSA_FRAME, WSA_GLASS)
+	var court := [rear[7], rear[6], rear[5], rear[4]]
+	for i in court.size():
+		var from: Vector2 = court[i]
+		var to: Vector2 = court[(i + 1) % court.size()]
+		var width := kit_front(from, to)
+		kit_night("public_dark", 22.2)
+		kit_panes(_spread(0.55, width - 0.55, 4 if i % 2 == 0 else 5),
+				[_g + 9.55, _g + 13.05, _g + 16.55], 1.15, 1.52, WSA_GLASS)
+
+
+# --- Kamienica Hoserów (docs/landmarks/specs/hoserow.md) ------------------------------
+
+const HOSER_WALL := Color("#c9b49e")
+const HOSER_ACCENT := Color("#67554b")
+const HOSER_FRAME := Color("#eee5d2")
+const HOSER_GLASS := Color("#50565b")
+const HOSER_COURT := Color("#b48b76")
+const HOSER_ZINC := Color("#818c98")
+const HOSER_RED := Color("#784c45")
+
+
+func _build_hoserow(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var corner := Vector2(-1068.7, 565.3)
+	kit_front(corner, corner + Vector2(0.947, -0.321))
+	var eave := _g + 20.8
+	var front := _lrect(Rect2(0.0, -0.2, 30.0, 16.25))
+	for i in front.size():
+		var a := front[i]
+		var b := front[(i + 1) % front.size()]
+		_wall(a, b, _g - 1.0, eave, _out(front, a, b), HOSER_COURT if i == 2 else HOSER_WALL)
+	var west := _lpoly([[0.16, 16.05], [5.64, 16.05], [3.93, 17.4], [4.3, 18.3],
+		[6.55, 20.05], [6.15, 29.45], [0.32, 29.5]])
+	var east := _lpoly([[23.0, 16.05], [30.18, 16.05], [30.43, 28.9], [22.9, 28.99]])
+	for wing: Array in [[west, 20.0, _a], [east, 20.4, -_a]]:
+		var ring: PackedVector2Array = wing[0]
+		var top: float = _g + wing[1]
+		var courtward: Vector2 = wing[2]
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			var out := _out(ring, a, b)
+			var wall := HOSER_COURT if out.dot(courtward) > 0.25 else HOSER_WALL
+			_wall(a, b, _g - 1.0, top, out, wall)
+		_cap(ring, top, HOSER_ZINC)
+	_hip(3.25, 23.25, 2.9, 6.2, _g + 20.0, 3.9, HOSER_ZINC.darkened(0.08))
+	_hip(26.6, 22.5, 3.63, 6.4, _g + 20.4, 3.9, HOSER_ZINC)
+	_hoserow_main_roof(eave)
+	for vent: Vector3 in [Vector3(3.4, 6.15, 4.9), Vector3(8.7, 9.5, 4.03),
+			Vector3(20.1, 9.1, 4.28), Vector3(26.8, 6.15, 4.9),
+			Vector3(3.25, 22.8, 2.82), Vector3(26.6, 20.8, 3.26), Vector3(26.6, 25.1, 3.25)]:
+		kit_chimney(vent.x, vent.y, eave + vent.z, 1.15, HOSER_WALL, 0.8)
+	# Cross-gable above the central street axis, with its ridge running in towards the main roof.
+	var gable := _w(14.9, -0.2)
+	kit_front(gable, gable + _b)
+	_gable(0.0, 6.35, 0.0, 3.05, eave + 0.03, 7.12, HOSER_WALL, HOSER_RED.darkened(0.06), false)
+	_collide(outline)
+	_hoserow_facades(front, west, east)
+
+
+## The street slope and the wider court slope meet at a raised central ridge.
+func _hoserow_main_roof(eave: float) -> void:
+	var u_marks := PackedFloat32Array([0.0, 6.2, 8.1, 22.0, 23.7, 30.0])
+	var ridge := PackedFloat32Array([5.1, 5.1, 6.4, 6.4, 5.1, 5.1])
+	for i in range(u_marks.size() - 1):
+		var a := _w(u_marks[i], -0.2)
+		var b := _w(u_marks[i + 1], -0.2)
+		var c := _w(u_marks[i + 1], 6.15)
+		var d := _w(u_marks[i], 6.15)
+		var e := _w(u_marks[i], 16.05)
+		var f := _w(u_marks[i + 1], 16.05)
+		var apex_a := Vector3(d.x, eave + ridge[i], d.y)
+		var apex_b := Vector3(c.x, eave + ridge[i + 1], c.y)
+		var street_a := Vector3(a.x, eave, a.y)
+		var street_b := Vector3(b.x, eave, b.y)
+		var court_a := Vector3(e.x, eave, e.y)
+		var court_b := Vector3(f.x, eave, f.y)
+		var tile := HOSER_RED.lightened(0.13) if i == 2 else HOSER_RED
+		# A change in ridge height twists the slope, so each triangle takes its own normal.
+		for slope: Array in [[street_a, apex_a, apex_b, street_b, tile],
+				[court_b, apex_b, apex_a, court_a, HOSER_ZINC]]:
+			var p: Vector3 = slope[0]
+			var q: Vector3 = slope[1]
+			var r: Vector3 = slope[2]
+			var s: Vector3 = slope[3]
+			var col: Color = slope[4]
+			_tri(p, q, r, (q - p).cross(r - p).normalized(), col, Vector2(-1, -1),
+				Vector2(-1, -1), Vector2(-1, -1), -1.0)
+			_tri(p, r, s, (r - p).cross(s - p).normalized(), col, Vector2(-1, -1),
+				Vector2(-1, -1), Vector2(-1, -1), -1.0)
+		if i == 0 or i == u_marks.size() - 2:
+			var normal := Vector3(_a.x, 0.0, _a.y)
+			if i == 0:
+				_tri(street_a, court_a, apex_a, -normal, HOSER_WALL, Vector2.ZERO,
+					Vector2.ZERO, Vector2.ZERO, apex_a.y - _g)
+			else:
+				_tri(street_b, court_b, apex_b, normal, HOSER_WALL, Vector2.ZERO,
+					Vector2.ZERO, Vector2.ZERO, apex_b.y - _g)
+
+
+## Dress the street front and the three salmon court faces while keeping the party walls blind.
+func _hoserow_facades(front: PackedVector2Array, west: PackedVector2Array, east: PackedVector2Array) -> void:
+	var width := kit_front(front[1], front[0])
+	kit_night("flats_warm", 20.8)
+	kit_flat(6.0)
+	var trim := HOSER_WALL.lightened(0.40)
+	var bays := kit_rhythm(0.52, width - 0.52, [0.9, 0.92, 1.35, 1.2, 1.35, 0.92, 0.9])
+	var rows := [_g + 5.17, _g + 9.03, _g + 12.74, _g + 16.47]
+	for r in rows.size():
+		for c in bays.size():
+			var wide := c in [2, 4]
+			var hw := 1.06 if wide else (0.76 if c == 3 else 0.58)
+			var h := 2.48 if r == 0 else 2.19
+			var head := [Head.HOOD, Head.GABLE, Head.LINTEL, Head.NONE][r] as Head
+			if (wide and r < 3) or (c == 3 and r in [0, 1]):
+				kit_french_balcony(bays[c], rows[r] - 0.08, h + 0.15, hw, HOSER_FRAME,
+						HOSER_ACCENT, HOSER_GLASS, trim)
+				if wide and r == 0:
+					kit_shade(bays[c] - hw - 0.24, bays[c] + hw + 0.24, rows[r] - 0.45,
+							0.18, HOSER_WALL)
+			else:
+				kit_tenement_window(bays[c], rows[r], h, hw, HOSER_FRAME, trim,
+						head, HOSER_GLASS, Bars.TEE)
+	# The tall stone strips and the string course anchor the wider balcony stacks.
+	for axis: int in [2, 4]:
+		var u := bays[axis]
+		kit_lesenes(u - 1.76, u + 1.76, _g + 5.62, _g + 15.8, 2, trim, 0.23)
+	kit_ledge(0.17, width - 0.17, _g + 4.26, 0.12, trim, 0.16)
+	kit_shade(0.15, width - 0.15, _g + 20.56, 0.25, HOSER_WALL)
+	var shops := kit_rhythm(0.6, width - 0.6, [1.12, 1, -1.5, 1.0, 1.12])
+	for u: float in shops:
+		kit_shopfront(u, _g + 0.16, _g + 3.43, 1.88, HOSER_ACCENT, HOSER_GLASS, HOSER_ACCENT)
+	var gate := bays[3]
+	kit_gateway(gate, _g + 0.1, 2.66, 1.42, trim)
+	kit_lobby(gate - 0.91, gate + 0.91, 2.49, Color("#978467"))
+	kit_face(0.13)
+	kit_lesenes(gate - 0.74, gate + 0.74, _g + 0.12, _g + 2.52, 3, HOSER_ACCENT, 0.08)
+	kit_face(0.0)
+	kit_tenement_window(gate, _g + 21.25, 1.51, 0.57, HOSER_FRAME, trim, Head.ARCH, HOSER_GLASS)
+	var court := [[front[3], front[2], 6], [west[5], west[4], 3],
+		[west[4], west[3], 1], [east[0], east[3], 6]]
+	for run: Array in court:
+		var side := kit_front(run[0], run[1])
+		kit_night("flats_warm", 20.4)
+		kit_flat(6.0)
+		kit_panes(_spread(0.42, side - 0.42, run[2]),
+				[_g + 4.65, _g + 8.52, _g + 12.22, _g + 15.95], 1.05, 1.78, HOSER_GLASS)
+	kit_front(east[0], east[3])
+	kit_night("flats_warm", 20.4)
+	kit_panes([3.1, 9.2], [_g + 1.15], 1.02, 1.37, HOSER_GLASS)
+	for y: float in [_g + 3.4, _g + 6.9, _g + 10.65, _g + 14.4, _g + 18.2]:
+		kit_edge_line(Vector2(0.37, y), Vector2(0.37, y + 0.66), Color("#ba8f54"), 0.12)
+
+
+# --- Warsaw Corporate Centre (docs/landmarks/specs/wcc.md) ---------------------------
+
+const WCC_STONE := Color("#c3ac8e")
+const WCC_GLASS := Color("#3f4d5a")
+const WCC_FRAME := Color("#a0aeb2")
+const WCC_PANE := Color("#4d626e")
+const WCC_ROOF := Color("#646a70")
+
+
+func _build_wcc(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var corner := Vector2(-1235.9, 685.3)
+	kit_front(corner, corner + Vector2(0.947, -0.321))
+	var body := _lpoly([[0.0, 0.0], [31.8, 0.0], [31.65, 31.35], [5.7, 31.4],
+		[1.55, 31.22], [0.48, 30.18], [0.38, 25.65]])
+	var base := _g + 7.4
+	var crown := _g + 25.9
+	_prism(body, _g - 1.0, base, WCC_GLASS.darkened(0.11), Color.TRANSPARENT)
+	for i in body.size():
+		var a := body[i]
+		var b := body[(i + 1) % body.size()]
+		_wall(a, b, base, crown, _out(body, a, b), WCC_GLASS if i in [3, 4, 5] else WCC_STONE)
+	_cap(body, crown, WCC_ROOF)
+	var tiers := [
+		Rect2(0.6, 0.3, 30.75, 30.15),
+		Rect2(1.45, 0.5, 29.0, 28.95),
+		Rect2(2.75, 0.85, 26.7, 26.65),
+	]
+	var tier_rings: Array[PackedVector2Array] = []
+	for i in tiers.size():
+		var bottom := crown + 3.7 * i
+		var ring := _lrect(tiers[i])
+		tier_rings.append(ring)
+		_prism(ring, bottom, bottom + 3.7, WCC_GLASS, WCC_ROOF)
+	var top := _g + 37.0
+	_lbox(15.4, 1.8, 5.2, 1.8, _g + 21.8, top, Color("#b9b5ab"), M_STONE, WCC_ROOF)
+	_lbox(15.5, 4.2, 4.1, 3.75, top, _g + 40.8, Color("#b9b5ab"), M_STONE, WCC_ROOF)
+	_lbox(15.6, 10.2, 4.0, 2.25, top, _g + 39.65, WCC_GLASS, M_STONE, Color("#8c9395"))
+	_lbox(15.6, 17.1, 4.8, 3.85, top, _g + 38.1, WCC_ROOF, M_STONE, Color("#737a81"))
+	_collide(outline)
+
+	_wcc_facades(body, tier_rings)
+
+
+## The paired office lights repeat as narrow, wide, narrow in each group of the two street faces.
+func _wcc_facades(body: PackedVector2Array, tiers: Array[PackedVector2Array]) -> void:
+	var rhythms := [[1, 1.43, 1, 1, 1.43, 1, 1, 1.43, 1], [1, 1.35, 1, 1, 1.35, 1, 1, 1.35, 1]]
+	var faces := [[body[3], body[2]], [body[0], body[6]]]
+	var rows := [_g + 8.30, _g + 12.01, _g + 15.72, _g + 19.42, _g + 23.12]
+	for i in faces.size():
+		var width := kit_front(faces[i][0], faces[i][1])
+		kit_night("office_rows", 37.0)
+		kit_flat(0.0)
+		var bays := kit_rhythm(0.44, width - 0.44, rhythms[i])
+		for c in bays.size():
+			var wide := c in [1, 4, 7]
+			kit_casements([bays[c]], rows, 1.62, 0.70 if wide else 0.47, WCC_FRAME,
+					WCC_PANE, Bars.MULLION if wide else Bars.NONE)
+			kit_casement(bays[c], _g + 4.23, 1.74, 0.77 if wide else 0.52, WCC_FRAME,
+					WCC_PANE, Bars.MULLION if wide else Bars.NONE, false)
+		kit_shade(0.17, width - 0.17, _g + 7.37, 0.19, WCC_GLASS)
+		var shops := kit_rhythm(0.43, width - 0.43, [1.05, 1, 1.12, 1, 1.05])
+		for u: float in shops:
+			kit_shopfront(u, _g + 0.14, _g + 3.25, 1.86, WCC_FRAME, WCC_PANE, WCC_GLASS)
+	for i in [3, 4, 5]:
+		var width := kit_front_out(body[i], body[i + 1], _out(body, body[i], body[i + 1]))
+		kit_night("office_rows", 37.0)
+		kit_curtain(0.08, width - 0.08, _g + 3.72, _g + 25.75, 1.05, 3.7,
+				WCC_PANE, WCC_GLASS, WCC_FRAME)
+		kit_lobby(0.12, width - 0.12, 3.23, Color("#a79984"))
+		if i != 4:
+			kit_face(0.12)
+			kit_lesenes(0.15, width - 0.15, _g + 0.1, _g + 3.23, 3, WCC_GLASS, 0.09)
+			kit_face(0.0)
+	for level in tiers.size():
+		var ring := tiers[level]
+		var floor := _g + 25.9 + 3.7 * level
+		for edge in ring.size():
+			var width := kit_front_out(ring[edge], ring[(edge + 1) % ring.size()],
+					_out(ring, ring[edge], ring[(edge + 1) % ring.size()]))
+			kit_night("office_rows", 37.0)
+			var sections := [Vector2(0.22, width - 0.22)]
+			if edge == 0:
+				# The north service core meets the lower crown tiers.
+				sections = [Vector2(0.22, 10.1 - [0.6, 1.45, 2.75][level]),
+						Vector2(20.7 - [0.6, 1.45, 2.75][level], width - 0.22)]
+			for section: Vector2 in sections:
+				kit_curtain(section.x, section.y, floor + 0.25, floor + 3.59, 1.75 if edge in [2, 3] else 2.65, 3.7,
+						WCC_PANE, WCC_GLASS, WCC_FRAME)
+				kit_shade(section.x, section.y, floor + 0.24, 0.09, WCC_GLASS)
+	for edge in [0, 1]:
+		var width := kit_front_out(body[edge], body[edge + 1], _out(body, body[edge], body[edge + 1]))
+		kit_night("office_rows", 37.0)
+		var bays := kit_rhythm(0.6, width - 0.6, [1, 1, 1, -2.6, 1, 1, 1] if edge == 0
+				else [1, 1, 1, 1, 1, 1])
+		kit_panes(bays, [_g + 8.3, _g + 12.01, _g + 15.72, _g + 19.42], 0.98, 1.55, WCC_PANE)

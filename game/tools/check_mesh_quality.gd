@@ -37,6 +37,7 @@ const BUDGET := {
 	"palac_bruhla": 6000,  # 2026-12-03 reel era only: Pałac Brühla (measured 3510)
 	"krolewska_1930": 3000,  # 2026-12-03 reel era only: pre-war Królewska houses and Kronenberg (measured 2728)
 	"plac_north_1930": 3000,  # 2026-12-03 reel era only: pre-war north edge (measured 2010)
+	"wsa": 1550, "hoserow": 1450, "wcc": 2100,  # Row 78 facade plans.
 	"nik": 5000,
 	"scena_relax": 600,
 	"smolna38": 2700,

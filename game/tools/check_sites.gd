@@ -55,6 +55,7 @@ const BUDGET := {
 		"boduen": 2400,
 		"rostkowski": 3000,
 		"krongold": 2850,
+		"wsa": 1550, "hoserow": 1450, "wcc": 2100,
 		"rez_symfonia": 2900,
 		"symfonia": 1300,
 		"stacja_dializ": 1450,
@@ -400,6 +401,26 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for key: String in ["min_aktywow", "blk_1503421"]:
 		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == key):
 			problems.append("min_funduszy: the neighbouring site %s is missing" % key)
+	# Row 78: each LoD2 run and OSM centre belongs to its own model.
+	var row78_centres := {
+		Vector2(-1068.65, 613.65): "wsa", Vector2(-1068.36, 610.33): "wsa",
+		Vector2(-1049.25, 574.65): "hoserow", Vector2(-1050.49, 575.32): "hoserow",
+		Vector2(-1215.30, 695.55): "wcc", Vector2(-1212.22, 696.13): "wcc",
+	}
+	for at: Vector2 in row78_centres:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != row78_centres[at]:
+			problems.append("%s: its LoD2 run or OSM shell at %s would stay" % [row78_centres[at], at])
+	# Keep the tenement behind Hoserów, the Pankiewicza south range and WCC's lower neighbours.
+	for at: Vector2 in [Vector2(-1040.2, 600.25), Vector2(-1058.9, 641.7),
+			Vector2(-1180.4, 693.7), Vector2(-1200.05, 680.25), Vector2(-1220.65, 667.1)]:
+		if marks.replaces(at):
+			problems.append("Row 78: the neighbouring LoD2 run at %s would be dropped" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool:
+			return s["key"] in ["pf_b12808", "blk_1027411715", "blk_32132422"]):
+		problems.append("Row 78: a superseded frontage or street block is still registered")
+	for neighbour: String in ["blk_28513067", "blk_1630491"]:
+		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == neighbour):
+			problems.append("Row 78: the neighbouring street block %s is missing" % neighbour)
 	# Queue #49 (Wola): the three named runs go, their neighbours and street blocks as checked.
 	for at: Vector2 in [Vector2(-2301.0, -448.0), Vector2(-2446.0, -388.0), Vector2(-2847.0, -677.0)]:
 		if not marks.replaces(at):
@@ -1122,6 +1143,12 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_zegar(s)
 		"sanepid":
 			marks._build_sanepid(s)
+		"wsa":
+			marks._build_wsa(s)
+		"hoserow":
+			marks._build_hoserow(s)
+		"wcc":
+			marks._build_wcc(s)
 		"kai":
 			marks._build_kai(s)
 		"pod_strzelcem":
