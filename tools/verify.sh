@@ -1176,6 +1176,17 @@ for s in $want; do
 					fi ;;
 				*) row FAIL "architecture" $secs "$(grep -E '^check_architecture( selftest)?:' $logs/architecture.log | head -1) · $counts ($logs/architecture.log)" ;;
 			esac ;;
+		# The model tracker (F, 2026-12-03): every landmark site (listed live by export_sites.gd), queue
+		# row, next-100 row and spec has a row in tools/model_tracker.py's table (map data only, ~10 s).
+		tracker)
+			t0=$EPOCHREALTIME
+			GODOT=$GODOT python3 -I $ROOT/tools/model_tracker.py --check > $logs/tracker.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "tracker" $secs "$(grep -m1 '^tracker:' $logs/tracker.log)" ;;
+				*) row FAIL "tracker" $secs "$(grep -m1 -A1 '^tracker:' $logs/tracker.log | tr '\n' ' ') ($logs/tracker.log)" ;;
+			esac ;;
 		# Per-PR rows for the phone check and the questions (2026-12-03): docs/phone-check/ and docs/questions/
 		# are well formed, phone-check ids unique (also against docs/PHONE-CHECK.md), the fold works (no map; CI too).
 		prlists)

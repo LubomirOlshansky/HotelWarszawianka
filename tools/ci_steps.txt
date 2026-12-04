@@ -272,6 +272,7 @@ teleport             runs
 tenementtrim         quick
 tiers                quick
 tour-run             local     slow
+tracker              quick
 trafficbodies        quick
 trafficsounds        quick
 trains               quick
