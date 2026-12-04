@@ -341,6 +341,7 @@ const LM_BLOCKS := [
 	"235884187", "235884189",  # Eastern Wall: the white tower is built whole (`tower_white`)
 	"84866914",  # Pałac Blanka is built whole in old_town.gd.
 	"45169196", "127717716", "156960831", "27469112",  # the returns and north approach rebuilt by MDM
+	"263930393",  # NSA's Boduena 3/5 wing and podium are built whole.
 	"1312753929", "449271424",  # Moxy Warsaw City and ibis Styles Warszawa City in wola.gd
 	"24881939",  # Pałac Tyszkiewiczów-Potockich in old_town.gd
 	"1899148",  # Kamienica Wolfa Krongolda in wola.gd

@@ -305,6 +305,12 @@ const INFO := {
 	"gpxz": ["Generation Park X i Z",
 			"Dwa biurowce przy rondzie Daszyńskiego po bokach wieży Y.",
 			"Two office blocks by Rondo Daszyńskiego framing tower Y."],
+	"tvp_powstancow": ["Studio przy placu Powstańców",
+			"Dawny bank z zaokrąglonym narożnikiem, później studio telewizyjne.",
+			"A former bank with a rounded corner, later a television studio."],
+	"nsa": ["Naczelny Sąd Administracyjny",
+			"Dwa gmachy sądu po obu stronach ulicy Boduena.",
+			"Two court buildings stand on either side of Boduena Street."],
 	"powstancow_blue": ["Szklana wieża przy placu Powstańców",
 			"70 m niebieskiego szkła przy Hotelu Warszawa.",
 			"70 m of blue glass beside Hotel Warszawa."],
@@ -1022,6 +1028,15 @@ const INFO := {
 	"itc": ["Instytut Techniki Cieplnej PW",
 			"Socrealistyczny gmach z lat 50. przy Nowowiejskiej z portalem.",
 			"1950s socialist-realist institute on Nowowiejska with a stone portal."],
+	"pw_elektroniki": ["Wydział Elektroniki",
+			"Gmach przy Nowowiejskiej z dwiema mozaikami nad wejściami.",
+			"The Electronics building with two mosaics above its entrances."],
+	"itb": ["Instytut Techniki Budowlanej",
+			"Długi gmach Instytutu przy Filtrowej z niebieskim znakiem ITB.",
+			"A long research building on Filtrowa with a blue ITB mark."],
+	"stolowka_pw": ["Stołówka Centralna PW",
+			"Studencka stołówka przy Rektorskiej z przeszkloną salą.",
+			"The campus canteen on Rektorska with a glass dining room."],
 	"architektura": ["Gmach Architektury",
 			"Dawne gimnazjum na rogu Koszykowej i Lwowskiej.",
 			"Former gymnasium at the corner of Koszykowa and Lwowska."],
@@ -2076,6 +2091,9 @@ func _find_sites() -> void:
 	if bagienski.size() >= 3:
 		_add_site("bagienski", [bagienski])
 		sites[-1]["replaces_photo_front"] = "b12654"
+	_find_tvp_powstancow()
+	_find_nsa()
+	_find_nowowiejska()
 	_find_dabrowskiego_czackiego()
 	_find_dziekanka_row()
 	_find_bialy_palacyk()
@@ -2462,6 +2480,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_villa_bogoria(s)
 			"bagienski":
 				_build_bagienski(s)
+			"tvp_powstancow":
+				_mark_zone({"box": s["box"], "zone": _build_tvp_powstancow(s)})
+			"nsa":
+				_build_nsa(s)
 			"ambasada_wloch":
 				_build_ambasada_wloch(s)
 			"brain_embassy":
@@ -2536,6 +2558,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_gmach_chemii(s)
 			"itc":
 				_build_itc(s)
+			"pw_elektroniki":
+				_build_pw_elektroniki(s)
+			"itb":
+				_build_itb(s)
+			"stolowka_pw":
+				_build_stolowka_pw(s)
 			"architektura":
 				_build_architektura(s)
 			"inz_srodowiska":

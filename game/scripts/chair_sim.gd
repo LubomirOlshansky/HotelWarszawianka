@@ -331,6 +331,9 @@ var hazards_on := false
 var _it: Dictionary = {}
 var _tr_items: Dictionary = {}
 var _hz: Dictionary = {}
+## Pass 3: the track's `mistake_k` scales every brain's roll a bend (the tour's rev 2 has 10 bends where
+## rev 1 had 7: at 0.7 a brain's mistakes a lap stay rev 1's, so a row's `mistake` keeps its meaning).
+var mistake_k := 1.0
 ## Each chair's held item ("" none), seconds held, the lap (laps_done) its last tray was taken on, and its
 ## timers: no item hit (s), Out of Office (s), slowed (s, and the factor on `top` and kicks), on paper (s),
 ## a Reply All landing on it (s, -1 none).
@@ -975,6 +978,7 @@ func _setup_extras(opts: Dictionary) -> void:
 	_it = table().get("items", {})
 	_tr_items = t.get("trays", {})
 	_hz = t.get("hazards", {})
+	mistake_k = float(t.get("mistake_k", 1.0))
 	items_on = feel == "kick" and bool(opts.get("items", true)) and not _tr_items.is_empty() and not _it.is_empty()
 	hazards_on = feel == "kick" and bool(opts.get("hazards", true)) and not _hz.is_empty()
 	if items_on:
@@ -1341,7 +1345,7 @@ func _bot(i: int) -> Vector2:
 	var bn := bend_of[at] if not bends.is_empty() else -1
 	if bn != _bend_at[i]:
 		_bend_at[i] = bn
-		_err_bend[i] = 1.0 if phase == RACE and r.randf() < float(b.get("mistake", 0.0)) else 0.0
+		_err_bend[i] = 1.0 if phase == RACE and r.randf() < float(b.get("mistake", 0.0)) * mistake_k else 0.0
 	# The wall found: the mistake is paid (one contact), the hand takes the line again.
 	if _err_bend[i] > 0.0 and _touching[i]:
 		_err_bend[i] = 0.0

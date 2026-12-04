@@ -125,12 +125,15 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## measured the same as its then-main (47749 on both city paths); recorded as 47310 = main after #1321.
 ## 2026-12-04 (rows 68-70: +0): the replacement building walls fall outside these six sectors.
 ## The fresh merged bake matched the then-main count on both city paths; recorded at main's 47310 after #1321.
-## 2026-12-03 (fence check, #1312): -8 faces (first measured 47749 → 47741; recorded as then-main plus this delta, 47310 → 47302 after rows 62–64), wall class in (0, 0). The 3.4 m stray
+## 2026-12-04 (rows 71-72: -213): the NSA walls replace LoD2 and street-block collision in (-2, 0).
+## TVP and the row 72 sites lie outside the six sampled sectors. Both city paths agree on a fresh
+## bake: 47631 → 47418 after #1313; rebased onto main's 47310 after #1321/#1327 as 47310 - 213 = 47097.
+## 2026-12-03 (fence check, #1312): -8 faces (first measured 47749 → 47741; recorded as then-main plus this delta, 47310 → 47302 after rows 62–64, 47097 → 47089 after rows 71–72), wall class in (0, 0). The 3.4 m stray
 ## wall fragment at (181.6, 34.2) that the bake typed `removed` (class G) was still built under the
 ## classic look; build_barriers now skips removed lines in every look. The fences whose class moved
 ## (S↔H) and the six removed at the Konopnickiej car park are outside these sectors. Measured on a
 ## fresh cloud bake of the branch, both city paths equal.
-const TOTAL := 47302
+const TOTAL := 47089
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The
