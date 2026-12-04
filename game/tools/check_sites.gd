@@ -50,6 +50,8 @@ const BUDGET := {
 		"kai": 1375,
 		"pod_strzelcem": 2980,
 		"instytut_pileckiego": 1300,
+		"bialy_palacyk": 1375,
+		"rezydencja_orlowicza": 2700,
 		"rez_symfonia": 2900,
 		"symfonia": 1300,
 		"stacja_dializ": 1450,
@@ -188,6 +190,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (str(bld["c"]) in ["#9cafb3", "#a9adb2"] and Rect2(-870, -1000, 130, 120).has_point(c)) \
 				or (str(bld.get("kind", "")) == "roof" and Rect2(-735, -670, 20, 15).has_point(c)) \
 				or name in ["Atrium 2", "Mennica Legacy Tower Budynek Zachodni", "Apartamenty Pereca"] \
+				or name in ["Biały Pałacyk", "Rezydencja Orłowicza"] \
 				or name == "Kamienica Bagieńskiego" \
 				or name in ["Mokotowska Square", "Stratos Office Center", "Norway House"] \
 				or name in ["Nobu Hotel Warsaw", "Służba Wywiadu Wojskowego"] \
@@ -407,6 +410,21 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("Wola #49: the neighbouring site %s is missing" % key)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_6831881", "blk_947208936"]):
 		problems.append("Wola #49: a replaced street block is still a site")
+	# Row 70: the palace replaces its LoD2 run. The residence postdates LoD2.
+	var powisle_sources := {
+		"bialy_palacyk": Vector2(317.02, 553.43),
+		"rezydencja_orlowicza": Vector2(589.20, 306.0),
+	}
+	for key: String in powisle_sources:
+		var at: Vector2 = powisle_sources[key]
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+			problems.append("%s: the old building at %s is not replaced by its model" % [key, at])
+	# Willa Pniewskiego, its outbuilding, the garage court and the surrounding flats stay.
+	for at: Vector2 in [Vector2(261.91, 552.32), Vector2(266.82, 537.64), Vector2(263, 572),
+			Vector2(609.2, 346.1), Vector2(628.24, 271.77), Vector2(643.23, 318.01),
+			Vector2(550.1, 305.1), Vector2(562.0, 341.5)]:
+		if marks.replaces(at):
+			problems.append("Powiśle #70: the neighbouring building at %s would be dropped" % at)
 	# Row 52: bounds centres of both Mokotowska Square runs, Stratos under its
 	# open court, and Norway House, with their separate neighbouring shells.
 	var south_centre_runs := {
@@ -856,6 +874,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		"rpo", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski", \
 				"ambasada_wloch", "brain_embassy", "dom_technika":
 				"nowa_dziekanka", "dziekanka", "departament_mecenatu":
+				"bialy_palacyk", "rezydencja_orlowicza":
 			marks.build(rec, Rect2(), key)
 		"krakowiacy":
 			marks._build_krakowiacy(s)

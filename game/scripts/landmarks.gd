@@ -1049,6 +1049,12 @@ const INFO := {
 	"ateneum": ["Teatr Ateneum",
 			"Szary dom teatru przy Jaracza, z kolumnowym portykiem i kolorowym napisem nad wejściem.",
 			"The theatre's grey house on Jaracza, with a columned porch and the colourful name over the door."],
+	"bialy_palacyk": ["Biały Pałacyk",
+			"Klasycystyczny pałacyk Muzeum Ziemi na skarpie.",
+			"The Earth Museum’s classical palace on the escarpment."],
+	"rezydencja_orlowicza": ["Rezydencja Orłowicza",
+			"Jasny dom z pasami szklanych balkonów przy Orłowicza.",
+			"A pale apartment house with rows of glass balconies."],
 	"lipowa1a": ["Lipowa 1A",
 			"Siedmiopiętrowy dom na Lipowej, naprzeciwko Biblioteki: biały cokół, szkło i zielonkawe żebra, taras na dachu.",
 			"A seven-storey house on Lipowa across from the Library: white base, glass and teal fins, a roof terrace."],
@@ -1675,6 +1681,8 @@ func _find_sites() -> void:
 	# Teatr Ateneum and Lipowa 1A (F, 2026-11-20).
 	_find_ateneum()
 	_find_lipowa1a()
+	_find_bialy_palacyk()
+	_find_rezydencja_orlowicza()
 	# Karowa's serpentine (F, 2026-11-20): Wiadukt Markiewicza and the memorial to "Szaya".
 	_find_markiewicz()
 	_find_szaja()
@@ -2214,6 +2222,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_ateneum(s)
 			"lipowa1a":
 				_build_lipowa1a(s)
+			"bialy_palacyk":
+				_build_bialy_palacyk(s)
+			"rezydencja_orlowicza":
+				_build_rezydencja_orlowicza(s)
 			"wiadukt_markiewicza":
 				_build_markiewicz(s)
 			"szaja":

@@ -270,6 +270,8 @@ const BUDGET := {
 	"nowa_dziekanka": 1300,
 	"dziekanka": 1150,
 	"departament_mecenatu": 1300,
+	"bialy_palacyk": 1375,
+	"rezydencja_orlowicza": 2700,
 	"rez_symfonia": 2900,
 	"symfonia": 1300,
 	"stacja_dializ": 1450,
