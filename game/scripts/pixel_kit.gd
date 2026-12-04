@@ -119,6 +119,9 @@ var o := Vector2.ZERO
 ## Rects drawn (or, with no `ci`, that would be) since the owner last zeroed it: the Za deckami view's
 ## per-frame budget (check_decks.gd reads it from a dry pen).
 var rects := 0
+## text() as stamp() (one cached texture a word instead of one rect a run): Za deckami's pen sets it, so
+## its bubbles and receipt fit its per-frame budget (decks_match.gd, the 2026-12-04 glow-up).
+var stamp_text := false
 ## stamp()'s words as white textures, by the upper-cased text; this pen's own, so they go with it
 ## (cleared past STAMPS_MAX).
 var _stamps: Dictionary = {}
@@ -194,6 +197,11 @@ static func text_w(s: String, scale := 1) -> int:
 ## px a font pixel; centred on x when `centre`; a dark drop shadow when `shadow`.
 func text(s: String, x: float, y: float, c: Color, scale := 1, centre := false, shadow := false) -> void:
 	s = s.to_upper().replace("\"", "”")
+	if stamp_text:
+		if shadow:
+			stamp(s, x + scale, y + scale, Color(0, 0, 0, 0.7), scale, centre)
+		stamp(s, x, y, c, scale, centre)
+		return
 	var x0 := roundf(x - text_w(s, scale) * 0.5) if centre else roundf(x)
 	if shadow:
 		_text_at(s, x0 + scale, roundf(y) + scale, Color(0, 0, 0, 0.7), scale)

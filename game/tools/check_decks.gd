@@ -39,7 +39,12 @@ extends SceneTree
 ##     rave_flag == "club"; wants_harness() stays false;
 ## 14. the view: decks_match with auto_skill = perfect emits `finished` (PIEC) then `closed`
 ##     headless; every touch zone >= 44 pt with none overlapping at 2532x1170 @3 and 2048x1536 @2;
-##     at most 1500 Kit rects a frame through a set (and on the receipt).
+##     at most 1500 Kit rects a frame through a set (and on the receipt);
+## 15. the look (section 14, the pixel-art glow-up): the canvas is drawn at FINE 2 (the viewport twice
+##     the layout); the sheets (decks_art.gd) are not loaded at launch, are loaded while a set is on
+##     (at most 1.2 M pixels, under 5 MiB), and are dropped when the view closes (after the ✕ and
+##     after a played set); every sprite key the view can ask for is in data/decks_art.json, the
+##     sheets' sizes match it, and no draw in this check's sets asked for a missing key.
 ## Prints `check_decks: OK`, or the problems and their count (exit 1). A few seconds.
 ##   godot --headless --path game --script res://tools/check_decks.gd
 ## Tuning mode (prints the table per bot, checks nothing but the targets' verdicts):
@@ -52,6 +57,9 @@ const Fakes := preload("res://tools/fakes.gd")
 const DevFlags := preload("res://scripts/dev_flags.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Art := preload("res://scripts/decks_art.gd")
+## The glow-up's sheets (decks_art.gd): at most this many pixels loaded while a set is on (4 bytes each).
+const ART_PIXELS_MAX := 1_200_000
 ## Every club_decks_ui tag decks_match.gd and club.gd ask for.
 const UI_TAGS := ["tier0", "tier1", "tier2", "tier3", "g_clean", "g_good", "g_wonky", "g_gallop", "g_none",
 		"h_jog", "h_fader", "h_pitch", "ending", "r_set", "r_mix", "r_lock", "r_bars", "r_floor", "r_tip",
@@ -98,6 +106,10 @@ func _initialize() -> void:
 	_zones()
 	_view()
 	_club()
+	if not Art.misses.is_empty():
+		_fail("look: the view asked for sprites the sheets do not have: %s" % ", ".join(PackedStringArray(Art.misses.keys())))
+	if Art.loaded():
+		_fail("look: the sheets are still loaded after every view closed")
 	if _bad == 0:
 		print("check_decks: OK")
 		quit(0)
@@ -696,6 +708,8 @@ func _view() -> void:
 	# The phone's screen (the widest canvas: the most lane columns and people).
 	var old := root.size
 	root.size = Vector2i(2532, 1170)
+	if Art.loaded():
+		_fail("look: the sheets are loaded before any set")
 	var v := Match.new()
 	root.add_child(v)
 	var got: Array = []
@@ -707,6 +721,7 @@ func _view() -> void:
 	v.closed.connect(func() -> void: shut[0] = true)
 	v.auto_skill = "perfect"
 	v.start(11, true)
+	_look(v)
 	var top := 0
 	var top_at := ""
 	var n := 0
@@ -718,6 +733,8 @@ func _view() -> void:
 			if r > top:
 				top = r
 				top_at = "%s mix %d, band %d%s" % [v.sim.phase_name(), v.sim.mix + 1, v._band, ", the receipt" if v._shown else ""]
+	if Art.loaded():
+		_fail("look: the sheets stayed loaded after the set closed")
 	if got.size() != 1 or not shut[0]:
 		_fail("view: finished %d time(s), closed %s after %d frames" % [got.size(), shut[0], n])
 	elif int((got[0] as Dictionary)["tier"]) != 3:
@@ -735,11 +752,41 @@ func _view() -> void:
 	v.start(12, false)
 	for i in 300:
 		v._process(1.0 / 60.0)
+	if not Art.loaded():
+		_fail("look: the sheets are not loaded in a second set")
 	v.leave()
 	if not got.is_empty() or not shut[0] or v.inside or v.sim != null or v.is_processing():
 		_fail("view: the ✕ gave finished %d, closed %s, inside %s" % [got.size(), shut[0], v.inside])
+	if Art.loaded():
+		_fail("look: the sheets stayed loaded after the ✕")
 	v.queue_free()
 	root.size = old
+
+
+## Section 15: the sheets in a set (loaded, their size, every key, the JSON against the PNGs) and the
+## canvas at the fine pixel.
+func _look(v: Match) -> void:
+	if not Art.loaded():
+		_fail("look: the sheets are not loaded while a set is on")
+		return
+	if Match.FINE != 2 or v._vp.size != Vector2i(v.W * Match.FINE, Match.H * Match.FINE):
+		_fail("look: the canvas is %s, want %d x %d (FINE 2)" % [v._vp.size, v.W * 2, Match.H * 2])
+	var px := Art.pixels()
+	if px > ART_PIXELS_MAX:
+		_fail("look: the sheets hold %d pixels (%.1f MiB), the cap is %d" % [px, px * 4.0 / 1048576.0, ART_PIXELS_MAX])
+	var miss := Art.missing()
+	if not miss.is_empty():
+		_fail("look: data/decks_art.json lacks %s" % ", ".join(miss))
+	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string(Art.META))
+	if not meta is Dictionary:
+		_fail("look: data/decks_art.json does not parse")
+		return
+	for sheet: String in ["crowd", "room", "desk"]:
+		var tex: Texture2D = load(Art.DIR + sheet + ".png")
+		var want: Array = ((meta as Dictionary)[sheet] as Dictionary)["size"]
+		if tex == null or tex.get_width() != int(want[0]) or tex.get_height() != int(want[1]):
+			_fail("look: %s.png is not the %s x %s data/decks_art.json says (re-run tools/decks_art_sheets.py)" % [sheet, want[0], want[1]])
+	print("check_decks: the look's sheets %d pixels (%.1f MiB), %d keys" % [px, px * 4.0 / 1048576.0, Art._rects.size()])
 
 
 # ---- 11: the club with stand-ins ----

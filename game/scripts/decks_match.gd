@@ -48,8 +48,12 @@ const Kit := preload("res://scripts/pixel_kit.gd")
 const Room := preload("res://scripts/tapczan_room.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
 const Access := preload("res://scripts/access.gd")
+const Art := preload("res://scripts/decks_art.gd")
 
 const H := 216
+## Fine px a layout px: the canvas is drawn at twice the layout (432 rows), the room, the crowd and the
+## desk from decks_art.gd's sheets 1:1 at the fine pixel, the words and the receipt on the layout pen.
+const FINE := 2
 const MIN_W := 288
 const BEAT_PX := 24.0
 const LANE_A := 121.0
@@ -69,30 +73,25 @@ const SYNC_MAX := 0.006
 const SYNC_SEEK := 0.060
 const LOOP_S := float(Sim.TRACK_BEATS) * 60.0 / Sim.BPM
 const TOUCH_PT := 44.0
-## The crowd: people a row, the rows' feet (canvas rows) and their size.
+## The crowd: people a row and the rows' feet (layout rows); each row's size and darkness are drawn
+## into crowd.png (tools/decks_art_sheets.py ROW_SCALE, ROW_DARK).
 const ROWS_N := [10, 11, 10, 9]
 const ROWS_FOOT := [58.0, 72.0, 88.0, 104.0]
-const ROWS_S := [0.9, 1.1, 1.35, 1.6]
 const MATI_GAP := 7.0
-const SHIRTS := [Color("#1a1a1e"), Color("#232327"), Color("#2e2e34"), Color("#3ad8ff"), Color("#ff3ad0"), Color("#141416"), Color("#5a2a6a")]
-const MATI := Color("#7a3aa8")
+## The crowd's arm poses in the warm bands, in turn (decks_art.gd POSES).
+const ARM_POSES := ["up", "pump", "clap"]
+## The crowd's looks in crowd.png.
+const LOOKS_N := 10
 const VIOLET := Color("#b44cff")
-const WALL := Color("#14171c")
-const FLOOR := Color("#0f1013")
 ## The light (a dark room shaped by what the truss throws on it): the beams' strength and sweep per
-## band, the cone's rows (4 px steps), the colours, how dark each crowd row sits (back to front) and
-## how strong its rim light is.
+## band, the colours and how strong each crowd row's rim light is (back to front).
 const BEAM_A := [0.10, 0.13, 0.16, 0.19, 0.22]
 const BEAM_SPEED := [0.25, 0.45, 0.7, 1.0, 1.3]
-const BEAM_ROWS := 23
 const COLD := Color("#3a5fb0")
 const CYAN := Color("#3ad8ff")
 const MAGENTA := Color("#ff3ad0")
 const RED := Color("#ff2a3a")
-const SIL := Color("#07070a")
-const ROW_DARK := [0.78, 0.6, 0.4, 0.18]
 const ROW_RIM := [0.35, 0.5, 0.7, 0.85]
-const SCREEN := Color("#9fd0ff")
 ## Grade ids (decks_sim.gd) -> club_decks_ui tags.
 const GRADE_TAGS := {"czysto": "g_clean", "dobrze": "g_good", "krzywo": "g_wonky", "galop": "g_gallop", "-": "g_none"}
 
@@ -126,6 +125,9 @@ var _canvas: Node2D
 var _tex: TextureRect
 var _pad: Control
 var _pen: Kit
+## The fine pen (1 canvas px a fine px) and the sheets' owner while a set is on.
+var _fp: Kit
+var _art: Art
 var _players: Array[AudioStreamPlayer] = []
 var _streams := {}
 var _rows: Array = []
@@ -161,7 +163,7 @@ var _skip := PackedInt32Array([0, 0])
 var _cx := PackedFloat32Array()
 var _crow := PackedInt32Array()
 var _cph := PackedFloat32Array()
-var _cshirt: Array[Color] = []
+var _clook := PackedInt32Array()
 var _disp := 50.0
 var _band := 2
 var _beat_t := 0.0
@@ -238,6 +240,9 @@ func start(seed_value: int, first_set := false) -> void:
 		_far[d] = 0
 		_skip[d] = 0
 	inside = true
+	Art.open()
+	if _art == null:
+		_art = Art.new()
 	_layer.visible = true
 	_resize()
 	_crowd_setup()
@@ -270,6 +275,9 @@ func _close() -> void:
 		p.stream = null
 	sim = null
 	_zone_of.clear()
+	# The sheets go with the view (decks_art.gd: never resident in the city).
+	_art = null
+	Art.close()
 	_log("closed")
 	closed.emit()
 
@@ -337,7 +345,7 @@ func _build() -> void:
 	_layer.layer = 30
 	add_child(_layer)
 	_vp = SubViewport.new()
-	_vp.size = Vector2i(MIN_W, H)
+	_vp.size = Vector2i(MIN_W * FINE, H * FINE)
 	_vp.disable_3d = true
 	_vp.transparent_bg = false
 	_vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
@@ -347,7 +355,9 @@ func _build() -> void:
 	_canvas = Node2D.new()
 	_canvas.draw.connect(_draw_scene)
 	_vp.add_child(_canvas)
-	_pen = Kit.new(_canvas)
+	_pen = Kit.new(_canvas, float(FINE))
+	_pen.stamp_text = true
+	_fp = Kit.new(_canvas, 1.0)
 	_tex = TextureRect.new()
 	_tex.texture = _vp.get_texture()
 	_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -377,7 +387,7 @@ func _resize() -> void:
 		return
 	var s := get_viewport().get_visible_rect().size
 	W = maxi(MIN_W, int(round(H * s.x / maxf(s.y, 1.0))))
-	_vp.size = Vector2i(W, H)
+	_vp.size = Vector2i(W * FINE, H * FINE)
 
 
 func _screen() -> Vector2:
@@ -839,7 +849,7 @@ func _crowd_setup() -> void:
 	_cx.clear()
 	_crow.clear()
 	_cph.clear()
-	_cshirt.clear()
+	_clook.clear()
 	var r := RandomNumberGenerator.new()
 	r.seed = 4242
 	for row in ROWS_N.size():
@@ -849,7 +859,7 @@ func _crowd_setup() -> void:
 			_cx.append(x)
 			_crow.append(row)
 			_cph.append(r.randf())
-			_cshirt.append(SHIRTS[r.randi() % SHIRTS.size()])
+			_clook.append(r.randi() % LOOKS_N)
 
 
 # --- drawing --------------------------------------------------------------------------------------
@@ -873,10 +883,13 @@ func _draw_scene() -> void:
 func count_rects() -> int:
 	var keep := _pen.ci
 	_pen.ci = null
+	_fp.ci = null
 	_pen.rects = 0
+	_fp.rects = 0
 	_draw_scene()
-	var n := _pen.rects
+	var n := _pen.rects + _fp.rects
 	_pen.ci = keep
+	_fp.ci = keep
 	return n
 
 
@@ -911,102 +924,70 @@ func _beam_on(i: int) -> bool:
 	return true
 
 
+## The frame's state for decks_art.gd (the room's colours, the beams, the beat).
+func _fill_view() -> void:
+	var a := _art.v
+	a.wf = float(W * FINE)
+	a.band = _band
+	a.t = _t
+	a.beat = _room_beat()
+	a.bar_t = _bar_t
+	a.cold_t = _cold_t
+	a.shades = _shades_t > 0.0
+	a.nod = _nod_on
+	a.calm = Access.calm
+	for i in 6:
+		a.heads[i] = _head_col(i)
+		a.on[i] = _beam_on(i)
+	a.alpha = float(BEAM_A[clampi(_band, 0, BEAM_A.size() - 1)])
+	a.sweep = float(BEAM_SPEED[clampi(_band, 0, BEAM_SPEED.size() - 1)])
+	a.mati_x = _mati_x()
+
+
+## The room (decks_art.gd's sheets at the fine pixel): the back, the crowd, Pan Kołek, the monitors'
+## wedges, Mati, the strobe on the beat in the hot bands. Behind the receipt only the room, dimmed.
 func _draw_floor() -> void:
 	var p := _pen
 	var w := float(W)
-	var beat := fposmod(_room_beat(), 1.0)
-	var hot := _band >= 3
-	var alpha: float = BEAM_A[clampi(_band, 0, BEAM_A.size() - 1)]
-	p.rect(0, 0, w, DESK_Y, Kit.VOID)
-	# The back wall: dark concrete in panels, a dim cyan line along its top, the floor darker still.
-	p.rect(0, 8, w, 36, WALL)
-	p.rect(0, 8, w, 1, Color("#1f5f72"))
-	var seam := 0.0
-	while seam < w:
-		p.rect(seam, 9, 1, 35, WALL.darkened(0.35))
-		seam += 38.0
-	p.rect(0, 44, w, 74, FLOOR)
-	p.rect(0, 44, w, 2, FLOOR.darkened(0.4))
-	# The bar's glow at the back right, warmer with the room.
-	var glow := 0.08 + 0.06 * float(_band)
-	p.rect(w * 0.64, 32, w * 0.29, 12, Color(Kit.AMBER, glow))
-	p.rect(w * 0.66, 36, w * 0.25, 8, Color(Kit.AMBER_L, glow * 0.7))
-	p.rect(w * 0.64, 42, w * 0.29, 2, Kit.WOOD_D)
-	# Red LED bars on the wall.
-	p.rect(w * 0.08, 14, 2, 24, Color("#ff2a2a"))
-	p.rect(w * 0.36, 14, 2, 24, Color("#ff2a2a"))
-	# Haze: two slow bands lit in the room's main colour.
-	var haze := _head_col(2)
-	# (still with reduced flashing)
-	var bob := 0.0 if Access.calm else 1.0
-	p.rect(0, 50.0 + roundf(sin(_t * 0.4) * 2.0 * bob), w, 6, Color(haze, alpha * 0.5))
-	p.rect(0, 74.0 + roundf(sin(_t * 0.3 + 1.0) * 2.0 * bob), w, 4, Color(haze, alpha * 0.35))
-	# The pillars: dark, one edge caught by the light.
-	for f: float in [0.18, 0.5, 0.82]:
-		p.rect(w * f - 5, 8, 10, 100, Color("#16181d"))
-		p.rect(w * f + 4, 8, 1, 100, Color(_head_col(int(f * 6.0)), 0.35 + alpha))
-	# The beams from the truss: stepped cones down to a pool on the floor, sweeping; more of them
-	# and in more colours the hotter the room (cold: one dim blue work light).
-	for i in 6:
-		if not _beam_on(i):
-			continue
-		var hx := w * (float(i) + 0.5) / 6.0
-		# The sweep; with reduced flashing each beam holds its angle.
-		var spin := 0.0 if Access.calm else _t * float(BEAM_SPEED[clampi(_band, 0, BEAM_SPEED.size() - 1)])
-		var sway := sin(spin + float(i) * 1.3)
-		var tx := hx + sway * w * 0.11
-		var col := _head_col(i)
-		var k := 0
-		while k < BEAM_ROWS:
-			var t := float(k) / float(BEAM_ROWS - 1)
-			var cx := lerpf(hx, tx, t)
-			var hw := 1.0 + t * 9.0
-			p.rect(roundf(cx - hw), 10.0 + k * 4.0, roundf(hw * 2.0), 4, Color(col, alpha * (1.15 - 0.45 * t)))
-			k += 1
-		p.disc(tx, 100.0, 12.0, 2.0, Color(col, alpha * 1.4))
-	# The truss and its six heads (the beams' colours; lit on the beat when the room moves).
-	p.rect(0, 4, w, 4, Color("#26262c"))
-	for i in 6:
-		var on := _beam_on(i) and (_band < 2 or Access.calm or (int(_room_beat()) + i) % 3 != 0)
-		var hc := _head_col(i)
-		p.rect(w * (i + 0.5) / 6.0 - 2, 6, 5, 4, hc if on else hc.darkened(0.7))
-	# Lasers in the hot bands: six green lines fanning down from the truss over the heads, swinging
-	# (not behind the receipt; dimmer with reduced flashing).
-	if hot and not _shown:
-		var lc := Color(0.35, 1.0, 0.45, 0.8 if not Access.calm else 0.4)
-		for i in 4:
-			var a := (float(i) / 3.0 - 0.5) * 2.2 + sin(_t * 1.3 + i * 0.7) * 0.25
-			var dx := sin(a) * 36.0
-			for k in 6:
-				# A stair of one-pixel steps: across, then down.
-				var lx := w * 0.5 + dx * k
-				var ly := 9.0 + k * 7.0
-				p.rect(minf(lx, lx + dx), ly, maxf(1.0, absf(dx)), 1, lc)
-				p.rect(lx + dx, ly, 1, 7, lc)
+	if _art == null:
+		p.rect(0, 0, w, DESK_Y, Kit.VOID)
+		return
+	_fill_view()
+	_art.room(_fp, _shown)
 	if _shown:
 		# Behind the receipt the floor is only its room (the rect budget: the card's words).
 		p.rect(0, 44, w, 74, Color(Kit.VOID, 0.5))
 		p.rect(0, 118, w, H - 118, Kit.VOID)
 		return
+	var beat := fposmod(_room_beat(), 1.0)
 	_draw_crowd(beat)
-	# Pan Kołek by the right pillar, arms folded, the shades.
-	_draw_kolek(w * 0.88, 100.0, beat)
-	# The monitors' backs.
-	for f: float in [0.3, 0.7]:
-		p.rect(w * f - 20, 108, 40, 10, Color("#141416"))
-		p.rect(w * f - 20, 108, 40, 1, Kit.SLATE_L)
-	_draw_mati(_mati_x(), 118.0, beat)
+	# Pan Kołek by the right pillar, arms folded, the shades; he nods on the beat once the room is an oven.
+	var nod := 2.0 if (_nod_on and _band >= 4 and beat < 0.3) else 0.0
+	_art.kolek(_fp, w * 0.88 * FINE, 200.0 + nod, Color(_head_col(5), 0.4))
+	# The monitors' wedges at the front of the booth.
+	_art.wedge(_fp, w * 0.3 * FINE, 214.0)
+	_art.wedge(_fp, w * 0.7 * FINE, 214.0)
+	# Mati front left in his violet shirt: a hand over his eyes when cold, arms up when hot.
+	var hop := (3.0 if _band >= 3 else (1.0 if _band >= 2 else 0.0)) * (1.0 - absf(beat * 2.0 - 1.0))
+	var pose := "bob"
+	if _band == 0:
+		pose = "cover"
+	elif _band >= 3 or (_band == 2 and _bar_t > 0.0):
+		pose = "up"
+	_art.mati(_fp, _mati_x() * FINE, (118.0 - roundf(hop)) * FINE, pose)
 	# The strobe on the beat, hot only, never with reduced flashing (access.gd).
-	if hot and not Access.calm and _beat_t > 0.06:
+	if _band >= 3 and not Access.calm and _beat_t > 0.06:
 		p.rect(0, 0, w, DESK_Y, Color(1, 1, 1, 0.25))
 
 
+## The crowd, back row first: each one's pose by the band (cold: phones out at the chest and two walk
+## to the bar; polite: every third nods; moving: everyone bobs, every other one's arms up on the bar;
+## hot: jumping, arms up, fists and claps), its rim in the nearest head's light.
 func _draw_crowd(beat: float) -> void:
-	var p := _pen
 	var band := _band
+	var bar_i := int(_room_beat() / 4.0)
 	for i in _cx.size():
 		var row := _crow[i]
-		var s: float = ROWS_S[row]
 		var foot: float = ROWS_FOOT[row]
 		var x := _cx[i]
 		var ph := fposmod(beat + _cph[i] * 0.3, 1.0)
@@ -1028,82 +1009,30 @@ func _draw_crowd(beat: float) -> void:
 			_:
 				lift = 3.0 * bump
 				arms = i % 3 != 2 or _bar_t > 0.0
+		var pose := "phone" if phone else "bob"
+		if arms:
+			pose = ARM_POSES[(i + bar_i) % ARM_POSES.size()]
 		var rc := _head_col(clampi(int(x / float(W) * 6.0), 0, 5))
 		var rim := Color(rc, float(ROW_RIM[row]) * (0.55 + 0.1 * float(band)))
-		_person(x, foot - roundf(lift), s, _cshirt[i], Kit.SKIN[i % 4], [Kit.HAIR_BK, Kit.HAIR_BR, Kit.HAIR_BL][i % 3], arms, phone, float(ROW_DARK[row]), rim)
+		_art.dancer(_fp, row, _clook[i], pose, x * FINE, (foot - lift) * FINE, rim, phone)
 
-
-## One of the crowd, facing the booth: legs, body, head, hair (s its size; about 17 px at 1), darker
-## the further back its row (`dark` 0..1 toward a silhouette), a rim of the nearest light on the
-## hair and one shoulder; `phone` is a screen held low at the chest lighting the chin (Smoła tapes
-## the cameras: nobody films, the bored ones scroll).
-func _person(x: float, foot: float, s: float, shirt: Color, skin: Color, hair: Color, arms: bool, phone: bool, dark := 0.0, rim := Color(0, 0, 0, 0)) -> void:
-	var p := _pen
-	var sk := skin.lerp(SIL, dark)
-	p.rect(x - 2.0 * s, foot - 5.0 * s, 4.0 * s, 5.0 * s, Kit.JEANS.lerp(SIL, dark))
-	p.rect(x - 3.0 * s, foot - 12.0 * s, 6.0 * s, 7.0 * s, shirt.lerp(SIL, dark))
-	p.rect(x - 2.5 * s, foot - 17.0 * s, 5.0 * s, 5.0 * s, sk)
-	p.rect(x - 2.5 * s, foot - 17.5 * s, 5.0 * s, 1.5 * s, hair.lerp(SIL, dark))
-	if arms:
-		p.rect(x - 4.0 * s, foot - 19.0 * s, 1.0 * s, 7.0 * s, sk)
-		p.rect(x + 3.0 * s, foot - 19.0 * s, 1.0 * s, 7.0 * s, sk)
-	if rim.a > 0.0:
-		p.rect(x - 2.5 * s, foot - 17.5 * s, 5.0 * s, 1, rim)
-		p.rect(x - 3.0 * s, foot - 12.0 * s, 1, 7.0 * s, rim)
-	if phone:
-		p.rect(x - 1.0 * s, foot - 10.0 * s, 2.0 * s, 2.5 * s, SCREEN)
-		p.rect(x - 2.5 * s, foot - 13.0 * s, 5.0 * s, 1.0 * s, Color(SCREEN, 0.45))
-
-
-## Mati front left in his violet shirt: hands over his eyes when cold, arms up when hot.
-func _draw_mati(x: float, foot: float, beat: float) -> void:
-	var p := _pen
-	var s := 2.2
-	var hop := (3.0 if _band >= 3 else (1.0 if _band >= 2 else 0.0)) * (1.0 - absf(fposmod(beat, 1.0) * 2.0 - 1.0))
-	foot -= roundf(hop)
-	var skin: Color = Kit.SKIN[1]
-	p.rect(x - 2.0 * s, foot - 5.0 * s, 4.0 * s, 5.0 * s, Kit.JEANS)
-	p.rect(x - 3.0 * s, foot - 12.0 * s, 6.0 * s, 7.0 * s, MATI)
-	p.rect(x - 3.0 * s, foot - 12.0 * s, 2.0 * s, 7.0 * s, MATI.darkened(0.25))
-	p.rect(x - 2.5 * s, foot - 17.0 * s, 5.0 * s, 5.0 * s, skin)
-	p.rect(x - 2.5 * s, foot - 17.5 * s, 5.0 * s, 1.5 * s, Kit.HAIR_BR)
-	if _band == 0:
-		# A hand over his eyes.
-		p.rect(x - 3.0 * s, foot - 15.5 * s, 6.0 * s, 1.5 * s, skin.darkened(0.1))
-		p.rect(x + 3.0 * s, foot - 15.0 * s, 1.0 * s, 4.0 * s, MATI)
-	else:
-		p.rect(x - 1.5 * s, foot - 15.0 * s, 1.0 * s, 1.0 * s, Kit.INK)
-		p.rect(x + 0.5 * s, foot - 15.0 * s, 1.0 * s, 1.0 * s, Kit.INK)
-		if _band >= 3 or (_band == 2 and _bar_t > 0.0):
-			p.rect(x - 4.0 * s, foot - 20.0 * s, 1.0 * s, 8.0 * s, MATI)
-			p.rect(x + 3.0 * s, foot - 20.0 * s, 1.0 * s, 8.0 * s, MATI)
-
-
-## Pan Kołek: the long black coat, a pale face, the sunglasses (off for a second on `shades`); he
-## nods on the beat once the room is an oven.
-func _draw_kolek(x: float, foot: float, beat: float) -> void:
-	var p := _pen
-	var s := 1.7
-	var nod := 1.0 if (_nod_on and _band >= 4 and fposmod(beat, 1.0) < 0.3) else 0.0
-	p.rect(x - 3.5 * s, foot - 13.0 * s, 7.0 * s, 13.0 * s, Color("#0b0b0d"))
-	p.rect(x - 3.5 * s, foot - 9.0 * s, 7.0 * s, 1.5 * s, Color("#1d1d22"))
-	var hy := foot - 18.0 * s + nod
-	p.rect(x - 2.5 * s, hy, 5.0 * s, 5.0 * s, Color("#d8c8b8"))
-	p.rect(x - 2.5 * s, hy - 1.0 * s, 5.0 * s, 1.5 * s, Color("#0b0b0d"))
-	if _shades_t > 0.0:
-		p.rect(x - 1.5 * s, hy + 2.0 * s, 1.0 * s, 1.0 * s, Kit.INK)
-		p.rect(x + 0.5 * s, hy + 2.0 * s, 1.0 * s, 1.0 * s, Kit.INK)
-	else:
-		p.rect(x - 2.5 * s, hy + 1.5 * s, 5.0 * s, 1.5 * s, Color("#050505"))
 
 
 func _draw_lanes() -> void:
 	var p := _pen
+	var f := _fp
 	var w := float(W)
+	var wf := w * FINE
 	var now := _now_x()
-	p.rect(0, DESK_Y - 33, w, 33, Color("#0e0f13"))
-	p.rect(0, LANE_A, w, LANE_H, Color("#17191f"))
-	p.rect(0, LANE_B, w, LANE_H, Color("#17191f"))
+	# The lanes' screen: a dark bezel with a lit top edge, the two lanes on fine scanlines.
+	f.rect(0, (DESK_Y - 33) * FINE, wf, 33 * FINE, Color("#08090b"))
+	f.rect(0, (DESK_Y - 33) * FINE, wf, 1, Color("#2e3138"))
+	for ly: float in [LANE_A, LANE_B]:
+		f.rect(0, ly * FINE, wf, LANE_H * FINE, Color("#111318"))
+		var k := 1
+		while k < int(LANE_H) * FINE:
+			f.rect(0, ly * FINE + k, wf, 1, Color("#0c0e12"))
+			k += 4
 	var rbv := _room_beat()
 	# The blend zone: a gold tint behind both lanes, its two phrase bars the landing marks.
 	if sim.phase == Sim.CUE or sim.phase == Sim.BLEND or sim.phase == Sim.ENDING:
@@ -1112,11 +1041,11 @@ func _draw_lanes() -> void:
 		var a := clampf(x0, 0.0, w)
 		var b := clampf(x1, 0.0, w)
 		if b > a:
-			p.rect(a, LANE_A - 1, b - a, LANE_B + LANE_H - LANE_A + 2, Color(Kit.GOLD, 0.2))
+			p.rect(a, LANE_A - 1, b - a, LANE_B + LANE_H - LANE_A + 2, Color(Kit.GOLD, 0.16))
 		for bar: int in sim.phrase_bars():
 			var bx := now + (float(bar) - rbv) * BEAT_PX
 			if bx >= 0.0 and bx < w:
-				p.rect(bx - 1, LANE_A - 2, 2, LANE_B + LANE_H - LANE_A + 4, Kit.GOLD)
+				f.rect(roundf(bx * FINE) - 2.0, (LANE_A - 2) * FINE, 3, (LANE_B + LANE_H - LANE_A + 4) * FINE, Kit.GOLD)
 	var room := sim.room
 	var b_deck := sim.deck_b()
 	var ending := sim.phase == Sim.ENDING
@@ -1125,8 +1054,13 @@ func _draw_lanes() -> void:
 		a_col = Kit.ALERT
 	_lane(LANE_A, room, a_col)
 	_lane(LANE_B, b_deck, Kit.GOLD if sim.locked else Kit.US)
-	# The NOW line.
-	p.rect(now - 1, LANE_A - 3, 2, LANE_B + LANE_H - LANE_A + 6, Kit.LINE)
+	# The NOW line with a soft glow.
+	var nf := roundf(now * FINE)
+	var ny := (LANE_A - 3) * FINE
+	var nh := (LANE_B + LANE_H - LANE_A + 6) * FINE
+	f.rect(nf - 5.0, ny, 11, nh, Color(Kit.LINE, 0.08))
+	f.rect(nf - 2.0, ny, 5, nh, Color(Kit.LINE, 0.12))
+	f.rect(nf - 1.0, ny - 2.0, 3, nh + 4.0, Kit.LINE)
 	# Whose lane is whose, at the left end: the room's deck and yours.
 	var lx := maxf(3.0, _safe_canvas().x + 2.0)
 	for row: Array in [[LANE_A, _w("lane_a"), Kit.THEM], [LANE_B, _w("lane_b"), Kit.US]]:
@@ -1140,10 +1074,11 @@ func _draw_lanes() -> void:
 		p.text(t, now + 9, LANE_A, Kit.ALERT)
 
 
-## One deck's lane: its track's loudness in 3 px columns, a block on every beat (taller on the bar's
-## "1"), a gold line on every phrase; spacing by the deck's tempo (a wrong tempo spreads from NOW).
+## One deck's lane (fine px): its track's loudness in 6 px columns, each a dim body and a bright core,
+## dimmer behind NOW (played); a block on every beat (taller on the bar's "1", weaker on a soft kick),
+## a gold line on every phrase; spacing by the deck's tempo (a wrong tempo spreads from NOW).
 func _lane(y: float, d: int, c: Color) -> void:
-	var p := _pen
+	var f := _fp
 	var w := float(W)
 	if not sim.playing[d]:
 		return
@@ -1158,88 +1093,121 @@ func _lane(y: float, d: int, c: Color) -> void:
 	var pos := sim.pos[d] - _lat_beats(d)
 	var j0 := floori((pos - now / px_beat) * 8.0)
 	var j1 := ceili((pos + (w - now) / px_beat) * 8.0)
-	var dim := Color(c, 0.45)
-	var mid := y + LANE_H * 0.5
+	var body := Color(c, 0.4)
+	var core := c.lerp(Color.WHITE, 0.15)
+	var core_old := Color(c.darkened(0.3), 0.5)
+	var mid := (y + LANE_H * 0.5) * FINE
+	var lh := LANE_H * FINE
 	for j in range(j0, j1 + 1):
 		var x := now + (float(j) / 8.0 - pos) * px_beat
 		if x < -3.0 or x >= w:
 			continue
+		var xf := roundf(x * FINE)
 		var i := posmod(j, Sim.TRACK_BEATS * 8)
+		var played := x < now
 		if j % 8 == 0:
 			var beat_i := posmod(j / 8, Sim.TRACK_BEATS)
 			var tall := beat_i % 4 == 0
 			var kc := c if kick[i] >= 40 else c.darkened(0.3)
-			var kh := LANE_H if tall else 7.0
-			p.rect(x, mid - kh * 0.5, 3, kh, kc)
+			if played:
+				kc = kc.darkened(0.35)
+			var kh := lh if tall else 14.0
+			f.rect(xf, mid - kh * 0.5, 6, kh, kc)
+			f.rect(xf + 2.0, mid - kh * 0.5, 2, kh, kc.lerp(Color.WHITE, 0.45))
 			if beat_i % 16 == 0:
-				p.rect(x - 2, y - 1, 1, LANE_H + 2, Kit.GOLD)
+				f.rect(xf - 4.0, y * FINE - 2.0, 2, lh + 4.0, Kit.GOLD)
 		else:
-			var h := maxf(1.0, roundf(float(loud[i]) / 99.0 * (LANE_H - 2.0)))
-			p.rect(x, mid - h * 0.5, 3, h, dim)
+			var h := maxf(2.0, roundf(float(loud[i]) / 99.0 * (lh - 4.0)))
+			if played:
+				# Behind NOW one rect a column (the rect budget): the played track, dim.
+				f.rect(xf, mid - h * 0.5, 6, h, core_old)
+			else:
+				f.rect(xf, mid - h * 0.5, 6, h, body)
+				var ch := maxf(1.0, roundf(h * 0.4))
+				f.rect(xf, mid - ch * 0.5, 6, ch, core)
 
 
 func _draw_desk() -> void:
-	var p := _pen
-	var w := float(W)
+	var f := _fp
 	var k := _desk()
-	p.rect(0, DESK_Y, w, H - DESK_Y, Color("#1a1c21"))
-	p.rect(0, DESK_Y, w, 1, Kit.SLATE_L)
-	# The three units' plates: the deck, the mixer, the pitch.
-	var xfa: Array = k["xf"]
-	var pfa: Array = k["pitch"]
-	var jcc: Vector2 = k["jog"]
-	p.card(jcc.x - 32, DESK_Y + 4, 64, H - DESK_Y - 7, Color("#23262d"), Kit.SLATE_L)
-	p.card(float(xfa[0]) - 8, DESK_Y + 2, float(xfa[1]) - float(xfa[0]) + 16, H - DESK_Y - 5, Color("#23262d"), Kit.SLATE_L)
-	p.card(float(pfa[0]) - 10, float(pfa[1]) - 4, 21, float(pfa[2]) - float(pfa[1]) + 7, Color("#23262d"), Kit.SLATE_L)
-	# The platter: a dark disc in 2-row bands, the label, a groove mark turned by deck B's position.
-	var jc: Vector2 = k["jog"]
-	var r := 26.0
-	var b_on := sim.playing[sim.deck_b()]
-	var yy := -r
-	while yy <= r:
-		var hw := r * sqrt(maxf(0.0, 1.0 - (yy / r) * (yy / r)))
-		p.rect(jc.x - hw, jc.y + yy, hw * 2.0, 2, Color("#0c0c0e") if int(yy) % 4 == 0 else Color("#141418"))
-		yy += 2.0
+	_art.desk_bed(f, DESK_Y * FINE, (H - DESK_Y) * FINE)
+	var xf: Array = k["xf"]
+	var pf: Array = k["pitch"]
+	var jc: Vector2 = k["jog"] * float(FINE)
+	# The player: the platter turned by deck B's position, its label the lane's colour (gold locked).
+	var b := sim.deck_b()
+	var b_on := sim.playing[b]
 	var lc := Kit.GOLD if sim.locked else (Kit.US if b_on else Kit.SLATE_L)
-	p.rect(jc.x - 5, jc.y - 6, 11, 13, lc)
-	p.rect(jc.x - 7, jc.y - 4, 15, 9, lc)
-	var ang := TAU * fposmod(sim.pos[sim.deck_b()] if b_on else 0.0, 1.0) * 0.5
-	p.rect(jc.x + cos(ang) * 20.0 - 1, jc.y + sin(ang) * 20.0 - 1, 3, 3, Kit.LINE)
-	# The phase meter: four boxes, early or late beside them.
-	var mc: Vector2 = k["meter"]
+	var ang := TAU * fposmod(sim.pos[b] if b_on else 0.0, 1.0) * 0.5
+	var prog := fposmod(sim.pos[b] / float(Sim.TRACK_BEATS), 1.0) if b_on else 0.0
+	_art.player(f, jc.x, jc.y, lc, ang, prog)
+	# The mixer: its panel over the crossfader's zone, the level columns, the phase meter, the fader.
+	var mx0 := (float(xf[0]) - 8.0) * FINE
+	var mx1 := (float(xf[1]) + 8.0) * FINE
+	_art.mixer(f, mx0, mx1, (DESK_Y + 2) * FINE)
+	var mc: Vector2 = k["meter"] * float(FINE)
 	var lit := sim.meter()
+	_vu(f, mc.x - 56.0, sim.room)
+	_vu(f, mc.x + 50.0, b if b_on else -1)
 	for i in 4:
+		var bx := mc.x - 38.0 + i * 20.0
 		var on := i < lit
-		p.rect(mc.x - 19 + i * 10, mc.y, 8, 6, (Kit.GOLD if lit == 4 else Kit.US) if on else Kit.SLATE_L)
+		var c := (Kit.GOLD if lit == 4 else Kit.US) if on else Kit.SLATE_L.darkened(0.3)
+		f.rect(bx - 1.0, mc.y - 1.0, 18, 12, Color("#060608"))
+		f.rect(bx, mc.y, 16, 10, c)
+		if on:
+			f.rect(bx, mc.y, 16, 2, c.lerp(Color.WHITE, 0.5))
+	if lit == 4:
+		f.rect(mc.x - 42.0, mc.y - 4.0, 84, 18, Color(Kit.GOLD, 0.12))
 	if b_on and lit < 4:
 		var early := sim.err > 0.0
-		p.rect(mc.x + (24 if early else -27), mc.y + 1, 3, 4, Kit.LINE)
+		f.rect(mc.x + (44.0 if early else -50.0), mc.y + 2.0, 6, 6, Kit.LINE)
 	# The crossfader: A at the left, B at the right.
-	var xf: Array = k["xf"]
-	var x0 := float(xf[0])
-	var x1 := float(xf[1])
-	var fy := float(xf[2])
-	p.rect(x0, fy - 2, x1 - x0, 5, Kit.VOID)
-	p.rect(x0 + 1, fy, x1 - x0 - 2, 1, Kit.SLATE_L)
-	p.rect(x0, fy - 6, 3, 13, Kit.THEM)
-	p.rect(x1 - 3, fy - 6, 3, 13, Kit.US)
+	var x0 := float(xf[0]) * FINE
+	var x1 := float(xf[1]) * FINE
+	var fy := float(xf[2]) * FINE
+	f.rect(x0 - 6.0, fy - 12.0, x1 - x0 + 12.0, 24, Color("#17181c"))
+	f.rect(x0, fy - 2.0, x1 - x0, 5, Color("#020203"))
+	f.rect(x0, fy + 3.0, x1 - x0, 1, Kit.SLATE_L)
+	f.rect(x0 - 4.0, fy - 10.0, 4, 20, Kit.THEM)
+	f.rect(x1, fy - 10.0, 4, 20, Kit.US)
 	for q in range(1, 4):
-		p.rect(lerpf(x0, x1, q / 4.0), fy + 5, 1, 3, Kit.CHALK_D)
-	var kx := lerpf(x0 + 4, x1 - 4, sim.xf)
-	p.rect(kx - 4, fy - 7, 8, 14, Kit.CHROME)
-	p.rect(kx - 1, fy - 7, 2, 14, Kit.INK)
-	# The pitch fader: up is faster, a detent in the middle.
-	var pf: Array = k["pitch"]
-	var px := float(pf[0])
-	var py0 := float(pf[1])
-	var py1 := float(pf[2])
-	var pc := (py0 + py1) * 0.5
-	p.rect(px - 2, py0, 5, py1 - py0, Kit.VOID)
-	p.rect(px, py0 + 1, 1, py1 - py0 - 2, Kit.SLATE_L)
-	p.rect(px - 7, pc, 15, 1, Kit.CHALK_D)
-	var ky := pc - sim.pitch / maxf(0.001, sim.pitch_max) * (py1 - py0) * 0.5
+		f.rect(roundf(lerpf(x0, x1, q / 4.0)), fy + 7.0, 1, 4, Kit.CHALK_D)
+	_art.xf_cap(f, lerpf(x0 + 10.0, x1 - 10.0, sim.xf), fy)
+	# The pitch fader: up is faster, a green detent in the middle, the cap gold when the tempo is right.
+	var px := float(pf[0]) * FINE
+	var py0 := float(pf[1]) * FINE
+	var py1 := float(pf[2]) * FINE
+	var pc := roundf((py0 + py1) * 0.5)
+	_art.pitch_panel(f, px, py0 - 4.0, py1 - py0 + 10.0)
+	f.rect(px - 2.0, py0 + 6.0, 5, py1 - py0 - 6.0, Color("#020203"))
+	var steps := 8
+	for q in steps + 1:
+		var ty := roundf(lerpf(py0 + 6.0, py1, float(q) / float(steps)))
+		var lw := 6.0 if q % 4 == 0 else 3.0
+		f.rect(px - 6.0 - lw, ty, lw, 1, Kit.SLATE_L.lightened(0.2))
+		f.rect(px + 7.0, ty, lw, 1, Kit.SLATE_L.lightened(0.2))
+	f.rect(px - 13.0, pc, 4, 1, Kit.GO)
+	var half := (py1 - py0 - 6.0) * 0.5
+	var ky := pc - sim.pitch / maxf(0.001, sim.pitch_max) * half
 	var right := b_on and absf(sim.tempo_residual()) < sim.magnet
-	p.rect(px - 6, ky - 3, 13, 6, Kit.GOLD if right else Kit.CHROME)
+	_art.pitch_cap(f, px + 0.5, ky, Kit.GOLD if right else Kit.CHROME)
+
+
+## One deck's level as a column of twelve lamps (green, gold, red) left of x: its track's loudness at
+## the heard position, times its side of the fader; dark when the deck is not playing (d < 0).
+func _vu(f: Kit, x: float, d: int) -> void:
+	var lvl := 0
+	if d >= 0 and sim.playing[d] and sim.track[d] >= 0 and sim.track[d] < _loud.size():
+		var pos := sim.pos[d] - _lat_beats(d)
+		var i := posmod(int(floor(pos * 8.0)), Sim.TRACK_BEATS * 8)
+		var g := (1.0 - sim.xf) if d == sim.room else sim.xf
+		lvl = int(round(float(_loud[sim.track[d]][i]) / 99.0 * 12.0 * clampf(0.35 + g, 0.0, 1.0)))
+	var y0 := DESK_Y * FINE + 64.0
+	for k in 12:
+		var c := Kit.GO if k < 8 else (Kit.GOLD if k < 10 else Kit.ALERT)
+		f.rect(x, y0 - k * 5.0, 6, 3, c if k < lvl else c.darkened(0.82))
+
 
 
 func _draw_chips() -> void:
