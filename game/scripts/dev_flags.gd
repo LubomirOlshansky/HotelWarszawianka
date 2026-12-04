@@ -115,6 +115,9 @@ var heli_stick := Vector2.ZERO
 ## promo shot, starting ALT m over (X, Z) and flying itself towards (TX, TZ) at SHARE of top speed
 ## (0.6), drawn SCALE times its size (1), its beacon, strobe and searchlight on at night. Empty: none.
 var promo_heli := PackedFloat32Array()
+## The Pałac Saski reel (F 2026-12-03, docs/saski-reel/README.md), --reel=saski[,START]: the keyed
+## car and camera of promo_reel.gd, START s (6) after the city is up. Empty: none.
+var reel := PackedStringArray()
 var out_dir := "user://"
 ## --spots: [name, Vector2 x/z, heading or INF] per camera; one run shoots them all, the city
 ## built once (a street pass needs 6-10 cameras; a launch per camera cost ~70 s each).
@@ -700,6 +703,8 @@ func parse_with(args: PackedStringArray) -> void:
 			stats_flag = arg.trim_prefix("--stats=")
 		elif arg == "--heli":
 			start_flying = true
+		elif arg.begins_with("--reel="):
+			reel = arg.trim_prefix("--reel=").split(",")
 		elif arg.begins_with("--promo-heli="):
 			for v in arg.trim_prefix("--promo-heli=").split(","):
 				promo_heli.append(float(v))

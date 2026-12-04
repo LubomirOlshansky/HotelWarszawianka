@@ -63,6 +63,7 @@ const Traffic := preload("res://scripts/traffic.gd")
 const Trams := preload("res://scripts/trams.gd")
 const Trains := preload("res://scripts/trains.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
+const PromoReel := preload("res://scripts/promo_reel.gd")
 const Rivals := preload("res://scripts/rivals.gd")
 const Bubbles := preload("res://scripts/bubbles.gd")
 const Chatter := preload("res://scripts/chatter.gd")
@@ -1555,6 +1556,8 @@ func _build_world() -> void:
 	world.add_child(heli)
 	heli.landed.connect(_on_heli_landed)
 	promo_heli = PromoMode.make_heli(flags.promo_heli, map, world)  # --promo-heli (videos), or null
+	if flags.reel.size() >= 1 and flags.reel[0] == "saski":
+		PromoReel.make(flags.reel, map, world, self)  # the Pałac Saski reel's car and camera (videos)
 
 	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL

@@ -18,30 +18,30 @@ frame); the first one comes early. Year captions (1930 / 2026 / 2030) in the saf
 
 ## The camera (one move, identical in every era)
 
-Locked to the frame number, never to the car's physics, so the three renders match frame for frame.
-Starting values, from the grey-box frame of 2026-12-03 (`--cams=reel:-850,,-790,270,-35,260` reads
-like F's aerial; yaw 270 looks east from the garden in game terms):
+Locked to the reel clock (promo_reel.gd), never to physics, so the three takes match frame for
+frame. Its focus follows the car's own line, averaged 0.7 s either side so it glides, leaned 25 %
+towards the palace's middle; yaw, tilt and view height are keyed:
 
-| t (s) | focus (x, z) | yaw | pitch | size | note |
-| --- | --- | --- | --- | --- | --- |
-| 0.0 | -880, -720 | 270 | -35 | 150 | high over the garden, colonnade in the middle, the car entering the corner |
-| 6.0 | -870, -735 | 290 | -35 | 140 | slow orbit left following the car round the palace's south pavilion |
-| 9.0 | -860, -760 | 310 | -30 | 140 | the colonnade and Pałac Brühla full in view |
-| 11.0 | -860, -760 | 310 | -15 | 170 | 2030: tilts up with the flying car to the palace and skyline |
-| 12.0 | = t 0 | | | | eases back to the first frame for the loop |
-
-Numbers are fitted in the grey-box animatic (box sets, the posed car) before any final render.
+| t (s) | yaw | pitch | size (m) | note |
+| --- | --- | --- | --- | --- |
+| 0.0 | 262 | -38 | 80 | over the garden's south-east corner, the car at Królewska's end |
+| 4.0 | 274 | -36 | 74 | the slide onto the square |
+| 7.0 | 290 | -34 | 74 | the square, the statue or the arches and the dig beside the car |
+| 10.0 | 302 | -31 | 84 | north along the palace front, Pałac Brühla ahead |
+| 12.0 | 308 | -27 | 104 | 2030: widens as the car lifts |
 
 ## The drift (one keyed line, identical in every era)
 
-The car is posed, not driven: `drift_car.gd` (the stadium's car) on a line with slip, with the
-stadium's smoke puffs and skid marks, under a reel rig started by `--reel=saski` (promo mode owner).
-Line: in along Królewska heading east, a ~70° slide round the palace's south end pavilion (about
-(-880, -700)), out north along the square's west edge in front of the colonnade. In 2030 a height
-key lifts the car from t 10.5 s.
+The car is posed, not driven, by `--reel=saski` (promo_reel.gd): Królewska's real centreline east
+between the 1930 houses and Kronenberg's palace, a hard left slide (36-42°) through the gap at
+Królewska's end onto the square from 1.3 s, north-west across the paving past the Poniatowski
+statue (1930) or the arches and the dig's corner (2026), north in front of the palace. Tyre smoke
+while the slip is over 12° (lighter in 1930). In 2030 the car lifts from 10.5 s to 26 m by 12 s.
 
 ## Shooting
 
-`tools/clip.sh` on the Mac, one era per take (`--era=1930|2026|2030 --reel=saski`), each take the
-full 12 s so the cut can pick any second; one render at a time; the cut, the grades and the wipes
-in `cut.sh` (ffmpeg). Renders also go to iCloud AroundWarsaw-renders/saski-reel/.
+`tools/reel/saski_take.sh ERA WxH OUTDIR` renders one take on the runtime city (the eras are not in
+the prebuilt sectors, so not `tools/clip.sh`, which adds `--prebuilt`), one render at a time on the
+Mac; it prints the frame where the reel's t is 0. `tools/reel/saski_cut.sh OUT TAKE1930 TAKE2026
+TAKE2030` cuts 1930 (0-4 s), 2026 (4-8 s), 2030 (8-12 s) with diagonal wipes, the grades and the
+year captions. Renders also go to iCloud AroundWarsaw-renders/saski-reel/.

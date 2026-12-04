@@ -633,6 +633,8 @@ func _find_plac() -> void:
 			sites[-1]["raw"] = euro
 	if era == 1930 or era == 2030:
 		_find_saski()
+		if era == 1930:
+			_find_poniatowski_1930()
 	else:
 		var grob := _landmark("Grób Nieznanego Żołnierza")
 		if grob.size() >= 3:
@@ -969,6 +971,7 @@ const SASKI_SQUARE := 38.0
 const SASKI_PAVILION_END := 48.0
 const SASKI_PAVILION_FRONT := 41.0
 const SASKI_EAVE := 15.5
+const SASKI_GALLERY_FACE := 4.12  # square-side edge of the upper cornice
 const SASKI_WALL := Color("#e4dbbf")
 const SASKI_STONE := Color("#b7aa8f")
 const SASKI_FRAME := Color("#554b41")
@@ -1004,6 +1007,151 @@ func _find_saski() -> void:
 	_saski_frame()
 	_add_site("palac_saski", [_saski_wing_ring(1.0), _saski_wing_ring(-1.0),
 			_rect(0.0, 0.0, SASKI_HALF_GALLERY, 5.0)])
+
+
+const PONIATOWSKI_V := SASKI_GALLERY_FACE + 27.0
+const PONIATOWSKI_PEDESTAL := 4.5
+const PONIATOWSKI_GRANITE := Color("#6e6761")  # dark polished granite (F's 1930s postcard, 2026-12-04)
+const PONIATOWSKI_TRIM := Color("#847c75")
+const PONIATOWSKI_STEP := Color("#a59c92")  # the low pale step the wreaths lay on
+
+
+func _find_poniatowski_1930() -> void:
+	_saski_frame()
+	_add_site("poniatowski_1930", [_rect(0.0, PONIATOWSKI_V, 2.8, 4.4)])
+	sites[-1]["quiet"] = true
+
+
+## Period monument on the square side of the gallery. All stone and bronze use the site's surface.
+func _build_poniatowski_1930() -> void:
+	_saski_frame()
+	_o = _w(0.0, PONIATOWSKI_V)
+	_g = map.terrain_height(_o.x, _o.y)
+	_mode = M_STONE
+	var g := _g
+	var top := g + PONIATOWSKI_PEDESTAL
+	var shaft := _rect(0.0, 0.0, 1.14, 2.48)
+	var base := _rect(0.0, 0.0, 1.5, 3.0)
+	_lbox(0.0, 0.0, 2.30, 3.90, g - 0.2, g + 0.14, PONIATOWSKI_STEP)
+	_lbox(0.0, 0.0, 1.50, 3.00, g + 0.14, g + 0.30, PONIATOWSKI_TRIM)
+	_lbox(0.0, 0.0, 1.40, 2.85, g + 0.30, g + 0.38, PONIATOWSKI_GRANITE)
+	_prism(shaft, g + 0.38, top, PONIATOWSKI_GRANITE, PONIATOWSKI_GRANITE)
+	kit_ledge_ring(shaft, top - 0.15, 0.15, PONIATOWSKI_TRIM, 0.10)
+	_collide_span(base, g - 0.2, g + 0.4)
+	_collide_span(shaft, g + 0.4, top)
+	for u: float in [-2.6, 2.6]:
+		for v: float in [-4.2, 0.0, 4.2]:
+			var p := _w(u, v)
+			var foot: float = map.terrain_height(p.x, p.y)
+			_lbox(u, v, 0.17, 0.17, foot - 0.12, foot + 0.46, PONIATOWSKI_GRANITE.darkened(0.14))
+	_poniatowski_horse()
+	_poniatowski_rider()
+
+
+## A tapered octagonal prism lofted through local stations [centre, full width, full depth].
+## Coordinates are (u, height above coping, v), so +v is the horse's forward direction.
+func _poniatowski_bronze(stations: Array, col := PLAC_BRONZE) -> void:
+	var rings: Array[PackedVector3Array] = []
+	for i in stations.size():
+		var at: Vector3 = stations[i][0]
+		var before: Vector3 = stations[maxi(0, i - 1)][0]
+		var after: Vector3 = stations[mini(i + 1, stations.size() - 1)][0]
+		var axis := (after - before).normalized()
+		var side := (Vector3.RIGHT - axis * axis.x).normalized()
+		var depth := axis.cross(side)
+		var ring := PackedVector3Array()
+		for j in 8:
+			var angle := TAU * j / 8.0
+			var p := at + side * (cos(angle) * float(stations[i][1]) * 0.5) \
+					+ depth * (sin(angle) * float(stations[i][2]) * 0.5)
+			var w := _w(p.x, p.z)
+			ring.append(Vector3(w.x, _g + PONIATOWSKI_PEDESTAL + p.y, w.y))
+		rings.append(ring)
+	var uv := Vector2(-1.0, -1.0)
+	for i in rings.size() - 1:
+		var low := rings[i]
+		var high := rings[i + 1]
+		var middle := (low[0] + low[4] + high[0] + high[4]) * 0.25
+		for j in 8:
+			var k := (j + 1) % 8
+			var out := (low[j] + low[k] + high[k] + high[j]) * 0.25 - middle
+			_poniatowski_face(low[j], low[k], high[k], out, col, uv)
+			_poniatowski_face(low[j], high[k], high[j], out, col, uv)
+	for i in [0, rings.size() - 1]:
+		var ring := rings[i]
+		var other := rings[1 if i == 0 else i - 1]
+		var out := ring[0] + ring[4] - other[0] - other[4]
+		for j in range(1, 7):
+			_poniatowski_face(ring[0], ring[j], ring[j + 1], out, col, uv)
+
+
+func _poniatowski_face(a: Vector3, b: Vector3, c: Vector3, out: Vector3, col: Color, uv: Vector2) -> void:
+	var n := (b - a).cross(c - a).normalized()
+	_tri(a, b, c, n if n.dot(out) > 0.0 else -n, col, uv, uv, uv, -1.0)
+
+
+func _poniatowski_horse() -> void:
+	var dark := PLAC_BRONZE.darkened(0.18)
+	# Croup, flanks, barrel and chest.
+	_poniatowski_bronze([[Vector3(0, 2.08, -1.81), 0.57, 0.76], [Vector3(0, 2.04, -1.38), 1.07, 1.17],
+			[Vector3(0, 1.95, -0.59), 1.20, 1.38], [Vector3(0, 2.00, 0.28), 1.18, 1.38],
+			[Vector3(0, 2.13, 0.83), 0.90, 1.29], [Vector3(0, 2.25, 1.08), 0.60, 0.89]])
+	_poniatowski_bronze([[Vector3(0, 2.02, 0.67), 0.82, 1.15], [Vector3(0, 2.62, 1.02), 0.61, 1.07],
+			[Vector3(0, 3.17, 1.36), 0.46, 0.78], [Vector3(0, 3.34, 1.65), 0.38, 0.44]])
+	_poniatowski_bronze([[Vector3(0, 3.22, 1.49), 0.43, 0.42], [Vector3(0, 3.26, 1.76), 0.52, 0.57],
+			[Vector3(0, 2.98, 2.11), 0.38, 0.46], [Vector3(0, 2.72, 2.30), 0.37, 0.32],
+			[Vector3(0, 2.69, 2.42), 0.27, 0.23]])
+	_poniatowski_bronze([[Vector3(0, 2.55, 0.54), 0.23, 0.13], [Vector3(0, 3.12, 1.02), 0.24, 0.22],
+			[Vector3(0, 3.49, 1.52), 0.22, 0.15], [Vector3(0, 3.39, 1.92), 0.13, 0.06]], dark)
+	for side: float in [-1.0, 1.0]:
+		_poniatowski_bronze([[Vector3(side * 0.15, 3.39, 1.70), 0.14, 0.18],
+				[Vector3(side * 0.22, 3.67, 1.76), 0.06, 0.08]], dark)
+	# The right foreleg lifts and folds at the knee. The other three hooves meet the stone.
+	_poniatowski_bronze([[Vector3(-0.39, 2.06, 0.61), 0.39, 0.64], [Vector3(-0.43, 1.42, 0.72), 0.26, 0.34],
+			[Vector3(-0.45, 1.04, 1.44), 0.23, 0.29], [Vector3(-0.46, 0.65, 1.44), 0.16, 0.19],
+			[Vector3(-0.46, 0.57, 1.31), 0.25, 0.24]])
+	_poniatowski_bronze([[Vector3(0.39, 2.01, 0.55), 0.37, 0.59], [Vector3(0.45, 1.32, 0.67), 0.24, 0.29],
+			[Vector3(0.46, 0.58, 0.76), 0.16, 0.23], [Vector3(0.47, 0.15, 0.94), 0.16, 0.20],
+			[Vector3(0.47, -0.04, 1.06), 0.26, 0.30]])
+	_poniatowski_bronze([[Vector3(-0.39, 2.01, -1.35), 0.53, 0.60], [Vector3(-0.49, 1.34, -1.10), 0.33, 0.50],
+			[Vector3(-0.48, 0.83, -1.73), 0.21, 0.22], [Vector3(-0.48, 0.17, -1.96), 0.15, 0.25],
+			[Vector3(-0.48, -0.04, -1.84), 0.25, 0.29]])
+	_poniatowski_bronze([[Vector3(0.39, 2.00, -1.36), 0.53, 0.60], [Vector3(0.48, 1.34, -0.94), 0.33, 0.45],
+			[Vector3(0.48, 0.84, -1.21), 0.21, 0.25], [Vector3(0.49, 0.17, -0.98), 0.15, 0.23],
+			[Vector3(0.49, -0.04, -0.85), 0.25, 0.29]])
+	_poniatowski_bronze([[Vector3(0, 2.35, -1.66), 0.31, 0.27], [Vector3(0.04, 1.99, -2.11), 0.30, 0.28],
+			[Vector3(0.06, 1.44, -2.35), 0.24, 0.25], [Vector3(0.13, 0.84, -2.45), 0.18, 0.20],
+			[Vector3(0.21, 0.65, -2.61), 0.08, 0.12]], dark)
+
+
+func _poniatowski_rider() -> void:
+	var col := PLAC_BRONZE
+	var cloth := col.darkened(0.11)
+	_poniatowski_bronze([[Vector3(0, 2.51, -0.55), 0.93, 0.90], [Vector3(0, 2.77, -0.49), 0.69, 0.53],
+			[Vector3(0, 3.26, -0.46), 0.61, 0.46], [Vector3(0, 3.72, -0.43), 0.81, 0.49],
+			[Vector3(0, 3.88, -0.41), 0.45, 0.33]])
+	# Drapery from the shoulders down over the horse's flank and croup.
+	_poniatowski_bronze([[Vector3(0, 3.78, -0.50), 0.68, 0.21], [Vector3(0.07, 3.28, -0.69), 0.69, 0.28],
+			[Vector3(0.17, 2.70, -1.02), 0.85, 0.35], [Vector3(0.26, 2.38, -1.33), 0.61, 0.19]], cloth)
+	for side: float in [-1.0, 1.0]:
+		_poniatowski_bronze([[Vector3(side * 0.32, 2.70, -0.55), 0.35, 0.45],
+				[Vector3(side * 0.61, 2.31, -0.11), 0.31, 0.37], [Vector3(side * 0.66, 1.72, -0.20), 0.21, 0.24],
+				[Vector3(side * 0.65, 1.56, -0.02), 0.23, 0.15]])
+	_poniatowski_bronze([[Vector3(0.33, 3.66, -0.33), 0.29, 0.28], [Vector3(0.49, 3.18, 0.03), 0.24, 0.24],
+			[Vector3(0.32, 3.37, 0.69), 0.17, 0.20]])
+	_poniatowski_bronze([[Vector3(-0.30, 3.67, -0.43), 0.30, 0.31], [Vector3(-0.46, 3.74, 0.11), 0.24, 0.26],
+			[Vector3(-0.58, 3.80, 0.63), 0.20, 0.23], [Vector3(-0.67, 3.78, 0.98), 0.23, 0.19]])
+	_poniatowski_bronze([[Vector3(-0.63, 3.84, 0.82), 0.09, 0.09], [Vector3(-0.72, 3.75, 1.13), 0.14, 0.08],
+			[Vector3(-0.94, 3.48, 1.94), 0.095, 0.055], [Vector3(-1.00, 3.35, 2.20), 0.025, 0.025]], col.lightened(0.13))
+	_poniatowski_bronze([[Vector3(-0.74, 3.87, 1.04), 0.055, 0.075],
+			[Vector3(-0.71, 3.65, 1.10), 0.06, 0.065]], col)
+	_poniatowski_bronze([[Vector3(0.32, 3.36, 0.64), 0.065, 0.07],
+			[Vector3(0.26, 3.04, 1.36), 0.048, 0.05], [Vector3(0.18, 2.90, 2.21), 0.04, 0.044]], cloth)
+	_poniatowski_bronze([[Vector3(0, 3.77, -0.41), 0.28, 0.26], [Vector3(0, 3.98, -0.37), 0.32, 0.32],
+			[Vector3(0, 4.20, -0.38), 0.44, 0.42], [Vector3(0, 4.40, -0.40), 0.38, 0.37],
+			[Vector3(0, 4.49, -0.41), 0.20, 0.24]])
+	_poniatowski_bronze([[Vector3(0, 4.25, -0.40), 0.45, 0.44],
+			[Vector3(0, 4.33, -0.41), 0.46, 0.43]], col.lightened(0.10))
 
 
 func _build_palac_saski() -> void:
@@ -1058,7 +1206,7 @@ func _saski_gallery() -> void:
 		kit_colonnade(-SASKI_HALF_GALLERY, SASKI_HALF_GALLERY, 12, v, g + 5.95, g + 14.25,
 				SASKI_STONE.lightened(0.1), 0.475, Order.CORINTHIAN)
 	_lbox(0.0, 0.0, SASKI_HALF_GALLERY, 3.85, g + 14.25, g + 15.16, SASKI_STONE)
-	_lbox(0.0, 0.0, SASKI_HALF_GALLERY, 4.12, g + 15.16, g + roof, SASKI_STONE, M_STONE, SASKI_ROOF)
+	_lbox(0.0, 0.0, SASKI_HALF_GALLERY, SASKI_GALLERY_FACE, g + 15.16, g + roof, SASKI_STONE, M_STONE, SASKI_ROOF)
 	# Pierced stone rails at the column bases and above the entablature. The balusters
 	# are two-sided cut-outs between solid masonry rails.
 	for v: float in [-3.57, 3.57]:
