@@ -34,6 +34,10 @@ landmark mesh, and the square's granite lawn edge adds 40 triangles to the masts
 2026-12-04, row 79: the fresh integrated bake measured s_-3_2 at 56 nodes, 40 pieces and
 2127009 bytes (up from 54, 39 and 2025208). The campus sector packs the Elektrotechniki,
 Fizyki and Nowa Kreślarnia replacement meshes, including their facade and night geometry.
+2026-12-04: recorded s_-3_3 at 40 nodes (up from 36; pieces and bytes within the record). The low
+walls (tools/object_types.py v7, PR #1302) class two of its lines S, a plaster wall at (-1274, 1728)
+and a tram railing at (-1296, 1621): a wall the game can break is built as its own breakable body,
+not inside the sector's static collider (city_barriers.gd SOFT_CLASSES). Measured by CI's prebuilt bake.
 
 2026-12-04: the north-east area (PR #1319, docs/design/ne-corner.md) recorded: row -6 is new
 (s_-3_-6 .. s_4_-6, 14-44 nodes, 0.15-0.78 MB) and row -5 goes from the empty cut corner (1-10

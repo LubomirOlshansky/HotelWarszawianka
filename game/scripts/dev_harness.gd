@@ -29,6 +29,8 @@ var _bench_done := false
 var _spot_i := 0
 ## --push-parked: the shot's push was made (once); --smash-fence: the smashes made so far.
 var _push_parked_done := false
+## --pin: the target was put (once).
+var _pin_done := false
 var _smash_done := 0
 var _sweep_i := 0
 var _rig_path := PackedVector2Array()
@@ -689,7 +691,12 @@ func _cam_log_frame(dt: float) -> void:
 
 
 ## --clicks: press on frame F, release on F + 2 (through Input, as a real click would come).
+## --pin=X,Z (2026-12-03): the picked place there as the target, once the world is up.
 func _inject_clicks() -> void:
+	if m.flags.pin_flag != Vector2.INF and not _pin_done and m._started:
+		_pin_done = true
+		m.quest_pin = {"at": m.flags.pin_flag, "id": "pin", "group": "pin", "line": 0, "colour": Color("#ffb347")}
+		print("pin: the target at %d,%d" % [roundi(m.flags.pin_flag.x), roundi(m.flags.pin_flag.y)])
 	for c in m.flags.clicks:
 		if m.frame != c.z and m.frame != c.z + 2:
 			continue

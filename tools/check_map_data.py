@@ -145,6 +145,13 @@ ALL_DEFAULT_MAX = 11.3
 # North-east area (4 Dec 2026, PR #1319): 856 lines, 372 gaps (951.3 m), 613 gate ends (256 by paths,
 # 357 by service roads), 0 leaves. Before: the line above.
 GATES_EXPECTED = {"lines": 856, "gaps": 372, "gap_m": 951.3, "ends": 613, "leaves": 0}
+# The low walls (F, 2026-12-03, tools/object_types.py v7, `low_hard` below): the low hard lines kept
+# hard on purpose: 182 with a hazard behind (deck 93, drop 66, water 23), 8 landmark site looks on
+# Plac Zamkowy, 7 of another thread's (Plac Defilad's south-west corner), 1 the --wander survey's trap
+# (a tram stop's railing). Recorded on purpose; a change to the rules or the lines changes it.
+# North-east area (4 Dec 2026, PR #1319): 221: main's 195 away from the corner and its seam band, the same
+# lines, plus 26 in it (17 by water, 9 by a drop: the river front and the Gdański bridge approaches).
+LOW_KEPT = 221
 # docs/DEMO.md 7 row 7: the lane graph's strongly connected share at least this.
 SCC_SHARE = 0.95
 
@@ -231,6 +238,7 @@ def main() -> int:
         report("FAIL", "palm", "missing (bake_osm.py writes it from GUGIK_NOT_TREES)")
 
     barrier_types(data, report)
+    low_hard(data, report)
     barrier_gates(data, report)
     deck_refs(data, report)
 
@@ -319,6 +327,29 @@ def deck_refs(data, report, cell=20.0):
     report("OK" if n == 0 else "FAIL", "deck refs",
            "%d elements name a deck group, %d lie away from its pieces%s" % (
                total, n, "".join("; %s %d (first at %s, %s group %s)" % ((k, len(v)) + v[0]) for k, v in sorted(bad.items()))))
+
+
+def low_hard(data, report):
+    """The low walls (F, 2026-12-03, tools/object_types.py v7; v6 before #1312): no barrier line of class H stands
+    1.2 m or lower by its setting height `hs` without a reason to stay hard (a drop, water, a deck or
+    the tracks behind it, a guard rail's or parapet's type, a landmark site's look, another thread's
+    lines, a --wander trap: object_types.soft_low_keep). Before v7: 730 such lines, 21.4 km (rail_tram
+    10.7, the housing yards' 1.2 m walls 7.1, the stairs' balustrades 3.6); after: 0 (729 broken, 1
+    trap kept), and LOW_KEPT kept hard on purpose. A map not at v7 yet says so and passes."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import object_types
+    rows = object_types.low_hard(data)
+    traps = [i for i, why in rows if why is None]
+    kept = len(rows) - len(traps)
+    km = sum(math.dist(*pair) for i in traps for pair in zip(object_types.pairs(data["lines"][i]["p"]),
+                                                              object_types.pairs(data["lines"][i]["p"])[1:])) / 1000
+    if int((data.get("object_types") or {}).get("v", 0)) < 7:
+        report("OK", "low hard", "the map is not at object_types v7 yet: %d lines (%.1f km) hard at 1.2 m or lower "
+               "with no reason (tools/object_types.py apply)" % (len(traps), km))
+        return
+    report("OK" if not traps and kept == LOW_KEPT else "FAIL", "low hard",
+           "%d lines (%.2f km) hard at 1.2 m or lower with no reason to be (want 0); %d kept hard on purpose "
+           "(expected %d: tools/object_types.py --low-hard lists them)" % (len(traps), km, kept, LOW_KEPT))
 
 
 def barrier_gates(data, report):
