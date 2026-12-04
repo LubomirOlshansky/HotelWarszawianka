@@ -259,8 +259,8 @@ func sprite(tex: Texture2D, src: Rect2, x: float, y: float, k := 1.0, mod := Col
 	var at := Vector2(roundf(o.x + roundf(x) * u), roundf(o.y + roundf(y) * u))
 	var size := src.size * k * u
 	if flip:
+		# A negative width mirrors the region in place (Godot flips it without moving the rect).
 		size.x = -size.x
-		at.x -= size.x
 	ci.draw_texture_rect_region(tex, Rect2(at, size), src, mod)
 
 

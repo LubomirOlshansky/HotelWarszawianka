@@ -14,8 +14,8 @@ extends "res://scripts/activity.gd"
 ##
 ## Flags (dev_flags.gd `chairs_flag`, read here): --chairs=0 (none), --chairs=gp (straight to the grid a
 ## moment after the join, the thumbs drive) with any of `:bot` (the decent script drives chair 0: shots,
-## the run step), `:seed:N`, `:feel:kick|roll`, `:steer:slide|point`, `:track:tour|oval`, `:zoom:N` (12 to
-## 20 px a metre), `:league:gentle|staz|etat|zarzad`, `:items:0` and `:hazards:0` (PR 2b: either off; both on
+## the run step), `:seed:N`, `:feel:kick|roll`, `:steer:slide|point`, `:track:tour|oval`, `:zoom:N` (14 to
+## 28 px a metre across the world canvas), `:league:gentle|staz|etat|zarzad`, `:items:0` and `:hazards:0` (PR 2b: either off; both on
 ## by default, the kick feel on the tour); --chairs-log (`chairs:` lines: the join, the start,
 ## each lap with its time and place, the finish, one `race` line a race for F's phone session).
 ##
@@ -170,7 +170,7 @@ static func parse(flag: String) -> Dictionary:
 				if v in Sim.TRACKS:
 					out["track"] = v
 			"zoom":
-				out["zoom"] = clampf(float(v), 12.0, 20.0)
+				out["zoom"] = clampf(float(v), Match.ZOOM_MIN, Match.ZOOM_MAX)
 			"league":
 				if v in Sim.LEAGUES:
 					out["league"] = v
