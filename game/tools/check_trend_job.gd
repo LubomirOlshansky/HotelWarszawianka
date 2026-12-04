@@ -34,6 +34,7 @@ const Trend := preload("res://scripts/trend_job.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const RealWallet := preload("res://scripts/wallet.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const CityLife := preload("res://scripts/city_life.gd")
@@ -1770,10 +1771,21 @@ func _ml_grades() -> void:
 
 ## A kebab MLASK from the request to the graded review: the wish on the card and the status, Kemal's
 ## counter at the queue (the world held, the ticket), the clock from WYJDŹ, the grade and the pay.
-## `wrong`: the stand makes the first dish and sauce whatever he wished (the grade drops, no 10).
+## `wrong`: the stand makes the first dish and sauce whatever he wished (the grade drops, no 10) and
+## tips Kemal's jar. The money is the real wallet.gd's (not saved): the only writes are the jar's
+## 2 zł when tapped and the review's pay; the tab charges nothing.
 func _mlask_kebab_run(wrong: bool) -> void:
 	_rig({"kemal_mlask": true})
 	crowds.add(Crowds.KEMAL_ID, KUKLA_1 + Vector2(40.0, 0.0), Vector2(0.0, 1.0))
+	var real: Node = RealWallet.new()
+	real.persistent = false
+	real.zl = 100
+	real.keep = {"kemal_mlask": true}
+	world.add_child(real)
+	tj.wallet = real
+	var spent: Array = []
+	real.changed.connect(func(_z: int, _r: int, delta: int) -> void: spent.append(delta))
+	var z_start: int = real.zl
 	tj.mlask_kebab = true
 	tj.autopilot = false
 	_hour(12.0, 1)
@@ -1800,11 +1812,14 @@ func _mlask_kebab_run(wrong: bool) -> void:
 	s.tap_hello()
 	s.pick(0 if wrong else wish.x)
 	s.pick(0 if wrong else wish.y)
+	if wrong:
+		_ok(ui.pay_tip.call() and real.zl == z_start - Trend.KebabStand.TIP, "the tip jar: %d zł from the real wallet" % Trend.KebabStand.TIP)
 	for i in 900:
 		if s.phase == s.Phase.DONE:
 			break
 		s.tick(1.0 / 60.0, s.phase == s.Phase.POUR and s.level < (s.green().x + s.green().y) * 0.5)
 	_ok(s.price() == 0 and s.phase == s.Phase.DONE, "nothing to pay")
+	_ok(real.zl == z_start - (Trend.KebabStand.TIP if wrong else 0), "at the counter the wallet loses only the tapped jar (%d zł)" % (z_start - real.zl))
 	ui._leave()
 	for i in 120:
 		if not ui.inside:
@@ -1812,7 +1827,7 @@ func _mlask_kebab_run(wrong: bool) -> void:
 		ui._process(1.0 / 30.0)
 	_ok(not ui.inside and _in_stage(Trend.Stage.DELIVER) and hud.visible and car.process_mode == Node.PROCESS_MODE_INHERIT, "WYJDŹ: the world back, to the van")
 	_ok(_toast("Kebab dla Kebabula! Wieź, póki ciepły", "Kebabulo's kebab! Bring it while it's hot") and tj._clock == 0.0, "the kebab toast, the clock from now")
-	var m0 := wallet.money
+	var m0: int = real.zl
 	var par: float = tj.order["par"]
 	tj._clock = par - 1.0
 	_arrive()
@@ -1823,7 +1838,9 @@ func _mlask_kebab_run(wrong: bool) -> void:
 	_ok(_sub() == "done" and hud.card == "RECENZJA · %s" % gw[0] and absf(float(tj.order["grade"]) - g) < 0.01, "the review grades the kebab: %s" % gw[1])
 	_ok((g == 10.0) == (dish_ok and sauce_ok), "his kebab is a 10, another is not")
 	var r := Trend.ml_pay(float(tj.order["road"]), true, true, g)
-	_ok(wallet.money == m0 + int(r["zl"]) and int(r["tip"]) == (Trend.ML_TIP if g >= 8.5 else 0), "the pay: %d zł, tip %d" % [int(r["zl"]), int(r["tip"])])
+	_ok(real.zl == m0 + int(r["zl"]) and int(r["tip"]) == (Trend.ML_TIP if g >= 8.5 else 0), "the pay: %d zł, tip %d" % [int(r["zl"]), int(r["tip"])])
+	var want_writes: Array = [-Trend.KebabStand.TIP, int(r["zl"])] if wrong else [int(r["zl"])]
+	_ok(spent == want_writes, "the real wallet's writes in the whole run: %s (want %s)" % [str(spent), str(want_writes)])
 	_ok(hud.body.contains("Chciał: %s" % ww[0]) and hud.body_en.contains("Wanted: %s" % ww[1]), "the review names the wish")
 	_ok(dlg.line_asks[-1] == "mrozulo_review:%s" % Trend.ml_roast(dish_ok, sauce_ok, tj._clock, par, "good"), "the roast's line asked")
 	_press(0)
