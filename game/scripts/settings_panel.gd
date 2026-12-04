@@ -316,11 +316,16 @@ func _build() -> void:
 	# its own clock, F 2026-11-19).
 	_heading(drive[1], "Pogoda", "Weather")
 	_segments(drive[1], "weather", WEATHER)
-	_heading(drive[1], "Ruch uliczny", "Traffic")
-	_steps(drive[1], "traffic", TRAFFIC, 200.0)  # narrower in GRA's second column (375 pt phones)
-	# The race rivals (ROADMAP "Race difficulty option"): a steps row like the traffic's, same width.
-	_heading(drive[1], "Rywale", "Race rivals")
-	_steps(drive[1], "rivals", RIVALS, 200.0)
+	# The traffic and the race rivals (ROADMAP "Race difficulty option") side by side, two narrow steps
+	# rows: one more row under the weather would make GRA the tallest page and shrink the panel.
+	var pair := HBoxContainer.new()
+	pair.add_theme_constant_override("separation", _px(8))
+	drive[1].add_child(pair)
+	for row: Array in [["Ruch uliczny", "Traffic", "traffic", TRAFFIC], ["Rywale", "Race rivals", "rivals", RIVALS]]:
+		var half := VBoxContainer.new()
+		pair.add_child(half)
+		_heading(half, row[0], row[1])
+		_steps(half, row[2], row[3], 100.0)
 	# Obraz · Picture: the camera angle and colours; Quality; the photo mode. (Frame rate and
 	# Piksel/Pełny went to DEV in step 3.) 2026-11-01 (F): the Style picker is gone; 2026-11-22 (F):
 	# the Retro filter too. Camera angle: follow_camera.gd PITCHES, key "angle".

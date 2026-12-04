@@ -17,7 +17,7 @@ this page is the cut after the critique.)
 ## 2. The setting
 
 **GRA → "Rywale · Race rivals": LUZIK · NORMALNIE · OSTRO (EASIER · NORMAL · HARDER)**, a steps row
-like the traffic's, default NORMALNIE, saved in settings.cfg `[game] rivals` (0, 1, 2), out-of-range
+beside the traffic's (one row, so GRA does not grow and shrink the panel: check_hud), default NORMALNIE, saved in settings.cfg `[game] rivals` (0, 1, 2), out-of-range
 values clamp. PRZYWRÓĆ DOMYŚLNE puts it back. Read at each race's start; a change counts from the
 next race.
 
@@ -42,8 +42,8 @@ next race.
 
 ## 4. Owners
 
-- Setting: settings.gd (`rivals`, `player_defaults`), settings_panel.gd (`RIVALS`, a `_steps` row in
-  GRA's second column under the traffic), main.gd `_on_setting` / `_settings_state` (net zero lines:
+- Setting: settings.gd (`rivals`, `player_defaults`), settings_panel.gd (`RIVALS`, a `_steps` row beside the traffic in
+  GRA's second column), main.gd `_on_setting` / `_settings_state` (net zero lines:
   the `tajny` arm became one line like `ghost`).
 - Rule: ladder.gd (`level_of`, `race_ease`, `at_level`, `eased`'s LAT_MIN). rivals.gd and
   street_meet.gd copy `ctx.settings` in `install` and read the level at the race's start. No new
