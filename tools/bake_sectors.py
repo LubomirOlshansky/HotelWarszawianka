@@ -137,6 +137,8 @@ SITE_NAMES = ["Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "R
               "Muzeum Wodociągów i Kanalizacji",
               "Telewizja Polska", "Naczelny Sąd Administracyjny",
               'Dom Katolicki "Roma"',  # Named outline, west wing and auditorium.
+              "Mercure Warszawa Grand", "Mercure Warszawa Centrum",
+              "Polska Grupa Energetyczna", "Centrum Giełdowe",
               "Biblioteka Publiczna m.st. Warszawy"]  # Koszykowa library's unnamed rear halls
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
@@ -265,6 +267,7 @@ SITE_AREAS = [
     # The 14 unnamed Jana Pawła II retail partitions and the Nowolipie 17B slab.
     (-2119.0, -1033.0, -2074.0, -966.0),
     (-2217.0, -1047.0, -2214.0, -1043.0),  # Pasaż Muranów: unnamed south retail outline
+    (-2174.0, -1405.0, -2169.0, -1401.0),  # SP 210: unnamed covered link beside the named school and gym
     (-450.0, 1580.0, -385.0, 1670.0),       # Kościół Zbawiciela's nave and towers (landmarks.gd ZB_*; MDM's box ends at z 1620)
     (-490.0, 1525.0, -350.0, 1615.0),       # Plac Zbawiciela's colonnades (landmarks.gd _find_zbawiciela_plac: the 7.6 m roof parts)
     # the church kit (landmarks.gd CHURCHES): the outline under each church's `at` point

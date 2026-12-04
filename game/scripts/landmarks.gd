@@ -216,6 +216,15 @@ const INFO := {
 	"plywalnia_foka": ["Pływalnia Foka",
 			"Pływalnia przy Esperanto 5 z łukowym dachem i świetlikami.",
 			"A blue swimming hall at Esperanto 5 with a curved roof and skylights."],
+	"dom_studencki_4": ["Dom studencki nr 4",
+			"Akademik przy Zamenhofa 10A, za blokiem od ulicy.",
+			"A student residence set back from Zamenhofa Street at 10A."],
+	"bursa_6": ["Bursa nr 6",
+			"Bursa przy Okopowej 55A, z łukiem przy północnym narożniku.",
+			"A residence at Okopowa 55A with a curved northern corner."],
+	"sp_210": ["Szkoła Podstawowa nr 210",
+			"Szkoła przy Karmelickiej 13 z krytym przejściem do hali.",
+			"The school at Karmelicka 13 has a covered link to its gym."],
 	"intraco": ["Intraco",
 			"Wieżowiec biurowy z 1975 roku przy Stawki 2, w ciemnozielonym szkle.",
 			"A 1975 office tower at Stawki 2, wrapped in dark teal mirror glass."],
@@ -908,6 +917,12 @@ const INFO := {
 	"villa_bogoria": ["Villa Bogoria",
 			"Wapienna fasada i tarasy na rogu Długiej i Starych Nalewek.",
 			"Limestone curves below terraces at Długa and Stare Nalewki."],
+	"mercure_grand": ["Meridian Grand",
+			"Hotel przy Kruczej z szerokim zadaszeniem i szklaną koroną.",
+			"A Krucza hotel with a broad canopy and a glass crown."],
+	"mercure_centrum": ["Meridian Central",
+			"Hotel przy Złotej z kamiennymi skrzydłami i łamanym szkłem.",
+			"A hotel on Złota with stone wings and folded glass."],
 	"bagienski": ["Kamienica Karola Bagieńskiego",
 			"Kamienica przy Chmielnej 122 z żelaznymi balkonami i dwoma podwórzami.",
 			"A tenement at Chmielna 122 with iron balconies and two courtyards."],
@@ -950,6 +965,12 @@ const INFO := {
 	"saski_park": ["Saski Park",
 			"Łuk szklanych biur przy Królewskiej, naprzeciw Ogrodu Saskiego.",
 			"A curved glass office on Królewska, by the Saxon Garden."],
+	"graniczna_a": ["Osiedle Graniczna – Grzybowska",
+			"Dwa wykusze nad podcieniami handlowymi przy Grzybowskiej.",
+			"Two projecting bays over the Grzybowska shopping arcade."],
+	"graniczna_b": ["Osiedle Graniczna – od parku",
+			"Tarasowe skrzydła otaczają dziedziniec od strony parku.",
+			"Terraced wings enclose a courtyard on the park side."],
 	"grzybowska_park": ["Grzybowska Park",
 			"Szklany łuk i kamienne skrzydło przy Grzybowskiej 5A.",
 			"A sweep of glass and a stone wing at Grzybowska 5A."],
@@ -1367,6 +1388,12 @@ const INFO := {
 	"bgk": ["Gmach Banku Gospodarstwa Krajowego",
 			"Al. Jerozolimskie 7, 1928–31: kamienny gmach Rudolfa Świerczyńskiego.",
 			"Al. Jerozolimskie 7, 1928–31: Rudolf Świerczyński's granite bank."],
+	"pge_hq": ["Polska Grupa Energetyczna",
+			"Dawne Ministerstwo Energetyki z kamienną fasadą przy Mysiej 2.",
+			"The former Ministry of Energy at Mysia 2."],
+	"centrum_gieldowe": ["Centrum Giełdowe",
+			"Gmach giełdy z przeszklonym atrium przy Książęcej 4.",
+			"The stock exchange with a glass atrium at Książęca 4."],
 	"ufficio_primo": ["Ufficio Primo",
 			"Wspólna 62, 1952: kamienna kostka Marka Leykama, dziś biura.",
 			"Wspólna 62, 1952: Marek Leykam's stone cube, offices today."],
@@ -1985,6 +2012,9 @@ func _find_sites() -> void:
 	_find_kamienica_muranow()
 	_find_pasaz_muranow()
 	_find_plywalnia_foka()
+	_find_dom_studencki_4()
+	_find_bursa_6()
+	_find_sp_210()
 	_find_intraco()
 	_find_intraco_prime()
 	# R5 of docs/design/start-area-real.md: the Cepelia pavilion and Zodiak.
@@ -2084,6 +2114,8 @@ func _find_sites() -> void:
 	_find_bracka()
 	# The BGK building next to Vitkac (F, 2026-11-03), from the Mac photo gather.
 	_find_bgk()
+	_find_pge_hq(_landmark("Polska Grupa Energetyczna"))
+	_find_centrum_gieldowe(_landmark("Centrum Giełdowe"))
 	# Ufficio Primo, Wspólna 62 (spec 2026-11-26): the whole stone cube from its four corners.
 	_find_ufficio_primo()
 	_find_komuna_warszawa()
@@ -2299,6 +2331,8 @@ func _find_sites() -> void:
 	_find_skorupki_and_zurawia()
 	_find_nobu_and_sww()
 	_find_ibis_hotels()
+	_add_site("mercure_grand", [_landmark("Mercure Warszawa Grand")])
+	_add_site("mercure_centrum", [_landmark("Mercure Warszawa Centrum")])
 	var bagienski := _landmark("Kamienica Bagieńskiego")
 	if bagienski.size() >= 3:
 		_add_site("bagienski", [bagienski])
@@ -2322,6 +2356,7 @@ func _find_sites() -> void:
 	if pasaz_saski.size() >= 3:
 		_add_site("pasaz_saski", [pasaz_saski])
 	_find_saski_park()
+	_find_graniczna()
 	var grzybowska_park := _landmark("Grzybowska Park")
 	if grzybowska_park.size() >= 3:
 		_add_site("grzybowska_park", [grzybowska_park])
@@ -2671,6 +2706,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_ibis_styles(s)
 			"ibis_budget":
 				_build_ibis_budget(s)
+			"mercure_grand":
+				_build_mercure_grand(s)
+			"mercure_centrum":
+				_build_mercure_centrum(s)
 			"sad_okregowy":
 				_build_sad_okregowy(s)
 			"nbp":
@@ -2821,6 +2860,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_pasaz_saski(s)
 			"saski_park":
 				_build_saski_park(s)
+			"graniczna_a":
+				_build_graniczna_a(s)
+			"graniczna_b":
+				_build_graniczna_b(s)
 			"grzybowska_park":
 				_build_grzybowska_park(s)
 			"mik":
@@ -3110,6 +3153,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_pasaz_muranow(s)
 			"plywalnia_foka":
 				_build_plywalnia_foka(s)
+			"dom_studencki_4":
+				_build_dom_studencki_4(s)
+			"bursa_6":
+				_build_bursa_6(s)
+			"sp_210":
+				_build_sp_210(s)
 			"intraco":
 				_build_intraco(s)
 			"intraco_prime":
@@ -3298,6 +3347,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_sheraton(s)
 			"bgk":
 				_build_bgk(s)
+			"pge_hq":
+				_build_pge_hq(s)
+			"centrum_gieldowe":
+				_build_centrum_gieldowe(s)
 			"ufficio_primo":
 				_build_ufficio_primo(s)
 			"komuna_warszawa":
