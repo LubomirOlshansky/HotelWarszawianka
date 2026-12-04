@@ -125,7 +125,10 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## measured the same as its then-main (47749 on both city paths); recorded as 47310 = main after #1321.
 ## 2026-12-04 (rows 68-70: +0): the replacement building walls fall outside these six sectors.
 ## The fresh merged bake matched the then-main count on both city paths; recorded at main's 47310 after #1321.
-const TOTAL := 47310
+## 2026-12-04 (rows 71-72: -213): the NSA walls replace LoD2 and street-block collision in (-2, 0).
+## TVP and the row 72 sites lie outside the six sampled sectors. Both city paths agree on a fresh
+## bake: 47631 → 47418 after #1313; rebased onto main's 47310 after #1321/#1327 as 47310 - 213 = 47097.
+const TOTAL := 47097
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The
