@@ -9030,7 +9030,11 @@ func _build_kamienica_osnosa(site: Dictionary) -> void:
 	var wing := _lpoly([[13.83, -38.81], [33.4, -21.94], [31.9, -15.25],
 			[27.2, -19.2], [26.02, -18.84], [20.79, -22.7], [21.03, -23.66], [11.05, -32.37]])
 	_osnos_court_wing(wing, foot)
-	_collide(outline)
+	# The lane ends at the Twarda frontage. Recess the car wall just at the approach,
+	# where the car's front corner overhangs the mapped outline as it turns in.
+	var lane_clearance := _lrect(Rect2(16.5, -0.4, 1.5, 1.0))
+	for ring: PackedVector2Array in Geometry2D.clip_polygons(outline, lane_clearance):
+		_collide(ring)
 	for u: float in [6.3, 16.8, 26.5]:
 		kit_chimney(u, -6.23, _g + 23.32, 0.82, OSNOS_BRICK, 0.74)
 	kit_chimney(17.65, -33.8, _g + 21.12, 0.88, OSNOS_BRICK, 0.72)

@@ -1853,6 +1853,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		tiles[Chunked.tile_of(c)] = true
 	if key == "kemal":
 		_check_kemal_shop(rec)
+	if key == "kamienica_osnosa":
+		_check_osnosa_lane(map._wall_faces, walls0)
 	var cells := 0
 	for c in map._roof_nx * map._roof_nz:
 		if marks._pick.decode_u16(c * 2) == k + 1:
@@ -1879,6 +1881,18 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		problems.append("%s: no info card" % key)
 	else:
 		_check_card(key, card)
+
+
+## The front of the lane 0 test car at the Twarda dead end, in plan (check_drive, edge 2878).
+func _check_osnosa_lane(faces: PackedVector3Array, first: int) -> void:
+	var left := Vector2(-1827.046, 85.283)
+	var right := Vector2(-1826.908, 83.288)
+	for i in range(first, faces.size(), 6):
+		var a := Vector2(faces[i].x, faces[i].z)
+		var b := Vector2(faces[i + 1].x, faces[i + 1].z)
+		if Geometry2D.segment_intersects_segment(a, b, left, right) != null:
+			problems.append("kamienica_osnosa: the Twarda car wall crosses the dead-end lane at (-1827, 84)")
+			return
 
 
 ## Verify that a lit entrance still reaches the existing queue and there is a tube fascia above it.
