@@ -1076,6 +1076,12 @@ const INFO := {
 	"teresy": ["Kościół św. Teresy od Dzieciątka Jezus",
 			"Jasny kościół parafialny przy Tamce, z wysokimi łukowymi oknami, okrągłym oknem i wielkim portalem.",
 			"A light parish church on Tamka, with tall arched windows, a round window and a big arched porch."],
+	"solec_residence": ["Solec Residence",
+			"Jasne skrzydła mieszkalne i zielone tarasy nad Wisłą.",
+			"Pale apartment wings and planted terraces by the Vistula."],
+	"gfk_polonia": ["Ludna 2",
+			"Biurowiec z niebieskoszarym szkłem i ściętymi narożnikami.",
+			"An office block with blue-grey glass and chamfered corners."],
 	"ateneum": ["Teatr Ateneum",
 			"Szary dom teatru przy Jaracza, z kolumnowym portykiem i kolorowym napisem nad wejściem.",
 			"The theatre's grey house on Jaracza, with a columned porch and the colourful name over the door."],
@@ -2080,6 +2086,7 @@ func _find_sites() -> void:
 		_add_site("grzybowska_park", [grzybowska_park])
 	_find_min_nauki()
 	_find_kiersnowska()
+	_find_solec_ludna()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2269,6 +2276,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_ateneum(s)
 			"lipowa1a":
 				_build_lipowa1a(s)
+			"solec_residence":
+				_build_solec_residence(s)
+			"gfk_polonia":
+				_build_gfk_polonia(s)
 			"wiadukt_markiewicza":
 				_build_markiewicz(s)
 			"szaja":

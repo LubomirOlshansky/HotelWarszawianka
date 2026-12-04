@@ -382,3 +382,330 @@ func _l1a_loggias(a: Vector2, b: Vector2, out: Vector2, y0: float, y1: float, ru
 				Vector3(la.x, yt, la.y) - o3 * deep, Vector3.DOWN, L1A_SLAB.darkened(0.25))
 
 
+# --- Solec Residence and Ludna 2 (docs/landmarks/specs, row 75) ------------------------
+
+func _find_solec_ludna() -> void:
+	for entry: Array in [["solec_residence", "Solec Residence", "886788999"],
+			["gfk_polonia", "GfK Polonia", "28542685"]]:
+		var outline := _landmark(entry[1])
+		if outline.size() < 3:
+			continue
+		_add_site(entry[0], [outline])
+		sites[-1]["raw"] = outline
+		sites[-1]["replaces_photo_front"] = entry[2]
+
+
+const SOLEC_RESIDENCE_WALL := Color("#d4cbbb")
+const SOLEC_RESIDENCE_FRAME := Color("#282a30")
+const SOLEC_RESIDENCE_GLASS := Color("#637584")
+const SOLEC_RESIDENCE_PLINTH := Color("#34383c")
+const SOLEC_RESIDENCE_TOWER := Color("#3f4449")
+const SOLEC_RESIDENCE_MEMBRANE := Color("#777a7c")
+const SOLEC_RESIDENCE_GREEN := Color("#737148")
+const SOLEC_RESIDENCE_PAVING := Color("#a87054")
+
+
+## The three named-plan wings around the court, with two roof levels over Wioślarska.
+func _build_solec_residence(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["raw"]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var origin := Vector2(1005.4, 114.8)
+	kit_front(origin, origin + Vector2(0.611, 0.792))
+	var base := _g + 3.8
+	var eave := _g + 20.0
+	var wall := SOLEC_RESIDENCE_WALL
+	var roof := SOLEC_RESIDENCE_MEMBRANE
+	var green := SOLEC_RESIDENCE_GREEN
+	_prism(outline, _g - 0.85, base, SOLEC_RESIDENCE_PLINTH, SOLEC_RESIDENCE_PLINTH)
+	_collide(outline)
+	_cap(_rect(10.3, 5.9, 8.4, 4.5), base + 0.04, green.darkened(0.12))
+
+	# The limestone ring links the wings around the open court and its low planted return.
+	var upper := _lpoly([[19.6, -0.6], [68.3, -0.6], [68.3, 5.4], [92.9, 5.4],
+		[96.0, 25.0], [76.45, 29.9], [74.05, 20.05], [74.05, 13.2],
+		[45.6, 13.2], [46.8, 23.7], [58.25, 24.7], [62.95, 37.4],
+		[24.9, 47.0], [21.45, 33.1], [19.6, 12.4]])
+	_prism(upper, base, eave, wall, roof)
+	var court_return := _lpoly([[46.25, 13.25], [53.8, 13.25], [56.6, 22.35], [47.5, 22.35]])
+	_prism(court_return, base, _g + 6.2, SOLEC_RESIDENCE_PLINTH, green)
+
+	var north := _lpoly([[19.6, -0.6], [43.6, -0.6], [43.6, 13.2], [19.65, 13.2]])
+	var north_deck := _g + 21.2
+	_prism(north, eave, north_deck, wall, green)
+	_parapet(_lpoly([[19.9, -0.3], [43.3, -0.3], [43.3, 12.9], [19.95, 12.9]]), north_deck, 0.33, wall)
+	_lbox(32.6, 7.4, 5.4, 2.5, north_deck, north_deck + 1.0, roof.darkened(0.24))
+	_lbox(25.6, 3.4, 1.3, 1.0, north_deck, north_deck + 0.75, roof)
+
+	var west_deck := _g + 21.45
+	var west := _lpoly([[21.0, 14.0], [40.6, 14.0], [42.7, 25.5], [57.5, 25.5],
+		[61.4, 36.65], [25.4, 45.7], [22.6, 32.75]])
+	_prism(west, eave, west_deck, SOLEC_RESIDENCE_PLINTH, roof)
+	_parapet(_ring_out(west, -0.27), west_deck, 0.28, wall)
+	_cap(_lpoly([[22.2, 15.1], [39.4, 15.1], [41.3, 24.2], [23.1, 24.2]]), west_deck + 0.04, green)
+	_lbox(30.4, 33.9, 4.4, 3.0, west_deck, west_deck + 1.7, roof.lightened(0.14))
+	_lbox(44.5, 35.2, 7.0, 1.3, west_deck, west_deck + 1.0, roof.darkened(0.16))
+	_lbox(35.5, 27.1, 3.9, 1.1, west_deck, west_deck + 1.4, roof.lightened(0.08))
+
+	var tower_wall := SOLEC_RESIDENCE_TOWER
+	var tower_deck := _g + 30.1
+	var tower := _lpoly([[43.65, -0.32], [68.1, -0.32], [68.1, 12.95], [44.05, 12.95]])
+	_prism(tower, eave, tower_deck, tower_wall, roof.lerp(green, 0.48))
+	_parapet(_ring_out(tower, -0.26), tower_deck, 0.36, tower_wall.lightened(0.20))
+	_cap(_lpoly([[44.25, 0.15], [67.6, 0.15], [67.6, 12.4], [63.5, 12.4],
+		[63.5, 2.8], [44.25, 2.8]]), tower_deck + 0.04, SOLEC_RESIDENCE_PAVING)
+	_lbox(54.1, 6.6, 6.3, 3.1, tower_deck, _g + 32.4, tower_wall, M_STONE, roof.darkened(0.21))
+	_lbox(58.25, 10.2, 4.0, 1.15, tower_deck, tower_deck + 1.45, tower_wall)
+
+	var south := _lpoly([[74.1, 5.4], [92.9, 5.4], [96.0, 25.0], [76.45, 29.9],
+		[74.05, 20.05], [74.05, 13.2]])
+	var south_deck := _g + 22.4
+	_prism(south, eave, south_deck, wall, green)
+	_parapet(_ring_out(south, -0.28), south_deck, 0.38, wall)
+	_lbox(84.7, 17.5, 5.15, 4.55, south_deck, south_deck + 0.4, roof, M_STONE, roof)
+	_lbox(84.1, 16.8, 2.8, 2.5, south_deck + 0.4, south_deck + 2.0, roof.darkened(0.13))
+	_lbox(87.65, 19.6, 1.35, 1.65, south_deck + 0.4, south_deck + 1.25, roof.lightened(0.12))
+
+	_solec_residence_fronts(upper, north, south, tower)
+	_solec_residence_base(outline)
+
+
+## The drives past the river and Solec see different stacks. Keep the long court walls lighter
+## on geometry, with shorter runs of bare panes between the two street wings.
+func _solec_residence_fronts(upper: PackedVector2Array, north: PackedVector2Array,
+		south: PackedVector2Array, tower: PackedVector2Array) -> void:
+	_solec_residence_bays(upper[11], upper[12], upper, 5,
+			[1, 1.6, 1, 1, 1.7, 0.8, 1, 1.7, 1, 0.78, 1.15], [1, 4, 7])
+	_solec_residence_bays(south[2], south[3], south, 6, [1.45, 1, 0.8, 1.45, 1], [], [0, 3])
+	_solec_residence_bays(south[1], south[2], south, 6, [0.85, 0.75, 1.55, -0.45, 1.35], [2, 3])
+	_solec_residence_bays(north[0], north[1], north, 5, [1.65, 0.95, 0.9, 1.55, 1.8], [0, 4])
+	_solec_residence_bays(north[1], upper[1], upper, 5, [1.45, 1.5, 0.9, 0.9, 1.0, -0.7], [1])
+	_solec_residence_bays(upper[14], upper[0], upper, 5, [1, -1.1, 0.9, 1.0], [0])
+	_solec_residence_bays(south[0], south[1], south, 6, [1, 0.9, 1.45, 1.0, 0.8], [2])
+	_solec_residence_bays(tower[0], tower[1], tower, 3, [0.95, 1.05, 1, 1, 1.25, -0.55], [], [], true)
+	_solec_residence_bays(tower[1], tower[2], tower, 3, [1, 1, 1.35], [], [], true)
+	_solec_residence_bays(tower[2], tower[3], tower, 3, [1.2, 1, 1, 1, 1.2], [], [], true)
+	_solec_residence_bays(tower[3], tower[0], tower, 3, [1, 1, 1.35], [], [], true)
+
+	var courts := {5: 3, 6: 2, 7: 5, 8: 2, 9: 3, 10: 3, 13: 4}
+	for edge: int in courts:
+		var a := upper[edge]
+		var b := upper[(edge + 1) % upper.size()]
+		var width := kit_front_out(a, b, _out(upper, a, b))
+		kit_night("flats_warm")
+		var first_row := 7.65 if edge in [8, 9] else 4.55
+		var rows: Array[float] = []
+		for y: float in [4.55, 7.65, 10.75, 13.85, 16.95]:
+			if y >= first_row:
+				rows.append(_g + y)
+		kit_panes(_spread(0.6, width - 0.6, courts[edge]), rows, 1.12, 1.85, SOLEC_RESIDENCE_GLASS)
+
+
+func _solec_residence_bays(a: Vector2, b: Vector2, ring: PackedVector2Array, floors: int,
+		rhythm: Array, loggias: Array, balconies: Array = [], tower := false) -> void:
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	var weights := rhythm.duplicate()
+	if not _o.is_equal_approx(a):
+		weights.reverse()
+	kit_night("flats_warm")
+	kit_flat(5.6)
+	var columns := kit_rhythm(0.58, width - 0.58, weights)
+	var units := 0.0
+	for weight: float in weights:
+		units += absf(weight)
+	var unit := (width - 1.16) / units
+	var wall := SOLEC_RESIDENCE_TOWER if tower else SOLEC_RESIDENCE_WALL
+	var h := 20.17 if tower else 4.38
+	var step := 2.99 if floors == 6 else 3.2
+	var rail := SOLEC_RESIDENCE_FRAME
+	var bay := 0
+	for weight: float in weights:
+		if weight < 0.0:
+			continue
+		var u := columns[bay]
+		var index := bay if _o.is_equal_approx(a) else columns.size() - 1 - bay
+		var span := weight * unit
+		for row in floors:
+			var y := _g + h + step * row
+			if index in loggias:
+				kit_loggia(u, y, 2.33, span * 0.41, Rail.SCREEN, rail, wall, SOLEC_RESIDENCE_GLASS)
+			else:
+				var bars := Bars.MULLION if weight >= 1.35 and not tower else Bars.NONE
+				kit_casement(u, y + 0.25, 1.90, span * 0.33, SOLEC_RESIDENCE_FRAME,
+						SOLEC_RESIDENCE_GLASS, bars, false)
+				if index in balconies:
+					kit_balcony_run(u - span * 0.4, u + span * 0.4, y, Rail.SCREEN,
+							rail, wall, 0.95)
+		bay += 1
+	var shade_y := 29.8 if tower else (22.23 if floors == 6 else 19.82)
+	kit_shade(0.35, width - 0.35, _g + shade_y, 0.20, wall)
+
+
+func _solec_residence_base(outline: PackedVector2Array) -> void:
+	for edge: int in [5, 7, 8, 9, 12, 13, 14, 24]:
+		var a := outline[edge]
+		var b := outline[(edge + 1) % outline.size()]
+		var width := kit_front_out(a, b, _out(outline, a, b))
+		kit_night("retail_podium")
+		if edge == 5:
+			var shop := kit_rhythm(0.8, width - 0.8, [1.1, 1.0, 1.35, 1.0, 0.95])
+			for u: float in shop:
+				kit_lobby(u - 1.24, u + 1.24, 2.65, Color("#baad92"), true)
+			kit_edge_line(Vector2(0.9, _g + 3.63), Vector2(width - 0.9, _g + 3.63),
+					Color("#ffb879"), 0.12)
+			_powisle_fascia_letters("FASOLKA", width * 0.5, _g + 3.55, 0.096, Color("#fff6e5"))
+		elif edge in [14, 24]:
+			kit_night("flats_warm")
+			kit_shop_band(0.8, width - 0.8, _g + 0.32, _g + 2.86, 3.4, SOLEC_RESIDENCE_GLASS)
+			kit_lobby(width * 0.7 - 1.1, width * 0.7 + 1.1, 2.82, Color("#786e60"))
+		else:
+			kit_night("flats_warm")
+			kit_shop_band(0.5, width - 0.5, _g + 0.26, _g + 2.9, 3.35, SOLEC_RESIDENCE_GLASS)
+		kit_shade(0.65, width - 0.65, _g + 3.31, 0.17, SOLEC_RESIDENCE_PLINTH)
+
+
+const LUDNA_OFFICE_WALL := Color("#bac1bf")
+const LUDNA_OFFICE_FRAME := Color("#84928b")
+const LUDNA_OFFICE_GLASS := Color("#657d7b")
+const LUDNA_OFFICE_BLUE_GREY := Color("#394955")
+const LUDNA_OFFICE_PLINTH := Color("#424649")
+const LUDNA_OFFICE_DECK := Color("#56595f")
+const LUDNA_OFFICE_PLANT := Color("#62656a")
+
+
+## The chamfered office shaft, recessed ground level and broad inset plant storey.
+func _build_gfk_polonia(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["raw"]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var origin := Vector2(922.2, 114.7)
+	kit_front(origin, origin + Vector2(0.641, -0.768))
+	var shaft := _lpoly([[0.0, 0.0], [45.7, -0.2], [45.85, 10.45], [42.4, 16.6],
+		[23.0, 16.7], [23.0, 15.15], [16.15, 15.15], [16.15, 16.8],
+		[3.5, 16.9], [0.0, 11.2]])
+	var base := _ring_out(shaft, -0.9)
+	var soffit := _g + 4.0
+	var deck := _g + 34.4
+	var plant_top := _g + 39.2
+	_prism(base, _g - 0.85, soffit, LUDNA_OFFICE_PLINTH, Color.TRANSPARENT)
+	_soffit(shaft, soffit, LUDNA_OFFICE_PLINTH)
+	# Curtain fields start with the blue-grey spandrel colour.
+	for i in shaft.size():
+		var a := shaft[i]
+		var b := shaft[(i + 1) % shaft.size()]
+		var colour := LUDNA_OFFICE_WALL
+		if i in [1, 3, 7, 9]:
+			colour = LUDNA_OFFICE_BLUE_GREY
+		elif i == 0:
+			colour = colour.lerp(LUDNA_OFFICE_BLUE_GREY, 0.43)
+		_wall(a, b, soffit, deck, _out(shaft, a, b), colour)
+	_cap(shaft, deck, LUDNA_OFFICE_DECK)
+	_parapet(_ring_out(shaft, -0.22), deck, 0.32, LUDNA_OFFICE_WALL)
+	_collide(base)
+
+	_lbox(22.7, 8.2, 16.4, 6.6, deck, plant_top,
+			LUDNA_OFFICE_WALL.lightened(0.12), M_STONE, LUDNA_OFFICE_PLANT)
+	_parapet(_rect(22.7, 8.2, 16.2, 6.4), plant_top, 0.25, LUDNA_OFFICE_WALL)
+	_lbox(42.1, 8.3, 2.4, 3.05, deck, deck + 1.05, LUDNA_OFFICE_PLANT)
+	for light: Vector2 in [Vector2(15.0, 10.3), Vector2(31.0, 10.1)]:
+		_lbox(light.x, light.y, 0.78, 0.78, plant_top, plant_top + 0.48, LUDNA_OFFICE_WALL)
+	for vent: Vector2 in [Vector2(9.2, 5.0), Vector2(18.15, 6.2), Vector2(29.5, 4.2), Vector2(36.0, 11.5)]:
+		_lbox(vent.x, vent.y, 0.45, 0.38, plant_top, plant_top + 0.45, LUDNA_OFFICE_PLANT.darkened(0.18))
+
+
+	_ludna_office_fronts(shaft)
+	_ludna_office_base(base)
+
+
+## The pale end chamfers and the recessed three-bay strip interrupt the curtain walls.
+func _ludna_office_fronts(shaft: PackedVector2Array) -> void:
+	var punched := {2: [1, 1, 1, 1, 1], 5: [0.9, 1, 0.9], 8: [1, 1, 1, 1, 1, 1]}
+	var curtain := {1: [3, -0.32, 3], 3: [8], 7: [6], 9: [8]}
+	var rows: Array[float] = []
+	for floor in 8:
+		rows.append(_g + 5.12 + float(floor) * 3.74)
+	for edge in shaft.size():
+		var a := shaft[edge]
+		var b := shaft[(edge + 1) % shaft.size()]
+		var width := kit_front_out(a, b, _out(shaft, a, b))
+		kit_night("office_rows", 34.4)
+		if punched.has(edge):
+			var rhythm: Array = punched[edge]
+			var columns := kit_rhythm(0.55, width - 0.55, rhythm)
+			var hw := (width - 1.10) / columns.size() * 0.31
+			kit_casements(columns, rows, 1.86, hw, LUDNA_OFFICE_FRAME,
+					LUDNA_OFFICE_GLASS, Bars.NONE, false)
+			kit_shade(0.35, width - 0.35, _g + 34.16, 0.20, LUDNA_OFFICE_WALL)
+		elif curtain.has(edge):
+			var fields: Array = curtain[edge]
+			var units := 0.0
+			for group: float in fields:
+				units += absf(group)
+			var bay := (width - 0.94) / units
+			var u := 0.47
+			var spandrel := LUDNA_OFFICE_BLUE_GREY.lerp(LUDNA_OFFICE_FRAME, 0.18)
+			kit_lesenes(0.08, width - 0.08, _g + 4.18, _g + 34.12, 2, LUDNA_OFFICE_WALL, 0.30)
+			for group: float in fields:
+				var end := u + absf(group) * bay
+				if group > 0.0:
+					kit_curtain(u, end, _g + 4.18, _g + 34.12, bay, 3.74,
+							LUDNA_OFFICE_GLASS, spandrel, LUDNA_OFFICE_FRAME)
+				else:
+					kit_lesenes(u, end, _g + 4.18, _g + 34.12, 1, LUDNA_OFFICE_WALL, end - u - 0.16)
+				u = end
+		elif edge == 0:
+			# Across the service passage, the two bands of punched windows alternate with glass.
+			for f: Vector4 in [Vector4(0.08, 0.23, 4.0, 0.0), Vector4(0.23, 0.42, 4.0, 1.0),
+					Vector4(0.42, 0.58, 4.0, 0.0), Vector4(0.58, 0.84, 6.0, 1.0),
+					Vector4(0.84, 0.98, 4.0, 0.0)]:
+				var u0 := width * f.x + 0.20
+				var u1 := width * f.y - 0.20
+				if f.w == 0.0:
+					kit_curtain(u0, u1, _g + 4.18, _g + 34.12, (u1 - u0) / f.z, 3.74,
+							LUDNA_OFFICE_GLASS, LUDNA_OFFICE_BLUE_GREY, LUDNA_OFFICE_FRAME)
+				else:
+					kit_lesenes(u0, u1, _g + 4.15, _g + 34.14, 1, LUDNA_OFFICE_WALL, u1 - u0)
+					kit_panes(_spread(u0 + 0.12, u1 - 0.12, int(f.z)), rows,
+							0.93, 1.85, LUDNA_OFFICE_GLASS, 0.08)
+
+
+func _ludna_office_base(base: PackedVector2Array) -> void:
+	for edge: int in [1, 2, 3, 5, 7, 8, 9]:
+		var a := base[edge]
+		var b := base[(edge + 1) % base.size()]
+		var width := kit_front_out(a, b, _out(base, a, b))
+		kit_night("office_rows")
+		if edge == 7:
+			var doors := kit_rhythm(0.5, width - 0.5, [1, 1, -0.45, 1.2, 1.2])
+			for u: float in doors:
+				kit_lobby(u - 0.87, u + 0.87, 2.72, Color("#746c60"))
+			kit_edge_line(Vector2(width * 0.5 - 0.42, _g + 3.60), Vector2(width * 0.5 + 0.42, _g + 3.60),
+					Color("#f8b47a"), 0.13)
+			_powisle_fascia_letters("SONDA SĄSIEDZKA", width * 0.5, _g + 3.46, 0.065, Color("#fff0d9"))
+		else:
+			kit_shop_band(0.32, width - 0.32, _g + 0.45, _g + 3.06, 2.4, LUDNA_OFFICE_GLASS)
+		kit_shade(0.35, width - 0.35, _g + 3.30, 0.15, LUDNA_OFFICE_PLINTH)
+
+
+## Flat emissive glyphs share the building surface. Merge each contiguous stroke in a row.
+func _powisle_fascia_letters(word: String, centre: float, top: float, pixel: float, colour: Color) -> void:
+	var width := PixelFont.width(word)
+	var start := centre - width * pixel * 0.5
+	var rows: Array[Array] = []
+	for row in PixelFont.ROWS:
+		rows.append([])
+	PixelFont.each_pixel(word, 0, func(x: int, row: int) -> void:
+		rows[row].append(x))
+	for row in rows.size():
+		var columns := rows[row]
+		if columns.is_empty():
+			continue
+		var first: int = columns[0]
+		var last := first - 1
+		var y := top - row * pixel
+		columns.append(width + 1)
+		for x: int in columns:
+			if x > last + 1:
+				_kquad(start + first * pixel, start + (last + 1) * pixel, y - pixel, y, 0.16, colour, M_LAMP)
+				first = x
+			last = x

@@ -281,6 +281,8 @@ const BUDGET := {
 	"bibl_krasinskich": 1200,
 	"bbn": 600,
 	"pth_higieniczne": 2550,
+	"solec_residence": 2850,
+	"gfk_polonia": 2500,
 	"rez_symfonia": 2900,
 	"symfonia": 1300,
 	"stacja_dializ": 1450,

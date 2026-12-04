@@ -59,6 +59,8 @@ const BUDGET := {
 		"bibl_krasinskich": 1200,
 		"bbn": 600,
 		"pth_higieniczne": 2550,
+		"solec_residence": 2850,
+		"gfk_polonia": 2500,
 		"rez_symfonia": 2900,
 		"symfonia": 1300,
 		"stacja_dializ": 1450,
@@ -220,6 +222,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or name in ["Rezydencja Symfonia", "Symfonia", "Stacja Dializ"] \
 				or name in ["Biuro Bezpieczeństwa Narodowego", "Polskie Towarzystwo Higieniczne"] \
 				or c.distance_to(Vector2(-380.54, -928.13)) < 0.25 \
+				or name in ["Rezydencja Symfonia", "Symfonia", "Stacja Dializ", "Solec Residence", "GfK Polonia"] \
 				or name in ["Pracownia Sztuk Plastycznych", "Urząd Stanu Cywilnego Warszawa Praga-Północ", "Desa Unicum"] \
 				or (name == Landmarks.RPO_NAME and c.distance_to(Landmarks.RPO_AT) < 2.0) \
 				or name in ["Vizja Park", "Intraco Prime", "Rezydencja Foksal", "Restaura Górskiego"] \
@@ -234,6 +237,9 @@ func _check_zones(marks, data: Dictionary) -> void:
 		var want_keep: bool = (name == "Krzyż Papieski") or (str(bld.get("kind", "")) == "garage" and Rect2(80, 260, 40, 25).has_point(c)) \
 				or name in ["Pałac Potockich", "Teatr Narodowy", "Szpitalny Oddział Ratunkowy", "Przychodnia przyszpitalna"] \
 				or name in ["Gmach Mechaniki", "Budynek Starej Kotłowni"] \
+				or c.distance_to(Vector2(986.0, 135.89)) < 0.25 \
+				or c.distance_to(Vector2(983.32, 118.45)) < 0.25 \
+				or c.distance_to(Vector2(904.60, 94.64)) < 0.25 \
 				or name == "Ambasada Kanady Wydział Wizowy i Imigracji" \
 				or name in ["Izba Wytrzeźwień", "Rezydencja Warecka"] \
 				or (name == Landmarks.RPO_NAME and c.distance_to(Landmarks.RPO_AT) >= 2.0) \
@@ -299,6 +305,20 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(417.97, -1918.65)]:
 		if marks.replaces(at):
 			problems.append("Praga row 44: the neighbouring LoD2 run at %s would be dropped" % at)
+	# Solec replaces its mapped shell only. The Solec 20A tenement, the adjoining office's
+	# two LoD2 runs and the villa across the street sit outside the replacement polygon.
+	for at: Vector2 in [Vector2(981.04, 141.44), Vector2(979.33, 124.72),
+			Vector2(999.26, 116.68), Vector2(993.2, 208.2)]:
+		if marks.replaces(at):
+			problems.append("solec_residence: the neighbouring LoD2 run at %s would be dropped" % at)
+	if marks.replaces(Vector2(1030, 184)):
+		problems.append("solec_residence: the courtyard opening is covered by the replacement zone")
+	# Ludna 2 replaces its own office run. The buildings beyond the service passage keep theirs.
+	if not marks.replaces(Vector2(942.61, 101.38)):
+		problems.append("gfk_polonia: the office LoD2 run would stay")
+	for at: Vector2 in [Vector2(906.09, 94.2), Vector2(874.8, 37.22)]:
+		if marks.replaces(at):
+			problems.append("gfk_polonia: the neighbouring LoD2 run at %s would be dropped" % at)
 	# Finlandzka 10 takes the office, the low wings and stair run. Finlandzka 12 and the flats stay.
 	for at: Vector2 in [Vector2(1808.64, -339.23), Vector2(1822.21, -339.81),
 			Vector2(1794.69, -338.57), Vector2(1808.62, -347.01)]:
@@ -1058,6 +1078,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		"rpo", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski", "bbn", "pth_higieniczne":
 			marks.build(rec, Rect2(), key)
 		"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki", "boduen", "rostkowski", "krongold", "urzad_telekom", "cst", "pasaz_saski", "saski_park", "grzybowska_park", "min_nauki", "kiersnowska":
+		"rpo", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski", "solec_residence", "gfk_polonia":
 			marks.build(rec, Rect2(), key)
 		"krakowiacy":
 			marks._build_krakowiacy(s)
