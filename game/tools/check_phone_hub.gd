@@ -175,6 +175,12 @@ func _take_after_close() -> void:
 	var phone := Phone.new(main)
 	phone.hud = hud
 	hub.closed.connect(phone._closed)
+	# The stub's take_peeked must match the real one's: an `offer` argument (the audit, #1324).
+	var args: Array = []
+	for meth: Dictionary in (load("res://scripts/rides.gd") as GDScript).get_script_method_list():
+		if str(meth["name"]) == "take_peeked":
+			args = (meth["args"] as Array).map(func(a: Dictionary) -> String: return str(a["name"]))
+	_expect(args == ["offer"], "rides.gd take_peeked takes the offer the phone read (args %s)" % [args])
 	# ŁUBER: the passenger looked at is the one who gets in.
 	hub.open(Rules.model({"can_ride": true, "busy": false, "jobs_done": 0}))
 	rides.set("peeked", {"n": 7, "name": "Ivan"})
