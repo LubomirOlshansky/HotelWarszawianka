@@ -42,6 +42,9 @@ const BUDGET := {
 		"wola_center": 5500, "v_tower": 4300,
 		"sienna_center": 3000, "feniks": 2250,
 		"klif": 2900,
+		"jer85": 2650,
+		"jer87": 2650,
+		"jer91": 2900,
 		"kemal": 2700,
 		"prosta_office": 3000,
 		"zegar": 1650,
@@ -568,17 +571,35 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("torwar2: the neighbouring site %s is missing" % key)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_25844884"):
 		problems.append("torwar2: the replaced rink street block is still a site")
-	# Kemal replaces No. 89's LoD2 run. Keep the runs of Nos. 87 and 91 and the WKD stop.
-	var kemal_run := Vector2(-1653.07, 815.68)
-	if not marks.replaces(kemal_run) or _host_at(marks, kemal_run, {}).get("key") != "kemal":
-		problems.append("kemal: the slab's LoD2 run is still present")
-	for at: Vector2 in [Vector2(-1620.08, 780.27), Vector2(-1683.17, 814.09),
-			Vector2(-1670.19, 806.71), Vector2(-1579.95, 802.81)]:
+	# The adjoining avenue buildings replace their own main runs and attached parts.
+	var jerozolimskie := {
+		"jer85": [Vector2(-1591.50, 768.17), Vector2(-1588.93, 785.94)],
+		"jer87": [Vector2(-1620.08, 780.27), Vector2(-1624.99, 779.11), Vector2(-1616.57, 761.50)],
+		"kemal": [Vector2(-1653.07, 815.68)],
+		"jer91": [Vector2(-1683.17, 814.09), Vector2(-1693.07, 787.39), Vector2(-1680.72, 826.41)],
+	}
+	for key: String in jerozolimskie:
+		for at: Vector2 in jerozolimskie[key]:
+			var host := _host_at(marks, at, {}).get("key", "") as String
+			if not marks.replaces(at) or host != key:
+				problems.append("Jerozolimskie: %s should replace the run or part at %s (host %s)" % [key, at, host])
+	# The fictional shop is outside the original No. 89 replacement polygon.
+	var shop_host := _host_at(marks, Landmarks.KEMAL_DOOR, {}).get("key", "") as String
+	if shop_host in ["jer85", "jer87", "jer91"]:
+		problems.append("Jerozolimskie: %s claims Kemal's approach" % shop_host)
+	for site: Dictionary in marks.sites:
+		if site["key"] in ["pf_b12625", "pf_b10371", "pf_b7696"]:
+			problems.append("Jerozolimskie: an older photo front remains over a whole building")
+	# Shed, east court, WIG/Nowogrodzka Square fragment and the north-side street outline.
+	for at: Vector2 in [Vector2(-1670.19, 806.71), Vector2(-1579.95, 802.81),
+			Vector2(-1581.9, 824.2), Vector2(-1572.92, 827.63), Vector2(-1710.92, 788.24), Vector2(-1605, 700)]:
 		if marks.replaces(at):
-			problems.append("kemal: neighbouring run %s would be dropped" % at)
-	for at: Vector2 in [Vector2(-1592, 768), Vector2(-1722, 728), Vector2(-1632, 711)]:
-		if _host_at(marks, at, {}).get("key") == "kemal":
-			problems.append("kemal: claims a neighbour or the WKD station at %s" % at)
+			problems.append("Jerozolimskie: the neighbouring run or part at %s would be dropped" % at)
+	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "wkd_srodmiescie"):
+		problems.append("Jerozolimskie: the WKD station site is missing")
+	for at: Vector2 in [Vector2(-1722, 728), Vector2(-1632, 711)]:
+		if _host_at(marks, at, {}).get("key") in jerozolimskie:
+			problems.append("Jerozolimskie: a building claims the WKD station at %s" % at)
 	# Row 45: the ministry takes its run and leaves the detached kindergarten's run.
 	var ministry_run := Vector2(-1029.83, -498.30)
 	if not marks.replaces(ministry_run) or _host_at(marks, ministry_run, {}).get("key") != "cyfryzacja":
@@ -1284,6 +1305,12 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_klif(s)
 		"feniks":
 			marks._build_feniks(s)
+		"jer85":
+			marks._build_jer85(s)
+		"jer87":
+			marks._build_jer87(s)
+		"jer91":
+			marks._build_jer91(s)
 		"kemal":
 			marks._build_kemal(s)
 		"prosta_office":

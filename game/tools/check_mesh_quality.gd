@@ -267,6 +267,9 @@ const BUDGET := {
 	"cyfryzacja": 3000,  # Row 45 L2 cap in docs/landmarks/specs/min_cyfryzacji.md.
 	"klif": 2900,
 	"feniks": 2250,
+	"jer85": 2650,
+	"jer87": 2650,
+	"jer91": 2900,
 	"kemal": 2700,
 	"prosta_office": 3000,
 	"zegar": 1650,
