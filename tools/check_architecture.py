@@ -35,6 +35,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+from safe_rm import safe_rmtree  # noqa: E402  every folder clear goes through it (CLAUDE.md)
 PAGES = ["systems.md", "city-ai.md"]
 
 # Polish letters: a string literal with one is on-screen text (TD-19).
@@ -513,7 +515,7 @@ def selftest() -> int:
         print(f"check_architecture selftest: {'FAIL' if failed else 'OK'} ({len(cases)} cases)")
         return 1 if failed else 0
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        safe_rmtree(tmp, tempfile.gettempdir(), ignore_errors=True)
 
 
 def main() -> int:

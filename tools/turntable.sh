@@ -96,7 +96,7 @@ look_cams() {
 run_look() {
 	local look=$1 tmp=$out/.tmp_$1 solo=$1 tod=day
 	[[ $look == night ]] && { solo=lit; tod=night }
-	rm -rf $tmp; mkdir -p $tmp
+	python3 -I $ROOT/tools/safe_rm.py --root $out --mkdir $tmp || exit 3  # never `rm -rf $var` (CLAUDE.md)
 	( cd $GAME && $wrap perl -e 'alarm shift; exec @ARGV or die "cannot run $ARGV[0]: $!\n"' 600 \
 		$GODOT --path . --resolution $tile --fixed-fps 60 --quit-after $(( FRAME + 3000 )) \
 		-- --nosave --nohud --no-traffic --quality=low --time=$tod --shots=$FRAME --out=$tmp \
@@ -144,7 +144,7 @@ for look in $looks; do
 	if (( ! $#got )); then
 		print -r -- "MISSING look $look: $(grep -m1 -E '^(ERROR|SCRIPT ERROR)' $out/.tmp_$look/log.txt || tail -1 $out/.tmp_$look/log.txt) (log $out/.tmp_$look/log.txt)"
 	else
-		rm -rf $out/.tmp_$look
+		python3 -I $ROOT/tools/safe_rm.py --root $out $out/.tmp_$look || exit 3
 	fi
 done
 sheet=$out/${key}_turntable.png
