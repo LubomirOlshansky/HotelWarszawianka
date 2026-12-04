@@ -168,7 +168,7 @@ signal zoom_pressed(steps: int)       # G3 (2026-11-01): the − (+1, wider) and
 signal card_pressed(index: int)       # a button on the mission card
 signal pill_pressed                   # the context button: a rescue call that came in
 signal context_pressed(owner: String) # loop 2d-1: the context button, whoever showed it
-signal abort_pressed                  # the ✕ on the mission status
+signal abort_pressed                  # the ✕ on the mission status, tapped twice (`press_abort`)
 signal challenge_pressed              # FLASH LIGHTS: challenge the rival in front
 signal phone_pressed                  # TELEFON: main.gd opens the phone (phone_hub.gd)
 signal radio_pressed                  # RADIO: next station or off
@@ -320,6 +320,14 @@ var _status_hint_en: Label
 var _status_bar: ColorRect
 var _status_track: Control
 var _status_badge: Label
+## The status line's ✕ (`press_abort`): the first tap arms it for ABORT_CONFIRM_S, the second drops.
+var _status_abort: Button
+## s left of an armed ✕; 0 when not armed.
+var _abort_armed := 0.0
+## How long an armed ✕ waits for its second tap (s). GDD §7: "✕ asks once".
+const ABORT_CONFIRM_S := 3.0
+## An armed ✕'s tint: the kit's red, so the second tap is plainly the drop.
+const ABORT_ARMED_TINT := Color(1.0, 0.42, 0.38)
 ## Street races: the challenge button and a big banner (countdown, GO!).
 var _challenge: Button
 var _banner: Label
@@ -1937,7 +1945,8 @@ func _build_mission_panels() -> void:
 	var abort := _chip(top, "✕", "", Color(0, 0, 0, 0))
 	abort.name = "abort"
 	abort.custom_minimum_size = Vector2.ONE * TOUCH * pt
-	abort.pressed.connect(func(): abort_pressed.emit())
+	abort.pressed.connect(func(): press_abort())
+	_status_abort = abort
 	_status_icons = Control.new()
 	_status_icons.custom_minimum_size.y = 36.0 * pt
 	_status_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2530,6 +2539,33 @@ func show_status(title: String, clock: String, distance: String, hint: String, p
 func hide_status() -> void:
 	_show(_status, false)
 	_hint_key = ""  # the next quest's first hint shows
+	_arm_abort(0.0)  # a ✕ armed for one run never drops the next
+
+
+## The status line's ✕ (Astra critique #20, 2026-12-04; GDD §7 "✕ asks once"): one tap dropped
+## the run at once, so a thumb that slid onto it lost a chapter. Now the first tap arms it (red, and
+## a toast says to tap again) and only a second tap within ABORT_CONFIRM_S emits `abort_pressed`;
+## an armed ✕ that waits longer goes back to plain. True when this tap dropped the run. The full
+## map's quit has its own two taps (full_map.gd) and emits the signal itself (main.gd `_quit_quest`).
+func press_abort() -> bool:
+	if _abort_armed > 0.0:
+		_arm_abort(0.0)
+		abort_pressed.emit()
+		return true
+	_arm_abort(ABORT_CONFIRM_S)
+	toast("Dotknij ✕ jeszcze raz, żeby przerwać", "Tap ✕ again to quit", Messages.ALERT)
+	return false
+
+
+## True while the ✕ waits for its second tap.
+func abort_armed() -> bool:
+	return _abort_armed > 0.0
+
+
+func _arm_abort(secs: float) -> void:
+	_abort_armed = secs
+	if _status_abort != null:
+		_status_abort.modulate = ABORT_ARMED_TINT if secs > 0.0 else Color.WHITE
 
 
 ## The button that challenges the rival in front (key L does the same). The message director
@@ -2644,6 +2680,10 @@ func _frame(dt: float) -> void:
 	elif _ringing:
 		_ringing = false
 		Sfx.ui_stop("ring")
+	if _abort_armed > 0.0:
+		_abort_armed -= dt
+		if _abort_armed <= 0.0:
+			_arm_abort(0.0)
 	if _toast_left > 0.0:
 		_toast_left -= dt
 		_toast_box.modulate.a = clampf(_toast_left / 0.6, 0.0, 1.0)
