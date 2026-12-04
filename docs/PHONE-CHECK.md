@@ -390,6 +390,8 @@ row is named.
 | 15zzresume2 | Start a story chapter after Kebabulo (for example Kuba's padel), and close the game mid-run. Launch again and stand still | within a few seconds "Back to it" shows and the chapter runs again with no call; no other friend calls first; ✕ on it and relaunch: nothing resumes | Story chapters auto-resume |
 | 15zzrow78wsa | Open the BENCH card. Drive Pankiewicza, Aleje Jerozolimskie and the Emilii Plater–Nowogrodzka junction by day, at dusk, around 22:00 and after 03:00. Tap all three buildings and fly over their roofs. | Check WSA’s paired windows, lightwell and warm entrance, Hoserów’s passage, iron balconies and amber court stair, and WCC’s glazed corner and stepped crown. Watch how the court windows darken, flats stay patchily lit and office rows thin out. Check the adjoining blocks and frame time in BENCH. | Landmark row 78 |
 
+| 15zzpw79 | Drive Koszykowa, Noakowskiego and the campus lanes past Elektrotechniki, Fizyki and Nowa Kreślarnia by day, at dusk, in the evening and after midnight with the BENCH card open. Fly over the three roofs. | Check Elektrotechniki’s white-framed lab rows and lit entry, Fizyki’s rustication and cream entrance wash, and Nowa’s round stair and glazed link. Teaching windows thin by the hour, the closing lobbies go dark late, and the stair lights remain readable. Note FPS and watch for shimmer at driving zoom. | Row 79 Politechnika facades |
+
 ## Answers F owes that are not looks
 
 These wait in `QUESTIONS.md` and block something: the opening's "go" (drop the ignored first

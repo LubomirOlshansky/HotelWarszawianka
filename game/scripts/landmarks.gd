@@ -1040,6 +1040,15 @@ const INFO := {
 	"gmach_chemii": ["Gmach Chemii Politechniki Warszawskiej",
 			"Neorenesansowy gmach przy Noakowskiego z lat 1899-1901.",
 			"Neo-Renaissance chemistry building on Noakowskiego (1899-1901)."],
+	"pw_elektrotechniki": ["Gmach Elektrotechniki",
+			"Modernistyczny gmach z halą wysokich napięć.",
+			"Modernist teaching block with a high-voltage hall."],
+	"pw_fizyki": ["Gmach Fizyki",
+			"Gmach Stefana Szyllera z dachem auli i wieżą z kopułą.",
+			"Stefan Szyller’s physics building with a glazed aula and dome."],
+	"nowa_kreslarnia": ["Nowa Kreślarnia",
+			"Dawne kreślarnie z okrągłą klatką schodową i nowszym skrzydłem.",
+			"Former drawing school with a round stair and a newer wing."],
 	"itc": ["Instytut Techniki Cieplnej PW",
 			"Socrealistyczny gmach z lat 50. przy Nowowiejskiej z portalem.",
 			"1950s socialist-realist institute on Nowowiejska with a stone portal."],
@@ -1728,6 +1737,7 @@ func _find_sites() -> void:
 	_find_biskupow_krakowskich()
 	_find_archiwum_agad()
 	_find_gmach_chemii()
+	_find_pw_campus()
 	_find_itc()
 	_find_zygmunt()
 	_find_gaulle()
@@ -2594,6 +2604,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_politechnika(s)
 			"gmach_chemii":
 				_build_gmach_chemii(s)
+			"pw_elektrotechniki":
+				_build_pw_elektrotechniki(s)
+			"pw_fizyki":
+				_build_pw_fizyki(s)
+			"nowa_kreslarnia":
+				_build_nowa_kreslarnia(s)
 			"itc":
 				_build_itc(s)
 			"pw_elektroniki":

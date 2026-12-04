@@ -20,6 +20,9 @@ SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, piece
 2026-12-03: recorded s_-7_-4 at 27 nodes, 18 pieces and 163400 bytes (up from 23, 16
 and 149594). Vizja Park's perimeter adds a landmark body and shape, and its INFO card
 activates the landmark guard for the nearby fence, adding a hard fence body and shape.
+2026-12-03, row 79: recorded s_-3_2 at 56 nodes, 40 pieces and 2268891 bytes
+(up from 54, 39 and 2025208). The campus sector now packs the Elektrotechniki, Fizyki
+and Nowa Kreślarnia replacement meshes, including their facade and night geometry.
 
 2026-12-03: recorded s_-4_1 at 4014849 bytes (up from 3366344, +19 %; nodes 68 and pieces 48
 unchanged, so no new draw calls). The WKD slot by Varso is now a cutting: its floor, walls and the

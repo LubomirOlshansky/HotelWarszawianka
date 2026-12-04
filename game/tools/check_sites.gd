@@ -56,6 +56,9 @@ const BUDGET := {
 		"rostkowski": 3000,
 		"krongold": 2850,
 		"wsa": 1550, "hoserow": 1450, "wcc": 2100,
+		"pw_elektrotechniki": 2400,
+		"pw_fizyki": 2800,
+		"nowa_kreslarnia": 2550,
 		"rez_symfonia": 2900,
 		"symfonia": 1300,
 		"stacja_dializ": 1450,
@@ -278,6 +281,27 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for at: Vector2 in [Vector2(-1087.26, 1459.41), Vector2(-1050.97, 1481.87), Vector2(-749.69, 1380.60)]:
 		if marks.replaces(at):
 			problems.append("Politechnika: the neighbouring LoD2 run at %s would be dropped" % at)
+	# Row 79: the named shells, their attached parts, and the LoD2 bounds centres on both paths.
+	var pw_replacements := {
+		"pw_elektrotechniki": [Vector2(-1225.37, 1386.81), Vector2(-1203.99, 1386.81),
+			Vector2(-1227.22, 1425.15), Vector2(-1215, 1384.7), Vector2(-1229.9, 1425.2)],
+		"pw_fizyki": [Vector2(-1142.25, 1386.73), Vector2(-1170.1, 1375.94),
+			Vector2(-1142.4, 1388.6), Vector2(-1170, 1376)],
+		"nowa_kreslarnia": [Vector2(-1090.82, 1287.13), Vector2(-1088.5, 1288.7),
+			Vector2(-1071.9, 1319.0), Vector2(-1091.2, 1329.2)],
+	}
+	for key: String in pw_replacements:
+		for at: Vector2 in pw_replacements[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: the shell or full LoD2 run at %s would stay" % [key, at])
+	for at: Vector2 in [Vector2(-1249.52, 1428.5), Vector2(-1262, 1382), Vector2(-1232, 1356),
+			Vector2(-1234, 1427), Vector2(-1158.95, 1315.55), Vector2(-1169, 1340),
+			Vector2(-1108.38, 1249.21), Vector2(-1054, 1255), Vector2(-831, 1667),
+			Vector2(-1040, 1708), Vector2(-984, 1666)]:
+		if _host_at(marks, at, {}).get("key") in pw_replacements:
+			problems.append("Row 79: the campus neighbour at %s would be dropped" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_b11", "blk_23486005"]):
+		problems.append("Row 79: the replaced Elektrotechniki front or Fizyki street block is still a site")
 	# LoD2 uses each run's bounds centre, including the one across the hospital's curved street wall.
 	for at: Vector2 in [Vector2(803.17, -1771.39), Vector2(347.58, -1947.60)]:
 		if not marks.replaces(at):
@@ -1197,6 +1221,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks.build(rec, Rect2(), key)
 		"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki", "boduen", "rostkowski", "krongold", "urzad_telekom", "cst", "pasaz_saski", "saski_park", "grzybowska_park", "min_nauki", "kiersnowska", "pw_elektroniki", "itb", "stolowka_pw":
 		"rpo", "radziwillowa", "sad_rejonowy_ogrodowa", "nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski":
+				"pw_elektrotechniki", "pw_fizyki", "nowa_kreslarnia":
 			marks.build(rec, Rect2(), key)
 		"krakowiacy":
 			marks._build_krakowiacy(s)
