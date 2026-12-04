@@ -1,0 +1,2 @@
+part: 4
+| 15zztelekom62 | With the BENCH card open, drive Nowogrodzka past No. 45 and No. 47, continue along Poznańska, then look across the yard and fly past the CST tower. Tap both buildings. Repeat by day, dusk, 20:00, 23:30 and 03:00. | Check the pale rows, sandstone base, eagle and inscription at the old exchange, and CST's dense glass, red pier and taller brown tower. The exchange stays mostly dark, CST's rows thin out later, the yard lobby stays warm and the two roof markers stay red. Verify both cards, clear pavements and smooth frames. | Landmark row 62 |

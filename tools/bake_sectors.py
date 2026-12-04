@@ -120,6 +120,8 @@ SITE_NAMES = ["Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "R
               "Biblioteka Uniwersytecka",
               # Hotel Metropol (rebuilt whole from its parts: landmarks.gd _build_metropol_sign)
               "Hotel Metropol",
+              # The two rail pavilions and the street kiosk on the south edge of their plaza.
+              "PKP Warszawa Śródmieście", "Lussi",
               # Ujazdowski Castle (2026-11-01): a model on its mapped outline
               "Zamek Ujazdowski",
               # HOTEL PIURE's rooftop sign LORETKA (landmarks.gd _build_loretka reads its parts' height)
@@ -131,11 +133,13 @@ SITE_NAMES = ["Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "R
               "Hortus",
               # Plac Bankowy (2026-11-02): the Ratusz's colonnades stand on its mapped columns
               # (landmarks.gd _build_ratusz reads the building=column parts by the outline)
-              "Urząd Miasta Stołecznego Warszawy"]
+              "Urząd Miasta Stołecznego Warszawy",
+              "Muzeum Wodociągów i Kanalizacji"]
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")
 SITE_AREAS = [
+    (-2320.0, 1144.0, -1620.0, 1660.0),  # Filtry precinct (ujazdow.gd FT_BOUNDARY filters by the wall)
     (-930.0, 30.0, -870.0, 90.0),         # the Eastern Wall's middle tower and its parts (centre.gd TOWER_WHITE_AT)
     (-1015.0, -165.0, -950.0, -95.0),     # the Eastern Wall's north tower and its parts
     (-850.0, 225.0, -790.0, 285.0),       # Chmielna 35 and its parts (tower75)

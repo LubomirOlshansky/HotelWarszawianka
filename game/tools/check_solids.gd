@@ -116,12 +116,16 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## (47749 → 47631), measured on a fresh cloud bake of the branch after merging main, both city paths
 ## equal. The block's walls were 116 `building` faces in (-2, 0) (376 → 260, measured with and without
 ## it on the runtime path); the other 2 came in with main's merges since the last record.
-## 2026-12-03 (fence check, #1312): -8 faces (47631 → 47623 after #1313; first measured 47749 → 47741), wall class in (0, 0). The 3.4 m stray
+## 2026-12-03 (rows 62–64): -321 faces (47749 → 47428 on the fresh bake before #1313 merged; recorded as then-main plus this delta, 47631 → 47310 after it). In (-2, 1) the
+## Nowogrodzka exchanges replace their LoD2 shells and the old Telegraph Office street block
+## with landmark walls, and the landmark guard hardens nearby fence segments. The Saski Park
+## cut and the other row 63 and 64 replacements are outside these six sectors.
+## 2026-12-03 (fence check, #1312): -8 faces (first measured 47749 → 47741; recorded as then-main plus this delta, 47310 → 47302 after rows 62–64), wall class in (0, 0). The 3.4 m stray
 ## wall fragment at (181.6, 34.2) that the bake typed `removed` (class G) was still built under the
 ## classic look; build_barriers now skips removed lines in every look. The fences whose class moved
 ## (S↔H) and the six removed at the Konopnickiej car park are outside these sectors. Measured on a
 ## fresh cloud bake of the branch, both city paths equal.
-const TOTAL := 47623
+const TOTAL := 47302
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The

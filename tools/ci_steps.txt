@@ -43,6 +43,7 @@ chairrace            quick
 chairs-run           runs      slow
 chatter              quick
 cityinputs           quick
+cityzfight           smoke     slow
 classic              local     slow
 coffee               local     slow
 coffeerun            quick
@@ -105,6 +106,7 @@ handling             quick
 heights              quick
 heightthreads        smoke
 heli                 local     slow
+heliswitch           quick
 heliview             quick
 hints                quick
 housetypes           quick
