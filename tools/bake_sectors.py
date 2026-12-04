@@ -144,6 +144,11 @@ SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")
 SITE_AREAS = [
+    (1590.0, 1192.0, 1689.0, 1305.0),       # WTS DESKA hall, squash club, annexe and parking shed
+    (1458.0, 906.0, 1506.0, 945.0),         # Przystań Warszafka's two beach-club pavilions
+    (1389, 663, 1419, 701),      # port_majami
+    (1383, 738, 1480, 902),      # port_halls and port_wtw
+    (1302, 743, 1326, 783),      # port_boatyard
     (-1094.0, 758.0, -1086.0, 765.0),       # Dom Katolicki Roma: unnamed rear stage and dressing wing
     (-253.0, -1350.0, -250.0, -1347.0),     # Bednarska 2/4: the unnamed hall in the bathhouse's LoD2 run
     (-1660.0, 811.0, -1647.0, 823.0),       # Aleje Jerozolimskie 89 (Kemal): the long unnamed slab
