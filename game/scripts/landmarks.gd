@@ -1109,6 +1109,9 @@ const INFO := {
 	"carpathia": ["Carpathia Office House",
 			"Na rogu Zajęczej i Topiel jasny kamień otacza szklany hol.",
 			"Pale stone frames a two-storey glass lobby on Zajęcza and Topiel."],
+	"bursa_salezjanska": ["Bursa Salezjańska",
+			"Bursa przy Wiślanej 6, w dawnej szkole drukarskiej.",
+			"A student residence in the former printing school at Wiślana 6."],
 	"hortus": ["Hortus",
 			"Biura i kamienica wokół ogrodu, tam gdzie stała fabryka cukierków. Hortus to po łacinie ogród.",
 			"Offices and a tenement-style block round a garden, where a sweet factory stood. Hortus is Latin for garden."],
@@ -2337,6 +2340,7 @@ func _find_sites() -> void:
 		var outline := _landmark(entry[1])
 		if outline.size() >= 3:
 			_add_site(entry[0], [outline])
+	_find_bursa_salezjanska()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2616,6 +2620,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_znp(s)
 			"carpathia":
 				_build_carpathia(s)
+			"bursa_salezjanska":
+				_build_bursa_salezjanska(s)
 			"pomnik_powstania":
 				_build_pomnik_powstania(s)
 			"krasinski":

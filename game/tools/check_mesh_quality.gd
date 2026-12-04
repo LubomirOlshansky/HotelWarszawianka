@@ -299,6 +299,7 @@ const BUDGET := {
 	"muzeum_zoologii": 1220,
 	"strzelnica_legia": 205,
 	"wiselka": 850,
+	"bursa_salezjanska": 2420,
 	"pod_strzelcem": 2980,
 	"instytut_pileckiego": 1300,
 	"moxy_city": 2125,

@@ -66,6 +66,7 @@ const BUDGET := {
 		"muzeum_zoologii": 1220,
 		"strzelnica_legia": 205,
 		"wiselka": 850,
+		"bursa_salezjanska": 2420,
 		"pod_strzelcem": 2980,
 		"instytut_pileckiego": 1300,
 		"moxy_city": 2125,
@@ -260,6 +261,23 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(2146, 992), Vector2(2140, 1001), Vector2(2149, 985), Vector2(2153, 990)]:
 		if marks.replaces(at):
 			problems.append("row 97: the office or neighbouring shell/run at %s would be dropped" % at)
+	# Row 98 has an OSM shell at Wiślana 6. The adjoining No. 4 and No. 8
+	# each keep their own LoD2 run, including the gatehouse beside the terrace.
+	var bursa_shells := 0
+	for bld: Dictionary in data["buildings"]:
+		if bld.get("name", "") == "Bursa Salezjańska dla Młodzieży Męskiej imienia Księdza Siemca":
+			bursa_shells += 1
+			var at := _centre(bld["p"])
+			if marks.keeps_building(bld) or not marks.replaces(at) \
+					or _host_at(marks, at, {}).get("key") != "bursa_salezjanska":
+				problems.append("bursa_salezjanska: the Wiślana 6 OSM shell would stay")
+	if bursa_shells != 1:
+		problems.append("bursa_salezjanska: expected one mapped Wiślana 6 outline")
+	for at: Vector2 in [Vector2(-94.00, -897.54), Vector2(-152.59, -880.96),
+			Vector2(-94.4, -897.8), Vector2(-152.5, -882.3),
+			Vector2(-57.61, -915.59), Vector2(-38.57, -934.19), Vector2(-115.0, -837.0)]:
+		if marks.replaces(at):
+			problems.append("bursa_salezjanska: the neighbouring shell or LoD2 run at %s would be dropped" % at)
 	# The 14 retail partitions and the 17B OSM shell belong to the two whole models.
 	for i in range(7127, 7141):
 		var at := _centre(data["buildings"][i]["p"])
@@ -1694,6 +1712,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_kai(s)
 		"strzelnica_legia", "wiselka":
 			marks.build(rec, Rect2(), key)
+		"bursa_salezjanska":
+			marks._build_bursa_salezjanska(s)
 		"pod_strzelcem":
 			marks._build_pod_strzelcem(s)
 		"instytut_pileckiego":
