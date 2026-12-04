@@ -49,6 +49,29 @@ const TEST_PITCHES: Array[float] = [10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45
 ## DEV → "Okno przez budynki (test)" (F 2026-12-03, the car hidden behind a wall): the size of the
 ## see-through window round the car (main.gd `_update_ghost`) as a share of the game's; 1 the default.
 const GHOST_SCALES: Array[float] = [0.6, 0.8, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5]
+## The see-through gate (F 2026-12-03, a big dithered circle round the car in a street the car
+## was plainly seen in): the occlusion ghost (main.gd `_update_ghost`) opens only while a building
+## stands between the camera and the vehicle (`covered`), and grows and shrinks instead of popping
+## (`gate_step`). Before, it ghosted every roof on the camera's side of the car whenever the view
+## had one near it, so a seen car drove in a round screen-door of half-drawn roofs.
+## The walk from the vehicle back to the camera stops above the tallest roof (the Palace's spire).
+const GATE_TOP := 240.0
+## Its step along the view ray, m (2.6 m over the ground: under a roof-grid cell, map_builder.gd
+## ROOF_CELL 4 m, so no cell on the line is stepped over).
+const GATE_STEP := 3.0
+## It starts this far along the ray (about 5 m out over the ground): the 4 m cells beside the
+## vehicle may hold the wall it drives along, which doesn't hide it (a car in plain sight beside
+## a 33 m block opened the window with 2.5 m); a block standing in front still holds the ray here.
+const GATE_NEAR := 6.0
+## How often the walk runs, s: one of the three points each GATE_EVERY / 3 s, so a frame pays for
+## one point's walk at most (the cloud's CPU, a car in an open street, the longest walk: with all
+## three points every 0.1 s it was 0.04 ms a frame on average and 0.46 ms on the walk's frame).
+const GATE_EVERY := 0.15
+## The window opens over GATE_OPEN s, stays open GATE_HOLD s after the vehicle shows again (a gap
+## between two houses doesn't flicker it) and then closes over GATE_CLOSE s.
+const GATE_OPEN := 0.2
+const GATE_CLOSE := 0.35
+const GATE_HOLD := 0.6
 ## A pinch takes a step each time the fingers' span changes by this ratio.
 const PINCH_STEP := 1.2
 ## The view widens by this share at top speed.
@@ -290,3 +313,71 @@ static func _free_xyz(p: PackedStringArray) -> Array:
 static func free_view(focus: Vector3, yaw: float, pitch: float, size: float, distance_min: float) -> Transform3D:
 	var basis := Basis.from_euler(Vector3(deg_to_rad(pitch), deg_to_rad(yaw), 0.0))
 	return Transform3D(basis, focus + basis.z * maxf(distance_min, size * 1.6))
+
+
+## The see-through gate: whether a roof stands between the camera and any of `points` (the
+## vehicle's middle and ends). `roofs` answers `roof_height(x, z)` (map_builder.gd: the top of the
+## buildings in a 4 m cell, NO_ROOF where none); `back` is the unit vector from the scene to the
+## orthographic camera (its basis.z), the same for every point.
+static func covered(roofs: Object, points: Array[Vector3], back: Vector3) -> bool:
+	if back.y <= 0.01:
+		return false
+	for p in points:
+		var t := GATE_NEAR
+		var q := p + back * t
+		while q.y < GATE_TOP:
+			if float(roofs.roof_height(q.x, q.z)) >= q.y:
+				return true
+			t += GATE_STEP
+			q = p + back * t
+	return false
+
+
+## The see-through gate's next opening (0 shut .. 1 open) and the time since the vehicle was last
+## covered, from this frame's answer (`covered`) and `dt`: [open, since].
+static func gate_step(open: float, since: float, is_covered: bool, dt: float) -> Array:
+	since = 0.0 if is_covered else since + dt
+	if since <= GATE_HOLD:
+		open = minf(1.0, open + dt / GATE_OPEN)
+	else:
+		open = maxf(0.0, open - dt / GATE_CLOSE)
+	return [open, since]
+
+
+## The see-through gate's state (main.gd asks it each frame): how open the window is, 0 shut ..
+## 1 open, the time since the vehicle was last covered, the walk's clock and its last answer.
+var gate_open := 0.0
+var gate_since := GATE_HOLD + 1.0
+var gate_clock := 0.0
+var gate_covered := false
+var gate_hits: Array[bool] = [false, false, false]
+var gate_next := 0
+
+
+## The see-through gate for this frame: walks the roof grid every GATE_EVERY s from the vehicle's
+## middle and its two ends on screen (`basis`: the camera's), eases the opening between the walks
+## and returns the share (0..1) the see-through hole and the ghost take. `always` (--ghost-debug)
+## keeps it open, as before the gate.
+func ghost_gate(roofs: Object, basis: Basis, pos: Vector3, flying: bool, always: bool, dt: float) -> float:
+	if always:
+		gate_open = 1.0
+		return 1.0
+	gate_clock -= dt
+	if gate_clock <= 0.0:
+		gate_clock = GATE_EVERY / 3.0
+		var right := Vector3(basis.x.x, 0.0, basis.x.z).normalized() * (1.2 if flying else 1.8)
+		var low := pos + Vector3(0.0, 3.0 if flying else 0.6, 0.0)
+		var point: Vector3 = [pos + Vector3(0.0, 3.5 if flying else 1.0, 0.0), low + right, low - right][gate_next]
+		gate_hits[gate_next] = covered(roofs, [point] as Array[Vector3], basis.z)
+		gate_next = (gate_next + 1) % 3
+		gate_covered = gate_hits.has(true)
+	var step := gate_step(gate_open, gate_since, gate_covered, dt)
+	gate_open = step[0]
+	gate_since = step[1]
+	return gate_shown()
+
+
+## The see-through gate's opening, eased (0 shut .. 1 open).
+func gate_shown() -> float:
+	return smoothstep(0.0, 1.0, gate_open)
+
