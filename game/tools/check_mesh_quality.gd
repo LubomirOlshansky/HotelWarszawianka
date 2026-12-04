@@ -32,6 +32,8 @@ const Fakes := preload("res://tools/fakes.gd")
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
+	"zaglebie_row": 850,
+	"nowolipie17b": 2250,
 	"bruhl_dig": 3000,  # 2026-12-03: the June 2026 archaeology of Pałac Brühla (Codex, measured 2995)
 	"palac_saski": 8000,  # 2026-12-03 reel era 1930/2030 only (--era=): the Saxon Palace whole (measured 7852)
 	"palac_bruhla": 6000,  # 2026-12-03 reel era only: Pałac Brühla (measured 3510)
@@ -267,6 +269,7 @@ const BUDGET := {
 	"cyfryzacja": 3000,  # Row 45 L2 cap in docs/landmarks/specs/min_cyfryzacji.md.
 	"klif": 2900,
 	"feniks": 2250,
+	"kemal": 2700,
 	"prosta_office": 3000,
 	"zegar": 1650,
 	"sanepid": 1550,
