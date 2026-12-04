@@ -295,6 +295,9 @@ const LM_BLOCKS := [
 	"28894937",  # Królewska 27: the ministry replaces its street block
 	"13743480",  # Ministerstwo Aktywów Państwowych: whole model with an open court
 	"13743479",  # Wspólna 2/4: whole model with three courts
+	"1026418146",  # Wspólna 1/3: the ministry is built whole (`min_nauki`)
+	"32131003",  # Nowogrodzka 45: replaced by the Telegraph Office model
+	"320248206",  # Grzybowska Park: the curved office and rear wing are built whole
 	"6947575",  # Atelier Residence: whole podium, terraces and attached core
 	"13679068", "260448423",  # Sienna Center and Feniks: replaced by their whole models
 	"140371558",  # Prosta Office Center: replaced by its whole model

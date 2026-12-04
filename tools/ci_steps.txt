@@ -95,6 +95,7 @@ freecam              quick
 gamepad              quick
 gametime             quick
 garage               quick
+ghostgate            quick
 governor             quick
 grades               quick
 graftproof           quick
@@ -104,6 +105,7 @@ handling             quick
 heights              quick
 heightthreads        smoke
 heli                 local     slow
+heliswitch           quick
 heliview             quick
 hints                quick
 housetypes           quick
