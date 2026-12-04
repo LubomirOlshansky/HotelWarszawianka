@@ -198,6 +198,12 @@ const TOWERS := [
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
 const INFO := {
+	"ambasada_wloch": ["Ambasada Włoch", "Renesansowy pałac Szlenkierów przy placu Dąbrowskiego.",
+			"Szlenkier Palace, a Renaissance Revival house on Dąbrowski Square."],
+	"brain_embassy": ["Brain Embassy", "Dawny Teatr Kwadrat przy Czackiego, dziś miejsce do pracy.",
+			"The former Kwadrat Theatre on Czackiego, now a coworking space."],
+	"dom_technika": ["Dom Technika", "Gmach techników z 1905 roku, z rzeźbioną fasadą.",
+			"The engineers' 1905 hall with an ornate stone facade."],
 	"kino_muranow": ["Kino Muranów",
 			"Kino studyjne z 1951 roku. Przed nim fontanna z puttami.",
 			"An arthouse cinema since 1951. A fountain with putti in front."],
@@ -2010,6 +2016,7 @@ func _find_sites() -> void:
 	if bagienski.size() >= 3:
 		_add_site("bagienski", [bagienski])
 		sites[-1]["replaces_photo_front"] = "b12654"
+	_find_dabrowskiego_czackiego()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2279,6 +2286,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_koszyki(s)
 			"torwar":
 				_build_torwar(s)
+			"ambasada_wloch":
+				_build_ambasada_wloch(s)
+			"brain_embassy":
+				_build_brain_embassy(s)
+			"dom_technika":
+				_build_dom_technika(s)
 			"torwar2":
 				_build_torwar2(s)
 			"desa_unicum":
