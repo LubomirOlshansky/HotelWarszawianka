@@ -151,6 +151,9 @@ var _flag_left_handed := false
 ## --color-safe: colour-safe markers for this run (Settings → DOSTĘP keeps it otherwise): the HUD's
 ## tint and the race and rescue rings' shapes (beacon.gd), for shots.
 var _flag_color_safe := false
+## --pin=X,Z: a picked place there as the active target (main.gd `quest_pin`) from the first frames,
+## for shots and runs of the road arrow (target_route.gd, 2026-12-03); dev_harness.gd puts it.
+var pin_flag := Vector2.INF
 ## --lang=pl|en: the language for this run (not saved), over the saved choice and the phone's.
 var _flag_lang := ""
 ## --lift=M: aim the camera M metres above the vehicle (close-ups of tall landmarks).
@@ -571,7 +574,8 @@ func wants_harness() -> bool:
 			or contacts_to != "" or tram_watch >= 0 or _water_test_at != Vector2.INF \
 			or not clicks.is_empty() or not drags.is_empty() or not stops.is_empty() or not _spots.is_empty() \
 			or _pass_kind != "" or m._soak_minutes > 0.0 or not m.shots.is_empty() or m.cam_test != "" \
-			or m.ram_test != 0 or not m._egg.is_empty() or _flag_push_parked != Vector2.INF or _flag_smash_fence.size() > 0
+			or m.ram_test != 0 or not m._egg.is_empty() or _flag_push_parked != Vector2.INF or _flag_smash_fence.size() > 0 \
+			or pin_flag != Vector2.INF
 
 
 ## The flags of `args`, in their order.
@@ -586,6 +590,9 @@ func parse_with(args: PackedStringArray) -> void:
 			_flag_left_handed = true  # accessibility (2026-11-01): the mirrored controls, for shots
 		elif arg == "--color-safe":
 			_flag_color_safe = true  # accessibility (2026-11-03): colour-safe rings and tint, for shots
+		elif arg.begins_with("--pin="):
+			var pv := arg.trim_prefix("--pin=").split(",")
+			pin_flag = Vector2(float(pv[0]), float(pv[1])) if pv.size() >= 2 else Vector2.INF
 		elif arg.begins_with("--shots="):
 			for s in arg.trim_prefix("--shots=").split(","):
 				m.shots.append(int(s))

@@ -156,9 +156,15 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-04 (rows 92, 94, 95: +0): the Powiśle, Politechnika, Komuna and Wilcza 64 collision
 ## changes fall outside these six sectors. The fresh scoped bake measured then-main
 ## 46796 + 0 = 46796, with identical counts by class on both city paths.
+## 2026-12-03 (the low walls, tools/object_types.py v7, v6 before #1312): -416 faces (47749 → 47333): the tram railings,
+## 1.2 m yard walls and stairs' balustrades the bake now classes S, and the walls that were S already,
+## break (city_barriers.gd SOFT_CLASSES) and file no faces. Both measured with their own `--record` on
+## the cloud: before on main's map and scripts (47675 before PT-78, TOTAL_TYPED 47430), after on a fresh
+## bake of the branch merged with main (PT-78's +74 in both).
+## Both together after the merge: measured 46388 on the runtime path of the branch merged with main after #1297, main 46796 measured the same way: the low walls take -408 on today's main (-416 on the older main).
 ## 2026-12-04 (rows 96, 97, 98: +0): these five models replace walls outside the sampled sectors.
-## Rows 87–95 (#1357) are part of then-main: 46796 + 0 = 46796.
-const TOTAL := 46796
+## Rows 87–95 (#1357) are part of then-main; then-main after #1302 is 46388, so 46388 + 0 = 46388.
+const TOTAL := 46388
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The
@@ -176,7 +182,9 @@ const TOTAL := 46796
 ## each side are shorter but as many; the gate posts file none). TOTAL (classic) ignores the gates.
 ## 2026-11-26 (double models): 47717 with the same block gone (-46), measured with its own
 ## `--record --barriers=typed` on a fresh bake after merging main (Rondo #1099, Ufficio #1096).
-const TOTAL_TYPED := 47717
+## 2026-12-03 (the low walls): 47430 measured on main before the change (the landmark rows since 11-26
+## had not recorded it), 47004 after (-426, the same lines breaking; rail_tram is a panel row now); 47078 with PT-78's +74.
+const TOTAL_TYPED := 47078
 
 var problems: Array[String] = []
 var verbose := false

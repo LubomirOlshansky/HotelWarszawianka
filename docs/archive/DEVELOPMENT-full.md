@@ -5600,6 +5600,31 @@ basin (`basin_rim`, no top rail). Default share 11.47 → 11.29 % of 278.3 km (f
 `ALL_DEFAULT_MAX` 11.3 and `FENCE_DEFAULT_MAX` 9.1. Class km H 80.3 → 79.2, S 190.2 → 190.8,
 R 7.8 → 8.2. The game reads `sc` only for fences and hedges, whose class did not change.
 
+**The low walls break (object_types v7 (v6 before #1312), F 2026-12-03: "thin low hard things stop trapping players")**:
+`fix_types` ends with `soft_low`: a fence, wall or hedge of class H whose setting height `hs` is 1.2 m or
+lower becomes S, unless its `hz` is drop, water, deck or railway, its type is guard_rail,
+parapet_concrete, deck_railing or rail_waterfront (none without a hazard today), it is a styled
+`SITE_WALLS` line (Plac Zamkowy's balustrades and tram railings) or it touches Plac Defilad's
+south-west corner box (x -1570..-1250, z 455..700) or one of `SOFT_LOW_SKIP_IDS` (another thread's,
+2026-12-03), or one of `SOFT_LOW_TRAPS` (the `--wander` survey's traps). OSM's own `h` is not read
+(42 H lines mapped 1.2 m or lower keep their class). On main's map: 729 lines, 21.4 km, H → S
+(rail_tram fences 164 / 10.7 km, wall_plaster housing-yard walls at 1.2 m 287 / 7.1 km,
+balustrade_rail walls and fences 168 / 2.2 km, balustrade walls 110 / 1.4 km); kept hard on purpose
+198 (`check_map_data.py` LOW_KEPT: 182 by a hazard, deck 93, drop 66, water 23; 8 site looks; 7 of
+the other thread's; 1 trap). Class km H 79.4 → 57.9, S 190.7 → 212.1. The defect class:
+`python3 -I tools/object_types.py --low-hard` and `check_map_data.py` "low hard", 730 → 0. The
+`--wander --soft --prebuilt` survey of the whole map: 1824 soft lines near a lane, 1741 ok, 82 missed,
+0 falls, 0 sinks, 1 trap (a tram stop's railing at -2436, -1542, kept hard by id). The game
+(city_barriers.gd `_is_soft`, `SOFT_CLASSES`) breaks S walls and stairs' balustrades as it breaks S
+fences and hedges, and no longer keeps an S line hard by its tram-railing or balustrade style
+(`HARD_RAILS`, gone): the bake's class alone decides, on both city paths. A wall's panel costs 12 %
+of the speed (Solidity `SMASH_COST`, the build plan's masonry smash), its debris `stone`; the soft
+list carries the class (`stair_wall` for a stair's balustrade), so `SoftHard_<class>` bodies hold the
+very faces the hard build files. The 30 walls already S (0.6-1.2 m, 2.6 km) break too. The rail_tram
+looks row is a panel row now (black steel, posts every 2 m, broken `down`), so under the panels look a
+knocked tram railing lies down; lines a street pass or a site gave the placed tram_railing keep that
+look. street_details.json and park_details.json: only their `src` hash moved.
+
 **Barrier gates (walls look W8, 2026-11-20)**: `tools/barrier_gates.py` is a post-pass on main's map
 (TD-25; last in `bake_osm.py` and in `tools/check_post_passes.py`; verify step `barriergates` runs its
 `--selftest` and `--check`; stamp `barrier_gates`, v2). On fence, wall and hedge lines of class S or H
@@ -6004,6 +6029,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--nohud` | hide the controls |
 | `--left-handed` | accessibility (2026-11-01): the left-handed layout for this run (the pedals, the horn and the helicopter's pads bottom left, the stick's side and Classic's strip on the right, the credit line bottom right), as Settings → DOSTĘP → "Dla leworęcznych" sets it; for shots (`tools/check_hud.gd` checks it) |
 | `--color-safe` | accessibility (2026-11-03): colour-safe markers for this run, as Settings → DOSTĘP sets them: the HUD's green and red tinted, the drop-off ring blue, the rescue pickup's ring dashed and the race ring chequered (`beacon.gd`); for shots |
+| `--pin=X,Z` | the road arrow (2026-12-03): a picked place at X,Z as the active target (main.gd `quest_pin`) once the world is up, so the edge arrow follows the road route there (`target_route.gd` guide point, the turn hint); for shots with `--at= --heading=` (dev_harness.gd) |
 | `--lang=pl\|en` | the language for this run (2026-11-02): over the saved choice and the phone's, not saved; `tools/check_language.gd` runs every screen in both |
 | `--no-touch` | desktop (trailer loop, 2026-10-29): no touch-only controls on screen (the pedals and HAMULEC, the stick's knob and Classic's strip hint, the helicopter's ▲/▼ pads, the title's "tap to drive"); the top row, minimap, wallet, cards, bubbles and the radio caption stay, and the panels get the pedals' room; the keys still drive. For recording on the computer (`tools/check_hud.gd` checks it) |
 | `--no-input` | loop 3d-1: the window never takes the keyboard focus (`WINDOW_FLAG_NO_FOCUS`): test renders whose windows hold the focus for minutes (`check_streaming.gd` passes it; keys typed in another app had toggled the time of day, the overlay and the radio) |
