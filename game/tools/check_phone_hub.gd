@@ -200,4 +200,5 @@ func _take_after_close() -> void:
 	_expect((hud.get("toasts") as Array).size() == 1, "TAKE with nothing on offer did not say busy")
 	hub.queue_free()
 	main.queue_free()
+	hud.free()  # never in the tree: freed here, or its canvas leaks at exit (verify fails on the warning)
 	await process_frame
