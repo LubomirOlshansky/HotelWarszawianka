@@ -147,6 +147,11 @@ SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")
 SITE_AREAS = [
+    (-1043.0, -1162.0, -1039.0, -1158.0),  # Unnamed theatre-square office with the glass vault.
+    (-239.0, -470.0, -235.0, -466.0),       # Helvetia's unnamed office outline.
+    (-889.0, -1327.0, -846.0, -1298.0),    # Five office outlines at Senatorska 6/8.
+    (691.0, -1894.0, 695.0, -1890.0),      # The tenement's east court wing.
+    (678.0, -1871.0, 682.0, -1867.0),      # The low end of the tenement's west wing.
     (1590.0, 1192.0, 1689.0, 1305.0),       # WTS DESKA hall, squash club, annexe and parking shed
     (1458.0, 906.0, 1506.0, 945.0),         # Przystań Warszafka's two beach-club pavilions
     (1389, 663, 1419, 701),      # port_majami
