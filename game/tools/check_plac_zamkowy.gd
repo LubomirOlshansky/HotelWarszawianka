@@ -111,6 +111,14 @@ func _initialize() -> void:
 	var proj := FileAccess.get_file_as_string("res://project.godot")
 	if not shader.contains("global uniform vec4 tree_light") or not shader.contains("tree_light.x * tree_light.z"):
 		problems.append("building.gdshader no longer reads the tree_light ramp")
+	# the foliage's point-light cells are centred on the tree: the shader's constant must equal ZAMKOWY_TREE
+	var old_town := FileAccess.get_file_as_string("res://scripts/landmarks/old_town.gd")
+	var tm := RegEx.create_from_string("ZAMKOWY_TREE := Vector2\\((-?[0-9.]+), (-?[0-9.]+)\\)").search(old_town)
+	var sm := RegEx.create_from_string("wp\\.xz - vec2\\((-?[0-9.]+), (-?[0-9.]+)\\)").search(shader)
+	if tm == null or sm == null:
+		problems.append("could not find the tree centre in old_town.gd or building.gdshader")
+	elif absf(tm.get_string(1).to_float() - sm.get_string(1).to_float()) > 0.01 or absf(tm.get_string(2).to_float() - sm.get_string(2).to_float()) > 0.01:
+		problems.append("building.gdshader's tree centre differs from ZAMKOWY_TREE")
 	if not proj.contains("tree_light={"):
 		problems.append("project.godot no longer declares the tree_light global")
 	if problems.is_empty():
