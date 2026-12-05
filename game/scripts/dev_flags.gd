@@ -39,6 +39,9 @@ var grade := ""
 var grade_sweep: Array = []
 ## --pitch= was given: the saved camera angle (Settings → Obraz) doesn't override it.
 var _flag_pitch := false
+## --camview=N: the camera view for this run (follow_camera.gd VIEW_*: 0 classic, 1 top-down, 2 aerial,
+## 3 the rising chase, 4 the top that follows), over the saved one; -1 the saved one.
+var camera_view := -1
 var zone_cap_flag := -1
 ## --train=X,Z: a train put on the track nearest that point at the start (shots).
 var train_at := Vector2.INF
@@ -425,6 +428,14 @@ var _flag_style := -1
 ## --tap=X,Y: tap that screen pixel at frame 60, as if a finger did (landmark cards).
 var tap_at := Vector2.INF
 var start_weather := 0
+## --weather= was given (or a tour's dry): that weather for the whole run, no random showers.
+var weather_forced := false
+## Random showers (weather.gd): --showers=now (the first one starts at once), on, off, fast:N (time
+## xN, checks); --showers-log prints the `showers:` lines. A normal launch schedules them, a test run
+## does not unless the flag says so.
+var showers_flag := ""
+var showers_log := false
+var showers_auto := false
 var live_clock := ""
 var live_date := 0
 ## F 2026-11-19: the game clock (time_of_day.gd `start_clock`, 30x, the sun by the date): on in a
@@ -908,6 +919,8 @@ func parse_with(args: PackedStringArray) -> void:
 			free_roam = true
 		elif arg == "--no-ghost":
 			no_ghost = true
+		elif arg.begins_with("--camview="):
+			camera_view = clampi(int(arg.trim_prefix("--camview=")), 0, FollowCamera.VIEW_TOP_FOLLOW)
 		elif arg == "--topdown":
 			m.top_down = true
 		elif arg.begins_with("--tap="):
@@ -915,6 +928,11 @@ func parse_with(args: PackedStringArray) -> void:
 			tap_at = Vector2(float(xy[0]), float(xy[1]))
 		elif arg.begins_with("--weather="):
 			start_weather = Weather.parse(arg.trim_prefix("--weather="))
+			weather_forced = true
+		elif arg.begins_with("--showers="):
+			showers_flag = arg.trim_prefix("--showers=")
+		elif arg == "--showers-log":
+			showers_log = true
 		elif arg.begins_with("--clock="):
 			live_clock = arg.trim_prefix("--clock=")
 		elif arg.begins_with("--night-share="):
@@ -1400,6 +1418,7 @@ func parse_with(args: PackedStringArray) -> void:
 	_meet_auto = not test_run
 	_ev_auto = not test_run
 	_crawl_auto = not test_run
+	showers_auto = not test_run
 	# Loop G1b: test runs (and --last-session=) never write Auto's image state, even with the
 	# governor on and without --nosave.
 	_image_write = not test_run and _flag_last_session == ""
@@ -1563,6 +1582,7 @@ func _egg_moment() -> void:
 				live_date = EggBook.fat_thursday(2027)
 		if bool(t.get("dry", false)):
 			start_weather = 0
+			weather_forced = true
 		if t.has("station"):
 			station_flag = str(t["station"])
 			radio_picked = true

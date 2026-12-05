@@ -35,6 +35,7 @@ boot-run             smoke
 buses                quick
 callcards            quick
 calls-soak           local     slow
+camera               quick
 campus               quick
 cassettes            quick
 centralnataxis       smoke
@@ -52,6 +53,7 @@ coffee               local     slow
 coffeerun            quick
 colliders            smoke     slow
 colliderules         quick
+cornerrules          quick
 cost                 smoke
 couriers             quick
 courts               roads     slow
@@ -236,6 +238,7 @@ sfx                  quick
 shaderbudget         quick
 shisha               quick
 shisha-run           local     slow
+showers              quick
 sites                quick
 smooth               quick
 softthings           smoke
@@ -296,6 +299,7 @@ water                water     slow
 water-prebuilt       smoke     slow
 wellness             quick
 workerbuild          smoke
+yardfinder           quick
 zaglebie             quick
 zamekramps           quick
 zebras               quick

@@ -91,7 +91,10 @@ RULES = [("R1", "lane step"), ("R2", "lane blip"), ("R3", "lane shift"), ("R4", 
 # lane count changes where a lane still jumps (329 of 379 on main by that rule; 44 with tools/lane_changes.py's uncapped links, parked, TD-27), R2 leaves
 # the turn pockets out (71 -> 39), R3 judges a continuation by the lanes' offsets and lets a link
 # along a taper be (255 on main by that rule)). Lower them, never raise them.
-CHECK = {"R1": 329, "R2": 39, "R3": 255, "R4": 0, "R5": 144, "R6": 83, "R7": 262, "R8": 56, "R9": 21, "R10": 266}
+# North-east area (4 Dec 2026, PR #1319): the corner's new streets add their own findings; away from the
+# corner and its seam band the counts are main's (R1 323, R2 39, R3 251, R5 144, R6 83, R7 250, R8 48,
+# R10 264 by --list there), so these are main's plus the corner's, to come down with its street passes.
+CHECK = {"R1": 367, "R2": 42, "R3": 266, "R4": 0, "R5": 162, "R6": 88, "R7": 284, "R8": 61, "R9": 21, "R10": 299}
 
 
 def unit(a, b):

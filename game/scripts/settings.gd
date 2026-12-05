@@ -90,14 +90,18 @@ var fps := 60
 ## look, not so far"), one step in from the 80 m DEFAULT_SIZE the bench and the helicopter keep.
 var view := 65.0
 ## F, 2026-11-07: the camera's angle over the ground in degrees (follow_camera.gd PITCHES; 30, the
-## game's look, is the default). Settings → Obraz, key "angle".
+## game's look, is the default). Since the camera rework (2026-12-05) Obraz offers Klasyczna (30°)
+## and Wznosząca (`camera_view` VIEW_RISING), key "angle"; the other angles are DEV's test slider.
 var pitch := FollowCamera.DEFAULT_PITCH
 ## F 2026-12-03: DEV → "Okno przez budynki (test)", the see-through window's size as a share of the
 ## game's (follow_camera.gd GHOST_SCALES; 1 the default). Key "ghost_scale".
 var ghost_scale := 1.0
 ## F, 2026-11-17: the camera view (follow_camera.gd VIEW_*): 0 the game's (the default), 1 top-down
 ## (main.gd `top_down`: straight down, north up), 2 aerial (the website's high view). DEV →
-## "Widok kamery · Camera view", key "camera_view".
+## "Widok kamery · Camera view", key "camera_view". 2026-12-05: 3 the rising chase (Obraz →
+## Kamera "Wznosząca"), 4 DEV's top that turns with the car. A save without `[display]
+## camera_default` that kept Obraz's old 40° or 50° (players who wanted to see more ahead) starts on
+## the rising chase once, then keeps the choice.
 var camera_view := FollowCamera.VIEW_NORMAL
 ## F 2026-11-20: Promo Mode (promo_mode.gd), DEV → "Tryb promo · Promo mode", key "promo"; off by
 ## default. `promo_shots`: its saved frames, "x,y,z,yaw,pitch,size,hour,date" each.
@@ -170,6 +174,9 @@ var auto_pour := false
 ## 1 Prosto (straight at the target, the arrow before), 2 Wył. (no edge arrow). Settings → DOSTĘP,
 ## key "arrow".
 var arrow := 0
+## The weather (weather.gd modes, F 2026-12-05): 0 Zmienna · Showers (random short showers, the
+## default), 1 Sucho · Dry, 2 Deszcz · Rain. Settings → GRA, key "weather".
+var weather := 0
 ## The language (lang.gd): "" until the player picks one (then the phone decides), "pl" or "en".
 var lang := ""
 ## Loop G1b: Auto's sharp-image state (tiers.gd sharp_state: fallback, calm, wait, trial, why).
@@ -189,7 +196,7 @@ var newer := false
 ## `Settings.new()`. The language, the stats choice and the DEV switches are left alone.
 func player_defaults() -> Dictionary:
 	return {"pads": pads, "character": character, "lane_assist": int(lane_assist), "weather": 0, "traffic": traffic,
-			"angle": maxi(0, FollowCamera.PITCHES.find(pitch)), "grade": grade, "quality": quality + 1,
+			"angle": maxi(0, FollowCamera.camera_row(camera_view, pitch)), "grade": grade, "quality": quality + 1,
 			"fps": maxi(0, FPS.find(fps)), "image": int(image_full), "master": master, "music": music, "effects": effects,
 			"text_large": int(text_large), "calm": int(calm), "color_safe": int(color_safe), "vibration": int(vibration),
 			"stop_assist": int(stop_assist), "left_handed": int(left_handed), "auto_pour": int(auto_pour), "arrow": arrow}
@@ -242,7 +249,10 @@ func load_file() -> void:
 	ghost_scale = float(cfg.get_value("display", "ghost_scale", ghost_scale))
 	if not ghost_scale in FollowCamera.GHOST_SCALES:
 		ghost_scale = 1.0
-	camera_view = clampi(int(cfg.get_value("display", "camera_view", camera_view)), 0, FollowCamera.VIEW_AERIAL)
+	camera_view = clampi(int(cfg.get_value("display", "camera_view", camera_view)), 0, FollowCamera.VIEW_TOP_FOLLOW)
+	if not cfg.has_section_key("display", "camera_default") and camera_view == FollowCamera.VIEW_NORMAL and pitch in [40.0, 50.0]:
+		camera_view = FollowCamera.VIEW_RISING
+		pitch = FollowCamera.DEFAULT_PITCH
 	promo = bool(cfg.get_value("debug", "promo", promo))
 	test_device = bool(cfg.get_value("debug", "test_device", test_device))
 	tajny = bool(cfg.get_value("debug", "tajny_on", tajny))
@@ -275,6 +285,7 @@ func load_file() -> void:
 	left_handed = bool(cfg.get_value("access", "left_handed", left_handed))
 	auto_pour = bool(cfg.get_value("access", "auto_pour", auto_pour))
 	arrow = clampi(int(cfg.get_value("access", "arrow", arrow)), 0, 2)
+	weather = clampi(int(cfg.get_value("game", "weather", weather)), 0, 2)
 	lang = str(cfg.get_value("game", "lang", lang))
 	if lang != "" and not lang in ["pl", "en"]:
 		lang = ""
@@ -318,6 +329,7 @@ func save() -> void:
 	cfg.set_value("display", "pitch", pitch)
 	cfg.set_value("display", "ghost_scale", ghost_scale)
 	cfg.set_value("display", "camera_view", camera_view)
+	cfg.set_value("display", "camera_default", 1)
 	cfg.set_value("debug", "promo", promo)
 	cfg.set_value("debug", "test_device", test_device)
 	cfg.set_value("debug", "tajny_on", tajny)
@@ -340,6 +352,7 @@ func save() -> void:
 	cfg.set_value("access", "left_handed", left_handed)
 	cfg.set_value("access", "auto_pour", auto_pour)
 	cfg.set_value("access", "arrow", arrow)
+	cfg.set_value("game", "weather", weather)
 	if lang != "":
 		cfg.set_value("game", "lang", lang)
 	for key in auto_image:

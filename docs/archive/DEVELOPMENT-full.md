@@ -5500,6 +5500,23 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**North-east area, first version (4 Dec 2026, docs/design/ne-corner.md)**: the whole rectangle up to
+Arkadia's line (x -1706 to 2182, z -2775 to -2046) is baked with `AW_SCRATCH_RECT=1`, grafted with
+`tools/graft_corner.py`, and then put on main's map: main's later passes (object_types, varso_lot,
+barrier_gates, centralna_ground) re-run to a fixed point, main's elements kept everywhere away from the
+corner and its 100 m seam band, and main's raster pixels outside the re-bake windows. `tools/graft_proof.py`
+against main's committed map then differs only in five pass counters (ctx_bars, lim_bridge's deck group,
+defilad_obelisk's and rail_covers' run records). New counts, on purpose, in `tools/check_map_data.py`
+(main's in brackets): trees3d 308982 (269232), trees3d_crown 51497 (44872), pois 5053 (4572), parked
+21492 (19632), surfaces 1617 (1533), markings 13110 (12093), symbols 3824 (3357), lamps 11560 (10742);
+barrier gates 856 lines, 372 gaps (951.3 m), 613 ends (759, 326, 834.4 m, 554). The fence default
+ceilings stay at 9.1 and 11.3 % (measured 8.7 and 11.0 % with object_types v5). The steps are
+`tools/graft_main.py` (passes, patch, ground, rasters): patch also renumbers the deck groups (`dk`) of
+the elements and lane edges kept from main, since the corner's deck shifts every group after it, and
+ground puts main's LoD2 triangles (lod2.bin, map pack 3) back away from the corner. check_map_data's
+"deck refs" fails any element that lies away from its deck group's pieces. #1297's access lanes go on
+with `tools/graft_graph.py` (main as FRESH, the merged map as BASE). Walk keys: new or changed only in
+the corner and its seam band (280 new, 19 changed); check_solids TOTAL 46796 unchanged.
 **Warszawa Centralna ground (2026-12-03)**. `tools/centralna_ground.py` (pass stamp 3) runs
 after the final barrier and parked-row passes. It lays asphalt in both car parks and granite along
 the station fronts and at the south stair wells, paints bays along each lot's whole frontage in
@@ -6049,6 +6066,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--era=1930\|2026\|2030` | Saxon Palace reel. The runtime city builds Pałac Saski with the Tomb inside its colonnade in 1930 and 2030. The default 2026 city has the surviving Tomb arcade and the Brühl dig with its terrain cut. Prebuilt sectors use 2026. |
 | `--no-ghost` | 2026-10-31, for the landing's screenshots: no occlusion ghost and no see-through hole round the car (the dither and the hole that open buildings between the camera and the car), so a wide framed shot (`--yaw` / `--pitch` / `--size`) centred on a spot behind a building keeps it whole. The landing's Palace shot: `--at=-1180,215 --yaw=225 --pitch=-38 --size=400 --time=live --clock=18:15 --date=20260915 --nohud --no-ghost` at 1920x1080 |
 | `--topdown` | 2026-11-07, F: road photos from height, like GTA: the camera looks straight down, north up, with no occlusion ghost, to check kerbs, asphalt and paint. T toggles the same road view in a running game (keyboard). Since 2026-11-17 it is also DEV → "Widok kamery · Camera view" → Top (saved; Aerial there is the 30° view 260 m tall, the website's shots): it follows the car north up, the look-ahead along the car's way, the view widening by half at top speed, the tunnel cut on. With `--at=X,Z --size=55 --nohud --no-traffic --shots=30 --out=DIR` it makes a road plan shot of any spot |
+| `--camview=N` | 2026-12-05, camera rework: the camera view for this run over the saved one (follow_camera.gd VIEW_*): 0 classic, 1 top-down, 2 aerial, 3 the rising chase (Obraz → Kamera "Wznosząca": 35° at a crawl rising to 50° and wider at speed by the sight rule), 4 DEV's top that turns with the car (72°). For camera shots and checks |
 | `--debug-ao` / `--no-ao` | show / switch off the baked ground shadows |
 | `--lite-shaders` | 2026-11-08: the Adreno 6xx shaders on any GPU (`gpu_quirks.gd`: building.gdshader without its specular lobe), to see on the Mac what the Nothing Phone 1 draws |
 | `--stats=log\|send\|off` | the beta's play stats (play_stats.gd, docs/STATS.md): `log` prints each event as `play_stats: <event> <json>` and sends none (check `stats`), `send` sends from a debug build when `game/data/stats_key.json` is there (a device test), `off` none. Without it a debug build sends nothing |
@@ -6138,7 +6156,8 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--night-share=h,w,s` | the night clock pinned: the share of homes, work and shops windows lit (`0.55,0.3,0.8` is the Evening, `0.125,0.0625,0.3` the Dead of night); for one-off experiments: the repo's scripts name a phase with `--night-phase=` instead (check_night_sync rule c). Without a pin a fixed look with no `--clock=` pins its own phase (Dusk the dusk, Dawn the dawn, Night and Day the Evening; night audit PR 4), Promo Mode the Evening, `--clock=` and the game clock follow the hour and the weekday (night build plan, B0) |
 | `--night-phase=NAME` | the same pin by the phase's name from `NightLook.NAMES` (`dusk`, `evening`, `late`, `dead`, `dawn`), that row of `NightLook.PHASES`; an unknown name is an error and pins nothing. `tools/closeups.sh` passes `dusk` on its dusk row and `dead` on its dead row (night audit PR 4) |
 | `--game-clock` | F 2026-11-19: run the game clock in a test run (a normal launch always does): 30x (pacing.json time.speed), the sun by the date (`--date=`, else this week's Friday), the long golden hour; `--time=` / `--clock=` set where it starts |
-| `--weather=clear\|rain` | start dry or in the rain (default clear) |
+| `--weather=clear\|rain` | the whole run dry or in the rain (no random showers; default: the saved mode, Clear in test runs) |
+| `--showers=now\|on\|off\|fast:N` | random showers (weather.gd, Changeable): `now` starts one at once, `on`/`off` override the test-run default (off), `fast:N` runs their clock xN; `--showers-log` prints the `showers:` lines |
 | `--perf` | show the performance overlay (loop 2e: four lines: fps, frame time, worst, cap · CPU process + physics + draw, GPU, memory · draw calls by pass · objects, triangles) |
 | `--quality=auto\|low\|medium\|high\|ultra\|experimental` | the quality for this run (not saved; loop G1: default Auto, the level `tiers.gd` picks for the device; 0–3 are Low–Ultra; `experimental`/`exp`/`max` by name only, F 2026-11-10: Ultra plus the trailer's extras; saved from Settings since 2026-11-19, with a guard that falls back to Ultra once after a launch that never got going; since 2026-11-20 it is Max, every extra at the x2 image, and the screen's own pixels are `--gfx=full=true` or Settings → Obraz Pełny on any level) |
 | `--gfx=key=value,...` | per-option overrides on top of the quality level, for this run (perf thread 2026-11-19, `tiers.gd value`/`parse_overrides`): any key of `Tiers.QUALITY` (`shadows`, `shadow_size`, `soft` 0-5, `small_shadows`, `reflect`, `glow`, `rain`, `traffic`, `people`, `tree_limbs`, `fine_trees`, `panel_holes`, `screen_fx` (Low false: the tipsy drive's screen pass off), `step`, `budget`, `full`, `msaa` 0/2/4/8, `aniso` 0-16, `lod`) plus `scale`, the image's exact screen pixels per image pixel. The bench card's quality line names them |
