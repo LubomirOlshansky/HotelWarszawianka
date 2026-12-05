@@ -548,3 +548,158 @@ func _zus_inner_faces(ring: PackedVector2Array, low: float, top: float, stair: i
 					ZUS_SENATORSKA_ACCENT, ZUS_SENATORSKA_GLASS, 3.45)
 		else:
 			kit_panes(_spread(0.5, width - 0.5, count), rows, 1.12, 1.46, ZUS_SENATORSKA_GLASS)
+
+
+# The palace at the west end of the Saxon Axis. See the palac_lubomirskich spec.
+const LUBOMIRSKICH_ORIGIN := Vector2(-1535.0, -602.0)
+const LUBOMIRSKICH_AXIS := Vector2(0.241, 0.9705)
+const LUBOMIRSKICH_WALL := Color("#dcd5c7")
+const LUBOMIRSKICH_TRIM := Color("#93877b")
+const LUBOMIRSKICH_SASH := Color("#faf7ee")
+const LUBOMIRSKICH_GLASS := Color("#58666c")
+const LUBOMIRSKICH_COPPER := Color("#89a996")
+const LUBOMIRSKICH_SLATE := Color("#62646a")
+
+
+func _build_palac_lubomirskich(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(LUBOMIRSKICH_ORIGIN, LUBOMIRSKICH_ORIGIN + LUBOMIRSKICH_AXIS)
+	# The rounded ends of both shallow projections are simplified to two chamfers each.
+	var body := _lpoly([
+		[-33.5, 1.35], [-27.2, 1.35], [-26.6, -0.4], [-25.4, -1.1],
+		[-16.0, -1.1], [-15.1, -1.55], [-15.1, 1.35], [13.6, 1.35],
+		[13.6, -1.55], [14.3, -1.55], [14.3, -1.1], [24.2, -1.1],
+		[25.3, -0.4], [25.9, 1.35], [31.8, 1.35], [31.8, 17.1],
+		[12.9, 17.1], [12.9, 14.55], [-13.9, 14.55], [-13.9, 17.1],
+		[-33.5, 17.1],
+	])
+	var eave := _g + 13.0
+	for edge in body.size():
+		var a := body[edge]
+		var b := body[(edge + 1) % body.size()]
+		if edge in [3, 6, 10]:
+			kit_flood(FLOOD_CREAM)
+		_wall(a, b, _g - 0.8, eave, _out(body, a, b), LUBOMIRSKICH_WALL)
+		_flood = false
+	_collide(body)
+
+	var north_return := _lpoly([
+		[-27.2, 1.35], [-26.6, -0.4], [-25.4, -1.1], [-16.0, -1.1],
+		[-15.1, -1.55], [-15.1, 1.35],
+	])
+	var south_return := _lpoly([
+		[13.6, 1.35], [13.6, -1.55], [14.3, -1.55], [14.3, -1.1],
+		[24.2, -1.1], [25.3, -0.4], [25.9, 1.35],
+	])
+	_cap(north_return, eave, LUBOMIRSKICH_COPPER)
+	_cap(south_return, eave, LUBOMIRSKICH_COPPER)
+
+	_lubomirskich_hip(eave)
+	# The larger chimney stacks interrupt the roof silhouette. The narrower vents are roof detail.
+	for at: Vector2 in [Vector2(-24.0, 9.0), Vector2(-13.0, 10.8), Vector2(-4.3, 10.9),
+			Vector2(5.5, 11.0), Vector2(14.2, 10.9), Vector2(24.0, 6.3)]:
+		var roof_y := eave + 3.8 * (1.0 - absf(at.y - 9.23) / 7.88)
+		_lbox(at.x, at.y, 0.6, 0.48, roof_y - 0.45, roof_y + 0.8,
+				LUBOMIRSKICH_SLATE, M_STONE, LUBOMIRSKICH_SLATE.lightened(0.12))
+	# Both slabs run back into the body, leaving the arcade and colonnade open at their sides.
+	_lbox(-0.75, -1.81, 14.35, 3.34, _g + 5.28, _g + 5.5,
+			LUBOMIRSKICH_WALL, M_STONE, LUBOMIRSKICH_SLATE)
+	_lbox(-0.75, -1.81, 14.35, 3.34, _g + 13.0, _g + 14.5,
+			LUBOMIRSKICH_WALL, M_STONE, LUBOMIRSKICH_SLATE)
+	for at: Vector2 in [Vector2(-19.0, 7.1), Vector2(20.4, 10.7)]:
+		var roof_y := eave + 3.8 * (1.0 - absf(at.y - 9.23) / 7.88)
+		kit_chimney(at.x, at.y, roof_y - 0.06, 0.46, LUBOMIRSKICH_SLATE, 0.42)
+	_lubomirskich_gallery(body)
+	# The short angled pieces between the window groups are blind stone returns.
+	var rhythms := {
+		0: [1, 0.9], 3: [1.1, 1.1, 1, 1], 10: [1.1, 1.1, 1, 1], 13: [1, 0.9],
+		14: [1, 1, 1.15, 1, 1], 15: [1, 1, 1, 1, 1, 1],
+		17: [1, 1, 1, 1, 1, 1, 1], 19: [1, 1, 1, 1, 1, 1],
+		20: [1, 1, 1.15, 1, 1],
+	}
+	for edge: int in rhythms:
+		var a := body[edge]
+		var b := body[(edge + 1) % body.size()]
+		var width := kit_front_out(a, b, _out(body, a, b))
+		kit_night("public_dark", 13.0)
+		var bays := kit_rhythm(0.26, width - 0.26, rhythms[edge])
+		for i in bays.size():
+			var head := Head.GABLE if i % 2 == 0 else Head.HOOD
+			kit_tenement_window(bays[i], _g + 5.42, 2.78, 0.62, LUBOMIRSKICH_SASH,
+					LUBOMIRSKICH_TRIM, head, LUBOMIRSKICH_GLASS, Bars.CROSS)
+		kit_casements(bays, [_g + 1.43], 2.36, 0.53, LUBOMIRSKICH_SASH,
+				LUBOMIRSKICH_GLASS, Bars.CROSS, false)
+		kit_casements(bays, [_g + 10.55], 0.98, 0.44, LUBOMIRSKICH_SASH,
+				LUBOMIRSKICH_GLASS, Bars.MULLION, false)
+		for y: float in [4.94, 9.78, 12.76]:
+			kit_shade(0.02, width - 0.02, _g + y, 0.17, LUBOMIRSKICH_WALL)
+
+
+## The arcade's spandrels sit on stone piers with clear openings down to the court.
+func _lubomirskich_gallery(body: PackedVector2Array) -> void:
+	kit_flood(FLOOD_CREAM)
+	var first := -14.70
+	var last := 13.20
+	var step := (last - first) / 9.0
+	var stone := LUBOMIRSKICH_WALL.darkened(0.09)
+	kit_colonnade(first, last, 10, -4.55, _g + 5.5, _g + 13.0, stone, 0.32, Order.CORINTHIAN)
+	for i in 10:
+		var u := first + step * i
+		_lbox(u, -4.55, 0.38, 0.42, _g - 0.15, _g + 5.28, stone)
+		_collide(_rect(u, -4.55, 0.38, 0.42))
+	for i in 9:
+		var u := first + step * i
+		_arch(u + 0.38, u + step - 0.38, -4.97, _g + 3.55, _g + 5.28, stone)
+	_flood = false
+	var width := kit_front_out(body[6], body[7], _out(body, body[6], body[7]))
+	kit_night("public_dark", 13.0)
+	var bays := kit_rhythm(0.48, width - 0.48, [1, 1, 1, 1, 1, 1, 1, 1, 1])
+	kit_casements(bays, [_g + 6.32], 3.47, 0.64, LUBOMIRSKICH_SASH,
+			LUBOMIRSKICH_GLASS, Bars.CROSS, true)
+	kit_casements(bays, [_g + 10.98], 0.90, 0.45, LUBOMIRSKICH_SASH,
+			LUBOMIRSKICH_GLASS, Bars.MULLION, false)
+	kit_casements(bays, [_g + 0.9], 2.86, 0.60, LUBOMIRSKICH_SASH,
+			LUBOMIRSKICH_GLASS, Bars.MULLION, false, Color.TRANSPARENT, [Vector2i(4, 0)])
+	var door: float = bays[4]
+	kit_gateway(door, _g + 0.1, 3.25, 0.98, LUBOMIRSKICH_TRIM)
+	kit_lobby(door - 0.85, door + 0.85, 3.06, Color("#97816b"))
+
+
+## The four copper slopes share one ridge. The west slope follows the centre setback.
+func _lubomirskich_hip(eave: float) -> void:
+	var facets := [
+		[[-33.5, 1.35], [-25.55, 9.23], [-33.5, 17.1]],
+		[[-33.5, 1.35], [31.8, 1.35], [23.85, 9.23], [-25.55, 9.23]],
+		[[31.8, 1.35], [31.8, 17.1], [23.85, 9.23]],
+		[[-33.5, 17.1], [-13.9, 17.1], [-13.9, 14.55], [12.9, 14.55],
+			[12.9, 17.1], [31.8, 17.1], [23.85, 9.23], [-25.55, 9.23]],
+	]
+	for facet: Array in facets:
+		var plan := _lpoly(facet)
+		var corners := PackedVector3Array()
+		for i in plan.size():
+			var v: float = facet[i][1]
+			var rise := 3.8 * (1.0 - absf(v - 9.23) / 7.88)
+			corners.append(Vector3(plan[i].x, eave + rise, plan[i].y))
+		var triangles := Geometry2D.triangulate_polygon(plan)
+		for i in range(0, triangles.size(), 3):
+			var a := corners[triangles[i]]
+			var b := corners[triangles[i + 1]]
+			var c := corners[triangles[i + 2]]
+			var normal := (b - a).cross(c - a).normalized()
+			_tri(a, b, c, normal if normal.y > 0.0 else -normal, LUBOMIRSKICH_COPPER,
+					-Vector2.ONE, -Vector2.ONE, -Vector2.ONE, -1.0)
+	# Close the small strip of wall where the west eave steps inward up the slope.
+	var north_outer := _w(-13.9, 17.1)
+	var north_inner := _w(-13.9, 14.55)
+	var south_inner := _w(12.9, 14.55)
+	var south_outer := _w(12.9, 17.1)
+	var step_y := eave + 3.8 * (1.0 - (14.55 - 9.23) / 7.88)
+	_wall(north_inner, south_inner, eave, step_y, _b, LUBOMIRSKICH_WALL)
+	_tri(Vector3(north_outer.x, eave, north_outer.y), Vector3(north_inner.x, eave, north_inner.y),
+			Vector3(north_inner.x, step_y, north_inner.y), Vector3(_a.x, 0, _a.y), LUBOMIRSKICH_WALL,
+			Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, step_y - _g)
+	_tri(Vector3(south_outer.x, eave, south_outer.y), Vector3(south_inner.x, eave, south_inner.y),
+			Vector3(south_inner.x, step_y, south_inner.y), -Vector3(_a.x, 0, _a.y), LUBOMIRSKICH_WALL,
+			Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, step_y - _g)

@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/niecala.gd"
+extends "res://scripts/landmarks/wola_offices.gd"
 ## v0.8 "Landmarks": the buildings that make it Warsaw at a glance, built in code
 ## from the real footprints and heights in centrum.json (OpenStreetMap outlines and
 ## building parts, which carry `height` / `min_height`) instead of their GUGiK LoD2 or
@@ -714,6 +714,12 @@ const INFO := {
 	"pomnik_korfantego": ["Pomnik Wojciecha Korfantego", "Brązowa figura obok czarnego granitu.", "A bronze figure beside a black granite block."],
 	"pomnik_daszynskiego": ["Pomnik Ignacego Daszyńskiego", "Brązowa postać przy mównicy.", "A bronze figure at a rostrum."],
 	"pomnik_kosciuszki": ["Pomnik Tadeusza Kościuszki", "Brązowy posąg na jasnym granitowym cokole.", "A bronze figure on a pale granite pedestal."],
+	"palac_lubomirskich": ["Pałac Lubomirskich",
+			"Pałac z zielonym dachem obrócony ku Ogrodowi Saskiemu.",
+			"A green-roofed palace turned to face the Saxon Garden."],
+	"kamienica_krasinskich": ["Kamienica Krasińskich",
+			"Jasna kamienica Heuricha z dziedzińcem i nowym skrzydłem.",
+			"Heurich's pale tenement with a courtyard and modern wing."],
 	"pomnik_solidarnosci": ["Pomnik Solidarności", "Rdzawa stal przecina betonową ścianę.", "Weathering steel cuts through a concrete wall."],
 	"memorial_wolnego_slowa": ["Memoriał Wolnego Słowa", "Czarna wstęga unosi się nad placem.", "A black ribbon rises from the square."],
 	"witos": ["Pomnik Wincentego Witosa",
@@ -920,6 +926,12 @@ const INFO := {
 	"instytut_pileckiego": ["Instytut Pileckiego",
 			"Siedziba instytutu badającego historię XX wieku przy Siennej 82.",
 			"The institute at Sienna 82 studies twentieth-century history."],
+	"concept_tower": ["Concept Tower / Karolkowa Business Park",
+			"Szklana wieża, ceglane szczyty i zielone tarasy na Woli.",
+			"A glass tower, brick gables and green terraces in Wola."],
+	"kolmex_prime": ["Kolmex / Prime Corporate Center",
+			"Zaokrąglony Kolmex i wieżowiec nad Grzybowską.",
+			"The rounded Kolmex and a glass tower on Grzybowska."],
 	"moxy_city": ["Hotel Moksi przy Towarowej",
 			"Grafitowy hotel z miedzianą kratą przy Towarowej 36.",
 			"A charcoal hotel with a copper grid at Towarowa 36."],
@@ -2189,8 +2201,10 @@ func _find_sites() -> void:
 	# Plac Małachowskiego and the Presidential Palace (2026-10-31): models instead of skins.
 	_find_trojca()
 	_find_zacheta()
+	_add_site("kamienica_krasinskich", [_landmark(INFO["kamienica_krasinskich"][0])])
 	_find_mirowska()
 	_find_gwardii()
+	_add_site("palac_lubomirskich", [_landmark(INFO["palac_lubomirskich"][0])])
 	_find_prezydencki()
 	_find_bbn()
 	# St Alexander's church (2026-11-01): a model instead of a skin.
@@ -2537,6 +2551,7 @@ func _find_sites() -> void:
 	_find_ibis_stare_miasto()
 	_add_site("warsaw_towers", [_landmark(INFO["warsaw_towers"][0])])
 	_find_dworzec_gdanski(_landmark(INFO["dworzec_gdanski"][0]))
+	_find_wola_offices()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2794,6 +2809,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_trojca(s)
 			"zacheta":
 				_build_zacheta(s)
+			"kamienica_krasinskich":
+				_build_kamienica_krasinskich(s)
 			"muzeum_etnograficzne":
 				_build_muzeum_etnograficzne(s)
 			"ministerstwo_rozwoju":
@@ -2806,6 +2823,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_mirowska(s)
 			"gwardii":
 				_build_gwardii(s)
+			"palac_lubomirskich":
+				_build_palac_lubomirskich(s)
 			"prezydencki":
 				_build_prezydencki(s)
 			"bbn":
@@ -2960,6 +2979,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_pod_strzelcem(s)
 			"instytut_pileckiego":
 				_build_instytut_pileckiego(s)
+			"concept_tower":
+				_build_concept_tower(s)
+			"kolmex_prime":
+				_build_kolmex_prime(s)
 			"moxy_city":
 				_build_moxy_city(s)
 			"ibis_styles_city":
