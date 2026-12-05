@@ -214,6 +214,7 @@ const BUDGET := {
 		# Row 205
 		"opera_kameralna": 1360, "central_point": 2500, "igrek": 2490,
 		"kam_brenkina": 1480, "kam_trachtenberga": 825,
+		"jp2_wschod": 7000,
 		"biskupow_krakowskich": 5000, "archiwum_agad": 8500, "gmach_chemii": 7500, "itc": 5500}  # 8,500: the Kilińskiego wing joined archiwum_agad (spec). itc raised to 5500 for 3D Tiles courtyard industrial hall and skylight strips
 ## The Królewska edge's skins: key -> a point in a building the skin must cover.
 const SKINNED := {"departament": Vector2(-596.0, -702.0)}
@@ -1754,6 +1755,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 		Vector2(-1432.0, -329.0): "kam_brenkina",
 		Vector2(-1980.4, -822.3): "kam_trachtenberga",
 		Vector2(-1970.0, -829.0): "kam_trachtenberga",
+		Vector2(-1957.4, -755.4): "jp2_wschod",
+		Vector2(-1960.1, -754.8): "jp2_wschod",
 	}
 	for at: Vector2 in row205_replacements:
 		var owner: String = row205_replacements[at]
@@ -2100,7 +2103,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 				"pomnik_korfantego", "pomnik_daszynskiego", "pomnik_kosciuszki", "pomnik_solidarnosci", \
 				"memorial_wolnego_slowa":
 			marks.build(rec, Rect2(), key)
-		"opera_kameralna", "central_point", "igrek", "kam_brenkina", "kam_trachtenberga":
+		"opera_kameralna", "central_point", "igrek", "kam_brenkina", "kam_trachtenberga", "jp2_wschod":
 			marks.build(rec, Rect2(), key)
 		"motel_one", "holiday_inn", "wise_point", "life_building", \
 		"lilpopow_warecka", "rezydencja_warecka", "arkada":
