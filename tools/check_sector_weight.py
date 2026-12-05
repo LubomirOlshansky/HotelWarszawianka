@@ -39,6 +39,14 @@ walls (tools/object_types.py v7, PR #1302) class two of its lines S, a plaster w
 and a tram railing at (-1296, 1621): a wall the game can break is built as its own breakable body,
 not inside the sector's static collider (city_barriers.gd SOFT_CLASSES). Measured by CI's prebuilt bake.
 
+2026-12-05, the walls look switched on (barrier_look panels, F): every sector re-recorded from a
+fresh cloud bake in the new default look (5314 -> 5552 nodes, 3720 -> 3897 pieces, 199.0 -> 200.4
+MB). Of that, the panels look itself: against main's classic bake of the same commit (5424 nodes,
+3769 pieces, 199.2 MB) +128 nodes and pieces, a sector's `Panels` MultiMesh (W4) and
+its `Slogans` mesh where it has a painted slogan or banner (W9), +1.2 MB; the rest is main's drift
+since the last record (main's own classic bake was within 10 % of it). Six sectors went over +10 %
+in nodes or pieces this way (s_-1_-4, s_-3_3, s_-4_-3, s_-5_-5: one or two nodes each on 40 to 60).
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record
