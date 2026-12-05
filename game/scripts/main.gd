@@ -5889,7 +5889,7 @@ func _process(dt: float) -> void:
 		hud.set_speed(roundi(heli.speed() * 3.6), roundi(heli.height_above))
 		missions.tick(dt, pos, heli.speed(), true)
 	else:
-		hud.set_speed(roundi(absf(car.forward_speed) * 3.6))
+		hud.set_speed(roundi(absf(car.forward_speed) * 3.6), -1, car.forward_speed < -0.3)  # backing up: HAMULEC reads WSTECZ
 		missions.tick(dt, pos, car.vel.length(), false)
 	_show_target()
 	_stop_assist()
