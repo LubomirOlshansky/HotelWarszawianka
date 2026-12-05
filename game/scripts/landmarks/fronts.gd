@@ -347,6 +347,8 @@ const LM_BLOCKS := [
 	"338542425",  # Marszałkowska 99's white slab
 	"6520917",  # Grzybowska 77 (Bellona): the brick house from F's photos
 	"905863487",  # Unique Tower's north and shoulder outline, rebuilt by the unique site
+	"924778878",  # Central Point's own podium and tower use one landmark site
+	"147009436",  # The two Trachtenberg ranges and the courtyard link are built whole
 	"141043447",  # Kino Muranów: whole complex (podium + residential blocks) rebuilt in muranow.gd
 	"1871615",  # Sądy na Lesznie: the whole court model includes the façades and roofs
 	"1371716",  # Pałac Mostowskich: the whole palace and its roofs are built in muranow.gd

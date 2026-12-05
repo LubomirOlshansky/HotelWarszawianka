@@ -27,6 +27,12 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+	# Row 205 facade budgets locked in the site specs.
+	"opera_kameralna": 1360,
+	"central_point": 2500,
+	"igrek": 2490,
+	"kam_brenkina": 1480,
+	"kam_trachtenberga": 825,
 		"deski": 2900, "plaza_przystan": 1850,
 		"port_majami": 4200,
 		"port_wtw": 1400,
@@ -1668,6 +1674,46 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if _host_at(marks, Vector2(-1864, -152), {}).get("key") != "jp2_21":
 		problems.append("deloitte_house: Westin would lose its own outline")
 
+	# Row 205: LoD2 run centres and the OSM shell points captured by the landmark zones.
+	var row205_replacements := {
+		Vector2(-1844.7, -1104.3): "opera_kameralna",
+		Vector2(-1813.5, -1105.65): "opera_kameralna",
+		Vector2(-1792.9, -1136.15): "opera_kameralna",
+		Vector2(-1774.0, -1090.3): "opera_kameralna",
+		Vector2(-1122.0, -152.0): "central_point",
+		Vector2(-1122.0, -162.0): "central_point",
+		Vector2(-1137.0, -141.0): "central_point",
+		Vector2(-1552.15, -10.4): "igrek",
+		Vector2(-1550.65, -51.3): "igrek",
+		Vector2(-1596.1, -48.6): "igrek",
+		Vector2(-1559.0, -67.0): "igrek",
+		Vector2(-1437.2, -304.8): "kam_brenkina",
+		Vector2(-1442.0, -295.0): "kam_brenkina",
+		Vector2(-1432.0, -329.0): "kam_brenkina",
+		Vector2(-1980.4, -822.3): "kam_trachtenberga",
+		Vector2(-1970.0, -829.0): "kam_trachtenberga",
+	}
+	for at: Vector2 in row205_replacements:
+		var owner: String = row205_replacements[at]
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != owner:
+			problems.append("Row 205: %s does not own the replaced shell or run at %s" % [owner, at])
+	for at: Vector2 in [Vector2(-1840.0, -1132.0), Vector2(-1585.6, -15.75),
+			Vector2(-1997.95, -829.5)]:
+		if marks.replaces(at):
+			problems.append("Row 205: the neighbouring building at %s would be dropped" % at)
+	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_98345944") \
+			or not _host_at(marks, Vector2(-1481.75, -327.5), {}).is_empty():
+		problems.append("Row 205: Brenkin's stepped neighbour lost its separate street-block model")
+	var row205_other_sites := {
+		Vector2(-1751.0, -1108.1): "church_reformowany",
+		Vector2(-1205.85, -255.0): "pasta",
+	}
+	for at: Vector2 in row205_other_sites:
+		if _host_at(marks, at, {}).get("key") != row205_other_sites[at]:
+			problems.append("Row 205: %s lost its separate site at %s" % [row205_other_sites[at], at])
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b374"):
+		problems.append("opera_kameralna: the replaced photo front is still registered")
+
 
 func _check_railway_plaza(marks) -> void:
 	var pavilion_key := "srodmiescie"
@@ -1742,6 +1788,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks._id = k + 1
 	var walls0 := map._wall_faces.size()
 	match key:
+		"opera_kameralna", "central_point", "igrek", "kam_brenkina", "kam_trachtenberga":
+			marks.build(rec, Rect2(), key)
 		"port_majami":
 			marks._build_port_majami(s)
 		"port_wtw":
