@@ -236,6 +236,7 @@ sfx                  quick
 shaderbudget         quick
 shisha               quick
 shisha-run           local     slow
+showers              quick
 sites                quick
 smooth               quick
 softthings           smoke

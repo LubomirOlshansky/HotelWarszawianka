@@ -1893,7 +1893,7 @@ func _build_world() -> void:
 		var c := tod.local_clock()
 		return [TimeOfDay.NAMES[tod.mode], c["hour"]]
 	radio.check_air(true)
-	weather.set_state(flags.start_weather, true)
+	weather.setup(flags, settings, activities.busy)  # the saved mode, random showers (weather.gd)
 	_set_perf(show_perf)
 	# Camera loop: a following camera starts behind the vehicle (it used to start on the 45°
 	# diagonal and, in Classic, swung ~155° round at up to 182°/s as soon as the car moved).
@@ -5124,7 +5124,7 @@ func _settings_state() -> Dictionary:
 			"fps": maxi(0, Settings.FPS.find(settings.fps)), "style": style_index,
 			"grade": maxi(0, Grades.SETTING.find(tod.grade)),
 			"angle": FollowCamera.PITCHES.size() if top_down else FollowCamera.PITCHES.find(-camera_pitch), "dev_pitch": FollowCamera.TEST_PITCHES.size() if top_down else FollowCamera.test_pitch_step(-camera_pitch), "ghost": maxi(0, FollowCamera.GHOST_SCALES.find(settings.ghost_scale)), "camera_view": FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, "promo": int(promo != null and promo.on), "test_device": int(settings.test_device), "tajny": int(settings.tajny),
-			"weather": weather.state, "time": tod.look_mode(), "zones": int(zone_cap_on), "handling": settings.handling, "chatter": settings.chatter,
+			"weather": weather.mode, "time": tod.look_mode(), "zones": int(zone_cap_on), "handling": settings.handling, "chatter": settings.chatter,
 			"collide": maxi(0, Car.CollideRules.PRESETS.find(car.collide)) if car != null else settings.collide,
 			"soft_fences": int(not soft_things.no_soft) if soft_things != null else int(settings.soft_fences), "character": settings.character,
 			"text_large": int(settings.text_large), "calm": int(settings.calm), "color_safe": int(settings.color_safe),
@@ -5197,7 +5197,7 @@ func _on_setting(key: String, value: Variant) -> void:
 			settings.grade = clampi(int(value), 0, Grades.SETTING.size() - 1)
 			tod.set_grade(Grades.SETTING[settings.grade])
 		"weather":
-			weather.set_state(int(value))
+			weather.set_mode(int(value))  # Changeable, Clear, Rain (kept in settings.weather)
 		"time":
 			tod.set_mode(int(value))
 		"traffic":
