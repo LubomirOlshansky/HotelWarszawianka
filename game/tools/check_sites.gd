@@ -37,6 +37,7 @@ const BUDGET := {
 		"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
 		"palac_lubomirskich": 2950, "kamienica_krasinskich": 3000,  # Row 214 spec budgets
 		"concept_tower": 2775, "kolmex_prime": 2700,  # Row 215 spec budgets
+		"mpwik": 1450,  # Row 218 spec budget
 		"pomnik_reagana": 240,
 		"pomnik_dmowskiego": 280,
 		"pomnik_roweckiego": 190,
@@ -2015,6 +2016,18 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_389854111"):
 		problems.append("kolmex_prime: the replaced Prime street block is still registered")
 
+	# Row 218. The MPWiK OSM centroid is inside the shell. The LoD2 bounds centre is in the yard.
+	# The existing Filtry and Row 80 cases above cover the other sites in this row.
+	for at: Vector2 in [Vector2(-1961.34, 964.76), Vector2(-1966.20, 964.18)]:
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != "mpwik":
+			problems.append("mpwik: its OSM shell or LoD2 run at %s would stay" % at)
+	for at: Vector2 in [Vector2(-1954.29, 905.10), Vector2(-1977.84, 915.70),
+			Vector2(-2009.69, 918.58), Vector2(-2020.77, 952.41)]:
+		if marks.replaces(at):
+			problems.append("mpwik: the neighbouring map run at %s would be dropped" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_b7812", "pf_b7812"]):
+		problems.append("mpwik: an old street block or photo front is still registered")
+
 
 func _check_railway_plaza(marks) -> void:
 	var pavilion_key := "srodmiescie"
@@ -2089,7 +2102,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks._id = k + 1
 	var walls0 := map._wall_faces.size()
 	match key:
-		"palac_lubomirskich", "kamienica_krasinskich", "concept_tower", "kolmex_prime":
+		"palac_lubomirskich", "kamienica_krasinskich", "concept_tower", "kolmex_prime", "mpwik":
 			marks.build(rec, Rect2(), key)
 		"biurowiec_sklepienie", "prokuratura_praga", "kamienica_rozyckiego", "helvetia", "zus_senatorska":
 			marks.build(rec, Rect2(), key)

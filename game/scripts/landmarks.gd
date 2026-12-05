@@ -962,6 +962,9 @@ const INFO := {
 	"pauza_ochota": ["Dom przy Joteyki 3",
 			"Jasne mieszkania i otwarty dziedziniec od strony parku.",
 			"Pale apartments around an open courtyard facing the park."],
+	"mpwik": ["Dyrekcja Wodociągów",
+			"Gmach wodociągów przy placu Starynkiewicza.",
+			"The waterworks headquarters on Starynkiewicza Square."],
 	"polityka_bldg": ["Dom redakcji przy Słupeckiej 6",
 			"Dwa skrzydła redakcji połączone przeszklonym łącznikiem.",
 			"Two editorial wings joined by a glazed link."],
@@ -2539,6 +2542,11 @@ func _find_sites() -> void:
 	_add_site("wcc", [_landmark("Warsaw Corporate Centre")])
 	_find_solec_ludna()
 	_find_gryfy_indigo_brzozowski()
+	var mpwik := _landmark("Miejskie Przedsiębiorstwo Wodociągów i Kanalizacji")
+	if mpwik.size() >= 3:
+		# The headquarters' LoD2 bounds centre falls in the open yard.
+		_add_site("mpwik", [mpwik, _square(Vector2(-1966.2, 964.18), 0.5)])
+		sites[-1]["replaces_photo_front"] = "b7812"
 	# Row 80: the carded models take their named outlines before the quiet sites.
 	for entry: Array in [["metropoint", "Metropoint Office"], ["pauza_ochota", "Pauza Ochota"],
 			["polityka_bldg", "Polityka"]]:
@@ -3067,6 +3075,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_bibl_krasinskich(s)
 			"metropoint":
 				_build_metropoint(s)
+			"mpwik":
+				_build_mpwik(s)
 			"pauza_ochota":
 				_build_pauza_ochota(s)
 			"polityka_bldg":
