@@ -182,6 +182,8 @@ plus `ao.bin`, `lights.bin`, `water.bin`. `bake_sectors.py` splits it into 512 m
 - Known limits: the graph guesses some lanes and turns (TD-23, RT-2 built), every link is treated
   as a short junction curve (TD-27), 586 links still jump a lane (TD-28). All parked until after
   the beta. The race bench that judges changes here needs the Mac.
+- Wawa-life (`docs/design/wawa-life.md`): the town's happenings keep their own hours on the game
+  clock; `city_now.gd` asks them what is on for KEBAB FM's host. No director, no off-screen agents.
 - Detail: `docs/architecture/city-ai.md`, `docs/design/race-ai.md`.
 
 ### 7.5 Player, collisions and city objects

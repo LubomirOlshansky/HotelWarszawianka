@@ -46,6 +46,7 @@ chairs-night         runs      slow
 chairs-run           runs      slow
 chatter              quick
 cityinputs           quick
+citynow              quick
 cityzfight           smoke     slow
 classic              local     slow
 coffee               local     slow
