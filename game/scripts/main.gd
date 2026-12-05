@@ -5858,7 +5858,7 @@ func _process(dt: float) -> void:
 		eggs.player = pos
 		eggs.player_vel = heli.vel if flying else car.vel
 		eggs.flying = flying
-		zamkowy_life.tick(pos, heli.vel if flying else car.vel, flying)
+		zamkowy_life.tick(pos, heli.vel if flying else car.vel, flying, tod.lit())
 	car.lights = tod.lights_on
 	heli.lights = tod.lights_on
 	if promo_heli != null:
