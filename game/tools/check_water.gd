@@ -11,6 +11,10 @@ extends SceneTree
 ##     (a fountain: to its middle) and that is a gap. Neighbouring gaps are one place, named by
 ##     kind: under (or within 8 m of) a bridge, a fountain, a pond, the river. Within 6 m of the
 ##     map's rim the edge walls close it (counted apart); "no room" is edge no car fits beside.
+##     A natural bank (a beach, a green bank: map_builder.natural_bank) is open on purpose since
+##     2026-12-05 (F: drive in at a beach, sink, come back): its gaps are counted as "beach", not
+##     failed, and fewer than NATURAL_OPEN of the natural bank's probed metres open fails (a
+##     wall back on the sand, the invisible one that stood there before).
 ##  2. Bridge decks over the water: every 2 m along each deck piece, the box steps sideways off
 ##     the piece (and past its ends) at deck height; where nothing stops it and drive_height
 ##     then drops it onto the water, it fell off the bridge: a deck gap.
@@ -18,7 +22,8 @@ extends SceneTree
 ##     tracks and the footways people walk (pedestrians.gd's own list and filter), at ground
 ##     level a metre or more past the edge.
 ##  4. The real car at 91 km/h, flat out, straight at the edge every 10 m: how many end up in
-##     the water after 1.5 s (the walls hold at speed; nothing tunnels).
+##     the water after 1.5 s (the walls hold at speed; nothing tunnels); off a natural bank it
+##     is meant to (counted apart).
 ##  5. The game's own decisions (main.gd's functions on a detached copy): landing the helicopter
 ##     to take the car is refused over the water; the free spot next to a landed helicopter or
 ##     at the end of a tow is never in the water; the tow out of the water ends on dry land on
@@ -53,6 +58,8 @@ const RAM_SPEED := 91.0 / 3.6
 const CAR_LAYER := 2
 ## A tow ends this close to a lane (the free spot moves the car off a lane point that is taken).
 const LANE_NEAR := 8.0
+## 2026-12-05: at least this share of the natural banks' probed edge is open to a car.
+const NATURAL_OPEN := 0.5
 
 var map: Node3D
 var graph: LaneGraph
@@ -164,6 +171,7 @@ func _check_edges() -> void:
 	var rim := 0.0
 	var no_room := 0.0
 	var walled := 0.0
+	var natural := [0.0, 0.0]   # the natural banks' probed metres, and the open ones
 	var places: Array = []
 	for item in _water_rings():
 		var ring: PackedVector2Array = item[0]
@@ -196,7 +204,14 @@ func _check_edges() -> void:
 				var result := _probe_edge(p, land, target, kind == "fountain")
 				if _debug:
 					print("debug: edge %s land %s -> %s" % [p, land, result])
-				if result == "wall":
+				var beach: bool = kind != "fountain" and result != "room" and map.natural_bank(p)
+				if beach:
+					natural[0] += length / steps
+				if beach and result == "gap":
+					natural[1] += length / steps
+					counts["beach"] = counts.get("beach", 0.0) + length / steps
+					run = _close_run(run, places)
+				elif result == "wall":
 					walled += length / steps
 					run = _close_run(run, places)
 				elif result == "room":
@@ -213,6 +228,12 @@ func _check_edges() -> void:
 		total += counts[k]
 	print("1. water's edge: %.0f m walled, %.0f m behind the map's edge walls, %.0f m with no room for a car, %.0f m open: %s" % [
 			walled, rim, no_room, total, _kinds(counts)])
+	var share: float = natural[1] / maxf(natural[0], 1.0)
+	print("   natural banks: %.0f of %.0f m open to a car (%.0f %%, want %.0f %%+): it drives in, sinks and is towed" % [
+			natural[1], natural[0], share * 100.0, NATURAL_OPEN * 100.0])
+	if natural[0] > 0.0 and share < NATURAL_OPEN:
+		print("   FAIL: the natural banks are walled again (map_builder.gd _build_shore)")
+		_failures += 1
 	print("   %d places where a car drives into the water at ground level:" % places.size())
 	places.sort_custom(func(x: Array, y: Array) -> bool: return x[1] > y[1])
 	for pl in places:
@@ -533,17 +554,20 @@ func _start_ramming() -> void:
 
 func _end_ramming() -> void:
 	var wet := 0
+	var beach := 0
 	for c in _cars:
 		var car: CharacterBody3D = c["car"]
 		var p := car.global_position
-		if map.in_water(p.x, p.z, p.y):
+		if map.in_water(p.x, p.z, p.y) and map.natural_bank(c["edge"]):
+			beach += 1
+		elif map.in_water(p.x, p.z, p.y):
 			wet += 1
 			var e: Vector2 = c["edge"]
 			_samples.append([e.x, e.y, "rammed in"])
 			if verbose or wet <= 20:
 				print("   in the water: the car rammed at %.0f, %.0f is at %.0f, %.0f" % [e.x, e.y, p.x, p.z])
-	print("4. the car at %.0f km/h flat out at the water's edge every 10 m: %d of %d end up in the water" % [
-			RAM_SPEED * 3.6, wet, _cars.size()])
+	print("4. the car at %.0f km/h flat out at the water's edge every 10 m: %d of %d end up in the water (and %d off a natural bank, meant to)" % [
+			RAM_SPEED * 3.6, wet, _cars.size(), beach])
 	_failures += wet
 
 
@@ -625,7 +649,8 @@ func _check_game() -> int:
 	print("5b. the car's free spot (a landed helicopter, a tow) round the water's edge: %d of %d in the water" % [wet_spots, spots])
 	failures += wet_spots
 	# c) The tow out of the water: every 40 m over the water at ground level, with no place on dry
-	#    land known (the worst case) and from the nearest bank.
+	#    land known (the worst case) and from the nearest bank; by a lane, or on the beach it went
+	#    in from (a natural bank with no lane near).
 	var tows := 0
 	var bad_tows := 0
 	var lane_off := PackedFloat32Array()
@@ -650,8 +675,9 @@ func _check_game() -> int:
 				# On a lane, or beside one when the lane point itself was taken (a parked car, a wall:
 				# the free spot moves it up to a few metres), on the car's level.
 				var off := _lane_distance(game, at)
-				var on_lane := off < LANE_NEAR
-				if on_lane:
+				# 2026-12-05: or back on the natural bank it went in from, when no lane is near (map.beach_spot).
+				var on_lane: bool = off < LANE_NEAR or map.natural_bank(Vector2(at.x, at.z), map.BEACH_BACK + 4.0)
+				if off < LANE_NEAR:
 					lane_off.append(off)
 				var d := Vector2(x, z).distance_to(Vector2(at.x, at.z))
 				if d > far:
