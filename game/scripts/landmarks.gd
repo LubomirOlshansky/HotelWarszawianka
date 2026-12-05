@@ -815,6 +815,15 @@ const INFO := {
 	"prosta_office": ["Biurowiec Prosta Office Center",
 			"Szklane pasy od Prostej, trzy kamienne ryzality od Pańskiej.",
 			"Glass bands face Prosta, three stone bays face Pańska."],
+	"astoria": ["Astoria",
+			"Biurowiec z zaokrąglonym narożnikiem i zielonymi tarasami.",
+			"An office block with a rounded corner and planted terraces."],
+	"centrum_jasna": ["Centrum Jasna",
+			"Wąski biurowiec przy Jasnej ze srebrnym dachem.",
+			"A narrow office block on Jasna with a silver roof."],
+	"hotel_mazowiecki": ["Hotel Mazowiecki",
+			"Hotel z arkadowym parterem przy Mazowieckiej 10.",
+			"A hotel with an arched ground floor at Mazowiecka 10."],
 	"opera_kameralna": ["Warszawska Opera Kameralna",
 			"Teatr w dawnym zborze pod podwójnym zielonym dachem.",
 			"A theatre in a former church under a double green roof."],
@@ -830,6 +839,15 @@ const INFO := {
 	"kam_trachtenberga": ["Kamienica Trachtenberga",
 			"Zielone mansardy nad dwiema częściami kamienicy.",
 			"Green mansards flank the tenement's open court."],
+	"swedecenter": ["SwedeCenter",
+			"Niski biurowiec nad torami przy Żelaznej.",
+			"A low office block above the railway by Żelazna."],
+	"collegium_anatomicum": ["Collegium Anatomicum",
+			"Dwa gmachy uczelni medycznej po obu stronach Oczki.",
+			"Two medical university buildings on opposite sides of Oczki."],
+	"park_avenue": ["Park Avenue",
+			"Kamienne skrzydło i szklana wieża przy Wspólnej.",
+			"A stone wing and glass tower on Wspólna."],
 	"zegar": ["Kamienica pod Zegarem",
 			"Secesyjna kamienica z zegarem przy Chłodnej 20.",
 			"An Art Nouveau tenement with a clock at Chłodna 20."],
@@ -2393,6 +2411,10 @@ func _find_sites() -> void:
 	_find_nsa()
 	_find_polna_sites()
 	_find_koszykowa_oczki_buildings()
+	# Row 206: the medical buildings are separate from the retained Oczki street block.
+	_find_swedecenter()
+	_find_collegium_anatomicum()
+	_find_park_avenue()
 	_find_nowowiejska()
 	_find_dabrowskiego_czackiego()
 	_find_dziekanka_row()
@@ -2436,6 +2458,14 @@ func _find_sites() -> void:
 		var outline := _landmark(entry[1])
 		if outline.size() >= 3:
 			_add_site(entry[0], [outline])
+	# Row 207: register the whole models before the street-block and photo-front pass.
+	for key: String in ["astoria", "centrum_jasna", "hotel_mazowiecki"]:
+		var outline := _landmark(INFO[key][0])
+		if outline.size() < 3:
+			continue
+		_add_site(key, [outline])
+		if key == "centrum_jasna":
+			sites[-1]["replaces_photo_front"] = "b11867"
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2817,6 +2847,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_kemal(s)
 			"prosta_office":
 				_build_prosta_office(s)
+			"astoria":
+				_build_astoria(s)
+			"centrum_jasna":
+				_build_centrum_jasna(s)
+			"hotel_mazowiecki":
+				_build_hotel_mazowiecki(s)
 			"opera_kameralna":
 				_build_opera_kameralna(s)
 			"central_point":
@@ -2827,6 +2863,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_kam_brenkina(s)
 			"kam_trachtenberga":
 				_build_kam_trachtenberga(s)
+			"swedecenter":
+				_build_swedecenter(s)
+			"collegium_anatomicum":
+				_build_collegium_anatomicum(s)
+			"park_avenue":
+				_build_park_avenue(s)
 			"zegar":
 				_build_zegar(s)
 			"sanepid":

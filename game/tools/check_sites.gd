@@ -27,6 +27,8 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
+		"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 		"plac_zamkowy_north": 5000,
 		"deski": 2900, "plaza_przystan": 1850,
 		"port_majami": 4200,
@@ -1463,8 +1465,9 @@ func _check_zones(marks, data: Dictionary) -> void:
 		for at: Vector2 in row91_centres[key]:
 			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
 				problems.append("%s: the original shell or LoD2 run at %s would stay" % [key, at])
+	# Row 206 now checks the former neighbour at (-1503.28, 1068.48) as Forensic Medicine.
 	for at: Vector2 in [Vector2(-1604.39, 1316.81), Vector2(-1567.18, 1082.51),
-			Vector2(-1503.28, 1068.48), Vector2(-1672.42, 1120.11), Vector2(-1590.39, 1125.81),
+			Vector2(-1672.42, 1120.11), Vector2(-1590.39, 1125.81),
 			Vector2(-1649.63, 1130.90)]:
 		if marks.replaces(at) and not marks.keeps_lod2_roof(at):
 			problems.append("row 91: the neighbouring run at %s would be replaced" % at)
@@ -1751,6 +1754,47 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b374"):
 		problems.append("opera_kameralna: the replaced photo front is still registered")
 
+	# Row 206: the whole SwedeCenter slab, both medical buildings and Park Avenue's L.
+	var row206_replacements := {
+		"swedecenter": [Vector2(-1859.19, 769.69), Vector2(-1870.96, 780.15), Vector2(-1858.25, 785.55),
+			Vector2(-1910.91, 788.89), Vector2(-1798.27, 746.80)],
+		"collegium_anatomicum": [Vector2(-1503.28, 1068.48), Vector2(-1509.42, 1067.34),
+			Vector2(-1458.28, 981.74), Vector2(-1449.02, 984.60)],
+		"park_avenue": [Vector2(-1263.71, 908.44), Vector2(-1264.34, 912.59), Vector2(-1269.95, 910.58),
+			Vector2(-1275.87, 936.06), Vector2(-1298.70, 943.68), Vector2(-1284.62, 945.98)],
+	}
+	for key: String in row206_replacements:
+		for at: Vector2 in row206_replacements[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("row 206: %s leaves an original shell or LoD2 run at %s" % [key, at])
+	for at: Vector2 in [Vector2(-1893.31, 733.76), Vector2(-1885.93, 728.69),
+			Vector2(-1567.18, 1082.51), Vector2(-1448.99, 1045.78), Vector2(-1495.80, 987.69),
+			Vector2(-1255.79, 962.86), Vector2(-1328.47, 922.70)]:
+		if marks.replaces(at):
+			problems.append("row 206: neighbouring shell or LoD2 run at %s would be replaced" % at)
+
+	# Row 207: Astoria postdates its LoD2 coverage. Its three OSM ranges and
+	# recessed base are replaced. Jasna and the hotel also replace LoD2 runs.
+	var row207_replacements := {
+		"astoria": [Vector2(-729, 98), Vector2(-693, 75), Vector2(-659, 70), Vector2(-746, 96)],
+		"centrum_jasna": [Vector2(-857.14, -141.89), Vector2(-864, -159), Vector2(-871, -148)],
+		"hotel_mazowiecki": [Vector2(-720.79, -381.52), Vector2(-728, -382), Vector2(-715, -383)],
+	}
+	var row207_neighbours := {
+		"astoria": [Vector2(-724.83, 56.71), Vector2(-678.08, 122.88), Vector2(-653.17, 114.66)],
+		"centrum_jasna": [Vector2(-826.43, -151.53), Vector2(-882.25, -111.92)],
+		"hotel_mazowiecki": [Vector2(-734.66, -419.75), Vector2(-687.13, -394.98), Vector2(-727, -352)],
+	}
+	for key: String in row207_replacements:
+		for at: Vector2 in row207_replacements[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: the run or outline at %s is not fully replaced by its model" % [key, at])
+		for at: Vector2 in row207_neighbours[key]:
+			if marks.replaces(at) or _host_at(marks, at, {}).get("key") == key:
+				problems.append("%s: the neighbouring run at %s would be dropped" % [key, at])
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_306124863", "pf_b11867"]):
+		problems.append("Row 207: a superseded street block or photo front is still registered")
+
 
 func _check_railway_plaza(marks) -> void:
 	var pavilion_key := "srodmiescie"
@@ -1825,6 +1869,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks._id = k + 1
 	var walls0 := map._wall_faces.size()
 	match key:
+		"swedecenter", "collegium_anatomicum", "park_avenue", "astoria", "centrum_jasna", "hotel_mazowiecki":
+			marks.build(rec, Rect2(), key)
 		"opera_kameralna", "central_point", "igrek", "kam_brenkina", "kam_trachtenberga":
 			marks.build(rec, Rect2(), key)
 		"port_majami":

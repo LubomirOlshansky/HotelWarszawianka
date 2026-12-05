@@ -170,7 +170,11 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-05 (rows 203, 204, 205: -11): then-main 46388 - 11 = 46377.
 ## UOKiK replaces the old LoD2 and OSM wall runs in (-2, 0) with its own perimeter.
 ## The other ten models lie outside the sampled sectors. A fresh scoped bake matched by class on both paths.
-const TOTAL := 46377
+## 2026-12-05 (rows 206, 207: -544): then-main 46377 - 544 = 45833.
+## In (-2, 0), Astoria's inset perimeter replaces the old OSM shells, pocket walls
+## and partial street block. The other five sites are outside the sampled sectors.
+## A fresh scoped bake matched runtime by class in all six sectors.
+const TOTAL := 45833
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The

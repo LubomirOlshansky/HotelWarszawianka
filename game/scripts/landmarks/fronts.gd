@@ -331,6 +331,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"306124863",  # Astoria's whole office replaces this partial street block.
 	"1503421", "221747819", "28892242",  # ministry, city offices and competition office (row 204)
 	"118254319",  # Dom Katolicki Roma: rebuilt whole in srodmiescie.gd.
 	"961448731",  # Kancelaria WUM: rebuilt whole in srodmiescie.gd.
@@ -378,6 +379,7 @@ const LM_BLOCKS := [
 	"221947049",  # Pałac pod Karczochem: rebuilt whole in ujazdow.gd (`pod_karczochem`)
 	"2387794",  # Gmach Chemii PW: rebuilt whole in srodmiescie.gd (`gmach_chemii`)
 	"23486005",  # Gmach Fizyki PW: the whole model includes its roof and auditorium.
+	"961448762",  # Collegium Anatomicum: both street wings are rebuilt as one volume.
 	"6182253",  # Centrala NBP: replaced by the whole headquarters model
 	"29092778",  # Ambasada Węgier: rebuilt whole in ujazdow.gd (`ambasada_wegier`)
 	"29092777",  # Pałacyk Leszczyńskich: rebuilt whole in ujazdow.gd (`leszczynskich`)
