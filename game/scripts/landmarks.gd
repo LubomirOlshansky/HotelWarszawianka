@@ -2292,6 +2292,8 @@ func _find_sites() -> void:
 	_find_zbawiciela_plac()
 	# F's ask (2026-11-01): every church designed by the same rules (the church kit).
 	_find_churches()
+	_find_jana_bozego()
+	_find_benona()
 	# The University Library (2026-10-31): a model instead of a skin.
 	_find_buw()
 	_find_dziennikarstwa()
@@ -2345,7 +2347,9 @@ func _find_sites() -> void:
 	_find_bulwary()
 	# Praga (2026-11-02, the Mac's photo reports): St Florian's cathedral and Bazar Różyckiego.
 	_find_florian()
+	_find_bazylika_nsj()
 	_find_bazar()
+	_find_koneser_works()
 	_find_centrum_praha()
 	_find_targowa33a()
 	_find_rainbow_center()
@@ -2357,6 +2361,7 @@ func _find_sites() -> void:
 	_find_port_praski()
 	_add_site("pracownia_sztuk", [_landmark("Pracownia Sztuk Plastycznych")])
 	_add_site("usc_praga", [_landmark("Urząd Stanu Cywilnego Warszawa Praga-Północ")])
+	_add_site("sobor_magdaleny", [_landmark("Cerkiew metropolitalna Świętej Równej Apostołom Marii Magdaleny")])
 	_find_kosciuszkowcy()
 	_find_filtry()
 	# Kamienica Pod Gigantami (F, 2026-11-06): LoD2's mass in its stone, the front is ours.
@@ -2552,8 +2557,10 @@ func _find_sites() -> void:
 	_add_site("warsaw_towers", [_landmark(INFO["warsaw_towers"][0])])
 	_find_dworzec_gdanski(_landmark(INFO["dworzec_gdanski"][0]))
 	_find_wola_offices()
+	_find_zoo_brama()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
+	_find_polonia_trybuna()
 	_find_desa_unicum()
 	# The formal garden before Pałac Krasińskich (F's photos, 2026-11-06).
 	if _landmark("Pałac Krasińskich").size() >= 3:
@@ -2584,10 +2591,32 @@ func _find_sites() -> void:
 		sites[-1]["raw"] = _pts(TD_OUTLINE)
 		sites[-1]["ring"] = sites[-1]["raw"]
 		sites[-1]["quiet"] = true
+	_find_nowemiasto_churches()
+	_find_stygmatow()
+	_find_palac_sapiehow()
+	_find_pwpw()
+	_find_zabkowska()
+	_find_targowa_east()
+	_find_zabkowska_east()
+	_find_brzeska()
+	_find_praga_north_frontages()
+	_find_n16_streets()
+	_find_jagiellonska()
+	_find_n18_frontages()
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_find_photo_fronts()
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
 	_find_blocks()
+	# This quiet site comes after the existing picking IDs.
+	_add_site("galeria_wilenska", [_landmark("Galeria Wileńska")])
+	if not sites.is_empty() and sites[-1]["key"] == "galeria_wilenska":
+		sites[-1]["quiet"] = true
+	_find_bonifraterska_10()
+	_find_bonifraterska_west()
+	_find_bonifraterska_east()
+	_find_konwiktorska_association()
+	_find_konwiktorska_4()
+	_find_ratuszowa_targowa_west()
 
 
 # --- building -------------------------------------------------------------------------
@@ -2667,6 +2696,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_strzelnica_legia(s)
 			"wiselka":
 				_build_wiselka(s)
+			"polonia_trybuna":
+				_build_polonia_trybuna(s)
 			"centralna":
 				_build_centralna(s)
 			"poniatowski":
@@ -2969,6 +3000,35 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_warsaw_towers()
 			"dworzec_gdanski":
 				_build_dworzec_gdanski(s, String(INFO[key][0]).split(" ", true, 1)[1].to_upper())
+			"stygmatow":
+				_build_stygmatow(s)
+			"palac_sapiehow":
+				_build_palac_sapiehow(s)
+			"bonifraterska_10":
+				_id = 0
+				_build_bonifraterska_10(s)
+			"bonifraterska_13":
+				_id = 0
+				_build_bonifraterska_13(s)
+			"bonifraterska_15":
+				_id = 0
+				_build_bonifraterska_15(s)
+			"bonifraterska_10b", "bonifraterska_16":
+				_id = 0
+				_build_bonifraterska_east(s)
+			"konwiktorska_4":
+				_id = 0
+				_build_konwiktorska_4(s)
+			"konwiktorska_7":
+				_id = 0
+				_build_konwiktorska_7(s)
+			"konwiktorska_9":
+				_id = 0
+				_build_konwiktorska_9(s)
+			"jana_bozego":
+				_build_jana_bozego(s)
+			"benona":
+				_build_benona(s)
 			"zegar":
 				_build_zegar(s)
 			"sanepid":
@@ -3011,6 +3071,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_pauza_ochota(s)
 			"polityka_bldg":
 				_build_polityka_bldg(s)
+			"pwpw":
+				_build_pwpw(s)
 			"vizja_park":
 				_build_vizja_park(s)
 			"mokotowska_square":
@@ -3211,6 +3273,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_archikatedra(s)
 			"jezuici":
 				_build_jezuici(s)  # the whole church (SKINS entry with `model`: it replaces LoD2)
+			"kazimierz_sakramentki":
+				_id = 0  # no landmark card
+				_build_kazimierz_sakramentki(s)
+			"nawiedzenia_nmp":
+				_id = 0
+				_build_nawiedzenia_nmp(s)
 			"wizytki":
 				_build_wizytki(s)  # the whole church (SKINS entry with `model`: it replaces LoD2)
 			"karmelici":
@@ -3553,8 +3621,45 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_teresy(s)
 			"florian":
 				_build_florian(s)
+			"zabkowska_north_targowa", "zabkowska_north_brzeska", "zabkowska_south_targowa", "zabkowska_south_brzeska":
+				_id = 0  # residential street fronts have no landmark card
+				_build_zabkowska(key)
+			"targowa_east":
+				_id = 0
+				_build_targowa_east()
+			"zabkowska_east_north", "zabkowska_east_south_brzeska", "zabkowska_east_south_middle", "zabkowska_east_south_markowska":
+				_id = 0
+				_build_zabkowska_east(s)
+			"brzeska_west_north", "brzeska_west_south", "brzeska_east_north", "brzeska_east_south":
+				_id = 0  # quiet street frontage
+				_build_brzeska(key)
+			"wilenska_north_targowa", "wilenska_north_inzynierska", "wilenska_north_zaokopowa", \
+			"wilenska_north_konopacka", "wilenska_north_srodkowa", "wilenska_south_west", \
+			"wilenska_south_east", "inzynierska_west_wilenska", "inzynierska_west_listopada", \
+			"inzynierska_east_wilenska", "inzynierska_east_listopada":
+				_id = 0
+				_build_praga_north_frontage(s)
+			"kaweczynska_west_south", "kaweczynska_west_north", "kaweczynska_12", \
+			"kaweczynska_depot_front", "kaweczynska_east_south", "kaweczynska_music_school", \
+			"kaweczynska_east_north", "radzyminska_corner", "radzyminska_east_folwarczna", \
+			"radzyminska_wolominska", "radzyminska_east_north", "radzyminska_west_north":
+				_id = 0  # quiet street frontage
+				_build_n16_street(s)
+			"jagiellonska_lyceum", "jagiellonska_tenements_west", "jagiellonska_tenements_east", \
+			"jagiellonska_plebania", "jagiellonska_praga_i", "bialostocka_west", "bialostocka_school":
+				_id = 0
+				_build_jagiellonska(s)
+			"stalowa_north", "stalowa_south_west", "stalowa_south_east", "listopada_east", \
+			"konopacka_west", "konopacka_east":
+				_id = 0
+				_build_n18_frontage(s)
+			"ratuszowa_10", "ratuszowa_12_14", "targowa_west_83", "targowa_west_81":
+				_id = 0
+				_build_ratuszowa_targowa_west(s)
 			"bazar":
 				_build_bazar(s)
+			"koneser_works":
+				_build_koneser_works(s)
 			"centrum_praha":
 				_build_centrum_praha(s)
 			"dosir":
@@ -3571,6 +3676,15 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_pracownia_sztuk(s)
 			"usc_praga":
 				_build_usc_praga(s)
+			"sobor_magdaleny":
+				_build_sobor_magdaleny(s)
+			"galeria_wilenska":
+				_id = 0
+				_build_galeria_wilenska(s)
+			"bazylika_nsj":
+				_build_bazylika_nsj(s)
+			"zoo_brama":
+				_build_zoo_brama()
 			"targowa33a":
 				_build_targowa33a(s)
 			"rainbow_center":

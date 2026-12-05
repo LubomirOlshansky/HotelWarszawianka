@@ -7,4 +7,4 @@ district: Praga
 priority: P2
 x: 632.4
 z: -2301.8
-claim: modelled in the north-east thread (patch ready), lands after #1319
+now: built, #1385
