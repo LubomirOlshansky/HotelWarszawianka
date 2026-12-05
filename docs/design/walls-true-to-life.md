@@ -770,7 +770,7 @@ players get on both city paths. `classic` stays a working look (`--barriers=clas
 
 - The checks moved to the new default: `check_barrier_look` 1 holds the key to `DEFAULT_LOOK`
   panels; `check_solids` runs TOTAL_TYPED (re-measured with its own `--record`: 46096, typed the
-  same; TOTAL 46377 under classic, as recorded); `tools/sector_weight.json` re-recorded on the
+  same; 45179 after merging main 14a4b494; TOTAL under classic as main records it); `tools/sector_weight.json` re-recorded on the
   panels bake (+128 nodes and pieces against main's classic bake: `Panels` and `Slogans`).
   `check_soft_things` passes on the panels bake with no flag (the earlier phases' breakage on a
   panels bake does not reproduce since TD-26). No verify step needs classic.
