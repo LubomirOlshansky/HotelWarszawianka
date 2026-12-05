@@ -2402,6 +2402,7 @@ func _find_sites() -> void:
 	_find_nsa()
 	_find_polna_sites()
 	_find_koszykowa_oczki_buildings()
+	# Row 206: the medical buildings are separate from the retained Oczki street block.
 	_find_swedecenter()
 	_find_collegium_anatomicum()
 	_find_park_avenue()
@@ -2448,6 +2449,7 @@ func _find_sites() -> void:
 		var outline := _landmark(entry[1])
 		if outline.size() >= 3:
 			_add_site(entry[0], [outline])
+	# Row 207: register the whole models before the street-block and photo-front pass.
 	for key: String in ["astoria", "centrum_jasna", "hotel_mazowiecki"]:
 		var outline := _landmark(INFO[key][0])
 		if outline.size() < 3:
