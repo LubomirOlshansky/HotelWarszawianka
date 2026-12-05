@@ -27,6 +27,7 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		"ibis_stare_miasto": 2650,  # Row 211
 		"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 		"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 		"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
@@ -1886,6 +1887,28 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b914"):
 		problems.append("prokuratura_praga: the replaced photo front is still registered")
 
+	# Row 211: the hotel has no LoD2 run. Replace its named envelope and all twelve OSM parts,
+	# including the arcade piers and the low cover at the court's north edge.
+	for at: Vector2 in [Vector2(-1718.1, -2226.6), Vector2(-1730.08, -2241.90),
+			Vector2(-1728.40, -2244.96), Vector2(-1706.80, -2249.68), Vector2(-1709.10, -2218.70),
+			Vector2(-1715.18, -2217.90), Vector2(-1721.13, -2217.05), Vector2(-1727.10, -2216.20),
+			Vector2(-1733.10, -2215.40), Vector2(-1739.10, -2214.60), Vector2(-1746.10, -2213.83),
+			Vector2(-1751.45, -2213.10), Vector2(-1756.80, -2212.38)]:
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) \
+				or _host_at(marks, at, {}).get("key") != "ibis_stare_miasto":
+			problems.append("ibis_stare_miasto: mapped hotel part at %s would stay" % at)
+	for at: Vector2 in [Vector2(-1774.25, -2213.57), Vector2(-1730.0, -2262.0)]:
+		if marks.replaces(at):
+			problems.append("ibis_stare_miasto: the kiosk or service lane at %s would be dropped" % at)
+	var north_gate := Vector2(-1749.53, -2279.47)
+	var north_gate_kept := false
+	for site: Dictionary in marks.sites:
+		if site["key"] == "blk_1495277448":
+			for zone: PackedVector2Array in site["zone"]:
+				north_gate_kept = north_gate_kept or Geometry2D.is_point_in_polygon(north_gate, zone)
+	if not north_gate_kept or not marks.replaces(north_gate) or not _host_at(marks, north_gate, {}).is_empty():
+		problems.append("ibis_stare_miasto: North Gate lost its separate street-block replacement")
+
 
 func _check_railway_plaza(marks) -> void:
 	var pavilion_key := "srodmiescie"
@@ -1963,6 +1986,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		"biurowiec_sklepienie", "prokuratura_praga", "kamienica_rozyckiego", "helvetia", "zus_senatorska":
 			marks.build(rec, Rect2(), key)
 		"swedecenter", "collegium_anatomicum", "park_avenue", "astoria", "centrum_jasna", "hotel_mazowiecki":
+		"swedecenter", "collegium_anatomicum", "park_avenue", "astoria", "centrum_jasna", "hotel_mazowiecki", \
+		"ibis_stare_miasto":
 			marks.build(rec, Rect2(), key)
 		"opera_kameralna", "central_point", "igrek", "kam_brenkina", "kam_trachtenberga":
 			marks.build(rec, Rect2(), key)

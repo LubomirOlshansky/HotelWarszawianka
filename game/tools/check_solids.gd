@@ -188,6 +188,12 @@ const TOTAL := 45460
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (until the
 ## switch-on of 2026-12-05 the palette's key was classic and verify ran TOTAL; since then it runs this,
 ## the panels look's faces, which are typed's face for face: check_barrier_look 7): -147 faces, the typed fences' rails collide with one face
+## 2026-12-05, row 211 audit: 46245 classic faces across the six runtime sectors
+## from the supplied split. The bundled sectors have older LoD2 and collider class counts.
+## The hotel is in (-4, -5), outside this sample.
+const TOTAL := 46245
+## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
+## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The
 ## soft lines are the same. Moves with TOTAL (a re-bake): `--record --barriers=typed` prints it.
 ## 2026-11-15, Plac Defilad (#848): 46355 → 46573 with the same sites (measured with `--record

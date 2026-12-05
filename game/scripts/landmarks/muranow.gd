@@ -5221,6 +5221,177 @@ func _graniczna_park_base(frame: Transform2D) -> void:
 				GRANICZNA_FRAME, GRANICZNA_GLASS)
 
 
+# --- Muranowska hotel (docs/landmarks/specs/ibis_stare_miasto.md) -----------------------------
+
+const IBIS_MUR_ORIGIN := Vector2(-1757.3, -2211.7)
+const IBIS_MUR_AXIS := Vector2(0.9904, -0.1385)
+const IBIS_MUR_WALL := Color("#d6d0c2")
+const IBIS_MUR_ACCENT := Color("#b49d87")
+const IBIS_MUR_FRAME := Color("#595c5d")
+const IBIS_MUR_GLASS := Color("#63727d")
+const IBIS_MUR_ROOF := Color("#44474e")
+const IBIS_MUR_PLANT := Color("#a9aaab")
+const IBIS_MUR_PANEL := Color("#a94e50")
+const IBIS_MUR_LETTERS := Color("#f3d9aa")
+const IBIS_MUR_SOUTH_BAYS := [1, 1, -0.65, 1, 1, -0.65, 1, 1, -0.65, 1, 1, -0.65,
+	1, 1, -0.65, 1, 1, -0.65, 1, 1, -0.65, 1, 1, -0.55, 1, -1.25]
+const IBIS_MUR_EAST_BAYS := [1, -0.8, 1, 1, -0.65, 1, 1, -0.65, 1, 1, -0.65, 1, 1, -0.65]
+const IBIS_MUR_WEST_BAYS := [1, 1, -0.6, 1, 1, -0.6, 1, 1, -0.6, 1, 1, -0.6, 1, 1]
+
+
+func _find_ibis_stare_miasto() -> void:
+	# The named hotel envelope rides in the sector index as well as the whole map.
+	for landmark: Dictionary in data.get("landmarks", []):
+		if not str(landmark["name"]).begins_with("Ibis "):
+			continue
+		var ring := _pts(landmark["p"])
+		if Geometry2D.is_point_in_polygon(Vector2(-1718, -2227), ring):
+			_add_site("ibis_stare_miasto", [ring])
+			return
+
+
+## Three guest wings rise around the service deck and overhang the street-level shell.
+func _build_ibis_stare_miasto(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(IBIS_MUR_ORIGIN, IBIS_MUR_ORIGIN + IBIS_MUR_AXIS)
+	var base := kit_ccw(_lpoly([[0.0, -5.5], [2.2, -2.7], [64.8, -2.7], [65.4, -3.7],
+		[53.4, -31.05], [49.8, -28.4], [48.5, -31.1], [36.05, -31.1], [36.05, -27.5],
+		[30.4, -27.5], [30.4, -31.1], [0.0, -31.2]]))
+	var court := kit_ccw(_lpoly([[13.8, -14.2], [47.4, -14.2], [39.2, -31.1], [36.05, -31.1],
+		[36.05, -27.5], [30.4, -27.5], [30.4, -31.1], [13.7, -31.1]]))
+	var body := _lpoly([[0.0, 0.0], [13.7, 0.0], [65.7, 0.0], [67.9, -0.25],
+		[68.65, -1.25], [68.3, -2.3], [55.6, -31.1], [49.8, -28.4], [48.5, -31.1],
+		[39.2, -31.1], [47.4, -14.2], [13.8, -14.2], [13.7, -31.1], [0.0, -31.2], [0.0, -6.5]])
+	var upper := _lpoly([[0.0, 0.0], [13.7, 0.0], [13.7, -3.9], [63.3, -3.9], [64.5, -4.2],
+		[65.0, -5.3], [54.4, -29.3], [49.2, -26.9], [47.8, -29.9], [40.2, -29.9],
+		[48.1, -13.65], [13.2, -13.65], [13.1, -30.55], [0.0, -31.2], [0.0, -6.5]])
+	var base_top := _g + 5.4
+	var eaves := _g + 21.4
+	var deck := _g + 24.6
+	_prism(base, _g - 1.2, base_top, IBIS_MUR_ACCENT, Color.TRANSPARENT)
+	_cap(court, base_top, Color("#53565e"))
+	# The small rear service cover sits one metre below the larger court deck.
+	_lbox(33.225, -29.3, 2.84, 1.83, _g + 3.8, _g + 4.3, IBIS_MUR_ACCENT, M_STONE, IBIS_MUR_ROOF)
+	_soffit(body, base_top, IBIS_MUR_WALL.darkened(0.18))
+	_collide(base)
+	# The warm western end is flush through the upper floor. Its two faces meet at the street corner.
+	for ring: PackedVector2Array in [body, upper]:
+		var lower := base_top if ring == body else eaves
+		var higher := eaves if ring == body else deck
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			var wall := IBIS_MUR_ACCENT if i == 0 or i == ring.size() - 1 else IBIS_MUR_WALL
+			_wall(a, b, lower, higher, _out(ring, a, b), wall)
+	_cap(kit_ccw(body), eaves, IBIS_MUR_ROOF.lightened(0.08))
+	_cap(kit_ccw(upper), deck, IBIS_MUR_ROOF)
+	var rim := _ring_out(upper, -0.32)
+	_prism(upper, deck, deck + 0.5, IBIS_MUR_WALL, Color.TRANSPARENT)
+	for i in rim.size():
+		var a := rim[i]
+		var b := rim[(i + 1) % rim.size()]
+		_wall(a, b, deck, deck + 0.5, -_out(rim, a, b), IBIS_MUR_WALL.darkened(0.12))
+	_strip(rim, upper, deck + 0.5, IBIS_MUR_WALL)
+	# Plant banks run with the west and street wings. The east banks turn with the wing.
+	_lbox(2.7, -16.0, 0.95, 12.7, deck, deck + 0.85, IBIS_MUR_PLANT)
+	_lbox(9.5, -23.9, 1.65, 4.2, deck, deck + 1.25, IBIS_MUR_PLANT)
+	_lbox(8.6, -8.3, 2.6, 3.1, deck, deck + 2.3, IBIS_MUR_PLANT)
+	_lbox(22.1, -9.1, 5.1, 1.6, deck, deck + 1.05, IBIS_MUR_PLANT)
+	_lbox(39.8, -7.2, 10.0, 1.15, deck, deck + 0.9, IBIS_MUR_PLANT)
+	_lbox(43.0, -11.05, 5.5, 1.4, deck, deck + 1.75, IBIS_MUR_PLANT)
+	kit_front(_w(54.4, -29.3), _w(65.0, -5.3))
+	_lbox(13.5, 2.2, 10.0, 0.75, deck, deck + 0.95, IBIS_MUR_PLANT)
+	_lbox(12.2, 5.5, 6.8, 1.35, deck, deck + 1.6, IBIS_MUR_PLANT)
+	_ibis_mur_guest_fronts(body, upper)
+	_ibis_mur_arcades(body, base_top)
+
+
+## Guest pairs wrap the street corner. The open court has simpler glazing on all three sides.
+func _ibis_mur_guest_fronts(body: PackedVector2Array, upper: PackedVector2Array) -> void:
+	var rows := [_g + 6.55, _g + 9.75, _g + 12.95, _g + 16.15, _g + 19.35]
+	var top_row := [_g + 22.12]
+	kit_front_out(body[0], body[1], _out(body, body[0], body[1]))
+	kit_night("hotel_grid", 24.6)
+	kit_flat(0.0)  # Profile: hotel_grid. Each guest room has its own light.
+	var slots := kit_rhythm(0.9, 12.8, [1, 1, 1, 1])
+	kit_casements(slots, rows.slice(0, 3), 1.82, 0.53, IBIS_MUR_FRAME, IBIS_MUR_GLASS, Bars.MULLION)
+	kit_casements(slots, [_g + 16.15, _g + 19.35, _g + 21.87], 1.12, 0.55,
+			IBIS_MUR_FRAME, IBIS_MUR_GLASS, Bars.MULLION)
+	_ibis_mur_sign(6.85, _g + 23.37, 0.96, 4.9, "HOTEL ZURAW")
+	for face: Array in [[body, 1, IBIS_MUR_SOUTH_BAYS, rows], [upper, 2, IBIS_MUR_SOUTH_BAYS, top_row],
+			[body, 5, IBIS_MUR_EAST_BAYS, rows], [upper, 5, IBIS_MUR_EAST_BAYS, top_row]]:
+		var ring: PackedVector2Array = face[0]
+		var i: int = face[1]
+		var a := ring[i]
+		var b := ring[i + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("hotel_grid", 24.6)
+		kit_casements(kit_rhythm(0.65, width - 0.7, face[2]), face[3], 1.22, 0.53,
+				IBIS_MUR_FRAME, IBIS_MUR_GLASS, Bars.NONE, false)
+		var head := 21.4 if ring == body else 24.6
+		kit_shade(0.2, width - 0.2, _g + head - 0.16, 0.16, IBIS_MUR_WALL)
+		if ring == body and i == 5:
+			_ibis_mur_sign(2.65, _g + 17.74, 0.91, 2.35, "ZURAW")
+	var west := kit_front_out(body[13], body[0], _out(body, body[13], body[14]))
+	kit_night("hotel_grid", 24.6)
+	kit_casements(kit_rhythm(0.9, west - 0.6, IBIS_MUR_WEST_BAYS + [-3.4]), rows + top_row,
+			1.22, 0.54, IBIS_MUR_FRAME, IBIS_MUR_GLASS, Bars.NONE, false)
+	kit_casements(kit_rhythm(0.9, west - 5.6, IBIS_MUR_WEST_BAYS), [_g + 3.1],
+			0.85, 0.50, IBIS_MUR_FRAME, IBIS_MUR_GLASS, Bars.NONE, false)
+	kit_shade(0.3, west - 0.3, _g + 24.38, 0.18, IBIS_MUR_WALL)
+	_ibis_mur_sign(west - 3.32, _g + 16.2, 0.85, 2.25, "ZURAW")
+	for i in [9, 10, 11]:
+		var a := body[i]
+		var b := body[i + 1]
+		var width := kit_front_out(a, b, _out(body, a, b))
+		kit_night("hotel_grid", 21.4)
+		var pairs := []
+		for _pair in (6 if i == 10 else 2):
+			pairs.append_array([1, 1, -0.72])
+		kit_panes(kit_rhythm(1.1, width - 0.75, pairs), rows, 1.0, 1.16, IBIS_MUR_GLASS)
+
+
+func _ibis_mur_sign(u: float, y: float, height: float, half_width: float, text: String) -> void:
+	_kquad(u - half_width, u + half_width, y - 0.20, y + height + 0.20, 0.03, IBIS_MUR_PANEL)
+	kit_face(0.035)
+	kit_letters(text, u, y, height, IBIS_MUR_LETTERS, M_LAMP)
+	kit_face(0.0)
+
+
+## Stone piers stand at the soffit's edge. The shopfronts and reception sit behind them.
+func _ibis_mur_arcades(body: PackedVector2Array, base_top: float) -> void:
+	kit_front(IBIS_MUR_ORIGIN, IBIS_MUR_ORIGIN + IBIS_MUR_AXIS)
+	var south_glass := [_w(2.2, -2.7), _w(64.8, -2.7)]
+	var east_glass := [_w(65.4, -3.7), _w(53.4, -31.05)]
+	for face: Array in [[0, 2, 12, south_glass], [5, 6, 5, east_glass]]:
+		var a: Vector2 = body[face[0]]
+		var b: Vector2 = body[face[1]]
+		var out := _out(body, a, b) if face[0] == 5 else _out(body, body[0], body[1])
+		var width := kit_front_out(a, b, out)
+		var count: int = face[2]
+		for u: float in _spread(0.68, width - 0.78, count + 1):
+			var pier := _rect(u, -0.60, 0.36, 0.46)
+			_prism(pier, _g - 1.2, base_top, IBIS_MUR_ACCENT, Color.TRANSPARENT)
+			_collide(pier)
+		var glass: Array = face[3]
+		width = kit_front_out(glass[0], glass[1], out)
+		kit_night("retail_podium", 5.4)
+		kit_arcade(0.25, width - 0.25, _g + 0.07, base_top - 0.12, count,
+				IBIS_MUR_ACCENT, IBIS_MUR_FRAME, IBIS_MUR_GLASS.darkened(0.19), false, false)
+		if face[0] == 0:
+			var bay := (width - 1.3) / count
+			var door := 0.65 + bay * 3.5
+			kit_lobby(door - 1.40, door + 1.40, 3.65, Color("#a79273"))
+			kit_face(0.17)
+			kit_lesenes(door - 1.38, door + 1.38, _g + 0.10, _g + 3.68, 3, IBIS_MUR_FRAME, 0.09)
+			kit_letters("HOTEL", door, _g + 3.87, 0.58, IBIS_MUR_LETTERS, M_LAMP)
+			kit_face(0.0)
+			for k in 3:
+				var centre := 0.65 + bay * (k + 0.5)
+				_kquad(centre - 1.63, centre + 1.63, _g + 3.12, _g + 3.62, 0.12, IBIS_MUR_PANEL)
+
+
 # --- Grand hotel (docs/landmarks/specs/mercure_grand.md) ----------------------------------------
 
 const MERCURE_GRAND_ORIGIN := Vector2(-388.2, 681.0)

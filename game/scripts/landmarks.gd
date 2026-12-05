@@ -225,6 +225,9 @@ const INFO := {
 	"pasaz_muranow": ["Pasaż Muranów",
 			"Galeria przy alei Jana Pawła II z witrynami pod wysuniętym piętrem.",
 			"A gallery on Jana Pawła II with shops under a projecting floor."],
+	"ibis_stare_miasto": ["Hotel Żuraw",
+			"Hotel na Muranowskiej z zaokrąglonym narożnikiem i podcieniem.",
+			"A hotel on Muranowska with a rounded corner and a covered walk."],
 	"plywalnia_foka": ["Pływalnia Foka",
 			"Pływalnia przy Esperanto 5 z łukowym dachem i świetlikami.",
 			"A blue swimming hall at Esperanto 5 with a curved roof and skylights."],
@@ -2513,6 +2516,7 @@ func _find_sites() -> void:
 		_add_site(key, [outline])
 		if key == "centrum_jasna":
 			sites[-1]["replaces_photo_front"] = "b11867"
+	_find_ibis_stare_miasto()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -3333,6 +3337,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_kamienica_muranow(s)
 			"pasaz_muranow":
 				_build_pasaz_muranow(s)
+			"ibis_stare_miasto":
+				_build_ibis_stare_miasto(s)
 			"plywalnia_foka":
 				_build_plywalnia_foka(s)
 			"dom_studencki_4":
