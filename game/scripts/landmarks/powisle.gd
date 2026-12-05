@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/old_town.gd"
+extends "res://scripts/landmarks/nowe_miasto.gd"
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, Powiśle: BUW, Kopernik, the
 ## new flats, Flisac, Ostrogski, Wybrzeże Kościuszkowskie 41 and the Academy of Fine Arts. Moved as
 ## it was from the one big file. landmarks.gd is the class the game makes; every file of
