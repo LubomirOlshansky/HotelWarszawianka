@@ -220,7 +220,10 @@ const TOTAL := 45460
 ## 2026-12-05 (rows 214, 215: +0): the replacement building colliders are outside these six sectors.
 ## Fresh scoped bakes matched runtime by class. Panels (TOTAL_TYPED): then-main 45179 + 0 = 45179.
 ## Classic (TOTAL): then-main 45460 + 0 = 45460.
-const TOTAL_TYPED := 45179
+## 2026-12-05 (PR #1394, street fronts on Dobra: -27): 13 houses replace their map buildings with
+## `_mf_site`'s colliders along the outline simplified to 1 m, so fewer short wall faces. Own
+## `--record` on a fresh panels bake of the PR head (merged with main): 45152. Classic not re-measured.
+const TOTAL_TYPED := 45152
 
 var problems: Array[String] = []
 var verbose := false

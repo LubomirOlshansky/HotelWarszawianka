@@ -64,6 +64,11 @@ s_2_-5 1670765 -> 2016371 (+21 %), s_3_-6 765921 -> 882936 (+15 %), s_3_-5 14490
 Galeria Wileńska, the Sobór, the Praga tenements; the New Town churches and blocks in s_-3_-5)
 join each sector's existing landmark mesh. Every site stays inside its check_mesh_quality budget.
 
+2026-12-05, the street-fronts pipeline's Dobra pilot (PR #1394, 13 houses in Powiśle built whole by
+`_mf_site`): s_0_-1 recorded in bytes only, 2202164 -> 2456989 (+12 %, CI's prebuilt bake), nodes
+and pieces unchanged (the houses join the sector's landmark mesh: no new draw calls). Each house
+is inside its check_fronts.gd budget.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record
