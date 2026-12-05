@@ -2446,9 +2446,14 @@ func _dziennikarstwa_bays(a: Vector2, b: Vector2, out: Vector2, rhythm: Array, u
 	kit_shade(0.06, width - 0.06, _g + height - 0.02, 0.23, DZIENNIKARSTWA_WALL)
 	kit_ledge(0.05, width - 0.05, _g + 0.64, 0.19, DZIENNIKARSTWA_ACCENT, 0.08)
 	var arch_trim := DZIENNIKARSTWA_FRAME.lerp(DZIENNIKARSTWA_ACCENT, 0.30)
+	var ground := _g
+	var arch_sill := ground + 1.52
+	# The Dobra night view shows dark arches. Rate them as upper panes under public_dark.
+	_g = arch_sill - 4.6
 	for u: float in bays:
-		kit_tenement_window(u, _g + 1.52, 1.73, 0.66, DZIENNIKARSTWA_FRAME,
+		kit_tenement_window(u, arch_sill, 1.73, 0.66, DZIENNIKARSTWA_FRAME,
 				arch_trim, Head.ARCH, DZIENNIKARSTWA_GLASS, Bars.CROSS)
+	_g = ground
 	if upper:
 		kit_shade(0.1, width - 0.1, _g + 4.91, 0.18, DZIENNIKARSTWA_WALL)
 		kit_casements(bays, [_g + 5.59], 1.65, 0.65, DZIENNIKARSTWA_FRAME,
@@ -2491,8 +2496,13 @@ func _dziennikarstwa_portico(eave: float) -> void:
 	kit_night("public_dark", 9.05)
 	var cols := kit_rhythm(26.78, 39.12, [1, 1, 1.25, 1, 1])
 	kit_casements(cols, [_g + 5.70], 1.96, 0.60, DZIENNIKARSTWA_FRAME, DZIENNIKARSTWA_GLASS, Bars.CROSS)
-	kit_casements(cols, [_g + 1.42], 2.08, 0.60, DZIENNIKARSTWA_FRAME, DZIENNIKARSTWA_GLASS,
-			Bars.CROSS, true, Color.TRANSPARENT, [Vector2i(2, 0)])
+	var ground := _g
+	var sill := ground + 1.42
+	# Allow one room behind the portico to follow the evening profile.
+	for bay: int in [0, 1, 3, 4]:
+		_g = ground if bay == 1 else sill - 4.6
+		kit_casement(cols[bay], sill, 2.08, 0.60, DZIENNIKARSTWA_FRAME, DZIENNIKARSTWA_GLASS)
+	_g = ground
 	kit_gateway(cols[2], _g + 0.70, 2.87, 0.86, DZIENNIKARSTWA_ACCENT, false)
 	var iron := Color("#4f4d48")
 	_lbox(32.95, 13.855, 2.57, 0.34, _g + 5.46, _g + 5.62, DZIENNIKARSTWA_ACCENT)
@@ -2506,7 +2516,7 @@ func _dziennikarstwa_portico(eave: float) -> void:
 func _dziennikarstwa_rear(baths: PackedVector2Array, hall: PackedVector2Array) -> void:
 	var width := kit_front_out(baths[0], baths[1], _out(baths, baths[0], baths[1]))
 	kit_night("public_dark", 8.65)
-	kit_panes(_spread(1.0, width - 1.0, 22), [_g + 1.79], 0.96, 1.85, DZIENNIKARSTWA_GLASS)
+	kit_panes(_spread(1.0, width - 1.0, 22), [_g + 1.79], 0.96, 1.85, DZIENNIKARSTWA_GLASS, 0.05, false)
 	var upper := [_g + 5.74]
 	for lo: float in [0.35, 26.55, 56.48]:
 		kit_panes(_spread(lo, lo + (12.8 if lo == 26.55 else 9.0), 3),
@@ -2519,7 +2529,7 @@ func _dziennikarstwa_rear(baths: PackedVector2Array, hall: PackedVector2Array) -
 		var bays := _spread(1.2, width - 1.2, 9)
 		if i == 2:
 			bays = _spread(1.2, 8.8, 3) + _spread(width - 8.8, width - 1.2, 3)
-		kit_panes(bays, [_g + 2.05], 1.59, 2.71, DZIENNIKARSTWA_GLASS)
+		kit_panes(bays, [_g + 2.05], 1.59, 2.71, DZIENNIKARSTWA_GLASS, 0.05, false)
 
 
 ## Six flush rooflights on the zinc wings and the five largest stack groups.
@@ -3771,7 +3781,7 @@ func _build_przezdziecki(site: Dictionary) -> void:
 		elif w > 14.0 and (out.dot(street) < -0.9 or out.dot(east) < -0.9 and (a - PRZEZDZIECKI_ORIGIN).dot(east) > 15.0):
 			# The five cross-wing bays and four long-wing bays seen from the service court.
 			var bays := _spread(0.9, w - 1.2, 5 if out.dot(street) < -0.9 else 4)
-			kit_panes(bays, [_g + 1.8, _g + 6.65], 1.42, 3.02, PRZEZDZIECKI_GLASS)
+			kit_panes(bays, [_g + 1.8, _g + 6.65], 1.42, 3.02, PRZEZDZIECKI_GLASS, 0.05, false)
 			kit_ledge(0.18, w - 0.18, _g + 5.62, 0.22, PRZEZDZIECKI_ACCENT, 0.13)
 			kit_shade(0.1, w - 0.1, terrace - 0.35, 0.25, PRZEZDZIECKI_WALL)
 	for i in crown.size():
@@ -3890,11 +3900,11 @@ func _build_bibl_krasinskich(site: Dictionary) -> void:
 		var w := kit_front_out(a, b, _out(footprint, a, b))
 		if w < 5.0:
 			continue
-		kit_night("public_dark")
 		var bays := _spread(0.85, w - 0.85, maxi(1, roundi(w / 3.8)))
-		kit_panes(bays, [_g + 2.0, _g + 5.65, _g + 9.25], 1.05, 1.89, BIBL_KRASINSKICH_GLASS)
-		kit_shade(0.2, w - 0.2, stack_eaves - 0.16 if i in [7, 8, 9] else shoulder - 0.23,
-				0.20, BIBL_KRASINSKICH_WALL)
+		kit_panes(bays, [_g + 2.0, _g + 5.65, _g + 9.25], 1.05, 1.89, BIBL_KRASINSKICH_GLASS, 0.05, false)
+		# Three exposed edges wrap the lower stack wing, starting at its join with the hall.
+		var shade_top := stack_eaves - 0.16 if i in [6, 7, 8] else shoulder - 0.23
+		kit_shade(0.2, w - 0.2, shade_top, 0.20, BIBL_KRASINSKICH_WALL)
 	_bibl_krasinskich_okolnik(footprint[0], footprint[1], _out(footprint, footprint[0], footprint[1]))
 
 
