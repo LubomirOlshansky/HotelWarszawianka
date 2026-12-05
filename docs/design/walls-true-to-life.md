@@ -297,6 +297,30 @@ in `/mnt/project-files/walls-research/w10a/`:
   about 0.4 m); the stadium's #808 line by Al. Poniatowskiego wears a dark sheet hoarding in the
   2026 photos (kept `stadium_fence`); a rust-red bar colour has no row.
 
+**Built in W10b (2026-11-21, applied 2026-12-05)**, the second sweep, the same path. Made on 2026-11-21
+at object_types v4 and parked when F stopped the work; applied on 2026-12-05's map after the switch to
+panels (object_types v8: v4 to v7 went to other passes meanwhile, none of which had typed these lines):
+
+- **Scope**: 105 barrier lines within 40 m of the axis of the five streets with records (a `walls-<street>`
+  place each; the streets' stages are unchanged), judged on Mapillary photos with the line's bearing drawn
+  on each photo: 4 typed, 23 KEEP, 77 CHECK (25 without a photo), 1 NOROW. Only the four TYPE decisions
+  are in `streets.json`; each one's photo is in its `types` reason.
+- **Typed**: the bollard row on the Palace forecourt kerb (`post_row`, 0.9 m, was `bars_black` 1.8 m: the
+  bar fence on the island is now black bollards, its soft collider 0.9 m), and the three default plastered
+  1.6 m "walls" along the Świętokrzyska promenade (`low_wall`, 0.5 m, H to R: a moss-covered stone edge
+  about 0.35 m). Those three lie in the Palace grounds' `zone` (`pkin_grounds.json`), where
+  `city_barriers.gd` draws every wall as the knee-high `pkin_wall` whatever its type, so on today's map
+  their type is data only (no look, no collider change; the game reads `sc` for fences and hedges only).
+  The promenade's path opening between the low edge and the plastered wall east of it is no longer one
+  in a hard line: both lose their gate end (gates 759 to 757 lines, 554 to 552 ends; drawn nowhere, the
+  zone's walls are not typed looks).
+- **Not typed, for a design call**: a 187 m chain-link line on Emilii Plater that is a graffiti wall at one end
+  and an open car park in the middle; the glass-infill tram platform railing at Dworzec Centralny (no row);
+  a tram railing that looks galvanised (`rail_street` would fit but turns H into S for a fence); a solid pale
+  concrete wall typed `bars_black` along the Marszałkowska cycle path (`wall_stone` would turn S into H).
+- A type change moves `sc` with the type's family (the game reads `sc` for fences and hedges only), so a
+  fence-to-wall or wall-to-fence change is a solidity change and goes to a decision, not into a sweep.
+
 ## 6. How a type is drawn
 
 ### 6.1 The palette owns the look, and one key picks it
