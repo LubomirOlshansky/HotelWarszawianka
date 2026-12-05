@@ -401,7 +401,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for at: Vector2 in [Vector2(-982.33, -950.21), Vector2(-988.84, -948.37)]:
 		if _host_at(marks, at, {}).get("key", "") != "wierzbowa3" or marks.keeps_lod2_roof(at):
 			problems.append("wierzbowa3: mapped shell or LoD2 run at %s survives" % at)
-	for at: Vector2 in [Vector2(-918.2, -1059.17), Vector2(-1022.22, -991.71), Vector2(-1022.0, -920.0)]:
+	# (-918.2, -1059.17), the theatre's Wierzbowa wing, is the teatr site's own now.
+	for at: Vector2 in [Vector2(-1022.22, -991.71), Vector2(-1022.0, -920.0)]:
 		if marks.replaces(at):
 			problems.append("wierzbowa3: the neighbour at %s would be dropped" % at)
 	if _host_at(marks, Vector2(-1037.95, -892.47), {}).get("key", "") != "niecala7":
@@ -495,8 +496,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(-859.18, -1093.54), Vector2(-893.75, -1019.65)]:
 		if not marks.replaces(at):
 			problems.append("teatr: theatre part or LoD2 run at %s would stay" % at)
-	for at: Vector2 in [Vector2(-988.84, -948.37), Vector2(-993.90, -910.50),
-			Vector2(-803.74, -1059.41), Vector2(-823.90, -1117.25)]:
+	# (-988.84, -948.37) is Wierzbowa 3's run and (-993.90, -910.50) Fredry 6, their own sites now.
+	for at: Vector2 in [Vector2(-803.74, -1059.41), Vector2(-823.90, -1117.25)]:
 		if marks.replaces(at):
 			problems.append("teatr: neighbour on Wierzbowa or Moliera at %s would be dropped" % at)
 	if not marks.skin_of("teatr").is_empty():
