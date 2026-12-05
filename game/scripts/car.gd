@@ -1157,9 +1157,6 @@ func _pull(speed: float, top: float, gas: float, dt: float) -> float:
 			* (onset + (1.0 - onset) * gas) * dt * (1.0 - _fade * clampf(speed / top_speed(), 0.0, 1.0)))
 
 
-## GROUNDED's forward speed this step: brakes that build to GR_BRAKE over BRAKE_BUILD s (a
-## crisp full bite under 3 m/s, so it stops where the player meant), the same pull as the other
-## profiles, engine braking when the gas asks for less, and rolling and air drag off the gas.
 ## The controls plan PR 2 (Astra critique 2026-12-05): BRAKE held from forward travel stops the
 ## car and holds it at a standstill for REVERSE_PAUSE s before it backs up, so a hard stop held a
 ## moment too long doesn't send a newcomer backwards; a fresh BRAKE press at a standstill (a
@@ -1179,6 +1176,9 @@ func _reverse_gate(speed: float, speed_in: float, brake_now: bool, dt: float) ->
 	return speed
 
 
+## GROUNDED's forward speed this step: brakes that build to GR_BRAKE over BRAKE_BUILD s (a
+## crisp full bite under 3 m/s, so it stops where the player meant), the same pull as the other
+## profiles, engine braking when the gas asks for less, and rolling and air drag off the gas.
 func _weighty_speed(speed: float, top: float, gas: float, brake_now: bool, dt: float) -> float:
 	if brake_now:
 		_brake_build = minf(_brake_build + dt / BRAKE_BUILD, 1.0)

@@ -495,9 +495,9 @@ var _stick_down_ms := 0
 ## The controls plan PR 2: a second finger that may become a pinch with the steering thumb (-1 none),
 ## and the span between them when it came down.
 var _pinch_wait := -1
+var _pinch_wait_span := 0.0
 ## The controls plan PR 2: the car is backing up (main.gd via `set_speed`): the brake pedal says so.
 var reversing := false
-var _pinch_wait_span := 0.0
 var _brake_index := -1
 ## G13: the nitro bought (the disc shows), the tank 0..1 (the ring), and the finger on it (-1: none).
 var nitro_owned := false
