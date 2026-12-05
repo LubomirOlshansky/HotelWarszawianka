@@ -31,6 +31,8 @@ const BUDGET := {
 		"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 		"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
 		"lilpopow_warecka": 2075, "rezydencja_warecka": 1800, "arkada": 1480,  # Row 209
+		"biurowiec_sklepienie": 1450, "prokuratura_praga": 1250, "kamienica_rozyckiego": 1250,
+		"helvetia": 2650, "zus_senatorska": 2650,  # Row 210, Phase 1 spec budgets.
 		"plac_zamkowy_north": 5000,
 		"deski": 2900, "plaza_przystan": 1850,
 		"port_majami": 4200,
@@ -1851,6 +1853,38 @@ func _check_zones(marks, data: Dictionary) -> void:
 		problems.append("rezydencja_warecka: Restaura's separate replacement zone would be lost")
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_29021441"):
 		problems.append("lilpopow_warecka: the replaced street block is still registered")
+	# Row 210: OSM shell vertex means and LoD2 run bounds centres. Row 92 below covers both UW sites.
+	var row_210 := {
+		"biurowiec_sklepienie": [Vector2(-1041.30, -1160.20), Vector2(-1040.34, -1162.89)],
+		"helvetia": [Vector2(-237.00, -467.80), Vector2(-244.90, -466.26),
+			Vector2(-225.46, -483.47), Vector2(-220.60, -459.20)],
+		"zus_senatorska": [Vector2(-873.92, -1319.55), Vector2(-886.50, -1325.20),
+			Vector2(-877.50, -1317.50), Vector2(-869.40, -1313.40), Vector2(-860.50, -1307.70),
+			Vector2(-848.50, -1300.00)],
+		"prokuratura_praga": [Vector2(909.20, -1723.10), Vector2(908.21, -1720.91)],
+		"kamienica_rozyckiego": [Vector2(675.90, -1888.00), Vector2(674.94, -1888.52),
+			Vector2(692.90, -1891.90), Vector2(692.80, -1890.68),
+			Vector2(680.20, -1869.30), Vector2(679.19, -1867.67)],
+	}
+	for key: String in row_210:
+		for at: Vector2 in row_210[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) \
+					or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: OSM shell or LoD2 run at %s survives its replacement" % [key, at])
+	# Ordinary shells and runs beside the row keep their map geometry.
+	for at: Vector2 in [Vector2(-1096.36, -1146.50),
+			Vector2(-268.22, -504.45), Vector2(-236.03, -498.65), Vector2(-232.29, -489.05),
+			Vector2(-861.49, -1280.81), Vector2(-875.85, -1260.35), Vector2(885.06, -1702.42),
+			Vector2(695.99, -1869.00), Vector2(703.51, -1904.83)]:
+		if marks.replaces(at) and not marks.keeps_lod2_roof(at):
+			problems.append("Row 210: neighbouring shell or run at %s would be dropped" % at)
+	for entry: Array in [["jablonowskich", Vector2(-985.58, -1185.83)],
+			["church_alberta", Vector2(-1074.93, -1126.85)],
+			["biskupow_krakowskich", Vector2(-831.85, -1342.59)], ["na_okrzei", Vector2(658.10, -1862.60)]]:
+		if _host_at(marks, entry[1], {}).get("key") != entry[0]:
+			problems.append("row 210: the neighbouring %s site lost its outline" % entry[0])
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b914"):
+		problems.append("prokuratura_praga: the replaced photo front is still registered")
 
 
 func _check_railway_plaza(marks) -> void:
@@ -1926,6 +1960,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks._id = k + 1
 	var walls0 := map._wall_faces.size()
 	match key:
+		"biurowiec_sklepienie", "prokuratura_praga", "kamienica_rozyckiego", "helvetia", "zus_senatorska":
+			marks.build(rec, Rect2(), key)
 		"swedecenter", "collegium_anatomicum", "park_avenue", "astoria", "centrum_jasna", "hotel_mazowiecki":
 			marks.build(rec, Rect2(), key)
 		"opera_kameralna", "central_point", "igrek", "kam_brenkina", "kam_trachtenberga":

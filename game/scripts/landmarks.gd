@@ -422,6 +422,21 @@ const INFO := {
 	"artes_liberales": ["Biała Willa",
 			"Dobra 72, jasna willa UW za dziedzińcem i dwoma skrzydłami.",
 			"Dobra 72, a pale university villa behind a court and two wings."],
+	"biurowiec_sklepienie": ["Biurowiec ze szklanym sklepieniem",
+			"Jasny gmach przy Senatorskiej z przeszklonym dachem atrium.",
+			"A pale Senatorska office with a glass barrel over its atrium."],
+	"zus_senatorska": ["Zakład Ubezpieczeń Społecznych",
+			"Czerwone dachy i dwa dziedzińce przy Senatorskiej 6/8.",
+			"Red roofs and two courtyards at Senatorska 6/8."],
+	"helvetia": ["Helvetia",
+			"Dawny drapacz chmur przy Kopernika, odbudowany bez wieży.",
+			"The former Kopernika skyscraper, rebuilt without its tower."],
+	"prokuratura_praga": ["Prokuratura Rejonowa Warszawa-Praga Północ",
+			"Dawna giełda mięsna przy Jagiellońskiej 5.",
+			"The former meat exchange at Jagiellońska 5."],
+	"kamienica_rozyckiego": ["Kamienica Juliana Różyckiego",
+			"Kamienica przy Kłopotowskiego 30, z dwiema oficynami.",
+			"A tenement with two court wings at Kłopotowskiego 30."],
 	"palac_pod_blacha": ["Pałac pod Blachą",
 			"Barokowy pałac na skarpie. Miedziany dach góruje nad dziedzińcem.",
 			"A Baroque palace with a copper roof above its court."],
@@ -2000,10 +2015,12 @@ func _find_sites() -> void:
 	_find_zamkowy()
 	_find_prymasowski()
 	_find_jablonowskich()
+	_find_biurowiec_sklepienie()
 	_find_dom_pod_krolami()
 	_find_palac_blanka()
 	_find_plac_teatralny()
 	_find_biskupow_krakowskich()
+	_find_zus_senatorska()
 	_find_archiwum_agad()
 	_find_gmach_chemii()
 	_find_pw_campus()
@@ -2247,6 +2264,7 @@ func _find_sites() -> void:
 	_find_buw()
 	_find_dziennikarstwa()
 	_find_artes_liberales()
+	_find_helvetia()
 	_find_uw_teaching_buildings()
 	# The Copernicus Science Centre and its planetarium (2026-11-01): a model instead of a skin.
 	_find_kopernik()
@@ -2299,6 +2317,8 @@ func _find_sites() -> void:
 	_find_pod_sowami()
 	_find_manufaktura_praska()
 	_find_na_okrzei()
+	_find_prokuratura_praga(_landmark(INFO["prokuratura_praga"][0]))
+	_find_kamienica_rozyckiego(_landmark(INFO["kamienica_rozyckiego"][0]))
 	_find_port_praski()
 	_add_site("pracownia_sztuk", [_landmark("Pracownia Sztuk Plastycznych")])
 	_add_site("usc_praga", [_landmark("Urząd Stanu Cywilnego Warszawa Praga-Północ")])
@@ -2640,6 +2660,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_prymasowski(s)
 			"jablonowskich":
 				_build_jablonowskich(s)
+			"biurowiec_sklepienie":
+				_build_biurowiec_sklepienie(s)
 			"dom_pod_krolami":
 				_build_dom_pod_krolami(s)
 			"palac_blanka":
@@ -2652,6 +2674,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_puro_hotel(s)
 			"biskupow_krakowskich":
 				_build_biskupow_krakowskich(s)
+			"zus_senatorska":
+				_build_zus_senatorska(s)
 			"archiwum_agad":
 				_build_archiwum_agad(s)
 			"arkadia":
@@ -2798,6 +2822,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_dziennikarstwa(s)
 			"artes_liberales":
 				_build_artes_liberales(s)
+			"helvetia":
+				_build_helvetia(s)
 			"kopernik":
 				_build_kopernik(s)
 			"norblin":
@@ -3481,6 +3507,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_manufaktura_praska(s)
 			"na_okrzei":
 				_build_na_okrzei(s)
+			"prokuratura_praga":
+				_build_prokuratura_praga(s)
+			"kamienica_rozyckiego":
+				_build_kamienica_rozyckiego(s)
 			"powszechny":
 				_build_powszechny(s)
 			"port_praski":
