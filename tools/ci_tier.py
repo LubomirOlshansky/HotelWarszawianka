@@ -262,7 +262,7 @@ NIGHTLY_SHARDS = 4
 NIGHTLY_DEFAULT_MINUTES = 15
 # Measured on the first nightly (PR #1246's proof run, 2026-11-30, ubuntu-latest, one step's row time).
 NIGHTLY_MINUTES: dict[str, float] = {
-    "calls-soak": 12, "classic": 5, "coffee": 8, "crawl-run": 7, "decks-run": 6, "first10-run": 13,
+    "beach": 9, "calls-soak": 12, "classic": 5, "coffee": 8, "crawl-run": 7, "decks-run": 6, "first10-run": 13,
     "heli": 9, "kebab": 7, "lanedrive-grounded": 6, "life-soak": 7, "police-runs": 8, "police-soak": 10,
     "race": 9, "rain": 5, "ride": 8, "ride-police": 1, "sectororder": 17, "shisha-run": 14, "splash": 9,
     "tajny-run": 7, "tapczan-run": 6, "tour-run": 8, "trzy-mosty": 7,

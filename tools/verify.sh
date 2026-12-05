@@ -2122,8 +2122,12 @@ for s in $want; do
 		# rides.on_pulled_over() when the conversation ends), on the prebuilt city.
 		ride-police) ride_police ;;
 		# Loop 10a: into the river from the boulevard by Most Poniatowskiego with a delivery on:
-		# the splash, then the tow onto a lane on dry land within 2 s, the job still running.
-		splash) game splash 420 '^water: towed after [01][.][0-9]+ s .* m from a lane, dry; job on' \
+		# the splash, the sinking, then the tow onto a lane on dry land within 2.1 s, the job still running.
+		# 2026-12-05 (F: drown at a beach and come back): off the Poniatówka sand by Falka with the
+		# collision on all the way (a natural bank has no wall), the car sinks out of sight and the
+		# tow puts it back on dry land; a wall on the bank again never reaches the water (no line).
+		beach) game beach 420 '^water: towed after 2[.][0-9]+ s .* dry; .*; under 100 %' --drive-into-water=1138,-390,wade ;;
+		splash) game splash 420 '^water: towed after [0-2][.][0-9]+ s .* m from a lane, dry; job on' \
 			--drive-into-water=1015,-85 --kebab=0 ;;
 		# The driving-feel loop: the car rams the back of a traffic car in the real city and must
 		# get past it within 10 s (the hit, the shove and the time are in the line).

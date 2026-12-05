@@ -173,6 +173,11 @@ var _ao_file := ""
 var _ao_size := Vector2i.ZERO
 var _water_file := ""
 var _water_size := Vector2i.ZERO
+## 2026-12-05: the natural banks' runs (beaches, green banks: no wall, the car drives in) and their
+## boxes grown by 8 m, kept for the prebuilt game too (index.json's `shore` is the builder's alone):
+## natural_bank, beach_spot.
+@export_storage var _natural_runs: Array[PackedVector2Array] = []
+@export_storage var _natural_boxes: Array[Rect2] = []
 ## Loop 10a: the surface map's shore distance (its R channel: a quarter metre per step inside
 ## water, 0 on dry land), one byte per texel, kept on the CPU for the car's water test
 ## (`shore_distance`); stored zstd-packed so the prebuilt city carries it too (the export
@@ -376,6 +381,12 @@ func setup_streamed(index: Dictionary, building_mat: ShaderMaterial, flat_mat: S
 	_freeze_heights()
 	_ground_normals()
 	_global_shore = _find_shore_lines()
+	_natural_runs.clear()
+	_natural_boxes.clear()
+	for line in _global_shore:
+		if int(line[2]) != 0:
+			_natural_runs.append(line[0])
+			_natural_boxes.append(_poly_box(line[0]).grow(8.0))
 	_index_raised()
 	_make_shared()
 	# The walls look's switch-on (2026-12-05): every sector build asks GpuQuirks.panels() (city_barriers.gd
@@ -2123,6 +2134,37 @@ func nearest_dry(x: float, z: float) -> Vector2:
 				break
 			r += maxf(w - 2.0, 1.0)
 	return best
+
+
+## 2026-12-05: where the tow puts a car back on the natural bank it drove in from when no lane is
+## near (a wide beach: Poniatówka's lane is 230 m off through the trees): BEACH_BACK m inland of
+## `dry` (where it last stood on dry land), away from `wet` (where it sank), facing inland;
+## [position, yaw], or [] when `dry` is not by a natural bank or that is not dry ground inside the
+## map (then the caller takes the nearest junction).
+const BEACH_BACK := 8.0
+func beach_spot(dry: Vector3, wet: Vector3) -> Array:
+	var d := Vector2(dry.x - wet.x, dry.z - wet.z)
+	if dry == Vector3.INF or d.length() < 0.1 or not natural_bank(Vector2(dry.x, dry.z), BEACH_BACK):
+		return []
+	d = d.normalized()
+	for back in [BEACH_BACK, BEACH_BACK * 0.5, 0.0]:
+		var p: Vector2 = Vector2(dry.x, dry.z) + d * back
+		if in_map(p, -6.0) and shore_distance(p.x, p.y) == 0.0 and not in_water(p.x, p.y, dry.y):
+			return [Vector3(p.x, drive_height(p.x, p.y, dry.y), p.y), atan2(-d.x, -d.y)]
+	return []
+
+
+## 2026-12-05: whether (x, z) is within `reach` m of a natural bank's run (a beach or a green
+## bank: no stone, no wall; the car drives in there on purpose). check_water.gd's part 1 and 4.
+func natural_bank(p: Vector2, reach := 8.0) -> bool:
+	for k in _natural_runs.size():
+		if not _natural_boxes[k].grow(maxf(reach - 8.0, 0.0)).has_point(p):
+			continue
+		var poly := _natural_runs[k]
+		for i in poly.size() - 1:
+			if Geometry2D.get_closest_point_to_segment(p, poly[i], poly[i + 1]).distance_to(p) <= reach:
+				return true
+	return false
 
 
 ## Heights of the deck pieces whose corridor holds the point (usually none). With `feet`, also
@@ -9609,8 +9651,8 @@ var _shore_fountains := 0
 ## Loop 3b-2: the runs of the water's edge (see above), and the natural ones drawn: a wet band
 ## and a damper one inland from the waterline (sand or earth, by what the bank is), and a
 ## 1-px foam line on the water (not where a sandbar meets the bank). Built runs get the stone
-## later (_build_shore_stone). The collider is the same on both (_build_shore): on a natural
-## bank the car stops at the foam, on the wet sand.
+## later (_build_shore_stone). Only the built runs get a collider (_build_shore): a natural bank
+## has none, so the car drives off the wet sand into the water, sinks and is towed out.
 func _build_banks(st) -> void:
 	_shore_lines.clear()
 	if _in_sector:
@@ -9687,9 +9729,15 @@ func _build_shore_stone(st) -> void:
 			_shore_lines.size() - _shore_baked - _shore_fountains, _shore_fountains, length / 1000.0, natural / 1000.0])
 
 
-## The colliders along the runs _build_shore_stone found.
+## The colliders along the runs _build_shore_stone found: the built ones (the stone, the gaps by
+## the decks, the fountains) only. A natural bank (a beach, a green one) gets none since 2026-12-05
+## (F: "I want the car to be able to drown and then appear again"): it stood at the foam with
+## nothing drawn, an invisible wall on the sand; the water itself stops the car now (car.gd
+## `splashed`, main.gd's tow; verify step `beach`).
 func _build_shore() -> void:
 	for line in _shore_lines:
+		if int(line[2]) != 0:
+			continue
 		var poly: PackedVector2Array = line[0]
 		for i in poly.size() - 1:
 			var a := poly[i]
@@ -9702,10 +9750,8 @@ func _build_shore() -> void:
 				var g1 := terrain_height(p1.x, p1.y)
 				var h0 := _shore_wall_top(p0, g0)
 				var h1 := _shore_wall_top(p1, g1)
-				# Step 4: a natural bank draws only its wet bands and foam: the water is the drawing.
 				_solid(&"struct_wall", [Vector3(p0.x, g0 - 1.0, p0.y), Vector3(p1.x, g1 - 1.0, p1.y), Vector3(p1.x, h1, p1.y),
-						Vector3(p0.x, g0 - 1.0, p0.y), Vector3(p1.x, h1, p1.y), Vector3(p0.x, h0, p0.y)],
-						R2_WATER if int(line[2]) != 0 else {})
+						Vector3(p0.x, g0 - 1.0, p0.y), Vector3(p1.x, h1, p1.y), Vector3(p0.x, h0, p0.y)])
 
 
 ## Which side of a run the water is on: +1 left (the side Vector2(-d.y, d.x) points to), -1
@@ -14734,7 +14780,6 @@ func _on_road(a: Vector2, b: Vector2, roads: Array) -> bool:
 ## Step 4: the hints `_solid` sites share (one Dictionary each, nothing made per call).
 const R2_SAME := {"same": true}
 const R2_TAPER := {"none": "taper"}
-const R2_WATER := {"none": "water"}
 const R2_DECK_GAP := {"none": "deck_gap"}
 
 
@@ -14748,8 +14793,7 @@ const R2_DECK_GAP := {"none": "deck_gap"}
 ##         the very triangles), so its plan is the drawing's;
 ##   none  invisible on purpose, and why: "pocket" (_bridge_pockets; `kind` slit, notch, bay or
 ##         fairing), "taper" (a collider-only lead-in behind a drawn wall), "join" (the V across
-##         a gap between two drawn rails' ends), "water" (a natural bank's edge: the water is
-##         the drawing), "deck_gap" (a deck piece's joined side, drawn as a 0.22 m kerb, over the
+##         a gap between two drawn rails' ends), "deck_gap" (a deck piece's joined side, drawn as a 0.22 m kerb, over the
 ##         drop to the next piece).
 ## A site with no hint is held against the drawn meshes alone (the check's plan test).
 func _solid(cls: StringName, faces: PackedVector3Array, drawn := {}) -> void:
