@@ -34,7 +34,7 @@ const browser = await chromium.launch(launch);
 async function open(mode, w, h) {
 	const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
 	page.on("pageerror", (e) => { console.error(`render.mjs: ${mode}: ${e.message}`); process.exitCode = 1; });
-	await page.goto(`${page_url}?mode=${mode}&w=${w}&h=${h}&style=${opt("style", "neon")}`);
+	await page.goto(`${page_url}?mode=${mode}&w=${w}&h=${h}&style=${opt("style", "neon")}&tag=${encodeURIComponent(opt("tag", "STAY TUNED"))}`);
 	await page.evaluate(() => document.fonts.ready);
 	await page.evaluate(() => window.frame(99));
 	return page;
