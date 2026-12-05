@@ -71,6 +71,12 @@ func _initialize() -> void:
 			if o.length() > 0.01 and Vector2(o.x, o.z).distance_to(c) < 1.0:
 				problems.append("a tourist stands in the cafe set at %s" % c)
 				break
+	# The Christmas crowd by quality (audit #1387): Low keeps the whole fan in front of the tree and
+	# drops the scattered people, Medium some, High all.
+	var xm: Node3D = life.christmas
+	if xm.shown_at(0) != xm._fan or xm.shown_at(1) < xm.shown_at(0) or xm.shown_at(2) != xm._placed:
+		problems.append("christmas crowd by level: low %d (fan %d), medium %d, high %d (placed %d)" % [
+				xm.shown_at(0), xm._fan, xm.shown_at(1), xm.shown_at(2), xm._placed])
 	# The Christmas tree's light-up (PR 1374, F: "an animation of how it lights up"): rests fully lit,
 	# stays so by day or far away, and the first time the lights are on with the player within
 	# TREE_SEEN_R it goes dark (k 0) and climbs to 1 over TREE_LIGHT_UP s, once. The shader reads the

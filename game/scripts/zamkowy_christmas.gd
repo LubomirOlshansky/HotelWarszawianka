@@ -17,6 +17,7 @@ const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const SantaSleighModel := preload("res://scripts/santa_sleigh.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 
 ## The crowd: a fan in front of the tree, opening towards the square's middle.
 const CROWD := 520
@@ -27,6 +28,9 @@ const SPACING := 1.0
 ## Everyone else on the square that evening (F 2026-12-05: "more people, scattered everywhere over the
 ## square, in ones, twos and threes"): this many groups over the whole square, in the same MultiMesh.
 const SCATTER_GROUPS := 330
+## How many of the scattered people each quality level draws (Tiers.level, read each frame like the drift
+## stadium's crowd): the fan of CROWD in front of the tree stays whole on every level (audit, #1387).
+const SCATTER_SHOWN := [0, 200, 9999, 9999, 9999]   # LOW, MEDIUM, HIGH, ULTRA, EXPERIMENTAL
 ## The countdown before the switch-on (F: "3 2 1, fairly fast"): seconds per number, numbers.
 const COUNT_STEP := 0.6
 const COUNT_FROM := 3
@@ -64,6 +68,9 @@ var _box: Rect2
 var _count_mm: Array = []         # one MultiMesh per digit, 1..COUNT_FROM
 var _count_mi: Array = []
 var _count_at := Vector3.ZERO
+var _fan := 0                    # crowd indices below this are the fan, the rest the scatter
+var _placed := 0
+var _level := -1
 var _taken := {}                # Vector2i 0.7 m cells with someone standing in them
 
 var _crowd_mm: MultiMesh
@@ -172,6 +179,8 @@ func _build_crowd() -> void:
 		_crowd_mm.set_instance_custom_data(i, cd)
 		_phone_mm.set_instance_custom_data(i, cd)
 		_phone_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), _centre))
+	_fan = fan
+	_placed = spots.size()
 	print("zamkowy christmas: %d in the crowd (of %d), %d more about the square" % [fan, CROWD, spots.size() - fan])
 	# Keenness: a shuffle, so the phones that stay up later are scattered through the crowd.
 	for i in range(_filmers.size() - 1, 0, -1):
@@ -249,6 +258,20 @@ func _build_count() -> void:
 		mi.visible = false
 		_count_mm.append(mm)
 		_count_mi.append(mi)
+
+
+## Draws the fan whole and as much of the scatter as the level allows (visible_instance_count, so the
+## hidden ones cost nothing on the GPU).
+func _apply_level(level: int) -> void:
+	_level = level
+	var n := shown_at(level)
+	_crowd_mm.visible_instance_count = n
+	_phone_mm.visible_instance_count = n
+
+
+## Draws this many people at `level` (the check reads it).
+func shown_at(level: int) -> int:
+	return mini(_placed, _fan + int(SCATTER_SHOWN[clampi(level, 0, SCATTER_SHOWN.size() - 1)]))
 
 
 ## Shows digit n (0: none), facing the camera.
@@ -392,6 +415,8 @@ func tick(dt: float, lit: bool, show_t: float) -> void:
 		return
 	_t += dt
 	_fly(dt)
+	if Tiers.level != _level:
+		_apply_level(Tiers.level)
 	var ramping := show_t >= 0.0
 	var n := COUNT_FROM - floori(show_t / COUNT_STEP) if ramping and show_t < COUNT_T else 0
 	_show_count(n)
