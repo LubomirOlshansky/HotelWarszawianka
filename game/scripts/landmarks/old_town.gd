@@ -265,8 +265,7 @@ const ZAMKOWY_SETS := []
 
 func _find_zamkowy() -> void:
 	_add_site("zamkowy", [PackedVector2Array(ZAMKOWY_ZONE)])
-	# the oak in its bench: a big spreading crown, 14 m tall and 12 m across (F's photo)
-	tree_set.append([ZAMKOWY_OAK, 4.0, 14.5, 6.0, 5])  # 5: TreeKind.OAK
+	# the oak in its bench is built bare, in winter (_zamkowy_bare_oak), not a leafy scan tree
 
 
 ## A ring sector round the column between two radii and two angles (degrees), wound for `_cap`.
@@ -402,6 +401,36 @@ func _zamkowy_oak() -> void:
 		for y: float in [g + 1.3, g + 1.72]:
 			_prism(PackedVector2Array([p - n, q - n, q + n, p + n]), y, y + 0.06, ANNA_IRON, ANNA_IRON, M_STONE, M_STONE)
 	_collide(_circle(c, 3.75, 12))
+	_zamkowy_bare_oak(c, g + 1.0)
+
+
+## The oak in winter (F 2026-12-05, by the Christmas tree: "make it like in winter, without the
+## leaves"): a thick trunk and a wide, low-spreading crown of bare limbs, about 14 m tall and 12 m
+## across like the leafy one it replaces; three orders of branches as beams, the same every build.
+const ZAMKOWY_BARK := Color("#3d342c")
+func _zamkowy_bare_oak(c: Vector2, foot: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1552
+	var top := Vector3(c.x, foot + 4.2, c.y)
+	_beam(Vector3(c.x, foot - 0.2, c.y), top, 0.95, ZAMKOWY_BARK)
+	for k in 5:
+		var a := TAU * (float(k) + rng.randf_range(-0.2, 0.2)) / 5.0
+		var out := Vector3(cos(a), 0.0, sin(a))
+		_zamkowy_limb(top, (out * 0.75 + Vector3.UP * 0.66).normalized(), 4.6, 0.5, 0, rng)
+
+
+## One limb and, up to the third order, the two or three it forks into, each shorter, thinner and
+## turned up and out a little.
+func _zamkowy_limb(from: Vector3, dir: Vector3, length: float, w: float, order: int, rng: RandomNumberGenerator) -> void:
+	var to := from + dir * length
+	_beam(from, to, w, ZAMKOWY_BARK)
+	if order >= 2:
+		return
+	var forks := 2 if order == 1 else 3
+	for k in forks:
+		var side := Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0)).normalized()
+		var d := (dir + side * 0.7 + Vector3.UP * rng.randf_range(0.05, 0.35)).normalized()
+		_zamkowy_limb(to, d, length * rng.randf_range(0.55, 0.72), w * 0.55, order + 1, rng)
 
 
 ## The city's Christmas tree (F, 2026-12-05: "put the tree by Plac Zamkowy", 27 m; refs, never shipped:

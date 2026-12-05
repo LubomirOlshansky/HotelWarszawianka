@@ -20,10 +20,10 @@ const PixelFont := preload("res://scripts/pixel_font.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 
 ## The crowd: a fan in front of the tree, opening towards the square's middle.
-const CROWD := 520
+const CROWD := 720
 const CROWD_R0 := 9.5
 const CROWD_R1 := 42.0
-const CROWD_FAN := 1.45        # half the fan's angle, radians
+const CROWD_FAN := 2.55        # half the fan's angle, radians: all round the tree but the castle side (F 2026-12-05: "more people near the tree, to its left too")
 const SPACING := 1.0
 ## Everyone else on the square that evening (F 2026-12-05: "more people, scattered everywhere over the
 ## square, in ones, twos and threes"): this many groups over the whole square, in the same MultiMesh.
