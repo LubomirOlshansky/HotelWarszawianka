@@ -56,6 +56,14 @@ since the last record (main's own classic bake was within 10 % of it). Eight sec
 +10 % this way: six in nodes or pieces (s_-1_-4, s_-3_3, s_-4_-3, s_-5_-5, s_4_3, s_-7_-6: one or
 two nodes each on small counts) and two in bytes only (s_-7_-4, s_3_3).
 
+2026-12-05, the north-east buildings (PR #1385, 73 sites on Praga and Nowe Miasto): seven sectors
+recorded in bytes only, their nodes and pieces within the record (no new draw calls): s_1_-6
+779577 -> 1196622 (+53 %), s_1_-5 2019531 -> 2635263 (+30 %), s_2_-6 807955 -> 1018805 (+26 %),
+s_2_-5 1670765 -> 2016371 (+21 %), s_3_-6 765921 -> 882936 (+15 %), s_3_-5 1449064 -> 1638158
+(+13 %), s_-3_-5 1470397 -> 1651401 (+12 %). The new landmark and street-front meshes (Koneser,
+Galeria Wileńska, the Sobór, the Praga tenements; the New Town churches and blocks in s_-3_-5)
+join each sector's existing landmark mesh. Every site stays inside its check_mesh_quality budget.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record
