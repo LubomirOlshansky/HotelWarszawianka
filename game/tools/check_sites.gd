@@ -83,6 +83,7 @@ const BUDGET := {
 		"jer91": 2900,
 		"kemal": 2700,
 		"prosta_office": 3000,
+		"fredry_block": 2990,
 		"zegar": 1650,
 		"sanepid": 1550,
 		"kai": 1375,
@@ -389,6 +390,20 @@ func _check_zones(marks, data: Dictionary) -> void:
 				"znp", "carpathia", "bfg", "dsp", "mik", "kamienica_osnosa",
 				"strzelnica_legia", "wiselka", "bursa_salezjanska"] and s.has("skin"):
 			problems.append("%s: still a skin site, not a model" % s["key"])
+	# Fredry owns the two banks and the low glazed hall, including the LoD2 centre in the court.
+	for at: Vector2 in [Vector2(-993.58, -911.29), Vector2(-994.48, -885.46),
+			Vector2(-997.08, -891.42), Vector2(-991.66, -911.47),
+			Vector2(-996.17, -882.29), Vector2(-1000.15, -891.29)]:
+		if _host_at(marks, at, {}).get("key", "") != "fredry_block" or marks.keeps_lod2_roof(at):
+			problems.append("fredry_block: mapped shell or LoD2 run at %s survives" % at)
+	for at: Vector2 in [Vector2(-982.3, -950.2), Vector2(-988.84, -948.37)]:
+		if marks.replaces(at):
+			problems.append("fredry_block: neighbouring theatre at %s would be dropped" % at)
+	if _host_at(marks, Vector2(-1037.95, -892.47), {}).get("key", "") != "niecala7":
+		problems.append("fredry_block: Rezydencja Opera would lose its own site")
+	for s: Dictionary in marks.sites:
+		if s["key"] == "fredry_block" and s.has("skin"):
+			problems.append("fredry_block: still a skin site, not a model")
 	var dropped := 0
 	var kept := 0
 	for bld: Dictionary in data["buildings"]:
@@ -2152,6 +2167,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_europejski(s)
 		"grob":
 			marks._build_grob(s)
+		"fredry_block":
+			marks._build_fredry_block(s)
 		"metropolitan":
 			marks._build_metropolitan(s)
 		"wiktoria":

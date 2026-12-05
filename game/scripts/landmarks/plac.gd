@@ -4542,3 +4542,200 @@ func _krasinskich_roof_plant() -> void:
 	])
 	_prism(east_plant, _g + 28.55, _g + 30.2, KRASINSKICH_ZINC.darkened(0.13), KRASINSKICH_ZINC)
 	_prism(south_plant, _g + 28.55, _g + 29.9, KRASINSKICH_ZINC.darkened(0.13), KRASINSKICH_ZINC)
+
+
+# --- Fredry 6 and 8 (docs/landmarks/specs/fredry_block.md) -------------------------------------
+
+const FREDRY_ORIGIN := Vector2(-964.7, -914.7)
+const FREDRY_AXIS := Vector2(-0.316, 0.949)
+const FREDRY6_EAVE := 19.8
+const FREDRY8_EAVE := 20.3
+const FREDRY6_STONE := Color("#d4c8b3")
+const FREDRY8_STONE := Color("#e4dcc9")
+const FREDRY_COURT := Color("#bcb29b")
+const FREDRY_PATINA := Color("#829884")
+const FREDRY_ZINC := Color("#8d9190")
+const FREDRY_TAN := Color("#8e8276")
+const FREDRY_MEMBRANE := Color("#515154")
+
+
+func _build_fredry_block(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(FREDRY_ORIGIN, FREDRY_ORIGIN + FREDRY_AXIS)
+	# Local u runs down Fredry towards the park. Positive v runs into the block.
+	var bank := _lpoly([[0.10, 0.38], [24.82, 0.38], [24.82, 14.95], [24.4, 18.8],
+			[20.2, 18.8], [18.9, 20.8], [14.5, 20.8], [14.5, 18.75], [11.25, 18.7],
+			[11.20, 30.75], [24.80, 31.05], [24.80, 42.35], [10.2, 42.3],
+			[5.35, 55.75], [-0.82, 53.55], [-0.56, 30.60], [-0.12, 15.55]])
+	var dyskontowy := _lpoly([[24.82, 0.38], [48.23, 0.54], [48.08, 38.8],
+			[47.42, 38.8], [47.45, 42.45], [37.4, 42.35], [37.55, 37.85],
+			[37.60, 15.10], [30.72, 15.01], [24.82, 14.95]])
+	var hall := _lpoly([[30.68, 14.88], [37.73, 14.96], [37.68, 37.86],
+			[28.82, 37.62], [28.98, 17.28], [30.55, 17.22]])
+	# The two banks touch along the first party wall. Each cap is triangulated on its own plan.
+	_fredry_shell(bank, FREDRY6_EAVE, FREDRY6_STONE, FREDRY_COURT, FREDRY_PATINA, 1)
+	_fredry_shell(dyskontowy, FREDRY8_EAVE, FREDRY8_STONE, FREDRY_COURT, FREDRY_MEMBRANE, 9)
+	_prism(hall, _g - 1.0, _g + 11.8, FREDRY_COURT.darkened(0.12), FREDRY_MEMBRANE)
+	_collide(hall)
+	_fredry_roofs()
+	_fredry_street(bank, true)
+	_fredry_street(dyskontowy, false)
+	_fredry_yard(bank, {
+		3: [1], 5: [1], 7: [1], 8: [1, 1, 1, 1, 1], 9: [1, 1, 1, 1, 1],
+		10: [1, 1, 1], 11: [1, 1, 1, 1], 12: [1, 1, 1, 1],
+	}, FREDRY6_EAVE, "office_rows")
+	_fredry_yard(dyskontowy, {
+		1: [-1.2, 1, 1, -2, 1, 1, -4], 5: [1], 7: [1], 8: [-1, 1, 1],
+	}, FREDRY8_EAVE, "flats_warm")
+	var park_width := kit_front_out(dyskontowy[1], dyskontowy[2], _out(dyskontowy, dyskontowy[1], dyskontowy[2]))
+	kit_ledge(0.06, park_width - 0.06, _g + FREDRY8_EAVE - 0.18, 0.22, FREDRY_COURT.darkened(0.12), 0.26)
+	kit_shade(0.10, park_width - 0.10, _g + 15.1, 0.14, FREDRY_COURT)
+
+
+## The street face gets the lighter stone. The other edges follow the irregular court and rear.
+func _fredry_shell(ring: PackedVector2Array, eave: float, street: Color, yard: Color,
+		deck: Color, party_edge: int) -> void:
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		if i != party_edge:
+			_wall(a, b, _g - 1.0, _g + eave, out, street if i == 0 else yard)
+		elif eave == FREDRY8_EAVE:
+			_wall(a, b, _g + FREDRY6_EAVE, _g + eave, out, yard)
+	_cap(kit_ccw(ring), _g + eave, deck)
+	_collide(ring)
+
+
+## Two street roofs, the raised west range, court hood and the recessed banking-hall lantern.
+func _fredry_roofs() -> void:
+	var g := _g
+	var bank := g + FREDRY6_EAVE
+	var dyskontowy := g + FREDRY8_EAVE
+	_frustum(_rect(12.46, 5.52, 12.35, 5.08), bank,
+			_rect(12.46, 5.52, 10.8, 3.44), bank + 2.22, FREDRY_ZINC)
+	_frustum(_rect(12.46, 5.52, 10.8, 3.44), bank + 2.22,
+			_rect(12.46, 5.52, 8.85, 1.05), bank + 3.1, FREDRY_ZINC, FREDRY_ZINC.darkened(0.08))
+	# Flashing and glass follow the upper slope of the zinc roof.
+	var pitch := 0.88 / (4.47 - 2.08)
+	var normal := Vector3(-_b.x * pitch, 1.0, -_b.y * pitch).normalized()
+	for u: float in [4.06, 8.26, 12.46, 16.66, 20.86]:
+		for inset: float in [0.0, 0.13]:
+			var half_width := 0.70 - inset
+			var near := 2.63 + inset
+			var far := 4.01 - inset
+			var flashing_y := bank + 2.28 + inset * 0.30
+			var y_near := flashing_y + (near - 2.08) * pitch
+			var y_far := flashing_y + (far - 2.08) * pitch
+			var ring := _lpoly([[u - half_width, near], [u + half_width, near],
+					[u + half_width, far], [u - half_width, far]])
+			var colour := FREDRY_ZINC.darkened(0.39) if inset == 0.0 else Color("#789099")
+			_quad(Vector3(ring[0].x, y_near, ring[0].y), Vector3(ring[1].x, y_near, ring[1].y),
+					Vector3(ring[2].x, y_far, ring[2].y), Vector3(ring[3].x, y_far, ring[3].y),
+					normal, colour)
+	_hip(36.46, 7.63, 11.62, 7.12, dyskontowy, 4.2, FREDRY_TAN)
+	_lbox(42.47, 39.77, 4.83, 2.49, dyskontowy, dyskontowy + 1.91,
+			FREDRY_COURT, M_STONE, FREDRY_MEMBRANE.lightened(0.16))
+	_hip(42.47, 39.77, 4.83, 2.49, dyskontowy + 1.91, 0.58, FREDRY_MEMBRANE.lightened(0.16))
+	for at: Vector2 in [Vector2(32.6, 6.1), Vector2(36.4, 12.6), Vector2(44.15, 8.05)]:
+		kit_chimney(at.x, at.y, dyskontowy + 0.2, 4.25, FREDRY_TAN.darkened(0.22), 0.76)
+	var rear := _lpoly([[0.16, 32.75], [7.52, 32.75], [7.52, 46.0],
+			[5.25, 54.85], [-0.50, 52.9]])
+	_prism(rear, bank, g + 24.45, FREDRY_COURT, FREDRY_MEMBRANE.lightened(0.13))
+	for at: Vector2 in [Vector2(2.9, 39.5), Vector2(3.4, 48.7)]:
+		_lbox(at.x, at.y, 0.65, 1.0, g + 24.45, g + 25.03, FREDRY_ZINC)
+	# The pale shell over the inner court's U makes the void visible from overhead.
+	_lbox(10.56, 24.80, 0.62, 5.83, bank, bank + 0.56, FREDRY_COURT.lightened(0.27))
+	_lbox(17.85, 31.48, 6.56, 0.56, bank, bank + 0.56, FREDRY_COURT.lightened(0.27))
+	for at: Vector2 in [Vector2(5.3, 16.4), Vector2(6.9, 20.2), Vector2(8.2, 25.6)]:
+		kit_chimney(at.x, at.y, bank, 1.15, FREDRY_ZINC.darkened(0.18), 0.63)
+	_hip(20.2, 16.85, 3.75, 1.43, bank, 1.20, Color("#81999d"))
+	_lbox(33.65, 26.7, 3.5, 8.05, g + 11.8, g + 12.75, FREDRY_MEMBRANE)
+	_hip(33.65, 26.7, 3.5, 8.05, g + 12.75, 2.4, Color("#657b85"))
+	for v: float in [22.4, 24.6, 26.8, 29.0, 31.2]:
+		_frustum(_rect(33.65, v, 3.5, 0.045), g + 12.80,
+				_rect(33.65, v, 0.15, 0.045), g + 15.20, Color("#8d999a"))
+
+## The photographed Fredry fronts share a cornice line, with separate rhythms and stonework.
+func _fredry_street(ring: PackedVector2Array, office: bool) -> void:
+	var width := kit_front_out(ring[0], ring[1], _out(ring, ring[0], ring[1]))
+	var g := _g
+	var eave := FREDRY6_EAVE if office else FREDRY8_EAVE
+	var wall := FREDRY6_STONE if office else FREDRY8_STONE
+	var accent := Color("#9b8972") if office else Color("#a99a81")
+	var frame := Color("#51483e") if office else Color("#f2ede0")
+	var glass := Color("#677582")
+	kit_night("office_rows" if office else "flats_warm", eave)
+	if not office:
+		kit_flat(6.0)
+	var rhythm := [1.12, 1, 1, 1, 1, 1, 1.12] if office else [1.06, 1, 1, 1, 1, 1.08]
+	var bays := kit_rhythm(0.20, width - 0.20, rhythm)
+	kit_face(0.075)
+	kit_wall(0.04, width - 0.04, g - 0.82, g + 5.0, accent.lightened(0.26))
+	kit_face(0.09)
+	kit_bands(0.07, width - 0.07, g + 0.5, g + 4.8, 0.63, accent)
+	var entry := 0 if office else 2
+	var plinth := accent.darkened(0.17)
+	kit_ledge(0.04, bays[entry] - 1.42, g + 0.45, 0.31, plinth, 0.12)
+	var plinth_end := width - 0.04 if office else bays[-1] - 1.32
+	kit_ledge(bays[entry] + 1.42, plinth_end, g + 0.45, 0.31, plinth, 0.12)
+	if not office:
+		kit_ledge(bays[-1] + 1.32, width - 0.04, g + 0.45, 0.31, plinth, 0.12)
+	kit_face(0.145)
+	for i in bays.size():
+		var u := bays[i]
+		if i == entry or (not office and i == bays.size() - 1):
+			kit_gateway(u, g + 0.08, 3.37, 1.10 if office else 0.97, accent.lightened(0.12))
+			if office:
+				kit_lobby(u - 0.88, u + 0.88, 3.32, Color("#827760"))
+			elif i == bays.size() - 1:
+				kit_face(0.225)
+				kit_stair_strip(u, g + 2.64, g + 3.94, 0.52, frame, glass)
+				kit_face(0.145)
+		else:
+			kit_tenement_window(u, g + 1.28, 2.51, 0.91, frame, accent.lightened(0.14),
+					Head.ARCH, glass, Bars.MULLION)
+			kit_panes([u], [g + 0.13], 0.68, 0.32, glass.darkened(0.4), 0.10, false)
+
+	kit_face(0.0)
+	var trim := accent.lightened(0.18)
+	kit_ledge(0.02, width - 0.02, g + 4.98, 0.27, trim, 0.25)
+	kit_ledge(0.02, width - 0.02, g + 10.48, 0.20, trim, 0.24)
+	kit_cornice(0.51, width - 0.51, g + eave - 0.18, trim, 0.46, 0.53)
+	kit_shade(0.10, width - 0.10, g + eave - 0.54, 0.24, wall)
+	kit_shade(0.10, width - 0.10, g + 15.21, 0.17, wall)
+	for i in bays.size():
+		var u := bays[i]
+		var end := i == 0 or i == bays.size() - 1
+		var ornament := Head.GABLE if office and i % 2 == 0 else Head.HOOD
+		kit_tenement_window(u, g + 6.24, 2.90, 0.75, frame, trim, ornament, glass, Bars.CROSS)
+		ornament = Head.HOOD if office else Head.LINTEL
+		kit_tenement_window(u, g + 11.48, 2.72, 0.73, frame, trim, ornament, glass, Bars.CROSS)
+		if office and end:
+			for row: float in [6.08, 11.35]:
+				kit_balcony_run(u - 1.39, u + 1.39, g + row, Rail.SOLID, trim, wall, 0.93, wall)
+		elif not office and i == bays.size() - 1:
+			kit_balcony_run(u - 1.21, u + 1.21, g + 10.86, Rail.SCREEN,
+					Color("#51483e"), trim, 0.86, wall)
+		if office and i < bays.size() - 1:
+			var seam := (u + bays[i + 1]) * 0.5
+			kit_lesenes(seam - 0.23, seam + 0.23, g + 5.26, g + 14.65, 1, trim, 0.46)
+	if not office:
+		kit_ledge(0.05, width - 0.05, g + 15.34, 0.14, trim, 0.20)
+	kit_casements(bays, [g + 16.14], 1.50 if office else 2.28, 0.64,
+			frame, glass, Bars.MULLION, true, trim)
+
+
+## Plain rear and court walls get punched panes, away from the party walls and blind park gable.
+func _fredry_yard(ring: PackedVector2Array, courses: Dictionary, eave: float, profile: String) -> void:
+	for i: int in courses:
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night(profile, eave)
+		if profile == "flats_warm":
+			kit_flat(6.0)
+		var axes: Array[float] = kit_rhythm(0.65, width - 0.65, courses[i])
+		kit_panes(axes, [_g + 3.0, _g + 6.76, _g + 10.59, _g + 14.56, _g + 17.25],
+				0.95, 1.62, Color("#6d736f"))

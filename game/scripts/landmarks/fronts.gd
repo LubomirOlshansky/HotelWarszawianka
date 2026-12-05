@@ -215,6 +215,11 @@ const SKINS := [
 			"wall": "#e4e0d6", "roof": "#836d65"},
 	{"key": "sanepid", "osm": "Wojewódzka Stacja Sanitarno-Epidemiologiczna", "model": true, "mode": M_STONE,
 			"wall": "#bfb9ab", "roof": "#54565a"},
+	# The Fredry bank group includes the low banking hall. The two points in the
+	# open court claim its OSM centre and the centre of the corresponding LoD2 run.
+	{"key": "fredry_block", "model": true, "mode": M_STONE, "wall": "#d4c8b3", "roof": "#8d9190",
+			"at": [Vector2(-973.24, -904.89), Vector2(-981.14, -881.16), Vector2(-997.89, -890.97)],
+			"runs": [[-991.66, -911.47], [-993.58, -911.29]]},
 	{"key": "kai", "osm": "Katolicka Agencja Informacyjna", "model": true, "mode": M_STONE,
 			"wall": "#c8c5bd", "roof": "#777875"},
 	# The Architecture L leaves both the LoD2 bounds centre and the OSM vertex mean in the garden.

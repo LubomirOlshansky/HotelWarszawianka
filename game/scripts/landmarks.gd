@@ -1274,6 +1274,9 @@ const INFO := {
 	"zygmunt": ["Kolumna Zygmunta",
 			"Najstarszy świecki pomnik Warszawy, z 1644 roku.",
 			"Warsaw's oldest secular monument, of 1644."],
+	"fredry_block": ["Fredry 6 i 8",
+			"Dawne gmachy bankowe przy Ogrodzie Saskim.",
+			"Two former bank buildings beside the Saxon Garden."],
 	"metropolitan": ["Metropolitan",
 			"Biurowiec Normana Fostera przy placu Piłsudskiego, z 2003 roku.",
 			"Norman Foster's office building on Plac Piłsudskiego, of 2003."],
@@ -2814,6 +2817,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_krolewska_1930(s)
 			"plac_north_1930":
 				_build_plac_north_1930(s)
+			"fredry_block":
+				_build_fredry_block(s)
 			"metropolitan":
 				_build_metropolitan(s)
 			"wiktoria":
