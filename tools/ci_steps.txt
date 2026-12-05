@@ -52,6 +52,7 @@ coffee               local     slow
 coffeerun            quick
 colliders            smoke     slow
 colliderules         quick
+cornerrules          quick
 cost                 smoke
 couriers             quick
 courts               roads     slow
@@ -219,6 +220,7 @@ ride-police          local     slow
 rideplay             quick
 rides                quick
 rivals               quick
+roadarrow            quick
 roadlife             quick
 roadprofiles         smoke
 roads                roads
@@ -235,6 +237,7 @@ sfx                  quick
 shaderbudget         quick
 shisha               quick
 shisha-run           local     slow
+showers              quick
 sites                quick
 smooth               quick
 softthings           smoke
@@ -295,6 +298,7 @@ water                water     slow
 water-prebuilt       smoke     slow
 wellness             quick
 workerbuild          smoke
+yardfinder           quick
 zaglebie             quick
 zamekramps           quick
 zebras               quick

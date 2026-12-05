@@ -151,6 +151,9 @@ var _flag_left_handed := false
 ## --color-safe: colour-safe markers for this run (Settings → DOSTĘP keeps it otherwise): the HUD's
 ## tint and the race and rescue rings' shapes (beacon.gd), for shots.
 var _flag_color_safe := false
+## --pin=X,Z: a picked place there as the active target (main.gd `quest_pin`) from the first frames,
+## for shots and runs of the road arrow (target_route.gd, 2026-12-03); dev_harness.gd puts it.
+var pin_flag := Vector2.INF
 ## --lang=pl|en: the language for this run (not saved), over the saved choice and the phone's.
 var _flag_lang := ""
 ## --lift=M: aim the camera M metres above the vehicle (close-ups of tall landmarks).
@@ -428,6 +431,14 @@ var _flag_style := -1
 ## --tap=X,Y: tap that screen pixel at frame 60, as if a finger did (landmark cards).
 var tap_at := Vector2.INF
 var start_weather := 0
+## --weather= was given (or a tour's dry): that weather for the whole run, no random showers.
+var weather_forced := false
+## Random showers (weather.gd): --showers=now (the first one starts at once), on, off, fast:N (time
+## xN, checks); --showers-log prints the `showers:` lines. A normal launch schedules them, a test run
+## does not unless the flag says so.
+var showers_flag := ""
+var showers_log := false
+var showers_auto := false
 var live_clock := ""
 var live_date := 0
 ## F 2026-11-19: the game clock (time_of_day.gd `start_clock`, 30x, the sun by the date): on in a
@@ -471,8 +482,8 @@ var _no_soft := false
 ## 7 pass it). --no-soft wins over it and over the setting for the whole run (its sectors are built
 ## with no soft list, so nothing could turn them breakable).
 var _flag_soft := false
-## W2 of the walls look: --barriers=classic|typed (&"" when not given), set into solidity.gd before
-## the city is built.
+## W2 of the walls look: --barriers=classic|typed|panels (&"" when not given: the palette's, panels
+## since 2026-12-05), set into solidity.gd before the city is built.
 var _flag_barriers := &""
 ## --push-parked=X,Z (step 8a, for shots; needs --soft): the parked car nearest X,Z slides off its bay
 ## sideways as a push would send it, once its sector is in (main.gd, `soft_things.gd` `push_near`).
@@ -577,7 +588,8 @@ func wants_harness() -> bool:
 			or contacts_to != "" or tram_watch >= 0 or _water_test_at != Vector2.INF \
 			or not clicks.is_empty() or not drags.is_empty() or not stops.is_empty() or not _spots.is_empty() \
 			or _pass_kind != "" or m._soak_minutes > 0.0 or not m.shots.is_empty() or m.cam_test != "" \
-			or m.ram_test != 0 or not m._egg.is_empty() or _flag_push_parked != Vector2.INF or _flag_smash_fence.size() > 0
+			or m.ram_test != 0 or not m._egg.is_empty() or _flag_push_parked != Vector2.INF or _flag_smash_fence.size() > 0 \
+			or pin_flag != Vector2.INF
 
 
 ## The flags of `args`, in their order.
@@ -592,6 +604,9 @@ func parse_with(args: PackedStringArray) -> void:
 			_flag_left_handed = true  # accessibility (2026-11-01): the mirrored controls, for shots
 		elif arg == "--color-safe":
 			_flag_color_safe = true  # accessibility (2026-11-03): colour-safe rings and tint, for shots
+		elif arg.begins_with("--pin="):
+			var pv := arg.trim_prefix("--pin=").split(",")
+			pin_flag = Vector2(float(pv[0]), float(pv[1])) if pv.size() >= 2 else Vector2.INF
 		elif arg.begins_with("--shots="):
 			for s in arg.trim_prefix("--shots=").split(","):
 				m.shots.append(int(s))
@@ -924,6 +939,11 @@ func parse_with(args: PackedStringArray) -> void:
 			tap_at = Vector2(float(xy[0]), float(xy[1]))
 		elif arg.begins_with("--weather="):
 			start_weather = Weather.parse(arg.trim_prefix("--weather="))
+			weather_forced = true
+		elif arg.begins_with("--showers="):
+			showers_flag = arg.trim_prefix("--showers=")
+		elif arg == "--showers-log":
+			showers_log = true
 		elif arg.begins_with("--clock="):
 			live_clock = arg.trim_prefix("--clock=")
 		elif arg.begins_with("--night-share="):
@@ -1409,6 +1429,7 @@ func parse_with(args: PackedStringArray) -> void:
 	_meet_auto = not test_run
 	_ev_auto = not test_run
 	_crawl_auto = not test_run
+	showers_auto = not test_run
 	# Loop G1b: test runs (and --last-session=) never write Auto's image state, even with the
 	# governor on and without --nosave.
 	_image_write = not test_run and _flag_last_session == ""
@@ -1572,6 +1593,7 @@ func _egg_moment() -> void:
 				live_date = EggBook.fat_thursday(2027)
 		if bool(t.get("dry", false)):
 			start_weather = 0
+			weather_forced = true
 		if t.has("station"):
 			station_flag = str(t["station"])
 			radio_picked = true

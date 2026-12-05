@@ -11,7 +11,8 @@ extends SceneTree
 ## landmark sites found from the index's `site_parts` against the whole map's (centrum.json).
 ## Run with a real renderer (not --headless, which drops MultiMesh and texture data):
 ##   godot --path game --resolution 320x180 --script res://tools/bake_city.gd [-- --barriers=typed|panels]
-## (W2 of the walls look: the barriers in that look; by default the palette's barrier_look, classic.
+## (W2 of the walls look: the barriers in that look; by default the palette's barrier_look, panels
+## since the switch-on of 2026-12-05 (`--barriers=classic` bakes the drawing before it).
 ## W4: under panels each sector's light fences are its `Panels` MultiMesh, saved as one of its
 ## pieces; the line prints each sector's panel pieces and the end their total.)
 ## Loop 3d-1: everything it writes is derived and not committed (tools/setup_map.sh makes it on a

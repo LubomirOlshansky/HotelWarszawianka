@@ -58,7 +58,9 @@ Contents: [1 The answer in short](#1-the-answer-in-short) ·
 5. **Nothing a tester sees changes by default.** The look is picked by one key in the palette,
    `barrier_look`, which stays `classic` until F has looked at a build on the phone. Both city
    paths read it when the city is built, so a build is baked in one look. F's look is a device
-   run or a build cut with the new look, with F's yes (section 9).
+   run or a build cut with the new look, with F's yes (section 9). **Switched on 2026-12-05 (F):**
+   the key is `panels`; `classic` stays the fallback (`--barriers=classic`) until the new look has
+   shipped in two builds (section 10).
 6. **The type rules need one more pass.** The photos of 2026-11-15 show that an unknown wall in
    the centre is nearly always a knee-high planter edge, not a 1.6 m wall, and that some unknown
    fences along kerbs are rows of bollards. Phase W3 mends this as a guarded map pass.
@@ -304,8 +306,8 @@ in `/mnt/project-files/walls-research/w10a/`:
 needed. Two additions:
 
 - **`"barrier_look"`**: `"classic"`, `"typed"` or `"panels"`. `classic` is today's drawing, by the
-  `types` rows, bit for bit. `typed` is W2. `panels` is W4 onward. The key stays `classic` on main
-  until F says so after a phone look. `--barriers=classic|typed|panels` overrides it for a run of
+  `types` rows, bit for bit. `typed` is W2. `panels` is W4 onward. The key stayed `classic` on main
+  until F said so; since the switch-on of 2026-12-05 it is `panels`. `--barriers=classic|typed|panels` overrides it for a run of
   the runtime city and for `bake_city.gd`. A prebuilt city is baked in one look; the prebuilt
   index is stamped with it and the game prints one line when a flag asks for another.
 - **`"looks"`**: one row per `ty` (section 6.2), read through `solidity.gd` (`look_row(ty)`).
@@ -729,7 +731,8 @@ phone; whether bars shimmer while driving; whether `panel.gdshader` links on Adr
 
 ## 9. Fallbacks and recovery
 
-**The switch.** `barrier_look` in the palette, `classic` on main. A phase is merged with the key
+**The switch.** `barrier_look` in the palette, `classic` on main until 2026-12-05, `panels` since
+(F: "switch it on"; section 10). A phase is merged with the key
 unchanged. The classic path is proved bit-equal to main in every phase (the sector hashes of
 step 2's proof). A build for testers is always baked `classic` until F has looked at a `typed`
 or `panels` build on the phone (a device run, or a build F allows) and says go. Changing the key
@@ -759,6 +762,40 @@ look, except that a repaired panel stands up again (section 7).
 W0 (the type sheet) and W1 (types in the bake) were done inside step 5 of the objects plan. One
 pull request per phase from here, in this order, through the audit. Every phase leaves
 `barrier_look` at `classic`.
+
+**Switched on (2026-12-05, F).** F: "switch it on"; the palette's `barrier_look` is `panels`, what
+players get on both city paths. `classic` stays a working look (`--barriers=classic`, for a run or
+`bake_city.gd`) with its drawing and the `types` rows until the new look has shipped in two builds
+(W10's deletion). Measured on a fresh cloud bake of main 9cd6349c (lavapipe under Xvfb):
+
+- The checks moved to the new default: `check_barrier_look` 1 holds the key to `DEFAULT_LOOK`
+  panels; `check_solids` runs TOTAL_TYPED (re-measured with its own `--record`: 46096, typed the
+  same; 45179 after merging main 14a4b494; TOTAL under classic as main records it); `tools/sector_weight.json` re-recorded on the
+  panels bake (+128 nodes and pieces against main's classic bake: `Panels` and `Slogans`).
+  `check_soft_things` passes on the panels bake with no flag (the earlier phases' breakage on a
+  panels bake does not reproduce since TD-26). No verify step needs classic.
+- Found by the switch and fixed: the streamer's worker hung building a sector under panels
+  (`check_worker_build`, `check_height_threads`): `build_barriers` asks `GpuQuirks.panels()`, whose
+  first answer reads the adapter's name from the RenderingServer and waits for the main thread;
+  `map_builder.gd` `setup_streamed` now reads it on the main thread. The game itself read it first
+  in `main.gd`, so players never met it; the checks did.
+- Classic proof: the branch's `--barriers=classic` bake has main's per-sector vertex, MultiMesh and
+  collider hashes in all 112 sectors.
+- Probe (five views, 2868 x 1320, prebuilt): main pass classic → panels: spawn 68 → 71, river 41 →
+  43, zoomed out 69 → 74, helicopter 116 → 121, night 80 → 82; shadow pass 41 → 41, 25 → 25, 39 →
+  39, 72 → 71, 0 → 0. The walls look's own nodes in view (panel.gdshader, wall_mark.gdshader): 2,
+  2, 4 + 1, 5 + 1, 2 (W4's limits +3, +3, +6, +9); the rest is traffic. Runtime path the same
+  (2, 2, 5 + 1, 5 + 1, 2). Main-pass triangles at the spawn 0.89 → 0.91 M.
+- Prebuilt sectors 199.2 → 200.4 MB, 115,086 panel pieces. Load-frame stand-in (each prebuilt
+  sector loaded, instantiated, added and drawn once; three runs each): the main thread's p99 37.6 →
+  38.6 ms (median of the runs, +2.7 %), the loading's p99 391 → 450 ms (noisy, the worker's part).
+- Sloppy route set A: 189 → 192 contacts, dead stops 12 → 10 (panels' are a subset of classic's
+  spots), unsticks 5 → 4, tows 2 → 2; one new graze, a `wall_stone` line on Wybrzeże Szczecińskie
+  (415, -1523) whose typed row is thicker. Wander: 1,764 soft lines, no trap, no fall.
+- Shots: the review places by day and night, classic beside panels
+  (`/mnt/project-files/walls-research/walls-on/`); nothing clearly broken. A fence by the car now
+  shows inside the see-through hole round it (panel.gdshader is not holed; the classic fences were
+  part of the holed city mesh).
 
 **Gates for every phase**: `tools/verify.sh` green; both city paths; with `classic` the per-sector
 vertex and collider hashes equal main's (the dump scripts of step 2's proof in

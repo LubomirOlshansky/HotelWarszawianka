@@ -1,0 +1,2 @@
+part: 2
+| 15zzwallson1 | The walls look is now the default (`barrier_look` panels since 2026-12-05): rows 7c, 7e, 7f, 7g, 7h and 7i stay open and now need no special bake, any new build has them; drive Marszałkowska, Plac Grzybowski and the stadium by day and at night, then Settings → BENCH | the questions of 7c to 7i on the build players get; nothing clearly broken (a fence in the air, a gap with no posts, flicker on a wall face); BENCH against the last classic build (the frame, missed refreshes) | walls switch-on, 2026-12-05 |

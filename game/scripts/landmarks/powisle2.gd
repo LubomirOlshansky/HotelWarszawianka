@@ -1060,3 +1060,104 @@ func _orlowicza_returns(lower: PackedVector2Array, upper: PackedVector2Array, be
 			ORLOWICZA_FRAME, ORLOWICZA_STAIR_GLASS, 3.2)
 	kit_panes(kit_rhythm(0.55, width - 0.55, [1.1, 1.0, -1.15, 0.78]), [_g + 26.68],
 			1.38, 1.88, ORLOWICZA_GLASS)
+
+
+# --- Helvetia at Kopernika 36/40 (docs/landmarks/specs/helvetia.md) --------------------------
+
+const HELVETIA_WALL := Color("#ded9cc")
+const HELVETIA_ROOF := Color("#666d75")
+const HELVETIA_ACCENT := Color("#665b50")
+const HELVETIA_FRAME := Color("#535754")
+const HELVETIA_GLASS := Color("#68737b")
+
+
+func _find_helvetia() -> void:
+	_add_site("helvetia", [_outline_at(Vector2(-237.0, -468.0))])
+
+
+## The setback follows the angled street front. A narrow rear fork leaves the light well clear.
+func _build_helvetia(site: Dictionary) -> void:
+	var raw: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(raw)
+	_mode = M_STONE
+	var lower := PackedVector2Array([
+		Vector2(-288.1, -458.6), Vector2(-261.0, -469.2), Vector2(-264.2, -477.7),
+		Vector2(-247.9, -485.1), Vector2(-239.0, -478.2), Vector2(-233.0, -483.2),
+		Vector2(-224.4, -476.2), Vector2(-235.4, -466.0), Vector2(-219.5, -453.9),
+		Vector2(-214.6, -442.1), Vector2(-222.6, -434.9), Vector2(-245.3, -450.7),
+		Vector2(-257.0, -451.9), Vector2(-280.3, -441.4),
+	])
+	var rear := PackedVector2Array([
+		Vector2(-219.1, -498.1), Vector2(-202.4, -449.6), Vector2(-209.0, -447.0),
+		Vector2(-214.4, -441.5), Vector2(-221.6, -454.1), Vector2(-214.4, -458.5),
+		Vector2(-227.6, -493.4),
+	])
+	_prism(lower, _g - 0.85, _g + 3.7, HELVETIA_ACCENT, Color.TRANSPARENT)
+	_prism(lower, _g + 3.7, _g + 17.0, HELVETIA_WALL, HELVETIA_ROOF.darkened(0.10))
+	_prism(rear, _g - 0.85, _g + 18.5, HELVETIA_WALL.darkened(0.06), HELVETIA_ROOF.darkened(0.13))
+	var attic := _grown(lower, -1.3)
+	_prism(attic, _g + 17.0, _g + 20.7, HELVETIA_WALL.darkened(0.08), Color.TRANSPARENT)
+	_frustum(attic, _g + 20.7, _ring_out(attic, -1.1), _g + 21.6,
+			HELVETIA_ROOF, HELVETIA_ROOF)
+	kit_front(Vector2(-257.0, -451.9), Vector2(-280.3, -441.4))
+	_lbox(-6.8, 15.0, 2.8, 2.1, _g + 21.6, _g + 24.5, HELVETIA_WALL, M_STONE, HELVETIA_ROOF)
+	_lbox(-21.2, 16.8, 1.65, 1.45, _g + 21.6, _g + 23.5, HELVETIA_WALL.darkened(0.12))
+	_lbox(-49.5, -4.6, 1.6, 2.3, _g + 18.5, _g + 20.0, HELVETIA_ROOF.lightened(0.15))
+	_helvetia_fronts(lower, rear)
+	_collide(lower)
+	_collide(rear)
+
+
+## The three plane changes of the bent front carry through its windows and shallow attic.
+func _helvetia_fronts(lower: PackedVector2Array, rear: PackedVector2Array) -> void:
+	var fronts := {
+		12: [1, 1, 1, 1.15, 1, 1, 1, 1, 1.1, 1, 1, 1],
+		11: [1, 1, 1.2, 1.2, 1], 10: [1, 1, 1, 1, 1.1, 1, 1, 1, 1, 1, 1],
+		13: [-1.3, 1, 1, 1], 9: [1, 1, 1.15, 1],
+	}
+	for edge: int in fronts:
+		var a := lower[edge]
+		var b := lower[(edge + 1) % lower.size()]
+		var width := kit_front_out(a, b, _out(lower, a, b))
+		kit_night("office_rows", 17.0)
+		var bays := kit_rhythm(0.52, width - 0.52, fronts[edge])
+		if edge == 11:
+			kit_casements(bays, [_g + 4.28], 2.05, 0.62, HELVETIA_FRAME,
+					HELVETIA_GLASS.darkened(0.10), Bars.MULLION, false)
+			var door: float = bays[2]
+			kit_gateway(door, _g + 0.08, 2.82, 0.92, HELVETIA_ACCENT, false)
+			kit_lobby(door - 0.78, door + 0.78, 2.82, Color("#bca083"), true)
+		else:
+			kit_casements(bays, [_g + 4.64], 1.67, 0.46, HELVETIA_FRAME,
+					HELVETIA_GLASS, Bars.MULLION, false)
+		kit_casements(bays, [_g + 8.57, _g + 12.44], 1.68, 0.46, HELVETIA_FRAME,
+				HELVETIA_GLASS, Bars.MULLION, true)
+		if edge in [10, 11, 12]:
+			for i in range(0, bays.size(), 3):
+				var u: float = bays[i]
+				kit_shopfront(u, _g + 0.18, _g + 2.68, 0.76, HELVETIA_FRAME,
+						HELVETIA_GLASS, HELVETIA_ACCENT.lightened(0.16))
+		kit_shade(0.09, width - 0.09, _g + 16.95, 0.27, HELVETIA_WALL)
+		kit_ledge(0.11, width - 0.11, _g + 3.53, 0.20, HELVETIA_ACCENT)
+		kit_face(-1.30)
+		kit_casements(bays, [_g + 17.89], 1.54, 0.42, HELVETIA_FRAME, HELVETIA_GLASS,
+				Bars.NONE, false, Color.TRANSPARENT, [Vector2i(0, 0), Vector2i(bays.size() - 1, 0)]
+				if edge in [9, 13] else [])
+
+	var width := kit_front_out(rear[0], rear[1], _out(rear, rear[0], rear[1]))
+	kit_night("office_rows", 18.5)
+	var bays := kit_rhythm(0.53, width - 0.53, [1.2, 1, 1, 0.8, -0.7, 0.8, 1, 1, 1.2])
+	kit_casements(bays, [_g + 2.23, _g + 5.93, _g + 9.63, _g + 13.33], 1.75, 0.54,
+			HELVETIA_FRAME, HELVETIA_GLASS, Bars.MULLION, true)
+	kit_shade(0.11, width - 0.11, _g + 18.45, 0.25, HELVETIA_WALL)
+	for edge: int in [1, 2, 3, 5, 6, 7, 8]:
+		var a := lower[edge]
+		var b := lower[edge + 1]
+		width = kit_front_out(a, b, _out(lower, a, b))
+		kit_night("office_rows", 17.0)
+		kit_panes(_spread(0.52, width - 0.52, maxi(1, roundi(width / 3.55))),
+				[_g + 4.87, _g + 8.67, _g + 12.37], 0.94, 1.61, HELVETIA_GLASS)
+	width = kit_front_out(rear[5], rear[6], _out(rear, rear[5], rear[6]))
+	kit_night("office_rows", 18.5)
+	kit_panes(_spread(0.48, width - 0.48, 9), [_g + 4.87, _g + 8.67, _g + 12.37],
+			0.91, 1.61, HELVETIA_GLASS)

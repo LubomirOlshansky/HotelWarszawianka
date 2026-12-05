@@ -378,6 +378,11 @@ func setup_streamed(index: Dictionary, building_mat: ShaderMaterial, flat_mat: S
 	_global_shore = _find_shore_lines()
 	_index_raised()
 	_make_shared()
+	# The walls look's switch-on (2026-12-05): every sector build asks GpuQuirks.panels() (city_barriers.gd
+	# build_barriers, under the default look panels), and its first answer reads the adapter's name from
+	# the RenderingServer, a call that waits for the main thread. Read here, on the main thread, before the
+	# streamer's worker builds a sector (check_worker_build: the worker's build of s_-3_0 hung without it).
+	GpuQuirks.lite()
 	_build_edge_walls()
 	var edge: Node3D = MapEdge.build(self)
 	if edge != null:
@@ -1247,6 +1252,13 @@ func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMateria
 			_roof_z0 = o.end.y - ceilf((o.end.y - bounds.position.y) / ROOF_CELL - 1e-4) * ROOF_CELL
 		if o.position.x <= bounds.position.x + 0.05 and o.end.x < bounds.end.x:
 			_roof_x0 = o.end.x - ceilf((o.end.x - bounds.position.x) / ROOF_CELL - 1e-4) * ROOF_CELL
+	# North-east corner (2026-12-03): once the corner is grafted and `outside` is empty, the map keeps
+	# the anchor the outline gave it (centrum.json "roof_anchor", written by tools/graft_corner.py), so
+	# every roof cell of the old map stays where it was.
+	var anchor: Array = data.get("roof_anchor", [])
+	if anchor.size() == 2:
+		_roof_x0 = float(anchor[0])
+		_roof_z0 = float(anchor[1])
 	_roof_nx = ceili((bounds.end.x - _roof_x0) / ROOF_CELL)
 	_roof_nz = ceili((bounds.end.y - _roof_z0) / ROOF_CELL)
 	_roof.resize(_roof_nx * _roof_nz)
@@ -2901,6 +2913,13 @@ const GRID_HOLD := [
 	[Vector2(-1176.1, 10.4), 13.6], [Vector2(-1166.1, 10.4), 13.6], [Vector2(-1156.1, 10.4), 13.65],
 	[Vector2(-1186.1, 20.4), 13.8], [Vector2(-1176.1, 20.4), 14.0], [Vector2(-1166.1, 20.4), 14.0],
 	[Vector2(-1156.1, 20.4), 13.9], [Vector2(-1146.1, 20.4), 13.8], [Vector2(-1146.1, 30.4), 14.5],
+	# Wybrzeże Gdańskie where main's map used to end (z -2045.6; the north-east area, PR #1319,
+	# F 2026-12-05 "fix the step first"): the 10 m grid's river-bank nodes 5 m east of the
+	# carriageway's edge (-17.7 and -16.7 m) pulled the drawn ground under the road's east half
+	# up to 0.87 m below its profile (wybrzeze_gdanskie_m646_m2038 at -14.74, check_walk HOLE
+	# -33 -102). Held at the road's level; the bank starts at the next nodes east, as it does
+	# north and south of here.
+	[Vector2(-636.1, -2039.6), -14.75], [Vector2(-636.1, -2049.6), -14.75],
 ]
 
 

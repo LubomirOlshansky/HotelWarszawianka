@@ -95,7 +95,9 @@ const CONTROLS_SAY := [
 ]
 ## Loop MW-3: Świt (Dawn) last, the mode's index (time_of_day.gd DAWN after LIVE).
 const TIME := [["Dzień", "Day"], ["Zmierzch", "Dusk"], ["Noc", "Night"], ["Na żywo", "Live"], ["Świt", "Dawn"]]
-const WEATHER := [["Pogodnie", "Clear"], ["Deszcz", "Rain"]]
+## F 2026-12-05: Zmienna · Showers (random short showers, the default), Sucho · Dry, Deszcz · Rain
+## (weather.gd modes); short words so three fit the GRA column on a 375 pt phone (check_hud).
+const WEATHER := [["Zmienna", "Showers"], ["Sucho", "Dry"], ["Deszcz", "Rain"]]
 const TRAFFIC := [["Pustawo", "Almost empty"], ["Mało", "Low"], ["Normalnie", "Normal"], ["Tłoczno", "Busy"]]
 ## Loop G1: index 0 is Auto (settings.gd AUTO), then the levels (tiers.gd LOW..ULTRA) one up.
 ## F 2026-11-10: Experimental after Ultra (tiers.gd: Ultra plus the trailer's extras, to test on the
@@ -129,6 +131,10 @@ const CHATTER := [["Mało", "Quiet"], ["Średnio", "Some"], ["Dużo", "Lots"]]
 ## Settings rows (F 2026-11-14): the car's collision answer (settings.gd `collide`, collide_rules.gd
 ## PRESETS: v1, soft, mid, firm), short words like the handling's.
 const COLLIDE := [["Klasyka", "Classic"], ["Miękko", "Soft"], ["Średnio", "Medium"], ["Twardo", "Firm"]]
+## The mission arrow (F 2026-12-03, settings.gd `arrow`, access.gd ARROW_*): the road route, straight
+## at the target, none (the third option is ON_OFF's "Wył." / "Off", added where the row is built, so
+## the Polish words stay inside the architecture check's band).
+const ARROW := [["Trasa", "Route"], ["Prosto", "Straight"]]
 const LEVELS := [["master", "Głośność", "Volume"], ["music", "Radio", "Radio"], ["effects", "Efekty", "Effects"]]
 
 ## Loop 2e: pixels per point and the safe area in pixels (from the HUD, screen_points.gd).
@@ -378,6 +384,10 @@ func _build() -> void:
 	var auto_pour: Array = KebabStand.say("setting_auto_pour")
 	_heading(access[2], str(auto_pour[0]), str(auto_pour[1]))
 	_segments(access[2], "auto_pour", ON_OFF)
+	_heading(access[2], "Kierunek", "Mission arrow")
+	_segments(access[2], "arrow", ARROW + [ON_OFF[0]])
+	for b: Button in _groups["arrow"]:
+		b.custom_minimum_size.x = touch * 1.25  # three in the narrow third column
 
 	# OGÓLNE · General (step 3): the language, the stats, the credits and the tips (were on DŹWIĘK).
 	var general := _page(body, 2)

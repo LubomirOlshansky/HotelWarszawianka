@@ -164,7 +164,8 @@
 # nearest stand and the route's owner rule (the committed centrum.json, headless, ~20 s).
 # TD-13 step 4: `targetroute` runs game/tools/check_target_route.gd: the road route to any target
 # (target_route.gd) on the real lane graph: one search per goal, a moving goal, another owner's
-# route winning, none in the air or far from roads (headless, ~5 s).
+# route winning, none in the air or far from roads (headless, ~5 s). The road arrow (2026-12-03):
+# `roadarrow` runs game/tools/check_road_arrow.gd (the guide point on six simulated drives, ~5 s).
 # Loop couriers: `couriers` runs game/tools/check_couriers.gd: the Pędzik couriers waiting at the kebab
 # stands at night (1 or 2, none by day, the race's take), the kerb riders on the real lane graph (the
 # count in the band, on the kerb line, through the junctions), the swerve / hop on synthetic inputs and
@@ -415,6 +416,10 @@
 # fixes by itself: inside a wall, in a carriageway, under a deck, doubles, stubs, stair slabs, paths
 # walled off; 2026-11-08: no scanned tree in the water or on the asphalt, no fence or hedge in the
 # water; the CHECK rules are only counted).
+# Corner rules (north-east corner, 2026-12-03): `cornerrules` runs tools/corner_rules_test.py (the scratch bake's
+# crossing, kerb, street-parking and surface rules on a fixture, and with the switch off no new key or field).
+# Courtyards: `yardfinder` runs tools/yard_finder.py --selftest (closed, U-shaped and gated yards found; light wells
+# and street space left out).
 # Graft proof (north-east corner, 2026-12-03): `graftproof` runs tools/graft_proof.py --selftest (the tool that
 # proves a graft left every old map element at its index and every old raster pixel outside the re-bake windows
 # unchanged must still catch planted faults: an edge swap, a moved old coordinate, an unlisted append, an append
@@ -484,7 +489,7 @@
 # street record names is in the library or on its wanted list), `overrides` runs
 # game/tools/check_object_overrides.gd (every id in game/data/road_objects.json names a barrier).
 # W2 of the walls look (2026-11-15): `barrierlook` runs game/tools/check_barrier_look.gd (the palette's
-# barrier_look is classic; every barrier type on the map has a `looks` row; the typed drawing's
+# barrier_look is the default the checks were measured in, panels since the switch-on of 2026-12-05; every barrier type on the map has a `looks` row; the typed drawing's
 # triangles and colliders per draw kind on a flat synthetic map; the alt colours stable). W4
 # (2026-11-16): and the panels look (no triangles, the typed colliders and soft lines, the pieces
 # and their panel indices; the whole map's pieces); `panelrule` runs game/tools/check_panel_rule.gd
@@ -1527,6 +1532,15 @@ for s in $want; do
 				0) row PASS "footroad" $secs "$(grep '^check_foot_on_road: ' $logs/footroad.log | tail -1)" ;;
 				*) row FAIL "footroad" $secs "$(grep '^check_foot_on_road: ' $logs/footroad.log | tail -1) ($logs/footroad.log)" ;;
 			esac ;;
+		cornerrules)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/corner_rules_test.py > $logs/cornerrules.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "cornerrules" $secs "$(grep '^corner_rules: ' $logs/cornerrules.log | tail -1)" ;;
+				*) row FAIL "cornerrules" $secs "$(tail -2 $logs/cornerrules.log | tr '\n' ' ') ($logs/cornerrules.log)" ;;
+			esac ;;
 		graftproof)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/graft_proof.py --selftest > $logs/graftproof.log 2>&1
@@ -1535,6 +1549,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "graftproof" $secs "$(grep '^graft_proof selftest: ' $logs/graftproof.log | tail -1)" ;;
 				*) row FAIL "graftproof" $secs "$(grep -E 'MISSED|FAILS|selftest' $logs/graftproof.log | tr '\n' ' ') ($logs/graftproof.log)" ;;
+			esac ;;
+		yardfinder)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/yard_finder.py --selftest > $logs/yardfinder.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "yardfinder" $secs "$(grep '^yard_finder selftest: ' $logs/yardfinder.log | tail -1)" ;;
+				*) row FAIL "yardfinder" $secs "$(tail -2 $logs/yardfinder.log | tr '\n' ' ') ($logs/yardfinder.log)" ;;
 			esac ;;
 		postpasses)
 			t0=$EPOCHREALTIME
@@ -1916,6 +1939,8 @@ for s in $want; do
 		tramfleet) check tramfleet '^check_tram_fleet:' --script res://tools/check_tram_fleet.gd ;;
 		# The railway (docs/design/railway.md T1): the trains on the rail tracks.
 		trains) check trains '^check_trains:' --script res://tools/check_trains.gd ;;
+		# Random rain showers (weather.gd, F 2026-12-05): the envelope, the gaps, the hold, the modes, the flags.
+		showers) check showers '^check_showers:' --script res://tools/check_showers.gd ;;
 		# PT-55: the collision bodies go to the cars nearest the player, and stay with them.
 		trafficbodies) check trafficbodies '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
 		# Sound engine plan step 5: traffic you can hear (traffic_sounds.gd): who is heard, fades, jumps, Doppler, cost.
@@ -1973,6 +1998,10 @@ for s in $want; do
 		maptrack) check maptrack '^check_map_track:' --script res://tools/check_map_track.gd ;;
 		markers) check markers '^check_map_markers:' --script res://tools/check_map_markers.gd ;;
 		targetroute) check targetroute '^check_target_route:' --script res://tools/check_target_route.gd ;;
+		# The road arrow (F 2026-12-03): target_route.gd's guide point on six drives of the real lane graph
+		# (Rondo ONZ to Kemal, the Palm to Kemal and to Klub DESKA; follower, shortcut and stubborn drivers):
+		# arrival, arrow flips, re-plans, the guide near the lanes and off the buildings, the turn hints (headless, ~5 s).
+		roadarrow) check roadarrow '^check_road_arrow:' --script res://tools/check_road_arrow.gd ;;
 		# 2026-11-23: the Autopilot hunts' road route (playtest_route.gd): where on the road, three drives by
 		# road from the PT-60 spot, the rc entry points on a stand-in Main (headless, ~10 s).
 		playtestroute) check playtestroute '^check_playtest_route:' --script res://tools/check_playtest_route.gd ;;
@@ -2110,10 +2139,12 @@ for s in $want; do
 		# for a thread under the title waits 8 ms (boot.gd `wait_frame`), so the scripts' load takes
 		# about 850 frames in the cloud, the map's two big files about 35 and the start's sectors up
 		# to 8 s more; without that wait the run spent all its frames before the files were in.
-		# ENGINE_TOKENS: the engine's exit line for the index's threaded load (see `problems`); 21 is
-		# its count for the index's 11 files (W4 of the walls look added the panels' material and its
-		# shader: 19 before), a count to change only with them.
-		boot-run) skip_prebuilt "run: boot" || ENGINE_TOKENS=21 game boot 8000 "^boot: the boot scene's title stayed up" --boot --prebuilt --title-choice=continue ;;
+		# ENGINE_TOKENS: the engine's exit line for the index's threaded load (see `problems`); 23 is
+		# its count for the index's 12 files (W4 of the walls look added the panels' material and its
+		# shader: 19 before, 21 after; the switch to panels, 2026-12-05, the wall marks' material and
+		# its shader, which only a panels bake puts in the index: a classic bake still leaves 21), a
+		# count to change only with them.
+		boot-run) skip_prebuilt "run: boot" || ENGINE_TOKENS=23 game boot 8000 "^boot: the boot scene's title stayed up" --boot --prebuilt --title-choice=continue ;;
 		# TD-20: the real game on the prebuilt city, through the real input: the garage card with the
 		# full map over it stays paused when the map closes; each card alone pauses and lets go.
 		pause-run) skip_prebuilt pause-run || check pause-run '^check_pause:' --fixed-fps 60 --script res://tools/check_pause.gd -- --nosave --notitle --prebuilt --garage ;;

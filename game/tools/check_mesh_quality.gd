@@ -32,6 +32,24 @@ const Fakes := preload("res://tools/fakes.gd")
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
+	"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
+	"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
+	"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
+	"lilpopow_warecka": 2075, "rezydencja_warecka": 1800, "arkada": 1480,  # Row 209 spec budgets
+	"biurowiec_sklepienie": 1450, "prokuratura_praga": 1250, "kamienica_rozyckiego": 1250,
+	"helvetia": 2650, "zus_senatorska": 2650,  # Row 210, Phase 1 spec budgets.
+	"ibis_stare_miasto": 2650,  # Row 211, pre-build facade budget.
+	"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
+	"pomnik_reagana": 240,
+	"pomnik_dmowskiego": 280,
+	"pomnik_roweckiego": 190,
+	"pomnik_paderewskiego": 290,
+	"pomnik_korfantego": 420,
+	"pomnik_daszynskiego": 280,
+	"pomnik_kosciuszki": 740,
+	"pomnik_solidarnosci": 320,
+	"memorial_wolnego_slowa": 170,
+	"plac_zamkowy_north": 5000,
 	"zaglebie_row": 850,
 	"nowolipie17b": 2250,
 	"kamienica_muranow": 2600,
@@ -525,6 +543,8 @@ const BUDGET := {
 	"sw_krzyz": 1250,  # 2026-11-06 photo pass: the real flat front, balustrade and statue
 	"sejm": 1400,
 	"staszic": 360,
+	"palac_pod_blacha": 3650,
+	"biblioteka_krolewska": 1150,
 	"zamek": 24500,  # 2026-11-26 pass 3: the whole castle as one model, LoD2 gone (the named exception to L3; spec section 7)
 	"zamkowy": 2900,  # 2026-11-26: + the oak's granite block bench in two tiers and railing (measured 2778)
 	"prymasowski": 7000,
@@ -589,6 +609,25 @@ const BUDGET := {
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
 	"kit_sampler": 5600,  # the facade kit's test building, not a city site: 4585 measured with the 14 lean parts II of 2026-11-28 (was 4400 for the first lean block, 2985 before it)
+	"mik": 1550,
+	"kamienica_osnosa": 2150,
+	"strzelnica_legia": 205,
+	"wiselka": 850,
+	"bursa_salezjanska": 2420,
+	"graniczna_a": 2800,
+	"graniczna_b": 2750,
+	"dom_studencki_4": 1550,
+	"bursa_6": 1700,
+	"sp_210": 1750,
+	"mercure_grand": 3800, "mercure_centrum": 2450,
+	"pge_hq": 1850, "centrum_gieldowe": 2750,
+	# Row 203
+	"atrium_centrum": 2100, "atrium_plaza": 2050, "deloitte_house": 1800,
+	# Row 204
+	"ministerstwo_rozwoju": 3650, "urzad_miasta": 1900, "uokik": 2475,
+	# Row 205
+	"opera_kameralna": 1360, "central_point": 2500, "igrek": 2490,
+	"kam_brenkina": 1480, "kam_trachtenberga": 825,
 }
 ## Known defects per site: {"zfight": n, "degenerate": n, "badnormal": n, "float": n}.
 ## Towarowa 22's drone taxi hovers 7 m over its pad by design (the "Warsaw of the future").
