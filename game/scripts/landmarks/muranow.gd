@@ -6417,3 +6417,456 @@ func _gdansk_station_facades(bar: PackedVector2Array, base: PackedVector2Array,
 		kit_night("public_dark", 8.6)
 		kit_casements(kit_rhythm(0.38, width - 0.38, rhythm), [_g + float(face[3])],
 				face[4], face[5], GDANSK_STATION_FRAME, GDANSK_STATION_GLASS.darkened(0.14), Bars.NONE, false)
+
+
+# --- Trybuna Kamienna (docs/landmarks/specs/polonia_trybuna.md) -------------------------------
+
+const POLONIA_STONE := Color("#c5bcac")
+const POLONIA_TREAD := Color("#d0c7b6")
+const POLONIA_ROOF := Color("#4b5666")
+const POLONIA_EAVE := Color("#51393d")
+const POLONIA_STEEL := Color("#8c9395")
+const POLONIA_FRAME := Color("#41474c")
+const POLONIA_SEATING_RHYTHM := [-0.82, 1.60, -0.13, 1.08, -0.13, 1.14, -0.13, 1.12,
+		-0.54, 1.22, -0.13, 1.21, -0.13, 1.56, -0.82]
+
+
+func _find_polonia_trybuna() -> void:
+	var outline := _landmark('Trybuna "Kamienna"')
+	if outline.size() < 3:
+		return
+	# Use the map outline for replacement. The larger build bounds also reach the open ends
+	# and the four corner masts, without replacing anything else across the pitch.
+	_add_site("polonia_trybuna", [outline])
+	var site := sites[-1]
+	site["quiet"] = true
+	kit_front(outline[0], outline[2])
+	site["box"] = _box_of([outline, _lrect(Rect2(-30.0, -1.0, 176.0, 116.0))])
+
+
+func _build_polonia_trybuna(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	var length := kit_front(outline[0], outline[2])
+	var pitch := _w(length * 0.5, 50.0)
+	_g = map.terrain_height(pitch.x, pitch.y)
+	_mode = M_STONE
+	kit_night("public_dark")
+
+	# Lay the rake from front to back. Each new riser bears on the previous tread.
+	# The pitch and its running apron are the city ground.
+	const TOE := 20.7
+	const TREAD_DEPTH := 2.03
+	var foot := _g - 0.65
+	var top := foot
+	var front := TOE
+	var aisles := _polonia_stair_spans(length)
+	for step in 8:
+		var back := 3.3 if step == 7 else front - TREAD_DEPTH
+		var height := _g + 0.7 + step * 0.56
+		var ring := _lrect(Rect2(0.2, 3.3, length - 0.4, front - 3.3))
+		# The training-field rear is one wall for the entire rake.
+		for i in range(1, ring.size()):
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			_wall(a, b, top, height, _out(ring, a, b), POLONIA_STONE)
+		_cap(_lrect(Rect2(0.2, back, length - 0.4, front - back)), height, POLONIA_TREAD)
+		if step < 5:
+			for span in aisles:
+				_cap(_lrect(Rect2(span.x, back + 0.03, span.y - span.x, front - back - 0.06)),
+						height + 0.035, Color("#857d70"))
+		top = height
+		front = back
+	_wall(_w(0.2, 3.3), _w(length - 0.2, 3.3), foot, top, -_b, POLONIA_STONE)
+	_collide(_lrect(Rect2(0.2, 3.3, length - 0.4, TOE - 3.3)))
+	_polonia_pitch_barrier(length)
+	_polonia_canopy(length, top)
+	_polonia_end_bank(2.0, -1.0)
+	_polonia_end_bank(length + 0.5, 1.0)
+	_polonia_masts(length)
+
+
+## Each negative bay in the 060° seating rhythm gives the left and right edges of an aisle.
+func _polonia_stair_spans(length: float) -> Array[Vector2]:
+	var stair_rhythm: Array[float] = []
+	var total := 0.0
+	for weight: float in POLONIA_SEATING_RHYTHM:
+		stair_rhythm.append(-weight)
+		total += absf(weight)
+	var centres := kit_rhythm(0.2, length - 0.2, stair_rhythm)
+	var spans: Array[Vector2] = []
+	for i in centres.size():
+		var half_width := stair_rhythm[i * 2] * (length - 0.4) / total * 0.5
+		spans.append(Vector2(centres[i] - half_width, centres[i] + half_width))
+	return spans
+
+
+## The low retaining wall has two open rails along the edge of the apron.
+func _polonia_pitch_barrier(length: float) -> void:
+	var wall := Color("#a79e8f")
+	var top := _g + 0.50
+	kit_face(23.0)
+	kit_ledge(0.2, length - 0.2, top - 0.80, 0.8, wall, 0.27)
+	kit_face(23.27)
+	kit_shade(0.2, length - 0.2, top - 0.04, 0.11, wall)
+	kit_face(23.10)
+	kit_lesenes(0.35, length - 0.35, top - 0.02, top + 0.80, 15, POLONIA_FRAME, 0.12)
+	var a := _w(0.35, 23.13)
+	var b := _w(length - 0.35, 23.13)
+	var rail := top + 0.81
+	_beam(Vector3(a.x, rail, a.y), Vector3(b.x, rail, b.y), 0.085, POLONIA_FRAME, false)
+	_kquad(0.35, length - 0.35, top + 0.34, top + 0.42, 23.15, POLONIA_FRAME)
+
+
+## The narrow roof over the upper rows, with a shallow rise toward the pitch.
+func _polonia_canopy(length: float, seat_top: float) -> void:
+	var ring := _lrect(Rect2(-0.6, -0.1, length + 1.2, 10.6))
+	var roof := PackedVector3Array()
+	var underside := PackedVector3Array()
+	for i in ring.size():
+		var y := _g + (7.05 if i >= 2 else 6.65)
+		roof.append(Vector3(ring[i].x, y, ring[i].y))
+		underside.append(roof[i] - Vector3.UP * 0.30)
+	var normal := (roof[1] - roof[0]).cross(roof[3] - roof[0]).normalized()
+	_quad(roof[0], roof[1], roof[2], roof[3], -normal, POLONIA_ROOF)
+	_quad(underside[0], underside[1], underside[2], underside[3], normal, POLONIA_ROOF.darkened(0.4))
+	for i in ring.size():
+		var j := (i + 1) % ring.size()
+		var out := _out(ring, ring[i], ring[j])
+		var edge := POLONIA_EAVE if i == 2 else POLONIA_ROOF
+		_quad(underside[i], underside[j], roof[j], roof[i], Vector3(out.x, 0.0, out.y), edge)
+	for i in 9:
+		var u := lerpf(2.0, length - 2.0, i / 8.0)
+		_lbox(u, 4.0, 0.14, 0.18, seat_top, _g + 6.52, POLONIA_STEEL)
+
+
+## Low, open end terraces on the outside of the running apron.
+func _polonia_end_bank(u: float, end: float) -> void:
+	const SECTIONS := 8
+	const ROWS := 3
+	var arcs: Array[PackedVector2Array] = []
+	for tier in range(ROWS + 1):
+		var arc := PackedVector2Array()
+		for i in range(SECTIONS + 1):
+			var angle := lerpf(-0.70, 0.70, float(i) / SECTIONS)
+			arc.append(_w(u + end * (23.0 + tier * 1.55) * cos(angle),
+					62.0 + (42.0 + tier * 1.55) * sin(angle)))
+		arcs.append(arc)
+	var ground := _ground_under(arcs[0])
+	var foot := ground - 0.45
+	var lower := foot
+	var edge := Color("#958b7c")
+	for tier in ROWS:
+		var inner := arcs[tier]
+		var outer := arcs[tier + 1]
+		var y := ground + 0.22 + tier * 0.32
+		var bank := PackedVector2Array(inner)
+		var return_arc := outer.duplicate()
+		return_arc.reverse()
+		bank.append_array(return_arc)
+		_cap(bank, y, Color("#85866b") if tier == ROWS - 1 else Color("#ada493"))
+		for i in SECTIONS:
+			var a := inner[i]
+			var b := inner[i + 1]
+			_wall(a, b, lower, y, _out(bank, a, b), edge)
+			if tier == ROWS - 1:
+				_wall(outer[i + 1], outer[i], foot, y, _out(bank, outer[i + 1], outer[i]), edge)
+		_wall(outer[0], inner[0], foot, y, _out(bank, outer[0], inner[0]), edge)
+		_wall(inner[SECTIONS], outer[SECTIONS], foot, y,
+				_out(bank, inner[SECTIONS], outer[SECTIONS]), edge)
+		lower = y
+
+
+## The lamp face uses the landmark shader's glow code. All four masts share the site's surface.
+func _polonia_masts(length: float) -> void:
+	var pitch := _w(length * 0.5, 62.0)
+	for at: Vector2 in [Vector2(-8.0, 14.0), Vector2(length + 9.0, 15.0),
+			Vector2(-8.0, 108.0), Vector2(length + 9.0, 109.0)]:
+		var p := _wl(at)
+		var foot: float = map.terrain_height(p.x, p.y)
+		var base := _rect(at.x, at.y, 1.35, 1.35)
+		_prism(base, foot - 0.50, foot + 0.42, POLONIA_STONE, POLONIA_TREAD)
+		_collide(base)
+		var mast_top := foot + (29.0 if at.y < 62.0 else 30.0)
+		_frustum(_circle(p, 0.53, 8), foot + 0.40, _circle(p, 0.27, 8), mast_top,
+				POLONIA_STEEL)
+		var inward := (pitch - p).normalized()
+		var along := Vector2(-inward.y, inward.x)
+		var front := p + inward * 0.23
+		var back := p - inward * 0.23
+		var half := along * 1.15
+		var housing := PackedVector2Array([front - half, front + half, back + half, back - half])
+		_prism(housing, mast_top - 0.47, mast_top + 3.18, POLONIA_FRAME, POLONIA_STEEL)
+		# M_LAMP is the sign glow in the shared building shader.
+		_mode = M_LAMP
+		var lens := front + inward * 0.045
+		_wall(lens - along, lens + along, mast_top - 0.31, mast_top + 2.97, inward, Color("#c7d4da"))
+		_mode = M_STONE
+
+
+# --- Bonifraterska 13 and 15, four-storey housing on the Muranów side (N14) ---
+
+func _find_bonifraterska_west() -> void:
+	var thirteen := _tallest_at(Vector2(-1625.0, -2075.0))
+	if not thirteen.is_empty():
+		# The arithmetic mean of the bent OSM outline lands in the open court.
+		_add_site("bonifraterska_13", [thirteen, _square(_centre(thirteen), 0.6)])
+		sites[-1]["quiet"] = true
+	var fifteen := _tallest_at(Vector2(-1663.0, -2146.0))
+	var muranowska := _tallest_at(Vector2(-1706.0, -2145.0))
+	if not fifteen.is_empty() and not muranowska.is_empty():
+		_add_site("bonifraterska_15", [fifteen, muranowska])
+		sites[-1]["quiet"] = true
+
+
+func _build_bonifraterska_13(site: Dictionary) -> void:
+	var ring := kit_ccw(_simplify(site["zone"][0], 0.45))
+	_g = _ground_under(site["zone"][0])
+	var roads := [Vector4(-1642.5, -2117.6, -1609.5, -2063.5),
+			Vector4(-1609.5, -2063.5, -1636.6, -2046.8)]
+	_bonifraterska_west_body(ring, 11.2, 14.3, Color("#cdc5b5"), roads)
+	_bonifraterska_flues(Vector2(-1645.0, -2113.0), Vector2(-1616.6, -2065.5), 10, 14.3, roads)
+	_bonifraterska_flues(Vector2(-1620.8, -2064.0), Vector2(-1643.4, -2050.6), 5, 14.3, roads)
+	_face_bonifraterska_west(ring, false, Color("#cdc5b5"))
+	_collide(site["zone"][0])
+
+
+func _build_bonifraterska_15(site: Dictionary) -> void:
+	var ranges: Array = site["zone"]
+	var ring := kit_ccw(_simplify(_largest(Geometry2D.merge_polygons(ranges[0], ranges[1])), 0.48))
+	_g = minf(_ground_under(ranges[0]), _ground_under(ranges[1]))
+	var roads := [Vector4(-1666.6, -2156.2, -1650.0, -2129.4),
+			Vector4(-1732.8, -2147.1, -1666.6, -2156.2)]
+	_bonifraterska_west_body(ring, 11.3, 14.4, Color("#d2c9b7"), roads)
+	_bonifraterska_flues(Vector2(-1729.0, -2142.2), Vector2(-1681.9, -2148.5), 8, 14.4, roads)
+	_bonifraterska_flues(Vector2(-1671.3, -2149.3), Vector2(-1656.5, -2127.6), 5, 14.4, roads)
+	kit_front(Vector2(-1673.5, -2150.4), Vector2(-1664.5, -2151.6))
+	_lbox(0.0, 0.0, 2.4, 1.15, _g + 13.87, _g + 15.5, Color("#969797"))
+	_face_bonifraterska_west(ring, true, Color("#d2c9b7"))
+	_collide(ring)
+
+
+## The grey decks drain toward the courts from the higher street edges.
+func _bonifraterska_deck_at(at: Vector2, deck: float, roads: Array) -> float:
+	var distance := INF
+	for road: Vector4 in roads:
+		var a := Vector2(road.x, road.y)
+		var b := Vector2(road.z, road.w)
+		distance = minf(distance, at.distance_to(Geometry2D.get_closest_point_to_segment(at, a, b)))
+	return _g + deck - clampf(0.091 * distance, 0.0, 1.05)
+
+
+func _bonifraterska_west_body(ring: PackedVector2Array, shoulder: float, deck: float, wall: Color, roads: Array) -> void:
+	_mode = M_STONE
+	var upper := kit_ccw(_largest(Geometry2D.offset_polygon(ring, -0.28, Geometry2D.JOIN_MITER)))
+	var coping := Color("#b9b4a9")
+	_prism(ring, _g - 1.0, _g + shoulder, wall, wall.darkened(0.13))
+	var inner := _ring_out(upper, -0.34)
+	var top := PackedVector3Array()
+	for point: Vector2 in upper:
+		top.append(Vector3(point.x, _bonifraterska_deck_at(point, deck, roads), point.y))
+	var floor_y := _g + shoulder
+	for i in upper.size():
+		var j := (i + 1) % upper.size()
+		var out := _out(upper, upper[i], upper[j])
+		var normal := Vector3(out.x, 0.0, out.y)
+		var a := top[i]
+		var b := top[j]
+		_quad(Vector3(a.x, floor_y, a.z), Vector3(b.x, floor_y, b.z), b, a, normal, wall)
+		var rim := Vector3.UP * 0.30
+		var c := Vector3(inner[i].x, a.y, inner[i].y)
+		var d := Vector3(inner[j].x, b.y, inner[j].y)
+		_quad(a, b, b + rim, a + rim, normal, coping)
+		_quad(c, d, d + rim, c + rim, -normal, coping.darkened(0.18))
+		_quad(a + rim, b + rim, d + rim, c + rim, Vector3.UP, coping)
+	var indices := Geometry2D.triangulate_polygon(upper)
+	var uv := Vector2(-1.0, -1.0)
+	for i in range(0, indices.size(), 3):
+		var a := top[indices[i]]
+		var b := top[indices[i + 1]]
+		var c := top[indices[i + 2]]
+		var normal := (b - a).cross(c - a).normalized()
+		if normal.y < 0.0:
+			normal = -normal
+		_tri(a, b, c, normal, Color("#656b77"), uv, uv, uv, -1.0)
+
+
+func _bonifraterska_flues(a: Vector2, b: Vector2, count: int, deck: float, roads: Array) -> void:
+	var span := kit_front(a, b)
+	for i in count:
+		var u := span * float(i) / float(count - 1)
+		var main_stack := i % 3 == 1
+		var half_depth := 1.15 if main_stack else 0.49
+		var rise := 0.75 if main_stack else 0.48
+		var seat := _bonifraterska_deck_at(_w(u, 0.0), deck, roads)
+		_lbox(u, 0.0, 0.43, half_depth, seat - 0.28, seat + rise,
+				Color("#92918a"), M_STONE, Color("#aaa69b"))
+
+
+# --- Konwiktorska 4, the completed apartment wings beside Polonia (N14) ---
+
+const KONW4_WALL := Color("#e6e3d9")
+const KONW4_BASE := Color("#585650")
+const KONW4_DECK := Color("#777a79")
+const KONW4_ORIGIN := Vector2(-1427.8, -2331.1)
+const KONW4_AXIS := Vector2(0.866, -0.5)
+
+
+func _find_konwiktorska_4() -> void:
+	var outline := _tallest_at(Vector2(-1423.0, -2348.0))
+	if not outline.is_empty():
+		# The mean falls inside the notch of the U, off the built wings.
+		_add_site("konwiktorska_4", [outline, _square(_centre(outline), 0.6)])
+		sites[-1]["quiet"] = true
+
+
+func _build_konwiktorska_4(site: Dictionary) -> void:
+	var ring := kit_ccw(_simplify(site["zone"][0], 0.44))
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	_prism(ring, _g - 0.9, _g + 3.32, KONW4_BASE, Color.TRANSPARENT)
+	_prism(ring, _g + 3.32, _g + 16.3, KONW4_WALL, KONW4_DECK)
+	for tier: int in 2:
+		kit_front(KONW4_ORIGIN, KONW4_ORIGIN + KONW4_AXIS)
+		var height := 20.6 if tier == 0 else 24.1
+		var start := 16.3 if tier == 0 else 20.6
+		var plan := Rect2(13.0, -28.0, 40.0, 10.1) if tier == 0 else Rect2(25.0, -27.3, 26.0, 7.6)
+		var deck := _lrect(plan)
+		_prism(deck, _g + start, _g + height, KONW4_WALL, KONW4_DECK)
+		_parapet(deck, _g + height, 0.28, KONW4_WALL)
+		_face_konwiktorska_4_terrace(deck, start, height)
+	_face_konwiktorska_4(ring)
+	_collide(site["zone"][0])
+
+func _face_bonifraterska_west(ring: PackedVector2Array, fifteen: bool, wall: Color) -> void:
+	var base := Color("#858071") if fifteen else Color("#817c70")
+	var frame := Color("#f3eee4")
+	var glass := Color("#535c65")
+	var street := {
+		0: [0.8, 1, 1, 1, 1, 1, 1, 1, 1, 0.8],
+		1: [0.85, 1, 0.85],
+		6: [1, 1, 1, 1, -0.6, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+	} if fifteen else {
+		0: [0.8, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.8],
+		1: [0.8, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+		3: [1, 1, 1],
+		4: [0.8, 1, 0.8],
+		8: [1, 1],
+	}
+	var court := {2: 8, 4: 16} if fifteen else {6: 7, 7: 15}
+	var rows := [_g + 1.43, _g + 4.59, _g + 7.78]
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var span := kit_front_out(a, b, _out(ring, a, b))
+		if not street.has(i) and not court.has(i):
+			continue
+		kit_night("flats_warm", 14.4)
+		kit_flat(6.1)
+		_kquad(0.07, span - 0.07, _g - 0.28, _g + 0.91, 0.026, base)
+		kit_shade(0.09, span - 0.09, _g + (11.3 if fifteen else 11.2), 0.21, wall)
+		if street.has(i):
+			var columns := kit_rhythm(0.45, span - 0.45, street[i])
+			var skip: Array[Vector2i] = []
+			if fifteen and i == 6:
+				skip.append(Vector2i(2, 0))
+				kit_face(0.027)
+				kit_shopfront(columns[2], _g + 0.19, _g + 2.38, 1.24, base.darkened(0.26), glass, base)
+				kit_face(0.0)
+			kit_casements(columns, rows, 1.68, 0.66, frame, glass, Bars.TEE, true, Color.TRANSPARENT, skip)
+			kit_face(-0.28)
+			kit_casements(columns, [_g + 11.69], 1.32, 0.64, frame, glass, Bars.MULLION, false)
+			continue
+		var columns := _spread(0.85, span - 0.85, court[i])
+		var entrances := [float(columns.pop_at(2))]
+		if not fifteen and i == 7:
+			entrances.append(float(columns.pop_at(9)))
+		for u: float in entrances:
+			kit_stair_strip(u, _g + 2.76, _g + 10.57, 0.42, frame, glass, 2.65)
+			kit_face(-0.28)
+			kit_stair_strip(u, _g + 11.64, _g + 12.95, 0.42, frame, glass, 2.65)
+			kit_face(0.0)
+			kit_lobby(u - 0.58, u + 0.58, 2.55, Color("#9f845d"))
+		kit_panes(columns, rows, 1.35, 1.62, glass)
+		kit_face(-0.28)
+		kit_panes(columns, [_g + 11.70], 1.24, 1.28, glass)
+
+
+func _face_konwiktorska_4(ring: PackedVector2Array) -> void:
+	var frame := Color("#35383a")
+	var glass := Color("#4e565e")
+	var rail := Color("#424448")
+	var fronts := {
+		0: [1, 1, 1, 0.9, 1],
+		4: [1.1, 1],
+		6: [0.95],
+		8: [1.2],
+		10: [1, 1],
+		11: [1.15, 0.8, 1, 1.15, 0.8],
+		17: [1.3, 1, -0.55, 1.08, 1.25, 1, 1.25],
+		21: [0.8, 1.2, 0.85, 1.15, 0.8],
+		22: [1, 1.05, 0.9, 1],
+	}
+	var rows := [_g + 4.04, _g + 7.20, _g + 10.37, _g + 13.55]
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var span := kit_front_out(a, b, _out(ring, a, b))
+		if span < 4.4 and not fronts.has(i):
+			continue
+		kit_night("flats_warm", 16.3)
+		kit_flat(6.0)
+		var columns: Array = kit_rhythm(0.47, span - 0.47, fronts[i]) if fronts.has(i) else _spread(0.88, span - 0.88, maxi(1, roundi(span / 3.6)))
+		for y: float in rows:
+			kit_shade(0.08, span - 0.08, y - 0.48, 0.16, KONW4_WALL)
+		if i in [11, 17, 21]:
+			for index in columns.size():
+				var wide := index % 3 != 1
+				for y: float in rows:
+					if i == 17 and index in [2, 4]:
+						var u := float(columns[index])
+						kit_casement(u, y - 0.36, 2.42, 0.82, frame, glass, Bars.MULLION, false)
+						kit_face(0.025)
+						kit_balcony_run(u - 1.18, u + 1.18, y - 0.37, Rail.SCREEN, rail, KONW4_WALL, 1.22)
+						kit_face(0.0)
+					elif wide:
+						kit_french_balcony(columns[index], y - 0.38, 2.46, 0.85, frame, rail, glass)
+					else:
+						kit_casement(columns[index], y, 1.91, 0.53, frame, glass, Bars.NONE, false)
+			if i == 17:
+				var stair := span * 0.348
+				kit_face(0.044)
+				kit_stair_strip(stair, _g + 3.46, _g + 15.91, 0.42, frame, glass, 3.14)
+				kit_face(0.0)
+				kit_lobby(span * 0.51 - 1.47, span * 0.51 + 1.47, 2.95, Color("#968466"))
+				kit_shopfront(span * 0.30, _g + 0.17, _g + 2.55, 1.9, frame, glass, KONW4_BASE)
+			else:
+				for at: float in [0.26, 0.70]:
+					kit_shopfront(span * at, _g + 0.16, _g + 2.56, 3.08, frame, glass, KONW4_BASE)
+		elif i in [4, 8, 10, 14, 20, 22]:
+			for index in columns.size():
+				var u := float(columns[index])
+				if index == 0 and i in [4, 8, 10, 22]:
+					for y: float in rows:
+						kit_casement(u, y - 0.34, 2.45, 0.75, frame, glass, Bars.MULLION, false)
+						kit_face(0.025)
+						kit_balcony_run(u - 1.03, u + 1.03, y - 0.35, Rail.SCREEN, rail, KONW4_WALL, 0.96)
+						kit_face(0.0)
+				else:
+					for y: float in rows:
+						kit_loggia(u, y - 0.28, 2.35, 0.90, Rail.SCREEN, rail, KONW4_WALL, glass)
+		else:
+			kit_panes(columns, rows, minf(1.34, span * 0.46), 1.97, glass)
+
+
+func _face_konwiktorska_4_terrace(deck: PackedVector2Array, floor_y: float, height: float) -> void:
+	var frame := Color("#35383a")
+	var glass := Color("#4e565e")
+	for i in deck.size():
+		var a := deck[i]
+		var b := deck[(i + 1) % deck.size()]
+		var span := kit_front_out(a, b, _out(deck, a, b))
+		kit_night("flats_warm", height)
+		kit_flat(6.0)
+		var bays := _spread(0.8, span - 0.8, maxi(1, roundi(span / 4.0)))
+		kit_casements(bays, [_g + floor_y + 0.58], 2.45, 0.79, frame, glass, Bars.MULLION, false)
+		kit_ledge(0.14, span - 0.14, _g + height + 0.26, 0.13, Color("#77736a"), 0.024)

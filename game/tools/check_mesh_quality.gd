@@ -67,6 +67,18 @@ const BUDGET := {
 	"palac_bruhla": 6000,  # 2026-12-03 reel era only: Pałac Brühla (measured 3510)
 	"krolewska_1930": 3000,  # 2026-12-03 reel era only: pre-war Królewska houses and Kronenberg (measured 2728)
 	"plac_north_1930": 3000,  # 2026-12-03 reel era only: pre-war north edge (measured 2010)
+	"ratuszowa_10": 1350, "ratuszowa_12_14": 2000, "targowa_west_83": 3000, "targowa_west_81": 2900,
+	"jagiellonska_lyceum": 2900,
+	"jagiellonska_tenements_west": 3750,
+	"jagiellonska_tenements_east": 3800,
+	"jagiellonska_plebania": 1800,
+	"jagiellonska_praga_i": 4150,
+	"bialostocka_west": 3250,
+	"bialostocka_school": 2100,
+	"stalowa_north": 3400, "stalowa_south_west": 1875, "stalowa_south_east": 3775, "listopada_east": 2400, "konopacka_west": 2350, "konopacka_east": 2375,  # N18 street frontages
+	"bonifraterska_10": 1780, "bonifraterska_13": 2825, "bonifraterska_15": 2600,
+	"bonifraterska_10b": 2240, "bonifraterska_16": 2180, "konwiktorska_4": 2980, "konwiktorska_7": 2360, "konwiktorska_9": 1760,
+	"wilenska_north_targowa": 3650, "wilenska_north_inzynierska": 3275, "wilenska_north_zaokopowa": 3350, "wilenska_north_konopacka": 5050, "wilenska_north_srodkowa": 3275, "wilenska_south_west": 2450, "wilenska_south_east": 5000, "inzynierska_west_wilenska": 4125, "inzynierska_west_listopada": 2850, "inzynierska_east_wilenska": 725, "inzynierska_east_listopada": 3050,  # N15 street frontages
 	"nik": 5000,
 	"scena_relax": 600,
 	"smolna38": 2700,
@@ -242,6 +254,7 @@ const BUDGET := {
 	"jp2_21": 280,
 	"kopernik": 3200,  # 2026-11-29 refit from 3D Tiles (roof garden, planetarium drum, halls): 2588 tris measured; the spec plan (facade_budget) was 2868; was 1720
 	"legia": 2000,  # 2026-11-28 3D Tiles rebuild (budget set from the plan before the build): folded-plate roof ~300, upper wall ~150, podium and north shops ~120, main stand front ~520, columns, banners and stair blocks ~350, bowl and pitch ~150
+	"polonia_trybuna": 700,
 	"lim": 2500,  # podium from F's photos (2026-11-06) + the tower from 25 photos (2026-11-15): 2087 measured
 	"loretka": 1120,
 	"lucka": 850,  # 2026-11-06: rebuilt from F's photos (white stepped block, INTERBRUK board, masts)
@@ -310,7 +323,10 @@ const BUDGET := {
 	"kemal": 2700,
 	"prosta_office": 3000,
 	"zegar": 1650,
+	"jana_bozego": 1250,
+	"benona": 1050,
 	"sanepid": 1550,
+	"koneser_works": 4650,
 	"kai": 1375,
 	"komuna_warszawa": 1400,
 	"muzeum_zoologii": 1220,
@@ -340,11 +356,21 @@ const BUDGET := {
 	"carpathia": 1500,
 	"bfg": 1900,
 	"dsp": 2100,
+	"stygmatow": 1400,
+	"palac_sapiehow": 2250,
+	"pwpw": 5650,
 	"rez_symfonia": 2900,
 	"symfonia": 1300,
 	"stacja_dializ": 1450,
 	"pracownia_sztuk": 740,
 	"usc_praga": 1290,
+	"kazimierz_sakramentki": 1600,  # L2 cap in docs/landmarks/specs/kazimierz_sakramentki.md.
+	"nawiedzenia_nmp": 1050,  # L2 cap in docs/landmarks/specs/nawiedzenia_nmp.md.
+	"sobor_magdaleny": 2950,  # L2 cap in docs/landmarks/specs/sobor_magdaleny.md.
+	"galeria_wilenska": 2750,
+	# bazylika_nsj (1,950 tris when built) has no budget here yet: its church stands east of the
+	# map edge (x 2426 > 2182), so the site finds nothing until the map grows east (2026-12-05).
+	"zoo_brama": 560,
 	"desa_unicum": 600,
 	"vizja_park": 1900,
 	"intraco_prime": 1750,
@@ -395,6 +421,22 @@ const BUDGET := {
 	"krakowiacy": 1450,
 	"dom_oficerski": 1800,
 	"breslauer": 1400,
+	"zabkowska_north_targowa": 2550, "zabkowska_north_brzeska": 1650, "zabkowska_south_targowa": 2000, "zabkowska_south_brzeska": 2750,
+	"targowa_east": 6500,
+	"zabkowska_east_north": 3000, "zabkowska_east_south_brzeska": 2100, "zabkowska_east_south_middle": 2500, "zabkowska_east_south_markowska": 2800,
+	"brzeska_west_north": 3500, "brzeska_west_south": 5300, "brzeska_east_north": 3700, "brzeska_east_south": 4300,
+	"kaweczynska_west_south": 2000,
+	"kaweczynska_west_north": 2975,
+	"kaweczynska_12": 825,
+	"kaweczynska_depot_front": 2150,
+	"kaweczynska_east_south": 2275,
+	"kaweczynska_music_school": 950,
+	"kaweczynska_east_north": 1075,
+	"radzyminska_corner": 2425,
+	"radzyminska_east_folwarczna": 2125,
+	"radzyminska_wolominska": 1950,
+	"radzyminska_east_north": 2825,
+	"radzyminska_west_north": 2950,
 	"ncs": 800,
 	"wschodnia_podm": 780,
 	"atrium2": 2800,
