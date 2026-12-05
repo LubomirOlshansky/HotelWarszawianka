@@ -390,6 +390,8 @@ row is named.
 | 15zzmdm1 | Drive into Plac Konstytucji from Marszałkowska (north), circle the square, then go south to Plac Zbawiciela; once by day and once at night (and in rain if it comes) | the ring reads as MDM: stone base with shop glass, the arcade wings on Marszałkowska, paired tall windows with iron balconies, the red roof of the east block from the helicopter; three tall stone candelabras at the south end glow at night and stop the car like a solid; back and courtyard walls have full window rows; no stutter or frame drop on entering the square (bench at the square after the re-bake) | MDM rebuild |
 | 15zzresume2 | Start a story chapter after Kebabulo (for example Kuba's padel), and close the game mid-run. Launch again and stand still | within a few seconds "Back to it" shows and the chapter runs again with no call; no other friend calls first; ✕ on it and relaunch: nothing resumes | Story chapters auto-resume |
 
+| 15zzrow204 | Open the BENCH card and drive past the ministry on Plac Trzech Krzyży, the city offices on Kredytowa and UOKiK on Plac Powstańców Warszawy. Repeat by day, at dusk, at 22:00 and at 03:00. Tap all three buildings and try rain after dark. | Check the ministry’s column gallery and warm pier wash, the city offices’ pale sash and lit arch, and UOKiK’s paired bays and lit entrance. Watch the sparse public-office windows and the ministry lobby change by the hour. Check frame time with the BENCH card open. | Landmark row 204 |
+
 ## Answers F owes that are not looks
 
 These wait in `QUESTIONS.md` and block something: the opening's "go" (drop the ignored first

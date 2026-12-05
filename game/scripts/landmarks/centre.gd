@@ -6958,3 +6958,151 @@ func _build_plac_centralny_lamps(_site: Dictionary) -> void:
 
 
 # docs/landmarks/photo-reports/poczta.md and pasta.md; specs docs/landmarks/specs/poczta.md, pasta.md)
+
+
+# --- Competition office (docs/landmarks/specs/uokik.md) ---------------------------------------
+
+const UOKIK_WALL := Color("#b7aa97")
+const UOKIK_ATTIC := Color("#d5d0c0")
+const UOKIK_ROOF := Color("#5b626c")
+const UOKIK_CORNICE := 21.4
+const UOKIK_DECK := 24.6
+
+
+func _find_uokik(outline: PackedVector2Array) -> void:
+	if outline.size() < 3:
+		return
+	# The small service entrance is a separate OSM footprint in the rear drive.
+	var entry := _pts([-754.0, -67.3, -751.9, -61.9, -755.4, -60.6, -756.1, -62.3,
+			-754.2, -63.0, -755.6, -66.6, -754.8, -67.0])
+	_add_site("uokik", [outline, entry])
+
+
+## One long slab over both mapped base parts, with the service wing behind its south end.
+func _build_uokik(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var origin := Vector2(-756.1, -121.9)
+	kit_front(origin, origin + Vector2(0.341, 0.940))
+	var slab := _lpoly([
+		[1.4, -1.35], [136.15, -1.45], [137.84, 0.33], [138.05, 13.79],
+		[136.74, 15.15], [0.92, 15.39], [-0.43, 13.78], [-0.09, -0.35],
+	])
+	var attic := _ring_out(slab, -0.72)
+	var rear := _lpoly([
+		[85.45, 15.2], [135.37, 15.1], [135.42, 22.85],
+		[108.72, 24.02], [108.70, 26.14], [85.56, 25.40],
+	])
+	var foot := _g - 0.8
+	_prism(slab, foot, _g + 4.0, UOKIK_WALL.darkened(0.16), Color.TRANSPARENT)
+	_prism(slab, _g + 4.0, _g + UOKIK_CORNICE, UOKIK_WALL, UOKIK_ROOF)
+	_prism(attic, _g + UOKIK_CORNICE, _g + UOKIK_DECK, UOKIK_ATTIC, UOKIK_ROOF)
+	_ring_slab(_ring_out(attic, -0.43), _g + UOKIK_DECK, _g + UOKIK_DECK + 0.34,
+			0.43, UOKIK_ATTIC)
+	_prism(rear, foot, _g + 8.9, UOKIK_WALL.darkened(0.23), UOKIK_ROOF.darkened(0.11))
+	_collide(slab)
+	_collide(rear)
+	var entry := _lrect(Rect2(52.1, 15.22, 5.75, 5.05))
+	_prism(entry, foot, _g + 4.0, UOKIK_WALL.darkened(0.27), UOKIK_ROOF)
+	_collide(entry)
+
+	for u: float in [88.6, 94.5]:
+		var vent := _circle(_w(u, 22.2), 1.65, 12)
+		_prism(vent, _g + 8.9, _g + 10.24, UOKIK_ROOF.lightened(0.26), UOKIK_ROOF)
+	_lbox(80.1, 7.9, 40.1, 0.44, _g + UOKIK_DECK, _g + UOKIK_DECK + 0.45,
+			UOKIK_ROOF.lightened(0.21), M_STONE)
+	for housing: Rect2 in [
+		Rect2(15.8, 10.55, 6.9, 2.1), Rect2(21.4, 6.75, 6.3, 1.35),
+		Rect2(31.2, 10.5, 2.4, 1.55), Rect2(61.4, 10.45, 5.7, 1.0),
+		Rect2(101.7, 10.85, 4.4, 1.3), Rect2(125.6, 11.0, 1.0, 1.25),
+	]:
+		var rise := 2.1 if housing.position.x < 29.0 else 0.85
+		_lbox(housing.position.x, housing.position.y, housing.size.x, housing.size.y,
+				_g + UOKIK_DECK, _g + UOKIK_DECK + rise,
+				UOKIK_ROOF.lightened(0.26), M_STONE, UOKIK_ROOF.darkened(0.06))
+	_uokik_elevations(slab, attic, rear)
+
+
+const UOKIK_ACCENT := Color("#855e52")
+const UOKIK_FRAME := Color("#4b5357")
+const UOKIK_GLASS := Color("#6b7883")
+const UOKIK_GROUPS := [6, 7, 7, 7, 7, 7, 6]
+
+
+## The square front alternates grouped office windows with wider paired accent bays.
+func _uokik_elevations(slab: PackedVector2Array, attic: PackedVector2Array,
+		rear: PackedVector2Array) -> void:
+	var width := kit_front_out(slab[0], slab[1], _out(slab, slab[0], slab[1]))
+	kit_night("public_dark")
+	var first := 1.1
+	var last := width - 1.1
+	var unit := (last - first) / (47.0 + 6.0 * 1.45)
+	var cursor := first
+	var floors := [_g + 5.02, _g + 8.22, _g + 11.40, _g + 14.58, _g + 17.77]
+	for i in UOKIK_GROUPS.size():
+		var count: int = UOKIK_GROUPS[i]
+		var end := cursor + count * unit
+		for y: float in floors:
+			kit_ribbon(cursor + 0.12, end - 0.12, y, 1.68, unit, UOKIK_FRAME.lightened(0.20), UOKIK_GLASS)
+			# The stone between paired windows stands slightly proud of the glass.
+			kit_face(0.10)
+			var step := (end - cursor - 0.24) / count
+			kit_lesenes(cursor + 0.12 + step - 0.27, end - 0.12 - step + 0.27,
+					y - 0.045, y + 1.725, count - 1, UOKIK_WALL, 0.54)
+			kit_face(0.0)
+		cursor = end
+		if i + 1 == UOKIK_GROUPS.size():
+			continue
+		var accent_end := cursor + unit * 1.45
+		var centre := kit_rhythm(cursor, accent_end, [1.45])[0]
+		kit_lesenes(centre, centre, _g + 4.13, _g + 20.61, 1, UOKIK_ACCENT, unit * 1.08)
+		for y: float in floors:
+			kit_casement(centre, y, 1.88, 0.84, UOKIK_FRAME, UOKIK_GLASS,
+					Bars.MULLION if y <= floors[2] else Bars.NONE, false)
+		cursor = accent_end
+	kit_face(0.03)
+	for y: float in [_g + 4.02, _g + 7.11, _g + 10.30, _g + 13.48, _g + 16.66, _g + 20.99]:
+		kit_shade(0.40, width - 0.40, y, 0.10, UOKIK_WALL)
+	kit_face(0.0)
+
+	var base := kit_rhythm(1.20, width - 1.20, [1, 1, 1, 1, 1, 1, 1.6, 1, 1, 1, 1, 1, 1, 1])
+	var lobby := base[6]
+	var pier_colour := UOKIK_WALL.lerp(UOKIK_ACCENT, 0.44)
+	kit_arcade(1.2, lobby - 5.6, _g + 0.22, _g + 3.84, 6, pier_colour,
+			UOKIK_WALL, UOKIK_GLASS.darkened(0.20), false, false)
+	kit_arcade(lobby + 5.6, width - 1.2, _g + 0.22, _g + 3.84, 7, pier_colour,
+			UOKIK_WALL, UOKIK_GLASS.darkened(0.20), false, false)
+	kit_lobby(lobby - 4.0, lobby + 4.0, 3.32, Color("#bc9e78"))
+	kit_canopy(lobby, _g + 3.62, 4.02, 0.57, UOKIK_WALL, UOKIK_WALL)
+	kit_flood(FLOOD_CREAM)
+	for sign: float in [-1.0, 1.0]:
+		var p := lobby + sign * 4.68
+		kit_lesenes(p, p, _g + 0.32, _g + 3.78, 1, UOKIK_WALL, 1.12)
+	_flood = false
+
+	width = kit_front_out(attic[0], attic[1], _out(attic, attic[0], attic[1]))
+	kit_night("public_dark")
+	kit_panes(_spread(0.8, width - 0.8, 76), [_g + 22.06], 0.88, 1.48,
+			UOKIK_FRAME)
+
+	for edge in [2, 4, 6]:
+		width = kit_front_out(slab[edge], slab[edge + 1], _out(slab, slab[edge], slab[edge + 1]))
+		kit_night("public_dark")
+		if edge == 4:
+			kit_panes(_spread(1.3, width - 1.3, 33), floors.slice(1), 1.83, 1.75,
+					UOKIK_GLASS.darkened(0.14))
+		else:
+			var rhythm := [1, 1, 1, 1, 1, -0.55] if edge == 6 else [-0.55, 1, 1, 1, 1, 1]
+			kit_casements(kit_rhythm(0.35, width - 0.35, rhythm), floors, 1.63, 0.63,
+					UOKIK_FRAME, UOKIK_GLASS, Bars.NONE, false)
+		kit_shade(0.2, width - 0.2, _g + 20.99, 0.16, UOKIK_WALL)
+		width = kit_front_out(attic[edge], attic[edge + 1], _out(attic, attic[edge], attic[edge + 1]))
+		kit_night("public_dark")
+		kit_panes(_spread(0.6, width - 0.6, roundi(width / 3.9)), [_g + 22.06],
+				0.90, 1.38, UOKIK_GLASS.darkened(0.10))
+	for edge in [1, 2, 4]:
+		width = kit_front_out(rear[edge], rear[edge + 1], _out(rear, rear[edge], rear[edge + 1]))
+		kit_night("public_dark")
+		kit_panes(_spread(0.6, width - 0.6, roundi(width / 3.5)), [_g + 5.27],
+				1.1, 1.45, UOKIK_GLASS.darkened(0.25))

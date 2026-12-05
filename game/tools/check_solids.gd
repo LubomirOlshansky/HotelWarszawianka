@@ -167,7 +167,11 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-04 (rows 99, 100: +0): the replacement walls fall outside these six sectors.
 ## 2026-12-04 (rows 201, 202: +0): the replacement building walls lie outside these six sectors.
 ## Together rows 99, 100, 201, 202 add +0 to then-main 46388 = 46388 (the earlier scoped bakes matched by class on both paths).
-const TOTAL := 46388
+## 2026-12-05 (row 204): the scoped bake and runtime build agree by class in all six sectors.
+## UOKiK's signed outline replaces the old LoD2 and OSM wall runs in (-2, 0). The ministry and
+## City Hall are outside the sampled sectors. The facade pass adds no colliders. The current
+## six-sector split measures 46377 faces with --record, down 11 from the previous record.
+const TOTAL := 46377
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The

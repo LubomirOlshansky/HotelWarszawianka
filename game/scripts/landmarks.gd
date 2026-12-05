@@ -1028,6 +1028,15 @@ const INFO := {
 	"muzeum_etnograficzne": ["Państwowe Muzeum Etnograficzne",
 			"Muzeum w dawnym gmachu Towarzystwa Kredytowego Ziemskiego.",
 			"The museum occupies Marconi’s former Land Credit Society building."],
+	"ministerstwo_rozwoju": ["Ministerstwo Rozwoju i Technologii",
+			"Gmach przy placu Trzech Krzyży z dwoma dziedzińcami.",
+			"An office building with two courtyards on Three Crosses Square."],
+	"urzad_miasta": ["Urząd m.st. Warszawy",
+			"Biura miasta w secesyjnej kamienicy przy Kredytowej 3.",
+			"City offices in the Art Nouveau building at Kredytowa 3."],
+	"uokik": ["Urząd Ochrony Konkurencji i Konsumentów",
+			"Długi gmach biurowy przy placu Powstańców Warszawy.",
+			"A long office building on Warsaw Insurgents Square."],
 	"dom_chlopa": ["Dom Chłopa",
 			"Hotel na placu Powstańców z lat 1958-61, zbudowany dla chłopów przyjeżdżających do stolicy. Falisty gzyms na dachu, zielony neon, kasyno na parterze.",
 			"The hotel on Plac Powstańców of 1958-61, built for farmers visiting the capital. A wavy roof edge, a green neon on top, a casino on the ground floor."],
@@ -2102,6 +2111,10 @@ func _find_sites() -> void:
 	_find_znp()
 	_find_carpathia()
 	_find_bursa_salezjanska()
+	# Row 204: named map rings are available in the full map and the sector index.
+	_add_site("ministerstwo_rozwoju", [_landmark(INFO["ministerstwo_rozwoju"][0])])
+	_find_urzad_miasta(_landmark(INFO["urzad_miasta"][0]))
+	_find_uokik(_landmark(INFO["uokik"][0]))
 	# Al. Jerozolimskie 57-63 (F's photos, 2026-11-15): Nowa Jerozolima's red tenement and the row beside it.
 	_find_jerozolimskie57()
 	# Plac Krasińskich (CITY_INVENTORY 22 and 79, 2026-11-02): the Uprising Monument and the palace.
@@ -2648,6 +2661,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_zacheta(s)
 			"muzeum_etnograficzne":
 				_build_muzeum_etnograficzne(s)
+			"ministerstwo_rozwoju":
+				_build_ministerstwo_rozwoju(s)
+			"urzad_miasta":
+				_build_urzad_miasta(s)
+			"uokik":
+				_build_uokik(s)
 			"mirowska":
 				_build_mirowska(s)
 			"gwardii":

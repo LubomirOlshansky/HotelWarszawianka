@@ -1,0 +1,1 @@
+- The development ministry, the city offices on Kredytowa and UOKiK have their own facades, courtyards and entrance lighting.
