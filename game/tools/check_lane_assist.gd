@@ -199,7 +199,15 @@ func _on_map() -> void:
 		# Another edge can lie closer (a parallel lane of the same road): any lane within ALIGN counts.
 		ok += int(h != Vector2.ZERO and absf(h.angle_to(d)) < LaneAssist.ALIGN)
 		var back := LaneAssist.lane_heading(graph, p, -d)
-		against += int(back == Vector2.ZERO or absf(back.angle_to(-d)) < LaneAssist.ALIGN)
+		# Turned round, the assist follows a lane that runs the new way: its own lane back, or (a pair of
+		# one-way lanes a few metres apart, two found in the old map once the north-east area shifted the
+		# sample, 4 Dec 2026) the opposite one-way, steering across to it, never back the old way.
+		var back_ok := back == Vector2.ZERO or absf(back.angle_to(-d)) < LaneAssist.ALIGN
+		if not back_ok:
+			var hit := graph.snap(p, LaneAssist.REACH, -d)
+			back_ok = not hit.is_empty() and absf(graph.direction(hit[0], hit[2]).angle_to(-d)) < LaneAssist.ALIGN \
+					and back.dot(-d) > 0.0
+		against += int(back_ok)
 		var side := Vector2(-d.y, d.x)
 		var far := p + side * 10.0
 		if graph.snap(far, LaneAssist.REACH + 0.5).is_empty():

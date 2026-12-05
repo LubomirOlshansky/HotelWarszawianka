@@ -611,7 +611,7 @@ func _process(dt: float) -> void:
 		_buf.append_array(_stop_buf)
 		_buf.append_array(_scene_buf)
 	InstanceBuffers.send(_mm.get_rid(), _buf)
-	Models.rain_sync(_umb, _mmi, weather != null and float(weather.get("amount")) > 0.2, _buf)
+	Models.rain_sync(_umb, _mmi, weather != null and int(weather.get("state")) == 1, _buf)
 	last_usec = Time.get_ticks_usec() - t0
 
 

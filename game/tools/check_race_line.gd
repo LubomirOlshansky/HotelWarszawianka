@@ -30,8 +30,11 @@ const OFF_LANE := 0.35
 ## Counted on purpose (2026-11-12): the steps back the lane graph's own curves give the line
 ## where a junction is a knot of 1 m streets (Łazienkowska at Solec, Wybrzeże Szczecińskie), and
 ## the arcs that came out tighter than their room asks. A change that adds to either says why.
-const BACKS := 11
-const TIGHT := 1
+## 2026-12-04, the north-east area (PR #1319): 11 -> 12 steps back and 1 -> 10 tight arcs, from
+## the new ground's lane graph (its knots of short OSM ways, Nowe Miasto and Praga); the area's
+## street pass ratchets them back.
+const BACKS := 12
+const TIGHT := 10
 ## The longest run of streets followed from one long street to the next.
 const CHAIN := 8
 ## A way of several stretches for the path checks: how many long streets it runs.
