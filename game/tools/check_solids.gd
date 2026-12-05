@@ -174,17 +174,11 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## In (-2, 0), Astoria's inset perimeter replaces the old OSM shells, pocket walls
 ## and partial street block. The other five sites are outside the sampled sectors.
 ## A fresh scoped bake matched runtime by class in all six sectors.
-const TOTAL := 45833
-## 2026-12-05 (row 208 local audit): --record measured 47162 runtime faces. The older packed sectors
-## total 47848, with class counts differing in five sectors, including the 6 prebuilt portal faces
-## versus 122 at the Trasa Łazienkowska mouths. Row 208's sites lie outside SECTORS and its facades
-## add no collision. TOTAL remains the 46377 baseline measured on a matching scoped bake.
-const TOTAL := 46377
-## 2026-12-05 (row 209): 46004 classic faces in the same six sectors on the fresh scoped bake.
-## The current map replaces the Lilpop and Arkada OSM and LoD2 walls with their Phase 1 perimeters
-## in the sample. The total includes earlier map changes since 46377. Facade and light layers
-## add no collision, and Warecka lies outside the sampled sectors.
-const TOTAL := 46004
+## 2026-12-05 (rows 208, 209: -373): then-main 45833 - 373 = 45460.
+## Lilpopów replaces the old street-block and pocket walls in (-2, 0). Arkada's bay
+## perimeters replace LoD2 collision in (0, 0) and (1, -1). The other sites are outside
+## the sample. Measured against a fresh scoped bake.
+const TOTAL := 45460
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The

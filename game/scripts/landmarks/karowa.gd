@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/powisle2.gd"
+extends "res://scripts/landmarks/powisle3.gd"
 ## Karowa's serpentine (F, 2026-11-20; spec docs/landmarks/specs/wiadukt_markiewicza.md). One link of
 ## landmarks.gd's base chain (TD-10): it may use this file, common.gd and the facade kit, never
 ## another area.

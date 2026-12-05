@@ -140,6 +140,8 @@ SITE_NAMES = ["Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "R
               "Mercure Warszawa Grand", "Mercure Warszawa Centrum",
               "Polska Grupa Energetyczna", "Centrum Giełdowe",
               "Central Point",  # Row 205: tower, podium and recessed ground-floor parts
+              "Motel One Warsaw-Chopin", "Holiday Inn Warszawa City Centre", "Wise Point", "Life Building",  # Row 208
+              "Kamienica Lilpopów", "Rezydencja Warecka", "Centrum Handlowe Arkada",  # Row 209
               "Biblioteka Publiczna m.st. Warszawy"]  # Koszykowa library's unnamed rear halls
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).

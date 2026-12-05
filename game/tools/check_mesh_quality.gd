@@ -34,7 +34,7 @@ const Neon := preload("res://scripts/neon_signs.gd")
 const BUDGET := {
 	"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 	"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
-	"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,
+	"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
 	"lilpopow_warecka": 2075, "rezydencja_warecka": 1800, "arkada": 1480,  # Row 209 spec budgets
 	"plac_zamkowy_north": 5000,
 	"zaglebie_row": 850,
