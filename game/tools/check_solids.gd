@@ -217,7 +217,10 @@ const TOTAL := 45460
 ## 2026-12-05 (rows 211, 212, 213: +0): then-main 45179 + 0 = 45179 in panels.
 ## The new site colliders are outside these six sectors. Fresh scoped bakes matched by class on
 ## both paths. The separate classic measurement also kept then-main's 45460 (+0).
-const TOTAL_TYPED := 45179
+## 2026-12-05 (beaches open, #1376: -1311): then-main 45179 - 1311 = 43868 in panels. The
+## natural banks' shore walls are gone (map_builder.gd _build_shore); the classic look's TOTAL was
+## not re-measured here (the same walls go there too).
+const TOTAL_TYPED := 43868
 
 var problems: Array[String] = []
 var verbose := false
