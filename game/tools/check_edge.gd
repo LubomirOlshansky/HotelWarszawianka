@@ -65,8 +65,8 @@ func _run() -> void:
 	for o: Array in data.get("outside", []):
 		map.outside.append(Rect2(o[0], o[1], float(o[2]) - float(o[0]), float(o[3]) - float(o[1])))
 	root.add_child(map)
-	if map.outside.is_empty():
-		problems.append("centrum.json has no `outside` part (the map is a box again?)")
+	# Since the north-east area (4 Dec 2026, docs/design/ne-corner.md) the map is one rectangle:
+	# `outside` is empty, so there is no inner corner and no part left outside to test.
 	var e1 := _heli(map)
 	var e2 := _missions(map, data)
 	var e3 := await _minimap(map, data)
@@ -113,9 +113,10 @@ func _heli(map: Node3D) -> String:
 		if not map._outline_convex(ring, k):
 			corner = ring[k]
 	if corner == Vector2.INF:
-		problems.append("E1 the outline has no inner corner")
+		if not map.outside.is_empty():
+			problems.append("E1 the outline has no inner corner")
 		heli.free()
-		return "no corner"
+		return "%d moves, %d off; the map is one rectangle (no inner corner)" % [moves, out]
 	var g: Rect2 = heli.keep_out[0]
 	# Past the inner corner: the map lies on the corner's sx side in x and sz side in z (for the
 	# north-east part: west and south). Four flights with the stick held, each meeting a side of
@@ -354,7 +355,7 @@ func _minimap(map: Node3D, data: Dictionary) -> String:
 		var area := float(cover.get(i, 0.0))
 		if absf(area - o.get_area()) > o.get_area() * 0.001:
 			problems.append("E3 the off-map ground covers %.0f m² of the outside part's %.0f m²" % [area, o.get_area()])
-	if not corner_vertex:
+	if not corner_vertex and not map.outside.is_empty():
 		problems.append("E3 the minimap's edge line has no vertex at the inner corner %s" % corner)
 	vp.free()
 	return "%d triangles, 0 drawn in the corner left outside, the off-map ground over it whole" % (verts.size() / 3)

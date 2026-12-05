@@ -24,6 +24,12 @@ The rules, per path in centrum.json (a dotted path such as "roads" or "graph.edg
   * scalar (and anything at a path in spec["changed"]): identical unless listed in "changed".
   * spec["rewrite"]: paths a function recomputes over the whole merged map (graph.scc,
     graph.portals); skipped here and proved by their own checks (check_map_data).
+  * spec["band"] (F, 3 Dec 2026: the old map may be adjusted where it meets the corner): in a list
+    where some old elements touch the band (map-metre rectangles along the seam), those may change
+    or go; every other old element must still be there, unchanged and in the same order (indexes
+    may shift, so the spec lists such lists' index users: graph edges' "a"/"b" in
+    spec["ignore_fields"]); new elements lie in the region or band, or touch the band (a rebuilt
+    seam road may run on into the old map). Lists the band does not touch keep the index rule.
 Rasters (ao.bin, lights.bin, water.bin): the 20-byte header (width, height, x0, z0, metres per
 pixel) must be identical, and every pixel outside spec["raster_windows"] (map-metre rectangles,
 the re-bake windows) byte-identical. lights.bin's trailer of extra lamps is a list of (x, z, yaw)
@@ -51,7 +57,7 @@ import sys
 
 # Flat number lists: numbers per record, and whether the first two are x, z (map metres).
 STRIDES = {
-    "trees3d": (6, True), "trees3d_crown": (1, False), "benches": (3, True), "bins": (3, True),
+    "trees": (4, True), "trees3d": (6, True), "trees3d_crown": (1, False), "benches": (3, True), "bins": (3, True),
     "lamps": (2, True), "signals": (3, True), "parked": (4, True), "columns": (3, True),
     "shelters": (3, True), "bikes": (3, True), "palm": (2, True), "tram_halts": (2, True),
     "graph.nodes": (2, True), "graph.scc": (1, False), "graph.poles": (1, False),
@@ -99,6 +105,15 @@ class Proof:
         self.new_keys = set(spec.get("new_keys", []))
         self.rewrite = set(spec.get("rewrite", []))
         self.why = spec.get("why", {})
+        self.band = [norm_rect(r) for r in spec.get("band", [])]
+        self.ignore = {k: set(v) for k, v in spec.get("ignore_fields", {}).items()}
+        # Fields left out of every element (graft_corner: the deck group numbers "dk", which a new
+        # deck in the corner renumbers; the bake proves they agree with decks.groups).
+        self.ignore_all = set(spec.get("ignore_everywhere", []))
+        # "unordered": the merged map is the scratch bake itself (one bake, so its own indexes
+        # agree); away from the region and band every list must hold the same elements as the old
+        # map, compared as multisets (an index shift alone is no change).
+        self.unordered = bool(spec.get("unordered"))
         self.faults = []        # (path, text)
         self.rows = []          # (path, base n, merged n, stubs used, appended, status)
 
@@ -148,6 +163,14 @@ class Proof:
             rb = [b[i:i + stride] for i in range(0, len(b), stride)]
         else:
             ra, rb = a, b
+        if self.unordered and (self.band or self.region):
+            self.walk_unordered(ra, rb, path, stride, has_xz)
+            return
+        if self.band:
+            free = [i for i, el in enumerate(ra) if self.touches_band(el, stride, has_xz)]
+            if free:
+                self.walk_band(ra, rb, path, set(free), stride, has_xz)
+                return
         if len(rb) < len(ra):
             self.fault(path, f"{len(ra) - len(rb)} element(s) removed (base {len(ra)}, merged {len(rb)})")
         used = 0
@@ -181,6 +204,68 @@ class Proof:
             status = "FAIL"
         self.rows.append((path, len(ra), len(rb), used, len(extra), status))
 
+    def el_points(self, el, stride, has_xz):
+        return [(el[0], el[1])] if stride and has_xz else ([] if stride else points(el))
+
+    def touches_band(self, el, stride, has_xz):
+        return any(inside(p, self.band) for p in self.el_points(el, stride, has_xz))
+
+    def key(self, el, path):
+        """The element as compared: fields a rebuilt index list renumbers (graph edges' node
+        indexes "a", "b") are left out when the spec says so."""
+        drop = self.ignore.get(path, set()) | self.ignore_all
+        if drop and isinstance(el, dict):
+            el = {k: v for k, v in el.items() if k not in drop}
+        return canon(el)
+
+    def walk_band(self, ra, rb, path, free, stride, has_xz):
+        """F, 3 Dec 2026: the old map may be adjusted along the seam. Old elements that touch
+        spec["band"] may change or go; every other old element must still be there, unchanged and
+        in the same order (indexes may shift); every new element must lie in the region or band."""
+        kept = [self.key(ra[i], path) for i in range(len(ra)) if i not in free]
+        j = 0
+        new = []
+        for el in rb:
+            k = self.key(el, path)
+            if j < len(kept) and k == kept[j]:
+                j += 1
+            else:
+                new.append(el)
+        if j < len(kept):
+            self.fault(path, f"{len(kept) - j} old element(s) away from the seam band changed, moved out of order or "
+                             f"went; first: {kept[j][:120]}")
+        zone = self.region + self.band
+        out = 0
+        for el in new:
+            pts = self.el_points(el, stride, has_xz)
+            # A rebuilt seam element (it touches the band) may run on into the old map; anything
+            # else new must lie wholly in the corner or the band.
+            if pts and not all(inside(q, zone) for q in pts) and not any(inside(q, self.band) for q in pts):
+                if out < self.examples:
+                    self.fault(path, f"new element outside the region and band: {canon(el)[:120]}")
+                out += 1
+        if new and path not in self.append:
+            self.fault(path, f"{len(new)} new element(s) but the path is not in spec 'append'")
+        status = "FAIL" if any(p == path for p, _ in self.faults) else "seam band"
+        self.rows.append((path, len(ra), len(rb), len(free), len(new), status))
+
+    def walk_unordered(self, ra, rb, path, stride, has_xz):
+        import collections
+        zone = self.region + self.band
+
+        def away(el):
+            pts = self.el_points(el, stride, has_xz)
+            return not pts or not any(inside(q, zone) for q in pts)
+
+        ka = collections.Counter(self.key(el, path) for el in ra if away(el))
+        kb = collections.Counter(self.key(el, path) for el in rb if away(el))
+        gone, extra = ka - kb, kb - ka
+        if gone or extra:
+            self.fault(path, f"away from the corner and band: {sum(gone.values())} old element(s) changed or went, "
+                             f"{sum(extra.values())} new; e.g. old {next(iter(gone), '')[:110]} new {next(iter(extra), '')[:110]}")
+        status = "FAIL" if gone or extra else ("same" if canon(ra) == canon(rb) else "same away")
+        self.rows.append((path, len(ra), len(rb), sum(1 for el in ra if not away(el)), sum(1 for el in rb if not away(el)), status))
+
     def raster(self, name, pa, pb):
         with open(pa, "rb") as f:
             a = f.read()
@@ -204,6 +289,10 @@ class Proof:
                 cols.setdefault(row, []).append((c0, c1))
         bad = 0
         first = None
+        # A long-range sample (AO) may round one byte differently far from any change: up to
+        # spec["raster_nudge"] such bytes per raster, each off by 1, are reported, not faulted.
+        nudge_left = int(self.spec.get("raster_nudge", 0))
+        nudged = 0
         for row in range(h):
             s = HEADER.size + row * w * bpp
             ra, rb = a[s:s + w * bpp], b[s:s + w * bpp]
@@ -212,7 +301,14 @@ class Proof:
             allowed = sorted(cols.get(row, []))
             c = 0
             for c0, c1 in allowed + [(w, w)]:
-                if ra[c * bpp:c0 * bpp] != rb[c * bpp:c0 * bpp]:
+                sa, sb = ra[c * bpp:c0 * bpp], rb[c * bpp:c0 * bpp]
+                if sa != sb:
+                    diffs = [abs(x - y) for x, y in zip(sa, sb) if x != y]
+                    if max(diffs) <= 1 and len(diffs) <= nudge_left:
+                        nudge_left -= len(diffs)
+                        nudged += len(diffs)
+                        c = max(c, c1)
+                        continue
                     bad += 1
                     if first is None:
                         k = next(i for i in range(c * bpp, c0 * bpp) if ra[i] != rb[i])
@@ -231,7 +327,8 @@ class Proof:
                 self.walk_list(ta, tb, "lights.extra")
         elif a[body:] != b[body:]:
             self.fault(name, "bytes after the raster changed")
-        self.rows.append((name, w * h, w * h, 0, 0, "FAIL" if bad else "same outside windows"))
+        status = "FAIL" if bad else ("same outside windows" + (f" ({nudged} byte(s) off by 1)" if nudged else ""))
+        self.rows.append((name, w * h, w * h, 0, 0, status))
 
 
 def trailer(t):
@@ -346,6 +443,16 @@ def selftest():
     plant("old lamp in trailer moved", lambda m, r, sp, l: (m, r, sp, [61.0, 5.0, 0.0]))
     plant("unlisted scalar", lambda m, r, sp, l: m.__setitem__("stamp", "abd"))
 
+    def band_far_change(m, r, sp, l):   # the seam band frees elements near the seam, not the rest
+        sp["band"] = [[40.0, 0.0, 50.0, 30.0]]
+        m["roads"][1]["p"][1] = 0.5
+    plant("change away from the seam band", band_far_change)
+
+    def band_new_outside(m, r, sp, l):
+        sp["band"] = [[40.0, 0.0, 50.0, 30.0]]
+        m["roads"].append({"p": [0.0, 25.0, 20.0, 25.0], "k": "service"})
+    plant("band: new element outside region and band", band_new_outside)
+
     ok = True
     with tempfile.TemporaryDirectory() as tmp:
         bd = os.path.join(tmp, "base")
@@ -356,6 +463,22 @@ def selftest():
         lines = []
         rc = prove(bd, gd, spec, out=lines.append)
         print(f"  clean graft: {'passes' if rc == 0 else 'FAILS'}")
+        if rc != 0:
+            ok = False
+            print("    " + "\n    ".join(lines))
+        # F, 3 Dec: the old map may change in the seam band: road 0 ends at the seam (x 49) and is
+        # rebuilt, a new road crosses the band, and old graph edges renumber their nodes.
+        m, r = good()
+        m["roads"][0] = {"p": [0.0, 10.0, 49.5, 10.0], "k": "primary", "seam": 1}
+        m["roads"].insert(1, {"p": [45.0, 12.0, 70.0, 12.0], "k": "service"})
+        sp = copy.deepcopy(spec)
+        sp["band"] = [[40.0, 0.0, 50.0, 30.0]]
+        sp["ignore_fields"] = {"graph.edges": ["a", "b"]}
+        bdir = os.path.join(tmp, "band")
+        _write_map(bdir, m, r, [60.0, 5.0, 0.0, 70.0, 20.0, 1.0])
+        lines = []
+        rc = prove(bd, bdir, sp, out=lines.append)
+        print(f"  seam band graft: {'passes' if rc == 0 else 'FAILS'}")
         if rc != 0:
             ok = False
             print("    " + "\n    ".join(lines))

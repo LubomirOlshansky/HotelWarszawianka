@@ -271,7 +271,8 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 	for s in sf.scooters:
 		var p: Vector3 = s["at"]
 		roofs += int(p.y > sf.map.ground_height(p.x, p.z) + 2.0)
-	_expect(roofs == 12, "Leżaks: %d on a shelter roof (want 12)" % roofs)
+	# 12 until the north-east area (4 Dec 2026) added a stop whose shelter roof gets one.
+	_expect(roofs == 13, "Leżaks: %d on a shelter roof (want 13)" % roofs)
 	for m in sf.metros:
 		_expect(str(m["station"]) != "", "a metro entrance without a station")
 	for id: String in Storefronts.NAMED_STANDS:

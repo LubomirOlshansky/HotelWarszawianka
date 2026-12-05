@@ -154,11 +154,14 @@ func _by_size(index: Dictionary) -> Array[Vector2i]:
 
 
 ## A built sector's nodes (path, class, and a mesh's vertex count and a MultiMesh's instances),
-## sorted; the root is freed.
+## sorted; the root is freed. An unnamed node's path carries Godot's running counter
+## (`@MeshInstance3D@304`), which differs between two builders by how many nodes each made before,
+## so the counter is dropped: only the shape is compared.
 func _shape(sector: Node3D) -> Array[String]:
 	var out: Array[String] = []
+	var auto := RegEx.create_from_string("@([A-Za-z0-9_]+)@[0-9]+")
 	for n in sector.find_children("*", "", true, false):
-		var s := "%s %s" % [sector.get_path_to(n), n.get_class()]
+		var s := "%s %s" % [auto.sub(str(sector.get_path_to(n)), "@$1@", true), n.get_class()]
 		var mm := n as MultiMeshInstance3D
 		if mm != null and mm.multimesh != null:
 			s += " x%d" % mm.multimesh.instance_count
