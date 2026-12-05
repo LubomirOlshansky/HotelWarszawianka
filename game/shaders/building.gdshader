@@ -1151,16 +1151,18 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 				// z < 1 (the default, or a global that was never set): no ramp running, all lit.
 				float up = mix(99.0, tree_light.x * tree_light.z - (wp.y - tree_light.y), step(1.0, tree_light.z));
 				glow = col * 2.6 * smoothstep(0.0, 1.5, up);
-				// param 0.9: the foliage, a dark body studded with dense blue point lights (a world-space
-				// cell hash picks the lit points: 70 % blue, 15 % ice, 10 % white, 5 % warm).
+				// param 0.9: the foliage (F's drone photos 2026): only a faint green body glow, the spruce stays dark green;
+				// small round bulbs, a 3D cell grid round the tree's own centre (old_town.gd ZAMKOWY_TREE,
+				// check_plac_zamkowy guards the pair), about half lit: 75 % blue, 15 % white, 10 % ice.
 				if (param > 0.88) {
 					vec2 tc = wp.xz - vec2(-692.0, -1522.0);   // the tree's own centre (old_town.gd ZAMKOWY_TREE), not the world origin
-					vec2 sc = floor(vec2(atan(tc.y, tc.x) * 7.0, wp.y * 1.8));
-					float hs = hash12(sc + 11.3);
-					float on_pt = step(0.62, hs);
-					float pick = hash12(sc + 4.7);
-					vec3 pc = pick < 0.70 ? vec3(0.23, 0.47, 1.0) : (pick < 0.85 ? vec3(0.5, 0.85, 1.0) : (pick < 0.95 ? vec3(1.0) : vec3(1.0, 0.81, 0.42)));
-					glow = (col * 0.6 + pc * on_pt * 3.2) * smoothstep(0.0, 1.5, up);
+					vec3 p3 = vec3(tc.x, wp.y, tc.y) * 2.2;   // 0.45 m cells; a bulb is a small sphere in each
+					vec3 sc = floor(p3);
+					float on_pt = step(0.42, hash12(sc.xz + sc.y * 17.31 + 11.3));
+					float dotm = smoothstep(0.36, 0.2, length(fract(p3) - 0.5));
+					float pick = hash12(sc.xz + sc.y * 7.7 + 4.7);
+					vec3 pc = pick < 0.75 ? vec3(0.12, 0.36, 1.0) : (pick < 0.9 ? vec3(0.95, 0.96, 1.0) : vec3(0.5, 0.8, 1.0));
+					glow = (col * 0.45 + pc * on_pt * dotm * 1.8) * smoothstep(0.0, 1.5, up);   // a faint green body: the bulbs light their own branches
 				}
 			}
 		}
