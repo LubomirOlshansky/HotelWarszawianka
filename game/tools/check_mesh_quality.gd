@@ -32,6 +32,12 @@ const Fakes := preload("res://tools/fakes.gd")
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
+	"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
+	"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
+	"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
+	"lilpopow_warecka": 2075, "rezydencja_warecka": 1800, "arkada": 1480,  # Row 209 spec budgets
+	"biurowiec_sklepienie": 1450, "prokuratura_praga": 1250, "kamienica_rozyckiego": 1250,
+	"helvetia": 2650, "zus_senatorska": 2650,  # Row 210, Phase 1 spec budgets.
 	"ibis_stare_miasto": 2650,  # Row 211, pre-build facade budget.
 	"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
 	"pomnik_reagana": 240,
@@ -43,12 +49,6 @@ const BUDGET := {
 	"pomnik_kosciuszki": 740,
 	"pomnik_solidarnosci": 320,
 	"memorial_wolnego_slowa": 170,
-	"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
-	"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
-	"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
-	"lilpopow_warecka": 2075, "rezydencja_warecka": 1800, "arkada": 1480,  # Row 209 spec budgets
-	"biurowiec_sklepienie": 1450, "prokuratura_praga": 1250, "kamienica_rozyckiego": 1250,
-	"helvetia": 2650, "zus_senatorska": 2650,  # Row 210, Phase 1 spec budgets.
 	"plac_zamkowy_north": 5000,
 	"zaglebie_row": 850,
 	"nowolipie17b": 2250,

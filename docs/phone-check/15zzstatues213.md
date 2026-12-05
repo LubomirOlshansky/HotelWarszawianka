@@ -1,0 +1,2 @@
+part: 4
+| 15zzstatues213 | Visit the nine row 213 monuments from Ujazdowskie to Plac Żelaznej Bramy, Kopernika and Mysia by day, at dusk, in Evening and after 01:00 | Check stone and bronze silhouettes, the Dmowski and Korfanty fixtures and the Kościuszko wash by hour. The sculptures have no windows. Check that nearby city windows keep their normal hours, and compare BENCH with a bilingual landmark card open. | Row 213 monuments |

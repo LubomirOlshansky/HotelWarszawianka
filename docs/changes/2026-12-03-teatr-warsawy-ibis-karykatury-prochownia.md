@@ -3,6 +3,7 @@
 ## Backlog
 
 - found: The hotel’s Bonifraterska return crosses the playable-map edge.
+- fixed: The hotel's base and arcade piers replace the mapped hotel collision. There is no terrain cut.
 
 ## Roadmap
 

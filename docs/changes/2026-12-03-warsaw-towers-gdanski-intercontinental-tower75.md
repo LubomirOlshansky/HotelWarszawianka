@@ -3,6 +3,7 @@
 ## Backlog
 
 - fixed: Warsaw Towers' duplicate street block and the generic shells at Dworzec Gdański
+- fixed: Warsaw Towers' podium and annex and Dworzec Gdański's hall and wings replace the old building collision. The station covers sit over the existing approaches without a terrain cut. Warsaw Towers also leaves the terrain intact.
 
 ## Roadmap
 

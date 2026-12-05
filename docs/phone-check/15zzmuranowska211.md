@@ -1,0 +1,2 @@
+part: 4
+| 15zzmuranowska211 | Open BENCH and approach Hotel Żuraw from the playable side of Muranowska. Tap its card and fly over the court and east return. Repeat by day, at dusk, at 21:00 and at 03:00. | Check the paired windows, arcade piers, open court and separate North Gate block. Watch the guest rooms change by the hour while the cream lobby and hotel letters stay lit. Check frame time and the east return at the playable-map edge. | Hotel Żuraw, row 211 |
