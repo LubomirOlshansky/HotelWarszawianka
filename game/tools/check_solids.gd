@@ -209,7 +209,10 @@ const TOTAL := 45460
 ## recorded only TOTAL (rows 80, 82, 83 -409, the tunnel lids +116, rows 203 to 205 -11 among them), so
 ## this number had drifted unrecorded; TOTAL measured on the same commit with `--record
 ## --barriers=classic` on a classic bake is 46377, as recorded. `--barriers=typed` measures the same.
-const TOTAL_TYPED := 46096
+## 2026-12-05, after merging main 14a4b494 (rows 206 to 209: TOTAL -917 on main): measured again with its
+## own `--record` on a fresh panels bake of the merge, both city paths equal: 45179 (the same -917: those
+## rows change building faces, which no barrier look touches).
+const TOTAL_TYPED := 45179
 
 var problems: Array[String] = []
 var verbose := false
