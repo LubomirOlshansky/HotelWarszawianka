@@ -15,6 +15,19 @@ const SKINS := [
 	# walls on the river side of the courtyard in the Vistula front's cream (`pale`), not salmon.
 	# The Royal Castle is one model, whole (F, 2026-11-26, pass 3: old_town.gd `_build_zamek`): no LoD2 is left.
 	{"key": "zamek", "osm": "Zamek Królewski", "model": true, "mode": M_MONUMENT, "wall": ZAMEK_WALL, "roof": ZAMEK_ROOF},
+	{"key": "palac_pod_blacha", "osm": "Pałac Pod Blachą", "model": true, "mode": M_STONE,
+			"wall": BLACHA_WALL, "roof": BLACHA_COPPER, "run": [-551.15, -1462.96]},
+	{"key": "biblioteka_krolewska", "osm": "Biblioteka Królewska", "model": true, "mode": M_STONE,
+			"wall": BLACHA_WALL, "roof": BIBLIOTEKA_ROOF},
+	# Only the Dean’s House, tenements, café ranges and east lane wings. The two
+	# extra points cover the raised bridge and the café joint’s offset LoD2 centre.
+	{"key": "plac_zamkowy_north", "osm": "Dwór Dziekana Kapituły", "model": true,
+			"at": [Vector2(-715.0, -1598.0), Vector2(-701.5, -1584.9), Vector2(-670.2, -1594.4),
+				Vector2(-660.7, -1609.4), Vector2(-682.0, -1582.0), Vector2(-659.8, -1618.4),
+				Vector2(-646.5, -1635.1), Vector2(-663.0, -1655.0), Vector2(-646.3, -1662.3),
+				Vector2(-665.9, -1644.0), Vector2(-660.1, -1647.5)],
+			"runs": [[-681.97, -1584.56], [-668.18, -1642.77]],
+			"mode": M_STONE, "wall": "#c6bcaa", "roof": "#b46247"},
 	# The cathedral's roof is green copper (2026-11-14, photo and orthophoto); LoD2 draws it steeper than
 	# the default 0.7, so `steep` 0.3 keeps its slopes in the roof colour, not the brick.
 	# Floodlit at night like the real one (F, 2026-11-26; M_GOTHIC_LIT).

@@ -410,6 +410,15 @@ const INFO := {
 	"artes_liberales": ["Biała Willa",
 			"Dobra 72, jasna willa UW za dziedzińcem i dwoma skrzydłami.",
 			"Dobra 72, a pale university villa behind a court and two wings."],
+	"palac_pod_blacha": ["Pałac pod Blachą",
+			"Barokowy pałac na skarpie. Miedziany dach góruje nad dziedzińcem.",
+			"A Baroque palace with a copper roof above its court."],
+	"biblioteka_krolewska": ["Biblioteka Królewska",
+			"Klasycystyczne skrzydło między pałacem a ogrodem zamkowym.",
+			"A Classicist wing between the palace court and the castle gardens."],
+	"plac_zamkowy_north": ["Północna zabudowa placu Zamkowego",
+			"Kamienice, Dwór Dziekana i dziedziniec między katedrą a zamkiem.",
+			"The Dean’s House, tenements and a court north of the castle."],
 	"zamek": ["Zamek Królewski",
 			"Zniszczony w 1944 roku, odbudowany w latach 1971–1984.",
 			"Destroyed in 1944, rebuilt in 1971–1984."],
@@ -3059,9 +3068,15 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"teatr":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the portico is ours
 				_build_teatr(s)
+			"plac_zamkowy_north":
+				_build_plac_zamkowy_north(s)
 			"zamek":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the towers' helms, the Vistula front, the plinth are ours
 				_build_zamek(s)
+			"palac_pod_blacha":
+				_build_palac_pod_blacha(s)
+			"biblioteka_krolewska":
+				_build_biblioteka_krolewska(s)
 			"ratusz":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the colonnades and portico are ours
 				_build_ratusz(s)

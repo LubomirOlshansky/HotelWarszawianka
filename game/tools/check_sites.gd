@@ -29,6 +29,7 @@ const Fakes := preload("res://tools/fakes.gd")
 const BUDGET := {
 		"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 		"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
+		"plac_zamkowy_north": 5000,
 		"deski": 2900, "plaza_przystan": 1850,
 		"port_majami": 4200,
 		"port_wtw": 1400,
@@ -166,6 +167,7 @@ const BUDGET := {
 		"dosir": 1200, "szpital_praski": 3000,
 		"nik": 5000, "hotel_saski": 5000, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
 		"hotel_kasztel": 400, "hotel_canaletto": 400, "hotel_starowka": 400, "polonia": 1450, "ujazdowski": 1650, "sobieski": 1500,
+		"palac_pod_blacha": 3650, "biblioteka_krolewska": 1150,
 		"zamek": 24500, "arkady": 2400, "kino_muranow": 11000, "intraco": 3000, "dekalog_estate": 18000, "inflancka_pools": 1000, "zamkowy": 2900,
 		"gpxz": 12000, "centrum_praha": 4000, "targowa33a": 3000, "rainbow_center": 2500, "pod_sowami": 3500,
 		"manufaktura_praska": 5000, "na_okrzei": 3500, "polskie_radio": 3000,
@@ -266,6 +268,23 @@ func _centre(flat: Array) -> Vector2:
 
 
 func _check_zones(marks, data: Dictionary) -> void:
+	# LoD2 tests use the bounds centres (map_builder), including the joint in the tree court.
+	for at: Vector2 in [Vector2(-712.18, -1595.10), Vector2(-701.02, -1584.54),
+			Vector2(-679.03, -1627.47), Vector2(-669.09, -1595.60), Vector2(-657.25, -1608.06),
+			Vector2(-681.97, -1584.56), Vector2(-648.14, -1637.44),
+			Vector2(-660.56, -1652.65), Vector2(-650.38, -1660.21)]:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "plac_zamkowy_north":
+			problems.append("plac_zamkowy_north: LoD2 run at %s would stay" % at)
+	for at: Vector2 in [Vector2(-707.04, -1640.60), Vector2(-717.8, -1608.9),
+			Vector2(-741.75, -1656.25), Vector2(-629.43, -1617.06), Vector2(-666.55, -1670.95)]:
+		if _host_at(marks, at, {}).get("key") == "plac_zamkowy_north":
+			problems.append("plac_zamkowy_north: neighbour at %s would be dropped" % at)
+	for entry: Array in [["zamek", Vector2(-635.0, -1556.0)], ["arkady", Vector2(-563.0, -1581.0)],
+			["mansjonaria", Vector2(-690.12, -1575.71)]]:
+		if _host_at(marks, entry[1], {}).get("key") != entry[0]:
+			problems.append("plac_zamkowy_north: %s lost its outline" % entry[0])
+	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_151852489"):
+		problems.append("plac_zamkowy_north: the library street block is missing")
 	# The 14 retail partitions and the 17B OSM shell belong to the two whole models.
 	for i in range(7127, 7141):
 		var at := _centre(data["buildings"][i]["p"])
@@ -650,6 +669,25 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for neighbour: String in ["blk_28513067", "blk_1630491"]:
 		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == neighbour):
 			problems.append("Row 78: the neighbouring street block %s is missing" % neighbour)
+	# The palace's LoD2 centre is in the open court. The Library and both castle neighbours
+	# have independent zones, including where the gardens' broad ARK_BOX reaches the Library.
+	var castle_south := {
+		Vector2(-551.15, -1462.96): "palac_pod_blacha",
+		Vector2(-533.4, -1468.5): "palac_pod_blacha",
+		Vector2(-561.6, -1475.1): "palac_pod_blacha",
+		Vector2(-540.3, -1450.6): "palac_pod_blacha",
+		Vector2(-559.56, -1482.11): "biblioteka_krolewska",
+		Vector2(-557.9, -1487.0): "biblioteka_krolewska",
+		Vector2(-598.4, -1471.1): "zamek",
+		Vector2(-595.2, -1462.8): "zamek",
+		Vector2(-519.2, -1500.0): "arkady",
+	}
+	for at: Vector2 in castle_south:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != castle_south[at]:
+			problems.append("%s: wrong replacement of the castle precinct at %s" % [castle_south[at], at])
+	for at: Vector2 in [Vector2(-566.0, -1464.0), Vector2(-534.0, -1501.0), Vector2(-516.0, -1449.0)]:
+		if marks.replaces(at):
+			problems.append("castle precinct: open ground at %s is in a replacement zone" % at)
 	# Queue #49 (Wola): the three named runs go, their neighbours and street blocks as checked.
 	for at: Vector2 in [Vector2(-2301.0, -448.0), Vector2(-2446.0, -388.0), Vector2(-2847.0, -677.0)]:
 		if not marks.replaces(at):
@@ -1868,8 +1906,12 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_pomnik_ak()
 		"sobieski":
 			marks._build_sobieski(s)
+		"plac_zamkowy_north":
+			marks._build_plac_zamkowy_north(s)
 		"zamek":
 			marks._build_zamek(s)
+		"palac_pod_blacha", "biblioteka_krolewska":
+			marks.build(rec, Rect2(), key)
 		"arkady":
 			marks._build_arkady(s)
 		"zamkowy":
