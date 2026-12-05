@@ -146,6 +146,8 @@ SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote T
               "Ibis Warszawa Stare Miasto",  # Row 211
               "Warsaw Towers", "Dworzec Warszawa Gdańska",  # Row 212
               "Kolmex", "Prime Corporate Center",  # Row 215: upper L, shaft, wing and crown
+              "Miejskie Przedsiębiorstwo Wodociągów i Kanalizacji",  # Row 218
+              "Dom Dziennikarza", "Allegro", "Katakumby",  # Row 219
               "Biblioteka Publiczna m.st. Warszawy",  # Koszykowa library's unnamed rear halls
               'Trybuna "Kamienna"']
 SITE_PAD = 12.0

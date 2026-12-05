@@ -2119,8 +2119,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks._id = k + 1
 	var walls0 := map._wall_faces.size()
 	match key:
-		"palac_lubomirskich", "kamienica_krasinskich", "concept_tower", "kolmex_prime", "mpwik":
-		"dom_dziennikarza", "allegro", "katakumby":
+		"mpwik", "dom_dziennikarza", "allegro", "katakumby":
 			marks.build(rec, Rect2(), key)
 		"palac_lubomirskich", "kamienica_krasinskich", "concept_tower", "kolmex_prime":
 			marks.build(rec, Rect2(), key)

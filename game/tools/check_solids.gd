@@ -184,6 +184,8 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## the sample. Measured against a fresh scoped bake.
 ## 2026-12-05 (row 210: +0): then-main 45460 + 0 = 45460.
 ## The five new model perimeters lie outside the sample. A fresh scoped bake matched runtime by class.
+## 2026-12-05 (rows 218, 219: +0): Classic then-main 45460 + 0 = 45460.
+## The replacement walls are outside the six sampled sectors. A fresh scoped bake matched both paths by class.
 const TOTAL := 45460
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (until the
 ## switch-on of 2026-12-05 the palette's key was classic and verify ran TOTAL; since then it runs this,
@@ -220,6 +222,8 @@ const TOTAL := 45460
 ## 2026-12-05 (rows 214, 215: +0): the replacement building colliders are outside these six sectors.
 ## Fresh scoped bakes matched runtime by class. Panels (TOTAL_TYPED): then-main 45179 + 0 = 45179.
 ## Classic (TOTAL): then-main 45460 + 0 = 45460.
+## 2026-12-05 (rows 218, 219: +0): Panels then-main 45179 + 0 = 45179.
+## The same six sectors matched on both paths in the fresh panels bake.
 const TOTAL_TYPED := 45179
 
 var problems: Array[String] = []
