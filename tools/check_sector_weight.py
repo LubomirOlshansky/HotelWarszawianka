@@ -44,8 +44,9 @@ fresh cloud bake in the new default look (5314 -> 5552 nodes, 3720 -> 3897 piece
 MB). Of that, the panels look itself: against main's classic bake of the same commit (5424 nodes,
 3769 pieces, 199.2 MB) +128 nodes and pieces, a sector's `Panels` MultiMesh (W4) and
 its `Slogans` mesh where it has a painted slogan or banner (W9), +1.2 MB; the rest is main's drift
-since the last record (main's own classic bake was within 10 % of it). Six sectors went over +10 %
-in nodes or pieces this way (s_-1_-4, s_-3_3, s_-4_-3, s_-5_-5: one or two nodes each on 40 to 60).
+since the last record (main's own classic bake was within 10 % of it). Eight sectors went over
++10 % this way: six in nodes or pieces (s_-1_-4, s_-3_3, s_-4_-3, s_-5_-5, s_4_3, s_-7_-6: one or
+two nodes each on small counts) and two in bytes only (s_-7_-4, s_3_3).
 
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
