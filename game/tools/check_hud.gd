@@ -344,6 +344,7 @@ func _check_screen(screen: Vector2i) -> int:
 	_check_target_pointer(hud, bubbles, screen, tag)
 	_check_finger_hint(hud, bubbles, tag)
 	_check_arrows(hud, tag)
+	_check_strip(hud, tag)
 	# The longest call the map gives (the longest hospital name), Polish over English as in missions.gd.
 	var call_pl := "Ranny rowerzysta: Aleksandra Krywulta. Wystarczy auto albo helikopter.\nSzpital: Samodzielny Szpital Kliniczny im. prof. Witolda Orłowskiego · czas 3:40"
 	var call_en := "A cyclist is hurt: the car or the helicopter will do. Get them to the hospital in 3:40."
@@ -1615,6 +1616,50 @@ func _check_finger_hint(hud: CanvasLayer, bubbles: Control, tag: String) -> void
 ## in the HUD's no-go rects, the left arrow left of the right one; a finger down on an arrow steers
 ## that way, rolling onto the other switches, lifting lets go; and drive_controls.gd ramps a held
 ## arrow from ARROW_START to full lock in ARROW_RAMP s.
+## The slider loop (tester 2026-12-05): a thumb that lands on an end of the hinted steering strip
+## steers that way at once (before, the strip centred under the thumb and steered zero); one that
+## lands off the hint still starts at zero; the knob shows at rest and grows when pressed.
+func _check_strip(hud: CanvasLayer, tag: String) -> void:
+	var pt: float = hud.pt
+	for lefty in [false, true]:
+		hud.clear_all()
+		hud.set_left_handed(lefty)
+		hud.set_scheme(1)
+		hud.set_arrows_layout(false)
+		var side := "left-handed" if lefty else "right-handed"
+		var o: Vector2 = hud.call("_strip_hint_centre")
+		for dir in [-1.0, 1.0]:
+			hud.release_all()
+			var at := o + Vector2(dir * 44.0 * pt, 0.0)
+			var ev := InputEventScreenTouch.new()
+			ev.index = 0
+			ev.pressed = true
+			ev.position = at
+			hud.call("_input", ev)
+			var sx: float = (hud.get("stick") as Vector2).x
+			if signf(sx) != dir or absf(sx) < 0.9:
+				problems.append("%s strip (%s): a thumb on the hint's %s arrow steers %.2f, not full that way" % [tag, side, "left" if dir < 0 else "right", sx])
+			ev.pressed = false
+			hud.call("_input", ev)
+		# Off the hint (higher up the screen), the strip still centres under the thumb.
+		var off := o + Vector2(0.0, -80.0 * pt)
+		var ev2 := InputEventScreenTouch.new()
+		ev2.index = 0
+		ev2.pressed = true
+		ev2.position = off
+		hud.call("_input", ev2)
+		if hud.call("_on_strip_hint", off) or absf((hud.get("stick") as Vector2).x) > 0.001:
+			problems.append("%s strip (%s): a thumb off the hint does not start at zero" % [tag, side])
+		ev2.pressed = false
+		hud.call("_input", ev2)
+	hud.set_left_handed(false)
+	hud.release_all()
+	var r0: float = hud.strip_knob_r(0.0)
+	var r1: float = hud.strip_knob_r(float(hud.STRIP_KNOB_GROW))
+	if not is_equal_approx(r0, float(hud.STRIP_KNOB_REST)) or not is_equal_approx(r1, float(hud.STRIP_KNOB_HELD)) or r1 <= r0:
+		problems.append("%s strip: the knob does not grow from %.0f to %.0f pt (%.1f -> %.1f)" % [tag, float(hud.STRIP_KNOB_REST), float(hud.STRIP_KNOB_HELD), r0, r1])
+
+
 func _check_arrows(hud: CanvasLayer, tag: String) -> void:
 	var pt: float = hud.pt
 	var safe: Rect2 = hud.get("_safe")
