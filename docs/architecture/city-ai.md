@@ -43,6 +43,7 @@ pedestrians.gd  walkers on footways in one MultiMesh, plus fixed "slots" other s
      ├─ fans.gd          football fans on match evenings
      └─ wellness.gd      sound healing, yoga and other park circles
 plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMeshes, sleeps beyond 190 m, same flush rule as eggs.gd); also the Christmas tree's light-up ramp (shader global tree_light)
+  └─ zamkowy_christmas.gd  its Christmas evening: the tree-lighting crowd (phones up, a cheer at the star), Santas by the stage, Santa's sleigh with the flying boars (santa_sleigh.gd, boar.gd) circling over the castle; shown only after dusk
 ```
 
 ## 2. Traffic (`traffic.gd`, `lane_graph.gd`)

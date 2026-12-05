@@ -2109,7 +2109,7 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 	if eggs != null:
 		eggs.flushed.connect(sfx.pigeons)
 	if zamkowy_life != null:
-		zamkowy_life.flushed.connect(sfx.pigeons)
+		zamkowy_life.sfx = sfx  # its flock's wings and the Christmas crowd's cheer
 	if jobs != null:
 		jobs.jars.connect(sfx.jars)
 	# Loop MW-5: the city's sounds at the notebook's places (the clubs, the metro, the bells, the

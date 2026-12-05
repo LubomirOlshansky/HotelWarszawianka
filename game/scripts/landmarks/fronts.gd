@@ -331,6 +331,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"389854111",  # Prime Corporate Center is rebuilt from its shaft, wing and crown.
 	"239291184",  # Warsaw Towers replaces this street-block model.
 	"306124863",  # Astoria's whole office replaces this partial street block.
 	"242689576", "32125677",  # Wise Point and LIFE Building: rebuilt from podium to roof.
@@ -399,6 +400,7 @@ const LM_BLOCKS := [
 	"1312753929", "449271424",  # Moxy Warsaw City and ibis Styles Warszawa City in wola.gd
 	"24881939",  # Pałac Tyszkiewiczów-Potockich in old_town.gd
 	"1899148",  # Kamienica Wolfa Krongolda in wola.gd
+	"2055160", "34627281",  # The whole Krasiński block and Lubomirski Palace.
 	# Filtry owns the precinct buildings, lawns and chamber entrances as one site.
 	"44943727", "166221163", "166221164", "166221165", "166221166", "166221167",
 	"166221168", "166221169", "166221170", "166221171", "166221172", "166221173",

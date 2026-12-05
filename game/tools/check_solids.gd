@@ -217,6 +217,9 @@ const TOTAL := 45460
 ## 2026-12-05 (rows 211, 212, 213: +0): then-main 45179 + 0 = 45179 in panels.
 ## The new site colliders are outside these six sectors. Fresh scoped bakes matched by class on
 ## both paths. The separate classic measurement also kept then-main's 45460 (+0).
+## 2026-12-05 (rows 214, 215: +0): the replacement building colliders are outside these six sectors.
+## Fresh scoped bakes matched runtime by class. Panels (TOTAL_TYPED): then-main 45179 + 0 = 45179.
+## Classic (TOTAL): then-main 45460 + 0 = 45460.
 const TOTAL_TYPED := 45179
 
 var problems: Array[String] = []
