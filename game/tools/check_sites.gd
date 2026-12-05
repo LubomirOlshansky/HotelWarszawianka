@@ -28,6 +28,7 @@ const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
 		"ibis_stare_miasto": 2650,  # Row 211
+		"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
 		"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 		"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 		"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
@@ -273,6 +274,27 @@ func _centre(flat: Array) -> Vector2:
 
 
 func _check_zones(marks, data: Dictionary) -> void:
+	# Row 212: LoD2 bounds centres and OSM shell centres for the two named whole buildings.
+	var row_212_runs := {
+		"warsaw_towers": [Vector2(-1488.98, 251.92), Vector2(-1512.05, 263.33),
+			Vector2(-1491.5, 252.1), Vector2(-1506.5, 259.2), Vector2(-1522.9, 280.8)],
+		"dworzec_gdanski": [Vector2(-2005.93, -2707.18), Vector2(-2007.9, -2717.8),
+			Vector2(-2010.2, -2694.5), Vector2(-2028.3, -2725.9)],
+	}
+	for key: String in row_212_runs:
+		for at: Vector2 in row_212_runs[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: LoD2 run or OSM shell at %s would stay" % [key, at])
+	for at: Vector2 in [Vector2(-1553.66, 207.12), Vector2(-1545.76, 272.2),
+			Vector2(-1966.95, -2727.92), Vector2(-1978.53, -2728.33),
+			Vector2(-2051.3, -2675.8)]:
+		if marks.replaces(at):
+			problems.append("row 212: neighbouring shell or rail service building at %s would be replaced" % at)
+	# The east parcel already has city treatment of its own.
+	if _host_at(marks, Vector2(-1446.0, 247.7), {}).get("key") == "warsaw_towers":
+		problems.append("warsaw_towers: the east parcel belongs to another site")
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_239291184"):
+		problems.append("warsaw_towers: the replaced street block is still a site")
 	# LoD2 tests use the bounds centres (map_builder), including the joint in the tree court.
 	for at: Vector2 in [Vector2(-712.18, -1595.10), Vector2(-701.02, -1584.54),
 			Vector2(-679.03, -1627.47), Vector2(-669.09, -1595.60), Vector2(-657.25, -1608.06),
@@ -1984,6 +2006,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	var walls0 := map._wall_faces.size()
 	match key:
 		"biurowiec_sklepienie", "prokuratura_praga", "kamienica_rozyckiego", "helvetia", "zus_senatorska":
+		"warsaw_towers", "dworzec_gdanski":
 			marks.build(rec, Rect2(), key)
 		"swedecenter", "collegium_anatomicum", "park_avenue", "astoria", "centrum_jasna", "hotel_mazowiecki":
 		"swedecenter", "collegium_anatomicum", "park_avenue", "astoria", "centrum_jasna", "hotel_mazowiecki", \

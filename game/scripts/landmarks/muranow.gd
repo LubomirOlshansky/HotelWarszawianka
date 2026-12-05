@@ -6222,3 +6222,198 @@ func _opera_housing_fronts(ring: PackedVector2Array, east: bool) -> void:
 				bays.append(1)
 			kit_panes(kit_rhythm(0.7, width - 0.7, bays), rows.slice(1, 3), 1.35, 1.4, OPERA_GLASS)
 		kit_shade(0.28, width - 0.28, _g + (16.95 if east else 14.15), 0.22, OPERA_WALL)
+
+
+# --- The northern station and metro hall (docs/landmarks/specs/dworzec_gdanski.md) -----------
+
+const GDANSK_STATION_ORIGIN := Vector2(-2023.1, -2683.1)
+const GDANSK_STATION_AXIS := Vector2(0.932, -0.362)
+const GDANSK_STATION_WALL := Color("#c6c4ba")
+const GDANSK_STATION_BASE := Color("#938677")
+const GDANSK_STATION_ROOF := Color("#525760")
+const GDANSK_HALL_ROOF := Color("#5d6269")
+const GDANSK_STATION_COVER := Color("#647b87")
+const GDANSK_STATION_FRAME := Color("#49585e")
+const GDANSK_STATION_GLASS := Color("#7e989d")
+const GDANSK_STATION_STREET_BAYS := [1, 1, 2, 2, 2, 2, 2, 2, 1, -1]
+const GDANSK_METRO_COVER := Rect2(1.9, -0.35, 12.9, 7.0)
+const GDANSK_REAR_COVER := Rect2(5.5, -45.5, 16.4, 5.8)
+
+
+func _find_dworzec_gdanski(outline: PackedVector2Array) -> void:
+	if outline.size() >= 3:
+		kit_front(GDANSK_STATION_ORIGIN, GDANSK_STATION_ORIGIN + GDANSK_STATION_AXIS)
+		_add_site("dworzec_gdanski", [outline, _lrect(GDANSK_METRO_COVER), _lrect(GDANSK_REAR_COVER)])
+
+
+func _build_dworzec_gdanski(site: Dictionary, sign_text: String) -> void:
+	kit_front(GDANSK_STATION_ORIGIN, GDANSK_STATION_ORIGIN + GDANSK_STATION_AXIS)
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var bar := _lrect(Rect2(0.0, -9.65, 45.0, 9.65))
+	var base := _lrect(Rect2(0.55, -9.64, 43.9, 8.55))
+	_prism(base, _g - 1.0, _g + 3.35, GDANSK_STATION_BASE, Color.TRANSPARENT)
+	_prism(bar, _g + 3.35, _g + 8.6, GDANSK_STATION_WALL, GDANSK_STATION_ROOF)
+	_soffit(bar, _g + 3.35, GDANSK_STATION_BASE)
+	_collide(base)
+
+	var west := _lpoly([[1.3, -9.7], [1.3, -24.5], [13.7, -24.6], [17.5, -38.8],
+		[21.8, -37.1], [18.0, -22.0], [17.3, -18.7], [10.0, -18.7], [10.0, -9.58]])
+	var east := _lpoly([[37.0, -9.5], [37.3, -14.9], [38.4, -21.5], [39.6, -27.8],
+		[42.1, -34.9], [48.6, -32.3], [46.5, -26.2], [47.2, -25.4], [45.5, -18.2],
+		[44.85, -9.52]])
+	for wing: PackedVector2Array in [west, east]:
+		_prism(wing, _g - 1.0, _g + 4.8, GDANSK_STATION_WALL, GDANSK_STATION_ROOF)
+		_collide(wing)
+	_gdansk_station_hall()
+
+	kit_front(GDANSK_STATION_ORIGIN, GDANSK_STATION_ORIGIN + GDANSK_STATION_AXIS)
+	var metro_cover := _lrect(GDANSK_METRO_COVER)
+	var rear_cover := _lrect(GDANSK_REAR_COVER)
+	_gdansk_station_cover(metro_cover, 4.0, 1.05, true)
+	_gdansk_station_cover(rear_cover, 2.1, 4.2, false)
+	kit_front(GDANSK_STATION_ORIGIN, GDANSK_STATION_ORIGIN + GDANSK_STATION_AXIS)
+	_lbox(8.8, -42.0, 1.7, 1.3, _g - 1.0, _g + 4.5, GDANSK_STATION_WALL)
+	_lbox(3.5, -24.8, 2.45, 1.0, _g - 1.0, _g + 2.9, GDANSK_STATION_BASE, M_STONE, Color("#98594d"))
+	_lbox(37.9, -38.1, 1.25, 0.9, _g - 1.0, _g + 4.2, GDANSK_STATION_WALL, M_STONE, GDANSK_STATION_ROOF)
+	for vent: Vector2 in [Vector2(4.4, -4.2), Vector2(9.5, -6.0), Vector2(13.7, -3.5),
+			Vector2(18.3, -5.5), Vector2(21.4, -2.3), Vector2(24.7, -6.6), Vector2(27.2, -3.0),
+			Vector2(32.8, -5.8), Vector2(39.8, -4.6)]:
+		_lbox(vent.x, vent.y, 0.48, 0.36, _g + 8.6, _g + 9.12, GDANSK_STATION_WALL.darkened(0.20))
+
+	_gdansk_station_facades(bar, base, west, east, sign_text)
+
+
+## Cross sections from the forecourt bar to the tracks define the hall's camber and sweep.
+func _gdansk_station_hall() -> void:
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	var heights := PackedFloat32Array()
+	for section: Array in [[16.85, -9.4, 37.4, -9.25, 8.0], [17.1, -16.5, 37.8, -15.6, 8.55],
+			[18.3, -24.5, 38.7, -21.8, 9.0], [20.0, -32.5, 40.35, -28.0, 9.2],
+			[22.0, -39.0, 42.8, -34.9, 9.0], [20.0, -44.6, 42.9, -35.65, 8.85]]:
+		left.append(_w(section[0], section[1]))
+		right.append(_w(section[2], section[3]))
+		heights.append(_g + float(section[4]))
+	var ring := left.duplicate()
+	for i in range(right.size() - 1, -1, -1):
+		ring.append(right[i])
+	for i in left.size() - 1:
+		var j := i + 1
+		var a := Vector3(left[i].x, heights[i], left[i].y)
+		var b := Vector3(right[i].x, heights[i], right[i].y)
+		var c := Vector3(right[j].x, heights[j], right[j].y)
+		var d := Vector3(left[j].x, heights[j], left[j].y)
+		_gdansk_station_wall(a, d, _out(ring, left[i], left[j]), _g - 1.0, GDANSK_STATION_WALL)
+		_gdansk_station_wall(c, b, _out(ring, right[j], right[i]), _g - 1.0, GDANSK_STATION_WALL)
+		var uv := Vector2(-1, -1)
+		_tri(a, b, c, (b - a).cross(c - a).normalized(), GDANSK_HALL_ROOF, uv, uv, uv, -1.0)
+		_tri(a, c, d, (c - a).cross(d - a).normalized(), GDANSK_HALL_ROOF, uv, uv, uv, -1.0)
+
+	var end := left.size() - 1
+	_gdansk_station_wall(Vector3(left[end].x, heights[end], left[end].y),
+			Vector3(right[end].x, heights[end], right[end].y), _out(ring, left[end], right[end]),
+			_g - 1.0, GDANSK_STATION_WALL)
+	_gdansk_station_wall(Vector3(right[0].x, heights[0], right[0].y),
+			Vector3(left[0].x, heights[0], left[0].y), _out(ring, right[0], left[0]),
+			_g - 1.0, GDANSK_STATION_WALL)
+	_collide(ring)
+	_lbox(24.5, -28.7, 1.15, 0.68, _g + 8.92, _g + 9.9, GDANSK_STATION_WALL.darkened(0.25))
+	_lbox(34.2, -15.3, 0.64, 0.5, _g + 8.25, _g + 9.35, GDANSK_STATION_WALL.darkened(0.16))
+	for i in range(1, end):
+		for edge: int in [i, ring.size() - i - 2]:
+			var a := ring[edge]
+			var b := ring[edge + 1]
+			var width := kit_front_out(a, b, _out(ring, a, b))
+			kit_night("public_dark", 9.2)
+			kit_ribbon(0.16, width - 0.16, _g + 5.4, 1.25, 2.6, GDANSK_STATION_FRAME, GDANSK_STATION_GLASS)
+	var width := kit_front_out(left[end], right[end], _out(ring, left[end], right[end]))
+	kit_night("public_dark", 8.85)
+	var track_bays := [-1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -1]
+	var track_cols := kit_rhythm(0.24, width - 0.24, track_bays)
+	var module := (width - 0.48) / track_bays.size()
+	var start := track_cols.front() as float - module * 0.48
+	var finish := track_cols.back() as float + module * 0.48
+	_kquad(start - 0.06, finish + 0.06, _g + 1.82, _g + 8.09, 0.035, GDANSK_STATION_FRAME)
+	kit_panes(track_cols, [_g + 1.96], module - 0.12, 5.98,
+			GDANSK_STATION_GLASS.darkened(0.23), 0.065, false)
+	kit_face(0.075)
+	kit_lesenes(start, finish, _g + 1.85, _g + 8.07, track_cols.size() + 1,
+			GDANSK_STATION_FRAME.lerp(GDANSK_STATION_WALL, 0.52), 0.07)
+
+
+func _gdansk_station_wall(a: Vector3, b: Vector3, out: Vector2, bottom: float, colour: Color) -> void:
+	_quad(Vector3(a.x, bottom, a.z), Vector3(b.x, bottom, b.z), b, a,
+			Vector3(out.x, 0.0, out.y), colour)
+
+
+## Keep the signed stair wedge and apply glass to its existing planes.
+func _gdansk_station_cover(ring: PackedVector2Array, near_height: float, far_height: float, metro: bool) -> void:
+	var top := PackedVector3Array()
+	for i in ring.size():
+		top.append(Vector3(ring[i].x, _g + (near_height if i < 2 else far_height), ring[i].y))
+	var keep := _mode
+	_mode = M_GLASS_ROOF
+	_quad(top[0], top[1], top[2], top[3], (top[3] - top[0]).cross(top[1] - top[0]).normalized(),
+			GDANSK_STATION_COVER)
+	_mode = keep
+	for i in ring.size():
+		var j := (i + 1) % ring.size()
+		_gdansk_station_wall(top[i], top[j], _out(ring, ring[i], ring[j]),
+				_g - 0.65, GDANSK_STATION_COVER.darkened(0.20))
+		if i == 0:
+			continue
+		var width := kit_front_out(ring[i], ring[j], _out(ring, ring[i], ring[j]))
+		var base_height := minf(top[i].y, top[j].y)
+		kit_night("public_dark")
+		var y := _g + 0.3
+		var glass := GDANSK_STATION_GLASS.darkened(0.10)
+		var bays := 7.0 if width > 10.0 else 3.0
+		kit_ribbon(0.17, width - 0.17, y, base_height - y - 0.09,
+				width / bays, GDANSK_STATION_FRAME, glass)
+		if metro:
+			kit_crown_band(y + 0.07, y + 0.42, Color("#778d9a"), 0.19, width - 0.19)
+
+
+## The station bar reads as two runs of glass between end walls. Keep a central
+## break below for the entrance and a larger gap at the stair canopy.
+func _gdansk_station_facades(bar: PackedVector2Array, base: PackedVector2Array,
+		west: PackedVector2Array, east: PackedVector2Array, sign_text: String) -> void:
+	var length := kit_front_out(bar[2], bar[3], _out(bar, bar[2], bar[3]))
+	kit_night("public_dark", 8.6)
+	var centre := kit_rhythm(0.85, length - 0.85, GDANSK_STATION_STREET_BAYS)
+	var module := (length - 1.7) / 16.0
+	for i in centre.size():
+		var bays: int = GDANSK_STATION_STREET_BAYS[i]
+		var half := float(bays) * module * 0.5 - 0.11
+		kit_curtain(centre[i] - half, centre[i] + half, _g + 4.55, _g + 7.78,
+				module * 0.68, 4.1, GDANSK_STATION_GLASS, GDANSK_STATION_FRAME, GDANSK_STATION_WALL)
+	kit_shade(0.40, length - 0.40, _g + 8.15, 0.14, GDANSK_STATION_WALL)
+	kit_letters(sign_text, length * 0.55, _g + 8.48, 1.02, Color("#d7c58d"), M_LAMP)
+
+	var base_length := kit_front_out(base[2], base[3], _out(base, base[2], base[3]))
+	kit_night("public_dark", 3.35)
+	for u: float in kit_rhythm(0.45, base_length - 0.45, [-3, 1, 1, -3, 1, 1, 1, 1]):
+		kit_shopfront(u, _g + 0.10, _g + 2.56, 1.34, GDANSK_STATION_FRAME,
+				GDANSK_STATION_GLASS.darkened(0.17), GDANSK_STATION_BASE)
+	var door := base_length * 0.50
+	kit_lobby(door - 2.63, door + 2.63, 2.68, Color("#89867a"), true)
+	kit_face(0.13)
+	kit_lesenes(door - 2.59, door + 2.59, _g + 0.16, _g + 2.69, 5, GDANSK_STATION_FRAME, 0.10)
+
+	for face: Array in [
+		[bar, 1, [-2, 1, 1, 1, -2], 5.95, 0.80, 0.41],
+		[bar, 3, [-2, 1, 1, 1, 1, -1], 5.58, 0.86, 0.43],
+		[west, 0, [1, 1, 1, 1, -1], 1.74, 1.18, 0.62],
+		[west, 1, [-1, 1, 1, 1], 1.74, 1.18, 0.63],
+		[east, 7, [1, 1, -1], 1.62, 1.04, 0.43],
+	]:
+		var ring: PackedVector2Array = face[0]
+		var edge: int = face[1]
+		var rhythm: Array = face[2]
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark", 8.6)
+		kit_casements(kit_rhythm(0.38, width - 0.38, rhythm), [_g + float(face[3])],
+				face[4], face[5], GDANSK_STATION_FRAME, GDANSK_STATION_GLASS.darkened(0.14), Bars.NONE, false)

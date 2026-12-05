@@ -8385,3 +8385,174 @@ func _warecka_return(block: PackedVector2Array, attic: PackedVector2Array, podiu
 		else:
 			kit_shopfront(u, _g + 0.14, _g + 2.79, 0.96, WARECKA_FRAME, WARECKA_GLASS, WARECKA_TERRACE)
 	kit_shade(0.1, width - 0.1, _g + 6.36, 0.28, WARECKA_WALL)
+
+
+# --- Warsaw Towers, Sienna 39 (docs/landmarks/specs/warsaw_towers.md) -------------------------
+
+const WARSAW_TOWERS_ORIGIN := Vector2(-1535.3, 241.0)
+const WARSAW_TOWERS_AXIS := Vector2(0.940, -0.342)
+const WARSAW_TOWERS_WALL := Color("#c5ced3")
+const WARSAW_TOWERS_BRICK := Color("#997b70")
+const WARSAW_TOWERS_ROOF := Color("#4a515b")
+const WARSAW_TOWERS_HIP := Color("#9eafb9")
+const WARSAW_TOWERS_FRAME := Color("#4d626d")
+const WARSAW_TOWERS_GLASS := Color("#7794a5")
+const WARSAW_TOWERS_LONG_BAYS := [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1]
+const WARSAW_TOWERS_PODIUM := 18.5
+const WARSAW_TOWERS_TRANSFER := 25.9
+const WARSAW_TOWERS_SHAFT := 57.5
+
+
+func _build_warsaw_towers() -> void:
+	_mode = M_STONE
+	kit_front(WARSAW_TOWERS_ORIGIN, WARSAW_TOWERS_ORIGIN + WARSAW_TOWERS_AXIS)
+	var podium := _lrect(Rect2(0.0, 0.25, 49.85, 50.6))
+	var annex := _lrect(Rect2(-7.15, 33.65, 7.21, 17.12))
+	# The west annex drops to the yard. Set the podium datum from its own footprint.
+	var annex_grade := _ground_under(annex)
+	_g = _ground_under(podium)
+	_prism(podium, _g - 0.9, _g + WARSAW_TOWERS_PODIUM, WARSAW_TOWERS_BRICK, WARSAW_TOWERS_ROOF)
+	_prism(annex, annex_grade - 0.9, annex_grade + 4.3, WARSAW_TOWERS_BRICK.darkened(0.16), WARSAW_TOWERS_ROOF)
+	_collide(podium)
+	_collide(annex)
+
+	# The west wings rise above an open terrace. The recessed core carries the shaft.
+	var wings := _lpoly([[0.2, 0.5], [40.8, 0.65], [42.7, 13.0], [43.4, 25.6],
+		[42.8, 39.2], [40.9, 50.6], [0.2, 50.6], [0.2, 37.0], [25.5, 37.0],
+		[25.5, 17.3], [0.2, 17.3]])
+	_prism(wings, _g + WARSAW_TOWERS_PODIUM, _g + 28.2, WARSAW_TOWERS_WALL.darkened(0.12), WARSAW_TOWERS_ROOF)
+	for support: Vector2 in [Vector2(46.0, 8.0), Vector2(47.3, 15.3), Vector2(48.4, 23.3),
+			Vector2(48.4, 31.6), Vector2(48.1, 39.4), Vector2(46.9, 47.0)]:
+		_lbox(support.x, support.y, 0.32, 0.32, _g + WARSAW_TOWERS_PODIUM,
+				_g + WARSAW_TOWERS_TRANSFER, WARSAW_TOWERS_WALL.darkened(0.27))
+
+	var shaft := _lpoly([[28.2, -3.7], [33.4, -0.1], [39.8, 0.0], [44.5, -2.7],
+		[47.7, 7.5], [49.2, 16.5], [49.7, 25.7], [49.3, 35.5], [47.9, 44.6],
+		[44.7, 55.3], [39.3, 52.1], [33.1, 52.0], [28.2, 55.0], [25.4, 45.9],
+		[23.5, 36.2], [22.9, 25.6], [23.5, 15.0], [25.5, 5.0]])
+	_prism(shaft, _g + WARSAW_TOWERS_TRANSFER, _g + WARSAW_TOWERS_SHAFT, WARSAW_TOWERS_WALL, WARSAW_TOWERS_ROOF)
+	_soffit(shaft, _g + WARSAW_TOWERS_TRANSFER, WARSAW_TOWERS_WALL.darkened(0.31))
+	_warsaw_towers_roofs()
+	var north_beacon := _w(37.0, 3.4)
+	var south_beacon := _w(37.0, 48.1)
+	kit_aviation([Vector3(north_beacon.x, _g + 62.3, north_beacon.y),
+			Vector3(south_beacon.x, _g + 62.3, south_beacon.y)], 0.42)
+	_warsaw_towers_facades(podium, wings, shaft)
+
+
+## Inset crown, pitched skylights and the roof volumes above all three decks.
+func _warsaw_towers_roofs() -> void:
+	var crown := _lpoly([[30.0, 1.0], [43.0, 1.3], [45.0, 9.0], [47.1, 19.5],
+		[47.3, 28.0], [46.9, 38.5], [44.3, 49.9], [29.9, 49.9], [27.1, 41.8],
+		[25.4, 31.0], [25.4, 21.0], [27.2, 9.5]])
+	_prism(crown, _g + WARSAW_TOWERS_SHAFT, _g + 61.0, WARSAW_TOWERS_ROOF, WARSAW_TOWERS_ROOF)
+	var terrace := _lpoly([[44.0, 2.0], [47.0, 8.0], [49.0, 18.0], [49.3, 26.5],
+		[48.9, 35.5], [47.4, 44.5], [45.1, 51.8], [44.4, 49.7], [46.9, 38.5],
+		[47.5, 28.0], [47.3, 19.5], [45.2, 8.8], [43.2, 2.0]])
+	_cap(terrace, _g + WARSAW_TOWERS_SHAFT + 0.04, Color("#a99d8c"))
+	_frustum(_rect(36.6, 25.8, 8.0, 19.1), _g + 61.0,
+			_rect(36.6, 25.8, 4.8, 17.1), _g + 65.2, WARSAW_TOWERS_HIP, WARSAW_TOWERS_HIP.lightened(0.08))
+	for v: float in [3.4, 48.1]:
+		_lbox(37.0, v, 3.4, 1.65, _g + 61.0, _g + 62.3, WARSAW_TOWERS_ROOF.lightened(0.17))
+	for v: float in [10.0, 43.1]:
+		_lbox(7.2, v, 5.05, 4.1, _g + 28.2, _g + 30.3, WARSAW_TOWERS_WALL.darkened(0.20))
+		_frustum(_rect(7.2, v, 5.05, 4.1), _g + 30.3,
+				_rect(7.2, v, 3.1, 2.65), _g + 33.4, WARSAW_TOWERS_HIP, WARSAW_TOWERS_HIP.lightened(0.08))
+	for v: float in [3.45, 49.08]:
+		_lbox(6.5, v, 2.0, 1.1, _g + 28.2, _g + 29.5, WARSAW_TOWERS_ROOF.lightened(0.15))
+	_lbox(8.0, 26.8, 5.4, 1.75, _g + WARSAW_TOWERS_PODIUM, _g + 19.05, WARSAW_TOWERS_HIP.darkened(0.27))
+
+
+## The two bows run in different directions around the ring. Partition the eleven groups
+## at chord ends so every pane hugs its wall and the narrow bays frame the broad centre.
+func _warsaw_towers_facades(podium: PackedVector2Array, wings: PackedVector2Array,
+		shaft: PackedVector2Array) -> void:
+	var shaft_rows := [27.0, 30.75, 34.5, 38.25, 42.0, 45.75, 49.5, 53.25]
+	for face: Array in [
+		[3, [2, 2, 2, 2, 2, 1], WARSAW_TOWERS_GLASS],
+		[12, [2, 2, 2, 2, 3], WARSAW_TOWERS_GLASS.darkened(0.16)],
+	]:
+		var edge: int = face[0]
+		var from := 0
+		for groups: int in face[1]:
+			_warsaw_towers_bands(shaft, edge, WARSAW_TOWERS_LONG_BAYS.slice(from, from + groups),
+					shaft_rows, 2.15, face[2], face[0] == 3)
+			edge += 1
+			from += groups
+	for edge: int in [1, 10]:
+		var a := shaft[edge]
+		var b := shaft[edge + 1]
+		var width := kit_front_out(a, b, _out(shaft, a, b))
+		kit_night("office_rows", WARSAW_TOWERS_SHAFT)
+		kit_curtain(0.31, width - 0.31, _g + 26.7, _g + 55.6, 1.45, 3.75,
+				WARSAW_TOWERS_GLASS.darkened(0.26), WARSAW_TOWERS_FRAME.darkened(0.18), WARSAW_TOWERS_WALL)
+	for edge: int in [3, 4, 5, 6, 7, 8]:
+		var a := shaft[edge]
+		var b := shaft[edge + 1]
+		var width := kit_front_out(a, b, _out(shaft, a, b))
+		kit_shade(0.14, width - 0.14, _g + WARSAW_TOWERS_TRANSFER + 0.43, 0.28, WARSAW_TOWERS_FRAME)
+	for edge: int in [0, 2, 6, 8, 10]:
+		var rhythm := [-1, 1, 2, 2, 2, 1, -1]
+		var rows := [19.85, 22.95, 26.05]
+		_warsaw_towers_bands(wings, edge, rhythm, rows, 1.24, WARSAW_TOWERS_GLASS.darkened(0.12))
+	var podium_rows := [4.65, 8.0, 11.35, 14.7]
+	var podium_faces := [[1, 1, 2, 2, -1, 2, 1], WARSAW_TOWERS_LONG_BAYS,
+			[1, 2, 2, -1, 2, 1, 1], [-1, 2, 2, 2, 2, 2, 2, 2, 2, 2, -1]]
+	for edge in podium.size():
+		_warsaw_towers_bands(podium, edge, podium_faces[edge], podium_rows, 1.70, WARSAW_TOWERS_GLASS, edge == 1)
+
+	var east_width := kit_front_out(podium[1], podium[2], _out(podium, podium[1], podium[2]))
+	kit_night("office_rows", WARSAW_TOWERS_PODIUM)
+	for u: float in kit_rhythm(0.8, east_width - 0.8, [1, 2, 2, -1, 2, 2]):
+		kit_shopfront(u, _g + 0.22, _g + 2.98, 2.0, WARSAW_TOWERS_FRAME,
+				WARSAW_TOWERS_GLASS, WARSAW_TOWERS_BRICK)
+
+	var front := kit_front_out(podium[0], podium[1], _out(podium, podium[0], podium[1]))
+	kit_night("office_rows", WARSAW_TOWERS_PODIUM)
+	for u: float in kit_rhythm(0.9, front - 0.9, [1, 1, 2, 2, -1, 2, 1]):
+		if u < front * 0.46 or u > front * 0.61:
+			kit_shopfront(u, _g + 0.22, _g + 2.98, 1.65, WARSAW_TOWERS_FRAME,
+					WARSAW_TOWERS_GLASS, WARSAW_TOWERS_BRICK)
+	kit_lobby(front * 0.46, front * 0.61, 3.3, Color("#918273"))
+	kit_canopy(front * 0.535, _g + 3.66, front * 0.095, 1.15, WARSAW_TOWERS_FRAME, WARSAW_TOWERS_BRICK)
+	kit_face(0.13)
+	kit_lesenes(front * 0.465, front * 0.605, _g + 0.17, _g + 3.35, 5, WARSAW_TOWERS_FRAME, 0.11)
+
+
+## Build each office band out of one continuous frame and grouped panes. The opaque
+## corners and intermediate mullions stay in the same surface as the shaft.
+func _warsaw_towers_bands(ring: PackedVector2Array, edge: int, rhythm: Array,
+		rows: Array, height: float, glass: Color, divide_wide := false) -> void:
+	var a := ring[edge]
+	var b := ring[(edge + 1) % ring.size()]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	kit_night("office_rows", WARSAW_TOWERS_SHAFT)
+	var groups: Array = rhythm.duplicate()
+	if not _o.is_equal_approx(a):
+		groups.reverse()
+	var total := 0.0
+	for group: int in groups:
+		total += absf(group)
+	var margin := 0.18
+	var module := (width - 2.0 * margin) / total
+	var centres := kit_rhythm(margin, width - margin, groups)
+	var sills: Array[float] = []
+	var frame := WARSAW_TOWERS_FRAME
+	if rows[0] > WARSAW_TOWERS_TRANSFER:
+		frame = frame.lerp(WARSAW_TOWERS_WALL, 0.32)
+	for row: float in rows:
+		var y := _g + row
+		sills.append(y)
+		_kquad(margin, width - margin, y - 0.14, y + height + 0.12, 0.035, frame)
+	var index := 0
+	for group: int in groups:
+		if group < 0:
+			continue
+		var u := centres[index]
+		var panes := group if divide_wide else 1
+		var span := group * module / panes
+		var columns: Array[float] = []
+		for k in panes:
+			columns.append(u + (float(k) + 0.5 - float(panes) * 0.5) * span)
+		kit_panes(columns, sills, span - 0.13, height, glass, 0.065)
+		index += 1

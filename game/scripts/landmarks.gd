@@ -878,6 +878,12 @@ const INFO := {
 	"park_avenue": ["Park Avenue",
 			"Kamienne skrzydło i szklana wieża przy Wspólnej.",
 			"A stone wing and glass tower on Wspólna."],
+	"warsaw_towers": ["Warsaw Towers",
+			"Biurowiec przy Siennej 39 z wygiętą fasadą nad ceglastym cokołem.",
+			"A bowed office tower over a brick-coloured base at Sienna 39."],
+	"dworzec_gdanski": ["Dworzec Warszawa Gdańska",
+			"Stacja kolejowa i przesiadka do metra na północnym krańcu Muranowa.",
+			"Railway station and metro interchange in northern Muranow."],
 	"zegar": ["Kamienica pod Zegarem",
 			"Secesyjna kamienica z zegarem przy Chłodnej 20.",
 			"An Art Nouveau tenement with a clock at Chłodna 20."],
@@ -2517,6 +2523,8 @@ func _find_sites() -> void:
 		if key == "centrum_jasna":
 			sites[-1]["replaces_photo_front"] = "b11867"
 	_find_ibis_stare_miasto()
+	_add_site("warsaw_towers", [_landmark(INFO["warsaw_towers"][0])])
+	_find_dworzec_gdanski(_landmark(INFO["dworzec_gdanski"][0]))
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2926,6 +2934,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_collegium_anatomicum(s)
 			"park_avenue":
 				_build_park_avenue(s)
+			"warsaw_towers":
+				_build_warsaw_towers()
+			"dworzec_gdanski":
+				_build_dworzec_gdanski(s, String(INFO[key][0]).split(" ", true, 1)[1].to_upper())
 			"zegar":
 				_build_zegar(s)
 			"sanepid":
