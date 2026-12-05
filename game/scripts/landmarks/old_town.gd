@@ -422,7 +422,7 @@ const ZAMKOWY_SPRUCE := Color(0.03, 0.09, 0.11)
 const ZAMKOWY_SPRUCE_LIGHT := Color(0.04, 0.12, 0.15)
 const ZAMKOWY_BLUE := Color(0.18, 0.45, 1.0)
 const ZAMKOWY_ICE := Color(0.55, 0.85, 1.0)
-const ZAMKOWY_DROP := Color(0.96, 0.97, 1.0)
+const ZAMKOWY_DROP := Color(0.55, 0.62, 0.8)
 const ZAMKOWY_STAR := Color(1.0, 0.78, 0.25)
 
 
