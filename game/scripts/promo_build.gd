@@ -513,6 +513,11 @@ func _clip_material(mat: Material) -> ShaderMaterial:
 	for u: Dictionary in sh.get_shader_uniform_list(true):
 		var nm: String = u["name"]
 		v.set_shader_parameter(nm, sm.get_shader_parameter(nm))
+	# main.gd drives the see-through hole and the occlusion ghost on the shared materials each
+	# frame; a copy would keep the values of the frame it was made in (a frozen dithered disc
+	# on the palace roof, F's "green blamba"), so the reel copies have both off.
+	for nm: String in ["fade_radius", "occlusion_radius"]:
+		v.set_shader_parameter(nm, 0.0)
 	v.render_priority = sm.render_priority
 	v.next_pass = sm.next_pass
 	_variants[mat] = v
