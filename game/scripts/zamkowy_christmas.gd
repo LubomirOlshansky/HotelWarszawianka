@@ -16,6 +16,7 @@ const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const SantaSleighModel := preload("res://scripts/santa_sleigh.gd")
+const PixelFont := preload("res://scripts/pixel_font.gd")
 
 ## The crowd: a fan in front of the tree, opening towards the square's middle.
 const CROWD := 520
@@ -30,6 +31,8 @@ const SCATTER_GROUPS := 330
 const COUNT_STEP := 0.6
 const COUNT_FROM := 3
 const COUNT_T := COUNT_STEP * COUNT_FROM
+## The digits' pixel, metres: 5 x 7 pixels, so a number ~6.3 m tall over the stage.
+const COUNT_PIXEL := 0.9
 ## Santas in a row by the stage, facing the crowd (the reels: a dozen red suits at the tree's foot).
 const SANTAS := 11
 ## The share of the crowd filming: all who can while the lights climb, a few at other times.
@@ -58,7 +61,9 @@ var _t := 0.0
 var _high := 0.0
 var _open: Callable
 var _box: Rect2
-var _count_label: Label3D
+var _count_mm: Array = []         # one MultiMesh per digit, 1..COUNT_FROM
+var _count_mi: Array = []
+var _count_at := Vector3.ZERO
 var _taken := {}                # Vector2i 0.7 m cells with someone standing in them
 
 var _crowd_mm: MultiMesh
@@ -222,24 +227,45 @@ func _room(p: Vector2) -> bool:
 	return true
 
 
-## The countdown numbers over the stage, big and gold, facing the camera (one Label3D, shown only
-## for the COUNT_T seconds before the switch-on).
+## The countdown numbers over the stage: big gold pixel digits (pixel_font.gd's 5x7 glyphs, one glowing
+## box per pixel), turned to face the camera, one shown at a time and only for the COUNT_T seconds before
+## the switch-on (3 MultiMeshes of one instance, hidden otherwise: 0 draws when idle).
 func _build_count() -> void:
-	_count_label = Label3D.new()
-	_count_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_count_label.shaded = false
-	_count_label.double_sided = true
-	_count_label.no_depth_test = true
-	_count_label.fixed_size = false
-	_count_label.font_size = 256
-	_count_label.outline_size = 48
-	_count_label.pixel_size = 0.03
-	_count_label.modulate = Color("#ffd75e")
-	_count_label.outline_modulate = Color("#2a1600")
-	var out := _fan_dir() * 6.0
-	_count_label.position = _centre + Vector3(out.x, 11.0, out.y)
-	_count_label.visible = false
-	add_child(_count_label)
+	var out := _fan_dir() * 5.0
+	_count_at = _centre + Vector3(out.x, 12.0, out.y)
+	for d in COUNT_FROM:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var px := COUNT_PIXEL
+		for q: Vector2i in PixelFont.pixels(str(d + 1)):
+			var c := Vector3((float(q.x) - 2.0) * px, (float(PixelFont.BODY + 3 - q.y)) * px, 0.0)
+			Models.box(st, c, Vector3(px * 0.92, px * 0.92, px * 0.5), Color("#ffd75e"), Models.LIT_SIGN)
+			Models.box(st, c + Vector3(0.0, 0.0, -px * 0.3), Vector3(px * 1.1, px * 1.1, px * 0.1), Color("#3a2200"))
+		var mm := _mm(st.commit(), 1, 8.0)
+		mm.set_instance_custom_data(0, Color(1, 1, 1, 2.0))
+		mm.set_instance_transform(0, Transform3D(Basis(), _count_at))
+		var mi := get_child(get_child_count() - 1) as MultiMeshInstance3D
+		mm.custom_aabb = AABB(_count_at - Vector3(5.0, 5.0, 5.0), Vector3(10.0, 10.0, 10.0))
+		mi.visible = false
+		_count_mm.append(mm)
+		_count_mi.append(mi)
+
+
+## Shows digit n (0: none), facing the camera.
+func _show_count(n: int) -> void:
+	for d in _count_mi.size():
+		var on := d + 1 == n
+		if _count_mi[d].visible != on:
+			_count_mi[d].visible = on
+	if n <= 0:
+		return
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp != null else null
+	var yaw := 0.0
+	if cam != null:
+		var to := cam.global_position - _count_at
+		yaw = atan2(to.x, to.z)
+	(_count_mm[n - 1] as MultiMesh).set_instance_transform(0, Transform3D(Basis(Vector3.UP, yaw), _count_at))
 
 
 ## One raised arm holding a phone up to film (the person's own arms hang by the sides): the sleeve
@@ -368,9 +394,7 @@ func tick(dt: float, lit: bool, show_t: float) -> void:
 	_fly(dt)
 	var ramping := show_t >= 0.0
 	var n := COUNT_FROM - floori(show_t / COUNT_STEP) if ramping and show_t < COUNT_T else 0
-	_count_label.visible = n > 0
-	if n > 0 and _count_label.text != str(n):
-		_count_label.text = str(n)
+	_show_count(n)
 	if ramping:
 		# The phones go up one by one through the countdown and the first lights.
 		_set_phones(lerpf(PHONES_IDLE, PHONES_SHOW, clampf(show_t / (COUNT_T + 2.5), 0.0, 1.0)))
