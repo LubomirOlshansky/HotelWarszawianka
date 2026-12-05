@@ -99,6 +99,7 @@ func setup(m: Node3D) -> void:
 	christmas = ZamkowyChristmas.new()
 	add_child(christmas)
 	christmas.setup(map, _high, _open, BOX)
+	christmas.show_len = TREE_SHOW
 	christmas.cheered.connect(func(at: Vector3) -> void: if sfx != null: sfx.play_at("crowd_cheer", at))
 	flushed.connect(func(at: Vector3) -> void: if sfx != null: sfx.pigeons(at))
 	_wake(false)

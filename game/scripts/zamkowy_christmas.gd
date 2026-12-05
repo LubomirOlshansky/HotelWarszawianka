@@ -68,6 +68,9 @@ var _box: Rect2
 var _count_mm: Array = []         # one MultiMesh per digit, 1..COUNT_FROM
 var _count_mi: Array = []
 var _count_at := Vector3.ZERO
+## The whole show's length, countdown and light-up (plac_zamkowy_life.gd sets it): the sleigh is timed
+## to fly over the crowd in front of the tree as the star lights (F 2026-12-05).
+var show_len := 6.3
 var _fan := 0                    # crowd indices below this are the fan, the rest the scatter
 var _placed := 0
 var _level := -1
@@ -418,6 +421,11 @@ func tick(dt: float, lit: bool, show_t: float) -> void:
 	if Tiers.level != _level:
 		_apply_level(Tiers.level)
 	var ramping := show_t >= 0.0
+	if ramping and not _was_ramping:
+		# Put the sleigh on its circle so that it is over the crowd, on the tree's square side, when
+		# the star lights: the angle there is the fan's, reached show_len - show_t seconds from now.
+		var w := FLY_SPEED / FLY_R
+		_t = _fan_dir().angle() / w - (show_len - show_t)
 	var n := COUNT_FROM - floori(show_t / COUNT_STEP) if ramping and show_t < COUNT_T else 0
 	_show_count(n)
 	if ramping:

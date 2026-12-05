@@ -264,8 +264,11 @@ const ZAMKOWY_SETS := []
 
 
 func _find_zamkowy() -> void:
-	_add_site("zamkowy", [PackedVector2Array(ZAMKOWY_ZONE)])
-	# the oak in its bench is built bare, in winter (_zamkowy_bare_oak), not a leafy scan tree
+	# a 2 m square round the bare oak's trunk joins the zone, so the site box (+ SITE_REACH) covers its crown
+	var oak: Vector2 = ZAMKOWY_OAK
+	_add_site("zamkowy", [PackedVector2Array(ZAMKOWY_ZONE), PackedVector2Array([oak + Vector2(-1, -1), oak + Vector2(1, -1), oak + Vector2(1, 1), oak + Vector2(-1, 1)])])
+	# the oak in its bench is built bare, in winter (_zamkowy_bare_oak): the scan's leafy crown goes
+	tree_free.append([ZAMKOWY_OAK, 4.0])
 
 
 ## A ring sector round the column between two radii and two angles (degrees), wound for `_cap`.
@@ -416,7 +419,7 @@ func _zamkowy_bare_oak(c: Vector2, foot: float) -> void:
 	for k in 5:
 		var a := TAU * (float(k) + rng.randf_range(-0.2, 0.2)) / 5.0
 		var out := Vector3(cos(a), 0.0, sin(a))
-		_zamkowy_limb(top, (out * 0.75 + Vector3.UP * 0.66).normalized(), 4.6, 0.5, 0, rng)
+		_zamkowy_limb(top, (out * 0.6 + Vector3.UP * 0.8).normalized(), 4.4, 0.5, 0, rng)
 
 
 ## One limb and, up to the third order, the two or three it forks into, each shorter, thinner and
@@ -429,7 +432,7 @@ func _zamkowy_limb(from: Vector3, dir: Vector3, length: float, w: float, order: 
 	var forks := 2 if order == 1 else 3
 	for k in forks:
 		var side := Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0)).normalized()
-		var d := (dir + side * 0.7 + Vector3.UP * rng.randf_range(0.05, 0.35)).normalized()
+		var d := (dir + side * 0.55 + Vector3.UP * rng.randf_range(0.15, 0.45)).normalized()
 		_zamkowy_limb(to, d, length * rng.randf_range(0.55, 0.72), w * 0.55, order + 1, rng)
 
 
