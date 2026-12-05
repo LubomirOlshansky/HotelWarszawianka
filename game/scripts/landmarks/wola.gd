@@ -8840,3 +8840,301 @@ func _metropoint_entry(base: PackedVector2Array, first: PackedVector2Array) -> v
 			var u := left + x * PITCH
 			var y := _g + 3.09 + (PixelFont.BODY + 6 - row) * PITCH
 			_kquad(u, u + PITCH, y, y + PITCH, 0.17, Color("#fff1d2"), M_LAMP))
+
+
+# --- Mazowiecki Instytut Kultury (docs/landmarks/specs/mik.md) -------------------------------
+
+const MIK_ORIGIN := Vector2(-1779.6, -719.3)
+const MIK_AXIS := Vector2(0.8643, -0.5030)
+const MIK_WALL := Color("#e1dfd5")
+const MIK_STONE := Color("#aaa291")
+const MIK_SASH := Color("#f7f5ef")
+const MIK_GLASS := Color("#66747f")
+const MIK_ROOF := Color("#6b7776")
+const MIK_HALL_ROOF := Color("#464951")
+const MIK_EAVE := 10.9
+
+
+## The old hospital range, with the curved auditorium and low connection on the yard side.
+func _build_mik(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(MIK_ORIGIN, MIK_ORIGIN + MIK_AXIS)
+	var foot := _g - 0.85
+	var eave := _g + MIK_EAVE
+	var range_ring := _lpoly([[0.0, -15.05], [48.7, -15.05], [48.7, 0.0], [30.35, 0.0],
+			[30.35, 0.6], [18.42, 0.6], [18.42, 0.0], [0.0, 0.0]])
+	# The cream wash reaches the shallow risalit. The two long wings keep their ordinary stone.
+	var run := 0.0
+	for i in range_ring.size():
+		var a := range_ring[i]
+		var b := range_ring[(i + 1) % range_ring.size()]
+		if i == 4:
+			kit_flood(FLOOD_CREAM)
+		_wall(a, b, foot, eave, _out(range_ring, a, b), MIK_WALL, run)
+		_flood = false
+		run += a.distance_to(b)
+	_hip(24.35, -7.525, 24.5, 7.68, eave, 5.52, MIK_ROOF)
+	_mik_rooflights(eave)
+
+	var hall := kit_ccw(_lpoly([[14.31, -15.01], [34.15, -15.01], [33.6, -18.0],
+			[32.08, -21.13], [29.55, -23.53], [26.75, -24.7], [21.73, -24.61],
+			[18.91, -23.36], [16.54, -21.27], [14.87, -18.19]]))
+	_prism(hall, foot, _g + 6.55, MIK_WALL, MIK_HALL_ROOF)
+	_parapet(hall, _g + 6.55, 0.25, MIK_WALL)
+	_prism(_lpoly([[21.73, -24.55], [26.75, -24.55], [27.07, -31.8], [21.83, -31.95]]),
+			foot, _g + 4.0, MIK_WALL, MIK_HALL_ROOF.lightened(0.08))
+
+	# The four Tuscan supports keep the signed terrace and its original collision rings.
+	var terrace := _lrect(Rect2(18.63, 0.55, 11.5, 3.85))
+	kit_flood(FLOOD_CREAM)
+	_prism(terrace, _g + 5.25, _g + 5.8, MIK_WALL, Color("#9b9081"))
+	_soffit(terrace, _g + 5.25, MIK_WALL.darkened(0.1))
+	for u: float in [19.25, 22.66, 26.10, 29.51]:
+		kit_column(u, 3.8, _g + 0.58, _g + 5.25, MIK_WALL, 0.46)
+		_collide(kit_ccw(_circle(_w(u, 3.8), 0.46, 8)))
+	_flood = false
+	_collide(outline)
+
+	var pediment := _w(24.385, 0.6)
+	kit_front(pediment, _w(24.385, 1.6))
+	_gable(0.0, -4.6, 0.0, 5.965, eave, 2.2, MIK_WALL, MIK_ROOF, false)
+	_mik_facades(range_ring, hall)
+
+
+## Four lights on the long rear slope of the restored hip.
+func _mik_rooflights(eave: float) -> void:
+	var rise_per_m := 5.52 / 7.53
+	var normal := Vector3(-_b.x * rise_per_m, 1.0, -_b.y * rise_per_m).normalized()
+	for u: float in [10.6, 18.4, 26.0, 37.2]:
+		var a := _w(u - 0.38, -11.3)
+		var b := _w(u + 0.38, -11.3)
+		var c := _w(u + 0.38, -10.11)
+		var d := _w(u - 0.38, -10.11)
+		var low := eave + (15.205 - 11.3) * rise_per_m + 0.05
+		var high := low + 1.19 * rise_per_m
+		_quad(Vector3(a.x, low, a.y), Vector3(b.x, low, b.y),
+				Vector3(c.x, high, c.y), Vector3(d.x, high, d.y), normal, Color("#8d9e99"))
+	kit_chimney(33.0, -7.52, eave + 5.48, 0.58, MIK_STONE, 0.52)
+
+
+## The stone elevations keep the three four-bay groups of the Elektoralna front.
+func _mik_facades(range_ring: PackedVector2Array, hall: PackedVector2Array) -> void:
+	var upper := _g + 6.74
+	var lower := _g + 1.54
+	kit_front(MIK_ORIGIN, MIK_ORIGIN + MIK_AXIS * 48.7)
+	kit_night("public_dark", MIK_EAVE)
+	for span: Vector3 in [Vector3(0.08, 18.34, 0.0), Vector3(18.47, 30.3, 0.6),
+			Vector3(30.43, 48.62, 0.0)]:
+		var central := span.z > 0.0
+		kit_face(span.z)
+		var bays := kit_rhythm(span.x, span.y, [-0.35, 1, 1, 1, 1, -0.35])
+		for u in bays:
+			kit_tenement_window(u, upper, 2.38, 0.68 if central else 0.76,
+					MIK_SASH, MIK_STONE, Head.HOOD, MIK_GLASS, Bars.TEE)
+			if not central:
+				kit_casement(u, lower, 2.42, 0.76, MIK_SASH, MIK_GLASS, Bars.TEE, true, MIK_STONE)
+		kit_ledge(span.x, span.y, _g + 10.54, 0.31, MIK_WALL.lightened(0.23), 0.23)
+		kit_shade(span.x, span.y, _g + 10.53, 0.27, MIK_WALL)
+		kit_ledge(span.x, span.y, _g + 5.52, 0.24, MIK_STONE, 0.18)
+		kit_ledge(span.x, span.y, _g + 0.24, 0.48, MIK_STONE, 0.10)
+	_mik_entrance()
+
+	# Minor faces with tall pairs, and the rear windows above the auditorium.
+	for i in [0, 1, 7]:
+		var a := range_ring[i]
+		var b := range_ring[(i + 1) % range_ring.size()]
+		var width := kit_front_out(a, b, _out(range_ring, a, b))
+		kit_night("public_dark", MIK_EAVE)
+		kit_ledge(0.08, width - 0.08, _g + 10.54, 0.31, MIK_WALL.lightened(0.23), 0.23)
+		kit_ledge(0.08, width - 0.08, _g + 5.52, 0.24, MIK_STONE, 0.15)
+		var cols := _spread(1.25, width - 1.25, 12 if i == 0 else 2)
+		if i == 0:
+			kit_panes(cols, [upper], 1.36, 2.4, MIK_GLASS)
+			kit_panes(cols.slice(0, 3) + cols.slice(9), [lower], 1.36, 2.4, MIK_GLASS, 0.05, false)
+		else:
+			kit_casements(cols, [lower, upper], 2.35, 0.63, MIK_SASH, MIK_GLASS, Bars.TEE)
+	for i in hall.size():
+		var a := hall[i]
+		var b := hall[(i + 1) % hall.size()]
+		var mid := (a + b) * 0.5 - MIK_ORIGIN
+		var depth := mid.dot(Vector2(-MIK_AXIS.y, MIK_AXIS.x))
+		if depth > -16.0 or depth < -24.0:
+			continue  # The hip and the connector cover the two ends of the auditorium.
+		var width := kit_front_out(a, b, _out(hall, a, b))
+		kit_night("public_dark", 6.8)
+		kit_casements([width * 0.5], [_g + 2.0], 2.75, 0.60, MIK_SASH, MIK_GLASS, Bars.TEE)
+
+
+## Shallow stone stair, the balustrade above it, and the three openings under the terrace.
+func _mik_entrance() -> void:
+	var g := _g
+	for i in 3:
+		var projection := 0.37 * (3 - i)
+		_kbox(18.48, 30.28, 0.57, 4.38 + projection, g + i * 0.1933, g + (i + 1) * 0.1933, MIK_STONE)
+	kit_face(4.22)
+	kit_attic(18.77, 29.99, g + 5.8, MIK_WALL, 0.92)
+	kit_face(4.4)
+	kit_letters("DOM KULTURY", 24.38, g + 5.34, 0.32, Color("#6e6557"))
+
+	kit_face(0.60)
+	var porch := kit_rhythm(19.35, 29.42, [1, 1.25, 1])
+	for u: float in [porch[0], porch[2]]:
+		kit_casement(u, g + 1.26, 2.80, 0.67, MIK_SASH, MIK_GLASS, Bars.TEE, true, MIK_STONE)
+	var door := porch[1]
+	kit_gateway(door, g + 0.58, 3.45, 0.99, MIK_STONE, false)
+	kit_lobby(door - 0.84, door + 0.84, 3.83, Color("#a78256"), true)
+	# The timber leaves mask the lobby up to the transom.
+	_kquad(door - 1.01, door + 1.01, g + 0.09, g + 3.08, 0.75, Color("#5c4030"))
+	kit_face(0.76)
+	kit_lesenes(door, door, g + 0.61, g + 3.08, 1, Color("#342c26"), 0.08)
+	for u: float in [door - 1.78, door + 1.78]:
+		_kbox(u - 0.20, u + 0.20, 0.61, 0.93, g + 3.31, g + 3.87, Color("#4b4338"))
+		kit_face(0.85)
+		kit_edge_line(Vector2(u, g + 3.38), Vector2(u, g + 3.80), Color("#fff0c6"), 0.24)
+
+
+# --- Kamienica Lejba Osnosa (docs/landmarks/specs/kamienica_osnosa.md) ------------------------
+
+const OSNOS_ORIGIN := Vector2(-1835.8, 98.2)
+const OSNOS_AXIS := Vector2(0.5136, -0.8581)
+const OSNOS_WALL := Color("#aaa49a")
+const OSNOS_BRICK := Color("#8c6957")
+const OSNOS_FRAME := Color("#4d4740")
+const OSNOS_ROOF := Color("#555253")
+const OSNOS_YARD_ROOF := Color("#6e6460")
+
+
+## Three connected masses leave the mapped court and the adjoining Ciepła house clear.
+func _build_kamienica_osnosa(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(OSNOS_ORIGIN, OSNOS_ORIGIN + OSNOS_AXIS)
+	var foot := _g - 0.85
+	var front := _lpoly([[-0.6, -15.02], [0.0, 0.0], [31.35, 0.0], [33.08, -0.22],
+			[34.04, -0.56], [34.94, -1.21], [35.95, -2.05], [37.3, -3.65],
+			[31.9, -15.25], [8.78, -13.76]])
+	var ridge := _lpoly([[-0.26, -6.6], [-0.24, -5.95], [29.25, -5.95], [30.55, -5.96],
+			[31.4, -5.96], [31.98, -5.99], [32.54, -6.03], [33.4, -6.08],
+			[32.86, -7.24], [8.7, -6.6]])
+	_prism(front, foot, _g + 20.6, OSNOS_WALL, Color.TRANSPARENT)
+	_frustum(front, _g + 20.6, ridge, _g + 23.6, OSNOS_ROOF, OSNOS_ROOF)
+
+	var shoulder := _lpoly([[31.9, -15.25], [37.3, -3.65], [44.64, -12.26], [33.4, -21.94]])
+	var shoulder_ridge := _lpoly([[35.5, -11.4], [35.95, -11.1], [38.4, -15.3], [37.95, -15.6]])
+	_prism(shoulder, foot, _g + 15.7, OSNOS_WALL.darkened(0.09), Color.TRANSPARENT)
+	_frustum(shoulder, _g + 15.7, shoulder_ridge, _g + 18.7, OSNOS_ROOF, OSNOS_ROOF)
+
+	var wing := _lpoly([[13.83, -38.81], [33.4, -21.94], [31.9, -15.25],
+			[27.2, -19.2], [26.02, -18.84], [20.79, -22.7], [21.03, -23.66], [11.05, -32.37]])
+	_osnos_court_wing(wing, foot)
+	# The lane ends at the Twarda frontage. Recess the car wall just at the approach,
+	# where the car's front corner overhangs the mapped outline as it turns in.
+	var lane_clearance := _lrect(Rect2(16.5, -0.4, 1.5, 1.0))
+	for ring: PackedVector2Array in Geometry2D.clip_polygons(outline, lane_clearance):
+		_collide(ring)
+	for u: float in [6.3, 16.8, 26.5]:
+		kit_chimney(u, -6.23, _g + 23.32, 0.82, OSNOS_BRICK, 0.74)
+	kit_chimney(17.65, -33.8, _g + 21.12, 0.88, OSNOS_BRICK, 0.72)
+	kit_chimney(26.8, -25.72, _g + 21.09, 0.86, OSNOS_BRICK, 0.72)
+	_osnos_facades(front, shoulder, wing)
+
+
+## Weathered stone heads remain above the sealed sash pockets. Every pane stays dark.
+func _osnos_facades(front: PackedVector2Array, shoulder: PackedVector2Array, wing: PackedVector2Array) -> void:
+	var width := kit_front_out(front[1], front[2], _out(front, front[1], front[2]))
+	var bays := kit_rhythm(0.64, width - 0.64, [1, 0.9, 1, 1.15, 0.9, 1, 1.1, 0.9, 1, 1.15, 0.9, 1])
+	var g := _g
+	kit_night("public_dark", 20.6)
+	var rows := [g + 5.22, g + 9.26, g + 13.36, g + 17.55]
+	var caps := [Head.HOOD, Head.LINTEL, Head.LINTEL, Head.NONE]
+	var weathered := OSNOS_WALL.darkened(0.18)
+	var plaster := OSNOS_WALL.lightened(0.20)
+	for i in bays.size():
+		for j in rows.size():
+			var u := bays[i]
+			var y: float = rows[j]
+			var h := 1.48 if j == 3 else 2.38
+			var hw := 0.76 if i in [3, 6, 9] else 0.57
+			var frame := OSNOS_FRAME.lerp(weathered, 0.21 * float((i + j) % 3))
+			kit_tenement_window(u, y, h, hw, frame, weathered, caps[j], plaster, Bars.NONE)
+			var infill := plaster.lerp(OSNOS_BRICK, 0.54 if (i + 2 * j) % 5 == 0 else 0.13)
+			_kquad(u - hw + 0.03, u + hw - 0.03, y + 0.02, y + h - 0.13, 0.164, infill)
+			if i in [3, 6, 9]:
+				# The masonry still shows the division of the wider paired opening.
+				_kquad(u - 0.045, u + 0.045, y + 0.02, y + h - 0.13, 0.19, infill.darkened(0.16))
+	var slab := Color("#929188")
+	for i: int in [1, 4, 7, 10]:
+		for y: float in rows.slice(0, 3):
+			var u := bays[i]
+			kit_balcony_run(u - 1.0, u + 1.0, y - 0.14, Rail.SCREEN, OSNOS_FRAME, slab, 0.85, OSNOS_WALL)
+	var gate := bays[5] + 1.16
+	kit_gateway(gate, g + 0.14, 2.62, 0.97, weathered)
+	kit_face(0.12)
+	kit_letters("28", gate + 1.46, g + 2.85, 0.27, OSNOS_WALL.lightened(0.65))
+	kit_face(0.06)
+	kit_canopy(width * 0.5, g + 4.62, width * 0.5 - 0.3, 1.32, Color("#637b70"), OSNOS_WALL)
+	kit_face(0.0)
+	kit_shade(0.06, width - 0.06, g + 20.53, 0.43, OSNOS_WALL)
+	kit_ledge(0.07, width - 0.07, g + 20.48, 0.19, weathered, 0.13)
+
+	# The curved corner carries two axes, each on its own short tangent.
+	for i in [2, 6]:
+		var a := front[i]
+		var b := front[i + 1]
+		var length := kit_front_out(a, b, _out(front, a, b))
+		_osnos_sealed_bays(kit_rhythm(0.08, length - 0.08, [1.0 if i == 2 else 0.9]),
+				rows, 0.38, OSNOS_WALL.darkened(0.07))
+	width = kit_front_out(shoulder[1], shoulder[2], _out(shoulder, shoulder[1], shoulder[2]))
+	_osnos_sealed_bays(kit_rhythm(0.42, width - 0.42, [1, 0.9, 1, -0.55]),
+			[g + 4.46, g + 8.04, g + 11.75], 0.61, OSNOS_WALL.darkened(0.12))
+	kit_ledge(0.09, width - 0.09, g + 15.51, 0.18, weathered, 0.11)
+
+	# Only the exposed court edges take windows. The western and southern party walls stay blind.
+	for span: Array in [[front, 8], [front, 9], [wing, 2], [wing, 4], [wing, 6]]:
+		var ring: PackedVector2Array = span[0]
+		var i: int = span[1]
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		width = kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark")
+		var cols := _spread(0.24, width - 0.24, maxi(1, floori(width / 2.9)))
+		kit_panes(cols, [g + 4.64, g + 8.32, g + 12.10, g + 15.58],
+				0.77, 1.6, Color("#686660"), 0.07, false)
+
+
+## Plain infill on the shorter elevations, over a shadow reveal and a weathered frame.
+func _osnos_sealed_bays(bays: Array[float], rows: Array, hw: float, wall: Color) -> void:
+	for u in bays:
+		for y: float in rows:
+			var fill := wall.lightened(0.24)
+			_kquad(u - hw - 0.09, u + hw + 0.09, y - 0.09, y + 2.0, 0.055, OSNOS_FRAME)
+			_kquad(u - hw, u + hw, y, y + 1.83, 0.085, fill)
+
+
+## One plane falls from the diagonal party wall to the stepped courtyard edge.
+func _osnos_court_wing(ring: PackedVector2Array, foot: float) -> void:
+	var eave := _g + 17.7
+	var wall := OSNOS_WALL.darkened(0.12)
+	_prism(ring, foot, eave, wall, Color.TRANSPARENT)
+	var ridge_dir := (ring[1] - ring[0]).normalized()
+	var down := Vector2(-ridge_dir.y, ridge_dir.x)
+	var roof := PackedVector3Array()
+	for p in ring:
+		var y := _g + 22.1 - (p - ring[0]).dot(down) * 0.47
+		roof.append(Vector3(p.x, y, p.y))
+	for i in ring.size():
+		var j := (i + 1) % ring.size()
+		var a := ring[i]
+		var b := ring[j]
+		var out := _out(ring, a, b)
+		_quad(Vector3(a.x, eave, a.y), Vector3(b.x, eave, b.y), roof[j], roof[i],
+				Vector3(out.x, 0.0, out.y), wall)
+	var triangles := Geometry2D.triangulate_polygon(ring)
+	var normal := Vector3(down.x * 0.47, 1.0, down.y * 0.47).normalized()
+	var uv := Vector2(-1, -1)
+	for i in range(0, triangles.size(), 3):
+		_tri(roof[triangles[i]], roof[triangles[i + 1]], roof[triangles[i + 2]], normal,
+				OSNOS_YARD_ROOF, uv, uv, uv, -1.0)
