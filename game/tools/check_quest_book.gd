@@ -284,6 +284,9 @@ func _invites() -> void:
 	_expect(not QuestBook.mark_result(r, "rave", false), "mark_result silver again writes nothing")
 	_expect(QuestBook.mark_result(r, "rave", true) and r.has("qgold_rave") and not QuestBook.mark_result(r, "rave", true), "mark_result gold once: %s" % [r])
 	_expect(not intro.has(QuestBook.NEW_KEY + "boat"), "a finished questline is no longer NEW: %s" % [intro])
+	var again := QuestBook.mark_invite(intro, defs, "boat")
+	_expect(not again.is_empty() and not intro.has(QuestBook.NEW_KEY + "boat"),
+			"a declined replay of a finished questline marked it NEW again (Astra #35): %s" % [intro])
 	intro.erase(QuestBook.DONE_KEY + "boat")
 	intro.erase(QuestBook.NEW_KEY + "boat")
 	QuestBook.mark_invite(intro, defs, "boat")

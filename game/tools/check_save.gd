@@ -44,6 +44,7 @@ const ChairRace := preload("res://scripts/chair_race.gd")
 const Ghost := preload("res://scripts/chair_ghost.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Title := preload("res://scripts/title.gd")
 const SCRATCH := "user://check_save.cfg"
@@ -244,7 +245,17 @@ func _old_story() -> void:
 	c.load_save()
 	_expect(c.intro == on_disk and on_disk.has("qdone_meet"), "the second load settled again: %s, the file %s" % [c.intro, on_disk])
 	_expect(not StoryArc.settle_old(c.intro, c.jobs), "a settled save still has something to settle: %s" % c.intro)
+	# Astra #17: a replay's run mark keeps its value (quest_book.gd RUN_REPLAY) through a save and a load,
+	# so a replay cut short by a closed app is still told from an old stray mark next launch.
+	QuestBook.mark_run(c.intro, "boat", true)
+	c.save()
 	c.free()
+	var e := Wallet.new()
+	e.path = SCRATCH
+	e.load_save()
+	_expect(int(e.intro.get(QuestBook.RUN_KEY + "boat", 0)) == QuestBook.RUN_REPLAY and QuestBook.cut_short(e.intro, "boat"),
+			"a replay's run mark did not survive a save and load as a replay: %s" % e.intro)
+	e.free()
 	_drop(SCRATCH)
 
 
