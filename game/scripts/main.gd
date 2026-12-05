@@ -7143,7 +7143,7 @@ const FREE_CAM_CLEAR := 80.0
 
 ## --cam: the free camera's frame (see free_cam): the view fixed on its point.
 func _update_free_camera() -> void:
-	var focus := _free_cam_at
+	var focus: Vector3 = flags.step_cam_move(self, get_process_delta_time())
 	if is_nan(focus.y):
 		focus.y = map.ground_height(focus.x, focus.z)
 	focus.y += flags.cam_lift
