@@ -362,6 +362,7 @@ func _wake(on: bool) -> void:
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_t += dt
+	_tree_step(dt)
 	_strollers(dt)
 	_pigeons(dt)
 	last_usec = Time.get_ticks_usec() - t0
@@ -375,23 +376,32 @@ const TREE_SEEN_R := 150.0
 const TREE_LIGHT_UP := 9.0
 const TREE_H := 28.0
 var _tree_t := -1.0
+## How far the switch-on has got, 0..1 (1: all lit, the resting state); the check reads it.
+var tree_k := 1.0
 
 
+## Starts the ramp the first time the lights are on and the player is within TREE_SEEN_R.
 func _tree_lights(pos: Vector3, lit: bool) -> void:
-	if _tree_t >= TREE_LIGHT_UP:
+	if _tree_t >= 0.0 or not lit:
 		return
-	if _tree_t < 0.0:
-		if not lit or Vector2(pos.x, pos.z).distance_to(Landmarks.ZAMKOWY_TREE) > TREE_SEEN_R:
-			return
-		_tree_t = 0.0
-	_tree_t = minf(_tree_t + get_process_delta_time(), TREE_LIGHT_UP)
+	if Vector2(pos.x, pos.z).distance_to(Landmarks.ZAMKOWY_TREE) > TREE_SEEN_R:
+		return
+	_tree_t = 0.0
+	_tree_step(0.0)
+
+
+## Advances the ramp by dt (from _process, so only while the square is awake) and writes the global.
+func _tree_step(dt: float) -> void:
+	if _tree_t < 0.0 or _tree_t >= TREE_LIGHT_UP:
+		return
+	_tree_t = minf(_tree_t + dt, TREE_LIGHT_UP)
 	var base: float = map.ground_height(Landmarks.ZAMKOWY_TREE.x, Landmarks.ZAMKOWY_TREE.y)
-	var k := smoothstep(0.0, 1.0, _tree_t / TREE_LIGHT_UP)
-	RenderingServer.global_shader_parameter_set("tree_light", Vector4(k, base, TREE_H, 0.0))
+	tree_k = smoothstep(0.0, 1.0, _tree_t / TREE_LIGHT_UP)
+	RenderingServer.global_shader_parameter_set("tree_light", Vector4(tree_k, base, TREE_H, 0.0))
 
 
 ## Called by the game each frame (main.gd) with the player's place: sleeps the square when far.
-func tick(pos: Vector3, vel: Vector3, fly: bool, lit := true) -> void:
+func tick(pos: Vector3, vel: Vector3, fly: bool, lit := false) -> void:
 	_tree_lights(pos, lit)
 	player = pos
 	player_vel = vel
