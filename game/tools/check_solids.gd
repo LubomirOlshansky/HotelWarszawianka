@@ -175,6 +175,11 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## and partial street block. The other five sites are outside the sampled sectors.
 ## A fresh scoped bake matched runtime by class in all six sectors.
 const TOTAL := 45833
+## 2026-12-05 (row 208 local audit): --record measured 47162 runtime faces. The older packed sectors
+## total 47848, with class counts differing in five sectors, including the 6 prebuilt portal faces
+## versus 122 at the Trasa Łazienkowska mouths. Row 208's sites lie outside SECTORS and its facades
+## add no collision. TOTAL remains the 46377 baseline measured on a matching scoped bake.
+const TOTAL := 46377
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The

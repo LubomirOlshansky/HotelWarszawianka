@@ -198,6 +198,18 @@ const TOWERS := [
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
 const INFO := {
+	"motel_one": ["Motel One Warsaw-Chopin",
+			"Hotel przy Tamce naprzeciwko muzeum Chopina.",
+			"A hotel on Tamka opposite the Chopin Museum."],
+	"holiday_inn": ["Holiday Inn Warsaw City Centre",
+			"Smukły hotel na trójkątnej działce przy Twardej.",
+			"A slender hotel on a triangular plot on Twarda."],
+	"wise_point": ["Wise Point",
+			"Biurowiec z półkolistą fasadą nad placem.",
+			"An office tower with a curved front above the plaza."],
+	"life_building": ["LIFE Building",
+			"Dawny Atrium Tower z zaokrąglonym skrzydłem.",
+			"The former Atrium Tower with a rounded wing."],
 	"zaglebie_row": ["Zagłębie Kebabowe",
 			"Rząd pawilonów z zielonymi dachami przy alei Jana Pawła II.",
 			"A row of green-roofed pavilions on Aleja Jana Pawła II."],
@@ -2261,6 +2273,7 @@ func _find_sites() -> void:
 	_find_pasta()
 	# Powiśle, street by street (2026-11-01): Ostrogski Castle and the Chopin Institute, Tamka 41.
 	_find_ostrogski()
+	_add_site("motel_one", [_landmark("Motel One Warsaw-Chopin")])
 	_find_foksal_palace_and_library()
 	# The Powiśle parish church (2026-11-01): a model instead of the mapped box.
 	_find_teresy()
@@ -2422,6 +2435,9 @@ func _find_sites() -> void:
 	_find_rezydencja_orlowicza()
 	_find_wola_city_hotels()
 	_find_atrium_offices()
+	_add_site("holiday_inn", [_landmark("Holiday Inn Warszawa City Centre")])
+	_add_site("wise_point", [_landmark("Wise Point")])
+	_add_site("life_building", [_landmark("Life Building")])
 	_find_royal_route_houses()
 	_find_wola_tenements_and_home()
 	_find_prima_court()
@@ -2993,6 +3009,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_atrium_plaza(s)
 			"deloitte_house":
 				_build_deloitte_house(s)
+			"holiday_inn":
+				_build_holiday_inn(s)
+			"wise_point":
+				_build_wise_point(s)
+			"life_building":
+				_build_life_building(s)
 			"mlt_west":
 				_build_mlt_west(s)
 			"pereca":
@@ -3412,6 +3434,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_wkd_ochota(s)
 			"ostrogski":
 				_build_ostrogski(s)
+			"motel_one":
+				_build_motel_one(s)
 
 
 			"teresy":

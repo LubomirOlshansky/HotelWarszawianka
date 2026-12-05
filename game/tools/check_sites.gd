@@ -29,6 +29,7 @@ const Fakes := preload("res://tools/fakes.gd")
 const BUDGET := {
 		"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 		"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
+		"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,
 		"plac_zamkowy_north": 5000,
 		"deski": 2900, "plaza_przystan": 1850,
 		"port_majami": 4200,
@@ -1674,14 +1675,41 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(-2006, -506), Vector2(-1903, -58)]:
 		if marks.replaces(at):
 			problems.append("row 203: the neighbouring building or square at %s would be covered" % at)
-	# The west slab and Wise Point are street blocks. Westin keeps its own tower site.
-	for pair: Array in [["blk_947215039", Vector2(-1995, -407)], ["blk_242689576", Vector2(-1829, -2)]]:
-		if not marks.sites.any(func(site: Dictionary) -> bool:
-				return site["key"] == pair[0] and site.has("block") \
-						and Geometry2D.is_point_in_polygon(pair[1], site["raw"])) or not _host_at(marks, pair[1], {}).is_empty():
-			problems.append("row 203: the neighbouring block %s would lose its outline" % pair[0])
+	# The west slab stays a street block. Row 208 checks that Wise Point owns its outline.
+	var west_slab := Vector2(-1995, -407)
+	if not marks.sites.any(func(site: Dictionary) -> bool:
+			return site["key"] == "blk_947215039" and site.has("block") \
+					and Geometry2D.is_point_in_polygon(west_slab, site["raw"])) \
+			or not _host_at(marks, west_slab, {}).is_empty():
+		problems.append("row 203: the neighbouring western block would lose its outline")
 	if _host_at(marks, Vector2(-1864, -152), {}).get("key") != "jp2_21":
 		problems.append("deloitte_house: Westin would lose its own outline")
+
+	# Row 208: the two old Tamka LoD2 runs, the hotel shells, and the two avenue office plots.
+	var row208_runs := {
+		"motel_one": [Vector2(-104.5, -319.6), Vector2(-73.2, -330.2)],
+		"holiday_inn": [Vector2(-2015.4, 492.6), Vector2(-2019.6, 470.1)],
+		"wise_point": [Vector2(-1829.2, -2.2), Vector2(-1849.2, 3.9)],
+		"life_building": [Vector2(-1918.4, -338.5)],
+	}
+	for key: String in row208_runs:
+		for at: Vector2 in row208_runs[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) \
+					or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: its mapped shell or LoD2 run at %s would stay" % [key, at])
+	for at: Vector2 in [Vector2(-106.6, -347.3), Vector2(-73.6, -353.6),
+			Vector2(-132.3, -318.3), Vector2(-1847.5, 46.3), Vector2(-1901, -294)]:
+		if marks.replaces(at):
+			problems.append("row 208: the neighbouring run at %s would be dropped" % at)
+	var row208_neighbours := {
+		Vector2(-2011.5, 429.3): "sienna_center", Vector2(-1997, 555): "krongold",
+		Vector2(-1847.95, -56.71): "deloitte_house", Vector2(-1943.15, -426.55): "atrium_centrum",
+	}
+	for at: Vector2 in row208_neighbours:
+		if _host_at(marks, at, {}).get("key") != row208_neighbours[at]:
+			problems.append("row 208: %s would lose its own outline at %s" % [row208_neighbours[at], at])
+	if marks.sites.any(func(site: Dictionary) -> bool: return site["key"] in ["blk_242689576", "blk_32125677"]):
+		problems.append("row 208: an old avenue street block is still registered")
 
 	# Row 204: include the courtyard-centred City Hall run and the UOKiK low service wing.
 	var row204_runs := {
@@ -1872,6 +1900,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		"swedecenter", "collegium_anatomicum", "park_avenue", "astoria", "centrum_jasna", "hotel_mazowiecki":
 			marks.build(rec, Rect2(), key)
 		"opera_kameralna", "central_point", "igrek", "kam_brenkina", "kam_trachtenberga":
+		"opera_kameralna", "central_point", "igrek", "kam_brenkina", "kam_trachtenberga", \
+		"motel_one", "holiday_inn", "wise_point", "life_building":
 			marks.build(rec, Rect2(), key)
 		"port_majami":
 			marks._build_port_majami(s)

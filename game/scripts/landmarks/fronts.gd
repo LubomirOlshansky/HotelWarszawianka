@@ -332,6 +332,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
 	"306124863",  # Astoria's whole office replaces this partial street block.
+	"242689576", "32125677",  # Wise Point and LIFE Building: rebuilt from podium to roof.
 	"1503421", "221747819", "28892242",  # ministry, city offices and competition office (row 204)
 	"118254319",  # Dom Katolicki Roma: rebuilt whole in srodmiescie.gd.
 	"961448731",  # Kancelaria WUM: rebuilt whole in srodmiescie.gd.

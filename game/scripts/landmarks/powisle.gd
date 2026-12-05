@@ -4183,3 +4183,127 @@ func _bursa_terrace_guard(from: float, to: float, y: float, posts: int) -> void:
 	kit_shade(from, to, y + 0.97, 0.085, BURSA_IRON)
 	kit_shade(from, to, y + 0.20, 0.075, BURSA_IRON)
 	kit_face(0.0)
+
+
+# --- Motel One Warsaw-Chopin (docs/landmarks/specs/motel_one.md) -----------------------
+
+
+func _build_motel_one(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var origin := Vector2(-115.4, -294.6)
+	kit_front(origin, origin + Vector2(0.962, -0.274))
+	var wall := Color("#dbd7ce")
+	var plinth := Color("#52585b")
+	var low_roof := Color("#62666a")
+	var high_roof := Color("#777a7b")
+	var base_top := _g + 6.6
+	var low_top := _g + 24.1
+
+	# The light court cuts into the rear of the pale block above the shared plinth.
+	var body := _lpoly([[0.0, 0.0], [48.4, 0.0], [49.5, -0.35], [50.1, -1.25],
+		[50.1, -2.3], [48.9, -6.2], [49.0, -9.9], [59.0, -9.9],
+		[60.4, -10.2], [61.3, -10.9], [62.2, -12.8], [64.4, -31.2],
+		[42.1, -34.0], [40.9, -24.2], [29.6, -25.2], [29.7, -13.6],
+		[18.5, -13.5], [18.4, -26.1], [4.9, -26.4], [4.6, -23.8],
+		[3.5, -22.3], [0.4, -20.9]])
+	var base := _lpoly([[0.25, -0.4], [48.4, -0.4], [49.4, -0.85], [49.7, -2.2],
+		[48.5, -6.1], [48.5, -10.2], [59.0, -10.25], [60.8, -11.05],
+		[61.9, -12.9], [64.4, -31.2], [42.1, -34.0], [40.9, -24.2],
+		[4.8, -26.4], [4.7, -24.0], [3.4, -22.5], [0.4, -21.0]])
+	_prism(base, _g - 1.0, base_top, plinth, low_roof)
+	_prism(body, base_top, low_top, wall, low_roof)
+	_soffit(body, base_top, plinth)
+	_collide(base)
+
+	# The higher park volume turns back into the hotel and meets the existing flats at the rear.
+	var tower := _lpoly([[37.7, -24.4], [40.9, -24.2], [42.1, -34.0], [64.4, -31.2],
+		[62.2, -12.8], [61.3, -10.9], [60.4, -10.2], [59.0, -9.9],
+		[49.0, -9.9], [37.6, -10.0]])
+	_prism(tower, low_top, _g + 40.6, wall, high_roof)
+	_motel_one_fronts(body, base, tower, wall, plinth)
+
+
+func _motel_one_fronts(body: PackedVector2Array, base: PackedVector2Array,
+		tower: PackedVector2Array, wall: Color, plinth: Color) -> void:
+	var frame := Color("#303b40")
+	var glass := Color("#587389")
+	var lobby := Color("#7d7770")
+	var lettering := Color("#8ddcd9")
+	var lower_rows: Array = []
+	var park_rows: Array = []
+	for i in 5:
+		lower_rows.append(_g + 7.50 + 3.23 * i)
+	for i in 11:
+		park_rows.append(_g + 7.10 + 3.00 * i)
+
+	var a := body[0]
+	var b := body[1]
+	var width := kit_front_out(a, b, _out(body, a, b))
+	kit_night("hotel_grid")
+	var tamka := kit_rhythm(0.40, width - 0.40,
+			[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+	kit_casements(tamka, lower_rows, 2.60, 0.69, frame, glass, Bars.NONE, false)
+	kit_shade(0.22, width - 0.22, _g + 24.0, 0.29, wall)
+
+	# Two narrow bays bend round the Tamka corner, then the window rhythm pauses at the neck.
+	for i: int in [2, 4, 5]:
+		a = body[i]
+		b = body[i + 1]
+		width = kit_front_out(a, b, _out(body, a, b))
+		kit_night("hotel_grid")
+		var rhythm: Array = [1] if i != 5 else [-0.8, 1]
+		kit_casements(kit_rhythm(0.08, width - 0.08, rhythm), lower_rows, 2.45,
+				minf(0.56, width * 0.27), frame, glass, Bars.NONE, false)
+
+	# These two edges are continuous through the street-wing cornice, below and above the step.
+	for edge: Array in [[body[10], body[11], [1, 1, 1, 1, -2, 1, 1, 1, 1, 1]],
+			[body[6], body[7], [-2, 1, 1, 1]], [body[8], body[9], [1]]]:
+		a = edge[0]
+		b = edge[1]
+		width = kit_front_out(a, b, _out(body, a, b))
+		kit_night("hotel_grid")
+		kit_casements(kit_rhythm(0.18, width - 0.18, edge[2]), park_rows, 2.50,
+				minf(0.59, width * 0.28), frame, glass, Bars.NONE, false)
+		kit_shade(0.15, width - 0.15, _g + 40.5, 0.25, wall)
+	a = tower[8]
+	b = tower[9]
+	width = kit_front_out(a, b, _out(tower, a, b))
+	kit_night("hotel_grid")
+	kit_casements(kit_rhythm(0.45, width - 0.45, [1, 1, -1.8, 1, 1]),
+			park_rows.slice(6), 2.50, 0.64, frame, glass, Bars.NONE, false)
+	for i: int in [15, 16, 17, 18, 21]:
+		a = body[i]
+		b = body[(i + 1) % body.size()]
+		width = kit_front_out(a, b, _out(body, a, b))
+		kit_night("hotel_grid")
+		kit_panes(_spread(0.45, width - 0.45, maxi(1, roundi(width / 2.55))),
+				lower_rows, 0.96, 2.10, glass.darkened(0.13))
+
+	# The west garage is dark and the tall entrance glass wraps round the downhill corner.
+	a = base[0]
+	b = base[1]
+	width = kit_front_out(a, b, _out(base, a, b))
+	kit_night("hotel_grid")
+	var lobby_bays := kit_rhythm(1.0, width - 1.0, [-2.4, 1, 1, 1, 1, 1, 1, 1])
+	for i in lobby_bays.size():
+		var u: float = lobby_bays[i]
+		if i in [1, 4]:
+			kit_shopfront(u, _g + 0.10, _g + 5.18, 2.05, frame, glass, plinth)
+		else:
+			kit_lobby(u - 2.05, u + 2.05, 5.55, lobby)
+	kit_gateway(5.55, _g + 0.22, 4.75, 3.55, frame, false)
+	kit_shade(0.3, width - 0.3, _g + 6.5, 0.56, plinth)
+	kit_letters("TAMKA ROOMS", 5.75, _g + 5.39, 0.47, lettering, M_LAMP)
+	for i: int in [3, 4, 5, 6, 7, 8]:
+		a = base[i]
+		b = base[i + 1]
+		width = kit_front_out(a, b, _out(base, a, b))
+		var columns := kit_rhythm(0.22, width - 0.22, [1, 1, 1] if i == 6 else [1])
+		var half := (width - 0.54) * 0.5 / columns.size()
+		for u: float in columns:
+			kit_lobby(u - half, u + half, 5.55, lobby)
+	a = tower[7]
+	b = tower[8]
+	width = kit_front_out(a, b, _out(tower, a, b))
+	kit_letters("TAMKA ROOMS", width * 0.5, _g + 39.62, 0.65, Color("#d5f7f5"), M_LAMP)
