@@ -84,6 +84,7 @@ const BUDGET := {
 		"kemal": 2700,
 		"prosta_office": 3000,
 		"fredry_block": 2990,
+		"wierzbowa3": 2710,
 		"zegar": 1650,
 		"sanepid": 1550,
 		"kai": 1375,
@@ -396,9 +397,13 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(-996.17, -882.29), Vector2(-1000.15, -891.29)]:
 		if _host_at(marks, at, {}).get("key", "") != "fredry_block" or marks.keeps_lod2_roof(at):
 			problems.append("fredry_block: mapped shell or LoD2 run at %s survives" % at)
-	for at: Vector2 in [Vector2(-982.3, -950.2), Vector2(-988.84, -948.37)]:
+	# Wierzbowa 3 owns its named outline and one LoD2 run, beside the Fredry banks.
+	for at: Vector2 in [Vector2(-982.33, -950.21), Vector2(-988.84, -948.37)]:
+		if _host_at(marks, at, {}).get("key", "") != "wierzbowa3" or marks.keeps_lod2_roof(at):
+			problems.append("wierzbowa3: mapped shell or LoD2 run at %s survives" % at)
+	for at: Vector2 in [Vector2(-918.2, -1059.17), Vector2(-1022.22, -991.71), Vector2(-1022.0, -920.0)]:
 		if marks.replaces(at):
-			problems.append("fredry_block: neighbouring theatre at %s would be dropped" % at)
+			problems.append("wierzbowa3: the neighbour at %s would be dropped" % at)
 	if _host_at(marks, Vector2(-1037.95, -892.47), {}).get("key", "") != "niecala7":
 		problems.append("fredry_block: Rezydencja Opera would lose its own site")
 	for s: Dictionary in marks.sites:
@@ -436,6 +441,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or name in ["Ministerstwo Aktywów Państwowych", "Ministerstwo Cyfryzacji", "Ethos", "Nautilus"] \
 				or name == "Ministerstwo Funduszy i Polityki Regionalnej" \
 				or name in ["Zachęta", "Pałac Prezydencki", "DOSIR \"Prawy Brzeg\"", "Budynek A", "Torwar II"] \
+				or name == "Teatr Narodowy" \
 				or name in ["Gmach Architektury", "Gmach Inżynierii Środowiska"] or architecture_garden \
 				or name in ["Gmach Mechaniki", "Gmach Lotniczy", "Gmach Nowy Lotniczy", "Gmach Aerodynamiki"] \
 				or name in ["Narodowe Centrum Sportu", "Warszawa Wschodnia (podmiejski)"] \
@@ -459,7 +465,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 						or c.distance_to(Vector2(1955.45, -1874.95)) < 0.25)) \
 				or (name == "Kościół Świętej Trójcy" and Rect2(-880, -535, 50, 55).has_point(c))
 		var want_keep: bool = (name == "Krzyż Papieski") or (str(bld.get("kind", "")) == "garage" and Rect2(80, 260, 40, 25).has_point(c)) \
-				or name in ["Pałac Potockich", "Teatr Narodowy", "Szpitalny Oddział Ratunkowy", "Przychodnia przyszpitalna"] \
+				or name in ["Pałac Potockich", "Szpitalny Oddział Ratunkowy", "Przychodnia przyszpitalna"] \
 				or name in ["Budynek Starej Kotłowni", "Muzeum Politechniki Warszawskiej", "Biuro Legia Sekcja Strzelecka"] \
 				or c.distance_to(Vector2(986.0, 135.89)) < 0.25 \
 				or c.distance_to(Vector2(983.32, 118.45)) < 0.25 \
@@ -2169,6 +2175,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_grob(s)
 		"fredry_block":
 			marks._build_fredry_block(s)
+		"wierzbowa3":
+			marks._build_wierzbowa3(s)
 		"metropolitan":
 			marks._build_metropolitan(s)
 		"wiktoria":

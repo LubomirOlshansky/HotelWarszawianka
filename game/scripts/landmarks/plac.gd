@@ -4739,3 +4739,234 @@ func _fredry_yard(ring: PackedVector2Array, courses: Dictionary, eave: float, pr
 		var axes: Array[float] = kit_rhythm(0.65, width - 0.65, courses[i])
 		kit_panes(axes, [_g + 3.0, _g + 6.76, _g + 10.59, _g + 14.56, _g + 17.25],
 				0.95, 1.62, Color("#6d736f"))
+
+
+# --- Wierzbowa 3 (docs/landmarks/specs/wierzbowa3.md) ------------------------------------------
+
+const WIERZBOWA3_ORIGIN := Vector2(-984.5, -983.0)
+const WIERZBOWA3_AXIS := Vector2(0.793, 0.609)
+const WIERZBOWA3_WALL := Color("#e2dfd7")
+const WIERZBOWA3_BASE := Color("#b7aa96")
+const WIERZBOWA3_FRAME_DARK := Color("#333e43")
+const WIERZBOWA3_GLASS := Color("#60737c")
+const WIERZBOWA3_ROOF := Color("#69625e")
+const WIERZBOWA3_ZINC := Color("#6d7e75")
+const WIERZBOWA3_PLINTH := 7.05
+const WIERZBOWA3_TERRACE := 17.7
+const WIERZBOWA3_EAVE := 20.65
+const WIERZBOWA3_RIDGE := 22.05
+const WIERZBOWA3_LAST_CURVE := 8
+const WIERZBOWA3_STREET := [-0.23, 1, 1, 1, 1, 1.65, 1, 1, -0.31]
+const WIERZBOWA3_FREDRY := [-0.36, 1, 1, 1, 1, 1, 1, 1, 1, -0.78]
+const WIERZBOWA3_NIECALA := [-1.65, 1, 1, 1, 1, 1, 1, 1, 1, -0.54, 1, -0.36]
+
+
+func _build_wierzbowa3(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(WIERZBOWA3_ORIGIN, WIERZBOWA3_ORIGIN + WIERZBOWA3_AXIS)
+	# The first and last long edges of this frontage are Wierzbowa and Fredry.
+	# The rear notch drops onto a service deck beside the Fredry 6 party line.
+	var body := _lpoly([[0.0, 0.12], [37.9, 0.13], [39.82, 0.31], [41.11, 0.83], [42.17, 1.40],
+			[43.06, 2.23], [43.81, 3.04], [44.40, 3.97], [44.90, 5.11], [56.94, 42.13],
+			[38.0, 48.38], [34.6, 38.7], [25.2, 41.8], [28.60, 51.48],
+			[19.52, 54.47], [19.50, 52.97], [16.44, 52.93], [16.50, 50.87],
+			[13.94, 50.82], [6.55, 53.34], [6.32, 65.36], [-3.04, 64.99],
+			[-2.92, 9.11], [-1.34, 8.9], [-1.34, 1.72], [0.0, 1.72]])
+	var base := body.slice(0, 11)
+	base.append_array(body.slice(13))
+	_prism(base, _g - 0.85, _g + WIERZBOWA3_PLINTH, WIERZBOWA3_BASE, Color.TRANSPARENT)
+	_prism(base, _g + WIERZBOWA3_PLINTH, _g + 9.15, WIERZBOWA3_WALL, WIERZBOWA3_ROOF.darkened(0.24))
+	_prism(body, _g + 9.15, _g + WIERZBOWA3_TERRACE, WIERZBOWA3_WALL, WIERZBOWA3_ROOF)
+	_collide(base)
+	var outer := _ring_out(body, -0.66).slice(0, WIERZBOWA3_LAST_CURVE + 2)
+	var ridge := _lpoly([[0.8, 6.5], [36.4, 6.50], [37.55, 6.68], [38.35, 6.99],
+			[39.16, 7.46], [39.71, 8.03], [40.12, 8.60], [40.48, 9.29],
+			[40.77, 10.15], [51.36, 43.96]])
+	_wierzbowa3_sloped_roof(outer, ridge)
+	var west := _lpoly([[-2.50, 11.6], [0.74, 11.6], [0.78, 6.64], [7.15, 6.65],
+			[7.15, 52.7], [6.16, 53.2], [5.98, 65.0], [-2.62, 64.62]])
+	_prism(west, _g + WIERZBOWA3_TERRACE, _g + 21.95, WIERZBOWA3_WALL, WIERZBOWA3_ROOF)
+	_lbox(-0.05, 14.4, 2.37, 3.55, _g + 21.95, _g + 23.05, WIERZBOWA3_WALL,
+			M_STONE, WIERZBOWA3_ROOF)
+	_wierzbowa3_plant()
+	kit_ledge_ring(base, _g + 6.79, 0.28, WIERZBOWA3_BASE.lightened(0.13), 0.20)
+	_wierzbowa3_street(body, 0, WIERZBOWA3_STREET, [0, 2, 3, 6])
+	_wierzbowa3_street(body, WIERZBOWA3_LAST_CURVE, WIERZBOWA3_FREDRY, [5, 6, 7])
+	_wierzbowa3_street(body, 21, WIERZBOWA3_NIECALA, [])
+	_wierzbowa3_street(body, 23, [1], [0])
+	_wierzbowa3_corner(body, outer)
+	_wierzbowa3_attic(outer[1], outer[0], WIERZBOWA3_EAVE,
+			[-0.2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -0.4])
+	_wierzbowa3_attic(outer[9], outer[8], WIERZBOWA3_EAVE,
+			[-0.4, 1, 1, 1, 1, 1, 1, 1, 1, -0.45])
+	_wierzbowa3_attic(west[0], west[7], 21.95,
+			[-1.1, 1, 1, 1, 1, 1, 1, 1, 1, -0.45, 1, -0.35])
+	_wierzbowa3_rear(body)
+
+
+## One shallow pitch follows the two street faces and joins across the corner chords.
+func _wierzbowa3_sloped_roof(outer: PackedVector2Array, ridge: PackedVector2Array) -> void:
+	var footprint := outer.duplicate()
+	var inner := ridge.duplicate()
+	inner.reverse()
+	footprint.append_array(inner)
+	var low := _g + WIERZBOWA3_EAVE
+	var high := _g + WIERZBOWA3_RIDGE
+	_prism(footprint, _g + WIERZBOWA3_TERRACE, low, WIERZBOWA3_WALL, Color.TRANSPARENT)
+	for i in outer.size() - 1:
+		var a := Vector3(outer[i].x, low, outer[i].y)
+		var b := Vector3(outer[i + 1].x, low, outer[i + 1].y)
+		var c := Vector3(ridge[i + 1].x, high, ridge[i + 1].y)
+		var d := Vector3(ridge[i].x, high, ridge[i].y)
+		var normal := (c - a).cross(b - a).normalized()
+		_quad(a, b, c, d, normal, WIERZBOWA3_ZINC)
+		_wall(ridge[i], ridge[i + 1], low, high, _out(footprint, ridge[i + 1], ridge[i]), WIERZBOWA3_ROOF)
+	for edge: int in [0, outer.size() - 1]:
+		var a := Vector3(outer[edge].x, low, outer[edge].y)
+		var b := Vector3(ridge[edge].x, low, ridge[edge].y)
+		var c := Vector3(ridge[edge].x, high, ridge[edge].y)
+		var out := _out(footprint, ridge[edge], outer[edge]) if edge == 0 else _out(footprint, outer[edge], ridge[edge])
+		_tri(a, b, c, Vector3(out.x, 0.0, out.y), WIERZBOWA3_WALL,
+				Vector2(0.0, WIERZBOWA3_EAVE), Vector2(a.distance_to(b), WIERZBOWA3_EAVE),
+				Vector2(a.distance_to(b), WIERZBOWA3_RIDGE), WIERZBOWA3_RIDGE)
+
+
+## Recessed membrane roof, round corner cap and the plant visible from the helicopter.
+func _wierzbowa3_plant() -> void:
+	var deck := _lpoly([[7.35, 7.0], [36.2, 7.0], [40.2, 10.6], [50.75, 43.65],
+			[39.0, 47.6], [35.1, 37.9], [24.6, 41.4], [27.8, 51.1], [20.0, 53.8],
+			[13.7, 49.9], [7.35, 52.1]])
+	var y := _g + 21.05
+	_prism(deck, _g + WIERZBOWA3_TERRACE, y, WIERZBOWA3_WALL, WIERZBOWA3_ROOF)
+	_parapet(deck, y, 0.38, WIERZBOWA3_WALL.darkened(0.14))
+	_prism(_circle(_w(37.35, 11.15), 3.75, 16), y, _g + 24.2, WIERZBOWA3_WALL, WIERZBOWA3_ROOF.darkened(0.15))
+	_lbox(13.8, 18.5, 3.85, 7.9, y, _g + 25.9, WIERZBOWA3_WALL, M_STONE, WIERZBOWA3_ROOF.darkened(0.18))
+	for housing: Vector3 in [Vector3(22.2, 18.1, 1.75), Vector3(28.2, 18.9, 1.92),
+			Vector3(34.3, 19.1, 1.4)]:
+		_lbox(housing.x, housing.y, housing.z, 7.4, y, _g + 23.35,
+				WIERZBOWA3_ROOF.darkened(0.22), M_STONE, WIERZBOWA3_ROOF.darkened(0.23))
+	for bank: Vector2 in [Vector2(15.0, 28.65), Vector2(14.0, 32.35),
+			Vector2(13.75, 38.3), Vector2(26.9, 30.5)]:
+		_lbox(bank.x, bank.y, 2.8, 1.05, y, y + 0.8, WIERZBOWA3_WALL.lightened(0.14))
+		for offset: float in [-1.95, -0.65, 0.65, 1.95]:
+			_lbox(bank.x + offset, bank.y, 0.40, 0.46, y + 0.8, y + 0.95, WIERZBOWA3_FRAME_DARK)
+	_lbox(24.0, 35.0, 1.65, 2.45, y, y + 1.75, WIERZBOWA3_ROOF.darkened(0.17))
+	_lbox(21.5, 39.0, 1.55, 2.05, y, y + 1.35, WIERZBOWA3_ROOF.darkened(0.12))
+	for vent: Vector2 in [Vector2(43.9, 32.0),
+			Vector2(46.3, 38.0), Vector2(2.7, 44.0), Vector2(2.7, 57.0)]:
+		var foot := y if vent.x > 7.0 else _g + 21.95
+		_lbox(vent.x, vent.y, 0.75, 1.25, foot, foot + 0.75, WIERZBOWA3_ROOF.lightened(0.18))
+
+
+## The tall masonry bays carry two upper tiers, with four separate lights in each upper field.
+func _wierzbowa3_street(ring: PackedVector2Array, edge: int, rhythm: Array, loggias: Array) -> void:
+	var a := ring[edge]
+	var b := ring[edge + 1]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	kit_night("public_dark", WIERZBOWA3_TERRACE)
+	var fredry := edge == WIERZBOWA3_LAST_CURVE
+	var niecala := edge == 21
+	var columns := kit_rhythm(0.24, width - 0.24, rhythm)
+	var squares: Array[float] = []
+	for i in columns.size():
+		var u := columns[i]
+		if edge == 0 and i == 4:
+			kit_curtain(u - 1.93, u + 1.93, _g + 7.32, _g + 15.73, 1.24, 2.25,
+					WIERZBOWA3_GLASS.darkened(0.15), WIERZBOWA3_FRAME_DARK, WIERZBOWA3_BASE)
+			kit_casement(u, _g + 0.31, 5.92, 1.80, WIERZBOWA3_FRAME_DARK,
+					WIERZBOWA3_GLASS, Bars.THIRDS, false)
+			continue
+		squares.append(u - 0.76)
+		squares.append(u + 0.76)
+		if i in loggias:
+			kit_loggia(u, _g + 7.24, 3.00, 1.54, Rail.SCREEN, WIERZBOWA3_BASE,
+					WIERZBOWA3_WALL, WIERZBOWA3_GLASS.darkened(0.12))
+			if fredry:
+				kit_face(0.15)
+				kit_lesenes(u - 1.40, u + 1.40, _g + 7.34, _g + 8.16, 5, WIERZBOWA3_WALL, 0.11)
+				kit_face(0.0)
+		else:
+			kit_casement(u, _g + 7.55, 2.62, 1.46, WIERZBOWA3_FRAME_DARK,
+					WIERZBOWA3_GLASS, Bars.CROSS, true)
+		if fredry and i == 5:
+			kit_gateway(u, _g + 0.08, 6.02, 1.55, WIERZBOWA3_BASE, false)
+			kit_lobby(u - 1.47, u + 1.47, 5.90, Color("#786c5b"))
+			kit_face(0.14)
+			kit_lesenes(u - 1.49, u + 1.49, _g + 0.12, _g + 5.90, 3, WIERZBOWA3_FRAME_DARK, 0.095)
+			kit_face(0.0)
+		elif fredry and i in [4, 6]:
+			kit_tenement_window(u, _g + 0.46, 4.11, 1.43, WIERZBOWA3_FRAME_DARK,
+					WIERZBOWA3_BASE.darkened(0.08), Head.ARCH, WIERZBOWA3_GLASS, Bars.CROSS)
+		elif fredry:
+			kit_gateway(u, _g + 0.46, 4.11, 1.43, WIERZBOWA3_BASE.darkened(0.08))
+			kit_panes([u - 0.71, u + 0.71], [_g + 0.53, _g + 2.54], 1.35, 1.92,
+					WIERZBOWA3_GLASS, 0.095, false)
+		elif niecala and i in [0, 7]:
+			kit_gateway(u, _g + 0.18, 5.18, 2.32, WIERZBOWA3_BASE.darkened(0.08), false)
+		elif edge == 0 and i == 1:
+			kit_casement(u, _g + 0.42, 5.65, 1.51, WIERZBOWA3_FRAME_DARK,
+					WIERZBOWA3_GLASS, Bars.CROSS, false)
+		else:
+			kit_gateway(u, _g + 0.42, 5.65, 1.51, WIERZBOWA3_BASE, false)
+			kit_panes([u - 0.75, u + 0.75], [_g + 0.50, _g + 3.22], 1.40, 2.62,
+					WIERZBOWA3_GLASS, 0.095, false)
+	kit_casements(squares, [_g + 11.98, _g + 14.04], 1.44, 0.595, WIERZBOWA3_FRAME_DARK,
+			WIERZBOWA3_GLASS, Bars.NONE, false)
+	if not niecala:
+		kit_shade(0.36, width - 0.36, _g + 6.77, 0.18, WIERZBOWA3_BASE)
+	kit_shade(0.36, width - 0.36, _g + 17.63, 0.16, WIERZBOWA3_WALL)
+	if fredry:
+		kit_gateway(width - 1.40, _g + 0.12, 3.70, 0.54, WIERZBOWA3_BASE, false)
+	elif niecala:
+		for u: float in [columns[0] - 3.35, columns[-1] - 2.8]:
+			kit_stair_strip(u, _g + 0.42, _g + 15.1, 0.36, WIERZBOWA3_FRAME_DARK,
+					WIERZBOWA3_GLASS.darkened(0.06), 2.4)
+
+
+## Dark glazing follows the rounded stone bands, with a short continuation on the attic.
+func _wierzbowa3_corner(body: PackedVector2Array, attic: PackedVector2Array) -> void:
+	var glass := WIERZBOWA3_GLASS.darkened(0.20)
+	var bands := [Vector3(0.44, 6.64, 4), Vector3(7.12, 17.53, 7), Vector3(17.74, 20.44, 2)]
+	for i in range(1, WIERZBOWA3_LAST_CURVE):
+		var width := kit_front_out(body[i], body[i + 1], _out(body, body[i], body[i + 1]))
+		kit_night("public_dark", WIERZBOWA3_TERRACE)
+		for band: Vector3 in bands:
+			if band.x > WIERZBOWA3_TERRACE:
+				width = kit_front(attic[i + 1], attic[i])
+				kit_night("public_dark", WIERZBOWA3_EAVE)
+			var sill := _g + band.x
+			var step := (band.y - band.x) / band.z
+			var rows: Array[float] = []
+			for row in int(band.z):
+				rows.append(sill + step * row + 0.055)
+			var count := maxi(1, roundi(width / 0.94))
+			kit_lesenes(0.0, width, sill, _g + band.y, 1, WIERZBOWA3_FRAME_DARK, width)
+			kit_panes(_spread(0.0, width, count), rows, width / count - 0.08, step - 0.11,
+					glass, 0.065, band.x > WIERZBOWA3_PLINTH)
+
+
+func _wierzbowa3_attic(a: Vector2, b: Vector2, top: float, rhythm: Array) -> void:
+	var width := kit_front(a, b)
+	kit_night("public_dark", top)
+	kit_casements(kit_rhythm(0.18, width - 0.18, rhythm), [_g + 18.36], 1.47, 1.18,
+			WIERZBOWA3_FRAME_DARK, WIERZBOWA3_GLASS, Bars.NONE, false)
+	var shade_start := 0.12
+	if top > WIERZBOWA3_EAVE:
+		kit_curtain(0.16, 5.95, _g + 17.92, _g + 22.52, 1.29, 1.50,
+				WIERZBOWA3_GLASS, WIERZBOWA3_FRAME_DARK, WIERZBOWA3_WALL)
+		shade_start = 6.24
+	kit_shade(shade_start, width - 0.12, _g + top - 0.04, 0.21, WIERZBOWA3_WALL)
+	kit_ledge(shade_start, width - 0.12, _g + top - 0.10, 0.10, WIERZBOWA3_WALL.lightened(0.18), 0.19)
+
+
+## Plain grouped openings face the recessed service deck.
+func _wierzbowa3_rear(ring: PackedVector2Array) -> void:
+	for edge: int in [10, 11, 12, 13, 19]:
+		var a := ring[edge]
+		var b := ring[edge + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark", WIERZBOWA3_TERRACE)
+		var cols := _spread(0.7, width - 0.7, 3 if width < 11.0 else 4)
+		kit_panes(cols, [_g + 10.15, _g + 13.40, _g + 15.95], 1.00, 1.3,
+				WIERZBOWA3_GLASS.darkened(0.17))
