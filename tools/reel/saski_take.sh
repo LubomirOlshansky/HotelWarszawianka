@@ -24,9 +24,14 @@ printf '[display]\nwindow/size/viewport_width=%s\nwindow/size/viewport_height=%s
 outdir=$(mkdir -p "$outdir" && cd "$outdir" && pwd)
 # OUTDIR is wiped, so it must be under build/ or a temp dir (never `rm -rf $var`, CLAUDE.md).
 python3 -I "$root/tools/safe_rm.py" --root "$root/build" --root /tmp --root "${TMPDIR:-/tmp}" --mkdir "$outdir"
+# The car reels drive an empty city; the rebuild reel (`build`) keeps the traffic (F 2026-12-05:
+# "some cars going by") and has no car to see through to, so no see-through hole (a dithered tree
+# crown over the hidden player car read as a green stain between the palace wings).
+traffic=--no-traffic
+[[ " $* " == *,build* ]] && traffic=--no-ghost
 # The reel's frame (the camera keys in promo_reel.gd take over from the first frame).
 "$godot" --path "$root/game" --audio-driver Dummy --fixed-fps 30 --quit-after 30000 \
-	--write-movie "$outdir/f.png" -- --nosave --notitle --nohud --no-traffic --governor=off \
+	--write-movie "$outdir/f.png" -- --nosave --notitle --nohud $traffic --governor=off \
 	--time=day --clock=16:30 --era="$era" --cam=-880,-720 --yaw=270 --pitch=-35 --size=170 \
 	--reel=saski,1,quit "$@" > "$outdir/take.log" 2>&1 || true
 start=$(sed -n 's/^reel: t 0 at frame \([0-9]*\).*/\1/p' "$outdir/take.log" | head -1)

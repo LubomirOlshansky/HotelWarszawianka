@@ -24,30 +24,42 @@ const LINE := [
 	[-40.0, -136.0], [0.0, -127.0], [40.0, -120.0], [80.0, -113.0], [110.0, -106.0],
 	[135.0, -100.0], [148.0, -92.0], [154.0, -78.0], [152.0, -60.0], [138.0, -40.0],
 	[115.0, -22.0], [90.0, -8.0], [72.0, 8.0], [66.0, 30.0], [66.0, 55.0], [65.0, 85.0],
-	[64.0, 120.0],
+	[64.0, 120.0], [58.0, 150.0], [40.0, 172.0], [15.0, 186.0],
 ]
 ## Distance along the line (m) at reel time t (s): [t, d].
-const RUN := [[0.0, 140.0], [4.0, 245.0], [8.0, 350.0], [12.0, 449.0]]
+const RUN := [[0.0, 222.0], [4.0, 300.0], [8.0, 385.0], [12.0, 470.0]]
 ## The slip (deg, nose further left than the way it goes = positive): [t, slip].
-const SLIP := [[0.0, 0.0], [1.0, 0.0], [1.6, 38.0], [3.5, 44.0], [6.0, 30.0], [7.2, 8.0], [8.0, 0.0], [12.0, 0.0]]
+const SLIP := [[0.0, 10.0], [0.8, 38.0], [3.5, 44.0], [6.0, 30.0], [7.2, 8.0], [8.0, 0.0], [12.0, 0.0]]
 ## 2030: the lift (m over the ground) and nose-up (deg): [t, h, pitch].
 const LIFT := [[0.0, 0.0, 0.0], [8.3, 0.0, 0.0], [9.0, 4.0, 10.0], [10.5, 28.0, 18.0], [12.0, 55.0, 22.0]]
-## The camera: [t, yaw, pitch, size, pull]; its focus follows the car (the car's own line averaged
-## over FOLLOW s either side, so it glides and never jerks), leaned `pull` of the way to the
-## palace's middle: in 1930 from high over the palace's south wing with the car beyond it, then
-## down and round with the car across the square, and wide as the 2030 car lifts.
+## The camera (F 2026-12-04: the palace and Pałac Brühla together, not a swing round the square;
+## view B of the six): [t, yaw, pitch, size, pull]. It looks west-north-west from over the square's
+## south-east, the palace and Brühl side by side with Ogród Saski behind, and drifts only a few
+## degrees; its focus is the car's own line (averaged over FOLLOW s either side, so it glides)
+## leaned `pull` of the way to PIVOT, between the palace's middle and Brühl.
 const CAM := [
-	[0.0, 232.0, -55.0, 125.0, 0.45],
-	[4.0, 250.0, -46.0, 92.0, 0.2],
-	[7.0, 275.0, -36.0, 76.0, 0.05],
-	[10.0, 296.0, -32.0, 86.0, 0.05],
-	[12.0, 305.0, -26.0, 120.0, 0.0],
+	[0.0, 70.0, -42.0, 180.0, 0.5],
+	[6.0, 78.0, -41.0, 175.0, 0.5],
+	[12.0, 86.0, -40.0, 195.0, 0.45],
 ]
+## The view's pivot in the palace frame (u east, v north, m).
+const PIVOT := Vector2(-10.0, 60.0)
+## The rebuild timelapse (`build`, F 2026-12-05): no car; one slow quarter turn at a low angle
+## round a fixed focus, from over Hotel Europejski looking west (the square, the arches, the dig,
+## the garden) to looking north from Plac Małachowskiego (the rebuilt palace and Brühl, Teatr
+## Wielki behind): [t, yaw, pitch, size]. The cut adds the end card after it.
+const BUILD_LENGTH := 13.8
+const BUILD_CAM := [[0.0, 88.0, -24.0, 240.0], [13.8, 0.0, -22.0, 228.0]]
+const BUILD_FOCUS := Vector2(10.0, 40.0)
+## The rebuild reel's light (F 2026-12-05: "very straight", "sunlight a little"): a lower, warmer
+## afternoon sun from the south-west over the Day look, the same for the whole take (no change of
+## time, F). Only the reel's own Day look is touched.
+const BUILD_SUN := {"sun_pitch": -27.0, "sun_yaw": -50.0, "sun": Color("#ffdcb0"), "sun_energy": 1.4}
 const FOLLOW := 0.7
 const FOLLOW_BACK := 0.0
 ## The focus leads the car this far along the view (m): main.gd's free view sits the focus a
 ## little below the frame's middle, so without it the car rides in the top third.
-const LEAD := 15.0
+const LEAD := 8.0
 
 const SMOKE_CAP := 96
 const SMOKE_LIFE := 1.6
@@ -64,6 +76,9 @@ var _smoke: MultiMeshInstance3D
 var _smoke_t: Array[float] = []
 var _smoke_at: Array[Vector3] = []
 var _smoke_next := 0
+var _length := LENGTH
+var _rebuild: Node3D = null  # promo_build.gd under `build`
+var _rebuild_mode := false
 
 
 ## Builds the rig under `world` for `v` = [START]; `m` is main.gd (its free camera is driven).
@@ -76,6 +91,9 @@ static func make(v: PackedStringArray, map: Node, world: Node3D, m: Node) -> Nod
 	if v.size() >= 2 and v[1].is_valid_float():
 		r._start = float(v[1])
 	r._quit = v.has("quit")
+	r._rebuild_mode = v.has("build")
+	if r._rebuild_mode:
+		r._length = BUILD_LENGTH
 	# Posed every rendered frame from the reel clock: no physics interpolation (the project has it
 	# on; the smoke's MultiMesh would otherwise keep its parked transforms).
 	r.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -103,9 +121,35 @@ func _build() -> void:
 		_curve.set_point_in(i, -h)
 		_curve.set_point_out(i, h)
 	_curve.bake_interval = 0.5
+	if _rebuild_mode:
+		var b: Node3D = (load("res://scripts/promo_build.gd") as GDScript).new()
+		b.name = "PromoBuild"
+		b.set("O", O)
+		b.set("E", E)
+		b.set("N", N)
+		b.set("era", era)
+		b.set("map", _map)
+		get_parent().add_child(b)
+		b.call("setup")
+		_rebuild = b
+		return
 	_build_car()
 	_build_smoke()
 	_place(0.0)
+
+
+## Puts BUILD_SUN into the time of day's Day look and applies it.
+func _reel_sun() -> void:
+	var tod: Node = _main.get("tod") if _main != null else null
+	if tod == null:
+		return
+	var looks: Array = tod.get("_looks")
+	if not looks.is_empty():
+		(looks[0] as Dictionary).merge(BUILD_SUN, true)
+	var now: Variant = tod.get("_to")
+	if now is Dictionary:
+		(now as Dictionary).merge(BUILD_SUN, true)
+	tod.call("refresh")
 
 
 func _build_car() -> void:
@@ -172,16 +216,23 @@ func _process(dt: float) -> void:
 	# counts the same frames whatever the load took; START s later the reel's t = 0 (printed with
 	# the frame number, which the cut uses as its first frame).
 	if _main != null and not bool(_main.get("_started")):
-		_place(0.0)
+		if not _rebuild_mode:
+			_place(0.0)
 		_camera(0.0)
 		return
+	if _rebuild_mode and t == 0.0:
+		_reel_sun()  # once the city and its time of day are up
 	var was := t
 	t += dt
 	if was < _start and t >= _start:
 		print("reel: t 0 at frame %d" % Engine.get_frames_drawn())
-	if _quit and t >= _start + LENGTH + 0.2:
+	if _quit and t >= _start + _length + 0.2:
 		get_tree().quit()  # --reel=saski,START,quit: one loop, then stop (the take's end)
-	var tl := fposmod(t - _start, LENGTH) if t >= _start else 0.0
+	var tl := fposmod(t - _start, _length) if t >= _start else 0.0
+	if _rebuild_mode:
+		_rebuild.call("frame", tl)
+		_camera(tl)
+		return
 	_place(tl)
 	_camera(tl)
 	_smoke_frame(dt if t >= _start else 0.0)
@@ -243,10 +294,19 @@ func _place(tl: float) -> void:
 func _camera(tl: float) -> void:
 	if _main == null:
 		return
+	if _rebuild_mode:
+		var bf := _w(BUILD_FOCUS.x, BUILD_FOCUS.y)
+		var yaw := _keyed(BUILD_CAM, tl, 1)
+		_main.set("_free_cam_at", Vector3(bf.x, _ground(bf), bf.y))
+		_main.set("cam_yaw", yaw)
+		_main.set("cam_yaw_target", yaw)
+		_main.set("camera_pitch", _keyed(BUILD_CAM, tl, 2))
+		_main.set("base_size", _keyed(BUILD_CAM, tl, 3))
+		return
 	var f := Vector2.ZERO
 	for i in 7:
 		f += _at(tl + FOLLOW * (float(i) / 3.0 - 1.0))
-	f = (f / 7.0).lerp(_w(20.0, 0.0), clampf(_spline(CAM, tl, 4), 0.0, 1.0)) - E * FOLLOW_BACK
+	f = (f / 7.0).lerp(_w(PIVOT.x, PIVOT.y), clampf(_spline(CAM, tl, 4), 0.0, 1.0)) - E * FOLLOW_BACK
 	var yaw := deg_to_rad(_spline(CAM, tl, 1))
 	f += Vector2(-sin(yaw), -cos(yaw)) * LEAD
 	# In 2030 the camera rises with the flying car (70 % of its height), so it stays in the frame.

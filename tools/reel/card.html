@@ -311,12 +311,27 @@ function line(text, cx, y, fs, color, weight = 800) {
 }
 
 let parts = {};
+/** A long call to action shrinks to fit the Reels safe width (84 % of the card); re-run once the fonts load. */
+function fitTag() {
+  if (!parts.tag) return;
+  try {
+    const len = parts.tag.getComputedTextLength(), room = W * 0.84;
+    if (len > room) {
+      const fs = parseFloat(parts.tag.getAttribute("font-size")) * room / len;
+      parts.tag.setAttribute("font-size", fs);
+      parts.tag.setAttribute("stroke-width", fs * 0.16);
+      parts.tag.setAttribute("letter-spacing", fs * 0.06);
+    }
+  } catch (e) {}
+}
 function layout() {
   const ios = document.getElementById("ios"), android = document.getElementById("android");
   if (MODE === "card") {
     parts.mark = mark(W / 2, H * 0.135, W * 0.8, W * 0.165);
-    parts.tag = line("STAY TUNED", W / 2, H * 0.668, W * 0.085, "#7ff6ff");
-    parts.tag.textContent = "STAY TUNED";
+    const tag = P.get("tag") || "STAY TUNED";  // --tag= (render.mjs): the card's call to action
+    parts.tag = line(tag, W / 2, H * 0.668, W * (tag.length > 12 ? 0.062 : 0.085), "#7ff6ff");
+    parts.tag.textContent = tag;
+    fitTag();
     parts.sub = line("Drive, fly and discover the real Warsaw", W / 2, H * 0.348, W * 0.037, "#7ff6ff", 600);
     parts.sub.setAttribute("letter-spacing", 0); parts.sub.textContent = "Drive, fly and discover the real Warsaw";
     const bw = 380, bh = 124, gap = 34, y = H * 0.69;
@@ -345,7 +360,7 @@ function frame(t) {
   parts.sub.setAttribute("opacity", k(0.25, 0.45));
   const kt = k(0.45, 0.7);
   parts.tag.setAttribute("opacity", kt);
-  parts.tag.setAttribute("letter-spacing", (W * 0.085) * (0.06 + 0.3 * (1 - kt)));
+  parts.tag.setAttribute("letter-spacing", parseFloat(parts.tag.getAttribute("font-size")) * (0.06 + 0.3 * (1 - kt)));
   for (const id of ["ios", "android"]) {
     const b = document.getElementById(id), kb = k(id === "ios" ? 0.7 : 0.8, id === "ios" ? 0.95 : 1.05);
     b.style.opacity = kb; b.style.transform = `translateY(${(1 - kb) * 40}px)`;
@@ -356,6 +371,7 @@ layout();
 drawPalm();
 window.frame = frame;
 frame(99);
+if (document.fonts) document.fonts.ready.then(() => { fitTag(); frame(99); });
 </script>
 </body>
 </html>
