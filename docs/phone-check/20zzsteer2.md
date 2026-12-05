@@ -1,0 +1,2 @@
+part: 2
+| 20zzsteer2 | Steer with the slider, then put the right thumb down just above or beside GAZ; brake hard to a stop and keep holding; in Settings → Jazda turn Realnie on and move "Charakter jazdy" end to end | steering stays on when the right thumb misses GAZ (two fingers spreading on open screen still zoom); the car waits a moment at the stop before backing up and HAMULEC reads WSTECZ while it does; in Realnie every slider step changes how sharply the car turns, the default feels as before | camera and controls plan PR 2 |

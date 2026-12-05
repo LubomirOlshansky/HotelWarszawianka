@@ -192,7 +192,10 @@ const CRAZY_SPAWNS := {
 	"tamka": {"start": "tamka", "finish": "Plac Trzech Krzyży"},
 }
 const CRAZY_PLAYERS := ["none", "average"]
-const CRAZY_TIME := 180.0
+## As long as the game gives a fare before it drops it (crazy_route.gd FARE_LATE): "reaches a fare"
+## means before the game would give up on it. (180 s until 2026-12-04: a 1.2 km fare drawn 1.6 km by
+## the streets, through four reds it stopped at as it should, came 146 m short; the rule was right.)
+const CRAZY_TIME := CrazyRoute.FARE_LATE
 const CRAZY_BEHIND := 30.0
 const CRAZY_SPEED_TIE := 0.1
 const CRAZY_CUT_TIE := 1

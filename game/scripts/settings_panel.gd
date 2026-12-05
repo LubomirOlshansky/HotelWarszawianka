@@ -95,7 +95,9 @@ const CONTROLS_SAY := [
 ]
 ## Loop MW-3: Świt (Dawn) last, the mode's index (time_of_day.gd DAWN after LIVE).
 const TIME := [["Dzień", "Day"], ["Zmierzch", "Dusk"], ["Noc", "Night"], ["Na żywo", "Live"], ["Świt", "Dawn"]]
-const WEATHER := [["Pogodnie", "Clear"], ["Deszcz", "Rain"]]
+## F 2026-12-05: Zmienna · Showers (random short showers, the default), Sucho · Dry, Deszcz · Rain
+## (weather.gd modes); short words so three fit the GRA column on a 375 pt phone (check_hud).
+const WEATHER := [["Zmienna", "Showers"], ["Sucho", "Dry"], ["Deszcz", "Rain"]]
 const TRAFFIC := [["Pustawo", "Almost empty"], ["Mało", "Low"], ["Normalnie", "Normal"], ["Tłoczno", "Busy"]]
 ## Loop G1: index 0 is Auto (settings.gd AUTO), then the levels (tiers.gd LOW..ULTRA) one up.
 ## F 2026-11-10: Experimental after Ultra (tiers.gd: Ultra plus the trailer's extras, to test on the

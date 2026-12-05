@@ -214,6 +214,9 @@ const TOTAL := 45460
 ## 2026-12-05, after merging main 14a4b494 (rows 206 to 209: TOTAL -917 on main): measured again with its
 ## own `--record` on a fresh panels bake of the merge, both city paths equal: 45179 (the same -917: those
 ## rows change building faces, which no barrier look touches).
+## 2026-12-05 (rows 211, 212, 213: +0): then-main 45179 + 0 = 45179 in panels.
+## The new site colliders are outside these six sectors. Fresh scoped bakes matched by class on
+## both paths. The separate classic measurement also kept then-main's 45460 (+0).
 const TOTAL_TYPED := 45179
 
 var problems: Array[String] = []

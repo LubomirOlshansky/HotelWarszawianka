@@ -8385,3 +8385,363 @@ func _warecka_return(block: PackedVector2Array, attic: PackedVector2Array, podiu
 		else:
 			kit_shopfront(u, _g + 0.14, _g + 2.79, 0.96, WARECKA_FRAME, WARECKA_GLASS, WARECKA_TERRACE)
 	kit_shade(0.1, width - 0.1, _g + 6.36, 0.28, WARECKA_WALL)
+
+
+# --- Warsaw Towers, Sienna 39 (docs/landmarks/specs/warsaw_towers.md) -------------------------
+
+const WARSAW_TOWERS_ORIGIN := Vector2(-1535.3, 241.0)
+const WARSAW_TOWERS_AXIS := Vector2(0.940, -0.342)
+const WARSAW_TOWERS_WALL := Color("#c5ced3")
+const WARSAW_TOWERS_BRICK := Color("#997b70")
+const WARSAW_TOWERS_ROOF := Color("#4a515b")
+const WARSAW_TOWERS_HIP := Color("#9eafb9")
+const WARSAW_TOWERS_FRAME := Color("#4d626d")
+const WARSAW_TOWERS_GLASS := Color("#7794a5")
+const WARSAW_TOWERS_LONG_BAYS := [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1]
+const WARSAW_TOWERS_PODIUM := 18.5
+const WARSAW_TOWERS_TRANSFER := 25.9
+const WARSAW_TOWERS_SHAFT := 57.5
+
+
+func _build_warsaw_towers() -> void:
+	_mode = M_STONE
+	kit_front(WARSAW_TOWERS_ORIGIN, WARSAW_TOWERS_ORIGIN + WARSAW_TOWERS_AXIS)
+	var podium := _lrect(Rect2(0.0, 0.25, 49.85, 50.6))
+	var annex := _lrect(Rect2(-7.15, 33.65, 7.21, 17.12))
+	# The west annex drops to the yard. Set the podium datum from its own footprint.
+	var annex_grade := _ground_under(annex)
+	_g = _ground_under(podium)
+	_prism(podium, _g - 0.9, _g + WARSAW_TOWERS_PODIUM, WARSAW_TOWERS_BRICK, WARSAW_TOWERS_ROOF)
+	_prism(annex, annex_grade - 0.9, annex_grade + 4.3, WARSAW_TOWERS_BRICK.darkened(0.16), WARSAW_TOWERS_ROOF)
+	_collide(podium)
+	_collide(annex)
+
+	# The west wings rise above an open terrace. The recessed core carries the shaft.
+	var wings := _lpoly([[0.2, 0.5], [40.8, 0.65], [42.7, 13.0], [43.4, 25.6],
+		[42.8, 39.2], [40.9, 50.6], [0.2, 50.6], [0.2, 37.0], [25.5, 37.0],
+		[25.5, 17.3], [0.2, 17.3]])
+	_prism(wings, _g + WARSAW_TOWERS_PODIUM, _g + 28.2, WARSAW_TOWERS_WALL.darkened(0.12), WARSAW_TOWERS_ROOF)
+	for support: Vector2 in [Vector2(46.0, 8.0), Vector2(47.3, 15.3), Vector2(48.4, 23.3),
+			Vector2(48.4, 31.6), Vector2(48.1, 39.4), Vector2(46.9, 47.0)]:
+		_lbox(support.x, support.y, 0.32, 0.32, _g + WARSAW_TOWERS_PODIUM,
+				_g + WARSAW_TOWERS_TRANSFER, WARSAW_TOWERS_WALL.darkened(0.27))
+
+	var shaft := _lpoly([[28.2, -3.7], [33.4, -0.1], [39.8, 0.0], [44.5, -2.7],
+		[47.7, 7.5], [49.2, 16.5], [49.7, 25.7], [49.3, 35.5], [47.9, 44.6],
+		[44.7, 55.3], [39.3, 52.1], [33.1, 52.0], [28.2, 55.0], [25.4, 45.9],
+		[23.5, 36.2], [22.9, 25.6], [23.5, 15.0], [25.5, 5.0]])
+	_prism(shaft, _g + WARSAW_TOWERS_TRANSFER, _g + WARSAW_TOWERS_SHAFT, WARSAW_TOWERS_WALL, WARSAW_TOWERS_ROOF)
+	_soffit(shaft, _g + WARSAW_TOWERS_TRANSFER, WARSAW_TOWERS_WALL.darkened(0.31))
+	_warsaw_towers_roofs()
+	var north_beacon := _w(37.0, 3.4)
+	var south_beacon := _w(37.0, 48.1)
+	kit_aviation([Vector3(north_beacon.x, _g + 62.3, north_beacon.y),
+			Vector3(south_beacon.x, _g + 62.3, south_beacon.y)], 0.42)
+	_warsaw_towers_facades(podium, wings, shaft)
+
+
+## Inset crown, pitched skylights and the roof volumes above all three decks.
+func _warsaw_towers_roofs() -> void:
+	var crown := _lpoly([[30.0, 1.0], [43.0, 1.3], [45.0, 9.0], [47.1, 19.5],
+		[47.3, 28.0], [46.9, 38.5], [44.3, 49.9], [29.9, 49.9], [27.1, 41.8],
+		[25.4, 31.0], [25.4, 21.0], [27.2, 9.5]])
+	_prism(crown, _g + WARSAW_TOWERS_SHAFT, _g + 61.0, WARSAW_TOWERS_ROOF, WARSAW_TOWERS_ROOF)
+	var terrace := _lpoly([[44.0, 2.0], [47.0, 8.0], [49.0, 18.0], [49.3, 26.5],
+		[48.9, 35.5], [47.4, 44.5], [45.1, 51.8], [44.4, 49.7], [46.9, 38.5],
+		[47.5, 28.0], [47.3, 19.5], [45.2, 8.8], [43.2, 2.0]])
+	_cap(terrace, _g + WARSAW_TOWERS_SHAFT + 0.04, Color("#a99d8c"))
+	_frustum(_rect(36.6, 25.8, 8.0, 19.1), _g + 61.0,
+			_rect(36.6, 25.8, 4.8, 17.1), _g + 65.2, WARSAW_TOWERS_HIP, WARSAW_TOWERS_HIP.lightened(0.08))
+	for v: float in [3.4, 48.1]:
+		_lbox(37.0, v, 3.4, 1.65, _g + 61.0, _g + 62.3, WARSAW_TOWERS_ROOF.lightened(0.17))
+	for v: float in [10.0, 43.1]:
+		_lbox(7.2, v, 5.05, 4.1, _g + 28.2, _g + 30.3, WARSAW_TOWERS_WALL.darkened(0.20))
+		_frustum(_rect(7.2, v, 5.05, 4.1), _g + 30.3,
+				_rect(7.2, v, 3.1, 2.65), _g + 33.4, WARSAW_TOWERS_HIP, WARSAW_TOWERS_HIP.lightened(0.08))
+	for v: float in [3.45, 49.08]:
+		_lbox(6.5, v, 2.0, 1.1, _g + 28.2, _g + 29.5, WARSAW_TOWERS_ROOF.lightened(0.15))
+	_lbox(8.0, 26.8, 5.4, 1.75, _g + WARSAW_TOWERS_PODIUM, _g + 19.05, WARSAW_TOWERS_HIP.darkened(0.27))
+
+
+## The two bows run in different directions around the ring. Partition the eleven groups
+## at chord ends so every pane hugs its wall and the narrow bays frame the broad centre.
+func _warsaw_towers_facades(podium: PackedVector2Array, wings: PackedVector2Array,
+		shaft: PackedVector2Array) -> void:
+	var shaft_rows := [27.0, 30.75, 34.5, 38.25, 42.0, 45.75, 49.5, 53.25]
+	for face: Array in [
+		[3, [2, 2, 2, 2, 2, 1], WARSAW_TOWERS_GLASS],
+		[12, [2, 2, 2, 2, 3], WARSAW_TOWERS_GLASS.darkened(0.16)],
+	]:
+		var edge: int = face[0]
+		var from := 0
+		for groups: int in face[1]:
+			_warsaw_towers_bands(shaft, edge, WARSAW_TOWERS_LONG_BAYS.slice(from, from + groups),
+					shaft_rows, 2.15, face[2], face[0] == 3)
+			edge += 1
+			from += groups
+	for edge: int in [1, 10]:
+		var a := shaft[edge]
+		var b := shaft[edge + 1]
+		var width := kit_front_out(a, b, _out(shaft, a, b))
+		kit_night("office_rows", WARSAW_TOWERS_SHAFT)
+		kit_curtain(0.31, width - 0.31, _g + 26.7, _g + 55.6, 1.45, 3.75,
+				WARSAW_TOWERS_GLASS.darkened(0.26), WARSAW_TOWERS_FRAME.darkened(0.18), WARSAW_TOWERS_WALL)
+	for edge: int in [3, 4, 5, 6, 7, 8]:
+		var a := shaft[edge]
+		var b := shaft[edge + 1]
+		var width := kit_front_out(a, b, _out(shaft, a, b))
+		kit_shade(0.14, width - 0.14, _g + WARSAW_TOWERS_TRANSFER + 0.43, 0.28, WARSAW_TOWERS_FRAME)
+	for edge: int in [0, 2, 6, 8, 10]:
+		var rhythm := [-1, 1, 2, 2, 2, 1, -1]
+		var rows := [19.85, 22.95, 26.05]
+		_warsaw_towers_bands(wings, edge, rhythm, rows, 1.24, WARSAW_TOWERS_GLASS.darkened(0.12))
+	var podium_rows := [4.65, 8.0, 11.35, 14.7]
+	var podium_faces := [[1, 1, 2, 2, -1, 2, 1], WARSAW_TOWERS_LONG_BAYS,
+			[1, 2, 2, -1, 2, 1, 1], [-1, 2, 2, 2, 2, 2, 2, 2, 2, 2, -1]]
+	for edge in podium.size():
+		_warsaw_towers_bands(podium, edge, podium_faces[edge], podium_rows, 1.70, WARSAW_TOWERS_GLASS, edge == 1)
+
+	var east_width := kit_front_out(podium[1], podium[2], _out(podium, podium[1], podium[2]))
+	kit_night("office_rows", WARSAW_TOWERS_PODIUM)
+	for u: float in kit_rhythm(0.8, east_width - 0.8, [1, 2, 2, -1, 2, 2]):
+		kit_shopfront(u, _g + 0.22, _g + 2.98, 2.0, WARSAW_TOWERS_FRAME,
+				WARSAW_TOWERS_GLASS, WARSAW_TOWERS_BRICK)
+
+	var front := kit_front_out(podium[0], podium[1], _out(podium, podium[0], podium[1]))
+	kit_night("office_rows", WARSAW_TOWERS_PODIUM)
+	for u: float in kit_rhythm(0.9, front - 0.9, [1, 1, 2, 2, -1, 2, 1]):
+		if u < front * 0.46 or u > front * 0.61:
+			kit_shopfront(u, _g + 0.22, _g + 2.98, 1.65, WARSAW_TOWERS_FRAME,
+					WARSAW_TOWERS_GLASS, WARSAW_TOWERS_BRICK)
+	kit_lobby(front * 0.46, front * 0.61, 3.3, Color("#918273"))
+	kit_canopy(front * 0.535, _g + 3.66, front * 0.095, 1.15, WARSAW_TOWERS_FRAME, WARSAW_TOWERS_BRICK)
+	kit_face(0.13)
+	kit_lesenes(front * 0.465, front * 0.605, _g + 0.17, _g + 3.35, 5, WARSAW_TOWERS_FRAME, 0.11)
+
+
+## Build each office band out of one continuous frame and grouped panes. The opaque
+## corners and intermediate mullions stay in the same surface as the shaft.
+func _warsaw_towers_bands(ring: PackedVector2Array, edge: int, rhythm: Array,
+		rows: Array, height: float, glass: Color, divide_wide := false) -> void:
+	var a := ring[edge]
+	var b := ring[(edge + 1) % ring.size()]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	kit_night("office_rows", WARSAW_TOWERS_SHAFT)
+	var groups: Array = rhythm.duplicate()
+	if not _o.is_equal_approx(a):
+		groups.reverse()
+	var total := 0.0
+	for group: int in groups:
+		total += absf(group)
+	var margin := 0.18
+	var module := (width - 2.0 * margin) / total
+	var centres := kit_rhythm(margin, width - margin, groups)
+	var sills: Array[float] = []
+	var frame := WARSAW_TOWERS_FRAME
+	if rows[0] > WARSAW_TOWERS_TRANSFER:
+		frame = frame.lerp(WARSAW_TOWERS_WALL, 0.32)
+	for row: float in rows:
+		var y := _g + row
+		sills.append(y)
+		_kquad(margin, width - margin, y - 0.14, y + height + 0.12, 0.035, frame)
+	var index := 0
+	for group: int in groups:
+		if group < 0:
+			continue
+		var u := centres[index]
+		var panes := group if divide_wide else 1
+		var span := group * module / panes
+		var columns: Array[float] = []
+		for k in panes:
+			columns.append(u + (float(k) + 0.5 - float(panes) * 0.5) * span)
+		kit_panes(columns, sills, span - 0.13, height, glass, 0.065)
+		index += 1
+
+
+# --- Memorials on the western edge of the escarpment (row 213) ----------------------------------
+
+const SOLIDARITY_MEMORIAL_AT := Vector2(-274.63, -333.08)
+const SOLIDARITY_MEMORIAL_AXIS := Vector2(0.805, 0.593)
+const SPEECH_MEMORIAL_AT := Vector2(-270.2, 399.5)
+const SPEECH_MEMORIAL_AXIS := Vector2(0.846, -0.533)
+const SPEECH_MEMORIAL_LENGTH := 83.0
+const SPEECH_MEMORIAL_DRIFT := -4.4
+
+
+func _find_kopernika_mysia_memorials() -> void:
+	kit_front(SOLIDARITY_MEMORIAL_AT, SOLIDARITY_MEMORIAL_AT + SOLIDARITY_MEMORIAL_AXIS)
+	_add_site("pomnik_solidarnosci", [_rect(0.65, 0.0, 5.25, 2.9)])
+	kit_front(SPEECH_MEMORIAL_AT, SPEECH_MEMORIAL_AT + SPEECH_MEMORIAL_AXIS)
+	var band := _lpoly([[0.0, -1.02], [SPEECH_MEMORIAL_LENGTH, SPEECH_MEMORIAL_DRIFT - 1.02],
+		[SPEECH_MEMORIAL_LENGTH, SPEECH_MEMORIAL_DRIFT + 1.02], [0.0, 1.02]])
+	_add_site("memorial_wolnego_slowa", [_rect(0.0, 0.0, 4.8, 3.2), band])
+
+
+## Profile: public_dark. A weathered steel silhouette crosses one end of the concrete.
+func _build_pomnik_solidarnosci() -> void:
+	kit_front(SOLIDARITY_MEMORIAL_AT, SOLIDARITY_MEMORIAL_AT + SOLIDARITY_MEMORIAL_AXIS)
+	_g = map.terrain_height(_o.x, _o.y)
+	_mode = M_STONE
+	kit_night("public_dark")
+	var concrete := Color("#ada9a1")
+	var steel := Color("#895238")
+	_lbox(-0.35, 0.0, 4.0, 0.60, _g - 0.25, _g + 1.45, concrete)
+	_lbox(-0.78, -0.64, 1.72, 0.12, _g - 0.10, _g + 1.23, Color("#77756f"))
+	_collide_span(_rect(-0.35, 0.0, 4.0, 0.60), _g - 0.25, _g + 1.45)
+	var crossing := _w(2.45, 0.0)
+	var inscription_face := _w(-1.28, 0.63)
+	kit_front(inscription_face - _a * 2.0, inscription_face + _a * 2.0)
+	for group: float in [0.95, 2.88]:
+		for line in 4:
+			var half := 0.68 - (0.27 if line == 3 else 0.0)
+			var y := _g + 0.87 - line * 0.11
+			_kquad(group - half, group + half, y, y + 0.026, 0.0, Color("#676560"))
+	kit_front(crossing, crossing + SOLIDARITY_MEMORIAL_AXIS.rotated(-0.71))
+	# Approximate the ascending steel's envelope with open gaps and a raised flag corner.
+	_lbox(0.0, 0.0, 2.26, 0.18, _g + 1.07, _g + 1.40, steel.darkened(0.09))
+	for rise: Vector3 in [Vector3(-1.94, 0.26, 0.62), Vector3(-1.37, 0.24, 0.52),
+			Vector3(-0.84, 0.24, 0.81), Vector3(-0.30, 0.23, 0.68), Vector3(0.20, 0.20, 0.89),
+			Vector3(0.66, 0.21, 0.79), Vector3(1.18, 0.25, 1.12), Vector3(1.82, 0.31, 1.36)]:
+		_frustum(_rect(rise.x, 0.0, rise.y, 0.11), _g + 1.36,
+				_rect(rise.x + 0.10, 0.0, rise.y * 0.85, 0.10),
+				_g + 1.36 + rise.z, steel, steel.lightened(0.08))
+	_lbox(2.16, 0.0, 0.06, 0.056, _g + 2.52, _g + 2.80, steel)
+	_lbox(1.99, 0.0, 0.17, 0.025, _g + 2.70, _g + 2.79, steel.lightened(0.07))
+
+
+## Profile: public_dark. The flat band follows the pavement and ends as a single raised sheet.
+func _build_memorial_wolnego_slowa() -> void:
+	kit_front(SPEECH_MEMORIAL_AT, SPEECH_MEMORIAL_AT + SPEECH_MEMORIAL_AXIS)
+	_g = map.terrain_height(_o.x, _o.y)
+	_mode = M_STONE
+	kit_night("public_dark")
+	var paving := Color("#45484a")
+	var steel := Color("#353a40")
+	# The flush band shares roof-grid cells with Liberty Corner. Pick the raised end.
+	var card := _id
+	_id = 0
+	for i in 16:
+		var t0 := float(i) / 16.0
+		var t1 := float(i + 1) / 16.0
+		var u0 := SPEECH_MEMORIAL_LENGTH * t0
+		var u1 := SPEECH_MEMORIAL_LENGTH * t1
+		var v0 := SPEECH_MEMORIAL_DRIFT * t0
+		var v1 := SPEECH_MEMORIAL_DRIFT * t1
+		var p0 := _w(u0, v0)
+		var p1 := _w(u1, v1)
+		var y0: float = map.terrain_height(p0.x, p0.y) + 0.06
+		var y1: float = map.terrain_height(p1.x, p1.y) + 0.06
+		_speech_strip_face(u0, u1, y0, y1, 0.95, 0.95, paving, v0, v1)
+		# A shallow longitudinal stroke in the black concrete, following the same grade.
+		_speech_strip_face(u0, u1, y0 + 0.027, y1 + 0.027, 0.077, 0.077,
+				Color("#55585a"), v0 - 0.26, v1 - 0.26)
+	_id = card
+	# The widest part is the free edge. The underside follows the same curve a plate thickness below.
+	var curl: Array[Vector3] = [Vector3(0.0, 0.06, 0.95), Vector3(-1.15, 0.24, 0.96),
+		Vector3(-2.14, 0.73, 1.00), Vector3(-3.00, 1.60, 1.06),
+		Vector3(-3.67, 2.68, 1.14), Vector3(-4.12, 3.90, 1.24)]
+	for i in range(1, curl.size()):
+		var a := curl[i - 1]
+		var b := curl[i]
+		var a_top := _speech_strip_face(a.x, b.x, _g + a.y, _g + b.y, a.z, b.z, steel)
+		var below := Vector3(0.0, 0.11, 0.0)
+		var underside := (a_top[1] - a_top[0]).cross(a_top[3] - a_top[0]).normalized()
+		if underside.y > 0.0:
+			underside = -underside
+		_quad(a_top[0] - below, a_top[1] - below, a_top[2] - below, a_top[3] - below,
+				underside, steel.darkened(0.14))
+		for edge: int in [0, 2]:
+			var p := a_top[edge]
+			var q := a_top[3 - edge]
+			_quad(p, q, q - below, p - below, (-below).cross(q - p).normalized(), steel.lightened(0.10))
+		if i == curl.size() - 1:
+			_quad(a_top[2], a_top[3], a_top[3] - below, a_top[2] - below,
+					Vector3(-_a.x, 0.0, -_a.y), steel.lightened(0.12))
+	var granite := Color("#a6a298")
+	for seat: Vector3 in [Vector3(-2.2, -2.55, 0.62), Vector3(0.35, 2.60, 0.74),
+			Vector3(2.7, -2.46, 0.45)]:
+		_lbox(seat.x, seat.y, seat.z, 0.40, _g - 0.12, _g + 0.45, granite)
+		_cap(_rect(seat.x, seat.y, seat.z * 0.68, 0.24), _g + 0.485, granite.lightened(0.13))
+	_collide_span(_rect(-2.57, 0.0, 1.12, 1.02), _g - 0.10, _g + 2.64)
+
+
+## A section of the sloping steel or flush strip. Return its corners for the sheet's underside.
+func _speech_strip_face(u0: float, u1: float, y0: float, y1: float, w0: float, w1: float,
+		colour: Color, v0 := 0.0, v1 := 0.0) -> Array[Vector3]:
+	var corners: Array[Vector3] = []
+	for corner: Vector3 in [Vector3(u0, y0, v0 - w0), Vector3(u0, y0, v0 + w0),
+			Vector3(u1, y1, v1 + w1), Vector3(u1, y1, v1 - w1)]:
+		var p := _w(corner.x, corner.z)
+		corners.append(Vector3(p.x, corner.y, p.y))
+	var normal := (corners[1] - corners[0]).cross(corners[3] - corners[0]).normalized()
+	if normal.y < 0.0:
+		normal = -normal
+	_quad(corners[0], corners[1], corners[2], corners[3], normal, colour)
+	return corners
+
+
+# --- Iron Gate Square monument (row 213) --------------------------------------------------------
+
+const IRON_GATE_MONUMENT_AT := Vector2(-1467.8, -619.4)
+const IRON_GATE_MONUMENT_AXIS := Vector2(0.970, -0.242)
+
+
+func _find_pomnik_kosciuszki() -> void:
+	kit_front(IRON_GATE_MONUMENT_AT, IRON_GATE_MONUMENT_AT + IRON_GATE_MONUMENT_AXIS)
+	_add_site("pomnik_kosciuszki", [_rect(0.0, 0.0, 8.7, 8.7)])
+
+
+## Profile: public_dark. A bronze crown and three groups against a pale granite shaft.
+func _build_pomnik_kosciuszki(inscription: String) -> void:
+	kit_front(IRON_GATE_MONUMENT_AT, IRON_GATE_MONUMENT_AT + IRON_GATE_MONUMENT_AXIS)
+	_g = map.terrain_height(_o.x, _o.y)
+	_mode = M_STONE
+	kit_night("public_dark")
+	var granite := Color("#bdb9ad")
+	var step := Color("#a4a09b")
+	var bronze := Color("#504c40")
+	var lawn := _rect(0.0, 0.0, 6.88, 6.88)
+	for i in 3:
+		var half := 8.7 - 0.57 * i
+		var rise := _g + 0.16 * i
+		var outer := _rect(0.0, 0.0, half, half)
+		var inner := _rect(0.0, 0.0, half - 0.57, half - 0.57) if i < 2 else lawn
+		_prism(outer, rise - (0.35 if i == 0 else 0.0), rise + 0.16, step, Color.TRANSPARENT)
+		_cap_holes(outer, [inner], rise + 0.16, step.lightened(0.10))
+	var y := _g + 0.48
+	_cap(lawn, y, Color("#6b754e"))
+	kit_flood(FLOOD_CREAM)
+	_lbox(0.0, 0.0, 3.58, 3.78, y - 0.015, y + 0.21, granite.darkened(0.08))
+	_lbox(0.0, 0.0, 3.15, 3.32, y + 0.21, y + 0.44, granite)
+	_lbox(0.0, 0.0, 2.73, 2.94, y + 0.44, y + 0.69, granite)
+	_lbox(0.0, 0.0, 1.95, 2.16, y + 0.69, y + 1.56, granite.darkened(0.06))
+	_frustum(_rect(0.0, 0.0, 1.49, 1.69), y + 1.56,
+			_rect(-0.07, 0.0, 1.10, 1.17), y + 5.63, granite)
+	_lbox(-0.07, 0.0, 1.25, 1.34, y + 5.63, y + 5.92, granite)
+	_frustum(_rect(-0.07, 0.0, 1.25, 1.34), y + 5.92,
+			_rect(-0.07, 0.0, 0.81, 0.86), y + 6.39, granite)
+	_lbox(-0.07, 0.0, 0.80, 0.85, y + 6.39, y + 6.65, granite.lightened(0.06))
+	_flood = false
+	# The shared standing figure plus the two widely spaced props of the bronze silhouette.
+	_kp_figure(-0.08, 0.0, y + 6.65, 3.35, bronze)
+	_lbox(0.10, -0.48, 0.07, 0.06, y + 6.72, y + 8.57, bronze)
+	_lbox(0.08, 0.46, 0.19, 0.11, y + 8.18, y + 8.65, bronze.lightened(0.10))
+	# Side groups are low, separate castings with raised heads against seated forms.
+	for side: float in [-1.0, 1.0]:
+		_frustum(_rect(0.20, side * 2.25, 0.89, 0.64), y + 0.67,
+				_rect(-0.04, side * 2.03, 0.56, 0.50), y + 1.51, bronze, bronze)
+		_kp_figure(-0.20, 1.98 * side, y + 1.10, 1.65, bronze)
+		_lbox(0.60, side * 2.31, 0.69, 0.20, y + 0.70, y + 1.23, bronze.darkened(0.08))
+	# Front eagle, its wing spread reads separately from the two flank groups.
+	_frustum(_rect(1.72, 0.0, 0.35, 0.94), y + 1.19,
+			_rect(1.55, 0.0, 0.26, 1.25), y + 1.87, bronze)
+	_frustum(_rect(1.55, 0.0, 0.26, 1.25), y + 1.87,
+			_rect(1.61, 0.0, 0.27, 0.23), y + 2.11, bronze, bronze)
+	_collide_span(_rect(0.0, 0.0, 3.15, 3.32), y - 0.12, y + 1.56)
+	# The front of the tapered shaft retreats as it rises. Keep the name close to its upper face.
+	var axis := _a
+	var face := _w(1.28, 0.0)
+	var width := kit_front_out(face - _b, face + _b, axis)
+	kit_letters(inscription, width * 0.5, y + 3.60, 0.128, Color("#534d43"))
+	kit_face(0.051)
+	_kquad(0.60, 1.40, y + 3.48, y + 3.505, 0.051, Color("#756d60"))

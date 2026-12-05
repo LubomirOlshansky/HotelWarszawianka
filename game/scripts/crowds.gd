@@ -2665,7 +2665,7 @@ func _ground(p: Vector2) -> Vector3:
 
 ## True while it rains enough for umbrellas (the same line as the pedestrians').
 func _raining() -> bool:
-	return weather != null and float(weather.get("amount")) > 0.2
+	return weather != null and int(weather.get("state")) == 1
 
 
 ## Phase D: writes the steps' props whose anchor sitter is there (`n` of the slots) into the one MultiMesh,

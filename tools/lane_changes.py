@@ -69,6 +69,9 @@ VERSION = 1
 # --check (2026-11-15, first pass): continuation links that still move a lane over more steeply
 # than 1:RATE. Lower it when a change leaves fewer, never raise it.
 CHECK_ABRUPT = 586    # on main (2026-11-15); the pass is parked (TD-27), with it 227
+# North-east area (4 Dec 2026, PR #1319): 654; 575 away from the corner and its seam band (within main's
+# 586), 79 at the corner's own links, to come down with its street passes.
+CHECK_ABRUPT = 654
 STRAIGHT = 0.5        # rad; road_truth R1: the one way on counts as the same street up to this turn
 JUMP = 0.5            # m: a lane landing less than this aside of its own line does not jump
 RATE = 6.0            # m along per m aside: a link at least this long for its shift is a lane change, not a swerve

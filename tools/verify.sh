@@ -416,6 +416,10 @@
 # fixes by itself: inside a wall, in a carriageway, under a deck, doubles, stubs, stair slabs, paths
 # walled off; 2026-11-08: no scanned tree in the water or on the asphalt, no fence or hedge in the
 # water; the CHECK rules are only counted).
+# Corner rules (north-east corner, 2026-12-03): `cornerrules` runs tools/corner_rules_test.py (the scratch bake's
+# crossing, kerb, street-parking and surface rules on a fixture, and with the switch off no new key or field).
+# Courtyards: `yardfinder` runs tools/yard_finder.py --selftest (closed, U-shaped and gated yards found; light wells
+# and street space left out).
 # Graft proof (north-east corner, 2026-12-03): `graftproof` runs tools/graft_proof.py --selftest (the tool that
 # proves a graft left every old map element at its index and every old raster pixel outside the re-bake windows
 # unchanged must still catch planted faults: an edge swap, a moved old coordinate, an unlisted append, an append
@@ -1528,6 +1532,15 @@ for s in $want; do
 				0) row PASS "footroad" $secs "$(grep '^check_foot_on_road: ' $logs/footroad.log | tail -1)" ;;
 				*) row FAIL "footroad" $secs "$(grep '^check_foot_on_road: ' $logs/footroad.log | tail -1) ($logs/footroad.log)" ;;
 			esac ;;
+		cornerrules)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/corner_rules_test.py > $logs/cornerrules.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "cornerrules" $secs "$(grep '^corner_rules: ' $logs/cornerrules.log | tail -1)" ;;
+				*) row FAIL "cornerrules" $secs "$(tail -2 $logs/cornerrules.log | tr '\n' ' ') ($logs/cornerrules.log)" ;;
+			esac ;;
 		graftproof)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/graft_proof.py --selftest > $logs/graftproof.log 2>&1
@@ -1536,6 +1549,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "graftproof" $secs "$(grep '^graft_proof selftest: ' $logs/graftproof.log | tail -1)" ;;
 				*) row FAIL "graftproof" $secs "$(grep -E 'MISSED|FAILS|selftest' $logs/graftproof.log | tr '\n' ' ') ($logs/graftproof.log)" ;;
+			esac ;;
+		yardfinder)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/yard_finder.py --selftest > $logs/yardfinder.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "yardfinder" $secs "$(grep '^yard_finder selftest: ' $logs/yardfinder.log | tail -1)" ;;
+				*) row FAIL "yardfinder" $secs "$(tail -2 $logs/yardfinder.log | tr '\n' ' ') ($logs/yardfinder.log)" ;;
 			esac ;;
 		postpasses)
 			t0=$EPOCHREALTIME
@@ -1917,6 +1939,8 @@ for s in $want; do
 		tramfleet) check tramfleet '^check_tram_fleet:' --script res://tools/check_tram_fleet.gd ;;
 		# The railway (docs/design/railway.md T1): the trains on the rail tracks.
 		trains) check trains '^check_trains:' --script res://tools/check_trains.gd ;;
+		# Random rain showers (weather.gd, F 2026-12-05): the envelope, the gaps, the hold, the modes, the flags.
+		showers) check showers '^check_showers:' --script res://tools/check_showers.gd ;;
 		# PT-55: the collision bodies go to the cars nearest the player, and stay with them.
 		trafficbodies) check trafficbodies '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
 		# Sound engine plan step 5: traffic you can hear (traffic_sounds.gd): who is heard, fades, jumps, Doppler, cost.

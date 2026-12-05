@@ -27,6 +27,20 @@ const FLY_OVER := ["monkey_love", "port_wtw", "pp_basin", "bulwary_basen", "baza
 ## instead, so their bronze and stone have to stop it.
 const LOW_MONUMENTS := {"maly_powstaniec": 1.5, "starzynski": 2.5, "umschlagplatz": 2.5, "pomnik_wschod": 3.0, "obeliski": 6.0}
 
+## Row 213: approach each sculpture below its top from nearby open ground. A long approach
+## can stop at a surrounding building before it tests the sculpture.
+const SCULPTURE_APPROACH := {
+	"pomnik_reagana": 1.5,
+	"pomnik_dmowskiego": 2.5,
+	"pomnik_roweckiego": 3.0,
+	"pomnik_paderewskiego": 1.5,
+	"pomnik_korfantego": 2.0,
+	"pomnik_daszynskiego": 2.0,
+	"pomnik_kosciuszki": 6.0,
+	"pomnik_solidarnosci": 1.0,
+	"memorial_wolnego_slowa": 1.5,
+}
+
 var map: Node3D
 var _frames := 0
 
@@ -252,6 +266,12 @@ func _fly_checks() -> int:
 			alt = LOW_MONUMENTS[info["key"]]
 		var dir := Vector2(1, 0.35).normalized()
 		var start := c + dir * maxf(box.size.length() * 0.5 + 60.0, 160.0)
+		var sculpture := SCULPTURE_APPROACH.has(info["key"])
+		if sculpture:
+			c = top_at
+			alt = SCULPTURE_APPROACH[info["key"]]
+			dir = _sculpture_direction(c, alt, heli)
+			start = c + dir * 18.0
 		heli.place(Vector3(start.x, map.ground_height(start.x, start.y) + alt, start.y), 0.0, alt)
 		var inside := false
 		var blocked := false
@@ -283,12 +303,32 @@ func _fly_checks() -> int:
 		# fly over it (never inside) and land beside it, like any other.
 		var over: bool = info["key"] in FLY_OVER
 		var ok := (blocked != over) and not inside and landed and absf(heli.global_position.y - ground) < 0.6
+		var stopped_at := Vector2(stop.x, stop.z).distance_to(c)
+		if sculpture:
+			ok = ok and top > alt + heli.STEP and stopped_at <= 10.0
 		if not ok:
 			print("  blocked %s, went inside %s, landed %s, skids %.2f m over the ground" % [blocked, inside, landed, heli.global_position.y - ground])
 		print("%-22s heli at %d m: %s, stopped %d m from the middle, %d m up; landed beside it %d m from the middle: %s" % [
-				info["name"], roundi(alt), ("blocked" if blocked else "NOT blocked") + (" (flown over by design)" if over else ""), roundi(Vector2(stop.x, stop.z).distance_to(c)),
+				info["name"], roundi(alt), ("blocked" if blocked else "NOT blocked") + (" (flown over by design)" if over else ""), roundi(stopped_at),
 				roundi(stop.y - g0), roundi(spot.distance_to(c)), "yes" if landed else "NO"])
 		if not ok:
 			failures += 1
 		heli.free()
 	return failures
+
+
+func _sculpture_direction(at: Vector2, alt: float, heli: Node3D) -> Vector2:
+	var bounds: Rect2 = map.bounds.grow(-heli.PAD)
+	for i in 8:
+		var dir := Vector2.from_angle(i * TAU / 8.0)
+		if not bounds.has_point(at + dir * 18.0):
+			continue
+		var clear := true
+		for distance in range(11, 19):
+			var p := at + dir * distance
+			if map.top_height(p.x, p.y, heli.RADIUS) > map.ground_height(p.x, p.y) + alt:
+				clear = false
+				break
+		if clear:
+			return dir
+	return Vector2.RIGHT
