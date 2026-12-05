@@ -52,6 +52,7 @@ M_LAT = 110574.0
 M_LON = 111320.0 * math.cos(math.radians(LAT0))
 SHOT_EVERY = 25.0   # m of wall a photo
 STAND_OFF = 14.0    # m out from the wall, where the photo is asked for
+STAMP = __import__("datetime").date.today().isoformat()
 POSTWAR = {"muranow", "mirow", "za_zelazna_brama", "stawki", "sciana_wschodnia", "mdm"}
 
 
@@ -315,11 +316,18 @@ def cmd_roofs(args: dict) -> int:
             eave = edge_cells[int(0.2 * (len(edge_cells) - 1))] if edge_cells else heights[int(0.2 * (len(heights) - 1))]
             part["eave"] = round(eave, 1)
             part["ridge"] = round(ridge, 1)
-            if ridge - eave >= 1.5:
+            if 1.5 <= ridge - eave <= 6.0:
                 any_pitch = True
         if any_pitch:
             h["look"]["roof_shape"] = "pitched"
             pitched += 1
+        # The shape rule's 3D check for a street-front house (no spec of its own): LoD2's levels per
+        # part, read here from the same grid as massing_parts.py --heights. A rise over 6 m is a block
+        # with a tower on it, not one roof: check_fronts.gd fails it until the look has cuts/rest.
+        levels = ["%.1f/%.1f" % (q["eave"], q["ridge"]) for q in h["parts"] if "eave" in q]
+        split = any(q["ridge"] - q["eave"] > 6.0 for q in h["parts"] if "eave" in q)
+        h["shape"] = "LoD2 %s (front_set.py roofs, eave/ridge m): %s" % (
+            STAMP, ", ".join(levels) or "no LoD2, map height") + ("; SPLIT: block + tower, needs cuts" if split else "; parts match")
     write_set(path, doc)
     print("front_set: %d of %d houses have a pitched LoD2 roof" % (pitched, len(doc["houses"])))
     return 0

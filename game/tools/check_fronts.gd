@@ -162,6 +162,13 @@ func _judge(marks, key: String, s: Dictionary, rec: MeshProbe.Recorder, f: Dicti
 	print("fronts: %-22s %5d tris (budget %s)  hole %d  roof %d  out %d  zfight %d  float %d  degenerate %d  badnormal %d  plain %d" % [
 			key, f["tris"], str(budget) if budget > 0 else "NONE", holes.size(), roofs.size(), out.size(),
 			f["zfight"], f["float"], f["degenerate"], f["badnormal"], f["plain"]])
+	# The shape rule (CLAUDE.md, F 2026-11-28) for houses with no spec: front_set.py roofs records
+	# LoD2's levels per part in "shape"; a block with a tower on it needs its cuts/rest first.
+	var shape := str(s.get("shape", ""))
+	if shape == "":
+		problems.append("%s: no shape line (run tools/front_set.py roofs: the 3D check)" % key)
+	elif "SPLIT" in shape and not look.has("cuts") and not look.has("rest"):
+		problems.append("%s: LoD2 shows a block with a tower (%s): add cuts/rest from massing_parts.py --heights" % [key, shape])
 	if budget <= 0:
 		problems.append("%s: no budget (the Build step sets one from the set's cap)" % key)
 	elif int(f["tris"]) > budget:

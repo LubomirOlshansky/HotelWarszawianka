@@ -51,8 +51,17 @@ byte-identical).
    court). A part with a 1.5-6 m rise gets `roof_shape: "pitched"`: slopes up from the open edges,
    straight gables on the party walls, built from the walls' own ring so the roof cannot gap or
    poke through. (Dobra's first build put flat boxes where LoD2 has pitched roofs: 14 of 15.)
+   **The shape rule for street fronts** (CLAUDE.md, F 2026-11-28; audit 2026-12-05): these houses
+   have no spec under docs/landmarks/specs, so their 3D check is the `shape` line `roofs` writes
+   per house: LoD2's eave and ridge per part, from the same 1 m grid as `tools/massing_parts.py
+   --heights`, dated. A part whose ridge stands more than 6 m over its eave is a block with a
+   tower on it, marked SPLIT: `check_fronts.gd` fails the house until its look has `cuts`/`rest`
+   (or it moves to the model queue). A house with no shape line fails too. Dobra's two towers on
+   podiums (2355, 2341) left the set for that reason.
 3. **Look**: `front_set.py photos --set=NAME` takes one Street View image per 25 m of street wall
-   (refs/fronts-NAME/, never committed; ~300 a day for the whole project).
+   (refs/fronts-NAME/, never committed; ~300 a day for the whole project; `--max` caps a set,
+   default 60). Dobra used 49. F's Street View OK of 3 Dec was for area refs: this use is parked
+   for F (docs/questions/2026-12-05-street-fronts-streetview.md), Mapillary first where it covers.
 4. **Read**: an agent looks at each house's photos (`front_set.py brief`) and writes the look:
    colours, floor height, the shop floor, the bay rhythm (`unit`, `unit_w`), windows, balconies,
    roof. `front_set.py read --set=NAME --looks=FILE` merges it and marks the house read.
@@ -91,6 +100,5 @@ the step.
 
 ## Caps (set by the pilots)
 
-Dobra pilot (15 houses, 2026-12-05): 260 to 3,200 triangles a house, 15,700 for the set; all
-fifteen pass the gate. Sector triangle and build-time caps are set from the Dobra and Jagiellońska
+Dobra pilot (13 houses, 2026-12-05): 300 to 4,700 triangles a house; all pass the gate. Sector triangle and build-time caps are set from the Dobra and Jagiellońska
 pilots before the loop runs on more sets.

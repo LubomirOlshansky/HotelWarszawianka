@@ -1158,6 +1158,7 @@ func _find_street_fronts() -> void:
 				sites[-1]["quiet"] = true
 				sites[-1]["street_front"] = true   # check_fronts.gd judges it (not check_mesh_quality)
 				sites[-1]["budget"] = int(house.get("budget", 0))
+				sites[-1]["shape"] = str(house.get("shape", ""))
 
 
 ## A look as the JSON writes it, in the types `_mf_site` reads.
