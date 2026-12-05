@@ -1903,6 +1903,8 @@ for s in $want; do
 		ghostgate) check ghostgate '^check_ghost_gate:' --script res://tools/check_ghost_gate.gd ;;
 		# The rising chase (camera rework 2026-12-05): the angle's curve, the sight rule, rates, Obraz's row, old saves, main.gd's wiring.
 		camera) check camera '^check_camera:' --script res://tools/check_camera.gd ;;
+		# Car balance (camera rework PR 4): launch, reach, knee, engine stages, pinned classes, sight at top and in nitro.
+		carbalance) check carbalance '^check_car_balance:' --script res://tools/check_car_balance.gd ;;
 		boatrace) check boatrace '^check_boat_race:' --script res://tools/check_boat_race.gd ;;
 		dekalog) check dekalog '^check_dekalog_tour:' --script res://tools/check_dekalog_tour.gd ;;
 		kinotour) check kinotour '^check_kino_tour:' --script res://tools/check_kino_tour.gd ;;

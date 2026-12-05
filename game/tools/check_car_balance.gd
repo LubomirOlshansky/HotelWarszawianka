@@ -1,0 +1,119 @@
+extends SceneTree
+## Car balance against the camera (camera rework PR 4, F 2026-12-05: "the max speed, acceleration
+## toward the camera ... the game balance, better cars, the cars' characters"). Every car was at its
+## top ~3 s and ~50 m after any corner, so the cars differed by a 0.2 s launch and the rising chase
+## (follow_camera.gd) never caught up. Measured on the real car.gd `_pull`, full gas, flat road, for
+## every garage car at engine stage 0 and 3 (upgrades.gd), it asserts:
+##  - the launch stays: 0-50 km/h in at most LAUNCH_MAX s, every car, stage 0;
+##  - the hatch is at its top within HATCH_TOP_MAX s (the first minutes stay punchy), and every car
+##    at 90 % of its top within REACH_MAX m (a long block);
+##  - the pull just over the knee is at least KNEE_FLOOR of the pull under it (no limiter feel);
+##  - each engine stage cuts the 60-km/h-to-top time by at least STAGE_GAIN;
+##  - the classes (ladder.gd car_class) of every car and stage are the pinned ones (nothing moved);
+##  - the nitro's top is ×1.15 (F's choice, 5 Dec) and, at every car's stage-3 top and in its
+##    nitro, the rising chase at the start zoom shows at least the arcade stopping distance plus
+##    REACTION s of road ahead;
+##  - the garage's numbers are the car's own (upgrades.gd stats "high" → car.gd high_mult).
+## The table it prints is the PR's numbers (0-50, 60-100, distance to 90 %, top).
+##   godot --headless --path game --script res://tools/check_car_balance.gd
+
+const Car := preload("res://scripts/car.gd")
+const Upgrades := preload("res://scripts/upgrades.gd")
+const Ladder := preload("res://scripts/ladder.gd")
+const FollowCamera := preload("res://scripts/follow_camera.gd")
+
+const LAUNCH_MAX := 1.3
+const HATCH_TOP_MAX := 3.8
+const REACH_MAX := 250.0
+const KNEE_FLOOR := 0.45
+const STAGE_GAIN := 0.15
+const REACTION := 0.4
+const START_VIEW := 65.0
+## ladder.gd car_class of each car at engine stage 0 and 3, pinned before the balance pass.
+const CLASSES := {"hatch": [0, 2], "bolonez": [0, 2], "paszat": [1, 3], "mjata": [1, 3], "kadilak": [1, 3],
+		"gr86": [2, 3], "tt": [3, 4], "porsza": [3, 4], "bawarka": [3, 4], "mruczelago": [3, 4]}
+
+var _problems := 0
+
+
+func _expect(ok: bool, what: String) -> void:
+	if not ok:
+		_problems += 1
+		print("check_car_balance: FAIL · %s" % what)
+
+
+func _car(id: String, stage: int) -> Car:
+	var car: Car = Car.new()
+	var c := Upgrades.car(id)
+	var st := Upgrades.stats(id, {"engine": stage}, false)
+	car.set_feel(c.get("feel", {}))
+	car.set_tuning(float(st["top_mult"]), float(st["pull"]), float(st["grip"]), float(st["high"]))
+	return car
+
+
+## Full gas from a standstill: {kmh mark: [s, m]}, "p90", "p98" and the car's top (m/s).
+func _run(car: Car) -> Dictionary:
+	var top := car.top_speed()
+	var v := 0.0
+	var t := 0.0
+	var d := 0.0
+	var dt := 1.0 / 120.0
+	var out := {"top": top}
+	while t < 30.0:
+		v = car._pull(v, top, 1.0, dt)
+		t += dt
+		d += v * dt
+		for k: int in [50, 60, 100]:
+			if not out.has(k) and v * 3.6 >= k:
+				out[k] = [t, d]
+		if not out.has("p90") and v >= 0.9 * top:
+			out["p90"] = [t, d]
+		if not out.has("p98") and v >= 0.98 * top:
+			out["p98"] = [t, d]
+	return out
+
+
+func _init() -> void:
+	print("car         st  top  0-50  60-100  to 90 %%   top in")
+	for c: Dictionary in Upgrades.CARS:
+		var id := str(c["id"])
+		var runs: Array = []
+		for stage: int in [0, 3]:
+			var car := _car(id, stage)
+			var r := _run(car)
+			runs.append(r)
+			var t60: float = r[60][0] if r.has(60) else NAN
+			var t100: float = r[100][0] if r.has(100) else NAN
+			print("%-10s  s%d %4.0f  %4.2f  %5.2f  %4.1f s/%3.0f m  %4.2f s" % [id, stage, r["top"] * 3.6, r[50][0], t100 - t60,
+					r["p90"][0], r["p90"][1], r["p98"][0]])
+			if stage == 0:
+				_expect(r[50][0] <= LAUNCH_MAX, "%s: 0-50 km/h in %.2f s (at most %.1f)" % [id, r[50][0], LAUNCH_MAX])
+				_expect(r["p90"][1] <= REACH_MAX, "%s: 90 %% of its top within %.0f m (at most %.0f)" % [id, r["p90"][1], REACH_MAX])
+				if id == "hatch":
+					_expect(r["p98"][0] <= HATCH_TOP_MAX, "hatch: at its top in %.2f s (at most %.1f)" % [r["p98"][0], HATCH_TOP_MAX])
+			# The knee: the pull just over it against just under it.
+			var knee := Car.KNEE_SHARE * car.max_speed * car.top_mult
+			var under := car._pull(knee - Car.KNEE_BLEND - 0.1, car.top_speed(), 1.0, 0.01) - (knee - Car.KNEE_BLEND - 0.1)
+			var over := car._pull(knee + Car.KNEE_BLEND + 0.1, car.top_speed(), 1.0, 0.01) - (knee + Car.KNEE_BLEND + 0.1)
+			_expect(over >= KNEE_FLOOR * under, "%s s%d: the pull over the knee is %.0f %% of under it" % [id, stage, 100.0 * over / under])
+			# The classes stay where they were.
+			var st := Upgrades.stats(id, {"engine": stage}, false)
+			var cls := Ladder.car_class(float(st["top_mult"]), float(st["pull"]))
+			_expect(cls == int(CLASSES[id][0 if stage == 0 else 1]), "%s s%d: class %d, pinned %d" % [id, stage, cls, CLASSES[id][0 if stage == 0 else 1]])
+			_expect(is_equal_approx(car.high_mult, float(c.get("feel", {}).get("high", Car.FEEL_PLAIN["high"])) * float(st["high"])),
+					"%s s%d: the garage's top-end pull is the car's" % [id, stage])
+			if stage == 3:
+				for nitro: bool in [false, true]:
+					var v: float = r["top"] * (Car.NITRO_TOP if nitro else 1.0)
+					var stop: float = v * v / (2.0 * car.brake_decel) + REACTION * v
+					var size := START_VIEW + clampf(FollowCamera.sight_size(v * 3.6, FollowCamera.RISE_HIGH) - START_VIEW, 0.0, FollowCamera.SIGHT_CAP * START_VIEW)
+					var ahead := size * FollowCamera.SIGHT_SHARE / sin(deg_to_rad(FollowCamera.RISE_HIGH))
+					_expect(ahead >= stop, "%s s3%s at %.0f km/h: %.0f m shown, %.0f m to stop" % [id, " nitro" if nitro else "", v * 3.6, ahead, stop])
+			car.free()
+		var t0: float = runs[0]["p98"][0] - runs[0][60][0]
+		var t3: float = runs[1]["p98"][0] - runs[1][60][0]
+		_expect(t3 <= t0 * (1.0 - STAGE_GAIN), "%s: engine stage 3 cuts 60-to-top from %.2f to %.2f s (at least %d %%)" % [id, t0, t3, roundi(STAGE_GAIN * 100.0)])
+	_expect(is_equal_approx(Car.NITRO_TOP, 1.15), "the nitro's top is ×1.15 (F 2026-12-05)")
+	if _problems == 0:
+		print("check_car_balance: OK (%d cars × 2 stages: launch, reach, knee, stages, classes, sight at top and in nitro)" % Upgrades.CARS.size())
+	quit(0 if _problems == 0 else 1)
