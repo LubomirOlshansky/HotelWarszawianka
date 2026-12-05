@@ -881,6 +881,9 @@ const INFO := {
 	"kam_brenkina": ["Kamienica Brenkina",
 			"Dwa skrzydła kamienicy z arkadami przy placu Grzybowskim.",
 			"Two arcaded tenement ranges on Plac Grzybowski."],
+	"jp2_wschod": ["Blok przy al. Jana Pawła II",
+			"Socrealistyczny blok z tympanonem nad sklepami alei.",
+			"A 1950s block with a pediment over the avenue's shops."],
 	"kam_trachtenberga": ["Kamienica Trachtenberga",
 			"Zielone mansardy nad dwiema częściami kamienicy.",
 			"Green mansards flank the tenement's open court."],
@@ -2291,6 +2294,7 @@ func _find_sites() -> void:
 	_find_igrek()
 	_find_kam_brenkina(_landmark(INFO["kam_brenkina"][0]))
 	_find_kam_trachtenberga()
+	_find_jp2_wschod()
 	# Smolna 38 (F's photos, 2026-11-08): the tenement with the club gate.
 	_find_smolna38()
 	# Nowogrodzka 31 and its rooftop billboard (F's four photos, 2026-11-07).
@@ -3010,6 +3014,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_kam_brenkina(s)
 			"kam_trachtenberga":
 				_build_kam_trachtenberga(s)
+			"jp2_wschod":
+				_build_jp2_wschod(s)
 			"swedecenter":
 				_build_swedecenter(s)
 			"collegium_anatomicum":

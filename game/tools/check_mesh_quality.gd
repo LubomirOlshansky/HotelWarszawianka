@@ -674,6 +674,7 @@ const BUDGET := {
 	# Row 205
 	"opera_kameralna": 1360, "central_point": 2500, "igrek": 2490,
 	"kam_brenkina": 1480, "kam_trachtenberga": 825,
+	"jp2_wschod": 7000,
 }
 ## Known defects per site: {"zfight": n, "degenerate": n, "badnormal": n, "float": n}.
 ## Towarowa 22's drone taxi hovers 7 m over its pad by design (the "Warsaw of the future").
