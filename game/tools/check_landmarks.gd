@@ -143,7 +143,7 @@ func _check() -> int:
 			need = 5  # Dworzec Wodny floats at the boulevard's edge like the barges
 		if info["key"] == "kladka":
 			need = 6  # the footbridge (2026-11-20): rays over the river pass under its deck between the supports
-		if tap != k or hits < need - wet:
+		if tap != k or hits < maxi(need - wet, 1):
 			failures += 1
 	# Roof rescues that the landmarks' outlines now give (the rescue line's own search, rescue_places.gd).
 	for l in data.get("landmarks", []):
