@@ -145,6 +145,7 @@ SITE_NAMES = ["Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "R
               "Prokuratura Rejonowa Warszawa-Praga Północ", "Kamienica Juliana Różyckiego",  # Row 210
               "Ibis Warszawa Stare Miasto",  # Row 211
               "Warsaw Towers", "Dworzec Warszawa Gdańska",  # Row 212
+              "Kolmex", "Prime Corporate Center",  # Row 215: upper L, shaft, wing and crown
               "Biblioteka Publiczna m.st. Warszawy"]  # Koszykowa library's unnamed rear halls
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).

@@ -36,6 +36,7 @@ const BUDGET := {
 		"helvetia": 2650, "zus_senatorska": 2650,  # Row 210, Phase 1 spec budgets.
 		"ibis_stare_miasto": 2650,  # Row 211
 		"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
+		"concept_tower": 2775, "kolmex_prime": 2700,  # Row 215 spec budgets
 		"pomnik_reagana": 240,
 		"pomnik_dmowskiego": 280,
 		"pomnik_roweckiego": 190,
@@ -284,6 +285,21 @@ func _centre(flat: Array) -> Vector2:
 
 
 func _check_zones(marks, data: Dictionary) -> void:
+	# Row 215: Concept and Karolkowa have no LoD2 or generic OSM parts at the western edge.
+	# Kolmex has a LoD2 run as well as an OSM shell. The three Prime parts are OSM only.
+	var row215 := {
+		"concept_tower": [Vector2(-3130.2, 180.7), Vector2(-3124.1, 258.3)],
+		"kolmex_prime": [Vector2(-2793.7, 14.2), Vector2(-2794.35, 10.25),
+				Vector2(-2724.05, -7.7), Vector2(-2723.6, -5.05), Vector2(-2722.03, 7.44)],
+	}
+	for key: String in row215:
+		for at: Vector2 in row215[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: the shell or LoD2 run at %s survives its model" % [key, at])
+	for at: Vector2 in [Vector2(-3062, 172), Vector2(-3047, 217), Vector2(-3107, 318),
+			Vector2(-2798, -51), Vector2(-2835, -57), Vector2(-2770, -62)]:
+		if row215.has(_host_at(marks, at, {}).get("key", "")):
+			problems.append("row 215: neighbouring building at %s would be replaced" % at)
 	# LoD2 tests use the bounds centres (map_builder), including the joint in the tree court.
 	for at: Vector2 in [Vector2(-712.18, -1595.10), Vector2(-701.02, -1584.54),
 			Vector2(-679.03, -1627.47), Vector2(-669.09, -1595.60), Vector2(-657.25, -1608.06),
@@ -2070,6 +2086,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	var walls0 := map._wall_faces.size()
 	match key:
 		"palac_lubomirskich", "kamienica_krasinskich":
+		"concept_tower", "kolmex_prime":
 			marks.build(rec, Rect2(), key)
 		"biurowiec_sklepienie", "prokuratura_praga", "kamienica_rozyckiego", "helvetia", "zus_senatorska":
 			marks.build(rec, Rect2(), key)

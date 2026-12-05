@@ -41,6 +41,7 @@ const BUDGET := {
 	"helvetia": 2650, "zus_senatorska": 2650,  # Row 210, Phase 1 spec budgets.
 	"ibis_stare_miasto": 2650,  # Row 211, pre-build facade budget.
 	"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
+	"concept_tower": 2775, "kolmex_prime": 2700,  # Row 215 spec budgets
 	"pomnik_reagana": 240,
 	"pomnik_dmowskiego": 280,
 	"pomnik_roweckiego": 190,

@@ -331,6 +331,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"389854111",  # Prime Corporate Center is rebuilt from its shaft, wing and crown.
 	"239291184",  # Warsaw Towers replaces this street-block model.
 	"306124863",  # Astoria's whole office replaces this partial street block.
 	"242689576", "32125677",  # Wise Point and LIFE Building: rebuilt from podium to roof.
