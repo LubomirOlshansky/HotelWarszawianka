@@ -489,7 +489,7 @@
 # street record names is in the library or on its wanted list), `overrides` runs
 # game/tools/check_object_overrides.gd (every id in game/data/road_objects.json names a barrier).
 # W2 of the walls look (2026-11-15): `barrierlook` runs game/tools/check_barrier_look.gd (the palette's
-# barrier_look is classic; every barrier type on the map has a `looks` row; the typed drawing's
+# barrier_look is the default the checks were measured in, panels since the switch-on of 2026-12-05; every barrier type on the map has a `looks` row; the typed drawing's
 # triangles and colliders per draw kind on a flat synthetic map; the alt colours stable). W4
 # (2026-11-16): and the panels look (no triangles, the typed colliders and soft lines, the pieces
 # and their panel indices; the whole map's pieces); `panelrule` runs game/tools/check_panel_rule.gd
@@ -2137,10 +2137,12 @@ for s in $want; do
 		# for a thread under the title waits 8 ms (boot.gd `wait_frame`), so the scripts' load takes
 		# about 850 frames in the cloud, the map's two big files about 35 and the start's sectors up
 		# to 8 s more; without that wait the run spent all its frames before the files were in.
-		# ENGINE_TOKENS: the engine's exit line for the index's threaded load (see `problems`); 21 is
-		# its count for the index's 11 files (W4 of the walls look added the panels' material and its
-		# shader: 19 before), a count to change only with them.
-		boot-run) skip_prebuilt "run: boot" || ENGINE_TOKENS=21 game boot 8000 "^boot: the boot scene's title stayed up" --boot --prebuilt --title-choice=continue ;;
+		# ENGINE_TOKENS: the engine's exit line for the index's threaded load (see `problems`); 23 is
+		# its count for the index's 12 files (W4 of the walls look added the panels' material and its
+		# shader: 19 before, 21 after; the switch to panels, 2026-12-05, the wall marks' material and
+		# its shader, which only a panels bake puts in the index: a classic bake still leaves 21), a
+		# count to change only with them.
+		boot-run) skip_prebuilt "run: boot" || ENGINE_TOKENS=23 game boot 8000 "^boot: the boot scene's title stayed up" --boot --prebuilt --title-choice=continue ;;
 		# TD-20: the real game on the prebuilt city, through the real input: the garage card with the
 		# full map over it stays paused when the map closes; each card alone pauses and lets go.
 		pause-run) skip_prebuilt pause-run || check pause-run '^check_pause:' --fixed-fps 60 --script res://tools/check_pause.gd -- --nosave --notitle --prebuilt --garage ;;

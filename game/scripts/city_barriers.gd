@@ -7,8 +7,8 @@ extends RefCounted
 ## code always did (the rules below, `barrier_class`).
 ## W2 of the walls look (docs/design/walls-true-to-life.md 6.1-6.3): under a look other than classic
 ## (solidity.gd `barrier_look`, the palette's key or `--barriers=`) a line whose chain ends generic
-## is drawn from its type's `looks` row instead (`_typed`, `rail_lite_along`); classic, the default,
-## runs none of that and draws as main does.
+## is drawn from its type's `looks` row instead (`_typed`, `rail_lite_along`); classic (the default
+## until the switch-on of 2026-12-05, now the fallback) runs none of that and draws as before.
 ## W4 (walls doc 6.4): under `panels` the lines whose `looks` row is marked `panel` are not drawn in
 ## the city mesh: `panel_along` cuts them into 2 m panel pieces (the panel index of soft_things.gd,
 ## `PANEL`) and keeps them per 512 m tile (`panel_tiles`); map_builder.gd

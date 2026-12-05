@@ -7787,3 +7787,458 @@ func _strzelnica_fronts(hall: PackedVector2Array) -> void:
 	kit_lesenes(door, door, _g + 0.10, _g + 2.21, 1, STRZELNICA_FRAME, 0.13)
 	width = kit_front_out(hall[0], hall[1], _out(hall, hall[0], hall[1]))
 	kit_shade(0.08, width - 0.08, _g + STRZELNICA_EAVE - 0.05, 0.18, STRZELNICA_WALL)
+
+
+# --- Development ministry (docs/landmarks/specs/ministerstwo_rozwoju.md) ------------------------
+
+const MIN_ROZ_WALL := Color("#b9b3a6")
+const MIN_ROZ_BASE := Color("#807970")
+const MIN_ROZ_ROOF := Color("#555c62")
+const MIN_ROZ_CORNICE := 15.8
+const MIN_ROZ_DECK := 19.6
+
+
+## The two courtyard voids run through the perimeter, with the low hall in the smaller court.
+func _build_ministerstwo_rozwoju(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var origin := Vector2(-181.9, 556.2)
+	kit_front(origin, origin + Vector2(0.283, 0.959))
+	var body := _lpoly([
+		[0.0, -20.0], [114.75, -20.6], [115.1, 37.5], [0.15, 38.0],
+		[-0.85, 23.0], [0.1, 18.0], [4.08, 17.9], [4.05, 0.0], [0.0, 0.0],
+	])
+	var base := _lpoly([
+		[0.0, -17.6], [112.5, -18.2], [112.85, 37.5], [0.15, 38.0],
+		[-0.85, 23.0], [0.1, 18.0], [4.08, 17.9], [4.05, 0.0], [0.0, 0.0],
+	])
+	var attic := _lpoly([
+		[1.25, -18.7], [113.4, -19.35], [113.7, 36.2], [1.55, 36.55],
+		[0.56, 23.3], [1.36, 19.3], [5.38, 19.15], [5.35, -1.3], [1.27, -1.3],
+	])
+	var north_court := _lrect(Rect2(12.2, -4.8, 52.1, 27.2))
+	var south_court := _lrect(Rect2(76.7, -4.9, 26.1, 27.2))
+	_cap(north_court, _g + 0.05, Color("#8a584d"))
+	_cap(south_court, _g + 0.05, Color("#777473"))
+	_holes = [north_court, south_court]
+	_prism(base, _g - 0.8, _g + 4.4, MIN_ROZ_BASE, Color.TRANSPARENT)
+	_prism(body, _g + 4.4, _g + MIN_ROZ_CORNICE, MIN_ROZ_WALL, MIN_ROZ_ROOF)
+	_prism(attic, _g + MIN_ROZ_CORNICE, _g + MIN_ROZ_DECK, MIN_ROZ_WALL.darkened(0.06), MIN_ROZ_ROOF)
+	_soffit(_lpoly([[0.0, -20.0], [114.75, -20.6], [114.77, -18.2],
+			[112.5, -18.2], [0.0, -17.6]]),
+			_g + 4.4, MIN_ROZ_BASE)
+	_soffit(_lpoly([[112.5, -18.2], [114.77, -18.2], [115.1, 37.5], [112.85, 37.5]]),
+			_g + 4.4, MIN_ROZ_BASE)
+	_collide(base)
+	for court: PackedVector2Array in _holes:
+		for i in court.size():
+			var a := court[i]
+			var b := court[(i + 1) % court.size()]
+			_wall(a, b, _g - 0.8, _g + MIN_ROZ_DECK, -_out(court, a, b), MIN_ROZ_WALL)
+		_collide(court)
+	_holes.clear()
+
+	var hall := _w(90.2, 8.0)
+	var drum := _circle(hall, 10.45, 24)
+	var shoulder := _circle(hall, 8.62, 24)
+	var crown := _circle(hall, 5.15, 24)
+	var dome := Color("#566b7c")
+	_prism(drum, _g + 0.04, _g + 4.5, MIN_ROZ_BASE, Color.TRANSPARENT)
+	_frustum(drum, _g + 4.5, shoulder, _g + 7.5, dome)
+	_frustum(shoulder, _g + 7.5, crown, _g + 8.95, dome)
+	_pyramid(crown, _g + 8.95, _g + 9.4, dome)
+	_collide(drum)
+
+	for housing: Rect2 in [
+		Rect2(5.5, -9.8, 3.4, 2.15), Rect2(8.1, 27.6, 3.5, 2.35),
+		Rect2(68.4, -0.2, 2.75, 2.5), Rect2(68.4, 6.2, 3.1, 3.75),
+		Rect2(68.4, 12.2, 2.75, 2.15),
+	]:
+		_lbox(housing.position.x, housing.position.y, housing.size.x, housing.size.y,
+				_g + MIN_ROZ_DECK, _g + 22.1, MIN_ROZ_WALL.darkened(0.30), M_STONE, MIN_ROZ_ROOF.lightened(0.14))
+	for bank: Rect2 in [
+		Rect2(33.0, -12.9, 23.0, 0.55), Rect2(89.0, -12.9, 22.0, 0.55),
+		Rect2(34.0, 29.5, 23.0, 0.55), Rect2(89.0, 29.5, 20.0, 0.55),
+	]:
+		_lbox(bank.position.x, bank.position.y, bank.size.x, bank.size.y,
+				_g + MIN_ROZ_DECK, _g + 20.16, MIN_ROZ_ROOF.lightened(0.36))
+	_min_roz_elevations(body, base, attic, [north_court, south_court])
+
+
+const MIN_ROZ_FRAME := Color("#4c504e")
+const MIN_ROZ_GLASS := Color("#6e777c")
+const MIN_ROZ_SQUARE := [
+	1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.25,
+	1.25, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+]
+const MIN_ROZ_SOUTH := [1, 1, 1, 1, 1, 1.15, 1.15, 1.15, 1.15, 1, 1, 1, 1, 1]
+
+
+## The two gallery faces share the same floor levels, with a separate recessed back wall.
+func _min_roz_elevations(body: PackedVector2Array, base: PackedVector2Array,
+		attic: PackedVector2Array, courts: Array) -> void:
+	var floors := [_g + 5.55, _g + 8.92, _g + 12.25]
+	var stone := MIN_ROZ_WALL.darkened(0.16)
+	for edge in [0, 1]:
+		var rhythm := MIN_ROZ_SQUARE if edge == 0 else MIN_ROZ_SOUTH
+		var out := _out(body, body[edge], body[edge + 1])
+		var width := kit_front_out(body[edge], body[edge + 1], out)
+		kit_night("public_dark")
+		var bays := kit_rhythm(1.3, width - 1.3, rhythm)
+		for floor_y: float in floors:
+			kit_casements(bays, [floor_y], 1.8, 0.85, MIN_ROZ_FRAME, MIN_ROZ_GLASS,
+					Bars.MULLION if edge == 0 and floor_y < floors[2] else Bars.NONE,
+					false, stone if edge == 0 else Color.TRANSPARENT)
+		kit_face(0.03)
+		for y: float in [_g + 7.91, _g + 11.25, _g + 15.65]:
+			kit_shade(0.45, width - 0.45, y, 0.15, MIN_ROZ_WALL)
+		kit_face(0.0)
+		if edge == 0:
+			kit_flood(FLOOD_WARM)
+			for i in range(2, bays.size() - 2, 4):
+				var pier := (bays[i] + bays[i + 1]) * 0.5
+				kit_lesenes(pier, pier, _g + 4.52, _g + 15.5, 1, MIN_ROZ_WALL, 0.56)
+			_flood = false
+
+		# Long square columns stand under the overhang. The glazing sits behind them.
+		var openings := 29 if edge == 0 else 12
+		kit_face(-0.17)
+		for i in openings + 1:
+			var pier := lerpf(1.35, width - 1.35, float(i) / float(openings))
+			if edge == 0 and i % 4 == 2:
+				kit_flood(FLOOD_WARM)
+			kit_ledge(pier - 0.28, pier + 0.28, _g + 0.56, 3.8, stone, 0.47)
+			_flood = false
+		kit_ledge(0.2, width - 0.5, _g + 0.04, 0.54, MIN_ROZ_BASE, 0.32)
+		if edge == 0:
+			kit_ledge(width * 0.5 - 5.4, width * 0.5 + 5.4, _g + 0.04, 0.24, stone, 1.16)
+			kit_ledge(width * 0.5 - 5.15, width * 0.5 + 5.15, _g + 0.29, 0.22, stone, 0.75)
+		width = kit_front_out(base[edge], base[edge + 1], out)
+		kit_night("public_dark")
+		kit_shade(0.4, width - 0.6, _g + 4.29, 3.59, MIN_ROZ_BASE.darkened(0.24))
+		for u: float in _spread(1.5, width - 1.5, openings):
+			if edge == 0 and absf(u - width * 0.5) < 3.8:
+				continue
+			kit_panes([u], [_g + 0.9], 2.05, 2.42, MIN_ROZ_GLASS.darkened(0.23), 0.08, false)
+		if edge == 0:
+			for offset: float in [-1.92, 0.0, 1.92]:
+				var door := width * 0.5 + offset
+				kit_lobby(door - 0.86, door + 0.86, 3.35, Color("#b29a78"), true)
+		width = kit_front_out(attic[edge], attic[edge + 1], _out(attic, attic[edge], attic[edge + 1]))
+		kit_night("public_dark")
+		kit_casements(kit_rhythm(1.25, width - 1.25, rhythm), [_g + 16.62],
+				1.4, 0.72, MIN_ROZ_FRAME, MIN_ROZ_GLASS, Bars.NONE, false)
+
+	# The west range and the two courts use the quieter punched-window pattern.
+	var width := kit_front_out(body[2], body[3], _out(body, body[2], body[3]))
+	kit_night("public_dark")
+	kit_panes(_spread(1.25, width - 1.25, 29), [_g + 1.5, _g + 5.55, _g + 8.92, _g + 12.25],
+			1.66, 1.74, MIN_ROZ_GLASS.darkened(0.14))
+	width = kit_front_out(attic[2], attic[3], _out(attic, attic[2], attic[3]))
+	kit_night("public_dark")
+	kit_panes(_spread(1.25, width - 1.25, 29), [_g + 16.62], 1.45, 1.36, MIN_ROZ_GLASS)
+	for end: Array in [[3, [-1.1, 1, 1, -0.75]], [6, [1, 1, 1, 1, 1]], [8, [-0.75, 1, 1, -1.1]]]:
+		var edge: int = end[0]
+		var next := (edge + 1) % body.size()
+		width = kit_front_out(body[edge], body[next], _out(body, body[edge], body[next]))
+		kit_night("public_dark")
+		kit_casements(kit_rhythm(0.35, width - 0.35, end[1]), floors, 1.7, 0.69,
+				MIN_ROZ_FRAME, MIN_ROZ_GLASS, Bars.MULLION, false)
+		width = kit_front_out(attic[edge], attic[next], _out(attic, attic[edge], attic[next]))
+		kit_night("public_dark")
+		kit_panes(kit_rhythm(0.35, width - 0.35, end[1]), [_g + 16.62], 1.26, 1.32, MIN_ROZ_GLASS)
+	for court: PackedVector2Array in courts:
+		for i in court.size():
+			var a := court[i]
+			var b := court[(i + 1) % court.size()]
+			width = kit_front_out(a, b, -_out(court, a, b))
+			kit_night("public_dark")
+			kit_panes(_spread(1.2, width - 1.2, roundi(width / 3.7)),
+					[_g + 5.55, _g + 8.92, _g + 12.25, _g + 16.62],
+					1.54, 1.62, MIN_ROZ_GLASS)
+
+
+# --- Ujazdowskie approach sculptures (row 213) --------------------------------------------------
+
+## Point, front direction and half extents of the replacement zone around each OSM monument.
+const APPROACH_MONUMENTS := {
+	"pomnik_reagana": [Vector2(11.16, 1034.21), Vector2(-0.988, 0.153), Vector2(2.3, 2.3)],
+	"pomnik_dmowskiego": [Vector2(70.49, 1712.29), Vector2(-0.927, -0.374), Vector2(2.5, 2.5)],
+	"pomnik_roweckiego": [Vector2(-17.96, 1242.66), Vector2(0.988, -0.156), Vector2(2.0, 2.0)],
+	"pomnik_paderewskiego": [Vector2(86.36, 1319.77), Vector2(-0.988, 0.166), Vector2(2.4, 2.4)],
+	"pomnik_korfantego": [Vector2(136.03, 1711.67), Vector2(0.223, -0.975), Vector2(5.4, 6.2)],
+	"pomnik_daszynskiego": [Vector2(-15.32, 1703.67), Vector2(-0.376, -0.927), Vector2(2.2, 2.2)],
+}
+
+
+func _find_approach_monuments() -> void:
+	for key: String in APPROACH_MONUMENTS:
+		var model: Array = APPROACH_MONUMENTS[key]
+		kit_front(model[0], model[0] + model[1])
+		var extent: Vector2 = model[2]
+		_add_site(key, [_rect(0.0, 0.0, extent.x, extent.y)])
+
+
+## The sculpture, its inscriptions and documented fixtures in the shared landmark mesh.
+const APPROACH_INSCRIPTION := Color("#625b50")
+const APPROACH_LAMP := Color("#ffe4bc")
+func _build_approach_monument(site: Dictionary) -> void:
+	var model: Array = APPROACH_MONUMENTS[site["key"]]
+	kit_front(model[0], model[0] + model[1])
+	_g = map.terrain_height(_o.x, _o.y)
+	_mode = M_STONE
+	kit_night("public_dark")
+	match site["key"]:
+		"pomnik_reagana":
+			_build_pomnik_reagana()
+		"pomnik_dmowskiego":
+			_build_pomnik_dmowskiego()
+		"pomnik_roweckiego":
+			_build_pomnik_roweckiego()
+		"pomnik_paderewskiego":
+			_build_pomnik_paderewskiego()
+		"pomnik_korfantego":
+			_build_pomnik_korfantego()
+		"pomnik_daszynskiego":
+			_build_pomnik_daszynskiego()
+
+
+## A sculpture section in the local frame: forward offset, height, half depth, half width.
+func _approach_cast_ring(section: Vector4) -> PackedVector2Array:
+	var u := section.x
+	var depth := section.z
+	var width := section.w
+	return _lpoly([[u - depth, -width * 0.68], [u - depth * 0.65, -width],
+		[u + depth * 0.65, -width], [u + depth, -width * 0.68],
+		[u + depth, width * 0.68], [u + depth * 0.65, width],
+		[u - depth * 0.65, width], [u - depth, width * 0.68]])
+
+
+## Join the measured silhouettes into a single faceted casting without caps at the joints.
+func _approach_cast(y: float, sections: Array[Vector4], bronze: Color) -> void:
+	var ring := _approach_cast_ring(sections[0])
+	for i in range(1, sections.size()):
+		var next := _approach_cast_ring(sections[i])
+		_frustum(ring, y + sections[i - 1].y, next, y + sections[i].y, bronze)
+		ring = next
+	_cap(ring, y + sections[-1].y, bronze.lightened(0.07))
+
+
+## Convert sculpted shoulder, elbow and hand points to a bent sleeve.
+func _approach_arm(shoulder: Vector3, elbow: Vector3, hand: Vector3, width: float, bronze: Color) -> void:
+	var joints: Array[Vector3] = []
+	for point: Vector3 in [shoulder, elbow, hand]:
+		var plan := _w(point.x, point.z)
+		joints.append(Vector3(plan.x, _g + point.y, plan.y))
+	_beam(joints[0], joints[1], width, bronze)
+	_beam(joints[1], joints[2], width * 0.82, bronze)
+	_lbox(hand.x, hand.z, width * 0.43, width * 0.42,
+			_g + hand.y - width * 0.38, _g + hand.y + width * 0.38, bronze.lightened(0.06))
+
+
+## Engraving bands on a sculpture's outward face. Widths are the relative line lengths.
+func _approach_inscription(front: float, side: float, y: float, half: float,
+		widths: PackedFloat32Array, ink: Color) -> void:
+	var axis := _a
+	var face := _w(front, side)
+	kit_front_out(face - _b, face + _b, axis)
+	for i in widths.size():
+		var w := half * widths[i]
+		var bottom := _g + y - float(i) * 0.082
+		_kquad(1.0 - w, 1.0 + w, bottom, bottom + 0.027, 0.0, ink)
+
+
+## A small fixture lens in the horizontal plane, merged into the stone mesh.
+func _approach_lens(u: float, v: float, y: float, hu: float, hv: float) -> void:
+	var ring := _rect(u, v, hu, hv)
+	_mode = M_LAMP
+	_quad(Vector3(ring[0].x, y, ring[0].y), Vector3(ring[1].x, y, ring[1].y),
+			Vector3(ring[2].x, y, ring[2].y), Vector3(ring[3].x, y, ring[3].y),
+			Vector3.UP, APPROACH_LAMP)
+	_mode = M_STONE
+
+
+func _build_pomnik_reagana() -> void:
+	var granite := Color("#8d6058")
+	var bronze := Color("#4b4940")
+	_lbox(0.0, 0.0, 1.30, 1.35, _g - 0.18, _g + 0.12, Color("#a79b91"))
+	_lbox(0.0, 0.0, 0.91, 1.13, _g + 0.12, _g + 0.81, granite)
+	_frustum(_rect(0.18, 0.0, 0.56, 0.83), _g + 0.81,
+			_rect(0.19, 0.0, 0.51, 0.75), _g + 2.43, granite)
+	_lbox(0.21, 0.0, 0.53, 0.78, _g + 2.43, _g + 2.55, granite.lightened(0.09))
+	_approach_cast(_g, [Vector4(-0.38, 1.94, 0.27, 0.37), Vector4(-0.38, 2.47, 0.29, 0.49),
+		Vector4(-0.32, 2.86, 0.29, 0.48), Vector4(-0.28, 3.02, 0.13, 0.20),
+		Vector4(-0.23, 3.07, 0.14, 0.13), Vector4(-0.21, 3.30, 0.17, 0.14),
+		Vector4(-0.24, 3.50, 0.09, 0.09)], bronze)
+	_approach_arm(Vector3(-0.32, 2.84, -0.38), Vector3(-0.28, 2.54, -0.60),
+			Vector3(0.29, 2.61, -0.47), 0.20, bronze)
+	_approach_arm(Vector3(-0.32, 2.84, 0.38), Vector3(-0.24, 2.49, 0.59),
+			Vector3(0.28, 2.61, 0.48), 0.20, bronze)
+	_collide_span(_rect(0.0, 0.0, 0.96, 1.13), _g - 0.18, _g + 2.55)
+	# The small circular seal and its lighter centre, on the front of the lectern.
+	var seal := _w(0.748, 0.0)
+	var centre := Vector3(seal.x, _g + 1.91, seal.y)
+	var normal := Vector3(_a.x, 0.0, _a.y)
+	var span := Vector3(_b.x, 0.0, _b.y)
+	for i in 10:
+		var a := TAU * i / 10.0
+		var b := TAU * (i + 1) / 10.0
+		_tri(centre, centre + 0.225 * (cos(a) * span + sin(a) * Vector3.UP),
+				centre + 0.225 * (cos(b) * span + sin(b) * Vector3.UP),
+				normal, Color("#4a4034"), Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, -1.0)
+	_kquad_on_reagan_seal()
+	_approach_inscription(0.938, 0.0, 0.60, 0.60, [1.0, 0.73], Color("#c4aa8a"))
+
+
+## The seal's gold relief reads as a small pair of wings on the dark circular field.
+func _kquad_on_reagan_seal() -> void:
+	var axis := _a
+	var foot := _o
+	var side := _b
+	var front := _w(0.782, 0.0)
+	kit_front_out(front - side, front + side, axis)
+	_kquad(0.865, 1.135, _g + 1.90, _g + 1.945, 0.0, Color("#b29157"))
+	_kquad(0.963, 1.037, _g + 1.83, _g + 2.00, 0.0, Color("#b29157"))
+	kit_front(foot, foot + axis)
+
+
+func _build_pomnik_dmowskiego() -> void:
+	var granite := Color("#a18c83")
+	var bronze := Color("#55554a")
+	_lbox(0.0, 0.0, 1.75, 1.75, _g - 0.20, _g + 0.16, granite)
+	kit_flood(FLOOD_CREAM)
+	_approach_cast(_g + 0.16, [Vector4(-0.07, 0.0, 0.67, 0.73),
+		Vector4(-0.05, 0.78, 0.61, 0.65), Vector4(-0.10, 1.95, 0.53, 0.86),
+		Vector4(0.02, 2.80, 0.40, 0.50), Vector4(0.01, 4.03, 0.34, 0.61),
+		Vector4(0.08, 4.25, 0.17, 0.26), Vector4(0.16, 4.44, 0.18, 0.17),
+		Vector4(0.17, 4.75, 0.20, 0.18), Vector4(0.13, 5.00, 0.12, 0.12)], bronze)
+	_approach_arm(Vector3(0.03, 4.12, -0.50), Vector3(0.13, 3.35, -0.62),
+			Vector3(0.47, 3.15, -0.51), 0.28, bronze)
+	_approach_arm(Vector3(0.03, 4.10, 0.51), Vector3(0.04, 3.15, 0.70),
+			Vector3(0.23, 2.54, 0.76), 0.27, bronze.darkened(0.08))
+	_lbox(0.49, -0.52, 0.20, 0.07, _g + 2.98, _g + 3.37, bronze.lightened(0.08))
+	_prism(_circle(_w(0.20, 0.78), 0.25, 6), _g + 2.34, _g + 2.48, bronze, bronze)
+	_collide_span(_rect(0.0, 0.0, 0.70, 0.75), _g - 0.15, _g + 2.0)
+	_flood = false
+	var light := _w(2.18, 0.0)
+	var grade: float = map.ground_height(light.x, light.y)
+	_approach_lens(2.18, 0.0, grade + 0.046, 0.15, 0.23)
+	_approach_inscription(0.617, 0.0, 0.69, 0.32, [1.0, 0.85, 0.93, 0.66], Color("#8d8875"))
+
+
+func _build_pomnik_roweckiego() -> void:
+	var granite := Color("#9b9996")
+	_lbox(0.0, 0.0, 1.12, 1.16, _g - 0.18, _g + 0.11, granite.darkened(0.09))
+	_frustum(_rect(0.0, 0.0, 0.90, 1.0), _g + 0.11,
+			_rect(-0.06, 0.0, 0.87, 0.95), _g + 3.18, granite)
+	_frustum(_rect(-0.06, 0.0, 0.87, 0.95), _g + 3.18,
+			_rect(-0.17, 0.0, 0.60, 0.80), _g + 4.85, granite)
+	_frustum(_rect(-0.17, 0.0, 0.60, 0.80), _g + 4.85,
+			_rect(0.05, 0.0, 0.46, 0.69), _g + 5.32, granite.lightened(0.04))
+	_frustum(_rect(0.05, 0.0, 0.46, 0.69), _g + 5.32,
+			_rect(0.09, 0.0, 0.24, 0.29), _g + 5.56, granite)
+	_frustum(_rect(0.09, 0.0, 0.24, 0.29), _g + 5.56,
+			_rect(0.15, 0.0, 0.30, 0.27), _g + 6.05, granite.darkened(0.08))
+	_lbox(0.15, 0.0, 0.38, 0.36, _g + 6.05, _g + 6.25, granite)
+	_collide_span(_rect(0.0, 0.0, 0.90, 1.0), _g - 0.15, _g + 3.18)
+	_approach_inscription(0.916, 0.0, 1.75, 0.42, [0.85, 1.0, 0.9, 0.58], APPROACH_INSCRIPTION)
+	# The anchor as a dark, two-part relief above the inscription.
+	var anchor := Color("#54544e")
+	kit_letters("P", 1.0, _g + 2.38, 0.37, anchor)
+	kit_letters("W", 1.0, _g + 2.06, 0.37, anchor)
+
+
+func _build_pomnik_paderewskiego() -> void:
+	var granite := Color("#b7ad98")
+	var bronze := Color("#46534e")
+	_lbox(0.16, 0.0, 1.60, 1.75, _g - 0.17, _g + 0.10, Color("#525452"))
+	_lbox(0.0, 0.0, 0.825, 1.125, _g + 0.10, _g + 0.85, granite)
+	_lbox(-0.25, 0.0, 0.47, 0.57, _g + 0.85, _g + 1.80, bronze.darkened(0.16))
+	_frustum(_rect(-0.60, 0.0, 0.20, 0.60), _g + 1.37,
+			_rect(-0.61, 0.0, 0.17, 0.57), _g + 2.60, bronze, bronze)
+	_approach_cast(_g, [Vector4(-0.15, 1.59, 0.37, 0.47), Vector4(-0.15, 2.44, 0.31, 0.47),
+		Vector4(-0.07, 2.70, 0.17, 0.26), Vector4(-0.01, 2.78, 0.14, 0.13),
+		Vector4(-0.02, 3.10, 0.17, 0.15), Vector4(-0.04, 3.25, 0.10, 0.09)], bronze)
+	for side: float in [-1.0, 1.0]:
+		_lbox(0.25, side * 0.27, 0.45, 0.16, _g + 1.51, _g + 1.89, bronze)
+		_frustum(_rect(0.66, side * 0.28, 0.19, 0.16), _g + 0.85,
+				_rect(0.56, side * 0.27, 0.22, 0.19), _g + 1.65, bronze.darkened(0.06))
+		_approach_arm(Vector3(-0.16, 2.52, side * 0.38), Vector3(-0.02, 2.05, side * 0.53),
+				Vector3(0.44, 2.02, side * 0.31), 0.23, bronze)
+	_collide_span(_rect(0.0, 0.0, 0.825, 1.125), _g - 0.12, _g + 0.85)
+	_approach_inscription(0.852, 0.0, 0.45, 0.84, [0.68, 1.0, 0.42], APPROACH_INSCRIPTION)
+
+
+func _build_pomnik_korfantego() -> void:
+	var granite := Color("#a5a19a")
+	var dark := Color("#343536")
+	var bronze := Color("#514e40")
+	_lbox(0.0, 0.0, 4.20, 4.20, _g - 0.30, _g + 0.10, granite.darkened(0.06))
+	_lbox(-0.12, 0.0, 2.70, 2.70, _g + 0.10, _g + 0.26, granite)
+	_lbox(-0.18, 0.0, 1.50, 1.50, _g + 0.26, _g + 0.42, granite.lightened(0.05))
+	_lbox(-4.45, 0.0, 0.15, 6.0, _g - 0.24, _g + 0.45, granite.darkened(0.11))
+	kit_flood(FLOOD_CREAM)
+	_lbox(-0.19, 0.51, 0.55, 0.62, _g + 0.42, _g + 1.92, dark)
+	_collide_span(_rect(-0.15, 0.0, 1.00, 1.38), _g - 0.15, _g + 1.92)
+	var terrace := _o
+	_o = _w(-0.17, -0.75)
+	_approach_cast(_g, [Vector4(-0.05, 1.24, 0.21, 0.28), Vector4(-0.03, 1.86, 0.23, 0.32),
+		Vector4(0.02, 2.39, 0.20, 0.37), Vector4(0.04, 2.56, 0.10, 0.17),
+		Vector4(0.07, 2.63, 0.11, 0.12), Vector4(0.08, 2.81, 0.13, 0.12),
+		Vector4(0.05, 2.92, 0.08, 0.08)], bronze)
+	for side: float in [-1.0, 1.0]:
+		_frustum(_rect(side * 0.09, side * 0.17, 0.16, 0.13), _g + 0.42,
+				_rect(0.0, side * 0.13, 0.16, 0.15), _g + 1.43, bronze)
+	_approach_arm(Vector3(0.0, 2.35, 0.30), Vector3(0.0, 2.03, 0.64),
+			Vector3(0.17, 1.97, 0.82), 0.20, bronze)
+	_approach_arm(Vector3(0.0, 2.36, -0.29), Vector3(0.02, 1.94, -0.40),
+			Vector3(0.15, 1.75, -0.26), 0.19, bronze)
+	_o = terrace
+	_flood = false
+	# Eight small lenses in the apron and seven close to the bronze and inscription block.
+	for side: float in [-1.0, 1.0]:
+		for along: float in [-3.0, -1.0, 1.0, 3.0]:
+			_approach_lens(along, side * 3.53, _g + 0.132, 0.065, 0.065)
+	for lateral: float in [-1.12, -0.58, 0.0, 0.58, 1.12]:
+		_approach_lens(0.94, lateral, _g + 0.452, 0.075, 0.075)
+	for lateral: float in [-0.96, 0.96]:
+		_approach_lens(-1.32, lateral, _g + 0.452, 0.075, 0.075)
+	var post := Color("#2c2b29")
+	_lbox(-2.85, 3.63, 0.055, 0.055, _g + 0.10, _g + 4.10, post)
+	_lbox(-2.85, 3.55, 0.08, 0.24, _g + 3.94, _g + 4.10, post)
+	_mode = M_LAMP
+	for lateral: float in [3.37, 3.55]:
+		_lbox(-2.85, lateral, 0.075, 0.061, _g + 3.905, _g + 3.94, APPROACH_LAMP)
+	_mode = M_STONE
+	_approach_inscription(0.388, 0.51, 1.57, 0.46, [0.87, 1.0, 0.53, 0.87, 0.62], granite)
+
+
+func _build_pomnik_daszynskiego() -> void:
+	var granite := Color("#846359")
+	var bronze := Color("#555049")
+	_lbox(0.0, 0.0, 0.925, 1.075, _g - 0.22, _g + 0.30, granite)
+	_frustum(_rect(0.31, 0.0, 0.50, 0.58), _g + 0.30,
+			_rect(0.42, 0.0, 0.30, 0.44), _g + 2.73, bronze.darkened(0.10), bronze)
+	_approach_cast(_g + 0.30, [Vector4(-0.30, 0.0, 0.47, 0.65),
+		Vector4(-0.36, 1.45, 0.33, 0.60), Vector4(-0.25, 2.55, 0.33, 0.44),
+		Vector4(-0.14, 3.58, 0.35, 0.63), Vector4(-0.08, 3.85, 0.17, 0.25),
+		Vector4(-0.03, 3.97, 0.17, 0.15), Vector4(0.00, 4.29, 0.19, 0.16),
+		Vector4(-0.04, 4.50, 0.11, 0.10)], bronze)
+	_approach_arm(Vector3(-0.12, 3.80, -0.49), Vector3(0.19, 3.06, -0.59),
+			Vector3(0.52, 3.14, -0.15), 0.28, bronze)
+	_approach_arm(Vector3(-0.12, 3.79, 0.49), Vector3(0.19, 2.96, 0.60),
+			Vector3(0.52, 2.80, 0.32), 0.26, bronze)
+	_collide_span(_rect(0.0, 0.0, 0.925, 1.075), _g - 0.15, _g + 2.65)
+	var plaque := _w(1.38, -1.03)
+	var grade: float = map.ground_height(plaque.x, plaque.y)
+	_lbox(1.38, -1.03, 0.04, 0.058, grade - 0.08, grade + 1.01, Color("#585957"))
+	_lbox(1.44, -1.03, 0.027, 0.21, grade + 0.79, grade + 1.18, Color("#646563"))
+	var foot := _g
+	_g = grade
+	_approach_inscription(1.497, -1.03, 1.086, 0.145, [1.0, 0.8, 0.68], Color("#aaa79b"))
+	_g = foot
+	# The face markings follow the taper of the lectern.
+	var model: Array = APPROACH_MONUMENTS["pomnik_daszynskiego"]
+	kit_front(model[0], model[0] + model[1])
+	_approach_inscription(0.78, 0.0, 2.30, 0.34, [1.0, 0.79, 0.65], Color("#979082"))

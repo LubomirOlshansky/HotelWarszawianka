@@ -17,10 +17,10 @@ enclosed court part to remove the old LoD2 and OSM shells. The court is a
 negative space with a low west-to-east approach, side planting voids and a
 hard terrace along the villa, with clear separation from the BUW gardens.
 
-3D check: refs/artes_liberales/3dtiles/artes_liberales_top.png 2026-12-01
+3D check: refs/uw_dziennikarstwo/artes_liberales/3dtiles/artes_liberales_top.png 2026-12-01
 
-The requested reference path uses the lane's 1 Dec label. The local images were
-regenerated on 4 Dec. Map survey: `python3 -I tools/massing_parts.py -113,-1136,1,-1035 --heights`.
+The reference uses the lane's 1 Dec label. The local images were
+recaptured on 5 Dec. Map survey: `python3 -I tools/massing_parts.py -113,-1136,1,-1035 --heights`.
 Heights below use the lowest ground at the wings, about 2.6 m below the highest
 villa-side terrain.
 
@@ -65,7 +65,7 @@ road. [Dobra street reference](https://www.mapillary.com/app/?pKey=5131014267250
 
 ## 4. Roof
 
-`refs/artes_liberales/3dtiles/artes_liberales_top.png` shows the two long
+`refs/uw_dziennikarstwo/artes_liberales/3dtiles/artes_liberales_top.png` shows the two long
 grey-green ridges diverging towards Dobra, a short hip on the south connection,
 and the warm red tile ridge of the villa. The smaller red garden gable stands
 at the east end. The other slope has three broad dormers above the garden

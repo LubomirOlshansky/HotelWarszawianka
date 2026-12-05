@@ -5221,6 +5221,177 @@ func _graniczna_park_base(frame: Transform2D) -> void:
 				GRANICZNA_FRAME, GRANICZNA_GLASS)
 
 
+# --- Muranowska hotel (docs/landmarks/specs/ibis_stare_miasto.md) -----------------------------
+
+const IBIS_MUR_ORIGIN := Vector2(-1757.3, -2211.7)
+const IBIS_MUR_AXIS := Vector2(0.9904, -0.1385)
+const IBIS_MUR_WALL := Color("#d6d0c2")
+const IBIS_MUR_ACCENT := Color("#b49d87")
+const IBIS_MUR_FRAME := Color("#595c5d")
+const IBIS_MUR_GLASS := Color("#63727d")
+const IBIS_MUR_ROOF := Color("#44474e")
+const IBIS_MUR_PLANT := Color("#a9aaab")
+const IBIS_MUR_PANEL := Color("#a94e50")
+const IBIS_MUR_LETTERS := Color("#f3d9aa")
+const IBIS_MUR_SOUTH_BAYS := [1, 1, -0.65, 1, 1, -0.65, 1, 1, -0.65, 1, 1, -0.65,
+	1, 1, -0.65, 1, 1, -0.65, 1, 1, -0.65, 1, 1, -0.55, 1, -1.25]
+const IBIS_MUR_EAST_BAYS := [1, -0.8, 1, 1, -0.65, 1, 1, -0.65, 1, 1, -0.65, 1, 1, -0.65]
+const IBIS_MUR_WEST_BAYS := [1, 1, -0.6, 1, 1, -0.6, 1, 1, -0.6, 1, 1, -0.6, 1, 1]
+
+
+func _find_ibis_stare_miasto() -> void:
+	# The named hotel envelope rides in the sector index as well as the whole map.
+	for landmark: Dictionary in data.get("landmarks", []):
+		if not str(landmark["name"]).begins_with("Ibis "):
+			continue
+		var ring := _pts(landmark["p"])
+		if Geometry2D.is_point_in_polygon(Vector2(-1718, -2227), ring):
+			_add_site("ibis_stare_miasto", [ring])
+			return
+
+
+## Three guest wings rise around the service deck and overhang the street-level shell.
+func _build_ibis_stare_miasto(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(IBIS_MUR_ORIGIN, IBIS_MUR_ORIGIN + IBIS_MUR_AXIS)
+	var base := kit_ccw(_lpoly([[0.0, -5.5], [2.2, -2.7], [64.8, -2.7], [65.4, -3.7],
+		[53.4, -31.05], [49.8, -28.4], [48.5, -31.1], [36.05, -31.1], [36.05, -27.5],
+		[30.4, -27.5], [30.4, -31.1], [0.0, -31.2]]))
+	var court := kit_ccw(_lpoly([[13.8, -14.2], [47.4, -14.2], [39.2, -31.1], [36.05, -31.1],
+		[36.05, -27.5], [30.4, -27.5], [30.4, -31.1], [13.7, -31.1]]))
+	var body := _lpoly([[0.0, 0.0], [13.7, 0.0], [65.7, 0.0], [67.9, -0.25],
+		[68.65, -1.25], [68.3, -2.3], [55.6, -31.1], [49.8, -28.4], [48.5, -31.1],
+		[39.2, -31.1], [47.4, -14.2], [13.8, -14.2], [13.7, -31.1], [0.0, -31.2], [0.0, -6.5]])
+	var upper := _lpoly([[0.0, 0.0], [13.7, 0.0], [13.7, -3.9], [63.3, -3.9], [64.5, -4.2],
+		[65.0, -5.3], [54.4, -29.3], [49.2, -26.9], [47.8, -29.9], [40.2, -29.9],
+		[48.1, -13.65], [13.2, -13.65], [13.1, -30.55], [0.0, -31.2], [0.0, -6.5]])
+	var base_top := _g + 5.4
+	var eaves := _g + 21.4
+	var deck := _g + 24.6
+	_prism(base, _g - 1.2, base_top, IBIS_MUR_ACCENT, Color.TRANSPARENT)
+	_cap(court, base_top, Color("#53565e"))
+	# The small rear service cover sits one metre below the larger court deck.
+	_lbox(33.225, -29.3, 2.84, 1.83, _g + 3.8, _g + 4.3, IBIS_MUR_ACCENT, M_STONE, IBIS_MUR_ROOF)
+	_soffit(body, base_top, IBIS_MUR_WALL.darkened(0.18))
+	_collide(base)
+	# The warm western end is flush through the upper floor. Its two faces meet at the street corner.
+	for ring: PackedVector2Array in [body, upper]:
+		var lower := base_top if ring == body else eaves
+		var higher := eaves if ring == body else deck
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			var wall := IBIS_MUR_ACCENT if i == 0 or i == ring.size() - 1 else IBIS_MUR_WALL
+			_wall(a, b, lower, higher, _out(ring, a, b), wall)
+	_cap(kit_ccw(body), eaves, IBIS_MUR_ROOF.lightened(0.08))
+	_cap(kit_ccw(upper), deck, IBIS_MUR_ROOF)
+	var rim := _ring_out(upper, -0.32)
+	_prism(upper, deck, deck + 0.5, IBIS_MUR_WALL, Color.TRANSPARENT)
+	for i in rim.size():
+		var a := rim[i]
+		var b := rim[(i + 1) % rim.size()]
+		_wall(a, b, deck, deck + 0.5, -_out(rim, a, b), IBIS_MUR_WALL.darkened(0.12))
+	_strip(rim, upper, deck + 0.5, IBIS_MUR_WALL)
+	# Plant banks run with the west and street wings. The east banks turn with the wing.
+	_lbox(2.7, -16.0, 0.95, 12.7, deck, deck + 0.85, IBIS_MUR_PLANT)
+	_lbox(9.5, -23.9, 1.65, 4.2, deck, deck + 1.25, IBIS_MUR_PLANT)
+	_lbox(8.6, -8.3, 2.6, 3.1, deck, deck + 2.3, IBIS_MUR_PLANT)
+	_lbox(22.1, -9.1, 5.1, 1.6, deck, deck + 1.05, IBIS_MUR_PLANT)
+	_lbox(39.8, -7.2, 10.0, 1.15, deck, deck + 0.9, IBIS_MUR_PLANT)
+	_lbox(43.0, -11.05, 5.5, 1.4, deck, deck + 1.75, IBIS_MUR_PLANT)
+	kit_front(_w(54.4, -29.3), _w(65.0, -5.3))
+	_lbox(13.5, 2.2, 10.0, 0.75, deck, deck + 0.95, IBIS_MUR_PLANT)
+	_lbox(12.2, 5.5, 6.8, 1.35, deck, deck + 1.6, IBIS_MUR_PLANT)
+	_ibis_mur_guest_fronts(body, upper)
+	_ibis_mur_arcades(body, base_top)
+
+
+## Guest pairs wrap the street corner. The open court has simpler glazing on all three sides.
+func _ibis_mur_guest_fronts(body: PackedVector2Array, upper: PackedVector2Array) -> void:
+	var rows := [_g + 6.55, _g + 9.75, _g + 12.95, _g + 16.15, _g + 19.35]
+	var top_row := [_g + 22.12]
+	kit_front_out(body[0], body[1], _out(body, body[0], body[1]))
+	kit_night("hotel_grid", 24.6)
+	kit_flat(0.0)  # Profile: hotel_grid. Each guest room has its own light.
+	var slots := kit_rhythm(0.9, 12.8, [1, 1, 1, 1])
+	kit_casements(slots, rows.slice(0, 3), 1.82, 0.53, IBIS_MUR_FRAME, IBIS_MUR_GLASS, Bars.MULLION)
+	kit_casements(slots, [_g + 16.15, _g + 19.35, _g + 21.87], 1.12, 0.55,
+			IBIS_MUR_FRAME, IBIS_MUR_GLASS, Bars.MULLION)
+	_ibis_mur_sign(6.85, _g + 23.37, 0.96, 4.9, "HOTEL ZURAW")
+	for face: Array in [[body, 1, IBIS_MUR_SOUTH_BAYS, rows], [upper, 2, IBIS_MUR_SOUTH_BAYS, top_row],
+			[body, 5, IBIS_MUR_EAST_BAYS, rows], [upper, 5, IBIS_MUR_EAST_BAYS, top_row]]:
+		var ring: PackedVector2Array = face[0]
+		var i: int = face[1]
+		var a := ring[i]
+		var b := ring[i + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("hotel_grid", 24.6)
+		kit_casements(kit_rhythm(0.65, width - 0.7, face[2]), face[3], 1.22, 0.53,
+				IBIS_MUR_FRAME, IBIS_MUR_GLASS, Bars.NONE, false)
+		var head := 21.4 if ring == body else 24.6
+		kit_shade(0.2, width - 0.2, _g + head - 0.16, 0.16, IBIS_MUR_WALL)
+		if ring == body and i == 5:
+			_ibis_mur_sign(2.65, _g + 17.74, 0.91, 2.35, "ZURAW")
+	var west := kit_front_out(body[13], body[0], _out(body, body[13], body[14]))
+	kit_night("hotel_grid", 24.6)
+	kit_casements(kit_rhythm(0.9, west - 0.6, IBIS_MUR_WEST_BAYS + [-3.4]), rows + top_row,
+			1.22, 0.54, IBIS_MUR_FRAME, IBIS_MUR_GLASS, Bars.NONE, false)
+	kit_casements(kit_rhythm(0.9, west - 5.6, IBIS_MUR_WEST_BAYS), [_g + 3.1],
+			0.85, 0.50, IBIS_MUR_FRAME, IBIS_MUR_GLASS, Bars.NONE, false)
+	kit_shade(0.3, west - 0.3, _g + 24.38, 0.18, IBIS_MUR_WALL)
+	_ibis_mur_sign(west - 3.32, _g + 16.2, 0.85, 2.25, "ZURAW")
+	for i in [9, 10, 11]:
+		var a := body[i]
+		var b := body[i + 1]
+		var width := kit_front_out(a, b, _out(body, a, b))
+		kit_night("hotel_grid", 21.4)
+		var pairs := []
+		for _pair in (6 if i == 10 else 2):
+			pairs.append_array([1, 1, -0.72])
+		kit_panes(kit_rhythm(1.1, width - 0.75, pairs), rows, 1.0, 1.16, IBIS_MUR_GLASS)
+
+
+func _ibis_mur_sign(u: float, y: float, height: float, half_width: float, text: String) -> void:
+	_kquad(u - half_width, u + half_width, y - 0.20, y + height + 0.20, 0.03, IBIS_MUR_PANEL)
+	kit_face(0.035)
+	kit_letters(text, u, y, height, IBIS_MUR_LETTERS, M_LAMP)
+	kit_face(0.0)
+
+
+## Stone piers stand at the soffit's edge. The shopfronts and reception sit behind them.
+func _ibis_mur_arcades(body: PackedVector2Array, base_top: float) -> void:
+	kit_front(IBIS_MUR_ORIGIN, IBIS_MUR_ORIGIN + IBIS_MUR_AXIS)
+	var south_glass := [_w(2.2, -2.7), _w(64.8, -2.7)]
+	var east_glass := [_w(65.4, -3.7), _w(53.4, -31.05)]
+	for face: Array in [[0, 2, 12, south_glass], [5, 6, 5, east_glass]]:
+		var a: Vector2 = body[face[0]]
+		var b: Vector2 = body[face[1]]
+		var out := _out(body, a, b) if face[0] == 5 else _out(body, body[0], body[1])
+		var width := kit_front_out(a, b, out)
+		var count: int = face[2]
+		for u: float in _spread(0.68, width - 0.78, count + 1):
+			var pier := _rect(u, -0.60, 0.36, 0.46)
+			_prism(pier, _g - 1.2, base_top, IBIS_MUR_ACCENT, Color.TRANSPARENT)
+			_collide(pier)
+		var glass: Array = face[3]
+		width = kit_front_out(glass[0], glass[1], out)
+		kit_night("retail_podium", 5.4)
+		kit_arcade(0.25, width - 0.25, _g + 0.07, base_top - 0.12, count,
+				IBIS_MUR_ACCENT, IBIS_MUR_FRAME, IBIS_MUR_GLASS.darkened(0.19), false, false)
+		if face[0] == 0:
+			var bay := (width - 1.3) / count
+			var door := 0.65 + bay * 3.5
+			kit_lobby(door - 1.40, door + 1.40, 3.65, Color("#a79273"))
+			kit_face(0.17)
+			kit_lesenes(door - 1.38, door + 1.38, _g + 0.10, _g + 3.68, 3, IBIS_MUR_FRAME, 0.09)
+			kit_letters("HOTEL", door, _g + 3.87, 0.58, IBIS_MUR_LETTERS, M_LAMP)
+			kit_face(0.0)
+			for k in 3:
+				var centre := 0.65 + bay * (k + 0.5)
+				_kquad(centre - 1.63, centre + 1.63, _g + 3.12, _g + 3.62, 0.12, IBIS_MUR_PANEL)
+
+
 # --- Grand hotel (docs/landmarks/specs/mercure_grand.md) ----------------------------------------
 
 const MERCURE_GRAND_ORIGIN := Vector2(-388.2, 681.0)
@@ -5889,3 +6060,360 @@ func _cg_entries(footprint: PackedVector2Array) -> void:
 	kit_shade(width * 0.5 - 5.5, width * 0.5 + 5.5, _g + 7.35, 0.83, CG_FRAME)
 	kit_face(0.05)
 	kit_letters("MARKET 4", width * 0.5, _g + 6.63, 0.61, Color("#c4bf71"), M_LAMP)
+
+
+# --- Chamber Opera and the buildings around its garden (Row 205) -------------------------
+
+const OPERA_WALL := Color("#dcd9cd")
+const OPERA_METAL := Color("#778c79")
+const OPERA_HALL_METAL := Color("#63786d")
+const OPERA_EAVE := 8.2
+
+
+func _find_opera_kameralna(theatre: PackedVector2Array) -> void:
+	var palace := _outline_at(Vector2(-1794.0, -1138.3))
+	var west := _outline_at(Vector2(-1845.0, -1104.0))
+	var east := _outline_at(Vector2(-1782.0, -1093.0))
+	if theatre.size() >= 3 and palace.size() >= 3 and west.size() >= 3 and east.size() >= 3:
+		# The bent east slab's LoD2 run midpoint lies just outside its mapped footprint.
+		var east_run := _box_poly(Rect2(-1775.0, -1091.3, 2.0, 2.0))
+		_add_site("opera_kameralna", [theatre, palace, west, east, east_run])
+		sites[-1]["replaces_photo_front"] = "b374"
+
+
+func _build_opera_kameralna(site: Dictionary) -> void:
+	var zones: Array = site["zone"]
+	var theatre: PackedVector2Array = zones[0]
+	var palace: PackedVector2Array = zones[1]
+	var west: PackedVector2Array = zones[2]
+	var east: PackedVector2Array = zones[3]
+	_mode = M_STONE
+	_g = _ground_under(theatre)
+	var run := 0.0
+	for i in theatre.size():
+		var a := theatre[i]
+		var b := theatre[(i + 1) % theatre.size()]
+		var out := _out(theatre, a, b)
+		if i in [6, 7]:
+			kit_flood(FLOOD_CREAM)
+		_wall(a, b, _g - 0.7, _g + OPERA_EAVE, out, OPERA_WALL, run)
+		_flood = false
+		run += a.distance_to(b)
+	_cap(theatre, _g + OPERA_EAVE, OPERA_METAL)
+	_opera_kameralna_hall_roof()
+	_collide(theatre)
+	_opera_theatre_fronts(theatre)
+
+	_g = _ground_under(palace)
+	var palace_roof := Color("#ac5a3f")
+	_prism(palace, _g - 0.7, _g + 9.0, Color("#d9ceb9"), palace_roof)
+	kit_front(Vector2(-1768.7, -1141.4), Vector2(-1815.4, -1124.0))
+	_hip(24.9, 3.9, 24.9, 4.05, _g + 9.0, 3.9, palace_roof)
+	for u: float in [9.8, 20.9, 35.5]:
+		_lbox(u, 1.7, 0.72, 0.75, _g + 9.75, _g + 11.55, Color("#c8baa7"), M_STONE, palace_roof)
+		_hip(u, 1.7, 0.78, 0.81, _g + 11.55, 0.7, palace_roof)
+	_collide(palace)
+	_opera_palace_fronts(palace)
+
+	_g = _ground_under(west)
+	_prism(west, _g - 0.7, _g + 14.5, Color("#c9c8bc"), Color("#77897e"))
+	_parapet(west, _g + 14.5, 0.28, Color("#a0a79a"))
+	_collide(west)
+	_opera_housing_fronts(west, false)
+	_g = _ground_under(east)
+	_prism(east, _g - 0.7, _g + 17.3, Color("#bab4b5"), Color("#686b71"))
+	_parapet(east, _g + 17.3, 0.28, Color("#9f9b9c"))
+	_collide(east)
+	_opera_housing_fronts(east, true)
+
+
+## Sloping apron around the raised hall, then the gable at the garden and the hip at the back.
+func _opera_kameralna_hall_roof() -> void:
+	kit_front(Vector2(-1818.2, -1091.7), Vector2(-1828.2, -1113.0))
+	var apron := _lpoly([[0.0, 0.0], [23.5, 0.0], [21.8, 20.4], [0.0, 20.5]])
+	var hall := _lpoly([[0.0, 3.8], [18.5, 3.8], [18.5, 16.9], [0.0, 16.9]])
+	_frustum(apron, _g + OPERA_EAVE, hall, _g + 9.55, OPERA_METAL)
+	_prism(hall, _g + 9.55, _g + 10.1, OPERA_HALL_METAL.darkened(0.18), Color.TRANSPARENT)
+	var ridge := _lpoly([[0.0, 10.29], [13.7, 10.29], [13.7, 10.41], [0.0, 10.41]])
+	for i in 4:
+		var j := (i + 1) % 4
+		var a := Vector3(hall[i].x, _g + 10.1, hall[i].y)
+		var b := Vector3(hall[j].x, _g + 10.1, hall[j].y)
+		var c := Vector3(ridge[j].x, _g + 13.1, ridge[j].y)
+		var d := Vector3(ridge[i].x, _g + 13.1, ridge[i].y)
+		var n := (b - a).cross(d - a).normalized()
+		var out := _out(hall, hall[i], hall[j])
+		if Vector2(n.x, n.z).dot(out) < 0.0:
+			n = -n
+		if i == 3:
+			kit_flood(FLOOD_CREAM)
+		_quad(a, b, c, d, n, OPERA_WALL if i == 3 else OPERA_HALL_METAL,
+				Vector2(0.0, a.y - _g), Vector2(a.distance_to(b), b.y - _g),
+				Vector2(a.distance_to(b), c.y - _g), Vector2(0.0, d.y - _g), 13.1)
+		_flood = false
+	_cap(ridge, _g + 13.1, OPERA_HALL_METAL)
+
+const OPERA_ACCENT := Color("#566f67")
+const OPERA_FRAME := Color("#493c33")
+const OPERA_GLASS := Color("#616669")
+
+
+func _opera_theatre_fronts(ring: PackedVector2Array) -> void:
+	var width := kit_front_out(ring[6], ring[8], Vector2(0.44, 0.90))
+	var bays := kit_rhythm(0.7, width - 0.7, [1, 1.8, 1])
+	kit_night("public_dark")
+	kit_tenement_window(bays[1], _g + 4.55, 1.36, 0.83, OPERA_FRAME, OPERA_ACCENT, Head.ARCH, OPERA_GLASS)
+	for i in [0, 2]:
+		kit_casement(bays[i], _g + 2.5, 2.24, 0.57, OPERA_FRAME, OPERA_GLASS, Bars.CROSS)
+	kit_gateway(bays[1], _g + 0.16, 3.2, 1.18, OPERA_ACCENT, false)
+	for side: float in [-1.0, 1.0]:
+		var door := bays[1] + side * 0.51
+		kit_lobby(door - 0.42, door + 0.42, 2.62, Color("#d8bb8d"))
+	kit_ledge(bays[1] - 1.65, bays[1] + 1.65, _g + 0.14, 0.16, OPERA_ACCENT, 0.65)
+	kit_shade(0.28, width - 0.28, _g + 7.86, 0.25, OPERA_WALL)
+	for i in [0, 1, 12]:
+		var b := ring[(i + 1) % ring.size()]
+		width = kit_front_out(ring[i], b, _out(ring, ring[i], b))
+		var rhythm := [1, 1, 1.3, 1, 1]
+		if i == 1:
+			rhythm = [-0.8, 1, 1, 1, 1, 1]
+		elif i == 12:
+			rhythm = [1, 1, 1, 1, 1, -0.8]
+		kit_night("public_dark")
+		kit_casements(kit_rhythm(0.8, width - 0.8, rhythm), [_g + 2.1], 2.7, 0.6,
+				OPERA_FRAME, OPERA_GLASS, Bars.CROSS, false)
+		kit_shade(0.28, width - 0.28, _g + 7.86, 0.25, OPERA_WALL)
+
+
+func _opera_palace_fronts(ring: PackedVector2Array) -> void:
+	for i in [2, 4, 6]:
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(ring[i], b, _out(ring, ring[i], b))
+		kit_night("public_dark")
+		if i == 4:
+			var bays := kit_rhythm(1.1, width - 1.1, [1, 1, 1, 1, 1, 1, 1.6, 1, 1, 1, 1, 1, 1])
+			kit_casements(bays, [_g + 1.85, _g + 5.45], 1.8, 0.54, OPERA_FRAME, OPERA_GLASS, Bars.MULLION, false)
+			kit_lesenes(bays[6] - 2.1, bays[6] + 2.1, _g + 0.45, _g + 8.30, 2, OPERA_ACCENT.lightened(0.33), 0.18)
+		else:
+			kit_panes(kit_rhythm(1.0, width - 1.0, [1, 1, 1, 1, 1]), [_g + 1.85, _g + 5.45], 0.92, 1.7, OPERA_GLASS)
+		kit_shade(0.28, width - 0.28, _g + 8.67, 0.24, Color("#d9ceb9"))
+
+
+func _opera_housing_fronts(ring: PackedVector2Array, east: bool) -> void:
+	var street := 0 if east else 1
+	var court := 15 if east else 6
+	var rhythm := [1, 1, -0.6, 1.7, 1, 1, -0.6, 1.7, 1, 1] if east 			else [2, 1, 1, -0.6, 1, 1, 2, 1, -0.6, 1, 1, 2]
+	var floors := 5 if east else 4
+	var rows := []
+	for j in floors:
+		rows.append(_g + 1.4 + j * 3.15)
+	for i in [street, court]:
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(ring[i], b, _out(ring, ring[i], b))
+		kit_night("flats_warm")
+		kit_flat(4.6)
+		if i == street:
+			var bays := kit_rhythm(0.65, width - 0.65, rhythm)
+			kit_casements(bays, rows.slice(1), 1.38, 0.7, OPERA_FRAME, OPERA_GLASS, Bars.NONE, false)
+			kit_panes(bays, rows.slice(0, 1), 1.25, 1.4, OPERA_GLASS)
+		else:
+			var bays := []
+			for j in maxi(3, roundi(width / 4.4)):
+				bays.append(1)
+			kit_panes(kit_rhythm(0.7, width - 0.7, bays), rows.slice(1, 3), 1.35, 1.4, OPERA_GLASS)
+		kit_shade(0.28, width - 0.28, _g + (16.95 if east else 14.15), 0.22, OPERA_WALL)
+
+
+# --- The northern station and metro hall (docs/landmarks/specs/dworzec_gdanski.md) -----------
+
+const GDANSK_STATION_ORIGIN := Vector2(-2023.1, -2683.1)
+const GDANSK_STATION_AXIS := Vector2(0.932, -0.362)
+const GDANSK_STATION_WALL := Color("#c6c4ba")
+const GDANSK_STATION_BASE := Color("#938677")
+const GDANSK_STATION_ROOF := Color("#525760")
+const GDANSK_HALL_ROOF := Color("#5d6269")
+const GDANSK_STATION_COVER := Color("#647b87")
+const GDANSK_STATION_FRAME := Color("#49585e")
+const GDANSK_STATION_GLASS := Color("#7e989d")
+const GDANSK_STATION_STREET_BAYS := [1, 1, 2, 2, 2, 2, 2, 2, 1, -1]
+const GDANSK_METRO_COVER := Rect2(1.9, -0.35, 12.9, 7.0)
+const GDANSK_REAR_COVER := Rect2(5.5, -45.5, 16.4, 5.8)
+
+
+func _find_dworzec_gdanski(outline: PackedVector2Array) -> void:
+	if outline.size() >= 3:
+		kit_front(GDANSK_STATION_ORIGIN, GDANSK_STATION_ORIGIN + GDANSK_STATION_AXIS)
+		_add_site("dworzec_gdanski", [outline, _lrect(GDANSK_METRO_COVER), _lrect(GDANSK_REAR_COVER)])
+
+
+func _build_dworzec_gdanski(site: Dictionary, sign_text: String) -> void:
+	kit_front(GDANSK_STATION_ORIGIN, GDANSK_STATION_ORIGIN + GDANSK_STATION_AXIS)
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var bar := _lrect(Rect2(0.0, -9.65, 45.0, 9.65))
+	var base := _lrect(Rect2(0.55, -9.64, 43.9, 8.55))
+	_prism(base, _g - 1.0, _g + 3.35, GDANSK_STATION_BASE, Color.TRANSPARENT)
+	_prism(bar, _g + 3.35, _g + 8.6, GDANSK_STATION_WALL, GDANSK_STATION_ROOF)
+	_soffit(bar, _g + 3.35, GDANSK_STATION_BASE)
+	_collide(base)
+
+	var west := _lpoly([[1.3, -9.7], [1.3, -24.5], [13.7, -24.6], [17.5, -38.8],
+		[21.8, -37.1], [18.0, -22.0], [17.3, -18.7], [10.0, -18.7], [10.0, -9.58]])
+	var east := _lpoly([[37.0, -9.5], [37.3, -14.9], [38.4, -21.5], [39.6, -27.8],
+		[42.1, -34.9], [48.6, -32.3], [46.5, -26.2], [47.2, -25.4], [45.5, -18.2],
+		[44.85, -9.52]])
+	for wing: PackedVector2Array in [west, east]:
+		_prism(wing, _g - 1.0, _g + 4.8, GDANSK_STATION_WALL, GDANSK_STATION_ROOF)
+		_collide(wing)
+	_gdansk_station_hall()
+
+	kit_front(GDANSK_STATION_ORIGIN, GDANSK_STATION_ORIGIN + GDANSK_STATION_AXIS)
+	var metro_cover := _lrect(GDANSK_METRO_COVER)
+	var rear_cover := _lrect(GDANSK_REAR_COVER)
+	_gdansk_station_cover(metro_cover, 4.0, 1.05, true)
+	_gdansk_station_cover(rear_cover, 2.1, 4.2, false)
+	kit_front(GDANSK_STATION_ORIGIN, GDANSK_STATION_ORIGIN + GDANSK_STATION_AXIS)
+	_lbox(8.8, -42.0, 1.7, 1.3, _g - 1.0, _g + 4.5, GDANSK_STATION_WALL)
+	_lbox(3.5, -24.8, 2.45, 1.0, _g - 1.0, _g + 2.9, GDANSK_STATION_BASE, M_STONE, Color("#98594d"))
+	_lbox(37.9, -38.1, 1.25, 0.9, _g - 1.0, _g + 4.2, GDANSK_STATION_WALL, M_STONE, GDANSK_STATION_ROOF)
+	for vent: Vector2 in [Vector2(4.4, -4.2), Vector2(9.5, -6.0), Vector2(13.7, -3.5),
+			Vector2(18.3, -5.5), Vector2(21.4, -2.3), Vector2(24.7, -6.6), Vector2(27.2, -3.0),
+			Vector2(32.8, -5.8), Vector2(39.8, -4.6)]:
+		_lbox(vent.x, vent.y, 0.48, 0.36, _g + 8.6, _g + 9.12, GDANSK_STATION_WALL.darkened(0.20))
+
+	_gdansk_station_facades(bar, base, west, east, sign_text)
+
+
+## Cross sections from the forecourt bar to the tracks define the hall's camber and sweep.
+func _gdansk_station_hall() -> void:
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	var heights := PackedFloat32Array()
+	for section: Array in [[16.85, -9.4, 37.4, -9.25, 8.0], [17.1, -16.5, 37.8, -15.6, 8.55],
+			[18.3, -24.5, 38.7, -21.8, 9.0], [20.0, -32.5, 40.35, -28.0, 9.2],
+			[22.0, -39.0, 42.8, -34.9, 9.0], [20.0, -44.6, 42.9, -35.65, 8.85]]:
+		left.append(_w(section[0], section[1]))
+		right.append(_w(section[2], section[3]))
+		heights.append(_g + float(section[4]))
+	var ring := left.duplicate()
+	for i in range(right.size() - 1, -1, -1):
+		ring.append(right[i])
+	for i in left.size() - 1:
+		var j := i + 1
+		var a := Vector3(left[i].x, heights[i], left[i].y)
+		var b := Vector3(right[i].x, heights[i], right[i].y)
+		var c := Vector3(right[j].x, heights[j], right[j].y)
+		var d := Vector3(left[j].x, heights[j], left[j].y)
+		_gdansk_station_wall(a, d, _out(ring, left[i], left[j]), _g - 1.0, GDANSK_STATION_WALL)
+		_gdansk_station_wall(c, b, _out(ring, right[j], right[i]), _g - 1.0, GDANSK_STATION_WALL)
+		var uv := Vector2(-1, -1)
+		_tri(a, b, c, (b - a).cross(c - a).normalized(), GDANSK_HALL_ROOF, uv, uv, uv, -1.0)
+		_tri(a, c, d, (c - a).cross(d - a).normalized(), GDANSK_HALL_ROOF, uv, uv, uv, -1.0)
+
+	var end := left.size() - 1
+	_gdansk_station_wall(Vector3(left[end].x, heights[end], left[end].y),
+			Vector3(right[end].x, heights[end], right[end].y), _out(ring, left[end], right[end]),
+			_g - 1.0, GDANSK_STATION_WALL)
+	_gdansk_station_wall(Vector3(right[0].x, heights[0], right[0].y),
+			Vector3(left[0].x, heights[0], left[0].y), _out(ring, right[0], left[0]),
+			_g - 1.0, GDANSK_STATION_WALL)
+	_collide(ring)
+	_lbox(24.5, -28.7, 1.15, 0.68, _g + 8.92, _g + 9.9, GDANSK_STATION_WALL.darkened(0.25))
+	_lbox(34.2, -15.3, 0.64, 0.5, _g + 8.25, _g + 9.35, GDANSK_STATION_WALL.darkened(0.16))
+	for i in range(1, end):
+		for edge: int in [i, ring.size() - i - 2]:
+			var a := ring[edge]
+			var b := ring[edge + 1]
+			var width := kit_front_out(a, b, _out(ring, a, b))
+			kit_night("public_dark", 9.2)
+			kit_ribbon(0.16, width - 0.16, _g + 5.4, 1.25, 2.6, GDANSK_STATION_FRAME, GDANSK_STATION_GLASS)
+	var width := kit_front_out(left[end], right[end], _out(ring, left[end], right[end]))
+	kit_night("public_dark", 8.85)
+	var track_bays := [-1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -1]
+	var track_cols := kit_rhythm(0.24, width - 0.24, track_bays)
+	var module := (width - 0.48) / track_bays.size()
+	var start := track_cols.front() as float - module * 0.48
+	var finish := track_cols.back() as float + module * 0.48
+	_kquad(start - 0.06, finish + 0.06, _g + 1.82, _g + 8.09, 0.035, GDANSK_STATION_FRAME)
+	kit_panes(track_cols, [_g + 1.96], module - 0.12, 5.98,
+			GDANSK_STATION_GLASS.darkened(0.23), 0.065, false)
+	kit_face(0.075)
+	kit_lesenes(start, finish, _g + 1.85, _g + 8.07, track_cols.size() + 1,
+			GDANSK_STATION_FRAME.lerp(GDANSK_STATION_WALL, 0.52), 0.07)
+
+
+func _gdansk_station_wall(a: Vector3, b: Vector3, out: Vector2, bottom: float, colour: Color) -> void:
+	_quad(Vector3(a.x, bottom, a.z), Vector3(b.x, bottom, b.z), b, a,
+			Vector3(out.x, 0.0, out.y), colour)
+
+
+## Keep the signed stair wedge and apply glass to its existing planes.
+func _gdansk_station_cover(ring: PackedVector2Array, near_height: float, far_height: float, metro: bool) -> void:
+	var top := PackedVector3Array()
+	for i in ring.size():
+		top.append(Vector3(ring[i].x, _g + (near_height if i < 2 else far_height), ring[i].y))
+	var keep := _mode
+	_mode = M_GLASS_ROOF
+	_quad(top[0], top[1], top[2], top[3], (top[3] - top[0]).cross(top[1] - top[0]).normalized(),
+			GDANSK_STATION_COVER)
+	_mode = keep
+	for i in ring.size():
+		var j := (i + 1) % ring.size()
+		_gdansk_station_wall(top[i], top[j], _out(ring, ring[i], ring[j]),
+				_g - 0.65, GDANSK_STATION_COVER.darkened(0.20))
+		if i == 0:
+			continue
+		var width := kit_front_out(ring[i], ring[j], _out(ring, ring[i], ring[j]))
+		var base_height := minf(top[i].y, top[j].y)
+		kit_night("public_dark")
+		var y := _g + 0.3
+		var glass := GDANSK_STATION_GLASS.darkened(0.10)
+		var bays := 7.0 if width > 10.0 else 3.0
+		kit_ribbon(0.17, width - 0.17, y, base_height - y - 0.09,
+				width / bays, GDANSK_STATION_FRAME, glass)
+		if metro:
+			kit_crown_band(y + 0.07, y + 0.42, Color("#778d9a"), 0.19, width - 0.19)
+
+
+## The station bar reads as two runs of glass between end walls. Keep a central
+## break below for the entrance and a larger gap at the stair canopy.
+func _gdansk_station_facades(bar: PackedVector2Array, base: PackedVector2Array,
+		west: PackedVector2Array, east: PackedVector2Array, sign_text: String) -> void:
+	var length := kit_front_out(bar[2], bar[3], _out(bar, bar[2], bar[3]))
+	kit_night("public_dark", 8.6)
+	var centre := kit_rhythm(0.85, length - 0.85, GDANSK_STATION_STREET_BAYS)
+	var module := (length - 1.7) / 16.0
+	for i in centre.size():
+		var bays: int = GDANSK_STATION_STREET_BAYS[i]
+		var half := float(bays) * module * 0.5 - 0.11
+		kit_curtain(centre[i] - half, centre[i] + half, _g + 4.55, _g + 7.78,
+				module * 0.68, 4.1, GDANSK_STATION_GLASS, GDANSK_STATION_FRAME, GDANSK_STATION_WALL)
+	kit_shade(0.40, length - 0.40, _g + 8.15, 0.14, GDANSK_STATION_WALL)
+	kit_letters(sign_text, length * 0.55, _g + 8.48, 1.02, Color("#d7c58d"), M_LAMP)
+
+	var base_length := kit_front_out(base[2], base[3], _out(base, base[2], base[3]))
+	kit_night("public_dark", 3.35)
+	for u: float in kit_rhythm(0.45, base_length - 0.45, [-3, 1, 1, -3, 1, 1, 1, 1]):
+		kit_shopfront(u, _g + 0.10, _g + 2.56, 1.34, GDANSK_STATION_FRAME,
+				GDANSK_STATION_GLASS.darkened(0.17), GDANSK_STATION_BASE)
+	var door := base_length * 0.50
+	kit_lobby(door - 2.63, door + 2.63, 2.68, Color("#89867a"), true)
+	kit_face(0.13)
+	kit_lesenes(door - 2.59, door + 2.59, _g + 0.16, _g + 2.69, 5, GDANSK_STATION_FRAME, 0.10)
+
+	for face: Array in [
+		[bar, 1, [-2, 1, 1, 1, -2], 5.95, 0.80, 0.41],
+		[bar, 3, [-2, 1, 1, 1, 1, -1], 5.58, 0.86, 0.43],
+		[west, 0, [1, 1, 1, 1, -1], 1.74, 1.18, 0.62],
+		[west, 1, [-1, 1, 1, 1], 1.74, 1.18, 0.63],
+		[east, 7, [1, 1, -1], 1.62, 1.04, 0.43],
+	]:
+		var ring: PackedVector2Array = face[0]
+		var edge: int = face[1]
+		var rhythm: Array = face[2]
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark", 8.6)
+		kit_casements(kit_rhythm(0.38, width - 0.38, rhythm), [_g + float(face[3])],
+				face[4], face[5], GDANSK_STATION_FRAME, GDANSK_STATION_GLASS.darkened(0.14), Bars.NONE, false)

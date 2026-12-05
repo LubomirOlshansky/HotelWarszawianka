@@ -1,6 +1,6 @@
 # Around Warsaw: Game Design Document
 
-As of 2026-12-03. The live, editable version is the
+As of 2026-12-05. The live, editable version is the
 [GDD doc](https://claude.ai/artifact/AVqoSBtU6vaAJe8Z7suTSR); this file is its repo copy. When the
 two differ, update both in the same change.
 
@@ -35,6 +35,18 @@ This GDD is the master page: what the game is and is meant to be. Each section g
 6. **Lekko na telefonie · Light on the phone.** Everything must hold 60 fps on an iPhone and 40 on a mid Android. Draw calls are the budget.
 
 **What it is not:** not a crime game (police warn and joke, never fine), not a simulator, not free-to-play (no energy, timers, streaks or expiring rewards), not a tourist guide (the napkin lists places where Warsaw lives, not sights).
+
+### Positioning: cozy, not crime
+
+**Around Warsaw is the top-down open-city drive you remember, with the crime taken out and the city put in.** One line for everything we publish: *"Cozy, not crime."* In Polish: *"Bez przestępstw, za to z pierzynką."* (to be checked with the warsaw-tone skill).
+
+- **Why the comparison exists.** People who see the camera, the small car and a city to drive around say "that's GTA 2". We do not fight it. It is the fastest way to tell a stranger what the game is in two seconds.
+- **Why we do not stay there.** The comparison only opens the door. The reasons to stay are what GTA 2 never had: the real centre of Warsaw, friends who call with small favours instead of gangs who call with hits, the humour, and the minigames (DJ decks, office chair race, kebab and ride jobs).
+- **Cozy means** the pillars above: no pressure, a safe night, police that warn and joke, no fail-state that costs the player anything, a free game with no ads. **Not crime means** no killing, no theft as a goal, no gangs, no drug or drunk-driving play (section 11).
+- **How the comparison is used.** Words only, in marketing: "GTA 2, but cozy, in real Warsaw". The hook goes first, the Warsaw part second. Never in the game, the store name, subtitle, keywords or icon.
+- **Visual nods inside the game** are allowed only as the *genre* (top-down camera, a city to roam, a phone that rings with a job). No GTA name, logo, font, colours-together, art, mission-card layout or phone-call sound. Our own look (art bible, night neon, the napkin) stays the face.
+- **Trademark care.** "GTA" and "Grand Theft Auto" belong to Take-Two. Use the name only as a plain-text comparison ("like", "but"), never as a tag we pay to target, never in an app-store field (Apple and Google reject trademarks in metadata), never with its logo or screenshots, and never implying a link or approval. Paid ads follow the same rule or say nothing of it. Not legal advice: ask a lawyer before a paid campaign or a press release.
+- **Test of every new feature:** would it still be cozy if a stranger saw it in a 10-second clip? If the answer is "it looks like a crime scene", it does not ship.
 
 ## 2. Core loop
 
@@ -273,7 +285,7 @@ Each car has its own engine note. Voices, jingles and the announcer are planned 
 | Analytics | Anonymous PostHog stats, off in Settings. To add before release: error tracking and crash-on-next-launch, the onboarding funnel, calls, map opens, settings, fps and hitches by district |
 | Story funnel events | `call`, `chapter_done`, `experience`, `next_card` |
 | Next milestone | A high-quality central-Warsaw demo on the iPhone (`docs/DEMO.md`), then v1.0, then a Mac version |
-| Marketing | Site aroundwarsaw.app, TikTok, Instagram ("Warsaw as you have never played it"), vertical reels shot in the game, a trailer |
+| Marketing | Site aroundwarsaw.app, TikTok, Instagram ("Warsaw as you have never played it"), vertical reels shot in the game, a trailer. Hook: "GTA 2, but cozy, in real Warsaw" (words only, see section 1 positioning) |
 
 **Targets for the next 28 players** (counts, not percentages): an activity started by 17 (was 10), the first call taken by 20, the napkin in hand for 14, median session 3 min (was 1.8).
 

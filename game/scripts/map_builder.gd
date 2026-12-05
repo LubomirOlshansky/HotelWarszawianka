@@ -378,6 +378,11 @@ func setup_streamed(index: Dictionary, building_mat: ShaderMaterial, flat_mat: S
 	_global_shore = _find_shore_lines()
 	_index_raised()
 	_make_shared()
+	# The walls look's switch-on (2026-12-05): every sector build asks GpuQuirks.panels() (city_barriers.gd
+	# build_barriers, under the default look panels), and its first answer reads the adapter's name from
+	# the RenderingServer, a call that waits for the main thread. Read here, on the main thread, before the
+	# streamer's worker builds a sector (check_worker_build: the worker's build of s_-3_0 hung without it).
+	GpuQuirks.lite()
 	_build_edge_walls()
 	var edge: Node3D = MapEdge.build(self)
 	if edge != null:

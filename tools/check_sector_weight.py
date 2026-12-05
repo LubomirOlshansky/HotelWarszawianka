@@ -47,6 +47,15 @@ MeshInstance3D as the old row south of the seam (the GUGiK trees add instances t
 tree MultiMeshes, not nodes), so no sector draws more than an old one. Old sectors' bytes move by
 a few KB (within the ratchet; not re-recorded).
 
+2026-12-05, the walls look switched on (barrier_look panels, F): every sector re-recorded from a
+fresh cloud bake in the new default look (5314 -> 5552 nodes, 3720 -> 3897 pieces, 199.0 -> 200.4
+MB). Of that, the panels look itself: against main's classic bake of the same commit (5424 nodes,
+3769 pieces, 199.2 MB) +128 nodes and pieces, a sector's `Panels` MultiMesh (W4) and
+its `Slogans` mesh where it has a painted slogan or banner (W9), +1.2 MB; the rest is main's drift
+since the last record (main's own classic bake was within 10 % of it). Eight sectors went over
++10 % this way: six in nodes or pieces (s_-1_-4, s_-3_3, s_-4_-3, s_-5_-5, s_4_3, s_-7_-6: one or
+two nodes each on small counts) and two in bytes only (s_-7_-4, s_3_3).
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record

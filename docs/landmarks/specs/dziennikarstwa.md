@@ -18,10 +18,10 @@ points towards Bednarska. The front and the attached hall share one GUGiK mesh r
 Use both mapped outlines to replace it and the OSM shells. Keep the city across
 Dobra, Bednarska and the old bridge approach outside the replacement.
 
-3D check: refs/dziennikarstwa/3dtiles/dziennikarstwa_top.png 2026-12-01
+3D check: refs/uw_dziennikarstwo/3dtiles/uw_dziennikarstwo_top.png 2026-12-01
 
-The requested reference path uses the lane's 1 Dec label. The local images were
-regenerated on 4 Dec. Map survey: `python3 -I tools/massing_parts.py -305,-1390,-183,-1301 --heights`.
+The reference uses the lane's 1 Dec label. The local images were
+recaptured on 5 Dec. Map survey: `python3 -I tools/massing_parts.py -305,-1390,-183,-1301 --heights`.
 Heights are relative to the lowest terrain at the baths.
 
 | volume | map | 3D view | verdict |
@@ -61,7 +61,7 @@ open iron balcony behind the columns.
 
 ## 4. Roof
 
-`refs/dziennikarstwa/3dtiles/dziennikarstwa_top.png` shows two small hips,
+`refs/uw_dziennikarstwo/3dtiles/uw_dziennikarstwo_top.png` shows two small hips,
 two longer wing ridges and the back hip of the central portico roof. Keep the
 front triangle, rear hip and central roof's long ridge from the portico back.
 The two wing slopes carry three street-side rooflights each. The white masonry
@@ -88,7 +88,7 @@ with no University mark or station logo.
 
 ## 7. Night and hours
 
-Night check: refs/dziennikarstwa/night/dziennikarstwa_night_1.jpg 2020-06-22
+Night check: refs/uw_dziennikarstwo/night/dziennikarstwa_night_1.jpg 2020-06-22
 
 Family: floodlit stone
 
