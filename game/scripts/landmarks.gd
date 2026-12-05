@@ -198,6 +198,18 @@ const TOWERS := [
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
 const INFO := {
+	"motel_one": ["Motel One Warsaw-Chopin",
+			"Hotel przy Tamce naprzeciwko muzeum Chopina.",
+			"A hotel on Tamka opposite the Chopin Museum."],
+	"holiday_inn": ["Holiday Inn Warsaw City Centre",
+			"Smukły hotel na trójkątnej działce przy Twardej.",
+			"A slender hotel on a triangular plot on Twarda."],
+	"wise_point": ["Wise Point",
+			"Biurowiec z półkolistą fasadą nad placem.",
+			"An office tower with a curved front above the plaza."],
+	"life_building": ["LIFE Building",
+			"Dawny Atrium Tower z zaokrąglonym skrzydłem.",
+			"The former Atrium Tower with a rounded wing."],
 	"zaglebie_row": ["Zagłębie Kebabowe",
 			"Rząd pawilonów z zielonymi dachami przy alei Jana Pawła II.",
 			"A row of green-roofed pavilions on Aleja Jana Pawła II."],
@@ -1445,6 +1457,15 @@ const INFO := {
 	"restaura_gorskiego": ["Restaura Górskiego",
 			"Dwa skrzydła z piaskowca otwierają dziedziniec na Górskiego.",
 			"Two sandstone wings frame a courtyard open to Górskiego."],
+	"lilpopow_warecka": ["Kamienica Lilpopów",
+			"Klinowa kamienica u zbiegu Zgody i Chmielnej.",
+			"The wedge-shaped tenement at Zgoda and Chmielna."],
+	"rezydencja_warecka": ["Rezydencja Warecka",
+			"Jasna rezydencja z tarasami przy Baczyńskiego.",
+			"A cream apartment building with terraces on Baczyńskiego."],
+	"arkada": ["Centrum Handlowe Arkada",
+			"Pasaż handlowy pod wiaduktem Mostu Poniatowskiego.",
+			"A shopping arcade beneath the Poniatowski viaduct."],
 	"bgk": ["Gmach Banku Gospodarstwa Krajowego",
 			"Al. Jerozolimskie 7, 1928–31: kamienny gmach Rudolfa Świerczyńskiego.",
 			"Al. Jerozolimskie 7, 1928–31: Rudolf Świerczyński's granite bank."],
@@ -2195,6 +2216,8 @@ func _find_sites() -> void:
 		var old_centres := PackedVector2Array([Vector2(-552.0, -20.5), Vector2(-548.8, -20.5),
 				Vector2(-548.8, -14.7), Vector2(-552.0, -14.7)])
 		_add_site("restaura_gorskiego", [restaura, old_centres])
+	for key: String in ["lilpopow_warecka", "rezydencja_warecka", "arkada"]:
+		_add_site(key, [_landmark(INFO[key][0])])
 	# Warsaw modernism (F, 2026-11-03), from the Mac photo gathers.
 	_find_mlotek()
 	_find_kozia9()
@@ -2261,6 +2284,7 @@ func _find_sites() -> void:
 	_find_pasta()
 	# Powiśle, street by street (2026-11-01): Ostrogski Castle and the Chopin Institute, Tamka 41.
 	_find_ostrogski()
+	_add_site("motel_one", [_landmark("Motel One Warsaw-Chopin")])
 	_find_foksal_palace_and_library()
 	# The Powiśle parish church (2026-11-01): a model instead of the mapped box.
 	_find_teresy()
@@ -2422,6 +2446,9 @@ func _find_sites() -> void:
 	_find_rezydencja_orlowicza()
 	_find_wola_city_hotels()
 	_find_atrium_offices()
+	_add_site("holiday_inn", [_landmark("Holiday Inn Warszawa City Centre")])
+	_add_site("wise_point", [_landmark("Wise Point")])
+	_add_site("life_building", [_landmark("Life Building")])
 	_find_royal_route_houses()
 	_find_wola_tenements_and_home()
 	_find_prima_court()
@@ -2993,6 +3020,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_atrium_plaza(s)
 			"deloitte_house":
 				_build_deloitte_house(s)
+			"holiday_inn":
+				_build_holiday_inn(s)
+			"wise_point":
+				_build_wise_point(s)
+			"life_building":
+				_build_life_building(s)
 			"mlt_west":
 				_build_mlt_west(s)
 			"pereca":
@@ -3412,6 +3445,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_wkd_ochota(s)
 			"ostrogski":
 				_build_ostrogski(s)
+			"motel_one":
+				_build_motel_one(s)
 
 
 			"teresy":
@@ -3487,6 +3522,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_rez_foksal(s)
 			"restaura_gorskiego":
 				_build_restaura_gorskiego(s)
+			"lilpopow_warecka":
+				_build_lilpopow_warecka(s)
+			"rezydencja_warecka":
+				_build_rezydencja_warecka(s)
+			"arkada":
+				_build_arkada(s)
 			"mlotek":
 				_build_mlotek(s)
 			"kozia9":

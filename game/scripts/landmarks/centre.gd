@@ -8206,3 +8206,182 @@ func _jasna_facades(bar: PackedVector2Array, base: PackedVector2Array, stair: Pa
 				kit_night("office_rows", 27.0)
 				var court_bays := _spread(1.7, width - 1.7, 15)
 				kit_panes(court_bays, office_rows + [_g + 24.43], 1.2, 1.48, JASNA_GLASS.darkened(0.12))
+# --- Row 209: two separate outlines around the city centre -------------------------------
+
+const LILPOP_WALL := Color("#b8ad9b")
+const LILPOP_DECK := Color("#53555b")
+const LILPOP_ACCENT := Color("#6d5646")
+const LILPOP_FRAME := Color("#e8ddc9")
+const LILPOP_GLASS := Color("#656d73")
+const WARECKA_WALL := Color("#d4c8b1")
+const WARECKA_ROOF := Color("#a2a09a")
+const WARECKA_TERRACE := Color("#8f6759")
+const WARECKA_FRAME := Color("#4f5550")
+const WARECKA_GLASS := Color("#68757b")
+
+
+func _build_lilpopow_warecka(site: Dictionary) -> void:
+	var raw: PackedVector2Array = site["zone"][0]
+	var ring := kit_ccw(_simplify(raw, 0.65))
+	_g = _ground_under(raw)
+	_mode = M_STONE
+	var eave := _g + 23.6
+	_prism(ring, _g - 0.85, eave, LILPOP_WALL, LILPOP_DECK)
+	_collide(ring)
+
+	# The dark deck surrounds two distinct light zinc covers over the interior of the wedge.
+	kit_front(Vector2(-668.5, 185.8), Vector2(-637.5, 176.2))
+	var long_eaves := _lpoly([[3.0, -18.4], [12.6, -15.4], [14.8, -9.1], [2.4, -5.9]])
+	var long_ridge := _lpoly([[6.3, -14.8], [10.8, -13.7], [11.4, -12.4], [6.2, -12.1]])
+	_frustum(long_eaves, eave, long_ridge, eave + 3.1, Color("#9ea9b3"), Color("#bbc3c8"))
+	_hip(18.5, -10.05, 3.85, 3.45, eave, 2.6, Color("#a9adb0"))
+	_lilpop_street(ring, 0, [1, 1, 1, 1, 1.2, 1, 1, 1, 1], 2)
+	_lilpop_street(ring, 3, [1, 1, 1, 1, 1, 1.2, 1, 1, 1], 6)
+	var nose := kit_front_out(ring[4], ring[0], _out(ring, ring[4], ring[0]))
+	kit_flat(0.0)
+	kit_night("public_dark")
+	var middle := kit_rhythm(0.1, nose - 0.1, [1.2])[0]
+	for sill: float in [5.65, 9.30, 12.95, 16.55, 20.10]:
+		kit_tenement_window(middle, _g + sill, 2.05, 0.65, LILPOP_FRAME, LILPOP_WALL.lightened(0.36),
+				Head.LINTEL, LILPOP_GLASS, Bars.MULLION)
+		kit_balcony_run(middle - 1.13, middle + 1.13, _g + sill - 0.19, Rail.SCREEN,
+				LILPOP_ACCENT, LILPOP_WALL, 0.78, LILPOP_WALL)
+	kit_gateway(middle, _g + 0.15, 3.12, 0.86, LILPOP_ACCENT, false)
+	kit_ledge(0.06, nose - 0.06, _g + 22.99, 0.36, LILPOP_WALL.lightened(0.26), 0.23)
+	var rear := kit_front_out(ring[1], ring[2], _out(ring, ring[1], ring[2]))
+	kit_panes([rear * 0.69, rear * 0.78], [_g + 16.2, _g + 19.5], 0.51, 0.77,
+			LILPOP_WALL.darkened(0.36), 0.06, false)
+
+
+func _lilpop_street(ring: PackedVector2Array, edge: int, rhythm: Array, gate: int) -> void:
+	var a := ring[edge]
+	var b := ring[edge + 1]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	# Pass the real sill heights to public_dark so the vacant upper floors stay dark.
+	kit_flat(0.0)
+	kit_night("public_dark")
+	var bays := kit_rhythm(0.45, width - 0.45, rhythm)
+	var surround := LILPOP_WALL.lightened(0.38)
+	for i in bays.size():
+		var u := bays[i]
+		kit_tenement_window(u, _g + 5.65, 2.25, 0.66, LILPOP_FRAME, surround,
+				Head.HOOD, LILPOP_GLASS, Bars.TEE)
+		kit_casements([u], [_g + 9.30, _g + 12.95, _g + 16.55], 2.10, 0.62,
+				LILPOP_FRAME, LILPOP_GLASS, Bars.CROSS)
+		kit_tenement_window(u, _g + 20.10, 1.78, 0.60, LILPOP_FRAME, surround,
+				Head.NONE, LILPOP_GLASS, Bars.MULLION)
+		if i == gate:
+			kit_gateway(u, _g + 0.12, 3.08, 0.94, surround)
+		elif i != 0 and i != bays.size() - 1:
+			kit_lesenes(u - 1.03, u + 1.03, _g + 0.4, _g + 3.28, 2, LILPOP_ACCENT, 0.15)
+			kit_panes([u], [_g + 0.45], 1.94, 2.78, LILPOP_GLASS.darkened(0.16), 0.055, false)
+			kit_ledge(u - 1.13, u + 1.13, _g + 3.28, 0.17, surround, 0.12)
+			kit_face(0.06)
+			kit_lesenes(u - 0.1, u + 0.1, _g + 0.45, _g + 3.25, 1, LILPOP_ACCENT, 0.065)
+			kit_face(0.0)
+	kit_ledge(0.08, width - 0.08, _g + 0.02, 0.30, LILPOP_ACCENT, 0.09)
+	kit_ledge(0.08, width - 0.08, _g + 4.79, 0.33, surround, 0.15)
+	kit_shade(0.08, width - 0.08, _g + 22.99, 0.29, LILPOP_WALL)
+	kit_ledge(0.08, width - 0.08, _g + 22.99, 0.36, LILPOP_WALL.lightened(0.26), 0.23)
+
+
+func _build_rezydencja_warecka(site: Dictionary) -> void:
+	var raw: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(raw)
+	_mode = M_STONE
+	kit_front(Vector2(-585.1, -33.0), Vector2(-556.9, -42.6))
+	var podium := kit_ccw(raw)
+	var terrace := _g + 6.4
+	var cornice := _g + 25.6
+	var roof := _g + 28.8
+	_prism(podium, _g - 0.85, terrace, WARECKA_WALL.darkened(0.10), Color("#5d6061"))
+	_collide(podium)
+
+	var block := _lpoly([[0.40, -5.10], [5.55, -5.10], [5.55, -4.40], [23.0, -4.40],
+			[23.0, -6.0], [29.15, -6.0], [29.15, -20.8], [22.4, -20.8],
+			[22.4, -22.4], [0.40, -22.4]])
+	_prism(kit_ccw(block), terrace, cornice, WARECKA_WALL, WARECKA_TERRACE)
+	var attic := _lpoly([[1.65, -6.85], [22.25, -6.85], [22.25, -8.30], [27.7, -8.30],
+			[27.7, -20.40], [21.45, -20.40], [21.45, -21.85], [1.65, -21.85]])
+	_prism(kit_ccw(attic), cornice, roof, WARECKA_WALL, WARECKA_ROOF)
+	_lbox(5.2, -19.0, 1.65, 1.20, roof, roof + 0.65, Color("#aaa8a1"))
+	_lbox(24.4, -17.9, 2.35, 1.35, roof, roof + 1.20, Color("#999992"))
+	_warecka_terrace_front()
+	_warecka_return(block, attic, raw)
+	var north_width := kit_front_out(block[8], block[9], _out(block, block[8], block[9]))
+	kit_night("flats_warm")
+	kit_flat(6.0)
+	kit_panes(_spread(0.45, north_width - 0.45, 5),
+			[_g + 7.38, _g + 10.58, _g + 13.78, _g + 16.98, _g + 20.18, _g + 23.38],
+			1.23, 1.69, WARECKA_GLASS)
+
+
+func _warecka_terrace_front() -> void:
+	# One street rhythm crosses the three faces of the stepped south elevation.
+	kit_night("flats_warm")
+	kit_flat(6.0)
+	var rhythm := [1, 1.25, 1, 1.25, 1, 1.25, -0.55]
+	var bays := kit_rhythm(1.35, 28.2, rhythm)
+	for i in bays.size():
+		var u := bays[i]
+		kit_face(-5.10 if u < 5.55 else (-6.0 if u > 23.0 else -4.40))
+		for row in 6:
+			var sill := _g + 7.40 + 3.20 * row
+			if i in [1, 3] and row in [1, 2, 3, 4]:
+				kit_loggia(u, sill - 0.43, 2.25, 0.94, Rail.SCREEN,
+						WARECKA_FRAME, WARECKA_WALL, WARECKA_GLASS)
+			else:
+				kit_casement(u, sill, 1.82, 0.76, WARECKA_FRAME, WARECKA_GLASS, Bars.MULLION)
+				if i in [0, 5] and row in [0, 1, 2, 3, 4]:
+					kit_balcony_run(u - 0.98, u + 0.98, sill - 0.38, Rail.SCREEN, WARECKA_FRAME,
+							WARECKA_WALL, 0.48, WARECKA_WALL)
+		kit_face(-6.85 if u < 22.25 else -8.30)
+		kit_casement(u, _g + 26.00, 1.77, 0.69, WARECKA_FRAME, WARECKA_GLASS, Bars.MULLION)
+	kit_face(0.0)
+	kit_shade(0.1, 29.6, _g + 6.36, 0.28, WARECKA_WALL)
+	for i in bays.size():
+		var u := bays[i]
+		kit_casement(u, _g + 3.89, 1.49, 0.63, WARECKA_FRAME, WARECKA_GLASS, Bars.MULLION)
+		if i in [0, 1, 4, 5]:
+			kit_casement(u, _g + 0.95, 1.48, 0.58, WARECKA_FRAME, WARECKA_GLASS, Bars.MULLION)
+	kit_ledge(0.14, 29.62, _g + 3.39, 0.14, WARECKA_TERRACE, 0.10)
+
+
+func _warecka_return(block: PackedVector2Array, attic: PackedVector2Array, podium: PackedVector2Array) -> void:
+	var rhythm := [1.1, 1, -0.7, 1.25, 1]
+	var width := kit_front_out(block[5], block[6], _out(block, block[5], block[6]))
+	kit_night("flats_warm")
+	kit_flat(6.0)
+	var bays := kit_rhythm(0.62, width - 0.62, rhythm)
+	for i in bays.size():
+		var u := bays[i]
+		for row in 6:
+			var sill := _g + 7.40 + 3.20 * row
+			kit_casement(u, sill, 1.82, 0.59, WARECKA_FRAME, WARECKA_GLASS, Bars.MULLION)
+			if i == 3:
+				kit_balcony_run(u - 0.93, u + 0.93, sill - 0.36, Rail.SCREEN, WARECKA_FRAME,
+						WARECKA_WALL, 0.53, WARECKA_WALL)
+	var stair := lerpf(0.62, width - 0.62, 2.45 / 5.05)
+	kit_stair_strip(stair, _g + 7.12, _g + 24.86, 0.36, WARECKA_FRAME, Color("#a1a9a4"), 3.2)
+	kit_shade(0.12, width - 0.12, _g + 25.51, 0.22, WARECKA_WALL)
+	width = kit_front_out(attic[3], attic[4], _out(attic, attic[3], attic[4]))
+	kit_night("flats_warm")
+	kit_flat(6.0)
+	kit_casements(kit_rhythm(0.50, width - 0.50, rhythm), [_g + 26.00], 1.77, 0.60,
+			WARECKA_FRAME, WARECKA_GLASS, Bars.MULLION)
+
+	width = kit_front_out(podium[3], podium[4], _out(podium, podium[3], podium[4]))
+	kit_night("flats_warm")
+	kit_flat(6.0)
+	bays = kit_rhythm(0.8, width - 0.8, rhythm)
+	for i in bays.size():
+		var u := bays[i]
+		kit_casement(u, _g + 3.87, 1.56, 0.63, WARECKA_FRAME, WARECKA_GLASS, Bars.MULLION)
+		if i == 0:
+			kit_gateway(u, _g + 0.10, 2.45, 1.11, WARECKA_FRAME, false)
+		elif i == 2:
+			kit_lesenes(u - 0.96, u + 0.96, _g + 0.10, _g + 2.95, 2, WARECKA_FRAME, 0.21)
+			kit_lobby(u - 0.83, u + 0.83, 2.91, Color("#bda68a"))
+		else:
+			kit_shopfront(u, _g + 0.14, _g + 2.79, 0.96, WARECKA_FRAME, WARECKA_GLASS, WARECKA_TERRACE)
+	kit_shade(0.1, width - 0.1, _g + 6.36, 0.28, WARECKA_WALL)

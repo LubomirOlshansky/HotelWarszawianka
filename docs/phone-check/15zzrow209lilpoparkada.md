@@ -1,0 +1,2 @@
+part: 4
+| 15zzrow209lilpoparkada | With the BENCH card open, drive Chmielna and Zgoda past Lilpopów, Baczyńskiego past Warecka, then al. 3 Maja beside Arkada. Repeat by day, at dusk, at 21:00 and at 03:00. Tap all three buildings. | Check Lilpopów’s corner balcony stack and dark closed windows, Warecka’s paired bays and warm entrance, and Arkada’s lit fascia below the concrete ribs. Watch the flat and shop windows change by the hour and compare frame time with neighbouring streets. | Lilpopów, Warecka and Arkada, row 209 |

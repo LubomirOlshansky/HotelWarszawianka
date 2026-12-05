@@ -332,6 +332,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
 	"306124863",  # Astoria's whole office replaces this partial street block.
+	"242689576", "32125677",  # Wise Point and LIFE Building: rebuilt from podium to roof.
 	"1503421", "221747819", "28892242",  # ministry, city offices and competition office (row 204)
 	"118254319",  # Dom Katolicki Roma: rebuilt whole in srodmiescie.gd.
 	"961448731",  # Kancelaria WUM: rebuilt whole in srodmiescie.gd.
@@ -348,6 +349,7 @@ const LM_BLOCKS := [
 	"6831881", "947208936",  # Chłodna 20 and Żelazna 79: replaced by their whole models
 	"217950024",  # Słupecka 6: both wings and the link are built whole in ujazdow.gd
 	"14557466", "154718759",  # Rezydencja Foksal and Restaura Górskiego
+	"29021441",  # The wedge-shaped tenement at Zgoda 1 is built whole.
 	"28895071", "30258364",  # Mokotowska Square and Stratos: replaced by their whole models
 	"118255654",  # Nobu Hotel Warsaw: both hotel wings are built in srodmiescie.gd
 	"118252397", "13384786",  # Komuna Warszawa and Wilcza 64: replaced by their whole models
