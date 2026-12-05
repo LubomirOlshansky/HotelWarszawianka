@@ -1151,6 +1151,16 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 				// z < 1 (the default, or a global that was never set): no ramp running, all lit.
 				float up = mix(99.0, tree_light.x * tree_light.z - (wp.y - tree_light.y), step(1.0, tree_light.z));
 				glow = col * 2.6 * smoothstep(0.0, 1.5, up);
+				// param 0.9: the foliage, a dark body studded with dense blue point lights (a world-space
+				// cell hash picks the lit points: 70 % blue, 15 % ice, 10 % white, 5 % warm).
+				if (param > 0.88) {
+					vec2 sc = floor(vec2(atan(wp.z, wp.x) * 9.0, wp.y * 2.2));
+					float hs = hash12(sc + 11.3);
+					float on_pt = step(0.62, hs);
+					float pick = hash12(sc + 4.7);
+					vec3 pc = pick < 0.70 ? vec3(0.23, 0.47, 1.0) : (pick < 0.85 ? vec3(0.5, 0.85, 1.0) : (pick < 0.95 ? vec3(1.0) : vec3(1.0, 0.81, 0.42)));
+					glow = (col * 0.6 + pc * on_pt * 2.4) * smoothstep(0.0, 1.5, up);
+				}
 			}
 		}
 		return col;
