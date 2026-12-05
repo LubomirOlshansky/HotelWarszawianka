@@ -29,6 +29,15 @@ const Fakes := preload("res://tools/fakes.gd")
 const BUDGET := {
 		"ibis_stare_miasto": 2650,  # Row 211
 		"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
+	"pomnik_reagana": 240,
+	"pomnik_dmowskiego": 280,
+	"pomnik_roweckiego": 190,
+	"pomnik_paderewskiego": 290,
+	"pomnik_korfantego": 420,
+	"pomnik_daszynskiego": 280,
+	"pomnik_kosciuszki": 740,
+	"pomnik_solidarnosci": 320,
+	"memorial_wolnego_slowa": 170,
 		"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 		"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 		"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
@@ -295,6 +304,38 @@ func _check_zones(marks, data: Dictionary) -> void:
 		problems.append("warsaw_towers: the east parcel belongs to another site")
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_239291184"):
 		problems.append("warsaw_towers: the replaced street block is still a site")
+	# Row 213: the OSM artwork points and the sole mapped monument shell belong to their sites.
+	# The small artwork zones have no LoD2 runs. Keep the nearby buildings on their existing paths.
+	for sample: Array in [
+		["pomnik_reagana", Vector2(11.16, 1034.21), Vector2(-26.95, 1049.38)],
+		["pomnik_dmowskiego", Vector2(70.49, 1712.29), Vector2(145.31, 1667.62)],
+		["pomnik_roweckiego", Vector2(-17.96, 1242.66), Vector2(-22.79, 1282.40)],
+		["pomnik_paderewskiego", Vector2(86.36, 1319.77), Vector2(12.11, 1366.35)],
+		["pomnik_korfantego", Vector2(136.03, 1711.67), Vector2(163.07, 1733.60)],
+		["pomnik_daszynskiego", Vector2(-15.32, 1703.67), Vector2(-39.87, 1615.98)],
+		["pomnik_kosciuszki", Vector2(-1461.94, -619.42), Vector2(-1526.35, -635.40)],
+		["pomnik_solidarnosci", Vector2(-274.63, -333.08), Vector2(-317.42, -304.65)],
+		["memorial_wolnego_slowa", Vector2(-270.42, 400.18), Vector2(-252.25, 416.33)],
+	]:
+		var at: Vector2 = sample[1]
+		var neighbour: Vector2 = sample[2]
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != sample[0]:
+			problems.append("%s: OSM artwork point %s is outside its site" % [sample[0], at])
+		if marks.replaces(neighbour) or not _host_at(marks, neighbour, {}).is_empty():
+			problems.append("%s: adjacent outline at %s would be replaced" % [sample[0], neighbour])
+	var iron_gate_shell := false
+	for b: Dictionary in data["buildings"]:
+		if b.get("u", "") != "historic" or b["p"].size() != 50:
+			continue
+		var at := _centre(b["p"])
+		if at.distance_to(Vector2(-1467.85, -619.49)) < 0.5:
+			iron_gate_shell = marks.replaces(at) and _host_at(marks, at, {}).get("key") == "pomnik_kosciuszki"
+			break
+	if not iron_gate_shell:
+		problems.append("pomnik_kosciuszki: the mapped granite shell would stay")
+	for at: Vector2 in [Vector2(-226.64, 389.40), Vector2(-192.32, 370.98), Vector2(-207.10, 363.30)]:
+		if _host_at(marks, at, {}).get("key") == "memorial_wolnego_slowa":
+			problems.append("memorial_wolnego_slowa: ribbon zone would claim a neighbouring shell at %s" % at)
 	# LoD2 tests use the bounds centres (map_builder), including the joint in the tree court.
 	for at: Vector2 in [Vector2(-712.18, -1595.10), Vector2(-701.02, -1584.54),
 			Vector2(-679.03, -1627.47), Vector2(-669.09, -1595.60), Vector2(-657.25, -1608.06),
@@ -2007,6 +2048,9 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	match key:
 		"biurowiec_sklepienie", "prokuratura_praga", "kamienica_rozyckiego", "helvetia", "zus_senatorska":
 		"warsaw_towers", "dworzec_gdanski":
+		"pomnik_reagana", "pomnik_dmowskiego", "pomnik_roweckiego", "pomnik_paderewskiego", \
+		"pomnik_korfantego", "pomnik_daszynskiego", "pomnik_kosciuszki", "pomnik_solidarnosci", \
+		"memorial_wolnego_slowa":
 			marks.build(rec, Rect2(), key)
 		"swedecenter", "collegium_anatomicum", "park_avenue", "astoria", "centrum_jasna", "hotel_mazowiecki":
 		"swedecenter", "collegium_anatomicum", "park_avenue", "astoria", "centrum_jasna", "hotel_mazowiecki", \
@@ -2330,6 +2374,11 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		_check_kemal_shop(rec)
 	if key == "kamienica_osnosa":
 		_check_osnosa_lane(map._wall_faces, walls0)
+	if key == "memorial_wolnego_slowa":
+		var x := floori((-230.0 - map._roof_x0) / map.ROOF_CELL)
+		var z := floori((377.0 - map._roof_z0) / map.ROOF_CELL)
+		if marks._pick.decode_u16((z * map._roof_nx + x) * 2) == k + 1:
+			problems.append("memorial_wolnego_slowa: the ribbon gives the adjacent roof a memorial card")
 	var cells := 0
 	for c in map._roof_nx * map._roof_nz:
 		if marks._pick.decode_u16(c * 2) == k + 1:

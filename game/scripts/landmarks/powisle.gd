@@ -4183,3 +4183,125 @@ func _bursa_terrace_guard(from: float, to: float, y: float, posts: int) -> void:
 	kit_shade(from, to, y + 0.97, 0.085, BURSA_IRON)
 	kit_shade(from, to, y + 0.20, 0.075, BURSA_IRON)
 	kit_face(0.0)
+
+
+# --- Memorials on the western edge of the escarpment (row 213) ----------------------------------
+
+const SOLIDARITY_MEMORIAL_AT := Vector2(-274.63, -333.08)
+const SOLIDARITY_MEMORIAL_AXIS := Vector2(0.805, 0.593)
+const SPEECH_MEMORIAL_AT := Vector2(-270.2, 399.5)
+const SPEECH_MEMORIAL_AXIS := Vector2(0.846, -0.533)
+const SPEECH_MEMORIAL_LENGTH := 83.0
+const SPEECH_MEMORIAL_DRIFT := -4.4
+
+
+func _find_kopernika_mysia_memorials() -> void:
+	kit_front(SOLIDARITY_MEMORIAL_AT, SOLIDARITY_MEMORIAL_AT + SOLIDARITY_MEMORIAL_AXIS)
+	_add_site("pomnik_solidarnosci", [_rect(0.65, 0.0, 5.25, 2.9)])
+	kit_front(SPEECH_MEMORIAL_AT, SPEECH_MEMORIAL_AT + SPEECH_MEMORIAL_AXIS)
+	var band := _lpoly([[0.0, -1.02], [SPEECH_MEMORIAL_LENGTH, SPEECH_MEMORIAL_DRIFT - 1.02],
+		[SPEECH_MEMORIAL_LENGTH, SPEECH_MEMORIAL_DRIFT + 1.02], [0.0, 1.02]])
+	_add_site("memorial_wolnego_slowa", [_rect(0.0, 0.0, 4.8, 3.2), band])
+
+
+## Profile: public_dark. A weathered steel silhouette crosses one end of the concrete.
+func _build_pomnik_solidarnosci() -> void:
+	kit_front(SOLIDARITY_MEMORIAL_AT, SOLIDARITY_MEMORIAL_AT + SOLIDARITY_MEMORIAL_AXIS)
+	_g = map.terrain_height(_o.x, _o.y)
+	_mode = M_STONE
+	kit_night("public_dark")
+	var concrete := Color("#ada9a1")
+	var steel := Color("#895238")
+	_lbox(-0.35, 0.0, 4.0, 0.60, _g - 0.25, _g + 1.45, concrete)
+	_lbox(-0.78, -0.64, 1.72, 0.12, _g - 0.10, _g + 1.23, Color("#77756f"))
+	_collide_span(_rect(-0.35, 0.0, 4.0, 0.60), _g - 0.25, _g + 1.45)
+	var crossing := _w(2.45, 0.0)
+	var inscription_face := _w(-1.28, 0.63)
+	kit_front(inscription_face - _a * 2.0, inscription_face + _a * 2.0)
+	for group: float in [0.95, 2.88]:
+		for line in 4:
+			var half := 0.68 - (0.27 if line == 3 else 0.0)
+			var y := _g + 0.87 - line * 0.11
+			_kquad(group - half, group + half, y, y + 0.026, 0.0, Color("#676560"))
+	kit_front(crossing, crossing + SOLIDARITY_MEMORIAL_AXIS.rotated(-0.71))
+	# Approximate the ascending steel's envelope with open gaps and a raised flag corner.
+	_lbox(0.0, 0.0, 2.26, 0.18, _g + 1.07, _g + 1.40, steel.darkened(0.09))
+	for rise: Vector3 in [Vector3(-1.94, 0.26, 0.62), Vector3(-1.37, 0.24, 0.52),
+			Vector3(-0.84, 0.24, 0.81), Vector3(-0.30, 0.23, 0.68), Vector3(0.20, 0.20, 0.89),
+			Vector3(0.66, 0.21, 0.79), Vector3(1.18, 0.25, 1.12), Vector3(1.82, 0.31, 1.36)]:
+		_frustum(_rect(rise.x, 0.0, rise.y, 0.11), _g + 1.36,
+				_rect(rise.x + 0.10, 0.0, rise.y * 0.85, 0.10),
+				_g + 1.36 + rise.z, steel, steel.lightened(0.08))
+	_lbox(2.16, 0.0, 0.06, 0.056, _g + 2.52, _g + 2.80, steel)
+	_lbox(1.99, 0.0, 0.17, 0.025, _g + 2.70, _g + 2.79, steel.lightened(0.07))
+
+
+## Profile: public_dark. The flat band follows the pavement and ends as a single raised sheet.
+func _build_memorial_wolnego_slowa() -> void:
+	kit_front(SPEECH_MEMORIAL_AT, SPEECH_MEMORIAL_AT + SPEECH_MEMORIAL_AXIS)
+	_g = map.terrain_height(_o.x, _o.y)
+	_mode = M_STONE
+	kit_night("public_dark")
+	var paving := Color("#45484a")
+	var steel := Color("#353a40")
+	# The flush band shares roof-grid cells with Liberty Corner. Pick the raised end.
+	var card := _id
+	_id = 0
+	for i in 16:
+		var t0 := float(i) / 16.0
+		var t1 := float(i + 1) / 16.0
+		var u0 := SPEECH_MEMORIAL_LENGTH * t0
+		var u1 := SPEECH_MEMORIAL_LENGTH * t1
+		var v0 := SPEECH_MEMORIAL_DRIFT * t0
+		var v1 := SPEECH_MEMORIAL_DRIFT * t1
+		var p0 := _w(u0, v0)
+		var p1 := _w(u1, v1)
+		var y0: float = map.terrain_height(p0.x, p0.y) + 0.06
+		var y1: float = map.terrain_height(p1.x, p1.y) + 0.06
+		_speech_strip_face(u0, u1, y0, y1, 0.95, 0.95, paving, v0, v1)
+		# A shallow longitudinal stroke in the black concrete, following the same grade.
+		_speech_strip_face(u0, u1, y0 + 0.027, y1 + 0.027, 0.077, 0.077,
+				Color("#55585a"), v0 - 0.26, v1 - 0.26)
+	_id = card
+	# The widest part is the free edge. The underside follows the same curve a plate thickness below.
+	var curl: Array[Vector3] = [Vector3(0.0, 0.06, 0.95), Vector3(-1.15, 0.24, 0.96),
+		Vector3(-2.14, 0.73, 1.00), Vector3(-3.00, 1.60, 1.06),
+		Vector3(-3.67, 2.68, 1.14), Vector3(-4.12, 3.90, 1.24)]
+	for i in range(1, curl.size()):
+		var a := curl[i - 1]
+		var b := curl[i]
+		var a_top := _speech_strip_face(a.x, b.x, _g + a.y, _g + b.y, a.z, b.z, steel)
+		var below := Vector3(0.0, 0.11, 0.0)
+		var underside := (a_top[1] - a_top[0]).cross(a_top[3] - a_top[0]).normalized()
+		if underside.y > 0.0:
+			underside = -underside
+		_quad(a_top[0] - below, a_top[1] - below, a_top[2] - below, a_top[3] - below,
+				underside, steel.darkened(0.14))
+		for edge: int in [0, 2]:
+			var p := a_top[edge]
+			var q := a_top[3 - edge]
+			_quad(p, q, q - below, p - below, (-below).cross(q - p).normalized(), steel.lightened(0.10))
+		if i == curl.size() - 1:
+			_quad(a_top[2], a_top[3], a_top[3] - below, a_top[2] - below,
+					Vector3(-_a.x, 0.0, -_a.y), steel.lightened(0.12))
+	var granite := Color("#a6a298")
+	for seat: Vector3 in [Vector3(-2.2, -2.55, 0.62), Vector3(0.35, 2.60, 0.74),
+			Vector3(2.7, -2.46, 0.45)]:
+		_lbox(seat.x, seat.y, seat.z, 0.40, _g - 0.12, _g + 0.45, granite)
+		_cap(_rect(seat.x, seat.y, seat.z * 0.68, 0.24), _g + 0.485, granite.lightened(0.13))
+	_collide_span(_rect(-2.57, 0.0, 1.12, 1.02), _g - 0.10, _g + 2.64)
+
+
+## A section of the sloping steel or flush strip. Return its corners for the sheet's underside.
+func _speech_strip_face(u0: float, u1: float, y0: float, y1: float, w0: float, w1: float,
+		colour: Color, v0 := 0.0, v1 := 0.0) -> Array[Vector3]:
+	var corners: Array[Vector3] = []
+	for corner: Vector3 in [Vector3(u0, y0, v0 - w0), Vector3(u0, y0, v0 + w0),
+			Vector3(u1, y1, v1 + w1), Vector3(u1, y1, v1 - w1)]:
+		var p := _w(corner.x, corner.z)
+		corners.append(Vector3(p.x, corner.y, p.y))
+	var normal := (corners[1] - corners[0]).cross(corners[3] - corners[0]).normalized()
+	if normal.y < 0.0:
+		normal = -normal
+	_quad(corners[0], corners[1], corners[2], corners[3], normal, colour)
+	return corners

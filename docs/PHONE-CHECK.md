@@ -152,6 +152,7 @@ row is named.
 
 | # | Do | Look for | From |
 | --- | --- | --- | --- |
+| 213-statues | Visit the nine row 213 monuments from Ujazdowskie to Plac Żelaznej Bramy, Kopernika and Mysia by day, at dusk, in Evening and after 01:00 | Check stone and bronze silhouettes, the Dmowski and Korfanty fixtures and the Kościuszko wash by hour. The sculptures have no windows. Check that nearby city windows keep their normal hours, and compare BENCH with a bilingual landmark card open. | Row 213 monuments |
 | 11 | Park Świętokrzyski at night, drive along the light garden | the projection strip answers the car; the arches read at the phone's zoom; the night fill | #786, #788 |
 | 12 | Warsaw Spire at night | the LED band's bloom; the frame with the Spire on screen | #784 |
 | 12a | Warsaw Spire at night, then Tamka and Pasaż Wiecha (behind the Eastern Wall's stores) by day | the Spire's LED band and its night lines of light are on the glass (they were missing on the phone's city); Tamka has its red-and-white bollards on both kerbs and blue name plates at the Powiśle corners; white Y lamp masts stand all along the pasaż; the frame on Tamka (about 110k more triangles than before on the phone) | phone map data |

@@ -34,6 +34,15 @@ const Neon := preload("res://scripts/neon_signs.gd")
 const BUDGET := {
 	"ibis_stare_miasto": 2650,  # Row 211, pre-build facade budget.
 	"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
+	"pomnik_reagana": 240,
+	"pomnik_dmowskiego": 280,
+	"pomnik_roweckiego": 190,
+	"pomnik_paderewskiego": 290,
+	"pomnik_korfantego": 420,
+	"pomnik_daszynskiego": 280,
+	"pomnik_kosciuszki": 740,
+	"pomnik_solidarnosci": 320,
+	"memorial_wolnego_slowa": 170,
 	"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 	"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 	"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
