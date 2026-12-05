@@ -5605,7 +5605,8 @@ R 7.8 → 8.2. The game reads `sc` only for fences and hedges, whose class did n
 barrier lines within 40 m of the axis of the five recorded streets (Marszałkowska, Świętokrzyska east
 and west, Emilii Plater, Aleje Jerozolimskie): 105 lines judged on Mapillary photos, 4 typed. The 4: the
 Palace forecourt's bollard row (`bars_black` to `post_row`) and three default plastered 1.6 m "walls"
-along the Świętokrzyska promenade that are a stone edge about 0.35 m high (`low_wall`, H to R, 138 m).
+along the Świętokrzyska promenade that are a stone edge about 0.35 m high (`low_wall`, H to R, 138 m;
+in the Palace grounds' zone, so still drawn as the knee-high `pkin_wall`: data only).
 All default 28.0 → 27.8 km (10.0 % of 278.3 km; fences 7.2 %, unchanged; the ratchets stay 11.3 and
 9.1). Barrier gates 759 → 757 lines with a gate and 554 → 552 ends (`GATES_EXPECTED`): the path opening
 between the promenade's low edge and the plastered wall east of it is no longer an opening in a hard line.
