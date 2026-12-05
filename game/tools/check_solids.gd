@@ -174,7 +174,15 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-05 (rows 203, 204, 205: -11): then-main 46388 - 11 = 46377.
 ## UOKiK replaces the old LoD2 and OSM wall runs in (-2, 0) with its own perimeter.
 ## The other ten models lie outside the sampled sectors. A fresh scoped bake matched by class on both paths.
-const TOTAL := 46377
+## 2026-12-05 (rows 206, 207: -544): then-main 46377 - 544 = 45833.
+## In (-2, 0), Astoria's inset perimeter replaces the old OSM shells, pocket walls
+## and partial street block. The other five sites are outside the sampled sectors.
+## A fresh scoped bake matched runtime by class in all six sectors.
+## 2026-12-05 (rows 208, 209: -373): then-main 45833 - 373 = 45460.
+## Lilpopów replaces the old street-block and pocket walls in (-2, 0). Arkada's bay
+## perimeters replace LoD2 collision in (0, 0) and (1, -1). The other sites are outside
+## the sample. Measured against a fresh scoped bake.
+const TOTAL := 45460
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (until the
 ## switch-on of 2026-12-05 the palette's key was classic and verify ran TOTAL; since then it runs this,
 ## the panels look's faces, which are typed's face for face: check_barrier_look 7): -147 faces, the typed fences' rails collide with one face

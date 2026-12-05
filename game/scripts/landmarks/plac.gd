@@ -4177,3 +4177,117 @@ func _um_elevations(front: PackedVector2Array, east_wing: PackedVector2Array,
 		kit_panes(bays_inside, [_g + 2.3], 1.18, 1.65, UM_GLASS.darkened(0.12), 0.05, false)
 		kit_panes(bays_inside, [_g + 5.8, _g + 9.3, _g + 12.8, _g + 16.3, _g + 19.8, _g + 23.2],
 				1.18, 1.65, UM_GLASS.darkened(0.12))
+
+
+## docs/landmarks/specs/hotel_mazowiecki.md. Street range and two lower roof levels in the court.
+const MAZOWIECKI_WALL := Color("#aaa397")
+const MAZOWIECKI_ACCENT := Color("#66615c")
+const MAZOWIECKI_FRAME := Color("#ded8c9")
+const MAZOWIECKI_GLASS := Color("#535e66")
+
+
+func _build_hotel_mazowiecki(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(Vector2(-739.3, -396.6), Vector2(-734.5, -365.1))
+	var wall := MAZOWIECKI_WALL
+	var foot := MAZOWIECKI_ACCENT
+	var street_roof := Color("#777b83")
+	var yard_roof := Color("#55585d")
+	var street_edges := _lpoly([[0.0, 0.0], [31.86, 0.0], [31.62, -12.99],
+		[22.21, -13.0], [21.28, -14.86], [10.86, -14.83], [10.06, -12.93], [1.07, -12.99]])
+	var street := kit_ccw(street_edges)
+	_prism(street, _g - 0.8, _g + 4.3, foot, Color.TRANSPARENT)
+	_prism(street, _g + 4.3, _g + 17.3, wall, street_roof)
+	var attic := _rect(16.0, -6.81, 15.55, 6.05)
+	_prism(attic, _g + 17.3, _g + 19.8, wall.lightened(0.06), Color.TRANSPARENT)
+	_gable(31.55, 0.45, -6.81, 6.05, _g + 19.8, 2.3, street_roof, street_roof)
+	_hip(16.12, -13.55, 5.15, 1.25, _g + 17.3, 2.5, street_roof)
+	for u: float in [4.7, 13.35, 24.55, 28.25]:
+		_lbox(u, -6.85, 0.48, 0.59, _g + 21.75, _g + 22.8, wall.darkened(0.12), M_STONE)
+
+	var yard_edges := _lpoly([[2.75, -17.3], [31.4, -17.6], [30.88, -32.0], [2.98, -31.51]])
+	var yard := kit_ccw(yard_edges)
+	_prism(yard, _g - 0.8, _g + 6.7, wall.darkened(0.21), yard_roof)
+	_parapet(yard, _g + 6.7, 0.28, wall.darkened(0.09))
+	_lbox(6.15, -15.05, 4.65, 2.45, _g - 0.8, _g + 5.1, wall.darkened(0.18), M_STONE, yard_roof)
+	_lbox(26.95, -15.32, 4.48, 2.45, _g - 0.8, _g + 5.1, wall.darkened(0.18), M_STONE, yard_roof)
+	_collide(kit_ccw(_simplify(outline, 0.35)))
+	var attic_front := _lpoly([[0.45, -0.76], [31.55, -0.76]])
+	var blade := _lpoly([[13.67, 0.0], [13.67, 0.72], [13.82, 0.72], [13.82, 0.0]])
+	_prism(kit_ccw(blade), _g + 2.71, _g + 3.62, MAZOWIECKI_ACCENT, MAZOWIECKI_ACCENT)
+	_mazowiecki_facades(street_edges, attic_front, yard_edges, blade)
+
+
+func _mazowiecki_facades(street: PackedVector2Array, attic_front: PackedVector2Array,
+		yard: PackedVector2Array, blade: PackedVector2Array) -> void:
+	var width := kit_front_out(street[0], street[1], _out(street, street[0], street[1]))
+	kit_night("hotel_grid", 19.8)
+	kit_flat(2.88)
+	var upper := [-0.4, 1, 1, 1.03, 1, 1.03, 1.03, 1, 1.03, 1, 1, -0.4]
+	var bays := kit_rhythm(0.34, width - 0.34, upper)
+	var rows := [_g + 5.22, _g + 8.22, _g + 11.22, _g + 14.22]
+	kit_casements(bays, rows, 1.77, 0.83, MAZOWIECKI_FRAME, MAZOWIECKI_GLASS, Bars.CROSS, true)
+	kit_ledge(0.07, width - 0.07, _g + 4.16, 0.19, MAZOWIECKI_FRAME, 0.13)
+	kit_ledge(0.07, width - 0.07, _g + 17.05, 0.23, MAZOWIECKI_FRAME, 0.17)
+	kit_shade(0.08, width - 0.08, _g + 16.92, 0.16, MAZOWIECKI_WALL)
+	var arches := kit_rhythm(0.38, width - 0.38, [-0.4, 1, 1, 1.15, 1.15, 1, 1, 1, -0.4])
+	var pier_start := 0.08
+	for i in arches.size():
+		var u := arches[i]
+		var hw := 1.45 if i in [2, 3] else 1.18
+		var stone := MAZOWIECKI_ACCENT.lightened(0.16)
+		for y: float in [0.55, 0.92, 1.34, 1.76, 2.16, 2.54, 2.96, 3.35, 3.76]:
+			kit_shade(pier_start, u - hw - 0.31, _g + y, 0.045, MAZOWIECKI_ACCENT)
+		pier_start = u + hw + 0.31
+		kit_gateway(u, _g + 0.17, 2.03, hw, stone)
+		if i == 3:
+			kit_lobby(u - hw + 0.12, u + hw - 0.12, 2.13, Color("#b5a080"))
+			kit_face(0.116)
+			kit_lesenes(u - hw + 0.12, u + hw - 0.12, _g + 0.18, _g + 2.10, 3, MAZOWIECKI_ACCENT, 0.10)
+			kit_letters("HOTEL", u, _g + 3.77, 0.34, Color("#eedabc"), M_LAMP)
+			kit_face(0.0)
+		else:
+			kit_panes([u - hw * 0.45, u + hw * 0.45], [_g + 0.64],
+					hw * 0.83, 1.42, MAZOWIECKI_GLASS, 0.082, false)
+	for y: float in [0.55, 0.92, 1.34, 1.76, 2.16, 2.54, 2.96, 3.35, 3.76]:
+		kit_shade(pier_start, width - 0.08, _g + y, 0.045, MAZOWIECKI_ACCENT)
+
+	width = kit_front_out(attic_front[0], attic_front[1], _out(street, street[0], street[1]))
+	kit_night("hotel_grid", 19.8)
+	kit_flat(2.88)
+	bays = kit_rhythm(0.18, width - 0.18, upper)
+	kit_casements(bays, [_g + 18.1], 0.96, 0.6, MAZOWIECKI_FRAME, MAZOWIECKI_GLASS, Bars.NONE, false)
+
+	for face: Array in [[6, 7, [-0.6, 1, 1]], [4, 5, [1.2, 1.2]], [2, 3, [1, 1, -0.7]]]:
+		var a := street[face[0]]
+		var b := street[face[1]]
+		width = kit_front_out(a, b, _out(street, a, b))
+		kit_night("hotel_grid", 19.8)
+		kit_flat(3.8)
+		var back := kit_rhythm(0.28, width - 0.28, face[2])
+		kit_panes(back, rows, 1.35, 1.62, MAZOWIECKI_GLASS)
+		kit_lesenes(0.25, width - 0.25, _g + 4.29, _g + 17.16, 3, MAZOWIECKI_WALL.darkened(0.13), 0.14)
+		if face[0] == 4:
+			kit_panes([width * 0.5], [_g + 4.59, _g + 7.59, _g + 10.59, _g + 13.59],
+					0.67, 1.79, MAZOWIECKI_GLASS.darkened(0.18), 0.07, false)
+
+	for i in [1, 2, 3]:
+		var a := yard[i]
+		var b := yard[(i + 1) % yard.size()]
+		width = kit_front_out(a, b, _out(yard, a, b))
+		kit_night("hotel_grid", 6.7)
+		var rhythm := [1, 1, 1, -1.2, 1, 1, 1] if i == 2 else [-1.2, 1, 1, 1, -0.6]
+		var service := kit_rhythm(0.5, width - 0.5, rhythm)
+		kit_panes(service, [_g + 1.2, _g + 4.12], 1.64, 1.45, MAZOWIECKI_GLASS.darkened(0.13))
+
+	for i in [0, 2]:
+		var a := blade[i]
+		var b := blade[i + 1]
+		width = kit_front_out(a, b, _out(blade, a, b))
+		kit_crown_band(_g + 2.78, _g + 3.55, Color("#a56b39"), 0.03, width - 0.03, true)
+		kit_face(0.11)
+		for j in 5:
+			kit_letters("HOTEL".substr(j, 1), width * 0.5, _g + 3.43 - 0.137 * j,
+					0.105, Color("#f3deba"), M_LAMP)

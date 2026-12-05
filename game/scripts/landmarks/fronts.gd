@@ -15,6 +15,19 @@ const SKINS := [
 	# walls on the river side of the courtyard in the Vistula front's cream (`pale`), not salmon.
 	# The Royal Castle is one model, whole (F, 2026-11-26, pass 3: old_town.gd `_build_zamek`): no LoD2 is left.
 	{"key": "zamek", "osm": "Zamek Królewski", "model": true, "mode": M_MONUMENT, "wall": ZAMEK_WALL, "roof": ZAMEK_ROOF},
+	{"key": "palac_pod_blacha", "osm": "Pałac Pod Blachą", "model": true, "mode": M_STONE,
+			"wall": BLACHA_WALL, "roof": BLACHA_COPPER, "run": [-551.15, -1462.96]},
+	{"key": "biblioteka_krolewska", "osm": "Biblioteka Królewska", "model": true, "mode": M_STONE,
+			"wall": BLACHA_WALL, "roof": BIBLIOTEKA_ROOF},
+	# Only the Dean’s House, tenements, café ranges and east lane wings. The two
+	# extra points cover the raised bridge and the café joint’s offset LoD2 centre.
+	{"key": "plac_zamkowy_north", "osm": "Dwór Dziekana Kapituły", "model": true,
+			"at": [Vector2(-715.0, -1598.0), Vector2(-701.5, -1584.9), Vector2(-670.2, -1594.4),
+				Vector2(-660.7, -1609.4), Vector2(-682.0, -1582.0), Vector2(-659.8, -1618.4),
+				Vector2(-646.5, -1635.1), Vector2(-663.0, -1655.0), Vector2(-646.3, -1662.3),
+				Vector2(-665.9, -1644.0), Vector2(-660.1, -1647.5)],
+			"runs": [[-681.97, -1584.56], [-668.18, -1642.77]],
+			"mode": M_STONE, "wall": "#c6bcaa", "roof": "#b46247"},
 	# The cathedral's roof is green copper (2026-11-14, photo and orthophoto); LoD2 draws it steeper than
 	# the default 0.7, so `steep` 0.3 keeps its slopes in the roof colour, not the brick.
 	# Floodlit at night like the real one (F, 2026-11-26; M_GOTHIC_LIT).
@@ -318,6 +331,8 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"306124863",  # Astoria's whole office replaces this partial street block.
+	"242689576", "32125677",  # Wise Point and LIFE Building: rebuilt from podium to roof.
 	"1503421", "221747819", "28892242",  # ministry, city offices and competition office (row 204)
 	"118254319",  # Dom Katolicki Roma: rebuilt whole in srodmiescie.gd.
 	"961448731",  # Kancelaria WUM: rebuilt whole in srodmiescie.gd.
@@ -334,6 +349,7 @@ const LM_BLOCKS := [
 	"6831881", "947208936",  # Chłodna 20 and Żelazna 79: replaced by their whole models
 	"217950024",  # Słupecka 6: both wings and the link are built whole in ujazdow.gd
 	"14557466", "154718759",  # Rezydencja Foksal and Restaura Górskiego
+	"29021441",  # The wedge-shaped tenement at Zgoda 1 is built whole.
 	"28895071", "30258364",  # Mokotowska Square and Stratos: replaced by their whole models
 	"118255654",  # Nobu Hotel Warsaw: both hotel wings are built in srodmiescie.gd
 	"118252397", "13384786",  # Komuna Warszawa and Wilcza 64: replaced by their whole models
@@ -365,6 +381,7 @@ const LM_BLOCKS := [
 	"221947049",  # Pałac pod Karczochem: rebuilt whole in ujazdow.gd (`pod_karczochem`)
 	"2387794",  # Gmach Chemii PW: rebuilt whole in srodmiescie.gd (`gmach_chemii`)
 	"23486005",  # Gmach Fizyki PW: the whole model includes its roof and auditorium.
+	"961448762",  # Collegium Anatomicum: both street wings are rebuilt as one volume.
 	"6182253",  # Centrala NBP: replaced by the whole headquarters model
 	"29092778",  # Ambasada Węgier: rebuilt whole in ujazdow.gd (`ambasada_wegier`)
 	"29092777",  # Pałacyk Leszczyńskich: rebuilt whole in ujazdow.gd (`leszczynskich`)
