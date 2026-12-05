@@ -100,6 +100,8 @@ func _open(p: Vector2, clear: float) -> bool:
 		return false
 	if p.distance_to(Landmarks.ZYGMUNT) < 5.0:
 		return false
+	if p.distance_to(Landmarks.ZAMKOWY_TREE) < Landmarks.ZAMKOWY_STAGE_R + 0.8:
+		return false
 	for b in _blocked:
 		if p.distance_to(b) < 1.6:
 			return false
@@ -365,8 +367,32 @@ func _process(dt: float) -> void:
 	last_usec = Time.get_ticks_usec() - t0
 
 
+## The Christmas tree's lights (F, 2026-12-05: "an animation of how it lights up"): the first time this
+## session the player comes within TREE_SEEN_R of the tree after dusk, its lights go dark and switch on
+## from the foot to the star over TREE_LIGHT_UP seconds (the shader global `tree_light`, read by
+## building.gdshader's M_LAMP param 0.85); otherwise they stay on. Costs nothing when it is idle.
+const TREE_SEEN_R := 150.0
+const TREE_LIGHT_UP := 9.0
+const TREE_H := 28.0
+var _tree_t := -1.0
+
+
+func _tree_lights(pos: Vector3, lit: bool) -> void:
+	if _tree_t >= TREE_LIGHT_UP:
+		return
+	if _tree_t < 0.0:
+		if not lit or Vector2(pos.x, pos.z).distance_to(Landmarks.ZAMKOWY_TREE) > TREE_SEEN_R:
+			return
+		_tree_t = 0.0
+	_tree_t = minf(_tree_t + get_process_delta_time(), TREE_LIGHT_UP)
+	var base: float = map.ground_height(Landmarks.ZAMKOWY_TREE.x, Landmarks.ZAMKOWY_TREE.y)
+	var k := smoothstep(0.0, 1.0, _tree_t / TREE_LIGHT_UP)
+	RenderingServer.global_shader_parameter_set("tree_light", Vector4(k, base, TREE_H, 0.0))
+
+
 ## Called by the game each frame (main.gd) with the player's place: sleeps the square when far.
-func tick(pos: Vector3, vel: Vector3, fly: bool) -> void:
+func tick(pos: Vector3, vel: Vector3, fly: bool, lit := true) -> void:
+	_tree_lights(pos, lit)
 	player = pos
 	player_vel = vel
 	flying = fly
