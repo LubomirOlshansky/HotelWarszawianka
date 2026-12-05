@@ -56,6 +56,7 @@ same PR as the change (keep the old row under "Replaced" with one line on why).
 | Betas on the debug engine, or tracked call stacks in release | F, 2026-11-12: testers' builds are not slowed (TD-21 has the numbers). |
 | The title's art as the engine's boot splash image | The boot scene (TD-15) shows the real title, with its language buttons and a moving bar, as soon as the engine draws; a still copy would have to be kept in step by hand. Look again if a phone run shows the engine's own start is still long. |
 | A new save format (JSON, SQLite) | ConfigFile is fine. The risk is in how the file is written (TD-8). |
+| A city director, a moments catalogue or off-screen agents for the living city (A-Life style) | Wawa-life, 2026-12-05 (plan v2, Fable and Astra critique): every happening already has an owner with its own hours; one more scheduler would fight them and the pacer. Owners answer on the game clock, `city_now.gd` only asks. Look again if two owners ever need to agree on one street at one time and the closure helper (step 6) cannot do it. |
 | A "planned" owner with no place in tech-debt's order | A rule agents can't follow yet is noise. Name what is built or what is next. |
 
 ## Replaced

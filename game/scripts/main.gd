@@ -1657,7 +1657,7 @@ func _build_world() -> void:
 	dialogue = Dialogue.new()
 	dialogue.host_first = flags.host_in
 	dialogue.bubbles = bubbles
-	dialogue.radio = radio; dialogue.story_heard = func() -> bool: return napkin != null and napkin.is_open()  # KEBAB FM's MLASK lines
+	dialogue.city_clock = tod.local_clock; dialogue.radio = radio; dialogue.story_heard = func() -> bool: return napkin != null and napkin.is_open()  # KEBAB FM's MLASK lines
 	add_child(dialogue)
 	radio.station_changed.connect(dialogue.on_station_changed)
 	missions.dialogue = dialogue  # the rescue line's lines: dialogue.gd is made after its install
@@ -2818,7 +2818,7 @@ func _build_event_day(data: Dictionary, world: Node3D) -> void:
 	event_day.smoke_on = flags.event_smoke == 1
 	event_day.amount = _crowd_scale()
 	event_day.log_on = flags.event_log
-	event_day.clock = tod.local_clock
+	event_day.clock = tod.local_clock; dialogue.event_day = event_day  # and KEBAB FM's "what is on" (Wawa-life)
 	event_day.calendar = _crowd_calendar
 	event_day.focus = func() -> Vector3: return cam_focus
 	event_day.lit = func() -> bool: return tod != null and tod.lit()
@@ -3774,7 +3774,7 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 	if flags.life_flag == 0 or notes == null or not notes.ready_ok:
 		return
 	life = CityLife.new()
-	life.use_flags(flags)  # --scoot-gang (videos)
+	life.use_flags(flags); dialogue.city_life = life  # --scoot-gang (videos); Fat Thursday for KEBAB FM
 	life.name = "CityLife"
 	life.map = map
 	life.dialogue = dialogue
