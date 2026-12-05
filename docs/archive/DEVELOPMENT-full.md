@@ -5600,6 +5600,16 @@ basin (`basin_rim`, no top rail). Default share 11.47 → 11.29 % of 278.3 km (f
 `ALL_DEFAULT_MAX` 11.3 and `FENCE_DEFAULT_MAX` 9.1. Class km H 80.3 → 79.2, S 190.2 → 190.8,
 R 7.8 → 8.2. The game reads `sc` only for fences and hedges, whose class did not change.
 
+**The second wall sweep (walls look W10b, made 2026-11-21, applied 2026-12-05)**: the same path
+(object_types v8, one `places` entry `walls-<street>` per street, no street's stage moved) over the
+barrier lines within 40 m of the axis of the five recorded streets (Marszałkowska, Świętokrzyska east
+and west, Emilii Plater, Aleje Jerozolimskie): 105 lines judged on Mapillary photos, 4 typed. The 4: the
+Palace forecourt's bollard row (`bars_black` to `post_row`) and three default plastered 1.6 m "walls"
+along the Świętokrzyska promenade that are a stone edge about 0.35 m high (`low_wall`, H to R, 138 m).
+All default 28.0 → 27.8 km (10.0 % of 278.3 km; fences 7.2 %, unchanged; the ratchets stay 11.3 and
+9.1). Barrier gates 759 → 757 lines with a gate and 554 → 552 ends (`GATES_EXPECTED`): the path opening
+between the promenade's low edge and the plastered wall east of it is no longer an opening in a hard line.
+
 **The low walls break (object_types v7 (v6 before #1312), F 2026-12-03: "thin low hard things stop trapping players")**:
 `fix_types` ends with `soft_low`: a fence, wall or hedge of class H whose setting height `hs` is 1.2 m or
 lower becomes S, unless its `hz` is drop, water, deck or railway, its type is guard_rail,

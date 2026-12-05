@@ -135,7 +135,11 @@ ALL_DEFAULT_MAX = 11.3
 # drive); 554 gate ends at the openings the bake cut, 244 by paths and 310 by service roads, all
 # posts: 0 leaves (the photo check put 6 of 20 service openings as gates, under 16; LEAVES is off).
 # Fence check 2026-12-03: 761 -> 759 lines, 556 -> 554 ends; the removed Konopnickiej fences carry no gates.
-GATES_EXPECTED = {"lines": 759, "gaps": 326, "gap_m": 834.4, "ends": 554, "leaves": 0}
+# Walls sweep 2 (2026-12-05, object_types v8): 759 -> 757 lines with a gate, 554 -> 552 ends (path openings 244
+# -> 242): the Świętokrzyska promenade's edge at (-1288, -36) is now a ride-over low wall, so the path
+# opening between it and the plastered wall at (-1232, -54) is no longer an opening in a hard line and
+# both lose their gate end.
+GATES_EXPECTED = {"lines": 757, "gaps": 326, "gap_m": 834.4, "ends": 552, "leaves": 0}
 # The low walls (F, 2026-12-03, tools/object_types.py v7, `low_hard` below): the low hard lines kept
 # hard on purpose: 182 with a hazard behind (deck 93, drop 66, water 23), 8 landmark site looks on
 # Plac Zamkowy, 7 of another thread's (Plac Defilad's south-west corner), 1 the --wander survey's trap
