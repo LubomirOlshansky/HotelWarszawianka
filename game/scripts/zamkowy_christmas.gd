@@ -25,6 +25,13 @@ const CROWD_R0 := 9.5
 const CROWD_R1 := 42.0
 const CROWD_FAN := 1.45        # half the fan's angle, radians
 const SPACING := 1.0
+## F 2026-12-05 (the 9:16 view: tree, castle wall and column): a second, dense knot of people on the
+## tree's left in that view, between the tree and the column's side, facing the stage. Same MultiMesh,
+## counted as part of the fan (always drawn). The direction is the world side that view calls left.
+const LEFT_CROWD := 300
+const LEFT_DIR := Vector2(-0.26, -0.97)
+const LEFT_R0 := 8.0
+const LEFT_R1 := 26.0
 ## Everyone else on the square that evening (F 2026-12-05: "more people, scattered everywhere over the
 ## square, in ones, twos and threes"): this many groups over the whole square, in the same MultiMesh.
 const SCATTER_GROUPS := 330
@@ -51,6 +58,11 @@ const FLY_CLEAR := 9.0         # metres over the highest roof under the circle
 ## The sleigh drawn larger than life (9.5 m becomes ~16 m), so Santa and the boars read from the
 ## driving camera, 40 to 80 m of view.
 const SLEIGH_SCALE := 1.7
+## F 2026-12-05 ("the boars with Santa going at the time of the lighting up"): when the show starts the
+## sleigh's lap is set so it crosses between the camera side and the tree, over the crowd, SLEIGH_PASS
+## seconds into the show (the light-up's middle), and it grows in over SLEIGH_IN s so the jump is not seen.
+const SLEIGH_PASS := COUNT_T + 2.2
+const SLEIGH_IN := 1.0
 
 ## Winter coats: mostly dark, some bright jackets and white parkas (the reels).
 const COATS := ["#1f2430", "#2a2d33", "#3a3f4a", "#4a4036", "#6b5a45", "#24384f", "#3b2a30", "#2f4a3a",
@@ -84,6 +96,8 @@ var _was_ramping := false
 
 var _sleigh: Dictionary = {}
 var _fly_y := 0.0
+var _fly_a := 0.0                # the sleigh's angle round the tree
+var _fly_in := 1.0              # 0..1, the grow-in after a re-sync
 var _centre := Vector3.ZERO
 
 
@@ -133,7 +147,7 @@ func _fan_dir() -> Vector2:
 
 
 func _build_crowd() -> void:
-	var total := CROWD + SCATTER_GROUPS * 3
+	var total := CROWD + LEFT_CROWD + SCATTER_GROUPS * 3
 	var reach := maxf(CROWD_R1, _box.size.length()) + 4.0
 	_crowd_mm = _mm(Models.person_mesh(), total, reach)
 	_phone_mm = _mm(_phone_arm_mesh(), total, reach)
@@ -157,6 +171,7 @@ func _build_crowd() -> void:
 				if spots.size() >= CROWD:
 					break
 		r += SPACING * 0.92
+	_left_knot(spots)
 	var fan := spots.size()
 	var faces: Array[Vector2] = []
 	for p in spots:
@@ -189,6 +204,22 @@ func _build_crowd() -> void:
 		_filmers[i] = _filmers[j]
 		_filmers[j] = tmp
 	_set_phones(PHONES_IDLE)
+
+
+## The dense knot to the tree's left: rings round a point LEFT_DIR from the tree, thinner outwards.
+func _left_knot(spots: Array[Vector2]) -> void:
+	var tree := Landmarks.ZAMKOWY_TREE
+	var c := tree + LEFT_DIR.normalized() * (LEFT_R0 + LEFT_R1) * 0.5
+	var added := 0
+	var tries := 0
+	while added < LEFT_CROWD and tries < LEFT_CROWD * 40:
+		tries += 1
+		var p := c + Vector2.from_angle(_rng.randf() * TAU) * (LEFT_R1 - LEFT_R0) * 0.5 * sqrt(_rng.randf())
+		if p.distance_to(tree) < CROWD_R0 or not _room(p) or not _free(p):
+			continue
+		spots.append(p)
+		_take(p)
+		added += 1
 
 
 ## Ones, twos and threes all over the square: a loner looks at the tree, a pair or three face each
@@ -394,13 +425,15 @@ func _build_sleigh() -> void:
 ## Round the tree, anticlockwise seen from above, banking into the turn, rising and dipping a little.
 func _fly(dt: float) -> void:
 	var w := FLY_SPEED / FLY_R
-	var a := _t * w
+	_fly_a += w * dt
+	_fly_in = minf(_fly_in + dt / SLEIGH_IN, 1.0)
+	var a := _fly_a
 	var c := Landmarks.ZAMKOWY_TREE
 	var p := Vector3(c.x + cos(a) * FLY_R, _fly_y + sin(_t * 0.5) * 2.5, c.y + sin(a) * FLY_R)
 	var ahead := Vector3(-sin(a), 0.0, cos(a))
 	var root: Node3D = _sleigh.root
 	var b := Basis.looking_at(-ahead, Vector3.UP)   # the rig faces local +z
-	root.transform = Transform3D((b * Basis(Vector3.BACK, -0.14)).scaled(Vector3.ONE * SLEIGH_SCALE), p)
+	root.transform = Transform3D((b * Basis(Vector3.BACK, -0.14)).scaled(Vector3.ONE * SLEIGH_SCALE * maxf(_fly_in, 0.001)), p)
 	SantaSleighModel.pose(_sleigh, _t)
 
 
@@ -418,6 +451,11 @@ func tick(dt: float, lit: bool, show_t: float) -> void:
 	if Tiers.level != _level:
 		_apply_level(Tiers.level)
 	var ramping := show_t >= 0.0
+	if ramping and not _was_ramping:
+		# The show begins: set the lap so the sleigh passes on the camera side at the light-up's middle.
+		var fd := _fan_dir()
+		_fly_a = atan2(fd.y, fd.x) - FLY_SPEED / FLY_R * SLEIGH_PASS
+		_fly_in = 0.0
 	var n := COUNT_FROM - floori(show_t / COUNT_STEP) if ramping and show_t < COUNT_T else 0
 	_show_count(n)
 	if ramping:

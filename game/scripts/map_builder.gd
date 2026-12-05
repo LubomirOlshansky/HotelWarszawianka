@@ -11919,8 +11919,8 @@ func _pool_pick(r: float) -> int:
 
 
 ## The instance custom data of a tree of `kind`: r its kind, g its seed (h the tree's hash).
-func _tree_custom(kind: int, h: float) -> Color:
-	return Color(float(kind) / 16.0, fposmod(h * 7.3, 1.0), 0.0, 0.0)
+func _tree_custom(kind: int, h: float, bare := false) -> Color:
+	return Color(float(kind) / 16.0, fposmod(h * 7.3, 1.0), 1.0 if bare else 0.0, 0.0)
 
 
 ## The instance colour: only the tree's own (a little lighter or darker, warmer or cooler); the
@@ -12028,7 +12028,7 @@ func _build_trees() -> void:
 		else:
 			broad.append(t)
 			broad_col.append(colour)
-			broad_kind.append(_tree_custom(kind, h))
+			broad_kind.append(_tree_custom(kind, h, set_one.size() > 5 and bool(set_one[5])))
 		var trunk_h := base + (top - base) * 0.3
 		var girth := clampf(0.55 + top / 28.0, 0.6, 1.7)
 		real_trunks.append(Transform3D(lean * Basis(Vector3.UP, h * TAU).scaled(Vector3(girth, trunk_h / 2.8, girth)),

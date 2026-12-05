@@ -197,6 +197,13 @@ void vertex() {
 			holes = bare;
 		}
 		world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		// INSTANCE_CUSTOM.b > 0.5: no crown at all, the landmark draws its own bare branches (the
+		// Plac Zamkowy oak, F 2026-12-05: "like in winter without the leaves"); the crown's vertices
+		// collapse to the tree's foot.
+		if (INSTANCE_CUSTOM.b > 0.5) {
+			VERTEX = vec3(0.0);
+			world_pos = MODEL_MATRIX[3].xyz;
+		}
 	}
 	float lift = clamp((VERTEX.y - 2.0) / 5.0, 0.0, 1.0);
 	float gust = sin(TIME * 1.3 + world_pos.x * 0.07 + world_pos.z * 0.05);

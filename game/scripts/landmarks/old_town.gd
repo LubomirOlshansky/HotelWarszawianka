@@ -266,7 +266,7 @@ const ZAMKOWY_SETS := []
 func _find_zamkowy() -> void:
 	_add_site("zamkowy", [PackedVector2Array(ZAMKOWY_ZONE)])
 	# the oak in its bench: a big spreading crown, 14 m tall and 12 m across (F's photo)
-	tree_set.append([ZAMKOWY_OAK, 4.0, 14.5, 6.0, 5])  # 5: TreeKind.OAK
+	tree_set.append([ZAMKOWY_OAK, 4.0, 14.5, 6.0, 5, true])  # 5: TreeKind.OAK; true: bare, a winter tree (F 2026-12-05)
 
 
 ## A ring sector round the column between two radii and two angles (degrees), wound for `_cap`.
@@ -401,6 +401,7 @@ func _zamkowy_oak() -> void:
 		var n := Vector2(-d.y, d.x) * 0.03
 		for y: float in [g + 1.3, g + 1.72]:
 			_prism(PackedVector2Array([p - n, q - n, q + n, p + n]), y, y + 0.06, ANNA_IRON, ANNA_IRON, M_STONE, M_STONE)
+	_zamkowy_bare_oak(g)
 	_collide(_circle(c, 3.75, 12))
 
 
@@ -10882,3 +10883,31 @@ func _pzn_terrace() -> void:
 		var at := _w(along, depth)
 		var canvas := Color("#e8dfc9") if i % 3 != 0 else Color("#d4c8ad")
 		_barge_umbrella(along, depth, map.terrain_height(at.x, at.y), 1.47, canvas)
+
+
+## The oak's winter crown (F 2026-12-05, "this normal tree make like in winter without the leaves"):
+## the scanned crown is switched off (tree_set's bare flag) and bare limbs fork from the top of the
+## trunk, three levels of beams (about 60), dark grey-brown, spreading to the 12 m the leaves had.
+func _zamkowy_bare_oak(g: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1949
+	var c := ZAMKOWY_OAK
+	var col := Color("#4b4239")
+	var top := Vector3(c.x, g + 7.0, c.y)
+	_beam(Vector3(c.x, g + 1.0, c.y), top, 0.34, col.darkened(0.1), false)
+	var limbs := 7
+	for k in limbs:
+		var a := TAU * (float(k) + rng.randf_range(-0.2, 0.2)) / limbs
+		var dir := Vector3(cos(a) * 0.8, rng.randf_range(0.55, 0.85), sin(a) * 0.8).normalized()
+		_zamkowy_fork(top - Vector3(0, rng.randf_range(0.0, 1.2), 0), dir, 5.2, 0.2, 3, rng, col)
+
+
+func _zamkowy_fork(from: Vector3, dir: Vector3, len: float, w: float, level: int, rng: RandomNumberGenerator, col: Color) -> void:
+	var to := from + dir * len
+	_beam(from, to, w, col, false)
+	if level <= 0:
+		return
+	for k in 2 + (1 if level == 3 else 0):
+		var side := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.2, 0.5), rng.randf_range(-1.0, 1.0))
+		var nd := (dir + side * 0.75).normalized()
+		_zamkowy_fork(from.lerp(to, rng.randf_range(0.55, 1.0)), nd, len * 0.68, w * 0.62, level - 1, rng, col)

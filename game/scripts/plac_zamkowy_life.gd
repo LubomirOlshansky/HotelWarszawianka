@@ -388,7 +388,7 @@ func _process(dt: float) -> void:
 ## building.gdshader's M_LAMP param 0.85); otherwise they stay on. Costs nothing when it is idle.
 const TREE_SEEN_R := 150.0
 const TREE_COUNT := ZamkowyChristmas.COUNT_T
-const TREE_LIGHT_UP := 9.0
+const TREE_LIGHT_UP := 4.5
 const TREE_SHOW := TREE_COUNT + TREE_LIGHT_UP
 const TREE_H := 28.0
 var _tree_t := -1.0
