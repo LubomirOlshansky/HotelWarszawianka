@@ -349,6 +349,7 @@ const LM_BLOCKS := [
 	"6831881", "947208936",  # Chłodna 20 and Żelazna 79: replaced by their whole models
 	"217950024",  # Słupecka 6: both wings and the link are built whole in ujazdow.gd
 	"14557466", "154718759",  # Rezydencja Foksal and Restaura Górskiego
+	"29021441",  # The wedge-shaped tenement at Zgoda 1 is built whole.
 	"28895071", "30258364",  # Mokotowska Square and Stratos: replaced by their whole models
 	"118255654",  # Nobu Hotel Warsaw: both hotel wings are built in srodmiescie.gd
 	"118252397", "13384786",  # Komuna Warszawa and Wilcza 64: replaced by their whole models

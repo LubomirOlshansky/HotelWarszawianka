@@ -30,6 +30,7 @@ const BUDGET := {
 		"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 		"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 		"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,
+	"lilpopow_warecka": 2075, "rezydencja_warecka": 1800, "arkada": 1480,
 		"plac_zamkowy_north": 5000,
 		"deski": 2900, "plaza_przystan": 1850,
 		"port_majami": 4200,
@@ -269,6 +270,31 @@ func _centre(flat: Array) -> Vector2:
 
 
 func _check_zones(marks, data: Dictionary) -> void:
+	# Row 209: the OSM means and LoD2 bounds centres must belong to their own sites.
+	var row209 := {
+		"lilpopow_warecka": [Vector2(-655.78, 171.58), Vector2(-655.72, 171.11)],
+		"rezydencja_warecka": [Vector2(-575.0, -53.0), Vector2(-574.26, -47.42)],
+		"arkada": [Vector2(576.65, -19.25), Vector2(577.69, -19.37)],
+	}
+	for key: String in row209:
+		for at: Vector2 in row209[key]:
+			if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: OSM or LoD2 at %s has no replacement" % [key, at])
+	# Two existing street-block sites keep their own runs against the wedge's party wall.
+	for block: String in ["blk_29021440", "blk_29021448"]:
+		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == block):
+			problems.append("lilpopow_warecka: neighbouring street block %s would be lost" % block)
+	for at: Vector2 in [Vector2(-683.15, 183.71), Vector2(-690.46, 154.14)]:
+		if _host_at(marks, at, {}).get("key") == "lilpopow_warecka":
+			problems.append("lilpopow_warecka: neighbouring LoD2 at %s is inside the tenement zone" % at)
+	# The viaduct's west gate building and south housing stay ordinary city fabric.
+	for at: Vector2 in [Vector2(497.63, 19.34), Vector2(635.82, 1.09)]:
+		if marks.replaces(at):
+			problems.append("Row 209: the neighbouring LoD2 run at %s would be dropped" % at)
+	if _host_at(marks, Vector2(-550.39, -19.08), {}).get("key") != "restaura_gorskiego":
+		problems.append("rezydencja_warecka: Restaura's separate replacement zone would be lost")
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_29021441"):
+		problems.append("lilpopow_warecka: the replaced street block is still registered")
 	# LoD2 tests use the bounds centres (map_builder), including the joint in the tree court.
 	for at: Vector2 in [Vector2(-712.18, -1595.10), Vector2(-701.02, -1584.54),
 			Vector2(-679.03, -1627.47), Vector2(-669.09, -1595.60), Vector2(-657.25, -1608.06),
@@ -383,6 +409,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				Vector2(1420, 805), Vector2(1425, 835), Vector2(1429, 825), Vector2(1450, 864),
 				Vector2(1456, 890), Vector2(1468, 883)]
 		var want_drop := port_outline or (Rect2(-60, 170, 215, 135).has_point(c) and (bld["p"] as Array).size() > 40) \
+				or name in [Landmarks.INFO["lilpopow_warecka"][0], Landmarks.INFO["rezydencja_warecka"][0], Landmarks.INFO["arkada"][0]] \
 				or name == "Hotel Europejski" \
 				or (Rect2(-871.0, -776.0, 11.0, 15.0).has_point(c) and float(bld["h"]) < 7.0) \
 				or (str(bld["c"]) in ["#9cafb3", "#a9adb2"] and Rect2(-870, -1000, 130, 120).has_point(c)) \
@@ -429,7 +456,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or c.distance_to(Vector2(983.32, 118.45)) < 0.25 \
 				or c.distance_to(Vector2(904.60, 94.64)) < 0.25 \
 				or name == "Ambasada Kanady Wydział Wizowy i Imigracji" \
-				or name in ["Izba Wytrzeźwień", "Rezydencja Warecka"] \
+				or name == "Izba Wytrzeźwień" \
 				or (name == Landmarks.RPO_NAME and c.distance_to(Landmarks.RPO_AT) >= 2.0) \
 				or c.distance_to(Vector2(-3043.17, -1819.11)) < 0.25 \
 				or (bld.get("u") == "metro_vent" and c.distance_to(Vector2(-1097.28, 1483.81)) < 1.0) \
@@ -575,7 +602,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("rez_foksal: the neighbouring LoD2 run at %s would be dropped" % at)
 	if not marks.replaces(Vector2(-550.39, -19.08)):
 		problems.append("restaura_gorskiego: the LoD2 run would stay")
-	for at: Vector2 in [Vector2(-574.26, -47.42), Vector2(-560.10, -59.90), Vector2(-530.69, 37.94)]:
+	for at: Vector2 in [Vector2(-560.10, -59.90), Vector2(-530.69, 37.94)]:
 		if marks.replaces(at):
 			problems.append("restaura_gorskiego: the neighbouring building at %s would be dropped" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool:
@@ -1902,6 +1929,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		"opera_kameralna", "central_point", "igrek", "kam_brenkina", "kam_trachtenberga":
 		"opera_kameralna", "central_point", "igrek", "kam_brenkina", "kam_trachtenberga", \
 		"motel_one", "holiday_inn", "wise_point", "life_building":
+		"opera_kameralna", "central_point", "igrek", "kam_brenkina", "kam_trachtenberga", \
+		"lilpopow_warecka", "rezydencja_warecka", "arkada":
 			marks.build(rec, Rect2(), key)
 		"port_majami":
 			marks._build_port_majami(s)

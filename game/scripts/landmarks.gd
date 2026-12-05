@@ -1457,6 +1457,15 @@ const INFO := {
 	"restaura_gorskiego": ["Restaura Górskiego",
 			"Dwa skrzydła z piaskowca otwierają dziedziniec na Górskiego.",
 			"Two sandstone wings frame a courtyard open to Górskiego."],
+	"lilpopow_warecka": ["Kamienica Lilpopów",
+			"Klinowa kamienica u zbiegu Zgody i Chmielnej.",
+			"The wedge-shaped tenement at Zgoda and Chmielna."],
+	"rezydencja_warecka": ["Rezydencja Warecka",
+			"Jasna rezydencja z tarasami przy Baczyńskiego.",
+			"A cream apartment building with terraces on Baczyńskiego."],
+	"arkada": ["Centrum Handlowe Arkada",
+			"Pasaż handlowy pod wiaduktem Mostu Poniatowskiego.",
+			"A shopping arcade beneath the Poniatowski viaduct."],
 	"bgk": ["Gmach Banku Gospodarstwa Krajowego",
 			"Al. Jerozolimskie 7, 1928–31: kamienny gmach Rudolfa Świerczyńskiego.",
 			"Al. Jerozolimskie 7, 1928–31: Rudolf Świerczyński's granite bank."],
@@ -2207,6 +2216,8 @@ func _find_sites() -> void:
 		var old_centres := PackedVector2Array([Vector2(-552.0, -20.5), Vector2(-548.8, -20.5),
 				Vector2(-548.8, -14.7), Vector2(-552.0, -14.7)])
 		_add_site("restaura_gorskiego", [restaura, old_centres])
+	for key: String in ["lilpopow_warecka", "rezydencja_warecka", "arkada"]:
+		_add_site(key, [_landmark(INFO[key][0])])
 	# Warsaw modernism (F, 2026-11-03), from the Mac photo gathers.
 	_find_mlotek()
 	_find_kozia9()
@@ -3511,6 +3522,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_rez_foksal(s)
 			"restaura_gorskiego":
 				_build_restaura_gorskiego(s)
+			"lilpopow_warecka":
+				_build_lilpopow_warecka(s)
+			"rezydencja_warecka":
+				_build_rezydencja_warecka(s)
+			"arkada":
+				_build_arkada(s)
 			"mlotek":
 				_build_mlotek(s)
 			"kozia9":

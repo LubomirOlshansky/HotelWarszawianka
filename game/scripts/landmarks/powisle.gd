@@ -4307,3 +4307,97 @@ func _motel_one_fronts(body: PackedVector2Array, base: PackedVector2Array,
 	b = tower[8]
 	width = kit_front_out(a, b, _out(tower, a, b))
 	kit_letters("TAMKA ROOMS", width * 0.5, _g + 39.62, 0.65, Color("#d5f7f5"), M_LAMP)
+# --- Arkada, the retail enclosure under the viaduct (docs/landmarks/specs/arkada.md) -------
+
+const ARKADA_WALL := Color("#476c63")
+const ARKADA_CAP := Color("#4b5351")
+const ARKADA_ACCENT := Color("#b55143")
+const ARKADA_LETTERS := Color("#ff8248")
+const ARKADA_FRAME := Color("#98aaa3")
+const ARKADA_GLASS := Color("#435653")
+const ARKADA_DEPTH := 23.2
+# Pier axes from the western end of the retail outline, towards the Solec gate.
+const ARKADA_PIERS := [0.0, 15.0, 33.0, 51.0, 69.0, 87.0, 105.0, 123.0, 141.0, 159.0]
+
+
+func _build_arkada(_site: Dictionary) -> void:
+	_mode = M_STONE
+	var origin := Vector2(498.0, -5.45)
+	var far_end := Vector2(649.0, -55.35)
+	for i in ARKADA_PIERS.size() - 1:
+		kit_front(origin, far_end)
+		var start: float = ARKADA_PIERS[i] + 1.25
+		var end: float = ARKADA_PIERS[i + 1] - 1.25
+		_arkada_bay(start, end)
+		var south_a := _w(start, ARKADA_DEPTH)
+		var south_b := _w(end, ARKADA_DEPTH)
+		var north_a := _w(end, 0.0)
+		var north_b := _w(start, 0.0)
+		_arkada_retail(north_a, north_b, [1, -0.75, 1], false)
+		_arkada_retail(south_a, south_b, [1, 1, 1.4, 1], i == 4)
+
+
+## The two shop faces rise behind the concrete rib. Each bay ends clear of the pier.
+func _arkada_bay(start: float, end: float) -> void:
+	const SEGMENTS := 6
+	const SHOULDER := 5.85
+	const RISE := 4.10
+	var ring := _lrect(Rect2(start, 0.0, end - start, ARKADA_DEPTH))
+	_g = _ground_under(ring)
+	var bottom := _g - 0.65
+	_wall(_w(start, 0.0), _w(start, ARKADA_DEPTH), bottom, _g + SHOULDER, -_a, ARKADA_WALL)
+	_wall(_w(end, 0.0), _w(end, ARKADA_DEPTH), bottom, _g + SHOULDER, _a, ARKADA_WALL)
+	var north := Vector3(-_b.x, 0.0, -_b.y)
+	for j in SEGMENTS:
+		var t0 := float(j) / SEGMENTS
+		var t1 := float(j + 1) / SEGMENTS
+		var u0 := lerpf(start, end, t0)
+		var u1 := lerpf(start, end, t1)
+		var h0 := SHOULDER + 4.0 * RISE * t0 * (1.0 - t0)
+		var h1 := SHOULDER + 4.0 * RISE * t1 * (1.0 - t1)
+		var pn0 := _w(u0, 0.0)
+		var pn1 := _w(u1, 0.0)
+		var ps0 := _w(u0, ARKADA_DEPTH)
+		var ps1 := _w(u1, ARKADA_DEPTH)
+		var n0 := Vector3(pn0.x, _g + h0, pn0.y)
+		var n1 := Vector3(pn1.x, _g + h1, pn1.y)
+		var s0 := Vector3(ps0.x, _g + h0, ps0.y)
+		var s1 := Vector3(ps1.x, _g + h1, ps1.y)
+		var low0 := Vector2(u0 - start, bottom - _g)
+		var low1 := Vector2(u1 - start, bottom - _g)
+		var high0 := Vector2(u0 - start, h0)
+		var high1 := Vector2(u1 - start, h1)
+		_quad(Vector3(pn0.x, bottom, pn0.y), Vector3(pn1.x, bottom, pn1.y), n1, n0, north, ARKADA_WALL,
+				low0, low1, high1, high0, SHOULDER + RISE)
+		_quad(Vector3(ps0.x, bottom, ps0.y), Vector3(ps1.x, bottom, ps1.y), s1, s0, -north, ARKADA_WALL,
+				low0, low1, high1, high0, SHOULDER + RISE)
+		var roof_normal := (s0 - n0).cross(n1 - n0).normalized()
+		_quad(n0, n1, s1, s0, roof_normal, ARKADA_CAP)
+	_collide(ring)
+
+
+func _arkada_retail(a: Vector2, b: Vector2, rhythm: Array, portal: bool) -> void:
+	var width := kit_front(a, b)
+	# The busiest arch stays legible around the sign. Secondary shutters go dark earlier.
+	kit_night("retail_podium" if portal else "industrial")
+	var bays := kit_rhythm(0.56, width - 0.56, rhythm)
+	for i in bays.size():
+		var u := bays[i]
+		if portal and i == 2:
+			kit_lesenes(u - 1.88, u + 1.88, _g + 0.12, _g + 3.34, 3, ARKADA_FRAME, 0.16)
+			kit_lobby(u - 1.79, u - 0.09, 3.26, Color("#b6a391"), true)
+			kit_lobby(u + 0.09, u + 1.79, 3.26, Color("#b6a391"), true)
+		else:
+			var half := (width - 1.12) * (0.10 if bays.size() == 4 else 0.16)
+			kit_shopfront(u, _g + 0.17, _g + 3.24, half, ARKADA_FRAME, ARKADA_GLASS, ARKADA_WALL)
+	kit_night("public_dark")
+	kit_curtain(width * 0.18, width * 0.82, _g + 4.88, _g + 6.56, width * 0.135, 1.68,
+			ARKADA_GLASS.darkened(0.25), ARKADA_WALL, ARKADA_FRAME.darkened(0.30))
+	kit_shade(0.3, width - 0.3, _g + 4.64, 0.20, ARKADA_WALL)
+	if portal:
+		var sign := bays[2]
+		kit_ledge(sign - 4.18, sign + 4.18, _g + 3.55, 0.91, ARKADA_ACCENT.darkened(0.52), 0.17)
+		kit_face(0.18)
+		kit_letters("ARCADE MARKET", sign, _g + 3.66, 0.64, ARKADA_LETTERS, M_LAMP)
+		kit_face(0.0)
+		kit_crown_band(_g + 3.71, _g + 4.25, Color("#aaa18c"), sign + 4.38, sign + 5.08)

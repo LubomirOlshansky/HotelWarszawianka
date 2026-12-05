@@ -180,6 +180,11 @@ const TOTAL := 45833
 ## versus 122 at the Trasa Łazienkowska mouths. Row 208's sites lie outside SECTORS and its facades
 ## add no collision. TOTAL remains the 46377 baseline measured on a matching scoped bake.
 const TOTAL := 46377
+## 2026-12-05 (row 209): 46004 classic faces in the same six sectors on the fresh scoped bake.
+## The current map replaces the Lilpop and Arkada OSM and LoD2 walls with their Phase 1 perimeters
+## in the sample. The total includes earlier map changes since 46377. Facade and light layers
+## add no collision, and Warecka lies outside the sampled sectors.
+const TOTAL := 46004
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The
