@@ -365,6 +365,7 @@ const LM_BLOCKS := [
 	"221947049",  # Pałac pod Karczochem: rebuilt whole in ujazdow.gd (`pod_karczochem`)
 	"2387794",  # Gmach Chemii PW: rebuilt whole in srodmiescie.gd (`gmach_chemii`)
 	"23486005",  # Gmach Fizyki PW: the whole model includes its roof and auditorium.
+	"961448762",  # Collegium Anatomicum: both street wings are rebuilt as one volume.
 	"6182253",  # Centrala NBP: replaced by the whole headquarters model
 	"29092778",  # Ambasada Węgier: rebuilt whole in ujazdow.gd (`ambasada_wegier`)
 	"29092777",  # Pałacyk Leszczyńskich: rebuilt whole in ujazdow.gd (`leszczynskich`)

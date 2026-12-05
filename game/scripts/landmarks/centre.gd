@@ -7570,3 +7570,317 @@ func _tracht_court(street: PackedVector2Array, yard: PackedVector2Array, link: P
 	kit_panes(kit_rhythm(0.7, width - 0.7, [1, -1, 1]), [_g + 1.25, _g + 4.4, _g + 7.6], 1.0, 1.48, TRACHT_GLASS)
 	kit_night("glass_lantern")
 	kit_stair_strip(width * 0.5, _g + 1.0, _g + 9.28, 0.57, TRACHT_FRAME, Color("#ac977d"))
+
+
+# --- Collegium Anatomicum and Forensic Medicine (docs/landmarks/specs/collegium_anatomicum.md) ---
+
+const ANATOMICUM_ORIGIN := Vector2(-1492.7, 1028.1)
+const ANATOMICUM_AXIS := Vector2(0.937, -0.349)
+const ANATOMICUM_WALL := Color("#b5aa93")
+const ANATOMICUM_ROOF := Color("#64686a")
+const FORENSIC_WALL := Color("#d5cbb8")
+const FORENSIC_ROOF := Color("#6a6661")
+const ANATOMICUM_STONE := Color("#8d8170")
+const ANATOMICUM_FRAME := Color("#47443e")
+const ANATOMICUM_SASH := Color("#e1ddd0")
+const ANATOMICUM_GLASS := Color("#718590")
+
+
+func _find_collegium_anatomicum() -> void:
+	var college := _landmark("Collegium Anatomicum")
+	if college.size() < 3:
+		return
+	# Find the second named outline in the shared index by its position across the street.
+	for entry: Dictionary in data.get("landmarks", []):
+		var forensic := _pts(entry["p"])
+		if forensic.size() >= 3 and Geometry2D.is_point_in_polygon(Vector2(-1509.0, 1067.0), forensic):
+			_add_site("collegium_anatomicum", [college, forensic,
+					_square(_centre(college), 0.45), _square(Vector2(-1458.28, 981.74), 0.45)])
+			return
+
+
+func _build_collegium_anatomicum(site: Dictionary) -> void:
+	kit_front(ANATOMICUM_ORIGIN, ANATOMICUM_ORIGIN + ANATOMICUM_AXIS)
+	_mode = M_STONE
+	var college: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(college)
+	var foot := _g - 0.9
+	var eave := _g + 18.9
+	var street := _lrect(Rect2(0.0, -19.35, 59.7, 19.35))
+	_prism(street, foot, eave, ANATOMICUM_WALL, Color.TRANSPARENT)
+	_hip(29.85, -9.675, 29.85, 9.675, eave, 1.45, ANATOMICUM_ROOF)
+
+	var corner := _lpoly([[59.7, 0.0], [59.7, -19.35], [63.0, -22.9], [82.8, -22.9],
+			[82.2, -4.4], [78.8, -0.65], [74.7, 0.35]])
+	var corner_top := _inset_ring(corner, 3.0)
+	_prism(corner, foot, eave + 0.12, ANATOMICUM_WALL, Color.TRANSPARENT)
+	_slope(corner, corner, eave + 0.12, corner_top, eave + 0.65, ANATOMICUM_ROOF)
+	_cap(corner_top, eave + 0.65, ANATOMICUM_ROOF)
+	_lbox(73.4, -5.4, 2.25, 1.85, eave + 0.65, eave + 2.8, ANATOMICUM_WALL.darkened(0.16))
+
+	var avenue := _lrect(Rect2(63.0, -61.0, 19.2, 38.1))
+	_prism(avenue, foot, eave, ANATOMICUM_WALL, Color.TRANSPARENT)
+	_hip(72.6, -41.95, 9.6, 19.05, eave, 1.5, ANATOMICUM_ROOF)
+	var inner := _lrect(Rect2(58.9, -54.7, 4.1, 11.2))
+	_prism(inner, foot, eave - 0.2, ANATOMICUM_WALL, ANATOMICUM_ROOF)
+	var head := _lrect(Rect2(63.0, -68.3, 19.2, 7.3))
+	_prism(head, foot, _g + 22.7, ANATOMICUM_WALL, Color.TRANSPARENT)
+	_hip(72.6, -64.65, 9.6, 3.65, _g + 22.7, 1.7, ANATOMICUM_ROOF)
+	var return_wing := _lpoly([[47.25, -71.4], [56.6, -71.4], [56.6, -68.3], [63.0, -68.3],
+			[63.0, -54.7], [47.3, -54.7]])
+	var return_top := _inset_ring(return_wing, 1.65)
+	_prism(return_wing, foot, _g + 19.0, ANATOMICUM_WALL, Color.TRANSPARENT)
+	_slope(return_wing, return_wing, _g + 19.0, return_top, _g + 21.0, ANATOMICUM_ROOF)
+	_cap(return_top, _g + 21.0, ANATOMICUM_ROOF)
+	_collide(_simplify(college, 0.40))
+	var court_rows := [_g + 5.7, _g + 10.5, _g + 15.3]
+	for face: Array in [[street, 0], [street, 3], [avenue, 3], [head, 0],
+			[return_wing, 3], [return_wing, 4], [return_wing, 5]]:
+		var ring: PackedVector2Array = face[0]
+		var edge: int = face[1]
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		_anatomicum_court_side(a, b, _out(ring, a, b), court_rows, ANATOMICUM_GLASS.darkened(0.10))
+	_anatomicum_street_faces(street, avenue, corner, head)
+	_build_forensic_massing(site["zone"][1])
+
+
+## The forensic entrance range and the tall rear hall divide two open service courts.
+func _build_forensic_massing(outline: PackedVector2Array) -> void:
+	kit_front(ANATOMICUM_ORIGIN, ANATOMICUM_ORIGIN + ANATOMICUM_AXIS)
+	_g = _ground_under(outline)
+	var foot := _g - 0.8
+	var eave := _g + 10.65
+	var court_ranges: Array[PackedVector2Array] = []
+	var front := _lrect(Rect2(-46.9, 17.6, 46.1, 13.1))
+	_prism(front, foot, eave, FORENSIC_WALL, Color.TRANSPARENT)
+	_hip(-23.85, 24.15, 23.05, 6.55, eave, 0.75, FORENSIC_ROOF)
+	var entry := _lrect(Rect2(-29.0, 16.75, 10.0, 0.85))
+	_prism(entry, foot, _g + 10.85, FORENSIC_WALL.lightened(0.06), FORENSIC_ROOF)
+	_lbox(-23.95, 27.0, 9.1, 3.1, eave + 0.05, _g + 13.5, FORENSIC_WALL, M_STONE, FORENSIC_ROOF)
+
+	for u: float in [-47.0, -6.55]:
+		var side := _lrect(Rect2(u, 30.7, 5.75, 19.7))
+		_prism(side, foot, _g + 6.5, FORENSIC_WALL, Color.TRANSPARENT)
+		court_ranges.append(side)
+		_hip(u + 2.875, 40.55, 2.875, 9.85, _g + 6.5, 0.8, FORENSIC_ROOF)
+	for u: float in [-41.25, -16.65]:
+		var rear := _lrect(Rect2(u, 40.0, 10.1, 10.4))
+		_prism(rear, foot, _g + 9.55, FORENSIC_WALL, Color.TRANSPARENT)
+		court_ranges.append(rear)
+		_hip(u + 5.05, 45.2, 5.05, 5.2, _g + 9.55, 1.9, FORENSIC_ROOF)
+
+	var stem := _lrect(Rect2(-27.4, 30.7, 6.7, 11.7))
+	_prism(stem, foot, _g + 13.3, FORENSIC_WALL, FORENSIC_ROOF)
+	var hall := _lrect(Rect2(-31.15, 42.4, 14.5, 12.35))
+	_prism(hall, foot, _g + 15.7, FORENSIC_WALL, Color.TRANSPARENT)
+	_hip(-23.90, 48.575, 7.25, 6.175, _g + 15.7, 2.8, FORENSIC_ROOF)
+	var rear_exit := _lrect(Rect2(-27.4, 54.75, 5.0, 8.65))
+	_prism(rear_exit, foot, _g + 2.9, FORENSIC_WALL.darkened(0.10), FORENSIC_ROOF)
+	_collide(_simplify(outline, 0.45))
+	for i in court_ranges.size():
+		var ring := court_ranges[i]
+		var rows := [_g + 1.37] if i < 2 else [_g + 1.37, _g + 5.48]
+		for edge: int in [1, 2, 3]:
+			var a := ring[edge]
+			var b := ring[(edge + 1) % ring.size()]
+			_anatomicum_court_side(a, b, _out(ring, a, b), rows, ANATOMICUM_GLASS)
+	for edge: int in [1, 3]:
+		var a := hall[edge]
+		var b := hall[(edge + 1) % hall.size()]
+		_anatomicum_court_side(a, b, _out(hall, a, b), [_g + 5.35, _g + 10.15], ANATOMICUM_GLASS)
+	_forensic_street_faces(front, entry)
+
+
+## The older school has three sash tiers, with taller dressed openings on its two streets.
+func _anatomicum_street_faces(street: PackedVector2Array, avenue: PackedVector2Array,
+		corner: PackedVector2Array, head: PackedVector2Array) -> void:
+	var width := kit_front_out(street[2], street[3], _out(street, street[2], street[3]))
+	_anatomicum_sashes(width, [1, 1, 1, 1, 1.25, 1, 1, -0.5, 1, 1, 1.25, 1, 1, 1, 1], false)
+	width = kit_front_out(avenue[1], avenue[2], _out(avenue, avenue[1], avenue[2]))
+	_anatomicum_sashes(width, [1, 1, 1, 1, 1, 1.25, -0.6, 1, 1, 1, 1, 1, 1, 1.25], true)
+	width = kit_front_out(head[1], head[2], _out(head, head[1], head[2]))
+	_anatomicum_sashes(width, [1, -0.7, 1], false)
+	for i: int in [3, 4, 5, 6]:
+		var next := (i + 1) % corner.size()
+		width = kit_front_out(corner[i], corner[next], _out(corner, corner[i], corner[next]))
+		var rhythm := [1, 1.35, 1] if i == 3 or i == 6 else [1]
+		_anatomicum_sashes(width, rhythm, false)
+
+
+func _anatomicum_sashes(width: float, rhythm: Array, lobby: bool) -> void:
+	kit_night("public_dark")
+	var cols := kit_rhythm(0.42, width - 0.42, rhythm)
+	var half := minf(0.84, width / (rhythm.size() * 3.5))
+	var door := width * 0.5
+	for u: float in cols:
+		kit_casement(u, _g + 5.15, 3.22, half, ANATOMICUM_SASH, ANATOMICUM_GLASS,
+				Bars.TEE, true, ANATOMICUM_STONE)
+		kit_casement(u, _g + 10.00, 2.85, half, ANATOMICUM_SASH, ANATOMICUM_GLASS, Bars.TEE)
+		kit_casement(u, _g + 14.65, 2.50, half * 0.86, ANATOMICUM_SASH, ANATOMICUM_GLASS, Bars.MULLION)
+		if not lobby or absf(u - door) > 2.4:
+			kit_panes([u], [_g + 1.25], half * 1.52, 1.05, ANATOMICUM_FRAME, 0.06, false)
+	kit_shade(0.07, width - 0.07, _g + 18.5, 0.38, ANATOMICUM_WALL)
+	if lobby:
+		kit_shade(0.1, door - 1.6, _g + 3.25, 0.2, ANATOMICUM_WALL)
+		kit_shade(door + 1.6, width - 0.1, _g + 3.25, 0.2, ANATOMICUM_WALL)
+		kit_gateway(door, _g + 0.18, 3.58, 1.24, ANATOMICUM_STONE, false)
+		kit_lobby(door - 0.95, door + 0.95, 3.23, Color("#82725d"), true)
+
+
+## Regular, simpler court sashes on the returns and the service ranges.
+func _anatomicum_court_side(a: Vector2, b: Vector2, out: Vector2, rows: Array, glass: Color) -> void:
+	var width := kit_front_out(a, b, out)
+	if width < 3.0:
+		return
+	kit_night("public_dark")
+	var cols := _spread(0.8, width - 0.8, maxi(1, roundi(width / 4.4)))
+	kit_panes(cols, rows, 1.30, 1.65, glass)
+
+
+## Two wings framing the neoclassical entrance, and the four pilasters on the projected portico.
+func _forensic_street_faces(front: PackedVector2Array, entry: PackedVector2Array) -> void:
+	var width := kit_front_out(front[0], front[1], _out(front, front[0], front[1]))
+	kit_night("public_dark")
+	for side in 2:
+		var section := Vector2(0.9, 17.0) if side == 0 else Vector2(width - 17.0, width - 0.9)
+		var rhythm := [1, 1, 1, 1.15, -0.5] if side == 0 else [-0.5, 1.15, 1, 1, 1]
+		var cols := kit_rhythm(section.x, section.y, rhythm)
+		for u: float in cols:
+			kit_tenement_window(u, _g + 1.34, 2.47, 0.73, ANATOMICUM_FRAME, ANATOMICUM_STONE,
+					Head.NONE, ANATOMICUM_GLASS, Bars.TEE)
+			kit_tenement_window(u, _g + 6.03, 2.68, 0.79, ANATOMICUM_FRAME, ANATOMICUM_STONE,
+					Head.LINTEL, ANATOMICUM_GLASS, Bars.TEE)
+		kit_shade(section.x - 0.5, section.y + 0.18, _g + 10.39, 0.24, FORENSIC_WALL)
+		kit_shade(section.x - 0.5, section.y + 0.18, _g + 5.19, 0.17, FORENSIC_WALL)
+	width = kit_front_out(entry[0], entry[1], _out(entry, entry[0], entry[1]))
+	kit_night("public_dark")
+	kit_lesenes(0.18, width - 0.18, _g + 0.55, _g + 9.47, 4, ANATOMICUM_STONE, 0.47)
+	kit_shade(0.1, width - 0.1, _g + 10.46, 0.45, FORENSIC_WALL)
+	var cols := kit_rhythm(0.55, width - 0.55, [1.6, 1.6, 1.6])
+	for u: float in cols:
+		kit_casement(u, _g + 5.83, 2.63, 0.59, ANATOMICUM_FRAME, ANATOMICUM_GLASS, Bars.TEE,
+				true, ANATOMICUM_STONE)
+	kit_gateway(width * 0.5, _g + 0.16, 3.92, 0.85, ANATOMICUM_STONE, false)
+	kit_lobby(width * 0.5 - 0.69, width * 0.5 + 0.69, 3.56, Color("#92806b"), true)
+
+
+# --- Park Avenue (docs/landmarks/specs/park_avenue.md) ---------------------------------------
+
+const PARK_AVENUE_ORIGIN := Vector2(-1324.3, 945.7)
+const PARK_AVENUE_AXIS := Vector2(0.939, -0.345)
+const PARK_AVENUE_WALL := Color("#415361")
+const PARK_AVENUE_STONE := Color("#c5c1b6")
+const PARK_AVENUE_ROOF := Color("#72787b")
+const PARK_AVENUE_FRAME := Color("#222b31")
+const PARK_AVENUE_GLASS := Color("#526b7c")
+
+
+func _find_park_avenue() -> void:
+	var outline := _landmark("Park Avenue")
+	if outline.size() >= 3:
+		_add_site("park_avenue", [outline])
+
+
+## The pale seven-storey street wing wraps the tall glass return at its east end.
+func _build_park_avenue(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(PARK_AVENUE_ORIGIN, PARK_AVENUE_ORIGIN + PARK_AVENUE_AXIS)
+	var foot := _g - 0.8
+	var street := _lpoly([[0.0, 0.0], [64.3, 0.0], [64.3, 9.2], [74.35, 9.2],
+			[74.35, 14.7], [0.0, 14.7]])
+	var base := _lpoly([[0.0, 0.0], [64.3, 0.0], [64.3, 9.2], [74.35, 9.2],
+			[74.35, 12.9], [0.0, 12.9]])
+	_prism(base, foot, _g + 4.2, PARK_AVENUE_WALL.darkened(0.14), Color.TRANSPARENT)
+	_prism(street, _g + 4.2, _g + 26.0, PARK_AVENUE_STONE, PARK_AVENUE_ROOF)
+	_soffit(street, _g + 4.2, PARK_AVENUE_STONE.darkened(0.20))
+	var tower := _lpoly([[64.3, -37.6], [76.5, -37.6], [76.5, 9.2], [64.3, 9.2],
+			[64.3, -7.0], [62.15, -7.0], [62.15, -21.4], [64.3, -21.4]])
+	_prism(tower, foot, _g + 15.2, PARK_AVENUE_WALL, Color.TRANSPARENT)
+	_prism(tower, _g + 15.2, _g + 55.5, PARK_AVENUE_GLASS, PARK_AVENUE_ROOF.darkened(0.12),
+			M_SKIN + float(S_DARK) / 16.0, M_STONE)
+	_collide(base)
+	_collide(tower)
+
+	var plant := _lrect(Rect2(2.8, 1.65, 43.9, 10.6))
+	_prism(plant, _g + 26.0, _g + 30.0, PARK_AVENUE_WALL.darkened(0.10), PARK_AVENUE_ROOF)
+	_lbox(54.3, 3.0, 5.0, 0.95, _g + 26.0, _g + 26.55, Color("#606c52"))
+	_lbox(54.3, 12.2, 5.0, 0.85, _g + 26.0, _g + 26.55, Color("#606c52"))
+	var crown := _lpoly([[64.75, -36.9], [75.75, -36.9], [75.75, -20.9],
+			[68.7, -20.9], [68.7, -6.9], [75.75, -6.9], [75.75, 8.6], [64.75, 8.6]])
+	_prism(crown, _g + 55.5, _g + 59.0, PARK_AVENUE_WALL.darkened(0.18), PARK_AVENUE_ROOF)
+	_lbox(72.2, -14.0, 1.25, 3.6, _g + 55.5, _g + 56.55, PARK_AVENUE_ROOF.lightened(0.16))
+	_park_avenue_facades(street, base, tower, crown)
+
+
+## Stone sill bands on the seven-storey Wspolna wing, glass and thin verticals on the tower.
+func _park_avenue_facades(street: PackedVector2Array, base: PackedVector2Array,
+		tower: PackedVector2Array, crown: PackedVector2Array) -> void:
+	var width := kit_front_out(street[4], street[5], _out(street, street[4], street[5]))
+	kit_night("office_rows")
+	var street_rhythm := [2, 2, 2, 2, 1, -0.5, 2, 2, 2, 2, 1, 2, 2, 2, 2, 1]
+	var rows := [_g + 4.95, _g + 8.38, _g + 11.81, _g + 15.24, _g + 18.67, _g + 22.10]
+	for u: float in kit_rhythm(0.52, width - 0.52, street_rhythm):
+		var half := 1.67 if u < 21.0 or u > 28.0 else 1.06
+		for y: float in rows:
+			kit_casement(u, y, 2.65, half, PARK_AVENUE_FRAME, PARK_AVENUE_GLASS, Bars.NONE, false)
+	kit_shade(0.15, width - 0.15, _g + 25.99, 0.60, PARK_AVENUE_STONE)
+
+	width = kit_front_out(base[4], base[5], _out(base, base[4], base[5]))
+	kit_night("retail_podium")
+	var seam := width * 0.335
+	kit_ribbon(0.46, seam - 0.35, _g + 0.26, 3.42, 1.35, PARK_AVENUE_FRAME, PARK_AVENUE_GLASS)
+	kit_ribbon(seam + 0.35, width - 0.46, _g + 0.26, 3.42, 1.35, PARK_AVENUE_FRAME, PARK_AVENUE_GLASS)
+	kit_shade(0.05, width - 0.05, _g + 4.12, 0.16, PARK_AVENUE_WALL)
+
+	width = kit_front_out(street[0], street[1], _out(street, street[0], street[1]))
+	kit_night("office_rows")
+	kit_panes(_spread(0.6, width - 0.6, 19), rows, 2.42, 2.52, PARK_AVENUE_GLASS)
+	width = kit_front_out(street[5], street[0], _out(street, street[5], street[0]))
+	kit_night("office_rows")
+	for u: float in kit_rhythm(0.55, width - 0.55, [1, 1, -0.5, 1.4, 1.4]):
+		for y: float in rows:
+			kit_casement(u, y, 2.62, 0.91, PARK_AVENUE_FRAME, PARK_AVENUE_GLASS, Bars.NONE, false)
+
+	var spandrel := PARK_AVENUE_WALL.darkened(0.19)
+	for i in tower.size():
+		var next := (i + 1) % tower.size()
+		width = kit_front_out(tower[i], tower[next], _out(tower, tower[i], tower[next]))
+		kit_night("office_rows")
+		if i in [1, 4, 6]:
+			var module := 1.85 if i == 1 else 1.25
+			kit_curtain(0.12, width - 0.12, _g + 0.2, _g + 15.0, module, 3.7,
+					PARK_AVENUE_GLASS, spandrel, PARK_AVENUE_FRAME)
+			continue
+		var rhythm: Array = [1, 1, 1.5, 1.5, 1, 1]
+		if i == 3:
+			rhythm = [2, 2, 2, -0.5, 3, 3]
+		elif i == 5:
+			rhythm = [2, 2, -0.5, 3, 3]
+		elif i == 7:
+			rhythm = [3, 3, -0.5, 2, 2, 2]
+		var cols := kit_rhythm(0.18, width - 0.18, rhythm)
+		var total := 0.0
+		for group: float in rhythm:
+			total += absf(group)
+		var step := (width - 0.36) / total
+		var col := 0
+		for group: float in rhythm:
+			if group < 0.0:
+				continue
+			var u := cols[col]
+			var half := step * group * 0.5 - 0.085
+			var start := 7.8 if i == 5 else 0.25
+			kit_curtain(u - half, u + half, _g + start, _g + 15.2, 1.35, 3.73,
+					PARK_AVENUE_GLASS, spandrel, PARK_AVENUE_FRAME)
+			col += 1
+		if i == 5:
+			kit_lobby(0.55, width - 0.55, 6.45, Color("#98836b"))
+			kit_shade(0.35, width - 0.35, _g + 7.62, 1.04, PARK_AVENUE_WALL)
+			kit_face(0.06)
+			kit_letters("PARK ARCADE", width * 0.5, _g + 6.84, 0.58, Color("#f4dbb2"), M_LAMP)
+
+	var north := crown[0].lerp(crown[2], 0.09)
+	var south := crown[6].lerp(crown[4], 0.08)
+	kit_aviation([Vector3(north.x, _g + 59.1, north.y), Vector3(south.x, _g + 59.1, south.y)], 0.55)

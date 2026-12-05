@@ -1,0 +1,1 @@
+- SwedeCenter, Collegium Anatomicum and Forensic Medicine, and Park Avenue now have detailed windows, entrances and evening lighting.

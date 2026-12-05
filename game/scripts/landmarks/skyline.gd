@@ -7205,3 +7205,121 @@ func _widok_cut(poly: PackedVector2Array, half: PackedVector2Array) -> PackedVec
 			area = ar
 			best = r
 	return best
+
+
+# --- SwedeCenter (docs/landmarks/specs/swedecenter.md) ---------------------------------------
+
+const SWEDECENTER_ORIGIN := Vector2(-1926.5, 770.5)
+const SWEDECENTER_AXIS := Vector2(0.945, -0.328)
+const SWEDECENTER_WALL := Color("#b7b4a8")
+const SWEDECENTER_ROOF := Color("#777d7f")
+const SWEDECENTER_GLASS := Color("#60798a")
+const SWEDECENTER_FRAME := Color("#333b42")
+
+
+func _find_swedecenter() -> void:
+	var outline := _landmark("SwedeCenter")
+	if outline.size() >= 3:
+		_add_site("swedecenter", [outline])
+
+
+## A recessed shop level under three roof masses. The centre drains toward the rail side.
+func _build_swedecenter(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(SWEDECENTER_ORIGIN, SWEDECENTER_ORIGIN + SWEDECENTER_AXIS)
+	var upper_foot := _g + 3.7
+	var base := _lpoly([[0.0, 0.0], [127.6, 0.0], [127.6, 36.6], [131.9, 36.6],
+			[131.9, 40.6], [96.5, 40.6], [96.5, 38.6], [30.5, 38.6],
+			[30.5, 42.5], [0.0, 42.4]])
+	_prism(base, _g - 0.8, upper_foot, SWEDECENTER_WALL.darkened(0.15), Color.TRANSPARENT)
+	_collide(base)
+	var slab := _lrect(Rect2(0.0, 0.0, 132.5, 42.5))
+	_soffit(slab, upper_foot, SWEDECENTER_WALL.darkened(0.23))
+
+	_prism(_lrect(Rect2(0.0, 0.0, 18.6, 42.5)), upper_foot, _g + 14.7,
+			SWEDECENTER_WALL, SWEDECENTER_ROOF.lightened(0.07))
+	_prism(_lrect(Rect2(114.3, 0.0, 18.2, 42.5)), upper_foot, _g + 14.3,
+			SWEDECENTER_WALL, SWEDECENTER_ROOF.lightened(0.05))
+	var centre := _lrect(Rect2(18.6, 0.0, 95.7, 42.5))
+	var roof := PackedVector3Array()
+	for at: Vector2 in centre:
+		var height := lerpf(10.4, 14.6, _local(at).y / 42.5)
+		roof.append(Vector3(at.x, _g + height, at.y))
+	for i in centre.size():
+		var j := (i + 1) % centre.size()
+		var a := centre[i]
+		var b := centre[j]
+		var out := _out(centre, a, b)
+		_quad(Vector3(a.x, upper_foot, a.y), Vector3(b.x, upper_foot, b.y),
+				roof[j], roof[i], Vector3(out.x, 0.0, out.y), SWEDECENTER_WALL)
+	var normal := (roof[1] - roof[0]).cross(roof[2] - roof[0]).normalized()
+	_quad(roof[0], roof[1], roof[2], roof[3], normal if normal.y > 0.0 else -normal, SWEDECENTER_ROOF)
+
+	var metal := Color("#929694")
+	_lbox(57.0, 12.2, 9.5, 6.2, _g + 10.8, _g + 15.0, metal)
+	for vent: Vector3 in [Vector3(11.3, 10.6, 15.5), Vector3(10.1, 26.6, 16.2),
+			Vector3(28.7, 11.0, 13.2), Vector3(53.4, 11.7, 15.8),
+			Vector3(91.0, 27.8, 14.8), Vector3(105.1, 39.0, 15.4), Vector3(118.8, 3.7, 15.4)]:
+		_lbox(vent.x, vent.y, 1.45, 0.92, _g + vent.z - 1.5, _g + vent.z, metal)
+	_swedecenter_facades(slab, base)
+
+
+## Long paired glazed fields above the recessed avenue shops and the two end elevations.
+func _swedecenter_facades(slab: PackedVector2Array, base: PackedVector2Array) -> void:
+	var avenue := kit_front_out(slab[2], slab[3], _out(slab, slab[2], slab[3]))
+	_swedecenter_office_bays(avenue, [1.6, 1.6, -0.5, 1, 1, 1, 1, 1, 1, 1, 1,
+			1, 1, 1, 1, 1, 1, 1, 1, -0.5, 1.5, 1.5], 4.35, 8.45)
+	kit_shade(0.15, avenue - 0.15, _g + 14.28, 0.28, SWEDECENTER_WALL)
+
+	var west := kit_front_out(slab[3], slab[0], _out(slab, slab[3], slab[0]))
+	_swedecenter_office_bays(west, [1.4, 1, 1, -0.55, 1, 1, 1.4], 4.35, 8.45)
+	var east := kit_front_out(slab[1], slab[2], _out(slab, slab[1], slab[2]))
+	_swedecenter_office_bays(east, [1.2, 1, 1, -0.55, 1, 1, 1.2], 4.35, 8.45)
+	var rear := kit_front_out(slab[0], slab[1], _out(slab, slab[0], slab[1]))
+	kit_night("office_rows")
+	for y: float in [4.35, 7.45]:
+		for range_pair: Vector2 in [Vector2(1.4, 18.0), Vector2(19.3, 53.0),
+				Vector2(55.1, 89.8), Vector2(91.6, 113.5), Vector2(115.0, rear - 1.3)]:
+			kit_ribbon(range_pair.x, range_pair.y, _g + y, 2.18, 3.0, SWEDECENTER_FRAME, SWEDECENTER_GLASS)
+
+	for edge: int in [4, 6, 8, 9, 1]:
+		var next := (edge + 1) % base.size()
+		var width := kit_front_out(base[edge], base[next], _out(base, base[edge], base[next]))
+		var rhythm: Array = [1, 1, 1, 1, 1]
+		if edge == 6:
+			rhythm = [1, 1, 1, 1, 1, -1.15, 1, 1, 1, 1, 1]
+		var cols := kit_rhythm(0.7, width - 0.7, rhythm)
+		kit_night("retail_podium")
+		for u: float in cols:
+			kit_shopfront(u, _g + 0.22, _g + 2.5, width / (rhythm.size() * 2.65),
+					SWEDECENTER_FRAME, SWEDECENTER_GLASS.darkened(0.07), SWEDECENTER_FRAME)
+		kit_shade(0.2, width - 0.2, _g + 3.61, 0.37, SWEDECENTER_WALL)
+		if edge == 6:
+			kit_lobby(width * 0.457, width * 0.543, 3.1, Color("#92816c"))
+			kit_face(2.48)
+			for u: float in [6.3, 11.7, 17.4, 22.8, 28.6, 34.9, 41.2, 47.9, 53.3, 59.2]:
+				kit_pilaster(u, _g - 0.18, _g + 3.70, SWEDECENTER_WALL, 0.78, 1.08)
+		elif edge == 1:
+			kit_face(2.81)
+			for u: float in [3.0, 8.7, 14.4, 20.1, 25.8, 31.5]:
+				kit_pilaster(u, _g - 0.18, _g + 3.70, SWEDECENTER_WALL, 0.76, 0.95)
+
+
+func _swedecenter_office_bays(width: float, rhythm: Array, first: float, second: float) -> void:
+	kit_night("office_rows")
+	var total := 0.0
+	for weight: float in rhythm:
+		total += absf(weight)
+	var step := (width - 1.8) / total
+	var cols := kit_rhythm(0.9, width - 0.9, rhythm)
+	var k := 0
+	for weight: float in rhythm:
+		if weight <= 0.0:
+			continue
+		var u := cols[k]
+		var half := step * weight * 0.5 - 0.27
+		kit_ribbon(u - half, u + half, _g + first, 3.0, step * 0.42, SWEDECENTER_FRAME, SWEDECENTER_GLASS)
+		kit_ribbon(u - half, u + half, _g + second, 4.12, step * 0.42, SWEDECENTER_FRAME,
+				SWEDECENTER_GLASS.lightened(0.08))
+		k += 1

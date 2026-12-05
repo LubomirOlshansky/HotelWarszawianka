@@ -821,6 +821,15 @@ const INFO := {
 	"kam_trachtenberga": ["Kamienica Trachtenberga",
 			"Zielone mansardy nad dwiema częściami kamienicy.",
 			"Green mansards flank the tenement's open court."],
+	"swedecenter": ["SwedeCenter",
+			"Niski biurowiec nad torami przy Żelaznej.",
+			"A low office block above the railway by Żelazna."],
+	"collegium_anatomicum": ["Collegium Anatomicum",
+			"Dwa gmachy uczelni medycznej po obu stronach Oczki.",
+			"Two medical university buildings on opposite sides of Oczki."],
+	"park_avenue": ["Park Avenue",
+			"Kamienne skrzydło i szklana wieża przy Wspólnej.",
+			"A stone wing and glass tower on Wspólna."],
 	"zegar": ["Kamienica pod Zegarem",
 			"Secesyjna kamienica z zegarem przy Chłodnej 20.",
 			"An Art Nouveau tenement with a clock at Chłodna 20."],
@@ -2384,6 +2393,9 @@ func _find_sites() -> void:
 	_find_nsa()
 	_find_polna_sites()
 	_find_koszykowa_oczki_buildings()
+	_find_swedecenter()
+	_find_collegium_anatomicum()
+	_find_park_avenue()
 	_find_nowowiejska()
 	_find_dabrowskiego_czackiego()
 	_find_dziekanka_row()
@@ -2818,6 +2830,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_kam_brenkina(s)
 			"kam_trachtenberga":
 				_build_kam_trachtenberga(s)
+			"swedecenter":
+				_build_swedecenter(s)
+			"collegium_anatomicum":
+				_build_collegium_anatomicum(s)
+			"park_avenue":
+				_build_park_avenue(s)
 			"zegar":
 				_build_zegar(s)
 			"sanepid":
