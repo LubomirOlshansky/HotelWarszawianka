@@ -137,11 +137,25 @@ SITE_NAMES = ["Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "R
               "Muzeum Wodociągów i Kanalizacji",
               "Telewizja Polska", "Naczelny Sąd Administracyjny",
               'Dom Katolicki "Roma"',  # Named outline, west wing and auditorium.
+              "Mercure Warszawa Grand", "Mercure Warszawa Centrum",
+              "Polska Grupa Energetyczna", "Centrum Giełdowe",
+              "Central Point",  # Row 205: tower, podium and recessed ground-floor parts
               "Biblioteka Publiczna m.st. Warszawy"]  # Koszykowa library's unnamed rear halls
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")
 SITE_AREAS = [
+    (1590.0, 1192.0, 1689.0, 1305.0),       # WTS DESKA hall, squash club, annexe and parking shed
+    (1458.0, 906.0, 1506.0, 945.0),         # Przystań Warszafka's two beach-club pavilions
+    (1389, 663, 1419, 701),      # port_majami
+    (1383, 738, 1480, 902),      # port_halls and port_wtw
+    (1302, 743, 1326, 783),      # port_boatyard
+    (-1841.0, -1094.0, -1837.0, -1089.0),  # Opera: west slab
+    (-1797.0, -1140.0, -1792.0, -1136.0),  # Opera: palace range
+    (-1771.0, -1080.0, -1766.0, -1076.0),  # Opera: east slab
+    (-1600.0, -88.0, -1520.0, -9.0),      # Igrek's slab, stairs and low court wings
+    (-1444.0, -331.0, -1429.0, -293.0),   # Brenkin's two adjoining ranges
+    (-1982.0, -826.0, -1978.0, -822.0),   # Trachtenberg's courtyard outline
     (-1094.0, 758.0, -1086.0, 765.0),       # Dom Katolicki Roma: unnamed rear stage and dressing wing
     (-253.0, -1350.0, -250.0, -1347.0),     # Bednarska 2/4: the unnamed hall in the bathhouse's LoD2 run
     (-725.0, -1668.0, -641.0, -1580.0),  # Plac Zamkowy north: individual unnamed building outlines in SKINS
@@ -261,6 +275,7 @@ SITE_AREAS = [
     # The 14 unnamed Jana Pawła II retail partitions and the Nowolipie 17B slab.
     (-2119.0, -1033.0, -2074.0, -966.0),
     (-2217.0, -1047.0, -2214.0, -1043.0),  # Pasaż Muranów: unnamed south retail outline
+    (-2174.0, -1405.0, -2169.0, -1401.0),  # SP 210: unnamed covered link beside the named school and gym
     (-450.0, 1580.0, -385.0, 1670.0),       # Kościół Zbawiciela's nave and towers (landmarks.gd ZB_*; MDM's box ends at z 1620)
     (-490.0, 1525.0, -350.0, 1615.0),       # Plac Zbawiciela's colonnades (landmarks.gd _find_zbawiciela_plac: the 7.6 m roof parts)
     # the church kit (landmarks.gd CHURCHES): the outline under each church's `at` point

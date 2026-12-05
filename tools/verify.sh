@@ -164,7 +164,8 @@
 # nearest stand and the route's owner rule (the committed centrum.json, headless, ~20 s).
 # TD-13 step 4: `targetroute` runs game/tools/check_target_route.gd: the road route to any target
 # (target_route.gd) on the real lane graph: one search per goal, a moving goal, another owner's
-# route winning, none in the air or far from roads (headless, ~5 s).
+# route winning, none in the air or far from roads (headless, ~5 s). The road arrow (2026-12-03):
+# `roadarrow` runs game/tools/check_road_arrow.gd (the guide point on six simulated drives, ~5 s).
 # Loop couriers: `couriers` runs game/tools/check_couriers.gd: the Pędzik couriers waiting at the kebab
 # stands at night (1 or 2, none by day, the race's take), the kerb riders on the real lane graph (the
 # count in the band, on the kerb line, through the junctions), the swerve / hop on synthetic inputs and
@@ -442,6 +443,8 @@
 # synthetic lines) and --check (the map carries the gates its rules give: gaps where a path or a
 # service drive crosses a fence, wall or hedge, gate posts at the openings the bake cut; no map beyond
 # centrum.json, CI too).
+# PT-63 (2026-12-03): `graftgraph` runs tools/graft_graph.py --selftest (the graph-only splice's rules on a
+# synthetic graph: kept indices, trims, splits with their stop lines and portals, service edges, drift, scc; no map).
 # City objects plan step 5 (2026-11-14): `objecttypes` runs tools/object_types.py --selftest (the
 # barrier type rules on synthetic lines, the OSM reader in both formats, its copies of the wall
 # builder's hand lists against city_barriers.gd; no map, CI too).
@@ -1480,6 +1483,15 @@ for s in $want; do
 				0) row PASS "barriergates" $secs "$(grep '^barrier_gates: [0-9]' $logs/barriergates.log | tail -1)" ;;
 				*) row FAIL "barriergates" $secs "$(grep -m1 'FAIL' $logs/barriergates.log) ($logs/barriergates.log)" ;;
 			esac ;;
+		graftgraph)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/graft_graph.py --selftest > $logs/graftgraph.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "graftgraph" $secs "$(grep '^graft_graph selftest' $logs/graftgraph.log | tail -1)" ;;
+				*) row FAIL "graftgraph" $secs "$(grep -m1 'FAIL' $logs/graftgraph.log) ($logs/graftgraph.log)" ;;
+			esac ;;
 		objecttypes)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/object_types.py --selftest > $logs/objecttypes.log 2>&1
@@ -1962,6 +1974,10 @@ for s in $want; do
 		maptrack) check maptrack '^check_map_track:' --script res://tools/check_map_track.gd ;;
 		markers) check markers '^check_map_markers:' --script res://tools/check_map_markers.gd ;;
 		targetroute) check targetroute '^check_target_route:' --script res://tools/check_target_route.gd ;;
+		# The road arrow (F 2026-12-03): target_route.gd's guide point on six drives of the real lane graph
+		# (Rondo ONZ to Kemal, the Palm to Kemal and to Klub DESKA; follower, shortcut and stubborn drivers):
+		# arrival, arrow flips, re-plans, the guide near the lanes and off the buildings, the turn hints (headless, ~5 s).
+		roadarrow) check roadarrow '^check_road_arrow:' --script res://tools/check_road_arrow.gd ;;
 		# 2026-11-23: the Autopilot hunts' road route (playtest_route.gd): where on the road, three drives by
 		# road from the PT-60 spot, the rc entry points on a stand-in Main (headless, ~10 s).
 		playtestroute) check playtestroute '^check_playtest_route:' --script res://tools/check_playtest_route.gd ;;

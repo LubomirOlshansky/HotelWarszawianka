@@ -194,7 +194,8 @@ const BUDGET := {
 	"dom_partii": 14300,  # 2026-11-21 teaser 4 (F): café guests and dogs at the tables, then the courtyard by the bar (deckchairs, a stage, crowds): 13593 tris; earlier: 2026-11-12 rebuilt whole from F's photos: 5202 tris; 2026-11-19 the arcade, terrace, cafés and tables: 7225 tris, +0 draw calls
 	"eon41": 1300,  # 2026-11-13 photo rebuild (F): the power company's L-block, curve, medallions, glass tower, lantern
 	"asp37": 1600,  # 2026-11-13 the Academy of Fine Arts: the 1914 school and JEMS's wing
-	"deski": 2300,
+	"deski": 2900,
+	"plaza_przystan": 1850,
 	"rynek": 3100,
 	"syrenka": 480,
 	"syrenka_powisle": 1400,  # 2026-11-20: rebuilt at its real spot with the basin, the wall, the spouts and the slopes
@@ -485,6 +486,8 @@ const BUDGET := {
 	"port_majami": 4200,
 	"port_wtw": 1400,
 	"port_halls": 900,
+	"port_boatyard": 1800,
+	"port_basin": 3650,
 	"monkey_love": 2400,
 	"stadion_pkp": 1900,
 	"wschodnia": 7000,
@@ -589,6 +592,25 @@ const BUDGET := {
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
 	"kit_sampler": 5600,  # the facade kit's test building, not a city site: 4585 measured with the 14 lean parts II of 2026-11-28 (was 4400 for the first lean block, 2985 before it)
+	"mik": 1550,
+	"kamienica_osnosa": 2150,
+	"strzelnica_legia": 205,
+	"wiselka": 850,
+	"bursa_salezjanska": 2420,
+	"graniczna_a": 2800,
+	"graniczna_b": 2750,
+	"dom_studencki_4": 1550,
+	"bursa_6": 1700,
+	"sp_210": 1750,
+	"mercure_grand": 3800, "mercure_centrum": 2450,
+	"pge_hq": 1850, "centrum_gieldowe": 2750,
+	# Row 203
+	"atrium_centrum": 2100, "atrium_plaza": 2050, "deloitte_house": 1800,
+	# Row 204
+	"ministerstwo_rozwoju": 3650, "urzad_miasta": 1900, "uokik": 2475,
+	# Row 205
+	"opera_kameralna": 1360, "central_point": 2500, "igrek": 2490,
+	"kam_brenkina": 1480, "kam_trachtenberga": 825,
 }
 ## Known defects per site: {"zfight": n, "degenerate": n, "badnormal": n, "float": n}.
 ## Towarowa 22's drone taxi hovers 7 m over its pad by design (the "Warsaw of the future").

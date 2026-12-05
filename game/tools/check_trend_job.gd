@@ -57,7 +57,7 @@ const DZEMINI := Vector2(-900.0, 300.0)
 const KUKLA_1 := Vector2(500.0, 900.0)
 const KUKLA_2 := Vector2(1000.0, 900.0)
 const DEST := Vector2(-2000.0, 0.0)
-const GATE := Vector2(1475.0, 985.0)
+const GATE := Vector2(1628.0, 1328.0)
 const PLACES := {
 	"rondo_daszynskiego": DEST,
 	"plac_zbawiciela": Vector2(500.0, 500.0),
@@ -158,7 +158,7 @@ class PlayGraph extends LaneGraph:
 	var off := Vector2(10.0, 0.0)
 	func _init() -> void:
 		super({"nodes": [], "scc": [], "edges": [], "ctrl": []}, null)
-	func snap(p: Vector2, reach: float, _heading := Vector2.ZERO, _scc_only := false, _ground_only := false, _no_tunnel := false) -> Array:
+	func snap(p: Vector2, reach: float, _heading := Vector2.ZERO, _scc_only := false, _ground_only := false, _no_tunnel := false, _no_access := false) -> Array:
 		for q: Vector2 in no_road:
 			if q.distance_to(p) < 60.0:
 				return []

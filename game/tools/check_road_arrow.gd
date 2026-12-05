@@ -1,0 +1,344 @@
+extends SceneTree
+## The road arrow (F 2026-12-03, target_route.gd `guide_point`): drives legs of the real lane graph
+## (map/centrum.json) with the HUD stand-in (fakes.gd Hud), the real marker registry and the real
+## target route, a simulated car on the lanes that picks its way at each junction, and the buildings'
+## footprints as the "clear line" test. F's legs: Rondo ONZ's corner to Kebab u Kemala's kerb (the
+## Tajny klient leg), the Palm to Kemal, the Palm to Klub DESKA (the island goal by Most
+## Łazienkowski). Drivers (the arrow-driver brief, 2026-12-03):
+##   follower  takes, at each junction, the way the arrow points (and drives straight at the goal
+##             when the arrow does: the last stretch, an island);
+##   shortcut  takes another way than the arrow at 3 junctions and cuts once across open ground;
+##   stubborn  ignores the arrow for 20 s (random ways), then follows it.
+## Each run passes when the car arrives within MAX_S, the arrow flipped (over 90° within 2 s) at most
+## MAX_FLIPS times, there was no stall over STALL_S caused by the arrow (no guide, or the car going
+## round one edge again and again), the guide point stood near a lane (LANE_SHARE of its samples),
+## and the arrow pointed across a building at most BLOCK_SHARE of the time (the straight arrow's share
+## is printed beside it). The follower on F's leg also sees at least one turn hint with a street name
+## before a turn, and none while off the route.
+## Usage: godot --headless --path game --script res://tools/check_road_arrow.gd
+
+const LaneGraph := preload("res://scripts/lane_graph.gd")
+const MapMarkers := preload("res://scripts/map_markers.gd")
+const TargetRoute := preload("res://scripts/target_route.gd")
+const Fakes := preload("res://tools/fakes.gd")
+
+const DT := 1.0 / 20.0
+const SPEED := 12.0
+const OFFROAD_SPEED := 7.0
+const ARRIVE_M := 25.0
+const MAX_S := 900.0
+const MAX_FLIPS := 2
+const STALL_S := 3.0
+const LANE_SHARE := 0.95
+const BLOCK_SHARE := 0.25
+const CELL := 32.0
+
+const ONZ := Vector2(-1738, 111)
+const KEMAL := Vector2(-1642, 765)
+const PALM := Vector2(-214, 238)
+const DESKA := Vector2(1474, 985)
+
+var problems: Array[String] = []
+var graph: LaneGraph
+## The buildings' footprints and a grid of them (cell key -> indices).
+var shapes: Array[PackedVector2Array] = []
+var cells := {}
+var rng := RandomNumberGenerator.new()
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	if not data is Dictionary:
+		print("check_road_arrow: FAIL (no map/centrum.json)")
+		quit(1)
+		return
+	var map := Fakes.FlatMap.new()
+	map.roof_level = -INF
+	root.add_child(map)
+	graph = LaneGraph.new(data["graph"], map)
+	_footprints(data["buildings"])
+	rng.seed = 20261203
+	var runs := [["onz-kemal", ONZ, KEMAL, "follower"], ["onz-kemal", ONZ, KEMAL, "shortcut"], ["onz-kemal", ONZ, KEMAL, "stubborn"],
+			["palm-kemal", PALM, KEMAL, "follower"], ["palm-deska", PALM, DESKA, "follower"], ["palm-kemal", PALM, KEMAL, "shortcut"]]
+	var lines: Array[String] = []
+	for r: Array in runs:
+		lines.append(_drive(r[0], r[1], r[2], r[3]))
+	for l in lines:
+		print("check_road_arrow: " + l)
+	map.queue_free()
+	if problems.is_empty():
+		print("check_road_arrow: OK (%d runs)" % runs.size())
+		quit(0)
+	else:
+		for p in problems:
+			print("check_road_arrow: PROBLEM %s" % p)
+		print("check_road_arrow: FAIL (%d problems)" % problems.size())
+		quit(1)
+
+
+## One leg with one driver; its summary line (problems go to `problems`).
+func _drive(leg: String, from: Vector2, goal: Vector2, mode: String) -> String:
+	var hud := Fakes.Hud.new()
+	root.add_child(hud)
+	var tr := TargetRoute.new(hud, graph)
+	tr.line_clear = _clear
+	var start := graph.snap(from, 80.0, Vector2.ZERO, true)
+	if start.is_empty():
+		problems.append("%s %s: no lane near the start" % [leg, mode])
+		return "%s %s: no start" % [leg, mode]
+	var e := int(start[0])
+	var s := float(start[2])
+	var car := graph.point_at(e, s)
+	hud.car_at = car
+	hud.heading = graph.direction(e, s)
+	hud.markers.set_target(goal, Color.ORANGE)
+	var t := 0.0
+	var no_guide := 0.0
+	var worst_gap := 0.0
+	var samples := 0
+	var near_lane := 0
+	var blocked := 0
+	var blocked_straight := 0
+	var sample_t := 0.0
+	var visits := {}
+	var looped := false
+	var deviations := 0
+	var junctions := 0
+	var cut_done := false
+	var cut_to := Vector2.INF
+	var cut_t := 0.0
+	var hints := {}
+	var hint_off_route := 0
+	var first_hint := ""
+	var arrived := false
+	var tick_us := 0
+	var ticks := 0
+	var straight_drive := false
+	while t < MAX_S:
+		var t0 := Time.get_ticks_usec()
+		tr.tick(DT)
+		tick_us += Time.get_ticks_usec() - t0
+		ticks += 1
+		t += DT
+		if car.distance_to(goal) <= ARRIVE_M:
+			arrived = true
+			break
+		# The arrow's samples.
+		if tr.guide == Vector2.INF:
+			no_guide += DT
+			worst_gap = maxf(worst_gap, no_guide)
+		else:
+			no_guide = 0.0
+		if tr.hint_side != 0 or tr.hint_exit != 0:
+			if not tr.on_route:
+				hint_off_route += 1
+			var key := "%s %s" % ["→" if tr.hint_side > 0 else ("←" if tr.hint_side < 0 else "o%d" % tr.hint_exit), tr.hint_street]
+			if not hints.has(key):
+				hints[key] = roundi(car.distance_to(graph.point_at(e, s)))
+				if first_hint == "" and tr.hint_street != "":
+					first_hint = "%s at %d,%d" % [key, roundi(car.x), roundi(car.y)]
+		sample_t += DT
+		if sample_t >= 0.5 and tr.guide != Vector2.INF and not tr.straight:
+			sample_t = 0.0
+			samples += 1
+			if not graph.snap(tr.guide, 15.0, Vector2.ZERO, true).is_empty():
+				near_lane += 1
+			if not _clear(car, tr.guide):
+				blocked += 1
+			if not _clear(car, goal):
+				blocked_straight += 1
+		# The car.
+		if cut_to != Vector2.INF or straight_drive:
+			var aim := cut_to if cut_to != Vector2.INF else tr.guide
+			if aim == Vector2.INF:
+				aim = goal
+			var step := minf(OFFROAD_SPEED * DT, car.distance_to(aim))
+			var way := (aim - car).normalized()
+			car += way * step
+			hud.heading = way
+			cut_t += DT
+			if cut_to != Vector2.INF and (car.distance_to(cut_to) < 0.5 or cut_t > 20.0):
+				cut_to = Vector2.INF
+				var back := graph.snap(car, 30.0, way, true)
+				if back.is_empty():
+					back = graph.snap(car, 60.0, Vector2.ZERO, true)
+				e = int(back[0])
+				s = float(back[2])
+				car = graph.point_at(e, s)
+			elif straight_drive and not tr.straight and tr.guide != Vector2.INF:
+				straight_drive = false  # the arrow went back to the road: back on a lane
+				var back2 := graph.snap(car, 40.0, Vector2.ZERO, true)
+				if not back2.is_empty():
+					e = int(back2[0])
+					s = float(back2[2])
+					car = graph.point_at(e, s)
+			hud.car_at = car
+			continue
+		if mode != "stubborn" or t > 20.0:
+			if tr.straight and car.distance_to(goal) <= TargetRoute.FINAL_M:
+				straight_drive = true
+				continue
+		if mode == "shortcut" and not cut_done and t > 25.0:
+			var cut := _open_cut(car, goal)
+			if cut != Vector2.INF:
+				cut_done = true
+				cut_to = cut
+				cut_t = 0.0
+				print("check_road_arrow: %s %s cuts across open ground %d,%d -> %d,%d" % [leg, mode, roundi(car.x), roundi(car.y), roundi(cut.x), roundi(cut.y)])
+				continue
+		s += SPEED * DT
+		while s >= graph.e_len[e]:
+			s -= graph.e_len[e]
+			var n: int = graph.e_b[e]
+			var opts := _options(e, n)
+			if opts.is_empty():
+				problems.append("%s %s: a dead end at node %d" % [leg, mode, n])
+				break
+			var pick := opts[0]
+			var aim2 := tr.guide if tr.guide != Vector2.INF else goal
+			var ranked := _rank(opts, n, aim2)
+			pick = ranked[0]
+			if opts.size() >= 2:
+				junctions += 1
+				if mode == "stubborn" and t <= 20.0:
+					pick = opts[rng.randi() % opts.size()]
+				elif mode == "shortcut" and deviations < 3 and junctions % 3 == 2:
+					pick = ranked[1]
+					deviations += 1
+			e = pick
+			visits[e] = int(visits.get(e, 0)) + 1
+			if int(visits[e]) > 4:
+				looped = true
+		car = graph.point_at(e, minf(s, graph.e_len[e]))
+		hud.car_at = car
+		hud.heading = graph.direction(e, minf(s, graph.e_len[e]))
+	var tag := "%s %s" % [leg, mode]
+	if not arrived:
+		problems.append("%s: did not arrive in %.0f s (%.0f m left)" % [tag, MAX_S, car.distance_to(goal)])
+	if tr.arrow_flips > MAX_FLIPS:
+		problems.append("%s: %d arrow flips (at most %d)" % [tag, tr.arrow_flips, MAX_FLIPS])
+	if worst_gap > STALL_S:
+		problems.append("%s: no guide for %.1f s" % [tag, worst_gap])
+	if looped:
+		problems.append("%s: the car went round one edge more than 4 times" % tag)
+	var lane_share := float(near_lane) / maxf(1.0, float(samples))
+	var block_share := float(blocked) / maxf(1.0, float(samples))
+	var straight_share := float(blocked_straight) / maxf(1.0, float(samples))
+	if lane_share < LANE_SHARE:
+		problems.append("%s: the guide point near a lane %.0f %% of the time (want %.0f %%)" % [tag, lane_share * 100.0, LANE_SHARE * 100.0])
+	if block_share > BLOCK_SHARE:
+		problems.append("%s: the arrow across a building %.0f %% of the time (want under %.0f %%)" % [tag, block_share * 100.0, BLOCK_SHARE * 100.0])
+	if hint_off_route > 0:
+		problems.append("%s: a turn hint while off the route (%d frames)" % [tag, hint_off_route])
+	if mode == "follower" and leg == "onz-kemal" and first_hint == "":
+		problems.append("%s: no turn hint with a street name" % tag)
+	if mode == "shortcut" and (deviations < 3 or (leg == "onz-kemal" and not cut_done)):
+		problems.append("%s: the shortcut driver did %d detours, cut %s" % [tag, deviations, cut_done])
+	var line := "%s: %s in %.0f s, flips %d, replans %d, searches %d, no-guide max %.1f s, guide near a lane %.0f %%, across a building %.0f %% (straight arrow %.0f %%), hints %d (first %s), %.0f us a tick" % [
+			tag, "arrived" if arrived else "NOT arrived", t, tr.arrow_flips, tr.replans, tr.searches, worst_gap, lane_share * 100.0,
+			block_share * 100.0, straight_share * 100.0, hints.size(), first_hint, float(tick_us) / maxf(1.0, float(ticks))]
+	print("check_road_arrow: %s hints: %s" % [tag, ", ".join(hints.keys())])
+	tr.free()
+	hud.queue_free()
+	return line
+
+
+## The ways on from node `n` coming by edge `e`: in the connected network and in play, not closed,
+## not back the way it came unless nothing else.
+func _options(e: int, n: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var back := -1
+	for f in graph.node_out[n]:
+		if graph.node_scc[graph.e_b[f]] == 0 or not graph.in_play(graph.node_pos[graph.e_b[f]]) or graph.closed_at(f, minf(1.0, graph.e_len[f])):
+			continue
+		if f == graph.e_reverse[e]:
+			back = f
+			continue
+		out.append(f)
+	if out.is_empty() and back >= 0:
+		out.append(back)
+	return out
+
+
+## The options best first by how well their first 15 m agree with the way to `aim`.
+func _rank(opts: PackedInt32Array, n: int, aim: Vector2) -> PackedInt32Array:
+	var at := graph.node_pos[n]
+	var want := (aim - at).normalized()
+	var scored: Array = []
+	for f in opts:
+		var p := graph.point_at(f, minf(15.0, graph.e_len[f]))
+		scored.append([(p - at).normalized().dot(want), f])
+	scored.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var out := PackedInt32Array()
+	for x: Array in scored:
+		out.append(int(x[1]))
+	if out.size() == 1:
+		out.append(out[0])
+	return out
+
+
+## A cut across open ground: a clear straight 40-70 m from the car toward the goal (within 50° of it)
+## that ends near a lane; INF when there is none here.
+func _open_cut(car: Vector2, goal: Vector2) -> Vector2:
+	var want := (goal - car).normalized()
+	for deg: float in [0.0, 20.0, -20.0, 40.0, -40.0]:
+		for l: float in [70.0, 55.0, 40.0]:
+			var to := car + want.rotated(deg_to_rad(deg)) * l
+			if not _clear(car, to):
+				continue
+			var mid := car.lerp(to, 0.5)
+			if not graph.snap(mid, 12.0, Vector2.ZERO, true).is_empty():
+				continue  # along a road: not a cut across open ground
+			if graph.snap(to, 25.0, Vector2.ZERO, true).is_empty():
+				continue
+			return to
+	return Vector2.INF
+
+
+func _footprints(list: Array) -> void:
+	for b: Dictionary in list:
+		var p: Array = b.get("p", [])
+		if p.size() < 6:
+			continue
+		var poly := PackedVector2Array()
+		var lo := Vector2.INF
+		var hi := -Vector2.INF
+		for i in range(0, p.size() - 1, 2):
+			var v := Vector2(float(p[i]), float(p[i + 1]))
+			poly.append(v)
+			lo = lo.min(v)
+			hi = hi.max(v)
+		var idx := shapes.size()
+		shapes.append(poly)
+		for cx in range(floori(lo.x / CELL), floori(hi.x / CELL) + 1):
+			for cz in range(floori(lo.y / CELL), floori(hi.y / CELL) + 1):
+				var key := Vector2i(cx, cz)
+				var here: PackedInt32Array = cells.get(key, PackedInt32Array())
+				here.append(idx)
+				cells[key] = here
+
+
+## No building footprint on the straight line from a to b.
+func _clear(a: Vector2, b: Vector2) -> bool:
+	var seen := {}
+	var n := maxi(1, ceili(a.distance_to(b) / (CELL * 0.5)))
+	for k in n + 1:
+		var p := a.lerp(b, float(k) / float(n))
+		var key := Vector2i(floori(p.x / CELL), floori(p.y / CELL))
+		if not cells.has(key):
+			continue
+		for idx in cells[key]:
+			if seen.has(idx):
+				continue
+			seen[idx] = true
+			var poly: PackedVector2Array = shapes[idx]
+			for i in poly.size():
+				if Geometry2D.segment_intersects_segment(a, b, poly[i], poly[(i + 1) % poly.size()]) != null:
+					return false
+			if Geometry2D.is_point_in_polygon(b, poly):
+				return false
+	return true

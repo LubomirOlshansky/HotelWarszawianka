@@ -17,7 +17,7 @@ extends SceneTree
 ## only records what happens there) instead of looking for a plaza.
 ## Then the edge cases' legs (docs: drivable-city-2 guidance-edge-cases.md, F 2026-12-03):
 ## - `deska` (cases 1 and 6): the Palm's kerb to WTS DESKA's gate (trend_job.gd DESKI_GATE, the
-##   padel club by Most Łazienkowski, on an island across two roads), over the river's bridges;
+##   drive at Zaruskiego 8, on the spit south of Most Łazienkowski);
 ## - `tunnel` (case 6): through Tunel Wisłostrady, from TUNNEL_IN m before its first end to
 ##   TUNNEL_IN m past its far one (the way traffic may drive it);
 ## - `kemal_north` (case 2): to Kemal's kerb (on the south carriageway of Aleje Jerozolimskie) from
@@ -543,6 +543,8 @@ func _arrow_point(dt: float) -> Vector2:
 	if arrow != "road":
 		return goal
 	var g: Variant = route.call("guide_point")
+	if g is Vector3:  # target_route.gd's guide_point() is a world point (Vector3.INF: none)
+		g = Vector2((g as Vector3).x, (g as Vector3).z)
 	return g if g is Vector2 and (g as Vector2).is_finite() else goal
 
 

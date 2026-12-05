@@ -102,6 +102,7 @@ garage               quick
 ghostgate            quick
 governor             quick
 grades               quick
+graftgraph           quick
 graftproof           quick
 ground               ground    slow
 grounded             quick
@@ -218,6 +219,7 @@ ride-police          local     slow
 rideplay             quick
 rides                quick
 rivals               quick
+roadarrow            quick
 roadlife             quick
 roadprofiles         smoke
 roads                roads
