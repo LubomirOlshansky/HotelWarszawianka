@@ -97,6 +97,21 @@ func _check_pick() -> void:
 
 func _check_lines(digest: PackedStringArray) -> void:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
+	# The whole file still parses into groups of [Polish, English] or [Polish, English, {notes}]
+	# (audit of #1379: no dialogue check of its own guards the shape), and `_about` names the groups.
+	var groups := 0
+	for g in d:
+		if String(g).begins_with("_"):
+			continue
+		groups += 1
+		_expect(d[g] is Array, "dialogue.json group %s is not a list" % g)
+		if not d[g] is Array:
+			continue
+		for e in d[g]:
+			var ok: bool = e is Array and e.size() in [2, 3] and e[0] is String and e[1] is String and (e.size() == 2 or e[2] is Dictionary)
+			_expect(ok, "dialogue.json group %s has a malformed line: %s" % [g, str(e).left(60)])
+	_expect(String(d.get("_about", "")).contains("radio_city"), "dialogue.json `_about` does not name radio_city")
+	digest.append("%d dialogue groups parse" % groups)
 	var lines: Array = d.get("radio_city", [])
 	_expect(not lines.is_empty(), "dialogue.json has no radio_city group")
 	var deny: Array = []
@@ -156,6 +171,24 @@ func _check_dialogue(digest: PackedStringArray) -> void:
 	dlg.city_said.clear()
 	_expect(not dlg.city_line(one, 0.5).is_empty(), "city_line said nothing about a fresh match")
 	_expect(dlg.city_line(one, 0.5).is_empty(), "city_line named the match twice in a row")
+	# The memory rule over CITY_MEMORY facts: never the same fact twice in a row, and none of the
+	# last CITY_MEMORY again while a fresh one is there.
+	dlg.city_said.clear()
+	var five: Array[Dictionary] = []
+	for k in Dialogue.CITY_MEMORY + 1:
+		five.append(CityNow._fact("m:%d" % k, "match"))
+	var prev := ""
+	for k in 12:
+		dlg.city_line(five, float(k % 3) / 3.0)
+		var now := String(dlg.city_said.back())
+		_expect(now != prev, "the host named %s twice in a row" % now)
+		_expect(dlg.city_said.count(now) == 1, "the host named %s again within %d" % [now, Dialogue.CITY_MEMORY])
+		prev = now
+	# A tag with no line: nothing said, no error, nothing remembered.
+	dlg.city_said.clear()
+	var odd: Array[Dictionary] = [CityNow._fact("odd", "no_such_tag")]
+	_expect(dlg.city_line(odd, 0.5).is_empty(), "city_line said something for a tag with no line")
+	_expect(dlg.city_said.is_empty(), "city_line remembered a fact it did not name")
 	# city_facts from a clock and the two nodes (a stand-in for each).
 	dlg.city_now = Callable()
 	dlg.city_clock = func() -> Dictionary: return {"hour": 10.0, "weekday": 4}
