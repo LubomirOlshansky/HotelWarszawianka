@@ -2482,7 +2482,7 @@ func _start_phone_bench() -> void:
 	moments.stop()
 	base_size = FollowCamera.DEFAULT_SIZE
 	camera_pitch = -FollowCamera.DEFAULT_PITCH  # the bench's numbers at the game's look, whatever the player chose
-	top_down = false
+	top_down = fcam.set_mode(FollowCamera.VIEW_NORMAL)  # and no rising chase: the bench measures the classic view
 	car.global_transform = _spawn
 	car.vel = Vector3.ZERO
 	car.forward_speed = 0.0
@@ -2528,7 +2528,7 @@ func _end_phone_bench(done: bool) -> void:
 	cam_focus = car.global_position
 	base_size = _phone_saved["size"]
 	camera_pitch = _phone_saved["pitch"]
-	top_down = _phone_saved["top_down"]
+	top_down = fcam.set_mode(settings.camera_view) or _phone_saved["top_down"]
 	var w: Array = _phone_saved["wallet"]
 	wallet.zl = w[0]
 	wallet.respect = w[1]
@@ -4525,7 +4525,7 @@ func _load_settings() -> void:
 		base_size = FollowCamera.AERIAL_VIEW if settings.camera_view == FollowCamera.VIEW_AERIAL else settings.view
 	if not flags._flag_pitch:
 		camera_pitch = -settings.pitch
-	top_down = top_down or settings.camera_view == FollowCamera.VIEW_TOP_DOWN  # --topdown, or DEV's
+	top_down = fcam.set_mode(settings.camera_view if flags.camera_view < 0 else flags.camera_view) or top_down  # DEV's, --camview=, --topdown
 	model_name = flags._flag_model if flags._flag_model != "" else OS.get_model_name()
 	# Mac step 1 (mac_mode.gd): the iPhone app on a Mac picks and draws as a computer.
 	Tiers.mac = MacMode.active()
@@ -4642,7 +4642,7 @@ func _rotate_camera(direction: int) -> void:
 ## says which, so it never switches off unnoticed (it did with the old CAM button).
 ## F 2026-11-17: DEV's camera view (FollowCamera.VIEW_*; T toggles top-down), saved; Normal takes the saved zoom, not --size.
 func _set_view(mode: int) -> void:
-	top_down = mode == FollowCamera.VIEW_TOP_DOWN
+	top_down = fcam.set_mode(mode)  # follow_camera.gd keeps the rising chase
 	base_size = FollowCamera.AERIAL_VIEW if mode == FollowCamera.VIEW_AERIAL else settings.view
 	settings.camera_view = mode
 	settings.save()
@@ -5123,7 +5123,7 @@ func _settings_state() -> Dictionary:
 			"master": settings.master, "music": settings.music, "effects": settings.effects, "perf": int(show_perf),
 			"fps": maxi(0, Settings.FPS.find(settings.fps)), "style": style_index,
 			"grade": maxi(0, Grades.SETTING.find(tod.grade)),
-			"angle": FollowCamera.PITCHES.size() if top_down else FollowCamera.PITCHES.find(-camera_pitch), "dev_pitch": FollowCamera.TEST_PITCHES.size() if top_down else FollowCamera.test_pitch_step(-camera_pitch), "ghost": maxi(0, FollowCamera.GHOST_SCALES.find(settings.ghost_scale)), "camera_view": FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, "promo": int(promo != null and promo.on), "test_device": int(settings.test_device), "tajny": int(settings.tajny),
+			"angle": FollowCamera.camera_row(FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, -camera_pitch), "dev_pitch": FollowCamera.TEST_PITCHES.size() if top_down else FollowCamera.test_pitch_step(-camera_pitch), "ghost": maxi(0, FollowCamera.GHOST_SCALES.find(settings.ghost_scale)), "camera_view": FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, "promo": int(promo != null and promo.on), "test_device": int(settings.test_device), "tajny": int(settings.tajny),
 			"weather": weather.mode, "time": tod.look_mode(), "zones": int(zone_cap_on), "handling": settings.handling, "chatter": settings.chatter,
 			"collide": maxi(0, Car.CollideRules.PRESETS.find(car.collide)) if car != null else settings.collide,
 			"soft_fences": int(not soft_things.no_soft) if soft_things != null else int(settings.soft_fences), "character": settings.character,
@@ -5219,11 +5219,11 @@ func _on_setting(key: String, value: Variant) -> void:
 		"angle", "dev_pitch":  # F 2026-11-07 (Obraz) and 2026-12-03 (DEV's test slider): the angle; past the last step, top-down
 			var angle := FollowCamera.angle_of(key == "dev_pitch", int(value))
 			if angle < 0.0:
-				_set_view(FollowCamera.VIEW_TOP_DOWN)
+				_set_view(FollowCamera.view_of(angle))  # -1 top-down, -2 the rising chase (Obraz Wznosząca)
 			else:
 				settings.pitch = angle
 				camera_pitch = -angle
-				if top_down:
+				if top_down or fcam.mode != FollowCamera.VIEW_NORMAL:
 					_set_view(FollowCamera.VIEW_NORMAL)
 		"ghost": settings.ghost_scale = FollowCamera.GHOST_SCALES[clampi(int(value), 0, FollowCamera.GHOST_SCALES.size() - 1)]  # F 2026-12-03: DEV's see-through window (`_update_ghost`)
 		"camera_view":
@@ -7095,7 +7095,7 @@ func _update_camera(dt: float) -> void:
 		# by zoom_step like the speed zoom, and back out when the car returns.
 		var bike: bool = car.model == "bike"
 		var view := base_size * (CoffeeRun.BIKE_VIEW if bike else 1.0) * shot.w
-		var zoom := view * (FollowCamera.TOP_DOWN_ZOOM if top_down else FollowCamera.SPEED_ZOOM) * clampf(speed / (car.top_speed() if bike else car.max_speed * car.top_mult), 0.0, 1.0)
+		var zoom := fcam.speed_zoom(view, speed, car.top_speed() if bike else car.max_speed * car.top_mult, top_down, dt)  # and the rising chase's angle
 		if boat_race != null and boat_race.boating():
 			var share := boat_race.view_share(speed)  # boat_race.gd: the rings stay readable, flat out it opens up
 			view *= share.x
@@ -7205,7 +7205,7 @@ static func heli_widen(above_ground: float) -> float:
 var _boat_look := Vector2.ZERO  ## boat_race.gd `look` this frame: (degrees lower, degrees of roll)
 ## The camera's pitch this frame: the road view's straight down, or the player's setting.
 func _view_pitch() -> float:
-	return TOP_DOWN_PITCH if top_down else minf(camera_pitch + _boat_look.x, -10.0)
+	return TOP_DOWN_PITCH if top_down else minf(fcam.pitch_now(camera_pitch) + _boat_look.x, -10.0)
 
 
 func _camera_far(distance: float, size: float) -> float:
@@ -7220,7 +7220,7 @@ func _camera_far(distance: float, size: float) -> float:
 		above = maxf(cam_focus.y - minf(map.ground_height(cam_focus.x, cam_focus.z), heli.global_position.y - heli.above_ground), 0.0)
 	var low: float = FAR_MARGIN + above / sin(deg_to_rad(maxf(absf(_view_pitch()), 5.0)))
 	# The widest this zoom gets: the car's view at top speed, the helicopter's as it is.
-	var widest := maxf(cam.size, size if flying else base_size * (1.0 + (FollowCamera.TOP_DOWN_ZOOM if top_down else FollowCamera.SPEED_ZOOM)))
+	var widest := maxf(cam.size, size if flying else base_size * (1.0 + fcam.zoom_share(top_down)))
 	var reach: float = maxf(CAMERA_DISTANCE, widest * 1.6) + 0.5 * widest * t + low
 	var diagonal := reach * reach + widest * widest * (aspect * aspect + 1.0)
 	var need: float = distance + 0.5 * cam.size * t + low
