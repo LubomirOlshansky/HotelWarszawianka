@@ -74,6 +74,19 @@ const OFF_MAP_REACH := 6000.0
 ## The stick's (and Classic's steering strip's) reach: a full push is this far from where the
 ## thumb came down (loop 2a's 70 HUD units were 43 pt on the user's Pro Max, 38 on a 6.1").
 const STICK_R := 42.0
+## The slider loop (tester 2026-12-05, "like other games, the button on the line should grow when
+## you press it and the slider should move left and right"): the strip's knob shows at rest
+## (STRIP_KNOB_REST pt) and grows to STRIP_KNOB_HELD over STRIP_KNOB_GROW ms when the thumb comes
+## down, in the accent; a bar STRIP_BAR pt thick runs from the centre to the knob (how much you
+## steer), and the end you steer towards lights from STRIP_LIT of a full push. The hint's plate is
+## STRIP_HINT_HALF (half size, pt); a thumb within STRIP_HINT_GRACE pt of it steers from its centre.
+const STRIP_KNOB_REST := 8.0
+const STRIP_KNOB_HELD := 14.0
+const STRIP_KNOB_GROW := 80.0
+const STRIP_BAR := 5.0
+const STRIP_LIT := 0.08
+const STRIP_HINT_HALF := Vector2(52.0, 12.0)
+const STRIP_HINT_GRACE := 14.0
 ## The pedals and the helicopter's pads: drawn radius and touch reach.
 const BRAKE_R := 36.0
 const BRAKE_REACH := 46.0
@@ -473,6 +486,8 @@ var _mini_yaw := 0.0
 var _stick_index := -1
 var _stick_origin := Vector2.ZERO
 var _stick_point := Vector2.ZERO
+## The slider loop: when the stick's thumb came down (ms), for the knob's growth.
+var _stick_down_ms := 0
 var _brake_index := -1
 ## G13: the nitro bought (the disc shows), the tank 0..1 (the ring), and the finger on it (-1: none).
 var nitro_owned := false
@@ -2674,6 +2689,8 @@ func _process(dt: float) -> void:
 
 func _frame(dt: float) -> void:
 	_messages_tick(dt)
+	if _stick_index != -1 and Time.get_ticks_msec() - _stick_down_ms <= int(STRIP_KNOB_GROW) + 20:
+		_pad.queue_redraw()  # the slider loop: the knob grows over its first frames
 	# The drag's shift button took GAZ's place: the gas stays down while it is up.
 	if _gas_on_pill():
 		gas = true
@@ -3948,6 +3965,30 @@ func stick_active() -> bool:
 	return _stick_index != -1
 
 
+## The steering strip: left / right only; its centre follows a thumb that runs past the end.
+func _strip_to(p: Vector2) -> void:
+	var radius := STICK_R * pt
+	var dx := p.x - _stick_origin.x
+	if absf(dx) > radius:
+		_stick_origin.x += signf(dx) * (absf(dx) - radius)
+	_stick_point = Vector2(p.x, _stick_origin.y)
+	stick = Vector2((_stick_point.x - _stick_origin.x) / radius, 0.0)
+
+
+## The slider loop: whether `p` is on the hinted strip (its plate and STRIP_HINT_GRACE round it),
+## where a thumb steers from the strip's centre instead of from where it landed.
+func _on_strip_hint(p: Vector2) -> bool:
+	var o := _strip_hint_centre()
+	var g := STRIP_HINT_GRACE * pt
+	return absf(p.x - o.x) <= (STRIP_HINT_HALF.x * pt + g) and absf(p.y - o.y) <= (STRIP_HINT_HALF.y * pt + g)
+
+
+## The slider loop: the knob's radius (pt) `ms` after the thumb came down: STRIP_KNOB_REST growing
+## to STRIP_KNOB_HELD over STRIP_KNOB_GROW ms (eased), so the press shows.
+static func strip_knob_r(ms: float) -> float:
+	return lerpf(STRIP_KNOB_REST, STRIP_KNOB_HELD, smoothstep(0.0, STRIP_KNOB_GROW, ms))
+
+
 ## Loop 2a, for screenshots and replays (--stick=x,y --pedal=gas|brake): hold the stick at a
 ## deflection with its centre at `origin` (screen pixels), and a pedal.
 func hold_stick(origin: Vector2, v: Vector2) -> void:
@@ -4135,6 +4176,14 @@ func _input(event: InputEvent) -> void:
 				_stick_origin = touch.position
 				_stick_point = touch.position
 				stick = Vector2.ZERO
+				_stick_down_ms = Time.get_ticks_msec()
+				if scheme == CLASSIC and not flying and _on_strip_hint(touch.position):
+					# The slider loop (tester 2026-12-05: "the slider should move left and right"):
+					# a thumb that lands on the hinted strip steers from the strip's own centre,
+					# so a touch on its arrow steers that way at once (before, the strip centred
+					# under the thumb wherever it landed, so a tap on an arrow steered zero).
+					_stick_origin = Vector2(_strip_hint_centre().x, touch.position.y)
+					_strip_to(touch.position)
 			elif touch.position.y > _row_bottom():
 				# The follow-camera loop: a second finger while the stick's finger has hardly moved
 				# is a pinch (the first finger always took the stick, so a pinch on the left half
@@ -4198,12 +4247,7 @@ func _input(event: InputEvent) -> void:
 			var radius := STICK_R * pt
 			var d := drag.position - _stick_origin
 			if scheme == CLASSIC and not flying:
-				# The steering strip: left / right only; its centre follows a thumb that runs past the end.
-				d.y = 0.0
-				if absf(d.x) > radius:
-					_stick_origin.x += signf(d.x) * (absf(d.x) - radius)
-				_stick_point = Vector2(drag.position.x, _stick_origin.y)
-				stick = Vector2((_stick_point.x - _stick_origin.x) / radius, 0.0)
+				_strip_to(drag.position)
 			else:
 				if d.length() > radius:
 					_stick_origin += d.normalized() * (d.length() - radius)
@@ -4631,15 +4675,7 @@ func _draw_pad() -> void:
 	if touch_off:
 		return  # desktop: --no-touch, nothing below is drawn
 	if _stick_index != -1 and scheme == CLASSIC and not flying:
-		# The steering strip on its plate: arrows at the ends and the thumb's knob.
-		var half := STICK_R * pt
-		var o := _stick_origin
-		_strip_plate.set_corner_radius_all(roundi(16.0 * pt))
-		_pad.draw_style_box(_strip_plate, Rect2(o - Vector2(half + 16.0 * pt, 16.0 * pt), Vector2(half * 2.0 + 32.0 * pt, 32.0 * pt)))
-		for side in [-1.0, 1.0]:
-			var tip := o + Vector2(side * (half + 8.0 * pt), 0)
-			_pad.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-side * 7, -5.5) * pt, tip + Vector2(-side * 7, 5.5) * pt]), SUB)
-		_pad.draw_circle(_stick_point, 13.0 * pt, INK)
+		_draw_strip_held()
 	elif _stick_index != -1:
 		_pad.draw_circle(_stick_origin, STICK_R * pt, Color(CARD_BG, 0.72))
 		_pad.draw_arc(_stick_origin, STICK_R * pt - 0.6 * pt, 0, TAU, 40, Color(1, 1, 1, 0.3), 1.3 * pt)
@@ -4669,15 +4705,44 @@ func _draw_pad() -> void:
 		_draw_nitro(_nitro_centre(), nitro_held)
 
 
-## Where the steering strip lives, on a small plate, until a thumb comes down.
+## Where the steering strip lives, on a small plate, until a thumb comes down: the line, the
+## arrows at its ends and the knob resting in the middle (the slider loop).
 func _draw_strip_hint() -> void:
 	var o := _strip_hint_centre()
 	_strip_plate.set_corner_radius_all(roundi(12.0 * pt))
-	_pad.draw_style_box(_strip_plate, Rect2(o - Vector2(52, 12) * pt, Vector2(104, 24) * pt))
+	_pad.draw_style_box(_strip_plate, Rect2(o - STRIP_HINT_HALF * pt, STRIP_HINT_HALF * 2.0 * pt))
 	_pad.draw_line(o - Vector2(30, 0) * pt, o + Vector2(30, 0) * pt, SUB, 1.6 * pt)
 	for side in [-1.0, 1.0]:
 		var tip := o + Vector2(side * 44, 0) * pt
 		_pad.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-side * 7.5, -6) * pt, tip + Vector2(-side * 7.5, 6) * pt]), INK)
+	_draw_knob(o, STRIP_KNOB_REST * pt, false)
+
+
+## The slider loop: the strip under a thumb: its plate, the centre mark, the bar from the centre to
+## the knob in the accent (how much the car is told to steer), the arrow it steers towards lit,
+## and the knob, grown and lit.
+func _draw_strip_held() -> void:
+	var half := STICK_R * pt
+	var o := _stick_origin
+	_strip_plate.set_corner_radius_all(roundi(16.0 * pt))
+	_pad.draw_style_box(_strip_plate, Rect2(o - Vector2(half + 16.0 * pt, 16.0 * pt), Vector2(half * 2.0 + 32.0 * pt, 32.0 * pt)))
+	_pad.draw_line(o - Vector2(half, 0), o + Vector2(half, 0), Color(SUB, 0.6), 1.6 * pt)
+	_pad.draw_line(o - Vector2(0, 7.0 * pt), o + Vector2(0, 7.0 * pt), SUB, 1.6 * pt)
+	var amount := stick.x
+	if absf(amount) > 0.0:
+		_pad.draw_line(o, Vector2(_stick_point.x, o.y), ACCENT, STRIP_BAR * pt)
+	for side: float in [-1.0, 1.0]:
+		var tip := o + Vector2(side * (half + 8.0 * pt), 0)
+		var lit: bool = amount * side >= STRIP_LIT
+		_pad.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-side * 7, -5.5) * pt, tip + Vector2(-side * 7, 5.5) * pt]),
+				ACCENT if lit else SUB)
+	_draw_knob(_stick_point, strip_knob_r(float(Time.get_ticks_msec() - _stick_down_ms)) * pt, true)
+
+
+## The strip's knob: a dark rim, then the accent (held) or the ink (resting).
+func _draw_knob(c: Vector2, r: float, held: bool) -> void:
+	_pad.draw_circle(c, r + 1.5 * pt, Color(OUTLINE, 0.55))
+	_pad.draw_circle(c, r, ACCENT if held else INK)
 
 
 ## F 2026-11-13: the arrows layout's steering: two see-through round arrows bottom left, in fixed

@@ -491,6 +491,9 @@ const PLAYER_WIDE := 1.9
 ## wait for each other; the town's own cars give up on one after 8 s). A driver's own `race_knot`
 ## (ladder.gd `knot`: Kebabulo's few seconds) stands for it.
 const RACE_KNOT_LAST := 30.0
+## A town car in a junction's curve waits this long for a racer standing across its way before it
+## goes on (the racer that ran a red is the one in the wrong; the 8 s for other crossing cars stays).
+const KNOT_BOX_WAIT := 2.0
 ## Cars across a junction (`_race_cross`). A racer took a crossing car for a car in its way only
 ## within 7 m, and after 1.5 s of waiting for one no longer: at speed that was a dead
 ## stop or a drive through (the race bench: most of the 382 dead stops). Now, coming to a
@@ -3056,7 +3059,11 @@ func _drive(d: Driver, dt: float) -> void:
 						lead_v = maxf(0.0, Vector2(player_vel.x, player_vel.z).dot(fwd))
 		if ((cross and gap == d.cross_gap) or gap == out_gap) and d.v < 0.3 and not d.sees_tram:
 			d.cross_wait += dt
-			if d.cross_wait > (d.race_cross_wait if racer else 8.0):
+			# A town car stopped in a junction's curve for a racer standing across its way (a rival that
+			# chanced a red into the box: each waits for the other) goes after KNOT_BOX_WAIT, not 8 s
+			# (the first race's Low-traffic run stood 10.5 s at Emilii Plater x Świętokrzyska, 4 Dec 2026).
+			var give_up := d.race_cross_wait if racer else (KNOT_BOX_WAIT if d.in_conn and gap == out_gap else 8.0)
+			if d.cross_wait > give_up:
 				d.cross_ignore = 3.0
 				d.cross_wait = 0.0
 				_ov_knots += 1
