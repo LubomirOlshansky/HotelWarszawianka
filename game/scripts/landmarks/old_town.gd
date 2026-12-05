@@ -418,11 +418,11 @@ const ZAMKOWY_TREE_H := 25.6        # the foliage; the star lifts the whole to 2
 const ZAMKOWY_TREE_R := 5.6         # at the lowest skirt
 const ZAMKOWY_STAGE_R := 7.0
 ## The foliage is a lamp too: dark teal-green by day, glowing deep blue-teal at night (the dense LED strings).
-const ZAMKOWY_SPRUCE := Color(0.035, 0.16, 0.17)
-const ZAMKOWY_SPRUCE_LIGHT := Color(0.04, 0.2, 0.24)
+const ZAMKOWY_SPRUCE := Color(0.03, 0.09, 0.11)
+const ZAMKOWY_SPRUCE_LIGHT := Color(0.04, 0.12, 0.15)
 const ZAMKOWY_BLUE := Color(0.18, 0.45, 1.0)
 const ZAMKOWY_ICE := Color(0.55, 0.85, 1.0)
-const ZAMKOWY_DROP := Color(0.96, 0.97, 1.0)
+const ZAMKOWY_DROP := Color(0.55, 0.62, 0.8)
 const ZAMKOWY_STAR := Color(1.0, 0.78, 0.25)
 
 
@@ -449,7 +449,7 @@ func _zamkowy_choinka() -> void:
 		var r0 := _zamkowy_tree_r(h0 - 1.2) + 0.5
 		var r1 := _zamkowy_tree_r(h0 + 3.6) * 0.8
 		var col := ZAMKOWY_SPRUCE_LIGHT if i % 2 == 0 else ZAMKOWY_SPRUCE
-		_mode = M_LAMP + 0.85
+		_mode = M_LAMP + 0.9
 		_frustum(_circle(c, r0, 14), y0, _circle(c, r1, 14), y1, col, col)
 	# the light strings: four spirals of blue and ice round the cone, outside the skirts' edge
 	_no_roof = true
@@ -465,10 +465,10 @@ func _zamkowy_choinka() -> void:
 			var r := _zamkowy_tree_r(h) + 0.16
 			var p := Vector3(c.x + cos(ang) * r, g + h, c.y + sin(ang) * r)
 			if k > 0:
-				_beam(prev, p, 0.3, strands[s], false, M_LAMP + 0.85)
+				_beam(prev, p, 0.22, strands[s] * 0.7, false, M_LAMP + 0.85)
 			prev = p
 	# the big white drops: rings of them down the cone, each ring turned half a gap off the last
-	var rings := 12
+	var rings := 16
 	for q in rings:
 		var h := 2.6 + float(q) * (ZAMKOWY_TREE_H - 4.2) / (rings - 1)
 		var r := _zamkowy_tree_r(h) + 0.35
@@ -476,11 +476,11 @@ func _zamkowy_choinka() -> void:
 		for k in n:
 			var ang := TAU * (float(k) + (0.5 if q % 2 == 1 else 0.0)) / n
 			var at := Vector3(c.x + cos(ang) * r, g + h, c.y + sin(ang) * r)
-			var ring := PackedVector2Array([Vector2(at.x - 0.36, at.z - 0.36), Vector2(at.x + 0.36, at.z - 0.36),
-					Vector2(at.x + 0.36, at.z + 0.36), Vector2(at.x - 0.36, at.z + 0.36)])
+			var ring := PackedVector2Array([Vector2(at.x - 0.42, at.z - 0.42), Vector2(at.x + 0.42, at.z - 0.42),
+					Vector2(at.x + 0.42, at.z + 0.42), Vector2(at.x - 0.42, at.z + 0.42)])
 			_mode = M_LAMP + 0.85
-			_pyramid(ring, at.y, at.y + 0.7, ZAMKOWY_DROP)
-			_pyramid(ring, at.y, at.y - 0.6, ZAMKOWY_DROP)
+			_pyramid(ring, at.y, at.y + 0.5, ZAMKOWY_DROP)
+			_pyramid(ring, at.y, at.y - 1.0, ZAMKOWY_DROP)
 	# the star: two crossing eight-point stars (so it reads from every side), gold with a white heart
 	var top := g + ZAMKOWY_TREE_H + 0.4
 	_mode = M_STONE
@@ -488,8 +488,8 @@ func _zamkowy_choinka() -> void:
 	for rot in 2:
 		var ax := Vector3(cos(rot * PI * 0.5), 0.0, sin(rot * PI * 0.5))
 		var nrm := Vector3(-ax.z, 0.0, ax.x)
-		_zamkowy_star(Vector3(c.x, top + 1.1, c.y), ax, nrm, 1.15, 0.5, ZAMKOWY_STAR)
-		_zamkowy_star(Vector3(c.x, top + 1.1, c.y), ax, nrm, 0.62, 0.3, Color(1.0, 0.97, 0.88), 0.03)
+		_zamkowy_star(Vector3(c.x, top + 1.4, c.y), ax, nrm, 1.6, 0.6, ZAMKOWY_STAR)
+		_zamkowy_star(Vector3(c.x, top + 1.4, c.y), ax, nrm, 0.85, 0.35, Color(1.0, 0.97, 0.88), 0.03)
 	_no_roof = false
 	_mode = M_STONE
 	_collide(_circle(c, ZAMKOWY_STAGE_R, 16))
