@@ -173,6 +173,11 @@ var _ao_file := ""
 var _ao_size := Vector2i.ZERO
 var _water_file := ""
 var _water_size := Vector2i.ZERO
+## 2026-12-05: the natural banks' runs (beaches, green banks: no wall, the car drives in) and their
+## boxes grown by 8 m, kept for the prebuilt game too (index.json's `shore` is the builder's alone):
+## natural_bank, beach_spot.
+@export_storage var _natural_runs: Array[PackedVector2Array] = []
+@export_storage var _natural_boxes: Array[Rect2] = []
 ## Loop 10a: the surface map's shore distance (its R channel: a quarter metre per step inside
 ## water, 0 on dry land), one byte per texel, kept on the CPU for the car's water test
 ## (`shore_distance`); stored zstd-packed so the prebuilt city carries it too (the export
@@ -376,6 +381,12 @@ func setup_streamed(index: Dictionary, building_mat: ShaderMaterial, flat_mat: S
 	_freeze_heights()
 	_ground_normals()
 	_global_shore = _find_shore_lines()
+	_natural_runs.clear()
+	_natural_boxes.clear()
+	for line in _global_shore:
+		if int(line[2]) != 0:
+			_natural_runs.append(line[0])
+			_natural_boxes.append(_poly_box(line[0]).grow(8.0))
 	_index_raised()
 	_make_shared()
 	# The walls look's switch-on (2026-12-05): every sector build asks GpuQuirks.panels() (city_barriers.gd
@@ -2139,10 +2150,10 @@ func beach_spot(dry: Vector3, wet: Vector3) -> Array:
 ## 2026-12-05: whether (x, z) is within `reach` m of a natural bank's run (a beach or a green
 ## bank: no stone, no wall; the car drives in there on purpose). check_water.gd's part 1 and 4.
 func natural_bank(p: Vector2, reach := 8.0) -> bool:
-	for line in _global_shore if not _global_shore.is_empty() else _shore_lines:
-		if int(line[2]) == 0 or not (line[3] as Rect2).grow(reach).has_point(p):
+	for k in _natural_runs.size():
+		if not _natural_boxes[k].grow(maxf(reach - 8.0, 0.0)).has_point(p):
 			continue
-		var poly: PackedVector2Array = line[0]
+		var poly := _natural_runs[k]
 		for i in poly.size() - 1:
 			if Geometry2D.get_closest_point_to_segment(p, poly[i], poly[i + 1]).distance_to(p) <= reach:
 				return true
