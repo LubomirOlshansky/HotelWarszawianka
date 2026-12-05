@@ -99,6 +99,7 @@ func setup(m: Node3D) -> void:
 	christmas = ZamkowyChristmas.new()
 	add_child(christmas)
 	christmas.setup(map, _high, _open, BOX)
+	christmas.show_len = TREE_SHOW
 	christmas.cheered.connect(func(at: Vector3) -> void: if sfx != null: sfx.play_at("crowd_cheer", at))
 	flushed.connect(func(at: Vector3) -> void: if sfx != null: sfx.pigeons(at))
 	_wake(false)
@@ -388,7 +389,7 @@ func _process(dt: float) -> void:
 ## building.gdshader's M_LAMP param 0.85); otherwise they stay on. Costs nothing when it is idle.
 const TREE_SEEN_R := 150.0
 const TREE_COUNT := ZamkowyChristmas.COUNT_T
-const TREE_LIGHT_UP := 9.0
+const TREE_LIGHT_UP := 4.5   # F 2026-12-05 on the phone: "the light-up should be faster" (was 9 s)
 const TREE_SHOW := TREE_COUNT + TREE_LIGHT_UP
 const TREE_H := 28.0
 var _tree_t := -1.0

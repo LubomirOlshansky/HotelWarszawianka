@@ -22,7 +22,8 @@ extends SceneTree
 ## Towarowa 22 is a quarter: its box's middle is the printing hall's open frame and the 28 m tanks
 ## block, under the heli's 45 m; its towers stand at the box's west edge and stop it there.
 ## Strzelnica Legia (2026-12-04): the tallest roof-grid cell is 4.6 m above ground, below the 6 m flight floor.
-const FLY_OVER := ["monkey_love", "port_wtw", "pp_basin", "bulwary_basen", "bazar", "towarowa22", "noho", "stacja_muzeum", "nocny", "kolejowa", "plac_centralny", "sunken", "underpass", "tarasy_plaza", "schodki_wisla", "plyta_desantu", "barka_wirek", "strzelnica_legia"]  # plyta_desantu: three low beach huts 200 m apart; barka_wirek: an open timber platform whose middle is deck chairs and pallets (2026-11-19)
+## Katakumby: the shallow gallery ridge is below the 6 m flight floor.
+const FLY_OVER := ["monkey_love", "port_wtw", "pp_basin", "bulwary_basen", "bazar", "towarowa22", "noho", "stacja_muzeum", "nocny", "kolejowa", "plac_centralny", "sunken", "underpass", "tarasy_plaza", "schodki_wisla", "plyta_desantu", "barka_wirek", "strzelnica_legia", "katakumby"]  # plyta_desantu: three low beach huts 200 m apart; barka_wirek: an open timber platform whose middle is deck chairs and pallets (2026-11-19)
 ## Monuments lower than the heli's 6 m floor (the monuments pass, part 2): it flies at this height
 ## instead, so their bronze and stone have to stop it.
 const LOW_MONUMENTS := {"maly_powstaniec": 1.5, "starzynski": 2.5, "umschlagplatz": 2.5, "pomnik_wschod": 3.0, "obeliski": 6.0}
@@ -196,6 +197,16 @@ func _fly_checks() -> int:
 			c = Vector2(-560.0, -1606.0)  # the arcades' middle (the box holds the gardens: its middle is a lawn)
 		elif info["key"] == "babka":
 			c = Vector2(-2718.0, -2258.0)  # the tower (the box holds its office block's courtyard: its middle is open air)
+		elif info["key"] == "koneser_works":
+			c = Vector2(1494.0, -2385.0)  # the tall Rektyfikacja hall east of the open square
+		elif info["key"] == "mpwik":
+			c = Vector2(-1952.0, 951.0)  # the east wing on Starynkiewicza Square
+		elif info["key"] == "dom_dziennikarza":
+			c = Vector2(-42.0, -6.0)  # the main roof south of Foksal
+		elif info["key"] == "allegro":
+			c = Vector2(2154.0, -1369.0)  # the north apartment bar, across the open centre of the U
+		elif info["key"] == "katakumby":
+			c = Vector2(-3074.0, -2029.5)  # the gallery roof on the playable east end
 		if str(info["key"]).begins_with("bulwary_"):
 			continue  # the boulevards' 3.6 m pavilions, 2.6 m containers and 25 cm decks: the heli hovers over them
 		if str(info["key"]).begins_with("mw_"):
@@ -266,6 +277,16 @@ func _fly_checks() -> int:
 			alt = LOW_MONUMENTS[info["key"]]
 		var dir := Vector2(1, 0.35).normalized()
 		var start := c + dir * maxf(box.size.length() * 0.5 + 60.0, 160.0)
+		match info["key"]:
+			"koneser_works":
+				dir = Vector2.LEFT  # Approach the hall from the square.
+				start = c + dir * 26.0
+			"mpwik":
+				dir = Vector2.RIGHT
+				start = c + dir * 26.0
+			"dom_dziennikarza", "allegro", "katakumby":
+				dir = Vector2.UP  # Fly in from open ground inside the city edge.
+				start = c + dir * 22.0
 		var sculpture := SCULPTURE_APPROACH.has(info["key"])
 		if sculpture:
 			c = top_at

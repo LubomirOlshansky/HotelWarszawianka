@@ -37,6 +37,8 @@ const BUDGET := {
 		"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
 		"palac_lubomirskich": 2950, "kamienica_krasinskich": 3000,  # Row 214 spec budgets
 		"concept_tower": 2775, "kolmex_prime": 2700,  # Row 215 spec budgets
+		"mpwik": 1450,  # Row 218 spec budget
+		"dom_dziennikarza": 1400, "allegro": 3000, "katakumby": 800,  # Row 219 spec budgets
 		"pomnik_reagana": 240,
 		"pomnik_dmowskiego": 280,
 		"pomnik_roweckiego": 190,
@@ -2015,6 +2017,34 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_389854111"):
 		problems.append("kolmex_prime: the replaced Prime street block is still registered")
 
+	# Row 218. The MPWiK OSM centroid is inside the shell. The LoD2 bounds centre is in the yard.
+	# The existing Filtry and Row 80 cases above cover the other sites in this row.
+	for at: Vector2 in [Vector2(-1961.34, 964.76), Vector2(-1966.20, 964.18)]:
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != "mpwik":
+			problems.append("mpwik: its OSM shell or LoD2 run at %s would stay" % at)
+	for at: Vector2 in [Vector2(-1954.29, 905.10), Vector2(-1977.84, 915.70),
+			Vector2(-2009.69, 918.58), Vector2(-2020.77, 952.41)]:
+		if marks.replaces(at):
+			problems.append("mpwik: the neighbouring map run at %s would be dropped" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_b7812", "pf_b7812"]):
+		problems.append("mpwik: an old street block or photo front is still registered")
+	# Row 219: Foksal has two LoD2 runs and an unmapped pavilion. Allegro and Katakumby
+	# have named rings but no generic building or LoD2 payload inside the surveyed outlines.
+	var row_219 := {
+		"dom_dziennikarza": [Vector2(-38.09, 3.90), Vector2(-51.59, 0.80), Vector2(-59.5, 4.4)],
+		"allegro": [Vector2(2154.38, -1368.79), Vector2(2136.21, -1338.48), Vector2(2182.58, -1339.78)],
+		"katakumby": [Vector2(-3268, -2051), Vector2(-3162.6, -2039.4), Vector2(-3057, -2027.7)],
+	}
+	for key: String in row_219:
+		for at: Vector2 in row_219[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: the mapped shell or volume at %s survives its model" % [key, at])
+	for at: Vector2 in [Vector2(-25.58, 26.10), Vector2(-42.79, 33.50), Vector2(-11, -20),
+			Vector2(2132, -1378), Vector2(2084, -1368), Vector2(2158.91, -1344.21), Vector2(2191.74, -1340.86),
+			Vector2(-3147, -1941), Vector2(-3147, -2129), Vector2(-3090, -2020)]:
+		if row_219.has(_host_at(marks, at, {}).get("key", "")):
+			problems.append("Row 219: a neighbour or open court at %s is inside the replacement zone" % at)
+
 
 func _check_railway_plaza(marks) -> void:
 	var pavilion_key := "srodmiescie"
@@ -2089,6 +2119,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks._id = k + 1
 	var walls0 := map._wall_faces.size()
 	match key:
+		"mpwik", "dom_dziennikarza", "allegro", "katakumby":
+			marks.build(rec, Rect2(), key)
 		"palac_lubomirskich", "kamienica_krasinskich", "concept_tower", "kolmex_prime":
 			marks.build(rec, Rect2(), key)
 		"biurowiec_sklepienie", "prokuratura_praga", "kamienica_rozyckiego", "helvetia", "zus_senatorska":

@@ -42,6 +42,8 @@ const BUDGET := {
 	"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
 	"palac_lubomirskich": 2950, "kamienica_krasinskich": 3000,  # Row 214 spec budgets
 	"concept_tower": 2775, "kolmex_prime": 2700,  # Row 215 spec budgets
+	"mpwik": 1450,  # Row 218, budget set in the Phase 1 spec.
+	"dom_dziennikarza": 1400, "allegro": 3000, "katakumby": 800,  # Row 219 spec budgets
 	"pomnik_reagana": 240,
 	"pomnik_dmowskiego": 280,
 	"pomnik_roweckiego": 190,
