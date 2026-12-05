@@ -1,0 +1,1 @@
+- Astoria, Centrum Jasna and Hotel Mazowiecki now have their own street fronts and rooflines. Office windows thin out late, while the hotel keeps a scatter of lit rooms and a warm entrance.

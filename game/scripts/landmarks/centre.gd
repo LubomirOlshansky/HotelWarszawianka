@@ -7884,3 +7884,325 @@ func _park_avenue_facades(street: PackedVector2Array, base: PackedVector2Array,
 	var north := crown[0].lerp(crown[2], 0.09)
 	var south := crown[6].lerp(crown[4], 0.08)
 	kit_aviation([Vector3(north.x, _g + 59.1, north.y), Vector3(south.x, _g + 59.1, south.y)], 0.55)
+## docs/landmarks/specs/astoria.md. Three roof levels on the mapped wedge.
+const ASTORIA_WALL := Color("#4c5861")
+const ASTORIA_ACCENT := Color("#c8c4b7")
+const ASTORIA_FRAME := Color("#252f37")
+const ASTORIA_GLASS := Color("#455664")
+const ASTORIA_BRONZE := Color("#a5885f")
+
+
+func _build_astoria(site: Dictionary) -> void:
+	var body := kit_ccw(_simplify(site["zone"][0], 0.32))
+	_g = _ground_under(body)
+	_mode = M_STONE
+	kit_front(Vector2(-747.4, 90.9), Vector2(-659.7, 61.3))
+	var foot := _g + 5.0
+	var base := _ring_out(body, -0.75)
+	var charcoal := Color("#333e46")
+	var east_wall := Color("#626a71")
+	var planted := Color("#748354")
+	var dry_terrace := Color("#817861")
+	var metal := Color("#737d84")
+	var plant_deck := Color("#595e63")
+	_prism(base, _g - 0.9, foot, charcoal, Color.TRANSPARENT)
+	_strip(base, body, foot, charcoal, true)
+	_collide(base)
+
+	var cuts := PackedFloat32Array([-7.0, 39.6, 76.35, 98.0])
+	var heights := PackedFloat32Array([37.3, 32.4, 28.2])
+	var tiers: Array[PackedVector2Array] = []
+	for i in heights.size():
+		var slice := _lrect(Rect2(cuts[i], -2.0, cuts[i + 1] - cuts[i], 36.0))
+		var part := kit_ccw(_largest(Geometry2D.intersect_polygons(body, slice)))
+		tiers.append(part)
+		var top := _g + heights[i]
+		for k in part.size():
+			var a := part[k]
+			var b := part[(k + 1) % part.size()]
+			var ua := _local(a).x
+			var ub := _local(b).x
+			# The shared face begins at the shorter neighbour's deck.
+			if i > 0 and absf(ua - cuts[i]) < 0.02 and absf(ub - cuts[i]) < 0.02:
+				continue
+			var y0 := foot
+			if i + 1 < heights.size() and absf(ua - cuts[i + 1]) < 0.02 and absf(ub - cuts[i + 1]) < 0.02:
+				y0 = _g + heights[i + 1]
+			_wall(a, b, y0, top, _out(part, a, b), east_wall if i == 2 else ASTORIA_WALL)
+		_cap(part, top, dry_terrace if i == 0 else planted)
+
+	var west_deck := _g + heights[0]
+	var crown := _circle(_w(0.2, 5.15), 4.9, 16)
+	var inner := _circle(_w(0.2, 5.15), 4.35, 16)
+	_prism(crown, west_deck, _g + 40.2, metal.darkened(0.12), Color.TRANSPARENT)
+	_prism(inner, west_deck, _g + 40.2, metal.darkened(0.26), Color.TRANSPARENT)
+	_strip(inner, crown, _g + 40.2, metal)
+	var west_plant := kit_ccw(_lpoly([[13.0, 2.5], [36.2, 2.5], [36.2, 25.9],
+		[22.2, 27.9], [17.8, 26.2], [13.3, 22.1], [11.0, 17.4], [11.0, 5.0]]))
+	_prism(west_plant, west_deck, _g + 39.15, metal, plant_deck)
+	_parapet(west_plant, _g + 39.15, 1.65, metal)
+	_lbox(21.0, 7.0, 8.0, 2.25, _g + 39.15, _g + 41.0, metal, M_STONE, metal.lightened(0.32))
+	_lbox(21.7, 20.9, 5.1, 2.65, _g + 39.15, _g + 41.4, metal, M_STONE, metal.lightened(0.24))
+	_lbox(30.7, 20.6, 4.4, 4.6, _g + 39.15, _g + 40.42, metal, M_STONE, dry_terrace)
+	var middle_deck := _g + heights[1]
+	_lbox(44.6, 9.0, 4.3, 4.8, middle_deck, _g + 34.5, metal, M_STONE, dry_terrace)
+	var middle_plant := _rect(62.85, 11.1, 11.85, 9.55)
+	_prism(middle_plant, middle_deck, _g + 34.25, metal, plant_deck)
+	_parapet(middle_plant, _g + 34.25, 1.55, metal)
+	_lbox(64.5, 6.2, 7.3, 2.15, _g + 34.25, _g + 35.65, metal, M_STONE, metal.lightened(0.33))
+	_lbox(61.7, 15.3, 5.0, 2.65, _g + 34.25, _g + 35.45, metal, M_STONE, metal.lightened(0.25))
+	_lbox(81.1, 8.0, 3.0, 5.3, _g + 28.2, _g + 28.28, planted, M_STONE, Color("#956f59"))
+	_astoria_facades(tiers, base, crown)
+
+
+func _astoria_facades(tiers: Array[PackedVector2Array], base: PackedVector2Array,
+		crown: PackedVector2Array) -> void:
+	# Brokla is split across the simplified ring's two west edges. The bow counts
+	# from the recess around the nose, with each bay fitted to its own facet.
+	var rhythms := [
+		{1: [1, 1], 2: [1, 1, 1, 0.8], 3: [1], 4: [1.15, 1.1, 1, 1, 1, 1, 1],
+			5: [1], 6: [1], 7: [1], 8: [1], 9: [1], 10: [1.2, 1, 1, 1, 1, 1, 1],
+			11: [1, 1, 1, 1, 1, -0.6]},
+		{0: [1, 1, 1, -1.2, 1, 1, 1, 1, 1, 0.8],
+			2: [-0.6, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -0.6]},
+		{0: [0.9, 1, 1, 1, -0.72, 1, 0.9], 2: [1, 1, 1, 1, 1, 1],
+			3: [-0.45, 1, 1, 1.25, 0.9, 1, 1, 1, -0.45]},
+	]
+	for tier in tiers.size():
+		var part := tiers[tier]
+		for edge: int in rhythms[tier]:
+			var a := part[edge]
+			var b := part[(edge + 1) % part.size()]
+			var width := kit_front_out(a, b, _out(part, a, b))
+			if tier == 1 and edge == 0:
+				kit_night("office_rows", 32.4)
+				var service := kit_rhythm(0.28, width - 0.28, rhythms[tier][edge])
+				kit_panes(service, [_g + 5.9, _g + 9.54, _g + 13.18, _g + 16.82,
+					_g + 20.46, _g + 24.1, _g + 27.74], 2.46, 2.74, ASTORIA_GLASS)
+				for u: float in service:
+					kit_lesenes(u - 1.43, u - 1.43, _g + 5.4, _g + 31.9, 1, ASTORIA_ACCENT, 0.29)
+			else:
+				_astoria_elevation(width, rhythms[tier][edge], tier, tier == 0 and edge in [5, 6, 7, 8, 9])
+
+	for i in base.size():
+		var a := base[i]
+		var b := base[(i + 1) % base.size()]
+		var width := kit_front_out(a, b, _out(base, a, b))
+		kit_night("office_rows")
+		var rhythm := [1, 1, -0.75, 1, 1, 1, 1, -0.75, 1, 1, 1]
+		if width < 38.0:
+			rhythm = [1, 1.12, 1, 1] if width > 16.0 else [1]
+		var bays := kit_rhythm(0.22, width - 0.22, rhythm)
+		var hw := minf((width - 0.6) / (2.0 * rhythm.size()) - 0.19, 2.12)
+		for j in bays.size():
+			var u := bays[j]
+			if (i == 1 and j in [1, 2]) or (i in [7, 8, 9, 10, 11]) or (i == 6 and j == 2):
+				kit_lobby(u - hw, u + hw, 3.77, Color("#ad9673"))
+				kit_lesenes(u, u, _g + 0.1, _g + 3.97, 1, ASTORIA_FRAME, 0.09)
+			else:
+				kit_shopfront(u, _g + 0.16, _g + 3.71, hw, ASTORIA_FRAME, ASTORIA_GLASS, ASTORIA_WALL)
+		kit_shade(0.07, width - 0.07, _g + 4.93, 0.38, ASTORIA_WALL)
+
+	# Follow three facets of the roof drum so the letters sit against the metal.
+	for i in [7, 8, 9]:
+		var a := crown[i]
+		var b := crown[i + 1]
+		var width := kit_front_out(a, b, _out(crown, a, b))
+		kit_letters({7: "RA", 8: "T", 9: "AS"}[i], width * 0.5, _g + 38.68, 1.0,
+				Color("#f0dabc"), M_LAMP)
+
+
+func _astoria_elevation(width: float, rhythm: Array, tier: int, rounded: bool) -> void:
+	kit_night("office_rows", [37.3, 32.4, 28.2][tier])
+	kit_flat(3.4)
+	var total := 0.0
+	for weight: float in rhythm:
+		total += absf(weight)
+	var unit := (width - 0.18) / total
+	var bays := kit_rhythm(0.09, width - 0.09, rhythm)
+	var bay := 0
+	for weight: float in rhythm:
+		if weight < 0.0:
+			continue
+		var u := bays[bay]
+		bay += 1
+		if tier == 0:
+			var hw := unit * weight * (0.44 if rounded else 0.46)
+			kit_curtain(u - hw, u + hw, _g + 5.45, _g + 36.88, 2.0 * hw,
+					3.49, ASTORIA_GLASS, ASTORIA_GLASS.darkened(0.16), ASTORIA_FRAME)
+			kit_face(0.071)
+			kit_lesenes(u - hw, u - hw, _g + 5.45, _g + 36.88, 1, ASTORIA_ACCENT,
+					0.11 if rounded else 0.30)
+			kit_face(0.0)
+		else:
+			var hw := unit * weight * (0.38 if tier == 1 else 0.33)
+			var rows := [5.9, 9.54, 13.18, 16.82, 20.46, 24.1, 27.74] if tier == 1 \
+					else [5.9, 9.5, 13.1, 16.7, 20.3, 23.9]
+			for y: float in rows:
+				kit_casement(u, _g + y, 2.83, hw, ASTORIA_FRAME, ASTORIA_GLASS, Bars.NONE, false)
+			kit_lesenes(u - hw - 0.13, u - hw - 0.13, _g + 5.43, _g + (31.89 if tier == 1 else 27.9),
+					1, ASTORIA_ACCENT, 0.27 if tier == 1 else 0.56)
+	var bands := [16.60, 27.48, 31.30] if tier == 0 else [13.05, 23.85]
+	kit_face(0.102 if tier == 0 else 0.0)
+	for y: float in bands:
+		if tier == 0:
+			kit_shade(0.04, width - 0.04, _g + y, 0.60, ASTORIA_BRONZE.darkened(0.48))
+		else:
+			# The joint passes under the finish strips at the storey line.
+			kit_face(0.024)
+			kit_shade(0.08, width - 0.08, _g + y - 0.09, 0.21, ASTORIA_FRAME)
+
+
+## docs/landmarks/specs/centrum_jasna.md. Narrow office bar with a canted metal roof.
+const JASNA_WALL := Color("#c8c0ad")
+const JASNA_ACCENT := Color("#63727b")
+const JASNA_FRAME := Color("#333c42")
+const JASNA_GLASS := Color("#526873")
+
+
+func _build_centrum_jasna(site: Dictionary) -> void:
+	kit_front(Vector2(-881.4, -172.0), Vector2(-851.9, -104.9))
+	var outline := kit_ccw(_simplify(site["zone"][0], 0.32))
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var bar := kit_ccw(_lpoly([[-0.3, -2.13], [1.17, -17.0], [10.37, -16.63],
+		[22.1, -15.74], [73.91, -13.82], [73.3, 0.0], [67.07, -0.01],
+		[66.89, 2.65], [4.79, 3.52], [2.79, 3.09], [1.07, 1.78], [0.0, 0.0]]))
+	var base := kit_ccw(_largest(Geometry2D.offset_polygon(bar, -1.85, Geometry2D.JOIN_MITER)))
+	var stone := JASNA_WALL
+	var glass_mass := Color("#596a75")
+	var deck_colour := Color("#a7a094")
+	var zinc := Color("#8995a0")
+	var rooflight := Color("#40566a")
+	var foot := _g + 5.2
+	var deck := _g + 27.0
+	_prism(base, _g - 0.85, foot, glass_mass.darkened(0.16), Color.TRANSPARENT)
+	var soffit := Geometry2D.triangulate_polygon(bar)
+	for i in range(0, soffit.size(), 3):
+		var a := bar[soffit[i]]
+		var b := bar[soffit[i + 1]]
+		var c := bar[soffit[i + 2]]
+		_tri(Vector3(a.x, foot, a.y), Vector3(b.x, foot, b.y), Vector3(c.x, foot, c.y),
+				Vector3.DOWN, glass_mass, Vector2(-1.0, -1.0), Vector2(-1.0, -1.0),
+				Vector2(-1.0, -1.0), -1.0)
+	for i in bar.size():
+		var a := bar[i]
+		var b := bar[(i + 1) % bar.size()]
+		_wall(a, b, foot, deck, _out(bar, a, b), glass_mass if a.distance_to(b) > 45.0 else stone)
+	_cap(bar, deck, deck_colour)
+	_parapet(bar, deck, 0.45, stone)
+	_collide(base)
+	var stair := kit_ccw(_lpoly([[2.6, -23.4], [10.55, -23.1], [10.31, -16.35], [2.12, -16.72]]))
+	_prism(stair, _g - 0.85, _g + 24.5, glass_mass, Color("#626970"))
+	_collide(stair)
+
+	var shoulders := _rect(38.5, -8.9, 30.5, 5.4)
+	_frustum(_rect(38.5, -8.9, 30.5, 5.95), deck, shoulders, _g + 29.75, zinc)
+	_frustum(shoulders, _g + 29.75, _rect(38.5, -7.6, 30.5, 3.05), _g + 32.0, zinc, zinc)
+	# Broad rooflight and solar surfaces read as roof colours at driving zoom.
+	var p := _w(18.5, -14.1)
+	var q := _w(59.5, -14.1)
+	var r := _w(59.5, -10.85)
+	var s := _w(18.5, -10.85)
+	var low := _g + 29.93
+	var high := _g + 31.93
+	_quad(Vector3(p.x, low, p.y), Vector3(q.x, low, q.y), Vector3(r.x, high, r.y),
+			Vector3(s.x, high, s.y), Vector3(-_b.x * 2.0, 3.25, -_b.y * 2.0).normalized(), rooflight)
+	p = _w(72.98, -12.0)
+	q = _w(72.98, -1.55)
+	r = _w(69.18, -1.55)
+	s = _w(69.18, -12.0)
+	_quad(Vector3(p.x, deck + 0.05, p.y), Vector3(q.x, deck + 0.05, q.y),
+			Vector3(r.x, deck + 1.95, r.y), Vector3(s.x, deck + 1.95, s.y),
+			Vector3(_a.x, 2.0, _a.y).normalized(), Color("#43617d"))
+	# Preserve the named elevation edges in the original local frame.
+	var north := _lpoly([[-0.3, -2.13], [1.17, -17.0], [0.0, 0.0], [1.07, 1.78],
+		[2.79, 3.09], [4.79, 3.52], [66.89, 2.65]])
+	var south := _lpoly([[66.89, 2.65], [67.07, -0.01], [73.3, 0.0], [73.91, -13.82]])
+	_jasna_facades(bar, base, stair, north, south)
+
+
+func _jasna_facades(bar: PackedVector2Array, base: PackedVector2Array, stair: PackedVector2Array,
+		north: PackedVector2Array, south: PackedVector2Array) -> void:
+	var office_rows := [_g + 6.38, _g + 10.08, _g + 13.78, _g + 17.48, _g + 21.18]
+	var letter_colour := Color("#cadeff")
+	var north_faces := [[north[0], north[1], [-0.5, 1, 1, 1, 1, 1, 1, -0.45]],
+		[north[2], north[0], [1]], [north[3], north[2], [1]],
+		[north[4], north[3], [0.9]], [north[5], north[4], [0.9]]]
+	for edge: int in north_faces.size():
+		var face: Array = north_faces[edge]
+		var width := kit_front_out(face[0], face[1], _out(bar, face[0], face[1]))
+		kit_night("office_rows", 27.0)
+		kit_flat(2.01)
+		var bays := kit_rhythm(0.16, width - 0.16, face[2])
+		var hw := 0.56 if edge == 0 else 0.46
+		kit_casements(bays, office_rows, 2.15, hw, JASNA_FRAME, JASNA_GLASS, Bars.NONE, false)
+		kit_panes(bays, [_g + 24.35], 2.0 * hw * 0.83, 1.21, JASNA_GLASS)
+		for u: float in bays:
+			for y: float in office_rows:
+				kit_edge_line(Vector2(u - hw + 0.04, y + 0.14), Vector2(u - hw + 0.04, y + 1.98),
+						Color("#ae8b63"), 0.07)
+		if edge == 0:
+			kit_letters("JASNA", width * 0.52, _g + 26.15, 0.74, letter_colour, M_LAMP)
+		else:
+			kit_crown_band(_g + 26.4, _g + 26.68, letter_colour, 0.05, width - 0.05, true)
+
+	var width := kit_front_out(north[6], north[5], _out(bar, north[6], north[5]))
+	kit_night("office_rows", 27.0)
+	kit_flat(3.45)
+	# The long glass wall has seventeen groups and blind ends under the parapet.
+	var bays := kit_rhythm(0.35, width - 0.35,
+			[-0.6, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -0.6])
+	var step := bays[1] - bays[0]
+	for y: float in office_rows:
+		kit_ribbon(bays[0] - step * 0.5, bays[-1] + step * 0.5, y, 2.67, step, JASNA_FRAME, JASNA_GLASS)
+	kit_ribbon(bays[0] - step * 0.5, bays[-1] + step * 0.5, _g + 24.94, 1.08,
+			step, JASNA_FRAME, JASNA_GLASS.darkened(0.11))
+	kit_face(0.071)
+	kit_lesenes(bays[0] - step * 0.5 - 0.10, bays[-1] + step * 0.5 + 0.10,
+			_g + 5.25, _g + 26.25, 18, JASNA_ACCENT, 0.2)
+	kit_face(0.0)
+	kit_letters("JASNA", 3.65 if _o.distance_to(north[5]) < 1.0 else width - 3.65,
+			_g + 26.15, 0.74, letter_colour, M_LAMP)
+
+	width = kit_front_out(south[3], south[2], _out(bar, south[3], south[2]))
+	kit_night("office_rows", 27.0)
+	bays = kit_rhythm(0.3, width - 0.3, [-1.15, 1, 1, 1, 1, 1, -0.85])
+	step = bays[1] - bays[0]
+	kit_curtain(bays[0] - step * 0.5, bays[-1] + step * 0.5, _g + 5.8, _g + 24.15,
+			step, 3.7, JASNA_GLASS.darkened(0.12), JASNA_FRAME, JASNA_ACCENT)
+	kit_panes(bays, [_g + 24.53], 1.13, 1.29, JASNA_GLASS)
+
+	width = kit_front_out(south[2], south[1], _out(bar, south[2], south[1]))
+	kit_night("office_rows", 27.0)
+	var balcony := kit_rhythm(0.45, width - 0.45, [1, -0.76])[0]
+	kit_panes([balcony], office_rows, 1.4, 2.18, JASNA_GLASS)
+	for y: float in office_rows.slice(1):
+		kit_balcony_run(balcony - 0.98, balcony + 0.98, y - 0.18, Rail.SCREEN, JASNA_FRAME, JASNA_ACCENT, 0.42)
+
+	for ring: PackedVector2Array in [base, stair, bar]:
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			var out := _out(ring, a, b)
+			width = a.distance_to(b)
+			if ring == base and width > 1.3:
+				kit_front_out(a, b, out)
+				kit_night("office_rows")
+				if width < 16.0:
+					kit_lobby(0.25, width - 0.25, 4.1, Color("#a89a82"))
+					kit_lesenes(0.36, width - 0.36, _g + 0.1, _g + 4.25,
+							maxi(2, roundi(width / 1.35)), JASNA_FRAME, 0.10)
+				else:
+					kit_ribbon(0.45, width - 0.45, _g + 0.68, 3.6, 2.8, JASNA_FRAME, JASNA_GLASS)
+				kit_shade(0.12, width - 0.12, _g + 5.11, 0.55, JASNA_FRAME)
+			elif ring == stair and (a + b).distance_to(north[1] * 2.0) > 11.0:
+				kit_front_out(a, b, out)
+				kit_night("office_rows", 24.5)
+				kit_curtain(width * 0.13, width * 0.84, _g + 2.6, _g + 24.0,
+						1.45, 3.7, JASNA_GLASS.darkened(0.22), JASNA_FRAME, JASNA_ACCENT)
+			elif ring == bar and out.x > 0.76 and width > 45.0:
+				kit_front_out(a, b, out)
+				kit_night("office_rows", 27.0)
+				var court_bays := _spread(1.7, width - 1.7, 15)
+				kit_panes(court_bays, office_rows + [_g + 24.43], 1.2, 1.48, JASNA_GLASS.darkened(0.12))

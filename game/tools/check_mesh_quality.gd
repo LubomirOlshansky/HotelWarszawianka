@@ -33,6 +33,9 @@ const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
 	"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,
+	"astoria": 3000,
+	"centrum_jasna": 2000,
+	"hotel_mazowiecki": 1325,
 	"zaglebie_row": 850,
 	"nowolipie17b": 2250,
 	"kamienica_muranow": 2600,
