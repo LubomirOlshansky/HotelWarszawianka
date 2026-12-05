@@ -763,6 +763,40 @@ W0 (the type sheet) and W1 (types in the bake) were done inside step 5 of the ob
 pull request per phase from here, in this order, through the audit. Every phase leaves
 `barrier_look` at `classic`.
 
+**Switched on (2026-12-05, F).** F: "switch it on"; the palette's `barrier_look` is `panels`, what
+players get on both city paths. `classic` stays a working look (`--barriers=classic`, for a run or
+`bake_city.gd`) with its drawing and the `types` rows until the new look has shipped in two builds
+(W10's deletion). Measured on a fresh cloud bake of main 9cd6349c (lavapipe under Xvfb):
+
+- The checks moved to the new default: `check_barrier_look` 1 holds the key to `DEFAULT_LOOK`
+  panels; `check_solids` runs TOTAL_TYPED (re-measured with its own `--record`: 46096, typed the
+  same; TOTAL 46377 under classic, as recorded); `tools/sector_weight.json` re-recorded on the
+  panels bake (+128 nodes and pieces against main's classic bake: `Panels` and `Slogans`).
+  `check_soft_things` passes on the panels bake with no flag (the earlier phases' breakage on a
+  panels bake does not reproduce since TD-26). No verify step needs classic.
+- Found by the switch and fixed: the streamer's worker hung building a sector under panels
+  (`check_worker_build`, `check_height_threads`): `build_barriers` asks `GpuQuirks.panels()`, whose
+  first answer reads the adapter's name from the RenderingServer and waits for the main thread;
+  `map_builder.gd` `setup_streamed` now reads it on the main thread. The game itself read it first
+  in `main.gd`, so players never met it; the checks did.
+- Classic proof: the branch's `--barriers=classic` bake has main's per-sector vertex, MultiMesh and
+  collider hashes in all 112 sectors.
+- Probe (five views, 2868 x 1320, prebuilt): main pass classic → panels: spawn 68 → 71, river 41 →
+  43, zoomed out 69 → 74, helicopter 116 → 121, night 80 → 82; shadow pass 41 → 41, 25 → 25, 39 →
+  39, 72 → 71, 0 → 0. The walls look's own nodes in view (panel.gdshader, wall_mark.gdshader): 2,
+  2, 4 + 1, 5 + 1, 2 (W4's limits +3, +3, +6, +9); the rest is traffic. Runtime path the same
+  (2, 2, 5 + 1, 5 + 1, 2). Main-pass triangles at the spawn 0.89 → 0.91 M.
+- Prebuilt sectors 199.2 → 200.4 MB, 115,086 panel pieces. Load-frame stand-in (each prebuilt
+  sector loaded, instantiated, added and drawn once; three runs each): the main thread's p99 37.6 →
+  38.6 ms (median of the runs, +2.7 %), the loading's p99 391 → 450 ms (noisy, the worker's part).
+- Sloppy route set A: 189 → 192 contacts, dead stops 12 → 10 (panels' are a subset of classic's
+  spots), unsticks 5 → 4, tows 2 → 2; one new graze, a `wall_stone` line on Wybrzeże Szczecińskie
+  (415, -1523) whose typed row is thicker. Wander: 1,764 soft lines, no trap, no fall.
+- Shots: the review places by day and night, classic beside panels
+  (`/mnt/project-files/walls-research/walls-on/`); nothing clearly broken. A fence by the car now
+  shows inside the see-through hole round it (panel.gdshader is not holed; the classic fences were
+  part of the holed city mesh).
+
 **Gates for every phase**: `tools/verify.sh` green; both city paths; with `classic` the per-sector
 vertex and collider hashes equal main's (the dump scripts of step 2's proof in
 `/mnt/project-files/walls-research/`); `building.gdshader` unchanged and `check_shader_budget`
