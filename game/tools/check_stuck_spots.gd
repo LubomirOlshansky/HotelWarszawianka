@@ -75,11 +75,11 @@ extends SceneTree
 ## median rail's end at 945.7, -138.9 after a steeper lead-in turned it across).
 ## Strips (F, 2026-11-13, a screenshot at Most Poniatowskiego's west end): crossing from the road
 ## onto the tram tracks the car fell under the bridge through the open strips the bake leaves between
-## a bridge's road, tram and footway pieces (map_builder.gd STRIP). Three more SEAMS, all failing on
-## the old map.
+## a bridge's road, tram and footway pieces (map_builder.gd STRIP then, its seams since TD-31). Three
+## more SEAMS, all failing on the old map.
 ## PT-41 (the same runs): a one-tick 7 m height flicker just before, at 937.5, -135.9: a 15 cm
 ## sliver between the road's and the tram's approaches read the boulevard below. Fixed: such a
-## sliver takes the lower approach's level (map_builder.gd FILL_SEAM); SEAMS reads the height there.
+## sliver takes a level (FILL_SEAM then, a seam since TD-31: `_make_seams`); SEAMS reads the height there.
 ##
 ## Grodzka's ramp by the Royal Castle (F, 2026-11-13, screenshots: "these ramps are broken"): the
 ## one-lane slip road past Pałac pod Blachą up to the W-Z tunnel climbed over two humps and two flat
@@ -204,6 +204,16 @@ const SPOTS := [
 	[507.4, -670.2, 139.0, 7.0, 3.0, 0.5, "Syrenka plaza's water mirror, across it towards the metro", 139.0],
 	[530.3, -672.9, 229.0, 7.0, 3.0, 0.5, "Syrenka plaza's water mirror, from the statue's side up along it", 229.0],
 	[523.2, -652.1, 319.0, 7.0, 3.0, 0.5, "Syrenka plaza's water mirror, across it and off on to the plaza", 319.0],
+	# Warszawa Centralna's south forecourt (F's screenshot, 2026-12-03): the car park was walled in
+	# by one 154 m, 2 m hard line (line 329, barrier:wall:-1410:628); now a low kerb (island_edge in
+	# road_objects.json, places row centralna-ring). Out of the car park south through the gap in the
+	# parked row (-1406,624), over that line and the granite frontage on to Aleje Jerozolimskie, gas
+	# held (the tram stop platform in the middle of the Aleje stops it later). The underpass stair
+	# walls west of the gap (-1441..-1415) are real and stay solid. And the car park's long aisle
+	# east, out past its end. The first two fail on the old map.
+	[-1409.6, 614.5, 161.0, 8.0, 1.8, 0.4, "Centralna south car park, out south through the parked row over the old wall line"],
+	[-1408.5, 613.0, 175.0, 8.0, 1.8, 0.4, "Centralna south car park, out south-south-east over the old wall line", 175.0],
+	[-1440.0, 629.0, 70.5, 9.0, 4.0, 0.5, "Centralna south car park, the long aisle east", 70.5],
 ]
 ## PT-41: [x, z, the level a car drives at there, what]: drive_height must give it within SEAM_TOL m.
 const SEAMS := [

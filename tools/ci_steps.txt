@@ -40,9 +40,13 @@ cassettes            quick
 centralnataxis       smoke
 centralnyramp        quick
 chairrace            quick
+chairs-door          smokelong slow
+chairs-invite        runs      slow
+chairs-night         runs      slow
 chairs-run           runs      slow
 chatter              quick
 cityinputs           quick
+cityzfight           smoke     slow
 classic              local     slow
 coffee               local     slow
 coffeerun            quick
@@ -97,15 +101,19 @@ freecam              quick
 gamepad              quick
 gametime             quick
 garage               quick
+ghostgate            quick
 governor             quick
 grades               quick
+graftgraph           quick
 graftproof           quick
 ground               ground    slow
 grounded             quick
+groundlook           quick
 handling             quick
 heights              quick
 heightthreads        smoke
 heli                 local     slow
+heliswitch           quick
 heliview             quick
 hints                quick
 housetypes           quick
@@ -183,7 +191,9 @@ police-soak          local     slow
 portbridge           roads
 postpasses           quick
 prebuilt             smoke
+prlists              quick
 promo                quick
+qualitykeep          quick
 questbook            quick
 questlines           smoke
 race                 local     slow
@@ -197,6 +207,7 @@ racereport           quick
 racesignals          quick
 radio                quick
 railcovers           quick
+railcut              smoke
 railsignals          smoke
 rain                 local     slow
 ram                  runs
@@ -210,6 +221,7 @@ ride-police          local     slow
 rideplay             quick
 rides                quick
 rivals               quick
+roadarrow            quick
 roadlife             quick
 roadprofiles         smoke
 roads                roads
@@ -217,6 +229,7 @@ roadtruth            quick
 roadworks            quick
 roadworks-prebuilt   smoke     slow
 roofdress            quick
+safedelete           quick
 save                 quick
 sectororder          local     slow
 sectorweight         smoke
@@ -225,6 +238,7 @@ sfx                  quick
 shaderbudget         quick
 shisha               quick
 shisha-run           local     slow
+showers              quick
 sites                quick
 smooth               quick
 softthings           smoke
@@ -265,6 +279,7 @@ teleport             runs
 tenementtrim         quick
 tiers                quick
 tour-run             local     slow
+tracker              quick
 trafficbodies        quick
 trafficsounds        quick
 trains               quick
@@ -276,6 +291,9 @@ trzy-mosty           local     slow
 tunnelcut            smoke
 turntable           quick
 uikit                quick
+varsolot             quick
+vipkac               quick
+vipkac-run           local     slow
 walk                 smoke     slow
 water                water     slow
 water-prebuilt       smoke     slow

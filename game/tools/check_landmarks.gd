@@ -15,13 +15,31 @@ extends SceneTree
 ## plac_centralny (2026-11-05): the flat striped field stands under the heli's 6 m floor. Its lamps left the list on
 ## 2026-11-15: the candelabras are 7.3 m granite columns and stop a low heli like any monument.
 ## monkey_love (2026-11-07): the garden cabins stand under 4 m.
-## port_wtw, port_halls, port_basin (2026-11-07): Port Czerniakowski's boathouse and halls stand 3.6-5 m to the eaves, the moored boats under 2 m (masts are lines).
+## port_wtw (2026-11-07): Port Czerniakowski's boathouse stands 3.6-5 m to the eaves. port_halls and
+## port_basin left the list in the 3D Tiles refit (2026-12-03, #1295): the halls now hold the 7.4 m
+## two-storey workshop and the basin solid houseboats (collision rings like the river's houseboats),
+## so both stop a 6 m heli like any building.
 ## Towarowa 22 is a quarter: its box's middle is the printing hall's open frame and the 28 m tanks
 ## block, under the heli's 45 m; its towers stand at the box's west edge and stop it there.
-const FLY_OVER := ["monkey_love", "port_wtw", "port_halls", "port_basin", "pp_basin", "bulwary_basen", "bazar", "towarowa22", "noho", "stacja_muzeum", "nocny", "kolejowa", "plac_centralny", "sunken", "underpass", "tarasy_plaza", "schodki_wisla", "plyta_desantu", "barka_wirek"]  # plyta_desantu: three low beach huts 200 m apart; barka_wirek: an open timber platform whose middle is deck chairs and pallets (2026-11-19)
+## Strzelnica Legia (2026-12-04): the tallest roof-grid cell is 4.6 m above ground, below the 6 m flight floor.
+const FLY_OVER := ["monkey_love", "port_wtw", "pp_basin", "bulwary_basen", "bazar", "towarowa22", "noho", "stacja_muzeum", "nocny", "kolejowa", "plac_centralny", "sunken", "underpass", "tarasy_plaza", "schodki_wisla", "plyta_desantu", "barka_wirek", "strzelnica_legia"]  # plyta_desantu: three low beach huts 200 m apart; barka_wirek: an open timber platform whose middle is deck chairs and pallets (2026-11-19)
 ## Monuments lower than the heli's 6 m floor (the monuments pass, part 2): it flies at this height
 ## instead, so their bronze and stone have to stop it.
 const LOW_MONUMENTS := {"maly_powstaniec": 1.5, "starzynski": 2.5, "umschlagplatz": 2.5, "pomnik_wschod": 3.0, "obeliski": 6.0}
+
+## Row 213: approach each sculpture below its top from nearby open ground. A long approach
+## can stop at a surrounding building before it tests the sculpture.
+const SCULPTURE_APPROACH := {
+	"pomnik_reagana": 1.5,
+	"pomnik_dmowskiego": 2.5,
+	"pomnik_roweckiego": 3.0,
+	"pomnik_paderewskiego": 1.5,
+	"pomnik_korfantego": 2.0,
+	"pomnik_daszynskiego": 2.0,
+	"pomnik_kosciuszki": 6.0,
+	"pomnik_solidarnosci": 1.0,
+	"memorial_wolnego_slowa": 1.5,
+}
 
 var map: Node3D
 var _frames := 0
@@ -172,6 +190,8 @@ func _fly_checks() -> int:
 			c = Vector2(935.0, -128.0)  # the west pair
 		elif info["key"] == "swieto":
 			c = Vector2(735.0, -896.0)  # the pylon at 45 m (the site is a long strip: its middle is open air)
+		elif info["key"] == "palac_pod_blacha":
+			c = Vector2(-528.0, -1468.0)  # the copper-roofed pavilion, east of the open court
 		elif info["key"] == "arkady":
 			c = Vector2(-560.0, -1606.0)  # the arcades' middle (the box holds the gardens: its middle is a lawn)
 		elif info["key"] == "babka":
@@ -246,6 +266,12 @@ func _fly_checks() -> int:
 			alt = LOW_MONUMENTS[info["key"]]
 		var dir := Vector2(1, 0.35).normalized()
 		var start := c + dir * maxf(box.size.length() * 0.5 + 60.0, 160.0)
+		var sculpture := SCULPTURE_APPROACH.has(info["key"])
+		if sculpture:
+			c = top_at
+			alt = SCULPTURE_APPROACH[info["key"]]
+			dir = _sculpture_direction(c, alt, heli)
+			start = c + dir * 18.0
 		heli.place(Vector3(start.x, map.ground_height(start.x, start.y) + alt, start.y), 0.0, alt)
 		var inside := false
 		var blocked := false
@@ -277,12 +303,32 @@ func _fly_checks() -> int:
 		# fly over it (never inside) and land beside it, like any other.
 		var over: bool = info["key"] in FLY_OVER
 		var ok := (blocked != over) and not inside and landed and absf(heli.global_position.y - ground) < 0.6
+		var stopped_at := Vector2(stop.x, stop.z).distance_to(c)
+		if sculpture:
+			ok = ok and top > alt + heli.STEP and stopped_at <= 10.0
 		if not ok:
 			print("  blocked %s, went inside %s, landed %s, skids %.2f m over the ground" % [blocked, inside, landed, heli.global_position.y - ground])
 		print("%-22s heli at %d m: %s, stopped %d m from the middle, %d m up; landed beside it %d m from the middle: %s" % [
-				info["name"], roundi(alt), ("blocked" if blocked else "NOT blocked") + (" (flown over by design)" if over else ""), roundi(Vector2(stop.x, stop.z).distance_to(c)),
+				info["name"], roundi(alt), ("blocked" if blocked else "NOT blocked") + (" (flown over by design)" if over else ""), roundi(stopped_at),
 				roundi(stop.y - g0), roundi(spot.distance_to(c)), "yes" if landed else "NO"])
 		if not ok:
 			failures += 1
 		heli.free()
 	return failures
+
+
+func _sculpture_direction(at: Vector2, alt: float, heli: Node3D) -> Vector2:
+	var bounds: Rect2 = map.bounds.grow(-heli.PAD)
+	for i in 8:
+		var dir := Vector2.from_angle(i * TAU / 8.0)
+		if not bounds.has_point(at + dir * 18.0):
+			continue
+		var clear := true
+		for distance in range(11, 19):
+			var p := at + dir * distance
+			if map.top_height(p.x, p.y, heli.RADIUS) > map.ground_height(p.x, p.y) + alt:
+				clear = false
+				break
+		if clear:
+			return dir
+	return Vector2.RIGHT

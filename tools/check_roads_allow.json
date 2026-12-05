@@ -1946,6 +1946,281 @@
    "name": "Oboźna",
    "reason": "Mac pass 2026-11-03: lane edge steps 0.5-0.8 m within 4 m on Oboźna's slope down to Powiśle, seen identically on a fresh bake of origin/main's code (not from this PR's median change); parked in BACKLOG 'Oboźna's lane edge steps' to be judged on the 1 m terrain",
    "source": "GUGiK NMT 10 m grid (game/map/terrain.json); tools/check_roads.py"
+  },
+  {
+   "rule": "C1",
+   "at": [
+    1529.1,
+    -2084.2
+   ],
+   "r": 4,
+   "name": "living_street",
+   "reason": "north-east area first version (PR #1319, 4 Dec 2026): the corner bake's grade on the new area's terrain (Wybrzeże Gdańskie's ramp to the boulevard, Słomińskiego at the north-west edge, a Praga living street); parked in docs/changes/2026-12-04-ne-area-first-version.md for the new area's street passes and TD-31 phase 2",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C1",
+   "at": [
+    -856.0,
+    -2372.3
+   ],
+   "r": 4,
+   "name": "Wybrzeże Gdańskie",
+   "reason": "north-east area first version (PR #1319, 4 Dec 2026): the corner bake's grade on the new area's terrain (Wybrzeże Gdańskie's ramp to the boulevard, Słomińskiego at the north-west edge, a Praga living street); parked in docs/changes/2026-12-04-ne-area-first-version.md for the new area's street passes and TD-31 phase 2",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C1",
+   "at": [
+    -850.4,
+    -2363.5
+   ],
+   "r": 4,
+   "name": "Wybrzeże Gdańskie",
+   "reason": "north-east area first version (PR #1319, 4 Dec 2026): the corner bake's grade on the new area's terrain (Wybrzeże Gdańskie's ramp to the boulevard, Słomińskiego at the north-west edge, a Praga living street); parked in docs/changes/2026-12-04-ne-area-first-version.md for the new area's street passes and TD-31 phase 2",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C1",
+   "at": [
+    -1666.7,
+    -2718.6
+   ],
+   "r": 4,
+   "name": "Zygmunta Słomińskiego",
+   "reason": "north-east area first version (PR #1319, 4 Dec 2026): the corner bake's grade on the new area's terrain (Wybrzeże Gdańskie's ramp to the boulevard, Słomińskiego at the north-west edge, a Praga living street); parked in docs/changes/2026-12-04-ne-area-first-version.md for the new area's street passes and TD-31 phase 2",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C1",
+   "at": [
+    -1661.8,
+    -2731.6
+   ],
+   "r": 4,
+   "name": "Zygmunta Słomińskiego",
+   "reason": "north-east area first version (PR #1319, 4 Dec 2026): the corner bake's grade on the new area's terrain (Wybrzeże Gdańskie's ramp to the boulevard, Słomińskiego at the north-west edge, a Praga living street); parked in docs/changes/2026-12-04-ne-area-first-version.md for the new area's street passes and TD-31 phase 2",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C3",
+   "at": [
+    -1361.7,
+    -2773.5
+   ],
+   "r": 4,
+   "name": "footway",
+   "reason": "north-east area first version (PR #1319): a footway under the tram viaduct by Gdański bridge's approach at the map's north edge (deck 6); parked for the new area's street passes",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C3",
+   "at": [
+    -1362.4,
+    -2775.4
+   ],
+   "r": 4,
+   "name": "footway",
+   "reason": "north-east area first version (PR #1319): a footway under the tram viaduct by Gdański bridge's approach at the map's north edge (deck 6); parked for the new area's street passes",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C5",
+   "at": [
+    1010.6,
+    -2374.4
+   ],
+   "r": 4,
+   "name": "service [service]",
+   "reason": "north-east area first version (PR #1319): a service way (courtyard gate or passage) through a GUGiK LoD2 building in Praga or Nowe Miasto, as OSM draws it under the gateway; parked for the new area's street passes",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C5",
+   "at": [
+    915.9,
+    -2088.3
+   ],
+   "r": 4,
+   "name": "service [service]",
+   "reason": "north-east area first version (PR #1319): a service way (courtyard gate or passage) through a GUGiK LoD2 building in Praga or Nowe Miasto, as OSM draws it under the gateway; parked for the new area's street passes",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C5",
+   "at": [
+    1256.9,
+    -2623.3
+   ],
+   "r": 4,
+   "name": "service [service]",
+   "reason": "north-east area first version (PR #1319): a service way (courtyard gate or passage) through a GUGiK LoD2 building in Praga or Nowe Miasto, as OSM draws it under the gateway; parked for the new area's street passes",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C5",
+   "at": [
+    1283.7,
+    -2642.0
+   ],
+   "r": 4,
+   "name": "service [service]",
+   "reason": "north-east area first version (PR #1319): a service way (courtyard gate or passage) through a GUGiK LoD2 building in Praga or Nowe Miasto, as OSM draws it under the gateway; parked for the new area's street passes",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C5",
+   "at": [
+    977.2,
+    -2422.2
+   ],
+   "r": 4,
+   "name": "service [service]",
+   "reason": "north-east area first version (PR #1319): a service way (courtyard gate or passage) through a GUGiK LoD2 building in Praga or Nowe Miasto, as OSM draws it under the gateway; parked for the new area's street passes",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C5",
+   "at": [
+    -1257.0,
+    -2231.9
+   ],
+   "r": 4,
+   "name": "service [service]",
+   "reason": "north-east area first version (PR #1319): a service way (courtyard gate or passage) through a GUGiK LoD2 building in Praga or Nowe Miasto, as OSM draws it under the gateway; parked for the new area's street passes",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C5",
+   "at": [
+    -1247.7,
+    -2237.0
+   ],
+   "r": 4,
+   "name": "service [service]",
+   "reason": "north-east area first version (PR #1319): a service way (courtyard gate or passage) through a GUGiK LoD2 building in Praga or Nowe Miasto, as OSM draws it under the gateway; parked for the new area's street passes",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C5",
+   "at": [
+    745.7,
+    -2445.5
+   ],
+   "r": 4,
+   "name": "service [service]",
+   "reason": "north-east area first version (PR #1319): a service way (courtyard gate or passage) through a GUGiK LoD2 building in Praga or Nowe Miasto, as OSM draws it under the gateway; parked for the new area's street passes",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C5",
+   "at": [
+    768.9,
+    -2462.5
+   ],
+   "r": 4,
+   "name": "service [service]",
+   "reason": "north-east area first version (PR #1319): a service way (courtyard gate or passage) through a GUGiK LoD2 building in Praga or Nowe Miasto, as OSM draws it under the gateway; parked for the new area's street passes",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C5",
+   "at": [
+    816.3,
+    -2495.8
+   ],
+   "r": 4,
+   "name": "service [service]",
+   "reason": "north-east area first version (PR #1319): a service way (courtyard gate or passage) through a GUGiK LoD2 building in Praga or Nowe Miasto, as OSM draws it under the gateway; parked for the new area's street passes",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C5",
+   "at": [
+    792.4,
+    -2479.3
+   ],
+   "r": 4,
+   "name": "service [service]",
+   "reason": "north-east area first version (PR #1319): a service way (courtyard gate or passage) through a GUGiK LoD2 building in Praga or Nowe Miasto, as OSM draws it under the gateway; parked for the new area's street passes",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C5",
+   "at": [
+    774.0,
+    -2614.7
+   ],
+   "r": 4,
+   "name": "service [service]",
+   "reason": "north-east area first version (PR #1319): a service way (courtyard gate or passage) through a GUGiK LoD2 building in Praga or Nowe Miasto, as OSM draws it under the gateway; parked for the new area's street passes",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C5",
+   "at": [
+    939.0,
+    -2063.6
+   ],
+   "r": 4,
+   "name": "service [service]",
+   "reason": "north-east area first version (PR #1319): a service way (courtyard gate or passage) through a GUGiK LoD2 building in Praga or Nowe Miasto, as OSM draws it under the gateway; parked for the new area's street passes",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C5",
+   "at": [
+    924.1,
+    -2175.0
+   ],
+   "r": 4,
+   "name": "service [service]",
+   "reason": "north-east area first version (PR #1319): a service way (courtyard gate or passage) through a GUGiK LoD2 building in Praga or Nowe Miasto, as OSM draws it under the gateway; parked for the new area's street passes",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C8",
+   "at": [
+    -857.1,
+    -2374.0
+   ],
+   "r": 4,
+   "name": "Wybrzeże Gdańskie",
+   "reason": "north-east area first version (PR #1319): lane edge steps on Wybrzeże Gdańskie's ramp and Słomińskiego at the north-west edge, the same places as the C1 grades; parked for the new area's street passes and TD-31 phase 2",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C8",
+   "at": [
+    -851.3,
+    -2364.9
+   ],
+   "r": 4,
+   "name": "Wybrzeże Gdańskie",
+   "reason": "north-east area first version (PR #1319): lane edge steps on Wybrzeże Gdańskie's ramp and Słomińskiego at the north-west edge, the same places as the C1 grades; parked for the new area's street passes and TD-31 phase 2",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C8",
+   "at": [
+    -1665.7,
+    -2718.7
+   ],
+   "r": 4,
+   "name": "Zygmunta Słomińskiego",
+   "reason": "north-east area first version (PR #1319): lane edge steps on Wybrzeże Gdańskie's ramp and Słomińskiego at the north-west edge, the same places as the C1 grades; parked for the new area's street passes and TD-31 phase 2",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C8",
+   "at": [
+    -1656.6,
+    -2731.8
+   ],
+   "r": 4,
+   "name": "Zygmunta Słomińskiego",
+   "reason": "north-east area first version (PR #1319): lane edge steps on Wybrzeże Gdańskie's ramp and Słomińskiego at the north-west edge, the same places as the C1 grades; parked for the new area's street passes and TD-31 phase 2",
+   "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
   }
  ]
 }

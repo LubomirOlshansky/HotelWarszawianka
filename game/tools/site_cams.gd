@@ -3,7 +3,7 @@ extends SceneTree
 ## check does (the shared Fakes.BuilderMap and mesh_probe.gd's Recorder, flat ground), takes the
 ## bounding box of its triangles and prints the `--cams` value that looks at it from all round, plus
 ## the `--lift` to go with it.
-##   godot --headless --path game --script res://tools/site_cams.gd -- --site=rotunda [--tile=480x360]
+##   godot --headless --path game --script res://tools/site_cams.gd -- --site=rotunda [--tile=480x360] [--era=1930]
 ## Output: `site_cams: KEY centre X,Z size W x D x H m, N tris`, `cams: ...`, `lift: M`.
 ## A kept skin (SKINS, a recoloured LoD2 building) is framed by its LoD2 buildings' box.
 ## Unknown key, or a site that builds nothing: a message and exit 1.
@@ -136,6 +136,8 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--site="):
 			key = a.trim_prefix("--site=")
+		elif a in ["--era=1930", "--era=2026", "--era=2030"]:
+			Landmarks.era = int(a.trim_prefix("--era="))
 		elif a.begins_with("--tile="):
 			var wh := a.trim_prefix("--tile=").split("x")
 			if wh.size() == 2 and float(wh[1]) > 0.0:

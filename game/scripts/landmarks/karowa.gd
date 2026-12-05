@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/powisle2.gd"
+extends "res://scripts/landmarks/powisle3.gd"
 ## Karowa's serpentine (F, 2026-11-20; spec docs/landmarks/specs/wiadukt_markiewicza.md). One link of
 ## landmarks.gd's base chain (TD-10): it may use this file, common.gd and the facade kit, never
 ## another area.
@@ -609,3 +609,301 @@ func _build_szaja(_site: Dictionary) -> void:
 	_frustum(foot, _g + 0.15, top, _g + 1.35, PAL_GREY_GRANITE, PAL_GREY_GRANITE.darkened(0.06))
 	_lbox(0.0, 0.36, 0.3, 0.02, _g + 0.75, _g + 1.1, PAL_BRONZE)
 	_collide(_square(SZ_AT, 0.9))
+
+
+# --- Polskie Towarzystwo Higieniczne (docs/landmarks/specs/pth_higieniczne.md) ----------------
+
+const PTH_WING_AT := Vector2(-381.0, -928.0)
+const PTH_EAVE := 14.7
+const PTH_WALL := Color("#d8cfbf")
+const PTH_BASE := Color("#82675b")
+const PTH_ORDER := Color("#b7a589")
+const PTH_FRAME := Color("#f1eee6")
+const PTH_GLASS := Color("#546371")
+const PTH_WING_FRAME := Color("#75625c")
+const PTH_WING_GLASS := Color("#607780")
+const PTH_STREET_TILE := Color("#825451")
+const PTH_COURT_TILE := Color("#a66b55")
+const PTH_ZINC := Color("#687c88")
+# Cross sections from the uphill gable through the bend. The last section is the join to 31A.
+const PTH_STREET := [
+	Vector2(-430.9, -938.4), Vector2(-413.8, -949.8), Vector2(-408.8, -952.2),
+	Vector2(-404.5, -952.9), Vector2(-398.5, -952.6), Vector2(-393.8, -950.2),
+	Vector2(-390.0, -947.5), Vector2(-386.8, -944.1), Vector2(-385.0, -941.2),
+]
+const PTH_COURT := [
+	Vector2(-424.6, -927.0), Vector2(-410.8, -936.8), Vector2(-409.0, -934.3),
+	Vector2(-407.9, -933.0), Vector2(-405.0, -931.2), Vector2(-401.8, -930.8),
+	Vector2(-398.3, -932.0), Vector2(-395.3, -934.1), Vector2(-390.7, -931.3),
+]
+# Vector3 holds x, rise above the eave, z.
+const PTH_RIDGE := [
+	Vector3(-427.75, 3.4, -932.7), Vector3(-410.0, 3.4, -944.9), Vector3(-405.7, 4.6, -944.3),
+	Vector3(-401.7, 5.6, -942.3), Vector3(-400.5, 5.2, -942.5), Vector3(-396.2, 4.35, -941.7),
+	Vector3(-393.2, 3.65, -940.1), Vector3(-390.85, 3.3, -938.7), Vector3(-387.85, 3.25, -936.25),
+]
+const PTH_WING_STREET := [
+	Vector2(-382.7, -938.4), Vector2(-376.4, -929.6), Vector2(-368.0, -918.0), Vector2(-364.8, -913.4),
+]
+const PTH_WING_COURT := [
+	Vector2(-388.2, -927.8), Vector2(-391.3, -920.9), Vector2(-375.5, -913.9), Vector2(-368.3, -910.7),
+]
+const PTH_WING_RIDGE := [
+	Vector3(-385.45, 3.8, -933.1), Vector3(-382.2, 3.6, -925.8),
+	Vector3(-371.75, 3.3, -915.95), Vector3(-366.55, 0.0, -912.05),
+]
+const PTH_HISTORIC_BAYS := [
+	[1, 1, 1, 1, 1, 1, -0.55], [1], [1], [1, 1], [1.25, 1.25], [1], [1], [1, 1, -0.5],
+]
+const PTH_WING_BAYS := [[1.15], [1, 1, 1], [1, 1, 1, 1], [0.8]]
+
+
+func _find_pth_higieniczne() -> void:
+	var outline := _landmark("Polskie Towarzystwo Higieniczne")
+	if outline.size() < 3:
+		return
+	var wing := _outline_at(PTH_WING_AT)
+	if wing.size() < 3:
+		# Earlier sector indices omit Karowa 31A from site_parts. Its model still has the footprint.
+		var court := PTH_WING_COURT.duplicate()
+		court.reverse()
+		wing = PackedVector2Array([PTH_STREET[-1]] + PTH_WING_STREET + court + [PTH_COURT[-1]])
+	_add_site("pth_higieniczne", [outline, wing])
+
+
+## The tiled bend and the connected downhill wing share an eave and have a single outer wall.
+func _build_pth_higieniczne(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var eave := _g + PTH_EAVE
+	var street := PTH_STREET + PTH_WING_STREET
+	var court := PTH_COURT + PTH_WING_COURT
+	var ridge := PTH_RIDGE + PTH_WING_RIDGE
+	var reverse_court := court.duplicate()
+	reverse_court.reverse()
+	var shell := PackedVector2Array(street + reverse_court)
+	var extension := PTH_WALL.lerp(Color("#a9a9a7"), 0.22)
+	var prior_flood := _flood
+	for i in street.size() - 1:
+		var wing := i >= PTH_STREET.size() - 1
+		var wall := extension if wing else PTH_WALL
+		var r0: Vector3 = ridge[i] + Vector3.UP * eave
+		var r1: Vector3 = ridge[i + 1] + Vector3.UP * eave
+		var zinc := i == street.size() - 2
+		for on_street: bool in [true, false]:
+			var side := street if on_street else court
+			var a: Vector2 = side[i]
+			var b: Vector2 = side[i + 1]
+			var out := _out(shell, a, b) if on_street else _out(shell, b, a)
+			var width := kit_front_out(a, b, out)
+			kit_night("public_dark")
+			if on_street:
+				if not wing and i > 0:
+					kit_flood(FLOOD_CREAM)
+				_wall(a, b, _g - 0.9, _g + 3.60, out, PTH_BASE if not wing else wall.darkened(0.33))
+				_wall(a, b, _g + 3.60, eave, out, wall)
+				if wing:
+					_pth_annex_front(width, PTH_WING_BAYS[i - PTH_HISTORIC_BAYS.size()], wall)
+				else:
+					_pth_historic_front(width, i)
+				_flood = prior_flood
+			else:
+				_wall(a, b, _g - 0.9, eave, out, wall)
+				if width > 2.4 and i < 10:
+					var cols := _spread(0.16, width - 0.16, maxi(1, roundi(width / 3.3)))
+					kit_panes(cols, [_g + 6.2, _g + 9.05, _g + 12.0], 0.88, 1.32, PTH_GLASS)
+			var top := PTH_ZINC if zinc else (PTH_STREET_TILE if on_street else PTH_COURT_TILE)
+			var pa := Vector3(a.x, eave, a.y)
+			var pb := Vector3(b.x, eave, b.y)
+			_pth_roof_triangle(pa, pb, r1, top)
+			_pth_roof_triangle(pa, r1, r0, top)
+	var gable_out := _out(shell, court[0], street[0])
+	_wall(court[0], street[0], _g - 0.9, eave, gable_out, PTH_WALL)
+	_tri(Vector3(street[0].x, eave, street[0].y), Vector3(court[0].x, eave, court[0].y),
+			ridge[0] + Vector3.UP * eave, Vector3(gable_out.x, 0.0, gable_out.y), PTH_WALL,
+			Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), PTH_EAVE)
+	_wall(street[-1], court[-1], _g - 0.9, eave, _out(shell, street[-1], court[-1]), extension)
+	_collide(shell)
+	var plant := Vector2(-386.7, -930.0)
+	kit_front(plant, plant + Vector2(0.58, 0.82))
+	_lbox(0.0, 0.0, 2.45, 1.95, eave - 0.03, eave + 3.65,
+			PTH_WALL.darkened(0.14), M_STONE, PTH_ZINC.darkened(0.12))
+	for i: int in [1, 2, 3, 5, 7, 9, 10, 11]:
+		var at: Vector3 = ridge[i]
+		var pos := Vector2(at.x, at.z)
+		var next: Vector3 = ridge[i + 1]
+		kit_front(pos, Vector2(next.x, next.z))
+		kit_chimney(0.0, 0.0, eave + at.y - 0.38, 1.53, PTH_COURT_TILE.lightened(0.17), 0.86)
+
+
+## The local front of each facet runs downhill to uphill so its normal faces Karowa.
+func _pth_historic_front(width: float, facet: int) -> void:
+	var rhythm: Array = PTH_HISTORIC_BAYS[facet].duplicate()
+	rhythm.reverse()
+	var bays := kit_rhythm(0.12, width - 0.12, rhythm)
+	var half_glass := minf(0.62, (width - 0.24) / rhythm.size() * 0.24)
+	for u: float in bays:
+		kit_tenement_window(u, _g + 4.02, 2.01, half_glass,
+				PTH_FRAME, PTH_ORDER, Head.LINTEL, PTH_GLASS, Bars.CROSS)
+		kit_tenement_window(u, _g + 7.67, 2.19, half_glass,
+				PTH_FRAME, PTH_ORDER, Head.LINTEL, PTH_GLASS, Bars.CROSS)
+		kit_tenement_window(u, _g + 12.28, 0.83, half_glass * 0.73,
+				PTH_FRAME, PTH_ORDER, Head.ARCH, PTH_GLASS, Bars.MULLION)
+		if facet > 0:
+			var column := clampf(u - width * 0.5 / rhythm.size(), 0.39, width - 0.39)
+			kit_column(column, 0.23, _g + 3.70, _g + 10.77, PTH_ORDER, 0.24)
+		else:
+			kit_lesenes(u - 1.13, u - 1.13, _g + 3.70, _g + 10.52, 1, PTH_ORDER, 0.30)
+		if facet >= 2 and facet != 4:
+			kit_casement(u, _g + 1.98, 0.92, half_glass * 0.68,
+					PTH_FRAME, PTH_GLASS.darkened(0.24), Bars.MULLION, false)
+	kit_ledge(0.035, width - 0.035, _g + 10.78, 0.40, PTH_ORDER, 0.20)
+	kit_shade(0.06, width - 0.06, _g + 10.76, 0.20, PTH_WALL)
+	kit_shade(0.05, width - 0.05, _g + 14.44, 0.23, PTH_WALL)
+	if facet == 4:
+		var entry := width * 0.50
+		kit_gateway(entry, _g + 0.88, 2.52, 0.82, PTH_ORDER, false)
+		var ground := _g
+		_g = ground + 0.88
+		kit_lobby(entry - 0.70, entry + 0.70, 2.30, Color("#cda780"))
+		_g = ground
+
+
+func _pth_annex_front(width: float, rhythm: Array, wall: Color) -> void:
+	var bays := kit_rhythm(0.14, width - 0.14, rhythm)
+	var half_glass := minf(0.83, (width - 0.28) / bays.size() * 0.34)
+	kit_casements(bays, [_g + 4.11, _g + 7.82], 2.54, half_glass,
+			PTH_WING_FRAME, PTH_WING_GLASS, Bars.MULLION, true)
+	kit_ribbon(0.14, width - 0.14, _g + 12.24, 1.05,
+			(width - 0.28) / bays.size(), PTH_WING_FRAME, PTH_WING_GLASS)
+	kit_ledge(0.035, width - 0.035, _g + 10.78, 0.23, wall.darkened(0.16), 0.12)
+	kit_shade(0.07, width - 0.07, _g + 14.43, 0.22, wall)
+	if rhythm.size() == 3:
+		kit_gateway(bays[1], _g + 0.48, 2.52, 0.82, PTH_WING_FRAME, false)
+
+
+func _pth_roof_triangle(a: Vector3, b: Vector3, c: Vector3, colour: Color) -> void:
+	var normal := (b - a).cross(c - a).normalized()
+	if normal.y < 0.0:
+		normal = -normal
+	_tri(a, b, c, normal, colour, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+
+
+# --- Wydział Socjologii, Karowa 18 ----------------------------------------------------------
+
+const SOCJOLOGII_WALL := Color("#e3e2da")
+const SOCJOLOGII_ACCENT := Color("#918b80")
+const SOCJOLOGII_FRAME := Color("#fbfcf5")
+const SOCJOLOGII_GLASS := Color("#53616a")
+const SOCJOLOGII_DECK := Color("#666770")
+const SOCJOLOGII_PLANT := Color("#bab9b2")
+
+
+func _find_socjologii() -> void:
+	var outline := _landmark("Wydział Socjologii")
+	if outline.size() >= 3:
+		# The LoD2 bounds centre lands in the open court, outside the named walls.
+		var main_run := _square(Vector2(-443.60, -979.13), 0.45)
+		# The small north return has a separate LoD2 run inside the outline's hook.
+		var low_return := _square(Vector2(-448.0, -998.4), 0.75)
+		_add_site("socjologii", [outline, main_run], [low_return])
+		sites[-1]["replaces_photo_front"] = "b369"
+
+
+## The slightly higher street bar meets the spine and rear bar around the open court.
+func _build_socjologii(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(Vector2(-439.3, -959.1), Vector2(-422.6, -970.7))
+	var walls := _simplify(outline, 0.45)
+	var deck := _g + 22.25
+	var street_deck := _g + 22.8
+	_prism(walls, _g - 1.0, deck, SOCJOLOGII_WALL, SOCJOLOGII_DECK)
+	var street := _largest(Geometry2D.intersect_polygons(walls, _rect(10.0, -7.25, 18.0, 8.35)))
+	_prism(street, deck, street_deck, SOCJOLOGII_WALL, SOCJOLOGII_DECK)
+	_collide(walls)
+
+	_lbox(3.5, -9.4, 2.65, 2.3, street_deck, street_deck + 2.8,
+			SOCJOLOGII_PLANT, M_STONE, SOCJOLOGII_DECK.lightened(0.14))
+	var service := _rect(-0.9, -26.4, 2.1, 3.1)
+	_prism(service, deck, deck + 0.65, SOCJOLOGII_PLANT, Color.TRANSPARENT)
+	var low := deck + 0.65
+	var high := deck + 2.65
+	var a := Vector3(service[0].x, low, service[0].y)
+	var b := Vector3(service[1].x, low, service[1].y)
+	var c := Vector3(service[2].x, high, service[2].y)
+	var d := Vector3(service[3].x, high, service[3].y)
+	var across := Vector3(_a.x, 0.0, _a.y)
+	_tri(a, Vector3(d.x, low, d.z), d, -across, SOCJOLOGII_PLANT,
+			Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, high - _g)
+	_tri(b, c, Vector3(c.x, low, c.z), across, SOCJOLOGII_PLANT,
+			Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, high - _g)
+	_wall(service[2], service[3], low, high, _b, SOCJOLOGII_PLANT)
+	_quad(a, b, c, d, (d - a).cross(b - a).normalized(), SOCJOLOGII_DECK.lightened(0.13))
+	_lbox(1.8, -17.9, 1.45, 1.45, deck, deck + 0.55, SOCJOLOGII_PLANT)
+	_hip(1.8, -17.9, 1.45, 1.45, deck + 0.55, 0.8, Color("#4b7489"))
+	for u: float in [1.8, 13.65]:
+		_lbox(u, -36.65, 1.25, 0.65, deck, deck + 1.2,
+				SOCJOLOGII_PLANT, M_STONE, SOCJOLOGII_PLANT.darkened(0.12))
+	_socjologii_facades(walls)
+
+
+func _socjologii_facades(walls: PackedVector2Array) -> void:
+	kit_face(0.055)
+	kit_flat(3.82)
+	kit_night("office_rows")
+	var street := kit_rhythm(0.55, 19.65, [1.0, 1.0, 1.0, 1.0, 1.0])
+	kit_casements(street, [_g + 7.15, _g + 10.75, _g + 14.4, _g + 18.03],
+			2.6, 1.02, SOCJOLOGII_FRAME, SOCJOLOGII_GLASS, Bars.GRID, true, SOCJOLOGII_ACCENT)
+	kit_shade(-0.2, 19.98, _g + 6.85, 0.08, SOCJOLOGII_ACCENT)
+	for y: float in [10.5, 14.13, 17.76, 21.58, 22.43]:
+		kit_shade(-0.2, 19.98, _g + y, 0.16, SOCJOLOGII_ACCENT)
+	var entry_datum := _g
+	_g += 2.65
+	var door := street[0]
+	var timber := Color("#765d49")
+	kit_gateway(door, _g + 0.12, 3.32, 1.32, timber, false)
+	kit_lobby(door - 1.20, door + 1.20, 3.32, Color("#a5bcc5"), true)
+	_kquad(door - 0.05, door + 0.05, _g + 0.12, _g + 2.53, _face + 0.15, timber)
+	_kquad(door - 1.20, door + 1.20, _g + 2.53, _g + 2.64, _face + 0.15, timber)
+	var notices := [Color("#798c8b"), Color("#886c6b"), Color("#697f90"), Color("#777485")]
+	for i in range(1, street.size()):
+		var u := street[i]
+		kit_shopfront(u, _g + 0.44, _g + 3.39, 1.38, SOCJOLOGII_FRAME, SOCJOLOGII_GLASS, SOCJOLOGII_ACCENT)
+		_kquad(u - 1.1, u + 0.03, _g + 1.04, _g + 2.72, _face + 0.085, notices[i - 1])
+		_kquad(u - 0.98, u - 0.11, _g + 2.35, _g + 2.48, _face + 0.12, SOCJOLOGII_FRAME)
+	_g = entry_datum
+
+	var court := [
+		[Vector2(-442.1, -993.9), Vector2(-453.5, -985.7), 5],
+		[Vector2(-453.5, -985.7), Vector2(-445.2, -974.4), 4],
+		[Vector2(-445.2, -974.4), Vector2(-431.7, -983.8), 6],
+	]
+	var rows := [_g + 3.45, _g + 6.6, _g + 10.05, _g + 13.5, _g + 16.95, _g + 19.8]
+	var rear_axis := _a
+	var street_origin := _o
+	for i in court.size():
+		var edge: Array = court[i]
+		var width := kit_front_out(edge[0], edge[1], _out(walls, edge[0], edge[1]))
+		kit_face(0.07)
+		kit_night("office_rows")
+		var columns: Array[float] = []
+		for j in int(edge[2]):
+			columns.append(1.1 + (width - 2.2) * (j + 0.5) / int(edge[2]))
+		if i == 1:
+			kit_stair_strip(width - 1.35, _g + 4.1, _g + 21.14, 0.52, SOCJOLOGII_ACCENT,
+					Color("#969487"), 3.4)
+		kit_panes(columns, rows, 1.20, 1.28, SOCJOLOGII_GLASS)
+	var street_normal := Vector2(-rear_axis.y, rear_axis.x)
+	for i in walls.size():
+		var a := walls[i]
+		var b := walls[(i + 1) % walls.size()]
+		var normal := _out(walls, a, b)
+		if ((a + b) * 0.5 - street_origin).dot(street_normal) > -33.0 or normal.dot(street_normal) > -0.75:
+			continue
+		var width := kit_front_out(a, b, normal)
+		if width >= 4.0:
+			kit_night("office_rows")
+			var columns := _spread(1.15, width - 1.15, maxi(2, roundi(width / 3.3)))
+			kit_panes(columns, rows, 1.25, 1.3, SOCJOLOGII_GLASS)

@@ -911,6 +911,16 @@ func _log(line: String) -> void:
 
 
 
+## The video rigs a test run asks for, built once with the world (main.gd's one call): the
+## --promo-heli helicopter, returned (null without the flag) for main.gd to switch its lights, and
+## the Pałac Saski reel's posed car and camera (--reel=saski, promo_reel.gd), which runs itself.
+static func make_video_rigs(flags: Object, map: Node3D, world: Node3D, m: Node) -> Node3D:
+	var reel: PackedStringArray = flags.reel
+	if reel.size() >= 1 and reel[0] == "saski":
+		preload("res://scripts/promo_reel.gd").make(reel, map, world, m)
+	return make_heli(flags.promo_heli, map, world)
+
+
 ## --promo-heli=X0,Z0,X1,Z1,UP[,SHARE[,SCALE]] (teaser 5, F 2026-11-21): a second helicopter that
 ## flies itself from X0,Z0 toward X1,Z1, UP m over the ground, at SHARE of full speed, with nav
 ## lights and no searchlight; SCALE draws it bigger, because a wide night frame shows a 12 m

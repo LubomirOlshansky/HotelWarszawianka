@@ -60,6 +60,7 @@ const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
 const Zaglebie := preload("res://scripts/zaglebie.gd")
+const Vipkac := preload("res://scripts/vipkac.gd")
 const LoudCars := preload("res://scripts/loud_cars.gd")
 
 ## Seconds between two ticks of the logic.
@@ -604,6 +605,8 @@ enum { STAND, SIT, BROAD }
 
 ## The "Kebabulo effect": trend site id -> the weekday it was reviewed on (mrozulo_boost).
 var mrozulo := {}
+## A queue an activity holds while its run is on (`hold_queue`): trend site id -> people (Vipkac's drop).
+var held := {}
 ## Phase D: the steps' crowd now and the seated group the patrol's mandat walks to (BoulevardLife.fine_target; {} before
 ## the steps are placed or when no group is near enough): city_life.gd reads both, so the officer fines a group that is there.
 static var steps_n := 0
@@ -1181,6 +1184,19 @@ func mrozulo_boost(id: String) -> void:
 			print("night: the Kebabulo effect at %s" % id)
 
 
+## An activity's own queue at trend site `id` (vipkac_drop.gd: Vipkac's drop): `n` people while its run
+## is on, 0 when it ends; the line is rewritten at the next tick, not after the usual 20-40 s.
+func hold_queue(id: String, n: int) -> void:
+	if n > 0:
+		held[id] = n
+	else:
+		held.erase(id)
+	if by_id.has(id):
+		sites[by_id[id]]["next"] = 0.0
+	if log_on:
+		print("night: %s queue held at %d" % [id, n])
+
+
 ## KUKŁA's line now: [people, "kolejka"]. Warsaw queues: never under 8 while it's open.
 static func kukla_queue(hour: float, weekday: int) -> Array:
 	if hour < 9.0 or hour >= 21.0:
@@ -1270,6 +1286,8 @@ func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
 			vmax = KEMAL_MAX
 		_add_site({"id": vid, "kind": "trend", "max": vmax, "tag": "",
 				"at": Notebook.project(data.get("origin", [52.234, 21.024]), float(ll[0]), float(ll[1]))})
+	# The drop's queue at Vipkac's front (vipkac_drop.gd holds it while its run is on).
+	_add_site({"id": Vipkac.QUEUE_ID, "kind": "trend", "max": Vipkac.QUEUE_N, "tag": "", "at": Vipkac.queue_at()})
 	var zak: Dictionary = Zaglebie.shop(ZAKWAS_TAG)
 	if not zak.is_empty():
 		var zl: Array = zak["ll"]
@@ -2698,7 +2716,7 @@ func _ground(p: Vector2) -> Vector3:
 
 ## True while it rains enough for umbrellas (the same line as the pedestrians').
 func _raining() -> bool:
-	return weather != null and float(weather.get("amount")) > 0.2
+	return weather != null and int(weather.get("state")) == 1
 
 
 ## Phase D: writes the steps' props whose anchor sitter is there (`n` of the slots) into the one MultiMesh,
@@ -2923,6 +2941,8 @@ func tick(step: float) -> void:
 					q = dzemini_queue(hour, dzemini_hype)
 				elif s["id"] == KEMAL_ID:
 					q = kemal_queue(hour, kemal_hype)
+				elif held.has(s["id"]):
+					q = [int(held[s["id"]]), "vipkac"]
 				elif trend.is_valid():
 					q = trend.call(str(s["id"]))
 				if int(q[0]) > 0 and int(mrozulo.get(str(s["id"]), -1)) == weekday:

@@ -12,7 +12,7 @@ The repo is meant to be private; the design wiki stays public until F decides.
 | Path | What |
 | --- | --- |
 | `game/` | Godot project: `scripts/`, `shaders/`, `tools/` (check scripts, `bake_city.gd`), `data/`, `map/` (baked), `audio/` |
-| `tools/` | Python bakes and helpers, `verify.sh`, `shots.sh`, `device_run.sh`, `check_map_data.py`, `export_ios.sh`, `hooks/guard_godot.py` (blocks game runs without `--nosave` or a quit flag) |
+| `tools/` | Python bakes and helpers, `verify.sh`, `shots.sh`, `device_run.sh`, `check_map_data.py`, `export_ios.sh`, `hooks/guard_godot.py` (blocks game runs without `--nosave` or a quit flag), `safe_rm.py` + `hooks/guard_delete.py` (the only way to clear a folder; blocks deletes outside the project) |
 | `docs/architecture/` | **the architecture map**: README (one screen), systems, city-ai, map-markers, graphics, pipelines, extending (where each change plugs in), tech-debt (planned work, in order), decisions (what was chosen against). Read README and `extending.md` before adding a system |
 | `docs/DEVELOPMENT.md` | short INDEX. The full reference is `docs/archive/DEVELOPMENT-full.md` (~490 KB): never read it whole, grep a section and read that range |
 | `docs/WORKFLOW.md` | the loop, owners, light/full definition of done, milestone gates |
@@ -34,8 +34,8 @@ file dumps, logs and shot sets; keep the summary. Say which model each delegatio
 
 ## Backlog mode (standing rule)
 
-The work never stops for a question: park it in `docs/QUESTIONS.md` with the default that was
-built, and take the next item by priority (backlog-loop skill). One item per thread, one session
+The work never stops for a question: park it (a file `docs/questions/YYYY-MM-DD-name.md`, never an
+edit of `docs/QUESTIONS.md`) with the default that was built, and take the next item by priority (backlog-loop skill). One item per thread, one session
 per area (driving, map, visuals, content, performance, landing, store); check open PRs, recent
 main commits and "In progress" first. A cloud session merges its own PR once every check is green. When an item is done, check
 ROADMAP "v1.0 checklist" for the next open line; if nothing is left, go street by street through
@@ -67,6 +67,12 @@ Irreversible things, paid tools, device runs and store submissions wait for the 
 - **Device runs** only when the user said so for the current loop (device-run skill); never write
   a device identifier into a tracked file.
 - **Repo.** No secrets, keys, device identifiers, emails or absolute home paths in tracked files.
+- **Deletes** (2026-12-04, after a scratch script's `rmtree` got `../` and wiped the Mac's whole
+  Developer folder). Scratch scripts never delete outside their own temp dir. Every folder clear
+  goes through `tools/safe_rm.py` (`safe_rmtree(path, allowed_root)` or `python3 -I tools/safe_rm.py
+  --root DIR PATH`), never a bare `shutil.rmtree` or `rm -rf $var`; nothing is ever written or
+  deleted in a parent of the worktree. In zsh `set -- $pair` does not split (use `${=pair}`).
+  `tools/hooks/guard_delete.py` blocks the rest, verify step `safedelete` keeps tools/ clean.
 
 ## Commands
 
@@ -90,7 +96,9 @@ tools/export_android.sh [--skip-city|--apk]   # the signed Play AAB
   format in `docs/changes/README.md`): the plain line a player or visitor can see (it feeds the
   live /progress/ page), what the change fixed and found for the BACKLOG, and the ROADMAP "v1.0
   checklist" line it ticks or adds. A pull request does not edit `docs/CHANGELOG.md`,
-  `docs/BACKLOG.md` or `docs/ROADMAP.md`; the weekly fold moves the notes there.
+  `docs/BACKLOG.md`, `docs/ROADMAP.md`, `docs/PHONE-CHECK.md` or `docs/QUESTIONS.md`; the weekly fold
+  moves the notes there. A phone check is one file `docs/phone-check/<id>.md` and a parked question or
+  lane one file `docs/questions/YYYY-MM-DD-name.md` (formats in their READMEs; `tools/pr_lists.py`).
 - **Architecture.** A new activity, text, call, map target, sound, saved value or per-frame system plugs into the owner
   named in `docs/architecture/extending.md`, never a private copy. A needed workaround is marked
   `# WORKAROUND(arch)` and gets a row in `docs/architecture/tech-debt.md`; a new script gets a row in

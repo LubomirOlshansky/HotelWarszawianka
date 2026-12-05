@@ -42,9 +42,10 @@ static func panels() -> bool:
 	return not lite()
 
 
-## "Adreno (TM) 642L" and the like, model 300 to 699.
+## "Adreno (TM) 642L" and the like, model 300 to 699, in any case (quality audit 2026-12-04: a
+## lower-case "adreno (tm) 642l" missed this and the lite shaders).
 static func is_old_adreno(adapter: String) -> bool:
-	var m := RegEx.create_from_string("Adreno[^0-9]*([0-9])[0-9][0-9]").search(adapter)
+	var m := RegEx.create_from_string("(?i)adreno[^0-9]*([0-9])[0-9][0-9]").search(adapter)
 	return m != null and int(m.get_string(1)) < 7
 
 

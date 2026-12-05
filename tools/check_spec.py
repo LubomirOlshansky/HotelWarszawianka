@@ -81,7 +81,7 @@ NIGHT_LEGACY = ROOT / "tools" / "spec_night_legacy.txt"
 FAMILIES = ["office tower", "edge and crown", "floodlit stone", "residential grid",
 	"neon and letters", "screens and shop glass", "bridge and river"]
 PROFILES = ["flats_warm", "panel_estate", "office_rows", "hotel_grid", "public_dark",
-	"retail_podium", "glass_lantern", "industrial", "skin"]
+	"retail_podium", "glass_lantern", "industrial", "skin", "palace_warm"]
 ELEMENTS = ["crown", "edges", "flood", "letters", "lobby", "aviation", "screen", "stairwells"]
 LIGHT_COLUMNS = [
 	("element", r"element"),

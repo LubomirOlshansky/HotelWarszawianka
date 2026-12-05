@@ -41,7 +41,7 @@ func build() -> void:
 	pass
 
 
-## The player's horn at `at` (Places.honk, from main.gd `_honk`). Virtual: a place that answers
+## The player's horn at `at` (Places.honk, from buses.gd `honk`). Virtual: a place that answers
 ## the horn overrides it.
 func honk(_at: Vector3) -> void:
 	pass

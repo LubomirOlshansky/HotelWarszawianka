@@ -21,6 +21,24 @@ SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, piece
 and 149594). Vizja Park's perimeter adds a landmark body and shape, and its INFO card
 activates the landmark guard for the nearby fence, adding a hard fence body and shape.
 
+2026-12-03: recorded s_-4_1 at 4014849 bytes (up from 3366344, +19 %; nodes 68 and pieces 48
+unchanged, so no new draw calls). The WKD slot by Varso is now a cutting: its floor, walls and the
+ground round it are drawn in the cutting's 2 m pieces (~82k vertices), the car park's four lots
+lie on the grid as asphalt (~25k) and 723 bay lines (~4k), all in the sector's existing ground and
+marking meshes (PR #1289).
+
+2026-12-03: recorded s_-2_-2 at 3011280 bytes (up from 2454305, nodes and pieces unchanged).
+The Brühl palace dig on Plac Piłsudskiego (bruhl_dig, 2918 triangles) joins the sector's
+landmark mesh, and the square's granite lawn edge adds 40 triangles to the masts.
+
+2026-12-04, row 79: the fresh integrated bake measured s_-3_2 at 56 nodes, 40 pieces and
+2127009 bytes (up from 54, 39 and 2025208). The campus sector packs the Elektrotechniki,
+Fizyki and Nowa Kreślarnia replacement meshes, including their facade and night geometry.
+2026-12-04: recorded s_-3_3 at 40 nodes (up from 36; pieces and bytes within the record). The low
+walls (tools/object_types.py v7, PR #1302) class two of its lines S, a plaster wall at (-1274, 1728)
+and a tram railing at (-1296, 1621): a wall the game can break is built as its own breakable body,
+not inside the sector's static collider (city_barriers.gd SOFT_CLASSES). Measured by CI's prebuilt bake.
+
 2026-12-04: the north-east area (PR #1319, docs/design/ne-corner.md) recorded: row -6 is new
 (s_-3_-6 .. s_4_-6, 14-44 nodes, 0.15-0.78 MB) and row -5 goes from the empty cut corner (1-10
 nodes) to full city (28-57 nodes, 0.37-2.0 MB); s_-4_-5 (+48 % bytes) and s_-4_-6 (+34 %) gain
@@ -28,6 +46,15 @@ the corner's part of their cells. A new sector has the same 14-15 MultiMeshInsta
 MeshInstance3D as the old row south of the seam (the GUGiK trees add instances to the per-sector
 tree MultiMeshes, not nodes), so no sector draws more than an old one. Old sectors' bytes move by
 a few KB (within the ratchet; not re-recorded).
+
+2026-12-05, the walls look switched on (barrier_look panels, F): every sector re-recorded from a
+fresh cloud bake in the new default look (5314 -> 5552 nodes, 3720 -> 3897 pieces, 199.0 -> 200.4
+MB). Of that, the panels look itself: against main's classic bake of the same commit (5424 nodes,
+3769 pieces, 199.2 MB) +128 nodes and pieces, a sector's `Panels` MultiMesh (W4) and
+its `Slogans` mesh where it has a painted slogan or banner (W9), +1.2 MB; the rest is main's drift
+since the last record (main's own classic bake was within 10 % of it). Eight sectors went over
++10 % this way: six in nodes or pieces (s_-1_-4, s_-3_3, s_-4_-3, s_-5_-5, s_4_3, s_-7_-6: one or
+two nodes each on small counts) and two in bytes only (s_-7_-4, s_3_3).
 
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)

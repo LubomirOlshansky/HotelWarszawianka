@@ -1099,7 +1099,9 @@ def jogs(marks):
     grid = Grid(16.0)
     ends = []
     for i, m in enumerate(marks):
-        if _kind(m) not in LINE_KINDS or len(m["p"]) < 4:
+        # A car park's bay separators (tools/varso_lot.py, tagged `lot`) end back to back across a
+        # double row by design: not a lane line broken by a node.
+        if _kind(m) not in LINE_KINDS or len(m["p"]) < 4 or m.get("lot"):
             continue
         for last in (False, True):
             p, d = _line_end(m, last)
@@ -2699,8 +2701,8 @@ def seat_edges(out, dry=False):
 
     moved = 0
     for m in out["markings"]:
-        if m["k"] != "edge":
-            continue
+        if m["k"] != "edge" or m.get("lot"):
+            continue  # a car park's bay separators (tools/varso_lot.py) are not a road's edge line
         pts = pts_of(m["p"])
         changed = False
         for i in range(len(pts) - 1):

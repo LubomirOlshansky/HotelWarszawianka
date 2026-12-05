@@ -440,8 +440,6 @@ var tajny: TajnyKlient
 ## the player's horn (B, L3), E23-E25; flags --night-hub (a gathering now, parked at once), --bus-log,
 ## --honk=F1,F2 (the horn at those frames).
 var buses: Buses
-## The place scripts' owner (places.gd), after the city is built: the horn reaches them through it.
-var places_node: Places
 ## The vintage-tram loop (old_tram.gd): the old two-car set on summer weekends, E39; flags
 ## --old-tram (the set now near the car; =follow: and the car kept behind it), --tram-log.
 var old_tram: OldTram
@@ -463,6 +461,7 @@ var ev_tow: EvTow
 ## --crawl-route=ID, --crawl-group=ID, --crawl=0 (none), --crawl-log.
 var crawl: BarCrawl
 var tapczan: Tapczan
+var chairs: Node  # the office-chair race (chair_race.gd): its QUESTS row and facts (PR 3b)
 ## The drift stadium (--drift=osemka, the DEV page's BOKIEM) and the scenes off the map that joined venues.gd.
 var drift: DriftStadium
 var venues := Venues.new()
@@ -1112,8 +1111,8 @@ func _notification(what: int) -> void:
 		if _started and title == null and not get_tree().paused:
 			_open_settings()
 	elif what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]:
-		# iOS stops the haptic engine in the background: start it again now, not in a crash's frame.
-		Haptics.warm()
+		Haptics.warm()  # iOS stops the haptic engine in the background: start it again now, not in a crash's frame.
+		if what == NOTIFICATION_APPLICATION_RESUMED: _keep.resumed(self)  # quality audit: the step down the session earned
 		if play_stats != null and what == NOTIFICATION_APPLICATION_RESUMED:
 			play_stats.resume()
 
@@ -1556,7 +1555,7 @@ func _build_world() -> void:
 	heli.set_map(map)  # map north: the L-shaped outline, not the bounding box
 	world.add_child(heli)
 	heli.landed.connect(_on_heli_landed)
-	promo_heli = PromoMode.make_heli(flags.promo_heli, map, world)  # --promo-heli (videos), or null
+	promo_heli = PromoMode.make_video_rigs(flags, map, world, self)  # --promo-heli, --reel= (videos); the heli or null
 
 	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -1841,7 +1840,8 @@ func _build_world() -> void:
 	ev_tow = _join(EvTow.new(), self, _ev_free) as EvTow
 	await LoadYield.tick("ev_tow")
 	drift = venues.join("stadium", _join(DriftEvent.new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
-	venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
+	chairs = venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
+	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka
 	_build_stories(world)
 	await LoadYield.tick("_build_stories")
 	# The night groups' calls and their crawls (bar_crawl.gd wires itself); none with --no-traffic or --crawl=0.
@@ -1893,7 +1893,7 @@ func _build_world() -> void:
 		var c := tod.local_clock()
 		return [TimeOfDay.NAMES[tod.mode], c["hour"]]
 	radio.check_air(true)
-	weather.set_state(flags.start_weather, true)
+	weather.setup(flags, settings, activities.busy)  # the saved mode, random showers (weather.gd)
 	_set_perf(show_perf)
 	# Camera loop: a following camera starts behind the vehicle (it used to start on the 45°
 	# diagonal and, in Classic, swung ~155° round at up to 182°/s as soon as the car moved).
@@ -2026,7 +2026,6 @@ func _build_places(data: Dictionary, world: Node3D) -> void:
 	var places := Places.new()
 	places.name = "Places"
 	world.add_child(places)
-	places_node = places
 	var vehicle_now := func() -> Array:
 		if flying:
 			return [heli.global_position, heli.speed() * 3.6, true]
@@ -2169,6 +2168,7 @@ func _set_quality(choice: int) -> void:
 	weather.density = float(Tiers.value(quality, "rain"))
 	weather.refresh()
 	governor.restart(_clock_s())
+	_apply_fps()  # the level's own cap (Low: 30) on every path: the panel, U, Auto (quality audit 2026-12-04)
 	_apply_extras()
 	if hud != null:
 		_apply_style()
@@ -2562,7 +2562,7 @@ func _build_side_jobs(data: Dictionary, world: Node3D) -> void:
 	# (Łuber first). Each one's own `_free` holds every rule for what is outside the kit, so the
 	# test the director gets here is "yes".
 	jobs = _install(Jobs.new(), self) as Jobs
-	add_child(preload("res://scripts/target_route.gd").new(hud, graph))  # the road route to any target (TD-13)
+	add_child(preload("res://scripts/target_route.gd").new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink)))  # the road route and arrow (TD-13)
 	rides = _install(Rides.new(), self) as Rides
 	_add(rides, func() -> bool: return true)
 	_add(jobs, func() -> bool: return true)
@@ -2919,7 +2919,7 @@ func _build_play_stats() -> void:
 			"controls": controls.scheme, "test_device": settings.test_device})
 	play_stats.watch({"wallet": wallet, "car": car, "is_flying": func() -> bool: return flying, "activities": activities,
 			"police": police, "first10": first10, "tajny": tajny, "districts": districts, "egg_book": egg_book, "napkin": napkin, "garage": garage,
-			"heli": heli, "radio": radio, "boat_race": boat_race, "venues": venues, "streamer": streamer, "panel": hud.settings_panel, "save_note": wallet.load_note, "look": func() -> Array: return [Tiers.NAMES[quality], view.stretch_shrink, _cap]})
+			"heli": heli, "radio": radio, "boat_race": boat_race, "venues": venues, "streamer": streamer, "panel": hud.settings_panel, "settings": settings, "save_note": wallet.load_note, "look": func() -> Array: return [Tiers.NAMES[quality], view.stretch_shrink, _cap]})
 
 
 func _build_first10() -> void:
@@ -3045,7 +3045,6 @@ func _honk() -> void:
 		crash_scenes.honk(car.global_position)
 	if road_life != null:
 		road_life.honk(car.global_position)
-	if places_node != null: places_node.honk(car.global_position)  # Park Fontann's jets burst
 
 
 ## The buses (buses.gd) on the traffic's lane graph, after everyday life (the dogs hear the horn).
@@ -3137,6 +3136,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.why_blocked = func() -> String:
 		return _free_block(true, true)
 	stories.skip_to = _story_skip_to
+	stories.wallet = wallet; activities.story_owed = stories.owes; stories.start_block = func() -> String: return " / ".join(_teleport_refusal())  # next friend phones first (F 2026-12-03); Astra #8
 	stories.ground = func(x: float, z: float) -> float: return map.ground_height(x, z)
 	stories.clock = func() -> Array:
 		var c: Dictionary = tod.local_clock()
@@ -3206,7 +3206,7 @@ func _build_stories(world: Node3D) -> void:
 				"closed": ["„Za dnia tu tylko turyści. Wpadnij po 21.”", "\"By day it's all tourists here. Come after nine.\""],
 				"at": Vector2(g.x, g.z), "colour": StreetMeet.COLOUR, "hours": StreetMeet.NIGHT_HOURS, "days": [],
 				"call": meet.ring, "meet": meet.meet_in_person, "busy": meet.busy, "idle": meet.idle})
-	if drift != null: (drift as DriftEvent).story = stories.defs[stories.add((drift as DriftEvent).story_def())]  # Bokiem na Narodowym, drift_event.gd
+	stories.add_own(activities.list)  # the questlines activities describe themselves: Bokiem (drift_event.gd), Vipkac (vipkac_*.gd)
 	if kino_tour != null:
 		stories.add({"id": "kino", "pl": str(kino_tour.title()[0]), "en": "Cinema tour", "who": ["Wiktor", "Wiktor"],
 				"hello": ["„Jesteś! Mam film, jedną kopię na 35 mm i cztery kina do objechania. Amondo, Atlantic, Kinoteka, Muranów. Wsiadam?”",
@@ -3230,7 +3230,7 @@ func _build_stories(world: Node3D) -> void:
 	# One line per questline for the full map's pin (a tap shows it): [pl, en]. A start in person
 	# first puts off a rescue call still ringing (its pill), which no longer stops the friend.
 	for d: Dictionary in stories.defs:
-		d["blurb"] = STORY_BLURBS.get(str(d["id"]), ["", ""])
+		d["blurb"] = STORY_BLURBS.get(str(d["id"]), d.get("blurb", ["", ""]))  # or the def's own (vipkac_*.gd)
 		var act := (d["idle"] as Callable).get_object() as Activity  # its call card names it (F 2026-11-17)
 		if act != null:
 			act.invites[str(d["id"])] = [str(d["pl"]), str(d["en"])]
@@ -4530,7 +4530,7 @@ func _load_settings() -> void:
 	# Mac step 1 (mac_mode.gd): the iPhone app on a Mac picks and draws as a computer.
 	Tiers.mac = MacMode.active()
 	print(MacMode.describe())
-	auto_quality = _keep.auto_level(self, Tiers.for_device(model_name, RenderingServer.get_video_adapter_name() if flags._flag_model == "" else ""))
+	auto_quality = _keep.auto_level(self, Tiers.for_device(model_name, RenderingServer.get_video_adapter_name() if flags._flag_model == "" else "", OS.get_name(), Tiers.ram_gib()))
 	quality_choice = flags._flag_quality if flags._flag_quality != -2 else settings.quality
 	quality = auto_quality if quality_choice == Tiers.AUTO else quality_choice
 	_keep.launch(self)
@@ -4750,7 +4750,8 @@ func _fill_map_list(entries: Array) -> void:
 	var intro: Dictionary = wallet.intro if wallet != null else {}
 	var f := {"car": here, "entries": entries, "jobs": wallet.jobs if wallet != null else {},
 			"now": entries[0] if not entries.is_empty() and str(entries[0]["action"]) == Lines.NOW else {},
-			"friends": first10 == null or first10.friends_open(), "steps": [], "stories": []}
+			"friends": first10 == null or first10.friends_open(), "steps": [], "stories": [],
+			"chairs": chairs.book_facts() if chairs != null else {}}
 	var by_group := {}
 	for e: Dictionary in entries:
 		if str(e["action"]) != Lines.NOW:
@@ -4894,6 +4895,7 @@ func _quest_entries() -> Array:
 				Vector2.INF, Rides.COLOUR, "ride"))
 	if tapczan != null:
 		out.append(tapczan.quest_entry())  # the pub and the Kraftowa crawl's door (SIDE JOBS)
+	out.append_array(chairs.quest_entries() if chairs != null else [])  # the Spire's staff door, once invited
 	if garage != null and garage.at != Vector3.INF:
 		out.append(Lines.entry("garage", "garage", Lines.Line.CAR, "Warsztat u Mirka", "Mirek's garage",
 				Vector2(garage.at.x, garage.at.z), Garage.GARAGE_COLOUR))
@@ -5025,7 +5027,7 @@ func _on_quest_picked(e: Dictionary) -> void:
 		"story":
 			# The beta list: the questline's friend phones now, any hour (story_quests.gd `start`).
 			quest_pin = {}
-			if not stories.start(str(e.get("story", ""))):
+			if not (tajny.call_now() if str(e.get("story", "")) == "tajny" and tajny != null else stories.start(str(e.get("story", "")))):  # chapter 1: Kebabulo (Astra #2)
 				hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first")
 		Lines.NOW:
 			return  # G12c: the quest under way keeps its own arrow
@@ -5050,9 +5052,8 @@ func _call_rival_out(rung: int) -> void:
 	hud.toast("%s czeka w kole" % who, "%s waits in the ring" % who)
 
 
-## F's ask (2026-10-31): why a hold on the full map can't teleport now ([pl, en]), or [] when it
-## can. Not in the middle of something the jump would skip or cheat: a race, a job or a ride, a
-## rescue, a police chase, the first 10 minutes' guide.
+## F's ask (2026-10-31): why a hold on the full map (or a QUESTS start: Astra #8) can't go now
+## ([pl, en]), or [] when it can: a race, a job, a rescue, a chase, any run (`player_block`, #16).
 func _teleport_refusal() -> Array:
 	if rivals != null and rivals.racing():
 		return ["Nie teraz: trwa wyścig", "Not now: you're racing"]
@@ -5062,7 +5063,7 @@ func _teleport_refusal() -> Array:
 		return ["Nie teraz: trwa akcja ratunkowa", "Not now: a rescue is on"]
 	if police != null and police.chasing():
 		return ["Nie teraz: policja siedzi ci na ogonie", "Not now: the police are on your tail"]
-	return []
+	return activities.player_block(_quest_running(), missions)
 
 
 ## F's ask (2026-10-31): the full map's hold, held: the car onto the lane nearest that spot (in its
@@ -5123,14 +5124,14 @@ func _settings_state() -> Dictionary:
 			"fps": maxi(0, Settings.FPS.find(settings.fps)), "style": style_index,
 			"grade": maxi(0, Grades.SETTING.find(tod.grade)),
 			"angle": FollowCamera.PITCHES.size() if top_down else FollowCamera.PITCHES.find(-camera_pitch), "dev_pitch": FollowCamera.TEST_PITCHES.size() if top_down else FollowCamera.test_pitch_step(-camera_pitch), "ghost": maxi(0, FollowCamera.GHOST_SCALES.find(settings.ghost_scale)), "camera_view": FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, "promo": int(promo != null and promo.on), "test_device": int(settings.test_device), "tajny": int(settings.tajny),
-			"weather": weather.state, "time": tod.look_mode(), "zones": int(zone_cap_on), "handling": settings.handling, "chatter": settings.chatter,
+			"weather": weather.mode, "time": tod.look_mode(), "zones": int(zone_cap_on), "handling": settings.handling, "chatter": settings.chatter,
 			"collide": maxi(0, Car.CollideRules.PRESETS.find(car.collide)) if car != null else settings.collide,
 			"soft_fences": int(not soft_things.no_soft) if soft_things != null else int(settings.soft_fences), "character": settings.character,
 			"text_large": int(settings.text_large), "calm": int(settings.calm), "color_safe": int(settings.color_safe),
 			"vibration": int(settings.vibration), "stop_assist": int(settings.stop_assist),
 			"lane_assist": int(car.lane_assist if car != null else settings.lane_assist),
 			"pads": settings.pads if hud == null else (0 if hud.arrows_layout else 1),
-			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "lang": maxi(0, Lang.CODES.find(Lang.code)), "stats": int(settings.stats),
+			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "arrow": settings.arrow, "lang": maxi(0, Lang.CODES.find(Lang.code)), "stats": int(settings.stats),
 			"where": _feedback_where()}
 
 
@@ -5196,7 +5197,7 @@ func _on_setting(key: String, value: Variant) -> void:
 			settings.grade = clampi(int(value), 0, Grades.SETTING.size() - 1)
 			tod.set_grade(Grades.SETTING[settings.grade])
 		"weather":
-			weather.set_state(int(value))
+			weather.set_mode(int(value))  # Changeable, Clear, Rain (kept in settings.weather)
 		"time":
 			tod.set_mode(int(value))
 		"traffic":
@@ -5204,8 +5205,7 @@ func _on_setting(key: String, value: Variant) -> void:
 			settings.traffic = traffic_level
 			_apply_traffic()
 		"quality":
-			_set_quality(int(value) - 1)
-			_apply_fps()  # perf thread: a level's own cap (Low: 30)
+			_set_quality(int(value) - 1)  # with the level's own cap (Low: 30)
 		"image":  # perf thread (F 2026-11-20): Obraz Piksel / Pełny, the screen's own pixels on any level
 			settings.image_full = int(value) == 1
 			Tiers.full_image = settings.image_full
@@ -5285,9 +5285,9 @@ func _on_setting(key: String, value: Variant) -> void:
 		"zones":
 			settings.zone_cap = int(value) == 1
 			zone_cap_on = settings.zone_cap
-		"text_large", "calm", "color_safe", "vibration", "stop_assist", "left_handed", "auto_pour":
-			# Accessibility (access.gd): all of it shows at once, text size included.
-			settings.set(key, int(value) == 1)
+		"text_large", "calm", "color_safe", "vibration", "stop_assist", "left_handed", "auto_pour", "arrow":
+			# Accessibility (access.gd): all of it shows at once, text size included (the arrow: 0-2).
+			settings.set(key, clampi(int(value), 0, 2) if key == "arrow" else int(value) == 1)
 			Access.apply(settings)
 			hud.set_left_handed(Access.left_handed)
 			hud.apply_text_scale()
@@ -5903,7 +5903,7 @@ func _process(dt: float) -> void:
 	# The see-through hole: aimed at the cabin and smaller for the helicopter, which is
 	# rarely hidden; a full-size one cuts into the roof edge it has landed on.
 	var car_view := cam.global_transform.affine_inverse() * (pos + Vector3(0, 3.5 if flying else 1.0, 0))
-	var hole := clampf(cam.size * 0.11, 7.0, 20.0) * (0.55 if flying else 1.0)
+	var hole := clampf(cam.size * 0.11, 7.0, 20.0) * (0.55 if flying else 1.0) * fcam.ghost_gate(map, cam.global_transform.basis, pos, flying, flags.ghost_debug > 0, dt)
 	if flags.no_ghost or top_down:
 		hole = 0.0  # --no-ghost: the see-through hole is off too
 	building_mat.set_shader_parameter("fade_radius", hole)
@@ -5955,7 +5955,7 @@ func _update_ghost(pos: Vector3, car_view: Vector3) -> void:
 	var ahead := -cam.global_transform.basis.z
 	var ahead_xz := Vector2(ahead.x, ahead.z).normalized()
 	var occ := Vector4(pos.x, pos.z, ahead_xz.x, ahead_xz.y)
-	var ghost_r := clampf(cam.size * 0.22, 14.0, 50.0) * (0.6 if flying else 1.0) * settings.ghost_scale
+	var ghost_r := clampf(cam.size * 0.22, 14.0, 50.0) * (0.6 if flying else 1.0) * settings.ghost_scale * fcam.gate_shown()
 	if flags.no_ghost or top_down:
 		ghost_r = 0.0
 	for m: ShaderMaterial in [building_mat, map.flat_material, post_mat] + _neon_materials() + _wall_marks_material():  # sweep 2: + neon; W9: + the words on walls

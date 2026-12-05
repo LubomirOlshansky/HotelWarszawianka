@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the baked map data and the prebuilt city without opening Godot.
 
-    python3 -I tools/check_map_data.py [--trees3d=N] [--pois=N] [--fresh]
+    python3 -I tools/check_map_data.py [--KEY=N] [--fresh]
     python3 -I tools/check_map_data.py --inputs
 
 Checks game/map/centrum.json against the counts the last full bake produced (a re-bake
@@ -101,10 +101,21 @@ MAP = os.path.join(ROOT, "game", "map")
 # (every other car where the lane's free width is under 3.6 m) and 23 by a junction's mouth (within
 # 15 m of a junction node, the box within 1 m of a lane's edge); 25 bays that reached into a lane
 # moved 0.2-0.3 m out of it. Before: 19572.
-# North-east area first version (4 Dec 2026, scratch bake grafted, docs/design/ne-corner.md): the whole
-# rectangle up to Arkadia's line is in the map, so trees3d 308976 (OSM and GUGiK crowns, 6 values each),
-# pois 5053, trees3d_crown 51496 and parked 21144 (4 values a car). Before: 269232 / 4572 / 44872 / 19284.
-EXPECTED = {"trees3d": 308976, "pois": 5053, "trees3d_crown": 51496, "parked": 21144}
+# Varso's car park (F, 2026-12-03, tools/varso_lot.py v3): the four lots' cars stand in the painted
+# bays of one frame along the WKD slot (the bake's rows turned to each lot's longest side): 4,908
+# cars, the lots' 98 out, 185 in (the same 0.27 fill of more bays). Before: 19284.
+# Warszawa Centralna (2026-12-03, tools/centralna_ground.py) adds six surface polygons,
+# 104 paint lines (bays along the lots' whole frontage, taxi ranks) and 4 lot kerb lines, two
+# rank symbols and 13 masts (two values each); it paves the trackless ballast under the hall and
+# tones the apron's lots, aisles and walks (kind and colour changes, no count). Before (main with
+# Varso's lots): 1527 / 11985 / 3355 / 10716.
+# North-east area (4 Dec 2026, PR #1319, docs/design/ne-corner.md): the whole rectangle up to Arkadia's
+# line is in the map, grafted on main's map (main's elements everywhere away from the corner and its
+# 100 m seam band; tools/graft_proof.py), so trees3d 308982 and trees3d_crown 51497 (OSM and GUGiK
+# crowns, 6 values a tree), pois 5053, parked 21492, surfaces 1617, markings 13110, symbols 3824 and
+# lamps 11560. Before: the line above.
+EXPECTED = {"trees3d": 308982, "pois": 5053, "trees3d_crown": 51497, "parked": 21492,
+            "surfaces": 1617, "markings": 13110, "symbols": 3824, "lamps": 11560}
 # City objects plan step 5 (2026-11-14, tools/object_types.py): the share of fence metres whose type
 # is only the default (`tc: default`) may only go down. The pass run on this map without OSM context
 # (map evidence only, cloud 2026-11-14): 31.4 % of 188.2 km; walls 46.8 %, hedges 32.4 %; class km
@@ -120,21 +131,27 @@ EXPECTED = {"trees3d": 308976, "pois": 5053, "trees3d_crown": 51496, "parked": 2
 # 11.47 -> 11.29 % of 278.3 km (31.92 -> 31.41 km: Plac Grzybowski's five default plastered "walls"
 # that are planter edges 0.44 km, the bar fence on a low wall by the square 0.08 km; the other eight
 # typed lines were context, not default). Lowered on purpose to the new numbers.
-# North-east area first version (4 Dec 2026, scratch bake grafted, docs/design/ne-corner.md): the new
-# area's fences are untyped until its fence census (ne-corner plan); ratchet back down then. Measured:
-# fence default 10.11 % of 219.1 km, all three kinds 11.95 % of 317.0 km. Before: 9.1 and 11.3.
-FENCE_DEFAULT_MAX = 10.2
-ALL_DEFAULT_MAX = 12.0
+# North-east area (4 Dec 2026, PR #1319): with main's object_types v5 the whole map measures fence
+# default 8.7 % of 218.9 km and all three kinds 11.0 % of 316.5 km, under the ceilings above.
+FENCE_DEFAULT_MAX = 9.1
+ALL_DEFAULT_MAX = 11.3
 # W8 of the walls look (2026-11-20, tools/barrier_gates.py): the gates, counted from the lines' own
 # `g` and `ge` (recorded on purpose; a change to the rules or the lines changes them): 761 lines;
 # 326 gaps (834 m) where a footway crosses a fence, wall or hedge at OSM's gate node (object_fixes L4's
 # strict test never saw them; 0 by a service road: clear_carriageways already cut every line out of a
-# drive); 556 gate ends at the openings the bake cut, 244 by paths and 312 by service roads, all
+# drive); 554 gate ends at the openings the bake cut, 244 by paths and 310 by service roads, all
 # posts: 0 leaves (the photo check put 6 of 20 service openings as gates, under 16; LEAVES is off).
-# North-east area first version (4 Dec 2026, scratch bake grafted, docs/design/ne-corner.md): 858 lines,
-# 372 gaps (951.3 m), 615 gate ends (256 by paths, 359 by service roads), 0 leaves. Before: 761 lines,
-# 326 gaps (834.4 m), 556 gate ends, 0 leaves.
-GATES_EXPECTED = {"lines": 858, "gaps": 372, "gap_m": 951.3, "ends": 615, "leaves": 0}
+# Fence check 2026-12-03: 761 -> 759 lines, 556 -> 554 ends; the removed Konopnickiej fences carry no gates.
+# North-east area (4 Dec 2026, PR #1319): 856 lines, 372 gaps (951.3 m), 613 gate ends (256 by paths,
+# 357 by service roads), 0 leaves. Before: the line above.
+GATES_EXPECTED = {"lines": 856, "gaps": 372, "gap_m": 951.3, "ends": 613, "leaves": 0}
+# The low walls (F, 2026-12-03, tools/object_types.py v7, `low_hard` below): the low hard lines kept
+# hard on purpose: 182 with a hazard behind (deck 93, drop 66, water 23), 8 landmark site looks on
+# Plac Zamkowy, 7 of another thread's (Plac Defilad's south-west corner), 1 the --wander survey's trap
+# (a tram stop's railing). Recorded on purpose; a change to the rules or the lines changes it.
+# North-east area (4 Dec 2026, PR #1319): 221: main's 195 away from the corner and its seam band, the same
+# lines, plus 26 in it (17 by water, 9 by a drop: the river front and the Gdański bridge approaches).
+LOW_KEPT = 221
 # docs/DEMO.md 7 row 7: the lane graph's strongly connected share at least this.
 SCC_SHARE = 0.95
 
@@ -181,7 +198,7 @@ def main() -> int:
         if key in expected and value.isdigit():
             expected[key] = int(value)
         else:
-            print(f"unknown argument {arg!r}; use --trees3d=N, --pois=N, --trees3d_crown=N or --parked=N")
+            print(f"unknown argument {arg!r}; use --KEY=N with one of: {', '.join(expected)}")
             return 2
     failures = 0
 
@@ -221,7 +238,9 @@ def main() -> int:
         report("FAIL", "palm", "missing (bake_osm.py writes it from GUGIK_NOT_TREES)")
 
     barrier_types(data, report)
+    low_hard(data, report)
     barrier_gates(data, report)
+    deck_refs(data, report)
 
     if gugik_missing():
         report("WARN", "GUGiK outputs", "missing: %s: run tools/setup_map.sh --full (it needs GUGiK's raw data in "
@@ -275,6 +294,62 @@ def barrier_types(data, report):
     for kind in kinds:
         rows = sorted(((ty, m) for (k, ty), m in metres.items() if k == kind), key=lambda r: -r[1])
         print("     %s km by type: %s" % (kind, ", ".join("%s %.1f" % (ty, m / 1000) for ty, m in rows)))
+
+
+def deck_refs(data, report, cell=20.0):
+    """Every element that names a deck group (`dk`: lane edges, roads, paths, markings, kerbs, ...) lies by
+    that group's pieces: within one 20 m cell of a piece point. Lanes and rails read only their own
+    group's pieces (TD-31 PR 4), so a stale number drops a car off a bridge; the north-east graft
+    (2026-12-04) carried main's numbers into a map whose corner deck had renumbered the groups."""
+    decks = data.get("decks")
+    if not isinstance(decks, dict) or not decks.get("pieces"):
+        report("OK", "deck refs", "no decks in this centrum.json")
+        return
+    grid = {}
+    for pc in decks["pieces"]:
+        p = pc["p"]
+        cells = grid.setdefault(pc["g"], set())
+        for i in range(0, len(p) - 1, 2):
+            cells.add((int(p[i] // cell), int(p[i + 1] // cell)))
+    total, bad = 0, {}
+    lists = [(k, v) for k, v in data.items() if isinstance(v, list)]
+    lists.append(("graph.edges", (data.get("graph") or {}).get("edges", [])))
+    for key, lst in lists:
+        for e in lst:
+            if not isinstance(e, dict) or "dk" not in e or "p" not in e:
+                continue
+            total += 1
+            g, p = grid.get(e["dk"], set()), e["p"]
+            if not any((int(p[i] // cell) + dx, int(p[i + 1] // cell) + dz) in g
+                       for i in range(0, len(p) - 1, 2) for dx in (-1, 0, 1) for dz in (-1, 0, 1)):
+                bad.setdefault(key, []).append((round(p[0]), round(p[1]), e["dk"]))
+    n = sum(len(v) for v in bad.values())
+    report("OK" if n == 0 else "FAIL", "deck refs",
+           "%d elements name a deck group, %d lie away from its pieces%s" % (
+               total, n, "".join("; %s %d (first at %s, %s group %s)" % ((k, len(v)) + v[0]) for k, v in sorted(bad.items()))))
+
+
+def low_hard(data, report):
+    """The low walls (F, 2026-12-03, tools/object_types.py v7; v6 before #1312): no barrier line of class H stands
+    1.2 m or lower by its setting height `hs` without a reason to stay hard (a drop, water, a deck or
+    the tracks behind it, a guard rail's or parapet's type, a landmark site's look, another thread's
+    lines, a --wander trap: object_types.soft_low_keep). Before v7: 730 such lines, 21.4 km (rail_tram
+    10.7, the housing yards' 1.2 m walls 7.1, the stairs' balustrades 3.6); after: 0 (729 broken, 1
+    trap kept), and LOW_KEPT kept hard on purpose. A map not at v7 yet says so and passes."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import object_types
+    rows = object_types.low_hard(data)
+    traps = [i for i, why in rows if why is None]
+    kept = len(rows) - len(traps)
+    km = sum(math.dist(*pair) for i in traps for pair in zip(object_types.pairs(data["lines"][i]["p"]),
+                                                              object_types.pairs(data["lines"][i]["p"])[1:])) / 1000
+    if int((data.get("object_types") or {}).get("v", 0)) < 7:
+        report("OK", "low hard", "the map is not at object_types v7 yet: %d lines (%.1f km) hard at 1.2 m or lower "
+               "with no reason (tools/object_types.py apply)" % (len(traps), km))
+        return
+    report("OK" if not traps and kept == LOW_KEPT else "FAIL", "low hard",
+           "%d lines (%.2f km) hard at 1.2 m or lower with no reason to be (want 0); %d kept hard on purpose "
+           "(expected %d: tools/object_types.py --low-hard lists them)" % (len(traps), km, kept, LOW_KEPT))
 
 
 def barrier_gates(data, report):
@@ -507,7 +582,7 @@ def sectors(data, expected, report):
         report("FAIL", "index.json", "no sector grid (run python3 -I tools/bake_sectors.py)")
         return
     size = float(index["sectors"].get("size", 512.0))
-    trees, crowns, parked = 0, 0, 0
+    trees, crowns, parked, lamps = 0, 0, 0, 0
     files, missing = 0, []
     for k in keys:
         s = read_json(os.path.join(MAP, "sectors", "%d_%d.json" % k))
@@ -525,6 +600,10 @@ def sectors(data, expected, report):
         for i in range(0, len(cars) - 3, 4):
             if (math.floor(cars[i] / size), math.floor(cars[i + 1] / size)) == k:
                 parked += 1
+        poles = s.get("lamps", [])
+        for x, z in zip(poles[::2], poles[1::2]):
+            if (math.floor(x / size), math.floor(z / size)) == k:
+                lamps += 1
     if missing:
         report("WARN", "sectors", "missing: %d sector files (%s): %s" % (len(missing), ", ".join(missing[:4]), SETUP))
         return
@@ -534,6 +613,8 @@ def sectors(data, expected, report):
            f"{crowns} over the sectors (expected {expected['trees3d_crown']})")
     report("OK" if parked * 4 == expected["parked"] else "FAIL", "sectors parked",
            f"{parked * 4} values over the sectors (expected {expected['parked']})")
+    report("OK" if lamps * 2 == expected["lamps"] else "FAIL", "sectors lamps",
+           f"{lamps * 2} values over the sectors (expected {expected['lamps']})")
     pois = len(index.get("pois", []))
     report("OK" if pois == expected["pois"] else "FAIL", "index pois", f"{pois} (expected {expected['pois']})")
     report("OK" if index.get("graph", {}).get("edges") and index.get("palm") else "FAIL", "index graph, palm",

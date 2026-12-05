@@ -172,6 +172,67 @@ A second critique (Codex Astra) and PR 1's first run changed these details:
 - **PR 4**: LEVEL compares the player's height with the lane's own surface, so cross-slope is SAG, not
   a wrong level.
 
+### 4.6 PR 3 as built (2026-12-03)
+
+- **Where:** in Godot, not in `bake_structures.py`: `_make_seams` runs last in `_freeze_heights`, on
+  the final pieces (after every Python pass and the footbridge lifts), and its quads are saved in
+  `index.res` like every other store (`_seams`, `_seam_cells`; `bake_city` compares them). One
+  WorkerThreadPool task a piece, joined in piece order: the same seams on any core count, ~6.4 s
+  for 34,431 quads on 4 cores (runtime path only; the phone loads them).
+- **Rule:** a side sample looks out only where another piece's corridor at about its level lies
+  within 4.5 m ahead, and needs the ground right past the edge more than 0.5 m under it (the walk's
+  FALL is 1 m; Poniatowski's approaches leave slits over 1.1 and 1.75 m drops that `FILL_SEAM` held);
+  it joins the first level within 1.2 m that stands clear of that ground. An end sample (evenly
+  across its width, both corners) always joins the first level within 1.2 m: deck 14 at Andersa ends
+  2 mm short of its approach's fill, a crack no probe step saw and the car read 3 m lower.
+  `_drive_level` reads the seams beside the decks (reach `near_y` + 1.2, so a car under a bridge never
+  takes one); `ground_height` (starts, untagged walkers) takes them as decks. The build reads the
+  levels without the kerbs, so a fresh setup and a stale index's rebuild make the same seams.
+- **Round joins:** an approach's corridor now holds the wedge on the outside of a bend (past one
+  segment, before the next, within the narrower half width of the vertex) at the vertex's level
+  where that stands over 0.5 m above the ground. This was main's last lane fall (Most Poniatowskiego,
+  1.3 m at 926.8, -130.2); `check_roads.py` mirrors it.
+- **Deleted:** `STRIP` (drive_height is `_drive_level`), `FILL_SEAM` in Godot (Python's `check_roads.Map`
+  keeps it: `bake_structures`' walls read that ground, and dropping it would move a wall on the next
+  bake), `DECK_JOINT_SLACK` (a joint end is now an end; the joints still mark ramp feet).
+- **Walk (runtime, then both paths):** FALL 2 to 0, CROSS 4 to 0, HIDDEN 1,390 to 0 (now always 0:
+  `drive_height` is the raw level; the proof is FALL, CROSS and the probes), LEVEL 60 to 48 (4 cells to 2),
+  PROBE 42 to 1 (the W-Z tunnel portal, PR 4's), PATHS 0, no new or worse key of any kind. A new probe
+  holds Astra's slit (927.6, -132.7). `drive_height` over a gap: 16-46 us a read against 340-950 us
+  with the old search.
+
+### 4.7 PR 4 as built (2026-12-04)
+
+The two kinds PR 3 left (LEVEL at Andersa, the W-Z portal probe) were not missing tags but a level
+read from the wrong piece and a level that was only drawn:
+
+- **Lanes read their own piece.** A deck group can hold pieces at two levels: Andersa's viaduct by
+  Dworzec Gdański (group 5) holds a footway crossing under it at 0.12 m, and `deck_height(dk)` took
+  the nearest centreline, so the lanes (`lane_graph.surface`) and the road's guard rails (`city_barriers`)
+  read 6.5 m down at one end. `deck_height(g, x, z, lanes)` reads only a group's road and tram pieces
+  (every piece if it has none). Every lane group has a road or tram piece; the tram samples are unchanged.
+- **Portal lids are levels.** #1019 drew a lid over each tunnel apron's inner part (the height field holds
+  the mouth open at the road's height there) but nothing read it: a car on Plac Zamkowy over the W-Z's
+  mouth fell 11 m to the tunnel's floor. `_make_lids` adds each lid's 1 m quads to the seam store after
+  the seams (`_lid_from` marks the first; a version-2 index gets them on load, HEIGHTS_VERSION 3): the car
+  takes them within its step, `ground_height` as the ground, a car down in the tunnel never (the lid
+  stays over the mouth's top). The drawn lid and the level are the same triangles (the level runs on to
+  the headwall's solid face).
+- **Lid edges.** Flat, the lids stood 2-7 m over the dipped grid at 13 of the 14 mouths. Their back and
+  sides now come down to the ground past them over 3 m, never under the mouth's top; where an edge still
+  stands over 1 m above the ground (over the cut road beside the Trasa Łazienkowska's twin mouths, behind
+  the Poniatowski underpass's short lids) it has a concrete parapet, solid (a fascia only where a road's
+  clearance is under it), and each headwall gets wing walls over the lid's width past its ends.
+- **Walkers.** A ground footway over a lid has its heights carried along it from an end off the lid: a
+  walker steps onto a lid within 0.5 m of where it walks and leaves it the same way, else keeps to the
+  ground (`pedestrians._carry_lids`). Lamps on a lid stand on it (`street_height`).
+- **Walk:** LEVEL 2 cells to 0, PROBE 1 to 0, SAG 1,383 to 1,381 cells, no new or worse key; the walk now
+  also follows the lid footways (no walker step the ground does not take; walkers on the W-Z's lid).
+
+What 4.4 planned (tags on every road and path) is not needed for phase 1's kinds: the walk finds no other
+lane or footway on a level it should not be. Paths keep their deck group (`dk`); footways under a viaduct
+in a road's group are the reason `lanes` exists.
+
 ## 5. Phase 2: decided after phase 1, with numbers
 
 Phase 1 leaves kinds B (ramp feet picked by rule), C (drawn vs asked: HOLE and GRADE) and F (a new
@@ -197,8 +258,8 @@ spec:
 | 0 | This spec | Opus, Fable critique | none |
 | 1 | `check_walk.gd`, the per-key baseline | Opus the rules; **Codex** the walkers, the report and the baseline file | none |
 | 2 | every height store saved and eager, the freeze lint, `restore_heights` deleted | Opus | none |
-| 3 | seam pieces in `bake_structures.py`, then `STRIP`, `FILL_SEAM`, `DECK_JOINT_SLACK` deleted | **Codex** the seam finder, Opus the levels and the delete | car height only where a fall was |
-| 4 | level tags on roads and paths, read by the drape and the walkers | **Codex** the bake tags, Opus the readers | none |
+| 3 | seams made at setup in `map_builder.gd` and saved (4.6), then `STRIP`, `FILL_SEAM`, `DECK_JOINT_SLACK` deleted | Opus | car height only where a fall was |
+| 4 | lanes read their own road piece; portal lids are levels for cars and walkers, with parapets where an edge stands over the cut (4.7) | Opus | car height only where a fall was; parapets and wing walls at 14 tunnel mouths |
 | 5+ | phase 2, each with a short spec | decided then | named then |
 
 Every PR: its change note, merge main often (open PRs on `map_builder.gd`: the flicker #1292, Varso

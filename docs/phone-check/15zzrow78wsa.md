@@ -1,0 +1,2 @@
+part: 4
+| 15zzrow78wsa | Open the BENCH card. Drive Pankiewicza, Aleje Jerozolimskie and the Emilii Plater–Nowogrodzka junction by day, at dusk, around 22:00 and after 03:00. Tap all three buildings and fly over their roofs. | Check WSA’s paired windows, lightwell and warm entrance, Hoserów’s passage, iron balconies and amber court stair, and WCC’s glazed corner and stepped crown. Watch how the court windows darken, flats stay patchily lit and office rows thin out. Check the adjoining blocks and frame time in BENCH. | Landmark row 78 |

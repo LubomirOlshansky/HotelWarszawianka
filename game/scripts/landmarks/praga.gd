@@ -4412,3 +4412,304 @@ func _usc_courtyard(hall: PackedVector2Array) -> void:
 		kit_night("public_dark", 7.0)
 		bays = kit_rhythm(0.72, width - 0.72, [1, 1, 1, 1, 1])
 		kit_panes(bays, [_g + 1.12, _g + 3.92], 1.10, 1.48, USC_GLASS, 0.05, false)
+
+
+# --- Wisełka (docs/landmarks/specs/wiselka.md) ------------------------------------------------
+
+const WISELKA_WALL := Color("#cccac2")
+const WISELKA_ACCENT := Color("#746158")
+const WISELKA_FRAME := Color("#3c454d")
+const WISELKA_GLASS := Color("#5b707c")
+const WISELKA_ROOF := Color("#606873")
+const WISELKA_WING_ROOF := Color("#50575d")
+const WISELKA_COPING := Color("#a9a89f")
+const WISELKA_RIM := 7.95
+const WISELKA_RIDGE := 7.75
+const WISELKA_RIDGE_V := 5.35
+
+
+## The named L contains a two-storey roadside bar and a low wing that steps into the garden.
+func _build_wiselka(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(outline[0], outline[1])
+	var upper := _lpoly([[0.0, 0.0], [34.17, 0.0], [34.09, 10.03], [12.21, 10.03],
+			[12.8, 14.25], [0.33, 14.15], [0.55, 12.88], [-0.17, 12.81]])
+	var wing := _lpoly([[0.33, 14.15], [12.8, 14.25], [12.87, 16.79], [12.3, 16.84],
+			[12.38, 20.53], [11.75, 20.66], [11.83, 24.35], [11.27, 24.41],
+			[11.28, 28.17], [10.78, 28.15], [10.81, 32.05], [-2.11, 32.18]])
+	var rim := _g + WISELKA_RIM
+	_prism(upper, _g - 0.7, rim - 0.22, WISELKA_WALL, Color.TRANSPARENT)
+	_prism(upper, rim - 0.22, rim, WISELKA_COPING, Color.TRANSPARENT)
+	_prism(wing, _g - 0.7, _g + 4.2, WISELKA_WALL, WISELKA_WING_ROOF)
+	_wiselka_roof(upper)
+	var plant := Color("#c4c3ba")
+	_lbox(2.7, 9.7, 0.75, 0.85, _g + 7.45, _g + 8.45, plant)
+	_lbox(7.4, 6.4, 0.80, 0.66, _g + 7.52, _g + 8.6, plant)
+	for vent: Vector3 in [Vector3(14.1, 5.8, 0.45), Vector3(20.2, 5.5, 0.26),
+			Vector3(25.8, 6.7, 0.22)]:
+		kit_chimney(vent.x, vent.y, _g + WISELKA_RIDGE - 0.15, vent.z + 0.12,
+				WISELKA_COPING, 0.55)
+	_wiselka_fronts(upper, wing)
+	_collide(outline)
+
+
+## The membrane falls shallowly to each side within the coping of the stepped upper plan.
+func _wiselka_roof(upper: PackedVector2Array) -> void:
+	var rim := _g + WISELKA_RIM
+	var inside := _ring_out(upper, -0.38)
+	_strip(inside, upper, rim, WISELKA_COPING)
+	for i in inside.size():
+		var a := inside[i]
+		var b := inside[(i + 1) % inside.size()]
+		_wall(a, b, _g + 7.15, rim, -_out(inside, a, b), WISELKA_COPING)
+	for side: Rect2 in [Rect2(-1.0, -1.0, 37.0, WISELKA_RIDGE_V + 1.0),
+			Rect2(-1.0, WISELKA_RIDGE_V, 37.0, 10.0)]:
+		var grade := 0.11 if side.position.y < 0.0 else -0.052
+		var normal := Vector3(-_b.x * grade, 1.0, -_b.y * grade).normalized()
+		for panel: PackedVector2Array in Geometry2D.intersect_polygons(inside, _lrect(side)):
+			var corners := PackedVector3Array()
+			for at in panel:
+				var rise := (_local(at).y - WISELKA_RIDGE_V) * grade
+				corners.append(Vector3(at.x, _g + WISELKA_RIDGE + rise, at.y))
+			var indices := Geometry2D.triangulate_polygon(panel)
+			var uv := Vector2(-1.0, -1.0)
+			for i in range(0, indices.size(), 3):
+				_tri(corners[indices[i]], corners[indices[i + 1]], corners[indices[i + 2]],
+						normal, WISELKA_ROOF, uv, uv, uv, -1.0)
+
+
+## The ramp face reads as a ribbon over paired casements. The paved approach meets the north end.
+func _wiselka_fronts(upper: PackedVector2Array, wing: PackedVector2Array) -> void:
+	var width := kit_front_out(upper[0], upper[1], _out(upper, upper[0], upper[1]))
+	kit_night("hotel_grid")
+	var groups := kit_rhythm(0.77, width - 0.77, [12, 12])
+	var half_run := (width - 1.54) * 0.25 - 0.14
+	kit_lesenes(0.55, width - 0.55, _g + 3.71, _g + 7.37, 1, WISELKA_ACCENT, width - 1.1)
+	kit_face(0.04)
+	for centre: float in groups:
+		kit_ribbon(centre - half_run, centre + half_run, _g + 4.41, 2.69,
+				half_run / 6.0, WISELKA_FRAME, WISELKA_GLASS)
+	kit_face(0.0)
+	var bays := kit_rhythm(0.82, width - 0.82, [1, 1, -0.55, 1, 1, 1, 1, -0.45, 1])
+	kit_casements(bays, [_g + 0.84], 1.53, 0.78, WISELKA_FRAME, WISELKA_GLASS, Bars.NONE)
+	kit_face(0.13)
+	for bay: float in bays:
+		kit_lesenes(bay, bay, _g + 0.84, _g + 2.23, 1, WISELKA_FRAME, 0.14)
+	kit_face(0.0)
+	kit_shade(0.16, width - 0.16, _g + 7.68, 0.18, WISELKA_WALL)
+	kit_shade(0.16, width - 0.16, _g + 0.31, 0.26, WISELKA_WALL)
+
+	width = kit_front_out(upper[7], upper[0], _out(upper, upper[7], upper[0]))
+	kit_night("hotel_grid")
+	bays = kit_rhythm(0.45, width - 0.45, [-0.5, 1, 1, -1.5])
+	kit_casements(bays, [_g + 4.52], 1.45, 0.57, WISELKA_FRAME, WISELKA_GLASS, Bars.MULLION)
+	var entry := kit_rhythm(0.45, width - 0.45, [-1, 1, -0.5])[0]
+	kit_face(0.035)
+	kit_gateway(entry, _g + 0.04, 2.34, 1.12, WISELKA_FRAME, false)
+	kit_face(0.0)
+	kit_lobby(entry - 1.01, entry + 1.01, 2.27, Color("#c5a879"))
+	kit_canopy(entry, _g + 2.76, 1.91, 1.05, WISELKA_ACCENT, WISELKA_WALL)
+	kit_lesenes(entry - 2.25, entry + 2.25, _g + 3.0, _g + 3.91, 1, WISELKA_ACCENT, 4.5)
+	kit_face(0.04)
+	kit_letters("NAD WISŁĄ", entry, _g + 3.09, 0.65, Color("#e0c99b"), M_LAMP)
+
+	for i: int in [1, 3, 5, 7, 9]:
+		width = kit_front_out(wing[i], wing[i + 1], _out(wing, wing[i], wing[i + 1]))
+		kit_night("hotel_grid")
+		kit_casement(width * 0.5, _g + 0.83, 1.52, 0.68, WISELKA_FRAME, WISELKA_GLASS, Bars.MULLION)
+	width = kit_front_out(wing[11], wing[0], _out(wing, wing[11], wing[0]))
+	kit_night("hotel_grid")
+	kit_panes(_spread(1.0, width - 1.0, 3), [_g + 0.92], 1.28, 1.36, WISELKA_GLASS)
+
+
+# --- Jagiellońska 5 and Kłopotowskiego 30: separate sites in the Praga row ------------------
+
+const PRAGA_EXCHANGE_WALL := Color("#a79b6e")
+const PRAGA_EXCHANGE_BASE := Color("#d0c3a6")
+const PRAGA_EXCHANGE_ROOF := Color("#515866")
+const PRAGA_EXCHANGE_FRAME := Color("#eeece1")
+const PRAGA_EXCHANGE_GLASS := Color("#606b71")
+const ROZYCKI_PLASTER := Color("#d2bba4")
+const ROZYCKI_BRICK := Color("#a7826d")
+const ROZYCKI_ZINC := Color("#71808c")
+const ROZYCKI_WING_ROOF := Color("#555e66")
+const ROZYCKI_TRIM := Color("#eee4d1")
+const ROZYCKI_FRAME := Color("#6f5143")
+const ROZYCKI_GLASS := Color("#5e646c")
+const ROZYCKI_IRON := Color("#3c3c3d")
+
+
+func _find_prokuratura_praga(ring: PackedVector2Array) -> void:
+	if ring.size() < 3:
+		return
+	_add_site("prokuratura_praga", [ring])
+	sites[-1]["replaces_photo_front"] = "b914"
+
+
+func _build_prokuratura_praga(site: Dictionary) -> void:
+	var raw: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(raw)
+	_mode = M_STONE
+	kit_front(Vector2(908.6, -1733.1), Vector2(919.7, -1718.4))
+	var shell := _lpoly([[-9.3, 0.0], [27.8, 0.1], [27.6, 15.4], [3.1, 15.6],
+		[3.4, 17.2], [-5.1, 19.1]])
+	var cap := _lpoly([[-2.3, 7.7], [22.4, 7.4], [22.3, 8.0], [7.0, 8.6],
+		[2.7, 9.0], [-1.5, 9.0]])
+	_prism(shell, _g - 0.8, _g + 1.8, PRAGA_EXCHANGE_BASE, Color.TRANSPARENT)
+	_prism(shell, _g + 1.8, _g + 12.9, PRAGA_EXCHANGE_WALL, Color.TRANSPARENT)
+	_frustum(shell, _g + 12.9, cap, _g + 15.9, PRAGA_EXCHANGE_ROOF, PRAGA_EXCHANGE_ROOF)
+	for u: float in [0.8, 8.7, 17.5, 22.3]:
+		_lbox(u, 8.4, 0.45, 0.55, _g + 15.4, _g + 16.7, PRAGA_EXCHANGE_BASE)
+	for u: float in [1.7, 7.8, 16.4, 21.2]:
+		kit_chimney(u, 5.0, _g + 14.62, 0.83, PRAGA_EXCHANGE_BASE, 0.47)
+	_praga_exchange_fronts(shell)
+	_collide(raw)
+
+
+## Two limestone stair fields split the Jagiellońska face into punched window groups.
+func _praga_exchange_fronts(shell: PackedVector2Array) -> void:
+	var width := kit_front_out(shell[0], shell[1], _out(shell, shell[0], shell[1]))
+	kit_night("public_dark", 12.9)
+	var bays := kit_rhythm(1.0, width - 1.0, [1, 0.8, 1, 1, 1, 1, 0.8, 1])
+	for i in bays.size():
+		var u: float = bays[i]
+		if i in [1, 6]:
+			kit_lesenes(u, u, _g + 1.96, _g + 12.47, 1, PRAGA_EXCHANGE_BASE, 1.76)
+			kit_face(0.065)
+			kit_stair_strip(u, _g + 2.17, _g + 11.75, 0.44, PRAGA_EXCHANGE_FRAME,
+					PRAGA_EXCHANGE_GLASS, 3.15)
+			kit_face(0.0)
+			continue
+		kit_casements([u], [_g + 2.34, _g + 5.94, _g + 9.57], 2.11, 0.71,
+				PRAGA_EXCHANGE_FRAME, PRAGA_EXCHANGE_GLASS, Bars.CROSS)
+		if i != 4:
+			kit_casement(u, _g + 0.37, 0.93, 0.61, PRAGA_EXCHANGE_FRAME,
+					PRAGA_EXCHANGE_GLASS, Bars.MULLION, false)
+	var door: float = bays[4]
+	kit_gateway(door, _g + 0.09, 2.05, 0.87, PRAGA_EXCHANGE_BASE, false)
+	kit_lobby(door - 0.71, door + 0.71, 2.02, Color("#c5ad8d"), true)
+	kit_shade(0.06, width - 0.06, _g + 12.86, 0.32, PRAGA_EXCHANGE_WALL)
+	for edge: int in [1, 5]:
+		var a := shell[edge]
+		var b := shell[(edge + 1) % shell.size()]
+		width = kit_front_out(a, b, _out(shell, a, b))
+		kit_night("public_dark", 12.9)
+		bays = kit_rhythm(0.39, width - 0.39, [0.85, 1, 1, 0.85])
+		kit_casements(bays, [_g + 2.34, _g + 5.94, _g + 9.57], 1.88, 0.59,
+				PRAGA_EXCHANGE_FRAME, PRAGA_EXCHANGE_GLASS, Bars.CROSS)
+		kit_casements(bays, [_g + 0.37], 0.92, 0.54, PRAGA_EXCHANGE_FRAME,
+				PRAGA_EXCHANGE_GLASS, Bars.NONE, false)
+		kit_shade(0.07, width - 0.07, _g + 12.86, 0.29, PRAGA_EXCHANGE_WALL)
+	width = kit_front_out(shell[2], shell[3], _out(shell, shell[2], shell[3]))
+	kit_night("public_dark", 12.9)
+	kit_panes(_spread(0.48, width - 0.48, 6), [_g + 2.34, _g + 5.94, _g + 9.57],
+			1.12, 1.83, PRAGA_EXCHANGE_GLASS)
+
+
+func _find_kamienica_rozyckiego(main: PackedVector2Array) -> void:
+	var east := _outline_at(Vector2(693.0, -1892.0))
+	var stub := _outline_at(Vector2(680.0, -1869.0))
+	if main.size() < 3 or east.is_empty() or stub.is_empty():
+		return
+	_add_site("kamienica_rozyckiego", [main, east, stub])
+
+
+func _build_kamienica_rozyckiego(site: Dictionary) -> void:
+	var zone: Array = site["zone"]
+	var raw: PackedVector2Array = zone[0]
+	_g = _ground_under(raw)
+	_mode = M_STONE
+	kit_front(Vector2(658.3, -1890.9), Vector2(683.5, -1908.4))
+	var front := _lpoly([[0.0, 0.0], [30.7, 0.0], [30.6, 12.35], [0.45, 12.0]])
+	var front_roof := _lpoly([[0.6, 6.0], [29.9, 6.0], [29.9, 6.5], [0.7, 6.5]])
+	# The street face was restored. The blank side wall and inner wings retain the brick colour.
+	var front_eave := _g + 12.8
+	for i in front.size():
+		var a := front[i]
+		var b := front[(i + 1) % front.size()]
+		_wall(a, b, _g - 0.85, front_eave, _out(front, a, b),
+				ROZYCKI_PLASTER if i == 0 else ROZYCKI_BRICK)
+	_frustum(front, front_eave, front_roof, _g + 15.8, ROZYCKI_ZINC, ROZYCKI_ZINC)
+	for u: float in [3.3, 15.45, 27.55]:
+		kit_chimney(u, 6.15, _g + 15.66, 0.85, ROZYCKI_BRICK, 0.71)
+	var west := _lpoly([[0.4, 11.7], [6.15, 11.9], [6.2, 27.45], [0.75, 27.8]])
+	_rozycki_wing(west, 10.6, 13.0)
+	var east := PackedVector2Array([Vector2(690.30, -1898.20), Vector2(698.55, -1887.12),
+		Vector2(693.98, -1883.83), Vector2(685.79, -1895.24)])
+	_rozycki_wing(east, 10.6, 13.0)
+	var stub := PackedVector2Array([Vector2(679.52, -1873.22), Vector2(682.87, -1867.95),
+		Vector2(679.42, -1863.18), Vector2(674.93, -1869.42)])
+	_rozycki_wing(stub, 7.4, 9.3)
+	_rozycki_front(front)
+	_rozycki_court_face(front, 2, 12.8, false)
+	_rozycki_court_face(west, 1, 10.6, true)
+	_rozycki_court_face(east, 3, 10.6, true)
+	_rozycki_court_face(stub, 0, 7.4, false)
+	for ring: PackedVector2Array in zone:
+		_collide(ring)
+
+
+func _rozycki_wing(ring: PackedVector2Array, eave: float, ridge: float) -> void:
+	_prism(ring, _g - 0.85, _g + eave, ROZYCKI_BRICK, Color.TRANSPARENT)
+	_frustum(ring, _g + eave, _ring_out(ring, -1.2), _g + ridge,
+			ROZYCKI_WING_ROOF, ROZYCKI_WING_ROOF)
+
+
+## A pale street front with a darker gate, iron balconies and graded stone heads.
+func _rozycki_front(ring: PackedVector2Array) -> void:
+	var width := kit_front_out(ring[0], ring[1], _out(ring, ring[0], ring[1]))
+	kit_night("flats_warm", 12.8)
+	kit_flat(6.0)
+	var bays := kit_rhythm(0.72, width - 0.72, [1, 1, 1.1, 1, 1, 1.1, 1, 1])
+	var door: float = bays[3]
+	kit_gateway(door, _g + 0.06, 2.34, 1.10, ROZYCKI_TRIM)
+	kit_crown_band(_g + 2.48, _g + 2.73, Color("#c0a16f"), door - 0.78, door + 0.78)
+	for i in bays.size():
+		var u: float = bays[i]
+		if i != 3:
+			kit_tenement_window(u, _g + 0.87, 1.91, 0.61, ROZYCKI_FRAME, ROZYCKI_TRIM,
+					Head.LINTEL, ROZYCKI_GLASS, Bars.CROSS)
+		var first := _g + 4.16
+		if i in [1, 3, 4, 6]:
+			kit_tenement_window(u, first, 2.24, 0.7, ROZYCKI_FRAME, ROZYCKI_TRIM,
+					Head.HOOD, ROZYCKI_GLASS, Bars.CROSS)
+			kit_balcony_run(u - 1.13, u + 1.13, first - 0.03, Rail.SCREEN, ROZYCKI_IRON,
+					ROZYCKI_TRIM, 0.68)
+		else:
+			kit_tenement_window(u, first + 0.22, 2.01, 0.62, ROZYCKI_FRAME,
+					ROZYCKI_TRIM, Head.LINTEL, ROZYCKI_GLASS, Bars.CROSS)
+		if i in [1, 6]:
+			kit_french_balcony(u, _g + 7.36, 1.93, 0.63, ROZYCKI_FRAME, ROZYCKI_IRON,
+					ROZYCKI_GLASS, ROZYCKI_TRIM)
+		else:
+			kit_casement(u, _g + 7.61, 1.68, 0.64, ROZYCKI_FRAME, ROZYCKI_GLASS,
+					Bars.CROSS, true, ROZYCKI_TRIM)
+		kit_casement(u, _g + 10.56, 1.51, 0.60, ROZYCKI_FRAME, ROZYCKI_GLASS,
+				Bars.CROSS, true, ROZYCKI_TRIM)
+	kit_ledge(0.10, width - 0.10, _g + 3.64, 0.16, ROZYCKI_TRIM)
+	kit_shade(0.09, width - 0.09, _g + 12.73, 0.27, ROZYCKI_PLASTER)
+
+
+## The two wing stairs face the court. Their landings stay lit through the night.
+func _rozycki_court_face(ring: PackedVector2Array, edge: int, top: float, stair: bool) -> void:
+	var a := ring[edge]
+	var b := ring[(edge + 1) % ring.size()]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	kit_night("flats_warm", top)
+	kit_flat(6.0)
+	var rows: Array = [_g + 1.20, _g + 4.40]
+	if top > 8.0:
+		rows.append(_g + 7.60)
+	if top > 11.0:
+		rows.append(_g + 10.52)
+	var count := maxi(2, roundi(width / 3.6))
+	var bays := _spread(0.42, width - 0.42, count)
+	if stair:
+		var stair_u: float = bays.pop_at(count / 2)
+		kit_night("glass_lantern", top)
+		kit_stair_strip(stair_u, _g + 0.76, _g + top - 0.52, 0.43,
+				ROZYCKI_TRIM, Color("#756b60"), 3.2)
+		kit_night("flats_warm", top)
+	kit_panes(bays, rows, 1.12, 1.63, ROZYCKI_GLASS)

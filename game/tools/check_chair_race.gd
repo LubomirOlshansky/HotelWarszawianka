@@ -19,7 +19,8 @@ extends SceneTree
 ##       when the speed into the wall is over spin_normal, the nose within 15° of the track after it;
 ##   C8  the start: perfect, good, late, too early (a wheel-spin), a thumb held through the lights;
 ##   C9  the data: every ui pair in both languages, no brand_denylist.json entry, `bank` set and its
-##       value nowhere else in game/data;
+##       value nowhere else in game/data, every ui label in the 5x7 font (PR 3a); PR 2c: the `chair_*` lines of dialogue.json (both languages, the
+##       strip's two rows of 26, the crowd's 20, a glyph for every character, no unfilled token, the tags);
 ##   C10 the items and hazards on synthetic states (PR 2b): each item's effect and length, the shield, six
 ##       patches at most, the owner's 2 s, the tray's respawn and one a lap, the draws' weights summing to
 ##       1 and the league's items only, Brajan's swap, the 3 s rule, Reply All's two targets and its two hits
@@ -27,15 +28,42 @@ extends SceneTree
 ##       tiers, the lift lobby one event at a time, the fog not over the trays;
 ##   DG  the digests: with items and hazards off a race is 2a's to the bit (2a's digests, held here), and
 ##       with them on the three races 2c must not move (critique-2 item 11);
-##   C11 the view: at most 300 rects a frame at the grid and mid-race (items and hazards drawn), the card
-##       drawn once and then held; the zones 44 pt or more, apart (the item disc is carved out of KICK),
+##   C11 the view: at most 300 rects a frame at the grid and mid-race (items and hazards drawn; PR 2c: the
+##       riders, the crowd, the words and the minimap with them), the card drawn once and then held, AGAIN
+##       not started or armed under a finger still down and armed once they lift (critique-2 item 13); the zones 44 pt or more, apart (the item disc is carved out of KICK),
 ##       inside the safe area on a 19.5:9 and a 4:3 screen; the item disc's centre within 100 pt of the
 ##       KICK thumb's rest point and clear of its shadow (critique-2 item 9);
+##   GP  the card's gap (PR 2c, critique-2 item 14): the race runs on after your finish until the next chair
+##       is in (or `card.run_on` s); the gap shown is within 0.2 s of the race run to its end in 95 %;
 ##   C13 the camera: the chair and its point 1 s ahead never in a thumb shadow (both screens);
 ##   K   chair_race.gd on the kit: the HUD aside, the car's process off, the city's 3D off, a race played
 ##       by the decent script to its card, then all of it back; `parse` of the flag, PT-72's DEV start and
 ##       the DEV page's league ladder (gentle until a win, then STAŻ, ETAT after a podium, ZARZĄD after a
 ##       win);
+##   C12 the pay (PR 3a, chair-race.md 13.9, critique-2 item 18): `pay_of` over the table (three paid slots a
+##       day, the first slot's złoty twice whatever its place, a quit or off the podium 0, a spent day 0, a
+##       league's first win +150 zł once), a perfect day at most 240 zł; the save's ladder (STAŻ open, the
+##       gentle profile until the first win); the record keys carry chair_race.json's `rev` (critique-2 item 17);
+##   K's visit (PR 3a): the pill at the staff door's ring (none 20 m away), the map mark, GO IN to the lobby with
+##       the HUD, the car and the city aside, a locked chip that does nothing, RACE taking the coffee fund once,
+##       the lift, four races (three paid slots, the fourth at 0 zł with the spent budget on its slip, REMATCH
+##       free), the records under the rev's keys (another rev's never read), a new day's ✕ that uses its slot and
+##       pays nothing, Zenek's goodbye and everything back, a broke visit on the firm, LEAVE before a race;
+##   AH  after hours (PR 3b, chair-race.md 13.12, critique-2 item 17): chair_ghost.gd's pose stream round trip
+##       (1/256 m, a 256th of a turn), its cap (over 450 samples nothing is kept), every script's best lap's
+##       ghost under GHOST_BYTES and its base64 under GHOST_TEXT; the ghost replays the lap it recorded within
+##       GHOST_ERR m; a race with the ghost recording is the race without it to the bit; the medal times by
+##       the scripts alone (every hand a bronze in STAŻ, decent gold there and none in ZARZĄD, the ace gold
+##       everywhere, the held thumb never gold); the keys carry the rev (another rev's ghost is never read);
+##       the hours (21:00 to 6:00);
+##   SK  the chairs (PR 3b): what opens each (a medal, a league's first win), a locked pick falls back to the
+##       office chair, skins.png's rows and chair_art.json's `skins` match chair_race.json's order;
+##   K's after hours and invite (PR 3b): at 22:00 the lobby's AFTER HOURS takes no fund and no slot, one
+##       chair laps alone with no items or hazards, the best lap and its ghost kept under the rev (another
+##       rev's not read), the medals paid once, the ghost loaded on the next visit, YOUR CHAIR picks an
+##       opened chair and the race draws it; the invite: no mark before it, the office's pong game (or an
+##       old save's pong win) starts it, a hidden HUD holds it, then the COTAM note, the mark, the QUESTS
+##       row's NEW; an old save that raced keeps its mark;
 ##   B1-B7, B10 the bands of section 13.2, as moved by 13.6 where the measured model asked, with items and
 ##       hazards ON (PR 2b: every 2a band again);
 ##   B8  items fair (13.2 C as changed by critique-2 item 8 (a)): decent's ETAT win share moves 10 points at
@@ -49,14 +77,16 @@ extends SceneTree
 ##   RH  the rhythm pays on the stride (critique-2 item 3): taps every `stride` s hold at least 0.3 m/s
 ##       more than taps 0.09 s early (still IN TIME) and 0.11 s late (no bonus);
 ##   KQ  no queue at the kitchen (critique-2 item 6): the decent script's lap-1 time through the kitchen
-##       (s 85 to 126) at most 1.5 s over its lap-2 time in 80 % of ETAT races;
+##       (the tour's `sectors` kitchen, s 86.5 to 128 since pass 3) at most 1.5 s over its lap-2 time in 80 %
+##       of ETAT races; pass 3: the desk chicane (s 56.5 to 76.5) timed on its own, lap 1 at most 1.0 s over
+##       lap 2 in 80 %, and alone the ace under decent under hold there, the held thumb with no wall;
 ##   RB  no rubber band: each bot's median with the player parked and with the ace racing within 2 %
 ##       (the slipstream and the items off, the hazards ON: they follow the leader's lap, critique-2 items 7
 ##       and 10).
 ##
 ## Two runs (critique-2 item 10). The quick one (tools/verify.sh, the default): B1, B2, B3, B10, BT, RB,
 ## C10, DG, B8 and B9 and two cells of B4 (gentle decent, ETAT decent) at 40 seeds, a cell failing only 10
-## points outside its band. The gate, `-- --full`: the four leagues at 100 seeds, every band of 2a failing on its edge, its
+## points outside its band (B9's cost B9_QUICK_SLACK s over its cap). The gate, `-- --full`: the four leagues at 100 seeds, every band of 2a failing on its edge, its
 ## table printed for the PR; run it whenever chair_sim.gd or chair_race.json changes. `-- --seeds=N`
 ## sets the seeds of either. Races run on the worker threads (each its own sim and brain streams, so the
 ## same seed gives the same race on any thread). The run time is printed.
@@ -71,15 +101,23 @@ const Hud := preload("res://scripts/hud.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Main := preload("res://scripts/main.gd")
 const Messages := preload("res://scripts/messages.gd")
+const PixelFont := preload("res://scripts/pixel_font.gd")
+const Dialogue := preload("res://scripts/dialogue.gd")
+const Art := preload("res://scripts/chair_art.gd")
+const Kit := preload("res://scripts/pixel_kit.gd")
+const Ghost := preload("res://scripts/chair_ghost.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
 
-## 2a's race with items and hazards off (seed, league, the decent script on chair 0, run to the end): the
-## md5 of digest(), measured on 2a's code. It never moves: 2b's items and hazards are off the 2a path. ETAT
-## only: 2b moved gentle's and ZARZĄD's league rows (chair-race.md 13.7), so their 2a races are gone.
-const DIGEST_2A := {"7|etat": "fe2a0c5aec5471781fb7e2d11da5122f"}
-## The same three with items and hazards on (PR 2b's balance): PR 2c (the look) must not move them
-## (critique-2 item 11). Change them only with a change to the sim or its data, and say why.
-const DIGEST_2B := {"7|etat": "2f6f3d41387bb6ebf826265c843fc32c", "21|gentle": "00446b48266d6cddaa2721f390280344",
-		"404|zarzad": "f966791d59c4cb0555b751607e7a38cf"}
+## The held races (seed|league, the decent script on chair 0, run to the end): the md5 of digest(). OFF with
+## items and hazards off, ON with them on. Re-recorded on purpose for track rev 2 (pass 3, 2026-12-03: the
+## tour became Layout A, the desk chicane of Astra's track critique; every race on the tour moved with
+## its path, pads, trays, hazards and bot lines; then the tour's `mistake_k` 0.7 and ETAT's and STAŻ's Aga
+## `rhythm` +0.12, which move the ETAT race too). History: rev 1's were 2a's ETAT race off
+## fe2a0c5aec5471781fb7e2d11da5122f and 2b's on 2f6f3d41387bb6ebf826265c843fc32c (7|etat),
+## 00446b48266d6cddaa2721f390280344 (21|gentle), f966791d59c4cb0555b751607e7a38cf (404|zarzad). A view
+## change must not move them; change them only with a change to the sim or its data, and say why here.
+const DIGEST_2A := {"7|etat": "a61b2053b593923fa4f9c8e2c82657f1"}
+const DIGEST_2B := {"7|etat": "7fb8b4ea94f745baa80ec60ce3a37fb4", "21|gentle": "3dab3161513d73456b6e1bc228a39754", "404|zarzad": "48e3e5b1bb96e7e411eba190951677a4"}
 ## B8 and B9 (13.2, as changed by critique-2 item 8 (a): 10 to 16 pickups, every chair a draw).
 const B8_SHIFT := 10.0
 const B8_LEAD2 := 55.0
@@ -90,6 +128,10 @@ const B8_PICKUPS := [10.0, 16.0]
 const B9_TELL := 1.2
 const B9_ACE := 0.5
 const B9_CLUMSY := 2.5
+## Pass 3: the quick run's 40 seeds fail B9's cost only this far over its cap (s a race), as B4 and B8 do:
+## on rev 2 the ace's paired cost is +0.08 s over 100 seeds but +0.52 s over the first 40 (a few costly seeds),
+## so the quick mean swings by about this much; `--full` keeps the cap on its edge.
+const B9_QUICK_SLACK := 0.25
 const SEEDS_QUICK := 40
 const SEEDS_FULL := 100
 const RECT_BUDGET := 300
@@ -127,6 +169,8 @@ const B3_ACE := 0.3
 var seeds := SEEDS_QUICK
 var full := false
 var only := PackedStringArray()
+## `-- --leagues=a,b`: B4 runs only these leagues (a tuning aid; the gate runs all four).
+var b4_leagues := PackedStringArray()
 var _problems := 0
 ## The first problem, repeated on the last line: CI keeps only verify.sh's row, which shows that line.
 var _first_problem := ""
@@ -160,6 +204,8 @@ func _go() -> void:
 			seeds = SEEDS_FULL
 		elif a.begins_with("--only="):
 			only = a.get_slice("=", 1).split(",")
+		elif a.begins_with("--leagues="):
+			b4_leagues = a.get_slice("=", 1).split(",")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seeds="):
 			seeds = maxi(10, int(a.get_slice("=", 1)))
@@ -168,8 +214,8 @@ func _go() -> void:
 	var times := PackedStringArray()
 	for part: Array in [["C9", _c9], ["C2", _c2], ["BT", _bt], ["C1", _c1], ["C8", _c8], ["C7", _c7], ["C6", _c6],
 			["C10", _c10], ["DG", _dg], ["B1", _b1], ["B2", _b2], ["B3", _b3], ["C4", _c4], ["B4", _b4], ["B8", _b8],
-			["B9", _b9], ["RB", _rb], ["B6", _b6], ["C11", _c11], ["C13", _c13], ["B10", _b10], ["RH", _rh], ["KQ", _kq],
-			["K", _kit]]:
+			["B9", _b9], ["RB", _rb], ["B6", _b6], ["C11", _c11], ["GP", _gp], ["C13", _c13], ["B10", _b10], ["RH", _rh], ["KQ", _kq],
+			["K", _kit], ["C12", _c12], ["AH", _ah], ["SK", _sk]]:
 		if not only.is_empty() and not str(part[0]) in only:
 			continue
 		var t := Time.get_ticks_msec()
@@ -288,6 +334,12 @@ func _c9() -> void:
 		var p: Array = tab["ui"][k]
 		if p.size() != 2 or str(p[0]).strip_edges() == "" or str(p[1]).strip_edges() == "":
 			_fail("C9: ui '%s' is not a pair in both languages" % k)
+			continue
+		# PR 3a: every label draws in the 5x7 font (the lobby's, the slip's, the record's).
+		for w in Sim.ui(k):
+			for ch in str(w).to_upper().replace("%D", "").replace("%S", "").replace("\n", " "):
+				if ch != " " and PixelFont.char_width(ch) == 0:
+					_fail("C9: ui '%s' '%s': no glyph for '%s' in the 5x7 font" % [k, w, ch])
 	for k in ["title", "place", "lap", "coffee", "go", "last_lap", "finish", "dev_button", "start_queued", "hint_kick",
 			"hint_slide", "league_gentle", "league_staz", "league_etat", "league_zarzad"]:
 		if not (tab.get("ui", {}) as Dictionary).has(k):
@@ -305,6 +357,7 @@ func _c9() -> void:
 			var re := RegEx.create_from_string("(^|[^\\p{L}])" + _escape(d) + "($|[^\\p{L}])")
 			if re.search(low) != null:
 				_fail("C9: '%s' names '%s' (brand_denylist.json)" % [w, d])
+	_c9_lines()
 	var name := str(bank[1])
 	for f in DirAccess.get_files_at("res://data"):
 		if not f.ends_with(".json"):
@@ -314,6 +367,111 @@ func _c9() -> void:
 		var allowed := 2 if f == "chair_race.json" else 0
 		if n > allowed:
 			_fail("C9: the bank's name is written %d time(s) in %s (only `bank` may hold it)" % [n, f])
+
+
+## C9 on the words of PR 2c (chair-race.md 13.2 E, critique-2 item 21): every `chair_*` group of
+## dialogue.json has both languages; the callout strip's groups (`chair_race`, `chair_grid`) two rows of
+## STRIP_ROW characters at most; the crowd's and the passes' one row of 20; every character has a glyph in
+## the 5x7 font (the result card's lines, wrapped, too); no token left unfilled (2c fills none); no
+## brand_denylist.json entry. The tags the view asks for are there.
+## C9's pixel widths (pass 3): the strip's row, a bubble, the card's text column (chair_match.gd `_draw_card`
+## 270 px less its margins), a poster on a wall or a banner, a note on the core's 4 m partition, a corner name.
+const STRIP_PX := 160
+const BUBBLE_PX := 124
+const CARD_TEXT_PX := 254.0
+const POSTER_PX := 132
+const NOTE_PX := 110
+
+
+## Pass 3: the walls' words (chair_race.json ui `poster_*`, `sign_*`, `eotm`, `board_q4`, the corner names),
+## measured in the 5x7 font in both languages: a poster's row at most POSTER_PX (4.4 m at the race's zoom),
+## the two partition notes NOTE_PX (the 4 m partition beside the lift core, less its posts), a corner name
+## one strip row; every key the dress names exists.
+func _c9_signs() -> void:
+	var ui: Dictionary = Sim.table().get("ui", {})
+	var n := 0
+	for key: String in ui:
+		if not (key.begins_with("poster_") or key.begins_with("sign_") or key.begins_with("corner_") or key in ["eotm", "board_q4", "item_empty"]):
+			continue
+		for k in 2:
+			for r in str((ui[key] as Array)[k]).split("\n"):
+				n += 1
+				var px := Kit.text_w(r)
+				var most := NOTE_PX if key in ["sign_yoghurt", "sign_cake_fund"] else (STRIP_PX if key.begins_with("corner_") else POSTER_PX)
+				if px + 6 > most:
+					_fail("C9: ui `%s` row '%s' is %d px wide in the 5x7 font, %d at most" % [key, r, px + 6, most])
+	for d: Array in (Sim.table()["tracks"]["tour"] as Dictionary).get("dress", []):
+		for v in d:
+			if v is String and (str(v).begins_with("poster_") or str(v).begins_with("sign_") or str(v) in ["eotm", "board_q4"] or str(v).begins_with("sala_")) and not ui.has(v):
+				_fail("C9: the dress names ui `%s`, which is not there" % v)
+	for c: Array in (Sim.table()["tracks"]["tour"] as Dictionary).get("corners", []):
+		if not ui.has(str(c[1])):
+			_fail("C9: the corner name `%s` is not in ui" % c[1])
+	print("chair_race: C9 %d rows of wall words measured in the 5x7 font (posters %d px, notes %d, corner names %d)" % [n, POSTER_PX, NOTE_PX, STRIP_PX])
+
+
+func _c9_lines() -> void:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
+	if not d is Dictionary:
+		_fail("C9: dialogue.json does not load")
+		return
+	var deny := _denylist()
+	var limits := {"chair_race": [2, Match.STRIP_ROW], "chair_grid": [2, Match.STRIP_ROW], "chair_crowd": [1, 20],
+			"chair_pass": [1, 20], "chair_result": [9, 999], "chair_guard": [9, 999], "chair_pa": [2, Match.STRIP_ROW]}
+	var n := 0
+	for g: String in limits:
+		var lines: Array = (d as Dictionary).get(g, [])
+		if lines.is_empty():
+			_fail("C9: dialogue.json has no `%s`" % g)
+			continue
+		var lim: Array = limits[g]
+		for l: Array in lines:
+			n += 1
+			if l.size() < 2 or str(l[0]).strip_edges() == "" or str(l[1]).strip_edges() == "":
+				_fail("C9: a `%s` line is not a pair in both languages: %s" % [g, l])
+				continue
+			for k in 2:
+				var w := str(l[k])
+				var rows := w.split("\n")
+				if rows.size() > int(lim[0]):
+					_fail("C9: `%s` '%s' has %d rows, %d at most" % [g, w, rows.size(), int(lim[0])])
+				for r in rows:
+					if r.length() > int(lim[1]):
+						_fail("C9: `%s` row '%s' is %d characters, %d at most" % [g, r, r.length(), int(lim[1])])
+				# Pass 3, measured in the 5x7 font, not guessed: a bubble and a rival's word in BUBBLE_PX, a
+				# strip row in STRIP_PX, a result quip in three rows of the card.
+				for r in rows:
+					var px := Kit.text_w(r)
+					if lim[1] == 20 and px > BUBBLE_PX:
+						_fail("C9: `%s` '%s' is %d px wide, %d at most" % [g, r, px, BUBBLE_PX])
+					if int(lim[1]) == Match.STRIP_ROW and px > STRIP_PX:
+						_fail("C9: `%s` row '%s' is %d px wide, %d at most" % [g, r, px, STRIP_PX])
+				if g == "chair_result" and Kit.wrap(w, int(CARD_TEXT_PX)).size() > 3:
+					_fail("C9: the result quip '%s' wraps to %d rows on the card, 3 at most" % [w, Kit.wrap(w, int(CARD_TEXT_PX)).size()])
+				if w.contains("{") or w.contains("}"):
+					_fail("C9: `%s` '%s' has an unfilled token" % [g, w])
+				for ch in w.to_upper().replace("\"", "”").replace("\n", " "):
+					if ch != " " and PixelFont.char_width(ch) == 0:
+						_fail("C9: `%s` '%s': no glyph for '%s' in the 5x7 font" % [g, w, ch])
+				var low := w.to_lower()
+				for dn in deny:
+					var re := RegEx.create_from_string("(^|[^\\p{L}])" + _escape(dn) + "($|[^\\p{L}])")
+					if re.search(low) != null:
+						_fail("C9: `%s` '%s' names '%s' (brand_denylist.json)" % [g, w, dn])
+	var tags := {"chair_race": ["lap2", "lap3", "cake", "lift", "paper", "reply_all", "notes", "ooo", "espresso", "soft", "wet_floor", "spin"],
+			"chair_grid": ["olek", "bozena", "brajan", "aga", "marek", "false_start"], "chair_pass": ["olek", "bozena", "brajan", "aga", "marek"],
+			"chair_result": ["p1", "p23", "p46", "dnf"],
+			"chair_guard": ["hello", "door", "first", "broke", "spent", "league", "bye_won", "bye_lost"]}
+	_c9_signs()
+	for g: String in tags:
+		var have := PackedStringArray()
+		for l: Array in (d as Dictionary).get(g, []):
+			if l.size() > 2 and l[2] is Dictionary:
+				have.append(str((l[2] as Dictionary).get("only", "")))
+		for t: String in tags[g]:
+			if not t in have:
+				_fail("C9: `%s` has no line for '%s'" % [g, t])
+	print("chair_race: C9 %d chair_* lines in dialogue.json: both languages, rows, glyphs, the denylist" % n)
 
 
 func _denylist() -> PackedStringArray:
@@ -419,11 +577,75 @@ func _c2() -> void:
 			radii.append("%.2f" % r)
 		print("chair_race: C2 %s: %.1f m, %d samples, half-width from %.2f m, least radius %.2f m (a bot's limit there %.2f of top); bends (least radius, m): %s; longest stretch with no bend %.0f m" % [
 				id, s.length, s.count, hwmin, rmin, s.limit_speed(rmin) / s.top, ", ".join(radii), minf(best_run, s.length)])
+		# Pass 3: the straight share (the path's straight legs over its length) and the wall envelope.
+		var straight := 0.0
+		for e: Array in (Sim.table()["tracks"][id] as Dictionary).get("path", []):
+			if str(e[0]) == "s":
+				straight += float(e[1])
+		print("chair_race: C2 %s: straights %.2f m of %.2f (%.1f %%)" % [id, straight, s.length, straight * 100.0 / s.length])
+		_envelope(id, s)
 		if id == "tour":
 			if tight < 3:
 				_fail("C2: the tour has %d bends under 0.9 of top speed, want 3+" % tight)
 			if best_run < 25.0:
 				_fail("C2: the tour's longest stretch with no bend is %.0f m, want 25+" % best_run)
+
+
+## C2's wall envelope (pass 3, Astra's track critique section 4): both walls of `id`, sampled every
+## sample, stay inside the plate by ENV_PLATE m, never ENV_CORE m into the core (the core's partition may be
+## the wall itself: the glass straight runs flush along it) and out of every dressed
+## thing's footprint (chair_art.gd `footprint`: desks with their coworker's chair, plants, rugs, rooms,
+## the kitchen) by ENV_DRESS m: the drawn room never stands in the lane a chair can ride.
+const ENV_PLATE := 0.3
+const ENV_CORE := 0.05
+const ENV_DRESS := 0.1
+
+
+func _envelope(id: String, s: Sim) -> void:
+	var tr := Sim.track(id)
+	var plate: PackedVector2Array = tr["plate"]
+	var core: Rect2 = tr["core"]
+	var dress: Array = (Sim.table()["tracks"][id] as Dictionary).get("dress", [])
+	var feet: Array[Rect2] = []
+	var names := PackedStringArray()
+	for d: Array in dress:
+		var f := Art.footprint(d)
+		if f.size.x > 0.0:
+			feet.append(f)
+			names.append("%s at (%.1f, %.1f)" % [d[0], float(d[1]), float(d[2])])
+	var bad := 0
+	var least := INF
+	for i in s.count:
+		for side: float in [-1.0, 1.0]:
+			var w := s.cx[i] + s.nx[i] * side * s.hwx[i]
+			var inside := Geometry2D.is_point_in_polygon(w, plate)
+			var to_edge := INF
+			for k in plate.size():
+				var q := Geometry2D.get_closest_point_to_segment(w, plate[k], plate[(k + 1) % plate.size()])
+				to_edge = minf(to_edge, w.distance_to(q))
+			if not inside or to_edge < ENV_PLATE:
+				bad += 1
+				if bad <= 3:
+					_fail("C2: %s's wall at %s is %.2f m from the plate's edge (want %.1f inside)" % [id, w, to_edge if inside else -to_edge, ENV_PLATE])
+			if core.size != Vector2.ZERO and core.grow(-ENV_CORE).has_point(w):
+				bad += 1
+				if bad <= 3:
+					_fail("C2: %s's wall at %s runs into the core" % [id, w])
+			for k in feet.size():
+				var g := feet[k].grow(ENV_DRESS)
+				if g.has_point(w):
+					bad += 1
+					if bad <= 6:
+						_fail("C2: %s's wall at %s runs through the %s" % [id, w, names[k]])
+				least = minf(least, _rect_dist(feet[k], w))
+	print("chair_race: C2 %s: the wall envelope against the plate, the core and %d dressed things: %d samples out, the nearest thing %.2f m from a wall" % [
+			id, feet.size(), bad, least])
+
+
+static func _rect_dist(r: Rect2, p: Vector2) -> float:
+	var dx := maxf(maxf(r.position.x - p.x, 0.0), p.x - r.end.x)
+	var dy := maxf(maxf(r.position.y - p.y, 0.0), p.y - r.end.y)
+	return sqrt(dx * dx + dy * dy)
 
 
 # ---- C1: determinism ----
@@ -795,7 +1017,7 @@ var _b8_shift := INF
 
 
 func _b4() -> void:
-	var leagues: Array = Sim.LEAGUES if full else ["gentle", "etat"]
+	var leagues: Array = (Sim.LEAGUES if b4_leagues.is_empty() else Array(b4_leagues)) if full else ["gentle", "etat"]
 	var slack := 0.0 if full else QUICK_SLACK
 	print("chair_race: B4 the table, %d seeds a cell, the tour, the kick feel, items and hazards on%s" % [seeds,
 			"" if full else " (quick: two cells fail %d points outside their band)" % int(QUICK_SLACK)])
@@ -1053,7 +1275,7 @@ func _b9() -> void:
 		var cost := sum / maxf(got, 1)
 		var cap := B9_ACE if sc == "ace" else B9_CLUMSY
 		line.append("%s %+.2f s a race (want %.1f at most), %.2f hazard hits a race" % [sc, cost, cap, hits / float(n)])
-		if cost > cap:
+		if cost > cap + (0.0 if full else B9_QUICK_SLACK):
 			_fail("B9: the hazards cost %s %.2f s a race on the mean, want %.1f at most" % [sc, cost, cap])
 	print("chair_race: B9 the hazards' cost, paired, ETAT (%d seeds, items off): %s; the least tell before a chair met paper or the lift %s s (want %.1f+)" % [
 			n, "; ".join(line), "%.2f" % least if least < INF else "-", B9_TELL])
@@ -1201,6 +1423,20 @@ func _c10() -> void:
 		h._cake(0, h._cake_at, float(bb["sign"]))
 		if h.cake_left != 0 or h.hz_hits[4] != 0:
 			_fail("C10: the cake: %d tiers left after five chairs, the fifth chair hit %d" % [h.cake_left, h.hz_hits[4]])
+		# Pass 3: the cake's bend is the hairpin (150°+) and its apex's inner wall lies beside the cake
+		# table of the dress (within the cake's reach), whatever its index in the bend table.
+		var apex := (h.cx[h._cake_at] + h.nx[h._cake_at] * float(bb["sign"]) * h.hwx[h._cake_at]) as Vector2
+		var table := Vector2.INF
+		for d: Array in (Sim.table()["tracks"]["tour"] as Dictionary).get("dress", []):
+			if str(d[0]) == "table":
+				table = Vector2(float(d[1]), float(d[2]))
+		var gap_m := apex.distance_to(table) - Art.footprint(["table", 0, 0]).size.x * 0.5
+		print("chair_race: C10 the cake: bend %d (%+.0f°), its apex's inner wall %s, %.2f m from the table's edge" % [
+				int((hz_of()["cake"] as Dictionary)["bend"]), float(bb["deg"]) * float(bb["sign"]), apex, gap_m])
+		if float(bb["deg"]) < 150.0:
+			_fail("C10: the cake's bend %d turns %.0f°, not the hairpin" % [int((hz_of()["cake"] as Dictionary)["bend"]), float(bb["deg"])])
+		if gap_m > float((hz_of()["cake"] as Dictionary).get("reach", 2.0)):
+			_fail("C10: the cake's apex is %.2f m from the cake table, over its reach" % gap_m)
 	# The fog is never over the trays (critique-2 item 8).
 	var fr: Array = (hz_of().get("fog", {}) as Dictionary).get("rect", [])
 	var tr := Sim.track("tour")
@@ -1233,13 +1469,15 @@ func _dg() -> void:
 			while s.phase != Sim.DONE:
 				s.tick()
 			var d := s.digest().md5_text()
-			if not on and DIGEST_2A.has(key) and d != str(DIGEST_2A[key]):
-				_dg_miss("DG: %s with items and hazards off is not 2a's race (%s)" % [key, d])
+			if not on and DIGEST_2A.has(key):
+				line.append("%s off %s" % [key, d])
+				if str(DIGEST_2A[key]) != "" and d != str(DIGEST_2A[key]):
+					_dg_miss("DG: %s with items and hazards off moved (%s, held %s)" % [key, d, DIGEST_2A[key]])
 			if on:
 				line.append("%s %s" % [key, d])
 				if str(DIGEST_2B[key]) != "" and d != str(DIGEST_2B[key]):
 					_dg_miss("DG: %s with items and hazards on moved (%s, held %s): the sim or its data changed" % [key, d, DIGEST_2B[key]])
-	print("chair_race: DG items and hazards off: 2a's ETAT race to the bit; on (held for 2c): %s" % ", ".join(line))
+	print("chair_race: DG the held races (track rev %d): %s" % [int(Sim.table().get("rev", 0)), ", ".join(line)])
 
 
 ## A digest is the race to the last bit of a float, so it holds only on the machine that took it: the
@@ -1348,43 +1586,103 @@ func _rh() -> void:
 		_fail("RH: taps on the stride hold %.2f m/s, 0.09 s early %.2f, 0.11 s late %.2f: the stride does not pay 0.3 more" % [on, early, late])
 
 
-# ---- KQ: no queue at the kitchen ----
+# ---- KQ: no queue at the kitchen (and, pass 3, none at the desks) ----
+
+## KQ's sectors (pass 3, Astra's track critique section 4): the tour's `sectors` (s from the line, m): the
+## kitchen from the approach to the exit, the desk chicane timed on its own.
+static func _sector(id: String) -> Vector2:
+	var sc: Array = ((Sim.table()["tracks"]["tour"] as Dictionary).get("sectors", {}) as Dictionary).get(id, [0.0, 0.0])
+	return Vector2(float(sc[0]), float(sc[1]))
+
+
+## One chair's time through sector `sec` on laps 1 and 2 (s; INF where it never got through).
+static func _sector_times(s: Sim, sec: Vector2, t_in: Array, t_out: Array) -> void:
+	var lap := s.laps_done[0]
+	if lap > 1:
+		return
+	var u := s.dist[0] - lap * s.length
+	if u >= sec.x and t_in[lap] == INF:
+		t_in[lap] = s.race_t
+	if u >= sec.y and t_out[lap] == INF:
+		t_out[lap] = s.race_t
+
 
 func _kq() -> void:
 	var n := mini(seeds, 40) if not full else seeds
+	var kit := _sector("kitchen")
+	var desks := _sector("desks")
 	var tk: Array = []
 	tk.resize(n)
+	var td: Array = []
+	td.resize(n)
 	var one := func(k: int) -> void:
 		var s := Sim.new(5000 + k, {"player": Sim.script("decent"), "league": "etat"})
 		s.keep_events = false
-		var t_in := [INF, INF]
-		var t_out := [INF, INF]
+		var ki := [INF, INF]
+		var ko := [INF, INF]
+		var di := [INF, INF]
+		var do_ := [INF, INF]
 		while s.phase != Sim.DONE and s.laps_done[0] < 2:
 			s.tick()
 			if s.phase != Sim.RACE:
 				continue
-			var lap := s.laps_done[0]
-			var u := s.dist[0] - lap * s.length
-			if u >= 85.0 and t_in[lap] == INF:
-				t_in[lap] = s.race_t
-			if u >= 126.0 and t_out[lap] == INF:
-				t_out[lap] = s.race_t
-		tk[k] = (t_out[0] - t_in[0]) - (t_out[1] - t_in[1])
+			_sector_times(s, kit, ki, ko)
+			_sector_times(s, desks, di, do_)
+		tk[k] = (ko[0] - ki[0]) - (ko[1] - ki[1])
+		td[k] = (do_[0] - di[0]) - (do_[1] - di[1])
 	var task := WorkerThreadPool.add_group_task(one, n, -1, true, "chair kitchen")
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	var ok := 0
-	for d: float in tk:
-		ok += 1 if d <= 1.5 else 0
-	print("chair_race: KQ the decent script's lap-1 kitchen against lap 2 (ETAT, %d seeds): median %+.2f s, at most 1.5 s over in %d" % [
-			n, _median(tk), ok])
+	var ok_d := 0
+	for k in n:
+		ok += 1 if float(tk[k]) <= 1.5 else 0
+		ok_d += 1 if float(td[k]) <= 1.0 else 0
+	print("chair_race: KQ the decent script's lap-1 kitchen (s %.1f to %.1f) against lap 2 (ETAT, %d seeds): median %+.2f s, at most 1.5 s over in %d" % [
+			kit.x, kit.y, n, _median(tk), ok])
+	print("chair_race: KQ the desk chicane (s %.1f to %.1f), lap 1 against lap 2: median %+.2f s, at most 1.0 s over in %d" % [desks.x, desks.y, _median(td), ok_d])
 	if ok * 100 < 80 * n:
 		_fail("KQ: the decent script's lap-1 kitchen is 1.5 s over its lap 2 in %d of %d races, want 80 %% within" % [n - ok, n])
+	if ok_d * 100 < 80 * n:
+		_fail("KQ: the decent script's lap-1 desk chicane is 1.0 s over its lap 2 in %d of %d races, want 80 %% within" % [n - ok_d, n])
+	# The desk sector alone, each script (lap 2, median of 5 solo races): the chicane rewards the hand
+	# (ace under decent under hold), and the held thumb gets through it without a wall.
+	var line := PackedStringArray()
+	var at := {}
+	for sc in SCRIPTS:
+		var ts: Array = []
+		var walls := 0
+		for sd in 5:
+			var s := Sim.new(1 + sd, {"player": Sim.script(sc), "chairs": 1})
+			s.keep_events = false
+			var di := [INF, INF]
+			var do_ := [INF, INF]
+			var w0 := 0
+			while s.phase != Sim.DONE and s.laps_done[0] < 2:
+				s.tick()
+				if s.phase != Sim.RACE:
+					continue
+				var u := s.dist[0] - s.laps_done[0] * s.length
+				if s.laps_done[0] == 1 and u >= desks.x and di[1] == INF:
+					w0 = s.walls[0]
+				_sector_times(s, desks, di, do_)
+				if s.laps_done[0] == 1 and u >= desks.y and do_[1] != INF and w0 >= 0:
+					walls += s.walls[0] - w0
+					w0 = -1
+			ts.append(float(do_[1]) - float(di[1]))
+		at[sc] = _median(ts)
+		line.append("%s %.2f s (%d walls)" % [sc, float(at[sc]), walls])
+		if sc == "hold" and walls > 0:
+			_fail("KQ: the held thumb hit a wall %d times in the desk chicane (5 solo laps)" % walls)
+	print("chair_race: KQ the desk chicane alone, lap 2 (median of 5): " + ", ".join(line))
+	if not (float(at["ace"]) < float(at["decent"]) and float(at["decent"]) < float(at["hold"])):
+		_fail("KQ: the desk chicane does not reward the hand (ace %.2f, decent %.2f, hold %.2f s)" % [at["ace"], at["decent"], at["hold"]])
 
 
 # ---- B10: the length ----
 
 func _b10() -> void:
-	var again := Match.RESULT_AFTER + 3.0 * float((Sim.table()["tune"] as Dictionary).get("count_rematch", 0.5))
+	# PR 2c: AGAIN arms ARM_S s after the card (critique-2 item 13), the soonest a thumb can start the next.
+	var again := Match.RESULT_AFTER + Match.ARM_S + 3.0 * float((Sim.table()["tune"] as Dictionary).get("count_rematch", 0.5))
 	print("chair_race: B10 decent's median ETAT race %.1f s (58 to 66); AGAIN to GO %.1f s (5 at most)" % [_decent_etat, again])
 	if _decent_etat < 58.0 or _decent_etat > 66.0:
 		_fail("B10: decent's median ETAT race is %.1f s, want 58 to 66" % _decent_etat)
@@ -1428,10 +1726,18 @@ func _c11() -> void:
 			_fail("C11: at %s the item disc lies in the KICK thumb's shadow" % size)
 	var old := root.size
 	root.size = Vector2i(2532, 1170)
+	# PR 2c: the words on (the strip, the crowd's bubble, the passes count in the budget).
+	var talk := Dialogue.new()
+	root.add_child(talk)
+	# Audit #1328: the art sheets (~10 MiB decoded) load when a race starts and go when it closes, so the
+	# city never holds them (chair_art.gd `sheets_in`/`sheets_out`).
+	if Art.sheets_loaded():
+		_fail("C11: the chair race's art sheets are loaded before any race started")
 	for track in Sim.TRACKS:
 		var v := Match.new()
 		root.add_child(v)
 		v.track = track
+		v.talk = talk
 		v.auto = "decent"
 		var top := 0
 		var top_at := ""
@@ -1463,18 +1769,103 @@ func _c11() -> void:
 			_fail("C11: the %s race did not reach its card (finished %d)" % [track, got[0]])
 		if top > RECT_BUDGET:
 			_fail("C11: %d rects in one frame on the %s (%s), the budget is %d" % [top, track, top_at, RECT_BUDGET])
-		if v.W != 467:
-			_fail("C11: the canvas is %d wide at 2532x1170, want 467" % v.W)
+		if v.W != 467 or v.WW != 844:
+			_fail("C11: the canvases are %d (HUD) and %d (world) wide at 2532x1170, want 467 and 844" % [v.W, v.WW])
 		print("chair_race: C11 the %s: at most %d rects a frame (%s); the card %d rects once" % [track, top, top_at, card])
+		# Critique-2 item 13: AGAIN waits for every finger to lift and ARM_S s; a thumb still tapping
+		# KICK at the finish does not start the next race.
+		var sim_was := v.sim
+		v._fingers[5] = "kick"
+		var ac := v._to_screen(v._again_rect.get_center())
+		v._press(6, ac)
+		for f in 90:
+			v._process(1.0 / 60.0)
+		v._press(7, ac)
+		if v.sim != sim_was or v._armed:
+			_fail("C11: AGAIN started or armed under a finger still down (critique-2 item 13)")
+		v._release(5)
+		v._release(6)
+		v._release(7)
+		v._process(1.0 / 60.0)
+		if not v._armed:
+			_fail("C11: AGAIN did not arm once every finger lifted after %.1f s" % Match.ARM_S)
 		# AGAIN from the card: a new race at the short countdown.
-		v._again()
+		v._press(8, ac)
+		if v.sim == sim_was:
+			_fail("C11: an armed AGAIN did not start the rematch")
 		if v.sim == null or v.sim.phase != Sim.GRID or absf(v.sim.count_step - v.sim.count_rematch) > 1e-6:
 			_fail("C11: AGAIN did not start a rematch")
 		v.leave()
 		if v.inside or v.is_processing():
 			_fail("C11: the ✕ did not close the view")
+		if Art.sheets_loaded() or v._layer != null or v._bake_vp != null:
+			_fail("C11: the ✕ left the race's art sheets or viewports resident (audit #1328)")
 		v.queue_free()
+	talk.queue_free()
 	root.size = old
+
+
+## GP, the card's gap measured (critique-2 item 14): after the player's finish the race runs on
+## (chair_match.gd `run_on`) and `card_gap` reads the next chair's real finish; within 0.2 s of the gap the
+## same race run to its end gives, in 95 % of ETAT races (the decent script). Printed: the largest miss and
+## how many winners' runners-up were not in after the run-on.
+func _gp() -> void:
+	var n := 0
+	var good := 0
+	var worst := 0.0
+	var late := 0
+	var most := Match.card_num("run_on", 3.0)
+	# The quick run: 20 races (about 12 s on four threads); the full run all the seeds.
+	var count := seeds if full else mini(seeds, 20)
+	var out: Array = []
+	out.resize(count)
+	var lock := Mutex.new()
+	var one := func(k: int) -> void:
+		var r := _gp_one(k + 1, most)
+		lock.lock()
+		out[k] = r
+		lock.unlock()
+	var task := WorkerThreadPool.add_group_task(one, count, -1, true, "chair gaps")
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	for r: Array in out:
+		if r.is_empty():
+			continue
+		n += 1
+		if not bool(r[2]):
+			late += 1
+		var err := absf(float(r[1]) - float(r[0]))
+		worst = maxf(worst, err)
+		if err <= 0.2:
+			good += 1
+	var share := good * 100.0 / maxf(n, 1)
+	print("chair_race: GP the card's gap within 0.2 s of the race run to its end in %.0f %% of %d (95 wanted); largest miss %.2f s; %d winners' runners-up not in after %.1f s" % [share, n, worst, late, most])
+	if n == 0 or share < 95.0:
+		_fail("GP: the card's gap is within 0.2 s in %.0f %% of %d races, want 95" % [share, n])
+
+
+## One GP race: [the true gap, the card's gap, whether the card's was measured]; [] when there is no truth
+## (the player or the next chair did not finish).
+static func _gp_one(sd: int, most: float) -> Array:
+	var o := {"player": Sim.script("decent"), "league": "etat", "to_end": true}
+	var ref := Sim.new(sd, o)
+	ref.keep_events = false
+	while ref.phase != Sim.DONE:
+		ref.tick()
+	var s := Sim.new(sd, o)
+	s.keep_events = false
+	while s.phase != Sim.DONE and s.finish_t[0] < 0.0:
+		s.tick()
+	if s.finish_t[0] < 0.0:
+		return []
+	Match.run_on(s, most)
+	var g := Match.card_gap(s)
+	var me := ref.place[0]
+	for j in range(1, ref.n):
+		if me > 1 and ref.place[j] == me - 1:
+			return [ref.finish_t[0] - ref.finish_t[j], g[0], g[2]]
+		if me == 1 and ref.place[j] == 2 and ref.finish_t[j] >= 0.0:
+			return [ref.finish_t[j] - ref.finish_t[0], g[0], g[2]]
+	return []
 
 
 func _safe(size: Vector2) -> Rect2:
@@ -1487,8 +1878,7 @@ func _c13() -> void:
 	for c: Array in [[Vector2(2532, 1170), 3.0], [Vector2(2048, 1536), 2.0]]:
 		var size: Vector2 = c[0]
 		var p := float(c[1])
-		var w := Match.canvas_w(size)
-		var view := Vector2(w, Match.H) / Match.ZOOM_DEFAULT
+		var view := Match.view_m(size, Match.ZOOM_DEFAULT)
 		var shadows := Match.shadows_m(size, p, Match.ZOOM_DEFAULT)
 		for track in Sim.TRACKS:
 			var s := Sim.new(1, {"player": Sim.script("decent"), "chairs": 1, "track": track})
@@ -1498,22 +1888,28 @@ func _c13() -> void:
 			var ticks := 0
 			var good := 0
 			var under := 0
+			var signed := 0
+			var sign := Match.sign_m(track)
+			var band := view.y * Match.BAND / Match.H
 			while s.phase != Sim.DONE:
 				s.tick()
-				cam = Match.cam(cam, s.pos[0], s.vel[0], Sim.DT, box, view, shadows)
+				cam = Match.cam(cam, s.pos[0], s.vel[0], Sim.DT, box, view, shadows, Match.sign_m(track))
 				if s.phase == Sim.GRID or s.spd[0] < 1.0:
 					continue
 				ticks += 1
 				if Match.look_ahead(cam, s.pos[0], s.vel[0], view) >= 1.3:
 					good += 1
 				var tl := cam - view * 0.5
+				# The sign's panel under the HUD's band (pass 2: printed; the numeral must not cover it).
+				if sign.size.x > 0.0 and sign.intersects(Rect2(tl, Vector2(view.x, band))):
+					signed += 1
 				for q: Vector2 in [s.pos[0], s.pos[0] + s.vel[0]]:
 					var at := q - tl
 					for r in shadows:
 						if r.has_point(at):
 							under += 1
 			var share := good * 100.0 / maxf(ticks, 1)
-			print("chair_race: C13 %s at %s: look-ahead 1.3 s+ on %.0f %% of ticks; %d ticks with the chair or its next second under a thumb" % [track, size, share, under])
+			print("chair_race: C13 %s at %s: look-ahead 1.3 s+ on %.0f %% of ticks; %d ticks with the chair or its next second under a thumb; the sign under the band on %.1f %%" % [track, size, share, under, signed * 100.0 / maxf(ticks, 1)])
 			if under > 0:
 				_fail("C13: on the %s at %s the chair or its point 1 s ahead sat under a thumb %d tick(s)" % [track, size, under])
 			# B10: the tour's look-ahead fails under 95 %; the oval's is printed only.
@@ -1525,9 +1921,9 @@ func _c13() -> void:
 
 ## Play and close a race through the kit, including the real world gate and HUD cooldowns.
 func _kit() -> void:
-	var o := ChairRace.parse("gp:bot:seed:7:feel:roll:steer:point:track:oval:zoom:30:league:staz:items:0:hazards:0")
+	var o := ChairRace.parse("gp:bot:seed:7:feel:roll:steer:point:track:oval:zoom:50:league:staz:items:0:hazards:0")
 	if not (bool(o.get("go")) and bool(o.get("bot")) and int(o.get("seed")) == 7 and o.get("feel") == "roll"
-			and o.get("steer") == "point" and o.get("track") == "oval" and float(o.get("zoom")) == 20.0 and o.get("league") == "staz"
+			and o.get("steer") == "point" and o.get("track") == "oval" and float(o.get("zoom")) == Match.ZOOM_MAX and o.get("league") == "staz"
 			and o.get("items") == false and o.get("hazards") == false):
 		_fail("K: --chairs parse gave %s" % o)
 	if not ChairRace.parse("").is_empty() or not ChairRace.parse("0").is_empty():
@@ -1647,4 +2043,513 @@ func _kit() -> void:
 	b.free()
 	print("chair_race: PT-72 card spacing, finish quiet, DEV queue, flag camera hold, expiry and air refusal checked")
 	print("chair_race: K the activity: in, a race of %d frames to its card, out" % frames)
+	a.free()  # its pill listener would answer the visit's GO IN too
+	_visit(world, hud, car)
 	vp.queue_free()
+
+
+# ---- C12 and K's visit: the staff door (PR 3a, chair-race.md 13.9) ----
+
+## C12, the pay table (critique-2 item 18): the day's three paid slots, the first slot's double whatever
+## its place, a quit or a finish off the podium 0, a spent day 0, a league's first win once.
+func _c12() -> void:
+	var t: Dictionary = Sim.table().get("pay", {})
+	var cases := [
+		# place, finished, slot, league first -> base, bonus, league, respect
+		[1, true, 0, false, 60, 60, 0, 10], [2, true, 0, false, 30, 30, 0, 5], [3, true, 0, false, 10, 10, 0, 0],
+		[1, true, 1, false, 60, 0, 0, 10], [2, true, 2, false, 30, 0, 0, 5], [4, true, 0, false, 0, 0, 0, 0],
+		[6, true, 1, false, 0, 0, 0, 0], [1, false, 0, false, 0, 0, 0, 0], [1, true, -1, false, 0, 0, 0, 0],
+		[1, true, 3, false, 0, 0, 0, 0], [1, true, -1, true, 0, 0, 150, 40], [1, true, 0, true, 60, 60, 150, 50],
+		[2, true, 0, true, 30, 30, 0, 5], [1, false, 1, true, 0, 0, 0, 0]]
+	for c: Array in cases:
+		var got := ChairRace.pay_of(int(c[0]), bool(c[1]), int(c[2]), bool(c[3]))
+		var want := {"base": int(c[4]), "bonus": int(c[5]), "league": int(c[6]), "respect": int(c[7])}
+		if got != want:
+			_fail("C12: P%d %s slot %d league first %s pays %s, want %s" % [int(c[0]), "finished" if c[1] else "quit", int(c[2]), c[3], got, want])
+	var best_day := 0
+	for slot in int(t.get("slots", 3)):
+		var p := ChairRace.pay_of(1, true, slot, false)
+		best_day += int(p["base"]) + int(p["bonus"])
+	best_day -= int(t.get("fund", 20))
+	print("chair_race: C12 the pay: a perfect day %d zł after the coffee fund (pong pays 80 to 150 zł a win), a league's first win +%d zł" % [
+			best_day, int(t.get("league_first_zl", 0))])
+	if best_day > 240:
+		_fail("C12: a perfect day pays %d zł, more than 240" % best_day)
+	# The ladder of the save: STAŻ open at first, the gentle profile until the first win.
+	var w := Fakes.Wallet.new()
+	if ChairRace.top_league(w) != "staz" or ChairRace.open_leagues(w) != PackedStringArray(["staz"]) or ChairRace.race_league("staz", w) != "gentle":
+		_fail("C12: a new save's leagues: %s, %s" % [ChairRace.open_leagues(w), ChairRace.race_league("staz", w)])
+	w.keep["chair_wins"] = 1
+	w.keep["chair_league"] = "etat"
+	if ChairRace.open_leagues(w) != PackedStringArray(["staz", "etat"]) or ChairRace.race_league("staz", w) != "staz":
+		_fail("C12: after a win and ETAT: %s, %s" % [ChairRace.open_leagues(w), ChairRace.race_league("staz", w)])
+	var keys := ChairRace.record_keys("tour")
+	var rev := int(Sim.table().get("rev", 0))
+	if rev < 1 or keys != ["chair_gp_lap_tour_r%d" % rev, "chair_gp_tour_r%d" % rev]:
+		_fail("C12: the record keys %s do not carry the tune's rev %d" % [keys, rev])
+	w.free()
+
+
+## Plays the visit's race to its card (the decent script drives).
+func _to_card(v: Node) -> int:
+	var m: Match = v.get("race_view")
+	var frames := 0
+	while frames < 9000 and m.inside and not (m.sim != null and m.sim.phase == Sim.DONE and m.frozen):
+		m._process(1.0 / 60.0)
+		frames += 1
+	return frames
+
+
+## K's visit: the door's pill, the lobby, the coffee fund once, the lift, a paid race to its slip,
+## three rematches (the fourth at 0 zł, the budget spent), a ✕ that uses a slot and pays nothing, the
+## records under the tune's rev, the goodbye and everything back; a broke visit on the firm.
+func _visit(world: Node3D, hud: Node, car: Node3D) -> void:
+	var wallet := Fakes.Wallet.new()
+	world.add_child(wallet)
+	wallet.money = 100
+	wallet.best["chair_gp_tour_r0"] = 1.0  # another rev's record: never read
+	var drawn := [true]
+	var at := [Vector3(ChairRace.RING.x, 0.0, ChairRace.RING.y)]
+	var ctx := GameCtx.new()
+	ctx.flags = {"chairs_flag": "lobby:bot:seed:11", "chairs_log": false, "solo_site": "", "autopilot": false}
+	ctx.hud = hud
+	ctx.wallet = wallet
+	ctx.world = world
+	ctx.dialogue = Dialogue.new()
+	world.add_child(ctx.dialogue)
+	ctx.city_drawn = func(on: bool) -> void: drawn[0] = on
+	ctx.vehicle = func() -> Array: return [at[0], 0.0, false]
+	ctx.hour = func() -> float: return 12.0  # PR 3b: by day (after 21:00 the floor is empty: `_after_visit`)
+	var v := ChairRace.new()
+	if not v.install(ctx):
+		_fail("K visit: install refused --chairs=lobby")
+		return
+	v._car_body = car
+	world.add_child(v)
+	v.setup(world)
+	v.set_process(false)
+	hud.visible = true
+	# The door: the pill at the ring, stopped; none 20 m away.
+	at[0] = Vector3(ChairRace.RING.x + 20.0, 0.0, ChairRace.RING.y)
+	v._door_tick(1.0)
+	if hud.pill_shown(ChairRace.PILL):
+		_fail("K visit: the pill shows 20 m from the ring")
+	at[0] = Vector3(ChairRace.RING.x + 3.0, 0.0, ChairRace.RING.y)
+	v._door_tick(1.0)
+	if not hud.pill_shown(ChairRace.PILL):
+		_fail("K visit: no pill 3 m from the ring, stopped")
+	# PR 3b: no map mark before the invite (the door still works); GO IN marks the save invited.
+	if hud.get("markers") != null and hud.markers.has("chairs:door"):
+		_fail("K visit: the staff door's map mark shows before the invite")
+	hud.context_pressed.emit(ChairRace.PILL)
+	if hud.get("markers") != null and not hud.markers.has("chairs:door"):
+		_fail("K visit: GO IN without the invite did not put the staff door's mark up")
+	var lobby: Node = v.get("lobby")
+	if not v.phase == v.Phase.RUN or lobby.screen != lobby.Screen.LOBBY or hud.visible or drawn[0] or car.process_mode != Node.PROCESS_MODE_DISABLED:
+		_fail("K visit: GO IN did not open the lobby with the HUD, the car and the city aside")
+	var guard := str(lobby.state.get("line", ""))
+	if guard == "" or not str(lobby.state.get("race", "")).contains("20"):
+		_fail("K visit: the lobby's guard line '%s' or RACE · 20 zł '%s'" % [guard, lobby.state.get("race", "")])
+	if (lobby.state.get("open", PackedStringArray()) as PackedStringArray) != PackedStringArray(["staz"]):
+		_fail("K visit: a new save's chips %s" % lobby.state.get("open"))
+	lobby.layout()
+	if lobby.chip_at("staz") == Vector2.INF:
+		_fail("K visit: no STAŻ chip in the layout")
+	# A locked chip does nothing.
+	lobby.tap(lobby.chip_at("zarzad"))
+	if str(lobby.state.get("league")) != "staz":
+		_fail("K visit: a locked chip was picked")
+	lobby.tap(lobby.race_at())
+	if wallet.money != 80 or lobby.screen != lobby.Screen.LIFT:
+		_fail("K visit: RACE took %d zł (want 20) or no lift" % (100 - wallet.money))
+	lobby._process(1.3)
+	var m: Match = v.race_view
+	if not m.inside or not m.visit or m.league != "gentle":
+		_fail("K visit: the lift did not start the visit's race in the gentle league (%s)" % m.league)
+	var day := ChairRace.today()
+	if int(wallet.keep.get("chair_paid", 0)) != 1 or int(wallet.keep.get("chair_day", 0)) != day:
+		_fail("K visit: GO did not take the day's first slot: %s" % wallet.keep)
+	var paid := 0
+	var places := PackedInt32Array()
+	for race in 4:
+		var before := wallet.money
+		var pays := wallet.payments.size()
+		_to_card(v)
+		var place := int(m._result.get("place", 0))
+		places.append(place)
+		var want := ChairRace.pay_of(place, true, race if race < 3 else -1, false)
+		var slip: Dictionary = m.slip
+		if slip.is_empty():
+			_fail("K visit: race %d has no payslip" % (race + 1))
+		var zl := wallet.money - before
+		var league_zl := 0
+		if wallet.payments.size() > pays:
+			league_zl = int((wallet.payments[-1] as Array)[0]) - int(want["base"]) - int(want["bonus"])
+			if str((wallet.payments[-1] as Array)[2]) != "chair_gp":
+				_fail("K visit: the pay's kind is %s" % (wallet.payments[-1] as Array)[2])
+		if zl != int(want["base"]) + int(want["bonus"]) + league_zl or (league_zl != 0 and league_zl != 150):
+			_fail("K visit: race %d P%d paid %d zł, want %s (+150 a league's first win)" % [race + 1, place, zl, want])
+		if race == 0 and int(slip.get("total", 0)) != zl - 20:
+			_fail("K visit: the first slip's total %d is not the pay less the coffee fund" % int(slip.get("total", 0)))
+		if race == 3 and (zl != 0 or not bool(slip.get("spent", false))):
+			_fail("K visit: the fourth race paid %d zł or its slip does not say the budget is spent" % zl)
+		if race == 0 and str(slip.get("record", "")) == "":
+			_fail("K visit: the first finished race wrote no record headline (another rev's record was read?)")
+		paid += zl
+		if race < 3:
+			m._again()
+			if wallet.money != before + zl:
+				_fail("K visit: REMATCH cost money")
+	var lg := str(wallet.keep.get("chair_league", "staz"))
+	print("chair_race: K visit: four races P%s, paid %d zł, the league open now %s, the records %s" % [
+			",".join(Array(places).map(func(x: int) -> String: return str(x))), paid, lg, wallet.best.keys()])
+	if wallet.best_time(ChairRace.record_keys("tour")[0]) < 0.0 or wallet.best_time(ChairRace.record_keys("tour")[1]) < 0.0:
+		_fail("K visit: the lap or race record was not kept under the rev's key: %s" % wallet.best)
+	# A fifth: the ✕ mid-race on a fresh day uses the slot and pays nothing.
+	wallet.keep["chair_day"] = day - 1
+	m._again()
+	if int(wallet.keep.get("chair_paid", 0)) != 1:
+		_fail("K visit: a new day's GO did not take slot 1: %s" % wallet.keep)
+	for i in 400:
+		m._process(1.0 / 60.0)
+	var before_quit := wallet.money
+	m.leave()
+	if wallet.money != before_quit or not bool(m.slip.get("quit", false)) or int(wallet.keep.get("chair_paid", 0)) != 1:
+		_fail("K visit: the ✕ paid %d zł or did not use its slot (%s)" % [wallet.money - before_quit, wallet.keep])
+	if lobby.screen != lobby.Screen.BYE or str(lobby.state.get("line", "")) == "":
+		_fail("K visit: the ✕ did not bring Zenek's goodbye")
+	lobby._t = 1.0
+	lobby.tap(Vector2.ZERO)
+	if v.phase != v.Phase.IDLE or not hud.visible or not drawn[0] or car.process_mode != Node.PROCESS_MODE_INHERIT:
+		_fail("K visit: after the goodbye: phase %d, HUD %s, the city %s" % [v.phase, hud.visible, drawn[0]])
+	if int(wallet.keep.get("chair_races", 0)) != 5:
+		_fail("K visit: chair_races is %d after five races" % int(wallet.keep.get("chair_races", 0)))
+	# A broke visit: RACE on the firm, nothing taken.
+	wallet.money = 5
+	v.enter()
+	if not str(lobby.state.get("race", "")).contains(Lang.pick(str(Sim.ui("race_free")[0]), str(Sim.ui("race_free")[1]))):
+		_fail("K visit: broke, RACE reads '%s'" % lobby.state.get("race", ""))
+	lobby.press_race()
+	if wallet.money != 5:
+		_fail("K visit: broke, the fund took %d zł" % (5 - wallet.money))
+	lobby._process(1.3)
+	m.leave()
+	lobby._t = 1.0
+	lobby.tap(Vector2.ZERO)
+	# LEAVE before any race: straight back to the car.
+	v.enter()
+	lobby.press_leave()
+	if v.phase != v.Phase.IDLE or not hud.visible:
+		_fail("K visit: LEAVE before a race did not return to the car")
+	print("chair_race: K visit: the pill, the lobby, the fund once, three paid slots and a fourth at 0, the ✕ on a slot, the goodbye, broke on the firm")
+	v.free()
+	wallet.queue_free()
+	ctx.dialogue.queue_free()
+	_after_visit(world, hud, car)
+	_invite(world, hud)
+
+
+# ---- AH, SK and K's after hours and invite (PR 3b, chair-race.md 13.12) ----
+
+## A ghost's raw bytes and base64 at most (critique-2 item 17: about 1 kB, the check's line 1.5 kB).
+const GHOST_BYTES := 1500
+const GHOST_TEXT := 2048
+const GHOST_ERR := 0.05
+
+
+## AH: the pose stream, the ghost's size and replay, the sim unchanged by it, the medals, the keys, the hours.
+func _ah() -> void:
+	var poses := PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(59.996, 43.5, 3.1), Vector3(12.34, 7.89, -1.2)])
+	var b := Ghost.encode(poses)
+	if Ghost.samples(b) != 3 or b.size() != 1 + 3 * Ghost.SAMPLE:
+		_fail("AH: three poses packed into %d bytes, %d samples" % [b.size(), Ghost.samples(b)])
+	for i in poses.size():
+		var q := Ghost.sample(b, i)
+		if Vector2(q.x, q.y).distance_to(Vector2(poses[i].x, poses[i].y)) > 1.0 / Ghost.SCALE or absf(angle_difference(q.z, poses[i].z)) > TAU / 256.0:
+			_fail("AH: pose %d came back as %s from %s" % [i, q, poses[i]])
+	if Ghost.from_text(Ghost.to_text(b)) != b or not Ghost.from_text("not a ghost").is_empty():
+		_fail("AH: the base64 round trip or a foreign text")
+	var big := PackedVector3Array()
+	big.resize(Ghost.MAX + 1)
+	if not Ghost.encode(big).is_empty():
+		_fail("AH: a lap over %d samples was packed" % Ghost.MAX)
+	# Every script alone after hours: the ghost's size, its replay, the medals.
+	var ah: Dictionary = Sim.table().get("after_hours", {})
+	var med := {}
+	for sc: String in SCRIPTS:
+		var laps := PackedFloat64Array()
+		for seed in range(1, 11):
+			var o := {"player": Sim.script(sc), "chairs": 1, "items": false, "hazards": false, "laps": int(ah.get("laps", 5)), "ghost": true}
+			var sim := Sim.new(seed, o)
+			sim.keep_events = false
+			var track_at: Dictionary = {}
+			var lap_i := 0
+			var lap_t0 := 0.0
+			while sim.phase != Sim.DONE:
+				sim.tick()
+				if sim.phase == Sim.RACE and sim.finish_t[0] < 0.0:
+					if sim.laps_done[0] != lap_i:
+						lap_i = sim.laps_done[0]
+						lap_t0 = sim.race_t
+					track_at[[lap_i, snappedf(sim.race_t - lap_t0, 1.0 / 60.0)]] = sim.pos[0]
+			var r := sim.result()
+			var g: PackedByteArray = r["ghost"]
+			laps.append(float(r["best_lap"]))
+			if g.size() > GHOST_BYTES or Ghost.to_text(g).length() > GHOST_TEXT or Ghost.samples(g) < 100:
+				_fail("AH: %s seed %d's ghost is %d bytes (%d of base64, %d samples)" % [sc, seed, g.size(), Ghost.to_text(g).length(), Ghost.samples(g)])
+			if seed == 1:
+				# The ghost is the best lap: find which and replay it against what the chair did.
+				var best_i := (r["laps"] as PackedFloat64Array).find(float(r["best_lap"]))
+				var worst := 0.0
+				for k in range(0, Ghost.samples(g) - 1, 7):
+					var pa := Ghost.pose_at(g, k * 0.1 + 0.05)
+					var key := [best_i, snappedf(k * 0.1 + 0.05, 1.0 / 60.0)]
+					if track_at.has(key) and not pa.is_empty():
+						worst = maxf(worst, (pa[0] as Vector2).distance_to(track_at[key]))
+				if worst > GHOST_ERR + 0.3:
+					_fail("AH: %s's ghost replays its lap %.2f m off (%.2f at most, between samples)" % [sc, worst, GHOST_ERR + 0.3])
+				print("chair_race: AH %s alone: ghost %d bytes, %d of base64, replayed within %.3f m" % [sc, g.size(), Ghost.to_text(g).length(), worst])
+		laps.sort()
+		var mid := laps[laps.size() / 2]
+		med[sc] = {}
+		for lg: String in ChairRace.RUNGS:
+			(med[sc] as Dictionary)[lg] = ChairRace.medal_of(lg, mid)
+		print("chair_race: AH %s best lap median %.2f s: medals STAŻ %d, ETAT %d, ZARZĄD %d" % [sc, mid, med[sc]["staz"], med[sc]["etat"], med[sc]["zarzad"]])
+	for want: Array in [["hold", "staz", 1, 1], ["clumsy", "staz", 1, 2], ["decent", "staz", 3, 3], ["decent", "zarzad", 0, 1],
+			["ace", "staz", 3, 3], ["ace", "etat", 3, 3], ["ace", "zarzad", 3, 3], ["decent", "etat", 1, 2], ["hold", "etat", 0, 0]]:
+		var got := int(med[want[0]][want[1]])
+		if got < int(want[2]) or got > int(want[3]):
+			_fail("AH: %s's median lap wins medal %d in %s, want %d to %d" % [want[0], got, want[1], int(want[2]), int(want[3])])
+	# The ghost never moves the race: six chairs, items and hazards on, with and without it.
+	var d0 := Sim.new(7, {"league": "etat", "player": Sim.script("decent")})
+	var d1 := Sim.new(7, {"league": "etat", "player": Sim.script("decent"), "ghost": true})
+	for i in 7200:
+		d0.tick()
+		d1.tick()
+	if d0.digest() != d1.digest():
+		_fail("AH: recording the ghost changed the race")
+	# The keys carry the rev; another rev's ghost is never read.
+	var rev := int(Sim.table().get("rev", 0))
+	if ChairRace.ah_key("tour") != "chair_ah_lap_tour_r%d" % rev or ChairRace.ghost_key("tour") != "chair_ghost_tour_r%d" % rev:
+		_fail("AH: the after-hours keys %s, %s do not carry rev %d" % [ChairRace.ah_key("tour"), ChairRace.ghost_key("tour"), rev])
+	var w := Fakes.Wallet.new()
+	w.keep["chair_ghost_tour_r%d" % (rev - 1)] = Ghost.to_text(b)
+	if not ChairRace.ghost_of(w, "tour").is_empty():
+		_fail("AH: another rev's ghost was read")
+	w.keep[ChairRace.ghost_key("tour")] = Ghost.to_text(b)
+	if ChairRace.ghost_of(w, "tour") != b:
+		_fail("AH: this rev's ghost did not come back")
+	w.free()
+	for h: Array in [[21.0, true], [23.5, true], [5.9, true], [6.0, false], [12.0, false], [20.99, false]]:
+		if ChairRace.is_night(float(h[0])) != bool(h[1]):
+			_fail("AH: %.2f o'clock after hours: %s" % [float(h[0]), ChairRace.is_night(float(h[0]))])
+	if Match.next_medal([22.0, 21.0, 20.0], 21.5) != [1, 21.0] or Match.next_medal([22.0, 21.0, 20.0], 19.9) != [-1, 0.0]:
+		_fail("AH: next_medal")
+
+
+## SK: what opens each chair, a locked pick, the sheets.
+func _sk() -> void:
+	var w := Fakes.Wallet.new()
+	if ChairRace.skins_open(w) != PackedStringArray(["office"]) or ChairRace.skin_of(w) != "office":
+		_fail("SK: a new save's chairs %s" % ChairRace.skins_open(w))
+	w.keep["chair_skin"] = "exec"
+	if ChairRace.skin_of(w) != "office":
+		_fail("SK: a locked chair was kept as the pick")
+	w.keep["chair_medal_etat"] = 1
+	if ChairRace.skins_open(w) != PackedStringArray(["office", "stool"]):
+		_fail("SK: a bronze opens %s" % ChairRace.skins_open(w))
+	w.keep["chair_first_etat"] = 20261204
+	w.keep["chair_medal_staz"] = 3
+	w.keep["chair_first_zarzad"] = 20261204
+	if ChairRace.skins_open(w).size() != 5 or ChairRace.skin_of(w) != "exec":
+		_fail("SK: every chair open: %s, the pick %s" % [ChairRace.skins_open(w), ChairRace.skin_of(w)])
+	var rows := ChairRace.skin_rows(w)
+	for r: Array in rows:
+		if str(r[2]) == "" or (str(r[0]) != "office" and str(r[3]) == ""):
+			_fail("SK: chair %s has no name or no words for what opens it" % r[0])
+	w.free()
+	var order: Array = (Sim.table().get("skins", {}) as Dictionary).get("order", [])
+	var meta: Dictionary = Art.meta().get("skins", {})
+	var tex := Art.skins_tex()
+	if tex == null or tex.get_height() != Art.RH * (order.size() - 1) or tex.get_width() != Art.RW * Art.DRAWN.size() * Art.POSES:
+		_fail("SK: skins.png is %s, want %d rows of riders.png's layout" % [str(tex.get_size()) if tex != null else "missing", order.size() - 1])
+	if (meta.get("rows", []) as Array) != order.slice(1):
+		_fail("SK: chair_art.json skins rows %s, chair_race.json order %s" % [meta.get("rows", []), order])
+	for i in order.size():
+		if Art.skin_row_of(str(order[i])) != i - 1 or Art.sheet(str(order[i])) == null:
+			_fail("SK: chair %s's row or sheet" % order[i])
+	print("chair_race: SK %d chairs: the office chair, then %s by medals and league wins; skins.png %s" % [order.size(), order.slice(1), str(tex.get_size()) if tex != null else "-"])
+
+
+## K's after hours: the night lobby, a session alone to its medal slip, the ghost kept and loaded, YOUR CHAIR.
+func _after_visit(world: Node3D, hud: Node, car: Node3D) -> void:
+	var wallet := Fakes.Wallet.new()
+	world.add_child(wallet)
+	wallet.money = 100
+	var rev := int(Sim.table().get("rev", 1))
+	wallet.keep["chair_ghost_tour_r%d" % (rev - 1)] = Ghost.to_text(Ghost.encode(PackedVector3Array([Vector3.ONE, Vector3.ONE])))
+	wallet.best["chair_ah_lap_tour_r%d" % (rev - 1)] = 1.0
+	var ctx := GameCtx.new()
+	ctx.flags = {"chairs_flag": "lobby:bot:seed:3", "chairs_log": false, "solo_site": "", "autopilot": false}
+	ctx.hud = hud
+	ctx.wallet = wallet
+	ctx.world = world
+	ctx.dialogue = Dialogue.new()
+	world.add_child(ctx.dialogue)
+	var drawn := [true]
+	ctx.city_drawn = func(on: bool) -> void: drawn[0] = on
+	ctx.vehicle = func() -> Array: return [Vector3(ChairRace.RING.x, 0.0, ChairRace.RING.y), 0.0, false]
+	ctx.hour = func() -> float: return 22.5
+	var v := ChairRace.new()
+	v.install(ctx)
+	v._car_body = car
+	world.add_child(v)
+	v.setup(world)
+	v.set_process(false)
+	hud.visible = true
+	v.enter()
+	var lobby: Node = v.get("lobby")
+	var m: Match = v.race_view
+	if not bool(lobby.state.get("night", false)) or str(lobby.state.get("race", "")) != Lang.pick(str(Sim.ui("after_hours")[0]), str(Sim.ui("after_hours")[1])):
+		_fail("K after hours: at 22:30 the lobby's RACE reads '%s'" % lobby.state.get("race", ""))
+	lobby.press_race()
+	lobby._process(1.3)
+	if wallet.money != 100 or int(wallet.keep.get("chair_paid", 0)) != 0:
+		_fail("K after hours: the fund or a slot was taken (%d zł, %s)" % [wallet.money, wallet.keep])
+	if not m.inside or not m.after or m.sim.n != 1 or m.sim.items_on or m.sim.hazards_on or not m.ghost.is_empty():
+		_fail("K after hours: the session is not one chair alone with no items or hazards, or another rev's ghost was read")
+	_to_card(v)
+	var slip: Dictionary = m.slip
+	var lap := float(m._result.get("best_lap", INF))
+	var medal := ChairRace.medal_of("staz", lap)
+	if str(slip.get("title", "")) != "ah_slip" or int(wallet.keep.get("chair_medal_staz", 0)) != medal:
+		_fail("K after hours: the slip %s or the medal kept %s (lap %.2f, medal %d)" % [slip, wallet.keep.get("chair_medal_staz"), lap, medal])
+	var paid := 0
+	for mm in medal:
+		paid += int(((Sim.table()["after_hours"] as Dictionary)["medal_pay"] as Array)[mm][0])
+	if wallet.money != 100 + paid:
+		_fail("K after hours: medals %d paid %d zł, want %d" % [medal, wallet.money - 100, paid])
+	if ChairRace.ghost_of(wallet, "tour").is_empty() or not is_equal_approx(wallet.best_time(ChairRace.ah_key("tour")), snappedf(lap, 0.01)):
+		_fail("K after hours: the ghost or the best lap %.2f was not kept under the rev" % lap)
+	if int(wallet.keep.get("chair_races", 0)) != 0:
+		_fail("K after hours: a session counted as a race")
+	# Again: the ghost rides along; no medal paid twice.
+	var before := wallet.money
+	m._again()
+	if m.ghost.is_empty() or not is_equal_approx(snappedf(m.ghost_t, 0.01), wallet.best_time(ChairRace.ah_key("tour"))):
+		_fail("K after hours: AGAIN rode without the kept ghost")
+	_to_card(v)
+	if wallet.money != before and int(wallet.keep.get("chair_medal_staz", 0)) == medal:
+		_fail("K after hours: the same medal was paid twice")
+	m.leave()
+	lobby._t = 1.0
+	lobby.tap(Vector2.ZERO)
+	# YOUR CHAIR: a gold opened the stool and the gaming chair; pick one and the race draws it.
+	v.enter()
+	lobby.layout()
+	lobby.tap(lobby.chair_at())
+	if lobby.screen != lobby.Screen.SKINS:
+		_fail("K after hours: CHAIR did not open YOUR CHAIR")
+	lobby.layout()
+	lobby.tap(lobby.skin_at("exec"))
+	if str(wallet.keep.get("chair_skin", "office")) != "office":
+		_fail("K after hours: a locked chair was picked")
+	if medal >= 3:
+		lobby.tap(lobby.skin_at("gaming"))
+		if str(wallet.keep.get("chair_skin", "")) != "gaming":
+			_fail("K after hours: the gaming chair was not kept after a gold (%s)" % wallet.keep.get("chair_skin"))
+	lobby.show_skins(false)
+	lobby.press_race()
+	lobby._process(1.3)
+	if medal >= 3 and (m.skin != "gaming" or m._art.skin_row != Art.skin_row_of("gaming")):
+		_fail("K after hours: the race draws chair %s (row %d)" % [m.skin, m._art.skin_row])
+	m.leave()
+	if str(lobby.state.get("line", "")) == "":
+		_fail("K after hours: no goodbye")
+	lobby._t = 1.0
+	lobby.tap(Vector2.ZERO)
+	print("chair_race: K after hours: lap %.2f s, medal %d in STAŻ paid %d zł, the ghost %d bytes kept, loaded again, the chair %s" % [
+			lap, medal, paid, ChairRace.ghost_of(wallet, "tour").size(), m.skin])
+	v.free()
+	wallet.queue_free()
+	ctx.dialogue.queue_free()
+
+
+## K's invite: the mark hidden before it, the office's pong game starts it, a hidden HUD holds it, the COTAM
+## note, the mark and QUESTS' NEW row; an old save's pong win and an old save that raced.
+func _invite(world: Node3D, hud: Node) -> void:
+	var wallet := Fakes.Wallet.new()
+	world.add_child(wallet)
+	var ctx := GameCtx.new()
+	ctx.flags = {"chairs_flag": "", "chairs_log": false, "solo_site": "", "autopilot": false}
+	ctx.hud = hud
+	ctx.wallet = wallet
+	ctx.world = world
+	ctx.dialogue = Dialogue.new()
+	world.add_child(ctx.dialogue)
+	ctx.city_drawn = func(_on: bool) -> void: pass
+	ctx.vehicle = func() -> Array: return [Vector3(500.0, 0.0, 500.0), 30.0, false]
+	ctx.hour = func() -> float: return 12.0
+	var v := ChairRace.new()
+	v.install(ctx)
+	world.add_child(v)
+	v.setup(world)
+	v.set_process(false)
+	hud.visible = true
+	var marks: bool = hud.get("markers") != null
+	if marks and hud.markers.has("chairs:door"):
+		_fail("K invite: the mark shows before the invite")
+	if not v.quest_entries().is_empty() or not v.book_facts().is_empty():
+		_fail("K invite: a QUESTS row before the invite")
+	for i in 200:
+		v._invite_tick(0.5)
+	if ChairRace.invited(wallet):
+		_fail("K invite: invited with no pong game")
+	wallet.keep["tapczan_office_played"] = 1
+	hud.messages.tick(120.0, Messages.FREE)  # past the quiet after K's finishes (the kit's `_hushed`)
+	hud.visible = false
+	for i in 200:
+		v._invite_tick(0.5)
+	if ChairRace.invited(wallet):
+		_fail("K invite: the invite came with the HUD hidden")
+	hud.visible = true
+	var ticks := 0
+	while not ChairRace.invited(wallet) and ticks < 200:
+		v._invite_tick(0.5)
+		ticks += 1
+	var wait := ticks * 0.5
+	if not ChairRace.invited(wallet) or wait < ChairRace.INVITE_AFTER.x - 1.0 or wait > ChairRace.INVITE_AFTER.y + 1.0:
+		_fail("K invite: the note after %.1f s of free driving, want %s" % [wait, ChairRace.INVITE_AFTER])
+	if marks and not hud.markers.has("chairs:door"):
+		_fail("K invite: no map mark with the invite")
+	if not str(hud._note_title.text).begins_with("COTAM"):
+		_fail("K invite: the note's title '%s'" % hud._note_title.text)
+	var facts := v.book_facts()
+	if v.quest_entries().size() != 1 or not bool(facts.get("new", false)):
+		_fail("K invite: QUESTS row %s, facts %s" % [v.quest_entries(), facts])
+	var tabs := QuestBook.tabs({"entries": v.quest_entries(), "chairs": facts})
+	var at := QuestBook.find(tabs, "job_chairs")
+	if str(at[0]) != "jobs" or QuestBook.new_count({"chairs": facts}) != 1:
+		_fail("K invite: the row in QUESTS %s, NEW %d" % [at, QuestBook.new_count({"chairs": facts})])
+	print("chair_race: K invite: the COTAM note after %.1f s of free driving, the mark and the NEW row" % wait)
+	v.free()
+	# An old save with a pong win is ready; one that raced is invited and keeps its mark.
+	var old := Fakes.Wallet.new()
+	old.jobs["pong"] = 2
+	if not ChairRace.invite_ready(old):
+		_fail("K invite: an old save's pong win does not start the invite")
+	old.keep["chair_races"] = 4
+	if ChairRace.invite_ready(old) or not ChairRace.invited(old):
+		_fail("K invite: an old save that raced is not invited")
+	ctx.wallet = old
+	world.add_child(old)
+	var o := ChairRace.new()
+	o.install(ctx)
+	world.add_child(o)
+	o.setup(world)
+	if marks and not hud.markers.has("chairs:door"):
+		_fail("K invite: an old save that raced lost its mark")
+	o.free()
+	old.queue_free()
+	wallet.queue_free()
+	ctx.dialogue.queue_free()

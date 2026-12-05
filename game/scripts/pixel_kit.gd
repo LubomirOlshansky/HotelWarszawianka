@@ -101,6 +101,16 @@ const MOUTH := Color("#5a1e1a")
 const DZEMINI := Color("#5a3ad0")
 const DZEMINI_L := Color("#8a6af0")
 
+# --- floor 45's (the office-chair race, chair_art.gd; chair-race.md 13.2 B allows these six): the navy
+# carpet and the track's lighter run (more than 12 % lighter, critique-2 item 12), the parody bank's
+# bottle green, the haze over Wola by day, at dusk and at night ---
+const CARPET := Color("#1f2a45")
+const CARPET_L := Color("#3a4d78")
+const BOTTLE := Color("#1d5a3c")
+const SKY_DAY := Color("#9cc8e8")
+const SKY_DUSK := Color("#e8926a")
+const SKY_NIGHT := Color("#101a3a")
+
 ## The pen: what is drawn on (null: a dry run, nothing drawn), screen px per canvas px, the canvas
 ## origin on screen.
 var ci: CanvasItem
@@ -109,6 +119,14 @@ var o := Vector2.ZERO
 ## Rects drawn (or, with no `ci`, that would be) since the owner last zeroed it: the Za deckami view's
 ## per-frame budget (check_decks.gd reads it from a dry pen).
 var rects := 0
+## text() as stamp() (one cached texture a word instead of one rect a run): Za deckami's pen sets it, so
+## its bubbles and receipt fit its per-frame budget (decks_match.gd, the 2026-12-04 glow-up).
+var stamp_text := false
+## With a texture here rect() draws the sheet's white texels `solid_src` stretched instead of an
+## untextured rect, so the pen's rects batch with its sprites from the same sheet: one draw call, not one
+## per switch (Za deckami's fine pen, decks_art.gd `use`).
+var solid: Texture2D
+var solid_src := Rect2()
 ## stamp()'s words as white textures, by the upper-cased text; this pen's own, so they go with it
 ## (cleared past STAMPS_MAX).
 var _stamps: Dictionary = {}
@@ -135,6 +153,9 @@ func rect(x: float, y: float, w: float, h: float, c: Color) -> void:
 	var y0 := roundf(o.y + roundf(y) * u)
 	var x1 := roundf(o.x + roundf(x + w) * u)
 	var y1 := roundf(o.y + roundf(y + h) * u)
+	if solid != null:
+		ci.draw_texture_rect_region(solid, Rect2(x0, y0, maxf(1.0, x1 - x0), maxf(1.0, y1 - y0)), solid_src, c)
+		return
 	ci.draw_rect(Rect2(x0, y0, maxf(1.0, x1 - x0), maxf(1.0, y1 - y0)), c)
 
 
@@ -184,6 +205,11 @@ static func text_w(s: String, scale := 1) -> int:
 ## px a font pixel; centred on x when `centre`; a dark drop shadow when `shadow`.
 func text(s: String, x: float, y: float, c: Color, scale := 1, centre := false, shadow := false) -> void:
 	s = s.to_upper().replace("\"", "”")
+	if stamp_text:
+		if shadow:
+			stamp(s, x + scale, y + scale, Color(0, 0, 0, 0.7), scale, centre)
+		stamp(s, x, y, c, scale, centre)
+		return
 	var x0 := roundf(x - text_w(s, scale) * 0.5) if centre else roundf(x)
 	if shadow:
 		_text_at(s, x0 + scale, roundf(y) + scale, Color(0, 0, 0, 0.7), scale)
@@ -235,6 +261,23 @@ func stamp(s: String, x: float, y: float, c: Color, scale := 1, centre := false)
 		_stamps[s] = tex
 	var at := Vector2(roundf(o.x + x0 * u), roundf(o.y + roundf(y) * u))
 	ci.draw_texture_rect(tex, Rect2(at, Vector2(w, PixelFont.ROWS) * scale * u), false, c)
+
+
+## A region `src` of a texture (an atlas baked once, chair_art.gd) at canvas (x, y), `k` canvas px a
+## texture px, tinted `mod`; mirrored when `flip`. One draw, one count in `rects` (the office-chair race's
+## movers, PR 2c).
+func sprite(tex: Texture2D, src: Rect2, x: float, y: float, k := 1.0, mod := Color.WHITE, flip := false) -> void:
+	if src.size == Vector2.ZERO:
+		return
+	rects += 1
+	if ci == null or tex == null:
+		return
+	var at := Vector2(roundf(o.x + roundf(x) * u), roundf(o.y + roundf(y) * u))
+	var size := src.size * k * u
+	if flip:
+		# A negative width mirrors the region in place (Godot flips it without moving the rect).
+		size.x = -size.x
+	ci.draw_texture_rect_region(tex, Rect2(at, size), src, mod)
 
 
 ## Text wrapped to `max_w` canvas px (pixel_font.gd's rule), upper-cased.

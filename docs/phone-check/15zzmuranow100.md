@@ -1,0 +1,2 @@
+part: 4
+| 15zzmuranow100 | With the BENCH card open, drive Zamenhofa past 10A, Okopowa past 55A and Karmelicka and Dzielna around SP 210. Tap all three buildings and repeat by day, at dusk, in the evening and at 03:00. | Check the dormitory’s paired sashes, Bursa’s curved corner and the school’s covered gym link. The two residences lose lit rooms by the hour and keep warm entries. The classrooms go dark and the stair and gym lighting thin out. Check the three cards and compare frame times with the surrounding streets. | Muranów institutions, queue #100 |

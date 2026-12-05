@@ -8,6 +8,8 @@ extends RefCounted
 ##   3. the shared facade parts (`kit_*`) and the palette (`PAL_*`): docs/design/facade-kit.md.
 ## landmarks.gd extends this script, so a site calls all of it without a prefix.
 
+const PixelFont := preload("res://scripts/pixel_font.gd")
+
 # --- material codes ---
 
 ## Material codes for building.gdshader (UV2.x); the fraction is a parameter.
@@ -687,7 +689,7 @@ const PANE_RANKS := 32
 const PANE_PICKS := 64
 ## The profiles `kit_night` takes; each only says how the ranks are dealt.
 const NIGHT_PROFILES := ["flats_warm", "panel_estate", "office_rows", "hotel_grid", "public_dark",
-		"retail_podium", "glass_lantern", "industrial"]
+		"retail_podium", "glass_lantern", "industrial", "palace_warm"]
 ## Storey height the profiles count floors by (metres).
 const NIGHT_STOREY := 3.5
 var _night := ""
@@ -816,6 +818,9 @@ func _night_pane(u: float, y: float, h: float) -> float:
 			return pack_pane(1, 0.0 if y - _g < 2.0 * NIGHT_STOREY else 0.99, 0.75)
 		"glass_lantern":
 			return pack_pane(0, 0.0, h2)
+		"palace_warm":
+			# a floodlit museum or palace front: nearly every window lit, one warm pale tone
+			return pack_pane(0, h * 0.12, 0.66 + 0.08 * h2)
 		"industrial":
 			return pack_pane(1, 0.1 + 0.8 * h if y - _g < 2.0 * NIGHT_STOREY else 0.99, 0.2 + 0.5 * h2)
 	return pack_pane(0, h, h2)
@@ -1910,6 +1915,31 @@ func kit_shopfront(u: float, y0: float, y1: float, hw: float, frame: Color, glas
 		_quad(Vector3(a.x, y1 - 0.05, a.y), Vector3(b.x, y1 - 0.05, b.y), Vector3(c.x, y1 - 0.65, c.y),
 				Vector3(d.x, y1 - 0.65, d.y), n, awning)
 		_mode = keep
+
+
+## One line of the shared sign font, centred at u. Each rectangle merges adjacent
+## pixels into the facade mesh. The seven-row letter body is h metres tall.
+func kit_letters(text: String, u: float, y: float, h: float, colour: Color, mode := M_STONE) -> void:
+	var pixel := h / 7.0
+	var left := u - float(PixelFont.width(text)) * pixel * 0.5
+	var top := y + h
+	for ch: String in text:
+		var pixels := PixelFont.pixels(ch)
+		while not pixels.is_empty():
+			var p := pixels[0]
+			var w := 1
+			while pixels.has(p + Vector2i(w, 0)):
+				w += 1
+			var rows := 1
+			while range(w).all(func(x: int) -> bool: return pixels.has(p + Vector2i(x, rows))):
+				rows += 1
+			for dy in rows:
+				for dx in w:
+					pixels.erase(p + Vector2i(dx, dy))
+			var y1 := top - float(p.y - PixelFont.BODY) * pixel
+			_kquad(left + p.x * pixel, left + (p.x + w) * pixel,
+					y1 - rows * pixel, y1, _face + 0.04, colour, mode)
+		left += (PixelFont.char_width(ch) + PixelFont.GAP) * pixel
 
 
 ## A canopy over an entrance at u, its underside at y (absolute), 2 * `hw` wide and `depth` out:

@@ -59,6 +59,7 @@ const TABLE: Array[Dictionary] = [
 	{"key": "syrenka_plaza", "script": "res://scripts/syrenka_plaza.gd", "node": "SyrenkaPlaza", "tris": 4000, "own": 0},
 	{"key": "towarowa22_life", "script": "res://scripts/towarowa22_life.gd", "node": "Towarowa22Life", "tris": 20800, "own": 0,
 			"solo": ["towarowa22"]},
+	{"key": "spire_staff_door", "script": "res://scripts/spire_staff_door.gd", "node": "SpireStaffDoor", "tris": 1700, "own": 0},
 	{"key": "park_fontann", "script": "res://scripts/park_fontann.gd", "node": "ParkFontann", "tris": 11800, "own": 2},
 ]
 
@@ -108,8 +109,13 @@ func build(map: Node3D, ctx: Dictionary, solo_site := "") -> void:
 			built, tris_all, sector_meshes.size(), own_all, float(Time.get_ticks_usec() - t_all) / 1000.0])
 
 
-## The player's horn at `at` (main.gd `_honk`, after the buses' rate limit): every place hears it
-## (Place.honk; the fountain park's jets burst).
+## In the horn's group (buses.gd HORN_GROUP), so the player's horn reaches the places.
+func _ready() -> void:
+	add_to_group("horn_listeners")
+
+
+## The player's horn at `at` (buses.gd `honk`, after its rate limit, through HORN_GROUP): every place
+## hears it (Place.honk; the fountain park's jets burst).
 func honk(at: Vector3) -> void:
 	for c in get_children():
 		if c.has_method("honk"):

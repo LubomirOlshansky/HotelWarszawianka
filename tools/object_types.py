@@ -40,6 +40,10 @@ fence or hedge), `ty` (the typed look, the stadium's railing) and `hs` (the type
         contact sheet from it)
     python3 -I tools/object_types.py --check [MAP_DIR]
         exit 1 unless every barrier line carries ty, tc and sc (tools/check_map_data.py counts them)
+    python3 -I tools/object_types.py --low-hard [MAP_DIR]
+        v7's defect class (2026-12-03): every line of class H standing SOFT_LOW_H m or lower by `hs`,
+        by kind and type and by what keeps it hard; exit 1 while one has no reason (it still traps a
+        player). tools/check_map_data.py "low hard" runs the same count
     python3 -I tools/object_types.py --selftest
         the rules on synthetic lines, the OSM reader in both formats, and the hand lists below
         against city_barriers.gd (verify step `objecttypes`)
@@ -70,7 +74,14 @@ CTX_FILE = os.path.join(ROOT, "data", "raw", "osm", "object_context.json")
 # map, the way W3 brought the stadium's ids in (fix_types is idempotent without the guard: on a map
 # at the old version with no new entry only the stamp changes). check_object_overrides.gd (verify
 # `overrides`) and street_pass.py --check fail while an entry has not reached centrum.json.
-VERSION = 5
+# 5 (2026-12-03, Centralna north): the bus terminus fences typed by id (a `types` entry).
+# 6 (fence check, 2026-12-03): 65 long guessed fences by footways and streets typed by id from Street
+# View (road_objects.json `types`, reasons "fence check 2026-12-03: ..."): every one seen stands on the
+# street, but the guessed look was wrong for most; and the rule ctx_bars below
+# (docs/changes/2026-12-03-fence-check.md).
+# 7 (2026-12-04, was 6 before #1312; F 2026-12-03: "thin low hard things stop trapping players"): the low hard lines break (soft_low
+# below, run after the v2 fixes on main's v6 map and in a from-scratch bake alike).
+VERSION = 7
 KEY = "object_types"
 KINDS = ("fence", "wall", "hedge")
 LON0, LAT0 = 21.0240, 52.2340
@@ -220,6 +231,8 @@ RULES = {
     # square's planter edges and the kerbs' bollard rows
     "id_type": (0, "tag"), "tall_fence": (2, "tag"), "tall_hedge": (2, "tag"),
     "ctx_square": (4, "context"), "kerb_posts": (4, "context"),
+    # v6 (fence check): a setting's mesh_panel away from a pitch is steel bars
+    "ctx_bars": (4, "context"),
 }
 for _s in SETTING_ORDER:
     RULES["ctx_" + _s] = (4, "context")
@@ -916,7 +929,8 @@ def classify(l, m, rule, ty, hs):
     if fam == "low":
         sc = "R" if height < RIDE_BELOW else "S"
     if ty in ("rail_tram", "balustrade_rail", "balustrade", "balustrade_white"):
-        sc = "H"   # build plan item 3: tram railings and stair balustrades keep H (a track bed, a stair hole)
+        sc = "H"   # build plan item 3: tram railings and stair balustrades keep H (a track bed, a stair hole);
+        #            v7's soft_low then breaks the low ones with no hazard behind (F, 2026-12-03)
     reason = hazard(m)
     if reason:
         hz = reason
@@ -980,6 +994,15 @@ SQUARE_SHARE, SQUARE_PATH_R, SQUARE_PATHS, SQUARE_BLD_R, SQUARE_H = 0.5, 4.0, 2,
 SQUARE_SURFACES = ("paving", "granite")
 KERB_SHARE, KERB_EDGE_R, KERB_BLD_R = 0.6, 2.5, 6.0
 DROPPED_V2 = {"kerb_posts"}
+# v6 (fence check, 2026-12-03): ctx_bars. A fence v1 typed mesh_panel by its setting alone (tc
+# context: a school, a playground or a pitch round it, walls doc 5 step 4), not by a pitch, is black
+# steel bars: bars_black, tc context, the class by the type (S). Street View of the longest guessed
+# fences by footways and streets (refs/fences, judged in the fence-check thread, 2026-12-03): of 30
+# context mesh_panel lines seen, 22 were steel bars (black, grey or painted green; with or without
+# piers), 3 welded mesh (round playgrounds), 5 other (hoarding, glass, wood, openwork concrete, railing). A
+# pitch keeps its mesh (ball-stop nets and pitch panels): no sample, nor a point CTX_PITCH_R m to
+# either side, inside an OSM pitch. A line a street check confirmed as mesh keeps it by id (id_type).
+CTX_PITCH_R = 4.0
 
 
 class FixEvidence:
@@ -994,6 +1017,10 @@ class FixEvidence:
         for s in d.get("surfaces", []):
             if s.get("k") in SQUARE_SURFACES:
                 self.square.add(pairs(s["p"]), s["k"])
+        self.pitch = Polys()
+        for a in d.get("areas", []):
+            if a.get("k") == "pitch":
+                self.pitch.add(pairs(a["p"]), "pitch")
         self.foot, self.bld, self.road = Segs(), Segs(), Segs()
         for i, p in enumerate(d.get("paths", [])):
             if p.get("k") == "foot":
@@ -1004,6 +1031,14 @@ class FixEvidence:
         for i, r in enumerate(d.get("roads", [])):
             self.road.add(pairs(r["p"]), i)
             self.road_w.append(float(r.get("w", 6.0)))
+
+    def by_pitch(self, l):
+        """Whether a sample of line `l`, or a point CTX_PITCH_R m to either side of one, is in a pitch."""
+        for q, _ang, nrm in samples(pairs(l["p"])):
+            for s in (0.0, CTX_PITCH_R, -CTX_PITCH_R):
+                if self.pitch.at((q[0] + nrm[0] * s, q[1] + nrm[1] * s)):
+                    return True
+        return False
 
     def edge(self, q, r=25.0):
         """The distance from q to the nearest carriageway's edge (negative inside it), or None."""
@@ -1045,6 +1080,9 @@ def fix_decide(l, ev, types):
         return "tall_fence", "ball_net", None
     if k == "hedge" and h is not None and h >= TALL_HEDGE_H and ty != "hedge_tall" and "hedge_tall" not in DROPPED_V2:
         return "tall_hedge", "hedge_tall", None
+    if k == "fence" and tc == "context" and ty == "mesh_panel" and not l.get("hz") and "ctx_bars" not in DROPPED_V2 \
+            and not ev.by_pitch(l):
+        return "ctx_bars", "bars_black", None
     if tc != "default" or l.get("hz"):
         return None
     if k == "wall" and "ctx_square" not in DROPPED_V2 and (h is None or h < SMASH_BELOW):
@@ -1110,6 +1148,10 @@ def fix_types(d, rows=None, types=None):
                          "h": l.get("h", l.get("hs")), "L": round(L, 1), "x": round(mid[0], 1), "z": round(mid[1], 1),
                          "osm": False, "was": "%s/%s/%s/%s" % old})
     after_default = sum(length(pairs(l["p"])) for l in d.get("lines", []) if l.get("k") in KINDS and l.get("tc") == "default")
+    soft = soft_low(d, rows)
+    if soft:
+        counts["soft_low"] += len(soft)
+        metres["soft_low"] += sum(length(pairs(d["lines"][i]["p"])) for i in soft)
     stamp = dict(stamp)
     stamp["v"] = VERSION
     # the lines each rule changed over every version run on this map (a v3 run on main's v2 map adds
@@ -1119,6 +1161,117 @@ def fix_types(d, rows=None, types=None):
     return "v2 fixes: %s lines (%s m); default %.1f -> %.1f km" % (
         dict(sorted(counts.items())), ", ".join("%s %d" % (r, m) for r, m in sorted(metres.items())) or "none",
         before_default / 1000, after_default / 1000)
+
+
+# --- v7: the low hard lines break (F, 2026-12-03: "thin low hard things stop trapping players";
+# docs/changes/2026-12-03-low-walls-soft.md). Before it 927 lines (27.5 km) stood hard at 1.2 m or
+# lower by their setting height `hs`: the tram beds' railings (11.1 km), the housing yards' 1.2 m
+# plastered walls (7.1 km: the build plan's item 8 put 1.2 m on the hard side), the stairs'
+# balustrades (3.8 km) and the hazard lines (5.7 km). A line of class H whose `hs` is SOFT_LOW_H m
+# or lower becomes S (it breaks: city_barriers.gd `_is_soft`, soft_things.gd), unless
+#   - its hazard `hz` is in SOFT_LOW_KEEP_HZ: it guards a fall, the water, a deck's edge or the tracks
+#     (railway: none of the 927 today; kept hard as build plan item 3 has it);
+#   - its type is in SOFT_LOW_KEEP_TYPES: a guard rail, a parapet, a deck's or the waterfront's railing
+#     stands only where something is behind it, so one with no hazard measured is a hazard the 10 m
+#     grid missed (none today: every such line of the 927 has its hz; the list keeps a later bake safe);
+#   - it is a landmark site's own placed look (SITE_WALLS with a style: Plac Zamkowy's balustrades and
+#     tram railings, which the site's model owns);
+#   - it lies in SOFT_LOW_SKIP_BOX or is one of SOFT_LOW_SKIP_IDS (another thread owns them);
+#   - it is one of SOFT_LOW_TRAPS: the --wander survey found that breaking it traps the car.
+# OpenStreetMap's own height `h` is not read: a line OSM maps at 1.2 m or lower keeps its class (42 H
+# lines today, QUESTIONS 2026-12-03). The line keeps its type, height and look; only `sc` changes.
+SOFT_LOW_H = 1.2
+SOFT_LOW_KEEP_HZ = ("drop", "water", "deck", "railway")
+SOFT_LOW_KEEP_TYPES = ("guard_rail", "parapet_concrete", "deck_railing", "rail_waterfront")
+# x0, z0, x1, z1: Plac Defilad's south-west corner by Emilii Plater and Jerozolimskie (the rotunda's
+# and the station's ramps and walls), another thread's (2026-12-03): no line touching it changes.
+SOFT_LOW_SKIP_BOX = (-1570.0, 455.0, -1250.0, 700.0)
+# The same thread's lines by stable id (centrum.json `lines` 406-408, 417-420, 516, 6741, 6742, 6920,
+# the walls 329 and 330, the balustrades 434 and 499 on 2026-12-03; all inside the box today: kept by
+# id too, so a later bake that moves a point out of the box leaves them as they are).
+SOFT_LOW_SKIP_IDS = {
+    "barrier:wall:-1536:516", "barrier:fence:-1408:474", "barrier:wall:-1382:488",      # 406, 407, 408
+    "barrier:fence:-1458:534", "barrier:fence:-1400:514", "barrier:fence:-1398:522",    # 417, 418, 419
+    "barrier:fence:-1456:542", "barrier:fence:-1394:502",                               # 420, 516
+    "barrier:wall:-1404:492", "barrier:fence:-1396:490", "barrier:wall:-1514:556",      # 6741, 6742, 6920
+    "barrier:wall:-1410:628", "barrier:wall:-1492:602",                                 # walls 329, 330
+    "barrier:wall:-1428:640", "barrier:wall:-1370:620",                                 # balustrades 434, 499
+}
+# The `--wander` survey's traps among the lines v7 breaks (check_lane_drive.gd --wander --soft
+# --prebuilt, the whole map, 2026-12-03: 228 of the newly soft lines near a lane tested, 227 ok or
+# missed, this one a trap), kept hard by id with the reason, as road_objects.json `hard_lines` keeps
+# step 7's: through it the car lands where it cannot drive out.
+SOFT_LOW_TRAPS = {
+    "barrier:fence:-2438:-1546": "a tram stop's railing (rail_tram, 30 m, at -2436, -1542): through it the car "
+                                 "is still 12 m from its lane after reversing 8 s and driving 12 s",
+}
+
+
+def in_box(flat, box):
+    """Whether a line (flat x, z) has a point inside `box` (x0, z0, x1, z1) or a segment through it."""
+    x0, z0, x1, z1 = box
+    for q in densify(pairs(flat), 1.0):
+        if x0 <= q[0] <= x1 and z0 <= q[1] <= z1:
+            return True
+    return False
+
+
+def soft_low_keep(l):
+    """Why low hard line `l` stays hard under v7 (a short reason), or None when it breaks."""
+    if l.get("hz") in SOFT_LOW_KEEP_HZ:
+        return "hz_" + l["hz"]
+    if l.get("ty") in SOFT_LOW_KEEP_TYPES:
+        return "type_" + l["ty"]
+    first = (l["p"][0], l["p"][1])
+    if any(style and math.dist(pt, first) < 0.05 for pt, style in SITE_WALLS):
+        return "site_look"
+    sid = stable_id(l["k"], l["p"])
+    if sid in SOFT_LOW_SKIP_IDS or in_box(l["p"], SOFT_LOW_SKIP_BOX):
+        return "other_thread"
+    if sid in SOFT_LOW_TRAPS:
+        return "wander_trap"
+    return None
+
+
+def low_hard(d):
+    """[(index, keep reason or None)] of every barrier line of class H with `hs` SOFT_LOW_H m or lower
+    (the defect class v7 fixes: a None reason is a line that still traps a player)."""
+    out = []
+    for i, l in enumerate(d.get("lines", [])):
+        if l.get("k") in KINDS and l.get("sc") == "H" and l.get("hs") is not None and float(l["hs"]) <= SOFT_LOW_H + 1e-6:
+            out.append((i, soft_low_keep(l)))
+    return out
+
+
+def soft_low(d, rows=None):
+    """v7: every low hard line with no reason to stay hard becomes S, in place. Returns their indices.
+    Idempotent: an S line is not looked at again."""
+    changed = []
+    for i, why in low_hard(d):
+        if why is not None:
+            continue
+        l = d["lines"][i]
+        l["sc"] = "S"
+        changed.append(i)
+        if rows is not None:
+            p = pairs(l["p"])
+            mid = p[len(p) // 2] if len(p) > 2 else ((p[0][0] + p[-1][0]) / 2, (p[0][1] + p[-1][1]) / 2)
+            rows.append({"i": i, "k": l["k"], "rule": "soft_low", "ty": l["ty"], "tc": l["tc"], "sc": "S", "hz": l.get("hz", ""),
+                         "h": l.get("hs"), "L": round(length(p), 1), "x": round(mid[0], 1), "z": round(mid[1], 1),
+                         "osm": False, "was": "%s/%s/H/%s" % (l["ty"], l["tc"], l.get("hs"))})
+    return changed
+
+
+def low_hard_report(d):
+    """The v7 census: lines and km of the low hard lines by what keeps them hard (None: still
+    trapping) and by kind and type."""
+    by = collections.defaultdict(lambda: [0, 0.0])
+    for i, why in low_hard(d):
+        l = d["lines"][i]
+        row = by[(why or "TRAPS", l["k"], l.get("ty", ""))]
+        row[0] += 1
+        row[1] += length(pairs(l["p"]))
+    return by
 
 
 def load_types():
@@ -1328,6 +1481,8 @@ def selftest():
             ("tag_map", "chain_link", "S", ""), ("railway", "wall_precast", "H", "")]
     for g, w in zip(got, want):
         check("rule %s" % w[0], g, w)
+    # v7: the tram bed's railing (1.15 m by its type, no hazard) breaks after v1 classed it H
+    check("v7 tram railing", (d["lines"][0]["sc"], d["lines"][0].get("hs"), [r["rule"] for r in rows[len(want):] if r.get("i") == 0][-1]), ("S", 1.15, "soft_low"))
     check("every line typed", all("ty" in l and "tc" in l and "sc" in l for l in d["lines"]), True)
     check("park wall height", d["lines"][5].get("hs"), 0.5)
     check("stamp", d[KEY]["v"], VERSION)
@@ -1335,7 +1490,8 @@ def selftest():
     # v2: the fixes on lines v1 typed (W3)
     def typed(k, p, ty, tc, sc, **kw):
         return dict({"k": k, "p": p, "ty": ty, "tc": tc, "sc": sc}, **kw)
-    d2 = {"ped_zones": [{"z": "x", "p": [0, 0, 100, 0, 100, 100, 0, 100]}], "areas": [], "surfaces": [],
+    d2 = {"ped_zones": [{"z": "x", "p": [0, 0, 100, 0, 100, 100, 0, 100]}], "surfaces": [],
+          "areas": [{"k": "pitch", "p": [900, 0, 960, 0, 960, 40, 900, 40]}],
           "buildings": [{"p": [40, 50, 60, 50, 60, 60, 40, 60]}],
           "paths": [{"k": "foot", "p": [300, 0, 300, 100]}, {"k": "foot", "p": [304, 0, 304, 100]}],
           "roads": [{"k": "residential", "w": 10.0, "p": [0, 500, 200, 500]}], KEY: {"v": 1},
@@ -1349,7 +1505,11 @@ def selftest():
                     typed("fence", [500, 20, 560, 20], "bars_black", "tag", "S", h=6.4),            # tall, OSM's type: left
                     typed("fence", [500, 40, 560, 40], "parapet_concrete", "context", "H", h=6.2, hz="drop"),  # heavy: left
                     typed("hedge", [500, 60, 560, 60], "hedge_low", "context", "S", h=3.0),         # a tall hedge
-                    typed("fence", [700, 0, 760, 0], "mesh_panel", "context", "S", hs=1.6)]}        # by id
+                    typed("fence", [700, 0, 760, 0], "mesh_panel", "context", "S", hs=1.6),         # by id
+                    typed("fence", [800, 0, 860, 0], "mesh_panel", "context", "S", hs=1.6),         # v6: no pitch, bars
+                    typed("fence", [900, 43, 960, 43], "mesh_panel", "context", "S", hs=1.6),       # v6: 3 m off a pitch: left
+                    typed("fence", [800, 20, 860, 20], "mesh_panel", "tag", "S"),                   # v6: OSM's own type: left
+                    typed("fence", [800, 40, 860, 40], "mesh_panel", "context", "H", hz="drop")]}   # v6: hard by a hazard: left
     sid = stable_id("fence", [700, 0, 760, 0])
     rows2 = []
     fix_types(d2, rows2, types={sid: "stadium_fence"})
@@ -1360,12 +1520,14 @@ def selftest():
              ("post_row", "context", "S", 0.9) if kerb else ("fence_plain", "default", "S", 1.4),
              ("fence_plain", "default", "S", 1.4),
              ("ball_net", "tag", "S", None), ("bars_black", "tag", "S", None), ("parapet_concrete", "context", "H", None),
-             ("hedge_tall", "tag", "S", None), ("stadium_fence", "tag", "S", 2.3)]
+             ("hedge_tall", "tag", "S", None), ("stadium_fence", "tag", "S", 2.3),
+             ("bars_black", "context", "S", 1.8), ("mesh_panel", "context", "S", 1.6), ("mesh_panel", "tag", "S", None),
+             ("mesh_panel", "context", "H", None)]
     for n, (g, w) in enumerate(zip(got2, want2)):
         check("v2 line %d" % n, g, w)
     fx = FixEvidence(d2)
     check("kerb measure", (fix_measure(d2["lines"][4], fx)["kerb"] >= KERB_SHARE, fix_measure(d2["lines"][5], fx)["kerb"]), (True, 0.0))
-    fixes = {"ctx_square": 2, "id_type": 1, "tall_fence": 1, "tall_hedge": 1}
+    fixes = {"ctx_bars": 1, "ctx_square": 2, "id_type": 1, "tall_fence": 1, "tall_hedge": 1}
     if kerb:
         fixes["kerb_posts"] = 1
     check("v2 rules", sorted(r["rule"] for r in rows2), sorted(r for r, n in fixes.items() for _ in range(n)))
@@ -1389,6 +1551,34 @@ def selftest():
           ("wall_stone", "tag", "H", 2.0))
     check("sweep stamp", d2[KEY], {"v": VERSION, "fixes": {"id_type": 2}})
     check("sweep second run", fix_types(d2, None, types=want_types).startswith("v2 fixes: already applied"), True)
+    # v7 (2026-12-03): the low hard lines break, unless a hazard, a hazard's type, a site's look or
+    # another thread's box or id keeps them; OSM's own `h` is not read; a second run changes nothing
+    zx, zz = SITE_WALLS[3][0]   # a styled site wall (Plac Zamkowy's balustrade_white)
+    d5 = {KEY: {"v": VERSION - 1}, "lines": [
+        typed("wall", [0, 0, 20, 0], "wall_plaster", "context", "H", hs=1.2),           # a yard wall at 1.2 m: S
+        typed("fence", [0, 10, 20, 10], "rail_tram", "tag", "H", hs=1.15),             # a tram bed's railing: S
+        typed("wall", [0, 20, 8, 20], "balustrade", "structure", "H", hs=1.0),          # a stair's balustrade: S
+        typed("wall", [0, 30, 20, 30], "wall_plaster", "context", "H", hs=1.6),         # taller: H
+        typed("fence", [0, 40, 20, 40], "guard_rail", "tag", "H", hs=0.75, hz="drop"),  # a drop behind: H
+        typed("fence", [0, 50, 20, 50], "rail_tram", "tag", "H", hs=1.15, hz="deck"),   # on a deck: H
+        typed("fence", [0, 60, 20, 60], "rail_waterfront", "tag", "H", hs=1.1),         # its type: H
+        typed("wall", [zx, zz, zx + 5, zz], "balustrade_white", "tag", "H", hs=1.05),   # the site's look: H
+        typed("wall", [-1500, 600, -1480, 600], "wall_plaster", "context", "H", hs=1.2),  # the other thread's box: H
+        typed("fence", [0, 70, 20, 70], "rail_tram", "tag", "H", h=1.0),                # OSM's own height: H
+        typed("fence", [0, 80, 20, 80], "fence_plain", "context", "S", hs=1.4)]}        # already S
+    rows5 = []
+    fix_types(d5, rows5, types={})
+    check("v7 classes", [l["sc"] for l in d5["lines"]], ["S", "S", "S", "H", "H", "H", "H", "H", "H", "H", "S"])
+    check("v7 rows", [(r["i"], r["rule"]) for r in rows5], [(0, "soft_low"), (1, "soft_low"), (2, "soft_low")])
+    check("v7 reasons", [why for _i, why in low_hard(d5)], ["hz_drop", "hz_deck", "type_rail_waterfront", "site_look", "other_thread"])
+    check("v7 stamp", d5[KEY], {"v": VERSION, "fixes": {"soft_low": 3}})
+    before = json.dumps(d5["lines"], sort_keys=True)
+    d5[KEY] = {"v": VERSION - 1}
+    fix_types(d5, None, types={})
+    check("v7 idempotent", json.dumps(d5["lines"], sort_keys=True) == before and d5[KEY]["fixes"] == {}, True)
+    check("v7 skip ids", len(SOFT_LOW_SKIP_IDS), 15)
+    check("v7 wander trap", soft_low_keep(typed("fence", [-2440, -1546, -2436, -1546], "rail_tram", "tag", "H", hs=1.15)),
+          "wander_trap")
     # the hand lists against the wall builder's
     src = open(os.path.join(ROOT, "game", "scripts", "city_barriers.gd"), encoding="utf-8").read()
     gd_site = re.findall(r'\[Vector2\(([-\d.]+), ([-\d.]+)\), "([a-z_]*)"\]', src.split("const SITE_WALLS")[1].split("\n]")[0])
@@ -1427,6 +1617,18 @@ def main(argv):
         if typed:
             print(summary(d))
         return 0 if ok else 1
+    if "--low-hard" in opt:
+        map_dir = args[0] if args else MAP_DIR
+        d = json.load(open(os.path.join(map_dir, "centrum.json"), encoding="utf-8"))
+        by = low_hard_report(d)
+        for (why, k, ty), (n, m) in sorted(by.items(), key=lambda kv: (kv[0][0] != "TRAPS", kv[0][0], -kv[1][1])):
+            print("  %-13s %-6s %-17s %4d lines %6.2f km" % (why, k, ty, n, m / 1000))
+        traps = [v for (why, _k, _t), v in by.items() if why == "TRAPS"]
+        n, m = sum(v[0] for v in traps), sum(v[1] for v in traps)
+        kept = sum(v[0] for (why, _k, _t), v in by.items() if why != "TRAPS")
+        print("low hard: %s (%d lines, %.2f km still hard at %.1f m or lower with no reason; %d kept hard on purpose)"
+              % ("OK" if n == 0 else "FAIL", n, m / 1000, SOFT_LOW_H, kept))
+        return 0 if n == 0 else 1
     if not args:
         print(__doc__)
         return 2

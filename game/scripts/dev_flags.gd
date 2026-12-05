@@ -115,6 +115,9 @@ var heli_stick := Vector2.ZERO
 ## promo shot, starting ALT m over (X, Z) and flying itself towards (TX, TZ) at SHARE of top speed
 ## (0.6), drawn SCALE times its size (1), its beacon, strobe and searchlight on at night. Empty: none.
 var promo_heli := PackedFloat32Array()
+## The Pałac Saski reel (F 2026-12-03, docs/saski-reel/README.md), --reel=saski[,START]: the keyed
+## car and camera of promo_reel.gd, START s (6) after the city is up. Empty: none.
+var reel := PackedStringArray()
 var out_dir := "user://"
 ## --spots: [name, Vector2 x/z, heading or INF] per camera; one run shoots them all, the city
 ## built once (a street pass needs 6-10 cameras; a launch per camera cost ~70 s each).
@@ -148,6 +151,9 @@ var _flag_left_handed := false
 ## --color-safe: colour-safe markers for this run (Settings → DOSTĘP keeps it otherwise): the HUD's
 ## tint and the race and rescue rings' shapes (beacon.gd), for shots.
 var _flag_color_safe := false
+## --pin=X,Z: a picked place there as the active target (main.gd `quest_pin`) from the first frames,
+## for shots and runs of the road arrow (target_route.gd, 2026-12-03); dev_harness.gd puts it.
+var pin_flag := Vector2.INF
 ## --lang=pl|en: the language for this run (not saved), over the saved choice and the phone's.
 var _flag_lang := ""
 ## --lift=M: aim the camera M metres above the vehicle (close-ups of tall landmarks).
@@ -245,6 +251,11 @@ var crawl_group := ""
 var crawl_log := false
 ## THE TAPCZAN (tapczan.gd): --tapczan=0|in|taps|pong|drunk, --tapczan-log.
 var tapczan_flag := ""
+## Vipkac's questlines (vipkac_shop.gd, vipkac_drop.gd): --vipkac=shop|drop (met a second in),
+## --vipkac=call (Klaudia rings at once), --vipkac=client (picked up, Pani Bożena rings at once), --vipkac=0
+## (neither); --vipkac-log (the `vipkac_shop:` and `vipkac_drop:` lines).
+var vipkac_flag := ""
+var vipkac_log := false
 ## Bokiem na Narodowym, the grey box (drift_stadium.gd): --drift=osemka (straight in),
 ## --drift=osemka:bot (the decent bot drives), --drift=osemka:pose:H:B (posed for the wedge's shots),
 ## a last `:top` (WIDOK Z GÓRY) or `:wide` (the whole stadium, PR 2), --drift=0 (none). Any of them logs the run ("drift: ...").
@@ -256,7 +267,10 @@ var drift_flag := ""
 var tapczan_log := false
 ## Open Space Grand Prix, the grey box (chair_race.gd reads it): --chairs=0 (none), --chairs=gp (straight
 ## to the grid) with `:bot`, `:seed:N`, `:feel:kick|roll`, `:steer:slide|point`, `:track:tour|oval`,
-## `:zoom:N`, `:league:gentle|staz|etat|zarzad`; --chairs-log (the `chairs:` lines).
+## `:zoom:N`, `:league:gentle|staz|etat|zarzad`; --chairs-log (the `chairs:` lines). PR 3a: --chairs=door
+## (the car on the staff door's ring, the probe line; `:bot` presses the pill and plays the visit),
+## --chairs=lobby (straight into the lobby; `:bot` plays the visit). PR 3b: --chairs=invite (the crew met, the COTAM
+## invite 2 s after the join), `:night` (the hour 22: AFTER HOURS), `:skins` (the lobby's chair picker), `invite:book` (QUESTS after the note).
 var chairs_flag := ""
 var chairs_log := false
 var _crawl_auto := false
@@ -344,6 +358,9 @@ var trend_job_flag := 0
 ## --dzemini: Kebabulo's MLASK already on DŻEMINI KEBAB (the queue for good, the sticker), the car by
 ## the shop (trend_job.gd "Dżemini"; shots without driving the job).
 var dzemini_flag := false
+## --mlask-kebab: every Kebabulo MLASK request is the kebab one at KEBAB U KEMALA's 2D stand
+## (trend_job.gd `_kebab_turn`), with or without Tajny klient done; with --trend-job=6 for test runs.
+var mlask_kebab := false
 ## --tajny[=palm|race|0]: the Tajny klient opening (tajny_klient.gd) on, whatever the DEV setting:
 ## Kebabulo's call 2 s in; =palm: the order made, the car at the Palm's kerb; =race: the tasting done,
 ## the race back to Kemal's on; =0: off, even with the setting on.
@@ -408,6 +425,14 @@ var _flag_style := -1
 ## --tap=X,Y: tap that screen pixel at frame 60, as if a finger did (landmark cards).
 var tap_at := Vector2.INF
 var start_weather := 0
+## --weather= was given (or a tour's dry): that weather for the whole run, no random showers.
+var weather_forced := false
+## Random showers (weather.gd): --showers=now (the first one starts at once), on, off, fast:N (time
+## xN, checks); --showers-log prints the `showers:` lines. A normal launch schedules them, a test run
+## does not unless the flag says so.
+var showers_flag := ""
+var showers_log := false
+var showers_auto := false
 var live_clock := ""
 var live_date := 0
 ## F 2026-11-19: the game clock (time_of_day.gd `start_clock`, 30x, the sun by the date): on in a
@@ -451,8 +476,8 @@ var _no_soft := false
 ## 7 pass it). --no-soft wins over it and over the setting for the whole run (its sectors are built
 ## with no soft list, so nothing could turn them breakable).
 var _flag_soft := false
-## W2 of the walls look: --barriers=classic|typed (&"" when not given), set into solidity.gd before
-## the city is built.
+## W2 of the walls look: --barriers=classic|typed|panels (&"" when not given: the palette's, panels
+## since 2026-12-05), set into solidity.gd before the city is built.
 var _flag_barriers := &""
 ## --push-parked=X,Z (step 8a, for shots; needs --soft): the parked car nearest X,Z slides off its bay
 ## sideways as a push would send it, once its sector is in (main.gd, `soft_things.gd` `push_near`).
@@ -557,7 +582,8 @@ func wants_harness() -> bool:
 			or contacts_to != "" or tram_watch >= 0 or _water_test_at != Vector2.INF \
 			or not clicks.is_empty() or not drags.is_empty() or not stops.is_empty() or not _spots.is_empty() \
 			or _pass_kind != "" or m._soak_minutes > 0.0 or not m.shots.is_empty() or m.cam_test != "" \
-			or m.ram_test != 0 or not m._egg.is_empty() or _flag_push_parked != Vector2.INF or _flag_smash_fence.size() > 0
+			or m.ram_test != 0 or not m._egg.is_empty() or _flag_push_parked != Vector2.INF or _flag_smash_fence.size() > 0 \
+			or pin_flag != Vector2.INF
 
 
 ## The flags of `args`, in their order.
@@ -572,6 +598,9 @@ func parse_with(args: PackedStringArray) -> void:
 			_flag_left_handed = true  # accessibility (2026-11-01): the mirrored controls, for shots
 		elif arg == "--color-safe":
 			_flag_color_safe = true  # accessibility (2026-11-03): colour-safe rings and tint, for shots
+		elif arg.begins_with("--pin="):
+			var pv := arg.trim_prefix("--pin=").split(",")
+			pin_flag = Vector2(float(pv[0]), float(pv[1])) if pv.size() >= 2 else Vector2.INF
 		elif arg.begins_with("--shots="):
 			for s in arg.trim_prefix("--shots=").split(","):
 				m.shots.append(int(s))
@@ -618,6 +647,10 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg.begins_with("--palace="):
 			# The Blender trial (2026-11-13): code, blender (LOD 0) or blender1 (LOD 1).
 			preload("res://scripts/landmarks.gd").palace_flag = arg.trim_prefix("--palace=")
+		elif arg.begins_with("--era="):
+			var year := arg.trim_prefix("--era=")
+			if OS.has_feature("editor") and not args.has("--prebuilt") and year in ["1930", "2026", "2030"]:
+				preload("res://scripts/landmarks.gd").era = int(year)
 		elif arg.begins_with("--solo="):
 			solo_site = arg.trim_prefix("--solo=")
 			MapBuilder.solo_site = solo_site
@@ -699,6 +732,8 @@ func parse_with(args: PackedStringArray) -> void:
 			stats_flag = arg.trim_prefix("--stats=")
 		elif arg == "--heli":
 			start_flying = true
+		elif arg.begins_with("--reel="):
+			reel = arg.trim_prefix("--reel=").split(",")
 		elif arg.begins_with("--promo-heli="):
 			for v in arg.trim_prefix("--promo-heli=").split(","):
 				promo_heli.append(float(v))
@@ -891,6 +926,11 @@ func parse_with(args: PackedStringArray) -> void:
 			tap_at = Vector2(float(xy[0]), float(xy[1]))
 		elif arg.begins_with("--weather="):
 			start_weather = Weather.parse(arg.trim_prefix("--weather="))
+			weather_forced = true
+		elif arg.begins_with("--showers="):
+			showers_flag = arg.trim_prefix("--showers=")
+		elif arg == "--showers-log":
+			showers_log = true
 		elif arg.begins_with("--clock="):
 			live_clock = arg.trim_prefix("--clock=")
 		elif arg.begins_with("--night-share="):
@@ -1005,12 +1045,23 @@ func parse_with(args: PackedStringArray) -> void:
 			crawl_log = true
 		elif arg.begins_with("--tapczan="):
 			tapczan_flag = arg.trim_prefix("--tapczan=")
+		elif arg.begins_with("--vipkac="):
+			vipkac_flag = arg.trim_prefix("--vipkac=")
+		elif arg == "--vipkac-log":
+			vipkac_log = true
 		elif arg.begins_with("--drift="):
 			drift_flag = arg.trim_prefix("--drift=")
 		elif arg == "--tapczan-log":
 			tapczan_log = true
 		elif arg.begins_with("--chairs="):
 			chairs_flag = arg.trim_prefix("--chairs=")
+			# PR 3a: --chairs=door puts the car on the Spire's staff-door ring (chair_race.gd RING), facing
+			# east along the service drive, unless --at= says otherwise.
+			if chairs_flag.get_slice(":", 0) == "door" and not _has_arg("--at="):
+				var ring: Vector2 = preload("res://scripts/chair_race.gd").RING
+				m.start_at = Vector3(ring.x, 0.0, ring.y)
+				if not _has_arg("--heading="):
+					m.start_heading = 76.0
 		elif arg == "--chairs-log":
 			chairs_log = true
 		elif arg == "--rave-log":
@@ -1179,6 +1230,9 @@ func parse_with(args: PackedStringArray) -> void:
 			life_log = true
 		elif arg == "--dzemini":
 			dzemini_flag = true
+			trend_log = true
+		elif arg == "--mlask-kebab":
+			mlask_kebab = true
 			trend_log = true
 		elif arg == "--tajny" or arg.begins_with("--tajny="):
 			tajny_flag = arg.trim_prefix("--tajny=") if arg.contains("=") else "on"
@@ -1362,6 +1416,7 @@ func parse_with(args: PackedStringArray) -> void:
 	_meet_auto = not test_run
 	_ev_auto = not test_run
 	_crawl_auto = not test_run
+	showers_auto = not test_run
 	# Loop G1b: test runs (and --last-session=) never write Auto's image state, even with the
 	# governor on and without --nosave.
 	_image_write = not test_run and _flag_last_session == ""
@@ -1525,6 +1580,7 @@ func _egg_moment() -> void:
 				live_date = EggBook.fat_thursday(2027)
 		if bool(t.get("dry", false)):
 			start_weather = 0
+			weather_forced = true
 		if t.has("station"):
 			station_flag = str(t["station"])
 			radio_picked = true

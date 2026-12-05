@@ -57,7 +57,6 @@ eon41.md
 europejski.md
 faustyna_klasztor.md
 filharmonia.md
-filtry.md
 flisac.md
 florian.md
 foksal.md
@@ -195,7 +194,6 @@ sobieski.md
 solec_dom.md
 spektrum.md
 spire.md
-srodmiescie.md
 stacja_muzeum.md
 stadion_pkp.md
 staszic.md
@@ -238,7 +236,6 @@ wszystkich.md
 wtt.md
 zacheta.md
 zachodni_brzezek.md
-zamek.md
 zbawiciela.md
 zelazna.md
 zielonoswiatkowy.md

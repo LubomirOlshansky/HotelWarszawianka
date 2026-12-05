@@ -14,10 +14,11 @@ const DIR := "res://art/portraits/"
 const ALIAS := {"kuba": "kuba_padel", "bogdan": "bogdan_tenis", "sierzant": "sierzant_bogdan", "straznik": "henio",
 		"mistrz": "pan_dymek", "taksiarz": "taksiarz_zbyszek", "sloik": "sloik", "mordor": "mordor_mike", "trener": "trener_dominik", "dj": "club_dj",
 		"bartek": "bartek_padel", "posterunkowy": "kacper", "zbyszek": "pan_zbyszek",
-		"kebabulo": "mrozulo"}  # F 2026-11-26: Kebabulo everywhere on screen; his art file keeps the old id
+		"kebabulo": "mrozulo", "barman": "barman_kuba"}  # F 2026-11-26: Kebabulo everywhere on screen; his art file keeps the old id
 ## First words that are not a name on their own: the file key is this word and the next ("Pani Halina" ->
-## pani_halina, "Pan Kołek" -> pan_kolek, "Bulwar Bartek" -> bulwar_bartek).
-const TITLES := ["pan", "pani", "bulwar"]
+## pani_halina, "Pan Kołek" -> pan_kolek, "Bulwar Bartek" -> bulwar_bartek, "Dr Bernard" -> dr_bernard,
+## "Lord Hector" -> lord_hector; the Łuber passengers' faces, 2026-11-27).
+const TITLES := ["pan", "pani", "bulwar", "dr", "lord"]
 
 ## Speakers that are not a person (the sat-nav, a lift, the player, a crowd): their lines keep the
 ## name only, no face. Compared on `key` (first word, plain, lower case).
@@ -27,7 +28,8 @@ const NO_FACE := ["ty", "you", "nawigacja", "start", "kebab", "podwozka", "winda
 		"palma", "golab", "barierka", "patelnia", "syrenka", "pan_paw"]
 
 ## Whole names whose first word alone would give another face ("DJ na patio" stays the club's DJ).
-const FULL := {"dj espresso": "dj_espresso"}
+## The Tapczan's barman is "Kuba the barman" in English, and a bare "Kuba" is the padel coach.
+const FULL := {"dj espresso": "dj_espresso", "kuba the barman": "barman_kuba"}
 
 static var _cache := {}
 

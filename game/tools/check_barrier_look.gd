@@ -2,8 +2,10 @@ extends SceneTree
 ## W2 of the walls look (docs/design/walls-true-to-life.md 6.1-6.3; city-objects-plan.md 5.2, step
 ## 9a): the palette's `looks` rows and the typed drawing (city_barriers.gd `_typed`,
 ## `rail_lite_along`), behind the key `barrier_look`.
-##   1 the palette's `barrier_look` is classic: testers' builds stay as main draws them (the pull
-##     request that changes the default changes this line too);
+##   1 the palette's `barrier_look` is DEFAULT_LOOK, panels since F's switch-on (2026-12-05; it was
+##     classic from W2 to W10a): what players get is the look this check and the recorded numbers
+##     (check_solids TOTAL_TYPED, tools/sector_weight.json) were measured in, and the pull request
+##     that changes the default changes this constant too;
 ##   2 every `ty` on a fence, wall or hedge line of map/centrum.json has a `looks` row; every row
 ##     has the keys its `draw` needs (rail: h, colour, post {every, w}, rails; slab: h, thick,
 ##     colour; every drawn row a family); every `post.every` is 2 or 4 (a multiple of the 2 m
@@ -13,7 +15,8 @@ extends SceneTree
 ##     makes 4 x posts + 2 x rails x segments triangles (its foot, where the row has one, wall_along's
 ##     10 a segment) and the same collider faces as railing_along at that height; `slab` makes what
 ##     wall_along makes at the row's thickness and the line's height; `none` makes nothing; `keep`,
-##     an unknown type and a line a rule gave its look (`st`) make what classic makes;
+##     an unknown type and a line a rule gave its look (`st`) make what classic makes; a `removed`
+##     line (class G) makes nothing under classic and panels too (fence check, 2026-12-03);
 ##     W7 (walls doc 6.5): every heavy or low `slab` row with a foot, cap, bays or piers is drawn by the
 ##     heavy kit (city_barriers.gd wall_kit), the same under typed and panels: more triangles than
 ##     wall_along's slab, nothing under its sink, over its top but its piers, posts and rails, or
@@ -72,11 +75,16 @@ const WallMarks := preload("res://scripts/wall_marks.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const PANEL_RHYTHMS := [2.0, 4.0]
+## 1: the palette's `barrier_look` (walls doc 10: switched on 2026-12-05, F). Classic stays a working
+## look (`--barriers=classic`) until the new one has shipped in two builds.
+const DEFAULT_LOOK := "panels"
 ## 9 (W8): how far a piece's own end shape (rail_lite's last post, a wall's end) may reach into a gap.
 const END_IN := 0.1
 ## 7 (W5): the light types whose lines may still be drawn in the city mesh under panels: the tram's
-## railing (`draw: keep`: the placed tram_railing, a hard rail by the tracks). Every other light line
-## is panels (bars_pier's posts stand in the mesh as part of its panel line, W7's piers).
+## railing (until 2026-12-03 `draw: keep`: the placed tram_railing, a hard rail by the tracks; since
+## object_types v7 its row is a panel row and only the lines a street pass or a site placed keep the
+## mesh look). Every other light line is panels (bars_pier's posts stand in the mesh as part of its
+## panel line, W7's piers).
 const MESH_LIGHT := ["rail_tram"]
 ## 8: check_colliders.gd's ten sectors (the stadium's grounds, Marszałkowska and the spawn,
 ## Poniatowski's viaduct and the river, the Old Town, Powiśle, Centralna's cutting, Praga).
@@ -99,8 +107,8 @@ func _initialize() -> void:
 		return
 	var palette: Variant = JSON.parse_string(FileAccess.get_file_as_string(Solidity.PALETTE))
 	# 1: the key.
-	if not palette is Dictionary or str((palette as Dictionary).get("barrier_look", "")) != "classic":
-		problems.append("1 the palette's barrier_look is %s, not classic" % (palette as Dictionary).get("barrier_look", "missing") if palette is Dictionary else "1 no palette")
+	if not palette is Dictionary or str((palette as Dictionary).get("barrier_look", "")) != DEFAULT_LOOK:
+		problems.append("1 the palette's barrier_look is %s, not %s" % [(palette as Dictionary).get("barrier_look", "missing"), DEFAULT_LOOK] if palette is Dictionary else "1 no palette")
 	# 2: the rows.
 	_rows()
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
@@ -256,8 +264,14 @@ func _kinds(map: Node3D) -> void:
 	got = _build(map, [_line("fence", p, {"ty": "removed"})], &"typed")
 	if int(got[0]) != 0 or not (got[1] as Dictionary).is_empty():
 		problems.append("3 none: %d triangles, faces %s" % [got[0], got[2]])
+	# Fence check (2026-12-03): a `removed` line (class G) stands nowhere in every look, classic (what
+	# testers get) and panels too; it used to be drawn and collide under classic.
+	for look: StringName in [&"classic", &"panels"]:
+		got = _build(map, [_line("fence", p, {"ty": "removed", "sc": "G"})], look)
+		if int(got[0]) != 0 or not (got[1] as Dictionary).is_empty():
+			problems.append("3 removed under %s: %d triangles, faces %s" % [look, got[0], got[2]])
 	# keep, an unknown type and a placed `st`: what classic makes.
-	for extra: Dictionary in [{"ty": "rail_tram"}, {"ty": "no_such_type"}, {"ty": "fence_plain", "st": "tram_railing"}]:
+	for extra: Dictionary in [{"ty": "balustrade_rail"}, {"ty": "no_such_type"}, {"ty": "fence_plain", "st": "tram_railing"}]:
 		var typed := _build(map, [_line("fence", p, extra)], &"typed")
 		var classic := _build(map, [_line("fence", p, extra)], &"classic")
 		if typed[0] != classic[0] or typed[1] != classic[1]:

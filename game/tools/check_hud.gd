@@ -124,6 +124,59 @@ func _check_quiet_driving() -> void:
 	b.queue_free()
 
 
+## 2026-12-03 (lost-work sweep): 34 portraits made on 2026-11-27 waited a week outside the game, and
+## every Łuber passenger, side-job customer and Tapczan regular showed only an initial. Each of these
+## named people must reach a portrait file: a new passenger without art, or a key change that loses
+## one (the title words Dr and Lord, the barman), fails here.
+func _check_people_have_faces() -> void:
+	var names: Array = []
+	var taxi: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/taxi_stories.json"))
+	for s: Dictionary in (taxi as Dictionary)["stories"]:
+		names.append(String(s.get("name", "")))
+	names.append_array((load("res://scripts/jobs.gd") as GDScript).get_script_constant_map()["CUSTOMERS"])
+	names.append_array(["Pan Hubert, sommelier piwny", "Pani Gienia, „pierwszy raz”", "Barman Kuba"])
+	for who: String in names:
+		if Portraits.face(who) == null:
+			problems.append("faces: '%s' has no portrait (key %s)" % [who, Portraits.key(who)])
+	var barman := Portraits.face("Kuba the barman")
+	if barman == null or not barman.resource_path.ends_with("barman_kuba.png"):
+		problems.append("faces: 'Kuba the barman' must show the barman, not the padel coach")
+	if Portraits.face("Dr Bernard") == null or Portraits.face("Lord Hector") == null:
+		problems.append("faces: the title words Dr and Lord must take the next word")
+
+
+## Astra critique #20 (2026-12-04; GDD §7 "✕ asks once"): one tap on the status line's ✕ dropped the
+## run at once. Now the first tap only arms it (and says so); the second within ABORT_CONFIRM_S
+## drops; an armed ✕ left alone, or a status line that closed, goes back to plain.
+func _check_abort_asks_once() -> void:
+	var hud: CanvasLayer = Hud.new()
+	root.add_child(hud)
+	var drops: Array[int] = [0]
+	hud.abort_pressed.connect(func() -> void: drops[0] += 1)
+	var chip := hud._status.find_child("abort", true, false) as Button
+	if chip == null:
+		problems.append("#20: the status line has no ✕ named abort")
+	else:
+		chip.pressed.emit()
+		if drops[0] != 0:
+			problems.append("#20: one tap on the status ✕ dropped the run")
+		if not hud.abort_armed() or hud._toast.text == "":
+			problems.append("#20: the first tap on the ✕ did not arm it and say so (armed %s, toast '%s')" % [hud.abort_armed(), hud._toast.text])
+		chip.pressed.emit()
+		if drops[0] != 1:
+			problems.append("#20: the second tap on the ✕ did not drop the run (%d drops)" % drops[0])
+		chip.pressed.emit()
+		hud._frame(hud.ABORT_CONFIRM_S + 0.1)
+		chip.pressed.emit()
+		if drops[0] != 1 or not hud.abort_armed():
+			problems.append("#20: a tap after the ✕ waited out its %.0f s dropped the run (%d drops)" % [hud.ABORT_CONFIRM_S, drops[0]])
+		hud.hide_status()
+		chip.pressed.emit()
+		if drops[0] != 1:
+			problems.append("#20: a ✕ armed for one run dropped the next (%d drops)" % drops[0])
+	hud.queue_free()
+
+
 ## F 2026-11-11: a quest or police line from a person carries their face (the portrait, else the
 ## initial), a column on the bubble's left; ambient chatter and a non-person ("Nawigacja") don't.
 func _check_faces() -> void:
@@ -243,6 +296,8 @@ func _run() -> void:
 	_check_offers_wait()
 	_check_toast_language()
 	_check_faces()
+	_check_people_have_faces()
+	_check_abort_asks_once()
 	for w in _waits:
 		print("  waits for room: %s" % w)
 	# The x1.25 pass is a gate (2026-11-02): a panel that must show and has no room at the larger
@@ -289,6 +344,7 @@ func _check_screen(screen: Vector2i) -> int:
 	_check_target_pointer(hud, bubbles, screen, tag)
 	_check_finger_hint(hud, bubbles, tag)
 	_check_arrows(hud, tag)
+	_check_strip(hud, tag)
 	# The longest call the map gives (the longest hospital name), Polish over English as in missions.gd.
 	var call_pl := "Ranny rowerzysta: Aleksandra Krywulta. Wystarczy auto albo helikopter.\nSzpital: Samodzielny Szpital Kliniczny im. prof. Witolda Orłowskiego · czas 3:40"
 	var call_en := "A cyclist is hurt: the car or the helicopter will do. Get them to the hospital in 3:40."
@@ -1555,6 +1611,50 @@ func _check_finger_hint(hud: CanvasLayer, bubbles: Control, tag: String) -> void
 	hud.clear_all()
 
 
+## The slider loop (tester 2026-12-05): a thumb that lands on an end of the hinted steering strip
+## steers that way at once (before, the strip centred under the thumb and steered zero); one that
+## lands off the hint still starts at zero; the knob shows at rest and grows when pressed.
+func _check_strip(hud: CanvasLayer, tag: String) -> void:
+	var pt: float = hud.pt
+	for lefty in [false, true]:
+		hud.clear_all()
+		hud.set_left_handed(lefty)
+		hud.set_scheme(1)
+		hud.set_arrows_layout(false)
+		var side := "left-handed" if lefty else "right-handed"
+		var o: Vector2 = hud.call("_strip_hint_centre")
+		for dir in [-1.0, 1.0]:
+			hud.release_all()
+			var at := o + Vector2(dir * 44.0 * pt, 0.0)
+			var ev := InputEventScreenTouch.new()
+			ev.index = 0
+			ev.pressed = true
+			ev.position = at
+			hud.call("_input", ev)
+			var sx: float = (hud.get("stick") as Vector2).x
+			if signf(sx) != dir or absf(sx) < 0.9:
+				problems.append("%s strip (%s): a thumb on the hint's %s arrow steers %.2f, not full that way" % [tag, side, "left" if dir < 0 else "right", sx])
+			ev.pressed = false
+			hud.call("_input", ev)
+		# Off the hint (higher up the screen), the strip still centres under the thumb.
+		var off := o + Vector2(0.0, -80.0 * pt)
+		var ev2 := InputEventScreenTouch.new()
+		ev2.index = 0
+		ev2.pressed = true
+		ev2.position = off
+		hud.call("_input", ev2)
+		if hud.call("_on_strip_hint", off) or absf((hud.get("stick") as Vector2).x) > 0.001:
+			problems.append("%s strip (%s): a thumb off the hint does not start at zero" % [tag, side])
+		ev2.pressed = false
+		hud.call("_input", ev2)
+	hud.set_left_handed(false)
+	hud.release_all()
+	var r0: float = hud.strip_knob_r(0.0)
+	var r1: float = hud.strip_knob_r(float(hud.STRIP_KNOB_GROW))
+	if not is_equal_approx(r0, float(hud.STRIP_KNOB_REST)) or not is_equal_approx(r1, float(hud.STRIP_KNOB_HELD)) or r1 <= r0:
+		problems.append("%s strip: the knob does not grow from %.0f to %.0f pt (%.1f -> %.1f)" % [tag, float(hud.STRIP_KNOB_REST), float(hud.STRIP_KNOB_HELD), r0, r1])
+
+
 ## F 2026-11-13: the arrows layout (a Settings choice; the slider is the default since 2026-11-14). In both hands' layouts: the two arrows, GAZ
 ## and HAMULEC are touch targets of 44 pt or more, inside the safe area, apart from each other and
 ## in the HUD's no-go rects, the left arrow left of the right one; a finger down on an arrow steers
@@ -1623,7 +1723,25 @@ func _check_arrows(hud: CanvasLayer, tag: String) -> void:
 	controls.arrows = 0
 	controls.drive(car, Vector2.ZERO, false, {}, true, false, 0.0, 1.0 / 60.0)
 	var none: float = car.steer
+	# The keyboard (the iPhone app on a Mac, 2026-12-03): a held D or → ramps exactly like the
+	# right arrow; before, a key gave full lock in its first frame and every tap jerked the car.
+	var kfirst := 0.0
+	var kfull := 0.0
+	var kflip := 0.0
+	controls.release()
+	for i in 31:
+		controls.drive(car, Vector2.ZERO, false, {"right": true, "up": true}, false, false, 0.0, 1.0 / 60.0)
+		if i == 0:
+			kfirst = car.steer
+	kfull = car.steer
+	controls.drive(car, Vector2.ZERO, false, {"left": true, "up": true}, false, false, 0.0, 1.0 / 60.0)
+	kflip = car.steer
+	controls.drive(car, Vector2.ZERO, false, {"up": true}, false, false, 0.0, 1.0 / 60.0)
+	var knone: float = car.steer
 	car.free()
+	if absf(kfirst + controls.ARROW_START) > 0.02 or not is_equal_approx(kfull, -1.0) or absf(kflip - controls.ARROW_START) > 0.02 or knone != 0.0:
+		problems.append("%s keys: D held gave %.2f at once, %.2f after 0.5 s, A then %.2f, let go %.2f (want -%.2f, -1, %.2f, 0)"
+				% [tag, kfirst, kfull, kflip, knone, controls.ARROW_START, controls.ARROW_START])
 	if absf(first - controls.ARROW_START) > 0.02 or not is_equal_approx(full, 1.0) or absf(flip + controls.ARROW_START) > 0.02 or none != 0.0:
 		problems.append("%s arrows: the ramp gave %.2f at once, %.2f after 0.5 s, %.2f on the other arrow, %.2f let go (want %.2f, 1, -%.2f, 0)"
 				% [tag, first, full, flip, none, controls.ARROW_START, controls.ARROW_START])

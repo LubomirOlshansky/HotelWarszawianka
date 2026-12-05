@@ -22,7 +22,7 @@ extends "res://scripts/place.gd"
 ## shared with the Warsaw Spire; `part`, own 1): the shader works out every jet's height and colour
 ## from its vertex data, TIME and a handful of uniforms this script writes while the car is near
 ## (the light garden's way: no per-jet script, no buffer upload). By day the jets idle in a slow swell and leap up round the car and in its
-## wake as it rolls past; the horn (main.gd `_honk` through `Places.honk`) fires every jet at once.
+## wake as it rolls past; the horn (buses.gd `honk` through `Places.honk`) fires every jet at once.
 
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
@@ -567,7 +567,7 @@ func _screen() -> void:
 	part(screen)
 
 
-## The horn (Places.honk from main.gd `_honk`): every jet bursts when the car is near.
+## The horn (Places.honk from buses.gd `honk`): every jet bursts when the car is near.
 func honk(at: Vector3) -> void:
 	if Vector2(at.x, at.z).distance_to(NEAR_FROM) < HONK_R:
 		_burst = 1.0

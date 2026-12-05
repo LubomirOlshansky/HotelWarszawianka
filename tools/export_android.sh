@@ -56,7 +56,11 @@ else
 	# sector's scene, the proxies and the index. Not --headless: the headless renderer discards
 	# MultiMesh and texture data. This opens a window for a moment.
 	python3 -I ../tools/bake_sectors.py map > /dev/null
-	godot --path . --resolution 320x180 --script res://tools/bake_city.gd
+	# Walls look (2026-12-05): Android bakes its prebuilt city with typed fences, not the palette's
+	# panels. GpuQuirks.panels() turns panels off on old Adreno GPUs (6xx and below), but only the
+	# runtime city asks it; a prebuilt city carries the look it was baked in. Typed is the same city
+	# with fences in the city mesh, so every Android phone gets a look that draws on its GPU.
+	godot --path . --resolution 320x180 --script res://tools/bake_city.gd -- --barriers=typed
 fi
 
 # Godot installs the Gradle build template (game/android/build, gitignored) on the first run.
