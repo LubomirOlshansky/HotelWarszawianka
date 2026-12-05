@@ -174,6 +174,10 @@ signal pinched(ratio: float)          # finger distance now / before
 ## The follow-camera loop: a second finger turns the stick's finger into a pinch while the stick is
 ## pushed less than this (a share of its radius: inside its dead zone).
 const PINCH_STICK := 0.15
+## The controls plan PR 2: how far (pt) two fingers must spread or close before the steering thumb
+## becomes half of a pinch, and how far past the pedals' reach a finger still counts as a missed pedal.
+const PINCH_SPREAD := 12.0
+const PEDAL_MISS := 40.0
 ## Loop 3h slice 4: the ghost finger's gesture, once every this many seconds.
 const FINGER_LOOP := 1.8
 signal vehicle_pressed
@@ -488,6 +492,12 @@ var _stick_origin := Vector2.ZERO
 var _stick_point := Vector2.ZERO
 ## The slider loop: when the stick's thumb came down (ms), for the knob's growth.
 var _stick_down_ms := 0
+## The controls plan PR 2: a second finger that may become a pinch with the steering thumb (-1 none),
+## and the span between them when it came down.
+var _pinch_wait := -1
+## The controls plan PR 2: the car is backing up (main.gd via `set_speed`): the brake pedal says so.
+var reversing := false
+var _pinch_wait_span := 0.0
 var _brake_index := -1
 ## G13: the nitro bought (the disc shows), the tank 0..1 (the ring), and the finger on it (-1: none).
 var nitro_owned := false
@@ -1394,8 +1404,12 @@ func named_rects() -> Dictionary:
 # --- the top row -----------------------------------------------------------------------------
 
 ## The speed (and the helicopter's height) beside the gear.
-func set_speed(kmh: int, metres := -1) -> void:
+## `back`: the car is backing up (the controls plan PR 2: HAMULEC then reads WSTECZ · REVERSE).
+func set_speed(kmh: int, metres := -1, back := false) -> void:
 	_kmh = kmh
+	if back != reversing:
+		reversing = back
+		_pad.queue_redraw()
 	var text := "%d km/h" % kmh if metres < 0 else "%d km/h · %d m" % [kmh, metres]
 	if text != _speed_text:
 		_speed_text = text
@@ -3965,6 +3979,35 @@ func stick_active() -> bool:
 	return _stick_index != -1
 
 
+## The controls plan PR 2: a second finger waits as a maybe-pinch (`_pinch_wait`); once the span
+## between it and the steering thumb changes by PINCH_SPREAD, the steering thumb joins the pinch.
+func _drag_pinch_wait(drag: InputEventScreenDrag) -> void:
+	if _stick_index == -1 or not _free_touches.has(_pinch_wait):
+		_pinch_wait = -1
+		return
+	var other: Vector2 = drag.position if drag.index == _pinch_wait else _free_touches[_pinch_wait]
+	var thumb: Vector2 = drag.position if drag.index == _stick_index else _stick_point
+	if absf(other.distance_to(thumb) - _pinch_wait_span) < PINCH_SPREAD * pt:
+		return
+	_free_touches[_stick_index] = thumb
+	_free_touches[_pinch_wait] = other
+	_stick_index = -1
+	stick = Vector2.ZERO
+	_pinch_wait = -1
+	_pinch_distance = _pinch_span()
+	_twist_angle = _pinch_angle()
+	_twist = 0.0
+
+
+## The controls plan PR 2: whether `p` is close to GAZ, HAMULEC or the nitro (a thumb that missed them).
+func _near_pedals(p: Vector2) -> bool:
+	if flying or touch_off:
+		return false
+	var near := PEDAL_MISS * pt
+	return p.distance_to(_brake_centre()) < _brake_reach() + near or (scheme == CLASSIC and p.distance_to(_gas_centre()) < GAS_REACH * pt + near) \
+			or (nitro_owned and p.distance_to(_nitro_centre()) < NITRO_R * pt + near)
+
+
 ## The steering strip: left / right only; its centre follows a thumb that runs past the end.
 func _strip_to(p: Vector2) -> void:
 	var radius := STICK_R * pt
@@ -4036,6 +4079,7 @@ func release_all() -> void:
 	_climb_index = -1
 	climb = 0.0
 	_free_touches.clear()
+	_pinch_wait = -1
 	_taps.clear()
 	_pad.queue_redraw()
 
@@ -4188,15 +4232,20 @@ func _input(event: InputEvent) -> void:
 				# The follow-camera loop: a second finger while the stick's finger has hardly moved
 				# is a pinch (the first finger always took the stick, so a pinch on the left half
 				# drove the car instead of zooming).
-				if _stick_index != -1 and stick.length() < PINCH_STICK:
-					_free_touches[_stick_index] = _stick_point
-					_stick_index = -1
-					stick = Vector2.ZERO
+				# The controls plan PR 2 (Astra 2026-12-05): a right thumb that just misses GAZ used to
+				# take the steering thumb into a pinch at once (the player had to lift and touch again).
+				# Now the steering thumb turns into a pinch only once the two fingers really spread or
+				# close by PINCH_SPREAD (`_drag_pinch_wait`), and never for a finger near the pedals.
+				if _stick_index != -1 and stick.length() < PINCH_STICK and not _near_pedals(touch.position):
+					_pinch_wait = touch.index
+					_pinch_wait_span = touch.position.distance_to(_stick_point)
 				_free_touches[touch.index] = touch.position
 				_pinch_distance = _pinch_span()
 				_twist_angle = _pinch_angle()
 				_twist = 0.0
 		else:
+			if touch.index == _pinch_wait or touch.index == _stick_index:
+				_pinch_wait = -1
 			if touch.index == _stick_index:
 				_stick_index = -1
 				stick = Vector2.ZERO
@@ -4228,6 +4277,8 @@ func _input(event: InputEvent) -> void:
 		var drag := event as InputEventScreenDrag
 		if _taps.has(drag.index) and drag.position.distance_to(_taps[drag.index][0]) > 10.0 * pt:
 			_taps.erase(drag.index)  # a drag (steering, a pinch), not a tap
+		if _pinch_wait != -1 and (drag.index == _pinch_wait or drag.index == _stick_index):
+			_drag_pinch_wait(drag)
 		if _free_touches.has(drag.index):
 			_free_touches[drag.index] = drag.position
 			var span := _pinch_span()
@@ -4774,7 +4825,10 @@ func _draw_pedals() -> void:
 	var bc := _brake_centre()
 	var br := ARROWS_BRAKE_R * pt
 	_pedal_plate(Rect2(bc - Vector2(br, br * 0.8), Vector2(br * 2.0, br * 1.6)), brake, 3)
-	_pad_words(bc + Vector2(0, 2.0 * pt), br, "HAMULEC", "brake")
+	if reversing:
+		_pad_words(bc + Vector2(0, 2.0 * pt), br, "WSTECZ", "reverse")
+	else:
+		_pad_words(bc + Vector2(0, 2.0 * pt), br, "HAMULEC", "brake")
 	if nitro_owned:
 		_draw_nitro(_nitro_centre(), nitro_held)
 	if not _gas_on_pill():
