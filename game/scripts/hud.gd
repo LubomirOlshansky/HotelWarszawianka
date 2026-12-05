@@ -3965,8 +3965,6 @@ func stick_active() -> bool:
 	return _stick_index != -1
 
 
-## Loop 2a, for screenshots and replays (--stick=x,y --pedal=gas|brake): hold the stick at a
-## deflection with its centre at `origin` (screen pixels), and a pedal.
 ## The steering strip: left / right only; its centre follows a thumb that runs past the end.
 func _strip_to(p: Vector2) -> void:
 	var radius := STICK_R * pt
@@ -3991,6 +3989,8 @@ static func strip_knob_r(ms: float) -> float:
 	return lerpf(STRIP_KNOB_REST, STRIP_KNOB_HELD, smoothstep(0.0, STRIP_KNOB_GROW, ms))
 
 
+## Loop 2a, for screenshots and replays (--stick=x,y --pedal=gas|brake): hold the stick at a
+## deflection with its centre at `origin` (screen pixels), and a pedal.
 func hold_stick(origin: Vector2, v: Vector2) -> void:
 	_stick_index = 99
 	_stick_origin = origin

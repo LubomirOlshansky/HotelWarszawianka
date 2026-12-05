@@ -1611,11 +1611,6 @@ func _check_finger_hint(hud: CanvasLayer, bubbles: Control, tag: String) -> void
 	hud.clear_all()
 
 
-## F 2026-11-13: the arrows layout (a Settings choice; the slider is the default since 2026-11-14). In both hands' layouts: the two arrows, GAZ
-## and HAMULEC are touch targets of 44 pt or more, inside the safe area, apart from each other and
-## in the HUD's no-go rects, the left arrow left of the right one; a finger down on an arrow steers
-## that way, rolling onto the other switches, lifting lets go; and drive_controls.gd ramps a held
-## arrow from ARROW_START to full lock in ARROW_RAMP s.
 ## The slider loop (tester 2026-12-05): a thumb that lands on an end of the hinted steering strip
 ## steers that way at once (before, the strip centred under the thumb and steered zero); one that
 ## lands off the hint still starts at zero; the knob shows at rest and grows when pressed.
@@ -1660,6 +1655,11 @@ func _check_strip(hud: CanvasLayer, tag: String) -> void:
 		problems.append("%s strip: the knob does not grow from %.0f to %.0f pt (%.1f -> %.1f)" % [tag, float(hud.STRIP_KNOB_REST), float(hud.STRIP_KNOB_HELD), r0, r1])
 
 
+## F 2026-11-13: the arrows layout (a Settings choice; the slider is the default since 2026-11-14). In both hands' layouts: the two arrows, GAZ
+## and HAMULEC are touch targets of 44 pt or more, inside the safe area, apart from each other and
+## in the HUD's no-go rects, the left arrow left of the right one; a finger down on an arrow steers
+## that way, rolling onto the other switches, lifting lets go; and drive_controls.gd ramps a held
+## arrow from ARROW_START to full lock in ARROW_RAMP s.
 func _check_arrows(hud: CanvasLayer, tag: String) -> void:
 	var pt: float = hud.pt
 	var safe: Rect2 = hud.get("_safe")
