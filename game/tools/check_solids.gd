@@ -195,7 +195,13 @@ const TOTAL := 46377
 ## `--record --barriers=typed` on a fresh bake after merging main (Rondo #1099, Ufficio #1096).
 ## 2026-12-03 (the low walls): 47430 measured on main before the change (the landmark rows since 11-26
 ## had not recorded it), 47004 after (-426, the same lines breaking; rail_tram is a panel row now); 47078 with PT-78's +74.
-const TOTAL_TYPED := 47078
+## 2026-12-05 (the walls look switched on, F: verify now runs this number): measured with its own
+## `--record` on a fresh cloud bake of main 9cd6349c in the new default look (panels), both city paths
+## equal: 46096 (-982 against 47078). Not a change of this switch: the landmark rows since 12-03
+## recorded only TOTAL (rows 80, 82, 83 -409, the tunnel lids +116, rows 203 to 205 -11 among them), so
+## this number had drifted unrecorded; TOTAL measured on the same commit with `--record
+## --barriers=classic` on a classic bake is 46377, as recorded. `--barriers=typed` measures the same.
+const TOTAL_TYPED := 46096
 
 var problems: Array[String] = []
 var verbose := false
