@@ -1067,6 +1067,15 @@ const INFO := {
 	"saski_park": ["Saski Park",
 			"Łuk szklanych biur przy Królewskiej, naprzeciw Ogrodu Saskiego.",
 			"A curved glass office on Królewska, by the Saxon Garden."],
+	"dom_dziennikarza": ["Dom Dziennikarza",
+			"Dom prasy przy Foksal, w odbudowanym pałacu Wołowskiego.",
+			"The Foksal press house in the rebuilt Wołowski palace."],
+	"allegro": ["Allegro",
+			"Blok Sonaty z czerwonym dachem nad Jeziorkiem Kamionkowskim.",
+			"Sonata’s red-roofed apartment block above Lake Kamionkowskie."],
+	"katakumby": ["Katakumby",
+			"Długa galeria grobowa na Starych Powązkach.",
+			"The long burial gallery at Old Powązki Cemetery."],
 	"graniczna_a": ["Osiedle Graniczna – Grzybowska",
 			"Dwa wykusze nad podcieniami handlowymi przy Grzybowskiej.",
 			"Two projecting bays over the Grzybowska shopping arcade."],
@@ -2522,6 +2531,9 @@ func _find_sites() -> void:
 		_add_site("pasaz_saski", [pasaz_saski])
 	_find_saski_park()
 	_find_graniczna()
+	_find_dom_dziennikarza()
+	_add_site("allegro", [_landmark("Allegro")])
+	_add_site("katakumby", [_landmark("Katakumby")])
 	var grzybowska_park := _landmark("Grzybowska Park")
 	if grzybowska_park.size() >= 3:
 		_add_site("grzybowska_park", [grzybowska_park])
@@ -3147,6 +3159,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_pasaz_saski(s)
 			"saski_park":
 				_build_saski_park(s)
+			"dom_dziennikarza":
+				_build_dom_dziennikarza(s)
+			"allegro":
+				_build_allegro(s)
+			"katakumby":
+				_build_katakumby(s)
 			"graniczna_a":
 				_build_graniczna_a(s)
 			"graniczna_b":
