@@ -184,7 +184,9 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## the sample. Measured against a fresh scoped bake.
 ## 2026-12-05 (row 210: +0): then-main 45460 + 0 = 45460.
 ## The five new model perimeters lie outside the sample. A fresh scoped bake matched runtime by class.
-const TOTAL := 45460
+## 2026-12-05 (beaches open, #1376: -1311): 45460 - 1311 = 44149, measured with `--record
+## --barriers=classic` on a classic bake (the natural banks' shore walls, as in TOTAL_TYPED).
+const TOTAL := 44149
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (until the
 ## switch-on of 2026-12-05 the palette's key was classic and verify ran TOTAL; since then it runs this,
 ## the panels look's faces, which are typed's face for face: check_barrier_look 7): -147 faces, the typed fences' rails collide with one face
@@ -218,8 +220,8 @@ const TOTAL := 45460
 ## The new site colliders are outside these six sectors. Fresh scoped bakes matched by class on
 ## both paths. The separate classic measurement also kept then-main's 45460 (+0).
 ## 2026-12-05 (beaches open, #1376: -1311): then-main 45179 - 1311 = 43868 in panels. The
-## natural banks' shore walls are gone (map_builder.gd _build_shore); the classic look's TOTAL was
-## not re-measured here (the same walls go there too).
+## natural banks' shore walls are gone (map_builder.gd _build_shore); TOTAL measured on its own
+## classic bake: 44149 (-1311, the same walls).
 const TOTAL_TYPED := 43868
 
 var problems: Array[String] = []
