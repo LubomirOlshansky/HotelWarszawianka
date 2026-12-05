@@ -38,6 +38,7 @@ Then tools/graft_proof.py MAIN_DIR OUT_DIR --spec=SPEC shows what is left (pass 
 4 Dec 2026). Every write goes to the map or out folder named on the command line, never elsewhere.
 """
 import json
+import math
 import os
 import struct
 from array import array
@@ -213,6 +214,45 @@ def patch(main_dir, out_dir):
             cm_[c] -= 1
             e["dk"] = gmap[e["dk"]]
             n["edge deck group numbers"] += 1
+    # A scanned tree the corner's bake put just past the map's north edge (1350, -2776.3: check_outline O4)
+    # is pulled onto the edge, not dropped, so no tree index after it moves.
+    b = o["bounds"]
+    for i in range(0, len(o["trees3d"]), st):
+        x, z = o["trees3d"][i], o["trees3d"][i + 1]
+        cx, cz = min(max(x, b[0]), b[2]), min(max(z, b[1]), b[3])
+        if (cx, cz) != (x, z) and math.dist((x, z), (cx, cz)) < 2.0:
+            o["trees3d"][i], o["trees3d"][i + 1] = cx, cz
+            n["trees onto the map's edge"] += 1
+    # Buildings in main's order: graft_corner's fallback puts main's outlines away from the zone first
+    # and the bake's in it after, so every outline after main's first one in the seam band moved down
+    # (sites and checks name outlines by index: check_sites' Zagłębie row 7127-7140, DESKA's shells).
+    # Every main outline in the zone is also the bake's, the same, so the list becomes main's list as it
+    # is, then the bake's other outlines in the zone. lod2.json's keep_osm follows the move.
+    ob = o["buildings"]
+    bc = lambda e: json.dumps(e, sort_keys=True)
+    pool = defaultdict(list)
+    for i, e in enumerate(ob):
+        pool[bc(e)].append(i)
+    order = []
+    for e in m["buildings"]:
+        if not pool[bc(e)]:
+            order = None
+            break
+        order.append(pool[bc(e)].pop(0))
+    if order is None:
+        print("patch: buildings left in the map's order (a main outline is not in the map)")
+    else:
+        taken = set(order)
+        order += [i for i in range(len(ob)) if i not in taken]
+        if order != list(range(len(ob))):
+            o["buildings"] = [ob[i] for i in order]
+            n["buildings back to main's index"] += sum(1 for k, i in enumerate(order) if k != i)
+            lpath = os.path.join(out_dir, "lod2.json")
+            if os.path.exists(lpath):
+                lod = load(lpath)
+                new_of = {i: k for k, i in enumerate(order)}
+                lod["keep_osm"] = sorted(new_of[i] for i in lod["keep_osm"])
+                save(lod, lpath)
     for name, v in m.get("road_profiles", {}).get("spots", {}).items():
         if name in o["road_profiles"]["spots"] and o["road_profiles"]["spots"][name] != v:
             o["road_profiles"]["spots"][name] = v

@@ -68,9 +68,19 @@ def bake_fixture(region=None):
         (directory / "terrain.json").write_text(
             json.dumps({"x0": -200, "z0": -200, "step": 200, "nx": 3, "nz": 3, "h": [0] * 9}),
             encoding="utf-8")
-        with contextlib.redirect_stdout(io.StringIO()):
-            options = {"corner_rules": region} if region is not None else {}
-            bake_osm.main(source, source, output, source, source, **options)
+        # GRAPH_SERVICE and GRAPH_LINKS (#1297) name Warsaw's own service roads by place, and
+        # centralna_ground paves Centralna's own hall; the synthetic map has neither, and both stop
+        # the bake when their places are missing. The corner rules don't depend on them.
+        import centralna_ground
+        saved = bake_osm.GRAPH_SERVICE, bake_osm.GRAPH_LINKS, centralna_ground.apply
+        bake_osm.GRAPH_SERVICE, bake_osm.GRAPH_LINKS = [], []
+        centralna_ground.apply = lambda data: False
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                options = {"corner_rules": region} if region is not None else {}
+                bake_osm.main(source, source, output, source, source, **options)
+        finally:
+            bake_osm.GRAPH_SERVICE, bake_osm.GRAPH_LINKS, centralna_ground.apply = saved
         return output.read_bytes()
 
 
