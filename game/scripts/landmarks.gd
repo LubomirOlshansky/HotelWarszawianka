@@ -806,6 +806,21 @@ const INFO := {
 	"prosta_office": ["Biurowiec Prosta Office Center",
 			"Szklane pasy od Prostej, trzy kamienne ryzality od Pańskiej.",
 			"Glass bands face Prosta, three stone bays face Pańska."],
+	"opera_kameralna": ["Warszawska Opera Kameralna",
+			"Teatr w dawnym zborze pod podwójnym zielonym dachem.",
+			"A theatre in a former church under a double green roof."],
+	"central_point": ["Central Point",
+			"Szklany biurowiec nad skrzyżowaniem dwóch linii metra.",
+			"A glass office tower above the meeting of two metro lines."],
+	"igrek": ["Igrek",
+			"Trzy skrzydła mieszkalne przy Emilii Plater.",
+			"Three apartment wings on Emilii Plater."],
+	"kam_brenkina": ["Kamienica Brenkina",
+			"Dwa skrzydła kamienicy z arkadami przy placu Grzybowskim.",
+			"Two arcaded tenement ranges on Plac Grzybowski."],
+	"kam_trachtenberga": ["Kamienica Trachtenberga",
+			"Zielone mansardy nad dwiema częściami kamienicy.",
+			"Green mansards flank the tenement's open court."],
 	"zegar": ["Kamienica pod Zegarem",
 			"Secesyjna kamienica z zegarem przy Chłodnej 20.",
 			"An Art Nouveau tenement with a clock at Chłodna 20."],
@@ -989,6 +1004,15 @@ const INFO := {
 	"atrium2": ["Atrium 2",
 			"Biała siatka biurowca nad cofniętym parterem przy Pereca.",
 			"A white office grid above a recessed lobby on Pereca."],
+	"atrium_centrum": ["Atrium Centrum",
+			"Długi biurowiec ze szklanymi kolebkami na dachu.",
+			"A long office block with glazed roof vaults."],
+	"atrium_plaza": ["Atrium Plaza",
+			"Dwa skrzydła biurowca nad przejazdem przy placu.",
+			"Two office wings span a drive beside the square."],
+	"deloitte_house": ["Atrium Garden",
+			"Schodkowy biurowiec pod numerem 19, ze szklanym dachem nad atrium.",
+			"A stepped office at No. 19 with a glass roof over the atrium."],
 	"mlt_west": ["Mennica Legacy Tower Budynek Zachodni",
 			"Szklany łuk i zielony dach niższego budynku przy Prostej.",
 			"Curved glass and a planted roof on the lower Prosta building."],
@@ -1019,6 +1043,15 @@ const INFO := {
 	"muzeum_etnograficzne": ["Państwowe Muzeum Etnograficzne",
 			"Muzeum w dawnym gmachu Towarzystwa Kredytowego Ziemskiego.",
 			"The museum occupies Marconi’s former Land Credit Society building."],
+	"ministerstwo_rozwoju": ["Ministerstwo Rozwoju i Technologii",
+			"Gmach przy placu Trzech Krzyży z dwoma dziedzińcami.",
+			"An office building with two courtyards on Three Crosses Square."],
+	"urzad_miasta": ["Urząd m.st. Warszawy",
+			"Biura miasta w secesyjnej kamienicy przy Kredytowej 3.",
+			"City offices in the Art Nouveau building at Kredytowa 3."],
+	"uokik": ["Urząd Ochrony Konkurencji i Konsumentów",
+			"Długi gmach biurowy przy placu Powstańców Warszawy.",
+			"A long office building on Warsaw Insurgents Square."],
 	"dom_chlopa": ["Dom Chłopa",
 			"Hotel na placu Powstańców z lat 1958-61, zbudowany dla chłopów przyjeżdżających do stolicy. Falisty gzyms na dachu, zielony neon, kasyno na parterze.",
 			"The hotel on Plac Powstańców of 1958-61, built for farmers visiting the capital. A wavy roof edge, a green neon on top, a casino on the ground floor."],
@@ -2093,6 +2126,10 @@ func _find_sites() -> void:
 	_find_znp()
 	_find_carpathia()
 	_find_bursa_salezjanska()
+	# Row 204: named map rings are available in the full map and the sector index.
+	_add_site("ministerstwo_rozwoju", [_landmark(INFO["ministerstwo_rozwoju"][0])])
+	_find_urzad_miasta(_landmark(INFO["urzad_miasta"][0]))
+	_find_uokik(_landmark(INFO["uokik"][0]))
 	# Al. Jerozolimskie 57-63 (F's photos, 2026-11-15): Nowa Jerozolima's red tenement and the row beside it.
 	_find_jerozolimskie57()
 	# Plac Krasińskich (CITY_INVENTORY 22 and 79, 2026-11-02): the Uprising Monument and the palace.
@@ -2137,6 +2174,12 @@ func _find_sites() -> void:
 	_find_karowa18a()
 	_find_socjologii()
 	_find_pth_higieniczne()
+	# Row 205: named outlines and court ranges from the whole map or the sector index.
+	_find_opera_kameralna(_landmark(INFO["opera_kameralna"][0]))
+	_find_central_point(_landmark(INFO["central_point"][0]))
+	_find_igrek()
+	_find_kam_brenkina(_landmark(INFO["kam_brenkina"][0]))
+	_find_kam_trachtenberga()
 	# Smolna 38 (F's photos, 2026-11-08): the tenement with the club gate.
 	_find_smolna38()
 	# Nowogrodzka 31 and its rooftop billboard (F's four photos, 2026-11-07).
@@ -2347,6 +2390,7 @@ func _find_sites() -> void:
 	_find_bialy_palacyk()
 	_find_rezydencja_orlowicza()
 	_find_wola_city_hotels()
+	_find_atrium_offices()
 	_find_royal_route_houses()
 	_find_wola_tenements_and_home()
 	_find_prima_court()
@@ -2638,6 +2682,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_zacheta(s)
 			"muzeum_etnograficzne":
 				_build_muzeum_etnograficzne(s)
+			"ministerstwo_rozwoju":
+				_build_ministerstwo_rozwoju(s)
+			"urzad_miasta":
+				_build_urzad_miasta(s)
+			"uokik":
+				_build_uokik(s)
 			"mirowska":
 				_build_mirowska(s)
 			"gwardii":
@@ -2758,6 +2808,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_kemal(s)
 			"prosta_office":
 				_build_prosta_office(s)
+			"opera_kameralna":
+				_build_opera_kameralna(s)
+			"central_point":
+				_build_central_point(s)
+			"igrek":
+				_build_igrek(s)
+			"kam_brenkina":
+				_build_kam_brenkina(s)
+			"kam_trachtenberga":
+				_build_kam_trachtenberga(s)
 			"zegar":
 				_build_zegar(s)
 			"sanepid":
@@ -2876,6 +2936,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_kiersnowska(s)
 			"atrium2":
 				_build_atrium2(s)
+			"atrium_centrum":
+				_build_atrium_centrum(s)
+			"atrium_plaza":
+				_build_atrium_plaza(s)
+			"deloitte_house":
+				_build_deloitte_house(s)
 			"mlt_west":
 				_build_mlt_west(s)
 			"pereca":

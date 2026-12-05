@@ -186,6 +186,13 @@ const BUDGET := {
 		"sp_210": 1750,
 		"mercure_grand": 3800, "mercure_centrum": 2450,
 		"pge_hq": 1850, "centrum_gieldowe": 2750,
+		# Row 203
+		"atrium_centrum": 2100, "atrium_plaza": 2050, "deloitte_house": 1800,
+		# Row 204
+		"ministerstwo_rozwoju": 3650, "urzad_miasta": 1900, "uokik": 2475,
+		# Row 205
+		"opera_kameralna": 1360, "central_point": 2500, "igrek": 2490,
+		"kam_brenkina": 1480, "kam_trachtenberga": 825,
 		"biskupow_krakowskich": 5000, "archiwum_agad": 8500, "gmach_chemii": 7500, "itc": 5500}  # 8,500: the Kilińskiego wing joined archiwum_agad (spec). itc raised to 5500 for 3D Tiles courtyard industrial hall and skylight strips
 ## The Królewska edge's skins: key -> a point in a building the skin must cover.
 const SKINNED := {"departament": Vector2(-596.0, -702.0)}
@@ -596,13 +603,13 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(-199.98, 530.52), Vector2(-219.9, 574.47)]:
 		if marks.replaces(at):
 			problems.append("min_funduszy: the neighbour at %s would be dropped" % at)
-	# These small parts already sit inside the street block to the east.
+	# These small eastern parts belong to the development ministry.
 	for at: Vector2 in [Vector2(-194.53, 564.67), Vector2(-204.75, 611.08), Vector2(-203.72, 614.65)]:
-		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") == "min_funduszy":
-			problems.append("min_funduszy: the east street block no longer owns the part at %s" % at)
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "ministerstwo_rozwoju":
+			problems.append("min_funduszy: the neighbouring ministry no longer owns the part at %s" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_13743479"):
 		problems.append("min_funduszy: the replaced street block is still a site")
-	for key: String in ["min_aktywow", "blk_1503421"]:
+	for key: String in ["min_aktywow", "ministerstwo_rozwoju"]:
 		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == key):
 			problems.append("min_funduszy: the neighbouring site %s is missing" % key)
 	# The padel site moved south. Only the two beach pavilions replace shells north of the bridge.
@@ -1607,6 +1614,104 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("Row 202: the neighbouring building at %s would be dropped" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b9159"):
 		problems.append("centrum_gieldowe: the replaced exchange photo front is still registered")
+	# Row 203 replaces each named office and the LoD2 or OSM parts of its main volumes.
+	var atrium_runs := {
+		"atrium_centrum": [Vector2(-1943.15, -426.55), Vector2(-1946.25, -448.36),
+			Vector2(-1946.34, -399.06), Vector2(-1922.40, -396.07)],
+		"atrium_plaza": [Vector2(-1991.90, -549.50), Vector2(-1969.14, -546),
+			Vector2(-1997.40, -546.40), Vector2(-2014.28, -537.25)],
+		"deloitte_house": [Vector2(-1858.58, -101.08), Vector2(-1867.60, -83.20),
+			Vector2(-1847.95, -56.71)],
+	}
+	for key: String in atrium_runs:
+		for at: Vector2 in atrium_runs[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) \
+					or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: its mapped shell or LoD2 run would stay at %s" % [key, at])
+	# The north housing block, the red-roof houses and the square stay with the base city.
+	for at: Vector2 in [Vector2(-1995, -471), Vector2(-1940, -496), Vector2(-1997, -595),
+			Vector2(-2006, -506), Vector2(-1903, -58)]:
+		if marks.replaces(at):
+			problems.append("row 203: the neighbouring building or square at %s would be covered" % at)
+	# The west slab and Wise Point are street blocks. Westin keeps its own tower site.
+	for pair: Array in [["blk_947215039", Vector2(-1995, -407)], ["blk_242689576", Vector2(-1829, -2)]]:
+		if not marks.sites.any(func(site: Dictionary) -> bool:
+				return site["key"] == pair[0] and site.has("block") \
+						and Geometry2D.is_point_in_polygon(pair[1], site["raw"])) or not _host_at(marks, pair[1], {}).is_empty():
+			problems.append("row 203: the neighbouring block %s would lose its outline" % pair[0])
+	if _host_at(marks, Vector2(-1864, -152), {}).get("key") != "jp2_21":
+		problems.append("deloitte_house: Westin would lose its own outline")
+
+	# Row 204: include the courtyard-centred City Hall run and the UOKiK low service wing.
+	var row204_runs := {
+		"ministerstwo_rozwoju": [Vector2(-175.8, 612.5)],
+		"urzad_miasta": [Vector2(-869.9, -415.0)],
+		"uokik": [Vector2(-739.1, -54.6), Vector2(-737.0, -11.4)],
+	}
+	var row204_parts := {
+		"ministerstwo_rozwoju": [12851, 12850, 11197, 11196],
+		"urzad_miasta": [3202],
+		"uokik": [11764, 11706, 11707, 7237, 11722],
+	}
+	for key: String in row204_runs:
+		var centres: Array = row204_runs[key].duplicate()
+		for part: int in row204_parts[key]:
+			centres.append(_centre(data["buildings"][part]["p"]))
+		for at: Vector2 in centres:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: its LoD2 run or OSM shell at %s would stay" % [key, at])
+	# Protect the existing owners as well as the unmodelled runs beyond the site boundaries.
+	for at: Vector2 in [Vector2(-174.1, 550.2), Vector2(-899.8, -424.3), Vector2(-868.2, -358.9),
+			Vector2(-751.7, 0.2), Vector2(-762.4, -25.4), Vector2(-793.0, -95.8), Vector2(-802.6, -438.1)]:
+		if _host_at(marks, at, {}).get("key", "") in row204_runs:
+			problems.append("Row 204: the neighbouring run at %s would be replaced" % at)
+	var row204_neighbours := {Vector2(-281.96, 570.99): "min_funduszy",
+		Vector2(-111.0, 541.0): "aleksander", Vector2(-817.14, -430.74): "muzeum_etnograficzne"}
+	for at: Vector2 in row204_neighbours:
+		if _host_at(marks, at, {}).get("key") != row204_neighbours[at]:
+			problems.append("Row 204: the neighbouring model at %s lost its run" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_1503421", "blk_221747819", "blk_28892242"]):
+		problems.append("Row 204: a replaced street block is still registered")
+
+	# Row 205: LoD2 run centres and the OSM shell points captured by the landmark zones.
+	var row205_replacements := {
+		Vector2(-1844.7, -1104.3): "opera_kameralna",
+		Vector2(-1813.5, -1105.65): "opera_kameralna",
+		Vector2(-1792.9, -1136.15): "opera_kameralna",
+		Vector2(-1774.0, -1090.3): "opera_kameralna",
+		Vector2(-1122.0, -152.0): "central_point",
+		Vector2(-1122.0, -162.0): "central_point",
+		Vector2(-1137.0, -141.0): "central_point",
+		Vector2(-1552.15, -10.4): "igrek",
+		Vector2(-1550.65, -51.3): "igrek",
+		Vector2(-1596.1, -48.6): "igrek",
+		Vector2(-1559.0, -67.0): "igrek",
+		Vector2(-1437.2, -304.8): "kam_brenkina",
+		Vector2(-1442.0, -295.0): "kam_brenkina",
+		Vector2(-1432.0, -329.0): "kam_brenkina",
+		Vector2(-1980.4, -822.3): "kam_trachtenberga",
+		Vector2(-1970.0, -829.0): "kam_trachtenberga",
+	}
+	for at: Vector2 in row205_replacements:
+		var owner: String = row205_replacements[at]
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != owner:
+			problems.append("Row 205: %s does not own the replaced shell or run at %s" % [owner, at])
+	for at: Vector2 in [Vector2(-1840.0, -1132.0), Vector2(-1585.6, -15.75),
+			Vector2(-1997.95, -829.5)]:
+		if marks.replaces(at):
+			problems.append("Row 205: the neighbouring building at %s would be dropped" % at)
+	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_98345944") \
+			or not _host_at(marks, Vector2(-1481.75, -327.5), {}).is_empty():
+		problems.append("Row 205: Brenkin's stepped neighbour lost its separate street-block model")
+	var row205_other_sites := {
+		Vector2(-1751.0, -1108.1): "church_reformowany",
+		Vector2(-1205.85, -255.0): "pasta",
+	}
+	for at: Vector2 in row205_other_sites:
+		if _host_at(marks, at, {}).get("key") != row205_other_sites[at]:
+			problems.append("Row 205: %s lost its separate site at %s" % [row205_other_sites[at], at])
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b374"):
+		problems.append("opera_kameralna: the replaced photo front is still registered")
 
 
 func _check_railway_plaza(marks) -> void:
@@ -1682,6 +1787,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks._id = k + 1
 	var walls0 := map._wall_faces.size()
 	match key:
+		"opera_kameralna", "central_point", "igrek", "kam_brenkina", "kam_trachtenberga":
+			marks.build(rec, Rect2(), key)
 		"port_majami":
 			marks._build_port_majami(s)
 		"port_wtw":
@@ -1895,7 +2002,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks.build(rec, Rect2(), key)
 		"graniczna_a", "graniczna_b", "dom_studencki_4", "bursa_6", "sp_210":
 			marks.build(rec, Rect2(), key)
-		"mercure_grand", "mercure_centrum", "pge_hq", "centrum_gieldowe":
+		"mercure_grand", "mercure_centrum", "pge_hq", "centrum_gieldowe", \
+		"ministerstwo_rozwoju", "urzad_miasta", "uokik":
 			marks.build(rec, Rect2(), key)
 		"krakowiacy":
 			marks._build_krakowiacy(s)
@@ -1917,6 +2025,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_cyfryzacja(s)
 		"atrium2":
 			marks._build_atrium2(s)
+		"atrium_centrum", "atrium_plaza", "deloitte_house":
+			marks.build(rec, Rect2(), key)
 		"mlt_west":
 			marks._build_mlt_west(s)
 		"pereca":

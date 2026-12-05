@@ -318,6 +318,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"1503421", "221747819", "28892242",  # ministry, city offices and competition office (row 204)
 	"118254319",  # Dom Katolicki Roma: rebuilt whole in srodmiescie.gd.
 	"961448731",  # Kancelaria WUM: rebuilt whole in srodmiescie.gd.
 	"30620658",  # Pod Gryfami: the named whole-building mass owns this roof and corner.
@@ -346,6 +347,8 @@ const LM_BLOCKS := [
 	"338542425",  # Marszałkowska 99's white slab
 	"6520917",  # Grzybowska 77 (Bellona): the brick house from F's photos
 	"905863487",  # Unique Tower's north and shoulder outline, rebuilt by the unique site
+	"924778878",  # Central Point's own podium and tower use one landmark site
+	"147009436",  # The two Trachtenberg ranges and the courtyard link are built whole
 	"141043447",  # Kino Muranów: whole complex (podium + residential blocks) rebuilt in muranow.gd
 	"1871615",  # Sądy na Lesznie: the whole court model includes the façades and roofs
 	"1371716",  # Pałac Mostowskich: the whole palace and its roofs are built in muranow.gd

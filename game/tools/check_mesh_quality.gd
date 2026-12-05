@@ -601,6 +601,13 @@ const BUDGET := {
 	"sp_210": 1750,
 	"mercure_grand": 3800, "mercure_centrum": 2450,
 	"pge_hq": 1850, "centrum_gieldowe": 2750,
+	# Row 203
+	"atrium_centrum": 2100, "atrium_plaza": 2050, "deloitte_house": 1800,
+	# Row 204
+	"ministerstwo_rozwoju": 3650, "urzad_miasta": 1900, "uokik": 2475,
+	# Row 205
+	"opera_kameralna": 1360, "central_point": 2500, "igrek": 2490,
+	"kam_brenkina": 1480, "kam_trachtenberga": 825,
 }
 ## Known defects per site: {"zfight": n, "degenerate": n, "badnormal": n, "float": n}.
 ## Towarowa 22's drone taxi hovers 7 m over its pad by design (the "Warsaw of the future").

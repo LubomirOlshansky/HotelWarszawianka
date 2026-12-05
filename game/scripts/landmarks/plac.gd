@@ -4031,3 +4031,149 @@ func _dabrowskiego_letters(word: String, centre: float, y: float, pitch: float, 
 			var h := y + (6 - pixel.y + PixelFont.BODY) * pitch
 			_kquad(x, x + pitch, h, h + pitch, _face + 0.13, colour, mode)
 		u += (_pow_glyph_w(letter) + 1) * pitch
+
+
+# --- City offices (docs/landmarks/specs/urzad_miasta.md) ----------------------------------------
+
+const UM_WALL := Color("#c4b9a9")
+const UM_COPPER := Color("#6d8d78")
+const UM_ROOF := Color("#626970")
+const UM_EAVE := 23.3
+
+
+func _find_urzad_miasta(outline: PackedVector2Array) -> void:
+	if outline.size() < 3:
+		return
+	# The run's box centre and the map outline's vertex mean both fall in the open court.
+	var survey_centre := _square(Vector2(-869.9, -415.0), 1.0)
+	var osm_centre := _square(Vector2(-873.4, -419.5), 1.0)
+	_add_site("urzad_miasta", [outline, survey_centre, osm_centre])
+
+
+## Green street roofs and the plain flat rear wing share one mapped outline.
+func _build_urzad_miasta(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var origin := Vector2(-858.7, -446.3)
+	kit_front(origin, origin + Vector2(-0.942, 0.335))
+	var front := _lpoly([
+		[0.0, 0.0], [34.02, 0.11], [33.38, -15.4], [29.75, -15.31],
+		[28.22, -16.7], [25.94, -16.56], [25.26, -15.53], [21.47, -15.92],
+		[20.74, -13.85], [18.12, -15.73], [-1.58, -15.84],
+	])
+	var east_wing := _lpoly([
+		[5.56, -15.8], [18.12, -15.73], [18.42, -32.71], [18.42, -36.7], [5.93, -36.7],
+	])
+	var rear := _lpoly([
+		[5.93, -36.7], [18.42, -36.7], [18.42, -32.71], [28.38, -32.67],
+		[28.39, -30.01], [33.30, -30.07], [32.55, -54.53], [25.79, -54.92],
+		[25.69, -45.09], [6.08, -44.85],
+	])
+	var foot := _g - 0.8
+	_prism(front, foot, _g + UM_EAVE, UM_WALL, UM_COPPER)
+	_prism(east_wing, foot, _g + 25.7, UM_WALL.darkened(0.08), UM_ROOF)
+	_prism(rear, foot, _g + 27.2, UM_WALL.darkened(0.06), UM_ROOF.lightened(0.20))
+	_collide(front)
+	_collide(east_wing)
+	_collide(rear)
+
+	_hip(4.2, -8.0, 4.8, 7.65, _g + UM_EAVE, 3.6, UM_COPPER.darkened(0.14))
+	_frustum(_rect(16.9, -7.85, 8.1, 7.8), _g + UM_EAVE,
+			_rect(16.9, -7.85, 3.7, 0.15), _g + 29.5, UM_COPPER, UM_COPPER.darkened(0.06))
+	_gable(33.6, 25.02, -7.8, 7.6, _g + UM_EAVE, 3.8, UM_WALL, UM_COPPER.darkened(0.10),
+			false)
+	# The raised stone front shoulders into the hip behind the street eave.
+	var gable := _lrect(Rect2(10.95, -1.36, 11.8, 1.58))
+	_prism(gable, _g + UM_EAVE, _g + UM_EAVE + 0.65, UM_WALL, Color.TRANSPARENT)
+	var shoulder := _lrect(Rect2(12.18, -1.15, 9.34, 1.32))
+	_frustum(gable, _g + UM_EAVE + 0.65, shoulder, _g + UM_EAVE + 2.18, UM_WALL)
+	_frustum(shoulder, _g + UM_EAVE + 2.18, _lrect(Rect2(14.7, -1.04, 4.3, 1.16)),
+			_g + UM_EAVE + 3.53, UM_WALL, UM_ROOF)
+
+	for stair: Vector3 in [Vector3(27.0, -15.1, 2.65), Vector3(22.1, -14.5, 1.76)]:
+		var ring := _circle(_w(stair.x, stair.y), stair.z, 10)
+		_prism(ring, foot, _g + 23.18, UM_WALL.darkened(0.04), Color.TRANSPARENT)
+		_frustum(ring, _g + 23.18, _circle(_w(stair.x, stair.y), stair.z * 0.82, 10),
+				_g + 23.85, UM_ROOF, UM_ROOF)
+	_lbox(22.8, -39.25, 1.55, 2.2, _g + 27.2, _g + 29.4,
+			UM_WALL.darkened(0.16), M_STONE, UM_ROOF)
+	_lbox(12.6, -26.5, 0.53, 6.2, _g + 25.7, _g + 26.6,
+			UM_ROOF.lightened(0.20), M_STONE)
+	_lbox(28.2, -49.1, 1.75, 1.45, _g + 27.2, _g + 28.45,
+			UM_ROOF.lightened(0.23), M_STONE)
+	_um_elevations(front, east_wing, rear)
+
+
+const UM_ACCENT := Color("#77716b")
+const UM_FRAME := Color("#efede5")
+const UM_GLASS := Color("#63727b")
+
+
+## The street front has a tall rusticated base, three arches and a grouped stone middle.
+func _um_elevations(front: PackedVector2Array, east_wing: PackedVector2Array,
+		rear: PackedVector2Array) -> void:
+	var width := kit_front_out(front[0], front[1], _out(front, front[0], front[1]))
+	kit_night("public_dark")
+	var bays := kit_rhythm(0.5, width - 0.5, [0.85, 1, 1.18, 1.25, 1.18, 1, 0.85])
+	var trim := UM_ACCENT.lerp(UM_WALL, 0.36)
+	kit_face(-0.01)
+	kit_ledge(0.12, width - 0.12, _g - 0.25, 0.69, UM_ACCENT, 0.11)
+	kit_face(0.0)
+	for i in bays.size():
+		var u := bays[i]
+		for y: float in [_g + 7.35, _g + 11.05, _g + 14.75, _g + 18.42]:
+			var hw := 1.42 if i in [2, 3, 4] else 1.13
+			kit_tenement_window(u, y, 2.16, hw, UM_FRAME, trim,
+					Head.LINTEL if y < _g + 11.0 else Head.NONE, UM_GLASS, Bars.TEE)
+		if i not in [2, 3, 4]:
+			kit_lesenes(u, u, _g + 1.25, _g + 4.09, 1, UM_FRAME, 2.28)
+			kit_panes([u - 0.55, u + 0.55], [_g + 1.33], 1.02, 2.68, UM_GLASS, 0.065, false)
+	kit_face(0.03)
+	for y: float in [_g + 6.82, _g + 22.83]:
+		kit_shade(0.2, width - 0.22, y, 0.19, UM_WALL)
+	kit_face(0.0)
+	for i in [1, 5]:
+		var u := bays[i]
+		kit_balcony_run(u - 1.42, u + 1.42, _g + 11.0, Rail.SCREEN,
+				UM_ACCENT.darkened(0.28), UM_WALL, 0.48)
+	# The portal surround carries the warm wash. Its high glass stays lit after hours.
+	kit_flood(FLOOD_WARM)
+	kit_gateway(bays[3], _g + 0.55, 3.55, 1.54, trim)
+	for i in [3, 4]:
+		var pier := (bays[i - 1] + bays[i]) * 0.5
+		kit_lesenes(pier, pier, _g + 0.85, _g + 6.38, 1, UM_WALL, 0.38)
+	_flood = false
+	for i in [2, 4]:
+		var u := bays[i]
+		kit_gateway(u, _g + 1.21, 2.54, 1.23, trim)
+		kit_panes([u - 0.56, u + 0.56], [_g + 1.39], 1.02, 2.27, UM_GLASS, 0.085, false)
+	kit_crown_band(_g + 3.76, _g + 4.55, Color("#c09e70"), bays[3] - 1.02, bays[3] + 1.02)
+	kit_lesenes(bays[3] + 2.19, bays[3] + 2.19, _g + 2.1, _g + 2.44, 1, UM_FRAME, 0.39)
+
+	var side_rows := [_g + 5.1, _g + 8.62, _g + 12.15, _g + 15.67, _g + 19.19]
+	var a := front[-1]
+	var b := front[0]
+	width = kit_front_out(a, b, _out(front, a, b))
+	kit_night("public_dark")
+	kit_casements(kit_rhythm(0.4, width - 0.4, [0.9, 1, -1.2, 1, 0.9]), side_rows,
+			1.87, 0.83, UM_FRAME, UM_GLASS, Bars.MULLION, true)
+	a = east_wing[-1]
+	b = east_wing[0]
+	width = kit_front_out(a, b, _out(east_wing, a, b))
+	kit_night("public_dark")
+	kit_casements(kit_rhythm(0.35, width - 0.35, [1, 1, 1, 1, 1, -0.85, 1, 1, 1]),
+			side_rows, 1.74, 0.64, UM_FRAME, UM_GLASS, Bars.NONE, false)
+
+	var courts := [[east_wing, 1], [rear, 2], [rear, 3], [rear, 5], [rear, 6], [rear, 7], [rear, 8]]
+	for facade: Array in courts:
+		var ring: PackedVector2Array = facade[0]
+		var edge: int = facade[1]
+		a = ring[edge]
+		b = ring[(edge + 1) % ring.size()]
+		width = kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark")
+		var bays_inside := _spread(0.55, width - 0.55, maxi(1, roundi(width / 3.0)))
+		kit_panes(bays_inside, [_g + 2.3], 1.18, 1.65, UM_GLASS.darkened(0.12), 0.05, false)
+		kit_panes(bays_inside, [_g + 5.8, _g + 9.3, _g + 12.8, _g + 16.3, _g + 19.8, _g + 23.2],
+				1.18, 1.65, UM_GLASS.darkened(0.12))

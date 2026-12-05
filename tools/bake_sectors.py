@@ -139,6 +139,7 @@ SITE_NAMES = ["Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "R
               'Dom Katolicki "Roma"',  # Named outline, west wing and auditorium.
               "Mercure Warszawa Grand", "Mercure Warszawa Centrum",
               "Polska Grupa Energetyczna", "Centrum Giełdowe",
+              "Central Point",  # Row 205: tower, podium and recessed ground-floor parts
               "Biblioteka Publiczna m.st. Warszawy"]  # Koszykowa library's unnamed rear halls
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
@@ -149,6 +150,12 @@ SITE_AREAS = [
     (1389, 663, 1419, 701),      # port_majami
     (1383, 738, 1480, 902),      # port_halls and port_wtw
     (1302, 743, 1326, 783),      # port_boatyard
+    (-1841.0, -1094.0, -1837.0, -1089.0),  # Opera: west slab
+    (-1797.0, -1140.0, -1792.0, -1136.0),  # Opera: palace range
+    (-1771.0, -1080.0, -1766.0, -1076.0),  # Opera: east slab
+    (-1600.0, -88.0, -1520.0, -9.0),      # Igrek's slab, stairs and low court wings
+    (-1444.0, -331.0, -1429.0, -293.0),   # Brenkin's two adjoining ranges
+    (-1982.0, -826.0, -1978.0, -822.0),   # Trachtenberg's courtyard outline
     (-1094.0, 758.0, -1086.0, 765.0),       # Dom Katolicki Roma: unnamed rear stage and dressing wing
     (-253.0, -1350.0, -250.0, -1347.0),     # Bednarska 2/4: the unnamed hall in the bathhouse's LoD2 run
     (-1660.0, 811.0, -1647.0, 823.0),       # Aleje Jerozolimskie 89 (Kemal): the long unnamed slab

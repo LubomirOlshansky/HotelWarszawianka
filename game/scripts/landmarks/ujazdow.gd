@@ -7787,3 +7787,173 @@ func _strzelnica_fronts(hall: PackedVector2Array) -> void:
 	kit_lesenes(door, door, _g + 0.10, _g + 2.21, 1, STRZELNICA_FRAME, 0.13)
 	width = kit_front_out(hall[0], hall[1], _out(hall, hall[0], hall[1]))
 	kit_shade(0.08, width - 0.08, _g + STRZELNICA_EAVE - 0.05, 0.18, STRZELNICA_WALL)
+
+
+# --- Development ministry (docs/landmarks/specs/ministerstwo_rozwoju.md) ------------------------
+
+const MIN_ROZ_WALL := Color("#b9b3a6")
+const MIN_ROZ_BASE := Color("#807970")
+const MIN_ROZ_ROOF := Color("#555c62")
+const MIN_ROZ_CORNICE := 15.8
+const MIN_ROZ_DECK := 19.6
+
+
+## The two courtyard voids run through the perimeter, with the low hall in the smaller court.
+func _build_ministerstwo_rozwoju(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var origin := Vector2(-181.9, 556.2)
+	kit_front(origin, origin + Vector2(0.283, 0.959))
+	var body := _lpoly([
+		[0.0, -20.0], [114.75, -20.6], [115.1, 37.5], [0.15, 38.0],
+		[-0.85, 23.0], [0.1, 18.0], [4.08, 17.9], [4.05, 0.0], [0.0, 0.0],
+	])
+	var base := _lpoly([
+		[0.0, -17.6], [112.5, -18.2], [112.85, 37.5], [0.15, 38.0],
+		[-0.85, 23.0], [0.1, 18.0], [4.08, 17.9], [4.05, 0.0], [0.0, 0.0],
+	])
+	var attic := _lpoly([
+		[1.25, -18.7], [113.4, -19.35], [113.7, 36.2], [1.55, 36.55],
+		[0.56, 23.3], [1.36, 19.3], [5.38, 19.15], [5.35, -1.3], [1.27, -1.3],
+	])
+	var north_court := _lrect(Rect2(12.2, -4.8, 52.1, 27.2))
+	var south_court := _lrect(Rect2(76.7, -4.9, 26.1, 27.2))
+	_cap(north_court, _g + 0.05, Color("#8a584d"))
+	_cap(south_court, _g + 0.05, Color("#777473"))
+	_holes = [north_court, south_court]
+	_prism(base, _g - 0.8, _g + 4.4, MIN_ROZ_BASE, Color.TRANSPARENT)
+	_prism(body, _g + 4.4, _g + MIN_ROZ_CORNICE, MIN_ROZ_WALL, MIN_ROZ_ROOF)
+	_prism(attic, _g + MIN_ROZ_CORNICE, _g + MIN_ROZ_DECK, MIN_ROZ_WALL.darkened(0.06), MIN_ROZ_ROOF)
+	_soffit(_lpoly([[0.0, -20.0], [114.75, -20.6], [114.77, -18.2],
+			[112.5, -18.2], [0.0, -17.6]]),
+			_g + 4.4, MIN_ROZ_BASE)
+	_soffit(_lpoly([[112.5, -18.2], [114.77, -18.2], [115.1, 37.5], [112.85, 37.5]]),
+			_g + 4.4, MIN_ROZ_BASE)
+	_collide(base)
+	for court: PackedVector2Array in _holes:
+		for i in court.size():
+			var a := court[i]
+			var b := court[(i + 1) % court.size()]
+			_wall(a, b, _g - 0.8, _g + MIN_ROZ_DECK, -_out(court, a, b), MIN_ROZ_WALL)
+		_collide(court)
+	_holes.clear()
+
+	var hall := _w(90.2, 8.0)
+	var drum := _circle(hall, 10.45, 24)
+	var shoulder := _circle(hall, 8.62, 24)
+	var crown := _circle(hall, 5.15, 24)
+	var dome := Color("#566b7c")
+	_prism(drum, _g + 0.04, _g + 4.5, MIN_ROZ_BASE, Color.TRANSPARENT)
+	_frustum(drum, _g + 4.5, shoulder, _g + 7.5, dome)
+	_frustum(shoulder, _g + 7.5, crown, _g + 8.95, dome)
+	_pyramid(crown, _g + 8.95, _g + 9.4, dome)
+	_collide(drum)
+
+	for housing: Rect2 in [
+		Rect2(5.5, -9.8, 3.4, 2.15), Rect2(8.1, 27.6, 3.5, 2.35),
+		Rect2(68.4, -0.2, 2.75, 2.5), Rect2(68.4, 6.2, 3.1, 3.75),
+		Rect2(68.4, 12.2, 2.75, 2.15),
+	]:
+		_lbox(housing.position.x, housing.position.y, housing.size.x, housing.size.y,
+				_g + MIN_ROZ_DECK, _g + 22.1, MIN_ROZ_WALL.darkened(0.30), M_STONE, MIN_ROZ_ROOF.lightened(0.14))
+	for bank: Rect2 in [
+		Rect2(33.0, -12.9, 23.0, 0.55), Rect2(89.0, -12.9, 22.0, 0.55),
+		Rect2(34.0, 29.5, 23.0, 0.55), Rect2(89.0, 29.5, 20.0, 0.55),
+	]:
+		_lbox(bank.position.x, bank.position.y, bank.size.x, bank.size.y,
+				_g + MIN_ROZ_DECK, _g + 20.16, MIN_ROZ_ROOF.lightened(0.36))
+	_min_roz_elevations(body, base, attic, [north_court, south_court])
+
+
+const MIN_ROZ_FRAME := Color("#4c504e")
+const MIN_ROZ_GLASS := Color("#6e777c")
+const MIN_ROZ_SQUARE := [
+	1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.25,
+	1.25, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+]
+const MIN_ROZ_SOUTH := [1, 1, 1, 1, 1, 1.15, 1.15, 1.15, 1.15, 1, 1, 1, 1, 1]
+
+
+## The two gallery faces share the same floor levels, with a separate recessed back wall.
+func _min_roz_elevations(body: PackedVector2Array, base: PackedVector2Array,
+		attic: PackedVector2Array, courts: Array) -> void:
+	var floors := [_g + 5.55, _g + 8.92, _g + 12.25]
+	var stone := MIN_ROZ_WALL.darkened(0.16)
+	for edge in [0, 1]:
+		var rhythm := MIN_ROZ_SQUARE if edge == 0 else MIN_ROZ_SOUTH
+		var out := _out(body, body[edge], body[edge + 1])
+		var width := kit_front_out(body[edge], body[edge + 1], out)
+		kit_night("public_dark")
+		var bays := kit_rhythm(1.3, width - 1.3, rhythm)
+		for floor_y: float in floors:
+			kit_casements(bays, [floor_y], 1.8, 0.85, MIN_ROZ_FRAME, MIN_ROZ_GLASS,
+					Bars.MULLION if edge == 0 and floor_y < floors[2] else Bars.NONE,
+					false, stone if edge == 0 else Color.TRANSPARENT)
+		kit_face(0.03)
+		for y: float in [_g + 7.91, _g + 11.25, _g + 15.65]:
+			kit_shade(0.45, width - 0.45, y, 0.15, MIN_ROZ_WALL)
+		kit_face(0.0)
+		if edge == 0:
+			kit_flood(FLOOD_WARM)
+			for i in range(2, bays.size() - 2, 4):
+				var pier := (bays[i] + bays[i + 1]) * 0.5
+				kit_lesenes(pier, pier, _g + 4.52, _g + 15.5, 1, MIN_ROZ_WALL, 0.56)
+			_flood = false
+
+		# Long square columns stand under the overhang. The glazing sits behind them.
+		var openings := 29 if edge == 0 else 12
+		kit_face(-0.17)
+		for i in openings + 1:
+			var pier := lerpf(1.35, width - 1.35, float(i) / float(openings))
+			if edge == 0 and i % 4 == 2:
+				kit_flood(FLOOD_WARM)
+			kit_ledge(pier - 0.28, pier + 0.28, _g + 0.56, 3.8, stone, 0.47)
+			_flood = false
+		kit_ledge(0.2, width - 0.5, _g + 0.04, 0.54, MIN_ROZ_BASE, 0.32)
+		if edge == 0:
+			kit_ledge(width * 0.5 - 5.4, width * 0.5 + 5.4, _g + 0.04, 0.24, stone, 1.16)
+			kit_ledge(width * 0.5 - 5.15, width * 0.5 + 5.15, _g + 0.29, 0.22, stone, 0.75)
+		width = kit_front_out(base[edge], base[edge + 1], out)
+		kit_night("public_dark")
+		kit_shade(0.4, width - 0.6, _g + 4.29, 3.59, MIN_ROZ_BASE.darkened(0.24))
+		for u: float in _spread(1.5, width - 1.5, openings):
+			if edge == 0 and absf(u - width * 0.5) < 3.8:
+				continue
+			kit_panes([u], [_g + 0.9], 2.05, 2.42, MIN_ROZ_GLASS.darkened(0.23), 0.08, false)
+		if edge == 0:
+			for offset: float in [-1.92, 0.0, 1.92]:
+				var door := width * 0.5 + offset
+				kit_lobby(door - 0.86, door + 0.86, 3.35, Color("#b29a78"), true)
+		width = kit_front_out(attic[edge], attic[edge + 1], _out(attic, attic[edge], attic[edge + 1]))
+		kit_night("public_dark")
+		kit_casements(kit_rhythm(1.25, width - 1.25, rhythm), [_g + 16.62],
+				1.4, 0.72, MIN_ROZ_FRAME, MIN_ROZ_GLASS, Bars.NONE, false)
+
+	# The west range and the two courts use the quieter punched-window pattern.
+	var width := kit_front_out(body[2], body[3], _out(body, body[2], body[3]))
+	kit_night("public_dark")
+	kit_panes(_spread(1.25, width - 1.25, 29), [_g + 1.5, _g + 5.55, _g + 8.92, _g + 12.25],
+			1.66, 1.74, MIN_ROZ_GLASS.darkened(0.14))
+	width = kit_front_out(attic[2], attic[3], _out(attic, attic[2], attic[3]))
+	kit_night("public_dark")
+	kit_panes(_spread(1.25, width - 1.25, 29), [_g + 16.62], 1.45, 1.36, MIN_ROZ_GLASS)
+	for end: Array in [[3, [-1.1, 1, 1, -0.75]], [6, [1, 1, 1, 1, 1]], [8, [-0.75, 1, 1, -1.1]]]:
+		var edge: int = end[0]
+		var next := (edge + 1) % body.size()
+		width = kit_front_out(body[edge], body[next], _out(body, body[edge], body[next]))
+		kit_night("public_dark")
+		kit_casements(kit_rhythm(0.35, width - 0.35, end[1]), floors, 1.7, 0.69,
+				MIN_ROZ_FRAME, MIN_ROZ_GLASS, Bars.MULLION, false)
+		width = kit_front_out(attic[edge], attic[next], _out(attic, attic[edge], attic[next]))
+		kit_night("public_dark")
+		kit_panes(kit_rhythm(0.35, width - 0.35, end[1]), [_g + 16.62], 1.26, 1.32, MIN_ROZ_GLASS)
+	for court: PackedVector2Array in courts:
+		for i in court.size():
+			var a := court[i]
+			var b := court[(i + 1) % court.size()]
+			width = kit_front_out(a, b, -_out(court, a, b))
+			kit_night("public_dark")
+			kit_panes(_spread(1.2, width - 1.2, roundi(width / 3.7)),
+					[_g + 5.55, _g + 8.92, _g + 12.25, _g + 16.62],
+					1.54, 1.62, MIN_ROZ_GLASS)

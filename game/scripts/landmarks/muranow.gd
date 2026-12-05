@@ -5889,3 +5889,165 @@ func _cg_entries(footprint: PackedVector2Array) -> void:
 	kit_shade(width * 0.5 - 5.5, width * 0.5 + 5.5, _g + 7.35, 0.83, CG_FRAME)
 	kit_face(0.05)
 	kit_letters("MARKET 4", width * 0.5, _g + 6.63, 0.61, Color("#c4bf71"), M_LAMP)
+
+
+# --- Chamber Opera and the buildings around its garden (Row 205) -------------------------
+
+const OPERA_WALL := Color("#dcd9cd")
+const OPERA_METAL := Color("#778c79")
+const OPERA_HALL_METAL := Color("#63786d")
+const OPERA_EAVE := 8.2
+
+
+func _find_opera_kameralna(theatre: PackedVector2Array) -> void:
+	var palace := _outline_at(Vector2(-1794.0, -1138.3))
+	var west := _outline_at(Vector2(-1845.0, -1104.0))
+	var east := _outline_at(Vector2(-1782.0, -1093.0))
+	if theatre.size() >= 3 and palace.size() >= 3 and west.size() >= 3 and east.size() >= 3:
+		# The bent east slab's LoD2 run midpoint lies just outside its mapped footprint.
+		var east_run := _box_poly(Rect2(-1775.0, -1091.3, 2.0, 2.0))
+		_add_site("opera_kameralna", [theatre, palace, west, east, east_run])
+		sites[-1]["replaces_photo_front"] = "b374"
+
+
+func _build_opera_kameralna(site: Dictionary) -> void:
+	var zones: Array = site["zone"]
+	var theatre: PackedVector2Array = zones[0]
+	var palace: PackedVector2Array = zones[1]
+	var west: PackedVector2Array = zones[2]
+	var east: PackedVector2Array = zones[3]
+	_mode = M_STONE
+	_g = _ground_under(theatre)
+	var run := 0.0
+	for i in theatre.size():
+		var a := theatre[i]
+		var b := theatre[(i + 1) % theatre.size()]
+		var out := _out(theatre, a, b)
+		if i in [6, 7]:
+			kit_flood(FLOOD_CREAM)
+		_wall(a, b, _g - 0.7, _g + OPERA_EAVE, out, OPERA_WALL, run)
+		_flood = false
+		run += a.distance_to(b)
+	_cap(theatre, _g + OPERA_EAVE, OPERA_METAL)
+	_opera_kameralna_hall_roof()
+	_collide(theatre)
+	_opera_theatre_fronts(theatre)
+
+	_g = _ground_under(palace)
+	var palace_roof := Color("#ac5a3f")
+	_prism(palace, _g - 0.7, _g + 9.0, Color("#d9ceb9"), palace_roof)
+	kit_front(Vector2(-1768.7, -1141.4), Vector2(-1815.4, -1124.0))
+	_hip(24.9, 3.9, 24.9, 4.05, _g + 9.0, 3.9, palace_roof)
+	for u: float in [9.8, 20.9, 35.5]:
+		_lbox(u, 1.7, 0.72, 0.75, _g + 9.75, _g + 11.55, Color("#c8baa7"), M_STONE, palace_roof)
+		_hip(u, 1.7, 0.78, 0.81, _g + 11.55, 0.7, palace_roof)
+	_collide(palace)
+	_opera_palace_fronts(palace)
+
+	_g = _ground_under(west)
+	_prism(west, _g - 0.7, _g + 14.5, Color("#c9c8bc"), Color("#77897e"))
+	_parapet(west, _g + 14.5, 0.28, Color("#a0a79a"))
+	_collide(west)
+	_opera_housing_fronts(west, false)
+	_g = _ground_under(east)
+	_prism(east, _g - 0.7, _g + 17.3, Color("#bab4b5"), Color("#686b71"))
+	_parapet(east, _g + 17.3, 0.28, Color("#9f9b9c"))
+	_collide(east)
+	_opera_housing_fronts(east, true)
+
+
+## Sloping apron around the raised hall, then the gable at the garden and the hip at the back.
+func _opera_kameralna_hall_roof() -> void:
+	kit_front(Vector2(-1818.2, -1091.7), Vector2(-1828.2, -1113.0))
+	var apron := _lpoly([[0.0, 0.0], [23.5, 0.0], [21.8, 20.4], [0.0, 20.5]])
+	var hall := _lpoly([[0.0, 3.8], [18.5, 3.8], [18.5, 16.9], [0.0, 16.9]])
+	_frustum(apron, _g + OPERA_EAVE, hall, _g + 9.55, OPERA_METAL)
+	_prism(hall, _g + 9.55, _g + 10.1, OPERA_HALL_METAL.darkened(0.18), Color.TRANSPARENT)
+	var ridge := _lpoly([[0.0, 10.29], [13.7, 10.29], [13.7, 10.41], [0.0, 10.41]])
+	for i in 4:
+		var j := (i + 1) % 4
+		var a := Vector3(hall[i].x, _g + 10.1, hall[i].y)
+		var b := Vector3(hall[j].x, _g + 10.1, hall[j].y)
+		var c := Vector3(ridge[j].x, _g + 13.1, ridge[j].y)
+		var d := Vector3(ridge[i].x, _g + 13.1, ridge[i].y)
+		var n := (b - a).cross(d - a).normalized()
+		var out := _out(hall, hall[i], hall[j])
+		if Vector2(n.x, n.z).dot(out) < 0.0:
+			n = -n
+		if i == 3:
+			kit_flood(FLOOD_CREAM)
+		_quad(a, b, c, d, n, OPERA_WALL if i == 3 else OPERA_HALL_METAL,
+				Vector2(0.0, a.y - _g), Vector2(a.distance_to(b), b.y - _g),
+				Vector2(a.distance_to(b), c.y - _g), Vector2(0.0, d.y - _g), 13.1)
+		_flood = false
+	_cap(ridge, _g + 13.1, OPERA_HALL_METAL)
+
+const OPERA_ACCENT := Color("#566f67")
+const OPERA_FRAME := Color("#493c33")
+const OPERA_GLASS := Color("#616669")
+
+
+func _opera_theatre_fronts(ring: PackedVector2Array) -> void:
+	var width := kit_front_out(ring[6], ring[8], Vector2(0.44, 0.90))
+	var bays := kit_rhythm(0.7, width - 0.7, [1, 1.8, 1])
+	kit_night("public_dark")
+	kit_tenement_window(bays[1], _g + 4.55, 1.36, 0.83, OPERA_FRAME, OPERA_ACCENT, Head.ARCH, OPERA_GLASS)
+	for i in [0, 2]:
+		kit_casement(bays[i], _g + 2.5, 2.24, 0.57, OPERA_FRAME, OPERA_GLASS, Bars.CROSS)
+	kit_gateway(bays[1], _g + 0.16, 3.2, 1.18, OPERA_ACCENT, false)
+	for side: float in [-1.0, 1.0]:
+		var door := bays[1] + side * 0.51
+		kit_lobby(door - 0.42, door + 0.42, 2.62, Color("#d8bb8d"))
+	kit_ledge(bays[1] - 1.65, bays[1] + 1.65, _g + 0.14, 0.16, OPERA_ACCENT, 0.65)
+	kit_shade(0.28, width - 0.28, _g + 7.86, 0.25, OPERA_WALL)
+	for i in [0, 1, 12]:
+		var b := ring[(i + 1) % ring.size()]
+		width = kit_front_out(ring[i], b, _out(ring, ring[i], b))
+		var rhythm := [1, 1, 1.3, 1, 1]
+		if i == 1:
+			rhythm = [-0.8, 1, 1, 1, 1, 1]
+		elif i == 12:
+			rhythm = [1, 1, 1, 1, 1, -0.8]
+		kit_night("public_dark")
+		kit_casements(kit_rhythm(0.8, width - 0.8, rhythm), [_g + 2.1], 2.7, 0.6,
+				OPERA_FRAME, OPERA_GLASS, Bars.CROSS, false)
+		kit_shade(0.28, width - 0.28, _g + 7.86, 0.25, OPERA_WALL)
+
+
+func _opera_palace_fronts(ring: PackedVector2Array) -> void:
+	for i in [2, 4, 6]:
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(ring[i], b, _out(ring, ring[i], b))
+		kit_night("public_dark")
+		if i == 4:
+			var bays := kit_rhythm(1.1, width - 1.1, [1, 1, 1, 1, 1, 1, 1.6, 1, 1, 1, 1, 1, 1])
+			kit_casements(bays, [_g + 1.85, _g + 5.45], 1.8, 0.54, OPERA_FRAME, OPERA_GLASS, Bars.MULLION, false)
+			kit_lesenes(bays[6] - 2.1, bays[6] + 2.1, _g + 0.45, _g + 8.30, 2, OPERA_ACCENT.lightened(0.33), 0.18)
+		else:
+			kit_panes(kit_rhythm(1.0, width - 1.0, [1, 1, 1, 1, 1]), [_g + 1.85, _g + 5.45], 0.92, 1.7, OPERA_GLASS)
+		kit_shade(0.28, width - 0.28, _g + 8.67, 0.24, Color("#d9ceb9"))
+
+
+func _opera_housing_fronts(ring: PackedVector2Array, east: bool) -> void:
+	var street := 0 if east else 1
+	var court := 15 if east else 6
+	var rhythm := [1, 1, -0.6, 1.7, 1, 1, -0.6, 1.7, 1, 1] if east 			else [2, 1, 1, -0.6, 1, 1, 2, 1, -0.6, 1, 1, 2]
+	var floors := 5 if east else 4
+	var rows := []
+	for j in floors:
+		rows.append(_g + 1.4 + j * 3.15)
+	for i in [street, court]:
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(ring[i], b, _out(ring, ring[i], b))
+		kit_night("flats_warm")
+		kit_flat(4.6)
+		if i == street:
+			var bays := kit_rhythm(0.65, width - 0.65, rhythm)
+			kit_casements(bays, rows.slice(1), 1.38, 0.7, OPERA_FRAME, OPERA_GLASS, Bars.NONE, false)
+			kit_panes(bays, rows.slice(0, 1), 1.25, 1.4, OPERA_GLASS)
+		else:
+			var bays := []
+			for j in maxi(3, roundi(width / 4.4)):
+				bays.append(1)
+			kit_panes(kit_rhythm(0.7, width - 0.7, bays), rows.slice(1, 3), 1.35, 1.4, OPERA_GLASS)
+		kit_shade(0.28, width - 0.28, _g + (16.95 if east else 14.15), 0.22, OPERA_WALL)
