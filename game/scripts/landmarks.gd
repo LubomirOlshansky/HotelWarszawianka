@@ -225,6 +225,9 @@ const INFO := {
 	"pasaz_muranow": ["Pasaż Muranów",
 			"Galeria przy alei Jana Pawła II z witrynami pod wysuniętym piętrem.",
 			"A gallery on Jana Pawła II with shops under a projecting floor."],
+	"ibis_stare_miasto": ["Hotel Żuraw",
+			"Hotel na Muranowskiej z zaokrąglonym narożnikiem i podcieniem.",
+			"A hotel on Muranowska with a rounded corner and a covered walk."],
 	"plywalnia_foka": ["Pływalnia Foka",
 			"Pływalnia przy Esperanto 5 z łukowym dachem i świetlikami.",
 			"A blue swimming hall at Esperanto 5 with a curved roof and skylights."],
@@ -704,6 +707,15 @@ const INFO := {
 	"ministerstwo_sprawiedliwosci": ["Ministerstwo Sprawiedliwości",
 			"Kremowy gmach belle époque z mansardowym dachem i portalami.",
 			"A cream belle-époque block with mansard roofs, dormers and portals."],
+	"pomnik_reagana": ["Pomnik Ronalda Reagana", "Brązowa postać przy granitowej mównicy.", "A bronze speaker at a granite lectern."],
+	"pomnik_dmowskiego": ["Pomnik Romana Dmowskiego", "Figura z brązu wyrasta z bloku.", "A bronze figure rises from a solid block."],
+	"pomnik_roweckiego": ["Pomnik Stefana Roweckiego „Grota”", "Postać w płaszczu wykuta w granicie.", "A granite figure carved in a long coat."],
+	"pomnik_paderewskiego": ["Pomnik Ignacego Jana Paderewskiego", "Siedząca figura obok ogrodu różanego.", "A seated bronze next to the rose garden."],
+	"pomnik_korfantego": ["Pomnik Wojciecha Korfantego", "Brązowa figura obok czarnego granitu.", "A bronze figure beside a black granite block."],
+	"pomnik_daszynskiego": ["Pomnik Ignacego Daszyńskiego", "Brązowa postać przy mównicy.", "A bronze figure at a rostrum."],
+	"pomnik_kosciuszki": ["Pomnik Tadeusza Kościuszki", "Brązowy posąg na jasnym granitowym cokole.", "A bronze figure on a pale granite pedestal."],
+	"pomnik_solidarnosci": ["Pomnik Solidarności", "Rdzawa stal przecina betonową ścianę.", "Weathering steel cuts through a concrete wall."],
+	"memorial_wolnego_slowa": ["Memoriał Wolnego Słowa", "Czarna wstęga unosi się nad placem.", "A black ribbon rises from the square."],
 	"witos": ["Pomnik Wincentego Witosa",
 			"Premier z brązu w płaszczu u zbiegu Ujazdowskich i Wiejskiej.",
 			"The bronze premier in an open coat at Ujazdowskie and Wiejska."],
@@ -875,6 +887,12 @@ const INFO := {
 	"park_avenue": ["Park Avenue",
 			"Kamienne skrzydło i szklana wieża przy Wspólnej.",
 			"A stone wing and glass tower on Wspólna."],
+	"warsaw_towers": ["Warsaw Towers",
+			"Biurowiec przy Siennej 39 z wygiętą fasadą nad ceglastym cokołem.",
+			"A bowed office tower over a brick-coloured base at Sienna 39."],
+	"dworzec_gdanski": ["Dworzec Warszawa Gdańska",
+			"Stacja kolejowa i przesiadka do metra na północnym krańcu Muranowa.",
+			"Railway station and metro interchange in northern Muranow."],
 	"zegar": ["Kamienica pod Zegarem",
 			"Secesyjna kamienica z zegarem przy Chłodnej 20.",
 			"An Art Nouveau tenement with a clock at Chłodna 20."],
@@ -2286,6 +2304,9 @@ func _find_sites() -> void:
 	_find_wielopolskich()
 	_find_ministerstwo_sprawiedliwosci()
 	_find_witos()
+	_find_approach_monuments()
+	_find_pomnik_kosciuszki()
+	_find_kopernika_mysia_memorials()
 	_find_pomnik_ak()
 	_find_kancelaria_senatu()
 	_find_wolf_nullo()
@@ -2513,6 +2534,9 @@ func _find_sites() -> void:
 		_add_site(key, [outline])
 		if key == "centrum_jasna":
 			sites[-1]["replaces_photo_front"] = "b11867"
+	_find_ibis_stare_miasto()
+	_add_site("warsaw_towers", [_landmark(INFO["warsaw_towers"][0])])
+	_find_dworzec_gdanski(_landmark(INFO["dworzec_gdanski"][0]))
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
 	_find_desa_unicum()
@@ -2922,6 +2946,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_collegium_anatomicum(s)
 			"park_avenue":
 				_build_park_avenue(s)
+			"warsaw_towers":
+				_build_warsaw_towers()
+			"dworzec_gdanski":
+				_build_dworzec_gdanski(s, String(INFO[key][0]).split(" ", true, 1)[1].to_upper())
 			"zegar":
 				_build_zegar(s)
 			"sanepid":
@@ -3263,6 +3291,27 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_ministerstwo_sprawiedliwosci(s)
 			"witos":
 				_build_witos(s)
+			"pomnik_reagana", "pomnik_dmowskiego", "pomnik_roweckiego", "pomnik_paderewskiego", \
+					"pomnik_korfantego", "pomnik_daszynskiego":
+				_build_approach_monument(s)
+				if key in ["pomnik_reagana", "pomnik_roweckiego"]:
+					# The smallest statues need two by two tap cells. Keep their ownership zones tight.
+					var centre: Vector2 = APPROACH_MONUMENTS[key][0]
+					kit_front(centre, centre + Vector2.RIGHT)
+					var tap := Rect2(centre - Vector2(4.1, 4.1), Vector2(8.2, 8.2))
+					_mark_zone({"box": tap, "zone": [_rect(0.0, 0.0, 4.1, 4.1)]})
+				else:
+					_mark_zone(s)
+			"pomnik_kosciuszki":
+				_build_pomnik_kosciuszki(str(INFO[key][0]).split(" ", true, 1)[1].to_upper())
+				_mark_zone(s)
+			"pomnik_solidarnosci":
+				_build_pomnik_solidarnosci()
+				_mark_zone(s)
+			"memorial_wolnego_slowa":
+				_build_memorial_wolnego_slowa()
+				var tip := [s["zone"][0]]
+				_mark_zone({"box": _box_of(tip), "zone": tip})
 			"kancelaria_senatu":
 				_build_kancelaria_senatu(s)
 			"wolf_nullo":
@@ -3333,6 +3382,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_kamienica_muranow(s)
 			"pasaz_muranow":
 				_build_pasaz_muranow(s)
+			"ibis_stare_miasto":
+				_build_ibis_stare_miasto(s)
 			"plywalnia_foka":
 				_build_plywalnia_foka(s)
 			"dom_studencki_4":

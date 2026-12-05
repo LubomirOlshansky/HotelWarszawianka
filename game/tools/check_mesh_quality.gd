@@ -38,6 +38,17 @@ const BUDGET := {
 	"lilpopow_warecka": 2075, "rezydencja_warecka": 1800, "arkada": 1480,  # Row 209 spec budgets
 	"biurowiec_sklepienie": 1450, "prokuratura_praga": 1250, "kamienica_rozyckiego": 1250,
 	"helvetia": 2650, "zus_senatorska": 2650,  # Row 210, Phase 1 spec budgets.
+	"ibis_stare_miasto": 2650,  # Row 211, pre-build facade budget.
+	"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
+	"pomnik_reagana": 240,
+	"pomnik_dmowskiego": 280,
+	"pomnik_roweckiego": 190,
+	"pomnik_paderewskiego": 290,
+	"pomnik_korfantego": 420,
+	"pomnik_daszynskiego": 280,
+	"pomnik_kosciuszki": 740,
+	"pomnik_solidarnosci": 320,
+	"memorial_wolnego_slowa": 170,
 	"plac_zamkowy_north": 5000,
 	"zaglebie_row": 850,
 	"nowolipie17b": 2250,
