@@ -1901,6 +1901,8 @@ for s in $want; do
 		turntable) check turntable '^check_turntable:' --script res://tools/check_turntable.gd ;;
 		freecam) check freecam '^check_free_cam:' --script res://tools/check_free_cam.gd ;;
 		ghostgate) check ghostgate '^check_ghost_gate:' --script res://tools/check_ghost_gate.gd ;;
+		# The rising chase (camera rework 2026-12-05): the angle's curve, the sight rule, rates, Obraz's row, old saves, main.gd's wiring.
+		camera) check camera '^check_camera:' --script res://tools/check_camera.gd ;;
 		boatrace) check boatrace '^check_boat_race:' --script res://tools/check_boat_race.gd ;;
 		dekalog) check dekalog '^check_dekalog_tour:' --script res://tools/check_dekalog_tour.gd ;;
 		kinotour) check kinotour '^check_kino_tour:' --script res://tools/check_kino_tour.gd ;;

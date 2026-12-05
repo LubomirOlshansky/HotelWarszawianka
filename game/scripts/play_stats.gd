@@ -70,8 +70,8 @@ const EVENTS := {
 			"t_play_s": TYPE_INT},
 	## Quality audit 2026-12-04 (the 200-player test): what each launch plays on, not only what was
 	## changed (`setting`). `angle` the camera's degrees (90 top-down), `choice` auto or the level the
-	## player picked, `quality` the level drawn, `auto_drop` Auto's saved steps down (quality_keep.gd).
-	"settings_now": {"angle": TYPE_INT, "choice": TYPE_STRING, "quality": TYPE_STRING, "auto_drop": TYPE_INT,
+	## player picked, `quality` the level drawn, `camera` the view (camera rework 2026-12-05: CAMERAS), `auto_drop` Auto's saved steps down (quality_keep.gd).
+	"settings_now": {"angle": TYPE_INT, "camera": TYPE_STRING, "choice": TYPE_STRING, "quality": TYPE_STRING, "auto_drop": TYPE_INT,
 			"fps": TYPE_INT, "controls": TYPE_STRING, "pads": TYPE_INT, "handling": TYPE_INT, "grade": TYPE_INT,
 			"traffic": TYPE_INT, "image_full": TYPE_BOOL, "text_large": TYPE_BOOL, "collide": TYPE_INT,
 			"lane_assist": TYPE_BOOL, "calm": TYPE_BOOL},
@@ -255,13 +255,21 @@ func choice_name() -> String:
 	return "auto" if q == Tiers.AUTO else slug(Tiers.NAMES[q]) if q >= 0 and q < Tiers.NAMES.size() else str(q)
 
 
+## The camera views' names (follow_camera.gd VIEW_*) for `settings_now`.
+const CAMERAS := ["classic", "top", "aerial", "rising", "top_follow"]
+
+
+static func camera_name(view: int) -> String:
+	return CAMERAS[view] if view >= 0 and view < CAMERAS.size() else str(view)
+
+
 ## The launch's snapshot of the settings played on (`settings_now`).
 func snapshot() -> Dictionary:
 	if settings == null:
 		return {}
 	var s: Object = settings
 	var top := int(s.camera_view) == FollowCamera.VIEW_TOP_DOWN
-	return {"angle": 90 if top else roundi(float(s.pitch)), "choice": choice_name(), "quality": str(quality_now.call()),
+	return {"angle": 90 if top else roundi(float(s.pitch)), "camera": camera_name(int(s.camera_view)), "choice": choice_name(), "quality": str(quality_now.call()),
 			"auto_drop": int(s.auto_drop), "fps": int(s.fps), "controls": str(s.controls), "pads": int(s.pads),
 			"handling": int(s.handling), "grade": int(s.grade), "traffic": int(s.traffic), "image_full": bool(s.image_full),
 			"text_large": bool(s.text_large), "collide": int(s.collide), "lane_assist": bool(s.lane_assist), "calm": bool(s.calm)}

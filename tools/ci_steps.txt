@@ -35,6 +35,7 @@ boot-run             smoke
 buses                quick
 callcards            quick
 calls-soak           local     slow
+camera               quick
 campus               quick
 cassettes            quick
 centralnataxis       smoke
