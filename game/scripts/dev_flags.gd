@@ -468,8 +468,8 @@ var _no_soft := false
 ## 7 pass it). --no-soft wins over it and over the setting for the whole run (its sectors are built
 ## with no soft list, so nothing could turn them breakable).
 var _flag_soft := false
-## W2 of the walls look: --barriers=classic|typed (&"" when not given), set into solidity.gd before
-## the city is built.
+## W2 of the walls look: --barriers=classic|typed|panels (&"" when not given: the palette's, panels
+## since 2026-12-05), set into solidity.gd before the city is built.
 var _flag_barriers := &""
 ## --push-parked=X,Z (step 8a, for shots; needs --soft): the parked car nearest X,Z slides off its bay
 ## sideways as a push would send it, once its sector is in (main.gd, `soft_things.gd` `push_near`).

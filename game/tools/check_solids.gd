@@ -2,7 +2,9 @@ extends SceneTree
 ## The city objects plan, step 1 (docs/design/city-objects-plan.md; build plan item 0): every
 ## collider face of the city knows its class (scripts/solidity.gd, data/object_palette.json).
 ##   S1 in each of SECTORS, the faces per class are the same on the runtime path (map_builder.gd
-##      build_sector) and the prebuilt path (map/sectors/s_<i>_<j>.scn), and their total is TOTAL;
+##      build_sector) and the prebuilt path (map/sectors/s_<i>_<j>.scn), and their total is
+##      TOTAL_TYPED in the default look (panels since the walls look's switch-on, 2026-12-05) or
+##      `--barriers=typed`, TOTAL with `--barriers=classic` (the prebuilt city baked in that look);
 ##   S2 every StaticBody3D in those sectors is a class's body: named Solid_<class> (or, TD-26, the
 ##      soft lines' SoftHard_<class>), with meta "solid" = a class solidity.gd knows, and nothing but
 ##      its own class's shapes;
@@ -10,8 +12,10 @@ extends SceneTree
 ##      both paths (index.json built, index.res loaded);
 ##   S4 the dressing scripts' bodies (street_details.gd, park_details.gd with monuments.gd's,
 ##      tamka.gd, plac_pieciu_rogow.gd, skwer_zlota.gd, ratusz_hub.gd) carry a known class.
-## TOTAL moves only with the map (a re-bake, a collider added or taken out on purpose): record the
-## new number here with the reason (`--record` prints it).
+## TOTAL_TYPED and TOTAL move only with the map (a re-bake, a collider added or taken out on purpose):
+## record the new number here with the reason (`--record` prints it, under the look's own name). Since
+## 2026-12-05 verify runs TOTAL_TYPED (the default look); a change measures it with its own `--record`
+## run, never from TOTAL's delta, and TOTAL with `--record --barriers=classic` on a classic bake.
 ## Prints `solids: OK (...)` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_solids.gd [-- --verbose --record --barriers=typed]
 
@@ -171,8 +175,9 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## UOKiK replaces the old LoD2 and OSM wall runs in (-2, 0) with its own perimeter.
 ## The other ten models lie outside the sampled sectors. A fresh scoped bake matched by class on both paths.
 const TOTAL := 46377
-## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
-## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
+## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (until the
+## switch-on of 2026-12-05 the palette's key was classic and verify ran TOTAL; since then it runs this,
+## the panels look's faces, which are typed's face for face: check_barrier_look 7): -147 faces, the typed fences' rails collide with one face
 ## per segment as railing_along's do (a slab has two), the `removed` fragments are not drawn. The
 ## soft lines are the same. Moves with TOTAL (a re-bake): `--record --barriers=typed` prints it.
 ## 2026-11-15, Plac Defilad (#848): 46355 → 46573 with the same sites (measured with `--record

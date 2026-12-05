@@ -485,7 +485,7 @@
 # street record names is in the library or on its wanted list), `overrides` runs
 # game/tools/check_object_overrides.gd (every id in game/data/road_objects.json names a barrier).
 # W2 of the walls look (2026-11-15): `barrierlook` runs game/tools/check_barrier_look.gd (the palette's
-# barrier_look is classic; every barrier type on the map has a `looks` row; the typed drawing's
+# barrier_look is the default the checks were measured in, panels since the switch-on of 2026-12-05; every barrier type on the map has a `looks` row; the typed drawing's
 # triangles and colliders per draw kind on a flat synthetic map; the alt colours stable). W4
 # (2026-11-16): and the panels look (no triangles, the typed colliders and soft lines, the pieces
 # and their panel indices; the whole map's pieces); `panelrule` runs game/tools/check_panel_rule.gd
