@@ -13,8 +13,9 @@ extends RefCounted
 ## Step 2 (the wall builder) adds the palette's barrier types ("types": one row per wall, fence,
 ## hedge, rail and guard rail look; `types`, `type_row`), drawn by city_barriers.gd. W2 of the walls
 ## look (docs/design/walls-true-to-life.md 6.1) adds the `looks` rows (one per barrier line type
-## `ty`; `looks`, `look_row`) and the key that picks between the two, `barrier_look` (classic, the
-## `types` rows, by default; `set_barrier_look` for `--barriers=`).
+## `ty`; `looks`, `look_row`) and the key that picks between the two, `barrier_look` (panels by
+## default since the switch-on of 2026-12-05; classic, the `types` rows, the fallback;
+## `set_barrier_look` for `--barriers=`).
 ##
 ## The answers: H hard (the car stops and slides, today's wall), S smash (it breaks, the car goes
 ## through for a share of its speed), P push (it gives way), R ride (the car drives over it),
@@ -136,7 +137,8 @@ static func type_row(id: StringName) -> Dictionary:
 
 
 ## W2: the look the city's barriers are drawn in: `set_barrier_look`'s override, else the palette's
-## `barrier_look` (classic: the `types` rows, today's drawing; typed: the `looks` rows).
+## `barrier_look` (panels by default since 2026-12-05: the `looks` rows with the panel rows as
+## instanced panels; typed: the `looks` rows; classic: the `types` rows, the drawing before).
 static func barrier_look() -> StringName:
 	return _look_override if _look_override != &"" else StringName(_looks["key"])
 
