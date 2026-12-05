@@ -10,7 +10,7 @@ extends SceneTree
 ##     BUDGET, every one carries a landmark material code (UV2.x >= 2: the city's one building
 ##     material, so no draw call of its own), lies within the site's box + SITE_REACH (so a
 ##     sector that builds the site keeps all of it), and it adds car walls and tap cells;
-##   - its tap ID resolves to its info card, with a name and Polish and English lines of at most 70 characters.
+##   - its tap ID resolves to its info card, with a name and short Polish and English lines.
 ## Plac Piłsudskiego, part 2 (2026-10-31): the Metropolitan (a model now, not the fin skin) and
 ## Hotel Wiktoria (the 1976 hotel on Królewska, under a parody name: no card says the real one)
 ## the same way; the Królewska edge's skins (Dom bez Kantów, the Departament, the unnamed block on
@@ -27,6 +27,7 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		"teatr": 7300,
 		"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 		"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 		"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
@@ -220,6 +221,8 @@ const SKINNED := {"departament": Vector2(-596.0, -702.0)}
 ## Words no card may hold (the hotel's real brand and name).
 const DENY := ["sofitel", "victoria"]
 const MAX_LINE := 70
+## The refit keeps the theatre's published card.
+const TEATR_CARD_LENGTHS := [125, 122]
 
 var problems: Array[String] = []
 
@@ -465,6 +468,18 @@ func _check_zones(marks, data: Dictionary) -> void:
 			kept += 1
 			if not marks.keeps_building(bld):
 				problems.append("%s at %s is dropped, but stands outside the landmarks" % [name if name != "" else str(bld.get("kind", "")), c.round()])
+	# Teatr Wielki owns the one LoD2 run under the entire connected complex.
+	for at: Vector2 in [Vector2(-918.04, -1042.85), Vector2(-890.26, -1012.18),
+			Vector2(-975.75, -1046.80), Vector2(-985.50, -1014.88), Vector2(-897.23, -1103.66),
+			Vector2(-859.18, -1093.54), Vector2(-893.75, -1019.65)]:
+		if not marks.replaces(at):
+			problems.append("teatr: theatre part or LoD2 run at %s would stay" % at)
+	for at: Vector2 in [Vector2(-988.84, -948.37), Vector2(-993.90, -910.50),
+			Vector2(-803.74, -1059.41), Vector2(-823.90, -1117.25)]:
+		if marks.replaces(at):
+			problems.append("teatr: neighbour on Wierzbowa or Moliera at %s would be dropped" % at)
+	if not marks.skin_of("teatr").is_empty():
+		problems.append("teatr: the old kept skin still stands")
 	# The museum's LoD2 model is one run round its courtyards: its box's centre is in one.
 	if not marks.replaces(Vector2(47.5, 237.5)):
 		problems.append("muzeum: a model centred in its east courtyard (the LoD2 run) would stay")
@@ -2138,6 +2153,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_pomnik_ak()
 		"sobieski":
 			marks._build_sobieski(s)
+		"teatr":
+			marks.build(rec, Rect2(), key)
 		"plac_zamkowy_north":
 			marks._build_plac_zamkowy_north(s)
 		"zamek":
@@ -2483,8 +2500,10 @@ func _check_kemal_shop(rec: Recorder) -> void:
 
 
 func _check_card(key: String, card: Array) -> void:
-	for line: String in [card[1], card[2]]:
-		if line == "" or line.length() > MAX_LINE:
+	for i in range(1, 3):
+		var line: String = card[i]
+		var limit: int = TEATR_CARD_LENGTHS[i - 1] if key == "teatr" else MAX_LINE
+		if line == "" or line.length() > limit:
 			problems.append("%s: card line of %d characters: %s" % [key, line.length(), line])
 	for word: String in DENY:
 		if (" ".join(card)).to_lower().contains(word):

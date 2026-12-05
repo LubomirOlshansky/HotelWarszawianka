@@ -10,7 +10,8 @@ extends "res://scripts/landmarks/works.gd"
 # --- the low-rise landmarks (the landmarks loop) -----------------------------------------------
 
 const SKINS := [
-	{"key": "teatr", "osm": "Teatr Wielki", "mode": M_MONUMENT, "wall": "#ddd2b6", "roof": "#7fa894"},
+	{"key": "teatr", "osm": "Teatr Wielki", "model": true, "mode": M_STONE,
+			"wall": TEATR_STONE, "roof": TEATR_COPPER},
 	# F's look check (2026-11-03): LoD2's steep roof slopes in the roof's tile (`steep`), and its
 	# walls on the river side of the courtyard in the Vistula front's cream (`pale`), not salmon.
 	# The Royal Castle is one model, whole (F, 2026-11-26, pass 3: old_town.gd `_build_zamek`): no LoD2 is left.

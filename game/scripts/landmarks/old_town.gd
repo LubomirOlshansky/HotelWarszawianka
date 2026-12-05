@@ -791,29 +791,21 @@ func _syrenka_figure(y: float) -> void:
 
 # --- Plac Małachowskiego and the Presidential Palace (2026-10-31) ------------------------------
 
-## Teatr Wielki (Antonio Corazzi, 1825-1833): the opera's mass stays LoD2's (a kept skin), and the
-## model adds what LoD2 flattens, the front on Plac Teatralny: a high rusticated base with wide
-## steps, the portico of eight Ionic columns under a heavy entablature and an attic crowned by a
-## sculpture group. Spec docs/landmarks/specs/teatr.md.
-## Frame: origin at the front's west end on the outline (the front runs 96.4 m), u along the
-## front, +v out of it (south-east, to the square).
+## The whole Teatr Wielki / Teatr Narodowy complex on Plac Teatralny.
 const TEATR := Vector2(-903.1, -952.5)
 const TEATR_AXIS := Vector2(0.7956, -0.6058)
-const TEATR_MID := 48.2
-const TEATR_STONE := Color("#eee6d0")
-const TEATR_BASE := Color("#cdc3a9")
-const TEATR_COLUMN := Color("#f1ead7")
-const TEATR_SCULPT := Color("#d9d2bf")
-## Portico column centres across the front, u from the middle: ten (T06-04, 2026-11-08).
-const TEATR_COLS := [-15.3, -11.9, -8.5, -5.1, -1.7, 1.7, 5.1, 8.5, 11.9, 15.3]
-const TEATR_HALF := 17.0          ## the portico's half width over its columns
-const TEATR_ARCADE := 8.6         ## the arcaded ground storey under the columns (F's photo, 2026-11-08)
-const TEATR_COL_H := 11.2         ## the columns' height
-const TEATR_ARCH := Color("#4a4136")    ## the arcade's openings in shade, lamp-lit at night
-const TEATR_PED_HALF := 15.0      ## the raised middle block and its pediment, half width
-const TEATR_RELIEF := Color("#cfc6ae")   ## the tympanum's relief, in the stone's shade
-const TEATR_BRONZE := Color("#4d5a52")   ## the quadriga's dark green-bronze (T06-04)
-const TEATR_COPPER := Color("#7fa894")   ## the green copper roofs (T06-08)
+const TEATR_STONE := Color("#e7e2d4")
+const TEATR_WHITE := Color("#e1dfd8")
+const TEATR_BASE := Color("#b4a993")
+const TEATR_COPPER := Color("#72998a")
+const TEATR_ROOF := Color("#50545a")
+const TEATR_GLASS := Color("#61747a")
+const TEATR_EAVE := 18.4
+const TEATR_FRAME := Color("#635c50")
+const TEATR_COLUMN := Color("#f0eadb")
+const TEATR_ARCH := Color("#56524a")
+const TEATR_RELIEF := Color("#c4baa8")
+const TEATR_BRONZE := Color("#4b5952")
 
 
 ## The Royal Castle (Zamek Królewski). Pass 1 kept LoD2's mass in its skin and added the stone
@@ -2617,122 +2609,380 @@ func _build_barbakan(site: Dictionary) -> void:
 	_collide(ring)
 
 
-func _build_teatr(_site: Dictionary) -> void:
-	_o = TEATR
-	_a = TEATR_AXIS.normalized()
-	_b = Vector2(-_a.y, _a.x)  # (0.606, 0.796): out of the front, to the square
-	var m := TEATR_MID
-	_g = map.terrain_height(_w(m, 3.0).x, _w(m, 3.0).y)
+## Teatr Wielki and Teatr Narodowy, from the Plac Teatralny front to the stage door.
+## The frame follows the frontage toward Moliera, with positive v inland.
+func _teatr_plan() -> void:
+	kit_front(TEATR, TEATR + TEATR_AXIS)
+
+
+func _build_teatr(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	_teatr_plan()
+
+	# The historic street ranges wrap round the contemporary service rooms and court.
+	var west := _lpoly([[-36.2, -133.5], [28.4, -134.9], [28.4, -113.0], [-26.2, -111.9],
+		[-14.0, -67.0], [-1.5, -66.7], [-1.5, -57.0], [-20.2, -57.3], [-37.4, -121.0]])
+	var east := _lpoly([[68.9, -133.3], [133.0, -129.1], [131.8, -109.5], [117.1, -55.8],
+		[98.7, -56.0], [98.7, -70.6], [112.1, -70.2], [122.7, -109.9], [68.9, -113.0]])
+	_teatr_wing_mass(west)
+	_teatr_wing_mass(east)
+	_teatr_wing_roofs()
+
+	# Rear street walls close off the two returns. The upper stage deck curves in at its centre.
+	var rear := _lpoly([[-2.4, -63.8], [99.2, -63.1], [99.0, -3.4], [96.4, -0.1],
+		[0.0, -1.3], [-2.3, -3.3]])
+	_prism(rear, _g - 1.1, _g + 22.5, TEATR_STONE, TEATR_ROOF)
+	var stage := _lpoly([[7.1, -63.0], [89.8, -62.0], [89.4, -6.0], [79.7, -6.1],
+		[70.7, -10.1], [61.3, -12.7], [51.5, -14.0], [41.8, -13.7], [32.1, -12.1],
+		[22.9, -9.0], [18.3, -7.0], [7.1, -7.0]])
+	_prism(stage, _g + 22.42, _g + 34.5, TEATR_WHITE, TEATR_ROOF)
+	var fly := _lrect(Rect2(27.8, -64.0, 40.6, 32.6))
+	_prism(fly, _g + 34.5, _g + 47.5, TEATR_WHITE, Color.TRANSPARENT)
+	_prism(_ring_out(fly, 0.35), _g + 47.45, _g + 48.5, TEATR_BASE.lightened(0.30), TEATR_ROOF.darkened(0.08))
+	_lbox(10.1, -41.8, 7.1, 20.0, _g + 34.5, _g + 36.1, TEATR_WHITE, M_STONE, TEATR_ROOF)
+	_lbox(79.7, -46.8, 6.0, 14.9, _g + 34.5, _g + 35.8, TEATR_WHITE, M_STONE, TEATR_ROOF)
+	_lbox(81.0, -17.8, 6.7, 3.2, _g + 34.5, _g + 35.15, TEATR_WHITE, M_STONE, TEATR_GLASS)
+
+	# West workshops fill most of this yard. The open Moliera court stays between the
+	# side range and these narrower inner wings.
+	_prism(_lpoly([[-26.5, -113.0], [22.8, -114.0], [22.4, -62.0], [-13.8, -62.0]]),
+			_g - 1.1, _g + 20.4, TEATR_WHITE, TEATR_ROOF)
+	_lbox(11.45, -102.4, 11.2, 11.7, _g + 20.4, _g + 28.0, TEATR_WHITE, M_STONE, TEATR_ROOF)
+	_lbox(13.9, -73.6, 8.2, 11.4, _g + 20.4, _g + 23.6, TEATR_WHITE, M_STONE, TEATR_ROOF)
+	_lbox(-6.5, -95.0, 8.5, 16.6, _g + 20.4, _g + 22.5, TEATR_WHITE, M_STONE, TEATR_ROOF)
+	_lbox(83.5, -92.0, 9.45, 20.7, _g - 1.1, _g + 20.0, TEATR_WHITE, M_STONE, TEATR_ROOF)
+	_lbox(77.8, -91.6, 3.5, 20.8, _g + 20.0, _g + 26.0, TEATR_WHITE, M_STONE, TEATR_ROOF)
+	_lbox(94.9, -68.7, 18.2, 7.0, _g - 1.1, _g + 22.6, TEATR_WHITE, M_STONE, TEATR_ROOF)
+	_lbox(24.2, -111.2, 4.9, 9.6, _g - 1.1, _g + 20.7, TEATR_WHITE, M_STONE, TEATR_ROOF)
+	_lbox(71.8, -110.0, 8.3, 8.8, _g - 1.1, _g + 21.1, TEATR_WHITE, M_STONE, TEATR_ROOF)
+	_lbox(30.1, -109.1, 4.1, 7.7, _g - 1.1, _g + 20.1, TEATR_WHITE, M_STONE, TEATR_ROOF)
+
+	# Auditorium podium, drum and shallow copper dome.
+	_lbox(48.7, -81.2, 25.8, 18.6, _g - 1.1, _g + 29.5, TEATR_WHITE, M_STONE, TEATR_ROOF)
+	_teatr_dome()
+	_lbox(48.4, -107.7, 14.7, 8.9, _g - 1.1, _g + 32.5, TEATR_WHITE, M_STONE, Color.TRANSPARENT)
+	_hip(48.4, -107.7, 15.0, 9.15, _g + 32.5, 5.0, TEATR_COPPER.darkened(0.17))
+	_lbox(48.4, -107.7, 4.0, 1.3, _g + 36.5, _g + 38.0, TEATR_WHITE, M_STONE, TEATR_ROOF)
+	kit_flood(FLOOD_CREAM)
+	_teatr_central_mass()
+	_flood = false
+
+	# Only exterior and court walls need car collision. The street-side strip is open
+	# under each arcade, so the collision follows the main ground floor behind it.
+	_collide(_lpoly([[28.3, -146.1], [37.0, -146.1], [37.0, -153.2], [61.0, -153.2],
+		[61.0, -146.0], [69.5, -146.0], [69.5, -130.4], [131.0, -126.3],
+		[130.2, -109.0], [116.0, -56.3], [99.1, -56.3], [98.8, -4.0], [96.0, -0.3],
+		[0.0, -1.5], [-2.2, -4.0], [-2.3, -57.1], [-19.9, -57.7], [-37.0, -121.0],
+		[-35.9, -130.7], [28.3, -132.0]]))
+	_collide(_lpoly([[93.0, -111.6], [122.7, -109.9], [113.8, -77.0], [93.0, -77.0]]))
+
+	_teatr_square_wing(west, [8, 8, 7], true)
+	_teatr_square_wing(east, [8, 8, 8])
+	_teatr_street_return(west, 7, [1, 1, 1.25, 1, 1, 1, 1, 1.25, 1, 1, 1, 1, 1.25, 1, 1, 1, 1], [2, 7, 12])
+	_teatr_street_return(west, 8, [1, 1, 1], [1])
+	_teatr_street_return(east, 2, [1, 1, 1.25, 1, 1, 1, 1.25, 1, 1, 1, 1.25, 1, 1, 1, 1, 1], [2, 6, 10])
+	_teatr_street_return(east, 1, [1, 1, 1, 1, 1, 1], [])
+	_teatr_entrance()
+	_teatr_rear_and_court()
+	_teatr_roof_details()
+
+
+func _teatr_wing_mass(ring: PackedVector2Array) -> void:
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		if i == 0:
+			kit_flood(FLOOD_CREAM)
+		_wall(a, b, _g - 1.1, _g + 7.3, out, TEATR_BASE)
+		_wall(a, b, _g + 7.3, _g + TEATR_EAVE, out, TEATR_STONE)
+		_flood = false
+
+
+func _teatr_wing_roofs() -> void:
+	# The longer hip follows the square while its return follows the angled street.
+	var y := _g + TEATR_EAVE
+	_frustum(_lpoly([[-36.4, -133.7], [28.5, -135.1], [28.5, -113.0], [-26.2, -112.0], [-37.55, -121.1]]), y,
+			_lpoly([[-24.4, -123.0], [17.5, -124.0], [17.5, -123.64], [-24.4, -122.64], [-24.6, -122.82]]),
+			y + 4.2, TEATR_COPPER, TEATR_COPPER)
+	_frustum(_lpoly([[-37.55, -121.1], [-26.2, -111.8], [-13.8, -67.0], [-20.35, -57.2]]), y,
+			_lpoly([[-30.7, -113.0], [-30.3, -112.7], [-17.5, -66.7], [-17.8, -66.45]]),
+			y + 2.9, TEATR_COPPER.darkened(0.09), TEATR_COPPER)
+	_hip(-10.7, -62.03, 9.45, 5.0, y + 0.04, 2.7, TEATR_COPPER.darkened(0.09))
+	_frustum(_lpoly([[68.7, -133.5], [133.2, -129.35], [132.0, -109.5], [68.7, -112.8]]), y,
+			_lpoly([[79.3, -122.6], [122.0, -120.2], [122.0, -119.85], [79.3, -122.25]]),
+			y + 4.2, TEATR_COPPER.lightened(0.04), TEATR_COPPER)
+	_frustum(_lpoly([[122.7, -109.8], [132.0, -109.45], [117.2, -55.6], [111.95, -70.1]]), y,
+			_lpoly([[126.1, -103.2], [126.5, -103.1], [114.3, -63.4], [113.98, -63.7]]),
+			y + 2.9, TEATR_COPPER, TEATR_COPPER)
+	_hip(108.0, -63.2, 8.8, 7.0, y + 0.04, 2.8, TEATR_COPPER)
+
+
+func _teatr_dome() -> void:
+	var center := _w(48.7, -81.5)
+	var ring := _circle(center, 16.9, 32)
+	_prism(ring, _g + 29.5, _g + 30.55, TEATR_COPPER.darkened(0.20), Color.TRANSPARENT)
+	var y := _g + 30.55
+	for profile: Vector2 in [Vector2(15.85, 3.45), Vector2(12.9, 5.95), Vector2(8.3, 7.30), Vector2(3.4, 7.85)]:
+		var next := _circle(center, profile.x, 32)
+		var top := _g + 30.55 + profile.y
+		_frustum(ring, y, next, top, TEATR_COPPER.darkened(0.15))
+		ring = next
+		y = top
+	_pyramid(ring, y, y + 0.15, TEATR_COPPER.darkened(0.15))
+
+
+func _teatr_central_mass() -> void:
+	# Flanking pavilions and the attic flank the open upper colonnade.
+	_lbox(48.9, -130.0, 20.65, 16.0, _g - 1.1, _g + 22.8, TEATR_STONE, M_STONE, TEATR_ROOF)
+	_lbox(49.0, -147.6, 12.75, 5.0, _g - 1.1, _g + 8.25, TEATR_BASE)
+	_lbox(49.0, -146.6, 13.5, 4.6, _g + 19.2, _g + 22.9, TEATR_STONE)
+	_lbox(49.0, -146.6, 12.9, 4.25, _g + 22.84, _g + 24.25, TEATR_STONE)
+	_lbox(48.9, -130.15, 14.2, 15.4, _g + 22.75, _g + 29.25, TEATR_STONE, M_STONE, Color.TRANSPARENT)
+	var front := _w(48.9, -145.7)
+	var back := _w(48.9, -114.6)
+	kit_front(front, back)
+	_gable(0.0, front.distance_to(back), 0.0, 14.36, _g + 29.25, 4.75, TEATR_STONE, TEATR_COPPER)
+	_teatr_plan()
+
+
+## Three groups of tall and short sashes over the square wings' rusticated arcades.
+func _teatr_square_wing(ring: PackedVector2Array, groups: Array, national := false) -> void:
+	var width := kit_front_out(ring[0], ring[1], _out(ring, ring[0], ring[1]))
 	var g := _g
-	var light := TEATR_STONE.lightened(0.04)
-	var hw := TEATR_HALF
-	var y0 := g + TEATR_ARCADE      # the columns' floor, over the arcaded ground storey
-	var y1 := y0 + TEATR_COL_H      # their tops
-	_mode = M_STONE
-	# the ground storey (F's dusk photo, 2026-11-08): a rusticated arcade as deep as the portico,
-	# square piers with dark arched openings between them, two low steps along its front
-	_lbox(m, 3.5, hw + 1.6, 3.5, g - 0.6, y0 - 1.0, TEATR_BASE, M_STONE, light)
-	_lbox(m, 3.6, hw + 1.8, 3.6, y0 - 1.0, y0, light, M_STONE, light)
-	for k in 2:
-		_lbox(m, 7.2 + 0.4 * k, hw + 1.0 - k, 0.2 + 0.4 * k, g - 0.6, g + 0.3 - 0.15 * k, TEATR_BASE, M_STONE,
-				TEATR_BASE.lightened(0.04))
-	_mode = M_GLASS
-	for u: float in TEATR_COLS:
-		# an arch between each pair of the columns' bays: a dark opening with a round head (a
-		# pointed pair of triangles reads as one from the game's distance)
-		var c := m + u
-		var wa := _w(c - 1.15, 7.03)
-		var wb := _w(c + 1.15, 7.03)
-		_wall(wa, wb, g + 0.3, y0 - 3.2, _b, TEATR_ARCH)
-		var top := _w(c, 7.03)
-		_tri(Vector3(wa.x, y0 - 3.2, wa.y), Vector3(wb.x, y0 - 3.2, wb.y), Vector3(top.x, y0 - 2.0, top.y),
-				Vector3(_b.x, 0.0, _b.y), TEATR_ARCH, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), y0 - 2.0 - g)
-	_mode = M_STONE
-	# the balustrade round the columns' floor
-	for side: Array in [[m, 7.0, hw + 1.6, 0.15], [m - hw - 1.45, 3.5, 0.15, 3.5], [m + hw + 1.45, 3.5, 0.15, 3.5]]:
-		_lbox(float(side[0]), float(side[1]), float(side[2]), float(side[3]), y0, y0 + 1.1, light, M_STONE, light)
-	# ten columns across the front on the arcade (T06-04, F's photo)
-	for u: float in TEATR_COLS:
-		_column(m + u, 4.6, 0.62, y0, y1, TEATR_COLUMN)
-	# the entablature, back to the wall (architrave, the carved frieze a shade darker, cornice)
-	_lbox(m, 3.0, hw + 0.5, 3.2, y1, y1 + 1.4, light, M_STONE, light)
-	_lbox(m, 3.0, hw + 0.8, 3.4, y1 + 1.4, y1 + 2.6, TEATR_SCULPT, M_STONE, light)
-	_lbox(m, 3.0, hw + 1.1, 3.7, y1 + 2.6, y1 + 3.1, light, M_STONE, light)
-	var ya := y1 + 3.1
-	# the attic over the portico: a plain block, the quadriga at its front edge
-	_lbox(m, 2.6, hw - 0.2, 2.6, ya, ya + 2.0, TEATR_STONE, M_STONE, light)
-	_lbox(m, 2.6, hw + 0.2, 2.9, ya + 2.0, ya + 2.4, light, M_STONE, light)
-	_teatr_quadriga(m, 3.4, ya + 2.4)
-	# behind the attic, the raised middle block with its windows (three a side), its cornice and
-	# the pediment with the relief in the tympanum (T06-04, T06-08, F's photo)
-	var pv0 := -0.5
-	var pv1 := -9.0
-	var pc := (pv0 + pv1) * 0.5
-	var ph := (pv0 - pv1) * 0.5
-	var yc := ya + 7.6
-	_lbox(m, pc, TEATR_PED_HALF, ph, y1, yc, TEATR_STONE, M_MONUMENT, light)
-	_lbox(m, pc, TEATR_PED_HALF + 0.5, ph + 0.5, yc, yc + 0.6, TEATR_SCULPT, M_STONE, light)
-	_lbox(m, pc, TEATR_PED_HALF + 0.8, ph + 0.8, yc + 0.6, yc + 1.2, light, M_STONE, light)
-	_teatr_pediment(m, pv0 + 0.8, pv1 - 0.8, TEATR_PED_HALF + 0.8, yc + 1.2, yc + 6.4)
-	# the portico's back wall (proud of LoD2's) on the columns' floor, and its doors in shade
-	_lbox(m, -0.1, hw - 1.6, 0.2, y0, y1, TEATR_STONE.darkened(0.06), M_STONE, TEATR_STONE)
-	_mode = M_GLASS
-	for u: float in [-10.2, -6.8, -3.4, 0.0, 3.4, 6.8, 10.2]:
-		_wall(_w(m + u - 1.0, 0.13), _w(m + u + 1.0, 0.13), y0 + 0.2, y0 + 4.6, _b, Color("#3a3d40"))
-	_mode = M_STONE
-	_collide(_rect(m, 3.5, hw + 1.6, 3.6))
+	var trim := TEATR_STONE.lightened(0.17)
+	kit_flood(FLOOD_CREAM)
+	kit_night("public_dark", TEATR_EAVE)
+	var weights := []
+	for group: int in groups:
+		if not weights.is_empty():
+			weights.append(-0.68)
+		for bay in group:
+			weights.append(1.0)
+	var axes := kit_rhythm(1.30, width - 1.30, weights)
+	kit_casements(axes, [g + 9.10], 3.1, 0.56, TEATR_FRAME, TEATR_GLASS, Bars.CROSS)
+	kit_casements(axes, [g + 14.24], 1.60, 0.52, TEATR_FRAME, TEATR_GLASS, Bars.MULLION, true)
+	kit_lesenes(0.16, width - 0.16, g + 8.17, g + 16.7, 4, trim, 0.56)
+	kit_cornice(0.06, width - 0.06, g + 17.67, trim, 0.48, 0.42)
+	kit_shade(0.08, width - 0.08, g + 17.55, 0.23, TEATR_STONE)
+	kit_ledge(0.04, width - 0.04, g + 12.90, 0.20, TEATR_STONE, 0.15)
+	kit_cornice(0.06, width - 0.06, g + 7.36, trim, 0.52, 0.57)
+	kit_shade(0.10, width - 0.10, g + 7.28, 0.31, TEATR_BASE)
+
+	# Divide the pier run at the stone joints; the National Theatre entrance fills a wider bay.
+	var arcade_margin := 0.55
+	var end := width - arcade_margin
+	if national:
+		var door := width * 0.69
+		_teatr_arcade(arcade_margin, door - 2.46, 13)
+		_teatr_arcade(door + 2.46, end, 6)
+		kit_gateway(door, g + 0.20, 4.62, 1.53, TEATR_COLUMN)
+		kit_pilaster(door - 2.00, g + 0.3, g + 6.55, trim, 0.57, 0.21)
+		kit_pilaster(door + 2.00, g + 0.3, g + 6.55, trim, 0.57, 0.21)
+		kit_letters("TEATR NARODOWY", door, g + 6.61, 0.32, TEATR_FRAME)
+	else:
+		_teatr_arcade(arcade_margin, end, 22)
+	_flood = false
 
 
-## The pediment over the middle block: a triangular gable from v0 (front) to v1 (back), half
-## width `hw`, from y0 to the ridge y1; two green copper slopes, stone ends, and the tympanum's
-## relief a shade darker, 0.15 m proud of the front.
-func _teatr_pediment(m: float, v0: float, v1: float, hw: float, y0: float, y1: float) -> void:
-	var l := _w(m - hw, v0)
-	var r := _w(m + hw, v0)
-	var t := _w(m, v0)
-	var lb := _w(m - hw, v1)
-	var rb := _w(m + hw, v1)
-	var tb := _w(m, v1)
-	var out := Vector3(_b.x, 0.0, _b.y)
-	var top := y1 - _g
-	_mode = M_STONE
-	_tri(Vector3(l.x, y0, l.y), Vector3(r.x, y0, r.y), Vector3(t.x, y1, t.y), out, TEATR_STONE,
-			Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), top)
-	_tri(Vector3(lb.x, y0, lb.y), Vector3(rb.x, y0, rb.y), Vector3(tb.x, y1, tb.y), -out, TEATR_STONE,
-			Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), top)
-	# the relief: a smaller triangle just proud of the tympanum
-	var k := 0.78
-	var f := _b * 0.15
-	var rl := _w(m - hw * k, v0) + f
-	var rr := _w(m + hw * k, v0) + f
-	var rt := _w(m, v0) + f
-	var ry0 := y0 + 0.4
-	_tri(Vector3(rl.x, ry0, rl.y), Vector3(rr.x, ry0, rr.y), Vector3(rt.x, ry0 + (y1 - y0) * k - 0.4, rt.y), out,
-			TEATR_RELIEF, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), top)
-	# the two slopes, green copper
-	for side: float in [-1.0, 1.0]:
-		var a0 := _w(m + side * hw, v0)
-		var a1 := _w(m + side * hw, v1)
-		var n2 := _a * side * (y1 - y0) / hw
-		var nrm := Vector3(n2.x, 1.0, n2.y).normalized()
-		_quad(Vector3(a0.x, y0, a0.y), Vector3(a1.x, y0, a1.y), Vector3(tb.x, y1, tb.y), Vector3(t.x, y1, t.y), nrm,
-				TEATR_COPPER, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), top)
+## A recessed arch rhythm with projecting piers on the square.
+func _teatr_arcade(start: float, end: float, count: int) -> void:
+	var g := _g
+	kit_arcade(start, end, g + 0.24, g + 6.65, count, TEATR_BASE, TEATR_BASE,
+			TEATR_ARCH, true, false)
+	kit_face(0.34)
+	for i in count + 1:
+		var u := start + 0.4 + (end - start - 0.8) * float(i) / count
+		kit_wall(u - 0.24, u + 0.24, g + 0.26, g + 6.05, TEATR_BASE.lightened(0.13))
+		kit_joints(u - 0.23, u + 0.23, g + 0.33, g + 5.98, 1.0, 1.40, TEATR_BASE)
+	kit_face(0.0)
 
 
-## The Apollo quadriga (T06-04): a plinth, four horses abreast rearing out to the square, the
-## chariot and the god behind them, all in dark bronze; low boxes, read from above.
-func _teatr_quadriga(m: float, v: float, y: float) -> void:
-	_lbox(m, v, 4.6, 1.6, y, y + 0.9, TEATR_STONE, M_STONE, TEATR_STONE.lightened(0.04))
-	var b := y + 0.9
-	for u: float in [-2.7, -0.95, 0.95, 2.7]:
-		var lean := 0.5 if absf(u) > 2.0 else 0.2  # the outer pair rear higher
-		_lbox(m + u * 1.05, v + 0.3, 0.32, 1.1, b + 0.9, b + 1.9, TEATR_BRONZE)       # body
-		_lbox(m + u * 1.1, v + 1.3, 0.25, 0.35, b + 1.6, b + 2.9 + lean, TEATR_BRONZE)  # neck and head
-		_lbox(m + u * 1.05, v - 0.6, 0.25, 0.25, b, b + 0.9, TEATR_BRONZE)             # hind legs
-		_lbox(m + u * 1.1, v + 1.0, 0.2, 0.3, b + 0.6, b + 1.3, TEATR_BRONZE)          # raised forelegs
-	_lbox(m, v - 1.0, 1.0, 0.5, b, b + 1.2, TEATR_BRONZE)       # the chariot
-	_lbox(m, v - 1.0, 0.35, 0.3, b + 1.2, b + 3.4, TEATR_BRONZE)  # Apollo
-	_lbox(m + 0.5, v - 0.8, 0.12, 0.12, b + 2.6, b + 3.9, TEATR_BRONZE)  # his raised arm
+## Punched tall bays and occasional arches on the angled historic street returns.
+func _teatr_street_return(ring: PackedVector2Array, edge: int, rhythm: Array, arches: Array) -> void:
+	var a := ring[edge]
+	var b := ring[(edge + 1) % ring.size()]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	var g := _g
+	kit_night("public_dark", TEATR_EAVE)
+	var axes := kit_rhythm(0.90, width - 0.90, rhythm)
+	var ordinary := []
+	for i in axes.size():
+		if i in arches:
+			kit_tenement_window(axes[i], g + 9.0, 5.75, 0.76, TEATR_FRAME, TEATR_STONE, Head.ARCH,
+					TEATR_GLASS, Bars.CROSS)
+			kit_gateway(axes[i], g + 0.31, 4.45, 0.96, TEATR_STONE)
+		else:
+			ordinary.append(axes[i])
+	kit_casements(ordinary, [g + 9.34], 3.08, 0.55, TEATR_FRAME, TEATR_GLASS, Bars.CROSS)
+	kit_casements(ordinary, [g + 14.1], 1.6, 0.52, TEATR_FRAME, TEATR_GLASS, Bars.NONE)
+	kit_panes(ordinary, [g + 2.27], 0.98, 1.50, TEATR_GLASS, 0.05, false)
+	kit_cornice(0.12, width - 0.12, g + 17.75, TEATR_STONE, 0.43, 0.34)
+	kit_cornice(0.12, width - 0.12, g + 7.35, TEATR_STONE, 0.34, 0.29)
+	kit_shade(0.16, width - 0.16, g + 17.64, 0.21, TEATR_STONE)
+	kit_ledge(0.14, width - 0.14, g + 6.06, 0.16, TEATR_BASE, 0.11)
+
+
+func _teatr_entrance() -> void:
+	_teatr_plan()
+	var stoop_a := _w(62.5, -152.6)
+	var stoop_b := _w(35.5, -152.6)
+	var wall_a := _w(62.5, -146.01)
+	var wall_b := _w(35.5, -146.01)
+	var upper_a := _w(63.1, -145.55)
+	var upper_b := _w(34.7, -145.55)
+	kit_front(stoop_a, stoop_b)
+	var g := _g
+	kit_flood(FLOOD_CREAM)
+	kit_night("public_dark", 24.25)
+	var doors := kit_rhythm(0.55, 26.45, [1, 1, 1, 1, 1])
+	for u: float in doors:
+		kit_gateway(u, g + 0.31, 4.5, 1.54, TEATR_COLUMN)
+		kit_lobby(u - 1.31, u + 1.31, 4.47, Color("#7a6b54"))
+		kit_face(0.13)
+		kit_lesenes(u - 0.12, u + 0.12, g + 0.40, g + 4.43, 1, TEATR_FRAME, 0.10)
+		kit_face(0.0)
+	kit_bands(0.15, 26.85, g + 6.07, g + 7.77, 0.65, TEATR_BASE)
+	kit_ledge(0.05, 26.95, g + 7.76, 0.40, TEATR_COLUMN, 0.45)
+	kit_face(0.14)
+	kit_ledge(0.08, 26.92, g + 0.21, 0.18, TEATR_BASE, 0.82)
+	kit_face(0.78)
+	kit_ledge(0.18, 26.82, g + 0.06, 0.15, TEATR_BASE, 0.82)
+	kit_face(0.0)
+	kit_colonnade(1.4, 25.6, 10, -2.15, g + 8.25, g + 19.22, TEATR_COLUMN, 0.58, Order.CORINTHIAN)
+	kit_face(-0.74)
+	kit_attic(0.48, 26.52, g + 8.24, TEATR_STONE, 0.95)
+	kit_face(-1.26)
+	kit_cornice(0.10, 26.90, g + 22.45, TEATR_COLUMN, 0.46, 0.53)
+	kit_face(-2.00)
+	kit_attic(0.95, 26.05, g + 23.71, TEATR_STONE, 0.54, Attic.WALL)
+
+	kit_front(wall_a, wall_b)
+	kit_night("public_dark", 22.8)
+	kit_casements(kit_rhythm(2.5, 24.5, [1, 1, 1, 1, 1, 1, 1]), [g + 10.0],
+			5.28, 0.83, TEATR_FRAME, TEATR_GLASS, Bars.THIRDS)
+	kit_ledge(0.15, 26.85, g + 17.38, 0.39, TEATR_STONE, 0.26)
+
+	kit_front(upper_a, upper_b)
+	kit_night("public_dark", 34.0)
+	kit_casements(kit_rhythm(1.10, 27.30, [1, 1, 1, 1, 1, 1, 1]), [g + 23.14],
+			4.36, 0.9, TEATR_FRAME, TEATR_GLASS, Bars.CROSS)
+	kit_cornice(0.06, 28.34, g + 28.77, TEATR_COLUMN, 0.39, 0.50)
+	kit_face(0.16)
+	kit_pediment(14.2, 14.36, g + 29.25, 4.75, TEATR_COLUMN, TEATR_COPPER, 0.33, TEATR_RELIEF)
+
+	_teatr_plan()
+	# The narrow pavilions on both sides of the central arcade are visible past its ends.
+	var flanks := [[_w(36.2, -146.03), _w(28.25, -146.03)],
+		[_w(69.55, -146.03), _w(61.8, -146.03)]]
+	for endpoints: Array in flanks:
+		var width := kit_front(endpoints[0], endpoints[1])
+		kit_night("public_dark", 22.8)
+		var axes := kit_rhythm(0.36, width - 0.36, [1, 1, 1])
+		kit_casements(axes, [g + 10.1], 6.0, 0.49, TEATR_FRAME, TEATR_GLASS, Bars.MULLION, true)
+		kit_lesenes(0.15, width - 0.15, g + 8.4, g + 18.6, 4, TEATR_COLUMN, 0.46)
+		kit_gateway(width * 0.50, g + 0.19, 3.65, 0.86, TEATR_COLUMN)
+		kit_cornice(0.10, width - 0.10, g + 19.36, TEATR_COLUMN, 0.56, 0.40)
+		kit_cornice(0.14, width - 0.14, g + 7.64, TEATR_COLUMN, 0.43, 0.41)
+	_teatr_plan()
+	_flood = false
+	_teatr_quadriga(49.0, -148.7, g + 24.25)
+
+
+## The bronze group sits on the attic. Four horses face the square with Apollo behind them.
+func _teatr_quadriga(u: float, v: float, y: float) -> void:
+	_lbox(u, v, 4.05, 1.56, y, y + 0.7, TEATR_STONE)
+	var base := y + 0.7
+	for offset: float in [-2.6, -0.88, 0.88, 2.6]:
+		var x := u + offset
+		var rise := 0.4 if absf(offset) > 2.0 else 0.0
+		_lbox(x, v - 0.13, 0.32, 0.96, base + 0.82, base + 1.64, TEATR_BRONZE)
+		_lbox(x, v - 0.91, 0.24, 0.35, base + 1.44, base + 2.50 + rise, TEATR_BRONZE)
+		_lbox(x, v - 1.22, 0.235, 0.32, base + 2.16 + rise, base + 2.59 + rise, TEATR_BRONZE)
+		_lbox(x, v + 0.51, 0.23, 0.21, base, base + 0.84, TEATR_BRONZE)
+		_lbox(x, v - 0.85, 0.15, 0.43, base + 0.61, base + 1.20, TEATR_BRONZE)
+	_lbox(u, v + 0.92, 1.00, 0.53, base, base + 1.03, TEATR_BRONZE)
+	_lbox(u, v + 0.92, 0.34, 0.26, base + 1.01, base + 3.18, TEATR_BRONZE)
+	var shoulder := _w(u + 0.27, v + 0.88)
+	var hand := _w(u + 0.89, v + 0.81)
+	_beam(Vector3(shoulder.x, base + 2.49, shoulder.y),
+			Vector3(hand.x, base + 3.33, hand.y), 0.16, TEATR_BRONZE, false)
+
+
+## The plain rebuilt ranges carry their own window bands below the fly tower.
+func _teatr_service_bays(a: Vector2, b: Vector2, rhythm: Array, levels: Array, dressed := false) -> void:
+	_teatr_plan()
+	var width := kit_front(_w(a.x, a.y), _w(b.x, b.y))
+	kit_night("public_dark", 35.0)
+	var axes := kit_rhythm(0.70, width - 0.70, rhythm)
+	if dressed:
+		kit_casements(axes, levels, 2.55, 0.62, TEATR_FRAME, TEATR_GLASS, Bars.MULLION, false)
+	else:
+		kit_panes(axes, levels, 1.45, 1.52, TEATR_GLASS)
+
+
+func _teatr_rear_and_court() -> void:
+	var g := _g
+	var rear_rhythm := [1, 1, 1, 1, 1, -0.5, 1, 1, 1, 1, 1, -0.5, 1, 1, 1,
+		1, 1, -0.5, 1, 1, 1, 1, 1]
+	var side_rhythm := [1, 1, 1, 1, -0.5, 1, 1, 1, 1, 1, -0.5, 1, 1, 1, 1]
+	_teatr_service_bays(Vector2(0.0, -1.3), Vector2(96.4, -0.1), rear_rhythm, [g + 9.0, g + 15.04], true)
+	kit_lesenes(0.46, 95.94, g + 7.3, g + 20.6, 9, TEATR_STONE.lightened(0.12), 0.60)
+	kit_cornice(0.10, 96.15, g + 21.2, TEATR_STONE, 0.47, 0.52)
+	kit_ledge(0.17, 96.10, g + 7.0, 0.38, TEATR_BASE, 0.39)
+	kit_ledge(0.24, 96.06, g + 5.14, 0.16, TEATR_BASE, 0.11)
+	for u: float in kit_rhythm(2.0, 94.4, [1, 1, -1, 1, 1, 1, -1, 1, 1, -1, 1, 1]):
+		kit_gateway(u, g + 0.25, 4.1, 1.15, TEATR_BASE, false)
+	_teatr_service_bays(Vector2(-2.4, -63.8), Vector2(-2.3, -3.3), side_rhythm, [g + 9.0, g + 15.04], true)
+	kit_cornice(0.10, 60.30, g + 21.2, TEATR_STONE, 0.43, 0.43)
+	kit_shade(0.16, 60.25, g + 21.04, 0.18, TEATR_STONE)
+	_teatr_service_bays(Vector2(99.0, -3.4), Vector2(99.2, -63.1), side_rhythm, [g + 9.0, g + 15.04], true)
+	kit_cornice(0.10, 59.58, g + 21.2, TEATR_STONE, 0.43, 0.43)
+	kit_shade(0.15, 59.50, g + 21.04, 0.18, TEATR_STONE)
+
+	var stage_rhythm := [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+	_teatr_service_bays(Vector2(7.1, -63.0), Vector2(7.1, -7.0), stage_rhythm, [g + 23.12])
+	_teatr_service_bays(Vector2(89.4, -6.0), Vector2(89.8, -62.0), stage_rhythm, [g + 23.12])
+	_teatr_service_bays(Vector2(74.5, -62.6), Vector2(74.5, -99.8), [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+			[g + 23.0, g + 26.1])
+	_teatr_service_bays(Vector2(122.70, -109.90), Vector2(112.10, -70.20), [1, 1, 1, 1, 1, 1, 1, 1],
+			[g + 5.1, g + 9.6, g + 14.2])
+	_teatr_service_bays(Vector2(92.95, -75.7), Vector2(92.95, -112.7),
+			[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [g + 5.1, g + 9.6, g + 14.2])
+	_teatr_service_bays(Vector2(92.98, -111.62), Vector2(122.70, -109.90), [1, 1, 1, 1, 1, 1, 1, 1],
+			[g + 5.1, g + 9.6, g + 14.2])
+	_teatr_service_bays(Vector2(112.10, -75.7), Vector2(93.0, -75.7), [1, 1, 1, 1, 1, 1],
+			[g + 5.1, g + 9.6, g + 14.2])
+	_teatr_plan()
+	# Shallow bays in the tall white box. A broad blind panel faces the back.
+	var tower := _lrect(Rect2(27.8, -64.0, 40.6, 32.6))
+	for i in tower.size():
+		var p := tower[i]
+		var q := tower[(i + 1) % tower.size()]
+		var width := kit_front_out(p, q, _out(tower, p, q))
+		if i == 2:
+			kit_lesenes(1.0, width * 0.5 - 5.4, g + 38.0, g + 47.16, 4, TEATR_WHITE.darkened(0.13), 0.24)
+			kit_lesenes(width * 0.5 + 5.4, width - 1.0, g + 38.0, g + 47.16, 4, TEATR_WHITE.darkened(0.13), 0.24)
+			_arch_panel((p + q) * 0.5, _a, _b, 5.20, g + 38.0, g + 40.0,
+					TEATR_BASE.lightened(0.27), 0.035, M_STONE)
+		else:
+			kit_lesenes(1.0, width - 1.0, g + 38.0, g + 47.16, 12, TEATR_WHITE.darkened(0.13), 0.24)
+	_teatr_plan()
+
+
+func _teatr_roof_details() -> void:
+	var g := _g
+	for at: Vector3 in [Vector3(-19, 20.3, -123.5), Vector3(-8, 20.7, -123.5),
+			Vector3(1, 20.6, -123.5), Vector3(11, 20.7, -123.5), Vector3(23, 19.8, -123.5),
+			Vector3(79, 20.2, -123), Vector3(88, 20.8, -123), Vector3(97, 20.9, -122),
+			Vector3(107, 20.9, -121), Vector3(119, 20.6, -120), Vector3(126, 20.1, -113),
+			Vector3(122, 20.1, -94), Vector3(118, 20.1, -80), Vector3(114, 20.1, -66)]:
+		kit_chimney(at.x, at.z, g + 18.35, at.y - 16.7, TEATR_COPPER.darkened(0.30), 0.85)
+	_lbox(47.7, -54.8, 3.6, 2.65, g + 48.49, g + 49.12, TEATR_ROOF.darkened(0.19))
+	_lbox(48.8, -39.7, 3.38, 2.12, g + 48.49, g + 49.12, TEATR_ROOF.darkened(0.15))
+	for at: Vector2 in [Vector2(43, -52), Vector2(53, -47), Vector2(56, -39), Vector2(38, -48)]:
+		kit_chimney(at.x, at.y, g + 48.5, 0.65, TEATR_WHITE, 0.64)
 
 
 # --- Plac Bankowy: Corazzi's palaces and the Bank Polski rotunda -----------------------------

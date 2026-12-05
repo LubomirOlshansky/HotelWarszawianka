@@ -3238,7 +3238,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"pasta":
 				_build_pasta(s)
 			"teatr":
-				_mark_zone(s)  # the mass stays LoD2's, in its skin; the portico is ours
 				_build_teatr(s)
 			"plac_zamkowy_north":
 				_build_plac_zamkowy_north(s)

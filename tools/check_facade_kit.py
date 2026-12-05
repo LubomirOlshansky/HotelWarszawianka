@@ -46,7 +46,6 @@ ALLOWED = {
     "_g77_windows": "a ring of windows round a curved plan",
     "_g77_balcony": "a balcony round a curved plan",
     "_fl_windows": "windows round a ring, floor by floor",
-    "_teatr_pediment": "Teatr Wielki: a pediment with copper slopes through the whole block and its own relief",
     "_bank_colonnades": "the bank's colonnades with their entablature in one piece",
     "_zb_pediment": "Zbawiciela (merged the day the kit landed): its portal's pediment",
     "_elek_pane": "Elektrownia Powiśle: panes in its own two-axis frame",
