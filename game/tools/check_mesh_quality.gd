@@ -32,7 +32,6 @@ const Fakes := preload("res://tools/fakes.gd")
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
-	"palac_lubomirskich": 2950, "kamienica_krasinskich": 3000,
 	"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 	"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 	"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
@@ -41,6 +40,7 @@ const BUDGET := {
 	"helvetia": 2650, "zus_senatorska": 2650,  # Row 210, Phase 1 spec budgets.
 	"ibis_stare_miasto": 2650,  # Row 211, pre-build facade budget.
 	"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
+	"palac_lubomirskich": 2950, "kamienica_krasinskich": 3000,  # Row 214 spec budgets
 	"concept_tower": 2775, "kolmex_prime": 2700,  # Row 215 spec budgets
 	"pomnik_reagana": 240,
 	"pomnik_dmowskiego": 280,
