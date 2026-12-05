@@ -46,6 +46,11 @@ byte-identical).
    on one street, street sets of up to 40 houses.
 2. **Set**: `python3 -I tools/front_set.py init --set=NAME --rows=...` writes the set file with
    starting looks from the house-type zone.
+2b. **Roofs**: `front_set.py roofs --set=NAME` reads each part's measured roof from the LoD2
+   model: `eave` (where the walls stop), `ridge`, and `open` (the outline edges facing a street or
+   court). A part with a 1.5-6 m rise gets `roof_shape: "pitched"`: slopes up from the open edges,
+   straight gables on the party walls, built from the walls' own ring so the roof cannot gap or
+   poke through. (Dobra's first build put flat boxes where LoD2 has pitched roofs: 14 of 15.)
 3. **Look**: `front_set.py photos --set=NAME` takes one Street View image per 25 m of street wall
    (refs/fronts-NAME/, never committed; ~300 a day for the whole project).
 4. **Read**: an agent looks at each house's photos (`front_set.py brief`) and writes the look:
@@ -58,6 +63,15 @@ byte-identical).
 7. **See**: `tools/closeups.sh sf_ID --rows=day,night` beside the street photo; a contact sheet
    for the set goes to the PR (our renders only, never the Google image).
 8. **Land**: one PR per set, change note, phone check, audit GO.
+
+## Lessons from the Old Town fronts (Kamienica Johna and Prażmowskich, 2026-12-05)
+
+- Shader windows and modelled windows never share a wall. Old street-block models put glassless
+  kit frames on walls that also drew the building shader's window grid, out of step: double
+  fronts. Here a dressed face (`full`, `windows`) is plain stone (M_STONE) and an undressed face is
+  the skin with no kit windows; only `stacks` puts loggias on a skin, by design.
+- A kept LoD2 roof lifted to the lowest wall top lets taller attics poke through it. Here the roof
+  is built from the walls' own top ring, so no wall top can stand above the roof over it.
 
 ## The integrity gate (check_fronts.gd)
 

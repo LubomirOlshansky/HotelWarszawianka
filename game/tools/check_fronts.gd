@@ -97,8 +97,8 @@ func _selftest(marks) -> void:
 	var top := 0.0
 	for part: Dictionary in first["parts"]:
 		polys.append(marks.kit_ccw(marks._simplify(_pts(part["p"]), 1.0)))
-		tops.append(float(part["h"]))
-		top = maxf(top, float(part["h"]))
+		tops.append(_eave(part, first["look"]))
+		top = maxf(top, tops[-1])
 	# 1. The eave: every triangle wholly in the top 1.2 m of the walls goes (a gap under the roof).
 	_pos = PackedVector3Array()
 	for t in rec.pos.size() / 3:
@@ -152,8 +152,9 @@ func _judge(marks, key: String, s: Dictionary, rec: MeshProbe.Recorder, f: Dicti
 		# The outline the builder walls (_mf_site: kit_ccw of the outline simplified to 1 m).
 		var poly: PackedVector2Array = marks.kit_ccw(marks._simplify(_pts(part["p"]), 1.0))
 		polys.append(poly)
-		tops.append(float(part["h"]))
-		top = maxf(top, float(part["h"]))
+		var eave := _eave(part, look)
+		tops.append(eave)
+		top = maxf(top, float(part["ridge"]) if eave != float(part["h"]) else eave)
 	var holes := _holes(polys, tops, look)
 	var roofs := _roofs(polys, tops)
 	var out := _out(polys, top + rise + OVER_TOP)
@@ -342,6 +343,15 @@ func _at(list: Array) -> String:
 	for v in list.slice(0, 3):
 		parts.append("(%.1f, %.1f, %.1f)" % [v.x, v.y, v.z])
 	return " e.g. at " + ", ".join(parts)
+
+
+## Where a part's walls stop: LoD2's eave under a pitched roof (the same test as `_mf_site`), else
+## the part's height.
+func _eave(part: Dictionary, look: Dictionary) -> float:
+	var rise := float(part.get("ridge", 0.0)) - float(part.get("eave", 0.0))
+	if look.get("roof_shape", "flat") == "pitched" and float(part.get("eave", 0.0)) > 2.5 and rise >= 1.5 and rise <= 6.0:
+		return float(part["eave"])
+	return float(part["h"])
 
 
 func _pts(flat: Array) -> PackedVector2Array:

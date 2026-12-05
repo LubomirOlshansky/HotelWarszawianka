@@ -15,6 +15,7 @@ buildings (churches, offices, palaces) are not this skill: they go to model-from
 - Shape from the map parts; the look only dresses them. A house whose parts disagree with the 3D
   view (a tower on a block, a setback) gets `cuts`/`rest` from `tools/massing_parts.py --heights`.
 - Only the street faces get kit parts (`fronts`); side and back faces stay the punched skin.
+  Never kit windows on a skin wall (shader windows behind modelled ones = double fronts).
 - Every set passes `check_fronts.gd` (verify step `fronts`) before its PR. Never edit the check to
   pass a house; fix the look.
 - Budgets come from the first build + 20 % (`front_set.py budget`) and are never raised to pass.
@@ -26,7 +27,9 @@ buildings (churches, offices, palaces) are not this skill: they go to model-from
 1. `python3 -I tools/front_needs.py` (needs `export_sites.gd --zones`; it runs it) and pick the
    next street set from build/fronts/needs.md (or the plan's F rows).
 2. `python3 -I tools/front_set.py init --set=NAME --rows=R1,R2`
-3. `python3 -I tools/front_set.py photos --set=NAME` (one Street View per 25 m of wall; mind the
+3. `python3 -I tools/front_set.py roofs --set=NAME` (eave, ridge and open edges from LoD2: the
+   measured roof shape; never build flat boxes where LoD2 is pitched), then
+   `python3 -I tools/front_set.py photos --set=NAME` (one Street View per 25 m of wall; mind the
    ~300 a day cap shared by the project).
 4. Read: `front_set.py brief --set=NAME`, look at each house's photos (contact sheets of 3-4
    images a house, small), and write `{id: {look keys..., "note": "what you saw"}}`:

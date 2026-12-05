@@ -1018,7 +1018,9 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##   roof_shape (optional): "flat" (default: a flat roof, parapet and plant room) or "mansard":
 ##       the street fronts slope in roof_in m (default 2.4) over roof_rise m (default 3.0) and the
 ##       other walls rise straight to the flat top, so the roof closes onto every wall (street-fronts
-##       integrity: no gap at the eaves, nothing standing off the mass)
+##       integrity: no gap at the eaves, nothing standing off the mass); or "pitched": a part with
+##       `eave`, `ridge` and `open` (tools/front_set.py roofs, from the LoD2 model) stops its walls at
+##       the eave and slopes up from its open edges to the ridge, straight gables on party walls
 ## Builds every part of a modern-flats site by `look`; `_g` is left at the site's ground.
 func _mf_site(site: Dictionary, look: Dictionary) -> void:
 	var parts: Array = site["parts"]
@@ -1032,8 +1034,14 @@ func _mf_site(site: Dictionary, look: Dictionary) -> void:
 			continue
 		var foot := float(bld.get("mh", 0.0))
 		var y0 := g + (foot if foot > 6.0 else 0.0)
-		for vol: Array in _mf_volumes(poly, float(bld["h"]), look):
-			_mf_part(vol[0], g, y0, g + float(vol[1]), look)
+		var h := float(bld["h"])
+		var roof := {}
+		var rise := float(bld.get("ridge", 0.0)) - float(bld.get("eave", 0.0))
+		if look.get("roof_shape", "flat") == "pitched" and float(bld.get("eave", 0.0)) > 2.5 and rise >= 1.5 and rise <= 6.0:
+			h = float(bld["eave"])   # the walls stop at LoD2's eave; the roof rises to its ridge
+			roof = {"rise": rise, "open": bld.get("open", [])}
+		for vol: Array in _mf_volumes(poly, h, look):
+			_mf_part(vol[0], g, y0, g + float(vol[1]), look, roof)
 		_collide(poly)
 	_mode = M_STONE
 
@@ -1067,8 +1075,10 @@ func _mf_volumes(poly: PackedVector2Array, h: float, look: Dictionary) -> Array:
 
 
 ## One part: walls from `y0` (over the ground `g` for a part that bridges a gate) to `top`, the
-## faces dressed by `look`, a roof with a parapet and a plant room.
-func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: Dictionary) -> void:
+## faces dressed by `look`, a roof with a parapet and a plant room; or, with `roof` ({"rise": m,
+## "open": [[x0, z0, x1, z1]] the outline edges that face a street or court, front_set.py roofs),
+## LoD2's pitched roof: slopes up from the open edges, straight gables on the party walls.
+func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: Dictionary, roof := {}) -> void:
 	var wall: Color = look["wall"]
 	var bridged := y0 > g + 0.5
 	var n := poly.size()
@@ -1102,7 +1112,15 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 		else:
 			_wall(_w(0.0, 0.0), _w(width, 0.0), base, top, _b, wall)
 	_mode = M_STONE
-	var pitched: bool = look.get("roof_shape", "flat") == "mansard" and _mf_mansard(poly, slope, top, look)
+	var pitched := false
+	if not roof.is_empty():
+		var open: Array[bool] = []
+		for i in n:
+			open.append(_mf_open(poly[i], poly[(i + 1) % n], roof["open"]))
+		var rise := float(roof["rise"])
+		pitched = _mf_slopes(poly, open, top, rise, rise * 1.43, look)   # 35 degrees, steeper where the part is narrow
+	elif look.get("roof_shape", "flat") == "mansard":
+		pitched = _mf_slopes(poly, slope, top, float(look.get("roof_rise", 3.0)), float(look.get("roof_in", 2.4)), look)
 	if not pitched:
 		_cap(poly, top, look["roof"])
 	if bridged:
@@ -1115,17 +1133,35 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 		_prism(_simplify(plant[0], 0.8), top, top + 2.6, wall.darkened(0.14), (look["roof"] as Color).darkened(0.1), M_STONE, M_STONE)
 
 
-## A mansard over `poly` from the eaves at `top`: every edge flagged in `slope` (the street fronts)
-## moves in `roof_in` m, the rest stay put, and each edge's quad joins the eave ring to that top
-## ring (a slope in the roof colour, or a straight wall where the edge stayed), closed by a flat
-## top. One ring to another, so the roof meets every wall with no gap. Returns false (and draws
-## nothing) when the top ring would fold over itself on this outline: the caller roofs it flat.
-func _mf_mansard(poly: PackedVector2Array, slope: Array[bool], top: float, look: Dictionary) -> bool:
-	var n := poly.size()
+## Sloped roof faces over `poly` from the eaves at `top` up `rise` m: every edge flagged in `slope`
+## moves in `inset` m, the rest stay put (party walls, or a mansard's back), and each edge's quad
+## joins the eave ring to that top ring (a slope in the roof colour, or a straight wall where the
+## edge stayed), closed by a flat top. One ring to another, so the roof meets every wall with no
+## gap. Where the top ring would fold over itself (a narrow part) the inset is tried smaller twice
+## (a steeper roof); then false, nothing drawn, and the caller roofs it flat.
+func _mf_slopes(poly: PackedVector2Array, slope: Array[bool], top: float, rise: float, inset: float, look: Dictionary) -> bool:
 	if not slope.has(true):
 		return false
-	var rise := float(look.get("roof_rise", 3.0))
-	var inset := float(look.get("roof_in", 2.4))
+	for k in 3:
+		var ring := _mf_top_ring(poly, slope, inset * pow(0.6, k))
+		if not ring.is_empty():
+			_mf_roof_faces(poly, ring, slope, top, top + rise, look)
+			return true
+	return false
+
+
+## True when the edge a-b lies along one of `open` ([x0, z0, x1, z1] segments, within 0.8 m).
+func _mf_open(a: Vector2, b: Vector2, open: Array) -> bool:
+	var mid := (a + b) * 0.5
+	for e: Array in open:
+		if Geometry2D.get_closest_point_to_segment(mid, Vector2(e[0], e[1]), Vector2(e[2], e[3])).distance_to(mid) < 0.8:
+			return true
+	return false
+
+
+## The top ring of `_mf_slopes`, or empty where it would fold over itself.
+func _mf_top_ring(poly: PackedVector2Array, slope: Array[bool], inset: float) -> PackedVector2Array:
+	var n := poly.size()
 	var ring := PackedVector2Array()
 	ring.resize(n)
 	for i in n:
@@ -1141,19 +1177,24 @@ func _mf_mansard(poly: PackedVector2Array, slope: Array[bool], top: float, look:
 			hit = poly[i] - (na if slope[j] else nb)
 		ring[i] = hit
 	# The top ring must keep the outline's turn and every edge's direction, inside the outline.
-	if Geometry2D.is_polygon_clockwise(ring) != Geometry2D.is_polygon_clockwise(poly) or _area(ring) < 8.0:
-		return false
+	if Geometry2D.is_polygon_clockwise(ring) != Geometry2D.is_polygon_clockwise(poly) or _area(ring) < 4.0:
+		return PackedVector2Array()
 	for i in n:
 		var k := (i + 1) % n
 		if (ring[k] - ring[i]).dot(poly[k] - poly[i]) <= 0.0:
-			return false
+			return PackedVector2Array()
 		if not Geometry2D.is_point_in_polygon(ring[i], poly) and poly[i].distance_to(ring[i]) > 0.01:
-			return false
+			return PackedVector2Array()
+	return ring
+
+
+## The faces of `_mf_slopes`: a quad per edge from the eave ring at `top` to `ring` at `y1`, and the top.
+func _mf_roof_faces(poly: PackedVector2Array, ring: PackedVector2Array, slope: Array[bool], top: float, y1: float, look: Dictionary) -> void:
+	var n := poly.size()
 	var wall: Color = look["wall"]
 	var roof: Color = look["roof"]
 	var keep := _mode
 	_mode = M_STONE
-	var y1 := top + rise
 	for i in n:
 		var k := (i + 1) % n
 		if poly[i].distance_to(poly[k]) < 0.05:
@@ -1172,7 +1213,6 @@ func _mf_mansard(poly: PackedVector2Array, slope: Array[bool], top: float, look:
 		_quad(p0, p1, q1, q0, nrm, col, u0, u1, Vector2(u1.x, y1 - _g), Vector2(0.0, y1 - _g), y1 - _g)
 	_cap(ring, y1, roof.darkened(0.06))
 	_mode = keep
-	return true
 
 
 ## One face on the current front in `style` (see `fronts`): the shop floor's glazing on a part

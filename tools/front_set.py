@@ -6,6 +6,7 @@
     python3 -I tools/front_set.py brief --set=NAME
     python3 -I tools/front_set.py read --set=NAME --looks=FILE
     python3 -I tools/front_set.py budget --set=NAME --log=FILE [--again]
+    python3 -I tools/front_set.py roofs --set=NAME
 
 init    writes game/data/street_fronts/NAME.json: one house a line, each with the mapped parts it
         covers (outline `p`, height `h`, foot `mh`, copied from game/map/centrum.json so both city
@@ -20,6 +21,12 @@ brief   prints, per house, its walls (outward direction, length, road) and the p
 read    merges the reader's answer, a JSON object {house id: {look keys...}}, into each house's
         look and marks the house `"read": true`. A key the answer leaves out keeps its start value;
         a "note" (what the photos showed) is kept beside the look.
+roofs   reads each part's measured roof from the LoD2 model (game/map/lod2.bin, as
+        tools/massing_parts.py --heights does): `eave` (where the walls stop, over the open walls)
+        and `ridge` (the top), both above the part's ground, and `open`, the outline edges that face
+        a street or a court (no other building within 0.8 m): the roof slopes up from those and
+        stands straight on the party walls. A part whose ridge is 1.5 m or more over its eave gets a
+        pitched roof (`_mf_site`); a flat LoD2 roof keeps the flat top. Run after init, before read.
 budget  sets each house's "budget" (triangles) from a check_fronts.gd log of the set: the count
         measured plus 20 %, rounded up to 50. A house that has a budget keeps it unless --again
         (the budget is set from the plan before the build is judged, never raised to pass).
@@ -224,8 +231,102 @@ def cmd_budget(args: dict) -> int:
     return 0
 
 
+def lod2_cells(x0: float, z0: float, x1: float, z1: float) -> tuple:
+    """{(i, j): top y}, {(i, j): lowest y} of the LoD2 mesh on a 1 m grid (massing_parts.roof_grid)."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import massing_parts   # noqa: E402 (tools/ is not a package)
+    return massing_parts.roof_grid(x0, z0, x1, z1)
+
+
+def inside(pts: list, x: float, z: float) -> bool:
+    hit = False
+    for i in range(len(pts)):
+        ax, az = pts[i]
+        bx, bz = pts[(i + 1) % len(pts)]
+        if (az > z) != (bz > z) and x < ax + (bx - ax) * (z - az) / (bz - az):
+            hit = not hit
+    return hit
+
+
+def seg_dist(px: float, pz: float, a: tuple, b: tuple) -> float:
+    ax, az = b[0] - a[0], b[1] - a[1]
+    ln2 = ax * ax + az * az or 1e-9
+    t = max(0.0, min(1.0, ((px - a[0]) * ax + (pz - a[1]) * az) / ln2))
+    return math.hypot(px - a[0] - ax * t, pz - a[1] - az * t)
+
+
+def open_edges(pts: list, own: int, data: dict) -> list:
+    """The outline edges with no other building within 0.8 m outside their middle: [[x0, z0, x1, z1]]."""
+    xs = [q[0] for q in pts]
+    zs = [q[1] for q in pts]
+    near = []
+    for k, b in enumerate(data["buildings"]):
+        if k == own:
+            continue
+        p = b["p"]
+        bx, bz = p[0::2], p[1::2]
+        if max(bx) < min(xs) - 3 or min(bx) > max(xs) + 3 or max(bz) < min(zs) - 3 or min(bz) > max(zs) + 3:
+            continue
+        near.append(list(zip(bx, bz)))
+    out = []
+    area2 = sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1] for i in range(len(pts)))
+    sgn = 1.0 if area2 > 0 else -1.0
+    for i in range(len(pts)):
+        a, b = pts[i], pts[(i + 1) % len(pts)]
+        ln = math.hypot(b[0] - a[0], b[1] - a[1])
+        if ln < 0.5:
+            continue
+        nx, nz = (b[1] - a[1]) / ln * sgn, -(b[0] - a[0]) / ln * sgn   # outward
+        mx, mz = (a[0] + b[0]) / 2 + nx * 0.8, (a[1] + b[1]) / 2 + nz * 0.8
+        party = any(inside(q, mx, mz) for q in near)
+        if not party:
+            out.append([round(a[0], 2), round(a[1], 2), round(b[0], 2), round(b[1], 2)])
+    return out
+
+
+def cmd_roofs(args: dict) -> int:
+    path = set_path(args.get("set", ""))
+    doc = json.loads(path.read_text())
+    data = json.loads(MAP.read_text())
+    index = {}
+    for k, b in enumerate(data["buildings"]):
+        index.setdefault(tuple(b["p"][:4]), k)
+    pitched = 0
+    for h in doc["houses"]:
+        any_pitch = False
+        for part in h["parts"]:
+            p = part["p"]
+            pts = list(zip(p[0::2], p[1::2]))
+            xs = [q[0] for q in pts]
+            zs = [q[1] for q in pts]
+            top, low = lod2_cells(min(xs) - 1, min(zs) - 1, max(xs) + 1, max(zs) + 1)
+            cells = [(i, j) for i in range(int(min(xs)), int(max(xs)) + 1) for j in range(int(min(zs)), int(max(zs)) + 1)
+                     if (i, j) in top and inside(pts, i + 0.5, j + 0.5)]
+            own = index.get(tuple(p[:4]), -1)
+            part["open"] = open_edges(pts, own, data)
+            if len(cells) < 10:
+                continue   # no LoD2 here: the map's height stands, flat
+            ground = min((low[c] for c in cells if c in low), default=min(top[c] for c in cells))
+            heights = sorted(top[c] - ground for c in cells)
+            ridge = heights[int(0.97 * (len(heights) - 1))]
+            edge_cells = [top[c] - ground for c in cells
+                          if any(seg_dist(c[0] + 0.5, c[1] + 0.5, (e[0], e[1]), (e[2], e[3])) < 1.5 for e in part["open"])]
+            edge_cells.sort()
+            eave = edge_cells[int(0.2 * (len(edge_cells) - 1))] if edge_cells else heights[int(0.2 * (len(heights) - 1))]
+            part["eave"] = round(eave, 1)
+            part["ridge"] = round(ridge, 1)
+            if ridge - eave >= 1.5:
+                any_pitch = True
+        if any_pitch:
+            h["look"]["roof_shape"] = "pitched"
+            pitched += 1
+    write_set(path, doc)
+    print("front_set: %d of %d houses have a pitched LoD2 roof" % (pitched, len(doc["houses"])))
+    return 0
+
+
 def main(argv: list) -> int:
-    cmds = {"init": cmd_init, "photos": cmd_photos, "brief": cmd_brief, "read": cmd_read, "budget": cmd_budget}
+    cmds = {"roofs": cmd_roofs, "init": cmd_init, "photos": cmd_photos, "brief": cmd_brief, "read": cmd_read, "budget": cmd_budget}
     if not argv or argv[0] not in cmds:
         print(__doc__)
         return 2
