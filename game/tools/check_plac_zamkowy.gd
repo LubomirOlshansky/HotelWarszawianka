@@ -71,6 +71,48 @@ func _initialize() -> void:
 			if o.length() > 0.01 and Vector2(o.x, o.z).distance_to(c) < 1.0:
 				problems.append("a tourist stands in the cafe set at %s" % c)
 				break
+	# The Christmas tree's light-up (PR 1374, F: "an animation of how it lights up"): rests fully lit,
+	# stays so by day or far away, and the first time the lights are on with the player within
+	# TREE_SEEN_R it goes dark (k 0) and climbs to 1 over TREE_LIGHT_UP s, once. The shader reads the
+	# `tree_light` global (building.gdshader M_LAMP param 0.85): both names must stay declared.
+	var tmap := Fakes.FlatMap.new()
+	root.add_child(tmap)
+	var tl: Node3D = Life.new()
+	root.add_child(tl)
+	tl.setup(tmap)
+	var tree := Vector3(Life.Landmarks.ZAMKOWY_TREE.x, 0.0, Life.Landmarks.ZAMKOWY_TREE.y)
+	if tl.tree_k != 1.0:
+		problems.append("the tree does not rest fully lit (k %.2f)" % tl.tree_k)
+	for i in 60:
+		tl.tick(tree + Vector3(20.0, 0.0, 0.0), Vector3.ZERO, false, false)   # by day
+		tl._process(1.0 / 60.0)
+	for i in 60:
+		tl.tick(tree + Vector3(Life.TREE_SEEN_R + 40.0, 0.0, 0.0), Vector3.ZERO, false, true)   # far
+		tl._process(1.0 / 60.0)
+	if tl.tree_k != 1.0 or tl._tree_t >= 0.0:
+		problems.append("the tree's ramp started by day or from far away")
+	tl.tick(tree + Vector3(40.0, 0.0, 0.0), Vector3.ZERO, false, true)
+	if tl.tree_k > 0.001:
+		problems.append("the ramp did not start dark (k %.2f)" % tl.tree_k)
+	for i in int(Life.TREE_LIGHT_UP * 30.0):
+		tl.tick(tree + Vector3(40.0, 0.0, 0.0), Vector3.ZERO, false, true)
+		tl._process(1.0 / 60.0)
+	if tl.tree_k <= 0.05 or tl.tree_k >= 0.95:
+		problems.append("half-way through the ramp k is %.2f, not in between" % tl.tree_k)
+	for i in int(Life.TREE_LIGHT_UP * 40.0):
+		tl.tick(tree + Vector3(40.0, 0.0, 0.0), Vector3.ZERO, false, true)
+		tl._process(1.0 / 60.0)
+	if tl.tree_k != 1.0:
+		problems.append("the ramp did not end fully lit (k %.2f)" % tl.tree_k)
+	tl.tick(tree + Vector3(40.0, 0.0, 0.0), Vector3.ZERO, false, true)
+	if tl.tree_k != 1.0:
+		problems.append("the ramp ran again after it ended")
+	var shader := FileAccess.get_file_as_string("res://shaders/building.gdshader")
+	var proj := FileAccess.get_file_as_string("res://project.godot")
+	if not shader.contains("global uniform vec4 tree_light") or not shader.contains("tree_light.x * tree_light.z"):
+		problems.append("building.gdshader no longer reads the tree_light ramp")
+	if not proj.contains("tree_light={"):
+		problems.append("project.godot no longer declares the tree_light global")
 	if problems.is_empty():
 		print("check_plac_zamkowy: OK (%d standing, %d strolling, %d pigeons; flush, landing and the helicopter)" % [
 				Life.STANDING, Life.STROLLING, Life.PIGEONS])
