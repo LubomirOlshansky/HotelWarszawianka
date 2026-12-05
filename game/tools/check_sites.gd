@@ -161,6 +161,7 @@ const BUDGET := {
 		"ibis_styles": 1900,
 		"ibis_budget": 2200,
 		"atrium2": 2800, "mlt_west": 2400, "pereca": 3000,
+		"atrium_centrum": 2100, "atrium_plaza": 2050, "deloitte_house": 1800,
 		"dosir": 1200, "szpital_praski": 3000,
 		"nik": 5000, "hotel_saski": 5000, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
 		"hotel_kasztel": 400, "hotel_canaletto": 400, "hotel_starowka": 400, "polonia": 1450, "ujazdowski": 1650, "sobieski": 1500,
@@ -1608,6 +1609,34 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b9159"):
 		problems.append("centrum_gieldowe: the replaced exchange photo front is still registered")
 
+	# Row 203 replaces each named office and the LoD2 or OSM parts of its main volumes.
+	var atrium_runs := {
+		"atrium_centrum": [Vector2(-1943.15, -426.55), Vector2(-1946.25, -448.36),
+			Vector2(-1946.34, -399.06), Vector2(-1922.40, -396.07)],
+		"atrium_plaza": [Vector2(-1991.90, -549.50), Vector2(-1969.14, -546),
+			Vector2(-1997.40, -546.40), Vector2(-2014.28, -537.25)],
+		"deloitte_house": [Vector2(-1858.58, -101.08), Vector2(-1867.60, -83.20),
+			Vector2(-1847.95, -56.71)],
+	}
+	for key: String in atrium_runs:
+		for at: Vector2 in atrium_runs[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) \
+					or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: its mapped shell or LoD2 run would stay at %s" % [key, at])
+	# The north housing block, the red-roof houses and the square stay with the base city.
+	for at: Vector2 in [Vector2(-1995, -471), Vector2(-1940, -496), Vector2(-1997, -595),
+			Vector2(-2006, -506), Vector2(-1903, -58)]:
+		if marks.replaces(at):
+			problems.append("row 203: the neighbouring building or square at %s would be covered" % at)
+	# The west slab and Wise Point are street blocks. Westin keeps its own tower site.
+	for pair: Array in [["blk_947215039", Vector2(-1995, -407)], ["blk_242689576", Vector2(-1829, -2)]]:
+		if not marks.sites.any(func(site: Dictionary) -> bool:
+				return site["key"] == pair[0] and site.has("block") \
+						and Geometry2D.is_point_in_polygon(pair[1], site["raw"])) or not _host_at(marks, pair[1], {}).is_empty():
+			problems.append("row 203: the neighbouring block %s would lose its outline" % pair[0])
+	if _host_at(marks, Vector2(-1864, -152), {}).get("key") != "jp2_21":
+		problems.append("deloitte_house: Westin would lose its own outline")
+
 
 func _check_railway_plaza(marks) -> void:
 	var pavilion_key := "srodmiescie"
@@ -1917,6 +1946,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._build_cyfryzacja(s)
 		"atrium2":
 			marks._build_atrium2(s)
+		"atrium_centrum", "atrium_plaza", "deloitte_house":
+			marks.build(rec, Rect2(), key)
 		"mlt_west":
 			marks._build_mlt_west(s)
 		"pereca":

@@ -989,6 +989,15 @@ const INFO := {
 	"atrium2": ["Atrium 2",
 			"Biała siatka biurowca nad cofniętym parterem przy Pereca.",
 			"A white office grid above a recessed lobby on Pereca."],
+	"atrium_centrum": ["Atrium Centrum",
+			"Długi biurowiec ze szklanymi kolebkami na dachu.",
+			"A long office block with glazed roof vaults."],
+	"atrium_plaza": ["Atrium Plaza",
+			"Dwa skrzydła biurowca nad przejazdem przy placu.",
+			"Two office wings span a drive beside the square."],
+	"deloitte_house": ["Atrium Garden",
+			"Schodkowy biurowiec pod numerem 19, ze szklanym dachem nad atrium.",
+			"A stepped office at No. 19 with a glass roof over the atrium."],
 	"mlt_west": ["Mennica Legacy Tower Budynek Zachodni",
 			"Szklany łuk i zielony dach niższego budynku przy Prostej.",
 			"Curved glass and a planted roof on the lower Prosta building."],
@@ -2347,6 +2356,7 @@ func _find_sites() -> void:
 	_find_bialy_palacyk()
 	_find_rezydencja_orlowicza()
 	_find_wola_city_hotels()
+	_find_atrium_offices()
 	_find_royal_route_houses()
 	_find_wola_tenements_and_home()
 	_find_prima_court()
@@ -2876,6 +2886,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_kiersnowska(s)
 			"atrium2":
 				_build_atrium2(s)
+			"atrium_centrum":
+				_build_atrium_centrum(s)
+			"atrium_plaza":
+				_build_atrium_plaza(s)
+			"deloitte_house":
+				_build_deloitte_house(s)
 			"mlt_west":
 				_build_mlt_west(s)
 			"pereca":

@@ -380,6 +380,7 @@ const BUDGET := {
 	"ncs": 800,
 	"wschodnia_podm": 780,
 	"atrium2": 2800,
+	"atrium_centrum": 2100, "atrium_plaza": 2050, "deloitte_house": 1800,
 	"mlt_west": 2400,
 	"pereca": 3000,
 	"v_tower": 4300,
