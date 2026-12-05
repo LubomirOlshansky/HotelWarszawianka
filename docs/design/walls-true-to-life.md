@@ -58,7 +58,9 @@ Contents: [1 The answer in short](#1-the-answer-in-short) ·
 5. **Nothing a tester sees changes by default.** The look is picked by one key in the palette,
    `barrier_look`, which stays `classic` until F has looked at a build on the phone. Both city
    paths read it when the city is built, so a build is baked in one look. F's look is a device
-   run or a build cut with the new look, with F's yes (section 9).
+   run or a build cut with the new look, with F's yes (section 9). **Switched on 2026-12-05 (F):**
+   the key is `panels`; `classic` stays the fallback (`--barriers=classic`) until the new look has
+   shipped in two builds (section 10).
 6. **The type rules need one more pass.** The photos of 2026-11-15 show that an unknown wall in
    the centre is nearly always a knee-high planter edge, not a 1.6 m wall, and that some unknown
    fences along kerbs are rows of bollards. Phase W3 mends this as a guarded map pass.
@@ -304,8 +306,8 @@ in `/mnt/project-files/walls-research/w10a/`:
 needed. Two additions:
 
 - **`"barrier_look"`**: `"classic"`, `"typed"` or `"panels"`. `classic` is today's drawing, by the
-  `types` rows, bit for bit. `typed` is W2. `panels` is W4 onward. The key stays `classic` on main
-  until F says so after a phone look. `--barriers=classic|typed|panels` overrides it for a run of
+  `types` rows, bit for bit. `typed` is W2. `panels` is W4 onward. The key stayed `classic` on main
+  until F said so; since the switch-on of 2026-12-05 it is `panels`. `--barriers=classic|typed|panels` overrides it for a run of
   the runtime city and for `bake_city.gd`. A prebuilt city is baked in one look; the prebuilt
   index is stamped with it and the game prints one line when a flag asks for another.
 - **`"looks"`**: one row per `ty` (section 6.2), read through `solidity.gd` (`look_row(ty)`).
@@ -729,7 +731,8 @@ phone; whether bars shimmer while driving; whether `panel.gdshader` links on Adr
 
 ## 9. Fallbacks and recovery
 
-**The switch.** `barrier_look` in the palette, `classic` on main. A phase is merged with the key
+**The switch.** `barrier_look` in the palette, `classic` on main until 2026-12-05, `panels` since
+(F: "switch it on"; section 10). A phase is merged with the key
 unchanged. The classic path is proved bit-equal to main in every phase (the sector hashes of
 step 2's proof). A build for testers is always baked `classic` until F has looked at a `typed`
 or `panels` build on the phone (a device run, or a build F allows) and says go. Changing the key
