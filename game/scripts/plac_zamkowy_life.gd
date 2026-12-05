@@ -98,7 +98,7 @@ func setup(m: Node3D) -> void:
 	_build_pigeons()
 	christmas = ZamkowyChristmas.new()
 	add_child(christmas)
-	christmas.setup(map, _high, _open)
+	christmas.setup(map, _high, _open, BOX)
 	christmas.cheered.connect(func(at: Vector3) -> void: if sfx != null: sfx.play_at("crowd_cheer", at))
 	flushed.connect(func(at: Vector3) -> void: if sfx != null: sfx.pigeons(at))
 	_wake(false)
@@ -377,21 +377,26 @@ func _process(dt: float) -> void:
 	_tree_step(dt)
 	_strollers(dt)
 	_pigeons(dt)
-	var ramp := _tree_t / TREE_LIGHT_UP if _tree_t >= 0.0 and _tree_t < TREE_LIGHT_UP else -1.0
-	christmas.tick(dt, _lit, ramp)
+	christmas.tick(dt, _lit, _tree_t if _tree_t >= 0.0 and _tree_t < TREE_SHOW else -1.0)
 	last_usec = Time.get_ticks_usec() - t0
 
 
 ## The Christmas tree's lights (F, 2026-12-05: "an animation of how it lights up"): the first time this
-## session the player comes within TREE_SEEN_R of the tree after dusk, its lights go dark and switch on
-## from the foot to the star over TREE_LIGHT_UP seconds (the shader global `tree_light`, read by
+## session the player comes within TREE_SEEN_R of the tree after dusk, its lights go dark, a 3-2-1
+## counts down over the stage (zamkowy_christmas.gd), and they switch on band by band from the foot,
+## the star last, over TREE_LIGHT_UP seconds (the shader global `tree_light`, read by
 ## building.gdshader's M_LAMP param 0.85); otherwise they stay on. Costs nothing when it is idle.
 const TREE_SEEN_R := 150.0
+const TREE_COUNT := ZamkowyChristmas.COUNT_T
 const TREE_LIGHT_UP := 9.0
+const TREE_SHOW := TREE_COUNT + TREE_LIGHT_UP
 const TREE_H := 28.0
 var _tree_t := -1.0
 ## How far the switch-on has got, 0..1 (1: all lit, the resting state); the check reads it.
 var tree_k := 1.0
+## --tree-show=S (videos): the tree waits dark from the start and the show begins S seconds after the
+## square first wakes, instead of on the player's first approach. -1: off.
+static var show_delay := -1.0
 
 
 ## Starts the ramp the first time the lights are on and the player is within TREE_SEEN_R.
@@ -400,17 +405,32 @@ func _tree_lights(pos: Vector3, lit: bool) -> void:
 		return
 	if Vector2(pos.x, pos.z).distance_to(Landmarks.ZAMKOWY_TREE) > TREE_SEEN_R:
 		return
+	if show_delay >= 0.0:
+		_hold_dark()
+		if _t < show_delay:
+			return
 	_tree_t = 0.0
+	if show_delay >= 0.0:
+		print("tree show: start at engine frame %d" % Engine.get_process_frames())
 	_tree_step(0.0)
+
+
+## The video's wait (--tree-show): the tree's lights off until the show starts.
+func _hold_dark() -> void:
+	if tree_k == 0.0:
+		return
+	tree_k = 0.0
+	var base: float = map.ground_height(Landmarks.ZAMKOWY_TREE.x, Landmarks.ZAMKOWY_TREE.y)
+	RenderingServer.global_shader_parameter_set("tree_light", Vector4(0.0, base, TREE_H, 0.0))
 
 
 ## Advances the ramp by dt (from _process, so only while the square is awake) and writes the global.
 func _tree_step(dt: float) -> void:
-	if _tree_t < 0.0 or _tree_t >= TREE_LIGHT_UP:
+	if _tree_t < 0.0 or _tree_t >= TREE_SHOW:
 		return
-	_tree_t = minf(_tree_t + dt, TREE_LIGHT_UP)
+	_tree_t = minf(_tree_t + dt, TREE_SHOW)
 	var base: float = map.ground_height(Landmarks.ZAMKOWY_TREE.x, Landmarks.ZAMKOWY_TREE.y)
-	tree_k = smoothstep(0.0, 1.0, _tree_t / TREE_LIGHT_UP)
+	tree_k = clampf((_tree_t - TREE_COUNT) / TREE_LIGHT_UP, 0.0, 1.0)
 	RenderingServer.global_shader_parameter_set("tree_light", Vector4(tree_k, base, TREE_H, 0.0))
 
 

@@ -23,10 +23,17 @@ const CROWD_R0 := 9.5
 const CROWD_R1 := 42.0
 const CROWD_FAN := 1.45        # half the fan's angle, radians
 const SPACING := 1.0
+## Everyone else on the square that evening (F 2026-12-05: "more people, scattered everywhere over the
+## square, in ones, twos and threes"): this many groups over the whole square, in the same MultiMesh.
+const SCATTER_GROUPS := 330
+## The countdown before the switch-on (F: "3 2 1, fairly fast"): seconds per number, numbers.
+const COUNT_STEP := 0.6
+const COUNT_FROM := 3
+const COUNT_T := COUNT_STEP * COUNT_FROM
 ## Santas in a row by the stage, facing the crowd (the reels: a dozen red suits at the tree's foot).
 const SANTAS := 11
 ## The share of the crowd filming: all who can while the lights climb, a few at other times.
-const PHONES_SHOW := 0.6
+const PHONES_SHOW := 0.75
 const PHONES_IDLE := 0.18
 ## The cheer when the star lights: a few seconds of hops.
 const CHEER_T := 4.5
@@ -50,6 +57,9 @@ var _rng := RandomNumberGenerator.new()
 var _t := 0.0
 var _high := 0.0
 var _open: Callable
+var _box: Rect2
+var _count_label: Label3D
+var _taken := {}                # Vector2i 0.7 m cells with someone standing in them
 
 var _crowd_mm: MultiMesh
 var _phone_mm: MultiMesh
@@ -65,17 +75,20 @@ var _fly_y := 0.0
 var _centre := Vector3.ZERO
 
 
-## `open` answers whether a point is open paving (plac_zamkowy_life.gd `_open(p, clear)`).
-func setup(m: Node3D, high: float, open: Callable) -> void:
+## `open` answers whether a point is open paving (plac_zamkowy_life.gd `_open(p, clear)`); `box`
+## is the square's extent.
+func setup(m: Node3D, high: float, open: Callable, box: Rect2) -> void:
 	map = m
 	_high = high
 	_open = open
+	_box = box
 	_rng.seed = 2512
 	var c := Landmarks.ZAMKOWY_TREE
 	_centre = Vector3(c.x, map.ground_height(c.x, c.y), c.y)
 	_build_crowd()
 	_build_santas()
 	_build_sleigh()
+	_build_count()
 	visible = false
 
 
@@ -108,8 +121,10 @@ func _fan_dir() -> Vector2:
 
 
 func _build_crowd() -> void:
-	_crowd_mm = _mm(Models.person_mesh(), CROWD, CROWD_R1 + 4.0)
-	_phone_mm = _mm(_phone_arm_mesh(), CROWD, CROWD_R1 + 4.0)
+	var total := CROWD + SCATTER_GROUPS * 3
+	var reach := maxf(CROWD_R1, _box.size.length()) + 4.0
+	_crowd_mm = _mm(Models.person_mesh(), total, reach)
+	_phone_mm = _mm(_phone_arm_mesh(), total, reach)
 	var tree := Landmarks.ZAMKOWY_TREE
 	var out := _fan_dir()
 	var spots: Array[Vector2] = []
@@ -126,26 +141,33 @@ func _build_crowd() -> void:
 				continue
 			if _free(p):
 				spots.append(p)
+				_take(p)
 				if spots.size() >= CROWD:
 					break
 		r += SPACING * 0.92
-	for i in CROWD:
+	var fan := spots.size()
+	var faces: Array[Vector2] = []
+	for p in spots:
+		faces.append(tree - p + Vector2(_rng.randf_range(-3.0, 3.0), _rng.randf_range(-3.0, 3.0)))
+	_scatter(spots, faces)
+	for i in total:
 		var xf := Transform3D(Basis.from_scale(Vector3.ZERO), _centre)
 		if i < spots.size():
 			var p := spots[i]
-			var face := tree - p + Vector2(_rng.randf_range(-3.0, 3.0), _rng.randf_range(-3.0, 3.0))
+			var face := faces[i]
 			var yaw := atan2(face.x, face.y)
 			var s := _rng.randf_range(0.9, 1.06)
 			xf = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, s, s)), _floor(p))
 			_filmers.append(i)
 		_base.append(xf)
 		_crowd_mm.set_instance_transform(i, xf)
-		var coat := Color(COATS[_rng.randi() % COATS.size()])
+		# Mostly the dark half of the coats (the drone shots: a dark sea with a bright jacket here and there).
+		var coat := Color(COATS[_rng.randi() % 8 if _rng.randf() < 0.8 else _rng.randi() % COATS.size()])
 		var cd := Color(coat.r, coat.g, coat.b, 2.0 + _rng.randf() * 0.99)
 		_crowd_mm.set_instance_custom_data(i, cd)
 		_phone_mm.set_instance_custom_data(i, cd)
 		_phone_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), _centre))
-	print("zamkowy christmas: %d in the crowd (of %d)" % [spots.size(), CROWD])
+	print("zamkowy christmas: %d in the crowd (of %d), %d more about the square" % [fan, CROWD, spots.size() - fan])
 	# Keenness: a shuffle, so the phones that stay up later are scattered through the crowd.
 	for i in range(_filmers.size() - 1, 0, -1):
 		var j := _rng.randi_range(0, i)
@@ -153,6 +175,71 @@ func _build_crowd() -> void:
 		_filmers[i] = _filmers[j]
 		_filmers[j] = tmp
 	_set_phones(PHONES_IDLE)
+
+
+## Ones, twos and threes all over the square: a loner looks at the tree, a pair or three face each
+## other a little turned towards it. Appends to `spots` and `faces`.
+func _scatter(spots: Array[Vector2], faces: Array[Vector2]) -> void:
+	var tree := Landmarks.ZAMKOWY_TREE
+	var groups := 0
+	var tries := 0
+	while groups < SCATTER_GROUPS and tries < SCATTER_GROUPS * 12:
+		tries += 1
+		var g := _box.position + Vector2(_rng.randf() * _box.size.x, _rng.randf() * _box.size.y)
+		if g.distance_to(tree) < CROWD_R0 or not _open.call(g, 1.2) or not _room(g):
+			continue
+		var n := 1 + int(_rng.randf() * _rng.randf() * 3.0)   # mostly ones and twos
+		var b0 := _rng.randf() * TAU
+		var added := 0
+		for k in n:
+			var p := g if n == 1 else g + Vector2.from_angle(b0 + TAU * k / n) * 0.45
+			if not _room(p) or not _free(p):
+				continue
+			spots.append(p)
+			_take(p)
+			var to_tree := (tree - p).normalized()
+			faces.append(to_tree if n == 1 else ((g - p).normalized() + to_tree * 0.7))
+			added += 1
+		if added > 0:
+			groups += 1
+
+
+func _cell(p: Vector2) -> Vector2i:
+	return Vector2i(floori(p.x / 0.7), floori(p.y / 0.7))
+
+
+func _take(p: Vector2) -> void:
+	_taken[_cell(p)] = true
+
+
+## Nobody stands already within about 0.7 m of p.
+func _room(p: Vector2) -> bool:
+	var c := _cell(p)
+	for dx in [-1, 0, 1]:
+		for dz in [-1, 0, 1]:
+			if _taken.has(c + Vector2i(dx, dz)):
+				return false
+	return true
+
+
+## The countdown numbers over the stage, big and gold, facing the camera (one Label3D, shown only
+## for the COUNT_T seconds before the switch-on).
+func _build_count() -> void:
+	_count_label = Label3D.new()
+	_count_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_count_label.shaded = false
+	_count_label.double_sided = true
+	_count_label.no_depth_test = true
+	_count_label.fixed_size = false
+	_count_label.font_size = 256
+	_count_label.outline_size = 48
+	_count_label.pixel_size = 0.03
+	_count_label.modulate = Color("#ffd75e")
+	_count_label.outline_modulate = Color("#2a1600")
+	var out := _fan_dir() * 6.0
+	_count_label.position = _centre + Vector3(out.x, 11.0, out.y)
+	_count_label.visible = false
+	add_child(_count_label)
 
 
 ## One raised arm holding a phone up to film (the person's own arms hang by the sides): the sleeve
@@ -170,6 +257,8 @@ static func _phone_arm_mesh() -> ArrayMesh:
 	# The phone, upright, its screen towards the holder (-z), glowing once the city's lights are on.
 	Models.box(st, Vector3(0.2, 1.98, 0.36), Vector3(0.09, 0.17, 0.02), Color("#15161a"))
 	Models.box(st, Vector3(0.2, 1.98, 0.348), Vector3(0.075, 0.15, 0.006), Color("#cfe2ff"), Models.LIT_SIGN)
+	# Its torch on top, the white dot every drone shot of the night shows over the crowd.
+	Models.box(st, Vector3(0.2, 2.08, 0.37), Vector3(0.08, 0.05, 0.06), Color("#ffffff"), Models.LIT_SIGN)
 	return st.commit()
 
 
@@ -268,19 +357,23 @@ func _fly(dt: float) -> void:
 
 # --- the frame ------------------------------------------------------------------------------
 
-## Called by plac_zamkowy_life.gd each frame it is awake. `lit`: after dusk; `ramp`: the tree's
-## light-up progress 0..1 while it runs, -1 when it is not running.
-func tick(dt: float, lit: bool, ramp: float) -> void:
+## Called by plac_zamkowy_life.gd each frame it is awake. `lit`: after dusk; `show_t`: seconds since
+## the switch-on show began (COUNT_T of countdown, then the tree's ramp), -1 when it is not running.
+func tick(dt: float, lit: bool, show_t: float) -> void:
 	if visible != lit:
 		visible = lit
 	if not lit:
 		return
 	_t += dt
 	_fly(dt)
-	var ramping := ramp >= 0.0
+	var ramping := show_t >= 0.0
+	var n := COUNT_FROM - floori(show_t / COUNT_STEP) if ramping and show_t < COUNT_T else 0
+	_count_label.visible = n > 0
+	if n > 0 and _count_label.text != str(n):
+		_count_label.text = str(n)
 	if ramping:
-		# The phones go up in the first second and a half, as the countdown ends.
-		_set_phones(lerpf(PHONES_IDLE, PHONES_SHOW, clampf(ramp * 6.0, 0.0, 1.0)))
+		# The phones go up one by one through the countdown and the first lights.
+		_set_phones(lerpf(PHONES_IDLE, PHONES_SHOW, clampf(show_t / (COUNT_T + 2.5), 0.0, 1.0)))
 	elif _was_ramping:
 		_cheer = 0.0
 		cheered.emit(_centre + Vector3(_fan_dir().x, 0.0, _fan_dir().y) * 16.0)

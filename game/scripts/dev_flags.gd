@@ -25,6 +25,7 @@ const MacMode := preload("res://scripts/mac_mode.gd")
 const Police := preload("res://scripts/police.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const Solidity := preload("res://scripts/solidity.gd")
+const PlacZamkowyLife := preload("res://scripts/plac_zamkowy_life.gd")
 
 ## The game (main.gd), for the values and functions that stay its own.
 var m: Main
@@ -935,6 +936,10 @@ func parse_with(args: PackedStringArray) -> void:
 			showers_log = true
 		elif arg.begins_with("--clock="):
 			live_clock = arg.trim_prefix("--clock=")
+		elif arg.begins_with("--tree-show="):
+			# The Plac Zamkowy tree-lighting video (F 2026-12-05): the tree waits dark and the 3-2-1
+			# starts this many seconds after the square wakes (plac_zamkowy_life.gd show_delay).
+			PlacZamkowyLife.show_delay = maxf(0.0, float(arg.trim_prefix("--tree-show=")))
 		elif arg.begins_with("--night-share="):
 			var hws := arg.trim_prefix("--night-share=").split(",")
 			TimeOfDay.night_pin = Vector4(float(hws[0]), float(hws[1]) if hws.size() > 1 else 0.0, float(hws[2]) if hws.size() > 2 else 0.0, 0.0)

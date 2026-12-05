@@ -1145,12 +1145,20 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 			vec3 lamp_col = mix(col, vec3(0.17, 0.34, 1.0), step(0.25, param));
 			lamp_col = mix(lamp_col, vec3(1.0, 0.10, 0.22), step(0.65, param));
 			glow = lamp_col * 2.4;
-			// param 0.85: the Plac Zamkowy Christmas tree's lights (own colour, switched on from the
-			// foot upwards by the global `tree_light`: progress 0..1, the foot's height, the tree's height).
+			// param 0.85: the Plac Zamkowy Christmas tree's lights (own colour), switched on by the
+			// global `tree_light` (progress 0..1, the foot's height, the tree's height): seven bands
+			// from the foot up, each bulb a moment apart within its band and flashing as it comes on,
+			// the star (above 0.93 of the height) last (F 2026-12-05: "not all at once").
 			if (param > 0.8) {
+				float h = (wp.y - tree_light.y) / max(tree_light.z, 1.0);
+				float jit = hash12(floor(wp.xz * 2.0) + vec2(floor(wp.y * 2.0)));
+				float at = h > 0.93 ? 0.94 : floor(clamp(h, 0.0, 0.999) * 7.0) / 7.0 * 0.82 + jit * 0.09;
 				// z < 1 (the default, or a global that was never set): no ramp running, all lit.
-				float up = mix(99.0, tree_light.x * tree_light.z - (wp.y - tree_light.y), step(1.0, tree_light.z));
-				glow = col * 2.6 * smoothstep(0.0, 1.5, up);
+				float on = tree_light.z < 1.0 ? 1.0 : step(at, tree_light.x);
+				float flash = on * (1.0 - smoothstep(0.0, 0.05, tree_light.x - at)) * step(1.0, tree_light.z);
+				float lit = on * (1.0 + 1.5 * flash);
+				float up = on > 0.5 ? 99.0 : -1.0;   // the old climb's name, for code that still reads it: on or off by band
+				glow = col * 2.6 * lit;
 				// param 0.9: the foliage, a dark body studded with dense blue point lights (a world-space
 				// cell hash picks the lit points: 70 % blue, 15 % ice, 10 % white, 5 % warm).
 				if (param > 0.88) {
@@ -1160,7 +1168,7 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 					float on_pt = step(0.62, hs);
 					float pick = hash12(sc + 4.7);
 					vec3 pc = pick < 0.70 ? vec3(0.23, 0.47, 1.0) : (pick < 0.85 ? vec3(0.5, 0.85, 1.0) : (pick < 0.95 ? vec3(1.0) : vec3(1.0, 0.81, 0.42)));
-					glow = (col * 0.6 + pc * on_pt * 3.2) * smoothstep(0.0, 1.5, up);
+					glow = (col * 0.6 + pc * on_pt * 3.2) * lit;
 				}
 			}
 		}

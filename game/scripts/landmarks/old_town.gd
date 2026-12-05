@@ -258,11 +258,9 @@ const ZAMKOWY_GRANITE := Color("#b3aea4")
 const ZAMKOWY_GRANITE_DARK := Color("#9c978e")
 ## The cafe gardens: [x, z, yaw] of each set. The north garden runs along the footway under
 ## the north houses, the south one along Kamienica Johna's north front.
-const ZAMKOWY_SETS := [
-	-735.6, -1508.4, 0.97, -733.4, -1512.0, 0.97, -731.2, -1515.6, 0.97, -729.0, -1519.2, 0.97,
-	-726.8, -1522.8, 0.97, -730.6, -1506.4, 0.97, -728.4, -1510.0, 0.97, -726.2, -1513.6, 0.97,
-	-740.0, -1441.6, 0.0, -736.0, -1441.6, 0.0, -732.0, -1441.6, 0.0, -728.0, -1441.8, 0.0
-]
+## (F 2026-12-05: "take away these summer tables": the cafe gardens are packed away for the winter,
+## the square open wall to wall for the tree-lighting crowd.)
+const ZAMKOWY_SETS := []
 
 
 func _find_zamkowy() -> void:

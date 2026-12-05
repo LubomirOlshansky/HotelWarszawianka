@@ -94,12 +94,12 @@ func _initialize() -> void:
 	tl.tick(tree + Vector3(40.0, 0.0, 0.0), Vector3.ZERO, false, true)
 	if tl.tree_k > 0.001:
 		problems.append("the ramp did not start dark (k %.2f)" % tl.tree_k)
-	for i in int(Life.TREE_LIGHT_UP * 30.0):
+	for i in int(Life.TREE_SHOW * 30.0):
 		tl.tick(tree + Vector3(40.0, 0.0, 0.0), Vector3.ZERO, false, true)
 		tl._process(1.0 / 60.0)
 	if tl.tree_k <= 0.05 or tl.tree_k >= 0.95:
 		problems.append("half-way through the ramp k is %.2f, not in between" % tl.tree_k)
-	for i in int(Life.TREE_LIGHT_UP * 40.0):
+	for i in int(Life.TREE_SHOW * 40.0):
 		tl.tick(tree + Vector3(40.0, 0.0, 0.0), Vector3.ZERO, false, true)
 		tl._process(1.0 / 60.0)
 	if tl.tree_k != 1.0:
@@ -109,7 +109,7 @@ func _initialize() -> void:
 		problems.append("the ramp ran again after it ended")
 	var shader := FileAccess.get_file_as_string("res://shaders/building.gdshader")
 	var proj := FileAccess.get_file_as_string("res://project.godot")
-	if not shader.contains("global uniform vec4 tree_light") or not shader.contains("tree_light.x * tree_light.z"):
+	if not shader.contains("global uniform vec4 tree_light") or not shader.contains("step(at, tree_light.x)"):
 		problems.append("building.gdshader no longer reads the tree_light ramp")
 	# the foliage's point-light cells are centred on the tree: the shader's constant must equal ZAMKOWY_TREE
 	var old_town := FileAccess.get_file_as_string("res://scripts/landmarks/old_town.gd")
