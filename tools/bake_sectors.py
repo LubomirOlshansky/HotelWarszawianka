@@ -142,11 +142,13 @@ SITE_NAMES = ["Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "R
               "Central Point",  # Row 205: tower, podium and recessed ground-floor parts
               "Motel One Warsaw-Chopin", "Holiday Inn Warszawa City Centre", "Wise Point", "Life Building",  # Row 208
               "Kamienica Lilpopów", "Rezydencja Warecka", "Centrum Handlowe Arkada",  # Row 209
+              "Prokuratura Rejonowa Warszawa-Praga Północ", "Kamienica Juliana Różyckiego",  # Row 210
               "Biblioteka Publiczna m.st. Warszawy"]  # Koszykowa library's unnamed rear halls
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")
 SITE_AREAS = [
+    # Row 210: unnamed outlines for the glass vault office, Helvetia, ZUS and the Różycki wings.
     (-1043.0, -1162.0, -1039.0, -1158.0),  # Unnamed theatre-square office with the glass vault.
     (-239.0, -470.0, -235.0, -466.0),       # Helvetia's unnamed office outline.
     (-889.0, -1327.0, -846.0, -1298.0),    # Five office outlines at Senatorska 6/8.

@@ -3,3 +3,4 @@
 ## Backlog
 
 - fixed: Row 210 whole-building models and night looks on Senatorska, in Powiśle and in Praga
+- Row 210 adds no terrain cuts. The five new models replace their old building collision with wall perimeters. The UW journalism hall and Artes Liberales villa keep their existing models and collision.

@@ -178,6 +178,8 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## Lilpopów replaces the old street-block and pocket walls in (-2, 0). Arkada's bay
 ## perimeters replace LoD2 collision in (0, 0) and (1, -1). The other sites are outside
 ## the sample. Measured against a fresh scoped bake.
+## 2026-12-05 (row 210: +0): then-main 45460 + 0 = 45460.
+## The five new model perimeters lie outside the sample. A fresh scoped bake matched runtime by class.
 const TOTAL := 45460
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (the palette's key
 ## stays classic, so verify runs TOTAL): -147 faces, the typed fences' rails collide with one face
