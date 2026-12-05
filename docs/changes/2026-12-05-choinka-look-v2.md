@@ -1,7 +1,8 @@
-# Plac Zamkowy tree: look v2
+- The Plac Zamkowy Christmas tree now looks like the real one: a dark spruce studded with dense blue point lights, bigger white teardrop baubles, a larger gold star and thinner light strings.
 
-**Player-visible:** the Christmas tree now reads as a dark spruce studded with dense blue point lights (a few ice, white and warm ones), with bigger white teardrop baubles, a larger gold star and thinner light strings.
+## Backlog
+- fixed: the tree's flat teal glow found in the art review against 2026 photos; foliage is now M_LAMP param 0.9 (shader point-light cells, still gated by `tree_light`).
+- decision: zamkowy 8,097 tris (budget 8,300), +0 draw calls; shader budget OK.
 
-**Found/fixed:** art review against 2026 photos: the teal glow looked flat. Foliage is now M_LAMP+0.9 (shader point-light cells, still gated by `tree_light`), 16 rings of drops, star 1.6 m.
-
-**Roadmap:** ticks nothing new; extends the Plac Zamkowy Christmas line. Zamkowy 8,097 tris (budget 8,300), shader budget OK, no new draw calls.
+## Roadmap
+- added: "Plac Zamkowy tree: twinkle animation and the basilisk rebuild" (left from the critique).
