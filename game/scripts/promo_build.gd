@@ -33,25 +33,39 @@ const FINISH := [8.4, 9.7]
 const FINISH_STEP := 0.25
 ## The Tomb's three arches stand through it all: a box in the palace frame (u0, v0, u1, v1, height).
 const KEEP := [-5.5, -7.5, 5.5, 7.5, 9.5]
-## The cranes (palace frame u, v; mast height m; jib yaw deg; arrival s). F 2026-12-05: they come
-## after the 2027 caption (3.4 s) and are put up like real ones: the mast climbs section by section,
-## then the jib slides out; at the end the jib swings to rest, pulls in and the mast steps down.
+## The cranes (palace frame u, v; mast height m; jib yaw deg). F 2026-12-05: they fade in and out
+## smoothly (no climbing), come after the 2027 caption and start to go before the rebuild ends.
 const CRANES := [
-	[16.0, 44.0, 52.0, 200.0, 3.45],
-	[16.0, -44.0, 48.0, 340.0, 3.7],
-	[-30.0, 112.0, 50.0, 150.0, 3.95],
-	[55.0, -92.0, 44.0, 30.0, 4.2],
+	[16.0, 44.0, 52.0, 200.0],
+	[16.0, -44.0, 48.0, 340.0],
+	[-30.0, 112.0, 50.0, 150.0],
+	[55.0, -92.0, 44.0, 30.0],
 ]
-const MAST_SECTIONS := 9
-const MAST_UP := 0.8  # s for the mast to climb
-const JIB_OUT := 0.45  # s for the jib to slide out (and in)
-const CRANE_GO := 9.9  # the first crane starts to leave (each next one 0.2 s later)
-const MAST_DOWN := 0.8
+## The site's things fade in over FADE s from IN (+ STAGGER per item) and out from OUT.
+const FADE := 0.8
+const STAGGER := 0.18
+const CRANE_IN := 3.3
+const CRANE_OUT := 8.4
+const MACHINE_IN := 3.0
+const MACHINE_OUT := 8.8
+## Machinery on the site (F 2026-12-05: "some technic nearby during the rebuild"), drawn 1.3x
+## life size like the people: [kind, u, v, yaw deg, then for a truck the v it drives to].
+const MACHINES := [
+	["excavator", 34.0, -58.0, 30.0],
+	["excavator", 36.0, 72.0, 200.0],
+	["excavator", 32.0, 128.0, 120.0],
+	["mixer", 38.0, 18.0, 90.0],
+	["mixer", 40.0, -28.0, 270.0],
+	["truck", 44.0, -70.0, 0.0, 124.0],
+	["truck", 46.0, 120.0, 0.0, -64.0],
+	["pump", 30.0, 52.0, 90.0],
+]
+const MACHINE_SCALE := 1.3
 ## The site fence round the palace and Brühl (palace frame box) and how tall.
 const FENCE_BOX := [-14.0, -78.0, 48.0, 140.0]
 const FENCE_H := 2.4
-const FENCE_ON := 2.9
-const FENCE_OFF := 11.9
+const FENCE_IN := 2.9
+const FENCE_OUT := 10.2
 const SLAB_OFF := 10.0
 
 ## The square's life (F 2026-12-05: "people walking by on the plac, some rowerzyści going
@@ -86,9 +100,9 @@ var _scaffold: Array[Node3D] = []  # per group
 var _slab: Node3D
 var _fence: Node3D
 var _cranes: Array[Node3D] = []
-var _masts: Array[Node3D] = []
 var _jibs: Array[Node3D] = []
-var _booms: Array[Node3D] = []
+var _fades: Array = []  # [node, materials, in s, out s]
+var _machines: Array = []  # [node, spec, moving part]
 var _small: Array = []
 var _walk_mm: MultiMesh
 var _walks: Array = []  # [from Vector2, to Vector2, phase s]
@@ -109,8 +123,9 @@ func setup() -> void:
 		_find_boxes()
 		_build_slab()
 		_build_scaffold()
-	_build_fence()
-	_build_cranes()
+		_build_fence()
+		_build_cranes()
+		_build_machines()
 	_build_life()
 	frame(0.0)
 
@@ -175,37 +190,143 @@ func frame(tl: float) -> void:
 			var mi: MeshInstance3D = e[0]
 			if is_instance_valid(mi):
 				mi.visible = float(e[1]) - _ground_of(int(e[2])) < _top(int(e[2]), tl) + 0.2
-	if _fence != null:
-		_fence.visible = tl >= FENCE_ON and tl < FENCE_OFF
+	for f: Array in _fades:
+		_fade(f, tl)
 	for i in _cranes.size():
 		_crane_pose(i, tl)
+	_machines_frame(tl)
 	_life_frame(tl)
 
 
-## One crane at reel time `tl`: mast sections, jib out, slewing while it works, then the reverse.
+## How far a faded thing is in (0..1) at `tl`.
+func _shown(t_in: float, t_out: float, tl: float) -> float:
+	return smoothstep(t_in, t_in + FADE, tl) * (1.0 - smoothstep(t_out, t_out + FADE, tl))
+
+
+## One faded group: opaque when fully in, alpha-blended (after the post pass, like the reel's
+## smoke) while fading, hidden when out.
+func _fade(f: Array, tl: float) -> void:
+	var a := _shown(float(f[2]), float(f[3]), tl)
+	var node: Node3D = f[0]
+	node.visible = a > 0.002
+	for m: StandardMaterial3D in f[1]:
+		var solid := a >= 0.998
+		m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if solid else BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.render_priority = 0 if solid else 1
+		m.albedo_color.a = a
+
+
+## A group's own copies of the shared colours, so each fades on its own.
+func _group_mats(colours: Array) -> Array:
+	var out := []
+	for c: Color in colours:
+		out.append(_mat(c))
+	return out
+
+
+## One crane at reel time `tl`: the jib slews while the walls go up and swings home before it goes.
 func _crane_pose(i: int, tl: float) -> void:
 	var c: Array = CRANES[i]
-	var t0 := float(c[4])
-	var go := CRANE_GO + 0.2 * i
-	# The mast's height in whole sections (a climbing frame adds one at a time).
-	var up := clampf((tl - t0) / MAST_UP, 0.0, 1.0)
-	var down := clampf((tl - go - JIB_OUT - 0.35) / MAST_DOWN, 0.0, 1.0)
-	var k := ceilf(minf(up, 1.0 - down) * MAST_SECTIONS) / MAST_SECTIONS
-	_cranes[i].visible = k > 0.0
-	if k <= 0.0:
-		return
-	var h := float(c[2])
-	_masts[i].scale = Vector3(1.0, k, 1.0)
-	_jibs[i].position.y = h * k
-	# The jib slides out after the mast is up and back in before the mast comes down.
-	var out := smoothstep(t0 + MAST_UP, t0 + MAST_UP + JIB_OUT, tl)
-	var back := smoothstep(go + 0.35, go + 0.35 + JIB_OUT, tl)
-	var j := minf(out, 1.0 - back)
-	_jibs[i].visible = k >= 1.0 or tl > go
-	_booms[i].scale = Vector3(1.0, 1.0, maxf(j, 0.02))
-	# Working: the jib slews while the walls go up, then swings home (its rest yaw) before it goes.
-	var work := smoothstep(t0 + MAST_UP + JIB_OUT, t0 + MAST_UP + JIB_OUT + 0.6, tl) * (1.0 - smoothstep(go - 0.6, go + 0.3, tl))
-	_jibs[i].rotation.y = deg_to_rad(float(c[3]) + 55.0 * work * sin((tl - t0) * 0.9 + i * 1.7))
+	var t_in := CRANE_IN + STAGGER * i
+	var t_out := CRANE_OUT + STAGGER * i
+	var work := smoothstep(t_in + FADE, t_in + FADE + 0.6, tl) * (1.0 - smoothstep(t_out - 0.8, t_out, tl))
+	_jibs[i].rotation.y = deg_to_rad(float(c[3]) + 55.0 * work * sin((tl - t_in) * 0.9 + i * 1.7))
+
+
+## The machinery: excavators (the upper body slews, the arm dips), concrete mixers (the drum
+## turns), a concrete pump and two tipper trucks driving up and down inside the fence.
+func _build_machines() -> void:
+	for mi_ in MACHINES.size():
+		var spec: Array = MACHINES[mi_]
+		var kind: String = spec[0]
+		var mats := _group_mats([CRANE_YELLOW, CRANE_DARK, Color("#e9e6df"), Color("#7d8086"), Color("#e07a2a")])
+		var yellow: StandardMaterial3D = mats[0]
+		var dark: StandardMaterial3D = mats[1]
+		var white: StandardMaterial3D = mats[2]
+		var grey: StandardMaterial3D = mats[3]
+		var orange: StandardMaterial3D = mats[4]
+		var root := Node3D.new()
+		root.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		root.scale = Vector3.ONE * MACHINE_SCALE
+		add_child(root)
+		var part: Node3D = null
+		match kind:
+			"excavator":
+				_box(root, Vector3(3.0, 0.9, 4.4), Vector3(0, 0.45, 0), dark)  # tracks
+				part = Node3D.new()
+				part.position = Vector3(0, 0.9, 0)
+				root.add_child(part)
+				_box(part, Vector3(2.8, 1.3, 3.2), Vector3(0, 0.75, 0.5), yellow)  # body
+				_box(part, Vector3(1.2, 1.5, 1.4), Vector3(-0.7, 2.1, -0.4), yellow)  # cab
+				var arm := Node3D.new()
+				arm.name = "Arm"
+				arm.position = Vector3(0.5, 1.4, -1.0)
+				part.add_child(arm)
+				_box(arm, Vector3(0.6, 0.6, 5.0), Vector3(0, 1.2, -2.3), yellow)  # boom
+				_box(arm, Vector3(0.5, 3.0, 0.5), Vector3(0, 0.4, -4.8), yellow)  # stick
+				_box(arm, Vector3(1.1, 0.8, 0.9), Vector3(0, -1.2, -4.9), dark)  # bucket
+				arm.rotation.x = deg_to_rad(18.0)
+			"mixer", "truck", "pump":
+				_box(root, Vector3(2.4, 0.6, 7.5), Vector3(0, 0.6, 0), dark)  # chassis
+				_box(root, Vector3(2.4, 2.4, 1.9), Vector3(0, 1.9, -2.8), white)  # cab
+				if kind == "mixer":
+					part = Node3D.new()
+					part.position = Vector3(0, 2.4, 1.0)
+					part.rotation.x = deg_to_rad(-12.0)
+					root.add_child(part)
+					var drum := MeshInstance3D.new()
+					var cm := CylinderMesh.new()
+					cm.top_radius = 0.7
+					cm.bottom_radius = 1.25
+					cm.height = 4.6
+					cm.radial_segments = 10
+					drum.mesh = cm
+					drum.rotation.x = deg_to_rad(90.0)
+					drum.material_override = orange
+					part.add_child(drum)
+				elif kind == "truck":
+					_box(root, Vector3(2.5, 1.5, 4.8), Vector3(0, 1.75, 1.2), grey)  # tipper body
+				else:
+					part = Node3D.new()
+					part.position = Vector3(0, 2.0, 1.5)
+					root.add_child(part)
+					_box(part, Vector3(0.5, 0.5, 14.0), Vector3(0, 0.0, -7.0), orange)  # the pump's boom
+					part.rotation.x = deg_to_rad(35.0)
+		var p := _w(spec[1], spec[2])
+		root.position = Vector3(p.x, _ground(p), p.y)
+		root.rotation.y = deg_to_rad(float(spec[3]))
+		_machines.append([root, spec, part])
+		var t_in := MACHINE_IN + STAGGER * mi_ * 0.5
+		_fades.append([root, mats, t_in, MACHINE_OUT + STAGGER * mi_ * 0.5])
+
+
+## The machines at work, a pure function of `tl`.
+func _machines_frame(tl: float) -> void:
+	for i in _machines.size():
+		var e: Array = _machines[i]
+		var root: Node3D = e[0]
+		var spec: Array = e[1]
+		var part: Node3D = e[2]
+		match String(spec[0]):
+			"excavator":
+				part.rotation.y = 1.1 * sin(tl * 1.3 + i)
+				var arm := part.get_node("Arm") as Node3D
+				arm.rotation.x = deg_to_rad(18.0 + 14.0 * sin(tl * 2.1 + i * 0.7))
+			"mixer":
+				part.rotation.z = tl * 3.0
+			"pump":
+				part.rotation.y = 0.5 * sin(tl * 0.6 + i)
+			"truck":
+				# Up and down its line inside the fence, turning at each end.
+				var a := _w(spec[1], spec[2])
+				var b := _w(spec[1], spec[4])
+				var ln := a.distance_to(b)
+				var d := fposmod((tl + i * 2.0) * 9.0, 2.0 * ln)
+				var back := d > ln
+				var p := a.lerp(b, (2.0 * ln - d) / ln if back else d / ln)
+				var dir := (a - b) if back else (b - a)
+				root.position = Vector3(p.x, _ground(p), p.y)
+				root.rotation.y = atan2(-dir.x, -dir.y)
 
 
 ## The walkers' MultiMesh (the pedestrians' mesh and material, so the legs swing) and the bikes.
@@ -579,7 +700,7 @@ func _build_fence() -> void:
 	mi.material_override = m
 	add_child(mi)
 	_fence = mi
-	_fence.visible = false
+	_fades.append([mi, [m], FENCE_IN, FENCE_OUT])
 
 
 func _box(parent: Node3D, size: Vector3, at: Vector3, mat: Material) -> void:
@@ -592,12 +713,14 @@ func _box(parent: Node3D, size: Vector3, at: Vector3, mat: Material) -> void:
 	parent.add_child(mi)
 
 
-## A tower crane: lattice mast (a slim box), cab, jib, counter-jib with its weight, hook line. The
-## whole crane scales from its foot (rising and leaving); the jib turns.
+## A tower crane: lattice mast (a slim box), cab, jib, counter-jib with its weight, hook line, in
+## its own copies of the colours (it fades on its own); the jib turns.
 func _build_cranes() -> void:
-	var yellow := _mat(CRANE_YELLOW)
-	var dark := _mat(CRANE_DARK)
-	for c: Array in CRANES:
+	for ci in CRANES.size():
+		var c: Array = CRANES[ci]
+		var mats := _group_mats([CRANE_YELLOW, CRANE_DARK])
+		var yellow: StandardMaterial3D = mats[0]
+		var dark: StandardMaterial3D = mats[1]
 		var p := _w(c[0], c[1])
 		var h := float(c[2])
 		var foot := Node3D.new()
@@ -605,25 +728,19 @@ func _build_cranes() -> void:
 		foot.position = Vector3(p.x, _ground(p), p.y)
 		add_child(foot)
 		_box(foot, Vector3(4.0, 1.2, 4.0), Vector3(0, 0.6, 0), dark)
-		var mast := Node3D.new()
-		mast.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		foot.add_child(mast)
-		_box(mast, Vector3(1.7, h, 1.7), Vector3(0, h * 0.5, 0), yellow)
+		_box(foot, Vector3(1.7, h, 1.7), Vector3(0, h * 0.5, 0), yellow)  # mast
 		var jib := Node3D.new()
 		jib.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		jib.position = Vector3(0, h, 0)
 		foot.add_child(jib)
 		_box(jib, Vector3(2.4, 2.4, 2.4), Vector3(0, 1.2, 0), dark)  # cab and slewing ring
 		_box(jib, Vector3(0.9, 6.0, 0.9), Vector3(0, 5.6, 0), yellow)  # apex
-		var boom := Node3D.new()  # the jib, counter-jib and hook: scaled along z to slide out
-		boom.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		jib.add_child(boom)
+		var boom := jib
 		_box(boom, Vector3(1.3, 1.5, 46.0), Vector3(0, 2.6, -23.0), yellow)  # jib
 		_box(boom, Vector3(1.6, 1.2, 15.0), Vector3(0, 2.4, 7.5), yellow)  # counter-jib
 		_box(boom, Vector3(2.6, 2.4, 4.0), Vector3(0, 1.8, 13.0), dark)  # counterweight
 		_box(boom, Vector3(0.12, 22.0, 0.12), Vector3(0, -9.0, -30.0), dark)  # hook line
 		_box(boom, Vector3(1.0, 1.0, 1.0), Vector3(0, -20.0, -30.0), dark)  # hook block
 		_cranes.append(foot)
-		_masts.append(mast)
 		_jibs.append(jib)
-		_booms.append(boom)
+		_fades.append([foot, mats, CRANE_IN + STAGGER * ci, CRANE_OUT + STAGGER * ci])

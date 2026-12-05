@@ -25,9 +25,10 @@ outdir=$(mkdir -p "$outdir" && cd "$outdir" && pwd)
 rm -rf "$outdir"
 mkdir -p "$outdir"
 # The car reels drive an empty city; the rebuild reel (`build`) keeps the traffic (F 2026-12-05:
-# "some cars going by").
+# "some cars going by") and has no car to see through to, so no see-through hole (a dithered tree
+# crown over the hidden player car read as a green stain between the palace wings).
 traffic=--no-traffic
-[[ " $* " == *,build* ]] && traffic=
+[[ " $* " == *,build* ]] && traffic=--no-ghost
 # The reel's frame (the camera keys in promo_reel.gd take over from the first frame).
 "$godot" --path "$root/game" --audio-driver Dummy --fixed-fps 30 --quit-after 30000 \
 	--write-movie "$outdir/f.png" -- --nosave --notitle --nohud $traffic --governor=off \
