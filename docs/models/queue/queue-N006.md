@@ -7,4 +7,4 @@ district: Muranów
 priority: P2
 x: -1120.6
 z: -2477.2
-claim: shape phase in Codex (north-east thread)
+now: built, #1385
