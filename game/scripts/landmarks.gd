@@ -714,6 +714,12 @@ const INFO := {
 	"pomnik_korfantego": ["Pomnik Wojciecha Korfantego", "Brązowa figura obok czarnego granitu.", "A bronze figure beside a black granite block."],
 	"pomnik_daszynskiego": ["Pomnik Ignacego Daszyńskiego", "Brązowa postać przy mównicy.", "A bronze figure at a rostrum."],
 	"pomnik_kosciuszki": ["Pomnik Tadeusza Kościuszki", "Brązowy posąg na jasnym granitowym cokole.", "A bronze figure on a pale granite pedestal."],
+	"palac_lubomirskich": ["Pałac Lubomirskich",
+			"Pałac z zielonym dachem obrócony ku Ogrodowi Saskiemu.",
+			"A green-roofed palace turned to face the Saxon Garden."],
+	"kamienica_krasinskich": ["Kamienica Krasińskich",
+			"Jasna kamienica Heuricha z dziedzińcem i nowym skrzydłem.",
+			"Heurich's pale tenement with a courtyard and modern wing."],
 	"pomnik_solidarnosci": ["Pomnik Solidarności", "Rdzawa stal przecina betonową ścianę.", "Weathering steel cuts through a concrete wall."],
 	"memorial_wolnego_slowa": ["Memoriał Wolnego Słowa", "Czarna wstęga unosi się nad placem.", "A black ribbon rises from the square."],
 	"witos": ["Pomnik Wincentego Witosa",
@@ -2189,8 +2195,10 @@ func _find_sites() -> void:
 	# Plac Małachowskiego and the Presidential Palace (2026-10-31): models instead of skins.
 	_find_trojca()
 	_find_zacheta()
+	_add_site("kamienica_krasinskich", [_landmark(INFO["kamienica_krasinskich"][0])])
 	_find_mirowska()
 	_find_gwardii()
+	_add_site("palac_lubomirskich", [_landmark(INFO["palac_lubomirskich"][0])])
 	_find_prezydencki()
 	_find_bbn()
 	# St Alexander's church (2026-11-01): a model instead of a skin.
@@ -2794,6 +2802,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_trojca(s)
 			"zacheta":
 				_build_zacheta(s)
+			"kamienica_krasinskich":
+				_build_kamienica_krasinskich(s)
 			"muzeum_etnograficzne":
 				_build_muzeum_etnograficzne(s)
 			"ministerstwo_rozwoju":
@@ -2806,6 +2816,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_mirowska(s)
 			"gwardii":
 				_build_gwardii(s)
+			"palac_lubomirskich":
+				_build_palac_lubomirskich(s)
 			"prezydencki":
 				_build_prezydencki(s)
 			"bbn":

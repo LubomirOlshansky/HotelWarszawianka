@@ -399,6 +399,7 @@ const LM_BLOCKS := [
 	"1312753929", "449271424",  # Moxy Warsaw City and ibis Styles Warszawa City in wola.gd
 	"24881939",  # Pałac Tyszkiewiczów-Potockich in old_town.gd
 	"1899148",  # Kamienica Wolfa Krongolda in wola.gd
+	"2055160", "34627281",  # The whole Krasiński block and Lubomirski Palace.
 	# Filtry owns the precinct buildings, lawns and chamber entrances as one site.
 	"44943727", "166221163", "166221164", "166221165", "166221166", "166221167",
 	"166221168", "166221169", "166221170", "166221171", "166221172", "166221173",
