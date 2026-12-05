@@ -2908,6 +2908,13 @@ const GRID_HOLD := [
 	[Vector2(-1176.1, 10.4), 13.6], [Vector2(-1166.1, 10.4), 13.6], [Vector2(-1156.1, 10.4), 13.65],
 	[Vector2(-1186.1, 20.4), 13.8], [Vector2(-1176.1, 20.4), 14.0], [Vector2(-1166.1, 20.4), 14.0],
 	[Vector2(-1156.1, 20.4), 13.9], [Vector2(-1146.1, 20.4), 13.8], [Vector2(-1146.1, 30.4), 14.5],
+	# Wybrzeże Gdańskie where main's map used to end (z -2045.6; the north-east area, PR #1319,
+	# F 2026-12-05 "fix the step first"): the 10 m grid's river-bank nodes 5 m east of the
+	# carriageway's edge (-17.7 and -16.7 m) pulled the drawn ground under the road's east half
+	# up to 0.87 m below its profile (wybrzeze_gdanskie_m646_m2038 at -14.74, check_walk HOLE
+	# -33 -102). Held at the road's level; the bank starts at the next nodes east, as it does
+	# north and south of here.
+	[Vector2(-636.1, -2039.6), -14.75], [Vector2(-636.1, -2049.6), -14.75],
 ]
 
 
