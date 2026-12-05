@@ -2607,6 +2607,8 @@ func _find_sites() -> void:
 	_find_photo_fronts()
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
 	_find_blocks()
+	# Houses the street-fronts pipeline read from photos (2026-12-05): game/data/street_fronts/.
+	_find_street_fronts()
 	# This quiet site comes after the existing picking IDs.
 	_add_site("galeria_wilenska", [_landmark("Galeria Wileńska")])
 	if not sites.is_empty() and sites[-1]["key"] == "galeria_wilenska":
@@ -3850,6 +3852,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 				elif s.has("fronts"):
 					_id = 0  # not tappable
 					_build_photo_fronts(s)
+				elif s.has("look"):
+					_id = 0  # not tappable
+					_mf_site(s, s["look"])
 				elif s.has("tower"):
 					_build_tower(s)
 					if (s["tower"] as Dictionary).has("on_block"):

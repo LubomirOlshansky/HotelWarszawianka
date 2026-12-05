@@ -98,6 +98,7 @@ firstlife            runs
 fixes                quick
 footroad             quick
 freecam              quick
+fronts               quick
 gamepad              quick
 gametime             quick
 garage               quick

@@ -713,7 +713,8 @@ func _initialize() -> void:
 			only = a.trim_prefix("--site=")
 	var keys: Array[String] = []
 	for s: Dictionary in marks.sites:
-		if not s.has("block") and not s.has("fronts"):  # city fabric, not landmarks: no budget of their own
+		# City fabric, not landmarks: no budget of their own (a street-front house's is in its data, judged by check_fronts.gd).
+		if not s.has("block") and not s.has("fronts") and not s.has("street_front"):
 			if only == "" or s["key"] == only:
 				keys.append(s["key"])
 	keys.sort()
@@ -773,7 +774,7 @@ func _initialize() -> void:
 		var era_marks = Landmarks.new(era_map, data)
 		for s: Dictionary in era_marks.sites:
 			var key: String = s["key"]
-			if measured.has(key) or keys.has(key) or s.has("block") or s.has("fronts"):
+			if measured.has(key) or keys.has(key) or s.has("block") or s.has("fronts") or s.has("street_front"):
 				continue
 			var rec := MeshProbe.Recorder.new()
 			era_marks.build(rec, Rect2(), key)

@@ -1122,6 +1122,79 @@ func _build_photo_fronts(site: Dictionary) -> void:
 			_pf_puslowski(d)
 
 
+## The street fronts pipeline (F, 2026-12-05; docs/design/street-fronts.md): houses an agent read
+## from street photos, one file a street set in game/data/street_fronts/. Each house is drawn whole
+## by `_mf_site` (common.gd) from its own `look`: the mapped parts it covers (outline `p`, height
+## `h`, foot `mh`, copied from the map when the set was read, so both city paths find them without
+## the map's building list), and the look's colours as "#rrggbb", `rail` and `bars` as the kit's
+## enum names, `fronts` as [[dx, dz], style]. A site "sf_<id>", quiet (no card).
+const SF_DIR := "res://data/street_fronts"
+
+
+func _find_street_fronts() -> void:
+	var dir := DirAccess.open(SF_DIR)
+	if dir == null:
+		return
+	var files := dir.get_files()
+	files.sort()   # the site order must not depend on the file system
+	for file: String in files:
+		if not file.ends_with(".json"):
+			continue
+		var doc = JSON.parse_string(FileAccess.get_file_as_string(SF_DIR + "/" + file))
+		if not doc is Dictionary:
+			push_error("street fronts: %s does not parse" % file)
+			continue
+		for house: Dictionary in doc.get("houses", []):
+			var key := "sf_" + str(house["id"])
+			var zone: Array = []
+			var parts: Array = []
+			for part: Dictionary in house["parts"]:
+				zone.append(_pts(part["p"]))
+				parts.append(part)
+			_add_site(key, zone)
+			if not sites.is_empty() and sites[-1]["key"] == key:
+				sites[-1]["parts"] = parts
+				sites[-1]["look"] = _sf_look(house["look"])
+				sites[-1]["quiet"] = true
+				sites[-1]["street_front"] = true   # check_fronts.gd judges it (not check_mesh_quality)
+				sites[-1]["budget"] = int(house.get("budget", 0))
+
+
+## A look as the JSON writes it, in the types `_mf_site` reads.
+func _sf_look(j: Dictionary) -> Dictionary:
+	var look := {
+		"wall": Color(j["wall"]), "frame": Color(j["frame"]), "accent": Color(j["accent"]), "roof": Color(j["roof"]),
+		"rail": Rail[j.get("rail", "SOLID")], "bars": Bars[j.get("bars", "NONE")],
+		"floor": float(j["floor"]), "ground": float(j.get("ground", 0.0)), "unit": j["unit"],
+		"unit_w": float(j["unit_w"]), "bands": bool(j.get("bands", false)), "fronts": [],
+	}
+	for f: Array in j["fronts"]:
+		look["fronts"].append([Vector2(f[0][0], f[0][1]).normalized(), str(f[1])])
+	for k: String in ["skin_over", "skin_under", "balc_d", "roof_rise", "roof_in"]:
+		if j.has(k):
+			look[k] = float(j[k])
+	for k: String in ["balc_from", "balc_to"]:
+		if j.has(k):
+			look[k] = int(j[k])
+	if j.has("win"):
+		look["win"] = [float(j["win"][0]), float(j["win"][1]), float(j["win"][2])]
+	if j.has("balc"):
+		look["balc"] = (j["balc"] as Array).map(func(v): return int(v))
+	if j.has("roof_shape"):
+		look["roof_shape"] = str(j["roof_shape"])
+	if j.has("panel"):
+		look["panel"] = [Color(j["panel"][0]), int(j["panel"][1]), int(j["panel"][2])]
+	if j.has("cuts"):
+		look["cuts"] = []
+		for c: Array in j["cuts"]:
+			look["cuts"].append([_pts(c[0]), float(c[1])])
+	if j.has("rest"):
+		look["rest"] = []
+		for r: Array in j["rest"]:
+			look["rest"].append([Vector2(r[0][0], r[0][1]), float(r[1])])
+	return look
+
+
 ## One street front in the house's style. `classic`: sills, heads, string courses and a cornice;
 ## `plain`: sills only; `ribbon`: long panes between floor bands; `glass`: a curtain wall;
 ## `fins`: plain windows between upright fins.

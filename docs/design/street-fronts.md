@@ -1,0 +1,82 @@
+# Street fronts: houses read from street photos, built whole, checked closed
+
+F, 2026-12-05: "plan the next 100 buildings and fronts for the new city, maybe roofs; we need a
+good agent approach to put fronts where they are needed", then, after the Old Town fronts seen from
+below ("badly laid on, a hole by the roof"): "a skill that builds fronts well, integrates them and
+the roofs correctly, and checks the integrity, that nothing sticks out".
+
+Plan and the ranked list: the Claude Doc "Next 100 buildings and street fronts" (linked from the
+change note). The skill that runs it: `.claude/skills/street-fronts/SKILL.md`.
+
+## Why a new path (and not more photo fronts)
+
+`game/data/photo_fronts.json` (424 houses, fronts.gd `_build_photo_fronts`) lays dressed slabs
+over the map's own LoD2 mass. Two surfaces that were never made for each other meet at the eave and
+the corners: where the slab ends under the LoD2 roof a strip of sky shows, where the LoD2 wall
+leans the slab stands off it, and from below the slab's underside shows. That is the class of
+defect F saw at Plac Zamkowy.
+
+A street-front house is drawn **whole** instead: its mapped parts lofted to their heights, every
+wall, the roof and the parapet from one builder (`_mf_site`, common.gd), the street faces dressed
+with the lean kit (facade-kit.md section 9), the other faces the punched-window skin. The site's
+zone replaces the map's building, so nothing is laid over anything. The geometry goes into the
+shared building surface: no draw call of its own.
+
+## The data
+
+`game/data/street_fronts/SET.json`, one house a line (two pull requests on one set touch different
+lines). Each house: `id` (`SET_<centrum building index>`), `rank` (front_needs.py), `street`,
+`read`, `walls` (the street walls front_needs.py found, with the outward direction), `parts`
+(outline `p`, height `h`, foot `mh`, copied from the map so both city paths find them), `look`,
+`budget` (triangles), `note` (what the photos showed). Site key `sf_<id>`, quiet (no card).
+
+The look's keys are `_mf_site`'s, listed in its doc comment in common.gd. The street-front keys
+added on 2026-12-05: `win` (window size), `balc`/`balc_from`/`balc_to`/`balc_d` (balconies on
+chosen bays of the unit), `roof_shape: "mansard"` with `roof_rise`/`roof_in` (the street fronts
+slope in, the other walls rise straight, one ring to the next, so the roof meets every wall).
+Without these keys a look builds exactly what it built before (pokorna2, slominskiego5/7 dumps
+byte-identical).
+
+## The steps
+
+1. **Find**: `python3 -I tools/front_needs.py` scores every wall that faces a driving road (length x
+   height x road weight, rays 45 m, party walls dropped) and leaves out what a site already covers
+   (its outlines, `export_sites.gd --zones`) and what another lane claims
+   (`docs/fronts/claims.json`). Output build/fronts/needs.json + needs.md: rows of touching houses
+   on one street, street sets of up to 40 houses.
+2. **Set**: `python3 -I tools/front_set.py init --set=NAME --rows=...` writes the set file with
+   starting looks from the house-type zone.
+3. **Look**: `front_set.py photos --set=NAME` takes one Street View image per 25 m of street wall
+   (refs/fronts-NAME/, never committed; ~300 a day for the whole project).
+4. **Read**: an agent looks at each house's photos (`front_set.py brief`) and writes the look:
+   colours, floor height, the shop floor, the bay rhythm (`unit`, `unit_w`), windows, balconies,
+   roof. `front_set.py read --set=NAME --looks=FILE` merges it and marks the house read.
+5. **Build + budget**: `check_fronts.gd --set=NAME` once, then `front_set.py budget --set=NAME
+   --log=LOG` sets each budget to the measured count + 20 %; later changes must fit it.
+6. **Check**: `godot --headless --path game --script res://tools/check_fronts.gd` (verify step
+   `fronts`). Must print `fronts: OK`.
+7. **See**: `tools/closeups.sh sf_ID --rows=day,night` beside the street photo; a contact sheet
+   for the set goes to the PR (our renders only, never the Google image).
+8. **Land**: one PR per set, change note, phone check, audit GO.
+
+## The integrity gate (check_fronts.gd)
+
+Every house built alone on the flat stub map, its triangles probed:
+
+| Probe | Fails when |
+| --- | --- |
+| HOLE | a ray from outside (level, from 45 degrees above, from 30 degrees below) reaches a point 0.4 m inside a wall unblocked, on a 1.2 m grid up every street and side wall and just under the eave |
+| ROOF | a vertical ray over the inside of a part meets nothing at or above its eave |
+| OUT | a vertex more than 1.6 m outside the outline, above the top + roof + plant room, or under the ground |
+| ZFIGHT, FLOAT, DEGENERATE, BADNORMAL, plain | any (mesh_probe.gd's counts; no ratchet for new houses) |
+| BUDGET | missing, or exceeded |
+
+A selftest breaks the first house three ways (the top 1.2 m of wall gone, the roof gone, a slab
+3 m off the front) and fails if any probe misses its break, so a change that blinds a probe fails
+the step.
+
+## Caps (set by the pilots)
+
+Dobra pilot (15 houses, 2026-12-05): 260 to 3,200 triangles a house, 15,700 for the set; all
+fifteen pass the gate. Sector triangle and build-time caps are set from the Dobra and Jagiellońska
+pilots before the loop runs on more sets.

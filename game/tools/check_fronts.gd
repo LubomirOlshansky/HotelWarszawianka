@@ -1,0 +1,351 @@
+extends SceneTree
+## The street-fronts integrity gate (F, 2026-12-05, after the Old Town fronts seen from below, "badly
+## laid on, a hole by the roof"; docs/design/street-fronts.md). Every house the pipeline wrote
+## (game/data/street_fronts/*.json, sites "sf_*") is built alone on the flat stub map, the way
+## check_mesh_quality.gd builds a landmark, and its triangles must hold a closed, flush house:
+##   - HOLE: a ray from outside (level, from 45 degrees above, from 30 degrees below: the driving
+##     camera, the helicopter, a player looking up from the pavement) reaches a point 0.4 m inside a
+##     wall unblocked: a gap in a wall, between a wall and its roof (the eave), or under a front;
+##   - ROOF: a vertical ray over the inside of a part meets nothing at or above its eave;
+##   - OUT: a vertex more than OUT_PLAN m outside the house's outline (balconies, sills and shades
+##     reach 1.5 m) or higher than the tallest part + its roof + a plant room: something sticks out;
+##   - ZFIGHT, FLOAT, DEGENERATE, BADNORMAL, plain (a draw call of its own): tools/mesh_probe.gd's
+##     counts, which must all be 0 (there is no ratchet: a house the pipeline writes is new);
+##   - BUDGET: the house's "budget" (triangles, set by the Build step from the set's cap) must exist
+##     and hold.
+## Prints a line per house, then `fronts: OK` (exit 0) or the problems (exit 1).
+##   godot --headless --path game --script res://tools/check_fronts.gd [-- --site=sf_KEY] [--set=NAME]
+
+const Landmarks := preload("res://scripts/landmarks.gd")
+const MeshProbe := preload("res://tools/mesh_probe.gd")
+const Fakes := preload("res://tools/fakes.gd")
+
+const OUT_PLAN := 1.6
+const OVER_TOP := 2.9    ## a plant room (2.6) and its lip over the tallest roof
+const INSIDE := 0.4      ## the probe points stand this far inside a wall
+const STEP := 1.2        ## the probe grid along a wall and up it
+const CELL := 2.0        ## the triangle grid's cell (plan)
+const RAYS := [Vector2(1.0, 0.0), Vector2(0.7071, 0.7071), Vector2(0.866, -0.5)]   ## (out, up) of each ray, unit
+
+var problems: Array[String] = []
+var _pos := PackedVector3Array()
+var _grid := {}   ## Vector2i cell -> triangle indexes
+
+
+func _initialize() -> void:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	if not data is Dictionary:
+		print("fronts: map/centrum.json missing or unreadable")
+		quit(1)
+		return
+	var only := ""
+	var only_set := ""
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--site="):
+			only = a.trim_prefix("--site=")
+		elif a.begins_with("--set="):
+			only_set = "sf_" + a.trim_prefix("--set=") + "_"
+	var map := Fakes.BuilderMap.new()
+	var bounds: Array = data.get("bounds", [-3200.0, -2200.0, 3200.0, 2200.0])
+	map._roof_x0 = float(bounds[0])
+	map._roof_z0 = float(bounds[1])
+	map._roof_nx = ceili((float(bounds[2]) - float(bounds[0])) / map.ROOF_CELL)
+	map._roof_nz = ceili((float(bounds[3]) - float(bounds[1])) / map.ROOF_CELL)
+	var marks = Landmarks.new(map, data)
+	var probe := MeshProbe.new(data)
+	var houses := 0
+	for s: Dictionary in marks.sites:
+		var key: String = s["key"]
+		if not s.has("street_front"):
+			continue
+		if (only != "" and key != only) or (only_set != "" and not key.begins_with(only_set)):
+			continue
+		var rec := MeshProbe.Recorder.new()
+		marks.build(rec, Rect2(), key)
+		houses += 1
+		_judge(marks, key, s, rec, probe.examine(key, rec))
+	if only == "" and only_set == "":
+		_selftest(marks)
+	map.free()
+	if only != "" and houses == 0:
+		problems.append("no street-front house %s" % only)
+	if problems.is_empty():
+		print("fronts: OK (%d houses)" % houses)
+		quit(0)
+	else:
+		print("fronts: %d problems" % problems.size())
+		for p in problems:
+			print("  " + p)
+		quit(1)
+
+
+## The check must see the defects it is for (F's Old Town fronts: a gap under the roof, a slab
+## standing off the wall): the first house is built again and broken three ways, and each break
+## must be found. Runs on every full check, so a change that blinds a probe fails here.
+func _selftest(marks) -> void:
+	var first: Dictionary = {}
+	for s: Dictionary in marks.sites:
+		if s.has("street_front"):
+			first = s
+			break
+	if first.is_empty():
+		return
+	var rec := MeshProbe.Recorder.new()
+	marks.build(rec, Rect2(), first["key"])
+	var polys: Array[PackedVector2Array] = []
+	var tops: Array[float] = []
+	var top := 0.0
+	for part: Dictionary in first["parts"]:
+		polys.append(marks.kit_ccw(marks._simplify(_pts(part["p"]), 1.0)))
+		tops.append(float(part["h"]))
+		top = maxf(top, float(part["h"]))
+	# 1. The eave: every triangle wholly in the top 1.2 m of the walls goes (a gap under the roof).
+	_pos = PackedVector3Array()
+	for t in rec.pos.size() / 3:
+		var lo := minf(rec.pos[t * 3].y, minf(rec.pos[t * 3 + 1].y, rec.pos[t * 3 + 2].y))
+		var hi := maxf(rec.pos[t * 3].y, maxf(rec.pos[t * 3 + 1].y, rec.pos[t * 3 + 2].y))
+		if lo >= top - 1.2 - 0.01 and hi <= top + 0.01 and hi - lo > 0.0:
+			continue
+		if lo < top - 1.2 and hi > top - 1.2 and hi <= top + 0.01:
+			continue   # a wall quad reaching up to the eave: cut it too
+		for k in 3:
+			_pos.append(rec.pos[t * 3 + k])
+	_index()
+	if _holes(polys, tops, first["look"]).is_empty():
+		problems.append("selftest: a gap under the eaves of %s was not found (HOLE probe blind)" % first["key"])
+	# 2. The roof: every upward triangle at the top goes.
+	_pos = PackedVector3Array()
+	for t in rec.pos.size() / 3:
+		var a := rec.pos[t * 3]
+		var n := (rec.pos[t * 3 + 1] - a).cross(rec.pos[t * 3 + 2] - a).normalized()
+		if absf(n.y) > 0.9 and a.y > top - 1.0:
+			continue
+		for k in 3:
+			_pos.append(rec.pos[t * 3 + k])
+	_index()
+	if _roofs(polys, tops).is_empty():
+		problems.append("selftest: an open roof on %s was not found (ROOF probe blind)" % first["key"])
+	# 3. A slab 3 m off the front (the photo-front overlay that stood off its wall).
+	_pos = rec.pos.duplicate()
+	var e := (polys[0][1] - polys[0][0]).normalized()
+	var off := Vector2(e.y, -e.x)
+	var mid := (polys[0][0] + polys[0][1]) * 0.5
+	if Geometry2D.is_point_in_polygon(mid + off * 0.2, polys[0]):
+		off = -off
+	var far := mid + off * 3.0
+	for v: Vector3 in [Vector3(far.x, 4.0, far.y), Vector3(far.x + 0.5, 4.0, far.y), Vector3(far.x, 5.0, far.y)]:
+		_pos.append(v)
+	if _out(polys, top + OVER_TOP + 3.0).is_empty():
+		problems.append("selftest: a slab 3 m off %s was not found (OUT probe blind)" % first["key"])
+	print("fronts: selftest on %s done" % first["key"])
+
+
+func _judge(marks, key: String, s: Dictionary, rec: MeshProbe.Recorder, f: Dictionary) -> void:
+	_pos = rec.pos
+	_index()
+	var look: Dictionary = s["look"]
+	var rise := float(look.get("roof_rise", 3.0)) if look.get("roof_shape", "flat") == "mansard" else 0.0
+	var polys: Array[PackedVector2Array] = []
+	var tops: Array[float] = []
+	var top := 0.0
+	for part: Dictionary in s["parts"]:
+		# The outline the builder walls (_mf_site: kit_ccw of the outline simplified to 1 m).
+		var poly: PackedVector2Array = marks.kit_ccw(marks._simplify(_pts(part["p"]), 1.0))
+		polys.append(poly)
+		tops.append(float(part["h"]))
+		top = maxf(top, float(part["h"]))
+	var holes := _holes(polys, tops, look)
+	var roofs := _roofs(polys, tops)
+	var out := _out(polys, top + rise + OVER_TOP)
+	var budget := int(s.get("budget", 0))
+	print("fronts: %-22s %5d tris (budget %s)  hole %d  roof %d  out %d  zfight %d  float %d  degenerate %d  badnormal %d  plain %d" % [
+			key, f["tris"], str(budget) if budget > 0 else "NONE", holes.size(), roofs.size(), out.size(),
+			f["zfight"], f["float"], f["degenerate"], f["badnormal"], f["plain"]])
+	if budget <= 0:
+		problems.append("%s: no budget (the Build step sets one from the set's cap)" % key)
+	elif int(f["tris"]) > budget:
+		problems.append("%s: %d triangles (budget %d)" % [key, f["tris"], budget])
+	for kind: Array in [["hole", holes], ["roof", roofs], ["out", out]]:
+		if not (kind[1] as Array).is_empty():
+			problems.append("%s: %d %s%s" % [key, (kind[1] as Array).size(), kind[0], _at(kind[1])])
+	for kind: String in ["zfight", "float", "degenerate", "badnormal", "plain"]:
+		if int(f[kind]) > 0:
+			var at: Array = f.get("at_" + kind, [])
+			problems.append("%s: %d %s%s" % [key, f[kind], kind, _at(at)])
+
+
+## Probe points 0.4 m inside every wall, on a grid up to just under the eave, each seen from
+## outside along every ray in RAYS: a ray that gets there unblocked looks into the house.
+func _holes(polys: Array[PackedVector2Array], tops: Array[float], look: Dictionary) -> Array:
+	var found: Array = []
+	var skip_over := float(look.get("skin_over", INF))
+	for pi in polys.size():
+		var poly := polys[pi]
+		var h := tops[pi]
+		if look.has("cuts") or look.has("rest") or h >= skip_over:
+			continue   # a part split into volumes has its own heights; a shaft is the tower skin's
+		var n := poly.size()
+		for i in n:
+			var a := poly[i]
+			var b := poly[(i + 1) % n]
+			var length := a.distance_to(b)
+			if length < 2.0:
+				continue
+			var along := (b - a) / length
+			var out := Vector2(along.y, -along.x)   # outward for a counter-clockwise ring (y = z down)
+			if Geometry2D.is_point_in_polygon((a + b) * 0.5 + out * 0.2, poly):
+				out = -out
+			if _shared(a, b, polys, pi):
+				continue   # a wall against another part of the house: inside, never seen
+			var ys: Array[float] = []
+			var y := 0.6
+			while y < h - 0.5:
+				ys.append(y)
+				y += STEP
+			ys.append(h - 0.15)   # just under the eave: the gap F saw
+			var t := 0.6
+			while t <= length - 0.6:
+				var inner := a + along * t - out * INSIDE
+				t += STEP
+				if _inside_others(inner, polys, pi):
+					continue
+				for yy in ys:
+					var target := Vector3(inner.x, yy, inner.y)
+					for r: Vector2 in RAYS:
+						var dir := (Vector3(out.x, 0.0, out.y) * r.x + Vector3.UP * r.y).normalized()
+						var from := target + dir * 4.0
+						if from.y < 0.05:
+							continue   # under the ground
+						if not _blocked(from, target):
+							found.append(target)
+							break
+	return found
+
+
+## A vertical ray over the inside of each part (a grid 1.5 m apart, 0.6 m in from the walls)
+## must meet a triangle at or above the part's eave: an open roof otherwise.
+func _roofs(polys: Array[PackedVector2Array], tops: Array[float]) -> Array:
+	var found: Array = []
+	for pi in polys.size():
+		var poly := polys[pi]
+		var inner := Geometry2D.offset_polygon(poly, -0.6)
+		if inner.size() != 1:
+			continue
+		var r := Rect2(poly[0], Vector2.ZERO)
+		for p in poly:
+			r = r.expand(p)
+		var x := r.position.x + 0.75
+		while x < r.end.x:
+			var z := r.position.y + 0.75
+			while z < r.end.y:
+				var p := Vector2(x, z)
+				if Geometry2D.is_point_in_polygon(p, inner[0]):
+					var hit := _first_hit(Vector3(x, tops[pi] + 60.0, z), Vector3(x, tops[pi] - 0.6, z))
+					if hit < 0.0:
+						found.append(Vector3(x, tops[pi], z))
+				z += 1.5
+			x += 1.5
+	return found
+
+
+## Vertices more than OUT_PLAN m outside every part's outline, or over `ceiling`, or under ground.
+func _out(polys: Array[PackedVector2Array], ceiling: float) -> Array:
+	var found: Array = []
+	var grown: Array = []
+	for poly in polys:
+		grown.append_array(Geometry2D.offset_polygon(poly, OUT_PLAN, Geometry2D.JOIN_MITER))
+	var seen := {}
+	for v in _pos:
+		var key := Vector3i(roundi(v.x * 10.0), roundi(v.y * 10.0), roundi(v.z * 10.0))
+		if seen.has(key):
+			continue
+		seen[key] = true
+		var inside := false
+		for g: PackedVector2Array in grown:
+			if not Geometry2D.is_polygon_clockwise(g) and Geometry2D.is_point_in_polygon(Vector2(v.x, v.z), g):
+				inside = true
+				break
+		if not inside or v.y > ceiling or v.y < -0.6:
+			found.append(v)
+	return found
+
+
+func _shared(a: Vector2, b: Vector2, polys: Array[PackedVector2Array], pi: int) -> bool:
+	var mid := (a + b) * 0.5
+	for k in polys.size():
+		if k == pi:
+			continue
+		var q := polys[k]
+		for i in q.size():
+			var c := q[i]
+			var d := q[(i + 1) % q.size()]
+			if Geometry2D.get_closest_point_to_segment(mid, c, d).distance_to(mid) < 0.3:
+				return true
+	return false
+
+
+func _inside_others(p: Vector2, polys: Array[PackedVector2Array], pi: int) -> bool:
+	for k in polys.size():
+		if k != pi and Geometry2D.is_point_in_polygon(p, polys[k]):
+			return true
+	return false
+
+
+func _index() -> void:
+	_grid.clear()
+	for t in _pos.size() / 3:
+		var lo := _pos[t * 3].min(_pos[t * 3 + 1]).min(_pos[t * 3 + 2])
+		var hi := _pos[t * 3].max(_pos[t * 3 + 1]).max(_pos[t * 3 + 2])
+		for i in range(floori(lo.x / CELL), floori(hi.x / CELL) + 1):
+			for j in range(floori(lo.z / CELL), floori(hi.z / CELL) + 1):
+				var c := Vector2i(i, j)
+				if not _grid.has(c):
+					_grid[c] = []   # an Array: a Packed one in a Dictionary is copied on append
+				(_grid[c] as Array).append(t)
+
+
+func _blocked(from: Vector3, to: Vector3) -> bool:
+	var hit := _first_hit(from, to)
+	return hit >= 0.0 and hit < from.distance_to(to) - 0.05
+
+
+## Distance along from -> to of the first triangle met, or -1.
+func _first_hit(from: Vector3, to: Vector3) -> float:
+	var dir := (to - from).normalized()
+	var length := from.distance_to(to)
+	var seen := {}
+	var best := -1.0
+	var steps := maxi(1, ceili(Vector2(to.x - from.x, to.z - from.z).length() / (CELL * 0.5)))
+	for k in steps + 1:
+		var p := from.lerp(to, float(k) / steps)
+		for di in [-1, 0, 1]:
+			for dj in [-1, 0, 1]:
+				var c := Vector2i(floori(p.x / CELL) + di, floori(p.z / CELL) + dj)
+				if not _grid.has(c):
+					continue
+				for t: int in _grid[c]:
+					if seen.has(t):
+						continue
+					seen[t] = true
+					var hit: Variant = Geometry3D.ray_intersects_triangle(from, dir, _pos[t * 3], _pos[t * 3 + 1], _pos[t * 3 + 2])
+					if hit != null:
+						var d := from.distance_to(hit)
+						if d <= length and (best < 0.0 or d < best):
+							best = d
+	return best
+
+
+func _at(list: Array) -> String:
+	if list.is_empty():
+		return ""
+	var parts: Array[String] = []
+	for v in list.slice(0, 3):
+		parts.append("(%.1f, %.1f, %.1f)" % [v.x, v.y, v.z])
+	return " e.g. at " + ", ".join(parts)
+
+
+func _pts(flat: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in range(0, flat.size() - 1, 2):
+		out.append(Vector2(flat[i], flat[i + 1]))
+	return out
