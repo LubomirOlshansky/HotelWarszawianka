@@ -11904,23 +11904,9 @@ func _pool_pick(r: float) -> int:
 	return TreeKind.LIME
 
 
-## The instance custom data of a tree of `kind`: r its kind, g its seed (h the tree's hash), b 1 for
-## a tree in Christmas fairy lights (foliage.gdshader `fairy`).
-func _tree_custom(kind: int, h: float, fairy := false) -> Color:
-	return Color(float(kind) / 16.0, fposmod(h * 7.3, 1.0), 1.0 if fairy else 0.0, 0.0)
-
-
-## The 2026 Christmas lights (F's photo of Krakowskie Przedmieście, 5 Dec): the street trees along
-## the Royal Route (Krakowskie Przedmieście, Nowy Świat; the roads `_royal_segments` lists, not the
-## Old Town's circle of yards) wear strings of warm white lights from trunk to twigs.
-func _fairy_tree(x: float, z: float, royal: Array) -> bool:
-	var at := Vector2(x, z)
-	for s in royal:
-		if absf(at.x - s[0].x) > 100.0 or absf(at.y - s[0].y) > 100.0:
-			continue
-		if Geometry2D.get_closest_point_to_segment(at, s[0], s[1]).distance_to(at) < float(s[2]):
-			return true
-	return false
+## The instance custom data of a tree of `kind`: r its kind, g its seed (h the tree's hash).
+func _tree_custom(kind: int, h: float) -> Color:
+	return Color(float(kind) / 16.0, fposmod(h * 7.3, 1.0), 0.0, 0.0)
 
 
 ## The instance colour: only the tree's own (a little lighter or darker, warmer or cooler); the
@@ -11961,7 +11947,6 @@ func _build_trees() -> void:
 	var needle_col: Array[Color] = []
 	var needle_kind: Array[Color] = []
 	var kinds: Array = data.get("trees3d_kind", [])
-	var royal := _royal_segments()
 	for i in range(0, list.size() - 3, 4):
 		var x := float(list[i])
 		var z := float(list[i + 1])
@@ -11975,11 +11960,11 @@ func _build_trees() -> void:
 		if osm_kind >= TreeKind.SPRUCE:
 			needle.append(t)
 			needle_col.append(_tree_colour(h))
-			needle_kind.append(_tree_custom(osm_kind, h, _fairy_tree(x, z, royal)))
+			needle_kind.append(_tree_custom(osm_kind, h))
 		else:
 			broad.append(t)
 			broad_col.append(_tree_colour(h))
-			broad_kind.append(_tree_custom(osm_kind, h, _fairy_tree(x, z, royal)))
+			broad_kind.append(_tree_custom(osm_kind, h))
 
 	# GUGiK trees from the 2023 laser scan: each crown is stretched to the tree's real
 	# radius and spans its real crown base to its top; the trunk fills the gap below.
@@ -12025,11 +12010,11 @@ func _build_trees() -> void:
 		if kind >= TreeKind.SPRUCE:
 			needle.append(t)
 			needle_col.append(colour)
-			needle_kind.append(_tree_custom(kind, h, _fairy_tree(x, z, royal)))
+			needle_kind.append(_tree_custom(kind, h))
 		else:
 			broad.append(t)
 			broad_col.append(colour)
-			broad_kind.append(_tree_custom(kind, h, _fairy_tree(x, z, royal)))
+			broad_kind.append(_tree_custom(kind, h))
 		var trunk_h := base + (top - base) * 0.3
 		var girth := clampf(0.55 + top / 28.0, 0.6, 1.7)
 		real_trunks.append(Transform3D(lean * Basis(Vector3.UP, h * TAU).scaled(Vector3(girth, trunk_h / 2.8, girth)),

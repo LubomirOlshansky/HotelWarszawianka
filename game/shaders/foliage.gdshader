@@ -35,8 +35,6 @@ varying float bark;
 // How bare the crown is (0 full, 1 bare); softens the dapple. No holes or twig patches: cut-out
 // cells read as a crown whose texture did not load, patches as camouflage (F, 2026-11-15).
 varying float holes;
-// A tree in Christmas fairy lights (map_builder.gd `_fairy_tree`: INSTANCE_CUSTOM.b = 1).
-varying float fairy;
 // The limbs' colour and the bare crown's fine twigs, a grey-violet haze from above (sRGB).
 const vec3 BARK = vec3(0.30, 0.24, 0.20);
 const vec3 TWIG = vec3(0.47, 0.37, 0.30);
@@ -147,9 +145,7 @@ void vertex() {
 	leaves = 1.0;
 	bark = 0.0;
 	holes = 0.0;
-	fairy = 0.0;
 	if (sway > 0.0) {
-		fairy = INSTANCE_CUSTOM.b;
 		int kind = clamp(int(INSTANCE_CUSTOM.r * 16.0 + 0.5), 0, 15);
 		float seed = INSTANCE_CUSTOM.g;
 		bool needle = kind >= 9;
@@ -233,16 +229,6 @@ void fragment() {
 	SPECULAR = 0.15;
 	if (lights_on > 0.001) {
 		EMISSION = col * lamp_light(world_pos.xz) * (1.0 - smoothstep(1.5, 8.5, lift_h)) * 2.0 * lights_on;
-		if (fairy > 0.5) {
-			// Strings of warm white bulbs over the crown and limbs: one cell in nine of 0.3 m lit,
-			// each twinkling on its own beat (F's 2026 photo of Krakowskie Przedmieście).
-			vec3 bulb = floor(world_pos / 0.3);
-			float r = hash12(bulb.xz + bulb.y * vec2(23.1, 41.7));
-			if (r < 0.11) {
-				float tw = 0.65 + 0.35 * sin(TIME * 2.3 + r * 571.0);
-				EMISSION += vec3(1.0, 0.86, 0.62) * 3.2 * tw * lights_on;
-			}
-		}
 	}
 
 	float d = length(VERTEX.xy - car_view.xy);
