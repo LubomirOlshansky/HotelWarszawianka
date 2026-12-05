@@ -220,3 +220,120 @@ func _arkada_retail(a: Vector2, b: Vector2, rhythm: Array, portal: bool) -> void
 		kit_letters("ARCADE MARKET", sign, _g + 3.66, 0.64, ARKADA_LETTERS, M_LAMP)
 		kit_face(0.0)
 		kit_crown_band(_g + 3.71, _g + 4.25, Color("#aaa18c"), sign + 4.38, sign + 5.08)
+
+
+# --- Dom Dziennikarza, Foksal 3/5 (docs/landmarks/specs/dom_dziennikarza.md) ---
+
+const DZIENNIKARZA_ORIGIN := Vector2(-53.0, -8.2)
+const DZIENNIKARZA_AXIS := Vector2(0.9397, -0.3421)
+const DZIENNIKARZA_VERANDA := [
+	Vector2(-52.0, -5.5), Vector2(-48.0, 5.1), Vector2(-52.0, 6.6), Vector2(-56.0, -4.2),
+]
+const DZIENNIKARZA_PAVILION := Rect2(-17.0, 2.0, 13.1, 15.2)
+const DZIENNIKARZA_ROOF := Color("#777c86")
+const DZIENNIKARZA_WALL := Color("#b88d80")
+const DZIENNIKARZA_TRIM := Color("#e3d5be")
+const DZIENNIKARZA_FRAME := Color("#f1eee7")
+const DZIENNIKARZA_GLASS := Color("#56616c")
+
+
+func _find_dom_dziennikarza() -> void:
+	var outline := _landmark("Dom Dziennikarza")
+	if outline.size() < 3:
+		return
+	# The veranda is its own OSM shell and LoD2 run, while the white pavilion has no shell.
+	kit_front(DZIENNIKARZA_ORIGIN, DZIENNIKARZA_ORIGIN + DZIENNIKARZA_AXIS)
+	var pavilion := _lrect(DZIENNIKARZA_PAVILION)
+	_add_site("dom_dziennikarza", [outline, PackedVector2Array(DZIENNIKARZA_VERANDA), pavilion])
+
+
+func _build_dom_dziennikarza(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(DZIENNIKARZA_ORIGIN, DZIENNIKARZA_ORIGIN + DZIENNIKARZA_AXIS)
+	var eaves := _g + 16.6
+	var upper := _g + 20.3
+	_prism(outline, _g - 1.2, eaves, DZIENNIKARZA_WALL, DZIENNIKARZA_ROOF)
+	_parapet(outline, eaves, 0.23, Color("#ada7a1"))
+	var attic := _lrect(Rect2(3.8, 12.4, 12.4, 20.8))
+	_prism(attic, eaves, upper, Color("#d5d4cb"), DZIENNIKARZA_ROOF)
+	for v: float in [16.1, 21.1, 27.5]:
+		_lbox(13.0, v, 1.7, 0.85, upper, upper + 0.75, Color("#999895"), M_STONE,
+				DZIENNIKARZA_ROOF.darkened(0.15))
+	for at: Vector2 in [Vector2(7.0, 16.0), Vector2(7.6, 22.4), Vector2(6.3, 25.7), Vector2(8.2, 27.0)]:
+		_lbox(at.x, at.y, 0.53, 0.43, upper, upper + 0.48, Color("#b4b1a9"))
+	_lbox(9.1, 9.5, 1.34, 0.64, eaves, eaves + 0.57, Color("#acaba6"))
+
+	var veranda: PackedVector2Array = site["zone"][1]
+	_prism(veranda, _g - 1.2, _g + 5.0, Color("#a49687"), Color("#666268"))
+	var pavilion: PackedVector2Array = site["zone"][2]
+	var pavilion_wall := Color("#cec9bf")
+	_prism(pavilion, _g - 1.2, _g + 4.0, pavilion_wall, Color.TRANSPARENT)
+	var plan := DZIENNIKARZA_PAVILION
+	_gable(plan.position.x, plan.end.x, plan.get_center().y, plan.size.y * 0.5, _g + 4.0, 0.7,
+			pavilion_wall, Color("#e6e1d5"))
+	_collide(outline)
+	_collide(veranda)
+	_collide(pavilion)
+	_dziennikarza_fronts(outline, attic, veranda, pavilion, pavilion_wall)
+
+
+func _dziennikarza_fronts(ring: PackedVector2Array, attic: PackedVector2Array, veranda: PackedVector2Array,
+		pavilion: PackedVector2Array, pavilion_wall: Color) -> void:
+	# North entry, east returns, the south end, and the long garden face. Use each wall's own plane.
+	var rows := [_g + 1.22, _g + 5.1, _g + 9.0, _g + 13.25]
+	for face: Array in [
+		[2, 1, [1, 1, 1.35, 1, 1]],
+		[3, 2, [1, 1, 1, 1, -0.55]],
+		[6, 4, [1, 1, 1, 1]],
+		[7, 6, [1, 1, 1, 1]],
+		[1, 7, [1, 1, 1, -0.7, 1, 1, 1, 1]],
+	]:
+		var a: Vector2 = ring[face[0]]
+		var b: Vector2 = ring[face[1]]
+		var width := kit_front(a, b)
+		var bays := kit_rhythm(0.85, width - 0.85, face[2])
+		kit_night("office_rows", 16.6)
+		var dressed: bool = face[0] in [1, 2]
+		kit_casements(bays, rows.slice(1), 2.04, 0.63, DZIENNIKARZA_FRAME, DZIENNIKARZA_GLASS,
+				Bars.TEE if dressed else Bars.MULLION, false, DZIENNIKARZA_TRIM if dressed else Color.TRANSPARENT)
+		kit_casements(bays, rows.slice(0, 1), 1.68, 0.59, DZIENNIKARZA_FRAME, DZIENNIKARZA_GLASS,
+				Bars.MULLION, false, Color.TRANSPARENT, [Vector2i(2, 0)] if face[0] == 2 else [])
+		kit_shade(0.12, width - 0.12, _g + 16.49, 0.25, DZIENNIKARZA_WALL)
+		kit_ledge(0.14, width - 0.14, _g + 4.42, 0.17, DZIENNIKARZA_TRIM, 0.11)
+		if face[0] == 2:
+			var door := bays[2]
+			kit_gateway(door, _g + 0.1, 3.45, 1.05, DZIENNIKARZA_TRIM, false)
+			kit_lobby(door - 0.93, door + 0.93, 3.29, Color("#c9b9a0"))
+			kit_canopy(door, _g + 4.38, 1.64, 1.20, DZIENNIKARZA_TRIM, DZIENNIKARZA_WALL)
+
+	var width := kit_front(ring[4], ring[3])
+	kit_night("office_rows", 16.6)
+	kit_panes(kit_rhythm(0.52, width - 0.52, [1, -0.6, 1]), rows.slice(1), 1.05, 1.6, DZIENNIKARZA_GLASS)
+	for i in attic.size():
+		var a := attic[i]
+		var b := attic[(i + 1) % attic.size()]
+		width = kit_front_out(a, b, _out(attic, a, b))
+		kit_night("office_rows", 20.3)
+		var rhythm := [1, 1, -0.7, 1, 1, 1] if width > 15.0 else [1, 1, -0.5, 1]
+		kit_casements(kit_rhythm(0.62, width - 0.62, rhythm), [_g + 17.47], 1.45, 0.58,
+				DZIENNIKARZA_FRAME, DZIENNIKARZA_GLASS, Bars.MULLION, false)
+	# Warm glazed panels in the garden room follow the kit's closing-lobby schedule.
+	for i: int in [1, 2, 3]:
+		var a := veranda[i]
+		var b := veranda[(i + 1) % veranda.size()]
+		width = kit_front_out(a, b, _out(veranda, a, b))
+		var bays := kit_rhythm(0.34, width - 0.34, [1, 1.08, 1.08, 1] if width > 6.0 else [1, 1])
+		var half := minf(width * 0.36 / bays.size(), (width - 0.68) / bays.size() * 0.5 - 0.34)
+		kit_ledge(0.30, width - 0.30, _g + 3.44, 0.20, DZIENNIKARZA_TRIM, 0.12)
+		for u: float in bays:
+			kit_gateway(u, _g + 0.1, 3.11, half, DZIENNIKARZA_TRIM, false)
+			kit_lobby(u - half + 0.04, u + half - 0.04, 3.05, Color("#897560"), true)
+	# Five narrow seams divide the canvas walls below the pavilion eaves.
+	for i: int in [0, 2, 3]:
+		var a := pavilion[i]
+		var b := pavilion[(i + 1) % pavilion.size()]
+		width = kit_front_out(a, b, _out(pavilion, a, b))
+		kit_lesenes(0.55, width - 0.55, _g + 0.12, _g + 3.32, 5, Color("#aaa195"), 0.12)
+		kit_shade(0.08, width - 0.08, _g + 3.75, 0.29, pavilion_wall)

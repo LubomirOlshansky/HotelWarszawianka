@@ -4713,3 +4713,140 @@ func _rozycki_court_face(ring: PackedVector2Array, edge: int, top: float, stair:
 				ROZYCKI_TRIM, Color("#756b60"), 3.2)
 		kit_night("flats_warm", top)
 	kit_panes(bays, rows, 1.12, 1.63, ROZYCKI_GLASS)
+
+
+# --- Allegro, Grochowska 357 (docs/landmarks/specs/allegro_bliska.md) ---
+
+const ALLEGRO_ORIGIN := Vector2(2133.0, -1376.0)
+const ALLEGRO_AXIS := Vector2(0.99484, 0.10147)
+const ALLEGRO_WALL := Color("#e0d9c9")
+const ALLEGRO_TERRACE := Color("#928477")
+const ALLEGRO_TILE := Color("#a65b4a")
+const ALLEGRO_ACCENT := Color("#a18d77")
+const ALLEGRO_FRAME := Color("#545453")
+const ALLEGRO_STAIR_FRAME := Color("#d5ccbc")
+const ALLEGRO_STAIR_GLASS := Color("#a59880")
+const ALLEGRO_GLASS := Color("#65727d")
+const ALLEGRO_NORTH_STAIRS := [14.9, 30.04, 45.2]
+const ALLEGRO_WEST_STAIRS := [30.0, 47.55]
+const ALLEGRO_NORTH_DORMERS := [9.5, 20.7, 26.3, 36.0, 41.3, 51.1]
+const ALLEGRO_COURT_DORMERS := [18.1, 24.5, 30.9, 37.4, 43.8]
+const ALLEGRO_WEST_DORMERS := [12.7, 20.4, 37.9, 54.0]
+
+
+func _build_allegro(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(ALLEGRO_ORIGIN, ALLEGRO_ORIGIN + ALLEGRO_AXIS)
+	var frame := Transform2D(_a, _b, _o)
+	var eaves := _g + 22.4
+	# The two shoulders are pulled back from the street. The west one clears a separate service roof.
+	var tiled_wings := _lpoly([[0.35, 7.7], [7.2, 7.7], [7.2, 0.85], [52.8, 0.85],
+		[52.8, 7.7], [59.55, 7.7], [59.55, 14.8], [13.9, 14.8], [13.9, 56.7], [0.35, 56.7]])
+	_prism(tiled_wings, _g - 1.25, eaves, ALLEGRO_WALL, Color.TRANSPARENT)
+	var ridge := _lpoly([[6.65, 10.55], [10.0, 10.55], [10.0, 7.65], [50.1, 7.65],
+		[50.1, 10.55], [53.1, 10.55], [53.1, 11.1], [7.65, 11.1], [7.65, 51.1], [6.65, 51.1]])
+	_frustum(tiled_wings, eaves, ridge, _g + 27.7, ALLEGRO_TILE, ALLEGRO_TILE.darkened(0.10))
+
+	# The east arm has successively shorter decks toward the lake.
+	var east_arm := _lrect(Rect2(45.95, 14.8, 13.6, 30.6))
+	_prism(east_arm, _g - 1.25, _g + 19.2, ALLEGRO_WALL.darkened(0.07), ALLEGRO_TERRACE)
+	_lbox(52.9, 26.95, 6.18, 12.15, _g + 19.2, eaves, ALLEGRO_WALL.darkened(0.07), M_STONE,
+			ALLEGRO_TERRACE)
+	_lbox(52.7, 20.95, 5.4, 6.15, eaves, _g + 25.6, ALLEGRO_WALL, M_STONE, ALLEGRO_TERRACE)
+	_parapet(east_arm, _g + 19.2, 0.29, Color("#d2c6b6"))
+
+	# Stair towers rise through the eaves. Lower dormers sit between and behind them.
+	var stair_wall := Color("#c1ac97")
+	var dormer_wall := Color("#d3bba5")
+	for u: float in ALLEGRO_NORTH_STAIRS:
+		_lbox(u, 1.55, 1.66, 2.05, _g - 1.25, _g + 26.6, stair_wall, M_STONE, Color("#b68474"))
+	for v: float in ALLEGRO_WEST_STAIRS:
+		_lbox(1.32, v, 1.98, 2.75, _g - 1.25, _g + 26.5, stair_wall, M_STONE, Color("#b68474"))
+	for u: float in ALLEGRO_NORTH_DORMERS:
+		_lbox(u, 3.5, 1.42, 1.37, eaves, _g + 25.4, dormer_wall, M_STONE, ALLEGRO_TILE)
+	for u: float in ALLEGRO_COURT_DORMERS:
+		_lbox(u, 12.0, 1.48, 1.28, eaves, _g + 25.15, dormer_wall, M_STONE, ALLEGRO_TILE)
+	for v: float in ALLEGRO_WEST_DORMERS:
+		_lbox(2.7, v, 1.22, 1.41, eaves, _g + 25.3, dormer_wall, M_STONE, ALLEGRO_TILE)
+	_collide(tiled_wings)
+	_collide(east_arm)
+	_allegro_fronts(frame, tiled_wings, east_arm)
+
+
+func _allegro_fronts(frame: Transform2D, wings: PackedVector2Array, east: PackedVector2Array) -> void:
+	# North rhythm is written in kit order (east to west). The five blind bays have separate stair faces.
+	_allegro_street(wings[3], wings[2], [1, 1, -0.8, 1, 1, 1, -0.8, 1, 1, 1, -0.8, 1, 1], 6)
+	_allegro_street(wings[0], wings[9], [1, 1, 1.15, 1.25, -1.13, 1.2, 1.27, -1.10, 1.20], 6)
+	_allegro_street(east[2], east[1], [1, 1, -0.8, 1, 1], 5)
+	for face: Array in [[wings[9], wings[8], [1.4, 1, 1.4], 6], [east[3], east[2], [1, 1.4, 1], 5]]:
+		_allegro_street(face[0], face[1], face[2], face[3])
+		for level in range(1, face[3]):
+			kit_balcony_run(1.05, _front_w - 1.05, _g + level * 3.2, Rail.GLASS, ALLEGRO_ACCENT,
+					ALLEGRO_WALL, 1.05, ALLEGRO_WALL)
+	# Lake-facing flats in seven stacks on the bar. The returns have long shared runs.
+	var width := kit_front(wings[7], frame * Vector2(45.95, 14.8))
+	kit_night("flats_warm", 22.4)
+	kit_flat(6.0)
+	var bays := kit_rhythm(0.72, width - 0.72, [1, 0.92, 1.2, 0.88, 1.2, 0.92, 1])
+	for level in range(1, 7):
+		for u: float in bays:
+			kit_loggia(u, _g + level * 3.2, 2.57, 1.69, Rail.GLASS, ALLEGRO_ACCENT, ALLEGRO_WALL, ALLEGRO_GLASS)
+	_allegro_court(wings[8], wings[7], 7, 6)
+	_allegro_court(east[0], east[3], 5, 5)
+	# The exposed west and east faces of the second terrace, and its lake end.
+	_allegro_street(frame * Vector2(46.72, 14.8), frame * Vector2(46.72, 39.1), [1, 1.15, 1, 1], 1, 19.2)
+	_allegro_street(frame * Vector2(59.08, 39.1), frame * Vector2(59.08, 14.8), [1, 1, -0.8, 1, 1], 1, 19.2)
+	_allegro_street(frame * Vector2(46.72, 39.1), frame * Vector2(59.08, 39.1), [1, 1.4, 1], 1, 19.2)
+	_allegro_street(frame * Vector2(47.3, 27.1), frame * Vector2(58.1, 27.1), [1, 1.4, 1], 1, 22.4)
+	for u: float in ALLEGRO_NORTH_STAIRS:
+		_allegro_stair(frame * Vector2(u + 1.66, -0.50), frame * Vector2(u - 1.66, -0.50), u == 30.04)
+	for v: float in ALLEGRO_WEST_STAIRS:
+		_allegro_stair(frame * Vector2(-0.66, v - 2.75), frame * Vector2(-0.66, v + 2.75), false)
+	for u: float in ALLEGRO_NORTH_DORMERS:
+		kit_front(frame * Vector2(u + 1.42, 2.13), frame * Vector2(u - 1.42, 2.13))
+		kit_night("flats_warm", 25.4)
+		kit_casement(1.42, _g + 24.45, 0.72, 0.71, ALLEGRO_FRAME, ALLEGRO_GLASS, Bars.MULLION, false)
+	for u: float in ALLEGRO_COURT_DORMERS:
+		kit_front(frame * Vector2(u - 1.48, 13.28), frame * Vector2(u + 1.48, 13.28))
+		kit_night("flats_warm", 25.15)
+		kit_casement(1.48, _g + 24.22, 0.72, 0.72, ALLEGRO_FRAME, ALLEGRO_GLASS, Bars.MULLION, false)
+	for v: float in ALLEGRO_WEST_DORMERS:
+		kit_front(frame * Vector2(1.48, v - 1.41), frame * Vector2(1.48, v + 1.41))
+		kit_night("flats_warm", 25.3)
+		kit_casement(1.41, _g + 24.26, 0.74, 0.70, ALLEGRO_FRAME, ALLEGRO_GLASS, Bars.MULLION, false)
+
+
+func _allegro_street(a: Vector2, b: Vector2, rhythm: Array, count: int, base := 3.2) -> void:
+	var width := kit_front(a, b)
+	kit_night("flats_warm", base + count * 3.2)
+	kit_flat(6.0)
+	var bays := kit_rhythm(0.46, width - 0.46, rhythm)
+	for level in count:
+		var sill := _g + base + 0.83 + level * 3.2
+		var height := 1.35 if count == 6 and level == 5 else 1.70
+		for u: float in bays:
+			kit_casement(u, sill, height, 0.77, ALLEGRO_FRAME, ALLEGRO_GLASS, Bars.MULLION, false)
+	kit_shade(0.12, width - 0.12, _g + base + count * 3.2 - 0.11, 0.21, ALLEGRO_WALL)
+
+
+func _allegro_court(a: Vector2, b: Vector2, count: int, floors: int) -> void:
+	var width := kit_front(a, b)
+	kit_night("flats_warm", (floors + 1) * 3.2)
+	kit_flat(6.0)
+	var bays := _spread(0.75, width - 0.75, count)
+	for level in range(1, floors + 1):
+		var y := _g + level * 3.2
+		kit_panes(bays, [y + 0.28], 1.42, 2.10, ALLEGRO_GLASS)
+		kit_balcony_run(0.75, width - 0.75, y, Rail.GLASS, ALLEGRO_ACCENT, ALLEGRO_WALL, 1.08, ALLEGRO_WALL)
+
+
+func _allegro_stair(a: Vector2, b: Vector2, main_entry: bool) -> void:
+	var centre := kit_front(a, b) * 0.5
+	# The kit's fixed cream pane palette keeps the common stairs lit after the flats dim.
+	kit_night("palace_warm", 26.5)
+	kit_stair_strip(centre, _g + 3.15, _g + 21.82, 0.65, ALLEGRO_STAIR_FRAME, ALLEGRO_STAIR_GLASS, 1.58)
+	kit_crown_band(_g + 22.45, _g + 25.77, ALLEGRO_STAIR_GLASS, centre - 0.65, centre + 0.65)
+	kit_gateway(centre, _g + 0.1, 2.67, 0.81, ALLEGRO_ACCENT, false)
+	kit_lobby(centre - 0.70, centre + 0.70, 2.55, Color("#cbb697") if main_entry else Color("#9a8e7a"))
