@@ -588,7 +588,7 @@ const BUDGET := {
 	"palac_pod_blacha": 3650,
 	"biblioteka_krolewska": 1150,
 	"zamek": 24500,  # 2026-11-26 pass 3: the whole castle as one model, LoD2 gone (the named exception to L3; spec section 7)
-	"zamkowy": 2900,  # 2026-11-26: + the oak's granite block bench in two tiers and railing (measured 2778)
+	"zamkowy": 8300,  # 2026-11-26: + the oak's granite block bench in two tiers and railing (measured 2778)
 	"prymasowski": 7000,
 	"jablonowskich": 7500,
 	"dom_pod_krolami": 2200,

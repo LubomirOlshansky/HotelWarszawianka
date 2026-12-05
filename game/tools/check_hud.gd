@@ -1647,12 +1647,42 @@ func _check_strip(hud: CanvasLayer, tag: String) -> void:
 			problems.append("%s strip (%s): a thumb off the hint does not start at zero" % [tag, side])
 		ev2.pressed = false
 		hud.call("_input", ev2)
+	# The controls plan PR 2: a right thumb that just misses GAZ (on open road beside it) keeps the
+	# steering thumb steering; two fingers that really spread still make a pinch.
 	hud.set_left_handed(false)
+	hud.release_all()
+	var o: Vector2 = hud.call("_strip_hint_centre")
+	var start := o + Vector2(0.0, -80.0 * pt)
+	_press(hud, 0, start, true)
+	var miss: Vector2 = hud.call("_gas_centre") + Vector2(0.0, -(float(hud.GAS_REACH) + 12.0) * pt)
+	_press(hud, 1, miss, true)
+	_slide(hud, 0, start + Vector2(30.0 * pt, 0.0))
+	if int(hud.get("_stick_index")) != 0 or (hud.get("stick") as Vector2).x < 0.5:
+		problems.append("%s strip: a thumb that just missed GAZ took the steering away (stick %s)" % [tag, hud.get("stick")])
+	_press(hud, 1, miss, false)
+	_press(hud, 0, start, false)
+	var a := Vector2((hud.get("_screen") as Vector2).x * 0.3, o.y - 120.0 * pt)
+	_press(hud, 0, a, true)
+	_press(hud, 1, a + Vector2(40.0 * pt, -30.0 * pt), true)
+	_slide(hud, 1, a + Vector2(90.0 * pt, -60.0 * pt))
+	if int(hud.get("_stick_index")) != -1:
+		problems.append("%s strip: two fingers spreading on open screen did not make a pinch" % tag)
 	hud.release_all()
 	var r0: float = hud.strip_knob_r(0.0)
 	var r1: float = hud.strip_knob_r(float(hud.STRIP_KNOB_GROW))
 	if not is_equal_approx(r0, float(hud.STRIP_KNOB_REST)) or not is_equal_approx(r1, float(hud.STRIP_KNOB_HELD)) or r1 <= r0:
 		problems.append("%s strip: the knob does not grow from %.0f to %.0f pt (%.1f -> %.1f)" % [tag, float(hud.STRIP_KNOB_REST), float(hud.STRIP_KNOB_HELD), r0, r1])
+
+
+func _press(hud: CanvasLayer, i: int, at: Vector2, down: bool) -> void:
+	hud.call("_input", _touch(i, at, down))
+
+
+func _slide(hud: CanvasLayer, i: int, at: Vector2) -> void:
+	var ev := InputEventScreenDrag.new()
+	ev.index = i
+	ev.position = at
+	hud.call("_input", ev)
 
 
 ## F 2026-11-13: the arrows layout (a Settings choice; the slider is the default since 2026-11-14). In both hands' layouts: the two arrows, GAZ
