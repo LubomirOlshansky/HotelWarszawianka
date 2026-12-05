@@ -3,6 +3,7 @@
 ## Backlog
 
 - fixed: Row 203’s three office models, with Plaza’s drive beneath the glazed bridge and individual landmark cards.
+- fixed: The buildings use the existing grade and their own car walls. Plaza’s arch is an opening through the building over the service lane. No terrain cut changes ground collision.
 
 ## Roadmap
 

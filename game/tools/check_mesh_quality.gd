@@ -32,12 +32,6 @@ const Fakes := preload("res://tools/fakes.gd")
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
-	# Row 205 facade budgets locked in the site specs.
-	"opera_kameralna": 1360,
-	"central_point": 2500,
-	"igrek": 2490,
-	"kam_brenkina": 1480,
-	"kam_trachtenberga": 825,
 	"zaglebie_row": 850,
 	"nowolipie17b": 2250,
 	"kamienica_muranow": 2600,
@@ -386,7 +380,6 @@ const BUDGET := {
 	"ncs": 800,
 	"wschodnia_podm": 780,
 	"atrium2": 2800,
-	"atrium_centrum": 2100, "atrium_plaza": 2050, "deloitte_house": 1800,
 	"mlt_west": 2400,
 	"pereca": 3000,
 	"v_tower": 4300,
@@ -608,7 +601,13 @@ const BUDGET := {
 	"sp_210": 1750,
 	"mercure_grand": 3800, "mercure_centrum": 2450,
 	"pge_hq": 1850, "centrum_gieldowe": 2750,
+	# Row 203
+	"atrium_centrum": 2100, "atrium_plaza": 2050, "deloitte_house": 1800,
+	# Row 204
 	"ministerstwo_rozwoju": 3650, "urzad_miasta": 1900, "uokik": 2475,
+	# Row 205
+	"opera_kameralna": 1360, "central_point": 2500, "igrek": 2490,
+	"kam_brenkina": 1480, "kam_trachtenberga": 825,
 }
 ## Known defects per site: {"zfight": n, "degenerate": n, "badnormal": n, "float": n}.
 ## Towarowa 22's drone taxi hovers 7 m over its pad by design (the "Warsaw of the future").

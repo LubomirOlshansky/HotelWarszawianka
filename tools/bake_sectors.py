@@ -97,7 +97,7 @@ SECTOR_ONLY = {"buildings", "markings", "carriage", "symbols", "sand", "sandbars
 # areas it searches by position (landmarks.gd _find_sites, _find_stadium, _find_centralna,
 # _find_towers, _palace_frame). tools/bake_city.gd checks the sites found from `site_parts`
 # against the whole map's, so a landmark added there without a line here fails the bake.
-SITE_NAMES = ["Central Point", "Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "Rotunda PKO", "Varso Tower",
+SITE_NAMES = ["Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "Rotunda PKO", "Varso Tower",
               # Varso Place (Krajobraz K3, 2026-11-02): the roof terraces on Varso 1 and 2 (landmarks.gd
               # _build_varso_place reads their parts' heights; the buildings stay the map's)
               "Varso I", "Varso II",
@@ -139,6 +139,7 @@ SITE_NAMES = ["Central Point", "Pałac Kultury i Nauki", "Złote Tarasy", "Lumen
               'Dom Katolicki "Roma"',  # Named outline, west wing and auditorium.
               "Mercure Warszawa Grand", "Mercure Warszawa Centrum",
               "Polska Grupa Energetyczna", "Centrum Giełdowe",
+              "Central Point",  # Row 205: tower, podium and recessed ground-floor parts
               "Biblioteka Publiczna m.st. Warszawy"]  # Koszykowa library's unnamed rear halls
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).

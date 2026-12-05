@@ -2174,12 +2174,13 @@ func _find_sites() -> void:
 	_find_karowa18a()
 	_find_socjologii()
 	_find_pth_higieniczne()
-	# Smolna 38 (F's photos, 2026-11-08): the tenement with the club gate.
+	# Row 205: named outlines and court ranges from the whole map or the sector index.
 	_find_opera_kameralna(_landmark(INFO["opera_kameralna"][0]))
 	_find_central_point(_landmark(INFO["central_point"][0]))
 	_find_igrek()
 	_find_kam_brenkina(_landmark(INFO["kam_brenkina"][0]))
 	_find_kam_trachtenberga()
+	# Smolna 38 (F's photos, 2026-11-08): the tenement with the club gate.
 	_find_smolna38()
 	# Nowogrodzka 31 and its rooftop billboard (F's four photos, 2026-11-07).
 	_find_nowogrodzka31()
