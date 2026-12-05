@@ -3771,7 +3771,7 @@ func _build_przezdziecki(site: Dictionary) -> void:
 		elif w > 14.0 and (out.dot(street) < -0.9 or out.dot(east) < -0.9 and (a - PRZEZDZIECKI_ORIGIN).dot(east) > 15.0):
 			# The five cross-wing bays and four long-wing bays seen from the service court.
 			var bays := _spread(0.9, w - 1.2, 5 if out.dot(street) < -0.9 else 4)
-			kit_panes(bays, [_g + 1.8, _g + 6.65], 1.42, 3.02, PRZEZDZIECKI_GLASS)
+			kit_panes(bays, [_g + 1.8, _g + 6.65], 1.42, 3.02, PRZEZDZIECKI_GLASS, 0.05, false)
 			kit_ledge(0.18, w - 0.18, _g + 5.62, 0.22, PRZEZDZIECKI_ACCENT, 0.13)
 			kit_shade(0.1, w - 0.1, terrace - 0.35, 0.25, PRZEZDZIECKI_WALL)
 	for i in crown.size():
@@ -3890,11 +3890,11 @@ func _build_bibl_krasinskich(site: Dictionary) -> void:
 		var w := kit_front_out(a, b, _out(footprint, a, b))
 		if w < 5.0:
 			continue
-		kit_night("public_dark")
 		var bays := _spread(0.85, w - 0.85, maxi(1, roundi(w / 3.8)))
-		kit_panes(bays, [_g + 2.0, _g + 5.65, _g + 9.25], 1.05, 1.89, BIBL_KRASINSKICH_GLASS)
-		kit_shade(0.2, w - 0.2, stack_eaves - 0.16 if i in [7, 8, 9] else shoulder - 0.23,
-				0.20, BIBL_KRASINSKICH_WALL)
+		kit_panes(bays, [_g + 2.0, _g + 5.65, _g + 9.25], 1.05, 1.89, BIBL_KRASINSKICH_GLASS, 0.05, false)
+		# Three exposed edges wrap the lower stack wing, starting at its join with the hall.
+		var shade_top := stack_eaves - 0.16 if i in [6, 7, 8] else shoulder - 0.23
+		kit_shade(0.2, w - 0.2, shade_top, 0.20, BIBL_KRASINSKICH_WALL)
 	_bibl_krasinskich_okolnik(footprint[0], footprint[1], _out(footprint, footprint[0], footprint[1]))
 
 
