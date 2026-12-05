@@ -84,7 +84,7 @@ wetness={
 }
 tree_light={
 "type": "vec4",
-"value": Vector4(1, -1000, 4000, 0)
+"value": Vector4(1, 0, 0, 0)
 }
 tree_season={
 "type": "vec4",

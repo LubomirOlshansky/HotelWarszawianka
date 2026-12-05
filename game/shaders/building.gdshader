@@ -29,7 +29,7 @@ render_mode cull_disabled;
 #include "res://shaders/ghost.gdshaderinc"
 #include "res://shaders/tunnel_cut.gdshaderinc"
 
-// Plac Zamkowy's Christmas tree switching on: progress 0..1, the foot's height, the tree's height (plac_zamkowy_life.gd).
+// Plac Zamkowy's Christmas tree switching on: progress 0..1, the foot's height, the tree's height (plac_zamkowy_life.gd); height 0 = no ramp, all lit.
 global uniform vec4 tree_light;
 uniform float clouds = 0.18;
 uniform float fade_radius = 7.5;
@@ -1148,7 +1148,8 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 			// param 0.85: the Plac Zamkowy Christmas tree's lights (own colour, switched on from the
 			// foot upwards by the global `tree_light`: progress 0..1, the foot's height, the tree's height).
 			if (param > 0.8) {
-				float up = tree_light.x * tree_light.z - (wp.y - tree_light.y);
+				// z < 1 (the default, or a global that was never set): no ramp running, all lit.
+				float up = mix(99.0, tree_light.x * tree_light.z - (wp.y - tree_light.y), step(1.0, tree_light.z));
 				glow = col * 2.6 * smoothstep(0.0, 1.5, up);
 			}
 		}
