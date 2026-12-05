@@ -71,6 +71,12 @@ func _initialize() -> void:
 			if o.length() > 0.01 and Vector2(o.x, o.z).distance_to(c) < 1.0:
 				problems.append("a tourist stands in the cafe set at %s" % c)
 				break
+	# The Christmas crowd by quality (audit #1387): Low keeps the whole fan in front of the tree and
+	# drops the scattered people, Medium some, High all.
+	var xm: Node3D = life.christmas
+	if xm.shown_at(0) != xm._fan or xm.shown_at(1) < xm.shown_at(0) or xm.shown_at(2) != xm._placed:
+		problems.append("christmas crowd by level: low %d (fan %d), medium %d, high %d (placed %d)" % [
+				xm.shown_at(0), xm._fan, xm.shown_at(1), xm.shown_at(2), xm._placed])
 	# The Christmas tree's light-up (PR 1374, F: "an animation of how it lights up"): rests fully lit,
 	# stays so by day or far away, and the first time the lights are on with the player within
 	# TREE_SEEN_R it goes dark (k 0) and climbs to 1 over TREE_LIGHT_UP s, once. The shader reads the
@@ -94,12 +100,12 @@ func _initialize() -> void:
 	tl.tick(tree + Vector3(40.0, 0.0, 0.0), Vector3.ZERO, false, true)
 	if tl.tree_k > 0.001:
 		problems.append("the ramp did not start dark (k %.2f)" % tl.tree_k)
-	for i in int(Life.TREE_LIGHT_UP * 30.0):
+	for i in int(Life.TREE_SHOW * 30.0):
 		tl.tick(tree + Vector3(40.0, 0.0, 0.0), Vector3.ZERO, false, true)
 		tl._process(1.0 / 60.0)
 	if tl.tree_k <= 0.05 or tl.tree_k >= 0.95:
 		problems.append("half-way through the ramp k is %.2f, not in between" % tl.tree_k)
-	for i in int(Life.TREE_LIGHT_UP * 40.0):
+	for i in int(Life.TREE_SHOW * 40.0):
 		tl.tick(tree + Vector3(40.0, 0.0, 0.0), Vector3.ZERO, false, true)
 		tl._process(1.0 / 60.0)
 	if tl.tree_k != 1.0:
@@ -109,7 +115,7 @@ func _initialize() -> void:
 		problems.append("the ramp ran again after it ended")
 	var shader := FileAccess.get_file_as_string("res://shaders/building.gdshader")
 	var proj := FileAccess.get_file_as_string("res://project.godot")
-	if not shader.contains("global uniform vec4 tree_light") or not shader.contains("tree_light.x * tree_light.z"):
+	if not shader.contains("global uniform vec4 tree_light") or not shader.contains("step(at, tree_light.x)"):
 		problems.append("building.gdshader no longer reads the tree_light ramp")
 	# the foliage's point-light cells are centred on the tree: the shader's constant must equal ZAMKOWY_TREE
 	var old_town := FileAccess.get_file_as_string("res://scripts/landmarks/old_town.gd")
