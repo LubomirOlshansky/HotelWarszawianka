@@ -24,9 +24,13 @@ printf '[display]\nwindow/size/viewport_width=%s\nwindow/size/viewport_height=%s
 outdir=$(mkdir -p "$outdir" && cd "$outdir" && pwd)
 rm -rf "$outdir"
 mkdir -p "$outdir"
+# The car reels drive an empty city; the rebuild reel (`build`) keeps the traffic (F 2026-12-05:
+# "some cars going by").
+traffic=--no-traffic
+[[ " $* " == *,build* ]] && traffic=
 # The reel's frame (the camera keys in promo_reel.gd take over from the first frame).
 "$godot" --path "$root/game" --audio-driver Dummy --fixed-fps 30 --quit-after 30000 \
-	--write-movie "$outdir/f.png" -- --nosave --notitle --nohud --no-traffic --governor=off \
+	--write-movie "$outdir/f.png" -- --nosave --notitle --nohud $traffic --governor=off \
 	--time=day --clock=16:30 --era="$era" --cam=-880,-720 --yaw=270 --pitch=-35 --size=170 \
 	--reel=saski,1,quit "$@" > "$outdir/take.log" 2>&1 || true
 start=$(sed -n 's/^reel: t 0 at frame \([0-9]*\).*/\1/p' "$outdir/take.log" | head -1)

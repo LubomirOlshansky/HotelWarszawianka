@@ -44,6 +44,17 @@ const CAM := [
 ]
 ## The view's pivot in the palace frame (u east, v north, m).
 const PIVOT := Vector2(-10.0, 60.0)
+## The rebuild timelapse (`build`, F 2026-12-05): no car; one slow quarter turn at a low angle
+## round a fixed focus, from over Hotel Europejski looking west (the square, the arches, the dig,
+## the garden) to looking north from Plac Małachowskiego (the rebuilt palace and Brühl, Teatr
+## Wielki behind): [t, yaw, pitch, size]. The cut adds the end card after it.
+const BUILD_LENGTH := 13.8
+const BUILD_CAM := [[0.0, 88.0, -24.0, 240.0], [13.8, 0.0, -22.0, 228.0]]
+const BUILD_FOCUS := Vector2(10.0, 40.0)
+## The rebuild reel's light (F 2026-12-05: "very straight", "sunlight a little"): a lower, warmer
+## afternoon sun from the south-west over the Day look, the same for the whole take (no change of
+## time, F). Only the reel's own Day look is touched.
+const BUILD_SUN := {"sun_pitch": -27.0, "sun_yaw": -50.0, "sun": Color("#ffdcb0"), "sun_energy": 1.4}
 const FOLLOW := 0.7
 const FOLLOW_BACK := 0.0
 ## The focus leads the car this far along the view (m): main.gd's free view sits the focus a
@@ -65,6 +76,9 @@ var _smoke: MultiMeshInstance3D
 var _smoke_t: Array[float] = []
 var _smoke_at: Array[Vector3] = []
 var _smoke_next := 0
+var _length := LENGTH
+var _rebuild: Node3D = null  # promo_build.gd under `build`
+var _rebuild_mode := false
 
 
 ## Builds the rig under `world` for `v` = [START]; `m` is main.gd (its free camera is driven).
@@ -77,6 +91,9 @@ static func make(v: PackedStringArray, map: Node, world: Node3D, m: Node) -> Nod
 	if v.size() >= 2 and v[1].is_valid_float():
 		r._start = float(v[1])
 	r._quit = v.has("quit")
+	r._rebuild_mode = v.has("build")
+	if r._rebuild_mode:
+		r._length = BUILD_LENGTH
 	# Posed every rendered frame from the reel clock: no physics interpolation (the project has it
 	# on; the smoke's MultiMesh would otherwise keep its parked transforms).
 	r.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -104,9 +121,35 @@ func _build() -> void:
 		_curve.set_point_in(i, -h)
 		_curve.set_point_out(i, h)
 	_curve.bake_interval = 0.5
+	if _rebuild_mode:
+		var b: Node3D = (load("res://scripts/promo_build.gd") as GDScript).new()
+		b.name = "PromoBuild"
+		b.set("O", O)
+		b.set("E", E)
+		b.set("N", N)
+		b.set("era", era)
+		b.set("map", _map)
+		get_parent().add_child(b)
+		b.call("setup")
+		_rebuild = b
+		return
 	_build_car()
 	_build_smoke()
 	_place(0.0)
+
+
+## Puts BUILD_SUN into the time of day's Day look and applies it.
+func _reel_sun() -> void:
+	var tod: Node = _main.get("tod") if _main != null else null
+	if tod == null:
+		return
+	var looks: Array = tod.get("_looks")
+	if not looks.is_empty():
+		(looks[0] as Dictionary).merge(BUILD_SUN, true)
+	var now: Variant = tod.get("_to")
+	if now is Dictionary:
+		(now as Dictionary).merge(BUILD_SUN, true)
+	tod.call("refresh")
 
 
 func _build_car() -> void:
@@ -173,16 +216,23 @@ func _process(dt: float) -> void:
 	# counts the same frames whatever the load took; START s later the reel's t = 0 (printed with
 	# the frame number, which the cut uses as its first frame).
 	if _main != null and not bool(_main.get("_started")):
-		_place(0.0)
+		if not _rebuild_mode:
+			_place(0.0)
 		_camera(0.0)
 		return
+	if _rebuild_mode and t == 0.0:
+		_reel_sun()  # once the city and its time of day are up
 	var was := t
 	t += dt
 	if was < _start and t >= _start:
 		print("reel: t 0 at frame %d" % Engine.get_frames_drawn())
-	if _quit and t >= _start + LENGTH + 0.2:
+	if _quit and t >= _start + _length + 0.2:
 		get_tree().quit()  # --reel=saski,START,quit: one loop, then stop (the take's end)
-	var tl := fposmod(t - _start, LENGTH) if t >= _start else 0.0
+	var tl := fposmod(t - _start, _length) if t >= _start else 0.0
+	if _rebuild_mode:
+		_rebuild.call("frame", tl)
+		_camera(tl)
+		return
 	_place(tl)
 	_camera(tl)
 	_smoke_frame(dt if t >= _start else 0.0)
@@ -243,6 +293,15 @@ func _place(tl: float) -> void:
 
 func _camera(tl: float) -> void:
 	if _main == null:
+		return
+	if _rebuild_mode:
+		var bf := _w(BUILD_FOCUS.x, BUILD_FOCUS.y)
+		var yaw := _keyed(BUILD_CAM, tl, 1)
+		_main.set("_free_cam_at", Vector3(bf.x, _ground(bf), bf.y))
+		_main.set("cam_yaw", yaw)
+		_main.set("cam_yaw_target", yaw)
+		_main.set("camera_pitch", _keyed(BUILD_CAM, tl, 2))
+		_main.set("base_size", _keyed(BUILD_CAM, tl, 3))
 		return
 	var f := Vector2.ZERO
 	for i in 7:

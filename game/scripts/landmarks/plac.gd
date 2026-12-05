@@ -977,6 +977,8 @@ const SASKI_STONE := Color("#b7aa8f")
 const SASKI_FRAME := Color("#554b41")
 const SASKI_GLASS := Color("#414447")
 const SASKI_ROOF := Color("#777e76")
+## 2030: the planned rebuild's green copper (F's design render, 2026-12-05).
+const SASKI_ROOF_2030 := Color("#6d9584")
 ## Edge order: garden, outer return, setback square front, step, pavilion, inner return.
 const SASKI_RHYTHMS := [
 	[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
@@ -1001,6 +1003,11 @@ func _saski_wing_ring(side: float) -> PackedVector2Array:
 		[side * SASKI_WING_END, SASKI_SQUARE], [side * SASKI_PAVILION_END, SASKI_SQUARE],
 		[side * SASKI_PAVILION_END, SASKI_PAVILION_FRONT], [side * SASKI_HALF_GALLERY, SASKI_PAVILION_FRONT],
 	])
+
+
+## The palace's roof: today's grey zinc in 1930, green copper in the 2030 plan.
+func _saski_roof() -> Color:
+	return SASKI_ROOF_2030 if era == 2030 else SASKI_ROOF
 
 
 func _find_saski() -> void:
@@ -1206,7 +1213,7 @@ func _saski_gallery() -> void:
 		kit_colonnade(-SASKI_HALF_GALLERY, SASKI_HALF_GALLERY, 12, v, g + 5.95, g + 14.25,
 				SASKI_STONE.lightened(0.1), 0.475, Order.CORINTHIAN)
 	_lbox(0.0, 0.0, SASKI_HALF_GALLERY, 3.85, g + 14.25, g + 15.16, SASKI_STONE)
-	_lbox(0.0, 0.0, SASKI_HALF_GALLERY, SASKI_GALLERY_FACE, g + 15.16, g + roof, SASKI_STONE, M_STONE, SASKI_ROOF)
+	_lbox(0.0, 0.0, SASKI_HALF_GALLERY, SASKI_GALLERY_FACE, g + 15.16, g + roof, SASKI_STONE, M_STONE, _saski_roof())
 	# Pierced stone rails at the column bases and above the entablature. The balusters
 	# are two-sided cut-outs between solid masonry rails.
 	for v: float in [-3.57, 3.57]:
@@ -1277,14 +1284,14 @@ func _saski_roofs(side: float, ring: PackedVector2Array, court: PackedVector2Arr
 	kit_ledge_ring(ring, g + 0.08, 0.52, SASKI_STONE.darkened(0.17), 0.12)
 	kit_ledge_ring(ring, g + 5.20, 0.2, SASKI_STONE.lightened(0.1), 0.18)
 	kit_cornice_ring(ring, g + SASKI_EAVE - 0.35, SASKI_STONE, 0.35, 0.44)
-	_cap_holes(ring, [court], g + SASKI_EAVE, SASKI_ROOF)
+	_cap_holes(ring, [court], g + SASKI_EAVE, _saski_roof())
 	_attic(ring, g + SASKI_EAVE, 1.0, SASKI_STONE)
 	var half := (SASKI_WING_END - SASKI_HALF_GALLERY) * 0.5
 	var centre := (SASKI_WING_END + SASKI_HALF_GALLERY) * 0.5 * side
-	_hip(centre, 1.35, half - 0.3, 6.15, g + SASKI_EAVE, 0.95, SASKI_ROOF)
-	_hip(centre, 31.6, half - 0.3, 6.1, g + SASKI_EAVE, 0.95, SASKI_ROOF)
-	_hip(side * 25.3, 16.5, 4.7, 9.0, g + SASKI_EAVE, 0.95, SASKI_ROOF)
-	_hip(side * 58.85, 16.5, 4.85, 9.0, g + SASKI_EAVE, 0.95, SASKI_ROOF)
+	_hip(centre, 1.35, half - 0.3, 6.15, g + SASKI_EAVE, 0.95, _saski_roof())
+	_hip(centre, 31.6, half - 0.3, 6.1, g + SASKI_EAVE, 0.95, _saski_roof())
+	_hip(side * 25.3, 16.5, 4.7, 9.0, g + SASKI_EAVE, 0.95, _saski_roof())
+	_hip(side * 58.85, 16.5, 4.85, 9.0, g + SASKI_EAVE, 0.95, _saski_roof())
 	for at: Vector2 in [Vector2(38.0, 1.35), Vector2(53.0, 1.35),
 			Vector2(34.0, 31.6), Vector2(50.0, 31.6)]:
 		kit_chimney(side * at.x, at.y, g + 16.22, 1.23, SASKI_STONE.darkened(0.12))
@@ -1358,7 +1365,7 @@ func _find_plac2() -> void:
 	var hotel := _landmark("Sofitel Victoria")
 	if era == 1930 or era == 2030:
 		_find_reel_neighbours(metro, hotel)
-	else:
+	if era != 1930:
 		if metro.size() >= 3:
 			_add_site("metropolitan", [metro])
 			if not sites.is_empty() and sites[-1]["key"] == "metropolitan":
@@ -1682,9 +1689,13 @@ func _find_reel_neighbours(metro: PackedVector2Array, hotel: PackedVector2Array)
 	for rect: Rect2 in BRUHL_PLAN:
 		bruhl.append(_reel_ring(BRUHL_ORIGIN, BRUHL_AXIS, rect))
 	var south := _reel_zones(KROLEWSKA_AT, KROLEWSKA_AXIS, KROLEWSKA_HOUSES)
-	south.append_array(_reel_zones(KRONENBERG_AT, -KROLEWSKA_AXIS, KRONENBERG_PLAN))
-	var north := _reel_zones(WIERZBOWA_AT, WIERZBOWA_AXIS, WIERZBOWA_HOUSES)
-	north.append_array(_reel_zones(OSSOLINSKICH_AT, OSSOLINSKICH_AXIS, OSSOLINSKICH_HOUSES))
+	var north: Array = []
+	# 2030 is the planned rebuild (F's design render, 2026-12-05): the palace, Brühl and the
+	# Królewska houses; the Metropolitan, the Victoria and the north side stay as they are today.
+	if era == 1930:
+		south.append_array(_reel_zones(KRONENBERG_AT, -KROLEWSKA_AXIS, KRONENBERG_PLAN))
+		north = _reel_zones(WIERZBOWA_AT, WIERZBOWA_AXIS, WIERZBOWA_HOUSES)
+		north.append_array(_reel_zones(OSSOLINSKICH_AT, OSSOLINSKICH_AXIS, OSSOLINSKICH_HOUSES))
 	for ring: PackedVector2Array in bruhl + south + north:
 		tree_free.append([ring, 0.0, _box_of([ring])])
 		parked_free.append([ring, _box_of([ring])])
@@ -1695,13 +1706,14 @@ func _find_reel_neighbours(metro: PackedVector2Array, hotel: PackedVector2Array)
 	# the modern plot hulls so recessed lobes and inner parts are removed with their models.
 	var south_replacement := south.duplicate()
 	var north_replacement := north.duplicate()
-	if hotel.size() >= 3:
+	if hotel.size() >= 3 and era == 1930:
 		south_replacement.append(Geometry2D.convex_hull(hotel))
-	if metro.size() >= 3:
+	if metro.size() >= 3 and era == 1930:
 		north_replacement.append(Geometry2D.convex_hull(metro))
 	_add_site("palac_bruhla", bruhl)
 	_add_site("krolewska_1930", south_replacement)
-	_add_site("plac_north_1930", north_replacement)
+	if era == 1930:
+		_add_site("plac_north_1930", north_replacement)
 
 
 func _reel_zones(at: Vector2, axis: Vector2, houses: Array) -> Array:
@@ -1848,6 +1860,8 @@ func _bruhl_court() -> void:
 func _build_krolewska_1930(_site: Dictionary) -> void:
 	_reel_house_row(KROLEWSKA_AT, KROLEWSKA_AXIS, KROLEWSKA_HOUSES,
 			[KROLEWSKA_STONE, KROLEWSKA_TRIM, KROLEWSKA_SASH], 0, 0, false)
+	if era != 1930:
+		return  # 2030: the Królewska houses only (Kronenberg's palace is not in the plan)
 	_reel_house_row(KRONENBERG_AT, -KROLEWSKA_AXIS, KRONENBERG_PLAN,
 			[KROLEWSKA_STONE.lightened(0.08), KROLEWSKA_TRIM, KROLEWSKA_SASH], 0, -1, true)
 	_mode = M_STONE
