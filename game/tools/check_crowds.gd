@@ -211,6 +211,11 @@ func _check_rules() -> void:
 	_expect(Crowds.dawn_count(5.75) == 30, "dawn walkers at 05:45: %d (want 30)" % Crowds.dawn_count(5.75))
 	_expect(Crowds.car_at_door(6.0, 8.0, false) and not Crowds.car_at_door(9.0, 5.0, false) and not Crowds.car_at_door(4.0, 12.0, false)
 			and not Crowds.car_at_door(2.0, 0.0, true), "the car at the door: within 8 m under 10 km/h, on the ground")
+	# Park Fontann: the show's crowd 19:00-22:30, half in the cold months, a quarter in the rain.
+	_expect(Crowds.fontann_level(20.0, 7, false) == 1.0 and Crowds.fontann_level(20.0, 12, false) == 0.5
+			and Crowds.fontann_level(20.0, 7, true) == 0.25, "Park Fontann at 20:00: full, half in December, a quarter in the rain")
+	_expect(Crowds.fontann_level(3.0, 7, false) == 0.0 and Crowds.fontann_level(12.0, 7, false) == 0.15
+			and Crowds.fontann_level(23.0, 7, false) == 0.35, "Park Fontann: none at night, thin at noon, thinning at 23:00")
 
 
 # 9. -------------------------------------------------------------------------------------------
@@ -285,6 +290,17 @@ func _check_decks(c: Crowds, data: Dictionary) -> void:
 
 
 func _check_sites(c: Crowds) -> void:
+	# Park Fontann's evening crowd: one site, every place on the park's own ground, facing the head.
+	_expect(c.by_id.has(Crowds.FONTANN_ID), "Park Fontann's crowd site")
+	if c.by_id.has(Crowds.FONTANN_ID):
+		var fs: Dictionary = c.sites[c.by_id[Crowds.FONTANN_ID]]
+		_expect(int(fs["max"]) == Crowds.FONTANN_MAX and (fs["slots"] as Array).size() >= Crowds.FONTANN_MAX,
+				"Park Fontann: %d places for %d people" % [(fs["slots"] as Array).size(), Crowds.FONTANN_MAX])
+		for sl: Dictionary in fs["slots"]:
+			var p: Vector2 = sl["p"]
+			var d := p.distance_to(Crowds.ParkFontann.HEAD)
+			if d < 14.0 and p.distance_to(Crowds.ParkFontann.TAIL) > 14.0:
+				problems.append("Park Fontann: a place in the head's water at %s" % p)
 	# Trend follow-up: PISTACJA's line, its Friday drop and its site on a footway.
 	_expect(Crowds.pistacja_queue(9.0, 5)[0] == 0 and Crowds.pistacja_queue(22.5, 5)[0] == 0, "PISTACJA: a line outside 10-22")
 	_expect(Crowds.pistacja_queue(12.0, 2) == [Crowds.PISTACJA_BASE, "queue"], "PISTACJA: a Tuesday noon line %s" % [Crowds.pistacja_queue(12.0, 2)])

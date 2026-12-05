@@ -97,6 +97,7 @@ first10-run          local     slow
 firstlife            runs
 fixes                quick
 footroad             quick
+fountainshow         quick
 freecam              quick
 gamepad              quick
 gametime             quick
