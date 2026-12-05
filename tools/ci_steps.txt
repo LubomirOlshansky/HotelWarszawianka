@@ -52,6 +52,7 @@ coffee               local     slow
 coffeerun            quick
 colliders            smoke     slow
 colliderules         quick
+cornerrules          quick
 cost                 smoke
 couriers             quick
 courts               roads     slow
@@ -296,6 +297,7 @@ water                water     slow
 water-prebuilt       smoke     slow
 wellness             quick
 workerbuild          smoke
+yardfinder           quick
 zaglebie             quick
 zamekramps           quick
 zebras               quick

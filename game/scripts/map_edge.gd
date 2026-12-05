@@ -320,6 +320,10 @@ func _trees_and_blocks() -> void:
 		var length := along.length()
 		if length < 1.0:
 			continue
+		# North-east corner (2026-12-03): each side draws from its own seed (from where it starts), so
+		# filling the corner, which changes the outline's north and east sides, leaves the west and
+		# south sides' trees and blocks where they are.
+		rng.seed = 87031 + hash(Vector2i(roundi(a.x), roundi(a.y)))
 		var d := along / length
 		var out := Vector2(-d.y, d.x)
 		if _mb.in_map(a + d * length * 0.5 + out * 3.0):
