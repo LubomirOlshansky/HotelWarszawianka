@@ -10,6 +10,8 @@ extends "res://scripts/landmarks/works.gd"
 # --- the low-rise landmarks (the landmarks loop) -----------------------------------------------
 
 const SKINS := [
+	{"key": "wiktoria", "osm": "Sofitel Victoria", "model": true, "mode": M_STONE,
+			"wall": "#dedbd2", "roof": "#5f6269", "run": [-722.3, -601.3]},
 	{"key": "teatr", "osm": "Teatr Wielki", "model": true, "mode": M_STONE,
 			"wall": TEATR_STONE, "roof": TEATR_COPPER},
 	# F's look check (2026-11-03): LoD2's steep roof slopes in the roof's tile (`steep`), and its
@@ -249,6 +251,8 @@ const SKINS := [
 
 func _find_skins() -> void:
 	for t: Dictionary in SKINS:
+		if t["key"] == "wiktoria" and era in [1930, 2030]:
+			continue  # the hotel plot belongs to the reel sites in these eras
 		var zones: Array = []
 		if t.has("osm"):
 			# `near` picks one of several outlines that share a name (two "Pałac Branickich")

@@ -183,7 +183,7 @@ const BUDGET := {
 		"ibis_budget": 2200,
 		"atrium2": 2800, "mlt_west": 2400, "pereca": 3000,
 		"dosir": 1200, "szpital_praski": 3000,
-		"nik": 5000, "hotel_saski": 5000, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
+		"nik": 5000, "hotel_saski": 5000, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4400,
 		"hotel_kasztel": 400, "hotel_canaletto": 400, "hotel_starowka": 400, "polonia": 1450, "ujazdowski": 1650, "sobieski": 1500,
 		"palac_pod_blacha": 3650, "biblioteka_krolewska": 1150,
 		"zamek": 24500, "arkady": 2400, "kino_muranow": 11000, "intraco": 3000, "dekalog_estate": 18000, "inflancka_pools": 1000, "zamkowy": 8300,
@@ -376,7 +376,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if _host_at(marks, Vector2(-600.75, 1359.9), {}).get("key", "") != "mdm":
 		problems.append("impan: the northeast neighbour would leave the MDM model")
 	for s: Dictionary in marks.sites:
-		if s["key"] in ["muzeum", "metropolitan", "dosir", "szpital_praski", "atrium2", "mlt_west", "pereca",
+		if s["key"] in ["muzeum", "metropolitan", "wiktoria", "dosir", "szpital_praski", "atrium2", "mlt_west", "pereca",
 				"cyfryzacja", "radisson_coll", "atelier", "ethos", "nautilus", "architektura",
 				"inz_srodowiska", "min_funduszy", "min_aktywow", "mokotowska_square", "stratos",
 				"norway_house", "ibis_styles", "ibis_budget", "rpo", "nobu_hotel", "sww",
@@ -407,6 +407,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (Rect2(-871.0, -776.0, 11.0, 15.0).has_point(c) and float(bld["h"]) < 7.0) \
 				or (str(bld["c"]) in ["#9cafb3", "#a9adb2"] and Rect2(-870, -1000, 130, 120).has_point(c)) \
 				or (str(bld.get("kind", "")) == "roof" and Rect2(-735, -670, 20, 15).has_point(c)) \
+				or (str(bld.get("kind", "")) == "outbuilding" and c.distance_to(Vector2(-722.3, -601.3)) < 0.25) \
 				or name in ["Atrium 2", "Mennica Legacy Tower Budynek Zachodni", "Apartamenty Pereca"] \
 				or name in ["Biały Pałacyk", "Rezydencja Orłowicza"] \
 				or name == "Kamienica Bagieńskiego" \
@@ -458,8 +459,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or c.distance_to(Vector2(-392.17, -1049.55)) < 0.25 \
 				or c.distance_to(Vector2(-417.50, -992.78)) < 0.25 \
 				or c.distance_to(Vector2(-427.88, -923.75)) < 0.25 \
-				or name == "Zarząd Dróg Miejskich" \
-				or (str(bld.get("kind", "")) == "outbuilding" and Rect2(-735, -610, 25, 15).has_point(c))
+				or name == "Zarząd Dróg Miejskich"
 		if want_drop:
 			dropped += 1
 			if marks.keeps_building(bld):
@@ -486,8 +486,19 @@ func _check_zones(marks, data: Dictionary) -> void:
 	# The Metropolitan's LoD2 model centres in its courtyard; the hotel's in its plot.
 	if not marks.replaces(Landmarks.METRO_COURT):
 		problems.append("metropolitan: a model centred in its courtyard (the LoD2 run) would stay")
-	if not marks.replaces(Vector2(-720.0, -638.0)):
-		problems.append("wiktoria: a model centred in the hotel's plot (the LoD2 run) would stay")
+	# Wiktoria owns both guest-room runs, the forecourt canopy and the rear service annex.
+	for at: Vector2 in [Vector2(-720.0, -638.0), Vector2(-721.0, -658.5),
+			Vector2(-715.5, -618.0), Vector2(-725.1, -663.4), Vector2(-722.3, -601.3)]:
+		if _host_at(marks, at, {}).get("key", "") != "wiktoria":
+			problems.append("wiktoria: the hotel run at %s would stay" % at)
+	for at: Vector2 in [Vector2(-745.0, -573.0), Vector2(-750.6, -548.7),
+			Vector2(-713.8, -541.0), Vector2(-762.7, -545.7), Vector2(-766.0, -734.0)]:
+		if _host_at(marks, at, {}).get("key", "") == "wiktoria":
+			problems.append("wiktoria: a neighbour at %s would be dropped" % at)
+	if _host_at(marks, Vector2(-750.6, -548.7), {}).get("key", "") != "kamienica_krasinskich":
+		problems.append("wiktoria: the neighbouring Kamienica Krasińskich model is missing")
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["krolewska_1930", "plac_north_1930"]):
+		problems.append("wiktoria: a reel-only neighbour is present in the modern city")
 	# The campus runs are L-shaped and their bounds centres are in their gardens.
 	for at: Vector2 in [Vector2(-744.11, 1322.06), Vector2(-1099.92, 1479.48)]:
 		if not marks.replaces(at):

@@ -1292,12 +1292,8 @@ func _saski_roofs(side: float, ring: PackedVector2Array, court: PackedVector2Arr
 
 # --- Plac Piłsudskiego, part 2 (2026-10-31) ---------------------------------------------------
 
-## The square's other edges. The Metropolitan (its mapped outline; it wore the towers' fin skin
-## since the landmarks loop) and Hotel Wiktoria (the parody name of the 1976 hotel on Królewska,
-## mapped as an outline only: GUGiK's LoD2 draws it, OpenStreetMap has no building there) are
-## models; the Królewska edge's blocks keep their LoD2 or OpenStreetMap shapes in their own
-## stone (`skin_at`). Heights: the Metropolitan's are the mapped parts' (building:levels);
-## the hotel's are estimates (docs/DEVELOPMENT.md says which).
+## The Metropolitan uses its mapped outline and mapped heights. The other Królewska
+## blocks keep their own LoD2 or OpenStreetMap stone shapes (skin_at).
 ##
 ## The Metropolitan (Foster + Partners, 2003): three seven-storey blocks round a circular
 ## courtyard, joined over three passages; the curved fronts are glass behind close vertical
@@ -1324,24 +1320,6 @@ const METRO_PAVING := Color("#aaa59c")
 const METRO_GATE := Color("#2a2d30")
 const METRO_POOL := Color("#47606c")
 const METRO_JET := Color("#e4eff2")
-## Hotel Wiktoria (parody of the 1970s Sofitel Victoria): two white modernist volumes on a glazed
-## base. The long slab runs along the Królewska front (the north edge of its outline), eight floors
-## of bronze-tinted windows each in a shadowed niche between white fins; the wing at the square's
-## end runs back at six floors; the glazed base is set back under them, with a terrace slab at the
-## first-floor level over the whole outline and a dark canopy at the entrance; a plant room on the
-## slab. No sign text: the real brand's name is not used.
-const WIK_BASE_H := 6.5           # the glazed base and the terrace over it (photos)
-const WIK_FLOOR_H := 3.0          # a floor of the white volumes
-const WIK_SLAB_ROWS := 8          # window floors of the long slab
-const WIK_WING_ROWS := 6          # and of the wing at the square's end
-const WIK_SLAB_D := 17.0          # the slab's depth: an estimate (a double-loaded hotel floor)
-const WIK_WING_W := 19.0          # the wing's width: an estimate
-const WIK_PITCH := 3.0            # the window bay
-const WIK_WHITE := Color("#e8e7e1")
-const WIK_WINDOW := Color("#7a5a38")
-const WIK_GLASS_BASE := Color("#44535a")
-const WIK_CANOPY := Color("#3b3d3e")
-const WIK_ROOF := Color("#8d8c88")
 ## The Królewska edge, kept as LoD2 (or OpenStreetMap) draws it but in its own stone: by name
 ## (the landmark outlines). Dom bez Kantów is a model of its own since 2026-11-15: the whole block
 ## on the square's south-east corner, Królewska 2 included (`_build_bez_kantow`).
@@ -1355,18 +1333,12 @@ const PLAC_SKINS := [
 
 func _find_plac2() -> void:
 	var metro := _landmark("Metropolitan")
-	var hotel := _landmark("Sofitel Victoria")
 	if era == 1930 or era == 2030:
-		_find_reel_neighbours(metro, hotel)
-	else:
-		if metro.size() >= 3:
-			_add_site("metropolitan", [metro])
-			if not sites.is_empty() and sites[-1]["key"] == "metropolitan":
-				sites[-1]["ring"] = _simplify(metro, 0.4)
-		if hotel.size() >= 3:
-			_add_site("wiktoria", [hotel])
-			if not sites.is_empty() and sites[-1]["key"] == "wiktoria":
-				sites[-1]["ring"] = _simplify(hotel, 0.8)
+		_find_reel_neighbours(metro, _landmark("Sofitel Victoria"))
+	elif metro.size() >= 3:
+		_add_site("metropolitan", [metro])
+		if not sites.is_empty() and sites[-1]["key"] == "metropolitan":
+			sites[-1]["ring"] = _simplify(metro, 0.4)
 	for t: Dictionary in PLAC_SKINS:
 		var outline := _landmark(t["osm"])
 		if outline.size() < 3:
@@ -1517,101 +1489,188 @@ func _fins(ring: PackedVector2Array, y0: float, y1: float, step: float, w: float
 	_mode = keep
 
 
-## Hotel Wiktoria: the podium over the whole outline in dark glass under a stone fascia, the
-## slab along the Królewska front in ribbon windows, a parapet and a plant room on it.
+# --- Hotel Wiktoria (docs/landmarks/specs/wiktoria.md) ----------------------------------------
+
+const WIK_ORIGIN := Vector2(-777.2, -648.5)
+const WIK_AXIS := Vector2(0.970607, -0.240671)
+const WIK_BASE_H := 6.8
+const WIK_FRONT_H := 23.4
+const WIK_REAR_H := 25.0
+const WIK_SPINE_H := 29.3
+const WIK_WALL := Color("#dedbd2")
+const WIK_BASE := Color("#41474b")
+const WIK_ROOF := Color("#5f6269")
+const WIK_SKYLIGHT := Color("#414b58")
+const WIK_FRAME := Color("#faf8f0")
+const WIK_GLASS := Color("#655b54")
+const WIK_SIGN := Color("#b5a078")
+
+
+## Parallel guest-room slabs flank the low ballroom decks, with a raised spine between them.
 func _build_wiktoria(site: Dictionary) -> void:
-	var ring: PackedVector2Array = site["ring"]
-	_g = _ground_under(ring)
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(WIK_ORIGIN, WIK_ORIGIN + WIK_AXIS * 101.0)
 	var g := _g
-	var none := Color(0, 0, 0, 0)
-	# The frame: u east along the longest front facing north (Królewska), v south into the plot.
-	_a = Vector2.RIGHT
-	var longest := 0.0
-	for i in ring.size():
-		var a := ring[i]
-		var b := ring[(i + 1) % ring.size()]
-		if _out(ring, a, b).y < -0.7 and a.distance_to(b) > longest:
-			longest = a.distance_to(b)
-			_a = (b - a).normalized() * (1.0 if b.x >= a.x else -1.0)
-	_b = Vector2(-_a.y, _a.x)
-	_o = _centre(ring)
-	var lo := Vector2(INF, INF)
-	var hi := -lo
-	for q in ring:
-		lo = lo.min(_local(q))
-		hi = hi.max(_local(q))
-	var y_base := g + WIK_BASE_H
-	var inner := _largest(Geometry2D.offset_polygon(ring, -0.4, Geometry2D.JOIN_MITER))
-	if inner.size() < 3:
-		inner = ring
-	# The glazed base, set back 1.2 m under the white volumes (they overhang it), and the terrace
-	# slab at the first-floor level over the whole outline.
-	var base := _largest(Geometry2D.offset_polygon(inner, -1.2, Geometry2D.JOIN_MITER))
-	_prism(base if base.size() >= 3 else inner, g - 0.6, y_base, WIK_GLASS_BASE, none, M_GLASS)
-	_cap(inner, y_base, WIK_WHITE.darkened(0.06))
-	# The entrance canopy at the west end of the Królewska front: a dark slab on two piers.
-	_kbox(lo.x + 3.0, lo.x + 21.0, lo.y - 4.5, lo.y + 0.5, g + 4.6, g + 5.3, WIK_CANOPY)
-	for pu in [lo.x + 4.0, lo.x + 20.0]:
-		_kbox(pu - 0.25, pu + 0.25, lo.y - 4.2, lo.y - 3.7, g, g + 4.6, WIK_CANOPY)
-	# The two white volumes: the long slab along Królewska (eight floors) and the wing at the
-	# square's end running back (six floors).
-	var slab_rect := PackedVector2Array([_wl(Vector2(lo.x - 2.0, lo.y - 2.0)), _wl(Vector2(hi.x + 2.0, lo.y - 2.0)),
-			_wl(Vector2(hi.x + 2.0, lo.y + WIK_SLAB_D)), _wl(Vector2(lo.x - 2.0, lo.y + WIK_SLAB_D))])
-	var wing_rect := PackedVector2Array([_wl(Vector2(hi.x - WIK_WING_W, lo.y + WIK_SLAB_D - 1.0)), _wl(Vector2(hi.x + 2.0, lo.y + WIK_SLAB_D - 1.0)),
-			_wl(Vector2(hi.x + 2.0, hi.y + 2.0)), _wl(Vector2(hi.x - WIK_WING_W, hi.y + 2.0))])
-	for vol: Array in [[slab_rect, WIK_SLAB_ROWS, wing_rect], [wing_rect, WIK_WING_ROWS, slab_rect]]:
-		var rows_n: int = vol[1]
-		var roof_y := y_base + 1.2 + WIK_FLOOR_H * float(rows_n)
-		for piece in Geometry2D.intersect_polygons(inner, vol[0]):
-			if absf(_area(piece)) < 150.0:
-				continue
-			var poly := _simplify(piece, 0.6)
-			_prism(poly, y_base, roof_y, WIK_WHITE, WIK_ROOF, M_STONE, M_STONE)
-			_wik_faces(poly, vol[2], y_base, roof_y, rows_n)
-			if rows_n == WIK_SLAB_ROWS:
-				var c := _local(_centre(poly))
-				_prism(_rect(c.x + 8.0, c.y, 9.0, 4.0), roof_y, roof_y + 3.2, WIK_ROOF.lightened(0.08),
-						WIK_ROOF, M_STONE, M_STONE)
-	_collide(ring)
+	var front := _lrect(Rect2(0.0, 0.0, 101.1, 10.4))
+	var rear := _lpoly([[-5.0, 32.1], [104.6, 32.1], [104.6, 42.1], [101.2, 42.1],
+		[101.2, 51.05], [0.55, 51.05], [0.55, 42.7], [-5.0, 42.7]])
+	var spine := _lrect(Rect2(38.8, 8.0, 16.2, 36.8))
+	var base := _lpoly([[2.7, 2.65], [98.4, 2.65], [98.4, 9.6], [96.9, 9.6],
+		[96.9, 30.9], [99.7, 31.9], [99.7, 49.6], [1.1, 49.6],
+		[1.1, 42.1], [-3.7, 42.1], [-3.7, 32.3], [2.7, 32.3]])
+	_prism(base, g - 0.80, g + WIK_BASE_H, WIK_BASE, Color.TRANSPARENT)
+	_prism(front, g + WIK_BASE_H, g + WIK_FRONT_H, WIK_WALL, WIK_ROOF)
+	_soffit(front, g + WIK_BASE_H, WIK_WALL.darkened(0.23))
+	_prism(rear, g + WIK_BASE_H, g + WIK_REAR_H, WIK_WALL, WIK_ROOF)
+	_soffit(rear, g + WIK_BASE_H, WIK_WALL.darkened(0.18))
+	_prism(spine, g + WIK_BASE_H - 0.06, g + WIK_SPINE_H, WIK_WALL, WIK_ROOF)
+
+	# Stone end cores continue down to the pavement. The street slab has two inset end piers.
+	_lbox(-2.15, 37.10, 2.85, 4.84, g - 0.78, g + WIK_BASE_H, WIK_WALL)
+	_lbox(102.0, 37.12, 2.58, 4.91, g - 0.78, g + WIK_BASE_H, WIK_WALL)
+	for u: float in [3.9, 97.2]:
+		_lbox(u, 1.82, 1.36, 1.5, g - 0.78, g + WIK_BASE_H, WIK_WALL)
+
+	_wik_court_roofs()
+	_wik_plant()
+	# Low rear terrace, service canopy and roof glazing behind the main rear wall.
+	_lbox(47.2, 53.32, 31.4, 3.6, g - 0.72, g + 1.75, WIK_WALL.darkened(0.2), M_STONE, WIK_ROOF)
+	_lbox(42.1, 57.3, 10.1, 2.15, g + 1.75, g + 4.3, WIK_BASE, M_STONE, WIK_ROOF)
+	_lbox(64.5, 56.7, 6.15, 2.9, g + 1.75, g + 4.65, WIK_BASE, M_STONE, WIK_SKYLIGHT)
+	for u: float in [59.7, 62.1, 64.5, 66.9, 69.3]:
+		_lbox(u, 56.7, 0.1, 2.86, g + 4.65, g + 4.86, WIK_ROOF.lightened(0.16))
+
+	_collide(base)
+	_wik_guest_rooms(front, rear, spine)
+	_wik_lobby(base)
 
 
-## The windows of one white volume's fronts: a window of
-## bronze-tinted glass every WIK_PITCH metres on each floor, white fins between them and a sill under
-## each, so every window sits in a shadowed niche (the real facade's deep panel reveals); a thin
-## parapet. Short fronts (the blank end walls, under 20 m) and fronts hidden inside the other volume get the parapet only.
-func _wik_faces(poly: PackedVector2Array, other: PackedVector2Array, y0: float, y1: float, rows_n: int) -> void:
-	for k in poly.size():
-		var p := poly[k]
-		var q := poly[(k + 1) % poly.size()]
-		var le := p.distance_to(q)
-		if le < 0.8:
-			continue
-		var out := _out(poly, p, q)
-		if (Vector2(-(q - p).y, (q - p).x)).dot(out) < 0.0:
-			var tmp := p
-			p = q
-			q = tmp
-		var mid := (p + q) * 0.5
-		# a front standing inside the other volume is hidden: no windows on it
-		var on_ring := not Geometry2D.is_point_in_polygon(mid + out * 1.5, other)
-		kit_front(p, q)
-		kit_face(0.0)
-		if on_ring and le >= 20.0:
-			var m := maxi(1, roundi(le / WIK_PITCH))
-			var step := le / float(m)
-			var cs: Array = []
-			var rows: Array = []
-			for i in m:
-				cs.append((float(i) + 0.5) * step)
-			for r in rows_n:
-				rows.append(y0 + 1.2 + WIK_FLOOR_H * float(r))
-			kit_panes(cs, rows, step - 1.1, 1.5, WIK_WINDOW, 0.04)
-			for i in m + 1:
-				var fu := float(i) * step
-				_kbox(maxf(fu - 0.18, 0.0), minf(fu + 0.18, le), 0.0, 0.3, y0, y1, WIK_WHITE.darkened(0.04))
-			for yr in rows:
-				kit_ledge(0.0, le, float(yr) - 0.25, 0.2, WIK_WHITE, 0.3)
-		kit_cornice(0.0, le, y1, WIK_WHITE, 0.3, 0.35)
+## The west court has a low ribbon skylight. Three stepped roof bands fill the east court.
+func _wik_court_roofs() -> void:
+	var g := _g
+	_lbox(20.0, 21.25, 18.6, 11.15, g + 6.63, g + 7.75, WIK_WALL, M_STONE, WIK_ROOF)
+	_lbox(67.9, 21.25, 13.05, 11.15, g + 6.63, g + 7.75, WIK_WALL, M_STONE, WIK_ROOF)
+	_lbox(19.0, 15.15, 13.05, 1.62, g + 7.75, g + 8.15, WIK_BASE, M_STONE, WIK_SKYLIGHT)
+	for k in 21:
+		_lbox(6.8 + k * 1.22, 15.15, 0.075, 1.60, g + 8.15, g + 8.25, WIK_WALL.darkened(0.15))
+	var x := 80.86
+	for h: float in [7.1, 6.2, 5.1]:
+		var step_roof := _rect(x + 3.28, 21.15, 3.34, 10.82)
+		_prism(step_roof, g + 3.8, g + h, WIK_BASE, WIK_SKYLIGHT, M_STONE, M_GLASS_ROOF + 0.75)
+		_lbox(x + 3.5, 21.1, 0.20, 10.72, g + h, g + h + 0.22, WIK_ROOF.lightened(0.2))
+		x += 6.54
+
+
+## Low equipment stays behind the parapets, with the paired plant houses on the rear deck.
+func _wik_plant() -> void:
+	var g := _g
+	_lbox(47.5, 46.45, 19.4, 1.25, g + WIK_REAR_H, g + 26.1, WIK_BASE, M_STONE, WIK_ROOF)
+	for u: float in [31.3, 63.65]:
+		_lbox(u, 40.0, 5.1, 5.12, g + WIK_REAR_H, g + 27.3, WIK_BASE, M_STONE, WIK_ROOF.lightened(0.09))
+		for v: float in [37.5, 42.25]:
+			_lbox(u, v, 2.0, 0.92, g + 27.3, g + 27.65, WIK_WALL.darkened(0.29), M_STONE, WIK_SKYLIGHT)
+	_lbox(47.0, 38.25, 2.25, 2.6, g + WIK_SPINE_H, g + 30.48, WIK_BASE, M_STONE, WIK_ROOF)
+	_lbox(49.0, 28.4, 4.4, 0.75, g + WIK_SPINE_H, g + 29.9, WIK_BASE)
+	for at: Vector3 in [Vector3(6.6, WIK_FRONT_H, 4.0), Vector3(12.6, WIK_FRONT_H, 5.5),
+			Vector3(25.5, WIK_FRONT_H, 7.0), Vector3(70.6, WIK_FRONT_H, 3.7),
+			Vector3(85.1, WIK_FRONT_H, 6.9), Vector3(95.2, WIK_FRONT_H, 4.0),
+			Vector3(13.8, WIK_REAR_H, 44.3), Vector3(15.6, WIK_REAR_H, 44.0),
+			Vector3(83.1, WIK_REAR_H, 44.2), Vector3(92.0, WIK_REAR_H, 37.6),
+			Vector3(42.3, WIK_SPINE_H, 17.7), Vector3(49.8, WIK_SPINE_H, 22.7),
+			Vector3(52.4, WIK_SPINE_H, 34.8)]:
+		_lbox(at.x, at.z, 0.57, 0.41, g + at.y, g + at.y + 0.47, WIK_ROOF.lightened(0.25))
+
+
+## Room bays on both street ranges, with simpler panes on the courtyard elevations.
+func _wik_guest_rooms(front: PackedVector2Array, rear: PackedVector2Array, spine: PackedVector2Array) -> void:
+	var g := _g
+	var north_rows := [g + 8.3, g + 11.28, g + 14.26, g + 17.24, g + 20.22]
+	var south_rows := [g + 8.4, g + 11.58, g + 14.76, g + 17.94, g + 21.12]
+	var width := kit_front(front[1], front[0])
+	kit_night("hotel_grid", WIK_FRONT_H)
+	var street_rhythm: Array = []
+	street_rhythm.resize(26)
+	street_rhythm.fill(1.0)
+	kit_joints(0.1, width - 0.1, g + 7.8, g + 22.7, width / 26.0, 2.98, WIK_WALL.lightened(0.16))
+	kit_casements(kit_rhythm(0.55, width - 0.55, street_rhythm), north_rows,
+			2.12, 1.06, WIK_FRAME, WIK_GLASS, Bars.MULLION, true, WIK_FRAME.darkened(0.045))
+	kit_shade(0.1, width - 0.1, g + 23.37, 0.13, WIK_WALL)
+
+	width = kit_front(rear[5], rear[4])
+	kit_night("hotel_grid", WIK_REAR_H)
+	var rear_rhythm: Array = []
+	rear_rhythm.resize(31)
+	rear_rhythm.fill(1.0)
+	kit_casements(kit_rhythm(1.5, width - 1.1, rear_rhythm), south_rows,
+			2.05, 0.98, WIK_FRAME, WIK_GLASS, Bars.NONE, false)
+	kit_shade(0.12, width - 0.12, g + 24.94, 0.14, WIK_WALL)
+
+	kit_front(WIK_ORIGIN, WIK_ORIGIN + WIK_AXIS * 101.0)
+	var court_runs := [
+		[_w(0.0, 10.4), _w(38.8, 10.4), 10, north_rows],
+		[_w(55.0, 10.4), _w(101.1, 10.4), 12, north_rows],
+		[_w(38.8, 32.1), _w(-5.0, 32.1), 12, south_rows],
+		[_w(104.6, 32.1), _w(55.0, 32.1), 14, south_rows],
+	]
+	for run: Array in court_runs:
+		width = kit_front(run[0], run[1])
+		kit_night("hotel_grid")
+		kit_panes(_spread(0.74, width - 0.74, run[2]), run[3], 1.95, 2.06, WIK_GLASS)
+
+	# The spine is open to the two courts between the long ranges.
+	kit_front(spine[0], spine[3])
+	kit_night("hotel_grid")
+	kit_panes([5.1], south_rows, 1.48, 1.9, WIK_GLASS)
+	width = kit_front(spine[2], spine[1])
+	kit_night("hotel_grid")
+	kit_panes(kit_rhythm(14.25, width - 4.1, [1, 1, 1, 1]),
+			south_rows, 1.85, 2.0, WIK_GLASS)
+
+	# The recessed stair joints are visible above the rear slab's two stepped corners.
+	for edge: int in [3, 5]:
+		width = kit_front_out(rear[edge], rear[edge + 1], _out(rear, rear[edge], rear[edge + 1]))
+		kit_night("hotel_grid")
+		kit_stair_strip(width * 0.56, g + 8.05, g + 24.2, 0.57, WIK_BASE, WIK_GLASS, 3.18)
+
+	# Blank panelled ends carry the hotel name, repeated above the Królewska roof.
+	for edge: int in [1, 3]:
+		width = kit_front_out(front[edge], front[(edge + 1) % front.size()],
+				_out(front, front[edge], front[(edge + 1) % front.size()]))
+		kit_joints(0.06, width - 0.06, g + 6.92, g + 23.34, 3.4, 2.98, WIK_WALL.lightened(0.24))
+		kit_face(0.035)
+		kit_letters("WIKTORIA", width * 0.5, g + 12.25, 0.73, WIK_SIGN, M_LAMP)
+	width = kit_front(spine[1], spine[0])
+	kit_letters("WIKTORIA", width * 0.5, g + 27.02, 2.06, WIK_SIGN, M_LAMP)
+
+
+## Dark two-level glazing sits behind the street canopy. Only the lower lobby stays warm.
+func _wik_lobby(base: PackedVector2Array) -> void:
+	var g := _g
+	var width := kit_front(base[1], base[0])
+	var mullion := WIK_BASE.darkened(0.33)
+	kit_night("public_dark")
+	kit_curtain(2.8, width - 2.8, g + 4.64, g + 6.57, 3.25, 2.7,
+			Color("#535b61"), WIK_BASE, mullion)
+	kit_lobby(13.0, width - 9.2, 3.57, Color("#807466"))
+	kit_face(0.16)
+	kit_lesenes(5.4, width - 5.4, g + 0.13, g + 3.58, 31, mullion, 0.085)
+	kit_ledge(5.4, width - 5.4, g + 2.87, 0.11, mullion, 0.055)
+	kit_face(0.0)
+	for u: float in [24.6, 40.95, 57.3]:
+		kit_canopy(u, g + 3.88, 8.03, 9.80, WIK_BASE, WIK_BASE)
+	for u: float in [16.5, 32.75, 49.1, 65.45]:
+		kit_edge_line(Vector2(u, g + 4.24), Vector2(u, g + 6.47), Color("#d88b42"), 0.21)
+
+	width = kit_front(base[0], base[11])
+	kit_crown_band(g + 3.9, g + 6.25, Color("#766b5a"), 0.7, width - 0.5)
+	kit_ledge(0.2, width - 0.2, g + 3.35, 0.57, WIK_WALL.darkened(0.12), 0.18)
+	kit_face(0.16)
+	kit_lesenes(0.7, width - 0.5, g + 3.92, g + 6.24, 9, mullion, 0.13)
+
+	width = kit_front(base[7], base[6])
+	kit_crown_band(g + 1.9, g + 3.85, Color("#716756"), 16.0, width - 14.0)
+	kit_ledge(2.0, width - 2.0, g + 4.08, 0.35, WIK_WALL.darkened(0.16), 0.12)
 
 
 # --- Interwar neighbours of Plac Piłsudskiego (promo reel) ---------------------------------------

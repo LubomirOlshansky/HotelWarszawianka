@@ -227,7 +227,6 @@ wedel.md
 wiadukt_markiewicza.md
 wiecha.md
 wiecha_swieta.md
-wiktoria.md
 wizytki.md
 wizytki_klasztor.md
 wschodnia.md

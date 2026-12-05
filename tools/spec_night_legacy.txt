@@ -265,7 +265,6 @@ wiadukt_markiewicza.md
 wiecha.md
 wiecha_swieta.md
 wiejska_row.md
-wiktoria.md
 wizytki.md
 wizytki_klasztor.md
 wola_center.md
