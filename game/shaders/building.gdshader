@@ -71,6 +71,10 @@ const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0
 const vec3 WARM = vec3(1.0, 0.52, 0.2);
 const vec3 WARM_PALE = vec3(1.0, 0.72, 0.42);
 const vec3 COOL = vec3(0.62, 0.78, 1.0);
+// The office ceilings of the towers (night look T1): a paler, greener white than COOL, as in the
+// night photos, and the faint city glow left in their unlit glass.
+const vec3 TOWER_COOL = vec3(0.78, 0.9, 1.0);
+const vec3 TOWER_DARK_GLOW = vec3(0.007, 0.01, 0.02);
 const vec3 TV = vec3(0.22, 0.36, 1.0);
 // The night clock over its Evening values, the `night_hours` global (night.gdshaderinc;
 // time_of_day.gd writes it from night_look.gd NightLook.hours): 1 in the Evening, so a window rule
@@ -769,7 +773,28 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 		cut = !frame;
 		return frame_col;
 	}
+	// The night clock (night look T1, 2026-12-05, F: "the towers don't look good at night"): offices
+	// empty by the hour and at the weekend; the white grid (mostly hotels and flats: InterContinental,
+	// Cosmopolitan, the Westin, the Marriott) keeps the homes' hours, the Eastern Wall's stores the
+	// shops'. A lit office floor reads in a night photo (GPY and the Spire from Rondo Daszyńskiego) as
+	// long runs of soft cool-white ceiling light, brightest under the ceiling, with the mullions
+	// standing dark in it and the frame catching the spill; not single white panes on black. So: whole
+	// floors or runs of 7-17 m, one tone and brightness per run, a fall-off down the storey, the frame
+	// lit a little on a lit floor, and the dark glass keeps a faint glow of the city instead of black.
+	float nlit = 0.0;
+	vec3 ncol = vec3(0.0);
+	if (lights_on > 0.001) {
+		float hk = mix(mix(HOUR_SHARE.y, HOUR_SHARE.x, float(s == S_GRID)), HOUR_SHARE.z, float(s == S_EASTWALL)) * lit * lights_on;
+		float whole = hash12(vec2(level, float(s) * 9.1 + top));
+		float rw = 7.2 + 9.6 * hash12(vec2(level, top * 0.37 + 2.0));
+		float ri = floor(u / rw + hash12(vec2(level, 5.1)));
+		float run = hash12(vec2(ri, level) + float(s) * 5.3);
+		nlit = float(any(bvec2(whole < 0.6 * hk, run < 0.4 * hk)));
+		float tone = hash12(vec2(ri, level) + 3.3);
+		ncol = mix(TOWER_COOL, WARM_PALE, step(0.8, hash12(vec2(level, 3.3)))) * (0.78 + 0.34 * tone);
+	}
 	if (frame) {
+		glow = ncol * nlit * 0.12;
 		return frame_col;
 	}
 	if (h < 4.5) {
@@ -780,17 +805,15 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 		}
 		return mix(c, srgb_to_linear(vec3(0.2, 0.24, 0.28)), 0.5);
 	}
+	if (nlit > 0.5) {
+		float fy = fract(h / fh);
+		// a 3 m office module: each a little brighter or dimmer, a dark mullion between them
+		float pane = (0.78 + 0.22 * hash12(vec2(floor(u / 3.0), level))) * mix(0.5, 1.0, step(0.07, fract(u / 3.0)));
+		glow = ncol * mix(0.6, 1.0, smoothstep(0.15, 0.95, fy)) * pane;
+		return c * 0.45;
+	}
 	if (lights_on > 0.001) {
-		// The night clock, whole floors first and runs of bays breaking out: offices empty by the
-		// hour and at the weekend; the white grid (mostly hotels and flats: InterContinental,
-		// Cosmopolitan, the Westin, the Marriott) keeps the homes' hours, the Eastern Wall's stores the shops'.
-		float hk = mix(mix(HOUR_SHARE.y, HOUR_SHARE.x, float(s == S_GRID)), HOUR_SHARE.z, float(s == S_EASTWALL)) * lit * lights_on;
-		float whole = hash12(vec2(level, float(s) * 9.1 + top));
-		float bay = hash12(vec2(floor(u / 4.8), level) + float(s) * 5.3);
-		if (any(bvec2(whole < 0.6 * hk, bay < 0.4 * hk))) {
-			glow = (hash12(vec2(level, 3.3)) < 0.75 ? COOL : WARM_PALE) * 1.05;
-			return c * 0.45;
-		}
+		glow = TOWER_DARK_GLOW * lights_on;
 	}
 	return c;
 }
