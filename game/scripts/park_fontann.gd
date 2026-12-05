@@ -673,6 +673,10 @@ func _hour() -> float:
 	return float((c.call() as Dictionary).get("hour", 12.0))
 
 
-## Whether the city's lights are on (the `lights_on` global the night looks read).
-static func _dark() -> bool:
-	return float(RenderingServer.global_shader_parameter_get(&"lights_on")) > 0.5
+## Whether the city's lights are on: time_of_day.gd's `lights_on`, read from the object behind ctx
+## "clock" (tod.local_clock). Not the `lights_on` shader global: reading a global back is
+## editor-only (an error and null in the game). False without a clock (a check's stand-in).
+func _dark() -> bool:
+	var c: Callable = ctx.get("clock", Callable())
+	var tod: Object = c.get_object() if c.is_valid() else null
+	return tod != null and "lights_on" in tod and float(tod.get("lights_on")) > 0.5

@@ -74,7 +74,34 @@ func _initialize() -> void:
 	_expect(not Show.may_start(5.0, true, 3.0, 999.0, 120.0), "a show before dawn")
 	_expect(not Show.may_start(20.0, true, 1.0, 999.0, 120.0), "a show before the car stood still long enough")
 	_expect(not Show.may_start(20.0, true, 3.0, 60.0, 120.0), "a show inside the cooldown")
+	_check_dark()
 	_end()
+
+
+## The park knows it is dark from the game clock's owner (ctx "clock"), never from the `lights_on`
+## shader global: global_shader_parameter_get is editor-only, an error and null in the game, so the
+## show never started by itself (found 2026-12-05).
+func _check_dark() -> void:
+	var src := FileAccess.get_file_as_string("res://scripts/park_fontann.gd")
+	_expect(not src.contains("global_shader_parameter_get"), "park_fontann.gd reads a shader global (editor-only)")
+	var park: Node3D = load("res://scripts/park_fontann.gd").new()
+	var tod := _Lights.new()
+	park.ctx = {"clock": tod.local_clock}
+	tod.lights_on = 1.0
+	_expect(park.call("_dark"), "the park does not see the night's lights")
+	tod.lights_on = 0.0
+	_expect(not park.call("_dark"), "the park sees night by day")
+	park.ctx = {}
+	_expect(not park.call("_dark"), "the park sees night without a clock")
+	park.free()
+
+
+## A stand-in for time_of_day.gd: its lights and its clock.
+class _Lights:
+	extends RefCounted
+	var lights_on := 0.0
+	func local_clock() -> Dictionary:
+		return {"hour": 20.0, "weekday": 5}
 
 
 func _expect(ok: bool, what: String) -> void:
