@@ -3371,6 +3371,7 @@ func _q_padel_story() -> void:
 	var m0 := wallet.money
 	tj.arcade_done(1, 0, {"quit": true})
 	_ok(wallet.money == m0, "left the court before the end: nothing paid (%d zł)" % (wallet.money - m0))
+	_ok(_toast(str(Trend.PADEL_LEFT[0]), str(Trend.PADEL_LEFT[1])), "left the court: the PADEL_LEFT toast through _fail, like PADEL_CLOSED")
 	_ok(finished.is_empty() and tj.ended_result == Activity.Result.NONE, "left the court: the chapter stays open (finished %s)" % [finished])
 	_ok(_idle(), "left the court: the run is over")
 	_mark("Q")
