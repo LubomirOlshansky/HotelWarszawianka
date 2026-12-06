@@ -591,7 +591,7 @@ func _on_event(kind: String, d: Dictionary) -> void:
 				_wave_t = _t
 			if int(sim.games[0]) + int(sim.games[1]) == 2:
 				_dog_t = _t
-			_log("point %s (%s, %d hits): %s:%s, games %s" % ["us" if team == 0 else "them", why, int(d["hits"]), sim.call_of(0), sim.call_of(1), sim.games])
+			_log("point %s (%s, %d hits): %s" % ["us" if team == 0 else "them", why, int(d["hits"]), sim.score_text()])
 		"serve_ready":
 			if sim.golden():
 				_say(_line("golden"), GOLD, 1.6)

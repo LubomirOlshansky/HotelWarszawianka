@@ -4,9 +4,9 @@ extends SceneTree
 ## traffic, High, full volumes, overlay off, 60 fps; loop 2e: Classic's camera following, the
 ## Sharp style, no VHS; loop G1: quality Auto instead of High); with persistent = false (--nosave)
 ## nothing is written. Loop G1: a file saved before G1 (no `tiers` key) that says High loads as
-## Auto, once (a file saved since keeps High, Medium stays Medium, Ultra round-trips). Loop G1b:
-## Auto's image state (`[auto_image]`) round-trips, a file without it starts sharp, hand-edited
-## values are cleaned, and --nosave writes none of it either. F's asks (2026-10-30): the
+## Auto, once (a file saved since keeps High, Medium stays Medium, Ultra round-trips). A file
+## with loop G1b's old `[auto_image]` section loads, and its next save leaves the section out (the
+## iPhone 11 slowdown fix, 2026-12-06). --nosave writes nothing. F's asks (2026-10-30): the
 ## pedestrian zones' cap (`zone_cap`) is off in a missing file and round-trips on. F (2026-11-07): the closest zoom (40 m) and
 ## the camera angle (`pitch`) round-trip; an angle that isn't a choice loads as 30°. Settings rows
 ## (2026-11-14): a missing file has the collision answer v1 (`collide` 0) and the fences hard
@@ -34,7 +34,7 @@ func _initialize() -> void:
 			and fresh.fps == 60 and fresh.style == 0 and not fresh.zone_cap and fresh.handling == 0 and is_equal_approx(fresh.character, Settings.CHARACTER_DEFAULT) \
 			and not fresh.text_large and not fresh.calm and not fresh.color_safe and fresh.vibration and fresh.stop_assist \
 			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == 65.0 and fresh.pitch == 30.0 and fresh.camera_view == 0 \
-			and fresh.collide == Settings.DEFAULT_COLLIDE and fresh.soft_fences == Settings.DEFAULT_SOFT
+			and fresh.collide == Settings.DEFAULT_COLLIDE and fresh.soft_fences == Settings.DEFAULT_SOFT and fresh.arrow == 0
 	print("defaults from a missing file: %s (%s)" % ["OK" if defaults else "WRONG", fresh.summary()])
 	ok = ok and defaults
 
@@ -115,6 +115,7 @@ func _initialize() -> void:
 	a.stop_assist = false
 	a.left_handed = true
 	a.auto_pour = true
+	a.arrow = 2  # the mission arrow off by choice (Trasa, the road route, is the default; 2026-12-03)
 	a.lane_assist = true  # on by choice (off is the default since 2026-12-03, PT-81) survives the round trip
 	a.pads = Settings.PADS_ARROWS  # the arrows by choice (the slider is the default since 2026-11-14) survive
 	a.view = 40.0
@@ -125,7 +126,7 @@ func _initialize() -> void:
 	b.path = SCRATCH
 	b.load_file()
 	var same := a.summary() == b.summary() and b.classic_follow == a.classic_follow and b.view == 40.0 and b.pitch == 50.0 and b.camera_view == 2 \
-			and b.lane_assist and b.pads == Settings.PADS_ARROWS and b.collide == 3 and not b.soft_fences and b.grade == 1 and b.auto_pour
+			and b.lane_assist and b.pads == Settings.PADS_ARROWS and b.collide == 3 and not b.soft_fences and b.grade == 1 and b.auto_pour and b.arrow == 2
 	# H1: saves from before the „Charakter jazdy" slider: Sport is its right end, Cruise the new
 	# default, Grounded Realnie, and a moved sensitivity shifts it by half its offset.
 	for row: Array in [[1, 0.5, 1.0, 0], [0, 0.5, Settings.CHARACTER_DEFAULT, 0], [2, 0.5, Settings.CHARACTER_DEFAULT, 1], [0, 0.9, Settings.CHARACTER_DEFAULT + 0.2, 0]]:
@@ -227,41 +228,29 @@ func _initialize() -> void:
 	print("round trip: %s\n  saved  %s\n  loaded %s" % ["OK" if same else "DIFFERENT", a.summary(), b.summary()])
 	ok = ok and same
 
-	# Loop G1b: Auto's image state round-trips; a file without it (from before G1b) or with
-	# hand-edited values starts sharp / is cleaned.
-	var img := Settings.new()
-	img.path = SCRATCH
-	img.auto_image = {"fallback": true, "calm": 1, "wait": 4, "trial": -1, "why": "GPU extras down 74 s of 410", "told": false}
-	img.save()
-	var img_back := Settings.new()
-	img_back.path = SCRATCH
-	img_back.load_file()
-	var cfg_pre := ConfigFile.new()
-	cfg_pre.set_value("world", "quality", -1)
-	cfg_pre.set_value("world", "tiers", 1)
-	cfg_pre.save(SCRATCH_OLD)
-	var pre := Settings.new()
-	pre.path = SCRATCH_OLD
-	pre.load_file()
-	var cfg_odd := ConfigFile.new()
-	cfg_odd.set_value("auto_image", "fallback", true)
-	cfg_odd.set_value("auto_image", "wait", 500)
-	cfg_odd.set_value("auto_image", "calm", -2)
-	cfg_odd.save(SCRATCH_OLD)
-	var odd := Settings.new()
-	odd.path = SCRATCH_OLD
-	odd.load_file()
-	var image_ok: bool = img_back.auto_image == img.auto_image and pre.auto_image == Tiers.sharp_state() \
-			and odd.auto_image["fallback"] and int(odd.auto_image["wait"]) == Tiers.SHARP_WAIT_MAX and int(odd.auto_image["calm"]) == 0
-	print("Auto's image state: %s (round trip: %s; a file from before G1b: %s; hand-edited: %s)" % ["OK" if image_ok else "WRONG",
-			img_back.image_summary(), pre.image_summary(), odd.image_summary()])
+	# The iPhone 11 slowdown fix (2026-12-06): a file from loop G1b with its `[auto_image]` section
+	# loads as before and the next save drops the section.
+	var cfg_image := ConfigFile.new()
+	cfg_image.set_value("world", "quality", -1)
+	cfg_image.set_value("world", "tiers", 1)
+	cfg_image.set_value("auto_image", "fallback", true)
+	cfg_image.set_value("auto_image", "wait", 4)
+	cfg_image.save(SCRATCH_OLD)
+	var g1b := Settings.new()
+	g1b.path = SCRATCH_OLD
+	g1b.load_file()
+	g1b.save()
+	var cfg_back := ConfigFile.new()
+	cfg_back.load(SCRATCH_OLD)
+	var image_ok: bool = g1b.quality == Settings.AUTO and not cfg_back.has_section("auto_image")
+	print("a G1b file's [auto_image]: %s (quality %d, section kept: %s)" % ["OK" if image_ok else "WRONG", g1b.quality,
+			cfg_back.has_section("auto_image")])
 	ok = ok and image_ok
 
 	var off := Settings.new()
 	off.path = SCRATCH_OFF
 	off.persistent = false
 	off.traffic = 3
-	off.auto_image = Tiers.sharp_struggled(Tiers.sharp_state(), true, "nosave")
 	off.save()
 	var wrote := FileAccess.file_exists(SCRATCH_OFF)
 	print("--nosave writes nothing: %s" % ("OK" if not wrote else "WROTE A FILE"))

@@ -136,10 +136,18 @@ func _arc(f: Dictionary) -> void:
 		_expect(bool(items[2]["new"]) and str(items[2]["sub"][1]).ends_with("next") and not bool(items[3]["new"]), "the first not done is next: %s" % [items[2]["sub"]])
 		_expect(not (items[5]["buttons"] as Array).is_empty(), "a chapter with a questline keeps its buttons")
 		_expect(str(items[5]["about"][1]).contains("gold"), "silver asks for gold once more: %s" % [items[5]["about"]])
-		_expect((items[0]["buttons"] as Array).is_empty(), "the opening with no questline here has no button")
+		_expect((items[0]["buttons"] as Array).is_empty(), "the opening done: no button")
+		_expect(not str(items[0]["about"][1]).contains(str(QuestBook.words("arc_again")[1])), "no 'call whenever you like' without a button: %s" % [items[0]["about"]])
 		var nap: Array = QuestBook.StoryArc.napkin("padel")
 		_expect(str(items[1]["about"][1]).begins_with("On the napkin: 2. " + str(nap[1])), "a done chapter shows its friend's napkin line: %s" % [items[1]["about"]])
 		_expect(not str(items[2]["about"][0]).contains("Na serwetce"), "a chapter not done shows no napkin line: %s" % [items[2]["about"]])
+	# Astra critique #2/#12: chapter 1 not done (a save that missed Kebabulo's call): its row rings him.
+	var open_intro := {"tajny_owed": 1}
+	g["arc"] = QuestBook.StoryArc.rows(open_intro, {"syrenki": 1})
+	var first: Dictionary = (QuestBook.tabs(g)[1]["items"] as Array)[0]
+	var b: Array = first["buttons"]
+	_expect(b.size() == 1 and str(b[0]["key"]) == "start" and str(b[0]["entry"].get("story", "")) == "tajny"
+			and str(b[0]["entry"].get("action", "")) == "story", "chapter 1 open: one phone button that rings Kebabulo (%s)" % [b])
 	g["arc"] = []
 	_expect(not QuestBook.tabs(g).any(func(x: Dictionary) -> bool: return x["key"] == "story"), "no arc fact: no STORY tab")
 

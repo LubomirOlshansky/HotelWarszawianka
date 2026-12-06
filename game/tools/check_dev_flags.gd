@@ -43,7 +43,7 @@ const SELF := "res://tools/check_dev_flags.gd"
 ## The values the parser's tail decides for every run (the governor, the timers of a normal
 ## launch, the cinematic moments): not flags, so an empty list may set them.
 const RUN_DECISIONS := ["_governor_on", "_crash_auto", "_rave_auto", "_shisha_auto", "_meet_auto",
-		"_ev_auto", "_crawl_auto", "_image_write", "cinematic_flyin", "cinematic_look", "start_station", "game_clock"]
+		"_ev_auto", "_crawl_auto", "cinematic_flyin", "cinematic_look", "start_station", "game_clock"]
 ## The lists that must play with no harness: a tester's launch and the whole-game runs of the
 ## proofs and of Autopilot (their flags without a test flag).
 const NO_HARNESS_LISTS := [
@@ -98,6 +98,7 @@ func _go() -> void:
 	var wants := _wants_names(dev, fields, owned)
 	var lists := _wants_runs()
 	var calls := _harness(main_src, wants)
+	_race_flags_skip_title()
 	if _fails.is_empty():
 		print("check_dev_flags: OK (%d flag values in dev_flags.gd, written there only; %d of main's own, each documented; an empty list parses in %d µs; the harness loads in one place, after both parsers and only when `wants_harness()` (%d values) is true: false for an empty list and %d lists without a test flag (--nosave alone first), true for %d test flags; %d harness calls, each behind `harness != null`: %d under a test of a value that loads the harness, %d reading their own flags)" % [fields.size(), owned.size(), usec, wants.size(), lists[0], lists[1], calls[0], calls[1], calls[0] - calls[1]])
 		quit(0)
@@ -105,6 +106,19 @@ func _go() -> void:
 		for f in _fails:
 			print("check_dev_flags: FAIL " + f)
 		quit(1)
+
+
+## PT-71 (Autopilot 2026-12-01): --chairs= and --drift= start their race at once, so the run skips
+## the title; with the title on, the race ran behind TAP TO DRIVE and leaving landed on a paused title.
+func _race_flags_skip_title() -> void:
+	var game: Node = load(MAIN).new()
+	for args: PackedStringArray in [PackedStringArray(["--chairs=gp"]), PackedStringArray(["--drift=cup"]), PackedStringArray([])]:
+		var f := DevFlags.new()
+		f.m = game
+		f.parse_with(args)
+		if f.show_title == not args.is_empty():
+			_fails.append("PT-71: %s leaves show_title %s" % [" ".join(args) if not args.is_empty() else "an empty list", f.show_title])
+	game.free()
 
 
 ## The string literals of a script's code (not of its comments), their contents.

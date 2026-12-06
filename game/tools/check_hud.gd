@@ -124,6 +124,27 @@ func _check_quiet_driving() -> void:
 	b.queue_free()
 
 
+## 2026-12-03 (lost-work sweep): 34 portraits made on 2026-11-27 waited a week outside the game, and
+## every Łuber passenger, side-job customer and Tapczan regular showed only an initial. Each of these
+## named people must reach a portrait file: a new passenger without art, or a key change that loses
+## one (the title words Dr and Lord, the barman), fails here.
+func _check_people_have_faces() -> void:
+	var names: Array = []
+	var taxi: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/taxi_stories.json"))
+	for s: Dictionary in (taxi as Dictionary)["stories"]:
+		names.append(String(s.get("name", "")))
+	names.append_array((load("res://scripts/jobs.gd") as GDScript).get_script_constant_map()["CUSTOMERS"])
+	names.append_array(["Pan Hubert, sommelier piwny", "Pani Gienia, „pierwszy raz”", "Barman Kuba"])
+	for who: String in names:
+		if Portraits.face(who) == null:
+			problems.append("faces: '%s' has no portrait (key %s)" % [who, Portraits.key(who)])
+	var barman := Portraits.face("Kuba the barman")
+	if barman == null or not barman.resource_path.ends_with("barman_kuba.png"):
+		problems.append("faces: 'Kuba the barman' must show the barman, not the padel coach")
+	if Portraits.face("Dr Bernard") == null or Portraits.face("Lord Hector") == null:
+		problems.append("faces: the title words Dr and Lord must take the next word")
+
+
 ## Astra critique #20 (2026-12-04; GDD §7 "✕ asks once"): one tap on the status line's ✕ dropped the
 ## run at once. Now the first tap only arms it (and says so); the second within ABORT_CONFIRM_S
 ## drops; an armed ✕ left alone, or a status line that closed, goes back to plain.
@@ -275,6 +296,7 @@ func _run() -> void:
 	_check_offers_wait()
 	_check_toast_language()
 	_check_faces()
+	_check_people_have_faces()
 	_check_abort_asks_once()
 	for w in _waits:
 		print("  waits for room: %s" % w)
@@ -322,6 +344,7 @@ func _check_screen(screen: Vector2i) -> int:
 	_check_target_pointer(hud, bubbles, screen, tag)
 	_check_finger_hint(hud, bubbles, tag)
 	_check_arrows(hud, tag)
+	_check_strip(hud, tag)
 	# The longest call the map gives (the longest hospital name), Polish over English as in missions.gd.
 	var call_pl := "Ranny rowerzysta: Aleksandra Krywulta. Wystarczy auto albo helikopter.\nSzpital: Samodzielny Szpital Kliniczny im. prof. Witolda Orłowskiego · czas 3:40"
 	var call_en := "A cyclist is hurt: the car or the helicopter will do. Get them to the hospital in 3:40."
@@ -601,7 +624,7 @@ func _check_screen(screen: Vector2i) -> int:
 	notes_wallet.intro["qdone_tajny"] = 1
 	notes_wallet.napkin["kino"] = 20261030
 	hud.settings_panel.notebook_napkin = nap
-	hud.open_settings({"controls": 1, "follow": false, "traffic": 2, "quality": 0, "auto": "Medium ostry", "master": 1.0, "music": 0.5,
+	hud.open_settings({"controls": 1, "follow": false, "traffic": 2, "quality": 0, "auto": "Medium", "master": 1.0, "music": 0.5,
 			"effects": 1.0, "perf": 0, "fps": 0, "style": 0, "weather": 0, "time": 0})
 	var panel: Control = hud.settings_panel
 	# Loop MW-1: the tabs and the credits page (settings_panel.gd PAGES, by name), then the notebook with a
@@ -1586,6 +1609,80 @@ func _check_finger_hint(hud: CanvasLayer, bubbles: Control, tag: String) -> void
 	hud.set_arrows_layout(true)
 	bubbles.clear()
 	hud.clear_all()
+
+
+## The slider loop (tester 2026-12-05): a thumb that lands on an end of the hinted steering strip
+## steers that way at once (before, the strip centred under the thumb and steered zero); one that
+## lands off the hint still starts at zero; the knob shows at rest and grows when pressed.
+func _check_strip(hud: CanvasLayer, tag: String) -> void:
+	var pt: float = hud.pt
+	for lefty in [false, true]:
+		hud.clear_all()
+		hud.set_left_handed(lefty)
+		hud.set_scheme(1)
+		hud.set_arrows_layout(false)
+		var side := "left-handed" if lefty else "right-handed"
+		var o: Vector2 = hud.call("_strip_hint_centre")
+		for dir in [-1.0, 1.0]:
+			hud.release_all()
+			var at := o + Vector2(dir * 44.0 * pt, 0.0)
+			var ev := InputEventScreenTouch.new()
+			ev.index = 0
+			ev.pressed = true
+			ev.position = at
+			hud.call("_input", ev)
+			var sx: float = (hud.get("stick") as Vector2).x
+			if signf(sx) != dir or absf(sx) < 0.9:
+				problems.append("%s strip (%s): a thumb on the hint's %s arrow steers %.2f, not full that way" % [tag, side, "left" if dir < 0 else "right", sx])
+			ev.pressed = false
+			hud.call("_input", ev)
+		# Off the hint (higher up the screen), the strip still centres under the thumb.
+		var off := o + Vector2(0.0, -80.0 * pt)
+		var ev2 := InputEventScreenTouch.new()
+		ev2.index = 0
+		ev2.pressed = true
+		ev2.position = off
+		hud.call("_input", ev2)
+		if hud.call("_on_strip_hint", off) or absf((hud.get("stick") as Vector2).x) > 0.001:
+			problems.append("%s strip (%s): a thumb off the hint does not start at zero" % [tag, side])
+		ev2.pressed = false
+		hud.call("_input", ev2)
+	# The controls plan PR 2: a right thumb that just misses GAZ (on open road beside it) keeps the
+	# steering thumb steering; two fingers that really spread still make a pinch.
+	hud.set_left_handed(false)
+	hud.release_all()
+	var o: Vector2 = hud.call("_strip_hint_centre")
+	var start := o + Vector2(0.0, -80.0 * pt)
+	_press(hud, 0, start, true)
+	var miss: Vector2 = hud.call("_gas_centre") + Vector2(0.0, -(float(hud.GAS_REACH) + 12.0) * pt)
+	_press(hud, 1, miss, true)
+	_slide(hud, 0, start + Vector2(30.0 * pt, 0.0))
+	if int(hud.get("_stick_index")) != 0 or (hud.get("stick") as Vector2).x < 0.5:
+		problems.append("%s strip: a thumb that just missed GAZ took the steering away (stick %s)" % [tag, hud.get("stick")])
+	_press(hud, 1, miss, false)
+	_press(hud, 0, start, false)
+	var a := Vector2((hud.get("_screen") as Vector2).x * 0.3, o.y - 120.0 * pt)
+	_press(hud, 0, a, true)
+	_press(hud, 1, a + Vector2(40.0 * pt, -30.0 * pt), true)
+	_slide(hud, 1, a + Vector2(90.0 * pt, -60.0 * pt))
+	if int(hud.get("_stick_index")) != -1:
+		problems.append("%s strip: two fingers spreading on open screen did not make a pinch" % tag)
+	hud.release_all()
+	var r0: float = hud.strip_knob_r(0.0)
+	var r1: float = hud.strip_knob_r(float(hud.STRIP_KNOB_GROW))
+	if not is_equal_approx(r0, float(hud.STRIP_KNOB_REST)) or not is_equal_approx(r1, float(hud.STRIP_KNOB_HELD)) or r1 <= r0:
+		problems.append("%s strip: the knob does not grow from %.0f to %.0f pt (%.1f -> %.1f)" % [tag, float(hud.STRIP_KNOB_REST), float(hud.STRIP_KNOB_HELD), r0, r1])
+
+
+func _press(hud: CanvasLayer, i: int, at: Vector2, down: bool) -> void:
+	hud.call("_input", _touch(i, at, down))
+
+
+func _slide(hud: CanvasLayer, i: int, at: Vector2) -> void:
+	var ev := InputEventScreenDrag.new()
+	ev.index = i
+	ev.position = at
+	hud.call("_input", ev)
 
 
 ## F 2026-11-13: the arrows layout (a Settings choice; the slider is the default since 2026-11-14). In both hands' layouts: the two arrows, GAZ

@@ -14,12 +14,13 @@ extends RefCounted
 ##   High's budget (the Pro Max's own 1434×660, 0.95 MP, the most a phone has held 60 fps with
 ##   at High) gives it 2 → 896×414 with High's shadows and effects, and leaves every phone
 ##   that already scaled by 2 or more as it was.
-## - Loop G1b: **Auto starts sharp.** Where a level's budget makes the image coarser than the
-##   style's own scale (budget_binds: High with Sharp on the iPhone 11 and the SE 2 / 3), Auto
-##   draws the style's own scale with that level's effects (High ×1, not Ultra's extras), and
-##   falls back to the budget for the next launches when a session there struggled (the
-##   governor's GPU extras down a minute, governor.gd `struggle`), coming back after calm
-##   sessions with a doubling wait (SHARP_*). Manual levels keep G1's rule.
+## - Auto draws the level's budget, the same image as the level picked by hand (iPhone 11 slowdown,
+##   2026-12-06). Loop G1b had Auto start "sharp" where the budget binds (the iPhone 11's and the SE
+##   2 / 3's High at the style's own ×1, 1792×828 on the iPhone 11) and fall back to ×2 only on the
+##   launch after a session that struggled. The city outgrew it: on main bd236443 the iPhone 11's
+##   bench at ×1 was 35 fps (1 % low 21) against 60.0 at ×2 (1 % low 43), 25 fps at Rondo ONZ by
+##   night against 59.9, and the fallback came back for a trial after every 2 calm sessions.
+##   check_tiers.gd fails if Auto's image on any phone is over its level's budget again.
 
 enum { LOW, MEDIUM, HIGH, ULTRA, EXPERIMENTAL }
 ## The player's choice that follows the device (settings.gd quality).
@@ -192,9 +193,16 @@ static func for_model(model: String) -> int:
 ## Perf thread (2026-11-19): the level Auto picks for this device: for_model, except an Adreno
 ## 5xx/6xx GPU (`adapter`, e.g. "Adreno (TM) 642L": the Nothing Phone 1 did 17.6 fps at High, 22.8
 ## at Medium, 28.5 at Low on the bench route) starts at Low. "" (a --model= run) skips the GPU rule.
-static func for_device(model: String, adapter: String) -> int:
+## Quality audit (F 2026-12-04, PostHog: Redmi 13C and realme C55 at 7-10 fps, Galaxy A16 at 16 on
+## Auto's Medium): on Android (`os_name`, main.gd passes OS.get_name()) the GPU is read whole
+## (`gpu_id`, `android_gpu_level`); a GPU it doesn't know is Medium, or Low with `ram_gib` (the
+## phone's memory, 0 = unknown) of 4 or less, never High; and the beta's weak phones that report
+## no GPU name are Low by their model id (WEAK_MODELS).
+static func for_device(model: String, adapter: String, os_name := "", ram_gib := 0.0) -> int:
 	if mac:
 		return for_mac(adapter)
+	if os_name == "Android":
+		return android_auto(model, adapter, ram_gib)
 	if GpuQuirks.is_old_adreno(adapter):
 		return LOW
 	var android := android_level(adapter)
@@ -203,11 +211,122 @@ static func for_device(model: String, adapter: String) -> int:
 	return for_model(model)
 
 
+## Quality audit (2026-12-04): Android model ids measured at 7-29 fps on Medium (Mali-G52 MC2 and
+## G57 MC2: Redmi 13C, realme C55, Galaxy A16 4G, Redmi Note 13 Pro 4G), Low when the GPU's name is
+## missing or unknown.
+const WEAK_MODELS := ["23108RN04Y", "RMX3710", "SM-A165F", "23117RA68G"]
+## The memory (GiB) at or under which an Android phone with a GPU this table doesn't know starts at
+## Low (a G52 phone ships with 3-4 GB; 8 cores don't rescue it, so the core count isn't used).
+const LOW_RAM_GIB := 4.0
+
+
+## The phone's physical memory in GiB (OS.get_memory_info), 0 when the OS doesn't say.
+static func ram_gib() -> float:
+	return maxf(0.0, float(OS.get_memory_info().get("physical", 0))) / 1073741824.0
+
+
+## Auto's level on an Android phone: by its GPU (`android_gpu_level`), else the weak model ids,
+## else Medium (Low on a phone with LOW_RAM_GIB or less).
+static func android_auto(model: String, adapter: String, ram_gib := 0.0) -> int:
+	var level := android_gpu_level(adapter)
+	if level >= 0:
+		return level
+	if model.strip_edges().to_upper() in WEAK_MODELS:
+		return LOW
+	if ram_gib > 0.0 and ram_gib <= LOW_RAM_GIB:
+		return LOW
+	return MEDIUM
+
+
+## A GPU's name read whole: {"family": adreno | mali | immortalis | xclipse | powervr | maleoon |
+## "" (unknown), "model": the number or the PowerVR series ("ge8320", "bxm", "dxt"), "cores": the
+## MC/MP count, 0 when the name has none}. Case, "(TM)", "®", spaces and hyphens don't matter, and a
+## Mali's model is read whole ("G615" is never "G61").
+static func gpu_id(adapter: String) -> Dictionary:
+	var a := adapter.to_lower().replace("(tm)", " ").replace("®", " ").replace("™", " ")
+	var out := {"family": "", "model": "", "cores": 0}
+	var cores := RegEx.create_from_string("\\bm[cp][ -]?([0-9]+)\\b").search(a)
+	if cores != null:
+		out["cores"] = int(cores.get_string(1))
+	var m := RegEx.create_from_string("adreno[^0-9]*([0-9]{3})").search(a)
+	if m != null:
+		out["family"] = "adreno"
+		out["model"] = m.get_string(1)
+		return out
+	m = RegEx.create_from_string("immortalis[ -]?g?([0-9]+)").search(a)
+	if m != null:
+		out["family"] = "immortalis"
+		out["model"] = m.get_string(1)
+		return out
+	m = RegEx.create_from_string("mali[ -]?([gt])([0-9]+)").search(a)
+	if m != null:
+		out["family"] = "mali"
+		out["model"] = m.get_string(1) + m.get_string(2)
+		return out
+	m = RegEx.create_from_string("xclipse[^0-9]*([0-9]{3})").search(a)
+	if m != null:
+		out["family"] = "xclipse"
+		out["model"] = m.get_string(1)
+		return out
+	m = RegEx.create_from_string("\\b(ge8[0-9]{3})\\b").search(a)
+	if m != null:
+		out["family"] = "powervr"
+		out["model"] = m.get_string(1)
+		return out
+	if a.contains("powervr") or a.contains("imagination") or RegEx.create_from_string("\\b(img|bxm|bxe|dxt|cxt)\\b").search(a) != null:
+		out["family"] = "powervr"
+		for series: String in ["bxm", "bxe", "dxt", "cxt"]:
+			if a.contains(series):
+				out["model"] = series
+		return out
+	if a.contains("maleoon"):
+		out["family"] = "maleoon"
+	return out
+
+
+## Quality audit (2026-12-04): an Android GPU's level, -1 for one this doesn't know. Low: Adreno
+## 3xx-6xx, Mali-G31/G51/G52/G57 (the entry GPUs: 7-16 fps on Medium in the beta), Mali-T, a small
+## G68 (4 cores or fewer), PowerVR GE8xxx. Medium: Adreno 7xx under 740 and 8xx under 825 (Adreno 810
+## 28.8 fps and the OnePlus 10T's 730 42-44 fps at High), the other Malis (G77 MC9 27 fps at High;
+## Pixel 9's G715 59.9 at Medium), the other PowerVR (Pixel 10 Pro's DXT, BXM), Maleoon, Xclipse
+## under 540. High: Adreno 740 and up (S23, S25+), 825 and up, Xclipse 540 and up (Galaxy A56's 540
+## 58.6 fps; the S24's 940), Immortalis. Every level can still step down after a session that
+## struggled (quality_keep.gd).
+static func android_gpu_level(adapter: String) -> int:
+	var g := gpu_id(adapter)
+	var family: String = g["family"]
+	var model: String = g["model"]
+	match family:
+		"adreno":
+			var n := int(model)
+			if n < 700:
+				return LOW
+			if n < 800:
+				return HIGH if n >= 740 else MEDIUM
+			if n < 900:
+				return HIGH if n >= 825 else MEDIUM
+			return HIGH
+		"mali":
+			if model.begins_with("t") or model in ["g31", "g51", "g52", "g57"]:
+				return LOW
+			if model == "g68" and int(g["cores"]) > 0 and int(g["cores"]) <= 4:
+				return LOW
+			return MEDIUM
+		"immortalis":
+			return HIGH
+		"xclipse":
+			return HIGH if int(model) >= 540 else MEDIUM
+		"powervr":
+			return LOW if model.begins_with("ge8") else MEDIUM
+		"maleoon":
+			return MEDIUM
+	return -1
+
+
 ## Perf thread (2026-11-23, the beta's PostHog fps samples): an Android phone's level by its GPU's
-## name, -1 for a GPU that is no phone's. Adreno 7xx and up and Samsung's Xclipse hold High (Galaxy
-## S24 56.8 fps, A56 58.6); Mali, PowerVR and the rest start at Medium (Motorola edge 40, Mali-G77:
-## 27.2 at High); Immortalis (the Mali flagships) High. An old Adreno is Low (`for_device`). Every
-## Auto level can still step down a level after a session that struggled (quality_keep.gd).
+## name, -1 for a GPU that is no phone's. Kept for a run that doesn't say it is Android (a desktop
+## with --model=, the checks): Adreno 7xx and up, Xclipse and Immortalis High, Mali, PowerVR and
+## Maleoon Medium. On Android itself `android_gpu_level` decides (for_device).
 static func android_level(adapter: String) -> int:
 	var a := adapter.to_lower()
 	if a.contains("adreno") or a.contains("xclipse") or a.contains("immortalis"):
@@ -287,96 +406,6 @@ static func own_scale(size: Vector2, lines: float, quality: int) -> int:
 	return maxi(1, floori(size.y / lines)) + int(value(quality, "step"))
 
 
-## Loop G1b: whether the level's budget makes this image coarser than the style's own scale (on
-## the phones only High with Sharp on the iPhone 11's 1792×828 and the SE 2 / 3's 1334×750):
-## there Auto draws the style's own scale, with the fallback below.
-static func budget_binds(size: Vector2, lines: float, quality: int) -> bool:
-	return image_scale(size, lines, quality) > own_scale(size, lines, quality)
-
-
-## Loop G1b: the scale Auto draws: the style's own where `sharp`, else the level's budget's
-## (image_scale; they differ only where budget_binds). Manual levels always use image_scale.
-static func auto_scale(size: Vector2, lines: float, quality: int, sharp: bool) -> int:
-	return own_scale(size, lines, quality) if sharp else image_scale(size, lines, quality)
-
-
-## Loop G1b: Auto's sharp image and its fallback (docs/design/graphics.md 4.5), a state kept in
-## settings.gd between launches:
-## - `fallback`: the next launches draw the level's budget (×2 on the iPhone 11);
-## - `calm`: calm sessions at the fallback so far; `wait`: how many it takes before the sharp
-##   image is tried again;
-## - `trial`: -1, or the calm sessions at the sharp image since it came back: a struggle before
-##   `wait` of them doubles the wait (up to SHARP_WAIT_MAX), `wait` of them pass the trial and
-##   the wait is back to SHARP_WAIT;
-## - `why`: what the struggle was, for the log.
-## The governor's raise-wait law one level up: a retry that fails soon waits twice as long next
-## time, so the image can't swing launch after launch. 2 calm sessions: a day or two of play
-## after a hot session (the heat is the session's: sun, charging, a case, not the phone's for
-## good); doubling to 16: a phone that can't hold the sharp image spends one session in 17 on
-## it (the governor guarding that one), about a fortnight of daily play between tries.
-const SHARP_WAIT := 2
-const SHARP_WAIT_MAX := 16
-
-
-## A fresh state: the sharp image, no fallback.
-static func sharp_state() -> Dictionary:
-	return {"fallback": false, "calm": 0, "wait": SHARP_WAIT, "trial": -1, "why": "", "told": true}
-
-
-## The state a launch starts from: a fallback that has had `wait` calm sessions tries the sharp
-## image again, on trial. The launch is sharp when the result's `fallback` is false.
-static func sharp_launch(state: Dictionary) -> Dictionary:
-	var s := sharp_clean(state)
-	if s["fallback"] and int(s["calm"]) >= int(s["wait"]):
-		s["fallback"] = false
-		s["calm"] = 0
-		s["trial"] = 0
-	return s
-
-
-## After a session that struggled (`launched`: the state its launch started from; `sharp`: it
-## drew the sharp image). At the sharp image: the fallback from the next launch on, the wait
-## doubled if the sharp image was on trial, else SHARP_WAIT. At the fallback: its calm count
-## starts again (the phone is under strain, so the sharp image waits longer).
-static func sharp_struggled(launched: Dictionary, sharp: bool, why: String) -> Dictionary:
-	var s := sharp_clean(launched)
-	if sharp:
-		s["wait"] = mini(int(s["wait"]) * 2, SHARP_WAIT_MAX) if int(s["trial"]) >= 0 else SHARP_WAIT
-		s["fallback"] = true
-		s["trial"] = -1
-		s["why"] = why
-		# 2026-10-30: the first launch at the fallback says so once (main.gd _fallback_toast).
-		s["told"] = false
-	s["calm"] = 0
-	return s
-
-
-## After a calm session: at the fallback one more towards the sharp image; at the sharp image on
-## trial one more towards passing it.
-static func sharp_calm(launched: Dictionary, sharp: bool) -> Dictionary:
-	var s := sharp_clean(launched)
-	if not sharp:
-		s["calm"] = int(s["calm"]) + 1
-	elif int(s["trial"]) >= 0:
-		s["trial"] = int(s["trial"]) + 1
-		if int(s["trial"]) >= int(s["wait"]):
-			s["trial"] = -1
-			s["wait"] = SHARP_WAIT
-	return s
-
-
-## A copy with every key present and in range (a missing, old or hand-edited settings file).
-static func sharp_clean(state: Dictionary) -> Dictionary:
-	var s := sharp_state()
-	s["fallback"] = bool(state.get("fallback", false))
-	s["wait"] = clampi(int(state.get("wait", SHARP_WAIT)), SHARP_WAIT, SHARP_WAIT_MAX)
-	s["calm"] = clampi(int(state.get("calm", 0)), 0, SHARP_WAIT_MAX)
-	s["trial"] = clampi(int(state.get("trial", -1)), -1, SHARP_WAIT_MAX)
-	s["why"] = str(state.get("why", ""))
-	s["told"] = bool(state.get("told", true))
-	return s
-
-
 ## A choice (AUTO or a level) by name or number for --quality= (-2: not one).
 static func parse(text: String) -> int:
 	var t := text.to_lower()
@@ -390,12 +419,10 @@ static func parse(text: String) -> int:
 	return -2
 
 
-## "Auto→High (iPhone12,1)" or "Medium": the choice for the bench card. Loop G1b: with the
-## image's `scale` (0: left out) and Auto's `mode` ("sharp", "fallback" or "": the budget
-## doesn't bind): "Auto→High ×1 sharp (iPhone12,1)", "Auto→High ×2 fallback (iPhone12,1)",
-## "Auto→Ultra ×2 (iPhone17,2)", "High ×2".
-static func describe(choice: int, level: int, model: String, scale := 0, mode := "") -> String:
-	var tail := (" ×%d" % scale if scale > 0 else "") + (" " + mode if mode != "" else "")
+## "Auto→High (iPhone12,1)" or "Medium": the choice for the bench card, with the image's `scale`
+## (0: left out): "Auto→High ×2 (iPhone12,1)", "Auto→Ultra ×2 (iPhone17,2)", "High ×2".
+static func describe(choice: int, level: int, model: String, scale := 0) -> String:
+	var tail := " ×%d" % scale if scale > 0 else ""
 	if choice == AUTO:
 		return "Auto→%s%s (%s)" % [NAMES[level], tail, model]
 	return NAMES[clampi(choice, LOW, EXPERIMENTAL)] + tail

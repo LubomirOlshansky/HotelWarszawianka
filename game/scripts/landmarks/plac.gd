@@ -633,6 +633,8 @@ func _find_plac() -> void:
 			sites[-1]["raw"] = euro
 	if era == 1930 or era == 2030:
 		_find_saski()
+		if era == 1930:
+			_find_poniatowski_1930()
 	else:
 		var grob := _landmark("Grób Nieznanego Żołnierza")
 		if grob.size() >= 3:
@@ -969,6 +971,7 @@ const SASKI_SQUARE := 38.0
 const SASKI_PAVILION_END := 48.0
 const SASKI_PAVILION_FRONT := 41.0
 const SASKI_EAVE := 15.5
+const SASKI_GALLERY_FACE := 4.12  # square-side edge of the upper cornice
 const SASKI_WALL := Color("#e4dbbf")
 const SASKI_STONE := Color("#b7aa8f")
 const SASKI_FRAME := Color("#554b41")
@@ -1004,6 +1007,151 @@ func _find_saski() -> void:
 	_saski_frame()
 	_add_site("palac_saski", [_saski_wing_ring(1.0), _saski_wing_ring(-1.0),
 			_rect(0.0, 0.0, SASKI_HALF_GALLERY, 5.0)])
+
+
+const PONIATOWSKI_V := SASKI_GALLERY_FACE + 27.0
+const PONIATOWSKI_PEDESTAL := 4.5
+const PONIATOWSKI_GRANITE := Color("#6e6761")  # dark polished granite (F's 1930s postcard, 2026-12-04)
+const PONIATOWSKI_TRIM := Color("#847c75")
+const PONIATOWSKI_STEP := Color("#a59c92")  # the low pale step the wreaths lay on
+
+
+func _find_poniatowski_1930() -> void:
+	_saski_frame()
+	_add_site("poniatowski_1930", [_rect(0.0, PONIATOWSKI_V, 2.8, 4.4)])
+	sites[-1]["quiet"] = true
+
+
+## Period monument on the square side of the gallery. All stone and bronze use the site's surface.
+func _build_poniatowski_1930() -> void:
+	_saski_frame()
+	_o = _w(0.0, PONIATOWSKI_V)
+	_g = map.terrain_height(_o.x, _o.y)
+	_mode = M_STONE
+	var g := _g
+	var top := g + PONIATOWSKI_PEDESTAL
+	var shaft := _rect(0.0, 0.0, 1.14, 2.48)
+	var base := _rect(0.0, 0.0, 1.5, 3.0)
+	_lbox(0.0, 0.0, 2.30, 3.90, g - 0.2, g + 0.14, PONIATOWSKI_STEP)
+	_lbox(0.0, 0.0, 1.50, 3.00, g + 0.14, g + 0.30, PONIATOWSKI_TRIM)
+	_lbox(0.0, 0.0, 1.40, 2.85, g + 0.30, g + 0.38, PONIATOWSKI_GRANITE)
+	_prism(shaft, g + 0.38, top, PONIATOWSKI_GRANITE, PONIATOWSKI_GRANITE)
+	kit_ledge_ring(shaft, top - 0.15, 0.15, PONIATOWSKI_TRIM, 0.10)
+	_collide_span(base, g - 0.2, g + 0.4)
+	_collide_span(shaft, g + 0.4, top)
+	for u: float in [-2.6, 2.6]:
+		for v: float in [-4.2, 0.0, 4.2]:
+			var p := _w(u, v)
+			var foot: float = map.terrain_height(p.x, p.y)
+			_lbox(u, v, 0.17, 0.17, foot - 0.12, foot + 0.46, PONIATOWSKI_GRANITE.darkened(0.14))
+	_poniatowski_horse()
+	_poniatowski_rider()
+
+
+## A tapered octagonal prism lofted through local stations [centre, full width, full depth].
+## Coordinates are (u, height above coping, v), so +v is the horse's forward direction.
+func _poniatowski_bronze(stations: Array, col := PLAC_BRONZE) -> void:
+	var rings: Array[PackedVector3Array] = []
+	for i in stations.size():
+		var at: Vector3 = stations[i][0]
+		var before: Vector3 = stations[maxi(0, i - 1)][0]
+		var after: Vector3 = stations[mini(i + 1, stations.size() - 1)][0]
+		var axis := (after - before).normalized()
+		var side := (Vector3.RIGHT - axis * axis.x).normalized()
+		var depth := axis.cross(side)
+		var ring := PackedVector3Array()
+		for j in 8:
+			var angle := TAU * j / 8.0
+			var p := at + side * (cos(angle) * float(stations[i][1]) * 0.5) \
+					+ depth * (sin(angle) * float(stations[i][2]) * 0.5)
+			var w := _w(p.x, p.z)
+			ring.append(Vector3(w.x, _g + PONIATOWSKI_PEDESTAL + p.y, w.y))
+		rings.append(ring)
+	var uv := Vector2(-1.0, -1.0)
+	for i in rings.size() - 1:
+		var low := rings[i]
+		var high := rings[i + 1]
+		var middle := (low[0] + low[4] + high[0] + high[4]) * 0.25
+		for j in 8:
+			var k := (j + 1) % 8
+			var out := (low[j] + low[k] + high[k] + high[j]) * 0.25 - middle
+			_poniatowski_face(low[j], low[k], high[k], out, col, uv)
+			_poniatowski_face(low[j], high[k], high[j], out, col, uv)
+	for i in [0, rings.size() - 1]:
+		var ring := rings[i]
+		var other := rings[1 if i == 0 else i - 1]
+		var out := ring[0] + ring[4] - other[0] - other[4]
+		for j in range(1, 7):
+			_poniatowski_face(ring[0], ring[j], ring[j + 1], out, col, uv)
+
+
+func _poniatowski_face(a: Vector3, b: Vector3, c: Vector3, out: Vector3, col: Color, uv: Vector2) -> void:
+	var n := (b - a).cross(c - a).normalized()
+	_tri(a, b, c, n if n.dot(out) > 0.0 else -n, col, uv, uv, uv, -1.0)
+
+
+func _poniatowski_horse() -> void:
+	var dark := PLAC_BRONZE.darkened(0.18)
+	# Croup, flanks, barrel and chest.
+	_poniatowski_bronze([[Vector3(0, 2.08, -1.81), 0.57, 0.76], [Vector3(0, 2.04, -1.38), 1.07, 1.17],
+			[Vector3(0, 1.95, -0.59), 1.20, 1.38], [Vector3(0, 2.00, 0.28), 1.18, 1.38],
+			[Vector3(0, 2.13, 0.83), 0.90, 1.29], [Vector3(0, 2.25, 1.08), 0.60, 0.89]])
+	_poniatowski_bronze([[Vector3(0, 2.02, 0.67), 0.82, 1.15], [Vector3(0, 2.62, 1.02), 0.61, 1.07],
+			[Vector3(0, 3.17, 1.36), 0.46, 0.78], [Vector3(0, 3.34, 1.65), 0.38, 0.44]])
+	_poniatowski_bronze([[Vector3(0, 3.22, 1.49), 0.43, 0.42], [Vector3(0, 3.26, 1.76), 0.52, 0.57],
+			[Vector3(0, 2.98, 2.11), 0.38, 0.46], [Vector3(0, 2.72, 2.30), 0.37, 0.32],
+			[Vector3(0, 2.69, 2.42), 0.27, 0.23]])
+	_poniatowski_bronze([[Vector3(0, 2.55, 0.54), 0.23, 0.13], [Vector3(0, 3.12, 1.02), 0.24, 0.22],
+			[Vector3(0, 3.49, 1.52), 0.22, 0.15], [Vector3(0, 3.39, 1.92), 0.13, 0.06]], dark)
+	for side: float in [-1.0, 1.0]:
+		_poniatowski_bronze([[Vector3(side * 0.15, 3.39, 1.70), 0.14, 0.18],
+				[Vector3(side * 0.22, 3.67, 1.76), 0.06, 0.08]], dark)
+	# The right foreleg lifts and folds at the knee. The other three hooves meet the stone.
+	_poniatowski_bronze([[Vector3(-0.39, 2.06, 0.61), 0.39, 0.64], [Vector3(-0.43, 1.42, 0.72), 0.26, 0.34],
+			[Vector3(-0.45, 1.04, 1.44), 0.23, 0.29], [Vector3(-0.46, 0.65, 1.44), 0.16, 0.19],
+			[Vector3(-0.46, 0.57, 1.31), 0.25, 0.24]])
+	_poniatowski_bronze([[Vector3(0.39, 2.01, 0.55), 0.37, 0.59], [Vector3(0.45, 1.32, 0.67), 0.24, 0.29],
+			[Vector3(0.46, 0.58, 0.76), 0.16, 0.23], [Vector3(0.47, 0.15, 0.94), 0.16, 0.20],
+			[Vector3(0.47, -0.04, 1.06), 0.26, 0.30]])
+	_poniatowski_bronze([[Vector3(-0.39, 2.01, -1.35), 0.53, 0.60], [Vector3(-0.49, 1.34, -1.10), 0.33, 0.50],
+			[Vector3(-0.48, 0.83, -1.73), 0.21, 0.22], [Vector3(-0.48, 0.17, -1.96), 0.15, 0.25],
+			[Vector3(-0.48, -0.04, -1.84), 0.25, 0.29]])
+	_poniatowski_bronze([[Vector3(0.39, 2.00, -1.36), 0.53, 0.60], [Vector3(0.48, 1.34, -0.94), 0.33, 0.45],
+			[Vector3(0.48, 0.84, -1.21), 0.21, 0.25], [Vector3(0.49, 0.17, -0.98), 0.15, 0.23],
+			[Vector3(0.49, -0.04, -0.85), 0.25, 0.29]])
+	_poniatowski_bronze([[Vector3(0, 2.35, -1.66), 0.31, 0.27], [Vector3(0.04, 1.99, -2.11), 0.30, 0.28],
+			[Vector3(0.06, 1.44, -2.35), 0.24, 0.25], [Vector3(0.13, 0.84, -2.45), 0.18, 0.20],
+			[Vector3(0.21, 0.65, -2.61), 0.08, 0.12]], dark)
+
+
+func _poniatowski_rider() -> void:
+	var col := PLAC_BRONZE
+	var cloth := col.darkened(0.11)
+	_poniatowski_bronze([[Vector3(0, 2.51, -0.55), 0.93, 0.90], [Vector3(0, 2.77, -0.49), 0.69, 0.53],
+			[Vector3(0, 3.26, -0.46), 0.61, 0.46], [Vector3(0, 3.72, -0.43), 0.81, 0.49],
+			[Vector3(0, 3.88, -0.41), 0.45, 0.33]])
+	# Drapery from the shoulders down over the horse's flank and croup.
+	_poniatowski_bronze([[Vector3(0, 3.78, -0.50), 0.68, 0.21], [Vector3(0.07, 3.28, -0.69), 0.69, 0.28],
+			[Vector3(0.17, 2.70, -1.02), 0.85, 0.35], [Vector3(0.26, 2.38, -1.33), 0.61, 0.19]], cloth)
+	for side: float in [-1.0, 1.0]:
+		_poniatowski_bronze([[Vector3(side * 0.32, 2.70, -0.55), 0.35, 0.45],
+				[Vector3(side * 0.61, 2.31, -0.11), 0.31, 0.37], [Vector3(side * 0.66, 1.72, -0.20), 0.21, 0.24],
+				[Vector3(side * 0.65, 1.56, -0.02), 0.23, 0.15]])
+	_poniatowski_bronze([[Vector3(0.33, 3.66, -0.33), 0.29, 0.28], [Vector3(0.49, 3.18, 0.03), 0.24, 0.24],
+			[Vector3(0.32, 3.37, 0.69), 0.17, 0.20]])
+	_poniatowski_bronze([[Vector3(-0.30, 3.67, -0.43), 0.30, 0.31], [Vector3(-0.46, 3.74, 0.11), 0.24, 0.26],
+			[Vector3(-0.58, 3.80, 0.63), 0.20, 0.23], [Vector3(-0.67, 3.78, 0.98), 0.23, 0.19]])
+	_poniatowski_bronze([[Vector3(-0.63, 3.84, 0.82), 0.09, 0.09], [Vector3(-0.72, 3.75, 1.13), 0.14, 0.08],
+			[Vector3(-0.94, 3.48, 1.94), 0.095, 0.055], [Vector3(-1.00, 3.35, 2.20), 0.025, 0.025]], col.lightened(0.13))
+	_poniatowski_bronze([[Vector3(-0.74, 3.87, 1.04), 0.055, 0.075],
+			[Vector3(-0.71, 3.65, 1.10), 0.06, 0.065]], col)
+	_poniatowski_bronze([[Vector3(0.32, 3.36, 0.64), 0.065, 0.07],
+			[Vector3(0.26, 3.04, 1.36), 0.048, 0.05], [Vector3(0.18, 2.90, 2.21), 0.04, 0.044]], cloth)
+	_poniatowski_bronze([[Vector3(0, 3.77, -0.41), 0.28, 0.26], [Vector3(0, 3.98, -0.37), 0.32, 0.32],
+			[Vector3(0, 4.20, -0.38), 0.44, 0.42], [Vector3(0, 4.40, -0.40), 0.38, 0.37],
+			[Vector3(0, 4.49, -0.41), 0.20, 0.24]])
+	_poniatowski_bronze([[Vector3(0, 4.25, -0.40), 0.45, 0.44],
+			[Vector3(0, 4.33, -0.41), 0.46, 0.43]], col.lightened(0.10))
 
 
 func _build_palac_saski() -> void:
@@ -1058,7 +1206,7 @@ func _saski_gallery() -> void:
 		kit_colonnade(-SASKI_HALF_GALLERY, SASKI_HALF_GALLERY, 12, v, g + 5.95, g + 14.25,
 				SASKI_STONE.lightened(0.1), 0.475, Order.CORINTHIAN)
 	_lbox(0.0, 0.0, SASKI_HALF_GALLERY, 3.85, g + 14.25, g + 15.16, SASKI_STONE)
-	_lbox(0.0, 0.0, SASKI_HALF_GALLERY, 4.12, g + 15.16, g + roof, SASKI_STONE, M_STONE, SASKI_ROOF)
+	_lbox(0.0, 0.0, SASKI_HALF_GALLERY, SASKI_GALLERY_FACE, g + 15.16, g + roof, SASKI_STONE, M_STONE, SASKI_ROOF)
 	# Pierced stone rails at the column bases and above the entablature. The balusters
 	# are two-sided cut-outs between solid masonry rails.
 	for v: float in [-3.57, 3.57]:
@@ -3883,3 +4031,441 @@ func _dabrowskiego_letters(word: String, centre: float, y: float, pitch: float, 
 			var h := y + (6 - pixel.y + PixelFont.BODY) * pitch
 			_kquad(x, x + pitch, h, h + pitch, _face + 0.13, colour, mode)
 		u += (_pow_glyph_w(letter) + 1) * pitch
+
+
+# --- City offices (docs/landmarks/specs/urzad_miasta.md) ----------------------------------------
+
+const UM_WALL := Color("#c4b9a9")
+const UM_COPPER := Color("#6d8d78")
+const UM_ROOF := Color("#626970")
+const UM_EAVE := 23.3
+
+
+func _find_urzad_miasta(outline: PackedVector2Array) -> void:
+	if outline.size() < 3:
+		return
+	# The run's box centre and the map outline's vertex mean both fall in the open court.
+	var survey_centre := _square(Vector2(-869.9, -415.0), 1.0)
+	var osm_centre := _square(Vector2(-873.4, -419.5), 1.0)
+	_add_site("urzad_miasta", [outline, survey_centre, osm_centre])
+
+
+## Green street roofs and the plain flat rear wing share one mapped outline.
+func _build_urzad_miasta(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var origin := Vector2(-858.7, -446.3)
+	kit_front(origin, origin + Vector2(-0.942, 0.335))
+	var front := _lpoly([
+		[0.0, 0.0], [34.02, 0.11], [33.38, -15.4], [29.75, -15.31],
+		[28.22, -16.7], [25.94, -16.56], [25.26, -15.53], [21.47, -15.92],
+		[20.74, -13.85], [18.12, -15.73], [-1.58, -15.84],
+	])
+	var east_wing := _lpoly([
+		[5.56, -15.8], [18.12, -15.73], [18.42, -32.71], [18.42, -36.7], [5.93, -36.7],
+	])
+	var rear := _lpoly([
+		[5.93, -36.7], [18.42, -36.7], [18.42, -32.71], [28.38, -32.67],
+		[28.39, -30.01], [33.30, -30.07], [32.55, -54.53], [25.79, -54.92],
+		[25.69, -45.09], [6.08, -44.85],
+	])
+	var foot := _g - 0.8
+	_prism(front, foot, _g + UM_EAVE, UM_WALL, UM_COPPER)
+	_prism(east_wing, foot, _g + 25.7, UM_WALL.darkened(0.08), UM_ROOF)
+	_prism(rear, foot, _g + 27.2, UM_WALL.darkened(0.06), UM_ROOF.lightened(0.20))
+	_collide(front)
+	_collide(east_wing)
+	_collide(rear)
+
+	_hip(4.2, -8.0, 4.8, 7.65, _g + UM_EAVE, 3.6, UM_COPPER.darkened(0.14))
+	_frustum(_rect(16.9, -7.85, 8.1, 7.8), _g + UM_EAVE,
+			_rect(16.9, -7.85, 3.7, 0.15), _g + 29.5, UM_COPPER, UM_COPPER.darkened(0.06))
+	_gable(33.6, 25.02, -7.8, 7.6, _g + UM_EAVE, 3.8, UM_WALL, UM_COPPER.darkened(0.10),
+			false)
+	# The raised stone front shoulders into the hip behind the street eave.
+	var gable := _lrect(Rect2(10.95, -1.36, 11.8, 1.58))
+	_prism(gable, _g + UM_EAVE, _g + UM_EAVE + 0.65, UM_WALL, Color.TRANSPARENT)
+	var shoulder := _lrect(Rect2(12.18, -1.15, 9.34, 1.32))
+	_frustum(gable, _g + UM_EAVE + 0.65, shoulder, _g + UM_EAVE + 2.18, UM_WALL)
+	_frustum(shoulder, _g + UM_EAVE + 2.18, _lrect(Rect2(14.7, -1.04, 4.3, 1.16)),
+			_g + UM_EAVE + 3.53, UM_WALL, UM_ROOF)
+
+	for stair: Vector3 in [Vector3(27.0, -15.1, 2.65), Vector3(22.1, -14.5, 1.76)]:
+		var ring := _circle(_w(stair.x, stair.y), stair.z, 10)
+		_prism(ring, foot, _g + 23.18, UM_WALL.darkened(0.04), Color.TRANSPARENT)
+		_frustum(ring, _g + 23.18, _circle(_w(stair.x, stair.y), stair.z * 0.82, 10),
+				_g + 23.85, UM_ROOF, UM_ROOF)
+	_lbox(22.8, -39.25, 1.55, 2.2, _g + 27.2, _g + 29.4,
+			UM_WALL.darkened(0.16), M_STONE, UM_ROOF)
+	_lbox(12.6, -26.5, 0.53, 6.2, _g + 25.7, _g + 26.6,
+			UM_ROOF.lightened(0.20), M_STONE)
+	_lbox(28.2, -49.1, 1.75, 1.45, _g + 27.2, _g + 28.45,
+			UM_ROOF.lightened(0.23), M_STONE)
+	_um_elevations(front, east_wing, rear)
+
+
+const UM_ACCENT := Color("#77716b")
+const UM_FRAME := Color("#efede5")
+const UM_GLASS := Color("#63727b")
+
+
+## The street front has a tall rusticated base, three arches and a grouped stone middle.
+func _um_elevations(front: PackedVector2Array, east_wing: PackedVector2Array,
+		rear: PackedVector2Array) -> void:
+	var width := kit_front_out(front[0], front[1], _out(front, front[0], front[1]))
+	kit_night("public_dark")
+	var bays := kit_rhythm(0.5, width - 0.5, [0.85, 1, 1.18, 1.25, 1.18, 1, 0.85])
+	var trim := UM_ACCENT.lerp(UM_WALL, 0.36)
+	kit_face(-0.01)
+	kit_ledge(0.12, width - 0.12, _g - 0.25, 0.69, UM_ACCENT, 0.11)
+	kit_face(0.0)
+	for i in bays.size():
+		var u := bays[i]
+		for y: float in [_g + 7.35, _g + 11.05, _g + 14.75, _g + 18.42]:
+			var hw := 1.42 if i in [2, 3, 4] else 1.13
+			kit_tenement_window(u, y, 2.16, hw, UM_FRAME, trim,
+					Head.LINTEL if y < _g + 11.0 else Head.NONE, UM_GLASS, Bars.TEE)
+		if i not in [2, 3, 4]:
+			kit_lesenes(u, u, _g + 1.25, _g + 4.09, 1, UM_FRAME, 2.28)
+			kit_panes([u - 0.55, u + 0.55], [_g + 1.33], 1.02, 2.68, UM_GLASS, 0.065, false)
+	kit_face(0.03)
+	for y: float in [_g + 6.82, _g + 22.83]:
+		kit_shade(0.2, width - 0.22, y, 0.19, UM_WALL)
+	kit_face(0.0)
+	for i in [1, 5]:
+		var u := bays[i]
+		kit_balcony_run(u - 1.42, u + 1.42, _g + 11.0, Rail.SCREEN,
+				UM_ACCENT.darkened(0.28), UM_WALL, 0.48)
+	# The portal surround carries the warm wash. Its high glass stays lit after hours.
+	kit_flood(FLOOD_WARM)
+	kit_gateway(bays[3], _g + 0.55, 3.55, 1.54, trim)
+	for i in [3, 4]:
+		var pier := (bays[i - 1] + bays[i]) * 0.5
+		kit_lesenes(pier, pier, _g + 0.85, _g + 6.38, 1, UM_WALL, 0.38)
+	_flood = false
+	for i in [2, 4]:
+		var u := bays[i]
+		kit_gateway(u, _g + 1.21, 2.54, 1.23, trim)
+		kit_panes([u - 0.56, u + 0.56], [_g + 1.39], 1.02, 2.27, UM_GLASS, 0.085, false)
+	kit_crown_band(_g + 3.76, _g + 4.55, Color("#c09e70"), bays[3] - 1.02, bays[3] + 1.02)
+	kit_lesenes(bays[3] + 2.19, bays[3] + 2.19, _g + 2.1, _g + 2.44, 1, UM_FRAME, 0.39)
+
+	var side_rows := [_g + 5.1, _g + 8.62, _g + 12.15, _g + 15.67, _g + 19.19]
+	var a := front[-1]
+	var b := front[0]
+	width = kit_front_out(a, b, _out(front, a, b))
+	kit_night("public_dark")
+	kit_casements(kit_rhythm(0.4, width - 0.4, [0.9, 1, -1.2, 1, 0.9]), side_rows,
+			1.87, 0.83, UM_FRAME, UM_GLASS, Bars.MULLION, true)
+	a = east_wing[-1]
+	b = east_wing[0]
+	width = kit_front_out(a, b, _out(east_wing, a, b))
+	kit_night("public_dark")
+	kit_casements(kit_rhythm(0.35, width - 0.35, [1, 1, 1, 1, 1, -0.85, 1, 1, 1]),
+			side_rows, 1.74, 0.64, UM_FRAME, UM_GLASS, Bars.NONE, false)
+
+	var courts := [[east_wing, 1], [rear, 2], [rear, 3], [rear, 5], [rear, 6], [rear, 7], [rear, 8]]
+	for facade: Array in courts:
+		var ring: PackedVector2Array = facade[0]
+		var edge: int = facade[1]
+		a = ring[edge]
+		b = ring[(edge + 1) % ring.size()]
+		width = kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark")
+		var bays_inside := _spread(0.55, width - 0.55, maxi(1, roundi(width / 3.0)))
+		kit_panes(bays_inside, [_g + 2.3], 1.18, 1.65, UM_GLASS.darkened(0.12), 0.05, false)
+		kit_panes(bays_inside, [_g + 5.8, _g + 9.3, _g + 12.8, _g + 16.3, _g + 19.8, _g + 23.2],
+				1.18, 1.65, UM_GLASS.darkened(0.12))
+
+
+## docs/landmarks/specs/hotel_mazowiecki.md. Street range and two lower roof levels in the court.
+const MAZOWIECKI_WALL := Color("#aaa397")
+const MAZOWIECKI_ACCENT := Color("#66615c")
+const MAZOWIECKI_FRAME := Color("#ded8c9")
+const MAZOWIECKI_GLASS := Color("#535e66")
+
+
+func _build_hotel_mazowiecki(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(Vector2(-739.3, -396.6), Vector2(-734.5, -365.1))
+	var wall := MAZOWIECKI_WALL
+	var foot := MAZOWIECKI_ACCENT
+	var street_roof := Color("#777b83")
+	var yard_roof := Color("#55585d")
+	var street_edges := _lpoly([[0.0, 0.0], [31.86, 0.0], [31.62, -12.99],
+		[22.21, -13.0], [21.28, -14.86], [10.86, -14.83], [10.06, -12.93], [1.07, -12.99]])
+	var street := kit_ccw(street_edges)
+	_prism(street, _g - 0.8, _g + 4.3, foot, Color.TRANSPARENT)
+	_prism(street, _g + 4.3, _g + 17.3, wall, street_roof)
+	var attic := _rect(16.0, -6.81, 15.55, 6.05)
+	_prism(attic, _g + 17.3, _g + 19.8, wall.lightened(0.06), Color.TRANSPARENT)
+	_gable(31.55, 0.45, -6.81, 6.05, _g + 19.8, 2.3, street_roof, street_roof)
+	_hip(16.12, -13.55, 5.15, 1.25, _g + 17.3, 2.5, street_roof)
+	for u: float in [4.7, 13.35, 24.55, 28.25]:
+		_lbox(u, -6.85, 0.48, 0.59, _g + 21.75, _g + 22.8, wall.darkened(0.12), M_STONE)
+
+	var yard_edges := _lpoly([[2.75, -17.3], [31.4, -17.6], [30.88, -32.0], [2.98, -31.51]])
+	var yard := kit_ccw(yard_edges)
+	_prism(yard, _g - 0.8, _g + 6.7, wall.darkened(0.21), yard_roof)
+	_parapet(yard, _g + 6.7, 0.28, wall.darkened(0.09))
+	_lbox(6.15, -15.05, 4.65, 2.45, _g - 0.8, _g + 5.1, wall.darkened(0.18), M_STONE, yard_roof)
+	_lbox(26.95, -15.32, 4.48, 2.45, _g - 0.8, _g + 5.1, wall.darkened(0.18), M_STONE, yard_roof)
+	_collide(kit_ccw(_simplify(outline, 0.35)))
+	var attic_front := _lpoly([[0.45, -0.76], [31.55, -0.76]])
+	var blade := _lpoly([[13.67, 0.0], [13.67, 0.72], [13.82, 0.72], [13.82, 0.0]])
+	_prism(kit_ccw(blade), _g + 2.71, _g + 3.62, MAZOWIECKI_ACCENT, MAZOWIECKI_ACCENT)
+	_mazowiecki_facades(street_edges, attic_front, yard_edges, blade)
+
+
+func _mazowiecki_facades(street: PackedVector2Array, attic_front: PackedVector2Array,
+		yard: PackedVector2Array, blade: PackedVector2Array) -> void:
+	var width := kit_front_out(street[0], street[1], _out(street, street[0], street[1]))
+	kit_night("hotel_grid", 19.8)
+	kit_flat(2.88)
+	var upper := [-0.4, 1, 1, 1.03, 1, 1.03, 1.03, 1, 1.03, 1, 1, -0.4]
+	var bays := kit_rhythm(0.34, width - 0.34, upper)
+	var rows := [_g + 5.22, _g + 8.22, _g + 11.22, _g + 14.22]
+	kit_casements(bays, rows, 1.77, 0.83, MAZOWIECKI_FRAME, MAZOWIECKI_GLASS, Bars.CROSS, true)
+	kit_ledge(0.07, width - 0.07, _g + 4.16, 0.19, MAZOWIECKI_FRAME, 0.13)
+	kit_ledge(0.07, width - 0.07, _g + 17.05, 0.23, MAZOWIECKI_FRAME, 0.17)
+	kit_shade(0.08, width - 0.08, _g + 16.92, 0.16, MAZOWIECKI_WALL)
+	var arches := kit_rhythm(0.38, width - 0.38, [-0.4, 1, 1, 1.15, 1.15, 1, 1, 1, -0.4])
+	var pier_start := 0.08
+	for i in arches.size():
+		var u := arches[i]
+		var hw := 1.45 if i in [2, 3] else 1.18
+		var stone := MAZOWIECKI_ACCENT.lightened(0.16)
+		for y: float in [0.55, 0.92, 1.34, 1.76, 2.16, 2.54, 2.96, 3.35, 3.76]:
+			kit_shade(pier_start, u - hw - 0.31, _g + y, 0.045, MAZOWIECKI_ACCENT)
+		pier_start = u + hw + 0.31
+		kit_gateway(u, _g + 0.17, 2.03, hw, stone)
+		if i == 3:
+			kit_lobby(u - hw + 0.12, u + hw - 0.12, 2.13, Color("#b5a080"))
+			kit_face(0.116)
+			kit_lesenes(u - hw + 0.12, u + hw - 0.12, _g + 0.18, _g + 2.10, 3, MAZOWIECKI_ACCENT, 0.10)
+			kit_letters("HOTEL", u, _g + 3.77, 0.34, Color("#eedabc"), M_LAMP)
+			kit_face(0.0)
+		else:
+			kit_panes([u - hw * 0.45, u + hw * 0.45], [_g + 0.64],
+					hw * 0.83, 1.42, MAZOWIECKI_GLASS, 0.082, false)
+	for y: float in [0.55, 0.92, 1.34, 1.76, 2.16, 2.54, 2.96, 3.35, 3.76]:
+		kit_shade(pier_start, width - 0.08, _g + y, 0.045, MAZOWIECKI_ACCENT)
+
+	width = kit_front_out(attic_front[0], attic_front[1], _out(street, street[0], street[1]))
+	kit_night("hotel_grid", 19.8)
+	kit_flat(2.88)
+	bays = kit_rhythm(0.18, width - 0.18, upper)
+	kit_casements(bays, [_g + 18.1], 0.96, 0.6, MAZOWIECKI_FRAME, MAZOWIECKI_GLASS, Bars.NONE, false)
+
+	for face: Array in [[6, 7, [-0.6, 1, 1]], [4, 5, [1.2, 1.2]], [2, 3, [1, 1, -0.7]]]:
+		var a := street[face[0]]
+		var b := street[face[1]]
+		width = kit_front_out(a, b, _out(street, a, b))
+		kit_night("hotel_grid", 19.8)
+		kit_flat(3.8)
+		var back := kit_rhythm(0.28, width - 0.28, face[2])
+		kit_panes(back, rows, 1.35, 1.62, MAZOWIECKI_GLASS)
+		kit_lesenes(0.25, width - 0.25, _g + 4.29, _g + 17.16, 3, MAZOWIECKI_WALL.darkened(0.13), 0.14)
+		if face[0] == 4:
+			kit_panes([width * 0.5], [_g + 4.59, _g + 7.59, _g + 10.59, _g + 13.59],
+					0.67, 1.79, MAZOWIECKI_GLASS.darkened(0.18), 0.07, false)
+
+	for i in [1, 2, 3]:
+		var a := yard[i]
+		var b := yard[(i + 1) % yard.size()]
+		width = kit_front_out(a, b, _out(yard, a, b))
+		kit_night("hotel_grid", 6.7)
+		var rhythm := [1, 1, 1, -1.2, 1, 1, 1] if i == 2 else [-1.2, 1, 1, 1, -0.6]
+		var service := kit_rhythm(0.5, width - 0.5, rhythm)
+		kit_panes(service, [_g + 1.2, _g + 4.12], 1.64, 1.45, MAZOWIECKI_GLASS.darkened(0.13))
+
+	for i in [0, 2]:
+		var a := blade[i]
+		var b := blade[i + 1]
+		width = kit_front_out(a, b, _out(blade, a, b))
+		kit_crown_band(_g + 2.78, _g + 3.55, Color("#a56b39"), 0.03, width - 0.03, true)
+		kit_face(0.11)
+		for j in 5:
+			kit_letters("HOTEL".substr(j, 1), width * 0.5, _g + 3.43 - 0.137 * j,
+					0.105, Color("#f3deba"), M_LAMP)
+
+
+# Heurich's tenement and the adjoining office wing. See the kamienica_krasinskich spec.
+const KRASINSKICH_ORIGIN := Vector2(-750.0, -550.0)
+const KRASINSKICH_AXIS := Vector2(0.964, -0.267)
+const KRASINSKICH_STONE := Color("#d8d5cd")
+const KRASINSKICH_TRIM := Color("#8a8278")
+const KRASINSKICH_FRAME := Color("#454747")
+const KRASINSKICH_GLASS := Color("#687a84")
+const KRASINSKICH_MODERN := Color("#c9c9c2")
+const KRASINSKICH_ROOF := Color("#55585e")
+const KRASINSKICH_LINK := Color("#627078")
+const KRASINSKICH_ZINC := Color("#8a9092")
+
+
+func _build_kamienica_krasinskich(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(KRASINSKICH_ORIGIN, KRASINSKICH_ORIGIN + KRASINSKICH_AXIS)
+	var historic := _lpoly([
+		[-13.2, -29.5], [14.5, -29.5], [14.5, -14.5], [3.6, -14.5],
+		[3.6, 8.5], [14.5, 8.5], [14.5, 18.4], [12.5, 18.4],
+		[12.5, 21.4], [-13.0, 22.1], [-15.1, 20.2],
+	])
+	var modern := _lpoly([
+		[18.0, -29.4], [46.85, -29.4], [48.2, 20.65], [29.7, 21.1],
+		[29.6, 17.0], [18.0, 17.0], [18.0, 8.5], [26.1, 8.5],
+		[26.1, -14.5], [18.0, -14.5],
+	])
+	_prism(historic, _g - 0.85, _g + 29.5, KRASINSKICH_STONE, KRASINSKICH_ROOF)
+	var west_deck := _lpoly([
+		[-13.2, -29.5], [-3.1, -29.5], [-3.1, 21.82], [-13.0, 22.1], [-15.1, 20.2],
+	])
+	_prism(west_deck, _g + 29.5, _g + 30.2, KRASINSKICH_STONE, KRASINSKICH_ROOF)
+	_prism(modern, _g - 0.85, _g + 25.9, KRASINSKICH_MODERN, KRASINSKICH_ROOF.lightened(0.16))
+	var modern_top := kit_ccw(_grown(modern, -1.2))
+	_prism(modern_top, _g + 25.9, _g + 28.6, KRASINSKICH_LINK.darkened(0.15), KRASINSKICH_ROOF)
+
+	# The link facings close the north and south ends of the seam between the two U plans.
+	# The existing wing walls close its east and west sides.
+	for link: Array in [[-28.2, -14.5, 28.9], [8.5, 17.0, 28.4]]:
+		var low: float = link[0]
+		var high: float = link[1]
+		var y := _g + float(link[2])
+		_wall(_w(14.5, low), _w(18.0, low), _g - 0.85, y, -_b, KRASINSKICH_LINK)
+		_wall(_w(14.5, high), _w(18.0, high), _g - 0.85, y, _b, KRASINSKICH_LINK)
+		_cap(_lrect(Rect2(14.5, low, 3.5, high - low)), y, KRASINSKICH_ROOF)
+
+	_cap(_lrect(Rect2(3.6, -14.5, 22.5, 23.0)), _g + 0.06, Color("#414741"))
+	_lbox(18.4, -1.0, 5.2, 4.0, _g, _g + 4.0, KRASINSKICH_MODERN, M_STONE, KRASINSKICH_ROOF)
+	_collide(kit_ccw(_simplify(outline, 0.36)))
+	_krasinskich_roof_plant()
+	# Read the north and south walls from the wing rings and the roof setback from its own ring.
+	var link_south_a := _w(14.5, 17.0)
+	var link_south_b := _w(18.0, 17.0)
+	var link_out := _b
+	_krasinskich_old_front(historic, 10,
+			[1, 1, 1, 1.18, 1, 1, 1, 1, 1, 1, 1, 1, 1.18, 1, 1, 1],
+			[1, 1, 1, 1.18, 1, 1, 1.18, 1])
+	_krasinskich_old_front(historic, 0, [1, 1, 1, 1.2, 1, 1, 1, -0.5], [1, 1, 1])
+	_krasinskich_old_front(historic, 8, [0.85, 1, 1, 1, 1.15, 1, 1, 1, -0.75], [1, 1, 1])
+	_krasinskich_old_front(historic, 9, [1], [1])
+	_krasinskich_new_front(modern, 0, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+	_krasinskich_new_front(modern, 1, [1, 1, 1, 1, 1, -0.48, 1, 1, 1, 1, 1, -0.48, 1, 1, 1, 1, 1])
+	_krasinskich_new_front(modern, 2, [1, 1, 1, -0.7, 1.1, 1, 1])
+	_krasinskich_new_front(modern, 4, [1, 1, 1])
+	_krasinskich_attic_glass(modern_top)
+	_krasinskich_court(historic, [2, 3, 4])
+	_krasinskich_court(modern, [6, 7, 8])
+	var seam := kit_front_out(link_south_a, link_south_b, link_out)
+	kit_night("office_rows", 28.4)
+	kit_curtain(0.16, 2.14, _g + 4.22, _g + 27.9, 0.98, 3.4,
+			KRASINSKICH_GLASS, KRASINSKICH_LINK, KRASINSKICH_FRAME)
+	kit_night("glass_lantern")
+	kit_stair_strip(seam - 0.70, _g + 4.22, _g + 27.9, 0.35,
+			KRASINSKICH_FRAME, Color("#b0aba0"), 3.4)
+	kit_lobby(0.20, seam - 0.20, 3.92, Color("#958577"))
+
+
+## Astragal and shadow lines separate the shop and mezzanine from the stone upper floors.
+func _krasinskich_old_front(ring: PackedVector2Array, edge: int, rhythm: Array, shop_rhythm: Array) -> void:
+	var a := ring[edge]
+	var b := ring[(edge + 1) % ring.size()]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	kit_night("office_rows", 29.5)
+	var bays := kit_rhythm(0.13, width - 0.13, rhythm)
+	var half_opening := minf(0.65, (width - 0.26) / rhythm.size() * 0.26)
+	for u: float in bays:
+		kit_tenement_window(u, _g + 9.05, 2.53, half_opening, KRASINSKICH_FRAME,
+				KRASINSKICH_TRIM, Head.LINTEL, KRASINSKICH_GLASS, Bars.NONE)
+	kit_casements(bays, [_g + 13.15, _g + 17.15], 2.88, half_opening,
+			KRASINSKICH_FRAME, KRASINSKICH_GLASS, Bars.MULLION, false)
+	kit_casements(bays, [_g + 21.15], 2.88, half_opening,
+			KRASINSKICH_FRAME, KRASINSKICH_GLASS, Bars.NONE, false)
+	kit_panes(bays, [_g + 26.43], half_opening * 1.72, 0.96, KRASINSKICH_GLASS)
+	for y: float in [8.38, 12.71, 25.45, 28.92]:
+		kit_shade(0.01, width - 0.01, _g + y, 0.19, KRASINSKICH_STONE)
+	_kquad(0.02, width - 0.02, _g + 0.08, _g + 0.23, 0.04, KRASINSKICH_TRIM)
+	kit_night("retail_podium", 7.88)
+	var shops := kit_rhythm(0.21, width - 0.21, shop_rhythm)
+	var shop_half := (width - 0.42) / shop_rhythm.size() * 0.42
+	for i in shops.size():
+		var u: float = shops[i]
+		kit_shopfront(u, _g + 0.27, _g + 4.02, shop_half, KRASINSKICH_FRAME,
+				KRASINSKICH_GLASS.darkened(0.18), KRASINSKICH_TRIM)
+		kit_casement(u, _g + 4.93, 2.50, shop_half - 0.13, KRASINSKICH_FRAME,
+				KRASINSKICH_GLASS, Bars.THIRDS, false)
+		if edge == 10 and i in [2, 3, 5]:
+			kit_lobby(u - shop_half + 0.12, u + shop_half * 0.40 - 0.10, 3.84,
+					Color("#988979"), true)
+
+
+## The addition's slimmer frames are grouped by the stone piers and the blind stair bay.
+func _krasinskich_new_front(ring: PackedVector2Array, edge: int, rhythm: Array) -> void:
+	var a := ring[edge]
+	var b := ring[edge + 1]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	kit_night("office_rows", 25.9)
+	var bays := kit_rhythm(0.45, width - 0.45, rhythm)
+	var frame_half := (width - 0.9) / rhythm.size() * 0.27
+	for sill: float in [1.30, 5.33, 9.36, 13.39, 17.42, 21.45]:
+		for u: float in bays:
+			_kquad(u - frame_half, u + frame_half, _g + sill - 0.10, _g + sill + 2.77,
+					0.028, KRASINSKICH_FRAME)
+		kit_panes(bays, [_g + sill], frame_half * 1.76, 2.52, KRASINSKICH_GLASS)
+	kit_shade(0.05, width - 0.05, _g + 25.61, 0.20, KRASINSKICH_MODERN)
+
+
+func _krasinskich_attic_glass(ring: PackedVector2Array) -> void:
+	for edge in ring.size():
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		if a.distance_squared_to(b) < 100.0:
+			continue
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("office_rows", 28.6)
+		kit_ribbon(0.45, width - 0.45, _g + 26.29, 1.83, 2.83, KRASINSKICH_FRAME, KRASINSKICH_GLASS)
+
+
+func _krasinskich_court(ring: PackedVector2Array, edges: Array) -> void:
+	for edge: int in edges:
+		var a := ring[edge]
+		var b := ring[edge + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("office_rows", 25.9)
+		kit_panes(_spread(0.58, width - 0.58, maxi(2, roundi(width / 2.9))),
+				[_g + 5.32, _g + 9.35, _g + 13.38, _g + 17.41, _g + 21.44],
+				1.15, 1.96, KRASINSKICH_GLASS)
+
+
+## The rooflight strip and plant banks are simplified into continuous roof masses.
+func _krasinskich_roof_plant() -> void:
+	var rooflights := _lpoly([
+		[-12.5, -28.3], [-8.7, -28.3], [-9.4, 20.1], [-14.1, 20.1],
+	])
+	var rooflight_top := _lpoly([
+		[-11.0, -28.0], [-9.1, -28.0], [-9.8, 19.8], [-12.5, 19.8],
+	])
+	_frustum(rooflights, _g + 30.2, rooflight_top, _g + 31.2,
+			KRASINSKICH_ZINC, KRASINSKICH_LINK)
+	for bank: Rect2 in [Rect2(6.1, -27.1, 2.3, 11.1), Rect2(10.5, -27.1, 2.3, 11.1),
+			Rect2(23.0, -24.7, 9.0, 4.5), Rect2(35.0, -1.0, 8.4, 12.9),
+			Rect2(-7.7, 13.7, 16.7, 5.4), Rect2(-7.2, -22.0, 5.0, 12.3)]:
+		var modern := bank.position.x > 18.0
+		var base := _g + (28.6 if modern else 29.5)
+		_prism(_lrect(bank), base - 0.05, base + (1.6 if modern else 1.25),
+				KRASINSKICH_ZINC.darkened(0.13), KRASINSKICH_ZINC)
+	var east_plant := _lpoly([
+		[35.0, -23.0], [42.7, -23.0], [42.7, -4.5], [39.0, -4.5],
+		[39.0, -17.5], [35.0, -17.5],
+	])
+	var south_plant := _lpoly([
+		[30.0, 0.0], [33.2, 0.0], [33.2, 13.0], [37.8, 13.0],
+		[37.8, 15.0], [23.6, 15.0], [23.6, 11.5], [30.0, 11.5],
+	])
+	_prism(east_plant, _g + 28.55, _g + 30.2, KRASINSKICH_ZINC.darkened(0.13), KRASINSKICH_ZINC)
+	_prism(south_plant, _g + 28.55, _g + 29.9, KRASINSKICH_ZINC.darkened(0.13), KRASINSKICH_ZINC)

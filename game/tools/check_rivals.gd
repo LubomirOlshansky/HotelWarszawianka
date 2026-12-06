@@ -979,6 +979,24 @@ func _f_first() -> void:
 	_ok(_bub.said.has(FIRST_GONE), "declined: her parting line")
 	_ok(not _rv.first_race, "declined: no first race")
 	_eq(_car.flashes, 0, "declined: the car never flashed")
+	# Declined with another rival close by: no RACE prompt in the same breath as her goodbye
+	# (2026-12-04: on the bigger map Seba cruised past HOME as her wait ran out and his prompt came up
+	# the next frame); his comes after the rest.
+	_new_world(false)
+	_frame()
+	_rv.call_first()
+	_ok(_reach(1, 1500), "declined, Seba by: the prompt")
+	var by: Array = _rv._spot_behind(12.0)
+	_ok(not by.is_empty(), "declined, Seba by: a place 12 m behind the car")
+	if not by.is_empty():
+		_traffic.teleport(_rv._drivers[SEBA], by[0], by[1], by[2])
+		_rv._drivers[SEBA].held = true
+		_rv._first_give_up(true)
+		_run_frames(60)
+		_eq(int(_rv.state), 0, "declined, Seba by: no prompt a second after her goodbye")
+		_eq(_hud.challenge, "", "declined, Seba by: the HUD's challenge stays down")
+		_run_frames(240)
+		_eq(int(_rv.state), 1, "declined, Seba by: his prompt once the rest is over")
 	# Another activity already on when she is called: she gives up on the next frame.
 	_new_world(false)
 	_probe.phase = Activity.Phase.RUN

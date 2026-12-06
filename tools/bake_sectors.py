@@ -97,7 +97,7 @@ SECTOR_ONLY = {"buildings", "markings", "carriage", "symbols", "sand", "sandbars
 # areas it searches by position (landmarks.gd _find_sites, _find_stadium, _find_centralna,
 # _find_towers, _palace_frame). tools/bake_city.gd checks the sites found from `site_parts`
 # against the whole map's, so a landmark added there without a line here fails the bake.
-SITE_NAMES = ["Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "Rotunda PKO", "Varso Tower",
+SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "Rotunda PKO", "Varso Tower",
               # Varso Place (Krajobraz K3, 2026-11-02): the roof terraces on Varso 1 and 2 (landmarks.gd
               # _build_varso_place reads their parts' heights; the buildings stay the map's)
               "Varso I", "Varso II",
@@ -134,27 +134,179 @@ SITE_NAMES = ["Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "R
               # Plac Bankowy (2026-11-02): the Ratusz's colonnades stand on its mapped columns
               # (landmarks.gd _build_ratusz reads the building=column parts by the outline)
               "Urząd Miasta Stołecznego Warszawy",
+              "Muzeum Wodociągów i Kanalizacji",
               "Telewizja Polska", "Naczelny Sąd Administracyjny",
-
-              "Muzeum Wodociągów i Kanalizacji"]
+              'Dom Katolicki "Roma"',  # Named outline, west wing and auditorium.
+              "Mercure Warszawa Grand", "Mercure Warszawa Centrum",
+              "Polska Grupa Energetyczna", "Centrum Giełdowe",
+              "Central Point",  # Row 205: tower, podium and recessed ground-floor parts
+              "Motel One Warsaw-Chopin", "Holiday Inn Warszawa City Centre", "Wise Point", "Life Building",  # Row 208
+              "Kamienica Lilpopów", "Rezydencja Warecka", "Centrum Handlowe Arkada",  # Row 209
+              "Prokuratura Rejonowa Warszawa-Praga Północ", "Kamienica Juliana Różyckiego",  # Row 210
+              "Ibis Warszawa Stare Miasto",  # Row 211
+              "Warsaw Towers", "Dworzec Warszawa Gdańska",  # Row 212
+              "Kolmex", "Prime Corporate Center",  # Row 215: upper L, shaft, wing and crown
+              "Miejskie Przedsiębiorstwo Wodociągów i Kanalizacji",  # Row 218
+              "Dom Dziennikarza", "Allegro", "Katakumby",  # Row 219
+              "Fort Legionów",  # Row 220: the two unnamed radial projections reach beyond the redoubt.
+              "Salzburg Center",  # Row 230: the named courtyard return and upper overhang at Grójecka 5.
+              "Biblioteka Publiczna m.st. Warszawy",  # Koszykowa library's unnamed rear halls
+              'Trybuna "Kamienna"']
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")
 SITE_AREAS = [
+    # Row 230: the vertex means of the unnamed outlines used by row230.gd.
+    (524.0, -2663.0, 526.0, -2661.0),      # Ratuszowa 11
+    (-2462.0, 1169.0, -2460.0, 1171.0),   # Grójecka 1/3
+    (-2475.0, 1216.0, -2473.0, 1219.0),   # Grójecka 5
+    (-3069.0, -207.0, -3066.0, -204.0),   # Solidarności 171
+    (-2522.0, 1312.0, -2520.0, 1315.0),   # Grójecka 17
+    (-2516.0, 1320.0, -2513.0, 1323.0),   # Grójecka 17 rear annex
+    (-446.0, 509.0, -444.0, 512.0),       # Krucza 38/42
+    (-1318.0, 1102.0, -1282.0, 1153.0),  # Row 231 M6: three ministry ranges and the annex roof.
+    (-869.0, -229.0, -865.0, -225.0),     # Row 231 M8: Świętokrzyska 18.
+    (-2848.0, 503.0, -2844.0, 506.0),     # Row 231 M9: former Prosta 69 main slab.
+    (-2793.0, 511.0, -2789.0, 514.0),     # Row 231 M9: its east service return.
+    (-2350.0, -2061.0, -2345.0, -2056.0),  # Row 231 M10: Stawki 10.
+    (-2285.0, -2049.0, -2280.0, -2044.0),  # Row 231 M10: Stawki 5/7.
+    (510, -1910, 605, -1838),      # m11: Praga-Północ district offices
+    (-2610, -2025, -2505, -1945),   # m12: printing school
+    (252, -631, 281, -581),        # m13: Dobra apartments and Zajęcza office
+    (-2923, -521, -2915, -513),    # m14: Leszno 12; Leszno 14 has its own outline
+    (-1355, 1446, -1348, 1454),    # m15: Niepodległości 235/237
+    (591.0, -2614.0, 595.0, -2610.0),      # Row 233: Targowa 86 school
+    (-2374.0, 1425.0, -2370.0, 1429.0),   # Raszyńska 22 school
+    (-1602.0, -2690.0, -1598.0, -2686.0), # Słomińskiego 1
+    (1482.0, -2485.0, 1486.0, -2481.0),   # Nieporęcka, north office
+    (1530.0, -2381.0, 1534.0, -2377.0),   # Nieporęcka, south office
+    (-486.0, 648.0, -482.0, 652.0),       # Ministry's Krucza wing
+    (-2935, -22, -2926, 9),       # M21: Towarowa retail halls.
+    (-180, -1272, -120, -1184),   # M22: hospital wards and service wings on Karowa.
+    (441, -159, 459, -130),       # M23: Solec hospital and its centre wing.
+    (-583, 637, -482, 693),       # M24: four ranges of the ministry on Żurawia and Wspólna.
+    (1235, -1811, 1334, -1778),   # M25: Kijowska and the Targowa return.
+    # Row 235: the centres of the four selected unnamed replacement outlines.
+    (-2751.0, -1965.0, -2748.0, -1962.0),  # M26, school and workshops.
+    (-3113.0, -1544.0, -3110.0, -1541.0),  # M28, Okopowa 55.
+    (-915.0, -264.0, -912.0, -261.0),     # M29, Jasna 24.
+    (-287.0, 1035.0, -284.0, 1038.0),     # M30, southern Krucza 6/14.
+    (-2068, -1926, -2064, -1922),  # Row 236: Dubois 5A.
+    (-2275, -37, -2271, -33),      # Żelazna 61, the low wing only.
+    (-379, 528, -375, 532),        # Żurawia 6/12, long frontage.
+    (-329, 504, -325, 508),        # Żurawia 6/12, shorter east wing.
+    (-2997, 155, -2992, 160),      # Grzybowska 81.
+    (1794, -1453, 1798, -1449),    # Jana Zamoyskiego, factory street range.
+    (1480.0, -135.0, 1484.0, -131.0),  # M36, riverside retail bar
+    (2036.0, -1516.0, 2040.0, -1512.0),  # M37, Grochowska school
+    (-2140.0, 315.0, -2136.0, 320.0),  # M38, Pańska 73
+    (-2212.0, 350.0, -2208.0, 354.0),  # M39, main office
+    (-2254.0, 351.0, -2250.0, 355.0),  # M39, low west connector
+    (-2275.0, 364.0, -2272.0, 368.0),  # M39, west office range
+    (-2164.0, 326.0, -2160.0, 330.0),  # M39, east annex
+    (-1081.0, 1581.0, -1077.0, 1585.0),  # M40, Nowowiejska hospital wings
+    (-54.0, -2.0, -49.0, 3.0),  # Row 219: the unnamed Dom Dziennikarza veranda.
+    (-1544.0, -622.0, -1527.0, -583.0),   # Row 214: Lubomirski Palace's unnamed body and arcade parts.
+    (-764.0, -550.0, -713.0, -538.0),     # Row 214: four unnamed Krasiński tenement parts.
+    (-1469.0, -621.0, -1466.0, -618.0),   # Row 213: Kościuszko's mapped monument shell.
+    # Row 210: unnamed outlines for the glass vault office, Helvetia, ZUS and the Różycki wings.
+    (-1043.0, -1162.0, -1039.0, -1158.0),  # Unnamed theatre-square office with the glass vault.
+    (-239.0, -470.0, -235.0, -466.0),       # Helvetia's unnamed office outline.
+    (-889.0, -1327.0, -846.0, -1298.0),    # Five office outlines at Senatorska 6/8.
+    (691.0, -1894.0, 695.0, -1890.0),      # The tenement's east court wing.
+    (678.0, -1871.0, 682.0, -1867.0),      # The low end of the tenement's west wing.
+    (1590.0, 1192.0, 1689.0, 1305.0),       # WTS DESKA hall, squash club, annexe and parking shed
+    (1458.0, 906.0, 1506.0, 945.0),         # Przystań Warszafka's two beach-club pavilions
+    (1389, 663, 1419, 701),      # port_majami
+    (1383, 738, 1480, 902),      # port_halls and port_wtw
+    (1302, 743, 1326, 783),      # port_boatyard
+    (-1841.0, -1094.0, -1837.0, -1089.0),  # Opera: west slab
+    (-1797.0, -1140.0, -1792.0, -1136.0),  # Opera: palace range
+    (-1771.0, -1080.0, -1766.0, -1076.0),  # Opera: east slab
+    (-1600.0, -88.0, -1520.0, -9.0),      # Igrek's slab, stairs and low court wings
+    (-1444.0, -331.0, -1429.0, -293.0),   # Brenkin's two adjoining ranges
+    (-1982.0, -826.0, -1978.0, -822.0),   # Trachtenberg's courtyard outline
+    (-1094.0, 758.0, -1086.0, 765.0),       # Dom Katolicki Roma: unnamed rear stage and dressing wing
+    (-253.0, -1350.0, -250.0, -1347.0),     # Bednarska 2/4: the unnamed hall in the bathhouse's LoD2 run
+    (-725.0, -1668.0, -641.0, -1580.0),  # Plac Zamkowy north: individual unnamed building outlines in SKINS
     (-1660.0, 811.0, -1647.0, 823.0),       # Aleje Jerozolimskie 89 (Kemal): the long unnamed slab
+    # The Koszykowa library's parts beyond SITE_PAD: Plomba and the two stack-wing outlines.
+    (-400.0, 1282.0, -397.0, 1286.0),
+    (-394.5, 1251.0, -391.5, 1254.5),
+    (-398.0, 1228.0, -394.5, 1231.0),
+    (-1592.0, 784.0, -1587.0, 788.0),      # No. 85: attached rear addition
+    (-1627.0, 777.0, -1623.0, 781.0),      # No. 87: main office
+    (-1695.0, 785.0, -1691.0, 790.0),      # No. 91: ribbed avenue house
+    (-1683.0, 824.0, -1679.0, 828.0),      # No. 91: attached rear range
     (-798.0, -142.0, -787.0, -132.0),       # TVP's attached Moniuszki return, in the same LoD2 run
     (-2320.0, 1144.0, -1620.0, 1660.0),  # Filtry precinct (ujazdow.gd FT_BOUNDARY filters by the wall)
     (-2624.0, -380.0, -2621.0, -377.0),    # Ogrodowa 51A court's unnamed outline (wola.gd SAD_51A_AT)
     (-383.0, -931.0, -378.0, -925.0),    # Karowa 31A, the unnamed wing attached to Polskie Towarzystwo Higieniczne
+    (443.0, -2546.0, 449.0, -2539.0),  # Ratuszowa 10
+    (505.0, -2584.0, 514.0, -2554.0),  # Ratuszowa 12 and the north bar of no. 14
+    (526.0, -2594.0, 532.0, -2587.0),  # Ratuszowa 14, pavilion return
+    (574.0, -2514.0, 580.0, -2508.0),  # Targowa 83, the wave house
+    (599.0, -2450.0, 624.0, -2413.0),  # Targowa 81, its rear podium and garage roofs
+    (641.0, -2226.0, 704.0, -2128.0),  # Jagiellońska 38: the school and courtyard range
+    (581.0, -2127.0, 641.0, -2069.0),  # Jagiellońska west frontage, Solidarności to no. 23
+    (656.0, -2119.0, 706.0, -2059.0),  # Jagiellońska 30–36 and court wings
+    (551.0, -2288.0, 557.0, -2282.0),  # Jagiellońska 40: the rectory
+    (405.0, -2482.0, 511.0, -2318.0),  # Jagiellońska 42–46, including 44A and 44B
+    (918.0, -2213.0, 964.0, -2175.0),  # Białostocka 4, 6 and 8
+    (1006.0, -2244.0, 1049.0, -2209.0),  # Białostocka 10/18: school, sports hall and link
+    (778.0, -2775.0, 906.0, -2690.0),  # stalowa_north
+    (816.0, -2710.0, 872.0, -2662.0),  # stalowa_south_west
+    (863.0, -2770.0, 990.0, -2690.0),  # stalowa_south_east
+    (799.0, -2776.0, 846.0, -2705.0),  # listopada_east
+    (1010.0, -2776.0, 1055.0, -2716.0),  # konopacka_west
+    (1074.0, -2747.0, 1123.0, -2693.0),  # konopacka_east
+    (687.0, -2508.0, 793.0, -2401.0),  # wilenska_north_targowa
+    (753.0, -2556.0, 864.0, -2456.0),  # wilenska_north_inzynierska
+    (886.0, -2623.0, 974.0, -2538.0),  # wilenska_north_zaokopowa
+    (965.0, -2729.0, 1090.0, -2593.0),  # wilenska_north_konopacka
+    (1083.0, -2775.0, 1177.0, -2691.0),  # wilenska_north_srodkowa
+    (878.0, -2555.0, 1018.0, -2464.0),  # wilenska_south_west
+    (1040.0, -2717.0, 1209.0, -2547.0),  # wilenska_south_east
+    (749.0, -2619.0, 884.0, -2505.0),  # inzynierska_west_wilenska
+    (725.0, -2662.0, 796.0, -2587.0),  # inzynierska_west_listopada
+    (846.0, -2652.0, 929.0, -2552.0),  # inzynierska_east_wilenska
+    (776.0, -2691.0, 871.0, -2582.0),  # inzynierska_east_listopada
     (-930.0, 30.0, -870.0, 90.0),         # the Eastern Wall's middle tower and its parts (centre.gd TOWER_WHITE_AT)
     (-1015.0, -165.0, -950.0, -95.0),     # the Eastern Wall's north tower and its parts
     (-850.0, 225.0, -790.0, 285.0),       # Chmielna 35 and its parts (tower75)
     (1376.0, -793.0, 1380.0, -789.0),    # Narodowe Centrum Sportu's attached service wing
     (-1260.0, -234.0, -1210.0, -213.0),  # Atelier Residence and its attached east core
     (-3044.0, -1538.0, -2975.0, -1495.0),   # Klif's unnamed office tower and parking deck
+    (943.0, -2145.0, 1061.0, -2079.0),   # Ząbkowska odd numbers 3–9
+    (1057.0, -2200.0, 1120.0, -2132.0),  # Ząbkowska odd numbers 11–13
+    (1002.0, -2071.0, 1044.0, -2028.0),  # Ząbkowska even numbers 4–6
+    (1080.0, -2130.0, 1160.0, -2050.0),  # Ząbkowska 12, 14 and Brzeska 29/31
+    (821.0, -2216.0, 956.0, -2068.0),    # Targowa 62–70 and the small part kept in no. 62's court
+    (1202.0, -2245.0, 1243.0, -2224.0),  # Ząbkowska 23/25 and the 17/19 court
+    (1195.0, -2146.0, 1199.0, -2143.0),  # Ząbkowska 18 at Brzeska
+    (1265.0, -2163.0, 1268.0, -2159.0),  # Ząbkowska 22/24/26
+    (1293.0, -2208.0, 1336.0, -2184.0),  # Ząbkowska 28 and 30, Markowska 13
+    (1178.0, -2059.0, 1265.0, -1948.0),  # Brzeska 23 through 15/17
+    (1265.0, -1948.0, 1385.0, -1830.0),  # Brzeska 13 through Kijowska 3
+    (1198.0, -2121.0, 1341.0, -2016.0),  # Brzeska 20 through the former railway hospital
+    (1315.0, -1997.0, 1432.0, -1882.0),  # Brzeska 10 through Kijowska 5
+    (1776.0, -2407.0, 1867.0, -2346.0),  # Kawęczyńska 4 and the south infill
+    (1809.0, -2490.0, 1948.0, -2416.0),  # Kawęczyńska 7–17, north front
+    (1918.0, -2450.0, 1953.0, -2406.0),  # Former school at Kawęczyńska 12
+    (1978.0, -2497.0, 2049.0, -2377.0),  # Kawęczyńska 16–18, depot gate and hall gable
+    (2052.0, -2535.0, 2148.0, -2466.0),  # Kawęczyńska east, south front
+    (2008.0, -2560.0, 2060.0, -2519.0),  # Music school at Kawęczyńska 23/25
+    (2152.0, -2629.0, 2182.0, -2575.0),  # Kawęczyńska east, north front
+    (1746.0, -2436.0, 1810.0, -2379.0),  # Radzymińska 2–4 corner
+    (1799.0, -2508.0, 1859.0, -2440.0),  # Radzymińska infill south of Folwarczna
+    (1858.0, -2642.0, 1929.0, -2578.0),  # Radzymińska, Wołomińska infill
+    (1877.0, -2719.0, 1968.0, -2633.0),  # Radzymińska east-side houses
+    (1853.0, -2755.0, 1907.0, -2669.0),  # Radzymińska west-side tenements
     (370.0, -1745.0, 690.0, -1575.0),     # Port Praski's tenement blocks (praga.gd PP_BLOCKS)
+    (-26.0, -2272.0, 7.0, -2245.0),      # Ratuszowa zoo gate's two unnamed ticket pavilions
     (495.0, -1510.0, 632.0, -1403.0),     # and its basin's tower, pump houses and sheds (PP_BASIN)
     (-2215.0, -2592.0, -2020.0, -2468.0),   # Słomińskiego 5 and 7 (unnamed in OSM; muranow.gd S7_BOX, S5_BOX)
+    (-1250.0, -2490.0, -1047.0, -2355.0),   # PWPW's unnamed ranges and reception (old_town.gd _find_pwpw)
     (-1360.0, -262.0, -1275.0, -225.0),     # Próżna's two south tenements (landmarks.gd _find_prozna, F's photos 2026-11-08)
     (-1345.0, -1790.0, -1200.0, -1690.0),   # Sąd Najwyższy's colonnade (landmarks.gd SN_BOX: unnamed OSM columns)
     (-270.0, -1510.0, -20.0, -1260.0),      # the boulevards' bar pavilions (landmarks.gd BULWAR_PAW_BOX)
@@ -248,6 +400,8 @@ SITE_AREAS = [
     (-1700.0, -1240.0, -1640.0, -1170.0),
     # The 14 unnamed Jana Pawła II retail partitions and the Nowolipie 17B slab.
     (-2119.0, -1033.0, -2074.0, -966.0),
+    (-2217.0, -1047.0, -2214.0, -1043.0),  # Pasaż Muranów: unnamed south retail outline
+    (-2174.0, -1405.0, -2169.0, -1401.0),  # SP 210: unnamed covered link beside the named school and gym
     (-450.0, 1580.0, -385.0, 1670.0),       # Kościół Zbawiciela's nave and towers (landmarks.gd ZB_*; MDM's box ends at z 1620)
     (-490.0, 1525.0, -350.0, 1615.0),       # Plac Zbawiciela's colonnades (landmarks.gd _find_zbawiciela_plac: the 7.6 m roof parts)
     # the church kit (landmarks.gd CHURCHES): the outline under each church's `at` point
@@ -319,6 +473,14 @@ SITE_AREAS = [
     (2011, -1375, 2056, -1345),   # church_zwycieska_klasztor
     (-2704, -752, -2654, -720),   # church_zytnia_dom_zakonny
     (-2685, -722, -2609, -688),   # church_zytnia_dom_zakonny_tyl
+    (-1616, -2176, -1579, -2127), # jana_bozego, the two unnamed Bonifraterska wings
+    (-1511, -2040, -1504, -2033), # bonifraterska_10
+    (-1642, -2082, -1634, -2075), # bonifraterska_13
+    (-1710, -2144, -1665, -2137), # bonifraterska_15 and its Muranowska arm
+    (-1565, -2140, -1558, -2135), # bonifraterska_10b
+    (-1600, -2195, -1592, -2187), # bonifraterska_16
+    (-1407, -2367, -1398, -2358), # konwiktorska_4
+    (-1483, -2252, -1475, -2244), # konwiktorska_9
     (32, -222, 111, -100),   # szarytki
     (-102, -74, -63, -31),   # adwentysci
     (-860, -1600, -810, -1545),   # elzbietanki
@@ -326,6 +488,7 @@ SITE_AREAS = [
     (1715.0, 1295.0, 1755.0, 1345.0),       # the Monkey Love garden (landmarks.gd MONKEY_AT, built as Małpi Love)
     (1385.0, 670.0, 1480.0, 900.0),         # Port Czerniakowski's spit: Majami, WTW and the halls (landmarks.gd PORT_TIP, PORT_WTW, PORT_HALLS)
     (1025.0, -2032.0, 1135.0, -1962.0),     # Bazar Różyckiego's stalls (landmarks.gd BAZAR_BOX, unnamed retail outlines)
+    (1305.0, -2455.0, 1506.0, -2280.0),     # Koneser's historic works (praga.gd, north-east graft)
     (-2365.0, -5.0, -2295.0, 100.0),        # Unique Tower's two unnamed outlines (wola.gd UNIQUE_NORTH_AT, UNIQUE_SOUTH_AT)
 ]
 

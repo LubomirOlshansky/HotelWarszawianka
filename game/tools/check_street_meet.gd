@@ -50,7 +50,7 @@ class FakeMap extends Node3D:
 		return 0.0
 	func terrain_height(_x: float, _z: float) -> float:
 		return 0.0
-	func deck_height(_g: int, _x: float, _z: float) -> float:
+	func deck_height(_g: int, _x: float, _z: float, _lanes := false) -> float:
 		return 0.0
 	func tunnel_height(_t: int, _x: float, _z: float) -> float:
 		return 0.0
@@ -285,6 +285,7 @@ var _nights := 0
 
 
 func _initialize() -> void:
+	Fakes.require_fixed_fps(self, "check_street_meet")
 	verbose = "--verbose" in OS.get_cmdline_user_args()
 	_run()
 

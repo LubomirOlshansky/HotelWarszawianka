@@ -1,0 +1,2 @@
+section: Waiting
+- **2026-12-04 · gameplay · A lost race ticks First steps' "Race a rival" and pays 50 zł (PT-69; default: unchanged)** — Autopilot 2026-12-01: losing Pani Halina's race (or the race on the declined-Tajny path) ticks the step and pays +50 zł. That matches the step's words (take part, not win). Default built: unchanged. The alternative: tick it only on a win, or tick it on a loss with no pay. Say which.

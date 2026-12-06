@@ -204,6 +204,16 @@ const SPOTS := [
 	[507.4, -670.2, 139.0, 7.0, 3.0, 0.5, "Syrenka plaza's water mirror, across it towards the metro", 139.0],
 	[530.3, -672.9, 229.0, 7.0, 3.0, 0.5, "Syrenka plaza's water mirror, from the statue's side up along it", 229.0],
 	[523.2, -652.1, 319.0, 7.0, 3.0, 0.5, "Syrenka plaza's water mirror, across it and off on to the plaza", 319.0],
+	# Warszawa Centralna's south forecourt (F's screenshot, 2026-12-03): the car park was walled in
+	# by one 154 m, 2 m hard line (line 329, barrier:wall:-1410:628); now a low kerb (island_edge in
+	# road_objects.json, places row centralna-ring). Out of the car park south through the gap in the
+	# parked row (-1406,624), over that line and the granite frontage on to Aleje Jerozolimskie, gas
+	# held (the tram stop platform in the middle of the Aleje stops it later). The underpass stair
+	# walls west of the gap (-1441..-1415) are real and stay solid. And the car park's long aisle
+	# east, out past its end. The first two fail on the old map.
+	[-1409.6, 614.5, 161.0, 8.0, 1.8, 0.4, "Centralna south car park, out south through the parked row over the old wall line"],
+	[-1408.5, 613.0, 175.0, 8.0, 1.8, 0.4, "Centralna south car park, out south-south-east over the old wall line", 175.0],
+	[-1440.0, 629.0, 70.5, 9.0, 4.0, 0.5, "Centralna south car park, the long aisle east", 70.5],
 ]
 ## PT-41: [x, z, the level a car drives at there, what]: drive_height must give it within SEAM_TOL m.
 const SEAMS := [
@@ -234,6 +244,7 @@ var _failures := 0
 
 
 func _initialize() -> void:
+	preload("res://tools/fakes.gd").require_fixed_fps(self, "check_stuck_spots")
 	for a in OS.get_cmdline_user_args():
 		if a == "--prebuilt":
 			prebuilt = true

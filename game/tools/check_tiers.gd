@@ -8,19 +8,11 @@ extends SceneTree
 ##     Low and Medium one step coarser) except High at a scale of 1 over High's budget;
 ##   - Auto on the two phones: the iPhone 11 High at 896x414, the Pro Max Ultra at 1434x660 (the
 ##     levels' own images: what the manual levels and Auto's fallback draw).
-## Loop G1b, Auto's sharp image and its fallback:
-##   - which phones' screens the budget binds on at the level Auto picks for them, per style
-##     (SCREENS: every iPhone id with its screen): only High with Sharp on the iPhone 11 and the
-##     SE 2 / 3 (BINDS), and some Mac windows; there Auto's sharp scale is the style's own
-##     (1792x828, 1334x750) and its fallback the budget's (896x414, 667x375); elsewhere Auto's
-##     two scales are the same; manual levels are G1's (Wysoka ×2 on the iPhone 11, Ultra ×1);
-##   - the back-off on scripted launches: a struggle at the sharp image falls back from the next
-##     launch, 2 calm sessions at the fallback bring the sharp image back on trial, a struggle on
-##     trial doubles the wait (2, 4, 8, 16, then 16), a passed trial (wait calm sessions) puts it
-##     back to 2, a struggle at the fallback starts its count again, short sessions change
-##     nothing, a calm verdict then a struggle in one session is the struggle; a phone that can't
-##     hold the sharp image spends at most 1 launch in 17 on it after the wait is capped;
-##   - the state from an old, empty or hand-edited file is cleaned (no fallback, the wait 2..16);
+## Auto's image on every phone (iPhone 11 slowdown, 2026-12-06; SCREENS: every iPhone id with its
+## screen): at the level Auto picks, at every style, the image is the level's own (the same as the
+## level picked by hand) and fits the level's budget. Loop G1b's sharp start drew the iPhone 11 at
+## ×1 (1.48 MP against High's 0.96) and the bench fell from 60 to 35 fps as the city grew; this
+## fails if Auto ever draws a phone over its budget again;
 ##   - the bench card's and log's quality text (describe);
 ## Mac step 1 (mac_mode.gd): the iPhone app on a Mac is told from a phone, an iPad and native
 ## macOS; there Auto is Ultra (High on a base M1 / M2), every level below Experimental draws x2
@@ -57,7 +49,11 @@ const IMAGES := {
 }
 ## main.gd STYLES' lines: Sharp, Fine, Clean, Chunky.
 const LINES := [480.0, 360.0, 240.0, 170.0]
-## Loop G1b: every iPhone id the game can meet and its screen (landscape pixels).
+## The only lines main.gd may set the 3D image's scale with: the exact --lines= test flag, and
+## Tiers.image_scale for Auto and every level alike (iPhone 11 slowdown, 2026-12-06).
+const ALLOWED_SCALE_LINES := ["view.stretch_shrink = maxi(1, floori(screen.y / flags.lines_override))",
+		"view.stretch_shrink = Tiers.image_scale(screen, style[\"lines\"], quality)"]
+## Every iPhone id the game can meet and its screen (landscape pixels).
 const SCREENS := {
 	"iPhone10,1": Vector2i(1334, 750), "iPhone10,2": Vector2i(1920, 1080), "iPhone10,3": Vector2i(2436, 1125),
 	"iPhone10,4": Vector2i(1334, 750), "iPhone10,5": Vector2i(1920, 1080), "iPhone10,6": Vector2i(2436, 1125),
@@ -78,11 +74,6 @@ const SCREENS := {
 	"iPhone18,1": Vector2i(2622, 1206), "iPhone18,2": Vector2i(2868, 1320), "iPhone18,3": Vector2i(2622, 1206),
 	"iPhone18,4": Vector2i(2736, 1260),
 }
-## Loop G1b: the ids whose Auto level's budget binds (with Sharp only): the iPhone 11 and the SE 2 / 3.
-const BINDS := ["iPhone12,1", "iPhone12,8", "iPhone14,6"]
-## Loop G1b: Mac windows (High by Auto) the budget binds on with Sharp, and some it doesn't.
-const WINDOWS := {Vector2i(1792, 828): true, Vector2i(1366, 768): true, Vector2i(1440, 900): true,
-		Vector2i(1280, 720): false, Vector2i(1152, 648): false, Vector2i(1920, 1080): false, Vector2i(2532, 1170): false}
 
 var problems: Array[String] = []
 
@@ -142,14 +133,14 @@ func _initialize() -> void:
 		if Tiers.parse(t[0]) != t[1]:
 			problems.append("--quality=%s parsed as %d, wanted %d" % [t[0], Tiers.parse(t[0]), t[1]])
 
-	_check_sharp()
-	_check_back_off()
+	_check_auto_budget()
 	_check_experimental()
 	_check_overrides()
+	_check_android()
 	_check_mac()
 
 	if problems.is_empty():
-		print("check_tiers: OK (%d model ids, %d screens, %d comparisons with loop 2b, %d phones for Auto's sharp image)" % [
+		print("check_tiers: OK (%d model ids, %d screens, %d comparisons with loop 2b, %d phones for Auto's budget)" % [
 				MODELS.size(), IMAGES.size(), compared, SCREENS.size()])
 		quit(0)
 	else:
@@ -159,125 +150,51 @@ func _initialize() -> void:
 		quit(1)
 
 
-## Loop G1b: where Auto's budget binds, and Auto's two scales there.
-func _check_sharp() -> void:
-	var hit := PackedStringArray()
+## iPhone 11 slowdown (2026-12-06): Auto draws the level's own image on every phone, inside its budget.
+func _check_auto_budget() -> void:
 	for model: String in SCREENS:
 		var level := Tiers.for_model(model)
 		var screen := Vector2(SCREENS[model])
+		var budget := float(Tiers.value(level, "budget")) * 1e6
 		for s in LINES.size():
-			var binds := Tiers.budget_binds(screen, LINES[s], level)
-			if binds != (s == 0 and model in BINDS):
-				problems.append("%s (%s, %s) at %.0f lines: the budget %s" % [model, Tiers.NAMES[level], SCREENS[model],
-						LINES[s], "binds" if binds else "doesn't bind"])
-			var sharp := Tiers.auto_scale(screen, LINES[s], level, true)
-			var fallback := Tiers.auto_scale(screen, LINES[s], level, false)
-			if fallback != Tiers.image_scale(screen, LINES[s], level):
-				problems.append("%s at %.0f lines: Auto's fallback x%d is not the level's x%d" % [model, LINES[s], fallback,
-						Tiers.image_scale(screen, LINES[s], level)])
-			if (sharp != fallback) != binds:
-				problems.append("%s at %.0f lines: Auto sharp x%d, fallback x%d" % [model, LINES[s], sharp, fallback])
-			if binds:
-				hit.append("%s %s x%d sharp / x%d fallback" % [model, Tiers.NAMES[level], sharp, fallback])
-	print("Auto's budget binds (at the level Auto picks, any style) on: %s" % ", ".join(hit))
-	for screen: Vector2i in WINDOWS:
-		if Tiers.budget_binds(Vector2(screen), LINES[0], Tiers.HIGH) != WINDOWS[screen]:
-			problems.append("window %dx%d at High: the budget %s" % [screen.x, screen.y, "doesn't bind" if WINDOWS[screen] else "binds"])
-	# The phones: Auto's sharp and fallback images; the manual levels as in G1.
-	var cases := [["iPhone12,1", true, Tiers.HIGH, Vector2i(1792, 828)], ["iPhone12,1", false, Tiers.HIGH, Vector2i(896, 414)],
-			["iPhone12,8", true, Tiers.HIGH, Vector2i(1334, 750)], ["iPhone12,8", false, Tiers.HIGH, Vector2i(667, 375)],
-			["iPhone17,2", true, Tiers.ULTRA, Vector2i(1434, 660)], ["iPhone17,2", false, Tiers.ULTRA, Vector2i(1434, 660)]]
+			var k := Tiers.image_scale(screen, LINES[s], level)
+			var px := floorf(screen.x / k) * floorf(screen.y / k)
+			if px > budget:
+				problems.append("%s (%s, %s) at %.0f lines: Auto's image x%d is %.2f MP, over the level's %.2f MP" % [
+						model, Tiers.NAMES[level], SCREENS[model], LINES[s], k, px / 1e6, budget / 1e6])
+	# The phones the G1b sharp start used to draw at x1: now the level's own image, as by hand.
+	var cases := [["iPhone12,1", Tiers.HIGH, Vector2i(896, 414)], ["iPhone12,8", Tiers.HIGH, Vector2i(667, 375)],
+			["iPhone14,6", Tiers.HIGH, Vector2i(667, 375)], ["iPhone17,2", Tiers.ULTRA, Vector2i(1434, 660)]]
 	for c in cases:
 		var level := Tiers.for_model(c[0])
 		var screen: Vector2i = SCREENS[c[0]]
-		var k := Tiers.auto_scale(Vector2(screen), LINES[0], level, c[1])
+		var k := Tiers.image_scale(Vector2(screen), LINES[0], level)
 		var img := Vector2i(screen.x / k, screen.y / k)
-		print("Auto on %s, %s: %s, image %dx%d" % [c[0], "sharp" if c[1] else "fallback", Tiers.NAMES[level], img.x, img.y])
-		if level != c[2] or img != c[3]:
-			problems.append("Auto on %s %s: %s %dx%d, wanted %s %dx%d" % [c[0], "sharp" if c[1] else "fallback",
-					Tiers.NAMES[level], img.x, img.y, Tiers.NAMES[c[2]], c[3].x, c[3].y])
+		print("Auto on %s: %s, image %dx%d" % [c[0], Tiers.NAMES[level], img.x, img.y])
+		if level != c[1] or img != c[2]:
+			problems.append("Auto on %s: %s %dx%d, wanted %s %dx%d" % [c[0], Tiers.NAMES[level], img.x, img.y,
+					Tiers.NAMES[c[1]], c[2].x, c[2].y])
+	# The game itself: main.gd sets the 3D image's scale only from Tiers.image_scale (Auto and the
+	# levels alike) or the exact --lines= test flag, so no second Auto rule can draw past the budget.
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var sets := 0
+	for line in main_src.split("\n"):
+		if line.contains("view.stretch_shrink =") and not line.strip_edges().begins_with("#"):
+			sets += 1
+			if not line.strip_edges() in ALLOWED_SCALE_LINES:
+				problems.append("main.gd sets the image's scale apart from Tiers.image_scale: %s" % line.strip_edges())
+	if sets == 0:
+		problems.append("main.gd: no view.stretch_shrink line found (the guard reads the wrong file?)")
 	var eleven := Vector2(1792, 828)
 	if Tiers.image_scale(eleven, LINES[0], Tiers.HIGH) != 2 or Tiers.image_scale(eleven, LINES[0], Tiers.ULTRA) != 2:
 		problems.append("manual levels on the iPhone 11: Wysoka x%d (wanted 2), Ultra x%d (wanted 2)" % [
 				Tiers.image_scale(eleven, LINES[0], Tiers.HIGH), Tiers.image_scale(eleven, LINES[0], Tiers.ULTRA)])
-	for d in [[Tiers.describe(Tiers.AUTO, Tiers.HIGH, "iPhone12,1", 1, "sharp"), "Auto→High ×1 sharp (iPhone12,1)"],
-			[Tiers.describe(Tiers.AUTO, Tiers.HIGH, "iPhone12,1", 2, "fallback"), "Auto→High ×2 fallback (iPhone12,1)"],
+	for d in [[Tiers.describe(Tiers.AUTO, Tiers.HIGH, "iPhone12,1", 2), "Auto→High ×2 (iPhone12,1)"],
 			[Tiers.describe(Tiers.AUTO, Tiers.ULTRA, "iPhone17,2", 2), "Auto→Ultra ×2 (iPhone17,2)"],
-			[Tiers.describe(Tiers.AUTO, Tiers.HIGH, "iPhone12,1", 0, "sharp"), "Auto→High sharp (iPhone12,1)"],
 			[Tiers.describe(Tiers.HIGH, Tiers.HIGH, "iPhone12,1", 2), "High ×2"],
 			[Tiers.describe(Tiers.AUTO, Tiers.HIGH, "iPhone12,1"), "Auto→High (iPhone12,1)"]]:
 		if d[0] != d[1]:
 			problems.append("describe: \"%s\", wanted \"%s\"" % [d[0], d[1]])
-
-
-## Loop G1b: one launch after another from `state`, each letter a session's verdict (S struggled,
-## C calm, - too short to say: nothing written); returns [the launches' images ("s" sharp, "f"
-## fallback), the saved state at the end].
-func _launches(state: Dictionary, sessions: String) -> Array:
-	var images := ""
-	for v in sessions:
-		var launched := Tiers.sharp_launch(state)
-		var sharp: bool = not launched["fallback"]
-		images += "s" if sharp else "f"
-		if v == "S":
-			state = Tiers.sharp_struggled(launched, sharp, "scripted")
-		elif v == "C":
-			state = Tiers.sharp_calm(launched, sharp)
-	return [images, state]
-
-
-func _expect_launches(what: String, sessions: String, want: String) -> Dictionary:
-	var r := _launches(Tiers.sharp_state(), sessions)
-	print("back-off, %s: sessions %s → launches %s" % [what, sessions, r[0]])
-	if r[0] != want:
-		problems.append("back-off, %s: %s, wanted %s" % [what, r[0], want])
-	return r[1]
-
-
-func _check_back_off() -> void:
-	# A hot day once: back after 2 calm sessions, the trial passed after 2 more; a struggle much
-	# later starts from 2 again (not doubled).
-	var end := _expect_launches("a hot day once", "SCCCCCCCSCCC", "sffssssssffs")
-	if int(end["wait"]) != Tiers.SHARP_WAIT or int(end["trial"]) != 1:
-		problems.append("back-off, a hot day once: ends %s, wanted wait 2, on trial 1" % end)
-	# A struggle at the fallback starts its count again; short sessions write nothing.
-	_expect_launches("a struggle at the fallback", "SCSCCC", "sffffs")
-	end = _expect_launches("short sessions", "S--C-C-", "sfffffs")
-	if Tiers.sharp_launch(end)["fallback"]:
-		problems.append("short sessions: still the fallback after 2 calm ones (%s)" % end)
-	# A phone that can't hold the sharp image (every sharp session struggles, every fallback one is
-	# calm): back after 2, 4, 8, 16, 16... calm sessions, at most 1 launch in 17 once capped.
-	var state := Tiers.sharp_state()
-	var at := PackedInt32Array()
-	for i in 120:
-		var launched := Tiers.sharp_launch(state)
-		var sharp: bool = not launched["fallback"]
-		if sharp:
-			at.append(i + 1)
-		state = Tiers.sharp_struggled(launched, true, "scripted") if sharp else Tiers.sharp_calm(launched, false)
-	print("back-off, a phone that can't hold it: sharp at launches %s of 120" % [at])
-	var want := PackedInt32Array([1, 4, 9, 18, 35, 52, 69, 86, 103, 120])
-	if at != want:
-		problems.append("back-off, can't hold it: sharp at %s, wanted %s" % [at, want])
-	# On trial: a calm verdict then a struggle in one session (main.gd computes both from the
-	# launch's state) is the struggle, with the wait doubled.
-	var trial := Tiers.sharp_launch({"fallback": true, "calm": 2, "wait": 2, "trial": -1, "why": "x"})
-	var calm_then := Tiers.sharp_struggled(trial, true, "later")
-	if trial["fallback"] or int(trial["trial"]) != 0 or not calm_then["fallback"] or int(calm_then["wait"]) != 4:
-		problems.append("back-off, on trial, calm then a struggle: %s (from %s)" % [calm_then, trial])
-	# 2026-10-30: the fallback's toast: a struggle at the sharp image asks for it once (told
-	# false); a struggle or a calm session at the fallback, and the launch, keep what it was.
-	var fell := Tiers.sharp_struggled(Tiers.sharp_state(), true, "x")
-	var told := fell.duplicate()
-	told["told"] = true
-	if fell["told"] or not Tiers.sharp_launch(fell)["fallback"] or Tiers.sharp_launch(fell)["told"] \
-			or not Tiers.sharp_struggled(told, false, "y")["told"] or not Tiers.sharp_calm(told, false)["told"]:
-		problems.append("the fallback's toast: %s / %s" % [fell, Tiers.sharp_struggled(told, false, "y")])
-	# The state from a file: missing keys, out of range.
-	var cleaned := Tiers.sharp_clean({"wait": 999, "calm": -3, "trial": 99, "fallback": 1})
-	if Tiers.sharp_clean({}) != Tiers.sharp_state() or int(cleaned["wait"]) != Tiers.SHARP_WAIT_MAX \
-			or int(cleaned["calm"]) != 0 or int(cleaned["trial"]) != Tiers.SHARP_WAIT_MAX or not cleaned["fallback"]:
-		problems.append("cleaning a state: %s / %s" % [Tiers.sharp_clean({}), cleaned])
 
 
 ## F 2026-11-10: Experimental is opt-in (Auto never picks it, on any model id or screen), draws the
@@ -359,6 +276,48 @@ func _check_overrides() -> void:
 	print("overrides: --gfx= parsed, wins at %d levels, cleared again; Auto on an old Adreno is Low" % Tiers.QUALITY.size())
 
 
+## Quality audit (F 2026-12-04, PostHog fps per phone): Auto on Android reads the GPU whole. Every
+## phone of the beta's samples and F's four, the spellings a driver may use, and the weak phones that
+## give no GPU name.
+func _check_android() -> void:
+	var rows: Array = [
+		# The beta's weak phones (7-29 fps on Medium) and the Nothing Phone 1: Low.
+		["23108RN04Y", "Mali-G52 MC2", 0.0, Tiers.LOW], ["RMX3710", "Mali-G52 MC2", 0.0, Tiers.LOW],
+		["SM-A165F", "Mali-G57 MC2", 0.0, Tiers.LOW], ["23117RA68G", "Mali-G57", 0.0, Tiers.LOW],
+		["X", "mali-g52", 0.0, Tiers.LOW], ["X", "Mali G31 MP2", 0.0, Tiers.LOW], ["X", "Mali-T830 MP1", 0.0, Tiers.LOW],
+		["A063", "Adreno (TM) 642L", 0.0, Tiers.LOW], ["A063", "adreno (tm) 642l", 0.0, Tiers.LOW],
+		["X", "Adreno (TM) 530", 0.0, Tiers.LOW], ["X", "Adreno 610", 0.0, Tiers.LOW],
+		["X", "Mali-G68 MC4", 0.0, Tiers.LOW], ["X", "PowerVR Rogue GE8320", 0.0, Tiers.LOW],
+		# Medium: the mid GPUs (27-44 fps at High) and the other Malis and PowerVRs.
+		["motorola edge 40", "Mali-G77 MC9", 0.0, Tiers.MEDIUM], ["X", "Mali-G615 MC2", 0.0, Tiers.MEDIUM],
+		["Pixel 9", "Mali-G715", 0.0, Tiers.MEDIUM], ["X", "Mali-G610 MC6", 0.0, Tiers.MEDIUM],
+		["RMX5051", "Adreno (TM) 810", 0.0, Tiers.MEDIUM], ["CPH2415", "Adreno (TM) 730", 0.0, Tiers.MEDIUM],
+		["Pixel 10 Pro", "PowerVR D-Series DXT-48-1536", 0.0, Tiers.MEDIUM], ["moto g73 5G", "PowerVR B-Series BXM-8-256", 0.0, Tiers.MEDIUM],
+		["X", "IMG BXM-8-256", 0.0, Tiers.MEDIUM], ["X", "Maleoon 910", 0.0, Tiers.MEDIUM], ["X", "Samsung Xclipse 530", 0.0, Tiers.MEDIUM],
+		# High: the flagship GPUs (54-60 fps at High) and the Galaxy A56.
+		["SM-S911B", "Adreno (TM) 740", 0.0, Tiers.HIGH], ["CPH2645", "Adreno (TM) 750", 0.0, Tiers.HIGH],
+		["SM-S936B", "Adreno (TM) 830", 0.0, Tiers.HIGH], ["2512BPNDAG", "Adreno (TM) 840", 0.0, Tiers.HIGH],
+		["SM-S921B", "Samsung Xclipse 940", 0.0, Tiers.HIGH], ["SM-S942B", "Samsung Xclipse 960", 0.0, Tiers.HIGH],
+		["SM-A566B", "Samsung Xclipse 540", 0.0, Tiers.HIGH], ["X", "Immortalis-G715 MC11", 0.0, Tiers.HIGH],
+		# No GPU name, or one nobody knows: the weak model ids Low, then memory, else Medium (never High).
+		["23108RN04Y", "", 0.0, Tiers.LOW], ["rmx3710", "", 0.0, Tiers.LOW], ["X", "", 3.6, Tiers.LOW],
+		["X", "Some Future GPU", 4.0, Tiers.LOW], ["X", "Some Future GPU", 8.0, Tiers.MEDIUM], ["X", "", 0.0, Tiers.MEDIUM],
+	]
+	for row: Array in rows:
+		var got := Tiers.for_device(row[0], row[1], "Android", row[2])
+		if got != row[3]:
+			problems.append("Android Auto %s / \"%s\" / %.1f GiB: %s, wanted %s" % [row[0], row[1], row[2], Tiers.NAMES[got], Tiers.NAMES[row[3]]])
+	# A Mali's model is read whole, and the MC/MP count apart from it.
+	for row: Array in [["Mali-G615 MC2", "g615", 2], ["Mali-G61", "g61", 0], ["mali g52 mp2", "g52", 2], ["Adreno (TM) 642L", "642", 0]]:
+		var id := Tiers.gpu_id(row[0])
+		if id["model"] != row[1] or int(id["cores"]) != row[2]:
+			problems.append("gpu_id \"%s\": %s, wanted model %s cores %d" % [row[0], id, row[1], row[2]])
+	# Off Android (a desktop run, the checks, --model=) the old rules stand, and iOS by its model id.
+	if Tiers.for_device("iPhone17,2", "Apple A18 Pro GPU", "iOS") != Tiers.ULTRA or Tiers.for_device("iPhone12,1", "Apple A13 GPU", "iOS") != Tiers.HIGH:
+		problems.append("iOS Auto changed with the Android rules")
+	print("android: %d phones and spellings, Auto never High on a GPU it doesn't know" % rows.size())
+
+
 ## Mac step 1: the iPhone app on a Mac (mac_mode.gd detect, tiers.gd's `mac` rules).
 func _check_mac() -> void:
 	for row: Array in [
@@ -378,9 +337,8 @@ func _check_mac() -> void:
 	for screen: Vector2i in want:
 		for q in Tiers.QUALITY.size():
 			var k := Tiers.image_scale(Vector2(screen), 480.0, q)
-			var a := Tiers.auto_scale(Vector2(screen), 480.0, q, true)
-			if k != want[screen][q] or a != k:
-				problems.append("mac %dx%d %s: x%d (Auto x%d), wanted x%d" % [screen.x, screen.y, Tiers.NAMES[q], k, a, want[screen][q]])
+			if k != want[screen][q]:
+				problems.append("mac %dx%d %s: x%d, wanted x%d" % [screen.x, screen.y, Tiers.NAMES[q], k, want[screen][q]])
 			if q < Tiers.EXPERIMENTAL and floorf(screen.x / float(k)) * floorf(screen.y / float(k)) > Tiers.MAC_BUDGET * 1e6:
 				problems.append("mac %dx%d %s: over the Mac's budget" % [screen.x, screen.y, Tiers.NAMES[q]])
 	for q in Tiers.QUALITY.size():

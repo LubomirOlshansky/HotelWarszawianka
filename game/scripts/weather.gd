@@ -7,6 +7,15 @@ extends Node
 ##   wet     0..1, how wet the streets are: the shader global `wetness` (darker asphalt,
 ##           sheen, puddles with ripples, the lights' reflections in post.gdshader),
 ##           less grip (car.gd), the tyres' hiss (sfx.gd)
+## Random showers (F 2026-12-05, plan /mnt/project-files/rain-showers/plan.md): the setting
+## Pogoda · Weather has three modes, Zmienna · Showers (the default: a short shower now and
+## then), Sucho · Dry and Deszcz · Rain. A shower is only a slow envelope on `amount`: a few
+## drops (onset), a build to its peak, a hold with a slow wobble, a fade; the streets stay wet a
+## while after. It never starts while anything the player took is on (`hold`, activities.gd
+## busy()), and one that is on fades out when something starts. Test runs never schedule one
+## (dev_flags.gd `showers_auto`), so they repeat; --showers=now|on|off|fast:N, --showers-log.
+## `state` stays the is-it-raining flag the rest of the game reads (Łuber, umbrellas, analytics),
+## with a margin so a light shower's wobble does not flicker it.
 
 ## Loop 2b: time spent in this script's per-frame work since the bench last read it (µs).
 var spent_usec := 0
@@ -15,20 +24,126 @@ signal changed(state: int)
 
 enum { CLEAR, RAIN }
 const NAMES := ["Clear", "Rain"]
+## The setting's modes (settings_panel.gd WEATHER, settings.gd `weather`).
+enum { M_CHANGEABLE, M_CLEAR, M_RAIN }
 ## Seconds for the rain to start or stop; the streets dry three times slower.
 const BLEND := 4.0
+## A shower's phases.
+enum { IDLE, ONSET, BUILD, HOLD, FADE }
+const PHASE_NAMES := ["idle", "onset", "build", "hold", "fade"]
+## Seconds (ranges): the first shower of a drive, then the gaps between them. About one shower
+## of 3-4 min in every 15-24 min: rain on screen ~15 % of the time.
+const FIRST := Vector2(240.0, 480.0)
+const GAP := Vector2(720.0, 1200.0)
+## After a hold (an activity) ends with a shower due, it waits a little more.
+const AFTER_HOLD := Vector2(20.0, 45.0)
+const ONSET_S := Vector2(10.0, 16.0)
+const BUILD_S := Vector2(30.0, 50.0)
+const HOLD_S := Vector2(40.0, 90.0)
+const FADE_S := Vector2(40.0, 60.0)
+## How hard: three showers in four are steady (0.4-0.75), one is a downpour (0.8-1).
+const PEAK := Vector2(0.4, 0.75)
+const DOWNPOUR := Vector2(0.8, 1.0)
+const DOWNPOUR_SHARE := 0.25
+## The few drops the onset reaches (a share of the peak).
+const ONSET_SHARE := 0.25
+## The hold's wobble: amplitude and period (s).
+const WOBBLE := 0.08
+const WOBBLE_PERIOD := 25.0
+## `state` turns Rain above RAIN_ON and back to Clear under RAIN_OFF.
+const RAIN_ON := 0.15
+const RAIN_OFF := 0.08
+## In a shower the streets wet in about this many seconds and dry in this many after it.
+const WET_IN := 12.0
+const DRY_OUT := 90.0
+## Back from the background after this long: a shower that was on is over and the streets dry.
+const AWAY := 120.0
+## What a change must reach before the look is re-applied (time_of_day.gd's apply is not cheap).
+const STEP := 0.01
 
 var state := CLEAR
+var mode := M_CLEAR
 var amount := 0.0
 var wet := 0.0
 ## Quality: how many streaks (1 = all).
 var density := 1.0
 var tod: Node
 var post: ShaderMaterial
+## Showers: true when random showers are scheduled (Changeable, in a normal launch or --showers=on).
+var showers := false
+## Something the player took is on (activities.gd busy): no shower starts, one that is on fades.
+var hold: Callable = func() -> bool: return false
+## Time runs this many times faster (--showers=fast:N, checks).
+var speed := 1.0
+var log_on := false
+var phase := IDLE
+var peak := 0.0
+## Seconds until the next shower may start (counts down outside showers).
+var gap := 0.0
+var rng := RandomNumberGenerator.new()
+var _settings: RefCounted
+var _pt := 0.0
+var _plen := 0.0
+var _from := 0.0
+var _held := false
+var _applied := Vector2(-1.0, -1.0)
+var _away_at := -1
 
 
 static func parse(text: String) -> int:
 	return RAIN if text.to_lower() in ["rain", "wet", "deszcz", "1"] else CLEAR
+
+
+## main.gd at the start: the saved mode, unless a flag forced the weather; test runs never get
+## random showers unless --showers says so (`now,fast:6` together too). Nothing is written to the settings here.
+func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
+	_settings = settings
+	hold = busy
+	log_on = bool(flags.get("showers_log"))
+	var how := str(flags.get("showers_flag"))
+	var now := false
+	for part in how.split(","):
+		if part.begins_with("fast:"):
+			speed = maxf(1.0, float(part.trim_prefix("fast:")))
+		now = now or part == "now"
+	how = "on" if how != "" and how != "off" else how
+	var m: int = clampi(int(settings.get("weather")), 0, 2) if settings != null else M_CHANGEABLE
+	if bool(flags.get("weather_forced")):
+		m = M_RAIN if int(flags.get("start_weather")) == RAIN else M_CLEAR
+	elif how == "off" or (how == "" and not bool(flags.get("showers_auto"))):
+		m = M_CLEAR if m == M_CHANGEABLE else m
+	elif how != "":
+		m = M_CHANGEABLE
+	rng.seed = 2026 if speed > 1.0 else int(Time.get_ticks_usec())
+	_set_mode(m, true)
+	if now:
+		gap = 0.0
+
+
+## The settings row (main.gd `_on_setting`): 0 Changeable, 1 Clear, 2 Rain; kept in the settings.
+func set_mode(m: int) -> void:
+	_set_mode(clampi(m, 0, 2), false)
+	if _settings != null:
+		_settings.set("weather", mode)
+
+
+func _set_mode(m: int, instant: bool) -> void:
+	mode = m
+	showers = mode == M_CHANGEABLE
+	if showers:
+		# from a forced rain: let it play out as a shower's fade
+		if amount > 0.0:
+			_start_phase(FADE, _range(FADE_S))
+			_from = amount
+		else:
+			phase = IDLE
+		gap = _range(FIRST)
+		_log("changeable, first shower in %.0f s" % gap)
+		_apply()
+		changed.emit(state)
+	else:
+		phase = IDLE
+		set_state(RAIN if mode == M_RAIN else CLEAR, instant)
 
 
 func set_state(s: int, instant := false) -> void:
@@ -40,17 +155,40 @@ func set_state(s: int, instant := false) -> void:
 	changed.emit(state)
 
 
+## Key O: Clear <-> Rain, forced (no showers) as before.
 func toggle() -> void:
-	set_state(RAIN if state == CLEAR else CLEAR)
+	mode = M_CLEAR if state == RAIN else M_RAIN
+	showers = false
+	phase = IDLE
+	set_state(RAIN if mode == M_RAIN else CLEAR)
 
 
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
-	_frame(dt)
+	_frame(minf(dt, 0.25))
 	spent_usec += Time.get_ticks_usec() - t0
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		_away_at = Time.get_ticks_msec()
+	elif what == NOTIFICATION_APPLICATION_RESUMED and _away_at >= 0:
+		var away := (Time.get_ticks_msec() - _away_at) / 1000.0
+		_away_at = -1
+		if showers and away > AWAY and (phase != IDLE or wet > 0.0):
+			phase = IDLE
+			amount = 0.0
+			wet = 0.0
+			gap = _range(GAP)
+			_flip()
+			_apply()
+			_log("back after %.0f s: dry, next in %.0f s" % [away, gap])
+
+
 func _frame(dt: float) -> void:
+	if showers:
+		_shower(dt * speed)
+		return
 	var target := 1.0 if state == RAIN else 0.0
 	if amount == target and wet == target:
 		return
@@ -59,15 +197,108 @@ func _frame(dt: float) -> void:
 	_apply()
 
 
+## One step of the shower scheduler and its envelope (`dt` already scaled by `speed`).
+func _shower(dt: float) -> void:
+	var held := bool(hold.call())
+	if phase == IDLE:
+		if gap > 0.0:
+			gap -= dt
+		elif not held:
+			if _held:
+				# the activity just ended with a shower due: a short breath first
+				gap = _range(AFTER_HOLD)
+			else:
+				_begin()
+	else:
+		_pt += dt
+		if held and phase != FADE:
+			_from = amount
+			_start_phase(FADE, _range(FADE_S))
+			_log("an activity started: fading")
+		var k := clampf(_pt / maxf(_plen, 0.001), 0.0, 1.0)
+		var s := k * k * (3.0 - 2.0 * k)
+		match phase:
+			ONSET:
+				amount = peak * ONSET_SHARE * k
+			BUILD:
+				amount = lerpf(peak * ONSET_SHARE, peak, s)
+			HOLD:
+				amount = clampf(peak + WOBBLE * sin(TAU * _pt / WOBBLE_PERIOD) * minf(1.0, _pt / 5.0), 0.05, 1.0)
+			FADE:
+				amount = lerpf(_from, 0.0, s)
+		if k >= 1.0:
+			match phase:
+				ONSET:
+					_start_phase(BUILD, _range(BUILD_S))
+				BUILD:
+					_start_phase(HOLD, _range(HOLD_S))
+				HOLD:
+					_from = amount
+					_start_phase(FADE, _range(FADE_S))
+				FADE:
+					amount = 0.0
+					phase = IDLE
+					gap = _range(GAP)
+					_log("over, next in %.0f s" % gap)
+	_held = held
+	# the streets follow the rain (a light shower leaves them damp) and dry slowly after it
+	var wet_to := minf(1.0, amount * 1.8)
+	wet = move_toward(wet, wet_to, dt / (WET_IN if wet_to > wet else DRY_OUT))
+	_flip()
+	_apply()
+
+
+func _begin() -> void:
+	peak = _range(DOWNPOUR if rng.randf() < DOWNPOUR_SHARE else PEAK)
+	_start_phase(ONSET, _range(ONSET_S))
+	_log("start, peak %.2f" % peak)
+
+
+func _start_phase(p: int, length: float) -> void:
+	phase = p
+	_pt = 0.0
+	_plen = length
+	_log("%s %.0f s" % [PHASE_NAMES[p], length])
+
+
+## `state` with its margin: Rain above RAIN_ON, Clear under RAIN_OFF.
+func _flip() -> void:
+	var s := state
+	if state == CLEAR and amount > RAIN_ON:
+		s = RAIN
+	elif state == RAIN and amount < RAIN_OFF:
+		s = CLEAR
+	if s != state:
+		state = s
+		changed.emit(state)
+
+
+func _range(r: Vector2) -> float:
+	return rng.randf_range(r.x, r.y)
+
+
 func _apply() -> void:
+	var now := Vector2(amount, wet)
+	# re-applied only when it moved enough, or reached an end (0 or 1)
+	if absf(now.x - _applied.x) < STEP and absf(now.y - _applied.y) < STEP \
+			and not ((now.x in [0.0, 1.0] or now.y in [0.0, 1.0]) and now != _applied):
+		return
+	_applied = now
 	RenderingServer.global_shader_parameter_set("wetness", wet)
 	RenderingServer.global_shader_parameter_set("rain", amount)
 	if post != null:
-		post.set_shader_parameter("rain", amount * density)
+		# a light shower still shows its streaks (their density is a threshold, Low thins it further)
+		post.set_shader_parameter("rain", pow(amount, 0.6) * density)
 	if tod != null:
 		tod.set_weather(amount)
 
 
 ## Re-applies the current state (after the quality changed the streaks' density).
 func refresh() -> void:
+	_applied = Vector2(-1.0, -1.0)
 	_apply()
+
+
+func _log(text: String) -> void:
+	if log_on:
+		print("showers: ", text)
