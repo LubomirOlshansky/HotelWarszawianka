@@ -893,9 +893,11 @@ police_runs() {
 	police_run p3 2400 --police=1 --police-auto=escape; f=$RUN_LOG
 	expect P3 '^police: escaped after ([0-9]|[12][0-9]|30)\.[0-9] s' $f "escaped"
 	expect P3 '^wallet: \+15 respect' $f "+15"
-	# P4: stopped by the chaser: the pull-over ≤ 2.5 s later, the caution ≤ 10 s after it.
+	# P4: stopped by the chaser: the pull-over ≤ 2.5 s later, the caution ≤ 10 s after it. The
+	# patterns are read by check_police.gd's "P4 lines" case too, against the lines police.gd logs
+	# (PT-75 renamed "stopped by unit" to "stopping by unit" and P4 went red for two days).
 	police_run p4 1300 --police=1 --police-auto=stop; f=$RUN_LOG
-	a=$(frame_of '^police: stopped by unit' $f); b=$(frame_of '^police: pull-over' $f); l=$(frame_of '^police: caution' $f)
+	a=$(frame_of '^police: stopping by unit' $f); b=$(frame_of '^police: pull-over' $f); l=$(frame_of '^police: caution' $f)
 	(( a > 0 && b >= a && b - a <= 150 && l > b && l - b <= 600 )) && P_NOTE+=("P4 pull-over $(printf '%.1f' $(( (b - a) / 60.0 )))s, caution $(printf '%.1f' $(( (l - b) / 60.0 )))s") \
 		|| P_FAIL+=("P4: stopped at frame $a, pull-over $b, caution $l ($f)")
 	# P5: the hidden backstop (first-hour step 2), 120 s ± 0.5 s at any level (no other traffic:
@@ -2076,6 +2078,9 @@ for s in $want; do
 		# runtime sector stops the build at its next step instead of waiting it out (~70 s, headless).
 		streamquit) check streamquit '^check_stream_quit:' --script res://tools/check_stream_quit.gd ;;
 		streaming) STEP_LIMIT=$(( STEP_LIMIT > 1500 ? STEP_LIMIT : 1500 )) shown streaming '^check_streaming:' --script res://tools/check_streaming.gd -- --keep=$logs/streaming ;;
+		# Build 19's gate (2026-12-06): a quit leaves no sound behind (quiet_quit.gd): looping sounds
+		# play up to the quit and the leak WARNING / "still in use" ERROR after the OK line fail it.
+		quietquit) check quietquit '^check_quiet_quit:' --script res://tools/check_quiet_quit.gd ;;
 		# Loop 3g-1: the police's lines, flow and state machine (P11, P12), the runs P1-P7, the soak P13.
 		police) check police '^check_police:' --script res://tools/check_police.gd ;;
 		police-runs) police_runs ;;
