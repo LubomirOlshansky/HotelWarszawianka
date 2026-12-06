@@ -26,6 +26,9 @@ Name: `YYYY-MM-DD-short-name.md` (today's date, lower case, hyphens), for exampl
   nobody can see (tooling, CI, a refactor) has no top line.
 - **Backlog** (optional): what this change fixed (to remove) and what it found (to add).
 - **Roadmap** (optional): the v1.0 checklist line this change ticks or adds.
+- **Decisions** (optional; needed when the change touches the paths in `tools/check_decisions.py`
+  and adds no record): `- ADR-NNNN` for the record it wrote or changed, or `- none: why`
+  (docs/architecture/decisions/README.md). The fold keeps these lines in the archive only.
 
 `python3 -I tools/changelog.py --check` checks the format (CI runs it on every pull request).
 

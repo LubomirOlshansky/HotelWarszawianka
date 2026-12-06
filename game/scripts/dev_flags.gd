@@ -446,8 +446,6 @@ var game_clock := false
 ## ("gold" for the nightly gold), whatever the date (shots).
 var palace_lights_id := ""
 var _flag_model := ""
-var _image_write := true
-var _flag_last_session := ""
 var _flag_governor := -1
 var _governor_on := true
 var _governor_log := false
@@ -494,6 +492,8 @@ var _flag_push_parked := Vector2.INF
 ## from that camera's start as its shots are.
 var _flag_smash_fence: Array[Vector4] = []
 var _flag_traffic := -1
+## --traffic=none: the town's cars off (the police, buses and scenes keep theirs).
+var traffic_none := false
 var _flag_fixed := false
 var _flag_perf := false
 var open_settings_at_start := false
@@ -969,9 +969,6 @@ func parse_with(args: PackedStringArray) -> void:
 			Tiers.overrides = Tiers.parse_overrides(arg.trim_prefix("--gfx="))
 		elif arg.begins_with("--model="):
 			_flag_model = arg.trim_prefix("--model=")
-		elif arg.begins_with("--last-session="):
-			# Loop G1b: Auto as if the last session at the sharp image struggled or was calm.
-			_flag_last_session = arg.trim_prefix("--last-session=")
 		elif arg.begins_with("--governor="):
 			_flag_governor = 0 if arg.trim_prefix("--governor=") in ["off", "0", "no"] else 1
 			_governor_log = arg == "--governor=log"
@@ -993,6 +990,11 @@ func parse_with(args: PackedStringArray) -> void:
 			_flag_collide = Car.CollideRules.parse(arg.trim_prefix("--collide="))
 		elif arg.begins_with("--lane-assist="):
 			_flag_lane = 1 if arg.trim_prefix("--lane-assist=") in ["on", "1", "true"] else 0
+		elif arg == "--traffic=none":
+			# Build 19 gate (police part two E1): no town cars at all, for the runs that must have
+			# none between their cars (Almost empty still keeps at least 6 near the view).
+			_flag_traffic = 0
+			traffic_none = true
 		elif arg.begins_with("--traffic="):
 			_flag_traffic = Settings.parse_traffic(arg.trim_prefix("--traffic="))
 		elif arg == "--settings":
@@ -1424,9 +1426,6 @@ func parse_with(args: PackedStringArray) -> void:
 	_ev_auto = not test_run
 	_crawl_auto = not test_run
 	showers_auto = not test_run
-	# Loop G1b: test runs (and --last-session=) never write Auto's image state, even with the
-	# governor on and without --nosave.
-	_image_write = not test_run and _flag_last_session == ""
 
 
 func parse_stream() -> void:

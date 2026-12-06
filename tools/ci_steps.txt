@@ -64,6 +64,7 @@ crazy                quick
 credits              quick
 crowds               quick
 cyclehang            roads
+decisions            quick
 decks                quick
 decks-run            local     slow
 deckxray             smoke
@@ -179,6 +180,7 @@ parkmesh             quick
 parodies             quick
 pause                quick
 pause-run            smoke
+phonebench           quick
 phonehub             quick
 photofronts          quick
 places               quick

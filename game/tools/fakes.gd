@@ -820,6 +820,23 @@ static func phone_map(whole: Dictionary) -> PhoneMap:
 	return m
 
 
+## Whether the engine steps at a fixed 1/60 s (`--fixed-fps 60`, an engine flag that OS.get_cmdline_args()
+## does not show), read from three frames' delta. A check whose play waits on the game's own timers
+## (SceneTreeTimer, create_tween) between frames it steps itself needs it: without the flag a headless
+## frame is a millisecond or less, so "1.8 s of frames" passes ~0.1 s of engine time and the timers
+## look broken (check_street_meet's "the banner goes" and "the tree goes", 2026-12-06). Awaited:
+## `if not await Fakes.fixed_fps_60(self): ...`.
+static func fixed_fps_60(tree: SceneTree) -> bool:
+	var probe := Node.new()
+	tree.root.add_child(probe)
+	var ok := true
+	for i in 3:
+		await tree.process_frame
+		ok = ok and is_equal_approx(probe.get_process_delta_time(), 1.0 / 60.0)
+	probe.queue_free()
+	return ok
+
+
 ## tools/bake_sectors.py's SECTOR_ONLY, read from the script itself (one list: the bake's), or [] when the
 ## script or the set is not found.
 static func sector_only_keys() -> Array[String]:
