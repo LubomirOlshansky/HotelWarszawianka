@@ -1898,7 +1898,15 @@ for s in $want; do
 		shisha) check shisha '^check_shisha:' --script res://tools/check_shisha.gd ;;
 		padel) check padel '^check_padel:' --script res://tools/check_padel.gd ;;
 		# Nocny spot: the club's cars, lines, clock, pay, the drag's times, the meets and the strip on the real graph.
-		meet) check meet '^check_street_meet:' --fixed-fps 60 --script res://tools/check_street_meet.gd ;;
+		# 2026-12-06: run without --fixed-fps 60 it must stop at once with the flag named (it used to fail
+		# two timer lines that read as a game bug and were reported as main being red); checked first.
+		meet)
+			( cd $GAME && limited 120 $GODOT --headless --path . --script res://tools/check_street_meet.gd ) > $logs/meet-noflag.log 2>&1
+			if grep -q '^check_street_meet: FAIL needs the engine flag --fixed-fps 60' $logs/meet-noflag.log; then
+				check meet '^check_street_meet:' --fixed-fps 60 --script res://tools/check_street_meet.gd
+			else
+				row FAIL meet 0 "without --fixed-fps 60 the check did not name the flag ($logs/meet-noflag.log)"
+			fi ;;
 		# Boat race: the course in open water, the boat, a whole race, the three-miss rule, the lines.
 		# Free camera (--cam=X,Y,Z): the flag's text and the view it gives.
 		# Site turntable (tools/turntable.sh): the cameras' maths for a site and the sheet's tiling; no renderer.
