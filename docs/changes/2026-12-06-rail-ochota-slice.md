@@ -1,4 +1,4 @@
-Ochota station: the tracks stay down in their cutting under the hall, the footbridge no longer sags into the trains, no catenary mast stands on a platform, and the trains tilt with the line.
+- Ochota station: the tracks stay down in their cutting under the hall, the footbridge no longer sags into the trains, no catenary mast stands on a platform, and the trains tilt with the line.
 
 ## Backlog
 - fixed: railway: under the Ochota hall the tracks climbed 6 m onto the 10 m grid (the footbridge's north end counted as a landing and switched the cutting off); a footbridge's landing now never holds up the tracks' floor (`_landing_blend`, `_deep_floor`)
