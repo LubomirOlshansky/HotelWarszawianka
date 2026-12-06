@@ -34,6 +34,15 @@ on the south part of the risalit (seen in the top view and the orbit views).
 Court face: flat panes, three doors per run. North end leans on the neighbour;
 the south end has three window columns.
 
+Sides (street-level photos read 2026-12-05/06, Street View in refs/mirow_jp2/streetview/, not committed):
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| west | Aleja Jana Pawła II | 270 | refs/mirow_jp2/streetview/CAoSFkNJSE0wb2dLRUlDQWdJRHFoZWliWkE._h045.jpg, refs/mirow_jp2/streetview/ynhu2-MT6eea6EjzPfGPag_h135.jpg | yes | the long cream front: shopfronts with awnings in the ground floor, 7 window rows, stone balconies, the pedimented centre risalit, cornice and attic |
+| east | the inner court | 90 | none (a closed residential court, no street-level view), wall rhythm from the 3D orbit | no | plain court wall, stair doors, plain window grid |
+| south | the side lane by Solidarności | 0 | refs/mirow_jp2/streetview/W2bE2Kj61YqDDwJJdjB7XQ_h080.jpg | no | the short end behind trees: plain cream wall with the window rows, shops at the ground floor |
+| north | Kamienica Trachtenberga | 180 | none (party wall against the neighbouring tenement, never seen) | no | party wall only |
+
 ## 4. Roof
 
 Low hipped zinc roofs behind the attic, read from the 3D Tiles top and the 45 degree orbit
