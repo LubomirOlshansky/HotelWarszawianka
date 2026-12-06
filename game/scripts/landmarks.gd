@@ -1,4 +1,5 @@
 extends "res://scripts/landmarks/row_233.gd"
+extends "res://scripts/landmarks/row_234.gd"
 ## v0.8 "Landmarks": the buildings that make it Warsaw at a glance, built in code
 ## from the real footprints and heights in centrum.json (OpenStreetMap outlines and
 ## building parts, which carry `height` / `min_height`) instead of their GUGiK LoD2 or
@@ -213,6 +214,11 @@ const INFO := {
 		"Two brick office blocks beside the former works."],
 	"m20": ["Skrzydło przy Kruczej", "Wapienne skrzydło gmachu Ministerstwa Rolnictwa.",
 		"The limestone wing of the Ministry of Agriculture."],
+	"m21": ["Pawilon Towarowa 33", "Klinowy pawilon handlowy przy Towarowej.", "A wedge-shaped retail pavilion on Towarowa."],
+	"m22": ["Szpital przy Karowej", "Szpital z czerwonymi dachami nad Wisłą.", "A hospital with red roof ranges by the Vistula."],
+	"m23": ["Dawny Szpital na Solcu", "Dawne skrzydła szpitalne przy torach.", "Former hospital wards beside the railway."],
+	"m24": ["Gmach Ministerstwa Rolnictwa", "Kamienny gmach z długim dziedzińcem.", "A stone ministry building around a long courtyard."],
+	"m25": ["Centrum Milenium", "Biurowiec z pasami szyb u zbiegu dwóch ulic.", "An office building with ribbon windows around the corner."],
 	"motel_one": ["Motel One Warsaw-Chopin",
 			"Hotel przy Tamce naprzeciwko muzeum Chopina.",
 			"A hotel on Tamka opposite the Chopin Museum."],
@@ -2732,6 +2738,7 @@ func _find_sites() -> void:
 	_find_konwiktorska_association()
 	_find_konwiktorska_4()
 	_find_ratuszowa_targowa_west()
+	_find_row_234()
 
 
 # --- building -------------------------------------------------------------------------
@@ -2789,6 +2796,14 @@ func build(surface, near := Rect2(), only := "") -> void:
 		_flood_frac = FLOOD_CREAM
 		built += 1
 		match key:
+			"m21", "m22", "m23", "m24", "m25":
+				# The row is discovered after the quiet sites, which have no info cards.
+				_id = 0
+				for card_index in info.size():
+					if info[card_index]["key"] == key:
+						_id = card_index + 1
+						break
+				_build_row_234(s)
 			"zaglebie_row":
 				_build_zaglebie_row(s)
 			"nowolipie17b":

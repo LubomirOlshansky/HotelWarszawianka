@@ -90,6 +90,10 @@ The local bake measured some sectors lighter than CI's does (a scoped bake of th
 those decreases are NOT recorded: main's numbers stay where they were (CI measured s_1_-6 at 48 nodes).
 The record also includes the remaining measured byte increases of 1 to 80 bytes,
 with identical node and piece counts in those sectors.
+2026-12-06, row 234: s_2_-4 is 67 nodes, 46 pieces and 2399387 bytes in a fresh panels bake.
+The record was 2171204 bytes. The signed massing on the same map was 2373844 bytes with
+the same node and piece counts. The Kijowska facade and lights add 25543 bytes to the existing
+sector surfaces and take the sector over the previous 10 percent threshold.
 
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)

@@ -52,6 +52,7 @@ const BUDGET := {
 	"zoo_malpy": 820, "zoo_akwarium": 450, "zoo_zabinscy": 450,  # Row 220 pre-build specs
 	"gis": 1525, "poczta_praga": 1750, "urzad_marszalkowski": 2475,  # Row 221 spec budgets
 	"arte_praga": 2700, "burke": 400, "medyczna": 950,
+	"m21": 750, "m22": 2550, "m23": 2400, "m24": 3000, "m25": 1700,  # Row 234 spec budgets
 	"pomnik_reagana": 240,
 	"pomnik_dmowskiego": 280,
 	"pomnik_roweckiego": 190,

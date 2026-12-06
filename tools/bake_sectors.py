@@ -181,6 +181,11 @@ SITE_AREAS = [
     (1482.0, -2485.0, 1486.0, -2481.0),   # Nieporęcka, north office
     (1530.0, -2381.0, 1534.0, -2377.0),   # Nieporęcka, south office
     (-486.0, 648.0, -482.0, 652.0),       # Ministry's Krucza wing
+    (-2935, -22, -2926, 9),       # M21: Towarowa retail halls.
+    (-180, -1272, -120, -1184),   # M22: hospital wards and service wings on Karowa.
+    (441, -159, 459, -130),       # M23: Solec hospital and its centre wing.
+    (-583, 637, -482, 693),       # M24: four ranges of the ministry on Żurawia and Wspólna.
+    (1235, -1811, 1334, -1778),   # M25: Kijowska and the Targowa return.
     (-54.0, -2.0, -49.0, 3.0),  # Row 219: the unnamed Dom Dziennikarza veranda.
     (-1544.0, -622.0, -1527.0, -583.0),   # Row 214: Lubomirski Palace's unnamed body and arcade parts.
     (-764.0, -550.0, -713.0, -538.0),     # Row 214: four unnamed Krasiński tenement parts.

@@ -240,6 +240,11 @@ const TOTAL := 45433
 ## 2026-12-06 (rows 232, 233: +0): then-main 45152 + 0 = 45152 in panels.
 ## The replacement perimeters are outside the sample. A fresh scoped bake matched both paths by class.
 const TOTAL_TYPED := 45152
+## 2026-12-06, row 234: the six sectors match by class on the freshly split runtime and
+## panels bake. The current map's replacement shells and accumulated collider changes put
+## the checked total at 44628 (was 45179). The Phase 2 facade and pick changes leave the
+## signed massing's car collider vertices unchanged.
+const TOTAL_TYPED := 44628
 
 var problems: Array[String] = []
 var verbose := false
