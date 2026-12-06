@@ -4419,10 +4419,41 @@ const WIRE_COL := Color("#2a2c2f")
 
 
 func _build_catenary(st) -> void:
-	var rails: Array = Trains.service_rails(data.get("rails", []))
-	if rails.is_empty():
+	var plan := catenary_plan()
+	if plan.is_empty():
 		return
 	_uv2 = Vector2(0.5, -1.0)
+	for w: Array in plan["wires"]:
+		var p0: Vector2 = w[0]
+		var p1: Vector2 = w[1]
+		if _in_sector and not _sector_rect.has_point((p0 + p1) * 0.5):
+			continue  # the sector holding the piece's middle draws it
+		var y0 := float(w[2]) + CATENARY_H
+		var y1 := float(w[3]) + CATENARY_H
+		var wn: Vector2 = w[4] * 0.05
+		_quad(st, Vector3(p0.x - wn.x, y0, p0.y - wn.y), Vector3(p1.x - wn.x, y1, p1.y - wn.y),
+				Vector3(p1.x + wn.x, y1, p1.y + wn.y), Vector3(p0.x + wn.x, y0, p0.y + wn.y), Vector3.UP, WIRE_COL)
+	for row: Array in plan["gantries"]:
+		_gantry(st, row)
+	for m: Array in plan["masts"]:
+		var p: Vector2 = m[0]
+		if not _in_sector or _sector_rect.has_point(p):
+			_mast(st, p, m[1], m[2], m[3])
+	_uv2 = Vector2.ZERO
+
+
+## Where the catenary goes (railway rework step 0, 2026-12-06: one answer for the builder and
+## check_rail_network): {"wires": [[p0, p1, y0, y1, normal]] (rails' heights, pieces of up to 10 m),
+## "gantries": [row] (a row is [[p, normal, dir, rails' y]] across side-by-side tracks: a portal
+## with a leg MAST_OUT beyond each outer track), "masts": [[p, out, dir, y]] (a lone track's mast,
+## its foot at p + out * MAST_OUT)}. Empty without rails.
+func catenary_plan() -> Dictionary:
+	var rails: Array = Trains.service_rails(data.get("rails", []))
+	if rails.is_empty():
+		return {}
+	var wires: Array = []
+	var gantries: Array = []
+	var masts: Array = []
 	var crossings := {}
 	# Every track's segments in 8 m cells, to find a neighbouring track beside a mast.
 	var grid := {}
@@ -4451,12 +4482,8 @@ func _build_catenary(st) -> void:
 				var p0 := a.lerp(b, float(k) / pieces)
 				var p1 := a.lerp(b, float(k + 1) / pieces)
 				if _in_sector and not _sector_rect.has_point((p0 + p1) * 0.5):
-					continue  # the sector holding the piece's middle draws it
-				var y0 := deck_height(dk, p0.x, p0.y) + CATENARY_H
-				var y1 := deck_height(dk, p1.x, p1.y) + CATENARY_H
-				var w := n * 0.05
-				_quad(st, Vector3(p0.x - w.x, y0, p0.y - w.y), Vector3(p1.x - w.x, y1, p1.y - w.y),
-						Vector3(p1.x + w.x, y1, p1.y + w.y), Vector3(p0.x + w.x, y0, p0.y + w.y), Vector3.UP, WIRE_COL)
+					continue  # only the sector that draws it asks its heights
+				wires.append([p0, p1, deck_height(dk, p0.x, p0.y), deck_height(dk, p1.x, p1.y), n])
 			# Masts where the segment crosses a grid line across it.
 			var axis := 0 if absf(d.x) >= absf(d.y) else 1
 			var u0 := a[axis]
@@ -4484,16 +4511,23 @@ func _build_catenary(st) -> void:
 				row.append(list[k])
 				continue
 			if row.size() >= 2:
-				_gantry(st, row)
+				gantries.append(row)
 			elif row.size() == 1:
 				var p: Vector2 = row[0][0]
 				var n: Vector2 = row[0][1]
-				if not _in_sector or _sector_rect.has_point(p):
-					var free := [not _track_near(grid, p + n * 4.5, 2.5), not _track_near(grid, p - n * 4.5, 2.5)]
-					if free[0] or free[1]:
-						_mast(st, p, n * (1.0 if free[0] else -1.0), row[0][2], row[0][3])
+				var free := [not _track_near(grid, p + n * 4.5, 2.5), not _track_near(grid, p - n * 4.5, 2.5)]
+				if free[0] or free[1]:
+					masts.append([p, n * (1.0 if free[0] else -1.0), row[0][2], row[0][3]])
 			row = [] if k >= list.size() else [list[k]]
-	_uv2 = Vector2.ZERO
+	return {"wires": wires, "gantries": gantries, "masts": masts}
+
+
+## A gantry row's two legs (x, z): MAST_OUT beyond its outer tracks (`_gantry`).
+static func gantry_feet(row: Array) -> Array[Vector2]:
+	var first: Vector2 = row[0][0]
+	var last: Vector2 = row[row.size() - 1][0]
+	var across := (last - first).normalized()
+	return [first - across * MAST_OUT, last + across * MAST_OUT]
 
 
 ## Tracks this close where they cross a grid line share a portal.

@@ -212,6 +212,7 @@ racesignals          quick
 radio                quick
 railcovers           quick
 railcut              smoke
+railnet              smoke     slow
 railsignals          smoke
 rain                 local     slow
 ram                  runs
