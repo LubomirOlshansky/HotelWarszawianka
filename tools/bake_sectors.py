@@ -175,6 +175,12 @@ SITE_AREAS = [
     (252, -631, 281, -581),        # m13: Dobra apartments and Zajęcza office
     (-2923, -521, -2915, -513),    # m14: Leszno 12; Leszno 14 has its own outline
     (-1355, 1446, -1348, 1454),    # m15: Niepodległości 235/237
+    (591.0, -2614.0, 595.0, -2610.0),      # Row 233: Targowa 86 school
+    (-2374.0, 1425.0, -2370.0, 1429.0),   # Raszyńska 22 school
+    (-1602.0, -2690.0, -1598.0, -2686.0), # Słomińskiego 1
+    (1482.0, -2485.0, 1486.0, -2481.0),   # Nieporęcka, north office
+    (1530.0, -2381.0, 1534.0, -2377.0),   # Nieporęcka, south office
+    (-486.0, 648.0, -482.0, 652.0),       # Ministry's Krucza wing
     (-54.0, -2.0, -49.0, 3.0),  # Row 219: the unnamed Dom Dziennikarza veranda.
     (-1544.0, -622.0, -1527.0, -583.0),   # Row 214: Lubomirski Palace's unnamed body and arcade parts.
     (-764.0, -550.0, -713.0, -538.0),     # Row 214: four unnamed Krasiński tenement parts.

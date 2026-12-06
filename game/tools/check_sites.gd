@@ -30,6 +30,7 @@ const BUDGET := {
 		"m1": 3000, "m2": 2700, "m3": 2280, "m4": 2800, "m5": 2850,  # Row 230
 		"m6": 2650, "m8": 2800, "m9": 1980, "m10": 2930,  # Row 231 spec budgets.
 	"m11": 1900, "m12": 1300, "m13": 1900, "m14": 1600, "m15": 1600,  # Row 232 pre-build budgets
+		"m16": 1800, "m17": 1450, "m18": 750, "m19": 1650, "m20": 1950,  # Row 233 spec budgets.
 		"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 		"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 		"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
@@ -1967,6 +1968,39 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b914"):
 		problems.append("prokuratura_praga: the replaced photo front is still registered")
 
+	# Row 233: five OSM replacements, including both Nieporęcka wings, and a complete school run.
+	var row_233 := {
+		"m16": [Vector2(592.89, -2612.06)],
+		"m17": [Vector2(-2372.27, 1427.28), Vector2(-2371.8, 1423.7)],
+		"m18": [Vector2(-1600.40, -2688.03)],
+		"m19": [Vector2(1531.60, -2379.41), Vector2(1483.97, -2482.96)],
+		"m20": [Vector2(-484.42, 649.67)],
+	}
+	for key: String in row_233:
+		for at: Vector2 in row_233[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) \
+					or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: OSM shell or LoD2 run at %s survives its replacement" % [key, at])
+	for at: Vector2 in [Vector2(623.8, -2617.5), Vector2(-2358.5, 1381.7),
+			Vector2(-2356.2, 1380.4), Vector2(-1600.2, -2660.1), Vector2(1563, -2408),
+			Vector2(-541.9, 656.4), Vector2(-535.4, 678.4)]:
+		if marks.replaces(at) and not marks.keeps_lod2_roof(at):
+			problems.append("Row 233: neighbouring shell or run at %s would be dropped" % at)
+	for at: Vector2 in [Vector2(1498.8, -2390.7), Vector2(1457.9, -2445.3)]:
+		if _host_at(marks, at, {}).get("key") != "koneser_works":
+			problems.append("m19: historic Koneser neighbour at %s lost its previous owner" % at)
+	var m20_cut := PackedVector2Array()
+	for cut: Array in marks.lod2_tops:
+		if cut[2] == Vector2(-467.5, 602.6) and cut[1] == -2.0:
+			m20_cut = cut[0]
+			break
+	for at: Vector2 in [Vector2(-463, 649), Vector2(-491, 670)]:
+		if not Geometry2D.is_point_in_polygon(at, m20_cut):
+			problems.append("m20: Krucza or Wspólna LoD2 triangles at %s escape the L cut" % at)
+	for at: Vector2 in [Vector2(-541.9, 656.4), Vector2(-519, 658)]:
+		if Geometry2D.is_point_in_polygon(at, m20_cut):
+			problems.append("m20: shared LoD2 run at %s is inside the L cut" % at)
+
 	# Row 211: the hotel has no LoD2 run. Replace its named envelope and all twelve OSM parts,
 	# including the arcade piers and the low cover at the court's north edge.
 	for at: Vector2 in [Vector2(-1718.1, -2226.6), Vector2(-1730.08, -2241.90),
@@ -2253,6 +2287,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	match key:
 		"m1", "m2", "m3", "m4", "m5", "m6", "m8", "m9", "m10":
 		"m11", "m12", "m13", "m14", "m15":
+		"m16", "m17", "m18", "m19", "m20":
 			marks.build(rec, Rect2(), key)
 		"mpwik", "dom_dziennikarza", "allegro", "katakumby":
 			marks.build(rec, Rect2(), key)

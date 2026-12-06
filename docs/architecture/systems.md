@@ -79,6 +79,7 @@ fails if a script is in neither page, so add a row when you add a file.
 | `landmarks/wola_offices.gd` | Landmark area: Concept Tower, Karolkowa Business Park, Kolmex and Prime Corporate Center. Builds each pair over its named outlines with the shared facade kit. |
 | `landmarks/row_231.gd` | Landmark area for the Chałubińskiego ministry, Świętokrzyska 18, former Prosta 69 and the two schools on Stawki. Uses the shared facade kit over the surveyed outlines. |
 | `landmarks/row_232.gd` | Row 232 whole-building landmarks for Kłopotowskiego 15, Stawki 14, Dobra 32 and its Zajęcza neighbour, Leszno 12 and Niepodległości 235/237. Uses the shared landmark geometry and facade kit. |
+| `landmarks/row_233.gd` | Landmark area for the Targowa and Raszyńska schools, Słomińskiego 1, the two Monopol wings on Nieporęcka and the Krucza–Wspólna ministry wing. Uses the map outlines for shell replacement and the shared facade kit for street fronts and night lighting. |
 | `landmarks/fronts.gd` | Landmark area: the kept skins (SKINS), the street blocks with modelled fronts, the photo fronts and the single houses' fronts. Uses only itself, `common.gd` and the kit. |
 | `models.gd` | Meshes of everything that moves (cars, buses, trams, people) and shared materials. |
 | `props.gd`, `park_props_life.gd`, `park_props_play.gd`, `park_props_water.gd` | Box-built props in the actors' material, one surface. |
