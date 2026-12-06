@@ -196,7 +196,10 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-06 (rows 234, 235: -549): then-main 45433 - 549 = 44884 in classic.
 ## The Żurawia and Wspólna ranges replace the shared ministry LoD2 collision in (-2, 1).
 ## Fresh scoped runtime and prebuilt measurements match by class.
-const TOTAL := 44884
+## 2026-12-06 (rows 236, 237: +16): then-main 44884 + 16 = 44900 in classic.
+## At M36 (2, -1), 22 landmark faces replace 22 LoD2 faces. The new landmark guard
+## also moves 16 nearby fence faces from soft to hard collision.
+const TOTAL := 44900
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (until the
 ## switch-on of 2026-12-05 the palette's key was classic and verify ran TOTAL; since then it runs this,
 ## the panels look's faces, which are typed's face for face: check_barrier_look 7): -147 faces, the typed fences' rails collide with one face
@@ -245,7 +248,10 @@ const TOTAL := 44884
 ## 2026-12-06 (rows 234, 235: -551): then-main 45152 - 551 = 44601 in panels.
 ## The Żurawia and Wspólna ranges replace the shared ministry LoD2 collision in (-2, 1).
 ## Fresh scoped runtime and prebuilt measurements match by class.
-const TOTAL_TYPED := 44601
+## 2026-12-06 (rows 236, 237: +8): then-main 44601 + 8 = 44609 in panels.
+## At M36 (2, -1), 22 landmark faces replace 22 LoD2 faces. The new landmark guard
+## also moves 8 nearby fence faces from soft to hard collision.
+const TOTAL_TYPED := 44609
 
 var problems: Array[String] = []
 var verbose := false

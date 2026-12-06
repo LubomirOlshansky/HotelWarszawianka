@@ -50,7 +50,7 @@ const PRAGA_APPROACH := {
 	"burke": [Vector2(2127.3, -2520.3), Vector2(2117.0, -2521.5), 4.5],
 }
 
-## Rows 230–235: take off from the street or yard and aim just inside the model's roof.
+## Rows 230–237: take off from the street or yard and aim just inside the model's roof.
 ## Nearby roofs can intercept the longer approach. A taller neighbour shares cells at Prosta.
 const MODEL_APPROACH := {
 	"m1": [Vector2(536.0, -2756.0), Vector2(554.0, -2769.0), 14.0],
@@ -81,6 +81,16 @@ const MODEL_APPROACH := {
 	"m28": [Vector2(-3107, -1545), Vector2(-3085, -1540), 8.0],
 	"m29": [Vector2(-909, -259), Vector2(-891, -266), 9.0],
 	"m30": [Vector2(-285, 1030), Vector2(-268, 1035), 11.0],
+	"m31": [Vector2(-2061, -1933), Vector2(-2059, -1951), 10.0],
+	"m32": [Vector2(-2273, -36), Vector2(-2256, -42), 10.0],
+	"m33": [Vector2(-380, 531), Vector2(-391, 550), 8.0],
+	"m34": [Vector2(-2986, 162), Vector2(-2968, 162), 12.0],
+	"m35": [Vector2(1795, -1461), Vector2(1795, -1479), 8.0],
+	"m36": [Vector2(1491, -134), Vector2(1491, -152), 4.0],
+	"m37": [Vector2(2037, -1511), Vector2(2037, -1493), 9.0],
+	"m38": [Vector2(-2137, 308), Vector2(-2142, 291), 12.0],
+	"m39": [Vector2(-2213, 331), Vector2(-2217, 313), 9.0],
+	"m40": [Vector2(-1082, 1560), Vector2(-1082, 1542), 7.0],
 }
 
 var map: Node3D
