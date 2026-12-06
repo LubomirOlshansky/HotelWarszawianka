@@ -364,7 +364,6 @@ nowolipie17b.md
 nozyk.md
 ns4a.md
 nsa.md
-ochota.md
 offices.md
 opera_kameralna.md
 orly.md
