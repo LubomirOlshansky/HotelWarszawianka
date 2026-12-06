@@ -15,10 +15,12 @@ and a reader wrote shared state (the NaN car, #880).
 
 ## Decision
 - Every height store is saved in the prebuilt index and made at setup; no height read writes.
-- Bake seams join the pieces of one level; roads and paths carry level tags; lanes and road guards
-  read only road and tram pieces (`deck_height(..., lanes=true)`).
+- Bake seams join the pieces of one level (deck groups `dk`); lanes and road guards read road and
+  tram pieces first (`deck_height(..., lanes=true)`), falling back to every piece of the group
+  when it has none.
 - Portal lids are levels kept in the seam store (`HEIGHTS_VERSION` 3).
-- A new sunken or raised place is data in the stores, not a new branch in `terrain_height`.
+- Phase 2 (proposed, not decided): level tags on every road and path, and new sunken or raised
+  places as data in the stores instead of new branches in `terrain_height`.
 
 ## Consequences
 - After a change to the stores the derived index needs a re-bake before a store build.

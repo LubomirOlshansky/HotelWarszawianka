@@ -17,11 +17,12 @@ the problem.
 ## Decision
 - `time_of_day.gd` alone writes the night globals (`night_share`, `night_hours`, `night_sky`).
 - `night_look.gd` holds the phases and their numbers; scripts ask `tod.lit()` / `tod.is_night()`.
+- Shader lamp constants may exist only where they equal `NightLook`'s (`nightsync` compares them).
 - A fixed look pins its own phase; `--night-phase=NAME` pins any for sheets and tests.
 - No NightLightDirector.
 
 ## Consequences
-- A new lit thing reads a global or asks the clock; a number copied into a shader fails `nightsync`.
+- A new lit thing reads a global or asks the clock; a copied number that differs from `NightLook` fails `nightsync`.
 - Neon and LED screens have no hours (stay on); map-edge windows follow homes (F's defaults).
 
 ## Revisit when

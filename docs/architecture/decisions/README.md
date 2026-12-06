@@ -20,9 +20,12 @@ undo it by accident:
 - a budget, ratchet, guard or gate, or a tool or service the pipeline depends on;
 - a root cause that showed a pattern must never come back (the record names the guard).
 
-A pull request whose files are on the list in `tools/check_decisions.py` (`DECISION_PATHS`:
-project settings, export and release scripts, CI, the verify step list, the architecture pages,
-the quality tiers, CLAUDE.md) must add or change a record, or say why not in its change note:
+**One rule:** a new or changed decision gets a record, whatever files it touches. The check can
+only see paths, so a pull request whose files are on the list in `tools/check_decisions.py`
+(`DECISION_PATHS`: project settings, export and release scripts, CI, the quality tiers, settings
+defaults, the game clock's numbers, the architecture pages, the TDD, CLAUDE.md) and that adds or
+changes no record must say in its change note which record it applies, or that it decides
+nothing:
 
 ```markdown
 ## Decisions
@@ -35,6 +38,9 @@ or
 ## Decisions
 - none: a new check for an existing rule
 ```
+
+`none` is only for a change that applies an existing decision or decides nothing; it is never a
+way to skip the record for a new decision.
 
 A record that only grows a guard of an existing decision changes that record (its `Guards` line
 and a line under History) rather than starting a new one.

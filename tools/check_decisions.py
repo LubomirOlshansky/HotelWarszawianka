@@ -21,6 +21,7 @@ Prints "check_decisions: OK" and exits 0, or one line per problem and exits 1.
 
 from __future__ import annotations
 
+import importlib.util
 import re
 import subprocess
 import sys
@@ -48,9 +49,12 @@ DECISION_PATHS = (
     "game/export_presets.cfg",
     "game/scripts/tiers.gd",
     "game/scripts/gpu_quirks.gd",
+    "game/scripts/settings.gd",
+    "game/data/pacing.json",
     ".github/workflows/",
     "tools/ci_tier.py",
     "tools/check_architecture.py",
+    "tools/check_decisions.py",
     "tools/export_ios.sh",
     "tools/export_android.sh",
     "tools/release.sh",
@@ -65,6 +69,14 @@ NOT_DECISION_PATHS = (
     "docs/architecture/decisions.md",
     REC_DIR + "/",
 )
+
+
+def _changelog():
+    """tools/changelog.py as a module, for its change-note parser (one reading of a note for both checks)."""
+    spec = importlib.util.spec_from_file_location("_changelog_for_decisions", ROOT / "tools" / "changelog.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def _field(text: str, name: str) -> str | None:
@@ -140,11 +152,16 @@ def check_index(root: Path, recs: dict[str, dict]) -> list[str]:
     if "## Decision records" not in text:
         return ["%s: missing the '## Decision records' table" % INDEX]
     block = text.split("## Decision records", 1)[1].split("\n## ", 1)[0]
+    table = [ln.strip() for ln in block.splitlines() if ln.strip().startswith("|")]
+    if len(table) < 2 or not re.match(r"^\|\s*Record\s*\|\s*Decision\s*\|\s*Area\s*\|\s*Date\s*\|\s*Status\s*\|$", table[0]) \
+            or not re.match(r"^\|(\s*-{3,}\s*\|){5}$", table[1]):
+        problems.append("%s: the index table must start with '| Record | Decision | Area | Date | Status |' and its '| --- |' line" % INDEX)
+        table = [ln for ln in table if "ADR-" in ln]
+    else:
+        table = table[2:]
     seen: list[str] = []
     row_re = re.compile(r"^\| \[ADR-(\d{4})\]\(decisions/([^)]+)\) \| (.+?) \| (\S+) \| (\S+) \| (.+?) \|$")
-    for ln in block.splitlines():
-        if not ln.startswith("| [ADR-"):
-            continue
+    for ln in table:
         m = row_re.match(ln)
         if not m:
             problems.append("%s: index row not '| [ADR-NNNN](decisions/FILE) | title | area | date | status |': %s" % (INDEX, ln[:80]))
@@ -177,45 +194,55 @@ def _is_decision_path(path: str) -> bool:
     return any(path == p or (p.endswith("/") and path.startswith(p)) for p in DECISION_PATHS)
 
 
-def check_changed(root: Path, changed: list[str], recs: dict[str, dict]) -> list[str]:
-    """A change touching DECISION_PATHS adds or changes a record, or its change note says which or why not."""
-    hits = [p for p in changed if _is_decision_path(p)]
-    if not hits:
-        return []
-    if any(p.startswith(REC_DIR + "/") and p != REC_DIR + "/README.md" for p in changed):
-        return []
+def check_changed(root: Path, changed: list[tuple[str, str]], recs: dict[str, dict]) -> list[str]:
+    """`changed` is [(git status letter, path)]. A record is never deleted. A change touching
+    DECISION_PATHS adds or changes a record (a file NNNN-name.md directly in the folder), or its
+    change note has a "## Decisions" section naming a record or saying "none: why"."""
     problems: list[str] = []
-    notes = [p for p in changed if p.startswith(CHANGES + "/") and p.endswith(".md") and not p.endswith("README.md")]
+    rec_files: list[str] = []
+    for status, path in changed:
+        if not path.startswith(REC_DIR + "/"):
+            continue
+        rest = path[len(REC_DIR) + 1:]
+        if "/" in rest or not NAME.match(rest):
+            continue
+        if status.startswith("D"):
+            problems.append("%s: a record is never deleted; set its Status to 'replaced by ADR-NNNN' or 'retired'" % path)
+        else:
+            rec_files.append(path)
+    paths = [p for _, p in changed]
+    hits = [p for p in paths if _is_decision_path(p)]
+    if not hits or rec_files:
+        return problems
+    notes = [p for st, p in changed if not st.startswith("D") and p.startswith(CHANGES + "/")
+             and p.endswith(".md") and not p.endswith("README.md")]
+    cl = _changelog() if notes else None
+    said = False
     for n in notes:
         f = root / n
         if not f.exists():
             continue
-        text = f.read_text(encoding="utf-8")
-        if "## Decisions" not in text:
-            continue
-        lines = [ln.strip() for ln in text.split("## Decisions", 1)[1].split("\n## ", 1)[0].splitlines() if ln.strip()]
-        ok = False
+        lines = cl.read_note(f)["sections"].get("Decisions", [])
         for ln in lines:
-            m = re.match(r"^- ADR-(\d{4})\b", ln)
+            m = re.match(r"^ADR-(\d{4})\b", ln)
             if m:
                 if m.group(1) in recs:
-                    ok = True
+                    said = True
                 else:
                     problems.append("%s: ## Decisions names ADR-%s, which does not exist" % (n, m.group(1)))
-            elif re.match(r"^- none: \S.{7,}", ln):
-                ok = True
+            elif re.match(r"^none: \S.{7,}", ln):
+                said = True
             else:
                 problems.append("%s: ## Decisions lines are '- ADR-NNNN' or '- none: why (8+ characters)': %s" % (n, ln[:60]))
-        if ok and not problems:
-            return []
-    problems.append(
-        "this change touches %s, where technical decisions are made: add or change a record in %s/ "
-        "(README.md says how), or add '## Decisions' with '- ADR-NNNN' or '- none: why' to its change note"
-        % (", ".join(hits[:4]) + (" and %d more" % (len(hits) - 4) if len(hits) > 4 else ""), REC_DIR))
+    if not said:
+        problems.append(
+            "this change touches %s, where technical decisions are made: add or change a record in %s/ "
+            "(README.md says how), or add '## Decisions' with '- ADR-NNNN' or '- none: why' to its change note"
+            % (", ".join(hits[:4]) + (" and %d more" % (len(hits) - 4) if len(hits) > 4 else ""), REC_DIR))
     return problems
 
 
-def run(root: Path, changed: list[str] | None) -> list[str]:
+def run(root: Path, changed: list[tuple[str, str]] | None) -> list[str]:
     recs, problems = read_records(root)
     problems += check_index(root, recs)
     if changed is not None:
@@ -251,7 +278,8 @@ def selftest() -> list[str]:
     base = {REC_DIR + "/0001-one-way.md": rec, REC_DIR + "/README.md": "x", INDEX: index % row}
 
     def expect(name: str, files: dict[str, str], changed: list[str] | None, ok: bool, needle: str = "") -> None:
-        got = run(tree(files), changed)
+        got = run(tree(files), None if changed is None else
+                  [(c[0], c[1]) if isinstance(c, tuple) else ("M", c) for c in changed])
         if ok and got:
             fails.append("%s: expected OK, got %s" % (name, got[0]))
         if not ok and not got:
@@ -285,6 +313,17 @@ def selftest() -> list[str]:
     expect("inventory page is not a decision path", base, ["docs/architecture/systems.md"], True)
     expect("other architecture page is", base, ["docs/architecture/extending.md"], False, "where technical decisions")
     expect("plain code is not", base, ["game/scripts/car.gd"], True)
+    expect("deleted record", base, [("D", REC_DIR + "/0002-gone.md")], False, "never deleted")
+    expect("deleted record does not satisfy", base, ["CLAUDE.md", ("D", REC_DIR + "/0002-gone.md")], False, "never deleted")
+    expect("nested file is not a record", base, ["CLAUDE.md", REC_DIR + "/fixtures/0001-x.md"], False, "where technical decisions")
+    expect("Decisions text in the player's line", {**base, CHANGES + "/2026-12-06-a.md": "- see ## Decisions ADR-0001\n"},
+           ["CLAUDE.md", CHANGES + "/2026-12-06-a.md"], False, "where technical decisions")
+    expect("wrapped none line", {**base, CHANGES + "/2026-12-06-a.md": "## Decisions\n- none: a new check\n  for an existing rule\n"},
+           ["CLAUDE.md", CHANGES + "/2026-12-06-a.md"], True)
+    expect("index without header", {**base, INDEX: (index % row).replace("| Record | Decision | Area | Date | Status |\n| --- | --- | --- | --- | --- |\n", "")},
+           None, False, "index table must start")
+    expect("indented extra row", {**base, INDEX: index % (row + "  | [ADR-0009](decisions/0009-x.md) | X | process | 2026-12-06 | accepted |\n")},
+           None, False, "no record file")
     top.cleanup()
     return fails
 
@@ -305,12 +344,16 @@ def main(argv: list[str]) -> int:
     for a in argv:
         if a.startswith("--changed="):
             base = a.split("=", 1)[1]
-            out = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-only", base, "HEAD"],
+            out = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-status", "--no-renames", base, "HEAD"],
                                  capture_output=True, text=True)
             if out.returncode != 0:
                 print("check_decisions: git diff %s failed: %s" % (base, out.stderr.strip()))
                 return 1
-            changed = [ln.strip() for ln in out.stdout.splitlines() if ln.strip()]
+            changed = []
+            for ln in out.stdout.splitlines():
+                parts = ln.split("\t")
+                if len(parts) >= 2:
+                    changed.append((parts[0], parts[-1]))
     problems = run(ROOT, changed)
     for p in problems:
         print("check_decisions: %s" % p)

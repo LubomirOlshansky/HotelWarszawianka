@@ -107,9 +107,10 @@ tools/export_android.sh [--skip-city|--apk]   # the signed Play AAB
   read the area's records in `docs/architecture/decisions.md`. A PR that makes a technical decision
   (an owner or pattern, a default players get, a platform path, a budget, guard or gate, a tool the
   pipeline depends on, a root cause that must not return) adds or updates a record in
-  `docs/architecture/decisions/` (README there; `python3 -I tools/check_decisions.py --next`), or
-  its change note says `## Decisions` / `- none: why`; `tools/check_decisions.py` (verify step
-  `decisions`, CI `--changed`) asks for it when the PR touches the paths where decisions are made.
+  `docs/architecture/decisions/` (README there; `python3 -I tools/check_decisions.py --next`).
+  `tools/check_decisions.py` (verify step `decisions`, CI `--changed`) asks for it when the PR
+  touches the paths where decisions are made; a PR there that decides nothing new names the record
+  it applies or says why in its change note (`## Decisions` / `- ADR-NNNN` or `- none: why`).
 - **Add-ons check.** Whenever you create or change NPC/agent behaviour or a conversation, decide
   on Beehave / Dialogue Manager first (skills `beehave-trees`, `dialogue-scenes`) and write
   "used / not used, because ..." in the PR. Default: not used outside the police and authored

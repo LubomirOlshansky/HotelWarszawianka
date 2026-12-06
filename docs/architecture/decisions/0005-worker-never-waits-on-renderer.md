@@ -5,7 +5,7 @@
 - PRs: #1165, #1243 (hang diagnostics), #1368 (GPU name read on the main thread)
 - Area: city
 - Owner: game/scripts/sector_streamer.gd (`_join_worker`), game/tools/worker_main_thread.json
-- Guards: verify step `workerbuild` (check_worker_build.gd builds sectors on a thread while the main thread sleeps); `worker_main_thread.json` lists functions that run on the main thread only; `_join_worker` reports a wait over 30 s (prebuilt) / 120 s (runtime) as `hang` / `stall`
+- Guards: verify step `architecture` (the static lint: `worker_main_thread.json` lists functions that run on the main thread only); verify step `workerbuild` (a hang test: check_worker_build.gd builds the listed sites, today only the Palace, on a thread while the main thread sleeps; TD-41 widens it); `_join_worker` reports a wait over 30 s (prebuilt) / 120 s (runtime) as `hang` / `stall`
 
 ## Context
 From #1100 to #1165 the runtime city hung for good whenever the main thread joined the worker
