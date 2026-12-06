@@ -703,3 +703,332 @@ func _lubomirskich_hip(eave: float) -> void:
 	_tri(Vector3(south_outer.x, eave, south_outer.y), Vector3(south_inner.x, eave, south_inner.y),
 			Vector3(south_inner.x, step_y, south_inner.y), -Vector3(_a.x, 0, _a.y), LUBOMIRSKICH_WALL,
 			Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, step_y - _g)
+
+
+# Krakowskie Przedmieście 87/89. The named map outlines claim both LoD2 runs.
+# The drawn plans keep the main facade lines and share the two party-wall corners.
+const KP_PARTY_WEST := Vector2(-760.1, -1429.4)
+const KP_PARTY_EAST := Vector2(-735.3, -1426.9)
+const JOHNA_WALL := Color("#c7bda6")
+const JOHNA_TRIM := Color("#e5d7b8")
+const JOHNA_FRAME := Color("#f4f0e5")
+const JOHNA_MANSARD := Color("#743322")
+const JOHNA_HIP := Color("#8b4029")
+const PRAZMOWSKICH_WALL := Color("#d8c498")
+const PRAZMOWSKICH_TRIM := Color("#a78b66")
+const PRAZMOWSKICH_FRAME := Color("#f5f0df")
+const PRAZMOWSKICH_TILE := Color("#c05a34")
+const PRAZMOWSKICH_COURT_TILE := Color("#b4502e")
+const KP_SHOP_GLASS := Color("#786a54")
+const KP87_89_IRON := Color("#49453f")
+const JOHNA_CANOPY := Color("#425846")
+const PRAZMOWSKICH_CREST := Color("#eadbb8")
+const KP_ROOF_UV := Vector2(-1, -1)
+
+
+func _build_kamienica_johna(site: Dictionary) -> void:
+	var ring := PackedVector2Array([
+		Vector2(-756.1, -1440.1), Vector2(-735.5, -1438.0),
+		KP_PARTY_EAST, KP_PARTY_WEST,
+	])
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var eave := _g + 14.0
+	var break_y := _g + 17.6
+	var ridge_y := _g + 21.3
+	var roof_break := _ring_out(ring, -1.35)
+	_prism(ring, _g - 0.85, _g + 4.75, JOHNA_WALL.darkened(0.06), Color.TRANSPARENT)
+	_prism(ring, _g + 4.75, eave, JOHNA_WALL, Color.TRANSPARENT)
+	for i in ring.size():
+		var j := (i + 1) % ring.size()
+		_kp_roof_face([
+			_kp_vertex(ring[i], eave), _kp_vertex(ring[j], eave),
+			_kp_vertex(roof_break[j], break_y), _kp_vertex(roof_break[i], break_y),
+		], JOHNA_MANSARD)
+	var west := roof_break[0].lerp(roof_break[3], 0.5)
+	var east := roof_break[1].lerp(roof_break[2], 0.5)
+	var ridge_w := _kp_vertex(west.lerp(east, 0.25), ridge_y)
+	var ridge_e := _kp_vertex(west.lerp(east, 0.75), ridge_y)
+	var nw := _kp_vertex(roof_break[0], break_y)
+	var ne := _kp_vertex(roof_break[1], break_y)
+	var se := _kp_vertex(roof_break[2], break_y)
+	var sw := _kp_vertex(roof_break[3], break_y)
+	_kp_roof_face([nw, ne, ridge_e, ridge_w], JOHNA_HIP)
+	_kp_roof_face([ne, se, ridge_e], JOHNA_HIP)
+	_kp_roof_face([se, sw, ridge_w, ridge_e], JOHNA_HIP)
+	_kp_roof_face([sw, nw, ridge_w], JOHNA_HIP)
+	_kp_ridge_cap(ridge_w, ridge_e, JOHNA_HIP)
+	kit_front(ring[0], ring[1])
+	for share: float in [0.16, 0.82]:
+		var stack := ridge_w.lerp(ridge_e, share)
+		var local := Vector2(stack.x, stack.z) - _o
+		kit_chimney(local.dot(_a), local.dot(_b) - 0.25, ridge_y - 1.2, 2.55, JOHNA_TRIM, 1.45)
+	var vent := ridge_w.lerp(ridge_e, 0.49)
+	var vent_local := Vector2(vent.x, vent.z) - _o
+	kit_chimney(vent_local.dot(_a), vent_local.dot(_b), ridge_y - 0.6, 0.97, JOHNA_TRIM, 0.64)
+
+	kit_ledge_ring(ring, _g - 0.10, 0.65, JOHNA_WALL.darkened(0.19), 0.11)
+	kit_cornice_ring(ring, eave - 0.27, JOHNA_TRIM, 0.27, 0.19)
+	for edge: int in [0, 1, 3]:
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		_johna_street(width, edge)
+		var positions: Array = [0.17, 0.335, 0.50, 0.665, 0.83] if edge == 0 else [0.31, 0.68]
+		# On the steep skirt, the plane climbs 3.6 m in the 1.35 m parallel inset.
+		for fraction: float in positions:
+			var depth := 0.64
+			kit_dormer(_w(width * fraction, -depth), out, eave + 3.6 * depth / 1.35,
+					Color("#574840"), JOHNA_FRAME)
+	_collide(ring)
+
+
+func _build_kamienica_prazmowskich(site: Dictionary) -> void:
+	var west_end := Vector2(-767.2, -1413.2)
+	var west_court_end := Vector2(-755.0, -1411.0)
+	var west_court_head := Vector2(-753.6, -1420.0)
+	var east_court_head := Vector2(-745.9, -1419.0)
+	var east_court_end := Vector2(-745.9, -1409.7)
+	var east_end := Vector2(-734.1, -1407.0)
+	var ring := PackedVector2Array([KP_PARTY_WEST, KP_PARTY_EAST, east_end,
+		east_court_end, east_court_head, west_court_head, west_court_end, west_end])
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var eave := _g + 15.3
+	var ridge := _g + 22.1
+	_prism(ring, _g - 0.85, _g + 4.14, PRAZMOWSKICH_WALL.darkened(0.08), Color.TRANSPARENT)
+	_prism(ring, _g + 4.14, eave, PRAZMOWSKICH_WALL, Color.TRANSPARENT)
+	# Each side ridge meets the cross ridge between its outer corner and the head of the court.
+	# The two hips and two valleys use the same endpoints as the cross roof.
+	var west_ridge := _kp_vertex(KP_PARTY_WEST.lerp(west_court_head, 0.53), ridge)
+	var east_ridge := _kp_vertex(KP_PARTY_EAST.lerp(east_court_head, 0.52), ridge)
+	var west_gable := _kp_vertex(west_end.lerp(west_court_end, 0.50), ridge)
+	var east_gable := _kp_vertex(east_end.lerp(east_court_end, 0.50), ridge)
+	var nw := _kp_vertex(KP_PARTY_WEST, eave)
+	var ne := _kp_vertex(KP_PARTY_EAST, eave)
+	var cw := _kp_vertex(west_court_head, eave)
+	var ce := _kp_vertex(east_court_head, eave)
+	_kp_roof_face([nw, ne, east_ridge, west_ridge], PRAZMOWSKICH_TILE)
+	_kp_roof_face([ce, cw, west_ridge, east_ridge], PRAZMOWSKICH_COURT_TILE)
+	_kp_ridge_cap(west_ridge, east_ridge, PRAZMOWSKICH_COURT_TILE)
+	for wing: Array in [
+		[nw, _kp_vertex(west_end, eave), _kp_vertex(west_court_end, eave), cw, west_gable, west_ridge],
+		[ne, _kp_vertex(east_end, eave), _kp_vertex(east_court_end, eave), ce, east_gable, east_ridge],
+	]:
+		_kp_roof_face([wing[0], wing[1], wing[4], wing[5]], PRAZMOWSKICH_TILE)
+		_kp_roof_face([wing[2], wing[3], wing[5], wing[4]], PRAZMOWSKICH_COURT_TILE)
+		var a: Vector3 = wing[1]
+		var b: Vector3 = wing[2]
+		var out := Vector3(b.z - a.z, 0.0, a.x - b.x).normalized()
+		if out.z < 0.0:
+			out = -out
+		_tri(a, b, wing[4], out, PRAZMOWSKICH_WALL, KP_ROOF_UV, KP_ROOF_UV, KP_ROOF_UV, -1.0)
+	_prazmowskich_roof_details(ring, [west_ridge, east_ridge, west_gable, east_gable], eave)
+	kit_ledge_ring(ring, _g - 0.08, 0.59, PRAZMOWSKICH_TRIM.darkened(0.16), 0.11)
+	kit_cornice_ring(ring, eave - 0.24, PRAZMOWSKICH_CREST, 0.24, 0.22)
+	for edge: int in [1, 7]:
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		_prazmowskich_street(width, eave, edge == 1)
+
+	# The stair projection touches the court head and leaves the southern end of the court open.
+	var width := kit_front(west_court_head, east_court_head)
+	var stair := _rect(width * 0.5, 1.28, 2.75, 1.34)
+	_prism(stair, _g - 0.85, _g + 11.8, PRAZMOWSKICH_WALL, Color("#625652"))
+	kit_face(2.62)
+	kit_night("flats_warm")
+	kit_casements(kit_rhythm(width * 0.5 - 2.31, width * 0.5 + 2.31, [1, 1, 1, 1]),
+			[_g + 1.2, _g + 4.5, _g + 7.8], 2.72, 0.46, PRAZMOWSKICH_FRAME,
+			PAL_GLASS_DARK, Bars.MULLION, false)
+	for edge: int in [3, 4, 5]:
+		var a := ring[edge]
+		var b := ring[edge + 1]
+		var court_width := kit_front_out(a, b, _out(ring, a, b))
+		kit_flat(6.0)
+		kit_night("flats_warm")
+		# The stair screens the lower central court wall.
+		var levels := [_g + 12.6] if edge == 4 else [_g + 2.0, _g + 5.4, _g + 9.1, _g + 12.6]
+		kit_panes(_spread(1.23, court_width - 1.23, 3), levels, 1.03, 1.44, PAL_GLASS_DARK)
+	_collide(stair)
+	_collide(ring)
+
+
+func _kp_vertex(at: Vector2, y: float) -> Vector3:
+	return Vector3(at.x, y, at.y)
+
+
+## Follow the shared ridge and valley vertices even when the two eaves are skewed in plan.
+func _kp_roof_face(points: Array[Vector3], tile: Color) -> void:
+	for i in range(1, points.size() - 1):
+		var normal := (points[i] - points[0]).cross(points[i + 1] - points[0]).normalized()
+		if normal.y < 0.0:
+			normal = -normal
+		_tri(points[0], points[i], points[i + 1], normal, tile,
+				KP_ROOF_UV, KP_ROOF_UV, KP_ROOF_UV, -1.0)
+
+
+## Clay ridge covering above the adjoining pitches.
+func _kp_ridge_cap(a: Vector3, b: Vector3, tile: Color) -> void:
+	var side := Vector3.UP.cross(b - a).normalized() * 0.14
+	var seat := Vector3.DOWN * 0.30
+	var roll := Vector3.UP * 0.11
+	_kp_roof_face([a + side + seat, b + side + seat, b + roll, a + roll], tile.darkened(0.14))
+	_kp_roof_face([a - side + seat, b - side + seat, b + roll, a + roll], tile.darkened(0.08))
+
+
+func _johna_street(width: float, edge: int) -> void:
+	var weights := [1, 1, 1, 1, 1] if edge == 0 else [1, 1, 1, 1]
+	var bays := kit_rhythm(0.32, width - 0.32, weights)
+	kit_flat(6.0)
+	kit_night("flats_warm")
+	var hw := 0.68 if edge == 0 else 0.56
+	var base := JOHNA_WALL.darkened(0.06)
+	kit_joints(0.05, width - 0.05, _g + 0.72, _g + 4.35, width, 0.62, base)
+	kit_ledge(0.05, width - 0.05, _g + 4.75, 0.24, JOHNA_TRIM, 0.14)
+	for u: float in bays:
+		kit_tenement_window(u, _g + 5.63, 2.55, hw, JOHNA_FRAME,
+				JOHNA_TRIM, Head.LINTEL, PAL_GLASS_DARK, Bars.TEE)
+		kit_tenement_window(u, _g + 10.13, 2.01, hw * 0.94, JOHNA_FRAME,
+				JOHNA_TRIM, Head.ARCH, PAL_GLASS_DARK, Bars.TEE)
+		var shop_hw := minf(hw + 0.35, width / bays.size() * 0.35)
+		kit_face(0.033)
+		kit_gateway(u, _g + 0.13, 2.53, shop_hw, JOHNA_TRIM.darkened(0.21))
+		if edge != 3:
+			kit_lobby(u - shop_hw + 0.11, u + shop_hw - 0.11, 2.4, KP_SHOP_GLASS, true)
+			_kquad(u - 0.045, u + 0.045, _g + 0.15, _g + 2.4, 0.18, KP87_89_IRON)
+		else:
+			kit_panes([u], [_g + 0.26], shop_hw * 1.66, 2.12, PAL_GLASS_DARK, 0.112)
+		kit_face(0.0)
+	if edge == 3:
+		return
+	kit_lesenes(0.27, width - 0.27, _g + 5.0, _g + 13.42, bays.size() + 1, JOHNA_TRIM, 0.23)
+	_johna_shop_canopy(width)
+
+
+## The zinc canopy over both square fronts. The rolled seams follow its fall to the street.
+func _johna_shop_canopy(width: float) -> void:
+	var left := 0.46
+	var right := width - left
+	var high := _g + 4.62
+	var low := _g + 3.43
+	var depth := 1.35
+	var a := _kp_vertex(_w(left, 0), high)
+	var b := _kp_vertex(_w(right, 0), high)
+	var c := _kp_vertex(_w(right, depth), low)
+	var d := _kp_vertex(_w(left, depth), low)
+	_kp_roof_face([a, b, c, d], JOHNA_CANOPY)
+	var underside := Vector3.DOWN * 0.04
+	_quad(a + underside, b + underside, c + underside, d + underside,
+			Vector3.DOWN, JOHNA_CANOPY.darkened(0.28))
+	for u: float in _spread(left + 0.36, right - 0.36, roundi(width / 0.9)):
+		_kp_roof_face([
+			_kp_vertex(_w(u - 0.028, 0.02), high + 0.028),
+			_kp_vertex(_w(u + 0.028, 0.02), high + 0.028),
+			_kp_vertex(_w(u + 0.028, depth), low + 0.050),
+			_kp_vertex(_w(u - 0.028, depth), low + 0.050),
+		], JOHNA_CANOPY.darkened(0.23))
+	_kbox(left, right, depth - 0.06, depth + 0.035, low - 0.12, low + 0.013,
+			JOHNA_CANOPY.darkened(0.18))
+
+
+func _prazmowskich_roof_details(ring: PackedVector2Array, ridges: Array[Vector3], eave: float) -> void:
+	var party_width := kit_front(KP_PARTY_EAST, KP_PARTY_WEST)
+	_kbox(0.22, party_width - 0.22, -0.27, 0, eave, eave + 0.88, PRAZMOWSKICH_CREST.darkened(0.12))
+	_kbox(0.20, party_width - 0.20, -0.29, 0.025, eave + 0.88, eave + 1.04, Color("#8d7c71"))
+	for edge: int in [7, 1]:
+		var is_east := edge == 1
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		var near := ridges[1] if is_east else ridges[0]
+		var far := ridges[3] if is_east else ridges[2]
+		var gable_end := b if is_east else a
+		var junction := a if is_east else b
+		# Solve the two triangles that make this outer slope. Their shared diagonal is
+		# junction-to-gable ridge, the same one used by the emitted roof.
+		var end_low := _kp_vertex(gable_end, eave)
+		var join_low := _kp_vertex(junction, eave)
+		var plane := Plane(join_low, end_low, far)
+		var upper := Plane(join_low, far, near)
+		for share: float in ([0.24, 0.76] if is_east else [0.22, 0.50, 0.78]):
+			var at := _w(width * share, -1.32)
+			var ray := _kp_vertex(at, 0.0)
+			var height := (plane.d - plane.normal.dot(ray)) / plane.normal.y
+			var triangle := PackedVector2Array([junction, gable_end, Vector2(far.x, far.z)])
+			if not Geometry2D.is_point_in_polygon(at, triangle):
+				height = (upper.d - upper.normal.dot(ray)) / upper.normal.y
+			kit_dormer(at, out, height, PRAZMOWSKICH_COURT_TILE.darkened(0.24),
+					PRAZMOWSKICH_FRAME)
+		var chimney := far.lerp(near, 0.20 if is_east else 0.32)
+		var local := Vector2(chimney.x, chimney.z) - _o
+		kit_chimney(local.dot(_a), local.dot(_b), chimney.y - 0.98, 2.43, PRAZMOWSKICH_CREST, 1.12)
+	kit_front(KP_PARTY_EAST, KP_PARTY_WEST)
+	for f: float in [0.12, 0.68]:
+		var chimney := ridges[0].lerp(ridges[1], f)
+		var local := Vector2(chimney.x, chimney.z) - _o
+		kit_chimney(local.dot(_a), local.dot(_b), chimney.y - 0.82, 2.10, PRAZMOWSKICH_CREST, 1.05)
+
+
+func _prazmowskich_street(width: float, eave: float, is_east: bool) -> void:
+	var weights := [1, 1, 1.2, 1, 1] if is_east else [1.06, 1, 1, 0.95, 1, 1, 1.06]
+	var bays := kit_rhythm(0.38, width - 0.38, weights)
+	kit_flat(6.0)
+	kit_night("flats_warm")
+	var hw := 0.64 if is_east else 0.53
+	var base := PRAZMOWSKICH_WALL.darkened(0.08)
+	kit_joints(0.05, width - 0.05, _g + 0.65, _g + 3.85, width, 0.58, base)
+	kit_ledge(0.055, width - 0.055, _g + 4.14, 0.24, PRAZMOWSKICH_TRIM, 0.12)
+	for i in bays.size():
+		var u := bays[i]
+		kit_tenement_window(u, _g + 5.08, 2.53, hw, PRAZMOWSKICH_FRAME,
+				PRAZMOWSKICH_TRIM, Head.GABLE if is_east and i == 2 else Head.HOOD)
+		kit_tenement_window(u, _g + 8.96, 2.23, hw * 0.96, PRAZMOWSKICH_FRAME,
+				PRAZMOWSKICH_TRIM, Head.LINTEL)
+		kit_tenement_window(u, _g + 12.43, 1.57, hw * 0.91, PRAZMOWSKICH_FRAME,
+				PRAZMOWSKICH_TRIM.lightened(0.12), Head.NONE)
+		kit_face(0.033)
+		if is_east and i == 2:
+			kit_gateway(u, _g + 0.06, 2.53, 1.14, PRAZMOWSKICH_TRIM)
+		elif is_east:
+			kit_gateway(u, _g + 0.18, 2.31, 0.89, PRAZMOWSKICH_TRIM)
+			kit_lobby(u - 0.78, u + 0.78, 2.22, KP_SHOP_GLASS, true)
+			_kquad(u - 0.039, u + 0.039, _g + 0.16, _g + 2.22, 0.178, KP87_89_IRON)
+		elif i in [0, 3, 6]:
+			kit_gateway(u, _g + 0.12, 2.36, 0.79, PRAZMOWSKICH_TRIM)
+		else:
+			kit_shopfront(u, _g + 0.28, _g + 2.91, 0.79, KP87_89_IRON, PAL_GLASS_DARK, base)
+		kit_face(0.0)
+	if is_east:
+		var centre := bays[2]
+		for y: float in [_g + 4.91, _g + 8.81, _g + 12.28]:
+			kit_balcony_run(centre - 1.11, centre + 1.11, y, Rail.SCREEN, KP87_89_IRON,
+					PRAZMOWSKICH_CREST, 0.62, PRAZMOWSKICH_WALL)
+		_prazmowskich_crest(centre, eave)
+
+
+## The shaped Rococo crown over the centre axis. Its coping extends into the rising tile plane.
+func _prazmowskich_crest(centre: float, eave: float) -> void:
+	var profile := PackedVector2Array([
+		Vector2(-2.55, 0.10), Vector2(-2.05, 0.51), Vector2(-1.37, 0.62), Vector2(-0.90, 1.23),
+		Vector2(-0.49, 1.67), Vector2(0, 1.91), Vector2(0.49, 1.67), Vector2(0.90, 1.23),
+		Vector2(1.37, 0.62), Vector2(2.05, 0.51), Vector2(2.55, 0.10),
+	])
+	var v := 0.28
+	var bottom := eave - 0.42
+	var normal := Vector3(_b.x, 0, _b.y)
+	for i in profile.size() - 1:
+		var a := profile[i]
+		var b := profile[i + 1]
+		var front_a := _kp_vertex(_w(centre + a.x, v), eave + a.y)
+		var front_b := _kp_vertex(_w(centre + b.x, v), eave + b.y)
+		_quad(_kp_vertex(_w(centre + a.x, v), bottom), _kp_vertex(_w(centre + b.x, v), bottom),
+				front_b, front_a, normal, PRAZMOWSKICH_CREST)
+		_kp_roof_face([front_a, front_b, _kp_vertex(_w(centre + b.x, -2.32), front_b.y),
+				_kp_vertex(_w(centre + a.x, -2.32), front_a.y)], PRAZMOWSKICH_TRIM.lightened(0.16))
+	_disc(_kp_vertex(_w(centre, v + 0.058), eave + 0.92), normal, 0.53, 12, PRAZMOWSKICH_TRIM)
+	_disc(_kp_vertex(_w(centre, v + 0.092), eave + 0.92), normal, 0.38, 10, PRAZMOWSKICH_CREST)
+	kit_pediment(centre, 0.39, eave + 1.86, 0.46, PRAZMOWSKICH_CREST,
+			PRAZMOWSKICH_TRIM, 0.34)

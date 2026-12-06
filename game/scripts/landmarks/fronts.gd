@@ -331,6 +331,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"30302024", "30302026",  # Kamienica Johna and Kamienica Prażmowskich: rebuilt whole (old_town fronts fix, 2026-12-05).
 	"389854111",  # Prime Corporate Center is rebuilt from its shaft, wing and crown.
 	"239291184",  # Warsaw Towers replaces this street-block model.
 	"306124863",  # Astoria's whole office replaces this partial street block.
@@ -453,6 +454,8 @@ func _find_blocks() -> void:
 				sites[-1]["lod2_roof"] = true
 				if d.has("eaves") and (d["eaves"] as Array).size() == q.size():
 					sites[-1]["eaves"] = d["eaves"]
+			if d.has("plain"):
+				sites[-1]["plain"] = d["plain"]
 
 
 ## A covered filter bed: a flat grass plateau over the outline, lifted clear of the terrain under
@@ -499,7 +502,11 @@ func _build_block(site: Dictionary) -> void:
 	var oz: float = d["oz"]
 	var top: float = d["top"]
 	var piure: bool = site["block"] == PIURE_BLOCK
-	var plain_front: bool = site["block"] in PLAIN_FRONT_BLOCKS
+	# index.json `plain` (tools/block_eaves.py): the facade walls with the model's own panes in front
+	var plain := {}
+	for k in site.get("plain", []):
+		plain[int(k)] = true
+	var facade_i := -1
 	var piure_wins: Array = []
 	for grp: Dictionary in d["groups"]:
 		var col := Color(grp["color"])
@@ -508,6 +515,8 @@ func _build_block(site: Dictionary) -> void:
 		var panes := at + tris * 18
 		var wins: bool = piure and str(grp["color"]).to_lower() == PIURE_WINDOW
 		for i in tris:
+			if role == "facade":
+				facade_i += 1  # counted before any skip: block_eaves.py numbers every facade triangle
 			var q: Array[Vector3] = []
 			for k in 3:
 				var o := at + i * 18 + k * 6
@@ -532,8 +541,8 @@ func _build_block(site: Dictionary) -> void:
 			var ua := Vector2(Vector2(q[0].x, q[0].z).dot(t), q[0].y - _g)
 			var ub := Vector2(Vector2(q[1].x, q[1].z).dot(t), q[1].y - _g)
 			var uc := Vector2(Vector2(q[2].x, q[2].z).dot(t), q[2].y - _g)
-			if role == "facade" and plain_front:
-				_mode = M_STONE  # its own modelled windows only (PLAIN_FRONT_BLOCKS)
+			if role == "facade" and plain.has(facade_i):
+				_mode = M_STONE  # its own modelled windows only (index.json `plain`)
 				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, 0.0, false)
 			elif role == "facade":
 				_mode = seed
@@ -544,15 +553,48 @@ func _build_block(site: Dictionary) -> void:
 		at = panes + (tris if role == "glass" else 0)
 	if piure:
 		_piure_strips(piure_wins)
+	if not plain.is_empty():
+		_glaze_block(str(site["block"]), ox, oz, seed)
 	_mode = keep
 	_collide_raw(site)
 
 
-## Blocks whose `facade` walls are their main fronts, in front of their own modelled windows: the
-## building shader's windows on those walls stood among the model's, two grids of different
-## panes and sills over each other (F, 2026-11-26, Kamienica Roesslera i Hurtiga opposite St Anne's:
-## "some have artifacts"). Their facade walls are plain plaster in the block's colour.
-const PLAIN_FRONT_BLOCKS := ["30302033"]
+## game/data/street_blocks/panes.json (tools/block_eaves.py), read once when the first block is built.
+static var _pane_map: Dictionary = {}
+static var _pane_map_read := false
+static var _pane_lock := Mutex.new()
+
+
+## The glass behind the model's own window frames on its `plain` walls: one M_PANE quad per frame box,
+## lit at night like the kit's panes, in front of the wall and behind the frames. Without it the
+## frames stood on blank plaster; before 2026-12-05 the building shader's own windows stood there,
+## out of step with the frames (F's Plac Zamkowy shot).
+func _glaze_block(id: String, ox: float, oz: float, seed: float) -> void:
+	_pane_lock.lock()  # sectors build on the streamer's worker
+	if not _pane_map_read:
+		_pane_map_read = true
+		var parsed = JSON.parse_string(FileAccess.get_file_as_string(BLOCKS_DIR + "/panes.json"))
+		if parsed is Dictionary:
+			_pane_map = parsed
+	var list: Array = _pane_map.get(id, [])
+	_pane_lock.unlock()
+	var glass := Color("#2f3b44")
+	for i in range(0, list.size() - 7, 8):
+		var a := Vector2(float(list[i]) + ox, float(list[i + 1]) + oz)
+		var b := Vector2(float(list[i + 2]) + ox, float(list[i + 3]) + oz)
+		var y0 := _g + float(list[i + 4])
+		var y1 := _g + float(list[i + 5])
+		var n := Vector3(float(list[i + 6]), 0.0, float(list[i + 7]))
+		_mode = pack_pane(0, fposmod(seed * 7.31 + i * 0.1373, 1.0), fposmod(seed * 3.17 + i * 0.618034, 1.0))
+		_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y), n, glass)
+
+
+## Block fronts with the model's own windows: their `facade` walls took the building shader's
+## windows too, two grids of different panes and sills over each other (F, 2026-11-26, Kamienica
+## Roesslera i Hurtiga opposite St Anne's: "some have artifacts"; again 2026-12-05, Kamienica Johna
+## on Plac Zamkowy: "badly overlaid fronts"). The first fix listed one block by hand; the cause was
+## that nothing looked for the model's panes. tools/block_eaves.py now finds every such wall and
+## writes it into index.json `plain` (verify step blockeaves fails when stale); they are plain plaster.
 
 
 ## HOTEL PIURE (Widok 9, F's photos 2026-11-11): the street block's white panel fronts carry a

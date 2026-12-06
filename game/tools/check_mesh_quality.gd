@@ -657,6 +657,8 @@ const BUDGET := {
 	"kit_sampler": 5600,  # the facade kit's test building, not a city site: 4585 measured with the 14 lean parts II of 2026-11-28 (was 4400 for the first lean block, 2985 before it)
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
+	"kamienica_johna": 1700,
+	"kamienica_prazmowskich": 1850,
 	"strzelnica_legia": 205,
 	"wiselka": 850,
 	"bursa_salezjanska": 2420,
