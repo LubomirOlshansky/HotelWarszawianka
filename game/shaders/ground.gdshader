@@ -422,6 +422,12 @@ void fragment() {
 	// control flow (some Mali and Adreno drivers leave fwidth undefined inside a branch).
 	vec2 pave_q = wp / 0.5;
 	float pave_aa = max(max(fwidth(pave_q.x), fwidth(pave_q.y)), 0.002);
+	// The track's sleepers (every 0.65 m) and ballast grains (7 a metre): filtered by the pixel's
+	// footprint (railway step 3, 2026-12-06: unfiltered they shimmered into moire at the game's
+	// zoom, F's "texture like artifacts"). Derivatives here, in uniform control flow.
+	float sleeper_u = street.x / 0.65;
+	float sleeper_w = max(fwidth(sleeper_u), 0.001);
+	float grain_aa = clamp(max(fwidth(wp.x), fwidth(wp.y)) * 7.0 - 0.35, 0.0, 1.0);
 	vec3 wz = wz_frame(wp);  // Trasa W-Z's cobbled slip roads (a box test elsewhere)
 	vec4 surf = city_surface_at(wp);  // loop 3d-2b: per sector (city_maps.gdshaderinc)
 	// A bridge deck over this point, and whether this fragment lies under it.
@@ -540,14 +546,19 @@ void fragment() {
 		shade = 0.88 + 0.12 * value_noise(wp * 1.3); // worn paint
 	} else if (any(bvec2(id == 9, id == 15))) {
 		// Ballast gravel; along a track, concrete sleepers across it every 0.65 m.
-		shade = 0.86 + 0.24 * hash12(floor(wp * 7.0));
+		// Grains fade to their mean once a pixel holds several (no sparkle).
+		shade = mix(0.86 + 0.24 * hash12(floor(wp * 7.0)), 0.98, grain_aa);
 		if (id == 9) {
-			float sl = fract(street.x / 0.65);
-			if (all(bvec2(sl > 0.18, sl < 0.62))) {
-				// A concrete sleeper (0.28 m wide), each a little different.
-				base = srgb_to_linear(vec3(0.66, 0.64, 0.6));
-				shade = 0.9 + 0.14 * hash12(vec2(floor(street.x / 0.65), 3.0));
-			}
+			// A concrete sleeper (0.44 of each 0.65 m bay), each a little different: its share of the
+			// pixel's footprint (a box filter of the bay pulse), so far away it reads as an even mix.
+			float lo = sleeper_u - 0.5 * sleeper_w;
+			float hi = sleeper_u + 0.5 * sleeper_w;
+			float cover_hi = floor(hi) * 0.44 + clamp(fract(hi) - 0.18, 0.0, 0.44);
+			float cover_lo = floor(lo) * 0.44 + clamp(fract(lo) - 0.18, 0.0, 0.44);
+			float cover = clamp((cover_hi - cover_lo) / sleeper_w, 0.0, 1.0);
+			float own = mix(0.9 + 0.14 * hash12(vec2(floor(sleeper_u), 3.0)), 0.97, clamp(sleeper_w - 0.5, 0.0, 1.0));
+			base = mix(base, srgb_to_linear(vec3(0.66, 0.64, 0.6)), cover);
+			shade = mix(shade, own, cover);
 		}
 	} else if (id == 10) {
 		// Steps: a darker edge line on every tread.
