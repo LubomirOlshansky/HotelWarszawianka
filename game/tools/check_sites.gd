@@ -29,6 +29,8 @@ const Fakes := preload("res://tools/fakes.gd")
 const BUDGET := {
 		"fort_legionow": 1050, "zoo_sloniarnia": 1050, "zoo_ptaszarnia": 900,
 		"zoo_malpy": 820, "zoo_akwarium": 450, "zoo_zabinscy": 450,  # Row 220 pre-build specs
+		"gis": 1525, "poczta_praga": 1750, "urzad_marszalkowski": 2475,  # Row 221 spec budgets
+		"arte_praga": 2700, "burke": 400, "medyczna": 950,
 		"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 		"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 		"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
@@ -2043,6 +2045,28 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("row 215: neighbouring building at %s would be replaced" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_389854111"):
 		problems.append("kolmex_prime: the replaced Prime street block is still registered")
+	# Row 221: OSM means and replacement bounds centres. The local LoD2 pack predates the
+	# northeast expansion. Keep both GIS points even though they sit in its open courtyard.
+	var row_221 := {
+		"gis": [Vector2(783.8, -2115.6), Vector2(780.3, -2114.9)],
+		"poczta_praga": [Vector2(733.7, -2205.8), Vector2(732.7, -2213.8)],
+		"urzad_marszalkowski": [Vector2(344.9, -2746.7), Vector2(346.85, -2750.0)],
+		"arte_praga": [Vector2(1440.2, -2148.1), Vector2(1444.35, -2150.75)],
+		"burke": [Vector2(2130.7, -2516.5), Vector2(2130.8, -2516.55)],
+		"medyczna": [Vector2(1655.65, -2241.9)],
+	}
+	for key: String in row_221:
+		for at: Vector2 in row_221[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: the shell or LoD2 run at %s survives its model" % [key, at])
+	for at: Vector2 in [Vector2(778.2, -2139.2), Vector2(794.2, -2093.9), Vector2(808.0, -2105.9),
+			Vector2(701.3, -2222.9), Vector2(755.9, -2178.3), Vector2(303.3, -2778.4),
+			Vector2(388.1, -2724.0), Vector2(1401.0, -2195.0), Vector2(2138.4, -2513.0),
+			Vector2(2119.9, -2505.5), Vector2(1734.3, -2240.6), Vector2(2172.3, -2620.9)]:
+		if row_221.has(_host_at(marks, at, {}).get("key", "")):
+			problems.append("row 221: neighbouring shell at %s would be replaced" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "swietochowski"):
+		problems.append("row 221: the east-edge villa is parked")
 
 	# Row 218. The MPWiK OSM centroid is inside the shell. The LoD2 bounds centre is in the yard.
 	# The existing Filtry and Row 80 cases above cover the other sites in this row.
@@ -2148,6 +2172,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	match key:
 		"mpwik", "dom_dziennikarza", "allegro", "katakumby":
 		"fort_legionow", "zoo_sloniarnia", "zoo_ptaszarnia", "zoo_malpy", "zoo_akwarium", "zoo_zabinscy":
+		"gis", "poczta_praga", "urzad_marszalkowski", "arte_praga", "burke", "medyczna":
 			marks.build(rec, Rect2(), key)
 		"palac_lubomirskich", "kamienica_krasinskich", "concept_tower", "kolmex_prime":
 			marks.build(rec, Rect2(), key)

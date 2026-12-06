@@ -34,6 +34,8 @@ const Neon := preload("res://scripts/neon_signs.gd")
 const BUDGET := {
 	"fort_legionow": 1050, "zoo_sloniarnia": 1050, "zoo_ptaszarnia": 900,
 	"zoo_malpy": 820, "zoo_akwarium": 450, "zoo_zabinscy": 450,  # Row 220 pre-build specs
+	"gis": 1525, "poczta_praga": 1750, "urzad_marszalkowski": 2475,  # Row 221 spec budgets
+	"arte_praga": 2700, "burke": 400, "medyczna": 950,
 	"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 	"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 	"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208

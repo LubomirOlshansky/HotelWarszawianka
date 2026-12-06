@@ -434,6 +434,12 @@ const INFO := {
 	"helvetia": ["Helvetia",
 			"Dawny drapacz chmur przy Kopernika, odbudowany bez wieży.",
 			"The former Kopernika skyscraper, rebuilt without its tower."],
+	"gis": ["Główny Inspektorat Sanitarny", "Biura przy Targowej 65 z otwartym dziedzińcem.", "The public health offices at Targowa 65, around an open court."],
+	"poczta_praga": ["Poczta Praska", "Modernistyczna poczta przy Targowej z rzędem świetlików.", "The modernist Targowa post office with rows of rooflights."],
+	"urzad_marszalkowski": ["Urząd Marszałkowski", "Piaskowcowy gmach urzędu przy Brechta 3.", "The sandstone regional offices at Brechta 3."],
+	"arte_praga": ["Arte Praga", "Ośmiokondygnacyjny blok przy Markowskiej.", "An eight-storey apartment block on Markowska."],
+	"burke": ["Oficyna Burkego", "Drewniana oficyna przy Kawęczyńskiej 26.", "The timber courtyard house at Kawęczyńska 26."],
+	"medyczna": ["Szkoła Medyczna", "Niska szkoła wśród zieleni na Szmulowiźnie.", "A low medical school amid the greenery of Szmulowizna."],
 	"prokuratura_praga": ["Prokuratura Rejonowa Warszawa-Praga Północ",
 			"Dawna giełda mięsna przy Jagiellońskiej 5.",
 			"The former meat exchange at Jagiellońska 5."],
@@ -2390,6 +2396,7 @@ func _find_sites() -> void:
 	_find_pod_sowami()
 	_find_manufaktura_praska()
 	_find_na_okrzei()
+	_find_praga_row221()
 	_find_prokuratura_praga(_landmark(INFO["prokuratura_praga"][0]))
 	_find_kamienica_rozyckiego(_landmark(INFO["kamienica_rozyckiego"][0]))
 	_find_fort_legionow()
@@ -3753,6 +3760,18 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_manufaktura_praska(s)
 			"na_okrzei":
 				_build_na_okrzei(s)
+			"gis":
+				_build_gis(s)
+			"poczta_praga":
+				_build_poczta_praga(s)
+			"urzad_marszalkowski":
+				_build_urzad_marszalkowski(s)
+			"arte_praga":
+				_build_arte_praga(s)
+			"burke":
+				_build_burke(s)
+			"medyczna":
+				_build_medyczna(s)
 			"prokuratura_praga":
 				_build_prokuratura_praga(s)
 			"kamienica_rozyckiego":
