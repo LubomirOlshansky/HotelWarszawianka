@@ -4,9 +4,10 @@
 
 Corazzi's classical front faces Plac Teatralny. A ten-column portico, Apollo's bronze
 quadriga and a relief pediment occupy the centre, between two cream wings with lower
-arcades. Above the green roofs, the opera auditorium's low copper dome and the tall
-square stage house give the rebuilt complex its skyline. The Wierzbowa-side wing
-contains Teatr Narodowy's Sala Bogusławskiego and its own entrance from the square.
+arcades. From Plac Piłsudskiego, six four-column Corinthian groups and the sweeping
+white shell stand below the flat-topped fly tower. A low copper dome rises behind
+the historic wings. The Wierzbowa-side wing contains Teatr Narodowy's Sala
+Bogusławskiego and its own entrance from the square.
 The company's Wierzbowa 3 stages occupy the separate building across the street.
 [Polish heritage inventory](https://zabytek.pl/pl/obiekty/g-281552),
 [Teatr Narodowy venue guide](https://www.teatr.narodowy.pl/dostepnosc%2Cdostepnosc_pytania_i_odpowiedzi.html)
@@ -22,9 +23,10 @@ the portico projects to v = −154 m. The geographic southwest wing is on Wierzb
 on the right as seen from the square. The open courtyard is inside the Moliera wing.
 All heights below are from pavement.
 
-3D check: refs/teatr/3dtiles/teatr_top.png 2026-12-01
+3D check: refs/teatr/3dtiles/teatr_top.png 2026-12-05
 
-The supplied captures' source file records 2026-12-05. Map survey command
+The four face views and eight orbits were checked against F's aerial and street
+photos. Map survey command
 `python3 -I tools/massing_parts.py -1040,-1142,-773,-910 --heights`.
 
 | volume | map | 3D view | verdict |
@@ -35,31 +37,64 @@ The supplied captures' source file records 2026-12-05. Map survey command
 | Moliera wing | 63 × 17 m square wing at −897, −1104, narrow angled return at −859, −1094, courtyard ranges at −878, −1078 and inner link at −853, −1068 | Copper wraps the outer street edges and terminates at a short green return. The internal yard has pale walls and a flat-roofed inner range | fixed with a copper front and angled return, an open tapered yard and the lower roof on the inner return |
 | Foyer pavilion and plant | 29 × 16 m block near −933, −1066 with three small rooftop parts near −930, −1067 | A shorter pyramidal copper roof with a small rectangular rooftop light | match with 32.5 m eave, 37.5 m ridge and low roof light |
 | Auditorium podium and dome | 52 × 37 m podium at −920, −1049 and circular 34 m part at −914, −1047, tags 26 and 30 m | Shallow patinated dome occupies most of the flat white podium. Broad grey aprons remain visible at its flanks | fixed with 29.5 m podium, 17 m dome radius and roughly 38 m crown |
-| Rear skirt and service blocks | 82 × 57 m upper part at −877, −999 inside the rear outline. Substantial LoD2 bands around 31–35 m | Short side returns and a broad terrace below the stage-house box. Rear wall gently bows in at the centre, below a shallow curved upper wall | fixed with 22.5 m street walls, flanking setbacks and 34.5 m stage terrace |
-| Fly tower | Rectangular 41 × 33 m OSM part at −894, −1020, tagged 36 m. Highest LoD2 band near 49 m | White rectangular fly tower with a dark cap, shallow vertical reveals and a broad blind rear panel | fixed with a 48.5 m cap above the stage terrace |
+| Rear skirt and service blocks | Rear outline under LoD2 bands around 24–35 m | 96 m Plac Piłsudskiego front, about 60 m side returns and two solid, coved corners. A flat grey apron separates the street attic from the upper white shell | fixed: 22.6 m attic above the rear giant order and side pilasters, with stepped roofs behind |
+| Stage house and fly tower | 82 × 57 m upper part near −877, −999 and 41 × 33 m tower part near −894, −1020, with highest LoD2 band near 49 m | F1 and face307 show the white stage-house wings, a dark flat deck and a distinct flat-topped fly tower with vertical reveals and a semicircular blind rear panel | fixed: keep the 34.5 m deck and 48.5 m fly-tower cap, and carry the shell's sweeping coping across the rear edge of the stage house |
+| Curved white auditorium shell | Piłsudskiego edge of the 82 × 57 m upper part, behind the street attic | F1, h000, h315 and the top show an inward bow across about 60 m between straight shoulders. From the square, F2 and F3 show the coping dipping toward mid-span. The copper dome is further inland | fixed: ten segments for the bow, about 8 m inward at centre, with a belt at 28.5 m and a coping at about 36 m at the ends and 34.8 m at the centre |
 | Separate Wierzbowa stages and adjoining frontage | Named Teatr Narodowy outline at −982, −950 and nearby part at −994, −911. Theatre LoD2 centre −988.84, −948.37 | Detached building on the far side of Wierzbowa, with its own street entrance | not ours, preserve both buildings |
 | Wierzbowa offices | Opposite parts at −1024, −989 and −1046, −1028 | The transverse street separates them from the return and rear yards | not ours, preserve their LoD2 and sites |
 | Moliera frontage | Parts at −802, −1051, −827, −1114, −813, −1107, −792, −1099 and −794, −1127 | Independent long street frontage and smaller houses across Moliera | not ours, preserve the full opposite frontage |
 | Curved office south of the opera | 87-corner OSM outline at −803, −935 and its wings and rooftop parts | Curved Metropolitan complex across the rear street | not ours, preserve the Metropolitan site |
 
-## 3. Facade
+## 3. Facades
 
-The square wings each have three groups of upper window axes, roughly 8 / 8 / 8 on
-Moliera and 8 / 8 / 7 on Wierzbowa. Use `kit_rhythm` with a weight of 1 per bay and
-narrow blind joints between groups. The piano nobile has tall narrow sashes with
-muted framing and crossbars. A shorter square sash repeats above it. Pilasters and
-a crisp shaded main cornice hold the two storeys together. Below, the repeated dark
-arch openings and projecting pale piers read as a continuous rusticated arcade.
-At the Wierzbowa end, mark the National Theatre entrance within the square frontage.
+Dimensions are visual estimates calibrated against the 96 m mapped rear frontage
+and the 22.6 m street roof. Face numbers are camera headings in the 3D Tiles set.
 
-The raised centre uses ten columns above the projecting base. Five broad entrance
-arches line up below the colonnade. Blank ends with paired pilasters flank the
-portico. The smaller pavilion front behind Apollo has seven upright bays beneath
-the relief pediment. Use larger breaks in the Wierzbowa and Moliera returns and set
-off the arched accents against rows of paired rectangular windows. The rear has
-three tiers of openings, with wider service entries in the rusticated base and
-windows grouped between taller piers. Use lean panes in the courtyard and in high
-service ranges. Use the supplied square-on elevations for counts on visible axes.
+### Face 307 · Plac Piłsudskiego
+
+The square-facing rear wall has six projecting groups of four free-standing
+Corinthian columns, as visible across all of F3 and the h315 orbit. The six
+centres stand about 6, 23, 40, 57, 73.5 and 90 m from the Wierzbowa end.
+Shaft axes are 2.15 m apart within a group, with a 6.45 m first-to-last span
+and a roughly 9 m wide entablature. The end corners stay solid where they
+turn the sides.
+
+The pale rusticated base reaches 7.5 m. A round-headed opening sits under each
+giant-order group. Between them are five shallow entrance bays with four short
+columns each. The giant shafts rise from 7.5 to 17.5 m, about 1.3 m off the
+wall, with square bases, flared capitals and abaci. The architrave, frieze and
+cornice break forward above each group. The main cornice is around 19.2 m, with
+a plain attic up to 22.6 m. Tall lower sashes and a shorter upper row occupy each
+of the eleven alternating bays, with three axes per bay. The columns frame the
+axes in their own bays. The walls between groups carry three closely spaced axes
+in a `[1, 1, 1]` rhythm with a margin to either side.
+
+### Face 037 · Wierzbowa return
+
+The short rebuilt return in F3 and face037 has zero free-standing giant columns.
+A solid corner links the rear order to about five groups of three paired sash
+axes on the return. Shallow wall piers mark these groups. The smaller basement
+openings sit in the 7.5 m rusticated base, and the 19.2 m cornice and plain
+attic turn the corner. The historic wing continues with the patinated hip and
+three arched accents distributed among the regular sashes.
+
+### Face 217 · Moliera return
+
+The rear skirt is partly screened by the copper-roofed range. The exposed wall
+in face217 and h270 carries the same base, shallow piers, short upper sashes,
+cornice and plain attic, with zero free-standing giant columns. Five groups of
+three axes continue the side rhythm behind the street range. The historic
+Moliera frontage keeps three taller arched accents within its sash rhythm and
+the tapered courtyard stays open.
+
+### Face 127 · Plac Teatralny
+
+Ten free-standing columns over five broad entrance arches at the existing portico.
+Blank ends with paired pilasters flank the portico, and seven upright bays sit
+beneath the relief pediment behind Apollo's quadriga. The square wings have
+three groups of upper window axes, 8 / 8 / 8 on Moliera and 8 / 8 / 7 on
+Wierzbowa, over continuous arcades. A separate National Theatre entrance stands
+at the Wierzbowa end. Portico and historic wings use the existing geometry.
 
 ## 4. Roof
 
@@ -67,16 +102,19 @@ The supplied `teatr_top.png` shows green hips above both square wings and along
 the street returns, with scattered vents and low dormers. The central gable runs
 back to the smaller hipped foyer roof. Behind it the dome is low and broad, with
 subtle changes in the copper around the ring. Dark grey membrane covers the
-service rooms, stage terrace and fly tower, with small roof lights on the stage
-house and a pale parapet at the stepped edges.
+service rooms, stage terrace and fly tower. The fly roof carries two larger roof
+lights and small vents. The white shell has a sweeping coping in front of the
+stage deck, behind the flatter arcade roof.
 
 ## 5. Colour and material
 
-Cream-white limestone **#e7e2d4**, rusticated grey-beige base **#b4a993** and dark
-bronze-grey sash **#635c50** are the three facade colours. Pale off-white columns,
-grey-blue glass, green patinated copper **#72998a**, darker bronze for the quadriga
-and graphite grey **#50545a** for modern decks. Use existing vertex colours and
-M_STONE, M_PANE and M_PAVILION in the shared building material.
+The rebuilt faces use white walls and columns **#efede8**, a rusticated pale
+stone base **#cdc4b4** and dark bronze-grey sash frames **#635c50**. The historic
+front uses cream-white limestone **#e7e2d4**, grey-beige base **#b4a993** and the
+same dark sash frames. Green patinated copper **#72998a** covers the historic
+roofs, with darker bronze on Apollo's quadriga and graphite grey **#50545a**
+on the flat decks. Vertex colours and M_STONE, M_PANE and M_PAVILION share
+the building material.
 
 ## 6. Ground
 
@@ -95,6 +133,7 @@ Profile: public_dark
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
 | flood | square-facing stone, columns and pediment | warm cream-white | dusk to dawn | kit_flood(FLOOD_CREAM) |
+| flood | Plac Piłsudskiego Corinthian groups, rusticated arches and side returns | warm cream-white | dusk to dawn | kit_flood(FLOOD_CREAM) |
 | lobby | centre arcade entrances under the portico | muted golden cream | dusk to dawn | kit_lobby |
 
 By day and in rain: Low northwest sun warms the square's pale stone. Wet paving
@@ -102,13 +141,13 @@ in front of the portico catches the warm pool at the entrance.
 
 ## 8. Detail level and budget
 
-L2 with a triangle budget of 7,300. The budget exception covers the long civic
-front, roofs, courtyards, four street faces and signature portico, dome and bronze
-group. The estimate is 6,616 triangles before headroom. Geometry shares one
-building surface.
+L2 with a triangle budget of 11,000. The budget exception covers the rear colonnades and
+curved stage-house shell requested by F, as well as the square front, roofs and
+courtyard. The pre-build estimate was 9,602 triangles. The mesh check measures
+10,826 triangles on the shared building surface.
 
 ```sh
-python3 -I tools/facade_budget.py casement_dressed:216 panes:172 gateway:41 arcade:2:10 lesenes:5:18 joints:12:10 shade:35 chimney:20 --base=2330 --budget=7300
+python3 -I tools/facade_budget.py casement:148 casement_dressed:102 gateway:49 arcade:2:10 joints:10:7 shade:42 --base=6550 --budget=11000
 ```
 
 ## 9. Parts table
@@ -122,5 +161,7 @@ python3 -I tools/facade_budget.py casement_dressed:216 panes:172 gateway:41 arca
 | gable | kit_pediment and gable roof | over the centre pavilion | behind attic | M_STONE, copper | High relief pediment |
 | quadriga | low-poly bronze sculpture group | four horses, chariot and Apollo | attic facing the square | M_STONE bronze | Silhouette above the colonnade |
 | foyer_dome | hipped pavilion and circular dome | 34 m dome diameter | central spine | M_STONE, dark copper | Auditorium roof silhouette |
-| stage | stacked prisms and flat terraces | 41 × 33 m tower to 48.5 m | rear spine | M_STONE, graphite roof | White fly tower and stage base |
+| stage | stepped wings and flat-topped fly tower | 41 × 33 m tower to 48.5 m | rear spine | M_STONE, graphite roof | White stage house and dark upper deck |
+| auditorium_shell | ten-segment bow and sweeping coping | about 60 m across, 8 m bow | behind the rear attic | M_STONE | Curved white silhouette from Piłsudskiego |
+| rear_order | kit_colonnade CORINTHIAN, kit_cornice, kit_attic WALL, kit_gateway | six groups of four over six arches | Plac Piłsudskiego | M_STONE and M_PANE | Giant order, rusticated base and broken entablature |
 | service | stepped shells, kit_panes and flat caps | ranges to 28 m | around the auditorium and rear | M_STONE and M_PANE | Surrounding theatre workshops and service roofs |

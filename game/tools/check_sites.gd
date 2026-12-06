@@ -27,7 +27,7 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
-		"teatr": 7300,
+		"teatr": 11000,  # F requested the rear giant order and curved stage-house shell.
 		"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 		"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 		"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208

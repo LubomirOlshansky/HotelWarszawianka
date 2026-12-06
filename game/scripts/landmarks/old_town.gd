@@ -796,6 +796,8 @@ const TEATR := Vector2(-903.1, -952.5)
 const TEATR_AXIS := Vector2(0.7956, -0.6058)
 const TEATR_STONE := Color("#e7e2d4")
 const TEATR_WHITE := Color("#e1dfd8")
+const TEATR_REAR_WHITE := Color("#efede8")
+const TEATR_REAR_BASE := Color("#cdc4b4")
 const TEATR_BASE := Color("#b4a993")
 const TEATR_COPPER := Color("#72998a")
 const TEATR_ROOF := Color("#50545a")
@@ -2629,14 +2631,11 @@ func _build_teatr(site: Dictionary) -> void:
 	_teatr_wing_mass(east)
 	_teatr_wing_roofs()
 
-	# Rear street walls close off the two returns. The upper stage deck curves in at its centre.
-	var rear := _lpoly([[-2.4, -63.8], [99.2, -63.1], [99.0, -3.4], [96.4, -0.1],
-		[0.0, -1.3], [-2.3, -3.3]])
-	_prism(rear, _g - 1.1, _g + 22.5, TEATR_STONE, TEATR_ROOF)
-	var stage := _lpoly([[7.1, -63.0], [89.8, -62.0], [89.4, -6.0], [79.7, -6.1],
-		[70.7, -10.1], [61.3, -12.7], [51.5, -14.0], [41.8, -13.7], [32.1, -12.1],
-		[22.9, -9.0], [18.3, -7.0], [7.1, -7.0]])
-	_prism(stage, _g + 22.42, _g + 34.5, TEATR_WHITE, TEATR_ROOF)
+	# The solid coved corners carry the courses from the square around both side streets.
+	var rear := _lpoly([[-2.4, -63.8], [99.2, -63.1], [99.0, -3.4], [98.0, -2.6],
+		[97.2, -1.4], [96.4, -0.1], [0.0, -1.3], [-0.8, -2.3], [-1.5, -2.9], [-2.3, -3.3]])
+	_teatr_rear_mass(rear)
+	_teatr_auditorium_shell()
 	var fly := _lrect(Rect2(27.8, -64.0, 40.6, 32.6))
 	_prism(fly, _g + 34.5, _g + 47.5, TEATR_WHITE, Color.TRANSPARENT)
 	_prism(_ring_out(fly, 0.35), _g + 47.45, _g + 48.5, TEATR_BASE.lightened(0.30), TEATR_ROOF.darkened(0.08))
@@ -2653,7 +2652,7 @@ func _build_teatr(site: Dictionary) -> void:
 	_lbox(-6.5, -95.0, 8.5, 16.6, _g + 20.4, _g + 22.5, TEATR_WHITE, M_STONE, TEATR_ROOF)
 	_lbox(83.5, -92.0, 9.45, 20.7, _g - 1.1, _g + 20.0, TEATR_WHITE, M_STONE, TEATR_ROOF)
 	_lbox(77.8, -91.6, 3.5, 20.8, _g + 20.0, _g + 26.0, TEATR_WHITE, M_STONE, TEATR_ROOF)
-	_lbox(94.9, -68.7, 18.2, 7.0, _g - 1.1, _g + 22.6, TEATR_WHITE, M_STONE, TEATR_ROOF)
+	_lbox(94.9, -68.7, 18.2, 7.0, _g - 1.1, _g + 22.53, TEATR_WHITE, M_STONE, TEATR_ROOF)
 	_lbox(24.2, -111.2, 4.9, 9.6, _g - 1.1, _g + 20.7, TEATR_WHITE, M_STONE, TEATR_ROOF)
 	_lbox(71.8, -110.0, 8.3, 8.8, _g - 1.1, _g + 21.1, TEATR_WHITE, M_STONE, TEATR_ROOF)
 	_lbox(30.1, -109.1, 4.1, 7.7, _g - 1.1, _g + 20.1, TEATR_WHITE, M_STONE, TEATR_ROOF)
@@ -2684,8 +2683,60 @@ func _build_teatr(site: Dictionary) -> void:
 	_teatr_street_return(east, 2, [1, 1, 1.25, 1, 1, 1, 1.25, 1, 1, 1, 1.25, 1, 1, 1, 1, 1], [2, 6, 10])
 	_teatr_street_return(east, 1, [1, 1, 1, 1, 1, 1], [])
 	_teatr_entrance()
-	_teatr_rear_and_court()
+	_teatr_pilsudskiego(rear[6], rear[5])
+	_teatr_rebuilt_return(rear[0], rear[9], Vector2(-TEATR_AXIS.x, -TEATR_AXIS.y))
+	_teatr_rebuilt_return(rear[2], rear[1], TEATR_AXIS)
+	_teatr_stage_and_court()
 	_teatr_roof_details()
+
+
+## The rear wall of the stage deck bows away from the square. Its coping also
+## drops across the bow, while the roofs behind it and above the fly tower stay flat.
+func _teatr_auditorium_shell() -> void:
+	var deck := _g + 34.5
+	var shell := _lpoly([[7.1, -63.0], [89.8, -62.0], [89.4, -6.0]])
+	var coping := PackedFloat32Array([36.0, 36.0, 36.0])
+	for i in 11:
+		var t := float(i) / 10.0
+		var bow := pow(4.0 * t * (1.0 - t), 1.35)
+		shell.append(_w(lerpf(79.7, 18.3, t), lerpf(-6.1, -7.0, t) - 8.0 * bow))
+		coping.append(36.0 - 1.2 * bow)
+	shell.append(_w(7.1, -7.0))
+	coping.append(36.0)
+
+	_prism(shell, _g + 22.5, deck, TEATR_WHITE, TEATR_ROOF)
+	kit_ledge_ring(shell, _g + 28.3, 0.36, TEATR_WHITE.darkened(0.08), 0.38)
+
+	# The deck meets the inside of the coping. Mitre the ends around both shoulders.
+	var inner := _ring_out(shell, -0.45)
+	for i in range(2, shell.size() - 1):
+		var j := i + 1
+		var a := shell[i]
+		var b := shell[j]
+		var ai := inner[i]
+		var bi := inner[j]
+		var foot_a := Vector3(a.x, deck, a.y)
+		var foot_b := Vector3(b.x, deck, b.y)
+		var crown_a := Vector3(a.x, _g + coping[i], a.y)
+		var crown_b := Vector3(b.x, _g + coping[j], b.y)
+		var back_a := Vector3(ai.x, crown_a.y, ai.y)
+		var back_b := Vector3(bi.x, crown_b.y, bi.y)
+		var out := _out(shell, a, b)
+		var normal := Vector3(out.x, 0.0, out.y)
+		_quad(foot_a, foot_b, crown_b, crown_a, normal, TEATR_WHITE)
+		var inner_normal := (back_b - back_a).cross(Vector3.UP).normalized()
+		_quad(Vector3(ai.x, deck, ai.y), Vector3(bi.x, deck, bi.y), back_b, back_a,
+				-inner_normal if inner_normal.dot(normal) > 0.0 else inner_normal, TEATR_WHITE)
+		var top_normal := (crown_b - crown_a).cross(back_a - crown_a).normalized()
+		_quad(crown_a, crown_b, back_b, back_a,
+				top_normal if top_normal.y > 0.0 else -top_normal, TEATR_BASE.lightened(0.32))
+	for i in [2, shell.size() - 1]:
+		var a := shell[i]
+		var b := inner[i]
+		var along := (shell[i + 1] - a).normalized() if i == 2 else (shell[i - 1] - a).normalized()
+		_quad(Vector3(a.x, deck, a.y), Vector3(b.x, deck, b.y),
+				Vector3(b.x, _g + coping[i], b.y), Vector3(a.x, _g + coping[i], a.y),
+				Vector3(-along.x, 0.0, -along.y), TEATR_WHITE)
 
 
 func _teatr_wing_mass(ring: PackedVector2Array) -> void:
@@ -2911,36 +2962,119 @@ func _teatr_quadriga(u: float, v: float, y: float) -> void:
 
 
 ## The plain rebuilt ranges carry their own window bands below the fly tower.
-func _teatr_service_bays(a: Vector2, b: Vector2, rhythm: Array, levels: Array, dressed := false) -> void:
+func _teatr_service_bays(a: Vector2, b: Vector2, rhythm: Array, levels: Array) -> void:
 	_teatr_plan()
 	var width := kit_front(_w(a.x, a.y), _w(b.x, b.y))
 	kit_night("public_dark", 35.0)
 	var axes := kit_rhythm(0.70, width - 0.70, rhythm)
-	if dressed:
-		kit_casements(axes, levels, 2.55, 0.62, TEATR_FRAME, TEATR_GLASS, Bars.MULLION, false)
-	else:
-		kit_panes(axes, levels, 1.45, 1.52, TEATR_GLASS)
+	kit_panes(axes, levels, 1.45, 1.52, TEATR_GLASS)
 
 
-func _teatr_rear_and_court() -> void:
+func _teatr_rear_mass(rear: PackedVector2Array) -> void:
 	var g := _g
-	var rear_rhythm := [1, 1, 1, 1, 1, -0.5, 1, 1, 1, 1, 1, -0.5, 1, 1, 1,
-		1, 1, -0.5, 1, 1, 1, 1, 1]
-	var side_rhythm := [1, 1, 1, 1, -0.5, 1, 1, 1, 1, 1, -0.5, 1, 1, 1, 1]
-	_teatr_service_bays(Vector2(0.0, -1.3), Vector2(96.4, -0.1), rear_rhythm, [g + 9.0, g + 15.04], true)
-	kit_lesenes(0.46, 95.94, g + 7.3, g + 20.6, 9, TEATR_STONE.lightened(0.12), 0.60)
-	kit_cornice(0.10, 96.15, g + 21.2, TEATR_STONE, 0.47, 0.52)
-	kit_ledge(0.17, 96.10, g + 7.0, 0.38, TEATR_BASE, 0.39)
-	kit_ledge(0.24, 96.06, g + 5.14, 0.16, TEATR_BASE, 0.11)
-	for u: float in kit_rhythm(2.0, 94.4, [1, 1, -1, 1, 1, 1, -1, 1, 1, -1, 1, 1]):
-		kit_gateway(u, g + 0.25, 4.1, 1.15, TEATR_BASE, false)
-	_teatr_service_bays(Vector2(-2.4, -63.8), Vector2(-2.3, -3.3), side_rhythm, [g + 9.0, g + 15.04], true)
-	kit_cornice(0.10, 60.30, g + 21.2, TEATR_STONE, 0.43, 0.43)
-	kit_shade(0.16, 60.25, g + 21.04, 0.18, TEATR_STONE)
-	_teatr_service_bays(Vector2(99.0, -3.4), Vector2(99.2, -63.1), side_rhythm, [g + 9.0, g + 15.04], true)
-	kit_cornice(0.10, 59.58, g + 21.2, TEATR_STONE, 0.43, 0.43)
-	kit_shade(0.15, 59.50, g + 21.04, 0.18, TEATR_STONE)
+	kit_flood(FLOOD_CREAM)
+	_prism(rear, g - 1.1, g + 7.5, TEATR_REAR_BASE, Color.TRANSPARENT)
+	_prism(rear, g + 7.5, g + 19.6, TEATR_REAR_WHITE, Color.TRANSPARENT)
+	kit_ledge_ring(rear, g + 7.00, 0.38, TEATR_REAR_BASE.lightened(0.16), 0.41)
+	kit_ledge_ring(rear, g + 18.78, 0.33, TEATR_REAR_WHITE.darkened(0.12), 0.30)
+	kit_ledge_ring(rear, g + 19.11, 0.48, TEATR_REAR_WHITE, 0.64)
+	_flood = false
 
+	var attic := _ring_out(rear, -0.21)
+	_strip(attic, rear, g + 19.59, TEATR_REAR_WHITE)
+	_prism(attic, g + 19.58, g + 22.6, TEATR_REAR_WHITE, TEATR_ROOF)
+	kit_ledge_ring(attic, g + 22.42, 0.18, TEATR_REAR_WHITE.darkened(0.08), 0.16)
+
+
+func _teatr_pilsudskiego(a: Vector2, b: Vector2) -> void:
+	var width := kit_front(a, b)
+	var g := _g
+	var stone := TEATR_REAR_BASE
+	var white := TEATR_REAR_WHITE
+	var centres: Array[float] = [6.0, 23.0, 40.0, 57.0, 73.5, 90.0]
+	var half_group := 4.45
+	var floor := g + 7.50
+	var capital := g + 17.50
+	kit_night("public_dark", 22.6)
+	kit_flood(FLOOD_CREAM)
+	kit_joints(0.16, width - 0.16, g + 0.27, g + 6.99, width, 1.12, stone)
+	kit_ledge(0.10, width - 0.10, g + 0.05, 0.16, stone.darkened(0.12), 0.14)
+	kit_ledge(0.12, width - 0.12, g + 13.30, 0.20, white.darkened(0.08), 0.16)
+	for centre: float in centres:
+		var left := centre - half_group
+		var right := centre + half_group
+		# The bases project over the round-headed ground-floor openings.
+		_kbox(left, right, -0.08, 1.30, g - 0.25, g + 7.11, stone)
+		kit_face(1.30)
+		kit_joints(left + 0.08, centre - 1.82, g + 0.27, g + 6.99, half_group, 1.12, stone)
+		kit_joints(centre + 1.82, right - 0.08, g + 0.27, g + 6.99, half_group, 1.12, stone)
+		kit_gateway(centre, g + 0.28, 3.65, 1.48, stone.lightened(0.30))
+		kit_face(0.0)
+		kit_ledge(left - 0.16, right + 0.16, g + 7.11, 0.39, stone.lightened(0.23), 2.07)
+		var shafts := kit_colonnade(centre - 3.225, centre + 3.225, 4, 1.27, floor, capital,
+				white, 0.58, Order.CORINTHIAN)
+		var windows: Array[float] = []
+		for j in shafts.size() - 1:
+			windows.append((shafts[j] + shafts[j + 1]) * 0.5)
+		kit_casements(windows, [floor + 0.42], 3.5, 0.56, TEATR_FRAME, PAL_GLASS_DARK, Bars.MULLION)
+		kit_panes(windows, [g + 13.85], 1.14, 1.34, PAL_GLASS_DARK, 0.055, false)
+		kit_ledge(left, right, capital, 0.32, white.lightened(0.20), 2.25)
+		kit_ledge(left + 0.10, right - 0.10, capital + 0.32, 0.93, white.darkened(0.06), 2.10)
+		kit_cornice(left + 0.15, right - 0.15, g + 19.20, white, 0.48, 2.42)
+		kit_ledge(left + 0.08, right - 0.08, g + 18.74, 0.45, white, 2.20)
+
+	for i in centres.size() - 1:
+		var left := centres[i] + half_group + 0.16
+		var right := centres[i + 1] - half_group - 0.16
+		var axes := kit_rhythm(left, right, [-0.42, 1, 1, 1, -0.42])
+		# The short entrance colonnades sit in the recesses between the projecting bases.
+		kit_colonnade(left + 0.60, right - 0.60, 4, 0.68, g + 0.25, g + 5.70, stone.lightened(0.25), 0.32)
+		kit_ledge(left, right, g + 5.70, 0.40, stone.lightened(0.16), 1.20)
+		kit_face(0.055)
+		kit_casements(axes, [g + 0.31], 4.78, 0.63, TEATR_FRAME, PAL_GLASS_DARK, Bars.MULLION, false)
+		kit_face(0.0)
+		for u: float in axes:
+			kit_french_balcony(u, floor + 0.14, 3.75, 0.61, TEATR_FRAME, TEATR_FRAME, PAL_GLASS_DARK)
+		kit_casements(axes, [g + 13.79], 1.48, 0.58, TEATR_FRAME, PAL_GLASS_DARK, Bars.MULLION)
+		kit_shade(left, right, g + 18.78, 0.23, white)
+	_flood = false
+	# Plain attic above the projecting entablature, on the setback roof line.
+	kit_face(-0.17)
+	kit_attic(0.18, width - 0.18, g + 19.64, white, 2.71, Attic.WALL)
+
+
+func _teatr_rebuilt_return(a: Vector2, b: Vector2, out: Vector2) -> void:
+	var width := kit_front_out(a, b, out)
+	var g := _g
+	var stone := TEATR_REAR_BASE
+	var white := TEATR_REAR_WHITE
+	kit_night("public_dark", 22.6)
+	kit_flood(FLOOD_CREAM)
+	kit_joints(0.15, width - 0.15, g + 0.27, g + 6.99, width, 1.12, stone)
+	kit_ledge(0.10, width - 0.10, g + 0.13, 0.34, stone.darkened(0.12), 0.14)
+	kit_ledge(0.15, width - 0.15, g + 13.3, 0.20, white.darkened(0.08), 0.16)
+	var rhythm := [-0.86, 1, 1, 1, -0.58, 1, 1, 1, -0.58, 1, 1, 1,
+		-0.58, 1, 1, 1, -0.58, 1, 1, 1, -0.86]
+	var axes := kit_rhythm(0.35, width - 0.35, rhythm)
+	kit_casements(axes, [g + 8.02], 3.72, 0.58, TEATR_FRAME, PAL_GLASS_DARK, Bars.MULLION, true)
+	kit_panes(axes, [g + 14.08], 1.14, 1.46, PAL_GLASS_DARK, 0.055, false)
+	kit_panes(axes, [g + 3.38], 1.10, 1.20, PAL_GLASS_DARK, 0.063, false)
+	for i in range(0, axes.size(), 3):
+		var left := axes[i] - 1.62
+		var right := axes[i + 2] + 1.62
+		kit_face(0.27)
+		kit_wall(left, left + 0.66, g + 7.52, g + 17.45, white.lightened(0.12))
+		kit_wall(right - 0.66, right, g + 7.52, g + 17.45, white.lightened(0.12))
+		kit_face(0.0)
+		kit_ledge(left, right, g + 17.45, 0.28, white, 0.41)
+		kit_face(0.06)
+		kit_gateway(axes[i + 1], g + 0.25, 2.53, 0.66, stone.lightened(0.25), false)
+		kit_face(0.0)
+	_flood = false
+
+
+func _teatr_stage_and_court() -> void:
+	var g := _g
 	var stage_rhythm := [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
 	_teatr_service_bays(Vector2(7.1, -63.0), Vector2(7.1, -7.0), stage_rhythm, [g + 23.12])
 	_teatr_service_bays(Vector2(89.4, -6.0), Vector2(89.8, -62.0), stage_rhythm, [g + 23.12])

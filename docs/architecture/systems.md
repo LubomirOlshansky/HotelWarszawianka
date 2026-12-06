@@ -196,6 +196,7 @@ in one file, `data/pacing.json`, read by the offer pacer (`pacer.gd`, tech-debt 
 | `fotka.gd` | Photo mode. |
 | `promo_mode.gd` (F 2026-11-20) | Promo Mode, a DEV tool for framing trailer and Reels shots (Settings → DEV, `settings.promo`, off by default; `--promo[=free,grid,...]`): owns the main camera while on (`frame`, asked first by main.gd `_update_camera`; the streamer follows its focus), a CAR camera with its own yaw offset, tilt and view, a FREE camera that flies (drag, pinch, twist, eased GLIDE and SPIN; the car parked through `holds_car`), the clock's -15 / +15 and speed (through `game_time.gd` `nudge`), the readout, frame guides, thirds grid, HUD ghost / hidden, saved shots (`settings.promo_shots`) and COPY's game flags. Nothing built or run while off. |
 | `promo_reel.gd` (F 2026-12-03) | The Pałac Saski reel's rig (`--reel=saski[,START][,quit]`, videos only, built by promo_mode.gd `make_video_rigs` with `--promo-heli`): one posed car on a keyed drift line (a 1930s saloon in `--era=1930`, today's hatchback otherwise; tyre smoke; the 2030 lift) and main.gd's free camera driven from the same reel clock, which starts when the game is up, so the three era takes match frame for frame (`tools/reel/saski_take.sh`, `saski_cut.sh`). Nothing built without the flag. |
+| `promo_build.gd` | The Pałac Saski reconstruction sequence, owned by `promo_reel.gd`. The reel clock drives the cranes, site fencing and the staged building reveal. |
 
 ## 5. Feedback: HUD, words and sound
 
