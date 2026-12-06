@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/row_233.gd"
+extends "res://scripts/landmarks/row_235.gd"
 ## v0.8 "Landmarks": the buildings that make it Warsaw at a glance, built in code
 ## from the real footprints and heights in centrum.json (OpenStreetMap outlines and
 ## building parts, which carry `height` / `min_height`) instead of their GUGiK LoD2 or
@@ -213,6 +213,23 @@ const INFO := {
 		"Two brick office blocks beside the former works."],
 	"m20": ["Skrzydło przy Kruczej", "Wapienne skrzydło gmachu Ministerstwa Rolnictwa.",
 		"The limestone wing of the Ministry of Agriculture."],
+	"m21": ["Pawilon Towarowa 33", "Klinowy pawilon handlowy przy Towarowej.", "A wedge-shaped retail pavilion on Towarowa."],
+	"m22": ["Szpital przy Karowej", "Szpital z czerwonymi dachami nad Wisłą.", "A hospital with red roof ranges by the Vistula."],
+	"m23": ["Dawny Szpital na Solcu", "Dawne skrzydła szpitalne przy torach.", "Former hospital wards beside the railway."],
+	"m24": ["Gmach Ministerstwa Rolnictwa", "Kamienny gmach z długim dziedzińcem.", "A stone ministry building around a long courtyard."],
+	"m25": ["Centrum Milenium", "Biurowiec z pasami szyb u zbiegu dwóch ulic.", "An office building with ribbon windows around the corner."],
+	"m26": ["Technikum Samochodowe",
+			"Szkoła z halą warsztatową przy alei Jana Pawła II.",
+			"Automotive school and workshop off Jana Pawła II Avenue."],
+	"m28": ["Centrum Okopowa",
+			"Jasny gmach z dwoma płaskimi dachami przy Okopowej.",
+			"A pale building with two flat roof decks on Okopowa."],
+	"m29": ["Jasna 24",
+			"Wąski gmach biurowy z dwiema dobudowanymi kondygnacjami.",
+			"A narrow office block with two added upper floors."],
+	"m30": ["Krucza 6/14",
+			"Różowy gmach z podcieniami przy Kruczej.",
+			"A rose-coloured office block with an arcade on Krucza."],
 	"motel_one": ["Motel One Warsaw-Chopin",
 			"Hotel przy Tamce naprzeciwko muzeum Chopina.",
 			"A hotel on Tamka opposite the Chopin Museum."],
@@ -2670,6 +2687,8 @@ func _find_sites() -> void:
 	_add_site("kamienica_roeslera", [_landmark("Kamienica Roesslera i Hurtiga")])
 	_find_row_232()
 	_find_row_233()
+	_find_row_234()
+	_find_row_235()
 	_find_zoo_brama()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
@@ -3158,6 +3177,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_m15(s)
 			"m16", "m17", "m18", "m19", "m20":
 				_build_row_233(s)
+			"m21", "m22", "m23", "m24", "m25":
+				_build_row_234(s)
+			"m26":
+				_build_m26(s)
+			"m28":
+				_build_m28(s)
+			"m29":
+				_build_m29(s)
+			"m30":
+				_build_m30(s)
 			"zegar":
 				_build_zegar(s)
 			"sanepid":

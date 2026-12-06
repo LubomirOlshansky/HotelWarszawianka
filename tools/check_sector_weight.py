@@ -91,6 +91,15 @@ those decreases are NOT recorded: main's numbers stay where they were (CI measur
 The record also includes the remaining measured byte increases of 1 to 80 bytes,
 with identical node and piece counts in those sectors.
 
+2026-12-06, rows 234, 235: recorded increases from the fresh 120-sector panels bake.
+The new landmark surfaces and collision raise the measures near Karowa (s_-1_-3), Solec
+(s_0_-1), the ministry (including the extra node in s_-2_1), Jasna (s_-2_-1), Okopowa
+(s_-7_-4 and s_-7_-3) and Krucza (s_-1_2). At Kijowska (s_2_-4), the merged bake reads
+2397652 bytes, so the record keeps 2399387 from row 234 and main's 69 nodes and 48 pieces.
+The remaining increases include sectors where the preceding local bake also read heavier
+than the checked-in record and small changes in the serialized sector resources. Every
+increase is recorded across 40 sectors. Lighter measurements leave the prior record intact.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record
