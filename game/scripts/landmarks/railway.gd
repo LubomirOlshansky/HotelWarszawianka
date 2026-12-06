@@ -552,40 +552,43 @@ func _och_stairs(g: float, hu: float, hv: float, low: float) -> void:
 		_beam(Vector3(p0.x, g + 0.5, p0.y), Vector3(p1.x, floor_y + 0.5, p1.y), 0.24, OCH_CONCRETE.darkened(0.12))
 
 
-## The island platform under the hall (Street View photos): a long flat canopy on steel columns
-## every 7 m along the platform from the stairs' foot, and the station's dark-blue name board
-## "Warszawa Ochota" on two posts at the platform edge (white letters, our own neon pass at low
-## strength). The canopy is a thin slab with a deeper truss edge, one stone material: no new draw call.
+## The platform under the hall's west side (Street View photos; the Mac render of PR 1417 showed the
+## first version laid across the platform): in the site frame the OSM platform (h 0.9, ~7.5 m wide)
+## runs along +u through (u -4.8, v -10.5), passing just beside the hall. A long flat canopy on steel
+## columns stands over it from the hall's west end along -u, and at its far end the dark-blue name board
+## "Warszawa Ochota" on two posts stands across the platform, read from the hall side. The platform's
+## top is the terrain there + 0.9 m (the terrain has no cutting here, so no drop is assumed). One stone
+## material, no new draw call.
+const OCH_PLAT_V := -10.5
 func _och_platform(g: float, hu: float, hv: float, low: float) -> void:
-	# The platform's top is the cutting floor + 0.9 m wherever the terrain has the cutting; where the
-	# ground is nearly flat (the Mac's terrain: min and max along the hall differ by 0.6 m) it still
-	# stands there, so no early return (the stairs keep theirs: they need a drop to exist).
-	var floor_y := low + 0.9
-	var cu := -hu + 3.2
-	var steps := clampi(roundi(maxf(g - floor_y, 0.0) / 0.17), 6, 40)
-	var v_start := -hv - steps * 0.3 - 1.0
+	var u_end := -hu - 2.0
+	var u_far := u_end - OCH_CANOPY_LEN
+	var mid := _w((u_end + u_far) * 0.5, OCH_PLAT_V)
+	var floor_y := map.terrain_height(mid.x, mid.y) + 0.9
 	var half_w := 2.7
-	var v_mid := v_start - OCH_CANOPY_LEN * 0.5
-	var slab := _rect(cu, v_mid, half_w, OCH_CANOPY_LEN * 0.5)
 	var top_y := floor_y + OCH_CANOPY_H
-	_prism(slab, top_y, top_y + 0.28, OCH_CANOPY, OCH_CANOPY.lightened(0.08), M_STONE, M_STONE)
+	var half_l := OCH_CANOPY_LEN * 0.5
+	var cu := (u_end + u_far) * 0.5
+	_prism(_rect(cu, OCH_PLAT_V, half_l, half_w), top_y, top_y + 0.28, OCH_CANOPY, OCH_CANOPY.lightened(0.08), M_STONE, M_STONE)
 	for side in [-1.0, 1.0]:
-		_prism(_rect(cu + side * (half_w - 0.1), v_mid, 0.1, OCH_CANOPY_LEN * 0.5), top_y - 0.35, top_y, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
+		_prism(_rect(cu, OCH_PLAT_V + side * (half_w - 0.1), half_l, 0.1), top_y - 0.35, top_y, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
 	var n := roundi(OCH_CANOPY_LEN / 7.0)
 	for k in n + 1:
-		var v := v_start - k * (OCH_CANOPY_LEN / n)
-		_prism(_rect(cu, v, 0.15, 0.15), floor_y, top_y, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
-	# The name board: 3 m x 0.8 m, dark blue, on two posts, set across the platform at its middle
-	# and read from the tracks' side (facing +u).
-	var bv := v_start - OCH_CANOPY_LEN - 4.0
-	for pu in [-1.4, 1.4]:
-		_prism(_rect(cu + pu, bv, 0.07, 0.07), floor_y, floor_y + 2.4, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
-	_prism(_rect(cu, bv, 1.6, 0.05), floor_y + 1.6, floor_y + 2.4, OCH_BOARD, OCH_BOARD, M_STONE, M_STONE)
-	var at := _w(cu, bv)
-	var out := _a
+		var u := u_end - k * (OCH_CANOPY_LEN / n)
+		var c := _w(u, OCH_PLAT_V)
+		var fy := map.terrain_height(c.x, c.y) + 0.9
+		_prism(_rect(u, OCH_PLAT_V, 0.15, 0.15), fy, top_y, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
+	# The name board across the platform's far end: 3.2 m x 0.8 m, dark blue, on two posts.
+	var bu := u_far - 3.0
+	var bc := _w(bu, OCH_PLAT_V)
+	var by := map.terrain_height(bc.x, bc.y) + 0.9
+	for pv in [-1.4, 1.4]:
+		_prism(_rect(bu, OCH_PLAT_V + pv, 0.07, 0.07), by, by + 2.4, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
+	_prism(_rect(bu, OCH_PLAT_V, 0.05, 1.6), by + 1.6, by + 2.4, OCH_BOARD, OCH_BOARD, M_STONE, M_STONE)
 	var white := Color(0.9, 0.93, 1.0)
-	signs.append(["WARSZAWA", Vector3(at.x, floor_y + 2.02, at.y), Vector3(out.x, 0.0, out.y), 0.05, white])
-	signs.append(["OCHOTA", Vector3(at.x, floor_y + 1.66, at.y), Vector3(out.x, 0.0, out.y), 0.05, white])
+	var face := _a   # toward +u, the hall's side
+	signs.append(["WARSZAWA", Vector3(bc.x, by + 2.02, bc.y), Vector3(face.x, 0.0, face.y), 0.05, white])
+	signs.append(["OCHOTA", Vector3(bc.x, by + 1.66, bc.y), Vector3(face.x, 0.0, face.y), 0.05, white])
 
 
 # --- Warszawa Powiśle (S2 of docs/design/railway.md, 2026-11-01) -------------------------------

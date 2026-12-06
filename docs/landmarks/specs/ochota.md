@@ -74,7 +74,7 @@ on the street side. At night the hall glows warm under the dark shell. Car colli
 hall only, from the cutting's floor to 4 m over the deck.
 
 The island platform has a flat canopy (44 m, 5.4 m wide, 3.4 m over the platform, columns every
-7 m, deeper truss edge) from the stairs' foot, and at its end a dark-blue name board 3.2 x 0.8 m
+7 m, deeper truss edge) from the hall's west end along the OSM platform (site frame: u axis, v about -10.5; the Mac render showed the first version across the platform), and at its far end a dark-blue name board 3.2 x 0.8 m
 on two posts with white WARSZAWA / OCHOTA lettering (2026-12-06, from Street View photos under
 refs/ochota_b/).
 
@@ -110,7 +110,7 @@ L2 for now (it was L3; L3 needs a real night photo, none found, so the level dro
 | letters | frame + neon | WARSZAWA OCHOTA, 4.2 m | by the entrance | dark steel / blue neon | the station's name |
 | struts | raked beams | 0.55 m | the two low corners | concrete | hinged supports |
 | column | slim beam | 0.32 m | under one high corner | steel | the sliding bearing |
-| canopy | slab on columns | 44 x 5.4 m, 3.4 m up | island platform | dark grey | the platform's roof |
+| canopy | slab on columns | 44 x 5.4 m, 3.4 m up | the platform west of the hall, along u | dark grey | the platform's roof |
 | board | prism + neon | 3.2 x 0.8 m | platform end | dark blue / white | the station name board |
 | stairs | step prisms | 3.2 m wide | from the hall down to the platform | concrete | the way down to the trains |
 | kiosk | box | 2.6 x 2 x 2.5 m | by the street-side entrance | cream | the old newsagent's |
