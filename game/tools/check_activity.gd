@@ -175,6 +175,23 @@ class Probe extends Activity:
 		ended += 1
 
 
+## Astra critique #5 (2026-12-04): an activity like trend_job.gd or rave.gd: its own idle tick with no
+## `super`, and two questlines whose call says which only once it rang (`kind`, "" while idle).
+class TwoLines extends Probe:
+	var kind := ""
+	var own_ticks := 0
+
+	func _idle_tick(_dt: float) -> void:
+		own_ticks += 1
+
+	func _invite() -> Array:
+		return invites.get(kind, [])
+
+	func ring_padel() -> bool:
+		kind = "padel"
+		return ring()
+
+
 class SlopeMap extends Fakes.FlatMap:
 	func ground_height(x: float, _z: float) -> float:
 		return 2.0 + x * 0.01
@@ -204,6 +221,7 @@ func _go() -> void:
 	_closed_story()
 	_story_results()
 	_resume()
+	_resume_kinds()
 	_cards()
 	_target_and_end()
 	_refusals_and_looks()
@@ -487,6 +505,60 @@ func _resume() -> void:
 	c.story_cut = a.story_cut
 	_run(c, Activity.RESUME_AT.y + 2.0)
 	_expect(c.idle(), "without a mark the first call keeps its own clock")
+
+
+## Astra critique #5: four chapters never resumed by themselves, because their activities override
+## `_idle_tick` without `super` (the resume lived there) and, with two questlines, could not tell
+## which one was cut short until their call had rung. The resume is now the kit's (`_resume_step`, in
+## `_process`) and rings the chapter's own call by id (`resume_rings`, main.gd wires the QUESTS
+## row's call), so it starts as that chapter.
+func _resume_kinds() -> void:
+	var intro := {}
+	QuestBook.mark_run(intro, "padel", true)
+	var hud := _hud()
+	_hour = 12.0
+	_fly = false
+	var a := TwoLines.new()
+	a.tag = "two lines"
+	a.hud = hud
+	a.map = _map
+	a.first_call = 600.0
+	a.call_cool = 100.0
+	a.hours = Vector2(8.0, 20.0)
+	a.vehicle = func() -> Array: return [_pos, _kmh, _fly, 0.0]
+	a.clock = func() -> float: return _hour
+	root.add_child(a)
+	a.setup(_world)
+	a.set_process(false)
+	a.invites["padel"] = ["Padel", "Padel"]
+	a.invites["kawa"] = ["Kawa", "Kawa"]
+	a.story_mark = func(id: String, on: bool) -> void: QuestBook.mark_run(intro, id, on)
+	a.story_cut = func(id: String) -> bool: return QuestBook.cut_short(intro, id)
+	a.resume_rings["padel"] = a.ring_padel
+	a.resume_rings["kawa"] = func() -> bool: return false
+	# In the air: an activity that is not flown waits; a flown one (the TESŁO tow) may start from the air.
+	_fly = true
+	var t := 0.0
+	while t < Activity.RESUME_SETTLE + 2.0:
+		a._process(STEP)
+		t += STEP
+	_expect(a.idle() and a.begun == 0, "not flown: the resume waits while the player flies (phase %d)" % a.phase)
+	a.flown = true
+	t = 0.0
+	while a.phase != Activity.Phase.RUN and t < Activity.RESUME_SETTLE + 1.0:
+		a._process(STEP)
+		t += STEP
+	_expect(a.phase == Activity.Phase.RUN and a.begun > 0, "a chapter whose activity overrides _idle_tick resumes by itself, a flown one from the air (%.1f s)" % t)
+	_fly = false
+	_expect(a.run_story == "padel", "it resumes as the chapter that was cut short, through that chapter's own call (run_story '%s')" % a.run_story)
+	_expect(a.own_ticks == 0, "its own idle tick waits while the resume is pending (%d ticks)" % a.own_ticks)
+	_expect(a.cut_short(), "while it runs it is the chapter that was cut short")
+	a.finish()
+	_expect(not QuestBook.cut_short(intro, "padel") and QuestBook.is_done(intro, "padel") == false, "finished: the mark goes (the director writes the result)")
+	# Every story chapter's QUESTS call is wired as its resume (main.gd).
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	_expect(main_src.contains("act.resume_rings[str(d[\"id\"])] = d[\"call\"]"), "main.gd wires each chapter's call as its resume ring")
+	a.queue_free()
 
 
 func _clock() -> void:
