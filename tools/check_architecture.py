@@ -351,7 +351,7 @@ def chain_problems(scripts_dir: pathlib.Path, scripts: list[str]) -> list[str]:
             problems.append(f"game/scripts/{rel} must extend \"res://scripts/landmarks/shared.gd\" (rule 5)")
         if name not in listed:
             problems.append(f"game/scripts/{rel} is not in landmarks.gd's PARTS (rule 5)")
-        for _, fn in functions_at(blank(texts[rel])[1]):
+        for _, fn in functions_at(texts[rel]):  # top-level `func` lines: no need to blank 150k lines
             if fn in owner:
                 problems.append(f"func {fn} is in both game/scripts/{owner[fn]} and game/scripts/{rel}: one part, "
                         "or landmarks/shared.gd (rule 5)")
@@ -362,7 +362,8 @@ def chain_problems(scripts_dir: pathlib.Path, scripts: list[str]) -> list[str]:
     for rel in ["landmarks.gd", "facade_kit.gd"] + sorted(LANDMARK_BASES) + parts:
         if rel not in texts:
             continue
-        code = blank(texts[rel])[0]
+        # A preload line outside a comment (the code lines only: blanking every part is slow).
+        code = "\n".join(ln.split("#", 1)[0] for ln in texts[rel].split("\n") if "preload" in ln)
         for part in parts:
             if re.search(r'\bpreload\s*\(\s*"res://scripts/' + re.escape(part) + '"', code):
                 problems.append(f"game/scripts/{rel} preloads the part {part}: landmarks.gd loads the parts one at a "
