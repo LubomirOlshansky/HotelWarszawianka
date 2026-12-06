@@ -1,8 +1,8 @@
 # ADR-0020: The railway is one network that owns its height; the ground follows the track
 
-- Status: proposed (the plan waits for F; the per-cell rail gate is in force from this PR)
+- Status: proposed (lands with #1420)
 - Date: 2026-12-06
-- PRs: this PR (step 0: the rail walk and its gate)
+- PRs: #1420 (step 0: the rail walk and its gate)
 - Area: map
 - Owner: docs/design/rail-network.md; game/scripts/map_builder.gd (`catenary_plan`, the rail layers), game/scripts/trains.gd
 - Guards: game/tools/check_rail_network.gd (verify step `railnet`, per 50 m cell against tools/check_rail_network_baseline.json)
