@@ -1192,9 +1192,23 @@ func _find_street_fronts() -> void:
 			var key := "sf_" + str(house["id"])
 			var zone: Array = []
 			var parts: Array = []
+			var probes: Array = []
 			for part: Dictionary in house["parts"]:
-				zone.append(_pts(part["p"]))
+				var outline := _pts(part["p"])
+				zone.append(outline)
 				parts.append(part)
+				# The map asks whether a building is replaced at one point of it: the vertex mean
+				# (keeps_building, the shop signs) or the box centre (a LoD2 run). On a concave
+				# house (an L or U round a court, Jagiellońska 1757) that point is outside the
+				# outline, so the plain house stayed drawn inside ours and z-fought with it. A small
+				# circle on each such point joins the zone, as Kamienica Muranów does by hand.
+				var box := Rect2(outline[0], Vector2.ZERO)
+				for q in outline:
+					box = box.expand(q)
+				for c: Vector2 in [_centre(outline), box.get_center()]:
+					if not Geometry2D.is_point_in_polygon(c, outline):
+						probes.append(_circle(c, 0.65, 4))
+			zone.append_array(probes)
 			_add_site(key, zone)
 			if not sites.is_empty() and sites[-1]["key"] == key:
 				sites[-1]["parts"] = parts
