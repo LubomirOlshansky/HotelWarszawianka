@@ -193,7 +193,10 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## The new perimeters are outside the six sampled sectors. A fresh scoped bake matched both paths by class.
 ## 2026-12-06 (rows 232, 233: +0): then-main 45433 + 0 = 45433 in classic.
 ## The replacement perimeters are outside the sample. A fresh scoped bake matched both paths by class.
-const TOTAL := 45433
+## 2026-12-06 (rows 234, 235: -549): then-main 45433 - 549 = 44884 in classic.
+## The Żurawia and Wspólna ranges replace the shared ministry LoD2 collision in (-2, 1).
+## Fresh scoped runtime and prebuilt measurements match by class.
+const TOTAL := 44884
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (until the
 ## switch-on of 2026-12-05 the palette's key was classic and verify ran TOTAL; since then it runs this,
 ## the panels look's faces, which are typed's face for face: check_barrier_look 7): -147 faces, the typed fences' rails collide with one face
@@ -239,12 +242,10 @@ const TOTAL := 45433
 ## A separate fresh panels bake matched runtime by class in the same six sectors.
 ## 2026-12-06 (rows 232, 233: +0): then-main 45152 + 0 = 45152 in panels.
 ## The replacement perimeters are outside the sample. A fresh scoped bake matched both paths by class.
-const TOTAL_TYPED := 45152
-## 2026-12-06, row 234: the six sectors match by class on the freshly split runtime and
-## panels bake. The current map's replacement shells and accumulated collider changes put
-## the checked total at 44628 (was 45179). The Phase 2 facade and pick changes leave the
-## signed massing's car collider vertices unchanged.
-const TOTAL_TYPED := 44628
+## 2026-12-06 (rows 234, 235: -551): then-main 45152 - 551 = 44601 in panels.
+## The Żurawia and Wspólna ranges replace the shared ministry LoD2 collision in (-2, 1).
+## Fresh scoped runtime and prebuilt measurements match by class.
+const TOTAL_TYPED := 44601
 
 var problems: Array[String] = []
 var verbose := false

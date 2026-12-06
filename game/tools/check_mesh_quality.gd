@@ -36,6 +36,7 @@ const BUDGET := {
 	"m6": 2650, "m8": 2800, "m9": 1980, "m10": 2930,  # Row 231 spec budgets.
 	"m11": 1900, "m12": 1300, "m13": 1900, "m14": 1600, "m15": 1600,  # Row 232 pre-build budgets
 	"m16": 1800, "m17": 1450, "m18": 750, "m19": 1650, "m20": 1950,  # Row 233 spec budgets.
+	"m21": 750, "m22": 2550, "m23": 2400, "m24": 3000, "m25": 1700,  # Row 234 spec budgets
 	"m26": 1275, "m28": 1150, "m29": 900, "m30": 1375,  # Row 235 spec budgets
 	"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 	"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
@@ -53,7 +54,6 @@ const BUDGET := {
 	"zoo_malpy": 820, "zoo_akwarium": 450, "zoo_zabinscy": 450,  # Row 220 pre-build specs
 	"gis": 1525, "poczta_praga": 1750, "urzad_marszalkowski": 2475,  # Row 221 spec budgets
 	"arte_praga": 2700, "burke": 400, "medyczna": 950,
-	"m21": 750, "m22": 2550, "m23": 2400, "m24": 3000, "m25": 1700,  # Row 234 spec budgets
 	"pomnik_reagana": 240,
 	"pomnik_dmowskiego": 280,
 	"pomnik_roweckiego": 190,

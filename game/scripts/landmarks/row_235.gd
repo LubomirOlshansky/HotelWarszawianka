@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/wola_offices.gd"
+extends "res://scripts/landmarks/row_234.gd"
 ## Row 235. Whole-building models for the automotive school, Okopowa 55,
 ## Jasna 24 and the southern Krucza 6/14 range.
 

@@ -90,10 +90,15 @@ The local bake measured some sectors lighter than CI's does (a scoped bake of th
 those decreases are NOT recorded: main's numbers stay where they were (CI measured s_1_-6 at 48 nodes).
 The record also includes the remaining measured byte increases of 1 to 80 bytes,
 with identical node and piece counts in those sectors.
-2026-12-06, row 234: s_2_-4 is 67 nodes, 46 pieces and 2399387 bytes in a fresh panels bake.
-The record was 2171204 bytes. The signed massing on the same map was 2373844 bytes with
-the same node and piece counts. The Kijowska facade and lights add 25543 bytes to the existing
-sector surfaces and take the sector over the previous 10 percent threshold.
+
+2026-12-06, rows 234, 235: recorded increases from the fresh 120-sector panels bake.
+The new landmark surfaces and collision raise the measures near Karowa (s_-1_-3), Solec
+(s_0_-1), the ministry (including the extra node in s_-2_1), Jasna (s_-2_-1), Okopowa
+(s_-7_-4 and s_-7_-3) and Krucza (s_-1_2). At Kijowska (s_2_-4), the merged bake reads
+2397652 bytes, so the record keeps 2399387 from row 234 and main's 69 nodes and 48 pieces.
+The remaining increases include sectors where the preceding local bake also read heavier
+than the checked-in record and small changes in the serialized sector resources. Every
+increase is recorded across 40 sectors. Lighter measurements leave the prior record intact.
 
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)

@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/wola_offices.gd"
+extends "res://scripts/landmarks/row_233.gd"
 ## Whole buildings for the Towarowa, Karowa, Solec, Żurawia and Kijowska sites.
 
 ## Exact first two vertices of the OSM rings in the sector index and the full map.
@@ -10,7 +10,7 @@ const ROW_234_OUTLINES := {
 			Vector4(-146.3, -1255.9, -137.6, -1245.3)],
 	"m23": [Vector4(477.4, -178.8, 465.2, -169.9), Vector4(437.8, -149.6, 440.3, -151.5),
 			Vector4(464.1, -133.3, 455.0, -126.5)],
-	"m24": [Vector4(-476.0, 619.6, -501.9, 627.3), Vector4(-479.6, 606.2, -479.6, 606.0),
+	"m24": [Vector4(-476.0, 619.6, -501.9, 627.3),
 			Vector4(-608.8, 692.5, -582.7, 684.6), Vector4(-503.6, 670.7, -505.4, 671.2)],
 	"m25": [Vector4(1297.0, -1791.3, 1305.5, -1799.1), Vector4(1315.5, -1807.5, 1324.4, -1798.3),
 			Vector4(1265.5, -1772.2, 1263.8, -1758.6), Vector4(1343.4, -1811.6, 1343.8, -1810.7)],
@@ -19,7 +19,7 @@ const ROW_234_OUTLINES := {
 const ROW_234_COURT_CUTS := {
 	"m21": [Vector2(-2922.8, 17.4), Vector2(-2928.83, 6.99)],
 	"m23": [Vector2(451.0, -153.6), Vector2(456.54, -157.04)],
-	"m24": [Vector2(-541.9, 656.4), Vector2(-484.42, 649.67)],
+	"m24": [Vector2(-541.9, 656.4)],
 }
 
 
@@ -160,12 +160,10 @@ func _build_m24() -> void:
 			[59.5, -1.0], [116.0, -0.6], [120.7, -0.4], [122.5, -1.0], [162.3, -0.9],
 			[161.9, 13.0], [112.2, 12.9], [112.2, 16.0], [63.6, 15.9], [63.6, 12.9],
 			[14.1, 12.5], [13.7, 44.7], [0.2, 44.6]])
-	var east := _lpoly([[162.3, -0.9], [174.9, -0.9], [175.6, 58.8], [121.7, 58.8],
-			[121.7, 44.8], [162.0, 45.1], [161.9, 13.0]])
 	var west := _lpoly([[0.2, 44.6], [13.7, 44.7], [54.0, 44.4], [54.0, 58.8], [0.2, 58.6]])
 	var portico := _lrect(Rect2(54.0, 47.8, 67.7, 8.0))
+	# M20 owns the Krucza corner and the east pavilion at the two joins.
 	_row234_shell(north, 23.0, wall, roof)
-	_row234_shell(east, 23.0, wall, roof)
 	_row234_shell(west, 23.0, wall, roof)
 	# The tall Wspólna colonnade is open above its two-storey base.
 	_row234_shell(portico, 8.5, wall, roof)
@@ -173,7 +171,6 @@ func _build_m24() -> void:
 	_soffit(portico, _g + 20.2, wall)
 	_lbox(55.2, 7.6, 4.2, 2.25, _g + 23.0, _g + 25.45, wall, M_STONE, roof.lightened(0.12))
 	_lbox(124.0, 5.4, 4.1, 2.4, _g + 23.0, _g + 24.45, wall, M_STONE, roof.lightened(0.17))
-	_lbox(165.5, 51.3, 3.3, 2.3, _g + 23.0, _g + 24.7, wall, M_STONE, roof)
 	_lbox(24.0, 51.0, 3.8, 2.5, _g + 23.0, _g + 24.5, wall, M_STONE, roof)
 
 	_dress_m24(origin, axis, wall)
@@ -412,11 +409,8 @@ func _dress_m24(origin: Vector2, axis: Vector2, wall: Color) -> void:
 		[Vector2(0, -1.1), Vector2(54.8, -1.1), Vector2.UP, [1, 1, 1, 1, 1, -0.55, 1, 1, 1, 1, 1, 1]],
 		[Vector2(59.5, -1), Vector2(116, -0.6), Vector2.UP, [1, 1, 1, 1, 1, 1, -0.55, 1, 1, 1, 1, 1, 1]],
 		[Vector2(122.5, -1), Vector2(162.3, -0.9), Vector2.UP, [1, 1, 1, 1, -0.55, 1, 1, 1, 1, 1, 1]],
-		[Vector2(162.3, -0.9), Vector2(174.9, -0.9), Vector2.UP, [1, 1, 1]],
 		[Vector2(0, -1.1), Vector2(0.2, 44.6), Vector2.LEFT, [1, 1, 1, 1, -0.5, 1, 1, 1, 1]],
-		[Vector2(174.9, -0.9), Vector2(175.6, 58.8), Vector2.RIGHT, [1, 1, 1, 1, 1, -0.55, 1, 1, 1, 1, 1]],
 		[Vector2(0.2, 58.6), Vector2(54, 58.8), Vector2.DOWN, [1, 1, 1, 1, 1, 1, 1]],
-		[Vector2(121.7, 58.8), Vector2(175.6, 58.8), Vector2.DOWN, [1, 1, 1, 1, 1, 1, 1]],
 	]:
 		var width := _row234_front(origin, axis, face[0], face[1], face[2], PROFILE, 23.0)
 		_row234_punches(kit_rhythm(0.8, width - 0.8, face[3]), sills, 1.93, 0.75, frame, glass)
@@ -428,8 +422,6 @@ func _dress_m24(origin: Vector2, axis: Vector2, wall: Color) -> void:
 		[Vector2(63.6, 15.9), Vector2(112.2, 16), Vector2.DOWN, 9],
 		[Vector2(112.2, 12.9), Vector2(161.9, 13), Vector2.DOWN, 9],
 		[Vector2(13.7, 44.7), Vector2(54, 44.4), Vector2.UP, 7],
-		[Vector2(121.7, 44.8), Vector2(162, 45.1), Vector2.UP, 7],
-		[Vector2(161.9, 13), Vector2(162, 45.1), Vector2.LEFT, 6],
 		[Vector2(14.1, 12.5), Vector2(13.7, 44.7), Vector2.RIGHT, 6],
 	]:
 		var width := _row234_front(origin, axis, face[0], face[1], face[2], PROFILE, 23.0)

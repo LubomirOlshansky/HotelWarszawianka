@@ -1,5 +1,3 @@
-extends "res://scripts/landmarks/row_233.gd"
-extends "res://scripts/landmarks/row_234.gd"
 extends "res://scripts/landmarks/row_235.gd"
 ## v0.8 "Landmarks": the buildings that make it Warsaw at a glance, built in code
 ## from the real footprints and heights in centrum.json (OpenStreetMap outlines and
@@ -2689,6 +2687,7 @@ func _find_sites() -> void:
 	_add_site("kamienica_roeslera", [_landmark("Kamienica Roesslera i Hurtiga")])
 	_find_row_232()
 	_find_row_233()
+	_find_row_234()
 	_find_row_235()
 	_find_zoo_brama()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
@@ -2752,7 +2751,6 @@ func _find_sites() -> void:
 	_find_konwiktorska_association()
 	_find_konwiktorska_4()
 	_find_ratuszowa_targowa_west()
-	_find_row_234()
 
 
 # --- building -------------------------------------------------------------------------
@@ -2810,22 +2808,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 		_flood_frac = FLOOD_CREAM
 		built += 1
 		match key:
-			"m21", "m22", "m23", "m24", "m25":
-				# The row is discovered after the quiet sites, which have no info cards.
-				_id = 0
-				for card_index in info.size():
-					if info[card_index]["key"] == key:
-						_id = card_index + 1
-						break
-				_build_row_234(s)
-			"m26":
-				_build_m26(s)
-			"m28":
-				_build_m28(s)
-			"m29":
-				_build_m29(s)
-			"m30":
-				_build_m30(s)
 			"zaglebie_row":
 				_build_zaglebie_row(s)
 			"nowolipie17b":
@@ -3195,6 +3177,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_m15(s)
 			"m16", "m17", "m18", "m19", "m20":
 				_build_row_233(s)
+			"m21", "m22", "m23", "m24", "m25":
+				_build_row_234(s)
+			"m26":
+				_build_m26(s)
+			"m28":
+				_build_m28(s)
+			"m29":
+				_build_m29(s)
+			"m30":
+				_build_m30(s)
 			"zegar":
 				_build_zegar(s)
 			"sanepid":
