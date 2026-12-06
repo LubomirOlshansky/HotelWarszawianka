@@ -1,4 +1,5 @@
 extends "res://scripts/landmarks/row_231.gd"
+extends "res://scripts/landmarks/row_232.gd"
 ## v0.8 "Landmarks": the buildings that make it Warsaw at a glance, built in code
 ## from the real footprints and heights in centrum.json (OpenStreetMap outlines and
 ## building parts, which carry `height` / `min_height`) instead of their GUGiK LoD2 or
@@ -198,6 +199,11 @@ const TOWERS := [
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
 const INFO := {
+	"m11": ["Urząd Dzielnicy Praga-Północ", "Jasny gmach urzędu przy Kłopotowskiego 15.", "The pale district offices at Kłopotowskiego 15."],
+	"m12": ["Szkoła Poligraficzna", "Szkoła na Stawkach z zębatym dachem warsztatów.", "The printing school on Stawki, with a sawtooth workshop roof."],
+	"m13": ["Dobra 32", "Grafitowe apartamenty i sąsiedni biurowiec przy Zajęczej.", "Graphite apartments and their office neighbour on Zajęcza."],
+	"m14": ["Leszno 12", "Jasny biurowiec z zaokrąglonym łącznikiem.", "A pale office block with a curved connector."],
+	"m15": ["Aleja Niepodległości 235/237", "Dom mieszkalny z narożnym lokalem przy Nowowiejskiej.", "Flats with a corner shop by Nowowiejska."],
 	"motel_one": ["Motel One Warsaw-Chopin",
 			"Hotel przy Tamce naprzeciwko muzeum Chopina.",
 			"A hotel on Tamka opposite the Chopin Museum."],
@@ -2715,6 +2721,7 @@ func _find_sites() -> void:
 	_find_konwiktorska_association()
 	_find_konwiktorska_4()
 	_find_ratuszowa_targowa_west()
+	_find_row_232()
 
 
 # --- building -------------------------------------------------------------------------
@@ -2757,6 +2764,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 		if era_hides(key):
 			continue  # the reel's 1930: today's monuments keep their zones (no lumps) but stand unbuilt
 		_id = k + 1
+		if key in ROW_232_KEYS:
+			_id = _row_232_card_id(info, key)
 		_r2 = {"site": key}
 		_walls.clear()
 		_caps.clear()
@@ -3129,6 +3138,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_jana_bozego(s)
 			"benona":
 				_build_benona(s)
+			"m11":
+				_build_m11(s)
+			"m12":
+				_build_m12(s)
+			"m13":
+				_build_m13(s)
+			"m14":
+				_build_m14(s)
+			"m15":
+				_build_m15(s)
 			"zegar":
 				_build_zegar(s)
 			"sanepid":

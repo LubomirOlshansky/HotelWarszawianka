@@ -170,6 +170,11 @@ SITE_AREAS = [
     (-2793.0, 511.0, -2789.0, 514.0),     # Row 231 M9: its east service return.
     (-2350.0, -2061.0, -2345.0, -2056.0),  # Row 231 M10: Stawki 10.
     (-2285.0, -2049.0, -2280.0, -2044.0),  # Row 231 M10: Stawki 5/7.
+    (510, -1910, 605, -1838),      # m11: Praga-Północ district offices
+    (-2610, -2025, -2505, -1945),   # m12: printing school
+    (252, -631, 281, -581),        # m13: Dobra apartments and Zajęcza office
+    (-2923, -521, -2915, -513),    # m14: Leszno 12; Leszno 14 has its own outline
+    (-1355, 1446, -1348, 1454),    # m15: Niepodległości 235/237
     (-54.0, -2.0, -49.0, 3.0),  # Row 219: the unnamed Dom Dziennikarza veranda.
     (-1544.0, -622.0, -1527.0, -583.0),   # Row 214: Lubomirski Palace's unnamed body and arcade parts.
     (-764.0, -550.0, -713.0, -538.0),     # Row 214: four unnamed Krasiński tenement parts.
