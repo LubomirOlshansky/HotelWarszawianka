@@ -6,3 +6,6 @@
 
 ## Roadmap
 - added: "Android: the launch memory peak stays under budget on the A56 and the Nothing Phone (check_load_memory)"
+
+## Decisions
+- ADR-0002
