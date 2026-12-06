@@ -34,8 +34,16 @@ centre (−866.9, −2228.5), the tail (−836.4, −2177.6). The pool rings com
 
 ## 3. Facade
 
-None: an open park. What reads at the driving zoom is the pale rim round the dark water, the white
-jets, the stone bands and the tower's dark lattice.
+No building fronts: it is an open park. What reads at the driving zoom is the pale rim round the
+dark water, the white jets, the stone bands and the tower's dark lattice. Views: yaw 0 looks from
+the south, as in the turntable.
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| Wybrzeże Gdańskie side | the boulevard east of the park, the busy road the car drives | 90 | refs/park_fontann/street/pan_211e4411-e33c-4651-959c-1e9377c57749.jpg | yes | from the road heading north-west: the park's long low stepped grass banks with small jets at their foot, a paved walk and lamp line along the kerb, trees behind, the escarpment beyond |
+| channels side | the two jet channels and the walk between them, from the east | 45 | refs/park_fontann/street/map_1327316088570323.jpg | yes | from between the carriageways looking south-west: the low pale rim of the water behind a hedge bed, paved walks either side, bare trees, the pool's flat water at eye level, no tall walls |
+| head side | the head's crown and the lattice tower, seen across Wybrzeże Gdańskie from the south-east | 135 | refs/park_fontann/street/map_151073100321691.jpg | yes | across the carriageway and a hedge: the round head's pale rim, the ring of small jets and the tall middle jet, the grey lattice tower to the right, the Old Town's towers on the escarpment behind |
+| escarpment side | the slope up to the Old Town west of the park | 270 | none (no street sees it; the escarpment's trees and paths face it) | no | the lawns and trees between the head and the slope |
 
 ## 4. Roof
 
