@@ -724,6 +724,240 @@ const KP87_89_IRON := Color("#49453f")
 const JOHNA_CANOPY := Color("#425846")
 const PRAZMOWSKICH_CREST := Color("#eadbb8")
 const KP_ROOF_UV := Vector2(-1, -1)
+## Krakowskie Przedmieście 79, from the square and Miodowa photos (spec kamienica_roeslera).
+const ROESLER_WALL := Color("#b96860")
+const ROESLER_TRIM := Color("#d9c3a2")
+const ROESLER_FRAME := Color("#544b42")
+const ROESLER_ZINC := Color("#7d8288")  # the grey zinc and slate entries in the Old Town TILES palette
+const ROESLER_SLATE := Color("#6a6f75")
+const ROESLER_SHOP_GLASS := Color("#665542")
+
+
+## The high corner house and its low Miodowa wing share the two shoulder vertices.
+func _build_kamienica_roeslera(site: Dictionary) -> void:
+	var shoulder_n := Vector2(-744.9, -1372.5)
+	var shoulder_s := Vector2(-746.0, -1363.7)
+	var house := PackedVector2Array([
+		Vector2(-746.2, -1381.8), Vector2(-731.9, -1380.1),
+		Vector2(-726.6, -1347.6), Vector2(-747.9, -1350.0),
+		Vector2(-746.2, -1360.0), Vector2(-742.7, -1359.8), shoulder_s, shoulder_n,
+	])
+	var wing := PackedVector2Array([
+		Vector2(-762.2, -1384.1), shoulder_n, shoulder_s, Vector2(-764.7, -1378.9),
+	])
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	var house_eave := _g + 19.6
+	var wing_eave := _g + 13.8
+	_prism(house, _g - 0.85, _g + 4.9, ROESLER_WALL.darkened(0.13), Color.TRANSPARENT)
+	_prism(house, _g + 4.9, house_eave, ROESLER_WALL, Color.TRANSPARENT)
+	for edge: int in [0, 2, 3]:
+		var a := wing[edge]
+		var b := wing[(edge + 1) % wing.size()]
+		_wall(a, b, _g - 0.85, wing_eave, _out(wing, a, b), ROESLER_WALL)
+	_roesler_roof(house, house_eave)
+	_roesler_wing_roof(wing, wing_eave)
+
+	kit_ledge_ring(house, _g - 0.06, 0.58, ROESLER_TRIM.darkened(0.39), 0.09)
+	kit_ledge_ring(house, _g + 4.7, 0.23, ROESLER_TRIM, 0.12)
+	kit_ledge_ring(house, _g + 15.06, 0.15, ROESLER_TRIM.darkened(0.10), 0.08)
+	kit_cornice_ring(house, house_eave - 0.32, ROESLER_TRIM, 0.32, 0.29)
+	for edge: int in [1, 2, 3]:
+		var a := house[edge]
+		var b := house[edge + 1]
+		_roesler_street(kit_front_out(a, b, _out(house, a, b)), edge)
+	_roesler_court(house, wing_eave)
+	_roesler_wing_fronts(wing, wing_eave)
+	_collide(kit_ccw(PackedVector2Array([
+		house[0], house[1], house[2], house[3], house[4], house[5],
+		shoulder_s, wing[3], wing[0], shoulder_n,
+	])))
+
+
+## The long zinc ridge runs to the north gable. The short cross ridge and the west valley
+## use the same vertices as the street pitches and close the roof over the notched return.
+func _roesler_roof(house: PackedVector2Array, eave: float) -> void:
+	var nw := _kp_vertex(house[0], eave)
+	var ne := _kp_vertex(house[1], eave)
+	var se := _kp_vertex(house[2], eave)
+	var sw := _kp_vertex(house[3], eave)
+	var return_end := _kp_vertex(house[4], eave)
+	var valley := _kp_vertex(house[5], eave)
+	var shoulder_s := _kp_vertex(house[6], eave)
+	var shoulder_n := _kp_vertex(house[7], eave)
+	var north := nw.lerp(ne, 0.52) + Vector3.UP * 2.9
+	var join := north + (se - ne) * 0.76
+	var west := join + (sw - se) * 0.32
+	var east_slope: Array[Vector3] = [ne, se, join, north]
+	var south_slope: Array[Vector3] = [se, sw, west, join]
+	_kp_roof_face(east_slope, ROESLER_ZINC)
+	_kp_roof_face(south_slope, ROESLER_ZINC)
+	_kp_roof_face([sw, return_end, west], ROESLER_SLATE)
+	_kp_roof_face([return_end, valley, join, west], ROESLER_SLATE)
+	_kp_roof_face([join, north, nw, shoulder_n, shoulder_s, valley], ROESLER_ZINC)
+	var outward := _out(house, house[0], house[1])
+	_tri(nw, ne, north, Vector3(outward.x, 0, outward.y), ROESLER_TRIM,
+			KP_ROOF_UV, KP_ROOF_UV, KP_ROOF_UV, -1.0)
+	# The near-flat zinc slopes use low rooflights laid into the pitch.
+	_roesler_zinc_pitch(east_slope, [0.10, 0.19, 0.28, 0.39, 0.50, 0.61, 0.72, 0.84, 0.94], 19)
+	_roesler_zinc_pitch(south_slope, [0.27, 0.41, 0.55, 0.69], 11)
+	_roesler_rear_rooflights(nw, shoulder_n, north, join)
+	# Zinc flashing along the two rake edges of the party gable, within this house's pitch.
+	var flashing := Vector3.UP * 0.025
+	_kp_roof_face([ne + flashing, north + flashing, north.lerp(join, 0.027) + flashing,
+			ne.lerp(se, 0.027) + flashing], ROESLER_SLATE)
+	_kp_roof_face([north + flashing, nw + flashing, nw.lerp(join, 0.027) + flashing,
+			north.lerp(join, 0.027) + flashing], ROESLER_SLATE)
+	kit_front(house[1], house[2])
+	for stack: Vector3 in [north.lerp(join, 0.09), north.lerp(join, 0.68), join.lerp(west, 0.76)]:
+		var local := Vector2(stack.x, stack.z) - _o
+		kit_chimney(local.dot(_a), local.dot(_b), stack.y - 0.62, 1.56, ROESLER_TRIM, 1.05)
+
+
+## The wing has a low hip at the palace end and finishes against the tall wall at the shoulder.
+func _roesler_wing_roof(wing: PackedVector2Array, eave: float) -> void:
+	var nw := _kp_vertex(wing[0], eave)
+	var ne := _kp_vertex(wing[1], eave)
+	var se := _kp_vertex(wing[2], eave)
+	var sw := _kp_vertex(wing[3], eave)
+	var join := ne.lerp(se, 0.5) + Vector3.UP * 1.7
+	var hip := nw.lerp(sw, 0.5).lerp(ne.lerp(se, 0.5), 0.13) + Vector3.UP * 1.7
+	_kp_roof_face([nw, ne, join, hip], ROESLER_SLATE)
+	_kp_roof_face([se, sw, hip, join], ROESLER_ZINC)
+	_kp_roof_face([sw, nw, hip], ROESLER_SLATE)
+	kit_front(wing[0], wing[1])
+	var stack := hip.lerp(join, 0.67)
+	var local := Vector2(stack.x, stack.z) - _o
+	kit_chimney(local.dot(_a), local.dot(_b), stack.y - 0.65, 1.23, ROESLER_TRIM, 0.78)
+
+
+## Standing seams and rooflights share the plane of the zinc pitch. Corners are interpolated
+## between its eave and ridge with a small offset, so the glazing stays above the zinc on all sides.
+func _roesler_zinc_pitch(pitch: Array[Vector3], lights: Array, seam_count: int) -> void:
+	var width := pitch[0].distance_to(pitch[1])
+	var seam := 0.031 / width
+	for u: float in _spread(0.06, 0.96, seam_count):
+		_roesler_zinc_panel(pitch, Rect2(u - seam, 0.018, seam * 2.0, 0.922),
+				0.029, ROESLER_SLATE.lightened(0.04))
+	for u: float in lights:
+		_roesler_rooflight(pitch, Rect2(u - 0.56 / width, 0.20, 1.12 / width, 0.18))
+
+
+## The west pitch fans around the shoulder. Set rooflights out in metres along the eave
+## and lift their four corners onto the supporting roof triangle.
+func _roesler_rear_rooflights(nw: Vector3, shoulder: Vector3, north: Vector3, join: Vector3) -> void:
+	var along := (shoulder - nw).normalized()
+	var inward := Vector3.UP.cross(along)
+	for seat: Vector2 in [Vector2(0.18, 1.75), Vector2(0.60, 0.91), Vector2(0.83, 1.15)]:
+		var plane := Plane(join, north, nw) if seat.x < 0.3 else Plane(join, nw, shoulder)
+		var centre := nw.lerp(shoulder, seat.x) + inward * seat.y
+		var patch: Array[Vector3] = []
+		for corner: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
+			var point := centre + along * corner.x + inward * corner.y
+			point.y -= plane.distance_to(point) / plane.normal.y
+			patch.append(point)
+		_roesler_rooflight(patch, Rect2(0, 0, 1, 1))
+
+
+func _roesler_rooflight(pitch: Array[Vector3], frame: Rect2) -> void:
+	var inset := frame.size * Vector2(0.125, 0.10)
+	_roesler_zinc_panel(pitch, frame, 0.057, PAL_ALUMINIUM.darkened(0.2))
+	_roesler_zinc_panel(pitch, Rect2(frame.position + inset, frame.size - inset * 2.0), 0.087, PAL_GLASS_DARK)
+
+
+## Rect x follows the eave and rect y runs up the pitch, both as fractions of the face.
+func _roesler_zinc_panel(pitch: Array[Vector3], rect: Rect2, lift: float, colour: Color) -> void:
+	var eave_left := pitch[0].lerp(pitch[1], rect.position.x)
+	var eave_right := pitch[0].lerp(pitch[1], rect.end.x)
+	var ridge_left := pitch[3].lerp(pitch[2], rect.position.x)
+	var ridge_right := pitch[3].lerp(pitch[2], rect.end.x)
+	var rise := Vector3.UP * lift
+	_kp_roof_face([
+		eave_left.lerp(ridge_left, rect.position.y) + rise, eave_right.lerp(ridge_right, rect.position.y) + rise,
+		eave_right.lerp(ridge_right, rect.end.y) + rise, eave_left.lerp(ridge_left, rect.end.y) + rise,
+	], colour)
+
+
+func _roesler_street(width: float, edge: int) -> void:
+	var weights := [1, 1, 1, 1, 1, 1, 1, 1, 1, 1] if edge == 1 else [1, 1, 1, 1, 1, 1, 1]
+	if edge == 3:
+		weights = [1, 1]
+	var bays := kit_rhythm(0.37, width - 0.37, weights)
+	kit_flat(6.0)
+	kit_night("flats_warm")
+	var half := 0.69 if edge == 1 else 0.59
+	for i in bays.size():
+		var u := bays[i]
+		var head := Head.LINTEL
+		if edge == 1 and i in [1, 2, 3, 6, 7, 8]:
+			head = Head.GABLE if i in [1, 3, 6, 8] else Head.HOOD
+		kit_tenement_window(u, _g + 5.62, 3.20, half, ROESLER_FRAME,
+				ROESLER_TRIM, head, PAL_GLASS_NAVY, Bars.CROSS)
+		kit_tenement_window(u, _g + 10.80, 2.73, half, ROESLER_FRAME,
+				ROESLER_TRIM, Head.LINTEL, PAL_GLASS_NAVY, Bars.CROSS)
+		if edge == 1 and i in [2, 7]:
+			kit_balcony_run(u - 1.31, u + 1.31, _g + 5.50, Rail.SCREEN,
+					ROESLER_FRAME.darkened(0.27), ROESLER_TRIM, 0.82)
+	kit_casements(bays, [_g + 15.62], 2.24, half * 0.93, ROESLER_FRAME,
+			PAL_GLASS_NAVY, Bars.CROSS, true, ROESLER_TRIM)
+	kit_face(0.14)
+	kit_lesenes(0.18, width - 0.18, _g + 18.91, _g + 19.27,
+			roundi(width / 0.94), ROESLER_TRIM.darkened(0.16), 0.14)
+	kit_face(0.0)
+	if edge == 3:
+		kit_casements([bays[1]], [_g + 1.18], 1.48, 0.44, ROESLER_FRAME,
+				PAL_GLASS_DARK, Bars.MULLION, true, ROESLER_TRIM)
+		return
+	var shop_rhythm := [1, 1, 1.15, 1.15, 1, 1] if edge == 1 else [1, 1.25, 1]
+	var shops := kit_rhythm(0.85, width - 0.85, shop_rhythm)
+	var arch_half := 0.92 if edge == 1 else 0.83
+	for u: float in shops:
+		kit_gateway(u, _g + 0.19, 3.13, arch_half, ROESLER_TRIM)
+		kit_lobby(u - arch_half + 0.11, u + arch_half - 0.11, 3.25, ROESLER_SHOP_GLASS, true)
+		_kquad(u - 0.035, u + 0.035, _g + 0.26, _g + 3.24, 0.15, ROESLER_FRAME)
+	for i in range(shops.size() - 1):
+		var u := (shops[i] + shops[i + 1]) * 0.5
+		kit_shopfront(u, _g + 0.57, _g + 2.93, 0.54, ROESLER_TRIM,
+				ROESLER_SHOP_GLASS, ROESLER_TRIM.darkened(0.16))
+	kit_shade(0.06, width - 0.06, _g + 4.68, 0.12, ROESLER_WALL)
+
+
+## The walls behind the two ranges keep plain lit panes. Only the short shoulder above the
+## wing gets panes on the joined edge, which is solid below the wing's ridge.
+func _roesler_court(house: PackedVector2Array, wing_eave: float) -> void:
+	for edge: int in [4, 5, 6, 7]:
+		var a := house[edge]
+		var b := house[(edge + 1) % house.size()]
+		var width := kit_front_out(a, b, _out(house, a, b))
+		kit_flat(6.0)
+		kit_night("flats_warm")
+		var levels := [_g + 5.9, _g + 10.9, _g + 15.8]
+		if edge == 6:
+			levels = [wing_eave + 2.20]
+		kit_panes(_spread(1.18, width - 1.18, maxi(1, roundi(width / 3.5))), levels,
+				0.95, 1.59, PAL_GLASS_DARK)
+
+
+func _roesler_wing_fronts(wing: PackedVector2Array, eave: float) -> void:
+	kit_cornice_ring(wing, eave - 0.23, ROESLER_TRIM.darkened(0.11), 0.23, 0.16)
+	for edge: int in [0, 2]:
+		var a := wing[edge]
+		var b := wing[edge + 1]
+		var width := kit_front_out(a, b, _out(wing, a, b))
+		kit_flat(6.0)
+		kit_night("flats_warm")
+		if edge == 0:
+			kit_panes(_spread(2.5, width - 2.5, 4), [_g + 5.38, _g + 9.42], 1.04, 1.74, PAL_GLASS_DARK)
+			continue
+		kit_ledge(0.09, width - 0.11, _g - 0.03, 0.56, ROESLER_TRIM.darkened(0.32), 0.09)
+		kit_ledge(0.09, width - 0.11, _g + 4.33, 0.16, ROESLER_TRIM, 0.11)
+		kit_ledge(0.09, width - 0.11, _g + 8.99, 0.14, ROESLER_TRIM, 0.09)
+		var bays := kit_rhythm(0.35, width - 0.42, [1, 1, 1, 1])
+		kit_casements(bays, [_g + 5.36, _g + 9.58], 1.99, 0.58, ROESLER_FRAME,
+				PAL_GLASS_DARK, Bars.CROSS, true, ROESLER_TRIM)
+		for u: float in bays:
+			kit_gateway(u, _g + 0.21, 2.46, 0.78, ROESLER_TRIM.darkened(0.13))
+			kit_panes([u], [_g + 0.53], 1.31, 1.98, PAL_GLASS_DARK, 0.084)
 
 
 func _build_kamienica_johna(site: Dictionary) -> void:

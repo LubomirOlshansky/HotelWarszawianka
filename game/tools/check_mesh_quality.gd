@@ -665,6 +665,7 @@ const BUDGET := {
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,
 	"kamienica_prazmowskich": 1850,
+	"kamienica_roeslera": 2300,
 	"strzelnica_legia": 205,
 	"wiselka": 850,
 	"bursa_salezjanska": 2420,
