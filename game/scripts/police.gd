@@ -244,6 +244,9 @@ var gentle := false
 var opts := {}
 var now := false
 var log_on := false
+## check_police.gd: when set, every `police:` line `_log` makes is also appended here (printed or
+## not), so the check can hold the lines against the patterns tools/verify.sh's police runs grep.
+var log_sink = null
 var auto := ""
 ## --pedal (main.gd's hold_pedal) and --autopilot, for the test drivers.
 var pedal := ""
@@ -450,8 +453,12 @@ func _untangle() -> void:
 
 
 func _log(text: String) -> void:
-	if log_on:
-		print("police: %s (frame %d, %.1f s)" % [text, _frame, clock])
+	if log_on or log_sink != null:
+		var line := "police: %s (frame %d, %.1f s)" % [text, _frame, clock]
+		if log_on:
+			print(line)
+		if log_sink != null:
+			log_sink.append(line)
 
 
 # --- the frame -------------------------------------------------------------------------------

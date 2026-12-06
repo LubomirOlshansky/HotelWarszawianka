@@ -197,6 +197,7 @@ promo                quick
 qualitykeep          quick
 questbook            quick
 questlines           smoke
+quietquit            quick
 race                 local     slow
 racebench            quick
 racecuts             quick
