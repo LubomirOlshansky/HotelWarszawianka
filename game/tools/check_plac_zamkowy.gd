@@ -77,6 +77,20 @@ func _initialize() -> void:
 	if xm.shown_at(0) != xm._fan or xm.shown_at(1) < xm.shown_at(0) or xm.shown_at(2) != xm._placed:
 		problems.append("christmas crowd by level: low %d (fan %d), medium %d, high %d (placed %d)" % [
 				xm.shown_at(0), xm._fan, xm.shown_at(1), xm.shown_at(2), xm._placed])
+	# Round 2 (F 2026-12-05 on the phone, PR 1391): the light-up stays quick (<= 5 s after the 3-2-1)
+	# and the sleigh with the boars crosses the crowd's side of the tree just as the star lights.
+	if Life.TREE_LIGHT_UP > 5.0 or Life.TREE_LIGHT_UP < 3.0:
+		problems.append("the tree's light-up is %.1f s, F asked for a quick one (3-5 s)" % Life.TREE_LIGHT_UP)
+	if not is_equal_approx(xm.show_len, Life.TREE_SHOW):
+		problems.append("the sleigh is timed to a %.1f s show, the show is %.1f s" % [xm.show_len, Life.TREE_SHOW])
+	var st := 0.0
+	while st < xm.show_len:
+		xm.tick(1.0 / 30.0, true, st)
+		st += 1.0 / 30.0
+	var sa: float = fposmod(xm._t * xm.FLY_SPEED / xm.FLY_R, TAU)
+	if absf(angle_difference(sa, xm._fan_dir().angle())) > 0.15:
+		problems.append("the sleigh is %.2f rad off the crowd's side when the star lights" % angle_difference(sa, xm._fan_dir().angle()))
+	xm.tick(1.0 / 30.0, true, -1.0)
 	# The Christmas tree's light-up (PR 1374, F: "an animation of how it lights up"): rests fully lit,
 	# stays so by day or far away, and the first time the lights are on with the player within
 	# TREE_SEEN_R it goes dark (k 0) and climbs to 1 over TREE_LIGHT_UP s, once. The shader reads the

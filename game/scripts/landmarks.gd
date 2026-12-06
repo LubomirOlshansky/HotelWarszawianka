@@ -962,6 +962,9 @@ const INFO := {
 	"pauza_ochota": ["Dom przy Joteyki 3",
 			"Jasne mieszkania i otwarty dziedziniec od strony parku.",
 			"Pale apartments around an open courtyard facing the park."],
+	"mpwik": ["Dyrekcja Wodociągów",
+			"Gmach wodociągów przy placu Starynkiewicza.",
+			"The waterworks headquarters on Starynkiewicza Square."],
 	"polityka_bldg": ["Dom redakcji przy Słupeckiej 6",
 			"Dwa skrzydła redakcji połączone przeszklonym łącznikiem.",
 			"Two editorial wings joined by a glazed link."],
@@ -1064,6 +1067,15 @@ const INFO := {
 	"saski_park": ["Saski Park",
 			"Łuk szklanych biur przy Królewskiej, naprzeciw Ogrodu Saskiego.",
 			"A curved glass office on Królewska, by the Saxon Garden."],
+	"dom_dziennikarza": ["Dom Dziennikarza",
+			"Dom prasy przy Foksal, w odbudowanym pałacu Wołowskiego.",
+			"The Foksal press house in the rebuilt Wołowski palace."],
+	"allegro": ["Allegro",
+			"Blok Sonaty z czerwonym dachem nad Jeziorkiem Kamionkowskim.",
+			"Sonata’s red-roofed apartment block above Lake Kamionkowskie."],
+	"katakumby": ["Katakumby",
+			"Długa galeria grobowa na Starych Powązkach.",
+			"The long burial gallery at Old Powązki Cemetery."],
 	"graniczna_a": ["Osiedle Graniczna – Grzybowska",
 			"Dwa wykusze nad podcieniami handlowymi przy Grzybowskiej.",
 			"Two projecting bays over the Grzybowska shopping arcade."],
@@ -2519,6 +2531,9 @@ func _find_sites() -> void:
 		_add_site("pasaz_saski", [pasaz_saski])
 	_find_saski_park()
 	_find_graniczna()
+	_find_dom_dziennikarza()
+	_add_site("allegro", [_landmark("Allegro")])
+	_add_site("katakumby", [_landmark("Katakumby")])
 	var grzybowska_park := _landmark("Grzybowska Park")
 	if grzybowska_park.size() >= 3:
 		_add_site("grzybowska_park", [grzybowska_park])
@@ -2539,6 +2554,11 @@ func _find_sites() -> void:
 	_add_site("wcc", [_landmark("Warsaw Corporate Centre")])
 	_find_solec_ludna()
 	_find_gryfy_indigo_brzozowski()
+	var mpwik := _landmark("Miejskie Przedsiębiorstwo Wodociągów i Kanalizacji")
+	if mpwik.size() >= 3:
+		# The headquarters' LoD2 bounds centre falls in the open yard.
+		_add_site("mpwik", [mpwik, _square(Vector2(-1966.2, 964.18), 0.5)])
+		sites[-1]["replaces_photo_front"] = "b7812"
 	# Row 80: the carded models take their named outlines before the quiet sites.
 	for entry: Array in [["metropoint", "Metropoint Office"], ["pauza_ochota", "Pauza Ochota"],
 			["polityka_bldg", "Polityka"]]:
@@ -3069,6 +3089,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_bibl_krasinskich(s)
 			"metropoint":
 				_build_metropoint(s)
+			"mpwik":
+				_build_mpwik(s)
 			"pauza_ochota":
 				_build_pauza_ochota(s)
 			"polityka_bldg":
@@ -3139,6 +3161,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_pasaz_saski(s)
 			"saski_park":
 				_build_saski_park(s)
+			"dom_dziennikarza":
+				_build_dom_dziennikarza(s)
+			"allegro":
+				_build_allegro(s)
+			"katakumby":
+				_build_katakumby(s)
 			"graniczna_a":
 				_build_graniczna_a(s)
 			"graniczna_b":
