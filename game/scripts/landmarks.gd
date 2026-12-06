@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/wola_offices.gd"
+extends "res://scripts/landmarks/row_231.gd"
 ## v0.8 "Landmarks": the buildings that make it Warsaw at a glance, built in code
 ## from the real footprints and heights in centrum.json (OpenStreetMap outlines and
 ## building parts, which carry `height` / `min_height`) instead of their GUGiK LoD2 or
@@ -947,6 +947,33 @@ const INFO := {
 	"kai": ["Katolicka Agencja Informacyjna",
 			"Dawne biuro agencji w kamiennym gmachu przy skwerze.",
 			"The agency’s former office in a stone building on the square."],
+	"m1": ["Ratuszowa 11",
+			"Długi gmach Instytutu Tele- i Radiotechnicznego.",
+			"The long building of the Tele and Radio Research Institute."],
+	"m2": ["Grójecka 1/3 i 5",
+			"Dwa sąsiednie biurowce między Zawiszy a Daleką.",
+			"Two adjoining offices between Zawiszy and Daleka."],
+	"m3": ["Aleja Solidarności 171",
+			"Szklany biurowiec na planie litery H.",
+			"A glass office building with an H-shaped plan."],
+	"m4": ["Grójecka 17",
+			"Ceglany gmach z jasnym narożnikiem przy Dalekiej.",
+			"A brick building with a pale corner on Daleka."],
+	"m5": ["Krucza 38/42",
+			"Powojenny gmach z kamiennym podcieniem.",
+			"A postwar government building with a stone arcade."],
+	"m6": ["Gmach Ministerstwa Komunikacji",
+			"Modernistyczny gmach z klinkieru przy Chałubińskiego 4.",
+			"A modernist clinker-brick ministry at 4 Chałubińskiego Street."],
+	"m8": ["Świętokrzyska 18",
+			"Długi jasny gmach ze sklepami przy rogu Jasnej.",
+			"A long pale block with shops at the Jasna Street corner."],
+	"m9": ["Dawny biurowiec przy Prostej 69",
+			"Przeszklony biurowiec z dawnych lat przy rondzie Daszyńskiego.",
+			"The former glass-fronted office by the Daszyński roundabout."],
+	"m10": ["Szkoły przy Stawkach",
+			"Dwa przedwojenne gmachy szkolne po obu stronach Stawek.",
+			"Two pre-war school buildings facing each other across Stawki."],
 	"pod_strzelcem": ["Kamienica „Pod Strzelcem”",
 			"Dom z tarasami i rzeźbą łucznika na rogu Żelaznej i Siennej.",
 			"A corner block with stepped terraces and a bronze archer."],
@@ -2623,6 +2650,8 @@ func _find_sites() -> void:
 	_find_wola_offices()
 	_add_site("kamienica_johna", [_landmark("Kamienica Johna")])
 	_add_site("kamienica_prazmowskich", [_landmark("Kamienica Prażmowskich")])
+	_find_row230()
+	_find_row_231()
 	_add_site("kamienica_roeslera", [_landmark("Kamienica Roesslera i Hurtiga")])
 	_find_zoo_brama()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
@@ -3106,6 +3135,18 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_sanepid(s)
 			"kai":
 				_build_kai(s)
+			"m1":
+				_build_m1(s)
+			"m2":
+				_build_m2(s)
+			"m3":
+				_build_m3(s)
+			"m4":
+				_build_m4(s)
+			"m5":
+				_build_m5(s)
+			"m6", "m8", "m9", "m10":
+				_build_row_231(s, only.is_empty())
 			"pod_strzelcem":
 				_build_pod_strzelcem(s)
 			"instytut_pileckiego":

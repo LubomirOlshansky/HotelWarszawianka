@@ -73,6 +73,14 @@ join each sector's existing landmark mesh. Every site stays inside its check_mes
 and pieces unchanged (the houses join the sector's landmark mesh: no new draw calls). Each house
 is inside its check_fronts.gd budget.
 
+2026-12-06, rows 230 and 231. Recorded increases from the fresh 120-sector panels bake.
+The replacement facade meshes add bytes at Krucza (s_-1_0 and s_-1_1), Świętokrzyska
+(s_-2_-1), the ministry (s_-3_2), Stawki (s_-5_-4 and s_-5_-5), Grójecka (s_-5_2)
+and the Prosta return (s_-6_1). Spark B spans a sector seam. Its facade and replacement
+perimeter add bytes, two nodes and one saved piece in s_-7_-1 (32 to 34 nodes, 23 to 24
+pieces, 248111 to 265486 bytes). The existing record already covers the M1 sectors and
+the other half of Spark B.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record

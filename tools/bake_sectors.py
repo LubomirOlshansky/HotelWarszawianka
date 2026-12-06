@@ -149,12 +149,27 @@ SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote T
               "Miejskie Przedsiębiorstwo Wodociągów i Kanalizacji",  # Row 218
               "Dom Dziennikarza", "Allegro", "Katakumby",  # Row 219
               "Fort Legionów",  # Row 220: the two unnamed radial projections reach beyond the redoubt.
+              "Salzburg Center",  # Row 230: the named courtyard return and upper overhang at Grójecka 5.
               "Biblioteka Publiczna m.st. Warszawy",  # Koszykowa library's unnamed rear halls
               'Trybuna "Kamienna"']
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")
 SITE_AREAS = [
+    # Row 230: the vertex means of the unnamed outlines used by row230.gd.
+    (524.0, -2663.0, 526.0, -2661.0),      # Ratuszowa 11
+    (-2462.0, 1169.0, -2460.0, 1171.0),   # Grójecka 1/3
+    (-2475.0, 1216.0, -2473.0, 1219.0),   # Grójecka 5
+    (-3069.0, -207.0, -3066.0, -204.0),   # Solidarności 171
+    (-2522.0, 1312.0, -2520.0, 1315.0),   # Grójecka 17
+    (-2516.0, 1320.0, -2513.0, 1323.0),   # Grójecka 17 rear annex
+    (-446.0, 509.0, -444.0, 512.0),       # Krucza 38/42
+    (-1318.0, 1102.0, -1282.0, 1153.0),  # Row 231 M6: three ministry ranges and the annex roof.
+    (-869.0, -229.0, -865.0, -225.0),     # Row 231 M8: Świętokrzyska 18.
+    (-2848.0, 503.0, -2844.0, 506.0),     # Row 231 M9: former Prosta 69 main slab.
+    (-2793.0, 511.0, -2789.0, 514.0),     # Row 231 M9: its east service return.
+    (-2350.0, -2061.0, -2345.0, -2056.0),  # Row 231 M10: Stawki 10.
+    (-2285.0, -2049.0, -2280.0, -2044.0),  # Row 231 M10: Stawki 5/7.
     (-54.0, -2.0, -49.0, 3.0),  # Row 219: the unnamed Dom Dziennikarza veranda.
     (-1544.0, -622.0, -1527.0, -583.0),   # Row 214: Lubomirski Palace's unnamed body and arcade parts.
     (-764.0, -550.0, -713.0, -538.0),     # Row 214: four unnamed Krasiński tenement parts.

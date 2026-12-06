@@ -189,6 +189,8 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## 2026-12-06 (PR #1394, street fronts on Dobra: -27, as in panels): own `--record --barriers=classic`
 ## on a fresh classic bake of the PR head merged with main: then-main 45460 - 27 = 45433.
 ## 2026-12-06 (rows 220, 221: +0): then-main 45433 + 0 (the new perimeters are outside the six sampled sectors).
+## 2026-12-06 (rows 230, 231: +0): then-main 45433 + 0 = 45433 in classic.
+## The new perimeters are outside the six sampled sectors. A fresh scoped bake matched both paths by class.
 const TOTAL := 45433
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (until the
 ## switch-on of 2026-12-05 the palette's key was classic and verify ran TOTAL; since then it runs this,
@@ -231,6 +233,8 @@ const TOTAL := 45433
 ## `_mf_site`'s colliders along the outline simplified to 1 m, so fewer short wall faces. Own
 ## `--record` on a fresh panels bake of the PR head (merged with main): then-main 45179 - 27 = 45152. Classic: TOTAL 45460 - 27 = 45433 (measured too).
 ## 2026-12-06 (rows 220, 221: +0): then-main 45152 + 0.
+## 2026-12-06 (rows 230, 231: +0): then-main 45152 + 0 = 45152 in panels.
+## A separate fresh panels bake matched runtime by class in the same six sectors.
 const TOTAL_TYPED := 45152
 
 var problems: Array[String] = []
