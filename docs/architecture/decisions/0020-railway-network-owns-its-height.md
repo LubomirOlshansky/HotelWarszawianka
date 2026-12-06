@@ -35,3 +35,7 @@ The network bake lands (step 1); this record then becomes accepted with its PRs.
 
 ## History
 - 2026-12-06: plan v1, Codex Astra's critique, plan v2; step 0 written.
+- 2026-12-06: Ochota slice (first part): on the cutting's floor the floor wins over a footbridge's
+  landing and over the grid's ripples; masts never on a platform or under a deck, portals square to
+  their tracks; train cars pitch with the line. A street landing or apron over the tracks still holds
+  the ground (Plac Zawiszy's street is the cover there) until the network bake gives it a tunnel.

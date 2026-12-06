@@ -259,12 +259,12 @@ func _trains(map: MapBuilder) -> void:
 				if not body.visible:
 					continue
 				cars += 1
-				var y := body.global_transform.origin.y - 0.15
 				var half := (body.get_child(0) as Node3D).scale.z * Trains.CAR * 0.5
-				var fwd := -body.global_transform.basis.z
+				var fwd := -body.global_transform.basis.z.normalized()
 				var o := body.global_transform.origin
 				for e in [-half, 0.0, half]:
 					var q := Vector2(o.x + fwd.x * e, o.z + fwd.z * e)
+					var y: float = o.y + fwd.y * e - 0.15  # the car's floor line at this end (pitched)
 					var rail := _rail_y(map, t, tr, q, y)
 					if is_nan(rail):
 						continue
