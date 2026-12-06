@@ -2479,7 +2479,8 @@ func _stage() -> void:
 	car.nitro_owned = _night >= 2
 	car.nitro_on = false
 	car.nitro_charge = 1.0
-	_nitro_save = [car.nitro_accel_scale, car.nitro_top_scale, car.nitro_burn_s, car.nitro_bottles]
+	_nitro_save = [car.nitro_accel_scale, car.nitro_top_scale, car.nitro_burn_s, car.nitro_bottles, car.high_mult]
+	car.high_mult = 1.0  # car balance (PR 4): the drag keeps its own gearing, no top-end share
 	car.nitro_bottles = 1
 	car.nitro_accel_scale = NITRO_PULL
 	car.nitro_top_scale = NITRO_CAP
@@ -2841,7 +2842,8 @@ func _restore_car() -> void:
 		car.nitro_wait = false
 	car.nitro_owned = _nitro_was
 	car.nitro_on = false
-	if _nitro_save.size() == 4:
+	if _nitro_save.size() == 5:
+		car.high_mult = _nitro_save[4]
 		car.nitro_accel_scale = _nitro_save[0]
 		car.nitro_top_scale = _nitro_save[1]
 		car.nitro_burn_s = _nitro_save[2]

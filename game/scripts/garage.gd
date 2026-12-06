@@ -332,7 +332,7 @@ func apply_car() -> void:
 	var st := Upgrades.stats(str(wallet.car), wallet.tune, bool(wallet.nitro))
 	if car.has_method("set_feel"):
 		car.feel = car.FEEL_PLAIN.merged(Upgrades.feel(str(wallet.car)), true)
-	car.set_tuning(float(st["top_mult"]), float(st["pull"]), float(st["grip"]))
+	car.set_tuning(float(st["top_mult"]), float(st["pull"]), float(st["grip"]), float(st["high"]))
 	car.nitro_owned = bool(wallet.nitro)
 	if str(wallet.car) != car.model:
 		car.set_model(str(wallet.car))
