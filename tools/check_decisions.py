@@ -236,9 +236,12 @@ def check_changed(root: Path, changed: list[tuple[str, str]], recs: dict[str, di
                 problems.append("%s: ## Decisions lines are '- ADR-NNNN' or '- none: why (8+ characters)': %s" % (n, ln[:60]))
     if not said:
         problems.append(
-            "this change touches %s, where technical decisions are made: add or change a record in %s/ "
-            "(README.md says how), or add '## Decisions' with '- ADR-NNNN' or '- none: why' to its change note"
-            % (", ".join(hits[:4]) + (" and %d more" % (len(hits) - 4) if len(hits) > 4 else ""), REC_DIR))
+            "this change touches %s, where technical decisions are made. Do one of: (a) a new decision: add "
+            "%s/%s-short-name.md (format in its README.md) and its row in %s; (b) add to the change note "
+            "(docs/changes/YYYY-MM-DD-name.md) the two lines '## Decisions' and '- ADR-NNNN' naming the record it "
+            "applies, or '## Decisions' and '- none: <why, 8+ characters>' when it decides nothing"
+            % (", ".join(hits[:4]) + (" and %d more" % (len(hits) - 4) if len(hits) > 4 else ""), REC_DIR,
+               next_number(root), INDEX))
     return problems
 
 
