@@ -40,8 +40,6 @@ extends Node
 ## Experimental, F 2026-11-10: Ultra plus the trailer's extras, opt-in and never saved),
 ## --model=ID picks as if on that device (iPhone12,1), --governor=on|off, --stress=cpu:N|wait:N
 ## with --stress-from=S --stress-to=S (load that makes the governor step down and back up).
-## Loop G1b: --last-session=struggled|calm starts Auto as if the last session at the sharp image
-## struggled (the ×2 fallback) or was calm (the sharp image), and writes nothing of it.
 
 const Lang := preload("res://scripts/lang.gd")  # one language at a time (2026-11-02)
 const EdgeRoadworks := preload("res://scripts/edge_roadworks.gd")  # rebuilt on a language change
@@ -589,17 +587,8 @@ var quality_choice := Tiers.AUTO
 var _sv_aniso := Viewport.ANISOTROPY_4X
 var auto_quality := Tiers.HIGH
 var model_name := ""
-# --- Loop G1b: Auto's sharp image and its fallback (tiers.gd SHARP_*, governor.gd tally) ---
-## The back-off state as this launch started it (Tiers.sharp_launch of the saved one), whether
-## this launch draws the sharp image where the budget binds, what this session has recorded
-## ("", "calm", "struggled": once each, struggled last), whether it may write it (not with
-## --last-session=, and settings.gd writes nothing with --nosave), and the quality line last
-## printed (the `quality:` line comes again only when it changes).
-var auto_image := Tiers.sharp_state()
-var auto_sharp := true
-var _image_verdict := ""
+## The quality line last printed (the `quality:` line comes again only when it changes).
 var _quality_line := ""
-# --- end loop G1b ---
 ## Loop G1: the frame governor (governor.gd) and the fixed view rule: in a view wider than
 ## WIDE_VIEW metres (back under 0.9 of it) or flying, the small things' sun shadows are off
 ## (lamps, signals, parked cars, columns, shelters: a pixel or two wide there, and a shadow-pass
@@ -870,7 +859,6 @@ func _ready() -> void:
 		_title_pending = CameraShots.preload_opening(streamer, _opening_due(), get_viewport().get_visible_rect().size, car.global_position.y, cam_yaw, cam.global_transform, _view_size)
 	else:
 		radio.now_playing()
-		_fallback_toast()
 		if first10 != null and not _opening_on:
 			first10.begin()  # loop 3h slice 4: no title: the guide's clock starts now
 		play_stats.begin()
@@ -1278,7 +1266,6 @@ func _on_title_dismissed() -> void:
 	title = null
 	radio.now_playing()
 	_radio_greeting()
-	_fallback_toast()
 	_save_note()
 	_crash_note()
 	if flags.cinematic_flyin:
@@ -2109,7 +2096,7 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 	if eggs != null:
 		eggs.flushed.connect(sfx.pigeons)
 	if zamkowy_life != null:
-		zamkowy_life.flushed.connect(sfx.pigeons)
+		zamkowy_life.sfx = sfx  # its flock's wings and the Christmas crowd's cheer
 	if jobs != null:
 		jobs.jars.connect(sfx.jars)
 	# Loop MW-5: the city's sounds at the notebook's places (the clubs, the metro, the bells, the
@@ -2207,7 +2194,7 @@ func _apply_extras() -> void:
 ## CPU level keeps.
 func _apply_traffic() -> void:
 	if traffic != null:
-		var density := float(Settings.TRAFFIC[traffic_level]) * float(Tiers.value(quality, "traffic")) * float(Governor.TRAFFIC[governor.cpu])
+		var density := 0.0 if flags.traffic_none else float(Settings.TRAFFIC[traffic_level]) * float(Tiers.value(quality, "traffic")) * float(Governor.TRAFFIC[governor.cpu])
 		if not is_equal_approx(traffic.density, density):
 			traffic.density = density
 	if walkers != null:
@@ -2239,11 +2226,7 @@ func _govern() -> void:
 	if line != "":
 		print("%s · at %.1f s" % [line, now - _stress_t0 / 1000.0])
 		_apply_extras()
-	# Loop G1b: the session's verdict on Auto's image (cheap until one is due); with
-	# --governor=log the tally's minutes too.
-	if governor.track and _image_verdict != "struggled" and (governor.struggled()
-			or (_image_verdict == "" and governor.calm())):
-		_image_session_verdict()
+	# With --governor=log the tally's minutes (counted at Auto only, governor.track).
 	if governor.minute_line != "":
 		if flags._governor_log:
 			print("governor %s · at %.1f s" % [governor.minute_line, now - _stress_t0 / 1000.0])
@@ -2255,61 +2238,6 @@ func _govern() -> void:
 				" · stress on" if _stressing() else "", " · " + governor.tally() if governor.track else ""])
 
 
-# --- Loop G1b: Auto's sharp image and its fallback ---------------------------------------------
-## "sharp" or "fallback" where Auto's rule decides the image (Auto, the level's budget binds at
-## this screen and style, no --lines=), else "".
-func _image_mode() -> String:
-	if quality_choice != Tiers.AUTO or flags.lines_override > 0:
-		return ""
-	var screen := get_viewport().get_visible_rect().size
-	if not Tiers.budget_binds(screen, STYLES[style_index]["lines"], quality):
-		return ""
-	return "sharp" if auto_sharp else "fallback"
-
-
-## 2026-10-30: the first launch at Auto's fallback says so once, with a toast when the city
-## shows (the Obraz tab's `auto · High ×2` and the `quality:` line said it before, nothing on
-## the driving screen). `told` goes into the saved state at once, so the next launch at the
-## fallback stays quiet even if this session never reaches its verdict.
-func _fallback_toast() -> void:
-	if _image_mode() != "fallback" or bool(auto_image["told"]) or not shots.is_empty():
-		return  # screenshots stay clean
-	# Two frames on: the first frame after the build has the build's whole time as its delta,
-	# which would use up the toast's seconds at once.
-	await get_tree().process_frame
-	await get_tree().process_frame
-	hud.toast("Obraz prostszy, żeby było płynnie", "A coarser picture for a smoother ride · Settings → Obraz")
-	print("quality: the fallback's toast shown")
-	auto_image["told"] = true
-	if flags._image_write and settings.persistent:
-		settings.auto_image["told"] = true
-		settings.save()
-
-
-## The session struggled or was calm at Auto's image: the state the next launch starts from
-## (computed from this launch's own, so a struggle after a calm verdict replaces it), written
-## when this run may (a normal launch without --nosave or --last-session=), and a `quality:` line.
-func _image_session_verdict() -> void:
-	var sharp := auto_sharp
-	var next: Dictionary
-	var what := ""
-	if governor.struggled():
-		_image_verdict = "struggled"
-		what = "struggled (%s)" % governor.struggle()
-		next = Tiers.sharp_struggled(auto_image, sharp, governor.struggle())
-	else:
-		_image_verdict = "calm"
-		what = "was calm"
-		next = Tiers.sharp_calm(auto_image, sharp)
-	var saved := flags._image_write and settings.persistent
-	if saved:
-		settings.auto_image = next
-		settings.save()
-	print("quality: this session at %s ×%d %s %s · %s · the next launch: %s%s" % [QUALITY[quality]["name"],
-			view.stretch_shrink, "sharp" if sharp else "fallback", what, governor.tally(),
-			"sharp" if not Tiers.sharp_launch(next)["fallback"] else "fallback (calm %d of %d before the sharp image again)" % [
-			next["calm"], next["wait"]], "" if saved else " (not saved: %s)" % ("--nosave" if not settings.persistent else "a test run or --last-session=")])
-# --- end loop G1b --------------------------------------------------------------------------------
 
 
 ## Loop G1, --stress: inside the load's time window (seconds after the city is up).
@@ -2362,9 +2290,7 @@ func _update_perf(dt: float) -> void:
 				"%.2f" % gpu if gpu > 0.0 else "n/a", Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0],
 		"draws %d = %d + %d + %d · %.2f M tris" % [p["all_draws"], p["main_draws"], p["shadow_draws"], p["canvas_draws"],
 				p["all_tris"] / 1e6],
-		# Loop G1b: "High ×1 sharp" / "High ×2 fallback" where Auto's rule decides the image.
-		"%s ×%d%s · gov %s%s" % [QUALITY[quality]["name"], view.stretch_shrink, (" " + _image_mode()).rstrip(" "),
-				governor.state(), " · wide" if _wide else ""],
+		"%s ×%d · gov %s%s" % [QUALITY[quality]["name"], view.stretch_shrink, governor.state(), " · wide" if _wide else ""],
 	])
 	hud.set_perf("\n".join(lines))
 
@@ -2404,7 +2330,7 @@ func _bench_header(kind: String) -> PackedStringArray:
 				RenderingServer.get_current_rendering_method(), OS.get_processor_name()],
 		"screen %dx%d @ %.0f Hz · image %dx%d (×%d) · view %.0f m · quality %s · traffic %s · %s · %s · cap %s · %s" % [
 				screen.x, screen.y, hz, sv.size.x, sv.size.y, view.stretch_shrink, base_size,
-				Tiers.describe(quality_choice, quality, model_name, 0, _image_mode()) + (" · gfx %s" % Tiers.overrides if not Tiers.overrides.is_empty() else ""),
+				Tiers.describe(quality_choice, quality, model_name) + (" · gfx %s" % Tiers.overrides if not Tiers.overrides.is_empty() else ""),
 				Settings.TRAFFIC_NAMES[traffic_level], TimeOfDay.NAMES[tod.mode], Weather.NAMES[weather.state],
 				_cap_name(), Controls.NAMES[controls.scheme]],
 		"thermal state: not readable from Godot; a phone that warms up shows it as falling fps per 10 s",
@@ -4537,18 +4463,6 @@ func _load_settings() -> void:
 	Tiers.full_image = settings.image_full
 	print("quality: %s · Auto picks %s for %s" % [Tiers.describe(quality_choice, quality, model_name),
 			Tiers.NAMES[auto_quality], model_name])
-	# Loop G1b: Auto's sharp image or its fallback, from the saved state (or --last-session=).
-	var image := settings.auto_image
-	if flags._flag_last_session == "struggled":
-		image = Tiers.sharp_struggled(Tiers.sharp_state(), true, "--last-session=struggled")
-	elif flags._flag_last_session == "calm":
-		image = Tiers.sharp_state()
-	elif flags._flag_last_session != "":
-		push_warning("--last-session=%s: struggled or calm" % flags._flag_last_session)
-	auto_image = Tiers.sharp_launch(image)
-	auto_sharp = not auto_image["fallback"]
-	print("quality: Auto's image state (where the budget binds) %s → this launch %s%s" % [settings.image_summary(), "sharp" if auto_sharp else "fallback",
-			" (%s)" % ("--last-session=" + flags._flag_last_session) if flags._flag_last_session != "" else ""])
 	traffic_level = flags._flag_traffic if flags._flag_traffic >= 0 else settings.traffic
 	show_perf = flags._flag_perf or settings.perf
 	zone_cap_on = flags.zone_cap_flag == 1 if flags.zone_cap_flag >= 0 else settings.zone_cap
@@ -5112,12 +5026,7 @@ func _close_full_map() -> void:
 ## What the settings panel shows (loop 2e: also the camera, time of day, weather, style, VHS).
 func _settings_state() -> Dictionary:
 	# Loop G1: the panel's quality row is Auto, then Low..Ultra, Experimental (the choice + 1).
-	# Loop G1b: what Auto draws here: "High ostry" (the sharp image), "High ×2" (the fallback)
-	# where its budget binds, else the level.
 	var auto_name: String = Tiers.NAMES[auto_quality]
-	if flags.lines_override <= 0 and Tiers.budget_binds(get_viewport().get_visible_rect().size, STYLES[style_index]["lines"], auto_quality):
-		auto_name += " ostry" if auto_sharp else " ×%d" % Tiers.image_scale(get_viewport().get_visible_rect().size,
-				STYLES[style_index]["lines"], auto_quality)
 	return {"controls": controls.scheme, "follow": follow, "traffic": traffic_level, "quality": quality_choice + 1, "image": int(settings.image_full),
 			"auto": auto_name,
 			"master": settings.master, "music": settings.music, "effects": settings.effects, "perf": int(show_perf),
@@ -5750,24 +5659,16 @@ func _apply_style() -> void:
 	# Loop G1: the quality's step and budget (tiers.gd image_scale); --lines= is exact.
 	if flags.lines_override > 0:
 		view.stretch_shrink = maxi(1, floori(screen.y / flags.lines_override))
-	elif quality_choice == Tiers.AUTO:
-		# Loop G1b: Auto draws the style's own scale where the budget binds, unless this launch
-		# is the fallback.
-		view.stretch_shrink = Tiers.auto_scale(screen, style["lines"], quality, auto_sharp)
 	else:
+		# Auto and a level picked by hand draw the same image (tiers.gd: the G1b sharp start is gone).
 		view.stretch_shrink = Tiers.image_scale(screen, style["lines"], quality)
 	post_mat.set_shader_parameter("outline_strength", style["outline"])
 	post_mat.set_shader_parameter("levels", style["levels"])
 	post_mat.set_shader_parameter("saturation", style["saturation"])
-	# Loop G1b: the governor's tally counts only at Auto's image; the `quality:` line when it changes.
-	var mode := _image_mode()
-	governor.track = mode != ""
-	var line := Tiers.describe(quality_choice, quality, model_name, view.stretch_shrink, mode)
-	if mode == "fallback":
-		line = line.replace("(%s)" % model_name, "(last session: %s) · %s · the sharp image again after %d calm sessions (%d so far)" % [
-				auto_image["why"], model_name, auto_image["wait"], auto_image["calm"]])
-	elif mode == "sharp" and int(auto_image["trial"]) >= 0:
-		line += " · on trial: calm %d of %d (a struggle first doubles the wait)" % [auto_image["trial"], auto_image["wait"]]
+	# The governor's session tally is a diagnostic now (loop G1b's verdict on the sharp image is
+	# gone): it counts only for --governor=log's minute lines. The `quality:` line when it changes.
+	governor.track = flags._governor_log
+	var line := Tiers.describe(quality_choice, quality, model_name, view.stretch_shrink)
 	line += " · image %dx%d" % [int(screen.x) / view.stretch_shrink, int(screen.y) / view.stretch_shrink]
 	if line != _quality_line:
 		_quality_line = line
@@ -7232,12 +7133,6 @@ func _camera_far(distance: float, size: float) -> float:
 const STOP_DRAWS := 24
 
 
-# --- sweep 2: a shots run quits without leaking its sounds ---------------------------------
-## Real milliseconds the audio server gets to let the stopped sounds go before the quit.
-const QUIET_QUIT_MS := 150
-
-
-# --- end sweep 2 ---------------------------------------------------------------------------
 
 
 # --- Loop 3c: the city in sectors ---------------------------------------------------------

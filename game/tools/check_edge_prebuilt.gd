@@ -43,6 +43,7 @@ var _round := 0
 
 
 func _initialize() -> void:
+	preload("res://tools/fakes.gd").require_fixed_fps(self, "check_edge_prebuilt")
 	map = SectorStreamer.open_whole(root, true)
 	list = EdgeRoadworks.closures(map)
 

@@ -182,7 +182,7 @@ CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/lights.bin
                "scripts/trains.gd", "scripts/wall_marks.gd", "data/eastern_wall_shops.json", "data/photo_fronts.json",
                "data/pkin_grounds.json", "data/road_objects.json", "data/wall_marks.json"]
 # TD-10 (2026-11-15): and every file of landmarks.gd's base chain, by name (bake_city.gd city_inputs).
-CITY_INPUT_DIRS = ["scripts/landmarks"]
+CITY_INPUT_DIRS = ["scripts/landmarks", "data/street_fronts"]
 SETUP = "run tools/setup_map.sh"
 # Loop 3d-1 (the user's decision): from GUGiK's data alone, derived like the split: tools/setup_map.sh
 # --full rebuilds them from data/raw (tools/fetch_demo.py's downloads and the LoD2 package).
@@ -447,12 +447,12 @@ def city_state(keys, split_digest):
 
 
 def city_inputs():
-    """CITY_INPUTS and the .gd files of each CITY_INPUT_DIRS folder, sorted by name."""
+    """CITY_INPUTS and the .gd and .json files of each CITY_INPUT_DIRS folder, sorted by name."""
     out = list(CITY_INPUTS)
     for d in CITY_INPUT_DIRS:
         folder = os.path.join(ROOT, "game", d)
         if os.path.isdir(folder):
-            out += [d + "/" + f for f in sorted(os.listdir(folder)) if f.endswith(".gd")]
+            out += [d + "/" + f for f in sorted(os.listdir(folder)) if f.endswith((".gd", ".json"))]
     return out
 
 

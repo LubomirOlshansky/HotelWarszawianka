@@ -258,17 +258,17 @@ const ZAMKOWY_GRANITE := Color("#b3aea4")
 const ZAMKOWY_GRANITE_DARK := Color("#9c978e")
 ## The cafe gardens: [x, z, yaw] of each set. The north garden runs along the footway under
 ## the north houses, the south one along Kamienica Johna's north front.
-const ZAMKOWY_SETS := [
-	-735.6, -1508.4, 0.97, -733.4, -1512.0, 0.97, -731.2, -1515.6, 0.97, -729.0, -1519.2, 0.97,
-	-726.8, -1522.8, 0.97, -730.6, -1506.4, 0.97, -728.4, -1510.0, 0.97, -726.2, -1513.6, 0.97,
-	-740.0, -1441.6, 0.0, -736.0, -1441.6, 0.0, -732.0, -1441.6, 0.0, -728.0, -1441.8, 0.0
-]
+## (F 2026-12-05: "take away these summer tables": the cafe gardens are packed away for the winter,
+## the square open wall to wall for the tree-lighting crowd.)
+const ZAMKOWY_SETS := []
 
 
 func _find_zamkowy() -> void:
-	_add_site("zamkowy", [PackedVector2Array(ZAMKOWY_ZONE)])
-	# the oak in its bench: a big spreading crown, 14 m tall and 12 m across (F's photo)
-	tree_set.append([ZAMKOWY_OAK, 4.0, 14.5, 6.0, 5])  # 5: TreeKind.OAK
+	# a 2 m square round the bare oak's trunk joins the zone, so the site box (+ SITE_REACH) covers its crown
+	var oak: Vector2 = ZAMKOWY_OAK
+	_add_site("zamkowy", [PackedVector2Array(ZAMKOWY_ZONE), PackedVector2Array([oak + Vector2(-1, -1), oak + Vector2(1, -1), oak + Vector2(1, 1), oak + Vector2(-1, 1)])])
+	# the oak in its bench is built bare, in winter (_zamkowy_bare_oak): the scan's leafy crown goes
+	tree_free.append([ZAMKOWY_OAK, 4.0])
 
 
 ## A ring sector round the column between two radii and two angles (degrees), wound for `_cap`.
@@ -404,6 +404,36 @@ func _zamkowy_oak() -> void:
 		for y: float in [g + 1.3, g + 1.72]:
 			_prism(PackedVector2Array([p - n, q - n, q + n, p + n]), y, y + 0.06, ANNA_IRON, ANNA_IRON, M_STONE, M_STONE)
 	_collide(_circle(c, 3.75, 12))
+	_zamkowy_bare_oak(c, g + 1.0)
+
+
+## The oak in winter (F 2026-12-05, by the Christmas tree: "make it like in winter, without the
+## leaves"): a thick trunk and a wide, low-spreading crown of bare limbs, about 14 m tall and 12 m
+## across like the leafy one it replaces; three orders of branches as beams, the same every build.
+const ZAMKOWY_BARK := Color("#3d342c")
+func _zamkowy_bare_oak(c: Vector2, foot: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1552
+	var top := Vector3(c.x, foot + 4.2, c.y)
+	_beam(Vector3(c.x, foot - 0.2, c.y), top, 0.95, ZAMKOWY_BARK)
+	for k in 5:
+		var a := TAU * (float(k) + rng.randf_range(-0.2, 0.2)) / 5.0
+		var out := Vector3(cos(a), 0.0, sin(a))
+		_zamkowy_limb(top, (out * 0.6 + Vector3.UP * 0.8).normalized(), 4.4, 0.5, 0, rng)
+
+
+## One limb and, up to the third order, the two or three it forks into, each shorter, thinner and
+## turned up and out a little.
+func _zamkowy_limb(from: Vector3, dir: Vector3, length: float, w: float, order: int, rng: RandomNumberGenerator) -> void:
+	var to := from + dir * length
+	_beam(from, to, w, ZAMKOWY_BARK)
+	if order >= 2:
+		return
+	var forks := 2 if order == 1 else 3
+	for k in forks:
+		var side := Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0)).normalized()
+		var d := (dir + side * 0.55 + Vector3.UP * rng.randf_range(0.15, 0.45)).normalized()
+		_zamkowy_limb(to, d, length * rng.randf_range(0.55, 0.72), w * 0.55, order + 1, rng)
 
 
 ## The city's Christmas tree (F, 2026-12-05: "put the tree by Plac Zamkowy", 27 m; refs, never shipped:
@@ -415,14 +445,14 @@ func _zamkowy_oak() -> void:
 ## and show their colour by day. Cars stop at the stage's edge.
 const ZAMKOWY_TREE := Vector2(-692.0, -1522.0)
 const ZAMKOWY_TREE_H := 25.6        # the foliage; the star lifts the whole to 27 m
-const ZAMKOWY_TREE_R := 5.6         # at the lowest skirt
+const ZAMKOWY_TREE_R := 4.9         # at the lowest skirt
 const ZAMKOWY_STAGE_R := 7.0
-## The foliage is a lamp too: dark teal-green by day, glowing deep blue-teal at night (the dense LED strings).
-const ZAMKOWY_SPRUCE := Color(0.035, 0.16, 0.17)
-const ZAMKOWY_SPRUCE_LIGHT := Color(0.04, 0.2, 0.24)
+## The foliage is a lamp in "points" mode: plain spruce green by day, dark green studded with small round bulbs at night.
+const ZAMKOWY_SPRUCE := Color(0.05, 0.16, 0.08)
+const ZAMKOWY_SPRUCE_LIGHT := Color(0.07, 0.21, 0.1)
 const ZAMKOWY_BLUE := Color(0.18, 0.45, 1.0)
 const ZAMKOWY_ICE := Color(0.55, 0.85, 1.0)
-const ZAMKOWY_DROP := Color(0.96, 0.97, 1.0)
+const ZAMKOWY_DROP := Color(0.62, 0.66, 0.74)
 const ZAMKOWY_STAR := Color(1.0, 0.78, 0.25)
 
 
@@ -436,63 +466,87 @@ func _zamkowy_choinka() -> void:
 	var g: float = map.terrain_height(c.x, c.y)
 	_g = g
 	_mode = M_STONE
-	# the stage: a low round platform with a blue light ring on its edge
-	_prism(_circle(c, ZAMKOWY_STAGE_R, 20), g - 0.3, g + 0.55, Color("#262c3a"), Color("#323a4c"), M_STONE, M_STONE)
-	_prism(_circle(c, ZAMKOWY_STAGE_R - 0.05, 20), g + 0.5, g + 0.62, ZAMKOWY_BLUE, Color(0, 0, 0, 0), M_LAMP + 0.85, M_LAMP + 0.85)
-	# the trunk and the layered skirts, each a frustum leaning in (so the edge is ragged like a spruce)
+	# the stage (F's photo of the lighting, 4 Dec 2026): a low round platform, its side dressed deep
+	# blue, a fir garland with red bows round its edge
+	_prism(_circle(c, ZAMKOWY_STAGE_R, 20), g - 0.3, g + 0.55, Color("#1d2b6b"), Color("#2a3a86"), M_STONE, M_STONE)
+	_zamkowy_garland(c, g + 0.42, ZAMKOWY_STAGE_R + 0.08)
 	_prism(_circle(c, 0.7, 8), g + 0.55, g + 6.0, Color("#3b2c20"), Color(0, 0, 0, 0), M_STONE, M_STONE)
-	var tiers := 10
+	# the spruce (F's drone photos, 2026): a slim dark-green cone of drooping tiers. The foliage is a
+	# lamp in "points" mode (param 0.9): by day plain green, at night still dark green, studded with
+	# small round blue, ice and white bulbs (building.gdshader draws the dots, no body glow).
+	var tiers := 12
 	for i in tiers:
-		var y0 := g + 1.4 + float(i) * (ZAMKOWY_TREE_H - 1.4) / tiers * 0.92
+		var y0 := g + 1.4 + float(i) * (ZAMKOWY_TREE_H - 1.6) / tiers * 0.94
 		var h0 := y0 - g
-		var y1 := y0 + 3.6
-		var r0 := _zamkowy_tree_r(h0 - 1.2) + 0.5
-		var r1 := _zamkowy_tree_r(h0 + 3.6) * 0.8
-		var col := ZAMKOWY_SPRUCE_LIGHT if i % 2 == 0 else ZAMKOWY_SPRUCE
-		_mode = M_LAMP + 0.85
-		_frustum(_circle(c, r0, 14), y0, _circle(c, r1, 14), y1, col, col)
-	# the light strings: four spirals of blue and ice round the cone, outside the skirts' edge
-	_no_roof = true
-	var strands: Array[Color] = [ZAMKOWY_BLUE, ZAMKOWY_ICE, ZAMKOWY_BLUE, Color(1.0, 0.84, 0.5), ZAMKOWY_ICE, ZAMKOWY_BLUE]
-	var steps := 70
-	for s in strands.size():
-		var a_off := TAU * float(s) / strands.size()
-		var prev := Vector3.ZERO
-		for k in steps + 1:
-			var t := float(k) / steps
-			var h := 1.9 + t * (ZAMKOWY_TREE_H - 2.6)
-			var ang := a_off + t * TAU * 5.0 + (0.4 if s == 3 else 0.0)
-			var r := _zamkowy_tree_r(h) + 0.16
-			var p := Vector3(c.x + cos(ang) * r, g + h, c.y + sin(ang) * r)
-			if k > 0:
-				_beam(prev, p, 0.3, strands[s], false, M_LAMP + 0.85)
-			prev = p
-	# the big white drops: rings of them down the cone, each ring turned half a gap off the last
-	var rings := 12
-	for q in rings:
-		var h := 2.6 + float(q) * (ZAMKOWY_TREE_H - 4.2) / (rings - 1)
-		var r := _zamkowy_tree_r(h) + 0.35
-		var n := maxi(3, roundi(r * 1.6))
+		var y1 := y0 + 3.0
+		var r0 := _zamkowy_tree_r(h0 - 0.9) + 0.45
+		var r1 := _zamkowy_tree_r(h0 + 3.0) * 0.72
+		# a ragged rim: every other point of the skirt hangs a little further out (spruce branch tips)
+		var rim := PackedVector2Array()
+		var top := PackedVector2Array()
+		var n := 18
 		for k in n:
-			var ang := TAU * (float(k) + (0.5 if q % 2 == 1 else 0.0)) / n
+			var ang := TAU * (float(k) + 0.5 * float(i % 2)) / n
+			var rr := r0 * (1.0 if k % 2 == 0 else 0.84)
+			rim.append(c + Vector2(cos(ang), sin(ang)) * rr)
+			top.append(c + Vector2(cos(ang), sin(ang)) * r1)
+		var col := ZAMKOWY_SPRUCE_LIGHT if i % 2 == 0 else ZAMKOWY_SPRUCE
+		_mode = M_LAMP + 0.9
+		_frustum(rim, y0, top, y1, col, col)
+	# the top spike over the last tier
+	_mode = M_LAMP + 0.9
+	_pyramid(_circle(c, 0.55, 8), g + ZAMKOWY_TREE_H - 1.2, g + ZAMKOWY_TREE_H + 0.6, ZAMKOWY_SPRUCE_LIGHT)
+	_no_roof = true
+	# the big white drops (the tree's signature): staggered rows of teardrops hanging off the tier rims,
+	# bigger at the bottom. They glow soft white at night, not blown out.
+	var rings := 14
+	for q in rings:
+		var h := 2.4 + float(q) * (ZAMKOWY_TREE_H - 4.4) / (rings - 1)
+		var r := _zamkowy_tree_r(h) + 0.25
+		var sz := lerpf(0.5, 0.3, float(q) / (rings - 1))
+		var cnt := maxi(4, roundi(r * 1.5))
+		for k in cnt:
+			var ang := TAU * (float(k) + (0.5 if q % 2 == 1 else 0.0)) / cnt
 			var at := Vector3(c.x + cos(ang) * r, g + h, c.y + sin(ang) * r)
-			var ring := PackedVector2Array([Vector2(at.x - 0.36, at.z - 0.36), Vector2(at.x + 0.36, at.z - 0.36),
-					Vector2(at.x + 0.36, at.z + 0.36), Vector2(at.x - 0.36, at.z + 0.36)])
+			var ring := _circle(Vector2(at.x, at.z), sz, 6)
 			_mode = M_LAMP + 0.85
-			_pyramid(ring, at.y, at.y + 0.7, ZAMKOWY_DROP)
-			_pyramid(ring, at.y, at.y - 0.6, ZAMKOWY_DROP)
-	# the star: two crossing eight-point stars (so it reads from every side), gold with a white heart
-	var top := g + ZAMKOWY_TREE_H + 0.4
+			# a teardrop: a pointed top, a round belly, a blunt foot
+			var foot := _circle(Vector2(at.x, at.z), sz * 0.55, 6)
+			_pyramid(ring, at.y, at.y + sz * 1.3, ZAMKOWY_DROP)
+			_frustum(ring, at.y, foot, at.y - sz * 0.75, ZAMKOWY_DROP)
+			_pyramid(foot, at.y - sz * 0.75, at.y - sz * 1.15, ZAMKOWY_DROP)
+	# the star (dark until it is lit, then gold): two crossing eight-point stars, long gold rays with a
+	# white disc in the middle (the city's crest on the real one)
+	var top_y := g + ZAMKOWY_TREE_H + 0.6
 	_mode = M_STONE
-	_prism(_circle(c, 0.14, 6), g + ZAMKOWY_TREE_H - 1.5, top + 1.2, Color("#3b3b40"), Color("#3b3b40"), M_STONE, M_STONE)   # the star's mast, so it stands on the tree
+	_prism(_circle(c, 0.14, 6), g + ZAMKOWY_TREE_H - 1.5, top_y + 1.6, Color("#3b3b40"), Color("#3b3b40"), M_STONE, M_STONE)   # the star's mast
 	for rot in 2:
 		var ax := Vector3(cos(rot * PI * 0.5), 0.0, sin(rot * PI * 0.5))
 		var nrm := Vector3(-ax.z, 0.0, ax.x)
-		_zamkowy_star(Vector3(c.x, top + 1.1, c.y), ax, nrm, 1.15, 0.5, ZAMKOWY_STAR)
-		_zamkowy_star(Vector3(c.x, top + 1.1, c.y), ax, nrm, 0.62, 0.3, Color(1.0, 0.97, 0.88), 0.03)
+		_zamkowy_star(Vector3(c.x, top_y + 1.6, c.y), ax, nrm, 1.9, 0.62, ZAMKOWY_STAR)
+		_zamkowy_star(Vector3(c.x, top_y + 1.6, c.y), ax, nrm, 0.56, 0.56, Color(0.92, 0.94, 1.0), 0.03)
 	_no_roof = false
 	_mode = M_STONE
 	_collide(_circle(c, ZAMKOWY_STAGE_R, 16))
+
+
+## A fir garland round the tree's stage with red bows (F's photo of the lighting): a thick dark-green
+## band sagging between the bows, one bow every few metres.
+func _zamkowy_garland(c: Vector2, y: float, r: float) -> void:
+	var n := 12
+	for k in n:
+		var a0 := TAU * float(k) / n
+		var a1 := TAU * float(k + 1) / n
+		var p0 := Vector3(c.x + cos(a0) * r, y, c.y + sin(a0) * r)
+		var p1 := Vector3(c.x + cos(a1) * r, y, c.y + sin(a1) * r)
+		var mid := (p0 + p1) * 0.5 + Vector3(0.0, -0.22, 0.0)
+		_beam(p0, mid, 0.2, Color("#1c3a22"), false, M_STONE)
+		_beam(mid, p1, 0.2, Color("#1c3a22"), false, M_STONE)
+		# the bow: two red wings and a tail
+		var out := Vector3(cos(a0), 0.0, sin(a0))
+		var side := Vector3(-out.z, 0.0, out.x)
+		_beam(p0 + out * 0.12 - side * 0.28 + Vector3.UP * 0.1, p0 + out * 0.12 + side * 0.28 + Vector3.UP * 0.1, 0.16, Color("#b3121f"), false, M_STONE)
+		_beam(p0 + out * 0.12, p0 + out * 0.12 + Vector3(0.0, -0.4, 0.0), 0.1, Color("#9a0f1a"), false, M_STONE)
 
 
 ## The basilisk (Bazyliszek, F's reels and photo 2026-12-05: the gold-lit wire dragon-rooster with a
