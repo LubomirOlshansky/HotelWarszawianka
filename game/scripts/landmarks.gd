@@ -1,4 +1,5 @@
 extends "res://scripts/landmarks/row230.gd"
+extends "res://scripts/landmarks/row_231.gd"
 ## v0.8 "Landmarks": the buildings that make it Warsaw at a glance, built in code
 ## from the real footprints and heights in centrum.json (OpenStreetMap outlines and
 ## building parts, which carry `height` / `min_height`) instead of their GUGiK LoD2 or
@@ -926,6 +927,18 @@ const INFO := {
 	"dworzec_gdanski": ["Dworzec Warszawa Gdańska",
 			"Stacja kolejowa i przesiadka do metra na północnym krańcu Muranowa.",
 			"Railway station and metro interchange in northern Muranow."],
+	"m6": ["Gmach Ministerstwa Komunikacji",
+			"Modernistyczny gmach z klinkieru przy Chałubińskiego 4.",
+			"A modernist clinker-brick ministry at 4 Chałubińskiego Street."],
+	"m8": ["Świętokrzyska 18",
+			"Długi jasny gmach ze sklepami przy rogu Jasnej.",
+			"A long pale block with shops at the Jasna Street corner."],
+	"m9": ["Dawny biurowiec przy Prostej 69",
+			"Przeszklony biurowiec z dawnych lat przy rondzie Daszyńskiego.",
+			"The former glass-fronted office by the Daszyński roundabout."],
+	"m10": ["Szkoły przy Stawkach",
+			"Dwa przedwojenne gmachy szkolne po obu stronach Stawek.",
+			"Two pre-war school buildings facing each other across Stawki."],
 	"zegar": ["Kamienica pod Zegarem",
 			"Secesyjna kamienica z zegarem przy Chłodnej 20.",
 			"An Art Nouveau tenement with a clock at Chłodna 20."],
@@ -2685,6 +2698,7 @@ func _find_sites() -> void:
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_find_photo_fronts()
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
+	_find_row_231()
 	_find_blocks()
 	# Houses the street-fronts pipeline read from photos (2026-12-05): game/data/street_fronts/.
 	_find_street_fronts()
@@ -3112,6 +3126,14 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_jana_bozego(s)
 			"benona":
 				_build_benona(s)
+			"m6", "m8", "m9", "m10":
+				# These late sites follow non-pickable entries in sites. Use their card positions.
+				_id = 0
+				for card_index in info.size():
+					if info[card_index]["key"] == key:
+						_id = card_index + 1
+						break
+				_build_row_231(s, only.is_empty())
 			"zegar":
 				_build_zegar(s)
 			"sanepid":

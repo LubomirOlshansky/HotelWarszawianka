@@ -28,6 +28,7 @@ const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
 		"m1": 3000, "m2": 2700, "m3": 2280, "m4": 2800, "m5": 2850,  # Row 230
+		"m6": 2650, "m8": 2800, "m9": 1980, "m10": 2930,  # Row 231 spec budgets.
 		"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 		"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 		"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
@@ -2125,6 +2126,29 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "swietochowski"):
 		problems.append("row 221: the east-edge villa is parked")
 
+	# Row 231: sample the OSM shells and the bounds centres used to replace LoD2 runs.
+	var row_231 := {
+		"m6": [Vector2(-1315.0, 1113.0), Vector2(-1295.0, 1127.0), Vector2(-1302.0, 1150.0),
+			Vector2(-1297.86, 1114.56), Vector2(-1301.94, 1149.85)],
+		"m8": [Vector2(-865.0, -228.0), Vector2(-853.70, -232.65)],
+		"m9": [Vector2(-2843.0, 515.0), Vector2(-2793.5, 512.6), Vector2(-2839.30, 512.01)],
+		"m10": [Vector2(-2333.0, -2066.0), Vector2(-2284.0, -2048.0),
+			Vector2(-2341.23, -2061.22), Vector2(-2281.26, -2043.69)],
+	}
+	for key: String in row_231:
+		for at: Vector2 in row_231[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: the mapped shell or LoD2 run at %s survives its model" % [key, at])
+	for at: Vector2 in [Vector2(-1284.73, 1103.77), Vector2(-1268.0, 1145.0), Vector2(-1301.0, 1168.0),
+			Vector2(-903.0, -236.5), Vector2(-871.36, -252.33), Vector2(-854.0, -268.0),
+			Vector2(-2781.0, 484.0), Vector2(-2867.0, 543.0), Vector2(-2781.15, 563.56),
+			Vector2(-2253.91, -2032.68), Vector2(-2388.82, -2065.01), Vector2(-2326.0, -2046.0)]:
+		if row_231.has(_host_at(marks, at, {}).get("key", "")):
+			problems.append("Row 231: a neighbouring building or open street at %s is inside the replacement zone" % at)
+	for key: String in ["blk_997580750", "blk_997580794"]:
+		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == key and s.has("block")):
+			problems.append("m6: the neighbouring annex %s has lost its street block" % key)
+
 
 func _check_railway_plaza(marks) -> void:
 	var pavilion_key := "srodmiescie"
@@ -2196,10 +2220,18 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks.st = rec
 	marks._pick.resize(map._roof_nx * map._roof_nz * 2)  # 16-bit ids, two bytes a cell
 	marks._pick.fill(0)
-	marks._id = k + 1
+	var card_index := k
+	marks._id = card_index + 1
 	var walls0 := map._wall_faces.size()
 	match key:
 		"m1", "m2", "m3", "m4", "m5":
+		"m6", "m8", "m9", "m10":
+			# These sites use the filtered card index when they build through the city path.
+			card_index = -1
+			for i in marks.info.size():
+				if marks.info[i]["key"] == key:
+					card_index = i
+					break
 			marks.build(rec, Rect2(), key)
 		"mpwik", "dom_dziennikarza", "allegro", "katakumby":
 			marks.build(rec, Rect2(), key)
@@ -2543,7 +2575,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			problems.append("memorial_wolnego_slowa: the ribbon gives the adjacent roof a memorial card")
 	var cells := 0
 	for c in map._roof_nx * map._roof_nz:
-		if marks._pick.decode_u16(c * 2) == k + 1:
+		if card_index >= 0 and marks._pick.decode_u16(c * 2) == card_index + 1:
 			cells += 1
 	var walls := (map._wall_faces.size() - walls0) / 6
 	print("check_sites: %-10s %5d triangles (budget %d), %d tiles of the city mesh, %d car walls, %d tap cells" % [
@@ -2560,7 +2592,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		problems.append("%s: only %d tap cells" % [key, cells])
 	if key == "desa_unicum" and s.has("quiet"):
 		return  # The auction house stays off the landmark card list.
-	if k >= marks.info.size() or marks.info[k]["key"] != key:
+	if card_index < 0 or card_index >= marks.info.size() or marks.info[card_index]["key"] != key:
 		problems.append("%s: its tap ID does not resolve to its info card" % key)
 	var card: Array = Landmarks.INFO.get(key, [])
 	if card.size() != 3 or str(card[0]) == "":

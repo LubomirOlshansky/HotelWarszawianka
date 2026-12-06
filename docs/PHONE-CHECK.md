@@ -152,6 +152,7 @@ row is named.
 
 | # | Do | Look for | From |
 | --- | --- | --- | --- |
+| 15zzrow231 | Pass the Chałubińskiego ministry, Świętokrzyska 18, former Prosta 69 and the two schools on Stawki by day, at dusk and again after 01:00. Open each landmark card in Polish and English with BENCH running. | Find the ministry's warm entrance wash, the Świętokrzyska shops, the Prosta address and the Stawki stair lights. The office windows thin out late, the schools stay mostly dark upstairs and both school roofs open the same card. Compare frame time with the cards open. | Row 231 |
 | 11 | Park Świętokrzyski at night, drive along the light garden | the projection strip answers the car; the arches read at the phone's zoom; the night fill | #786, #788 |
 | 12 | Warsaw Spire at night | the LED band's bloom; the frame with the Spire on screen | #784 |
 | 12a | Warsaw Spire at night, then Tamka and Pasaż Wiecha (behind the Eastern Wall's stores) by day | the Spire's LED band and its night lines of light are on the glass (they were missing on the phone's city); Tamka has its red-and-white bollards on both kerbs and blue name plates at the Powiśle corners; white Y lamp masts stand all along the pasaż; the frame on Tamka (about 110k more triangles than before on the phone) | phone map data |
