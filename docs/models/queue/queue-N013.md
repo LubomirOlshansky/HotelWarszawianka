@@ -7,3 +7,4 @@ district: Nowe Miasto
 priority: P3
 x: -979.9
 z: -2164.0
+now: built, #1385

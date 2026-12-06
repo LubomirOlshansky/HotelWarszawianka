@@ -64,6 +64,7 @@ const CASES := [
 
 
 func _initialize() -> void:
+	preload("res://tools/fakes.gd").require_fixed_fps(self, "check_handling")
 	# The profile numbers: Cruise holds the road harder and turns less sharply than Sport.
 	var c: Dictionary = Car.PROFILES[Car.Handling.CRUISE]
 	var s: Dictionary = Car.PROFILES[Car.Handling.SPORT]

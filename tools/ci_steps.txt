@@ -65,6 +65,7 @@ crazy                quick
 credits              quick
 crowds               quick
 cyclehang            roads
+decisions            quick
 decks                quick
 decks-run            local     slow
 deckxray             smoke
@@ -96,9 +97,11 @@ finite               smokelong
 first10              quick
 first10-run          local     slow
 firstlife            runs
+fixedfps             quick
 fixes                quick
 footroad             quick
 freecam              quick
+fronts               quick
 gamepad              quick
 gametime             quick
 garage               quick
@@ -178,6 +181,7 @@ parkmesh             quick
 parodies             quick
 pause                quick
 pause-run            smoke
+phonebench           quick
 phonehub             quick
 photofronts          quick
 places               quick
@@ -197,6 +201,7 @@ promo                quick
 qualitykeep          quick
 questbook            quick
 questlines           smoke
+quietquit            quick
 race                 local     slow
 racebench            quick
 racecuts             quick
@@ -209,6 +214,7 @@ racesignals          quick
 radio                quick
 railcovers           quick
 railcut              smoke
+railnet              smoke     slow
 railsignals          smoke
 rain                 local     slow
 ram                  runs

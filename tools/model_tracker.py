@@ -20,6 +20,8 @@ by hand; it is worked out each run from:
                               next 100 places (next-*.md), one file a row so lanes never share a file
   docs/CITY_INVENTORY.md      Part 1, the ranked list of characteristic places (tiers S, A, B)
   docs/landmarks/specs/*.md   the specs (a spec with no site yet is work in progress)
+  docs/models/photo-only.md   sites built from photos whose 3D Tiles are unusable (older than the
+                              building): approach "photos only", never offered for a 3D Tiles rebuild
   game/scripts/landmarks*.gd  where each site is built (`_build_KEY`)
 
 Status: done (the game builds it), partial (some buildings of a queue row are built), in progress
@@ -239,6 +241,16 @@ def specs():
             title = re.sub(r'^(Spec|Landmark spec)\s*[:\-]\s*', '', m.group(1)).strip()
         out[slug] = {'title': title, 'tiles3d': '3D check' in text, 'night': 'Night check' in text,
                      'path': 'docs/landmarks/specs/%s.md' % slug}
+    return out
+
+
+def photo_only():
+    """docs/models/photo-only.md: {site key: why} from its "- `key`: why" lines (F, 2026-12-06)."""
+    out = {}
+    p = os.path.join(ROOT, 'docs/models/photo-only.md')
+    if os.path.isfile(p):
+        for m in re.finditer(r'^- `([a-z0-9_]+)`:\s*(.+)$', open(p, encoding='utf-8').read(), re.M):
+            out[m.group(1)] = m.group(2).strip()
     return out
 
 
@@ -572,13 +584,25 @@ def build(sites_path=None):
             continue
         seen[k] = r
         merged.append(r)
+    # Photos only (docs/models/photo-only.md): no 3D Tiles rebuild is offered for these.
+    po = photo_only()
+    for r in merged:
+        why = next((po[k] for k in r['keys'] if k in po), None)
+        if why is None:
+            continue
+        r['spec_kind'] = 'photo_only'
+        if 'photos only, no usable 3D Tiles' not in r['how']:
+            r['how'].append('photos only, no usable 3D Tiles')
+        if r['next'].startswith('refit') or '3D' in r['next']:
+            r['next'] = ''
+        r['note'] = ('photos only: ' + why + '; ' + r['note']).strip('; ')
     blocks = [s for s in sites if s['kind'] == 'block']
     blocks_by_district = {}
     for s in blocks:
         d = district(s['x'], s['z'])
         blocks_by_district[d] = blocks_by_district.get(d, 0) + 1
     return {'rows': merged, 'blocks': blocks_by_district, 'n_blocks': len(blocks), 'queue': q, 'next100': n100,
-            'specs': spec, 'sites': sites}
+            'specs': spec, 'sites': sites, 'photo_only': po}
 
 
 def md_cell(s):
@@ -633,6 +657,10 @@ def coverage(t):
     for r in t['rows']:
         keys.update(r['keys'])
         srcs.update(r['sources'])
+    site_keys = {s['key'] for s in t['sites']}
+    for k in sorted(t.get('photo_only', {})):
+        if k not in site_keys:
+            probs.append('photo-only.md names `%s`, which is no site' % k)
     for s in t['sites']:
         if s['kind'] != 'block' and s['key'] not in keys:
             probs.append('site %s has no row' % s['key'])

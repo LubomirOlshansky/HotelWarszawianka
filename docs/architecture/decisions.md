@@ -1,10 +1,40 @@
 # Decisions: what was chosen, and what was chosen against
 
-One row per architecture decision, so nobody argues it again without new facts. Look here before
-you propose a new pattern. To change a decision, bring the new fact to F, then edit the row in the
-same PR as the change (keep the old row under "Replaced" with one line on why).
+Look here before you propose a new pattern, an optimisation or a fix that changes how a system
+works. Since 2026-12-06 every technical decision has a record of its own in
+[decisions/](decisions/README.md) (context, decision, consequences, guards, when to revisit), and
+a pull request that makes one writes it (ADR-0001, `tools/check_decisions.py`). The short rows
+further down are the decisions of 2026-11-11 to 2026-11-26; they stay in force. To change a
+decision, bring the new fact to F, then write the new record and mark the old one replaced in the
+same PR (a short row moves under "Replaced" with one line on why).
 
-## In force
+## Decision records
+
+<!-- index: one row per file in decisions/, in number order; tools/check_decisions.py keeps it in step -->
+| Record | Decision | Area | Date | Status |
+| --- | --- | --- | --- | --- |
+| [ADR-0001](decisions/0001-decision-records.md) | Technical decisions are recorded as one file each, and a PR that makes one writes it | process | 2026-12-06 | accepted |
+| [ADR-0002](decisions/0002-landmark-parts-on-shared-base.md) | Landmark code is flat parts on one shared base, never a deep `extends` chain | platform | 2026-12-06 | proposed (lands with #1411) |
+| [ADR-0003](decisions/0003-auto-image-is-level-scale.md) | Auto draws its level's own image scale; no sharp ×1 start | performance | 2026-12-06 | proposed (lands with #1413) |
+| [ADR-0004](decisions/0004-quality-classes-per-gpu.md) | The starting quality comes from a GPU class table; weak GPUs start Low, unknown Android Medium | performance | 2026-12-04 | accepted |
+| [ADR-0005](decisions/0005-worker-never-waits-on-renderer.md) | Code on the sector streamer's worker never calls into the RenderingServer | city | 2026-11-28 | accepted |
+| [ADR-0006](decisions/0006-quiet-quit.md) | Sounds are stopped at the quit by one node, `quiet_quit.gd`, owned by sound | audio | 2026-12-06 | accepted |
+| [ADR-0007](decisions/0007-game-clock.md) | The game clock runs 30× real time under the real Warsaw sun; stories run at real time | gameplay | 2026-11-19 | accepted |
+| [ADR-0008](decisions/0008-one-night-clock.md) | The night has one clock and one table of numbers; layers read, never copy | graphics | 2026-11-30 | accepted |
+| [ADR-0009](decisions/0009-3d-tiles-via-cesium.md) | Building shape comes from Photorealistic 3D Tiles through Cesium ion, as reference only | pipeline | 2026-11-28 | accepted |
+| [ADR-0010](decisions/0010-models-from-evidence.md) | A building is built from evidence: shape from 3D, a night photo, a street photo per side | pipeline | 2026-12-06 | accepted |
+| [ADR-0011](decisions/0011-street-fronts-as-whole-houses.md) | Ordinary houses get fronts as whole houses from data, not slabs laid on the walls | map | 2026-12-06 | accepted |
+| [ADR-0012](decisions/0012-merge-gate.md) | A pull request merges on a green `gate` plus the audit thread's GO; threads merge their own | process | 2026-11-12 | accepted |
+| [ADR-0013](decisions/0013-per-pr-files-for-bookkeeping.md) | Pull requests add one file each for bookkeeping; a weekly fold edits the big docs | process | 2026-11-12 | accepted |
+| [ADR-0014](decisions/0014-safe-deletes.md) | Every folder clear goes through `safe_rm.py`; a hook blocks the rest | tools | 2026-12-04 | accepted |
+| [ADR-0015](decisions/0015-performance-ratchets.md) | Performance and size are held by ratchets that fail CI, not by review | performance | 2026-11-30 | accepted |
+| [ADR-0016](decisions/0016-crash-crumbs-and-release-smoke.md) | A release crash or hang reports where it was through crumbs; a nightly smoke runs the release engine | platform | 2026-11-30 | accepted |
+| [ADR-0017](decisions/0017-walls-panels-default.md) | Walls and fences use the panels look; Android's prebuilt city is baked with the typed look | graphics | 2026-12-05 | accepted |
+| [ADR-0018](decisions/0018-heights-one-owner.md) | Ground heights have one owner; every height store is saved, and reading never writes | map | 2026-12-04 | accepted |
+| [ADR-0019](decisions/0019-collisions-medium-smashable-fences.md) | Collisions answer Medium by default and fences are smashable | gameplay | 2026-11-16 | accepted |
+| [ADR-0020](decisions/0020-railway-network-owns-its-height.md) | The railway is one network that owns its height; the ground follows the track | map | 2026-12-06 | proposed (lands with #1420) |
+
+## In force (short rows, 2026-11-11 to 2026-11-26)
 
 | Decision | Why | Since |
 | --- | --- | --- |

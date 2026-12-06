@@ -7,4 +7,4 @@ district: Nowe Miasto
 priority: P3
 x: -1200.0
 z: -2210.0
-claim: shape phase in Codex (north-east thread)
+now: built, #1385

@@ -286,6 +286,7 @@ var _nights := 0
 
 
 func _initialize() -> void:
+	Fakes.require_fixed_fps(self, "check_street_meet")
 	verbose = "--verbose" in OS.get_cmdline_user_args()
 	_run()
 

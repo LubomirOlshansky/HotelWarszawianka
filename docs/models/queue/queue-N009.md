@@ -7,3 +7,4 @@ district: Praga
 priority: P3
 x: 1950.0
 z: -2560.0
+now: modelled (#1385), dormant until the map grows east of x 2182

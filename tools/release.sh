@@ -247,7 +247,10 @@ if (( ! skip_bake )); then
 	godot --headless --path . --import > $dir/import.log 2>&1 || true
 	python3 -I ../tools/bake_sectors.py map > /dev/null
 	# Not --headless: the headless renderer drops MultiMesh and texture data.
-	godot --path . --resolution 320x180 --script res://tools/bake_city.gd > $dir/bake.log 2>&1
+	# Android alone bakes its typed walls look here (tools/export_android.sh); with iOS in the
+	# same run the iOS panels look is baked first and Android re-bakes before its export.
+	look=(); (( do_ios )) || look=(-- --barriers=typed)
+	godot --path . --resolution 320x180 --script res://tools/bake_city.gd $look > $dir/bake.log 2>&1
 	python3 -I ../tools/check_map_data.py
 fi
 
@@ -349,6 +352,13 @@ fi
 # --- Android -------------------------------------------------------------------------------
 if (( do_android )); then
 	step "Android version code $android_code"
+	# Walls look (2026-12-05, #1368): Android ships the prebuilt city with typed fences, not the
+	# palette's panels, which old Adreno GPUs can't draw in a prebuilt city. --skip-city below
+	# would package whatever the folder holds, so a run that baked panels for iOS, or that kept
+	# an earlier folder's bake (--skip-bake), re-bakes here.
+	if (( do_ios || skip_bake )); then
+		godot --path . --resolution 320x180 --script res://tools/bake_city.gd -- --barriers=typed > $dir/bake-android.log 2>&1
+	fi
 	../tools/export_android.sh --skip-city
 	aab=$(ls ../build/android/nocnawarszawa-*-$android_code.aab)
 	cp $aab ~/Downloads/
