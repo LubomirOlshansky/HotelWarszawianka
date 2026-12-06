@@ -4850,3 +4850,385 @@ func _allegro_stair(a: Vector2, b: Vector2, main_entry: bool) -> void:
 	kit_crown_band(_g + 22.45, _g + 25.77, ALLEGRO_STAIR_GLASS, centre - 0.65, centre + 0.65)
 	kit_gateway(centre, _g + 0.1, 2.67, 0.81, ALLEGRO_ACCENT, false)
 	kit_lobby(centre - 0.70, centre + 0.70, 2.55, Color("#cbb697") if main_entry else Color("#9a8e7a"))
+# --- Warsaw Zoo pavilions (row 220) ------------------------------------------------------------
+
+## The one-storey enclosure wraps the double-height octagonal elephant hall.
+func _build_zoo_sloniarnia(site: Dictionary) -> void:
+	var base := kit_ccw(site["zone"][0])
+	_g = _ground_under(base)
+	_mode = M_STONE
+	var wall := Color("#d3c9b3")
+	var deck := Color("#4c5057")
+	_prism(base, _g - 1.0, _g + 4.9, wall, deck)
+	_collide(base)
+	var origin := Vector2(-49.3, -2636.0)
+	kit_front(origin, origin + Vector2(-0.57755, -0.81635))
+	_prism(_lpoly([[-17.8, 0.15], [-0.25, 0.15], [-0.4, 8.9], [-5.0, 13.2],
+			[-20.0, 8.48], [-18.2, 8.55]]), _g + 4.9, _g + 6.0, wall, deck.lightened(0.11))
+	# The octagon follows the north edge of the enclosure instead of the world axes.
+	var roof_frame := Transform2D(deg_to_rad(10.0), Vector2(-20.0, -2641.2))
+	var drum := roof_frame * _circle(Vector2.ZERO, 15.8, 8)
+	var eave := roof_frame * _circle(Vector2.ZERO, 16.5, 8)
+	var slope := roof_frame * _circle(Vector2.ZERO, 15.0, 8)
+	var shoulder := roof_frame * _circle(Vector2.ZERO, 4.0, 8)
+	_prism(drum, _g + 4.9, _g + 7.1, wall, Color.TRANSPARENT)
+	_frustum(eave, _g + 7.1, slope, _g + 8.0, deck)
+	_frustum(slope, _g + 8.0, shoulder, _g + 13.2, Color("#83959d"))
+	var collar := roof_frame * _circle(Vector2.ZERO, 2.65, 8)
+	_frustum(shoulder, _g + 13.2, collar, _g + 14.2, Color("#596e68"))
+	_pyramid(collar, _g + 14.2, _g + 15.7, Color("#a8c2b7"))
+	_zoo_sloniarnia_rooflights(base)
+	_zoo_sloniarnia_facades(base, drum, wall)
+
+
+## The octagonal flight hall stands over the western deck. The two main roofs flank a grass slot.
+func _build_zoo_ptaszarnia(site: Dictionary) -> void:
+	var base := kit_ccw(site["zone"][0])
+	_g = _ground_under(base)
+	_mode = M_STONE
+	var wall := Color("#c6c2b8")
+	var deck := Color("#4e535c")
+	_prism(base, _g - 1.0, _g + 3.7, wall, Color("#555960"))
+	_collide(base)
+	var origin := Vector2(88.1, -2543.5)
+	kit_front(origin, origin + Vector2(0.56956, 0.82195))
+	var main := _lpoly([[-8.2, 10.2], [23.9, 10.2], [23.9, 38.2], [18.0, 44.1],
+			[10.1, 44.4], [7.8, 46.5], [-6.9, 46.5], [-6.9, 42.7], [-9.6, 42.6],
+			[-9.6, 20.6], [-8.2, 20.6]])
+	_prism(main, _g + 3.7, _g + 4.8, wall, deck)
+	_prism(_lpoly([[0.1, -18.1], [4.85, -18.1], [4.85, -11.3], [23.75, -11.5],
+			[23.75, -0.2], [0.1, -0.2]]), _g + 3.7, _g + 4.5, wall, deck)
+	_lbox(26.2, 14.1, 1.9, 13.8, _g + 3.7, _g + 4.05, Color("#66727b"))
+	var centre := _w(12.7, 34.3)
+	var shoulder := _largest(Geometry2D.intersect_polygons(main, _circle(centre, 13.9, 8)))
+	_prism(shoulder, _g + 4.8, _g + 5.65, deck, deck.lightened(0.12))
+	var drum := _circle(centre, 11.1, 8)
+	var roof := _circle(centre, 11.65, 8)
+	_prism(drum, _g + 4.8, _g + 8.0, wall, Color.TRANSPARENT)
+	var crown := Vector3(centre.x, _g + 10.0, centre.y)
+	var slate := Color("#a9b0b6")
+	var putty := Color("#858279")
+	var roof_uv := Vector2(-1.0, -1.0)
+	for i in roof.size():
+		var a := Vector3(roof[i].x, _g + 8.0, roof[i].y)
+		var next := roof[(i + 1) % roof.size()]
+		var b := Vector3(next.x, a.y, next.y)
+		var normal := (crown - a).cross(b - a).normalized()
+		_tri(a, b, crown, normal, slate if i % 2 == 0 else putty, roof_uv, roof_uv, roof_uv, -1.0)
+	_zoo_ptaszarnia_facades(base, drum, wall)
+
+
+## Two lower viewing wings project from the spine toward the zoo's planted enclosures.
+func _build_zoo_malpy(site: Dictionary) -> void:
+	var zone: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(zone)
+	_mode = M_STONE
+	var wall := Color("#d7d3c9")
+	var roof := Color("#545860")
+	var glass_roof := Color("#8a9ba4")
+	var origin := Vector2(162.1, -2634.5)
+	kit_front(origin, origin + Vector2(0.79852, -0.60196))
+	var spine := _lrect(Rect2(-19.75, -14.68, 19.75, 35.76))
+	var north := _lrect(Rect2(-31.0, -15.55, 11.25, 15.62))
+	var south := _lrect(Rect2(-30.9, 6.36, 11.15, 15.58))
+	_prism(spine, _g - 1.0, _g + 8.1, wall, roof)
+	_prism(north, _g - 1.0, _g + 7.1, wall, roof)
+	_prism(south, _g - 1.0, _g + 7.1, wall, roof)
+	_parapet(spine, _g + 8.1, 0.23, wall)
+	_parapet(north, _g + 7.1, 0.19, wall)
+	_parapet(south, _g + 7.1, 0.19, wall)
+	_strip(_ring_out(spine, -0.38), spine, _g + 8.33, wall)
+	_strip(_ring_out(north, -0.38), north, _g + 7.29, wall)
+	_strip(_ring_out(south, -0.38), south, _g + 7.29, wall)
+	var north_lobby := _lrect(Rect2(-15.3, -17.55, 7.0, 2.87))
+	var south_lobby := _lrect(Rect2(-15.4, 21.08, 8.0, 3.17))
+	_prism(north_lobby, _g - 0.65, _g + 3.0, wall.darkened(0.21), Color.TRANSPARENT)
+	_prism(south_lobby, _g - 0.65, _g + 3.2, wall.darkened(0.21), Color.TRANSPARENT)
+	_frustum(north_lobby, _g + 3.0, _lrect(Rect2(-15.2, -16.08, 6.8, 1.4)),
+			_g + 3.6, glass_roof, glass_roof)
+	_frustum(south_lobby, _g + 3.2, _lrect(Rect2(-15.3, 21.08, 7.8, 1.55)),
+			_g + 3.8, glass_roof, glass_roof)
+	_lbox(-21.0, -5.5, 1.1, 5.25, _g + 7.1, _g + 7.5, glass_roof)
+	_lbox(-21.0, 11.7, 1.1, 4.9, _g + 7.1, _g + 7.5, glass_roof)
+	var rooflight := Color("#b9bec0")
+	for local: Vector2 in [Vector2(-9.0, -8.0), Vector2(-10.4, 2.0), Vector2(-9.6, 13.0)]:
+		_frustum(_circle(_wl(local), 1.28, 8), _g + 8.1,
+				_circle(_wl(local), 0.63, 8), _g + 8.62, rooflight, rooflight)
+	for v: float in [-9.9, -6.55, 12.35, 15.7]:
+		var centre := _w(-26.0, v)
+		_frustum(_circle(centre, 1.15, 8), _g + 7.1,
+				_circle(centre, 0.57, 8), _g + 7.52, rooflight, rooflight)
+	_collide(zone)
+	_zoo_malpy_facades(spine, north, south, north_lobby, south_lobby, wall)
+
+
+## The historic aquarium has a long clipped hip and a low cap at each end.
+func _build_zoo_akwarium(site: Dictionary) -> void:
+	var base := kit_ccw(site["zone"][0])
+	_g = _ground_under(base)
+	_mode = M_STONE
+	var wall := Color("#d9d3c5")
+	var metal := Color("#a0aaba")
+	_prism(base, _g - 1.0, _g + 3.8, wall, Color("#575a5e"))
+	_collide(base)
+	var origin := Vector2(200.9, -2394.1)
+	kit_front(origin, origin + Vector2(0.58379, 0.81191))
+	var eave := _lrect(Rect2(-36.6, 0.18, 32.4, 10.04))
+	_prism(eave, _g + 3.8, _g + 4.2, wall, Color.TRANSPARENT)
+	var crown := _lrect(Rect2(-33.7, 1.95, 26.6, 6.55))
+	_frustum(eave, _g + 4.2, crown, _g + 6.4, metal, Color("#c6cbd0"))
+	for u: float in [-31.6, -7.75]:
+		var bay := _lrect(Rect2(u - 2.05, 9.95, 4.1, 2.75))
+		_prism(bay, _g + 3.8, _g + 4.18, wall, Color.TRANSPARENT)
+		_hip(u, 11.32, 2.05, 1.38, _g + 4.18, 1.52, metal)
+	_zoo_akwarium_facades(base, wall)
+
+
+## The garden floor stays full width. The second storey leaves a terrace on two sides.
+func _build_zoo_zabinscy(site: Dictionary) -> void:
+	var base := kit_ccw(site["zone"][0])
+	_g = _ground_under(base)
+	_mode = M_STONE
+	var wall := Color("#e2dfd3")
+	_prism(base, _g - 0.8, _g + 3.5, wall, Color("#a3a297"))
+	_collide(base)
+	var origin := Vector2(0.3, -2387.0)
+	kit_front(origin, origin + Vector2(0.54325, 0.83957))
+	var upper := _lpoly([[0.0, 0.0], [12.3, 0.0], [12.3, 10.95],
+			[4.35, 10.95], [4.35, 13.53], [-0.03, 13.53]])
+	_prism(upper, _g + 3.5, _g + 6.8, wall, Color("#595c62"))
+	_lbox(5.2, 6.4, 0.63, 0.44, _g + 6.8, _g + 7.7, wall.lightened(0.07))
+	_zoo_zabinscy_facades(base, upper, wall)
+
+
+## Small square rooflights follow the staggered rings on the flat enclosure roof.
+func _zoo_sloniarnia_rooflights(base: PackedVector2Array) -> void:
+	var centre := Vector2(-20.0, -2641.2)
+	for row in 3:
+		var radius := 18.75 + row * 3.25
+		for bay in 12:
+			var bearing := deg_to_rad(-146.0 + bay * 13.75 + (row % 2) * 5.5)
+			var at := centre + Vector2.from_angle(bearing) * radius
+			var tile := Transform2D(deg_to_rad(-35.0), at) * _square(Vector2.ZERO, 0.62)
+			if not Array(tile).all(func(point: Vector2) -> bool:
+				return Geometry2D.is_point_in_polygon(point, base)):
+				continue
+			_prism(tile, _g + 4.9, _g + 5.13, Color("#747e80"), Color("#c1c7c7"))
+
+
+## The visitor front carries the broad green sash above the sheltered lobby.
+func _zoo_sloniarnia_facades(base: PackedVector2Array, drum: PackedVector2Array, wall: Color) -> void:
+	var frame := Color("#2e5448")
+	var accent := Color("#ab8a5e")
+	var glass := Color("#466762")
+	var width := kit_front_out(base[20], base[0], _out(base, base[20], base[0]))
+	kit_night("public_dark", 6.0)
+	var u: float = kit_rhythm(1.0, width - 1.0, [-1.0, 2.5, -0.8])[0]
+	# The mapped frontage and upper visitor block share this line within the eave depth.
+	kit_curtain(u - 4.3, u + 4.3, _g + 3.15, _g + 4.75, 1.25, 2.1, glass, accent, frame)
+	kit_gateway(u, _g + 0.06, 2.16, 1.8, frame, false)
+	kit_lobby(u - 1.61, u + 1.61, 2.06, Color("#938266"))
+	kit_face(0.12)
+	kit_lesenes(u - 1.58, u + 1.58, _g + 0.14, _g + 2.05, 3, frame, 0.09)
+	kit_face(0.0)
+	kit_canopy(u, _g + 3.03, 4.18, 0.72, accent, wall)
+	for i: int in [1, 2, 3, 4, 5]:
+		var a := drum[i]
+		var b := drum[(i + 1) % drum.size()]
+		width = kit_front_out(a, b, _out(drum, a, b))
+		kit_night("public_dark", 7.1)
+		var bays := kit_rhythm(0.55, width - 0.55, [1.4, 1.4, 0.75, -0.6])
+		for k in bays.size():
+			var half := 1.47 if k < 2 else 0.89
+			if i in [2, 3] and k < 2:
+				kit_tenement_window(bays[k], _g + 5.05, 0.79, 1.08,
+						frame, frame.lightened(0.12), Head.GABLE, glass, Bars.MULLION)
+			else:
+				kit_tenement_window(bays[k], _g + 5.16, 1.10, half,
+						frame, accent, Head.NONE, glass, Bars.MULLION)
+		kit_shade(0.1, width - 0.1, _g + 7.04, 0.16, wall)
+	for i: int in [5, 7, 11, 12]:
+		var a := base[i]
+		var b := base[(i + 1) % base.size()]
+		width = kit_front_out(a, b, _out(base, a, b))
+		kit_night("public_dark", 4.9)
+		for door in kit_rhythm(0.6, width - 0.6, [-2, 1.4, -1.3, 1.4, -2]):
+			kit_gateway(door, _g + 0.07, 2.44, 0.87, accent, false)
+		kit_shade(0.22, width - 0.22, _g + 4.78, 0.12, wall)
+
+
+## Tall rust-brown mullions pick out the facets above the court and service wings.
+func _zoo_ptaszarnia_facades(base: PackedVector2Array, drum: PackedVector2Array, wall: Color) -> void:
+	var frame := Color("#754436")
+	var accent := Color("#746859")
+	var glass := Color("#4d6968")
+	for i in drum.size():
+		var a := drum[i]
+		var b := drum[(i + 1) % drum.size()]
+		var width := kit_front_out(a, b, _out(drum, a, b))
+		kit_night("public_dark", 8.0)
+		var bays := kit_rhythm(0.35, width - 0.35, [0.8, 1.2, 0.8])
+		for j in bays.size():
+			var half := 1.43 if j == 1 else 0.97
+			kit_curtain(bays[j] - half, bays[j] + half, _g + 5.67, _g + 7.76,
+					0.85, 2.35, glass, accent, frame)
+		kit_shade(0.11, width - 0.11, _g + 7.97, 0.14, wall)
+
+	# The two flight-hall faces seen from the visitor paths are glazed below the drum.
+	for i: int in [34, 35]:
+		var a := base[i]
+		var b := base[i + 1]
+		var width := kit_front_out(a, b, _out(base, a, b))
+		kit_night("public_dark", 8.0)
+		var bays := kit_rhythm(0.44, width - 0.44, [0.8, 1.2, 0.8])
+		for j in bays.size():
+			var half := 1.19 if j == 1 else 0.82
+			kit_curtain(bays[j] - half, bays[j] + half, _g + 0.63, _g + 3.43,
+					1.16, 3.0, glass, accent, frame)
+
+	for face: Array in [[42, [0.7, 1, 1, -1.4, 0.8, 0.8]], [46, [1, 1, -1, 1, 1]],
+			[5, [1, 1, -1.3, 1, 1]], [53, [1, -0.8, 1.3]]]:
+		var i: int = face[0]
+		var a := base[i]
+		var b := base[(i + 1) % base.size()]
+		var width := kit_front_out(a, b, _out(base, a, b))
+		kit_night("public_dark", 3.7)
+		kit_casements(kit_rhythm(0.45, width - 0.45, face[1]), [_g + 1.35],
+				1.16, 0.56, frame, glass, Bars.MULLION, false)
+		kit_shade(0.15, width - 0.15, _g + 3.57, 0.14, wall)
+
+	var width := kit_front_out(base[54], base[0], _out(base, base[54], base[0]))
+	kit_night("public_dark", 3.7)
+	var bays := kit_rhythm(1.0, width - 1.0, [1.4, 1.4, -0.65, 1.8, -0.65, 1.4, 1.4])
+	for i in [0, 1, 3, 4]:
+		kit_curtain(bays[i] - 1.08, bays[i] + 1.08, _g + 0.43, _g + 3.2,
+				0.9, 3.1, glass, accent, frame)
+	var door: float = bays[2]
+	kit_gateway(door, _g + 0.08, 2.34, 1.38, accent, false)
+	kit_lobby(door - 1.05, door + 1.05, 2.18, Color("#9c8b70"))
+	kit_face(0.14)
+	kit_lesenes(door - 1.02, door + 1.02, _g + 0.12, _g + 2.15, 2, frame, 0.1)
+	kit_face(0.0)
+	kit_canopy(door, _g + 3.25, 1.83, 0.68, frame, wall)
+
+
+## The wing windows face the moats. Small slots are confined to the exposed short returns.
+func _zoo_malpy_facades(spine: PackedVector2Array, north: PackedVector2Array, south: PackedVector2Array,
+		north_lobby: PackedVector2Array, south_lobby: PackedVector2Array, wall: Color) -> void:
+	var frame := Color("#4d5155")
+	var accent := Color("#934e45")
+	var glass := Color("#3e5158")
+	for wing: PackedVector2Array in [north, south]:
+		var width := kit_front_out(wing[3], wing[0], _out(wing, wing[3], wing[0]))
+		kit_night("public_dark", 7.1)
+		var view_bays := kit_rhythm(0.55, width - 0.55, [0.8, 2.5, 1.2, -0.75])
+		kit_curtain(view_bays[1] - 2.58, view_bays[1] + 2.58, _g + 1.66,
+				_g + 5.62, 1.07, 4.1, glass, accent.darkened(0.42), frame)
+		for j: int in [0, 2]:
+			kit_casement(view_bays[j], _g + 2.48, 1.72, 0.56, frame, glass, Bars.MULLION, false)
+		kit_shade(0.25, width - 0.25, _g + 6.94, 0.18, wall)
+
+	for face: Array in [[north, 0, [0.7, 0.7, 0.7, 0.7, -1.5]], [south, 2, [-1.5, 0.7, 0.7, 0.7, 0.7]],
+			[spine, 0, [1, -2.8, 1, 1]], [spine, 2, [1, 1, -2.8, 1]]]:
+		var ring: PackedVector2Array = face[0]
+		var i: int = face[1]
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark", 8.1)
+		var rows := [_g + 5.16] if ring != spine else [_g + 1.55, _g + 4.65]
+		kit_casements(kit_rhythm(0.4, width - 0.4, face[2]), rows,
+				0.72, 0.37, frame, glass, Bars.NONE, false)
+
+	var width := kit_front_out(spine[1], spine[2], _out(spine, spine[1], spine[2]))
+	kit_night("public_dark", 8.1)
+	var street := kit_rhythm(0.9, width - 0.9, [-1.4, 1, 1, 1, -0.8, 1, 1, 1, -1.4])
+	for i: int in [0, 3]:
+		kit_ribbon(street[i] - 1.45, street[i + 2] + 1.45, _g + 3.26,
+				1.16, 1.48, accent, glass)
+	kit_shade(0.3, width - 0.3, _g + 7.92, 0.18, wall)
+
+	for entry: Array in [[north_lobby, 0], [south_lobby, 2]]:
+		var ring: PackedVector2Array = entry[0]
+		var i: int = entry[1]
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		width = kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark", 3.8)
+		if i == 2:
+			kit_lobby(0.42, width - 0.42, 2.73, Color("#9b886a"))
+			kit_face(0.12)
+			kit_lesenes(0.42, width - 0.42, _g + 0.13, _g + 2.72, 5, frame, 0.09)
+		else:
+			kit_curtain(0.42, width - 0.42, _g + 0.11, _g + 2.82, 1.12, 3.1, glass, accent, frame)
+
+
+## The aquarium has two broad garden bays and four tall sashes between them.
+func _zoo_akwarium_facades(base: PackedVector2Array, wall: Color) -> void:
+	var frame := Color("#f6f0df")
+	var accent := Color("#82877c")
+	var glass := Color("#536b66")
+	var width := kit_front_out(base[8], base[9], _out(base, base[8], base[9]))
+	kit_night("public_dark", 4.2)
+	var bays := kit_rhythm(1.0, width - 1.0, [1, 1, 1, 1])
+	kit_casements(bays, [_g + 0.78], 2.13, 0.85, frame, glass, Bars.CROSS, true)
+	kit_shade(0.19, width - 0.19, _g + 3.63, 0.14, wall)
+	for i: int in [5, 11]:
+		var a := base[i]
+		var b := base[i + 1]
+		width = kit_front_out(a, b, _out(base, a, b))
+		kit_night("public_dark", 4.18)
+		kit_curtain(0.32, width - 0.32, _g + 0.28, _g + 3.5, 1.0, 3.5, glass, accent, frame)
+		kit_shade(0.16, width - 0.16, _g + 3.67, 0.12, wall)
+	width = kit_front_out(base[6], base[7], _out(base, base[6], base[7]))
+	kit_night("public_dark", 3.8)
+	kit_gateway(width * 0.5, _g + 0.08, 2.62, 0.62, accent, false)
+	kit_lobby(width * 0.5 - 0.51, width * 0.5 + 0.51, 2.35, Color("#94836a"))
+	width = kit_front_out(base[0], base[1], _out(base, base[0], base[1]))
+	kit_night("public_dark", 3.8)
+	kit_casements(kit_rhythm(0.8, width - 0.8, [0.75, 1, 0.75]), [_g + 0.81],
+			1.56, 0.52, frame, glass, Bars.MULLION)
+	width = kit_front_out(base[21], base[0], _out(base, base[21], base[0]))
+	kit_night("public_dark", 4.2)
+	kit_casements(kit_rhythm(2.5, width - 2.5, [-2, 1, -1, 1, 1, -2, 1, -2]),
+			[_g + 1.24], 1.1, 0.52, frame, glass, Bars.NONE, false)
+
+
+## The villa's broad garden sashes contrast with the narrower return windows.
+func _zoo_zabinscy_facades(base: PackedVector2Array, upper: PackedVector2Array, wall: Color) -> void:
+	var frame := Color("#9da99f")
+	var accent := Color("#81746a")
+	var glass := Color("#53615e")
+	var width := kit_front_out(base[2], base[4], _out(base, base[2], base[4]))
+	kit_night("public_dark", 3.5)
+	# The mapped garden wall has a shallow kink. Keep the continuous sash line proud of it.
+	kit_face(0.045)
+	var garden := kit_rhythm(0.31, width - 0.31, [0.7, 1.1, 1.6, 1.6, 1.6])
+	kit_casement(garden[0], _g + 0.81, 1.65, 0.37, frame, glass, Bars.MULLION)
+	for i: int in [2, 3, 4]:
+		kit_casement(garden[i], _g + 0.86, 1.65, 1.02, frame, glass, Bars.GRID)
+	var door: float = garden[1]
+	kit_gateway(door, _g + 0.07, 2.6, 0.73, accent.darkened(0.23), false)
+	kit_lobby(door - 0.49, door + 0.49, 2.28, Color("#94806a"))
+	kit_shade(0.13, width - 0.13, _g + 3.48, 0.15, wall)
+	kit_face(0.08)
+	kit_shade(0.12, door - 1.05, _g + 0.57, 0.17, accent)
+	kit_shade(door + 1.05, width - 0.12, _g + 0.57, 0.17, accent)
+	kit_face(0.0)
+
+	for face: Array in [[base, 1, [1.0, 0.9, 0.8, -1.3], 0.96, 1.6, 0.55],
+			[base, 4, [-1.8, 1, 1, -0.8], 1.14, 1.48, 0.52],
+			[base, 0, [1, -1.8, 1, 1], 1.00, 1.42, 0.51],
+			[upper, 4, [0.8, -1.2], 4.43, 1.62, 0.40],
+			[upper, 2, [-0.65, 1.1, 0.9, -0.8], 4.49, 1.6, 0.54],
+			[upper, 0, [1, -1.6, 1], 4.42, 1.53, 0.53],
+			[upper, 1, [1, 1, -1.5], 4.42, 1.57, 0.55],
+			[upper, 5, [-1.2, 1, 1], 4.54, 1.43, 0.51]]:
+		var ring: PackedVector2Array = face[0]
+		var i: int = face[1]
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		width = kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark", 6.8)
+		kit_casements(kit_rhythm(0.43, width - 0.43, face[2]), [_g + float(face[3])],
+				face[4], face[5], frame, glass, Bars.MULLION, false)

@@ -27,6 +27,8 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		"fort_legionow": 1050, "zoo_sloniarnia": 1050, "zoo_ptaszarnia": 900,
+		"zoo_malpy": 820, "zoo_akwarium": 450, "zoo_zabinscy": 450,  # Row 220 pre-build specs
 		"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 		"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 		"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
@@ -542,6 +544,28 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(365.94, -1915.01), Vector2(376.35, -1903.09)]:
 		if marks.replaces(at):
 			problems.append("Praga: the neighbouring LoD2 run at %s would be dropped" % at)
+	# Row 220: one named OSM shell per site and two unnamed radial parts at the fort.
+	# These survey boxes have no LoD2 runs, but a run centred here follows the same ownership.
+	var row220_centres := {
+		Vector2(-1181.99, -2576.07): "fort_legionow",
+		Vector2(-1147.2, -2560.9): "fort_legionow",
+		Vector2(-1191.1, -2539.7): "fort_legionow",
+		Vector2(-23.01, -2642.81): "zoo_sloniarnia",
+		Vector2(83.90, -2519.52): "zoo_ptaszarnia",
+		Vector2(149.03, -2619.63): "zoo_malpy",
+		Vector2(179.0, -2407.88): "zoo_akwarium",
+		Vector2(-3.18, -2377.42): "zoo_zabinscy",
+	}
+	for at: Vector2 in row220_centres:
+		var key: String = row220_centres[at]
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+			problems.append("%s: the OSM shell or roof at %s would stay" % [key, at])
+	# Entrance court and moat, the owl and crane enclosures, ape yard shelter,
+	# old monkey house by the aquarium, and the villa's neighbouring bird enclosure.
+	for at: Vector2 in [Vector2(-1199, -2596), Vector2(-1220, -2570), Vector2(-70, -2654),
+			Vector2(41, -2551), Vector2(157, -2564), Vector2(152, -2443), Vector2(12, -2345)]:
+		if marks.replaces(at):
+			problems.append("row 220: the adjoining yard or enclosure at %s would be dropped" % at)
 	# Row 44: the homes, offices and hospital pavilion each replace one LoD2 run.
 	for at: Vector2 in [Vector2(618.14, -1817.88), Vector2(595.98, -1836.91), Vector2(425.03, -1882.46)]:
 		if not marks.replaces(at):
@@ -2123,6 +2147,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	var walls0 := map._wall_faces.size()
 	match key:
 		"mpwik", "dom_dziennikarza", "allegro", "katakumby":
+		"fort_legionow", "zoo_sloniarnia", "zoo_ptaszarnia", "zoo_malpy", "zoo_akwarium", "zoo_zabinscy":
 			marks.build(rec, Rect2(), key)
 		"palac_lubomirskich", "kamienica_krasinskich", "concept_tower", "kolmex_prime":
 			marks.build(rec, Rect2(), key)
