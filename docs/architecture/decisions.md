@@ -32,6 +32,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0017](decisions/0017-walls-panels-default.md) | Walls and fences use the panels look; Android's prebuilt city is baked with the typed look | graphics | 2026-12-05 | accepted |
 | [ADR-0018](decisions/0018-heights-one-owner.md) | Ground heights have one owner; every height store is saved, and reading never writes | map | 2026-12-04 | accepted |
 | [ADR-0019](decisions/0019-collisions-medium-smashable-fences.md) | Collisions answer Medium by default and fences are smashable | gameplay | 2026-11-16 | accepted |
+| [ADR-0020](decisions/0020-railway-network-owns-its-height.md) | The railway is one network that owns its height; the ground follows the track | map | 2026-12-06 | proposed (the plan waits for F; the rail gate is in force) |
 
 ## In force (short rows, 2026-11-11 to 2026-11-26)
 
