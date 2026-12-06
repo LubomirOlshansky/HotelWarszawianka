@@ -214,6 +214,7 @@ var _errors := 0
 
 
 func _initialize() -> void:
+	Fakes.require_fixed_fps(self, "check_arrow_drive")
 	Solidity.barrier_look_from(OS.get_cmdline_user_args())
 	for a in OS.get_cmdline_user_args():
 		if a == "--prebuilt":

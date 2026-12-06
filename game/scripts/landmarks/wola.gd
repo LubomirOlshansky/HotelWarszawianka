@@ -9619,3 +9619,49 @@ func _deloitte_bands(start: float, finish: float, rhythm: Array, floors: int, si
 			var y := _g + sill + 3.48 * floor_index
 			kit_ribbon(centres[bay] - half_width, centres[bay] + half_width, y, 2.12,
 					half_width * 1.7, frame, glass.darkened(0.14) if bay > 0 and bay < centres.size() - 1 else glass)
+
+
+# --- Stare Powązki burial gallery (docs/landmarks/specs/katakumby.md) ---
+
+func _build_katakumby(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	var west := (outline[0] + outline[1]) * 0.5
+	var east := (outline[2] + outline[3]) * 0.5
+	var length := kit_front(west, east)
+	var depth := (outline[0].distance_to(outline[1]) + outline[2].distance_to(outline[3])) * 0.5
+	# The east end is on the city terrain. The roof continues past the west edge of the grid.
+	_g = map.terrain_height(east.x, east.y)
+	_mode = M_STONE
+	var wall := Color("#dfd7c4")
+	var eaves := _g + 3.7
+	var body := _lrect(Rect2(0.08, -depth * 0.5 + 0.1, length - 0.16, depth - 2.5))
+	_prism(body, _g - 0.8, eaves, wall, Color.TRANSPARENT)
+	# The roof soffit spans the open south arcade.
+	var roof := _lrect(Rect2(-0.12, -depth * 0.5 - 0.1, length + 0.24, depth + 0.2))
+	_soffit(roof, eaves, wall.darkened(0.17))
+	_gable(-0.12, length + 0.12, 0.0, depth * 0.5 + 0.1, eaves, 1.1, wall, Color("#777c82"))
+	_collide(body)
+	kit_night("public_dark", 3.7)
+	var rhythm: Array[float] = []
+	rhythm.resize(64)
+	rhythm.fill(1.0)
+	var v := depth * 0.5 - 0.09
+	var bays := kit_rhythm(0.68, length - 0.68, rhythm)
+	var half_opening := 1.30
+	var spring := _g + 1.66
+	var left := 0.05
+	for u: float in bays:
+		_kquad(left, u - half_opening, _g - 0.15, eaves, v, wall)
+		_arch(u - half_opening, u + half_opening, v, spring, eaves, wall)
+		left = u + half_opening
+	_kquad(left, length - 0.05, _g - 0.15, eaves, v, wall)
+	kit_face(v)
+	kit_shade(0.07, length - 0.07, eaves - 0.08, 0.16, wall)
+	# Groups of anonymous burial plaques sit on the recessed wall under the gallery roof.
+	kit_face(depth * 0.5 - 2.4)
+	kit_shade(0.09, length - 0.09, eaves - 0.03, 3.64, wall)
+	var backing := depth * 0.5 - 2.4 + 0.065
+	var niches := _spread(0.8, length - 0.8, 24)
+	for y: float in [_g + 0.38, _g + 1.34, _g + 2.3]:
+		for u: float in niches:
+			_kquad(u - 3.71, u + 3.71, y, y + 0.68, backing, Color("#8a775d"))

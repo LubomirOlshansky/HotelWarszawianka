@@ -175,7 +175,7 @@ const phone=()=>matchMedia('(max-width:900px)').matches;
 $('gen').textContent='Loading the tracker…';
 fetch('data.json').then(r=>r.json()).then(d=>{D=d;init()}).catch(e=>{$('gen').textContent='Could not load data.json ('+e.message+').'});
 
-const appr=r=>r.spec_kind==='tiles'?'tiles':r.spec_kind==='photo'?'photo':r.kind==='skin'?'skin':r.kind==='front'?'front':(r.status==='done'||r.status==='partial'||r.status==='refit')&&r.kind!=='place'?'code':'none';
+const appr=r=>r.spec_kind==='tiles'?'tiles':r.spec_kind==='photo'||r.spec_kind==='photo_only'?'photo':r.kind==='skin'?'skin':r.kind==='front'?'front':(r.status==='done'||r.status==='partial'||r.status==='refit')&&r.kind!=='place'?'code':'none';
 const colour=r=>{const c=$('colby').value;return c==='appr'?AP[r.ap][1]:c==='pri'?PC[r.priority]:ST[r.status].color};
 const isOpen=r=>OPEN.has(r.status),busy=r=>isOpen(r)||FLIGHT.has(r.status);
 
