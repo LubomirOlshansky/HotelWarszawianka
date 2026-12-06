@@ -37,6 +37,7 @@ var _game: Node
 
 
 func _initialize() -> void:
+	preload("res://tools/fakes.gd").require_fixed_fps(self, "check_pause")
 	if "--garage" in OS.get_cmdline_user_args():
 		_play.call_deferred()
 		return
