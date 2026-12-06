@@ -8745,3 +8745,128 @@ func _build_pomnik_kosciuszki(inscription: String) -> void:
 	kit_letters(inscription, width * 0.5, y + 3.60, 0.128, Color("#534d43"))
 	kit_face(0.051)
 	_kquad(0.60, 1.40, y + 3.48, y + 3.505, 0.051, Color("#756d60"))
+
+
+# --- Al. Jana Pawła II east block (docs/landmarks/specs/jp2_wschod.md) -------------------------
+
+const JP2W_NORTH := Vector2(-1991.8, -801.7)
+const JP2W_SOUTH := Vector2(-1937.9, -700.8)
+const JP2W_WALL := Color("#d9c49e")
+const JP2W_PLINTH := Color("#b8a47f")
+const JP2W_TRIM := Color("#ece3cc")
+const JP2W_FRAME := Color("#efe9da")
+const JP2W_ROOF := Color("#6b7178")
+const JP2W_SHOP := Color("#3f4448")
+const JP2W_AWNING := Color("#9b2a24")
+## The footprint in the avenue frame (u north to south, v out to the avenue), from OSM 12311.
+const JP2W_FOOT := [[0.0, 0.2], [8.8, 0.2], [8.8, -0.7], [46.0, -0.7], [46.0, 0.6],
+	[68.4, 0.6], [68.4, -0.7], [105.6, -0.7], [105.6, 0.0], [114.4, 0.0], [114.4, -13.8],
+	[68.5, -13.8], [68.5, -17.0], [46.0, -17.0], [46.0, -13.7], [0.0, -13.6]]
+const JP2W_WING_TOP := 29.0
+const JP2W_RISALIT_TOP := 31.0
+const JP2W_SHOP_TOP := 4.3
+## The eight upper rows (sills above the ground), 2.95 m apart, as counted on the avenue.
+const JP2W_ROWS := [5.35, 8.3, 11.25, 14.2, 17.15, 20.1, 23.05, 26.0]
+## Street stretches: u0, u1, face (v), window columns, balcony columns (indices).
+const JP2W_FRONTS := [
+	[0.0, 8.8, 0.2, 3, [1]],
+	[8.8, 46.0, -0.7, 11, []],
+	[46.0, 68.4, 0.6, 6, [2, 3]],
+	[68.4, 105.6, -0.7, 11, []],
+	[105.6, 114.4, 0.0, 3, [1]],
+]
+
+
+func _find_jp2_wschod() -> void:
+	# The footprint is written out (from OSM 12310-12312): the runtime city's data has no outline
+	# with mh 0 here for `_outline_at`. The ground part, the upper part and the tall middle part
+	# all have their centres inside it.
+	kit_front(JP2W_NORTH, JP2W_SOUTH)
+	_add_site("jp2_wschod", [kit_ccw(_lpoly(JP2W_FOOT))])
+
+
+## The long 1950s block on the avenue's east side between Solidarności and Grzybowska (shape from
+## 3D Tiles and LoD2, 2026-12-05): two eight-storey wings over a shop floor, a taller middle
+## risalit with a low pediment, end pavilions with balconies, one flat grey roof.
+func _build_jp2_wschod(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	kit_front(JP2W_NORTH, JP2W_SOUTH)
+	var body := kit_ccw(_lpoly(JP2W_FOOT))
+	_prism(body, _g - 0.7, _g + JP2W_WING_TOP, JP2W_WALL, JP2W_ROOF)
+	_collide(body)
+	var risalit := kit_ccw(_lpoly([[46.0, 0.6], [68.4, 0.6], [68.4, -17.0], [46.0, -17.0]]))
+	_prism(risalit, _g + JP2W_WING_TOP, _g + JP2W_RISALIT_TOP, JP2W_WALL, JP2W_ROOF)
+	for u: float in [14.0, 27.0, 40.0, 75.0, 88.0, 101.0]:
+		kit_chimney(u, -7.0, _g + JP2W_WING_TOP, 1.1, JP2W_WALL.darkened(0.25), 0.8)
+	_jp2w_street()
+	_jp2w_back()
+
+
+func _jp2w_street() -> void:
+	var rows: Array = []
+	for r: float in JP2W_ROWS:
+		rows.append(_g + r)
+	for f: Array in JP2W_FRONTS:
+		kit_front(JP2W_NORTH, JP2W_SOUTH)
+		kit_face(f[2])
+		kit_night("flats_warm", JP2W_WING_TOP)
+		kit_flat(6.6)
+		var u0: float = f[0]
+		var u1: float = f[1]
+		var n: int = f[3]
+		var mid := u0 > 40.0 and u1 < 70.0
+		var top := _g + (JP2W_RISALIT_TOP if mid else JP2W_WING_TOP)
+		var step := (u1 - u0) / float(n)
+		var cols: Array = []
+		for k in n:
+			cols.append(u0 + step * (k + 0.5))
+		# Rusticated shop floor and the string course over the first floor.
+		kit_wall(u0 + 0.02, u1 - 0.02, _g - 0.4, _g + JP2W_SHOP_TOP + 0.5, JP2W_PLINTH)
+		kit_ledge(u0, u1, _g + JP2W_SHOP_TOP + 0.5, 0.22, JP2W_TRIM, 0.14)
+		kit_ledge(u0, u1, _g + 10.75, 0.2, JP2W_TRIM, 0.1)
+		for k in n:
+			var c: float = cols[k]
+			var awning := JP2W_AWNING if (u0 > 60.0 and u0 < 70.0 and k % 2 == 0) else Color(0, 0, 0, 0)
+			kit_shopfront(c, _g + 0.05, _g + JP2W_SHOP_TOP - 0.7, step * 0.38, JP2W_SHOP,
+					PAL_GLASS_DARK, JP2W_PLINTH.darkened(0.2), awning)
+		kit_casements(cols, rows, 1.75, 0.62, JP2W_FRAME, PAL_GLASS_DARK, Bars.TEE)
+		for k: int in f[4]:
+			for r in range(1, 7):
+				kit_balcony(cols[k], rows[r] - 0.12, 0.95, Balcony.STONE, JP2W_TRIM, JP2W_TRIM)
+		kit_cornice(u0, u1, top - 1.05, JP2W_TRIM, 0.35, 0.55)
+		kit_attic(u0, u1, top - 0.7, JP2W_TRIM, 0.9, Attic.BALUSTRADE)
+		if mid:
+			kit_lesenes(u0 + 0.3, u1 - 0.3, _g + JP2W_SHOP_TOP + 1.0, top - 1.05, n + 1, JP2W_TRIM, 0.45)
+			kit_pediment((u0 + u1) * 0.5, (u1 - u0) * 0.42, top + 0.2, 2.6, JP2W_WALL, JP2W_ROOF, 0.4,
+					JP2W_TRIM)
+
+
+## The court side and the two ends: plain casement rows, the doors under the stair axes.
+func _jp2w_back() -> void:
+	var rows: Array = []
+	for r: float in JP2W_ROWS:
+		rows.append(_g + r)
+	# The court wall runs north to south, so the front turns round to face east.
+	for run: Array in [[0.0, 46.0, -13.6], [68.5, 114.4, -13.8], [46.0, 68.5, -17.0]]:
+		kit_front(JP2W_NORTH, JP2W_SOUTH)
+		var a := _w(run[1], run[2])
+		var b := _w(run[0], run[2])
+		var w := kit_front(a, b)
+		kit_night("flats_warm", JP2W_WING_TOP)
+		kit_flat(6.6)
+		var n := roundi(w / 3.3)
+		# Flat panes (two triangles each): the court is seen from far off, the budget goes to the avenue.
+		kit_panes(kit_rhythm(0.6, w - 0.6, range(n).map(func(_i: int) -> float: return 1.0)),
+				rows, 1.2, 1.6, PAL_GLASS_DARK)
+		for k in 3:
+			var u := w * (k + 0.5) / 3.0
+			kit_door(u, _g, 2.6, 0.8, JP2W_FRAME, JP2W_SHOP)
+	# The north end leans on Kamienica Trachtenberga; only the south end is open.
+	for end: Array in [[Vector2(114.4, 0.0), Vector2(114.4, -13.8)]]:
+		kit_front(JP2W_NORTH, JP2W_SOUTH)
+		var a := _w(end[0].x, end[0].y)
+		var b := _w(end[1].x, end[1].y)
+		var w := kit_front(a, b)
+		kit_night("flats_warm", JP2W_WING_TOP)
+		kit_panes([w * 0.25, w * 0.5, w * 0.75], rows, 1.1, 1.6, PAL_GLASS_DARK)
