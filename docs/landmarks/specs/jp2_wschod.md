@@ -36,7 +36,10 @@ the south end has three window columns.
 
 ## 4. Roof
 
-One flat grey cap, a 2 m step up over the risalit, six vent stacks on the wings.
+Low hipped zinc roofs behind the attic, read from the 3D Tiles top and the 45 degree orbit
+(2026-12-06, F asked "where are the roofs?"): one over each wing (2.2 m rise) and a higher one over
+the risalit (2.4 m rise, 2 m up). Rows of chimney stacks on both slopes, about every 4.5 m
+(40 on the wings, 8 on the risalit).
 
 ## 5. Colour and material
 
@@ -64,7 +67,7 @@ By day and in rain: the sand render warms at sunset; in rain the plinth darkens.
 
 ## 8. Detail level and budget
 
-L2 triangle budget 7000 (built 6847), a named exception to the L2 limit of 3000: the block is
+L2 triangle budget 7600 (built 7297 with the roofs), a named exception to the L2 limit of 3000: the block is
 114 m long, the frontage of four ordinary houses, so per metre of avenue it stays inside L2.
 The avenue's 272 casements take most of it; the court face uses flat panes (two triangles each).
 One material (the city building surface), so no extra draw call.

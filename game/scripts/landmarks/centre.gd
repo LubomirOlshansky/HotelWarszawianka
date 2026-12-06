@@ -8797,8 +8797,7 @@ func _build_jp2_wschod(site: Dictionary) -> void:
 	_collide(body)
 	var risalit := kit_ccw(_lpoly([[46.0, 0.6], [68.4, 0.6], [68.4, -17.0], [46.0, -17.0]]))
 	_prism(risalit, _g + JP2W_WING_TOP, _g + JP2W_RISALIT_TOP, JP2W_WALL, JP2W_ROOF)
-	for u: float in [14.0, 27.0, 40.0, 75.0, 88.0, 101.0]:
-		kit_chimney(u, -7.0, _g + JP2W_WING_TOP, 1.1, JP2W_WALL.darkened(0.25), 0.8)
+	_jp2w_roofs()
 	_jp2w_street()
 	_jp2w_back()
 
@@ -8840,6 +8839,27 @@ func _jp2w_street() -> void:
 			kit_lesenes(u0 + 0.3, u1 - 0.3, _g + JP2W_SHOP_TOP + 1.0, top - 1.05, n + 1, JP2W_TRIM, 0.45)
 			kit_pediment((u0 + u1) * 0.5, (u1 - u0) * 0.42, top + 0.2, 2.6, JP2W_WALL, JP2W_ROOF, 0.4,
 					JP2W_TRIM)
+
+
+## The roofs (3D Tiles top and orbit views, 2026-12-06; F asked "where are the roofs?"): low hipped
+## zinc roofs behind the attic, the risalit's higher, and rows of chimney stacks on both slopes.
+func _jp2w_roofs() -> void:
+	kit_front(JP2W_NORTH, JP2W_SOUTH)
+	var wing := _g + JP2W_WING_TOP
+	var mid := _g + JP2W_RISALIT_TOP
+	_hip(23.0, -7.15, 22.6, 6.05, wing, 2.2, JP2W_ROOF)
+	_hip(91.4, -7.2, 22.6, 6.1, wing, 2.2, JP2W_ROOF)
+	_hip(57.2, -8.2, 10.8, 8.4, mid, 2.4, JP2W_ROOF)
+	var stack := JP2W_WALL.darkened(0.3)
+	for run: Array in [[3.0, 43.5], [71.0, 111.5]]:
+		var n := roundi((run[1] - run[0]) / 4.5)
+		for k in n + 1:
+			var u: float = lerpf(run[0], run[1], float(k) / float(n))
+			kit_chimney(u, -3.6, wing + 0.4, 1.3, stack, 0.75)
+			kit_chimney(u, -10.7, wing + 0.4, 1.3, stack, 0.75)
+	for u: float in [49.5, 54.0, 60.4, 64.9]:
+		kit_chimney(u, -3.8, mid + 0.5, 1.4, stack, 0.75)
+		kit_chimney(u, -12.6, mid + 0.5, 1.4, stack, 0.75)
 
 
 ## The court side and the two ends: plain casement rows, the doors under the stair axes.
