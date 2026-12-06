@@ -16,6 +16,16 @@ dark cutting and the tracks under it.
 
 ## 2. Massing
 
+3D check: refs/ochota/ortho.jpg 2026-12-06, no 3D view: the Google 3D Tiles load only their coarsest level on the cloud and on the Mac (blurred frames), so the shape was read from the Street View photos in the sides table instead.
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| glass hall | OSM square, 17.4 m | none readable (blurred), Street View 2016: glass box under the shell | match: kept, walls glass to the shell |
+| saddle shell | none, drawn from the outline | Street View bridge photos: white tilted shell, two corners up, two down | match: kept, bilinear patch, striped |
+| footbridge deck | none | Street View: long deck with stone-faced parapets from the street | match: kept, slab over the cutting |
+| platform canopy | OSM platforms only | Street View: long flat canopy on steel columns with a truss edge | fixed: added, 44 m slab on columns every 7 m |
+| platform name board | none | Street View: dark-blue board on two posts, white lettering | fixed: added at the platform's end |
+
 - The hall: the OSM square, 17.25 m a side, its u axis across the tracks (the outline's longest
   edge), +u the street side (higher ground), v along the tracks.
 - The deck: a 1.1 m slab at street level (the highest ground across the cutting) from the shell's
@@ -29,6 +39,13 @@ dark cutting and the tracks under it.
 - Glass (M_PAVILION, lit warm at night) from the band up to the shell's underside: each wall a
   trapezoid, because the shell's edges are straight lines.
 - Dark steel mullions every ~1.7 m from the band to the shell.
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| street side | the bridge deck and Aleje | 135 | refs/ochota_b/streetview/mlbV2WV-nd1_eRtUvLHGGw_h101.jpg | yes | the white shell over the glass hall seen from the bridge deck, stone-faced parapet in front |
+| platform side | the island platform and tracks | 315 | refs/ochota_b/streetview/J8LXDfbrHqL9TUM2FIjrug_h041.jpg | yes | the dark-blue Warszawa Ochota board on two posts, yellow edge line, canopy edge and a train |
+| canopy side | the platform under its roof | 270 | refs/ochota_b/streetview/XlLOX7UNstW6Ds4S-Ps9PQ_h240.jpg | yes | the long flat canopy on steel columns with a truss edge over the platform |
+| cutting side | the cutting wall under the deck | 45 | none (below the deck, seen only from the tracks) | no | the concrete cutting wall and piers under the deck, from the tracks only |
 
 ## 4. Roof
 
@@ -49,15 +66,36 @@ one building surface (landmark material codes M_STONE and M_PAVILION): no draw c
 
 ## 6. Ground and night
 
+
 The cutting, the rails and the platforms are the map's own. Stairs fold down from the hall's
 cutting side along the tracks (-v) to the island platform (the cutting's floor + 0.9 m), 3.2 m
 wide between two concrete parapets. A small kiosk (once a newsagent's) stands by the entrance
 on the street side. At night the hall glows warm under the dark shell. Car collision round the
 hall only, from the cutting's floor to 4 m over the deck.
 
+The island platform has a flat canopy (44 m, 5.4 m wide, 3.4 m over the platform, columns every
+7 m, deeper truss edge) from the stairs' foot, and at its end a dark-blue name board 3.2 x 0.8 m
+on two posts with white WARSZAWA / OCHOTA lettering (2026-12-06, from Street View photos under
+refs/ochota_b/).
+
+## 6b. Night and hours
+
+Night check: no night photo (no night street-level photo of the station found), family default
+
+Family: bridge and river
+
+Profile: glass_lantern
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| lobby | the glass hall under the shell | warm white | all night | M_PAVILION lit glass |
+| letters | the street-side blue neon name and the platform's white-on-blue board | blue and white | all night | Neon.place |
+
+By day and in rain: low sun lights the white shell and its black-and-white stripes; the wet deck and platform reflect the hall glow.
+
 ## 7. Detail level and budget
 
-L3, budget 1420 triangles (in `check_mesh_quality.gd`; built 1178).
+L2 for now (it was L3; L3 needs a real night photo, none found, so the level drops until one is), budget 1420 triangles (in `check_mesh_quality.gd`; built 1178, plus the canopy and board).
 
 ## 8. Parts table
 
@@ -72,5 +110,7 @@ L3, budget 1420 triangles (in `check_mesh_quality.gd`; built 1178).
 | letters | frame + neon | WARSZAWA OCHOTA, 4.2 m | by the entrance | dark steel / blue neon | the station's name |
 | struts | raked beams | 0.55 m | the two low corners | concrete | hinged supports |
 | column | slim beam | 0.32 m | under one high corner | steel | the sliding bearing |
+| canopy | slab on columns | 44 x 5.4 m, 3.4 m up | island platform | dark grey | the platform's roof |
+| board | prism + neon | 3.2 x 0.8 m | platform end | dark blue / white | the station name board |
 | stairs | step prisms | 3.2 m wide | from the hall down to the platform | concrete | the way down to the trains |
 | kiosk | box | 2.6 x 2 x 2.5 m | by the street-side entrance | cream | the old newsagent's |

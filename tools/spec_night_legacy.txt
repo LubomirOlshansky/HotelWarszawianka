@@ -147,7 +147,6 @@ nikidw.md
 norblin.md
 nozyk.md
 ns4a.md
-ochota.md
 offices.md
 orly.md
 ostrogski.md

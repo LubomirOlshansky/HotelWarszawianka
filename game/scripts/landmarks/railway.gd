@@ -292,6 +292,13 @@ const OCH_CONCRETE := Color("#b9b4aa")
 const OCH_GLASS := Color("#6a7c86")
 const OCH_FRAME := Color("#3a3f44")
 const OCH_NEON := Color(0.2, 0.55, 1.0)
+# Street View, 2016-2026 (S7 photos under refs/ochota_b/streetview): the platform has a long flat
+# canopy on steel columns with a truss edge, a dark-blue name board "Warszawa Ochota" on two posts
+# with a yellow edge line along the platform.
+const OCH_BOARD := Color("#1f3b6e")
+const OCH_CANOPY := Color("#4b4743")
+const OCH_CANOPY_LEN := 44.0    # the canopy's length along the platform (-v) from the stairs' foot
+const OCH_CANOPY_H := 3.4       # its underside over the platform
 
 var _och_v := 1.0              # 1 or -1: which diagonal is high (the one whose far corner shows the stripes to the camera)
 
@@ -432,6 +439,7 @@ func _build_ochota(site: Dictionary) -> void:
 	_och_roof(g, h)
 	_och_supports(g, h)
 	_och_stairs(g, hu, hv, low)
+	_och_platform(g, hu, hv, low)
 	# The kiosk by the entrance on the street side.
 	_prism(_rect(hu + 4.0, hv - 2.5, 1.3, 1.0), g, g + 2.5, Color("#d7d2c4"), OCH_FRAME, M_PAVILION, M_STONE)
 	# The blue WARSZAWA OCHOTA letters on their steel frame by the entrance, over the street.
@@ -542,6 +550,41 @@ func _och_stairs(g: float, hu: float, hv: float, low: float) -> void:
 		var p0 := _w(su, -hv)
 		var p1 := _w(su, -hv - len)
 		_beam(Vector3(p0.x, g + 0.5, p0.y), Vector3(p1.x, floor_y + 0.5, p1.y), 0.24, OCH_CONCRETE.darkened(0.12))
+
+
+## The island platform under the hall (Street View photos): a long flat canopy on steel columns
+## every 7 m along the platform from the stairs' foot, and the station's dark-blue name board
+## "Warszawa Ochota" on two posts at the platform edge (white letters, our own neon pass at low
+## strength). The canopy is a thin slab with a deeper truss edge, one stone material: no new draw call.
+func _och_platform(g: float, hu: float, hv: float, low: float) -> void:
+	var floor_y := low + 0.9
+	if g - floor_y < 1.0:
+		return
+	var cu := -hu + 3.2
+	var steps := clampi(roundi((g - floor_y) / 0.17), 6, 40)
+	var v_start := -hv - steps * 0.3 - 1.0
+	var half_w := 2.7
+	var v_mid := v_start - OCH_CANOPY_LEN * 0.5
+	var slab := _rect(cu, v_mid, half_w, OCH_CANOPY_LEN * 0.5)
+	var top_y := floor_y + OCH_CANOPY_H
+	_prism(slab, top_y, top_y + 0.28, OCH_CANOPY, OCH_CANOPY.lightened(0.08), M_STONE, M_STONE)
+	for side in [-1.0, 1.0]:
+		_prism(_rect(cu + side * (half_w - 0.1), v_mid, 0.1, OCH_CANOPY_LEN * 0.5), top_y - 0.35, top_y, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
+	var n := roundi(OCH_CANOPY_LEN / 7.0)
+	for k in n + 1:
+		var v := v_start - k * (OCH_CANOPY_LEN / n)
+		_prism(_rect(cu, v, 0.15, 0.15), floor_y, top_y, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
+	# The name board: 3 m x 0.8 m, dark blue, on two posts, set across the platform at its middle
+	# and read from the tracks' side (facing +u).
+	var bv := v_start - OCH_CANOPY_LEN - 4.0
+	for pu in [-1.4, 1.4]:
+		_prism(_rect(cu + pu, bv, 0.07, 0.07), floor_y, floor_y + 2.4, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
+	_prism(_rect(cu, bv, 1.6, 0.05), floor_y + 1.6, floor_y + 2.4, OCH_BOARD, OCH_BOARD, M_STONE, M_STONE)
+	var at := _w(cu, bv)
+	var out := _a
+	var white := Color(0.9, 0.93, 1.0)
+	signs.append(["WARSZAWA", Vector3(at.x, floor_y + 2.02, at.y), Vector3(out.x, 0.0, out.y), 0.05, white])
+	signs.append(["OCHOTA", Vector3(at.x, floor_y + 1.66, at.y), Vector3(out.x, 0.0, out.y), 0.05, white])
 
 
 # --- Warszawa Powiśle (S2 of docs/design/railway.md, 2026-11-01) -------------------------------
