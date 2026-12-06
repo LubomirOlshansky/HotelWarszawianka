@@ -624,7 +624,7 @@ func _check_screen(screen: Vector2i) -> int:
 	notes_wallet.intro["qdone_tajny"] = 1
 	notes_wallet.napkin["kino"] = 20261030
 	hud.settings_panel.notebook_napkin = nap
-	hud.open_settings({"controls": 1, "follow": false, "traffic": 2, "quality": 0, "auto": "Medium ostry", "master": 1.0, "music": 0.5,
+	hud.open_settings({"controls": 1, "follow": false, "traffic": 2, "quality": 0, "auto": "Medium", "master": 1.0, "music": 0.5,
 			"effects": 1.0, "perf": 0, "fps": 0, "style": 0, "weather": 0, "time": 0})
 	var panel: Control = hud.settings_panel
 	# Loop MW-1: the tabs and the credits page (settings_panel.gd PAGES, by name), then the notebook with a

@@ -58,3 +58,8 @@ at the start): check its date line.
 The device model and iOS version, the flags, the bench lines (fps average, 1 % low, worst
 frame, draw calls, objects, triangles, main/shadow pass split, script times, memory), the
 log path under `build/device/`, and anything that differs from the Mac's numbers.
+
+After every `--bench` run, `python3 -I tools/check_phone_bench.py build/device/NAME/NAME.log`
+holds the run to the phone's floor in `tools/phone_bench.json` (the iPhone 11 slowdown of
+2026-12-06 went unseen for five weeks because no run was compared with the last). A run under its
+floor is a finding to report, never a floor to lower; raise a floor after a measured better run.
