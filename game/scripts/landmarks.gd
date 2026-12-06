@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/row_235.gd"
+extends "res://scripts/landmarks/row_237.gd"
 ## v0.8 "Landmarks": the buildings that make it Warsaw at a glance, built in code
 ## from the real footprints and heights in centrum.json (OpenStreetMap outlines and
 ## building parts, which carry `height` / `min_height`) instead of their GUGiK LoD2 or
@@ -230,6 +230,21 @@ const INFO := {
 	"m30": ["Krucza 6/14",
 			"Różowy gmach z podcieniami przy Kruczej.",
 			"A rose-coloured office block with an arcade on Krucza."],
+	"m31": ["Dubois 5A", "Trójkątny biurowiec na Muranowie.", "A triangular office building in Muranów."],
+	"m32": ["Żelazna 61", "Zaokrąglony biurowiec przy Grzybowskiej.", "The rounded office wing by Grzybowska."],
+	"m33": ["Żurawia 6/12", "Długi biurowiec z podcieniem przy ulicy Żurawiej.", "A long office building with an arcade on Żurawia."],
+	"m34": ["Grzybowska 81", "Ciemny biurowiec naprzeciw muzeum.", "A dark office building across from the museum."],
+	"m35": ["Jana Zamoyskiego", "Jasne skrzydło historycznej fabryki czekolady.", "The pale street wing of the historic chocolate factory."],
+	"m36": ["Pawilon nad Wisłą", "Niski pawilon handlowy na skarpie przy Wale.",
+			"A low riverside retail pavilion on the embankment."],
+	"m37": ["Liceum im. Jakuba Jasińskiego", "Długie skrzydło szkolne przy Grochowskiej.",
+			"A long classroom wing facing Grochowska."],
+	"m38": ["Pańska 73", "Biurowiec z niższym skrzydłem przy Żelaznej.",
+			"A corner office with a low wing on Żelazna."],
+	"m39": ["Pańska 77/79 i 81/83", "Biurowe kamienice ze szklanym dachem nad dziedzińcem.",
+			"Office ranges with a glazed roof over part of the court."],
+	"m40": ["Szpital Nowowiejski", "Ceglane skrzydła przy otwartym dziedzińcu.",
+			"Brick hospital wings around an open court."],
 	"motel_one": ["Motel One Warsaw-Chopin",
 			"Hotel przy Tamce naprzeciwko muzeum Chopina.",
 			"A hotel on Tamka opposite the Chopin Museum."],
@@ -2689,6 +2704,8 @@ func _find_sites() -> void:
 	_find_row_233()
 	_find_row_234()
 	_find_row_235()
+	_find_row_236()
+	_find_row_237()
 	_find_zoo_brama()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
@@ -3187,6 +3204,26 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_m29(s)
 			"m30":
 				_build_m30(s)
+			"m31":
+				_build_m31(s)
+			"m32":
+				_build_m32(s)
+			"m33":
+				_build_m33(s)
+			"m34":
+				_build_m34(s)
+			"m35":
+				_build_m35(s)
+			"m36":
+				_build_m36(s)
+			"m37":
+				_build_m37(s)
+			"m38":
+				_build_m38(s)
+			"m39":
+				_build_m39(s)
+			"m40":
+				_build_m40(s)
 			"zegar":
 				_build_zegar(s)
 			"sanepid":
