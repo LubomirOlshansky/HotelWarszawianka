@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/wola_offices.gd"
+extends "res://scripts/landmarks/row_231.gd"
 ## Row 232 whole-building landmarks for Praga, Muranów, Powiśle, Wola and Ochota.
 ## The volumes, colour references and facade plans are in specs m11–m15.
 
@@ -37,7 +37,6 @@ const M14_GLASS := Color("#697d8d")
 const M15_ACCENT := Color("#56575b")
 const M15_FRAME := Color("#d7d5cd")
 const M15_GLASS := Color("#586675")
-const ROW_232_KEYS := ["m11", "m12", "m13", "m14", "m15"]
 
 
 func _find_row_232() -> void:
@@ -50,14 +49,6 @@ func _find_row_232() -> void:
 		_add_site("m13", [office, corner, _square(_centre(office), 0.65)])
 	_add_site("m14", [_outline_at(Vector2(-2919, -517))])
 	_add_site("m15", [_outline_at(Vector2(-1356, 1450))])
-
-
-## The row follows quiet sites and street blocks, which have no corresponding card.
-func _row_232_card_id(cards: Array[Dictionary], key: String) -> int:
-	for i in range(cards.size() - 1, -1, -1):
-		if cards[i]["key"] == key:
-			return i + 1
-	return 0
 
 
 func _build_m11(site: Dictionary) -> void:

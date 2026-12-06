@@ -1,5 +1,3 @@
-extends "res://scripts/landmarks/row_231.gd"
-extends "res://scripts/landmarks/row_232.gd"
 extends "res://scripts/landmarks/row_233.gd"
 ## v0.8 "Landmarks": the buildings that make it Warsaw at a glance, built in code
 ## from the real footprints and heights in centrum.json (OpenStreetMap outlines and
@@ -2670,6 +2668,7 @@ func _find_sites() -> void:
 	_find_row230()
 	_find_row_231()
 	_add_site("kamienica_roeslera", [_landmark("Kamienica Roesslera i Hurtiga")])
+	_find_row_232()
 	_find_row_233()
 	_find_zoo_brama()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
@@ -2733,7 +2732,6 @@ func _find_sites() -> void:
 	_find_konwiktorska_association()
 	_find_konwiktorska_4()
 	_find_ratuszowa_targowa_west()
-	_find_row_232()
 
 
 # --- building -------------------------------------------------------------------------
@@ -2776,8 +2774,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 		if era_hides(key):
 			continue  # the reel's 1930: today's monuments keep their zones (no lumps) but stand unbuilt
 		_id = k + 1
-		if key in ROW_232_KEYS:
-			_id = _row_232_card_id(info, key)
 		_r2 = {"site": key}
 		_walls.clear()
 		_caps.clear()

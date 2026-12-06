@@ -81,6 +81,14 @@ perimeter add bytes, two nodes and one saved piece in s_-7_-1 (32 to 34 nodes, 2
 pieces, 248111 to 265486 bytes). The existing record already covers the M1 sectors and
 the other half of Spark B.
 
+2026-12-06, rows 232, 233: recorded increases against main's fresh 120-sector panels bake.
+The replacement geometry adds bytes at Kłopotowskiego (s_1_-4), Stawki (s_-6_-4),
+Dobra (s_0_-2), Leszno (s_-6_-2 and s_-6_-1), Niepodległości (s_-3_2), Targowa (s_1_-6),
+Raszyńska (s_-5_2), Słomińskiego (s_-4_-6), Nieporęcka (s_2_-5 and s_3_-5), and
+Krucza (s_-1_1). The Monopol and ministry perimeters add scene nodes and saved pieces.
+The record also includes the remaining measured byte increases of 1 to 80 bytes,
+with identical node and piece counts in those sectors.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record
