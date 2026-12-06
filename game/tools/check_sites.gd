@@ -34,6 +34,7 @@ const BUDGET := {
 		"m21": 750, "m22": 2550, "m23": 2400, "m24": 3000, "m25": 1700,  # Row 234 spec budgets
 		"m26": 1275, "m28": 1150, "m29": 900, "m30": 1375,  # Row 235 spec budgets
 		"m31": 2500, "m32": 2250, "m33": 3000, "m34": 2200, "m35": 1500,  # Row 236 spec budgets.
+	"m36": 550, "m37": 1750, "m38": 800, "m39": 2950, "m40": 2550,  # Row 237 spec budgets.
 		"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 		"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 		"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
@@ -299,6 +300,28 @@ func _centre(flat: Array) -> Vector2:
 
 
 func _check_zones(marks, data: Dictionary) -> void:
+	# Row 237: OSM means and LoD2 run bounds centres, including the five outside the rings.
+	var row_237 := {
+		"m36": [Vector2(1482.29, -132.97), Vector2(1491.90, -126.42)],
+		"m37": [Vector2(2037.95, -1513.95), Vector2(2040.73, -1512.48)],
+		"m38": [Vector2(-2137.91, 317.60), Vector2(-2140.97, 315.90)],
+		"m39": [Vector2(-2210.04, 352.15), Vector2(-2273.56, 365.68),
+				Vector2(-2251.79, 352.74), Vector2(-2161.83, 328.30), Vector2(-2211.19, 353.28),
+				Vector2(-2275.97, 361.31), Vector2(-2255.57, 352.15), Vector2(-2164.59, 326.53)],
+		"m40": [Vector2(-1078.90, 1582.91), Vector2(-1078.64, 1592.59)],
+	}
+	for key: String in row_237:
+		for at: Vector2 in row_237[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: mapped shell or LoD2 run at %s would survive" % [key, at])
+	# Riverside shelter, school hall, courtyard infill on Pańska and hospital service ranges.
+	for at: Vector2 in [Vector2(1465.20, -135.20), Vector2(1438.91, -172.77),
+			Vector2(2041.33, -1548.32), Vector2(2037.47, -1543.16), Vector2(1993.40, -1540.22),
+			Vector2(-2130.91, 344.86), Vector2(-2241.93, 354.33), Vector2(-2171.33, 334.37),
+			Vector2(-2274.90, 379.00), Vector2(-1103.89, 1579.23), Vector2(-1043.84, 1595.58),
+			Vector2(-1116.43, 1634.47)]:
+		if marks.replaces(at):
+			problems.append("Row 237: neighbouring mapped shell or LoD2 run at %s would be dropped" % at)
 	# LoD2 tests use the bounds centres (map_builder), including the joint in the tree court.
 	for at: Vector2 in [Vector2(-712.18, -1595.10), Vector2(-701.02, -1584.54),
 			Vector2(-679.03, -1627.47), Vector2(-669.09, -1595.60), Vector2(-657.25, -1608.06),
@@ -2378,6 +2401,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		"m21", "m22", "m23", "m24", "m25", \
 		"m26", "m28", "m29", "m30", \
 		"m31", "m32", "m33", "m34", "m35":
+		"m36", "m37", "m38", "m39", "m40":
 			marks.build(rec, Rect2(), key)
 		"mpwik", "dom_dziennikarza", "allegro", "katakumby":
 			marks.build(rec, Rect2(), key)

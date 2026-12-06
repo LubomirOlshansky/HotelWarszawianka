@@ -246,6 +246,10 @@ const TOTAL := 44884
 ## The Żurawia and Wspólna ranges replace the shared ministry LoD2 collision in (-2, 1).
 ## Fresh scoped runtime and prebuilt measurements match by class.
 const TOTAL_TYPED := 44601
+## 2026-12-06 (row 237 audit): fresh panels bake and runtime agree at 45187 (+8 against
+## the previous recording). M36 exchanges 22 LoD2 faces for 22 landmark faces in s_2_-1.
+## The other four sites are outside the six sampled sectors. The signed wall rings still apply.
+const TOTAL_TYPED := 45187
 
 var problems: Array[String] = []
 var verbose := false

@@ -83,6 +83,7 @@ fails if a script is in neither page, so add a row when you add a file.
 | `landmarks/row_234.gd` | Whole-building landmarks on Towarowa, Karowa, Solec, Żurawia and Kijowska. Selects mapped outlines in both city paths and builds their facades with the shared kit. |
 | `landmarks/row_235.gd` | Landmark area for the automotive school, Okopowa 55, Jasna 24 and the southern range of Krucza 6/14. Builds their shells and scheduled facades with the shared kit. |
 | `landmarks/row_236.gd` | Five landmark models from Muranów, Mirów, Śródmieście, Wola and Kamionek. Builds their surveyed shells and facades with the shared kit. |
+| `landmarks/row_237.gd` | Five whole-building landmarks from Wał Miedzeszyński to Nowowiejska. Their unnamed outlines feed the same facade mesh on the full-map and sector paths. |
 | `landmarks/fronts.gd` | Landmark area: the kept skins (SKINS), the street blocks with modelled fronts, the photo fronts and the single houses' fronts. Uses only itself, `common.gd` and the kit. |
 | `models.gd` | Meshes of everything that moves (cars, buses, trams, people) and shared materials. |
 | `props.gd`, `park_props_life.gd`, `park_props_play.gd`, `park_props_water.gd` | Box-built props in the actors' material, one surface. |

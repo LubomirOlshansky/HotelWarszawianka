@@ -1,5 +1,5 @@
 {
-	"about": "Each prebuilt sector's weight (tools/check_sector_weight.py; nodes, own pieces, bytes on disk), from game/map/sectors/weights.json. A change that makes a sector heavier on purpose records it again.",
+	"about": "Each prebuilt sector's weight (tools/check_sector_weight.py; nodes, own pieces, bytes on disk), from game/map/sectors/weights.json. A change that makes a sector heavier on purpose records it again. Row 237 re-records s_4_-3 from the fresh sector containing the east end of the Grochowska school. Its node and piece counts are unchanged.",
 	"sectors": {
 		"s_-1_-1": {
 			"nodes": 68,
@@ -565,6 +565,7 @@
 			"nodes": 40,
 			"pieces": 26,
 			"bytes": 474242
+			"bytes": 487054
 		},
 		"s_4_-4": {
 			"nodes": 42,

@@ -197,6 +197,14 @@ SITE_AREAS = [
     (-329, 504, -325, 508),        # Żurawia 6/12, shorter east wing.
     (-2997, 155, -2992, 160),      # Grzybowska 81.
     (1794, -1453, 1798, -1449),    # Jana Zamoyskiego, factory street range.
+    (1480.0, -135.0, 1484.0, -131.0),  # M36, riverside retail bar
+    (2036.0, -1516.0, 2040.0, -1512.0),  # M37, Grochowska school
+    (-2140.0, 315.0, -2136.0, 320.0),  # M38, Pańska 73
+    (-2212.0, 350.0, -2208.0, 354.0),  # M39, main office
+    (-2254.0, 351.0, -2250.0, 355.0),  # M39, low west connector
+    (-2275.0, 364.0, -2272.0, 368.0),  # M39, west office range
+    (-2164.0, 326.0, -2160.0, 330.0),  # M39, east annex
+    (-1081.0, 1581.0, -1077.0, 1585.0),  # M40, Nowowiejska hospital wings
     (-54.0, -2.0, -49.0, 3.0),  # Row 219: the unnamed Dom Dziennikarza veranda.
     (-1544.0, -622.0, -1527.0, -583.0),   # Row 214: Lubomirski Palace's unnamed body and arcade parts.
     (-764.0, -550.0, -713.0, -538.0),     # Row 214: four unnamed Krasiński tenement parts.
