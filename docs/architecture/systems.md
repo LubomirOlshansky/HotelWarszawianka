@@ -233,6 +233,7 @@ in one file, `data/pacing.json`, read by the offer pacer (`pacer.gd`, tech-debt 
 | `radio.gd`, `greeting_clips.gd`, `opening_audio.gd` | The radio stations and host; launch greeting; opening line. |
 | `sfx.gd` | Audio buses and every effect (engine, tyres, crashes); the mixer: who turns whom down (`DUCKS`, `Sfx.duck` / `Sfx.release`). |
 | `city_sounds.gd` | Positional sounds at places (club bass, bells). |
+| `quiet_quit.gd` | A quit that leaves no sound behind (build 19's gate, 2026-12-06): one node first under the root (installed by `sfx.gd` `setup`), whose `_exit_tree` runs after every other node's, stops every sound player still in the tree and waits `QUIET_MS` real ms so the audio server's mix thread lets the playbacks go (the server frees none left on its list at exit: "N ObjectDB instances were leaked at exit"). Covers the engine's `--quit-after` and every quit by the game. Checked by `check_quiet_quit` (step `quietquit`). |
 | `traffic_sounds.gd` | The nearest cars, bus and tram heard as moving loops (pitch with speed, Doppler), at most 8 players on the Ambience bus. |
 | `gps_moments.gd` | App-taxi GPS jokes in traffic. |
 

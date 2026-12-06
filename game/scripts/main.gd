@@ -7232,12 +7232,6 @@ func _camera_far(distance: float, size: float) -> float:
 const STOP_DRAWS := 24
 
 
-# --- sweep 2: a shots run quits without leaking its sounds ---------------------------------
-## Real milliseconds the audio server gets to let the stopped sounds go before the quit.
-const QUIET_QUIT_MS := 150
-
-
-# --- end sweep 2 ---------------------------------------------------------------------------
 
 
 # --- Loop 3c: the city in sectors ---------------------------------------------------------
