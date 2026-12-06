@@ -355,6 +355,8 @@ const STAGES := ["none", "to_meet", "meet", "raid", "race", "meet2", "raid2", "t
 var graph: LaneGraph
 var traffic: Node3D
 var police: Node
+## settings.gd (its `rivals`, Ladder.level_of); null in a check: NORMAL.
+var settings: Variant = null
 var flat_mat: Material
 ## {hour, weekday} (time_of_day.gd local_clock). The kit's `clock` is a float hour, not this.
 var calendar: Callable
@@ -532,6 +534,7 @@ func install(ctx: GameCtx) -> bool:
 	traffic = ctx.traffic
 	police = ctx.police
 	car = ctx.car
+	settings = ctx.settings
 	flat_mat = ctx.ground_mat
 	origin = ctx.data.get("origin", [52.234, 21.024])
 	log_on = ctx.flags.meet_log
@@ -2128,10 +2131,13 @@ func _race_prepare() -> void:
 	_race.course(PackedInt32Array([_race_node]))
 	_race.round_robin = true
 	_race.home_within = THERE_M
+	var level := Ladder.level_of(settings)
 	for r in _racers:
 		var k := int(r.get("glow", 0))
-		r["r"] = _race.add(r["d"], String(r["name"]), Ladder.club(k), Ladder.CLUB_PACE,
-				{"top": _pack_top(), "dice": hash("%s/%d" % [r["name"], nights]), "from": int(meets[0]["door"]["e"])})
+		# The player's rivals level (settings.gd `rivals`; docs/design/race-difficulty.md), fixed for the race.
+		r["r"] = _race.add(r["d"], String(r["name"]), Ladder.at_level(Ladder.club(k), level), Ladder.CLUB_PACE,
+				{"top": _pack_top(), "dice": hash("%s/%d" % [r["name"], nights]), "from": int(meets[0]["door"]["e"]),
+				"ease": Ladder.race_ease(level, 0), "cuts_of": Ladder.club(k)})
 	_race.prepare()
 	_race_t = 0.0
 	_rank_t = 0.0
