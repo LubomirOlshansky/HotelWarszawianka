@@ -189,6 +189,9 @@ const ESCORT_BONUS := 10.0
 const ESCORT_PACE := 12.5
 ## It stops this many metres before the route's end (the hospital) and waits for the hand-over.
 const ESCORT_THERE := 20.0
+## A town car between the player and the escort (within this many metres of the line from one to
+## the other): the player can't close up through it, so the escort doesn't slow down to wait.
+const ESCORT_BETWEEN := 4.0
 const ESCORT_SPEAKER := "Sierżant Bogdan"
 ## Loop 3g-2, races (police.md 3, 8.2): a race seen within this of a patrol car or a trap.
 const RACE_REACH := 60.0
@@ -2233,11 +2236,15 @@ func _escort_pace() -> void:
 	bb.set_value("escort_wait", wait)
 	# It sets the pace (ESCORT_PACE, or a little over the player's): slower while the player is more
 	# than 25 m back, faster while closer than 15 m.
+	# Build 19 gate (2026-12-06, police part two E1): with town cars between them the player can't
+	# close up, and slowing down only slowed the cars too, down to 11 km/h all the way: so with one
+	# between, it holds its own pace.
 	var pace := chase_top()
+	var between := _cars_between(d, _xz(car.global_position)) if _escort_state == "lead" and lead > ESCORT_LEAD.y else 0
 	if _escort_state == "lead":
 		if lead < ESCORT_LEAD.x:
 			pace = maxf(v + 5.0, ESCORT_PACE + 2.0)
-		elif lead > ESCORT_LEAD.y:
+		elif lead > ESCORT_LEAD.y and between == 0:
 			pace = maxf(v - 3.0, 3.0)
 		else:
 			pace = maxf(v + 2.0, ESCORT_PACE)
@@ -2245,8 +2252,28 @@ func _escort_pace() -> void:
 	bb.set_value("escort_v", pace)
 	_escort_lead = lead
 	if log_on and _frame % 300 < 12:
-		_log("escort status: %s, %.0f m ahead on the route, %.0f m apart, player %d km/h, escort %d km/h (cap %d)" % [
-				_escort_state, lead, u.dist, roundi(v * 3.6), roundi(d.v * 3.6), roundi(pace * 3.6)])
+		_log("escort status: %s, %.0f m ahead on the route, %.0f m apart, player %d km/h, escort %d km/h (cap %d)%s" % [
+				_escort_state, lead, u.dist, roundi(v * 3.6), roundi(d.v * 3.6), roundi(pace * 3.6),
+				", %d cars between" % between if between > 0 else ""])
+
+
+## The town's cars between the escort's car `d` and the player at `p` (within ESCORT_BETWEEN m of
+## the line from one to the other, not at either end): any car but the player's ghost and parked ones.
+func _cars_between(d, p: Vector2) -> int:
+	var a := _xz(d.pos)
+	var ab := a - p
+	var len2 := ab.length_squared()
+	if len2 < 1.0:
+		return 0
+	var n := 0
+	for o in traffic.drivers():
+		if o == d or o.ghost or o.parked:
+			continue
+		var q: Vector2 = _xz(o.pos) - p
+		var t := q.dot(ab) / len2
+		if t > 0.05 and t < 0.95 and absf(q.cross(ab)) / sqrt(len2) < ESCORT_BETWEEN:
+			n += 1
+	return n
 
 
 func _escort_end(why: String) -> void:

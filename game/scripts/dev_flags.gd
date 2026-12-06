@@ -494,6 +494,8 @@ var _flag_push_parked := Vector2.INF
 ## from that camera's start as its shots are.
 var _flag_smash_fence: Array[Vector4] = []
 var _flag_traffic := -1
+## --traffic=none: the town's cars off (the police, buses and scenes keep theirs).
+var traffic_none := false
 var _flag_fixed := false
 var _flag_perf := false
 var open_settings_at_start := false
@@ -993,6 +995,11 @@ func parse_with(args: PackedStringArray) -> void:
 			_flag_collide = Car.CollideRules.parse(arg.trim_prefix("--collide="))
 		elif arg.begins_with("--lane-assist="):
 			_flag_lane = 1 if arg.trim_prefix("--lane-assist=") in ["on", "1", "true"] else 0
+		elif arg == "--traffic=none":
+			# Build 19 gate (police part two E1): no town cars at all, for the runs that must have
+			# none between their cars (Almost empty still keeps at least 6 near the view).
+			_flag_traffic = 0
+			traffic_none = true
 		elif arg.begins_with("--traffic="):
 			_flag_traffic = Settings.parse_traffic(arg.trim_prefix("--traffic="))
 		elif arg == "--settings":

@@ -933,7 +933,9 @@ police_runs2() {
 	local t0=$EPOCHREALTIME f
 	P_FAIL=()
 	P_NOTE=()
-	police_run e1 2400 --mission=9 --escort --police-auto=follow --traffic=empty; f=$RUN_LOG
+	# (--traffic=none: "empty" still keeps 6 town cars, and one between the player and the escort
+	# held the test driver back; police.gd ESCORT_BETWEEN covers that case in play.)
+	police_run e1 2400 --mission=9 --escort --police-auto=follow --traffic=none; f=$RUN_LOG
 	expect E1 '^police: escort joined \(unit [0-9]+, .*rescue clock \+10 s' $f "joined +10s"
 	expect E1 '^police: escort status: lead, (1[2-9]|2[0-6]) m ahead' $f "leads"
 	police_run g1 1500 --guards --zone-cap; f=$RUN_LOG
