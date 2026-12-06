@@ -47,6 +47,10 @@ MeshInstance3D as the old row south of the seam (the GUGiK trees add instances t
 tree MultiMeshes, not nodes), so no sector draws more than an old one. Old sectors' bytes move by
 a few KB (within the ratchet; not re-recorded).
 
+2026-12-06, rows 220, 221: recorded s_-1_-6 at 42 nodes (up from 38; pieces and bytes within the record).
+The zoo's five pavilions (Słoniarnia, Ptaszarnia, Małpy człekokształtne, Akwarium, Willa Żabińskich) join the
+sector as landmark sites, each a landmark mesh and a collision body (PR #1398). Measured by CI's prebuilt bake.
+
 2026-12-05, the walls look switched on (barrier_look panels, F): every sector re-recorded from a
 fresh cloud bake in the new default look (5314 -> 5552 nodes, 3720 -> 3897 pieces, 199.0 -> 200.4
 MB). Of that, the panels look itself: against main's classic bake of the same commit (5424 nodes,
@@ -55,6 +59,58 @@ its `Slogans` mesh where it has a painted slogan or banner (W9), +1.2 MB; the re
 since the last record (main's own classic bake was within 10 % of it). Eight sectors went over
 +10 % this way: six in nodes or pieces (s_-1_-4, s_-3_3, s_-4_-3, s_-5_-5, s_4_3, s_-7_-6: one or
 two nodes each on small counts) and two in bytes only (s_-7_-4, s_3_3).
+
+2026-12-05, the north-east buildings (PR #1385, 73 sites on Praga and Nowe Miasto): seven sectors
+recorded in bytes only, their nodes and pieces within the record (no new draw calls): s_1_-6
+779577 -> 1196622 (+53 %), s_1_-5 2019531 -> 2635263 (+30 %), s_2_-6 807955 -> 1018805 (+26 %),
+s_2_-5 1670765 -> 2016371 (+21 %), s_3_-6 765921 -> 882936 (+15 %), s_3_-5 1449064 -> 1638158
+(+13 %), s_-3_-5 1470397 -> 1651401 (+12 %). The new landmark and street-front meshes (Koneser,
+Galeria Wileńska, the Sobór, the Praga tenements; the New Town churches and blocks in s_-3_-5)
+join each sector's existing landmark mesh. Every site stays inside its check_mesh_quality budget.
+
+2026-12-05, the street-fronts pipeline's Dobra pilot (PR #1394, 13 houses in Powiśle built whole by
+`_mf_site`): s_0_-1 recorded in bytes only, 2202164 -> 2456989 (+12 %, CI's prebuilt bake), nodes
+and pieces unchanged (the houses join the sector's landmark mesh: no new draw calls). Each house
+is inside its check_fronts.gd budget.
+
+2026-12-06, rows 230 and 231. Recorded increases from the fresh 120-sector panels bake.
+The replacement facade meshes add bytes at Krucza (s_-1_0 and s_-1_1), Świętokrzyska
+(s_-2_-1), the ministry (s_-3_2), Stawki (s_-5_-4 and s_-5_-5), Grójecka (s_-5_2)
+and the Prosta return (s_-6_1). Spark B spans a sector seam. Its facade and replacement
+perimeter add bytes, two nodes and one saved piece in s_-7_-1 (32 to 34 nodes, 23 to 24
+pieces, 248111 to 265486 bytes). The existing record already covers the M1 sectors and
+the other half of Spark B.
+
+2026-12-06, rows 232, 233: recorded increases against main's fresh 120-sector panels bake.
+The replacement geometry adds bytes at Kłopotowskiego (s_1_-4), Stawki (s_-6_-4),
+Dobra (s_0_-2), Leszno (s_-6_-2 and s_-6_-1), Niepodległości (s_-3_2), Targowa (s_1_-6),
+Raszyńska (s_-5_2), Słomińskiego (s_-4_-6), Nieporęcka (s_2_-5 and s_3_-5), and
+Krucza (s_-1_1). The Monopol and ministry perimeters add scene nodes and saved pieces.
+The local bake measured some sectors lighter than CI's does (a scoped bake of the north-east cells), so
+those decreases are NOT recorded: main's numbers stay where they were (CI measured s_1_-6 at 48 nodes).
+The record also includes the remaining measured byte increases of 1 to 80 bytes,
+with identical node and piece counts in those sectors.
+
+2026-12-06, rows 234, 235: recorded increases from the fresh 120-sector panels bake.
+The new landmark surfaces and collision raise the measures near Karowa (s_-1_-3), Solec
+(s_0_-1), the ministry (including the extra node in s_-2_1), Jasna (s_-2_-1), Okopowa
+(s_-7_-4 and s_-7_-3) and Krucza (s_-1_2). At Kijowska (s_2_-4), the merged bake reads
+2397652 bytes, so the record keeps 2399387 from row 234 and main's 69 nodes and 48 pieces.
+The remaining increases include sectors where the preceding local bake also read heavier
+than the checked-in record and small changes in the serialized sector resources. Every
+increase is recorded across 40 sectors. Lighter measurements leave the prior record intact.
+
+2026-12-06, rows 236 and 237: recorded increases in 28 sectors from the fresh 120-sector
+panels bake. The replacement meshes add bytes around Dubois, Żelazna, Żurawia, Grzybowska,
+Zamoyskiego, the riverside pavilion, Grochowska, Pańska and Nowowiejska. At the Grochowska
+seam, s_3_-3 and s_4_-3 gain 27625 and 12823 bytes and s_4_-4 gains two nodes, one saved
+piece and 94 bytes. The M36 pavilion's fence becomes hard in s_2_-1. The other increases
+are from the serialized sector resources. Every metric retains main's higher value where
+the local bake reads lighter.
+
+2026-12-06, street fronts on Jagiellońska (12 Praga houses built whole by `_mf_site`): s_1_-4
+recorded in bytes only, 2729293 -> 3088602 (+13 %, a fresh cloud bake of the branch on main),
+nodes and pieces unchanged (no new draw calls). Each house is inside its check_fronts.gd budget.
 
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)

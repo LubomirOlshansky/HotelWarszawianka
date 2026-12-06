@@ -25,6 +25,7 @@ const MacMode := preload("res://scripts/mac_mode.gd")
 const Police := preload("res://scripts/police.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const Solidity := preload("res://scripts/solidity.gd")
+const PlacZamkowyLife := preload("res://scripts/plac_zamkowy_life.gd")
 
 ## The game (main.gd), for the values and functions that stay its own.
 var m: Main
@@ -39,6 +40,9 @@ var grade := ""
 var grade_sweep: Array = []
 ## --pitch= was given: the saved camera angle (Settings → Obraz) doesn't override it.
 var _flag_pitch := false
+## --camview=N: the camera view for this run (follow_camera.gd VIEW_*: 0 classic, 1 top-down, 2 aerial,
+## 3 the rising chase, 4 the top that follows), over the saved one; -1 the saved one.
+var camera_view := -1
 var zone_cap_flag := -1
 ## --train=X,Z: a train put on the track nearest that point at the start (shots).
 var train_at := Vector2.INF
@@ -442,8 +446,6 @@ var game_clock := false
 ## ("gold" for the nightly gold), whatever the date (shots).
 var palace_lights_id := ""
 var _flag_model := ""
-var _image_write := true
-var _flag_last_session := ""
 var _flag_governor := -1
 var _governor_on := true
 var _governor_log := false
@@ -490,6 +492,8 @@ var _flag_push_parked := Vector2.INF
 ## from that camera's start as its shots are.
 var _flag_smash_fence: Array[Vector4] = []
 var _flag_traffic := -1
+## --traffic=none: the town's cars off (the police, buses and scenes keep theirs).
+var traffic_none := false
 var _flag_fixed := false
 var _flag_perf := false
 var open_settings_at_start := false
@@ -919,6 +923,8 @@ func parse_with(args: PackedStringArray) -> void:
 			free_roam = true
 		elif arg == "--no-ghost":
 			no_ghost = true
+		elif arg.begins_with("--camview="):
+			camera_view = clampi(int(arg.trim_prefix("--camview=")), 0, FollowCamera.VIEW_TOP_FOLLOW)
 		elif arg == "--topdown":
 			m.top_down = true
 		elif arg.begins_with("--tap="):
@@ -933,6 +939,10 @@ func parse_with(args: PackedStringArray) -> void:
 			showers_log = true
 		elif arg.begins_with("--clock="):
 			live_clock = arg.trim_prefix("--clock=")
+		elif arg.begins_with("--tree-show="):
+			# The Plac Zamkowy tree-lighting video (F 2026-12-05): the tree waits dark and the 3-2-1
+			# starts this many seconds after the square wakes (plac_zamkowy_life.gd show_delay).
+			PlacZamkowyLife.show_delay = maxf(0.0, float(arg.trim_prefix("--tree-show=")))
 		elif arg.begins_with("--night-share="):
 			var hws := arg.trim_prefix("--night-share=").split(",")
 			TimeOfDay.night_pin = Vector4(float(hws[0]), float(hws[1]) if hws.size() > 1 else 0.0, float(hws[2]) if hws.size() > 2 else 0.0, 0.0)
@@ -962,9 +972,6 @@ func parse_with(args: PackedStringArray) -> void:
 			Tiers.overrides = Tiers.parse_overrides(arg.trim_prefix("--gfx="))
 		elif arg.begins_with("--model="):
 			_flag_model = arg.trim_prefix("--model=")
-		elif arg.begins_with("--last-session="):
-			# Loop G1b: Auto as if the last session at the sharp image struggled or was calm.
-			_flag_last_session = arg.trim_prefix("--last-session=")
 		elif arg.begins_with("--governor="):
 			_flag_governor = 0 if arg.trim_prefix("--governor=") in ["off", "0", "no"] else 1
 			_governor_log = arg == "--governor=log"
@@ -986,6 +993,11 @@ func parse_with(args: PackedStringArray) -> void:
 			_flag_collide = Car.CollideRules.parse(arg.trim_prefix("--collide="))
 		elif arg.begins_with("--lane-assist="):
 			_flag_lane = 1 if arg.trim_prefix("--lane-assist=") in ["on", "1", "true"] else 0
+		elif arg == "--traffic=none":
+			# Build 19 gate (police part two E1): no town cars at all, for the runs that must have
+			# none between their cars (Almost empty still keeps at least 6 near the view).
+			_flag_traffic = 0
+			traffic_none = true
 		elif arg.begins_with("--traffic="):
 			_flag_traffic = Settings.parse_traffic(arg.trim_prefix("--traffic="))
 		elif arg == "--settings":
@@ -1417,9 +1429,6 @@ func parse_with(args: PackedStringArray) -> void:
 	_ev_auto = not test_run
 	_crawl_auto = not test_run
 	showers_auto = not test_run
-	# Loop G1b: test runs (and --last-session=) never write Auto's image state, even with the
-	# governor on and without --nosave.
-	_image_write = not test_run and _flag_last_session == ""
 
 
 func parse_stream() -> void:

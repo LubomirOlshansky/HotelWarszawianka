@@ -250,6 +250,7 @@ var _w_t0 := 0
 
 
 func _initialize() -> void:
+	preload("res://tools/fakes.gd").require_fixed_fps(self, "check_lane_drive")
 	# W2 of the walls look: --barriers=classic|typed builds the city in that look (the palette's by default).
 	Solidity.barrier_look_from(OS.get_cmdline_user_args())
 	for a in OS.get_cmdline_user_args():

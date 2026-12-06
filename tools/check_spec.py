@@ -41,6 +41,17 @@ Ground). A spec passes when:
      Sub-headings inside it are allowed but must not contain "budget" or "parts". Specs written
      before the rule are listed in tools/spec_night_legacy.txt, which only shrinks; `--changed=REF`
      fails for a listed spec that differs from REF (a spec that is touched takes its Night section).
+  S7 every side is seen in a photo before it is built (F, 2026-12-06: Teatr Wielki's Plac
+     Piłsudskiego side was built as a plain wall; the brief described it from memory and the 3D
+     Tiles blur the giant columns into a flat wall, so nothing caught it). The Facade section holds
+     a sides table with the columns side, faces, view, photo, hero, shows: one row for every side
+     a street, square or park sees; view is the turntable/closeups yaw that looks at it (a multiple
+     of 45); photo names one or more street-level photo files under refs/ (not a 3D Tiles render),
+     or `none (WHY)` for a side that is not a hero; hero is yes or no and at least one side is a
+     hero (the sides the reel camera or a busy road sees, which take the detail budget); shows is
+     what the photo shows on that side (orders, column groups, bays, openings). Specs written
+     before the rule are listed in tools/spec_sides_legacy.txt, which only shrinks; `--changed=REF`
+     fails for a listed spec that differs from REF.
 Exit 0 and `check_spec: OK` when all pass, else 1 with one line per finding.
 Standard library only.
 """
@@ -78,6 +89,16 @@ VOLUME_COLUMNS = [
 	("verdict", r"verdict"),
 ]
 NIGHT_LEGACY = ROOT / "tools" / "spec_night_legacy.txt"
+SIDES_LEGACY = ROOT / "tools" / "spec_sides_legacy.txt"
+SIDE_COLUMNS = [
+	("side", r"side"),
+	("faces", r"faces|street"),
+	("view", r"view|yaw"),
+	("photo", r"photos?"),
+	("hero", r"hero"),
+	("shows", r"shows|seen"),
+]
+PHOTO = re.compile(r"refs/[^\s|]+\.(?:jpe?g|png|webp)\b", re.I)
 FAMILIES = ["office tower", "edge and crown", "floodlit stone", "residential grid",
 	"neon and letters", "screens and shop glass", "bridge and river"]
 PROFILES = ["flats_warm", "panel_estate", "office_rows", "hotel_grid", "public_dark",
@@ -281,15 +302,58 @@ def check_night(body, level):
 	return errs
 
 
+def check_sides(body):
+	"""S7: the sides table of the Facade section."""
+	errs = []
+	rows = find_table(body, SIDE_COLUMNS)
+	if rows is None:
+		return ["S7 facade has no sides table (columns: side, faces, view, photo, hero, shows)"]
+	body_rows, idx = rows
+	if not body_rows:
+		return ["S7 sides table has no rows"]
+	heroes = 0
+	for r in body_rows:
+		name = r[0] if r else "?"
+		cell = {k: (r[j].strip() if j < len(r) else "") for k, j in idx.items()}
+		for k, v in cell.items():
+			if is_open(v):
+				errs.append(f"S7 side '{name}' column {k} is empty or open")
+		if not re.fullmatch(r"\d{1,3}", cell["view"]) or int(cell["view"]) % 45 or int(cell["view"]) >= 360:
+			errs.append(f"S7 side '{name}' view must be a yaw 0..315 in steps of 45 (got '{cell['view']}')")
+		hero = cell["hero"].lower()
+		if hero not in ("yes", "no"):
+			errs.append(f"S7 side '{name}' hero must be yes or no (got '{cell['hero']}')")
+		heroes += hero == "yes"
+		photo = cell["photo"]
+		if re.match(r"none\b", photo, re.I):
+			if hero == "yes":
+				errs.append(f"S7 hero side '{name}' needs a street-level photo, not none")
+			elif not re.search(r"\(.{4,}\)", photo):
+				errs.append(f"S7 side '{name}' `none` needs its reason in brackets")
+		else:
+			files = PHOTO.findall(photo)
+			if not files:
+				errs.append(f"S7 side '{name}' photo names no file under refs/ (.jpg, .png, .webp)")
+			elif all("3dtiles" in f for f in files):
+				errs.append(f"S7 side '{name}' photo is a 3D Tiles render: it blurs columns and bays, use a street-level photo")
+		if not is_open(cell["shows"]) and len(cell["shows"]) < 12:
+			errs.append(f"S7 side '{name}' shows is too short: say what the photo shows on that side")
+	if not heroes:
+		errs.append("S7 no hero side: name the sides the reel camera or a busy road sees")
+	return errs
+
+
 def legacy(path=LEGACY):
 	if not path.is_file():
 		return set()
 	return {ln.strip() for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.startswith("#")}
 
 
-def check(text, massing=True, night=True):
+def check(text, massing=True, night=True, sides=True):
 	errs = []
 	secs = split_sections(text)
+	if sides and "facade" in secs:
+		errs += check_sides(secs["facade"])
 	if massing and "massing" in secs:
 		errs += check_massing(secs["massing"])
 	lvl_m = re.search(r"\bL([123])\b", secs.get("detail", ""))
@@ -359,6 +423,12 @@ Footprint 120 x 100 m from the OSM outline, 42 m tall, setbacks at 30 m.
 | east wing | not mapped | a 3-storey wing on the east side | fixed: added as its own prism, 12 m |
 ## 3. Facade, base to top
 Base arcade of 9 bays, middle 11 storeys, top cornice and attic parapet.
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| south | Plac Defilad | 0 | refs/palace/photos/south_1.jpg | yes | the 9-bay arcade, 11 storeys, the attic parapet |
+| east | Marszałkowska | 90 | refs/palace/photos/east_2.jpg, refs/palace/photos/east_3.jpg | yes | a 3-storey wing in front of the tower, 14 bays |
+| north | the service yard | 180 | none (no public view: a closed yard), wall rhythm from the 3D top | no | plain service wall, loading doors |
 ## 4. Roof
 Flat with a central spire, 4 pinnacles counted from ortho.jpg.
 ## 5. Colour and material
@@ -418,6 +488,16 @@ def selftest():
 		"S3 row 'spire' column size": GOOD.replace("6x6x40", "?"),
 		"S3 duplicate part id: spire": GOOD.replace("tier1", "spire"),
 		"S3 parts table has no rows": GOOD.split("| tier1")[0],
+		"S7 facade has no sides table": GOOD.replace("| side | faces |", "| part | faces |"),
+		"S7 side 'south' photo names no file": GOOD.replace("refs/palace/photos/south_1.jpg", "a photo of it"),
+		"S7 side 'south' photo is a 3D Tiles render": GOOD.replace("refs/palace/photos/south_1.jpg", "refs/palace/3dtiles/palace_h000.png"),
+		"S7 hero side 'south' needs a street-level photo": GOOD.replace("refs/palace/photos/south_1.jpg", "none (no photo found)"),
+		"S7 side 'north' `none` needs its reason": GOOD.replace("none (no public view: a closed yard)", "none"),
+		"S7 side 'east' view must be a yaw": GOOD.replace("| Marszałkowska | 90 |", "| Marszałkowska | 80 |"),
+		"S7 side 'north' hero must be yes or no": GOOD.replace("wall rhythm from the 3D top | no |", "wall rhythm from the 3D top | maybe |"),
+		"S7 no hero side": GOOD.replace("| yes |", "| no |").replace("refs/palace/photos/south_1.jpg | no", "refs/palace/photos/south_1.jpg | no"),
+		"S7 side 'east' shows is too short": GOOD.replace("a 3-storey wing in front of the tower, 14 bays", "a wing"),
+		"S7 side 'south' column photo is empty or open": GOOD.replace("refs/palace/photos/south_1.jpg", "TBD"),
 		"S5 massing has no `3D check": GOOD.replace("3D check:", "Looked at:"),
 		"S5 the 3D check line has no date": GOOD.replace(" 2026-11-28, with", ", with"),
 		"S5 the 3D check line names no top view": GOOD.replace("palace_top.png", "palace_h000.png"),
@@ -448,6 +528,9 @@ def selftest():
 	old = GOOD.split("\n3D check:")[0] + "\n## 3." + GOOD.split("## 3.")[1]
 	assert check(old, massing=False) == [], check(old, massing=False)
 	assert any("S5" in e for e in check(old))
+	nosides = re.sub(r"\n\| side \|.*?(?=## 4\.)", "\n", GOOD, flags=re.S)
+	assert check(nosides, sides=False) == [], check(nosides, sides=False)
+	assert any("S7" in e for e in check(nosides))
 	print("check_spec selftest: OK")
 
 
@@ -458,14 +541,16 @@ def main(argv):
 	files = [Path(a) for a in argv if not a.startswith("-")] or sorted(f for f in SPEC_DIR.glob("*.md") if f.name != "README.md")
 	old = legacy()
 	old_night = legacy(NIGHT_LEGACY)
+	old_sides = legacy(SIDES_LEGACY)
 	bad = 0
 	present = {f.name for f in SPEC_DIR.glob("*.md")}
-	for rule, names, path in (("S5", old, LEGACY), ("S6", old_night, NIGHT_LEGACY)):
+	for rule, names, path in (("S5", old, LEGACY), ("S6", old_night, NIGHT_LEGACY), ("S7", old_sides, SIDES_LEGACY)):
 		for name in sorted(names - present):
 			print(f"check_spec: {name}: {rule} on {path.relative_to(ROOT)} but not a spec file (remove the line)")
 			bad += 1
 	for f in files:
-		for e in check(f.read_text(encoding="utf-8"), massing=f.name not in old, night=f.name not in old_night):
+		for e in check(f.read_text(encoding="utf-8"), massing=f.name not in old, night=f.name not in old_night,
+				sides=f.name not in old_sides):
 			print(f"check_spec: {f.name}: {e}")
 			bad += 1
 	ref = next((a.split("=", 1)[1] for a in argv if a.startswith("--changed=")), "")
@@ -484,6 +569,10 @@ def main(argv):
 		for name in sorted(changed & old_night):
 			print(f"check_spec: {name}: S6 the spec changed but is still on tools/spec_night_legacy.txt: "
 				"add its Night and hours section and take it off the list")
+			bad += 1
+		for name in sorted(changed & old_sides):
+			print(f"check_spec: {name}: S7 the spec changed but is still on tools/spec_sides_legacy.txt: "
+				"add the Facade section's sides table (a street-level photo per side) and take it off the list")
 			bad += 1
 	print(f"check_spec counts: {len(files)} specs, {bad} findings")
 	print("check_spec: OK" if not bad else f"check_spec: FAIL ({bad} findings)")

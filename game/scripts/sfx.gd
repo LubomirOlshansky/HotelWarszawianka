@@ -21,6 +21,8 @@ extends Node3D
 ## pitches. Headless runs (tests) have no audio device and play nothing.
 
 const DIR := "res://audio/sfx/"
+## Build 19's gate: every sound is stopped and let go at the quit, so none leaks at exit.
+const QuietQuit := preload("res://scripts/quiet_quit.gd")
 ## The rpm each engine loop was recorded at (tools/make_sfx.py prints them).
 const ENGINE_RPM := [850.0, 2397.0, 4500.0]
 ## Gearbox: the speed (m/s) where each gear tops out; first gear starts at rest.
@@ -568,6 +570,9 @@ func setup(data: Dictionary) -> void:
 	_wash.stream = _streams.get("rain")
 	_wash.bus = &"SFX"
 	add_child(_wash)
+	# Whatever ends the run (the engine's --quit-after, a quit by the game), the sounds stop and
+	# are let go before the engine's exit, so none leaks.
+	QuietQuit.install(get_tree())
 
 
 func _exit_tree() -> void:

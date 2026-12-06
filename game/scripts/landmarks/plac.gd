@@ -4291,3 +4291,181 @@ func _mazowiecki_facades(street: PackedVector2Array, attic_front: PackedVector2A
 		for j in 5:
 			kit_letters("HOTEL".substr(j, 1), width * 0.5, _g + 3.43 - 0.137 * j,
 					0.105, Color("#f3deba"), M_LAMP)
+
+
+# Heurich's tenement and the adjoining office wing. See the kamienica_krasinskich spec.
+const KRASINSKICH_ORIGIN := Vector2(-750.0, -550.0)
+const KRASINSKICH_AXIS := Vector2(0.964, -0.267)
+const KRASINSKICH_STONE := Color("#d8d5cd")
+const KRASINSKICH_TRIM := Color("#8a8278")
+const KRASINSKICH_FRAME := Color("#454747")
+const KRASINSKICH_GLASS := Color("#687a84")
+const KRASINSKICH_MODERN := Color("#c9c9c2")
+const KRASINSKICH_ROOF := Color("#55585e")
+const KRASINSKICH_LINK := Color("#627078")
+const KRASINSKICH_ZINC := Color("#8a9092")
+
+
+func _build_kamienica_krasinskich(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(KRASINSKICH_ORIGIN, KRASINSKICH_ORIGIN + KRASINSKICH_AXIS)
+	var historic := _lpoly([
+		[-13.2, -29.5], [14.5, -29.5], [14.5, -14.5], [3.6, -14.5],
+		[3.6, 8.5], [14.5, 8.5], [14.5, 18.4], [12.5, 18.4],
+		[12.5, 21.4], [-13.0, 22.1], [-15.1, 20.2],
+	])
+	var modern := _lpoly([
+		[18.0, -29.4], [46.85, -29.4], [48.2, 20.65], [29.7, 21.1],
+		[29.6, 17.0], [18.0, 17.0], [18.0, 8.5], [26.1, 8.5],
+		[26.1, -14.5], [18.0, -14.5],
+	])
+	_prism(historic, _g - 0.85, _g + 29.5, KRASINSKICH_STONE, KRASINSKICH_ROOF)
+	var west_deck := _lpoly([
+		[-13.2, -29.5], [-3.1, -29.5], [-3.1, 21.82], [-13.0, 22.1], [-15.1, 20.2],
+	])
+	_prism(west_deck, _g + 29.5, _g + 30.2, KRASINSKICH_STONE, KRASINSKICH_ROOF)
+	_prism(modern, _g - 0.85, _g + 25.9, KRASINSKICH_MODERN, KRASINSKICH_ROOF.lightened(0.16))
+	var modern_top := kit_ccw(_grown(modern, -1.2))
+	_prism(modern_top, _g + 25.9, _g + 28.6, KRASINSKICH_LINK.darkened(0.15), KRASINSKICH_ROOF)
+
+	# The link facings close the north and south ends of the seam between the two U plans.
+	# The existing wing walls close its east and west sides.
+	for link: Array in [[-28.2, -14.5, 28.9], [8.5, 17.0, 28.4]]:
+		var low: float = link[0]
+		var high: float = link[1]
+		var y := _g + float(link[2])
+		_wall(_w(14.5, low), _w(18.0, low), _g - 0.85, y, -_b, KRASINSKICH_LINK)
+		_wall(_w(14.5, high), _w(18.0, high), _g - 0.85, y, _b, KRASINSKICH_LINK)
+		_cap(_lrect(Rect2(14.5, low, 3.5, high - low)), y, KRASINSKICH_ROOF)
+
+	_cap(_lrect(Rect2(3.6, -14.5, 22.5, 23.0)), _g + 0.06, Color("#414741"))
+	_lbox(18.4, -1.0, 5.2, 4.0, _g, _g + 4.0, KRASINSKICH_MODERN, M_STONE, KRASINSKICH_ROOF)
+	_collide(kit_ccw(_simplify(outline, 0.36)))
+	_krasinskich_roof_plant()
+	# Read the north and south walls from the wing rings and the roof setback from its own ring.
+	var link_south_a := _w(14.5, 17.0)
+	var link_south_b := _w(18.0, 17.0)
+	var link_out := _b
+	_krasinskich_old_front(historic, 10,
+			[1, 1, 1, 1.18, 1, 1, 1, 1, 1, 1, 1, 1, 1.18, 1, 1, 1],
+			[1, 1, 1, 1.18, 1, 1, 1.18, 1])
+	_krasinskich_old_front(historic, 0, [1, 1, 1, 1.2, 1, 1, 1, -0.5], [1, 1, 1])
+	_krasinskich_old_front(historic, 8, [0.85, 1, 1, 1, 1.15, 1, 1, 1, -0.75], [1, 1, 1])
+	_krasinskich_old_front(historic, 9, [1], [1])
+	_krasinskich_new_front(modern, 0, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+	_krasinskich_new_front(modern, 1, [1, 1, 1, 1, 1, -0.48, 1, 1, 1, 1, 1, -0.48, 1, 1, 1, 1, 1])
+	_krasinskich_new_front(modern, 2, [1, 1, 1, -0.7, 1.1, 1, 1])
+	_krasinskich_new_front(modern, 4, [1, 1, 1])
+	_krasinskich_attic_glass(modern_top)
+	_krasinskich_court(historic, [2, 3, 4])
+	_krasinskich_court(modern, [6, 7, 8])
+	var seam := kit_front_out(link_south_a, link_south_b, link_out)
+	kit_night("office_rows", 28.4)
+	kit_curtain(0.16, 2.14, _g + 4.22, _g + 27.9, 0.98, 3.4,
+			KRASINSKICH_GLASS, KRASINSKICH_LINK, KRASINSKICH_FRAME)
+	kit_night("glass_lantern")
+	kit_stair_strip(seam - 0.70, _g + 4.22, _g + 27.9, 0.35,
+			KRASINSKICH_FRAME, Color("#b0aba0"), 3.4)
+	kit_lobby(0.20, seam - 0.20, 3.92, Color("#958577"))
+
+
+## Astragal and shadow lines separate the shop and mezzanine from the stone upper floors.
+func _krasinskich_old_front(ring: PackedVector2Array, edge: int, rhythm: Array, shop_rhythm: Array) -> void:
+	var a := ring[edge]
+	var b := ring[(edge + 1) % ring.size()]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	kit_night("office_rows", 29.5)
+	var bays := kit_rhythm(0.13, width - 0.13, rhythm)
+	var half_opening := minf(0.65, (width - 0.26) / rhythm.size() * 0.26)
+	for u: float in bays:
+		kit_tenement_window(u, _g + 9.05, 2.53, half_opening, KRASINSKICH_FRAME,
+				KRASINSKICH_TRIM, Head.LINTEL, KRASINSKICH_GLASS, Bars.NONE)
+	kit_casements(bays, [_g + 13.15, _g + 17.15], 2.88, half_opening,
+			KRASINSKICH_FRAME, KRASINSKICH_GLASS, Bars.MULLION, false)
+	kit_casements(bays, [_g + 21.15], 2.88, half_opening,
+			KRASINSKICH_FRAME, KRASINSKICH_GLASS, Bars.NONE, false)
+	kit_panes(bays, [_g + 26.43], half_opening * 1.72, 0.96, KRASINSKICH_GLASS)
+	for y: float in [8.38, 12.71, 25.45, 28.92]:
+		kit_shade(0.01, width - 0.01, _g + y, 0.19, KRASINSKICH_STONE)
+	_kquad(0.02, width - 0.02, _g + 0.08, _g + 0.23, 0.04, KRASINSKICH_TRIM)
+	kit_night("retail_podium", 7.88)
+	var shops := kit_rhythm(0.21, width - 0.21, shop_rhythm)
+	var shop_half := (width - 0.42) / shop_rhythm.size() * 0.42
+	for i in shops.size():
+		var u: float = shops[i]
+		kit_shopfront(u, _g + 0.27, _g + 4.02, shop_half, KRASINSKICH_FRAME,
+				KRASINSKICH_GLASS.darkened(0.18), KRASINSKICH_TRIM)
+		kit_casement(u, _g + 4.93, 2.50, shop_half - 0.13, KRASINSKICH_FRAME,
+				KRASINSKICH_GLASS, Bars.THIRDS, false)
+		if edge == 10 and i in [2, 3, 5]:
+			kit_lobby(u - shop_half + 0.12, u + shop_half * 0.40 - 0.10, 3.84,
+					Color("#988979"), true)
+
+
+## The addition's slimmer frames are grouped by the stone piers and the blind stair bay.
+func _krasinskich_new_front(ring: PackedVector2Array, edge: int, rhythm: Array) -> void:
+	var a := ring[edge]
+	var b := ring[edge + 1]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	kit_night("office_rows", 25.9)
+	var bays := kit_rhythm(0.45, width - 0.45, rhythm)
+	var frame_half := (width - 0.9) / rhythm.size() * 0.27
+	for sill: float in [1.30, 5.33, 9.36, 13.39, 17.42, 21.45]:
+		for u: float in bays:
+			_kquad(u - frame_half, u + frame_half, _g + sill - 0.10, _g + sill + 2.77,
+					0.028, KRASINSKICH_FRAME)
+		kit_panes(bays, [_g + sill], frame_half * 1.76, 2.52, KRASINSKICH_GLASS)
+	kit_shade(0.05, width - 0.05, _g + 25.61, 0.20, KRASINSKICH_MODERN)
+
+
+func _krasinskich_attic_glass(ring: PackedVector2Array) -> void:
+	for edge in ring.size():
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		if a.distance_squared_to(b) < 100.0:
+			continue
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("office_rows", 28.6)
+		kit_ribbon(0.45, width - 0.45, _g + 26.29, 1.83, 2.83, KRASINSKICH_FRAME, KRASINSKICH_GLASS)
+
+
+func _krasinskich_court(ring: PackedVector2Array, edges: Array) -> void:
+	for edge: int in edges:
+		var a := ring[edge]
+		var b := ring[edge + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("office_rows", 25.9)
+		kit_panes(_spread(0.58, width - 0.58, maxi(2, roundi(width / 2.9))),
+				[_g + 5.32, _g + 9.35, _g + 13.38, _g + 17.41, _g + 21.44],
+				1.15, 1.96, KRASINSKICH_GLASS)
+
+
+## The rooflight strip and plant banks are simplified into continuous roof masses.
+func _krasinskich_roof_plant() -> void:
+	var rooflights := _lpoly([
+		[-12.5, -28.3], [-8.7, -28.3], [-9.4, 20.1], [-14.1, 20.1],
+	])
+	var rooflight_top := _lpoly([
+		[-11.0, -28.0], [-9.1, -28.0], [-9.8, 19.8], [-12.5, 19.8],
+	])
+	_frustum(rooflights, _g + 30.2, rooflight_top, _g + 31.2,
+			KRASINSKICH_ZINC, KRASINSKICH_LINK)
+	for bank: Rect2 in [Rect2(6.1, -27.1, 2.3, 11.1), Rect2(10.5, -27.1, 2.3, 11.1),
+			Rect2(23.0, -24.7, 9.0, 4.5), Rect2(35.0, -1.0, 8.4, 12.9),
+			Rect2(-7.7, 13.7, 16.7, 5.4), Rect2(-7.2, -22.0, 5.0, 12.3)]:
+		var modern := bank.position.x > 18.0
+		var base := _g + (28.6 if modern else 29.5)
+		_prism(_lrect(bank), base - 0.05, base + (1.6 if modern else 1.25),
+				KRASINSKICH_ZINC.darkened(0.13), KRASINSKICH_ZINC)
+	var east_plant := _lpoly([
+		[35.0, -23.0], [42.7, -23.0], [42.7, -4.5], [39.0, -4.5],
+		[39.0, -17.5], [35.0, -17.5],
+	])
+	var south_plant := _lpoly([
+		[30.0, 0.0], [33.2, 0.0], [33.2, 13.0], [37.8, 13.0],
+		[37.8, 15.0], [23.6, 15.0], [23.6, 11.5], [30.0, 11.5],
+	])
+	_prism(east_plant, _g + 28.55, _g + 30.2, KRASINSKICH_ZINC.darkened(0.13), KRASINSKICH_ZINC)
+	_prism(south_plant, _g + 28.55, _g + 29.9, KRASINSKICH_ZINC.darkened(0.13), KRASINSKICH_ZINC)

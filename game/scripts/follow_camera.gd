@@ -88,6 +88,34 @@ const TOP_DOWN_ZOOM := 0.5
 const VIEW_NORMAL := 0
 const VIEW_TOP_DOWN := 1
 const VIEW_AERIAL := 2
+## Camera rework (F 2026-12-05, players found the 30° view hard to drive: what is ahead comes too
+## late): the rising chase (Obraz → Kamera "Wznosząca") sits at RISE_LOW over the ground at a crawl
+## and rises to RISE_HIGH as the car speeds up, widening the view by the sight rule (`sight_size`),
+## heading-up like the classic view. VIEW_TOP_FOLLOW (DEV only): a near-top view that turns with
+## the car (the north-up top kept losing where the car points: 0 of 7 players who tried it kept it).
+const VIEW_RISING := 3
+const VIEW_TOP_FOLLOW := 4
+const RISE_LOW := 35.0
+const RISE_HIGH := 50.0
+## The felt speed (km/h) where the rise starts and where it is whole.
+const RISE_FROM := 40.0
+const RISE_TO := 90.0
+## How fast the angle may change, degrees a second: up as the car speeds up, down as it settles.
+const RISE_RATE := 7.0
+const SETTLE_RATE := 4.0
+## The felt speed follows the real one over SPEED_TAU_UP s speeding up and SPEED_TAU_DOWN s slowing
+## down, so a dab of the brake (a corner, a tram) doesn't drop the view and lift it again.
+const SPEED_TAU_UP := 0.5
+const SPEED_TAU_DOWN := 1.6
+## The sight rule: the road shown ahead of the car is SIGHT_TIME s of its speed (easing to
+## SIGHT_FLOOR s from SIGHT_FAST km/h, nitro), with the car SIGHT_SHARE of the screen from its top
+## edge; the speed zoom gives the view what that needs, at most SIGHT_CAP of the player's zoom.
+const SIGHT_TIME := 2.8
+const SIGHT_FLOOR := 2.2
+const SIGHT_FAST := 120.0
+const SIGHT_SHARE := 0.6
+const SIGHT_CAP := 0.6
+const TOP_FOLLOW_PITCH := 72.0
 const AERIAL_VIEW := 260.0
 ## The fastest the camera ever turns, degrees a second.
 const MAX_TURN := 64.0
@@ -131,6 +159,68 @@ var lead := Vector3.ZERO
 var _window := Vector3.INF
 var _base := -1.0
 var _extra := 0.0
+## The camera view (VIEW_*), set by main.gd through `set_mode`.
+var mode := VIEW_NORMAL
+## The rising chase's felt speed (km/h) and angle now (degrees over the ground).
+var felt := 0.0
+var rise := RISE_LOW
+
+
+## main.gd's camera view changed (Settings, DEV, the bench): keeps the mode and answers whether it
+## is the north-up top-down view (main.gd `top_down`). The rise starts from the bottom.
+func set_mode(view: int) -> bool:
+	mode = view
+	felt = 0.0
+	rise = RISE_LOW
+	return view == VIEW_TOP_DOWN
+
+
+## Whether the speed zoom follows the sight rule (the rising chase and DEV's top that follows).
+func sighted() -> bool:
+	return mode == VIEW_RISING or mode == VIEW_TOP_FOLLOW
+
+
+## The camera's pitch this frame (main.gd's sign: minus degrees over the ground): the rising
+## chase's angle, DEV's top that follows, or `classic` (the player's Obraz/DEV angle).
+func pitch_now(classic: float) -> float:
+	if mode == VIEW_RISING:
+		return -rise
+	if mode == VIEW_TOP_FOLLOW:
+		return -TOP_FOLLOW_PITCH
+	return classic
+
+
+## The rising chase's angle for a felt speed (km/h): RISE_LOW to RISE_HIGH, eased.
+static func rise_target(kmh: float) -> float:
+	return lerpf(RISE_LOW, RISE_HIGH, smoothstep(RISE_FROM, RISE_TO, kmh))
+
+
+## The view height (m) that shows SIGHT_TIME s of road ahead at `kmh` with the camera `pitch`
+## degrees over the ground: the ground ahead of the car is SIGHT_SHARE × size / sin(pitch).
+static func sight_size(kmh: float, pitch: float) -> float:
+	var t := lerpf(SIGHT_TIME, SIGHT_FLOOR, smoothstep(SIGHT_FAST, SIGHT_FAST + 40.0, kmh))
+	return t * kmh / 3.6 * sin(deg_to_rad(pitch)) / SIGHT_SHARE
+
+
+## The speed zoom (metres more than `view`, the player's zoom) for a car going `speed` m/s with a
+## top speed of `top`; steps the rising chase's angle too. Classic and the top-down view keep the
+## old share of the top speed (SPEED_ZOOM, TOP_DOWN_ZOOM).
+func speed_zoom(view: float, speed: float, top: float, top_down: bool, dt: float) -> float:
+	var kmh := absf(speed) * 3.6
+	felt = lerpf(felt, kmh, 1.0 - exp(-dt / (SPEED_TAU_UP if kmh > felt else SPEED_TAU_DOWN)))
+	var want := rise_target(felt)
+	rise = clampf(want, rise - SETTLE_RATE * dt, rise + RISE_RATE * dt)
+	if sighted() and not top_down:
+		var pitch := rise if mode == VIEW_RISING else TOP_FOLLOW_PITCH
+		return clampf(sight_size(kmh, pitch) - view, 0.0, SIGHT_CAP * view)
+	return view * (TOP_DOWN_ZOOM if top_down else SPEED_ZOOM) * clampf(speed / top, 0.0, 1.0)
+
+
+## The widest share the speed zoom adds in this mode (main.gd `_camera_far`).
+func zoom_share(top_down: bool) -> float:
+	if top_down:
+		return TOP_DOWN_ZOOM
+	return SIGHT_CAP if sighted() else SPEED_ZOOM
 
 
 ## The follow camera's next yaw (degrees, main.gd's cam_yaw) for a vehicle with `heading`
@@ -237,11 +327,26 @@ static func test_pitch_step(angle: float) -> int:
 	return best
 
 
-## Settings → Obraz's angle choice (`test` false: PITCHES) or DEV's test slider's (`test`: TEST_PITCHES)
-## as degrees over the ground; -1 for the step past the last, the top-down view.
+## Settings → Obraz's camera choice (`test` false: 0 Klasyczna, DEFAULT_PITCH; 1 Wznosząca, -2) or
+## DEV's test slider's (`test`: TEST_PITCHES, -1 for the step past the last, the top-down view) as
+## degrees over the ground. A minus answer is a view: `view_of`.
 static func angle_of(test: bool, step: int) -> float:
-	var angles: Array[float] = TEST_PITCHES if test else PITCHES
-	return -1.0 if step >= angles.size() else angles[clampi(step, 0, angles.size() - 1)]
+	if not test:
+		return -2.0 if step >= 1 else DEFAULT_PITCH
+	return -1.0 if step >= TEST_PITCHES.size() else TEST_PITCHES[clampi(step, 0, TEST_PITCHES.size() - 1)]
+
+
+## The camera view for `angle_of`'s minus answers: -1 top-down, -2 the rising chase.
+static func view_of(angle: float) -> int:
+	return VIEW_RISING if angle < -1.5 else VIEW_TOP_DOWN
+
+
+## Obraz's lit camera choice: 0 Klasyczna (the normal view at DEFAULT_PITCH), 1 Wznosząca, -1 none
+## (a DEV view or test angle).
+static func camera_row(view: int, pitch: float) -> int:
+	if view == VIEW_RISING:
+		return 1
+	return 0 if view == VIEW_NORMAL and is_equal_approx(pitch, DEFAULT_PITCH) else -1
 
 
 ## The view's next height: `size` towards `base` (the zoom: at ZOOM_OUT_RATE both ways) plus

@@ -1,0 +1,4 @@
+- The map grew north-east: New Town, the fountain park, the Vistula boulevards and Praga up to Wileński station and the Koneser vodka factory are now part of the drive.
+- Plac Zamkowy has a 27 m Christmas tree with a 3, 2, 1 light-up show, a crowd in winter coats and Santa's sleigh pulled by flying boars.
+- Fifty more buildings are rebuilt as their own models: offices, schools, public buildings, Praga's landmarks and the New Town churches.
+- Showers now roll over the city now and then, and the streets stay wet after them.

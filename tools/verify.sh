@@ -47,6 +47,9 @@
 # `solids` runs game/tools/check_solids.gd (the city objects plan, step 1, 2026-11-13): in six sectors
 # the collider faces per solid class are the same on the runtime and prebuilt paths and their total is
 # the recorded one; every collider body of the city (sectors, edge walls, dressing) carries a known class.
+# `railnet` runs game/tools/check_rail_network.gd (the railway rework, 2026-12-06): every track the
+# trains use walked every metre (steps, grades, bumps, clearance), the rail layers under the drawn
+# ground, the catenary feet, real trains for 20 minutes; per 50 m cell against its baseline (~1 min).
 # `cityzfight` runs game/tools/check_city_zfight.gd (PT-82, 2026-12-03): no two OpenStreetMap building
 # walls or roofs drawn in one plane (the flicker on the block by Kemal's), eight sectors (~1 min).
 # `colliders` runs game/tools/check_colliders.gd (the city objects plan, step 4, 2026-11-14): rule R2,
@@ -255,6 +258,9 @@
 # six Dekalog stops stand on drivable roads near their real places, the call, legs, shots, hits, the
 # last question and the pay (docs/design/dekalog-tour.md); since the activity kit it drives tour.gd
 # with data/dekalog_tour.json.
+# Fixed step (2026-12-06): `fixedfps` runs tools/check_fixed_fps.py --selftest (every check run here with
+# --fixed-fps 60 calls Fakes.require_fixed_fps in _initialize) and check_handling and check_street_meet without
+# the flag (each must stop and name it, not fail as a game bug).
 # Nocny spot (2026-11-06): `meet` runs game/tools/check_street_meet.gd: the club's five cars and the
 # donut marks (one surface each), every line (no brand, no film names), the night clock, the race's pay
 # and the shift grades, the drag's times (perfect < Tadek < ok, lazy loses, nitro wins), both meets and
@@ -894,9 +900,11 @@ police_runs() {
 	police_run p3 2400 --police=1 --police-auto=escape; f=$RUN_LOG
 	expect P3 '^police: escaped after ([0-9]|[12][0-9]|30)\.[0-9] s' $f "escaped"
 	expect P3 '^wallet: \+15 respect' $f "+15"
-	# P4: stopped by the chaser: the pull-over ≤ 2.5 s later, the caution ≤ 10 s after it.
+	# P4: stopped by the chaser: the pull-over ≤ 2.5 s later, the caution ≤ 10 s after it. The
+	# patterns are read by check_police.gd's "P4 lines" case too, against the lines police.gd logs
+	# (PT-75 renamed "stopped by unit" to "stopping by unit" and P4 went red for two days).
 	police_run p4 1300 --police=1 --police-auto=stop; f=$RUN_LOG
-	a=$(frame_of '^police: stopped by unit' $f); b=$(frame_of '^police: pull-over' $f); l=$(frame_of '^police: caution' $f)
+	a=$(frame_of '^police: stopping by unit' $f); b=$(frame_of '^police: pull-over' $f); l=$(frame_of '^police: caution' $f)
 	(( a > 0 && b >= a && b - a <= 150 && l > b && l - b <= 600 )) && P_NOTE+=("P4 pull-over $(printf '%.1f' $(( (b - a) / 60.0 )))s, caution $(printf '%.1f' $(( (l - b) / 60.0 )))s") \
 		|| P_FAIL+=("P4: stopped at frame $a, pull-over $b, caution $l ($f)")
 	# P5: the hidden backstop (first-hour step 2), 120 s ± 0.5 s at any level (no other traffic:
@@ -932,7 +940,9 @@ police_runs2() {
 	local t0=$EPOCHREALTIME f
 	P_FAIL=()
 	P_NOTE=()
-	police_run e1 2400 --mission=9 --escort --police-auto=follow --traffic=empty; f=$RUN_LOG
+	# (--traffic=none: "empty" still keeps 6 town cars, and one between the player and the escort
+	# held the test driver back; police.gd ESCORT_BETWEEN covers that case in play.)
+	police_run e1 2400 --mission=9 --escort --police-auto=follow --traffic=none; f=$RUN_LOG
 	expect E1 '^police: escort joined \(unit [0-9]+, .*rescue clock \+10 s' $f "joined +10s"
 	expect E1 '^police: escort status: lead, (1[2-9]|2[0-6]) m ahead' $f "leads"
 	police_run g1 1500 --guards --zone-cap; f=$RUN_LOG
@@ -1206,6 +1216,17 @@ for s in $want; do
 				0) row PASS "safedelete" $secs "check_safe_delete: OK" ;;
 				*) row FAIL "safedelete" $secs "$(grep -m1 '^check_safe_delete:' $logs/safedelete.log) ($logs/safedelete.log)" ;;
 			esac ;;
+		# Decision records (F, 2026-12-06, ADR-0001): every record in docs/architecture/decisions/ is well
+		# formed and has its row in decisions.md's index (no map; CI also runs --changed on every PR).
+		decisions)
+			t0=$EPOCHREALTIME
+			{ python3 -I $ROOT/tools/check_decisions.py && python3 -I $ROOT/tools/check_decisions.py --selftest; } > $logs/decisions.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "decisions" $secs "$(grep -m1 '^check_decisions: OK' $logs/decisions.log)" ;;
+				*) row FAIL "decisions" $secs "$(grep -m1 '^check_decisions:' $logs/decisions.log) ($logs/decisions.log)" ;;
+			esac ;;
 		# The model tracker (F, 2026-12-03): every landmark site (listed live by export_sites.gd), queue
 		# row, next-100 row and spec has a row in tools/model_tracker.py's table (map data only, ~10 s).
 		tracker)
@@ -1231,6 +1252,23 @@ for s in $want; do
 			case $code in
 				0) row PASS "prlists" $secs "pr_lists: OK" ;;
 				*) row FAIL "prlists" $secs "$(grep -m1 -E '^pr_lists( selftest)?:' $logs/prlists.log) ($logs/prlists.log)" ;;
+			esac ;;
+		# Phone bench floor (iPhone 11 slowdown, 2026-12-06): the selftest everywhere; on the Mac
+		# the newest device bench log (build/device/*/*.log, tools/device_run.sh --bench) against
+		# its phone's floor in tools/phone_bench.json. Nothing compared the phone with itself before,
+		# so its Auto bench fell from 60 to 35 fps over five weeks unseen.
+		phonebench)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_phone_bench.py --selftest > $logs/phonebench.log 2>&1
+			code=$?
+			if (( code == 0 )); then
+				python3 -I $ROOT/tools/check_phone_bench.py --latest >> $logs/phonebench.log 2>&1
+				code=$?
+			fi
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "phonebench" $secs "$(grep '^check_phone_bench:' $logs/phonebench.log | tail -1)" ;;
+				*) row FAIL "phonebench" $secs "$(grep -m1 -E '^(FAIL|check_phone_bench:.*(problems|under))' $logs/phonebench.log) ($logs/phonebench.log)" ;;
 			esac ;;
 		# Block eaves (2026-11-19): street_blocks/index.json's `eaves`, the walls' tops a kept LoD2
 		# roof is lifted to (map_builder _lift_block_roof), match the block models (no map).
@@ -1775,6 +1813,7 @@ for s in $want; do
 		# PT-82: no two OpenStreetMap building faces in one plane (the flicker by Kemal's): a stepped
 		# block by hand, then eight sectors built on the runtime path (~1 min; `-- --all` ~10 min).
 		cityzfight) check cityzfight '^check_city_zfight:' --script res://tools/check_city_zfight.gd ;;
+		railnet) check railnet '^check_rail_network: ' --script res://tools/check_rail_network.gd ;;
 		centralnataxis) skip_prebuilt centralnataxis || check centralnataxis '^check_centralna_taxis:' --script res://tools/check_centralna_taxis.gd ;;
 		softthings) skip_prebuilt softthings || check softthings '^check_soft_things:' --script res://tools/check_soft_things.gd ;;
 		panelstates) check panelstates '^check_panel_states:' --script res://tools/check_panel_states.gd ;;
@@ -1896,6 +1935,26 @@ for s in $want; do
 		shisha) check shisha '^check_shisha:' --script res://tools/check_shisha.gd ;;
 		padel) check padel '^check_padel:' --script res://tools/check_padel.gd ;;
 		# Nocny spot: the club's cars, lines, clock, pay, the drag's times, the meets and the strip on the real graph.
+		# Fixed step (2026-12-06): every check run here with --fixed-fps 60 calls Fakes.require_fixed_fps
+		# in _initialize (tools/check_fixed_fps.py and its selftest), and two of them, one driven by
+		# _physics_process and one by awaited frames, run WITHOUT the flag and must stop naming it.
+		fixedfps)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_fixed_fps.py --selftest > $logs/fixedfps.log 2>&1
+			code=$?
+			local ff_bad=""
+			for ff in check_handling check_street_meet; do
+				( cd $GAME && limited 120 $GODOT --headless --path . --script res://tools/$ff.gd ) > $logs/fixedfps_$ff.log 2>&1
+				grep -q "^$ff: FAIL needs the engine flag --fixed-fps 60" $logs/fixedfps_$ff.log || ff_bad="$ff_bad $ff"
+			done
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			if (( code != 0 )); then
+				row FAIL fixedfps $secs "$(grep -m1 -E '^ *F[0-9]|selftest|problems' $logs/fixedfps.log) ($logs/fixedfps.log)"
+			elif [[ -n $ff_bad ]]; then
+				row FAIL fixedfps $secs "run without --fixed-fps 60, did not name the flag:$ff_bad ($logs/fixedfps_*.log)"
+			else
+				row PASS fixedfps $secs "$(grep -m1 '^check_fixed_fps:' $logs/fixedfps.log) · 2 runs without the flag stopped"
+			fi ;;
 		meet) check meet '^check_street_meet:' --fixed-fps 60 --script res://tools/check_street_meet.gd ;;
 		# Boat race: the course in open water, the boat, a whole race, the three-miss rule, the lines.
 		# Free camera (--cam=X,Y,Z): the flag's text and the view it gives.
@@ -1903,6 +1962,8 @@ for s in $want; do
 		turntable) check turntable '^check_turntable:' --script res://tools/check_turntable.gd ;;
 		freecam) check freecam '^check_free_cam:' --script res://tools/check_free_cam.gd ;;
 		ghostgate) check ghostgate '^check_ghost_gate:' --script res://tools/check_ghost_gate.gd ;;
+		# The rising chase (camera rework 2026-12-05): the angle's curve, the sight rule, rates, Obraz's row, old saves, main.gd's wiring.
+		camera) check camera '^check_camera:' --script res://tools/check_camera.gd ;;
 		boatrace) check boatrace '^check_boat_race:' --script res://tools/check_boat_race.gd ;;
 		dekalog) check dekalog '^check_dekalog_tour:' --script res://tools/check_dekalog_tour.gd ;;
 		kinotour) check kinotour '^check_kino_tour:' --script res://tools/check_kino_tour.gd ;;
@@ -2052,6 +2113,10 @@ for s in $want; do
 		metropol) check metropol '^check_metropol:' --script res://tools/check_metropol.gd ;;
 		palacelights) check palacelights '^check_palace_lights:' --script res://tools/check_palace_lights.gd ;;
 		meshq) check meshq '^check_mesh_quality:' --script res://tools/check_mesh_quality.gd ;;
+		# The street-fronts integrity gate (F, 2026-12-05): every house of game/data/street_fronts closed
+		# (no gap at the eaves or in a wall, seen level, from above and from below), its roof shut, nothing
+		# sticking out, no z-fight or floating part, inside its budget; a selftest proves each probe sees.
+		fronts) check fronts '^fronts:' --script res://tools/check_fronts.gd ;;
 		sfx) check sfx '^sfx:' --script res://tools/check_sfx.gd ;;
 		# TD-5: the sound mixer (sfx.gd DUCKS): ducks stack, fade, end on time; nobody else sets a level.
 		mixer) check mixer '^mixer:' --script res://tools/check_mixer.gd ;;
@@ -2072,6 +2137,9 @@ for s in $want; do
 		# runtime sector stops the build at its next step instead of waiting it out (~70 s, headless).
 		streamquit) check streamquit '^check_stream_quit:' --script res://tools/check_stream_quit.gd ;;
 		streaming) STEP_LIMIT=$(( STEP_LIMIT > 1500 ? STEP_LIMIT : 1500 )) shown streaming '^check_streaming:' --script res://tools/check_streaming.gd -- --keep=$logs/streaming ;;
+		# Build 19's gate (2026-12-06): a quit leaves no sound behind (quiet_quit.gd): looping sounds
+		# play up to the quit and the leak WARNING / "still in use" ERROR after the OK line fail it.
+		quietquit) check quietquit '^check_quiet_quit:' --script res://tools/check_quiet_quit.gd ;;
 		# Loop 3g-1: the police's lines, flow and state machine (P11, P12), the runs P1-P7, the soak P13.
 		police) check police '^check_police:' --script res://tools/check_police.gd ;;
 		police-runs) police_runs ;;
