@@ -1209,6 +1209,17 @@ for s in $want; do
 				0) row PASS "safedelete" $secs "check_safe_delete: OK" ;;
 				*) row FAIL "safedelete" $secs "$(grep -m1 '^check_safe_delete:' $logs/safedelete.log) ($logs/safedelete.log)" ;;
 			esac ;;
+		# Decision records (F, 2026-12-06, ADR-0001): every record in docs/architecture/decisions/ is well
+		# formed and has its row in decisions.md's index (no map; CI also runs --changed on every PR).
+		decisions)
+			t0=$EPOCHREALTIME
+			{ python3 -I $ROOT/tools/check_decisions.py && python3 -I $ROOT/tools/check_decisions.py --selftest; } > $logs/decisions.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "decisions" $secs "$(grep -m1 '^check_decisions: OK' $logs/decisions.log)" ;;
+				*) row FAIL "decisions" $secs "$(grep -m1 '^check_decisions:' $logs/decisions.log) ($logs/decisions.log)" ;;
+			esac ;;
 		# The model tracker (F, 2026-12-03): every landmark site (listed live by export_sites.gd), queue
 		# row, next-100 row and spec has a row in tools/model_tracker.py's table (map data only, ~10 s).
 		tracker)
@@ -1234,6 +1245,23 @@ for s in $want; do
 			case $code in
 				0) row PASS "prlists" $secs "pr_lists: OK" ;;
 				*) row FAIL "prlists" $secs "$(grep -m1 -E '^pr_lists( selftest)?:' $logs/prlists.log) ($logs/prlists.log)" ;;
+			esac ;;
+		# Phone bench floor (iPhone 11 slowdown, 2026-12-06): the selftest everywhere; on the Mac
+		# the newest device bench log (build/device/*/*.log, tools/device_run.sh --bench) against
+		# its phone's floor in tools/phone_bench.json. Nothing compared the phone with itself before,
+		# so its Auto bench fell from 60 to 35 fps over five weeks unseen.
+		phonebench)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_phone_bench.py --selftest > $logs/phonebench.log 2>&1
+			code=$?
+			if (( code == 0 )); then
+				python3 -I $ROOT/tools/check_phone_bench.py --latest >> $logs/phonebench.log 2>&1
+				code=$?
+			fi
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "phonebench" $secs "$(grep '^check_phone_bench:' $logs/phonebench.log | tail -1)" ;;
+				*) row FAIL "phonebench" $secs "$(grep -m1 -E '^(FAIL|check_phone_bench:.*(problems|under))' $logs/phonebench.log) ($logs/phonebench.log)" ;;
 			esac ;;
 		# Block eaves (2026-11-19): street_blocks/index.json's `eaves`, the walls' tops a kept LoD2
 		# roof is lifted to (map_builder _lift_block_roof), match the block models (no map).
@@ -1898,7 +1926,15 @@ for s in $want; do
 		shisha) check shisha '^check_shisha:' --script res://tools/check_shisha.gd ;;
 		padel) check padel '^check_padel:' --script res://tools/check_padel.gd ;;
 		# Nocny spot: the club's cars, lines, clock, pay, the drag's times, the meets and the strip on the real graph.
-		meet) check meet '^check_street_meet:' --fixed-fps 60 --script res://tools/check_street_meet.gd ;;
+		# 2026-12-06: run without --fixed-fps 60 it must stop at once with the flag named (it used to fail
+		# two timer lines that read as a game bug and were reported as main being red); checked first.
+		meet)
+			( cd $GAME && limited 120 $GODOT --headless --path . --script res://tools/check_street_meet.gd ) > $logs/meet-noflag.log 2>&1
+			if grep -q '^check_street_meet: FAIL needs the engine flag --fixed-fps 60' $logs/meet-noflag.log; then
+				check meet '^check_street_meet:' --fixed-fps 60 --script res://tools/check_street_meet.gd
+			else
+				row FAIL meet 0 "without --fixed-fps 60 the check did not name the flag ($logs/meet-noflag.log)"
+			fi ;;
 		# Boat race: the course in open water, the boat, a whole race, the three-miss rule, the lines.
 		# Free camera (--cam=X,Y,Z): the flag's text and the view it gives.
 		# Site turntable (tools/turntable.sh): the cameras' maths for a site and the sheet's tiling; no renderer.
