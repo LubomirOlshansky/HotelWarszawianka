@@ -7,9 +7,9 @@ extends RefCounted
 ## day and the rain are the world's state and start by day and dry). `--nosave` neither reads
 ## nor writes it; command-line flags (`--controls= --traffic= --quality= --fixed --perf
 ## --style=`) win for that run and are not saved unless the player then changes the setting.
-## Loop G1b: Auto's sharp image and its fallback (`[auto_image]`, tiers.gd SHARP_*), written only
-## by a normal launch's own sessions (main.gd: never by --nosave, test runs, benches or
-## --last-session=); a file without it (from before G1b) starts sharp.
+## Loop G1b's `[auto_image]` section (Auto's sharp image and its fallback) is gone since the
+## iPhone 11 slowdown fix (2026-12-06, tiers.gd): an old file's section is not read, and the next
+## save leaves it out.
 ## Loop 3h slice 1 (save v2): the file carries `[meta] version` (VERSION, 2); a file without it is
 ## version 1 and loads as before (loop G1's High → Auto rule is that migration); the next save
 ## writes version 2. A file from a newer version is read and never overwritten.
@@ -179,8 +179,6 @@ var arrow := 0
 var weather := 0
 ## The language (lang.gd): "" until the player picks one (then the phone decides), "pl" or "en".
 var lang := ""
-## Loop G1b: Auto's sharp-image state (tiers.gd sharp_state: fallback, calm, wait, trial, why).
-var auto_image := Tiers.sharp_state()
 ## False with --nosave: nothing is read or written.
 var persistent := true
 ## Where it is kept (tools/check_settings.gd points it at a scratch file).
@@ -289,10 +287,6 @@ func load_file() -> void:
 	lang = str(cfg.get_value("game", "lang", lang))
 	if lang != "" and not lang in ["pl", "en"]:
 		lang = ""
-	var image := {}
-	for key in auto_image:
-		image[key] = cfg.get_value("auto_image", key, auto_image[key])
-	auto_image = Tiers.sharp_clean(image)
 
 
 ## Quality audit (2026-12-04): whether the last save() reached the disk (false: not persistent, a
@@ -355,25 +349,13 @@ func save() -> void:
 	cfg.set_value("game", "weather", weather)
 	if lang != "":
 		cfg.set_value("game", "lang", lang)
-	for key in auto_image:
-		cfg.set_value("auto_image", key, auto_image[key])
 	last_save_ok = SafeFile.write(cfg, path) == OK  # TD-8: a temp file, then one rename, never half a file
 
 
 func summary() -> String:
-	return "controls %d pads %d, classic camera %s, traffic %s, quality %s, volume %.0f/%.0f/%.0f %%, perf %s, %d fps, style %d, camera view %d, zone cap %s, handling %d character %.2f lane %s chatter %d, collide %d soft fences %s stats %s, access large %s calm %s colour-safe %s vibration %s assist %s left-handed %s arrow %d, auto image %s" % [
+	return "controls %d pads %d, classic camera %s, traffic %s, quality %s, volume %.0f/%.0f/%.0f %%, perf %s, %d fps, style %d, camera view %d, zone cap %s, handling %d character %.2f lane %s chatter %d, collide %d soft fences %s stats %s, access large %s calm %s colour-safe %s vibration %s assist %s left-handed %s arrow %d" % [
 			controls, pads, "follow" if classic_follow else "fixed", TRAFFIC_NAMES[traffic], "auto" if quality == AUTO else str(quality),
-			master * 100.0, music * 100.0, effects * 100.0, perf, fps, style, camera_view, zone_cap, handling, character, lane_assist, chatter, collide, soft_fences, stats, text_large, calm, color_safe, vibration, stop_assist, left_handed, arrow, image_summary()]
-
-
-## Loop G1b: "sharp", "sharp, on trial 1/4" or "fallback, calm 1/2 (GPU extras down 74 s)".
-func image_summary() -> String:
-	var s := auto_image
-	if s["fallback"]:
-		return "fallback, calm %d/%d (%s)" % [s["calm"], s["wait"], s["why"]]
-	if int(s["trial"]) >= 0:
-		return "sharp, on trial %d/%d" % [s["trial"], s["wait"]]
-	return "sharp"
+			master * 100.0, music * 100.0, effects * 100.0, perf, fps, style, camera_view, zone_cap, handling, character, lane_assist, chatter, collide, soft_fences, stats, text_large, calm, color_safe, vibration, stop_assist, left_handed, arrow]
 
 
 static func parse_traffic(v: String) -> int:

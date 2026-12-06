@@ -103,6 +103,14 @@ tools/export_android.sh [--skip-city|--apk]   # the signed Play AAB
   named in `docs/architecture/extending.md`, never a private copy. A needed workaround is marked
   `# WORKAROUND(arch)` and gets a row in `docs/architecture/tech-debt.md`; a new script gets a row in
   `systems.md` or `city-ai.md` (`tools/check_architecture.py`, verify step `architecture`). The PR says which owner it used.
+- **Decision records** (F, 2026-12-06). Before an optimisation, a regression fix or a new pattern,
+  read the area's records in `docs/architecture/decisions.md`. A PR that makes a technical decision
+  (an owner or pattern, a default players get, a platform path, a budget, guard or gate, a tool the
+  pipeline depends on, a root cause that must not return) adds or updates a record in
+  `docs/architecture/decisions/` (README there; `python3 -I tools/check_decisions.py --next`).
+  `tools/check_decisions.py` (verify step `decisions`, CI `--changed`) asks for it when the PR
+  touches the paths where decisions are made; a PR there that decides nothing new names the record
+  it applies or says why in its change note (`## Decisions` / `- ADR-NNNN` or `- none: why`).
 - **Add-ons check.** Whenever you create or change NPC/agent behaviour or a conversation, decide
   on Beehave / Dialogue Manager first (skills `beehave-trees`, `dialogue-scenes`) and write
   "used / not used, because ..." in the PR. Default: not used outside the police and authored

@@ -1,0 +1,3 @@
+## Backlog
+- fixed: check_street_meet reported as red on main (6 Dec). Main was green; the check had been run without the engine flag `--fixed-fps 60`, and its play then failed two timer lines ("the banner goes", "the tree goes") that read as a game bug. The check now stops at once and names the flag (Fakes.fixed_fps_60, shared by any check that needs it), and verify's `meet` step runs it once without the flag and fails if the flag is not named.
+- found: about ten other checks document `--fixed-fps 60` (steering, handling, drift event, pause, lane drive and more) and could give the same misleading failures; each can call Fakes.fixed_fps_60 the same way.
