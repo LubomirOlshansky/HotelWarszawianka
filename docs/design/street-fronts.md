@@ -60,8 +60,8 @@ byte-identical).
    podiums (2355, 2341) left the set for that reason.
 3. **Look**: `front_set.py photos --set=NAME` takes one Street View image per 25 m of street wall
    (refs/fronts-NAME/, never committed; ~300 a day for the whole project; `--max` caps a set,
-   default 60). Dobra used 49. F's Street View OK of 3 Dec was for area refs: this use is parked
-   for F (docs/questions/2026-12-05-street-fronts-streetview.md), Mapillary first where it covers.
+   default 60). Dobra used 49, Jagiellońska 46. F OK'd Street View for street fronts on
+   2026-12-06 (the parked question, answered "yes"), inside the project's daily cap.
 4. **Read**: an agent looks at each house's photos (`front_set.py brief`) and writes the look:
    colours, floor height, the shop floor, the bay rhythm (`unit`, `unit_w`), windows, balconies,
    roof. `front_set.py read --set=NAME --looks=FILE` merges it and marks the house read.
@@ -92,10 +92,11 @@ Every house built alone on the flat stub map, its triangles probed:
 | ROOF | a vertical ray over the inside of a part meets nothing at or above its eave |
 | OUT | a vertex more than 1.6 m outside the outline, above the top + roof + plant room, or under the ground |
 | ZFIGHT, FLOAT, DEGENERATE, BADNORMAL, plain | any (mesh_probe.gd's counts; no ratchet for new houses) |
+| COVER | the plain map house under a part is still drawn: the map asks at one point (the vertex mean for an outline, the box centre for a LoD2 run), which a concave house (an L or U round a court) does not contain; `fronts.gd` adds a 0.65 m probe circle there, and the check also fails if a circle takes a neighbour's centre |
 | BUDGET | missing, or exceeded |
 
 A selftest breaks the first house three ways (the top 1.2 m of wall gone, the roof gone, a slab
-3 m off the front) and fails if any probe misses its break, so a change that blinds a probe fails
+3 m off the front), takes the probe circles off a concave house, and fails if any probe misses its break, so a change that blinds a probe fails
 the step.
 
 ## Caps (set by the pilots)

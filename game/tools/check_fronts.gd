@@ -11,6 +11,9 @@ extends SceneTree
 ##     reach 1.5 m) or higher than the tallest part + its roof + a plant room: something sticks out;
 ##   - ZFIGHT, FLOAT, DEGENERATE, BADNORMAL, plain (a draw call of its own): tools/mesh_probe.gd's
 ##     counts, which must all be 0 (there is no ratchet: a house the pipeline writes is new);
+##   - COVER: the plain map house under each part is hidden (keeps_building false, a LoD2 run's box
+##     centre replaced) even when the outline is concave and its centre falls outside it (the
+##     z-fight on Jagiellońska 1757, 2026-12-06), and no other map building's centre is taken;
 ##   - BUDGET: the house's "budget" (triangles, set by the Build step from the set's cap) must exist
 ##     and hold.
 ## Prints a line per house, then `fronts: OK` (exit 0) or the problems (exit 1).
@@ -64,6 +67,7 @@ func _initialize() -> void:
 		marks.build(rec, Rect2(), key)
 		houses += 1
 		_judge(marks, key, s, rec, probe.examine(key, rec))
+		_cover(marks, key, s, data["buildings"])
 	if only == "" and only_set == "":
 		_selftest(marks)
 	map.free()
@@ -137,6 +141,20 @@ func _selftest(marks) -> void:
 		_pos.append(v)
 	if _out(polys, top + OVER_TOP + 3.0).is_empty():
 		problems.append("selftest: a slab 3 m off %s was not found (OUT probe blind)" % first["key"])
+	# 4. COVER: a house with probe circles (a concave outline) loses them; its map house must show.
+	for s: Dictionary in marks.sites:
+		if not s.has("street_front") or (s["zone"] as Array).size() == (s["parts"] as Array).size():
+			continue
+		var zone: Array = s["zone"]
+		s["zone"] = zone.slice(0, (s["parts"] as Array).size())
+		var seen := false
+		for part: Dictionary in s["parts"]:
+			if marks.keeps_building({"p": part["p"]}):
+				seen = true
+		s["zone"] = zone
+		if not seen:
+			problems.append("selftest: %s without its probe circles still hides its map house (COVER blind)" % s["key"])
+		break
 	print("fronts: selftest on %s done" % first["key"])
 
 
@@ -180,6 +198,44 @@ func _judge(marks, key: String, s: Dictionary, rec: MeshProbe.Recorder, f: Dicti
 		if int(f[kind]) > 0:
 			var at: Array = f.get("at_" + kind, [])
 			problems.append("%s: %d %s%s" % [key, f[kind], kind, _at(at)])
+
+
+## COVER: the map tests one point of a building (vertex mean, box centre) against the site zones;
+## both points of every part's own outline must be replaced, and no other building whose centre
+## stands outside the house may be dropped by this site's probe circles (fronts.gd).
+func _cover(marks, key: String, s: Dictionary, buildings: Array) -> void:
+	var own := {}
+	var outlines: Array[PackedVector2Array] = []
+	for part: Dictionary in s["parts"]:
+		var outline := _pts(part["p"])
+		outlines.append(outline)
+		own[str(part["p"].slice(0, 4))] = true
+		if marks.keeps_building({"p": part["p"]}):
+			problems.append("%s: the map house under part at %s is still drawn (its centre is not covered)" % [key, marks._centre(outline).round()])
+		var box := Rect2(outline[0], Vector2.ZERO)
+		for q in outline:
+			box = box.expand(q)
+		if not marks.replaces(box.get_center()):
+			problems.append("%s: a LoD2 run boxed like part at %s is still drawn (box centre not covered)" % [key, box.get_center().round()])
+	var zone_box: Rect2 = s["box"]
+	for bld: Dictionary in buildings:
+		var p: Array = bld["p"]
+		if p.size() < 6 or own.has(str(p.slice(0, 4))):
+			continue
+		var c: Vector2 = marks._centre(_pts(p))
+		if not zone_box.grow(1.0).has_point(c):
+			continue
+		var in_house := false
+		for o in outlines:
+			if Geometry2D.is_point_in_polygon(c, o):
+				in_house = true
+				break
+		if in_house:
+			continue
+		for z: PackedVector2Array in s["zone"]:
+			if Geometry2D.is_point_in_polygon(c, z):
+				problems.append("%s: takes the map building centred at %s, which stands outside the house" % [key, c.round()])
+				break
 
 
 ## Probe points 0.4 m inside every wall, on a grid up to just under the eave, each seen from
