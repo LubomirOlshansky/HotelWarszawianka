@@ -33,7 +33,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0018](decisions/0018-heights-one-owner.md) | Ground heights have one owner; every height store is saved, and reading never writes | map | 2026-12-04 | accepted |
 | [ADR-0019](decisions/0019-collisions-medium-smashable-fences.md) | Collisions answer Medium by default and fences are smashable | gameplay | 2026-11-16 | accepted |
 | [ADR-0020](decisions/0020-railway-network-owns-its-height.md) | The railway is one network that owns its height; the ground follows the track | map | 2026-12-06 | proposed (lands with #1420) |
-| [ADR-0021](decisions/0021-fountain-jet-kit-and-horn-group.md) | Fountains share one jet kit; the horn reaches places through one group; game code never reads a shader global back | city | 2026-12-06 | proposed (lands with #1380) |
+| [ADR-0022](decisions/0022-fountain-jet-kit-and-horn-group.md) | Fountains share one jet kit; the horn reaches places through one group; game code never reads a shader global back | city | 2026-12-06 | proposed (lands with #1380) |
 
 ## In force (short rows, 2026-11-11 to 2026-11-26)
 

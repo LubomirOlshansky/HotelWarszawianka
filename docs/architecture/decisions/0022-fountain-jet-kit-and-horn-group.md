@@ -1,4 +1,4 @@
-# ADR-0021: Fountains share one jet kit; the horn reaches places through one group; game code never reads a shader global back
+# ADR-0022: Fountains share one jet kit; the horn reaches places through one group; game code never reads a shader global back
 
 - Status: proposed (lands with #1380)
 - Date: 2026-12-06
