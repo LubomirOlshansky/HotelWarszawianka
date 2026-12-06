@@ -236,3 +236,9 @@ town census (a number for "alive"), T1 lane links from `turn:lanes` (RT-2, parke
 seam between the rail car and the line car in `traffic.gd` written into this page, T3 walkers
 that answer the car, T4 one population budget (TD-7), T5 trams and buses on a timetable. T0 and
 T2 need no answer from F. No new behaviour goes into `traffic.gd` before T2.
+
+Wawa-life (docs/design/wawa-life.md, F 2026-12-05) is how the town feels alive without a city
+director or off-screen agents: each owner of a happening (packs.gd, fans.gd, rave.gd, crowds.gd,
+city_life.gd, event_day.gd) keeps its own hours on the game clock, and `city_now.gd` only asks them
+what is on now, for KEBAB FM's host (step 1). Gatherings, the "what's new" radio, rush hour (after
+T2), closures and road works follow in that page's order.

@@ -16,11 +16,27 @@ extends Node
 ## who drove Kebabulo (radio_host lines `mlask`). main.gd's: () -> bool, chapter 1 done. Unset: never.
 var story_heard: Callable
 const MLASK_CHANCE := 0.25
+## Wawa-life step 1 (docs/design/wawa-life.md section 5): what is on in the city now. In a KEBAB FM
+## or MORDOR FM slot the host names one fact of city_now.gd `facts`, with CITY_CHANCE, from
+## data/dialogue.json `radio_city` (the line made for its tag, `{what}` filled), not one of the last
+## CITY_MEMORY he named. main.gd's: the game clock (-> {hour, weekday}; unset: he only jokes), the
+## city life node (Fat Thursday) and the 11 listopada node, each may be null. `city_now`, when set
+## (checks), gives the facts instead.
+var city_clock: Callable
+var city_life: Node
+var event_day: Node
+var city_now: Callable
+const CITY_CHANCE := 0.45
+const CITY_MEMORY := 4
+## The ids of the facts he named, the latest last (at most CITY_MEMORY), and how many (--radio-log, checks).
+var city_said: Array = []
+var city_lines := 0
 
 ## Loop 2b: time spent in this script's per-frame work since the bench last read it (µs).
 var spent_usec := 0
 
 const Chatter := preload("res://scripts/chatter.gd")
+const CityNow := preload("res://scripts/city_now.gd")
 const PATH := "res://data/dialogue.json"
 const SHOUT_GAP := 9.0          # seconds between two drivers' shouts
 const HOST_GAP := Vector2(60.0, 120.0)
@@ -240,10 +256,47 @@ func _speak(group: String) -> void:
 	_ident = false
 	if l.is_empty() and group == "radio_host" and story_heard.is_valid() and _rng.randf() < MLASK_CHANCE and bool(story_heard.call()):
 		l = line(group, "mlask", true)
+	if l.is_empty() and group == "radio_host" and (city_now.is_valid() or city_clock.is_valid()) and _rng.randf() < CITY_CHANCE:
+		l = city_line(city_facts(), _rng.randf())
 	if l.is_empty():
 		l = line(group)
 	if not l.is_empty():
 		radio.announce(l[0], l[1])
+
+
+## Wawa-life step 1: what is on in the city now (city_now.gd), from the game clock and the two nodes.
+func city_facts() -> Array[Dictionary]:
+	if city_now.is_valid():
+		return city_now.call()
+	if not city_clock.is_valid():
+		return []
+	var c: Dictionary = city_clock.call()
+	var extra := {
+		"fat_thursday": city_life != null and bool(city_life.get("fat_thursday")),
+		"independence": event_day != null and event_day.has_method("active") and bool(event_day.call("active")),
+	}
+	return CityNow.facts(float(c.get("hour", 12.0)), int(c.get("weekday", 1)), extra)
+
+
+## Wawa-life step 1: the host's line about one of `facts` (city_now.gd) he has not named lately, as
+## [Polish, English], or [] (all named, or no line for its tag). Remembers it.
+func city_line(facts: Array[Dictionary], roll: float) -> Array:
+	var f := CityNow.pick(facts, city_said, roll)
+	if f.is_empty():
+		return []
+	var l := line("radio_city", String(f["tag"]), true)
+	if l.size() < 2:
+		return []
+	city_said.append(f["id"])
+	while city_said.size() > CITY_MEMORY:
+		city_said.pop_front()
+	city_lines += 1
+	var what := [String(f["pl"]), String(f["en"])]
+	if f.has("where"):
+		var w := line("radio_city_where", String(f["where"]), true)
+		if w.size() >= 2:
+			what = [String(w[0]), String(w[1])]
+	return [String(l[0]).replace("{what}", what[0]), String(l[1]).replace("{what}", what[1])]
 
 
 ## Beta radio (2026-11-02): Warsaw's typical afternoon high by month (°C, Jan..Dec); the
