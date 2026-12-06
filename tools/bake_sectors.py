@@ -191,6 +191,12 @@ SITE_AREAS = [
     (-3113.0, -1544.0, -3110.0, -1541.0),  # M28, Okopowa 55.
     (-915.0, -264.0, -912.0, -261.0),     # M29, Jasna 24.
     (-287.0, 1035.0, -284.0, 1038.0),     # M30, southern Krucza 6/14.
+    (-2068, -1926, -2064, -1922),  # Row 236: Dubois 5A.
+    (-2275, -37, -2271, -33),      # Żelazna 61, the low wing only.
+    (-379, 528, -375, 532),        # Żurawia 6/12, long frontage.
+    (-329, 504, -325, 508),        # Żurawia 6/12, shorter east wing.
+    (-2997, 155, -2992, 160),      # Grzybowska 81.
+    (1794, -1453, 1798, -1449),    # Jana Zamoyskiego, factory street range.
     (-54.0, -2.0, -49.0, 3.0),  # Row 219: the unnamed Dom Dziennikarza veranda.
     (-1544.0, -622.0, -1527.0, -583.0),   # Row 214: Lubomirski Palace's unnamed body and arcade parts.
     (-764.0, -550.0, -713.0, -538.0),     # Row 214: four unnamed Krasiński tenement parts.
