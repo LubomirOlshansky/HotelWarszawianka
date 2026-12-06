@@ -332,6 +332,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
 	"30302024", "30302026",  # Kamienica Johna and Kamienica Prażmowskich: rebuilt whole (old_town fronts fix, 2026-12-05).
+	"30302033",  # Kamienica Roeslera i Hurtiga: rebuilt whole.
 	"389854111",  # Prime Corporate Center is rebuilt from its shaft, wing and crown.
 	"239291184",  # Warsaw Towers replaces this street-block model.
 	"306124863",  # Astoria's whole office replaces this partial street block.

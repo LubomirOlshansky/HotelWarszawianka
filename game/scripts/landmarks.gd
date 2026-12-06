@@ -1613,6 +1613,9 @@ const INFO := {
 	"kamienica_prazmowskich": ["Kamienica Prażmowskich",
 		"Rokokowa kamienica, w której mieści się Dom Literatury.",
 		"The Rococo town house that is home to the House of Literature."],
+	"kamienica_roeslera": ["Kamienica Roeslera i Hurtiga",
+			"Dawny dom handlowy na rogu Miodowej i Krakowskiego Przedmieścia.",
+			"A former trading house at Miodowa and Krakowskie Przedmieście."],
 	"niecala7": ["Rezydencja Opera · Niecała 7",
 			"Luksusowa kamienica z 2005 roku tuż przy Ogrodzie Saskim: kremowy tynk na miodowym piaskowcu, okrągłe balkony na żelaznych wspornikach i pergola nad łukiem od strony ogrodu.",
 			"A luxury block of 2005 beside the Saxon Garden: cream plaster on honey sandstone, round balconies on iron brackets and a pergola over the arc on the garden side."],
@@ -2589,6 +2592,7 @@ func _find_sites() -> void:
 	_find_wola_offices()
 	_add_site("kamienica_johna", [_landmark("Kamienica Johna")])
 	_add_site("kamienica_prazmowskich", [_landmark("Kamienica Prażmowskich")])
+	_add_site("kamienica_roeslera", [_landmark("Kamienica Roesslera i Hurtiga")])
 	_find_zoo_brama()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
@@ -3569,6 +3573,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_kamienica_johna(s)
 			"kamienica_prazmowskich":
 				_build_kamienica_prazmowskich(s)
+			"kamienica_roeslera":
+				_build_kamienica_roeslera(s)
 			"niecala7":
 				_build_niecala7(s)
 			"orly":
