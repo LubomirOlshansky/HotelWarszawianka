@@ -64,6 +64,7 @@ crazy                quick
 credits              quick
 crowds               quick
 cyclehang            roads
+decisions            quick
 decks                quick
 decks-run            local     slow
 deckxray             smoke
