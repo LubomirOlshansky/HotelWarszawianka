@@ -24,7 +24,7 @@ dark cutting and the tracks under it.
 | saddle shell | none, drawn from the outline | Street View bridge photos: white tilted shell, two corners up, two down | match: kept, bilinear patch, striped |
 | footbridge deck | none | Street View: long deck with stone-faced parapets from the street | match: kept, slab over the cutting |
 | platform canopy | OSM platforms only | Street View: long flat canopy on steel columns with a truss edge | fixed: added, 44 m slab on columns every 7 m |
-| platform name board | none | Street View: dark-blue board on two posts, white lettering | fixed: added at the platform's end |
+| platform name board | the map already draws one on the platform | Street View: dark-blue board on two posts | match: kept, none added |
 
 - The hall: the OSM square, 17.25 m a side, its u axis across the tracks (the outline's longest
   edge), +u the street side (higher ground), v along the tracks.
@@ -74,9 +74,7 @@ on the street side. At night the hall glows warm under the dark shell. Car colli
 hall only, from the cutting's floor to 4 m over the deck.
 
 The island platform has a flat canopy (44 m, 5.4 m wide, 3.4 m over the platform, columns every
-7 m, deeper truss edge) from the hall's west end along the OSM platform (site frame: u axis, v about -10.5; the Mac render showed the first version across the platform), and at its far end a dark-blue name board 3.2 x 0.8 m
-on two posts with white WARSZAWA / OCHOTA lettering (2026-12-06, from Street View photos under
-refs/ochota_b/).
+7 m, deeper truss edge) from the hall's west end along the OSM platform (site frame: u axis, centre line v -5.6, measured on the Mac), no board added (the map already has the dark-blue name board on the platform), 2026-12-06, from Street View photos under refs/ochota_b/.
 
 ## 6b. Night and hours
 
@@ -89,13 +87,13 @@ Profile: glass_lantern
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
 | lobby | the glass hall under the shell | warm white | all night | M_PAVILION lit glass |
-| letters | the street-side blue neon name and the platform's white-on-blue board | blue and white | all night | Neon.place |
+| letters | the street-side blue neon name | blue and white | all night | Neon.place |
 
 By day and in rain: low sun lights the white shell and its black-and-white stripes; the wet deck and platform reflect the hall glow.
 
 ## 7. Detail level and budget
 
-L2 for now (it was L3; L3 needs a real night photo, none found, so the level drops until one is), budget 1500 triangles (in `check_mesh_quality.gd`; built 1178, 1452 with the platform canopy and board, which added 142 over the 1310 before them).
+L2 for now (it was L3; L3 needs a real night photo, none found, so the level drops until one is), budget 1450 triangles (in `check_mesh_quality.gd`; built 1178, 1410 with the platform canopy, ).
 
 ## 8. Parts table
 
@@ -111,6 +109,5 @@ L2 for now (it was L3; L3 needs a real night photo, none found, so the level dro
 | struts | raked beams | 0.55 m | the two low corners | concrete | hinged supports |
 | column | slim beam | 0.32 m | under one high corner | steel | the sliding bearing |
 | canopy | slab on columns | 44 x 5.4 m, 3.4 m up | the platform west of the hall, along u | dark grey | the platform's roof |
-| board | prism + neon | 3.2 x 0.8 m | platform end | dark blue / white | the station name board |
 | stairs | step prisms | 3.2 m wide | from the hall down to the platform | concrete | the way down to the trains |
 | kiosk | box | 2.6 x 2 x 2.5 m | by the street-side entrance | cream | the old newsagent's |

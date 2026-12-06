@@ -552,14 +552,13 @@ func _och_stairs(g: float, hu: float, hv: float, low: float) -> void:
 		_beam(Vector3(p0.x, g + 0.5, p0.y), Vector3(p1.x, floor_y + 0.5, p1.y), 0.24, OCH_CONCRETE.darkened(0.12))
 
 
-## The platform under the hall's west side (Street View photos; the Mac render of PR 1417 showed the
-## first version laid across the platform): in the site frame the OSM platform (h 0.9, ~7.5 m wide)
-## runs along +u through (u -4.8, v -10.5), passing just beside the hall. A long flat canopy on steel
-## columns stands over it from the hall's west end along -u, and at its far end the dark-blue name board
-## "Warszawa Ochota" on two posts stands across the platform, read from the hall side. The platform's
-## top is the terrain there + 0.9 m (the terrain has no cutting here, so no drop is assumed). One stone
-## material, no new draw call.
-const OCH_PLAT_V := -10.5
+## The platform west of the hall (Street View photos; the Mac render of PR 1417 measured the first
+## placement 5 m off): the OSM platform (h 0.9, ~5-8 m wide) runs along +u in the site frame, its
+## centre line at v -5.6, beside the hall. A long flat canopy on steel columns stands over it from the
+## hall's west end along -u. The platform already has its dark-blue name board from the map, so none is
+## added here. The platform's top is the terrain there + 0.9 m (no cutting in the terrain, so no drop is
+## assumed). One stone material, no new draw call.
+const OCH_PLAT_V := -5.6
 func _och_platform(g: float, hu: float, hv: float, low: float) -> void:
 	var u_end := -hu - 2.0
 	var u_far := u_end - OCH_CANOPY_LEN
@@ -578,17 +577,6 @@ func _och_platform(g: float, hu: float, hv: float, low: float) -> void:
 		var c := _w(u, OCH_PLAT_V)
 		var fy: float = map.terrain_height(c.x, c.y) + 0.9
 		_prism(_rect(u, OCH_PLAT_V, 0.15, 0.15), fy, top_y, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
-	# The name board across the platform's far end: 3.2 m x 0.8 m, dark blue, on two posts.
-	var bu := u_far - 3.0
-	var bc := _w(bu, OCH_PLAT_V)
-	var by: float = map.terrain_height(bc.x, bc.y) + 0.9
-	for pv in [-1.4, 1.4]:
-		_prism(_rect(bu, OCH_PLAT_V + pv, 0.07, 0.07), by, by + 2.4, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
-	_prism(_rect(bu, OCH_PLAT_V, 0.05, 1.6), by + 1.6, by + 2.4, OCH_BOARD, OCH_BOARD, M_STONE, M_STONE)
-	var white := Color(0.9, 0.93, 1.0)
-	var face := _a   # toward +u, the hall's side
-	signs.append(["WARSZAWA", Vector3(bc.x, by + 2.02, bc.y), Vector3(face.x, 0.0, face.y), 0.05, white])
-	signs.append(["OCHOTA", Vector3(bc.x, by + 1.66, bc.y), Vector3(face.x, 0.0, face.y), 0.05, white])
 
 
 # --- Warszawa Powiśle (S2 of docs/design/railway.md, 2026-11-01) -------------------------------
