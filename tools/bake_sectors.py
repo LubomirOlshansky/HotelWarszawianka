@@ -149,6 +149,7 @@ SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote T
               "Miejskie Przedsiębiorstwo Wodociągów i Kanalizacji",  # Row 218
               "Dom Dziennikarza", "Allegro", "Katakumby",  # Row 219
               "Fort Legionów",  # Row 220: the two unnamed radial projections reach beyond the redoubt.
+              "Salzburg Center",  # Row 230: the named courtyard return and upper overhang at Grójecka 5.
               "Biblioteka Publiczna m.st. Warszawy",  # Koszykowa library's unnamed rear halls
               'Trybuna "Kamienna"']
 SITE_PAD = 12.0

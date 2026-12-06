@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/wola_offices.gd"
+extends "res://scripts/landmarks/row230.gd"
 ## Row 231: whole buildings for the interwar ministry, Świętokrzyska slab,
 ## former Prosta offices and Stawki schools. Plans and reference surveys are in the site specs.
 

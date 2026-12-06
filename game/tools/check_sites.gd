@@ -2148,6 +2148,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for key: String in ["blk_997580750", "blk_997580794"]:
 		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == key and s.has("block")):
 			problems.append("m6: the neighbouring annex %s has lost its street block" % key)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "m7"):
+		problems.append("row 231: m7 is parked")
 
 
 func _check_railway_plaza(marks) -> void:
@@ -2220,18 +2222,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks.st = rec
 	marks._pick.resize(map._roof_nx * map._roof_nz * 2)  # 16-bit ids, two bytes a cell
 	marks._pick.fill(0)
-	var card_index := k
-	marks._id = card_index + 1
+	marks._id = k + 1
 	var walls0 := map._wall_faces.size()
 	match key:
-		"m1", "m2", "m3", "m4", "m5":
-		"m6", "m8", "m9", "m10":
-			# These sites use the filtered card index when they build through the city path.
-			card_index = -1
-			for i in marks.info.size():
-				if marks.info[i]["key"] == key:
-					card_index = i
-					break
+		"m1", "m2", "m3", "m4", "m5", "m6", "m8", "m9", "m10":
 			marks.build(rec, Rect2(), key)
 		"mpwik", "dom_dziennikarza", "allegro", "katakumby":
 			marks.build(rec, Rect2(), key)
@@ -2552,6 +2546,13 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		"hotel_kasztel", "hotel_canaletto", "hotel_starowka":
 			marks._build_hotel(s)
 	marks._id = 0
+	if key == "m10":
+		# Both roofs, on opposite sides of Stawki, must point to this site's one card.
+		for at: Vector2 in [Vector2(-2333.0, -2066.0), Vector2(-2284.0, -2048.0)]:
+			var x := floori((at.x - map._roof_x0) / map.ROOF_CELL)
+			var z := floori((at.y - map._roof_z0) / map.ROOF_CELL)
+			if marks._pick.decode_u16((z * map._roof_nx + x) * 2) != k + 1:
+				problems.append("m10: the school roof at %s does not point to its shared card" % at)
 	var tris := rec.pos.size() / 3
 	var reach: Rect2 = (s["box"] as Rect2).grow(Landmarks.SITE_REACH)
 	var outside := 0
@@ -2575,7 +2576,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			problems.append("memorial_wolnego_slowa: the ribbon gives the adjacent roof a memorial card")
 	var cells := 0
 	for c in map._roof_nx * map._roof_nz:
-		if card_index >= 0 and marks._pick.decode_u16(c * 2) == card_index + 1:
+		if marks._pick.decode_u16(c * 2) == k + 1:
 			cells += 1
 	var walls := (map._wall_faces.size() - walls0) / 6
 	print("check_sites: %-10s %5d triangles (budget %d), %d tiles of the city mesh, %d car walls, %d tap cells" % [
@@ -2592,7 +2593,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		problems.append("%s: only %d tap cells" % [key, cells])
 	if key == "desa_unicum" and s.has("quiet"):
 		return  # The auction house stays off the landmark card list.
-	if card_index < 0 or card_index >= marks.info.size() or marks.info[card_index]["key"] != key:
+	if k >= marks.info.size() or marks.info[k]["key"] != key:
 		problems.append("%s: its tap ID does not resolve to its info card" % key)
 	var card: Array = Landmarks.INFO.get(key, [])
 	if card.size() != 3 or str(card[0]) == "":
