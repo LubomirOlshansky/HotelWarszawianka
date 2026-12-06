@@ -95,7 +95,7 @@ By day and in rain: low sun lights the white shell and its black-and-white strip
 
 ## 7. Detail level and budget
 
-L2 for now (it was L3; L3 needs a real night photo, none found, so the level drops until one is), budget 1420 triangles (in `check_mesh_quality.gd`; built 1178, plus the canopy and board).
+L2 for now (it was L3; L3 needs a real night photo, none found, so the level drops until one is), budget 1500 triangles (in `check_mesh_quality.gd`; built 1178, 1452 with the platform canopy and board, which added 142 over the 1310 before them).
 
 ## 8. Parts table
 

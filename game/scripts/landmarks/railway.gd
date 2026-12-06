@@ -564,9 +564,9 @@ func _och_platform(g: float, hu: float, hv: float, low: float) -> void:
 	var u_end := -hu - 2.0
 	var u_far := u_end - OCH_CANOPY_LEN
 	var mid := _w((u_end + u_far) * 0.5, OCH_PLAT_V)
-	var floor_y := map.terrain_height(mid.x, mid.y) + 0.9
+	var floor_y: float = map.terrain_height(mid.x, mid.y) + 0.9
 	var half_w := 2.7
-	var top_y := floor_y + OCH_CANOPY_H
+	var top_y: float = floor_y + OCH_CANOPY_H
 	var half_l := OCH_CANOPY_LEN * 0.5
 	var cu := (u_end + u_far) * 0.5
 	_prism(_rect(cu, OCH_PLAT_V, half_l, half_w), top_y, top_y + 0.28, OCH_CANOPY, OCH_CANOPY.lightened(0.08), M_STONE, M_STONE)
@@ -576,12 +576,12 @@ func _och_platform(g: float, hu: float, hv: float, low: float) -> void:
 	for k in n + 1:
 		var u := u_end - k * (OCH_CANOPY_LEN / n)
 		var c := _w(u, OCH_PLAT_V)
-		var fy := map.terrain_height(c.x, c.y) + 0.9
+		var fy: float = map.terrain_height(c.x, c.y) + 0.9
 		_prism(_rect(u, OCH_PLAT_V, 0.15, 0.15), fy, top_y, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
 	# The name board across the platform's far end: 3.2 m x 0.8 m, dark blue, on two posts.
 	var bu := u_far - 3.0
 	var bc := _w(bu, OCH_PLAT_V)
-	var by := map.terrain_height(bc.x, bc.y) + 0.9
+	var by: float = map.terrain_height(bc.x, bc.y) + 0.9
 	for pv in [-1.4, 1.4]:
 		_prism(_rect(bu, OCH_PLAT_V + pv, 0.07, 0.07), by, by + 2.4, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
 	_prism(_rect(bu, OCH_PLAT_V, 0.05, 1.6), by + 1.6, by + 2.4, OCH_BOARD, OCH_BOARD, M_STONE, M_STONE)
