@@ -289,7 +289,17 @@ m28.md
 m29.md
 m3.md
 m30.md
+m31.md
+m32.md
+m33.md
+m34.md
+m35.md
+m36.md
+m37.md
+m38.md
+m39.md
 m4.md
+m40.md
 m5.md
 m6.md
 m8.md
