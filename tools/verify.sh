@@ -1233,6 +1233,23 @@ for s in $want; do
 				0) row PASS "prlists" $secs "pr_lists: OK" ;;
 				*) row FAIL "prlists" $secs "$(grep -m1 -E '^pr_lists( selftest)?:' $logs/prlists.log) ($logs/prlists.log)" ;;
 			esac ;;
+		# Phone bench floor (iPhone 11 slowdown, 2026-12-06): the selftest everywhere; on the Mac
+		# the newest device bench log (build/device/*/*.log, tools/device_run.sh --bench) against
+		# its phone's floor in tools/phone_bench.json. Nothing compared the phone with itself before,
+		# so its Auto bench fell from 60 to 35 fps over five weeks unseen.
+		phonebench)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_phone_bench.py --selftest > $logs/phonebench.log 2>&1
+			code=$?
+			if (( code == 0 )); then
+				python3 -I $ROOT/tools/check_phone_bench.py --latest >> $logs/phonebench.log 2>&1
+				code=$?
+			fi
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "phonebench" $secs "$(grep '^check_phone_bench:' $logs/phonebench.log | tail -1)" ;;
+				*) row FAIL "phonebench" $secs "$(grep -m1 -E '^(FAIL|check_phone_bench:.*(problems|under))' $logs/phonebench.log) ($logs/phonebench.log)" ;;
+			esac ;;
 		# Block eaves (2026-11-19): street_blocks/index.json's `eaves`, the walls' tops a kept LoD2
 		# roof is lifted to (map_builder _lift_block_roof), match the block models (no map).
 		blockeaves)

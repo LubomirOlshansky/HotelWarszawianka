@@ -1,0 +1,10 @@
+{
+  "_about": "Floors for the standard --bench route on a phone (tools/check_phone_bench.py): per model id, per quality as the bench header names it (a prefix: 'Auto→High' covers 'Auto→High (iPhone12,1)'). Raise a floor only after a measured run; lower one only with F's yes, and say why here.",
+  "_why": {
+    "iPhone12,1": "iPhone 11, 2026-12-06 on main bd236443 (Debug, tools/device_run.sh, warm phone): Auto→High ×2 60.0 fps, 1% low 42.6; manual High ×2 57.4 / 40.7. Floors leave a few fps for heat. The G1b sharp ×1 image ran 35.2 / 21.3 the same hour (the iPhone 11 slowdown)."
+  },
+  "iPhone12,1": {
+    "Auto→High": {"fps": 55.0, "low": 36.0},
+    "High": {"fps": 55.0, "low": 36.0}
+  }
+}

@@ -446,8 +446,6 @@ var game_clock := false
 ## ("gold" for the nightly gold), whatever the date (shots).
 var palace_lights_id := ""
 var _flag_model := ""
-var _image_write := true
-var _flag_last_session := ""
 var _flag_governor := -1
 var _governor_on := true
 var _governor_log := false
@@ -969,9 +967,6 @@ func parse_with(args: PackedStringArray) -> void:
 			Tiers.overrides = Tiers.parse_overrides(arg.trim_prefix("--gfx="))
 		elif arg.begins_with("--model="):
 			_flag_model = arg.trim_prefix("--model=")
-		elif arg.begins_with("--last-session="):
-			# Loop G1b: Auto as if the last session at the sharp image struggled or was calm.
-			_flag_last_session = arg.trim_prefix("--last-session=")
 		elif arg.begins_with("--governor="):
 			_flag_governor = 0 if arg.trim_prefix("--governor=") in ["off", "0", "no"] else 1
 			_governor_log = arg == "--governor=log"
@@ -1424,9 +1419,6 @@ func parse_with(args: PackedStringArray) -> void:
 	_ev_auto = not test_run
 	_crawl_auto = not test_run
 	showers_auto = not test_run
-	# Loop G1b: test runs (and --last-session=) never write Auto's image state, even with the
-	# governor on and without --nosave.
-	_image_write = not test_run and _flag_last_session == ""
 
 
 func parse_stream() -> void:

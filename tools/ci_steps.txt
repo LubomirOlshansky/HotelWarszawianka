@@ -178,6 +178,7 @@ parkmesh             quick
 parodies             quick
 pause                quick
 pause-run            smoke
+phonebench           quick
 phonehub             quick
 photofronts          quick
 places               quick
