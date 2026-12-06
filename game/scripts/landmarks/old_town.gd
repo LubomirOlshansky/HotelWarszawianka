@@ -3004,24 +3004,26 @@ func _teatr_pilsudskiego(a: Vector2, b: Vector2) -> void:
 		var left := centre - half_group
 		var right := centre + half_group
 		# The bases project over the round-headed ground-floor openings.
-		_kbox(left, right, -0.08, 1.30, g - 0.25, g + 7.11, stone)
-		kit_face(1.30)
+		_kbox(left, right, -0.08, 1.75, g - 0.25, g + 7.11, stone)
+		kit_face(1.75)
 		kit_joints(left + 0.08, centre - 1.82, g + 0.27, g + 6.99, half_group, 1.12, stone)
 		kit_joints(centre + 1.82, right - 0.08, g + 0.27, g + 6.99, half_group, 1.12, stone)
 		kit_gateway(centre, g + 0.28, 3.65, 1.48, stone.lightened(0.30))
 		kit_face(0.0)
-		kit_ledge(left - 0.16, right + 0.16, g + 7.11, 0.39, stone.lightened(0.23), 2.07)
-		var shafts := kit_colonnade(centre - 3.225, centre + 3.225, 4, 1.27, floor, capital,
-				white, 0.58, Order.CORINTHIAN)
+		kit_ledge(left - 0.16, right + 0.16, g + 7.11, 0.39, stone.lightened(0.23), 2.55)
+		# F's photos (6 Dec): the giant shafts are thick and stand well clear of the wall, so the
+		# groups read as deep columns with their own shadow, not as pilasters.
+		var shafts := kit_colonnade(centre - 3.225, centre + 3.225, 4, 1.62, floor, capital,
+				white, 0.80, Order.CORINTHIAN)
 		var windows: Array[float] = []
 		for j in shafts.size() - 1:
 			windows.append((shafts[j] + shafts[j + 1]) * 0.5)
 		kit_casements(windows, [floor + 0.42], 3.5, 0.56, TEATR_FRAME, PAL_GLASS_DARK, Bars.MULLION)
 		kit_panes(windows, [g + 13.85], 1.14, 1.34, PAL_GLASS_DARK, 0.055, false)
-		kit_ledge(left, right, capital, 0.32, white.lightened(0.20), 2.25)
-		kit_ledge(left + 0.10, right - 0.10, capital + 0.32, 0.93, white.darkened(0.06), 2.10)
-		kit_cornice(left + 0.15, right - 0.15, g + 19.20, white, 0.48, 2.42)
-		kit_ledge(left + 0.08, right - 0.08, g + 18.74, 0.45, white, 2.20)
+		kit_ledge(left, right, capital, 0.32, white.lightened(0.20), 2.70)
+		kit_ledge(left + 0.10, right - 0.10, capital + 0.32, 0.93, white.darkened(0.06), 2.55)
+		kit_cornice(left + 0.15, right - 0.15, g + 19.20, white, 0.48, 2.85)
+		kit_ledge(left + 0.08, right - 0.08, g + 18.74, 0.45, white, 2.65)
 
 	for i in centres.size() - 1:
 		var left := centres[i] + half_group + 0.16

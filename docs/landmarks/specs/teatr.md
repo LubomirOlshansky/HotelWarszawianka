@@ -47,6 +47,13 @@ photos. Map survey command
 
 ## 3. Facades
 
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| south-west | Plac Piłsudskiego | 0 | refs/teatr/photos_f/f3_from_plac_pilsudskiego.jpg, refs/teatr/photos_f/f2_colonnade_street.jpg, refs/teatr/photos_f/f1_aerial_from_south.jpg | yes | six groups of four giant Corinthian columns over the arched rusticated base, cornice and attic, the white stage house with its sweeping top behind |
+| south-east | Moliera | 90 | refs/teatr/photos_f/f1_aerial_from_south.jpg | no | the copper-roofed street range and the courtyard return, grouped sashes between pilasters |
+| north-east | Plac Teatralny | 180 | none (the proxy blocked the Commons downloads on 2026-12-05; pages listed in refs/teatr/photos/SOURCES.md) | no | the ten-column portico, five entrance arches, Apollo's quadriga, arcaded wings |
+| north-west | Wierzbowa | 270 | refs/teatr/photos_f/f1_aerial_from_south.jpg | no | the coved rear corner, grouped sashes and shallow pilasters, the copper wing toward Plac Teatralny |
+
 Dimensions are visual estimates calibrated against the 96 m mapped rear frontage
 and the 22.6 m street roof. Face numbers are camera headings in the 3D Tiles set.
 
