@@ -148,10 +148,9 @@ SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote T
               "Kolmex", "Prime Corporate Center",  # Row 215: upper L, shaft, wing and crown
               "Miejskie Przedsiębiorstwo Wodociągów i Kanalizacji",  # Row 218
               "Dom Dziennikarza", "Allegro", "Katakumby",  # Row 219
+              "Fort Legionów",  # Row 220: the two unnamed radial projections reach beyond the redoubt.
               "Biblioteka Publiczna m.st. Warszawy",  # Koszykowa library's unnamed rear halls
               'Trybuna "Kamienna"']
-              "Fort Legionów",  # Row 220: the two unnamed radial projections reach beyond the redoubt.
-              "Biblioteka Publiczna m.st. Warszawy"]  # Koszykowa library's unnamed rear halls
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")

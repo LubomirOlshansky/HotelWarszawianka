@@ -1,4 +1,5 @@
 - Six Praga buildings get their own street fronts and nighttime lighting, from the postal hall on Targowa to the timber Oficyna Burkego.
+- The terrain cut stays as mapped and its collision is unchanged. The six new building perimeters change building collision.
 
 ## Backlog
 
