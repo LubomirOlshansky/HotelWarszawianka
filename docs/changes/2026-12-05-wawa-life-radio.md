@@ -7,3 +7,6 @@
 
 ## Roadmap
 - added: "Wawa-life: the city tells what is on, gathers and closes streets (docs/design/wawa-life.md steps 2 to 8)"
+
+## Decisions
+- ADR-0021

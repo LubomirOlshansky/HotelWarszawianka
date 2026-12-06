@@ -33,6 +33,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0018](decisions/0018-heights-one-owner.md) | Ground heights have one owner; every height store is saved, and reading never writes | map | 2026-12-04 | accepted |
 | [ADR-0019](decisions/0019-collisions-medium-smashable-fences.md) | Collisions answer Medium by default and fences are smashable | gameplay | 2026-11-16 | accepted |
 | [ADR-0020](decisions/0020-railway-network-owns-its-height.md) | The railway is one network that owns its height; the ground follows the track | map | 2026-12-06 | proposed (lands with #1420) |
+| [ADR-0021](decisions/0021-living-city-no-director.md) | The living city has no director; each happening's owner keeps its hours on the game clock | city | 2026-12-05 | proposed (lands with #1379) |
 
 ## In force (short rows, 2026-11-11 to 2026-11-26)
 
@@ -86,7 +87,6 @@ same PR (a short row moves under "Replaced" with one line on why).
 | Betas on the debug engine, or tracked call stacks in release | F, 2026-11-12: testers' builds are not slowed (TD-21 has the numbers). |
 | The title's art as the engine's boot splash image | The boot scene (TD-15) shows the real title, with its language buttons and a moving bar, as soon as the engine draws; a still copy would have to be kept in step by hand. Look again if a phone run shows the engine's own start is still long. |
 | A new save format (JSON, SQLite) | ConfigFile is fine. The risk is in how the file is written (TD-8). |
-| A city director, a moments catalogue or off-screen agents for the living city (A-Life style) | Wawa-life, 2026-12-05 (plan v2, Fable and Astra critique): every happening already has an owner with its own hours; one more scheduler would fight them and the pacer. Owners answer on the game clock, `city_now.gd` only asks. Look again if two owners ever need to agree on one street at one time and the closure helper (step 6) cannot do it. |
 | A "planned" owner with no place in tech-debt's order | A rule agents can't follow yet is noise. Name what is built or what is next. |
 
 ## Replaced
