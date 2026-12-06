@@ -1,5 +1,3 @@
-extends "res://scripts/landmarks/row_235.gd"
-extends "res://scripts/landmarks/row_236.gd"
 extends "res://scripts/landmarks/row_237.gd"
 ## v0.8 "Landmarks": the buildings that make it Warsaw at a glance, built in code
 ## from the real footprints and heights in centrum.json (OpenStreetMap outlines and
@@ -232,6 +230,11 @@ const INFO := {
 	"m30": ["Krucza 6/14",
 			"Różowy gmach z podcieniami przy Kruczej.",
 			"A rose-coloured office block with an arcade on Krucza."],
+	"m31": ["Dubois 5A", "Trójkątny biurowiec na Muranowie.", "A triangular office building in Muranów."],
+	"m32": ["Żelazna 61", "Zaokrąglony biurowiec przy Grzybowskiej.", "The rounded office wing by Grzybowska."],
+	"m33": ["Żurawia 6/12", "Długi biurowiec z podcieniem przy ulicy Żurawiej.", "A long office building with an arcade on Żurawia."],
+	"m34": ["Grzybowska 81", "Ciemny biurowiec naprzeciw muzeum.", "A dark office building across from the museum."],
+	"m35": ["Jana Zamoyskiego", "Jasne skrzydło historycznej fabryki czekolady.", "The pale street wing of the historic chocolate factory."],
 	"m36": ["Pawilon nad Wisłą", "Niski pawilon handlowy na skarpie przy Wale.",
 			"A low riverside retail pavilion on the embankment."],
 	"m37": ["Liceum im. Jakuba Jasińskiego", "Długie skrzydło szkolne przy Grochowskiej.",
@@ -1870,11 +1873,6 @@ const INFO := {
 	"church_dominikanie": ["Klasztor Dominikanów", "Klasztor dominikanów przy kościele św. Jacka.", "The Dominican priory beside St Hyacinth's."],
 	"church_bazylianie": ["Klasztor Bazylianów", "Klasztor bazylianów z frontem cerkwi przy Miodowej.", "The Basilian monastery with the church's front on Miodowa."],
 	"church_cerkiew": ["Cerkiew Zaśnięcia Matki Bożej", "Greckokatolicka cerkiew bazylianów przy Miodowej.", "The Basilians' Greek Catholic church on Miodowa."],
-	"m31": ["Dubois 5A", "Trójkątny biurowiec na Muranowie.", "A triangular office building in Muranów."],
-	"m32": ["Żelazna 61", "Zaokrąglony biurowiec przy Grzybowskiej.", "The rounded office wing by Grzybowska."],
-	"m33": ["Żurawia 6/12", "Długi biurowiec z podcieniem przy ulicy Żurawiej.", "A long office building with an arcade on Żurawia."],
-	"m34": ["Grzybowska 81", "Ciemny biurowiec naprzeciw muzeum.", "A dark office building across from the museum."],
-	"m35": ["Jana Zamoyskiego", "Jasne skrzydło historycznej fabryki czekolady.", "The pale street wing of the historic chocolate factory."],
 	"church_nozykow": ["Synagoga Nożyków", "Jedyna przedwojenna synagoga Warszawy, przy Twardej.", "Warsaw's only pre-war synagogue, on Twarda."],
 }
 
@@ -2827,16 +2825,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 		_flood_frac = FLOOD_CREAM
 		built += 1
 		match key:
-			"m31":
-				_build_m31(s)
-			"m32":
-				_build_m32(s)
-			"m33":
-				_build_m33(s)
-			"m34":
-				_build_m34(s)
-			"m35":
-				_build_m35(s)
 			"zaglebie_row":
 				_build_zaglebie_row(s)
 			"nowolipie17b":
@@ -3216,6 +3204,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_m29(s)
 			"m30":
 				_build_m30(s)
+			"m31":
+				_build_m31(s)
+			"m32":
+				_build_m32(s)
+			"m33":
+				_build_m33(s)
+			"m34":
+				_build_m34(s)
+			"m35":
+				_build_m35(s)
 			"m36":
 				_build_m36(s)
 			"m37":

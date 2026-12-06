@@ -100,6 +100,14 @@ The remaining increases include sectors where the preceding local bake also read
 than the checked-in record and small changes in the serialized sector resources. Every
 increase is recorded across 40 sectors. Lighter measurements leave the prior record intact.
 
+2026-12-06, rows 236 and 237: recorded increases in 28 sectors from the fresh 120-sector
+panels bake. The replacement meshes add bytes around Dubois, Żelazna, Żurawia, Grzybowska,
+Zamoyskiego, the riverside pavilion, Grochowska, Pańska and Nowowiejska. At the Grochowska
+seam, s_3_-3 and s_4_-3 gain 27625 and 12823 bytes and s_4_-4 gains two nodes, one saved
+piece and 94 bytes. The M36 pavilion's fence becomes hard in s_2_-1. The other increases
+are from the serialized sector resources. Every metric retains main's higher value where
+the local bake reads lighter.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record

@@ -1,5 +1,5 @@
 {
-	"about": "Each prebuilt sector's weight (tools/check_sector_weight.py; nodes, own pieces, bytes on disk), from game/map/sectors/weights.json. A change that makes a sector heavier on purpose records it again. Row 237 re-records s_4_-3 from the fresh sector containing the east end of the Grochowska school. Its node and piece counts are unchanged.",
+	"about": "Each prebuilt sector's weight (tools/check_sector_weight.py; nodes, own pieces, bytes on disk), from game/map/sectors/weights.json. A change that makes a sector heavier on purpose records it again. 2026-12-06, rows 236 and 237: the fresh 120-sector panels bake raises 28 records for replacement meshes, collision and serialized pieces, including the Grochowska sector seam.",
 	"sectors": {
 		"s_-1_-1": {
 			"nodes": 68,
@@ -14,7 +14,7 @@
 		"s_-1_-3": {
 			"nodes": 63,
 			"pieces": 43,
-			"bytes": 2562661
+			"bytes": 2562663
 		},
 		"s_-1_-4": {
 			"nodes": 57,
@@ -34,12 +34,12 @@
 		"s_-1_0": {
 			"nodes": 69,
 			"pieces": 50,
-			"bytes": 4697338
+			"bytes": 4708155
 		},
 		"s_-1_1": {
 			"nodes": 65,
 			"pieces": 48,
-			"bytes": 3602461
+			"bytes": 3640723
 		},
 		"s_-1_2": {
 			"nodes": 67,
@@ -49,12 +49,12 @@
 		"s_-1_3": {
 			"nodes": 51,
 			"pieces": 34,
-			"bytes": 1460858
+			"bytes": 1460860
 		},
 		"s_-2_-1": {
 			"nodes": 62,
 			"pieces": 44,
-			"bytes": 3175741
+			"bytes": 3175746
 		},
 		"s_-2_-2": {
 			"nodes": 63,
@@ -84,22 +84,22 @@
 		"s_-2_0": {
 			"nodes": 67,
 			"pieces": 48,
-			"bytes": 8908823
+			"bytes": 8909444
 		},
 		"s_-2_1": {
 			"nodes": 70,
 			"pieces": 50,
-			"bytes": 3863441
+			"bytes": 3866896
 		},
 		"s_-2_2": {
 			"nodes": 67,
 			"pieces": 50,
-			"bytes": 2703597
+			"bytes": 2728867
 		},
 		"s_-2_3": {
 			"nodes": 57,
 			"pieces": 38,
-			"bytes": 1563477
+			"bytes": 1563487
 		},
 		"s_-3_-1": {
 			"nodes": 60,
@@ -149,7 +149,7 @@
 		"s_-3_3": {
 			"nodes": 42,
 			"pieces": 30,
-			"bytes": 736876
+			"bytes": 774079
 		},
 		"s_-4_-1": {
 			"nodes": 59,
@@ -169,7 +169,7 @@
 		"s_-4_-4": {
 			"nodes": 53,
 			"pieces": 38,
-			"bytes": 1698016
+			"bytes": 1703037
 		},
 		"s_-4_-5": {
 			"nodes": 56,
@@ -189,7 +189,7 @@
 		"s_-4_1": {
 			"nodes": 70,
 			"pieces": 49,
-			"bytes": 4125861
+			"bytes": 4131081
 		},
 		"s_-4_2": {
 			"nodes": 48,
@@ -204,7 +204,7 @@
 		"s_-5_-1": {
 			"nodes": 61,
 			"pieces": 43,
-			"bytes": 2514242
+			"bytes": 2535705
 		},
 		"s_-5_-2": {
 			"nodes": 59,
@@ -219,7 +219,7 @@
 		"s_-5_-4": {
 			"nodes": 49,
 			"pieces": 36,
-			"bytes": 1917455
+			"bytes": 1959443
 		},
 		"s_-5_-5": {
 			"nodes": 64,
@@ -234,7 +234,7 @@
 		"s_-5_0": {
 			"nodes": 58,
 			"pieces": 42,
-			"bytes": 2290844
+			"bytes": 2341396
 		},
 		"s_-5_1": {
 			"nodes": 64,
@@ -244,7 +244,7 @@
 		"s_-5_2": {
 			"nodes": 58,
 			"pieces": 41,
-			"bytes": 1873122
+			"bytes": 1873142
 		},
 		"s_-5_3": {
 			"nodes": 42,
@@ -314,7 +314,7 @@
 		"s_-7_-3": {
 			"nodes": 36,
 			"pieces": 25,
-			"bytes": 221005
+			"bytes": 221007
 		},
 		"s_-7_-4": {
 			"nodes": 26,
@@ -324,7 +324,7 @@
 		"s_-7_-5": {
 			"nodes": 31,
 			"pieces": 21,
-			"bytes": 202050
+			"bytes": 202054
 		},
 		"s_-7_-6": {
 			"nodes": 12,
@@ -344,7 +344,7 @@
 		"s_-7_2": {
 			"nodes": 37,
 			"pieces": 24,
-			"bytes": 687187
+			"bytes": 687199
 		},
 		"s_-7_3": {
 			"nodes": 19,
@@ -399,7 +399,7 @@
 		"s_0_3": {
 			"nodes": 49,
 			"pieces": 33,
-			"bytes": 1732779
+			"bytes": 1732797
 		},
 		"s_1_-1": {
 			"nodes": 76,
@@ -454,7 +454,7 @@
 		"s_2_-1": {
 			"nodes": 50,
 			"pieces": 35,
-			"bytes": 2280672
+			"bytes": 2287736
 		},
 		"s_2_-2": {
 			"nodes": 50,
@@ -494,7 +494,7 @@
 		"s_2_2": {
 			"nodes": 59,
 			"pieces": 41,
-			"bytes": 2054950
+			"bytes": 2054974
 		},
 		"s_2_3": {
 			"nodes": 49,
@@ -504,7 +504,7 @@
 		"s_3_-1": {
 			"nodes": 65,
 			"pieces": 46,
-			"bytes": 2375990
+			"bytes": 2376092
 		},
 		"s_3_-2": {
 			"nodes": 48,
@@ -514,7 +514,7 @@
 		"s_3_-3": {
 			"nodes": 55,
 			"pieces": 40,
-			"bytes": 1535046
+			"bytes": 1562671
 		},
 		"s_3_-4": {
 			"nodes": 57,
@@ -544,7 +544,7 @@
 		"s_3_2": {
 			"nodes": 43,
 			"pieces": 30,
-			"bytes": 780411
+			"bytes": 780418
 		},
 		"s_3_3": {
 			"nodes": 37,
@@ -564,13 +564,12 @@
 		"s_4_-3": {
 			"nodes": 40,
 			"pieces": 26,
-			"bytes": 474242
-			"bytes": 487054
+			"bytes": 487065
 		},
 		"s_4_-4": {
-			"nodes": 42,
-			"pieces": 28,
-			"bytes": 399376
+			"nodes": 44,
+			"pieces": 29,
+			"bytes": 399470
 		},
 		"s_4_-5": {
 			"nodes": 29,
@@ -595,7 +594,7 @@
 		"s_4_2": {
 			"nodes": 17,
 			"pieces": 12,
-			"bytes": 199023
+			"bytes": 199024
 		},
 		"s_4_3": {
 			"nodes": 8,

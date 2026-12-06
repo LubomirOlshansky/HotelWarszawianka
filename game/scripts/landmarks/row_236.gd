@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/wola_offices.gd"
+extends "res://scripts/landmarks/row_235.gd"
 ## Whole buildings on the five unnamed outlines surveyed in the m31–m35 specs.
 
 const M31_WALL := Color("#d6d2c7")
