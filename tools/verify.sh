@@ -1209,6 +1209,17 @@ for s in $want; do
 				0) row PASS "safedelete" $secs "check_safe_delete: OK" ;;
 				*) row FAIL "safedelete" $secs "$(grep -m1 '^check_safe_delete:' $logs/safedelete.log) ($logs/safedelete.log)" ;;
 			esac ;;
+		# Decision records (F, 2026-12-06, ADR-0001): every record in docs/architecture/decisions/ is well
+		# formed and has its row in decisions.md's index (no map; CI also runs --changed on every PR).
+		decisions)
+			t0=$EPOCHREALTIME
+			{ python3 -I $ROOT/tools/check_decisions.py && python3 -I $ROOT/tools/check_decisions.py --selftest; } > $logs/decisions.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "decisions" $secs "$(grep -m1 '^check_decisions: OK' $logs/decisions.log)" ;;
+				*) row FAIL "decisions" $secs "$(grep -m1 '^check_decisions:' $logs/decisions.log) ($logs/decisions.log)" ;;
+			esac ;;
 		# The model tracker (F, 2026-12-03): every landmark site (listed live by export_sites.gd), queue
 		# row, next-100 row and spec has a row in tools/model_tracker.py's table (map data only, ~10 s).
 		tracker)
