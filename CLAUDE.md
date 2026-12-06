@@ -126,7 +126,12 @@ tools/export_android.sh [--skip-city|--apk]   # the signed Play AAB
   and the PR repeats the table with our own top render (the recipe of 2026-11-28; F asked for windows, fronts, balconies
   and colours that read as the real building, inside the budget). **Night and hours** (night build plan,
   2026-11-29): the spec's Night section (`check_spec.py` rule S6) names the night photo, the family, the
-  profile and the light elements, and the PR shows the facade sheet's dusk and night rows.
+  profile and the light elements, and the PR shows the facade sheet's dusk and night rows. **Every side, a photo**
+  (F, 2026-12-06, after Teatr Wielki's columnless rear): the lane session fetches a street-level photo
+  of every side a street or square sees before the brief, the spec's Facade section holds the sides
+  table with the hero sides (`check_spec.py` rule S7), briefs name sources and never describe a
+  facade from memory, and a reviewer who did not build it reads `tools/refs_compare.py KEY --sides`
+  (skill model-from-photos 6c-6d).
 
 ## Git
 
