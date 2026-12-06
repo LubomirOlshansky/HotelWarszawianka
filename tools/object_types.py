@@ -81,7 +81,9 @@ CTX_FILE = os.path.join(ROOT, "data", "raw", "osm", "object_context.json")
 # (docs/changes/2026-12-03-fence-check.md).
 # 7 (2026-12-04, was 6 before #1312; F 2026-12-03: "thin low hard things stop trapping players"): the low hard lines break (soft_low
 # below, run after the v2 fixes on main's v6 map and in a from-scratch bake alike).
-VERSION = 7
+# 8 (walls sweep 2, 2026-12-05; W10b of the walls look, first made 2026-11-21 at its v4 and redone on
+# today's map): the five centre streets' barrier lines typed by id (four `types` entries), same path.
+VERSION = 8
 KEY = "object_types"
 KINDS = ("fence", "wall", "hedge")
 LON0, LAT0 = 21.0240, 52.2340
