@@ -10,7 +10,8 @@ game/tools/fakes.gd's require_fixed_fps(tree, name) stops such a run and names t
 
 Rules (verify step `fixedfps`):
   F1  every check verify.sh runs with `--fixed-fps 60` calls
-      `<Fakes>.require_fixed_fps(self, "<its own name>")` as the first line of `_initialize`;
+      `<Fakes>.require_fixed_fps(self, "<its own name>")` in `_initialize` (first, or first in the
+      branch of the mode that runs frames: check_pause's --garage; its static `pause` step has no flag);
   F2  no other check calls it (it would fail a run that is right without the flag);
   F3  the name it passes is the file's own name (the FAIL line names the right check).
 --selftest breaks each rule once on copies held in memory and expects each to be caught.
@@ -23,7 +24,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RUN_RE = re.compile(r"--fixed-fps 60\b[^;\n]*?--script res://tools/(check_\w+)\.gd")
 CALL_RE = re.compile(r'require_fixed_fps\(self, "(\w+)"\)')
-INIT_RE = re.compile(r"^func _initialize\(\) -> void:\n\t(.*)$", re.M)
+INIT_RE = re.compile(r"^func _initialize\(\) -> void:\n((?:\t.*\n|\n)*?)(?=^\S)", re.M)
 
 
 def problems(verify_src: str, scripts: dict[str, str]) -> list[str]:
@@ -37,7 +38,7 @@ def problems(verify_src: str, scripts: dict[str, str]) -> list[str]:
             continue
         first = INIT_RE.search(src)
         if first is None or "require_fixed_fps(" not in first.group(1):
-            out.append(f"F1 {name}: run with --fixed-fps 60, but the first line of _initialize is not require_fixed_fps(self, \"{name}\")")
+            out.append(f"F1 {name}: run with --fixed-fps 60, but _initialize does not call require_fixed_fps(self, \"{name}\")")
     for name, src in sorted(scripts.items()):
         for called in CALL_RE.findall(src):
             if name not in flagged:

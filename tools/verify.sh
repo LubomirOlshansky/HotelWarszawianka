@@ -256,7 +256,7 @@
 # last question and the pay (docs/design/dekalog-tour.md); since the activity kit it drives tour.gd
 # with data/dekalog_tour.json.
 # Fixed step (2026-12-06): `fixedfps` runs tools/check_fixed_fps.py --selftest (every check run here with
-# --fixed-fps 60 calls Fakes.require_fixed_fps first) and check_handling and check_street_meet without
+# --fixed-fps 60 calls Fakes.require_fixed_fps in _initialize) and check_handling and check_street_meet without
 # the flag (each must stop and name it, not fail as a game bug).
 # Nocny spot (2026-11-06): `meet` runs game/tools/check_street_meet.gd: the club's five cars and the
 # donut marks (one surface each), every line (no brand, no film names), the night clock, the race's pay
@@ -1919,7 +1919,7 @@ for s in $want; do
 		padel) check padel '^check_padel:' --script res://tools/check_padel.gd ;;
 		# Nocny spot: the club's cars, lines, clock, pay, the drag's times, the meets and the strip on the real graph.
 		# Fixed step (2026-12-06): every check run here with --fixed-fps 60 calls Fakes.require_fixed_fps
-		# first (tools/check_fixed_fps.py and its selftest), and two of them, one driven by
+		# in _initialize (tools/check_fixed_fps.py and its selftest), and two of them, one driven by
 		# _physics_process and one by awaited frames, run WITHOUT the flag and must stop naming it.
 		fixedfps)
 			t0=$EPOCHREALTIME
