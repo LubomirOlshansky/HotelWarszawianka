@@ -557,11 +557,12 @@ func _och_stairs(g: float, hu: float, hv: float, low: float) -> void:
 ## "Warszawa Ochota" on two posts at the platform edge (white letters, our own neon pass at low
 ## strength). The canopy is a thin slab with a deeper truss edge, one stone material: no new draw call.
 func _och_platform(g: float, hu: float, hv: float, low: float) -> void:
+	# The platform's top is the cutting floor + 0.9 m wherever the terrain has the cutting; where the
+	# ground is nearly flat (the Mac's terrain: min and max along the hall differ by 0.6 m) it still
+	# stands there, so no early return (the stairs keep theirs: they need a drop to exist).
 	var floor_y := low + 0.9
-	if g - floor_y < 1.0:
-		return
 	var cu := -hu + 3.2
-	var steps := clampi(roundi((g - floor_y) / 0.17), 6, 40)
+	var steps := clampi(roundi(maxf(g - floor_y, 0.0) / 0.17), 6, 40)
 	var v_start := -hv - steps * 0.3 - 1.0
 	var half_w := 2.7
 	var v_mid := v_start - OCH_CANOPY_LEN * 0.5
