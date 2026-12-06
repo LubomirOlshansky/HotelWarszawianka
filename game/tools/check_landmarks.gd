@@ -50,9 +50,9 @@ const PRAGA_APPROACH := {
 	"burke": [Vector2(2127.3, -2520.3), Vector2(2117.0, -2521.5), 4.5],
 }
 
-## Rows 230 and 231: take off from the street or yard and aim just inside the model's roof.
+## Rows 230–233: take off from the street or yard and aim just inside the model's roof.
 ## Nearby roofs can intercept the longer approach. A taller neighbour shares cells at Prosta.
-const ROW_230_231_APPROACH := {
+const ROW_230_233_APPROACH := {
 	"m1": [Vector2(536.0, -2756.0), Vector2(554.0, -2769.0), 14.0],
 	"m2": [Vector2(-2460.0, 1171.0), Vector2(-2476.0, 1163.0), 11.0],
 	"m3": [Vector2(-3078.0, -228.0), Vector2(-3084.0, -247.0), 15.0],
@@ -62,6 +62,16 @@ const ROW_230_231_APPROACH := {
 	"m8": [Vector2(-854.0, -230.0), Vector2(-848.0, -211.0), 12.0],
 	"m9": [Vector2(-2843.0, 508.0), Vector2(-2847.0, 490.0), 13.0],
 	"m10": [Vector2(-2323.0, -2070.0), Vector2(-2313.0, -2058.0), 9.0],
+	"m11": [Vector2(559, -1875), Vector2(559, -1897), 15.0],
+	"m12": [Vector2(-2558, -1989), Vector2(-2576, -1989), 6.0],
+	"m13": [Vector2(275, -618), Vector2(253, -618), 10.0],
+	"m14": [Vector2(-2903, -523), Vector2(-2903, -501), 14.0],
+	"m15": [Vector2(-1351, 1463), Vector2(-1329, 1463), 8.0],
+	"m16": [Vector2(595, -2610), Vector2(617, -2610), 6.0],
+	"m17": [Vector2(-2373, 1422), Vector2(-2395, 1422), 8.0],
+	"m18": [Vector2(-1599, -2689), Vector2(-1577, -2689), 6.0],
+	"m19": [Vector2(1511, -2426), Vector2(1495, -2442), 11.0],
+	"m20": [Vector2(-472, 640), Vector2(-494, 640), 10.0],
 }
 
 var map: Node3D
@@ -316,7 +326,7 @@ func _fly_checks() -> int:
 			"urzad_marszalkowski":
 				dir = Vector2.DOWN  # Approach from inside the map, south of the Brechta wing.
 				start = c + dir * 36.0
-		var row_approach: Array = ROW_230_231_APPROACH.get(info["key"], [])
+		var row_approach: Array = ROW_230_233_APPROACH.get(info["key"], [])
 		var approach: Array = PRAGA_APPROACH.get(info["key"], row_approach)
 		if not approach.is_empty():
 			c = approach[0]

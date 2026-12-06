@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/row_231.gd"
+extends "res://scripts/landmarks/row_233.gd"
 ## v0.8 "Landmarks": the buildings that make it Warsaw at a glance, built in code
 ## from the real footprints and heights in centrum.json (OpenStreetMap outlines and
 ## building parts, which carry `height` / `min_height`) instead of their GUGiK LoD2 or
@@ -198,6 +198,21 @@ const TOWERS := [
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
 const INFO := {
+	"m11": ["Urząd Dzielnicy Praga-Północ", "Jasny gmach urzędu przy Kłopotowskiego 15.", "The pale district offices at Kłopotowskiego 15."],
+	"m12": ["Szkoła Poligraficzna", "Szkoła na Stawkach z zębatym dachem warsztatów.", "The printing school on Stawki, with a sawtooth workshop roof."],
+	"m13": ["Dobra 32", "Grafitowe apartamenty i sąsiedni biurowiec przy Zajęczej.", "Graphite apartments and their office neighbour on Zajęcza."],
+	"m14": ["Leszno 12", "Jasny biurowiec z zaokrąglonym łącznikiem.", "A pale office block with a curved connector."],
+	"m15": ["Aleja Niepodległości 235/237", "Dom mieszkalny z narożnym lokalem przy Nowowiejskiej.", "Flats with a corner shop by Nowowiejska."],
+	"m16": ["Szkoła przy Targowej 86", "Modernistyczna szkoła przy łuku torów na Pradze.",
+		"A modernist school beside the tram curve in Praga."],
+	"m17": ["Szkoła przy Raszyńskiej 22", "Przedwojenny gmach szkolny na Ochocie.",
+		"An interwar school building in Ochota."],
+	"m18": ["Zygmunta Słomińskiego 1", "Dawna szkoła na skraju parku Traugutta.",
+		"A former school on the edge of Park Traugutt."],
+	"m19": ["Biurowce przy Nieporęckiej", "Dwa ceglane biurowce przy dawnych zakładach.",
+		"Two brick office blocks beside the former works."],
+	"m20": ["Skrzydło przy Kruczej", "Wapienne skrzydło gmachu Ministerstwa Rolnictwa.",
+		"The limestone wing of the Ministry of Agriculture."],
 	"motel_one": ["Motel One Warsaw-Chopin",
 			"Hotel przy Tamce naprzeciwko muzeum Chopina.",
 			"A hotel on Tamka opposite the Chopin Museum."],
@@ -2653,6 +2668,8 @@ func _find_sites() -> void:
 	_find_row230()
 	_find_row_231()
 	_add_site("kamienica_roeslera", [_landmark("Kamienica Roesslera i Hurtiga")])
+	_find_row_232()
+	_find_row_233()
 	_find_zoo_brama()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
@@ -3129,6 +3146,18 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_jana_bozego(s)
 			"benona":
 				_build_benona(s)
+			"m11":
+				_build_m11(s)
+			"m12":
+				_build_m12(s)
+			"m13":
+				_build_m13(s)
+			"m14":
+				_build_m14(s)
+			"m15":
+				_build_m15(s)
+			"m16", "m17", "m18", "m19", "m20":
+				_build_row_233(s)
 			"zegar":
 				_build_zegar(s)
 			"sanepid":
