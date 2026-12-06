@@ -250,6 +250,7 @@ var _auto := false
 
 
 func _initialize() -> void:
+	Fakes.require_fixed_fps(self, "check_job_play")
 	_go.call_deferred()
 
 

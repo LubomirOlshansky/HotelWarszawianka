@@ -258,6 +258,9 @@
 # six Dekalog stops stand on drivable roads near their real places, the call, legs, shots, hits, the
 # last question and the pay (docs/design/dekalog-tour.md); since the activity kit it drives tour.gd
 # with data/dekalog_tour.json.
+# Fixed step (2026-12-06): `fixedfps` runs tools/check_fixed_fps.py --selftest (every check run here with
+# --fixed-fps 60 calls Fakes.require_fixed_fps in _initialize) and check_handling and check_street_meet without
+# the flag (each must stop and name it, not fail as a game bug).
 # Nocny spot (2026-11-06): `meet` runs game/tools/check_street_meet.gd: the club's five cars and the
 # donut marks (one surface each), every line (no brand, no film names), the night clock, the race's pay
 # and the shift grades, the drag's times (perfect < Tadek < ok, lazy loses, nitro wins), both meets and
@@ -1930,15 +1933,27 @@ for s in $want; do
 		shisha) check shisha '^check_shisha:' --script res://tools/check_shisha.gd ;;
 		padel) check padel '^check_padel:' --script res://tools/check_padel.gd ;;
 		# Nocny spot: the club's cars, lines, clock, pay, the drag's times, the meets and the strip on the real graph.
-		# 2026-12-06: run without --fixed-fps 60 it must stop at once with the flag named (it used to fail
-		# two timer lines that read as a game bug and were reported as main being red); checked first.
-		meet)
-			( cd $GAME && limited 120 $GODOT --headless --path . --script res://tools/check_street_meet.gd ) > $logs/meet-noflag.log 2>&1
-			if grep -q '^check_street_meet: FAIL needs the engine flag --fixed-fps 60' $logs/meet-noflag.log; then
-				check meet '^check_street_meet:' --fixed-fps 60 --script res://tools/check_street_meet.gd
+		# Fixed step (2026-12-06): every check run here with --fixed-fps 60 calls Fakes.require_fixed_fps
+		# in _initialize (tools/check_fixed_fps.py and its selftest), and two of them, one driven by
+		# _physics_process and one by awaited frames, run WITHOUT the flag and must stop naming it.
+		fixedfps)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_fixed_fps.py --selftest > $logs/fixedfps.log 2>&1
+			code=$?
+			local ff_bad=""
+			for ff in check_handling check_street_meet; do
+				( cd $GAME && limited 120 $GODOT --headless --path . --script res://tools/$ff.gd ) > $logs/fixedfps_$ff.log 2>&1
+				grep -q "^$ff: FAIL needs the engine flag --fixed-fps 60" $logs/fixedfps_$ff.log || ff_bad="$ff_bad $ff"
+			done
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			if (( code != 0 )); then
+				row FAIL fixedfps $secs "$(grep -m1 -E '^ *F[0-9]|selftest|problems' $logs/fixedfps.log) ($logs/fixedfps.log)"
+			elif [[ -n $ff_bad ]]; then
+				row FAIL fixedfps $secs "run without --fixed-fps 60, did not name the flag:$ff_bad ($logs/fixedfps_*.log)"
 			else
-				row FAIL meet 0 "without --fixed-fps 60 the check did not name the flag ($logs/meet-noflag.log)"
+				row PASS fixedfps $secs "$(grep -m1 '^check_fixed_fps:' $logs/fixedfps.log) · 2 runs without the flag stopped"
 			fi ;;
+		meet) check meet '^check_street_meet:' --fixed-fps 60 --script res://tools/check_street_meet.gd ;;
 		# Boat race: the course in open water, the boat, a whole race, the three-miss rule, the lines.
 		# Free camera (--cam=X,Y,Z): the flag's text and the view it gives.
 		# Site turntable (tools/turntable.sh): the cameras' maths for a site and the sheet's tiling; no renderer.

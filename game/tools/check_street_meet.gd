@@ -285,18 +285,13 @@ var _nights := 0
 
 
 func _initialize() -> void:
+	Fakes.require_fixed_fps(self, "check_street_meet")
 	verbose = "--verbose" in OS.get_cmdline_user_args()
 	_run()
 
 
 func _run() -> void:
 	await process_frame
-	# The play's waits (`_real`) count on engine frames of 1/60 s for the game's own timers; without
-	# the flag they failed as "the banner goes" / "the tree goes", which read as a game bug (2026-12-06).
-	if not await Fakes.fixed_fps_60(self):
-		print("check_street_meet: FAIL needs the engine flag --fixed-fps 60 (the play waits on the game's timers)")
-		quit(1)
-		return
 	var digest := PackedStringArray()
 	_check_meshes(digest)
 	_check_lines(digest)

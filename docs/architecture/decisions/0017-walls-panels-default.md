@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-05
-- PRs: #1368 (panels default); W2-W10a of the walls plan
+- PRs: #1368 (panels default); W2-W10a of the walls plan; #1416 (release.sh bakes Android typed)
 - Area: graphics
 - Owner: game/data/object_palette.json, game/scripts/city_barriers.gd, game/scripts/gpu_quirks.gd, tools/export_android.sh
 - Guards: none yet for the Android bake (see Decision); check_barrier_look (DEFAULT_LOOK panels), check_solids (TOTAL_TYPED), `sectorweight`, `workerbuild` (the GPU name is read on the main thread, ADR-0005)
@@ -17,10 +17,9 @@ Old Adreno 6xx needs the cheaper typed look, and a prebuilt city carries the loo
   has shipped in two builds.
 - Android's prebuilt city is meant to be baked with `--barriers=typed` (`export_android.sh` does
   this when it bakes); iOS gets panels.
-- **Known gap (2026-12-06):** `tools/release.sh` bakes once with the default (panels) and then
-  calls `export_android.sh --skip-city`, so a release from `release.sh` ships Android with the
-  panels bake. Until the release script bakes Android typed (or checks a typed stamp before
-  packaging), an Android release needs a typed re-bake by hand.
+- `tools/release.sh` packages Android with the typed bake too (#1416): an Android-only run bakes
+  typed; a run with iOS (or one that kept an earlier folder with `--skip-bake`) re-bakes the city
+  `--barriers=typed` just before the Android export.
 
 ## Consequences
 - +128 nodes and pieces in the recorded sector weights; the boot run allows 23 load tokens, not 21.
@@ -31,4 +30,4 @@ The look has shipped in two builds (then classic can go), or Android phones that
 are separated from those that cannot.
 
 ## History
-- 2026-12-05: panels on. 2026-12-06: written (backfilled).
+- 2026-12-05: panels on. 2026-12-06: written (backfilled); release.sh gap closed by #1416.

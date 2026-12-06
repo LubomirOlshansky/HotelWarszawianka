@@ -42,6 +42,7 @@ var _max_z := 0.0
 
 
 func _initialize() -> void:
+	preload("res://tools/fakes.gd").require_fixed_fps(self, "check_stuck_offer")
 	_tests = [
 		["pen", 10.0, "pen", func(_t: float) -> Array: return [1.0, false, false]],
 		["pen_mid", 10.0, "pen", func(_t: float) -> Array: return [1.0, false, false]],

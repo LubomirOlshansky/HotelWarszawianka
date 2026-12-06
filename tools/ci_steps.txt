@@ -96,6 +96,7 @@ finite               smokelong
 first10              quick
 first10-run          local     slow
 firstlife            runs
+fixedfps             quick
 fixes                quick
 footroad             quick
 freecam              quick
