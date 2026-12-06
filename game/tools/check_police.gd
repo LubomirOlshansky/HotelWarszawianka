@@ -157,6 +157,8 @@ class FakeTraffic extends Node3D:
 	var screen := true
 	func on_screen(_p: Vector3, _h: float) -> bool:
 		return screen
+	func drivers() -> Array:
+		return cars
 	func remaining(d) -> float:
 		if d.route.is_empty():
 			return INF
@@ -733,7 +735,8 @@ func _machine() -> void:
 	p._start_chase(1, u, "check")
 	car.vel = Vector3.ZERO
 	u.driver.pos = car.global_position - Vector3(17.0, 0.0, 0.0)
-	var pk := {"t": p.clock, "pulled": -1.0, "talked": -1.0}
+	var pk := {"t": p.clock, "pulled": -1.0, "talked": -1.0, "lines": [] as Array[String]}
+	p.log_sink = pk["lines"]
 	await _steps(12.0, func() -> void:
 		if pk["pulled"] < 0.0 and p.phase == Police.Phase.PULLOVER:
 			pk["pulled"] = p.clock - pk["t"]
@@ -741,6 +744,7 @@ func _machine() -> void:
 			pk["talked"] = p.clock - pk["t"] - pk["pulled"])
 	var pulled: float = pk["pulled"]
 	var talked: float = pk["talked"]
+	_case("P4 lines", _p4_problem(pk["lines"]) == "", _p4_problem(pk["lines"]))
 	_case("pull-over", absf(pulled - Police.PULL_HOLD) < 0.25 and talked > 0.0 and talked < 10.0 and wallet.cautions_today == 1,
 			"pulled over %.2f s after stopping, caution %.1f s later (n=%d)" % [pulled, talked, wallet.cautions_today])
 	_case("cooldown", p.cooldown > 170.0, "cooldown %.0f s" % p.cooldown)
@@ -775,6 +779,43 @@ func _machine() -> void:
 			"stopped %.1f s, drove off: %s" % [Police.PULL_HOLD * 0.6, Police.PHASES[p.phase]])
 	_world.free()
 	print("P12 state machine: %d cases" % _cases)
+
+
+## Build 19's Mac gate (2026-12-06): P4 failed with "stopped at frame -1" for two days although
+## the pull-over and the caution happened, because PT-75 renamed the log line ("stopped by unit"
+## -> "stopping by unit") and tools/verify.sh still grepped the old words. So this case reads the
+## P4 patterns from verify.sh itself and holds them against the lines this pull-over logged:
+## each must match a line, in the run's order (stop, pull-over, caution). "" when all do.
+func _p4_problem(lines: Array[String]) -> String:
+	var path := ProjectSettings.globalize_path("res://").path_join("../tools/verify.sh").simplify_path()
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return "cannot read %s" % path
+	var pats: Array[String] = []
+	var inside := false
+	var quoted := RegEx.create_from_string("frame_of '([^']+)'")
+	for row in f.get_as_text().split("\n"):
+		if row.strip_edges().begins_with("police_run "):
+			inside = row.strip_edges().begins_with("police_run p4 ")
+		elif inside:
+			for m in quoted.search_all(row):
+				pats.append(m.get_string(1))
+	if pats.size() < 3:
+		return "found %d frame_of patterns for P4 in verify.sh, want 3 (stop, pull-over, caution)" % pats.size()
+	var last := -1
+	for pat in pats:
+		var re := RegEx.create_from_string(pat)
+		var at := -1
+		for i in lines.size():
+			if re.search(lines[i]) != null:
+				at = i
+				break
+		if at < 0:
+			return "verify.sh's P4 pattern '%s' matches none of the %d police lines (%s)" % [pat, lines.size(), " | ".join(lines.slice(0, 6))]
+		if at < last:
+			return "verify.sh's P4 pattern '%s' matches line %d, before the previous pattern's %d" % [pat, at, last]
+		last = at
+	return ""
 
 
 # --- part two (loop 3g-2) --------------------------------------------------------------------
@@ -861,6 +902,23 @@ func _part_two() -> void:
 		await _steps(0.5)
 		var far: float = bb.get_value("escort_v", 0.0)
 		_case("escort pace", close > Police.ESCORT_PACE and far < Police.ESCORT_PACE, "8 m ahead %.1f m/s, 40 m ahead %.1f m/s" % [close, far])
+		# Build 19's gate (police part two E1): a town car between the player and the escort. The
+		# player can't close up through it, so the escort keeps its pace instead of slowing (it
+		# slowed the car too, and all three crawled at 11 km/h).
+		var town := FakeDriver.new()
+		town.kind = 0
+		town.pos = Vector3(520.0, 0.0, 6.5)
+		traffic.cars.append(town)
+		await _steps(0.5)
+		var through: float = bb.get_value("escort_v", 0.0)
+		traffic.cars.erase(town)
+		town.pos = Vector3(520.0, 0.0, 30.0)
+		traffic.cars.append(town)
+		await _steps(0.5)
+		var aside: float = bb.get_value("escort_v", 0.0)
+		traffic.cars.erase(town)
+		_case("escort, a car between", through >= Police.ESCORT_PACE and aside < Police.ESCORT_PACE,
+				"40 m ahead: a town car between %.1f m/s, one off the line %.1f m/s (alone %.1f)" % [through, aside, far])
 		_put(d, 490.0)
 		await _steps(1.6)
 		_case("escort overtaken", p._escort_state == "behind", "10 m behind the player for 1.6 s: %s" % p._escort_state)

@@ -103,6 +103,14 @@ tools/export_android.sh [--skip-city|--apk]   # the signed Play AAB
   named in `docs/architecture/extending.md`, never a private copy. A needed workaround is marked
   `# WORKAROUND(arch)` and gets a row in `docs/architecture/tech-debt.md`; a new script gets a row in
   `systems.md` or `city-ai.md` (`tools/check_architecture.py`, verify step `architecture`). The PR says which owner it used.
+- **Decision records** (F, 2026-12-06). Before an optimisation, a regression fix or a new pattern,
+  read the area's records in `docs/architecture/decisions.md`. A PR that makes a technical decision
+  (an owner or pattern, a default players get, a platform path, a budget, guard or gate, a tool the
+  pipeline depends on, a root cause that must not return) adds or updates a record in
+  `docs/architecture/decisions/` (README there; `python3 -I tools/check_decisions.py --next`).
+  `tools/check_decisions.py` (verify step `decisions`, CI `--changed`) asks for it when the PR
+  touches the paths where decisions are made; a PR there that decides nothing new names the record
+  it applies or says why in its change note (`## Decisions` / `- ADR-NNNN` or `- none: why`).
 - **Add-ons check.** Whenever you create or change NPC/agent behaviour or a conversation, decide
   on Beehave / Dialogue Manager first (skills `beehave-trees`, `dialogue-scenes`) and write
   "used / not used, because ..." in the PR. Default: not used outside the police and authored
@@ -126,7 +134,12 @@ tools/export_android.sh [--skip-city|--apk]   # the signed Play AAB
   and the PR repeats the table with our own top render (the recipe of 2026-11-28; F asked for windows, fronts, balconies
   and colours that read as the real building, inside the budget). **Night and hours** (night build plan,
   2026-11-29): the spec's Night section (`check_spec.py` rule S6) names the night photo, the family, the
-  profile and the light elements, and the PR shows the facade sheet's dusk and night rows.
+  profile and the light elements, and the PR shows the facade sheet's dusk and night rows. **Every side, a photo**
+  (F, 2026-12-06, after Teatr Wielki's columnless rear): the lane session fetches a street-level photo
+  of every side a street or square sees before the brief, the spec's Facade section holds the sides
+  table with the hero sides (`check_spec.py` rule S7), briefs name sources and never describe a
+  facade from memory, and a reviewer who did not build it reads `tools/refs_compare.py KEY --sides`
+  (skill model-from-photos 6c-6d).
 
 ## Git
 

@@ -33,6 +33,7 @@ var _problems: Array[String] = []
 
 
 func _initialize() -> void:
+	preload("res://tools/fakes.gd").require_fixed_fps(self, "check_stop_assist")
 	_constants()
 	var ring := Vector3(0, 0, -60)
 	for kmh: float in [30.0, 50.0, 90.0]:

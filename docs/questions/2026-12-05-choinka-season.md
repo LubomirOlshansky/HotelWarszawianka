@@ -1,0 +1,2 @@
+section: Waiting
+- **2026-12-05 · content · Show the Christmas tree only in the Christmas season? (default built: always shown)** — The game has no season or date system (only the leaf-colour global `tree_season`), and the Jarmark and Pasaż Wiecha lights are always on, so the Plac Zamkowy tree and the basilisk are always shown. The alternative is a small season gate (real date 1 Dec to 6 Jan, or a setting) that hides the tree, the basilisk and the other Christmas sites together; that wants one owner for all of them, not one flag per site.

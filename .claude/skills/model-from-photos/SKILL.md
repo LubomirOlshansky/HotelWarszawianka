@@ -24,6 +24,15 @@ them in this order and write no spec line before steps 2 and 3 are back.
 | 4b | **Night photo** (below, "Night photos"): search "NAME nocą", "NAME w nocy", "NAME night"; the owner's, architect's or lighting maker's page; F's photo packs | what lights up, its colour and place, how the windows read at night (the spec's "Night and hours") | one per L3 site and per tower |
 | 5 | GUGiK orthophoto (below) | true footprint under a leaning tower | optional: the cloud proxy blocks geoportal |
 
+- **Every side, a photo, before the spec (F, 2026-12-06; `check_spec.py` rule S7).** Teatr
+  Wielki's first build gave its Plac Piłsudskiego side a flat wall with small windows instead of six
+  groups of giant columns: the photo search found only the famous front, the builder's sandbox proxy
+  blocked the downloads, the 3D Tiles blur columns into a flat wall, and the brief described the side
+  from memory. So: the **lane session** (not the sandboxed builder) fetches at least one street-level
+  photo of every side a street, square or park sees into `refs/KEY/photos/` before the brief
+  (Mapillary or Panoramax by the side's coordinates, Commons, F's photos; Street View where allowed),
+  and checks the files are really there. A side with no photo is a hole in the spec, not a side to
+  invent: `none (WHY)` is allowed only for a side that is not a hero.
 - `--building` takes the name as `game/map/centrum.json` has it (both tools). Street View picks one
   Google panorama per side of the outline's bounding rectangle, aims three shots (the side's
   middle and both ends), sets the pitch from the height, skips user photospheres and sides it sees
@@ -159,6 +168,16 @@ photos say goes into the spec as values. Sections, every value filled:
    its windows (`Bars.CROSS`, white) and where the balconies or loggias stack; an even
    `width / 3.5` grid is allowed only on courtyard and back faces
    (docs/design/facade-kit.md section 9, the recipe).
+   **The sides table** (rule S7) opens the section, one row per side a street, square or park sees:
+
+   | side | faces | view | photo | hero | shows |
+   | --- | --- | --- | --- | --- | --- |
+   | south-west | Plac Piłsudskiego | 0 | refs/teatr/photos/sw_1.jpg | yes | six groups of four giant columns over an arched base |
+
+   `view` is the turntable/closeups yaw that looks at that side (0 = from the south). **Hero** sides
+   are the ones the reel camera, a busy road or a square sees most; they take the detail budget and
+   the strictest look. `shows` is written from the photo, never from memory, and counts what makes
+   the side: orders, column groups, bays, openings.
 4. **Roof**: shape, crown, skylights, plant, spire, flagpole, counted and placed from a top view
    (the 3D Tiles `*_top.png`, or `ortho.jpg`), not guessed; the section names the file it read.
 5. **Colour and material**: sampled from the daylight photos, then mapped to the art bible's
@@ -271,8 +290,10 @@ parts, z-fighting) are ones a judge looking at shots misses.
    against the night photo and the spec's light elements table.
    Measurable gaps (a height, a storey count, a setback) are fixed against the photo inside
    the stage; anything the photos don't settle goes to Escalate.
-3. **The reviewer** (`art-director`, Opus), section 5 below.
-4. **At most two fix rounds** between builder and reviewer; still failing after two, the spec
+3. **The per-side review** (section 6c): a reviewer who did not build it reads the
+   `refs_compare.py KEY --sides` sheet. A missing defining feature on a hero side fails the build.
+4. **The reviewer** (`art-director`, Opus), section 5 below.
+5. **At most two fix rounds** between builder and reviewer; still failing after two, the spec
    is wrong or open: the lane session re-specs or asks the user. No third guess.
 
 **Detail without draw calls.** The Mobile renderer has no automatic instancing: N copies of
@@ -362,6 +383,8 @@ pass, what was fixed, what still differs from the photos. The next thread reads 
 | Write the spec from the sheets | the lane session | Opus | 15 min |
 | Build to the spec, mesh check per site, turntable | `object-modeler` | Sonnet | 55 min (most of it waiting on the whole mesh check, now `--site`) |
 | Fix rounds from `refs_compare.py` | the lane session, small edits itself; a large one back to the builder | Opus | 10 min a round |
+| Street photo of every side into refs/KEY/photos/ (section 1, rule S7), before the brief | the lane session (a builder's sandbox may block downloads) | Haiku `scout` for the search | 5 min |
+| Per-side review (section 6c): `refs_compare.py KEY --sides`, "what does the photo have that ours does not?" | not the builder: `art-director` or a fresh run | Opus | 5 min |
 | Score against the photos (section 5) | `art-director`, every L2 and L3 site: one read of the compare sheet and the turntable, photo first, at most ~300 words, after the lane's first fix round (the pilot's author-made fix moved the dome's colour the wrong way; Fable's review caught it) | Opus | 5 min |
 | City shots (before and after, both paths) | the lane session, once at the end | | 14 min a shot in the cloud (software Vulkan): two in parallel |
 | Final pick | the user | | |
@@ -390,6 +413,30 @@ is a **place script**, not a site in `landmarks.gd` and not a `_build_x` hook in
 that `extends "res://scripts/place.gd"`, static meshes through `pour(...)`, plus one row in
 `Places.TABLE` (`game/scripts/places.gd`) with its triangle budget. `check_place_scripts.gd` holds it
 (docs/architecture/extending.md).
+
+## 6c. The per-side review (not by the builder)
+
+The builder's own scores are not the acceptance: Teatr Wielki's first build scored itself 4 of 5
+everywhere from a whole-building sheet while a hero side had none of its columns. After the
+turntable and `tools/closeups.sh KEY`, the lane session runs `python3 -I tools/refs_compare.py KEY
+--sides` (row 1 each side's street photo, row 2 our model from that side's view) and gives only that
+sheet and the spec's sides table to a reviewer that did not build the model (`art-director`, or a
+fresh Codex or subagent run with no build context). The question, per side: **"What does the photo
+have that ours does not?"**, as a list (orders, column groups, bays, openings, roof line, colour).
+A defining feature missing on a hero side is a FAIL that goes back to the builder with that list;
+on a side that is not a hero it is a note. The sheet holds the photos: it stays in `refs/`.
+
+## 6d. The SOURCES paragraph for a lane brief
+
+Every brief to a builder carries this beside SHAPE FIRST and NIGHT:
+
+> SOURCES, NOT MEMORY: this brief names the sources (the 3D Tiles folder, the photos in
+> refs/KEY/photos/, the addresses) and the hero sides; it does not describe how a facade looks.
+> Your first output, before any code, is a side-by-side inventory written from the photos: for each
+> row of the spec's sides table, what that side's photo shows (orders, column groups and their
+> count, bays, openings, roof line). If anything in this brief or the spec disagrees with a photo,
+> write the conflict at the top of your report and follow the photo. A side with no photo is not
+> invented: say so and stop on it.
 
 ## 7. Evals (planned, not run yet)
 
