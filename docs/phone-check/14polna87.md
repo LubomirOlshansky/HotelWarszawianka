@@ -1,0 +1,2 @@
+part: 4
+| 14polna87 | Drive Polna past the bazaar, then circle Polna Corner on Waryńskiego and Progi. Check day, dusk, evening and after 01:00. Tap each building with BENCH open. | The market canopy, gallery and red letters read at driving zoom. Polna Corner's glass bands and pale tenement fronts stay distinct. Office windows thin out after hours and the entry lights remain readable. Record frame time and draw calls at each stop while its card is open. | Row 87 |

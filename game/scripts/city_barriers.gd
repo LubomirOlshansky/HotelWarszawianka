@@ -7,8 +7,8 @@ extends RefCounted
 ## code always did (the rules below, `barrier_class`).
 ## W2 of the walls look (docs/design/walls-true-to-life.md 6.1-6.3): under a look other than classic
 ## (solidity.gd `barrier_look`, the palette's key or `--barriers=`) a line whose chain ends generic
-## is drawn from its type's `looks` row instead (`_typed`, `rail_lite_along`); classic, the default,
-## runs none of that and draws as main does.
+## is drawn from its type's `looks` row instead (`_typed`, `rail_lite_along`); classic (the default
+## until the switch-on of 2026-12-05, now the fallback) runs none of that and draws as before.
 ## W4 (walls doc 6.4): under `panels` the lines whose `looks` row is marked `panel` are not drawn in
 ## the city mesh: `panel_along` cuts them into 2 m panel pieces (the panel index of soft_things.gd,
 ## `PANEL`) and keeps them per 512 m tile (`panel_tiles`); map_builder.gd
@@ -165,9 +165,10 @@ static var _kit: Dictionary = _load_kit()
 ## before a build): every fence and hedge collides as it did before step 7 (the same faces, in the
 ## same order), and no soft list is made.
 static var soft_off := false
-## Step 7: the styles that stay hard on a fence whatever its class: a tram bed's railing and a
-## stair's balustrades guard a track's edge or a stair's hole (the build plan, item 3).
-const HARD_RAILS: Array[StringName] = [&"tram_railing", &"balustrade", &"balustrade_rail", &"balustrade_white"]
+## Step 7 and the low walls (2026-12-03): the barrier classes whose S lines break (`_is_soft`). Until
+## then only fences and hedges, and a fence drawn as a tram railing or a balustrade (HARD_RAILS, the
+## build plan's item 3) stayed hard whatever its class; since object_types v7 the bake's `sc` decides.
+const SOFT_CLASSES: Array[StringName] = [&"fence", &"hedge", &"wall", &"stair_wall"]
 ## Step 7: a smash line's 2 m panels (the look thread's instanced panels use the same length).
 const PANEL := 2.0
 ## Step 7: fence types (object_types.py `ty`) whose panels sound and break as wood, for a line whose
@@ -458,16 +459,17 @@ static func soft_hard_faces(soft: Dictionary, rect: Rect2) -> Dictionary:
 
 
 ## Step 7: whether barrier line `l`, drawn in `style` and solid, breaks instead of stopping the car:
-## a fence or hedge the bake classed S (tools/object_types.py `sc`; the game decides no class), not a
-## stair's balustrade (`cls` stair_wall), not drawn as a tram railing or a balustrade, not kept
-## hard by id (game/data/road_objects.json: a street's HARD verdict, or "hard_lines": the
-## `--wander` run's traps), and not within LANDMARK_GUARD m of a landmark site.
-func _is_soft(l: Dictionary, style: Array, cls: StringName, solid: bool) -> bool:
-	if soft_off or not solid or str(l.get("sc", "")) != "S" or (cls != &"fence" and cls != &"hedge"):
+## a fence, hedge, wall or stair's balustrade (`cls` SOFT_CLASSES) the bake classed S
+## (tools/object_types.py `sc`; the game decides no class), not kept hard by id
+## (game/data/road_objects.json: a street's HARD verdict, or "hard_lines": the `--wander` run's
+## traps), and not within LANDMARK_GUARD m of a landmark site.
+## Low walls (F, 2026-12-03): object_types v7 classes S every wall, tram railing and balustrade of
+## 1.2 m or lower with no drop, water, deck or railway behind it, and walls and balustrades break
+## here as fences do; the styles of HARD_RAILS no longer keep an S line hard (the bake keeps the
+## tram beds' and stairs' railings H where something is behind them, and the landmark sites' looks).
+func _is_soft(l: Dictionary, _style: Array, cls: StringName, solid: bool) -> bool:
+	if soft_off or not solid or str(l.get("sc", "")) != "S" or not cls in SOFT_CLASSES:
 		return false
-	for id: StringName in HARD_RAILS:
-		if style == _s(id):
-			return false
 	var bid := barrier_id(l["k"], l["p"])
 	if _hard_lines.has(bid):
 		return false
@@ -526,8 +528,11 @@ func near_landmark(flat: Array) -> bool:
 	return false
 
 
-## Step 7: starts soft line `l` (its id, kind, material and panels into the soft list).
-func _begin_soft(l: Dictionary, pts: PackedVector2Array) -> void:
+## Step 7: starts soft line `l` of class `cls` (its id, class, material and panels into the soft
+## list). The class, not the kind: a stair's balustrade (2026-12-03) is filed and costs as `stair_wall`
+## (soft_hard_faces makes its faces again under it, Solidity.smash_cost prices it); a wall's or a
+## balustrade's debris is stone when its looks row names none.
+func _begin_soft(l: Dictionary, pts: PackedVector2Array, cls: StringName) -> void:
 	var length := 0.0
 	for i in pts.size() - 1:
 		length += pts[i].distance_to(pts[i + 1])
@@ -536,10 +541,13 @@ func _begin_soft(l: Dictionary, pts: PackedVector2Array) -> void:
 	_soft_line = {"i": soft_ids.size()}
 	_soft_run = 0.0
 	soft_ids.append(barrier_id(k, l["p"]))
-	soft_kinds.append(k)
+	soft_kinds.append(String(cls))
 	var debris := Solidity.debris_of(StringName(ty))
 	if debris == "":
-		debris = "leaf" if k == "hedge" else ("wood" if ty in WOOD_TYPES or str(l.get("ft", "")) == "wood" else "metal")
+		if cls == &"wall" or cls == &"stair_wall":
+			debris = "stone"
+		else:
+			debris = "leaf" if k == "hedge" else ("wood" if ty in WOOD_TYPES or str(l.get("ft", "")) == "wood" else "metal")
 	soft_mats.append(debris)
 	soft_panels.append(maxi(1, ceili(length / PANEL)))
 
@@ -1765,7 +1773,7 @@ func build_barriers(st) -> void:
 		# Step 7: a soft line is drawn as before and files no collider faces (soft_things.gd breaks it).
 		# W2: decided on the classic style, so a typed city has the same soft lines.
 		if _is_soft(l, style, cls, solid or style.size() > 3):
-			_begin_soft(l, pts)
+			_begin_soft(l, pts, cls)
 		if not look.is_empty():
 			# W2: a typed line collides at its drawn height (rule R2), by the same rule as a slab.
 			solid = l["k"] != "platform" and float(look["h"]) >= BARRIER_SOLID_MIN

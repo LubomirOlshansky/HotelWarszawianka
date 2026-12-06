@@ -1,0 +1,138 @@
+extends SceneTree
+## Quality audit (F 2026-12-04): Auto's step down between sessions (quality_keep.gd), driven through
+## the real QualityKeep and Settings on a stand-in for main.gd with scripted fps. PostHog showed a
+## Redmi 13C at 10 fps for 12.7 minutes come back from the background still at Medium: the step it
+## earned waited for a cold launch. Asserts:
+## - 3 minutes at 10 fps on Auto Medium step down one (auto_drop 1), saved, and a cold launch with
+##   that settings file starts at Low;
+## - back from the background (`resumed`) Auto takes Low at once, choice still Auto, nothing saved as
+##   the player's;
+## - a manual Medium at 10 fps is kept (no drop, no change on resume);
+## - a struggle at Low resets the calm count (it can't climb back on the calm sessions around it);
+## - three calm sessions take a step back, as before.
+## Prints `check_quality_keep: OK` and exits 0, else the problems and exits 1. No map, ~1 s.
+
+const QualityKeep := preload("res://scripts/quality_keep.gd")
+const Settings := preload("res://scripts/settings.gd")
+const Tiers := preload("res://scripts/tiers.gd")
+
+const PATH := "user://check_quality_keep.cfg"
+
+var problems: PackedStringArray = []
+
+
+## The parts of main.gd that quality_keep.gd reads and calls.
+class FakeMain:
+	extends RefCounted
+	var settings: Object
+	var quality := Tiers.MEDIUM
+	var quality_choice := Tiers.AUTO
+	var auto_quality := Tiers.MEDIUM
+	var governor := {"late_share": 0.0}
+	var _wide := false
+	var flying := false
+	var title: Object = null
+	var _opening_on := false
+	var hud: Object = null
+	var applied := 0
+	var t := 0.0
+
+	func _clock_s() -> float:
+		return t
+
+	func _set_quality(choice: int) -> void:
+		quality_choice = choice
+		quality = auto_quality if choice == Tiers.AUTO else choice
+		applied += 1
+
+
+func _expect(ok: bool, what: String) -> void:
+	print("  %s %s" % ["ok  " if ok else "FAIL", what])
+	if not ok:
+		problems.append(what)
+
+
+func _settings() -> Object:
+	var s: Object = Settings.new()
+	s.path = PATH
+	s.persistent = true
+	s.load_file()
+	return s
+
+
+## A launch: settings from the file, Auto's level from `base` less the saved steps.
+func _launch(base: int, choice := Tiers.AUTO) -> Array:
+	var m := FakeMain.new()
+	m.settings = _settings()
+	m.settings.quality = choice
+	var keep: RefCounted = QualityKeep.new()
+	m.auto_quality = keep.auto_level(m, base)
+	m.quality_choice = choice
+	m.quality = m.auto_quality if choice == Tiers.AUTO else choice
+	return [m, keep]
+
+
+## `seconds` of play with `late` of the refreshes missed (10 fps at a 60 cap: 0.83).
+func _play(m: FakeMain, keep: RefCounted, seconds: float, late: float) -> void:
+	m.governor["late_share"] = late
+	var dt := 0.1
+	var n := int(seconds / dt)
+	for i in n:
+		m.t += dt
+		keep.frame(m, dt)
+
+
+func _fresh() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".bak"))
+
+
+func _initialize() -> void:
+	_fresh()
+	print("a phone at 10 fps on Auto Medium:")
+	var r := _launch(Tiers.MEDIUM)
+	var m: FakeMain = r[0]
+	_play(m, r[1], 200.0, 0.83)
+	_expect(int(m.settings.auto_drop) == 1, "3 minutes at 10 fps earn one step down (auto_drop %d)" % m.settings.auto_drop)
+	_expect(bool(m.settings.last_save_ok), "the step is on disk (last_save_ok)")
+	_expect(m.quality == Tiers.MEDIUM, "the session itself stays Medium until it leaves (%s)" % Tiers.NAMES[m.quality])
+	r[1].resumed(m)
+	_expect(m.quality == Tiers.LOW and m.quality_choice == Tiers.AUTO and m.applied == 1,
+			"back from the background: Auto at Low, choice Auto, applied once (%s, %d, %d)" % [Tiers.NAMES[m.quality], m.quality_choice, m.applied])
+	_expect(int(m.settings.quality) == Tiers.AUTO, "the settings still say Auto (%d)" % m.settings.quality)
+	r[1].resumed(m)
+	_expect(m.applied == 1, "a second resume with nothing new changes nothing (%d)" % m.applied)
+	var cold := _launch(Tiers.MEDIUM)
+	_expect((cold[0] as FakeMain).quality == Tiers.LOW, "a cold launch reads the step: Low (%s)" % Tiers.NAMES[(cold[0] as FakeMain).quality])
+
+	print("a struggle at Low:")
+	var c: FakeMain = cold[0]
+	c.settings.auto_calm = 2
+	c.settings.save()
+	_play(c, cold[1], 200.0, 0.5)
+	_expect(int(c.settings.auto_calm) == 0 and int(c.settings.auto_drop) == 1,
+			"resets the calm count, no deeper than Low (calm %d, drop %d)" % [c.settings.auto_calm, c.settings.auto_drop])
+
+	print("calm sessions:")
+	for i in 3:
+		var k := _launch(Tiers.MEDIUM)
+		_play(k[0], k[1], 200.0, 0.0)
+	_expect(int(_settings().auto_drop) == 0, "three calm sessions take the step back (drop %d)" % _settings().auto_drop)
+
+	print("a level the player picked:")
+	_fresh()
+	var p := _launch(Tiers.HIGH, Tiers.MEDIUM)
+	var pm: FakeMain = p[0]
+	_play(pm, p[1], 200.0, 0.83)
+	_expect(int(pm.settings.auto_drop) == 0, "manual Medium at 10 fps earns no Auto step (drop %d)" % pm.settings.auto_drop)
+	p[1].resumed(pm)
+	_expect(pm.quality == Tiers.MEDIUM and pm.applied == 0, "resume keeps the player's Medium (%s)" % Tiers.NAMES[pm.quality])
+
+	_fresh()
+	if problems.is_empty():
+		print("check_quality_keep: OK (step down saved, taken on resume and at a cold launch, manual kept)")
+		quit(0)
+	else:
+		for line in problems:
+			print("check_quality_keep: FAIL %s" % line)
+		quit(1)

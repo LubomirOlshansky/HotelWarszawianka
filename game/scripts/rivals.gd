@@ -1905,6 +1905,9 @@ func _first_give_up(say: bool, cool := true) -> void:
 	_call_up = false
 	first_result = "declined"
 	state = State.CRUISE
+	# As after a race's card: no other rival's prompt in the same breath as her goodbye (a rival
+	# cruising by would put its RACE prompt up the frame her wait ran out; check_rivals "declined").
+	_rest_t = PROMPT_REST
 	hud.hide_challenge()
 
 

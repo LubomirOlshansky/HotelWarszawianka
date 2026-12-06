@@ -278,111 +278,450 @@ func _build_sejm(_site: Dictionary) -> void:
 
 # --- WTS DeSki: the tennis club with the padel courts (F, 2026-11-01) -----------------------------
 
-## WTS DESKA, the parody of WTS DeSki (Zaruskiego 8, by Most Łazienkowski). F (2026-11-02): the real
-## club has closed tennis courts and one outdoor padel court. The model: a hipped-roof tennis hall
-## over the four western mapped pitches (OSM `pitch` quads), one outdoor glass padel court beside
-## it (lit at night, four players, floodlights) and the DESKA neon on the clubhouse, which keeps its
-## mapped box. The other mapped pitches stay as the map draws them. docs/design/padel.md. F's photos
-## of the real court (2026-11-08): a dark charcoal surface with white lines (not blue), frameless
-## glass back walls with black mesh above, black mesh sides on a black steel frame, white padded
-## net posts, black floodlight poles, beige deckchairs on the lawn beside it.
-const DESKI_PITCHES := [
-	[1508.6, 966.3, 1516.4, 963.7, 1521.8, 979.9, 1514.1, 982.5],
-	[1500.1, 979.7, 1507.4, 976.0, 1515.2, 991.3, 1508.0, 995.0],
-	[1500.4, 927.3, 1507.4, 923.1, 1516.3, 937.7, 1509.3, 942.0],
-	[1518.6, 963.5, 1526.3, 961.0, 1531.6, 977.3, 1523.8, 979.8],
-	[1467.8, 947.1, 1474.8, 942.9, 1483.8, 957.5, 1476.8, 961.8],
-	[1478.3, 941.0, 1485.3, 936.8, 1494.2, 951.4, 1487.3, 955.7],
-	[1489.5, 959.6, 1496.7, 955.8, 1504.7, 970.9, 1497.5, 974.7],
-	[1478.6, 965.5, 1485.8, 961.8, 1493.9, 976.9, 1486.6, 980.7],
-	[1510.5, 945.1, 1517.5, 940.8, 1526.5, 955.5, 1519.5, 959.7],
-]
-const DESKI_PADEL := Vector2(1519.0, 965.0)
-const DESKI_HALL_PITCHES := [4, 5, 6, 7]
-const DESKI_HALL_WALL := Color("#cfd4d8")
-const DESKI_HALL_ROOF := Color("#8d99a3")
-const DESKI_AXIS := Vector2(0.322, 0.947)
-const DESKI_CLUBHOUSE := [Vector2(1491.7, 913.2), Vector2(1498.8, 909.0), Vector2(1503.2, 920.8), Vector2(1499.3, 923.0),
-		Vector2(1491.5, 925.8), Vector2(1486.8, 917.4)]
-const DESKI_CLUBHOUSE_H := 7.6
-const DESKI_CLAY := Color("#b5573a")
-const DESKI_HARD := Color("#3e7396")
+# --- WTS DESKA, Zaruskiego 8 (docs/landmarks/specs/deski.md) ----------------------------------
+
+const DESKI_ORIGIN := Vector2(1613.4, 1229.1)
+const DESKI_AXIS := Vector2(0.88, -0.475)
+const DESKI_CLUB := [1614.4, 1230.9, 1626.1, 1252.4, 1606.2, 1262.8, 1594.1, 1240.0, 1610.4, 1231.5, 1611.0, 1232.6]
+const DESKI_ANNEX := [1607.2, 1280.1, 1619.2, 1273.6, 1627.3, 1288.6, 1626.2, 1289.2, 1628.1, 1292.7, 1617.3, 1298.5]
+const DESKI_SHED := [1688.5, 1290.9, 1678.9, 1302.1, 1674.1, 1298.0, 1683.8, 1286.8]
+const DESKI_CLUB_H := 9.6
+const DESKI_HALL_H := 8.8
+const DESKI_HALL_WALL := Color("#c2c9cb")
+const DESKI_HALL_ROOF := Color("#b9c5d1")
+const DESKI_BRICK := Color("#855c50")
+const DESKI_DOME := Color("#efebdb")
+const DESKI_CLAY := Color("#ad6449")
 const DESKI_PADEL_BLUE := Color("#3a3f44")
 const DESKI_LINE := Color("#f1efe6")
 const DESKI_GLASS := Color("#a9c7d4")
-const DESKI_FRAME := Color("#16191d")
+const DESKI_FRAME := Color("#252f38")
 const DESKI_SHIRTS := [Color("#e8e04a"), Color("#ef5a8a"), Color("#f4f4f0"), Color("#3fb6a8"), Color("#ff8a2a"), Color("#8a6ae0")]
 const DESKI_SKIN := Color("#d9a984")
 
 
 func _find_deski() -> void:
-	# A 0.2 m zone at the clubhouse's corner: the mapped box stays; the courts are only drawn on.
-	var c := Vector2(1503.2, 920.8)
-	_add_site("deski", [PackedVector2Array([c, c + Vector2(0.2, 0), c + Vector2(0.2, 0.2), c + Vector2(0, 0.2)])])
-	sites[-1]["box"] = Rect2(1460.0, 905.0, 85.0, 100.0)
-
-
-func _deski_frame(c: Vector2, axis: Vector2) -> void:
-	_o = c
-	_a = axis
-	_b = Vector2(-axis.y, axis.x)
+	# Only the replaced roofs and nearby LoD2 run centres, clear of the garden sheds.
+	kit_front(DESKI_ORIGIN, DESKI_ORIGIN + DESKI_AXIS)
+	var hall := _urect(-0.7, 75.0, -0.6, 40.6)
+	var club := _grown(_pts(DESKI_CLUB), 1.6)
+	var annex := _grown(_pts(DESKI_ANNEX), 1.5)
+	_add_site("deski", [hall, club, annex, _grown(_pts(DESKI_SHED), 1.0)])
+	sites[-1]["box"] = Rect2(1580.0, 1158.0, 123.0, 182.0)
+	for u: float in [18.0, 39.0, 60.0]:
+		tree_free.append([_w(u, 20.0), 16.0])
+	for u: float in [31.0, 54.0]:
+		tree_free.append([_w(u, -19.0), 15.0])
+	tree_free.append([_w(27.0, 53.0), 11.0])
 
 
 func _build_deski(_site: Dictionary) -> void:
-	_no_roof = true
 	_mode = M_STONE
-	# The closed tennis hall over the four western pitches: walls 7 m, a hipped roof.
-	var hall_c := Vector2.ZERO
-	for k in DESKI_HALL_PITCHES:
-		var q: Array = DESKI_PITCHES[k]
-		for j in 4:
-			hall_c += Vector2(q[j * 2], q[j * 2 + 1]) * (0.25 / DESKI_HALL_PITCHES.size())
-	_deski_frame(hall_c, DESKI_AXIS)
-	var lo := Vector2(INF, INF)
-	var hi := Vector2(-INF, -INF)
-	for k in DESKI_HALL_PITCHES:
-		var q: Array = DESKI_PITCHES[k]
-		for j in 4:
-			var l := _local(Vector2(q[j * 2], q[j * 2 + 1]))
-			lo = Vector2(minf(lo.x, l.x), minf(lo.y, l.y))
-			hi = Vector2(maxf(hi.x, l.x), maxf(hi.y, l.y))
-	var cu := (lo.x + hi.x) * 0.5
-	var cv := (lo.y + hi.y) * 0.5
-	var hu := (hi.x - lo.x) * 0.5 + 3.0
-	var hv := (hi.y - lo.y) * 0.5 + 3.0
-	var gh := _ground_under(_rect(cu, cv, hu, hv))
-	var wall := DESKI_HALL_WALL
-	_prism(_rect(cu, cv, hu, hv), gh - 0.3, gh + 7.0, wall, Color(0, 0, 0, 0), M_STONE)
-	# A dark window band under the eaves and a lit door bay on the south-east end.
-	_lbox(cu, cv, hu + 0.06, hv + 0.06, gh + 4.6, gh + 5.8, Color("#38424d"), M_STONE)
-	_frustum(_rect(cu, cv, hu + 0.4, hv + 0.4), gh + 7.0, _rect(cu, cv, hu * 0.55, hv * 0.55), gh + 9.6, DESKI_HALL_ROOF, DESKI_HALL_ROOF.lightened(0.05))
-	_lbox(cu + hu, cv, 0.3, 2.2, gh, gh + 3.2, Color("#ffe9b0"), M_LAMP)
-	var hall_ring := _rect(cu, cv, hu, hv)
-	_collide(hall_ring)
-	# The one outdoor padel court beside the hall, with four players and four floodlights.
-	_deski_frame(DESKI_PADEL, DESKI_AXIS)
-	var gp: float = map.terrain_height(DESKI_PADEL.x, DESKI_PADEL.y)
-	_deski_padel(gp, 0)
-	_collide(_rect(0.0, 0.0, 10.0, 5.0))
+	kit_front(DESKI_ORIGIN, DESKI_ORIGIN + DESKI_AXIS)
+	var hall := _urect(0.0, 74.2, 0.0, 39.9)
+	_g = _ground_under(hall)
+	_prism(hall, _g - 0.7, _g + DESKI_HALL_H, DESKI_HALL_WALL, Color.TRANSPARENT)
+	_gable(-0.2, 74.4, 19.95, 20.15, _g + DESKI_HALL_H, 1.2, DESKI_HALL_WALL, DESKI_HALL_ROOF)
+	_collide(hall)
+	for i in 9:
+		var u := 5.5 + i * 7.9
+		var a := _w(u - 0.25, 19.7)
+		var b := _w(u + 0.25, 19.7)
+		var c := _w(u + 0.25, 23.3)
+		var d := _w(u - 0.25, 23.3)
+		var high := _g + DESKI_HALL_H + 1.27
+		_quad(Vector3(a.x, high, a.y), Vector3(b.x, high, b.y), Vector3(c.x, high - 0.20, c.y),
+				Vector3(d.x, high - 0.20, d.y), Vector3.UP, Color("#71828f"))
+
+	var club := kit_ccw(_pts(DESKI_CLUB))
+	var gc := _ground_under(club)
+	_prism(club, gc - 0.55, gc + DESKI_CLUB_H, DESKI_BRICK, Color("#727b81"))
+	_collide(club)
+	_parapet(club, gc + DESKI_CLUB_H, 0.42, Color("#b5b7b4"))
+	for at: Vector2 in [Vector2(-14.0, 13.0), Vector2(-8.0, 20.0), Vector2(-9.2, 9.0)]:
+		_lbox(at.x, at.y, 1.8, 3.2, gc + DESKI_CLUB_H, gc + DESKI_CLUB_H + 0.85, Color("#9aa1a2"))
+	_lbox(-11.0, 16.5, 6.2, 0.55, gc + DESKI_CLUB_H, gc + DESKI_CLUB_H + 0.56, Color("#b5b9b9"))
+	_lbox(-14.5, 9.5, 0.60, 7.4, gc + DESKI_CLUB_H, gc + DESKI_CLUB_H + 0.48, Color("#b5b9b9"))
+
+	var annex := kit_ccw(_pts(DESKI_ANNEX))
+	var ga := _ground_under(annex)
+	_prism(annex, ga - 0.55, ga + 3.7, Color("#88746c"), Color("#815657"))
+	_hip(-25.0, 53.2, 6.6, 10.5, ga + 3.7, 0.85, Color("#815657"))
+	_collide(annex)
+	var shed := kit_ccw(_pts(DESKI_SHED))
+	var gs := _ground_under(shed)
+	_prism(shed, gs - 0.45, gs + 3.1, Color("#777873"), Color("#939b9c"))
+	_collide(shed)
+
+	# The balloon's base follows the three clay-pitch footprints, not the mapped hall.
+	var balloon := _urect(15.0, 72.0, -37.0, -2.0)
+	var gd := _ground_under(balloon)
+	_prism(balloon, gd - 0.55, gd + 1.0, DESKI_BRICK, Color.TRANSPARENT)
+	_deski_balloon(gd + 1.0)
+	_collide(balloon)
+	var clay := _urect(-20.0, 13.0, -35.0, -18.0)
+	var gt := _ground_under(clay)
+	_prism(clay, gt - 0.3, gt + 0.13, DESKI_CLAY, DESKI_CLAY)
+	_gable(-20.0, 13.0, -26.5, 8.5, gt + 4.0, 1.5, Color("#a7a99d"), Color("#c4c5b6"))
+
+	var terrace := _urect(-19.0, -14.3, 42.5, 64.5)
+	var gy := _ground_under(terrace)
+	_prism(terrace, gy - 0.35, gy + 0.25, Color("#836a53"), Color("#a1876b"))
+	_lbox(-16.65, 53.5, 2.45, 11.25, gy + 3.0, gy + 3.26, DESKI_DOME, M_STONE, DESKI_DOME)
+	for v: float in [43.0, 49.8, 57.2, 64.0]:
+		_prism(_rect(-14.45, v, 0.065, 0.065), gy + 0.2, gy + 3.0, DESKI_FRAME, Color.TRANSPARENT)
+		for side: float in [-1.0, 1.0]:
+			_lbox(-16.65 + side * 1.3, v, 0.85, 0.035, gy + 3.26, gy + 3.28, Color("#c5c7bb"))
+
+	_no_roof = true
+	_club_ground(Rect2(-14.0, 69.0, 35.0, 27.0), Color("#747b7d"))
+	for u: float in [25.1, 42.7, 60.3]:
+		_lbox(u, -19.5, 8.1, 15.0, gd - 0.38, gd + 0.06, DESKI_CLAY, M_STONE, DESKI_CLAY)
+	_deski_parking_and_courts()
+	_collide(_rect(0.0, 0.0, 10.3, 5.3))
+	_g = _ground_under(hall)
+	_deski_hall_facades(hall, _g)
+	_deski_club_facades(club, gc)
+
+
+func _deski_hall_facades(hall: PackedVector2Array, ground: float) -> void:
+	var rhythms := {
+		0: [-2, 1, -2, 1, -4, 1, -2],
+		1: [-1, 2, 2, -2],
+		2: [-2, 1, -2, 1, -4, 1, -2],
+		3: [-1, 2, 2, -2],
+	}
+	_g = ground
+	for i in hall.size():
+		var a := hall[i]
+		var b := hall[(i + 1) % hall.size()]
+		var width := kit_front_out(a, b, _out(hall, a, b))
+		kit_night("industrial")
+		kit_flat(0.0)
+		kit_shade(0.0, width, ground + DESKI_HALL_H, 0.48, DESKI_HALL_WALL)
+		_kquad(0.0, width, ground + 0.12, ground + 1.13, 0.035, Color("#777b79"))
+		var cols := kit_rhythm(0.7, width - 0.7, rhythms[i])
+		for u: float in cols:
+			var hw := 2.4 if width < 50.0 else 2.1
+			kit_ribbon(u - hw, u + hw, ground + 5.7, 1.12, 1.7, DESKI_FRAME, Color("#758c9b"))
+		if i == 2:
+			kit_casement(width * 0.76, ground + 0.12, 2.9, 1.35, DESKI_FRAME,
+					Color("#576674"), Bars.MULLION, false)
+
+
+func _deski_club_facades(club: PackedVector2Array, ground: float) -> void:
+	_g = ground
+	for i in club.size():
+		var a := club[i]
+		var b := club[(i + 1) % club.size()]
+		if a.distance_to(b) < 10.0:
+			continue
+		var out := _out(club, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_night("industrial")
+		kit_flat(0.0)
+		kit_shade(0.0, width, ground + DESKI_CLUB_H, 0.42, DESKI_BRICK)
+		var entry := out.dot(Vector2(0.48, 0.88)) > 0.85
+		_kquad(0.0, width, ground + 0.04, ground + (0.12 if entry else 1.15), 0.03, Color("#625451"))
+		var rhythm := [1, 2, 2, -1, 1] if entry else [1, 1, -2, 2]
+		var cols := kit_rhythm(0.4, width - 0.4, rhythm)
+		kit_joints(0.18, width - 0.18, ground + 3.64, ground + 8.93, 0.68, 10.0, DESKI_BRICK)
+		kit_casements(cols, [ground + 5.05], 2.37, 1.18, DESKI_FRAME,
+				Color("#6f8793"), Bars.TEE, false)
+		if entry:
+			for j in cols.size():
+				var u: float = cols[j]
+				var hw := 1.7 if j == 1 or j == 2 else 0.94
+				kit_shopfront(u, ground + 0.12, ground + 2.75, hw, DESKI_FRAME, Color("#6f8793"),
+						DESKI_BRICK.darkened(0.22))
+			kit_lobby(cols[1] - 1.54, cols[1] + 1.01, 2.64, Color("#e9b87f"))
+			_kquad(width * 0.5 - 3.3, width * 0.5 + 3.3, ground + 9.69, ground + 11.37, 0.16, DESKI_FRAME)
+			_club_letters("DESKA", width * 0.50, ground + 9.85, 0.19, Color("#69dff2"))
+
+
+## Lit lettering on the same mesh as the pavilion wall.
+func _club_letters(word: String, centre: float, y: float, pixel: float, col: Color) -> void:
+	var cursor := centre - PixelFont.width(word) * pixel * 0.5
+	for letter in word:
+		var pixels := PixelFont.pixels(letter)
+		var width := PixelFont.char_width(letter)
+		for row in PixelFont.ROWS:
+			var first := -1
+			for column in width + 1:
+				if pixels.has(Vector2i(column, row)):
+					if first < 0:
+						first = column
+				elif first >= 0:
+					var bottom := y + (PixelFont.BODY + 6 - row) * pixel
+					_kquad(cursor + first * pixel, cursor + column * pixel, bottom, bottom + pixel, 0.19, col, M_LAMP)
+					first = -1
+		cursor += (width + PixelFont.GAP) * pixel
+
+
+func _deski_parking_and_courts() -> void:
+	kit_front(DESKI_ORIGIN, DESKI_ORIGIN + DESKI_AXIS)
+	_no_roof = true
+	for i in 8:
+		var u := -11.0 + i * 3.8
+		for v: float in [70.0, 90.7]:
+			_club_ground(Rect2(u, v, 0.13, 4.9), Color("#bfc5bd"), 0.17)
+	var g := _ground_under(_urect(-20.0, 13.0, -35.0, -18.0))
+	for u: float in [-19.5, 12.5]:
+		for v: float in [-34.5, -18.5]:
+			_prism(_rect(u, v, 0.10, 0.10), g, g + 4.0, DESKI_FRAME, Color.TRANSPARENT)
+	for v: float in [-31.98, -21.02]:
+		_club_ground(Rect2(-15.38, v, 23.76, 0.11), DESKI_LINE, 0.2)
+	for u: float in [-15.38, 8.38]:
+		_club_ground(Rect2(u, -31.87, 0.11, 10.85), DESKI_LINE, 0.2)
+
+	var at := _w(27.0, 53.0)
+	kit_front(at, at + DESKI_AXIS)
+	# The lawn rises across the court. Level the playing surface and sink its
+	# foundation into the lowest edge instead of burying one service box.
+	var court_y := -INF
+	var footing := INF
+	for u: float in [-10.3, 0.0, 10.3]:
+		for v: float in [-5.3, 0.0, 5.3]:
+			var p := _w(u, v)
+			var level: float = map.terrain_height(p.x, p.y)
+			court_y = maxf(court_y, level)
+			footing = minf(footing, level)
+	_deski_padel(court_y, footing - 0.2, 0)
 	for su: float in [-1.0, 1.0]:
 		for sv: float in [-1.0, 1.0]:
-			var u := su * 11.2
-			var v := sv * 6.4
-			_lbox(u, v, 0.12, 0.12, gp, gp + 7.0, DESKI_FRAME.lightened(0.08), M_STONE)
-			_lbox(u, v - sv * 0.35, 0.5, 0.4, gp + 7.0, gp + 7.3, Color("#fff4cf"), M_LAMP)
-	# The club's tube on the clubhouse.
-	var ring := PackedVector2Array(DESKI_CLUBHOUSE)
-	var gc := _ground_under(ring)
-	_crown_signs(ring, gc + DESKI_CLUBHOUSE_H + 0.6, "DESKA", Color(0.25, 0.85, 1.0), 0.0, 0.6)
+			var u := su * 10.8
+			var v := sv * 6.15
+			var p := _w(u, v)
+			_lbox(u, v, 0.09, 0.09, map.terrain_height(p.x, p.y), court_y + 6.25, DESKI_FRAME)
+			var lamp := Color("#fff0cf")
+			_prism(_rect(u, v - sv * 0.32, 0.36, 0.28), court_y + 6.25, court_y + 6.48, lamp, lamp, M_LAMP, M_LAMP)
 	_no_roof = false
 
 
-## One padel court in the current frame: 10 x 20 m of blue, white lines, glass back walls and
+## A low elliptical barrel with the last bays rolling down towards the end walls.
+func _deski_balloon(spring: float) -> void:
+	var sections := [Vector3(15.0, 0.74, 0.51), Vector3(16.5, 0.91, 0.79),
+		Vector3(19.0, 0.99, 0.96), Vector3(22.0, 1.0, 1.0), Vector3(65.0, 1.0, 1.0),
+		Vector3(68.0, 0.99, 0.96), Vector3(70.5, 0.91, 0.79), Vector3(72.0, 0.74, 0.51)]
+	var previous: Array[Vector3] = []
+	for section: Vector3 in sections:
+		var arc: Array[Vector3] = []
+		for j in 17:
+			var angle := PI * float(j) / 16.0
+			var p := _w(section.x, -19.5 - 17.5 * section.y * cos(angle))
+			arc.append(Vector3(p.x, spring + 10.1 * section.z * sin(angle), p.y))
+		for j in 16:
+			if not previous.is_empty():
+				var normal := (previous[j] - arc[j]).cross(arc[j + 1] - arc[j]).normalized()
+				_quad(previous[j], arc[j], arc[j + 1], previous[j + 1], normal, DESKI_DOME)
+			if section.x == 15.0 or section.x == 72.0:
+				var foot := arc[j]
+				foot.y = spring
+				var next_foot := arc[j + 1]
+				next_foot.y = spring
+				var dir := -_a if section.x == 15.0 else _a
+				var out := Vector3(dir.x, 0.0, dir.y)
+				if j < 15:
+					_club_triangle(foot, next_foot, arc[j + 1], out, DESKI_DOME)
+				if j > 0:
+					_club_triangle(foot, arc[j + 1], arc[j], out, DESKI_DOME)
+		previous = arc
+	for edge: float in [-1.0, 1.0]:
+		for j in [0, 1, 5, 6]:
+			var s0: Vector3 = sections[j]
+			var s1: Vector3 = sections[j + 1]
+			var a := _w(s0.x, -19.5 + edge * 17.5)
+			var b := _w(s1.x, -19.5 + edge * 17.5)
+			var c := _w(s1.x, -19.5 + edge * s1.y * 17.5)
+			var d := _w(s0.x, -19.5 + edge * s0.y * 17.5)
+			if not b.is_equal_approx(c):
+				_club_triangle(Vector3(a.x, spring, a.y), Vector3(b.x, spring, b.y),
+						Vector3(c.x, spring, c.y), Vector3.UP, DESKI_BRICK)
+			if not a.is_equal_approx(d):
+				_club_triangle(Vector3(a.x, spring, a.y), Vector3(c.x, spring, c.y),
+						Vector3(d.x, spring, d.y), Vector3.UP, DESKI_BRICK)
+
+
+func _club_triangle(a: Vector3, b: Vector3, c: Vector3, normal: Vector3, colour: Color) -> void:
+	_tri(a, b, c, normal, colour, Vector2(-1.0, -1.0), Vector2(-1.0, -1.0), Vector2(-1.0, -1.0), -1.0)
+
+
+## Drape sports ground and paint onto the same terrain as the city.
+func _club_ground(area: Rect2, colour: Color, lift := 0.08) -> void:
+	var nx := maxi(1, ceili(area.size.x / 9.0))
+	var nz := maxi(1, ceili(area.size.y / 9.0))
+	var step := area.size / Vector2(nx, nz)
+	for j in nz:
+		for i in nx:
+			var low := area.position + Vector2(i, j) * step
+			var ring := _rect(low.x + step.x * 0.5, low.y + step.y * 0.5, step.x * 0.5, step.y * 0.5)
+			var verts: Array[Vector3] = []
+			for p in ring:
+				verts.append(Vector3(p.x, map.terrain_height(p.x, p.y) + lift, p.y))
+			_quad(verts[0], verts[1], verts[2], verts[3], Vector3.UP, colour)
+
+
+# --- Przystań Warszafka (docs/landmarks/specs/plaza_przystan.md) -----------------------------
+
+const PLAZA_ORIGIN := Vector2(1472.0, 933.0)
+const PLAZA_AXIS := Vector2(0.855, -0.519)
+const PLAZA_BAR := [1478.6, 922.3, 1482.4, 928.3, 1484.2, 931.5, 1465.6, 942.7, 1462.4, 937.4, 1460.0, 933.5]
+const PLAZA_KIOSK := [1491.7, 913.2, 1498.8, 909.0, 1502.4, 914.7, 1501.2, 915.4, 1500.4, 915.9, 1503.2, 920.8,
+		1500.8, 922.2, 1499.3, 923.0, 1491.5, 925.8, 1486.8, 917.4, 1492.3, 914.2]
+const PLAZA_WALL := Color("#a98160")
+const PLAZA_ROOF := Color("#687685")
+const PLAZA_FRAME := Color("#282b2a")
+const PLAZA_SAND := Color("#ecddbb")
+const PLAZA_DECK := Color("#a87d5d")
+const PLAZA_WHITE := Color("#efeadd")
+
+
+func _find_plaza_przystan() -> void:
+	_add_site("plaza_przystan", [_grown(_pts(PLAZA_BAR), 1.4), _grown(_pts(PLAZA_KIOSK), 1.1)])
+	sites[-1]["box"] = Rect2(1456.0, 902.0, 89.0, 106.0)
+	kit_front(PLAZA_ORIGIN, PLAZA_ORIGIN + PLAZA_AXIS)
+	for at: Vector2 in [Vector2(0, 23), Vector2(24, 25), Vector2(20, 52), Vector2(0, 48), Vector2(8, 72)]:
+		tree_free.append([_w(at.x, at.y), 11.0])
+
+
+func _build_plaza_przystan(_site: Dictionary) -> void:
+	_mode = M_STONE
+	kit_front(PLAZA_ORIGIN, PLAZA_ORIGIN + PLAZA_AXIS)
+	var bar := _urect(-10.85, 10.85, -5.7, 5.3)
+	var gb := _ground_under(bar)
+	_prism(bar, gb - 0.6, gb + 3.35, PLAZA_WALL, Color.TRANSPARENT)
+	_gable(-11.05, 11.05, -0.2, 5.7, gb + 3.35, 1.1, PLAZA_WALL, PLAZA_ROOF)
+	_collide(bar)
+	var kiosk := kit_ccw(_pts(PLAZA_KIOSK))
+	var gk := _ground_under(kiosk)
+	_prism(kiosk, gk - 0.6, gk + 3.35, PLAZA_WALL, PLAZA_ROOF)
+	var kiosk_top := _urect(24.8, 33.1, -5.4, 4.4)
+	_prism(kiosk_top, gk + 3.35, gk + 3.78, PLAZA_ROOF.darkened(0.13), PLAZA_ROOF)
+	_collide(kiosk)
+
+	_no_roof = true
+	# One connected sand bed. The mapped rectangles are the lines of play within it.
+	_club_ground(Rect2(-12.0, 8.0, 50.0, 50.0), PLAZA_SAND, 0.14)
+	_club_ground(Rect2(-13.3, 58.0, 46.8, 23.0), PLAZA_SAND, 0.14)
+	_club_ground(Rect2(3.0, 81.0, 24.0, 8.0), PLAZA_SAND, 0.14)
+	var upper_deck := _urect(-10.7, 36.5, 4.7, 10.2)
+	var lower_deck := _urect(9.9, 18.3, 10.2, 56.0)
+	var deck_y := _ground_under(upper_deck) + 0.48
+	var deck_end := _w(14.1, 51.0)
+	var tent_y: float = map.terrain_height(deck_end.x, deck_end.y) + 0.48
+	_prism(upper_deck, deck_y - 0.75, deck_y, PLAZA_DECK.darkened(0.2), PLAZA_DECK)
+	var deck_verts: Array[Vector3] = []
+	for i in lower_deck.size():
+		var p := lower_deck[i]
+		deck_verts.append(Vector3(p.x, deck_y if i < 2 else tent_y, p.y))
+	_quad(deck_verts[0], deck_verts[1], deck_verts[2], deck_verts[3], Vector3.UP, PLAZA_DECK)
+	for u: float in [-5.8, 3.6, 23.0, 31.7]:
+		_barge_umbrella(u, 7.4, deck_y, 1.45, PLAZA_WHITE)
+	for v: float in [17.0, 28.0, 39.0]:
+		_barge_umbrella(14.0, v, lerpf(deck_y, tent_y, (v - 10.2) / 45.8), 1.35, PLAZA_WHITE)
+	for v: float in [14.0, 25.2, 36.4, 47.6]:
+		var floor_y := lerpf(deck_y, tent_y, (v - 10.2) / 45.8)
+		_lbox(17.9, v, 0.10, 0.10, floor_y, floor_y + 0.87, PLAZA_FRAME)
+		var lamp := Color("#ffdda3")
+		_prism(_rect(17.9, v, 0.13, 0.13), floor_y + 0.87, floor_y + 1.06, lamp, lamp, M_LAMP, M_LAMP)
+
+	_plaza_courts()
+	_no_roof = false
+	var tent := _circle(deck_end, 3.6, 12)
+	_prism(tent, tent_y + 2.35, tent_y + 2.62, PLAZA_WHITE, Color.TRANSPARENT)
+	_pyramid(tent, tent_y + 2.62, tent_y + 3.85, PLAZA_WHITE)
+	for i in range(0, tent.size(), 2):
+		var local := _local(tent[i])
+		_prism(_rect(local.x, local.y, 0.065, 0.065), tent_y - 0.08, tent_y + 2.35, PLAZA_WHITE, Color.TRANSPARENT)
+	_plaza_facades(bar, kiosk, gb, gk)
+
+
+func _plaza_facades(bar: PackedVector2Array, kiosk: PackedVector2Array, gb: float, gk: float) -> void:
+	_g = gb
+	for i in bar.size():
+		var a := bar[i]
+		var b := bar[(i + 1) % bar.size()]
+		var width := kit_front_out(a, b, _out(bar, a, b))
+		kit_night("public_dark")
+		kit_flat(0.0)
+		if i == 2:
+			var cols := kit_rhythm(0.6, width - 0.6, [1, 2, 2, -1, 1])
+			for j in cols.size():
+				var u: float = cols[j]
+				var hw := 2.4 if j == 1 or j == 2 else 1.1
+				kit_shopfront(u, gb + 0.11, gb + 2.55, hw, PLAZA_FRAME, Color("#819097"), PLAZA_ROOF)
+				if j == 1 or j == 2:
+					kit_lobby(u - hw + 0.12, u + hw * 0.39, 2.45, Color("#e7b179"), true)
+			_kquad(1.0, width - 1.0, gb + 2.62, gb + 3.87, 0.16, PLAZA_FRAME)
+			_club_letters("PRZYSTAŃ WARSZAFKA", width * 0.5, gb + 2.75, 0.12, Color("#f5dbac"))
+		else:
+			kit_shade(0.0, width, gb + 3.35, 0.46, PLAZA_WALL)
+			_kquad(0.0, width, gb + 0.05, gb + 0.65, 0.03, PLAZA_WALL.darkened(0.31))
+			var rhythm := [1, -2, 1, -2, 1] if i == 3 else [1, -2, 1]
+			kit_casements(kit_rhythm(0.5, width - 0.5, rhythm), [gb + 1.04], 1.43, 0.83,
+					PLAZA_FRAME, Color("#819097"), Bars.MULLION, false)
+
+	_g = gk
+	for i in kiosk.size():
+		var a := kiosk[i]
+		var b := kiosk[(i + 1) % kiosk.size()]
+		if a.distance_to(b) < 4.5:
+			continue
+		var out := _out(kiosk, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_night("public_dark")
+		kit_flat(0.0)
+		kit_shade(0.0, width, gk + 3.35, 0.40, PLAZA_WALL)
+		var cols := kit_rhythm(0.5, width - 0.5, [1, -1, 2, 1])
+		kit_casements(cols, [gk + 1.1], 1.5, minf(0.57, width * 0.085),
+				PLAZA_FRAME, Color("#819097"), Bars.MULLION, false)
+		if out.dot(PLAZA_AXIS) > 0.8:
+			kit_edge_line(Vector2(width * 0.5 - 0.23, gk + 2.98), Vector2(width * 0.5 + 0.23, gk + 2.98),
+					Color("#ffcf91"), 0.18)
+
+
+## The eight dark net lines visible across the mapped sand courts.
+func _plaza_courts() -> void:
+	for at: Vector2 in [Vector2(-6.8, 18.5), Vector2(5.3, 18.7), Vector2(-7.7, 40.1), Vector2(4.7, 40.6),
+			Vector2(31.3, 18.5), Vector2(30.8, 38.9), Vector2(11.2, 76.0), Vector2(21.2, 78.2)]:
+		var centre := _w(at.x, at.y)
+		var g: float = map.terrain_height(centre.x, centre.y)
+		var line := Color("#b9a781")
+		for side: float in [-1.0, 1.0]:
+			_club_ground(Rect2(at.x + side * 4.0 - 0.055, at.y - 8.0, 0.11, 16.0), line, 0.23)
+			_club_ground(Rect2(at.x - 4.05, at.y + side * 8.0 - 0.055, 8.1, 0.11), line, 0.23)
+			_prism(_rect(at.x + side * 4.3, at.y, 0.09, 0.09), g, g + 2.65, Color("#746858"), Color.TRANSPARENT)
+		var a := _w(at.x - 4.3, at.y)
+		var b := _w(at.x + 4.3, at.y)
+		_wall(a, b, g + 1.64, g + 2.48, _b, Color("#3c4448"))
+		_wall(a, b, g + 2.48, g + 2.57, _b, Color("#d8cfac"))
+
+	var rail := Color("#696455")
+	for edge: Vector4 in [Vector4(-12.0, 10.4, -12.0, 58.0), Vector4(37.8, 9.4, 37.8, 57.9),
+			Vector4(-13.0, 58.0, -13.0, 80.9), Vector4(33.2, 58.0, 33.2, 81.0),
+			Vector4(-13.0, 81.0, 3.0, 81.0), Vector4(3.0, 88.7, 27.0, 88.7)]:
+		var a := _w(edge.x, edge.y)
+		var b := _w(edge.z, edge.w)
+		var n := ceili(a.distance_to(b) / 6.0)
+		for i in n:
+			var p := a.lerp(b, i / float(n))
+			var q := a.lerp(b, (i + 1.0) / n)
+			var y: float = map.terrain_height(p.x, p.y)
+			var yy: float = map.terrain_height(q.x, q.y)
+			var normal := Vector3(b.y - a.y, 0.0, a.x - b.x).normalized()
+			_quad(Vector3(p.x, y + 0.52, p.y), Vector3(q.x, yy + 0.52, q.y),
+					Vector3(q.x, yy + 0.83, q.y), Vector3(p.x, y + 0.83, p.y), normal, rail)
+			var local := _local(p)
+			_prism(_rect(local.x, local.y, 0.09, 0.09), y, y + 1.02, rail, Color.TRANSPARENT)
+
+
+## One padel court in the current frame: 10 x 20 m of charcoal, white lines, glass back walls and
 ## glass on the first 4 m of the sides, a mesh fence between (posts and a top rail), the net.
-func _deski_padel(g: float, idx: int) -> void:
-	_lbox(0.0, 0.0, 10.3, 5.3, g - 0.2, g + 0.04, DESKI_PADEL_BLUE.darkened(0.3), M_STONE, DESKI_PADEL_BLUE.darkened(0.3))
-	# The surface is lit: the court is open round the clock, its floodlights glow at night.
-	_prism(_rect(0.0, 0.0, 10.0, 5.0), g + 0.04, g + 0.06, DESKI_PADEL_BLUE.darkened(0.25), DESKI_PADEL_BLUE.darkened(0.25), M_LAMP, M_LAMP)
+func _deski_padel(g: float, footing: float, idx: int) -> void:
+	_lbox(0.0, 0.0, 10.3, 5.3, footing, g + 0.04, DESKI_PADEL_BLUE.darkened(0.3), M_STONE, DESKI_PADEL_BLUE.darkened(0.3))
+	# A dim spill on the playing surface sits below the four bright lamp heads.
+	_prism(_rect(0.0, 0.0, 10.0, 5.0), g + 0.04, g + 0.06, DESKI_PADEL_BLUE,
+			DESKI_PADEL_BLUE, M_MEMBRANE, M_MEMBRANE)
 	var lc := DESKI_LINE
 	for sv: float in [-1.0, 1.0]:
 		_lbox(0.0, sv * 4.85, 9.9, 0.05, g + 0.06, g + 0.075, lc, M_STONE, lc)
@@ -403,11 +742,12 @@ func _deski_padel(g: float, idx: int) -> void:
 			_lbox(su * 8.0, sv * 5.2, 2.0, 0.04, g, g + 3.0, gl, M_STONE, DESKI_FRAME)
 			# the mesh above and between: three posts and a rail
 			_lbox(su * 3.5, sv * 5.2, 0.05, 0.05, g, g + 3.0, DESKI_FRAME, M_STONE)
-			_lbox(0.0, sv * 5.2, 5.0, 0.03, g + 2.9, g + 3.0, DESKI_FRAME, M_STONE)
 		_lbox(su * 10.1, 0.0, 0.07, 5.25, g + 3.0, g + 3.08, DESKI_FRAME, M_STONE)
 		# The black mesh above the back glass to 4 m, on a top rail.
 		_lbox(su * 10.1, 0.0, 0.02, 5.2, g + 3.08, g + 3.95, Color("#22262b"), M_STONE)
 		_lbox(su * 10.1, 0.0, 0.07, 5.25, g + 3.95, g + 4.03, DESKI_FRAME, M_STONE)
+	for sv: float in [-1.0, 1.0]:
+		_lbox(0.0, sv * 5.2, 5.0, 0.03, g + 2.9, g + 3.0, DESKI_FRAME, M_STONE)
 	# Two beige DESKA deckchairs on the lawn by the side glass (F's photos): a sling on a black frame.
 	if idx == 0:
 		for k in 2:
@@ -1047,6 +1387,125 @@ func _magenta_dark() -> Color:
 # roofs, terraces with umbrellas and bulbs; the containers are corrugated shipping boxes with a
 # lit hatch, an awning and deck chairs; timber deck strips with leżaki line the water's edge.
 # Parody names only (no real bar's name on a sign or a card).
+
+
+# --- Dyrekcja Wodociągów (docs/landmarks/specs/mpwik.md) ----------------------------------------
+
+# The pale stone and charcoal deck follow the street photos and existing photo-front palette.
+const MPWIK_WALL := Color("#b4b2a8")
+const MPWIK_ACCENT := Color("#676b6d")
+const MPWIK_FRAME := Color("#e4e4dc")
+const MPWIK_GLASS := Color("#566d78")
+const MPWIK_LOBBY := Color("#bca888")
+const MPWIK_ROOF := Color("#6c6a66")
+const MPWIK_SERVICE_ROOF := Color("#747572")
+const MPWIK_DECK := 21.25
+# Edge numbers follow the simplified survey ring from its north-east corner.
+# kit_front_out walks the square from the entrance north, and Nowogrodzka from west to east.
+const MPWIK_STREET_BAYS := {
+	0: [1, 1.05], 2: [0.9, 1, 1, 1, 1, -0.35],
+	5: [1], 7: [1, 1, 1, 1, 1, -0.30], 9: [0.85],
+}
+const MPWIK_REAR_BAYS := {10: 3, 11: 2, 12: 2, 17: 2, 24: 3}
+
+
+## The headquarters is north of the Filtry precinct, on the Nowogrodzka corner.
+func _build_mpwik(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	var ring := kit_ccw(_simplify(outline, 0.3))
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var deck := _g + MPWIK_DECK
+	_prism(ring, _g - 1.1, deck, MPWIK_WALL, MPWIK_ROOF)
+	_collide(ring)
+
+	# The west return rises through the main deck. The surveyed step cuts across the return's foot.
+	var west_cut := _pts([-2010.0, 937.0, -1972.8, 937.0, -1983.8, 996.0, -2010.0, 996.0])
+	var west := kit_ccw(_largest(Geometry2D.intersect_polygons(ring, west_cut)))
+	var eave := _g + 23.5
+	_prism(west, deck, eave, MPWIK_WALL, Color.TRANSPARENT)
+	_frustum(west, eave, _ring_out(west, -0.65), _g + 24.0, MPWIK_ROOF, MPWIK_ROOF)
+
+	# The low saddle and setback stair head sit above the courtyard elbow.
+	var saddle := _pts([-1964.2, 962.6, -1961.2, 960.1, -1959.25, 961.65,
+		-1952.8, 963.0, -1950.4, 965.6, -1955.9, 972.9, -1959.9, 971.3, -1962.9, 966.2])
+	var stair_head := _pts([-1963.5, 962.75, -1961.05, 960.75, -1957.15, 964.3,
+		-1959.45, 967.2, -1962.5, 965.3])
+	_prism(saddle, deck, _g + 22.65, MPWIK_WALL, MPWIK_SERVICE_ROOF)
+	_prism(stair_head, _g + 22.65, _g + 24.9, MPWIK_WALL, MPWIK_SERVICE_ROOF)
+
+	var east_upstand := _pts([-1949.8, 942.0, -1947.1, 941.3, -1949.8, 962.3, -1952.5, 962.0])
+	var south_upstand := _pts([-1977.5, 978.5, -1960.1, 971.7, -1959.3, 974.35, -1976.5, 981.0])
+	for upstand: PackedVector2Array in [east_upstand, south_upstand]:
+		_prism(upstand, deck, _g + 22.25, MPWIK_SERVICE_ROOF, MPWIK_SERVICE_ROOF)
+
+	_mpwik_facades(ring)
+
+
+func _mpwik_facades(ring: PackedVector2Array) -> void:
+	var upper := [_g + 6.85, _g + 10.70, _g + 14.55]
+	for i: int in MPWIK_STREET_BAYS:
+		var a := ring[i]
+		var b := ring[i + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("office_rows", MPWIK_DECK)
+		var bays := kit_rhythm(0.65, width - 0.65, MPWIK_STREET_BAYS[i])
+		kit_casements(bays, upper, 2.30, 0.79, MPWIK_FRAME, MPWIK_GLASS, Bars.CROSS)
+		kit_casements(bays, [_g + 2.15], 3.04, 0.79, MPWIK_FRAME, MPWIK_GLASS, Bars.CROSS)
+		kit_lesenes(0.05, width - 0.05, _g - 0.25, _g + 1.8, 1, MPWIK_ACCENT, width - 0.10)
+		kit_panes(bays, [_g + 0.55], 1.04, 0.62, MPWIK_GLASS.darkened(0.43), 0.085, false)
+		# The 9 cm course breaks stay visible at the low graphics scale.
+		for course: int in range(1, 8):
+			kit_shade(0.04, width - 0.04, _g + 1.84 + course * 0.455, 0.09, MPWIK_WALL.lightened(0.12))
+		kit_ledge(0.04, width - 0.04, _g + 5.52, 0.22, MPWIK_WALL, 0.13)
+		kit_shade(0.05, width - 0.05, _g + MPWIK_DECK - 0.18, 0.23, MPWIK_WALL)
+
+	for i: int in MPWIK_REAR_BAYS:
+		var a := ring[i]
+		var b := ring[i + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("office_rows", MPWIK_DECK)
+		kit_panes(_spread(0.65, width - 0.65, MPWIK_REAR_BAYS[i]),
+				[_g + 2.35, _g + 7.0, _g + 10.85, _g + 14.70], 1.10, 2.0, MPWIK_GLASS)
+
+	var width := kit_front_out(ring[3], ring[4], _out(ring, ring[3], ring[4]))
+	_mpwik_entrance(width)
+
+
+## The entrance retains the chamfer's three bays below one broad upper window.
+func _mpwik_entrance(width: float) -> void:
+	kit_night("office_rows", MPWIK_DECK)
+	var bays := kit_rhythm(0.65, width - 0.65, [1, 1.25, 1])
+	var middle := width * 0.5
+	kit_casements(bays, [_g + 6.85, _g + 10.70], 2.38, 0.73,
+			MPWIK_FRAME, MPWIK_GLASS, Bars.CROSS)
+	kit_casements([bays[0], bays[2]], [_g + 2.18], 2.04, 0.67,
+			MPWIK_FRAME, MPWIK_GLASS, Bars.CROSS)
+	kit_lesenes(1.00, width - 1.00, _g + 5.25, _g + 13.62, 4, MPWIK_WALL.lightened(0.16), 0.48)
+	kit_ribbon(middle - 3.32, middle + 3.32, _g + 14.55, 2.35, 1.34, MPWIK_FRAME, MPWIK_GLASS)
+	kit_ledge(middle - 3.88, middle + 3.88, _g + 13.68, 0.78, MPWIK_ACCENT, 0.20)
+	kit_canopy(middle, _g + 5.22, 4.0, 1.8, MPWIK_ACCENT, MPWIK_WALL)
+
+	kit_ledge(0.05, middle - 2.30, _g - 0.25, 2.05, MPWIK_ACCENT, 0.07)
+	kit_ledge(middle + 2.30, width - 0.05, _g - 0.25, 2.05, MPWIK_ACCENT, 0.07)
+	# The course slabs form the stair treads. The wall collision remains on the signed ring.
+	kit_ledge(middle - 2.28, middle + 2.28, _g - 0.45, 0.66, MPWIK_ACCENT, 1.83)
+	for step: int in range(1, 6):
+		kit_ledge(middle - 2.28, middle + 2.28, _g + step * 0.21, 0.21,
+				MPWIK_ACCENT, 1.83 - step * 0.28)
+	kit_gateway(middle, _g + 1.26, 3.13, 1.18, MPWIK_ACCENT, false)
+	kit_face(0.09)
+	kit_gateway(bays[2] + 0.64, _g + 0.12, 1.66, 0.47, MPWIK_ACCENT, false)
+	kit_face(0.0)
+
+	var pavement := _g
+	_g = pavement + 1.26
+	kit_lobby(middle - 1.05, middle + 1.05, 3.05, MPWIK_LOBBY, true)
+	_g = pavement
+	kit_face(0.13)
+	kit_lesenes(middle - 0.65, middle + 0.65, _g + 1.36, _g + 4.31, 3, MPWIK_FRAME, 0.08)
+	kit_face(0.20)
+	kit_letters("WODA DLA MIASTA", middle, _g + 13.79, 0.54, MPWIK_FRAME)
 
 
 # --- Stacja Filtrów Lindleya (docs/landmarks/specs/filtry.md) ---------------------------------
@@ -7401,3 +7860,504 @@ func _slupecka_entry(body: PackedVector2Array) -> void:
 		var u := left + x * PITCH
 		var y := _g + 3.01 + (PixelFont.BODY + 6 - row) * PITCH
 		_kquad(u, u + PITCH, y, y + PITCH, 0.17, Color("#c94448"), M_LAMP))
+
+
+# --- Strzelnica Legia (docs/landmarks/specs/strzelnica_legia.md) -------------------------------
+
+const STRZELNICA_WALL := Color("#c5af77")
+const STRZELNICA_ACCENT := Color("#6d7161")
+const STRZELNICA_FRAME := Color("#3c4143")
+const STRZELNICA_ROOF := Color("#545a60")
+const STRZELNICA_EAVE := 4.3
+
+
+## The long hall has one continuous shallow roof. The separate section office stays in the map.
+func _build_strzelnica_legia(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var width := kit_front(outline[0], outline[2])
+	var depth := 13.9
+	var hall := _lrect(Rect2(0.0, 0.0, width, depth))
+	var eave := _g + STRZELNICA_EAVE
+	_prism(hall, _g - 0.7, eave, STRZELNICA_WALL, Color.TRANSPARENT)
+	_gable(width, 0.0, depth * 0.5, depth * 0.5, eave, 0.7, STRZELNICA_WALL, STRZELNICA_ROOF)
+	kit_chimney(width * 0.53, 4.6, eave + 0.41, 0.47, STRZELNICA_FRAME, 1.0)
+	_strzelnica_fronts(hall)
+	_collide(outline)
+
+
+## The Czerniakowska end has the one sign and door. The parking wall is largely blind.
+func _strzelnica_fronts(hall: PackedVector2Array) -> void:
+	var width := kit_front_out(hall[1], hall[2], _out(hall, hall[1], hall[2]))
+	var door := kit_rhythm(0.45, width - 0.45, [-1, 1.2, -2.8])[0]
+	kit_night("public_dark")
+	kit_shade(0.06, width - 0.06, _g + STRZELNICA_EAVE - 0.06, 0.24, STRZELNICA_WALL)
+	kit_shade(0.06, width - 0.06, _g + 0.31, 0.31, STRZELNICA_WALL)
+	kit_face(0.035)
+	kit_gateway(door, _g + 0.04, 2.27, 0.88, STRZELNICA_FRAME, false)
+	kit_face(0.0)
+	kit_lobby(door - 0.65, door + 0.65, 2.21, Color("#c4a478"), true)
+	kit_canopy(door, _g + 2.64, 1.52, 0.62, STRZELNICA_ACCENT, STRZELNICA_WALL)
+	kit_lesenes(door - 3.32, door + 3.32, _g + 2.95, _g + 3.82, 1, STRZELNICA_ACCENT, 6.64)
+	kit_face(0.04)
+	kit_letters("KLUB LEGUMINY", door, _g + 3.07, 0.62, Color("#e2dcc6"))
+	kit_face(0.13)
+	kit_lesenes(door, door, _g + 0.10, _g + 2.21, 1, STRZELNICA_FRAME, 0.13)
+	width = kit_front_out(hall[0], hall[1], _out(hall, hall[0], hall[1]))
+	kit_shade(0.08, width - 0.08, _g + STRZELNICA_EAVE - 0.05, 0.18, STRZELNICA_WALL)
+
+
+# --- Development ministry (docs/landmarks/specs/ministerstwo_rozwoju.md) ------------------------
+
+const MIN_ROZ_WALL := Color("#b9b3a6")
+const MIN_ROZ_BASE := Color("#807970")
+const MIN_ROZ_ROOF := Color("#555c62")
+const MIN_ROZ_CORNICE := 15.8
+const MIN_ROZ_DECK := 19.6
+
+
+## The two courtyard voids run through the perimeter, with the low hall in the smaller court.
+func _build_ministerstwo_rozwoju(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var origin := Vector2(-181.9, 556.2)
+	kit_front(origin, origin + Vector2(0.283, 0.959))
+	var body := _lpoly([
+		[0.0, -20.0], [114.75, -20.6], [115.1, 37.5], [0.15, 38.0],
+		[-0.85, 23.0], [0.1, 18.0], [4.08, 17.9], [4.05, 0.0], [0.0, 0.0],
+	])
+	var base := _lpoly([
+		[0.0, -17.6], [112.5, -18.2], [112.85, 37.5], [0.15, 38.0],
+		[-0.85, 23.0], [0.1, 18.0], [4.08, 17.9], [4.05, 0.0], [0.0, 0.0],
+	])
+	var attic := _lpoly([
+		[1.25, -18.7], [113.4, -19.35], [113.7, 36.2], [1.55, 36.55],
+		[0.56, 23.3], [1.36, 19.3], [5.38, 19.15], [5.35, -1.3], [1.27, -1.3],
+	])
+	var north_court := _lrect(Rect2(12.2, -4.8, 52.1, 27.2))
+	var south_court := _lrect(Rect2(76.7, -4.9, 26.1, 27.2))
+	_cap(north_court, _g + 0.05, Color("#8a584d"))
+	_cap(south_court, _g + 0.05, Color("#777473"))
+	_holes = [north_court, south_court]
+	_prism(base, _g - 0.8, _g + 4.4, MIN_ROZ_BASE, Color.TRANSPARENT)
+	_prism(body, _g + 4.4, _g + MIN_ROZ_CORNICE, MIN_ROZ_WALL, MIN_ROZ_ROOF)
+	_prism(attic, _g + MIN_ROZ_CORNICE, _g + MIN_ROZ_DECK, MIN_ROZ_WALL.darkened(0.06), MIN_ROZ_ROOF)
+	_soffit(_lpoly([[0.0, -20.0], [114.75, -20.6], [114.77, -18.2],
+			[112.5, -18.2], [0.0, -17.6]]),
+			_g + 4.4, MIN_ROZ_BASE)
+	_soffit(_lpoly([[112.5, -18.2], [114.77, -18.2], [115.1, 37.5], [112.85, 37.5]]),
+			_g + 4.4, MIN_ROZ_BASE)
+	_collide(base)
+	for court: PackedVector2Array in _holes:
+		for i in court.size():
+			var a := court[i]
+			var b := court[(i + 1) % court.size()]
+			_wall(a, b, _g - 0.8, _g + MIN_ROZ_DECK, -_out(court, a, b), MIN_ROZ_WALL)
+		_collide(court)
+	_holes.clear()
+
+	var hall := _w(90.2, 8.0)
+	var drum := _circle(hall, 10.45, 24)
+	var shoulder := _circle(hall, 8.62, 24)
+	var crown := _circle(hall, 5.15, 24)
+	var dome := Color("#566b7c")
+	_prism(drum, _g + 0.04, _g + 4.5, MIN_ROZ_BASE, Color.TRANSPARENT)
+	_frustum(drum, _g + 4.5, shoulder, _g + 7.5, dome)
+	_frustum(shoulder, _g + 7.5, crown, _g + 8.95, dome)
+	_pyramid(crown, _g + 8.95, _g + 9.4, dome)
+	_collide(drum)
+
+	for housing: Rect2 in [
+		Rect2(5.5, -9.8, 3.4, 2.15), Rect2(8.1, 27.6, 3.5, 2.35),
+		Rect2(68.4, -0.2, 2.75, 2.5), Rect2(68.4, 6.2, 3.1, 3.75),
+		Rect2(68.4, 12.2, 2.75, 2.15),
+	]:
+		_lbox(housing.position.x, housing.position.y, housing.size.x, housing.size.y,
+				_g + MIN_ROZ_DECK, _g + 22.1, MIN_ROZ_WALL.darkened(0.30), M_STONE, MIN_ROZ_ROOF.lightened(0.14))
+	for bank: Rect2 in [
+		Rect2(33.0, -12.9, 23.0, 0.55), Rect2(89.0, -12.9, 22.0, 0.55),
+		Rect2(34.0, 29.5, 23.0, 0.55), Rect2(89.0, 29.5, 20.0, 0.55),
+	]:
+		_lbox(bank.position.x, bank.position.y, bank.size.x, bank.size.y,
+				_g + MIN_ROZ_DECK, _g + 20.16, MIN_ROZ_ROOF.lightened(0.36))
+	_min_roz_elevations(body, base, attic, [north_court, south_court])
+
+
+const MIN_ROZ_FRAME := Color("#4c504e")
+const MIN_ROZ_GLASS := Color("#6e777c")
+const MIN_ROZ_SQUARE := [
+	1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.25,
+	1.25, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+]
+const MIN_ROZ_SOUTH := [1, 1, 1, 1, 1, 1.15, 1.15, 1.15, 1.15, 1, 1, 1, 1, 1]
+
+
+## The two gallery faces share the same floor levels, with a separate recessed back wall.
+func _min_roz_elevations(body: PackedVector2Array, base: PackedVector2Array,
+		attic: PackedVector2Array, courts: Array) -> void:
+	var floors := [_g + 5.55, _g + 8.92, _g + 12.25]
+	var stone := MIN_ROZ_WALL.darkened(0.16)
+	for edge in [0, 1]:
+		var rhythm := MIN_ROZ_SQUARE if edge == 0 else MIN_ROZ_SOUTH
+		var out := _out(body, body[edge], body[edge + 1])
+		var width := kit_front_out(body[edge], body[edge + 1], out)
+		kit_night("public_dark")
+		var bays := kit_rhythm(1.3, width - 1.3, rhythm)
+		for floor_y: float in floors:
+			kit_casements(bays, [floor_y], 1.8, 0.85, MIN_ROZ_FRAME, MIN_ROZ_GLASS,
+					Bars.MULLION if edge == 0 and floor_y < floors[2] else Bars.NONE,
+					false, stone if edge == 0 else Color.TRANSPARENT)
+		kit_face(0.03)
+		for y: float in [_g + 7.91, _g + 11.25, _g + 15.65]:
+			kit_shade(0.45, width - 0.45, y, 0.15, MIN_ROZ_WALL)
+		kit_face(0.0)
+		if edge == 0:
+			kit_flood(FLOOD_WARM)
+			for i in range(2, bays.size() - 2, 4):
+				var pier := (bays[i] + bays[i + 1]) * 0.5
+				kit_lesenes(pier, pier, _g + 4.52, _g + 15.5, 1, MIN_ROZ_WALL, 0.56)
+			_flood = false
+
+		# Long square columns stand under the overhang. The glazing sits behind them.
+		var openings := 29 if edge == 0 else 12
+		kit_face(-0.17)
+		for i in openings + 1:
+			var pier := lerpf(1.35, width - 1.35, float(i) / float(openings))
+			if edge == 0 and i % 4 == 2:
+				kit_flood(FLOOD_WARM)
+			kit_ledge(pier - 0.28, pier + 0.28, _g + 0.56, 3.8, stone, 0.47)
+			_flood = false
+		kit_ledge(0.2, width - 0.5, _g + 0.04, 0.54, MIN_ROZ_BASE, 0.32)
+		if edge == 0:
+			kit_ledge(width * 0.5 - 5.4, width * 0.5 + 5.4, _g + 0.04, 0.24, stone, 1.16)
+			kit_ledge(width * 0.5 - 5.15, width * 0.5 + 5.15, _g + 0.29, 0.22, stone, 0.75)
+		width = kit_front_out(base[edge], base[edge + 1], out)
+		kit_night("public_dark")
+		kit_shade(0.4, width - 0.6, _g + 4.29, 3.59, MIN_ROZ_BASE.darkened(0.24))
+		for u: float in _spread(1.5, width - 1.5, openings):
+			if edge == 0 and absf(u - width * 0.5) < 3.8:
+				continue
+			kit_panes([u], [_g + 0.9], 2.05, 2.42, MIN_ROZ_GLASS.darkened(0.23), 0.08, false)
+		if edge == 0:
+			for offset: float in [-1.92, 0.0, 1.92]:
+				var door := width * 0.5 + offset
+				kit_lobby(door - 0.86, door + 0.86, 3.35, Color("#b29a78"), true)
+		width = kit_front_out(attic[edge], attic[edge + 1], _out(attic, attic[edge], attic[edge + 1]))
+		kit_night("public_dark")
+		kit_casements(kit_rhythm(1.25, width - 1.25, rhythm), [_g + 16.62],
+				1.4, 0.72, MIN_ROZ_FRAME, MIN_ROZ_GLASS, Bars.NONE, false)
+
+	# The west range and the two courts use the quieter punched-window pattern.
+	var width := kit_front_out(body[2], body[3], _out(body, body[2], body[3]))
+	kit_night("public_dark")
+	kit_panes(_spread(1.25, width - 1.25, 29), [_g + 1.5, _g + 5.55, _g + 8.92, _g + 12.25],
+			1.66, 1.74, MIN_ROZ_GLASS.darkened(0.14))
+	width = kit_front_out(attic[2], attic[3], _out(attic, attic[2], attic[3]))
+	kit_night("public_dark")
+	kit_panes(_spread(1.25, width - 1.25, 29), [_g + 16.62], 1.45, 1.36, MIN_ROZ_GLASS)
+	for end: Array in [[3, [-1.1, 1, 1, -0.75]], [6, [1, 1, 1, 1, 1]], [8, [-0.75, 1, 1, -1.1]]]:
+		var edge: int = end[0]
+		var next := (edge + 1) % body.size()
+		width = kit_front_out(body[edge], body[next], _out(body, body[edge], body[next]))
+		kit_night("public_dark")
+		kit_casements(kit_rhythm(0.35, width - 0.35, end[1]), floors, 1.7, 0.69,
+				MIN_ROZ_FRAME, MIN_ROZ_GLASS, Bars.MULLION, false)
+		width = kit_front_out(attic[edge], attic[next], _out(attic, attic[edge], attic[next]))
+		kit_night("public_dark")
+		kit_panes(kit_rhythm(0.35, width - 0.35, end[1]), [_g + 16.62], 1.26, 1.32, MIN_ROZ_GLASS)
+	for court: PackedVector2Array in courts:
+		for i in court.size():
+			var a := court[i]
+			var b := court[(i + 1) % court.size()]
+			width = kit_front_out(a, b, -_out(court, a, b))
+			kit_night("public_dark")
+			kit_panes(_spread(1.2, width - 1.2, roundi(width / 3.7)),
+					[_g + 5.55, _g + 8.92, _g + 12.25, _g + 16.62],
+					1.54, 1.62, MIN_ROZ_GLASS)
+
+
+# --- Ujazdowskie approach sculptures (row 213) --------------------------------------------------
+
+## Point, front direction and half extents of the replacement zone around each OSM monument.
+const APPROACH_MONUMENTS := {
+	"pomnik_reagana": [Vector2(11.16, 1034.21), Vector2(-0.988, 0.153), Vector2(2.3, 2.3)],
+	"pomnik_dmowskiego": [Vector2(70.49, 1712.29), Vector2(-0.927, -0.374), Vector2(2.5, 2.5)],
+	"pomnik_roweckiego": [Vector2(-17.96, 1242.66), Vector2(0.988, -0.156), Vector2(2.0, 2.0)],
+	"pomnik_paderewskiego": [Vector2(86.36, 1319.77), Vector2(-0.988, 0.166), Vector2(2.4, 2.4)],
+	"pomnik_korfantego": [Vector2(136.03, 1711.67), Vector2(0.223, -0.975), Vector2(5.4, 6.2)],
+	"pomnik_daszynskiego": [Vector2(-15.32, 1703.67), Vector2(-0.376, -0.927), Vector2(2.2, 2.2)],
+}
+
+
+func _find_approach_monuments() -> void:
+	for key: String in APPROACH_MONUMENTS:
+		var model: Array = APPROACH_MONUMENTS[key]
+		kit_front(model[0], model[0] + model[1])
+		var extent: Vector2 = model[2]
+		_add_site(key, [_rect(0.0, 0.0, extent.x, extent.y)])
+
+
+## The sculpture, its inscriptions and documented fixtures in the shared landmark mesh.
+const APPROACH_INSCRIPTION := Color("#625b50")
+const APPROACH_LAMP := Color("#ffe4bc")
+func _build_approach_monument(site: Dictionary) -> void:
+	var model: Array = APPROACH_MONUMENTS[site["key"]]
+	kit_front(model[0], model[0] + model[1])
+	_g = map.terrain_height(_o.x, _o.y)
+	_mode = M_STONE
+	kit_night("public_dark")
+	match site["key"]:
+		"pomnik_reagana":
+			_build_pomnik_reagana()
+		"pomnik_dmowskiego":
+			_build_pomnik_dmowskiego()
+		"pomnik_roweckiego":
+			_build_pomnik_roweckiego()
+		"pomnik_paderewskiego":
+			_build_pomnik_paderewskiego()
+		"pomnik_korfantego":
+			_build_pomnik_korfantego()
+		"pomnik_daszynskiego":
+			_build_pomnik_daszynskiego()
+
+
+## A sculpture section in the local frame: forward offset, height, half depth, half width.
+func _approach_cast_ring(section: Vector4) -> PackedVector2Array:
+	var u := section.x
+	var depth := section.z
+	var width := section.w
+	return _lpoly([[u - depth, -width * 0.68], [u - depth * 0.65, -width],
+		[u + depth * 0.65, -width], [u + depth, -width * 0.68],
+		[u + depth, width * 0.68], [u + depth * 0.65, width],
+		[u - depth * 0.65, width], [u - depth, width * 0.68]])
+
+
+## Join the measured silhouettes into a single faceted casting without caps at the joints.
+func _approach_cast(y: float, sections: Array[Vector4], bronze: Color) -> void:
+	var ring := _approach_cast_ring(sections[0])
+	for i in range(1, sections.size()):
+		var next := _approach_cast_ring(sections[i])
+		_frustum(ring, y + sections[i - 1].y, next, y + sections[i].y, bronze)
+		ring = next
+	_cap(ring, y + sections[-1].y, bronze.lightened(0.07))
+
+
+## Convert sculpted shoulder, elbow and hand points to a bent sleeve.
+func _approach_arm(shoulder: Vector3, elbow: Vector3, hand: Vector3, width: float, bronze: Color) -> void:
+	var joints: Array[Vector3] = []
+	for point: Vector3 in [shoulder, elbow, hand]:
+		var plan := _w(point.x, point.z)
+		joints.append(Vector3(plan.x, _g + point.y, plan.y))
+	_beam(joints[0], joints[1], width, bronze)
+	_beam(joints[1], joints[2], width * 0.82, bronze)
+	_lbox(hand.x, hand.z, width * 0.43, width * 0.42,
+			_g + hand.y - width * 0.38, _g + hand.y + width * 0.38, bronze.lightened(0.06))
+
+
+## Engraving bands on a sculpture's outward face. Widths are the relative line lengths.
+func _approach_inscription(front: float, side: float, y: float, half: float,
+		widths: PackedFloat32Array, ink: Color) -> void:
+	var axis := _a
+	var face := _w(front, side)
+	kit_front_out(face - _b, face + _b, axis)
+	for i in widths.size():
+		var w := half * widths[i]
+		var bottom := _g + y - float(i) * 0.082
+		_kquad(1.0 - w, 1.0 + w, bottom, bottom + 0.027, 0.0, ink)
+
+
+## A small fixture lens in the horizontal plane, merged into the stone mesh.
+func _approach_lens(u: float, v: float, y: float, hu: float, hv: float) -> void:
+	var ring := _rect(u, v, hu, hv)
+	_mode = M_LAMP
+	_quad(Vector3(ring[0].x, y, ring[0].y), Vector3(ring[1].x, y, ring[1].y),
+			Vector3(ring[2].x, y, ring[2].y), Vector3(ring[3].x, y, ring[3].y),
+			Vector3.UP, APPROACH_LAMP)
+	_mode = M_STONE
+
+
+func _build_pomnik_reagana() -> void:
+	var granite := Color("#8d6058")
+	var bronze := Color("#4b4940")
+	_lbox(0.0, 0.0, 1.30, 1.35, _g - 0.18, _g + 0.12, Color("#a79b91"))
+	_lbox(0.0, 0.0, 0.91, 1.13, _g + 0.12, _g + 0.81, granite)
+	_frustum(_rect(0.18, 0.0, 0.56, 0.83), _g + 0.81,
+			_rect(0.19, 0.0, 0.51, 0.75), _g + 2.43, granite)
+	_lbox(0.21, 0.0, 0.53, 0.78, _g + 2.43, _g + 2.55, granite.lightened(0.09))
+	_approach_cast(_g, [Vector4(-0.38, 1.94, 0.27, 0.37), Vector4(-0.38, 2.47, 0.29, 0.49),
+		Vector4(-0.32, 2.86, 0.29, 0.48), Vector4(-0.28, 3.02, 0.13, 0.20),
+		Vector4(-0.23, 3.07, 0.14, 0.13), Vector4(-0.21, 3.30, 0.17, 0.14),
+		Vector4(-0.24, 3.50, 0.09, 0.09)], bronze)
+	_approach_arm(Vector3(-0.32, 2.84, -0.38), Vector3(-0.28, 2.54, -0.60),
+			Vector3(0.29, 2.61, -0.47), 0.20, bronze)
+	_approach_arm(Vector3(-0.32, 2.84, 0.38), Vector3(-0.24, 2.49, 0.59),
+			Vector3(0.28, 2.61, 0.48), 0.20, bronze)
+	_collide_span(_rect(0.0, 0.0, 0.96, 1.13), _g - 0.18, _g + 2.55)
+	# The small circular seal and its lighter centre, on the front of the lectern.
+	var seal := _w(0.748, 0.0)
+	var centre := Vector3(seal.x, _g + 1.91, seal.y)
+	var normal := Vector3(_a.x, 0.0, _a.y)
+	var span := Vector3(_b.x, 0.0, _b.y)
+	for i in 10:
+		var a := TAU * i / 10.0
+		var b := TAU * (i + 1) / 10.0
+		_tri(centre, centre + 0.225 * (cos(a) * span + sin(a) * Vector3.UP),
+				centre + 0.225 * (cos(b) * span + sin(b) * Vector3.UP),
+				normal, Color("#4a4034"), Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, -1.0)
+	_kquad_on_reagan_seal()
+	_approach_inscription(0.938, 0.0, 0.60, 0.60, [1.0, 0.73], Color("#c4aa8a"))
+
+
+## The seal's gold relief reads as a small pair of wings on the dark circular field.
+func _kquad_on_reagan_seal() -> void:
+	var axis := _a
+	var foot := _o
+	var side := _b
+	var front := _w(0.782, 0.0)
+	kit_front_out(front - side, front + side, axis)
+	_kquad(0.865, 1.135, _g + 1.90, _g + 1.945, 0.0, Color("#b29157"))
+	_kquad(0.963, 1.037, _g + 1.83, _g + 2.00, 0.0, Color("#b29157"))
+	kit_front(foot, foot + axis)
+
+
+func _build_pomnik_dmowskiego() -> void:
+	var granite := Color("#a18c83")
+	var bronze := Color("#55554a")
+	_lbox(0.0, 0.0, 1.75, 1.75, _g - 0.20, _g + 0.16, granite)
+	kit_flood(FLOOD_CREAM)
+	_approach_cast(_g + 0.16, [Vector4(-0.07, 0.0, 0.67, 0.73),
+		Vector4(-0.05, 0.78, 0.61, 0.65), Vector4(-0.10, 1.95, 0.53, 0.86),
+		Vector4(0.02, 2.80, 0.40, 0.50), Vector4(0.01, 4.03, 0.34, 0.61),
+		Vector4(0.08, 4.25, 0.17, 0.26), Vector4(0.16, 4.44, 0.18, 0.17),
+		Vector4(0.17, 4.75, 0.20, 0.18), Vector4(0.13, 5.00, 0.12, 0.12)], bronze)
+	_approach_arm(Vector3(0.03, 4.12, -0.50), Vector3(0.13, 3.35, -0.62),
+			Vector3(0.47, 3.15, -0.51), 0.28, bronze)
+	_approach_arm(Vector3(0.03, 4.10, 0.51), Vector3(0.04, 3.15, 0.70),
+			Vector3(0.23, 2.54, 0.76), 0.27, bronze.darkened(0.08))
+	_lbox(0.49, -0.52, 0.20, 0.07, _g + 2.98, _g + 3.37, bronze.lightened(0.08))
+	_prism(_circle(_w(0.20, 0.78), 0.25, 6), _g + 2.34, _g + 2.48, bronze, bronze)
+	_collide_span(_rect(0.0, 0.0, 0.70, 0.75), _g - 0.15, _g + 2.0)
+	_flood = false
+	var light := _w(2.18, 0.0)
+	var grade: float = map.ground_height(light.x, light.y)
+	_approach_lens(2.18, 0.0, grade + 0.046, 0.15, 0.23)
+	_approach_inscription(0.617, 0.0, 0.69, 0.32, [1.0, 0.85, 0.93, 0.66], Color("#8d8875"))
+
+
+func _build_pomnik_roweckiego() -> void:
+	var granite := Color("#9b9996")
+	_lbox(0.0, 0.0, 1.12, 1.16, _g - 0.18, _g + 0.11, granite.darkened(0.09))
+	_frustum(_rect(0.0, 0.0, 0.90, 1.0), _g + 0.11,
+			_rect(-0.06, 0.0, 0.87, 0.95), _g + 3.18, granite)
+	_frustum(_rect(-0.06, 0.0, 0.87, 0.95), _g + 3.18,
+			_rect(-0.17, 0.0, 0.60, 0.80), _g + 4.85, granite)
+	_frustum(_rect(-0.17, 0.0, 0.60, 0.80), _g + 4.85,
+			_rect(0.05, 0.0, 0.46, 0.69), _g + 5.32, granite.lightened(0.04))
+	_frustum(_rect(0.05, 0.0, 0.46, 0.69), _g + 5.32,
+			_rect(0.09, 0.0, 0.24, 0.29), _g + 5.56, granite)
+	_frustum(_rect(0.09, 0.0, 0.24, 0.29), _g + 5.56,
+			_rect(0.15, 0.0, 0.30, 0.27), _g + 6.05, granite.darkened(0.08))
+	_lbox(0.15, 0.0, 0.38, 0.36, _g + 6.05, _g + 6.25, granite)
+	_collide_span(_rect(0.0, 0.0, 0.90, 1.0), _g - 0.15, _g + 3.18)
+	_approach_inscription(0.916, 0.0, 1.75, 0.42, [0.85, 1.0, 0.9, 0.58], APPROACH_INSCRIPTION)
+	# The anchor as a dark, two-part relief above the inscription.
+	var anchor := Color("#54544e")
+	kit_letters("P", 1.0, _g + 2.38, 0.37, anchor)
+	kit_letters("W", 1.0, _g + 2.06, 0.37, anchor)
+
+
+func _build_pomnik_paderewskiego() -> void:
+	var granite := Color("#b7ad98")
+	var bronze := Color("#46534e")
+	_lbox(0.16, 0.0, 1.60, 1.75, _g - 0.17, _g + 0.10, Color("#525452"))
+	_lbox(0.0, 0.0, 0.825, 1.125, _g + 0.10, _g + 0.85, granite)
+	_lbox(-0.25, 0.0, 0.47, 0.57, _g + 0.85, _g + 1.80, bronze.darkened(0.16))
+	_frustum(_rect(-0.60, 0.0, 0.20, 0.60), _g + 1.37,
+			_rect(-0.61, 0.0, 0.17, 0.57), _g + 2.60, bronze, bronze)
+	_approach_cast(_g, [Vector4(-0.15, 1.59, 0.37, 0.47), Vector4(-0.15, 2.44, 0.31, 0.47),
+		Vector4(-0.07, 2.70, 0.17, 0.26), Vector4(-0.01, 2.78, 0.14, 0.13),
+		Vector4(-0.02, 3.10, 0.17, 0.15), Vector4(-0.04, 3.25, 0.10, 0.09)], bronze)
+	for side: float in [-1.0, 1.0]:
+		_lbox(0.25, side * 0.27, 0.45, 0.16, _g + 1.51, _g + 1.89, bronze)
+		_frustum(_rect(0.66, side * 0.28, 0.19, 0.16), _g + 0.85,
+				_rect(0.56, side * 0.27, 0.22, 0.19), _g + 1.65, bronze.darkened(0.06))
+		_approach_arm(Vector3(-0.16, 2.52, side * 0.38), Vector3(-0.02, 2.05, side * 0.53),
+				Vector3(0.44, 2.02, side * 0.31), 0.23, bronze)
+	_collide_span(_rect(0.0, 0.0, 0.825, 1.125), _g - 0.12, _g + 0.85)
+	_approach_inscription(0.852, 0.0, 0.45, 0.84, [0.68, 1.0, 0.42], APPROACH_INSCRIPTION)
+
+
+func _build_pomnik_korfantego() -> void:
+	var granite := Color("#a5a19a")
+	var dark := Color("#343536")
+	var bronze := Color("#514e40")
+	_lbox(0.0, 0.0, 4.20, 4.20, _g - 0.30, _g + 0.10, granite.darkened(0.06))
+	_lbox(-0.12, 0.0, 2.70, 2.70, _g + 0.10, _g + 0.26, granite)
+	_lbox(-0.18, 0.0, 1.50, 1.50, _g + 0.26, _g + 0.42, granite.lightened(0.05))
+	_lbox(-4.45, 0.0, 0.15, 6.0, _g - 0.24, _g + 0.45, granite.darkened(0.11))
+	kit_flood(FLOOD_CREAM)
+	_lbox(-0.19, 0.51, 0.55, 0.62, _g + 0.42, _g + 1.92, dark)
+	_collide_span(_rect(-0.15, 0.0, 1.00, 1.38), _g - 0.15, _g + 1.92)
+	var terrace := _o
+	_o = _w(-0.17, -0.75)
+	_approach_cast(_g, [Vector4(-0.05, 1.24, 0.21, 0.28), Vector4(-0.03, 1.86, 0.23, 0.32),
+		Vector4(0.02, 2.39, 0.20, 0.37), Vector4(0.04, 2.56, 0.10, 0.17),
+		Vector4(0.07, 2.63, 0.11, 0.12), Vector4(0.08, 2.81, 0.13, 0.12),
+		Vector4(0.05, 2.92, 0.08, 0.08)], bronze)
+	for side: float in [-1.0, 1.0]:
+		_frustum(_rect(side * 0.09, side * 0.17, 0.16, 0.13), _g + 0.42,
+				_rect(0.0, side * 0.13, 0.16, 0.15), _g + 1.43, bronze)
+	_approach_arm(Vector3(0.0, 2.35, 0.30), Vector3(0.0, 2.03, 0.64),
+			Vector3(0.17, 1.97, 0.82), 0.20, bronze)
+	_approach_arm(Vector3(0.0, 2.36, -0.29), Vector3(0.02, 1.94, -0.40),
+			Vector3(0.15, 1.75, -0.26), 0.19, bronze)
+	_o = terrace
+	_flood = false
+	# Eight small lenses in the apron and seven close to the bronze and inscription block.
+	for side: float in [-1.0, 1.0]:
+		for along: float in [-3.0, -1.0, 1.0, 3.0]:
+			_approach_lens(along, side * 3.53, _g + 0.132, 0.065, 0.065)
+	for lateral: float in [-1.12, -0.58, 0.0, 0.58, 1.12]:
+		_approach_lens(0.94, lateral, _g + 0.452, 0.075, 0.075)
+	for lateral: float in [-0.96, 0.96]:
+		_approach_lens(-1.32, lateral, _g + 0.452, 0.075, 0.075)
+	var post := Color("#2c2b29")
+	_lbox(-2.85, 3.63, 0.055, 0.055, _g + 0.10, _g + 4.10, post)
+	_lbox(-2.85, 3.55, 0.08, 0.24, _g + 3.94, _g + 4.10, post)
+	_mode = M_LAMP
+	for lateral: float in [3.37, 3.55]:
+		_lbox(-2.85, lateral, 0.075, 0.061, _g + 3.905, _g + 3.94, APPROACH_LAMP)
+	_mode = M_STONE
+	_approach_inscription(0.388, 0.51, 1.57, 0.46, [0.87, 1.0, 0.53, 0.87, 0.62], granite)
+
+
+func _build_pomnik_daszynskiego() -> void:
+	var granite := Color("#846359")
+	var bronze := Color("#555049")
+	_lbox(0.0, 0.0, 0.925, 1.075, _g - 0.22, _g + 0.30, granite)
+	_frustum(_rect(0.31, 0.0, 0.50, 0.58), _g + 0.30,
+			_rect(0.42, 0.0, 0.30, 0.44), _g + 2.73, bronze.darkened(0.10), bronze)
+	_approach_cast(_g + 0.30, [Vector4(-0.30, 0.0, 0.47, 0.65),
+		Vector4(-0.36, 1.45, 0.33, 0.60), Vector4(-0.25, 2.55, 0.33, 0.44),
+		Vector4(-0.14, 3.58, 0.35, 0.63), Vector4(-0.08, 3.85, 0.17, 0.25),
+		Vector4(-0.03, 3.97, 0.17, 0.15), Vector4(0.00, 4.29, 0.19, 0.16),
+		Vector4(-0.04, 4.50, 0.11, 0.10)], bronze)
+	_approach_arm(Vector3(-0.12, 3.80, -0.49), Vector3(0.19, 3.06, -0.59),
+			Vector3(0.52, 3.14, -0.15), 0.28, bronze)
+	_approach_arm(Vector3(-0.12, 3.79, 0.49), Vector3(0.19, 2.96, 0.60),
+			Vector3(0.52, 2.80, 0.32), 0.26, bronze)
+	_collide_span(_rect(0.0, 0.0, 0.925, 1.075), _g - 0.15, _g + 2.65)
+	var plaque := _w(1.38, -1.03)
+	var grade: float = map.ground_height(plaque.x, plaque.y)
+	_lbox(1.38, -1.03, 0.04, 0.058, grade - 0.08, grade + 1.01, Color("#585957"))
+	_lbox(1.44, -1.03, 0.027, 0.21, grade + 0.79, grade + 1.18, Color("#646563"))
+	var foot := _g
+	_g = grade
+	_approach_inscription(1.497, -1.03, 1.086, 0.145, [1.0, 0.8, 0.68], Color("#aaa79b"))
+	_g = foot
+	# The face markings follow the taper of the lectern.
+	var model: Array = APPROACH_MONUMENTS["pomnik_daszynskiego"]
+	kit_front(model[0], model[0] + model[1])
+	_approach_inscription(0.78, 0.0, 2.30, 0.34, [1.0, 0.79, 0.65], Color("#979082"))

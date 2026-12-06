@@ -54,8 +54,8 @@ The attic reads as a long blank band broken by four upright
 reliefs, two outer wreath panels and a central motto panel.
 Retain the historic motto in muted relief if legible. Use simple
 panes on the few visible sides and rear, counted against the
-three lower tiers in the court. The residential wings are separate
-buildings.
+three lower tiers in the court. Tuck the stack wing's shade strips
+under its lower eaves. The residential wings are separate buildings.
 
 ## 4. Roof
 
@@ -94,6 +94,8 @@ Profile: public_dark
 | flood | base of the Okólnik columns and central stone front | warm cream | all night | kit_flood(FLOOD_CREAM) |
 
 By day and in rain: Morning sun grazes the east-facing columns and the tall glass reflects the opposite side of the street. At night keep the upper floor dark and let the wet Okólnik pavement catch a low, dim cream wash.
+
+Keep the plain rear panes dark throughout the night.
 
 ## 8. Detail level and budget
 

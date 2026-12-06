@@ -35,6 +35,7 @@ boot-run             smoke
 buses                quick
 callcards            quick
 calls-soak           local     slow
+camera               quick
 campus               quick
 cassettes            quick
 centralnataxis       smoke
@@ -52,6 +53,7 @@ coffee               local     slow
 coffeerun            quick
 colliders            smoke     slow
 colliderules         quick
+cornerrules          quick
 cost                 smoke
 couriers             quick
 courts               roads     slow
@@ -62,6 +64,7 @@ crazy                quick
 credits              quick
 crowds               quick
 cyclehang            roads
+decisions            quick
 decks                quick
 decks-run            local     slow
 deckxray             smoke
@@ -93,15 +96,18 @@ finite               smokelong
 first10              quick
 first10-run          local     slow
 firstlife            runs
+fixedfps             quick
 fixes                quick
 footroad             quick
 freecam              quick
+fronts               quick
 gamepad              quick
 gametime             quick
 garage               quick
 ghostgate            quick
 governor             quick
 grades               quick
+graftgraph           quick
 graftproof           quick
 ground               ground    slow
 grounded             quick
@@ -174,6 +180,7 @@ parkmesh             quick
 parodies             quick
 pause                quick
 pause-run            smoke
+phonebench           quick
 phonehub             quick
 photofronts          quick
 places               quick
@@ -190,8 +197,10 @@ postpasses           quick
 prebuilt             smoke
 prlists              quick
 promo                quick
+qualitykeep          quick
 questbook            quick
 questlines           smoke
+quietquit            quick
 race                 local     slow
 racebench            quick
 racecuts             quick
@@ -204,6 +213,7 @@ racesignals          quick
 radio                quick
 railcovers           quick
 railcut              smoke
+railnet              smoke     slow
 railsignals          smoke
 rain                 local     slow
 ram                  runs
@@ -217,6 +227,7 @@ ride-police          local     slow
 rideplay             quick
 rides                quick
 rivals               quick
+roadarrow            quick
 roadlife             quick
 roadprofiles         smoke
 roads                roads
@@ -233,6 +244,7 @@ sfx                  quick
 shaderbudget         quick
 shisha               quick
 shisha-run           local     slow
+showers              quick
 sites                quick
 smooth               quick
 softthings           smoke
@@ -293,6 +305,7 @@ water                water     slow
 water-prebuilt       smoke     slow
 wellness             quick
 workerbuild          smoke
+yardfinder           quick
 zaglebie             quick
 zamekramps           quick
 zebras               quick

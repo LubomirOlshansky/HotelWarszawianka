@@ -13,7 +13,7 @@ extends Control
 ##     "Kamera za autem · Camera follows the car" On / Off (the old CAM button, now with its
 ##     state in view; Point with the camera off is the Fixed camera scheme);
 ##   Świat · World: Time of day (the old TIME button), Weather (RAIN), Traffic;
-##   Obraz · Picture: the camera angle (F, 2026-11-07: 30°, 40°, 50°), Quality (loop G1: Auto, the default, then Low, Medium,
+##   Obraz · Picture: the camera (Klasyczna or Wznosząca, 2026-12-05), Quality (loop G1: Auto, the default, then Low, Medium,
 ##     High, Ultra, Experimental; Auto's English line names the level it picked here), Frame
 ##     rate, the performance overlay and the TEST bench;
 ##   Dźwięk · Sound: volume, radio, effects (− and + in tenths, or drag along the bar).
@@ -95,7 +95,9 @@ const CONTROLS_SAY := [
 ]
 ## Loop MW-3: Świt (Dawn) last, the mode's index (time_of_day.gd DAWN after LIVE).
 const TIME := [["Dzień", "Day"], ["Zmierzch", "Dusk"], ["Noc", "Night"], ["Na żywo", "Live"], ["Świt", "Dawn"]]
-const WEATHER := [["Pogodnie", "Clear"], ["Deszcz", "Rain"]]
+## F 2026-12-05: Zmienna · Showers (random short showers, the default), Sucho · Dry, Deszcz · Rain
+## (weather.gd modes); short words so three fit the GRA column on a 375 pt phone (check_hud).
+const WEATHER := [["Zmienna", "Showers"], ["Sucho", "Dry"], ["Deszcz", "Rain"]]
 const TRAFFIC := [["Pustawo", "Almost empty"], ["Mało", "Low"], ["Normalnie", "Normal"], ["Tłoczno", "Busy"]]
 ## Loop G1: index 0 is Auto (settings.gd AUTO), then the levels (tiers.gd LOW..ULTRA) one up.
 ## F 2026-11-10: Experimental after Ultra (tiers.gd: Ultra plus the trailer's extras, to test on the
@@ -115,12 +117,14 @@ const ON_OFF := [["Wył.", "Off"], ["Wł.", "On"]]
 ## The rivals in a race (settings.gd `rivals`, ladder.gd EASIER .. HARDER; docs/design/race-difficulty.md).
 const RIVALS := [["Luzik", "Easier"], ["Normalnie", "Normal"], ["Ostro", "Harder"]]
 ## F 2026-11-17: DEV's camera view (settings.gd `camera_view`).
-const CAMERA_VIEW := [["Normalny", "Normal"], ["Z góry", "Top"], ["Z lotu", "Aerial"]]
+const CAMERA_VIEW := [["Normalny", "Normal"], ["Z góry", "Top"], ["Z lotu", "Aerial"], ["Rising", "Rising"], ["Top+", "Top+"]]
 ## grades.gd SETTING, in its order.
 const GRADE := [["Natura", "Natural"], ["Neon", "Neon"], ["Klasyk", "Classic"]]
-## F (2026-11-07): the camera's angle over the ground, follow_camera.gd PITCHES (30° the default).
-## F 2026-11-24: a fourth choice, straight down (main.gd `top_down`, the same view as DEV's "Z góry").
-const ANGLE := [["30°", "30°"], ["40°", "40°"], ["50°", "50°"], ["Z góry", "Top"]]
+## F (2026-11-07): the camera's angle over the ground (30° the default); 2026-11-24 a fourth choice,
+## straight down. Camera rework (F 2026-12-05): Klasyczna (the 30° view) or Wznosząca, the rising
+## chase (follow_camera.gd VIEW_RISING: steeper and wider as the car speeds up); the other angles
+## and the north-up top (0 of 7 players who tried it kept it) are DEV's.
+const ANGLE := [["Klasyczna", "Classic"], ["Wznosząca", "Rising"]]
 ## Loop 2b: frames per second (settings.gd FPS: 60, 30) and the benchmark button.
 const FPS := [["60 płynnie", "60 smooth"], ["30 bateria", "30 battery"]]
 ## H1: the Realnie switch on the DEV page (settings.gd `handling`: 0 off, 1 the car with weight);
@@ -131,6 +135,10 @@ const CHATTER := [["Mało", "Quiet"], ["Średnio", "Some"], ["Dużo", "Lots"]]
 ## Settings rows (F 2026-11-14): the car's collision answer (settings.gd `collide`, collide_rules.gd
 ## PRESETS: v1, soft, mid, firm), short words like the handling's.
 const COLLIDE := [["Klasyka", "Classic"], ["Miękko", "Soft"], ["Średnio", "Medium"], ["Twardo", "Firm"]]
+## The mission arrow (F 2026-12-03, settings.gd `arrow`, access.gd ARROW_*): the road route, straight
+## at the target, none (the third option is ON_OFF's "Wył." / "Off", added where the row is built, so
+## the Polish words stay inside the architecture check's band).
+const ARROW := [["Trasa", "Route"], ["Prosto", "Straight"]]
 const LEVELS := [["master", "Głośność", "Volume"], ["music", "Radio", "Radio"], ["effects", "Efekty", "Effects"]]
 
 ## Loop 2e: pixels per point and the safe area in pixels (from the HUD, screen_points.gd).
@@ -328,17 +336,16 @@ func _build() -> void:
 		_steps(half, row[2], row[3], 100.0)
 	# Obraz · Picture: the camera angle and colours; Quality; the photo mode. (Frame rate and
 	# Piksel/Pełny went to DEV in step 3.) 2026-11-01 (F): the Style picker is gone; 2026-11-22 (F):
-	# the Retro filter too. Camera angle: follow_camera.gd PITCHES, key "angle".
+	# the Retro filter too. Camera: Klasyczna or Wznosząca (follow_camera.gd angle_of), key "angle".
 	var picture := _rows(body, [2, 1, 1])
-	_heading(picture[0], "Kąt kamery", "Camera angle")
+	_heading(picture[0], "Kamera", "Camera")
 	_segments(picture[0], "angle", ANGLE)
 	# F (2026-11-15): the colour look (grades.gd SETTING, key "grade"), beside them.
 	_heading(picture[1], "Kolory", "Colours")
 	_segments(picture[1], "grade", GRADE)
 	# Two pickers in one row: narrower buttons (still over 44 pt) keep the card's width.
 	for b: Button in _groups["angle"]:
-		b.custom_minimum_size.x = touch * 1.05
-	(_groups["angle"][ANGLE.size() - 1] as Button).custom_minimum_size.x = touch * 1.5
+		b.custom_minimum_size.x = touch * 2.1
 	for b: Button in _groups["grade"]:
 		b.custom_minimum_size.x = touch * 1.6
 	# Step 4: the preset (Auto, Battery, Best, or Custom) and ZAAWANSOWANE for the level, the frame
@@ -388,6 +395,10 @@ func _build() -> void:
 	var auto_pour: Array = KebabStand.say("setting_auto_pour")
 	_heading(access[2], str(auto_pour[0]), str(auto_pour[1]))
 	_segments(access[2], "auto_pour", ON_OFF)
+	_heading(access[2], "Kierunek", "Mission arrow")
+	_segments(access[2], "arrow", ARROW + [ON_OFF[0]])
+	for b: Button in _groups["arrow"]:
+		b.custom_minimum_size.x = touch * 1.25  # three in the narrow third column
 
 	# OGÓLNE · General (step 3): the language, the stats, the credits and the tips (were on DŹWIĘK).
 	var general := _page(body, 2)
@@ -897,7 +908,7 @@ func sync(state: Dictionary) -> void:
 	var values := state.duplicate()
 	values["drive"] = 1 if scheme == 1 else 0
 	values["camera"] = 0 if follow else 1
-	# Loop G1b: what Auto draws can change with the style ("High ostry" / "High ×2" / "High").
+	# What Auto picked on this device ("High", "Ultra"), kept up to date while the panel is open.
 	_set_auto_name(str(state.get("auto", _auto_name)))
 	for key in _groups:
 		if key != "preset":  # step 4: a view over quality, fps and image (_sync_preset)
@@ -1135,8 +1146,7 @@ func _tighten(b: Button, pl: String, en: String) -> void:
 	b.custom_minimum_size.x = maxf(touch, w)
 
 
-## Loop G1b: the Auto button's English line, "auto · High ostry" (the sharp image), "auto · High
-## ×2" (its fallback) or "auto · High", kept up to date while the panel is open.
+## The Auto button's English line, "auto · High", kept up to date while the panel is open.
 func _set_auto_name(name: String) -> void:
 	if name == _auto_name and _built:
 		return

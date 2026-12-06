@@ -15,6 +15,19 @@ const SKINS := [
 	# walls on the river side of the courtyard in the Vistula front's cream (`pale`), not salmon.
 	# The Royal Castle is one model, whole (F, 2026-11-26, pass 3: old_town.gd `_build_zamek`): no LoD2 is left.
 	{"key": "zamek", "osm": "Zamek Królewski", "model": true, "mode": M_MONUMENT, "wall": ZAMEK_WALL, "roof": ZAMEK_ROOF},
+	{"key": "palac_pod_blacha", "osm": "Pałac Pod Blachą", "model": true, "mode": M_STONE,
+			"wall": BLACHA_WALL, "roof": BLACHA_COPPER, "run": [-551.15, -1462.96]},
+	{"key": "biblioteka_krolewska", "osm": "Biblioteka Królewska", "model": true, "mode": M_STONE,
+			"wall": BLACHA_WALL, "roof": BIBLIOTEKA_ROOF},
+	# Only the Dean’s House, tenements, café ranges and east lane wings. The two
+	# extra points cover the raised bridge and the café joint’s offset LoD2 centre.
+	{"key": "plac_zamkowy_north", "osm": "Dwór Dziekana Kapituły", "model": true,
+			"at": [Vector2(-715.0, -1598.0), Vector2(-701.5, -1584.9), Vector2(-670.2, -1594.4),
+				Vector2(-660.7, -1609.4), Vector2(-682.0, -1582.0), Vector2(-659.8, -1618.4),
+				Vector2(-646.5, -1635.1), Vector2(-663.0, -1655.0), Vector2(-646.3, -1662.3),
+				Vector2(-665.9, -1644.0), Vector2(-660.1, -1647.5)],
+			"runs": [[-681.97, -1584.56], [-668.18, -1642.77]],
+			"mode": M_STONE, "wall": "#c6bcaa", "roof": "#b46247"},
 	# The cathedral's roof is green copper (2026-11-14, photo and orthophoto); LoD2 draws it steeper than
 	# the default 0.7, so `steep` 0.3 keeps its slopes in the roof colour, not the brick.
 	# Floodlit at night like the real one (F, 2026-11-26; M_GOTHIC_LIT).
@@ -318,6 +331,15 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"30302024", "30302026",  # Kamienica Johna and Kamienica Prażmowskich: rebuilt whole (old_town fronts fix, 2026-12-05).
+	"30302033",  # Kamienica Roeslera i Hurtiga: rebuilt whole.
+	"389854111",  # Prime Corporate Center is rebuilt from its shaft, wing and crown.
+	"239291184",  # Warsaw Towers replaces this street-block model.
+	"306124863",  # Astoria's whole office replaces this partial street block.
+	"242689576", "32125677",  # Wise Point and LIFE Building: rebuilt from podium to roof.
+	"1503421", "221747819", "28892242",  # ministry, city offices and competition office (row 204)
+	"118254319",  # Dom Katolicki Roma: rebuilt whole in srodmiescie.gd.
+	"961448731",  # Kancelaria WUM: rebuilt whole in srodmiescie.gd.
 	"30620658",  # Pod Gryfami: the named whole-building mass owns this roof and corner.
 	"28894937",  # Królewska 27: the ministry replaces its street block
 	"13743480",  # Ministerstwo Aktywów Państwowych: whole model with an open court
@@ -331,8 +353,10 @@ const LM_BLOCKS := [
 	"6831881", "947208936",  # Chłodna 20 and Żelazna 79: replaced by their whole models
 	"217950024",  # Słupecka 6: both wings and the link are built whole in ujazdow.gd
 	"14557466", "154718759",  # Rezydencja Foksal and Restaura Górskiego
+	"29021441",  # The wedge-shaped tenement at Zgoda 1 is built whole.
 	"28895071", "30258364",  # Mokotowska Square and Stratos: replaced by their whole models
 	"118255654",  # Nobu Hotel Warsaw: both hotel wings are built in srodmiescie.gd
+	"118252397", "13384786",  # Komuna Warszawa and Wilcza 64: replaced by their whole models
 	"238605131",  # Warszawa Wschodnia's suburban hall: the folded roof and service block
 	"25844884",  # Torwar II rink: the Torwar arena keeps blk_25844922
 	"28010955", "28010954", "44190667", "44190669",  # Aleje Jerozolimskie 57-63: the four houses, built whole
@@ -343,6 +367,8 @@ const LM_BLOCKS := [
 	"338542425",  # Marszałkowska 99's white slab
 	"6520917",  # Grzybowska 77 (Bellona): the brick house from F's photos
 	"905863487",  # Unique Tower's north and shoulder outline, rebuilt by the unique site
+	"924778878",  # Central Point's own podium and tower use one landmark site
+	"147009436",  # The two Trachtenberg ranges and the courtyard link are built whole
 	"141043447",  # Kino Muranów: whole complex (podium + residential blocks) rebuilt in muranow.gd
 	"1871615",  # Sądy na Lesznie: the whole court model includes the façades and roofs
 	"1371716",  # Pałac Mostowskich: the whole palace and its roofs are built in muranow.gd
@@ -359,6 +385,7 @@ const LM_BLOCKS := [
 	"221947049",  # Pałac pod Karczochem: rebuilt whole in ujazdow.gd (`pod_karczochem`)
 	"2387794",  # Gmach Chemii PW: rebuilt whole in srodmiescie.gd (`gmach_chemii`)
 	"23486005",  # Gmach Fizyki PW: the whole model includes its roof and auditorium.
+	"961448762",  # Collegium Anatomicum: both street wings are rebuilt as one volume.
 	"6182253",  # Centrala NBP: replaced by the whole headquarters model
 	"29092778",  # Ambasada Węgier: rebuilt whole in ujazdow.gd (`ambasada_wegier`)
 	"29092777",  # Pałacyk Leszczyńskich: rebuilt whole in ujazdow.gd (`leszczynskich`)
@@ -375,6 +402,8 @@ const LM_BLOCKS := [
 	"1312753929", "449271424",  # Moxy Warsaw City and ibis Styles Warszawa City in wola.gd
 	"24881939",  # Pałac Tyszkiewiczów-Potockich in old_town.gd
 	"1899148",  # Kamienica Wolfa Krongolda in wola.gd
+	"2055160", "34627281",  # The whole Krasiński block and Lubomirski Palace.
+	"b7812",  # The waterworks headquarters at Plac Starynkiewicza 5.
 	# Filtry owns the precinct buildings, lawns and chamber entrances as one site.
 	"44943727", "166221163", "166221164", "166221165", "166221166", "166221167",
 	"166221168", "166221169", "166221170", "166221171", "166221172", "166221173",
@@ -426,6 +455,8 @@ func _find_blocks() -> void:
 				sites[-1]["lod2_roof"] = true
 				if d.has("eaves") and (d["eaves"] as Array).size() == q.size():
 					sites[-1]["eaves"] = d["eaves"]
+			if d.has("plain"):
+				sites[-1]["plain"] = d["plain"]
 
 
 ## A covered filter bed: a flat grass plateau over the outline, lifted clear of the terrain under
@@ -472,7 +503,11 @@ func _build_block(site: Dictionary) -> void:
 	var oz: float = d["oz"]
 	var top: float = d["top"]
 	var piure: bool = site["block"] == PIURE_BLOCK
-	var plain_front: bool = site["block"] in PLAIN_FRONT_BLOCKS
+	# index.json `plain` (tools/block_eaves.py): the facade walls with the model's own panes in front
+	var plain := {}
+	for k in site.get("plain", []):
+		plain[int(k)] = true
+	var facade_i := -1
 	var piure_wins: Array = []
 	for grp: Dictionary in d["groups"]:
 		var col := Color(grp["color"])
@@ -481,6 +516,8 @@ func _build_block(site: Dictionary) -> void:
 		var panes := at + tris * 18
 		var wins: bool = piure and str(grp["color"]).to_lower() == PIURE_WINDOW
 		for i in tris:
+			if role == "facade":
+				facade_i += 1  # counted before any skip: block_eaves.py numbers every facade triangle
 			var q: Array[Vector3] = []
 			for k in 3:
 				var o := at + i * 18 + k * 6
@@ -505,8 +542,8 @@ func _build_block(site: Dictionary) -> void:
 			var ua := Vector2(Vector2(q[0].x, q[0].z).dot(t), q[0].y - _g)
 			var ub := Vector2(Vector2(q[1].x, q[1].z).dot(t), q[1].y - _g)
 			var uc := Vector2(Vector2(q[2].x, q[2].z).dot(t), q[2].y - _g)
-			if role == "facade" and plain_front:
-				_mode = M_STONE  # its own modelled windows only (PLAIN_FRONT_BLOCKS)
+			if role == "facade" and plain.has(facade_i):
+				_mode = M_STONE  # its own modelled windows only (index.json `plain`)
 				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, 0.0, false)
 			elif role == "facade":
 				_mode = seed
@@ -517,15 +554,48 @@ func _build_block(site: Dictionary) -> void:
 		at = panes + (tris if role == "glass" else 0)
 	if piure:
 		_piure_strips(piure_wins)
+	if not plain.is_empty():
+		_glaze_block(str(site["block"]), ox, oz, seed)
 	_mode = keep
 	_collide_raw(site)
 
 
-## Blocks whose `facade` walls are their main fronts, in front of their own modelled windows: the
-## building shader's windows on those walls stood among the model's, two grids of different
-## panes and sills over each other (F, 2026-11-26, Kamienica Roesslera i Hurtiga opposite St Anne's:
-## "some have artifacts"). Their facade walls are plain plaster in the block's colour.
-const PLAIN_FRONT_BLOCKS := ["30302033"]
+## game/data/street_blocks/panes.json (tools/block_eaves.py), read once when the first block is built.
+static var _pane_map: Dictionary = {}
+static var _pane_map_read := false
+static var _pane_lock := Mutex.new()
+
+
+## The glass behind the model's own window frames on its `plain` walls: one M_PANE quad per frame box,
+## lit at night like the kit's panes, in front of the wall and behind the frames. Without it the
+## frames stood on blank plaster; before 2026-12-05 the building shader's own windows stood there,
+## out of step with the frames (F's Plac Zamkowy shot).
+func _glaze_block(id: String, ox: float, oz: float, seed: float) -> void:
+	_pane_lock.lock()  # sectors build on the streamer's worker
+	if not _pane_map_read:
+		_pane_map_read = true
+		var parsed = JSON.parse_string(FileAccess.get_file_as_string(BLOCKS_DIR + "/panes.json"))
+		if parsed is Dictionary:
+			_pane_map = parsed
+	var list: Array = _pane_map.get(id, [])
+	_pane_lock.unlock()
+	var glass := Color("#2f3b44")
+	for i in range(0, list.size() - 7, 8):
+		var a := Vector2(float(list[i]) + ox, float(list[i + 1]) + oz)
+		var b := Vector2(float(list[i + 2]) + ox, float(list[i + 3]) + oz)
+		var y0 := _g + float(list[i + 4])
+		var y1 := _g + float(list[i + 5])
+		var n := Vector3(float(list[i + 6]), 0.0, float(list[i + 7]))
+		_mode = pack_pane(0, fposmod(seed * 7.31 + i * 0.1373, 1.0), fposmod(seed * 3.17 + i * 0.618034, 1.0))
+		_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y), n, glass)
+
+
+## Block fronts with the model's own windows: their `facade` walls took the building shader's
+## windows too, two grids of different panes and sills over each other (F, 2026-11-26, Kamienica
+## Roesslera i Hurtiga opposite St Anne's: "some have artifacts"; again 2026-12-05, Kamienica Johna
+## on Plac Zamkowy: "badly overlaid fronts"). The first fix listed one block by hand; the cause was
+## that nothing looked for the model's panes. tools/block_eaves.py now finds every such wall and
+## writes it into index.json `plain` (verify step blockeaves fails when stale); they are plain plaster.
 
 
 ## HOTEL PIURE (Widok 9, F's photos 2026-11-11): the street block's white panel fronts carry a
@@ -1068,6 +1138,8 @@ func _find_photo_fronts() -> void:
 	for site: Dictionary in sites:
 		if site.has("replaces_photo_front"):
 			replaced[site["replaces_photo_front"]] = true
+		for id: String in site.get("replaces_photo_fronts", []):
+			replaced[id] = true
 	for d: Dictionary in list:
 		# Whole-building sites that already supply their own frontages (Teatr Powszechny, Centrum Praha, Dom Poselski).
 		if replaced.has(str(d["id"])) or str(d["id"]) in ["b12747", "b12642", "b7893"]:
@@ -1092,6 +1164,94 @@ func _build_photo_fronts(site: Dictionary) -> void:
 			_pf_karnickich(d)
 		"145110262":
 			_pf_puslowski(d)
+
+
+## The street fronts pipeline (F, 2026-12-05; docs/design/street-fronts.md): houses an agent read
+## from street photos, one file a street set in game/data/street_fronts/. Each house is drawn whole
+## by `_mf_site` (common.gd) from its own `look`: the mapped parts it covers (outline `p`, height
+## `h`, foot `mh`, copied from the map when the set was read, so both city paths find them without
+## the map's building list), and the look's colours as "#rrggbb", `rail` and `bars` as the kit's
+## enum names, `fronts` as [[dx, dz], style]. A site "sf_<id>", quiet (no card).
+const SF_DIR := "res://data/street_fronts"
+
+
+func _find_street_fronts() -> void:
+	var dir := DirAccess.open(SF_DIR)
+	if dir == null:
+		return
+	var files := dir.get_files()
+	files.sort()   # the site order must not depend on the file system
+	for file: String in files:
+		if not file.ends_with(".json"):
+			continue
+		var doc = JSON.parse_string(FileAccess.get_file_as_string(SF_DIR + "/" + file))
+		if not doc is Dictionary:
+			push_error("street fronts: %s does not parse" % file)
+			continue
+		for house: Dictionary in doc.get("houses", []):
+			var key := "sf_" + str(house["id"])
+			var zone: Array = []
+			var parts: Array = []
+			var probes: Array = []
+			for part: Dictionary in house["parts"]:
+				var outline := _pts(part["p"])
+				zone.append(outline)
+				parts.append(part)
+				# The map asks whether a building is replaced at one point of it: the vertex mean
+				# (keeps_building, the shop signs) or the box centre (a LoD2 run). On a concave
+				# house (an L or U round a court, Jagiellońska 1757) that point is outside the
+				# outline, so the plain house stayed drawn inside ours and z-fought with it. A small
+				# circle on each such point joins the zone, as Kamienica Muranów does by hand.
+				var box := Rect2(outline[0], Vector2.ZERO)
+				for q in outline:
+					box = box.expand(q)
+				for c: Vector2 in [_centre(outline), box.get_center()]:
+					if not Geometry2D.is_point_in_polygon(c, outline):
+						probes.append(_circle(c, 0.65, 4))
+			zone.append_array(probes)
+			_add_site(key, zone)
+			if not sites.is_empty() and sites[-1]["key"] == key:
+				sites[-1]["parts"] = parts
+				sites[-1]["look"] = _sf_look(house["look"])
+				sites[-1]["quiet"] = true
+				sites[-1]["street_front"] = true   # check_fronts.gd judges it (not check_mesh_quality)
+				sites[-1]["budget"] = int(house.get("budget", 0))
+				sites[-1]["shape"] = str(house.get("shape", ""))
+
+
+## A look as the JSON writes it, in the types `_mf_site` reads.
+func _sf_look(j: Dictionary) -> Dictionary:
+	var look := {
+		"wall": Color(j["wall"]), "frame": Color(j["frame"]), "accent": Color(j["accent"]), "roof": Color(j["roof"]),
+		"rail": Rail[j.get("rail", "SOLID")], "bars": Bars[j.get("bars", "NONE")],
+		"floor": float(j["floor"]), "ground": float(j.get("ground", 0.0)), "unit": j["unit"],
+		"unit_w": float(j["unit_w"]), "bands": bool(j.get("bands", false)), "fronts": [],
+	}
+	for f: Array in j["fronts"]:
+		look["fronts"].append([Vector2(f[0][0], f[0][1]).normalized(), str(f[1])])
+	for k: String in ["skin_over", "skin_under", "balc_d", "roof_rise", "roof_in"]:
+		if j.has(k):
+			look[k] = float(j[k])
+	for k: String in ["balc_from", "balc_to"]:
+		if j.has(k):
+			look[k] = int(j[k])
+	if j.has("win"):
+		look["win"] = [float(j["win"][0]), float(j["win"][1]), float(j["win"][2])]
+	if j.has("balc"):
+		look["balc"] = (j["balc"] as Array).map(func(v): return int(v))
+	if j.has("roof_shape"):
+		look["roof_shape"] = str(j["roof_shape"])
+	if j.has("panel"):
+		look["panel"] = [Color(j["panel"][0]), int(j["panel"][1]), int(j["panel"][2])]
+	if j.has("cuts"):
+		look["cuts"] = []
+		for c: Array in j["cuts"]:
+			look["cuts"].append([_pts(c[0]), float(c[1])])
+	if j.has("rest"):
+		look["rest"] = []
+		for r: Array in j["rest"]:
+			look["rest"].append([Vector2(r[0][0], r[0][1]), float(r[1])])
+	return look
 
 
 ## One street front in the house's style. `classic`: sills, heads, string courses and a cornice;

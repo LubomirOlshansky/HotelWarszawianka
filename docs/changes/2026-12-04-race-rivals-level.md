@@ -7,3 +7,6 @@
 
 ## Roadmap
 - ticked: "Race difficulty option (F, 2026-11-13, later): easier / harder rivals by skill, after step 6a"
+
+## Decisions
+- none: a new player option whose default (Normalnie) is the race as before; it plugs into the existing owners (settings.gd, ladder.gd's ease) and keeps the car's limits that check_ladder already guards

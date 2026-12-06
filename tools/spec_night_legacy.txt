@@ -147,7 +147,6 @@ nikidw.md
 norblin.md
 nozyk.md
 ns4a.md
-ochota.md
 offices.md
 orly.md
 ostrogski.md
@@ -275,7 +274,6 @@ wszystkich.md
 wtt.md
 zacheta.md
 zachodni_brzezek.md
-zamek.md
 zbawiciela.md
 zelazna.md
 zielonoswiatkowy.md
