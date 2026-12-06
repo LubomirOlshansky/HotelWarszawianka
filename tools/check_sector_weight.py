@@ -108,6 +108,10 @@ piece and 94 bytes. The M36 pavilion's fence becomes hard in s_2_-1. The other i
 are from the serialized sector resources. Every metric retains main's higher value where
 the local bake reads lighter.
 
+2026-12-06, street fronts on Jagiellońska (12 Praga houses built whole by `_mf_site`): s_1_-4
+recorded in bytes only, 2729293 -> 3088602 (+13 %, a fresh cloud bake of the branch on main),
+nodes and pieces unchanged (no new draw calls). Each house is inside its check_fronts.gd budget.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record

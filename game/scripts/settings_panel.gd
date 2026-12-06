@@ -898,7 +898,7 @@ func sync(state: Dictionary) -> void:
 	var values := state.duplicate()
 	values["drive"] = 1 if scheme == 1 else 0
 	values["camera"] = 0 if follow else 1
-	# Loop G1b: what Auto draws can change with the style ("High ostry" / "High ×2" / "High").
+	# What Auto picked on this device ("High", "Ultra"), kept up to date while the panel is open.
 	_set_auto_name(str(state.get("auto", _auto_name)))
 	for key in _groups:
 		if key != "preset":  # step 4: a view over quality, fps and image (_sync_preset)
@@ -1136,8 +1136,7 @@ func _tighten(b: Button, pl: String, en: String) -> void:
 	b.custom_minimum_size.x = maxf(touch, w)
 
 
-## Loop G1b: the Auto button's English line, "auto · High ostry" (the sharp image), "auto · High
-## ×2" (its fallback) or "auto · High", kept up to date while the panel is open.
+## The Auto button's English line, "auto · High", kept up to date while the panel is open.
 func _set_auto_name(name: String) -> void:
 	if name == _auto_name and _built:
 		return
