@@ -7,7 +7,8 @@
 - fixed: railway: 125 of 456 catenary feet stood in a platform or under a deck; tracks either side of a platform share one portal, a leg steps past a platform's back edge, a mast under a deck is not built; portals stand square to their tracks (they ran up to 40 m on a slant)
 - fixed: railway: train cars were level on grades, one end sunk up to 0.5 m into the rails; cars pitch with the line
 - found: railway: Plac Zawiszy's street covers the outer tracks for ~30 m on ground (no tunnel there), so the walk counts them as buried; it needs a covered-way tunnel in the network bake (step 1)
-- found: railway: neighbouring tracks' floors can differ by 0.2 m, so a sample flips between them (0.15-0.2 m steps by Główna's west throat, cell -61,22); one profile per network segment (step 1) ends it
+- found: railway: neighbouring tracks' floors can differ by 0.2 m, so a sample flips between them (0.15-0.2 m steps by Główna's west throat, rail check cells STEP_V -61,22 and -52,18 got worse); one profile per network segment (step 1) ends it
+- found: railway: pitched train cars meet the 8 m height samples at Wschodnia (rail check cell TRAIN 38,-39: 495 samples, was 453); trains read the network profile in step 4
 
 ## Roadmap
 - added: "Railway step 1 at Ochota (docs/design/rail-network.md)"
