@@ -1,0 +1,2 @@
+section: Waiting
+- **2026-12-05 · map · Street View for the street-fronts photos (default built, PR #1394)** — The street-fronts pipeline reads each house from street photos: one Google Street View image per 25 m of street wall (`tools/front_set.py photos`, capped at 60 a set, inside the project's ~300 a day). F's OK of 3 Dec was for area refs. Default built: the Dobra pilot used 49 images, kept in refs/ only (never committed, posted or in project files). Alternative: Mapillary/Panoramax only (thinner coverage, older photos) and Street View only where they have nothing.

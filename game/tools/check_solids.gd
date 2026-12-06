@@ -186,7 +186,9 @@ const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2,
 ## The five new model perimeters lie outside the sample. A fresh scoped bake matched runtime by class.
 ## 2026-12-05 (rows 218, 219: +0): Classic then-main 45460 + 0 = 45460.
 ## The replacement walls are outside the six sampled sectors. A fresh scoped bake matched both paths by class.
-const TOTAL := 45460
+## 2026-12-06 (PR #1394, street fronts on Dobra: -27, as in panels): own `--record --barriers=classic`
+## on a fresh classic bake of the PR head merged with main: then-main 45460 - 27 = 45433.
+const TOTAL := 45433
 ## W2 of the walls look (2026-11-15): the same sectors built with `--barriers=typed` (until the
 ## switch-on of 2026-12-05 the palette's key was classic and verify ran TOTAL; since then it runs this,
 ## the panels look's faces, which are typed's face for face: check_barrier_look 7): -147 faces, the typed fences' rails collide with one face
@@ -224,7 +226,10 @@ const TOTAL := 45460
 ## Classic (TOTAL): then-main 45460 + 0 = 45460.
 ## 2026-12-05 (rows 218, 219: +0): Panels then-main 45179 + 0 = 45179.
 ## The same six sectors matched on both paths in the fresh panels bake.
-const TOTAL_TYPED := 45179
+## 2026-12-05 (PR #1394, street fronts on Dobra: -27): 13 houses replace their map buildings with
+## `_mf_site`'s colliders along the outline simplified to 1 m, so fewer short wall faces. Own
+## `--record` on a fresh panels bake of the PR head (merged with main): then-main 45179 - 27 = 45152. Classic: TOTAL 45460 - 27 = 45433 (measured too).
+const TOTAL_TYPED := 45152
 
 var problems: Array[String] = []
 var verbose := false

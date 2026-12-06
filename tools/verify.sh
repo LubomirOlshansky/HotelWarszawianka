@@ -2052,6 +2052,10 @@ for s in $want; do
 		metropol) check metropol '^check_metropol:' --script res://tools/check_metropol.gd ;;
 		palacelights) check palacelights '^check_palace_lights:' --script res://tools/check_palace_lights.gd ;;
 		meshq) check meshq '^check_mesh_quality:' --script res://tools/check_mesh_quality.gd ;;
+		# The street-fronts integrity gate (F, 2026-12-05): every house of game/data/street_fronts closed
+		# (no gap at the eaves or in a wall, seen level, from above and from below), its roof shut, nothing
+		# sticking out, no z-fight or floating part, inside its budget; a selftest proves each probe sees.
+		fronts) check fronts '^fronts:' --script res://tools/check_fronts.gd ;;
 		sfx) check sfx '^sfx:' --script res://tools/check_sfx.gd ;;
 		# TD-5: the sound mixer (sfx.gd DUCKS): ducks stack, fade, end on time; nobody else sets a level.
 		mixer) check mixer '^mixer:' --script res://tools/check_mixer.gd ;;
