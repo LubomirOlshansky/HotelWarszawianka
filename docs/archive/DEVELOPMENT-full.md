@@ -6172,6 +6172,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--controls=point\|classic\|fixed` | loop 2a: the control scheme for this run (not saved) |
 | `--pads=arrows\|slider` | F 2026-11-13: Classic's touch controls for this run, the fixed arrows or the sliding strip (default since 2026-11-14), both with the see-through pedals (not saved) |
 | `--traffic=empty\|low\|normal\|busy` (or 0-3) | loop 2a: the traffic level for this run (not saved) |
+| `--traffic=none` | build 19 gate (2026-12-06): no town cars at all (Almost empty still keeps at least 6 near the view); the police, buses and scenes keep theirs. Police part two E1 runs with it |
 | `--settings` | loop 2a: open the settings panel at the start (screenshots) |
 | `--fullmap` | F's asks (2026-10-30): open the full-screen map at the start (the game paused; screenshots) |
 | `--fullmap=M` | 2026-10-31: the same, M metres across the screen's height (the game map's shots) |

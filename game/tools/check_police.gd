@@ -157,6 +157,8 @@ class FakeTraffic extends Node3D:
 	var screen := true
 	func on_screen(_p: Vector3, _h: float) -> bool:
 		return screen
+	func drivers() -> Array:
+		return cars
 	func remaining(d) -> float:
 		if d.route.is_empty():
 			return INF
@@ -900,6 +902,23 @@ func _part_two() -> void:
 		await _steps(0.5)
 		var far: float = bb.get_value("escort_v", 0.0)
 		_case("escort pace", close > Police.ESCORT_PACE and far < Police.ESCORT_PACE, "8 m ahead %.1f m/s, 40 m ahead %.1f m/s" % [close, far])
+		# Build 19's gate (police part two E1): a town car between the player and the escort. The
+		# player can't close up through it, so the escort keeps its pace instead of slowing (it
+		# slowed the car too, and all three crawled at 11 km/h).
+		var town := FakeDriver.new()
+		town.kind = 0
+		town.pos = Vector3(520.0, 0.0, 6.5)
+		traffic.cars.append(town)
+		await _steps(0.5)
+		var through: float = bb.get_value("escort_v", 0.0)
+		traffic.cars.erase(town)
+		town.pos = Vector3(520.0, 0.0, 30.0)
+		traffic.cars.append(town)
+		await _steps(0.5)
+		var aside: float = bb.get_value("escort_v", 0.0)
+		traffic.cars.erase(town)
+		_case("escort, a car between", through >= Police.ESCORT_PACE and aside < Police.ESCORT_PACE,
+				"40 m ahead: a town car between %.1f m/s, one off the line %.1f m/s (alone %.1f)" % [through, aside, far])
 		_put(d, 490.0)
 		await _steps(1.6)
 		_case("escort overtaken", p._escort_state == "behind", "10 m behind the player for 1.6 s: %s" % p._escort_state)
