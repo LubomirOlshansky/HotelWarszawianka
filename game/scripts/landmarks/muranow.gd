@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/river.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, Muranów: POLIN, the monuments,
 ## Kino Muranów, the Dekalog estate, the Inflancka pools, Pokorna 2. Moved as it was from the one
 ## big file. landmarks.gd is the class the game makes; every file of game/scripts/landmarks/ is one
@@ -1952,18 +1952,6 @@ const MON_GREEN := Color("#4d6b3a")
 const MON_LANTERN := Color("#ffd9a0")
 
 
-func _mon_frame(c: Vector2, a: Vector2) -> void:
-	_o = c
-	_a = a.normalized()
-	_b = Vector2(-_a.y, _a.x)
-
-
-## A point of the frame at height y.
-func _mon_p(u: float, v: float, y: float) -> Vector3:
-	var p := _w(u, v)
-	return Vector3(p.x, y, p.y)
-
-
 func _find_monuments() -> void:
 	_mon_frame(NIKE, NIKE_A)
 	_add_site("nike", [_rect(0.0, 0.0, 3.2, 3.2)])
@@ -3449,11 +3437,6 @@ func _build_nowolipie17b(site: Dictionary) -> void:
 			kit_panes(kit_rhythm(0.7, width - 0.7, [1, 1]), rows, 1.90, 1.37, PAL_GLASS_DARK)
 		elif side > -0.35 and side < 0.35 and width > 5.25:
 			kit_casements([width * 0.52], rows, 1.36, 0.60, NOWOLIPIE17B_FRAME, PAL_GLASS_DARK, Bars.MULLION)
-
-# --- Biuro Rzecznika Praw Obywatelskich (docs/landmarks/specs/rpo.md) --------------------------
-
-const RPO_NAME := "Biuro Rzecznika Praw Obywatelskich"
-const RPO_AT := Vector2(-1269.5, -1481.6)
 const RPO_WALL := Color("#ded3bf")
 const RPO_OCHRE := Color("#d8b67b")
 const RPO_ACCENT := Color("#8d806f")

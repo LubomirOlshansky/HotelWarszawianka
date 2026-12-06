@@ -18,6 +18,14 @@ Usage: python3 -I tools/check_architecture.py [--root=DIR | --selftest]
    in game/tools/worker_main_thread.json, which runs on the main thread at setup and fills a cache
    the worker then reads. An entry whose function is gone fails too, so the list stays true.
    Entries with a `site` are the sites check_worker_build.gd builds on a worker (its SITES).
+5. Script chains (2026-12-06, the Android crash at launch): Godot compiles a script together with
+   every script it extends, holding all their parse trees at once (~5 KB a source line), so no
+   `extends` chain under game/scripts/ is deeper than MAX_EXTENDS_DEPTH scripts or longer than
+   MAX_CHAIN_LINES lines (the landmarks were one 38-deep chain of ~170k lines: past 4 GB on
+   Android). The landmark parts (every game/scripts/landmarks/*.gd but LANDMARK_BASES) each extend
+   landmarks/shared.gd, are listed in landmarks.gd's PARTS (it loads them one at a time and calls
+   into them with `_run`), define no function another part defines, and are never preloaded by
+   landmarks.gd, the bases or another part. game/tools/check_load_memory.gd measures the result.
 4. Ratchets (RATCHETS): a count that may go down, not up. An exact one fails above its number
    and warns below it, so the pull request that lowers it writes the new number here (the warning
    does not hold up another lane's change). A band (main.gd's size) has room above the measured
@@ -68,6 +76,10 @@ BOUNDARIES = [
 WORKER_SCRIPTS = {"landmarks.gd", "facade_kit.gd", "city_barriers.gd", "house_types.gd", "map_builder.gd"}
 WORKER_CALL = re.compile(r"(?<![\w.])load\s*\(|\bResourceLoader\.load\s*\(|\b(?:surface_get_arrays|get_image|get_faces)\s*\(")
 WORKER_LIST = "game/tools/worker_main_thread.json"
+# 5. Script chains (2026-12-06): how deep and how long one `extends` chain may be.
+MAX_EXTENDS_DEPTH = 4
+MAX_CHAIN_LINES = 30000
+LANDMARK_BASES = {"landmarks/common.gd", "landmarks/shared.gd", "landmarks/jarmark_kit.gd"}
 # TD-31 (docs/design/heights.md 4.2): the height readers only read. Every store they use is made at
 # setup (`_freeze_heights`) and saved in the prebuilt index, so a read on the streamer's worker and one
 # on the main thread never race (the NaN car, #880) and the phone reads what the bake made (#824).
@@ -295,6 +307,69 @@ def script_facts(rel: str, text: str, main_thread: frozenset = frozenset()) -> t
     return tuple(found), tuple(own.items())
 
 
+def chain_problems(scripts_dir: pathlib.Path, scripts: list[str]) -> list[str]:
+    """Rule 5: the depth and length of every script's `extends` chain, and the landmark parts' pattern."""
+    problems = []
+    texts = {rel: (scripts_dir / rel).read_text(encoding="utf-8") for rel in scripts}
+    classes = {}
+    for rel, text in texts.items():
+        m = re.search(r"^class_name\s+(\w+)", text, re.M)
+        if m:
+            classes[m.group(1)] = rel
+
+    def parent(rel: str) -> str | None:
+        m = re.search(r'^extends\s+"res://scripts/([^"]+)"', texts[rel], re.M)
+        if m:
+            return m.group(1) if m.group(1) in texts else None
+        m = re.search(r"^extends\s+(\w+)\s*$", texts[rel], re.M)
+        return classes.get(m.group(1)) if m else None
+
+    for rel in scripts:
+        chain = [rel]
+        up = parent(rel)
+        while up and up not in chain:
+            chain.append(up)
+            up = parent(up)
+        lines = sum(texts[c].count("\n") + 1 for c in chain)
+        if len(chain) > MAX_EXTENDS_DEPTH:
+            problems.append(f"game/scripts/{rel} extends a chain {len(chain)} scripts deep, over {MAX_EXTENDS_DEPTH} "
+                    f"({' -> '.join(chain[:6])}{' ...' if len(chain) > 6 else ''}): a new landmark part extends "
+                    "landmarks/shared.gd (rule 5)")
+        elif lines > MAX_CHAIN_LINES:
+            problems.append(f"game/scripts/{rel}'s extends chain is {lines:,} lines, over {MAX_CHAIN_LINES:,}: "
+                    "split it into its own part (rule 5)")
+    host = texts.get("landmarks.gd", "")
+    m = re.search(r"^const PARTS: Array\[String\] = \[(.*?)^\]", host, re.M | re.S)
+    listed = re.findall(r'"([a-z0-9_]+)"', m.group(1)) if m else []
+    if not m:
+        problems.append("game/scripts/landmarks.gd has no `const PARTS: Array[String] = [...]` (rule 5)")
+    parts = [rel for rel in scripts if rel.startswith("landmarks/") and rel not in LANDMARK_BASES]
+    owner: dict[str, str] = {}
+    for rel in parts:
+        name = rel[len("landmarks/"):-3]
+        if not re.search(r'^extends\s+"res://scripts/landmarks/shared\.gd"', texts[rel], re.M):
+            problems.append(f"game/scripts/{rel} must extend \"res://scripts/landmarks/shared.gd\" (rule 5)")
+        if name not in listed:
+            problems.append(f"game/scripts/{rel} is not in landmarks.gd's PARTS (rule 5)")
+        for _, fn in functions_at(blank(texts[rel])[1]):
+            if fn in owner:
+                problems.append(f"func {fn} is in both game/scripts/{owner[fn]} and game/scripts/{rel}: one part, "
+                        "or landmarks/shared.gd (rule 5)")
+            owner.setdefault(fn, rel)
+    for name in listed:
+        if f"landmarks/{name}.gd" not in texts:
+            problems.append(f"landmarks.gd's PARTS names {name}, and there is no game/scripts/landmarks/{name}.gd (rule 5)")
+    for rel in ["landmarks.gd", "facade_kit.gd"] + sorted(LANDMARK_BASES) + parts:
+        if rel not in texts:
+            continue
+        code = blank(texts[rel])[0]
+        for part in parts:
+            if re.search(r'\bpreload\s*\(\s*"res://scripts/' + re.escape(part) + '"', code):
+                problems.append(f"game/scripts/{rel} preloads the part {part}: landmarks.gd loads the parts one at a "
+                        "time (part_scripts), and what two parts share goes to landmarks/shared.gd (rule 5)")
+    return problems
+
+
 def run(root: pathlib.Path) -> tuple[list[str], list[str], dict, int]:
     """The problems, the warnings, the ratchets' counts and the number of scripts for the repo at `root`."""
     scripts_dir = root / "game" / "scripts"
@@ -360,6 +435,9 @@ def run(root: pathlib.Path) -> tuple[list[str], list[str], dict, int]:
                 name, value = line.split("=", 1)
                 if not value.strip().strip('"').lstrip("*").startswith("res://addons/"):
                     problems.append(f"an autoload of the game's own: game/project.godot [autoload] {name.strip()}")
+
+    # 5. Script chains.
+    problems.extend(chain_problems(scripts_dir, scripts))
 
     # 4. Ratchets.
     for name, (ceiling, kind) in RATCHETS.items():
@@ -471,6 +549,12 @@ def selftest() -> int:
             ("wallet.gd", "\nfunc _selftest() -> void:\n\tjobs[\"x\"] = 1\n", "same wallet writes outside wallet.gd"),
             ("wallet.gd", "\nvar selftest_field := 0\n", "ratchet wallet.gd public vars"),
             ("wallet.gd", "\nvar _selftest_field := 0\n", "same wallet.gd public vars"),
+            # Rule 5, script chains: a part back on the old chain, a function in two parts, a part preloaded.
+            ("landmarks/row_237.gd", "rechain", "any:game/scripts/landmarks/row_237.gd extends a chain 5 scripts deep"),
+            ("landmarks/row_237.gd", "\nfunc _build_kemal(_s: Dictionary) -> void:\n\tpass\n", "func _build_kemal is in both"),
+            ("landmarks/row_237.gd", "\nconst _SELFTEST_PART := preload(\"res://scripts/landmarks/centre.gd\")\n",
+                "game/scripts/landmarks/row_237.gd preloads the part landmarks/centre.gd"),
+            ("landmarks/row_237.gd", "\n# preload(\"res://scripts/landmarks/centre.gd\") in a comment\n", ""),
         ]
         for rel, change, want in cases:
             if change == "under":
@@ -485,6 +569,8 @@ def selftest() -> int:
                 if change == "a gone func":
                     new = old.replace('"main_thread": [', '"main_thread": [\n\t\t{"script": "map_builder.gd", '
                             '"func": "_selftest_gone", "why": "a renamed function"},')
+                elif change == "rechain":
+                    new = old.replace('extends "res://scripts/landmarks/shared.gd"', 'extends "res://scripts/landmarks/row_236.gd"', 1)
                 elif change == "no why":
                     new = re.sub(r'("func": "_make_shared",\s*"why": )"[^"]*"', r'\1""', old)
                 else:
@@ -500,6 +586,8 @@ def selftest() -> int:
             if want == "WARN":
                 said = f"ratchet {name} is {base[name]:,}, under {base[name] + 1:,}:"
                 ok = not problems and any(w.startswith(said) for w in warns)
+            elif want.startswith("any:"):
+                ok = any(p.startswith(want[4:]) for p in problems)
             elif want.startswith("same "):
                 ok = counts[want[5:]] == base[want[5:]]
             elif want.startswith("ratchet "):

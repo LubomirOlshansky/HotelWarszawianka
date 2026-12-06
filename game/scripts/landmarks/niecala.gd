@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/mirek.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## Rezydencja Opera, Niecała 7 (F, 2026-11-26: "model Niecała 7 and the houses round it"; spec
 ## docs/landmarks/specs/niecala7.md). Dom Development's luxury block of 2003-05 on the east side of
 ## Niecała, behind Ogród Saski: a pre-war-tenement pastiche by Kaliszewski and Napieralski, eight

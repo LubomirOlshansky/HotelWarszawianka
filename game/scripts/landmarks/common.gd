@@ -1,11 +1,11 @@
 extends "res://scripts/facade_kit.gd"
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, what two or more areas share
 ## (and the core's site helpers): the site list and the map data, the ground, the colliders and the
-## small parts every area calls. Moved as it was from the one big file. landmarks.gd is the class
-## the game makes; every file of game/scripts/landmarks/ is one link of its base chain
-## (facade_kit.gd, common.gd, then the areas in the order of landmarks.gd's `extends` chain), so
-## code here may use this file, common.gd and the facade kit, never another area: a helper two areas
-## need goes to common.gd.
+## small parts every area calls. Moved as it was from the one big file. Since 2026-12-06 (the
+## Android crash at launch) the chain is short: facade_kit.gd, common.gd, landmarks/shared.gd, then
+## each area file (a part) or landmarks.gd itself, never deeper; landmarks.gd loads the parts one
+## at a time and calls into them (`_run`). Code here may use this file and the facade kit; a name
+## two areas need goes to shared.gd.
 const TarasyScreen := preload("res://scripts/tarasy_screen.gd")  # the screen block over the entrance
 const Neon := preload("res://scripts/neon_signs.gd")  # the dusk loop: sign sizes
 

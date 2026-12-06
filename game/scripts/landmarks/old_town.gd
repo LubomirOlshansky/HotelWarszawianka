@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/centre.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, the Old Town and the Royal
 ## Route's north end: the Castle and Plac Zamkowy, the Rynek, the Barbican, the hotels, Krakowskie
 ## Przedmieście, Plac Bankowy, Plac Teatralny, Plac Krasińskich. Moved as it was from the one big
@@ -11,15 +11,6 @@ extends "res://scripts/landmarks/centre.gd"
 # --- the low-rise landmarks (the landmarks loop) -----------------------------------------------
 
 const ZAMEK_STONE := Color("#e2d8c4")
-
-
-# --- Kolumna Zygmunta (the landmarks loop, Old Town) ---------------------------------------------
-
-## Sigismund's Column on Plac Zamkowy (1644, rebuilt 1949): OpenStreetMap maps it in a dozen
-## tiny 3D parts the builder drops as specks, so the square had a dark cube. Built here: the
-## stepped granite base, the pedestal, the 12 m shaft, the capital and the king in bronze with
-## his cross raised and his sabre. A circle zone round it; the same on both city paths.
-const ZYGMUNT := Vector2(-724.2, -1465.4)
 const ZYGMUNT_GRANITE := Color("#a39e96")  # steps (photo report zygmunt.md)
 const ZYGMUNT_STONE := Color("#9a9186")  # the shaft, grey-brown granite
 const ZYGMUNT_PLINTH := Color("#77746f")  # the pedestal, dark grey granite
@@ -244,23 +235,8 @@ func _build_syrenka(_site: Dictionary) -> void:
 ## curved edge, and two cafe gardens (the north houses' one, and the one at Kamienica Johna's
 ## front). The tourists and the pigeons are `plac_zamkowy_life.gd`.
 const ZAMKOWY_ZONE := [Vector2(-738.0, -1530.0), Vector2(-684.0, -1530.0), Vector2(-684.0, -1433.0), Vector2(-738.0, -1433.0)]
-## The plaza: radius to the first tread, the arc's two ends (degrees, 0 east, 90 south), the tread
-## width and the risers' height; the plaza's top is 0.36 over the setts (the column's
-## own steps top out at 0.15, 0.30, 0.45 and 0.60, so no top is coplanar with theirs).
-const ZAMKOWY_R := 10.0
-const ZAMKOWY_FROM := -65.0
-const ZAMKOWY_TO := 150.0
-const ZAMKOWY_TREAD := 0.66
-## Treads down from the plaza: its top is (this + 1) risers over the setts.
-const ZAMKOWY_TREADS := 3
-const ZAMKOWY_RISER := 0.09
 const ZAMKOWY_GRANITE := Color("#b3aea4")
 const ZAMKOWY_GRANITE_DARK := Color("#9c978e")
-## The cafe gardens: [x, z, yaw] of each set. The north garden runs along the footway under
-## the north houses, the south one along Kamienica Johna's north front.
-## (F 2026-12-05: "take away these summer tables": the cafe gardens are packed away for the winter,
-## the square open wall to wall for the tree-lighting crowd.)
-const ZAMKOWY_SETS := []
 
 
 func _find_zamkowy() -> void:
@@ -285,42 +261,6 @@ func _zamkowy_ring(r0: float, r1: float, d0: float, d1: float) -> PackedVector2A
 	if Geometry2D.is_polygon_clockwise(out):
 		out.reverse()
 	return out
-
-
-## The lowest and highest ground under the plaza and its treads (x, y of the result), INF, -INF
-## when the terrain is not there.
-static func zamkowy_span(m: Object) -> Vector2:
-	var low := INF
-	var high := -INF
-	for r: float in [4.0, ZAMKOWY_R, ZAMKOWY_R + ZAMKOWY_TREADS * ZAMKOWY_TREAD]:
-		for d in range(int(ZAMKOWY_FROM), int(ZAMKOWY_TO) + 1, 15):
-			var q := ZYGMUNT + Vector2.from_angle(deg_to_rad(float(d))) * r
-			var h: float = m.terrain_height(q.x, q.y)
-			low = minf(low, h)
-			high = maxf(high, h)
-	return Vector2(low, high)
-
-
-## True when p lies on the plaza or its treads (the people and the pigeons use this to stand on them).
-static func zamkowy_on(p: Vector2) -> bool:
-	var d := p - ZYGMUNT
-	if d.length() > ZAMKOWY_R + ZAMKOWY_TREADS * ZAMKOWY_TREAD:
-		return false
-	var a := rad_to_deg(d.angle())
-	return a >= ZAMKOWY_FROM and a <= ZAMKOWY_TO
-
-
-## The floor at p: the plaza's top or tread when p is on it (`high` from `zamkowy_span`), else
-## the ground.
-static func zamkowy_floor(m: Object, p: Vector2, high: float) -> float:
-	var g: float = m.ground_height(p.x, p.y)
-	if not zamkowy_on(p):
-		return g
-	var r := p.distance_to(ZYGMUNT)
-	var k := ZAMKOWY_TREADS + 1
-	if r > ZAMKOWY_R:
-		k = maxi(0, ZAMKOWY_TREADS - int((r - ZAMKOWY_R) / ZAMKOWY_TREAD))
-	return maxf(g, high + k * ZAMKOWY_RISER)
 
 
 func _build_zamkowy(_site: Dictionary) -> void:
@@ -434,19 +374,8 @@ func _zamkowy_limb(from: Vector3, dir: Vector3, length: float, w: float, order: 
 		var side := Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0)).normalized()
 		var d := (dir + side * 0.55 + Vector3.UP * rng.randf_range(0.15, 0.45)).normalized()
 		_zamkowy_limb(to, d, length * rng.randf_range(0.55, 0.72), w * 0.55, order + 1, rng)
-
-
-## The city's Christmas tree (F, 2026-12-05: "put the tree by Plac Zamkowy", 27 m; refs, never shipped:
-## /mnt/project-files/refs/choinka-zamkowy-2026/, the opening-night reel and F's photo): a spruce on a
-## low blue-lit stage in front of the Clock Tower, dense strings of blue and cool white lights, rows
-## of big white drop baubles, a gold star. It stands for the whole game: the game has no season clock
-## (the Jarmark and Wiecha's lights are always on too), so see docs/questions/2026-12-05-choinka-season.md.
-## Cost: +0 draw calls (the city surface); the lights and baubles are M_LAMP, so they glow at night
-## and show their colour by day. Cars stop at the stage's edge.
-const ZAMKOWY_TREE := Vector2(-692.0, -1522.0)
 const ZAMKOWY_TREE_H := 25.6        # the foliage; the star lifts the whole to 27 m
 const ZAMKOWY_TREE_R := 4.9         # at the lowest skirt
-const ZAMKOWY_STAGE_R := 7.0
 ## The foliage is a lamp in "points" mode: plain spruce green by day, dark green studded with small round bulbs at night.
 const ZAMKOWY_SPRUCE := Color(0.05, 0.16, 0.08)
 const ZAMKOWY_SPRUCE_LIGHT := Color(0.07, 0.21, 0.1)
@@ -1356,19 +1285,12 @@ const ZAMEK_GRODZKA := Vector2(-600.5, -1518.0)
 const ZAMEK_NORTH_TOWER := Vector2(-635.5, -1553.5)
 const ZAMEK_DORMER := Color("#7f948b")
 const ZAMEK_CHIMNEY := Color("#eeeae0")
-
-
-# --- Pałac pod Blachą and Biblioteka Królewska --------------------------------------------
-
-const BLACHA_WALL := Color("#e8e4d8")
 const BLACHA_BASE := Color("#bdb1a0")
 const BLACHA_TRIM := Color("#d6c7b3")
 const BLACHA_FRAME := Color("#82796d")
 const BLACHA_GLASS := Color("#56676b")
-const BLACHA_COPPER := Color("#8dbfa3")
 const BLACHA_WING_ROOF := Color("#7a9a92")
 const BLACHA_PAVING := Color("#6b6f72")
-const BIBLIOTEKA_ROOF := Color("#8a6f5e")
 const BLACHA_COURT_DATUM := Vector2(-561.0, -1464.0)
 const BLACHA_PAVILION := [
 	Vector2(-539.6, -1477.4), Vector2(-519.0, -1480.4),
@@ -2477,15 +2399,6 @@ func _vase(p: Vector2, g: float) -> void:
 	_mode = M_STONE
 	_frustum(_circle(p, 0.16, 6), g + 1.0, _circle(p, 0.4, 6), g + 1.5, ARK_STONE)
 	_frustum(_circle(p, 0.4, 6), g + 1.5, _circle(p, 0.3, 6), g + 1.85, ARK_STONE, ARK_DARK.lightened(0.2))
-
-
-## The Barbican (Barbakan; Gianbattista of Venice's brick outwork of 1548 in front of the Nowomiejska
-## gate, burned down in 1944 and rebuilt in 1952-1954): a model instead of a skin. The mapped
-## outline is a C of wall 3.5 m thick opening to the east; it is drawn as one brick-Gothic wall
-## (`M_GOTHIC`: buttresses and lancets) with a crenellated parapet and four octagonal turrets with
-## conical roofs on its curve. Spec docs/landmarks/specs/barbakan.md. Heights are estimates (no LoD2
-## in the cloud).
-const BARB_WALL := Color("#b2604a")  # F's photos 2026-11-08: a warmer orange-red brick
 const BARB_ROOF := Color("#a9502f")   # photos 1-2 and the ortho: terracotta tile
 const BARB_STONE := Color("#c4b69a")
 const BARB_HEIGHT := 9.5
@@ -6247,19 +6160,6 @@ func _pp_priest(at: Vector2, fwd: Vector2, y: float) -> void:
 	_o = keep_o
 	_a = keep_a
 	_b = keep_b
-
-
-## Pałac Krasińskich (Tylman van Gameren, 1677-1683; spec docs/landmarks/specs/krasinski.md, from
-## the Mac's Commons photos and GUGiK ortho, 2026-11-02): the white baroque palace on the square,
-## its long axis NNW-SSE, the street front to the ENE, the garden front to Ogród Krasińskich.
-## Three storeys over a plinth under a balustrade with vases, a mint-green copper hip roof with
-## dormers and chimneys, a central risalit on both fronts under a pediment full of relief with a
-## statue on its apex and on its feet, four corner pavilions under pyramid roofs, the loggia arches
-## of the street front's wings, the balcony porch over the main door.
-## Frame (the OSM outline's minimum rectangle, 77.6 x 29.7 m): u along the axis to the SSE,
-## +v to the garden (WSW), so the street front is at v = -13.8.
-const KRAS := Vector2(-1374.23, -1687.33)
-const KRAS_AXIS := Vector2(0.5592, 0.8290)
 const KRAS_EAVES := 16.0       # LoD2: the walls' top ~16.5 m with the cornice
 const KRAS_RISE := 5.2         # LoD2: the ridge ~21.5 m
 const KRAS_WALL := Color("#e6e5e0")
@@ -6555,7 +6455,6 @@ func _sn_column(poly: PackedVector2Array, g: float, top: float) -> void:
 		var mid := (a + b) * 0.5 + out * 0.2
 		_disc(Vector3(mid.x, cap_y + 0.5, mid.y), nrm, minf(0.32, length * 0.2), 6, SN_ROSE)
 	_mode = keep
-
 
 
 ## Three photo builds from the Mac gather (docs/landmarks/photo-reports/vitkac.md, jablkowskich.md,
@@ -9001,8 +8900,6 @@ func _ag_courtyard(m: Dictionary, g: float) -> void:
 		_varso_tree(_w(cu, cv), g + 0.06, float(tr[2]), float(tr[3]))
 
 
-
-
 ## A rectangle in world metres [x0, z0, x1, z1] as a polygon, for `_parts_in`.
 func _lpoly_world_box(b: Array) -> PackedVector2Array:
 	return PackedVector2Array([Vector2(b[0], b[1]), Vector2(b[2], b[1]), Vector2(b[2], b[3]), Vector2(b[0], b[3])])
@@ -9064,7 +8961,6 @@ func _ag_kilinskiego(raw: PackedVector2Array, palace: PackedVector2Array) -> voi
 			kit_dormer(at, out, eave + 0.6, AG_ZINC.lightened(0.10), AG_KIL_TRIM, AG_GLASS)
 		c_idx += cols.size()
 	_collide(raw)
-
 
 
 # --- Długa: Pałac Teppera-Dückerta and Villa Bogoria -----------------------------------------
