@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/row_233.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## Whole buildings for the Towarowa, Karowa, Solec, Żurawia and Kijowska sites.
 
 ## Exact first two vertices of the OSM rings in the sector index and the full map.

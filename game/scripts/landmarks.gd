@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/row_237.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## v0.8 "Landmarks": the buildings that make it Warsaw at a glance, built in code
 ## from the real footprints and heights in centrum.json (OpenStreetMap outlines and
 ## building parts, which carry `height` / `min_height`) instead of their GUGiK LoD2 or
@@ -1887,9 +1887,120 @@ const COURTS_PATH := "res://data/courts.json"
 var info: Array[Dictionary] = []
 
 
+## The landmark parts (Android crash fix, 2026-12-06): every file of game/scripts/landmarks/ but
+## common.gd, shared.gd and jarmark_kit.gd, each its own object on shared.gd. They are loaded one
+## after the other with load() (never preload, which would read them all at once again) when the
+## first Landmarks is made, on the main thread, and landmarks.gd calls into them with `_run`.
+## A new part (a Codex row file) extends shared.gd, joins this list, and keeps every name that
+## another part, landmarks.gd or the game reads in shared.gd (tools/check_architecture.py checks
+## all three).
+const PARTS: Array[String] = [
+	"centre",
+	"churches",
+	"fronts",
+	"jarmark",
+	"karowa",
+	"kladka",
+	"mirek",
+	"muranow",
+	"niecala",
+	"nowe_miasto",
+	"old_town",
+	"plac",
+	"powisle",
+	"powisle2",
+	"powisle3",
+	"praga",
+	"praga2",
+	"praga3",
+	"railway",
+	"river",
+	"row230",
+	"row_231",
+	"row_232",
+	"row_233",
+	"row_234",
+	"row_235",
+	"row_236",
+	"row_237",
+	"skyline",
+	"srodmiescie",
+	"ujazdow",
+	"wiecha_swieta",
+	"wola",
+	"wola_offices",
+	"works",
+]
+const PART_DIR := "res://scripts/landmarks/"
+
+static var _part_scripts: Dictionary = {}  # part name -> its GDScript, loaded once per run
+static var _part_lock := Mutex.new()
+
+var _owners: Dictionary = {}  # StringName function -> the part object that has it
+var _shared_vars: Array[StringName] = []  # the instance state the parts share (shared.gd and below)
+
+
+## The part scripts, loaded in order the first time (main thread: Landmarks.new runs there).
+static func part_scripts() -> Dictionary:
+	_part_lock.lock()
+	if _part_scripts.is_empty():
+		for name in PARTS:
+			_part_scripts[name] = load(PART_DIR + name + ".gd")
+	_part_lock.unlock()
+	return _part_scripts
+
+
+## One object of every part, and which part answers which function. A name two parts define is
+## an error (check_architecture.py catches it first).
+func _make_parts() -> void:
+	var base: Script = (get_script() as Script).get_base_script()
+	var base_methods := {}
+	for m: Dictionary in base.get_script_method_list():
+		base_methods[m["name"]] = true
+	for prop: Dictionary in base.get_script_property_list():
+		if int(prop["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			_shared_vars.append(StringName(prop["name"]))
+	var scripts := part_scripts()
+	for name: String in PARTS:
+		var s: GDScript = scripts[name]
+		var o: Object = s.new()
+		for m: Dictionary in s.get_script_method_list():
+			var fn := StringName(m["name"])
+			if base_methods.has(fn):
+				continue
+			if _owners.has(fn) and _owners[fn] != o:
+				push_error("landmarks: %s is defined in two parts (%s)" % [fn, name])
+			_owners[fn] = o
+
+
+## Calls part function `fn` with this object's shared state, and takes the state back after.
+## Packed arrays move rather than copy (the pick grid is megabytes: a shared one would be
+## copied on the part's first write), so nothing here holds them while the part runs.
+func _run(fn: StringName, args: Array = []) -> Variant:
+	var o: Object = _owners.get(fn)
+	if o == null:
+		push_error("landmarks: no part has %s" % fn)
+		return null
+	var v: Variant
+	for n in _shared_vars:
+		v = get(n)
+		o.set(n, v)
+		if typeof(v) >= TYPE_PACKED_BYTE_ARRAY:
+			set(n, type_convert(null, typeof(v)))
+	v = null
+	var r: Variant = o.callv(fn, args)
+	for n in _shared_vars:
+		v = o.get(n)
+		set(n, v)
+		if typeof(v) >= TYPE_PACKED_BYTE_ARRAY:
+			o.set(n, type_convert(null, typeof(v)))
+	v = null
+	return r
+
 func _init(builder, map_data: Dictionary) -> void:
 	map = builder
 	data = map_data
+	_make_parts()
 	_find_sites()
 	_find_courts()
 	# Loop 3c: the info cards (and so the picking ids) for every site up front, in site order,
@@ -2117,7 +2228,7 @@ func _find_sites() -> void:
 				return float(b["h"]) > float(b["mh"]) and not b.get("br", false))
 		var domes: Array[Dictionary] = []
 		for b in parts:
-			if _tarasy_dome(b):
+			if _run(&"_tarasy_dome", [b]):
 				domes.append(b)
 		_add_site("tarasy", [tarasy])
 		if not sites.is_empty() and sites[-1]["key"] == "tarasy":
@@ -2129,15 +2240,15 @@ func _find_sites() -> void:
 	var varso := _landmark("Varso Tower")
 	if varso.size() >= 3:
 		_add_site("varso", [varso])
-	_find_varso_place()
-	_find_stadium()
-	_find_legia()
+	_run(&"_find_varso_place", [])
+	_run(&"_find_stadium", [])
+	_run(&"_find_legia", [])
 	_add_site("strzelnica_legia", [_landmark("Strzelnica Legia")])
 	_add_site("wiselka", [_landmark("Wisełka")])
-	_find_centralna()
-	_find_towers()
+	_run(&"_find_centralna", [])
+	_run(&"_find_towers", [])
 	# Most Poniatowskiego's towers over the railway at Warszawa Powiśle (F, 2026-11-13).
-	_find_powisle_towers()
+	_run(&"_find_powisle_towers", [])
 	# The landmarks loop: the skyline's towers, then Muzeum Narodowe.
 	for t: Dictionary in TOWERS:
 		var outline := _landmark(t["osm"]) if t.has("osm") else _tallest_at(t["at"])
@@ -2153,67 +2264,67 @@ func _find_sites() -> void:
 			if not sites.is_empty() and sites[-1]["key"] == t["key"]:
 				sites[-1]["tower"] = t
 				if t.has("terraces"):
-					sites[-1]["terraces"] = _find_terraces(t["terraces"])
-	_find_muzeum()
-	_find_mdm()
-	_find_skins()
-	_find_vizja_park()
-	_find_architektura_garden()
+					sites[-1]["terraces"] = _run(&"_find_terraces", [t["terraces"]])
+	_run(&"_find_muzeum", [])
+	_run(&"_find_mdm", [])
+	_run(&"_find_skins", [])
+	_run(&"_find_vizja_park", [])
+	_run(&"_find_architektura_garden", [])
 	# The Institute next to St Anne's (F, 2026-11-26): a model instead of a street block.
-	_find_nikidw()
+	_run(&"_find_nikidw", [])
 	# The buttressed house by the oak (F, 2026-11-26): a model instead of a street block.
-	_find_mansjonaria()
+	_run(&"_find_mansjonaria", [])
 	# Before the column: a later site's tap cells win, and the column's must (check_landmarks).
-	_find_zamkowy()
-	_find_prymasowski()
-	_find_jablonowskich()
-	_find_biurowiec_sklepienie()
-	_find_dom_pod_krolami()
-	_find_palac_blanka()
-	_find_plac_teatralny()
-	_find_biskupow_krakowskich()
-	_find_zus_senatorska()
-	_find_archiwum_agad()
-	_find_gmach_chemii()
-	_find_pw_campus()
-	_find_pw_mechanics_and_aviation()
-	_find_itc()
-	_find_zygmunt()
-	_find_gaulle()
-	_find_rondo()
-	_find_sunken()
-	_find_deski()
-	_find_plaza_przystan()
-	_find_dom_partii()
-	_find_ns4a()
-	_find_eon41()
-	_find_asp37()
-	_find_rynek()
-	_find_arkadia()
-	_find_forest()
-	_find_prosta32()
-	_find_prosta28()
-	_find_lucka()
-	_find_towarowa22()
-	_find_sienna_landmarks()
+	_run(&"_find_zamkowy", [])
+	_run(&"_find_prymasowski", [])
+	_run(&"_find_jablonowskich", [])
+	_run(&"_find_biurowiec_sklepienie", [])
+	_run(&"_find_dom_pod_krolami", [])
+	_run(&"_find_palac_blanka", [])
+	_run(&"_find_plac_teatralny", [])
+	_run(&"_find_biskupow_krakowskich", [])
+	_run(&"_find_zus_senatorska", [])
+	_run(&"_find_archiwum_agad", [])
+	_run(&"_find_gmach_chemii", [])
+	_run(&"_find_pw_campus", [])
+	_run(&"_find_pw_mechanics_and_aviation", [])
+	_run(&"_find_itc", [])
+	_run(&"_find_zygmunt", [])
+	_run(&"_find_gaulle", [])
+	_run(&"_find_rondo", [])
+	_run(&"_find_sunken", [])
+	_run(&"_find_deski", [])
+	_run(&"_find_plaza_przystan", [])
+	_run(&"_find_dom_partii", [])
+	_run(&"_find_ns4a", [])
+	_run(&"_find_eon41", [])
+	_run(&"_find_asp37", [])
+	_run(&"_find_rynek", [])
+	_run(&"_find_arkadia", [])
+	_run(&"_find_forest", [])
+	_run(&"_find_prosta32", [])
+	_run(&"_find_prosta28", [])
+	_run(&"_find_lucka", [])
+	_run(&"_find_towarowa22", [])
+	_run(&"_find_sienna_landmarks", [])
 	# F's photos (2026-11-07): the Kolejowa estate, Asbud's towers, the drug works' building site.
-	_find_dzielnica19()
-	_find_stacja_muzeum()
-	_find_kolejowa()
-	_find_gbc()
-	_find_bridge()
-	_find_flag()
-	_find_swieto()
-	_find_kladka()
+	_run(&"_find_dzielnica19", [])
+	_run(&"_find_stacja_muzeum", [])
+	_run(&"_find_kolejowa", [])
+	_run(&"_find_gbc", [])
+	_run(&"_find_bridge", [])
+	_run(&"_find_flag", [])
+	_run(&"_find_swieto", [])
+	_run(&"_find_kladka", [])
 	# Teatr Ateneum and Lipowa 1A (F, 2026-11-20).
-	_find_ateneum()
-	_find_lipowa1a()
+	_run(&"_find_ateneum", [])
+	_run(&"_find_lipowa1a", [])
 	# Karowa's serpentine (F, 2026-11-20): Wiadukt Markiewicza and the memorial to "Szaya".
-	_find_markiewicz()
-	_find_szaja()
+	_run(&"_find_markiewicz", [])
+	_run(&"_find_szaja", [])
 	# The museum and Plac Piłsudskiego loop (2026-10-31): the square's edges.
-	_find_plac()
-	_find_pawilony()
+	_run(&"_find_plac", [])
+	_run(&"_find_pawilony", [])
 	# G3 (gaulle-and-food-hype.md): LORETKA, the date bar on HOTEL PIURE's roof, in pink, like
 	# METROPOLKA: a 0.2 m zone at the roof's south-east corner keeps the hotel the map's.
 	var piure := _landmark("Puro Warszawa Centrum")
@@ -2235,131 +2346,131 @@ func _find_sites() -> void:
 		sites[-1]["outline"] = metropol
 		sites[-1]["hull"] = hull
 	# First scene item 1 (2026-10-31): the Museum of Modern Art on Plac Defilad.
-	_find_msn()
-	_find_tr()
-	_find_nozyce()
-	_find_jarmark()
-	_find_obeliski()
+	_run(&"_find_msn", [])
+	_run(&"_find_tr", [])
+	_run(&"_find_nozyce", [])
+	_run(&"_find_jarmark", [])
+	_run(&"_find_obeliski", [])
 	# First scene item 3 (2026-10-31): the Eastern Wall's three glass department stores.
-	_find_dtc()
+	_run(&"_find_dtc", [])
 	# The Mac photo check (2026-11-01, specs C and D): the tower and the slabs behind the stores.
-	_find_behind()
+	_run(&"_find_behind", [])
 	# Osiedle Za Żelazną Bramą (2026-11-01): the eleven blocks between Żelazna and Jana Pawła II.
-	_find_zelazna()
+	_run(&"_find_zelazna", [])
 	# Generation Park X and Z (Rondo Daszyńskiego): the two stone-grid office blocks framing Y.
-	_find_gpxz()
+	_run(&"_find_gpxz", [])
 	# Pokorna 2 (F, 2026-11-01): the 57 m residential block by Muranów, a model with balconies.
-	_find_pokorna2()
+	_run(&"_find_pokorna2", [])
 	# Słomińskiego 5 and 7 (F, 2026-11-28): the flats north of Gdański Business Center, by the facade recipe.
-	_find_slominskiego7()
-	_find_slominskiego5()
+	_run(&"_find_slominskiego7", [])
+	_run(&"_find_slominskiego5", [])
 	# I Oddział PKO (F's photo, 2026-11-09): the first branch on Marszałkowska, rebuilt as one block.
-	_find_pko_branch()
-	_find_dekalog_estate()
-	_find_inflancka_pools()
+	_run(&"_find_pko_branch", [])
+	_run(&"_find_dekalog_estate", [])
+	_run(&"_find_inflancka_pools", [])
 	# Kino Muranów (F's photos, 2026-11-07): the cinema pavilion, its terrace, the arch, the fountain.
-	_find_kino_muranow()
-	_find_kamienica_muranow()
-	_find_pasaz_muranow()
-	_find_plywalnia_foka()
-	_find_dom_studencki_4()
-	_find_bursa_6()
-	_find_sp_210()
-	_find_intraco()
-	_find_intraco_prime()
+	_run(&"_find_kino_muranow", [])
+	_run(&"_find_kamienica_muranow", [])
+	_run(&"_find_pasaz_muranow", [])
+	_run(&"_find_plywalnia_foka", [])
+	_run(&"_find_dom_studencki_4", [])
+	_run(&"_find_bursa_6", [])
+	_run(&"_find_sp_210", [])
+	_run(&"_find_intraco", [])
+	_run(&"_find_intraco_prime", [])
 	# R5 of docs/design/start-area-real.md: the Cepelia pavilion and Zodiak.
-	_find_modern_pavilions()
+	_run(&"_find_modern_pavilions", [])
 	# F's photos (2026-11-08): the cherry-liqueur kiosk in the park by Emilii Plater, as a parody.
-	_find_pijana()
+	_run(&"_find_pijana", [])
 	# F's photos (2026-11-24): THE TAPCZAN, the craft-beer pub on Sienkiewicza 4 and its terrace.
-	_find_tapczan()
+	_run(&"_find_tapczan", [])
 	# F (2026-11-24): the three houses round THE TAPCZAN: no. 4 itself, Harczyk's corner and the block opposite.
-	_find_sienkiewicza4()
-	_find_harczyk()
-	_find_sienkiewicza3()
+	_run(&"_find_sienkiewicza4", [])
+	_run(&"_find_harczyk", [])
+	_run(&"_find_sienkiewicza3", [])
 	# First scene items 4-5 (2026-11-02, the Mac photo report dt_pawilony): Pasaż Wiecha's pavilions.
-	_find_wiecha()
+	_run(&"_find_wiecha", [])
 	# F's photos and the opening night's Instagram (2026-11-22): the pasaż's Christmas lights.
-	_find_wiecha_swieta()
+	_run(&"_find_wiecha_swieta", [])
 	# F's photos (2026-11-06): SOWA CLUB and CITY 25, the neon glass pavilion on Al. Jerozolimskie.
-	_find_sowa()
+	_run(&"_find_sowa", [])
 	# Skwer Linearny na Złotej (F's photo, 2026-11-02): Dom pod Orłami over the new square.
-	_find_orly()
+	_run(&"_find_orly", [])
 	# City inventory item 4 (2026-11-02, Mac photos refs/hotel_warszawa, refs/cedet): Hotel Warszawa
 	# (the 1933 Prudential) on Plac Powstańców and Cedet on Al. Jerozolimskie at Krucza.
-	_find_hotel_warszawa()
-	_find_cedet()
+	_run(&"_find_hotel_warszawa", [])
+	_run(&"_find_cedet", [])
 	# Muranów (2026-11-02, spec polin.md): POLIN and the Ghetto Heroes Monument before it.
-	_find_polin()
+	_run(&"_find_polin", [])
 	# The monuments pass, part 2 (2026-11-02): seven monuments from the Mac's photo reports.
-	_find_monuments()
+	_run(&"_find_monuments", [])
 	# The railway (docs/design/railway.md, S1): Warszawa Ochota's hall and its saddle roof.
-	_find_ochota()
+	_run(&"_find_ochota", [])
 	# S2: Warszawa Powiśle's two pavilions and the platform canopies.
-	_find_powisle()
-	_find_stadion_pkp()
+	_run(&"_find_powisle", [])
+	_run(&"_find_stadion_pkp", [])
 	# S3e (2026-11-03, the Mac photo report wschodnia): Warszawa Wschodnia's hall and platform roofs.
-	_find_wschodnia()
+	_run(&"_find_wschodnia", [])
 	# The river's bar barges and houseboats (2026-11-01, spec docs/landmarks/specs/barki.md).
-	_find_barges()
-	_find_marina()
+	_run(&"_find_barges", [])
+	_run(&"_find_marina", [])
 	# Port Czerniakowski's spit and basin (F, 2026-11-07, his photos: port-czerniakowski).
-	_find_port()
-	_find_monkey()
+	_run(&"_find_port", [])
+	_run(&"_find_monkey", [])
 	# The boulevards' dressing (2026-11-02, spec docs/landmarks/specs/bulwary.md).
-	_find_bulwar_dress()
-	_find_bulwary_pool()
+	_run(&"_find_bulwar_dress", [])
+	_run(&"_find_bulwary_pool", [])
 	# Schodki nad Wisłą (2026-11-19, spec docs/landmarks/specs/schodki_wisla.md): the seating steps' band.
-	_find_schodki_wisla()
+	_run(&"_find_schodki_wisla", [])
 	# The boulevards, phase C (2026-11-19): the dance pavilion with Palomka, the bar barges.
-	_find_pawilon_tanca()
-	_find_zachodni_brzezek()
-	_find_bbc_barges()
-	_find_plyta_desantu()
-	_find_srodmiescie()
-	_find_lussi()
+	_run(&"_find_pawilon_tanca", [])
+	_run(&"_find_zachodni_brzezek", [])
+	_run(&"_find_bbc_barges", [])
+	_run(&"_find_plyta_desantu", [])
+	_run(&"_find_srodmiescie", [])
+	_run(&"_find_lussi", [])
 	# The railway S3c-e (2026-11-02): the WKD stops, from the Mac photo gather.
-	_find_wkd()
+	_run(&"_find_wkd", [])
 	# Plac Małachowskiego and the Presidential Palace (2026-10-31): models instead of skins.
-	_find_trojca()
-	_find_zacheta()
+	_run(&"_find_trojca", [])
+	_run(&"_find_zacheta", [])
 	_add_site("kamienica_krasinskich", [_landmark(INFO["kamienica_krasinskich"][0])])
-	_find_mirowska()
-	_find_gwardii()
+	_run(&"_find_mirowska", [])
+	_run(&"_find_gwardii", [])
 	_add_site("palac_lubomirskich", [_landmark(INFO["palac_lubomirskich"][0])])
-	_find_prezydencki()
-	_find_bbn()
+	_run(&"_find_prezydencki", [])
+	_run(&"_find_bbn", [])
 	# St Alexander's church (2026-11-01): a model instead of a skin.
-	_find_aleksander()
+	_run(&"_find_aleksander", [])
 	# The Barbican (2026-11-02): a model instead of a skin.
-	_find_barbakan()
-	_find_arkady()
+	_run(&"_find_barbakan", [])
+	_run(&"_find_arkady", [])
 	# Powiśle's new flats (2026-11-02): Piano House and Cube House, models from their outlines.
-	_find_piano_house()
-	_find_cube_house()
+	_run(&"_find_piano_house", [])
+	_run(&"_find_cube_house", [])
 	# Powiśle (2026-11-02): Hortus on Topiel and Moderna on Zajęcza, models from their outlines.
-	_find_hortus()
-	_find_moderna()
-	_find_flisac()
+	_run(&"_find_hortus", [])
+	_run(&"_find_moderna", [])
+	_run(&"_find_flisac", [])
 	# Row 82: the teachers’ union and Carpathia take over from the survey and OSM shells.
-	_find_znp()
-	_find_carpathia()
-	_find_bursa_salezjanska()
+	_run(&"_find_znp", [])
+	_run(&"_find_carpathia", [])
+	_run(&"_find_bursa_salezjanska", [])
 	# Row 204: named map rings are available in the full map and the sector index.
 	_add_site("ministerstwo_rozwoju", [_landmark(INFO["ministerstwo_rozwoju"][0])])
-	_find_urzad_miasta(_landmark(INFO["urzad_miasta"][0]))
-	_find_uokik(_landmark(INFO["uokik"][0]))
+	_run(&"_find_urzad_miasta", [_landmark(INFO["urzad_miasta"][0])])
+	_run(&"_find_uokik", [_landmark(INFO["uokik"][0])])
 	# Al. Jerozolimskie 57-63 (F's photos, 2026-11-15): Nowa Jerozolima's red tenement and the row beside it.
-	_find_jerozolimskie57()
+	_run(&"_find_jerozolimskie57", [])
 	# Plac Krasińskich (CITY_INVENTORY 22 and 79, 2026-11-02): the Uprising Monument and the palace.
 	# Sąd Najwyższy's colonnade (2026-11-02): green ribbed columns instead of OSM's white boxes.
 	# Found (and built) before the monument: its beams' cells would cover the monument's tap.
-	_find_sad_najwyzszy()
-	_find_pomnik_powstania()
-	_find_krasinski()
+	_run(&"_find_sad_najwyzszy", [])
+	_run(&"_find_pomnik_powstania", [])
+	_run(&"_find_krasinski", [])
 	# The Długa whole-building models keep their courts open.
-	_find_rpo()
-	_find_dluga_palaces()
+	_run(&"_find_rpo", [])
+	_run(&"_find_dluga_palaces", [])
 	var radziwillowa := _landmark("Pałac Marii z Lubomirskich Radziwiłłowej")
 	if radziwillowa.size() >= 3:
 		_add_site("radziwillowa", [radziwillowa])
@@ -2367,17 +2478,17 @@ func _find_sites() -> void:
 	if sad_51a.size() >= 3:
 		_add_site("sad_rejonowy_ogrodowa", [sad_51a])
 	# Bracka and Plac Trzech Krzyży (CITY_INVENTORY 80-82, 2026-11-03): Vitkac, Jabłkowski's, the Sheraton.
-	_find_bracka()
+	_run(&"_find_bracka", [])
 	# The BGK building next to Vitkac (F, 2026-11-03), from the Mac photo gather.
-	_find_bgk()
-	_find_pge_hq(_landmark("Polska Grupa Energetyczna"))
-	_find_centrum_gieldowe(_landmark("Centrum Giełdowe"))
+	_run(&"_find_bgk", [])
+	_run(&"_find_pge_hq", [_landmark("Polska Grupa Energetyczna")])
+	_run(&"_find_centrum_gieldowe", [_landmark("Centrum Giełdowe")])
 	# Ufficio Primo, Wspólna 62 (spec 2026-11-26): the whole stone cube from its four corners.
-	_find_ufficio_primo()
-	_find_komuna_warszawa()
+	_run(&"_find_ufficio_primo", [])
+	_run(&"_find_komuna_warszawa", [])
 	_add_site("muzeum_zoologii", [_landmark("Muzeum i Instytut Zoologii PAN")])
 	# Foksal 13 and 15 (F's photos, 2026-11-05): the two restored tenements' street fronts.
-	_find_foksal()
+	_run(&"_find_foksal", [])
 	var rez_foksal := _landmark("Rezydencja Foksal")
 	if rez_foksal.size() >= 3:
 		_add_site("rez_foksal", [rez_foksal])
@@ -2390,110 +2501,110 @@ func _find_sites() -> void:
 	for key: String in ["lilpopow_warecka", "rezydencja_warecka", "arkada"]:
 		_add_site(key, [_landmark(INFO[key][0])])
 	# Warsaw modernism (F, 2026-11-03), from the Mac photo gathers.
-	_find_mlotek()
-	_find_kozia9()
-	_find_karowa18a()
-	_find_socjologii()
-	_find_pth_higieniczne()
+	_run(&"_find_mlotek", [])
+	_run(&"_find_kozia9", [])
+	_run(&"_find_karowa18a", [])
+	_run(&"_find_socjologii", [])
+	_run(&"_find_pth_higieniczne", [])
 	# Row 205: named outlines and court ranges from the whole map or the sector index.
-	_find_opera_kameralna(_landmark(INFO["opera_kameralna"][0]))
-	_find_central_point(_landmark(INFO["central_point"][0]))
-	_find_igrek()
-	_find_kam_brenkina(_landmark(INFO["kam_brenkina"][0]))
-	_find_kam_trachtenberga()
-	_find_jp2_wschod()
+	_run(&"_find_opera_kameralna", [_landmark(INFO["opera_kameralna"][0])])
+	_run(&"_find_central_point", [_landmark(INFO["central_point"][0])])
+	_run(&"_find_igrek", [])
+	_run(&"_find_kam_brenkina", [_landmark(INFO["kam_brenkina"][0])])
+	_run(&"_find_kam_trachtenberga", [])
+	_run(&"_find_jp2_wschod", [])
 	# Smolna 38 (F's photos, 2026-11-08): the tenement with the club gate.
-	_find_smolna38()
+	_run(&"_find_smolna38", [])
 	# Nowogrodzka 31 and its rooftop billboard (F's four photos, 2026-11-07).
-	_find_nowogrodzka31()
-	_find_marszalkowska99()
+	_run(&"_find_nowogrodzka31", [])
+	_run(&"_find_marszalkowska99", [])
 	# The car park behind the Novotel (F's photos, 2026-11-07).
-	_find_cparking()
+	_run(&"_find_cparking", [])
 	# Plac Zbawiciela (Marszałkowska street by street, 2026-11-01): the basilica, a model.
-	_find_zbawiciela()
+	_run(&"_find_zbawiciela", [])
 	# Plac Zbawiciela's colonnades and its MDM frontage (F's photos, 2026-11-13).
-	_find_zbawiciela_plac()
+	_run(&"_find_zbawiciela_plac", [])
 	# F's ask (2026-11-01): every church designed by the same rules (the church kit).
-	_find_churches()
-	_find_jana_bozego()
-	_find_benona()
+	_run(&"_find_churches", [])
+	_run(&"_find_jana_bozego", [])
+	_run(&"_find_benona", [])
 	# The University Library (2026-10-31): a model instead of a skin.
-	_find_buw()
-	_find_dziennikarstwa()
-	_find_artes_liberales()
-	_find_helvetia()
-	_find_uw_teaching_buildings()
+	_run(&"_find_buw", [])
+	_run(&"_find_dziennikarstwa", [])
+	_run(&"_find_artes_liberales", [])
+	_run(&"_find_helvetia", [])
+	_run(&"_find_uw_teaching_buildings", [])
 	# The Copernicus Science Centre and its planetarium (2026-11-01): a model instead of a skin.
-	_find_kopernik()
-	_find_krakowskie()
-	_find_mariensztat()
+	_run(&"_find_kopernik", [])
+	_run(&"_find_krakowskie", [])
+	_run(&"_find_mariensztat", [])
 	# F's ask (2026-11-01): the Old Town hotels, as fronts on the tenements.
-	_find_hotels()
-	_find_ujazdowski()
-	_find_polskie_radio()
-	_find_dom_poselski()
-	_find_stary_dom_poselski()
-	_find_rembielinskiego()
-	_find_willa_raua()
-	_find_dziewulskich()
-	_find_pod_karczochem()
-	_find_ambasada_wegier()
-	_find_leszczynskich()
-	_find_szelechowa()
-	_find_wielopolskich()
-	_find_ministerstwo_sprawiedliwosci()
-	_find_witos()
-	_find_approach_monuments()
-	_find_pomnik_kosciuszki()
-	_find_kopernika_mysia_memorials()
-	_find_pomnik_ak()
-	_find_kancelaria_senatu()
-	_find_wolf_nullo()
-	_find_karskich()
-	_find_lindelfelda()
+	_run(&"_find_hotels", [])
+	_run(&"_find_ujazdowski", [])
+	_run(&"_find_polskie_radio", [])
+	_run(&"_find_dom_poselski", [])
+	_run(&"_find_stary_dom_poselski", [])
+	_run(&"_find_rembielinskiego", [])
+	_run(&"_find_willa_raua", [])
+	_run(&"_find_dziewulskich", [])
+	_run(&"_find_pod_karczochem", [])
+	_run(&"_find_ambasada_wegier", [])
+	_run(&"_find_leszczynskich", [])
+	_run(&"_find_szelechowa", [])
+	_run(&"_find_wielopolskich", [])
+	_run(&"_find_ministerstwo_sprawiedliwosci", [])
+	_run(&"_find_witos", [])
+	_run(&"_find_approach_monuments", [])
+	_run(&"_find_pomnik_kosciuszki", [])
+	_run(&"_find_kopernika_mysia_memorials", [])
+	_run(&"_find_pomnik_ak", [])
+	_run(&"_find_kancelaria_senatu", [])
+	_run(&"_find_wolf_nullo", [])
+	_run(&"_find_karskich", [])
+	_run(&"_find_lindelfelda", [])
 	# F's ask (2026-11-01): Norblin, Browary Warszawskie, Hala Koszyki, Elektrownia Powiśle.
-	_find_works()
+	_run(&"_find_works", [])
 	# F's ask (2026-11-02, CITY_INVENTORY #21): the Warsaw Rising Museum, from the Mac's photos.
-	_find_mpw()
+	_run(&"_find_mpw", [])
 	# The Ministry of Finance (2026-11-01): a model instead of the mapped box.
-	_find_mf()
+	_run(&"_find_mf", [])
 	# Świętokrzyska's big three (2026-11-03, the Mac photo reports): PAST-a, a model instead of
 	# the mapped block (Poczta Główna is a kept skin, SKINS).
-	_find_pasta()
+	_run(&"_find_pasta", [])
 	# Powiśle, street by street (2026-11-01): Ostrogski Castle and the Chopin Institute, Tamka 41.
-	_find_ostrogski()
+	_run(&"_find_ostrogski", [])
 	_add_site("motel_one", [_landmark("Motel One Warsaw-Chopin")])
-	_find_foksal_palace_and_library()
+	_run(&"_find_foksal_palace_and_library", [])
 	# The Powiśle parish church (2026-11-01): a model instead of the mapped box.
-	_find_teresy()
+	_run(&"_find_teresy", [])
 	# The Powiśle boulevards (2026-11-01): the riverside Syrenka, the water station, the Kaskada.
-	_find_bulwary()
+	_run(&"_find_bulwary", [])
 	# Praga (2026-11-02, the Mac's photo reports): St Florian's cathedral and Bazar Różyckiego.
-	_find_florian()
-	_find_bazylika_nsj()
-	_find_bazar()
-	_find_koneser_works()
-	_find_centrum_praha()
-	_find_targowa33a()
-	_find_rainbow_center()
-	_find_pod_sowami()
-	_find_manufaktura_praska()
-	_find_na_okrzei()
-	_find_praga_row221()
-	_find_prokuratura_praga(_landmark(INFO["prokuratura_praga"][0]))
-	_find_kamienica_rozyckiego(_landmark(INFO["kamienica_rozyckiego"][0]))
-	_find_fort_legionow()
+	_run(&"_find_florian", [])
+	_run(&"_find_bazylika_nsj", [])
+	_run(&"_find_bazar", [])
+	_run(&"_find_koneser_works", [])
+	_run(&"_find_centrum_praha", [])
+	_run(&"_find_targowa33a", [])
+	_run(&"_find_rainbow_center", [])
+	_run(&"_find_pod_sowami", [])
+	_run(&"_find_manufaktura_praska", [])
+	_run(&"_find_na_okrzei", [])
+	_run(&"_find_praga_row221", [])
+	_run(&"_find_prokuratura_praga", [_landmark(INFO["prokuratura_praga"][0])])
+	_run(&"_find_kamienica_rozyckiego", [_landmark(INFO["kamienica_rozyckiego"][0])])
+	_run(&"_find_fort_legionow", [])
 	_add_site("zoo_sloniarnia", [_landmark("Słoniarnia")])
 	_add_site("zoo_ptaszarnia", [_landmark("Ptaszarnia")])
 	_add_site("zoo_malpy", [_landmark("Małpy człekokształtne")])
 	_add_site("zoo_akwarium", [_landmark("Akwarium")])
 	_add_site("zoo_zabinscy", [_landmark("Willa Antoniny i Jana Żabińskich")])
-	_find_port_praski()
+	_run(&"_find_port_praski", [])
 	_add_site("pracownia_sztuk", [_landmark("Pracownia Sztuk Plastycznych")])
 	_add_site("usc_praga", [_landmark("Urząd Stanu Cywilnego Warszawa Praga-Północ")])
 	_add_site("sobor_magdaleny", [_landmark("Cerkiew metropolitalna Świętej Równej Apostołom Marii Magdaleny")])
-	_find_kosciuszkowcy()
-	_find_filtry()
+	_run(&"_find_kosciuszkowcy", [])
+	_run(&"_find_filtry", [])
 	# Kamienica Pod Gigantami (F, 2026-11-06): LoD2's mass in its stone, the front is ours.
 	_add_site("gigantami", [_pts(GG_OUTLINE)])
 	if not sites.is_empty() and sites[-1]["key"] == "gigantami":
@@ -2604,52 +2715,52 @@ func _find_sites() -> void:
 			sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": SLD_WALL, "roof": SLD_ROOF}
 	# F (2026-11-24): Mirek's tuning workshop on the empty plot on Grzybowska (garage.gd's place).
 	# It has a card, so it comes before the first quiet site below (the cards skip quiet sites).
-	_find_warsztat_mirka()
+	_run(&"_find_warsztat_mirka", [])
 	# Rezydencja Opera, Niecała 7 (F, 2026-11-26): a whole model over the mapped outline, with a card.
-	_find_niecala7()
-	_find_unique()
+	_run(&"_find_niecala7", [])
+	_run(&"_find_unique", [])
 	# Row 44 has cards. Its site indices must still match the picking IDs.
-	_find_okrzei44()
-	_find_south_centre_offices()
-	_find_south_centre_institutions()
-	_find_skorupki_and_zurawia()
-	_find_nobu_and_sww()
-	_find_ibis_hotels()
+	_run(&"_find_okrzei44", [])
+	_run(&"_find_south_centre_offices", [])
+	_run(&"_find_south_centre_institutions", [])
+	_run(&"_find_skorupki_and_zurawia", [])
+	_run(&"_find_nobu_and_sww", [])
+	_run(&"_find_ibis_hotels", [])
 	_add_site("mercure_grand", [_landmark("Mercure Warszawa Grand")])
 	_add_site("mercure_centrum", [_landmark("Mercure Warszawa Centrum")])
 	var bagienski := _landmark("Kamienica Bagieńskiego")
 	if bagienski.size() >= 3:
 		_add_site("bagienski", [bagienski])
 		sites[-1]["replaces_photo_front"] = "b12654"
-	_find_tvp_powstancow()
-	_find_nsa()
-	_find_polna_sites()
-	_find_koszykowa_oczki_buildings()
+	_run(&"_find_tvp_powstancow", [])
+	_run(&"_find_nsa", [])
+	_run(&"_find_polna_sites", [])
+	_run(&"_find_koszykowa_oczki_buildings", [])
 	# Row 206: the medical buildings are separate from the retained Oczki street block.
-	_find_swedecenter()
-	_find_collegium_anatomicum()
-	_find_park_avenue()
-	_find_nowowiejska()
-	_find_dabrowskiego_czackiego()
-	_find_dziekanka_row()
-	_find_bialy_palacyk()
-	_find_rezydencja_orlowicza()
-	_find_wola_city_hotels()
-	_find_atrium_offices()
+	_run(&"_find_swedecenter", [])
+	_run(&"_find_collegium_anatomicum", [])
+	_run(&"_find_park_avenue", [])
+	_run(&"_find_nowowiejska", [])
+	_run(&"_find_dabrowskiego_czackiego", [])
+	_run(&"_find_dziekanka_row", [])
+	_run(&"_find_bialy_palacyk", [])
+	_run(&"_find_rezydencja_orlowicza", [])
+	_run(&"_find_wola_city_hotels", [])
+	_run(&"_find_atrium_offices", [])
 	_add_site("holiday_inn", [_landmark("Holiday Inn Warszawa City Centre")])
 	_add_site("wise_point", [_landmark("Wise Point")])
 	_add_site("life_building", [_landmark("Life Building")])
-	_find_royal_route_houses()
-	_find_wola_tenements_and_home()
-	_find_prima_court()
-	_find_telekom_sites()
-	_find_dom_katolicki_roma()
+	_run(&"_find_royal_route_houses", [])
+	_run(&"_find_wola_tenements_and_home", [])
+	_run(&"_find_prima_court", [])
+	_run(&"_find_telekom_sites", [])
+	_run(&"_find_dom_katolicki_roma", [])
 	var pasaz_saski := _landmark("Pasaż Saski")
 	if pasaz_saski.size() >= 3:
 		_add_site("pasaz_saski", [pasaz_saski])
-	_find_saski_park()
-	_find_graniczna()
-	_find_dom_dziennikarza()
+	_run(&"_find_saski_park", [])
+	_run(&"_find_graniczna", [])
+	_run(&"_find_dom_dziennikarza", [])
 	_add_site("allegro", [_landmark("Allegro")])
 	_add_site("katakumby", [_landmark("Katakumby")])
 	var grzybowska_park := _landmark("Grzybowska Park")
@@ -2661,8 +2772,8 @@ func _find_sites() -> void:
 		# The bent outline's vertex mean and the LoD2 run centre are in the open court.
 		_add_site("kamienica_osnosa", [osnos, _square(_centre(osnos), 0.5),
 				_square(Vector2(-1840.51, 75.96), 0.5)])
-	_find_min_nauki()
-	_find_kiersnowska()
+	_run(&"_find_min_nauki", [])
+	_run(&"_find_kiersnowska", [])
 	# Row 78 whole buildings. The other WSA outline is by Jasna.
 	var wsa := _landmark_near("Wojewódzki Sąd Administracyjny", Vector2(-1069, 613), 45.0)
 	if wsa.size() >= 3:
@@ -2670,8 +2781,8 @@ func _find_sites() -> void:
 		sites[-1]["replaces_photo_front"] = "b12808"
 	_add_site("hoserow", [_landmark("Kamienica Hoserów")])
 	_add_site("wcc", [_landmark("Warsaw Corporate Centre")])
-	_find_solec_ludna()
-	_find_gryfy_indigo_brzozowski()
+	_run(&"_find_solec_ludna", [])
+	_run(&"_find_gryfy_indigo_brzozowski", [])
 	var mpwik := _landmark("Miejskie Przedsiębiorstwo Wodociągów i Kanalizacji")
 	if mpwik.size() >= 3:
 		# The headquarters' LoD2 bounds centre falls in the open yard.
@@ -2691,26 +2802,26 @@ func _find_sites() -> void:
 		_add_site(key, [outline])
 		if key == "centrum_jasna":
 			sites[-1]["replaces_photo_front"] = "b11867"
-	_find_ibis_stare_miasto()
+	_run(&"_find_ibis_stare_miasto", [])
 	_add_site("warsaw_towers", [_landmark(INFO["warsaw_towers"][0])])
-	_find_dworzec_gdanski(_landmark(INFO["dworzec_gdanski"][0]))
-	_find_wola_offices()
+	_run(&"_find_dworzec_gdanski", [_landmark(INFO["dworzec_gdanski"][0])])
+	_run(&"_find_wola_offices", [])
 	_add_site("kamienica_johna", [_landmark("Kamienica Johna")])
 	_add_site("kamienica_prazmowskich", [_landmark("Kamienica Prażmowskich")])
-	_find_row230()
-	_find_row_231()
+	_run(&"_find_row230", [])
+	_run(&"_find_row_231", [])
 	_add_site("kamienica_roeslera", [_landmark("Kamienica Roesslera i Hurtiga")])
-	_find_row_232()
-	_find_row_233()
-	_find_row_234()
-	_find_row_235()
-	_find_row_236()
-	_find_row_237()
-	_find_zoo_brama()
+	_run(&"_find_row_232", [])
+	_run(&"_find_row_233", [])
+	_run(&"_find_row_234", [])
+	_run(&"_find_row_235", [])
+	_run(&"_find_row_236", [])
+	_run(&"_find_row_237", [])
+	_run(&"_find_zoo_brama", [])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
-	_find_uw_kampus_quiet()
-	_find_polonia_trybuna()
-	_find_desa_unicum()
+	_run(&"_find_uw_kampus_quiet", [])
+	_run(&"_find_polonia_trybuna", [])
+	_run(&"_find_desa_unicum", [])
 	# The formal garden before Pałac Krasińskich (F's photos, 2026-11-06).
 	if _landmark("Pałac Krasińskich").size() >= 3:
 		_o = KRAS
@@ -2725,8 +2836,8 @@ func _find_sites() -> void:
 		sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": U47_WALL, "roof": Color("#5f6264")}
 		sites[-1]["quiet"] = true
 	# Centrum Marszałkowska (F's photos, 2026-11-08): the stepped glass office on the corner.
-	_find_cmarsz()
-	_find_prozna()
+	_run(&"_find_cmarsz", [])
+	_run(&"_find_prozna", [])
 	# Scena Relax (F's photos, 2026-11-06): the old cinema with its yellow banner.
 	if _landmark("Scena Relax").size() >= 3:
 		_add_site("scena_relax", [_landmark("Scena Relax")])
@@ -2740,34 +2851,34 @@ func _find_sites() -> void:
 		sites[-1]["raw"] = _pts(TD_OUTLINE)
 		sites[-1]["ring"] = sites[-1]["raw"]
 		sites[-1]["quiet"] = true
-	_find_nowemiasto_churches()
-	_find_stygmatow()
-	_find_palac_sapiehow()
-	_find_pwpw()
-	_find_zabkowska()
-	_find_targowa_east()
-	_find_zabkowska_east()
-	_find_brzeska()
-	_find_praga_north_frontages()
-	_find_n16_streets()
-	_find_jagiellonska()
-	_find_n18_frontages()
+	_run(&"_find_nowemiasto_churches", [])
+	_run(&"_find_stygmatow", [])
+	_run(&"_find_palac_sapiehow", [])
+	_run(&"_find_pwpw", [])
+	_run(&"_find_zabkowska", [])
+	_run(&"_find_targowa_east", [])
+	_run(&"_find_zabkowska_east", [])
+	_run(&"_find_brzeska", [])
+	_run(&"_find_praga_north_frontages", [])
+	_run(&"_find_n16_streets", [])
+	_run(&"_find_jagiellonska", [])
+	_run(&"_find_n18_frontages", [])
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
-	_find_photo_fronts()
+	_run(&"_find_photo_fronts", [])
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
-	_find_blocks()
+	_run(&"_find_blocks", [])
 	# Houses the street-fronts pipeline read from photos (2026-12-05): game/data/street_fronts/.
-	_find_street_fronts()
+	_run(&"_find_street_fronts", [])
 	# This quiet site comes after the existing picking IDs.
 	_add_site("galeria_wilenska", [_landmark("Galeria Wileńska")])
 	if not sites.is_empty() and sites[-1]["key"] == "galeria_wilenska":
 		sites[-1]["quiet"] = true
-	_find_bonifraterska_10()
-	_find_bonifraterska_west()
-	_find_bonifraterska_east()
-	_find_konwiktorska_association()
-	_find_konwiktorska_4()
-	_find_ratuszowa_targowa_west()
+	_run(&"_find_bonifraterska_10", [])
+	_run(&"_find_bonifraterska_west", [])
+	_run(&"_find_bonifraterska_east", [])
+	_run(&"_find_konwiktorska_association", [])
+	_run(&"_find_konwiktorska_4", [])
+	_run(&"_find_ratuszowa_targowa_west", [])
 
 
 # --- building -------------------------------------------------------------------------
@@ -2796,7 +2907,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 	var t0 := Time.get_ticks_msec()
 	var built := 0
 	for k in sites.size():
-		if _quit_stop():
+		if _run(&"_quit_stop", []):
 			return  # the quit fix: the game quits while this sector builds (map_builder.gd `cancel_build`)
 		var s: Dictionary = sites[k]
 		# Loop 3c: building one sector, only the sites that reach `near` (the sector grown by
@@ -2826,780 +2937,780 @@ func build(surface, near := Rect2(), only := "") -> void:
 		built += 1
 		match key:
 			"zaglebie_row":
-				_build_zaglebie_row(s)
+				_run(&"_build_zaglebie_row", [s])
 			"nowolipie17b":
-				_build_nowolipie17b(s)
+				_run(&"_build_nowolipie17b", [s])
 			"palace":
-				_build_palace(s)
+				_run(&"_build_palace", [s])
 			"tarasy":
-				_build_tarasy(s)
+				_run(&"_build_tarasy", [s])
 			"rotunda":
-				_build_rotunda(s)
+				_run(&"_build_rotunda", [s])
 			"varso":
-				_build_varso(s)
+				_run(&"_build_varso", [s])
 			"varso_place":
-				_build_varso_place(s)
+				_run(&"_build_varso_place", [s])
 			"stadium":
-				_build_stadium(s)
+				_run(&"_build_stadium", [s])
 			"legia":
-				_build_legia(s)
+				_run(&"_build_legia", [s])
 			"strzelnica_legia":
-				_build_strzelnica_legia(s)
+				_run(&"_build_strzelnica_legia", [s])
 			"wiselka":
-				_build_wiselka(s)
+				_run(&"_build_wiselka", [s])
 			"polonia_trybuna":
-				_build_polonia_trybuna(s)
+				_run(&"_build_polonia_trybuna", [s])
 			"centralna":
-				_build_centralna(s)
+				_run(&"_build_centralna", [s])
 			"poniatowski":
-				_build_towers(s)
+				_run(&"_build_towers", [s])
 			"powisle_towers":
-				_build_powisle_towers(s)
+				_run(&"_build_powisle_towers", [s])
 			"zygmunt":
-				_build_zygmunt(s)
+				_run(&"_build_zygmunt", [s])
 			"gaulle":
-				_build_gaulle(s)
+				_run(&"_build_gaulle", [s])
 			"deski":
-				_build_deski(s)
+				_run(&"_build_deski", [s])
 			"plaza_przystan":
-				_build_plaza_przystan(s)
+				_run(&"_build_plaza_przystan", [s])
 			"dom_partii":
-				_build_dom_partii(s)
+				_run(&"_build_dom_partii", [s])
 			"ns4a":
-				_build_ns4a(s)
+				_run(&"_build_ns4a", [s])
 			"eon41":
-				_build_eon41(s)
+				_run(&"_build_eon41", [s])
 			"asp37":
-				_build_asp37(s)
+				_run(&"_build_asp37", [s])
 			"rynek":
-				_build_rynek(s)
+				_run(&"_build_rynek", [s])
 			"syrenka":
-				_build_syrenka(s)
+				_run(&"_build_syrenka", [s])
 			"zamkowy":
-				_build_zamkowy(s)
+				_run(&"_build_zamkowy", [s])
 			"prymasowski":
-				_build_prymasowski(s)
+				_run(&"_build_prymasowski", [s])
 			"jablonowskich":
-				_build_jablonowskich(s)
+				_run(&"_build_jablonowskich", [s])
 			"biurowiec_sklepienie":
-				_build_biurowiec_sklepienie(s)
+				_run(&"_build_biurowiec_sklepienie", [s])
 			"dom_pod_krolami":
-				_build_dom_pod_krolami(s)
+				_run(&"_build_dom_pod_krolami", [s])
 			"palac_blanka":
-				_build_palac_blanka(s)
+				_run(&"_build_palac_blanka", [s])
 			"petyskus":
-				_build_petyskus(s)
+				_run(&"_build_petyskus", [s])
 			"reduta_bp":
-				_build_reduta_bp(s)
+				_run(&"_build_reduta_bp", [s])
 			"puro_hotel":
-				_build_puro_hotel(s)
+				_run(&"_build_puro_hotel", [s])
 			"biskupow_krakowskich":
-				_build_biskupow_krakowskich(s)
+				_run(&"_build_biskupow_krakowskich", [s])
 			"zus_senatorska":
-				_build_zus_senatorska(s)
+				_run(&"_build_zus_senatorska", [s])
 			"archiwum_agad":
-				_build_archiwum_agad(s)
+				_run(&"_build_archiwum_agad", [s])
 			"arkadia":
-				_build_arkadia(s)
+				_run(&"_build_arkadia", [s])
 			"forest":
-				_build_forest(s)
+				_run(&"_build_forest", [s])
 			"prosta32":
-				_build_prosta32(s)
+				_run(&"_build_prosta32", [s])
 			"prosta28":
-				_build_prosta28(s)
+				_run(&"_build_prosta28", [s])
 			"lucka":
-				_build_lucka(s)
+				_run(&"_build_lucka", [s])
 			"towarowa22":
-				_build_towarowa22(s)
+				_run(&"_build_towarowa22", [s])
 			"noho":
-				_build_noho(s)
+				_run(&"_build_noho", [s])
 			"stacja_muzeum":
-				_build_stacja_muzeum(s)
+				_run(&"_build_stacja_muzeum", [s])
 			"nocny":
-				_build_nocny(s)
+				_run(&"_build_nocny", [s])
 			"kolejowa":
-				_build_kolejowa(s)
+				_run(&"_build_kolejowa", [s])
 			"d19":
-				_build_d19(s)
+				_run(&"_build_d19", [s])
 			"asbud":
-				_build_asbud(s)
+				_run(&"_build_asbud", [s])
 			"gbc":
-				_build_gbc(s)
+				_run(&"_build_gbc", [s])
 			"bridge":
-				_build_bridge(s)
+				_run(&"_build_bridge", [s])
 			"grzybowska77":
-				_build_bellona(s)
+				_run(&"_build_bellona", [s])
 			"flaga":
-				_build_flag(s)
+				_run(&"_build_flag", [s])
 			"kladka":
-				_build_kladka(s)
+				_run(&"_build_kladka", [s])
 			"ateneum":
-				_build_ateneum(s)
+				_run(&"_build_ateneum", [s])
 			"lipowa1a":
-				_build_lipowa1a(s)
+				_run(&"_build_lipowa1a", [s])
 			"solec_residence":
-				_build_solec_residence(s)
+				_run(&"_build_solec_residence", [s])
 			"gfk_polonia":
-				_build_gfk_polonia(s)
+				_run(&"_build_gfk_polonia", [s])
 			"wiadukt_markiewicza":
-				_build_markiewicz(s)
+				_run(&"_build_markiewicz", [s])
 			"szaja":
-				_build_szaja(s)
+				_run(&"_build_szaja", [s])
 			"swieto":
-				_build_swieto(s)
+				_run(&"_build_swieto", [s])
 			"muzeum":
-				_build_muzeum(s)
+				_run(&"_build_muzeum", [s])
 			"europejski":
-				_build_europejski(s)
+				_run(&"_build_europejski", [s])
 			"grob":
-				_build_grob(s)
+				_run(&"_build_grob", [s])
 			"bruhl_dig":
-				_build_bruhl_dig(s)
+				_run(&"_build_bruhl_dig", [s])
 			"palac_saski":
-				_build_palac_saski()
+				_run(&"_build_palac_saski", [])
 			"poniatowski_1930":
-				_build_poniatowski_1930()
+				_run(&"_build_poniatowski_1930", [])
 			"palac_bruhla":
-				_build_palac_bruhla(s)
+				_run(&"_build_palac_bruhla", [s])
 			"krolewska_1930":
-				_build_krolewska_1930(s)
+				_run(&"_build_krolewska_1930", [s])
 			"plac_north_1930":
-				_build_plac_north_1930(s)
+				_run(&"_build_plac_north_1930", [s])
 			"metropolitan":
-				_build_metropolitan(s)
+				_run(&"_build_metropolitan", [s])
 			"wiktoria":
-				_build_wiktoria(s)
+				_run(&"_build_wiktoria", [s])
 			"metropolsign":
-				_build_metropol_sign(s)
+				_run(&"_build_metropol_sign", [s])
 			"loretka":
-				_build_loretka(s)
+				_run(&"_build_loretka", [s])
 			"level26_club":
-				_build_level26_club(s)
+				_run(&"_build_level26_club", [s])
 			"msn":
-				_build_msn(s)
+				_run(&"_build_msn", [s])
 			"tr":
-				_build_tr(s)
+				_run(&"_build_tr", [s])
 			"nozyce":
-				_build_nozyce(s)
+				_run(&"_build_nozyce", [s])
 			"jarmark":
-				_build_jarmark(s)
+				_run(&"_build_jarmark", [s])
 			"obeliski":
-				_build_obeliski(s)
+				_run(&"_build_obeliski", [s])
 			"dtc":
-				_build_dtc(s)
+				_run(&"_build_dtc", [s])
 			"trojca":
-				_build_trojca(s)
+				_run(&"_build_trojca", [s])
 			"zacheta":
-				_build_zacheta(s)
+				_run(&"_build_zacheta", [s])
 			"kamienica_krasinskich":
-				_build_kamienica_krasinskich(s)
+				_run(&"_build_kamienica_krasinskich", [s])
 			"muzeum_etnograficzne":
-				_build_muzeum_etnograficzne(s)
+				_run(&"_build_muzeum_etnograficzne", [s])
 			"ministerstwo_rozwoju":
-				_build_ministerstwo_rozwoju(s)
+				_run(&"_build_ministerstwo_rozwoju", [s])
 			"urzad_miasta":
-				_build_urzad_miasta(s)
+				_run(&"_build_urzad_miasta", [s])
 			"uokik":
-				_build_uokik(s)
+				_run(&"_build_uokik", [s])
 			"mirowska":
-				_build_mirowska(s)
+				_run(&"_build_mirowska", [s])
 			"gwardii":
-				_build_gwardii(s)
+				_run(&"_build_gwardii", [s])
 			"palac_lubomirskich":
-				_build_palac_lubomirskich(s)
+				_run(&"_build_palac_lubomirskich", [s])
 			"prezydencki":
-				_build_prezydencki(s)
+				_run(&"_build_prezydencki", [s])
 			"bbn":
-				_build_bbn(s)
+				_run(&"_build_bbn", [s])
 			"aleksander":
-				_build_aleksander(s)
+				_run(&"_build_aleksander", [s])
 			"barbakan":
-				_build_barbakan(s)
+				_run(&"_build_barbakan", [s])
 			"piano_house":
-				_build_piano_house(s)
+				_run(&"_build_piano_house", [s])
 			"cube_house":
-				_build_cube_house(s)
+				_run(&"_build_cube_house", [s])
 			"hortus":
-				_build_hortus(s)
+				_run(&"_build_hortus", [s])
 			"moderna":
-				_build_moderna(s)
+				_run(&"_build_moderna", [s])
 			"flisac":
-				_build_flisac(s)
+				_run(&"_build_flisac", [s])
 			"znp":
-				_build_znp(s)
+				_run(&"_build_znp", [s])
 			"carpathia":
-				_build_carpathia(s)
+				_run(&"_build_carpathia", [s])
 			"bursa_salezjanska":
-				_build_bursa_salezjanska(s)
+				_run(&"_build_bursa_salezjanska", [s])
 			"pomnik_powstania":
-				_build_pomnik_powstania(s)
+				_run(&"_build_pomnik_powstania", [s])
 			"krasinski":
-				_build_krasinski(s)
+				_run(&"_build_krasinski", [s])
 			"sad_najwyzszy":
-				_build_sad_najwyzszy(s)
+				_run(&"_build_sad_najwyzszy", [s])
 			"zbawiciela":
-				_build_zbawiciela(s)
+				_run(&"_build_zbawiciela", [s])
 			"zbawiciela_plac":
-				_build_zbawiciela_plac(s)
+				_run(&"_build_zbawiciela_plac", [s])
 			"buw":
-				_build_buw(s)
+				_run(&"_build_buw", [s])
 			"dziennikarstwa":
-				_build_dziennikarstwa(s)
+				_run(&"_build_dziennikarstwa", [s])
 			"artes_liberales":
-				_build_artes_liberales(s)
+				_run(&"_build_artes_liberales", [s])
 			"helvetia":
-				_build_helvetia(s)
+				_run(&"_build_helvetia", [s])
 			"kopernik":
-				_build_kopernik(s)
+				_run(&"_build_kopernik", [s])
 			"norblin":
-				_build_norblin(s)
+				_run(&"_build_norblin", [s])
 			"browary":
-				_build_browary(s)
+				_run(&"_build_browary", [s])
 			"koszyki":
-				_build_koszyki(s)
+				_run(&"_build_koszyki", [s])
 			"szkola_biznesu":
-				_build_szkola_biznesu(s)
+				_run(&"_build_szkola_biznesu", [s])
 			"kancelaria_wum":
-				_build_kancelaria_wum(s)
+				_run(&"_build_kancelaria_wum", [s])
 			"klinika_dermatologiczna":
-				_build_klinika_dermatologiczna(s)
+				_run(&"_build_klinika_dermatologiczna", [s])
 			"torwar":
-				_build_torwar(s)
+				_run(&"_build_torwar", [s])
 			"torwar2":
-				_build_torwar2(s)
+				_run(&"_build_torwar2", [s])
 			"desa_unicum":
-				_build_desa_unicum()
+				_run(&"_build_desa_unicum", [])
 			"ibis_styles":
-				_build_ibis_styles(s)
+				_run(&"_build_ibis_styles", [s])
 			"ibis_budget":
-				_build_ibis_budget(s)
+				_run(&"_build_ibis_budget", [s])
 			"mercure_grand":
-				_build_mercure_grand(s)
+				_run(&"_build_mercure_grand", [s])
 			"mercure_centrum":
-				_build_mercure_centrum(s)
+				_run(&"_build_mercure_centrum", [s])
 			"sad_okregowy":
-				_build_sad_okregowy(s)
+				_run(&"_build_sad_okregowy", [s])
 			"nbp":
-				_build_nbp(s)  # the whole branch (SKINS entry with `model`: it replaces LoD2)
+				_run(&"_build_nbp", [s])  # the whole branch (SKINS entry with `model`: it replaces LoD2)
 			"nbp_centrala":
-				_build_nbp_centrala(s)
+				_run(&"_build_nbp_centrala", [s])
 			"ethos":
-				_build_ethos(s)
+				_run(&"_build_ethos", [s])
 			"nautilus":
-				_build_nautilus(s)
+				_run(&"_build_nautilus", [s])
 			"min_aktywow":
-				_build_min_aktywow(s)
+				_run(&"_build_min_aktywow", [s])
 			"min_funduszy":
-				_build_min_funduszy(s)
+				_run(&"_build_min_funduszy", [s])
 			"cyfryzacja":
-				_build_cyfryzacja(s)
+				_run(&"_build_cyfryzacja", [s])
 			"nik":
-				_build_nik(s)
+				_run(&"_build_nik", [s])
 			"city_gate":
-				_build_city_gate(s)
+				_run(&"_build_city_gate", [s])
 			"meridian":
-				_build_meridian(s)
+				_run(&"_build_meridian", [s])
 			"oxygen":
-				_build_oxygen(s)
+				_run(&"_build_oxygen", [s])
 			"crown_square":
-				_build_crown_square(s)
+				_run(&"_build_crown_square", [s])
 			"crown_tower":
-				_build_crown_tower(s)
+				_run(&"_build_crown_tower", [s])
 			"crown_point":
-				_build_crown_point(s)
+				_run(&"_build_crown_point", [s])
 			"wola_center":
-				_build_wola_center(s)
+				_run(&"_build_wola_center", [s])
 			"sienna_center":
-				_build_sienna_center(s)
+				_run(&"_build_sienna_center", [s])
 			"klif":
-				_build_klif(s)
+				_run(&"_build_klif", [s])
 			"feniks":
-				_build_feniks(s)
+				_run(&"_build_feniks", [s])
 			"jer85":
-				_build_jer85(s)
+				_run(&"_build_jer85", [s])
 			"jer87":
-				_build_jer87(s)
+				_run(&"_build_jer87", [s])
 			"jer91":
-				_build_jer91(s)
+				_run(&"_build_jer91", [s])
 			"kemal":
-				_build_kemal(s)
+				_run(&"_build_kemal", [s])
 			"prosta_office":
-				_build_prosta_office(s)
+				_run(&"_build_prosta_office", [s])
 			"astoria":
-				_build_astoria(s)
+				_run(&"_build_astoria", [s])
 			"centrum_jasna":
-				_build_centrum_jasna(s)
+				_run(&"_build_centrum_jasna", [s])
 			"hotel_mazowiecki":
-				_build_hotel_mazowiecki(s)
+				_run(&"_build_hotel_mazowiecki", [s])
 			"opera_kameralna":
-				_build_opera_kameralna(s)
+				_run(&"_build_opera_kameralna", [s])
 			"central_point":
-				_build_central_point(s)
+				_run(&"_build_central_point", [s])
 			"igrek":
-				_build_igrek(s)
+				_run(&"_build_igrek", [s])
 			"kam_brenkina":
-				_build_kam_brenkina(s)
+				_run(&"_build_kam_brenkina", [s])
 			"kam_trachtenberga":
-				_build_kam_trachtenberga(s)
+				_run(&"_build_kam_trachtenberga", [s])
 			"jp2_wschod":
-				_build_jp2_wschod(s)
+				_run(&"_build_jp2_wschod", [s])
 			"swedecenter":
-				_build_swedecenter(s)
+				_run(&"_build_swedecenter", [s])
 			"collegium_anatomicum":
-				_build_collegium_anatomicum(s)
+				_run(&"_build_collegium_anatomicum", [s])
 			"park_avenue":
-				_build_park_avenue(s)
+				_run(&"_build_park_avenue", [s])
 			"warsaw_towers":
-				_build_warsaw_towers()
+				_run(&"_build_warsaw_towers", [])
 			"dworzec_gdanski":
-				_build_dworzec_gdanski(s, String(INFO[key][0]).split(" ", true, 1)[1].to_upper())
+				_run(&"_build_dworzec_gdanski", [s, String(INFO[key][0]).split(" ", true, 1)[1].to_upper()])
 			"stygmatow":
-				_build_stygmatow(s)
+				_run(&"_build_stygmatow", [s])
 			"palac_sapiehow":
-				_build_palac_sapiehow(s)
+				_run(&"_build_palac_sapiehow", [s])
 			"bonifraterska_10":
 				_id = 0
-				_build_bonifraterska_10(s)
+				_run(&"_build_bonifraterska_10", [s])
 			"bonifraterska_13":
 				_id = 0
-				_build_bonifraterska_13(s)
+				_run(&"_build_bonifraterska_13", [s])
 			"bonifraterska_15":
 				_id = 0
-				_build_bonifraterska_15(s)
+				_run(&"_build_bonifraterska_15", [s])
 			"bonifraterska_10b", "bonifraterska_16":
 				_id = 0
-				_build_bonifraterska_east(s)
+				_run(&"_build_bonifraterska_east", [s])
 			"konwiktorska_4":
 				_id = 0
-				_build_konwiktorska_4(s)
+				_run(&"_build_konwiktorska_4", [s])
 			"konwiktorska_7":
 				_id = 0
-				_build_konwiktorska_7(s)
+				_run(&"_build_konwiktorska_7", [s])
 			"konwiktorska_9":
 				_id = 0
-				_build_konwiktorska_9(s)
+				_run(&"_build_konwiktorska_9", [s])
 			"jana_bozego":
-				_build_jana_bozego(s)
+				_run(&"_build_jana_bozego", [s])
 			"benona":
-				_build_benona(s)
+				_run(&"_build_benona", [s])
 			"m11":
-				_build_m11(s)
+				_run(&"_build_m11", [s])
 			"m12":
-				_build_m12(s)
+				_run(&"_build_m12", [s])
 			"m13":
-				_build_m13(s)
+				_run(&"_build_m13", [s])
 			"m14":
-				_build_m14(s)
+				_run(&"_build_m14", [s])
 			"m15":
-				_build_m15(s)
+				_run(&"_build_m15", [s])
 			"m16", "m17", "m18", "m19", "m20":
-				_build_row_233(s)
+				_run(&"_build_row_233", [s])
 			"m21", "m22", "m23", "m24", "m25":
-				_build_row_234(s)
+				_run(&"_build_row_234", [s])
 			"m26":
-				_build_m26(s)
+				_run(&"_build_m26", [s])
 			"m28":
-				_build_m28(s)
+				_run(&"_build_m28", [s])
 			"m29":
-				_build_m29(s)
+				_run(&"_build_m29", [s])
 			"m30":
-				_build_m30(s)
+				_run(&"_build_m30", [s])
 			"m31":
-				_build_m31(s)
+				_run(&"_build_m31", [s])
 			"m32":
-				_build_m32(s)
+				_run(&"_build_m32", [s])
 			"m33":
-				_build_m33(s)
+				_run(&"_build_m33", [s])
 			"m34":
-				_build_m34(s)
+				_run(&"_build_m34", [s])
 			"m35":
-				_build_m35(s)
+				_run(&"_build_m35", [s])
 			"m36":
-				_build_m36(s)
+				_run(&"_build_m36", [s])
 			"m37":
-				_build_m37(s)
+				_run(&"_build_m37", [s])
 			"m38":
-				_build_m38(s)
+				_run(&"_build_m38", [s])
 			"m39":
-				_build_m39(s)
+				_run(&"_build_m39", [s])
 			"m40":
-				_build_m40(s)
+				_run(&"_build_m40", [s])
 			"zegar":
-				_build_zegar(s)
+				_run(&"_build_zegar", [s])
 			"sanepid":
-				_build_sanepid(s)
+				_run(&"_build_sanepid", [s])
 			"kai":
-				_build_kai(s)
+				_run(&"_build_kai", [s])
 			"m1":
-				_build_m1(s)
+				_run(&"_build_m1", [s])
 			"m2":
-				_build_m2(s)
+				_run(&"_build_m2", [s])
 			"m3":
-				_build_m3(s)
+				_run(&"_build_m3", [s])
 			"m4":
-				_build_m4(s)
+				_run(&"_build_m4", [s])
 			"m5":
-				_build_m5(s)
+				_run(&"_build_m5", [s])
 			"m6", "m8", "m9", "m10":
-				_build_row_231(s, only.is_empty())
+				_run(&"_build_row_231", [s, only.is_empty()])
 			"pod_strzelcem":
-				_build_pod_strzelcem(s)
+				_run(&"_build_pod_strzelcem", [s])
 			"instytut_pileckiego":
-				_build_instytut_pileckiego(s)
+				_run(&"_build_instytut_pileckiego", [s])
 			"concept_tower":
-				_build_concept_tower(s)
+				_run(&"_build_concept_tower", [s])
 			"kolmex_prime":
-				_build_kolmex_prime(s)
+				_run(&"_build_kolmex_prime", [s])
 			"moxy_city":
-				_build_moxy_city(s)
+				_run(&"_build_moxy_city", [s])
 			"ibis_styles_city":
-				_build_ibis_styles_city(s)
+				_run(&"_build_ibis_styles_city", [s])
 			"krongold":
-				_build_krongold(s)
+				_run(&"_build_krongold", [s])
 			"boduen":
-				_build_boduen(s)
+				_run(&"_build_boduen", [s])
 			"rostkowski":
-				_build_rostkowski(s)
+				_run(&"_build_rostkowski", [s])
 			"prima_court":
-				_build_prima_court(s)
+				_run(&"_build_prima_court", [s])
 			"wsa":
-				_build_wsa(s)
+				_run(&"_build_wsa", [s])
 			"hoserow":
-				_build_hoserow(s)
+				_run(&"_build_hoserow", [s])
 			"wcc":
-				_build_wcc(s)
+				_run(&"_build_wcc", [s])
 			"przezdziecki":
-				_build_przezdziecki(s)
+				_run(&"_build_przezdziecki", [s])
 			"bibl_krasinskich":
-				_build_bibl_krasinskich(s)
+				_run(&"_build_bibl_krasinskich", [s])
 			"metropoint":
-				_build_metropoint(s)
+				_run(&"_build_metropoint", [s])
 			"mpwik":
-				_build_mpwik(s)
+				_run(&"_build_mpwik", [s])
 			"pauza_ochota":
-				_build_pauza_ochota(s)
+				_run(&"_build_pauza_ochota", [s])
 			"polityka_bldg":
-				_build_polityka_bldg(s)
+				_run(&"_build_polityka_bldg", [s])
 			"pwpw":
-				_build_pwpw(s)
+				_run(&"_build_pwpw", [s])
 			"vizja_park":
-				_build_vizja_park(s)
+				_run(&"_build_vizja_park", [s])
 			"mokotowska_square":
-				_build_mokotowska_square(s)
+				_run(&"_build_mokotowska_square", [s])
 			"stratos":
-				_build_stratos(s)
+				_run(&"_build_stratos", [s])
 			"norway_house":
-				_build_norway_house(s)
+				_run(&"_build_norway_house", [s])
 			"impan":
-				_build_impan(s)
+				_run(&"_build_impan", [s])
 			"wydzial_pedagogiczny":
-				_build_wydzial_pedagogiczny(s)
+				_run(&"_build_wydzial_pedagogiczny", [s])
 			"biblioteka_publiczna_sc":
-				_build_biblioteka_publiczna_sc(s)
+				_run(&"_build_biblioteka_publiczna_sc", [s])
 			"bfg":
-				_build_bfg(s)
+				_run(&"_build_bfg", [s])
 			"dsp":
-				_build_dsp(s)
+				_run(&"_build_dsp", [s])
 			"rpo":
-				_build_rpo(s)
+				_run(&"_build_rpo", [s])
 			"radziwillowa":
-				_build_radziwillowa(s)
+				_run(&"_build_radziwillowa", [s])
 			"sad_rejonowy_ogrodowa":
-				_build_sad_rejonowy_ogrodowa(s)
+				_run(&"_build_sad_rejonowy_ogrodowa", [s])
 			"nobu_hotel":
-				_build_nobu_hotel(s)
+				_run(&"_build_nobu_hotel", [s])
 			"sww":
-				_build_sww(s)
+				_run(&"_build_sww", [s])
 			"teppera_duckerta":
-				_build_teppera_duckerta(s)
+				_run(&"_build_teppera_duckerta", [s])
 			"villa_bogoria":
-				_build_villa_bogoria(s)
+				_run(&"_build_villa_bogoria", [s])
 			"bagienski":
-				_build_bagienski(s)
+				_run(&"_build_bagienski", [s])
 			"tvp_powstancow":
-				_mark_zone({"box": s["box"], "zone": _build_tvp_powstancow(s)})
+				_mark_zone({"box": s["box"], "zone": _run(&"_build_tvp_powstancow", [s])})
 			"nsa":
-				_build_nsa(s)
+				_run(&"_build_nsa", [s])
 			"ambasada_wloch":
-				_build_ambasada_wloch(s)
+				_run(&"_build_ambasada_wloch", [s])
 			"brain_embassy":
-				_build_brain_embassy(s)
+				_run(&"_build_brain_embassy", [s])
 			"dom_technika":
-				_build_dom_technika(s)
+				_run(&"_build_dom_technika", [s])
 			"nowa_dziekanka":
-				_build_nowa_dziekanka(s)
+				_run(&"_build_nowa_dziekanka", [s])
 			"dziekanka":
-				_build_dziekanka(s)
+				_run(&"_build_dziekanka", [s])
 			"departament_mecenatu":
-				_build_departament_mecenatu(s)
+				_run(&"_build_departament_mecenatu", [s])
 			"bialy_palacyk":
-				_build_bialy_palacyk(s)
+				_run(&"_build_bialy_palacyk", [s])
 			"rezydencja_orlowicza":
-				_build_rezydencja_orlowicza(s)
+				_run(&"_build_rezydencja_orlowicza", [s])
 			"urzad_telekom":
-				_build_urzad_telekom(s)
+				_run(&"_build_urzad_telekom", [s])
 			"cst":
-				_build_cst(s)
+				_run(&"_build_cst", [s])
 			"dom_katolicki_roma":
-				_build_dom_katolicki_roma(s)
+				_run(&"_build_dom_katolicki_roma", [s])
 			"pasaz_saski":
-				_build_pasaz_saski(s)
+				_run(&"_build_pasaz_saski", [s])
 			"saski_park":
-				_build_saski_park(s)
+				_run(&"_build_saski_park", [s])
 			"dom_dziennikarza":
-				_build_dom_dziennikarza(s)
+				_run(&"_build_dom_dziennikarza", [s])
 			"allegro":
-				_build_allegro(s)
+				_run(&"_build_allegro", [s])
 			"katakumby":
-				_build_katakumby(s)
+				_run(&"_build_katakumby", [s])
 			"graniczna_a":
-				_build_graniczna_a(s)
+				_run(&"_build_graniczna_a", [s])
 			"graniczna_b":
-				_build_graniczna_b(s)
+				_run(&"_build_graniczna_b", [s])
 			"grzybowska_park":
-				_build_grzybowska_park(s)
+				_run(&"_build_grzybowska_park", [s])
 			"mik":
-				_build_mik(s)
+				_run(&"_build_mik", [s])
 			"kamienica_osnosa":
-				_build_kamienica_osnosa(s)
+				_run(&"_build_kamienica_osnosa", [s])
 			"min_nauki":
-				_build_min_nauki(s)
+				_run(&"_build_min_nauki", [s])
 			"kiersnowska":
-				_build_kiersnowska(s)
+				_run(&"_build_kiersnowska", [s])
 			"atrium2":
-				_build_atrium2(s)
+				_run(&"_build_atrium2", [s])
 			"atrium_centrum":
-				_build_atrium_centrum(s)
+				_run(&"_build_atrium_centrum", [s])
 			"atrium_plaza":
-				_build_atrium_plaza(s)
+				_run(&"_build_atrium_plaza", [s])
 			"deloitte_house":
-				_build_deloitte_house(s)
+				_run(&"_build_deloitte_house", [s])
 			"holiday_inn":
-				_build_holiday_inn(s)
+				_run(&"_build_holiday_inn", [s])
 			"wise_point":
-				_build_wise_point(s)
+				_run(&"_build_wise_point", [s])
 			"life_building":
-				_build_life_building(s)
+				_run(&"_build_life_building", [s])
 			"mlt_west":
-				_build_mlt_west(s)
+				_run(&"_build_mlt_west", [s])
 			"pereca":
-				_build_pereca(s)
+				_run(&"_build_pereca", [s])
 			"v_tower":
-				_build_v_tower(s)
+				_run(&"_build_v_tower", [s])
 			"mostowski":
-				_build_mostowski(s)
+				_run(&"_build_mostowski", [s])
 			"radisson_coll":
-				_build_radisson_coll(s)
+				_run(&"_build_radisson_coll", [s])
 			"atelier":
-				_build_atelier(s)
+				_run(&"_build_atelier", [s])
 			"hotel_saski":
-				_build_hotel_saski(s)
+				_run(&"_build_hotel_saski", [s])
 			"muzeum_niepodleglosci":
-				_build_muzeum_niepodleglosci(s)
+				_run(&"_build_muzeum_niepodleglosci", [s])
 			"dom_chlopa":
-				_build_dom_chlopa(s)  # over its street block: the wavy roof edge and the signs
+				_run(&"_build_dom_chlopa", [s])  # over its street block: the wavy roof edge and the signs
 			"batalion_kilinski":
-				_build_batalion_kilinski(s)  # the battalion's monument on Plac Powstańców Warszawy
+				_run(&"_build_batalion_kilinski", [s])  # the battalion's monument on Plac Powstańców Warszawy
 			"pomnik_ak":
-				_build_pomnik_ak()
+				_run(&"_build_pomnik_ak", [])
 			"zyletkowiec":
-				_build_zyletkowiec(s)  # over its street block: the fins, the piers, the roof lid
+				_run(&"_build_zyletkowiec", [s])  # over its street block: the fins, the piers, the roof lid
 			"elektrownia":
-				_build_elektrownia(s)
+				_run(&"_build_elektrownia", [s])
 			"rotunda_dynasy":
-				_build_rotunda_dynasy(s)
+				_run(&"_build_rotunda_dynasy", [s])
 			"mpw":
-				_build_mpw(s)
+				_run(&"_build_mpw", [s])
 			"mf":
-				_build_mf(s)
+				_run(&"_build_mf", [s])
 			"poczta":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the front, the dome and the hall's glass are ours
-				_build_poczta(s)
+				_run(&"_build_poczta", [s])
 			"politechnika":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the rounded front pavilion is ours
-				_build_politechnika(s)
+				_run(&"_build_politechnika", [s])
 			"gmach_chemii":
-				_build_gmach_chemii(s)
+				_run(&"_build_gmach_chemii", [s])
 			"pw_elektrotechniki":
-				_build_pw_elektrotechniki(s)
+				_run(&"_build_pw_elektrotechniki", [s])
 			"pw_fizyki":
-				_build_pw_fizyki(s)
+				_run(&"_build_pw_fizyki", [s])
 			"nowa_kreslarnia":
-				_build_nowa_kreslarnia(s)
+				_run(&"_build_nowa_kreslarnia", [s])
 			"pw_mechaniki":
-				_build_pw_mechaniki(s)
+				_run(&"_build_pw_mechaniki", [s])
 			"pw_lotniczy":
-				_build_pw_lotniczy(s)
+				_run(&"_build_pw_lotniczy", [s])
 			"pw_nowy_lotniczy":
-				_build_pw_nowy_lotniczy(s)
+				_run(&"_build_pw_nowy_lotniczy", [s])
 			"pw_aerodynamiki":
-				_build_pw_aerodynamiki(s)
+				_run(&"_build_pw_aerodynamiki", [s])
 			"itc":
-				_build_itc(s)
+				_run(&"_build_itc", [s])
 			"pw_elektroniki":
-				_build_pw_elektroniki(s)
+				_run(&"_build_pw_elektroniki", [s])
 			"itb":
-				_build_itb(s)
+				_run(&"_build_itb", [s])
 			"stolowka_pw":
-				_build_stolowka_pw(s)
+				_run(&"_build_stolowka_pw", [s])
 			"bazar_polna":
-				_build_bazar_polna(s)
+				_run(&"_build_bazar_polna", [s])
 			"polna_corner":
-				_build_polna_corner(s)
+				_run(&"_build_polna_corner", [s])
 			"architektura":
-				_build_architektura(s)
+				_run(&"_build_architektura", [s])
 			"inz_srodowiska":
-				_build_inz_srodowiska(s)
+				_run(&"_build_inz_srodowiska", [s])
 			"pasta":
-				_build_pasta(s)
+				_run(&"_build_pasta", [s])
 			"teatr":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the portico is ours
-				_build_teatr(s)
+				_run(&"_build_teatr", [s])
 			"plac_zamkowy_north":
-				_build_plac_zamkowy_north(s)
+				_run(&"_build_plac_zamkowy_north", [s])
 			"zamek":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the towers' helms, the Vistula front, the plinth are ours
-				_build_zamek(s)
+				_run(&"_build_zamek", [s])
 			"palac_pod_blacha":
-				_build_palac_pod_blacha(s)
+				_run(&"_build_palac_pod_blacha", [s])
 			"biblioteka_krolewska":
-				_build_biblioteka_krolewska(s)
+				_run(&"_build_biblioteka_krolewska", [s])
 			"ratusz":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the colonnades and portico are ours
-				_build_ratusz(s)
+				_run(&"_build_ratusz", [s])
 			"gielda":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the corner's arches and dome are ours
-				_build_gielda(s)
+				_run(&"_build_gielda", [s])
 			"filharmonia":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the Jasna front is ours
-				_build_filharmonia(s)
+				_run(&"_build_filharmonia", [s])
 			"teatr_polski":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the Karasia front is ours
-				_build_teatr_polski(s)
+				_run(&"_build_teatr_polski", [s])
 			"arkady":
-				_build_arkady(s)
+				_run(&"_build_arkady", [s])
 			"sw_krzyz":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the facade and towers are ours
-				_build_krzyz(s)
+				_run(&"_build_krzyz", [s])
 			"wszystkich":
-				_build_wszystkich(s)  # the whole church (SKINS entry with `model`: it replaces LoD2)
+				_run(&"_build_wszystkich", [s])  # the whole church (SKINS entry with `model`: it replaces LoD2)
 			"archikatedra":
 				_mark_zone(s)  # the nave stays LoD2's, in its brick; the stepped-gable front is ours
-				_build_archikatedra(s)
+				_run(&"_build_archikatedra", [s])
 			"jezuici":
-				_build_jezuici(s)  # the whole church (SKINS entry with `model`: it replaces LoD2)
+				_run(&"_build_jezuici", [s])  # the whole church (SKINS entry with `model`: it replaces LoD2)
 			"kazimierz_sakramentki":
 				_id = 0  # no landmark card
-				_build_kazimierz_sakramentki(s)
+				_run(&"_build_kazimierz_sakramentki", [s])
 			"nawiedzenia_nmp":
 				_id = 0
-				_build_nawiedzenia_nmp(s)
+				_run(&"_build_nawiedzenia_nmp", [s])
 			"wizytki":
-				_build_wizytki(s)  # the whole church (SKINS entry with `model`: it replaces LoD2)
+				_run(&"_build_wizytki", [s])  # the whole church (SKINS entry with `model`: it replaces LoD2)
 			"karmelici":
 				_mark_zone(s)  # the nave stays LoD2's, in its skin; the front is ours
-				_build_karmelici(s)
+				_run(&"_build_karmelici", [s])
 			"branickich":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the pilasters, cornice and attic are ours
-				_build_branickich(s)
+				_run(&"_build_branickich", [s])
 			"mickiewicz":
-				_build_mickiewicz(s)
+				_run(&"_build_mickiewicz", [s])
 			"prus":
-				_build_prus(s)
+				_run(&"_build_prus", [s])
 			"wyszynski":
-				_build_wyszynski(s)
+				_run(&"_build_wyszynski", [s])
 			"brama_uw":
-				_build_brama_uw(s)
+				_run(&"_build_brama_uw", [s])
 			"potocki":
-				_build_potocki(s)
+				_run(&"_build_potocki", [s])
 			"kordegarda":
-				_build_kordegarda(s)
+				_run(&"_build_kordegarda", [s])
 			"smolensk":
-				_build_smolensk(s)
+				_run(&"_build_smolensk", [s])
 			"pilsudski":
-				_build_pilsudski(s)
+				_run(&"_build_pilsudski", [s])
 			"kaczynski":
-				_build_kaczynski(s)
+				_run(&"_build_kaczynski", [s])
 			"plac_maszty":
 				_id = 0  # the masts: no card, not on the picking grid
-				_build_plac_masts(s)
+				_run(&"_build_plac_masts", [s])
 			"plac_centralny":
 				_id = 0  # the square's furniture: no card, not on the picking grid
-				_build_plac_centralny(s)
+				_run(&"_build_plac_centralny", [s])
 			"trybuna":
-				_build_trybuna(s)
+				_run(&"_build_trybuna", [s])
 			"plac_centralny_lamps":
 				_id = 0
-				_build_plac_centralny_lamps(s)
+				_run(&"_build_plac_centralny_lamps", [s])
 			"kazimierzowski":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the risalit's portico is ours
-				_build_kazimierzowski(s)
-				_build_kazimierzowski_garden()  # the garden front over the escarpment (2026-11-15)
+				_run(&"_build_kazimierzowski", [s])
+				_run(&"_build_kazimierzowski_garden", [])  # the garden front over the escarpment (2026-11-15)
 			"uruski":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the street front is ours
-				_build_uruski(s)
+				_run(&"_build_uruski", [s])
 			"tyszkiewicz_potocki":
-				_build_tyszkiewicz_potocki(s)
+				_run(&"_build_tyszkiewicz_potocki", [s])
 			"grodzicki":
-				_build_grodzicki(s)
+				_run(&"_build_grodzicki", [s])
 			"stara_buw":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the front and flanks are ours
-				_build_stara_buw(s)
+				_run(&"_build_stara_buw", [s])
 			"auditorium_maximum":
-				_build_auditorium_maximum(s)
+				_run(&"_build_auditorium_maximum", [s])
 			"uw_skarpa":
 				_id = 0  # the escarpment wall: no card, not on the picking grid
-				_build_uw_skarpa(s)
+				_run(&"_build_uw_skarpa", [s])
 			"uw_straz":
-				_build_uw_straz(s)
+				_run(&"_build_uw_straz", [s])
 			"neofilologii":
-				_build_neofilologii(s)
+				_run(&"_build_neofilologii", [s])
 			"socjologii":
-				_build_socjologii(s)
+				_run(&"_build_socjologii", [s])
 			"centrum_informatyczne_uw":
-				_build_centrum_informatyczne_uw(s)
+				_run(&"_build_centrum_informatyczne_uw", [s])
 			"uw_kampus":
 				_id = 0  # the campus furniture: no card, not on the picking grid
-				_build_uw_kampus(s)
+				_run(&"_build_uw_kampus", [s])
 			"czapski":
-				_build_czapski(s)
+				_run(&"_build_czapski", [s])
 			"mariensztat":
-				_build_mariensztat(s)
+				_run(&"_build_mariensztat", [s])
 			"hotel_kasztel", "hotel_canaletto", "hotel_starowka":
-				_build_hotel(s)
+				_run(&"_build_hotel", [s])
 			"polonia":
-				_build_polonia(s)
+				_run(&"_build_polonia", [s])
 			"ujazdowski":
-				_build_ujazdowski(s)
+				_run(&"_build_ujazdowski", [s])
 			"polskie_radio":
-				_build_polskie_radio(s)
+				_run(&"_build_polskie_radio", [s])
 			"dom_poselski":
-				_build_dom_poselski(s)
+				_run(&"_build_dom_poselski", [s])
 			"stary_dom_poselski":
-				_build_stary_dom_poselski(s)
+				_run(&"_build_stary_dom_poselski", [s])
 			"rembielinskiego":
-				_build_rembielinskiego(s)
+				_run(&"_build_rembielinskiego", [s])
 			"willa_raua":
-				_build_willa_raua(s)
+				_run(&"_build_willa_raua", [s])
 			"dziewulskich":
-				_build_dziewulskich(s)
+				_run(&"_build_dziewulskich", [s])
 			"pod_karczochem":
-				_build_pod_karczochem(s)
+				_run(&"_build_pod_karczochem", [s])
 			"ambasada_wegier":
-				_build_ambasada_wegier(s)
+				_run(&"_build_ambasada_wegier", [s])
 			"leszczynskich":
-				_build_leszczynskich(s)
+				_run(&"_build_leszczynskich", [s])
 			"szelechowa":
-				_build_szelechowa(s)
+				_run(&"_build_szelechowa", [s])
 			"wielopolskich":
-				_build_wielopolskich(s)
+				_run(&"_build_wielopolskich", [s])
 			"ministerstwo_sprawiedliwosci":
-				_build_ministerstwo_sprawiedliwosci(s)
+				_run(&"_build_ministerstwo_sprawiedliwosci", [s])
 			"witos":
-				_build_witos(s)
+				_run(&"_build_witos", [s])
 			"pomnik_reagana", "pomnik_dmowskiego", "pomnik_roweckiego", "pomnik_paderewskiego", \
 					"pomnik_korfantego", "pomnik_daszynskiego":
-				_build_approach_monument(s)
+				_run(&"_build_approach_monument", [s])
 				if key in ["pomnik_reagana", "pomnik_roweckiego"]:
 					# The smallest statues need two by two tap cells. Keep their ownership zones tight.
 					var centre: Vector2 = APPROACH_MONUMENTS[key][0]
@@ -3609,441 +3720,441 @@ func build(surface, near := Rect2(), only := "") -> void:
 				else:
 					_mark_zone(s)
 			"pomnik_kosciuszki":
-				_build_pomnik_kosciuszki(str(INFO[key][0]).split(" ", true, 1)[1].to_upper())
+				_run(&"_build_pomnik_kosciuszki", [str(INFO[key][0]).split(" ", true, 1)[1].to_upper()])
 				_mark_zone(s)
 			"pomnik_solidarnosci":
-				_build_pomnik_solidarnosci()
+				_run(&"_build_pomnik_solidarnosci", [])
 				_mark_zone(s)
 			"memorial_wolnego_slowa":
-				_build_memorial_wolnego_slowa()
+				_run(&"_build_memorial_wolnego_slowa", [])
 				var tip := [s["zone"][0]]
 				_mark_zone({"box": _box_of(tip), "zone": tip})
 			"kancelaria_senatu":
-				_build_kancelaria_senatu(s)
+				_run(&"_build_kancelaria_senatu", [s])
 			"wolf_nullo":
-				_build_wolf_nullo(s)
+				_run(&"_build_wolf_nullo", [s])
 			"karskich":
-				_build_karskich(s)
+				_run(&"_build_karskich", [s])
 			"lindelfelda":
-				_build_lindelfelda(s)
+				_run(&"_build_lindelfelda", [s])
 			"krakowiacy":
-				_build_krakowiacy(s)
+				_run(&"_build_krakowiacy", [s])
 			"dom_oficerski":
-				_build_dom_oficerski(s)
+				_run(&"_build_dom_oficerski", [s])
 			"breslauer":
-				_build_breslauer(s)
+				_run(&"_build_breslauer", [s])
 			"sobieski":
-				_build_sobieski(s)
+				_run(&"_build_sobieski", [s])
 			"bristol":
-				_build_bristol(s)  # the whole hotel replaces LoD2
+				_run(&"_build_bristol", [s])  # the whole hotel replaces LoD2
 			"sw_anna":
 				_mark_zone(s)  # the whole church and the bell tower are ours (a model, SKINS `runs`)
-				_build_anna(s)
+				_run(&"_build_anna", [s])
 			"nikidw":
 				_mark_zone(s)
-				_build_nikidw(s)
+				_run(&"_build_nikidw", [s])
 			"mansjonaria":
 				_mark_zone(s)
-				_build_mansjonaria(s)
+				_run(&"_build_mansjonaria", [s])
 			"staszic":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the portico and the statue are ours
-				_build_staszic(s)
+				_run(&"_build_staszic", [s])
 			"sejm":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the hall's colonnade is ours
-				_build_sejm(s)
+				_run(&"_build_sejm", [s])
 			"tower75":
 				_id = 0  # unnamed: no card, not on the picking grid
-				_build_tower75(s)
+				_run(&"_build_tower75", [s])
 			"tower_white":
 				_id = 0
-				_build_tower_white(s)
+				_run(&"_build_tower_white", [s])
 			"unique":
-				_build_unique(s)
+				_run(&"_build_unique", [s])
 			"slabs":
 				_id = 0
-				_build_slabs(s)
+				_run(&"_build_slabs", [s])
 			"zelazna":
-				_build_zelazna(s)
+				_run(&"_build_zelazna", [s])
 			"gpxz":
-				_build_gpxz(s)
+				_run(&"_build_gpxz", [s])
 			"pokorna2":
 				_id = 0
-				_build_pokorna2(s)
+				_run(&"_build_pokorna2", [s])
 			"slominskiego7":
 				_id = 0
-				_build_slominskiego7(s)
+				_run(&"_build_slominskiego7", [s])
 			"slominskiego5":
 				_id = 0
-				_build_slominskiego5(s)
+				_run(&"_build_slominskiego5", [s])
 			"pko_branch":
 				_id = 0
-				_build_pko_branch(s)
+				_run(&"_build_pko_branch", [s])
 			"dekalog_estate":
-				_build_dekalog_estate(s)
+				_run(&"_build_dekalog_estate", [s])
 			"inflancka_pools":
-				_build_inflancka_pools(s)
+				_run(&"_build_inflancka_pools", [s])
 			"kino_muranow":
-				_build_kino_muranow(s)
+				_run(&"_build_kino_muranow", [s])
 			"kamienica_muranow":
-				_build_kamienica_muranow(s)
+				_run(&"_build_kamienica_muranow", [s])
 			"pasaz_muranow":
-				_build_pasaz_muranow(s)
+				_run(&"_build_pasaz_muranow", [s])
 			"ibis_stare_miasto":
-				_build_ibis_stare_miasto(s)
+				_run(&"_build_ibis_stare_miasto", [s])
 			"plywalnia_foka":
-				_build_plywalnia_foka(s)
+				_run(&"_build_plywalnia_foka", [s])
 			"dom_studencki_4":
-				_build_dom_studencki_4(s)
+				_run(&"_build_dom_studencki_4", [s])
 			"bursa_6":
-				_build_bursa_6(s)
+				_run(&"_build_bursa_6", [s])
 			"sp_210":
-				_build_sp_210(s)
+				_run(&"_build_sp_210", [s])
 			"intraco":
-				_build_intraco(s)
+				_run(&"_build_intraco", [s])
 			"intraco_prime":
-				_build_intraco_prime(s)
+				_run(&"_build_intraco_prime", [s])
 			"pawilony":
-				_build_pawilony(s)
+				_run(&"_build_pawilony", [s])
 			"cepelia":
-				_build_cepelia(s)
+				_run(&"_build_cepelia", [s])
 			"sowa":
-				_build_sowa(s)
+				_run(&"_build_sowa", [s])
 			"rondo":
 				_id = 0
-				_build_rondo(s)
+				_run(&"_build_rondo", [s])
 			"sunken", "underpass", "defilad_ramp", "powstancow_ramp", "tarasy_plaza", "rondo_wells", "mw_cen", "mw_onz", "mw_dasz", "mw_ratusz", "mw_nsu", "mw_poli", "mw_cnk":
 				_id = 0
-				_build_sunken(s)
+				_run(&"_build_sunken", [s])
 			"metro_tubes":
 				_id = 0
-				_build_metro_tubes()
+				_run(&"_build_metro_tubes", [])
 			"metro_pavilion":
 				_id = 0
-				_build_metro_pavilion()
+				_run(&"_build_metro_pavilion", [])
 			"zodiak":
-				_build_zodiak(s)
+				_run(&"_build_zodiak", [s])
 			"pijana":
-				_build_pijana(s)
+				_run(&"_build_pijana", [s])
 			"tapczan":
-				_build_tapczan(s)
+				_run(&"_build_tapczan", [s])
 			"sienkiewicza4":
-				_build_sienkiewicza4(s)  # the whole house (it replaces LoD2 and the mapped parts)
+				_run(&"_build_sienkiewicza4", [s])  # the whole house (it replaces LoD2 and the mapped parts)
 			"harczyk":
-				_build_harczyk(s)
+				_run(&"_build_harczyk", [s])
 			"sienkiewicza3":
-				_build_sienkiewicza3(s)
+				_run(&"_build_sienkiewicza3", [s])
 			"wiecha":
-				_build_wiecha(s)
+				_run(&"_build_wiecha", [s])
 			"wiecha_swieta":
-				_build_wiecha_swieta(s)
+				_run(&"_build_wiecha_swieta", [s])
 			"warsztat_mirka":
-				_build_warsztat_mirka(s)
+				_run(&"_build_warsztat_mirka", [s])
 			"kamienica_johna":
-				_build_kamienica_johna(s)
+				_run(&"_build_kamienica_johna", [s])
 			"kamienica_prazmowskich":
-				_build_kamienica_prazmowskich(s)
+				_run(&"_build_kamienica_prazmowskich", [s])
 			"kamienica_roeslera":
-				_build_kamienica_roeslera(s)
+				_run(&"_build_kamienica_roeslera", [s])
 			"niecala7":
-				_build_niecala7(s)
+				_run(&"_build_niecala7", [s])
 			"orly":
-				_build_orly(s)
+				_run(&"_build_orly", [s])
 			"hotel_warszawa":
-				_build_hotel_warszawa(s)
+				_run(&"_build_hotel_warszawa", [s])
 			"cedet":
-				_build_cedet(s)
+				_run(&"_build_cedet", [s])
 			"polin":
-				_build_polin(s)
+				_run(&"_build_polin", [s])
 			"getto":
-				_build_getto(s)
+				_run(&"_build_getto", [s])
 			"nike":
-				_build_nike(s)
+				_run(&"_build_nike", [s])
 			"slowacki":
-				_build_slowacki(s)
+				_run(&"_build_slowacki", [s])
 			"starzynski":
-				_build_starzynski(s)
+				_run(&"_build_starzynski", [s])
 			"maly_powstaniec":
-				_build_maly_powstaniec(s)
+				_run(&"_build_maly_powstaniec", [s])
 			"kilinski":
-				_build_kilinski(s)
+				_run(&"_build_kilinski", [s])
 			"umschlagplatz":
-				_build_umschlagplatz(s)
+				_run(&"_build_umschlagplatz", [s])
 			"pomnik_wschod":
-				_build_pomnik_wschod(s)
+				_run(&"_build_pomnik_wschod", [s])
 			"ochota":
-				_build_ochota(s)
+				_run(&"_build_ochota", [s])
 			"powisle":
-				_build_powisle(s)
+				_run(&"_build_powisle", [s])
 			"stadion_pkp":
-				_build_stadion_pkp(s)
+				_run(&"_build_stadion_pkp", [s])
 			"wschodnia":
-				_build_wschodnia(s)
+				_run(&"_build_wschodnia", [s])
 			"wschodnia_podm":
-				_build_wschodnia_podm(s)
+				_run(&"_build_wschodnia_podm", [s])
 			"ncs":
-				_build_ncs(s)
+				_run(&"_build_ncs", [s])
 			"barka_wieczor", "barka_biala", "barka_marina", "barka_kaskada":
-				_build_barge(s)
+				_run(&"_build_barge", [s])
 			"marina":
-				_build_marina(s)
+				_run(&"_build_marina", [s])
 			"port_majami":
-				_build_port_majami(s)
+				_run(&"_build_port_majami", [s])
 			"port_wtw":
-				_build_port_wtw(s)
+				_run(&"_build_port_wtw", [s])
 			"monkey_love":
-				_build_monkey_love(s)
+				_run(&"_build_monkey_love", [s])
 			"port_halls":
 				_id = 0  # club halls and sheds: no card, not on the picking grid
-				_build_port_halls(s)
+				_run(&"_build_port_halls", [s])
 			"port_boatyard":
-				_build_port_boatyard(s)
+				_run(&"_build_port_boatyard", [s])
 			"port_basin":
 				_id = 0  # moored boats: no card, not on the picking grid
-				_build_port_basin(s)
+				_run(&"_build_port_basin", [s])
 			"houseboats":
 				_id = 0  # private homes: no card, not on the picking grid
-				_build_houseboats(s)
+				_run(&"_build_houseboats", [s])
 			"bulwary_pawilony":
-				_build_bulwar_pavilions(s)
+				_run(&"_build_bulwar_pavilions", [s])
 			"bulwary_bary":
-				_build_bulwar_bars(s)
+				_run(&"_build_bulwar_bars", [s])
 			"bulwary_pomosty":
 				_id = 0  # deck strips: no card, not on the picking grid
-				_build_bulwar_decks(s)
+				_run(&"_build_bulwar_decks", [s])
 			"bulwary_basen":
 				_id = 0  # the children's corner: no card, not on the picking grid
-				_build_bulwary_pool(s)
+				_run(&"_build_bulwary_pool", [s])
 			"schodki_wisla":
 				_id = 0  # ground-level steps: no card, not on the picking grid
-				_build_schodki_wisla(s)
+				_run(&"_build_schodki_wisla", [s])
 			"pawilon_tanca":
-				_build_pawilon_tanca(s)
+				_run(&"_build_pawilon_tanca", [s])
 			"zachodni_brzezek":
-				_build_zachodni_brzezek(s)
+				_run(&"_build_zachodni_brzezek", [s])
 			"plyta_desantu":
-				_build_plyta_desantu(s)
+				_run(&"_build_plyta_desantu", [s])
 			"barka_nowa_falka", "barka_zanurzenie", "barka_wirek", "barka_kalmar", "barka_barkas":
-				_build_bbc_barge(s)
+				_run(&"_build_bbc_barge", [s])
 			"srodmiescie":
-				_build_srodmiescie(s)
+				_run(&"_build_srodmiescie", [s])
 			"lussi":
-				_build_lussi(s)
+				_run(&"_build_lussi", [s])
 			"wkd_srodmiescie":
-				_build_wkd_srodmiescie(s)
+				_run(&"_build_wkd_srodmiescie", [s])
 			"wkd_ochota":
-				_build_wkd_ochota(s)
+				_run(&"_build_wkd_ochota", [s])
 			"ostrogski":
-				_build_ostrogski(s)
+				_run(&"_build_ostrogski", [s])
 			"motel_one":
-				_build_motel_one(s)
+				_run(&"_build_motel_one", [s])
 
 
 			"teresy":
-				_build_teresy(s)
+				_run(&"_build_teresy", [s])
 			"florian":
-				_build_florian(s)
+				_run(&"_build_florian", [s])
 			"zabkowska_north_targowa", "zabkowska_north_brzeska", "zabkowska_south_targowa", "zabkowska_south_brzeska":
 				_id = 0  # residential street fronts have no landmark card
-				_build_zabkowska(key)
+				_run(&"_build_zabkowska", [key])
 			"targowa_east":
 				_id = 0
-				_build_targowa_east()
+				_run(&"_build_targowa_east", [])
 			"zabkowska_east_north", "zabkowska_east_south_brzeska", "zabkowska_east_south_middle", "zabkowska_east_south_markowska":
 				_id = 0
-				_build_zabkowska_east(s)
+				_run(&"_build_zabkowska_east", [s])
 			"brzeska_west_north", "brzeska_west_south", "brzeska_east_north", "brzeska_east_south":
 				_id = 0  # quiet street frontage
-				_build_brzeska(key)
+				_run(&"_build_brzeska", [key])
 			"wilenska_north_targowa", "wilenska_north_inzynierska", "wilenska_north_zaokopowa", \
 			"wilenska_north_konopacka", "wilenska_north_srodkowa", "wilenska_south_west", \
 			"wilenska_south_east", "inzynierska_west_wilenska", "inzynierska_west_listopada", \
 			"inzynierska_east_wilenska", "inzynierska_east_listopada":
 				_id = 0
-				_build_praga_north_frontage(s)
+				_run(&"_build_praga_north_frontage", [s])
 			"kaweczynska_west_south", "kaweczynska_west_north", "kaweczynska_12", \
 			"kaweczynska_depot_front", "kaweczynska_east_south", "kaweczynska_music_school", \
 			"kaweczynska_east_north", "radzyminska_corner", "radzyminska_east_folwarczna", \
 			"radzyminska_wolominska", "radzyminska_east_north", "radzyminska_west_north":
 				_id = 0  # quiet street frontage
-				_build_n16_street(s)
+				_run(&"_build_n16_street", [s])
 			"jagiellonska_lyceum", "jagiellonska_tenements_west", "jagiellonska_tenements_east", \
 			"jagiellonska_plebania", "jagiellonska_praga_i", "bialostocka_west", "bialostocka_school":
 				_id = 0
-				_build_jagiellonska(s)
+				_run(&"_build_jagiellonska", [s])
 			"stalowa_north", "stalowa_south_west", "stalowa_south_east", "listopada_east", \
 			"konopacka_west", "konopacka_east":
 				_id = 0
-				_build_n18_frontage(s)
+				_run(&"_build_n18_frontage", [s])
 			"ratuszowa_10", "ratuszowa_12_14", "targowa_west_83", "targowa_west_81":
 				_id = 0
-				_build_ratuszowa_targowa_west(s)
+				_run(&"_build_ratuszowa_targowa_west", [s])
 			"bazar":
-				_build_bazar(s)
+				_run(&"_build_bazar", [s])
 			"koneser_works":
-				_build_koneser_works(s)
+				_run(&"_build_koneser_works", [s])
 			"centrum_praha":
-				_build_centrum_praha(s)
+				_run(&"_build_centrum_praha", [s])
 			"dosir":
-				_build_dosir(s)
+				_run(&"_build_dosir", [s])
 			"szpital_praski":
-				_build_szpital_praski(s)
+				_run(&"_build_szpital_praski", [s])
 			"rez_symfonia":
-				_build_rez_symfonia(s)
+				_run(&"_build_rez_symfonia", [s])
 			"symfonia":
-				_build_symfonia(s)
+				_run(&"_build_symfonia", [s])
 			"stacja_dializ":
-				_build_stacja_dializ(s)
+				_run(&"_build_stacja_dializ", [s])
 			"pracownia_sztuk":
-				_build_pracownia_sztuk(s)
+				_run(&"_build_pracownia_sztuk", [s])
 			"usc_praga":
-				_build_usc_praga(s)
+				_run(&"_build_usc_praga", [s])
 			"sobor_magdaleny":
-				_build_sobor_magdaleny(s)
+				_run(&"_build_sobor_magdaleny", [s])
 			"galeria_wilenska":
 				_id = 0
-				_build_galeria_wilenska(s)
+				_run(&"_build_galeria_wilenska", [s])
 			"bazylika_nsj":
-				_build_bazylika_nsj(s)
+				_run(&"_build_bazylika_nsj", [s])
 			"zoo_brama":
-				_build_zoo_brama()
+				_run(&"_build_zoo_brama", [])
 			"targowa33a":
-				_build_targowa33a(s)
+				_run(&"_build_targowa33a", [s])
 			"rainbow_center":
-				_build_rainbow_center(s)
+				_run(&"_build_rainbow_center", [s])
 			"pod_sowami":
-				_build_pod_sowami(s)
+				_run(&"_build_pod_sowami", [s])
 			"manufaktura_praska":
-				_build_manufaktura_praska(s)
+				_run(&"_build_manufaktura_praska", [s])
 			"na_okrzei":
-				_build_na_okrzei(s)
+				_run(&"_build_na_okrzei", [s])
 			"gis":
-				_build_gis(s)
+				_run(&"_build_gis", [s])
 			"poczta_praga":
-				_build_poczta_praga(s)
+				_run(&"_build_poczta_praga", [s])
 			"urzad_marszalkowski":
-				_build_urzad_marszalkowski(s)
+				_run(&"_build_urzad_marszalkowski", [s])
 			"arte_praga":
-				_build_arte_praga(s)
+				_run(&"_build_arte_praga", [s])
 			"burke":
-				_build_burke(s)
+				_run(&"_build_burke", [s])
 			"medyczna":
-				_build_medyczna(s)
+				_run(&"_build_medyczna", [s])
 			"prokuratura_praga":
-				_build_prokuratura_praga(s)
+				_run(&"_build_prokuratura_praga", [s])
 			"kamienica_rozyckiego":
-				_build_kamienica_rozyckiego(s)
+				_run(&"_build_kamienica_rozyckiego", [s])
 			"fort_legionow":
-				_build_fort_legionow(s)
+				_run(&"_build_fort_legionow", [s])
 			"zoo_sloniarnia":
-				_build_zoo_sloniarnia(s)
+				_run(&"_build_zoo_sloniarnia", [s])
 			"zoo_ptaszarnia":
-				_build_zoo_ptaszarnia(s)
+				_run(&"_build_zoo_ptaszarnia", [s])
 			"zoo_malpy":
-				_build_zoo_malpy(s)
+				_run(&"_build_zoo_malpy", [s])
 			"zoo_akwarium":
-				_build_zoo_akwarium(s)
+				_run(&"_build_zoo_akwarium", [s])
 			"zoo_zabinscy":
-				_build_zoo_zabinscy(s)
+				_run(&"_build_zoo_zabinscy", [s])
 			"powszechny":
-				_build_powszechny(s)
+				_run(&"_build_powszechny", [s])
 			"port_praski":
-				_build_port_praski(s)
+				_run(&"_build_port_praski", [s])
 			"kosciuszkowcy":
-				_build_kosciuszkowcy(s)
+				_run(&"_build_kosciuszkowcy", [s])
 			"pp_basin":
-				_build_pp_basin(s)
+				_run(&"_build_pp_basin", [s])
 			"syrenka_powisle":
-				_build_syrenka_powisle(s)
+				_run(&"_build_syrenka_powisle", [s])
 			"dworzec_wodny":
-				_build_dworzec_wodny(s)
+				_run(&"_build_dworzec_wodny", [s])
 			"kaskada":
-				_build_kaskada(s)
+				_run(&"_build_kaskada", [s])
 			"mdm":
-				_build_mdm(s)
+				_run(&"_build_mdm", [s])
 			"vitkac":
-				_build_vitkac(s)
+				_run(&"_build_vitkac", [s])
 			"jablkowscy":
-				_build_jablkowscy(s)
+				_run(&"_build_jablkowscy", [s])
 			"sheraton":
-				_build_sheraton(s)
+				_run(&"_build_sheraton", [s])
 			"bgk":
-				_build_bgk(s)
+				_run(&"_build_bgk", [s])
 			"pge_hq":
-				_build_pge_hq(s)
+				_run(&"_build_pge_hq", [s])
 			"centrum_gieldowe":
-				_build_centrum_gieldowe(s)
+				_run(&"_build_centrum_gieldowe", [s])
 			"ufficio_primo":
-				_build_ufficio_primo(s)
+				_run(&"_build_ufficio_primo", [s])
 			"komuna_warszawa":
-				_build_komuna_warszawa(s)
+				_run(&"_build_komuna_warszawa", [s])
 			"muzeum_zoologii":
-				_build_muzeum_zoologii(s)
+				_run(&"_build_muzeum_zoologii", [s])
 			"foksal":
 				_mark_zone(s)  # the masses and the mansards stay LoD2's, in their skin; the fronts are ours
-				_build_foksal(s)
+				_run(&"_build_foksal", [s])
 			"rez_foksal":
-				_build_rez_foksal(s)
+				_run(&"_build_rez_foksal", [s])
 			"restaura_gorskiego":
-				_build_restaura_gorskiego(s)
+				_run(&"_build_restaura_gorskiego", [s])
 			"lilpopow_warecka":
-				_build_lilpopow_warecka(s)
+				_run(&"_build_lilpopow_warecka", [s])
 			"rezydencja_warecka":
-				_build_rezydencja_warecka(s)
+				_run(&"_build_rezydencja_warecka", [s])
 			"arkada":
-				_build_arkada(s)
+				_run(&"_build_arkada", [s])
 			"mlotek":
-				_build_mlotek(s)
+				_run(&"_build_mlotek", [s])
 			"kozia9":
-				_build_kozia9(s)
+				_run(&"_build_kozia9", [s])
 			"cparking":
-				_build_cparking(s)
+				_run(&"_build_cparking", [s])
 			"karowa18a":
-				_build_karowa18a(s)
+				_run(&"_build_karowa18a", [s])
 			"pth_higieniczne":
-				_build_pth_higieniczne(s)
+				_run(&"_build_pth_higieniczne", [s])
 			"smolna38":
-				_build_smolna38(s)
+				_run(&"_build_smolna38", [s])
 			"pod_gryfami":
-				_build_pod_gryfami(s)
+				_run(&"_build_pod_gryfami", [s])
 			"indigo":
-				_build_indigo(s)
+				_run(&"_build_indigo", [s])
 			"brzozowski":
-				_build_brzozowski(s)
+				_run(&"_build_brzozowski", [s])
 			"jerozolimskie57":
-				_build_jerozolimskie57(s)
+				_run(&"_build_jerozolimskie57", [s])
 			"nowogrodzka31":
 				_id = 0  # no card, not on the picking grid
-				_build_nowogrodzka31(s)
+				_run(&"_build_nowogrodzka31", [s])
 			"marszalkowska99":
 				_id = 0  # no card, not on the picking grid
-				_build_marszalkowska99(s)
+				_run(&"_build_marszalkowska99", [s])
 			"filtry":
-				_build_filtry(s)
+				_run(&"_build_filtry", [s])
 			"scena_relax":
 				_id = 0  # not tappable
-				_build_scena_relax(s)
+				_run(&"_build_scena_relax", [s])
 			"cmarsz":
 				_id = 0  # not tappable
-				_build_cmarsz(s)
+				_run(&"_build_cmarsz", [s])
 			"tides":
 				_id = 0  # not tappable
-				_build_tides(s)
+				_run(&"_build_tides", [s])
 			"ujazdowskie47":
 				_id = 0  # not tappable
-				_build_ujazdowskie47()
+				_run(&"_build_ujazdowskie47", [])
 			"prozna":
 				_id = 0  # not tappable
 				_mark_zone(s)  # the mass stays LoD2's, in its plaster; the fronts and the street's furniture are ours
-				_build_prozna(s)
+				_run(&"_build_prozna", [s])
 			"plac_grzybowski":
 				_id = 0  # not tappable
-				_build_plac_grzybowski(s)
+				_run(&"_build_plac_grzybowski", [s])
 			"krasinski_ogrod":
 				_id = 0  # not tappable
-				_build_kras_garden()
+				_run(&"_build_kras_garden", [])
 			"adwentysci":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the gate, balconies and band are ours
-				_build_adwentysci(s)
+				_run(&"_build_adwentysci", [s])
 			"faustyna_klasztor":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin
 			"szarytki_zaulek":
@@ -4068,38 +4179,38 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_mark_zone(s)  # the mass stays LoD2's, in its skin
 			"elzbietanki":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the rounded east end is ours
-				_build_elzbietanki(s)
+				_run(&"_build_elzbietanki", [s])
 			"szarytki":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the turret is ours
-				_build_szarytki(s)
+				_run(&"_build_szarytki", [s])
 			"lawrynowicz":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the street front is ours
-				_build_lawrynowicz(s)
+				_run(&"_build_lawrynowicz", [s])
 			"wedel":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the fronts and the corner are ours
-				_build_wedel(s)
+				_run(&"_build_wedel", [s])
 			"szpitalna5":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the two street fronts are ours
-				_build_szpitalna5(s)
+				_run(&"_build_szpitalna5", [s])
 			"gigantami":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the street front is ours
-				_build_gigantami(s)
+				_run(&"_build_gigantami", [s])
 			"bez_kantow":
-				_build_bez_kantow(s)  # the whole block, Królewska 2 included (it replaces LoD2's wings)
+				_run(&"_build_bez_kantow", [s])  # the whole block, Królewska 2 included (it replaces LoD2's wings)
 			_:
 				if key.begins_with("church_"):
-					_build_church(s)
+					_run(&"_build_church", [s])
 				elif s.has("block"):
 					_id = 0  # not tappable
-					_build_block(s)
+					_run(&"_build_block", [s])
 				elif s.has("fronts"):
 					_id = 0  # not tappable
-					_build_photo_fronts(s)
+					_run(&"_build_photo_fronts", [s])
 				elif s.has("look"):
 					_id = 0  # not tappable
 					_mf_site(s, s["look"])
 				elif s.has("tower"):
-					_build_tower(s)
+					_run(&"_build_tower", [s])
 					if (s["tower"] as Dictionary).has("on_block"):
 						_mark_zone(s)  # no body of its own to tap: the block's outline
 				elif s.has("skin"):

@@ -115,7 +115,7 @@ func _check(marks, map: Fakes.BuilderMap) -> void:
 	marks._pick.fill(0)
 	marks._id = k + 1
 	marks.signs.clear()
-	marks._build_metropol_sign(s)
+	marks._run(&"_build_metropol_sign", [s])
 	marks._id = 0
 	var mine: Array = marks.signs.filter(func(sg: Array) -> bool: return sg[0] == WORD)
 	if mine.size() != 1:

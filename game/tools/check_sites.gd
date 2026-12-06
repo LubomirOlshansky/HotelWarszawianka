@@ -2422,199 +2422,199 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		"lilpopow_warecka", "rezydencja_warecka", "arkada":
 			marks.build(rec, Rect2(), key)
 		"port_majami":
-			marks._build_port_majami(s)
+			marks._run(&"_build_port_majami", [s])
 		"port_wtw":
-			marks._build_port_wtw(s)
+			marks._run(&"_build_port_wtw", [s])
 		"port_boatyard":
-			marks._build_port_boatyard(s)
+			marks._run(&"_build_port_boatyard", [s])
 		"bazar_polna", "polna_corner", "prima_court", "dom_katolicki_roma", \
 		"szkola_biznesu", "kancelaria_wum", "klinika_dermatologiczna":
 			marks.build(rec, Rect2(), key)
 		"nik":
-			marks._build_nik(s)
+			marks._run(&"_build_nik", [s])
 		"srodmiescie":
-			marks._build_srodmiescie(s)
+			marks._run(&"_build_srodmiescie", [s])
 		"lussi":
-			marks._build_lussi(s)
+			marks._run(&"_build_lussi", [s])
 		"muzeum":
-			marks._build_muzeum(s)
+			marks._run(&"_build_muzeum", [s])
 		"europejski":
-			marks._build_europejski(s)
+			marks._run(&"_build_europejski", [s])
 		"grob":
-			marks._build_grob(s)
+			marks._run(&"_build_grob", [s])
 		"metropolitan":
-			marks._build_metropolitan(s)
+			marks._run(&"_build_metropolitan", [s])
 		"wiktoria":
-			marks._build_wiktoria(s)
+			marks._run(&"_build_wiktoria", [s])
 		"polonia":
-			marks._build_polonia(s)
+			marks._run(&"_build_polonia", [s])
 		"ujazdowski":
-			marks._build_ujazdowski(s)
+			marks._run(&"_build_ujazdowski", [s])
 		"pomnik_ak":
-			marks._build_pomnik_ak()
+			marks._run(&"_build_pomnik_ak", [])
 		"sobieski":
-			marks._build_sobieski(s)
+			marks._run(&"_build_sobieski", [s])
 		"plac_zamkowy_north":
-			marks._build_plac_zamkowy_north(s)
+			marks._run(&"_build_plac_zamkowy_north", [s])
 		"zamek":
-			marks._build_zamek(s)
+			marks._run(&"_build_zamek", [s])
 		"palac_pod_blacha", "biblioteka_krolewska":
 			marks.build(rec, Rect2(), key)
 		"arkady":
-			marks._build_arkady(s)
+			marks._run(&"_build_arkady", [s])
 		"zamkowy":
-			marks._build_zamkowy(s)
+			marks._run(&"_build_zamkowy", [s])
 		"prymasowski":
-			marks._build_prymasowski(s)
+			marks._run(&"_build_prymasowski", [s])
 		"jablonowskich":
-			marks._build_jablonowskich(s)
+			marks._run(&"_build_jablonowskich", [s])
 		"dom_pod_krolami":
-			marks._build_dom_pod_krolami(s)
+			marks._run(&"_build_dom_pod_krolami", [s])
 		"palac_blanka":
-			marks._build_palac_blanka(s)
+			marks._run(&"_build_palac_blanka", [s])
 		"petyskus":
-			marks._build_petyskus(s)
+			marks._run(&"_build_petyskus", [s])
 		"reduta_bp":
-			marks._build_reduta_bp(s)
+			marks._run(&"_build_reduta_bp", [s])
 		"puro_hotel":
-			marks._build_puro_hotel(s)
+			marks._run(&"_build_puro_hotel", [s])
 		"biskupow_krakowskich":
-			marks._build_biskupow_krakowskich(s)
+			marks._run(&"_build_biskupow_krakowskich", [s])
 		"archiwum_agad":
-			marks._build_archiwum_agad(s)
+			marks._run(&"_build_archiwum_agad", [s])
 		"gmach_chemii":
-			marks._build_gmach_chemii(s)
+			marks._run(&"_build_gmach_chemii", [s])
 		"itc":
-			marks._build_itc(s)
+			marks._run(&"_build_itc", [s])
 		"architektura":
-			marks._build_architektura(s)
+			marks._run(&"_build_architektura", [s])
 		"inz_srodowiska":
-			marks._build_inz_srodowiska(s)
+			marks._run(&"_build_inz_srodowiska", [s])
 		"dekalog_estate":
-			marks._build_dekalog_estate(s)
+			marks._run(&"_build_dekalog_estate", [s])
 		"inflancka_pools":
-			marks._build_inflancka_pools(s)
+			marks._run(&"_build_inflancka_pools", [s])
 		"kino_muranow":
-			marks._build_kino_muranow(s)
+			marks._run(&"_build_kino_muranow", [s])
 		"zaglebie_row":
-			marks._build_zaglebie_row(s)
+			marks._run(&"_build_zaglebie_row", [s])
 		"nowolipie17b":
-			marks._build_nowolipie17b(s)
+			marks._run(&"_build_nowolipie17b", [s])
 		"intraco":
-			marks._build_intraco(s)
+			marks._run(&"_build_intraco", [s])
 		"gpxz":
-			marks._build_gpxz(s)
+			marks._run(&"_build_gpxz", [s])
 		"centrum_praha":
-			marks._build_centrum_praha(s)
+			marks._run(&"_build_centrum_praha", [s])
 		"dosir":
-			marks._build_dosir(s)
+			marks._run(&"_build_dosir", [s])
 		"szpital_praski":
-			marks._build_szpital_praski(s)
+			marks._run(&"_build_szpital_praski", [s])
 		"targowa33a":
-			marks._build_targowa33a(s)
+			marks._run(&"_build_targowa33a", [s])
 		"rainbow_center":
-			marks._build_rainbow_center(s)
+			marks._run(&"_build_rainbow_center", [s])
 		"pod_sowami":
-			marks._build_pod_sowami(s)
+			marks._run(&"_build_pod_sowami", [s])
 		"manufaktura_praska":
-			marks._build_manufaktura_praska(s)
+			marks._run(&"_build_manufaktura_praska", [s])
 		"na_okrzei":
-			marks._build_na_okrzei(s)
+			marks._run(&"_build_na_okrzei", [s])
 		"polskie_radio":
-			marks._build_polskie_radio(s)
+			marks._run(&"_build_polskie_radio", [s])
 		"city_gate":
-			marks._build_city_gate(s)
+			marks._run(&"_build_city_gate", [s])
 		"meridian":
-			marks._build_meridian(s)
+			marks._run(&"_build_meridian", [s])
 		"oxygen":
-			marks._build_oxygen(s)
+			marks._run(&"_build_oxygen", [s])
 		"crown_square":
-			marks._build_crown_square(s)
+			marks._run(&"_build_crown_square", [s])
 		"crown_tower":
-			marks._build_crown_tower(s)
+			marks._run(&"_build_crown_tower", [s])
 		"crown_point":
-			marks._build_crown_point(s)
+			marks._run(&"_build_crown_point", [s])
 		"wola_center":
-			marks._build_wola_center(s)
+			marks._run(&"_build_wola_center", [s])
 		"min_aktywow":
-			marks._build_min_aktywow(s)
+			marks._run(&"_build_min_aktywow", [s])
 		"min_funduszy":
-			marks._build_min_funduszy(s)
+			marks._run(&"_build_min_funduszy", [s])
 		"ethos":
-			marks._build_ethos(s)
+			marks._run(&"_build_ethos", [s])
 		"nautilus":
-			marks._build_nautilus(s)
+			marks._run(&"_build_nautilus", [s])
 		"sienna_center":
-			marks._build_sienna_center(s)
+			marks._run(&"_build_sienna_center", [s])
 		"klif":
-			marks._build_klif(s)
+			marks._run(&"_build_klif", [s])
 		"feniks":
-			marks._build_feniks(s)
+			marks._run(&"_build_feniks", [s])
 		"jer85":
-			marks._build_jer85(s)
+			marks._run(&"_build_jer85", [s])
 		"jer87":
-			marks._build_jer87(s)
+			marks._run(&"_build_jer87", [s])
 		"jer91":
-			marks._build_jer91(s)
+			marks._run(&"_build_jer91", [s])
 		"kemal":
-			marks._build_kemal(s)
+			marks._run(&"_build_kemal", [s])
 		"prosta_office":
-			marks._build_prosta_office(s)
+			marks._run(&"_build_prosta_office", [s])
 		"deski":
-			marks._build_deski(s)
+			marks._run(&"_build_deski", [s])
 		"plaza_przystan":
-			marks._build_plaza_przystan(s)
+			marks._run(&"_build_plaza_przystan", [s])
 		"zegar":
-			marks._build_zegar(s)
+			marks._run(&"_build_zegar", [s])
 		"sanepid":
-			marks._build_sanepid(s)
+			marks._run(&"_build_sanepid", [s])
 		"wsa":
-			marks._build_wsa(s)
+			marks._run(&"_build_wsa", [s])
 		"hoserow":
-			marks._build_hoserow(s)
+			marks._run(&"_build_hoserow", [s])
 		"wcc":
-			marks._build_wcc(s)
+			marks._run(&"_build_wcc", [s])
 		"kai":
-			marks._build_kai(s)
+			marks._run(&"_build_kai", [s])
 		"pod_strzelcem":
-			marks._build_pod_strzelcem(s)
+			marks._run(&"_build_pod_strzelcem", [s])
 		"instytut_pileckiego":
-			marks._build_instytut_pileckiego(s)
+			marks._run(&"_build_instytut_pileckiego", [s])
 		"tvp_powstancow":
-			marks._mark_zone({"box": s["box"], "zone": marks._build_tvp_powstancow(s)})
+			marks._mark_zone({"box": s["box"], "zone": marks._run(&"_build_tvp_powstancow", [s])})
 			var hotel_roof := Vector2(-783.0, -177.0)
 			var i := floori((hotel_roof.x - map._roof_x0) / map.ROOF_CELL)
 			var j := floori((hotel_roof.y - map._roof_z0) / map.ROOF_CELL)
 			if marks._pick.decode_u16((j * map._roof_nx + i) * 2) == marks._id:
 				problems.append("tvp_powstancow: its card reaches the Prudential roof")
 		"nsa":
-			marks._build_nsa(s)
+			marks._run(&"_build_nsa", [s])
 		"rez_symfonia":
-			marks._build_rez_symfonia(s)
+			marks._run(&"_build_rez_symfonia", [s])
 		"symfonia":
-			marks._build_symfonia(s)
+			marks._run(&"_build_symfonia", [s])
 		"stacja_dializ":
-			marks._build_stacja_dializ(s)
+			marks._run(&"_build_stacja_dializ", [s])
 		"pracownia_sztuk":
-			marks._build_pracownia_sztuk(s)
+			marks._run(&"_build_pracownia_sztuk", [s])
 		"usc_praga":
-			marks._build_usc_praga(s)
+			marks._run(&"_build_usc_praga", [s])
 		"desa_unicum":
-			marks._build_desa_unicum()
+			marks._run(&"_build_desa_unicum", [])
 		"vizja_park":
-			marks._build_vizja_park(s)
+			marks._run(&"_build_vizja_park", [s])
 		"intraco_prime":
-			marks._build_intraco_prime(s)
+			marks._run(&"_build_intraco_prime", [s])
 		"rez_foksal":
-			marks._build_rez_foksal(s)
+			marks._run(&"_build_rez_foksal", [s])
 		"restaura_gorskiego":
-			marks._build_restaura_gorskiego(s)
+			marks._run(&"_build_restaura_gorskiego", [s])
 		"mokotowska_square":
-			marks._build_mokotowska_square(s)
+			marks._run(&"_build_mokotowska_square", [s])
 		"stratos":
-			marks._build_stratos(s)
+			marks._run(&"_build_stratos", [s])
 		"norway_house":
-			marks._build_norway_house(s)
+			marks._run(&"_build_norway_house", [s])
 		"rpo", "radziwillowa", "sad_rejonowy_ogrodowa", \
 				"nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski", \
 				"ambasada_wloch", "brain_embassy", "dom_technika", \
@@ -2642,81 +2642,81 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		"ministerstwo_rozwoju", "urzad_miasta", "uokik":
 			marks.build(rec, Rect2(), key)
 		"krakowiacy":
-			marks._build_krakowiacy(s)
+			marks._run(&"_build_krakowiacy", [s])
 		"dom_oficerski":
-			marks._build_dom_oficerski(s)
+			marks._run(&"_build_dom_oficerski", [s])
 		"breslauer":
-			marks._build_breslauer(s)
+			marks._run(&"_build_breslauer", [s])
 		"ncs":
-			marks._build_ncs(s)
+			marks._run(&"_build_ncs", [s])
 		"wschodnia_podm":
-			marks._build_wschodnia_podm(s)
+			marks._run(&"_build_wschodnia_podm", [s])
 		"torwar2":
-			marks._build_torwar2(s)
+			marks._run(&"_build_torwar2", [s])
 		"ibis_styles":
-			marks._build_ibis_styles(s)
+			marks._run(&"_build_ibis_styles", [s])
 		"ibis_budget":
-			marks._build_ibis_budget(s)
+			marks._run(&"_build_ibis_budget", [s])
 		"cyfryzacja":
-			marks._build_cyfryzacja(s)
+			marks._run(&"_build_cyfryzacja", [s])
 		"atrium2":
-			marks._build_atrium2(s)
+			marks._run(&"_build_atrium2", [s])
 		"atrium_centrum", "atrium_plaza", "deloitte_house":
 			marks.build(rec, Rect2(), key)
 		"mlt_west":
-			marks._build_mlt_west(s)
+			marks._run(&"_build_mlt_west", [s])
 		"pereca":
-			marks._build_pereca(s)
+			marks._run(&"_build_pereca", [s])
 		"v_tower":
-			marks._build_v_tower(s)
+			marks._run(&"_build_v_tower", [s])
 		"dom_poselski":
-			marks._build_dom_poselski(s)
+			marks._run(&"_build_dom_poselski", [s])
 		"stary_dom_poselski":
-			marks._build_stary_dom_poselski(s)
+			marks._run(&"_build_stary_dom_poselski", [s])
 		"rembielinskiego":
-			marks._build_rembielinskiego(s)
+			marks._run(&"_build_rembielinskiego", [s])
 		"willa_raua":
-			marks._build_willa_raua(s)
+			marks._run(&"_build_willa_raua", [s])
 		"dziewulskich":
-			marks._build_dziewulskich(s)
+			marks._run(&"_build_dziewulskich", [s])
 		"pod_karczochem":
-			marks._build_pod_karczochem(s)
+			marks._run(&"_build_pod_karczochem", [s])
 		"ambasada_wegier":
-			marks._build_ambasada_wegier(s)
+			marks._run(&"_build_ambasada_wegier", [s])
 		"leszczynskich":
-			marks._build_leszczynskich(s)
+			marks._run(&"_build_leszczynskich", [s])
 		"szelechowa":
-			marks._build_szelechowa(s)
+			marks._run(&"_build_szelechowa", [s])
 		"wielopolskich":
-			marks._build_wielopolskich(s)
+			marks._run(&"_build_wielopolskich", [s])
 		"ministerstwo_sprawiedliwosci":
-			marks._build_ministerstwo_sprawiedliwosci(s)
+			marks._run(&"_build_ministerstwo_sprawiedliwosci", [s])
 		"witos":
-			marks._build_witos(s)
+			marks._run(&"_build_witos", [s])
 		"kancelaria_senatu":
-			marks._build_kancelaria_senatu(s)
+			marks._run(&"_build_kancelaria_senatu", [s])
 		"wolf_nullo":
-			marks._build_wolf_nullo(s)
+			marks._run(&"_build_wolf_nullo", [s])
 		"karskich":
-			marks._build_karskich(s)
+			marks._run(&"_build_karskich", [s])
 		"lindelfelda":
-			marks._build_lindelfelda(s)
+			marks._run(&"_build_lindelfelda", [s])
 		"radisson_coll":
-			marks._build_radisson_coll(s)
+			marks._run(&"_build_radisson_coll", [s])
 		"atelier":
-			marks._build_atelier(s)
+			marks._run(&"_build_atelier", [s])
 		"hotel_saski":
-			marks._build_hotel_saski(s)
+			marks._run(&"_build_hotel_saski", [s])
 		"nbp_centrala":
-			marks._build_nbp_centrala(s)
+			marks._run(&"_build_nbp_centrala", [s])
 		"muzeum_niepodleglosci":
-			marks._build_muzeum_niepodleglosci(s)
+			marks._run(&"_build_muzeum_niepodleglosci", [s])
 		"auditorium_maximum":
-			marks._build_auditorium_maximum(s)
+			marks._run(&"_build_auditorium_maximum", [s])
 		"muzeum_etnograficzne":
-			marks._build_muzeum_etnograficzne(s)
+			marks._run(&"_build_muzeum_etnograficzne", [s])
 		"hotel_kasztel", "hotel_canaletto", "hotel_starowka":
-			marks._build_hotel(s)
+			marks._run(&"_build_hotel", [s])
 	marks._id = 0
 	if key == "m10":
 		# Both roofs, on opposite sides of Stawki, must point to this site's one card.

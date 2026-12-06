@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/wola_offices.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## Row 230, Whole replacement models for the five sites.
 
 const M1_WALL := Color("#bcb4a4")

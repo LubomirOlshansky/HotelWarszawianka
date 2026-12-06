@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/railway.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, the Vistula: the bridges'
 ## towers, Most Świętokrzyski, the boulevards and their dressing, the barges, the marina and Port
 ## Czerniakowski. Moved as it was from the one big file. landmarks.gd is the class the game makes;
@@ -46,26 +46,6 @@ func _find_towers() -> void:
 		for f in found:
 			zone.append(Geometry2D.offset_polygon(f, 3.0)[0])
 		_add_site("poniatowski", zone)
-
-
-# --- The Powiśle boulevards: the riverside Syrenka, Dworzec Wodny, Kaskada (2026-11-01) -----------
-
-## The Powiśle Syrenka (spec docs/landmarks/specs/syrenka_powisle.md; rebuilt 2026-11-20 from F's
-## photos, the GUGiK orthophoto and the monument's record): she stands at the edge of the upper
-## boulevard by Centrum Nauki Kopernik, over Tunel Wisłostrady, where the ground drops to the
-## lower boulevard by the river, 17 m north-west of the metro's stair. Ludwika Nitschowa's 2.75 m
-## bronze on a pedestal of three sandstone blocks in a sandstone fountain basin (6 m in all); the
-## basin's front is a sandstone wall down the slope with three bronze spouts in arched niches
-## that pour into a dark water strip at its foot, cobbled slopes either side. Measured on the
-## orthophoto (52.24027 N, 21.03209 E) and OSM's basin (the mapped `water` ring and its stone
-## wall, 10.2 x 4.8 m: the frame below is that ring's centre and axes, so the basin covers the map's
-## pond); she faces down the slope, to the river and the bridge. Until 2026-11-20 she stood 48 m
-## east on the lower promenade, where the bake's guessed point (OSM maps no artwork there) had
-## put her egg.
-const POWISLE_SYRENKA := Vector2(550.8, -692.0)
-## Down the slope (u: to the lower boulevard and the river) and along the edge (v: her right).
-const POWISLE_SYRENKA_FWD := Vector2(0.755, -0.656)
-const POWISLE_SYRENKA_YAW := -0.855  # atan2(-fwd.x, -fwd.y), as eggs.gd turns her node
 const POWISLE_SAND := Color("#cdb48a")
 const POWISLE_SAND_HI := Color("#dcc8a2")
 const POWISLE_SAND_LO := Color("#b39a73")
@@ -950,7 +930,6 @@ const BARGE_STYLE := {
 			"brella": Color("#26272a"), "word": "KASKADKA", "tube": Color(1.0, 1.0, 1.0),
 			"house": Vector2(0.08, 0.72), "terrace": false, "stalls": 0},
 }
-const BARGE_FREEBOARD := 1.0   # the deck over the water
 const BARGE_DRAFT := 0.5       # the hull's bottom under the water (into the river bed's drape)
 const BARGE_BAND := 0.3        # the antifouling band's top over the water
 const BARGE_HOUSE_H := 2.8     # the deckhouse's glass storey
@@ -1004,34 +983,6 @@ func _find_barges() -> void:
 		_add_site("houseboats", zone)
 		if not sites.is_empty() and sites[-1]["key"] == "houseboats":
 			sites[-1]["frames"] = frames
-
-
-## An outline's smallest oriented box: [centre, u axis (the long one), v axis, half u, half v].
-static func _barge_frame(poly: PackedVector2Array) -> Array:
-	var best := INF
-	var out: Array = []
-	for i in poly.size():
-		var e := poly[(i + 1) % poly.size()] - poly[i]
-		if e.length() < 0.5:
-			continue
-		var a := e.normalized()
-		var b := Vector2(-a.y, a.x)
-		var lo := Vector2(INF, INF)
-		var hi := Vector2(-INF, -INF)
-		for p in poly:
-			var l := Vector2(p.dot(a), p.dot(b))
-			lo = Vector2(minf(lo.x, l.x), minf(lo.y, l.y))
-			hi = Vector2(maxf(hi.x, l.x), maxf(hi.y, l.y))
-		var size := hi - lo
-		if size.x * size.y >= best:
-			continue
-		best = size.x * size.y
-		var c := a * (lo.x + hi.x) * 0.5 + b * (lo.y + hi.y) * 0.5
-		if size.x >= size.y:
-			out = [c, a, b, size.x * 0.5, size.y * 0.5]
-		else:
-			out = [c, b, -a, size.y * 0.5, size.x * 0.5]
-	return out
 
 
 ## Set the local frame from a barge's box and return the water's level under it (the lowest
@@ -2231,8 +2182,6 @@ func _marina_club(outline: PackedVector2Array) -> void:
 ## Where each group's outlines lie (the bake's buildings, found by position and kind).
 const BULWAR_PAW_BOX := Rect2(-270.0, -1510.0, 250.0, 250.0)
 const BULWAR_BAR_BOXES := [Rect2(25.0, -1110.0, 40.0, 45.0), Rect2(195.0, -1068.0, 50.0, 43.0), Rect2(670.0, -575.0, 42.0, 50.0)]
-## Roughly towards the river on the left bank's run past Powiśle (plan).
-const BULWAR_RIVER := Vector2(0.747, -0.665)
 ## The timber deck strips by the water: centre x, z and the shore's direction there (measured
 ## from the bake's shore runs, 4.5 m in from the edge, clear of buildings, steps, roads and
 ## the children's pool at BULWARY_POOL).
@@ -2638,17 +2587,6 @@ func _bulwary_fish(u: float, v: float, flen: float, yaw: float, col: Color, g: f
 ## cut into them, the timber seat boards, the coping and lamps on the top edge, the granite quay.
 ## The corners of the band's box (a tiny square each, as `_find_sunken`: nothing mapped is replaced).
 const SCHODKI_BOX := [Vector2(371.0, -936.0), Vector2(526.0, -781.0)]
-## The OSM walking flights inside the band (centrum.json `steps`, the two ends of each, measured 2026-11-19),
-## frozen here so the builder and the crowd's seats plan (static, no map) cut the same gaps.
-const SCHODKI_FLIGHTS := [
-	[Vector2(475.1, -842.5), Vector2(468.6, -830.2)], [Vector2(382.5, -929.6), Vector2(374.6, -923.1)],
-	[Vector2(443.5, -874.5), Vector2(434.2, -865.4)], [Vector2(503.4, -814.0), Vector2(499.4, -808.4)],
-	[Vector2(492.8, -824.5), Vector2(488.3, -819.9)], [Vector2(484.1, -833.4), Vector2(473.6, -825.2)],
-	[Vector2(463.0, -854.6), Vector2(456.5, -842.7)], [Vector2(452.7, -865.0), Vector2(441.4, -858.1)],
-	[Vector2(512.6, -803.6), Vector2(499.4, -798.0)], [Vector2(488.3, -819.9), Vector2(483.3, -815.1)],
-	[Vector2(499.4, -808.4), Vector2(495.3, -802.4)], [Vector2(521.2, -794.3), Vector2(510.4, -786.3)],
-]
-const SCHODKI_CUT_W := 2.4     # a walking stair's width
 const SCHODKI_CUT_RISE := 0.15
 const SCHODKI_LAMP_GAP := 25.0
 const SCHODKI_SEAT := Color("#b9b6ae")
@@ -2669,30 +2607,6 @@ func _find_schodki_wisla() -> void:
 	for a: Vector2 in SCHODKI_BOX:
 		zone.append(PackedVector2Array([a, a + Vector2(0.2, 0), a + Vector2(0.2, 0.2), a + Vector2(0, 0.2)]))
 	_add_site("schodki_wisla", zone)
-
-
-## The walking stairs' outlines: each OSM flight a 2.4 m wide strip along its line, 3 m past both ends,
-## flights that overlap (a concrete foot and a wooden top) merged into one.
-static func schodki_cuts() -> Array[PackedVector2Array]:
-	var merged: Array[PackedVector2Array] = []
-	for f: Array in SCHODKI_FLIGHTS:
-		var p0: Vector2 = f[0]
-		var p1: Vector2 = f[1]
-		var d := (p1 - p0).normalized()
-		var half := Vector2(-d.y, d.x) * SCHODKI_CUT_W * 0.5
-		var a := p0 - d * 3.0
-		var b := p1 + d * 3.0
-		var cur := PackedVector2Array([a - half, b - half, b + half, a + half])
-		var rest: Array[PackedVector2Array] = []
-		for m: PackedVector2Array in merged:
-			var u := Geometry2D.merge_polygons(cur, m)
-			if u.size() == 1 and not Geometry2D.is_polygon_clockwise(u[0]):
-				cur = u[0]
-			else:
-				rest.append(m)
-		rest.append(cur)
-		merged = rest
-	return merged
 
 
 static func _schodki_area(poly: PackedVector2Array) -> float:
@@ -2722,18 +2636,6 @@ static func _schodki_meet(a: PackedVector2Array, b: PackedVector2Array) -> Array
 		if q.size() >= 3 and not Geometry2D.is_polygon_clockwise(q) and _schodki_area(q) > 0.05:
 			out.append(q)
 	return out
-
-
-## The band's frame for one SUNKEN entry: a, d (the way down, a to b), side, the ring's lateral reach.
-static func _schodki_frame(ring: PackedVector2Array, a: Vector2, b: Vector2) -> Dictionary:
-	var d := (b - a).normalized()
-	var side := Vector2(-d.y, d.x)
-	var lo := INF
-	var hi := -INF
-	for q in ring:
-		lo = minf(lo, (q - a).dot(side))
-		hi = maxf(hi, (q - a).dot(side))
-	return {"a": a, "d": d, "side": side, "lo": lo - 2.0, "hi": hi + 2.0, "reach": a.distance_to(b)}
 
 
 ## The strip of the band between `s0` and `s1` metres down from `a` (all its width).
@@ -2884,103 +2786,11 @@ func _schodki_top(ring: PackedVector2Array, f: Dictionary, ha: float) -> void:
 		_beam(Vector3(p.x, y - 0.1, p.y), Vector3(p.x, y + 3.5, p.y), 0.12, SCHODKI_POST)
 		_beam(Vector3(p.x, y + 3.45, p.y), Vector3(head.x, y + 3.45, head.y), 0.07, SCHODKI_POST)
 		_prism(_circle(head, 0.2, 4), y + 3.2, y + 3.45, Color("#ffd27a"), Color("#1e1e22"), M_LAMP, M_STONE)
-
-
-## The seats plan for crowds.gd, one SUNKEN entry (`schodki_wisla`, `schodki_wisla_w`): {"seats": [[point, yaw,
-## tread k, group]], "standing": [[point, yaw]] on the quay, "centre", "stair": key, "n": rows, "guitar": a seat
-## on a middle row}. Groups of 2-7 about 0.6 m apart with 1-3 m between them on every tread row, none within
-## 1 m of a walking stair, facing the water; tread k's top is lerp(ha, hb, k / n) (`_schodki_band`).
-static func schodki_plan(e: Dictionary) -> Dictionary:
-	if e.is_empty():
-		return {"seats": [], "standing": [], "centre": Vector2.ZERO, "stair": "", "n": 1, "guitar": Vector2.ZERO}
-	var ring := PackedVector2Array(e["ring"])
-	var a: Vector2 = e["a"]
-	var b: Vector2 = e["b"]
-	var f := _schodki_frame(ring, a, b)
-	var d: Vector2 = f["d"]
-	var side: Vector2 = f["side"]
-	var length: float = f["reach"]
-	var n := int(e["rows"])
-	var tread := length / n
-	var yaw := atan2(-d.x, -d.y)
-	var grown: Array[PackedVector2Array] = []
-	for c: PackedVector2Array in schodki_cuts():
-		var g := Geometry2D.offset_polygon(c, 1.0, Geometry2D.JOIN_MITER)
-		grown.append(g[0] if not g.is_empty() else c)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 1968 + int(absf(a.x))
-	var seats: Array = []
-	var gid := 0
-	for k in n:
-		var line := PackedVector2Array([a + d * ((k + 0.62) * tread) + side * float(f["lo"]),
-				a + d * ((k + 0.62) * tread) + side * float(f["hi"])])
-		for run: Array in _schodki_runs(line, ring, grown):
-			var origin: Vector2 = run[0]
-			var way: Vector2 = (run[1] as Vector2) - origin
-			var reach := way.length()
-			way /= maxf(reach, 0.001)
-			var x := rng.randf_range(0.3, 1.5)
-			while x < reach - 0.6:
-				var size := mini([2, 2, 3, 3, 4, 4, 5, 6, 7][rng.randi() % 9], int((reach - x) / 0.6))
-				if size < 2:
-					break
-				if rng.randf() < 0.7:
-					for i in size:
-						var p := origin + way * (x + i * 0.6) + d * rng.randf_range(-0.08, 0.08)
-						seats.append([p, yaw + rng.randf_range(-0.4, 0.4), k, gid])
-					gid += 1
-				x += size * 0.6 + rng.randf_range(1.0, 3.0)
-	# The quay: small standing groups 1.1 m past the foot line.
-	var standing: Array = []
-	var qline := PackedVector2Array([a + d * (length + 1.1) + side * float(f["lo"]), a + d * (length + 1.1) + side * float(f["hi"])])
-	for run: Array in _schodki_runs(qline, ring, grown):
-		var origin: Vector2 = run[0]
-		var way: Vector2 = (run[1] as Vector2) - origin
-		var reach := way.length()
-		way /= maxf(reach, 0.001)
-		var x := rng.randf_range(0.5, 3.0)
-		while x < reach - 0.7:
-			var size := mini(rng.randi_range(2, 5), int((reach - x) / 0.7))
-			if size < 2:
-				break
-			for i in size:
-				standing.append([origin + way * (x + i * 0.7), yaw + rng.randf_range(-0.4, 0.4)])
-			x += size * 0.7 + rng.randf_range(3.0, 8.0)
-	# The guitarist: on the fifth row, a few metres along from the axis, clear of a stair.
-	var guitar := a + d * (4.62 * tread)
-	for x: float in [2.0, 3.0, 4.0, 5.0, 6.0, -3.0, -4.0, -5.0, 8.0, 10.0]:
-		var cand := a + d * (4.62 * tread) + side * x
-		var clear := Geometry2D.is_point_in_polygon(cand, ring)
-		for c: PackedVector2Array in grown:
-			if Geometry2D.is_point_in_polygon(cand, c):
-				clear = false
-		if clear:
-			guitar = cand
-			break
-	return {"seats": seats, "standing": standing, "centre": (a + b) * 0.5, "stair": str(e["key"]), "n": n, "guitar": guitar}
-
-
-## The parts of `line` inside `ring` and outside every cut, as [from, to] pairs of at least 1 m.
-static func _schodki_runs(line: PackedVector2Array, ring: PackedVector2Array, cuts: Array[PackedVector2Array]) -> Array:
-	var runs: Array = []
-	var inside: Array = Geometry2D.intersect_polyline_with_polygon(line, ring)
-	for seg: PackedVector2Array in inside:
-		var pieces: Array = [seg]
-		for c: PackedVector2Array in cuts:
-			var next: Array = []
-			for pc: PackedVector2Array in pieces:
-				next.append_array(Geometry2D.clip_polyline_with_polygon(pc, c))
-			pieces = next
-		for pc: PackedVector2Array in pieces:
-			if pc.size() >= 2 and pc[0].distance_to(pc[pc.size() - 1]) >= 1.0:
-				runs.append([pc[0], pc[pc.size() - 1]])
-	return runs
 # --- The boulevards, phase C (2026-11-19, docs/landmarks/specs/pawilon_tanca.md, zachodni_brzezek.md,
 # --- barki_bary.md): the dance pavilion with Palomka, the bar barges, the kiosk row -----------------
 
 const BBC_BASE := Color("#b9b5ab")
 const BBC_TIMBER_DARK := Color("#5a4535")
-const BBC_SAND := Color("#d9c493")
 const BBC_LEAF := Color("#4f8a46")
 const BBC_BARREL := Color("#7a583a")
 const BBC_SAIL := Color("#f8f6ee")
@@ -3002,40 +2812,6 @@ const TN_KIOSK_HV := 1.3
 const TN_KIOSK_WORDS := ["GOFRY", "LODY", "PIWO", "ZAPIEKANKI", "KAWA"]
 ## Black boxes and timber-clad ones with closed shutters, alternating (F's photo of the row).
 const TN_KIOSK_COLS := [Color("#1d1f22"), Color("#8b6140"), Color("#25282c"), Color("#7f5736"), Color("#1b1d20")]
-
-## The six barge bars. Each: where it lies (snapped to the river's bank), length, width, hull,
-## antifouling band, deck, the hall (its span as fractions of the length, height, wall, roof,
-## glass), umbrellas, tables, seats, the neon word and tube, the round logo, and flags: sand (a
-## floating beach), canopy, stages, pallets (pallet sofas), lez (leżaki), lamps (industrial lamps),
-## plants (potted palms).
-const BBC_BARGES := {
-	# F's aerial photo of the Pawilon: a long dark hall under a flat roof, a sand-coloured deck
-	# full of white umbrellas and tables (Nowa Fala and Marina's neighbour, here the parody).
-	"barka_nowa_falka": {"at": Vector2(231.0, -1089.0), "len": 70.0, "wid": 12.0, "hull": Color("#2d3136"), "band": Color("#6b2a24"),
-			"deck": BBC_SAND, "hall": Vector2(0.05, 0.60), "hall_h": 3.4, "wall": Color("#2b2f34"), "roof": Color("#23262a"),
-			"glass": Color("#5a7480"), "brella": Color("#f4f2ea"), "top": Color("#4b3a2e"), "seat": Color("#3a3029"),
-			"word": "NOWA FALKA", "tube": Color(1.0, 0.8, 0.45), "logo": Color(1.0, 0.82, 0.5), "plants": 6, "sand": true},
-	# Barka Wynurzenie: a canopied floating bar by a gangplank, pallet sofas, lanterns.
-	"barka_zanurzenie": {"at": Vector2(470.0, -800.0), "len": 22.0, "wid": 7.4, "hull": Color("#3b3027"), "band": Color("#2a2f2a"),
-			"deck": Color("#8a6a4c"), "hall": Vector2(0.0, 0.26), "hall_h": 2.8, "wall": Color("#4a3a2e"), "roof": Color("#3a2f27"),
-			"glass": Color("#c79a5c"), "brella": Color("#d9d2bd"), "top": Color("#5a4535"), "seat": Color("#8a6a4c"),
-			"word": "ZANURZENIE", "tube": Color(0.45, 1.0, 0.75), "logo": Color(0.45, 1.0, 0.75), "canopy": true, "pallets": true, "plants": 2},
-	# WIR: a minimal timber platform, pallet furniture, leżaki and industrial lamps.
-	"barka_wirek": {"at": Vector2(455.0, -880.0), "len": 26.0, "wid": 8.6, "hull": Color("#4a4f55"), "band": Color("#2f3338"),
-			"deck": Color("#a37a52"), "hall": Vector2(0.0, 0.20), "hall_h": 2.7, "wall": Color("#3b3f44"), "roof": Color("#2a2d31"),
-			"glass": Color("#d6a35c"), "brella": Color("#c8452f"), "top": Color("#7a5b3e"), "seat": Color("#c8a574"),
-			"word": "WIREK", "tube": Color(1.0, 0.6, 0.25), "logo": Color(1.0, 0.6, 0.25), "pallets": true, "lez": true, "lamps": true, "plants": 0},
-	# Kalima: a floating beach by Dworzec Wodny, sand underfoot, loungers, a raw whitewashed bar.
-	"barka_kalmar": {"at": Vector2(592.0, -712.0), "len": 38.0, "wid": 12.0, "hull": Color("#868b90"), "band": Color("#4a4f55"),
-			"deck": Color("#dcc79a"), "hall": Vector2(0.40, 0.58), "hall_h": 2.9, "wall": Color("#e8e1cf"), "roof": Color("#a37a52"),
-			"glass": Color("#a8c4cc"), "brella": Color("#2f6fb0"), "top": Color("#a37a52"), "seat": Color("#ece6d4"),
-			"word": "KALMAR", "tube": Color(1.0, 0.55, 0.35), "logo": Color(1.0, 0.55, 0.35), "sand": true, "lez": true, "plants": 5},
-	# BarKa: the white flat-topped barge with two stages and a lounge, beside Kaskada.
-	"barka_barkas": {"at": Vector2(705.0, -562.0), "len": 42.0, "wid": 10.0, "hull": Color("#f1f2ef"), "band": Color("#1d3557"),
-			"deck": Color("#cdbb99"), "hall": Vector2(0.30, 0.76), "hall_h": 3.0, "wall": Color("#f4f4f1"), "roof": Color("#f4f4f1"),
-			"glass": Color("#7d98a4"), "brella": Color("#f2f0ea"), "top": Color("#5a4535"), "seat": Color("#1d3557"),
-			"word": "BARKAS", "tube": Color(0.3, 0.85, 1.0), "logo": Color(0.3, 0.85, 1.0), "stages": true, "plants": 4},
-}
 
 var _bbc_ring := PackedVector2Array()
 
@@ -3125,9 +2901,6 @@ func _bbc_wp(wall: Array, c: float, off: float) -> Vector2:
 func _bbc_wn(wall: Array) -> Vector3:
 	var n: Vector2 = (_a if wall[0] else _b) * float(wall[2])
 	return Vector3(n.x, 0.0, n.y)
-
-
-var _bbc_lvl := 0
 ## The murals' heights are drawn for an 8 m wall; `_bbc_murals` stretches them up the taller box.
 var _bbc_ys := 1.0
 
@@ -3562,63 +3335,10 @@ func _bbc_river() -> PackedVector2Array:
 	return _bbc_ring
 
 
-## The largest water area of a map's data (static: the seat plans use it too).
-static func bbc_river_of(map_data: Dictionary) -> PackedVector2Array:
-	var best := 0
-	var ring := PackedVector2Array()
-	for ar in map_data.get("areas", []):
-		if str(ar.get("k", "")) != "water":
-			continue
-		var q := PackedVector2Array()
-		var flat: Array = ar["p"]
-		for i in range(0, flat.size() - 1, 2):
-			q.append(Vector2(flat[i], flat[i + 1]))
-		if q.size() > best:
-			best = q.size()
-			ring = q
-	return ring
-
-
 ## The bank's edge near `at`: [the point on the bank's chord level with `at`, the bank's direction
 ## (smoothed over 20 m each way), the direction into the water], or [] when the map has no river.
 func _bbc_shore(at: Vector2) -> Array:
 	return bbc_shore_in(_bbc_river(), at)
-
-
-## `_bbc_shore` on a given river ring (static: the seat plans of phase D run it from the map data).
-static func bbc_shore_in(ring: PackedVector2Array, at: Vector2) -> Array:
-	var n := ring.size()
-	if n < 8:
-		return []
-	var bi := 0
-	var bd := INF
-	for i in n:
-		var d := ring[i].distance_squared_to(at)
-		if d < bd:
-			bd = d
-			bi = i
-	var fwd := bi
-	var acc := 0.0
-	while acc < 20.0:
-		var nx := (fwd + 1) % n
-		acc += ring[fwd].distance_to(ring[nx])
-		fwd = nx
-		if fwd == bi:
-			break
-	var back := bi
-	acc = 0.0
-	while acc < 20.0:
-		var pv := (back - 1 + n) % n
-		acc += ring[back].distance_to(ring[pv])
-		back = pv
-		if back == bi:
-			break
-	var t := (ring[fwd] - ring[back]).normalized()
-	var pt := ring[back] + t * (at - ring[back]).dot(t)
-	var nrm := Vector2(-t.y, t.x)
-	if not Geometry2D.is_point_in_polygon(pt + nrm * 4.0, ring):
-		nrm = -nrm
-	return [pt, t, nrm]
 
 
 func _find_bbc_barges() -> void:
@@ -3809,22 +3529,8 @@ func _build_bbc_barge(site: Dictionary) -> void:
 	var room := 2.0 * hh if end_face else 2.0 * hhu
 	var kk := clampf((room - 1.0) / Neon.length_of(word), 0.25, 0.5)
 	signs.append([word, Vector3(at.x, hall_top + 0.27, at.y), Vector3(cd.x, 0.0, cd.y), kk, sty["tube"]])
-
-
-# --- Zachodni Brzeżek (a parody of Zachodni Brzeg) -----------------------------------------------
-
-## The bar on the river side of the rowing club's block (Wioślarska; OSM `Warszawskie Towarzystwo
-## Wioślarska` is the glass block by The Tides): a grey concrete ground floor with big white letters
-## on its fascia, glass doors between concrete piers, a glass balustrade on its roof terrace, a wide
-## timber deck before it with dark tables, blue-cushioned benches and palms in wooden barrels (F's
-## photo). The place is not sure (the inventory says "ground floor of The Tides"): the block's
-## river face is the nearest real wall to the pin, spec docs/landmarks/specs/zachodni_brzezek.md.
-const ZBZ_NAME := "Warszawskie Towarzystwo Wioślarskie"
-const ZBZ_RIVER := Vector2(0.86, -0.51)
 const ZBZ_CONCRETE := Color("#a9a79f")
 const ZBZ_LETTER := Color("#f6f5ef")
-const ZBZ_H := 4.2
-const ZBZ_DEPTH := 4.3
 const ZBZ_DECK_D := 8.4
 
 
@@ -3931,16 +3637,6 @@ func _build_zachodni_brzezek(site: Dictionary) -> void:
 		posts.append(_barge_post(fu, dv1 - 0.3, y, 3.1))
 	_barge_festoon(posts[0], posts[1], 0.4, 6)
 	_barge_festoon(posts[1], posts[2], 0.4, 6)
-
-
-# --- Płyta Desantu: the beach bars by Most Poniatowskiego -----------------------------------------
-
-## The sand below the Poniatowski bridge's left bank: three beach bars (the inventory's Pomost 511,
-## Fala and Grunt i Woda, here POMOST 411, FALKA and WODNIK): each a timber bar hut with a lit
-## hatch and its name in neon, a plank deck, tables under parasols and leżaki on the sand, bulbs;
-## the first also has a floating dock. Placed by the inventory's pins, snapped to the river's bank.
-const PLYTA_BARS := [[Vector2(1344.0, 559.0), "POMOST 411", true], [Vector2(1330.0, 500.0), "FALKA", false],
-		[Vector2(1246.0, 357.0), "WODNIK", false]]
 const PLYTA_HUT := Color("#5a4333")
 const PLYTA_ROOFS := [Color("#d9483b"), Color("#2f6fb0"), Color("#e9b23c")]
 
@@ -4021,277 +3717,3 @@ func _build_plyta_desantu(site: Dictionary) -> void:
 			_lbox(0.0, 5.0, 1.7, 7.0, wv - 0.4, dy, BBC_TIMBER_DARK, M_STONE, PAL_TIMBER)
 			_lbox(0.0, 11.4, 0.15, 0.15, dy, dy + 0.5, BARGE_POST)
 			_bbc_set(0.0, 7.5, dy, PAL_TIMBER, Color("#2f6fb0"), Color("#f4f2ea"))
-
-
-# --- Phase D (2026-11-19): who sits where on the terraces, decks and barges ----------------------------
-# One static plan per builder above, for crowds.gd (kind "bar"): the same layout the builder lays, as
-# seat points [point, yaw, height] (a sitter on his chair, facing his table), standing guests and the
-# bar staff. Static and from the map data alone (the prebuilt city has no builder at run time).
-
-## The seat heights of the Phase C furniture: a café chair's seat, a bench's cushion, a leżak, a pallet sofa.
-const BAR_CHAIR_H := 0.46
-const BAR_BENCH_H := 0.44
-const BAR_LEZAK_H := 0.28
-const BAR_SOFA_H := 0.52
-
-
-## A seat at local (u, v) of frame `f` ([origin, u axis, v axis]) at height `y`, facing local (du, dv).
-static func _bar_seat(f: Array, u: float, v: float, y: float, du: float, dv: float) -> Array:
-	var a: Vector2 = f[1]
-	var b: Vector2 = f[2]
-	var face := a * du + b * dv
-	return [(f[0] as Vector2) + a * u + b * v, atan2(-face.x, -face.y), y]
-
-
-## The lowest ground (`ground` Callable (x, z) -> metres) under local points of the frame.
-static func _bar_low(f: Array, pts: Array, ground: Callable) -> float:
-	var g := INF
-	for l: Vector2 in pts:
-		var p: Vector2 = (f[0] as Vector2) + (f[1] as Vector2) * l.x + (f[2] as Vector2) * l.y
-		g = minf(g, float(ground.call(p.x, p.y)))
-	return g if g < INF else 0.0
-
-
-static func _bar_corners(cu: float, cv: float, hu: float, hv: float) -> Array:
-	return [Vector2(cu - hu, cv - hv), Vector2(cu + hu, cv - hv), Vector2(cu + hu, cv + hv), Vector2(cu - hu, cv + hv)]
-
-
-## The four sitters of a table with two cushioned benches (`_bbc_set`): two on each bench facing the table.
-static func _bar_bench_seats(f: Array, u: float, v: float, y: float, out: Array) -> void:
-	for du: float in [-0.22, 0.22]:
-		out.append(_bar_seat(f, u + du, v - 0.78, y + BAR_BENCH_H, 0.0, 1.0))
-		out.append(_bar_seat(f, u + du, v + 0.78, y + BAR_BENCH_H, 0.0, -1.0))
-
-
-## An empty plan: seats, standing guests, staff (each [point, yaw, height]) and the site's centre.
-static func _bar_plan(f: Array, seats: Array, standing: Array, staff: Array) -> Dictionary:
-	return {"seats": seats, "standing": standing, "staff": staff, "centre": f[0]}
-
-
-## Palomka's plan (`_bbc_palomka`): the 13 café sets (a chair each side of the table), guests at the
-## counter, one barman behind it. Frame: the pavilion's box, v towards the river.
-static func palomka_plan(data: Dictionary, ground: Callable) -> Dictionary:
-	var q := PackedVector2Array()
-	for l in data.get("landmarks", []):
-		if l["name"] == "Pawilon Tańca":
-			var flat: Array = l["p"]
-			for i in range(0, flat.size() - 1, 2):
-				q.append(Vector2(flat[i], flat[i + 1]))
-			break
-	if q.size() < 3:
-		return {}
-	var bf := _barge_frame(q)
-	if bf.is_empty():
-		return {}
-	var a: Vector2 = bf[1]
-	var b: Vector2 = bf[2]
-	if b.dot(BULWAR_RIVER) < 0.0:
-		a = -a
-		b = -b
-	var f: Array = [bf[0], a, b]
-	var hu: float = bf[3]
-	var hv: float = bf[4]
-	var tg := _bar_low(f, _bar_corners(0.0, 0.0, hu, hv), ground)
-	for c: Vector2 in [Vector2(-hu - 8.0, -hv + 1.0), Vector2(-hu - 0.4, -hv + 1.0), Vector2(-hu - 0.4, hv + 6.0),
-			Vector2(-hu - 8.0, hv + 6.0), Vector2(-hu + 12.0, hv + 0.4), Vector2(-hu + 12.0, hv + 6.0)]:
-		var p: Vector2 = (f[0] as Vector2) + a * c.x + b * c.y
-		tg = maxf(tg, float(ground.call(p.x, p.y)))
-	var y := tg + 0.3
-	var seats: Array = []
-	var sets: Array[Vector2] = []
-	for cu: float in [-hu - 2.2, -hu - 4.7, -hu - 7.0]:
-		for cv: float in [-5.0, 0.0, 5.0]:
-			if cv == 0.0 and cu > -hu - 3.0:
-				continue
-			sets.append(Vector2(cu, cv))
-	for k in 5:
-		sets.append(Vector2(-hu + 1.5 + 2.3 * float(k), hv + 3.0))
-	for st: Vector2 in sets:
-		seats.append(_bar_seat(f, st.x, st.y - 0.75, y + BAR_CHAIR_H, 0.0, 1.0))
-		seats.append(_bar_seat(f, st.x, st.y + 0.75, y + BAR_CHAIR_H, 0.0, -1.0))
-	var standing: Array = [_bar_seat(f, -hu - 6.4, hv + 3.7, y, 0.0, 1.0), _bar_seat(f, -hu - 4.6, hv + 3.7, y, 0.0, 1.0)]
-	var staff: Array = [_bar_seat(f, -hu - 5.5, hv + 4.8, y, 0.0, -1.0)]
-	return _bar_plan(f, seats, standing, staff)
-
-
-## Zachodni Brzeżek's plan (`_build_zachodni_brzezek`): the deck's tables with their benches, the four
-## tables of the roof terrace, a waiter on the deck. Frame: the club's river face.
-static func zachodni_plan(data: Dictionary, ground: Callable) -> Dictionary:
-	var q := PackedVector2Array()
-	for l in data.get("landmarks", []):
-		if l["name"] == ZBZ_NAME:
-			var flat: Array = l["p"]
-			for i in range(0, flat.size() - 1, 2):
-				q.append(Vector2(flat[i], flat[i + 1]))
-			break
-	if q.size() < 3:
-		return {}
-	var best := -1
-	var score := -INF
-	var cw := Geometry2D.is_polygon_clockwise(q)
-	var outs: Array[Vector2] = []
-	for i in q.size():
-		var p0 := q[i]
-		var p1 := q[(i + 1) % q.size()]
-		var e := (p1 - p0).normalized()
-		var n := Vector2(e.y, -e.x)
-		outs.append(-n if cw else n)
-		if p0.distance_to(p1) < 15.0:
-			continue
-		var sc := outs[i].dot(ZBZ_RIVER)
-		if sc > score:
-			score = sc
-			best = i
-	if best < 0:
-		return {}
-	var p0 := q[best]
-	var p1 := q[(best + 1) % q.size()]
-	var b := outs[best]
-	var a := Vector2(b.y, -b.x)
-	var hu := p0.distance_to(p1) * 0.5 - 0.3
-	var f: Array = [(p0 + p1) * 0.5, a, b]
-	var g := _bar_low(f, _bar_corners(0.0, ZBZ_DEPTH * 0.5 + 0.0, hu, ZBZ_DEPTH * 0.5 + 3.0), ground)
-	var seats: Array = []
-	var y := g + 0.25
-	var tu := -hu + 2.5
-	while tu <= hu - 2.0:
-		for tv: float in [ZBZ_DEPTH + 2.4, ZBZ_DEPTH + 5.6]:
-			_bar_bench_seats(f, tu, tv, y, seats)
-		tu += 4.4
-	for k in 4:
-		_bar_bench_seats(f, -hu + 4.0 + float(k) * (2.0 * hu - 8.0) / 3.0, ZBZ_DEPTH * 0.55, g + ZBZ_H, seats)
-	var standing: Array = [_bar_seat(f, -hu * 0.4, ZBZ_DEPTH + 1.0, y, 0.0, -1.0), _bar_seat(f, hu * 0.3, ZBZ_DEPTH + 1.0, y, 0.0, -1.0)]
-	var staff: Array = [_bar_seat(f, 0.0, ZBZ_DEPTH + 0.8, y, 0.0, 1.0)]
-	return _bar_plan(f, seats, standing, staff)
-
-
-## One bar barge's plan (`_build_bbc_barge`, `_find_bbc_barges`): the barge's frame from the bank, its
-## tables' benches, leżaki, pallet sofas, guests at the counter and the barmen behind it. `shore` is a
-## Callable (x, z) -> metres to the shore (invalid: the +v side is the bank's).
-static func bbc_barge_plan(key: String, ring: PackedVector2Array, ground: Callable, shore: Callable) -> Dictionary:
-	var sty: Dictionary = BBC_BARGES[key]
-	var sh := bbc_shore_in(ring, sty["at"])
-	if sh.is_empty():
-		return {}
-	var t: Vector2 = sh[1]
-	var nrm: Vector2 = sh[2]
-	var hu: float = float(sty["len"]) * 0.5
-	var hv: float = float(sty["wid"]) * 0.5
-	var a := t if t.dot(Vector2(0.665, 0.747)) >= 0.0 else -t
-	var b := Vector2(-a.y, a.x)
-	var c: Vector2 = (sh[0] as Vector2) + nrm * (hv + 1.5)
-	var f: Array = [c, a, b]
-	var g := _bar_low(f, [Vector2(0.0, 0.0), Vector2(-hu, -hv), Vector2(hu, -hv), Vector2(hu, hv), Vector2(-hu, hv)], ground)
-	var deck := g + BARGE_FREEBOARD
-	var s := 1.0
-	if shore.is_valid():
-		var plus := 0.0
-		var minus := 0.0
-		for u: float in [-hu * 0.5, 0.0, hu * 0.5]:
-			var p := c + a * u + b * (hv + 4.0)
-			var m := c + a * u - b * (hv + 4.0)
-			plus += float(shore.call(p.x, p.y))
-			minus += float(shore.call(m.x, m.y))
-		s = 1.0 if plus <= minus else -1.0
-	var y := deck + (0.12 if sty.get("sand", false) else 0.0)
-	var r := minf(1.6, hv * 0.4)
-	var hs: Vector2 = sty["hall"]
-	var h0 := maxf(-hu + 2.0 * hu * hs.x, -hu + r + 0.2)
-	var h1 := minf(-hu + 2.0 * hu * hs.y, hu - r - 0.2)
-	var hh := hv * 0.38
-	var uc := (h0 + h1) * 0.5
-	var hhu := (h1 - h0) * 0.5
-	var left := Vector2(-hu + r + 0.8, h0 - 0.6)
-	var right := Vector2(h1 + 0.6, hu - r - 0.8)
-	var longer := left if left.y - left.x >= right.y - right.x else right
-	var gu := (longer.x + longer.y) * 0.5 if longer.y - longer.x >= 2.5 else hu * 0.3
-	var w_max := hv - 0.5
-	var w_min := -(hv - 0.5 - 2.0 * hh - 0.6)
-	var w1 := w_max - 1.7
-	var rows: Array = [w1]
-	if w1 - 3.1 - 0.95 >= w_min:
-		rows.append(w1 - 3.1)
-	var lez: bool = sty.get("lez", false)
-	var pallets: bool = sty.get("pallets", false)
-	var seats: Array = []
-	var u := -hu + r + 1.6
-	var ustop := hu - r - 1.6
-	if sty.get("stages", false):
-		u += 3.5
-		ustop -= 3.5
-	var k := 0
-	while u <= ustop:
-		for wr: float in rows:
-			if absf(u - gu) < 1.7 and wr == rows[0]:
-				continue
-			var v := s * wr
-			var odd := (k + rows.find(wr)) % 2 == 1
-			if lez and odd:
-				for du: float in [-0.45, 0.45]:
-					seats.append(_bar_seat(f, u + du, v, y + BAR_LEZAK_H, 0.0, -s))
-			elif pallets and odd:
-				for du: float in [-0.4, 0.4]:
-					seats.append(_bar_seat(f, u + du, v + s * 0.1, y + BAR_SOFA_H, 0.0, s))
-			else:
-				_bar_bench_seats(f, u, v, y, seats)
-		u += 3.6
-		k += 1
-	var cv := -s * (hv - 0.5 - 2.0 * hh) + s * 0.45
-	var cw := minf(hhu - 0.6, 3.5)
-	var standing: Array = []
-	for du: float in [-cw * 0.6, cw * 0.1, cw * 0.7]:
-		standing.append(_bar_seat(f, uc + du, cv + s * 1.0, y, 0.0, -s))
-	var staff: Array = [_bar_seat(f, uc - cw * 0.3, cv - s * 0.05, y, 0.0, s), _bar_seat(f, uc + cw * 0.4, cv - s * 0.05, y, 0.0, s)]
-	return _bar_plan(f, seats, standing, staff)
-
-
-## The three beach bars of Płyta Desantu (`_find_plyta_desantu`, `_build_plyta_desantu`): [plan, ...], one
-## each, leżaki facing the river, the tables' benches, the hatch's barman, and the first one's dock.
-static func plyta_plans(ring: PackedVector2Array, ground: Callable) -> Array:
-	var out: Array = []
-	for e: Array in PLYTA_BARS:
-		var sh := bbc_shore_in(ring, e[0])
-		if sh.is_empty():
-			continue
-		var b: Vector2 = sh[2]
-		var f: Array = [sh[0], Vector2(b.y, -b.x), b]
-		var g := _bar_low(f, _bar_corners(0.0, -11.0, 9.0, 6.0), ground)
-		var seats: Array = []
-		var hv := -14.0
-		var hf := hv + 1.78
-		for k in 3:
-			_bar_bench_seats(f, -5.0 + 5.0 * float(k), hv + 7.5, g, seats)
-		for k in 5:
-			seats.append(_bar_seat(f, -6.0 + 3.0 * float(k), hv + 10.5, g + BAR_LEZAK_H, 0.0, 1.0))
-		for k in 4:
-			seats.append(_bar_seat(f, -4.5 + 3.0 * float(k), hv + 12.3, g + BAR_LEZAK_H, 0.0, 1.0))
-		if e[2]:
-			var wv := _bar_low(f, _bar_corners(0.0, 9.0, 1.7, 3.0), ground)
-			_bar_bench_seats(f, 0.0, 7.5, wv + 0.55, seats)
-		var standing: Array = [_bar_seat(f, -1.0, hf + 1.6, g, 0.0, -1.0), _bar_seat(f, 1.2, hf + 1.7, g, 0.0, -1.0)]
-		var staff: Array = [_bar_seat(f, 0.0, hf + 0.3, g, 0.0, 1.0)]
-		var plan := _bar_plan(f, seats, standing, staff)
-		plan["id"] = "plyta_%d" % out.size()
-		out.append(plan)
-	return out
-
-
-## Every terrace, deck and barge plan of the boulevards, by site id: {"palomka", "zachodni_brzezek",
-## "barka_*", "plyta_0..2"} -> {"seats", "standing", "staff", "centre"}. `shore` may be an invalid Callable.
-static func bulwar_bar_plans(data: Dictionary, ground: Callable, shore: Callable) -> Dictionary:
-	var out := {}
-	var p := palomka_plan(data, ground)
-	if not p.is_empty():
-		out["palomka"] = p
-	var z := zachodni_plan(data, ground)
-	if not z.is_empty():
-		out["zachodni_brzezek"] = z
-	var ring := bbc_river_of(data)
-	if ring.size() >= 8:
-		for key: String in BBC_BARGES:
-			var bp := bbc_barge_plan(key, ring, ground, shore)
-			if not bp.is_empty():
-				out[key] = bp
-		for pp: Dictionary in plyta_plans(ring, ground):
-			out[str(pp["id"])] = pp
-	return out
