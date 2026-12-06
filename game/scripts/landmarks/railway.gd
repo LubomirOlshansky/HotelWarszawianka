@@ -292,6 +292,13 @@ const OCH_CONCRETE := Color("#b9b4aa")
 const OCH_GLASS := Color("#6a7c86")
 const OCH_FRAME := Color("#3a3f44")
 const OCH_NEON := Color(0.2, 0.55, 1.0)
+# Street View, 2016-2026 (S7 photos under refs/ochota_b/streetview): the platform has a long flat
+# canopy on steel columns with a truss edge, a dark-blue name board "Warszawa Ochota" on two posts
+# with a yellow edge line along the platform.
+const OCH_BOARD := Color("#1f3b6e")
+const OCH_CANOPY := Color("#4b4743")
+const OCH_CANOPY_LEN := 44.0    # the canopy's length along the platform (-v) from the stairs' foot
+const OCH_CANOPY_H := 3.4       # its underside over the platform
 
 var _och_v := 1.0              # 1 or -1: which diagonal is high (the one whose far corner shows the stripes to the camera)
 
@@ -432,6 +439,7 @@ func _build_ochota(site: Dictionary) -> void:
 	_och_roof(g, h)
 	_och_supports(g, h)
 	_och_stairs(g, hu, hv, low)
+	_och_platform(g, hu, hv, low)
 	# The kiosk by the entrance on the street side.
 	_prism(_rect(hu + 4.0, hv - 2.5, 1.3, 1.0), g, g + 2.5, Color("#d7d2c4"), OCH_FRAME, M_PAVILION, M_STONE)
 	# The blue WARSZAWA OCHOTA letters on their steel frame by the entrance, over the street.
@@ -542,6 +550,33 @@ func _och_stairs(g: float, hu: float, hv: float, low: float) -> void:
 		var p0 := _w(su, -hv)
 		var p1 := _w(su, -hv - len)
 		_beam(Vector3(p0.x, g + 0.5, p0.y), Vector3(p1.x, floor_y + 0.5, p1.y), 0.24, OCH_CONCRETE.darkened(0.12))
+
+
+## The platform west of the hall (Street View photos; the Mac render of PR 1417 measured the first
+## placement 5 m off): the OSM platform (h 0.9, ~5-8 m wide) runs along +u in the site frame, its
+## centre line at v -5.6, beside the hall. A long flat canopy on steel columns stands over it from the
+## hall's west end along -u. The platform already has its dark-blue name board from the map, so none is
+## added here. The platform's top is the terrain there + 0.9 m (no cutting in the terrain, so no drop is
+## assumed). One stone material, no new draw call.
+const OCH_PLAT_V := -5.6
+func _och_platform(g: float, hu: float, hv: float, low: float) -> void:
+	var u_end := -hu - 2.0
+	var u_far := u_end - OCH_CANOPY_LEN
+	var mid := _w((u_end + u_far) * 0.5, OCH_PLAT_V)
+	var floor_y: float = map.terrain_height(mid.x, mid.y) + 0.9
+	var half_w := 2.7
+	var top_y: float = floor_y + OCH_CANOPY_H
+	var half_l := OCH_CANOPY_LEN * 0.5
+	var cu := (u_end + u_far) * 0.5
+	_prism(_rect(cu, OCH_PLAT_V, half_l, half_w), top_y, top_y + 0.28, OCH_CANOPY, OCH_CANOPY.lightened(0.08), M_STONE, M_STONE)
+	for side in [-1.0, 1.0]:
+		_prism(_rect(cu, OCH_PLAT_V + side * (half_w - 0.1), half_l, 0.1), top_y - 0.35, top_y, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
+	var n := roundi(OCH_CANOPY_LEN / 7.0)
+	for k in n + 1:
+		var u := u_end - k * (OCH_CANOPY_LEN / n)
+		var c := _w(u, OCH_PLAT_V)
+		var fy: float = map.terrain_height(c.x, c.y) + 0.9
+		_prism(_rect(u, OCH_PLAT_V, 0.15, 0.15), fy, top_y, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
 
 
 # --- Warszawa Powiśle (S2 of docs/design/railway.md, 2026-11-01) -------------------------------

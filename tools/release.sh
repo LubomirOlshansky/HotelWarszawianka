@@ -50,6 +50,7 @@ self=${0:A}
 gate_slow=(streaming sectororder first10-run trzy-mosty police-soak life-soak lanedrive-grounded)
 export LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8  # fastlane refuses other locales
 root=${AW_ROOT:-${0:A:h:h}}  # AW_ROOT: the checkout to copy from
+safe_rm=${0:A:h}/safe_rm.py  # every folder clear goes through it, never `rm -rf $var` (CLAUDE.md)
 do_ios=0 do_android=0 ref=origin/main dir=/private/tmp/aw-release
 ios_build= android_code= skip_bake=0 keep=0 promote=0 open_beta=0 thorough=0 phone_ok= gate=1 gate_only=0 upload=1 check_keys=0 notes=
 for arg in "$@"; do
@@ -222,8 +223,8 @@ if (( gate )); then
 	print "CI verify: green"
 fi
 if (( ! keep )); then
-	rm -rf $dir
-	mkdir -p $dir
+	# --dir must be a folder of its own under a temp root or build/ (it is wiped).
+	python3 -I $safe_rm --root /private/tmp --root /tmp --root ${TMPDIR:-/tmp} --root $root/build --mkdir $dir
 	git -C $root archive $ref | tar -x -C $dir
 	for p in game/.godot game/icons game/android game/data/stats_key.json game/map/terrain.json; do
 		[[ -e $root/$p ]] || { echo "missing $root/$p (see the header)" >&2; exit 1 }
@@ -246,7 +247,10 @@ if (( ! skip_bake )); then
 	godot --headless --path . --import > $dir/import.log 2>&1 || true
 	python3 -I ../tools/bake_sectors.py map > /dev/null
 	# Not --headless: the headless renderer drops MultiMesh and texture data.
-	godot --path . --resolution 320x180 --script res://tools/bake_city.gd > $dir/bake.log 2>&1
+	# Android alone bakes its typed walls look here (tools/export_android.sh); with iOS in the
+	# same run the iOS panels look is baked first and Android re-bakes before its export.
+	look=(); (( do_ios )) || look=(-- --barriers=typed)
+	godot --path . --resolution 320x180 --script res://tools/bake_city.gd $look > $dir/bake.log 2>&1
 	python3 -I ../tools/check_map_data.py
 fi
 
@@ -255,7 +259,7 @@ fi
 if (( gate )); then
 	step "gate: the steps CI does not run"
 	glog=$conf/gate/$sha
-	rm -rf $glog; mkdir -p $glog
+	python3 -I $safe_rm --root $conf/gate --mkdir $glog
 	red=()
 	for s in $(awk '!/^#/ && $2 == "local" { print $1 }' ../tools/ci_steps.txt); do
 		if (( ! thorough )) && (( ${gate_slow[(Ie)$s]} )); then print "  night $s"; continue; fi
@@ -348,6 +352,13 @@ fi
 # --- Android -------------------------------------------------------------------------------
 if (( do_android )); then
 	step "Android version code $android_code"
+	# Walls look (2026-12-05, #1368): Android ships the prebuilt city with typed fences, not the
+	# palette's panels, which old Adreno GPUs can't draw in a prebuilt city. --skip-city below
+	# would package whatever the folder holds, so a run that baked panels for iOS, or that kept
+	# an earlier folder's bake (--skip-bake), re-bakes here.
+	if (( do_ios || skip_bake )); then
+		godot --path . --resolution 320x180 --script res://tools/bake_city.gd -- --barriers=typed > $dir/bake-android.log 2>&1
+	fi
 	../tools/export_android.sh --skip-city
 	aab=$(ls ../build/android/nocnawarszawa-*-$android_code.aab)
 	cp $aab ~/Downloads/
@@ -355,7 +366,7 @@ if (( do_android )); then
 	if (( upload )); then
 		if (( play_ready )); then
 			meta=$dir/build/play-metadata
-			rm -rf $meta; mkdir -p $meta
+			python3 -I $safe_rm --root $dir/build --mkdir $meta
 			skip_notes=true
 			if [[ -n $notes ]]; then
 				skip_notes=false
@@ -380,7 +391,7 @@ if (( do_android )); then
 fi
 if (( gate && upload )); then
 	# The candidate keeps its own copy of the notes: step 2 must not pick up later ones.
-	rm -rf $conf/candidate-notes; cp -R $notes $conf/candidate-notes
+	python3 -I $safe_rm --root $conf $conf/candidate-notes; cp -R $notes $conf/candidate-notes
 	print -l "sha=$sha" "ios=${sent_ios:-}" "android=${sent_android:-}" "version=${short:-}" \
 		"notes=$conf/candidate-notes" > $candidate
 	if (( open_beta )); then

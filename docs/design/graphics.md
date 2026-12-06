@@ -486,6 +486,14 @@ Tests:
 
 ### 4.5 Auto's sharp image and its fallback (loop G1b)
 
+> **Removed 2026-12-06 (iPhone 11 slowdown).** The city outgrew the "little margin" below: on main
+> bd236443 the iPhone 11's bench at Auto's sharp ×1 was 35.2 fps (1 % low 21.3), at ×2 60.0
+> (42.6); Rondo ONZ by night 25.2 against 59.9. Auto now draws the level's own image (×2 on the
+> iPhone 11 and the SE 2 / 3), the same as the level picked by hand; Obraz → Pełny gives ×1 by
+> choice. `check_tiers.gd` fails if Auto draws any phone over its budget, and
+> `tools/check_phone_bench.py` (verify step `phonebench`) holds each phone's bench to its floor.
+> The text below is the history.
+
 The user's call after the iPhone 11 before/after crops (2026-10-29): the iPhone 11 gets the
 **sharp** picture by default, with a fallback. G1 had measured that a cool iPhone 11 holds ×1
 at High (3 minutes, 0 missed refreshes) but with the A13 88 % busy in its Medium GPU state, so ×1

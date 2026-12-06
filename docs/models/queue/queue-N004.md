@@ -7,4 +7,4 @@ district: Nowe Miasto
 priority: P2
 x: -1035.5
 z: -2122.2
-claim: modelled in the north-east thread (patch ready), lands after #1319
+now: built, #1385

@@ -30,6 +30,8 @@ extends Node
 const PostHogScript := preload("res://addons/posthog/posthog.gd")
 const PostHogConfigScript := preload("res://addons/posthog/posthog_config.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const Tiers := preload("res://scripts/tiers.gd")
+const FollowCamera := preload("res://scripts/follow_camera.gd")
 
 ## The project's token and host, written on the Mac (gitignored; data/*.json goes into the export).
 const KEY_PATH := "res://data/stats_key.json"
@@ -41,7 +43,7 @@ const HOST := "https://eu.i.posthog.com"
 const TICK := 1.0
 ## fps_sample: taken twice a session, at these seconds into play (perf thread 2026-11-19: the second
 ## one shows a phone that slows as it warms), from the last FPS_WINDOW seconds.
-const FPS_AT := [120.0, 600.0]
+const FPS_AT := [30.0, 120.0, 300.0, 600.0, 1200.0]
 const FPS_WINDOW := 10
 ## A jump of the car longer than this in one tick is a teleport or a respawn, not driving (metres).
 const JUMP := 80.0
@@ -64,7 +66,18 @@ const EVENTS := {
 	## (`why` quit or jump, the worker's `sector`, `seconds` the whole wait).
 	"stall": {"why": TYPE_STRING, "sector": TYPE_STRING, "seconds": TYPE_INT, "t_play_s": TYPE_INT},
 	"fps_sample": {"avg_fps": TYPE_FLOAT, "low_fps": TYPE_FLOAT, "draw_calls": TYPE_INT, "frame_cap": TYPE_INT,
-			"minute": TYPE_INT, "quality": TYPE_STRING, "scale": TYPE_INT, "flying": TYPE_BOOL},
+			"minute": TYPE_INT, "quality": TYPE_STRING, "scale": TYPE_INT, "flying": TYPE_BOOL, "choice": TYPE_STRING,
+			"t_play_s": TYPE_INT},
+	## Quality audit 2026-12-04 (the 200-player test): what each launch plays on, not only what was
+	## changed (`setting`). `angle` the camera's degrees (90 top-down), `choice` auto or the level the
+	## player picked, `quality` the level drawn, `camera` the view (camera rework 2026-12-05: CAMERAS), `auto_drop` Auto's saved steps down (quality_keep.gd).
+	"settings_now": {"angle": TYPE_INT, "camera": TYPE_STRING, "choice": TYPE_STRING, "quality": TYPE_STRING, "auto_drop": TYPE_INT,
+			"fps": TYPE_INT, "controls": TYPE_STRING, "pads": TYPE_INT, "handling": TYPE_INT, "grade": TYPE_INT,
+			"traffic": TYPE_INT, "image_full": TYPE_BOOL, "text_large": TYPE_BOOL, "collide": TYPE_INT,
+			"lane_assist": TYPE_BOOL, "calm": TYPE_BOOL},
+	## The level drawn changed during play (`from` → `to`), by Auto (`choice` auto: a resume after a
+	## struggling session, later the live rescue) or by the player (`choice` the level picked).
+	"quality_change": {"from": TYPE_STRING, "to": TYPE_STRING, "choice": TYPE_STRING, "t_play_s": TYPE_INT},
 	"guide_beat": {"beat": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT},
 	## The funnel's bookends (stats thread 2026-11-21): the first job's start and its end (stage
 	## start / end, once per install; `how` as activity_end), so a drop between the beats and the first job shows.
@@ -141,6 +154,10 @@ var is_flying: Callable = func() -> bool: return false
 var quality_now: Callable = func() -> String: return ""
 var image_scale: Callable = func() -> int: return 0
 var frame_cap: Callable = func() -> int: return Engine.max_fps
+## main.gd's Settings (`watch`), for the launch's snapshot (`settings_now`) and Auto vs the player's pick.
+var settings: Object
+## The level drawn at the last second (`_second`), to see it change.
+var _quality_was := ""
 var load_ms := 0
 
 var _sdk: Node
@@ -219,6 +236,45 @@ static func is_mac_model(model: String) -> bool:
 
 ## The `platform` super property (pure): "ios", "android", "mac_ios_app" (an iOS app on a Mac), or the
 ## engine's name lower-cased.
+## The GPU as a short slug: family, model and (Mali) cores from Tiers.gpu_id, else the adapter's name.
+static func gpu_slug(adapter: String) -> String:
+	var g := Tiers.gpu_id(adapter)
+	if str(g["family"]) == "":
+		return slug(adapter.replace(" ", "_"))
+	var s := "%s_%s" % [g["family"], g["model"]]
+	if int(g["cores"]) > 0:
+		s += "_mc%d" % int(g["cores"])
+	return slug(s)
+
+
+## "auto" while Auto chooses, else the level the player picked (a slug), "" with no settings.
+func choice_name() -> String:
+	if settings == null:
+		return ""
+	var q := int(settings.quality)
+	return "auto" if q == Tiers.AUTO else slug(Tiers.NAMES[q]) if q >= 0 and q < Tiers.NAMES.size() else str(q)
+
+
+## The camera views' names (follow_camera.gd VIEW_*) for `settings_now`.
+const CAMERAS := ["classic", "top", "aerial", "rising", "top_follow"]
+
+
+static func camera_name(view: int) -> String:
+	return CAMERAS[view] if view >= 0 and view < CAMERAS.size() else str(view)
+
+
+## The launch's snapshot of the settings played on (`settings_now`).
+func snapshot() -> Dictionary:
+	if settings == null:
+		return {}
+	var s: Object = settings
+	var top := int(s.camera_view) == FollowCamera.VIEW_TOP_DOWN
+	return {"angle": 90 if top else roundi(float(s.pitch)), "camera": camera_name(int(s.camera_view)), "choice": choice_name(), "quality": str(quality_now.call()),
+			"auto_drop": int(s.auto_drop), "fps": int(s.fps), "controls": str(s.controls), "pads": int(s.pads),
+			"handling": int(s.handling), "grade": int(s.grade), "traffic": int(s.traffic), "image_full": bool(s.image_full),
+			"text_large": bool(s.text_large), "collide": int(s.collide), "lane_assist": bool(s.lane_assist), "calm": bool(s.calm)}
+
+
 static func platform_for(os_name: String, model: String) -> String:
 	var n := os_name.to_lower()
 	if n == "ios" and is_mac_model(model):
@@ -293,6 +349,12 @@ func setup(debug: bool, persistent: bool, setting_on: bool, flag: String, supers
 		_supers["os_version"] = osv
 	var os_name := OS.get_name()
 	_supers["platform"] = platform_for(os_name, model)
+	# Quality audit 2026-12-04: the GPU (Tiers.gpu_id: mali_g52_mc2, adreno_610) and the RAM, so fps
+	# and the Auto level split by the thing that decides them, not only by phone model.
+	var gpu := gpu_slug(RenderingServer.get_video_adapter_name())
+	if not gpu.is_empty():
+		_supers["gpu"] = gpu
+	_supers["ram_gb"] = str(roundi(Tiers.ram_gib()))
 	for k: String in supers:
 		if supers[k] is bool:
 			_test_device = bool(supers[k]) if k == "test_device" else _test_device
@@ -364,6 +426,7 @@ func _before_send(event: Dictionary) -> Variant:
 func watch(ctx: Dictionary) -> void:
 	wallet = ctx.get("wallet")
 	car = ctx.get("car")
+	settings = ctx.get("settings")
 	if ctx.get("is_flying") is Callable:
 		is_flying = ctx["is_flying"]
 	if ctx.get("look") is Callable:  # main.gd: [the level's name, the image's scale, the frame cap]
@@ -451,6 +514,9 @@ func begin(resumed := false) -> void:
 			"title_ms": 0 if resumed else Time.get_ticks_msec(), "quality": str(quality_now.call()),
 			"crashed_before": _crashed_before})
 	_crashed_before = false
+	_quality_was = str(quality_now.call())
+	if not resumed and settings != null:
+		track("settings_now", snapshot())
 	_checkpoint_t = 0.0
 	_write_checkpoint()
 	load_ms = 0  # a resume after the background is not a launch
@@ -730,6 +796,11 @@ func _second() -> void:
 		_last_pos = p
 	else:
 		_last_pos = Vector3.INF
+	var q := str(quality_now.call())
+	if q != _quality_was:
+		if _quality_was != "":
+			track("quality_change", {"from": _quality_was, "to": q, "choice": choice_name(), "t_play_s": _play})
+		_quality_was = q
 	if _fps_sent >= FPS_AT.size():
 		return
 	_fps.append(Engine.get_frames_per_second())
@@ -743,4 +814,4 @@ func _second() -> void:
 		track("fps_sample", {"avg_fps": total / _fps.size(), "low_fps": _fps.min(),
 				"draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 				"frame_cap": int(frame_cap.call()), "minute": int(_play / 60.0), "quality": str(quality_now.call()),
-				"scale": int(image_scale.call()), "flying": flying})
+				"scale": int(image_scale.call()), "flying": flying, "choice": choice_name(), "t_play_s": _play})

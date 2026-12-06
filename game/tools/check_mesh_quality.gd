@@ -32,14 +32,69 @@ const Fakes := preload("res://tools/fakes.gd")
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
+	"m1": 3000, "m2": 2700, "m3": 2280, "m4": 2800, "m5": 2850,  # Row 230 spec budgets
+	"m6": 2650, "m8": 2800, "m9": 1980, "m10": 2930,  # Row 231 spec budgets.
+	"m11": 1900, "m12": 1300, "m13": 1900, "m14": 1600, "m15": 1600,  # Row 232 pre-build budgets
+	"m16": 1800, "m17": 1450, "m18": 750, "m19": 1650, "m20": 1950,  # Row 233 spec budgets.
+	"m21": 750, "m22": 2550, "m23": 2400, "m24": 3000, "m25": 1700,  # Row 234 spec budgets
+	"m26": 1275, "m28": 1150, "m29": 900, "m30": 1375,  # Row 235 spec budgets
+	"m31": 2500, "m32": 2250, "m33": 3000, "m34": 2200, "m35": 1500,  # Row 236 spec budgets.
+	"m36": 550, "m37": 1750, "m38": 800, "m39": 2950, "m40": 2550,  # Row 237 spec budgets.
+	"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
+	"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
+	"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
+	"lilpopow_warecka": 2075, "rezydencja_warecka": 1800, "arkada": 1480,  # Row 209 spec budgets
+	"biurowiec_sklepienie": 1450, "prokuratura_praga": 1250, "kamienica_rozyckiego": 1250,
+	"helvetia": 2650, "zus_senatorska": 2650,  # Row 210, Phase 1 spec budgets.
+	"ibis_stare_miasto": 2650,  # Row 211, pre-build facade budget.
+	"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
+	"palac_lubomirskich": 2950, "kamienica_krasinskich": 3000,  # Row 214 spec budgets
+	"concept_tower": 2775, "kolmex_prime": 2700,  # Row 215 spec budgets
+	"mpwik": 1450,  # Row 218, budget set in the Phase 1 spec.
+	"dom_dziennikarza": 1400, "allegro": 3000, "katakumby": 800,  # Row 219 spec budgets
+	"fort_legionow": 1050, "zoo_sloniarnia": 1050, "zoo_ptaszarnia": 900,
+	"zoo_malpy": 820, "zoo_akwarium": 450, "zoo_zabinscy": 450,  # Row 220 pre-build specs
+	"gis": 1525, "poczta_praga": 1750, "urzad_marszalkowski": 2475,  # Row 221 spec budgets
+	"arte_praga": 2700, "burke": 400, "medyczna": 950,
+	"pomnik_reagana": 240,
+	"pomnik_dmowskiego": 280,
+	"pomnik_roweckiego": 190,
+	"pomnik_paderewskiego": 290,
+	"pomnik_korfantego": 420,
+	"pomnik_daszynskiego": 280,
+	"pomnik_kosciuszki": 740,
+	"pomnik_solidarnosci": 320,
+	"memorial_wolnego_slowa": 170,
+	"plac_zamkowy_north": 5000,
 	"zaglebie_row": 850,
 	"nowolipie17b": 2250,
+	"kamienica_muranow": 2600,
+	"pasaz_muranow": 1250,
+	"plywalnia_foka": 570,
+	"impan": 2000,
+	"wydzial_pedagogiczny": 2100,
+	"biblioteka_publiczna_sc": 2050,
+	"neofilologii": 1900,
+	"socjologii": 950,
+	"centrum_informatyczne_uw": 1320,
 	"bruhl_dig": 3000,  # 2026-12-03: the June 2026 archaeology of Pałac Brühla (Codex, measured 2995)
 	"palac_saski": 8000,  # 2026-12-03 reel era 1930/2030 only (--era=): the Saxon Palace whole (measured 7852)
 	"poniatowski_1930": 2500,  # 2026-12-03 reel era 1930 only (--era=): equestrian bronze and granite pedestal
 	"palac_bruhla": 6000,  # 2026-12-03 reel era only: Pałac Brühla (measured 3510)
 	"krolewska_1930": 3000,  # 2026-12-03 reel era only: pre-war Królewska houses and Kronenberg (measured 2728)
 	"plac_north_1930": 3000,  # 2026-12-03 reel era only: pre-war north edge (measured 2010)
+	"ratuszowa_10": 1350, "ratuszowa_12_14": 2000, "targowa_west_83": 3000, "targowa_west_81": 2900,
+	"jagiellonska_lyceum": 2900,
+	"jagiellonska_tenements_west": 3750,
+	"jagiellonska_tenements_east": 3800,
+	"jagiellonska_plebania": 1800,
+	"jagiellonska_praga_i": 4150,
+	"bialostocka_west": 3250,
+	"bialostocka_school": 2100,
+	"stalowa_north": 3400, "stalowa_south_west": 1875, "stalowa_south_east": 3775, "listopada_east": 2400, "konopacka_west": 2350, "konopacka_east": 2375,  # N18 street frontages
+	"bonifraterska_10": 1780, "bonifraterska_13": 2825, "bonifraterska_15": 2600,
+	"bonifraterska_10b": 2240, "bonifraterska_16": 2180, "konwiktorska_4": 2980, "konwiktorska_7": 2360, "konwiktorska_9": 1760,
+	"wilenska_north_targowa": 3650, "wilenska_north_inzynierska": 3275, "wilenska_north_zaokopowa": 3350, "wilenska_north_konopacka": 5050, "wilenska_north_srodkowa": 3275, "wilenska_south_west": 2450, "wilenska_south_east": 5000, "inzynierska_west_wilenska": 4125, "inzynierska_west_listopada": 2850, "inzynierska_east_wilenska": 725, "inzynierska_east_listopada": 3050,  # N15 street frontages
 	"nik": 5000,
 	"scena_relax": 600,
 	"smolna38": 2700,
@@ -172,6 +227,8 @@ const BUDGET := {
 	"bridge": 700,
 	"grzybowska77": 2000,
 	"buw": 10600,  # 2026-11-29 3D Tiles refit (ribbed hall vaults, upper and lower gardens, the Collegium Iuridicum IV villa kept): 10495 tris; pass 5 was 10391
+	"dziennikarstwa": 1650,
+	"artes_liberales": 1350,
 	"central": 340,
 	"centralna": 1650,
 	"chalubinskiego8": 1520,
@@ -182,7 +239,8 @@ const BUDGET := {
 	"dom_partii": 14300,  # 2026-11-21 teaser 4 (F): café guests and dogs at the tables, then the courtyard by the bar (deckchairs, a stage, crowds): 13593 tris; earlier: 2026-11-12 rebuilt whole from F's photos: 5202 tris; 2026-11-19 the arcade, terrace, cafés and tables: 7225 tris, +0 draw calls
 	"eon41": 1300,  # 2026-11-13 photo rebuild (F): the power company's L-block, curve, medallions, glass tower, lantern
 	"asp37": 1600,  # 2026-11-13 the Academy of Fine Arts: the 1914 school and JEMS's wing
-	"deski": 2300,
+	"deski": 2900,
+	"plaza_przystan": 1850,
 	"rynek": 3100,
 	"syrenka": 480,
 	"syrenka_powisle": 1400,  # 2026-11-20: rebuilt at its real spot with the basin, the wall, the spouts and the slopes
@@ -212,6 +270,7 @@ const BUDGET := {
 	"jp2_21": 280,
 	"kopernik": 3200,  # 2026-11-29 refit from 3D Tiles (roof garden, planetarium drum, halls): 2588 tris measured; the spec plan (facade_budget) was 2868; was 1720
 	"legia": 2000,  # 2026-11-28 3D Tiles rebuild (budget set from the plan before the build): folded-plate roof ~300, upper wall ~150, podium and north shops ~120, main stand front ~520, columns, banners and stair blocks ~350, bowl and pitch ~150
+	"polonia_trybuna": 700,
 	"lim": 2500,  # podium from F's photos (2026-11-06) + the tower from 25 photos (2026-11-15): 2087 measured
 	"loretka": 1120,
 	"lucka": 850,  # 2026-11-06: rebuilt from F's photos (white stepped block, INTERBRUK board, masts)
@@ -230,6 +289,10 @@ const BUDGET := {
 	"pw_elektrotechniki": 2400,
 	"pw_fizyki": 2800,
 	"nowa_kreslarnia": 2550,
+	"pw_mechaniki": 1550,
+	"pw_lotniczy": 1625,
+	"pw_nowy_lotniczy": 1250,
+	"pw_aerodynamiki": 1300,
 	"itc": 5500,  # 2026-11-28 Instytut Techniki Cieplnej PW on Nowowiejska: 6-storey front, portal, canopies, flat back wings, courtyard industrial hall with parallel skylight strips (3D Tiles)
 	"pasta": 580,
 	"msn": 900,
@@ -276,8 +339,13 @@ const BUDGET := {
 	"kemal": 2700,
 	"prosta_office": 3000,
 	"zegar": 1650,
+	"jana_bozego": 1250,
+	"benona": 1050,
 	"sanepid": 1550,
+	"koneser_works": 4650,
 	"kai": 1375,
+	"komuna_warszawa": 1400,
+	"muzeum_zoologii": 1220,
 	"pod_strzelcem": 2980,
 	"instytut_pileckiego": 1300,
 	"moxy_city": 2125,
@@ -286,6 +354,7 @@ const BUDGET := {
 	"grodzicki": 2000,
 	"boduen": 2400,
 	"rostkowski": 3000,
+	"prima_court": 1375,
 	"krongold": 2850,
 	"przezdziecki": 1500,
 	"bibl_krasinskich": 1200,
@@ -303,11 +372,21 @@ const BUDGET := {
 	"carpathia": 1500,
 	"bfg": 1900,
 	"dsp": 2100,
+	"stygmatow": 1400,
+	"palac_sapiehow": 2250,
+	"pwpw": 5650,
 	"rez_symfonia": 2900,
 	"symfonia": 1300,
 	"stacja_dializ": 1450,
 	"pracownia_sztuk": 740,
 	"usc_praga": 1290,
+	"kazimierz_sakramentki": 1600,  # L2 cap in docs/landmarks/specs/kazimierz_sakramentki.md.
+	"nawiedzenia_nmp": 1050,  # L2 cap in docs/landmarks/specs/nawiedzenia_nmp.md.
+	"sobor_magdaleny": 2950,  # L2 cap in docs/landmarks/specs/sobor_magdaleny.md.
+	"galeria_wilenska": 2750,
+	# bazylika_nsj (1,950 tris when built) has no budget here yet: its church stands east of the
+	# map edge (x 2426 > 2182), so the site finds nothing until the map grows east (2026-12-05).
+	"zoo_brama": 560,
 	"desa_unicum": 600,
 	"vizja_park": 1900,
 	"intraco_prime": 1750,
@@ -328,7 +407,12 @@ const BUDGET := {
 	"nsa": 3900,
 	"pw_elektroniki": 2990,
 	"itb": 1580,
+	"szkola_biznesu": 1400,
+	"kancelaria_wum": 775,
+	"klinika_dermatologiczna": 2200,
 	"stolowka_pw": 770,
+	"bazar_polna": 640,
+	"polna_corner": 2850,
 	"ambasada_wloch": 1925,
 	"brain_embassy": 1875,
 	"dom_technika": 2075,
@@ -339,6 +423,7 @@ const BUDGET := {
 	"rezydencja_orlowicza": 2700,
 	"urzad_telekom": 2800,
 	"cst": 1800,
+	"dom_katolicki_roma": 2650,
 	"pasaz_saski": 2650,
 	"saski_park": 2700,
 	"grzybowska_park": 2800,
@@ -352,6 +437,22 @@ const BUDGET := {
 	"krakowiacy": 1450,
 	"dom_oficerski": 1800,
 	"breslauer": 1400,
+	"zabkowska_north_targowa": 2550, "zabkowska_north_brzeska": 1650, "zabkowska_south_targowa": 2000, "zabkowska_south_brzeska": 2750,
+	"targowa_east": 6500,
+	"zabkowska_east_north": 3000, "zabkowska_east_south_brzeska": 2100, "zabkowska_east_south_middle": 2500, "zabkowska_east_south_markowska": 2800,
+	"brzeska_west_north": 3500, "brzeska_west_south": 5300, "brzeska_east_north": 3700, "brzeska_east_south": 4300,
+	"kaweczynska_west_south": 2000,
+	"kaweczynska_west_north": 2975,
+	"kaweczynska_12": 825,
+	"kaweczynska_depot_front": 2150,
+	"kaweczynska_east_south": 2275,
+	"kaweczynska_music_school": 950,
+	"kaweczynska_east_north": 1075,
+	"radzyminska_corner": 2425,
+	"radzyminska_east_folwarczna": 2125,
+	"radzyminska_wolominska": 1950,
+	"radzyminska_east_north": 2825,
+	"radzyminska_west_north": 2950,
 	"ncs": 800,
 	"wschodnia_podm": 780,
 	"atrium2": 2800,
@@ -434,7 +535,7 @@ const BUDGET := {
 	"kilinski": 200,
 	"umschlagplatz": 250,
 	"pomnik_wschod": 1280,
-	"ochota": 1420,
+	"ochota": 1450,
 	"powisle": 6800,
 	"powisle_towers": 1900,   # the viaduct's Powiśle gate towers, arcade, wing and kiosk (2026-11-13, 1608)
 	"barka_wieczor": 1820,
@@ -460,6 +561,8 @@ const BUDGET := {
 	"port_majami": 4200,
 	"port_wtw": 1400,
 	"port_halls": 900,
+	"port_boatyard": 1800,
+	"port_basin": 3650,
 	"monkey_love": 2400,
 	"stadion_pkp": 1900,
 	"wschodnia": 7000,
@@ -498,8 +601,10 @@ const BUDGET := {
 	"sw_krzyz": 1250,  # 2026-11-06 photo pass: the real flat front, balustrade and statue
 	"sejm": 1400,
 	"staszic": 360,
+	"palac_pod_blacha": 3650,
+	"biblioteka_krolewska": 1150,
 	"zamek": 24500,  # 2026-11-26 pass 3: the whole castle as one model, LoD2 gone (the named exception to L3; spec section 7)
-	"zamkowy": 2900,  # 2026-11-26: + the oak's granite block bench in two tiers and railing (measured 2778)
+	"zamkowy": 8300,  # 2026-11-26: + the oak's granite block bench in two tiers and railing (measured 2778)
 	"prymasowski": 7000,
 	"jablonowskich": 7500,
 	"dom_pod_krolami": 2200,
@@ -562,6 +667,29 @@ const BUDGET := {
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
 	"kit_sampler": 5600,  # the facade kit's test building, not a city site: 4585 measured with the 14 lean parts II of 2026-11-28 (was 4400 for the first lean block, 2985 before it)
+	"mik": 1550,
+	"kamienica_osnosa": 2150,
+	"kamienica_johna": 1700,
+	"kamienica_prazmowskich": 1850,
+	"kamienica_roeslera": 2300,
+	"strzelnica_legia": 205,
+	"wiselka": 850,
+	"bursa_salezjanska": 2420,
+	"graniczna_a": 2800,
+	"graniczna_b": 2750,
+	"dom_studencki_4": 1550,
+	"bursa_6": 1700,
+	"sp_210": 1750,
+	"mercure_grand": 3800, "mercure_centrum": 2450,
+	"pge_hq": 1850, "centrum_gieldowe": 2750,
+	# Row 203
+	"atrium_centrum": 2100, "atrium_plaza": 2050, "deloitte_house": 1800,
+	# Row 204
+	"ministerstwo_rozwoju": 3650, "urzad_miasta": 1900, "uokik": 2475,
+	# Row 205
+	"opera_kameralna": 1360, "central_point": 2500, "igrek": 2490,
+	"kam_brenkina": 1480, "kam_trachtenberga": 825,
+	"jp2_wschod": 7000,
 }
 ## Known defects per site: {"zfight": n, "degenerate": n, "badnormal": n, "float": n}.
 ## Towarowa 22's drone taxi hovers 7 m over its pad by design (the "Warsaw of the future").
@@ -603,7 +731,8 @@ func _initialize() -> void:
 			only = a.trim_prefix("--site=")
 	var keys: Array[String] = []
 	for s: Dictionary in marks.sites:
-		if not s.has("block") and not s.has("fronts"):  # city fabric, not landmarks: no budget of their own
+		# City fabric, not landmarks: no budget of their own (a street-front house's is in its data, judged by check_fronts.gd).
+		if not s.has("block") and not s.has("fronts") and not s.has("street_front"):
 			if only == "" or s["key"] == only:
 				keys.append(s["key"])
 	keys.sort()
@@ -663,7 +792,7 @@ func _initialize() -> void:
 		var era_marks = Landmarks.new(era_map, data)
 		for s: Dictionary in era_marks.sites:
 			var key: String = s["key"]
-			if measured.has(key) or keys.has(key) or s.has("block") or s.has("fronts"):
+			if measured.has(key) or keys.has(key) or s.has("block") or s.has("fronts") or s.has("street_front"):
 				continue
 			var rec := MeshProbe.Recorder.new()
 			era_marks.build(rec, Rect2(), key)

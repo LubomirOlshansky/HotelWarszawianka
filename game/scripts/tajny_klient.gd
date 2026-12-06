@@ -679,19 +679,7 @@ func _open_stand() -> void:
 		var host: Node = hud.get_parent() if hud != null and hud.get_parent() != null else self
 		host.add_child(_stand_ui)
 		_stand_ui.finished.connect(_stand_done)
-	_stand_ui.auto_play = autopilot
-	_stand_ui.auto_pour = Access.auto_pour
-	_stand_ui.log_on = log_on
-	_stand_ui.zl = int(wallet.zl) if wallet != null else 0
-	_stand_ui.pay_tip = func() -> bool:
-		if wallet == null or int(wallet.zl) < KebabStand.TIP:
-			return false
-		wallet.spend(KebabStand.TIP)
-		_stand_ui.zl = int(wallet.zl)
-		return true
-	_stand_ui.cue = func(n: String) -> void:
-		if hud != null:
-			hud.cue(n)
+	_stand_ui.wire(hud, wallet, autopilot, log_on)
 	_hold_world(true)
 	_stand_ui.open(STAND, true)
 	_beat("stand")
@@ -699,19 +687,7 @@ func _open_stand() -> void:
 
 ## The world held while the stand is up, and let go after.
 func _hold_world(held: bool) -> void:
-	if held:
-		_hud_was = hud.visible if hud != null else true
-	if hud != null:
-		hud.visible = _hud_was if not held else false
-	if _city_drawn.is_valid():
-		_city_drawn.call(not held)
-	if car != null:
-		if held:
-			if "vel" in car:
-				car.set("vel", Vector3.ZERO)
-			if "forward_speed" in car:
-				car.set("forward_speed", 0.0)
-		car.process_mode = Node.PROCESS_MODE_DISABLED if held else Node.PROCESS_MODE_INHERIT
+	_hud_was = KebabStandUi.hold_world(held, car, hud, _city_drawn, _hud_was)
 
 
 func _close_stand() -> void:

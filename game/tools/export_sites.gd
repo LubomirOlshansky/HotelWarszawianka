@@ -3,13 +3,15 @@ extends SceneTree
 ## every site landmarks.gd finds on the committed map, and optionally each one's triangles for the
 ## 3D viewer. Built the way the turntable frames a site (site_cams.gd): the shared
 ## Fakes.BuilderMap and flat ground, one site at a time, so it runs headless and in seconds.
-##   godot --headless --path game --script res://tools/export_sites.gd -- --list=PATH [--dump=DIR] [--only=a,b]
+##   godot --headless --path game --script res://tools/export_sites.gd -- --list=PATH [--zones=PATH] [--dump=DIR] [--only=a,b]
 ## --list writes JSON, one line a site sorted by key: [{key, name, kind, x, z, w, d}] (kind: model, tower, skin,
 ##   block or quiet; x, z the box centre, w, d its size in metres). Keys that repeat (a street block
 ##   split in parts) are listed once with `parts`.
 ## --dump writes DIR/KEY.bin per site that builds triangles, for model_tracker.py to turn into GLB:
 ##   u32 vertex count N, then N x 3 f32 positions, N x 4 u8 colours (sRGB), N x f32 material codes
 ##   (UV2.x: building.gdshader's M_* codes, which the viewer's night look reads).
+## --zones writes PATH as JSON {key: [[x0, z0, x1, z1, ...], ...]}: every outline a site claims (all parts),
+##   for tools/front_needs.py, which must test outlines, not boxes (a riverside site's box covers 2 km²).
 ## Prints `export_sites: N sites, M dumped` and exits 0; exit 1 when the map can't be read.
 
 const MeshQuality := preload("res://tools/mesh_probe.gd")
@@ -76,6 +78,20 @@ func _initialize() -> void:
 		var f := FileAccess.open(args["list"], FileAccess.WRITE)
 		f.store_string("[\n" + ",\n".join(lines) + "\n]\n")
 		f.close()
+	if args.has("zones"):
+		var zones := {}
+		for s: Dictionary in marks.sites:
+			var list: Array = zones.get(s["key"], [])
+			for p: PackedVector2Array in s["zone"]:
+				var flat: Array = []
+				for q in p:
+					flat.append(snappedf(q.x, 0.1))
+					flat.append(snappedf(q.y, 0.1))
+				list.append(flat)
+			zones[s["key"]] = list
+		var zf := FileAccess.open(args["zones"], FileAccess.WRITE)
+		zf.store_string(JSON.stringify(zones))
+		zf.close()
 	var dumped := 0
 	if args.has("dump"):
 		var only: PackedStringArray = (args.get("only", "") as String).split(",", false)

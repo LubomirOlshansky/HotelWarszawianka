@@ -698,7 +698,7 @@ class FlatMap extends Node3D:
 	func terrain_height(_x: float, _z: float) -> float:
 		return 0.0
 
-	func deck_height(_g: int, _x: float, _z: float) -> float:
+	func deck_height(_g: int, _x: float, _z: float, _lanes := false) -> float:
 		return 0.0
 
 	func tunnel_height(_t: int, _x: float, _z: float) -> float:
@@ -818,6 +818,38 @@ static func phone_map(whole: Dictionary) -> PhoneMap:
 	m.index_data = index
 	m.data = index
 	return m
+
+
+## For a check that verify.sh runs with `--fixed-fps 60` (an engine flag OS.get_cmdline_args() does not show):
+## call it first thing in `_initialize`. It adds FixedFpsProbe, which reads the engine's frame step on its
+## second frame and, unless the step is exactly 1/60 s, prints "<name>: FAIL needs the engine flag --fixed-fps 60"
+## and quits with 1. Without the flag a headless frame is a millisecond or less, so a check's waits on the game's
+## own timers, its frame budgets and its speeds measured over frames come out wrong and read as a game bug
+## (check_street_meet's "the banner goes" / "the tree goes", 6 Dec, reported as main being red). Synchronous, so
+## a check driven by `_physics_process` starts as before. tools/check_fixed_fps.py (verify step `fixedfps`) holds
+## every such check to calling it with its own name. A check that ends before a second frame (check_drift_event does
+## its runs inside one) is never stopped: then no frame's length could change its result.
+static func require_fixed_fps(tree: SceneTree, check_name: String) -> void:
+	var probe := FixedFpsProbe.new()
+	probe.name = "FixedFpsProbe"
+	probe.check_name = check_name
+	probe.process_mode = Node.PROCESS_MODE_ALWAYS
+	tree.root.add_child.call_deferred(probe)
+
+
+## The probe of require_fixed_fps: one frame step read, then it removes itself.
+class FixedFpsProbe extends Node:
+	var check_name := ""
+	var _seen := 0
+
+	func _process(delta: float) -> void:
+		_seen += 1
+		if _seen < 2:
+			return
+		if not is_equal_approx(delta, 1.0 / 60.0):
+			print("%s: FAIL needs the engine flag --fixed-fps 60 (a frame here was %.4f s, not 1/60)" % [check_name, delta])
+			get_tree().quit(1)
+		queue_free()
 
 
 ## tools/bake_sectors.py's SECTOR_ONLY, read from the script itself (one list: the bake's), or [] when the

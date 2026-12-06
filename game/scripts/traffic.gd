@@ -491,6 +491,9 @@ const PLAYER_WIDE := 1.9
 ## wait for each other; the town's own cars give up on one after 8 s). A driver's own `race_knot`
 ## (ladder.gd `knot`: Kebabulo's few seconds) stands for it.
 const RACE_KNOT_LAST := 30.0
+## A town car in a junction's curve waits this long for a racer standing across its way before it
+## goes on (the racer that ran a red is the one in the wrong; the 8 s for other crossing cars stays).
+const KNOT_BOX_WAIT := 2.0
 ## Cars across a junction (`_race_cross`). A racer took a crossing car for a car in its way only
 ## within 7 m, and after 1.5 s of waiting for one no longer: at speed that was a dead
 ## stop or a drive through (the race bench: most of the 382 dead stops). Now, coming to a
@@ -1400,6 +1403,9 @@ func _count_target() -> int:
 				if seen.has(e):
 					continue
 				seen[e] = true
+				# PT-63: no town car starts on the stadium or port access lanes.
+				if graph.e_access[e]:
+					continue
 				var w: float = graph.e_lanes[e] * DENSITY[graph.e_class[e]] * SLOT
 				var at := graph.e_s0[e] + 4.0
 				while at < graph.e_s1[e] - 6.0:
@@ -1415,7 +1421,8 @@ func _count_target() -> int:
 			x += cell
 		z += cell
 	_slot_weight = total
-	return clampi(int(total * density), 6, MAX_CARS)
+	# (At least 6 at any level; none only at density 0, main.gd's --traffic=none.)
+	return clampi(int(total * density), 6 if density > 0.0 else 0, MAX_CARS)
 
 
 func _try_spawn(anywhere: bool) -> bool:
@@ -2538,6 +2545,9 @@ func _choose_way(d: Driver) -> void:
 			var w := 0.0
 			if f != rev and not (d.core_only and graph.node_scc[graph.e_b[f]] == 0):
 				w = [3.0, 2.0, 1.0, 0.35][graph.e_class[f]]
+				# PT-63: a wandering town car keeps off the access lanes unless nothing else is open.
+				if graph.e_access[f]:
+					w *= 0.001
 				# The edge roadworks: a road closed at the map's edge only when nothing else is open.
 				if graph.e_shut[f] < INF:
 					w *= 0.02
@@ -3050,7 +3060,11 @@ func _drive(d: Driver, dt: float) -> void:
 						lead_v = maxf(0.0, Vector2(player_vel.x, player_vel.z).dot(fwd))
 		if ((cross and gap == d.cross_gap) or gap == out_gap) and d.v < 0.3 and not d.sees_tram:
 			d.cross_wait += dt
-			if d.cross_wait > (d.race_cross_wait if racer else 8.0):
+			# A town car stopped in a junction's curve for a racer standing across its way (a rival that
+			# chanced a red into the box: each waits for the other) goes after KNOT_BOX_WAIT, not 8 s
+			# (the first race's Low-traffic run stood 10.5 s at Emilii Plater x Świętokrzyska, 4 Dec 2026).
+			var give_up := d.race_cross_wait if racer else (KNOT_BOX_WAIT if d.in_conn and gap == out_gap else 8.0)
+			if d.cross_wait > give_up:
 				d.cross_ignore = 3.0
 				d.cross_wait = 0.0
 				_ov_knots += 1

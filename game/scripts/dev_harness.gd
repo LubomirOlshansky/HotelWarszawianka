@@ -29,6 +29,8 @@ var _bench_done := false
 var _spot_i := 0
 ## --push-parked: the shot's push was made (once); --smash-fence: the smashes made so far.
 var _push_parked_done := false
+## --pin: the target was put (once).
+var _pin_done := false
 var _smash_done := 0
 var _sweep_i := 0
 var _rig_path := PackedVector2Array()
@@ -689,7 +691,12 @@ func _cam_log_frame(dt: float) -> void:
 
 
 ## --clicks: press on frame F, release on F + 2 (through Input, as a real click would come).
+## --pin=X,Z (2026-12-03): the picked place there as the target, once the world is up.
 func _inject_clicks() -> void:
+	if m.flags.pin_flag != Vector2.INF and not _pin_done and m._started:
+		_pin_done = true
+		m.quest_pin = {"at": m.flags.pin_flag, "id": "pin", "group": "pin", "line": 0, "colour": Color("#ffb347")}
+		print("pin: the target at %d,%d" % [roundi(m.flags.pin_flag.x), roundi(m.flags.pin_flag.y)])
 	for c in m.flags.clicks:
 		if m.frame != c.z and m.frame != c.z + 2:
 			continue
@@ -965,20 +972,10 @@ func _next_spot() -> void:
 
 
 ## Sweep 2: windowed `--shots` runs sometimes ended with "8 ObjectDB instances were leaked at
-## exit" / "4 resources still in use": the sounds playing at the quit (an AudioStreamWAV and
-## its playback each: the radio's station, the engine's idle and mid loops, the city bed),
-## still held by the audio server because the tree went before its mixing thread let them
-## go (headless runs have no audio device, so they never showed it). The game stops updating
-## (sfx.gd would start a loop again), every player is stopped, and the server gets
-## QUIET_QUIT_MS of real time before the quit.
+## exit" / "4 resources still in use": the sounds playing at the quit, still held by the audio
+## server. That was every quit's problem, headless ones too (build 19's gate, 2026-12-06), so
+## quiet_quit.gd now stops the sounds and lets them go at the exit of every run; this is a plain quit.
 func _quit_quietly() -> void:
-	m.process_mode = Node.PROCESS_MODE_DISABLED
-	for kind: String in ["AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D"]:
-		for p: Node in m.get_tree().root.find_children("*", kind, true, false):
-			p.call("stop")
-	var until := Time.get_ticks_msec() + Main.QUIET_QUIT_MS
-	while Time.get_ticks_msec() < until:
-		await m.get_tree().process_frame
 	m.get_tree().quit()
 
 

@@ -11,7 +11,8 @@ extends SceneTree
 ## landmark sites found from the index's `site_parts` against the whole map's (centrum.json).
 ## Run with a real renderer (not --headless, which drops MultiMesh and texture data):
 ##   godot --path game --resolution 320x180 --script res://tools/bake_city.gd [-- --barriers=typed|panels]
-## (W2 of the walls look: the barriers in that look; by default the palette's barrier_look, classic.
+## (W2 of the walls look: the barriers in that look; by default the palette's barrier_look, panels
+## since the switch-on of 2026-12-05 (`--barriers=classic` bakes the drawing before it).
 ## W4: under panels each sector's light fences are its `Panels` MultiMesh, saved as one of its
 ## pieces; the line prints each sector's panel pieces and the end their total.)
 ## Loop 3d-1: everything it writes is derived and not committed (tools/setup_map.sh makes it on a
@@ -50,7 +51,7 @@ const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/lig
 		"scripts/trains.gd", "scripts/wall_marks.gd", "data/eastern_wall_shops.json", "data/photo_fronts.json",
 		"data/pkin_grounds.json", "data/road_objects.json", "data/wall_marks.json"]
 ## TD-10 (2026-11-15): and every file of landmarks.gd's base chain (`scripts/landmarks/*.gd`, by name).
-const CITY_INPUT_DIRS := ["scripts/landmarks"]
+const CITY_INPUT_DIRS := ["scripts/landmarks", "data/street_fronts"]
 
 
 ## Set at the end of _bake: a script error (a builder that doesn't compile) ends _bake early
@@ -241,7 +242,8 @@ func _remove_dir(dir: String) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(dir))
 
 
-## CITY_INPUTS and the .gd files of each CITY_INPUT_DIRS folder (tools/check_map_data.py city_inputs).
+## CITY_INPUTS and the .gd and .json files of each CITY_INPUT_DIRS folder (tools/check_map_data.py city_inputs;
+## data/street_fronts holds the street-front houses as data, so a data edit makes the prebuilt city stale).
 static func city_inputs() -> Array[String]:
 	var out: Array[String] = []
 	out.assign(CITY_INPUTS)
@@ -249,7 +251,7 @@ static func city_inputs() -> Array[String]:
 		var names := Array(DirAccess.get_files_at("res://" + d))
 		names.sort()
 		for f: String in names:
-			if f.ends_with(".gd"):
+			if f.ends_with(".gd") or f.ends_with(".json"):
 				out.append(d + "/" + f)
 	return out
 
@@ -302,7 +304,7 @@ func _same_heights(map: Node3D) -> bool:
 	# and pass): what a 10 m grid can step over (a platform's lift, a joint).
 	for v: StringName in [&"_sunk", &"_sunk_box", &"_deck_cells", &"_deck_any", &"_deck_joints", &"_deck_feet",
 			&"_cut_deck_cells", &"_cut_landings", &"_fine_cells", &"_fine_ready", &"_library_ring", &"_buw_looked",
-			&"_plat_index", &"_plat_polys", &"_plat_tops", &"_plat_ready", &"_seams", &"_seam_cells", &"heights_version", &"_rail_state"]:
+			&"_plat_index", &"_plat_polys", &"_plat_tops", &"_plat_ready", &"_seams", &"_seam_cells", &"_lid_from", &"heights_version", &"_rail_state"]:
 		# JSON text, not var_to_str: a saved typed Array comes back untyped (the same values).
 		if JSON.stringify(map.get(v), "", true, true) != JSON.stringify(pre.get(v), "", true, true):
 			push_error("bake_city: the prebuilt index's %s is not the map's (TD-31: saved with @export_storage, made in _freeze_heights)" % v)

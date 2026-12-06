@@ -7,4 +7,4 @@ district: Praga
 priority: P2
 x: 990.0
 z: -2365.0
-claim: facades in Codex (north-east thread)
+now: built, #1385

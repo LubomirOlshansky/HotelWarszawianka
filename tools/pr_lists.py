@@ -38,6 +38,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+from safe_rm import safe_rmtree  # noqa: E402  every folder clear goes through it (CLAUDE.md)
 PHONE_DIR = "docs/phone-check"
 QUEST_DIR = "docs/questions"
 PHONE_FILE = "docs/PHONE-CHECK.md"
@@ -256,7 +258,7 @@ def selftest() -> int:
         expect("the files are gone", not files(tmp, PHONE_DIR) and not files(tmp, QUEST_DIR))
         expect("the folded tree passes", check(tmp) == 0)
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        safe_rmtree(tmp, tempfile.gettempdir(), ignore_errors=True)
     if ok:
         print("pr_lists selftest: OK")
         return 0

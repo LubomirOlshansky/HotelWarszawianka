@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/powisle2.gd"
+extends "res://scripts/landmarks/powisle3.gd"
 ## Karowa's serpentine (F, 2026-11-20; spec docs/landmarks/specs/wiadukt_markiewicza.md). One link of
 ## landmarks.gd's base chain (TD-10): it may use this file, common.gd and the facade kit, never
 ## another area.
@@ -787,3 +787,123 @@ func _pth_roof_triangle(a: Vector3, b: Vector3, c: Vector3, colour: Color) -> vo
 	if normal.y < 0.0:
 		normal = -normal
 	_tri(a, b, c, normal, colour, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+
+
+# --- Wydział Socjologii, Karowa 18 ----------------------------------------------------------
+
+const SOCJOLOGII_WALL := Color("#e3e2da")
+const SOCJOLOGII_ACCENT := Color("#918b80")
+const SOCJOLOGII_FRAME := Color("#fbfcf5")
+const SOCJOLOGII_GLASS := Color("#53616a")
+const SOCJOLOGII_DECK := Color("#666770")
+const SOCJOLOGII_PLANT := Color("#bab9b2")
+
+
+func _find_socjologii() -> void:
+	var outline := _landmark("Wydział Socjologii")
+	if outline.size() >= 3:
+		# The LoD2 bounds centre lands in the open court, outside the named walls.
+		var main_run := _square(Vector2(-443.60, -979.13), 0.45)
+		# The small north return has a separate LoD2 run inside the outline's hook.
+		var low_return := _square(Vector2(-448.0, -998.4), 0.75)
+		_add_site("socjologii", [outline, main_run], [low_return])
+		sites[-1]["replaces_photo_front"] = "b369"
+
+
+## The slightly higher street bar meets the spine and rear bar around the open court.
+func _build_socjologii(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	kit_front(Vector2(-439.3, -959.1), Vector2(-422.6, -970.7))
+	var walls := _simplify(outline, 0.45)
+	var deck := _g + 22.25
+	var street_deck := _g + 22.8
+	_prism(walls, _g - 1.0, deck, SOCJOLOGII_WALL, SOCJOLOGII_DECK)
+	var street := _largest(Geometry2D.intersect_polygons(walls, _rect(10.0, -7.25, 18.0, 8.35)))
+	_prism(street, deck, street_deck, SOCJOLOGII_WALL, SOCJOLOGII_DECK)
+	_collide(walls)
+
+	_lbox(3.5, -9.4, 2.65, 2.3, street_deck, street_deck + 2.8,
+			SOCJOLOGII_PLANT, M_STONE, SOCJOLOGII_DECK.lightened(0.14))
+	var service := _rect(-0.9, -26.4, 2.1, 3.1)
+	_prism(service, deck, deck + 0.65, SOCJOLOGII_PLANT, Color.TRANSPARENT)
+	var low := deck + 0.65
+	var high := deck + 2.65
+	var a := Vector3(service[0].x, low, service[0].y)
+	var b := Vector3(service[1].x, low, service[1].y)
+	var c := Vector3(service[2].x, high, service[2].y)
+	var d := Vector3(service[3].x, high, service[3].y)
+	var across := Vector3(_a.x, 0.0, _a.y)
+	_tri(a, Vector3(d.x, low, d.z), d, -across, SOCJOLOGII_PLANT,
+			Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, high - _g)
+	_tri(b, c, Vector3(c.x, low, c.z), across, SOCJOLOGII_PLANT,
+			Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, high - _g)
+	_wall(service[2], service[3], low, high, _b, SOCJOLOGII_PLANT)
+	_quad(a, b, c, d, (d - a).cross(b - a).normalized(), SOCJOLOGII_DECK.lightened(0.13))
+	_lbox(1.8, -17.9, 1.45, 1.45, deck, deck + 0.55, SOCJOLOGII_PLANT)
+	_hip(1.8, -17.9, 1.45, 1.45, deck + 0.55, 0.8, Color("#4b7489"))
+	for u: float in [1.8, 13.65]:
+		_lbox(u, -36.65, 1.25, 0.65, deck, deck + 1.2,
+				SOCJOLOGII_PLANT, M_STONE, SOCJOLOGII_PLANT.darkened(0.12))
+	_socjologii_facades(walls)
+
+
+func _socjologii_facades(walls: PackedVector2Array) -> void:
+	kit_face(0.055)
+	kit_flat(3.82)
+	kit_night("office_rows")
+	var street := kit_rhythm(0.55, 19.65, [1.0, 1.0, 1.0, 1.0, 1.0])
+	kit_casements(street, [_g + 7.15, _g + 10.75, _g + 14.4, _g + 18.03],
+			2.6, 1.02, SOCJOLOGII_FRAME, SOCJOLOGII_GLASS, Bars.GRID, true, SOCJOLOGII_ACCENT)
+	kit_shade(-0.2, 19.98, _g + 6.85, 0.08, SOCJOLOGII_ACCENT)
+	for y: float in [10.5, 14.13, 17.76, 21.58, 22.43]:
+		kit_shade(-0.2, 19.98, _g + y, 0.16, SOCJOLOGII_ACCENT)
+	var entry_datum := _g
+	_g += 2.65
+	var door := street[0]
+	var timber := Color("#765d49")
+	kit_gateway(door, _g + 0.12, 3.32, 1.32, timber, false)
+	kit_lobby(door - 1.20, door + 1.20, 3.32, Color("#a5bcc5"), true)
+	_kquad(door - 0.05, door + 0.05, _g + 0.12, _g + 2.53, _face + 0.15, timber)
+	_kquad(door - 1.20, door + 1.20, _g + 2.53, _g + 2.64, _face + 0.15, timber)
+	var notices := [Color("#798c8b"), Color("#886c6b"), Color("#697f90"), Color("#777485")]
+	for i in range(1, street.size()):
+		var u := street[i]
+		kit_shopfront(u, _g + 0.44, _g + 3.39, 1.38, SOCJOLOGII_FRAME, SOCJOLOGII_GLASS, SOCJOLOGII_ACCENT)
+		_kquad(u - 1.1, u + 0.03, _g + 1.04, _g + 2.72, _face + 0.085, notices[i - 1])
+		_kquad(u - 0.98, u - 0.11, _g + 2.35, _g + 2.48, _face + 0.12, SOCJOLOGII_FRAME)
+	_g = entry_datum
+
+	var court := [
+		[Vector2(-442.1, -993.9), Vector2(-453.5, -985.7), 5],
+		[Vector2(-453.5, -985.7), Vector2(-445.2, -974.4), 4],
+		[Vector2(-445.2, -974.4), Vector2(-431.7, -983.8), 6],
+	]
+	var rows := [_g + 3.45, _g + 6.6, _g + 10.05, _g + 13.5, _g + 16.95, _g + 19.8]
+	var rear_axis := _a
+	var street_origin := _o
+	for i in court.size():
+		var edge: Array = court[i]
+		var width := kit_front_out(edge[0], edge[1], _out(walls, edge[0], edge[1]))
+		kit_face(0.07)
+		kit_night("office_rows")
+		var columns: Array[float] = []
+		for j in int(edge[2]):
+			columns.append(1.1 + (width - 2.2) * (j + 0.5) / int(edge[2]))
+		if i == 1:
+			kit_stair_strip(width - 1.35, _g + 4.1, _g + 21.14, 0.52, SOCJOLOGII_ACCENT,
+					Color("#969487"), 3.4)
+		kit_panes(columns, rows, 1.20, 1.28, SOCJOLOGII_GLASS)
+	var street_normal := Vector2(-rear_axis.y, rear_axis.x)
+	for i in walls.size():
+		var a := walls[i]
+		var b := walls[(i + 1) % walls.size()]
+		var normal := _out(walls, a, b)
+		if ((a + b) * 0.5 - street_origin).dot(street_normal) > -33.0 or normal.dot(street_normal) > -0.75:
+			continue
+		var width := kit_front_out(a, b, normal)
+		if width >= 4.0:
+			kit_night("office_rows")
+			var columns := _spread(1.15, width - 1.15, maxi(2, roundi(width / 3.3)))
+			kit_panes(columns, rows, 1.25, 1.3, SOCJOLOGII_GLASS)
