@@ -1232,9 +1232,7 @@ const N16_PLOTS := {
 		[Vector2(2074.5, -2485.0), 7.0, 2.0, Color("#a0988c"), Color("#5c5e65")],
 		# Detached rear range on the west plot.
 		[Vector2(2063.0, -2479.5), 10.1, 3.6, Color("#a18c79"), Color("#66666b")],
-		# Burke timber outbuilding.
-		[Vector2(2130.5, -2516.5), 5.7, 1.2, Color("#6c4a3d"), Color("#58575b")],
-		# Burke plot masonry range.
+		# Burke plot masonry range. The timber outbuilding has its own site.
 		[Vector2(2138.5, -2513.0), 12.8, 2.7, Color("#9b6b57"), Color("#646267")],
 	],
 	"kaweczynska_music_school": [
@@ -1356,8 +1354,7 @@ const N16_FRONTS := {
 			{"rails": [2, 4], "shops": {0: "", 1: "", 4: ""}}]],
 		1: [[0, [1], [1, 1.6, 1, 1, 1, 1, 1], 2, N16Face.BRICK, {"gate": 1, "lobby": 1, "stairs": 1}]],
 		2: [[0, [0], [-1, 1.3], 0, N16Face.BRICK, {"gate": 1}]],
-		6: [[0, [3], [1, 1], 1, N16Face.TIMBER, {}]],
-		7: [[0, [3], [1, -1, 1], 3, N16Face.BRICK, {}]],
+		6: [[0, [3], [1, -1, 1], 3, N16Face.BRICK, {}]],
 	},
 	"kaweczynska_music_school": {
 		0: [[0, [7], [1, 1, 1, -0.5, 1, 1, 1, 1, 1, -0.5, 1, 1, 1], 3, N16Face.SCHOOL, {"lobby": 6}],
@@ -1418,7 +1415,7 @@ const N16_RIDGE_STACKS := {
 	"kaweczynska_west_south": [0],
 	"kaweczynska_west_north": [0, 1, 3, 4],
 	"kaweczynska_depot_front": [0, 1],
-	"kaweczynska_east_south": [0, 1, 7],
+	"kaweczynska_east_south": [0, 1, 6],
 	"kaweczynska_east_north": [0],
 	"radzyminska_corner": [0],
 	"radzyminska_east_north": [0, 1],

@@ -47,6 +47,10 @@ MeshInstance3D as the old row south of the seam (the GUGiK trees add instances t
 tree MultiMeshes, not nodes), so no sector draws more than an old one. Old sectors' bytes move by
 a few KB (within the ratchet; not re-recorded).
 
+2026-12-06, rows 220, 221: recorded s_-1_-6 at 42 nodes (up from 38; pieces and bytes within the record).
+The zoo's five pavilions (Słoniarnia, Ptaszarnia, Małpy człekokształtne, Akwarium, Willa Żabińskich) join the
+sector as landmark sites, each a landmark mesh and a collision body (PR #1398). Measured by CI's prebuilt bake.
+
 2026-12-05, the walls look switched on (barrier_look panels, F): every sector re-recorded from a
 fresh cloud bake in the new default look (5314 -> 5552 nodes, 3720 -> 3897 pieces, 199.0 -> 200.4
 MB). Of that, the panels look itself: against main's classic bake of the same commit (5424 nodes,

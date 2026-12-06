@@ -42,6 +42,14 @@ const SCULPTURE_APPROACH := {
 	"memorial_wolnego_slowa": 1.5,
 }
 
+## Row 221: aim, start and altitude for the courtyard and street approaches.
+## A long approach or the tallest grid cell can test a neighbouring roof.
+const PRAGA_APPROACH := {
+	"gis": [Vector2(784.0, -2110.0), Vector2(775.0, -2118.0), 13.0],
+	"poczta_praga": [Vector2(733.8, -2228.0), Vector2(756.0, -2240.0), 8.0],
+	"burke": [Vector2(2127.3, -2520.3), Vector2(2117.0, -2521.5), 4.5],
+}
+
 var map: Node3D
 var _frames := 0
 
@@ -230,6 +238,8 @@ func _fly_checks() -> int:
 						top_at = Vector2(x, z)
 		if info["key"] in ["elektrownia", "stadion_pkp", "ostrogski", "mpw", "equator2", "bulwary_pawilony", "bulwary_bary", "umschlagplatz", "pomnik_wschod", "obeliski"]:
 			c = top_at  # open yards, platforms, rows along the river (Ostrogski's courtyard between its two blocks), Umschlagplatz's open enclosure, the Eastern memorial's long low track, the two obelisks 350 m apart: the box's middle is air, aim at the tallest cell
+		if info["key"] in ["urzad_marszalkowski", "arte_praga", "medyczna"]:
+			c = top_at  # Aim at the building itself where the box includes a court or other roofs.
 		var alt := clampf(top * 0.5, 6.0, 45.0)
 		if info["key"] == "arkady":
 			alt = 5.0  # the arcade wall stands 7.5 m over the Lower Garden; the castle's roofs in the box are higher
@@ -273,6 +283,8 @@ func _fly_checks() -> int:
 			alt = 12.0  # the ministry stands 16.65 m; its west end is a few metres from Centrum Królewska, whose 54 m cell would lift the heli over it
 		elif info["key"] == "wschodnia_podm":
 			alt = 4.0  # the suburban hall stands 4.3-4.8 m to its eaves (folds 7.1 m); the 14 m Koleje Mazowieckie office in its box lifts the default over it
+		elif info["key"] == "zoo_akwarium":
+			alt = 4.5  # The aquarium's 6.3 m roof is within STEP of the default 6 m approach.
 		elif LOW_MONUMENTS.has(info["key"]):
 			alt = LOW_MONUMENTS[info["key"]]
 		var dir := Vector2(1, 0.35).normalized()
@@ -287,6 +299,15 @@ func _fly_checks() -> int:
 			"dom_dziennikarza", "allegro", "katakumby":
 				dir = Vector2.UP  # Fly in from open ground inside the city edge.
 				start = c + dir * 22.0
+			"urzad_marszalkowski":
+				dir = Vector2.DOWN  # Approach from inside the map, south of the Brechta wing.
+				start = c + dir * 36.0
+		var praga_approach: Array = PRAGA_APPROACH.get(info["key"], [])
+		if not praga_approach.is_empty():
+			c = praga_approach[0]
+			start = praga_approach[1]
+			alt = praga_approach[2]
+			dir = (start - c).normalized()
 		var sculpture := SCULPTURE_APPROACH.has(info["key"])
 		if sculpture:
 			c = top_at
@@ -327,6 +348,8 @@ func _fly_checks() -> int:
 		var stopped_at := Vector2(stop.x, stop.z).distance_to(c)
 		if sculpture:
 			ok = ok and top > alt + heli.STEP and stopped_at <= 10.0
+		if not praga_approach.is_empty():
+			ok = ok and stopped_at < start.distance_to(c) - 1.0
 		if not ok:
 			print("  blocked %s, went inside %s, landed %s, skids %.2f m over the ground" % [blocked, inside, landed, heli.global_position.y - ground])
 		print("%-22s heli at %d m: %s, stopped %d m from the middle, %d m up; landed beside it %d m from the middle: %s" % [
