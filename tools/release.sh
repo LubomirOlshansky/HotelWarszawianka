@@ -354,8 +354,9 @@ if (( do_android )); then
 	step "Android version code $android_code"
 	# Walls look (2026-12-05, #1368): Android ships the prebuilt city with typed fences, not the
 	# palette's panels, which old Adreno GPUs can't draw in a prebuilt city. --skip-city below
-	# would package whatever the folder holds, so a run that baked panels for iOS re-bakes here.
-	if (( do_ios )); then
+	# would package whatever the folder holds, so a run that baked panels for iOS, or that kept
+	# an earlier folder's bake (--skip-bake), re-bakes here.
+	if (( do_ios || skip_bake )); then
 		godot --path . --resolution 320x180 --script res://tools/bake_city.gd -- --barriers=typed > $dir/bake-android.log 2>&1
 	fi
 	../tools/export_android.sh --skip-city
