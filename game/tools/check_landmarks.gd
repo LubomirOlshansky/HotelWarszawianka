@@ -240,6 +240,8 @@ func _fly_checks() -> int:
 			c = top_at  # open yards, platforms, rows along the river (Ostrogski's courtyard between its two blocks), Umschlagplatz's open enclosure, the Eastern memorial's long low track, the two obelisks 350 m apart: the box's middle is air, aim at the tallest cell
 		if info["key"] in ["urzad_marszalkowski", "arte_praga", "medyczna"]:
 			c = top_at  # Aim at the building itself where the box includes a court or other roofs.
+		elif info["key"] == "m1":
+			c = top_at  # Ratuszowa 11's open yard is inside the box. Aim at the inland slab.
 		var alt := clampf(top * 0.5, 6.0, 45.0)
 		if info["key"] == "arkady":
 			alt = 5.0  # the arcade wall stands 7.5 m over the Lower Garden; the castle's roofs in the box are higher
@@ -295,6 +297,9 @@ func _fly_checks() -> int:
 				start = c + dir * 26.0
 			"mpwik":
 				dir = Vector2.RIGHT
+				start = c + dir * 26.0
+			"m1":
+				dir = Vector2(0.8044, -0.5941)  # Across the slab from the open ground to its east.
 				start = c + dir * 26.0
 			"dom_dziennikarza", "allegro", "katakumby":
 				dir = Vector2.UP  # Fly in from open ground inside the city edge.

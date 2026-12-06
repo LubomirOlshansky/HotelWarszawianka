@@ -155,6 +155,14 @@ SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")
 SITE_AREAS = [
+    # Row 230: the vertex means of the unnamed outlines used by row230.gd.
+    (524.0, -2663.0, 526.0, -2661.0),      # Ratuszowa 11
+    (-2462.0, 1169.0, -2460.0, 1171.0),   # Grójecka 1/3
+    (-2475.0, 1216.0, -2473.0, 1219.0),   # Grójecka 5
+    (-3069.0, -207.0, -3066.0, -204.0),   # Solidarności 171
+    (-2522.0, 1312.0, -2520.0, 1315.0),   # Grójecka 17
+    (-2516.0, 1320.0, -2513.0, 1323.0),   # Grójecka 17 rear annex
+    (-446.0, 509.0, -444.0, 512.0),       # Krucza 38/42
     (-54.0, -2.0, -49.0, 3.0),  # Row 219: the unnamed Dom Dziennikarza veranda.
     (-1544.0, -622.0, -1527.0, -583.0),   # Row 214: Lubomirski Palace's unnamed body and arcade parts.
     (-764.0, -550.0, -713.0, -538.0),     # Row 214: four unnamed Krasiński tenement parts.

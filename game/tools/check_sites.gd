@@ -27,6 +27,7 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		"m1": 3000, "m2": 2700, "m3": 2280, "m4": 2800, "m5": 2850,  # Row 230
 		"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 		"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 		"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
@@ -635,11 +636,39 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("ethos: the neighbouring LoD2 run at %s would be dropped" % at)
 	if _host_at(marks, Vector2(-111.0, 541.0), {}).get("key") != "aleksander":
 		problems.append("ethos: St Alexander's Church no longer owns its outline")
-	# The Krucza and Wspólna ranges, the Nowogrodzka tenement and the offices east of Nautilus.
-	for at: Vector2 in [Vector2(-443.87, 513.38), Vector2(-382.48, 532.15),
+	# Row 230 replaces the Krucza range. It still belongs to a different site from Nautilus.
+	var krucza_run := Vector2(-443.87, 513.38)
+	if _host_at(marks, krucza_run, {}).get("key") != "m5" or not marks.replaces(krucza_run):
+		problems.append("m5: the Krucza range must be replaced independently of Nautilus")
+	# The Wspólna range, the Nowogrodzka tenement and the offices east of Nautilus stay.
+	for at: Vector2 in [Vector2(-382.48, 532.15),
 			Vector2(-392.34, 462.08), Vector2(-375.27, 494.09)]:
 		if marks.replaces(at):
 			problems.append("nautilus: the neighbouring LoD2 run at %s would be dropped" % at)
+	# Row 230: raw OSM means and LoD2 run centres, including centres in open elbows.
+	var row230_replaced := {
+		"m1": [Vector2(524.73, -2662.32), Vector2(542.4, -2671.9)],
+		"m2": [Vector2(-2461.03, 1169.94), Vector2(-2474.27, 1217.54), Vector2(-2463.72, 1220.21),
+			Vector2(-2495.6, 1241.4), Vector2(-2465.88, 1221.3), Vector2(-2446.8, 1231.3), Vector2(-2449.6, 1226.3)],
+		"m3": [Vector2(-3068, -205)],
+		"m4": [Vector2(-2520.75, 1313.37), Vector2(-2514.54, 1321.45), Vector2(-2511.10, 1314.02)],
+		"m5": [Vector2(-445.11, 510.4)],  # the LoD2 run is checked against Nautilus above
+	}
+	for key: String in row230_replaced:
+		for at: Vector2 in row230_replaced[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: the mapped part or LoD2 run at %s would stay" % [key, at])
+	var row230_neighbours := {
+		"m1": [Vector2(469, -2723), Vector2(518, -2713), Vector2(593, -2612)],
+		"m2": [Vector2(-2432.74, 1220.2), Vector2(-2441.33, 1206.93), Vector2(-2460.73, 1252.18)],
+		"m3": [Vector2(-3031.85, -130.38), Vector2(-3117, -215)],
+		"m4": [Vector2(-2540.87, 1371.42), Vector2(-2491.37, 1324.83), Vector2(-2501.39, 1342.09)],
+		"m5": [Vector2(-382.48, 532.15), Vector2(-408.36, 506.59), Vector2(-426.63, 477.65)],
+	}
+	for key: String in row230_neighbours:
+		for at: Vector2 in row230_neighbours[key]:
+			if _host_at(marks, at, {}).get("key") in row230_replaced:
+				problems.append("%s: row 230 would replace neighbouring geometry at %s" % [key, at])
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_b736", "pf_b441"]):
 		problems.append("Ethos or Nautilus: an old photo front is still registered")
 	# Wspólna 2/4 replaces its whole courtyard run and leaves the gap and the other frontages.
@@ -2170,6 +2199,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks._id = k + 1
 	var walls0 := map._wall_faces.size()
 	match key:
+		"m1", "m2", "m3", "m4", "m5":
+			marks.build(rec, Rect2(), key)
 		"mpwik", "dom_dziennikarza", "allegro", "katakumby":
 			marks.build(rec, Rect2(), key)
 		"fort_legionow", "zoo_sloniarnia", "zoo_ptaszarnia", "zoo_malpy", "zoo_akwarium", "zoo_zabinscy":
