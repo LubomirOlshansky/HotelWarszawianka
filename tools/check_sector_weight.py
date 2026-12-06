@@ -47,6 +47,10 @@ MeshInstance3D as the old row south of the seam (the GUGiK trees add instances t
 tree MultiMeshes, not nodes), so no sector draws more than an old one. Old sectors' bytes move by
 a few KB (within the ratchet; not re-recorded).
 
+2026-12-06, rows 220, 221: recorded s_-1_-6 at 42 nodes (up from 38; pieces and bytes within the record).
+The zoo's five pavilions (Słoniarnia, Ptaszarnia, Małpy człekokształtne, Akwarium, Willa Żabińskich) join the
+sector as landmark sites, each a landmark mesh and a collision body (PR #1398). Measured by CI's prebuilt bake.
+
 2026-12-05, the walls look switched on (barrier_look panels, F): every sector re-recorded from a
 fresh cloud bake in the new default look (5314 -> 5552 nodes, 3720 -> 3897 pieces, 199.0 -> 200.4
 MB). Of that, the panels look itself: against main's classic bake of the same commit (5424 nodes,
@@ -63,6 +67,11 @@ s_2_-5 1670765 -> 2016371 (+21 %), s_3_-6 765921 -> 882936 (+15 %), s_3_-5 14490
 (+13 %), s_-3_-5 1470397 -> 1651401 (+12 %). The new landmark and street-front meshes (Koneser,
 Galeria Wileńska, the Sobór, the Praga tenements; the New Town churches and blocks in s_-3_-5)
 join each sector's existing landmark mesh. Every site stays inside its check_mesh_quality budget.
+
+2026-12-05, the street-fronts pipeline's Dobra pilot (PR #1394, 13 houses in Powiśle built whole by
+`_mf_site`): s_0_-1 recorded in bytes only, 2202164 -> 2456989 (+12 %, CI's prebuilt bake), nodes
+and pieces unchanged (the houses join the sector's landmark mesh: no new draw calls). Each house
+is inside its check_fronts.gd budget.
 
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)

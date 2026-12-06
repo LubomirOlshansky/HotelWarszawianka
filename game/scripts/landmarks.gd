@@ -1631,6 +1631,12 @@ const INFO := {
 	"wiecha": ["Pasaż Wiecha",
 			"Deptak za Domami Towarowymi Centrum, nazwany na cześć Stefana Wiecheckiego „Wiecha”. Pawilony z witrynami pod blokami.",
 			"The walkway behind the Eastern Wall's stores, named after the writer Stefan Wiechecki, \"Wiech\". Shop pavilions under the slabs."],
+	"kamienica_johna": ["Kamienica Johna",
+		"Narożna kamienica z mansardą przy placu Zamkowym.",
+		"The mansard-roofed corner house on Castle Square."],
+	"kamienica_prazmowskich": ["Kamienica Prażmowskich",
+		"Rokokowa kamienica, w której mieści się Dom Literatury.",
+		"The Rococo town house that is home to the House of Literature."],
 	"niecala7": ["Rezydencja Opera · Niecała 7",
 			"Luksusowa kamienica z 2005 roku tuż przy Ogrodzie Saskim: kremowy tynk na miodowym piaskowcu, okrągłe balkony na żelaznych wspornikach i pergola nad łukiem od strony ogrodu.",
 			"A luxury block of 2005 beside the Saxon Garden: cream plaster on honey sandstone, round balconies on iron brackets and a pergola over the arc on the garden side."],
@@ -2612,6 +2618,8 @@ func _find_sites() -> void:
 	_add_site("warsaw_towers", [_landmark(INFO["warsaw_towers"][0])])
 	_find_dworzec_gdanski(_landmark(INFO["dworzec_gdanski"][0]))
 	_find_wola_offices()
+	_add_site("kamienica_johna", [_landmark("Kamienica Johna")])
+	_add_site("kamienica_prazmowskich", [_landmark("Kamienica Prażmowskich")])
 	_find_zoo_brama()
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_find_uw_kampus_quiet()
@@ -2662,6 +2670,8 @@ func _find_sites() -> void:
 	_find_photo_fronts()
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
 	_find_blocks()
+	# Houses the street-fronts pipeline read from photos (2026-12-05): game/data/street_fronts/.
+	_find_street_fronts()
 	# This quiet site comes after the existing picking IDs.
 	_add_site("galeria_wilenska", [_landmark("Galeria Wileńska")])
 	if not sites.is_empty() and sites[-1]["key"] == "galeria_wilenska":
@@ -3588,6 +3598,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_wiecha_swieta(s)
 			"warsztat_mirka":
 				_build_warsztat_mirka(s)
+			"kamienica_johna":
+				_build_kamienica_johna(s)
+			"kamienica_prazmowskich":
+				_build_kamienica_prazmowskich(s)
 			"niecala7":
 				_build_niecala7(s)
 			"orly":
@@ -3939,6 +3953,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 				elif s.has("fronts"):
 					_id = 0  # not tappable
 					_build_photo_fronts(s)
+				elif s.has("look"):
+					_id = 0  # not tappable
+					_mf_site(s, s["look"])
 				elif s.has("tower"):
 					_build_tower(s)
 					if (s["tower"] as Dictionary).has("on_block"):
