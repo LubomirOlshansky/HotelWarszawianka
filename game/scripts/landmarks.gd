@@ -434,12 +434,36 @@ const INFO := {
 	"helvetia": ["Helvetia",
 			"Dawny drapacz chmur przy Kopernika, odbudowany bez wieży.",
 			"The former Kopernika skyscraper, rebuilt without its tower."],
+	"gis": ["Główny Inspektorat Sanitarny", "Biura przy Targowej 65 z otwartym dziedzińcem.", "The public health offices at Targowa 65, around an open court."],
+	"poczta_praga": ["Poczta Praska", "Modernistyczna poczta przy Targowej z rzędem świetlików.", "The modernist Targowa post office with rows of rooflights."],
+	"urzad_marszalkowski": ["Urząd Marszałkowski", "Piaskowcowy gmach urzędu przy Brechta 3.", "The sandstone regional offices at Brechta 3."],
+	"arte_praga": ["Arte Praga", "Ośmiokondygnacyjny blok przy Markowskiej.", "An eight-storey apartment block on Markowska."],
+	"burke": ["Oficyna Burkego", "Drewniana oficyna przy Kawęczyńskiej 26.", "The timber courtyard house at Kawęczyńska 26."],
+	"medyczna": ["Szkoła Medyczna", "Niska szkoła wśród zieleni na Szmulowiźnie.", "A low medical school amid the greenery of Szmulowizna."],
 	"prokuratura_praga": ["Prokuratura Rejonowa Warszawa-Praga Północ",
 			"Dawna giełda mięsna przy Jagiellońskiej 5.",
 			"The former meat exchange at Jagiellońska 5."],
 	"kamienica_rozyckiego": ["Kamienica Juliana Różyckiego",
 			"Kamienica przy Kłopotowskiego 30, z dwiema oficynami.",
 			"A tenement with two court wings at Kłopotowskiego 30."],
+	"fort_legionow": ["Fort Legionów",
+			"Ceglana reduta z fosą przy Zakroczymskiej.",
+			"A brick redoubt and moat by Zakroczymska."],
+	"zoo_sloniarnia": ["Słoniarnia",
+			"Pawilon słoni pod wielobocznym dachem.",
+			"The elephant house under a faceted roof."],
+	"zoo_ptaszarnia": ["Ptaszarnia",
+			"Pawilon ptaków z Halą Wolnych Lotów.",
+			"The bird pavilion with a free-flight hall."],
+	"zoo_malpy": ["Małpy człekokształtne",
+			"Pawilon małp z dwoma skrzydłami od strony wybiegów.",
+			"The great ape pavilion with two wings facing the enclosures."],
+	"zoo_akwarium": ["Akwarium",
+			"Zabytkowy pawilon akwarium przy Jagiellońskiej.",
+			"The historic aquarium pavilion by Jagiellońska."],
+	"zoo_zabinscy": ["Willa Antoniny i Jana Żabińskich",
+			"W tej willi Żabińscy ukrywali ludzi uciekających z getta.",
+			"The Żabińskis sheltered Warsaw Ghetto escapees in this villa."],
 	"palac_pod_blacha": ["Pałac pod Blachą",
 			"Barokowy pałac na skarpie. Miedziany dach góruje nad dziedzińcem.",
 			"A Baroque palace with a copper roof above its court."],
@@ -2381,8 +2405,15 @@ func _find_sites() -> void:
 	_find_pod_sowami()
 	_find_manufaktura_praska()
 	_find_na_okrzei()
+	_find_praga_row221()
 	_find_prokuratura_praga(_landmark(INFO["prokuratura_praga"][0]))
 	_find_kamienica_rozyckiego(_landmark(INFO["kamienica_rozyckiego"][0]))
+	_find_fort_legionow()
+	_add_site("zoo_sloniarnia", [_landmark("Słoniarnia")])
+	_add_site("zoo_ptaszarnia", [_landmark("Ptaszarnia")])
+	_add_site("zoo_malpy", [_landmark("Małpy człekokształtne")])
+	_add_site("zoo_akwarium", [_landmark("Akwarium")])
+	_add_site("zoo_zabinscy", [_landmark("Willa Antoniny i Jana Żabińskich")])
 	_find_port_praski()
 	_add_site("pracownia_sztuk", [_landmark("Pracownia Sztuk Plastycznych")])
 	_add_site("usc_praga", [_landmark("Urząd Stanu Cywilnego Warszawa Praga-Północ")])
@@ -3749,10 +3780,34 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_build_manufaktura_praska(s)
 			"na_okrzei":
 				_build_na_okrzei(s)
+			"gis":
+				_build_gis(s)
+			"poczta_praga":
+				_build_poczta_praga(s)
+			"urzad_marszalkowski":
+				_build_urzad_marszalkowski(s)
+			"arte_praga":
+				_build_arte_praga(s)
+			"burke":
+				_build_burke(s)
+			"medyczna":
+				_build_medyczna(s)
 			"prokuratura_praga":
 				_build_prokuratura_praga(s)
 			"kamienica_rozyckiego":
 				_build_kamienica_rozyckiego(s)
+			"fort_legionow":
+				_build_fort_legionow(s)
+			"zoo_sloniarnia":
+				_build_zoo_sloniarnia(s)
+			"zoo_ptaszarnia":
+				_build_zoo_ptaszarnia(s)
+			"zoo_malpy":
+				_build_zoo_malpy(s)
+			"zoo_akwarium":
+				_build_zoo_akwarium(s)
+			"zoo_zabinscy":
+				_build_zoo_zabinscy(s)
 			"powszechny":
 				_build_powszechny(s)
 			"port_praski":

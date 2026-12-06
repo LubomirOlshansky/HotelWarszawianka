@@ -39,6 +39,10 @@ const BUDGET := {
 		"concept_tower": 2775, "kolmex_prime": 2700,  # Row 215 spec budgets
 		"mpwik": 1450,  # Row 218 spec budget
 		"dom_dziennikarza": 1400, "allegro": 3000, "katakumby": 800,  # Row 219 spec budgets
+		"fort_legionow": 1050, "zoo_sloniarnia": 1050, "zoo_ptaszarnia": 900,
+		"zoo_malpy": 820, "zoo_akwarium": 450, "zoo_zabinscy": 450,  # Row 220 pre-build specs
+		"gis": 1525, "poczta_praga": 1750, "urzad_marszalkowski": 2475,  # Row 221 spec budgets
+		"arte_praga": 2700, "burke": 400, "medyczna": 950,
 		"pomnik_reagana": 240,
 		"pomnik_dmowskiego": 280,
 		"pomnik_roweckiego": 190,
@@ -2047,6 +2051,50 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(-3147, -1941), Vector2(-3147, -2129), Vector2(-3090, -2020)]:
 		if row_219.has(_host_at(marks, at, {}).get("key", "")):
 			problems.append("Row 219: a neighbour or open court at %s is inside the replacement zone" % at)
+	# Row 220: one named OSM shell per site and two unnamed radial parts at the fort.
+	# These survey boxes have no LoD2 runs, but a run centred here follows the same ownership.
+	var row_220_centres := {
+		Vector2(-1181.99, -2576.07): "fort_legionow",
+		Vector2(-1147.2, -2560.9): "fort_legionow",
+		Vector2(-1191.1, -2539.7): "fort_legionow",
+		Vector2(-23.01, -2642.81): "zoo_sloniarnia",
+		Vector2(83.90, -2519.52): "zoo_ptaszarnia",
+		Vector2(149.03, -2619.63): "zoo_malpy",
+		Vector2(179.0, -2407.88): "zoo_akwarium",
+		Vector2(-3.18, -2377.42): "zoo_zabinscy",
+	}
+	for at: Vector2 in row_220_centres:
+		var key: String = row_220_centres[at]
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+			problems.append("%s: the OSM shell or roof at %s would stay" % [key, at])
+	# Entrance court and moat, the owl and crane enclosures, ape yard shelter,
+	# old monkey house by the aquarium, and the villa's neighbouring bird enclosure.
+	for at: Vector2 in [Vector2(-1199, -2596), Vector2(-1220, -2570), Vector2(-70, -2654),
+			Vector2(41, -2551), Vector2(157, -2564), Vector2(152, -2443), Vector2(12, -2345)]:
+		if marks.replaces(at):
+			problems.append("row 220: the adjoining yard or enclosure at %s would be dropped" % at)
+	# Row 221: OSM means and replacement bounds centres. The local LoD2 pack predates the
+	# northeast expansion. GIS replaces both mapped centres inside the otherwise open courtyard.
+	var row_221 := {
+		"gis": [Vector2(783.8, -2115.6), Vector2(780.3, -2114.9)],
+		"poczta_praga": [Vector2(733.7, -2205.8), Vector2(732.7, -2213.8)],
+		"urzad_marszalkowski": [Vector2(344.9, -2746.7), Vector2(346.85, -2750.0)],
+		"arte_praga": [Vector2(1440.2, -2148.1), Vector2(1444.35, -2150.75)],
+		"burke": [Vector2(2130.7, -2516.5), Vector2(2130.8, -2516.55)],
+		"medyczna": [Vector2(1655.65, -2241.9)],
+	}
+	for key: String in row_221:
+		for at: Vector2 in row_221[key]:
+			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: the shell or LoD2 run at %s survives its model" % [key, at])
+	for at: Vector2 in [Vector2(778.2, -2139.2), Vector2(794.2, -2093.9), Vector2(808.0, -2105.9),
+			Vector2(701.3, -2222.9), Vector2(755.9, -2178.3), Vector2(303.3, -2778.4),
+			Vector2(388.1, -2724.0), Vector2(1401.0, -2195.0), Vector2(2138.4, -2513.0),
+			Vector2(2119.9, -2505.5), Vector2(1734.3, -2240.6), Vector2(2172.3, -2620.9)]:
+		if row_221.has(_host_at(marks, at, {}).get("key", "")):
+			problems.append("row 221: neighbouring shell at %s would be replaced" % at)
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "swietochowski"):
+		problems.append("row 221: the east-edge villa is parked")
 
 
 func _check_railway_plaza(marks) -> void:
@@ -2123,6 +2171,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	var walls0 := map._wall_faces.size()
 	match key:
 		"mpwik", "dom_dziennikarza", "allegro", "katakumby":
+			marks.build(rec, Rect2(), key)
+		"fort_legionow", "zoo_sloniarnia", "zoo_ptaszarnia", "zoo_malpy", "zoo_akwarium", "zoo_zabinscy":
+			marks.build(rec, Rect2(), key)
+		"gis", "poczta_praga", "urzad_marszalkowski", "arte_praga", "burke", "medyczna":
 			marks.build(rec, Rect2(), key)
 		"palac_lubomirskich", "kamienica_krasinskich", "concept_tower", "kolmex_prime":
 			marks.build(rec, Rect2(), key)

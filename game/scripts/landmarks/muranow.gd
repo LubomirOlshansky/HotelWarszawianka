@@ -6719,3 +6719,109 @@ func _face_konwiktorska_4_terrace(deck: PackedVector2Array, floor_y: float, heig
 		var bays := _spread(0.8, span - 0.8, maxi(1, roundi(span / 4.0)))
 		kit_casements(bays, [_g + floor_y + 0.58], 2.45, 0.79, frame, glass, Bars.MULLION, false)
 		kit_ledge(0.14, span - 0.14, _g + height + 0.26, 0.13, Color("#77736a"), 0.024)
+# --- Fort Legionów (docs/landmarks/specs/fort_legionow.md) -------------------------------------
+
+func _find_fort_legionow() -> void:
+	var redoubt := _landmark("Fort Legionów")
+	if redoubt.size() < 3:
+		return
+	var east := _outline_at(Vector2(-1147.2, -2560.9))
+	var south := _outline_at(Vector2(-1191.1, -2539.7))
+	_add_site("fort_legionow", [redoubt, east, south])
+
+
+## The map's cutout preserves the entrance court. The upper deck rises toward the cloth roof.
+func _build_fort_legionow(site: Dictionary) -> void:
+	var zones: Array = site["zone"]
+	var ring := kit_ccw(zones[0])
+	_g = _ground_under(ring)
+	_mode = M_STONE
+	var brick := Color("#a46149")
+	var slate := Color("#4a4d57")
+	var centre := Vector2(-1182.0, -2576.2)
+	var shoulder := PackedVector2Array()
+	for point in ring:
+		shoulder.append(centre + (point - centre) * 0.67)
+	var wall_run := 0.0
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		# Only the two returns and the inner court wall receive the entrance wash.
+		if i >= 36 and i < 54:
+			kit_flood(FLOOD_WARM)
+		_wall(a, b, _g - 1.0, _g + 9.6, _out(ring, a, b), brick, wall_run)
+		_flood = false
+		wall_run += a.distance_to(b)
+	_slope(ring, ring, _g + 9.6, shoulder, _g + 10.6, slate)
+	_cap(shoulder, _g + 10.6, slate.lightened(0.035))
+	_collide(ring)
+	var canvas := Color("#e9e7de")
+	var skirt := _circle(centre, 12.0, 24)
+	var rise := _circle(centre, 4.8, 24)
+	_frustum(skirt, _g + 10.56, rise, _g + 12.4, canvas)
+	_pyramid(rise, _g + 12.4, _g + 15.2, canvas)
+	for i in range(1, zones.size()):
+		_fort_legionow_projection(kit_ccw(zones[i]), centre, brick)
+	_fort_legionow_facades(ring, brick)
+
+
+## Two attached radial volumes descend from the redoubt to the moat.
+func _fort_legionow_projection(ring: PackedVector2Array, centre: Vector2, brick: Color) -> void:
+	var outward := (_centre(ring) - centre).normalized()
+	var top := PackedVector3Array()
+	var high := -INF
+	var low := INF
+	for point in ring:
+		var distance := (point - centre).dot(outward)
+		high = maxf(high, distance)
+		low = minf(low, distance)
+	for point in ring:
+		var distance := (point - centre).dot(outward)
+		var y := lerpf(5.4, 2.6, inverse_lerp(low, high, distance))
+		top.append(Vector3(point.x, _g + y, point.y))
+	for i in ring.size():
+		var j := (i + 1) % ring.size()
+		var a := Vector3(ring[i].x, _g - 1.0, ring[i].y)
+		var b := Vector3(ring[j].x, _g - 1.0, ring[j].y)
+		var out := _out(ring, ring[i], ring[j])
+		_quad(a, b, top[j], top[i], Vector3(out.x, 0.0, out.y), brick)
+	var triangles := Geometry2D.triangulate_polygon(ring)
+	var roof_normal := Vector3(outward.x * 2.8, high - low, outward.y * 2.8).normalized()
+	for i in range(0, triangles.size(), 3):
+		_tri(top[triangles[i]], top[triangles[i + 1]], top[triangles[i + 2]], roof_normal,
+				Color("#946253"), Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+	_collide(ring)
+
+
+## Groups of arches follow the short tangent chords. The two traverses break the rhythm.
+func _fort_legionow_facades(ring: PackedVector2Array, brick: Color) -> void:
+	var frames := Color("#d5cbbb")
+	var accent := Color("#6c4237")
+	var glass := Color("#454847")
+	var outer_groups := [[0, 1, 2], [4, 5, 6], [8, 9, 10], [15, 16, 17],
+			[19, 20, 21], [25, 26, 27], [29, 30, 31], [33, 34, 35]]
+	for group: Array in outer_groups:
+		for j in group.size():
+			var i: int = group[j]
+			var a := ring[i]
+			var b := ring[i + 1]
+			var width := kit_front_out(a, b, _out(ring, a, b))
+			kit_night("public_dark", 9.6)
+			var rhythm := [1.0] if j != 2 else [1.0, -0.22]
+			var u: float = kit_rhythm(0.30, width - 0.30, rhythm)[0]
+			kit_tenement_window(u, _g + 5.25, 1.52, 0.64, frames, accent,
+					Head.ARCH, glass, Bars.MULLION)
+			if j != 1:
+				kit_panes([u], [_g + 2.0], 0.47, 0.65, glass, 0.06)
+			kit_shade(0.12, width - 0.12, _g + 9.46, 0.17, brick)
+	# The gate sits below the canvas on the short ends of the curved court wall.
+	for i: int in [36, 37, 39, 50, 52, 53]:
+		var a := ring[i]
+		var b := ring[i + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark", 9.6)
+		kit_casements(kit_rhythm(0.5, width - 0.5, [1, 1]), [_g + 5.5],
+				1.42, 0.44, frames, glass, Bars.MULLION, false)
+		if i == 39:
+			kit_gateway(width * 0.53, _g + 0.11, 2.72, 1.36, accent)
+			kit_lobby(width * 0.53 - 0.66, width * 0.53 + 0.66, 2.15, Color("#af916b"))
