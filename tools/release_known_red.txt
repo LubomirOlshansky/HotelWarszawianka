@@ -1,2 +1,5 @@
 # Local steps tools/release.sh lets through red, one per line: step | reason, and where it is tracked.
 # A line needs F's yes and goes away with its fix. Any other red step stops the build.
+kebab | build 19 (F 2026-12-06): only "4 ObjectDB instances were leaked at exit" warning, run passes; fix tracked in docs/changes/2026-12-06-build19-known-red.md
+ride | build 19 (F 2026-12-06): only "10 ObjectDB instances were leaked at exit" warning, run passes; fix tracked in docs/changes/2026-12-06-build19-known-red.md
+police-runs | build 19 (F 2026-12-06): P4 pull-over never reached on the Mac gate (stopped at frame -1, pull-over 295, caution 741); fix thread follows
