@@ -1,10 +1,37 @@
 {
   "_about": "Floors for the standard --bench route on a phone (tools/check_phone_bench.py): per model id, per quality as the bench header names it (a prefix: 'Auto→High' covers 'Auto→High (iPhone12,1)'). Raise a floor only after a measured run; lower one only with F's yes, and say why here.",
   "_why": {
-    "iPhone12,1": "iPhone 11, 2026-12-06 on main bd236443 (Debug, tools/device_run.sh, warm phone): Auto→High ×2 60.0 fps, 1% low 42.6; manual High ×2 57.4 / 40.7. Floors leave a few fps for heat. The G1b sharp ×1 image ran 35.2 / 21.3 the same hour (the iPhone 11 slowdown)."
+    "iPhone12,1": "iPhone 11, 2026-12-06 on main bd236443 (Debug, tools/device_run.sh, warm phone): Auto→High ×2 60.0 fps, 1% low 42.6; manual High ×2 57.4 / 40.7. Floors leave a few fps for heat. The G1b sharp ×1 image ran 35.2 / 21.3 the same hour (the iPhone 11 slowdown).",
+    "iPhone17,2": "iPhone 16 Pro Max, 2026-12-06 on 972ab40 (main 43cc91d + #1411; Debug, tools/device_run.sh): Auto→Ultra x2 60.0 fps, 1% low 48.9. Floors leave room for heat (a warming phone loses 3-6 fps over a few runs, 2026-12-07).",
+    "SM-A566B": "Samsung A56, 2026-12-06 on 972ab40 (local release APK with --bench, logcat): Auto→High 43.0 fps, 1% low 18.8 (42.2 on a first run); GPU-bound, 20.5 ms. Code notes once had 58.6 at High; not reproduced. Regression floor only: a steady paced 30/60 is the phone plan's target, judged separately.",
+    "A063": "Nothing Phone 1 (Adreno 642L), 2026-12-06 on 972ab40 (local release APK with --bench, logcat): Auto→Low 25.8 fps, 1% low 9.6 (25.9 first run). Regression floor only; the plan's target is a steady 30 at a cheaper Low."
   },
   "iPhone12,1": {
-    "Auto→High": {"fps": 55.0, "low": 36.0},
-    "High": {"fps": 55.0, "low": 36.0}
+    "Auto→High": {
+      "fps": 55.0,
+      "low": 36.0
+    },
+    "High": {
+      "fps": 55.0,
+      "low": 36.0
+    }
+  },
+  "iPhone17,2": {
+    "Auto→Ultra": {
+      "fps": 55.0,
+      "low": 40.0
+    }
+  },
+  "SM-A566B": {
+    "Auto→High": {
+      "fps": 38.0,
+      "low": 15.0
+    }
+  },
+  "A063": {
+    "Auto→Low": {
+      "fps": 22.0,
+      "low": 8.0
+    }
   }
 }
