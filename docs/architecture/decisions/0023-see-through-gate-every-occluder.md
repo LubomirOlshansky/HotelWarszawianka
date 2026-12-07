@@ -1,8 +1,8 @@
 # ADR-0023: The see-through gate opens for every occluder the ghost cuts (roofs and decks) and reaches ahead of the car
 
-- Status: proposed (lands with the "show the car behind buildings" PR)
+- Status: proposed (lands with #1431)
 - Date: 2026-12-07
-- PRs: the "show the car behind buildings" PR (F, 2026-12-07)
+- PRs: #1431 (show the car behind buildings, F 2026-12-07)
 - Area: graphics
 - Owner: game/scripts/follow_camera.gd (`ghost_gate`, `covered`, `peek_point`), game/shaders/ghost.gdshaderinc (the window's shape), main.gd `_update_ghost` (the wiring)
 - Guards: game/tools/check_ghost_gate.gd (verify step `ghostgate`: a deck the roof grid doesn't hold opens the window; a block hiding the street ahead opens it; main.gd's wiring; the shader's sweep)
@@ -45,4 +45,4 @@ pitch changes (the hidden stretch behind a front is height / tan(pitch)), or pho
 longer window flickers or ghosts too much in narrow streets.
 
 ## History
-- 2026-12-07: written with the "show the car behind buildings" PR (F's "the windows when the car is behind a building").
+- 2026-12-07: written with #1431 (F's "the windows when the car is behind a building").
