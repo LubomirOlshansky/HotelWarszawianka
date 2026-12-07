@@ -34,6 +34,10 @@ class LandingMap extends Node3D:
 	func in_water(_x: float, _z: float, _y: float) -> bool:
 		return false
 
+	## Metres into the water (0 on land): main.gd `_free_car_spot` keeps the car off the river (#1435).
+	func shore_distance(_x: float, _z: float) -> float:
+		return 0.0
+
 
 func _initialize() -> void:
 	verbose = "--verbose" in OS.get_cmdline_user_args()
