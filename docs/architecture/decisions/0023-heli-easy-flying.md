@@ -1,8 +1,8 @@
 # ADR-0023: The helicopter lifts itself over roofs ahead, brakes harder than it speeds up, and its camera waits under a held stick
 
-- Status: proposed (lands with the easy-flying PR)
+- Status: proposed (lands with #1432)
 - Date: 2026-12-07
-- PRs: the easy-flying PR
+- PRs: #1432
 - Area: gameplay
 - Owner: game/scripts/heli.gd (`_lift_step`, `_lift_slow`, `_ease_rate`), game/scripts/follow_camera.gd (`heli_yaw`)
 - Guards: game/tools/check_heli_handling.gd (verify step `helihandling`), game/tools/check_heli_switch.gd
@@ -39,4 +39,4 @@ Phone players still miss pads (then: a landing assist, one-thumb height), or a q
 low pass between towers.
 
 ## History
-- 2026-12-07: written with the easy-flying PR.
+- 2026-12-07: written with #1432.
