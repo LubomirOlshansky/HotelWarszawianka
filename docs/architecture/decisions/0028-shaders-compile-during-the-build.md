@@ -40,13 +40,14 @@ Chosen against:
 - Showing the city a few nodes per frame after the build: the same total time, only a moving bar.
 
 ## Consequences
-- The build's yielded frames each pay a small 3D draw (a quarter-size image) under the title.
-  On the software GPU that made the build slower (it draws on the CPU); on a phone the draw is a few
-  ms and the compiles run on the spare cores.
+- The compile time is not hidden, only moved: on the iPhone 11 the build steps grew from 16.6 s
+  to 35.2 s while the frozen frame went from 18,853 ms to ~195 ms, so a fresh install still takes
+  ~50 s to "tap to drive", now behind a moving bar instead of a frozen screen. Shortening it needs
+  fewer pipelines (fewer distinct shaders/variants) or pipelines that come pre-made.
 - Pipelines the build doesn't show (sectors streamed in later, effects added in play) still compile
   when they first appear, as before; they are a few per sector, not the whole city.
 - The cloud test: first city frame 46 s -> 4 s; the title's wait then ran frames and ended on its
-  own limit. Phone numbers go in History when measured.
+  own limit.
 
 ## Revisit when
 - A Godot upgrade precompiles pipelines for code-built meshes and material overrides at load
@@ -55,3 +56,6 @@ Chosen against:
 
 ## History
 - 2026-12-07: written (the first-launch freeze, iPhone 11 fresh install 18.9 s frame).
+- 2026-12-07: iPhone 11, two fresh installs of #1436: launch to title ready 49.6 / 50.3 s (before
+  47-51 s); build steps 35.2 / 35.3 s (before 16.6); first city frame 198 / 191 ms, 115 pipelines,
+  12 compiled on draw; start sectors 2.5 / 2.7 s (before 18-19). Freeze gone, total unchanged.
