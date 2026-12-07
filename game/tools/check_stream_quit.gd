@@ -35,12 +35,21 @@ const MIN_STOP_MS := 300
 var problems: Array[String] = []
 
 
+## A minimal prebuilt scene keeps this worker test independent of the asset bake.
+class PrebuiltFixture extends SectorStreamer:
+	var scene_path: String
+
+	func _scene_path(_key: Vector2i) -> String:
+		return scene_path
+
+
 func _initialize() -> void:
 	_run()
 
 
 func _run() -> void:
 	await process_frame
+	await _prebuilt_jump()
 	var index: Variant = JSON.parse_string(FileAccess.get_file_as_string(SectorStreamer.INDEX_JSON))
 	if not index is Dictionary:
 		print("check_stream_quit: FAIL (no %s: run tools/bake_sectors.py)" % SectorStreamer.INDEX_JSON)
@@ -101,6 +110,47 @@ func _run() -> void:
 			print("check_stream_quit: " + p)
 		print("check_stream_quit: FAIL (%d problems)" % problems.size())
 		quit(1)
+
+
+## Park the worker just before its load to prove what it does when a jump wakes it up.
+func _prebuilt_jump() -> void:
+	var path := "user://check_stream_quit_%d.scn" % OS.get_process_id()
+	var node := Node3D.new()
+	var scene := PackedScene.new()
+	scene.pack(node)
+	node.free()
+	if ResourceSaver.save(scene, path) != OK:
+		problems.append("D08 could not save the prebuilt scene fixture")
+		return
+	var key := Vector2i.ZERO
+	var other := Vector2i.RIGHT
+	for need: Vector2i in [other, key]:
+		var streamer := PrebuiltFixture.new()
+		streamer.prebuilt = true
+		streamer.gate_pieces = false
+		streamer.scene_path = path
+		streamer._sectors = Node3D.new()
+		streamer.add_child(streamer._sectors)
+		root.add_child(streamer)
+		streamer._state[key] = {"s": SectorStreamer.LOADING}
+		streamer._task_key = key
+		streamer._thread = Thread.new()
+		streamer._thread.start(func() -> void:
+			streamer._wait_gate()
+			streamer._make(key))
+		while not streamer._gate_waiting:
+			await process_frame
+		streamer._drop_task(need)
+		if need == other:
+			if streamer._state[key]["s"] != SectorStreamer.WANTED or streamer._task_t[1] != 0:
+				problems.append("D08 a jump to another sector loaded the old prebuilt scene before requeuing it")
+			streamer._make(other)
+			if streamer._task_root == null:
+				problems.append("D08 the old task's abort also blocked the destination load")
+		elif streamer._state[key]["s"] != SectorStreamer.ADDING:
+			problems.append("D08 a jump to the worker's own sector did not keep its scene")
+		streamer.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
 ## Starts the streamer's worker on `key` as `_poll_worker` does, lets it run `after_ms`, then takes

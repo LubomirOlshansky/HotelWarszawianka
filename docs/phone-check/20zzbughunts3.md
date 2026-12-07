@@ -1,0 +1,2 @@
+part: 1
+| 20zzbughunts3 | With a gamepad: open the phone and leave it with B, play Kemal's counter, the Palm and padel with the pad, move the Traffic slider; on touch: close the phone by tapping the minimap, long-press MY CAR on the map; park under a flyover, close the app and Continue | everything answers the pad; the phone closes without opening the map; MY CAR does not teleport; the car comes back under the flyover, not on the deck | bug hunt S3 PR |

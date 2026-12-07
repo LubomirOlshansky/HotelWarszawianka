@@ -336,6 +336,7 @@ var _status_hint_en: Label
 var _status_bar: ColorRect
 var _status_track: Control
 var _status_badge: Label
+var _status_chase := false
 ## The status line's ✕ (`press_abort`): the first tap arms it for ABORT_CONFIRM_S, the second drops.
 var _status_abort: Button
 ## s left of an armed ✕; 0 when not armed.
@@ -738,6 +739,7 @@ func _ready() -> void:
 	add_child(_phone_button)
 	phone_hub = PhoneHub.new()
 	phone_hub.name = "PhoneHub"
+	phone_hub.closed.connect(func() -> void: _map_tap.clear())
 	phone_hub.pt = pt
 	phone_hub.safe = _safe
 	phone_hub.local_clock = func() -> Dictionary: return local_clock.call() if local_clock.is_valid() else {"hour": 12.0}
@@ -2549,9 +2551,10 @@ func _paint_face(c: Control, tex: Texture2D, letter: String, accent: Color, r: f
 
 ## The running mission or race: where to, the clock, the distance, a hint, how much of the
 ## hold-still is done (0..1), and an optional badge (race position). Loop 2e: the hint in
-## Polish, `hint_en` under it in English.
+## Polish, `hint_en` under it in English. `chase` selects the race/chase message rules.
 func show_status(title: String, clock: String, distance: String, hint: String, progress: float, accent: Color,
-		badge := "", icons := {}, hint_en := "") -> void:
+		badge := "", icons := {}, hint_en := "", chase := false) -> void:
+	_status_chase = chase
 	accent = Access.tint(accent)  # colour-safe (access.gd)
 	hint = Lang.pick(hint, hint_en)
 	hint_en = ""
@@ -4081,6 +4084,7 @@ func release_all() -> void:
 	_free_touches.clear()
 	_pinch_wait = -1
 	_taps.clear()
+	_map_tap.clear()
 	_pad.queue_redraw()
 
 
@@ -4178,7 +4182,8 @@ func _input(event: InputEvent) -> void:
 			ghost_finger(false)
 	if away:
 		return
-	if settings_open() or full_map_open():
+	# Astra bug hunt 2026-12-07 C05: the phone scrim closes on press and owns the entire tap.
+	if settings_open() or full_map_open() or phone_open():
 		return  # the panel's buttons take every touch; nothing steers under it
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
@@ -5671,11 +5676,12 @@ func radio_touched() -> void:
 
 
 ## The context now (messages.gd): a scripted moment (`hush`), a chase (the police after the car or
-## searching, a race's position badge, the countdown banner), a quest (the status card, `quest_on`).
+## searching, an active race, the countdown banner), a quest (the status card, `quest_on`).
 func context_now() -> int:
 	var status := bool(_wants.get(_status, false))
+	# Astra bug hunt 2026-12-07 C17: progress badges do not silence notebook finds.
 	var chase := _koguty_mode == 1 or _koguty_mode == 2 or bool(_wants.get(_banner, false)) \
-			or (status and _status_badge.text != "")
+			or (status and _status_chase)
 	return Messages.context_of(status or _quest_now, chase, hush)
 
 

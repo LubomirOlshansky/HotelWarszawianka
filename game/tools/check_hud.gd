@@ -1151,15 +1151,22 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 			fm._process(0.05)
 			t += 0.05
 	var cases := [["let go early", 0.3, "early"], ["dragged", 1.0, "drag"], ["two fingers", 1.0, "two"],
-			["refused", 1.0, "refused"], ["held", 1.0, "held"]]
+			["refused", 1.0, "refused"], ["held", 1.0, "held"], ["C07 MY CAR held", 1.0, "car"]]
 	for c: Array in cases:
 		hud.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array())
 		await process_frame
 		got.clear()
 		var why: Array = ["Nie teraz", "Not now"] if c[2] == "refused" else []
 		fm.can_teleport = func() -> Array: return why
-		var want: Vector2 = fm.to_map(mid)
-		touch.call(0, mid, true)
+		var at := mid
+		if c[2] == "car":
+			fm.show_span(200.0)
+			var button: Button = fm._car_btn
+			at = button.get_global_rect().get_center()
+			if not button.visible or not fm.on_map(fm.to_map(at)):
+				problems.append("%s hold C07: MY CAR is not over a teleportable spot" % where)
+		var want: Vector2 = fm.to_map(at)
+		touch.call(0, at, true)
 		if c[2] == "drag":
 			var d := InputEventScreenDrag.new()
 			d.index = 0
@@ -1178,7 +1185,7 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 				for k in rs:
 					if k != "note" and (rs[k] as Rect2).intersects(rs["note"]):
 						problems.append("%s hold: the note and %s overlap" % [where, k])
-		touch.call(0, mid, false)
+		touch.call(0, at, false)
 		touch.call(1, mid, false)
 		var want_n := 1 if c[2] == "held" else 0
 		if got.size() != want_n:

@@ -30,6 +30,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_side_jobs.gd [-- --verbose]
 
 const CourierRace := preload("res://scripts/courier_race.gd")
+const Jobs := preload("res://scripts/jobs.gd")
 const TOD := preload("res://scripts/time_of_day.gd")
 const RoundupJob := preload("res://scripts/roundup_job.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
@@ -111,6 +112,7 @@ func _expect(ok: bool, what: String) -> void:
 func _run() -> void:
 	await process_frame
 	_check_race_rules()
+	await _check_route_timeout()
 	await _check_race()
 	_check_roundup_rules()
 	_play()
@@ -157,6 +159,38 @@ func _run() -> void:
 
 
 # 1. ------------------------------------------------------------------------------------------
+
+## The timeout returns control while a deliberately slow route is still working.
+func _check_route_timeout() -> void:
+	var jobs := Jobs.new()
+	var cr := CourierRace.new()
+	jobs.courier = cr
+	root.add_child(cr)
+	var started := Semaphore.new()
+	var finished := Semaphore.new()
+	var task := WorkerThreadPool.add_task(func() -> void:
+		started.post()
+		OS.delay_msec(250)
+		finished.post())
+	cr._task = task
+	cr.state = CourierRace.State.ROUTING
+	started.wait()
+	var start := Time.get_ticks_msec()
+	jobs._tick(CourierRace.ROUTE_WAIT + 0.1)
+	var waited := Time.get_ticks_msec() - start
+	print("E24 courier timeout step: %d ms" % waited)
+	var returned_early := not finished.try_wait()
+	_expect(cr.state == CourierRace.State.IDLE and returned_early,
+			"E24 courier timeout waited %d ms for the route worker" % waited)
+	if returned_early:
+		while not WorkerThreadPool.is_task_completed(task):
+			await process_frame
+		jobs._tick(0.0)
+		_expect(cr._abandoned.is_empty() and cr.state == CourierRace.State.IDLE,
+				"E24 the jobs tick did not reap the finished route while the courier was idle")
+	cr.free()
+	jobs.free()
+
 
 func _check_race_rules() -> void:
 	_expect(not CourierRace.challenges(false, 0.1), "a challenge by day")
@@ -477,7 +511,12 @@ func _check_roundup(sf: Storefronts, map: Fakes.FlatMap, wallet: Wallet) -> void
 	rs = wallet.respect
 	_drive_round(ru, car, dep, 0.0, 1)
 	var unl := ru.unloaded
+	car.global_position = sf.scooters[ru.targets[0]]["at"]
+	ru._process(DT)
+	_expect(ru.boot == 1, "one Leżak in the boot before giving up")
 	hud.abort_pressed.emit()
+	var still_gone := picked.filter(func(i: int) -> bool: return sf.scooters[i].get("gone", false))
+	_expect(still_gone.size() == unl, "giving up the round-up puts the boot's Leżak back and leaves only unloaded ones gone")
 	_expect(ru.idle() and wallet.zl - zl == unl * 8 and wallet.respect == rs and unl > 0,
 			"✕ after %d unloaded paid %d zł, %d respect" % [unl, wallet.zl - zl, wallet.respect - rs])
 	# Nothing in the day.
@@ -628,9 +667,10 @@ class PlayStore extends Node:
 		s["gone"] = true
 		collected.append(i)
 
-	func restore_collected() -> int:
+	func restore_collected(indices: Array[int] = []) -> int:
 		var n := 0
-		for s in scooters:
+		for i: int in range(scooters.size()) if indices.is_empty() else indices:
+			var s := scooters[i]
 			if s.get("gone", false):
 				n += 1
 				s.erase("gone")
@@ -1240,7 +1280,10 @@ func _p_abort() -> void:
 	_ok(_hud.toasts.back() == "Koniec zbierania · +40 zł" and _hud.toasts_en.back() == "Round-up given up · +40 zł", "✕: the toast")
 	_ok(_hud.status_title == "" and _hud.pois == 0 and not _ru._beacon.visible and not _ru.has_target() and _dir.targeted() == null, "✕: status, pins, ring, target down")
 	_ok(not _calls._held() and _pj.dirty == dirty + 1 and _ru.boot == 0 and _ru.targets.is_empty() and _ru.done == done and _ru.depots[0]["cool"], "✕: calls free, jobs told, boot and targets empty, done the same, cool")
-	_ok(_ps.collected.size() == 7 and _ps.collected.all(func(i: int) -> bool: return _ps.scooters[i].get("gone", false)), "✕: the seven picked up stay gone")
+	_ok(_ps.collected.size() == 7 and _ps.collected.slice(0, 5).all(
+			func(i: int) -> bool: return _ps.scooters[i].get("gone", false))
+			and _ps.collected.slice(5).all(func(i: int) -> bool: return not _ps.scooters[i].get("gone", false)),
+			"✕: the two in the boot go back to the street and the five unloaded stay gone")
 	_rig()
 	_ok(_start_round(0), "GO! for the empty ✕")
 	_hud.abort_pressed.emit()
@@ -1275,6 +1318,9 @@ func _p_morning() -> void:
 		_put(_lez(_ru.targets[0]))
 		_frames(DT)
 	_ok(_ps.collected.size() == 2, "two Leżaks picked up")
+	_put(_dep(0))
+	_frames(DT)
+	_ok(_ru.unloaded == 2, "the morning test leaves two Leżaks at the depot")
 	_hud.abort_pressed.emit()
 	_put(FAR)
 	_tod.mode = 0

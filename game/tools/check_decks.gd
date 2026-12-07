@@ -745,6 +745,16 @@ func _view() -> void:
 		_fail("view: the canvas is %d wide at 2532x1170, want 467" % v.W)
 	print("check_decks: the view's perfect set: %s avg %.1f in %d frames, at most %d rects a frame (%s)" % [
 			(got[0] as Dictionary).get("tier_id", "?") if not got.is_empty() else "-", float((got[0] as Dictionary).get("avg", 0.0)) if not got.is_empty() else 0.0, n, top, top_at])
+	got.clear()
+	shut[0] = false
+	v.start(11, true)
+	n = 0
+	while v.sim.phase != Sim.DONE and n < 20000:
+		v._process(1.0 / 60.0)
+		n += 1
+	v.leave()
+	if not shut[0] or got.size() != 1 or int(got[0]["tier"]) != 3:
+		_fail("the ✕ during a DJ set's result delay reports the finished set once")
 	# The ✕ leaves at once: closed, no finished.
 	got.clear()
 	shut[0] = false
@@ -754,7 +764,31 @@ func _view() -> void:
 		v._process(1.0 / 60.0)
 	if not Art.loaded():
 		_fail("look: the sheets are not loaded in a second set")
-	v.leave()
+	var motion := InputEventJoypadMotion.new()
+	preload("res://scripts/gamepad.gd").install()
+	motion.axis = JOY_AXIS_LEFT_X
+	motion.axis_value = 1.0
+	Input.parse_input_event(motion.duplicate() as InputEventJoypadMotion)
+	Input.flush_buffered_events()
+	var fader := InputEventJoypadButton.new()
+	fader.button_index = JOY_BUTTON_DPAD_RIGHT
+	fader.pressed = true
+	v._input(fader)
+	v._feed()
+	if v.sim.in_jog_key != 1 or v.sim.in_xf_key != 1:
+		_fail("E14: the stick and D-pad did not move the Decks jog wheel and crossfader")
+	motion.axis_value = 0.0
+	Input.parse_input_event(motion.duplicate() as InputEventJoypadMotion)
+	Input.flush_buffered_events()
+	fader.pressed = false
+	v._input(fader)
+	var back := InputEventJoypadButton.new()
+	back.button_index = JOY_BUTTON_B
+	back.pressed = true
+	v._input(back)
+	if v.inside:
+		_fail("E14: pad B did not leave Decks")
+		v.leave()
 	if not got.is_empty() or not shut[0] or v.inside or v.sim != null or v.is_processing():
 		_fail("view: the ✕ gave finished %d, closed %s, inside %s" % [got.size(), shut[0], v.inside])
 	if Art.loaded() or v._fp.solid != null:

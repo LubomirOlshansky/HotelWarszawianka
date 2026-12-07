@@ -26,6 +26,7 @@ extends Node
 ## Cost: while it is up the city's 3D is off and the frame is two 2D canvases of about 467 x 216
 ## px (about 600 untextured rects); nothing per frame while it is closed.
 
+const Gamepad := preload("res://scripts/gamepad.gd")
 const Stand := preload("res://scripts/kebab_stand.gd")
 const Kit := preload("res://scripts/pixel_kit.gd")
 const Lang := preload("res://scripts/lang.gd")
@@ -72,6 +73,8 @@ var _wipe := 1.0
 var _leaving := false
 var _finger := false
 var _key_finger := false
+var _pad_finger := false
+var _pad_choice := 0
 var _zoom_t := 0.0
 var _zoom_at := Vector2.ZERO
 var _face := "smile"
@@ -107,6 +110,8 @@ func open(id := "kemal", who := true, wish := Vector2i(-1, -1), payer := "") -> 
 	_leaving = false
 	_finger = false
 	_key_finger = false
+	_pad_finger = false
+	_pad_choice = 0
 	_zoom_t = 0.0
 	_face = "smile"
 	_last_phase = -1
@@ -114,6 +119,8 @@ func open(id := "kemal", who := true, wish := Vector2i(-1, -1), payer := "") -> 
 	_auto_t = 0.0
 	inside = true
 	_layer.visible = true
+	# Astra bug hunt 2026-12-07 C25: render the counter only while it is in use.
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_resize()
 	set_process(true)
 	_log("open %s" % id)
@@ -191,12 +198,14 @@ func hide_now() -> void:
 	inside = false
 	if _layer != null:
 		_layer.visible = false
+		_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	set_process(false)
 
 
 func _close() -> void:
 	inside = false
 	_layer.visible = false
+	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	set_process(false)
 	finished.emit(stand.result())
 
@@ -228,7 +237,7 @@ func _build() -> void:
 	_vp.transparent_bg = false
 	_vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	_vp.snap_2d_transforms_to_pixel = true
-	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_vp)
 	_scene = Node2D.new()
 	_scene.draw.connect(_draw_scene)
@@ -302,7 +311,7 @@ func _process(dt: float) -> void:
 	else:
 		_wipe = maxf(0.0, _wipe - dt / WIPE_S)
 		if _wipe <= 0.0 or auto_play:
-			stand.tick(dt, _finger or _key_finger)
+			stand.tick(dt, _finger or _key_finger or _pad_finger)
 	_react(dt)
 	if auto_play and stand.phase == Stand.Phase.DONE and not _leaving:
 		_auto_t += dt
@@ -376,7 +385,11 @@ func _input(event: InputEvent) -> void:
 	if not inside or _leaving:
 		return
 	var vp := get_viewport()
-	if event is InputEventScreenTouch:
+	Gamepad.note(event)
+	if event is InputEventJoypadButton:
+		_pad_input(event as InputEventJoypadButton)
+		vp.set_input_as_handled()
+	elif event is InputEventScreenTouch:
 		var e := event as InputEventScreenTouch
 		if e.index != 0:
 			return
@@ -398,6 +411,34 @@ func _input(event: InputEvent) -> void:
 		elif k.pressed and (k.keycode == KEY_ENTER or k.keycode == KEY_KP_ENTER):
 			_leave()
 		vp.set_input_as_handled()
+
+
+## Astra bug hunt 2026-12-07 C08: the pad uses the counter's existing picks, pour and leave.
+func _pad_input(button: InputEventJoypadButton) -> void:
+	if button.button_index == JOY_BUTTON_A:
+		_pad_finger = button.pressed and stand.phase == Stand.Phase.POUR
+		if not button.pressed:
+			return
+		match stand.phase:
+			Stand.Phase.HELLO:
+				stand.tap_hello()
+			Stand.Phase.DONE:
+				_leave()
+			_:
+				_tap("pick", _pad_choice)
+	elif button.pressed and button.button_index == JOY_BUTTON_B:
+		_leave()
+	elif button.pressed and button.button_index in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+		var count := 0
+		match stand.phase:
+			Stand.Phase.DISH:
+				count = stand.dishes().size()
+			Stand.Phase.SAUCE:
+				count = stand.sauces().size()
+			Stand.Phase.WHO:
+				count = 2
+		if count > 0:
+			_pad_choice = wrapi(_pad_choice + (1 if button.button_index == JOY_BUTTON_DPAD_RIGHT else -1), 0, count)
 
 
 func _down(c: Vector2) -> void:
@@ -432,6 +473,7 @@ func _tap(what: String, i: int) -> void:
 	match what:
 		"pick":
 			if stand.pick(i):
+				_pad_choice = 0
 				_cue("tick")
 		"leave":
 			_leave()
@@ -981,7 +1023,7 @@ func _dish_art(id: String, cx: float, base: float, s: float, progress: float, sa
 ## streaming while the finger is down. Outlined, so the white garlic bottle reads on the shirt.
 func _pour_hand(cx: float, base: float, sc: Color) -> void:
 	var p := _pen
-	var pouring := (_finger or _key_finger or ((stand.auto_pour or stand.auto_play) and stand.t >= 0.5)) and stand.pour == ""
+	var pouring := (_finger or _key_finger or _pad_finger or ((stand.auto_pour or stand.auto_play) and stand.t >= 0.5)) and stand.pour == ""
 	var nx := cx + 2.0
 	var ny := base - 30.0
 	var hx := cx + 22.0
@@ -1176,6 +1218,8 @@ func _buttons(labels: Array, left: float, right: float) -> void:
 	for i in n:
 		var x := x0 + i * (bw + gap)
 		p.button(x, BTN_Y, bw, str(labels[i]), true, BTN_H, _press == i and _press_t > 0.0)
+		if Gamepad.in_use() and _pad_choice == i:
+			p.rect(x, BTN_Y - 3, bw, 2, Kit.GOLD)
 		_hit(_grow(Rect2(x, BTN_Y, bw, BTN_H)), i, "pick")
 
 

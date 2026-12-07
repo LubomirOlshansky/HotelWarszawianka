@@ -1,0 +1,14 @@
+- Continue puts a car parked under a flyover back under it, not on the deck above.
+- A gamepad now works in the phone, at Kemal's counter, the Palm, Kemal's window, padel, pong, the DJ set and the Traffic and Rivals sliders.
+- Results are no longer lost when you tap ✕ right after a pong win or a DJ set, or close the game on a lost drag's card.
+- Smoother tows and teleports, shower drying and first loads; the English rescue card shows the time, score and pay.
+
+## Backlog
+- fixed: Astra bug hunt 2026-12-07 (https://claude.ai/artifact/QcKusLUJAERAmGJnajCikX) S3 rows, written by Codex gpt-6.2-sol high, each behind a regression fact that failed first, reviewed by Opus. Saves and money: S3-1 Continue keeps the car's height (wallet session y, main `_start_height`); S3-2 a lost drag's halved pot is saved and paid once; S3-3 ✕ after a pong win or DJ set settles the result; S3-4 and S3-14 First Steps reward and the first garage visit saved with the payout or visit; S3-5 an interrupted restore keeps the damaged primary until the backup replaces it; S3-6 a newer-version save warns that this session will not save; S3-7 a failed settings write keeps a stats opt-out; S3-8 the rooftop mixtape row no longer opens the historical tapes; S3-33 an interrupted padel replay resumes after 2 min; S3-34 the next friend's call priority is saved; S3-35 giving up the round-up returns the boot's scooters
+- fixed: UI and input: S3-9 tapping the minimap to close the phone no longer opens the map; S3-10 pad hold + Y + B and a long press on MY CAR no longer teleport; S3-11 Android Back in QUESTS returns to the map; S3-12 a refused CALL keeps the pin; S3-13 a new passenger starts with fresh filters; S3-15 the shopper's 1/3 badge is not a chase; S3-16 opening the full map counts for the hints; S3-17 the kebab stand's viewport stops rendering when closed; S3-19 pad paths for the phone, counters, padel, pong, decks and the two sliders; S3-20 analogue boat throttle; S3-23 Fotka neutralises the boat; S3-24 touch rocket start
+- fixed: driving and perf: S3-21 heli landing avoids traffic cars; S3-22 police enforce on the drive to the pontoon; S3-25 escort offences cleared; S3-27 pull-over chaser on the same level; S3-28 Auto quality re-samples after resume; S3-29 a jump aborts the old prebuilt load; S3-30 drying throttled; S3-31 pack path scans on the worker; S3-32 colliders only for cars on the player's level; S3-36 the false-start timer belongs to its attempt; S3-37 courier timeout no longer waits for the worker; S3-38 English rescue card
+- found: S3-18 (settings feedback card after a language switch) is not a bug on Godot 4.7.2 (a freed reference compares equal to null)
+- found: S3-26 roadside assistance on the boat, parked for F (docs/questions/2026-12-07-boat-roadside-help.md)
+
+## Decisions
+- none: bug fixes inside existing owners; wallet writes moved into wallet.gd methods (the architecture ratchet stays at 104)

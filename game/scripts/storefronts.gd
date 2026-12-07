@@ -2047,12 +2047,12 @@ func collect(i: int) -> void:
 		sfx.play_at("scooter_clatter", at)
 
 
-## The collected Leżaks lie about again (by the next morning: roundup_job.gd calls it by day).
-## Returns how many came back.
-func restore_collected() -> int:
+## Return the given Leżaks, or all collected Leżaks when the morning passes no indices.
+## The count tells the round-up what came back.
+func restore_collected(indices: Array[int] = []) -> int:
 	var keys := {}
 	var n := 0
-	for i in scooters.size():
+	for i: int in range(scooters.size()) if indices.is_empty() else indices:
 		var s := scooters[i]
 		if not s.get("gone", false):
 			continue

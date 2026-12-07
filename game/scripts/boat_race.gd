@@ -1256,7 +1256,8 @@ func _drive_rival(k: int, dt: float) -> void:
 	var i := mini(int(r["next"]), rings.size() - 1)
 	if bool(r["finished"]):
 		# Ease off down the river after the line.
-		b.target_dir = Vector3(flow_dir.x, 0.0, flow_dir.y) * 0.3
+		b.target_dir = Vector3(flow_dir.x, 0.0, flow_dir.y)
+		b.throttle = 0.4  # Astra bug hunt 2026-12-07 B-06: the old 0.3 / 0.75 thrust.
 		return
 	var g: Dictionary = rings[i]
 	var aim := _ring_aim(k, i, cfg)
@@ -1522,7 +1523,7 @@ func _status() -> void:
 	var rh := mini(int(r["rhythm"]), RHYTHM_MAX)
 	status(NAME, _clock_text(clock_t), "%d/%d" % [done, total],
 			["Pudła %s · Rytm ×%d · Szprotki %d" % [marks, rh, sprats], "Misses %s · Rhythm ×%d · Sprats %d" % [marks, rh, sprats]],
-			float(r["li"]) / float(line.size() - 1), Color(0, 0, 0, 0), ["1ST", "2ND", "3RD", "4TH"][place - 1])
+			float(r["li"]) / float(line.size() - 1), Color(0, 0, 0, 0), ["1ST", "2ND", "3RD", "4TH"][place - 1], {}, true)
 	var dots := PackedVector2Array()
 	var cols := PackedColorArray()
 	for k in range(1, boats.size()):

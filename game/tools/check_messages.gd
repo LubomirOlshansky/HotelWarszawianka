@@ -187,10 +187,19 @@ func _check_hud() -> void:
 	_tick(hud, b, Messages.CALL_SETTLE + 1.0)
 	_expect(hud.call_ok(), "hud: no call may ring in free roam")
 
+	hud.show_status("Personal shopper", "1:00", "100 m", "", 0.0, Color.CYAN, "1/3")
+	_tick(hud, b, 0.2)
+	hud.find_toast("New entry")
+	_tick(hud, b, hud.TOAST_GLANCE + 0.2)
+	_expect(hud.messages.context == Messages.QUEST and hud.messages.queued() == 0 and hud._toast.text == "New entry",
+			"C17: the shopper's progress badge deferred a notebook find")
+	hud.clear_all()
+
 	# F's night race (IMG_7733): the race's status with its position, the police chase's pill and
 	# koguty, the COTAM pin, the partner's line, the radio's news, the GPS joke and an easter egg.
 	hud.show_status("PARKING POD NARODOWYM · WYŚCIG", "", "2523 m", "Bądź pierwszy", 0.0, Color("#38f6ff"), "2/9", {},
-			"Be first there")
+			"Be first there", true)
+	_expect(hud.context_now() == Messages.CHASE, "C17: an explicitly marked race did not use chase message rules")
 	hud.set_koguty(1, 1)
 	hud.police_pill("UCIEKAJ", "GET AWAY", 0.3, 1)
 	_tick(hud, b, 0.2)
@@ -283,10 +292,10 @@ func _check_hud() -> void:
 	_expect(not hud._status_hint.visible, "the quest card's hint never folded away")
 	var folded_h: float = hud._status.get_combined_minimum_size().y
 	_expect(folded_h < open_h - 10.0 * pt, "the folded quest card isn't smaller (%.0f vs %.0f pt)" % [folded_h / pt, open_h / pt])
-	hud.show_status("WYŚCIG · Seba", "0:42", "620 m", "Seba: 40 m za tobą", 0.0, Color("#b45cff"), "2/9")
+	hud.show_status("WYŚCIG · Seba", "0:42", "620 m", "Seba: 40 m za tobą", 0.0, Color("#b45cff"), "2/9", {}, "", true)
 	_expect(hud._status_hint.visible, "a new hint didn't open the card")
 	_tick(hud, b, 12.0)
-	hud.show_status("WYŚCIG · Seba", "0:30", "500 m", "Seba: 35 m za tobą", 0.0, Color("#b45cff"), "2/9")
+	hud.show_status("WYŚCIG · Seba", "0:30", "500 m", "Seba: 35 m za tobą", 0.0, Color("#b45cff"), "2/9", {}, "", true)
 	_expect(not hud._status_hint.visible, "a hint that only counted opened the card again")
 	print("quest card: %.0f pt open, %.0f pt folded" % [open_h / pt, folded_h / pt])
 

@@ -479,6 +479,8 @@ var _rival_k := 1.0
 ## His run\'s time from the line (s): shown on the card when you beat him before he crossed.
 var _rival_time := 0.0
 var _tree: DragTree
+## The false-start lights timeout belongs to the attempt that armed it.
+var _drag_attempt := 0
 var _tacho: DragTacho
 var _gate: MeshInstance3D
 var _tree_t := 0.0
@@ -1397,9 +1399,9 @@ func stop_spot() -> Vector3:
 	return Vector3.INF
 
 
-func _status(title: String, hint: String, hint_en: String, at: Vector3, to: Vector3, tint: Color, badge := "") -> void:
+func _status(title: String, hint: String, hint_en: String, at: Vector3, to: Vector3, tint: Color, badge := "", chase := false) -> void:
 	var m := roundi(Vector2(at.x, at.z).distance_to(Vector2(to.x, to.z)))
-	status(title, night_bar(), "%d m" % m, [hint, hint_en], _hold_t / HOLD, tint, badge)
+	status(title, night_bar(), "%d m" % m, [hint, hint_en], _hold_t / HOLD, tint, badge, {}, chase)
 
 
 ## Which of the night's five beats (PIPS) a stage is.
@@ -2256,7 +2258,7 @@ func _t_race(dt: float, at: Vector3) -> void:
 	var p := _race.place_of(_player_left()) if _race != null else 1
 	var n := _racers.size() + 1
 	_status("%s · WYŚCIG" % String(meets[1]["name"][0]).to_upper(), "Bądź pierwszy na miejscu", "Be first there",
-			at, goal, PIN_COLOUR, "%d/%d" % [p, n] if p > 1 else "1ST")
+			at, goal, PIN_COLOUR, "%d/%d" % [p, n] if p > 1 else "1ST", true)
 	if Vector2(at.x, at.z).distance_to(Vector2(goal.x, goal.z)) <= ARRIVE_R:
 		_race_done(_race.place_of(0.0) if _race != null else 1)
 
@@ -2447,6 +2449,7 @@ func _shows_frame(dt: float) -> void:
 
 ## START DRAG (and REWANŻ): the car on the line next to Tadek, the tree, drag tune, nitro on loan.
 func _stage() -> void:
+	_drag_attempt += 1
 	for sh in _shows:
 		for c: Node3D in sh["cars"]:
 			c.visible = false
@@ -2766,7 +2769,11 @@ func _drag_end(won: bool, how: String) -> void:
 	_quiet(false)
 	_tree.visible = how == "false"
 	if _tree.visible:
-		get_tree().create_timer(2.0).timeout.connect(func() -> void: _tree.visible = false)
+		# Astra bug hunt 2026-12-07 E21: this timeout must leave a rematch's lights alone.
+		var attempt := _drag_attempt
+		get_tree().create_timer(2.0).timeout.connect(func() -> void:
+			if attempt == _drag_attempt:
+				_tree.visible = false)
 	hud.cue("win" if won else "fail")
 	var pay: Array = DRAG_PAY if won else DRAG_LOSE
 	# The night's pot (critique 3.1): a win doubles it and pays it all; a loss halves it, and it is
@@ -2784,6 +2791,8 @@ func _drag_end(won: bool, how: String) -> void:
 	# A jump start or a run off the strip is no run: nothing paid, nothing counted (before, the
 	# loser's respect and a job tick for a tap of the gas on the line, again with every REWANŻ).
 	if wallet != null and _drag_valid:
+		# Astra bug hunt 2026-12-07 A08, E06: save the unclaimed pot with the loss that earned it.
+		wallet.set_pending_meet_pot(pot)
 		wallet.pay(int(pay[0]), int(pay[1]), "meet_drag")
 		if won:
 			bank_result()  # the won drag's gold now, not when the card closes (S2-1); a loss may be rematched
@@ -2799,6 +2808,10 @@ func _drag_end(won: bool, how: String) -> void:
 			wallet.keep["wnrc_member"] = true
 			wallet.keep["wnrc_wins"] = int(wallet.keep.get("wnrc_wins", 0)) + 1
 			wallet.record("drag_402", drag_time)
+	elif wallet != null and _pot_halved and pot > 0:
+		# A void rematch leaves the last real loss's payout available again on this card.
+		wallet.set_pending_meet_pot(pot)
+		wallet.save()
 	var react := "%.2f s" % _react if _react >= 0.0 else "—"
 	# Not across yet: his run's own time (he finishes it behind you).
 	var tad := "%.2f s" % (_rival_done if _rival_done > 0.0 else maxf(_rival_time, drag_time + 0.01))
@@ -2888,6 +2901,8 @@ func _clear_strip(all := false) -> void:
 ## KONIEC end the night.
 func _card_pressed(i: int) -> void:
 	if i == 0 and not drag_won:
+		if wallet != null and wallet.clear_pending_meet_pot():
+			wallet.save()  # REWANŻ stakes the payout again.
 		_stage()
 	else:
 		_pay_pot()
@@ -2905,6 +2920,7 @@ func _pay_pot() -> void:
 	if not _pot_halved:
 		return
 	if pot > 0 and wallet != null:
+		wallet.clear_pending_meet_pot()
 		wallet.pay(pot, 0, "")
 		var w := _w("pot_paid")
 		hud.toast(str(w[0]) % pot, str(w[1]) % pot)

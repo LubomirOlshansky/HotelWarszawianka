@@ -78,6 +78,7 @@ func _initialize() -> void:
 	_beta()
 	_friends()
 	_steps()
+	_steps_saved_at_event()
 	_effort()
 	_words()
 	_powisle()
@@ -686,6 +687,49 @@ func _steps() -> void:
 	var h := FirstSteps.header(intro)
 	_expect(h[0] == "PIERWSZE KROKI 2/7" and h[1] == "First steps 2/7", "the header: %s" % [h])
 	_summary.append("first steps: %d zł, paints %s, %d respect" % [zl, paints, respect])
+
+
+## A visit, as the garage signals it before the tree pauses.
+class StepGarage extends Node:
+	signal opened
+	var mode := "mine"
+
+
+## Reload directly after a paying job or garage open, without giving the guide a poll.
+func _steps_saved_at_event() -> void:
+	const PATH := "user://check_first10_steps.cfg"
+	var w := Wallet.new()
+	w.path = PATH
+	w.intro = {"fs_heli": 1, "fs_police": 1}
+	var garage := StepGarage.new()
+	var guide := First10.new()
+	guide.wallet = w
+	guide.garage = garage
+	guide.setup(false)
+	guide.begin()
+	w.pay(100, 0, "kebab")
+	w.pay(100, 0, "podwozka")
+	var loaded := Wallet.new()
+	loaded.path = PATH
+	loaded.load_save()
+	_expect(loaded.zl == 300 and loaded.intro.has("fs_kebab") and loaded.intro.has("fs_ride")
+			and loaded.paints.has(FirstSteps.NOTICED_PAINT),
+			"the first kebab and ride save their step rewards and third-step paint before the next poll")
+	garage.opened.emit()
+	_expect(not w.intro.has("fs_garage"), "opening My Car does not count as a garage visit")
+	garage.mode = "mirek"
+	garage.opened.emit()
+	loaded.free()
+	loaded = Wallet.new()
+	loaded.path = PATH
+	loaded.load_save()
+	_expect(loaded.intro.has("fs_garage") and loaded.zl == w.zl and loaded.zl == 350,
+			"Mirek's visit and its reward survive a kill with the garage still open")
+	guide.free()
+	garage.free()
+	w.free()
+	loaded.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 
 
 ## A stand-in for a traffic driver: the fields race_session.gd `arm_racer` and `pace_tick` set.

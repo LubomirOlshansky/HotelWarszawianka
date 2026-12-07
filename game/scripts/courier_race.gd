@@ -87,6 +87,8 @@ var _rider: MeshInstance3D
 ## Loop couriers: the waiting courier who challenged ([at, yaw]; [] when he appeared at the kiosk).
 var _waiter: Array = []
 var _task := -1
+## Canceled route tasks still need joining after their workers finish.
+var _abandoned: Array[int] = []
 var _out: Array = [null]
 var _pts := PackedVector2Array()
 var _h := PackedFloat32Array()
@@ -323,7 +325,8 @@ func finish() -> Dictionary:
 ## The order went (dropped, not taken, the job over): no race, the rider gone.
 func cancel() -> void:
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		# Astra bug hunt 2026-12-07 E24: let a canceled route finish without holding the frame.
+		_abandoned.append(_task)
 		_task = -1
 	if state == State.OFFER and hud != null:
 		hud.hide_challenge()
@@ -332,8 +335,14 @@ func cancel() -> void:
 		_rider.visible = false
 
 
-## One frame (jobs.gd's _process calls it while the race isn't idle).
+## One frame, including idle so canceled route work can be joined once complete.
 func step(dt: float) -> void:
+	if not _abandoned.is_empty():
+		for i in range(_abandoned.size() - 1, -1, -1):
+			var task := _abandoned[i]
+			if WorkerThreadPool.is_task_completed(task):
+				WorkerThreadPool.wait_for_task_completion(task)
+				_abandoned.remove_at(i)
 	match state:
 		State.ROUTING:
 			_t += dt
@@ -503,3 +512,6 @@ func _exit_tree() -> void:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+	for task: int in _abandoned:
+		WorkerThreadPool.wait_for_task_completion(task)
+	_abandoned.clear()

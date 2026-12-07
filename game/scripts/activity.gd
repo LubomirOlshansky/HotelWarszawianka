@@ -158,14 +158,15 @@ const RESUME_AT := Vector2(25, 40)
 ## starts again by itself, no call, RESUME_SETTLE s into the session's first free moment on the
 ## ground, when it is its turn (`my_turn`: the opening, an earlier chapter's resume first). Until then
 ## its pending resume counts as a waiting call (`call_waits`), so no other caller rings before it.
-## Not resumed by RESUME_GIVE_UP s of the session (always flying, never free), it falls back to the
-## "Dokończymy?" call back. Side jobs and tours never mark, so they keep their own clocks.
+## At RESUME_GIVE_UP s a first run falls back to "Dokończymy?". A replay keeps waiting for a free
+## moment because a completed chapter has no regular call. Side jobs and tours keep their clocks.
 const RESUME_SETTLE := 2.0
 const RESUME_GIVE_UP := 120.0
 var resume_due := false
 var _resume_free := 0.0
 var _marked := ""
 var _resume_seen := false
+var _resume_replay := false
 ## Astra critique #5 (2026-12-04): the chapter this activity resumes ("" none), found once per session
 ## by `_resume_step`, and each chapter's own call by its id (main.gd wires the QUESTS row's `call`:
 ## trend_job.gd `padel_ring`, rave.gd `ring("smola")`...). An activity with several questlines
@@ -460,6 +461,7 @@ func _resume_step(dt: float) -> bool:
 		_resume_seen = true
 		_resume_id = _resume_find()
 		if _resume_id != "":
+			_resume_replay = resume_rings.has(_resume_id) and story_closed_now(_resume_id)
 			resume_due = true
 			_log("chapter %s cut short last time: it resumes by itself" % _resume_id)
 	if _resume_id == "" or not resume_due:
@@ -482,12 +484,13 @@ func _resume_find() -> String:
 
 ## A pending resume (`resume_due`): free on the ground RESUME_SETTLE s and its turn, the run starts
 ## as if its call were taken (the call and the offer accepted in the same frame, never drawn); past
-## RESUME_GIVE_UP s, the early call back instead.
+## RESUME_GIVE_UP s, a first run falls back to an early call while a replay keeps waiting.
 func _resume_tick(dt: float) -> void:
 	if not (story_cut.is_valid() and bool(story_cut.call(_resume_id))):  # finished or cleared meanwhile
 		resume_due = false
 		return
-	if _session > RESUME_GIVE_UP:
+	# Astra bug hunt 2026-12-07 E10: a completed chapter won't call by its own clock.
+	if _session > RESUME_GIVE_UP and not _resume_replay:
 		resume_due = false
 		_next_call = minf(_next_call, _session)
 		_log("the resume never found a free moment: the call back comes early")
@@ -506,8 +509,12 @@ func _resume_tick(dt: float) -> void:
 	# in this frame.
 	var own: Callable = resume_rings.get(_resume_id, Callable())
 	var rang := bool(own.call()) if own.is_valid() else ring()
-	if not rang or phase != Phase.RING:  # not possible now (a subclass's precondition): the call back as before
-		_next_call = minf(_next_call, _session + RESUME_AT.x)
+	if not rang or phase != Phase.RING:  # not possible now (a subclass's precondition)
+		if _resume_replay:
+			resume_due = true
+			_resume_free = 0.0
+		else:
+			_next_call = minf(_next_call, _session + RESUME_AT.x)
 		return
 	_log("resumed by itself")
 	card_pressed(0)
@@ -770,12 +777,12 @@ func card_pressed(index: int) -> void:
 
 
 ## The status line at the top while the run is on, in the activity's colour or in `tint`. `badge`:
-## a short word beside the title (a race's place: "2/9", "1ST"). `icons`: the line's small pictures
-## (hud.gd `show_status`: {"heat": 0..1} the kebab's steam, {"jars": [whole, all], "shake": 0..1}).
+## a short word beside the title. `icons`: the line's small pictures (hud.gd `show_status`).
+## `chase` selects the HUD's race/chase message rules for an active race.
 func status(title: String, count: String, distance: String, hint: Array, progress: float, tint := Color(0, 0, 0, 0), badge := "",
-		icons := {}) -> void:
+		icons := {}, chase := false) -> void:
 	_status_up = true
-	hud.show_status(title, count, distance, str(hint[0]), progress, colour if tint.a == 0.0 else tint, badge, icons, str(hint[1]))
+	hud.show_status(title, count, distance, str(hint[0]), progress, colour if tint.a == 0.0 else tint, badge, icons, str(hint[1]), chase)
 
 
 func hide_status() -> void:

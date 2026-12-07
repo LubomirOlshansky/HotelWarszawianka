@@ -31,11 +31,20 @@ class FakeSettings:
 	var weather := 0
 
 
+## Counts requests to re-apply the time-of-day look.
+class LookCounter extends Node:
+	var calls := 0
+
+	func set_weather(_amount: float) -> void:
+		calls += 1
+
+
 func _initialize() -> void:
 	var digest := _changeable()
 	_hold()
 	_modes()
 	_flags()
+	_drying_look()
 	if problems.is_empty():
 		print("check_showers: OK (%s)" % digest)
 		quit(0)
@@ -214,3 +223,29 @@ func _flags() -> void:
 	if w.showers or w.amount < 1.0:
 		problems.append("--weather=rain did not force the rain")
 	w.free()
+
+
+## A dry spell updates the wetness in steps and leaves the clear sky alone.
+func _drying_look() -> void:
+	var w := _make()
+	var look := LookCounter.new()
+	w.tod = look
+	w.gap = 1000.0
+	w.wet = 0.8
+	w._apply()
+	look.calls = 0
+	var wet_updates := 0
+	for i in 20:
+		var previous := w._applied.y
+		w._frame(DT)
+		wet_updates += int(w._applied.y != previous)
+	var fact := "D13 during 20 drying frames: %d wetness updates, %d time-of-day updates" % [wet_updates, look.calls]
+	print(fact)
+	if wet_updates < 1 or wet_updates >= 20 or look.calls != 0:
+		problems.append(fact)
+	for i in 900:
+		w._frame(DT)
+	if w._applied.y != 0.0:
+		problems.append("D13 the final dry endpoint was not applied")
+	w.free()
+	look.free()

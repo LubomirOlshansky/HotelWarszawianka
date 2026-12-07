@@ -1040,6 +1040,20 @@ func _resume_start() -> void:
 	print("resume: the last session's spot (%.0f, %.0f)%s" % [start_at.x, start_at.z, " in a tunnel" if start_in_tunnel else ""])
 
 
+## Pick the driving surface before snapping to a lane. Old saves and ordinary starts use the top.
+func _start_height() -> float:
+	if start_in_tunnel:
+		var floor: float = map.tunnel_floor_under(start_at.x, start_at.z)
+		if not is_nan(floor):
+			return floor
+	if flags.start_under:
+		return map.drive_height(start_at.x, start_at.z, map.terrain_height(start_at.x, start_at.z))
+	# Astra bug hunt 2026-12-07 A14, B-04, D03: a resumed car may be under a drivable deck.
+	if _resume_yaw != INF and wallet.session.has("y") and is_finite(start_at.y):
+		return map.drive_height(start_at.x, start_at.z, start_at.y)
+	return map.ground_height(start_at.x, start_at.z)
+
+
 ## Once the city is built: the kept spot onto the nearest lane on its level (facing the kept way
 ## where the lane allows); a spot with no lane near, or in the water, goes back to the start.
 func _put_at_resume() -> void:
@@ -1105,9 +1119,12 @@ func _notification(what: int) -> void:
 			play_stats.resume()
 
 
-## Safer saves (tech-debt TD-8): what the player is told when the save was damaged at launch
-## (wallet.gd `load_note`): [title pl, title en, body pl, body en].
+## Save problems at launch (wallet.gd `load_note`): [title pl, title en, body pl, body en].
 const SAVE_NOTES := {
+	# Astra bug hunt 2026-12-07 A05
+	"newer": ["ZAPIS Z NOWSZEJ WERSJI", "SAVE FROM A NEWER VERSION",
+			"Ten zapis pochodzi z nowszej wersji gry. Postęp z tej sesji nie zostanie zapisany.",
+			"This save is from a newer version of the game. This session's progress will not be saved."],
 	"restored": ["ZAPIS ODZYSKANY", "SAVE RESTORED",
 			"Plik zapisu był uszkodzony. Wczytano kopię z poprzedniego uruchomienia.",
 			"The save file was damaged. The copy from the last launch was loaded."],
@@ -1121,7 +1138,7 @@ const SAVE_NOTES := {
 const SAVE_NOTE_COLOUR := Color(1.0, 0.72, 0.3)
 
 
-## Safer saves (TD-8): a save that was damaged at launch says so once the city shows. An alert, so
+## A save problem at launch is shown once the city opens. An alert, so
 ## it shows whatever else is on screen; it waits for the opening flyover (the HUD is hidden then).
 ## Saves when the app leaves (wallet.gd `save_failed`): what the player is told, once a session, when
 ## a write fails (the file on the disk is as it was, and the next save tries again).
@@ -1511,12 +1528,7 @@ func _build_world() -> void:
 	car.rotation.y = spawn["yaw"]
 	_spawn = Transform3D(Basis(Vector3.UP, spawn["yaw"]), Vector3(spawn["x"], map.ground_height(spawn["x"], spawn["z"]), spawn["z"]))
 	if start_at != Vector3.INF:
-		car.global_position = start_at
-		car.global_position.y = map.ground_height(start_at.x, start_at.z)
-		if start_in_tunnel and not is_nan(map.tunnel_floor_under(start_at.x, start_at.z)):
-			car.global_position.y = map.tunnel_floor_under(start_at.x, start_at.z)
-		elif flags.start_under:
-			car.global_position.y = map.drive_height(start_at.x, start_at.z, map.terrain_height(start_at.x, start_at.z))
+		car.global_position = Vector3(start_at.x, _start_height(), start_at.z)
 	if start_heading != INF:
 		car.rotation.y = -deg_to_rad(start_heading)
 	cam_focus = car.global_position
@@ -2842,7 +2854,7 @@ func _build_play_stats() -> void:
 	play_stats = PlayStats.new()
 	play_stats.name = "PlayStats"
 	add_child(play_stats)
-	play_stats.setup(OS.is_debug_build(), wallet.persistent and settings.persistent, settings.stats, flags.stats_flag,
+	settings.stats = play_stats.setup(OS.is_debug_build(), wallet.persistent and settings.persistent, settings.stats, flags.stats_flag,
 			{"platform": OS.get_name(), "lang": Lang.code, "quality_tier": Tiers.NAMES[auto_quality] if quality_choice == Tiers.AUTO else Tiers.NAMES[quality_choice],
 			"controls": controls.scheme, "test_device": settings.test_device})
 	play_stats.watch({"wallet": wallet, "car": car, "is_flying": func() -> bool: return flying, "activities": activities,
@@ -3164,8 +3176,8 @@ func _build_stories(world: Node3D) -> void:
 			act.invites[str(d["id"])] = [str(d["pl"]), str(d["en"])]
 			if QuestBook.resumable(str(d["id"])): act.resume_rings[str(d["id"])] = d["call"]  # Astra #5: resumes by its own call; check_activity reads this line verbatim
 			act.story_closed = func(id: String) -> bool: return wallet != null and QuestBook.is_done(wallet.intro, id)  # done: never phones again (F 2026-11-25)
-			act.story_finished = func(id: String) -> void: _story_mark(id, false)
-			act.story_gold = func(id: String) -> void: _story_mark(id, true)
+			act.story_finished = _story_mark.bind(false)
+			act.story_gold = _story_mark.bind(true)
 			act.declined = func(id: String) -> void:  # turned down or rung out: NEW in QUESTS, and a toast
 				var w := QuestBook.mark_invite(wallet.intro, stories.defs, id) if wallet != null else []
 				if not w.is_empty():
@@ -3176,6 +3188,10 @@ func _build_stories(world: Node3D) -> void:
 			d["meet"] = func() -> bool:
 				missions.put_off()
 				return bool(own.call())
+	stories.owed_tick(0.0, true, false)  # restore call priority before the first caller can ask
+	wallet.job_paid.connect(func(kind: String) -> void:
+		if kind == "tajny":
+			stories.chapter_finished())  # the opening saves its result as part of the payout
 	if flags.story_flag != "":
 		get_tree().create_timer(1.5).timeout.connect(func() -> void: stories.start(flags.story_flag))
 	if flags.quest_quit_flag >= 0.0:
@@ -3184,9 +3200,14 @@ func _build_stories(world: Node3D) -> void:
 			return "%s %s" % [d["id"], "%.0f,%.0f" % [d["at"].x, d["at"].y] if d["at"] != Vector2.INF else "no start"]))])
 
 
-## A questline's run ended with a result (activity.gd `finish`): quest_book.gd `mark_result`.
+## Save the result and any new call priority together, even before the next story tick.
 func _story_mark(id: String, gold: bool) -> void:
-	if wallet != null and QuestBook.mark_result(wallet.intro, id, gold):
+	if wallet == null:
+		return
+	var first := not gold and QuestBook.StoryArc.number(id) > 0 and not QuestBook.StoryArc.is_done(id, wallet.intro, wallet.jobs)
+	if QuestBook.mark_result(wallet.intro, id, gold):
+		if first:
+			stories.chapter_finished()
 		wallet.save()
 
 
@@ -4638,6 +4659,10 @@ func _open_full_map() -> void:
 	_blip_sound()
 	_pause.hold(PauseReasons.MAP)
 	hud.open_full_map(Vector2(pos.x, pos.z), yaw, found)
+	# Astra bug hunt 2026-12-07 C23: the hint tick pauses under the map, so record the open here.
+	if hints != null and not hints.did.has("map"):
+		hints.did["map"] = 1
+		hints.dirty = true
 	hud.full_map.hospitals = missions != null and missions.has_target()  # only a rescue needs them
 	hud.full_map.tod = tod  # the map's clock, its watch and its looks (F 2026-11-19, game_time.gd)
 	if fullmap_span > 0.0:
@@ -4951,11 +4976,14 @@ func _on_quest_picked(e: Dictionary) -> void:
 				rivals.night_now.call()
 		"story":
 			# The beta list: the questline's friend phones now, any hour (story_quests.gd `start`).
-			quest_pin = {}
 			# Chapter 1 rings Kebabulo (Astra #2) behind the same "something is on" gate as the others
 			# (`start_block`; Astra bug hunt 2026-12-07 S2-6: it used to start over a running mission).
 			var sid := str(e.get("story", ""))
-			if not ((_teleport_refusal().is_empty() and tajny.call_now()) if sid == "tajny" and tajny != null else stories.start(sid)):
+			var started := (_teleport_refusal().is_empty() and tajny.call_now()) if sid == "tajny" and tajny != null else stories.start(sid)
+			# Astra bug hunt 2026-12-07 C04: a refused CALL leaves the tracked place in the save.
+			if started:
+				quest_pin = {}
+			else:
 				hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first")
 		Lines.NOW:
 			return  # G12c: the quest under way keeps its own arrow
@@ -5191,7 +5219,13 @@ func _on_setting(key: String, value: Variant) -> void:
 			_apply_soft_fences(settings.soft_fences)
 		"stats":
 			settings.stats = int(value) == 1
-			play_stats.set_enabled(settings.stats)
+			# Astra bug hunt 2026-12-07 A17: the SDK needs to know whether OFF made it to disk.
+			settings.save()
+			play_stats.set_enabled(settings.stats, settings.last_save_ok)
+			if settings.persistent:
+				hud.settings_panel.stats_save_notice(settings.last_save_ok)
+			_blip_sound()
+			return
 		"pads":
 			# F 2026-11-13: fixed arrows + pedals (0, the default) or the sliding strip (1).
 			settings.pads = clampi(int(value), 0, 1)
@@ -5750,7 +5784,8 @@ func _process(dt: float) -> void:
 	# jobs hold each other off by name, and a job that read itself as flying would stop.
 	var touring := activities.busy() and not activities.current().is_job and activities.current() != missions  # (a rescue holds the jobs off by its own tests: M1)
 	if police != null:
-		police.flying = flying or boating  # loop 3g-1: the police ignore the helicopter (and the boat race)
+		# Astra bug hunt 2026-12-07 B-09: driving to the pontoon is still road traffic.
+		police.flying = flying or (boat_race != null and boat_race.boating())
 		police.zone = zone  # loop 3g-2: the city guards' zone pill and whistle
 		police.zone_cap = zone_cap_on  # F's asks: the pill and the whistle only with the cap on
 	if jobs != null:
@@ -6387,7 +6422,8 @@ func _read_input(dt: float) -> void:
 	# Loop MW-6: Fotka holds the car (and the helicopter) still; the city goes on. Parked, not
 	# just braking: a held brake at a standstill reverses (car.gd), and the car backed into the
 	# buildings behind it for as long as Fotka was open (F, 2026-11-01).
-	if (fotka != null and fotka.is_open()) or (promo != null and promo.holds_car()):
+	var taking_photo := fotka != null and fotka.is_open()
+	if taking_photo or (promo != null and promo.holds_car()):
 		car.target_dir = Vector3.ZERO
 		car.steer = 0.0
 		car.throttle = 0.0
@@ -6396,6 +6432,15 @@ func _read_input(dt: float) -> void:
 		controls.release()
 		heli.input_dir = Vector3.ZERO
 		heli.climb = 0.0
+		# Astra bug hunt 2026-12-07 B-10: the race can coast while Fotka is open.
+		if taking_photo and boat_race != null and boat_race.boating() and boat_race.player != null:
+			var boat := boat_race.player
+			boat.target_dir = Vector3.ZERO
+			boat.throttle = 0.0
+			boat.steer = 0.0
+			boat.braking = false
+			boat_race.gas_hold = false
+			boat_race.nitro_hold = false
 		return
 	car.parked = flying
 	var left := Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)
@@ -6417,7 +6462,12 @@ func _read_input(dt: float) -> void:
 				bon = true
 			controls.arrows = hud.arrows()
 			controls.drive(boat_race.player, bstick, bon, bkeys, hud.gas or Gamepad.gas(), hud.brake or Gamepad.brake(), cam_yaw, dt)
-		boat_race.pad_frame(gas or hud.gas or Gamepad.gas(), controls.scheme == Controls.CLASSIC)  # nitro, start, auto gas
+		# Astra bug hunt 2026-12-07 B-11: Point and Fixed hold gas with the stick.
+		var classic := controls.scheme == Controls.CLASSIC
+		var gas_hold: bool = gas or hud.gas or Gamepad.gas()
+		if not classic and not boat_race.autopilot:
+			gas_hold = gas_hold or boat_race.player.throttle > 0.5
+		boat_race.pad_frame(gas_hold, classic)  # nitro, start, auto gas
 		return
 	if flying:
 		# The car waits where it was left.
@@ -6690,7 +6740,9 @@ func _free_car_spot(p: Vector3, yaw: float) -> Vector3:
 			if map.in_water(x, z, y):
 				continue
 			query.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y + 0.9, z))
-			if space.intersect_shape(query, 1).is_empty():
+			# Astra bug hunt 2026-12-07 B-08: traffic can be here with its physics bodies off.
+			if space.intersect_shape(query, 1).is_empty() \
+					and (traffic == null or not traffic.overlaps_car_box(query.transform, box.size)):
 				return Vector3(x, y, z)
 		r += 4.0
 	# Nothing free and dry within 24 m (out in the water): once more round the nearest dry ground.

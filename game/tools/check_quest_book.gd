@@ -160,6 +160,11 @@ func _tabs(f: Dictionary) -> void:
 	for s: Dictionary in g["steps"]:
 		s["done"] = true
 	g["syrenki"] = [1, 10]
+	g["tapes"] = [1, 2]
+	var tapes: Array = QuestBook._collection(g).filter(func(it: Dictionary) -> bool: return it["id"] == "col_tapes")
+	_expect(tapes.size() == 1 and not (tapes[0]["buttons"] as Array).any(
+			func(b: Dictionary) -> bool: return b["entry"].get("target", "") == "tape"),
+			"the rooftop mixtape count never links to the historical Tape notebook")
 	keys = QuestBook.tabs(g).map(func(t: Dictionary) -> String: return str(t["key"]))
 	_expect(keys == ["stories", "jobs", "rivals", "collection"], "all seven done: no First steps; a find: the collection: %s" % [keys])
 	_expect(QuestBook.first_tab(QuestBook.tabs(g)) == "stories", "then QUESTS opens on the questlines")

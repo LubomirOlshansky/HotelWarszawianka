@@ -1638,6 +1638,24 @@ func _e_talk(n: int) -> void:
 
 
 func _e_driving(n: int) -> void:
+	_ride_ready(n)
+	# Drive hard enough to leave a lateral sample above the penalty threshold.
+	q.car.forward_speed = 20.0
+	q._step(DT)
+	for i in 12:
+		q.car.rotation.y += 0.055
+		q._step(DT)
+	_ok(q._lat_s > 25.0, "C13 setup: the last ride built up a lateral sample")
+	_abort()
+	_secs(1.0)
+	_ok(_request(n), "C13 setup: a second fare is offered")
+	_take()
+	var next_ride: Dictionary = q._ride.duplicate(true)
+	_ok(_board(next_ride), "C13 setup: the second passenger boarded")
+	q._step(DT)
+	q._step(DT)
+	_ok(is_equal_approx(q._rules.stars(), 5.0), "C13: the new passenger lost half a star while driving straight")
+
 	# A bump: not at 5.5 m/s, at 7 m/s half a star, its toast 3 s after the last penalty (F 2026-11-20: the
 	# penalties are 5 s apart, 1.5 stars at most, and need a harder hit than before).
 	var r := _ride_ready(n)
@@ -4184,8 +4202,7 @@ func _s_scans() -> void:
 
 
 ## The first RIDE frames after a harsh stop and then a pause in the air ("fly") or the ✕ and the
-## next ride ("next"): [the driving penalty after each frame, ...]. The smoothed braking of the stop
-## carries over (a found defect, see `_s_steps`).
+## next ride ("next"): the driving penalty after each frame, to check when the filter carries over.
 func _after_stop(pause: String) -> Array:
 	_rig()
 	q.force_story = "none"
@@ -4294,15 +4311,12 @@ func _s_steps() -> void:
 	_board(r)
 	_secs(3.2)
 	_ok(q.drive_toasts == 0 and hud.count == "★★★★★ 5,0", "a harsh stop on the way to the passenger marked the ride: %s" % hud.count)
-	# As the script is today, and a found defect (BACKLOG, 2026-11-13; the old script the same): the
-	# smoothed braking of a harsh stop is never set back, so it marks the ride again a frame after a
-	# pause and marks the next ride in its third frame. These two facts pin the frames (they are what
-	# shows that the first sample after a pause or a boarding is not measured); a fix that sets
-	# `_brake_s` and `_lat_s` back changes them on purpose.
+	# The current fare resumes its braking filter after a pause in the air.
 	var seq := _after_stop("fly")
 	_ok(seq == [0.5, 1.0, 1.0, 1.0], "after the pause in the air the penalty came %s" % [seq])
+	# C13: boarding a new fare starts the braking filter fresh too.
 	seq = _after_stop("next")
-	_ok(seq == [0.0, 0.0, 0.5, 0.5], "on the next ride the penalty came %s" % [seq])
+	_ok(seq == [0.0, 0.0, 0.0, 0.0], "the last ride's braking marked the next ride: %s" % [seq])
 
 
 func _t_statics() -> void:
