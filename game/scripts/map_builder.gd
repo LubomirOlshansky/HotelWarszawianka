@@ -223,6 +223,8 @@ var _drape_bias := -1.0
 ## building style seed and wall top for facades.
 var _layer := 0.0
 var _axis := Vector2.ZERO
+## The street.y of a strip's centre line, taken off its UV2 (the ballast's, `_strip`).
+var _across0 := 0.0
 var _uv2 := Vector2.ZERO
 ## Bridge decks (tools/bake_roads.py): pieces with a height every few metres, one per
 ## bridge road, footway, tram track or railway, in groups (one structure each). Each
@@ -7154,7 +7156,7 @@ func _emit_draped(st, a: Vector3, b: Vector3, c: Vector3, col: Color) -> bool:
 		st.set_color(col)
 		st.set_normal(Vector3.UP)
 		st.set_uv(Vector2(_drape_bias, _layer))
-		st.set_uv2(Vector2(v.x * axis.x + v.z * axis.y, -v.x * axis.y + v.z * axis.x))
+		st.set_uv2(Vector2(v.x * axis.x + v.z * axis.y, -v.x * axis.y + v.z * axis.x - _across0))
 		st.add_vertex(v)
 	return noted
 
@@ -7357,6 +7359,10 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 			continue
 		var dir := d.normalized()
 		_axis = dir
+		# The ballast's street.y is the offset from the track's centre line, so ground.gdshader
+		# draws the two rails along it at any zoom (railway step 3: 0.2 m rail strips under a
+		# pixel read as dashes).
+		_across0 = (-a.x * dir.y + a.y * dir.x) if _layer == L_BALLAST else 0.0
 		if extend:
 			a -= dir * hw
 			b += dir * hw
@@ -7383,6 +7389,7 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 					Vector3(q.x - side.x, y, q.y - side.y), Vector3(p.x - side.x, y, p.y - side.y), Vector3.UP, col)
 		_on_grid = false
 	_axis = Vector2.ZERO
+	_across0 = 0.0
 
 
 # --- layers -------------------------------------------------------------------

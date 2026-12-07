@@ -81,8 +81,20 @@ func _check_resolve() -> void:
 		_fail("a saved choice must win over the phone's language")
 	if not Lang.resolve("") in Lang.CODES or not Lang.resolve("xx") in Lang.CODES:
 		_fail("no or an unknown saved choice must fall back to the phone's language, pl or en")
-	if Lang.resolve("") != Lang.EN or Lang.resolve("xx") != Lang.EN:
-		_fail("with nothing saved the game starts in English, whatever the phone's language")
+	# F 2026-12-07: with nothing saved the game starts in the phone's language (Polish or English).
+	if Lang.resolve("", "pl") != Lang.PL or Lang.resolve("xx", "pl") != Lang.PL or Lang.resolve("", "PL") != Lang.PL:
+		_fail("with nothing saved, a Polish phone must start in Polish")
+	for loc: String in ["en", "uk", "de", "ru", ""]:
+		if Lang.resolve("", loc) != Lang.EN:
+			_fail("with nothing saved, a phone in '%s' must start in English" % loc)
+	if Lang.launch_locale(PackedStringArray(["--nosave"])) != Lang.EN:
+		_fail("a test run (--nosave) must stay English whatever the machine's language")
+	if Lang.launch_locale(PackedStringArray(["--nosave", "--locale=pl"])) != "pl":
+		_fail("--locale= must stand in for the phone's language")
+	if Lang.launch_locale(PackedStringArray()) != OS.get_locale_language():
+		_fail("a player's launch must read the phone's language")
+	if Lang.resolve("en", "pl") != Lang.EN or Lang.resolve("pl", "en") != Lang.PL:
+		_fail("a saved choice must win over the phone's language")
 	Lang.set_code("zz")
 	if Lang.code != Lang.PL:
 		_fail("set_code with an unknown code must stay Polish")
@@ -222,6 +234,19 @@ func _check_hud(code: String) -> void:
 			_:
 				var p := _pair(key, code)
 				_expect("HUD " + key, all, p[0], p[1], code)
+	# The ghost finger's hint (the first screen of a first start, 2026-12-07): one language, in
+	# every scheme and input.
+	for sch: int in [0, 1]:
+		for mode: int in 3:
+			hud.scheme = sch
+			hud.pad_mode = mode == 1
+			hud.touch_off = mode == 2
+			var fl: Array = hud._finger_hint()["lines"]
+			if str(fl[1]) != "":
+				_fail("[%s] the ghost finger's hint has a second language: '%s' / '%s'" % [code, fl[0], fl[1]])
+	hud.scheme = 0
+	hud.pad_mode = false
+	hud.touch_off = false
 	if hud.main_goal[0] != _pair("goal", code)[0] or hud.main_goal[1] != "":
 		_fail("[%s] the main line's goal is '%s' / '%s'" % [code, hud.main_goal[0], hud.main_goal[1]])
 	hud.clear_all()
