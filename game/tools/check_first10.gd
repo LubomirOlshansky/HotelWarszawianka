@@ -1059,3 +1059,5 @@ func _first_win() -> void:
 	_expect(First10.first_win_result(gone, {"stand": 2.0}) == "skipped", "a guided order let go is no win, but the call comes")
 	_expect(First10.first_win_result(paid, {"stand": 2.0, "lure": 90.0}) == "paid", "a paid delivery wins over a lure the same tick")
 	_summary.append("first win")
+	w.free()
+	w2.free()
