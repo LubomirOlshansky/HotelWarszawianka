@@ -6,4 +6,4 @@
 - found: the granite boulevards, fountains and gaps under bridges keep their stone edge and wall; if F wants those open too, it is the same one-line rule in map_builder.gd _build_shore
 
 ## Decisions
-- ADR-0022
+- ADR-0024

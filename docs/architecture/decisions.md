@@ -34,7 +34,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0019](decisions/0019-collisions-medium-smashable-fences.md) | Collisions answer Medium by default and fences are smashable | gameplay | 2026-11-16 | accepted |
 | [ADR-0020](decisions/0020-railway-network-owns-its-height.md) | The railway is one network that owns its height; the ground follows the track | map | 2026-12-06 | proposed (lands with #1420) |
 | [ADR-0021](decisions/0021-living-city-no-director.md) | The living city has no director; each happening's owner keeps its hours on the game clock | city | 2026-12-05 | proposed (lands with #1379) |
-| [ADR-0022](decisions/0022-natural-banks-open.md) | Natural banks have no wall; the water stops the car, sinks it and tows it back | gameplay | 2026-12-05 | proposed (lands with #1376) |
+| [ADR-0024](decisions/0024-natural-banks-open.md) | Natural banks have no wall; the water stops the car, sinks it and tows it back | gameplay | 2026-12-05 | proposed (lands with #1376) |
 
 ## In force (short rows, 2026-11-11 to 2026-11-26)
 

@@ -1,4 +1,4 @@
-# ADR-0022: Natural banks have no wall; the water stops the car, sinks it and tows it back
+# ADR-0024: Natural banks have no wall; the water stops the car, sinks it and tows it back
 
 - Status: proposed (lands with #1376)
 - Date: 2026-12-05
