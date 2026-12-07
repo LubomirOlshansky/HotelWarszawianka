@@ -27,12 +27,16 @@ var verbose := false
 
 
 ## Dry ground for the landing spot search, with no static obstacles.
-class LandingMap extends Node3D:
+class LandingMap extends Fakes.FlatMap:
 	func drive_height(_x: float, _z: float, _near_y: float) -> float:
 		return 0.0
 
 	func in_water(_x: float, _z: float, _y: float) -> bool:
 		return false
+
+	## Metres into the water (0 on land): main.gd `_free_car_spot` keeps the car off the river (#1435).
+	func shore_distance(_x: float, _z: float) -> float:
+		return 0.0
 
 
 func _initialize() -> void:
