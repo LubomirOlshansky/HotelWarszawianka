@@ -620,8 +620,7 @@ func begin() -> void:
 	# The tap that closed the title is not "the first touch" of the drive.
 	_input_base = int(hud.input_ms) if hud != null else 0
 	if opening and wallet != null and not wallet.intro.has(OPENED_KEY):
-		wallet.intro[OPENED_KEY] = _today()
-		wallet.save()
+		_keep(OPENED_KEY, _today())
 
 
 func _process(dt: float) -> void:
@@ -698,11 +697,25 @@ func _first_win_tick(f: Dictionary) -> void:
 		_first_win_end(result)
 
 
+## One of the guide's marks in the save's `intro`, written and saved at once.
+func _keep(key: String, value: Variant) -> void:
+	wallet.intro[key] = value
+	wallet.save()
+
+
+## Chapter 1's opening (tajny_klient.gd) asks the guide: its call waits for the first win, its first
+## "not now" brings the what-next card, CO DALEJ's QUESTS opens the map's list and its GRAJ 2/6 `play`.
+func link_tajny(tajny: Node, play: Callable) -> void:
+	tajny.open_quests = open_quests
+	tajny.play_next = play
+	tajny.wait_first = first_win_waits
+	tajny.on_later = later_choice
+
+
 ## The first win is over: saved, and on a paid one the helicopter and the phone open (F 2026-12-07:
 ## "the unveil of the heli not initial, but for the first success") with the air ambulance's line.
 func _first_win_end(result: String) -> void:
-	wallet.intro[FIRST_WIN_KEY] = result
-	wallet.save()
+	_keep(FIRST_WIN_KEY, result)
 	if hud != null:
 		hud.ghost_finger(false)
 		if result == "paid":
@@ -762,8 +775,7 @@ func _friends_save() -> void:
 		return
 	if steps_done() < int(FRIENDS_STEPS) and t < FRIENDS_AFTER:
 		return
-	wallet.intro[FRIENDS_KEY] = _today()
-	wallet.save()
+	_keep(FRIENDS_KEY, _today())
 	print("first10: the friends may call (%d steps, %.1f s)" % [steps_done(), t])
 
 

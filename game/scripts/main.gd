@@ -2877,13 +2877,10 @@ func _build_first10() -> void:
 	first10.scripted = flags.first10_flag and flags.autopilot
 	add_child(first10)
 	# The Tajny klient opening takes the guide's place on its save (tajny_klient.gd).
-	first10.setup((flags.first10_flag or flags.show_title) and not (tajny != null and tajny.active), flags.show_title,
-			tajny != null and tajny.active and tajny.saved == 0 and (flags.show_title or flags.first10_flag))
+	var fresh_tk := tajny != null and tajny.active and tajny.saved == 0
+	first10.setup((flags.first10_flag or flags.show_title) and not (tajny != null and tajny.active), flags.show_title, fresh_tk and (flags.show_title or flags.first10_flag))
 	if tajny != null:
-		tajny.open_quests = first10.open_quests
-		tajny.play_next = _play_chapter
-		tajny.wait_first = first10.first_win_waits
-		tajny.on_later = first10.later_choice
+		first10.link_tajny(tajny, _play_chapter)
 	if flags.end_card_flag:
 		first10.end_at = 1.0
 	if flags.first_race_flag:
