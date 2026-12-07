@@ -1,2 +1,2 @@
 part: 5
-| 15zzraillines1 | Drive beside the tracks at Ochota and Główna at the game zoom, by day and at night | each track shows two unbroken dark rails, not dashes; close up the rail strips sit on the lines with no double edge | #1427 |
+| 15zzraillines1 | Drive beside the tracks at Ochota and Główna at the game zoom, by day and at night; look at a switch or crossover, and at a tram track nearby | each track shows two unbroken dark rails, not dashes; close up the rail strips sit on the lines with no double edge; at a switch the lines follow both tracks without stray stubs; tram tracks look as before (they do not use the ballast layer) | #1427 |
