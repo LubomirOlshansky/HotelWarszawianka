@@ -1190,6 +1190,7 @@ func _finish() -> void:
 	var cash := int(pay[0]) + CRATE_PAY * sprats
 	if wallet != null and cash > 0:
 		wallet.pay(cash, int(pay[1]), "boat_race")
+	bank_result()  # paid: the place (gold) now, not when the card closes (S2-1)
 	_nitro_set(false)
 	hugging = false
 	if _streaks != null:

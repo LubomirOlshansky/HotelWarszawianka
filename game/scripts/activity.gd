@@ -810,6 +810,25 @@ func drop(by_player: bool) -> void:
 	_log("quit")
 
 
+## The run's result is in and paid: write it now (done, and gold) and drop the run mark, in the same
+## frame as the payout's save. Called by an owner right after `wallet.pay` for the chapter's end,
+## before its result card. Before, the mark and the result waited for the card to close (`finish`), so
+## an app closed on the card resumed the chapter on the next launch and paid it a second time, and a
+## won boat race or drag came back silver (Astra bug hunt 2026-12-07, S1-1, S2-1). `finish` writes
+## the same marks again, which changes nothing.
+func bank_result() -> void:
+	if run_story == "" or result == Result.NONE:
+		return
+	if story_finished.is_valid():
+		story_finished.call(run_story)
+	if result == Result.GOLD and story_gold.is_valid():
+		story_gold.call(run_story)
+	if _marked != "":
+		if story_mark.is_valid():
+			story_mark.call(_marked, false)
+		_marked = ""
+
+
 ## The run is over and its last card closed.
 ## A questline's run writes its result here (`result`): NONE nothing, so the friend rings again; SILVER
 ## `story_finished`; GOLD both `story_finished` and `story_gold`.

@@ -1869,6 +1869,7 @@ func _end_match() -> void:
 	var zl := int(r["zl"]) + int(m["zl"])
 	var respect := int(r["respect"]) + int(m["respect"])
 	wallet.pay(zl, respect, "trend")
+	bank_result()  # paid: the chapter's result now, not when the card closes (S1-1)
 	done += 1
 	var score: Array = order.get("score", MATCH_SCORES[won])
 	var line: Array = [["Przegraliśmy, ale zdjęcie na story wyszło świetnie.", "We lost, but the story photo came out great."],

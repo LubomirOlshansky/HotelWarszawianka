@@ -360,9 +360,13 @@ static func is_due(w: Node) -> bool:
 	return fresh(w)
 
 
-## A save that never played (the old guide's rule): no guide end, no job, no złoty, no rival.
+## A save the opening is still ahead on: STORY counts chapter 1 open (story_arc.gd `is_done`: no done
+## mark, no guide end, no job; one rule for both owners). Until 2026-12-07 this also asked for 0 zł and no
+## rival, so a save with First Steps or mermaid money and no job (from before the owed mark, #1335)
+## showed chapter 1 open while Kebabulo never rang and its STORY button did nothing (Astra bug hunt
+## 2026-12-07, S1-4). Money is not play: a job or the guide's end is.
 static func fresh(w: Node) -> bool:
-	return not w.intro.has("done") and w.jobs_done() == 0 and int(w.zl) == 0 and w.ladder.is_empty()
+	return not StoryArc.is_done(StoryArc.TAJNY_KEY, w.intro, w.jobs)
 
 
 ## The first launch that finds the opening due on a fresh save writes that it is owed (saved at
