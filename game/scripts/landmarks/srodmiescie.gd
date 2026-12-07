@@ -1,22 +1,9 @@
-extends "res://scripts/landmarks/churches.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, the streets of Śródmieście:
 ## MDM and Plac Zbawiciela's colonnades, Nowy Świat and Bracka, Foksal, Świętokrzyska,
 ## Marszałkowska, Nowogrodzka, Próżna and Plac Grzybowski, the modernism collection, the hotels and
-## the rooftop bars. Moved as it was from the one big file. landmarks.gd is the class the game
-## makes; every file of game/scripts/landmarks/ is one link of its base chain (facade_kit.gd,
-## common.gd, then the areas in the order of landmarks.gd's `extends` chain), so code here may use
-## this file, common.gd and the facade kit, never another area: a helper two areas need goes to
-## common.gd.
-
-
-# --- MDM (the landmarks loop, street furniture) --------------------------------------------------
-
-## The square, its connected returns and the paired Marszałkowska wings. The keys are the
-## first OSM vertex of each surveyed outline. The values give the block, eave and roof colour.
-const MDM_SQUARE := Vector2(-533.8, 1282.4)
 const MDM_SOUTH := Vector2(-413.9, 1565.2)
 const MDM_A := Vector2(0.349, 0.937)
-const MDM_CANDELABRAS := [Vector2(-542.10, 1357.49), Vector2(-511.55, 1346.17), Vector2(-480.42, 1334.89)]
 const MDM_STONE := Color("#e6dfcc")
 const MDM_ROOF := Color("#7f7b74")
 const MDM_SLATE := Color("#63646a")
@@ -745,7 +732,6 @@ const DOM_BODY_TOP := 26.0                 # a storey under the wings (the photo
 const DOM_PIERS := [24.3, 33.3, 42.3, 51.2]  # the colonnade's square piers (u)
 const DOM_LOBBIES := [Vector2(25.0, 32.5), Vector2(43.0, 50.5)]  # the glass lobbies (u), OSM parts
 const DOM_FOUNTAIN_UV := Vector2(37.7, 45.2)  # the mapped pool's middle, its long axis along v
-const DOM_STONE := Color("#ebe8df")
 const DOM_LEDGE := Color("#f4f1ea")
 const DOM_SHADE := Color("#cfcbc1")
 const DOM_ROOF := Color("#8e9091")
@@ -1377,7 +1363,6 @@ const NS4A_TOP := 24.6
 const NS4A_FIN_STEP := 1.6
 const NS4A_LOBBY_GLASS := Color("#3f3a62")
 const NS4A_COPPER := Color("#8a4a2f")
-const NS4A_GLASS := Color("#b4c6ca")
 const NS4A_TOP_GLASS := Color("#5d7277")
 const NS4A_FRAME := Color("#2a2c30")
 const NS4A_FIN := Color("#d3dadd")
@@ -1942,11 +1927,6 @@ const MP_CREAM := Color("#e6dfcf")
 ## without blooming over the green letters (#f2f2ee blew out and the letters went pale).
 const MP_BOX := Color("#a8aca6")
 const MP_GREEN := Color(0.18, 1.0, 0.36)
-## The street block (game/data/street_blocks, #495) that is this hotel: it stood in the same outline as a
-## second model, and its triangles (a white frame round a dark green panel at the roof edge, among others)
-## stood in front of the light box's lower half and over the letters, in both city paths (F, 2026-11-19:
-## "fixed so many times, still wrong"). This site builds the hotel whole, so `_find_blocks` skips it.
-const MP_BLOCK := "28759009"
 ## How far the light box's bottom stands over the main roof (clear of the 2 m roof structures).
 const MP_SIGN_LIFT := 2.4
 
@@ -2175,28 +2155,6 @@ func _build_loretka(_site: Dictionary) -> void:
 					LOR_BULB, LOR_BULB, M_LAMP, M_LAMP)
 	_mode = M_STONE
 	_no_roof = keep_roof
-
-
-## Level 26 (the parody of the real Level 27; F 2026-11-01, rebuilt from F's photos 2026-11-22,
-## docs/landmarks/specs/level26.md), the club on the Atlas Tower, Al. Jerozolimskie 123A. Not on
-## the crown's top as before: the terrace runs round the round club room (the crown drum, 112 to
-## 116 m, the club's indoor part) on the main roof, out to the glass railing at the tower's edge
-## and its round end. On it: a timber deck, the glass railing with an orange light strip at its
-## foot, festoon strings from the drum's top to posts at the railing with orange paper lanterns
-## hung under them, white deck chairs round white cube tables, birches in white planters, the DJ
-## stage under an aluminium truss in the round end with its dance floor before it, the bar along
-## the drum; the drum dressed in dark glass with a red light band and a white fascia, the
-## red-and-white mast on its roof and the name LEVEL 26 in copper on the fascia. `level26_plan`
-## is the one layout for the model and for crowds.gd (the loungers in the chairs, the DJ and the
-## dancers). Everything is drawn with `_no_roof`: the roof grid stays the tower's own.
-const L26_TOWER := "Atlas Tower"
-const L26_REACH := 13.5          ## the terrace's reach out from the drum's wall (m)
-const L26_DECK_T := 0.12         ## the deck's thickness over the mapped roof
-## The tower's round end from the drum (OSM: the arc's centre north-north-west of the drum's):
-## the terrace is that half of the main roof (the real one is about 450 m2, the aerial photo's
-## white railing runs round the round end), the DJ stands in it; the roof's far half stays plant.
-const L26_ROUND_END := Vector2(-0.46, -0.89)
-const L26_BACK := 0.3            ## the terrace reaches this many drum radii past the drum's centre
 const L26_DECK := Color("#6f5b4b")
 const L26_DECK_TOP := Color("#7d6754")
 const L26_GLASS := Color("#cfe2e6")
@@ -2211,268 +2169,6 @@ const L26_WOOD := Color("#b08a5e")
 const L26_BIRCH := Color("#e9e5dc")
 const L26_LEAVES := Color("#8db35a")
 const L26_COPPER := Color(1.0, 0.62, 0.32)
-
-
-## The terrace's plan, from the map data (the tower's outline and parts, or the streamed index's
-## `site_parts`): the drum's centre and radius, the heights over the ground (the roof, the drum's
-## top), the deck polygon (the main roof's part round the drum, cut at L26_REACH from its wall),
-## its outer edges (where the railing stands) and the layout. {} when the tower is not there.
-static func level26_plan(data: Dictionary) -> Dictionary:
-	var outline := PackedVector2Array()
-	for l: Dictionary in data.get("landmarks", []):
-		if str(l.get("name", "")) == L26_TOWER:
-			outline = _l26_pts(l["p"])
-	if outline.size() < 3:
-		return {}
-	var parts := plan_parts_of(data)
-	var drum := PackedVector2Array()
-	var drum_h := 0.0
-	var best := 0.0
-	var cands: Array = []
-	for bld: Dictionary in parts:
-		var q := _l26_pts(bld["p"])
-		if q.size() < 3:
-			continue
-		var mid := Vector2.ZERO
-		for p in q:
-			mid += p
-		mid /= float(q.size())
-		if not Geometry2D.is_point_in_polygon(mid, outline):
-			continue
-		var a := absf(_l26_area(q))
-		cands.append([q, float(bld.get("h", 0.0)), float(bld.get("mh", 0.0)), a])
-		if float(bld.get("mh", 0.0)) >= 60.0 and float(bld.get("h", 0.0)) >= 60.0 and a > best:
-			best = a
-			drum = q
-			drum_h = float(bld.get("h", 0.0))
-	if drum.size() < 3 or best < 150.0:
-		return {}
-	# The main roof: the largest part under the drum's top that rises from low down; the walls:
-	# the parts standing as high as the drum (the tower's east block), no deck against them.
-	var roof := PackedVector2Array()
-	var roof_h := 0.0
-	best = 0.0
-	var walls: Array = []
-	for cd: Array in cands:
-		if float(cd[2]) >= 60.0 or float(cd[3]) < 30.0:
-			continue
-		if float(cd[1]) >= drum_h - 0.5:
-			walls.append(cd[0])
-		elif float(cd[1]) >= drum_h - 12.0 and float(cd[3]) > best:
-			best = float(cd[3])
-			roof = cd[0]
-			roof_h = float(cd[1])
-	if roof.size() < 3:
-		return {}
-	var c := Vector2.ZERO
-	for q in drum:
-		c += q
-	c /= float(drum.size())
-	var r := 0.0  # the outermost point: the dressing goes round the drum, never into it
-	for q in drum:
-		r = maxf(r, q.distance_to(c))
-	var deck := PackedVector2Array()
-	var shrunk := Geometry2D.offset_polygon(roof, -0.35, Geometry2D.JOIN_MITER)
-	var fwd := L26_ROUND_END.normalized()
-	var across := Vector2(-fwd.y, fwd.x)
-	var cut := c - fwd * (r * L26_BACK)
-	var half := PackedVector2Array([cut - across * 80.0, cut + across * 80.0, cut + across * 80.0 + fwd * 80.0,
-			cut - across * 80.0 + fwd * 80.0])
-	for s: PackedVector2Array in shrunk:
-		for piece: PackedVector2Array in Geometry2D.intersect_polygons(s, _l26_circle(c, r + L26_REACH, 48)):
-			for part: PackedVector2Array in Geometry2D.intersect_polygons(piece, half):
-				if absf(_l26_area(part)) > absf(_l26_area(deck)):
-					deck = part
-	if absf(_l26_area(deck)) < 150.0:
-		return {}
-	# The railing's edges: not along the drum, not along the walls.
-	var rail: Array = []
-	for i in deck.size():
-		var a := deck[i]
-		var b := deck[(i + 1) % deck.size()]
-		var mid := (a + b) * 0.5
-		if mid.distance_to(c) < r + 1.0:
-			continue
-		var e := (b - a).normalized()
-		var n := Vector2(-e.y, e.x)
-		if Geometry2D.is_point_in_polygon(mid + n * 0.2, deck):
-			n = -n
-		var walled := false
-		for w: PackedVector2Array in walls:
-			if Geometry2D.is_point_in_polygon(mid + n * 0.8, w):
-				walled = true
-		if not walled:
-			rail.append([a, b, n])
-	# `outline` is the roof part's: the map stands every part on the lowest ground under itself
-	# (map_builder), so the deck's height is its, not the tower outline's.
-	return {"outline": roof, "tower": outline, "drum": drum, "centre": c, "r": r, "roof_h": roof_h, "drum_h": drum_h,
-			"deck": deck, "rail": rail,
-			"deck_h": roof_h + L26_DECK_T, "layout": level26_layout(c, r, deck, rail)}
-
-
-## Where things stand on the deck (shared by the model and the crowd): the DJ in the deepest part
-## (the round end) facing the drum, the dancers between the DJ and the drum facing the DJ, the bar
-## along the drum on the far side, lounge groups (a cube table, three deck chairs facing it) round
-## the rest, the birches and the string posts along the railing. Seats and dancers are [spot,
-## facing].
-static func level26_layout(c: Vector2, r: float, deck: PackedVector2Array, rail: Array) -> Dictionary:
-	var clear := func(p: Vector2, rad: float) -> bool:
-		if not Geometry2D.is_point_in_polygon(p, deck):
-			return false
-		for i in deck.size():
-			var q := Geometry2D.get_closest_point_to_segment(p, deck[i], deck[(i + 1) % deck.size()])
-			if q.distance_to(p) < rad:
-				return false
-		return true
-	# How far out the deck goes in each direction (36 rays), from the drum's wall.
-	var reach: Array[float] = []
-	for k in 36:
-		var d := Vector2.from_angle(TAU * float(k) / 36.0)
-		var out := 0.0
-		var seen := false
-		for s in 64:
-			var p := c + d * (r + 0.3 + 0.25 * float(s))
-			if Geometry2D.is_point_in_polygon(p, deck):
-				seen = true
-				out = 0.3 + 0.25 * float(s)
-			elif seen:
-				break
-		reach.append(out)
-	var deep := posmod(int(roundf(L26_ROUND_END.angle() / TAU * 36.0)), 36)
-	var dj_dir := Vector2.from_angle(TAU * float(deep) / 36.0)
-	var dj := c + dj_dir * (r + maxf(reach[deep] - 2.4, 3.0))
-	var dj_face := -dj_dir
-	var side := Vector2(-dj_face.y, dj_face.x)
-	var dancers: Array = []
-	for row in 4:
-		for col in 7:
-			var p := dj + dj_face * (2.3 + 0.95 * float(row)) + side * (float(col) - 3.0) * 0.9 \
-					+ side * (0.3 if row % 2 == 1 else 0.0)
-			if p.distance_to(c) > r + 0.9 and clear.call(p, 0.45):
-				dancers.append([p, (dj - p).normalized()])
-	# The bar: on the side away from the DJ where the deck is at least 5 m deep.
-	var bar_k := -1
-	var far := -1.0
-	for k in 36:
-		var off := absf(angle_difference(TAU * float(k) / 36.0, TAU * float(deep) / 36.0))
-		if reach[k] >= 5.0 and reach[(k + 1) % 36] >= 4.0 and reach[(k + 35) % 36] >= 4.0 and off > far:
-			far = off
-			bar_k = k
-	var bar_t := TAU * float(bar_k) / 36.0 if bar_k >= 0 else TAU * float(deep) / 36.0 + PI
-	var drinkers: Array = []
-	for j in 7:
-		var t := bar_t + (float(j) - 3.0) * 0.07
-		var p := c + Vector2.from_angle(t) * (r + 2.9 + 0.35 * float(j % 2))
-		if clear.call(p, 0.4):
-			drinkers.append([p, (c - p).normalized()])
-	# The lounge: groups on a 3.4 m grid turned to the round end, wherever one fits clear of the
-	# edges, the drum, the dance floor and the bar (the day photo's deck chairs fill the deck).
-	var groups: Array = []
-	var seats: Array = []
-	var bar_at := c + Vector2.from_angle(bar_t) * (r + 1.6)
-	var gu := -dj_face
-	var gv := Vector2(-gu.y, gu.x)
-	for iu in range(-9, 10):
-		for iv in range(-9, 10):
-			var p := c + gu * (3.4 * float(iu)) + gv * (3.4 * float(iv) + (1.7 if iu % 2 != 0 else 0.0))
-			if p.distance_to(c) < r + 2.2 or p.distance_to(dj) < 6.5 or p.distance_to(bar_at) < 3.5:
-				continue
-			if not clear.call(p, 1.25):
-				continue
-			var crowded := false
-			for st: Array in dancers:
-				if (st[0] as Vector2).distance_to(p) < 1.8:
-					crowded = true
-			if crowded:
-				continue
-			var t := (p - c).angle()
-			groups.append([p, t])
-			for k in 3:
-				var a := t + PI + (float(k) - 1.0) * 1.15
-				var q := p + Vector2.from_angle(a) * 1.0
-				seats.append([q, (p - q).normalized()])
-	# Along the railing: the string posts every 8 m, a birch half way between.
-	var posts: Array = []
-	var birches: Array = []
-	var walked := 0.0
-	var next := 2.0
-	for e: Array in rail:
-		var a: Vector2 = e[0]
-		var b: Vector2 = e[1]
-		var n: Vector2 = e[2]
-		var el := a.distance_to(b)
-		while next <= walked + el:
-			var p := a.lerp(b, (next - walked) / maxf(el, 0.001)) - n * 0.35
-			if posts.size() % 2 == 0:
-				posts.append(p)
-			else:
-				var bp: Vector2 = p - n * 0.6
-				if bp.distance_to(dj) > 4.5 and clear.call(bp, 0.4):
-					birches.append(bp)
-				posts.append(p)
-			next += 4.0
-		walked += el
-	var keep: Array = []
-	for k in posts.size():
-		if k % 2 == 0:
-			keep.append(posts[k])
-	return {"dj": dj, "dj_face": dj_face, "dancers": dancers + drinkers, "bar_t": bar_t, "groups": groups,
-			"seats": seats, "posts": keep, "birches": birches}
-
-
-## The building parts a club's plan reads: the whole map's, the streamed index's `site_parts`,
-## or in the prebuilt game the few `plan_parts` tools/bake_city.gd keeps (`plan_parts`).
-static func plan_parts_of(data: Dictionary) -> Array:
-	for key: String in ["buildings", "site_parts", "plan_parts"]:
-		var list: Array = data.get(key, [])
-		if not list.is_empty():
-			return list
-	return []
-
-
-## The parts standing in the rooftop clubs' towers (Level 26's Atlas Tower, THE WJU's Spektrum
-## Tower), for the prebuilt index (tools/bake_city.gd drops `site_parts`).
-static func plan_parts(data: Dictionary) -> Array:
-	var boxes: Array[Rect2] = []
-	for l: Dictionary in data.get("landmarks", []):
-		if str(l.get("name", "")) in [L26_TOWER, "Spektrum Tower"]:
-			var q := _l26_pts(l["p"])
-			var box := Rect2(q[0], Vector2.ZERO)
-			for p in q:
-				box = box.expand(p)
-			boxes.append(box.grow(2.0))
-	var out: Array = []
-	for bld: Dictionary in data.get("site_parts", data.get("buildings", [])):
-		var flat: Array = bld["p"]
-		if flat.size() < 6:
-			continue
-		var at := Vector2(float(flat[0]), float(flat[1]))
-		for box in boxes:
-			if box.has_point(at):
-				out.append(bld)
-				break
-	return out
-
-
-static func _l26_pts(flat: Array) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	for i in range(0, flat.size() - 1, 2):
-		out.append(Vector2(float(flat[i]), float(flat[i + 1])))
-	return out
-
-
-static func _l26_area(q: PackedVector2Array) -> float:
-	var a := 0.0
-	for i in q.size():
-		a += q[i].cross(q[(i + 1) % q.size()])
-	return a * 0.5
-
-
-static func _l26_circle(c: Vector2, r: float, n: int) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	for k in n:
-		out.append(c + Vector2.from_angle(TAU * float(k) / float(n)) * r)
-	return out
 
 
 func _build_level26_club(_site: Dictionary) -> void:
@@ -3311,7 +3007,6 @@ const MF_FACE_E := Vector2(-506.7, -409.1)   # the central block's south face, e
 const MF_FACE_W := Vector2(-586.1, -384.4)   # ... and west end
 const MF_BARS := [[Vector2(-464.2, -336.0), Vector2(-497.5, -325.0)], [Vector2(-545.4, -310.1), Vector2(-578.8, -300.1)]]
 const MF_BAR_DEPTH := 13.0
-const MF_WALL := Color("#d9ccc4")
 const MF_BASE := Color("#b9aca3")
 const MF_LIGHT := Color("#e7ded8")
 const MF_ROOF := Color("#6b716f")
@@ -4119,7 +3814,6 @@ const VITKAC_GROUND := 5.0     # the shop-window storey's top
 const VITKAC_FLOOR := 4.2      # the five storeys over it
 const VITKAC_EAVE := 26.0      # the stone body's top (OSM: 26 m, the glass top to 31)
 const VITKAC_TOP := 30.4       # the set-back glass storey's roof
-const VITKAC_WALL := Color("#4e4f52")   # the speckled dark granite (F's photo, 2026-11-20)
 const VITKAC_CORNER_R := 7.0   # the big curves of its corners
 const VITKAC_BAND := Color("#5d5e61")
 const VITKAC_BASE := Color("#3f4042")
@@ -4141,7 +3835,6 @@ const JAB_CORNICE := 24.6
 const JAB_ATTIC := 28.2
 const JAB_BAYS := 9
 const JAB_DOOR := 4        # the middle bay: the entrance
-const JAB_WALL := Color("#d9c3a0")
 const JAB_BASE := Color("#7d6b5a")
 const JAB_TRIM := Color("#e8dcc2")
 const JAB_GLASS := Color("#3a3f45")
@@ -4171,7 +3864,6 @@ const SHER_COURT_H := 7.6
 const SHER_WEST := [Vector2(-8.8, 662.0), Vector2(-9.4, 662.2), Vector2(-13.5, 654.8), Vector2(-15.3, 651.3),
 		Vector2(-10.6, 649.8), Vector2(-4.0, 647.8), Vector2(-2.0, 651.5), Vector2(0.0, 655.0), Vector2(2.3, 658.8)]
 const SHER_WEST_H := 10.9
-const SHER_WHITE := Color("#ecebe6")
 const SHER_GREY := Color("#9a9c9e")
 const SHER_GLASS := Color("#5e6a74")
 const SHER_COURT_GLASS := Color("#a9bcc6")
@@ -4606,7 +4298,6 @@ const PASTA_O := Vector2(-1201.5, -267.9)
 const PASTA_AXIS := Vector2(0.3543, 0.9353)
 const PASTA_LOGGIA := 43.0   # the cornice under the loggia storey (over the ground)
 const PASTA_TOP := 49.5      # the loggia's top, where the merlons start (~51.5 m with them)
-const PASTA_WALL := Color("#877667")   # F's look check (2026-11-03): darker weathered grey-brown
 const PASTA_BASE := Color("#5b534c")
 const PASTA_TRIM := Color("#9c9083")
 const PASTA_DARK := Color("#2b2826")
@@ -4701,7 +4392,6 @@ const BGK_STRING := 18.7     # the string course over the four rusticated storey
 const BGK_CORNICE := 25.6
 const BGK_ATTIC := 29.0
 const BGK_TOWER := 34.0      # the corner blocks
-const BGK_STONE := Color("#9a9c99")
 const BGK_STONE_DARK := Color("#78797a")
 const BGK_BASE_COL := Color("#6b6d6e")
 const BGK_FRIEZE := Color("#b3b0a6")
@@ -4853,14 +4543,8 @@ func _build_bgk(site: Dictionary) -> void:
 const UP_AT := Vector2(-1026.8, 816.1)       # a point in the OSM outline
 ## The four corners (game x, z), north-west first, walked north, east, south, west.
 const UP_RING := [Vector2(-1051.4, 810.7), Vector2(-1011.3, 796.1), Vector2(-996.7, 835.9), Vector2(-1036.9, 850.5)]
-## Measured from the 2021 Street View east face in sun, calmed to the palette (near PAL_CREAM_STONE).
-const UP_STONE := Color("#d8d4c9")  # cooled a step after the art-director pass (the sunlit model read tan)
 const UP_CORNICE := 22.9     # the cornice slab's foot; its top, the roof, is 1.1 m higher (a slab deep enough to throw a shadow band)
 const UP_ROOF := 24.0
-## The street block (game/data/street_blocks) that stood in for it: the pilot's first city shot showed
-## that block's dome and windows over this model (the turntable builds the site alone and could not), so
-## `_find_blocks` skips it and check_sites fails on any new landmark over a block.
-const UP_BLOCK := "25911097"
 ## The dome's slate-blue sheet under the white bubbles (3D Tiles orbit views in sun; a paler grey
 ## lost the bubbles' contrast, Fable's review 2026-11-26).
 const UP_DOME := Color("#707785")
@@ -5965,7 +5649,6 @@ const ML_BAND_TOP := 60.2
 const ML_TOP := 62.8         # the head's roof, flat: photo 3 shows a straight top, LoD2's deck averages map height 67.8
 const ML_JAW := 43.0         # the head's east end, in u (the ortho's roof length)
 const ML_JAW_ROOT := 54.5    # the underside where it leaves the slab, a storey under the ledge (photos 3, 13)
-const ML_WALL := Color("#8f877a")
 const ML_HEAD := Color("#8a857c")
 const ML_SOFFIT := Color("#4a4743")
 const ML_YELLOW := Color("#d8bb45")
@@ -6143,7 +5826,6 @@ const KZ_FLOOR := 3.1
 const KZ_CUTS := [-12.0, 16.0, 29.0, 42.0, 53.5, 80.0]    # the five sections, in u
 const KZ_TOPS := [14.4, 17.5, 20.6, 23.7, 26.8]           # their roofs over the ground (LoD2)
 const KZ_JOG := Vector2(0.93, -0.37)                      # the direction of a jog between two plates
-const KZ_WALL := Color("#b8b1a0")
 const KZ_SHADE := Color("#8f897a")
 const KZ_FRAME := Color("#eeeeea")
 const KZ_GLASS := Color("#2e3640")
@@ -6265,7 +5947,6 @@ const S38_GROUND := 4.2        # the ground floor's top over the ground
 const S38_FLOOR := 3.1
 const S38_TOP := 14.2
 const S38_AXES := [1.8, 5.1, 8.4, 11.7, 18.3, 21.6]   # the window axes either side of the bay
-const S38_CREAM := Color("#d6c6a6")
 const S38_STONE := Color("#a8a49c")
 const S38_STONE_L := Color("#b9b5ad")
 const S38_PLINTH := Color("#7d7a74")
@@ -6610,7 +6291,6 @@ const KR_COLS := [1.6, 5.9, 10.8, 15.3, 19.8, 24.3, 28.8, 33.3, 37.7]
 const KR_HIGH := 26.7        # the box tops over the first floor, the uphill four columns
 const KR_LOW := 23.6         # and the next five
 const KR_END := 19.5         # the last bay
-const KR_TAN := Color("#c4a07e")
 const KR_SHADE := Color("#94745a")
 const KR_RECESS := Color("#8a6144")
 const KR_FRAME := Color("#f0eee8")
@@ -7266,7 +6946,6 @@ const CP_SETBACK := 5.0       # the lit core behind the open decks
 const CP_WALL_A := Vector2(-648.6, 533.2)   # the next block's Nowogrodzka face (the corrugated wall)
 const CP_WALL_B := Vector2(-627.1, 525.8)
 const CP_WALL_H := 22.0
-const CP_RED := Color("#b64a3e")
 const CP_RED_D := Color("#9b3b36")
 const CP_ORANGE := Color("#d98238")
 const CP_ORANGE_L := Color("#e69b48")
@@ -12906,13 +12585,6 @@ func _sc_institution_label(word: String, centre: float, bottom: float, width: fl
 				var y := bottom + (PixelFont.ROWS - row - 1) * scale
 				_kquad(left + start * scale, left + x * scale, y, y + scale, _face + 0.11, ink)
 				start = -1
-
-
-# --- Aleje Jerozolimskie 89 and Kebab u Kemala ---------------------------------------------------
-
-const KEMAL_CORNER := Vector2(-1659.4, 769.6)
-const KEMAL_AXIS := Vector2(0.943, -0.333)
-const KEMAL_DOOR := Vector2(-1643.0, 765.2)
 const KEMAL_WALL := Color("#b6ac9b")
 const KEMAL_GRANITE := Color("#737c80")
 const KEMAL_ROOF := Color("#45474a")

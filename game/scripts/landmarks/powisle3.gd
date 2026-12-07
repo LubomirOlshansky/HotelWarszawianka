@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/powisle2.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## Whole-building models on Tamka and beneath the Poniatowski viaduct.
 
 

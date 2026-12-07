@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/row_236.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## Row 237 whole-building models at Wał Miedzeszyński, Grochowska, Żelazna, Pańska and Nowowiejska.
 
 # First points identify the unnamed OSM rings in both centrum.json and index site_parts.

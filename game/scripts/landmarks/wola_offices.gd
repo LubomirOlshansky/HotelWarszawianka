@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/niecala.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## Row 215. Two Wola office blocks built over their named replacement zones.
 ## The reference volumes and heights are in concept_tower.md and kolmex_prime.md.
 

@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/old_town.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## Nowe Miasto and the north of Muranów (the north-east area, 2026-12-05): St Casimir and the
 ## Visitation, the Stigmata church and Pałac Sapiehów on Zakroczymska, PWPW, St John of God and
 ## St Benon, and the 1950s and 1960s blocks of Bonifraterska and Konwiktorska. Moved as it was from

@@ -1,0 +1,1 @@
+- The Jana Pawła II block by Solidarności gets its real roofs: low zinc hips with rows of chimney stacks instead of a flat cap.

@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/fronts.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, Ujazdów and Łazienkowska:
 ## Zamek Ujazdowski, Legia's ground, WTS DeSki, the Sejm, Stacja Filtrów. Moved as it was from the
 ## one big file. landmarks.gd is the class the game makes; every file of game/scripts/landmarks/ is
@@ -3969,7 +3969,6 @@ func _pk_turret(c: Vector2, g: float) -> void:
 	_mode = keep
 
 
-
 # --- Embassy row 2 on al. Ujazdowskie (docs/landmarks/specs/ujazdowskie_row2.md) -----------------
 # Five landmarks on the west side of al. Ujazdowskie (fronts facing the avenue, east, +x):
 # Ambasada Węgier, Pałacyk Leszczyńskich, Kamienica Szelechowa, Pałacyk Wielopolskich, and
@@ -5381,7 +5380,6 @@ func _wi_figure(y0: float) -> void:
 	var head_c := _w(0.14, 0.0)
 	_frustum(_circle(head_c, 0.23, 8), y0 + 3.02, _circle(head_c, 0.22, 8), y0 + 3.42, bz.lightened(0.04))
 	_frustum(_circle(head_c, 0.22, 8), y0 + 3.42, _circle(head_c, 0.11, 8), y0 + 3.54, bz_hi, bz_hi)
-
 
 
 # --- Wiejska row: Kancelaria Senatu, Wolf Nullo, Karskich, Lindelfelda (wiejska_row.md) ----------
@@ -8076,19 +8074,6 @@ func _min_roz_elevations(body: PackedVector2Array, base: PackedVector2Array,
 			kit_panes(_spread(1.2, width - 1.2, roundi(width / 3.7)),
 					[_g + 5.55, _g + 8.92, _g + 12.25, _g + 16.62],
 					1.54, 1.62, MIN_ROZ_GLASS)
-
-
-# --- Ujazdowskie approach sculptures (row 213) --------------------------------------------------
-
-## Point, front direction and half extents of the replacement zone around each OSM monument.
-const APPROACH_MONUMENTS := {
-	"pomnik_reagana": [Vector2(11.16, 1034.21), Vector2(-0.988, 0.153), Vector2(2.3, 2.3)],
-	"pomnik_dmowskiego": [Vector2(70.49, 1712.29), Vector2(-0.927, -0.374), Vector2(2.5, 2.5)],
-	"pomnik_roweckiego": [Vector2(-17.96, 1242.66), Vector2(0.988, -0.156), Vector2(2.0, 2.0)],
-	"pomnik_paderewskiego": [Vector2(86.36, 1319.77), Vector2(-0.988, 0.166), Vector2(2.4, 2.4)],
-	"pomnik_korfantego": [Vector2(136.03, 1711.67), Vector2(0.223, -0.975), Vector2(5.4, 6.2)],
-	"pomnik_daszynskiego": [Vector2(-15.32, 1703.67), Vector2(-0.376, -0.927), Vector2(2.2, 2.2)],
-}
 
 
 func _find_approach_monuments() -> void:

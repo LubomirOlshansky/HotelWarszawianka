@@ -14,7 +14,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | Record | Decision | Area | Date | Status |
 | --- | --- | --- | --- | --- |
 | [ADR-0001](decisions/0001-decision-records.md) | Technical decisions are recorded as one file each, and a PR that makes one writes it | process | 2026-12-06 | accepted |
-| [ADR-0002](decisions/0002-landmark-parts-on-shared-base.md) | Landmark code is flat parts on one shared base, never a deep `extends` chain | platform | 2026-12-06 | proposed (lands with #1411) |
+| [ADR-0002](decisions/0002-landmark-parts-on-shared-base.md) | Landmark code is flat parts on one shared base, never a deep `extends` chain | platform | 2026-12-06 | accepted |
 | [ADR-0003](decisions/0003-auto-image-is-level-scale.md) | Auto draws its level's own image scale; no sharp ×1 start | performance | 2026-12-06 | proposed (lands with #1413) |
 | [ADR-0004](decisions/0004-quality-classes-per-gpu.md) | The starting quality comes from a GPU class table; weak GPUs start Low, unknown Android Medium | performance | 2026-12-04 | accepted |
 | [ADR-0005](decisions/0005-worker-never-waits-on-renderer.md) | Code on the sector streamer's worker never calls into the RenderingServer | city | 2026-11-28 | accepted |
@@ -34,6 +34,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0019](decisions/0019-collisions-medium-smashable-fences.md) | Collisions answer Medium by default and fences are smashable | gameplay | 2026-11-16 | accepted |
 | [ADR-0020](decisions/0020-railway-network-owns-its-height.md) | The railway is one network that owns its height; the ground follows the track | map | 2026-12-06 | proposed (lands with #1420) |
 | [ADR-0021](decisions/0021-living-city-no-director.md) | The living city has no director; each happening's owner keeps its hours on the game clock | city | 2026-12-05 | proposed (lands with #1379) |
+| [ADR-0022](decisions/0022-fountain-jet-kit-and-horn-group.md) | Fountains share one jet kit; the horn reaches places through one group; game code never reads a shader global back | city | 2026-12-06 | proposed (lands with #1380) |
 | [ADR-0023](decisions/0023-first-language-follows-phone.md) | A player who has not picked a language gets the phone's: Polish on a Polish phone, English on any other | gameplay | 2026-12-07 | proposed (lands with #1425) |
 
 ## In force (short rows, 2026-11-11 to 2026-11-26)
