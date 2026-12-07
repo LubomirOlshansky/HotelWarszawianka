@@ -676,10 +676,10 @@ var _heli_set_yaw := 0.0
 var _perf_wait := 0.0
 var _clock_minute := -1
 ## Loop 10a: the river is off-limits. The car that still gets into the water (a glitch, a gap
-## nobody found) splashes, settles, and after TOW_DELAY s the tow puts it back on the nearest
-## lane on dry land, with a line from dialogue.json's water_tow; no money taken, whatever was
-## running (a rescue, a delivery, a race) carries on.
-const TOW_DELAY := 1.0
+## nobody found, a beach: no wall since 2026-12-05) splashes, sinks (car.gd, 1.7 s), and after TOW_DELAY s
+## the tow puts it back on the nearest lane on dry land, with a line from dialogue.json's
+## water_tow; no money taken, whatever was running (a rescue, a delivery, a race) carries on.
+const TOW_DELAY := 2.1
 var splash: Splash
 ## v1.0 juice: sparks and dust where the car hits or scrapes (crash_fx.gd).
 var crash_fx: CrashFx
@@ -5565,6 +5565,7 @@ func _tow_out_of_water() -> void:
 	if _contacts != null:
 		_contacts.mark("tow")
 	var at := car.global_position
+	var under: float = car.drowned()
 	var spot := _water_tow_spot(at, _last_dry, _last_dry_yaw)
 	var where: Vector3 = spot[0]
 	car.global_position = where
@@ -5573,8 +5574,7 @@ func _tow_out_of_water() -> void:
 	car.reset_physics_interpolation()
 	cam_focus = where
 	_cut_camera()
-	var kind := _water_kind(at)
-	var l: Array = dialogue.line("water_tow", kind) if dialogue != null else []
+	var l: Array = dialogue.line("water_tow", _water_kind(at)) if dialogue != null else []
 	if l.size() < 2:
 		l = ["Pomoc drogowa: wyciągnięci z wody!", "Roadside assistance: out of the water!"]
 	hud.toast(l[0], l[1])
@@ -5583,28 +5583,27 @@ func _tow_out_of_water() -> void:
 		var hit := graph.snap(Vector2(where.x, where.z), 8.0)
 		if not hit.is_empty():
 			lane_off = graph.point_at(hit[0], hit[2], graph.lane_offset(hit[0], hit[1])).distance_to(Vector2(where.x, where.z))
-	print("water: towed after %.2f s from %.0f, %.0f to %.1f, %.1f, %.0f m away, %s from a lane, %s; %s, frame %d · %s" % [
+	print("water: towed after %.2f s from %.0f, %.0f to %.1f, %.1f, %.0f m away, %s from a lane, %s; %s; under %d %%, frame %d · %s" % [
 			_clock - _splash_at, at.x, at.z, where.x, where.z, Vector2(at.x, at.z).distance_to(Vector2(where.x, where.z)),
 			("%.1f m" % lane_off) if lane_off >= 0.0 else "far", "dry" if map.shore_distance(where.x, where.z) == 0.0 else "WET",
-			_activity(), frame, l[0]])
+			_activity(), roundi(under * 100.0), frame, l[0]])
 	if water_test == 3:
 		water_test = 4
 
 
 ## Loop 10a: where the tow puts a car that is in the water at `at`: the nearest lane to where it
-## last was on dry land or a deck (`from`, on that level), else the lane nearest to the nearest
-## dry land, else the nearest junction; then the free spot there (never in the water).
-## [position, yaw].
+## last was on dry land or a deck (`from`, on that level) or to the nearest dry land, else (a wide
+## beach, 2026-12-05) back on the bank it went in from (map.beach_spot), else the nearest junction;
+## then the free spot there (never in the water). [position, yaw].
 func _water_tow_spot(at: Vector3, from: Vector3, yaw: float) -> Array:
 	var ref := from
 	if ref == Vector3.INF or Vector2(ref.x, ref.z).distance_to(Vector2(at.x, at.z)) > 150.0:
 		var dry: Vector2 = map.nearest_dry(at.x, at.z)
 		ref = Vector3(dry.x, map.terrain_height(dry.x, dry.y), dry.y)
 	var spot := _lane_spot(ref, yaw)
-	if spot.is_empty():
-		spot = _node_spot(ref)
-	if spot.is_empty():
-		spot = [ref, yaw]
+	if spot.is_empty(): spot = map.beach_spot(from, at)
+	if spot.is_empty(): spot = _node_spot(ref)
+	if spot.is_empty(): spot = [ref, yaw]
 	return [_free_car_spot(spot[0], spot[1]), spot[1]]
 
 
@@ -6702,7 +6701,7 @@ func _free_car_spot(p: Vector3, yaw: float) -> Vector3:
 			var x := p.x + cos(a) * r
 			var z := p.z + sin(a) * r
 			var y: float = map.drive_height(x, z, p.y + 0.5)
-			if map.in_water(x, z, y):
+			if map.in_water(x, z, y) or (map.shore_distance(x, z) > 0.0 and y < map.terrain_height(x, z) + 0.5):  # nor the shallows (a beach tow)
 				continue
 			query.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y + 0.9, z))
 			if space.intersect_shape(query, 1).is_empty():

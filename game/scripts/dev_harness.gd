@@ -466,6 +466,8 @@ static func _triangles(mesh: Mesh) -> int:
 ## Loop 10a, --drive-into-water=X,Z: the car at X,Z, facing the nearest water at least 4 m past
 ## its edge (within 120 m), flat out, its collision off as if it had jumped the edge (a ramp, a
 ## glitch); the collision comes back on 3 m past the edge, and the splash and the tow follow.
+## With `,wade` (the beaches, 2026-12-05) the collision stays on from the start: a natural bank
+## has no wall, so the car must roll off the sand into the water by itself, sink and be towed.
 func _start_water_test() -> void:
 	var p := m.flags._water_test_at
 	var best := Vector2.ZERO
@@ -487,11 +489,12 @@ func _start_water_test() -> void:
 	m.car.rotation.y = atan2(-best.x, -best.y)
 	m.car.vel = Vector3.ZERO
 	m.car.reset_physics_interpolation()
-	m.car.collision_mask = 0
+	var wade: bool = m.flags._water_test_wade
+	m.car.collision_mask = 1 if wade else 0
 	m.cam_focus = m.car.global_position
-	m.water_test = 1
-	print("water test: from %.0f, %.0f towards the water %.0f m away (heading %03.0f°); %s" % [p.x, p.y, best_r,
-			fposmod(rad_to_deg(atan2(best.x, -best.y)), 360.0), m._activity()])
+	m.water_test = 2 if wade else 1
+	print("water test: from %.0f, %.0f towards the water %.0f m away (heading %03.0f°, %s); %s" % [p.x, p.y, best_r,
+			fposmod(rad_to_deg(atan2(best.x, -best.y)), 360.0), "wading in, collision on" if wade else "collision off", m._activity()])
 
 
 ## Loop 10a: the water test drives flat out, straight on; collision back on past the edge.
