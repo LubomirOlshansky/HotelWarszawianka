@@ -302,7 +302,7 @@ var _marks: Array[String] = []
 var first_at := {}
 ## Frames the play has run (an independent clock: the job's own seconds are checked against it).
 var _frames := 0
-const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "O1", "O2", "O3", "O4", "O5", "O6", "O7", "O8", "N1", "N2", "N3", "N4", "N5", "N6", "N7", "N8", "N9", "P"]
+const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "O1", "O2", "O3", "O4", "O5", "O6", "O7", "O8", "N1", "N2", "N3", "N4", "N5", "N6", "N7", "N8", "N9", "P", "Q"]
 
 
 func _initialize() -> void:
@@ -343,11 +343,13 @@ func _run() -> void:
 	_n_gaps()
 	_sec("P. Kuba's chapter call by the deck")
 	_p_story_first()
+	_sec("Q. Kuba's chapter: which run is it, and the court left")
+	_q_padel_story()
 	for part: String in PARTS:
 		if not _marks.has(part):
 			problems.append("part %s did not run to its end (a script error?)" % part)
 	if problems.is_empty():
-		print("check_trend_job: OK (%d checks; A-P, %.1f s)" % [_n, (Time.get_ticks_msec() - t0) / 1000.0])
+		print("check_trend_job: OK (%d checks; A-Q, %.1f s)" % [_n, (Time.get_ticks_msec() - t0) / 1000.0])
 		quit(0)
 	else:
 		print("check_trend_job: PROBLEMS")
@@ -3339,3 +3341,37 @@ func _p_story_first() -> void:
 	_ok(tj._deski_at > tj._played + Trend.DESKI_RETRY + 1.0, "after padel a refusal by the deck keeps the full cool-down")
 	_at(HOME)
 	_mark("P")
+
+
+# --- Q. Kuba's chapter: which run, and the court left -----------------------------------------
+
+## Astra critique 2026-12-04 #6 and #7: only the DESKA call is Kuba's padel chapter (the roadside
+## "Czwarty" fare by PADELNIA once took `run_story` "padel" and finished the chapter with no match),
+## and leaving the arcade court before its end is never a loss (it paid and finished the chapter).
+func _q_padel_story() -> void:
+	var finished: Array = []
+	_rig()
+	tj.invites["padel"] = ["Padel na Desce", "Padel at the Deck"]
+	tj.invites["kawa"] = ["Kawowy rajd", "Coffee run"]
+	tj.story_finished = func(id: String) -> void: finished.append(id)
+	_take_cz()
+	_ok(tj.run_story == "", "the roadside Czwarty fare is a plain job, not Kuba's chapter (run_story '%s')" % tj.run_story)
+	_abort()
+	_rig()
+	tj.invites["padel"] = ["Padel na Desce", "Padel at the Deck"]
+	tj.invites["kawa"] = ["Kawowy rajd", "Coffee run"]
+	tj.story_finished = func(id: String) -> void: finished.append(id)
+	tj.enter_padel = func(_d: Dictionary) -> void: pass
+	_hour(18.25, 1)
+	_deska_go()
+	_ok(tj.run_story == "padel", "the DESKA call is Kuba's chapter (run_story '%s')" % tj.run_story)
+	_by(_terrain(GATE), 3.0)
+	_frame()
+	_ok(_sub() == "arcade", "on the court")
+	var m0 := wallet.money
+	tj.arcade_done(1, 0, {"quit": true})
+	_ok(wallet.money == m0, "left the court before the end: nothing paid (%d zł)" % (wallet.money - m0))
+	_ok(_toast(str(Trend.PADEL_LEFT[0]), str(Trend.PADEL_LEFT[1])), "left the court: the PADEL_LEFT toast through _fail, like PADEL_CLOSED")
+	_ok(finished.is_empty() and tj.ended_result == Activity.Result.NONE, "left the court: the chapter stays open (finished %s)" % [finished])
+	_ok(_idle(), "left the court: the run is over")
+	_mark("Q")

@@ -808,7 +808,9 @@ func _invite() -> Array:
 		"kawa":
 			return invites.get("kawa", [])
 		"czwarty":
-			return invites.get("padel", [])
+			# Only the DESKA call is Kuba's padel chapter; the roadside "Czwarty" fare by PADELNIA is a
+			# plain job (Astra critique #6: it finished the chapter without a match).
+			return invites.get("padel", []) if bool(order.get("call", false)) else []
 	return []
 
 
@@ -1794,6 +1796,13 @@ static func arcade_tier(g_us: int, g_them: int) -> int:
 func arcade_done(g_us: int, g_them: int, stats: Dictionary) -> void:
 	if phase != Phase.RUN or stage != Stage.RESULT or str(order.get("stage", "")) != "arcade":
 		return
+	if bool(stats.get("quit", false)):
+		# ✕ off the court before the end is never a loss (GDD §7, Astra critique #7): no pay, no
+		# result, the chapter stays open and Kuba rings again.
+		if log_on:
+			print("trend job: DESKA arcade match left at games %d:%d, nothing paid" % [g_us, g_them])
+		_fail(PADEL_LEFT)
+		return
 	var tier := arcade_tier(g_us, g_them)
 	order["won"] = tier
 	order["score"] = ["gemy %d:%d" % [g_us, g_them], "games %d-%d" % [g_us, g_them]]
@@ -1997,6 +2006,10 @@ const PADEL_HELLO := ["„Jesteś! Jedno z nas ma nogę w gipsie po pole dance, 
 const PADEL_COLOUR := Color("#c6e83a")
 const PADEL_CLOSED := ["„Korty już zamknięte. Pani Basia z recepcji poszła do domu. Wpadnij od ósmej”",
 		"\"The courts are closed. Pani Basia from reception has gone home. Come by from eight\""]
+
+
+## The court left with the ✕ before the match's end (`arcade_done`).
+const PADEL_LEFT := ["Mecz przerwany. Kuba zadzwoni jeszcze raz.", "Match abandoned. Kuba will call again."]
 
 
 ## The quest map's call (the list's start): the DESKA call rings now. False unless idle.

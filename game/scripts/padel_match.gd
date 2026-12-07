@@ -238,18 +238,16 @@ func _skip_warmup() -> void:
 	sim.end_warmup()
 
 
-## ✕ or the end: hand back. Leaving early is a lost match.
+## ✕ or the end: hand back. Leaving before the end is not a loss (GDD §7, "✕ is never a loss";
+## Astra critique #7: it was scored as a lost match, paid, and finished Kuba's chapter): the
+## stats say `quit`, and trend_job.gd `arcade_done` pays nothing and leaves the chapter open.
 func leave() -> void:
 	if not inside:
 		return
-	var g0 := int(sim.games[0])
-	var g1 := int(sim.games[1])
-	if not sim.over():
-		g1 = PadelSim.GAMES_TO_WIN
-	_finish(g0, g1)
+	_finish(int(sim.games[0]), int(sim.games[1]), not sim.over())
 
 
-func _finish(g0: int, g1: int) -> void:
+func _finish(g0: int, g1: int, quit := false) -> void:
 	inside = false
 	_layer.visible = false
 	set_process(false)
@@ -257,8 +255,10 @@ func _finish(g0: int, g1: int) -> void:
 	if _music != null:
 		_music.stop()
 		_amb.stop()
-	_log("out: games %d:%d, %s" % [g0, g1, sim.stats])
-	done.emit(g0, g1, sim.stats.duplicate())
+	_log("out: games %d:%d%s, %s" % [g0, g1, " (left)" if quit else "", sim.stats])
+	var stats: Dictionary = sim.stats.duplicate()
+	stats["quit"] = quit
+	done.emit(g0, g1, stats)
 
 
 func _you_name() -> String:
