@@ -1223,6 +1223,7 @@ func _enter(verdict: String) -> void:
 	last_pay = {"zl": p[0], "respect": p[1], "result": verdict, "right": quiz_right}
 	if wallet != null:
 		wallet.pay(p[0], p[1], "rave")
+	bank_result()  # paid: the chapter's result now, not when the card closes (S1-1)
 	_say("door_ok" if verdict == "in" else "door_out")
 	var place: String = "Smoła" if kind == "smola" else "rave"
 	var pl := ""

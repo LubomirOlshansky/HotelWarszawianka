@@ -5,7 +5,7 @@ extends SceneTree
 ##     kebab and a dry or spilt pour cost tenths; the roast names what cost the most;
 ##   - the grade's text ("9,4 / 10", "11 / 10");
 ##   - when it is due: a fresh save and one where it was taken, never once done, never on a save
-##     with play in it;
+##     with a job in it; due exactly while STORY shows chapter 1 open (money alone is not play);
 ##   - KEBAB U KEMALA's line: nobody before the MLASK, the long line after it, short in the small hours;
 ##   - every line the mission asks for is in dialogue.json's "tajny_klient" group, both languages,
 ##     and F's three phrases are there; the shop is in the storefronts' tables;
@@ -163,7 +163,12 @@ func _due() -> void:
 	var w := FakeWallet.new()
 	_expect(Tajny.is_due(w), "a fresh save gets the opening")
 	w.zl = 40
-	_expect(not Tajny.is_due(w), "a save with money and nothing taken does not")
+	w.ladder["halina"] = 1
+	_expect(Tajny.is_due(w), "a save with money or a rival raced but no job still gets it (S1-4)")
+	_expect(Tajny.is_due(w) == not StoryArc.is_done("tajny", w.intro, w.jobs), "due exactly while STORY shows chapter 1 open")
+	w.jobs["kebab"] = 1
+	_expect(not Tajny.is_due(w) and StoryArc.is_done("tajny", w.intro, w.jobs), "a save with a job and nothing taken does not, and STORY counts it done")
+	w.jobs.clear()
 	w.intro[Tajny.STAGE_KEY] = Tajny.Saved.BOUGHT
 	_expect(Tajny.is_due(w), "a save where it was taken goes on with it")
 	w.intro[Tajny.STAGE_KEY] = Tajny.Saved.DONE
@@ -534,6 +539,15 @@ func _owed() -> void:
 	w.pay(150, 0, "syrenki")
 	_expect(Tajny.is_due(w), "money and a job earned before Kebabulo is answered never lose the opening")
 	_expect(not StoryArc.is_done("tajny", w.intro, w.jobs), "and STORY does not count chapter 1 done")
+	# Astra bug hunt 2026-12-07 S1-4: a save from before the owed mark with money and no job (First
+	# Steps, the mermaids): STORY shows chapter 1 open, so the opening is due and the launch marks it.
+	var stranded := SaveWallet.new()
+	stranded.zl = 200
+	stranded.jobs["syrenki"] = 0
+	stranded.jobs.erase("syrenki")
+	_expect(not StoryArc.is_done("tajny", stranded.intro, stranded.jobs) and Tajny.is_due(stranded)
+			and Tajny.mark_owed(stranded) and stranded.intro.has(Tajny.OWED_KEY), "a pre-mark save with money and no job is due and marked owed")
+	stranded.free()
 	var rang := SaveWallet.new()
 	rang.zl = 200
 	rang.intro[Tajny.NO_KEY] = 1  # a save from before the mark: he rang and was put off, then money came
@@ -574,6 +588,7 @@ func _owed() -> void:
 	old.free()
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	_expect(main_src.contains("tajny.call_now()"), "main.gd's QUESTS story button rings Kebabulo for chapter 1")
+	_expect(main_src.contains("(_teleport_refusal().is_empty() and tajny.call_now())"), "chapter 1's button waits while something is on (S2-6), as stories.start does")
 
 
 ## Astra critique #3, #4, #13: the payoff settles in one save; the checkpoints; the bribe's choice.

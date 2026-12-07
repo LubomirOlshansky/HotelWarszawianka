@@ -428,6 +428,7 @@ void fragment() {
 	float sleeper_u = street.x / 0.65;
 	float sleeper_w = max(fwidth(sleeper_u), 0.001);
 	float grain_aa = clamp(max(fwidth(wp.x), fwidth(wp.y)) * 7.0 - 0.35, 0.0, 1.0);
+	float rail_px = max(fwidth(street.y), 0.001);  // the ballast's street.y: metres off the track's centre
 	vec3 wz = wz_frame(wp);  // Trasa W-Z's cobbled slip roads (a box test elsewhere)
 	vec4 surf = city_surface_at(wp);  // loop 3d-2b: per sector (city_maps.gdshaderinc)
 	// A bridge deck over this point, and whether this fragment lies under it.
@@ -559,6 +560,14 @@ void fragment() {
 			float own = mix(0.9 + 0.14 * hash12(vec2(floor(sleeper_u), 3.0)), 0.97, clamp(sleeper_w - 0.5, 0.0, 1.0));
 			base = mix(base, srgb_to_linear(vec3(0.66, 0.64, 0.6)), cover);
 			shade = mix(shade, own, cover);
+			// The two rails, 0.72 m either side of the centre: never thinner than a pixel, so
+			// they read as two unbroken lines at the game's zoom (the 0.2 m rail strips on top
+			// of them broke into dashes there).
+			float half_w = max(0.1, 0.5 * rail_px);
+			float off = abs(abs(street.y) - 0.72);
+			float rail = (1.0 - smoothstep(half_w - 0.5 * rail_px, half_w + 0.5 * rail_px, off)) * min(1.0, 0.2 / (2.0 * half_w) + 0.35);
+			base = mix(base, srgb_to_linear(vec3(0.23, 0.22, 0.21)), rail);
+			shade = mix(shade, 1.0, rail);
 		}
 	} else if (id == 10) {
 		// Steps: a darker edge line on every tread.

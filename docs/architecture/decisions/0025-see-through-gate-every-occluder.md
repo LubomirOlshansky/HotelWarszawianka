@@ -1,4 +1,4 @@
-# ADR-0023: The see-through gate opens for every occluder the ghost cuts (roofs and decks) and reaches ahead of the car
+# ADR-0025: The see-through gate opens for every occluder the ghost cuts (roofs and decks) and reaches ahead of the car
 
 - Status: proposed (lands with #1431)
 - Date: 2026-12-07

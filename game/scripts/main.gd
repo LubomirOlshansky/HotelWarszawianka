@@ -1309,6 +1309,7 @@ func _fly_in() -> void:
 		# Day look under the title (the shadows' pipelines are warm); the night comes at the tap.
 		# F, 2026-11-20: it stays, and ends on the game clock's 11:00 (no jump to 14:00 after it).
 		tod.wake(CameraShots.OPEN_TIME)
+		print("opening: the first launch's flyover over Plac Defilad (%.0f s)" % CameraShots.OPEN_TIME)
 		moments.opening(vehicle.global_position, cam_yaw, camera_pitch,
 				PackedStringArray(["Śródmieście · Plac Defilad", "the centre of Warsaw"]))
 		return
@@ -1339,6 +1340,7 @@ func _event_take() -> void:
 
 func _on_opening_ended(_what: String) -> void:
 	_opening_on = false
+	print("opening: ended (%s)" % _what)
 	tod.end_wake()  # a skip: the day comes in over a second
 	if _opening_audio != null:
 		_opening_audio.flight_ended()
@@ -4439,7 +4441,7 @@ func _load_settings() -> void:
 	if flags._flag_lang in Lang.CODES:
 		Lang.set_code(flags._flag_lang)
 	elif Boot.title == null:
-		Lang.set_code(Lang.resolve(settings.lang))
+		Lang.set_code(Lang.resolve(settings.lang, Lang.launch_locale(game_args())))
 	# else: the boot scene's title is up; it read the same settings, and the player may have
 	# picked a language on it since (boot.gd).
 	Access.apply(settings)
@@ -4594,6 +4596,12 @@ func _set_scheme(scheme: int, set_camera := true) -> void:
 ## Loop 2a: the settings panel (the gear, Esc, --settings). The game pauses under it.
 func _open_settings() -> void:
 	if not _started or title != null or hud.settings_open():
+		return
+	if not hud.visible:
+		# The card lives on the HUD. A screen that hides it (Kemal's counter, padel, the chair race,
+		# the drift stadium, Fotka) has its own way out; opened here it would pause the game behind
+		# an invisible card that no Back can reach (Astra bug hunt 2026-12-07, S1-2).
+		print("settings panel: not opened, the HUD is hidden")
 		return
 	if _phone_bench:
 		_end_phone_bench(false)
@@ -4941,7 +4949,10 @@ func _on_quest_picked(e: Dictionary) -> void:
 		"story":
 			# The beta list: the questline's friend phones now, any hour (story_quests.gd `start`).
 			quest_pin = {}
-			if not (tajny.call_now() if str(e.get("story", "")) == "tajny" and tajny != null else stories.start(str(e.get("story", "")))):  # chapter 1: Kebabulo (Astra #2)
+			# Chapter 1 rings Kebabulo (Astra #2) behind the same "something is on" gate as the others
+			# (`start_block`; Astra bug hunt 2026-12-07 S2-6: it used to start over a running mission).
+			var sid := str(e.get("story", ""))
+			if not ((_teleport_refusal().is_empty() and tajny.call_now()) if sid == "tajny" and tajny != null else stories.start(sid)):
 				hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first")
 		Lines.NOW:
 			return  # G12c: the quest under way keeps its own arrow

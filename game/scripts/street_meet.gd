@@ -2776,6 +2776,8 @@ func _drag_end(won: bool, how: String) -> void:
 	# loser's respect and a job tick for a tap of the gas on the line, again with every REWANŻ).
 	if wallet != null and how not in ["false", "off"]:
 		wallet.pay(int(pay[0]), int(pay[1]), "meet_drag")
+		if won:
+			bank_result()  # the won drag's gold now, not when the card closes (S2-1); a loss may be rematched
 		# The Bawarka (F 2026-11-27): gold gives Darek's car, a loss opens it at Mirek's.
 		var owned: Variant = wallet.get("cars")
 		var kept: Variant = wallet.get("keep")
