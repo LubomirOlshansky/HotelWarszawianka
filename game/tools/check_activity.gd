@@ -424,6 +424,26 @@ func _resume() -> void:
 	a.drop(true)
 	_expect(intro.is_empty(), "a dropped run clears its mark too: %s" % [intro])
 	_expect(not QuestBook.mark_run(intro, "tajny", true) and intro.is_empty(), "the opening never marks")
+	# Astra bug hunt 2026-12-07 S1-1, S2-1: the chapter's payout banks its result and drops the run mark
+	# at once, so an app closed on the result card neither resumes the chapter nor pays it again, and
+	# a gold stays gold. `finish` after it changes nothing.
+	a.story_finished = func(id: String) -> void: QuestBook.mark_result(intro, id, false)
+	a.story_gold = func(id: String) -> void: QuestBook.mark_result(intro, id, true)
+	a.start()
+	a.result = Activity.Result.GOLD
+	a.bank_result()
+	var banked := intro.duplicate()
+	_expect(QuestBook.is_done(intro, "padel") and intro.has(QuestBook.GOLD_KEY + "padel") and not QuestBook.cut_short(intro, "padel")
+			and not intro.has(QuestBook.RUN_KEY + "padel"), "a paid chapter is done and gold with no run mark before its card closes: %s" % [intro])
+	a.finish()
+	_expect(intro == banked, "finish after the bank writes nothing new: %s" % [intro])
+	for f: String in ["trend_job.gd", "ev_tow.gd", "rave.gd", "boat_race.gd", "street_meet.gd"]:
+		var src := FileAccess.get_file_as_string("res://scripts/" + f)
+		var at := src.find("wallet.pay(", src.find("bank_result()") - 400)
+		_expect(src.contains("bank_result()") and at >= 0 and at < src.find("bank_result()"), "%s banks its chapter result right after the payout" % f)
+	intro.clear()
+	a.story_finished = Callable()
+	a.story_gold = Callable()
 	# The app closed mid-run: the mark stays, and the next session's chapter starts again by itself
 	# (F 2026-12-03, decision card "Story chapters auto-resume"): no call, RESUME_SETTLE s into the
 	# first free moment on the ground, parked or not.

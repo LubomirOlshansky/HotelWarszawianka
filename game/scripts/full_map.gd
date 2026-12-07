@@ -415,6 +415,9 @@ func _card(lines: Array, sizes: Array) -> PanelContainer:
 ## A square 48 pt button on the map's dark card look (the ✕).
 ## The clock's picker: a dark card with "what is open now" and one button per look.
 func _build_picker() -> void:
+	# A rebuild (the language changed) frees the old buttons: drop them, or `_show_time` meets a freed one
+	# and `open` stops before `visible` with the game already paused (Astra bug hunt 2026-12-07, S1-3).
+	_time_buttons.clear()
 	_picker = PanelContainer.new()
 	_picker.name = "time_picker"
 	_picker.add_theme_stylebox_override("panel", _box(0.95))

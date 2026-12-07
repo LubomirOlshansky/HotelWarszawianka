@@ -4595,6 +4595,12 @@ func _set_scheme(scheme: int, set_camera := true) -> void:
 func _open_settings() -> void:
 	if not _started or title != null or hud.settings_open():
 		return
+	if not hud.visible:
+		# The card lives on the HUD. A screen that hides it (Kemal's counter, padel, the chair race,
+		# the drift stadium, Fotka) has its own way out; opened here it would pause the game behind
+		# an invisible card that no Back can reach (Astra bug hunt 2026-12-07, S1-2).
+		print("settings panel: not opened, the HUD is hidden")
+		return
 	if _phone_bench:
 		_end_phone_bench(false)
 	print("settings panel: open (paused)")
@@ -4941,7 +4947,10 @@ func _on_quest_picked(e: Dictionary) -> void:
 		"story":
 			# The beta list: the questline's friend phones now, any hour (story_quests.gd `start`).
 			quest_pin = {}
-			if not (tajny.call_now() if str(e.get("story", "")) == "tajny" and tajny != null else stories.start(str(e.get("story", "")))):  # chapter 1: Kebabulo (Astra #2)
+			# Chapter 1 rings Kebabulo (Astra #2) behind the same "something is on" gate as the others
+			# (`start_block`; Astra bug hunt 2026-12-07 S2-6: it used to start over a running mission).
+			var sid := str(e.get("story", ""))
+			if not ((_teleport_refusal().is_empty() and tajny.call_now()) if sid == "tajny" and tajny != null else stories.start(sid)):
 				hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first")
 		Lines.NOW:
 			return  # G12c: the quest under way keeps its own arrow
