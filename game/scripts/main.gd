@@ -6962,8 +6962,7 @@ func _update_camera(dt: float) -> void:
 		# (drive_controls.gd FOLLOW_HELD keeps a held direction from turning with it).
 		var heading := rad_to_deg(vehicle.rotation.y)
 		if flying:
-			cam_yaw = fcam.follow_yaw(cam_yaw, heading, speed, false, _heli_held, _heli_release,
-					FollowCamera.FULL_SPEED_HELI, dt, FollowCamera.RETURN_GAIN)
+			cam_yaw = fcam.heli_yaw(cam_yaw, heading, _heli_held, _heli_release, dt)
 		else:
 			var classic := controls.scheme == Controls.CLASSIC
 			cam_yaw = fcam.follow_yaw(cam_yaw, heading, speed, controls.camera_waits(), controls.held,

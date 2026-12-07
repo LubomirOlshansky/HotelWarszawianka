@@ -240,6 +240,16 @@ func follow_yaw(yaw: float, heading: float, speed: float, waits: bool, held: boo
 	return turn_towards(yaw, heading, gain, share, dt)
 
 
+## The helicopter's camera turn (F, 2026-12-07, "hard to go with the heli"; ADR-0023): it waits
+## while the stick is held and HOLD_DELAY s after, then eases round to the heading. The stick points
+## in screen space and a held direction keeps the world way it meant when it was set (main.gd
+## `_read_heli_input`); a camera that turned under a held stick put that way somewhere else on the
+## screen than the thumb, and the next small correction (REAIM°) re-read the turned screen and sent
+## the helicopter round in a spiral after its own camera.
+func heli_yaw(yaw: float, heading: float, held: bool, since_release: float, dt: float) -> float:
+	return follow_yaw(yaw, heading, 0.0, true, held, since_release, FULL_SPEED_HELI, dt, RETURN_GAIN)
+
+
 ## One step of the turn towards `heading`: the rate `gain` × error (less YAW_DEAD), times `share`
 ## (0..1), at most MAX_TURN; the turn rate eases towards it over 1 / (4 gain) s, which makes the
 ## whole turn critically damped (no overshoot; with share < 1, slower and still none).

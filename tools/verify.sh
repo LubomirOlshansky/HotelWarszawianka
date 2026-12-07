@@ -277,6 +277,8 @@
 # with the four boats driven by the rivals' driver (all finish or drop out, the careful one with no
 # miss, times spread), three misses -> ODPADASZ -> JESZCZE RAZ / WYJDŹ, the rivals' lines; water.bin only (CI too).
 # Car <-> helicopter switch (2026-12-03): `heliswitch` runs game/tools/check_heli_switch.gd: take-off and landing times, soft touch.
+# Easy flying (2026-12-07): `helihandling` runs game/tools/check_heli_handling.gd: the lift over a tower (no dead stop, loaded too),
+# the stop, turn and reversal times, a sink onto a low roof and a hover by a tower left alone, the camera holding under a held stick.
 # Dead electric cars (2026-11-06): `evtow` runs game/tools/check_ev_tow.gd: the TESŁO's meshes, Bartek's
 # and the stranded drivers' lines (no brand), the sling's pendulum, hook and pay rules, the chargers and
 # car spots on the real lane graph; centrum.json only (CI too).
@@ -1992,6 +1994,7 @@ for s in $want; do
 		# Dead electric cars: the TESŁO, the lines, the sling, the chargers on the real graph.
 		evtow) check evtow '^check_ev_tow:' --script res://tools/check_ev_tow.gd ;;
 		# The car <-> helicopter switch stays quick (take-off, landing times, soft touch).
+		helihandling) check helihandling '^check_heli_handling:' --script res://tools/check_heli_handling.gd ;;
 		heliswitch) check heliswitch '^check_heli_switch:' --script res://tools/check_heli_switch.gd ;;
 		# City-life satire #1: the loud cars and the Browary meet.
 		loud) check loud '^check_loud_cars:' --script res://tools/check_loud_cars.gd ;;
