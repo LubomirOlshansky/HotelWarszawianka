@@ -47,6 +47,9 @@
 # `solids` runs game/tools/check_solids.gd (the city objects plan, step 1, 2026-11-13): in six sectors
 # the collider faces per solid class are the same on the runtime and prebuilt paths and their total is
 # the recorded one; every collider body of the city (sectors, edge walls, dressing) carries a known class.
+# `railnet` runs game/tools/check_rail_network.gd (the railway rework, 2026-12-06): every track the
+# trains use walked every metre (steps, grades, bumps, clearance), the rail layers under the drawn
+# ground, the catenary feet, real trains for 20 minutes; per 50 m cell against its baseline (~1 min).
 # `cityzfight` runs game/tools/check_city_zfight.gd (PT-82, 2026-12-03): no two OpenStreetMap building
 # walls or roofs drawn in one plane (the flicker on the block by Kemal's), eight sectors (~1 min).
 # `colliders` runs game/tools/check_colliders.gd (the city objects plan, step 4, 2026-11-14): rule R2,
@@ -255,6 +258,9 @@
 # six Dekalog stops stand on drivable roads near their real places, the call, legs, shots, hits, the
 # last question and the pay (docs/design/dekalog-tour.md); since the activity kit it drives tour.gd
 # with data/dekalog_tour.json.
+# Fixed step (2026-12-06): `fixedfps` runs tools/check_fixed_fps.py --selftest (every check run here with
+# --fixed-fps 60 calls Fakes.require_fixed_fps in _initialize) and check_handling and check_street_meet without
+# the flag (each must stop and name it, not fail as a game bug).
 # Nocny spot (2026-11-06): `meet` runs game/tools/check_street_meet.gd: the club's five cars and the
 # donut marks (one surface each), every line (no brand, no film names), the night clock, the race's pay
 # and the shift grades, the drag's times (perfect < Tadek < ok, lazy loses, nitro wins), both meets and
@@ -1209,6 +1215,17 @@ for s in $want; do
 				0) row PASS "safedelete" $secs "check_safe_delete: OK" ;;
 				*) row FAIL "safedelete" $secs "$(grep -m1 '^check_safe_delete:' $logs/safedelete.log) ($logs/safedelete.log)" ;;
 			esac ;;
+		# Decision records (F, 2026-12-06, ADR-0001): every record in docs/architecture/decisions/ is well
+		# formed and has its row in decisions.md's index (no map; CI also runs --changed on every PR).
+		decisions)
+			t0=$EPOCHREALTIME
+			{ python3 -I $ROOT/tools/check_decisions.py && python3 -I $ROOT/tools/check_decisions.py --selftest; } > $logs/decisions.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "decisions" $secs "$(grep -m1 '^check_decisions: OK' $logs/decisions.log)" ;;
+				*) row FAIL "decisions" $secs "$(grep -m1 '^check_decisions:' $logs/decisions.log) ($logs/decisions.log)" ;;
+			esac ;;
 		# The model tracker (F, 2026-12-03): every landmark site (listed live by export_sites.gd), queue
 		# row, next-100 row and spec has a row in tools/model_tracker.py's table (map data only, ~10 s).
 		tracker)
@@ -1794,6 +1811,7 @@ for s in $want; do
 		# PT-82: no two OpenStreetMap building faces in one plane (the flicker by Kemal's): a stepped
 		# block by hand, then eight sectors built on the runtime path (~1 min; `-- --all` ~10 min).
 		cityzfight) check cityzfight '^check_city_zfight:' --script res://tools/check_city_zfight.gd ;;
+		railnet) check railnet '^check_rail_network: ' --script res://tools/check_rail_network.gd ;;
 		centralnataxis) skip_prebuilt centralnataxis || check centralnataxis '^check_centralna_taxis:' --script res://tools/check_centralna_taxis.gd ;;
 		softthings) skip_prebuilt softthings || check softthings '^check_soft_things:' --script res://tools/check_soft_things.gd ;;
 		panelstates) check panelstates '^check_panel_states:' --script res://tools/check_panel_states.gd ;;
@@ -1915,6 +1933,26 @@ for s in $want; do
 		shisha) check shisha '^check_shisha:' --script res://tools/check_shisha.gd ;;
 		padel) check padel '^check_padel:' --script res://tools/check_padel.gd ;;
 		# Nocny spot: the club's cars, lines, clock, pay, the drag's times, the meets and the strip on the real graph.
+		# Fixed step (2026-12-06): every check run here with --fixed-fps 60 calls Fakes.require_fixed_fps
+		# in _initialize (tools/check_fixed_fps.py and its selftest), and two of them, one driven by
+		# _physics_process and one by awaited frames, run WITHOUT the flag and must stop naming it.
+		fixedfps)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_fixed_fps.py --selftest > $logs/fixedfps.log 2>&1
+			code=$?
+			local ff_bad=""
+			for ff in check_handling check_street_meet; do
+				( cd $GAME && limited 120 $GODOT --headless --path . --script res://tools/$ff.gd ) > $logs/fixedfps_$ff.log 2>&1
+				grep -q "^$ff: FAIL needs the engine flag --fixed-fps 60" $logs/fixedfps_$ff.log || ff_bad="$ff_bad $ff"
+			done
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			if (( code != 0 )); then
+				row FAIL fixedfps $secs "$(grep -m1 -E '^ *F[0-9]|selftest|problems' $logs/fixedfps.log) ($logs/fixedfps.log)"
+			elif [[ -n $ff_bad ]]; then
+				row FAIL fixedfps $secs "run without --fixed-fps 60, did not name the flag:$ff_bad ($logs/fixedfps_*.log)"
+			else
+				row PASS fixedfps $secs "$(grep -m1 '^check_fixed_fps:' $logs/fixedfps.log) · 2 runs without the flag stopped"
+			fi ;;
 		meet) check meet '^check_street_meet:' --fixed-fps 60 --script res://tools/check_street_meet.gd ;;
 		# Boat race: the course in open water, the boat, a whole race, the three-miss rule, the lines.
 		# Free camera (--cam=X,Y,Z): the flag's text and the view it gives.
@@ -1924,6 +1962,8 @@ for s in $want; do
 		ghostgate) check ghostgate '^check_ghost_gate:' --script res://tools/check_ghost_gate.gd ;;
 		# The rising chase (camera rework 2026-12-05): the angle's curve, the sight rule, rates, Obraz's row, old saves, main.gd's wiring.
 		camera) check camera '^check_camera:' --script res://tools/check_camera.gd ;;
+		# Car balance (camera rework PR 4): launch, reach, knee, engine stages, pinned classes, sight at top and in nitro.
+		carbalance) check carbalance '^check_car_balance:' --script res://tools/check_car_balance.gd ;;
 		boatrace) check boatrace '^check_boat_race:' --script res://tools/check_boat_race.gd ;;
 		dekalog) check dekalog '^check_dekalog_tour:' --script res://tools/check_dekalog_tour.gd ;;
 		kinotour) check kinotour '^check_kino_tour:' --script res://tools/check_kino_tour.gd ;;
@@ -1964,6 +2004,8 @@ for s in $want; do
 		trains) check trains '^check_trains:' --script res://tools/check_trains.gd ;;
 		# Random rain showers (weather.gd, F 2026-12-05): the envelope, the gaps, the hold, the modes, the flags.
 		showers) check showers '^check_showers:' --script res://tools/check_showers.gd ;;
+		# Wawa-life step 1 (docs/design/wawa-life.md): KEBAB FM's "what is on in the city now": the facts, the lines, the host's memory.
+		citynow) check citynow '^check_city_now:' --script res://tools/check_city_now.gd ;;
 		# PT-55: the collision bodies go to the cars nearest the player, and stay with them.
 		trafficbodies) check trafficbodies '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
 		# Sound engine plan step 5: traffic you can hear (traffic_sounds.gd): who is heard, fades, jumps, Doppler, cost.

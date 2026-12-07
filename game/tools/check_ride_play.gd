@@ -381,6 +381,7 @@ var _boarded_at := 0
 
 
 func _initialize() -> void:
+	Fakes.require_fixed_fps(self, "check_ride_play")
 	_go.call_deferred()
 
 

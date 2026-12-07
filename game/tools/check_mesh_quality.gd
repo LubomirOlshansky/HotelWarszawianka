@@ -535,7 +535,7 @@ const BUDGET := {
 	"kilinski": 200,
 	"umschlagplatz": 250,
 	"pomnik_wschod": 1280,
-	"ochota": 1420,
+	"ochota": 1450,
 	"powisle": 6800,
 	"powisle_towers": 1900,   # the viaduct's Powiśle gate towers, arcade, wing and kiosk (2026-11-13, 1608)
 	"barka_wieczor": 1820,

@@ -891,6 +891,91 @@
      "2024-08-01"
     ]
    }
+  },
+  {
+   "slug": "walls-marszalkowska-centrum",
+   "title": "Walls sweep: Marszałkowska: Rondo Dmowskiego to Świętokrzyska",
+   "at": [
+    -952,
+    143
+   ],
+   "r": 344,
+   "sweep": "W10b, 2026-11-21, applied on 2026-12-05's map (object_types v8); barrier lines within 40 m of the street's axis (each typed line's photo is in road_objects.json `types`)",
+   "decisions": {}
+  },
+  {
+   "slug": "walls-swietokrzyska-east",
+   "title": "Walls sweep: Świętokrzyska: Metro Świętokrzyska to Emilii Plater",
+   "at": [
+    -1274,
+    -62
+   ],
+   "r": 271,
+   "sweep": "W10b, 2026-11-21, applied on 2026-12-05's map (object_types v8); barrier lines within 40 m of the street's axis (each typed line's photo is in road_objects.json `types`)",
+   "decisions": {
+    "barrier:wall:-1288:-36": [
+     "TYPE",
+     "low_wall",
+     "the 70 m line runs along the promenade's left edge dead ahead of the camera: a moss-covered stone edge about 0.35 m high with a planting bed behind it, no 1.6 m plastered wall (class H to R, as W10a's planter edges)",
+     "https://www.mapillary.com/app/?pKey=303466577933225",
+     "2021-03-30"
+    ],
+    "barrier:wall:-1332:-20": [
+     "TYPE",
+     "low_wall",
+     "the 18 m line is the moss-covered stone edge about 0.35 m high along the promenade (photo taken 5 m from it, a lawn and shrub bed behind), not a 1.6 m plastered wall (class H to R)",
+     "https://www.mapillary.com/app/?pKey=106588214856508",
+     "2021-03-30"
+    ],
+    "barrier:wall:-1368:-8": [
+     "TYPE",
+     "low_wall",
+     "the 50 m line runs along the promenade's left edge: the same moss-covered stone edge about 0.35 m high with shrub beds behind (photo 8 m from the line), not a 1.6 m plastered wall (class H to R)",
+     "https://www.mapillary.com/app/?pKey=190941916221734",
+     "2021-03-30"
+    ]
+   }
+  },
+  {
+   "slug": "walls-swietokrzyska-west",
+   "title": "Walls sweep: Świętokrzyska: Emilii Plater to Rondo ONZ",
+   "at": [
+    -1551,
+    25
+   ],
+   "r": 120,
+   "sweep": "W10b, 2026-11-21, applied on 2026-12-05's map (object_types v8); barrier lines within 40 m of the street's axis (each typed line's photo is in road_objects.json `types`)",
+   "decisions": {}
+  },
+  {
+   "slug": "walls-emilii-plater",
+   "title": "Walls sweep: Emilii Plater: Świętokrzyska to Aleje Jerozolimskie",
+   "at": [
+    -1370,
+    303
+   ],
+   "r": 362,
+   "sweep": "W10b, 2026-11-21, applied on 2026-12-05's map (object_types v8); barrier lines within 40 m of the street's axis (each typed line's photo is in road_objects.json `types`)",
+   "decisions": {
+    "barrier:fence:-1400:280": [
+     "TYPE",
+     "post_row",
+     "only a row of black bollards (about 0.9 m) stands on the kerb in front of the Palace's Sala Kongresowa where the line lies; no bar fence anywhere, so not bars_black",
+     "https://www.mapillary.com/app/?pKey=583730040408715",
+     "2022-11-10"
+    ]
+   }
+  },
+  {
+   "slug": "walls-jerozolimskie-centrum",
+   "title": "Walls sweep: Aleje Jerozolimskie: Emilii Plater to Rondo Dmowskiego",
+   "at": [
+    -1069,
+    539
+   ],
+   "r": 251,
+   "sweep": "W10b, 2026-11-21, applied on 2026-12-05's map (object_types v8); barrier lines within 40 m of the street's axis (each typed line's photo is in road_objects.json `types`)",
+   "decisions": {}
   }
  ]
 }

@@ -643,12 +643,18 @@ func _refused(timed_out: bool) -> void:
 		hud.toast("„Spoko, poczekam. Mam 0 %%, czasu mam dużo.”", "\"No worries, I'll wait. I've got 0 %%, I've got time.\"")
 
 
+## A stranger's car is a tip, not Bartek's questline (Astra #32): no questline, so the kit's `start`
+## writes no run mark (`qrun_tesla`, no "Dokończymy?" or resume after a close mid-tow) and its end never
+## closes the chapter. `job` is the stranger's before `start` (`_stranger_hook`).
+func _invite() -> Array:
+	return [] if bool(job.get("stranger", false)) else super()
+
+
 ## The run begins: LECĘ! (--ev-tow too), his car on the road, the helicopter up, the pickup ring
 ## with Bartek; or a stranger's car already hooked on (`_stranger_hook`), straight to the carry.
 func _begin() -> void:
 	_towing = true
 	if bool(job.get("stranger", false)):
-		run_story = ""  # a stranger's car is a tip, not Bartek's questline: it never closes it
 		_hook()
 		return
 	calls += 1

@@ -1,0 +1,2 @@
+part: 2
+| 20zzbalance1 | Drive the hatch out of a corner onto Aleje flat out, then the same in a garage A car (and the Paszat if owned); buy an engine stage and repeat; fire nitro on a long straight; race one ladder rung | the launch is as quick as before; from ~60 km/h each car pulls differently and an engine stage is clearly felt; nitro still shoves hard but the road ahead stays visible; the rung is still winnable without feeling slower than before | camera and controls plan PR 4 |

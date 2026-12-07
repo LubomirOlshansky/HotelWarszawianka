@@ -38,6 +38,8 @@ var _game: Node
 
 func _initialize() -> void:
 	if "--garage" in OS.get_cmdline_user_args():
+		# Only the garage play runs frames (verify `pause-run`, with the flag); the static part (`pause`) has none.
+		preload("res://tools/fakes.gd").require_fixed_fps(self, "check_pause")
 		_play.call_deferred()
 		return
 	_reasons()
