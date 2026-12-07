@@ -10,6 +10,7 @@ extends SceneTree
 ##   with at most CAREFUL_MISSES misses inside the expected time, the times spread (they are not one boat four times);
 ## - the course has 2+ jump ramps in open water and the boats take them (2026-11-08);
 ## - three misses put the player out (ODPADASZ!), JESZCZE RAZ starts the grid again, WYJDŹ ends it;
+## - roadside assistance returns the boat to the grid or its last passed ring, even after a miss;
 ## - the free ride (F 2026-11-07): three boats moored in open water, clear of each other; each one
 ##   picked on the marina card goes out, gets away from the pontoon at full throttle without the
 ##   rivals or the rings, ✕ ends the ride and it is back at its mooring; and they feel different:
@@ -95,6 +96,12 @@ class PlayMap extends WaterMap:
 
 	func ground_height(_x: float, _z: float) -> float:
 		return 1.5
+
+
+## The roadside path with no city colliders or lane graph on the race rig.
+class RoadsideMain extends Main:
+	func _free_car_spot(p: Vector3, _yaw: float) -> Vector3:
+		return p
 
 
 var _fails: Array[String] = []
@@ -626,6 +633,7 @@ func _play(_water: WaterMap) -> void:
 	_p_story_rematch()
 	_p_classic_steering()
 	_p_player_input()
+	_p_roadside_assistance()
 	_p_way_out()
 	_p_pill()
 	_p_marina()
@@ -941,6 +949,56 @@ func _p_player_input() -> void:
 	main.heli.free()
 	main.car.free()
 	main.hud.free()
+	main.free()
+
+
+## Roadside assistance before the first ring and after passing one ring and missing the next.
+func _p_roadside_assistance() -> void:
+	_rig()
+	_r.board()
+	_fr(BoatRace.COUNT + 0.8)
+	var boat: Boat = _r.player
+	var racer: Dictionary = _r.racers[0]
+	var main := RoadsideMain.new()
+	main._started = true
+	main.boat_race = _r
+	main.hud = _h
+	main.car = Main.Car.new()
+	main.car.process_mode = Node.PROCESS_MODE_DISABLED
+	_pw.add_child(main.car)
+	var grid := Vector2(_r.grid[0][0], _r.grid[0][1])
+	boat.place(grid + Vector2(10.0, 0.0), 0.0)
+	main._boat_frame()
+	main._unstuck()
+	_ok(boat.pos.is_equal_approx(grid) and _h.toasts.back() == "Łódź wróciła na pozycję startową"
+			and _h.toasts_en.back() == "Boat returned to the starting grid",
+			"B-21 roadside assistance before the first ring returns the boat to the grid and says so")
+	for i in range(2):
+		var ring: Dictionary = _r.rings[i]
+		var mid := Vector2(ring["x"], ring["z"])
+		var yaw := float(ring["yaw"])
+		var forward := Vector2(sin(yaw), cos(yaw))
+		if i == 1:
+			mid += forward.orthogonal() * (float(ring["w"]) * 0.5 + 10.0)
+		racer["prev"] = mid - forward * 2.0
+		boat.place(mid + forward * 2.0, yaw)
+		_r._check_rings(0)
+	_ok(racer["next"] == 2 and racer["misses"] == 1, "B-21 setup: first ring passed, second missed")
+	boat.vel = Vector2(1.0, 0.0)
+	main._boat_frame()
+	main._unstuck()
+	main._boat_frame()
+	var last_ring: Dictionary = _r.rings[0]
+	var next_ring: Dictionary = _r.rings[2]
+	var checkpoint := Vector2(last_ring["x"], last_ring["z"])
+	var heading := (Vector2(next_ring["x"], next_ring["z"]) - checkpoint).normalized()
+	_ok(boat.pos.is_equal_approx(checkpoint) and boat.forward().is_equal_approx(heading) and is_zero_approx(boat.speed())
+			and racer["next"] == 2 and racer["misses"] == 1,
+			"B-21 roadside assistance returns the stopped boat to its last passed ring facing the next (got %s, wanted %s)" % [boat.pos, checkpoint])
+	_ok(_h.toasts.back() == "Łódź wróciła do ostatniego zaliczonego kółka"
+			and _h.toasts_en.back() == "Boat returned to the last ring you passed",
+			"B-21 roadside assistance reports the boat's return to the last passed ring in both languages")
+	main.car.free()
 	main.free()
 
 

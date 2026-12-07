@@ -5287,11 +5287,15 @@ func _on_car_stuck() -> void:
 	_tow_to_lane("car stuck")
 
 
-## The pause card's POMOC DROGOWA · unstuck button (JAZDA tab, 2026-11-01): the same tow as a
-## pinned car's, asked for by the player (stuck inside a wall, where nothing pins it). In the
-## water the water's own tow does it; in the air there is nothing to free.
+## The pause card's POMOC DROGOWA · unstuck button: recover the racing boat or use the car's
+## lane or water tow. In the air there is nothing to free.
 func _unstuck() -> void:
 	if flying or title != null or not _started:
+		return
+	if boat_race != null and boat_race.recover_player():
+		_boat_frame()
+		car.reset_physics_interpolation()
+		_cut_camera()
 		return
 	if car.in_water:
 		_tow_out_of_water()

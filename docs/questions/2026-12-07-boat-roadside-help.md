@@ -1,2 +1,0 @@
-section: Waiting
-- **2026-12-07 · gameplay · Roadside assistance on the boat (nothing changed yet, bug hunt S3-26)** — In Settings, roadside assistance during the boat race says "Towed free" but tows the hidden car while the boat stays put (main.gd `_roadside`, settings_panel.gd:290). Options: put the boat back at its last ring, or refuse on the water with a toast ("Na wodzie pomoc drogowa nie dojedzie" / "Roadside help can't reach you on the water"). Default until F decides: unchanged. Recommendation: back to the last ring, as the drowning tow already does for the car.
