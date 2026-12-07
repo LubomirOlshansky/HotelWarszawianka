@@ -240,7 +240,7 @@ func follow_yaw(yaw: float, heading: float, speed: float, waits: bool, held: boo
 	return turn_towards(yaw, heading, gain, share, dt)
 
 
-## The helicopter's camera turn (F, 2026-12-07, "hard to go with the heli"; ADR-0023): it waits
+## The helicopter's camera turn (F, 2026-12-07, "hard to go with the heli"; ADR-0026): it waits
 ## while the stick is held and HOLD_DELAY s after, then eases round to the heading. The stick points
 ## in screen space and a held direction keeps the world way it meant when it was set (main.gd
 ## `_read_heli_input`); a camera that turned under a held stick put that way somewhere else on the

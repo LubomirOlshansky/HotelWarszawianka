@@ -58,7 +58,7 @@ const LAND_TOUCH := 2.5       # m/s, the sink at the skids' touch
 const LAND_FLARE := 0.65       # 1/s: sink = LAND_TOUCH + height over the roof * LAND_FLARE
 const LAND_BRAKE := 3.0       # 1/s, how fast a landing sheds its sideways speed
 
-## Easy flying (F, 2026-12-07: "people say it's hard to go with the heli"; ADR-0023). Before, the
+## Easy flying (F, 2026-12-07: "people say it's hard to go with the heli"; ADR-0026). Before, the
 ## cruise height (45 m) was under every tower in the centre and a roof taller than the skids
 ## stopped the helicopter dead until the player found the climb pad (PT-70); and it braked as
 ## slowly as it sped up (1.3/s: 26 m and 3.3 s to stop from full speed, past every pad).

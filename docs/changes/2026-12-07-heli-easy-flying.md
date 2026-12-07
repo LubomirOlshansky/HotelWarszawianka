@@ -11,4 +11,4 @@
 - adds: "Helicopter: landing assist to the nearest open ground"
 
 ## Decisions
-- ADR-0023
+- ADR-0026

@@ -6,8 +6,8 @@ extends RefCounted
 ## entry points (hud.gd `toast`, `show_card`, `ticker`, ...) and the other text widgets call
 ## `pair` / `pick`, so the secondary label is simply never filled. A text with no English
 ## (a street, a place, a parody name, a song) shows as it is in both languages.
-##   code      "pl" or "en": settings.gd keeps the choice (`lang`, "" until the player makes one,
-##             then English).
+##   code      "pl" or "en": settings.gd keeps the choice (`lang`, "" until the player makes one;
+##             until then the phone's language: Polish on a Polish phone, English on any other).
 ##   pair      (pl, en) -> [shown, ""]: the second slot is always empty, so a caller that fills a
 ##             "gloss" label with it hides that label.
 ##   pick      (pl, en) -> the shown one, for a single label.
@@ -26,14 +26,26 @@ static func is_en() -> bool:
 	return code == EN
 
 
-## The language of a player who has not chosen yet (F, 2026-11-08): English, on every phone.
-static func device_code() -> String:
-	return EN
+## The language of a player who has not chosen yet (F, 2026-12-07, replacing "English on every
+## phone" of 2026-11-08): the phone's own language when it is Polish, English on any other.
+## `locale` is OS.get_locale_language() ("pl", "en", "uk", ...); the check passes its own.
+static func device_code(locale := OS.get_locale_language()) -> String:
+	return PL if locale.to_lower().begins_with(PL) else EN
 
 
-## "" (never chosen) follows the device; anything else must be a known code.
-static func resolve(saved: String) -> String:
-	return saved if saved in CODES else device_code()
+## The phone's language for `resolve` on a launch: OS.get_locale_language(), except that a test
+## run (--nosave) stays English so shots and checks read the same on any machine, and
+## `--locale=xx` (after `--`) stands in for the phone's language (the check of this rule).
+static func launch_locale(args: PackedStringArray) -> String:
+	for a: String in args:
+		if a.begins_with("--locale="):
+			return a.trim_prefix("--locale=")
+	return EN if "--nosave" in args else OS.get_locale_language()
+
+
+## "" (never chosen) follows the device; a saved choice (a known code) always wins.
+static func resolve(saved: String, locale := OS.get_locale_language()) -> String:
+	return saved if saved in CODES else device_code(locale)
 
 
 static func set_code(c: String) -> void:

@@ -23,6 +23,7 @@ const Fakes := preload("res://tools/fakes.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const ClockDial := preload("res://scripts/clock_dial.gd")
 const FullMap := preload("res://scripts/full_map.gd")
+const Lang := preload("res://scripts/lang.gd")
 const Shots := preload("res://scripts/camera_shots.gd")
 
 
@@ -150,6 +151,20 @@ func _game_clock() -> void:
 		if b.get_theme_stylebox("normal").border_color == UiKit.GOLD:
 			chosen += 1
 	_expect(chosen == 1, "%d look buttons are SELECTED, not one" % chosen)
+	# A language switch rebuilds the map: only the new look buttons stay, none of them going away
+	# (Astra bug hunt 2026-12-07, S1-3: freed buttons kept here stopped `open` with the game paused).
+	var looks := fm._time_buttons.size()
+	var was_lang := Lang.code
+	Lang.set_code(Lang.EN if was_lang != Lang.EN else Lang.PL)
+	fm.visible = false
+	fm.open(Vector2.ZERO, 0.0)
+	var stale := 0
+	for b: Button in fm._time_buttons:
+		if not is_instance_valid(b) or b.is_queued_for_deletion() or not fm.is_ancestor_of(b):
+			stale += 1
+	_expect(fm._time_buttons.size() == looks and stale == 0 and fm.visible,
+			"after a language switch the map keeps %d look buttons (%d stale), not %d" % [fm._time_buttons.size(), stale, looks])
+	Lang.set_code(was_lang)
 	_expect(ClockDial.phase(15.25, Vector2(7.07, 15.65)) == "clock_golden" and ClockDial.phase(23.0, Vector2(7.07, 15.65)) == "clock_night"
 			and ClockDial.phase(11.0, Vector2(7.07, 15.65)) == "clock_day", "the watch's parts of the day are wrong")
 	fm.free()

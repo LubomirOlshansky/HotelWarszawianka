@@ -1,4 +1,4 @@
-# ADR-0023: The helicopter lifts itself over roofs ahead, brakes harder than it speeds up, and its camera waits under a held stick
+# ADR-0026: The helicopter lifts itself over roofs ahead, brakes harder than it speeds up, and its camera waits under a held stick
 
 - Status: proposed (lands with #1432)
 - Date: 2026-12-07

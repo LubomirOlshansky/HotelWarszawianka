@@ -874,6 +874,7 @@ func _set_down() -> void:
 	result = Result.GOLD if p[2] > 0 else Result.SILVER  # Bartek's chapter: gold for the quick-flight bonus
 	if wallet != null:
 		wallet.pay(p[0], p[1], "ev_tow")
+	bank_result()  # paid: the chapter's result now, not 10 s later in `finish` (S1-1)
 	carried += 1
 	_said_low = false
 	var title := "NAŁADOWANE: 3 %"
