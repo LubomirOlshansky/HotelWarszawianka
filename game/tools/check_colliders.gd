@@ -87,7 +87,6 @@ const ALLOW := [
 	["P", "bay", 0.0, "PT-17 (2026-11-03): a bay up to 30 m wide and 2.5 m deep in a block's front, closed at its mouth so a car sliding along it is not thrown between the piers; wider than the car on purpose"],
 	["N", "taper", 0.0, "PT-40 (2026-11-07): the collider-only lead-in at a Poniatowski approach wall's open end, behind the tower's own collider, so a car glances back onto the road"],
 	["N", "join", 0.0, "PT-18: the shallow V behind a gap under 1.5 m between two drawn guard rails' ends on a deck (a gap narrower than the car: R2's own exception)"],
-	["N", "water", 0.0, "a natural bank's edge (map_builder.gd _build_shore): the car stops at the foam; the water is what stops it (R1), and the river is the drawing"],
 	["N", "deck_gap", 0.0, "a 3D-mapped bridge's joined side (map_builder.gd _build_decks): drawn as a 0.22 m kerb on the piece's edge, solid over the drop into the gap to the next piece; a structure edge (R1)"],
 	["L", "platform", 0.0, "PT-1 (2026-11-07): a platform's sides stand 1.5 m over its top so a car off the tracks slides along instead of climbing onto the shelter; the slab is drawn level at its outline's lowest ground (OSM has no heights), so on a slope its high end sinks and the side stands over the ground there: the tram-island Open Question (step 4: 0 contacts in set A)"],
 	["B", "landmark", 30.0, "a landmark's collider is its mapped outline (the street blocks' `raw`, a model's footprint); where the model is set back from it (an arcade, a recessed ground floor, a gate, a court's mouth) the ring closes the recess like a PT-17 bay, up to a bay's 30 m; fitting the rings to the models is an Open Question"],
@@ -373,7 +372,7 @@ func _check_sector(key: Vector2i) -> void:
 			var why := str(drawn["none"])
 			if why == "pocket":
 				_pocket(key, faces, str(drawn.get("kind", "")))
-			elif why in ["taper", "join", "water", "deck_gap"]:
+			elif why in ["taper", "join", "deck_gap"]:
 				_find("N", StringName(why), at, _plan_length(faces), str(cls))
 			else:
 				_find("N", cls, at, _plan_length(faces), "invisible for an unknown reason: %s" % why)
