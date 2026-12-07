@@ -6100,79 +6100,8 @@ func _feed_life(pos: Vector3) -> void:
 ## people there are.
 func _make_stats() -> BenchStats:
 	var b := BenchStats.new()
-	b.view_rid = sv.get_viewport_rid()
-	b.screen_rid = get_viewport().get_viewport_rid()
-	if traffic != null:
-		b.systems["traffic"] = [traffic, "last_usec", false]
-		b.systems["traffic bodies"] = [traffic, "spent_usec", true]
-		if soft_things != null:
-			b.systems["soft things"] = [soft_things, "spent_usec", true]  # step 7
-		b.systems["trams"] = [trams, "last_usec", false]
-		if trains != null:
-			b.systems["trains"] = [trains, "last_usec", false]
-		b.systems["people"] = [walkers, "last_usec", false]
-		b.systems["rivals"] = [rivals, "spent_usec", true]
-		b.counts["cars on screen"] = func() -> int: return traffic.visible_count
-		b.counts["driving"] = func() -> int: return traffic.drivers().size()
-		b.counts["people"] = func() -> int: return walkers.alive_count()
-	if jobs != null:
-		b.systems["jobs+eggs"] = [self, "_jobs_usec", false]
-		b.systems["jobs physics"] = [jobs, "spent_usec", true]
-		b.systems["rides physics"] = [rides, "spent_usec", true]  # loop 2d-1
-	if notes != null:
-		b.systems["notebook"] = [notes, "spent_usec", true]  # loop MW-1
-	if city_sounds != null:
-		b.systems["city sounds"] = [city_sounds, "spent_usec", true]  # loop MW-5
-	if traffic_sounds != null:
-		b.systems["traffic sounds"] = [traffic_sounds, "spent_usec", true]
-	if crowds != null:
-		b.systems["crowds"] = [crowds, "spent_usec", true]  # loop MW-3
-	if life != null:
-		b.systems["city life"] = [life, "spent_usec", true]  # loop MW-4
-	if buses != null:
-		b.systems["buses"] = [buses, "spent_usec", true]  # the night-buses loop
-	if crazy_drivers != null:
-		b.systems["crazy drivers"] = [crazy_drivers, "spent_usec", true]  # racer AI step 6b part 3: their fares
-	if crash_scenes != null:
-		b.systems["crash scenes"] = [crash_scenes, "spent_usec", true]
-	if road_life != null:
-		b.systems["road life"] = [road_life, "spent_usec", true]
-	if old_tram != null:
-		b.systems["old tram"] = [old_tram, "spent_usec", true]  # the vintage-tram loop
-	if campus_cart != null:
-		b.systems["campus cart"] = [campus_cart, "spent_usec", true]  # the University guards' cart
-	if storefronts != null:
-		b.systems["storefronts"] = [storefronts, "spent_usec", true]  # loop MW-2
-	if packs != null:
-		b.systems["packs"] = [packs, "spent_usec", true]  # running clubs, cycling packs, raves
-	if meet != null:
-		b.systems["meet"] = [meet, "spent_usec", true]  # the night racing club
-	if fans != null:
-		b.systems["fans"] = [fans, "spent_usec", true]  # the fans by Stadion Leguminy
-	if wellness != null:
-		b.systems["wellness"] = [wellness, "spent_usec", true]  # sound healing, techno yoga, 40+ club, kung-fu
-	if egg_book != null:
-		b.systems["eggs+tape"] = [self, "_moments_usec", false]  # loop MW-6
-	if districts != null:
-		b.systems["districts"] = [districts, "spent_usec", true]  # loop 3h slice 1
-	if syrenki != null:
-		b.systems["syrenki"] = [syrenki, "spent_usec", true]  # loop 3h slice 2
-	if garage != null:
-		b.systems["garage"] = [garage, "spent_usec", true]  # the garage loop
-	if first10 != null:
-		b.systems["first10"] = [first10, "spent_usec", true]  # loop 3h slice 4
-	if cassettes != null:
-		b.systems["cassettes"] = [cassettes, "spent_usec", true]  # the first-10 polish
-	b.systems["sound"] = [sfx, "last_usec", false]
-	b.systems["hud+minimap"] = [hud, "spent_usec", true]
-	b.systems["bubbles"] = [bubbles, "spent_usec", true]
-	b.systems["dialogue"] = [dialogue, "spent_usec", true]
-	b.systems["weather+time"] = [self, "_sky_usec", false]
-	b.systems["car physics"] = [car, "spent_usec", true]
-	b.systems["heli"] = [heli, "spent_usec", true]
-	b.systems["game loop"] = [self, "_main_usec", false]
+	b.wire(self)  # the systems the card times (bench.gd)
 	return b
-
 
 ## jobs.gd and eggs.gd, weather.gd and time_of_day.gd, read as one each.
 var _jobs_usec: int:

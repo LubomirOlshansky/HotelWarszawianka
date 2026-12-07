@@ -16,7 +16,8 @@ extends Node
 ## Loading never stalls the frame: one sector at a time, a worker thread loads and instantiates
 ## its scene (prebuilt: map/sectors/s_<i>_<j>.scn) or builds it from its file (the runtime,
 ## editor path: map/sectors/<i>_<j>.json, map_builder.gd build_sector). The main thread then
-## adds its nodes a few a frame under a hidden root, spending at most BUDGET_USEC; the root
+## adds its nodes a few a frame under a hidden root, spending at most BUDGET_USEC; headless
+## prebuilt runs also load on the main thread for the dummy renderer. The root
 ## shows (and the proxy hides) once every node is in. A sector the car stands in that isn't
 ## in yet (a jump: a tow, a race start) loads at once.
 ##
@@ -767,6 +768,10 @@ func _poll_worker(focus: Vector3) -> bool:
 			slot_waits += 1
 			return handed
 		_state[best]["s"] = LOADING
+		# streamer race 2026-12-07: Godot 4.7.2's headless renderer allocates mesh and
+		# MultiMesh RIDs without a lock. Load on the thread that also frees the old nodes.
+		if prebuilt and DisplayServer.get_name() == "headless":
+			return _load_for_adding(best)
 		_task_key = best
 		_task_ticks.clear()
 		_task_ticks.append(Time.get_ticks_usec())
@@ -1062,6 +1067,19 @@ func _finish(key: Vector2i) -> void:
 				(Time.get_ticks_usec() - int(st.get("t0", Time.get_ticks_usec()))) / 1000.0])
 
 
+## Loads a sector on the main thread and hands its root to the usual adding queue.
+func _load_for_adding(key: Vector2i) -> bool:
+	_make(key)
+	var root := _task_root
+	_task_root = null
+	if root == null:
+		push_error("sectors: can't load %s" % MapBuilder.sector_name(key))
+		_state[key] = {"s": QUEUED}
+		return false
+	_start_adding(key, root)
+	return true
+
+
 ## Loads (or builds) and adds a sector at once (the start, a jump, a screenshot).
 func _load_now(key: Vector2i) -> void:
 	var st: Dictionary = _state[key]
@@ -1073,14 +1091,8 @@ func _load_now(key: Vector2i) -> void:
 		_drop_task(key)  # the worker's sector (this one, or another stopped) goes into its queue
 		if _state[key]["s"] != ADDING:
 			_state[key] = {"s": LOADING, "t0": int(st.get("t0", t)), "ms": 0.0}
-			_make(key)
-			var root := _task_root
-			_task_root = null
-			if root == null:
-				push_error("sectors: can't load %s" % MapBuilder.sector_name(key))
-				_state[key] = {"s": QUEUED}
+			if not _load_for_adding(key):
 				return
-			_start_adding(key, root)
 	var queue: Array = _state[key]["queue"]
 	var parent: Node3D = _state[key]["root"]
 	var slices: Array = _state[key].get("maps", [])
