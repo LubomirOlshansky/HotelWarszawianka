@@ -744,6 +744,11 @@ func _race_tick(car: Vector2, flying: bool) -> void:
 # --- the horn and E24 -------------------------------------------------------------------------
 
 ## The player's horn (the B key, L3 on a pad). False if too soon after the last.
+## The horn's listeners outside this script (places.gd: Park Fontann's jets burst): nodes in this
+## group get `honk(at: Vector3)` after the rate limit, in the car.
+const HORN_GROUP := "horn_listeners"
+
+
 func honk() -> bool:
 	if not horn_ok(_now, _last_honk):
 		return false
@@ -756,6 +761,8 @@ func honk() -> bool:
 		sfx.horn_player()
 	if life != null:
 		life.horn(car3)
+	if is_inside_tree() and not bool(v[2]):
+		get_tree().call_group(HORN_GROUP, "honk", car3)
 	var turned := 0
 	if walkers != null:
 		turned = walkers.startle(car, STARTLE)

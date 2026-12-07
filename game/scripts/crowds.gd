@@ -106,6 +106,12 @@ const JARMARK_MAX := {"jarmark_main": 360, "jarmark_annex": 150}
 ## overdone"). Its strollers are wiecha_life.gd.
 const WIECHA_ID := "wiecha_swieta"
 const WIECHA_MAX := 44
+## Park Fontann's evening crowd (park_fontann.gd crowd_plan): on the amphitheatre's bands, round the
+## head's rim and on the tail's bench, facing the jets; kind `fontann`, one site, fullest in the show's
+## hours (fontann_level).
+const ParkFontann := preload("res://scripts/park_fontann.gd")
+const FONTANN_ID := "park_fontann"
+const FONTANN_MAX := 70
 const KLADKA_IDS := ["kladka_w", "kladka_e"]
 const KLADKA_SPLIT := 250.0
 const KLADKA_MAX := {"kladka_w": 90, "kladka_e": 50}
@@ -1331,6 +1337,7 @@ func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
 	_add_kladka(data.get("kladka", {}))
 	_add_jarmark()
 	_add_wiecha()
+	_add_fontann()
 	var yards := CHILL.duplicate()
 	yards.merge(BULWARY)
 	yards.merge(NOWY_SWIAT)
@@ -1674,6 +1681,50 @@ func _add_wiecha() -> void:
 			"slots": mixed})
 
 
+## Park Fontann's people from the park's plan, in a seeded order so a thin afternoon still spreads
+## round the head.
+func _add_fontann() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1412
+	var slots: Array = []
+	var c := Vector2.ZERO
+	for e: Array in ParkFontann.crowd_plan():
+		var p: Vector2 = e[0]
+		var d: Vector2 = e[1]
+		slots.append({"p": p, "y": _ground(p).y + float(e[2]), "pose": SIT if bool(e[3]) else STAND,
+				"yaw": atan2(-d.x, -d.y), "shirt": BRIGHT[rng.randi() % BRIGHT.size()]})
+		c += p
+	if slots.is_empty():
+		return
+	var order := range(slots.size())
+	_shuffle(order, rng)
+	var mixed: Array = []
+	for i: int in order:
+		mixed.append(slots[i])
+	_add_site({"id": FONTANN_ID, "kind": "fontann", "at": c / slots.size(), "max": mini(FONTANN_MAX, mixed.size()),
+			"slots": mixed})
+
+
+## How full Park Fontann is (0..1): strollers from 10:00, more from 16:00, the show's crowd from
+## 19:00 to 22:30 (fountain_show.gd's hours), thinning to 23:30; half in the cold months (Nov-Mar),
+## a quarter in the rain.
+static func fontann_level(hour: float, month: int, rain: bool) -> float:
+	var lvl := 0.0
+	if hour >= 10.0 and hour < 23.5:
+		lvl = 0.15
+		if hour >= 16.0:
+			lvl = 0.4
+		if hour >= 19.0 and hour < 22.5:
+			lvl = 1.0
+		elif hour >= 22.5:
+			lvl = 0.35
+	if month >= 11 or (month >= 1 and month <= 3):
+		lvl *= 0.5
+	if rain:
+		lvl *= 0.25
+	return lvl
+
+
 ## How busy the pasaż is (0..1): a few from 9:00, the afternoon's shoppers, fullest from dusk to 21:00
 ## when the lights are on, thinning to 23:00; a third in the rain.
 static func wiecha_level(hour: float, rain: bool) -> float:
@@ -1858,7 +1909,7 @@ func _place_site(s: Dictionary) -> void:
 			_place_view(s)
 		"deck":
 			_place_deck(s)
-		"meet", "kladka", "jarmark", "wiecha":
+		"meet", "kladka", "jarmark", "wiecha", "fontann":
 			s["door"] = s["at"]
 
 
@@ -2647,7 +2698,7 @@ func _figures(s: Dictionary) -> Array:
 				var gp: Vector2 = s["guitar"]
 				var gy := float(s["guitar_y"]) if not is_nan(float(s.get("guitar_y", NAN))) else _ground(gp).y
 				out.append([Vector3(gp.x, gy, gp.y), atan2(-face.x, -face.y), SIT, GUITAR_SHIRT, 0.0])
-		"plan_c", "roof", "terrace", "chill", "deck", "stop", "office", "meet", "jazz", "jazz_cafe", "view", "view_dj", "bar", "kladka", "jarmark", "wiecha":
+		"plan_c", "roof", "terrace", "chill", "deck", "stop", "office", "meet", "jazz", "jazz_cafe", "view", "view_dj", "bar", "kladka", "jarmark", "wiecha", "fontann":
 			var slots: Array = s["slots"]
 			for k in mini(n, slots.size()):
 				var sl: Dictionary = slots[k]
@@ -2825,6 +2876,8 @@ func tick(step: float) -> void:
 				want = roundi(int(s["max"]) * k * jarmark_level(hour, rain))
 			"wiecha":
 				want = roundi(int(s["max"]) * k * wiecha_level(hour, rain))
+			"fontann":
+				want = roundi(int(s["max"]) * k * fontann_level(hour, month, rain))
 			"plan_c":
 				plan_lvl = plan_c_level(hour, weekday, month, rain)
 				want = roundi(PLAN_C_MAX * k * plan_lvl)

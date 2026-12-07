@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/praga.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## Praga, second part (the north-east area, 2026-12-05): Sobór św. Marii Magdaleny, Dworzec and
 ## Galeria Wileńska, Koneser, the Bazylika on Kawęczyńska (dormant east of the map edge), the zoo's
 ## Ratuszowa gate, and the street fronts of Ząbkowska, Targowa east and Brzeska. Moved as it was

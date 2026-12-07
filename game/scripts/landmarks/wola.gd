@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/powisle.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, Wola: 19. Dzielnica, Asbud's
 ## towers, Stacja Muzeum and Nocny Targ, Kolejowa, the Rising Museum, the market halls, Osiedle Za
 ## Żelazną Bramą. Moved as it was from the one big file. landmarks.gd is the class the game makes;
@@ -990,7 +990,6 @@ func _build_gwardii(site: Dictionary) -> void:
 ## Frame: u east, v south from the outline's NW corner, turned with its west wall (2.4 degrees).
 const MPW_O := Vector2(-2955.1, 160.4)
 const MPW_B := Vector2(0.0422, 1.0)                 # along the west wall, to the south
-const MPW_BRICK := Color("#b4553f")
 const MPW_BAND := Color("#8a4a3c")                  # archivolts and shaded brick
 const MPW_CREAM := Color("#d9cdb5")
 const MPW_RENDER := Color("#a09b94")                # the yard-side halls
@@ -8549,11 +8548,6 @@ func _grzybowska_park_entry(base: PackedVector2Array) -> void:
 		if i == 17:
 			kit_lobby(w * 0.37, w * 0.63, 3.31, Color("#b8a28a"))
 		kit_shade(0.08, w - 0.08, _g + 4.18, 0.095, GRZYBOWSKA_PARK_RIM)
-
-
-# --- Sąd Rejonowy przy Ogrodowej 51A (docs/landmarks/specs/sad_rejonowy_ogrodowa.md) ---------
-
-const SAD_51A_AT := Vector2(-2622.7, -378.4)
 const SAD_51A_ORIGIN := Vector2(-2637.8, -377.2)
 const SAD_51A_AXIS := Vector2(0.9274, -0.3740)
 const SAD_51A_WALL := Color("#d7cdbb")

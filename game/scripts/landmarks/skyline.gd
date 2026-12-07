@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/srodmiescie.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, the skyline's towers (TOWERS,
 ## Varso, Varso Place, the Rondo Daszyńskiego towers, Centrum LIM), Wola's office blocks, Arkadia
 ## and the north. Moved as it was from the one big file. landmarks.gd is the class the game makes;
@@ -1234,10 +1234,6 @@ const WCF_HIGH := [Vector2(-1501.2, 38.5), Vector2(-1502.0, 41.0), Vector2(-1504
 		Vector2(-1528.5, 73.2), Vector2(-1531.9, 75.7), Vector2(-1535.8, 78.1), Vector2(-1543.1, 81.4),
 		Vector2(-1554.4, 85.4), Vector2(-1562.9, 60.3), Vector2(-1545.1, 54.6), Vector2(-1546.0, 52.0),
 		Vector2(-1500.8, 37.0)]
-const WCF_LOW := [Vector2(-1501.6, 41.9), Vector2(-1492.9, 66.5), Vector2(-1542.7, 82.8), Vector2(-1543.1, 81.4),
-		Vector2(-1535.8, 78.1), Vector2(-1531.9, 75.7), Vector2(-1528.5, 73.2), Vector2(-1523.3, 69.1),
-		Vector2(-1519.1, 65.2), Vector2(-1514.7, 60.7), Vector2(-1510.3, 55.1), Vector2(-1507.3, 50.9),
-		Vector2(-1504.5, 46.1), Vector2(-1502.0, 41.0)]
 const WCF_PODIUM := 19.8
 const WCF_HIGH_ROOF := 144.0
 const WCF_LOW_ROOF := 130.0
@@ -1319,7 +1315,6 @@ const SPEKTRUM_PODIUM := Color("#8a959b")
 const SPEKTRUM_HALL := Color("#9cb8c4")
 const SPEKTRUM_EDGE := Color("#e9ecec")
 const SPEKTRUM_SCREEN_TOP := 2.4     ## the screens stand this far over the drum's roof (the club peeks over them)
-const SPEKTRUM_CLUB_UP := 3.4        ## the raised deck over the drum's roof
 const SPEKTRUM_FIN_FOOT := Vector2(-1672.9, -55.5)  ## the fin's outer foot, on the podium roof
 const SPEKTRUM_FIN_LOW := 32.0       ## the podium roof under it
 const SPEKTRUM_FIN_TOP := 117.0      ## where it meets the drum
@@ -1514,92 +1509,6 @@ func _spektrum_club(c: Vector2, rc: float, deck: float) -> void:
 		_mode = M_STONE
 		_pyramid(_circle(p, 1.5, 8), deck + 1.95, deck + 2.55, SPEKTRUM_WHITE.lightened(0.04))
 		_mode = keep
-
-
-## The club's plan on its deck round `c` (radius `rc`), for the model and the crowd (crowds.gd
-## sites `spektrum_view` and `spektrum_dj`): six lounge groups [middle, turn, 0 armchairs / 1
-## sofa] (the two by the DJ left out), the DJ's spot and the way they face (south, to the bar
-## and the camera), the seats [spot, facing] of every armchair and sofa piece, the dancers'
-## spots in a crescent before the booth facing it, the palms and the parasols.
-static func spektrum_layout(c: Vector2, rc: float) -> Dictionary:
-	var north := Vector2(0.0, -1.0)
-	var groups: Array = []
-	var seats: Array = []
-	for k in 8:
-		var t := TAU * (float(k) + 0.5) / 8.0
-		var dir := Vector2.from_angle(t)
-		if dir.dot(north) > 0.7:
-			continue  # the DJ's side
-		var p := c + dir * (rc * 0.6)
-		var sofa := k % 2
-		groups.append([p, t, sofa])
-		if sofa == 0:
-			for s in 4:
-				var d := Vector2.from_angle(t + TAU * float(s) / 4.0)
-				seats.append([p + d * 0.95, -d])
-		else:
-			var face := (c - p).normalized()
-			for s in 5:
-				var ang := face.angle() + PI + (float(s) - 2.0) * 0.45
-				var d := Vector2.from_angle(ang)
-				seats.append([p + d * 1.25, -d])
-	var dj := c + north * (rc * 0.45)
-	var dancers: Array = []
-	for i in 14:
-		var ang := -PI * 0.5 + (float(i) - 6.5) * 0.19
-		var at := c + Vector2.from_angle(ang) * (2.9 + 0.55 * float(i % 2))
-		dancers.append([at, (dj - at).normalized()])
-	var palms: Array = []
-	for k in 6:
-		palms.append(c + Vector2.from_angle(TAU * float(k) / 6.0 + 0.3) * (rc - 1.4))
-	var parasols: Array = []
-	for t: float in [0.9, 3.0]:
-		parasols.append(c + Vector2.from_angle(t) * (rc * 0.38))
-	return {"groups": groups, "seats": seats, "dj": dj, "dj_face": -north, "dancers": dancers,
-			"palms": palms, "parasols": parasols}
-
-
-## The club for the crowd (crowds.gd): the deck's middle, its height over the ground under the
-## outline (as the model's), the layout. {} without the tower in `data` (the streamed index has
-## the parts as `site_parts`: bake_sectors.py SITE_NAMES has Spektrum Tower).
-static func spektrum_plan(data: Dictionary) -> Dictionary:
-	var outline := PackedVector2Array()
-	for l: Dictionary in data.get("landmarks", []):
-		if str(l.get("name", "")) == "Spektrum Tower":
-			var flat: Array = l["p"]
-			for i in range(0, flat.size() - 1, 2):
-				outline.append(Vector2(float(flat[i]), float(flat[i + 1])))
-	if outline.size() < 3:
-		return {}
-	var drum := PackedVector2Array()
-	var drum_h := 0.0
-	for bld: Dictionary in plan_parts_of(data):  # the prebuilt game's are `plan_parts` (bake_city.gd)
-		var flat: Array = bld["p"]
-		if flat.size() < 6 or str(bld.get("c", "")).to_lower() != "#637780" or float(bld.get("mh", 0.0)) > 0.5:
-			continue
-		var q := PackedVector2Array()
-		var mid := Vector2.ZERO
-		for i in range(0, flat.size() - 1, 2):
-			q.append(Vector2(float(flat[i]), float(flat[i + 1])))
-			mid += q[q.size() - 1]
-		mid /= float(q.size())
-		var h := float(bld.get("h", 0.0))
-		if h > drum_h and Geometry2D.is_point_in_polygon(mid, outline):
-			drum_h = h
-			drum = q
-	if drum.size() < 3 or drum_h < 40.0:
-		return {}
-	var c := Vector2.ZERO
-	for q in drum:
-		c += q
-	c /= float(drum.size())
-	var r := 0.0
-	for q in drum:
-		r += q.distance_to(c)
-	r /= float(drum.size())
-	var rc := r * 0.72
-	return {"outline": outline, "centre": c, "rc": rc, "deck_h": drum_h + SPEKTRUM_CLUB_UP,
-			"layout": spektrum_layout(c, rc)}
 
 
 ## The DJ's booth: a black desk with a lit front panel towards the dance floor, a speaker stack
@@ -1885,16 +1794,6 @@ func _face_sign(a: Vector2, b: Vector2, o: Vector2, y: float, word: String, colo
 	var mid := (a + b) * 0.5
 	var k := share * a.distance_to(b) / Neon.length_of(word)
 	signs.append([word, Vector3(mid.x, y - Neon.ROW_H * Neon.PIXEL * k * 0.5, mid.y), Vector3(o.x, 0.0, o.y), k, colour])
-
-
-## Emilii Plater 53 at street level, from F's photos (2026-11-08, /mnt/project-files/shisha-lounge/
-## photos/07-13): the podium's granite in bands over its glass, with thin sun fins over each glass
-## ribbon (photos 7, 8); a black granite base band and granite piers along both street faces
-## (photos 12, 13); on the Emilii Plater face the porte-cochère: a steel canopy with a curved front
-## on one round steel column, the revolving door's glass drum under it, the black plinth with the
-## address in silver, the parody coffee shop's name on the glass beside it and SENATOREK in gold on
-## the canopy's fascia (the shisha lounge upstairs, docs/design/shisha-lounge.md).
-const WCF_DOOR_T := 0.45       ## where the portico stands along the east face (WCF_LOW's first edge)
 const WCF_STEEL := Color("#b9bdc1")
 const WCF_BLACK := Color("#1d1d20")
 const WCF_GOLD := Color("#e2bf7a")
@@ -5100,7 +4999,6 @@ func _arkadia_cores(poly: PackedVector2Array, g: float, c: Vector2) -> void:
 ## four-storey glass podium joins it on the east. The lattice is triangles in the one landmark
 ## mesh: three faces a member (front and two sides), no new draw call.
 const P32_H := 74.0
-const P32_GLASS := Color("#3d6c9c")
 const P32_ROOF := Color("#8e979e")
 const P32_LATTICE := Color("#e9e7e1")
 const P32_PODIUM := Color("#6f8ea6")
@@ -5246,14 +5144,6 @@ func _p32_member(p: Vector2, h0: float, q: Vector2, h1: float, e: Vector2, out: 
 	for sd: float in [-1.0, 1.0]:
 		var n := w3.normalized() * sd
 		_quad(fp + w3 * sd, fq + w3 * sd, bq + w3 * sd, bp + w3 * sd, n, P32_LATTICE.darkened(0.08))
-
-
-## Łucka City (Łucka 15; spec docs/landmarks/specs/lucka.md), from F's photos: a white residential
-## block stepping up from Łucka and from Prosta to its 100 m tower, whose top five storeys are clad
-## dark grey; white cladding with punched windows in bands all over; on the roof a
-## blue board with INTERBRUK (the printer's sign as a parody: paving setts instead of print)
-## between two red lattice masts.
-const LUCKA_WHITE := Color("#e7e7e3")
 const LUCKA_GREY := Color("#62676b")
 const LUCKA_ROOF := Color("#c4c6c6")
 const LUCKA_BLUE := Color("#1d4b96")
@@ -5333,7 +5223,6 @@ func _lucka_sign(q: PackedVector2Array, top: float) -> void:
 ## crown; PROSTO (a tenant's small red logo as a parody) high on the east face; a 41 m green glass
 ## annex towards Łucka with stepped planted terraces, and 24 m wings.
 const P28_BOX := Rect2(-2410.0, 160.0, 65.0, 105.0)
-const P28_GLASS := Color("#5b8a82")
 const P28_ANNEX := Color("#4f7c78")
 const P28_STONE := Color("#8f8a84")
 const P28_CROWN := Color("#c9bca5")
@@ -6537,7 +6426,6 @@ func _forest_courtyard() -> void:
 ## The volumes are constants in map metres, cut from the mapped corners along the lines the top
 ## view shows; the mapped parts still give the zone and the car collision.
 const GBC_BOX := Rect2(-2175.0, -2520.0, 230.0, 185.0)
-const GBC_GLASS := Color("#2c4a4d")    # the tower's dark green-teal curtain wall
 const GBC_BLOCK := Color("#3f5f63")    # the bars' glass
 const GBC_FRAME := Color("#d5d8d4")    # the bars' pale slab bands and uprights
 const GBC_STONE := Color("#d8c3a0")    # the stone house

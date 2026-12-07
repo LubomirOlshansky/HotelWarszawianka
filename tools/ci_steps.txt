@@ -101,6 +101,7 @@ firstlife            runs
 fixedfps             quick
 fixes                quick
 footroad             quick
+fountainshow         quick
 freecam              quick
 fronts               quick
 gamepad              quick
@@ -143,6 +144,7 @@ language             smoke
 life                 quick
 life-soak            local     slow
 limbridge            smoke
+loadmemory           quick
 lod2                 roads     slow
 loud                 quick
 mainline             quick

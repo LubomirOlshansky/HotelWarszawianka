@@ -58,8 +58,8 @@ func _run() -> void:
 		if Vector2(p.x, p.z).distance_to(at) > 0.01 or absf(p.y - float(CitySounds.KINDS[e["kind"]]["up"])) > 0.01:
 			problems.append("%s %s at %s, its place at %s" % [e["kind"], e["id"], p, at])
 	if cs.emitters.size() != want or counts.get("club", 0) < 1 or counts.get("metro", 0) < 1 or counts.get("bells", 0) < 1 \
-			or counts.get("busker", 0) != 1:
-		problems.append("%d emitters %s (want %d, with clubs, metro, bells and one busker)" % [cs.emitters.size(), counts, want])
+			or counts.get("busker", 0) != 1 or counts.get("fountain", 0) != 1:
+		problems.append("%d emitters %s (want %d, with clubs, metro, bells, one busker and one fountain)" % [cs.emitters.size(), counts, want])
 	if cs.quiet_at == Vector3.INF:
 		problems.append("no place tagged quiet (Plac Trzech Krzyży) for the 02:00 beat")
 	# 2. the hours
@@ -110,6 +110,7 @@ func _run() -> void:
 	_expect(problems, cs, book, "patelnia", DAY, "busker", false)
 	_expect(problems, cs, book, "patelnia", DUSK, "busker", true)
 	_expect(problems, cs, book, "patelnia", DAY, "metro", true)
+	_expect(problems, cs, book, "fontanny_podzamcze", NIGHT, "fountain", true)
 	# 4. the bells at the hour; the metro's chimes
 	var rynek := _at(book, "rynek_starego_miasta")
 	# (the cases above moved the clock across hours: let those tolls finish first)

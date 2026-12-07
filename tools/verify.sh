@@ -516,6 +516,7 @@
 # game/tools/check_monuments.gd (every kind builds as one surface, a cell's triangle budget with the park pieces); CI too.
 # The Złote Tarasy 3D corner screen (2026-11-05, an L on Skylight's corner since 2026-11-11): `tarasyscreen` runs game/tools/check_tarasy_screen.gd (one surface, two flat faces at a corner, 22-30 m, on the wall, 10-27 m up).
 # The Warsaw Spire (2026-11-06): `spiremotion` runs game/tools/check_spire_motion.gd (the crown's ticker and the plaza jets: one surface each, the ticker on the crown's ring, the jets in the water, the shaders load).
+# Park Fontann's evening show (2026-12-04): `fountainshow` runs game/tools/check_fountain_show.gd (the show's data, its track, played through without jumps, the start rule).
 # Bus stops (G8/G9, 2026-11-01): `stops` runs tools/check_stops.py (every bus-road shelter on the kerb and
 # turned to the road, benches facing the walk, none in a building or the water, cafe sets on a shopfront;
 # the stops' zigzags and yellow kerb lines from tools/bus_stops.py current and in place, 2026-11-07).
@@ -1670,6 +1671,7 @@ for s in $want; do
 			esac ;;
 		monumentmesh) check monumentmesh '^monuments:' --script res://tools/check_monuments.gd ;;
 		tarasyscreen) check tarasyscreen '^tarasy_screen:' --script res://tools/check_tarasy_screen.gd ;;
+		fountainshow) check fountainshow '^check_fountain_show:' --script res://tools/check_fountain_show.gd ;;
 		spiremotion) check spiremotion '^spire_motion:' --script res://tools/check_spire_motion.gd ;;
 		stops)
 			t0=$EPOCHREALTIME
@@ -2033,6 +2035,10 @@ for s in $want; do
 		# script writes the tree's pause (no map; CI too).
 		pause) check pause '^check_pause:' --script res://tools/check_pause.gd ;;
 		activity) check activity '^check_activity:' --script res://tools/check_activity.gd ;;
+		# 2026-12-06 (the Android crash at launch, #1348): loading landmarks.gd's parts, then main.tscn,
+		# stays under its memory budgets (check_load_memory.gd): no script chain or preload hub big
+		# enough to hold every parse tree at once again. No map.
+		loadmemory) check loadmemory '^check_load_memory:' --script res://tools/check_load_memory.gd ;;
 		# 2026-12-03: the arrow-follower baseline (check_arrow_drive.gd): the real car steered only by the
 		# HUD's target arrow (follower, shortcut, stubborn drivers) over the story's and the guidance
 		# edge cases' legs on the prebuilt city; a measurement (WARN lines do not fail it), PASS when it ran.
