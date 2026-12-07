@@ -794,12 +794,17 @@ void fragment() {
 		// brightness, and tint grass, cycle lanes and flowerbeds instead of adding to them.
 		vec3 glow;
 		if (id == 3) {
-			glow = lamp_columns(wp, away, 1.6) * 0.7 * (under_deck ? 0.3 : 1.0);
+			// In the rain (F's night reel, 2026-12-07) the drops break the river's surface: the lamps'
+			// columns go shorter and dimmer, so the dozens of deck lamps on a bridge stop paving
+			// the water beside it with bright blotches.
+			glow = lamp_columns(wp, away, 1.6) * 0.7 * (under_deck ? 0.3 : 1.0) * (1.0 - 0.55 * rain);
 		} else {
 			vec4 pool = lamp_pool(wp, FRAGCOORD.xy);
 			glow = pool_glow(base * shade * mix(1.0, ao, 0.6), pool, any(bvec3(id == 1, id == 5, id == 11))) * (under_deck ? 0.05 : 1.0);
 			if (sheen > 0.0) {
-				glow += lamp_reflection(wp, away, 1.4, 0.4) * min(sheen * 2.2, 1.0) * 0.8;
+				// A bridge deck's wet road holds half the lamps' streaks: its lamps stand twice as dense
+				// as a street's and their streaks ran into one glare (F's night reel, 2026-12-07).
+				glow += lamp_reflection(wp, away, 1.4, 0.4) * min(sheen * 2.2, 1.0) * 0.8 * mix(1.0, 0.5, step(0.001, surf.a));
 			}
 		}
 		emit += glow * lights_on;
