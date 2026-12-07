@@ -1,0 +1,2 @@
+part: 1
+| 20zzlang1 | Delete the app, set the phone to Polish (iPhone: Settings → General → Language; Android: System → Languages), install and open it; then the same with the phone in English or Ukrainian | Polish phone: the title, the opening's captions and the first hint are Polish; any other phone: English; tapping ENGLISH / POLSKI on the title still switches and is kept on the next launch | #1425 |

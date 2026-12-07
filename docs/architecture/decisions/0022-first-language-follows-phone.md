@@ -1,8 +1,8 @@
 # ADR-0022: A player who has not picked a language gets the phone's: Polish on a Polish phone, English on any other
 
-- Status: proposed (lands with this pull request)
+- Status: proposed (lands with #1425)
 - Date: 2026-12-07
-- PRs: this pull request
+- PRs: #1425
 - Area: gameplay
 - Owner: game/scripts/lang.gd (`device_code`, `resolve`, `launch_locale`); boot.gd and main.gd call `resolve`
 - Guards: check_language (`_check_resolve`: Polish phone → pl, en/uk/de/ru/unknown → en, a saved pick wins, a --nosave run stays English, `--locale=` stands in for the phone)
