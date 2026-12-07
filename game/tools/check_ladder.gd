@@ -80,6 +80,7 @@ func _initialize() -> void:
 	_race_hud()
 	_save()
 	_rematch()
+	_levels()
 	await _route()
 	_cleanup()
 	if _problems == 0:
@@ -439,6 +440,58 @@ func _save() -> void:
 
 ## The racer AI rebuild, step 2: the races lost in a row to a rival (the easier rematch) and
 ## Halina's gentle day until she is beaten once.
+## The player's rivals level (docs/design/race-difficulty.md): EASIER eases on top of the rematch
+## (at most EASE_TOP, never under SHARE_MIN or LAT_MIN) with no catch-up; HARDER is the clean day
+## (half the mistakes, more pull and braking up to the ladder's best) and never raises the share or
+## the corner grip, so the car's limits and the bench's grip mark (×GRIP_EFFORT_MOST) still hold; the
+## guided first race takes no level and the gentle day no HARDER.
+func _levels() -> void:
+	var before := _problems
+	var settings_like := {"rivals": Ladder.HARDER}
+	_expect(Ladder.level_of(null) == Ladder.NORMAL and Ladder.level_of(settings_like) == Ladder.HARDER \
+			and Ladder.level_of({"rivals": 7}) == Ladder.HARDER and Ladder.level_of({"rivals": -3}) == Ladder.EASIER, "level_of")
+	_expect(is_equal_approx(Ladder.race_ease(Ladder.NORMAL, 0), 0.0) and is_equal_approx(Ladder.race_ease(Ladder.HARDER, 0), 0.0) \
+			and is_equal_approx(Ladder.race_ease(Ladder.EASIER, 0), Ladder.LEVEL_EASE[0]), "race_ease by level")
+	_expect(is_equal_approx(Ladder.race_ease(Ladder.HARDER, 2), Ladder.ease_of(2)), "HARDER keeps the rematch's kindness")
+	_expect(is_equal_approx(Ladder.race_ease(Ladder.EASIER, 9), Ladder.EASE_TOP), "EASIER and the rematch together stop at EASE_TOP")
+	_expect(is_equal_approx(Ladder.race_ease(Ladder.EASIER, 0, true), 0.0), "the guided first race takes no level")
+	_expect(Ladder.at_level(Ladder.FIRST_RACER, Ladder.HARDER, true) == Ladder.FIRST_RACER \
+			and Ladder.at_level(Ladder.FIRST_RACER, Ladder.EASIER, true, true) == Ladder.FIRST_RACER, "the gentle day takes no HARDER, the first race nothing")
+	var grip_top := 0.0
+	for i in range(-1, Ladder.RUNGS.size()):
+		grip_top = maxf(grip_top, float(Ladder.racer(i)["lat"]))
+	grip_top = maxf(grip_top, float(Ladder.FINAL_RACER["lat"]))
+	var profiles: Array = []
+	for i in Ladder.RUNGS.size():
+		profiles.append(["rung %d" % i, Ladder.racer(i)])
+	profiles.append(["final", Ladder.FINAL_RACER])
+	for k in Ladder.CLUB.size():
+		profiles.append(["club %d" % k, Ladder.club(k)])
+	var easy_prev := -1.0
+	var hard_prev := -1.0
+	for row: Array in profiles:
+		var who: String = row[0]
+		var p: Dictionary = row[1]
+		var easy := RaceSession.race_stats_of(Ladder.at_level(p, Ladder.EASIER), Ladder.race_ease(Ladder.EASIER, 3))
+		var hard := RaceSession.race_stats_of(Ladder.at_level(p, Ladder.HARDER), Ladder.race_ease(Ladder.HARDER, 0))
+		_skill("%s easier" % who, easy)
+		_skill("%s harder" % who, hard)
+		_expect(float(easy["share"]) >= minf(float(p["share"]), Ladder.SHARE_MIN) and float(easy["lat"]) >= minf(float(p["lat"]), Ladder.LAT_MIN), "%s easier: share %.2f lat %.1f" % [who, easy["share"], easy["lat"]])
+		_expect(float(easy["share"]) <= float(p["share"]) and float(easy["lat"]) <= float(p["lat"]), "%s easier is not faster" % who)
+		_expect(is_equal_approx(RaceSession.catch_of(easy, Ladder.race_ease(Ladder.EASIER, 3)), 1.0), "%s easier: no catch-up" % who)
+		_expect(is_equal_approx(float(hard["share"]), float(p["share"])) and is_equal_approx(float(hard["lat"]), float(p["lat"])), "%s harder raised the share or the grip" % who)
+		_expect(float(hard["race_accel"]) >= float(p["race_accel"]) and float(hard["race_accel"]) <= maxf(float(p["race_accel"]), Ladder.HARD_ACCEL_TOP) \
+				and float(hard["brake"]) >= float(p["brake"]) and float(hard["brake"]) <= maxf(float(p["brake"]), Ladder.HARD_BRAKE_TOP), "%s harder pull %.1f brake %.1f" % [who, hard["race_accel"], hard["brake"]])
+		_expect(float(hard["mistake"]) <= float(p["mistake"]) and is_equal_approx(RaceSession.catch_of(hard), RaceSession.catch_of(p)), "%s harder: fewer mistakes, the same catch-up" % who)
+		_expect(float(hard["lat"]) * Traffic.GRIP_EFFORT_MOST <= RaceBench.PLAYER_GRIP + 0.001 or float(p["lat"]) * Traffic.GRIP_EFFORT_MOST > RaceBench.PLAYER_GRIP, "%s harder corners past the car" % who)
+		if who.begins_with("rung"):
+			# The six keep their order of skill on every level (the share, the rung's fastest straight).
+			_expect(float(easy["share"]) >= easy_prev - 0.08 and float(hard["share"]) >= hard_prev - 0.08, "%s out of order" % who)
+			easy_prev = float(easy["share"])
+			hard_prev = float(hard["share"])
+	_summary["levels"] = "rivals levels %s" % ("OK" if _problems == before else "WRONG")
+
+
 func _rematch() -> void:
 	var w := _fresh()
 	var l := Ladder.new()

@@ -166,6 +166,13 @@ var resume_due := false
 var _resume_free := 0.0
 var _marked := ""
 var _resume_seen := false
+## Astra critique #5 (2026-12-04): the chapter this activity resumes ("" none), found once per session
+## by `_resume_step`, and each chapter's own call by its id (main.gd wires the QUESTS row's `call`:
+## trend_job.gd `padel_ring`, rave.gd `ring("smola")`...). An activity with several questlines
+## (trend_job.gd, rave.gd) knows which one only once that call has set its state, so after a restart
+## `_invite_id` is "" and its chapter never resumed; the ring by id puts the state back first.
+var resume_rings := {}
+var _resume_id := ""
 ## The last run's questline and result, kept after `finish` clears `run_story` (play_stats.gd's
 ## `chapter_done`, read in the director's `run_ended`).
 var ended_story := ""
@@ -388,7 +395,10 @@ func _process(dt: float) -> void:
 	_tick(dt)
 	match phase:
 		Phase.IDLE:
-			_idle_tick(dt)
+			# The resume is the kit's, before the subclass's own idle tick: four chapters' activities
+			# override `_idle_tick` without `super` and so never resumed (Astra critique #5).
+			if not _resume_step(dt):
+				_idle_tick(dt)
 		Phase.RING, Phase.OFFER:
 			if _t > card_life:
 				_hide_own_card()
@@ -426,14 +436,6 @@ func _process(dt: float) -> void:
 ## Twice a second while idle: is it time to phone? The call that is due waits while the call gate
 ## holds it (`call_waits`), and lets another caller's waiting call go first when this one rang last (`_ring_turn`).
 func _idle_tick(dt: float) -> void:
-	if not _resume_seen:
-		_resume_seen = true
-		if cut_short():
-			resume_due = true
-			_log("a chapter cut short last time: it resumes by itself")
-	if resume_due:
-		_resume_tick(dt)
-		return
 	if _session < _next_call or int(_session * 2.0) == int((_session - dt) * 2.0):
 		return
 	if vehicle.is_valid() and bool(vehicle.call()[2]):
@@ -449,11 +451,40 @@ func _idle_tick(dt: float) -> void:
 		ring()
 
 
+## The kit's own part of the idle tick, which no subclass overrides (`_process`): once per session,
+## is a chapter of this activity cut short (`_resume_find`)? While its resume is pending this tick is
+## the resume's (true: the subclass's own idle tick waits). An activity with a resume of its own
+## (tajny_klient.gd, no chapter here) is left alone: false.
+func _resume_step(dt: float) -> bool:
+	if not _resume_seen:
+		_resume_seen = true
+		_resume_id = _resume_find()
+		if _resume_id != "":
+			resume_due = true
+			_log("chapter %s cut short last time: it resumes by itself" % _resume_id)
+	if _resume_id == "" or not resume_due:
+		return false
+	_resume_tick(dt)
+	return true
+
+
+## The chapter of this activity whose run was cut short by a closed app ("" none): of the chapters it
+## has a ring for (`resume_rings`), the first; without any, the one its call invites to now.
+func _resume_find() -> String:
+	if not story_cut.is_valid():
+		return ""
+	for id: String in resume_rings:
+		if bool(story_cut.call(id)):
+			return id
+	var own := _invite_id()
+	return own if own != "" and bool(story_cut.call(own)) else ""
+
+
 ## A pending resume (`resume_due`): free on the ground RESUME_SETTLE s and its turn, the run starts
 ## as if its call were taken (the call and the offer accepted in the same frame, never drawn); past
 ## RESUME_GIVE_UP s, the early call back instead.
 func _resume_tick(dt: float) -> void:
-	if not cut_short():  # finished or cleared meanwhile
+	if not (story_cut.is_valid() and bool(story_cut.call(_resume_id))):  # finished or cleared meanwhile
 		resume_due = false
 		return
 	if _session > RESUME_GIVE_UP:
@@ -462,17 +493,20 @@ func _resume_tick(dt: float) -> void:
 		_log("the resume never found a free moment: the call back comes early")
 		return
 	var flying := vehicle.is_valid() and bool(vehicle.call()[2])
-	if flying or not free_now.call() or not bool(my_turn.call()):
+	if (flying and not flown) or not free_now.call() or not bool(my_turn.call()):  # the TESŁO tow starts from the air
 		_resume_free = 0.0
 		return
 	_resume_free += dt
 	if _resume_free < RESUME_SETTLE:
 		return
 	resume_due = false
-	# The real accept path, the player's two taps: the call (`ring`, a subclass's own setup and
-	# preconditions), "taken", the offer (`_offer`, `_offer_card`), its first button (`start`). So
-	# a resume marks, pays and starts exactly as a taken call does, all in this frame.
-	if not ring():  # not possible now (a subclass's precondition): the call back as before
+	# The real accept path, the player's two taps: the call (the chapter's own ring by id, else
+	# `ring`: a subclass's own setup and preconditions), "taken", the offer (`_offer`, `_offer_card`),
+	# its first button (`start`). So a resume marks, pays and starts exactly as a taken call does, all
+	# in this frame.
+	var own: Callable = resume_rings.get(_resume_id, Callable())
+	var rang := bool(own.call()) if own.is_valid() else ring()
+	if not rang or phase != Phase.RING:  # not possible now (a subclass's precondition): the call back as before
 		_next_call = minf(_next_call, _session + RESUME_AT.x)
 		return
 	_log("resumed by itself")
@@ -499,9 +533,12 @@ func _ring_turn(story := "?") -> bool:
 	return false
 
 
-## The questline this call invites to was cut short last session (a closed app mid-run).
+## The questline this call invites to was cut short last session (a closed app mid-run), or the
+## chapter this activity resumes (`_resume_id`: known before its call has set the state `_invite` reads).
 func cut_short() -> bool:
 	var id := _invite_id()
+	if id == "":
+		id = _resume_id
 	return id != "" and story_cut.is_valid() and bool(story_cut.call(id))
 
 

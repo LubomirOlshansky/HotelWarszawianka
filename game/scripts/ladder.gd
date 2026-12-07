@@ -266,6 +266,25 @@ const CLUB_PACE := Vector2(1.4, 1.6)
 const EASE_STEP := 0.05
 const EASE_MAX := 0.15
 const LOST_KEY := "race_lost_"
+## The player's choice of rivals (settings.gd `rivals`, Settings → GRA → Rywale; docs/design/
+## race-difficulty.md): EASIER, NORMAL (the default), HARDER. Fixed for a race, read at its start.
+## EASIER is an ease of its own on top of the rematch's (LEVEL_EASE, the sum at most EASE_TOP) and
+## no catch-up (`at_level`: catch 1.0, so a slower rival does not sit on the player's tail).
+## HARDER is the racer's clean day, not more speed: half the mistakes, HARD_LIFT more pull off the
+## line and braking up to the ladder's best (HARD_ACCEL_TOP, HARD_BRAKE_TOP), so the order of the six
+## and the car's limits hold (the share and the corner grip are never raised).
+const EASIER := 0
+const NORMAL := 1
+const HARDER := 2
+const LEVEL_EASE := [0.12, 0.0, 0.0]
+const EASE_TOP := 0.2
+const HARD_MISTAKE := 0.5
+const HARD_LIFT := 1.1
+const HARD_ACCEL_TOP := 13.5
+const HARD_BRAKE_TOP := 13.0
+## No racer, eased, holds less corner pull than this (m/s², town traffic's own, traffic.gd), unless
+## its own is less.
+const LAT_MIN := 7.0
 ## No racer, eased or not, holds less than this share of the road's racing speed on a straight:
 ## times the least effort (race_session.gd EFFORT_EASE) it stays over half the road's speed, the race
 ## bench's crawl line (race_bench.gd CRAWL_SHARE; check_ladder.gd holds the three together).
@@ -359,14 +378,45 @@ static func ease_of(losses: int) -> float:
 	return minf(maxi(losses, 0) * EASE_STEP, EASE_MAX)
 
 
-## Racer stats `stats` eased by `ease` (`ease_of`): that much slower on the straights and through
-## the corners (a corner's speed goes with the root of the grip). The pull and the braking stay.
+## Racer stats `stats` eased by `ease` (`ease_of`, `race_ease`): that much slower on the straights
+## and through the corners (a corner's speed goes with the root of the grip), not under SHARE_MIN
+## and LAT_MIN. The pull and the braking stay.
 static func eased(stats: Dictionary, ease: float) -> Dictionary:
 	if ease <= 0.0:
 		return stats
 	var out := stats.duplicate()
 	out["share"] = maxf(float(stats["share"]) * (1.0 - ease), minf(float(stats["share"]), SHARE_MIN))
-	out["lat"] = float(stats["lat"]) * (1.0 - ease) * (1.0 - ease)
+	out["lat"] = maxf(float(stats["lat"]) * (1.0 - ease) * (1.0 - ease), minf(float(stats["lat"]), LAT_MIN))
+	return out
+
+
+## The player's rivals level from settings.gd (null or a bad value: NORMAL).
+static func level_of(settings: Variant) -> int:
+	if settings == null:
+		return NORMAL
+	return clampi(int(settings.get("rivals")), EASIER, HARDER)
+
+
+## A race's ease: the rematch's (`ease_of(losses)`) and the level's, at most EASE_TOP. In the
+## guided first race (`first`) the level does not count (the tutorial is the same for everyone).
+static func race_ease(level: int, losses: int, first := false) -> float:
+	var own := 0.0 if first else float(LEVEL_EASE[clampi(level, EASIER, HARDER)])
+	return minf(ease_of(losses) + own, EASE_TOP)
+
+
+## Racer profile `profile` (before easing) at the player's level: EASIER without catch-up, HARDER its
+## clean day (see EASIER above). `gentle` (Halina's gentle day, ladder.gd FIRST_RACER) and `first`
+## (the guided first race) never take HARDER; `first` takes no level at all.
+static func at_level(profile: Dictionary, level: int, gentle := false, first := false) -> Dictionary:
+	if first or level == NORMAL or (level == HARDER and gentle):
+		return profile
+	var out := profile.duplicate()
+	if level == EASIER:
+		out["catch"] = 1.0
+		return out
+	out["mistake"] = float(profile.get("mistake", 0.0)) * HARD_MISTAKE
+	out["race_accel"] = maxf(float(profile["race_accel"]), minf(float(profile["race_accel"]) * HARD_LIFT, HARD_ACCEL_TOP))
+	out["brake"] = maxf(float(profile["brake"]), minf(float(profile["brake"]) * HARD_LIFT, HARD_BRAKE_TOP))
 	return out
 
 
