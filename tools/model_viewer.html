@@ -347,43 +347,62 @@ $('close').onclick=()=>{if(pushed){pushed=false;history.back()}else{try{history.
 addEventListener('popstate',()=>{pushed=false;const h=decodeURIComponent(location.hash.slice(1)),hit=h&&rows.find(r=>r.id===h);if(hit)select(hit.i,true,true);else if(!$('sheet').hidden)closeSheet()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden)$('close').click()});
 
-let R=null,scene,cam,ctl,mat,group,ground,grid,figs,spin=false,hours=13,pin=null,fitR=30,fitC=null,vmode='iso';
+let R=null,U=null,scene,cam,ctl,mat,group,ground,grid,figs,spin=false,hours=13,pin=null,fitR=30,fitC=null,vmode='iso';
 function init3d(){R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(2,devicePixelRatio||1));$('view').prepend(R.domElement);
  scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(35,1,1,8000);ctl=new THREE.OrbitControls(cam,R.domElement);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*.495;
  scene.fog=new THREE.Fog(0xcfe0ee,100,400);
- mat=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{sunDir:{value:new THREE.Vector3()},sunCol:{value:new THREE.Color()},amb:{value:new THREE.Color()},night:{value:0},baseY:{value:0}},
-  vertexShader:'attribute vec4 color;varying vec4 vC;varying vec3 vW;varying float vCode;void main(){vC=color;vCode=uv.x/256.0;vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-  // The game's night look, sketched: lamps and dials glow, glass pavilions shine, floodlit stone is lit from
-  // below and fades with height, and a few panes and windows are lit. An approximation, not the game's shader.
-  fragmentShader:`uniform vec3 sunDir,sunCol,amb;uniform float night,baseY;varying vec4 vC;varying vec3 vW;varying float vCode;
-float h(float x){return fract(sin(x*127.1)*43758.5453);}
-void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));vec3 base=vC.rgb;float m=floor(vCode+0.002);float f=vCode-m;float y=vW.y-baseY;
- float d=max(dot(n,sunDir),0.0);vec3 col=base*(amb*(0.55+0.45*n.y)+sunCol*d);vec3 e=vec3(0.0);
- if(m>9.5&&m<10.5)e=vec3(1.0,0.82,0.5)*1.3;
- else if(m>4.5&&m<5.5)e=vec3(1.0,0.95,0.8);
- else if(m>7.5&&m<8.5)e=(f>0.4?vec3(0.6,0.8,1.0):vec3(1.0,0.8,0.5))*0.8;
- else if(m>14.5&&m<15.5){if(h(floor(f*4096.0))<0.3)e=mix(vec3(1.0,0.78,0.45),vec3(0.75,0.85,1.0),step(0.8,h(f*91.0)))*0.7;}
- else if((m>2.5&&m<3.5&&f>0.4)||(m>13.5&&m<14.5&&f>0.4)||(m>1.5&&m<2.5&&f>0.4))e=base*vec3(1.0,0.86,0.66)*(0.12+0.75*exp(-max(y,0.0)/9.0))*step(0.2,1.0-abs(n.y));
- else if(abs(n.y)<0.3&&(vCode<2.0||(m>11.5&&m<13.5))){vec2 c=vec2(floor((vW.x+vW.z)/2.6),floor(vW.y/3.3));if(y>3.0&&h(c.x*7.3+c.y*31.1)<0.12)e=vec3(1.0,0.8,0.5)*0.5;}
- gl_FragColor=vec4(col+e*night,1.0);}`});
+ // The game's own building shader (game/shaders/building.gdshader), ported at build time by tools/model_tracker.py
+ // (game_shader): the same windows, shop fronts, panes, glass, roofs and night windows, lit by a simple sun here.
+ U={sunDir:{value:new THREE.Vector3()},sunCol:{value:new THREE.Color()},amb:{value:new THREE.Color()},lights_on:{value:0},daylight:{value:1},
+  sky_colour:{value:new THREE.Color()},night_sky:{value:new THREE.Vector3(0.008,0.011,0.03)},night_share:{value:new THREE.Vector4(0.55,0.30,0.8,0.08)},
+  night_hours:{value:new THREE.Vector4(1,1,1,0)},uTime:{value:0},floodlit:{value:new THREE.Vector4(0,0,-1,0)}};
+ mat=site=>new THREE.ShaderMaterial({side:THREE.DoubleSide,glslVersion:THREE.GLSL3,uniforms:Object.assign({uOff:{value:new THREE.Vector3(site.x,site.y0,site.z)},uScale:{value:site.s||1}},U),
+  vertexShader:`attribute vec4 color;
+#ifndef USE_UV2
+attribute vec2 uv2;
+#endif
+uniform vec3 uOff;uniform float uScale;out vec4 vC;out vec3 vW;out vec2 vUv;out vec3 world_pos;out vec2 style;out vec3 world_n;
+void main(){vC=color;vUv=uv;style=uv2;world_pos=uOff+position*uScale;world_n=vec3(0.0,1.0,0.0);vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader:`uniform vec3 sunDir,sunCol,amb;out vec4 oc;in vec4 vC;in vec3 vW;in vec2 vUv;
+/*GAME_SHADER*/
+vec3 lin(vec3 c){return srgb_to_linear(c);}
+void main(){vec3 nW=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(nW,cameraPosition-vW)<0.0)nW=-nW;
+ vec3 col=srgb_to_linear(vC.rgb);vec3 glow=vec3(0.0);vec2 UV=vUv;
+ bool walls=any(bvec2(UV.x>=0.0,UV.y>-0.5));float px=max(fwidth(UV.x),fwidth(UV.y));
+ int mode=style.x>=2.0?int(style.x):0;
+ if(mode>0){bool cut;col=landmark(mode,fract(style.x),col,UV,style.y,walls,world_pos,glow,cut);if(cut)discard;}
+ else if(!walls){col=roof_surface(col,vC.rgb,nW.y<0.0?-nW:nW,style.x);}
+ else if(all(bvec2(style.x>=1.0,vC.a>=0.75))){float f=(style.x-1.0)*16.0+0.004;int t=clamp(int(f),1,15);float sd=max(fract(f)-0.004,0.0);
+  if(t==T_OLDTOWN)col=old_town_facade(col,UV.x,UV.y,sd,style.y,glow);else col=house_facade(t,col,UV.x,UV.y,sd,style.y,px,glow);}
+ else col=facade(col,UV.x,UV.y,style.x,style.y,vC.a<0.75,glow);
+ if(mode==M_GOLD)col*=1.15;
+ float d=max(dot(nW,sunDir),0.0);vec3 lit=col*(lin(amb)*(0.6+0.4*nW.y)+lin(sunCol)*d*1.5);
+ if(lights_on>0.001){
+  if(walls)glow+=col*night_sky*sky_lift*(1.0-daylight)*smoothstep(8.0,30.0,UV.y)*3.0;
+  vec3 c=vC.rgb/max(vC.r,0.001);
+  bool stone=any(bvec4(mode==M_MONUMENT,mode==M_STONE,mode==M_ATTIC,all(bvec4(mode==0,vC.r>0.6,abs(c.g-0.905)<0.05,abs(c.b-0.72)<0.07))));
+  if(all(bvec4(floodlit.z>0.0,stone,walls,distance(world_pos.xz,floodlit.xy)<floodlit.z)))glow+=floodlight(col,UV.y,style.y,vC.a);
+  lit+=glow*lights_on;}
+ oc=vec4(pow(clamp(lit,0.0,1.0),vec3(1.0/2.2)),1.0);}`});
  ground=new THREE.Mesh(new THREE.CircleGeometry(1,96).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x9aa3ad}));scene.add(ground);
- const loop=()=>{requestAnimationFrame(loop);if(spin&&group)group.rotation.y+=0.004;ctl.update();R.render(scene,cam)};loop();rsz3()}
+ const pal=D.models.palace;if(pal)U.floodlit.value.set(pal.x,pal.z,140,0);
+ const loop=()=>{requestAnimationFrame(loop);U.uTime.value=performance.now()/1000;if(spin&&group)group.rotation.y+=0.004;ctl.update();R.render(scene,cam)};loop();rsz3()}
 function rsz3(){if(!R)return;const v=$('view'),w=v.clientWidth,h=v.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
 const C=x=>new THREE.Color(x),mix=(a,b,t)=>C(a).lerp(C(b),Math.min(1,Math.max(0,t))),ss=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
 // Time of day: the sun's height and colour from the hour (a low December arc, sunset about 15:30), the moon after dark.
 function light(){if(!mat)return;const t=hours,el=0.55*Math.sin((t-7.7)/8*Math.PI)-(t<7.7||t>15.7?0.3:0),az=(t-12)/12*Math.PI+Math.PI/2;
  const day=ss(-0.02,0.3,el),dusk=ss(-0.25,0.02,el),nightF=1-ss(-0.2,0.04,el);
  const up=el>0?el:0.7,dir=new THREE.Vector3(Math.cos(az)*Math.cos(up),Math.sin(Math.max(up,0.08)),Math.sin(az)*Math.cos(up)).normalize();
- mat.uniforms.sunDir.value.copy(dir);
- mat.uniforms.sunCol.value.copy(el>0?mix(0xff9a50,0xfff2de,day).multiplyScalar(0.55+0.45*day):C(0x2a3550).multiplyScalar(0.7));
- mat.uniforms.amb.value.copy(mix(0x1a2236,0x6e6478,dusk).lerp(C(0x8a97a8),day));
- mat.uniforms.night.value=nightF;
- const sky=mix(0x0b1020,0xe9a77a,dusk).lerp(C(0xcfe0ee),day);scene.background=sky;scene.fog.color.copy(sky);
+ U.sunDir.value.copy(dir);
+ U.sunCol.value.copy(el>0?mix(0xff9a50,0xfff2de,day).multiplyScalar(0.55+0.45*day):C(0x2a3550).multiplyScalar(0.7));
+ U.amb.value.copy(mix(0x1a2236,0x6e6478,dusk).lerp(C(0x8a97a8),day));
+ U.lights_on.value=nightF;U.daylight.value=Math.max(day,0.5*dusk*(1-nightF));
+ const sky=mix(0x0b1020,0xe9a77a,dusk).lerp(C(0xcfe0ee),day);scene.background=sky;U.sky_colour.value.copy(sky);scene.fog.color.copy(sky);
  ground.material.color.copy(mix(0x1c212b,0x7d6f6c,dusk).lerp(C(0x9aa3ad),day));
  if(grid)grid.material.color.set(nightF>.5?0x46506a:0x6f7882);
  if(figs)figs.children.forEach(o=>o.material.color.copy(mix(0x0e1118,o.userData.c,Math.max(day,0.25))));
  const dark=nightF>0.5;$('vmsg').style.color=$('vtag').style.color=dark?'#ccd':'#334';
- $('vtag').textContent=nightF>0.05?'Night look: an approximation of the game':'';
+ $('vtag').textContent=nightF>0.05?'Night look: the game\'s window lights, without its street lamps':'';
  const hh=Math.floor(t),mm=Math.round((t-hh)*60);$('tlab').textContent=String((hh+(mm>59?1:0))%24).padStart(2,'0')+':'+String(mm%60).padStart(2,'0');
  document.querySelectorAll('#ctrl [data-t]').forEach(x=>x.classList.toggle('on',Math.abs(+x.dataset.t-t)<0.05))}
 document.querySelectorAll('#ctrl [data-t]').forEach(b=>b.onclick=()=>{hours=+b.dataset.t;$('time').value=hours;light()});
@@ -408,7 +427,7 @@ function pack(i){return packs[i]||(packs[i]=fetch('glb/p'+i+'.'+(D.packs||'bin')
 function unpack(t){const b=atob(t.trim()),u=new Uint8Array(b.length);for(let k=0;k<b.length;k++)u[k]=b.charCodeAt(k);return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}
 const loadKey=k=>cache[k]||(cache[k]=pack(D.models[k].p).then(buf=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(buf.slice(D.models[k].o,D.models[k].o+D.models[k].n),'',g=>ok(g.scene),no))));
 function place(keys,scs){const g=new THREE.Group(),k0=D.models[keys[0]];
- scs.forEach((s,j)=>{const c=s.clone();c.traverse(o=>{if(o.isMesh)o.material=mat});const site=D.models[keys[j]];
+ scs.forEach((s,j)=>{const c=s.clone();const site=D.models[keys[j]];c.traverse(o=>{if(o.isMesh)o.material=mat(Object.assign({s:o.scale.x},site))});
   if(j>0&&site&&site.x!=null)c.position.set(site.x-k0.x,site.y0-k0.y0,site.z-k0.z);g.add(c)});return g}
 function show3d(keys){if(typeof THREE==='undefined'){$('vmsg').textContent='The 3D library did not load.';return}
  if(!keys.length&&!pin)return;
@@ -423,7 +442,7 @@ function show3d(keys){if(typeof THREE==='undefined'){$('vmsg').textContent='The 
   scene.add(group);const box=new THREE.Box3().setFromObject(group),sph=box.getBoundingSphere(new THREE.Sphere());
   if(main){const ms=new THREE.Box3().setFromObject(main).getSize(new THREE.Vector3()),dd=$('dims');
    if(dd)dd.textContent=Math.round(ms.y)+' m high, '+Math.round(Math.max(ms.x,ms.z))+' × '+Math.round(Math.min(ms.x,ms.z))+' m across (bounding box)'}
-  mat.uniforms.baseY.value=box.min.y;fitR=Math.max(sph.radius,8);fitC=sph.center;
+  fitR=Math.max(sph.radius,8);fitC=sph.center;
   ground.scale.setScalar(fitR*30);ground.position.set(sph.center.x,box.min.y-0.05,sph.center.z);
   if(grid)scene.remove(grid);const gs=Math.ceil(fitR*6/10)*10;grid=new THREE.GridHelper(gs,gs/10,0x6f7882,0x6f7882);grid.material.transparent=true;grid.material.opacity=.35;
   grid.position.set(Math.round(sph.center.x/10)*10,box.min.y-0.02,Math.round(sph.center.z/10)*10);scene.add(grid);

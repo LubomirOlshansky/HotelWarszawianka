@@ -50,14 +50,18 @@ cd build/models && python3 -m http.server 8000                   # then open htt
 
 It runs Godot (`GODOT`, default `godot`) to build every site alone on flat ground
 (`game/tools/export_sites.gd --dump`, about a minute), turns each into a GLB (welded, quantized
-positions, vertex colours, the building shader's material code in `TEXCOORD_0`) and packs them into
+positions, vertex colours with the glass flag in alpha, the game's wall UV in `TEXCOORD_0` and UV2, the
+material code or style seed and the wall's top, in `TEXCOORD_1`) and packs them into
 files of about 1 MB (`glb/pN.bin`; an artifact holds at most 511 files). Street blocks get GLBs only
 with `--blocks`. The page shows the map with a dot a place (colour = status, shape = kind), filters
 (status, kind, district, priority, search, only with a 3D model), the list by priority, and a model
 sheet: the model to turn round (drag, pinch, Spin), Day, Dusk and Night, the sun's direction, and the
-status, approach, sources, spec and code links. The night look is the viewer's own sketch of the
-game's (lamps, dials, lit glass pavilions, floodlit stone, a share of lit panes and windows), not the
-game's shader; the turntable (`tools/turntable.sh KEY`) is still the check for a model.
+status, approach, sources, spec and code links. The walls are drawn by the game's own building shader:
+`game_shader()` turns `game/shaders/building.gdshader` (with `common.gdshaderinc`) into WebGL2 GLSL at
+every build, so the windows, shop fronts, panes, glass, roofs, floodlit Palace and night windows are the
+game's, not a copy that drifts. Left out: the street-lamp wash (the lamp maps are the map's, not the
+model's), the ghost and tunnel cuts, and the game's lighting (the viewer lights with a plain sun). The
+turntable (`tools/turntable.sh KEY`) is still the check for a model.
 
 ## When you add or change a model
 
