@@ -12,7 +12,7 @@ on:
     # The tracker's own files only (audit, 4 Dec: a 30-minute Godot job on every game merge is too much on
     # a busy runner pool). New models and map changes reach the site with the nightly run.
     paths: ["docs/models/**", "docs/landmarks/specs/**", "tools/model_tracker.py", "tools/model_viewer.html",
-            "site/models/**", ".github/workflows/models.yml"]
+            "game/tools/export_sites.gd", "site/models/**", ".github/workflows/models.yml"]
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:

@@ -645,6 +645,9 @@ func parse_with(args: PackedStringArray) -> void:
 			m.start_at = Vector3(float(xz[0]), 0.0, float(xz[1]))
 		elif arg.begins_with("--heading="):
 			m.start_heading = float(arg.trim_prefix("--heading="))
+		elif arg == "--fountain-show":
+			# Park Fontann's evening show starts at once once the car is near (fountain_show.gd).
+			preload("res://scripts/fountain_show.gd").force_now = true
 		elif arg.begins_with("--pitch="):
 			m.camera_pitch = float(arg.trim_prefix("--pitch="))
 			_flag_pitch = true

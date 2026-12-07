@@ -102,6 +102,7 @@ firstlife            runs
 fixedfps             quick
 fixes                quick
 footroad             quick
+fountainshow         quick
 freecam              quick
 fronts               quick
 gamepad              quick
