@@ -3311,6 +3311,8 @@ func _world_free() -> bool:
 ## collisions, hidden); every frame the car's spot follows the boat (`_boat_frame`) so the camera,
 ## the streamer, the minimap and the speed read it as they read the car.
 func _on_boat_boarded() -> void:
+	# Astra bug hunt 2026-12-07 S2-8 (B-05): reset input on the vehicle swap so held arrows can ramp.
+	controls.release()
 	_boat_mask = Vector2i(car.collision_layer, car.collision_mask)
 	car.collision_layer = 0
 	car.collision_mask = 0
@@ -3329,6 +3331,7 @@ func _on_boat_boarded() -> void:
 
 ## Back on the bank where the car was left.
 func _on_boat_left() -> void:
+	controls.release()
 	var at: Vector3 = boat_race._car_spot
 	car.global_position = Vector3(at.x, map.ground_height(at.x, at.z), at.z)
 	car.rotation.y = boat_race._car_yaw
@@ -5815,13 +5818,16 @@ func _process(dt: float) -> void:
 	# The see-through hole: aimed at the cabin and smaller for the helicopter, which is
 	# rarely hidden; a full-size one cuts into the roof edge it has landed on.
 	var car_view := cam.global_transform.affine_inverse() * (pos + Vector3(0, 3.5 if flying else 1.0, 0))
-	var hole := clampf(cam.size * 0.11, 7.0, 20.0) * (0.55 if flying else 1.0) * fcam.ghost_gate(map, cam.global_transform.basis, pos, flying, flags.ghost_debug > 0, dt)
+	# F 2026-12-07: the window opens under a deck too, and reaches ahead to the street the car drives
+	# into (follow_camera.gd PEEK_*: the forward peek).
+	var peek := fcam.peek_point(pos, Vector3.ZERO if flying else car.vel, flying, dt)
+	var hole := clampf(cam.size * 0.11, 7.0, 20.0) * (0.55 if flying else 1.0) * fcam.ghost_gate(map, cam.global_transform.basis, pos, flying, flags.ghost_debug > 0, dt, _deck_hid, peek)
 	if flags.no_ghost or top_down:
 		hole = 0.0  # --no-ghost: the see-through hole is off too
 	building_mat.set_shader_parameter("fade_radius", hole)
 	for m: ShaderMaterial in _wall_marks_material():  # W9: the words on walls go with their wall
 		m.set_shader_parameter("fade_radius", hole)
-	_update_ghost(pos, car_view)
+	_update_ghost(pos, car_view, peek)
 	for m in map.fade_materials:
 		m.set_shader_parameter("car_view", car_view)
 		m.set_shader_parameter("fade_radius", hole * 0.8)
@@ -5863,16 +5869,20 @@ func _process(dt: float) -> void:
 ## (building.gdshader); the ground lifts the buildings' baked shade there and gives a
 ## ghosted footprint the sunlight its building takes (ground.gdshader); the post pass
 ## leaves the ghost's pixels without outlines. The same values go to all three.
-func _update_ghost(pos: Vector3, car_view: Vector3) -> void:
+## `peek` is the forward peek's point (follow_camera.gd `peek_point`; the vehicle's own when none).
+func _update_ghost(pos: Vector3, car_view: Vector3, peek: Vector3) -> void:
 	var ahead := -cam.global_transform.basis.z
 	var ahead_xz := Vector2(ahead.x, ahead.z).normalized()
 	var occ := Vector4(pos.x, pos.z, ahead_xz.x, ahead_xz.y)
+	var pv := cam.global_transform.affine_inverse() * (peek + Vector3(0, 3.5 if flying else 1.0, 0))
+	var peek_view := Vector4(pv.x, pv.y, peek.x, peek.z)
 	var ghost_r := clampf(cam.size * 0.22, 14.0, 50.0) * (0.6 if flying else 1.0) * settings.ghost_scale * fcam.gate_shown()
 	if flags.no_ghost or top_down:
 		ghost_r = 0.0
 	for m: ShaderMaterial in [building_mat, map.flat_material, post_mat] + _neon_materials() + _wall_marks_material():  # sweep 2: + neon; W9: + the words on walls
 		m.set_shader_parameter("car_view", car_view)
 		m.set_shader_parameter("occluder", occ)
+		m.set_shader_parameter("peek_view", peek_view)
 		m.set_shader_parameter("occlusion_radius", ghost_r)
 	# The sun a ghosted footprint gets back: none without shadows (the night's moon, Low
 	# quality: it is lit already), all of it with a high sun, less when it is low (the
@@ -6405,7 +6415,6 @@ func _read_input(dt: float) -> void:
 
 	if boat_race != null and boat_race.boating():
 		# The boat race: the stick, keys and pedals drive the boat as they drive the car.
-		controls.release()
 		if not boat_race.autopilot:
 			var bkeys := {"left": left, "right": right, "up": gas, "down": down, "brake": space}
 			var bstick: Vector2 = hud.stick

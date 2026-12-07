@@ -560,8 +560,10 @@ func previous_path() -> String:
 ## Save and resume: anything worth resuming (money, respect, a job, a find, a beaten rival, a
 ## guide beat, or a spot of the last session). A fresh save offers only "tap to drive".
 func has_progress() -> bool:
+	# Astra bug hunt 2026-12-07 S2-9 (A16): opening setup can be saved before any play.
+	var setup_marks := int(intro.has(StoryArc.TAJNY_OWED)) + int(intro.has("opened"))
 	return zl != 0 or respect != 0 or not (jobs.is_empty() and eggs.is_empty() and notes.is_empty()
-			and districts.is_empty() and syrenki.is_empty() and ladder.is_empty() and intro.is_empty()
+			and districts.is_empty() and syrenki.is_empty() and ladder.is_empty() and intro.size() == setup_marks
 			and paints.is_empty() and cars.is_empty() and tune.is_empty() and not nitro and kadr.is_empty() and tapes.is_empty() and session.is_empty())
 
 

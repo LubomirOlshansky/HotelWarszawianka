@@ -650,6 +650,9 @@ var _cafe_t := 0.0
 var _dn := 0
 var _dbox := AABB()
 var _move_n := 0
+## The club's current phase and the real-time tick at which its run started.
+var _kolka_state := ""
+var _kolka_started := -1.0
 ## How far Kolka's start is from the place (the A*'s detour cut off, m).
 var _kolka_skip := 0.0
 ## Loop jobs-2: the armchair man's way {pts, h, cum, len} ({} until the index is built, or none),
@@ -853,16 +856,11 @@ static func runner_count(hour: float, near_zone: bool, k := 1.0) -> int:
 	return roundi(RUN_MAX * k)
 
 
-## Kolka's phase at `hour` on `weekday`: "" (none), "gather", "run", "stretch".
+## Kolka's scheduled phase at `hour` on `weekday`: "" (none), "gather", or "run".
 static func kolka_phase(hour: float, weekday: int) -> String:
 	if weekday != KOLKA_DAY or hour < KOLKA_GATHER or hour >= KOLKA_END:
 		return ""
 	return "gather" if hour < KOLKA_START else "run"
-
-
-## How far along the out-and-back the leader is at `hour` (m, 0..2L); past 2L: back at the start.
-static func kolka_run(hour: float, length: float) -> float:
-	return clampf((hour - KOLKA_START) * 3600.0 * KOLKA_V, 0.0, 2.0 * length)
 
 
 ## Kolka's size on a date (12-20, the same all evening).
@@ -1932,6 +1930,7 @@ func tick(step: float) -> void:
 		if not _waiting.is_empty():
 			_active = true
 		return
+	_kolka_clock()
 	var zone := false
 	for z in _zones:
 		if eye.distance_to(z) < ZONE_R:
@@ -1977,7 +1976,7 @@ func tick(step: float) -> void:
 				m.vis = absf(q.dot(vr)) <= vh.x and absf(q.dot(va)) <= vh.y
 			else:
 				m.vis = not test or bool(on_screen.call(m.p3, 1.8))
-	var kphase := kolka_phase(_hour, _weekday)
+	var kphase := _kolka_state
 	var hyrax := hyrax_on(_hour, _weekday) and not _hyrax.is_empty()
 	var infl := in_hours([INFLUENCER_HOURS], _hour) and not _infl.is_empty()
 	var aport := in_hours([APORT_HOURS], _hour) and not _aport.is_empty() and str(_aport["mem"]["state"]) != "home"
@@ -2162,7 +2161,7 @@ func dog_summary() -> String:
 func life_summary() -> String:
 	return "%02d:%02d day %d · riders %d · runners %d · Kolka %s · Hyrax %s · bells %d · Zając %d (paid %d, pacing %.0f m)" % [int(_hour),
 			int(fmod(_hour, 1.0) * 60.0), _weekday, _riders.size(), _runners.size(),
-			kolka_phase(_hour, _weekday) if kolka_phase(_hour, _weekday) != "" else "off",
+			_kolka_state if _kolka_state != "" else "off",
 			"on" if hyrax_on(_hour, _weekday) else "off", bells, zajac_cheers, zajac_paid, _zajac_m]
 
 
@@ -2976,7 +2975,7 @@ func _shown_bits(eye: Vector2) -> int:
 	for di in _docks.size():
 		if eye.distance_to(_docks[di]["at"]) <= NEAR_R:
 			docks_in |= 1 << di
-	var kolka_on := kolka_phase(_hour, _weekday) != "" and not _kolka.is_empty()
+	var kolka_on := _kolka_state != ""
 	# Loop jobs-2: the armchair man out and near.
 	var arm := 0
 	if _arm_on:
@@ -3223,7 +3222,7 @@ func _write_guests(eye: Vector2, car2: Vector2, hyrax: bool, infl: bool, aport: 
 		_fig(d.p3, d.yaw, d.shirt, d.tr, BIG_SCALE if d.big else Vector3.ONE)
 	for r in _runners:
 		_fig(r.p3, r.yaw, r.shirt, r.tr)
-	if kolka_phase(_hour, _weekday) != "" and not _kolka.is_empty():
+	if _kolka_state != "":
 		_kolka_slot = _g_n
 		_kolka_figs(car2)
 	if hyrax:
@@ -3481,6 +3480,31 @@ func _life_y(p: Vector2) -> float:
 
 # --- Kolka and the Zając -----------------------------------------------------------------------
 
+## Astra bug hunt 2026-12-07 S2-10 (D01): the game clock schedules the start, then the club runs
+## in real seconds. Let the group finish the route after 19:45 so the car has time to pace it.
+func _kolka_clock() -> void:
+	if _kolka.is_empty():
+		return
+	_kolka_state = kolka_phase(_hour, _weekday)
+	if _kolka_started < 0.0:
+		if _kolka_state == "run":
+			_kolka_started = t
+		return
+	var length: float = _kolka["len"]
+	if _kolka_lead(length) < 2.0 * length:
+		_kolka_state = "run"
+	elif _kolka_state != "run":
+		_kolka_started = -1.0
+		_zajac_m = 0.0
+		_zajac_off = 0.0
+		_zajac_last = Vector3.INF
+
+
+## Metres along the out-and-back route, from the real time elapsed since the start.
+func _kolka_lead(length: float) -> float:
+	return minf((t - _kolka_started) * KOLKA_V, 2.0 * length) if _kolka_started >= 0.0 else 0.0
+
+
 ## Where along Kolka's route `s` (0..2L, out and back) is: [point, heading].
 func _kolka_at(s: float) -> Array:
 	var length: float = _kolka["len"]
@@ -3501,7 +3525,7 @@ func _kolka_at(s: float) -> Array:
 func _kolka_centre() -> Vector2:
 	if _kolka.is_empty():
 		return Vector2.INF
-	var a: Array = _kolka_at(kolka_run(_hour, float(_kolka["len"])))
+	var a: Array = _kolka_at(_kolka_lead(float(_kolka["len"])))
 	return Vector2((a[0] as Vector3).x, (a[0] as Vector3).z)
 
 
@@ -3510,10 +3534,9 @@ func kolka_figures(car2: Vector2) -> Array:
 	var cal: Dictionary = calendar.call() if calendar.is_valid() else {}
 	_kolka_members(int(cal.get("date", 0)))
 	var out: Array = []
-	var phase := kolka_phase(_hour, _weekday)
 	var length: float = _kolka["len"]
-	var lead := kolka_run(_hour, length)
-	var still := phase == "gather" or lead >= 2.0 * length
+	var lead := _kolka_lead(length)
+	var still := _kolka_state == "gather" or lead >= 2.0 * length
 	for m: Dictionary in _kolka["members"]:
 		if still:
 			var a: Array = _kolka_at(0.0)
@@ -3539,8 +3562,8 @@ func _kolka_figs(car2: Vector2) -> void:
 	var n := _km_back.size()
 	_kf_pos.resize(n)
 	_kf_yaw.resize(n)
-	var lead := kolka_run(_hour, _kp_len)
-	var still := kolka_phase(_hour, _weekday) == "gather" or lead >= 2.0 * _kp_len
+	var lead := _kolka_lead(_kp_len)
+	var still := _kolka_state == "gather" or lead >= 2.0 * _kp_len
 	for j in n:
 		_kolka_member(j, car2, lead, still)
 		_fig(_kf_pos[j], _kf_yaw[j], _km_shirt[j], _km_tr[j])
@@ -3555,8 +3578,8 @@ func _kolka_step(car2: Vector2) -> void:
 		return
 	var has_car := car2 != Vector2.INF
 	var car_r2 := FAR_CAR * FAR_CAR
-	var lead := kolka_run(_hour, _kp_len)
-	var still := kolka_phase(_hour, _weekday) == "gather" or lead >= 2.0 * _kp_len
+	var lead := _kolka_lead(_kp_len)
+	var still := _kolka_state == "gather" or lead >= 2.0 * _kp_len
 	for j in range((_move_n + 1) % 2, n, 2):
 		_kolka_member(j, car2, lead, still)
 		put(_gbuf, _kolka_slot + j, _kf_pos[j], _kf_yaw[j], Vector3.ONE, _km_shirt[j], _km_tr[j])
@@ -3637,7 +3660,7 @@ func _zajac_tick(vp: Vector3, kmh: float, flying: bool, step: float) -> void:
 		_zajac_last = Vector3.INF
 		return
 	var length: float = _kolka["len"]
-	var lead := kolka_run(_hour, length)
+	var lead := _kolka_lead(length)
 	if lead <= 0.0 or lead >= 2.0 * length:
 		return
 	var rows := ceili(kolka_size(int(_kolka["date"])) / 3.0)
@@ -3656,11 +3679,12 @@ func _zajac_tick(vp: Vector3, kmh: float, flying: bool, step: float) -> void:
 	if not done:
 		return
 	zajac_cheers += 1
-	var anchor := func() -> Vector3: return (_kolka_at(kolka_run(_hour, length))[0] as Vector3) + Vector3(0, 2.0, 0)
+	var anchor := func() -> Vector3: return (_kolka_at(_kolka_lead(length))[0] as Vector3) + Vector3(0, 2.0, 0)
 	if dialogue != null:
 		dialogue.say_ambient(anchor, "Kolka", "runners", "zajac", 4.0, BUBBLE, 2.2, true)
 	if sfx != null and car != null:
 		sfx.horn(car.global_position + car.global_transform.basis.z * 18.0)
+	# This run's start window is checked by _kolka_clock; E29 can pay as long as the run is underway.
 	var paid := _fire("e29")
 	zajac_paid += int(paid)
 	if life_log or zajac_rig:
@@ -3674,7 +3698,7 @@ func _kolka_talk(eye: Vector2, step: float) -> void:
 	if c == Vector2.INF:
 		return
 	var d := c.distance_to(eye)
-	if d < 20.0 and not bool(_kolka["beeped"]) and kolka_phase(_hour, _weekday) == "run":
+	if d < 20.0 and not bool(_kolka["beeped"]) and _kolka_state == "run":
 		_kolka["beeped"] = true
 		if sfx != null:
 			sfx.play_at("watch_beep", Vector3(c.x, _ground(c) + 1.2, c.y))
@@ -3692,10 +3716,10 @@ func _kolka_talk(eye: Vector2, step: float) -> void:
 
 ## --zajac --autopilot: the car beside the club's front at its pace, 10 m to the side.
 func _zajac_rig_frame(_dt: float) -> void:
-	if car == null or _kolka.is_empty() or kolka_phase(_hour, _weekday) != "run":
+	if car == null or _kolka_state != "run":
 		return
 	var length: float = _kolka["len"]
-	var lead := kolka_run(_hour, length)
+	var lead := _kolka_lead(length)
 	if lead >= 2.0 * length:
 		return
 	var a: Array = _kolka_at(maxf(lead - 2.0, 0.0))
