@@ -839,6 +839,9 @@ func _ready() -> void:
 	LoadYield.finish()
 	if title != null:
 		_pause.release(PauseReasons.LOAD)
+	if title != null:
+		_warm_under_title(false)
+		_launch_mark = Time.get_ticks_msec()
 	view.visible = true
 	_preloaded.clear()
 	_put_at_resume()
@@ -972,7 +975,45 @@ func _load_step(share: float) -> void:
 	LoadYield.mark()
 
 
+## The first-launch freeze (2026-12-07): the view was hidden under the title until the build was
+## done, so nothing of the city reached the GPU before it, and the first frame that drew it built
+## every shader pipeline at once (111 on a cold cache). On a fresh install of the iPhone 11 that was
+## one frame of 18.9 s, which TITLE_WAIT_MS can't cut short: no frame runs to check it. The second
+## launch took 2.4 s, from the pipeline cache the first one wrote. Now the hidden view draws every
+## frame the build yields, at WARM_SCALE of its size, so the engine compiles each part's pipelines
+## as the part is added, on its worker threads while the build goes on (ADR-0028). It costs a small
+## draw per yielded frame; a test run (no title) builds in one go and draws nothing early, as before.
+const WARM_SCALE := 0.25
+## When the city was first shown (ticks), until the next frame prints how long that frame took.
+var _launch_mark := -1
+var _launch_frame_at := -1
+
+
+func _warm_under_title(on: bool) -> void:
+	if not on and sv.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
+		return  # a test run: the view's defaults stay
+	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_WHEN_VISIBLE
+	sv.scaling_3d_scale = WARM_SCALE if on else 1.0
+
+
+## The first frame that shows the city, timed: `launch: first city frame N ms` (check_phone_bench.py
+## fails a launch log over its budget), with the pipelines compiled so far.
+func _launch_frame() -> void:
+	if _launch_mark < 0 or Engine.get_process_frames() == _launch_frame_at:
+		return
+	if _launch_frame_at < 0:
+		_launch_frame_at = Engine.get_process_frames()  # the frame that made it visible; the draw comes after it
+		return
+	var pipes := 0
+	for m in [Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_MESH]:
+		pipes += int(Performance.get_monitor(m))
+	print("launch: first city frame %d ms · %d pipelines (%d compiled on draw)" % [Time.get_ticks_msec() - _launch_mark, pipes,
+			int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW))])
+	_launch_mark = -1
+
+
 func _title_frame() -> void:
+	_launch_frame()
 	if streamer != null:
 		streamer.hurry = title != null
 	if title == null or _title_wait_t < 0:
@@ -1449,6 +1490,7 @@ func _build_world() -> void:
 	# The sound's listener (sfx.gd) lives in this viewport's 3D world.
 	sv.audio_listener_enable_3d = true
 	view.add_child(sv)
+	_warm_under_title(title != null)  # the first-launch freeze: the city's shaders compile during the build
 
 	var world := Node3D.new()
 	sv.add_child(world)

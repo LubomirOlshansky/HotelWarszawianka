@@ -19,6 +19,10 @@ log; repeat runs of a phone (alternate them with a reference build: a warming ph
 over a few runs, 2026-12-07) are judged one by one. `--expect=all` fails when a phone and level
 that has a floor has no bench result among the logs, so a phone left unplugged is a failure of the
 weekly run, not a silent pass (Astra review of the phone plan, 2026-12-06).
+A launch log (a run through the title, not --bench) is held to the first-launch budget instead:
+its `launch: first city frame N ms` line (main.gd) must stay under `_launch_first_city_frame_ms` in
+the json. A fresh install of the iPhone 11 spent one 18.9 s frame there on 2026-12-07, building
+every shader pipeline of the city at once (ADR-0028); a frozen frame like that fails here.
 Prints `check_phone_bench: OK ...` (exit 0) or the runs under their floor (exit 1). Raise a floor
 on purpose only after a measured run, with the date and the commit in the json's `why`.
 """
@@ -36,6 +40,7 @@ DEVICE = re.compile(r"detail: device (\S+) · ")
 ROUTE = "· bench route (--bench) ·"
 FPS = re.compile(r"detail: fps ([\d.]+) avg · 1% low ([\d.]+)")
 KIND = re.compile(r"^(bench|probe) detail: ")
+LAUNCH = re.compile(r"launch: first city frame (\d+) ms")
 
 
 def parse(text):
@@ -69,6 +74,20 @@ def parse(text):
     if kind == "bench" and not route:
         kind = "other"
     return {"kind": kind, "model": model, "quality": quality, "gfx": gfx, "fps": fps, "low": low}
+
+
+def launch_ms(text):
+    """The first city frame's ms from a launch log (the slowest if the log holds several), or None."""
+    found = [int(m.group(1)) for m in LAUNCH.finditer(text)]
+    return max(found) if found else None
+
+
+def judge_launch(ms, budget):
+    """("skip"|"ok"|"fail", text) for a launch log's first city frame."""
+    if ms is None:
+        return "skip", "no launch line"
+    what = "first city frame %d ms (budget %d)" % (ms, budget)
+    return ("fail" if ms > budget else "ok"), what
 
 
 def floor_for(run, floors):
@@ -117,6 +136,13 @@ def selftest(floors):
         got, why = judge(parse(text), floors)
         if got != want:
             bad.append("%s, wanted %s (%s)" % (got, want, why))
+    budget = 3000
+    for text, want in [("launch: first city frame 18853 ms · 111 pipelines (0 compiled on draw)\n", "fail"),
+                       ("12-07 19:00:01.123 I godot   : launch: first city frame 420 ms · 113 pipelines (2 compiled on draw)\n", "ok"),
+                       (good, "skip")]:
+        got, why = judge_launch(launch_ms(text), budget)
+        if got != want:
+            bad.append("launch %s, wanted %s (%s)" % (got, want, why))
     runs = [parse(good)]
     if missing_floors(runs, {"iPhone12,1": floors.get("iPhone12,1", {})}):
         bad.append("--expect: a phone with a result was reported missing")
@@ -141,7 +167,9 @@ def missing_floors(runs, floors):
 
 def main(argv):
     with open(FLOORS, encoding="utf-8") as f:
-        floors = {k: v for k, v in json.load(f).items() if not k.startswith("_")}
+        raw = json.load(f)
+    floors = {k: v for k, v in raw.items() if not k.startswith("_")}
+    budget = int(raw.get("_launch_first_city_frame_ms", 3000))
     if argv == ["--selftest"]:
         bad = selftest(floors)
         if bad:
@@ -149,7 +177,7 @@ def main(argv):
                 print("  PROBLEM selftest: " + b)
             print("check_phone_bench: selftest %d problems" % len(bad))
             return 1
-        print("check_phone_bench: OK (selftest: slow Auto and manual runs fail, also from a logcat capture, a good one passes; probes, the BENCH button, --gfx= runs and unknown phones skip; --expect reports a missing phone)")
+        print("check_phone_bench: OK (selftest: slow Auto and manual runs fail, also from a logcat capture, a good one passes; probes, the BENCH button, --gfx= runs and unknown phones skip; --expect reports a missing phone; a frozen first city frame fails a launch log)")
         return 0
     expect = "--expect=all" in argv
     argv = [a for a in argv if a != "--expect=all"]
@@ -182,6 +210,15 @@ def main(argv):
         with open(p, encoding="utf-8", errors="replace") as f:
             run = parse(f.read())
         runs.append(run)
+        with open(p, encoding="utf-8", errors="replace") as f:
+            ms = launch_ms(f.read())
+        if ms is not None:
+            verdict, why = judge_launch(ms, budget)
+            print("%s %s: %s" % (verdict.upper(), os.path.basename(p), why))
+            fails += verdict == "fail"
+            checked += 1
+            if run is None:
+                continue
         verdict, why = judge(run, floors)
         print("%s %s: %s" % (verdict.upper(), os.path.basename(p), why))
         fails += verdict == "fail"
@@ -193,7 +230,7 @@ def main(argv):
         print("check_phone_bench: %d phones with a floor have no result (--expect=all)" % len(missing))
         return 1
     if fails:
-        print("check_phone_bench: %d of %d runs under their floor (tools/phone_bench.json)" % (fails, checked))
+        print("check_phone_bench: %d of %d runs under their floor or over the launch budget (tools/phone_bench.json)" % (fails, checked))
         return 1
     print("check_phone_bench: OK (%d runs at or over their floor, %d skipped)" % (checked, len(logs) - checked))
     return 0
