@@ -2877,9 +2877,13 @@ func _build_first10() -> void:
 	first10.scripted = flags.first10_flag and flags.autopilot
 	add_child(first10)
 	# The Tajny klient opening takes the guide's place on its save (tajny_klient.gd).
-	first10.setup((flags.first10_flag or flags.show_title) and not (tajny != null and tajny.active), flags.show_title)
+	first10.setup((flags.first10_flag or flags.show_title) and not (tajny != null and tajny.active), flags.show_title,
+			tajny != null and tajny.active and tajny.saved == 0 and (flags.show_title or flags.first10_flag))
 	if tajny != null:
 		tajny.open_quests = first10.open_quests
+		tajny.play_next = _play_chapter
+		tajny.wait_first = first10.first_win_waits
+		tajny.on_later = first10.later_choice
 	if flags.end_card_flag:
 		first10.end_at = 1.0
 	if flags.first_race_flag:
@@ -4962,6 +4966,13 @@ func _on_quest_picked(e: Dictionary) -> void:
 		_:
 			quest_pin = e
 	print("quest list: %s" % (str(e["id"]) if not e.is_empty() else "pin off"))
+
+
+## CO DALEJ's GRAJ 2/6 (first 10 minutes row 6): the next chapter's friend phones now; QUESTS opens
+## when it can't start (something else is on).
+func _play_chapter(sid: String) -> void:
+	if (stories == null or not stories.start(sid)) and first10.open_quests.is_valid():
+		first10.open_quests.call()
 
 
 ## First hour step 5 (The Six): a rival's row on the map's RYWALE card: that rival waits near the

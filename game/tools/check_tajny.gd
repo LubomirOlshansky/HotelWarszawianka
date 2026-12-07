@@ -158,6 +158,10 @@ func _grades() -> void:
 	for id in ["padel", "tesla", "meet", "smola", "boat"]:
 		all["qdone_" + id] = 1
 	_expect(Tajny.next_body(body, ["F", "F"], all, {})[0] == "F", "every chapter done: the free words")
+	# First 10 minutes row 6: CO DALEJ's first button plays chapter 2 in one tap; QUESTS with none next.
+	var nbt := Tajny.next_button(StoryArc.next_id({"tajny": 3}, {}), ["GRAJ %d/%d", "PLAY %d/%d"], "Q|Q")
+	_expect(nbt == "GRAJ 2/6|PLAY 2/6", "CO DALEJ's button plays chapter 2, got %s" % nbt)
+	_expect(Tajny.next_button("", ["GRAJ %d/%d", "PLAY %d/%d"], "Q|Q") == "Q|Q", "no chapter next: the QUESTS button")
 
 
 func _due() -> void:

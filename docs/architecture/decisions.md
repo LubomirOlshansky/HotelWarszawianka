@@ -36,6 +36,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0021](decisions/0021-living-city-no-director.md) | The living city has no director; each happening's owner keeps its hours on the game clock | city | 2026-12-05 | proposed (lands with #1379) |
 | [ADR-0022](decisions/0022-fountain-jet-kit-and-horn-group.md) | Fountains share one jet kit; the horn reaches places through one group; game code never reads a shader global back | city | 2026-12-06 | proposed (lands with #1380) |
 | [ADR-0023](decisions/0023-first-language-follows-phone.md) | A player who has not picked a language gets the phone's: Polish on a Polish phone, English on any other | gameplay | 2026-12-07 | proposed (lands with #1425) |
+| [ADR-0027](decisions/0027-first-win-before-story.md) | A fresh player's first minute is one kebab delivery; HELI, the phone and the story call come after it | gameplay | 2026-12-07 | proposed (lands with this PR) |
 
 ## In force (short rows, 2026-11-11 to 2026-11-26)
 

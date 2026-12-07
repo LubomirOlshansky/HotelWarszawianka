@@ -109,6 +109,14 @@ const LURE_LATEST := 90.0
 ## and the opening (the flyover, the Palace start) was seen.
 const GUIDE_KEY := "guide"
 const OPENED_KEY := "opened"
+## The first win (F 2026-12-07, "First 10 minutes" plan): on the Tajny klient path the first kebab
+## comes before Kebabulo's call. Saved in [intro] as "paid" (a delivery paid: HELI and the phone
+## open) or "skipped" (the stand let go at LURE_LATEST: the call comes anyway, HELI waits for the
+## first success). Once saved, a later session never holds the call again.
+const FIRST_WIN_KEY := "first_win"
+## On the first-win path the stand's arrow shows this many seconds into the drive (the car already
+## faces the stand: STAND_AT's ten seconds were for the guide's finger first).
+const FIRST_WIN_STAND_AT := 2.0
 ## A beat restored from the save counts as made this many seconds into the session (`restored`):
 ## after the kebab let go (`lure`) the beta card comes BETA_AFTER s after it, not in the first seconds.
 const RESTORED_AT := 15.0
@@ -195,7 +203,7 @@ const END_BUTTON := "JEDŹ DALEJ|FREE ROAM"
 const END_COLOUR := Color("#ffd23f")
 ## The director's words, [Polish, English] (each at most 70 characters).
 const LINES := {
-	"stand": ["Kebab przy Świętokrzyskiej czeka z twoim pierwszym zamówieniem.", "The kebab stand by Świętokrzyska has your first order."],
+	"stand": ["Kebab przy Świętokrzyskiej: zwolnij w kółku i weź pierwsze zamówienie.", "Kebab stand ahead: slow down in the ring to take your first order."],
 	"lure": ["Kebab poczeka na stoisku. Wpadnij, kiedy chcesz.", "The kebab will wait at the stand. Come by anytime."],
 	"heli": ["Pogotowie lotnicze pożycza ci stary śmigłowiec: HELI", "The air ambulance lends you its old helicopter: HELI"],
 	"heli_locked": ["Helikopter? Najpierw jedno wezwanie ratunkowe.", "The helicopter comes after your first rescue call."],
@@ -235,6 +243,11 @@ var scripted := false
 var guide := false
 ## This launch is the guide's first (`first_launch`): the opening flyover and the Palace start.
 var opening := false
+## The first-win path is on (Tajny klient's save, F 2026-12-07): the finger, the stand's arrow and
+## its pinned short order, the lure; nothing else of the guide. `first_win_waits` holds the call.
+var first_win := false
+## The "what next?" card is owed (`later_choice`): Halina's choice card once, when calls may ring.
+var _later_due := false
 ## --first-race: Halina rolls up this many seconds into the run, whatever the guide (screenshots,
 ## the race's feel); -1: off.
 var race_at := -1.0
@@ -542,9 +555,21 @@ func _ready() -> void:
 ## fresh save). Called once the city is built (before the title is dismissed). `want_opening`: the
 ## opening flyover on a first launch even when the guide is not run (PT-80, F 2026-12-03: Tajny
 ## klient takes the guide's place on a fresh save, and the flyover had gone with it).
-func setup(want_guide: bool, want_opening := false) -> void:
+##
+## `want_first_win` (F 2026-12-07): Tajny klient's fresh save gets the first win before the call
+## (`first_win_due`): the stand pinned, its arrow and line, the finger, the lure (`first_win_decide`).
+func setup(want_guide: bool, want_opening := false, want_first_win := false) -> void:
 	guide = want_guide and guide_due(wallet)
 	opening = (guide or want_opening) and first_launch(wallet)
+	first_win = not guide and want_first_win and first_win_due(wallet)
+	if first_win:
+		fired = restored(wallet.intro)
+		for id: String in fired:
+			how[id] = "saved"
+		if jobs != null:
+			_stand = jobs.first_stand()
+			if _stand >= 0:
+				jobs.pin_first(_stand)
 	if guide:
 		fired = restored(wallet.intro)
 		for id: String in fired:
@@ -583,7 +608,7 @@ func setup(want_guide: bool, want_opening := false) -> void:
 	if wallet != null:
 		for id in FirstSteps.from_wallet(wallet.jobs, wallet.ladder):
 			_tick_step(id, true)
-	print("first10: guide %s%s%s%s; first steps %d/%d" % ["on" if guide else "off", " (scripted)" if scripted else "",
+	print("first10: guide %s%s%s%s; first steps %d/%d" % ["on" if guide else ("first win" if first_win else "off"), " (scripted)" if scripted else "",
 			", first stand %d" % _stand if guide else "",
 			", resumed: %s" % ", ".join(PackedStringArray(fired.keys())) if guide and not fired.is_empty() else "",
 			steps_done(), FirstSteps.IDS.size()])
@@ -620,6 +645,80 @@ func heli_locked() -> bool:
 func heli_refused() -> void:
 	if hud != null:
 		hud.toast(LINES["heli_locked"][0], LINES["heli_locked"][1])
+
+
+# --- the first win (F 2026-12-07, the "First 10 minutes" plan) -------------------------------------
+
+## A save that gets the first win: no delivery paid yet and none of it saved (the plan: control, a first
+## win by ~90 s, then the story's call). An older save, or one with a job done, goes straight on.
+static func first_win_due(w: Node) -> bool:
+	return w != null and not w.intro.has(FIRST_WIN_KEY) and w.jobs_done() == 0
+
+
+## Kebabulo's call waits (tajny_klient.gd `wait_first`): the first-win path runs and has not ended.
+func first_win_waits() -> bool:
+	return first_win and wallet != null and not wallet.intro.has(FIRST_WIN_KEY)
+
+
+## The first-win path's beats (pure, for check_first10.gd): the finger at FINGER_IDLE with no touch,
+## the stand's arrow at FIRST_WIN_STAND_AT once free, the lure at LURE_LATEST with no order. Then
+## the outcome (`first_win_result`): "paid" once a delivery was paid, "skipped" once the lure was made
+## or the guided order was let go.
+static func first_win_decide(now: float, f: Dictionary, done: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var free: bool = f.get("free", false)
+	if not done.has("finger") and not f.get("input", false) and now >= FINGER_IDLE:
+		out.append("finger")
+	if not done.has("stand") and not f.get("ordered", false) and now >= FIRST_WIN_STAND_AT and free:
+		out.append("stand")
+	if not done.has("lure") and done.has("stand") and not f.get("ordered", false) and now >= LURE_LATEST and free:
+		out.append("lure")
+	return out
+
+
+## How the first win ended ("" while it runs): a paid delivery wins over a lure made the same tick.
+static func first_win_result(f: Dictionary, done: Dictionary) -> String:
+	if float(f.get("delivered_t", -1.0)) >= 0.0:
+		return "paid" if f.get("paid", false) else "skipped"  # a guided order let go: no win, the call comes
+	if done.has("lure") and not f.get("ordered", false):
+		return "skipped"
+	return ""
+
+
+func _first_win_tick(f: Dictionary) -> void:
+	for id in met(f):
+		if id in ["finger", "stand", "order"] and not fired.has(id):
+			_trigger(id, "met")
+	for id in first_win_decide(t, f, fired):
+		_fire(id)
+	if hint_shown() and hint_word == "KEBAB" and f.get("ordered", false):
+		hint_at = Vector3.INF  # the order is on: the job's own route takes over
+	var result := first_win_result(f, fired)
+	if result != "":
+		_first_win_end(result)
+
+
+## The first win is over: saved, and on a paid one the helicopter and the phone open (F 2026-12-07:
+## "the unveil of the heli not initial, but for the first success") with the air ambulance's line.
+func _first_win_end(result: String) -> void:
+	wallet.intro[FIRST_WIN_KEY] = result
+	wallet.save()
+	if hud != null:
+		hud.ghost_finger(false)
+		if result == "paid":
+			hud.set_vehicle_shown(true)
+			hud.toast(LINES["heli"][0], LINES["heli"][1])
+	print("first10: first win %s at %.1f s" % [result, t])
+	beat.emit("first_win", result, t)
+
+
+## Kebabulo heard "not now" for the first time (tajny_klient.gd `on_later`, F 2026-12-07): the
+## "what next?" card instead, once per save: Pani Halina rolls up with RACE, RIDES, FLY or ✕
+## (`_pick`). Without the guide each pick is made at once (`_pick`), not queued as an intro.
+func later_choice() -> void:
+	if guide or fired.has("choice") or (wallet != null and wallet.intro.has("choice_pick")):
+		return
+	_later_due = true
 
 
 ## The guide is running now (a fresh save, not finished yet): everything it points at is the main
@@ -699,7 +798,14 @@ func tick() -> void:
 				continue
 			_fire(id)
 		_follow_up(f)
-	_hold_offers(guide and not due(t, f, fired).is_empty())
+	if first_win_waits():
+		_first_win_tick(f)
+	if _later_due and not guide and f["free"]:
+		if fired.has("choice") or (wallet != null and wallet.intro.has("choice_pick")):
+			_later_due = false
+		else:
+			_fire("choice")  # waits while calls may not ring (hud.gd `call_ok`): tried again next tick
+	_hold_offers((guide and not due(t, f, fired).is_empty()) or first_win_waits())
 	_intro_next = guide and fired.has("choice") and not fired.has("done") and _free_for >= FRIENDS_YIELD \
 			and waiting_intro(f, fired) != ""
 	if _choice_pending and (t - _choice_wait_t > CHOICE_HALINA_WAIT or rivals == null or rivals.first_stopped() or not rivals.first_waiting()):
@@ -781,6 +887,7 @@ func facts() -> Dictionary:
 		"powisle": districts != null and districts.is_discovered("powisle"),
 		"garage": garage != null and garage.is_shown(),
 		"earned": wallet != null and (wallet.jobs_done() > 0 or int(wallet.zl) > 0),
+		"paid": wallet != null and wallet.jobs_done() > 0,
 		"scripted": scripted,
 		"flying": air,
 		"want": _want,
@@ -1129,7 +1236,9 @@ func _pick(index: int, why := "pressed") -> void:
 	for id: String in picks:
 		if raced and id == "race":
 			continue  # the race is on: its beat is made below
-		if not fired.has(id) and not id in _want:
+		if not guide and id != "race":
+			_fire(id)  # no guide to queue it (the "what next?" card after Kebabulo's "not now")
+		elif not fired.has(id) and not id in _want:
 			_want.append(id)
 	if raced:
 		_trigger("race", "fired")
