@@ -30,6 +30,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_side_jobs.gd [-- --verbose]
 
 const CourierRace := preload("res://scripts/courier_race.gd")
+const TOD := preload("res://scripts/time_of_day.gd")
 const RoundupJob := preload("res://scripts/roundup_job.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
 const Notebook := preload("res://scripts/notebook.gd")
@@ -72,6 +73,10 @@ class FakeJobs extends Node:
 
 class FakeTod extends Node:
 	var mode := 2
+	var lights_on := 0.0
+
+	func is_night() -> bool:
+		return TOD.night_at(mode, lights_on)
 
 
 ## Loop couriers: city_life.gd's side the race uses (the couriers waiting at a stand).
@@ -884,8 +889,13 @@ func _p_settings() -> void:
 
 func _p_look() -> void:
 	_rig(true, false)
+	_tod.mode = TOD.LIVE
 	_frames(1.0)
-	_ok(not _ru._shown and _pj.shown.is_empty() and _pj.asks == 0, "by day: rings hidden, nobody asked (%d)" % _pj.asks)
+	_ok(not _ru._shown and _pj.shown.is_empty() and _pj.asks == 0, "Live clock by day: rings hidden, nobody asked (%d)" % _pj.asks)
+	_tod.lights_on = 1.0
+	_frames(RoundupJob.LOOK_EVERY + DT)
+	_ok(_ru._shown and _ru.depots.all(func(d: Dictionary) -> bool: return (d["marker"] as Node3D).visible),
+			"Live clock at night: the Leżak depot rings show")
 	_rig()
 	_frames(DT)
 	_ok(_pj.shown.size() == 1 and _pj.shown[0], "by night the rings show within a frame")
