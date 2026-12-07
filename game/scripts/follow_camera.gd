@@ -63,15 +63,28 @@ const GATE_STEP := 3.0
 ## vehicle may hold the wall it drives along, which doesn't hide it (a car in plain sight beside
 ## a 33 m block opened the window with 2.5 m); a block standing in front still holds the ray here.
 const GATE_NEAR := 6.0
-## How often the walk runs, s: one of the three points each GATE_EVERY / 3 s, so a frame pays for
-## one point's walk at most (the cloud's CPU, a car in an open street, the longest walk: with all
-## three points every 0.1 s it was 0.04 ms a frame on average and 0.46 ms on the walk's frame).
+## How often the walk runs, s: one of the four points (the vehicle's three and the forward peek's)
+## each GATE_EVERY / 4 s, so a frame pays for one point's walk at most (the cloud's CPU, a car in an
+## open street, the longest walk: with all three points every 0.1 s it was 0.04 ms a frame on
+## average and 0.46 ms on the walk's frame).
 const GATE_EVERY := 0.15
 ## The window opens over GATE_OPEN s, stays open GATE_HOLD s after the vehicle shows again (a gap
 ## between two houses doesn't flicker it) and then closes over GATE_CLOSE s.
 const GATE_OPEN := 0.2
 const GATE_CLOSE := 0.35
 const GATE_HOLD := 0.6
+## The forward peek (F 2026-12-07, "the windows when the car is behind a building"; the camera
+## critique of 5 Dec, Astra S1: at 30 degrees a 20 m front hides ~35 m of street behind it, so the
+## window showed the car and still hid the corner it must turn into). The gate walks a fourth point
+## this far ahead along the car's travel (PEEK_TIME s of it, PEEK_MIN..PEEK_MAX m; none under
+## PEEK_SPEED m/s or for the helicopter), and the window (ghost.gdshaderinc) stretches from the car to
+## it, so the street the car is driving into shows through the block that hides it.
+const PEEK_TIME := 0.45
+const PEEK_MIN := 6.0
+const PEEK_MAX := 12.0
+const PEEK_SPEED := 3.0
+## How fast the peek point follows the travel, 1/s (a skid's wobble doesn't swing the window).
+const PEEK_EASE := 3.0
 ## A pinch takes a step each time the fingers' span changes by this ratio.
 const PINCH_STEP := 1.2
 ## The view widens by this share at top speed.
@@ -455,28 +468,54 @@ var gate_open := 0.0
 var gate_since := GATE_HOLD + 1.0
 var gate_clock := 0.0
 var gate_covered := false
-var gate_hits: Array[bool] = [false, false, false]
+var gate_hits: Array[bool] = [false, false, false, false]
 var gate_next := 0
+## The forward peek's offset from the vehicle (map metres, on the ground), eased (`peek_step`).
+var peek_off := Vector3.ZERO
+
+
+## The forward peek's target offset for a vehicle moving at `vel`: PEEK_TIME s of travel on the
+## ground, PEEK_MIN..PEEK_MAX m, nothing when slow or flying.
+static func peek_target(vel: Vector3, flying: bool) -> Vector3:
+	var flat := Vector3(vel.x, 0.0, vel.z)
+	var speed := flat.length()
+	if flying or speed < PEEK_SPEED:
+		return Vector3.ZERO
+	return flat / speed * clampf(speed * PEEK_TIME, PEEK_MIN, PEEK_MAX)
+
+
+## Eases the forward peek towards `vel`'s target and returns the point the window reaches to.
+func peek_point(pos: Vector3, vel: Vector3, flying: bool, dt: float) -> Vector3:
+	peek_off = peek_off.lerp(peek_target(vel, flying), 1.0 - exp(-PEEK_EASE * dt))
+	return pos + peek_off
 
 
 ## The see-through gate for this frame: walks the roof grid every GATE_EVERY s from the vehicle's
-## middle and its two ends on screen (`basis`: the camera's), eases the opening between the walks
-## and returns the share (0..1) the see-through hole and the ghost take. `always` (--ghost-debug)
-## keeps it open, as before the gate.
-func ghost_gate(roofs: Object, basis: Basis, pos: Vector3, flying: bool, always: bool, dt: float) -> float:
+## middle, its two ends on screen (`basis`: the camera's) and the forward peek's point (`peek`, the
+## vehicle's own position when there is none), eases the opening between the walks and returns the
+## share (0..1) the see-through hole and the ghost take. `deck` (main.gd `_deck_hid`, map_builder.gd
+## `deck_hides`): a bridge or viaduct deck hides the vehicle, which the roof grid doesn't hold (the
+## gate of 3 Dec kept the window shut under Trasa Łazienkowska, so the deck ghost of 7 Nov never
+## opened). `always` (--ghost-debug) keeps it open, as before the gate.
+func ghost_gate(roofs: Object, basis: Basis, pos: Vector3, flying: bool, always: bool, dt: float, deck := false, peek := Vector3.INF) -> float:
 	if always:
 		gate_open = 1.0
 		return 1.0
 	gate_clock -= dt
 	if gate_clock <= 0.0:
-		gate_clock = GATE_EVERY / 3.0
-		var right := Vector3(basis.x.x, 0.0, basis.x.z).normalized() * (1.2 if flying else 1.8)
-		var low := pos + Vector3(0.0, 3.0 if flying else 0.6, 0.0)
-		var point: Vector3 = [pos + Vector3(0.0, 3.5 if flying else 1.0, 0.0), low + right, low - right][gate_next]
-		gate_hits[gate_next] = covered(roofs, [point] as Array[Vector3], basis.z)
-		gate_next = (gate_next + 1) % 3
+		gate_clock = GATE_EVERY / float(gate_hits.size())
+		if gate_next == 3:
+			# the forward peek: nothing to walk when the vehicle stands, flies or has none
+			var far := peek != Vector3.INF and Vector2(peek.x - pos.x, peek.z - pos.z).length() > 1.0
+			gate_hits[3] = far and covered(roofs, [peek + Vector3(0.0, 1.0, 0.0)] as Array[Vector3], basis.z)
+		else:
+			var right := Vector3(basis.x.x, 0.0, basis.x.z).normalized() * (1.2 if flying else 1.8)
+			var low := pos + Vector3(0.0, 3.0 if flying else 0.6, 0.0)
+			var point: Vector3 = [pos + Vector3(0.0, 3.5 if flying else 1.0, 0.0), low + right, low - right][gate_next]
+			gate_hits[gate_next] = covered(roofs, [point] as Array[Vector3], basis.z)
+		gate_next = (gate_next + 1) % gate_hits.size()
 		gate_covered = gate_hits.has(true)
-	var step := gate_step(gate_open, gate_since, gate_covered, dt)
+	var step := gate_step(gate_open, gate_since, gate_covered or deck, dt)
 	gate_open = step[0]
 	gate_since = step[1]
 	return gate_shown()

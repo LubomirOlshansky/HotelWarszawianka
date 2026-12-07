@@ -10,8 +10,15 @@ floor and logs with no bench result are skipped, not failed.
 
     python3 -I tools/check_phone_bench.py LOG [LOG...]   # each log against its floor
     python3 -I tools/check_phone_bench.py --latest       # the newest build/device/*/*.log bench
+    python3 -I tools/check_phone_bench.py --expect=all LOG...   # the weekly 4-phone run: every
+                                                         # floor in the json needs a result here
     python3 -I tools/check_phone_bench.py --selftest     # the parser and the rule on made-up logs
 
+Android logs are logcat captures: a line's prefix before `bench detail:` is ignored. A run is one
+log; repeat runs of a phone (alternate them with a reference build: a warming phone loses 3-6 fps
+over a few runs, 2026-12-07) are judged one by one. `--expect=all` fails when a phone and level
+that has a floor has no bench result among the logs, so a phone left unplugged is a failure of the
+weekly run, not a silent pass (Astra review of the phone plan, 2026-12-06).
 Prints `check_phone_bench: OK ...` (exit 0) or the runs under their floor (exit 1). Raise a floor
 on purpose only after a measured run, with the date and the commit in the json's `why`.
 """
@@ -39,6 +46,9 @@ def parse(text):
     route = gfx = False
     fps = low = None
     for line in text.splitlines():
+        cut = min((i for i in (line.find("bench detail: "), line.find("probe detail: ")) if i >= 0), default=-1)
+        if cut > 0:
+            line = line[cut:]  # a logcat prefix ("12-06 17:40:01.123 I godot   : ")
         m = KIND.search(line)
         if not m:
             continue
@@ -99,14 +109,34 @@ def selftest(floors):
     button = slow.replace("bench route (--bench)", "BENCH button")
     gfx = slow.replace("(iPhone12,1) · traffic", "(iPhone12,1) · gfx {\"scale\": 1} · traffic")
     manual = slow.replace("quality Auto→High (iPhone12,1)", "quality High")
-    cases = [(good, "ok"), (slow, "fail"), (probe, "skip"), (other, "skip"), ("nothing here\n", "skip"),
+    logcat = "".join("12-06 17:40:01.123  1234  1250 I godot   : " + l + "\n" for l in slow.splitlines())
+    cases = [(logcat, "fail"), (good, "ok"), (slow, "fail"), (probe, "skip"), (other, "skip"), ("nothing here\n", "skip"),
              (button, "skip"), (gfx, "skip"), (manual, "fail")]
     bad = []
     for text, want in cases:
         got, why = judge(parse(text), floors)
         if got != want:
             bad.append("%s, wanted %s (%s)" % (got, want, why))
+    runs = [parse(good)]
+    if missing_floors(runs, {"iPhone12,1": floors.get("iPhone12,1", {})}):
+        bad.append("--expect: a phone with a result was reported missing")
+    if not missing_floors([], {"iPhone12,1": {"Auto→High": {}}}):
+        bad.append("--expect: a phone with no result was not reported")
     return bad
+
+
+def missing_floors(runs, floors):
+    """The (model, level) floors in the json that none of the runs reaches: the phones a weekly run
+    left out. A manual-level row ("High") is optional; the Auto rows are what players get."""
+    have = set()
+    for run in runs:
+        if run is None or run["kind"] != "bench" or run["gfx"]:
+            continue
+        key, row = floor_for(run, floors)
+        if row is not None:
+            have.add((run["model"], key))
+    return sorted((m, k) for m, rows in floors.items() for k in rows
+                  if k.startswith("Auto") and (m, k) not in have)
 
 
 def main(argv):
@@ -119,13 +149,16 @@ def main(argv):
                 print("  PROBLEM selftest: " + b)
             print("check_phone_bench: selftest %d problems" % len(bad))
             return 1
-        print("check_phone_bench: OK (selftest: slow Auto and manual runs fail, a good one passes; probes, the BENCH button, --gfx= runs and unknown phones skip)")
+        print("check_phone_bench: OK (selftest: slow Auto and manual runs fail, also from a logcat capture, a good one passes; probes, the BENCH button, --gfx= runs and unknown phones skip; --expect reports a missing phone)")
         return 0
+    expect = "--expect=all" in argv
+    argv = [a for a in argv if a != "--expect=all"]
     logs = argv
     if argv == ["--latest"]:
         # The newest standard bench for each phone and floor (a later probe, BENCH button run or
         # another level can't hide a failing one).
-        found = sorted(glob.glob(os.path.join(ROOT, "build", "device", "*", "*_*.log")), key=os.path.getmtime)
+        found = sorted(glob.glob(os.path.join(ROOT, "build", "device", "*", "*_*.log"))
+                       + glob.glob(os.path.join(ROOT, "build", "device", "*", "logcat*.txt")), key=os.path.getmtime)
         newest = {}
         for p in found:
             with open(p, encoding="utf-8", errors="replace") as f:
@@ -144,12 +177,21 @@ def main(argv):
         return 2
     fails = 0
     checked = 0
+    runs = []
     for p in logs:
         with open(p, encoding="utf-8", errors="replace") as f:
-            verdict, why = judge(parse(f.read()), floors)
+            run = parse(f.read())
+        runs.append(run)
+        verdict, why = judge(run, floors)
         print("%s %s: %s" % (verdict.upper(), os.path.basename(p), why))
         fails += verdict == "fail"
         checked += verdict != "skip"
+    missing = missing_floors(runs, floors) if expect else []
+    for model, key in missing:
+        print("FAIL missing: no %s bench at %s among the logs (phone not run?)" % (model, key))
+    if missing and not fails:
+        print("check_phone_bench: %d phones with a floor have no result (--expect=all)" % len(missing))
+        return 1
     if fails:
         print("check_phone_bench: %d of %d runs under their floor (tools/phone_bench.json)" % (fails, checked))
         return 1
