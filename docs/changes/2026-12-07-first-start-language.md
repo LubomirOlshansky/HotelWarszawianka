@@ -6,4 +6,4 @@
 - found: verified before the beta build: the opening flyover plays on a fresh first start and after NEW GAME
 
 ## Decisions
-- ADR-0022
+- ADR-0023

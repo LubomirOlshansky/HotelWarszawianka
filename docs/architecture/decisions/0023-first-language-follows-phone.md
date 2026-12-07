@@ -1,4 +1,4 @@
-# ADR-0022: A player who has not picked a language gets the phone's: Polish on a Polish phone, English on any other
+# ADR-0023: A player who has not picked a language gets the phone's: Polish on a Polish phone, English on any other
 
 - Status: proposed (lands with #1425)
 - Date: 2026-12-07
