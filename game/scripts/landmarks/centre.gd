@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/skyline.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, Plac Defilad round the Palace:
 ## the Palace, Złote Tarasy, the Rotunda, the Patelnia and the sunken places, Rondo Dmowskiego, the
 ## Eastern Wall's stores and the blocks behind them, MSN, TR's site, Plac Centralny, the pavilions
@@ -13,10 +13,6 @@ const PATINA := Color("#9fbcae")
 const SPIRE_GOLD := Color("#d4a640")    # the Palace's spire (Mac photo check 2026-11-01)
 const SPIRE_BRONZE := Color("#5a4630")  # the dark bronze lantern at the spire's foot
 const HALL_METAL := Color("#8d9398")    # the Congress Hall's flat stepped metal roof
-
-const COURT_GLASS := Color("#3b4650")
-const COURT_STEP := 3.6    # m between the court walls' window bays
-const COURT_FLOOR := 3.6   # m per storey
 
 
 # --- the Palace of Culture and Science ------------------------------------------------------
@@ -328,79 +324,6 @@ func _build_palace(site: Dictionary) -> void:
 	_palace_venues(g)
 
 
-## Where the Palace comes from. Since 2026-11-26 (F's flying-boar reel, close-ups round the Palace) the
-## default is "blender" (LOD 0): the glb that tools/blender/pkin.py exports ("blender1" is LOD 1).
-## "code" is `_build_palace` below, the fallback when the glb is missing. Set by
-## main.gd's `--palace=`; the sector bake (tools/bake_city.gd) reads AW_PALACE instead.
-static var palace_flag := ""
-
-
-static func palace_source() -> String:
-	if palace_flag != "":
-		return palace_flag
-	var env := OS.get_environment("AW_PALACE")
-	return env if env != "" else "blender"
-
-
-## The glb that `palace_source` names (LOD 1 for "blender1", else LOD 0).
-static func palace_glb_path() -> String:
-	return "res://models/pkin/pkin_lod%d.glb" % (1 if palace_source() == "blender1" else 0)
-
-
-## The Palace glb's surfaces, read once on the main thread and kept for every sector build after:
-## path -> [{"mat": the material's name, "vs", "ns", "uv", "uv2", "idx"}], [] when the file is
-## missing. Why (the runtime city's hang, 2026-11-28): `load` and `Mesh.surface_get_arrays` are
-## synchronous calls into the RenderingServer, which on the streamer's worker wait for the main
-## thread; the main thread blocks joining the worker on a jump or a quit (sector_streamer.gd
-## `_join_worker`), so the build of the Palace's sector never ended (since #1100 made the glb the
-## default). The Landmarks constructor fills it (`warm_palace_glb`), on the main thread.
-static var _glb_surfaces: Dictionary = {}
-static var _glb_lock := Mutex.new()
-
-
-## Reads the glb that the Palace is built from into `_glb_surfaces`. Called by landmarks.gd's
-## constructor (the main thread) so no sector build reads the file on the worker.
-static func warm_palace_glb() -> void:
-	if palace_source() != "code":
-		palace_glb_surfaces(palace_glb_path())
-
-
-## The surfaces of the glb at `path`, from `_glb_surfaces`; read here when not there yet, on the
-## main thread only: on another thread an unread glb gives [] (the code model is built, with a
-## warning) rather than a read that can wait for a blocked main thread for ever.
-static func palace_glb_surfaces(path: String) -> Array:
-	_glb_lock.lock()
-	var have: Variant = _glb_surfaces.get(path)
-	_glb_lock.unlock()
-	if have != null:
-		return have
-	if OS.get_thread_caller_id() != OS.get_main_thread_id():
-		push_warning("palace: %s not read on the main thread (warm_palace_glb), building the code model" % path)
-		return []
-	var out: Array = []
-	if not ResourceLoader.exists(path):
-		push_warning("palace: %s missing, building the code model" % path)
-	else:
-		var scene: Node = (load(path) as PackedScene).instantiate()
-		for node: Node in scene.find_children("*", "MeshInstance3D", true, false):
-			var mesh := (node as MeshInstance3D).mesh
-			for si in mesh.get_surface_count():
-				var mat := mesh.surface_get_material(si)
-				var arr := mesh.surface_get_arrays(si)
-				var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-				var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-				if idx.is_empty():
-					idx = PackedInt32Array(range(vs.size()))
-				out.append({"mat": mat.resource_name if mat else "M3_d8c49c", "vs": vs,
-						"ns": arr[Mesh.ARRAY_NORMAL] as PackedVector3Array, "uv": arr[Mesh.ARRAY_TEX_UV] as PackedVector2Array,
-						"uv2": arr[Mesh.ARRAY_TEX_UV2] as PackedVector2Array, "idx": idx})
-		scene.free()
-	_glb_lock.lock()
-	_glb_surfaces[path] = out
-	_glb_lock.unlock()
-	return out
-
-
 ## The Palace from the Blender model: every triangle of the glb into the city mesh with the
 ## material code and colour its material name carries (`M<code>_<rrggbb>`), the wall UVs from
 ## UV, the wall's top from UV2.y, and the glb's own normals (round columns and the drum shade
@@ -484,15 +407,6 @@ func _palace_gate(u: float, v: float, w: float, h: float, g: float, light: Color
 	for k in n + 1:
 		var bv := v - hw + 0.15 + (w - 0.3) * float(k) / float(n)
 		_lbox(u - 0.12, bv, 0.03, 0.03, g, g + h - 0.3, P_GATE_STEEL, M_STONE)
-
-
-# --- The Palace's venues (F, 2026-11-07: "add the entertainment the Palace has, Bar Studio and the others")
-
-## The Palace's frame as _palace_frame's fallback measures it, for the static plans crowds.gd
-## reads (the model and the crowd must agree without a built map).
-const PKIN_O := Vector2(-1214.25, 247.3)
-const PKIN_A := Vector2(0.9403, -0.3404)
-const PKIN_B := Vector2(0.3404, 0.9403)
 ## The venues' lit names on the faces the camera sees (+v, BEHIND_FACE), over their real doors
 ## (OSM's amenity points, docs/inventory/osm_candidates.json): [lines, u, v (the face), y0, y1
 ## over the ground, most width, tube]. Kinoteka over the south block's door, the bar Kulturalna
@@ -524,9 +438,6 @@ const PKIN_PLATFORM := 0.9
 const PKIN_STEP_DEEP := 0.5
 const PKIN_UMBRELLA := Color("#9db3bd")
 const PKIN_BANNERS := [Color("#d0613a"), Color("#b9cfd6"), Color("#a7bfcb"), Color("#b9cfd6"), Color("#d0613a")]
-## The umbrella tables on the square: [u, v] in two rows at the steps' foot.
-const PKIN_UMBRELLAS := [[94.6, -106.0], [94.6, -100.0], [94.6, -94.0], [94.6, -88.0], [94.6, -82.0],
-		[99.6, -103.0], [99.6, -97.0], [99.6, -91.0], [99.6, -85.0]]
 const PKIN_PALMS := [[92.3, -103.0], [92.3, -97.0], [92.3, -91.0], [92.3, -85.0], [92.3, -109.0], [92.3, -80.5]]
 ## Plac Nowego Sąsiedztwa's corten planters (Teatr Studio's square, 2024): [u, v, kind] on the
 ## forecourt beyond the tables; kind 0 a round-crowned tree, 1 a spiral topiary. Wooden bench
@@ -546,34 +457,6 @@ static func pkin_columns() -> Array:
 	for i in 6:
 		out.append(lerpf(PKIN_PORT_V.x + 2.6, PKIN_PORT_V.y - 2.6, i / 5.0))
 	return out
-
-
-## Bar Studio's plan (model and crowds.gd): umbrella tables [p, yaw] (yaw for _umbrella, its
-## square on the Palace's grid) and seats [p, sitter's yaw], two per table facing it.
-static func pkin_studio_plan() -> Dictionary:
-	var tables: Array = []
-	var seats: Array = []
-	var yaw := atan2(PKIN_A.x, PKIN_A.y)
-	var mid := Vector2.ZERO
-	for t: Array in PKIN_UMBRELLAS:
-		var p := PKIN_O + PKIN_A * float(t[0]) + PKIN_B * float(t[1])
-		tables.append([p, yaw])
-		seats.append([p + PKIN_B * 0.8, atan2(PKIN_B.x, PKIN_B.y)])
-		seats.append([p - PKIN_B * 0.8, atan2(-PKIN_B.x, -PKIN_B.y)])
-		mid += p
-	return {"tables": tables, "seats": seats, "centre": mid / float(PKIN_UMBRELLAS.size())}
-
-
-## Where the evening audiences gather (crowds.gd THEATRES reads it): before the doors of Teatr
-## Dramatyczny, Teatr Studio (on the square past Bar Studio's tables), the Kinoteka and Sala
-## Kongresowa, 2-4 m out of their faces.
-static func pkin_theatre_doors() -> Dictionary:
-	return {
-		"theatre_dramatyczny": PKIN_O + PKIN_A * 68.0 + PKIN_B * 136.0,
-		"theatre_studio": PKIN_O + PKIN_A * 103.5 + PKIN_B * -95.0,
-		"theatre_kinoteka": PKIN_O + PKIN_A * 0.0 + PKIN_B * 73.0,
-		"theatre_kongresowa": PKIN_O + PKIN_A * -72.0 + PKIN_B * 37.0,
-	}
 
 
 ## PAŁAC KULTURY I NAUKI in red neon on the main portico's entablature (F's photos, 2026-11-13:
@@ -2521,28 +2404,6 @@ func _rot_door(c: Vector2, r: float, g: float, d: Vector2, bays: int, wide: floa
 	var far := c + d * (r + deep)
 	_prism(PackedVector2Array([near - t * wide * 0.5, near + t * wide * 0.5, far + t * wide * 0.5, far - t * wide * 0.5]),
 			g + at, g + at + 0.3, Color("#eef0f1"), Color("#e2e5e7"), M_STONE, M_STONE)
-
-
-# --- Rondo Dmowskiego (F's photos and the city's traffic plan, 2026-11-02) ---------------------
-
-## The roundabout where Marszałkowska crosses Al. Jerozolimskie, over the underpass to Metro
-## Centrum (spec docs/landmarks/specs/rondo-dmowskiego.md). The map has the ring, the tram cross through
-## the middle, the four lawns between the tracks and twelve walled stairwells; this site dresses
-## them like the real place (F's aerials, 2026-11-02):
-##  - the island: light granite paving with three wide mid-grey concentric bands round the tram
-##    cross, in each quarter a long bent bed of dark planting with a red and a yellow ribbon of
-##    flowers and a short inner bed of clipped shrubs, both chevrons with rounded ends in a low
-##    granite kerb (F's aerial and Fable's critique, 2026-11-26); no trees (tree_free);
-##  - the underpass stairs: open stairwells since the 2020s renovation (F's street views,
-##    2026-11-25): a granite coping, a dark steel balustrade, a red M post at the mouth, a glass
-##    lift and a planted bed by four of them (the 1990s blue tubes are gone);
-##  - (the Patelnia's murals are patelnia.gd's since 2026-11-13).
-## The PRASA kiosk, the ice-cream cart and the east tram stop's shelter are street details
-## (tools/bake_street_details.py RONDO). The zone is two 0.2 m squares at the corners of it all
-## (RONDO_BOX), so nothing mapped is dropped and every sector the pieces reach builds them.
-const RONDO_C := Vector2(-836.36, 461.05)
-const RONDO_U := Vector2(0.33738, 0.94137)    # along Marszałkowska, south
-const RONDO_V := Vector2(0.94258, -0.33399)   # along Al. Jerozolimskie, east
 const RONDO_TRACK := 4.0                      # half the tram cross's width (ballast 3 m and a kerb strip)
 const RONDO_PAVING := Color("#c8c4ba")
 const RONDO_BAND := Color("#a39f96")
@@ -3442,41 +3303,9 @@ func _rondo_m(c: Vector2, along: Vector2, n: Vector2, y: float) -> void:
 		var pa := Vector3(a.x, ya, a.y)
 		var pb := Vector3(b.x, yb, b.y)
 		_quad(pa - off, pb - off, pb + off, pa + off, nrm, white)
-
-
-# --- Sunken places: the Patelnia and the Rotunda's stair (F's aerial, 2026-11-05) -------------
-
-## map_builder.gd SUNKEN lowers the ground of each ring (terrain_height and the drawn ground); this
-## site builds what makes the drop read (spec docs/landmarks/specs/patelnia.md):
-##  - on every ring edge that drops: a concrete retaining face from the floor to just over the
-##    street, its coping, a band of paving over the street side (the drawn ground's sunken band
-##    lies under it), a dark steel railing and the car's collision (the stair tops stay open);
-##  - a stair's treads across its ring (risers ~0.16 m) from the street down to the floor;
-##  - the Patelnia: Metro Centrum's two glass barrel vaults over the stairs down to the station
-##    (F's aerial: smoky ribbed glass, open to the square, closed against the pavilions; the
-##    OpenStreetMap outlines are their plans), dark wells inside;
-##  - the Rotunda: the lower floor's glazed doorway at the foot of the stair.
-## Zone: the barrels' outlines (their boxes go) and two 0.2 m squares at the corners of it all.
-const SUNK_CONCRETE := Color("#bfb9ad")
-const SUNK_COPING := Color("#cdc7bb")
-const SUNK_RAIL := Color("#3b4046")
-## M2's exits (Rondo ONZ, Rondo Daszyńskiego, Nowy Świat-Uniwersytet, Centrum Nauki Kopernik;
-## Street View 2015-2021, Google 3D Tiles 2026-11-26): dark polished granite walls, frameless glass.
-const M2_GRANITE := Color("#33373b")
-const M2_GLASS := Color("#9db5b9")
-const M2_STEEL := Color("#b9bec2")
 const SUNK_TREAD := Color("#c4beb1")
-const SUNK_PLANTER := Color("#5f8a3f")
-## The Rotunda's stair (F's photos, 2026-11-11): its side walls are living green walls, tall grasses
-## in the planters on top, small warm LED lights in the risers along the walking side.
-const ROT_GREEN_WALL := [Color("#4a6b37"), Color("#3d5c30"), Color("#56783d")]
 const ROT_GRASS := [Color("#7a9444"), Color("#5f7d3a"), Color("#8ea256")]
 const ROT_STEP_LED := Color(1.0, 0.86, 0.58)
-## The barrels (`buildings` outlines, 4.5 m): the long side's ends, then the mouth's far corner.
-const PATELNIA_BARRELS := [
-	[Vector2(-897.4, 378.1), Vector2(-890.6, 392.1), Vector2(-897.8, 395.5), Vector2(-904.6, 381.5)],
-	[Vector2(-926.5, 392.0), Vector2(-919.9, 406.0), Vector2(-927.1, 409.4), Vector2(-933.8, 395.4)],
-]
 const BARREL_SKIN := Color("#a9b9c2")
 const BARREL_RIB := Color("#2d5aa0")   # blue steel (F's photos, 2026-11-13)
 const BARREL_WELL := Color("#2a2e33")
@@ -3508,12 +3337,6 @@ const POLI_BARRELS := [
 	[Vector2(-593.0, 1589.0), Vector2(-592.4, 1579.1), Vector2(-590.0, 1579.1), Vector2(-590.6, 1589.0)],
 	[Vector2(-554.2, 1593.8), Vector2(-553.4, 1583.8), Vector2(-551.2, 1583.8), Vector2(-552.0, 1593.8)],
 ]
-## Złote Tarasy's plaza (F's photos 2026-11-11): the curved wall under the upper terrace is red-brown
-## brick over a band of lit shopfronts (the electronics store, the restaurants); white café umbrellas
-## on the square.
-const PLAZA_BRICK := Color("#9c5a46")
-const PLAZA_SHOP := Color("#b9b39a")
-const PLAZA_SHOP_H := 4.4
 ## Metro Centrum's barrels beside the Palace (the outlines' corners: the deep end's far corner, the
 ## mouth end's near corner, the mouth's far corner, the deep end's near corner).
 const METRO_TUBES := [
@@ -3535,17 +3358,8 @@ const PAV_TILE := Color("#c7b08f")
 const PAV_COPING := Color("#ddd2bf")
 const PAV_GLASS := Color("#6f8799")
 const PAV_BASE_H := 1.1
-## The Plac Defilad car park ramp's walls: pink wall tile (Street View, Aug 2025) under a pale
-## granite coping, the ramp's surface a dark ribbed slab.
-const RAMP_TILE := Color("#c9a69b")
-const RAMP_COPING := Color("#d8cdc4")
 const RAMP_ROAD := Color("#43464b")
 const RAMP_RIB := Color("#5f6368")
-## The underpass's entrances (street photos, Mapillary 2020-2026, refs/epl_*): a granite parapet
-## round the wells in the lawn and the forecourt, steel canopies over the pavement flights
-## (Śródmieście's green ones on the south side, a dark one on the north).
-const PARAPET_FACE := Color("#8e8a83")
-const PARAPET_TOP := Color("#a8a49c")
 const CANOPY_GREEN := Color("#2e5a45")
 const CANOPY_DARK := Color("#2b3035")
 const CANOPY_GLASS := Color("#8fa9a6")
@@ -3622,9 +3436,6 @@ func _find_sunken() -> void:
 	_add_site("metro_pavilion", pav_zone)
 
 
-var _sunk_done: Array[PackedVector2Array] = []
-
-
 func _build_sunken(site: Dictionary) -> void:
 	_no_roof = true
 	_sunk_done.clear()
@@ -3658,152 +3469,6 @@ func _build_sunken(site: Dictionary) -> void:
 				_sunk_doorway(sk)
 				_rot_stair_dress(sk)
 	_no_roof = false
-
-
-## The street's height beside a ring's edge point p (outward `out`): the grid's highest over the
-## next 3 m out (the 10 m grid blurs the drop: right at the edge it lies metres low).
-func _sunk_upper(p: Vector2, out: Vector2) -> float:
-	var u: float = map._grid_height(p.x, p.y)
-	for d: float in [0.8, 1.8, 3.0]:
-		var q := p + out * d
-		u = maxf(u, map._grid_height(q.x, q.y))
-	return u
-
-
-## Each edge of ring `sk` in pieces up to 2 m: where the street side stands over the floor, a
-## retaining face, coping, paving band, railing and collision; an edge another ring continues
-## (a stair's foot on the square) or a stair's top (no drop) stays open.
-func _sunk_edges(sk: Dictionary) -> void:
-	var ring: PackedVector2Array = sk["ring"]
-	var band := 1.42 * 2.0 * 10.0 / float(sk["sub"]) + 0.2
-	var planted: bool = sk["key"] == "rotunda_stair"
-	# The edge's top over the street: the coping (a railing on it), a granite parapet, or the
-	# low parapet a canopy's frame stands on.
-	var style := str(sk.get("style", "rail"))
-	var rise := 0.12
-	var face_col := SUNK_CONCRETE
-	var top_col := SUNK_COPING.lightened(0.05)
-	if style == "parapet":
-		rise = 1.1
-		face_col = PARAPET_FACE
-		top_col = PARAPET_TOP
-	elif style.begins_with("canopy"):
-		rise = 0.9
-		face_col = PARAPET_FACE
-		top_col = PARAPET_TOP
-	elif style == "ramp":
-		rise = 0.45
-		face_col = RAMP_TILE
-		top_col = RAMP_COPING
-		# a ramp's own walls (SUNKEN `tile`, `rise`: Plac Powstańców' bare concrete, a metre up)
-		if (sk.get("tile", Color(0, 0, 0, 0)) as Color).a > 0.0:
-			face_col = sk["tile"]
-			top_col = (sk["tile"] as Color).lightened(0.06)
-		if float(sk.get("rise", -1.0)) > 0.0:
-			rise = float(sk["rise"])
-	elif style == "shops":
-		face_col = PLAZA_BRICK
-	elif style == "glass" or style == "canopy_glass":
-		# M2's exits (Street View 2015-2021): a low dark granite upstand, dark granite inside, a
-		# frameless glass balustrade on it (or the coloured glass canopy, `_sunk_glass_canopy`).
-		rise = 0.3
-		face_col = M2_GRANITE
-		top_col = M2_GRANITE.lightened(0.1)
-	# A well's own inner walls (SUNKEN `tile`: Metro Centrum's pink marble, Politechnika's rough
-	# stone); the parapet's street side stays `face_col`.
-	var inner_col := face_col
-	if style != "ramp" and (sk.get("tile", Color(0, 0, 0, 0)) as Color).a > 0.0:
-		inner_col = sk["tile"]
-	var run := 0.0
-	# A stair's band lies over the square's where they meet: 0.1 m higher (no flicker).
-	var band_lift := 0.0 if (sk["a"] as Vector2).distance_to(sk["b"]) < 0.1 else 0.1
-	for i in ring.size():
-		var a := ring[i]
-		var b := ring[(i + 1) % ring.size()]
-		var length := a.distance_to(b)
-		if length < 0.05:
-			continue
-		var d := (b - a) / length
-		var out := Vector2(d.y, -d.x)
-		if Geometry2D.is_point_in_polygon((a + b) * 0.5 + out * 0.1, ring):
-			out = -out
-		# Open where the ground past the edge is another ring's at this floor.
-		var mid := (a + b) * 0.5
-		var past: float = map.sunk_floor(mid.x + out.x * 0.8, mid.y + out.y * 0.8)
-		if past < INF and absf(past - map.sunk_level(sk, mid)) < 0.8:
-			continue
-		var n := maxi(1, ceili(length / 2.0))
-		for k in n:
-			var p0 := a + d * (length * k / n)
-			var p1 := a + d * (length * (k + 1) / n)
-			var f0: float = map.sunk_level(sk, p0)
-			var f1: float = map.sunk_level(sk, p1)
-			# `rim`: the street's height where the 10 m grid's pit dips under it (the car park ramp).
-			var u0 := maxf(_sunk_upper(p0, out), float(sk.get("rim", -INF)))
-			var u1 := maxf(_sunk_upper(p1, out), float(sk.get("rim", -INF)))
-			if u0 - f0 < 0.35 and u1 - f1 < 0.35:
-				# A stair's top: level with the street, open to walkers; a metro well's mouth keeps
-				# the car out (an unseen 1.2 m wall on it: no car fits down a station's stair). Rondo
-				# Dmowskiego's twelve wells too (PT-78, Autopilot 2026-12-02: the car drove down well
-				# 1's open mouth and stalled on the stair).
-				var key := str(sk["key"])
-				if key.begins_with("mw_") or key.begins_with("rondo_w"):
-					map._solid(&"landmark", [Vector3(p0.x, u0 - 0.5, p0.y), Vector3(p1.x, u1 - 0.5, p1.y), Vector3(p1.x, u1 + 1.2, p1.y),
-							Vector3(p0.x, u0 - 0.5, p0.y), Vector3(p1.x, u1 + 1.2, p1.y), Vector3(p0.x, u0 + 1.2, p0.y)], _r2)
-				continue
-			var t0 := u0 + rise
-			var t1 := u1 + rise
-			var nin := Vector3(-out.x, 0.0, -out.y)
-			var nout := Vector3(out.x, 0.0, out.y)
-			var q0 := p0 + out * 0.3
-			var q1 := p1 + out * 0.3
-			# The retaining face (the square's side), the coping on top and its street face; by the
-			# Rotunda a living green wall, patchy in three greens.
-			_mode = M_STONE
-			var fc := inner_col
-			if planted:
-				fc = ROT_GREEN_WALL[(i * 3 + k) % ROT_GREEN_WALL.size()]
-			_quad(Vector3(p0.x, f0 - 0.3, p0.y), Vector3(p1.x, f1 - 0.3, p1.y), Vector3(p1.x, t1, p1.y), Vector3(p0.x, t0, p0.y),
-					nin, fc)
-			# The plaza's shops: a band of glass fronts along the foot of every wall but the one to
-			# the station (south), lit warm bay by bay at night, a little proud of the brick.
-			if style == "shops" and out.y < 0.5 and minf(t0 - f0, t1 - f1) > PLAZA_SHOP_H + 0.5:
-				var s0 := p0 - out * 0.06
-				var s1 := p1 - out * 0.06
-				var w := p0.distance_to(p1)
-				_mode = M_PAVILION
-				_quad(Vector3(s0.x, f0, s0.y), Vector3(s1.x, f1, s1.y), Vector3(s1.x, f1 + PLAZA_SHOP_H, s1.y),
-						Vector3(s0.x, f0 + PLAZA_SHOP_H, s0.y), nin, PLAZA_SHOP, Vector2(run, 0.0), Vector2(run + w, 0.0),
-						Vector2(run + w, PLAZA_SHOP_H), Vector2(run, PLAZA_SHOP_H), PLAZA_SHOP_H)
-				run += w
-				_mode = M_STONE
-			var along := func(v: Vector2) -> float:
-				return lerpf(t0, t1, clampf((v - p0).dot(d) / maxf(p0.distance_to(p1), 0.01), 0.0, 1.0))
-			_sunk_top(PackedVector2Array([p0, p1, q1, q0]), along, top_col)
-			var g0: float = map._grid_height(q0.x, q0.y)
-			var g1: float = map._grid_height(q1.x, q1.y)
-			_quad(Vector3(q0.x, minf(t0, g0 + 0.05), q0.y), Vector3(q1.x, minf(t1, g1 + 0.05), q1.y),
-					Vector3(q1.x, t1, q1.y), Vector3(q0.x, t0, q0.y), nout, face_col.darkened(0.05))
-			# The band over the street side's sunken ground: paving (planting by the Rotunda).
-			var on_grid := func(v: Vector2) -> float:
-				return map._grid_height(v.x, v.y) + 0.05 + band_lift
-			# By the Rotunda the first 1.3 m are the planters' planting, the rest paving.
-			var split := 1.3 if planted else 0.3
-			if planted:
-				_sunk_top(PackedVector2Array([q0, q1, p1 + out * split, p0 + out * split]), on_grid, SUNK_PLANTER)
-			_sunk_top(PackedVector2Array([p0 + out * split, p1 + out * split, p1 + out * band, p0 + out * band]), on_grid, SUNK_COPING)
-			# The railing: a post every piece and a top rail at 1.05 m, thin two-sided bands.
-			var w0 := p0 + out * 0.12
-			var w1 := p1 + out * 0.12
-			if style == "rail" or style == "shops":
-				_sunk_band(w0, w1, t0 + 0.99, t1 + 0.99, 0.07, nout)
-				_sunk_band(w0 + d * 0.02, w0 + d * 0.08, t0, t0, 0.99, nout)
-			elif style == "glass":
-				_sunk_glass(w0, w1, t0, t1, nout)
-			# The car: from the floor to well over the railing (or the parapet), on the edge.
-			var over := 1.6 if style in ["rail", "shops", "glass", "canopy_glass"] else 0.6
-			map._solid(&"landmark", [Vector3(p0.x, f0 - 0.5, p0.y), Vector3(p1.x, f1 - 0.5, p1.y), Vector3(p1.x, t1 + over, p1.y),
-					Vector3(p0.x, f0 - 0.5, p0.y), Vector3(p1.x, t1 + over, p1.y), Vector3(p0.x, t0 + over, p0.y)], _r2)
 
 
 ## A metro well's handrails (Street View: steel rails down both sides of every flight, one down the
@@ -3850,19 +3515,6 @@ func _mw_handrails(sk: Dictionary) -> void:
 		var t1 := b + side * o
 		_beam(Vector3(t0.x, ha, t0.y), Vector3(t0.x, ha + 1.0, t0.y), 0.07, col, false)
 		_beam(Vector3(t0.x, ha + 1.0, t0.y), Vector3(t1.x, hb + 0.95, t1.y), 0.05, col, false)
-
-
-## A frameless glass balustrade on a well's upstand from w0 to w1 (tops t0, t1): one pane 0.85 m
-## tall, a slim steel cap on it, both faces.
-func _sunk_glass(w0: Vector2, w1: Vector2, t0: float, t1: float, n: Vector3) -> void:
-	_mode = M_STONE
-	var a := Vector3(w0.x, t0, w0.y)
-	var b := Vector3(w1.x, t1, w1.y)
-	var up := Vector3(0.0, 0.85, 0.0)
-	_quad(a, b, b + up, a + up, n, M2_GLASS)
-	_quad(b, a, a + up, b + up, -n, M2_GLASS)
-	_quad(a + up, b + up, b + up + Vector3(0.0, 0.05, 0.0), a + up + Vector3(0.0, 0.05, 0.0), n, M2_STEEL)
-	_quad(b + up, a + up, a + up + Vector3(0.0, 0.05, 0.0), b + up + Vector3(0.0, 0.05, 0.0), -n, M2_STEEL)
 
 
 ## M2's coloured glass canopy over a well (SUNKEN style "canopy_glass", `roof` its glass: Rondo
@@ -4059,43 +3711,6 @@ func _glass_pavilion(q: Array) -> void:
 				Vector3.UP, SUNK_TREAD.darkened(0.2 + 0.12 * k))
 
 
-## A flat top over plan polygon `poly`, less what this build already covered (neighbouring edges'
-## coping and bands overlap at the corners and would flicker), each corner at `height`(corner).
-func _sunk_top(poly: PackedVector2Array, height: Callable, col: Color) -> void:
-	var parts: Array[PackedVector2Array] = [poly]
-	for done: PackedVector2Array in _sunk_done:
-		var left: Array[PackedVector2Array] = []
-		for part in parts:
-			for q in Geometry2D.clip_polygons(part, done):
-				if not Geometry2D.is_polygon_clockwise(q) or q.size() < 3:
-					left.append(q)
-		parts = left
-	_sunk_done.append(poly)
-	_mode = M_STONE
-	for part in parts:
-		var idx := Geometry2D.triangulate_polygon(part)
-		for t in range(0, idx.size() - 2, 3):
-			var a := part[idx[t]]
-			var b := part[idx[t + 1]]
-			var c := part[idx[t + 2]]
-			var pa := Vector3(a.x, float(height.call(a)), a.y)
-			var pb := Vector3(b.x, float(height.call(b)), b.y)
-			var pc := Vector3(c.x, float(height.call(c)), c.y)
-			if (pb - pa).cross(pc - pa).length() < 0.001:
-				continue  # a clipped sliver
-			_tri(pa, pb, pc, Vector3.UP, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
-
-
-## A thin vertical band from a to b (plan), bottom y0/y1 at each end, `h` tall, both faces dark steel.
-func _sunk_band(a: Vector2, b: Vector2, y0: float, y1: float, h: float, n: Vector3) -> void:
-	_mode = M_STONE
-	var pa := Vector3(a.x, y0, a.y)
-	var pb := Vector3(b.x, y1, b.y)
-	var up := Vector3(0.0, h, 0.0)
-	_quad(pa, pb, pb + up, pa + up, n, SUNK_RAIL)
-	_quad(pb, pa, pa + up, pb + up, -n, SUNK_RAIL)
-
-
 ## A stair's treads across its ring from its top `a` (the street's height) to its foot `b`
 ## (the floor): risers ~0.16 m, each tread level with the higher end of its strip so the sunken
 ## ground's slope stays under them; a darker nosing on each.
@@ -4289,43 +3904,6 @@ func _rot_stair_dress(sk: Dictionary) -> void:
 				var nrm := Vector3(-w.y, 0.0, w.x).normalized()
 				_tri(base - w3, base + w3, base + Vector3(0.0, h, 0.0), nrm, col, nn, nn, nn, -1.0)
 				_tri(base + w3, base - w3, base + Vector3(0.0, h, 0.0), -nrm, col.darkened(0.1), nn, nn, nn, -1.0)
-
-
-## The Rotunda's stair for crowds.gd: [[seat point, yaw, tread], ...] on its treads, a row on
-## every second tread across the steps east of the walking side (1.9 m along the west wall stays
-## free), people facing down the stair to the plaza; `n` the tread count `_sunk_treads` lays
-## (tread k's top is lerp(ha, hb, k / n)) and the stair's key, so the sitters take those heights.
-static func rotunda_steps_plan(e: Dictionary) -> Dictionary:
-	if e.is_empty():
-		return {"seats": [], "centre": Vector2.ZERO, "stair": "", "n": 1}
-	var ring := PackedVector2Array(e["ring"])
-	var a: Vector2 = e["a"]
-	var b: Vector2 = e["b"]
-	var length := a.distance_to(b)
-	var d := (b - a) / length
-	var side := Vector2(-d.y, d.x)
-	var yaw := atan2(-d.x, -d.y)
-	var n := maxi(3, roundi(float(e.get("drop", 3.6)) / 0.16))
-	var tread := length / n
-	var seats: Array = []
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 1966
-	for k in range(2, n - 1, 2):
-		var s := (k + 0.55) * tread
-		var lo := INF
-		var hi := -INF
-		var strip := PackedVector2Array([a + d * (s - 0.1) - side * 40.0, a + d * (s + 0.1) - side * 40.0,
-				a + d * (s + 0.1) + side * 40.0, a + d * (s - 0.1) + side * 40.0])
-		for poly in Geometry2D.intersect_polygons(strip, ring):
-			for q in poly:
-				lo = minf(lo, (q - a).dot(side))
-				hi = maxf(hi, (q - a).dot(side))
-		var x := lo + 1.9 + rng.randf_range(0.0, 0.4)
-		while x < hi - 0.45:
-			var p := a + d * s + side * (x + rng.randf_range(-0.1, 0.1))
-			seats.append([p, yaw + rng.randf_range(-0.35, 0.35), k])
-			x += rng.randf_range(0.7, 1.1)
-	return {"seats": seats, "centre": (a + b) * 0.5, "stair": str(e["key"]), "n": n}
 
 
 ## The Rotunda's lower floor at the foot of its stair: a glazed doorway across the landing 2.5 m
@@ -8797,8 +8375,7 @@ func _build_jp2_wschod(site: Dictionary) -> void:
 	_collide(body)
 	var risalit := kit_ccw(_lpoly([[46.0, 0.6], [68.4, 0.6], [68.4, -17.0], [46.0, -17.0]]))
 	_prism(risalit, _g + JP2W_WING_TOP, _g + JP2W_RISALIT_TOP, JP2W_WALL, JP2W_ROOF)
-	for u: float in [14.0, 27.0, 40.0, 75.0, 88.0, 101.0]:
-		kit_chimney(u, -7.0, _g + JP2W_WING_TOP, 1.1, JP2W_WALL.darkened(0.25), 0.8)
+	_jp2w_roofs()
 	_jp2w_street()
 	_jp2w_back()
 
@@ -8840,6 +8417,27 @@ func _jp2w_street() -> void:
 			kit_lesenes(u0 + 0.3, u1 - 0.3, _g + JP2W_SHOP_TOP + 1.0, top - 1.05, n + 1, JP2W_TRIM, 0.45)
 			kit_pediment((u0 + u1) * 0.5, (u1 - u0) * 0.42, top + 0.2, 2.6, JP2W_WALL, JP2W_ROOF, 0.4,
 					JP2W_TRIM)
+
+
+## The roofs (3D Tiles top and orbit views, 2026-12-06; F asked "where are the roofs?"): low hipped
+## zinc roofs behind the attic, the risalit's higher, and rows of chimney stacks on both slopes.
+func _jp2w_roofs() -> void:
+	kit_front(JP2W_NORTH, JP2W_SOUTH)
+	var wing := _g + JP2W_WING_TOP
+	var mid := _g + JP2W_RISALIT_TOP
+	_hip(23.0, -7.15, 22.6, 6.05, wing, 2.2, JP2W_ROOF)
+	_hip(91.4, -7.2, 22.6, 6.1, wing, 2.2, JP2W_ROOF)
+	_hip(57.2, -8.2, 10.8, 8.4, mid, 2.4, JP2W_ROOF)
+	var stack := JP2W_WALL.darkened(0.3)
+	for run: Array in [[3.0, 43.5], [71.0, 111.5]]:
+		var n := roundi((run[1] - run[0]) / 4.5)
+		for k in n + 1:
+			var u: float = lerpf(run[0], run[1], float(k) / float(n))
+			kit_chimney(u, -3.6, wing + 0.4, 1.3, stack, 0.75)
+			kit_chimney(u, -10.7, wing + 0.4, 1.3, stack, 0.75)
+	for u: float in [49.5, 54.0, 60.4, 64.9]:
+		kit_chimney(u, -3.8, mid + 0.5, 1.4, stack, 0.75)
+		kit_chimney(u, -12.6, mid + 0.5, 1.4, stack, 0.75)
 
 
 ## The court side and the two ends: plain casement rows, the doors under the stair axes.

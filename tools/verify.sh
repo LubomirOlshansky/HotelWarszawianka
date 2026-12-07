@@ -2033,6 +2033,10 @@ for s in $want; do
 		# script writes the tree's pause (no map; CI too).
 		pause) check pause '^check_pause:' --script res://tools/check_pause.gd ;;
 		activity) check activity '^check_activity:' --script res://tools/check_activity.gd ;;
+		# 2026-12-06 (the Android crash at launch, #1348): loading landmarks.gd's parts, then main.tscn,
+		# stays under its memory budgets (check_load_memory.gd): no script chain or preload hub big
+		# enough to hold every parse tree at once again. No map.
+		loadmemory) check loadmemory '^check_load_memory:' --script res://tools/check_load_memory.gd ;;
 		# 2026-12-03: the arrow-follower baseline (check_arrow_drive.gd): the real car steered only by the
 		# HUD's target arrow (follower, shortcut, stubborn drivers) over the story's and the guidance
 		# edge cases' legs on the prebuilt city; a measurement (WARN lines do not fail it), PASS when it ran.

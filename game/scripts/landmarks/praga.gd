@@ -1,15 +1,4 @@
-extends "res://scripts/landmarks/ujazdow.gd"
-## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, Praga: Stadion Narodowy and
-## Bazar Różyckiego. Moved as it was from the one big file. landmarks.gd is the class the game
-## makes; every file of game/scripts/landmarks/ is one link of its base chain (facade_kit.gd,
-## common.gd, then the areas in the order of landmarks.gd's `extends` chain), so code here may use
-## this file, common.gd and the facade kit, never another area: a helper two areas need goes to
-## common.gd.
-## Stadion Narodowy's grass embankment (2026-11-01): the old Stadion Dziesięciolecia's earth
-## bank below the promenade, bare ground in the map, in one band per gap between two masts
-## (`_find_embankment`). map_builder's _build_areas lays them as grass under every mapped area,
-## so the plazas, lawns, steps, paths and roads on the bank stay on top.
-var embankment: Array[PackedVector2Array] = []
+extends "res://scripts/landmarks/shared.gd"
 
 
 ## Stadion Narodowy: 72 pairs of masts are mapped round it (columns from the ground to
@@ -983,8 +972,6 @@ func _pp_row(ring: PackedVector2Array, g: float, h: float, only: Array) -> void:
 			var d := Vector2(4.5, 0.0) if _dist_to_ring(c + Vector2(4.5, 0.0), ring) > 4.0 else Vector2(0.0, 4.5)
 			if _dist_to_ring(c + d, ring) > 4.0:
 				_prism(_square(c + d, 2.6), top, top + 0.35, PP_ROOF.darkened(0.1), PP_GREEN_ROOF, M_STONE, M_STONE)
-
-
 
 
 ## Krowia 6: the restored red-brick works (three tall storeys, arched windows, a glass and white
@@ -3284,7 +3271,6 @@ func _no_top_block(ring: PackedVector2Array, g: float) -> void:
 				break
 		if inside:
 			_prism(bp, y1, y1 + float(spec[4]), NOK_ROOF.darkened(0.10), NOK_ROOF.darkened(0.18), M_STONE, M_STONE)
-
 
 
 # --- DOSiR "Prawy Brzeg" (docs/landmarks/specs/dosir.md) ---------------------------------------

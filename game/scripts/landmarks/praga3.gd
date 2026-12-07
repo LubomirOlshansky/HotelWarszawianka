@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/praga2.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## Praga, third part (the north-east area, 2026-12-05): the street fronts of Wileńska and
 ## Inżynierska, Kawęczyńska and Radzymińska, Jagiellońska and Białostocka, Stalowa, Konopacka and
 ## 11 Listopada, Ratuszowa south and Targowa west. Moved as it was from praga.gd (the 10,000-line
@@ -454,7 +454,6 @@ const PRAGA_NORTH_FRONTAGES := {
 		],
 	},
 }
-
 
 
 enum PragaNorthFace { BRICK, THIN, DRESSED, SLAB, INFILL, HALL }

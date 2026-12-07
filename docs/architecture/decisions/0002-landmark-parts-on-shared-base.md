@@ -1,6 +1,6 @@
 # ADR-0002: Landmark code is flat parts on one shared base, never a deep `extends` chain
 
-- Status: proposed (lands with #1411)
+- Status: accepted
 - Date: 2026-12-06
 - PRs: #1411 (replaces the chain of TD-10, 2026-11-15, and its growth to 38 scripts)
 - Area: platform

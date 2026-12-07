@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/praga3.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## Kładka Magdaleny Abakanowicz, the footbridge from Karowa to Port Praski (F, 2026-11-20; spec
 ## docs/landmarks/specs/kladka.md). One link of landmarks.gd's base chain (TD-10): it may use this
 ## file, common.gd and the facade kit, never another area.
@@ -44,11 +44,6 @@ const KL_RAIL_W := 0.12
 ## bottom]. The girder's depth is the map's `girder` (to the supports' heads).
 const KL_FASCIA := 0.55
 const KL_BOX := Vector2(2.5, 1.5)
-## A seat row's rise and the seats' back wall over the top row (height, thickness).
-const KL_ROW := 0.42
-const KL_BACK := Vector2(0.75, 0.35)
-## Seats are built where the bay is at least this much wider than the deck.
-const KL_SEAT_MIN := 1.2
 ## The supports: the column's half size (across, along), how far its head flares out, how tall the
 ## flare is. The rings of timber piles: their half size round the column, pile spacing, top over the
 ## water. Which supports stand in a ring (index into the map's list).
@@ -89,58 +84,6 @@ func _find_kladka() -> void:
 	right.reverse()
 	left.append_array(right)
 	_add_site("kladka", [left])
-
-
-static func _kl_triples(flat: Array) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	for i in range(0, flat.size() - 2, 3):
-		out.append(Vector3(float(flat[i]), float(flat[i + 2]), float(flat[i + 1])))
-	return out
-
-
-## Position (walk height in y) and unit direction along the line at s.
-static func _kl_at(line: PackedVector3Array, cum: PackedFloat32Array, s: float) -> Array:
-	s = clampf(s, 0.0, cum[cum.size() - 1])
-	var k := 0
-	while k < line.size() - 2 and cum[k + 1] < s:
-		k += 1
-	var t := (s - cum[k]) / maxf(cum[k + 1] - cum[k], 0.001)
-	var p := line[k].lerp(line[k + 1], t)
-	# The direction over 6 m round s, so a bend's two sides share one normal at its vertex.
-	var a := _kl_pos(line, cum, maxf(s - 3.0, 0.0))
-	var b := _kl_pos(line, cum, minf(s + 3.0, cum[cum.size() - 1]))
-	var d := Vector2(b.x - a.x, b.z - a.z).normalized()
-	return [p, d]
-
-
-static func _kl_pos(line: PackedVector3Array, cum: PackedFloat32Array, s: float) -> Vector3:
-	var k := 0
-	while k < line.size() - 2 and cum[k + 1] < s:
-		k += 1
-	return line[k].lerp(line[k + 1], clampf((s - cum[k]) / maxf(cum[k + 1] - cum[k], 0.001), 0.0, 1.0))
-
-
-static func _kl_cumulate(line: PackedVector3Array) -> PackedFloat32Array:
-	var cum := PackedFloat32Array([0.0])
-	for i in range(1, line.size()):
-		cum.append(cum[i - 1] + Vector2(line[i].x - line[i - 1].x, line[i].z - line[i - 1].z).length())
-	return cum
-
-
-## How much wider than the deck the bay on `side` is at s (0 outside the bays): a lens, full between
-## its tapers, smoothly in and out over `taper` m.
-static func _kl_extra(bays: Array, taper: float, s: float, side: int) -> float:
-	var e := 0.0
-	for b: Array in bays:
-		if int(b[2]) != side:
-			continue
-		var s0 := float(b[0])
-		var s1 := float(b[1])
-		if s <= s0 or s >= s1:
-			continue
-		var f := minf(clampf((s - s0) / taper, 0.0, 1.0), clampf((s1 - s) / taper, 0.0, 1.0))
-		e = maxf(e, float(b[3]) * f * f * (3.0 - 2.0 * f))
-	return e
 
 
 ## The seat rows of the bay on `side` at s (0: none, or a boardwalk).
@@ -478,95 +421,4 @@ func _kl_oct(p: Vector2, r: Vector2, d: Vector2, hr: float, hd: float, cut: floa
 	for q: Vector2 in [Vector2(hr, hd - cut), Vector2(hr - cut, hd), Vector2(-hr + cut, hd), Vector2(-hr, hd - cut),
 			Vector2(-hr, -hd + cut), Vector2(-hr + cut, -hd), Vector2(hr - cut, -hd), Vector2(hr, -hd + cut)]:
 		out.append(p + r * q.x + d * q.y)
-	return out
-
-
-## The people who stay on the bridge (F, 2026-11-20: "people sit there like on the steps"), for
-## crowds.gd's `kladka` site: pure, from the map's stamp alone (no node), so a check can read it.
-## "seats": [point, yaw, height, group] on the seat rows of the seated bays, in groups of 2-6 facing
-## across the deck; on the boardwalks' benches facing the river. "standing": [point, yaw, height] at
-## the railing over the water in ones to threes facing out, and a pair on the meridian line (the
-## selfie). Yaw as the crowd's: a figure faces (-sin yaw, -cos yaw).
-static func kladka_plan(st: Dictionary) -> Dictionary:
-	var out := {"seats": [], "standing": [], "centre": Vector2.ZERO}
-	if int(st.get("v", 0)) < 1:
-		return out
-	var line := _kl_triples(st["line"])
-	if line.size() < 2:
-		return out
-	var cum := _kl_cumulate(line)
-	var half := float(st["half"])
-	var bays: Array = st["bays"]
-	var taper := float(st["taper"])
-	var total := cum[cum.size() - 1]
-	var mid: Array = _kl_at(line, cum, total * 0.5)
-	out["centre"] = Vector2((mid[0] as Vector3).x, (mid[0] as Vector3).z)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 2024
-	var seats: Array = []
-	var gid := 0
-	for b: Array in bays:
-		var side := int(b[2])
-		var rows := int(b[4])
-		var s := float(b[0]) + taper * 0.4
-		while s < float(b[1]) - taper * 0.4:
-			var e := _kl_extra(bays, taper, s, side)
-			var size: int = [2, 2, 3, 3, 4, 5, 6][rng.randi() % 7]
-			if rng.randf() < 0.3 or e < (KL_SEAT_MIN if rows > 0 else 2.4):
-				s += rng.randf_range(2.0, 5.0)
-				continue
-			var k := rng.randi() % maxi(rows, 1)
-			for i in size:
-				var at: Array = _kl_at(line, cum, s + i * 0.62)
-				var c: Vector3 = at[0]
-				var d: Vector2 = at[1]
-				var r := Vector2(-d.y, d.x) * side
-				var p: Vector2
-				var face: Vector2
-				var y := c.y
-				if rows > 0:
-					var e2 := _kl_extra(bays, taper, s + i * 0.62, side)
-					var t := lerpf(half + 0.3, half + e2 - KL_BACK.y, (k + 0.6) / rows)
-					p = Vector2(c.x, c.z) + r * t
-					face = -r
-					y += KL_ROW * (k + 1)
-				else:
-					p = Vector2(c.x, c.z) + r * (half + 0.45)
-					face = r
-					y += 0.45
-				var f := face.rotated(rng.randf_range(-0.35, 0.35))
-				seats.append([p, atan2(-f.x, -f.y), y, gid])
-			gid += 1
-			s += size * 0.62 + rng.randf_range(1.5, 4.0)
-	out["seats"] = seats
-	# At the railing over the river, off the bays: ones to threes looking out (more on the
-	# downstream side, the Old Town's view), and the meridian pair.
-	var standing: Array = []
-	var s := 40.0
-	while s < minf(300.0, total - 20.0):
-		var side := 1 if rng.randf() < 0.4 else -1
-		if _kl_extra(bays, taper, s, side) > 0.05 or _kl_extra(bays, taper, s, -side) > 0.05:
-			s += 6.0
-			continue
-		var n := rng.randi_range(1, 3)
-		for i in n:
-			var at: Array = _kl_at(line, cum, s + i * 0.65)
-			var c: Vector3 = at[0]
-			var d: Vector2 = at[1]
-			var r := Vector2(-d.y, d.x) * side
-			var p := Vector2(c.x, c.z) + r * (half - 0.45)
-			var f := r.rotated(rng.randf_range(-0.3, 0.3))
-			standing.append([p, atan2(-f.x, -f.y), c.y])
-		s += rng.randf_range(9.0, 22.0)
-	var mer := float(st.get("meridian", -1.0))
-	if mer > 0.0:
-		var at: Array = _kl_at(line, cum, mer)
-		var c: Vector3 = at[0]
-		var d: Vector2 = at[1]
-		var r := Vector2(-d.y, d.x)
-		for side: float in [-0.5, 0.5]:
-			var p := Vector2(c.x, c.z) + r * side
-			var f := -r * signf(side)  # the two face each other across the line
-			standing.append([p, atan2(-f.x, -f.y), c.y])
-	out["standing"] = standing
 	return out

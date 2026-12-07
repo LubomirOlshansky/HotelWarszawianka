@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/nowe_miasto.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, Powiśle: BUW, Kopernik, the
 ## new flats, Flisac, Ostrogski, Wybrzeże Kościuszkowskie 41 and the Academy of Fine Arts. Moved as
 ## it was from the one big file. landmarks.gd is the class the game makes; every file of
@@ -26,7 +26,6 @@ const EON_LOW := 21.5               # the wings' eave (six storeys)
 const EON_TALL := 25.5              # the corner block's eave (a storey over)
 const EON_TOWER := Vector2(9.0, 14.5)  # the stair tower along the Wybrzeże face (b from the corner)
 const EON_TOWER_TOP := 30.0
-const EON_STONE := Color("#b3a78f")
 const EON_LIGHT := Color("#c4b9a2")
 const EON_BASE := Color("#625d55")
 const EON_ROOF := Color("#6d6f70")
@@ -50,7 +49,6 @@ const ASP_NEW_AT := Vector2(480.0, -515.0)
 const ASP_OLD_EAVE := 12.4
 const ASP_OLD_TOP := 15.4
 const ASP_NEW_H := 16.2
-const ASP_PLASTER := Color("#e2cbae")
 const ASP_CREAM := Color("#e6d8be")
 const ASP_ZINC := Color("#596066")
 const ASP_SAND := Color("#cdbc9a")
@@ -509,7 +507,6 @@ const FLISAC_PODIUM_AT := Vector2(440.0, -562.0)  # a point in the low block
 const FLISAC_CORNER := Vector2(451.3, -582.9)   # the chamfer's middle
 const FLISAC_TAMKA := Vector2(421.0, -569.0)    # the Tamka front's middle
 const FLISAC_WYBRZEZE := Vector2(475.0, -560.0) # the Wybrzeże front's middle
-const FLISAC_STONE := Color("#e9e6df")
 const FLISAC_STONE_UP := Color("#dcd8d0")
 const FLISAC_GOLD := Color("#d9a83a")    # the courtyard side's fin screen
 const FLISAC_PIER := Color("#c9c1b1")
@@ -831,17 +828,11 @@ const CI4_STONE := Color("#dcd8ce")
 const CI4_GLASS := Color("#2d3537")
 const CI4_ROOF_COL := Color("#6f777b")
 const CI4_SPIRE := Color("#a7c2bb")
-const BUW_ROOF := 15.0
 const BUW_FRONT := Vector2(-15.1, -965.9)
 const BUW_FRONT_AXIS := Vector2(0.667, 0.745)
 const BUW_HALL := Vector2(59.8, -953.95)
 const BUW_HALL_AXIS := Vector2(0.8916, -0.4529)
 const BUW_HALL_SIZE := Vector2(28.2, 11.9)
-const BUW_FIELD := [Vector2(9.0, -974.7), Vector2(15.6, -978.8), Vector2(29.3, -951.7),
-		Vector2(79.3, -977.5), Vector2(90.1, -956.0), Vector2(40.0, -930.7),
-		Vector2(48.8, -913.3), Vector2(42.8, -911.4), Vector2(38.3, -921.8),
-		Vector2(29.4, -930.5), Vector2(24.6, -938.5), Vector2(20.9, -951.5),
-		Vector2(20.7, -956.0), Vector2(16.8, -964.2)]
 # Paired eaves along the Dobra arm, including the two corners of its junction with the hall.
 const BUW_ARM := [
 	[Vector2(9.0, -974.7), Vector2(15.6, -978.8)],
@@ -885,13 +876,11 @@ const BUW_HEATHER := Color("#7b5d6a")
 const BUW_EARTH := Color("#7a5a44")
 const BUW_FLOWERS := [Color("#d9c23e"), Color("#d9873a"), Color("#b8343f"), Color("#8b4f9e"), Color("#e07ba0")]
 const BUW_WHITE := Color("#e2e0d6")
-const BUW_BAND_W := 6.0     # the sloped band round the roof's edge: its width
 const BUW_BAND_DROP := 2.5  # and how far under the roof its outer edge (the walls' top) is
 const BUW_BAND := Color("#5f9f86")  # the vault's green glass
 const BUW_PAVING := Color("#c9c4b4")
 const BUW_DARK := Color("#2f3a38")
 const BUW_LIGHT := Vector2(108.5, -979.3)  # a point in the second glass roof's mapped part
-const BUW_GLASS := Color("#4f7f74")  # behind the copper: dark green glass (F's photos)
 const BUW_COPPER := Color("#5a9a80")  # F's photos: a richer verdigris
 const BUW_INK := Color("#3e6252")
 const BUW_PATINA := Color("#557f6b")
@@ -1038,28 +1027,6 @@ func _find_buw() -> void:
 		# before the library joined bake_sectors.py's SITE_NAMES lacks them.
 		push_warning("landmarks: the University Library's roof parts are missing (houses %d, rounds %d): re-split the map, python3 -I tools/bake_sectors.py" % [houses.size(), rounds.size()])
 	site["beds"] = _buw_beds(site)
-
-
-## The roof garden's footways (F, 2026-11-13: people walking up there): a mapped footway wholly
-## on the deck (inside the library's outline, clear of the vault round its edge and off the glass
-## field) is walked BUW_ROOF m up (pedestrians.gd through map_builder.gd `footway_lift`).
-static func garden_lift(line: PackedVector2Array, outline: PackedVector2Array) -> float:
-	if outline.size() < 3 or line.size() < 2:
-		return 0.0
-	var field := PackedVector2Array(BUW_FIELD)
-	for p in line:
-		if not Geometry2D.is_point_in_polygon(p, outline) or Geometry2D.is_point_in_polygon(p, field):
-			return 0.0
-		for i in outline.size():
-			var q := Geometry2D.get_closest_point_to_segment(p, outline[i], outline[(i + 1) % outline.size()])
-			if p.distance_to(q) < BUW_BAND_W - 0.5:
-				return 0.0
-	# Endpoints can both be on the garden while a long segment crosses the curved glass.
-	for i in line.size() - 1:
-		for j in field.size():
-			if Geometry2D.segment_intersects_segment(line[i], line[i + 1], field[j], field[(j + 1) % field.size()]) != null:
-				return 0.0
-	return BUW_ROOF
 
 
 ## The roof garden's beds (found once, not per sector): every mapped park or lawn on the roof,
@@ -2322,25 +2289,6 @@ func _hull(q: PackedVector2Array) -> PackedVector2Array:
 	if h.size() > 1 and h[0].is_equal_approx(h[-1]):
 		h.resize(h.size() - 1)
 	return h
-
-
-## A steady pseudo-random number in [0, 1) for a plate and a row (the lines' lengths).
-## A wall quad that is not kept for the coplanar cut (_wall's): a window, a strip of ivy, a line
-## of text, each in its own plane in front of its wall; `_wall`'s list grows with every piece and
-## is searched for each new one, too slow for the thousand of these.
-func _buw_face(a: Vector2, b: Vector2, y0: float, y1: float, out: Vector2, col: Color, run := 0.0) -> void:
-	var l := a.distance_to(b)
-	if l < 0.02 or y1 <= y0:
-		return
-	var n := Vector3(out.x, 0.0, out.y).normalized()
-	var h0 := y0 - _g
-	var h1 := y1 - _g
-	_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y), n, col,
-			Vector2(run, h0), Vector2(run + l, h0), Vector2(run + l, h1), Vector2(run, h1), h1)
-
-
-func _buw_hash(a: float, b: float) -> float:
-	return fposmod(sin(a * 12.9898 + b * 78.233) * 43758.5453, 1.0)
 
 
 # --- Bednarska baths and the attached teaching hall (docs/landmarks/specs/dziennikarstwa.md) ---

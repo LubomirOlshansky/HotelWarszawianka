@@ -1,249 +1,7 @@
-extends "res://scripts/landmarks/works.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, the kept skins (SKINS), the
 ## street blocks with modelled fronts, the photo fronts and the single houses' fronts. Moved as it
 ## was from the one big file. landmarks.gd is the class the game makes; every file of
-## game/scripts/landmarks/ is one link of its base chain (facade_kit.gd, common.gd, then the areas
-## in the order of landmarks.gd's `extends` chain), so code here may use this file, common.gd and
-## the facade kit, never another area: a helper two areas need goes to common.gd.
-
-
-# --- the low-rise landmarks (the landmarks loop) -----------------------------------------------
-
-const SKINS := [
-	{"key": "teatr", "osm": "Teatr Wielki", "mode": M_MONUMENT, "wall": "#ddd2b6", "roof": "#7fa894"},
-	# F's look check (2026-11-03): LoD2's steep roof slopes in the roof's tile (`steep`), and its
-	# walls on the river side of the courtyard in the Vistula front's cream (`pale`), not salmon.
-	# The Royal Castle is one model, whole (F, 2026-11-26, pass 3: old_town.gd `_build_zamek`): no LoD2 is left.
-	{"key": "zamek", "osm": "Zamek Królewski", "model": true, "mode": M_MONUMENT, "wall": ZAMEK_WALL, "roof": ZAMEK_ROOF},
-	{"key": "palac_pod_blacha", "osm": "Pałac Pod Blachą", "model": true, "mode": M_STONE,
-			"wall": BLACHA_WALL, "roof": BLACHA_COPPER, "run": [-551.15, -1462.96]},
-	{"key": "biblioteka_krolewska", "osm": "Biblioteka Królewska", "model": true, "mode": M_STONE,
-			"wall": BLACHA_WALL, "roof": BIBLIOTEKA_ROOF},
-	# Only the Dean’s House, tenements, café ranges and east lane wings. The two
-	# extra points cover the raised bridge and the café joint’s offset LoD2 centre.
-	{"key": "plac_zamkowy_north", "osm": "Dwór Dziekana Kapituły", "model": true,
-			"at": [Vector2(-715.0, -1598.0), Vector2(-701.5, -1584.9), Vector2(-670.2, -1594.4),
-				Vector2(-660.7, -1609.4), Vector2(-682.0, -1582.0), Vector2(-659.8, -1618.4),
-				Vector2(-646.5, -1635.1), Vector2(-663.0, -1655.0), Vector2(-646.3, -1662.3),
-				Vector2(-665.9, -1644.0), Vector2(-660.1, -1647.5)],
-			"runs": [[-681.97, -1584.56], [-668.18, -1642.77]],
-			"mode": M_STONE, "wall": "#c6bcaa", "roof": "#b46247"},
-	# The cathedral's roof is green copper (2026-11-14, photo and orthophoto); LoD2 draws it steeper than
-	# the default 0.7, so `steep` 0.3 keeps its slopes in the roof colour, not the brick.
-	# Floodlit at night like the real one (F, 2026-11-26; M_GOTHIC_LIT).
-	{"key": "archikatedra", "osm": "Archikatedra pw. Świętego Jana Chrzciciela", "mode": M_GOTHIC_LIT, "wall": "#9a4b38", "roof": "#829a8f",
-			"steep": 0.3},
-	# The Jesuit church (F's Old Town trailer pass, 2026-11-08): LoD2 draws the church with its tower
-	# over 55 m, so the bake gave it the office towers' blue glass. Salmon plaster with white
-	# pilasters on Świętojańska and the brick tower above the roofs (Mapillary photos, refs/oldtown_jezuici2).
-	{"key": "jezuici", "osm": "Sanktuarium Matki Bożej Łaskawej", "model": true, "mode": M_MONUMENT, "wall": "#dd8f82", "roof": "#6a4d44"},
-	# St Anne's is a model now, whole (F, 2026-11-26): the church and, by `runs`, the bell tower's two
-	# OSM blocks (the square and the octagon on it, both centred there).
-	{"key": "sw_anna", "osm": "Kościół pw. Świętej Anny", "model": true, "runs": [[-689.2, -1379.6]], "mode": M_MONUMENT,
-			"wall": "#e6dcc4", "roof": "#6f9f8a"},
-	{"key": "sw_krzyz", "osm": "Kościół pw. Świętego Krzyża", "mode": M_MONUMENT, "wall": "#e3d9c0", "roof": "#5d6e64"},
-	{"key": "staszic", "osm": "Pałac Staszica", "mode": M_MONUMENT, "wall": "#e6dcc4", "roof": "#6a8f80"},
-	{"key": "wszystkich", "osm": "Kościół Wszystkich Świętych", "model": true, "mode": M_MONUMENT, "wall": "#c6b186", "roof": "#96b8a4"},
-	{"key": "wizytki", "osm": "Kościół Wizytek", "model": true, "mode": M_MONUMENT, "wall": "#ecdfc0", "roof": "#6d8f7f"},
-	{"key": "karmelici", "osm": "Kościół Wniebowzięcia Najświętszej Maryi Panny i świętego Józefa Oblubieńca", "mode": M_MONUMENT, "wall": "#d9cba6", "roof": "#5e8f80"},
-	{"key": "zamoyski", "osm": "Pałac Zamoyskich", "mode": M_MONUMENT, "wall": "#e7dcba", "roof": "#6a6762"},
-	{"key": "mikulski55", "osm": "Kamienica Mikulskiego przy Nowym Świecie 55", "mode": M_MONUMENT, "wall": "#e3c9a2", "roof": "#6d625a"},
-	{"key": "mikulski53", "osm": "Kamienica Mikulskiego przy Nowym Świecie 53", "mode": M_MONUMENT, "wall": "#d8cfb6", "roof": "#6d625a"},
-	{"key": "burger", "osm": "Kamienica Bürgera", "mode": M_MONUMENT, "wall": "#e8d7a8", "roof": "#6f655d"},
-	{"key": "jasinski", "osm": "Kamienica Jasińskiego", "mode": M_MONUMENT, "wall": "#e5b9a0", "roof": "#6b6059"},
-	{"key": "kossakowski", "osm": "Pałac Kossakowskich", "mode": M_MONUMENT, "wall": "#efe3c4", "roof": "#6e6a64"},
-	# The LoD2 run for the whole U is centred in the open court, outside the mapped walls. A map-space
-	# point: re-check it after a LoD2 re-bake (the court must show grass, no LoD2 mass, in a city shot).
-	{"key": "potocki", "osm": "Pałac Potockich", "model": true, "run": [-669.55, -944.90],
-			"mode": M_MONUMENT, "wall": "#ede8dc", "roof": "#d0643a"},
-	{"key": "bristol", "osm": "Hotel Bristol", "mode": M_MONUMENT, "wall": "#e9e1c8", "roof": "#a9adb0", "model": true},
-	# Plac Bankowy (2026-11-02): the palaces round the square in their real colours.
-	# The Mac photo report (ratusz.md, 2026-11-02): pale ochre-cream walls under green copper;
-	# the colonnades, the portico and the rotunda are models (_build_ratusz, _build_gielda).
-	{"key": "ratusz", "osm": "Urząd Miasta Stołecznego Warszawy", "mode": M_MONUMENT, "wall": "#e6d6ae", "roof": "#7da894"},
-	{"key": "wojewodzki", "osm": "Mazowiecki Urząd Wojewódzki", "mode": M_MONUMENT, "wall": "#e6d6ae", "roof": "#7da894"},
-	{"key": "gielda", "osm": "Gmach Giełdy i Banku Polskiego", "mode": M_MONUMENT, "wall": "#e6d6ae", "roof": "#7da894"},
-	{"key": "arsenal", "osm": "Arsenał", "mode": M_MONUMENT, "wall": "#e8dfc6", "roof": "#8b5a44"},
-	{"key": "mniszchow", "osm": "Pałac Mniszchów", "mode": M_MONUMENT, "wall": "#e2cdb6", "roof": "#7a6a62"},
-	{"key": "landau", "osm": "Dom Bankowy Landaua", "mode": M_MONUMENT, "wall": "#d9b99e", "roof": "#6e6660"},
-	{"key": "kazimierzowski", "osm": "Pałac Kazimierzowski", "mode": M_MONUMENT, "wall": "#e2c77a", "roof": "#b5503a"},
-	# The University's campus (F's photos, 2026-11-15, docs/landmarks/specs/uw_kampus.md): the
-	# buildings in their real plaster under their real roofs; the Old Library's and Pałac Uruskich's
-	# fronts are models (old_town.gd _build_stara_buw, _build_uruski). OSM names them by faculty.
-	# LoD2 draws Uruski, the Tyszkiewicz palace and its annex as one model, centred outside Uruski's
-	# outline (`run`): the three take the cream (the Tyszkiewicz palace is pale stone, close enough)
-	# and the green copper roof F's photos 8047 and 8049 show behind Uruski's sculpture group.
-	{"key": "uruski", "osm": "Wydział Geografii i Studiów Regionalnych UW", "mode": M_MONUMENT, "wall": "#ebdcb6", "roof": "#86a894",
-			"run": [-469.4, -712.7]},
-	{"key": "stara_buw", "osm": "Stary BUW", "mode": M_MONUMENT, "wall": "#ede4c9", "roof": "#7aa08e"},
-	{"key": "uw_roch", "osm": "Instytut Kultury Polskiej UW", "mode": M_MONUMENT, "wall": "#eeebe2", "roof": "#8e908d"},
-	{"key": "uw_jezyki", "osm": "Centrum Nauczania Języków Obcych UW", "mode": M_MONUMENT, "wall": "#e9e9e3", "roof": "#9a9c9a"},
-	{"key": "uw_pomuzealny", "osm": "Wydział Historii UW", "mode": M_MONUMENT, "wall": "#e8e0c9", "roof": "#8a8d8a"},
-	{"key": "uw_szkola_glowna", "osm": "Wydział Archeologii UW", "mode": M_MONUMENT, "wall": "#e2c77e", "roof": "#b5553c"},
-	{"key": "uw_porektorski", "osm": "Wydział Kultur Azji i Afryki", "mode": M_MONUMENT, "wall": "#e8dcbc", "roof": "#b5553c"},
-	{"key": "uw_poseminaryjny", "osm": "Wydział Prawa i Administracji UW", "mode": M_MONUMENT, "wall": "#ece6d6", "roof": "#b65a3c"},
-	{"key": "uw_audytoryjny", "osm": "Wydział Nauk Politycznych i Studiów Międzynarodowych", "mode": M_MONUMENT, "wall": "#e8dfc8", "roof": "#8a8d8a"},
-	{"key": "uw_mineralogiczny", "osm": "Wydział Polonistyki UW", "mode": M_MONUMENT, "wall": "#e9dcc0", "roof": "#b5553c"},
-	{"key": "auditorium_maximum", "osm": "Auditorium Maximum", "model": true, "mode": M_MONUMENT, "wall": "#f0f0eb", "roof": "#9da0a5"},
-	{"key": "sejm", "osm": "Sejm RP", "mode": M_MONUMENT, "wall": "#e2e0d8", "roof": "#8d8f8c"},
-	# The Mac photo reports (2026-11-02): the masses in their stone; the fronts are models.
-	{"key": "filharmonia", "osm": "Filharmonia Narodowa", "mode": M_MONUMENT, "wall": "#e3ded2", "roof": "#8e9392"},
-	{"key": "teatr_polski", "osm": "Teatr Polski", "mode": M_MONUMENT, "wall": "#e2ddcd", "roof": "#76a08c"},
-	# Poczta Główna (the Mac photo report and F's look check, 2026-11-03): pale warm stone with a
-	# pink cast (POCZTA_WALL); its
-	# front, corner dome and glazed hall are the site's own model (_build_poczta).
-	{"key": "poczta", "osm": "Poczta Główna", "mode": M_MONUMENT, "wall": "#ecd2c2", "roof": "#77706b"},
-	# Politechnika's main building (F's photos, 2026-11-15, spec politechnika.md): cream plaster
-	# over a grey zinc roof; the main hall's glass roof (`keep`) keeps LoD2's own colour; the
-	# columned middle of the front on Plac Politechniki is the site's own model (_build_politechnika).
-	{"key": "politechnika", "osm": "Gmach Główny PW", "mode": M_MONUMENT, "wall": "#ece6d8", "roof": "#8b9094",
-			"keep": [Vector2(-958.0, 1459.0), Vector2(-914.0, 1459.0), Vector2(-914.0, 1508.0), Vector2(-958.0, 1508.0)]},
-	# Miodowa's and Senatorska's palaces from F's photos (2026-11-07, docs/landmarks/specs/miodowa.md):
-	# cream and pink plaster under tile-red roofs; Paca's roofs are green copper.
-	{"key": "branickich", "osm": "Pałac Branickich", "near": Vector2(-852.0, -1425.0), "mode": M_MONUMENT,
-			"wall": "#ecd7c2", "roof": "#a85f45"},
-	{"key": "mlodziejowski", "osm": "Pałac Młodziejowskiego", "mode": M_MONUMENT, "wall": "#f0e8d2", "roof": "#b3583c"},
-	{"key": "szaniawski", "osm": "Pałac Szaniawskich", "mode": M_MONUMENT, "wall": "#efe9db", "roof": "#a85f45"},
-	{"key": "chodkiewicz", "osm": "Pałac Chodkiewiczów", "mode": M_MONUMENT, "wall": "#eadfc4", "roof": "#a85f45"},
-	{"key": "arcybiskupi", "osm": "Pałac Arcybiskupi d. Pałac Borchów", "mode": M_MONUMENT, "wall": "#e8dcae", "roof": "#ad6446"},
-	{"key": "paca", "osm": "Pałac Paca", "mode": M_MONUMENT, "wall": "#ebe3cc", "roof": "#7fa391"},
-	{"key": "nobilium", "osm": "Collegium Nobilium", "mode": M_MONUMENT, "wall": "#e8dcc2", "roof": "#8c8f86"},
-
-	# Saski Crescent and Senator from F's photos (2026-11-07, docs/landmarks/specs/saski.md): the
-	# crescent's green-teal curtain wall (M_GLASS) and Senator's pale cladding with punched windows.
-	{"key": "saski", "osm": "Saski Crescent", "hull": true, "mode": M_GLASS, "wall": "#5f948f", "roof": "#7d8589"},
-	{"key": "senator", "osm": "Senator", "mode": M_SKIN + float(S_PUNCHED) / 16.0, "wall": "#dbd0bc", "roof": "#a3a7a8"},
-	# The office pass from F's photos (2026-11-07, docs/landmarks/specs/offices.md): Brama Zachodnia's apricot
-	# cladding, Proximo I's glass with ochre mullions, Proximo II's dark glass.
-	{"key": "brama_zach", "osm": "Brama Zachodnia", "hull": true, "mode": M_SKIN + float(S_PUNCHED) / 16.0, "wall": "#d9a27c", "roof": "#878d8f"},
-	{"key": "proximo1", "osm": "Proximo I", "hull": true, "mode": M_GLASS, "wall": "#667f93", "roof": "#6d7377"},
-	{"key": "proximo2", "osm": "Proximo II", "hull": true, "mode": M_SKIN + float(S_DARK) / 16.0, "wall": "#35495b", "roof": "#596168"},
-	# NBP's regional branch on Plac Powstańców from F's photos (2026-11-16, docs/landmarks/specs/nbp.md):
-	# the whole building is the site's own model (_build_nbp), dark folded panels over a glass ground floor.
-	{"key": "nbp", "osm": "NBP Oddział Okręgowy w Warszawie", "model": true, "mode": M_STONE, "wall": "#4d4446", "roof": "#6f7173"},
-	# The low Warecka connector has a separate OSM centre and three separate LoD2 centres.
-	{"key": "nbp_centrala", "osm": "Narodowy Bank Polski", "near": Vector2(-603.0, -177.0),
-			"model": true, "mode": M_STONE, "wall": "#e3ddcc", "roof": "#c4c6c3",
-			"runs": [[-593.1, -129.1], [-607.6, -123.95], [-589.15, -130.6], [-569.55, -134.8]]},
-	# The ministry's whole model keeps the named outline as its replacement zone.
-	{"key": "min_aktywow", "osm": "Ministerstwo Aktywów Państwowych", "model": true, "mode": M_STONE,
-			"wall": "#c5bfb1", "roof": "#535760"},
-	## The whole NIK headquarters takes the named Filtrowa 57 outline.
-	{"key": "nik", "osm": "Najwyższa Izba Kontroli", "model": true, "mode": M_STONE, "wall": "#d5cbb7", "roof": "#777a7b"},
-	{"key": "city_gate", "osm": "City Gate", "model": true, "mode": M_STONE, "wall": "#d8dedd", "roof": "#5c6063"},
-	# Both the LoD2 bounds centre and the OSM vertex mean fall in the open court.
-	{"key": "meridian", "osm": "Meridian", "model": true, "mode": M_STONE, "wall": "#c8beb0", "roof": "#938780",
-			"runs": [[-2657.45, -305.6], [-2661.72, -298.11]]},
-	{"key": "oxygen", "osm": "Oxygen", "model": true, "mode": M_STONE, "wall": "#a8a6a2", "roof": "#aaa49a"},
-	{"key": "crown_square", "osm": "Crown Square", "model": true, "mode": M_STONE, "wall": "#54738a", "roof": "#72777a", "photo_front": "b4389"},
-	{"key": "crown_tower", "osm": "Crown Tower", "model": true, "mode": M_STONE, "wall": "#527a7c", "roof": "#72777a", "photo_front": "b2770"},
-	{"key": "crown_point", "osm": "Crown Point", "model": true, "mode": M_STONE, "wall": "#bcbab3", "roof": "#72777a", "photo_front": "b2776"},
-	{"key": "wola_center", "osm": "Wola Center", "model": true, "mode": M_STONE, "wall": "#35414c", "roof": "#626956"},
-	{"key": "atrium2", "osm": "Atrium 2", "model": true, "mode": M_STONE, "wall": "#e4e7e7", "roof": "#c5c9cd"},
-	{"key": "mlt_west", "osm": "Mennica Legacy Tower Budynek Zachodni", "model": true, "mode": M_STONE,
-			"wall": "#547582", "roof": "#7e845d"},
-	{"key": "pereca", "osm": "Apartamenty Pereca", "model": true, "photo_front": "b5899",
-			"run": [-1989, 67], "mode": M_STONE, "wall": "#e6e4df", "roof": "#8a7659"},
-	{"key": "v_tower", "osm": "V Tower", "model": true, "mode": M_STONE, "wall": "#253b58", "roof": "#6a6d70"},
-	# The named court outline registers the whole model and drops the GUGiK run.
-	{"key": "sad_okregowy", "osm": "Sąd Okręgowy w Warszawie", "model": true,
-			"mode": M_STONE, "wall": "#dcd6c9", "roof": "#7d7f8c"},
-	# The mapped theatre registers here as a whole model, so its LoD2 run is replaced.
-	{"key": "powszechny", "osm": "Teatr Powszechny", "model": true, "mode": M_STONE, "wall": "#ebe8df", "roof": "#b9babc"},
-	# PKO BP's office on Marszałkowska by Nowogrodzka from Mapillary photos (2026-11-16,
-	# docs/landmarks/specs/pko_marszalkowska.md): light grey bands round the floors with blue ribbon
-	# glazing between them, not the dark glass box LoD2 gave it.
-	{"key": "pko_marszalkowska", "osm": "PKO BP", "mode": M_SKIN + float(S_RIBBON) / 16.0, "wall": "#4f7db8", "roof": "#8a9094"},
-	# Its neighbour Wolf Marszałkowska (the same photos): a glass tower with silver floor bands
-	# over a dark stone and glass base, not a dark punched block.
-	{"key": "wolf_marszalkowska", "osm": "Wolf Marszałkowska", "mode": M_SKIN + float(S_BANDS) / 16.0, "wall": "#5f7a90", "roof": "#596066"},
-	{"key": "mostowski", "osm": "Pałac Mostowskich", "model": true, "mode": M_STONE, "wall": "#eee3c9", "roof": "#9a9ba2"},
-	# The unnamed OSM retail partitions include the terrace behind the pavilion roofs.
-	{"key": "zaglebie_row", "model": true, "mode": M_STONE, "wall": "#663137", "roof": "#71917d",
-			"photo_front": "b7134",
-			# The concave north outline's vertex mean sits outside its own ring.
-			"run": [-2117.55, -1032.12],
-			"at": [Vector2(-2115.19, -1033.65), Vector2(-2111.33, -1029.83),
-				Vector2(-2107.51, -1025.78), Vector2(-2104.30, -1021.81),
-				Vector2(-2101.57, -1013.40), Vector2(-2099.30, -1009.20),
-				Vector2(-2095.90, -1002.90), Vector2(-2091.43, -994.52),
-				Vector2(-2088.05, -988.23), Vector2(-2085.78, -983.95),
-				Vector2(-2083.53, -979.73), Vector2(-2081.30, -975.55),
-				Vector2(-2079.05, -971.35), Vector2(-2075.36, -966.48)]},
-	{"key": "nowolipie17b", "model": true, "mode": M_STONE, "wall": "#d8ccb2", "roof": "#6a727c",
-			"at": [Vector2(-2076.95, -994.71)]},
-	{"key": "hotel_saski", "osm": "Hotel Saski", "model": true, "mode": M_STONE, "wall": "#f0f0ec", "roof": "#a9b3bf", "photo_front": "b12827"},
-	{"key": "muzeum_niepodleglosci", "osm": "Muzeum Niepodległości", "model": true, "mode": M_STONE, "wall": "#f3f2ee", "roof": "#c2d1c3"},
-	{"key": "muzeum_etnograficzne", "model": true, "mode": M_STONE,
-			"at": [Vector2(-830, -446), Vector2(-770, -459), Vector2(-803, -440), Vector2(-787, -443)],
-			"run": [-817.14, -430.74], "wall": "#eadac1", "roof": "#888d90"},
-	{"key": "radisson_coll", "osm": "Radisson Collection Hotel", "model": true, "mode": M_STONE,
-			"wall": "#c6c8c3", "roof": "#c4c7c6", "photo_front": "b784"},
-	# Atelier is named in buildings. Its main outline and east core ride in site_parts.
-	{"key": "atelier", "at": [Vector2(-1255, -217), Vector2(-1215, -229)],
-			"model": true, "mode": M_STONE, "wall": "#e4e4df", "roof": "#cbcdca"},
-	{"key": "ethos", "osm": "Ethos", "model": true, "mode": M_STONE,
-			"wall": "#d6c6a9", "roof": "#9ba9b0", "photo_front": "b736"},
-	{"key": "min_funduszy", "osm": "Ministerstwo Funduszy i Polityki Regionalnej", "model": true,
-			"mode": M_STONE, "wall": "#cfd2d2", "roof": "#bcc2c5"},
-	# The OSM vertex mean sits in the gap beside the narrow prow.
-	{"key": "nautilus", "osm": "Nautilus", "model": true, "mode": M_STONE,
-			"wall": "#687079", "roof": "#a6a094", "photo_front": "b441",
-			"run": [-416.4, 484.25]},
-	{"key": "sienna_center", "osm": "Sienna Center", "model": true, "mode": M_STONE, "wall": "#c5c3b9", "roof": "#60646a"},
-	{"key": "klif", "osm": "Klif", "model": true, "mode": M_STONE,
-			"at": [Vector2(-2984, -1514), Vector2(-3027, -1513)],
-			"wall": "#a4acb4", "roof": "#868c95", "photo_front": "b1095"},
-	# The centre of the LoD2 bounds sits in the open elbow.
-	{"key": "feniks", "osm": "Feniks", "model": true, "mode": M_STONE, "wall": "#c8c3b5", "roof": "#62666c",
-			"run": [-2048.65, 363.95]},
-	{"key": "kemal", "at": [Vector2(-1653.07, 815.68)], "model": true, "mode": M_STONE,
-			"wall": "#b6ac9b", "roof": "#45474a"},
-	{"key": "jer85", "osm": "Kamienica Mikołaja Szelechowa", "at": [Vector2(-1588.93, 785.94)],
-			"model": true, "mode": M_STONE, "wall": "#e3cc90", "roof": "#686266", "photo_front": "b12625"},
-	# The elevated passage has no ground polygon. Claim its OSM centre beside the office run.
-	{"key": "jer87", "at": [Vector2(-1624.99, 779.11)], "runs": [[-1616.57, 761.50]],
-			"model": true, "mode": M_STONE, "wall": "#bab7ac", "roof": "#606468", "photo_front": "b10371"},
-	{"key": "jer91", "at": [Vector2(-1693.07, 787.39), Vector2(-1680.72, 826.41)],
-			"model": true, "mode": M_STONE, "wall": "#cbb795", "roof": "#646267", "photo_front": "b7696"},
-	{"key": "prosta_office", "osm": "Prosta Office Center", "model": true, "mode": M_STONE,
-			"wall": "#bbc5c7", "roof": "#c6c9c8"},
-	{"key": "zegar", "osm": "Kamienica pod Zegarem", "model": true, "mode": M_STONE,
-			"wall": "#e4e0d6", "roof": "#836d65"},
-	{"key": "sanepid", "osm": "Wojewódzka Stacja Sanitarno-Epidemiologiczna", "model": true, "mode": M_STONE,
-			"wall": "#bfb9ab", "roof": "#54565a"},
-	{"key": "kai", "osm": "Katolicka Agencja Informacyjna", "model": true, "mode": M_STONE,
-			"wall": "#c8c5bd", "roof": "#777875"},
-	# The Architecture L leaves both the LoD2 bounds centre and the OSM vertex mean in the garden.
-	{"key": "architektura", "osm": "Gmach Architektury", "model": true, "mode": M_STONE,
-			"wall": "#d6cbb7", "roof": "#626b78", "runs": [[-744.11, 1322.06], [-747.90, 1304.66]],
-			"photo_front": "b1372"},
-	{"key": "inz_srodowiska", "osm": "Gmach Inżynierii Środowiska", "model": true, "mode": M_STONE,
-			"wall": "#b6b1a6", "roof": "#555a61", "run": [-1099.92, 1479.48]},
-	{"key": "ncs", "osm": "Narodowe Centrum Sportu", "at": [Vector2(1378, -791)],
-			"model": true, "mode": M_STONE, "wall": "#d2cec0", "roof": "#7b7d87"},
-	# The rear projection is drawn from the hall's frame. Claim only its shell centre in the
-	# replacement zone so an existing sector index also finds the complete site by name.
-	{"key": "wschodnia_podm", "osm": "Warszawa Wschodnia (podmiejski)", "run": [1955.5, -1875.0],
-			"model": true, "mode": M_STONE, "wall": "#b8ada0", "roof": "#8c867a"},
-	{"key": "torwar2", "osm": "Torwar II", "model": true, "mode": M_STONE,
-			"wall": "#c4c2b9", "roof": "#a35f62"},
-	{"key": "dosir", "osm": "DOSIR \"Prawy Brzeg\"", "model": true, "mode": M_STONE,
-			"wall": "#87888b", "roof": "#e2e2df"},
-	{"key": "szpital_praski", "osm": "Budynek A", "near": Vector2(339, -1941),
-			"model": true, "mode": M_STONE, "wall": "#e4e0d7", "roof": "#bdc2c8",
-			"run": [347.58, -1947.60]},
-	{"key": "cyfryzacja", "osm": "Ministerstwo Cyfryzacji", "model": true,
-			"mode": M_STONE, "wall": "#d7d6cf", "roof": "#8a9199"},
-	# Both centres fall in the yard beside the narrow west range.
-	{"key": "krakowiacy", "osm": "Kamienica \"Krakowiacy i Górale\"", "model": true, "mode": M_STONE,
-			"wall": "#ddd9d0", "roof": "#686a70", "runs": [[-195.24, 956.99], [-196.48, 959.01]]},
-	# The two houses share a LoD2 style run. Its bounds centre is between their plots.
-	{"key": "dom_oficerski", "osm": "Dom Oficerski Funduszu Kwaterunku Wojskowego", "model": true,
-			"mode": M_STONE, "wall": "#f1f3f0", "roof": "#af6156", "run": [431.71, 1089.91]},
-	{"key": "breslauer", "osm": "Kamienica Leona Breslauera", "model": true, "mode": M_STONE,
-			"wall": "#b9b4a8", "roof": "#555661"},
-]
 
 
 func _find_skins() -> void:
@@ -683,16 +441,8 @@ func _piure_free(list: Array, own: Array, su: float, y0: float, y1: float) -> bo
 		if float(r[2]) > su - h and float(r[1]) < su + h:
 			return false
 	return true
-
-
-# --- Kamienica Pod Gigantami (F, 2026-11-06): spec docs/landmarks/specs/gigantami.md ------------
-
-const GG_OUTLINE := [2.6, 757.7, 4.1, 766.2, -3.0, 767.5, -6.0, 768.0, -6.5, 767.5, -15.6, 769.0, -15.0, 773.6, -14.0, 773.5,
-		-13.4, 774.2, -13.2, 777.5, -12.7, 778.1, -12.2, 781.6, -12.7, 782.3, -14.0, 782.4, -13.6, 784.8, -11.5, 786.3,
-		-9.9, 784.3, -3.9, 783.6, -4.1, 782.3, -0.6, 781.8, 6.5, 780.4, 7.9, 788.7, -27.7, 793.6, -31.8, 764.9, -32.1, 763.1]
 const GG_N := Vector2(-32.1, 763.1)  # the street front's north corner, on Aleje Ujazdowskie
 const GG_S := Vector2(-27.7, 793.6)
-const GG_STONE := Color("#b5ae9f")
 const GG_BASE := Color("#a29b8c")
 const GG_PALE := Color("#cfc8b8")
 const GG_GLASS := Color("#2e3840")
@@ -773,16 +523,9 @@ func _build_gigantami(site: Dictionary) -> void:
 	_lbox(mid, 1.7, 2.7, 0.1, g + 5.84, g + 6.7, GG_PALE)
 	_lbox(mid - 2.65, 1.0, 0.1, 0.72, g + 5.84, g + 6.7, GG_PALE)
 	_lbox(mid + 2.65, 1.0, 0.1, 0.72, g + 5.84, g + 6.7, GG_PALE)
-
-
-# --- Szpitalna 5 (F's photos, 2026-11-06): spec docs/landmarks/specs/szpitalna5.md --------------
-
-const SZ_OUTLINE := [-669.3, 128.2, -673.5, 120.4, -673.2, 120.3, -677.4, 112.8, -679.6, 106.5, -644.4, 93.2, -643.4, 92.8,
-		-636.4, 105.1, -634.7, 108.2, -627.5, 120.5, -641.8, 126.5, -655.0, 131.9, -665.1, 136.1]
 const SZ_CORNER := Vector2(-643.4, 92.8)  # Szpitalna meets Przeskok
 const SZ_SOUTH := Vector2(-627.5, 120.5)
 const SZ_WEST := Vector2(-679.6, 106.5)
-const SZ_WALL := Color("#e8c9a6")
 const SZ_WHITE := Color("#f1ece0")
 const SZ_BASE := Color("#e6dfd1")
 const SZ_GLASS := Color("#2e3a44")
@@ -839,20 +582,10 @@ func _build_szpitalna5(site: Dictionary) -> void:
 	_g = _ground_under(_pts(SZ_OUTLINE))
 	_sz_front(SZ_SOUTH, SZ_CORNER, 10, [3, 7], -1)
 	_sz_front(SZ_CORNER, SZ_WEST, 12, [], 1)
-
-
-# --- Kamienica Wedla (F's photos, 2026-11-06): spec docs/landmarks/specs/wedel.md ---------------
-
-const WD_OUTLINE := [-635.4, 66.8, -597.4, 53.2, -593.1, 65.7, -592.5, 67.3, -602.6, 71.1, -602.3, 71.9, -607.1, 73.6, -607.4, 72.9,
-		-611.9, 74.5, -612.4, 74.3, -613.4, 71.3, -616.5, 72.4, -616.6, 73.3, -616.7, 74.0, -616.1, 74.2, -614.6, 77.0, -615.0, 78.3,
-		-614.2, 79.7, -613.6, 80.6, -611.6, 81.5, -603.4, 78.6, -602.7, 78.6, -602.2, 80.8, -599.9, 80.0, -599.3, 80.4, -598.3, 83.3,
-		-611.5, 88.0, -622.2, 91.8, -623.7, 92.7, -627.5, 86.4, -636.7, 70.1, -636.4, 70.0, -635.7, 67.9, -635.4, 67.1]
 const WD_CORNER := Vector2(-636.2, 67.0)  # the corner under the zebra
 const WD_EAST := Vector2(-597.4, 53.2)  # the Górskiego front's far end
 const WD_SOUTH := Vector2(-623.7, 92.7)  # the Szpitalna front's far end
-const WD_WHITE := Color("#efe9dc")
 const WD_SHADE := Color("#d9d1c0")
-const WD_ZINC := Color("#71828a")
 const WD_BAND := Color("#6a5f53")
 const WD_AWNING := Color("#6e2a2e")
 const WD_GLASS := Color("#2c3640")
@@ -955,14 +688,8 @@ func _build_wedel(site: Dictionary) -> void:
 		_lbox(-0.4, v, 0.55, 0.55, g + WD_EAVE, g + WD_EAVE + 3.2, white)
 		_lbox(-0.4, v, 0.32, 0.32, g + WD_EAVE + 3.2, g + WD_EAVE + 3.9, WD_ZINC)
 	_wd_zebra(_w(-2.8, 0.0), g + WD_EAVE + 4.6)
-
-
-# --- Kamienica Ławrynowicza (F's photos, 2026-11-06): spec docs/landmarks/specs/lawrynowicz.md --
-
-const LW_OUTLINE := [-27.4, 795.5, -27.7, 793.6, 7.9, 788.7, 10.8, 788.4, 15.3, 812.6, -23.5, 820.1]
 const LW_N := Vector2(-27.4, 795.5)  # the street front on Aleje Ujazdowskie
 const LW_S := Vector2(-23.5, 820.1)
-const LW_BRICK := Color("#d8b67a")
 const LW_RED := Color("#a7523a")
 const LW_STONE := Color("#d9c9a4")
 const LW_GLASS := Color("#2c3944")
@@ -1045,15 +772,8 @@ func _build_lawrynowicz(site: Dictionary) -> void:
 	_lbox(mid, -0.5, mid - 5.0, 0.03, g + LW_EAVE + 1.0, g + LW_EAVE + 1.08, LW_IRON)
 	for k in 14:
 		_lbox(5.2 + k * (width - 10.4) / 13.0, -0.5, 0.03, 0.03, g + LW_EAVE + 0.1, g + LW_EAVE + 1.0, LW_IRON)
-
-
-# --- Aleje Ujazdowskie 47 (F's photos, 2026-11-06): spec docs/landmarks/specs/ujazdowskie47.md --
-
-const U47_OUTLINE := [-63.4, 769.7, -60.0, 788.5, -78.1, 793.4, -91.9, 797.1, -94.8, 797.9, -95.1, 795.4, -94.1, 794.3, -94.0, 792.9,
-		-93.4, 787.1, -89.8, 787.5, -87.5, 788.5, -73.8, 784.7, -75.4, 774.6, -75.8, 774.3, -76.2, 771.6, -75.9, 771.6]
 const U47_S := Vector2(-60.0, 788.5)
 const U47_N := Vector2(-63.4, 769.7)
-const U47_WALL := Color("#6c6f70")
 const U47_BASE := Color("#5a5d5f")
 const U47_TRIM := Color("#7c7f80")
 const U47_FRAME := Color("#e4e0d6")
@@ -1356,12 +1076,6 @@ func _pf_extras(f: Dictionary, d: Dictionary, width: float, h: float, gf: float,
 			_lbox(u, -0.68, 0.38, 0.03, g + h + 0.15, g + h + 1.2, Color("#2c3640"), _lit(u, h + 1.0))
 			_lbox(u, -1.3, 0.82, 0.72, g + h + 1.5, g + h + 1.7, roof, M_STONE)
 			_lbox(u, -1.3, 0.5, 0.5, g + h + 1.7, g + h + 2.0, roof, M_STONE)
-
-
-# --- The Tides (F's photos, 2026-11-06): spec docs/landmarks/specs/tides.md ---------------------
-
-const TD_OUTLINE := [1073.6, 101.5, 1069.7, 91.6, 1065.0, 83.1, 1049.8, 55.4, 1046.6, 46.0, 1043.7, 38.6, 1044.9, 37.9, 1043.1, 34.6,
-		1037.5, 23.9, 1028.1, 7.3, 1043.0, -1.1, 1058.4, 25.7, 1068.7, 43.3, 1075.7, 56.9, 1077.8, 60.6, 1092.7, 83.9, 1101.4, 101.8, 1080.7, 113.3]
 ## The two long fronts as the street and the river see them, ends included, each with the outside on
 ## the frame's +v: the street side from the cantilever south, the river side back north.
 const TD_FACES := [[1028.1, 7.3, 1037.5, 23.9], [1037.5, 23.9, 1043.7, 38.6], [1043.7, 38.6, 1049.8, 55.4], [1049.8, 55.4, 1065.0, 83.1],
@@ -1549,7 +1263,6 @@ func _build_scena_relax(site: Dictionary) -> void:
 	for k in 7:
 		_lbox(1.2 + k * (width - 2.4) / 6.0, 0.15, 0.12, 0.12, g, g + 3.9, concrete.darkened(0.2))
 	_collide_raw(site)
-
 
 
 ## F's ask (2026-11-07, eleven photos: three drone views and a courtyard of the estate, five of the

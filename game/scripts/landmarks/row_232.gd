@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/row_231.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## Row 232 whole-building landmarks for Praga, Muranów, Powiśle, Wola and Ochota.
 ## The volumes, colour references and facade plans are in specs m11–m15.
 
