@@ -43,6 +43,7 @@ import base64
 import glob
 import gzip
 import json
+import math
 import os
 import re
 import struct
@@ -54,6 +55,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 OUT_MD = os.path.join(ROOT, 'build', 'models', 'TRACKER.md')
 PACK_BYTES = 1 << 20
+# The whole site's GLB packs (audit, 7 Dec: 123 MB once the walls carried the game's UVs): a ceiling the
+# build fails over, so a later change cannot double the site's size unnoticed.
+MAX_GLB_BYTES = 140_000_000
 REPO_URL = 'https://github.com/LubomirOlshansky/AroundWarsaw/blob/main/'
 
 STATUS = [  # key, label, colour (the map dots and chips)
@@ -719,34 +723,49 @@ def mass_tris(outline, y0, y1, wall, roof):
         pts.pop()
     hexc = lambda h: bytes(int(h.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4)) + b'\xff'
     cw, cr = hexc(wall), hexc(roof)
-    pos, cols, codes = [], b'', []
-    def v(x, y, z, c, code):
+    pos, cols, codes, uvs, tops = [], b'', [], [], []
+    def v(x, y, z, c, code, u=-1.0, h=-1.0):
         nonlocal cols
         pos.extend((x, y, z))
         cols += c
         codes.append(code)
+        uvs.extend((u, h))
+        tops.append(y1 - y0)
     n = len(pts)
+    seed = (abs(hash(tuple(outline[:4]))) % 997) / 997.0
+    run = 0.0
     for i in range(n):
         a, b = pts[i], pts[(i + 1) % n]
-        for (x, y, z) in ((a[0], y0, a[1]), (b[0], y0, b[1]), (b[0], y1, b[1]), (a[0], y0, a[1]), (b[0], y1, b[1]), (a[0], y1, a[1])):
-            v(x, y, z, cw, 0.5)  # a style seed under 2: plain wall, a share of lit windows at night
+        u0, u1 = run, run + math.hypot(b[0] - a[0], b[1] - a[1])
+        run = u1
+        for (x, y, z, u) in ((a[0], y0, a[1], u0), (b[0], y0, b[1], u1), (b[0], y1, b[1], u1),
+                             (a[0], y0, a[1], u0), (b[0], y1, b[1], u1), (a[0], y1, a[1], u0)):
+            v(x, y, z, cw, seed, u, y - y0)  # a style seed under 1: the game's generic facade (windows, shop band)
     for t in ear_clip(pts):
         for j in t:
-            v(pts[j][0], y1, pts[j][1], cr, 3.0)
-    return pos, cols, codes
+            v(pts[j][0], y1, pts[j][1], cr, seed)
+    return pos, cols, codes, uvs, tops
 
 
 def glb_from_bin(path, cx, cz, extra=None):
-    """export_sites.gd's dump -> GLB bytes: welded, int16 positions (KHR_mesh_quantization),
-    uint8 colours, the material code * 256 as uint16 TEXCOORD_0. Returns (bytes, tris, offset, scale)."""
+    """export_sites.gd's dump -> GLB bytes: welded, int16 positions (KHR_mesh_quantization), uint8
+    colours (alpha < 0.75 = glass), float TEXCOORD_0 = the game's UV (metres along the wall and up) and
+    float TEXCOORD_1 = its UV2 (material code or style seed, the wall's top): what building.gdshader
+    draws windows and fronts from (the viewer runs a port of it). Returns (bytes, tris, y0)."""
     raw = open(path, 'rb').read()
     n = struct.unpack_from('<I', raw, 0)[0]
     pos = struct.unpack_from('<%df' % (n * 3), raw, 4)
     cols = raw[4 + n * 12: 4 + n * 16]
     codes = struct.unpack_from('<%df' % n, raw, 4 + n * 16)
+    if len(raw) >= 4 + n * 32:
+        uvs = struct.unpack_from('<%df' % (n * 2), raw, 4 + n * 20)
+        tops = struct.unpack_from('<%df' % n, raw, 4 + n * 28)
+    else:  # an older dump: no UVs, so no windows drawn
+        uvs, tops = (-1.0,) * (n * 2), (0.0,) * n
     if extra:
-        ep, ec, eo = extra(min(pos[1::3]), max(pos[1::3]))
-        pos, cols, codes, n = tuple(pos) + tuple(ep), cols + ec, tuple(codes) + tuple(eo), n + len(eo)
+        ep, ec, eo, eu, et = extra(min(pos[1::3]), max(pos[1::3]))
+        pos, cols, codes = tuple(pos) + tuple(ep), cols + ec, tuple(codes) + tuple(eo)
+        uvs, tops, n = tuple(uvs) + tuple(eu), tuple(tops) + tuple(et), n + len(eo)
     ys = pos[1::3]
     y0 = min(ys)
     xs = [p - cx for p in pos[0::3]]
@@ -757,8 +776,9 @@ def glb_from_bin(path, cx, cz, extra=None):
     weld, verts, idx = {}, [], []
     for i in range(n):
         qx, qy, qz = round(xs[i] / scale), round(ys[i] / scale), round(zs[i] / scale)
-        code = min(65535, max(0, round(codes[i] * 256)))
-        key = (qx, qy, qz, cols[i * 4:i * 4 + 4], code)
+        # UVs to a millimetre, the code to 1/65536 (a house's type and seed share it), the top to a centimetre.
+        key = (qx, qy, qz, cols[i * 4:i * 4 + 4], round(uvs[i * 2], 3), round(uvs[i * 2 + 1], 3),
+               round(codes[i], 5), round(tops[i], 2))
         j = weld.get(key)
         if j is None:
             j = weld[key] = len(verts)
@@ -773,13 +793,14 @@ def glb_from_bin(path, cx, cz, extra=None):
     nv = len(verts)
     p_buf = b''.join(struct.pack('<hhhh', v[0], v[1], v[2], 0) for v in verts)
     c_buf = b''.join(v[3] for v in verts)
-    u_buf = b''.join(struct.pack('<HH', v[4], 0) for v in verts)
+    u_buf = b''.join(struct.pack('<ff', v[4], v[5]) for v in verts)
+    s_buf = b''.join(struct.pack('<ff', v[6], v[7]) for v in verts)
     big = nv > 65535
     i_buf = struct.pack('<%d%s' % (len(tri), 'I' if big else 'H'), *tri)
     if len(i_buf) % 4:
         i_buf += b'\0' * (4 - len(i_buf) % 4)
     views, off = [], 0
-    for b, stride in ((p_buf, 8), (c_buf, 4), (u_buf, 4), (i_buf, None)):
+    for b, stride in ((p_buf, 8), (c_buf, 4), (u_buf, 8), (s_buf, 8), (i_buf, None)):
         v = {'buffer': 0, 'byteOffset': off, 'byteLength': len(b)}
         if stride:
             v['byteStride'] = stride
@@ -795,21 +816,78 @@ def glb_from_bin(path, cx, cz, extra=None):
         'extensionsUsed': ['KHR_mesh_quantization'], 'extensionsRequired': ['KHR_mesh_quantization'],
         'scene': 0, 'scenes': [{'nodes': [0]}],
         'nodes': [{'mesh': 0, 'scale': [scale, scale, scale]}],
-        'meshes': [{'primitives': [{'attributes': {'POSITION': 0, 'COLOR_0': 1, 'TEXCOORD_0': 2}, 'indices': 3}]}],
+        'meshes': [{'primitives': [{'attributes': {'POSITION': 0, 'COLOR_0': 1, 'TEXCOORD_0': 2, 'TEXCOORD_1': 3}, 'indices': 4}]}],
         'accessors': [
             {'bufferView': 0, 'componentType': 5122, 'count': nv, 'type': 'VEC3', 'min': qmin, 'max': qmax},
             {'bufferView': 1, 'componentType': 5121, 'normalized': True, 'count': nv, 'type': 'VEC4'},
-            {'bufferView': 2, 'componentType': 5123, 'count': nv, 'type': 'VEC2'},
-            {'bufferView': 3, 'componentType': 5125 if big else 5123, 'count': len(tri), 'type': 'SCALAR'},
+            {'bufferView': 2, 'componentType': 5126, 'count': nv, 'type': 'VEC2'},
+            {'bufferView': 3, 'componentType': 5126, 'count': nv, 'type': 'VEC2'},
+            {'bufferView': 4, 'componentType': 5125 if big else 5123, 'count': len(tri), 'type': 'SCALAR'},
         ],
         'bufferViews': views, 'buffers': [{'byteLength': off}],
     }
     js = json.dumps(gl, separators=(',', ':')).encode()
     js += b' ' * ((4 - len(js) % 4) % 4)
-    body = p_buf + c_buf + u_buf + i_buf
+    body = p_buf + c_buf + u_buf + s_buf + i_buf
     glb = struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(body))
     glb += struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(body), 0x004E4942) + body
     return glb, len(tri) // 3, round(y0, 2)
+
+
+# The game's building shader, ported for the viewer (game_shader): the uniforms the game sets each frame
+# from the time of day become the viewer's, the per-material settings keep their defaults, and the
+# street-lamp maps, ghost and tunnel cut (the drive's, not the model's) are left out.
+NIGHT_UNIFORMS = 'uniform float lights_on, daylight; uniform vec3 sky_colour, night_sky; uniform vec4 night_share, night_hours; uniform float uTime; uniform vec4 floodlit;\n'
+
+
+def strip_block(src, head):
+    """src without the function that starts with `head` (to its closing brace)."""
+    i = src.find(head)
+    if i < 0:
+        return src
+    j, depth = src.index('{', i), 0
+    for k in range(j, len(src)):
+        depth += {'{': 1, '}': -1}.get(src[k], 0)
+        if depth == 0:
+            return src[:i] + src[k + 1:]
+    return src
+
+
+def game_shader():
+    """building.gdshader's functions (facade, house_facade, old_town_facade, landmark, roof_surface and
+    their helpers) as WebGL2 GLSL for the viewer, generated from the game's own file at every build so the
+    two never drift. Comments are dropped (the page is public and smaller without them)."""
+    def body(rel):
+        t = read(rel)
+        t = re.sub(r'/\*.*?\*/', '', t, flags=re.S)
+        return '\n'.join(re.sub(r'\s*//.*$', '', ln) for ln in t.split('\n'))
+    common = body('game/shaders/common.gdshaderinc')
+    src = body('game/shaders/building.gdshader')
+    src = strip_block(strip_block(src, 'void vertex()'), 'void fragment()')
+    out = []
+    for ln in src.split('\n'):
+        st = ln.strip()
+        if st.startswith(('shader_type', 'render_mode', '#include', 'varying ')) or not st:
+            continue
+        m = re.match(r'(?:global\s+)?uniform\s+(\w+)\s+(\w+)\s*(?::[^=;]*)?(?:=\s*([^;]+))?;', st)
+        if m:
+            typ, name, val = m.groups()
+            if name in ('floodlit',):
+                continue
+            if val is None:
+                val = {'float': '0.0', 'int': '0'}.get(typ, typ + '(0.0)')
+            out.append('const %s %s = %s;' % (typ, name, val))
+            continue
+        out.append(ln)
+    glsl = ('#define TIME uTime\n#define PI 3.14159265359\n#define TAU 6.28318530718\n' + NIGHT_UNIFORMS
+            + 'varying vec3 world_pos; varying vec2 style; varying vec3 world_n;\n'
+            + 'vec3 lamp_light(vec2 xz) { return vec3(0.0); }\n'
+            + '\n'.join(x for x in common.split('\n') if x.strip()) + '\n' + '\n'.join(out))
+    # Names Godot's shader language allows but GLSL ES reserves.
+    glsl = re.sub(r'\b(patch|sample|input|output|filter|active|common|partition|resource|buffer|shared|half|fixed|long|short|'
+                  r'double|class|union|enum|this|interface|external|template|cast|namespace|using|goto|typedef|sizeof|asm|'
+                  r'inline|noinline|volatile|public|static|extern|superp|unsigned|subroutine)\b', r'\1_', glsl)
+    return re.sub(r'\n\s*\n', '\n', glsl)
 
 
 def open_prs():
@@ -924,12 +1002,16 @@ def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False, map_path=''):
         json.dump(payload, f, ensure_ascii=False, separators=(',', ':'))
     with open(os.path.join(ROOT, 'tools', 'model_viewer.html'), encoding='utf-8') as f:
         html = f.read()
+    html = html.replace('/*GAME_SHADER*/', game_shader().replace('\\', '\\\\').replace('`', ''))
     with open(os.path.join(out_dir, 'index.html'), 'w', encoding='utf-8') as f:
         f.write(html)
     leaks = guard(out_dir)
     if leaks:
         raise SystemExit('model_tracker: the viewer would publish what it must not:\n  ' + '\n  '.join(leaks))
     total = sum(len(b) for b in packs)
+    if not only and total > MAX_GLB_BYTES:
+        raise SystemExit('model_tracker: the GLB packs are %.1f MB, over the %.0f MB ceiling (MAX_GLB_BYTES): '
+                         'shrink the models or raise it on purpose' % (total / 1e6, MAX_GLB_BYTES / 1e6))
     print('model_tracker: viewer in %s, %d models in %d packs, %.1f MB of GLB' % (out_dir, len(models), len(packs), total / 1e6))
 
 

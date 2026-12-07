@@ -8,8 +8,10 @@ extends SceneTree
 ##   block or quiet; x, z the box centre, w, d its size in metres). Keys that repeat (a street block
 ##   split in parts) are listed once with `parts`.
 ## --dump writes DIR/KEY.bin per site that builds triangles, for model_tracker.py to turn into GLB:
-##   u32 vertex count N, then N x 3 f32 positions, N x 4 u8 colours (sRGB), N x f32 material codes
-##   (UV2.x: building.gdshader's M_* codes, which the viewer's night look reads).
+##   u32 vertex count N, then N x 3 f32 positions, N x 4 u8 colours (sRGB; alpha < 0.75 marks glass),
+##   N x f32 material codes (UV2.x: building.gdshader's M_* codes or a house's style seed), N x 2 f32 UV
+##   (metres along the wall and up; roofs -1) and N x f32 UV2.y (the wall's top): everything
+##   building.gdshader draws windows, shop fronts and panes from, which the viewer runs as a port.
 ## --zones writes PATH as JSON {key: [[x0, z0, x1, z1, ...], ...]}: every outline a site claims (all parts),
 ##   for tools/front_needs.py, which must test outlines, not boxes (a riverside site's box covers 2 km²).
 ## Prints `export_sites: N sites, M dumped` and exits 0; exit 1 when the map can't be read.
@@ -22,17 +24,31 @@ const Fakes := preload("res://tools/fakes.gd")
 ## The mesh check's recorder, keeping each vertex's colour too (the probe drops it).
 class ColourRecorder extends MeshQuality.Recorder:
 	var cols := PackedByteArray()
+	var uvs := PackedFloat32Array()
+	var tops := PackedFloat32Array()
 	var _c := Color.WHITE
+	var _uv := Vector2(-1.0, -1.0)
+	var _top := 0.0
 
 	func set_color(c: Color) -> void:
 		_c = c
+
+	func set_uv(uv: Vector2) -> void:
+		_uv = uv
+
+	func set_uv2(uv2: Vector2) -> void:
+		super.set_uv2(uv2)
+		_top = uv2.y
 
 	func add_vertex(p: Vector3) -> void:
 		super.add_vertex(p)
 		cols.append(clampi(roundi(_c.r * 255.0), 0, 255))
 		cols.append(clampi(roundi(_c.g * 255.0), 0, 255))
 		cols.append(clampi(roundi(_c.b * 255.0), 0, 255))
-		cols.append(255)
+		cols.append(clampi(roundi(_c.a * 255.0), 0, 255))
+		uvs.append(_uv.x)
+		uvs.append(_uv.y)
+		tops.append(_top)
 
 	func add_mesh(mesh: Mesh) -> void:
 		super.add_mesh(mesh)
@@ -40,15 +56,24 @@ class ColourRecorder extends MeshQuality.Recorder:
 		for s in mesh.get_surface_count():
 			var a := mesh.surface_get_arrays(s)
 			var cc: Variant = a[Mesh.ARRAY_COLOR]
+			var uu: Variant = a[Mesh.ARRAY_TEX_UV]
+			var u2: Variant = a[Mesh.ARRAY_TEX_UV2]
 			var idx: Variant = a[Mesh.ARRAY_INDEX]
 			var n: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 			var count: int = (idx as PackedInt32Array).size() if idx != null else n
 			for k in count:
 				var i: int = (idx as PackedInt32Array)[k] if idx != null else k
 				var c: Color = (cc as PackedColorArray)[i] if cc != null else Color(0.75, 0.73, 0.70)
-				cols.append_array(PackedByteArray([roundi(c.r * 255.0), roundi(c.g * 255.0), roundi(c.b * 255.0), 255]))
+				cols.append_array(PackedByteArray([roundi(c.r * 255.0), roundi(c.g * 255.0), roundi(c.b * 255.0), roundi(c.a * 255.0)]))
+				var t: Vector2 = (uu as PackedVector2Array)[i] if uu != null else Vector2(-1.0, -1.0)
+				uvs.append(t.x)
+				uvs.append(t.y)
+				tops.append((u2 as PackedVector2Array)[i].y if u2 != null else 0.0)
 		while cols.size() < pos.size() * 4:
 			cols.append(190)
+		while tops.size() < pos.size():
+			uvs.append_array(PackedFloat32Array([-1.0, -1.0]))
+			tops.append(0.0)
 
 
 func _initialize() -> void:
@@ -118,6 +143,8 @@ func _initialize() -> void:
 			out.store_buffer(flat.to_byte_array())
 			out.store_buffer(rec.cols.slice(0, rec.pos.size() * 4))
 			out.store_buffer(rec.codes.to_byte_array())
+			out.store_buffer(rec.uvs.to_byte_array())
+			out.store_buffer(rec.tops.to_byte_array())
 			out.close()
 			dumped += 1
 	map.free()
