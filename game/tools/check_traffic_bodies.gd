@@ -27,7 +27,7 @@ var verbose := false
 
 
 ## Dry ground for the landing spot search, with no static obstacles.
-class LandingMap extends Node3D:
+class LandingMap extends Fakes.FlatMap:
 	func drive_height(_x: float, _z: float, _near_y: float) -> float:
 		return 0.0
 
