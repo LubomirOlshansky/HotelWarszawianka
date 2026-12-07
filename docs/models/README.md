@@ -60,7 +60,12 @@ status, approach, sources, spec and code links. The walls are drawn by the game'
 `game_shader()` turns `game/shaders/building.gdshader` (with `common.gdshaderinc`) into WebGL2 GLSL at
 every build, so the windows, shop fronts, panes, glass, roofs, floodlit Palace and night windows are the
 game's, not a copy that drifts. Left out: the street-lamp wash (the lamp maps are the map's, not the
-model's), the ghost and tunnel cuts, and the game's lighting (the viewer lights with a plain sun). The
+model's), the ghost and tunnel cuts, and the game's lighting (the viewer lights with a plain sun). The port is
+plain text substitution and is not compiled at build time: a game shader edit it cannot carry (a new
+Godot-only built-in, a GLSL reserved word it does not rename) shows as a model that does not draw, so
+after a `building.gdshader` change open one model in the built viewer. Fine window patterns shimmer a
+little zoomed out on a low-DPI screen (the game fades them through its own lighting); accepted. The GLB
+packs have a ceiling, `MAX_GLB_BYTES` (140 MB; 123 MB on 7 Dec): the build fails over it. The
 turntable (`tools/turntable.sh KEY`) is still the check for a model.
 
 ## When you add or change a model

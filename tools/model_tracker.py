@@ -55,6 +55,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 OUT_MD = os.path.join(ROOT, 'build', 'models', 'TRACKER.md')
 PACK_BYTES = 1 << 20
+# The whole site's GLB packs (audit, 7 Dec: 123 MB once the walls carried the game's UVs): a ceiling the
+# build fails over, so a later change cannot double the site's size unnoticed.
+MAX_GLB_BYTES = 140_000_000
 REPO_URL = 'https://github.com/LubomirOlshansky/AroundWarsaw/blob/main/'
 
 STATUS = [  # key, label, colour (the map dots and chips)
@@ -1006,6 +1009,9 @@ def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False, map_path=''):
     if leaks:
         raise SystemExit('model_tracker: the viewer would publish what it must not:\n  ' + '\n  '.join(leaks))
     total = sum(len(b) for b in packs)
+    if not only and total > MAX_GLB_BYTES:
+        raise SystemExit('model_tracker: the GLB packs are %.1f MB, over the %.0f MB ceiling (MAX_GLB_BYTES): '
+                         'shrink the models or raise it on purpose' % (total / 1e6, MAX_GLB_BYTES / 1e6))
     print('model_tracker: viewer in %s, %d models in %d packs, %.1f MB of GLB' % (out_dir, len(models), len(packs), total / 1e6))
 
 
