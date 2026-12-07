@@ -117,6 +117,9 @@ var ceiling := MAX_HEIGHT
 var _ceiling_wait := 0.0
 ## True on a frame where a building stopped the helicopter.
 var blocked := false
+## False: no lift at all, the roofs stop it as before ADR-0026 (check_landmarks.gd flies at each
+## site to prove its roof grid is solid; the lift would carry it over and prove nothing).
+var auto_lift := true
 ## The lift's floor (world y, -INF: none), how long it is held yet, and the clock of its reads.
 var lift_y := -INF
 var _lift_hold := 0.0
@@ -232,7 +235,7 @@ func _step(dt: float) -> void:
 			nz = p.z
 			vel = Vector3.ZERO
 		# Pushed into a wall it wasn't flying at (the read ahead missed it): lift over that wall.
-		if not landing and input_dir != Vector3.ZERO:
+		if auto_lift and not landing and input_dir != Vector3.ZERO:
 			var wall: float = top_height.call(p.x + input_dir.x * (RADIUS + LOOK_PAD),
 					p.z + input_dir.z * (RADIUS + LOOK_PAD), RADIUS)
 			lift_y = maxf(lift_y, wall + LIFT_CLEAR + (LIFT_ROPE if sling > 0.0 else 0.0))
@@ -311,7 +314,7 @@ func _ease_rate(want: Vector3) -> float:
 func _lift_step(p: Vector3, want: Vector3, dt: float) -> void:
 	_lift_hold -= dt
 	_lift_wait -= dt
-	if landing:
+	if landing or not auto_lift:
 		lift_y = -INF
 		_lift_hold = 0.0
 		return

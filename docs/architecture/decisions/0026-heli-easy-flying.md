@@ -5,7 +5,7 @@
 - PRs: #1432
 - Area: gameplay
 - Owner: game/scripts/heli.gd (`_lift_step`, `_lift_slow`, `_ease_rate`), game/scripts/follow_camera.gd (`heli_yaw`)
-- Guards: game/tools/check_heli_handling.gd (verify step `helihandling`), game/tools/check_heli_switch.gd
+- Guards: game/tools/check_heli_handling.gd (verify step `helihandling`; with `auto_lift` off a tower still stops it), game/tools/check_heli_switch.gd, game/tools/check_landmarks.gd (flies with `auto_lift` off: a guard probing roof solidity is not lifted by the feature it probes)
 
 ## Context
 Players said the helicopter was hard to fly (F, 2026-12-07). Three causes in the code: the cruise

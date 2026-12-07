@@ -11,6 +11,8 @@ extends SceneTree
 ##  5. sinking on purpose towards a low roof ahead: no lift fights it;
 ##  6. hovering next to the tower: no lift;
 ##  7. stick pushed sideways into the tower from a standstill: it climbs over, not stuck;
+##  9. with `auto_lift` off (check_landmarks.gd's flights) the tower still stops it: the roof grid
+##     stays a wall to prove;
 ##  8. the camera (follow_camera.gd `heli_yaw`) holds still while the stick is held, so a held way
 ##     stays where the thumb is on the screen, and turns to the heading after the release.
 ## Prints "check_heli_handling: OK" or the problems.
@@ -64,6 +66,7 @@ func _run() -> void:
 	await _sink_onto_low_roof()
 	await _hover_beside()
 	await _push_into_wall()
+	await _no_lift()
 	_camera()
 	if bad.is_empty():
 		print("check_heli_handling: OK")
@@ -265,3 +268,20 @@ func _camera() -> void:
 	print("check_heli_handling: camera: held %.1f deg, 4 s after the release %.1f deg (heading 90)" % [held, yaw])
 	if absf(90.0 - yaw) > 5.0:
 		bad.append("the camera was %.0f degrees off the heading 4 s after the release" % absf(90.0 - yaw))
+
+
+## 9: auto_lift off: the tower stops it at its height, as check_landmarks.gd needs.
+func _no_lift() -> void:
+	var h := _heli()
+	h.auto_lift = false
+	await process_frame
+	await _cruise(h, Vector3(0, Heli.CRUISE, 0), Heli.MAX_SPEED)
+	h.input_dir = Vector3(1, 0, 0)
+	var blocked := false
+	for f in 900:
+		h._physics_process(DT)
+		blocked = blocked or h.blocked
+	print("check_heli_handling: lift off: blocked %s, x %.0f, %.0f m up" % [blocked, h.global_position.x, h.above_ground])
+	if not blocked or h.global_position.x > 200.0:
+		bad.append("with auto_lift off the tower did not stop it (x %.0f)" % h.global_position.x)
+	h.free()
