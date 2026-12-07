@@ -173,7 +173,7 @@ CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/lights.bin
                "scripts/house_types.gd", "data/house_types.json",
                # 2026-12-01 (thread "Speed up CI"): the scripts the bake reaches that the list missed,
                # and the data files they read; --inputs fails when another one is missing.
-               "scripts/edge_roadworks.gd", "scripts/first_scene.gd", "scripts/gpu_quirks.gd", "scripts/instance_buffers.gd",
+               "scripts/edge_roadworks.gd", "scripts/first_scene.gd", "scripts/fountain_jets.gd", "scripts/gpu_quirks.gd", "scripts/instance_buffers.gd",
                "scripts/lang.gd", "scripts/load_yield.gd", "scripts/map_edge.gd", "scripts/night_look.gd",
                "scripts/old_town_roofs.gd", "scripts/osm_roofs.gd", "scripts/place.gd", "scripts/powisle_houses.gd",
                "scripts/props.gd", "scripts/rail_cut.gd", "scripts/rail_yard.gd", "scripts/ratusz_hub.gd",

@@ -63,7 +63,7 @@ Everything below the clock is a layer with numbers of its own. Checked against t
 | Aviation lamps (C1) | `map_builder.gd` `AVIATION_*` | 7 constants | group `night_lights` |
 | Sky lift on walls (C3) | `building.gdshader` `sky_lift` | 1.2 (F's pick on C3's sheet) | `night_sky`, `daylight` |
 | Neon and shop signs | `neon_signs.gd`, `storefronts.gd`, `neon.gdshader` | `max(lights_on, 0.7)` for some | `lights_on` only |
-| LED screens | `dtc_screen`, `led_screen`, `spire_ticker`, `spire_jets` shaders | own gain curves | `lights_on` only |
+| LED screens | `dtc_screen`, `led_screen`, `spire_ticker`, `fountain_jets` shaders | own gain curves | `lights_on` only |
 | Beyond the map edge | `map_edge.gdshader` | 42 % of windows lit in the Evening, times the homes' hours; colour `(1.0, 0.72, 0.38)` | `night_hours`, `lights_on` |
 | River, wet road, reflections | `ground.gdshader`, `post.gdshader` | many `mix(x, y, daylight)` | `daylight`, `sky_colour`, `lights_on` |
 | Sky, stars, grade, glow | `time_of_day.gd` `LOOKS`, `grades.gd`, `post.gdshader` | per look and per grade | the look |
