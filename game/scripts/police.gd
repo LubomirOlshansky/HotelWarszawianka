@@ -108,6 +108,7 @@ const LEVEL_HOLD := 5.0
 const PULL_DIST := 15.0
 const PULL_SPEED := 1.0
 const PULL_HOLD := 1.5
+const PULL_LEVEL_GAP := 3.0
 const ESCAPE_RESPECT := 15
 ## Hiding spots on the minimap during a chase (first-hour step 2): the road edges in a tunnel or
 ## under a deck (the `_hidden` test at an edge's middle), found HIDE_SCAN edges a frame while a
@@ -678,6 +679,10 @@ func _perceive() -> void:
 	if in_car and _may_offend():
 		_offences_seen()
 		_race_seen()
+	else:
+		# Astra bug hunt 2026-12-07 B-17: a rescue's offences expire on the tick they happen.
+		_ran_red = false
+		_wrong_t = 0.0
 	if log_on and _frame % 3600 < 12 and _frame > 12:
 		var cars := 0
 		for u in _units:
@@ -961,7 +966,8 @@ func _chase_frame(dt: float) -> void:
 			far = false
 		if u.sees:
 			seen = true
-		if u.role() == "chaser" and u.dist < near:
+		# Astra bug hunt 2026-12-07 B-12: only a chaser on this level can pull the player over.
+		if u.role() == "chaser" and u.dist < near and absf(u.driver.pos.y - p.y) < PULL_LEVEL_GAP:
 			near = u.dist
 			nearest = u
 	if _engaged.is_empty():

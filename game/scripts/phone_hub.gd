@@ -19,6 +19,7 @@ signal offer_taken(key: String)
 signal offer_skipped(key: String)
 signal closed
 
+const Gamepad := preload("res://scripts/gamepad.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Rules := preload("res://scripts/phone_rules.gd")
 const Lang := preload("res://scripts/lang.gd")
@@ -35,6 +36,8 @@ var pt := 1.0
 var safe := Rect2()
 ## The game's clock for the status line (main.gd: {"hour": float}); the device's when unset.
 var local_clock: Callable
+## The phone owner closes an overlay first and returns true if it used Back.
+var close_overlay: Callable
 
 var _frame: PanelContainer
 var _body: VBoxContainer
@@ -45,6 +48,7 @@ var _search_id := 0
 
 
 func _init() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
 
@@ -100,6 +104,28 @@ func _gui_input(event: InputEvent) -> void:
 	if tap or click:
 		close()
 		accept_event()
+
+
+## Astra bug hunt 2026-12-07 C09: the phone owns Back while the driving tree is paused.
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	var key := event as InputEventKey
+	if Gamepad.closes(event) or (key != null and key.pressed and not key.echo
+			and (key.keycode == KEY_ESCAPE or key.physical_keycode == KEY_ESCAPE)):
+		if close_overlay.is_valid() and bool(close_overlay.call()):
+			if Gamepad.in_use():
+				_focus_pad()
+		elif _app == "":
+			close()
+		else:
+			home_pressed.emit()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventJoypadButton and event.is_pressed():
+		Gamepad.note(event)
+		var focused := get_viewport().gui_get_focus_owner()
+		if focused == null or not _body.is_ancestor_of(focused):
+			_focus_pad()
 
 
 # --- the screens ---------------------------------------------------------------------------------
@@ -290,6 +316,18 @@ func _home_bar() -> void:
 		var w := x.size.x * 0.4
 		x.draw_rect(Rect2((x.size.x - w) * 0.5, x.size.y * 0.5 - 2.0 * pt, w, 4.0 * pt), UiKit.FAINT))
 	_body.add_child(x)
+	if Gamepad.in_use():
+		_focus_pad()
+
+
+## Start on the first enabled control on every screen so the D-pad has a focus target.
+func _focus_pad() -> void:
+	Gamepad.focus_all(_body, pt)
+	for child: Node in _body.find_children("*", "Button", true, false):
+		var button := child as Button
+		if not button.disabled:
+			button.grab_focus()
+			break
 
 
 func _button(name_: String, words: Array, kind: int, min_w := 120.0) -> Button:

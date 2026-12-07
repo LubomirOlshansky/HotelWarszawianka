@@ -81,6 +81,8 @@ const TRAM_LOOK := 1.5
 ## Kinematic bodies for the cars nearest the player.
 const BODIES := 12
 const BODY_RANGE := 40.0
+## A car several metres above or below the player is on another road level.
+const BODY_LEVEL_GAP := 3.0
 ## The driving-feel loop: a hit car takes SHOVE_ALONG of the player's speed beyond its own along
 ## its lane and slides sideways at SHOVE_SIDE of the player's speed across it (at most
 ## SHOVE_SLIDE m/s, slowing at SLIDE_DECEL m/s², at most SHOVE_ACROSS m off its line), and is
@@ -1208,7 +1210,8 @@ func _bodies_step(_dt: float) -> void:
 	_body_d2.resize(0)
 	if player_on_road:
 		for d in _active:
-			if d.ghost:
+			# Astra bug hunt 2026-12-07 D05: another deck must not use up the collision pool.
+			if d.ghost or absf(d.pos.y - player_pos.y) > BODY_LEVEL_GAP:
 				continue
 			var d2 := Vector2(d.pos.x, d.pos.z).distance_squared_to(p)
 			if d2 > BODY_RANGE * BODY_RANGE:
@@ -1249,6 +1252,22 @@ func _bodies_step(_dt: float) -> void:
 		if _body_driver[k] == null and _bodies[k].collision_layer != 0:
 			_bodies[k].collision_layer = 0
 			_bodies[k].global_position = Vector3(0, -500 - k * 10, 0)
+
+
+## Tests the live traffic boxes independently of their pooled colliders, for car placement.
+func overlaps_car_box(pose: Transform3D, size: Vector3) -> bool:
+	var fwd := Vector2(pose.basis.z.x, pose.basis.z.z)
+	var radius := Vector2(size.x, size.z).length() * 0.5
+	for d in _active:
+		var centre_y := d.pos.y + d.size.y * 0.5 + 0.1
+		if d.ghost or absf(centre_y - pose.origin.y) > (size.y + d.size.y) * 0.5:
+			continue
+		var rel := Vector2(d.pos.x - pose.origin.x, d.pos.z - pose.origin.z)
+		var reach := radius + Vector2(d.size.x, d.size.z).length() * 0.5
+		if rel.length_squared() <= reach * reach and _sat(fwd, size.z, size.x,
+				Vector2(-sin(d.yaw), -cos(d.yaw)), d.size.z, d.size.x, rel, 0.0):
+			return true
+	return false
 
 
 ## The player's car hit something; if it was one of ours, that car stops a moment.
@@ -2298,14 +2317,14 @@ func _count_overlaps() -> void:
 					_ov_tram_spots[key] = int(_ov_tram_spots.get(key, 0)) + 1
 
 
-## Two boxes (forward axis, length, width) overlap by more than 0.15 m, the second at rel.
-static func _sat(pf: Vector2, pl: float, pw: float, qf: Vector2, ql: float, qw: float, rel: Vector2) -> bool:
+## Two boxes (forward axis, length, width) overlap beyond the margin, the second at rel.
+static func _sat(pf: Vector2, pl: float, pw: float, qf: Vector2, ql: float, qw: float, rel: Vector2, margin := 0.15) -> bool:
 	var pr := Vector2(-pf.y, pf.x)
 	var qr := Vector2(-qf.y, qf.x)
 	for ax: Vector2 in [pf, pr, qf, qr]:
 		var rp := absf(pf.dot(ax)) * pl * 0.5 + absf(pr.dot(ax)) * pw * 0.5
 		var rq := absf(qf.dot(ax)) * ql * 0.5 + absf(qr.dot(ax)) * qw * 0.5
-		if absf(rel.dot(ax)) > rp + rq - 0.15:
+		if absf(rel.dot(ax)) > rp + rq - margin:
 			return false
 	return true
 

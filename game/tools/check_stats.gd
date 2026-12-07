@@ -39,6 +39,8 @@ func _initialize() -> void:
 	_mode()
 	_list()
 	_key()
+	await process_frame
+	_consent()
 	_log()
 	_device()
 	_signals()
@@ -107,6 +109,49 @@ func _key() -> void:
 	g.close()
 	_expect(str(PlayStats.read_key(path).get("api_key", "")) == "phc_test", "a good key file was refused")
 	DirAccess.remove_absolute(path)
+
+
+## A stale ON setting must not undo the SDK's already persisted opt-out at startup.
+func _consent() -> void:
+	var key := {"api_key": "phc_check_stats_consent", "host": "http://127.0.0.1:1"}
+	var dir := "user://posthog".path_join((str(key["host"]) + "|" + str(key["api_key"])).sha256_text())
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
+	var state := dir.path_join("state.json")
+	var f := FileAccess.open(state, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"version": 1, "data": {"opted_out": true}}))
+	f.close()
+	var s := PlayStats.new()
+	s._key = key
+	s._setting_on = true
+	s.mode = PlayStats.Mode.SEND
+	root.add_child(s)
+	s._start_sdk()
+	var opted_out: bool = s._sdk != null and s._sdk.is_initialized and s._sdk.is_opted_out
+	_expect(opted_out and s.mode == PlayStats.Mode.OFF and not s._setting_on,
+			"a stale stats ON setting does not opt the SDK back in on launch")
+	if opted_out:
+		var settings := Settings.new()
+		settings.path = dir.path_join("settings.cfg")
+		settings.save()
+		var tmp := ProjectSettings.globalize_path(settings.path + ".tmp")
+		DirAccess.make_dir_absolute(tmp)
+		settings.stats = false
+		settings.save()
+		s._sdk.opt_in()
+		s._setting_on = true
+		s.mode = PlayStats.Mode.SEND
+		s.set_enabled(false, settings.last_save_ok)
+		var stale := Settings.new()
+		stale.path = settings.path
+		stale.load_file()
+		var persisted: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(state))
+		_expect(stale.stats and s.mode == PlayStats.Mode.OFF and persisted["data"]["opted_out"],
+				"a failed settings write persists the SDK opt-out before the flush grace period")
+		DirAccess.remove_absolute(tmp)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(settings.path))
+	s.free()
+	for file: String in [state, dir.path_join("events"), dir]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 
 
 func _device() -> void:

@@ -47,6 +47,7 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 const Lang := preload("res://scripts/lang.gd")
 const GameTime := preload("res://scripts/game_time.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 
 ## Within this many metres of a start (and slower than GREET_KMH) the friend walks up.
 const GREET_R := 30.0
@@ -296,6 +297,33 @@ func owes() -> bool:
 	return owed != ""
 
 
+## Queue the next friend so the caller can save its priority with this chapter's first finish.
+func chapter_finished() -> void:
+	# Astra bug hunt 2026-12-07 E11: a quit after the result can come before the next tick.
+	_seen = StoryArc.done_count(wallet.intro, wallet.jobs)
+	_queue_owed(StoryArc.next_id(wallet.intro, wallet.jobs))
+
+
+## Arm the next friend's call and remember who it is. The caller saves this with the result.
+func _queue_owed(id: String) -> bool:
+	var i := find(id)
+	if i < 0 or not shown(defs[i]):
+		return false
+	owed = id
+	_owed_in = OWED_CALL
+	_owed_left = OWED_MAX
+	wallet.set_owed_chapter(StoryArc.number(id))
+	_log("%s: chapter %d's friend phones first" % [id, StoryArc.number(id)])
+	return true
+
+
+## Release the call priority after the friend rings, starts in person, or runs out of free time.
+func _clear_owed() -> void:
+	owed = ""
+	if wallet != null and wallet.clear_owed_chapter():
+		wallet.save()
+
+
 ## The next chapter's call after a chapter's first finish (OWED_CALL), `dt` s after the last look.
 ## `busy`: a questline or anything else is on; `flying`: in the air (nobody's phone rings there).
 func owed_tick(dt: float, busy: bool, flying: bool) -> void:
@@ -303,31 +331,33 @@ func owed_tick(dt: float, busy: bool, flying: bool) -> void:
 		return
 	var n := StoryArc.done_count(wallet.intro, wallet.jobs)
 	var nxt := StoryArc.next_id(wallet.intro, wallet.jobs)
-	if _seen >= 0 and n > _seen and nxt != "" and find(nxt) >= 0 and shown(defs[find(nxt)]):
-		owed = nxt
-		_owed_in = OWED_CALL
-		_owed_left = OWED_MAX
-		_log("%s: chapter %d's friend phones first" % [nxt, StoryArc.number(nxt)])
+	if _seen < 0 and wallet.intro.has(Wallet.OWED_CHAPTER_KEY):
+		if nxt != "" and int(wallet.intro[Wallet.OWED_CHAPTER_KEY]) == StoryArc.number(nxt):
+			_queue_owed(nxt)
+		if owed == "":
+			_clear_owed()
+	elif _seen >= 0 and n > _seen:
+		# The opening writes its own completion.
+		if _queue_owed(nxt):
+			wallet.save()
 	_seen = n
 	if owed == "":
 		return
-	if nxt != owed:  # played (met in person, from the list) or no longer next: the others may ring
+	if nxt != owed:
 		_log("%s: no longer owed" % owed)
-		owed = ""
+		_clear_owed()
 		return
 	if busy or flying or not bool(free_now.call()):
 		return
 	_owed_left -= dt
 	if _owed_left <= 0.0:
 		_log("%s: its call never rang, the others may ring" % owed)
-		owed = ""
+		_clear_owed()
 		return
 	_owed_in -= dt
 	if _owed_in > 0.0:
 		return
-	if start(owed):
-		owed = ""
-	else:
+	if not start(owed):
 		_owed_in = OWED_RETRY
 
 
@@ -474,6 +504,8 @@ func _on_card(index: int) -> void:
 		var meet: Callable = d.get("meet", Callable())
 		var ok := meet.is_valid() and bool(meet.call())
 		_log("%s: started in person (%s)" % [d["id"], "ok" if ok else "refused"])
+		if ok and d["id"] == owed:
+			_clear_owed()
 	else:
 		_log("%s: not now" % d["id"])
 
@@ -491,6 +523,8 @@ func start(id: String) -> bool:
 	var call: Callable = defs[i].get("call", Callable())
 	var ok := call.is_valid() and bool(call.call())
 	_log("%s: started from the list (%s)" % [id, "ok" if ok else "refused"])
+	if ok and id == owed:
+		_clear_owed()
 	return ok
 
 

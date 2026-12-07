@@ -41,6 +41,7 @@ const Car := preload("res://scripts/car.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const RealWallet := preload("res://scripts/wallet.gd")
 const BUBBLE := 90
 const DT := 1.0 / 60.0
 
@@ -262,6 +263,18 @@ class PlayCar extends CharacterBody3D:
 	var throttle := 0.0
 	var steer := 0.0
 	var target_dir := Vector3.FORWARD
+
+
+## Keep the pending pot in the meet fixture so the check can reload it with the real wallet.
+class MeetWallet extends Fakes.Wallet:
+	func set_pending_meet_pot(amount: int) -> void:
+		if amount > 0:
+			keep[RealWallet.MEET_POT_KEY] = amount
+		else:
+			clear_pending_meet_pot()
+
+	func clear_pending_meet_pot() -> bool:
+		return keep.erase(RealWallet.MEET_POT_KEY)
 
 
 var problems: Array[String] = []
@@ -704,7 +717,7 @@ func _make(g: LaneGraph, origin: Array) -> void:
 	_bubbles = Fakes.Bubbles.new()
 	var talk := Fakes.Dialogue.new()
 	talk.bubbles = _bubbles
-	_wallet = Fakes.Wallet.new()
+	_wallet = MeetWallet.new()
 	_calls = Fakes.Calls.new()
 	_traffic = PlayTraffic.new()
 	_police = PlayPolice.new()
@@ -1221,6 +1234,19 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(_drive_until(_in.bind(Meet.Stage.RESULT), 45.0, 1.0), "gas and no shifts reach the end")
 	_ok(not m.drag_won and _hud.card == "TADEK WYGRAŁ" and _hud.buttons == 2, "after Tadek: TADEK WYGRAŁ, two buttons")
 	_ok(_wallet.money == money + int(Meet.DRAG_LOSE[0]) and _wallet.respect == respect + int(Meet.DRAG_LOSE[1]) and int(_wallet.keep.get("wnrc_wins", 0)) == tadek_wins, "DRAG_LOSE paid, no new win")
+	var bank := RealWallet.new()
+	bank.path = "user://check_street_meet_pot.cfg"
+	bank.set_pending_meet_pot(int(_wallet.keep.get(RealWallet.MEET_POT_KEY, 0)))
+	bank.zl = _wallet.money
+	bank.save()
+	bank.free()
+	for launch in 2:
+		bank = RealWallet.new()
+		bank.path = "user://check_street_meet_pot.cfg"
+		bank.load_save()
+		_ok(bank.zl == money + 50, "closing on a lost drag's card banks the 50 zł halved pot once (launch %d)" % (launch + 1))
+		bank.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://check_street_meet_pot.cfg"))
 	_tune("the loss")
 	placed0 = _placed
 	_hud.press(0)
@@ -1235,6 +1261,12 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(m.stage == Meet.Stage.RESULT and _hud.card == "FALSTART" and m._tree.visible and m._tree.red and _hud.buttons == 2, "a false start: FALSTART, the tree still up")
 	_ok(_wallet.money == money and _wallet.respect == respect, "a false start pays nothing (no respect to farm with REWANŻ)")
 	_tune("the false start")
+	_hud.press(0)
+	await _real(2.1)
+	_ok(m.stage == Meet.Stage.LINE and not m._tree.green and m._tree.visible,
+			"E21 the false-start timer hid the rematch lights before green")
+	_car.global_position += Vector3(dir.x, 0.0, dir.y) * 2.0
+	_frames(0.1)
 	await _real(2.1)
 	_ok(not m._tree.visible, "the tree goes 2 s later")
 	_hud.press(0)

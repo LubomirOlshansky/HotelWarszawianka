@@ -679,11 +679,11 @@ func _process(dt: float) -> void:
 	last_usec = Time.get_ticks_usec() - t0
 
 
-## Loop jobs-2: the courier race steps here, whatever the phase (idle: a match on its state).
+## Loop jobs-2: the courier race steps here, whatever the phase.
 ## (The round-up is an activity of the kit: it steps itself.)
 func _tick(dt: float) -> void:
-	if courier.state != CourierRace.State.IDLE:
-		courier.step(dt)
+	# Astra bug hunt 2026-12-07 E24: idle ticks let the courier join abandoned route tasks.
+	courier.step(dt)
 
 
 ## No call: a pull-in at a stand or a station starts a job (`_look_for_work`).

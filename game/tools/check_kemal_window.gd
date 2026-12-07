@@ -58,6 +58,8 @@ func _initialize() -> void:
 		v.finished.connect(func(r: Dictionary) -> void: _got.append(r))
 		v.open(_spec(won, not won))
 		_views.append(v)
+	await process_frame
+	_pad()
 
 
 func _process(_dt: float) -> bool:
@@ -120,6 +122,35 @@ func _lights() -> void:
 		_expect(most > 0 and most <= RECTS_MAX, "the %s light's frames draw at most %d rects (%d)" % [light, RECTS_MAX, most])
 		_expect(tinted > 300 and emitted > 300, "the %s light: the street under it (%d rects), the sign and the room lit (%d)" % [light, tinted, emitted])
 		v.free()
+
+
+## A advances the scene and acknowledges its receipt, while holding B takes the existing skip path.
+func _pad() -> void:
+	var view := WinUi.new()
+	root.add_child(view)
+	view.open(_spec(true))
+	view._process(2.0)
+	view.win.phase = Win.Phase.READY
+	view.win.t = Win.TAP_S + 0.1
+	var a := InputEventJoypadButton.new()
+	a.button_index = JOY_BUTTON_A
+	a.pressed = true
+	view._input(a)
+	_expect(view.win.phase == Win.Phase.SLAP, "C08: A did not advance the kemal window scene")
+	var back := InputEventJoypadButton.new()
+	back.button_index = JOY_BUTTON_B
+	back.pressed = true
+	view._input(back)
+	for i in 60:
+		view._process(1.0 / 30.0)
+	_expect(view.win.skipped and view.win.phase == Win.Phase.PARAGON,
+			"C08: holding B did not skip to the kemal window receipt")
+	back.pressed = false
+	view._input(back)
+	view.win.t = Win.CARD_S + 0.1
+	view._input(a)
+	_expect(view.win.done(), "C08: A did not acknowledge the kemal window receipt")
+	view.free()
 
 
 func _expect(ok: bool, what: String) -> void:

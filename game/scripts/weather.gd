@@ -277,11 +277,14 @@ func _range(r: Vector2) -> float:
 	return rng.randf_range(r.x, r.y)
 
 
-func _apply() -> void:
+func _apply(force := false) -> void:
 	var now := Vector2(amount, wet)
-	# re-applied only when it moved enough, or reached an end (0 or 1)
-	if absf(now.x - _applied.x) < STEP and absf(now.y - _applied.y) < STEP \
-			and not ((now.x in [0.0, 1.0] or now.y in [0.0, 1.0]) and now != _applied):
+	# Astra bug hunt 2026-12-07 D13: a component already at an end doesn't force drying updates.
+	var rain_changed := now.x != _applied.x
+	var rain_end := rain_changed and (now.x == 0.0 or now.x == 1.0)
+	var wet_end := now.y != _applied.y and (now.y == 0.0 or now.y == 1.0)
+	if not force and not rain_end and not wet_end \
+			and absf(now.x - _applied.x) < STEP and absf(now.y - _applied.y) < STEP:
 		return
 	_applied = now
 	RenderingServer.global_shader_parameter_set("wetness", wet)
@@ -289,14 +292,13 @@ func _apply() -> void:
 	if post != null:
 		# a light shower still shows its streaks (their density is a threshold, Low thins it further)
 		post.set_shader_parameter("rain", pow(amount, 0.6) * density)
-	if tod != null:
+	if rain_changed and tod != null:
 		tod.set_weather(amount)
 
 
 ## Re-applies the current state (after the quality changed the streaks' density).
 func refresh() -> void:
-	_applied = Vector2(-1.0, -1.0)
-	_apply()
+	_apply(true)
 
 
 func _log(text: String) -> void:

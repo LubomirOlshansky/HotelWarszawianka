@@ -7597,6 +7597,20 @@
       }
     ],
     [
+      "Łódź wróciła na pozycję startową",
+      "Boat returned to the starting grid",
+      {
+        "only": "hud_recover_grid"
+      }
+    ],
+    [
+      "Łódź wróciła do ostatniego zaliczonego kółka",
+      "Boat returned to the last ring you passed",
+      {
+        "only": "hud_recover_ring"
+      }
+    ],
+    [
       "KWA! Kaczki mają pierwszeństwo",
       "QUACK! Ducks have right of way",
       {

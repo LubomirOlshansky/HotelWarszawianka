@@ -76,6 +76,8 @@ func _initialize() -> void:
 	root.add_child(_view)
 	_view.finished.connect(func(r: Dictionary) -> void: _got.append(r))
 	_view.open(_spec(8.6))
+	await process_frame
+	_pad()
 
 
 func _process(_dt: float) -> bool:
@@ -102,6 +104,35 @@ func _process(_dt: float) -> bool:
 	print("check_palm_tasting: %s" % ("OK (%d checks, the auto livestream in %.1f s, at most %d rects a frame)" % [checks, _steps / 30.0, _most] if problems.is_empty() else "%d problems" % problems.size()))
 	quit(0 if problems.is_empty() else 1)
 	return true
+
+
+## A advances the scene and acknowledges its receipt, while holding B takes the existing skip path.
+func _pad() -> void:
+	var view := TastingUi.new()
+	root.add_child(view)
+	view.open(_spec(8.6))
+	view._process(2.0)
+	view.tasting.phase = Tasting.Phase.HELLO
+	view.tasting.t = Tasting.TAP_S + 0.1
+	var a := InputEventJoypadButton.new()
+	a.button_index = JOY_BUTTON_A
+	a.pressed = true
+	view._input(a)
+	_expect(view.tasting.phase == Tasting.Phase.CHEW, "C08: A did not advance the palm tasting scene")
+	var back := InputEventJoypadButton.new()
+	back.button_index = JOY_BUTTON_B
+	back.pressed = true
+	view._input(back)
+	for i in 60:
+		view._process(1.0 / 30.0)
+	_expect(view.tasting.skipped and view.tasting.phase == Tasting.Phase.CARD,
+			"C08: holding B did not skip to the palm tasting receipt")
+	back.pressed = false
+	view._input(back)
+	view.tasting.t = Tasting.CARD_S + 0.1
+	view._input(a)
+	_expect(view.tasting.done(), "C08: A did not acknowledge the palm tasting receipt")
+	view.free()
 
 
 func _expect(ok: bool, what: String) -> void:

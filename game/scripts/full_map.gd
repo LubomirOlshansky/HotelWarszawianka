@@ -995,6 +995,11 @@ func _next_tapped() -> void:
 func open_screen(on := "", item_id := "") -> void:
 	if not _built:
 		return
+	# Astra bug hunt 2026-12-07 C06: QUESTS takes releases, so discard the map gesture now.
+	_cancel_hold()
+	_touches.clear()
+	_tap_at = Vector2.INF
+	_pinch = 0.0
 	_unselect()
 	_did_quests = true
 	_coach.visible = false
@@ -1755,7 +1760,8 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenTouch:
 		var t := event as InputEventScreenTouch
 		if t.pressed:
-			for b: Control in [_close, _clock_btn, _picker, _quests_btn, _next, _offer, _details]:
+			# Astra bug hunt 2026-12-07 C07: MY CAR owns its touch, including a long press.
+			for b: Control in [_close, _clock_btn, _picker, _quests_btn, _car_btn, _next, _offer, _details]:
 				if b.visible and b.get_global_rect().has_point(t.position):
 					return  # the button takes it
 			_touches[t.index] = t.position
@@ -1825,4 +1831,8 @@ func _mid() -> Vector2:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and visible:
-		close()
+		# Astra bug hunt 2026-12-07 C21: match Escape and pad Back on the QUESTS screen.
+		if _screen.visible:
+			close_screen()
+		else:
+			close()
