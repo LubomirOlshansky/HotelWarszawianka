@@ -2337,104 +2337,266 @@ func _l26_deckchair(p: Vector2, face: Vector2, y: float) -> void:
 		_beam(v.call(back - face * 0.35 + q, 0.0), v.call(mid + q, 0.36), 0.05, L26_WOOD)
 
 
-## Plac Zbawiciela's colonnades (MDM, 1950s; F's photos 2026-11-13: the curved arcades round the
-## roundabout with the cafés under them): OpenStreetMap maps each as a 7.6 m "roof" part, which the
-## map drew as a solid block. Built instead: cream Tuscan columns about every 3 m along the side that
-## faces the street (the side whose nearest road lies ahead of it), the roof slab over them and the
-## green balustrade of the terrace on top; lanterns under the slab at night. The frontage round the
-## square also meets the surveyed MDM blocks (`_find_mdm`).
-const ZBP_CENTRE := Vector2(-411.2, 1566.0)  ## the roundabout's middle
-const ZBP_REACH := 75.0                     ## colonnade parts within this of the middle
-const ZBP_COLUMN := Color("#ece4d0")
-const ZBP_TERRACE := Color("#cfc8b8")
-const ZBP_RAIL := Color("#4f7a5f")          ## the terrace's green balustrade (F's rainy photo)
-const ZBP_SLAB := 6.7                        ## the slab's underside; its top is the part's height
-const ZBP_PITCH := 3.0
+## Plac Zbawiciela's arcade fronts, clockwise around each block with the masonry to the left.
+## Counts follow the surveyed runs, so a curve keeps its pitch across the mapped chords.
+const ZBP_ARCADES := [
+	[
+		[2, true, [Vector2(-459.9, 1545.9), Vector2(-460.8, 1553.5)]],
+		[5, true, [Vector2(-460.8, 1553.5), Vector2(-479.1, 1552.2)]],
+	],
+	[
+		[5, true, [Vector2(-479.9, 1570.3), Vector2(-461.0, 1570.9)]],
+		[10, false, [Vector2(-461.0, 1570.9), Vector2(-460.9, 1576.2), Vector2(-457.3, 1587.6),
+			Vector2(-451.1, 1596.1), Vector2(-444.3, 1601.8), Vector2(-439.1, 1604.2)]],
+		[1, true, [Vector2(-439.1, 1604.2), Vector2(-441.2, 1608.7)]],
+	],
+	[
+		[4, true, [Vector2(-352.0, 1556.8), Vector2(-367.0, 1556.5)]],
+		[6, false, [Vector2(-367.0, 1556.5), ZBP_PLAN_C_FACE[0], ZBP_PLAN_C_FACE[1],
+			Vector2(-373.1, 1536.0)]],
+	],
+	[
+		[1, true, [Vector2(-392.5, 1604.4), Vector2(-391.1, 1600.1)]],
+		[9, false, [Vector2(-391.1, 1600.1), Vector2(-385.3, 1597.5), Vector2(-380.7, 1593.2),
+			Vector2(-376.3, 1587.3), Vector2(-373.8, 1581.0), Vector2(-372.0, 1571.4)]],
+		[4, true, [Vector2(-372.0, 1571.4), Vector2(-356.0, 1572.3)]],
+	],
+]
+const ZBP_ROOF_PARTS := [Vector2(-465.5, 1552.6), Vector2(-447.6, 1604.8), Vector2(-372.3, 1535.5)]
+const ZBP_DEPTHS := [4.1, 4.25, 4.0, 4.3]
+const ZBP_WALL_DEPTHS := [9.3, 12.1, 11.5]
+const ZBP_WALL_HEIGHTS := [22.2, 22.4, 20.5]
+const ZBP_WALL_ROOFS := [Color("#777d70"), Color("#814f49"), PAL_ROOF_GREY]
+const ZBP_SOFFIT := 6.1
+const ZBP_TOP := 7.6
+const ZBP_FRAME := Color("#484038")
+const ZBP_GLASS := Color("#817769")
+const ZBP_LANTERN := Color("#ffc887")
 
 
+## The mapped parts replace the old solid roof records. The new southeast terrace is just
+## outside the retained MDM east wall, and the missing backing blocks fit behind the other runs.
 func _find_zbawiciela_plac() -> void:
-	var parts: Array[PackedVector2Array] = []
-	var zone: Array = []
-	for bld in data["buildings"]:
-		if str(bld.get("kind", "")) != "roof" or float(bld["h"]) > 10.0:
+	var zone: Array[PackedVector2Array] = []
+	for bld: Dictionary in data["buildings"]:
+		if str(bld.get("kind", "")) != "roof":
 			continue
-		var q := _pts(bld["p"])
-		if q.size() < 4 or _centre(q).distance_to(ZBP_CENTRE) > ZBP_REACH:
-			continue
-		parts.append(q)
-		zone.append(q)
-		zone.append(Geometry2D.convex_hull(q))  # a curved strip's centre lies outside it
-	if parts.is_empty():
+		var ring := _pts(bld["p"])
+		if not ring.is_empty() and ring[0] in ZBP_ROOF_PARTS:
+			zone.append(ring)
+			zone.append(Geometry2D.convex_hull(ring))
+	if zone.is_empty():
 		return
 	_add_site("zbawiciela_plac", zone)
-	if not sites.is_empty() and sites[-1]["key"] == "zbawiciela_plac":
-		sites[-1]["parts"] = parts
-		sites[-1]["h"] = 7.6
+	var extent: Array[PackedVector2Array] = zone.duplicate()
+	for i in ZBP_ARCADES.size():
+		var front := _zbp_front_points(ZBP_ARCADES[i])
+		var depth: float = ZBP_WALL_DEPTHS[i] if i < ZBP_WALL_DEPTHS.size() else ZBP_DEPTHS[i]
+		extent.append(_zbp_strip(front, _zbp_offset(front, depth)))
+	sites[-1]["box"] = _box_of(extent)
 
 
-## The nearest point of a mapped road to p within `reach` (p itself when none).
-func _zbp_road_near(p: Vector2, reach: float) -> Vector2:
-	var best := p
-	var best_d := reach
-	for r in data.get("roads", []):
-		var q := _pts(r["p"])
-		for i in q.size() - 1:
-			var a := q[i]
-			var b := q[i + 1]
-			if minf(a.x, b.x) > p.x + reach or maxf(a.x, b.x) < p.x - reach \
-					or minf(a.y, b.y) > p.y + reach or maxf(a.y, b.y) < p.y - reach:
-				continue
-			var c := Geometry2D.get_closest_point_to_segment(p, a, b)
-			var d := c.distance_to(p)
-			if d < best_d:
-				best_d = d
-				best = c
-	return best
+## Join the street return and the sweep at their common corner.
+func _zbp_front_points(runs: Array) -> PackedVector2Array:
+	var front := PackedVector2Array()
+	for run: Array in runs:
+		var points := PackedVector2Array(run[2])
+		front.append_array(points if front.is_empty() else points.slice(1))
+	return front
 
 
-func _build_zbawiciela_plac(site: Dictionary) -> void:
-	var lamp := 0
-	for q: PackedVector2Array in site["parts"]:
-		var ring := _simplify(q, 0.25)
-		if ring.size() < 3:
-			continue
-		_g = _ground_under(ring)
-		var g := _g
-		var top := g + float(site["h"])
-		var ccw := _area(ring) > 0.0
-		# the slab and the terrace's floor
-		_prism(ring, g + ZBP_SLAB, top, ZBP_COLUMN, ZBP_TERRACE, M_STONE, M_STONE)
+## Offset an open frontage inward with mitred joints for continuous cornices and coping.
+func _zbp_offset(path: PackedVector2Array, depth: float) -> PackedVector2Array:
+	var result := PackedVector2Array()
+	var before := path[0].direction_to(path[1])
+	for i in path.size():
+		var after := path[i].direction_to(path[i + 1]) if i + 1 < path.size() else before
+		var bisector := (before + after).orthogonal() * -1.0
+		result.append(path[i] + bisector * (depth / (1.0 + before.dot(after))))
+		before = after
+	return result
+
+
+## Close a terrace or wall footprint between two corresponding open paths.
+func _zbp_strip(front: PackedVector2Array, back: PackedVector2Array) -> PackedVector2Array:
+	var ring := front.duplicate()
+	var inner := back.duplicate()
+	inner.reverse()
+	ring.append_array(inner)
+	return ring
+
+
+## The roof, outer supports, and recessed glazing share one street line.
+func _build_zbawiciela_plac(_site: Dictionary) -> void:
+	for i in ZBP_ARCADES.size():
+		var runs: Array = ZBP_ARCADES[i]
+		var front := _zbp_front_points(runs)
+		var back := _zbp_offset(front, ZBP_DEPTHS[i])
+		var terrace := _zbp_strip(front, back)
+		_g = _ground_under(terrace)
+		if i == 2:
+			var fascia: Vector2 = (ZBP_PLAN_C_FACE[0] + ZBP_PLAN_C_FACE[1]) * 0.5
+			_g = map.terrain_height(fascia.x, fascia.y)
+		var top := _g + ZBP_TOP
+		var ceiling := _g + ZBP_SOFFIT
+		_prism(terrace, ceiling, top - 0.28, PAL_CREAM_STONE, PAL_WARM_GRANITE, M_STONE, M_STONE)
+		kit_ledge_ring(terrace, ceiling + 0.15, 0.22, PAL_SANDSTONE, 0.09)
+		kit_cornice_ring(terrace, top - 0.28, PAL_WHITE_STONE, 0.28, 0.31)
+		_mode = M_STONE_LIT
+		_soffit(terrace, ceiling - 0.03, Color("#c9ad7e"))
 		_mode = M_STONE
-		for i in ring.size():
-			var a := ring[i]
-			var b := ring[(i + 1) % ring.size()]
-			var length := a.distance_to(b)
-			if length < 1.2:
-				continue
-			var along := (b - a) / length
-			var n := Vector2(along.y, -along.x) if ccw else Vector2(-along.y, along.x)  # outward
-			var mid := (a + b) * 0.5
-			# the open side faces the street: its nearest road lies ahead of the edge
-			var road := _zbp_road_near(mid, 30.0)
-			if road == mid:
-				road = ZBP_CENTRE
-			if n.dot((road - mid).normalized()) < 0.35:
-				continue
-			# the terrace's balustrade along the edge, just inside it
-			var strip := PackedVector2Array([a, b, b - n * 0.2, a - n * 0.2])
-			_prism(strip, top, top + 0.95, ZBP_RAIL, ZBP_RAIL.lightened(0.12), M_STONE, M_STONE)
-			# columns at even steps, set in from the slab's edge
-			var count := maxi(roundi(length / ZBP_PITCH), 1)
-			for k in count:
-				var p := a.lerp(b, (k + 0.5) / count) - n * 0.75
-				_lbox_at(p, 0.62, g - 0.3, g + 0.45, ZBP_COLUMN.darkened(0.06))
-				_prism(_circle(p, 0.4, 8), g + 0.45, g + ZBP_SLAB - 0.4, ZBP_COLUMN, Color(0, 0, 0, 0), M_STONE)
-				_lbox_at(p, 0.62, g + ZBP_SLAB - 0.4, g + ZBP_SLAB, ZBP_COLUMN.lightened(0.04))
-				_collide(_circle(p, 0.5, 4))
-				lamp += 1
-				if lamp % 2 == 0:  # a lantern under the slab between every other pair
-					var l := p - n * 1.6
-					_prism(_circle(l, 0.16, 4), g + ZBP_SLAB - 0.75, g + ZBP_SLAB, ZB_LAMP, ZB_LAMP, M_LAMP, M_LAMP)
+		_zbp_terrace_rail(front, top)
+		if i < ZBP_WALL_DEPTHS.size():
+			_zbp_backing(i, front, back, top)
+		else:
+			var lining := _zbp_strip(back, _zbp_offset(front, ZBP_DEPTHS[i] + 0.10))
+			_prism(lining, _g - 0.22, ceiling + 0.04, PAL_CREAM_STONE, Color.TRANSPARENT, M_STONE)
+		var start := 0
+		var column_line := _zbp_offset(front, 0.72)
+		for j in runs.size():
+			var run: Array = runs[j]
+			var end := start + (run[2] as Array).size() - 1
+			_zbp_bays(column_line.slice(start, end + 1), int(run[0]), bool(run[1]),
+					j == 0, back.slice(start, end + 1), i == 2 and j == 1, i == 3 and j != 1)
+			start = end
+
+
+## Open stone railing, with continuous stone courses and a row of narrow balusters.
+func _zbp_terrace_rail(front: PackedVector2Array, top: float) -> void:
+	var posts := _zbp_offset(front, 0.16)
+	var col := PAL_PALE_CONCRETE
+	var sill := _zbp_strip(_zbp_offset(front, 0.0), _zbp_offset(front, 0.33))
+	var coping := _zbp_strip(_zbp_offset(front, 0.02), _zbp_offset(front, 0.30))
+	_prism(sill, top - 0.03, top + 0.18, col.darkened(0.12), col, M_STONE, M_STONE)
+	_prism(coping, top + 0.73, top + 0.88, col, col, M_STONE, M_STONE)
+	for i in posts.size() - 1:
+		var a := posts[i]
+		var b := posts[i + 1]
+		var out := a.direction_to(b).orthogonal()
+		var width := kit_front_out(a, b, out)
+		var count := maxi(1, roundi(width / 0.56))
+		for k in count:
+			var u := width * (k + 0.5) / count
+			if k % 7 == 3:
+				_kbox(u - 0.17, u + 0.17, -0.12, 0.12, top + 0.17, top + 0.74, col)
+			else:
+				_kquad(u - 0.10, u + 0.10, top + 0.17, top + 0.74, 0.0, col)
+
+
+## Back the roof-only map records with the missing upper walls. The existing MDM east
+## wall already stands behind its new terrace, so its upper floors stay with MDM.
+func _zbp_backing(index: int, front: PackedVector2Array, back: PackedVector2Array, top: float) -> void:
+	var body := _zbp_strip(back, _zbp_offset(front, ZBP_WALL_DEPTHS[index]))
+	var roof := _g + float(ZBP_WALL_HEIGHTS[index])
+	var col := PAL_CREAM_STONE
+	_prism(body, _g - 0.45, roof, col, ZBP_WALL_ROOFS[index], M_STONE, M_STONE)
+	_collide(body)
+	_prism(_ring_out(body, 0.18), roof - 0.48, roof - 0.09, PAL_WHITE_STONE, Color.TRANSPARENT, M_STONE)
+	for i in back.size() - 1:
+		var a := back[i]
+		var b := back[i + 1]
+		var w := kit_front_out(a, b, a.direction_to(b).orthogonal())
+		kit_flat(5.4)
+		kit_night("flats_warm", roof - _g)
+		var columns := maxi(1, roundi(w / 3.65))
+		var floors := 3 if index == 2 else 4
+		for f in floors:
+			var y := top + 0.86 + 3.0 * f
+			for k in columns:
+				var u := w * (k + 0.5) / columns
+				if index == 2 and i >= 2 and f == 0:
+					var glass_w := minf(w / columns * 0.8, 2.55)
+					_zbp_glazing(u, y, y + 2.2, glass_w, true, false)
+					_kquad(u - glass_w * 0.33, u - 0.16, y + 0.12, y + 0.53, 0.18, ZBP_FRAME)
+					_kquad(u + 0.23, u + glass_w * 0.30, y + 0.12, y + 0.36, 0.18, ZBP_FRAME)
+				else:
+					kit_casement(u, y, 1.63, 0.68, PAL_WHITE_STONE, PAL_GLASS_DARK, Bars.NONE, false)
+
+
+## Keep the surveyed pitch continuous through curved sections by sampling along each run.
+func _zbp_bays(line: PackedVector2Array, count: int, arched: bool, first: bool,
+		back: PackedVector2Array, bar: bool, existing_return: bool) -> void:
+	var street := Curve2D.new()
+	var wall := Curve2D.new()
+	for k in line.size():
+		street.add_point(line[k])
+		wall.add_point(back[k])
+	var span := street.get_baked_length()
+	var depth_line := wall.get_baked_length()
+	var ceiling := _g + ZBP_SOFFIT
+	var margin := 0.28
+	var pitch := (span - 2.0 * margin) / count
+	for k in count + 1:
+		# Adjacent runs meet on one corner support.
+		if k == 0 and not first:
+			continue
+		var u := margin + pitch * k
+		var p := street.sample_baked(u)
+		var dir := street.sample_baked(u - 0.15).direction_to(street.sample_baked(u + 0.15))
+		kit_front_out(p - dir, p + dir, dir.orthogonal())
+		var y0 := minf(_g, map.terrain_height(p.x, p.y)) - 0.21
+		kit_column(1.0, 0.0, y0, ceiling, PAL_WHITE_STONE, 0.51, Order.TUSCAN)
+		_collide(_rect(1.0, 0.0, 0.62, 0.62))
+		if k % 2 == 0:
+			_kquad(0.73, 1.27, y0 + 0.31, y0 + 0.39, -0.60, Color("#795138"), M_LAMP)
+
+	for k in count:
+		var start := street.sample_baked(margin + pitch * k)
+		var end := street.sample_baked(margin + pitch * (k + 1))
+		var n := start.direction_to(end).orthogonal()
+		var width := kit_front_out(start, end, n)
+		if arched:
+			_zbp_spandrel(width, ceiling)
+		var u := width * 0.5
+		_kquad(u - 0.045, u + 0.045, ceiling - 0.26, ceiling + 0.03, -0.72, ZBP_FRAME)
+		_kquad(u - 0.19, u + 0.19, ceiling - 0.55, ceiling - 0.25, -0.72, ZBP_LANTERN, M_LAMP)
+
+		# Follow the wall tangent behind the columns. The existing southeast street ends
+		# keep their MDM shopfronts where the new run starts to turn away from the block.
+		if existing_return:
+			continue
+		var at := depth_line * (k + 0.5) / count
+		var on_wall := wall.sample_baked(at)
+		var along := wall.sample_baked(at - 0.15).direction_to(wall.sample_baked(at + 0.15))
+		kit_front_out(on_wall - 2.0 * along, on_wall + 2.0 * along, along.orthogonal())
+		var is_door := bar and k == count - 2
+		var shop_w := minf(depth_line / count - 0.36, 2.82)
+		_zbp_glazing(2.0, _g + (0.18 if is_door else 0.52), _g + (3.85 if is_door else 4.38),
+				shop_w, is_door or k % 4 != 1, is_door)
+
+
+## A round arch between two free-standing supports, with a shallow masonry reveal.
+func _zbp_spandrel(width: float, ceiling: float) -> void:
+	var half := (width - 0.88) * 0.5
+	var rise := minf(half, 1.38)
+	var spring := ceiling - rise - 0.16
+	for i in 4:
+		var a := PI * i / 4.0
+		var b := PI * (i + 1) / 4.0
+		var u0 := width * 0.5 - half * cos(a)
+		var u1 := width * 0.5 - half * cos(b)
+		var y0 := spring + rise * sin(a)
+		var y1 := spring + rise * sin(b)
+		_ktri(u0, y0, u1, y1, u0, ceiling, 0.28, PAL_WHITE_STONE)
+		_ktri(u1, y1, u1, ceiling, u0, ceiling, 0.28, PAL_WHITE_STONE)
+		var from := _w(u0, 0.28)
+		var to := _w(u1, 0.28)
+		var depth := _b * 0.46
+		_two_sided(Vector3(from.x, y0, from.y), Vector3(to.x, y1, to.y),
+				Vector3(to.x - depth.x, y1, to.y - depth.y), Vector3(from.x - depth.x, y0, from.y - depth.y),
+				PAL_CREAM_STONE.darkened(0.11))
+
+
+## Lit glass secured to the back wall, with a clear transom and a distinct entrance leaf.
+func _zbp_glazing(u: float, y0: float, y1: float, width: float, lit: bool, door: bool) -> void:
+	var hw := width * 0.5
+	var pane := M_PAVILION + 0.75 if lit else pack_pane(1, 0.96, 0.65)
+	_kquad(u - hw, u + hw, y0, y1, 0.12, ZBP_FRAME)
+	_kquad(u - hw + 0.12, u + hw - 0.12, y0 + 0.12, y1 - 0.12, 0.15, ZBP_GLASS, pane)
+	_kquad(u - 0.055, u + 0.055, y0 + 0.12, y1 - 0.12, 0.18, ZBP_FRAME)
+	_kquad(u - hw + 0.12, u + hw - 0.12, y1 - 0.68, y1 - 0.56, 0.18, ZBP_FRAME)
+	if door:
+		_kquad(u - 0.20, u - 0.06, y0 + 0.94, y0 + 1.10, 0.21, PAL_WARM_GRANITE)
 
 
 # --- Pawilony (Nowy Świat 22/28, 2026-10-31) -------------------------------------------------

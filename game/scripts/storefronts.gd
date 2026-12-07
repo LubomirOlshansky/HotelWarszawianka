@@ -128,7 +128,7 @@ const VENUES := {
 	"milosc_hipoteczna": [["MIŁOŚĆ", "HIPOTECZNA"], Color(1.0, 0.1, 0.55), 3.0],
 	"m2_1499": [["1499 M2"], Color(1.0, 1.0, 1.0), 3.2],
 	"hocki_bloki": [["HOCKI BLOKI"], Color(1.0, 0.85, 0.35), 2.6],
-	"plan_c": [["PLAN C"], Color(0.1, 0.9, 1.0), 3.0],
+	"plan_c": [["PLAN C"], Color(0.1, 0.9, 1.0), MapBuilderStatic.Landmarks.ZBP_PLAN_C_SIGN_Y],
 	"apteczka": [["APTECZKA"], Color(0.2, 1.0, 0.45), 2.8],
 	"przegryzki_zagryzki": [["PRZEGRYZKI", "ZAGRYZKI"], Color(1.0, 0.1, 0.55), 3.0],
 	"kasa_biletowa": [["KASA", "BILETOWA"], Color(0.85, 0.95, 1.0), 3.0],
@@ -286,10 +286,9 @@ const VENUES := {
 	"kp_pamiatki": [["PAMIĄTKI", "Z SYRENKĄ"], KP_BLUE, 2.8],
 	"kp_kantor": [["KANTOR", "ZAMKOWY"], Color(0.2, 1.0, 0.45), 2.8],
 	"marsz_zielarnia": [["ZIELARNIA", "NA WSZYSTKO"], MARSZ_GREEN, 2.8],
-	# Plac Zbawiciela's four (F's street-by-street, 2026-11-02): the terraces' own names.
+	# Plac Zbawiciela's three (F's street-by-street, 2026-11-02): the terraces' own names.
 	"zb_zbawienie": [["KAWA", "ZBAWIENIE"], CAFE_TUBE, 2.8],
 	"zb_szarlotka": [["SZARLOTKA", "NA ROGU"], Color(1.0, 0.62, 0.3), 2.8],
-	"zb_plan_z": [["PLAN Z", "BAR NA PLACU"], Color(0.1, 0.9, 1.0), 2.8],
 	"zb_po_mszy": [["PO MSZY", "SPRITZ"], Color(1.0, 0.45, 0.75), 2.8],
 	"zag_femina": [["KINO", "FEMINA"], Color(1.0, 0.3, 0.35), 4.6],
 	"zag_krol": [["KEBAB KRÓL", "MAZOWSZA"], Color(1.0, 0.72, 0.12), 2.8],
@@ -467,12 +466,12 @@ const KRAKOWSKIE := {
 }
 ## Plac Zbawiciela's cafés (F's street-by-street, 2026-11-02): the roundabout's blocks carry four
 ## terraces (tools/bake_street_details.py TERRACES): KAWA ZBAWIENIE (coffee as salvation), SZARLOTKA
-## NA ROGU (the apple-pie bakery on the corner), PLAN Z (the bar with the plan after the plan) and
-## PO MSZY SPRITZ (the one for after the service). Like the cafés, not notebook places.
+## NA ROGU (the apple-pie bakery on the corner) and
+## PO MSZY SPRITZ (the one for after the service). Like the cafés, not notebook places. The fourth,
+## PLAN Z, went on 2026-12-07: it was the real bar's spot, now the notebook's PLAN C (VENUES).
 const ZBAWICIELA := {
 	"zb_zbawienie": [52.21957, 21.01848],
 	"zb_szarlotka": [52.21971, 21.01863],
-	"zb_plan_z": [52.22013, 21.01848],
 	"zb_po_mszy": [52.21967, 21.01722],
 }
 ## Nowogrodzka's bars (street-by-street, 2026-11-03): eight parody fascias at the OpenStreetMap
@@ -1265,7 +1264,16 @@ func _place_venue(i: int, space: PhysicsDirectSpaceState3D) -> void:
 		widest = maxi(widest, line_px(l))
 	var px := VENUE_PX
 	var w := {}
-	while px >= VENUE_PX_MIN - 0.001:
+	if v["id"] == "plan_c":
+		var edge: Array = MapBuilderStatic.Landmarks.ZBP_PLAN_C_FACE
+		var mid: Vector2 = (edge[0] + edge[1]) * 0.5
+		var normal := (edge[0] as Vector2).direction_to(edge[1]).orthogonal()
+		var face := mid + normal * 0.16
+		var n := Vector3(normal.x, 0.0, normal.y)
+		w = {"p": Vector3(face.x, map.terrain_height(mid.x, mid.y), face.y),
+			"n": n, "t": Vector3(n.z, 0.0, -n.x)}
+		px = 0.11
+	while w.is_empty() and px >= VENUE_PX_MIN - 0.001:
 		w = _wall(space, v["road"], v["bld"], widest * px * 0.5, 0.0 if VIADUKT.has(v["id"]) else 2.5, RAY_FAR, VIADUKT.has(v["id"]))
 		if not w.is_empty():
 			break

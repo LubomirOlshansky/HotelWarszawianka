@@ -130,6 +130,11 @@ const BLANKETS := ["#c0392b", "#2f6fb5", "#e0b23a", "#3b8f5a", "#d8d2c0", "#7a4f
 const BOTTLES := ["#2f6b3a", "#6b4423", "#c8ccd0", "#3f7a4a"]
 const PACKS := ["#2b2c2f", "#c96b2c", "#2f6fb5", "#7a2f3a", "#3b6f5a"]
 const PLAN_C_MAX := 40
+## Plan C's night by weekday, Monday..Sunday (the night's day, `night_day`) *guess*.
+const PLAN_C_WEEKDAY := [0.55, 0.55, 0.6, 0.75, 1.0, 1.0, 0.5]
+## Plan C's floor out of season and its share in the rain *guesses* (F 2026-12-07).
+const PLAN_C_WINTER := 0.7
+const PLAN_C_RAIN := 0.75
 ## City-life satire #1 (loud_cars.gd, 2026-11-02): the car meet at Browary's gate square, people
 ## standing round the parked supercars with their phones (kind `meet`, loud_cars.gd meet_slots():
 ## PER_CAR a car, facing it), on `meet_level`; their `car_meet` lines every CHAT_GAP s on screen.
@@ -560,8 +565,8 @@ const CURVES := {
 	"club": {22: 0.1, 23: 0.3, 0: 0.6, 1: 1.0, 2: 1.0, 3: 0.7, 4: 0.4, 5: 0.1},
 	"after": {0: 0.2, 1: 0.4, 2: 0.6, 3: 0.9, 4: 1.0, 5: 1.0, 6: 0.8, 7: 0.8, 8: 0.8},
 	"roof": {22: 0.3, 23: 0.6, 0: 1.0, 1: 1.0, 2: 0.8, 3: 0.4},
-	# *guess* (vision gives only "up to 40, Fri/Sat 21:00-02:00")
-	"plan_c": {21: 0.5, 22: 0.8, 23: 1.0, 0: 1.0, 1: 0.7},
+	# *guess* (vision gave "up to 40, Fri/Sat 21:00-02:00"; 2026-12-07 the bar's night runs to 03:00)
+	"plan_c": {20: 0.3, 21: 0.5, 22: 0.8, 23: 1.0, 0: 1.0, 1: 0.85, 2: 0.65, 3: 0.3},
 	# *guess*: lunch crowd, the long summer evening on the benches, thinning after 23:00
 	"chill": {11: 0.25, 12: 0.4, 13: 0.5, 14: 0.5, 15: 0.55, 16: 0.7, 17: 0.85, 18: 1.0, 19: 1.0, 20: 1.0, 21: 0.9,
 			22: 0.7, 23: 0.45, 0: 0.2},
@@ -909,10 +914,14 @@ static func meet_level(hour: float, weekday: int, rain: bool) -> float:
 	return lvl * (0.3 if rain else 1.0)
 
 
+## Plan C's standers (F 2026-12-07, the night-drive reel: "people at the Zbawiciela bar, some with
+## umbrellas"): the real bar's crowd stands outside with a beer every night of the year, so every
+## night has some (PLAN_C_WEEKDAY: Friday and Saturday full), winter keeps PLAN_C_WINTER (they
+## smoke outside in the snow), rain PLAN_C_RAIN (umbrellas and the colonnade's roof) *guesses*.
 static func plan_c_level(hour: float, weekday: int, month: int, rain: bool) -> float:
-	if not night_day(hour, weekday) in [5, 6] or not month in [6, 7, 8]:
-		return 0.0
-	return curve_at("plan_c", hour) * (0.1 if rain else 1.0)
+	var w := float(PLAN_C_WEEKDAY[night_day(hour, weekday) - 1])
+	var season := maxf(month_factor(month), PLAN_C_WINTER)
+	return curve_at("plan_c", hour) * w * season * (PLAN_C_RAIN if rain else 1.0)
 
 
 ## An observation deck's level 0..1 (F's asks, 2026-11-01): 0 outside `open`..`close`, a ramp over
