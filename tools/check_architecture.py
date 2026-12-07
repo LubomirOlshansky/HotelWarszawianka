@@ -190,8 +190,8 @@ RATCHETS = {
     # TD-17 (architecture audit H1, 2026-11-30): 43 on 2026-11-12 (dictionaries only), 76 of that kind
     # on 38754de; with plain fields (`wallet.zl +=`, 25) and in-place calls (`.erase(`, 9): 110 on 54d0e72.
     # A section with get/set/bump (wave 3) lowers it. 104 on 2026-12-04 (Astra S1 #3: tajny_klient.gd
-    # writes its run's keys in one merge).
-    "wallet writes outside wallet.gd": (104, "exact"),
+    # writes its run's keys in one merge). 103 on 2026-12-07 (#1434: first10 marks through one `_keep`).
+    "wallet writes outside wallet.gd": (103, "exact"),
     "wallet.gd public vars": (43, "exact"),  # top-level `var` without `_` (45 with _extra and _saved_frame)
 }
 
