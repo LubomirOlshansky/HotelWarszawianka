@@ -1309,6 +1309,8 @@ func _fly_in() -> void:
 		# Day look under the title (the shadows' pipelines are warm); the night comes at the tap.
 		# F, 2026-11-20: it stays, and ends on the game clock's 11:00 (no jump to 14:00 after it).
 		tod.wake(CameraShots.OPEN_TIME)
+		if traffic != null:
+			traffic.hold_band = true  # the landing's cars, no recount while the camera flies (traffic.gd)
 		print("opening: the first launch's flyover over Plac Defilad (%.0f s)" % CameraShots.OPEN_TIME)
 		moments.opening(vehicle.global_position, cam_yaw, camera_pitch,
 				PackedStringArray(["Śródmieście · Plac Defilad", "the centre of Warsaw"]))
@@ -1342,6 +1344,8 @@ func _on_opening_ended(_what: String) -> void:
 	_opening_on = false
 	print("opening: ended (%s)" % _what)
 	tod.end_wake()  # a skip: the day comes in over a second
+	if traffic != null:
+		traffic.hold_band = false
 	if _opening_audio != null:
 		_opening_audio.flight_ended()
 	hud.visible = not flags.hide_hud

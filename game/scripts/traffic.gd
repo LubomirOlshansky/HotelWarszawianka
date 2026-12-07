@@ -959,6 +959,18 @@ var _slot_weight := 0.0
 var _target := 40
 var _target_at := Vector2.INF
 var _target_size := 0.0
+## The opening flyover (main.gd, 2026-12-07): while true the spawn band and its count stay as
+## they were (the landing's, counted under the title) however the camera flies. A recount walks
+## every lane cell of the view (about 6 ms over the flight's 400-520 m views on a cloud CPU) and
+## the moving camera asked for one every few frames, with a burst of spawns after each: the
+## flight's 1 % lows on the iPhone 11. Set false: the next frame counts the view once.
+var hold_band := false:
+	set(value):
+		if hold_band and not value:
+			_target_at = Vector2.INF
+		hold_band = value
+## How many times the band was counted (check_traffic_bodies reads it).
+var band_counts := 0
 var _filled := false
 var _view := Rect2()
 ## The traffic-cost item (2026-10-30): the orthographic camera's origin, right and up axes and
@@ -1340,10 +1352,11 @@ func _local(p: Vector2) -> Vector2:
 
 
 func _manage() -> void:
-	if _target_at.distance_to(view_centre) > 16.0 or absf(_target_size - cam.size) > 4.0:
+	if not hold_band and (_target_at.distance_to(view_centre) > 16.0 or absf(_target_size - cam.size) > 4.0):
 		_target_at = view_centre
 		_target_size = cam.size
 		_target = _count_target()
+		band_counts += 1
 	var far := view_half + Vector2.ONE * (MARGIN + 30.0)
 	var i := 0
 	while i < _active.size():
@@ -1366,6 +1379,10 @@ func _manage() -> void:
 		if gone or d.still > 45.0:
 			_release(d)
 			i -= 1
+	# The flyover: the band was filled under the title, and every slot of it is on screen from up
+	# there (a spawn there is refused), so no tries until the landing.
+	if hold_band and _filled:
+		return
 	var tries := 600 if not _filled else 30
 	var made := 0
 	for k in tries:

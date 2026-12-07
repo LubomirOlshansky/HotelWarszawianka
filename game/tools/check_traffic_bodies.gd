@@ -10,6 +10,8 @@ extends SceneTree
 ##   3. the stand is a crowded one (more cars in range than bodies), or 1 proves nothing;
 ##   4. with the player off the road, no body has a layer.
 ## PT-66: an unpaused traffic node stays idle when setup yields before the pools exist.
+## The opening flyover: with `hold_band` no recount and no spawn while the camera flies wide; one
+## recount once released.
 ## Prints "check_traffic_bodies: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_traffic_bodies.gd [-- --verbose]
 
@@ -113,6 +115,7 @@ func _run() -> void:
 		problems.append("2: %d times a body went to another car while its own was still among the nearest" % swaps)
 	if crowded == 0:
 		problems.append("3: never more than %d cars within %.0f m at %s (most %d): the stand is not a crowded one" % [Traffic.BODIES, Traffic.BODY_RANGE, AT, most])
+	_check_hold(traffic, cam, focus)
 	traffic.player_on_road = false
 	traffic.call("_bodies_step", 1.0 / 60.0)
 	for body: AnimatableBody3D in bodies:
@@ -131,6 +134,33 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_traffic_bodies: %d problems" % problems.size())
 		quit(1)
+
+
+## The opening flyover (2026-12-07): while `hold_band` is on, a camera flying wide and far never
+## recounts the band nor spawns (each recount walked every lane cell of a 400-520 m view, every
+## few frames: the flight's 1 % lows); released, the next frame counts the view once.
+func _check_hold(traffic: Traffic, cam: Camera3D, focus: Vector3) -> void:
+	var counts := traffic.band_counts
+	var cars := traffic.drivers().size()
+	var made := 0
+	traffic.hold_band = true
+	for f in 120:
+		var k := f / 120.0
+		var at := focus + Vector3(-300.0 * (1.0 - k), 0.0, 200.0 * (1.0 - k))
+		cam.size = lerpf(520.0, 90.0, k)
+		cam.global_transform = Transform3D(Basis.IDENTITY, at + Vector3(0.0, 400.0, 300.0)).looking_at(at, Vector3.UP)
+		var before := traffic.drivers().size()
+		traffic.call("_process", 1.0 / 60.0)
+		made += maxi(0, traffic.drivers().size() - before)
+	if traffic.band_counts != counts:
+		problems.append("hold: the band was counted %d times while the flyover held it" % (traffic.band_counts - counts))
+	if made > 0:
+		problems.append("hold: %d cars spawned while the flyover held the band (had %d)" % [made, cars])
+	traffic.hold_band = false
+	traffic.call("_process", 1.0 / 60.0)
+	traffic.call("_process", 1.0 / 60.0)
+	if traffic.band_counts != counts + 1:
+		problems.append("hold: released, the band was counted %d times in two frames (want 1)" % (traffic.band_counts - counts))
 
 
 ## PT-66: force the first loading yield and call both callbacks before the coroutine resumes.
