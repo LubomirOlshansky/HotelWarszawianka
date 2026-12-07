@@ -1,8 +1,8 @@
 # ADR-0027: A fresh player's first minute is one kebab delivery; HELI, the phone and the story call come after it
 
-- Status: proposed (lands with this PR)
+- Status: proposed (lands with #1434)
 - Date: 2026-12-07
-- PRs: this PR
+- PRs: #1434
 - Area: gameplay
 - Owner: game/scripts/first10.gd (`first_win`, `first_win_decide`, `first_win_result`, `later_choice`); tajny_klient.gd waits through `wait_first` and asks `on_later`, `play_next`
 - Guards: check_first10 (`_first_win`: due only on a save with no job, the stand beat at 2 s, the lure, paid or skipped ends it, saved once), check_tajny (`next_button`: GRAJ 2/6, QUESTS when none)
