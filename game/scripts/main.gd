@@ -981,7 +981,7 @@ func _load_step(share: float) -> void:
 ## one frame of 18.9 s, which TITLE_WAIT_MS can't cut short: no frame runs to check it. The second
 ## launch took 2.4 s, from the pipeline cache the first one wrote. Now the hidden view draws every
 ## frame the build yields, at WARM_SCALE of its size, so the engine compiles each part's pipelines
-## as the part is added, on its worker threads while the build goes on (ADR-0026). It costs a small
+## as the part is added, on its worker threads while the build goes on (ADR-0028). It costs a small
 ## draw per yielded frame; a test run (no title) builds in one go and draws nothing early, as before.
 const WARM_SCALE := 0.25
 ## When the city was first shown (ticks), until the next frame prints how long that frame took.

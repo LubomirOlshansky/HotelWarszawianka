@@ -1,4 +1,4 @@
-# ADR-0026: The city's shader pipelines compile during the build under the title, never all in the first drawn frame
+# ADR-0028: The city's shader pipelines compile during the build under the title, never all in the first drawn frame
 
 - Status: proposed (lands with #1436)
 - Date: 2026-12-07

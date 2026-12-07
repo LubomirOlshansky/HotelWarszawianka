@@ -22,7 +22,7 @@ weekly run, not a silent pass (Astra review of the phone plan, 2026-12-06).
 A launch log (a run through the title, not --bench) is held to the first-launch budget instead:
 its `launch: first city frame N ms` line (main.gd) must stay under `_launch_first_city_frame_ms` in
 the json. A fresh install of the iPhone 11 spent one 18.9 s frame there on 2026-12-07, building
-every shader pipeline of the city at once (ADR-0026); a frozen frame like that fails here.
+every shader pipeline of the city at once (ADR-0028); a frozen frame like that fails here.
 Prints `check_phone_bench: OK ...` (exit 0) or the runs under their floor (exit 1). Raise a floor
 on purpose only after a measured run, with the date and the commit in the json's `why`.
 """
