@@ -852,4 +852,39 @@ func _view() -> void:
 		_fail("the auto match should be won and paid: %s (lost %d)" % [got[0], v.sim.lost])
 	else:
 		print("check_tapczan: the view's auto match: won in %.0f s, %d cups lost" % [v.sim.t * Sim.DT, v.sim.lost])
+	got.clear()
+	shut[0] = false
+	v.start("office", Room.rival("office"))
+	n = 0
+	while v.sim.phase != Sim.DONE and n < 6000:
+		v._process(1.0 / 15.0)
+		n += 1
+	v.leave()
+	if not shut[0] or got.size() != 1 or not bool(got[0][0]) or int(got[0][1]) != v.stake:
+		_fail("the ✕ during a pong win's result delay pays the win once")
+	v.auto_play = false
+	v.start("office", Room.rival("office"))
+	for i in 240:
+		v._process(Sim.DT)
+		if v.sim.phase == Sim.AIM and v.sim.armed:
+			break
+	var a := InputEventJoypadButton.new()
+	a.button_index = JOY_BUTTON_A
+	a.pressed = true
+	v._input(a)
+	v._process(Sim.DT)
+	if v.sim.held <= 0.0:
+		_fail("E14: holding pad A did not aim in Pong")
+	a.pressed = false
+	v._input(a)
+	v._process(Sim.DT)
+	if v.sim.phase != Sim.FLIGHT:
+		_fail("E14: releasing pad A did not throw in Pong")
+	var back := InputEventJoypadButton.new()
+	back.button_index = JOY_BUTTON_B
+	back.pressed = true
+	v._input(back)
+	if v.inside:
+		_fail("E14: pad B did not leave Pong")
+		v.leave()
 	v.queue_free()

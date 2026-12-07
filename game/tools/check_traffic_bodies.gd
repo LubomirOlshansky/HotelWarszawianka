@@ -16,6 +16,7 @@ extends SceneTree
 const Traffic := preload("res://scripts/traffic.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Main := preload("res://scripts/main.gd")
 
 ## The player's car: Aura run B's stop (bug log PT-55), in the eastbound lane.
 const AT := Vector2(419.0, 427.0)
@@ -23,6 +24,15 @@ const SECONDS := 90
 
 var problems: Array[String] = []
 var verbose := false
+
+
+## Dry ground for the landing spot search, with no static obstacles.
+class LandingMap extends Node3D:
+	func drive_height(_x: float, _z: float, _near_y: float) -> float:
+		return 0.0
+
+	func in_water(_x: float, _z: float, _y: float) -> bool:
+		return false
 
 
 func _initialize() -> void:
@@ -119,6 +129,10 @@ func _run() -> void:
 		if body.collision_layer != 0:
 			problems.append("4: a body keeps its layer with the player off the road")
 			break
+	_landing_spot(traffic)
+	_stacked_roads(traffic)
+	if verbose:
+		print("traffic bodies: %.1f µs a step" % (float(usec) / (60 * SECONDS)))
 	for c in root.get_children():
 		c.queue_free()
 	await process_frame
@@ -152,3 +166,42 @@ func _check_startup(traffic: Traffic, g: LaneGraph, map: Node3D, cam: Camera3D) 
 	if traffic._mm[Traffic.Kind.BUS].mesh != Traffic.night_bus_mesh():
 		problems.append("PT-66: the bus sign requested during setup was not applied")
 	traffic.night_sign = false
+
+
+## The landing search runs while moving traffic still has its collision layers disabled.
+func _landing_spot(traffic: Traffic) -> void:
+	var game := Main.new()
+	game.map = LandingMap.new()
+	game.car = Main.Car.new()
+	root.add_child(game.car)
+	game.traffic = traffic
+	game.flying = true
+	var queued := Traffic.Driver.new()
+	queued.pos = Vector3(AT.x, 0.0, AT.y)
+	traffic.drivers().assign([queued])
+	traffic._bodies_step(0.0)
+	var landing := queued.pos
+	var spot: Vector3 = game._free_car_spot(landing, 0.0)
+	if not spot.is_equal_approx(landing + Vector3(4.0, 0.0, 0.0)):
+		problems.append("B-08 landing with traffic bodies off picked %s beside a queued car at %s" % [spot, landing])
+	game.car.free()
+	game.map.free()
+	game.free()
+
+
+## Twelve closer cars under a viaduct must leave a collider for the car on the player's deck.
+func _stacked_roads(traffic: Traffic) -> void:
+	traffic.player_on_road = true
+	traffic.player_pos = Vector3(AT.x, 6.0, AT.y)
+	traffic.drivers().clear()
+	for lane in 4:
+		for row in 3:
+			var below := Traffic.Driver.new()
+			below.pos = Vector3(AT.x + (lane - 1.5) * 3.2, 0.0, AT.y + (row - 1) * 5.0)
+			traffic.drivers().append(below)
+	var beside := Traffic.Driver.new()
+	beside.pos = traffic.player_pos + Vector3(0.0, 0.0, 8.0)
+	traffic.drivers().append(beside)
+	traffic._bodies_step(0.0)
+	if not traffic._body_driver.has(beside):
+		problems.append("D05 twelve cars below the viaduct took every collider from the car on the deck")

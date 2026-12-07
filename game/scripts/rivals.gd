@@ -1366,7 +1366,7 @@ func _show_status() -> void:
 		# gap_words can end in "!" ("łeb w łeb!"): no second full stop after it.
 		hint = ["Jedź %s! %s" % [goal_pl, _end_stop(g[0])], "Drive %s! %s" % [goal_en, _end_stop(g[1])]]
 	status("WYŚCIG · " + Lang.pick(goal_pl, goal_en).to_upper(), _clock(_race_time), "%d m" % metres,
-			hint, 0.0, RACE_COLOUR, ("1ST" if first else "2ND") if state == State.RACE else "")
+			hint, 0.0, RACE_COLOUR, ("1ST" if first else "2ND") if state == State.RACE else "", {}, state == State.RACE)
 
 
 ## `s` ended with a full stop unless it already ends in "!", "?" or ".".
@@ -2383,7 +2383,7 @@ func _show_final_status() -> void:
 	if state == State.RACE:
 		hint = gap_words(r["name"], gap, _gap_seconds(first), first)
 	status("%s · TRZY MOSTY" % leg_pl, _clock(_race_time), "%d m" % metres,
-			hint, 0.0, FINAL_COLOUR, ("1ST" if first else "2ND") if state == State.RACE else "")
+			hint, 0.0, FINAL_COLOUR, ("1ST" if first else "2ND") if state == State.RACE else "", {}, state == State.RACE)
 
 
 func _finish_final(won: bool, why: String) -> void:

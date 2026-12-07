@@ -31,6 +31,7 @@ extends Node
 ## Cost: while it runs the city's 3D is off (main.gd stops the city's SubViewport), so the frame is
 ## the 2D canvas alone: one SubViewport of about 470 x 216 px, a few hundred rects. Built once.
 
+const Gamepad := preload("res://scripts/gamepad.gd")
 const PadelSim := preload("res://scripts/padel_sim.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const Lang := preload("res://scripts/lang.gd")
@@ -144,6 +145,7 @@ var _stick_on := false
 var _stick_base := Vector2.ZERO
 var _stick_knob := Vector2.ZERO
 var _keys := Vector2.ZERO
+var _pad_stick := Vector2.ZERO
 var _hit_glow := 0.0
 var _hit_press := 0.0
 var _lob_press := 0.0
@@ -198,6 +200,7 @@ func enter(info: Dictionary) -> void:
 	_cam_x = 0.0
 	_touches.clear()
 	_stick_on = false
+	_pad_stick = Vector2.ZERO
 	inside = true
 	_layer.visible = true
 	_resize()
@@ -391,7 +394,7 @@ func _process(dt: float) -> void:
 		return
 	dt = minf(dt, 0.05)
 	_t += dt
-	var stick := _keys
+	var stick := _pad_stick if _pad_stick != Vector2.ZERO else _keys
 	if _stick_on:
 		var d := (_stick_knob - _stick_base) / (60.0 * _pt())
 		stick = Vector2(d.x, -d.y)
@@ -1383,7 +1386,26 @@ func _input(event: InputEvent) -> void:
 	if not inside:
 		return
 	var pt := _pt()
-	if event is InputEventScreenTouch:
+	# Astra bug hunt 2026-12-07 E14: the pad can take the how-to, warm up and play the match.
+	if event is InputEventJoypadMotion:
+		var stick := Gamepad.stick()
+		_pad_stick = Vector2(stick.x, -stick.y)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventJoypadButton:
+		var command := Gamepad.command(event)
+		if command == "primary":
+			if _howto:
+				_start_warmup()
+			else:
+				_press(PadelSim.Shot.DRIVE)
+		elif command == "secondary" and not _howto:
+			_press(PadelSim.Shot.LOB)
+		elif command == "settings" and (_howto or sim.warming()):
+			_skip_warmup()
+		elif Gamepad.closes(event):
+			leave()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenTouch:
 		var e := event as InputEventScreenTouch
 		if e.pressed:
 			var what := _zone(e.position, pt)

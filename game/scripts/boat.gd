@@ -221,7 +221,7 @@ func step(dt: float) -> void:
 	var thr := clampf(throttle, 0.0, 1.0)
 	if target_dir != Vector3.ZERO:
 		var want := Vector2(target_dir.x, target_dir.z)
-		thr = clampf(want.length() / 0.75, 0.0, 1.0)
+		# Astra bug hunt 2026-12-07 B-06: aim sets heading while throttle carries the stick amount.
 		var err := wrapf(atan2(want.x, want.y) - yaw, -PI, PI)
 		steer = clampf(err * 1.8, -1.0, 1.0)
 		if absf(err) > 2.2 and vf > 3.0:

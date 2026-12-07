@@ -33,7 +33,9 @@ const CLUMSY_S := 0.11
 var fails: Array[String] = []
 
 
-func _init() -> void:
+func _initialize() -> void:
+	await process_frame
+	_pad()
 	_solver()
 	_grades()
 	_window()
@@ -51,6 +53,46 @@ func _init() -> void:
 		for f in fails:
 			print("check_padel: FAIL " + f)
 		quit(1)
+
+
+## The first match and its warm-up can be played without a touch or key.
+func _pad() -> void:
+	var view := PadelMatch.new()
+	root.add_child(view)
+	view.enter({"howto": true})
+	var a := InputEventJoypadButton.new()
+	a.button_index = JOY_BUTTON_A
+	a.pressed = true
+	view._input(a)
+	if view._howto or not view.sim.warming():
+		_fail("E14: pad A did not dismiss Padel's how-to into the warm-up")
+	view._input(a)
+	var lob := InputEventJoypadButton.new()
+	lob.button_index = JOY_BUTTON_X
+	lob.pressed = true
+	view._input(lob)
+	if view._hit_press <= 0.0 or view._lob_press <= 0.0:
+		_fail("E14: Padel A and X did not swing and lob")
+	var motion := InputEventJoypadMotion.new()
+	preload("res://scripts/gamepad.gd").install()
+	motion.axis = JOY_AXIS_LEFT_X
+	motion.axis_value = 1.0
+	Input.parse_input_event(motion.duplicate() as InputEventJoypadMotion)
+	Input.flush_buffered_events()
+	view._process(STEP)
+	if view.sim.stick.x <= 0.5:
+		_fail("E14: the left stick did not move the Padel player")
+	motion.axis_value = 0.0
+	Input.parse_input_event(motion.duplicate() as InputEventJoypadMotion)
+	Input.flush_buffered_events()
+	var back := InputEventJoypadButton.new()
+	back.button_index = JOY_BUTTON_B
+	back.pressed = true
+	view._input(back)
+	if view.inside:
+		_fail("E14: pad B did not leave Padel")
+		view.leave()
+	view.free()
 
 
 func _fail(s: String) -> void:

@@ -42,6 +42,8 @@ func _initialize() -> void:
 	root.add_child(_view)
 	_view.finished.connect(func(r: Dictionary) -> void: _got.append(r))
 	_view.open("kemal", true)
+	await process_frame
+	_pad_and_viewport()
 
 
 func _process(_dt: float) -> bool:
@@ -57,11 +59,52 @@ func _process(_dt: float) -> bool:
 		_expect(int(r["price"]) == 24, "the auto order costs the bun's 24 zł: %s" % r)
 		_expect(_steps / 30.0 < 30.0, "the auto order takes under 30 s (%.1f s)" % (_steps / 30.0))
 	_expect(not _view.inside, "the view is closed after WYJDŹ")
+	_expect(_view._vp.render_target_update_mode == SubViewport.UPDATE_DISABLED,
+			"C25: the finished stand's viewport is still rendering")
 	for p in problems:
 		print("  PROBLEM " + p)
 	print("check_kebab_stand: %s" % ("OK (%d checks, the auto order in %.1f s)" % [checks, _steps / 30.0] if problems.is_empty() else "%d problems" % problems.size()))
 	quit(0 if problems.is_empty() else 1)
 	return true
+
+
+## Use only pad events to order, pour and leave, then check the reused viewport's lifetime.
+func _pad_and_viewport() -> void:
+	var view := StandUi.new()
+	root.add_child(view)
+	view.open("kemal", true)
+	view._process(StandUi.WIPE_S + 0.01)
+	var a := InputEventJoypadButton.new()
+	a.button_index = JOY_BUTTON_A
+	a.pressed = true
+	view._input(a)
+	var right := InputEventJoypadButton.new()
+	right.button_index = JOY_BUTTON_DPAD_RIGHT
+	right.pressed = true
+	view._input(right)
+	view._input(a)
+	_expect(view.stand.phase == Stand.Phase.SAUCE and view.stand.dish == 1,
+			"C08: D-pad right and A did not pick the second kebab dish")
+	view.stand = _to_pour()
+	view._input(a)
+	for i in 25:
+		view._process(1.0 / 30.0)
+	a.pressed = false
+	view._input(a)
+	view._process(1.0 / 30.0)
+	_expect(view.stand.level > 0.0 and view.stand.pour != "", "C08: holding and releasing A did not pour sauce")
+	view.stand.phase = Stand.Phase.DONE
+	var back := InputEventJoypadButton.new()
+	back.button_index = JOY_BUTTON_B
+	back.pressed = true
+	view._input(back)
+	view._process(StandUi.WIPE_S + 0.01)
+	_expect(not view.inside, "C08: B did not leave after the order")
+	view.hide_now()
+	_expect(view._vp.render_target_update_mode == SubViewport.UPDATE_DISABLED, "C25: the hidden stand's viewport is still rendering")
+	view.open("kemal", true)
+	_expect(view._vp.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "C25: the reused stand's viewport did not restart")
+	view.free()
 
 
 func _expect(ok: bool, what: String) -> void:

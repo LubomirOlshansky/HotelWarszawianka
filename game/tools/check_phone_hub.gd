@@ -21,6 +21,8 @@ extends SceneTree
 const Rules := preload("res://scripts/phone_rules.gd")
 const PhoneHub := preload("res://scripts/phone_hub.gd")
 const Phone := preload("res://scripts/phone.gd")
+const Gamepad := preload("res://scripts/gamepad.gd")
+const Hud := preload("res://scripts/hud.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
 
 var _problems := 0
@@ -62,6 +64,7 @@ func _initialize() -> void:
 	await process_frame  # the root takes the card into the tree on the first frame
 	await _view(m)
 	await _take_after_close()
+	await _modal_input(m)
 	if _problems == 0:
 		print("check_phone_hub: OK")
 		quit(0)
@@ -201,4 +204,83 @@ func _take_after_close() -> void:
 	hub.queue_free()
 	main.queue_free()
 	hud.free()  # never in the tree: freed here, or its canvas leaks at exit (verify fails on the warning)
+	await process_frame
+
+
+## Use the viewport's input order while paused, as for a phone over the minimap in play.
+func _modal_input(model: Dictionary) -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	root.add_child(vp)
+	var hud := Hud.new()
+	hud.process_mode = Node.PROCESS_MODE_ALWAYS
+	vp.add_child(hud)
+	hud.setup_minimap({"areas": [], "roads": [], "landmarks": [], "bounds": [-900.0, -600.0, 900.0, 600.0]})
+	await process_frame
+	var pause := PauseReasons.new(self)
+	var hub: PhoneHub = hud.phone_hub
+	hub.closed.connect(func() -> void: pause.release(PauseReasons.PHONE))
+	hub.home_pressed.connect(func() -> void: hub.show_home(model))
+	hub.app_pressed.connect(func(key: String) -> void: hub.show_none(key, Rules.words("app_" + key), Color.CYAN))
+	var maps := [0]
+	hud.map_pressed.connect(func() -> void: maps[0] += 1)
+	var touch := InputEventScreenTouch.new()
+	touch.position = hud._minimap.get_global_rect().get_center()
+	touch.pressed = true
+	pause.hold(PauseReasons.PHONE)
+	hud.open_phone(model)
+	vp.push_input(touch)
+	touch.pressed = false
+	vp.push_input(touch)
+	_expect(not hub.is_open(), "C05 setup: the phone's scrim closed it on the minimap press")
+	_expect(maps[0] == 0, "C05: tapping the minimap to close the phone opened the map")
+	hub.close()
+
+	Gamepad.install()
+	var a := InputEventJoypadButton.new()
+	a.button_index = JOY_BUTTON_A
+	a.pressed = true
+	Gamepad.note(a)
+	pause.hold(PauseReasons.PHONE)
+	hud.open_phone(model)
+	await process_frame
+	var right := InputEventJoypadButton.new()
+	right.button_index = JOY_BUTTON_DPAD_RIGHT
+	right.pressed = true
+	vp.push_input(right)
+	vp.push_input(a)
+	a.pressed = false
+	vp.push_input(a)
+	_expect(hub.app() == "glodno", "C09: D-pad right and A could not open the second app")
+	if hub.app() == "":
+		hub.show_none("glodno", Rules.words("app_glodno"), Color.CYAN)
+	var back := InputEventJoypadButton.new()
+	back.button_index = JOY_BUTTON_B
+	back.pressed = true
+	vp.push_input(back)
+	_expect(hub.is_open() and hub.app() == "" and paused, "C09: B did not return from the app to the paused phone home")
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	vp.push_input(escape)
+	_expect(not hub.is_open() and not paused, "C09: Escape did not close the paused phone from home")
+	hub.close()
+
+	var overlay := [true]
+	hub.close_overlay = func() -> bool:
+		if not overlay[0]:
+			return false
+		overlay[0] = false
+		return true
+	pause.hold(PauseReasons.PHONE)
+	hud.open_phone(model)
+	var start := InputEventJoypadButton.new()
+	start.button_index = JOY_BUTTON_START
+	start.pressed = true
+	vp.push_input(start)
+	_expect(not overlay[0] and hub.is_open() and paused, "C09: Start did not go back from the phone overlay")
+	vp.push_input(start.duplicate() as InputEventJoypadButton)
+	_expect(not hub.is_open() and not paused, "C09: Start did not close the paused phone from home")
+	hub.close()
+	vp.queue_free()
 	await process_frame

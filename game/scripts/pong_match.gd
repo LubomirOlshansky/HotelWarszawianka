@@ -28,6 +28,7 @@ extends Node
 ## about 467 x 216 px, redrawn each frame (about 700 untextured rects) and one small native Control.
 ## Nothing allocated per frame but the sim's event dictionaries; the particles are a fixed pool.
 
+const Gamepad := preload("res://scripts/gamepad.gd")
 const Sim := preload("res://scripts/pong_sim.gd")
 const Kit := preload("res://scripts/pixel_kit.gd")
 const Room := preload("res://scripts/tapczan_room.gd")
@@ -87,6 +88,8 @@ var _finger := false
 var _low := false
 var _key_finger := false
 var _key_low := false
+var _pad_finger := false
+var _pad_low := false
 var _touch := -1
 var _touch_y := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -170,6 +173,8 @@ func start(id: String, r: Dictionary) -> void:
 	draw = false
 	_finger = false
 	_low = false
+	_pad_finger = false
+	_pad_low = false
 	_touch = -1
 	for side in 2:
 		_cx[side].clear()
@@ -198,13 +203,17 @@ func start(id: String, r: Dictionary) -> void:
 		get_tree().create_timer(3.0).timeout.connect(func() -> void: _log("frame: " + Room.frame_note()))
 
 
-## The ✕: giving up is a loss.
+## The ✕ settles a finished match or counts an unfinished one as a loss.
 func leave() -> void:
 	if not inside:
 		return
 	if not _paid:
-		_paid = true
-		finished.emit(false, 0, sim.lost if sim != null else 0)
+		# Astra bug hunt 2026-12-07 D02, E15: the delay is for the receipt.
+		if sim != null and sim.phase == Sim.DONE:
+			_pay()
+		else:
+			_paid = true
+			finished.emit(false, 0, sim.lost if sim != null else 0)
 	_close()
 
 
@@ -348,8 +357,8 @@ func _process(dt: float) -> void:
 		while _acc >= Sim.DT and n < 4:
 			_acc -= Sim.DT
 			n += 1
-			var f := _finger or _key_finger
-			var lo := _low or _key_low
+			var f := _finger or _key_finger or _pad_finger
+			var lo := _low or _key_low or _pad_low
 			if auto_play:
 				var b := sim.bot_finger()
 				f = bool(b[0])
@@ -614,7 +623,25 @@ func _rematch() -> void:
 func _input(event: InputEvent) -> void:
 	if not inside:
 		return
-	if event is InputEventScreenTouch:
+	# Astra bug hunt 2026-12-07 E14: hold and release A to throw, with X for the low shot.
+	if event is InputEventJoypadButton:
+		var button := event as InputEventJoypadButton
+		if Gamepad.closes(event):
+			leave()
+		elif sim.phase == Sim.DONE:
+			if button.pressed and _done_t >= RESULT_AFTER and button.button_index in [JOY_BUTTON_A, JOY_BUTTON_X]:
+				if not _paid:
+					_pay()
+				if button.button_index == JOY_BUTTON_X:
+					_rematch()
+				else:
+					_close()
+		elif button.button_index == JOY_BUTTON_A:
+			_pad_finger = button.pressed
+		elif button.button_index == JOY_BUTTON_X:
+			_pad_low = button.pressed
+		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenTouch:
 		var e := event as InputEventScreenTouch
 		if e.pressed:
 			if e.position.distance_to(_quit_c()) <= 30.0 * pt:
@@ -892,7 +919,7 @@ func _draw_figures() -> void:
 	var pose := ""
 	if sim.phase == Sim.AIM and sim.thrower == Sim.ME:
 		arm = 0.25 - 0.55 * (1.0 - cos(sim.phi)) * 0.5
-		if sim.held > 0.0 and (_finger or _key_finger or auto_play):
+		if sim.held > 0.0 and (_finger or _key_finger or _pad_finger or auto_play):
 			arm -= 0.1
 	if _throw_t > 0.0:
 		arm = -0.9
@@ -934,7 +961,7 @@ func _draw_aim() -> void:
 	if sim.phase != Sim.AIM or sim.thrower != Sim.ME:
 		return
 	var p := _pen
-	var lo := _low or _key_low or (auto_play and sim.low)
+	var lo := _low or _key_low or _pad_low or (auto_play and sim.low)
 	var rx := sim.ring_x()
 	var sx := _sx(Sim.THEM, rx)
 	var row := TABLE_Y - Sim.RIM_Y

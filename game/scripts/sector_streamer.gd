@@ -906,20 +906,23 @@ func crumb_sectors() -> Array[String]:
 ## build of another sector is stopped at its next step (it goes back in the queue) instead of
 ## waited out, up to a whole sector's build (s_-2_1 by the start: 30 s on 4 cores) before the jump
 ## could load its own; the worker's own sector is still waited for (the rest of its build is less
-## than a new one). The prebuilt worker's load is rushed as before (no gates).
+## than a new one). Prebuilt loads can also give up before loading the packed scene.
 func _drop_task(need: Variant = null) -> void:
 	if _thread == null:
 		return
+	var different: bool = need != null and need != _task_key
 	_gate_lock.lock()
-	_abort = false  # the loading fix: the main thread waits for this one: no giving up
+	# Astra bug hunt 2026-12-07 D08: skip the old prebuilt scene before loading the destination.
+	_abort = prebuilt and different
 	_rush = true
 	if _gate_waiting:
 		_gate_waiting = false
 		_gate.post()
 	_gate_lock.unlock()
-	var cancel: bool = not prebuilt and need != null and need != _task_key
+	var cancel := not prebuilt and different
 	var ms := _join_worker("jump", cancel)
 	_rush = false
+	_abort = false
 	if cancel:
 		if log or ms > 1000:
 			print("stream: jump: the worker's build of %s stopped in %d ms (for %s)" % [

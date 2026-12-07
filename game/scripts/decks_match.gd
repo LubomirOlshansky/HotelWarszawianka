@@ -43,6 +43,7 @@ extends Node
 ## at most 1500 untextured rects (check_decks.gd reads `Kit.rects`), one small native Control (the
 ## ✕), two Vorbis decodes. Nothing allocated per frame but the sim's event dictionaries.
 
+const Gamepad := preload("res://scripts/gamepad.gd")
 const Sim := preload("res://scripts/decks_sim.gd")
 const Kit := preload("res://scripts/pixel_kit.gd")
 const Room := preload("res://scripts/tapczan_room.gd")
@@ -151,6 +152,8 @@ var _xf_acc := 0.0
 var _key_jog := 0
 var _key_pitch := 0
 var _key_xf := 0
+var _pad_stick := Vector2.ZERO
+var _pad_fader := 0
 ## The axis keys held now (keycode -> bool).
 var _held := {}
 var _again_rect := Rect2()
@@ -221,6 +224,8 @@ func start(seed_value: int, first_set := false) -> void:
 	_key_jog = 0
 	_key_pitch = 0
 	_key_xf = 0
+	_pad_stick = Vector2.ZERO
+	_pad_fader = 0
 	_held.clear()
 	_disp = sim.hype
 	_band = Sim.band_of(_disp, sim.bands)
@@ -256,12 +261,17 @@ func start(seed_value: int, first_set := false) -> void:
 				_log("frame: " + Room.frame_note()))
 
 
-## The ✕: out at once, the set not counted (section 12 point 4).
+## The ✕ closes at once and reports the result if the set ended.
 func leave() -> void:
 	if not inside:
 		return
 	if sim != null:
-		sim.abort()
+		# Astra bug hunt 2026-12-07 D02, E16: the delay is for the receipt.
+		if sim.phase == Sim.DONE:
+			if not _shown:
+				_show_result()
+		else:
+			sim.abort()
 	_log("left (the ✕)")
 	_close()
 
@@ -490,9 +500,9 @@ func _feed() -> void:
 	_jog_acc = 0.0
 	_pitch_acc = 0.0
 	_xf_acc = 0.0
-	sim.in_jog_key = _key_jog
-	sim.in_pitch_key = _key_pitch
-	sim.in_xf_key = _key_xf
+	sim.in_jog_key = int(signf(_pad_stick.x)) if not is_zero_approx(_pad_stick.x) else _key_jog
+	sim.in_pitch_key = -int(signf(_pad_stick.y)) if not is_zero_approx(_pad_stick.y) else _key_pitch
+	sim.in_xf_key = _pad_fader if _pad_fader != 0 else _key_xf
 	sim.in_pitch_touch = "pitch" in _zone_of.values()
 
 
@@ -739,7 +749,26 @@ func _notification(what: int) -> void:
 func _input(event: InputEvent) -> void:
 	if not inside or sim == null:
 		return
-	if event is InputEventScreenTouch:
+	# Astra bug hunt 2026-12-07 E14: the stick controls jog and pitch, the D-pad moves the fader.
+	if event is InputEventJoypadMotion:
+		_pad_stick = Gamepad.stick()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventJoypadButton:
+		var button := event as InputEventJoypadButton
+		if Gamepad.closes(event):
+			leave()
+		elif _shown and Gamepad.command(event) == "primary":
+			_close()
+		elif _shown and Gamepad.command(event) == "secondary":
+			_again()
+		elif button.button_index in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+			var dir := -1 if button.button_index == JOY_BUTTON_DPAD_LEFT else 1
+			if button.pressed:
+				_pad_fader = dir
+			elif _pad_fader == dir:
+				_pad_fader = 0
+		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenTouch:
 		var e := event as InputEventScreenTouch
 		if e.pressed:
 			var z := _zone_at(e.position)

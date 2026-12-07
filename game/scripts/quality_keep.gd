@@ -87,11 +87,14 @@ func resumed(m: Object) -> void:
 	if _base < 0 or m.quality_choice != Tiers.AUTO:
 		return
 	var level := auto_level(m, _base)
-	if level == int(m.auto_quality):
-		return
-	print("quality: back from the background, Auto takes %s (was %s)" % [Tiers.NAMES[level], Tiers.NAMES[m.auto_quality]])
-	m.auto_quality = level
-	m._set_quality(Tiers.AUTO)
+	if level != int(m.auto_quality):
+		print("quality: back from the background, Auto takes %s (was %s)" % [Tiers.NAMES[level], Tiers.NAMES[m.auto_quality]])
+		m.auto_quality = level
+		m._set_quality(Tiers.AUTO)
+	# Astra bug hunt 2026-12-07 D07: each foreground session gets its own Auto verdict.
+	_auto_s = 0.0
+	_auto_heavy = 0.0
+	_auto_done = false
 
 
 ## The player picked a level (main.gd `_set_quality`, after the start): saved, Experimental too.

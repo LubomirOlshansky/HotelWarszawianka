@@ -1088,7 +1088,10 @@ func _board() -> void:
 	if not st.is_empty():
 		wallet.keep["podwozka_stories"] = Stories.heard(wallet.keep.get("podwozka_stories", []), String(st["id"]))
 		_log("story %s: %s" % [st["id"], st["who"][1]])
+	# Astra bug hunt 2026-12-07 C13: a new passenger gets a fresh driving sample and filter.
 	_have_last = false
+	_brake_s = 0.0
+	_lat_s = 0.0
 	_beacon.waving = false
 	_beacon.place(_ride["ring"], ARRIVE - 0.5, true, false)
 	_plan()

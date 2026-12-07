@@ -119,6 +119,24 @@ func _initialize() -> void:
 		_play(k[0], k[1], 200.0, 0.0)
 	_expect(int(_settings().auto_drop) == 0, "three calm sessions take the step back (drop %d)" % _settings().auto_drop)
 
+	_fresh()
+	var warm := _launch(Tiers.HIGH)
+	var wm: FakeMain = warm[0]
+	_play(wm, warm[1], 200.0, 0.83)
+	warm[1].resumed(wm)
+	_play(wm, warm[1], 20.0, 0.83)
+	_expect(int(wm.settings.auto_drop) == 1, "D07 a resumed session needs a fresh three-minute sample")
+	_play(wm, warm[1], 180.0, 0.83)
+	warm[1].resumed(wm)
+	_expect(wm.quality == Tiers.LOW, "D07 Auto after two struggling sessions in one process: %s (want Low)" % Tiers.NAMES[wm.quality])
+	for i in 2:
+		_play(wm, warm[1], 200.0, 0.0)
+		warm[1].resumed(wm)
+	_expect(int(wm.settings.auto_calm) == 2, "D07 unchanged resumes each count a fresh calm session")
+	_play(wm, warm[1], 200.0, 0.0)
+	warm[1].resumed(wm)
+	_expect(wm.quality == Tiers.MEDIUM, "D07 unchanged resumes still count calm sessions towards recovery")
+
 	print("a level the player picked:")
 	_fresh()
 	var p := _launch(Tiers.HIGH, Tiers.MEDIUM)

@@ -38,6 +38,7 @@ func wire(h: CanvasLayer) -> void:
 	hub.searched.connect(_searched)
 	hub.offer_taken.connect(_taken)
 	hub.offer_skipped.connect(_skipped)
+	hub.close_overlay = _back_from_feedback
 
 
 ## The facts phone_rules.gd `model` draws from.
@@ -143,6 +144,14 @@ func _open_feedback() -> void:
 	_feedback.safe = hub.safe
 	_feedback.where = str(m.call("_feedback_where"))
 	_feedback.open()
+
+
+## Astra bug hunt 2026-12-07 C09: Back from COTAM returns to the phone home.
+func _back_from_feedback() -> bool:
+	if _feedback == null or not _feedback.visible:
+		return false
+	_feedback.close()
+	return true
 
 
 ## The search is over: the offer, or nothing.

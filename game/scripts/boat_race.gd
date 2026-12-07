@@ -289,6 +289,7 @@ var free_boat: Boat
 var _free_status_t := 0.0
 var boats: Array[Boat] = []          # player first, then the rivals
 var racers: Array = []         # per boat: {name, next, misses, rhythm, gold_t, out, finished, place, time, li, ...}
+var _last_passed_ring := -1
 var clock_t := 0.0
 ## The water's own clock (runs on after the finish, so the wakes keep moving).
 var wave_t := 0.0
@@ -500,6 +501,32 @@ func _load_course() -> void:
 ## The player is in the boat (the game drives it and shadows the car on it).
 func boating() -> bool:
 	return phase == Phase.RUN and stage in [Stage.COUNTDOWN, Stage.RACE, Stage.OUT, Stage.DONE, Stage.FREE]
+
+
+## Roadside assistance on the race course: put the boat back without changing which rings count.
+func recover_player() -> bool:
+	if not boating() or stage == Stage.FREE:
+		return false
+	var r: Dictionary = racers[0]
+	var at := Vector2(grid[0][0], grid[0][1])
+	var toast_key := "hud_recover_grid"
+	r["li"] = 0.0
+	if _last_passed_ring >= 0:
+		var ring: Dictionary = rings[_last_passed_ring]
+		at = Vector2(ring["x"], ring["z"])
+		r["li"] = float(ring["i"])
+		toast_key = "hud_recover_ring"
+	var to := flow_dir
+	var next := int(r["next"])
+	if next < rings.size():
+		var ring: Dictionary = rings[next]
+		to = Vector2(ring["x"], ring["z"]) - at
+	player.place(at, atan2(to.x, to.y))
+	player.reset_physics_interpolation()
+	r["prev"] = at
+	r["jumping"] = false
+	_toast_words(toast_key)
+	return true
 
 
 ## In the race the next ring is the target (the minimap's dot; no arrow, see `target_arrow`).
@@ -751,6 +778,7 @@ func _start_grid() -> void:
 	var f := flow_dir
 	var heading := atan2(f.x, f.y)
 	racers.clear()
+	_last_passed_ring = -1
 	_finish_order.clear()
 	jumps = 0
 	_arcade_reset()
@@ -1066,6 +1094,8 @@ func _check_rings(k: int) -> void:
 				continue
 			return
 		if hit > 0:
+			if k == 0:
+				_last_passed_ring = i
 			if bool(g["finish"]):
 				r["finished"] = true
 				r["time"] = clock_t
@@ -1256,7 +1286,8 @@ func _drive_rival(k: int, dt: float) -> void:
 	var i := mini(int(r["next"]), rings.size() - 1)
 	if bool(r["finished"]):
 		# Ease off down the river after the line.
-		b.target_dir = Vector3(flow_dir.x, 0.0, flow_dir.y) * 0.3
+		b.target_dir = Vector3(flow_dir.x, 0.0, flow_dir.y)
+		b.throttle = 0.4  # Astra bug hunt 2026-12-07 B-06: the old 0.3 / 0.75 thrust.
 		return
 	var g: Dictionary = rings[i]
 	var aim := _ring_aim(k, i, cfg)
@@ -1522,7 +1553,7 @@ func _status() -> void:
 	var rh := mini(int(r["rhythm"]), RHYTHM_MAX)
 	status(NAME, _clock_text(clock_t), "%d/%d" % [done, total],
 			["Pudła %s · Rytm ×%d · Szprotki %d" % [marks, rh, sprats], "Misses %s · Rhythm ×%d · Sprats %d" % [marks, rh, sprats]],
-			float(r["li"]) / float(line.size() - 1), Color(0, 0, 0, 0), ["1ST", "2ND", "3RD", "4TH"][place - 1])
+			float(r["li"]) / float(line.size() - 1), Color(0, 0, 0, 0), ["1ST", "2ND", "3RD", "4TH"][place - 1], {}, true)
 	var dots := PackedVector2Array()
 	var cols := PackedColorArray()
 	for k in range(1, boats.size()):
