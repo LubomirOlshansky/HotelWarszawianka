@@ -1647,15 +1647,25 @@ func kit_balcony_run(u0: float, u1: float, y: float, kind: Rail, rail: Color, sl
 ## A shop floor's glazing from u0 to u1, y0 to y1 (absolute): a pane of glass in every bay of
 ## about `step` metres, lit by chance at night like the rooms over it, with 0.5 m of the wall
 ## showing between panes as piers, and a shade line under the lintel. 2 triangles a bay + 2: the
-## ground floor of a block without a shop bay box per opening.
-func kit_shop_band(u0: float, u1: float, y0: float, y1: float, step: float, glass: Color) -> void:
+## ground floor of a block without a shop bay box per opening. A nonnegative `late_share` keeps
+## that share of bays lit warm from dusk to dawn, with a stable distribution along each face.
+func kit_shop_band(u0: float, u1: float, y0: float, y1: float, step: float, glass: Color,
+		late_share := -1.0) -> void:
 	if u1 - u0 < 1.0:
 		return
 	var n := maxi(1, roundi((u1 - u0) / maxf(step, 1.0)))
 	var bay := (u1 - u0) / float(n)
 	for k in n:
 		var c := u0 + bay * (float(k) + 0.5)
-		_kquad(c - bay * 0.5 + 0.25, c + bay * 0.5 - 0.25, y0, y1, _face + 0.03, glass, _lit(c, y0))
+		var pane: float
+		if late_share < 0.0:
+			pane = _lit(c, y0)
+		else:
+			# Distribute closed bays through the run without losing the seed from this front.
+			var rank := fposmod(float(k) * 0.618034 + _hash01(u0, y0), 1.0)
+			var open := rank < late_share or (n == 1 and late_share >= 0.5)
+			pane = pack_pane(0, 0.0 if open else 1.0, lerpf(0.50, 0.75, _hash01(c, y1)))
+		_kquad(c - bay * 0.5 + 0.25, c + bay * 0.5 - 0.25, y0, y1, _face + 0.03, glass, pane)
 	_kquad(u0, u1, y1 - 0.12, y1, _face + 0.055, KIT_SHADE)
 
 
