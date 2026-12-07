@@ -524,6 +524,9 @@ var drags: Array[PackedInt32Array] = []
 ## --sound-check: play every sound once and print the bus meters (sfx.gd).
 var sound_check := false
 var _water_test_at := Vector2.INF
+## --drive-into-water=X,Z,wade: the collision stays on all the way (a natural bank has no wall:
+## the car drives off the sand into the river by itself).
+var _water_test_wade := false
 ## --traffic-overlaps (testing aid): traffic counts its cars' overlapping boxes, printed at the end.
 var _traffic_overlaps := false
 ## The traffic loop, --tram-watch=N (testing aid): the car (no collisions, standing still) is put
@@ -1365,6 +1368,7 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg.begins_with("--drive-into-water="):
 			var wz := arg.trim_prefix("--drive-into-water=").split(",")
 			_water_test_at = Vector2(float(wz[0]), float(wz[1]))
+			_water_test_wade = wz.size() > 2 and wz[2] == "wade"
 		elif arg == "--ram-test":
 			m.ram_test = 1
 		elif arg == "--first-life":

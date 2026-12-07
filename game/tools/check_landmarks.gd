@@ -152,21 +152,39 @@ func _check() -> int:
 		var reach := 220.0
 		for corner in [box.position, box.end, Vector2(box.position.x, box.end.y), Vector2(box.end.x, box.position.y)]:
 			reach = maxf(reach, c.distance_to(corner) + 10.0)
+		# 2026-12-05 (#1376, the natural banks lost their wall): the steps over the water are skipped
+		# (a car there sinks and is towed); a ray that crossed the water and that nothing then stops
+		# on the land is left out, with its share of the 12 (`wet`). Before, the bank's invisible wall
+		# "stopped" it.
+		# The barges and the footbridge stand in the river: their own allowances below count the water.
+		var afloat: bool = str(info["key"]).begins_with("barka_") or info["key"] in ["dworzec_wodny", "kladka"]
 		var hits := 0
+		var wet := 0
 		for d in 12:
 			var dir := Vector2.from_angle(TAU * d / 12.0)
 			var r := reach
+			var crossed := false
+			var hit := false
 			while r > 4.0:
 				var p0 := c + dir * r
 				var p1 := c + dir * (r - 2.0)
+				r -= 2.0
+				var g1: float = map.terrain_height(p1.x, p1.y)
+				if not afloat and map.in_water(p1.x, p1.y, g1) and map.drive_height(p1.x, p1.y, 0.0) < g1 + 0.5:
+					crossed = true
+					continue
 				var q := PhysicsRayQueryParameters3D.create(Vector3(p0.x, map.drive_height(p0.x, p0.y, 0.0) + 0.8, p0.y),
 						Vector3(p1.x, map.drive_height(p1.x, p1.y, 0.0) + 0.8, p1.y))
 				if not space.intersect_ray(q).is_empty():
-					hits += 1
+					hit = true
 					break
-				r -= 2.0
-		print("%-22s tallest cell %5.1f m above ground at %s · tap finds %s · car rays stopped %d/12" % [
-				info["name"], tallest - ground, at.round(), ("it" + above) if tap == k else "id %d" % tap, hits])
+			if hit:
+				hits += 1
+			elif crossed:
+				wet += 1
+		print("%-22s tallest cell %5.1f m above ground at %s · tap finds %s · car rays stopped %d/%d%s" % [
+				info["name"], tallest - ground, at.round(), ("it" + above) if tap == k else "id %d" % tap, hits, 12 - wet,
+				(" (%d over the water, left out)" % wet) if wet > 0 else ""])
 		# A bridge's pylon stands in the median between two carriageways: a car from along the
 		# deck passes beside it, so Most Świętokrzyski needs fewer stopped rays.
 		# A moored barge (barka_*, and the floating Dworzec Wodny) lies in the river: only the rays from the bank side meet a car's
@@ -177,7 +195,7 @@ func _check() -> int:
 			need = 5  # Dworzec Wodny floats at the boulevard's edge like the barges
 		if info["key"] == "kladka":
 			need = 6  # the footbridge (2026-11-20): rays over the river pass under its deck between the supports
-		if tap != k or hits < need:
+		if tap != k or hits < maxi(need - wet, 1):
 			failures += 1
 	# Roof rescues that the landmarks' outlines now give (the rescue line's own search, rescue_places.gd).
 	for l in data.get("landmarks", []):

@@ -28,8 +28,9 @@ extends CharacterBody3D
 ## the raised ground drags at 0.25/s (was 0.6).
 ##
 ## Loop 10a: in the water (the river, a pond: `water_at`, the map's test) it splashes once
-## (`splashed`), takes no gas or steering, slows hard and settles a little, bobbing, until the
-## game tows it out (`leave_water`).
+## (`splashed`), takes no gas or steering, slows hard and settles a little, bobbing, then goes
+## under nose first (2026-12-05, F: drive in at a beach, drown, come back), until the game tows
+## it out onto dry land (`leave_water`).
 
 ## Loop 2b: time spent in this script's per-frame work since the bench last read it (µs).
 var spent_usec := 0
@@ -335,6 +336,11 @@ var pivots := 0
 ## ~6 m) and settles this far (m) into it.
 const WATER_DRAG := 4.0
 const SINK := 0.45
+## 2026-12-05: after FLOAT_S s afloat it goes under, DROWN m more over DROWN_S s (below the roof:
+## the water's surface, drawn in the ground's mesh, hides it); main.gd's TOW_DELAY waits for it.
+const FLOAT_S := 0.5
+const DROWN_S := 1.2
+const DROWN := 2.0
 ## Loop 3b-2: kerbs you feel. Hopping a kerb keeps KERB_JOLT of the speed and bounces the body
 ## KERB_BOUNCE m; rolling over an island or a grass median loses KERB_DRAG of the speed per
 ## second (map_builder.kerb_feel says where; drive_height lifts the car onto them).
@@ -1272,7 +1278,7 @@ func _feel_kerbs(dt: float) -> void:
 
 
 ## Loop 10a: in the water: no engine, no grip, no steering; it glides to a stop, settles
-## SINK metres nose first and bobs.
+## SINK metres nose first and bobs, then sinks out of sight (`drowned`).
 func _float(dt: float) -> void:
 	vel *= exp(-WATER_DRAG * dt)
 	vel.y = 0.0
@@ -1286,10 +1292,18 @@ func _float(dt: float) -> void:
 	steer_now = 0.0
 	yaw_rate = 0.0
 	_sink += dt
-	var settle := SINK * (1.0 - exp(-5.0 * _sink))
-	_body.position.y = -settle + sin(_sink * 7.0) * 0.04 * minf(_sink * 2.0, 1.0)
-	_body.rotation.x = lerpf(_body.rotation.x, -0.09, 1.0 - exp(-6.0 * dt))
+	var under := drowned()
+	var settle := SINK * (1.0 - exp(-5.0 * _sink)) + DROWN * under * under
+	_body.position.y = -settle + sin(_sink * 7.0) * 0.04 * minf(_sink * 2.0, 1.0) * (1.0 - under)
+	_body.rotation.x = lerpf(_body.rotation.x, -0.09 - 0.3 * under, 1.0 - exp(-6.0 * dt))
 	_body.rotation.z = lerpf(_body.rotation.z, sin(_sink * 4.5) * 0.03, 1.0 - exp(-6.0 * dt))
+
+
+## 2026-12-05: how far the car has gone under, 0 (afloat) to 1 (out of sight).
+func drowned() -> float:
+	if not in_water:
+		return 0.0
+	return clampf((_sink - FLOAT_S) / DROWN_S, 0.0, 1.0)
 
 
 ## Loop 10a: the tow has put the car back on dry land (the game moves it first).
