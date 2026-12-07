@@ -395,6 +395,8 @@ var _caller := -1
 ## How much an easier rematch slowed this race's rival (0 .. EASE_MAX; its stats and effort are
 ## the session's racer's).
 var _race_ease := 0.0
+## settings.gd (its `rivals`: EASIER, NORMAL, HARDER); null in a check: NORMAL.
+var settings: Variant = null
 ## Beta values (2026-11-04, docs/design/beta-values.md): the race shown better (street races R5):
 ## the way to the finish (or the next bridge) on the minimap, the gap in seconds, a lead change said
 ## once, and the finish's margin in seconds on the card.
@@ -456,6 +458,7 @@ func install(ctx: GameCtx) -> bool:
 	traffic = ctx.traffic as Traffic
 	bubbles = ctx.bubbles
 	car = ctx.car
+	settings = ctx.settings  # the player's rivals level (Ladder.level_of), read at each race's start
 	return true
 
 
@@ -867,12 +870,14 @@ func _distances(node: int) -> PackedFloat32Array:
 ## This race's rung (Ladder.FINAL in the final), whether its rival drives Halina's gentle day
 ## (ladder.gd FIRST_RACER: the guided first race, and every race against her until the player has
 ## beaten her once), and how much slower an easier rematch makes it (Ladder.ease_of: the races
-## the player has lost to this rival in a row): [rung, gentle, ease].
+## the player has lost to this rival in a row, with the player's EASIER on top: Ladder.race_ease), and
+## the player's rivals level (settings.gd `rivals`, Ladder.level_of): [rung, gentle, ease, level].
 func _tuning() -> Array:
 	var rung := Ladder.FINAL if final_on else Ladder.rung_of(RIVALS[rival]["name"])
-	var ease := Ladder.ease_of(ladder.lost_streak(rung)) if ladder != null else 0.0
+	var level := Ladder.level_of(settings)
+	var ease := Ladder.race_ease(level, ladder.lost_streak(rung) if ladder != null else 0, first_race)
 	var gentle := not final_on and (first_race or (ladder != null and ladder.gentle(rung)))
-	return [rung, gentle, ease]
+	return [rung, gentle, ease, level]
 
 
 ## A new race session (race_session.gd) on the junctions `legs`, the last the finish with its
@@ -886,7 +891,8 @@ func _new_session(legs: PackedInt32Array) -> void:
 	_race_session = RaceSession.new()
 	_race_session.setup(graph, traffic, _planner, _cuts, _dist_to)
 	_race_session.course(legs, _finish_at(), RaceSession.FINISH_RADIUS)
-	_racer = _race_session.add(_drivers[rival], String(RIVALS[rival]["name"]), Ladder.FIRST_RACER if tuning[1] else Ladder.racer(rung),
+	_racer = _race_session.add(_drivers[rival], String(RIVALS[rival]["name"]),
+			Ladder.at_level(Ladder.FIRST_RACER if tuning[1] else Ladder.racer(rung), tuning[3], tuning[1], first_race),
 			Ladder.pace(rung), {"top": Ladder.class_top(Ladder.race_class(rung), player_class()), "ease": tuning[2], "cuts_of": Ladder.racer(rung)})
 	_ends = _race_session.ends
 
@@ -1223,8 +1229,10 @@ func _go() -> void:
 	var stats := _racer.stats
 	if gentle and not first_race:
 		print("race: %s on a gentle day (not beaten yet)" % RIVALS[rival]["name"])
-	if _race_ease > 0.0:
-		print("race: an easier rematch, %s drives %d %% slower (%d lost in a row)" % [RIVALS[rival]["name"], roundi(_race_ease * 100.0), ladder.lost_streak(rung)])
+	if ladder != null and ladder.lost_streak(rung) > 0:
+		print("race: an easier rematch, %s drives %d %% slower (%d lost in a row)" % [RIVALS[rival]["name"], roundi(Ladder.ease_of(ladder.lost_streak(rung)) * 100.0), ladder.lost_streak(rung)])
+	if tuning[3] != Ladder.NORMAL and not first_race:
+		print("race: rivals %s (the player's setting), eased %d %% in all" % [["easier", "normal", "harder"][tuning[3]], roundi(_race_ease * 100.0)])
 	_seen_cuts = 0
 	_seen_mistakes = 0
 	_seen_wrong = 0

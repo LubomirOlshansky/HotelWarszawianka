@@ -248,6 +248,7 @@ class PlayCar extends CharacterBody3D:
 
 	var top_mult := 1.0
 	var accel_mult := 1.0
+	var high_mult := 0.75  # car.gd (car balance): the drag sets 1 and puts it back
 	var nitro_owned := false
 	var nitro_on := false
 	var nitro_charge := 0.4
@@ -285,18 +286,13 @@ var _nights := 0
 
 
 func _initialize() -> void:
+	Fakes.require_fixed_fps(self, "check_street_meet")
 	verbose = "--verbose" in OS.get_cmdline_user_args()
 	_run()
 
 
 func _run() -> void:
 	await process_frame
-	# The play's waits (`_real`) count on engine frames of 1/60 s for the game's own timers; without
-	# the flag they failed as "the banner goes" / "the tree goes", which read as a game bug (2026-12-06).
-	if not await Fakes.fixed_fps_60(self):
-		print("check_street_meet: FAIL needs the engine flag --fixed-fps 60 (the play waits on the game's timers)")
-		quit(1)
-		return
 	var digest := PackedStringArray()
 	_check_meshes(digest)
 	_check_lines(digest)
@@ -474,6 +470,7 @@ func _real_run(react: float, delay: float, handling := 0) -> Array:
 	var car := Car.new()
 	car.set_handling(handling)
 	world.add_child(car)
+	car.high_mult = 1.0  # as street_meet.gd's drag: its own gearing, no top-end share (car balance)
 	var on := {"start": Vector2.ZERO, "dir": Vector2(0, -1), "right": Vector2(1, 0)}
 	var top0 := float(car.top_mult)
 	var acc0 := float(car.accel_mult)
@@ -868,7 +865,7 @@ func _clean(what: String) -> void:
 
 ## The car's own tune and nitro given back.
 func _tune(what: String) -> void:
-	_ok(is_equal_approx(_car.top_mult, 1.0) and is_equal_approx(_car.accel_mult, 1.0) and not _car.nitro_owned and not _car.nitro_on \
+	_ok(is_equal_approx(_car.top_mult, 1.0) and is_equal_approx(_car.accel_mult, 1.0) and is_equal_approx(_car.high_mult, 0.75) and not _car.nitro_owned and not _car.nitro_on \
 			and is_equal_approx(_car.nitro_charge, 0.4) and not _police.gentle, what + ": the car's tune, nitro and the police back")
 
 

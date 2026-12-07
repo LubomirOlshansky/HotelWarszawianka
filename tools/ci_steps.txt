@@ -37,6 +37,7 @@ callcards            quick
 calls-soak           local     slow
 camera               quick
 campus               quick
+carbalance           quick
 cassettes            quick
 centralnataxis       smoke
 centralnyramp        quick
@@ -47,6 +48,7 @@ chairs-night         runs      slow
 chairs-run           runs      slow
 chatter              quick
 cityinputs           quick
+citynow              quick
 cityzfight           smoke     slow
 classic              local     slow
 coffee               local     slow
@@ -96,6 +98,7 @@ finite               smokelong
 first10              quick
 first10-run          local     slow
 firstlife            runs
+fixedfps             quick
 fixes                quick
 footroad             quick
 freecam              quick
@@ -213,6 +216,7 @@ racesignals          quick
 radio                quick
 railcovers           quick
 railcut              smoke
+railnet              smoke     slow
 railsignals          smoke
 rain                 local     slow
 ram                  runs

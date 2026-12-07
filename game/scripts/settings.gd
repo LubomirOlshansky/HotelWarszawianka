@@ -141,6 +141,10 @@ var character := CHARACTER_DEFAULT
 var lane_assist := false
 ## The `lane_assist_default` the save writes: 1 the on default (2026-11-13), 2 the off one (PT-81).
 const LANE_ASSIST_DEFAULT := 2
+## The rivals in a race (ladder.gd EASIER, NORMAL, HARDER; docs/design/race-difficulty.md): 0 Luzik,
+## 1 Normalnie (the default), 2 Ostro. Settings → GRA, key "rivals"; read at each race's start.
+const RIVALS_LEVELS := 3
+var rivals := 1
 ## Phase 0.2 (docs/GAMEPLAY_PLAN.md): the city's chattiness, chatter.gd GAPS: 0 Mało, 1 Średnio (the
 ## default), 2 Dużo. Settings → ŚWIAT, key "chatter".
 var chatter := 1
@@ -193,7 +197,7 @@ var newer := false
 ## (settings_panel.gd rows) for the player's own settings as a fresh file has them; call it on
 ## `Settings.new()`. The language, the stats choice and the DEV switches are left alone.
 func player_defaults() -> Dictionary:
-	return {"pads": pads, "character": character, "lane_assist": int(lane_assist), "weather": 0, "traffic": traffic,
+	return {"pads": pads, "character": character, "lane_assist": int(lane_assist), "rivals": rivals, "weather": 0, "traffic": traffic,
 			"angle": maxi(0, FollowCamera.camera_row(camera_view, pitch)), "grade": grade, "quality": quality + 1,
 			"fps": maxi(0, FPS.find(fps)), "image": int(image_full), "master": master, "music": music, "effects": effects,
 			"text_large": int(text_large), "calm": int(calm), "color_safe": int(color_safe), "vibration": int(vibration),
@@ -267,6 +271,7 @@ func load_file() -> void:
 	if int(cfg.get_value("game", "lane_assist_default", 0)) < LANE_ASSIST_DEFAULT:
 		lane_assist = false
 	chatter = clampi(int(cfg.get_value("world", "chatter", chatter)), 0, 2)
+	rivals = clampi(int(cfg.get_value("game", "rivals", rivals)), 0, RIVALS_LEVELS - 1)
 	collide = clampi(int(cfg.get_value("game", "collide", collide)), 0, COLLIDE_PRESETS - 1)
 	soft_fences = bool(cfg.get_value("game", "soft_fences", soft_fences))
 	if not cfg.has_section_key("game", "collide_default"):
@@ -335,6 +340,7 @@ func save() -> void:
 	cfg.set_value("game", "lane_assist_default", LANE_ASSIST_DEFAULT)
 	cfg.set_value("game", "collide_default", 1)
 	cfg.set_value("world", "chatter", chatter)
+	cfg.set_value("game", "rivals", rivals)
 	cfg.set_value("game", "collide", collide)
 	cfg.set_value("game", "soft_fences", soft_fences)
 	cfg.set_value("game", "stats", stats)
@@ -353,9 +359,9 @@ func save() -> void:
 
 
 func summary() -> String:
-	return "controls %d pads %d, classic camera %s, traffic %s, quality %s, volume %.0f/%.0f/%.0f %%, perf %s, %d fps, style %d, camera view %d, zone cap %s, handling %d character %.2f lane %s chatter %d, collide %d soft fences %s stats %s, access large %s calm %s colour-safe %s vibration %s assist %s left-handed %s arrow %d" % [
+	return "controls %d pads %d, classic camera %s, traffic %s, quality %s, volume %.0f/%.0f/%.0f %%, perf %s, %d fps, style %d, camera view %d, zone cap %s, handling %d character %.2f lane %s rivals %d chatter %d, collide %d soft fences %s stats %s, access large %s calm %s colour-safe %s vibration %s assist %s left-handed %s arrow %d" % [
 			controls, pads, "follow" if classic_follow else "fixed", TRAFFIC_NAMES[traffic], "auto" if quality == AUTO else str(quality),
-			master * 100.0, music * 100.0, effects * 100.0, perf, fps, style, camera_view, zone_cap, handling, character, lane_assist, chatter, collide, soft_fences, stats, text_large, calm, color_safe, vibration, stop_assist, left_handed, arrow]
+			master * 100.0, music * 100.0, effects * 100.0, perf, fps, style, camera_view, zone_cap, handling, character, lane_assist, rivals, chatter, collide, soft_fences, stats, text_large, calm, color_safe, vibration, stop_assist, left_handed, arrow]
 
 
 static func parse_traffic(v: String) -> int:
