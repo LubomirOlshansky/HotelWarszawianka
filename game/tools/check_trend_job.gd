@@ -3374,4 +3374,12 @@ func _q_padel_story() -> void:
 	_ok(_toast(str(Trend.PADEL_LEFT[0]), str(Trend.PADEL_LEFT[1])), "left the court: the PADEL_LEFT toast through _fail, like PADEL_CLOSED")
 	_ok(finished.is_empty() and tj.ended_result == Activity.Result.NONE, "left the court: the chapter stays open (finished %s)" % [finished])
 	_ok(_idle(), "left the court: the run is over")
+	_deska_go()
+	tj._clock = Trend.DESKI_LIMIT + 1.0
+	_by(_terrain(GATE), 3.0)
+	_frame()
+	_ok(_in_stage(Trend.Stage.RESULT) and _sub() != "arcade", "late to Kuba's chapter: a result card with no match")
+	_press(0)
+	_ok(_idle() and finished.is_empty() and tj.ended_result == Activity.Result.NONE,
+			"OK after arriving late to DESKA leaves Kuba's chapter open (finished %s)" % [finished])
 	_mark("Q")

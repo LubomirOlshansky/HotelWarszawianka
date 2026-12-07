@@ -1724,6 +1724,8 @@ func _arrive_cz() -> void:
 		if on_time:
 			_start_match()
 			return
+		# Astra bug hunt 2026-12-07 S2-5 (E05): Kuba can call again when no match was played.
+		result = Result.NONE
 	var r := cz_pay(float(order["road"]), on_time)
 	wallet.pay(int(r["zl"]), int(r["respect"]), "trend")
 	done += 1

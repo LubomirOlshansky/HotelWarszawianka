@@ -23,6 +23,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_city_life.gd [-- --verbose]
 
 const CityLife := preload("res://scripts/city_life.gd")
+const Pacer := preload("res://scripts/pacer.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const ScooterZones := preload("res://scripts/scooter_zones.gd")
@@ -127,15 +128,12 @@ func _check_rules() -> void:
 	# Runners: by the boulevards and parks only, 06-08 and 18-21.
 	for row: Array in [[7.0, true, 6], [7.0, false, 0], [9.0, true, 0], [18.5, true, 6], [21.0, true, 0]]:
 		_expect(CityLife.runner_count(row[0], row[1]) == int(row[2]), "runners at %.1f (zone %s): %d" % [row[0], row[1], CityLife.runner_count(row[0], row[1])])
-	# Kolka: Wednesdays, 18:45 gather, 19:00 run, 19:45 home.
+	# Kolka: Wednesdays, 18:45 gather, 19:00 run, 19:45 closes the start window.
 	for row: Array in [[18.5, 3, ""], [18.8, 3, "gather"], [19.2, 3, "run"], [19.75, 3, ""], [19.2, 4, ""], [19.2, 6, ""]]:
 		_expect(CityLife.kolka_phase(row[0], row[1]) == str(row[2]), "Kolka at %.2f day %d: '%s' (want '%s')" % [row[0], row[1], CityLife.kolka_phase(row[0], row[1]), row[2]])
 	for d in [20261028, 20261104, 20261111, 20261118]:
 		var n := CityLife.kolka_size(d)
 		_expect(n >= 12 and n <= 20 and n == CityLife.kolka_size(d), "Kolka's size on %d: %d (want 12-20, the same all evening)" % [d, n])
-	_expect(is_equal_approx(CityLife.kolka_run(19.25, 4000.0), 900.0 * CityLife.KOLKA_V) and CityLife.kolka_run(18.9, 4000.0) == 0.0,
-			"Kolka's leader at 19:15: %.0f m (want %.0f)" % [CityLife.kolka_run(19.25, 4000.0), 900.0 * CityLife.KOLKA_V])
-	_expect(CityLife.kolka_run(21.0, 1000.0) == 2000.0, "Kolka home by the end")
 	# Hyrax: Saturday 09-17; the hurry riders 07-10 that morning.
 	_expect(CityLife.hyrax_on(10.0, 6) and not CityLife.hyrax_on(10.0, 5) and not CityLife.hyrax_on(17.0, 6) and not CityLife.hyrax_on(8.9, 6),
 			"Hyrax's hours")
@@ -400,7 +398,7 @@ func _check_eggs(nb: Notebook) -> void:
 	var ev: Array = [
 		["e16", {"hour": 22.0}, {"hour": 10.0}],
 		["e28", {"hour": 23.0}, {"hour": 8.0}],
-		["e29", {"hour": 19.2, "weekday": 4}, {"hour": 19.2, "weekday": 3}],
+		["e29", {}, {"hour": 20.75, "weekday": 3}],
 		["e18", {}, {}],
 		["e19", {}, {}],
 		["e34", {}, {}],
@@ -651,10 +649,47 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 	_expect(CityLife.cycle_path_near(idx["cyc"], idx["cyc_grid"], Vector2(50.0, 0.0), Vector2.LEFT, 9.0), "the path beside is direction-blind")
 	_expect(not CityLife.cycle_path_near(idx["cyc"], idx["cyc_grid"], Vector2(50.0, 0.0), Vector2.DOWN, 9.0), "a crossing road counted as beside")
 	_expect(not CityLife.cycle_path_near(idx["cyc"], idx["cyc_grid"], Vector2(50.0, 30.0), Vector2.RIGHT, 9.0), "a path 25 m off counted as beside")
+	if not kolka.is_empty():
+		_check_kolka_clock(life)
 	_summary["city"] = "%d walkers at Plac Zbawiciela 07:30, Kolka %.0f m, dock %d bikes, %.0f µs per game second" % [
 			n_dogs, float(kolka.get("len", 0.0)), int((life.get("_docks") as Array)[0]["n"]) if not (life.get("_docks") as Array).is_empty() else 0, per_s]
 	life.queue_free()
 	dlg.queue_free()
+
+
+## Pace the club on its route, with the same ratio between game hours and real seconds as play.
+func _check_kolka_clock(life: CityLife) -> void:
+	var wallet := Wallet.new()
+	wallet.persistent = false
+	life.add_child(wallet)
+	var book := EggBook.new()
+	book.wallet = wallet
+	life.add_child(book)
+	book.set_process(false)
+	_expect(book.load_eggs(), "the Zając clock test loads eggs.json")
+	life.egg_book = book
+	life.probe = func() -> Dictionary:
+		return {"pos": eye, "hour": now["hour"], "weekday": now["weekday"], "kmh": veh[1], "flying": false}
+	var speed := Pacer.num("time", "speed")
+	now = {"hour": CityLife.KOLKA_START, "weekday": CityLife.KOLKA_DAY}
+	life._process(0.5)
+	var cheers := life.zajac_cheers
+	for i in range(1, 421):
+		var seconds := float(i) * 0.5
+		now["hour"] = CityLife.KOLKA_START + seconds * speed / 3600.0
+		var lead := seconds * CityLife.KOLKA_V
+		var pose := life._kolka_at(lead)
+		var along: Vector2 = pose[1]
+		var side := Vector3(along.y, 0.0, -along.x) * 10.0
+		eye = (pose[0] as Vector3) + side
+		veh = [eye, CityLife.KOLKA_V * 3.6, false, 0.0, 0.0]
+		life._process(0.5)
+		if i == 20:
+			var centre := life._kolka_centre()
+			var want := Vector2(pose[0].x, pose[0].z)
+			_expect(centre.distance_to(want) < 0.1, "Kolka advances 30 m in 10 real seconds on the game clock")
+	_expect(life.zajac_cheers == cheers + 1, "pacing Kolka for 600 m triggers Zając with the normal game clock")
+	_expect(book.is_found("e29") and wallet.respect == 40, "pacing Kolka for 600 m banks E29 and 40 respect on the game clock")
 
 
 ## Kładka Abakanowicz (scripts/kladka_life.gd, F 2026-11-20): from the map's stamp, the walkers and riders

@@ -528,8 +528,10 @@ func stop_spot() -> Vector3:
 	return Vector3.INF
 
 
-## No helicopter while the race, the marina's card or a free ride is on.
+## Astra bug hunt 2026-12-07 S2-7 (E09, B-03): let the helicopter land on the way to the pontoon.
 func grounded() -> Array:
+	if stage == Stage.TO_PIER:
+		return []
 	return ["Najpierw dokończ wyścig łodzi (albo ✕)", "Finish the boat race first (or ✕)"]
 
 

@@ -1753,7 +1753,8 @@ func _follow(at: Vector3, yaw: float, speed: float) -> void:
 # --- helpers ---------------------------------------------------------------------------------
 
 func _night() -> bool:
-	return tod != null and tod.mode == 2
+	# Astra bug hunt 2026-12-07 S2-3 (E13): the running clock stays in Live mode.
+	return tod != null and tod.is_night()
 
 
 static func _flat(a: Vector3, b: Vector3) -> float:
