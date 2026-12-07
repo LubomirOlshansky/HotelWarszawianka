@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/muranow.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, Plac Piłsudskiego and Plac
 ## Małachowskiego: Muzeum Narodowe's model, Hotel Europejski, the Tomb, the Metropolitan, Zachęta,
 ## the Presidential Palace. Moved as it was from the one big file. landmarks.gd is the class the
@@ -6,7 +6,6 @@ extends "res://scripts/landmarks/muranow.gd"
 ## common.gd, then the areas in the order of landmarks.gd's `extends` chain), so code here may use
 ## this file, common.gd and the facade kit, never another area: a helper two areas need goes to
 ## common.gd.
-
 
 
 # --- Państwowe Muzeum Etnograficzne, Kredytowa 1 -----------------------------------------------
@@ -255,7 +254,6 @@ func _etno_court_infill(ring: PackedVector2Array, tall: bool, wall: Color) -> vo
 ## courtyards (the hull's pieces outside it, over MUZEUM_COURT m²) join the zone, since the LoD2
 ## model's centre falls in one.
 const MUZEUM := Vector2(24.0, 251.0)  # inside its wings (its outline's centre is a courtyard)
-const MUZEUM_STONE := Color("#cdbfa1")  # photos 1-4: warm sandstone, a little yellower than before
 const MUZEUM_ROOF := Color("#8f8b84")
 const MUZEUM_COPPER := Color("#8fae9f")   # the entrance block's pale green copper roof (photo 4)
 const MUZEUM_DOORS := Color("#25262a")
@@ -608,20 +606,6 @@ const GROB_STONE := Color("#ddd3bf")
 const GROB_GRANITE := Color("#7f7c78")
 const GROB_BRONZE := Color("#4f4a40")
 const GROB_FLAME := Color("#ffb04a")
-
-## The reel's era (1930, 2026 or 2030), set by dev_flags.gd's --era=YEAR on the runtime
-## city path. Prebuilt sectors are baked at 2026 and ignore it. Off for players.
-static var era := 2026
-
-## The sites the reel's 1930 leaves unbuilt: monuments and masts of today's square (Smolensk
-## 2018, Piłsudski 1995, Kaczyński 2021, the flag masts). Their sites stay found, so the mapped
-## lumps under them stay hidden; only the build skips them (landmarks.gd `build`).
-const ERA_1930_HIDDEN := ["smolensk", "pilsudski", "kaczynski", "plac_maszty"]
-
-
-## Whether the current era leaves site `key` unbuilt.
-static func era_hides(key: String) -> bool:
-	return era == 1930 and ERA_1930_HIDDEN.has(key)
 
 
 func _find_plac() -> void:
@@ -1288,21 +1272,6 @@ func _saski_roofs(side: float, ring: PackedVector2Array, court: PackedVector2Arr
 	for at: Vector2 in [Vector2(38.0, 1.35), Vector2(53.0, 1.35),
 			Vector2(34.0, 31.6), Vector2(50.0, 31.6)]:
 		kit_chimney(side * at.x, at.y, g + 16.22, 1.23, SASKI_STONE.darkened(0.12))
-
-
-# --- Plac Piłsudskiego, part 2 (2026-10-31) ---------------------------------------------------
-
-## The square's other edges. The Metropolitan (its mapped outline; it wore the towers' fin skin
-## since the landmarks loop) and Hotel Wiktoria (the parody name of the 1976 hotel on Królewska,
-## mapped as an outline only: GUGiK's LoD2 draws it, OpenStreetMap has no building there) are
-## models; the Królewska edge's blocks keep their LoD2 or OpenStreetMap shapes in their own
-## stone (`skin_at`). Heights: the Metropolitan's are the mapped parts' (building:levels);
-## the hotel's are estimates (docs/DEVELOPMENT.md says which).
-##
-## The Metropolitan (Foster + Partners, 2003): three seven-storey blocks round a circular
-## courtyard, joined over three passages; the curved fronts are glass behind close vertical
-## granite fins; the seventh storey stands back; a round fountain in the courtyard's floor.
-const METRO_COURT := Vector2(-800.3, -932.0)   # the courtyard's centre (the blocks' inner arcs)
 const METRO_COURT_R := 25.4
 ## The three passages into the courtyard: the middles of the bridges mapped over them (6.6 m up).
 const METRO_GATES := [Vector2(-806.8, -900.0), Vector2(-826.5, -949.5), Vector2(-775.2, -947.6)]

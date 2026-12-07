@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/wiecha_swieta.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## Powiśle, second part (F, 2026-11-20): Teatr Ateneum and Lipowa 1A. One link of landmarks.gd's
 ## base chain (TD-10): it may use this file, common.gd and the facade kit, never another area.
 ##
@@ -29,15 +29,12 @@ const ATE_SAG := 3.0
 const ATE_ARC := 5
 const ATE_CORNICE := 19.9
 const ATE_TOP := 23.0
-const ATE_PINK := Color("#d9b8a4")
 const ATE_TAUPE := Color("#b5a58b")
 const ATE_WHITE := Color("#e6e2d6")
 const ATE_RED := Color("#b3503f")
 const ATE_STONE := Color("#78736d")
 const ATE_ROOF := Color("#6e7072")
 const ATE_PLINTH := Color("#8d8a84")
-## The wall colour the far skyline sees (landmarks.gd).
-const ATE_WALL := ATE_PINK
 
 
 func _ate_ring() -> PackedVector2Array:
@@ -227,7 +224,6 @@ const L1A_END := Vector2(0.89, -0.45)        # the end towards Dobra
 const L1A_BASE := 12.6
 const L1A_TOP := 24.8
 const L1A_STOREY := 3.05
-const L1A_WHITE := Color("#e4e1d8")
 const L1A_CORNICE := Color("#f0eee8")
 const L1A_COPPER := [Color("#5c9f8e"), Color("#55988a"), Color("#63a693"), Color("#519285"), Color("#68aa98")]
 const L1A_LOGGIA := Color("#2c3a3c")
@@ -244,7 +240,6 @@ func _find_lipowa1a() -> void:
 	if not sites.is_empty() and sites[-1]["key"] == "lipowa1a":
 		sites[-1]["ring"] = _simplify(q, 0.6)
 		sites[-1]["raw"] = q
-
 
 
 ## loggias on Lipowa, the solid copper end, the roof terrace. Its own outline, its own ground.

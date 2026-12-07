@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/plac.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, the brick works: Norblin,
 ## Browary Warszawskie, Hala Koszyki, Elektrownia Powiśle. Moved as it was from the one big file.
 ## landmarks.gd is the class the game makes; every file of game/scripts/landmarks/ is one link of
@@ -1454,33 +1454,6 @@ func _build_zyletkowiec(site: Dictionary) -> void:
 		_tri(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(c.x, y0, c.y), Vector3.DOWN, ZYL_SOFFIT,
 				Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
 	_cap(crest, y2, ZYL_ROOF)
-
-
-## Elektrownia Powiśle, the whole complex (2026-11-13, F: "like in real life, with the fronts", and
-## "alive: people, summer bars, small squares"; spec docs/landmarks/specs/elektrownia.md, photos:
-## 34 Mapillary frames round the block, refs/elektrownia-*/, never shipped). Every part is placed
-## in the turbine hall's frame (u along the hall from the Dobra gable, -40.8, to the cross wing at
-## 22.3; v across it, + towards Zajęcza):
-## - the turbine hall over the stem: orange brick, zinc gable roof with a glazed ridge, its Dobra
-##   gable a glass-and-steel front (big steel-grid windows, the shop glass, an X-braced frieze),
-##   festoon bulbs along the gable and the south eave, the glass lift tower with the blue box;
-## - the brick halls round the T (the mapped outline): tall round-arched windows in cream
-##   surrounds in two rows between brick pilasters, a cream string course and cornice; the arches
-##   on the yards and passages are shop windows, lit warm at night; the cross wing under a zinc
-##   gable with a long glass lantern;
-## - the four aluminium stacks, lit blue at night (the real ones are);
-## - the glass-roofed passage south of the hall (the mapped block between the hall and the new
-##   office), its plaza front with steel-grid windows and an X-braced frieze;
-## - the new office on Zajęcza 2B: a dark glass block on a black-columned arcade of lit shops,
-##   brick fins up its plaza face;
-## - the low old wing on Wybrzeże Kościuszkowskie 43C: brick, arched windows in pale render
-##   surrounds, a taller pavilion at its Leszczyńska end;
-## - the life (elektrownia_garden_plan, the same for crowds.gd's sitters): the beer tables under
-##   festoons in the passage between the cross wing and the old wing, the summer bar with its
-##   umbrellas and deck chairs on the yard by Leszczyńska, café tables on the setts plaza by
-##   Dobra, the painted sphere on the lawn; shop and bar names are parodies (warsaw-tone).
-const ELEK_C := Vector2(245.0, -740.0)
-const ELEK_AXIS := Vector2(0.7885, -0.615)
 const ELEK_U0 := -40.8   ## the Dobra gable
 const ELEK_U1 := 22.3    ## the hall's east end, where the cross wing starts
 const ELEK_HV := 15.4
@@ -1518,39 +1491,8 @@ const ELEK_OFFICE := [249.2, -705.7, 257.0, -712.1, 269.4, -721.7, 275.9, -726.8
 const ELEK_WING := [283.4, -796.2, 310.4, -762.0, 304.7, -757.2, 276.5, -792.0, 282.7, -797.0]
 const ELEK_OFFICE_TOP := 18.9
 const ELEK_ATRIUM_TOP := 11.5
-## The beer tables in the passage (u, v of the table's middle; the table runs along v), the
-## yard's umbrella tables and deck chairs (u, v), the plaza's café tables (u, v).
-const ELEK_BEER := [Vector2(54.6, -17.0), Vector2(54.6, -10.5), Vector2(54.6, -4.0), Vector2(54.6, 3.0),
-		Vector2(54.6, 10.0), Vector2(54.6, 17.0)]
-const ELEK_YARD_UMB := [Vector2(-12.0, -25.5), Vector2(-4.5, -25.0), Vector2(3.0, -25.0), Vector2(10.5, -25.5),
-		Vector2(-14.0, -33.0), Vector2(11.0, -33.0)]
-const ELEK_LEZAK := [Vector2(-34.0, -40.5), Vector2(-31.6, -40.5), Vector2(-29.2, -40.5), Vector2(-26.8, -40.5),
-		Vector2(-24.4, -40.5), Vector2(-22.0, -40.5)]
-const ELEK_PLAZA_UMB := [Vector2(-35.5, 22.0), Vector2(-29.0, 22.0), Vector2(-22.5, 22.0), Vector2(-16.0, 22.0)]
 const ELEK_BAR := Vector2(-1.5, -33.5)
 const ELEK_SPHERE := Vector2(53.0, -31.0)
-
-
-## The plan of the complex's tables and chairs (the model draws them, crowds.gd sits people on
-## the seats): seats [p, sitter's yaw], two a side at each beer table, two at each umbrella, one
-## in each deck chair; "centre" the passage's middle.
-static func elektrownia_garden_plan() -> Dictionary:
-	var a := ELEK_AXIS
-	var b := Vector2(-a.y, a.x)
-	var at := func(u: float, v: float) -> Vector2: return ELEK_C + a * u + b * v
-	var seats: Array = []
-	for t: Vector2 in ELEK_BEER:
-		for side: float in [-1.0, 1.0]:
-			for dv: float in [-0.55, 0.55]:
-				var d := a * side
-				seats.append([at.call(t.x + side * 0.78, t.y + dv), atan2(d.x, d.y)])
-	for t: Vector2 in ELEK_YARD_UMB + ELEK_PLAZA_UMB:
-		for side: float in [-1.0, 1.0]:
-			var d := b * side
-			seats.append([(at.call(t.x, t.y) as Vector2) + d * 0.8, atan2(d.x, d.y)])
-	for c: Vector2 in ELEK_LEZAK:
-		seats.append([at.call(c.x, c.y), atan2(-b.x, -b.y)])
-	return {"seats": seats, "centre": at.call(40.0, -10.0)}
 
 
 func _build_elektrownia(site: Dictionary) -> void:

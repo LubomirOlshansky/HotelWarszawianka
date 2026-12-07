@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/row_232.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## Row 233. The map rings own shell replacement. The measured planes carry the roof breaks
 ## and the shared kit dresses the street and court faces.
 
