@@ -64,6 +64,8 @@ const REVERSE := 4.0         # m/s back
 const BRAKE := 9.0           # m/s² while going forward and braking
 const GRAVITY := 15.0        # arcade: a hop lasts a moment, not a second
 const LAUNCH := 2.4          # m/s up the face of a wave that throws the boat in the air
+## The height of the hull's contact band, including the gunwale (boat_race.gd HULL_BAND).
+const HULL_CONTACT_HEIGHT := 1.7
 const HARD_LANDING := 4.0    # m/s down: a landing harder than this costs speed
 const BOW_UP := 0.07         # rad: the bow up while it climbs onto the plane
 const ROLL := 0.22           # rad of lean per rad/s of turn
@@ -352,7 +354,8 @@ func _boats() -> void:
 		var d: Vector2 = pos - o.pos
 		var reach: float = radius() + o.radius()
 		var l := d.length()
-		if l >= reach or l < 0.001:
+		# Astra bug hunt 2026-12-07 B-14: hulls that overlap in plan can pass above one another.
+		if l >= reach or l < 0.001 or absf(water_y + y - (o.water_y + o.y)) > HULL_CONTACT_HEIGHT:
 			continue
 		var n := d / l
 		var m: float = o.spec["mass"]

@@ -479,6 +479,9 @@ func rebuild(state: Dictionary) -> void:
 	if not _built:
 		return
 	var was_visible := visible
+	if _feedback != null and _feedback.visible:
+		_feedback.close()
+	_feedback = null
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
@@ -944,9 +947,18 @@ func stats_save_notice(saved: bool) -> void:
 		_fit()
 
 
+## Keep the settings open with the reason the requested restart did not happen.
+func new_game_failed() -> void:
+	if _built:
+		_subtitle.text = Lang.pick("Nie zapisano nowej gry", "Could not start a new game")
+		_fit()
+
+
 func close() -> void:
 	if not visible:
 		return
+	if _feedback != null and _feedback.visible:
+		_feedback.close()
 	Gamepad.drop_focus(_card)
 	visible = false
 	closed.emit()
@@ -1001,6 +1013,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 ## The gamepad loop: B, Start or Back close the card; LB / RB change the tab.
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
+		return
+	# Astra bug hunt 2026-12-07 C20: Back dismisses the top card before Settings.
+	if _feedback != null and _feedback.visible:
+		if Gamepad.closes(event):
+			_feedback.close()
+			pad_focus()
+			get_viewport().set_input_as_handled()
 		return
 	if Gamepad.closes(event):
 		close()

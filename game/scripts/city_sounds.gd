@@ -215,7 +215,8 @@ func sounding(e: Dictionary, now: Dictionary) -> bool:
 		"metro", "fountain":
 			return true
 		"bells":
-			return _tolls_left > 0
+			# Astra bug hunt 2026-12-07 D22: hold the player for the last toll's tail.
+			return _tolls_left > 0 or _toll_wait > 0.0
 	return false
 
 
@@ -242,12 +243,13 @@ func tick(ear2: Vector2, now: Dictionary, step: float) -> void:
 	if _hour_seen >= 0 and h != _hour_seen:
 		strike(h)
 	_hour_seen = h
-	if _tolls_left > 0:
+	if _toll_wait > 0.0:
 		_toll_wait -= step
 	_assign(ear2, now)
 	if _tolls_left > 0 and _toll_wait <= 0.0:
 		_tolls_left -= 1
-		_toll_wait = TOLL_GAP
+		var bell: AudioStream = _streams.get("bells")
+		_toll_wait = TOLL_GAP if _tolls_left > 0 else (bell.get_length() if bell != null else 0.0)
 		for e in emitters:
 			if e["kind"] == "bells" and e["player"] != null:
 				_fire(e)

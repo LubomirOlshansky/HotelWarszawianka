@@ -2845,7 +2845,8 @@ func tick(step: float) -> void:
 	var eye: Vector3 = focus.call() if focus.is_valid() else Vector3.ZERO
 	var eye2 := Vector2(eye.x, eye.z)
 	var veh: Array = vehicle.call() if vehicle.is_valid() else [Vector3.INF, 0.0, false]
-	var night := night_day(hour, weekday) * 100 + (0 if hour >= 12.0 else 1)
+	# Astra bug hunt 2026-12-07 D21: the door and patrol share the evening's key after midnight.
+	var night := night_day(hour, weekday)
 	if night != _night_key:
 		_night_key = night
 	_last_hour = hour

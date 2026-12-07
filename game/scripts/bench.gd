@@ -348,3 +348,79 @@ func text(r: Dictionary) -> String:
 	out.append("memory: static %.0f MB · video %.0f MB (textures %.0f, buffers %.0f) · %d pipeline compilations" % [
 			r["mem_static"], r["mem_video"], r["mem_texture"], r["mem_buffer"], r["pipelines"]])
 	return "\n".join(out)
+
+
+## Loop 2b: the bench's sources, read off the game (main.gd `_make_stats`, moved here 2026-12-07 to
+## make room in main.gd): what each system's script costs a frame, how many cars and people there are.
+func wire(m: Node) -> void:
+	view_rid = m.sv.get_viewport_rid()
+	screen_rid = m.get_viewport().get_viewport_rid()
+	if m.traffic != null:
+		systems["traffic"] = [m.traffic, "last_usec", false]
+		systems["traffic bodies"] = [m.traffic, "spent_usec", true]
+		if m.soft_things != null:
+			systems["soft things"] = [m.soft_things, "spent_usec", true]  # step 7
+		systems["trams"] = [m.trams, "last_usec", false]
+		if m.trains != null:
+			systems["trains"] = [m.trains, "last_usec", false]
+		systems["people"] = [m.walkers, "last_usec", false]
+		systems["rivals"] = [m.rivals, "spent_usec", true]
+		counts["cars on screen"] = func() -> int: return m.traffic.visible_count
+		counts["driving"] = func() -> int: return m.traffic.drivers().size()
+		counts["people"] = func() -> int: return m.walkers.alive_count()
+	if m.jobs != null:
+		systems["jobs+eggs"] = [m, "_jobs_usec", false]
+		systems["jobs physics"] = [m.jobs, "spent_usec", true]
+		systems["rides physics"] = [m.rides, "spent_usec", true]  # loop 2d-1
+	if m.notes != null:
+		systems["notebook"] = [m.notes, "spent_usec", true]  # loop MW-1
+	if m.city_sounds != null:
+		systems["city sounds"] = [m.city_sounds, "spent_usec", true]  # loop MW-5
+	if m.traffic_sounds != null:
+		systems["traffic sounds"] = [m.traffic_sounds, "spent_usec", true]
+	if m.crowds != null:
+		systems["crowds"] = [m.crowds, "spent_usec", true]  # loop MW-3
+	if m.life != null:
+		systems["city life"] = [m.life, "spent_usec", true]  # loop MW-4
+	if m.buses != null:
+		systems["buses"] = [m.buses, "spent_usec", true]  # the night-buses loop
+	if m.crazy_drivers != null:
+		systems["crazy drivers"] = [m.crazy_drivers, "spent_usec", true]  # racer AI step 6b part 3: their fares
+	if m.crash_scenes != null:
+		systems["crash scenes"] = [m.crash_scenes, "spent_usec", true]
+	if m.road_life != null:
+		systems["road life"] = [m.road_life, "spent_usec", true]
+	if m.old_tram != null:
+		systems["old tram"] = [m.old_tram, "spent_usec", true]  # the vintage-tram loop
+	if m.campus_cart != null:
+		systems["campus cart"] = [m.campus_cart, "spent_usec", true]  # the University guards' cart
+	if m.storefronts != null:
+		systems["storefronts"] = [m.storefronts, "spent_usec", true]  # loop MW-2
+	if m.packs != null:
+		systems["packs"] = [m.packs, "spent_usec", true]  # running clubs, cycling packs, raves
+	if m.meet != null:
+		systems["meet"] = [m.meet, "spent_usec", true]  # the night racing club
+	if m.fans != null:
+		systems["fans"] = [m.fans, "spent_usec", true]  # the fans by Stadion Leguminy
+	if m.wellness != null:
+		systems["wellness"] = [m.wellness, "spent_usec", true]  # sound healing, techno yoga, 40+ club, kung-fu
+	if m.egg_book != null:
+		systems["eggs+tape"] = [m, "_moments_usec", false]  # loop MW-6
+	if m.districts != null:
+		systems["districts"] = [m.districts, "spent_usec", true]  # loop 3h slice 1
+	if m.syrenki != null:
+		systems["syrenki"] = [m.syrenki, "spent_usec", true]  # loop 3h slice 2
+	if m.garage != null:
+		systems["garage"] = [m.garage, "spent_usec", true]  # the garage loop
+	if m.first10 != null:
+		systems["first10"] = [m.first10, "spent_usec", true]  # loop 3h slice 4
+	if m.cassettes != null:
+		systems["cassettes"] = [m.cassettes, "spent_usec", true]  # the first-10 polish
+	systems["sound"] = [m.sfx, "last_usec", false]
+	systems["hud+minimap"] = [m.hud, "spent_usec", true]
+	systems["bubbles"] = [m.bubbles, "spent_usec", true]
+	systems["dialogue"] = [m.dialogue, "spent_usec", true]
+	systems["weather+time"] = [m, "_sky_usec", false]
+	systems["car physics"] = [m.car, "spent_usec", true]
+	systems["heli"] = [m.heli, "spent_usec", true]
+	systems["game loop"] = [m, "_main_usec", false]

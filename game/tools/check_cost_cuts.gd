@@ -13,6 +13,7 @@ extends SceneTree
 
 const IndexPack := preload("res://scripts/index_pack.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const CityLife := preload("res://scripts/city_life.gd")
 
 var problems: Array[String] = []
 
@@ -24,6 +25,7 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	_check_pack()
+	_check_tree_index()
 	await _check_on_screen()
 	if problems.is_empty():
 		print("check_cost_cuts: OK")
@@ -66,6 +68,22 @@ func _check_pack() -> void:
 	var flat: Array = index["roads"][0]["p"]
 	if flat.size() != outline.size() or absf(float(flat[2]) - 1530.5) > 0.001:
 		problems.append("pack: an Array reader got %s" % [flat])
+
+
+## The worker's type and its handoff must keep the map's trees packed through load.
+func _check_tree_index() -> void:
+	var script: GDScript = CityLife
+	var packed_trees := false
+	for method: Dictionary in script.get_script_method_list():
+		if method["name"] == "build_index":
+			packed_trees = method["args"][1]["type"] == TYPE_PACKED_FLOAT32_ARRAY
+	if not packed_trees or not script.source_code.contains('var trees: PackedFloat32Array = data.get("trees3d",'):
+		problems.append("D16 City Life converts or copies the packed trees before indexing")
+		return
+	var trees := PackedFloat32Array([10.0, 20.0, 4.5, 0.0, 0.0, 0.0])
+	var index := CityLife.build_index([], trees, Vector2.INF, Vector2.INF)
+	if index["tree_grid"].get(Vector2i.ZERO) != PackedVector2Array([Vector2(10, 20)]):
+		problems.append("D16 City Life did not index the packed tree at its original position")
 
 
 func _check_on_screen() -> void:

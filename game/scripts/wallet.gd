@@ -67,7 +67,8 @@ const EGGS := {"palma": "The Palm on Rondo de Gaulle'a", "pigeons": "Pigeons on 
 ## is a race, and the courier's bonus rides on a kebab delivery that counts already. Chair race PR 3a
 ## (chair-race.md 13.9, critique-2 item 18): a one-minute office-chair race ("chair_gp") is not a
 ## finished job either.
-const NOT_JOBS := ["race", "courier", "chair_gp"]
+# Astra bug hunt 2026-12-07 A20: river and meet race payouts are also race results.
+const NOT_JOBS := ["race", "courier", "chair_gp", "boat_race", "meet_race", "meet_drag"]
 ## Chair race PR 3a (critique-2 item 18): the paid kinds that do not count as a job done in the
 ## district the vehicle is in (`district_jobs`): the chair race is played on floor 45, not on Wola's
 ## streets, and three paid races a day must not grow the district's count.
@@ -175,7 +176,7 @@ var blocked := false
 ## TD-8: the writes that failed (the file is then as it was) and the last one's error.
 var save_failures := 0
 var save_error := OK
-## The process frame of the last write that worked: `flush` skips a second write in that frame.
+## The last successful write's frame, when a flush may already match the on-disk record.
 var _saved_frame := -1
 
 
@@ -429,8 +430,12 @@ static func migrate(cfg: ConfigFile, from: int) -> int:
 
 
 func save() -> void:
-	if not persistent or newer or blocked:
-		return
+	if persistent and not newer and not blocked:
+		_write_config(_save_config())
+
+
+## Build the record before writing it so a reset can save a fresh record before clearing this one.
+func _save_config() -> ConfigFile:
 	var cfg := ConfigFile.new()
 	cfg.set_value("save", "sealed", true)  # TD-8: the file's first line; `[end]` below must follow
 	cfg.set_value("save", "version", VERSION)
@@ -489,6 +494,11 @@ func save() -> void:
 		for key in _extra[section]:
 			cfg.set_value(section, key, _extra[section][key])
 	cfg.set_value(END, "ok", true)  # TD-8: the file's last section; without it the file was cut short
+	return cfg
+
+
+## Track the result of an atomic write, including a failed replacement from New Game.
+func _write_config(cfg: ConfigFile) -> void:
 	save_error = SafeFile.write(cfg, path)
 	if save_error == OK:
 		_saved_frame = Engine.get_process_frames()
@@ -499,13 +509,15 @@ func save() -> void:
 			save_failed.emit(save_error)
 
 
-## Saves now, whatever changed since the last save (main.gd `_notification`: the app is paused,
-## loses focus or is closed). Skipped when a save already worked in this frame, as the spot's
-## save just before it often did. With --nosave, a newer build's file or a blocked file, nothing.
+## Save when the app pauses, loses focus or closes, including changes made since a same-frame write.
 func flush() -> void:
-	if _saved_frame == Engine.get_process_frames():
+	if not persistent or newer or blocked:
 		return
-	save()
+	var cfg := _save_config()
+	# Astra bug hunt 2026-12-07 A22: callers can update kept data after that frame's save.
+	if _saved_frame == Engine.get_process_frames() and cfg.encode_to_text() == FileAccess.get_file_as_string(path):
+		return
+	_write_config(cfg)
 
 
 ## The city objects plan, step 7 (docs/design/drivable-city-build.md 5.2): a fence or hedge panel
@@ -533,8 +545,8 @@ func pushed_cars() -> int:
 	return int(keep.get("pushed_cars", 0))
 
 
-## Wipes the record (--reset-save).
-func reset() -> void:
+## Wipes the record (--reset-save). New Game writes the fresh record before clearing this one.
+func reset(write := true) -> void:
 	zl = 0
 	respect = 0
 	jobs.clear()
@@ -565,7 +577,8 @@ func reset() -> void:
 	cassettes.clear()
 	napkin.clear()
 	session.clear()
-	save()
+	if write:
+		save()
 	changed.emit(zl, respect, 0)
 
 
@@ -584,19 +597,27 @@ func has_progress() -> bool:
 			and paints.is_empty() and cars.is_empty() and tune.is_empty() and not nitro and kadr.is_empty() and tapes.is_empty() and session.is_empty())
 
 
-## Save and resume: "NOWA GRA" confirmed. The old file is copied to previous_path() first (one
-## copy, the last one replaced), then the record is wiped as --reset-save does. Not with --nosave
-## (nothing is written) or a newer build's file (never overwritten: false, nothing done). When the
-## copy cannot be made (safe_file.gd checks it), false too: nothing is wiped without its copy.
+## Save and resume: "NOWA GRA" copies the existing file to previous_path(), then replaces it.
+## Keep the live career when either write fails or the file is protected. With --nosave, clear
+## the live career without touching the disk.
 func start_over() -> bool:
-	if newer:
+	if newer or blocked:
 		return false
 	if persistent and FileAccess.file_exists(path):
 		var copied := SafeFile.copy(path, previous_path())
 		if copied != OK:
 			print("wallet: could not copy %s to %s (%s); no new game, the record is as it was" % [path, previous_path(), error_string(copied)])
 			return false
-	reset()
+	# Astra bug hunt 2026-12-07 A21: commit the fresh file before clearing the live career.
+	if persistent:
+		var fresh := new()
+		fresh._extra = _extra
+		var cfg: ConfigFile = fresh._save_config()
+		fresh.free()
+		_write_config(cfg)
+		if save_error != OK:
+			return false
+	reset(false)
 	print("wallet: a new game%s" % (" (the old save kept as %s)" % previous_path() if persistent else " (not saved)"))
 	return true
 

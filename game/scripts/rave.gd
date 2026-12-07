@@ -978,7 +978,8 @@ func _next_voice() -> void:
 	_voice.stream = _voice_queue.pop_front()
 	_voice.play()
 	if not _voice_queue.is_empty():
-		get_tree().create_timer(_voice.stream.get_length() + VOICE_GAP).timeout.connect(_next_voice, CONNECT_ONE_SHOT)
+		# Astra bug hunt 2026-12-07 D18: the clip and its timer pause together under Settings.
+		get_tree().create_timer(_voice.stream.get_length() + VOICE_GAP, false).timeout.connect(_next_voice, CONNECT_ONE_SHOT)
 
 
 ## The phone rings (--rave-call too): `k` "smola" for the club night, else the secret rave
