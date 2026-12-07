@@ -5617,6 +5617,17 @@ basin (`basin_rim`, no top rail). Default share 11.47 → 11.29 % of 278.3 km (f
 `ALL_DEFAULT_MAX` 11.3 and `FENCE_DEFAULT_MAX` 9.1. Class km H 80.3 → 79.2, S 190.2 → 190.8,
 R 7.8 → 8.2. The game reads `sc` only for fences and hedges, whose class did not change.
 
+**The second wall sweep (walls look W10b, made 2026-11-21, applied 2026-12-05)**: the same path
+(object_types v8, one `places` entry `walls-<street>` per street, no street's stage moved) over the
+barrier lines within 40 m of the axis of the five recorded streets (Marszałkowska, Świętokrzyska east
+and west, Emilii Plater, Aleje Jerozolimskie): 105 lines judged on Mapillary photos, 4 typed. The 4: the
+Palace forecourt's bollard row (`bars_black` to `post_row`) and three default plastered 1.6 m "walls"
+along the Świętokrzyska promenade that are a stone edge about 0.35 m high (`low_wall`, H to R, 138 m;
+in the Palace grounds' zone, so still drawn as the knee-high `pkin_wall`: data only).
+All default 28.0 → 27.8 km (10.0 % of 278.3 km; fences 7.2 %, unchanged; the ratchets stay 11.3 and
+9.1). Barrier gates 759 → 757 lines with a gate and 554 → 552 ends (`GATES_EXPECTED`): the path opening
+between the promenade's low edge and the plastered wall east of it is no longer an opening in a hard line.
+
 **The low walls break (object_types v7 (v6 before #1312), F 2026-12-03: "thin low hard things stop trapping players")**:
 `fix_types` ends with `soft_low`: a fence, wall or hedge of class H whose setting height `hs` is 1.2 m or
 lower becomes S, unless its `hz` is drop, water, deck or railway, its type is guard_rail,
@@ -6320,6 +6331,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--clicks=X:Y:F,...` / `--drag=X:Y:F:DX:DY:F2` | loop 2a testing aids: a click at screen pixel X,Y on frame F; a finger down at X,Y on frame F, moved by DX,DY over ten frames, lifted on frame F2 (through the real input path) |
 | `--lift=M` | loop 1: aim the camera M metres above the vehicle (close-ups of tall landmarks: `--at=-1206,244 --lift=156 --yaw=110 --size=24 --lines=1080` looks at the Palace clock's east dial) |
 | `--cam=X,Z` or `--cam=X,Y,Z` | free camera (2026-11-13, F: before/after shots without the car): the view looks at that world point (Y left out: the ground there), fixed, whatever the car does; turned by `--yaw=`, `--pitch=`, `--size=` tall, `--lift=` raises it; the car stands under it (or at `--at=`, keep that within ~150 m so the city streams) and is hidden, `--cam-car` keeps it, no occlusion ghost. Same on the runtime and `--prebuilt` city. Several in one run (a run costs ~40 s): `--cams="NAME:X,Y,Z,YAW,PITCH,SIZE+NAME2:..."` (Y empty = ground; YAW, PITCH, SIZE optional), one shot each as NAME_FFFF.png. `--solo=` runs hide the car too. Not in the Settings, never for players: `tools/shots.sh --set=NAME -- --cam=X,Z --yaw=135 --size=60` |
+| `--cam-move=SIZE,PITCH,YAW,SECONDS[,DELAY[,X,Z]]` | reel flag (2026-12-04, F's map-rise story): with `--cam=`, glides the free camera from its start view to SIZE, PITCH, YAW (and optionally the focus X,Z) over SECONDS after DELAY, smoothstep with a geometric size glide (dev_flags.gd `step_cam_move`). Not in the Settings, never for players |
 | `tools/turntable.sh KEY [--looks=lit,flat,sil] [--out=DIR] [--tile=480x360] [-- game flags]` (2026-11-13, tool) | every side of one landmark on one sheet in about 50 s: `game/tools/site_cams.gd` builds the site alone (the mesh check's stub map) and works out `--cams` and `--lift` from its triangles' box (8 yaws at pitch -25 `lo_*`, 8 at -50 `hi_*`, `top`, the view sized to fit with 15 % margin); one game run per look in parallel (`--solo=KEY --solo-look=lit\|flat\|sil`, `--nohud --no-traffic --quality=low --time=day`); `game/tools/shot_sheet.gd` pastes the tiles. Sheet `shots/turntable_KEY/KEY_turntable.png`: rows lit lo, lit hi, flat lo, sil lo, tops; 8 columns, yaw 0 to 315. Check: verify step `turntable`. A `--solo` run now also has no crowds, life, parodies (Leżak scooters), people, easter-egg markers or kebab stands |
 | `--probe` | loop 2b: stand where `--at` / `--heading` put the car (free roam), let 240 frames (or 8 s) pass, measure the next `--bench-frames` (default 600, or `--bench-seconds`, default 30) and print the bench's lines plus what is in view (nodes, instances, shadow casters, materials, shaders, kinds); quits |
 | `--no-map-edge` | railway lane (2026-11-01): the city without the land past the map's edge (`map_edge.gd`: the ring of ground, tree line, far blocks and the rails and roads running on), for a before/after `--probe` at the edge |

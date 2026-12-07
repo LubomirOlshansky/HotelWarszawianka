@@ -1,0 +1,2 @@
+part: 2
+| 15zzwallsweep2 | The island kerb in front of Sala Kongresowa (Palace of Culture, Emilii Plater side) is a row of black bollards now, not a bar fence: drive along the island and through the bus bay beside it, then knock the row at walking pace and at 50 km/h | the bollards stand on the kerb (none in the air or in the road); the car drives past and round them freely; a knock breaks them as a soft line, never a dead stop | walls sweep 2, 2026-12-05 |

@@ -144,7 +144,11 @@ ALL_DEFAULT_MAX = 11.3
 # Fence check 2026-12-03: 761 -> 759 lines, 556 -> 554 ends; the removed Konopnickiej fences carry no gates.
 # North-east area (4 Dec 2026, PR #1319): 856 lines, 372 gaps (951.3 m), 613 gate ends (256 by paths,
 # 357 by service roads), 0 leaves. Before: the line above.
-GATES_EXPECTED = {"lines": 856, "gaps": 372, "gap_m": 951.3, "ends": 613, "leaves": 0}
+# Walls sweep 2 (2026-12-05, object_types v8): 856 -> 854 lines with a gate, 613 -> 611 ends (path
+# openings 256 -> 254): the Świętokrzyska promenade's edge at (-1288, -36) is now a ride-over low wall,
+# so the path opening between it and the plastered wall at (-1232, -54) is no longer an opening in a
+# hard line and both lose their gate end (in the Palace grounds' zone: no gate is drawn there).
+GATES_EXPECTED = {"lines": 854, "gaps": 372, "gap_m": 951.3, "ends": 611, "leaves": 0}
 # The low walls (F, 2026-12-03, tools/object_types.py v7, `low_hard` below): the low hard lines kept
 # hard on purpose: 182 with a hazard behind (deck 93, drop 66, water 23), 8 landmark site looks on
 # Plac Zamkowy, 7 of another thread's (Plac Defilad's south-west corner), 1 the --wander survey's trap

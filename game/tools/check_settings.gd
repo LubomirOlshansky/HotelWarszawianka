@@ -34,7 +34,8 @@ func _initialize() -> void:
 			and fresh.fps == 60 and fresh.style == 0 and not fresh.zone_cap and fresh.handling == 0 and is_equal_approx(fresh.character, Settings.CHARACTER_DEFAULT) \
 			and not fresh.text_large and not fresh.calm and not fresh.color_safe and fresh.vibration and fresh.stop_assist \
 			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == 65.0 and fresh.pitch == 30.0 and fresh.camera_view == 0 \
-			and fresh.collide == Settings.DEFAULT_COLLIDE and fresh.soft_fences == Settings.DEFAULT_SOFT and fresh.arrow == 0
+			and fresh.collide == Settings.DEFAULT_COLLIDE and fresh.soft_fences == Settings.DEFAULT_SOFT and fresh.arrow == 0 \
+			and fresh.rivals == 1 and int(fresh.player_defaults()["rivals"]) == 1
 	print("defaults from a missing file: %s (%s)" % ["OK" if defaults else "WRONG", fresh.summary()])
 	ok = ok and defaults
 
@@ -121,12 +122,23 @@ func _initialize() -> void:
 	a.view = 40.0
 	a.pitch = 50.0
 	a.camera_view = 2
+	a.rivals = 2  # Ostro (race-difficulty.md) survives the round trip
 	a.save()
 	var b := Settings.new()
 	b.path = SCRATCH
 	b.load_file()
 	var same := a.summary() == b.summary() and b.classic_follow == a.classic_follow and b.view == 40.0 and b.pitch == 50.0 and b.camera_view == 2 \
-			and b.lane_assist and b.pads == Settings.PADS_ARROWS and b.collide == 3 and not b.soft_fences and b.grade == 1 and b.auto_pour and b.arrow == 2
+			and b.lane_assist and b.pads == Settings.PADS_ARROWS and b.collide == 3 and not b.soft_fences and b.grade == 1 and b.auto_pour and b.arrow == 2 and b.rivals == 2
+	# The rivals level (race-difficulty.md): a value out of range loads clamped.
+	var bad := ConfigFile.new()
+	bad.set_value("game", "rivals", 9)
+	bad.save(SCRATCH_OLD)
+	var br := Settings.new()
+	br.path = SCRATCH_OLD
+	br.load_file()
+	if br.rivals != Settings.RIVALS_LEVELS - 1:
+		print("check_settings: a saved rivals 9 loads as %d" % br.rivals)
+		same = false
 	# H1: saves from before the „Charakter jazdy" slider: Sport is its right end, Cruise the new
 	# default, Grounded Realnie, and a moved sensitivity shifts it by half its offset.
 	for row: Array in [[1, 0.5, 1.0, 0], [0, 0.5, Settings.CHARACTER_DEFAULT, 0], [2, 0.5, Settings.CHARACTER_DEFAULT, 1], [0, 0.9, Settings.CHARACTER_DEFAULT + 0.2, 0]]:
@@ -137,6 +149,9 @@ func _initialize() -> void:
 		var m := Settings.new()
 		m.path = SCRATCH_OLD
 		m.load_file()
+		if m.rivals != 1:
+			print("check_settings: an old save with no rivals key loads as %d, not Normalnie" % m.rivals)
+			same = false
 		if not is_equal_approx(m.character, float(row[2])) or m.handling != int(row[3]):
 			print("check_settings: an old save %s loads as character %.2f handling %d" % [row, m.character, m.handling])
 			ok = false

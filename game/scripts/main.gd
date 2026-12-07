@@ -1644,7 +1644,7 @@ func _build_world() -> void:
 	dialogue = Dialogue.new()
 	dialogue.host_first = flags.host_in
 	dialogue.bubbles = bubbles
-	dialogue.radio = radio; dialogue.story_heard = func() -> bool: return napkin != null and napkin.is_open()  # KEBAB FM's MLASK lines
+	dialogue.city_clock = tod.local_clock; dialogue.radio = radio; dialogue.story_heard = func() -> bool: return napkin != null and napkin.is_open()  # KEBAB FM's MLASK lines
 	add_child(dialogue)
 	radio.station_changed.connect(dialogue.on_station_changed)
 	missions.dialogue = dialogue  # the rescue line's lines: dialogue.gd is made after its install
@@ -2744,7 +2744,7 @@ func _build_event_day(data: Dictionary, world: Node3D) -> void:
 	event_day.smoke_on = flags.event_smoke == 1
 	event_day.amount = _crowd_scale()
 	event_day.log_on = flags.event_log
-	event_day.clock = tod.local_clock
+	event_day.clock = tod.local_clock; dialogue.event_day = event_day  # and KEBAB FM's "what is on" (Wawa-life)
 	event_day.calendar = _crowd_calendar
 	event_day.focus = func() -> Vector3: return cam_focus
 	event_day.lit = func() -> bool: return tod != null and tod.lit()
@@ -3160,8 +3160,8 @@ func _build_stories(world: Node3D) -> void:
 		var act := (d["idle"] as Callable).get_object() as Activity  # its call card names it (F 2026-11-17)
 		if act != null:
 			act.invites[str(d["id"])] = [str(d["pl"]), str(d["en"])]
-			# A questline played to its end never phones again (F 2026-11-25); QUESTS still starts it.
-			act.story_closed = func(id: String) -> bool: return wallet != null and QuestBook.is_done(wallet.intro, id)
+			if QuestBook.resumable(str(d["id"])): act.resume_rings[str(d["id"])] = d["call"]  # Astra #5: resumes by its own call; check_activity reads this line verbatim
+			act.story_closed = func(id: String) -> bool: return wallet != null and QuestBook.is_done(wallet.intro, id)  # done: never phones again (F 2026-11-25)
 			act.story_finished = func(id: String) -> void: _story_mark(id, false)
 			act.story_gold = func(id: String) -> void: _story_mark(id, true)
 			act.declined = func(id: String) -> void:  # turned down or rung out: NEW in QUESTS, and a toast
@@ -3700,7 +3700,7 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 	if flags.life_flag == 0 or notes == null or not notes.ready_ok:
 		return
 	life = CityLife.new()
-	life.use_flags(flags)  # --scoot-gang (videos)
+	life.use_flags(flags); dialogue.city_life = life  # --scoot-gang (videos); Fat Thursday for KEBAB FM
 	life.name = "CityLife"
 	life.map = map
 	life.dialogue = dialogue
@@ -5033,7 +5033,7 @@ func _settings_state() -> Dictionary:
 			"fps": maxi(0, Settings.FPS.find(settings.fps)), "style": style_index,
 			"grade": maxi(0, Grades.SETTING.find(tod.grade)),
 			"angle": FollowCamera.camera_row(FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, -camera_pitch), "dev_pitch": FollowCamera.TEST_PITCHES.size() if top_down else FollowCamera.test_pitch_step(-camera_pitch), "ghost": maxi(0, FollowCamera.GHOST_SCALES.find(settings.ghost_scale)), "camera_view": FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, "promo": int(promo != null and promo.on), "test_device": int(settings.test_device), "tajny": int(settings.tajny),
-			"weather": weather.mode, "time": tod.look_mode(), "zones": int(zone_cap_on), "handling": settings.handling, "chatter": settings.chatter,
+			"weather": weather.mode, "time": tod.look_mode(), "zones": int(zone_cap_on), "handling": settings.handling, "chatter": settings.chatter, "rivals": settings.rivals,
 			"collide": maxi(0, Car.CollideRules.PRESETS.find(car.collide)) if car != null else settings.collide,
 			"soft_fences": int(not soft_things.no_soft) if soft_things != null else int(settings.soft_fences), "character": settings.character,
 			"text_large": int(settings.text_large), "calm": int(settings.calm), "color_safe": int(settings.color_safe),
@@ -5143,8 +5143,8 @@ func _on_setting(key: String, value: Variant) -> void:
 		"test_device":
 			settings.test_device = int(value) == 1
 			play_stats.set_test_device(settings.test_device)
-		"tajny":
-			settings.tajny = int(value) == 1  # tajny_klient.gd: from the next launch on a fresh save
+		"tajny": settings.tajny = int(value) == 1  # tajny_klient.gd: from the next launch on a fresh save
+		"rivals": settings.rivals = clampi(int(value), 0, Settings.RIVALS_LEVELS - 1)  # read at each race's start (ladder.gd level_of)
 		"bench":
 			_start_phone_bench.call_deferred()
 			return
@@ -7044,7 +7044,7 @@ const FREE_CAM_CLEAR := 80.0
 
 ## --cam: the free camera's frame (see free_cam): the view fixed on its point.
 func _update_free_camera() -> void:
-	var focus := _free_cam_at
+	var focus: Vector3 = flags.step_cam_move(self, get_process_delta_time())
 	if is_nan(focus.y):
 		focus.y = map.ground_height(focus.x, focus.z)
 	focus.y += flags.cam_lift
