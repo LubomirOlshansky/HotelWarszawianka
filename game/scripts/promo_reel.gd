@@ -79,6 +79,11 @@ var _smoke_next := 0
 var _length := LENGTH
 var _rebuild: Node3D = null  # promo_build.gd under `build`
 var _rebuild_mode := false
+## The rebuild reel's opening (F, 2026-12-07, v5): `pre=N` holds the start camera N s before the build
+## clock runs (one fixed view for the glitch), and `finish` pins the build at its end under that held
+## camera (the finished palace the glitch takes away; the cut keys the two takes against each other).
+var _pre := 0.0
+var _finish := false
 
 
 ## Builds the rig under `world` for `v` = [START]; `m` is main.gd (its free camera is driven).
@@ -92,8 +97,14 @@ static func make(v: PackedStringArray, map: Node, world: Node3D, m: Node) -> Nod
 		r._start = float(v[1])
 	r._quit = v.has("quit")
 	r._rebuild_mode = v.has("build")
+	for a: String in v:
+		if a.begins_with("pre=") and a.substr(4).is_valid_float():
+			r._pre = float(a.substr(4))
+	r._finish = v.has("finish")
 	if r._rebuild_mode:
-		r._length = BUILD_LENGTH
+		r._length = BUILD_LENGTH + r._pre
+		if r._finish:
+			r._length = r._pre + 0.5
 	# Posed every rendered frame from the reel clock: no physics interpolation (the project has it
 	# on; the smoke's MultiMesh would otherwise keep its parked transforms).
 	r.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -230,8 +241,9 @@ func _process(dt: float) -> void:
 		get_tree().quit()  # --reel=saski,START,quit: one loop, then stop (the take's end)
 	var tl := fposmod(t - _start, _length) if t >= _start else 0.0
 	if _rebuild_mode:
-		_rebuild.call("frame", tl)
-		_camera(tl)
+		var tb := maxf(tl - _pre, 0.0)
+		_rebuild.call("frame", BUILD_LENGTH if _finish else tb, tl)
+		_camera(0.0 if _finish else tb)
 		return
 	_place(tl)
 	_camera(tl)

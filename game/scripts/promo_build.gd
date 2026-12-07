@@ -171,7 +171,9 @@ func _raw(gi: int, tl: float) -> float:
 	return 1.0 - smoothstep(a, b, tl)
 
 
-func frame(tl: float) -> void:
+## `life_t` drives the people and bikes (the reel's own clock, so they keep walking while the
+## opening holds the build still); below 0 it follows `tl`.
+func frame(tl: float, life_t := -1.0) -> void:
 	if era == 2030:
 		if tl >= _scan_at:
 			_scan_at = tl + 0.5
@@ -195,7 +197,7 @@ func frame(tl: float) -> void:
 	for i in _cranes.size():
 		_crane_pose(i, tl)
 	_machines_frame(tl)
-	_life_frame(tl)
+	_life_frame(tl if life_t < 0.0 else life_t)
 
 
 ## How far a faded thing is in (0..1) at `tl`.
