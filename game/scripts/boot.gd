@@ -74,7 +74,7 @@ func _ready() -> void:
 	_settings.path = settings_path
 	_settings.persistent = not "--nosave" in args
 	_settings.load_file()
-	Lang.set_code(Lang.resolve(_settings.lang))
+	Lang.set_code(Lang.resolve(_settings.lang, Lang.launch_locale(args)))
 	title = Title.new()
 	title.process_mode = Node.PROCESS_MODE_ALWAYS  # main.gd pauses the tree while the city builds
 	title.cap = BAR_SHARE

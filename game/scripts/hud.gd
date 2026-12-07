@@ -4436,7 +4436,8 @@ func finger_shown() -> bool:
 	return _finger
 
 
-## The ghost finger's two-line hint for the scheme and input now: {"lines", "at" (the first
+## The ghost finger's hint for the scheme and input now, in the chosen language (the second line
+## stays empty, lang.gd `pair`): {"lines", "at" (the first
 ## line's baseline), "w"}; both _draw_finger and _draw_finger_classic draw it from here.
 func _finger_hint() -> Dictionary:
 	var font := ThemeDB.fallback_font
@@ -4457,6 +4458,8 @@ func _finger_hint() -> Dictionary:
 			lines = ["Lewa gałka: wskaż, dokąd jechać", "Left stick: point the way"]
 		elif touch_off:
 			lines = ["W A S D albo strzałki: jazda", "W A S D or the arrow keys to drive"]
+	# 2026-12-07: one language (lang.gd); the first screen of a first start had shown both.
+	lines = [Lang.pick(lines[0], lines[1]), ""]
 	var w := maxf(font.get_string_size(lines[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, font.get_string_size(lines[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x)
 	var at: Vector2
 	if _arrows_on():

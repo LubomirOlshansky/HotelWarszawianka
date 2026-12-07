@@ -1309,6 +1309,7 @@ func _fly_in() -> void:
 		# Day look under the title (the shadows' pipelines are warm); the night comes at the tap.
 		# F, 2026-11-20: it stays, and ends on the game clock's 11:00 (no jump to 14:00 after it).
 		tod.wake(CameraShots.OPEN_TIME)
+		print("opening: the first launch's flyover over Plac Defilad (%.0f s)" % CameraShots.OPEN_TIME)
 		moments.opening(vehicle.global_position, cam_yaw, camera_pitch,
 				PackedStringArray(["Śródmieście · Plac Defilad", "the centre of Warsaw"]))
 		return
@@ -1339,6 +1340,7 @@ func _event_take() -> void:
 
 func _on_opening_ended(_what: String) -> void:
 	_opening_on = false
+	print("opening: ended (%s)" % _what)
 	tod.end_wake()  # a skip: the day comes in over a second
 	if _opening_audio != null:
 		_opening_audio.flight_ended()
@@ -4439,7 +4441,7 @@ func _load_settings() -> void:
 	if flags._flag_lang in Lang.CODES:
 		Lang.set_code(flags._flag_lang)
 	elif Boot.title == null:
-		Lang.set_code(Lang.resolve(settings.lang))
+		Lang.set_code(Lang.resolve(settings.lang, Lang.launch_locale(game_args())))
 	# else: the boot scene's title is up; it read the same settings, and the player may have
 	# picked a language on it since (boot.gd).
 	Access.apply(settings)
