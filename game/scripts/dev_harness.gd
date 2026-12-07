@@ -975,20 +975,10 @@ func _next_spot() -> void:
 
 
 ## Sweep 2: windowed `--shots` runs sometimes ended with "8 ObjectDB instances were leaked at
-## exit" / "4 resources still in use": the sounds playing at the quit (an AudioStreamWAV and
-## its playback each: the radio's station, the engine's idle and mid loops, the city bed),
-## still held by the audio server because the tree went before its mixing thread let them
-## go (headless runs have no audio device, so they never showed it). The game stops updating
-## (sfx.gd would start a loop again), every player is stopped, and the server gets
-## QUIET_QUIT_MS of real time before the quit.
+## exit" / "4 resources still in use": the sounds playing at the quit, still held by the audio
+## server. That was every quit's problem, headless ones too (build 19's gate, 2026-12-06), so
+## quiet_quit.gd now stops the sounds and lets them go at the exit of every run; this is a plain quit.
 func _quit_quietly() -> void:
-	m.process_mode = Node.PROCESS_MODE_DISABLED
-	for kind: String in ["AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D"]:
-		for p: Node in m.get_tree().root.find_children("*", kind, true, false):
-			p.call("stop")
-	var until := Time.get_ticks_msec() + Main.QUIET_QUIT_MS
-	while Time.get_ticks_msec() < until:
-		await m.get_tree().process_frame
 	m.get_tree().quit()
 
 

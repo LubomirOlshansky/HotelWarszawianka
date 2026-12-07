@@ -74,6 +74,7 @@ var _problems := 0
 
 
 func _initialize() -> void:
+	preload("res://tools/fakes.gd").require_fixed_fps(self, "check_steering")
 	for a in OS.get_cmdline_user_args():
 		if a == "--legacy":
 			legacy = true

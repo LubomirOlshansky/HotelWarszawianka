@@ -38,6 +38,7 @@ var _frames := 0
 
 
 func _initialize() -> void:
+	preload("res://tools/fakes.gd").require_fixed_fps(self, "check_collide_rules")
 	_table()
 	_numbers()
 	for preset: StringName in [CollideRules.V1, CollideRules.MID]:

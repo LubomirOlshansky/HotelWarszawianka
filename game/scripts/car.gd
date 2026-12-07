@@ -190,14 +190,27 @@ const BIKE_TOP := 11.5
 const BIKE_PULL := 0.8
 var top_mult := 1.0
 var accel_mult := 1.0
+## The pull over the knee (`_pull`): the car's `feel.high` × the engine's stages (`set_tuning`).
+var high_mult := 0.75
+var _high_tune := 1.0
 var grip_mult := 1.0
 ## C1a (F 2026-11-27: "a few different cars at Mirek's, each drives its own way"): the car's own
 ## feel on top of the slider and the tuning (upgrades.gd CARS `feel`, all 1.0 for the hatch):
 ## `turn` the turning (turn limit, sideways pull, pivot), `steer` the steering's lag (more is
 ## lazier), `slide` how far the tail lets go (only on the slider's sporty end, as the slider's own
 ## slides), `onset` the gas's first bite, `fade` how much the pull fades near the top (0.6 the
-## hatch's; a diesel fades more), `note` the engine sound's pitch (sfx.gd).
-const FEEL_PLAIN := {"turn": 1.0, "steer": 1.0, "slide": 1.0, "onset": 1.0, "fade": 0.6, "note": 1.0}
+## hatch's; a diesel fades more), `note` the engine sound's pitch (sfx.gd), `high` the pull over
+## the knee (car balance, camera rework PR 4: the car's top end; see `_pull`).
+const FEEL_PLAIN := {"turn": 1.0, "steer": 1.0, "slide": 1.0, "onset": 1.0, "fade": 0.6, "note": 1.0, "high": 0.75}
+## Car balance (camera rework PR 4, F 2026-12-05: top speed and pull against the camera, the cars'
+## characters, the garage): every car was at its top speed ~3 s and ~50 m after any corner, so the
+## cars differed by a 0.2 s launch and the rising chase never caught up. Now the launch stays (the
+## city feel G4 tuned, 0-50 km/h in about a second), and over the knee, KNEE_SHARE of the car's
+## top (blended over KNEE_BLEND m/s each side), the pull is the car's `high` share: that range
+## (60-110 km/h, out of a corner onto Aleje) is where the cars differ and the engine stages
+## (upgrades.gd "high") are felt. The drag on Aleja Zieleniecka keeps its own gearing (`high_mult` 1).
+const KNEE_SHARE := 0.58
+const KNEE_BLEND := 2.1
 var feel := FEEL_PLAIN.duplicate()
 ## The engine's pitch for sfx.gd (`feel.note`): the strongest cue of which car you are in.
 var engine_note := 1.0
@@ -211,7 +224,8 @@ var engine_note := 1.0
 ## 1.0. A tap that cannot fire yet (parked, a bottle not full, `nitro_wait` on the drag's line) is
 ## kept NITRO_KEEP s, or for as long as `nitro_wait` holds it, and fires the moment it can: a tap
 ## a moment before the green goes off with the green, never as a false start.
-const NITRO_TOP := 1.3
+## F 2026-12-05 (camera rework): ×1.15, was ×1.3 (~200 km/h outran the view); the pull kick stays.
+const NITRO_TOP := 1.15
 const NITRO_ACCEL := 2.2
 const NITRO_BURN := 2.5
 const NITRO_REFILL := 12.0
@@ -1160,7 +1174,15 @@ func _corner_pivot(v_in: Vector3, n: Vector3, fwd: Vector3, s: float) -> bool:
 ## measure it). A light push accelerates gently; the pull fades as the car nears its top speed.
 func _pull(speed: float, top: float, gas: float, dt: float) -> float:
 	return minf(top, speed + accel * (BIKE_PULL if model == "bike" else accel_mult) * (nitro_accel_scale if nitro_on else 1.0) \
-			* (onset + (1.0 - onset) * gas) * dt * (1.0 - _fade * clampf(speed / top_speed(), 0.0, 1.0)))
+			* (onset + (1.0 - onset) * gas) * dt * (1.0 - _fade * clampf(speed / top_speed(), 0.0, 1.0)) * high_share(speed))
+
+
+## The share of the pull at `speed` (m/s): 1 under the knee, `high_mult` over it, blended (see KNEE_SHARE).
+func high_share(speed: float) -> float:
+	if model == "bike":
+		return 1.0
+	var knee := KNEE_SHARE * max_speed * top_mult
+	return lerpf(1.0, high_mult, smoothstep(knee - KNEE_BLEND, knee + KNEE_BLEND, speed))
 
 
 ## The controls plan PR 2 (Astra critique 2026-12-05): BRAKE held from forward travel stops the
@@ -1431,6 +1453,7 @@ func _apply_handling() -> void:
 	grip *= tail
 	drift_grip *= tail
 	_fade = float(feel.get("fade", 0.6))
+	high_mult = float(feel.get("high", FEEL_PLAIN["high"])) * _high_tune
 	engine_note = float(feel.get("note", 1.0))
 
 
@@ -1455,9 +1478,10 @@ func set_feel(f: Dictionary) -> void:
 
 ## G13: the shop's tuning (upgrades.gd `stats`): multipliers on top speed, pull and grip. Grip goes
 ## on the handling profile's numbers (Cruise or Sport still decides how the car steers).
-func set_tuning(top: float, pull: float, grip_x: float) -> void:
+func set_tuning(top: float, pull: float, grip_x: float, high := 1.0) -> void:
 	top_mult = top
 	accel_mult = pull
+	_high_tune = high
 	grip_mult = grip_x
 	_apply_handling()
 

@@ -1389,6 +1389,125 @@ func _magenta_dark() -> Color:
 # Parody names only (no real bar's name on a sign or a card).
 
 
+# --- Dyrekcja Wodociągów (docs/landmarks/specs/mpwik.md) ----------------------------------------
+
+# The pale stone and charcoal deck follow the street photos and existing photo-front palette.
+const MPWIK_WALL := Color("#b4b2a8")
+const MPWIK_ACCENT := Color("#676b6d")
+const MPWIK_FRAME := Color("#e4e4dc")
+const MPWIK_GLASS := Color("#566d78")
+const MPWIK_LOBBY := Color("#bca888")
+const MPWIK_ROOF := Color("#6c6a66")
+const MPWIK_SERVICE_ROOF := Color("#747572")
+const MPWIK_DECK := 21.25
+# Edge numbers follow the simplified survey ring from its north-east corner.
+# kit_front_out walks the square from the entrance north, and Nowogrodzka from west to east.
+const MPWIK_STREET_BAYS := {
+	0: [1, 1.05], 2: [0.9, 1, 1, 1, 1, -0.35],
+	5: [1], 7: [1, 1, 1, 1, 1, -0.30], 9: [0.85],
+}
+const MPWIK_REAR_BAYS := {10: 3, 11: 2, 12: 2, 17: 2, 24: 3}
+
+
+## The headquarters is north of the Filtry precinct, on the Nowogrodzka corner.
+func _build_mpwik(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	var ring := kit_ccw(_simplify(outline, 0.3))
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	var deck := _g + MPWIK_DECK
+	_prism(ring, _g - 1.1, deck, MPWIK_WALL, MPWIK_ROOF)
+	_collide(ring)
+
+	# The west return rises through the main deck. The surveyed step cuts across the return's foot.
+	var west_cut := _pts([-2010.0, 937.0, -1972.8, 937.0, -1983.8, 996.0, -2010.0, 996.0])
+	var west := kit_ccw(_largest(Geometry2D.intersect_polygons(ring, west_cut)))
+	var eave := _g + 23.5
+	_prism(west, deck, eave, MPWIK_WALL, Color.TRANSPARENT)
+	_frustum(west, eave, _ring_out(west, -0.65), _g + 24.0, MPWIK_ROOF, MPWIK_ROOF)
+
+	# The low saddle and setback stair head sit above the courtyard elbow.
+	var saddle := _pts([-1964.2, 962.6, -1961.2, 960.1, -1959.25, 961.65,
+		-1952.8, 963.0, -1950.4, 965.6, -1955.9, 972.9, -1959.9, 971.3, -1962.9, 966.2])
+	var stair_head := _pts([-1963.5, 962.75, -1961.05, 960.75, -1957.15, 964.3,
+		-1959.45, 967.2, -1962.5, 965.3])
+	_prism(saddle, deck, _g + 22.65, MPWIK_WALL, MPWIK_SERVICE_ROOF)
+	_prism(stair_head, _g + 22.65, _g + 24.9, MPWIK_WALL, MPWIK_SERVICE_ROOF)
+
+	var east_upstand := _pts([-1949.8, 942.0, -1947.1, 941.3, -1949.8, 962.3, -1952.5, 962.0])
+	var south_upstand := _pts([-1977.5, 978.5, -1960.1, 971.7, -1959.3, 974.35, -1976.5, 981.0])
+	for upstand: PackedVector2Array in [east_upstand, south_upstand]:
+		_prism(upstand, deck, _g + 22.25, MPWIK_SERVICE_ROOF, MPWIK_SERVICE_ROOF)
+
+	_mpwik_facades(ring)
+
+
+func _mpwik_facades(ring: PackedVector2Array) -> void:
+	var upper := [_g + 6.85, _g + 10.70, _g + 14.55]
+	for i: int in MPWIK_STREET_BAYS:
+		var a := ring[i]
+		var b := ring[i + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("office_rows", MPWIK_DECK)
+		var bays := kit_rhythm(0.65, width - 0.65, MPWIK_STREET_BAYS[i])
+		kit_casements(bays, upper, 2.30, 0.79, MPWIK_FRAME, MPWIK_GLASS, Bars.CROSS)
+		kit_casements(bays, [_g + 2.15], 3.04, 0.79, MPWIK_FRAME, MPWIK_GLASS, Bars.CROSS)
+		kit_lesenes(0.05, width - 0.05, _g - 0.25, _g + 1.8, 1, MPWIK_ACCENT, width - 0.10)
+		kit_panes(bays, [_g + 0.55], 1.04, 0.62, MPWIK_GLASS.darkened(0.43), 0.085, false)
+		# The 9 cm course breaks stay visible at the low graphics scale.
+		for course: int in range(1, 8):
+			kit_shade(0.04, width - 0.04, _g + 1.84 + course * 0.455, 0.09, MPWIK_WALL.lightened(0.12))
+		kit_ledge(0.04, width - 0.04, _g + 5.52, 0.22, MPWIK_WALL, 0.13)
+		kit_shade(0.05, width - 0.05, _g + MPWIK_DECK - 0.18, 0.23, MPWIK_WALL)
+
+	for i: int in MPWIK_REAR_BAYS:
+		var a := ring[i]
+		var b := ring[i + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("office_rows", MPWIK_DECK)
+		kit_panes(_spread(0.65, width - 0.65, MPWIK_REAR_BAYS[i]),
+				[_g + 2.35, _g + 7.0, _g + 10.85, _g + 14.70], 1.10, 2.0, MPWIK_GLASS)
+
+	var width := kit_front_out(ring[3], ring[4], _out(ring, ring[3], ring[4]))
+	_mpwik_entrance(width)
+
+
+## The entrance retains the chamfer's three bays below one broad upper window.
+func _mpwik_entrance(width: float) -> void:
+	kit_night("office_rows", MPWIK_DECK)
+	var bays := kit_rhythm(0.65, width - 0.65, [1, 1.25, 1])
+	var middle := width * 0.5
+	kit_casements(bays, [_g + 6.85, _g + 10.70], 2.38, 0.73,
+			MPWIK_FRAME, MPWIK_GLASS, Bars.CROSS)
+	kit_casements([bays[0], bays[2]], [_g + 2.18], 2.04, 0.67,
+			MPWIK_FRAME, MPWIK_GLASS, Bars.CROSS)
+	kit_lesenes(1.00, width - 1.00, _g + 5.25, _g + 13.62, 4, MPWIK_WALL.lightened(0.16), 0.48)
+	kit_ribbon(middle - 3.32, middle + 3.32, _g + 14.55, 2.35, 1.34, MPWIK_FRAME, MPWIK_GLASS)
+	kit_ledge(middle - 3.88, middle + 3.88, _g + 13.68, 0.78, MPWIK_ACCENT, 0.20)
+	kit_canopy(middle, _g + 5.22, 4.0, 1.8, MPWIK_ACCENT, MPWIK_WALL)
+
+	kit_ledge(0.05, middle - 2.30, _g - 0.25, 2.05, MPWIK_ACCENT, 0.07)
+	kit_ledge(middle + 2.30, width - 0.05, _g - 0.25, 2.05, MPWIK_ACCENT, 0.07)
+	# The course slabs form the stair treads. The wall collision remains on the signed ring.
+	kit_ledge(middle - 2.28, middle + 2.28, _g - 0.45, 0.66, MPWIK_ACCENT, 1.83)
+	for step: int in range(1, 6):
+		kit_ledge(middle - 2.28, middle + 2.28, _g + step * 0.21, 0.21,
+				MPWIK_ACCENT, 1.83 - step * 0.28)
+	kit_gateway(middle, _g + 1.26, 3.13, 1.18, MPWIK_ACCENT, false)
+	kit_face(0.09)
+	kit_gateway(bays[2] + 0.64, _g + 0.12, 1.66, 0.47, MPWIK_ACCENT, false)
+	kit_face(0.0)
+
+	var pavement := _g
+	_g = pavement + 1.26
+	kit_lobby(middle - 1.05, middle + 1.05, 3.05, MPWIK_LOBBY, true)
+	_g = pavement
+	kit_face(0.13)
+	kit_lesenes(middle - 0.65, middle + 0.65, _g + 1.36, _g + 4.31, 3, MPWIK_FRAME, 0.08)
+	kit_face(0.20)
+	kit_letters("WODA DLA MIASTA", middle, _g + 13.79, 0.54, MPWIK_FRAME)
+
+
 # --- Stacja Filtrów Lindleya (docs/landmarks/specs/filtry.md) ---------------------------------
 
 const FT_C := Vector2(-1951.0, 1206.0)

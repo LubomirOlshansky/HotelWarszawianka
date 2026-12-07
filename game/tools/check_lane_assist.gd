@@ -28,6 +28,7 @@ var summary: Array[String] = []
 
 
 func _initialize() -> void:
+	Fakes.require_fixed_fps(self, "check_lane_assist")
 	_run.call_deferred()
 
 

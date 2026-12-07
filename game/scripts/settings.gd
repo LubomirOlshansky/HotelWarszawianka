@@ -7,9 +7,9 @@ extends RefCounted
 ## day and the rain are the world's state and start by day and dry). `--nosave` neither reads
 ## nor writes it; command-line flags (`--controls= --traffic= --quality= --fixed --perf
 ## --style=`) win for that run and are not saved unless the player then changes the setting.
-## Loop G1b: Auto's sharp image and its fallback (`[auto_image]`, tiers.gd SHARP_*), written only
-## by a normal launch's own sessions (main.gd: never by --nosave, test runs, benches or
-## --last-session=); a file without it (from before G1b) starts sharp.
+## Loop G1b's `[auto_image]` section (Auto's sharp image and its fallback) is gone since the
+## iPhone 11 slowdown fix (2026-12-06, tiers.gd): an old file's section is not read, and the next
+## save leaves it out.
 ## Loop 3h slice 1 (save v2): the file carries `[meta] version` (VERSION, 2); a file without it is
 ## version 1 and loads as before (loop G1's High → Auto rule is that migration); the next save
 ## writes version 2. A file from a newer version is read and never overwritten.
@@ -141,6 +141,10 @@ var character := CHARACTER_DEFAULT
 var lane_assist := false
 ## The `lane_assist_default` the save writes: 1 the on default (2026-11-13), 2 the off one (PT-81).
 const LANE_ASSIST_DEFAULT := 2
+## The rivals in a race (ladder.gd EASIER, NORMAL, HARDER; docs/design/race-difficulty.md): 0 Luzik,
+## 1 Normalnie (the default), 2 Ostro. Settings → GRA, key "rivals"; read at each race's start.
+const RIVALS_LEVELS := 3
+var rivals := 1
 ## Phase 0.2 (docs/GAMEPLAY_PLAN.md): the city's chattiness, chatter.gd GAPS: 0 Mało, 1 Średnio (the
 ## default), 2 Dużo. Settings → ŚWIAT, key "chatter".
 var chatter := 1
@@ -179,8 +183,6 @@ var arrow := 0
 var weather := 0
 ## The language (lang.gd): "" until the player picks one (then the phone decides), "pl" or "en".
 var lang := ""
-## Loop G1b: Auto's sharp-image state (tiers.gd sharp_state: fallback, calm, wait, trial, why).
-var auto_image := Tiers.sharp_state()
 ## False with --nosave: nothing is read or written.
 var persistent := true
 ## Where it is kept (tools/check_settings.gd points it at a scratch file).
@@ -195,7 +197,7 @@ var newer := false
 ## (settings_panel.gd rows) for the player's own settings as a fresh file has them; call it on
 ## `Settings.new()`. The language, the stats choice and the DEV switches are left alone.
 func player_defaults() -> Dictionary:
-	return {"pads": pads, "character": character, "lane_assist": int(lane_assist), "weather": 0, "traffic": traffic,
+	return {"pads": pads, "character": character, "lane_assist": int(lane_assist), "rivals": rivals, "weather": 0, "traffic": traffic,
 			"angle": maxi(0, FollowCamera.camera_row(camera_view, pitch)), "grade": grade, "quality": quality + 1,
 			"fps": maxi(0, FPS.find(fps)), "image": int(image_full), "master": master, "music": music, "effects": effects,
 			"text_large": int(text_large), "calm": int(calm), "color_safe": int(color_safe), "vibration": int(vibration),
@@ -269,6 +271,7 @@ func load_file() -> void:
 	if int(cfg.get_value("game", "lane_assist_default", 0)) < LANE_ASSIST_DEFAULT:
 		lane_assist = false
 	chatter = clampi(int(cfg.get_value("world", "chatter", chatter)), 0, 2)
+	rivals = clampi(int(cfg.get_value("game", "rivals", rivals)), 0, RIVALS_LEVELS - 1)
 	collide = clampi(int(cfg.get_value("game", "collide", collide)), 0, COLLIDE_PRESETS - 1)
 	soft_fences = bool(cfg.get_value("game", "soft_fences", soft_fences))
 	if not cfg.has_section_key("game", "collide_default"):
@@ -289,10 +292,6 @@ func load_file() -> void:
 	lang = str(cfg.get_value("game", "lang", lang))
 	if lang != "" and not lang in ["pl", "en"]:
 		lang = ""
-	var image := {}
-	for key in auto_image:
-		image[key] = cfg.get_value("auto_image", key, auto_image[key])
-	auto_image = Tiers.sharp_clean(image)
 
 
 ## Quality audit (2026-12-04): whether the last save() reached the disk (false: not persistent, a
@@ -341,6 +340,7 @@ func save() -> void:
 	cfg.set_value("game", "lane_assist_default", LANE_ASSIST_DEFAULT)
 	cfg.set_value("game", "collide_default", 1)
 	cfg.set_value("world", "chatter", chatter)
+	cfg.set_value("game", "rivals", rivals)
 	cfg.set_value("game", "collide", collide)
 	cfg.set_value("game", "soft_fences", soft_fences)
 	cfg.set_value("game", "stats", stats)
@@ -355,25 +355,13 @@ func save() -> void:
 	cfg.set_value("game", "weather", weather)
 	if lang != "":
 		cfg.set_value("game", "lang", lang)
-	for key in auto_image:
-		cfg.set_value("auto_image", key, auto_image[key])
 	last_save_ok = SafeFile.write(cfg, path) == OK  # TD-8: a temp file, then one rename, never half a file
 
 
 func summary() -> String:
-	return "controls %d pads %d, classic camera %s, traffic %s, quality %s, volume %.0f/%.0f/%.0f %%, perf %s, %d fps, style %d, camera view %d, zone cap %s, handling %d character %.2f lane %s chatter %d, collide %d soft fences %s stats %s, access large %s calm %s colour-safe %s vibration %s assist %s left-handed %s arrow %d, auto image %s" % [
+	return "controls %d pads %d, classic camera %s, traffic %s, quality %s, volume %.0f/%.0f/%.0f %%, perf %s, %d fps, style %d, camera view %d, zone cap %s, handling %d character %.2f lane %s rivals %d chatter %d, collide %d soft fences %s stats %s, access large %s calm %s colour-safe %s vibration %s assist %s left-handed %s arrow %d" % [
 			controls, pads, "follow" if classic_follow else "fixed", TRAFFIC_NAMES[traffic], "auto" if quality == AUTO else str(quality),
-			master * 100.0, music * 100.0, effects * 100.0, perf, fps, style, camera_view, zone_cap, handling, character, lane_assist, chatter, collide, soft_fences, stats, text_large, calm, color_safe, vibration, stop_assist, left_handed, arrow, image_summary()]
-
-
-## Loop G1b: "sharp", "sharp, on trial 1/4" or "fallback, calm 1/2 (GPU extras down 74 s)".
-func image_summary() -> String:
-	var s := auto_image
-	if s["fallback"]:
-		return "fallback, calm %d/%d (%s)" % [s["calm"], s["wait"], s["why"]]
-	if int(s["trial"]) >= 0:
-		return "sharp, on trial %d/%d" % [s["trial"], s["wait"]]
-	return "sharp"
+			master * 100.0, music * 100.0, effects * 100.0, perf, fps, style, camera_view, zone_cap, handling, character, lane_assist, rivals, chatter, collide, soft_fences, stats, text_large, calm, color_safe, vibration, stop_assist, left_handed, arrow]
 
 
 static func parse_traffic(v: String) -> int:

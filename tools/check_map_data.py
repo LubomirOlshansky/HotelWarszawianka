@@ -144,7 +144,11 @@ ALL_DEFAULT_MAX = 11.3
 # Fence check 2026-12-03: 761 -> 759 lines, 556 -> 554 ends; the removed Konopnickiej fences carry no gates.
 # North-east area (4 Dec 2026, PR #1319): 856 lines, 372 gaps (951.3 m), 613 gate ends (256 by paths,
 # 357 by service roads), 0 leaves. Before: the line above.
-GATES_EXPECTED = {"lines": 856, "gaps": 372, "gap_m": 951.3, "ends": 613, "leaves": 0}
+# Walls sweep 2 (2026-12-05, object_types v8): 856 -> 854 lines with a gate, 613 -> 611 ends (path
+# openings 256 -> 254): the Świętokrzyska promenade's edge at (-1288, -36) is now a ride-over low wall,
+# so the path opening between it and the plastered wall at (-1232, -54) is no longer an opening in a
+# hard line and both lose their gate end (in the Palace grounds' zone: no gate is drawn there).
+GATES_EXPECTED = {"lines": 854, "gaps": 372, "gap_m": 951.3, "ends": 611, "leaves": 0}
 # The low walls (F, 2026-12-03, tools/object_types.py v7, `low_hard` below): the low hard lines kept
 # hard on purpose: 182 with a hazard behind (deck 93, drop 66, water 23), 8 landmark site looks on
 # Plac Zamkowy, 7 of another thread's (Plac Defilad's south-west corner), 1 the --wander survey's trap
@@ -178,7 +182,7 @@ CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/lights.bin
                "scripts/trains.gd", "scripts/wall_marks.gd", "data/eastern_wall_shops.json", "data/photo_fronts.json",
                "data/pkin_grounds.json", "data/road_objects.json", "data/wall_marks.json"]
 # TD-10 (2026-11-15): and every file of landmarks.gd's base chain, by name (bake_city.gd city_inputs).
-CITY_INPUT_DIRS = ["scripts/landmarks"]
+CITY_INPUT_DIRS = ["scripts/landmarks", "data/street_fronts"]
 SETUP = "run tools/setup_map.sh"
 # Loop 3d-1 (the user's decision): from GUGiK's data alone, derived like the split: tools/setup_map.sh
 # --full rebuilds them from data/raw (tools/fetch_demo.py's downloads and the LoD2 package).
@@ -443,12 +447,12 @@ def city_state(keys, split_digest):
 
 
 def city_inputs():
-    """CITY_INPUTS and the .gd files of each CITY_INPUT_DIRS folder, sorted by name."""
+    """CITY_INPUTS and the .gd and .json files of each CITY_INPUT_DIRS folder, sorted by name."""
     out = list(CITY_INPUTS)
     for d in CITY_INPUT_DIRS:
         folder = os.path.join(ROOT, "game", d)
         if os.path.isdir(folder):
-            out += [d + "/" + f for f in sorted(os.listdir(folder)) if f.endswith(".gd")]
+            out += [d + "/" + f for f in sorted(os.listdir(folder)) if f.endswith((".gd", ".json"))]
     return out
 
 

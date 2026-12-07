@@ -1421,7 +1421,8 @@ func _count_target() -> int:
 			x += cell
 		z += cell
 	_slot_weight = total
-	return clampi(int(total * density), 6, MAX_CARS)
+	# (At least 6 at any level; none only at density 0, main.gd's --traffic=none.)
+	return clampi(int(total * density), 6 if density > 0.0 else 0, MAX_CARS)
 
 
 func _try_spawn(anywhere: bool) -> bool:
