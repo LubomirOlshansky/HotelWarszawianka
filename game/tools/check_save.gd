@@ -47,6 +47,7 @@ const StoryArc := preload("res://scripts/story_arc.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Title := preload("res://scripts/title.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const SCRATCH := "user://check_save.cfg"
 const SCRATCH_NEW := "user://check_save_newer.cfg"
 const SCRATCH_OFF := "user://check_save_nosave.cfg"
@@ -370,6 +371,10 @@ func _newer() -> void:
 	w.path = SCRATCH_NEW
 	w.load_save()
 	_expect(w.newer and w.zl == 500, "a newer save: newer %s, %d zł" % [w.newer, w.zl])
+	var main: GDScript = load("res://scripts/main.gd")
+	var notes: Dictionary = main.get_script_constant_map().get("SAVE_NOTES", {})
+	_expect(notes.has(w.load_note) and str(notes[w.load_note][3]).contains("will not be saved"),
+			"a newer save supplies the player with a read-only session warning")
 	w.pay(100, 1, "kebab")
 	_expect(FileAccess.get_file_as_string(SCRATCH_NEW) == before, "a newer save was overwritten")
 	_expect(not FileAccess.file_exists(w.backup_path(Wallet.VERSION + 1)), "a newer save got a backup")
@@ -444,6 +449,15 @@ func _settings() -> void:
 	_expect(not FileAccess.file_exists(off.path), "settings: --nosave wrote a file")
 
 
+## Two drivable surfaces at the same x/z, so the resume height can be checked without a city.
+class Flyover extends Fakes.FlatMap:
+	func ground_height(_x: float, _z: float) -> float:
+		return 37.2
+
+	func drive_height(_x: float, _z: float, near_y: float) -> float:
+		return 31.2 if near_y < 36.0 else 37.2
+
+
 func _resume() -> void:
 	var w := Wallet.new()
 	w.path = SCRATCH
@@ -459,9 +473,25 @@ func _resume() -> void:
 	b.path = SCRATCH
 	b.load_save()
 	var spot := b.resume_spot()
-	_expect(spot.size() == 3 and (spot[0] as Vector3).is_equal_approx(Vector3(-680.0, 0.0, -1279.0)) and is_equal_approx(float(spot[1]), 0.5)
+	_expect(is_equal_approx((spot[0] as Vector3).y, 31.2), "Continue remembers the parked car's height below a flyover")
+	_expect(spot.size() == 3 and (spot[0] as Vector3).is_equal_approx(Vector3(-680.0, 31.2, -1279.0)) and is_equal_approx(float(spot[1]), 0.5)
 			and spot[2] == true and int(b.session.get("at", 0)) == 1793000010, "the spot's round trip: %s" % [spot])
+	_expect(b.remember_spot(Vector3(-680.0, 37.2, -1279.0), 0.5, true, 1793000011),
+			"going up a level at the same x/z updates the kept height")
 	b.pay(40, 2, "kebab")
+	# Exercise the spawn-height choice before it is handed to the lane snap.
+	var main: Node = load("res://scripts/main.gd").new()
+	var flyover := Flyover.new()
+	main.wallet = b
+	main.map = flyover
+	b.session["y"] = 31.2
+	b.session["tunnel"] = 0
+	main._resume_start()
+	_expect(is_equal_approx(main._start_height(), 31.2), "the resume spawns on the surface below the flyover")
+	b.session.erase("y")
+	_expect(is_equal_approx(main._start_height(), 37.2), "a legacy spot keeps the top-surface fallback")
+	main.free()
+	flyover.free()
 	b.free()
 	w.free()
 	# NOWA GRA: the old file copied to save.prev.cfg, then everything wiped and written.
@@ -707,6 +737,21 @@ func _damaged() -> void:
 		_drop(w.bad_path)
 		w.free()
 		_put(SCRATCH_BAD, good)
+	# The primary's temporary name is unavailable throughout the interrupted restore.
+	var interrupted: PackedByteArray = kinds["cut at a line"][0]
+	_put(SCRATCH_BAD, interrupted)
+	DirAccess.make_dir_absolute(ProjectSettings.globalize_path(SCRATCH_BAD + ".tmp"))
+	var print_errors := Engine.print_error_messages
+	Engine.print_error_messages = false  # the deliberately blocked copy prints an engine error
+	w = _launch()
+	Engine.print_error_messages = print_errors
+	w.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_BAD + ".tmp"))
+	w = _launch()
+	_expect(w.zl == 900 and w.load_note == "restored" and _bytes(copy) == good,
+			"the launch after an interrupted restore recovers the good backup and warns the player")
+	_drop(w.bad_path)
+	w.free()
 	# No copy: a fresh start, the damaged file kept, and the next write makes a whole file.
 	_drop(copy)
 	var cut: PackedByteArray = kinds["cut at a line"][0]

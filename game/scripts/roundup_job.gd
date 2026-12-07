@@ -63,7 +63,10 @@ var depots: Array[Dictionary] = []
 ## The job: its depot, the Leżaks to round up (storefronts indices), those in the boot, unloaded.
 var depot := -1
 var targets: Array[int] = []
-var boot := 0
+var _boot_ids: Array[int] = []
+var boot: int:
+	get:
+		return _boot_ids.size()
 var unloaded := 0
 var secs := 0.0
 ## Round-ups finished (the check, the log).
@@ -302,7 +305,7 @@ func offer(i: int) -> bool:
 		return false
 	depot = i
 	targets = near
-	boot = 0
+	_boot_ids.clear()
 	unloaded = 0
 	start()
 	return true
@@ -366,7 +369,7 @@ func _collect_tick(dt: float) -> void:
 			if can_pick(_flat(p, store.scooters[i]["at"]), kmh, boot):
 				store.collect(i)
 				targets.remove_at(k)
-				boot += 1
+				_boot_ids.append(i)
 				hud.toast("+1 LEŻAK · BAGAŻNIK %d/%d" % [boot, BOOT], "+1 Leżak in the boot (%d of %d)" % [boot, BOOT])
 				print("roundup: picked up Leżak %d (boot %d/%d, %d left out) at %.0f s" % [i, boot, BOOT, targets.size(), secs])
 				_pins()
@@ -378,7 +381,7 @@ func _collect_tick(dt: float) -> void:
 		print("roundup: unloaded %d at the depot (%d back) at %.0f s" % [boot, unloaded, secs])
 		hud.toast("WYŁADOWANO %d · RAZEM %d/%d" % [boot, unloaded, unloaded + targets.size()],
 				"Unloaded %d · %d of %d back" % [boot, unloaded, unloaded + targets.size()])
-		boot = 0
+		_boot_ids.clear()
 		if targets.is_empty():
 			_result()
 			return
@@ -461,6 +464,9 @@ func _result() -> void:
 
 ## ✕: the ones unloaded are paid (no bonus, no respect); the ones in the boot go back out.
 func drop(by_player: bool) -> void:
+	# Astra bug hunt 2026-12-07 E17: return only the Leżaks still in the boot.
+	if store != null and not _boot_ids.is_empty():
+		store.restore_collected(_boot_ids)
 	var r := pay(unloaded, unloaded + boot + targets.size(), INF)
 	if int(r["zl"]) > 0:
 		wallet.pay(int(r["zl"]), 0, "roundup")
@@ -484,7 +490,7 @@ func _ended() -> void:
 	stage = Stage.NONE
 	_pins_off()
 	targets = []
-	boot = 0
+	_boot_ids.clear()
 	# jobs.gd shows its places again (and the depots with them) at its next look.
 	jobs.places_dirty()
 

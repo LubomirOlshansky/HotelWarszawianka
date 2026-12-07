@@ -564,7 +564,9 @@ func setup(want_guide: bool, want_opening := false) -> void:
 		# G2: MOJE AUTO opens the same card from the map; only a visit at Mirek's ticks the step.
 		garage.opened.connect(func() -> void:
 			if str(garage.get("mode")) != "mine":
-				_garage_opened = true)
+				_garage_opened = true
+				# Astra bug hunt 2026-12-07 C14: opening the garage can pause the guide immediately.
+				_tick_step("garage", false))
 	if guide:
 		# What an earlier session's intros let go stays let go.
 		if missions != null:
@@ -583,6 +585,8 @@ func setup(want_guide: bool, want_opening := false) -> void:
 	if wallet != null:
 		for id in FirstSteps.from_wallet(wallet.jobs, wallet.ladder):
 			_tick_step(id, true)
+		if wallet.has_signal("job_paid"):
+			wallet.job_paid.connect(_on_job_paid)
 	print("first10: guide %s%s%s%s; first steps %d/%d" % ["on" if guide else "off", " (scripted)" if scripted else "",
 			", first stand %d" % _stand if guide else "",
 			", resumed: %s" % ", ".join(PackedStringArray(fired.keys())) if guide and not fired.is_empty() else "",
@@ -818,10 +822,20 @@ func _steps_tick(f: Dictionary) -> void:
 			_tick_step(id, false)
 
 
+## Astra bug hunt 2026-12-07 A10, C02: add payout-backed steps before the wallet writes the job.
+func _on_job_paid(kind: String) -> void:
+	match kind:
+		"kebab", "race":
+			_tick_step(kind, false, true)
+		"podwozka":
+			_tick_step("ride", false, true)
+
+
 ## Ticks step `id` in the save; `quiet` (an old save's progress at the start) brings no reward.
 ## Else the step's reward (first_steps.gd `reward`): złoty, a paint at the third and the seventh
 ## (owned in Mirek's garage, not put on), the toast, and at the seventh the card when free.
-func _tick_step(id: String, quiet: bool) -> void:
+## `with_job` adds to the payment already in progress, which will save and emit the total.
+func _tick_step(id: String, quiet: bool, with_job := false) -> void:
 	if wallet == null or wallet.intro.has(FirstSteps.KEY + id):
 		return
 	wallet.intro[FirstSteps.KEY + id] = maxi(1, roundi(t))
@@ -835,7 +849,10 @@ func _tick_step(id: String, quiet: bool) -> void:
 	var paint := str(r["paint"])
 	if paint != "" and not wallet.paints.has(paint):
 		wallet.paints[paint] = _today()
-	wallet.pay(int(r["zl"]), int(r["respect"]), "")  # saves
+	if with_job:
+		wallet.add_job_bonus(int(r["zl"]), int(r["respect"]))
+	else:
+		wallet.pay(int(r["zl"]), int(r["respect"]), "")
 	if hud != null:
 		var w := FirstSteps.tick_words(id, n, id == "race" and not _garage_opened and not wallet.intro.has(FirstSteps.KEY + "garage"))
 		hud.toast(w[0], w[1])

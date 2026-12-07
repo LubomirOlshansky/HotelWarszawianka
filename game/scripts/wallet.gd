@@ -35,6 +35,8 @@ extends Node
 ## first write of a session that fails sends `save_failed`, once, for main.gd's note to the player.
 
 signal changed(zl: int, respect: int, gained: int)
+## A job count was added. First Steps can add its reward before the same save reaches disk.
+signal job_paid(kind: String)
 ## The first write of this session that failed (the file is as it was): main.gd tells the player once.
 signal save_failed(error: int)
 
@@ -42,6 +44,10 @@ const SafeFile := preload("res://scripts/safe_file.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 
 const PATH := "user://save.cfg"
+## A lost drag's remaining pot, still in play during a rematch and cashed on reload.
+const MEET_POT_KEY := "meet_pending_pot"
+## Chapter number of the friend who should call first after a story result.
+const OWED_CHAPTER_KEY := "qowed"
 ## Loop 3h slice 1: the save's format version (1: before loop 3h, no `[save]` section).
 const VERSION := 2
 ## The sections this version reads and writes; any other is kept as it was (`_extra`).
@@ -160,7 +166,8 @@ var _extra := {}
 ## TD-8: what happened to a damaged file at load, for main.gd's note to the player: "" (the file
 ## was whole, or there was none), "restored" (the last launch's copy was loaded), "lost" (no good
 ## copy: a fresh start) or "blocked" (the file could not be moved aside: nothing is written this
-## session). `bad_why` is what was wrong with it and `bad_path` where it is kept now.
+## session), or "newer" (read-only). `bad_why` is what was wrong with a damaged file and
+## `bad_path` where it is kept now.
 var load_note := ""
 var bad_why := ""
 var bad_path := ""
@@ -189,6 +196,8 @@ func load_save() -> void:
 	loaded_version = int(cfg.get_value("save", "version", 1))
 	newer = loaded_version > VERSION
 	if newer:
+		# Astra bug hunt 2026-12-07 A05: the title dismissal shows why this session is read-only.
+		load_note = "newer"
 		print("wallet: %s is save version %d, newer than this build's %d: read, never overwritten" % [path, loaded_version, VERSION])
 	elif loaded_version < VERSION:
 		migrated_from = loaded_version
@@ -266,6 +275,11 @@ func load_save() -> void:
 		session[key] = cfg.get_value("session", key)
 	# A save older than the chapters' done marks gets them from its job counts (Astra #10).
 	StoryArc.settle_old(intro, jobs)
+	# Astra bug hunt 2026-12-07 A08, E06: loading ends the night. Clear and credit the pot in one save.
+	if not newer and keep.has(MEET_POT_KEY):
+		zl += maxi(0, int(keep[MEET_POT_KEY]))
+		clear_pending_meet_pot()
+		save()
 
 
 ## TD-8: reads the file `p` into `cfg`. "" when it is whole, else what is wrong with it. The
@@ -321,22 +335,25 @@ func keep_copy() -> void:
 		print("wallet: could not keep a copy of %s as %s (%s)" % [path, copy_path(), error_string(err)])
 
 
-## TD-8: the file at `path` is damaged (`why`). It is moved aside, then the last launch's copy is
-## tried. Returns the ConfigFile to load from, or null: a fresh start (`lost`), or nothing read
-## and nothing written this session when the file could not be moved (`blocked`).
+## TD-8: preserve the damaged file, then load the last launch's copy or start fresh.
+## If the damaged file cannot be preserved, block writes for the session.
 func _recover(why: String) -> ConfigFile:
 	bad_why = why
 	var aside := _bad_name()
-	if DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(aside)) != OK:
+	var cfg := ConfigFile.new()
+	var copy := copy_path()
+	var good_copy := FileAccess.file_exists(copy) and read_whole(copy, cfg) == ""
+	# Astra bug hunt 2026-12-07 A02: keep the primary present until its atomic replacement.
+	var kept := SafeFile.copy(path, aside) if good_copy else DirAccess.rename_absolute(
+			ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(aside))
+	if kept != OK:
 		blocked = true
 		load_note = "blocked"
-		print("wallet: %s is damaged (%s) and could not be moved aside: nothing is written this session" % [path, why])
+		print("wallet: %s is damaged (%s) and could not be kept aside: nothing is written this session" % [path, why])
 		return null
 	bad_path = aside
 	_trim_bad()
-	var cfg := ConfigFile.new()
-	var copy := copy_path()
-	if FileAccess.file_exists(copy) and read_whole(copy, cfg) == "":
+	if good_copy:
 		# The copy becomes the save again at once, so a quit before the next write keeps it.
 		var err := SafeFile.copy(copy, path)
 		load_note = "restored"
@@ -584,13 +601,17 @@ func start_over() -> bool:
 	return true
 
 
-## Save and resume: the car's spot for the next launch, saved only when it moved more than
-## `min_move` metres from the one kept (a parked car writes nothing). True when it was written.
+## Save and resume: write the car's spot after `min_move` metres or a change of level.
+## True when written. Old saves pick up a height on their next write.
 func remember_spot(pos: Vector3, yaw: float, tunnel: bool, now: int, min_move := 5.0) -> bool:
-	if session.has("x") and Vector2(float(session["x"]), float(session["z"])).distance_to(Vector2(pos.x, pos.z)) < min_move \
+	# Astra bug hunt 2026-12-07 A14, B-04, D03: stacked roads can share the same x and z.
+	if session.has("x") and session.has("z") and session.has("y") \
+			and absf(float(session["y"]) - pos.y) < 1.0 \
+			and Vector2(float(session["x"]), float(session["z"])).distance_to(Vector2(pos.x, pos.z)) < min_move \
 			and bool(int(session.get("tunnel", 0))) == tunnel:
 		return false
 	session["x"] = snappedf(pos.x, 0.01)
+	session["y"] = snappedf(pos.y, 0.01)
 	session["z"] = snappedf(pos.z, 0.01)
 	session["yaw"] = snappedf(yaw, 0.001)
 	session["tunnel"] = 1 if tunnel else 0
@@ -599,11 +620,11 @@ func remember_spot(pos: Vector3, yaw: float, tunnel: bool, now: int, min_move :=
 	return true
 
 
-## Save and resume: the kept spot as [Vector3(x, 0, z), yaw, tunnel], or [] (none).
+## Save and resume: [position, yaw, tunnel] or []. Legacy spots have no session["y"].
 func resume_spot() -> Array:
 	if not session.has("x") or not session.has("z"):
 		return []
-	return [Vector3(float(session["x"]), 0.0, float(session["z"])), float(session.get("yaw", 0.0)), int(session.get("tunnel", 0)) == 1]
+	return [Vector3(float(session["x"]), float(session.get("y", 0.0)), float(session["z"])), float(session.get("yaw", 0.0)), int(session.get("tunnel", 0)) == 1]
 
 
 ## Pays `amount` złoty and `gain` respect, counts a finished job of `kind` (if any)
@@ -615,9 +636,42 @@ func pay(amount: int, gain := 0, kind := "") -> void:
 		jobs[kind] = int(jobs.get(kind, 0)) + 1
 		if district != "" and not kind in NOT_DISTRICT:
 			district_jobs[district] = int(district_jobs.get(district, 0)) + 1
+	var paid := zl
+	if kind != "":
+		# Astra bug hunt 2026-12-07 A10, C02: the job and its First Step share one write.
+		job_paid.emit(kind)
 	save()
-	changed.emit(zl, respect, amount)
+	changed.emit(zl, respect, amount + (zl - paid))
 	print("wallet: +%d zł, +%d respect (%s) -> %d zł, respect %d" % [amount, gain, kind if kind != "" else "-", zl, respect])
+
+
+## Adds a reward during job_paid so pay() saves it and emits the total with the job.
+func add_job_bonus(amount: int, gain: int) -> void:
+	zl += amount
+	respect += gain
+
+
+## Records the next friend's priority so it can be saved with the chapter result.
+func set_owed_chapter(chapter: int) -> void:
+	intro[OWED_CHAPTER_KEY] = chapter
+
+
+## Clears the next friend's priority and reports whether the caller has a change to save.
+func clear_owed_chapter() -> bool:
+	return intro.erase(OWED_CHAPTER_KEY)
+
+
+## Keeps the unclaimed drag pot for the same save as the result or payout.
+func set_pending_meet_pot(amount: int) -> void:
+	if amount > 0:
+		keep[MEET_POT_KEY] = amount
+	else:
+		clear_pending_meet_pot()
+
+
+## Clears the drag pot before payout or rematch. True when a saved pot was pending.
+func clear_pending_meet_pot() -> bool:
+	return keep.erase(MEET_POT_KEY)
 
 
 ## Loop 3h slice 4: the jobs finished, of every paid kind but NOT_JOBS (a kebab, słoiki, a rescue,

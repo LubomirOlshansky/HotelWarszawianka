@@ -1166,7 +1166,7 @@ func _race_tick(dt: float, at: Vector3) -> void:
 	_race_lines(place, left)
 	var m := roundi(Vector2(at.x, at.z).distance_to(Vector2(goal.x, goal.z)))
 	var hint: Array = _race_chat if _race_t >= RACE_CHAT_AT and _race_chat.size() >= 2 else w("st_race")
-	status(_pick("race_banner"), "", "%d m" % m, hint, 0.0, Color(0, 0, 0, 0), "1ST" if place == 1 else "2/2")
+	status(_pick("race_banner"), "", "%d m" % m, hint, 0.0, Color(0, 0, 0, 0), "1ST" if place == 1 else "2/2", {}, true)
 	if RaceSession.home_at(graph, at, goal, _race.ends):
 		_payoff(not _racer.home)
 	elif _racer.home and _race_t > 0.0 and not won and step == "":

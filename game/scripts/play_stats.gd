@@ -329,8 +329,9 @@ static func read_key(path := KEY_PATH) -> Dictionary:
 	return d
 
 
-## Start for this run. `supers`: platform, lang, quality_tier, controls.
-func setup(debug: bool, persistent: bool, setting_on: bool, flag: String, supers: Dictionary) -> void:
+## Start for this run. Return the effective stats preference so Settings agrees with the SDK.
+## `supers`: platform, lang, quality_tier, controls.
+func setup(debug: bool, persistent: bool, setting_on: bool, flag: String, supers: Dictionary) -> bool:
 	_key = read_key()
 	_setting_on = setting_on
 	mode = mode_for(debug, persistent, setting_on, flag, not _key.is_empty())
@@ -366,11 +367,13 @@ func setup(debug: bool, persistent: bool, setting_on: bool, flag: String, supers
 		_supers["device_name"] = "mac_ios_app"
 	_supers["test_device"] = _test_device
 	if mode == Mode.SEND:
-		_start_sdk()
+		_start_sdk(flag == "send")
 	set_process(mode != Mode.OFF)
+	return _setting_on
 
 
-func _start_sdk() -> void:
+## Start the SDK. An explicit ON press or developer override can reverse a stored opt-out.
+func _start_sdk(explicit_opt_in := false) -> void:
 	if _sdk != null or _key.is_empty():
 		return
 	var c: Resource = PostHogConfigScript.new()
@@ -396,7 +399,12 @@ func _start_sdk() -> void:
 		mode = Mode.OFF
 		return
 	if _sdk.is_opted_out:
-		_sdk.opt_in()  # a launch after the setting was turned back on
+		# Astra bug hunt 2026-12-07 A17: a stale settings file must not reverse an opt-out.
+		if not explicit_opt_in:
+			_setting_on = false
+			mode = Mode.OFF
+			return
+		_sdk.opt_in()
 	for k: String in _supers:
 		_sdk.register(k, _supers[k])
 
@@ -633,8 +641,9 @@ func flush() -> void:
 
 
 ## Settings → Dźwięk, "Anonimowa statystyka": off says so once, sends what is queued, then stops and
-## forgets the queue; on starts again (a new session).
-func set_enabled(on: bool) -> void:
+## forgets the queue; on starts again (a new session). If Settings could not save OFF, persist
+## the SDK's own opt-out at once so a quit during the flush grace period cannot re-enable it.
+func set_enabled(on: bool, saved := true) -> void:
 	if on == _setting_on:
 		return
 	_setting_on = on
@@ -645,6 +654,9 @@ func set_enabled(on: bool) -> void:
 		mode = Mode.OFF
 		set_process(false)
 		if _sdk != null:
+			if not saved:
+				_sdk.opt_out()
+				return
 			# Not awaited: offline, the send would wait for the network's timeout. What is queued
 			# (stats_off last) gets OFF_GRACE seconds, then opt_out drops the rest.
 			_sdk.flush()
@@ -655,7 +667,7 @@ func set_enabled(on: bool) -> void:
 	if _key.is_empty() or OS.is_debug_build():
 		return
 	mode = Mode.SEND
-	_start_sdk()
+	_start_sdk(true)
 	if _sdk != null and _sdk.is_opted_out:
 		_sdk.opt_in()
 	set_process(true)

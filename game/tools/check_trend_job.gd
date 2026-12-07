@@ -32,6 +32,7 @@ extends SceneTree
 
 const Trend := preload("res://scripts/trend_job.gd")
 const Activity := preload("res://scripts/activity.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const RealWallet := preload("res://scripts/wallet.gd")
@@ -345,6 +346,7 @@ func _run() -> void:
 	_p_story_first()
 	_sec("Q. Kuba's chapter: which run is it, and the court left")
 	_q_padel_story()
+	_padel_replay_resume()
 	for part: String in PARTS:
 		if not _marks.has(part):
 			problems.append("part %s did not run to its end (a script error?)" % part)
@@ -356,6 +358,23 @@ func _run() -> void:
 		for p in problems:
 			print("  problem: " + p)
 		quit(1)
+
+
+## A completed chapter replay still gets back to the player after a long time in the air.
+func _padel_replay_resume() -> void:
+	_rig()
+	_hour(12.0, 1)
+	wallet.intro["qdone_padel"] = 1
+	QuestBook.mark_run(wallet.intro, "padel", true)
+	tj.story_closed = func(id: String) -> bool: return QuestBook.is_done(wallet.intro, id)
+	tj.story_cut = func(id: String) -> bool: return QuestBook.cut_short(wallet.intro, id)
+	tj.resume_rings["padel"] = tj.padel_ring
+	tj.vehicle = func() -> Array: return [car.global_position, 0.0, flying, 0.0]
+	flying = true
+	_secs(Activity.RESUME_GIVE_UP + 1.0)
+	flying = false
+	_secs(Activity.RESUME_SETTLE + 1.0)
+	_ok(tj.padel_busy(), "an interrupted padel replay resumes or calls back after two minutes in the air")
 
 
 func _sec(name: String) -> void:

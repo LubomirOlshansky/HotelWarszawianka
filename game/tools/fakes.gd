@@ -234,7 +234,7 @@ class Hud extends CanvasLayer:
 	## the kebab's heat, the jars); {} when the line has none.
 	var icons := {}
 
-	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "") -> void:
+	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", _chase := false) -> void:
 		icons = i
 		status = h
 		hint_en = he

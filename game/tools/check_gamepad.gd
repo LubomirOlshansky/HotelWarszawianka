@@ -259,6 +259,22 @@ func _ui() -> void:
 	if got.size() < 2 or not is_equal_approx(float(got[-1][1]), 0.5):
 		fails.append("P9 the music bar, D-pad left: %s" % [got])
 	panel.changed.disconnect(on_change)
+	panel.set_page("game")
+	await process_frame
+	panel.changed.connect(on_change)
+	for key: String in ["traffic", "rivals"]:
+		var slider: Control = panel._stepbars[key]
+		var before: int = panel._values[key]
+		got.clear()
+		if slider.focus_mode == Control.FOCUS_ALL:
+			slider.grab_focus()
+		_button(JOY_BUTTON_DPAD_RIGHT, true)
+		_button(JOY_BUTTON_DPAD_RIGHT, false)
+		await process_frame
+		if root.gui_get_focus_owner() != slider or got != [[key, before + 1]]:
+			fails.append("C22: %s could not take focus and advance one notch with D-pad right" % key)
+	panel.changed.disconnect(on_change)
+
 	# Settings redesign step 3: RB walks all six tabs and comes round; in DEV (a scrolling page) the
 	# pad's focus brings every control into view (follow_focus).
 	var seen := []
@@ -390,6 +406,21 @@ func _ui() -> void:
 	fm._input(_press(JOY_BUTTON_A, false))
 	var jumped := []
 	fm.teleport.connect(func(p: Vector2) -> void: jumped.append(p))
+	fm._input(_press(JOY_BUTTON_A, true))
+	fm._input(_press(JOY_BUTTON_Y, true))
+	fm._input(_press(JOY_BUTTON_A, false))
+	fm._input(_press(JOY_BUTTON_B, true))
+	fm._process(fm.HOLD_S + 0.1)
+	if not jumped.is_empty() or not fm.visible:
+		fails.append("C06: A released in QUESTS still teleported after B")
+		hud.open_full_map(Vector2(10.0, 20.0), 0.0, PackedVector2Array())
+	jumped.clear()
+
+	fm.open_screen()
+	fm.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	if not fm.visible or fm._screen.visible:
+		fails.append("C21: Android Back in QUESTS closed the map")
+		hud.open_full_map(Vector2(10.0, 20.0), 0.0, PackedVector2Array())
 	var want: Vector2 = fm.to_map(fm.get_viewport().get_visible_rect().size * 0.5)
 	fm._input(_press(JOY_BUTTON_A, true))
 	for i in 8:
@@ -401,6 +432,20 @@ func _ui() -> void:
 
 	# P15
 	_context(hud)
+
+	# Keep the closed card from a previous visit, without needing a virtual keyboard in headless mode.
+	hud.open_settings(state)
+	panel._feedback = panel.Feedback.new()
+	panel._feedback.hide()
+	panel.add_child(panel._feedback)
+	panel.rebuild(state)
+	await process_frame
+	await process_frame
+	if is_instance_valid(panel._feedback) or panel._feedback != null:
+		fails.append("C-x1: feedback's null guard retained a card after a language rebuild")
+	else:
+		print("C-x1: the old feedback card was freed and compares equal to null")
+	panel.close()
 	_finish()
 
 

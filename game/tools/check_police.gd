@@ -764,6 +764,7 @@ func _machine() -> void:
 	# Every case: the złoty untouched; every chase that started ended.
 	_case("wallet", wallet.zl == 120 and wallet.forbidden == 0, "%d zł, %d forbidden writes" % [wallet.zl, wallet.forbidden])
 	_case("starts = ends", p.chases_started == p.chases_ended, "%d started, %d ended" % [p.chases_started, p.chases_ended])
+	await _stacked_pull_over()
 	# PT-75: a stop shorter than PULL_HOLD, then driving off, is no pull-over: the chase goes on.
 	_fresh(true)
 	p.now = false
@@ -837,8 +838,52 @@ func _guard_at(x: float, z: float):
 	return g
 
 
+## A unit on the overpass must neither pull over the player nor mask a unit on the same road.
+func _stacked_pull_over() -> void:
+	_fresh(true)
+	var overhead: Unit = _patrol(495.0)
+	p._start_chase(1, overhead, "check")
+	overhead.driver.pos = car.global_position + Vector3(-5.0, 6.0, 0.0)
+	await _steps(Police.PULL_HOLD + 0.25)
+	_case("B-12 overhead chaser", p.phase == Police.Phase.CHASE,
+			"stopped below an overpass, phase %s" % Police.PHASES[p.phase])
+	if p.phase == Police.Phase.CHASE:
+		var same_road: Unit = _patrol(485.0)
+		p._engage(same_road, "chaser")
+		await _steps(Police.PULL_HOLD + 0.25)
+		_case("B-12 same-level chaser", p.phase == Police.Phase.PULLOVER and p._talk_unit == same_road,
+				"the nearer overhead unit hid the chaser on the player's road")
+
+
+## Cross an actual red stop line during a rescue, then let a nearby patrol see the player.
+func _rescue_red_light() -> void:
+	_fresh()
+	_patrol(520.0)
+	p.clock = 200.0
+	car.vel = Vector3(5.0, 0.0, 0.0)
+	p._perceive()
+	var graph: LaneGraph = traffic.graph
+	graph.ctrl_groups.append(1)
+	graph.ctrl_offset.append(0.0)
+	graph.clock = LaneGraph.PED_GREEN + LaneGraph.AMBER_TIME + 1.0
+	graph.e_stops[p._edge] = PackedFloat32Array([p._s + 4.0, 0.0, 0.0])
+	missions.state = 4
+	car.global_position.x += 5.0
+	p._perceive()
+	missions.state = 5
+	p._perceive()
+	_case("B-17 red light during rescue", p.strikes == 0,
+			"the first patrol tick after the escort gave %d strike(s) for its red light" % p.strikes)
+	car.global_position.x -= 5.0
+	p._perceive()
+	car.global_position.x += 5.0
+	p._perceive()
+	_case("B-17 red light after rescue", p.strikes == 1, "a new red-light offence gave %d strike(s)" % p.strikes)
+
+
 func _part_two() -> void:
 	var before := _cases
+	_rescue_red_light()
 	# On a rescue the police see nothing (PICKUP and DROPOFF).
 	for st in [3, 4]:
 		_fresh()

@@ -9,8 +9,10 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_story_quests.gd
 
 const Story := preload("res://scripts/story_quests.gd")
+const Main := preload("res://scripts/main.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 
 var _problems := 0
 
@@ -182,6 +184,21 @@ func _initialize() -> void:
 	# `_mission_block`) before the friend's own phase, so it never rings over a running chapter.
 	s.start_block = func() -> String: return "Not now: finish what's on first"
 	_expect("the list's start waits while another mission is on", not s.start("boat") and called[0] == 1)
+	var main := Main.new()
+	await process_frame
+	main.stories = s
+	main.hud = Main.Hud.new()
+	root.add_child(main.hud)
+	main.wallet = Main.Wallet.new()
+	main.wallet.persistent = false
+	main.quest_pin = {"id": "food", "at": Vector2(30, 40)}
+	var tracked := main.wallet.intro.duplicate()
+	main._on_quest_picked({"id": "boat", "action": "story", "story": "boat"})
+	_expect("C04: a refused story CALL erased the tracked pin or its saved value",
+			main.quest_pin.get("id") == "food" and main.wallet.intro == tracked)
+	main.wallet.free()
+	main.hud.free()
+	main.free()
 	s.start_block = func() -> String: return ""
 	s.focus = true
 	car[0] = Vector3(300, 0, 0)
@@ -206,12 +223,6 @@ func _initialize() -> void:
 	quit(1 if _problems > 0 else 0)
 
 
-## A wallet with wallet.gd's `intro` and `jobs` (story_arc.gd's facts).
-class StoryWallet extends Node:
-	var intro := {}
-	var jobs := {}
-
-
 ## F 2026-12-03 ("after the kebab quest Wiktor is calling, the calling should be with the next main
 ## quests"): after a chapter's first finish the next chapter's friend phones first (the list's call),
 ## OWED_CALL s of free ground time later, and until then `owes` holds every other caller; for every
@@ -229,7 +240,8 @@ func _owed() -> void:
 	s.set_process(false)
 	var free := [true]
 	s.free_now = func() -> bool: return free[0]
-	var w := StoryWallet.new()
+	var w := Wallet.new()
+	w.persistent = false
 	root.add_child(w)
 	s.wallet = w
 	var rang: Array[String] = []
@@ -255,6 +267,15 @@ func _owed() -> void:
 	_expect("owed: busy, in the air or not free: the clock waits", rang.is_empty() and s.owes())
 	s.owed_tick(1.5, false, false)
 	_expect("owed: then Kuba's call rings and the others are free: %s" % [rang], rang == ["padel"] and not s.owes())
+	# Finish chapter 2, close before Bartek can call, then load the same saved facts.
+	w.intro["qdone_padel"] = 1
+	s.owed_tick(0.25, false, false)
+	s._seen = -1
+	s.owed = ""
+	s.owed_tick(0.25, false, false)
+	_expect("Continue after chapter 2 still gives Bartek the first call", s.owed == "tesla")
+	w.intro.erase("qdone_padel")
+	s.owed_tick(0.25, false, false)
 	# Every later chapter the same way, at any hour; a refused call retries.
 	for pair: Array in [["padel", "tesla"], ["tesla", "meet"], ["meet", "smola"], ["smola", "boat"]]:
 		rang.clear()
@@ -285,6 +306,35 @@ func _owed() -> void:
 	s._seen = -1
 	s.owed_tick(0.25, false, false)
 	_expect("owed: a replay (no new chapter done) owes nothing", not s.owes())
+	# Exercise the actual result wiring without giving the story an idle tick before reloading.
+	const PATH := "user://check_story_quests_owed.cfg"
+	var bank := Wallet.new()
+	bank.path = PATH
+	bank.intro["tajny"] = 3
+	var main: Node = load("res://scripts/main.gd").new()
+	main.wallet = bank
+	main.stories = s
+	s.wallet = bank
+	main._story_mark("padel", false)
+	var loaded := Wallet.new()
+	loaded.path = PATH
+	loaded.load_save()
+	s.wallet = loaded
+	s._seen = -1
+	s.owed = ""
+	s.owed_tick(0.25, false, false)
+	_expect("chapter 2 writes Bartek's priority in the same save as its result",
+			loaded.intro.has("qdone_padel") and s.owed == "tesla")
+	s.owed_tick(Story.OWED_CALL, false, false)
+	loaded.free()
+	loaded = Wallet.new()
+	loaded.path = PATH
+	loaded.load_save()
+	_expect("the call clears its saved priority when it rings", not loaded.intro.has(Wallet.OWED_CHAPTER_KEY))
+	main.free()
+	bank.free()
+	loaded.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 	s.free()
 	hud.free()
 	world.free()
