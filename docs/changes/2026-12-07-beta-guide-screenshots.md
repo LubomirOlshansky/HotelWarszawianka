@@ -1,7 +1,7 @@
-- The beta sign-up guide is ready for real phone screenshots of every step.
+- The beta sign-up guide now shows real iPhone screenshots for the TestFlight and Install steps, and links straight to TestFlight in the App Store.
 
 ## Backlog
-- found: the seven real screenshots still have to be taken on F's phones (list in docs/design/beta-guide-shots.md)
+- found: five more real screenshots still to take (iOS 2-3, Android 1-3; list in docs/design/beta-guide-shots.md)
 
 ## Roadmap
 - ticked: none (prepares the beta guide's screenshot slots)
