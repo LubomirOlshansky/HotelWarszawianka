@@ -1,8 +1,8 @@
 # ADR-0026: The city's shader pipelines compile during the build under the title, never all in the first drawn frame
 
-- Status: proposed (lands with #PRNUM)
+- Status: proposed (lands with #1436)
 - Date: 2026-12-07
-- PRs: #PRNUM (the first-launch wait, F 2026-12-07)
+- PRs: #1436 (the first-launch wait, F 2026-12-07)
 - Area: performance
 - Owner: game/scripts/main.gd (`_warm_under_title`, `WARM_SCALE`, `_launch_frame`)
 - Guards: tools/check_phone_bench.py (verify step `phonebench`): a launch log's `launch: first city frame N ms` over `_launch_first_city_frame_ms` in tools/phone_bench.json (3,000) fails

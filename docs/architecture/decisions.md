@@ -37,7 +37,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0022](decisions/0022-fountain-jet-kit-and-horn-group.md) | Fountains share one jet kit; the horn reaches places through one group; game code never reads a shader global back | city | 2026-12-06 | proposed (lands with #1380) |
 | [ADR-0023](decisions/0023-first-language-follows-phone.md) | A player who has not picked a language gets the phone's: Polish on a Polish phone, English on any other | gameplay | 2026-12-07 | proposed (lands with #1425) |
 | [ADR-0025](decisions/0025-see-through-gate-every-occluder.md) | The see-through gate opens for every occluder the ghost cuts (roofs and decks) and reaches ahead of the car | graphics | 2026-12-07 | proposed (lands with #1431) |
-| [ADR-0026](decisions/0026-shaders-compile-during-the-build.md) | The city's shader pipelines compile during the build under the title, never all in the first drawn frame | performance | 2026-12-07 | proposed (lands with #PRNUM) |
+| [ADR-0026](decisions/0026-shaders-compile-during-the-build.md) | The city's shader pipelines compile during the build under the title, never all in the first drawn frame | performance | 2026-12-07 | proposed (lands with #1436) |
 
 ## In force (short rows, 2026-11-11 to 2026-11-26)
 
