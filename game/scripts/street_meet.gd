@@ -383,6 +383,9 @@ var place := 0
 var last_pay := []
 var drag_time := 0.0
 var drag_won := false
+var _drag_valid := false
+## A real drag was lost this night: its halved pot is owed when the card closes (a later false start keeps it owed).
+var _pot_halved := false
 var nights := 0
 ## The night's pot in zł (unpaid until the drag), its sums for the result card, seconds since the yes,
 ## the siren tell's clock (-1: none), the cautions seen so far.
@@ -514,6 +517,7 @@ var spent_usec := 0
 
 func _init() -> void:
 	tag = "meet"
+	default_result = Result.NONE
 	colour = COLOUR
 	rescue_calls = RescueCalls.HOLD  # the rescue calls wait for the night and go on after it (the director)
 	dark = Color("#1a1a1e")
@@ -1568,6 +1572,7 @@ func _meet_directions() -> Array:
 func _begin() -> void:
 	nights += 1
 	pot = 0
+	_pot_halved = false
 	pot_parts.clear()
 	_night_t = 0.0
 	_tell_t = -1.0
@@ -2750,7 +2755,10 @@ func _shift(how: String, k := 1.0) -> void:
 func _drag_end(won: bool, how: String) -> void:
 	stage = Stage.RESULT
 	drag_won = won
-	result = Result.GOLD if won else Result.SILVER  # Darek's chapter: the drag won is gold, lost silver
+	# Astra bug hunt 2026-12-07 S2-4 (E07, A09): a void run leaves the chapter's last real result alone.
+	_drag_valid = how not in ["false", "off"]
+	if _drag_valid:
+		result = Result.GOLD if won else Result.SILVER
 	_restore_car()
 	hud.hide_pill()
 	hud.hide_banner()
@@ -2765,16 +2773,17 @@ func _drag_end(won: bool, how: String) -> void:
 	# paid when the card is closed (a rematch risks it again).
 	var pot_was := pot
 	var cashed := 0
-	if how not in ["false", "off"]:
+	if _drag_valid:
 		if won:
 			cashed = pot * 2
 			pot = 0
 		else:
 			pot = pot / 2
+			_pot_halved = true
 	pay = [cashed, int(pay[1])]
 	# A jump start or a run off the strip is no run: nothing paid, nothing counted (before, the
 	# loser's respect and a job tick for a tap of the gas on the line, again with every REWANŻ).
-	if wallet != null and how not in ["false", "off"]:
+	if wallet != null and _drag_valid:
 		wallet.pay(int(pay[0]), int(pay[1]), "meet_drag")
 		if won:
 			bank_result()  # the won drag's gold now, not when the card closes (S2-1); a loss may be rematched
@@ -2815,7 +2824,7 @@ func _drag_end(won: bool, how: String) -> void:
 					"Karta klubu %s jest twoja." % CLUB if won else MOTTO[0]]
 			body_en = "You %s · reaction %s · Tadek %s. %s" % ["%.2f s" % drag_time if drag_time > 0.0 else "—", react, tad,
 					"The %s card is yours." % CLUB if won else MOTTO[1]]
-	if how in ["false", "off"]:
+	if not _drag_valid:
 		var w := _w("pot_wait")
 		body += str(w[0]) % pot
 		body_en += str(w[1]) % pot
@@ -2891,9 +2900,10 @@ func _card_expired() -> void:
 	finish()
 
 
-## What is left in the pot goes to the wallet (a lost drag's halved pot; a win paid it already).
-## Giving the night up with the ✕ pays nothing.
+## A completed loss pays the halved pot when the card closes. Wins are paid at the line.
 func _pay_pot() -> void:
+	if not _pot_halved:
+		return
 	if pot > 0 and wallet != null:
 		wallet.pay(pot, 0, "")
 		var w := _w("pot_paid")

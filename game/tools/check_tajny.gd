@@ -41,6 +41,7 @@ const Dialogue := preload("res://scripts/dialogue.gd")
 const Main := preload("res://scripts/main.gd")
 const FullMap := preload("res://scripts/full_map.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 const Fakes := preload("res://tools/fakes.gd")
 
 var problems: Array[String] = []
@@ -532,6 +533,14 @@ func _palm_toast(words: Array) -> void:
 ## Astra critique #2: the opening owed from the first launch. 50 zł from First Steps (kind "") or the
 ## mermaids before Kebabulo was answered made `is_due` false for good while STORY showed chapter 1 open.
 func _owed() -> void:
+	var fresh := Wallet.new()
+	fresh.persistent = false
+	_expect(Tajny.mark_owed(fresh) and not fresh.has_progress(), "marking Tajny owed on first launch still offers TAP TO DRIVE")
+	fresh.intro["opened"] = 20261207
+	_expect(not fresh.has_progress(), "the opening flyover and owed marks alone are still a fresh save")
+	fresh.intro[Tajny.CP_KEY] = 1
+	_expect(fresh.has_progress(), "a Tajny checkpoint is progress")
+	fresh.free()
 	var w := SaveWallet.new()
 	_expect(Tajny.mark_owed(w) and w.intro.has(Tajny.OWED_KEY) and w.saved.size() == 1, "a fresh save's first launch writes that it owes the opening, saved at once")
 	_expect(not Tajny.mark_owed(w), "written once")

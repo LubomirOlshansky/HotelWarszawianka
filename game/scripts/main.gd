@@ -3311,6 +3311,8 @@ func _world_free() -> bool:
 ## collisions, hidden); every frame the car's spot follows the boat (`_boat_frame`) so the camera,
 ## the streamer, the minimap and the speed read it as they read the car.
 func _on_boat_boarded() -> void:
+	# Astra bug hunt 2026-12-07 S2-8 (B-05): reset input on the vehicle swap so held arrows can ramp.
+	controls.release()
 	_boat_mask = Vector2i(car.collision_layer, car.collision_mask)
 	car.collision_layer = 0
 	car.collision_mask = 0
@@ -3329,6 +3331,7 @@ func _on_boat_boarded() -> void:
 
 ## Back on the bank where the car was left.
 func _on_boat_left() -> void:
+	controls.release()
 	var at: Vector3 = boat_race._car_spot
 	car.global_position = Vector3(at.x, map.ground_height(at.x, at.z), at.z)
 	car.rotation.y = boat_race._car_yaw
@@ -6405,7 +6408,6 @@ func _read_input(dt: float) -> void:
 
 	if boat_race != null and boat_race.boating():
 		# The boat race: the stick, keys and pedals drive the boat as they drive the car.
-		controls.release()
 		if not boat_race.autopilot:
 			var bkeys := {"left": left, "right": right, "up": gas, "down": down, "brake": space}
 			var bstick: Vector2 = hud.stick

@@ -26,6 +26,8 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_boat_race.gd
 
 const BoatRace := preload("res://scripts/boat_race.gd")
+const Main := preload("res://scripts/main.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
 const Boat := preload("res://scripts/boat.gd")
 const BoatStreaks := preload("res://scripts/boat_streaks.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -619,6 +621,8 @@ func _play(_water: WaterMap) -> void:
 	_p_clock()
 	_p_call()
 	_p_chain()
+	_p_story_rematch()
+	_p_classic_steering()
 	_p_way_out()
 	_p_pill()
 	_p_marina()
@@ -700,6 +704,7 @@ func _p_call() -> void:
 # 3 to 7. The way, the arrival, the grid, the race, out, the finish: one rig.
 func _p_chain() -> void:
 	_rig()
+	_at(Vector2(100.0, 0.0), 0.0, true)
 	_start_way()
 	_ok(_r.stage == BoatRace.Stage.TO_PIER and _r.phase == Activity.Phase.RUN, "PŁYNĘ! far away: the way to the pontoon")
 	_ok(_toast("Na przystań"), "the toast 'Na przystań…'")
@@ -709,7 +714,7 @@ func _p_chain() -> void:
 	_ok(_r.target_position().is_equal_approx(Vector3(BoatRace.CAR_SPOT.x, 1.5, BoatRace.CAR_SPOT.y)), "the target is CAR_SPOT at the bank's 1.5 m")
 	_ok(_r.target_colour() == BoatRace.COLOUR and _r.target_arrow() and _r.stop_spot() == Vector3.INF, "target colour COLOUR, an arrow, no stop assist")
 	_ok(not _r.flown and not _r.boating(), "on the way: not flown, not boating")
-	_ok(_r.grounded() == ["Najpierw dokończ wyścig łodzi (albo ✕)", "Finish the boat race first (or ✕)"], "grounded() says the two sentences")
+	_ok(_dir.grounded().is_empty(), "Szymek's call accepted in flight: the director lets the helicopter land on the way to the pontoon")
 	_ok(_dir.targeted() == _r and _dir.busy() and _dir.busy_tag() == "boat race" and not _dir.may_start(_other), "the director: targeted, busy, 'boat race', nobody else may start")
 	_ok(_r._auto_button() == 1, "TO_PIER: the autopilot's button is 1")
 	# 4. Arriving.
@@ -728,6 +733,7 @@ func _p_chain() -> void:
 	_ok(_nb == 1 and _r.stage == BoatRace.Stage.COUNTDOWN, "boarded within two frames of standing inside at 5 km/h: boarded once, the grid")
 	_ok(not _r._beacon.visible and not _r.has_target(), "boarded: the ring gone, no target")
 	_ok(_r.boating() and _r.flown and not _r.target_arrow(), "boarded: boating, flown, no arrow")
+	_ok(_dir.grounded() == ["Najpierw dokończ wyścig łodzi (albo ✕)", "Finish the boat race first (or ✕)"], "boarded: the director vetoes switching to the helicopter")
 	_ok(_visible_boats() == 4 and _h.pill == "", "boarded: four boats, the pill down")
 	_ok(_r._auto_button() == 1, "COUNTDOWN: the autopilot's button is 1")
 	# 5. The grid and the race.
@@ -821,6 +827,60 @@ func _p_chain() -> void:
 	_fr(0.2)
 	_ok(_idle() and _nl == nl0 + 1, "autopilot: WYJDŹ at 2.6 s (AUTO_CARD)")
 	_r.autopilot = false
+
+
+## A win followed by a rematch and ✕ keeps the medals written by the finish.
+func _p_story_rematch() -> void:
+	_rig()
+	var intro := {}
+	_r.invites["boat"] = ["Wyścig łodzi", "Boat race"]
+	_r.story_finished = func(id: String) -> void: QuestBook.mark_result(intro, id, false)
+	_r.story_gold = func(id: String) -> void: QuestBook.mark_result(intro, id, true)
+	_r.story_mark = func(id: String, active: bool) -> void: QuestBook.mark_run(intro, id, active)
+	_at(Vector2.ZERO)
+	_start_way()
+	_fr(BoatRace.COUNT + 1.0)
+	_ok(_r.stage == BoatRace.Stage.RACE and intro.has("qrun_boat"), "Szymek's chapter is running")
+	# Put the player across the finish first, with the earlier rings already passed.
+	var goal: Dictionary = _r.rings.back()
+	var mid := Vector2(float(goal["x"]), float(goal["z"]))
+	var forward := Vector2(sin(float(goal["yaw"])), cos(float(goal["yaw"])))
+	_r.racers[0]["next"] = _r.rings.size() - 1
+	_r.racers[0]["prev"] = mid - forward * 2.0
+	_r.player.pos = mid + forward * 2.0
+	_r._check_rings(0)
+	_r._race_tick(STEP)
+	_ok(_r.stage == BoatRace.Stage.DONE and _r.result == Activity.Result.GOLD, "crossing the line first earns gold")
+	_ok(not intro.has("qrun_boat"), "the finish clears the chapter's run mark before the result card closes")
+	_h.press(0)
+	_fr(BoatRace.COUNT + 1.0)
+	_ok(_r.stage == BoatRace.Stage.RACE, "REWANŻ starts another race")
+	_h.abort_pressed.emit()
+	_ok(_idle() and intro.has("qdone_boat") and intro.has("qgold_boat") and not intro.has("qrun_boat"),
+			"REWANŻ then ✕ keeps Szymek's chapter done and gold, with the run mark cleared")
+
+
+## Main's boat input keeps the Classic arrow ramp across frames.
+func _p_classic_steering() -> void:
+	var main := Main.new()
+	var hud := Main.Hud.new()
+	main.hud = hud
+	main.car = Main.Car.new()
+	main.boat_race = BoatRace.new()
+	main.boat_race.hud = hud
+	main.boat_race.player = Boat.new()
+	main.boat_race.phase = Activity.Phase.RUN
+	main.boat_race.stage = BoatRace.Stage.RACE
+	hud.steer_left = true
+	for i in 30:
+		main._read_input(STEP)
+	var steer: float = main.boat_race.player.steer
+	_ok(is_equal_approx(steer, 1.0), "a held Classic steering arrow reaches full boat lock (got %.2f)" % steer)
+	main.boat_race.player.free()
+	main.boat_race.free()
+	main.car.free()
+	hud.free()
+	main.free()
 
 
 # 8. The ✕ and the clock on the way.

@@ -205,7 +205,8 @@ func secondary() -> bool:
 
 
 func _night() -> bool:
-	return tod != null and tod.mode == 2
+	# Astra bug hunt 2026-12-07 S2-3 (E13): the depot hours follow the running clock.
+	return tod != null and tod.is_night()
 
 
 func _process(dt: float) -> void:

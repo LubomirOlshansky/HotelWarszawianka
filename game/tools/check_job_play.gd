@@ -41,6 +41,7 @@ const MapIcons := preload("res://scripts/map_icons.gd")
 const Zaglebie := preload("res://scripts/zaglebie.gd")
 const CourierRace := preload("res://scripts/courier_race.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
+const TOD := preload("res://scripts/time_of_day.gd")
 const DT := 1.0 / 60.0
 const SEED := 20261113
 const FAR := Vector2(99000.0, 99000.0)
@@ -74,6 +75,10 @@ class PlayRivals extends Node:
 
 class PlayTod extends Node:
 	var mode := 0
+	var lights_on := 0.0
+
+	func is_night() -> bool:
+		return TOD.night_at(mode, lights_on)
 
 
 ## city_life.gd's side: the couriers waiting by each stand.
@@ -1404,7 +1409,8 @@ func _s_e_results() -> void:
 		_rig()
 		q = r.q
 		var night: bool = kase[1]
-		r.tod.mode = 2 if night else 0
+		r.tod.mode = TOD.LIVE
+		r.tod.lights_on = 1.0 if night else 0.0
 		_find(0, _plain_day(), "a plain order")
 		_press(0)
 		_drive_far(60)
@@ -1424,7 +1430,7 @@ func _s_e_results() -> void:
 		var tip := roundi(h * (10.0 + float(o["road"]) * 0.02)) if h >= 0.4 else 0
 		var total := roundi((fare + tip) * (1.5 if night else 1.0))
 		_ok(r.wallet.money - money0 == total and r.wallet.respect - resp0 == (10 if h >= 0.4 else 0) and r.wallet.kinds.size() == kinds0 + 1 \
-				and r.wallet.kinds.back() == "kebab", "E: the pay %d (fare %d + tip %d%s), respect, kind once" % [total, fare, tip, " x1.5" if night else ""])
+				and r.wallet.kinds.back() == "kebab", "E: Live clock pay %d (fare %d + tip %d%s), respect, kind once" % [total, fare, tip, " x1.5" if night else ""])
 		_ok(absf(float(r.wallet.best["kebab:%d:%s" % [o["stand"], o["name"]]]) - snappedf(clock, 0.1)) < 0.0001, "E: the record under the order's key (snapped to 0.1 s, as wallet.gd keeps it)")
 		var word := "still hot" if h >= 0.7 else ("warm" if h >= 0.4 else "cold")
 		var word_pl := "WCIĄŻ GORĄCY" if h >= 0.7 else ("CIEPŁY" if h >= 0.4 else "ZIMNY")
@@ -1616,7 +1622,8 @@ func _s_f_zag() -> void:
 		for night in [false, true]:
 			_rig()
 			q = r.q
-			r.tod.mode = 2 if night else 0
+			r.tod.mode = TOD.LIVE
+			r.tod.lights_on = 1.0 if night else 0.0
 			_find_shop(tag)
 			var o := _ordr()
 			var vi := _last_said("kebab_vendor:" + str(_stand(_zag(tag))["tag"]))
@@ -1631,7 +1638,7 @@ func _s_f_zag() -> void:
 			if tag == "zag_stambul" or tag == "zag_pasza" or tag == "zag_erdal":
 				zmul = 1.25 if (tag == "zag_stambul" and night) else 1.0
 			var total := roundi((fare + tip) * (1.5 if night else 1.0) * zmul)
-			_ok(res["money"] == total, "F: %s pays %d%s (%d)" % [tag, total, " at night" if night else "", res["money"]])
+			_ok(res["money"] == total, "F: %s pays %d%s on the Live clock (got %d)" % [tag, total, " at night" if night else "", res["money"]])
 			if tag == "zag_pasza" and not night:
 				fair_ratio = float(res["o"]["fair"]) / (25.0 + road / 8.0)
 	_near(fair_ratio, 0.8, 0.001, "F: zag_pasza's fair is 0.8 of 25 + road / 8")

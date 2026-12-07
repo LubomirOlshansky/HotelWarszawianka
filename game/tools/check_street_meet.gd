@@ -1198,6 +1198,9 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 
 	# Night 2: in person, held calls (main.gd's own hold, through the director); the loss, REWANŻ, the
 	# false start, off the strip.
+	var finished: Array[String] = []
+	m.invites["meet"] = ["Nocny spot", "Night meet"]
+	m.story_finished = func(id: String) -> void: finished.append(id)
 	_director.hold_calls("bench", Activity.RescueCalls.HOLD)
 	_park_at(Vector3(400.0, 0.0, 400.0))
 	var shown: int = _hud.shown
@@ -1212,6 +1215,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_park_at(m.strip_at(0.0))
 	_ok(_until(_in.bind(Meet.Stage.LINE), 3.0) and _hud.pill == "", "stopping on the line stages the run")
 	var tadek_wins := int(_wallet.keep.get("wnrc_wins", 0))
+	m.pot = 100
 	money = _wallet.money
 	respect = _wallet.respect
 	_ok(_drive_until(_in.bind(Meet.Stage.RESULT), 45.0, 1.0), "gas and no shifts reach the end")
@@ -1240,8 +1244,11 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_driven(0.1, 1.0)
 	_ok(m.stage == Meet.Stage.RESULT and _hud.card == "POZA PASEM" and _hud.buttons == 2, "off the strip: POZA PASEM")
 	_tune("off the strip")
+	var half_pot: int = m.pot
 	_hud.press(1)
 	_clean("KONIEC")
+	_ok(m.ended_result == Activity.Result.SILVER and finished == ["meet"] and _wallet.money == money + half_pot and m.pot == 0,
+			"KONIEC after an off-strip rematch keeps the earlier silver and pays the real loss's halved pot (got %d of %d)" % [_wallet.money - money, half_pot])
 	_ok(_calls._held(), "the rescue calls held before the night stay held")
 
 	# Night 3: the spin, the nitro, the card nobody presses.
@@ -1324,6 +1331,29 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	dice.randf_range(Meet.NEXT_CALL.x, Meet.NEXT_CALL.y)
 	var again := dice.randf_range(Meet.NEXT_CALL.x, Meet.NEXT_CALL.y)
 	_ok(m.idle() and m._rng.state == dice.state and m.call_in == again, "the dice: after a night whose call came by the clock, the next call is drawn twice (%.0f s)" % m.call_in)
+	finished.clear()
+	for how: String in ["false", "off"]:
+		for expired: bool in [false, true]:
+			_jump("stage")
+			m.pot = 100
+			money = _wallet.money
+			var jobs := _wallet.kinds.count("meet_drag")
+			if how == "false":
+				_car.global_position += Vector3(dir.x, 0.0, dir.y) * 2.0
+				_frames(0.1)
+			else:
+				_drive_until(_in.bind(Meet.Stage.DRAG), 5.0, 0.0)
+				_car.global_position += Vector3(right.x, 0.0, right.y) * 12.0
+				_driven(0.1, 1.0)
+			_ok(m.stage == Meet.Stage.RESULT, "%s: the result card is up" % how)
+			if expired:
+				_frames(Meet.RESULT_LIFE + 0.1)
+			else:
+				_hud.press(1)
+			_ok(m.idle() and m.ended_result == Activity.Result.NONE and finished.is_empty(),
+					"%s after %s leaves Darek's chapter open" % ["expiry" if expired else "KONIEC", how])
+			_ok(_wallet.money == money and _wallet.kinds.count("meet_drag") == jobs and m.pot == 100,
+					"%s after %s pays nothing and leaves the pot untouched" % ["expiry" if expired else "KONIEC", how])
 	_ok(_hud.broadcast == 0, "no press went unowned in the whole play")
 	_other.free()
 	digest.append("the play: %d nights, %d checks" % [_nights, _plays])
