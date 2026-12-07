@@ -708,10 +708,15 @@ func _keep(key: String, value: Variant) -> void:
 
 
 ## Chapter 1's opening (tajny_klient.gd) asks the guide: its call waits for the first win, its first
-## "not now" brings the what-next card, CO DALEJ's QUESTS opens the map's list and its GRAJ 2/6 `play`.
-func link_tajny(tajny: Node, play: Callable) -> void:
+## "not now" brings the what-next card, CO DALEJ's QUESTS opens the map's list, and its GRAJ 2/6 has
+## the next chapter's friend phone now (story_quests.gd `start`; QUESTS when it can't start).
+## `stories` returns main's StoryQuests at the tap (it is built after this link).
+func link_tajny(tajny: Node, stories: Callable) -> void:
 	tajny.open_quests = open_quests
-	tajny.play_next = play
+	tajny.play_next = func(sid: String) -> void:
+		var s: Node = stories.call()
+		if (s == null or not bool(s.start(sid))) and open_quests.is_valid():
+			open_quests.call()
 	tajny.wait_first = first_win_waits
 	tajny.on_later = later_choice
 

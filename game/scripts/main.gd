@@ -839,6 +839,9 @@ func _ready() -> void:
 	LoadYield.finish()
 	if title != null:
 		_pause.release(PauseReasons.LOAD)
+	if title != null:
+		_warm_under_title(false)
+		LoadYield.launch_mark = Time.get_ticks_msec()
 	view.visible = true
 	_preloaded.clear()
 	_put_at_resume()
@@ -972,7 +975,26 @@ func _load_step(share: float) -> void:
 	LoadYield.mark()
 
 
+## The first-launch freeze (2026-12-07): the view was hidden under the title until the build was
+## done, so nothing of the city reached the GPU before it, and the first frame that drew it built
+## every shader pipeline at once (111 on a cold cache). On a fresh install of the iPhone 11 that was
+## one frame of 18.9 s, which TITLE_WAIT_MS can't cut short: no frame runs to check it. The second
+## launch took 2.4 s, from the pipeline cache the first one wrote. Now the hidden view draws every
+## frame the build yields, at WARM_SCALE of its size, so the engine compiles each part's pipelines
+## as the part is added, on its worker threads while the build goes on (ADR-0028). It costs a small
+## draw per yielded frame; a test run (no title) builds in one go and draws nothing early, as before.
+const WARM_SCALE := 0.25
+
+
+func _warm_under_title(on: bool) -> void:
+	if not on and sv.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
+		return  # a test run: the view's defaults stay
+	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_WHEN_VISIBLE
+	sv.scaling_3d_scale = WARM_SCALE if on else 1.0
+
+
 func _title_frame() -> void:
+	LoadYield.launch_frame()
 	if streamer != null:
 		streamer.hurry = title != null
 	if title == null or _title_wait_t < 0:
@@ -1449,6 +1471,7 @@ func _build_world() -> void:
 	# The sound's listener (sfx.gd) lives in this viewport's 3D world.
 	sv.audio_listener_enable_3d = true
 	view.add_child(sv)
+	_warm_under_title(title != null)  # the first-launch freeze: the city's shaders compile during the build
 
 	var world := Node3D.new()
 	sv.add_child(world)
@@ -2892,7 +2915,7 @@ func _build_first10() -> void:
 	var fresh_tk := tajny != null and tajny.active and tajny.saved == 0
 	first10.setup((flags.first10_flag or flags.show_title) and not (tajny != null and tajny.active), flags.show_title, fresh_tk and (flags.show_title or flags.first10_flag))
 	if tajny != null:
-		first10.link_tajny(tajny, _play_chapter)
+		first10.link_tajny(tajny, func() -> Node: return stories)
 	if flags.end_card_flag:
 		first10.end_at = 1.0
 	if flags.first_race_flag:
@@ -4991,13 +5014,6 @@ func _on_quest_picked(e: Dictionary) -> void:
 		_:
 			quest_pin = e
 	print("quest list: %s" % (str(e["id"]) if not e.is_empty() else "pin off"))
-
-
-## CO DALEJ's GRAJ 2/6 (first 10 minutes row 6): the next chapter's friend phones now; QUESTS opens
-## when it can't start (something else is on).
-func _play_chapter(sid: String) -> void:
-	if (stories == null or not stories.start(sid)) and first10.open_quests.is_valid():
-		first10.open_quests.call()
 
 
 ## First hour step 5 (The Six): a rival's row on the map's RYWALE card: that rival waits near the
