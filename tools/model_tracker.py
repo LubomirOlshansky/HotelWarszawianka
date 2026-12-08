@@ -42,6 +42,7 @@ Standard library only.
 import base64
 import glob
 import gzip
+import hashlib
 import json
 import math
 import os
@@ -834,10 +835,17 @@ def glb_from_bin(path, cx, cz, extra=None):
     return glb, len(tri) // 3, round(y0, 2)
 
 
-# The game's building shader, ported for the viewer (game_shader): the uniforms the game sets each frame
-# from the time of day become the viewer's, the per-material settings keep their defaults, and the
-# street-lamp maps, ghost and tunnel cut (the drive's, not the model's) are left out.
-NIGHT_UNIFORMS = 'uniform float lights_on, daylight; uniform vec3 sky_colour, night_sky; uniform vec4 night_share, night_hours; uniform float uTime; uniform vec4 floodlit;\n'
+# The game's building shader, ported for the viewer (game_shader): building.gdshader with common and
+# night.gdshaderinc, its fragment() included, so the viewer runs the game's own surface code. The time
+# of day's globals become the viewer's uniforms, per-material settings keep their defaults, and the
+# street-lamp maps (the map's, not the model's), ghost, tunnel cut and shadow pass are left out.
+NIGHT_UNIFORMS = ('uniform float lights_on, daylight; uniform vec3 sky_colour, night_sky; uniform vec4 night_share, '
+                  'night_hours; uniform float uTime; uniform vec4 floodlit;\n')
+VIEWER_UNIFORMS = {'lights_on', 'daylight', 'sky_colour', 'night_sky', 'night_share', 'night_hours', 'floodlit'}
+# What the viewer's vertex shader writes for each of the game's varyings (GLB attributes: position, uv, uv2).
+VARYING_SOURCES = {'world_pos': 'uOff + position * uScale', 'style': 'uv2', 'style_x': 'uv2.x'}
+# Godot's names in the ported fragment(), as the viewer has them (nW: the face's world normal).
+FRAGMENT_NAMES = {'COLOR': 'vC', 'UV': 'vUv', 'NORMAL': 'nW', 'world_n': 'nW', 'TIME': 'uTime', 'FRAGCOORD': 'gl_FragCoord'}
 
 
 def strip_block(src, head):
@@ -854,25 +862,44 @@ def strip_block(src, head):
 
 
 def game_shader():
-    """building.gdshader's functions (facade, house_facade, old_town_facade, landmark, roof_surface and
-    their helpers) as WebGL2 GLSL for the viewer, generated from the game's own file at every build so the
-    two never drift. Comments are dropped (the page is public and smaller without them)."""
+    """building.gdshader as WebGL2 GLSL for the viewer, generated from the game's files at every build so
+    the two never drift: {'frag': declarations, functions and game_surface() (fragment() up to the shadow
+    pass, writing ALBEDO and EMISSION), 'vin': the varyings for the fragment shader, 'vout': for the vertex
+    shader, 'vset': the vertex shader's assignments}. Raises SystemExit on a shape it cannot carry (a new
+    varying, a fragment() without its shadow-pass block); check_viewer_shader compiles the result."""
     def body(rel):
         t = read(rel)
         t = re.sub(r'/\*.*?\*/', '', t, flags=re.S)
         return '\n'.join(re.sub(r'\s*//.*$', '', ln) for ln in t.split('\n'))
-    common = body('game/shaders/common.gdshaderinc')
     src = body('game/shaders/building.gdshader')
+    m = re.search(r'void fragment\(\)\s*\{(.*?)\n\tif \(!IN_SHADOW_PASS\)', src, re.S)
+    if not m:
+        raise SystemExit('model_tracker: building.gdshader fragment() has no "if (!IN_SHADOW_PASS)" block to stop at')
+    frag_body = m.group(1)
+    for k, v in FRAGMENT_NAMES.items():
+        frag_body = re.sub(r'\b%s\b' % k, v, frag_body)
+    frag_body = frag_body.replace('INV_VIEW_MATRIX', 'mat4(1.0)')
+    vin, vout, vset = [], [], []
+    for flat, typ, name in re.findall(r'^varying\s+(flat\s+)?(\w+)\s+(\w+)\s*;', src, re.M):
+        if name == 'world_n':
+            continue
+        if name not in VARYING_SOURCES:
+            raise SystemExit('model_tracker: building.gdshader has a varying the viewer does not know: %s '
+                             '(add it to VARYING_SOURCES)' % name)
+        vin.append('%sin %s %s;' % (flat, typ, name))
+        vout.append('%sout %s %s;' % (flat, typ, name))
+        vset.append('%s = %s;' % (name, VARYING_SOURCES[name]))
     src = strip_block(strip_block(src, 'void vertex()'), 'void fragment()')
+    parts = [body('game/shaders/common.gdshaderinc'), body('game/shaders/night.gdshaderinc'), src]
     out = []
-    for ln in src.split('\n'):
+    for ln in '\n'.join(parts).split('\n'):
         st = ln.strip()
         if st.startswith(('shader_type', 'render_mode', '#include', 'varying ')) or not st:
             continue
-        m = re.match(r'(?:global\s+)?uniform\s+(\w+)\s+(\w+)\s*(?::[^=;]*)?(?:=\s*([^;]+))?;', st)
-        if m:
-            typ, name, val = m.groups()
-            if name in ('floodlit',):
+        um = re.match(r'(?:global\s+)?uniform\s+(\w+)\s+(\w+)\s*(?::[^=;]*)?(?:=\s*([^;]+))?;', st)
+        if um:
+            typ, name, val = um.groups()
+            if name in VIEWER_UNIFORMS:
                 continue
             if val is None:
                 val = {'float': '0.0', 'int': '0'}.get(typ, typ + '(0.0)')
@@ -880,14 +907,40 @@ def game_shader():
             continue
         out.append(ln)
     glsl = ('#define TIME uTime\n#define PI 3.14159265359\n#define TAU 6.28318530718\n' + NIGHT_UNIFORMS
-            + 'varying vec3 world_pos; varying vec2 style; varying vec3 world_n;\n'
-            + 'vec3 lamp_light(vec2 xz) { return vec3(0.0); }\n'
-            + '\n'.join(x for x in common.split('\n') if x.strip()) + '\n' + '\n'.join(out))
+            + '\n'.join(vin) + '\nvec3 nW;\nvec3 ALBEDO;\nvec3 EMISSION;\nfloat ROUGHNESS;\nfloat SPECULAR;\nfloat METALLIC;\n'
+            + 'vec2 city_light_at(vec2 xz) { return vec2(0.0); }\n'
+            + '\n'.join(out) + '\nvoid game_surface() {\n\tEMISSION = vec3(0.0);' + frag_body + '\n}\n')
     # Names Godot's shader language allows but GLSL ES reserves.
     glsl = re.sub(r'\b(patch|sample|input|output|filter|active|common|partition|resource|buffer|shared|half|fixed|long|short|'
                   r'double|class|union|enum|this|interface|external|template|cast|namespace|using|goto|typedef|sizeof|asm|'
                   r'inline|noinline|volatile|public|static|extern|superp|unsigned|subroutine)\b', r'\1_', glsl)
-    return re.sub(r'\n\s*\n', '\n', glsl)
+    return {'frag': re.sub(r'\n\s*\n', '\n', glsl), 'vout': '\n'.join(vout), 'vset': ' '.join(vset)}
+
+
+def check_viewer_shader(html):
+    """Compile the viewer's two shaders as WebGL2 (GLSL ES 3.00) with glslangValidator, with the prelude
+    three.js adds: a game shader edit the port cannot carry fails here, not as an empty model on the site.
+    Returns error text, '' when both compile, None when glslangValidator is missing."""
+    import shutil
+    import tempfile
+    tool = shutil.which('glslangValidator')
+    if not tool:
+        return None
+    vs = re.search(r'vertexShader:`(.*?)`', html, re.S).group(1)
+    fs = re.search(r'fragmentShader:`(.*?)`', html, re.S).group(1)
+    pre = ('#version 300 es\nprecision highp float;\nprecision highp int;\nuniform mat4 modelMatrix, viewMatrix, '
+           'projectionMatrix;\nuniform vec3 cameraPosition;\n')
+    vpre = pre + 'in vec3 position;\nin vec2 uv;\n'
+    errs = []
+    with tempfile.TemporaryDirectory() as d:
+        for name, text in (('v.vert', vpre + vs), ('f.frag', pre + fs)):
+            path = os.path.join(d, name)
+            with open(path, 'w') as f:
+                f.write(text)
+            r = subprocess.run([tool, path], capture_output=True, text=True)
+            if r.returncode:
+                errs.append(name + ':\n' + '\n'.join(r.stdout.split('\n')[:12]))
+    return '\n'.join(errs)
 
 
 def open_prs():
@@ -953,19 +1006,25 @@ def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False, map_path=''):
             extra = lambda lo, hi, d=d, top_h=top_h: mass_tris(d['outline'], lo, max(hi - 0.6, lo + top_h - 0.6),
                                                              d.get('wall', '#cfc8bb'), d.get('roof', '#6c6a66'))
         glb, tris, y0 = glb_from_bin(p, s['x'], s['z'], extra)
-        # Packs of about 1 MB (an artifact holds at most 511 files): glb/pN.bin, sliced by offset.
+        # Packs of about 1 MB (an artifact holds at most 511 files): glb/pN-HASH.bin, sliced by offset.
         if not packs or len(packs[-1]) + len(glb) > PACK_BYTES:
             packs.append(bytearray())
         models[s['key']] = {'tris': tris, 'kb': round(len(glb) / 1024), 'x': s['x'], 'z': s['z'], 'y0': y0,
                             'p': len(packs) - 1, 'o': len(packs[-1]), 'n': len(glb)}
         packs[-1] += glb
+    # Each pack is named by its content (pN-HASH): a browser holding last build's pack under the same
+    # name sliced it at this build's offsets ("Could not load the model file", F 8 Dec), and the packs
+    # are cached for an hour. A changed pack is a new URL; an unchanged one stays cached.
+    pack_names = []
     for i, b in enumerate(packs):
+        name = 'p%d-%s' % (i, hashlib.sha256(bytes(b)).hexdigest()[:10])
+        pack_names.append(name)
         if text_packs:
             # An artifact serves no binary files: gzip, then base64 in a .txt (the page un-gzips natively).
-            with open(os.path.join(out_dir, 'glb', 'p%d.txt' % i), 'wb') as f:
+            with open(os.path.join(out_dir, 'glb', name + '.txt'), 'wb') as f:
                 f.write(base64.b64encode(gzip.compress(bytes(b), 9, mtime=0)))
         else:
-            with open(os.path.join(out_dir, 'glb', 'p%d.bin' % i), 'wb') as f:
+            with open(os.path.join(out_dir, 'glb', name + '.bin'), 'wb') as f:
                 f.write(b)
     rows = t['rows']
     if prs:
@@ -990,7 +1049,7 @@ def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False, map_path=''):
     data = json.loads(open(map_path, encoding='utf-8').read() if map_path else read('game/map/centrum.json'))
     layers = status_page.map_layers(data)
     blocks_xy = [[round(s['x']), round(s['z'])] for s in t['sites'] if s['kind'] == 'block']
-    payload = {'packs': 'txt' if text_packs else 'bin', 'rows': rows, 'models': models, 'status': STATUS, 'kinds': KIND_LABEL, 'map': layers,
+    payload = {'packs': 'txt' if text_packs else 'bin', 'pack_names': pack_names, 'rows': rows, 'models': models, 'status': STATUS, 'kinds': KIND_LABEL, 'map': layers,
                'blocks': blocks_xy, 'repo': REPO_URL}
     for r in rows:
         # The site is public: a note's working-copy folder (refs/...) or project-files path is not shown.
@@ -1002,7 +1061,16 @@ def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False, map_path=''):
         json.dump(payload, f, ensure_ascii=False, separators=(',', ':'))
     with open(os.path.join(ROOT, 'tools', 'model_viewer.html'), encoding='utf-8') as f:
         html = f.read()
-    html = html.replace('/*GAME_SHADER*/', game_shader().replace('\\', '\\\\').replace('`', ''))
+    gs = game_shader()
+    for mark, text in (('/*GAME_SHADER*/', gs['frag']), ('/*GAME_VARYINGS*/', gs['vout']), ('/*GAME_VARYINGS_SET*/', gs['vset'])):
+        html = html.replace(mark, text.replace('\\', '\\\\').replace('`', ''))
+    bad = check_viewer_shader(html)
+    if bad:
+        raise SystemExit('model_tracker: the viewer\'s port of building.gdshader does not compile as WebGL2:\n' + bad)
+    if bad is None:
+        if os.environ.get('CI'):
+            raise SystemExit('model_tracker: glslangValidator is missing (apt-get install glslang-tools): the viewer shader must be compiled before a deploy')
+        print('model_tracker: glslangValidator not found, the viewer shader is not compiled here')
     with open(os.path.join(out_dir, 'index.html'), 'w', encoding='utf-8') as f:
         f.write(html)
     leaks = guard(out_dir)

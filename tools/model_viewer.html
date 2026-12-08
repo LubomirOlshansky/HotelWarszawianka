@@ -173,7 +173,7 @@ const ST_ORDER=['done','partial','in_pr','in_progress','refit','planned','parked
 const OPEN=new Set(['planned','refit','partial']),FLIGHT=new Set(['in_pr','in_progress']);
 const phone=()=>matchMedia('(max-width:900px)').matches;
 $('gen').textContent='Loading the tracker…';
-fetch('data.json').then(r=>r.json()).then(d=>{D=d;init()}).catch(e=>{$('gen').textContent='Could not load data.json ('+e.message+').'});
+fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(d=>{D=d;init()}).catch(e=>{$('gen').textContent='Could not load data.json ('+e.message+').'});
 
 const appr=r=>r.spec_kind==='tiles'?'tiles':r.spec_kind==='photo'||r.spec_kind==='photo_only'?'photo':r.kind==='skin'?'skin':r.kind==='front'?'front':(r.status==='done'||r.status==='partial'||r.status==='refit')&&r.kind!=='place'?'code':'none';
 const colour=r=>{const c=$('colby').value;return c==='appr'?AP[r.ap][1]:c==='pri'?PC[r.priority]:ST[r.status].color};
@@ -357,32 +357,19 @@ function init3d(){R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Ma
   sky_colour:{value:new THREE.Color()},night_sky:{value:new THREE.Vector3(0.008,0.011,0.03)},night_share:{value:new THREE.Vector4(0.55,0.30,0.8,0.08)},
   night_hours:{value:new THREE.Vector4(1,1,1,0)},uTime:{value:0},floodlit:{value:new THREE.Vector4(0,0,-1,0)}};
  mat=site=>new THREE.ShaderMaterial({side:THREE.DoubleSide,glslVersion:THREE.GLSL3,uniforms:Object.assign({uOff:{value:new THREE.Vector3(site.x,site.y0,site.z)},uScale:{value:site.s||1}},U),
-  vertexShader:`attribute vec4 color;
+  vertexShader:`in vec4 color;
 #ifndef USE_UV2
-attribute vec2 uv2;
+in vec2 uv2;
 #endif
-uniform vec3 uOff;uniform float uScale;out vec4 vC;out vec3 vW;out vec2 vUv;out vec3 world_pos;out vec2 style;out vec3 world_n;
-void main(){vC=color;vUv=uv;style=uv2;world_pos=uOff+position*uScale;world_n=vec3(0.0,1.0,0.0);vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+uniform vec3 uOff;uniform float uScale;out vec4 vC;out vec3 vW;out vec2 vUv;
+/*GAME_VARYINGS*/
+void main(){vC=color;vUv=uv;/*GAME_VARYINGS_SET*/vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
   fragmentShader:`uniform vec3 sunDir,sunCol,amb;out vec4 oc;in vec4 vC;in vec3 vW;in vec2 vUv;
 /*GAME_SHADER*/
-vec3 lin(vec3 c){return srgb_to_linear(c);}
-void main(){vec3 nW=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(nW,cameraPosition-vW)<0.0)nW=-nW;
- vec3 col=srgb_to_linear(vC.rgb);vec3 glow=vec3(0.0);vec2 UV=vUv;
- bool walls=any(bvec2(UV.x>=0.0,UV.y>-0.5));float px=max(fwidth(UV.x),fwidth(UV.y));
- int mode=style.x>=2.0?int(style.x):0;
- if(mode>0){bool cut;col=landmark(mode,fract(style.x),col,UV,style.y,walls,world_pos,glow,cut);if(cut)discard;}
- else if(!walls){col=roof_surface(col,vC.rgb,nW.y<0.0?-nW:nW,style.x);}
- else if(all(bvec2(style.x>=1.0,vC.a>=0.75))){float f=(style.x-1.0)*16.0+0.004;int t=clamp(int(f),1,15);float sd=max(fract(f)-0.004,0.0);
-  if(t==T_OLDTOWN)col=old_town_facade(col,UV.x,UV.y,sd,style.y,glow);else col=house_facade(t,col,UV.x,UV.y,sd,style.y,px,glow);}
- else col=facade(col,UV.x,UV.y,style.x,style.y,vC.a<0.75,glow);
- if(mode==M_GOLD)col*=1.15;
- float d=max(dot(nW,sunDir),0.0);vec3 lit=col*(lin(amb)*(0.6+0.4*nW.y)+lin(sunCol)*d*1.5);
- if(lights_on>0.001){
-  if(walls)glow+=col*night_sky*sky_lift*(1.0-daylight)*smoothstep(8.0,30.0,UV.y)*3.0;
-  vec3 c=vC.rgb/max(vC.r,0.001);
-  bool stone=any(bvec4(mode==M_MONUMENT,mode==M_STONE,mode==M_ATTIC,all(bvec4(mode==0,vC.r>0.6,abs(c.g-0.905)<0.05,abs(c.b-0.72)<0.07))));
-  if(all(bvec4(floodlit.z>0.0,stone,walls,distance(world_pos.xz,floodlit.xy)<floodlit.z)))glow+=floodlight(col,UV.y,style.y,vC.a);
-  lit+=glow*lights_on;}
+void main(){nW=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(nW,cameraPosition-vW)<0.0)nW=-nW;
+ game_surface();
+ float d=max(dot(nW,sunDir),0.0);
+ vec3 lit=ALBEDO*(srgb_to_linear(amb)*(0.6+0.4*nW.y)+srgb_to_linear(sunCol)*d*1.5)+EMISSION;
  oc=vec4(pow(clamp(lit,0.0,1.0),vec3(1.0/2.2)),1.0);}`});
  ground=new THREE.Mesh(new THREE.CircleGeometry(1,96).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x9aa3ad}));scene.add(ground);
  const pal=D.models.palace;if(pal)U.floodlit.value.set(pal.x,pal.z,140,0);
@@ -423,7 +410,7 @@ function figures(box){if(figs)scene.remove(figs);figs=new THREE.Group();const y=
  add(0.5,1.8,0.35,0,0,0xd04a3a);add(4.4,1.45,1.8,-5,0,0x2f6fb5);add(30,3.3,2.4,-24,4.5,0xe2b33c);
  figs.visible=$('scale').classList.contains('on');scene.add(figs)}
 const cache={},packs={};let token=0;
-function pack(i){return packs[i]||(packs[i]=fetch('glb/p'+i+'.'+(D.packs||'bin')).then(r=>{if(!r.ok)throw new Error(r.status);return D.packs==='txt'?r.text().then(unpack):r.arrayBuffer()}))}
+function pack(i){return packs[i]||(packs[i]=fetch('glb/'+(D.pack_names?D.pack_names[i]:'p'+i)+'.'+(D.packs||'bin')).then(r=>{if(!r.ok)throw new Error(r.status);return D.packs==='txt'?r.text().then(unpack):r.arrayBuffer()}))}
 function unpack(t){const b=atob(t.trim()),u=new Uint8Array(b.length);for(let k=0;k<b.length;k++)u[k]=b.charCodeAt(k);return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}
 const loadKey=k=>cache[k]||(cache[k]=pack(D.models[k].p).then(buf=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(buf.slice(D.models[k].o,D.models[k].o+D.models[k].n),'',g=>ok(g.scene),no))));
 function place(keys,scs){const g=new THREE.Group(),k0=D.models[keys[0]];

@@ -57,6 +57,11 @@ jobs:
 
       # The site list and every site's mesh from the game (export_sites.gd), the GLB packs, data.json and
       # index.html in build/models/. --prs marks the places named in open pull requests (gh uses GH_TOKEN).
+      # The viewer's port of building.gdshader is compiled as WebGL2 before anything ships (model_tracker.py
+      # check_viewer_shader): a game shader edit the port cannot carry fails here, not as empty models.
+      - name: GLSL compiler
+        run: sudo apt-get install -y -qq glslang-tools > /dev/null
+
       - name: Build the viewer
         env:
           GODOT: /home/runner/godot/godot
