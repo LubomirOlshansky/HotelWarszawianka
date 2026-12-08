@@ -48,10 +48,10 @@ const NIGHT := 0.5
 ## Street lamps, linear colours. The streets' warm-white LED (about 3000 K as it reads at night;
 ## night plan C2, 2026-11-29: Warsaw replaced its sodium lamps): night.gdshaderinc STREET_WARM, the
 ## light the lamps throw on walls, trees and people (lamp_light).
-const STREET_WARM := Vector3(1.0, 0.7, 0.42)
+const STREET_WARM := Vector3(1.0, 0.52, 0.16)
 ## A street pool's colour on the ground, a little warmer than the lamp's own (night.gdshaderinc
 ## STREET_WARM_POOL: dimmed under the cap, a pale colour washes out on pale paving).
-const STREET_WARM_POOL := Vector3(1.0, 0.72, 0.44)
+const STREET_WARM_POOL := Vector3(1.0, 0.55, 0.18)
 ## The neutral white LED of the parks, footpaths and Krakowskie Przedmieście (night.gdshaderinc LED).
 const LED := Vector3(0.62, 0.74, 1.0)
 ## The lamp heads' glow and halo (map_builder.gd WARM_GLOW, LED_GLOW; linear, alpha = halo

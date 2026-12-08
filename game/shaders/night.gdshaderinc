@@ -31,7 +31,7 @@ global uniform vec3 night_sky;
 // Warm white LED (about 3000 K as it reads at night; linear): not sodium's orange. The lamp
 // colours here are text copies of night_look.gd's table (NightLook STREET_WARM, LED,
 // STREET_WARM_POOL): a shader cannot read GDScript; check_night_sync holds them equal.
-const vec3 STREET_WARM = vec3(1.0, 0.7, 0.42);
+const vec3 STREET_WARM = vec3(1.0, 0.52, 0.16);
 const vec3 LED = vec3(0.62, 0.74, 1.0);
 
 // Lamp light falling on a point of the map (linear colour, ~1 under a lamp).
@@ -50,7 +50,7 @@ const vec4 POOL_STEPS = vec4(0.1, 0.3, 0.55, 0.8);
 const vec4 POOL_LEVELS = vec4(0.07, 0.27, 0.52, 0.85);
 // A street pool's colour on the ground: a little warmer than the lamp's own (dimmed under the
 // cap, a pale colour washes out on pale paving).
-const vec3 STREET_WARM_POOL = vec3(1.0, 0.72, 0.44);
+const vec3 STREET_WARM_POOL = vec3(1.0, 0.55, 0.18);
 // The most a pool may add to a surface (linear luma of the emission, at the top band): with
 // the moonlit surface under it, about 80 % of a lit window's luma on screen, pale paving
 // included (the art bible's value ladder: lamps > lit windows > lit ground > the car).
